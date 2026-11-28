@@ -1304,6 +1304,62 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(readCatalog).toHaveBeenCalledTimes(2)
     expect(readLedger).toHaveBeenCalledTimes(2)
 
+    // N1：仅 primarySession.projectionValues 携带 companySessionPulse（projectionsBySession 缺该键）时也按 key 回退并触发 3→4 连续重读
+    const renderFallbackPulse = async (revision: number, presentedCount: number) => {
+      const fallbackState = {
+        byId: {
+          's-main': {
+            id: 's-main' as SessionId,
+            origin: 'human',
+            blank: false,
+            cwd: '/tmp/ws',
+            title: 'Main',
+            updatedAt: 100,
+            projectionValues: {
+              agentPreset: 'ceo',
+              companySessionPulse: { revision, presentedCount, pendingSignoffs: 0, activeDelegations: 0 },
+            },
+          },
+        },
+        projectionsBySession: {
+          's-main': { values: { agentPreset: 'ceo' } },
+        },
+      }
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(zh),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S,>(sel: (v: typeof fallbackState) => S) => sel(fallbackState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger,
+          readCatalog,
+          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        await Promise.resolve()
+      })
+    }
+    await renderFallbackPulse(3, 3)
+    expect(readCatalog).toHaveBeenCalledTimes(3)
+    expect(readLedger).toHaveBeenCalledTimes(3)
+    await renderFallbackPulse(4, 4)
+    expect(readCatalog).toHaveBeenCalledTimes(4)
+    expect(readLedger).toHaveBeenCalledTimes(4)
+
     act(() => { root.unmount() })
     host.remove()
   })
@@ -1339,6 +1395,24 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           title: '8.8 折大客户签约评审',
           displayTitle: '8.8 折大客户签约评审',
           updatedAt: 100,
+        },
+        'explicit-same-as-ws': {
+          id: 'explicit-same-as-ws' as SessionId,
+          origin: 'human',
+          blank: false,
+          cwd: '/tmp/company-workspace',
+          title: 'company-workspace',
+          displayTitle: 'company-workspace',
+          updatedAt: 90,
+        },
+        'blank-with-ws': {
+          id: 'blank-with-ws' as SessionId,
+          origin: 'human',
+          blank: true,
+          cwd: '/tmp/company-workspace',
+          title: 'stale-title',
+          displayTitle: 'company-workspace',
+          updatedAt: 80,
         },
       },
       projectionsBySession: {
@@ -1381,18 +1455,21 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     await renderOverview(zh)
     const zhLabels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
-    expect(zhLabels).not.toContain('company-workspace')
+    // cold-hist-1 无持久化 title、displayTitle 为目录名 → 未命名会话；explicit-same-as-ws 显式持久化同名 title → 必须保留！
+    expect(zhLabels[0]).toBe('未命名会话')
+    expect(zhLabels[1]).toBe('CFO 未命名会话')
+    expect(zhLabels[2]).toBe('8.8 折大客户签约评审')
+    expect(zhLabels[3]).toBe('company-workspace')
+    expect(zhLabels[4]).toBe('新会话')
     expect(zhLabels).not.toContain('cold-hist-2')
-    expect(zhLabels).toContain('未命名会话')
-    expect(zhLabels).toContain('CFO 未命名会话')
-    expect(zhLabels).toContain('8.8 折大客户签约评审')
     expect(host.querySelector('.wk-hq-row .wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
 
     await renderOverview(en)
     const enLabels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
-    expect(enLabels).not.toContain('company-workspace')
-    expect(enLabels).toContain('Untitled session')
-    expect(enLabels).toContain('CFO untitled session')
+    expect(enLabels[0]).toBe('Untitled session')
+    expect(enLabels[1]).toBe('CFO untitled session')
+    expect(enLabels[3]).toBe('company-workspace')
+    expect(enLabels[4]).toBe('New session')
 
     act(() => { root.unmount() })
     host.remove()

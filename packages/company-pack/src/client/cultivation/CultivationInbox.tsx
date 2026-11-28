@@ -8,9 +8,10 @@ import { isInSessionSource, roleLabel as defaultRoleLabel, type CultivationRecor
 import { CULTIVATION_COPY, cultivationListSeparator, formatCultivationReadReason, adoptLine, resolveDraftProblem } from './cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
 
-function recordKindLabel(record: CultivationRecord, roleLabel: (role: string) => string): string {
+function recordKindLabel(record: CultivationRecord, roleLabel: (role: string) => string, readOnlyRole: boolean): string {
   if (record.kind === 'suggestion') return CULTIVATION_COPY.inboxSuggestion(roleLabel(record.proposerRole))
-  return record.proposerKind === 'agent' ? CULTIVATION_COPY.inboxCorrectionAgent(roleLabel(record.proposerRole)) : CULTIVATION_COPY.inboxCorrectionHuman
+  if (record.proposerKind === 'agent') return CULTIVATION_COPY.inboxCorrectionAgent(roleLabel(record.proposerRole))
+  return readOnlyRole ? CULTIVATION_COPY.inboxCorrectionHumanReadOnly : CULTIVATION_COPY.inboxCorrectionHuman
 }
 
 function recordProvenance(record: CultivationRecord, roleLabel: (role: string) => string): string {
@@ -102,7 +103,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                   return (
                     <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.inboxRowAria(record.id)}>
                       <span className="wk-row-name">
-                        {recordKindLabel(record, roleLabel)}
+                        {recordKindLabel(record, roleLabel, readOnlyRole)}
                         <Tag tone="info">{record.expectation}</Tag>
                         {highlightId === record.id && <Tag tone="success">{CULTIVATION_COPY.justSaved}</Tag>}
                       </span>

@@ -547,13 +547,18 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }
   const [historyItems, setHistoryItems] = useState<readonly AttentionItem[]>([])
   const primaryId = primarySession?.id
-  // BUG-409：把已订阅的主会话投影透传给 HQ 内嵌的 DeliverablesTab / LedgerTab，确保 companySessionPulse 失效刷新生效。
-  const primaryProjectionValues = (primaryId === undefined
+  // BUG-409：把已订阅的主会话投影透传给 HQ 内嵌的 DeliverablesTab / LedgerTab，确保 companySessionPulse 失效刷新生效；
+  // 同形支持上游 UseProjection 二参 selector 重载与按 key 回退（projectionsBySession → primarySession.projectionValues）。
+  const primaryLiveProjection = (primaryId === undefined
     ? undefined
-    : (projectionsBySession?.[primaryId]?.values ?? primarySession?.projectionValues)) as Readonly<Record<string, unknown>> | undefined
+    : projectionsBySession?.[primaryId]?.values) as Readonly<Record<string, unknown>> | undefined
+  const primarySummaryProjection = primarySession?.projectionValues as Readonly<Record<string, unknown>> | undefined
   const usePrimaryProjection = useCallback(
-    (key: string): unknown => primaryProjectionValues?.[key],
-    [primaryProjectionValues],
+    <V = unknown, S = V>(key: string, selector?: (value: V) => S): V | S => {
+      const raw = (primaryLiveProjection?.[key] ?? primarySummaryProjection?.[key]) as V
+      return selector === undefined ? raw : selector(raw)
+    },
+    [primaryLiveProjection, primarySummaryProjection],
   )
   const historyScan = useMemo(() => {
     if (primaryId === undefined) return { idsKey: '', pulseKey: '', total: 0, capped: 0 }
@@ -725,24 +730,24 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           {sessionList.map(item => {
                             const presetRaw = projectionsBySession[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
                             const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
-                            // BUG-410：对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId），
-                            // 冷启动未水合的非空白会话显示「未命名会话」，绝不把工作区目录名当会话名。
+                            // BUG-410：严格对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId）与 tree.ts：
+                            // blank=true 恒显示新会话；blank=false 无条件信任非空持久化 title，仅对 displayTitle 兜底过滤目录名/sessionId。
                             const wsLabel = workspaceLabelOf(item.cwd)
-                            const isPlaceholderTitle = (candidate: string | undefined): boolean =>
+                            const isPlaceholderDisplay = (candidate: string | undefined): boolean =>
                               candidate === undefined
                               || candidate === ''
                               || candidate === String(item.id)
                               || (wsLabel !== null && candidate === wsLabel)
                             const storedTitle = typeof item.title === 'string' ? item.title.trim() : undefined
                             const displayFallback = typeof item.displayTitle === 'string' ? item.displayTitle.trim() : undefined
-                            const durableTitle = !isPlaceholderTitle(storedTitle)
+                            const durableTitle = storedTitle !== undefined && storedTitle !== ''
                               ? storedTitle
-                              : (!isPlaceholderTitle(displayFallback) ? displayFallback : undefined)
+                              : (!isPlaceholderDisplay(displayFallback) ? displayFallback : undefined)
                             const roleShort = rolePreset === null ? null : roleText(rolePreset, 'short', t, rolePreset)
-                            const displayLabel = durableTitle !== undefined
-                              ? durableTitle
-                              : item.blank === true
-                                ? (roleShort !== null ? t('hq.sessionUntitledRole', { role: roleShort }) : t('hq.sessionUntitled'))
+                            const displayLabel = item.blank === true
+                              ? (roleShort !== null ? t('hq.sessionUntitledRole', { role: roleShort }) : t('hq.sessionUntitled'))
+                              : durableTitle !== undefined
+                                ? durableTitle
                                 : (roleShort !== null ? t('hq.sessionUnnamedRole', { role: roleShort }) : t('hq.sessionUnnamed'))
                             return (
                               <div key={item.id} className="wk-hq-row">

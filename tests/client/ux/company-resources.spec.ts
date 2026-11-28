@@ -671,6 +671,8 @@ describe('Wave W2 company resource URIs & views', () => {
     const draftBtn = host.querySelector('[data-motion-draft="cfo-audit.md"]') as HTMLButtonElement | null
     expect(draftBtn).not.toBeNull()
     expect(draftBtn?.className).toContain('wk-resource-draft-btn')
+    expect(draftBtn?.className).toMatch(/outline/)
+    expect(draftBtn?.className).not.toMatch(/ghost/)
     expect(draftBtn?.querySelector('svg')).not.toBeNull()
 
     await act(async () => {

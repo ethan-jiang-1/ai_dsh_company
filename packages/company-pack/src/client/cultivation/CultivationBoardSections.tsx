@@ -73,10 +73,18 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
               </div>
             ))}
             {mine.map(record => (
-              <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.mineRowAria(record.id)}>
+              <div key={record.id} role="listitem" className="wk-row" aria-label={readOnlyRole ? CULTIVATION_COPY.mineRowReadOnlyAria(record.id) : CULTIVATION_COPY.mineRowAria(record.id)}>
                 <span className="wk-row-name">
-                  {record.kind === 'suggestion' ? CULTIVATION_COPY.mineSuggestionFor(roleLabel(record.targetRole)) : CULTIVATION_COPY.mineMyCorrection}
-                  {record.status === 'open' && <Tag tone="info">{isSelfRecord(record) ? CULTIVATION_COPY.minePendingMe : CULTIVATION_COPY.minePendingOther}</Tag>}
+                  {record.kind === 'suggestion'
+                    ? CULTIVATION_COPY.mineSuggestionFor(roleLabel(record.targetRole))
+                    : (readOnlyRole ? CULTIVATION_COPY.mineMyCorrectionReadOnly : CULTIVATION_COPY.mineMyCorrection)}
+                  {record.status === 'open' && (
+                    <Tag tone="info">
+                      {isSelfRecord(record)
+                        ? (readOnlyRole ? CULTIVATION_COPY.minePendingRole : CULTIVATION_COPY.minePendingMe)
+                        : CULTIVATION_COPY.minePendingOther}
+                    </Tag>
+                  )}
                   {record.status === 'adopted' && (
                     record.revokedAt !== undefined
                       ? <Tag tone="warning">{CULTIVATION_COPY.mineRevokedByTarget(record.methodSlug)}</Tag>

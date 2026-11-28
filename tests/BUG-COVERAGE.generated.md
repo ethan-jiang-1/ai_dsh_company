@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 397 |
-| 有具名守卫 | 295 |
+| 已修卡 | 401 |
+| 有具名守卫 | 299 |
 | 无具名守卫 | 102 |
-| 覆盖率 | 74.3% |
+| 覆盖率 | 74.6% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -418,3 +418,7 @@
 | 405 | 2026-11-27 | tests/client/cultivation/cultivation-context.spec.ts:323；tests/client/cultivation/cultivation-copy.spec.ts:120；tests/host/cultivation/cultivation-command.spec.ts:535；tests/host/cultivation/cultivation-command.spec.ts:561；tests/host/cultivation/cultivation-context.spec.ts:198；tests/host/run-bundle/write-gate.spec.ts:105 |
 | 406 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:155 |
 | 407 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:200 |
+| 408 | 2026-11-28 | tests/client/cultivation/cultivation-board.spec.ts:401 |
+| 409 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1241 |
+| 410 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1367 |
+| 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts:349；tests/client/ux/company-resources.spec.ts:638 |

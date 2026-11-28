@@ -464,6 +464,21 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(zhWithMine).toContain('该角色提交与已处理')
     expect(zhWithMine).not.toContain('我提交的 · 我已处理')
 
+    const zhReadOnlySelfOpen = render({
+      viewerRole: 'ceo',
+      viewerLabel: 'CEO',
+      readOnlyRole: true,
+      journalRows: [],
+      records: [crossRoleRecords[0]!],
+    })
+    expect(zhReadOnlySelfOpen).toContain('待该角色处理')
+    expect(zhReadOnlySelfOpen).toContain('该角色的纠正')
+    expect(zhReadOnlySelfOpen).toContain('待该角色决定')
+    expect(zhReadOnlySelfOpen).toContain('aria-label="该角色提交的 r-ceo-open"')
+    expect(zhReadOnlySelfOpen).not.toContain('我的纠正')
+    expect(zhReadOnlySelfOpen).not.toContain('待我决定')
+    expect(zhReadOnlySelfOpen).not.toContain('我提交的 r-ceo-open')
+
     setCultivationLanguage('en')
     const enZero = render({
       viewerRole: 'vp-eng',
@@ -511,6 +526,12 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
       records: [crossRoleRecords[0]!],
     })
     expect(enReadOnlyOpen).toContain('Cultivation records awaiting this role')
+    expect(enReadOnlyOpen).toContain('Correction for this role')
+    expect(enReadOnlyOpen).toContain('Waiting for this role')
+    expect(enReadOnlyOpen).toContain('aria-label="Submitted by this role: r-ceo-open"')
+    expect(enReadOnlyOpen).not.toContain('My correction')
+    expect(enReadOnlyOpen).not.toContain('Waiting for me')
+    expect(enReadOnlyOpen).not.toContain('Submitted by me:')
     expect(enReadOnlyOpen).not.toMatch(/[\u4e00-\u9fff]/)
 
     const enReadOnlyOneOther = render({

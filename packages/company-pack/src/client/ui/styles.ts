@@ -1521,6 +1521,10 @@ const CSS = `
   gap: 8px;
   min-width: 0;
 }
+.wk-role-motion-head > .wk-meta {
+  flex: none;
+  white-space: nowrap;
+}
 .wk-role-motion-slug {
   font-size: 13px;
   font-weight: 500;
