@@ -186,7 +186,11 @@ export function CompanyTurnTailCard({
           </svg>
         </span>
         <div className="wk-turn-tail-copy">
-          <div className="wk-turn-tail-title">{t('turnTail.summary', { count: summary.completedTools.length })}</div>
+          <div className="wk-turn-tail-title">
+            {summary.completedTools.length === 1
+              ? t('turnTail.summaryOne')
+              : t('turnTail.summary', { count: summary.completedTools.length })}
+          </div>
           <div className="wk-turn-tail-meta">
             {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
             {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}

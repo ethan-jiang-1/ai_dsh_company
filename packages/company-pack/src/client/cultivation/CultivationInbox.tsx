@@ -104,7 +104,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                     <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.inboxRowAria(record.id)}>
                       <span className="wk-row-name">
                         {recordKindLabel(record, roleLabel, readOnlyRole)}
-                        <Tag tone="info">{record.expectation}</Tag>
+                        <Tag tone="info" className="wk-tag-wrap">{record.expectation}</Tag>
                         {highlightId === record.id && <Tag tone="success">{CULTIVATION_COPY.justSaved}</Tag>}
                       </span>
                       {/* 首句只在正文**没显示**时当摘要用；正文在下面就地展开时不再重复（走查抓到的重复行）。 */}
@@ -132,14 +132,19 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                             </span>
                           )
                         }
+                        const sourceText = hasContext
+                          ? ''
+                          : isInSessionSource(record.source)
+                            ? CULTIVATION_COPY.inboxSourceSession
+                            : record.source !== '' ? CULTIVATION_COPY.inboxSourceRecorded(record.source) : CULTIVATION_COPY.inboxSourceMissing
+                        const metaParts = [
+                          stamp === null ? '' : CULTIVATION_COPY.inboxStamp(String(stamp)),
+                          sourceText,
+                        ].filter(part => part !== '')
+                        if (metaParts.length === 0) return null
                         return (
                           <span className="wk-meta">
-                            {stamp === null ? '' : CULTIVATION_COPY.inboxStamp(String(stamp))}
-                            {hasContext
-                              ? ''
-                              : isInSessionSource(record.source)
-                                ? CULTIVATION_COPY.inboxSourceSession
-                                : record.source !== '' ? `${stamp === null ? '' : ' · '}${CULTIVATION_COPY.inboxSourceRecorded(record.source).replace(' · ', '')}` : CULTIVATION_COPY.inboxSourceMissing}
+                            {metaParts.join(' · ')}
                           </span>
                         )
                       })()}
@@ -241,9 +246,10 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           <input
                             className="wk-cultivation-reason"
                             value={reason}
+                            disabled={pendingIds.has(record.id)}
                             placeholder={CULTIVATION_COPY.rejectPlaceholder}
                             aria-label={CULTIVATION_COPY.rejectPlaceholder}
-                            onChange={event => { setReason(event.target.value) }}
+                            onChange={event => { setReason(event.target.value); setReasonProblem(null) }}
                             // 键盘可用（2026-10-19 场景轮 S24 抓到：此前 Escape 不取消 = 键盘用户被困在表单里）：
                             // Escape 取消（不落盘）、Enter 确认（空理由仍走既有校验）。
                             onKeyDown={event => {

@@ -64,7 +64,7 @@ const FULL_TEXT_HINT = 120
  * @param text - 摘要原文。
  * @returns 文本与粗体片段交替的节点数组。
  */
-function ledgerInline(text: string): ReactNode[] {
+export function ledgerInline(text: string): ReactNode[] {
   const parts: ReactNode[] = []
   const pattern = /\*\*([^*]+)\*\*/g
   let cursor = 0

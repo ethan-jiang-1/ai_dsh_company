@@ -76,7 +76,12 @@ export function wrapTitle(subject: string, maxWidth: number, fontSize = 11): rea
 
 /** 节点状态徽章的数据面（文案 + class；class 决定 SVG text 的 fill）。 */
 function statusBadge(node: DagLayout['nodes'][number], t: CompanyT): { text: string; className: string } {
-  if (node.waitingOn > 0) return { text: t('dag.status.waiting', { count: node.waitingOn }), className: 'wk-dag-wait' }
+  if (node.waitingOn > 0) {
+    return {
+      text: node.waitingOn === 1 ? t('dag.status.waitingOne') : t('dag.status.waiting', { count: node.waitingOn }),
+      className: 'wk-dag-wait',
+    }
+  }
   if (node.status === 'completed') return { text: t('dag.status.completed'), className: 'wk-dag-done' }
   if (node.status === 'in_progress') return { text: t('dag.status.in_progress'), className: 'wk-dag-progress' }
   return { text: t('dag.status.ready'), className: 'wk-dag-ready' }
@@ -130,13 +135,13 @@ export function BoardPanel({ columns, roleLabel = label => label, t = defaultT }
                       门槛看 `column.status` 而不是 `card.ready`：后者对非 pending 恒 false，单看它会
                       把 pending 的「等 …」也一起吞掉。 */}
                   {column.status === 'pending' && card.blockedBy.length > 0 && (
-                    <Tag tone={card.ready ? 'success' : 'warning'}>
+                    <Tag tone={card.ready ? 'success' : 'warning'} className="wk-tag-wrap">
                       {card.ready ? t('board.ready') : t('board.waiting', { ids: joinList(card.blockedBy, listSeparator(t)) })}
                     </Tag>
                   )}
                   {/* 声明 vs 板面：任务文本里写了"依赖 T1,T2"而板面没有这条边 ⇒ 上面那句
                       "依赖已就绪"是**假信号**（2026-10-13 真事故：静默缺边）。这条 tag 拆穿它。 */}
-                  {card.drift !== null && <Tag tone="warning">⚠ {driftText(card.drift, t)}</Tag>}
+                  {card.drift !== null && <Tag tone="warning" className="wk-tag-wrap">⚠ {driftText(card.drift, t)}</Tag>}
                   {/* BUG-277/278：读模型标出来的降级（缺 revision / 未知 status）必须到卡面，
                       否则「折成待办」与「真的待办」在页面上同一副脸。 */}
                   {card.statusGap && <Tag tone="warning">{t('tasks.gap.status')}</Tag>}
@@ -405,7 +410,7 @@ export function PresencePanel({ rows, activity, activityCapped = 0, activityLimi
             <span className="wk-row-name">
               <StateDot state={memberDot(row.status)} />
               {row.displayName}
-              {row.role === 'lead' ? <Tag tone="neutral">Lead</Tag> : null}
+              {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
             </span>
             <Tag tone={row.status === 'failed' ? 'danger' : row.status === 'running' ? 'info' : 'outline'}>
               {t(`presence.status.${row.status}` as CompanyKey)}
@@ -502,7 +507,7 @@ export function BudgetPanel({ summary, t = defaultT }: { readonly summary: Budge
     : null
   return (
     <div>
-      <div className="wk-usage-total">{formatTokens(total)} <span className="wk-meta">tokens</span></div>
+      <div className="wk-usage-total">{formatTokens(total)} <span className="wk-meta">{t('budget.tokensUnit')}</span></div>
       <div className="wk-meta">
         {t('budget.turns', { turns: summary.turns ?? '—' })} · {t('budget.steps', { steps: summary.steps ?? '—' })}
         {toolSharePct === null ? '' : ` · ${t('budget.toolShare', { share: toolSharePct })}`}

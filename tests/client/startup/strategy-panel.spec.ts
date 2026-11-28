@@ -64,7 +64,7 @@ describe('StrategyPanel · wiki 新鲜度', () => {
       ...EMPTY_STARTUP_OPTIONS,
       wikiCheck: { value: '/w', ok: true, problem: null, location: 'inside', checkedAt: AT },
     })
-    expect(html).toContain('在 workspace 内：角色可写')
+    expect(html).toContain('在工作区内：角色可写')
     expect(html).toContain('上次检查')
   })
 

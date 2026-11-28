@@ -152,8 +152,13 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         return context.messageId.trim()
       }
       if (context?.filePath !== undefined && context.filePath.trim() !== '') {
-        const parts = context.filePath.trim().split(/[\\/]/)
-        return parts.at(-1) ?? context.filePath.trim()
+        const parts = context.filePath.trim().split(/[\\/]/).filter(part => part !== '')
+        const leaf = parts.at(-1)
+        const parent = parts.at(-2)
+        if (leaf !== undefined && leaf.toLowerCase() === 'final.md' && parent !== undefined) {
+          return `${parent}/${leaf}`
+        }
+        return leaf ?? context.filePath.trim()
       }
       return null
     }

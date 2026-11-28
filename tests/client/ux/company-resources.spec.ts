@@ -260,6 +260,29 @@ describe('Wave W2 company resource URIs & views', () => {
       root.render(createElement(RoleProfileTab, {
         sessionId: 's-1' as SessionId,
         useTabInfo: () => ({ tab: { id: 'tab-r3', contentId: companyRoleAddress('ceo') } }),
+        useResource: () => ({
+          status: 'live' as const,
+          value: {
+            roleId: 'ceo' as const,
+            recentMotions: [{ slug: 'm-bold', date: '2026-11-28', summary: '包含 **加粗结论** 的摘要' }],
+            partialWarnings: [{ key: 'ledger.unreadable' as const }],
+          },
+          failure: undefined,
+        }),
+        startRoleSession: vi.fn(),
+        openCultivation: vi.fn(),
+        openMotion: vi.fn(),
+        t: makeT(en),
+      } as unknown as ComponentProps<typeof RoleProfileTab>))
+    })
+    expect(host.textContent).toContain(en['ledger.unreadable'])
+    expect(host.querySelector('.wk-role-motion-row strong')?.textContent).toBe('加粗结论')
+    expect(host.textContent).not.toContain('**加粗结论**')
+
+    await act(async () => {
+      root.render(createElement(RoleProfileTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-r3', contentId: companyRoleAddress('ceo') } }),
         useResource: () => ({ status: 'live' as const, value: { roleId: 'ceo' as const, recentMotions: [], partialWarning: 'ledger warn' }, failure: undefined }),
         startRoleSession: vi.fn(),
         openCultivation: vi.fn(),

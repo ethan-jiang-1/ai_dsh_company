@@ -33,7 +33,7 @@ describe('在场面板', () => {
     const html = renderToStaticMarkup(createElement(PresencePanel, { rows, activity: [] }))
     expect(html).toContain('CEO')
     expect(html).toContain('VP-Eng')
-    expect(html).toContain('Lead')
+    expect(html).toContain('牵头')
     expect(html).toContain('执行中')
     expect(html).toContain('待命')
     expect(html).toContain('拆解动议')
@@ -135,7 +135,7 @@ describe('流错误提示', () => {
       }
       act(() => { root.render(createElement(BudgetPanel, { summary: nanSummary })) })
       expect(host.textContent).not.toContain('NaN')
-      expect(host.textContent).toContain('0 tokens')
+      expect(host.textContent).toContain('0 令牌')
 
       rafSpy.mockRestore()
       cancelSpy.mockRestore()

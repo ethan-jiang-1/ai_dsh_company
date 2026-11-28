@@ -32,10 +32,14 @@ export type HeaderAttentionUtilityProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<AttentionObservableInjected & TabOpenerInjected>
 
-/** 活跃会话顶栏待办角标（order >= 10；0 待办时克制隐身，释放顶栏标题宽度）。 */
-export function HeaderAttentionUtility({ useAttentionItems, openTab, t }: HeaderAttentionUtilityProps): ReactNode {
+/** 活跃会话顶栏待办角标（order >= 10；非公司会话、内嵌培养工坊及 0 待办时克制隐身，释放顶栏标题宽度）。 */
+export function HeaderAttentionUtility({ sessionId, useSessions, useAttentionItems, openTab, t }: HeaderAttentionUtilityProps): ReactNode {
+  const embedded = useIsEmbeddedWorkshop(sessionId)
+  const useSessionState: HeroUseSessions = typeof useSessions === 'function' ? useSessions : (emptySessionsHook as unknown as HeroUseSessions)
+  const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset)
+  const roleId = readCompanyRole(presetRaw)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
-  if (pendingCount <= 0) return null
+  if (embedded || roleId === null || pendingCount <= 0) return null
   return (
     <span className="wk-ux-header-badge" data-company-header-attention="">
       <Button
@@ -83,10 +87,16 @@ export interface DraftNotifyInjected {
   readonly notifyDraft: (label: string) => void
 }
 
-const HERO_TEMPLATES: ReadonlyArray<{ readonly id: string; readonly labelKey: CompanyKey; readonly promptKey: CompanyKey }> = [
+const HERO_TEMPLATES_CEO: ReadonlyArray<{ readonly id: string; readonly labelKey: CompanyKey; readonly promptKey: CompanyKey }> = [
   { id: 'prd', labelKey: 'hero.template.prd', promptKey: 'hero.template.prdPrompt' },
   { id: 'review', labelKey: 'hero.template.review', promptKey: 'hero.template.reviewPrompt' },
   { id: 'brief', labelKey: 'hero.template.brief', promptKey: 'hero.template.briefPrompt' },
+]
+
+const HERO_TEMPLATES_FUNC: ReadonlyArray<{ readonly id: string; readonly labelKey: CompanyKey; readonly promptKey: CompanyKey }> = [
+  { id: 'assess', labelKey: 'hero.template.roleAssess', promptKey: 'hero.template.roleAssessPrompt' },
+  { id: 'draft', labelKey: 'hero.template.roleDraft', promptKey: 'hero.template.roleDraftPrompt' },
+  { id: 'review', labelKey: 'hero.template.review', promptKey: 'hero.template.reviewPrompt' },
 ]
 
 export type HeroMotionOptionsProps =
@@ -133,7 +143,9 @@ export function HeroMotionOptions({ sessionId, useSessions, useInput, inputActio
   const currentDraft = useDraftInput(s => s.draft)
   if (embedded || roleId === null) return null
 
-  const items: readonly MenuEntry[] = HERO_TEMPLATES.map(item => ({
+  const templates = roleId === 'ceo' ? HERO_TEMPLATES_CEO : HERO_TEMPLATES_FUNC
+  const roleDisplay = roleText(roleId, 'label', t)
+  const items: readonly MenuEntry[] = templates.map(item => ({
     id: item.id,
     label: t(item.labelKey),
   }))
@@ -148,9 +160,9 @@ export function HeroMotionOptions({ sessionId, useSessions, useInput, inputActio
         portal
         onSelect={(pickedId) => {
           setOpen(false)
-          const item = HERO_TEMPLATES.find(candidate => candidate.id === pickedId) ?? HERO_TEMPLATES[0]!
+          const item = templates.find(candidate => candidate.id === pickedId) ?? templates[0]!
           const label = t(item.labelKey)
-          const prompt = t(item.promptKey)
+          const prompt = t(item.promptKey, { role: roleDisplay })
           const next = currentDraft.trim() === '' ? prompt : `${currentDraft.trimEnd()}\n\n${prompt}`
           inputActions.setDraft(next)
           notifyDraft(label)
@@ -210,7 +222,19 @@ export function MotionCommandDock({
 
   const draftCommand = (cmd: string): void => {
     const trimmed = currentDraft.trimStart()
-    const next = trimmed === '' || trimmed.startsWith(cmd.trim()) ? cmd : `${cmd}${trimmed}`
+    const matchedPrefix = DOCK_COMMANDS.find(item => {
+      const prefix = item.cmd.trim()
+      return trimmed === prefix || trimmed.startsWith(`${prefix} `)
+    })
+    let next: string
+    if (trimmed === '') {
+      next = cmd
+    } else if (matchedPrefix !== undefined) {
+      const rest = trimmed.slice(matchedPrefix.cmd.trim().length).trimStart()
+      next = rest === '' ? cmd : `${cmd}${rest}`
+    } else {
+      next = `${cmd}${trimmed}`
+    }
     inputActions.setDraft(next)
     onDraftCommand(cmd)
   }
@@ -275,9 +299,15 @@ export function ComposerStatusPill({
   if (embedded || roleId === null) return null
 
   const roleLabel = roleText(roleId, 'short', t)
+  const pillTarget = pendingCount > 0 ? t('tabs.attention.label') : t('tabs.ops.label')
+  const pillTitle = t('composerDock.tooltip', { target: pillTarget, role: roleText(roleId, 'label', t) })
   return (
     <span className="wk-composer-status" data-company-composer-dock="">
-      <Pill onClick={() => openTab(pendingCount > 0 ? 'company-attention' : 'company-board')}>
+      <Pill
+        title={pillTitle}
+        aria-label={pillTitle}
+        onClick={() => openTab(pendingCount > 0 ? 'company-attention' : 'company-board')}
+      >
         <span>{roleLabel}</span>
         {pendingCount > 0 ? (
           <Tag tone="warning">{t('composerDock.pending', { count: pendingCount })}</Tag>

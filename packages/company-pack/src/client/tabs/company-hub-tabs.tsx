@@ -6,7 +6,7 @@
  * 次要布局操作（督战分屏 / 审稿分屏 / 清净专注）迁入原生 `sidebar.right.tab.menu.item`，
  * 释放页头空间，彻底消除三层叠壳。
  */
-import type { ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
@@ -90,19 +90,25 @@ function HubNarrowClose({
 export function SegmentedTabPanels<T extends string>({
   controlId,
   active,
+  keepAliveVisited = false,
   panels,
 }: {
   readonly controlId: string
   readonly active: T
+  readonly keepAliveVisited?: boolean
   readonly panels: ReadonlyArray<{
     readonly id: T
     readonly keepMounted?: boolean
     readonly render: () => ReactNode
   }>
 }): ReactNode {
+  const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([active]))
+  useEffect(() => {
+    setVisited(prev => (prev.has(active) ? prev : new Set([...prev, active])))
+  }, [active])
   return panels.map((panel) => {
     const isActive = active === panel.id
-    const shouldMount = isActive || panel.keepMounted === true
+    const shouldMount = isActive || panel.keepMounted === true || (keepAliveVisited && visited.has(panel.id))
     return (
       <div
         key={panel.id}
@@ -120,6 +126,7 @@ export function SegmentedTabPanels<T extends string>({
 /** 作战室：在场 · 待办 · 任务看板 · 委派与依赖。 */
 export function OpsHubTab(props: OpsHubTabProps): ReactNode {
   const section = props.useHubState((state: HubSubViewState) => state.ops)
+  const controlId = `company-ops-${useId().replace(/:/g, '')}`
   const { t, selectSection, openSplit, attention, openSession, openMember, openMemberAside, pageHistory, ...tabRest } = props
   const { fullscreen, floating } = useHubContainerMode(props.useTabInfo)
 
@@ -127,7 +134,7 @@ export function OpsHubTab(props: OpsHubTabProps): ReactNode {
     <div className="wk-hub-pane" data-company-hub="ops" data-company-tab-title={t('tabs.ops.label')}>
       <div className="wk-hub-bar">
         <SegmentedControl<OpsSection>
-          id="company-ops-segments"
+          id={controlId}
           label={t('tabs.ops.label')}
           value={section}
           onChange={(next) => { selectSection('ops', next) }}
@@ -147,8 +154,9 @@ export function OpsHubTab(props: OpsHubTabProps): ReactNode {
       </div>
       <div className="wk-hub-body">
         <SegmentedTabPanels<OpsSection>
-          controlId="company-ops-segments"
+          controlId={controlId}
           active={section}
+          keepAliveVisited
           panels={[
             {
               id: 'presence',
@@ -188,6 +196,7 @@ export function OpsHubTab(props: OpsHubTabProps): ReactNode {
 /** 档案室：成品目录 · 动议台账。 */
 export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
   const section = props.useHubState((state: HubSubViewState) => state.archive)
+  const controlId = `company-archive-${useId().replace(/:/g, '')}`
   const {
     t,
     selectSection,
@@ -204,7 +213,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
     <div className="wk-hub-pane" data-company-hub="archive" data-company-tab-title={t('tabs.archive.label')}>
       <div className="wk-hub-bar">
         <SegmentedControl<ArchiveSection>
-          id="company-archive-segments"
+          id={controlId}
           label={t('tabs.archive.label')}
           value={section}
           onChange={(next) => { selectSection('archive', next) }}
@@ -222,8 +231,9 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
       </div>
       <div className="wk-hub-body">
         <SegmentedTabPanels<ArchiveSection>
-          controlId="company-archive-segments"
+          controlId={controlId}
           active={section}
+          keepAliveVisited
           panels={[
             {
               id: 'deliverables',

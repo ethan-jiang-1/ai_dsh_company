@@ -116,7 +116,8 @@ describe('背景选择面板（R5-27）', () => {
       input?.dispatchEvent(new window.Event('input', { bubbles: true }))
     })
     await flush()
-    expect(host.textContent).toContain('还没有可引用的会话或成品')
+    expect(host.textContent).toContain('没有匹配的会话或成品')
+    expect(host.textContent).not.toContain('还没有可引用的会话或成品')
   })
 
   it('成品目录不可达时显示 problem，不静默空面板', async () => {

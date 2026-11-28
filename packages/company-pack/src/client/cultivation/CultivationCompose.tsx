@@ -15,7 +15,7 @@
  * `tests/client/cultivation/cultivation-compose-context.spec.ts`。
  */
 import { Button, Input, PathLabel, Pill } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { CULTIVATION_ROLES, extractSubmittedRecordId, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import { clipExcerpt, encodeContextToken, secretLikeFindings, type CultivationContextRef } from '../../lib/cultivation/cultivation-context.ts'
 import {
@@ -107,10 +107,12 @@ export function CultivationCompose(props: CultivationComposeProps) {
   const [contextProblem, setContextProblem] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const pickerId = useId()
   const pickerTriggerRef = useRef<HTMLElement | null>(null)
   const restoreTriggerFocusRef = useRef(false)
   const seq = useRef(0)
   const inflight = useRef<AbortController | null>(null)
+  const submittingRef = useRef(false)
   const mountedRef = useRef(true)
   useEffect(() => {
     mountedRef.current = true
@@ -129,6 +131,32 @@ export function CultivationCompose(props: CultivationComposeProps) {
       pickerTriggerRef.current?.focus()
     }
   }, [pickerOpen])
+
+  const sources = props.sources
+  const currentSessionId = props.currentSessionId
+  const canContext = sources !== undefined && currentSessionId !== undefined && currentSessionId !== ''
+
+  const pickSession = useCallback(async (row: ContextSessionRow, auto: boolean): Promise<void> => {
+    if (sources === undefined) return
+    const id = ++seq.current
+    inflight.current?.abort()
+    const controller = new AbortController()
+    inflight.current = controller
+    setContextStatus('loading')
+    setContextProblem(null)
+    setPickerOpen(false)
+    const result = await sources.readPreview(row, controller.signal)
+    if (id !== seq.current || !mountedRef.current) return
+    setContextStatus('idle')
+    inflight.current = null
+    if (!result.ok || result.turn === undefined) {
+      // 默认带背景失败 = 静默不附带（入口仍可用）；手动选择失败 = 明说原因。
+      if (!auto) setContextProblem(result.problem ?? CULTIVATION_COPY.contextNoText)
+      return
+    }
+    setContext(cardFromSession(row, result.turn.text, result.turn.turn))
+    setExpanded(false)
+  }, [sources])
 
   useEffect(() => {
     const applyIntent = (): void => {
@@ -162,18 +190,19 @@ export function CultivationCompose(props: CultivationComposeProps) {
       setContext(null)
       setContextStatus('idle')
       setContextProblem(null)
-      if (intent.messageId !== undefined) {
-        setWork(prev => (prev.trim() === '' ? intent.messageId! : prev))
+      if (intent.messageId !== undefined && sources !== undefined && currentSessionId !== undefined && currentSessionId !== '') {
+        const result = sources.listSessions(currentSessionId, props.viewerRole)
+        if (result.ok && (result.capped ?? 0) === 0) {
+          const current = result.value.find(row => row.current)
+          if (current !== undefined) void pickSession(current, true)
+        }
       }
     }
     applyIntent()
     return composeIntentStore.subscribe(applyIntent)
-  }, [props.viewerRole, props.intentScope])
+  }, [props.viewerRole, props.intentScope, sources, currentSessionId, pickSession])
   // 纠正/建议由目标角色推导：人先说工作，类型不是选择题。
   const isSuggest = targetRole !== props.viewerRole
-  const sources = props.sources
-  const currentSessionId = props.currentSessionId
-  const canContext = sources !== undefined && currentSessionId !== undefined && currentSessionId !== ''
 
   const resetContext = (): void => {
     seq.current += 1
@@ -183,28 +212,6 @@ export function CultivationCompose(props: CultivationComposeProps) {
     setContextStatus('idle')
     setContextProblem(null)
     setPickerOpen(false)
-    setExpanded(false)
-  }
-
-  const pickSession = async (row: ContextSessionRow, auto: boolean): Promise<void> => {
-    if (sources === undefined) return
-    const id = ++seq.current
-    inflight.current?.abort()
-    const controller = new AbortController()
-    inflight.current = controller
-    setContextStatus('loading')
-    setContextProblem(null)
-    setPickerOpen(false)
-    const result = await sources.readPreview(row, controller.signal)
-    if (id !== seq.current || !mountedRef.current) return
-    setContextStatus('idle')
-    inflight.current = null
-    if (!result.ok || result.turn === undefined) {
-      // 默认带背景失败 = 静默不附带（入口仍可用）；手动选择失败 = 明说原因。
-      if (!auto) setContextProblem(result.problem ?? CULTIVATION_COPY.contextNoText)
-      return
-    }
-    setContext(cardFromSession(row, result.turn.text, result.turn.turn))
     setExpanded(false)
   }
 
@@ -256,6 +263,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
   }
 
   const submit = async (): Promise<void> => {
+    if (submittingRef.current) return
     let token: string | undefined
     if (context !== null) {
       const encoded = encodeContextToken({
@@ -279,9 +287,15 @@ export function CultivationCompose(props: CultivationComposeProps) {
       setProblem(draft.problem)
       return
     }
+    submittingRef.current = true
     setPending(true)
     setProblem(null)
-    const result = await props.actions.run(draft.line)
+    let result: ActionOutcome
+    try {
+      result = await props.actions.run(draft.line)
+    } finally {
+      submittingRef.current = false
+    }
     if (!mountedRef.current) return
     setPending(false)
     setOutcome(result)
@@ -318,7 +332,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 value={work}
                 rows={2}
                 placeholder={CULTIVATION_COPY.workPlaceholder}
-                onChange={event => { setWork(event.target.value) }}
+                onChange={event => { setWork(event.target.value); setProblem(null) }}
               />
             </label>
             <label className="wk-cultivation-field">
@@ -326,7 +340,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
               <Input
                 value={expectation}
                 placeholder={CULTIVATION_COPY.expectationPlaceholder}
-                onChange={event => { setExpectation(event.target.value) }}
+                onChange={event => { setExpectation(event.target.value); setProblem(null) }}
               />
             </label>
             <div className="wk-cultivation-field">
@@ -336,7 +350,8 @@ export function CultivationCompose(props: CultivationComposeProps) {
                   <Pill
                     key={role}
                     active={role === targetRole}
-                    onClick={() => { setTargetRole(role) }}
+                    aria-pressed={role === targetRole}
+                    onClick={() => { setTargetRole(role); setProblem(null) }}
                   >
                     {roleLabel(role)}
                   </Pill>
@@ -352,7 +367,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 className="wk-cultivation-body-input"
                 value={body}
                 rows={4}
-                onChange={event => { setBody(event.target.value) }}
+                onChange={event => { setBody(event.target.value); setProblem(null) }}
               />
               <span className="wk-meta wk-cultivation-hint">
                 {context === null ? CULTIVATION_COPY.bodyHint : CULTIVATION_COPY.bodyOptionalHint}
@@ -363,7 +378,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 <div className="wk-cultivation-context-head">
                   <span className="wk-meta">{CULTIVATION_COPY.contextLabel}</span>
                   {context === null && contextStatus === 'idle' && (
-                    <Button size="sm" aria-expanded={pickerOpen} aria-controls="cultivation-context-picker"
+                    <Button size="sm" aria-expanded={pickerOpen} aria-controls={pickerOpen ? pickerId : undefined}
                       onClick={event => { togglePicker(event.currentTarget) }}>
                       {CULTIVATION_COPY.contextAdd}
                     </Button>
@@ -416,7 +431,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                   )
                 })()}
                 {pickerOpen && (
-                  <div id="cultivation-context-picker">
+                  <div id={pickerId}>
                     <CultivationContextPicker
             roleLabel={roleLabel}
                       sources={sources}

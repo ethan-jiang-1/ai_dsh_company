@@ -36,7 +36,7 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
   it('spawn_teammate：抬头「派活 · <成员名>」，细节取 description', () => {
     const args = JSON.stringify({ name: 'vp-eng', description: '技术可行性', prompt: '完整任务正文' })
     const model = teamCardModel('spawn_teammate', running('spawn_teammate', args))
-    expect(model.title).toBe('派活 · vp-eng')
+    expect(model.title).toBe('派活 · VP-Eng · 工程副总裁')
     expect(model.detail).toBe('技术可行性')
     expect(model.state).toBe('running')
     expect(model.output).toBeNull()
@@ -45,7 +45,7 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
   it('send_message：抬头「发消息 · → <目标>」，细节是消息正文', () => {
     const args = JSON.stringify({ target: 'coo', message: '请核承接' })
     const model = teamCardModel('send_message', running('send_message', args))
-    expect(model.title).toBe('发消息 · → coo')
+    expect(model.title).toBe('发消息 · → COO · 首席运营官')
     expect(model.detail).toBe('请核承接')
   })
 
@@ -56,16 +56,18 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     expect(model.detail).toBe('依赖 task-1、task-2')
   })
 
-  it('team_task_update：抬头带 task_id 与 action，细节是改派目标', () => {
+  it('team_task_update：抬头带 task_id 与本地化 action，细节是改派目标', () => {
     const args = JSON.stringify({ task_id: 'task-3', expected_revision: 2, action: 'reassign', owner: 'coo' })
     const model = teamCardModel('team_task_update', running('team_task_update', args))
-    expect(model.title).toBe('改任务 · task-3 reassign')
-    expect(model.detail).toBe('指派 coo')
+    expect(model.title).toBe('改任务 · task-3 改派')
+    expect(model.detail).toBe('指派 COO · 首席运营官')
   })
 
-  it('无参工具（list_agents / wait_agent）也有可读抬头', () => {
+  it('无参工具（list_agents / wait_agent）与流式空 task_id 均有干净可读抬头', () => {
     expect(teamCardModel('list_agents', running('list_agents', '{}')).title).toBe('看名册')
     expect(teamCardModel('wait_agent', running('wait_agent', '{}')).title).toBe('等成员收工')
+    expect(teamCardModel('team_task_get', running('team_task_get', '{}')).title).toBe('读任务')
+    expect(teamCardModel('team_task_update', running('team_task_update', '{}')).title).toBe('改任务')
   })
 
   it('截断的入参 JSON 不炸：抬头退回工具名、不抛', () => {
@@ -80,22 +82,25 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     expect(model.output).toBe('task-1 待办 / task-2 进行中')
   })
 
-  it('en：card title 走字典，不显示中文抬头', () => {
+  it('en：card title 走字典与本地化角色名，不显示中文抬头', () => {
     const html = renderToStaticMarkup(createElement(TeamToolCard, {
       toolName: 'spawn_teammate',
       block: running('spawn_teammate', JSON.stringify({ name: 'vp-sales', description: 'Market' })),
       t: tEn,
     } as Parameters<typeof TeamToolCard>[0]))
-    expect(html).toContain('Spawn · vp-sales')
+    expect(html).toContain('Spawn · VP-Sales')
+    assertEnglishUiClean(html)
   })
 
   it('组件能静态渲染出抬头文案（不需要浏览器），并按 W1 区分聚焦卡与 24px 轮询轻行', () => {
     const focusHtml = renderToStaticMarkup(createElement(TeamToolCard, {
       toolName: 'spawn_teammate',
       block: running('spawn_teammate', JSON.stringify({ name: 'vp-sales', description: '市场与定价' })),
+      inspect: () => {},
     } as Parameters<typeof TeamToolCard>[0]))
-    expect(focusHtml).toContain('派活 · vp-sales')
+    expect(focusHtml).toContain('派活 · VP-Sales · 销售副总裁')
     expect(focusHtml).toContain('市场与定价')
+    expect(focusHtml).toContain('查看轨迹')
     expect(focusHtml).toContain('data-tool="spawn_teammate"')
     expect(focusHtml).toContain('data-team-tier="focus"')
 
@@ -108,8 +113,8 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     expect(quietHtml).toContain('data-team-tier="quiet"')
   })
 
-  it('W1：静默轻行与聚焦卡覆盖全工具模型、错误态与可展开提示', () => {
-    expect(teamCardModel('interrupt_agent', running('interrupt_agent', JSON.stringify({ name: 'coo' }))).title).toContain('coo')
+  it('W1：静默轻行与聚焦卡覆盖全工具模型、错误态、折叠预览与可展开提示', () => {
+    expect(teamCardModel('interrupt_agent', running('interrupt_agent', JSON.stringify({ name: 'coo' }))).title).toContain('COO')
     expect(teamCardModel('interrupt_agent', running('interrupt_agent', '{}')).title).toBeTruthy()
     expect(teamCardModel('team_task_get', running('team_task_get', JSON.stringify({ task_id: 't1' }))).title).toContain('t1')
     expect(teamCardModel('team_task_update', running('team_task_update', JSON.stringify({ task_id: 't2' }))).title).toContain('t2')
@@ -123,7 +128,7 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     } as Parameters<typeof TeamToolCard>[0]))
     expect(quietErrHtml).toContain('data-state="error"')
 
-    const longDesc = '这是一段超过六十个字符的详细委派任务描述，确保默认处于可展开状态并验证静默与聚焦卡完整状态渲染。'
+    const longDesc = '这是一段超过六十个字符的详细委派任务描述，确保默认处于可展开状态并验证静默与聚焦卡完整状态渲染。额外补充文字以确保长度明确超过六十个字符。'
     const focusHtml = renderToStaticMarkup(createElement(TeamToolCard, {
       toolName: 'spawn_teammate',
       block: settled('spawn_teammate', JSON.stringify({ name: 'vp-eng', description: longDesc }), 'spawned ok'),
@@ -131,6 +136,7 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     } as Parameters<typeof TeamToolCard>[0]))
     expect(focusHtml).toContain('data-state="ok"')
     expect(focusHtml).toContain('展开')
+    expect(focusHtml).toContain(`${longDesc.slice(0, 60)}…`)
   })
 })
 

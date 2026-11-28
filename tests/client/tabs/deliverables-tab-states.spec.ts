@@ -199,7 +199,8 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       setter.call(searchInput!, 'no-such-match')
       searchInput!.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    expect(host.textContent).toContain(zh['deliverables.emptyFilter'])
+    expect(host.textContent).toContain(zh['deliverables.emptySearch'].replace('{query}', 'no-such-match'))
+    expect(host.textContent).toContain(zh['deliverables.clearSearch'])
 
     expect(extractDeliverableTarget(undefined)).toBeNull()
     expect(extractDeliverableTarget('   ')).toBeNull()
@@ -330,5 +331,40 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     expect(resultTone('deferred')).toBe('warning')
     expect(catalogTypeLabel('custom-kind', t)).toBe('custom-kind')
     expect(catalogResultLabel('custom-status', t)).toBe('custom-status')
+  })
+
+  // 负例留证 2026-11-28：DeliverablesTab 传 variant="compact" 且 slug button 保留 title ⇒ 右栏溢裁且悬停叠原生 tooltip（BUG-412）；切 inline 去 title 后绿。BUG-412
+  it('BUG-412：DeliverablesTab 悬停预览锚点去掉冲突原生 title 且可打开动议', async () => {
+    const openMotion = vi.fn()
+    const host = await mount(createElement(DeliverablesView, {
+      catalog: {
+        schema: 1,
+        generatedAt: '2026-11-28T01:00:00Z',
+        skipped: 0,
+        entries: [{
+          slug: 'hover-motion',
+          kickoff: '2026-11-28',
+          type: 'decision',
+          result: 'accepted',
+          summary: '长摘要用于测试悬停预览',
+          root: RUN_BUNDLE_PATHS.deliverables,
+          dir: '2026-11-28-hover-motion',
+          path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-hover-motion/final.md`,
+          ledgered: true,
+          presented: true,
+          metaProblem: null,
+        }],
+      },
+      sessionId: 'session-1' as never,
+      openFinal: () => {},
+      openMotion,
+      t,
+    }))
+    const slugBtn = host.querySelector('.wk-deliverable-slug') as HTMLButtonElement | null
+    expect(slugBtn).not.toBeNull()
+    expect(slugBtn?.getAttribute('title')).toBeNull()
+    expect(slugBtn?.getAttribute('aria-label')).toContain('hover-motion')
+    await act(async () => { slugBtn!.click() })
+    expect(openMotion).toHaveBeenCalledWith('session-1', 'hover-motion')
   })
 })

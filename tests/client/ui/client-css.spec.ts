@@ -369,4 +369,26 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(hqRowLabel, '找不到 .wk-hq-row-label').toBeDefined()
     expect(hqRowLabel!.body).toContain('flex: 1 1 0')
   })
+
+  // 负例留证 2026-11-28：.wk-session-pulse 沿用反转令牌 --dsw-alias-label-primary、保留 .wk-cultivation-confirm width: 100%、缺 .wk-tag-wrap / .wk-hq-cultivation-chat sticky ⇒ 本用例红；修复后绿。BUG-412 / BUG-413 / BUG-414
+  it('BUG-412/413/414：脉搏卡静态高对比折行、无撤回弹窗 width:100% 覆写、工坊右侧粘性且长标签/出处防溢裁', () => {
+    const parsed = rules(STYLES)
+    const pulse = parsed.find(r => r.selector === '.wk-session-pulse')
+    expect(pulse?.body).toContain('--dsw-static-neutral-00')
+    expect(pulse?.body).toContain('flex-wrap: wrap')
+    const hoverPreview = parsed.find(r => r.selector === '.wk-hover-preview')
+    expect(hoverPreview?.body).toContain('max-height: 260px')
+    expect(hoverPreview?.body).toContain('overflow: auto')
+
+    expect(STYLES).not.toContain('.wk-cultivation-confirm')
+
+    const hubBar = parsed.find(r => r.selector === '.wk-hub-bar')
+    expect(hubBar?.body).toContain('overflow-x: auto')
+    const chatPane = parsed.find(r => r.selector === '.wk-hq-cultivation-chat')
+    expect(chatPane?.body).toContain('position: sticky')
+    const tagWrap = parsed.find(r => r.selector === '.wk-tag-wrap')
+    expect(tagWrap?.body).toContain('white-space: normal')
+    const sourceLabel = parsed.find(r => r.selector === '.wk-cultivation-source > span:first-child')
+    expect(sourceLabel?.body).toContain('white-space: nowrap')
+  })
 })

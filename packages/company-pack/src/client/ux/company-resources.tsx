@@ -26,6 +26,7 @@ import { catalogResultLabel, catalogTypeLabel, parseCatalog, resultTone } from '
 import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../data/read-limits.ts'
 import { COMPANY_NS, type CompanyKey, type CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { ledgerInline } from '../tabs/LedgerTab.tsx'
 
 export const COMPANY_MOTION_PROTOCOL = 'company-motion' as const
 export const COMPANY_ROLE_PROTOCOL = 'company-role' as const
@@ -44,6 +45,23 @@ export interface MotionCheckOutcome {
   readonly text: string
 }
 
+/** 资源页签的结构化部分降级告警令牌（渲染期按当前语言翻译，避免热切语言后滞留旧语）。 */
+export interface ResourceWarningToken {
+  readonly key: CompanyKey
+  readonly params?: Readonly<Record<string, string | number>> | undefined
+}
+
+function renderPartialWarning(
+  tokens: readonly ResourceWarningToken[] | undefined,
+  fallback: string | null | undefined,
+  t: CompanyT,
+): string | null {
+  if (tokens !== undefined && tokens.length > 0) {
+    return tokens.map(token => t(token.key, token.params as Record<string, string | number> | undefined)).join(' ')
+  }
+  return fallback != null && fallback !== '' ? fallback : null
+}
+
 export interface CompanyMotionResourceData {
   readonly sessionId: SessionId
   readonly slug: string
@@ -60,6 +78,7 @@ export interface CompanyMotionResourceData {
   readonly participants: string
   readonly wallClock: string
   readonly partialWarning?: string | null | undefined
+  readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
 }
 
 export interface CompanyRoleRecentMotion {
@@ -72,6 +91,7 @@ export interface CompanyRoleResourceData {
   readonly roleId: RoleId
   readonly recentMotions: readonly CompanyRoleRecentMotion[]
   readonly partialWarning?: string | null | undefined
+  readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
 }
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -177,6 +197,7 @@ export function MotionDossierTab({
   }
 
   const data = snap.value
+  const partialWarningText = renderPartialWarning(data.partialWarnings, data.partialWarning, t)
   const localizedType = data.type === '' ? '' : catalogTypeLabel(data.type, t)
   const checkDir = data.dir !== undefined && data.dir.trim() !== '' ? data.dir : data.slug
 
@@ -228,8 +249,8 @@ export function MotionDossierTab({
             {t('resource.motion.cultivate')}
           </Button>
         </div>
-        {data.partialWarning != null && data.partialWarning !== '' ? (
-          <div className="wk-error" role="status">{data.partialWarning}</div>
+        {partialWarningText !== null ? (
+          <div className="wk-error" role="status">{partialWarningText}</div>
         ) : null}
       </header>
 
@@ -268,7 +289,7 @@ export function MotionDossierTab({
       {data.summary !== '' ? (
         <section className="wk-resource-section">
           <div className="wk-section-title">{t('resource.motion.summaryHeading')}</div>
-          <p className="wk-resource-summary">{data.summary}</p>
+          <p className="wk-resource-summary">{ledgerInline(data.summary)}</p>
         </section>
       ) : null}
 
@@ -352,6 +373,7 @@ export function RoleProfileTab({
   }
 
   const recentMotions = snap.value?.recentMotions ?? []
+  const rolePartialWarning = renderPartialWarning(snap.value?.partialWarnings, snap.value?.partialWarning, t)
   return (
     <div className="wk-resource-pane" data-company-resource="role" data-role={roleId}>
       <header className="wk-resource-header">
@@ -394,8 +416,8 @@ export function RoleProfileTab({
 
       <section className="wk-resource-section">
         <div className="wk-section-title">{t('resource.role.recentHeading')}</div>
-        {snap.value?.partialWarning != null && snap.value.partialWarning !== '' ? (
-          <div className="wk-error" role="status">{snap.value.partialWarning}</div>
+        {rolePartialWarning !== null ? (
+          <div className="wk-error" role="status">{rolePartialWarning}</div>
         ) : null}
         {recentMotions.length === 0 ? (
           <div className="wk-meta wk-empty">{t('resource.role.recentEmpty')}</div>
@@ -412,7 +434,7 @@ export function RoleProfileTab({
                   <span className="wk-role-motion-slug">{item.slug}</span>
                   <span className="wk-meta">{item.date}</span>
                 </span>
-                <span className="wk-row-task">{item.summary}</span>
+                <span className="wk-row-task">{ledgerInline(item.summary)}</span>
               </button>
             ))}
           </div>
@@ -562,25 +584,25 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           return
         }
 
-        const warnings: string[] = []
-        if (catalogFailed) warnings.push(t('deliverables.unreadable'))
-        if (ledgerFailed) warnings.push(t('ledger.unreadable'))
+        const warningTokens: ResourceWarningToken[] = []
+        if (catalogFailed) warningTokens.push({ key: 'deliverables.unreadable' })
+        if (ledgerFailed) warningTokens.push({ key: 'ledger.unreadable' })
         const catalog = !catalogFailed && catalogRead.eof ? parseCatalog(catalogRead.text) : null
         if (!catalogFailed && !catalogRead.eof) {
-          warnings.push(t('deliverables.tooLarge', { limit: CATALOG_READ_LIMIT }))
+          warningTokens.push({ key: 'deliverables.tooLarge', params: { limit: CATALOG_READ_LIMIT } })
         }
         if (catalog !== null && catalog.skipped > 0) {
-          warnings.push(t('deliverables.skipped', { count: catalog.skipped }))
+          warningTokens.push({ key: 'deliverables.skipped', params: { count: catalog.skipped } })
         }
         const ledger = !ledgerFailed ? parseMotionLedger(ledgerRead.text) : null
         if (!ledgerFailed && !ledgerRead.eof) {
-          warnings.push(t('ledger.truncated', { limit: LEDGER_READ_LIMIT }))
+          warningTokens.push({ key: 'ledger.truncated', params: { limit: LEDGER_READ_LIMIT } })
         }
         if (ledger !== null && !ledger.headerOk) {
-          warnings.push(t('ledger.headerMismatch'))
+          warningTokens.push({ key: 'ledger.headerMismatch' })
         }
         if (ledger !== null && ledger.badRows.length > 0) {
-          warnings.push(t('ledger.badRows', { count: ledger.badRows.length }))
+          warningTokens.push({ key: 'ledger.badRows', params: { count: ledger.badRows.length } })
         }
         const catEntry = catalog?.entries.find(e => e.slug === parsed.slug || e.dir === parsed.slug) ?? null
         const ledgerRow = ledger !== null && ledger.headerOk
@@ -645,7 +667,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
             ledgered: catEntry?.ledgered ?? ledgerRow !== null,
             participants: ledgerRow?.roles ?? '',
             wallClock: ledgerRow?.wallClock ?? '',
-            partialWarning: warnings.length > 0 ? warnings.join(' ') : null,
+            partialWarning: renderPartialWarning(warningTokens, null, t),
+            ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
           },
         }
       },
@@ -660,19 +683,18 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           return
         }
         let recentMotions: readonly CompanyRoleRecentMotion[] = []
-        let partialWarning: string | null = null
+        const warningTokens: ResourceWarningToken[] = []
         const activeSid = deps.currentSessionId()
         if (activeSid !== undefined) {
           const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => null)
           if (!signal.aborted) {
             if (ledgerRead === null || !ledgerRead.ok) {
-              partialWarning = t('ledger.unreadable')
+              warningTokens.push({ key: 'ledger.unreadable' })
             } else {
-              const warnings: string[] = []
-              if (!ledgerRead.eof) warnings.push(t('ledger.truncated', { limit: LEDGER_READ_LIMIT }))
+              if (!ledgerRead.eof) warningTokens.push({ key: 'ledger.truncated', params: { limit: LEDGER_READ_LIMIT } })
               const parsed = parseMotionLedger(ledgerRead.text)
-              if (!parsed.headerOk) warnings.push(t('ledger.headerMismatch'))
-              if (parsed.badRows.length > 0) warnings.push(t('ledger.badRows', { count: parsed.badRows.length }))
+              if (!parsed.headerOk) warningTokens.push({ key: 'ledger.headerMismatch' })
+              if (parsed.badRows.length > 0) warningTokens.push({ key: 'ledger.badRows', params: { count: parsed.badRows.length } })
               const token = roleId.replace(/-/g, '').toLowerCase()
               recentMotions = parsed.headerOk
                 ? parsed.rows
@@ -680,12 +702,19 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
                     .slice(0, 8)
                     .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
                 : []
-              partialWarning = warnings.length > 0 ? warnings.join(' ') : null
             }
           }
         }
         if (signal.aborted) return
-        yield { ok: true, value: { roleId, recentMotions, partialWarning } }
+        yield {
+          ok: true,
+          value: {
+            roleId,
+            recentMotions,
+            partialWarning: renderPartialWarning(warningTokens, null, t),
+            ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
+          },
+        }
       },
     }), 'company-pack: company-role resource provider')
 

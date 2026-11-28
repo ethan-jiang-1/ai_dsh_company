@@ -84,6 +84,27 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     })
     expect(host.querySelector('.wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
     expect(host.textContent).toContain(zh['sessionPulse.ready'])
+    expect(host.querySelector('.wk-session-pulse-tag-outline')).not.toBeNull()
+
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-company' as SessionId,
+        useSessions: (sel: (state: unknown) => unknown) => sel({
+          byId: {
+            's-company': { id: 's-company' },
+            's-child-1': { id: 's-child-1', parentId: 's-company' },
+          },
+          projectionsBySession: {
+            's-company': { values: { agentPreset: 'ceo', agentTeam: { tasks: [] } } },
+          },
+        }),
+        useAttentionItems: (sel: (items: readonly unknown[]) => unknown) => sel([
+          { kind: 'approval', jumpTo: 's-child-1' },
+        ]),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.textContent).toContain('待拍板 1')
 
     await act(async () => {
       root.render(createElement(SessionRowPulseHover, {

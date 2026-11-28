@@ -5,9 +5,9 @@
  * 键盘 ↑/↓/Enter/Escape；焦点回到触发点。数据源经 `CultivationContextSources` 注入
  * （会话只读本地快照、成品复用成品页签 parser、预览读只取 follow 第一帧）。
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import { CULTIVATION_COPY } from './cultivation-actions.ts'
+import { CULTIVATION_COPY, getCultivationLanguage } from './cultivation-actions.ts'
 import {
   CONTEXT_CANDIDATE_CAP,
   contextSessionLabel,
@@ -50,16 +50,16 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
   const [problem, setProblem] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const panel = useRef<HTMLDivElement>(null)
-  const { sessions, sessionsCapped, sessionsProblem } = useMemo(() => {
-    const result = props.sources.listSessions(props.currentSessionId, props.targetRole)
-    // BUG-340：边界字段 capped 必须跟着结果一起消费（会话路径不产 skipped）。
-    // BUG-366：未知 cwd 的 ok:false 原因必须露出来，不能折成「没有候选」。
-    return result.ok
-      ? { sessions: result.value, sessionsCapped: result.capped ?? 0, sessionsProblem: null as string | null }
-      : { sessions: [], sessionsCapped: 0, sessionsProblem: result.problem }
-  }, [props.sources, props.currentSessionId, props.targetRole])
+  const lang = getCultivationLanguage()
+  const sessionsResult = props.sources.listSessions(props.currentSessionId, props.targetRole)
+  // BUG-340：边界字段 capped 必须跟着结果一起消费（会话路径不产 skipped）。
+  // BUG-366：未知 cwd 的 ok:false 原因必须露出来，不能折成「没有候选」。
+  const { sessions, sessionsCapped, sessionsProblem } = sessionsResult.ok
+    ? { sessions: sessionsResult.value, sessionsCapped: sessionsResult.capped ?? 0, sessionsProblem: null as string | null }
+    : { sessions: [], sessionsCapped: 0, sessionsProblem: sessionsResult.problem }
 
   useEffect(() => {
+    void lang
     const controller = new AbortController()
     let live = true
     void props.sources.listDeliverables(props.currentSessionId, controller.signal).then(result => {
@@ -85,13 +85,16 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
       setProblem(CULTIVATION_COPY.contextCatalogReadFailed(reason))
     })
     return () => { live = false; controller.abort() }
-  }, [props.sources, props.currentSessionId])
+  }, [props.sources, props.currentSessionId, lang])
 
   const current = sessions.find(row => row.current) ?? null
   const recent = sessions.filter(row => !row.current && matches(query, row.title, row.role, contextSessionLabel(row, roleLabel)))
   const currentMatches = current !== null && matches(query, current.title, current.role, contextSessionLabel(current, roleLabel))
   const filteredDeliverables = deliverables.filter(row => matches(query, row.slug, row.result, row.summary))
-  const empty = !currentMatches && recent.length === 0 && filteredDeliverables.length === 0 && !loading
+  const hasAnyCandidates = sessions.length > 0 || deliverables.length > 0
+  const hasVisibleCandidates = currentMatches || recent.length > 0 || filteredDeliverables.length > 0
+  const searchEmpty = !loading && query.trim() !== '' && hasAnyCandidates && !hasVisibleCandidates
+  const trulyEmpty = !loading && !hasAnyCandidates && sessionsProblem === null && problem === null
 
   const move = (direction: 1 | -1): void => {
     const items = [...(panel.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])]
@@ -190,7 +193,8 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
           </>
         )}
       </div>
-      {empty && sessionsProblem === null && <div className="wk-meta">{CULTIVATION_COPY.contextEmpty}</div>}
+      {searchEmpty && <div className="wk-meta">{CULTIVATION_COPY.contextSearchEmpty}</div>}
+      {trulyEmpty && <div className="wk-meta">{CULTIVATION_COPY.contextEmpty}</div>}
       <div className="wk-cultivation-actions">
         <Button onClick={props.onCancel}>{CULTIVATION_COPY.cancel}</Button>
       </div>

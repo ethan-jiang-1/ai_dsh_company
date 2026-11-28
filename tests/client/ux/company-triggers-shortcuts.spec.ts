@@ -188,6 +188,48 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     expect(openTab).toHaveBeenCalledWith('company-ops')
     expect(hubStore.store.getSnapshot().ops).toBe('attention')
 
+    // editable 焦点区域（输入框/textarea）不劫持 Alt+Shift+数字（防止 macOS 输入字符被误触）
+    const editableConsume = vi.fn()
+    listener!({
+      type: 'keydown',
+      gesture: {
+        code: 'Digit2',
+        control: false,
+        alt: true,
+        shift: true,
+        meta: false,
+        repeat: false,
+        composing: false,
+        defaultPrevented: false,
+      },
+      context: { region: 'editable', modal: null, target: null },
+      consume: editableConsume,
+    })
+    expect(editableConsume).not.toHaveBeenCalled()
+    expect(openTab).toHaveBeenCalledTimes(1)
+
+    // describeBinding 可用时采用平台键帽展示
+    const describedCommands: ShortcutFixedCommand[] = []
+    const disposeDescribed = registerCompanyShortcuts(
+      {
+        registerFixed: (cmd) => { describedCommands.push(cmd); return () => {} },
+        observeFixedInput: () => () => {},
+        describeBinding: (binding) => ({
+          binding: null,
+          keys: binding?.code === 'Digit1' ? ['⌥', '⇧', '1'] : ['⌥', '⇧', '2'],
+          issue: null,
+          conflicts: [],
+        }),
+      },
+      {
+        sidebarRight: { openTab: vi.fn() },
+        hubStore,
+        t,
+      },
+    )
+    expect(describedCommands[0]?.keys).toEqual(['⌥', '⇧', '1'])
+    disposeDescribed()
+
     const blockedConsume = vi.fn()
     listener!({
       type: 'keydown',
@@ -265,5 +307,22 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     expect(openTab).toHaveBeenCalledWith('company-archive')
     expect(hubStore.store.getSnapshot().archive).toBe('deliverables')
     dispose()
+  })
+
+  // 负例留证 2026-11-28：openSubagentAside 在窄屏 (<768px) 仍传 preferNewPane: true ⇒ 强拆两列 195px 裁切标签（BUG-414）；按 viewportWidth 门控即绿。BUG-414
+  it('BUG-414：openSubagentAside 在 <768px 窄屏禁用 preferNewPane 分屏', async () => {
+    const { openSubagentAside } = await import('../../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts')
+    const openResource = vi.fn()
+    const sidebarRight = { mounted: { getSnapshot: () => 's1' as SessionId, subscribe: () => () => {} }, openResource }
+    openSubagentAside(sidebarRight, 's1' as SessionId, 'child-1' as SessionId, undefined, 390)
+    expect(openResource).toHaveBeenLastCalledWith(
+      expect.stringContaining('subagentchat/session/child-1'),
+      { preferNewPane: false },
+    )
+    openSubagentAside(sidebarRight, 's1' as SessionId, 'child-1' as SessionId, undefined, 1280)
+    expect(openResource).toHaveBeenLastCalledWith(
+      expect.stringContaining('subagentchat/session/child-1'),
+      { preferNewPane: true },
+    )
   })
 })

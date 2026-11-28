@@ -34,6 +34,7 @@ import { HISTORY_PAGE_MESSAGES, historyCandidates, readPendingAcrossSessions, ty
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import type { CompanyDataInjected } from '../data/use-company-data.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { memberRoleText } from '../roles.ts'
 
 /** 页签体注入面：follow 流 + 浮出 + 挂起项快照 + 会话跳转 + lead 归并。 */
 export interface AttentionTabInjected {
@@ -77,7 +78,10 @@ export const ATTENTION_KEYS: Readonly<Record<AttentionItem['kind'], CompanyKey>>
 function formatWhen(time: number, t: CompanyT): string {
   const delta = Date.now() - time
   if (delta < 60_000) return t('attention.justNow')
-  if (delta < 3_600_000) return t('attention.minutesAgo', { minutes: Math.floor(delta / 60_000) })
+  if (delta < 3_600_000) {
+    const minutes = Math.floor(delta / 60_000)
+    return minutes === 1 ? t('attention.minuteAgo') : t('attention.minutesAgo', { minutes })
+  }
   const isEn = t('meta.language') === 'en'
   return new Date(time).toLocaleTimeString(
     isEn ? 'en-US' : 'zh-CN',
@@ -233,11 +237,13 @@ export function AttentionTab(props: AttentionTabProps) {
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')
 
-  /** 问询/审批的 who 是 sessionId 占位 → displayTitle 解析；流折条目自带 who。 */
+  /** 问询/审批的 who 是 sessionId 占位 → displayTitle 解析；升级按角色本地化；完成自带 who。 */
   const whoOf = (item: AttentionItem): string => {
-    if (item.kind === 'completion' || item.kind === 'escalation') return item.who
+    if (item.kind === 'escalation') return memberRoleText(item.who, t)
+    if (item.kind === 'completion') return item.who
     const summary = byId[item.jumpTo as SessionId]
-    return summary?.displayTitle ?? t('attention.session', { id: shortSessionId(item.jumpTo) })
+    const title = typeof summary?.displayTitle === 'string' ? summary.displayTitle.trim() : ''
+    return title !== '' ? title : t('attention.session', { id: shortSessionId(item.jumpTo) })
   }
 
   return (
@@ -259,7 +265,11 @@ export function AttentionTab(props: AttentionTabProps) {
       {boundaries.asksCapped > 0 && (
         <div className="wk-meta">{t('attention.asksCapped', { count: boundaries.asksCapped, limit: ASKS_CAP })}</div>
       )}
-      {boundaries.failed > 0 && <div className="wk-error">{t('attention.historyFailed', { count: boundaries.failed })}</div>}
+      {boundaries.failed > 0 && (
+        <div className="wk-error">
+          {boundaries.failed === 1 ? t('attention.historyFailedOne') : t('attention.historyFailed', { count: boundaries.failed })}
+        </div>
+      )}
       {boundaries.window === 'some' && <div className="wk-meta">{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>}
       <div className="wk-activity-block">
         <strong>{t('attention.waiting')}</strong>
@@ -274,10 +284,11 @@ export function AttentionTab(props: AttentionTabProps) {
               {waiting.map(item => {
                 const fullWhat = formatAttentionWhat(item, t)
                 const summaryWhat = attentionSummary(fullWhat)
+                const hoverTitle = item.whatToken?.kind === 'approval' ? fullWhat : (item.detail ?? fullWhat)
                 return (
                 <li key={itemKey(item)}>
                   <Tag tone={attentionTone(item.kind)}>{t(ATTENTION_KEYS[item.kind])}</Tag>
-                  {' '}<span title={item.detail ?? fullWhat}>{t('attention.itemLine', { who: whoOf(item), what: summaryWhat })}</span>
+                  {' '}<span title={hoverTitle}>{t('attention.itemLine', { who: whoOf(item), what: summaryWhat })}</span>
                   <span className="wk-meta"> · {formatWhen(item.time, t)}</span>{' '}
                   <Button
                     size="sm"

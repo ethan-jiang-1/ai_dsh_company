@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { StrategyButton } from '../../../packages/company-pack/src/client/startup/StrategyButton.tsx'
 import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { EMPTY_STARTUP_OPTIONS, EMPTY_STARTUP_SETTINGS, type StartupSettings } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 
@@ -77,5 +78,14 @@ describe('StrategyButton', () => {
     const html = render(EMPTY_STARTUP_SETTINGS, true, zh)
     expect(html).toContain('现在是全自动')
     expect(html).not.toContain('做什么:')
+  })
+
+  it('内嵌培养工坊会话自动隐藏策略按钮', () => {
+    const release = registerEmbeddedWorkshopSession('session-1' as never)
+    try {
+      expect(render(EMPTY_STARTUP_SETTINGS, true, zh)).toBe('')
+    } finally {
+      release()
+    }
   })
 })

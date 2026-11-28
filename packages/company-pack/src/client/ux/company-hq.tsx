@@ -24,12 +24,19 @@ import type { UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
-import { attentionItemKey, mergeAttention, type AttentionItem, type LivePending } from '../../lib/presence/attention.ts'
+import { ASKS_CAP, attentionItemKey, mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
 import type { CompanyKey } from '../locales.ts'
-import { historyCandidates, readPendingAcrossSessions, type CandidateSession, type SessionPageFace } from '../presence/attention-history.ts'
+import {
+  HISTORY_PAGE_MESSAGES,
+  historyCandidates,
+  readPendingAcrossSessions,
+  type CandidateSession,
+  type PendingAcrossSessions,
+  type SessionPageFace,
+} from '../presence/attention-history.ts'
 import { registerEmbeddedWorkshopSession } from './workshop-sessions.ts'
 import { CultivationBoard } from '../cultivation/CultivationBoard.tsx'
 import { setCultivationLanguage, type CultivationActionsFactory } from '../cultivation/cultivation-actions.ts'
@@ -382,6 +389,7 @@ function HqCultivationWorkshop({
                 <Pill
                   key={roleId}
                   active={effectiveRole === roleId}
+                  aria-pressed={effectiveRole === roleId}
                   data-hq-cultivation-role={roleId}
                   onClick={() => { pickRole(roleId) }}
                 >
@@ -545,7 +553,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   if (primarySession !== undefined && !knownCultivationIds.has(String(primarySession.id))) {
     pinnedSessionIdRef.current = primarySession.id
   }
-  const [historyItems, setHistoryItems] = useState<readonly AttentionItem[]>([])
+  const [historyState, setHistoryState] = useState<PendingAcrossSessions>({
+    items: [],
+    asksCapped: 0,
+    scanned: 0,
+    failed: 0,
+    window: 'none',
+  })
   const primaryId = primarySession?.id
   // BUG-409：把已订阅的主会话投影透传给 HQ 内嵌的 DeliverablesTab / LedgerTab，确保 companySessionPulse 失效刷新生效；
   // 同形支持上游 UseProjection 二参 selector 重载与按 key 回退（projectionsBySession → primarySession.projectionValues）。
@@ -576,25 +590,39 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
   }, [byId, primaryId, projectionsBySession])
 
+  const lastIdsKeyRef = useRef<string>('')
   useEffect(() => {
     const ids = historyScan.idsKey === '' ? [] : historyScan.idsKey.split('\n')
+    const idsChanged = lastIdsKeyRef.current !== historyScan.idsKey
+    lastIdsKeyRef.current = historyScan.idsKey
     if (ids.length === 0 || pageHistory === undefined) {
-      setHistoryItems([])
+      setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
       return
+    }
+    if (idsChanged) {
+      setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
     }
     const controller = new AbortController()
     void readPendingAcrossSessions(pageHistory, ids, controller.signal)
       .then((rebuilt) => {
-        if (!controller.signal.aborted) setHistoryItems(rebuilt.items)
+        if (!controller.signal.aborted) setHistoryState(rebuilt)
       })
-      .catch(() => { /* fallback to live pending items */ })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: ids.length, window: 'none' })
+        }
+      })
     return () => { controller.abort() }
   }, [historyScan.idsKey, historyScan.pulseKey, pageHistory])
 
   const pendingItems = useMemo(
-    () => mergeAttention(livePendingItems, historyItems).filter(item => item.kind !== 'completion'),
-    [livePendingItems, historyItems],
+    () => mergeAttention(livePendingItems, historyState.items).filter(item => item.kind !== 'completion'),
+    [livePendingItems, historyState.items],
   )
+  const hqPendingBounded = (historyScan.capped > 0 && historyScan.total > 0)
+    || historyState.asksCapped > 0
+    || historyState.failed > 0
+    || historyState.window === 'some'
   const onCultivationSessionCreated = useCallback(
     (createdId: SessionId) => { createdCultivationIdsRef.current.add(String(createdId)) },
     [],
@@ -754,7 +782,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 {rolePreset !== null ? (
                                   <span className="wk-role-badge" data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
                                 ) : null}
-                                <span className="wk-hq-row-label">{displayLabel}</span>
+                                <span className="wk-hq-row-label" title={displayLabel}>{displayLabel}</span>
                                 <Tag tone={item.running ? 'warning' : 'neutral'}>{shortSessionId(item.id)}</Tag>
                                 <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
                                   {t('hq.openSession')}
@@ -771,8 +799,23 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       {historyScan.capped > 0 && historyScan.total > 0 && (
                         <div className="wk-meta">{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
                       )}
+                      {historyState.asksCapped > 0 && (
+                        <div className="wk-meta">{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
+                      )}
+                      {historyState.failed > 0 && (
+                        <div className="wk-error">
+                          {historyState.failed === 1
+                            ? t('attention.historyFailedOne')
+                            : t('attention.historyFailed', { count: historyState.failed })}
+                        </div>
+                      )}
+                      {historyState.window === 'some' && (
+                        <div className="wk-meta">{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
+                      )}
                       {pendingItems.length === 0 ? (
-                        <div className="wk-hq-empty">{t('hq.pendingEmpty')}</div>
+                        <div className="wk-hq-empty">
+                          {hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
+                        </div>
                       ) : (
                         <div className="wk-hq-list">
                           {pendingItems.map(item => (
@@ -780,7 +823,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
                                 {t(ATTENTION_KEYS[item.kind])}
                               </Tag>
-                              <span className="wk-hq-row-label">{formatAttentionWhat(item, t)}</span>
+                              <span className="wk-hq-row-label" title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
                               <Button size="sm" variant="ghost" onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}>
                                 {t('hq.openSession')}
                               </Button>

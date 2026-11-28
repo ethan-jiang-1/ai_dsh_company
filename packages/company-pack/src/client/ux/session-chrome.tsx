@@ -40,6 +40,25 @@ export type SessionRowPulseHoverProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<SessionPulseInjected>
 
+function collectSessionSubtree(
+  sessionId: SessionId,
+  byId: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>> | undefined,
+): ReadonlySet<string> {
+  const family = new Set<string>([String(sessionId)])
+  if (byId === undefined) return family
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [id, entry] of Object.entries(byId)) {
+      if (entry?.parentId !== undefined && family.has(String(entry.parentId)) && !family.has(id)) {
+        family.add(id)
+        changed = true
+      }
+    }
+  }
+  return family
+}
+
 /** 左侧会话悬停卡中的组织脉搏段（非公司会话静默返回 null）。 */
 export function SessionRowPulseHover({
   sessionId,
@@ -49,9 +68,13 @@ export function SessionRowPulseHover({
 }: SessionRowPulseHoverProps): ReactNode {
   const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
   const teamRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentTeam) as TeamProjectionLike | undefined
+  const byId = useSessions(s => (s as unknown as {
+    readonly byId?: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>>
+  }).byId)
+  const familyIds = collectSessionSubtree(sessionId, byId)
   const pendingForSession = useAttentionItems(
     (items: readonly AttentionBadgeItem[]) =>
-      items.filter(item => item.jumpTo === sessionId).length,
+      items.filter(item => familyIds.has(String(item.jumpTo))).length,
   )
   const roleId = asRoleId(presetRaw)
   if (roleId === null) return null
@@ -84,7 +107,7 @@ export function SessionRowPulseHover({
           </Tag>
         ) : null}
         {totalCount === 0 && pendingForSession === 0 ? (
-          <Tag tone="outline">{t('sessionPulse.ready')}</Tag>
+          <Tag tone="outline" className="wk-session-pulse-tag-outline">{t('sessionPulse.ready')}</Tag>
         ) : null}
       </span>
     </div>

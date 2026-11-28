@@ -31,7 +31,17 @@ const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) =>
  * @param props.byId - 本板归一化任务索引（`tasksFromTeamView` 的产物）。
  * @returns 一项依赖标签。
  */
-function DependencyLabel({ id, byId, t }: { readonly id: string; readonly byId: ReadonlyMap<string, TaskRow>; readonly t: CompanyT }) {
+function DependencyLabel({
+  id,
+  byId,
+  roleLabel,
+  t,
+}: {
+  readonly id: string
+  readonly byId: ReadonlyMap<string, TaskRow>
+  readonly roleLabel: (name: string) => string
+  readonly t: CompanyT
+}) {
   const dependency = byId.get(id)
   if (dependency === undefined) {
     return (
@@ -40,7 +50,7 @@ function DependencyLabel({ id, byId, t }: { readonly id: string; readonly byId: 
       </span>
     )
   }
-  const owner = dependency.ownerName ?? t('tasks.unassigned')
+  const owner = dependency.ownerName === null ? t('tasks.unassigned') : roleLabel(dependency.ownerName)
   return (
     <span className="wk-dep" title={`${owner} · ${dependency.subject} · ${id}`} data-dep-id={id}>
       <span className="wk-dep-owner">{owner}</span>
@@ -91,7 +101,7 @@ export function TasksTableView({ view, roleLabel = name => name, t = defaultT }:
                       ? '—'
                       : (
                           <span className="wk-deps">
-                            {task.blockedBy.map(id => <DependencyLabel key={id} id={id} byId={byId} t={t} />)}
+                            {task.blockedBy.map(id => <DependencyLabel key={id} id={id} byId={byId} roleLabel={roleLabel} t={t} />)}
                           </span>
                         )}
                   </div>
@@ -103,7 +113,7 @@ export function TasksTableView({ view, roleLabel = name => name, t = defaultT }:
                     {task.statusGap ? <span className="wk-meta">{` · ${t('tasks.gap.status')}`}</span> : null}
                     {task.revisionGap ? <span className="wk-meta">{` · ${t('tasks.gap.revision')}`}</span> : null}
                   </div>
-                  <div className="wk-task-cell" data-col="owner">{task.ownerName ?? t('tasks.unassigned')}</div>
+                  <div className="wk-task-cell" data-col="owner">{task.ownerName === null ? t('tasks.unassigned') : roleLabel(task.ownerName)}</div>
                 </div>
               ))}
             </div>
@@ -133,7 +143,7 @@ export type TasksActionProps =
 export function TasksAction({ sessionId, leadOf, openTasks, useSessions, t = defaultT }: TasksActionProps) {
   // 活动任务计数：直接读 Lead 的 `agentTeam` 投影（Host 投影帧保持最新，无需轮询）。
   const team = useSessions((state) => state.projectionsBySession[leadOf(sessionId)]?.values.agentTeam)
-  const live = team === undefined
+  const live = !Array.isArray(team?.tasks)
     ? 0
     : team.tasks.filter(task => task.status !== 'completed' && task.status !== 'deleted').length
 

@@ -259,12 +259,12 @@ export function createCultivationView(injected: CultivationViewInjected) {
             className="wk-cult-resize"
             role="separator"
             aria-orientation={layout.stacked ? 'horizontal' : 'vertical'}
-            aria-label={t('cultivation.resizeAria')}
+            aria-label={t(layout.stacked ? 'cultivation.resizeAriaStacked' : 'cultivation.resizeAria')}
             aria-valuemin={layout.stacked ? CHAT_HEIGHT_MIN : CHAT_MIN}
             aria-valuemax={layout.stacked ? CHAT_HEIGHT_MAX : CHAT_MAX}
             aria-valuenow={Math.round(layout.stacked ? chatHeight : chatWidth)}
             tabIndex={0}
-            title={t('cultivation.resizeTitle')}
+            title={t(layout.stacked ? 'cultivation.resizeTitleStacked' : 'cultivation.resizeTitle')}
             onPointerDown={beginResize}
             onKeyDown={onResizeKeyDown}
             onDoubleClick={() => {

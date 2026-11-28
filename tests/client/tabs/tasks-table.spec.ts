@@ -167,5 +167,27 @@ describe('TasksTableView：状态格的降级标记（BUG-277/278）', () => {
         sel({ projectionsBySession: { s1: { values: { agentTeam: VIEW } } } }),
     } as never))
     expect(liveAct).toContain('(5)')
+
+    // TasksAction guards non-array team.tasks; TasksTableView applies roleLabel to owner and dependency labels
+    const malformedAct = renderToStaticMarkup(createElement(TasksAction, {
+      sessionId: 's1',
+      leadOf: (id: string) => id,
+      openTasks: () => {},
+      useSessions: (sel: (s: { projectionsBySession: Record<string, { values: { agentTeam: unknown } }> }) => unknown) =>
+        sel({ projectionsBySession: { s1: { values: { agentTeam: { tasks: null } } } } }),
+    } as never))
+    expect(malformedAct).not.toContain('(')
+    const localizedTable = renderToStaticMarkup(createElement(TasksTableView, {
+      view: {
+        members: [],
+        tasks: [
+          { id: 't1', subject: '上游', status: 'in_progress', revision: 1, ownerName: 'cfo' },
+          { id: 't2', subject: '下游', status: 'pending', revision: 1, ownerName: 'coo', blockedBy: ['t1'] },
+        ],
+      },
+      roleLabel: (name: string) => `ROLE:${name.toUpperCase()}`,
+    }))
+    expect(localizedTable).toContain('ROLE:CFO')
+    expect(localizedTable).toContain('ROLE:COO')
   })
 })

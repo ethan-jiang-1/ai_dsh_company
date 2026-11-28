@@ -244,7 +244,7 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     await click(changeBtn)
     await flush()
 
-    const pickerHost = container.querySelector('#cultivation-context-picker') as HTMLElement
+    const pickerHost = container.querySelector('.wk-cultivation-context-picker') as HTMLElement
     expect(pickerHost).not.toBeNull()
     const pickerInput = pickerHost.querySelector('input') as HTMLInputElement
     expect(pickerInput).not.toBeNull()

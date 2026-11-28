@@ -50,14 +50,16 @@ export function openSubagentAside(
   parentSessionId: SessionId,
   childSessionId: SessionId,
   layout?: { readonly selectPanel: (panel: null) => void },
+  viewportWidth: number | undefined = typeof window === 'undefined' ? undefined : window.innerWidth,
 ): void {
+  const isNarrow = viewportWidth !== undefined && viewportWidth < 768
   openOnSessionSurface(
     sidebarRight,
     layout === undefined ? undefined : () => { layout.selectPanel(null) },
     () => {
       sidebarRight.openResource(
         buildSubagentChatAddress(parentSessionId, childSessionId),
-        { preferNewPane: true },
+        { preferNewPane: !isNarrow },
       )
     },
   )
@@ -156,7 +158,7 @@ function safeOpenHubFromShortcut(
 
 /** 注册三组只读全局快捷键（Alt+Shift+1 / 2 / 3）。 */
 export function registerCompanyShortcuts(
-  shortcuts: Pick<Shortcuts, 'registerFixed' | 'observeFixedInput'>,
+  shortcuts: Pick<Shortcuts, 'registerFixed' | 'observeFixedInput'> & Partial<Pick<Shortcuts, 'describeBinding'>>,
   deps: {
     readonly sidebarRight: Pick<ISidebarRight, 'openTab'> & SidebarRightSurfaceLike
     readonly hubStore: HubSubViewStore
@@ -164,31 +166,35 @@ export function registerCompanyShortcuts(
     readonly returnToMain?: () => void
   },
 ): () => void {
+  const keysFor = (code: 'Digit1' | 'Digit2' | 'Digit3', fallbackDigit: '1' | '2' | '3'): readonly string[] => {
+    const described = shortcuts.describeBinding?.({ code, modifiers: ['alt', 'shift'] })
+    return described !== undefined && described.keys.length > 0 ? described.keys : ['Alt', 'Shift', fallbackDigit]
+  }
   const disposers: Array<() => void> = [
     shortcuts.registerFixed({
       id: COMPANY_SHORTCUT_IDS.ops,
       label: () => deps.t('shortcut.openOps'),
-      keys: ['Alt', 'Shift', '1'],
+      keys: keysFor('Digit1', '1'),
       bindings: [{ code: 'Digit1', modifiers: ['alt', 'shift'] }],
       group: 'application',
     }),
     shortcuts.registerFixed({
       id: COMPANY_SHORTCUT_IDS.team,
       label: () => deps.t('shortcut.openTeam'),
-      keys: ['Alt', 'Shift', '2'],
+      keys: keysFor('Digit2', '2'),
       bindings: [{ code: 'Digit2', modifiers: ['alt', 'shift'] }],
       group: 'application',
     }),
     shortcuts.registerFixed({
       id: COMPANY_SHORTCUT_IDS.archive,
       label: () => deps.t('shortcut.openArchive'),
-      keys: ['Alt', 'Shift', '3'],
+      keys: keysFor('Digit3', '3'),
       bindings: [{ code: 'Digit3', modifiers: ['alt', 'shift'] }],
       group: 'application',
     }),
     shortcuts.observeFixedInput((input: ShortcutFixedInput) => {
       if (input.type !== 'keydown') return
-      if (input.context.modal !== null || input.context.region === 'terminal') return
+      if (input.context.modal !== null || input.context.region === 'terminal' || input.context.region === 'editable') return
       const { gesture } = input
       if (gesture.composing || gesture.defaultPrevented || gesture.repeat) return
       if (!gesture.alt || !gesture.shift || gesture.control || gesture.meta) return

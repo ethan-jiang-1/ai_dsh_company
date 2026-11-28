@@ -122,11 +122,13 @@ describe('mergeAttention', () => {
     { kind: 'question', sessionId: 's-question', what: '今晚吃什么？', since: 5_000 },
   ]
 
-  it('等人的（挂起）在前按时间倒序，告知的在后', () => {
+  it('等人的（挂起）在前按时间倒序，告知的在后（含刷新后历史重建的审批仍排在较新的升级前）', () => {
     const items = mergeAttention(live, [
       { kind: 'completion', who: 'CEO', what: '交付完成：X', time: 9_000, jumpTo: 'lead-1' },
+      { kind: 'escalation', who: 'vp-eng', what: '需拍板架构', time: 8_000, jumpTo: 'lead-1' },
+      { kind: 'approval', id: 'hist-a1', who: 's-old', what: 'request_signoff', time: 2_000, jumpTo: 's-old' },
     ])
-    expect(items.map(item => item.kind)).toEqual(['question', 'approval', 'completion'])
+    expect(items.map(item => item.kind)).toEqual(['question', 'approval', 'approval', 'completion', 'escalation'])
   })
 
   it('问询/审批条目的 who 是 sessionId 占位（面板负责 displayTitle 解析）', () => {

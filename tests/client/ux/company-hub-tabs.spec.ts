@@ -292,6 +292,21 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     await renderArchive()
     const afterFilterBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
     expect(afterFilterBtn?.getAttribute('aria-pressed')).toBe('true')
+    // 3. Visited ledger panel stays mounted (keepAliveVisited) and dual OpsHubTab mounts generate distinct DOM control IDs
+    expect(host.querySelector('[data-company-tab-title="台账"]')).not.toBeNull()
+    const dualHost = document.createElement('div')
+    document.body.append(dualHost)
+    const dualRoot = createRoot(dualHost)
+    await act(async () => {
+      dualRoot.render(createElement('div', null,
+        createElement(OpsHubTab, opsProps(rt, { sessionId: 's-ops-1' })),
+        createElement(OpsHubTab, opsProps(rt, { sessionId: 's-ops-2' })),
+      ))
+    })
+    const tabIds = [...dualHost.querySelectorAll('[role="tab"]')].map(el => el.getAttribute('id'))
+    expect(new Set(tabIds).size).toBe(tabIds.length)
+    act(() => { dualRoot.unmount() })
+    dualHost.remove()
 
     act(() => { root.unmount() })
     host.remove()

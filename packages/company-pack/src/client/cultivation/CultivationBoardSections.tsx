@@ -63,8 +63,8 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
             {processed.map(record => (
               <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.mineRejectedAria(record.id)}>
                 <span className="wk-row-name">
-                  {CULTIVATION_COPY.mineRejectedLine(roleLabel(record.proposerRole), kindNoun(record))}<Tag tone="outline">{record.expectation}</Tag>
-                  <Tag tone="warning">{CULTIVATION_COPY.mineRejectedByTarget}</Tag>
+                  {CULTIVATION_COPY.mineRejectedLine(roleLabel(record.proposerRole), kindNoun(record))}<Tag tone="outline" className="wk-tag-wrap">{record.expectation}</Tag>
+                  <Tag tone="warning" className="wk-tag-wrap">{CULTIVATION_COPY.mineRejectedByTarget}</Tag>
                 </span>
                 <span className="wk-row-task">{CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)}</span>
                 {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.mineRejectedAt(decidedTime(record.decidedAt, Date.now()))}</span>}
@@ -79,7 +79,7 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
                     ? CULTIVATION_COPY.mineSuggestionFor(roleLabel(record.targetRole))
                     : (readOnlyRole ? CULTIVATION_COPY.mineMyCorrectionReadOnly : CULTIVATION_COPY.mineMyCorrection)}
                   {record.status === 'open' && (
-                    <Tag tone="info">
+                    <Tag tone="info" className="wk-tag-wrap">
                       {isSelfRecord(record)
                         ? (readOnlyRole ? CULTIVATION_COPY.minePendingRole : CULTIVATION_COPY.minePendingMe)
                         : CULTIVATION_COPY.minePendingOther}
@@ -87,10 +87,10 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
                   )}
                   {record.status === 'adopted' && (
                     record.revokedAt !== undefined
-                      ? <Tag tone="warning">{CULTIVATION_COPY.mineRevokedByTarget(record.methodSlug)}</Tag>
-                      : <Tag tone="success">{CULTIVATION_COPY.mineAdoptedByTarget(record.methodSlug)}</Tag>
+                      ? <Tag tone="warning" className="wk-tag-wrap">{CULTIVATION_COPY.mineRevokedByTarget(record.methodSlug)}</Tag>
+                      : <Tag tone="success" className="wk-tag-wrap">{CULTIVATION_COPY.mineAdoptedByTarget(record.methodSlug)}</Tag>
                   )}
-                  {record.status === 'rejected' && <Tag tone="warning">{CULTIVATION_COPY.mineRejectedByTarget}</Tag>}
+                  {record.status === 'rejected' && <Tag tone="warning" className="wk-tag-wrap">{CULTIVATION_COPY.mineRejectedByTarget}</Tag>}
                 </span>
                 <span className="wk-row-task">
                   {record.status === 'rejected'
@@ -147,6 +147,7 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
   const revokingRecord = revokingSlug === null
     ? null
     : (inbox.adoptedForViewer.find(r => (r.methodSlug ?? r.id) === revokingSlug) ?? null)
+  const revokeOutcome = revokingRecord === null ? undefined : outcomeOf(revokingRecord.id)
   return (
       <div className="wk-activity-block" aria-label={CULTIVATION_COPY.adoptedAria}>
         <strong>{CULTIVATION_COPY.adoptedTitle}</strong>
@@ -247,9 +248,18 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
                                   className="wk-cultivation-body-input"
                                   rows={3}
                                   maxLength={VERIFICATION_EVIDENCE_LIMIT}
+                                  disabled={pendingIds.has(record.id)}
                                   value={verificationEvidence}
                                   placeholder={CULTIVATION_COPY.verificationEvidencePlaceholder}
                                   onChange={event => { setVerificationEvidence(event.target.value); setVerificationProblem(null) }}
+                                  onKeyDown={event => {
+                                    if (event.key === 'Escape' && !pendingIds.has(record.id)) {
+                                      event.preventDefault()
+                                      setVerifyingId(null)
+                                      setVerificationEvidence('')
+                                      setVerificationProblem(null)
+                                    }
+                                  }}
                                 />
                               </label>
                               <span className="wk-meta">{CULTIVATION_COPY.verificationEvidenceHint}</span>
@@ -298,9 +308,8 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
           <Modal
             open
             onClose={() => { if (!pendingIds.has(revokingRecord.id)) setRevokingSlug(null) }}
-            title={CULTIVATION_COPY.revoke}
+            title={CULTIVATION_COPY.revokeModalTitle}
             closeLabel={CULTIVATION_COPY.cancel}
-            className="wk-cultivation-confirm"
             footer={(
               <>
                 <Button
@@ -315,21 +324,25 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
                   disabled={pendingIds.has(revokingRecord.id)}
                   onClick={() => { void run(revokingRecord.id, revokeLine(revokingSlug), () => { setRevokingSlug(null) }) }}
                 >
-                  {CULTIVATION_COPY.revokeConfirm}
+                  {pendingIds.has(revokingRecord.id) ? CULTIVATION_COPY.running : CULTIVATION_COPY.revokeConfirm}
                 </Button>
               </>
             )}
           >
             <div className="wk-meta wk-cultivation-consequence">{CULTIVATION_COPY.revokeConsequence}</div>
             <div className="wk-meta">{revokingSlug}</div>
+            {revokeOutcome !== undefined && !revokeOutcome.ok && (
+              <div role="alert" className="wk-meta wk-cultivation-problem">{revokeOutcome.text}</div>
+            )}
           </Modal>
         )}
       </div>
   )
 }
 
-export function CultivationJournal({ rows, defaultCollapsed = false }: {
+export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }: {
   readonly rows: readonly CultivationRow[] | null
+  readonly roleLabel?: ((role: string) => string) | undefined
   readonly defaultCollapsed?: boolean | undefined
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -366,11 +379,13 @@ export function CultivationJournal({ rows, defaultCollapsed = false }: {
             {rows === null
               ? <div className="wk-meta">{CULTIVATION_COPY.journalLoading}</div>
               : (
-                <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className="wk-list">
-                  {rows.map(row => (
-                    <div key={row.role} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.journalRowAria(row.label, row.count)}>
+                <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className="wk-list wk-cultivation-list">
+                  {rows.map(row => {
+                    const displayRole = roleLabel === undefined ? row.label : roleLabel(row.role)
+                    return (
+                    <div key={row.role} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.journalRowAria(displayRole, row.count)}>
                       <span className="wk-row-name">
-                        {row.label}
+                        {displayRole}
                         {row.reach === 'unreachable'
                           ? <Tag tone="warning">{CULTIVATION_COPY.journalUnreachable}</Tag>
                           : row.count > 0
@@ -386,7 +401,8 @@ export function CultivationJournal({ rows, defaultCollapsed = false }: {
                         {row.reach === 'ok' && row.count > row.entries.length ? CULTIVATION_COPY.journalMore(row.count) : ''}
                       </span>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             <div className="wk-meta">
@@ -409,7 +425,7 @@ export function CultivationFeedback({ feedback, reachable }: { readonly feedback
             : feedback.length === 0
             ? <div className="wk-meta">{CULTIVATION_COPY.feedbackEmpty}</div>
             : (
-              <div role="list" aria-label={CULTIVATION_COPY.feedbackListAria} className="wk-list">
+              <div role="list" aria-label={CULTIVATION_COPY.feedbackListAria} className="wk-list wk-cultivation-list">
                 {feedback.map(item => (
                   <div key={item.messageId} role="listitem" className="wk-row" aria-label={item.rating === 'positive' ? CULTIVATION_COPY.feedbackPositive : CULTIVATION_COPY.feedbackNegative}>
                     <span className="wk-row-name">

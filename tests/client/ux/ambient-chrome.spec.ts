@@ -106,6 +106,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       null,
       createElement(HeaderAttentionUtility, {
         sessionId: 's1',
+        useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(obs),
         openTab,
         t: tZh,
@@ -338,6 +339,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       } as unknown as ComponentProps<typeof ComposerStatusPill>),
       createElement(HeaderAttentionUtility, {
         sessionId: 's-dyn',
+        useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(mergedObs),
         openTab: vi.fn(),
         t: makeT(zh),
@@ -347,16 +349,59 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     expect(container.querySelector('[data-company-hero-options]')).toBeNull()
     expect(container.querySelector('[data-company-composer-dock]')).not.toBeNull()
     expect(container.textContent).toContain('待办 1')
+    const pillBtn = container.querySelector('[data-company-composer-dock] button') as HTMLButtonElement | null
+    expect(pillBtn?.getAttribute('aria-label')).toContain('待办')
+    expect(pillBtn?.getAttribute('title')).toContain('CEO')
 
     let release: (() => void) | undefined
     act(() => {
       release = registerEmbeddedWorkshopSession('s-dyn' as never)
     })
     expect(container.querySelector('[data-company-composer-dock]')).toBeNull()
+    expect(container.querySelector('[data-company-header-attention]')).toBeNull()
     act(() => {
       release?.()
     })
     expect(container.querySelector('[data-company-composer-dock]')).not.toBeNull()
+    expect(container.querySelector('[data-company-header-attention]')).not.toBeNull()
+
+    // 检核命令切换保留已有目录参数，不拼出双斜杠；非 CEO 空白会话提供职能口吻模板
+    const swapDraft = vi.fn()
+    const useCfo = <S,>(sel: (v: {
+      projectionsBySession: Record<string, { values: Record<string, unknown> }>
+      byId: Record<string, { blank: boolean }>
+    }) => S) => sel({ projectionsBySession: { 's-cfo': { values: { agentPreset: 'cfo' } } }, byId: { 's-cfo': { blank: false } } })
+    const useInputExisting = <S,>(sel: (v: { draft: string }) => S) => sel({ draft: '/req check demo-motion' })
+    const { container: cfoBox } = mountDom(createElement(
+      Fragment,
+      null,
+      createElement(MotionCommandDock, {
+        sessionId: 's-cfo',
+        useSessions: useCfo,
+        useInput: useInputExisting,
+        inputActions: { setDraft: swapDraft },
+        useAttentionItems: useHookFrom(mergedObs),
+        openTab: vi.fn(),
+        onDraftCommand: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionCommandDock>),
+      createElement(HeroMotionOptions, {
+        sessionId: 's-cfo',
+        useSessions: useCfo,
+        inputActions: { setDraft: swapDraft },
+        notifyDraft: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof HeroMotionOptions>),
+    ))
+    act(() => { (cfoBox.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
+    const prdItem = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.prd'])) as HTMLElement
+    act(() => { prdItem.click() })
+    expect(swapDraft).toHaveBeenCalledWith('/prd check demo-motion')
+    act(() => { (cfoBox.querySelector('[data-company-hero-menu]') as HTMLButtonElement).click() })
+    const roleAssess = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['hero.template.roleAssess'])) as HTMLElement
+    expect(roleAssess).toBeDefined()
+    act(() => { roleAssess.click() })
+    expect(swapDraft).toHaveBeenLastCalledWith(expect.stringContaining('CFO'))
 
     // Fallback branches when useSessions / sessionId omitted on HeroMotionOptions / MotionCommandDock
     const { container: fallbackBox } = mountDom(createElement(

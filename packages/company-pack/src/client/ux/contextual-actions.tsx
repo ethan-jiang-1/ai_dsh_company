@@ -4,12 +4,14 @@
  * 2) `sidebar.right.tab.document.actions`：仅对 `.dsh-company/deliverables/.../final.md` 终稿注入动作，
  *    普通 Markdown（如 README.md / drafts）返回 `null`，绝不劫持原生文档预览。
  */
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
+import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
 import type { COMPANY_NS } from '../locales.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
 
 const DELIVERABLE_FINAL_RE = /(?:^|[\\/])\.dsh-company[\\/](?:deliverables|deliverables-archive)[\\/][^\\/]+[\\/]final\.md$/i
 
@@ -28,8 +30,35 @@ export type AssistantCultivateActionProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<ContextualOpenInjected>
 
-/** 高管消息末尾「纠正 / 沉淀方法」按钮。 */
-export function AssistantCultivateAction({ messageId, t, openCultivation }: AssistantCultivateActionProps): ReactNode {
+type AssistantUseSessions = NonNullable<AssistantCultivateActionProps['useSessions']>
+
+function emptyAssistantSessions<S>(sel: (state: {
+  readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> } | undefined>
+}) => S): S {
+  return sel({ projectionsBySession: {} })
+}
+
+/** 高管消息末尾「纠正 / 沉淀方法」按钮（仅公司角色会话展示，内嵌培养工坊与普通非公司会话自动隐藏）。 */
+export function AssistantCultivateAction({
+  sessionId,
+  messageId,
+  useSessions,
+  t,
+  openCultivation,
+}: AssistantCultivateActionProps): ReactNode {
+  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  useEffect(() => {
+    setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    return subscribeEmbeddedWorkshopSessions(() => {
+      setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    })
+  }, [sessionId])
+  const useSessionState: AssistantUseSessions = typeof useSessions === 'function'
+    ? useSessions
+    : (emptyAssistantSessions as unknown as AssistantUseSessions)
+  const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset)
+  const isCompanyRole = typeof presetRaw === 'string' && presetRaw in ROLE_COPY
+  if (embedded || !isCompanyRole) return null
   return (
     <span className="wk-ux-action-wrap" data-company-assistant-action="cultivate">
       <Button

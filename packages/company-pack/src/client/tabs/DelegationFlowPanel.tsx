@@ -66,7 +66,11 @@ export function DelegationFlowPanel({
     <section className="wk-delegation-flow" aria-label={t('delegationFlow.aria')} data-company-delegation="flow">
       <div className="wk-delegation-flow-head">
         <strong>{t('delegationFlow.title')}</strong>
-        <span className="wk-meta">{t('delegationFlow.meta', { nodes: tree.nodes.length, depth: tree.maxDepth })}</span>
+        <span className="wk-meta">
+          {tree.nodes.length === 1
+            ? t('delegationFlow.metaOne', { depth: tree.maxDepth })
+            : t('delegationFlow.meta', { nodes: tree.nodes.length, depth: tree.maxDepth })}
+        </span>
         <Tooltip label={t('delegationFlow.source')} side="bottom">
           <span className="wk-meta wk-info-hint" tabIndex={0} aria-label={t('delegationFlow.source')}>ⓘ</span>
         </Tooltip>

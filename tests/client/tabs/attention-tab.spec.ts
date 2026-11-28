@@ -430,4 +430,41 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
       vi.useRealTimers()
     }
   })
+
+  it('双签悬停 title 本地化、空 displayTitle 回退会话短号、升级发起人本地化且英文 1 分钟用单数', async () => {
+    const tEn = ((k: keyof typeof en, p?: Record<string, string | number>) => (p ? en[k].replace(/\{(\w+)\}/g, (_m, n: string) => String(p[n] ?? '')) : en[k])) as CompanyT
+    const now = Date.now()
+    const host = await mount(createElement(AttentionTab, props({
+      t: tEn,
+      useSessions: (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({
+        byId: { 's-blank-title': { id: 's-blank-title', displayTitle: '   ' } },
+      }),
+      getPending: () => [{
+        kind: 'approval' as const,
+        sessionId: 's-blank-title',
+        id: 'sig-1',
+        what: 'request_signoff: 88% floor',
+        detail: 'request_signoff: 88% floor',
+        whatToken: { kind: 'approval' as const, toolName: 'request_signoff', reason: '88% floor' },
+        since: now - 75_000,
+      }],
+      follow: async function* () {
+        yield {
+          kind: 'history' as const,
+          events: [{
+            type: 'team/message/queued',
+            time: now - 10_000,
+            seq: 9,
+            data: { message: { senderName: 'vp-eng', content: [{ type: 'text', text: '[NEEDS-CLARIFICATION] API scope' }] } },
+          }],
+        }
+      },
+    })))
+    expect(host.textContent).toContain('1 minute ago')
+    expect(host.textContent).toContain('Session ')
+    expect(host.textContent).toContain('VP-Eng')
+    const approvalSpan = [...host.querySelectorAll('li span[title]')].find(el => el.getAttribute('title')?.includes('88% floor'))
+    expect(approvalSpan?.getAttribute('title')).toContain('Executive signoff')
+    expect(approvalSpan?.getAttribute('title')).not.toContain('request_signoff')
+  })
 })

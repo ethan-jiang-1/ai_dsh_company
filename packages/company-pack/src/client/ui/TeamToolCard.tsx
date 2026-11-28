@@ -11,6 +11,7 @@
 import { joinList, listSeparator } from '../ui/list-separator.ts'
 import { useState, type KeyboardEvent } from 'react'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { memberRoleText } from '../roles.ts'
 import { Button, DisclosureRow, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import {
@@ -88,6 +89,19 @@ export interface TeamCardModel {
   readonly output: string | null
 }
 
+const TASK_ACTION_KEYS: Readonly<Record<string, CompanyKey>> = {
+  claim: 'teamCard.taskAction.claim',
+  complete: 'teamCard.taskAction.complete',
+  reassign: 'teamCard.taskAction.reassign',
+  reopen: 'teamCard.taskAction.reopen',
+  delete: 'teamCard.taskAction.delete',
+}
+
+function localizedTaskAction(action: string, t: CompanyT): string {
+  const key = TASK_ACTION_KEYS[action.toLowerCase()]
+  return key === undefined ? action : t(key)
+}
+
 /**
  * 从 wire 事实推导一张团队工具卡的展示内容（纯函数）。
  * @param toolName - wire 工具名（`TEAM_TOOL_KEYS` 之一）。
@@ -114,11 +128,11 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
   let blockIds: readonly string[] = []
   switch (toolName) {
     case 'spawn_teammate':
-      titleToken = name === '' ? { key: 'teamCard.spawnNew' } : { key: 'teamCard.spawn', params: { name } }
+      titleToken = name === '' ? { key: 'teamCard.spawnNew' } : { key: 'teamCard.spawn', params: { name: memberRoleText(name, t) } }
       detail = textOf(args, 'description') || textOf(args, 'prompt') || null
       break
     case 'send_message':
-      titleToken = target === '' ? { key: 'teamCard.sendMember' } : { key: 'teamCard.send', params: { target } }
+      titleToken = target === '' ? { key: 'teamCard.sendMember' } : { key: 'teamCard.send', params: { target: memberRoleText(target, t) } }
       detail = textOf(args, 'message') || null
       break
     case 'list_agents':
@@ -128,7 +142,7 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
       titleToken = { key: 'teamCard.wait' }
       break
     case 'interrupt_agent':
-      titleToken = name === '' ? { key: 'teamCard.interruptMember' } : { key: 'teamCard.interrupt', params: { name } }
+      titleToken = name === '' ? { key: 'teamCard.interruptMember' } : { key: 'teamCard.interrupt', params: { name: memberRoleText(name, t) } }
       break
     case 'team_task_create':
       titleToken = subject === '' ? { key: 'teamCard.taskCreateNew' } : { key: 'teamCard.taskCreate', params: { subject } }
@@ -142,11 +156,13 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
       titleToken = { key: 'teamCard.taskList' }
       break
     case 'team_task_get':
-      titleToken = { key: 'teamCard.taskGet', params: { id: taskId } }
+      titleToken = taskId === '' ? { key: 'teamCard.taskGetPending' } : { key: 'teamCard.taskGet', params: { id: taskId } }
       break
     case 'team_task_update':
-      titleToken = { key: 'teamCard.taskUpdate', params: { id: taskId, action: action === '' ? '' : ` ${action}` } }
-      if (owner !== '') detailToken = { key: 'teamCard.taskAssign', params: { owner } }
+      titleToken = taskId === ''
+        ? { key: 'teamCard.taskUpdatePending' }
+        : { key: 'teamCard.taskUpdate', params: { id: taskId, action: action === '' ? '' : ` ${localizedTaskAction(action, t)}` } }
+      if (owner !== '') detailToken = { key: 'teamCard.taskAssign', params: { owner: memberRoleText(owner, t) } }
       break
     default:
       break
@@ -166,11 +182,22 @@ export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCal
   const { title, titleToken, detail, detailToken, blockIds, state, output } = teamCardModel(toolName, block, t)
   const [expanded, setExpanded] = useState(false)
   const resolvedTitle = titleToken === undefined ? title : t(titleToken.key, titleToken.params)
-  const expandable = output !== null || (detail !== null && detail.length > 60)
+  const resolvedDetail = detail === null
+    ? null
+    : (detailToken === undefined
+      ? detail
+      : t(detailToken.key, {
+          ...detailToken.params,
+          ...(detailToken.ids === undefined
+            ? { ids: joinList(blockIds ?? [], listSeparator(t)) }
+            : { ids: joinList(detailToken.ids, listSeparator(t)) }),
+        }))
+  const isQuiet = QUIET_TEAM_TOOL_KEYS.has(toolName)
+  const expandable = output !== null || (resolvedDetail !== null && resolvedDetail.length > 60) || (isQuiet && inspect !== undefined)
   const open = expanded && expandable
   const toggle = (): void => { setExpanded(value => !value) }
 
-  if (QUIET_TEAM_TOOL_KEYS.has(toolName)) {
+  if (isQuiet) {
     return (
       <div className="wk-team-quiet-row" data-tool={toolName} data-state={state} data-team-tier="quiet">
         <DisclosureRow
@@ -209,31 +236,31 @@ export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCal
 
   return (
     <div className="wk-delegation" data-tool={toolName} data-state={state} data-team-tier="focus">
-      <div
-        className="wk-delegation-head"
-        role={expandable ? 'button' : undefined}
-        tabIndex={expandable ? 0 : undefined}
-        aria-expanded={expandable ? open : undefined}
-        onClick={expandable ? toggle : undefined}
-        onKeyDown={expandable ? toggleFromKeyboard : undefined}
-      >
-        <span className="wk-delegation-role">{resolvedTitle}</span>
-        <Tag tone={stateTagTone(state)}>{t(STATE_KEYS[state])}</Tag>
-        <span style={{ flex: 1 }} />
-        {expandable && <span className="wk-delegation-state">{open ? t('teamCard.collapse') : t('teamCard.expand')}</span>}
+      <div className="wk-delegation-head">
+        <div
+          className="wk-delegation-trigger"
+          role={expandable ? 'button' : undefined}
+          tabIndex={expandable ? 0 : undefined}
+          aria-expanded={expandable ? open : undefined}
+          onClick={expandable ? toggle : undefined}
+          onKeyDown={expandable ? toggleFromKeyboard : undefined}
+        >
+          <span className="wk-delegation-role">{resolvedTitle}</span>
+          <Tag tone={stateTagTone(state)}>{t(STATE_KEYS[state])}</Tag>
+          <span style={{ flex: 1 }} />
+          {expandable && <span className="wk-delegation-state">{open ? t('teamCard.collapse') : t('teamCard.expand')}</span>}
+        </div>
+        {inspect !== undefined ? (
+          <Button size="sm" variant="ghost" onClick={inspect}>{t('teamCard.inspect')}</Button>
+        ) : null}
       </div>
-      {detail !== null && (open || detail.length <= 60)
-        ? <div className="wk-delegation-title">{detailToken === undefined ? detail : t(detailToken.key, { ...detailToken.params, ...(detailToken.ids === undefined ? { ids: joinList(blockIds ?? [], listSeparator(t)) } : { ids: joinList(detailToken.ids, listSeparator(t)) }) })}</div>
+      {resolvedDetail !== null
+        ? <div className="wk-delegation-title">{open || resolvedDetail.length <= 60 ? resolvedDetail : `${resolvedDetail.slice(0, 60)}…`}</div>
         : null}
       {open && output !== null ? (
         <div className="wk-mt-sm">
           <div className="wk-delegation-state">{t('teamCard.result')}</div>
           <pre className="wk-delegation-result" data-role="team-tool-result">{output}</pre>
-        </div>
-      ) : null}
-      {open && inspect !== undefined ? (
-        <div className="wk-delegation-actions">
-          <Button size="sm" variant="outline" onClick={inspect}>{t('teamCard.inspect')}</Button>
         </div>
       ) : null}
     </div>

@@ -62,7 +62,7 @@ describe('CULTIVATION_COPY 语言代理', () => {
     expect(CULTIVATION_COPY.composeTurn(2)).toContain('2')
     expect(cultivationClauseSeparator()).toBe('; ')
     expect(CULTIVATION_COPY.contextCatalogMissing).toContain('deliverables catalog')
-    expect(CULTIVATION_COPY.contextCatalogBadShape).toContain('invalid shape')
+    expect(CULTIVATION_COPY.contextCatalogBadShape).toContain('invalid format')
     expect(CULTIVATION_COPY.contextCatalogReadFailed('boom')).toContain('boom')
     expect(CULTIVATION_COPY.contextCatalogSkipped(2)).toContain('2')
     expect(CULTIVATION_COPY.contextSessionsCapped(3, 8)).toContain('3')

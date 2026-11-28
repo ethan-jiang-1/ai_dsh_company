@@ -154,9 +154,9 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       <CultivationMine inbox={inbox} roleLabel={roleLabel} capList={capList} capControl={capControl} readOnlyRole={readOnlyInspection} />
 
-      <CultivationAdopted board={board} records={board.records} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
+      <CultivationAdopted key={`adopted:${props.currentSessionId ?? ''}:${viewer ?? ''}`} board={board} records={board.records} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
 
-      <CultivationJournal rows={props.journalRows} defaultCollapsed={props.defaultCollapseJournal} />
+      <CultivationJournal rows={props.journalRows} roleLabel={roleLabel} defaultCollapsed={props.defaultCollapseJournal} />
 
       {!readOnlyInspection && (
         <CultivationFeedback feedback={props.feedback} reachable={props.feedbackReachable} />

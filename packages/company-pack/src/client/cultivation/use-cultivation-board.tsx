@@ -6,7 +6,7 @@
  */
 import { cultivationTimeLabel } from './cultivation-actions.ts'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   CULTIVATION_ROLES,
   recordInbox,
@@ -34,6 +34,7 @@ const LIST_CAPS = { inbox: 10, mine: 5, adopted: 5 } as const
 export interface CultivationBoardStateProps {
   readonly viewerRole: string | null
   readonly viewerLabel: string | null
+  readonly currentSessionId?: string | undefined
   readonly workspaceLabel?: string | null | undefined
   readonly recordsProblem?: import('./cultivation-data.ts').CultivationReadProblem | null | undefined
   readonly records: readonly CultivationRecord[] | null
@@ -87,6 +88,18 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
   const [expandedBodies, setExpandedBodies] = useState<Readonly<Record<string, boolean>>>({})
   /** 同一行**在飞的**动作 key（双击护栏：`disabled` 要等重渲染，同一 tick 的第二次点击挡不住）。 */
   const inFlight = useRef<Set<string>>(new Set())
+  const scopeKey = `${props.currentSessionId ?? ''}:${viewer ?? ''}`
+  const lastScopeRef = useRef(scopeKey)
+  useEffect(() => {
+    if (lastScopeRef.current === scopeKey) return
+    lastScopeRef.current = scopeKey
+    setRejectingId(null)
+    setReason('')
+    setReasonProblem(null)
+    setRevokingSlug(null)
+    setOutcomes({})
+    setContextOutcomes({})
+  }, [scopeKey])
   /** 时间标签的锚点：挂载时取一次（轮询重渲染不跳动；跨小时误差可接受，30s 轮询会带新 now）。 */
   const now = Date.now()
   /** 列表折叠：默认只给最近的 `LIST_CAPS[key]` 条，超出部分用「显示全部（共 N 条）」打开。 */
@@ -120,6 +133,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
     if (actions === undefined) return
     // 双击护栏：同一 tick 的两次点击会发两条命令。
     if (inFlight.current.has(key)) return
+    const runScope = scopeKey
     inFlight.current.add(key)
     setPendingIds(previous => new Set(previous).add(key))
     setReasonProblem(null)
@@ -137,6 +151,8 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
         return next
       })
     }
+    // 动作飞行期间若已切会话或视角，不再把旧作用域回执/回调写进新面板状态。
+    if (lastScopeRef.current !== runScope) return
     setOutcomes(previous => ({ ...previous, [key]: result }))
     if (result.ok) {
       after?.()

@@ -81,9 +81,24 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     expect(openCultivation).toHaveBeenCalledWith({ filePath: '/ws/.dsh-company/deliverables/demo/final.md' })
   })
 
-  it('AssistantCultivateAction 携带 messageId 触发培养入口', () => {
+  it('AssistantCultivateAction 仅在公司角色主会话展示并携带 messageId 触发培养入口（非公司会话隐藏）', () => {
     const openCultivation = vi.fn()
-    const { container } = mountDom(createElement(AssistantCultivateAction, {
+    const useSessionsCompany = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
+      sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } } })
+    const useSessionsPlain = <S,>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
+      sel({ projectionsBySession: {} })
+    const { container, rerender } = mountDom(createElement(AssistantCultivateAction, {
+      sessionId: 's1',
+      useSessions: useSessionsPlain,
+      messageId: 'msg-42',
+      t: makeT(zh),
+      openCultivation,
+    } as unknown as ComponentProps<typeof AssistantCultivateAction>))
+    expect(container.querySelector('button')).toBeNull()
+
+    rerender(createElement(AssistantCultivateAction, {
+      sessionId: 's1',
+      useSessions: useSessionsCompany,
       messageId: 'msg-42',
       t: makeT(zh),
       openCultivation,

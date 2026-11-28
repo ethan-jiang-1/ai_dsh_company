@@ -229,16 +229,32 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
       ) : null}
       {filtered.length === 0
         ? (
-            activeFilter === 'all' && trimmedSearch === '' && onRefresh !== undefined
+            counts.total === 0
               ? (
                 <div className="wk-empty-row">
                   <StateNote text={t('deliverables.emptyAll')} />
-                  <Button size="sm" variant="ghost" title={refreshTitle} onClick={onRefresh}>
-                    {t('deliverables.reread')}
-                  </Button>
+                  {trimmedSearch !== '' ? (
+                    <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
+                      {t('deliverables.clearSearch')}
+                    </Button>
+                  ) : null}
+                  {onRefresh !== undefined ? (
+                    <Button size="sm" variant="ghost" title={refreshTitle} onClick={onRefresh}>
+                      {t('deliverables.reread')}
+                    </Button>
+                  ) : null}
                 </div>
               )
-              : <StateNote text={activeFilter === 'all' && trimmedSearch === '' ? t('deliverables.emptyAll') : t('deliverables.emptyFilter')} />
+              : trimmedSearch !== ''
+                ? (
+                  <div className="wk-empty-row">
+                    <StateNote text={t('deliverables.emptySearch', { query: searchQuery.trim() })} />
+                    <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
+                      {t('deliverables.clearSearch')}
+                    </Button>
+                  </div>
+                )
+                : <StateNote text={t('deliverables.emptyFilter')} />
           )
         : (
             <HoverCardGroup className="wk-deliverable-list">
@@ -250,12 +266,12 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                       const isHighlighted = highlightedTarget !== null && matchesFocusTarget(entry, highlightedTarget)
                       const previewMd = `**${entry.slug}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
                       const slugEl = openMotion === undefined ? (
-                        <span className="wk-deliverable-slug" title={entry.slug}>{entry.slug}</span>
+                        <span className="wk-deliverable-slug">{entry.slug}</span>
                       ) : (
                         <button
                           type="button"
                           className="wk-row-link wk-deliverable-slug"
-                          title={t('ledger.openDossier', { slug: entry.slug })}
+                          aria-label={t('ledger.openDossier', { slug: entry.slug })}
                           onClick={() => { openMotion(sessionId, entry.slug) }}
                         >
                           {entry.slug}
@@ -273,7 +289,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                           <Tag tone={resultTone(entry.result)}>{entry.result === '' ? t('deliverables.unfilled') : catalogResultLabel(entry.result, t)}</Tag>
                           <HoverCard
                             grouped
-                            variant="compact"
+                            inline
                             openDelayMs={300}
                             anchor={slugEl}
                             content={(

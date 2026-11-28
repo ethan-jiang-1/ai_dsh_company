@@ -47,7 +47,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
     expect(render(DagTab as never)).toContain('依赖图')
     expect(render(DagTab as never)).toContain('这场动议还没有任务依赖图')
     expect(render(BudgetTab as never)).toContain('用量')
-    expect(render(BudgetTab as never)).toContain('tokens')
+    expect(render(BudgetTab as never)).toContain('令牌')
     expect(render(TasksTab as never)).toContain('任务板')
     expect(render(TasksTab as never)).toContain('读取团队状态…')
   })
@@ -298,13 +298,13 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       await act(async () => {
         root.render(createElement(TeamToolCard, { key: 'focus', toolName: 'spawn_teammate', block: stoppedBlock, inspect } as never))
       })
-      const head = host.querySelector('.wk-delegation-head') as HTMLDivElement
-      await act(async () => { head.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+      const trigger = host.querySelector('.wk-delegation-trigger') as HTMLDivElement
+      await act(async () => { trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
       expect(host.textContent).toContain('spawned ok')
       const inspectFocus = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('查看')) as HTMLButtonElement | undefined
       await act(async () => { inspectFocus?.click() })
       expect(inspect).toHaveBeenCalledTimes(2)
-      await act(async () => { head.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })) })
+      await act(async () => { trigger.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })) })
       expect(host.textContent).not.toContain('spawned ok')
     } finally {
       act(() => { root.unmount() })

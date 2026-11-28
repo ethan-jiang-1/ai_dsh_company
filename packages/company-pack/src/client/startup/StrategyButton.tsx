@@ -9,6 +9,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 import { overriddenEntries, startupRows } from '../../lib/startup/startup-settings.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
 import type { StartupStore } from './startup-store.ts'
 
 /** 注入面：会话 id + 共享仓 + 读盘闭包。 */
@@ -38,6 +39,14 @@ export function strategySummary(values: readonly string[]): string {
 export function StrategyButton(props: StrategyButtonProps): ReactNode {
   const [face, setFace] = useState(() => props.store.get())
   const { sessionId, load } = props
+  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+
+  useEffect(() => {
+    setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    return subscribeEmbeddedWorkshopSessions(() => {
+      setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    })
+  }, [sessionId])
 
   useEffect(() => {
     setFace(props.store.get())
@@ -45,10 +54,13 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
   }, [props.store])
 
   useEffect(() => {
+    if (embedded) return
     const controller = new AbortController()
     void load(sessionId, controller.signal)
     return () => { controller.abort() }
-  }, [load, sessionId])
+  }, [embedded, load, sessionId])
+
+  if (embedded) return null
 
   const rows = startupRows(face.settings, face.options)
   const values = rows.filter(row => !row.isAuto).map(row => row.value ?? '')

@@ -650,7 +650,7 @@ describe('渲染入口自检', () => {
     expect(loadingBox.textContent).toContain(CULTIVATION_COPY.feedbackLoading)
     expect(loadingBox.textContent).not.toContain(CULTIVATION_COPY.feedbackUnreachable)
 
-    // 2. pending revoke locks both Confirm & Cancel; verify & revoke mutually exclude
+    // 2. pending revoke locks both Confirm & Cancel and shows modal alert on failure (BUG-413)
     let resolveRevoke: ((res: ActionOutcome) => void) | undefined
     const pendingActions: CultivationActions = {
       run: () => new Promise(resolve => { resolveRevoke = resolve }),
@@ -665,15 +665,23 @@ describe('渲染入口自检', () => {
 
     await click(button(actionBox, CULTIVATION_COPY.revoke)!)
     expect(actionBox.querySelector('.wk-cultivation-verification-form')).toBeNull()
-    const modal = document.body.querySelector('.wk-cultivation-confirm') as HTMLElement | null
+    const modal = document.body.querySelector('[role="dialog"]') as HTMLElement | null
     expect(modal).not.toBeNull()
+    expect(modal!.classList.contains('wk-cultivation-confirm')).toBe(false)
+    expect(modal!.getAttribute('aria-label')).toBe(CULTIVATION_COPY.revokeModalTitle)
 
     await click(button(modal!, CULTIVATION_COPY.revokeConfirm)!)
-    expect(button(modal!, CULTIVATION_COPY.revokeConfirm)!.disabled).toBe(true)
+    const runningBtn = button(modal!, CULTIVATION_COPY.running)
+    expect(runningBtn).toBeDefined()
+    expect(runningBtn!.disabled).toBe(true)
     expect(button(modal!, CULTIVATION_COPY.cancel)!.disabled).toBe(true)
 
-    resolveRevoke?.({ ok: true, text: 'revoked' })
+    resolveRevoke?.({ ok: false, text: 'revoke denied by host' })
     await act(async () => { await new Promise(r => setTimeout(r, 10)) })
+    const modalAlert = modal!.querySelector('[role="alert"]')
+    expect(modalAlert?.textContent).toContain('revoke denied by host')
+    await click(button(modal!, CULTIVATION_COPY.cancel)!)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
 
     // 3. CultivationCompose unmount mid-submit does not fire onSubmitted/onRefresh
     let resolveSubmit: ((res: ActionOutcome) => void) | undefined
@@ -747,10 +755,14 @@ describe('渲染入口自检', () => {
     expect(container.querySelector('[aria-label="培养待审收件箱"]')).not.toBeNull()
     expect(container.textContent).toContain('毛利底线复盘')
 
+// 负例留证 2026-11-28：撤回 Modal 带 .wk-cultivation-confirm（width:100%）且失败不渲染弹窗 alert ⇒ BUG-413 红；去类并内显 alert 即绿。BUG-413
+// 负例留证 2026-11-28：CultivationJournal / CultivationFeedback 漏挂 wk-cultivation-list 且 CultivationMine 长标签无 wk-tag-wrap ⇒ 窄屏挤压叠行（BUG-414）；补齐即绿。BUG-414
     // PathLabel used for file-path provenance in BOTH CultivationInbox and CultivationAdopted
     const pathTitles = [...container.querySelectorAll('[data-path-label]')].map(el => el.getAttribute('title'))
     expect(pathTitles).toContain('.dsh-company/deliverables/2026-11-28-demo/open-draft.md')
     expect(pathTitles).toContain('.dsh-company/deliverables/2026-11-28-demo/final.md')
+    expect(container.querySelectorAll('[aria-label="工作笔记素材"] .wk-cultivation-list')).toHaveLength(1)
+    expect(container.querySelectorAll('[aria-label="待我处理的培养记录"] .wk-tag-wrap').length).toBeGreaterThanOrEqual(1)
 
     // Fail-loud: unreachable row auto-expands even when defaultCollapseJournal=true
     const { container: failBox } = mount({

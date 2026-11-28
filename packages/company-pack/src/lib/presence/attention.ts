@@ -333,7 +333,12 @@ export function mergeAttention(
     if (item.id !== undefined) seen.add(key)
     return true
   })
-  return [...waiting.sort(byTimeDesc), ...rebuilt.slice().sort(byTimeDesc)]
+  const rebuiltAsks = rebuilt.filter(item => item.kind === 'approval' || item.kind === 'question')
+  const rebuiltNotices = rebuilt.filter(item => item.kind !== 'approval' && item.kind !== 'question')
+  return [
+    ...[...waiting, ...rebuiltAsks].sort(byTimeDesc),
+    ...rebuiltNotices.sort(byTimeDesc),
+  ]
 }
 
 
