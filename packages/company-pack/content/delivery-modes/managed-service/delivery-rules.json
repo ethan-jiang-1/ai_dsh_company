@@ -75,7 +75,7 @@
       "exitPlan"
     ]
   },
-  "notes": "Continuous service is not a one-off project; one motion, one delivery mode. Implementation and maintenance are split into two motions. v1 adds no /delivery check.",
+  "notes": "Continuous service is not a one-off project; one motion, one delivery mode. Implementation and maintenance are split into two motions. The operator and host present gate enforce /delivery check.",
   "requiredSections": {
     "SLA": [
       "## 2. Service hours and availability",

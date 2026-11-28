@@ -197,4 +197,68 @@ describe('registerPrdGate', () => {
       next.cleanup()
     }
   })
+
+  // 负例留证 2026-11-28：去掉 prd-gate 的 req/delivery/错位缺失 meta.md 校验或恢复静默空 catch {} ⇒ 本组用例红；修复后绿。BUG-421
+  it('BUG-421：present 串联 /req check 与 /delivery check、拦错位 drafts/meta.md 且异常打 logger.warn', async () => {
+    const STRS = `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 利益相关方诉求\n- traces: [MR-001]\n`
+    const VALID_PRD = PRD.replace('- traces: [REQ-001]', '- traces: [REQ-002]')
+    const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
+    const p = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+
+    // 1. project-services 缺交付文档 → deny（指出 /delivery check）
+    const missingDelivery = fixture({
+      meta: 'slug: demo\nnumbering: identity\ndeliveryMode: project-services\n',
+      prd: VALID_PRD,
+    })
+    writeFileSync(join(missingDelivery.dir, 'drafts/strs.md'), STRS)
+    try {
+      const { listener } = mount({ overrides: { contentDir: CONTENT_DIR } })
+      const verdict = await listener(present(missingDelivery.workspace, p), async () => ({ kind: 'allow' }))
+      expect(verdict.kind).toBe('deny')
+      if (verdict.kind === 'deny') {
+        expect(verdict.reason).toContain('/delivery check 2026-11-13-demo')
+        expect(verdict.reason).toContain('SOW')
+      }
+    } finally { missingDelivery.cleanup() }
+
+    // 2. drafts/strs.md 有孤儿（缺 traces:）→ PRD check 过但 /req check 红 → deny
+    const badReq = fixture({
+      meta: 'slug: demo\nnumbering: identity\n',
+      prd: VALID_PRD,
+    })
+    writeFileSync(join(badReq.dir, 'drafts/strs.md'), `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 孤儿诉求\n`)
+    try {
+      const { listener } = mount({ overrides: { contentDir: CONTENT_DIR } })
+      const verdict = await listener(present(badReq.workspace, p), async () => ({ kind: 'allow' }))
+      expect(verdict.kind).toBe('deny')
+      if (verdict.kind === 'deny') expect(verdict.reason).toContain('/req check 2026-11-13-demo')
+    } finally { badReq.cleanup() }
+
+    // 3. meta.md 错放到 drafts/meta.md（根目录缺失）→ deny 指出错位
+    const misplaced = fixture({ prd: VALID_PRD })
+    rmSync(join(misplaced.dir, 'meta.md'))
+    writeFileSync(join(misplaced.dir, 'drafts/meta.md'), 'slug: demo\nnumbering: identity\n')
+    try {
+      const { listener } = mount({ overrides: { contentDir: CONTENT_DIR } })
+      const verdict = await listener(present(misplaced.workspace, p), async () => ({ kind: 'allow' }))
+      expect(verdict.kind).toBe('deny')
+      if (verdict.kind === 'deny') expect(verdict.reason).toContain('drafts/meta.md')
+    } finally { misplaced.cleanup() }
+
+    // 4. 异常不静默吞掉，调用 logger.warn 后放行
+    const warned: unknown[][] = []
+    let listener!: Listener
+    registerPrdGate({
+      on: (_ev: string, fn: Listener) => { listener = fn },
+      logger: { warn: (...args: unknown[]) => { warned.push(args) } },
+    } as unknown as Context, {
+      readFile: () => { throw new Error('boom') },
+    })
+    const { workspace, cleanup } = fixture()
+    try {
+      const res = await listener(present(workspace, p), async () => ({ kind: 'allow' }))
+      expect(res.kind).toBe('allow')
+      expect(warned.length).toBe(1)
+    } finally { cleanup() }
+  })
 })

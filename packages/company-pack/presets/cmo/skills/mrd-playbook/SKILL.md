@@ -37,7 +37,7 @@ After the MR is settled, produce the StRS in the same round: write it with `<com
 - Each `### REQ-###` is one stakeholder requirement; the line below writes `traces: [MR-###]` (missing upstream = orphan red).
 - Write "who cares, what they care about, who signs off at acceptance"; **do not write thresholds** (that is PRD/SyRS) and do not write pricing (VP-Sales owns it).
 - `REQ` is an **any-layer** number: StRS/PRD/SyRS share one append-only sequence; the owner takes `max+1` when registering.
-- After writing, run `/req check <slug>` (operator command); fix red, do not bypass it.
+- Operator quality gate: `/req check <slug>` (and `/prd check <slug>`) are human operator commands per R10 (roles never run them or write check scripts in bash); host `present` runs them automatically and blocks incomplete traceability—fix any red diagnostics returned by the operator or `present`, never bypass them.
 
 ## Boundary
 

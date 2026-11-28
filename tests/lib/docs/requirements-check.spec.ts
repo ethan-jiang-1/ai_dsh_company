@@ -430,3 +430,29 @@ describe('退役词/区间断言的结构敏感（BUG-382）', () => {
     expect(checkRequirements({ meta: scope, docs: body }).errors.length).toBeGreaterThan(0)
   })
 })
+
+// 负例留证 2026-11-28：去掉 requirements-check.ts 对 recommendation === 'no-go' 的覆盖豁免 ⇒ 本用例红；豁免并记录 exemptedNoGo 后绿。BUG-420
+describe('no-go MR 覆盖豁免（BUG-420）', () => {
+  it('MRD 含 no-go 机会且未进下游 StRS/PRD 时同时过检并在 exemptedNoGo 记录', () => {
+    const scope = meta(['numbering: identity', 'layers: MRD, StRS, PRD'])
+    const mrdWithNoGo = yaml('MRD', 'json-ledger', `\`\`\`json\n${JSON.stringify({
+      mrd: {
+        version: '0.1',
+        status: 'draft',
+        opportunities: [
+          { id: 'MR-001', title: '主流 SaaS', segment: 'S', pain: 'P', evidence: [{ kind: 'fact', source: '访谈' }], recommendation: 'go' },
+          { id: 'MR-002', title: '不具经济性直投', segment: 'S2', pain: 'P2', evidence: [{ kind: 'fact', source: '复盘' }], recommendation: 'no-go' },
+        ],
+      },
+    })}\n\`\`\``)
+    const docs = [
+      { rel: 'drafts/mrd.md', text: mrdWithNoGo },
+      { rel: 'drafts/strs.md', text: yaml('StRS', 'headings', '### REQ-001 利益相关方诉求\n- traces: [MR-001]\n') },
+      { rel: 'drafts/prd.md', text: yaml('PRD', 'headings', '### REQ-002 产品需求\n- source: [MR-001]\n- traces: [REQ-001]\n') },
+    ]
+    const res = checkRequirements({ meta: scope, docs })
+    expect(res.ok, res.errors.join('\n')).toBe(true)
+    expect(res.index.uncovered).toEqual([])
+    expect(res.index.exemptedNoGo).toEqual(['MR-002'])
+  })
+})

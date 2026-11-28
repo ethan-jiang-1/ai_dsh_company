@@ -26,5 +26,5 @@ definition: headings
 
 ## Coverage and gaps
 
-- Every MR is fulfilled by at least one REQ; state the reason for any deliberate non-coverage.
+- Every non-rejected (`go` / `defer`) MR is fulfilled by at least one REQ; `no-go` MRs stay recorded in `drafts/mrd.md` and are excluded from downstream StRS/PRD coverage.
 - Open items (who decides, what evidence is missing): …

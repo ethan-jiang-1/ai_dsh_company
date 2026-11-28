@@ -17,10 +17,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
-import { readCompanyFileAt, resolveCompanySegments, verifyCompanySubpathAt } from '../run-bundle/company-root.ts'
-import type { CompanyFileRead } from '../run-bundle/company-root.ts'
-import { numberingMarker, numberingVocabularyError } from '../../lib/docs/requirements-check.ts'
+import { listCompanyDraftsAt, readCompanyFileAt, resolveCompanySegments, verifyCompanySubpathAt, type CompanyDraftList, type CompanyFileRead } from '../run-bundle/company-root.ts'
+import { parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
+import { checkRequirements, numberingMarker, numberingVocabularyError, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
+import { formatDeliveryProblems, loadDeliveryRulesForMode } from './delivery-command.ts'
 
 /** 闸门只读这次调用的几件事（结构最小面，测试可直接构造）。 */
 export interface GateToolCall {
@@ -37,10 +38,19 @@ export interface GateToolCall {
   } | undefined
 }
 
+/** 日志最小面（无声吞错改记结构化诊断，BUG-421）。 */
+export interface PrdGateLogger {
+  readonly warn?: (message: string, ...args: unknown[]) => void
+}
+
 /** 注入面（keyless 可测）。 */
 export interface PrdGateDeps {
   readonly check: typeof validateProductDocs
   readonly readFile: (companyHome: string, rel: string) => CompanyFileRead
+  readonly checkReq?: typeof checkRequirements
+  readonly listDrafts?: (companyHome: string, draftsRel: string) => CompanyDraftList
+  readonly contentDir?: string
+  readonly logger?: PrdGateLogger
 }
 
 /** 从 present 的参数里取文件路径（schema = `files: [{ path, description? }]`）。 */
@@ -200,10 +210,56 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
     seen.add(target.slug)
     const base = join('deliverables', target.slug)
     const meta = deps.readFile(target.companyRoot, join(base, 'meta.md'))
-    if (meta.kind === 'missing') continue
     if (meta.kind === 'unsafe') return denyShape(target.slug, 'meta.md', meta.reason)
+    if (meta.kind === 'missing') {
+      const misplacedMeta = deps.readFile(target.companyRoot, join(base, 'drafts/meta.md'))
+      if (misplacedMeta.kind === 'unsafe') return denyShape(target.slug, 'drafts/meta.md', misplacedMeta.reason)
+      if (misplacedMeta.kind === 'text') {
+        return {
+          kind: 'deny',
+          reason: `Pre-present check failed (${target.slug}): meta.md is misplaced at drafts/meta.md; move it to ${base}/meta.md before present.`,
+        }
+      }
+      const mrdAt = deps.readFile(target.companyRoot, join(base, 'drafts/mrd.md'))
+      const prdAt = deps.readFile(target.companyRoot, join(base, 'drafts/prd.md'))
+      if (mrdAt.kind === 'unsafe') return denyShape(target.slug, 'drafts/mrd.md', mrdAt.reason)
+      if (prdAt.kind === 'unsafe') return denyShape(target.slug, 'drafts/prd.md', prdAt.reason)
+      if (mrdAt.kind === 'text' && prdAt.kind === 'text') {
+        return {
+          kind: 'deny',
+          reason: `Pre-present check failed (${target.slug}): drafts/mrd.md and drafts/prd.md both exist but root ${base}/meta.md is missing.`,
+        }
+      }
+      continue
+    }
+
+    const deliveryErrors: string[] = []
+    const mode = parseDeliveryMode(meta.text)
+    if (mode !== 'productized' && deps.contentDir !== undefined) {
+      const loaded = loadDeliveryRulesForMode(deps.contentDir, mode)
+      if (!loaded.ok) {
+        deliveryErrors.push(loaded.message)
+      } else {
+        const checked = validateDeliveryRules(loaded.rules, rel => deps.readFile(target.companyRoot, join(base, rel)))
+        if (checked.unsafePaths.length > 0) {
+          const bad = checked.unsafePaths[0]!
+          return denyShape(target.slug, bad.file, bad.reason)
+        }
+        if (!checked.ok) deliveryErrors.push(...formatDeliveryProblems(checked.problems))
+      }
+    }
+
     const numbering = numberingMarker(meta.text)
-    if (!numbering.declared) continue
+    if (!numbering.declared) {
+      if (deliveryErrors.length === 0) continue
+      const shown = deliveryErrors.slice(0, 12)
+      const more = deliveryErrors.length > shown.length ? `\n- ... (+${deliveryErrors.length - shown.length} more; run /delivery check ${target.slug})` : ''
+      return {
+        kind: 'deny',
+        reason: `Pre-present delivery check failed (${target.slug}):\n- ${shown.join('\n- ')}${more}\n`
+          + `Run \`/delivery check ${target.slug}\` and complete required documents before present.`,
+      }
+    }
     if (!numbering.valid) {
       return {
         kind: 'deny',
@@ -211,21 +267,57 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
           + `修 meta.md 的 numbering（新动议写 \`identity\`；旧动议整行删除），再跑 \`/req check ${target.slug}\` 与 \`/prd check ${target.slug}\`。`,
       }
     }
+
     const mrd = deps.readFile(target.companyRoot, join(base, 'drafts/mrd.md'))
     const prd = deps.readFile(target.companyRoot, join(base, 'drafts/prd.md'))
     for (const [name, read] of [['drafts/mrd.md', mrd], ['drafts/prd.md', prd]] as const) {
       if (read.kind === 'unsafe') return denyShape(target.slug, name, read.reason)
     }
-    // 缺草稿：闸门不能把正常交付卡死；内容面由 `/prd check` 的人类命令给可操作错误。
-    if (mrd.kind !== 'text' || prd.kind !== 'text') continue
-    const result = deps.check(mrd.text, prd.text)
-    if (result.ok) continue
-    const shown = result.errors.slice(0, 12)
-    const more = result.errors.length > shown.length ? `\n- …另有 ${result.errors.length - shown.length} 条，跑 /prd check ${target.slug} 看全量` : ''
+
+    const prdErrors: string[] = []
+    if (mrd.kind === 'text' && prd.kind === 'text') {
+      const prdResult = deps.check(mrd.text, prd.text)
+      if (!prdResult.ok) prdErrors.push(...prdResult.errors)
+    }
+
+    const reqErrors: string[] = []
+    if (deps.checkReq !== undefined) {
+      if (deps.listDrafts !== undefined) {
+        const listed = deps.listDrafts(target.companyRoot, join(base, 'drafts'))
+        if (listed.kind === 'unsafe') return denyShape(target.slug, 'drafts', listed.reason)
+      }
+      const reqDocs: MotionDoc[] = []
+      for (const name of REQ_DOCS) {
+        const rel = `drafts/${name}`
+        const read = deps.readFile(target.companyRoot, join(base, rel))
+        if (read.kind === 'unsafe') return denyShape(target.slug, rel, read.reason)
+        if (read.kind === 'text') reqDocs.push({ rel, text: read.text })
+      }
+      if (reqDocs.length > 0) {
+        const reqResult = deps.checkReq({ meta: { rel: 'meta.md', text: meta.text }, docs: reqDocs })
+        if (!reqResult.ok) reqErrors.push(...reqResult.errors)
+      }
+    }
+
+    const allErrors = [...prdErrors, ...reqErrors, ...deliveryErrors]
+    if (allErrors.length === 0) continue
+    const shown = allErrors.slice(0, 12)
+    const cmds = [
+      ...(prdErrors.length > 0 ? [`/prd check ${target.slug}`] : []),
+      ...(reqErrors.length > 0 ? [`/req check ${target.slug}`] : []),
+      ...(deliveryErrors.length > 0 ? [`/delivery check ${target.slug}`] : []),
+    ]
+    const prdOnly = prdErrors.length > 0 && reqErrors.length === 0 && deliveryErrors.length === 0
+    const title = prdErrors.length > 0
+      ? `交付前 PRD 校验未过（${target.slug}）：`
+      : `Pre-present check failed (${target.slug}):`
+    const more = allErrors.length > shown.length ? `\n- ... (+${allErrors.length - shown.length} more; run ${cmds.join(' / ')})` : ''
+    const footer = prdOnly
+      ? `Run \`/prd check ${target.slug}\` and fix before present; PRD = ### REQ-### (content/templates/prd.md).`
+      : `Run ${cmds.map(c => `\`${c}\``).join(', ')} and fix before present.`
     return {
       kind: 'deny',
-      reason: `交付前 PRD 校验未过（${target.slug}）：\n- ${shown.join('\n- ')}${more}\n`
-        + `先跑 \`/prd check ${target.slug}\` 修完再 present；PRD 定义点 = \`### REQ-###\` 小节（模板 content/templates/prd.md）。`,
+      reason: `${title}\n- ${shown.join('\n- ')}${more}\n${footer}`,
     }
   }
   return undefined
@@ -261,18 +353,26 @@ async function resolveGateCwd(ctx: Context, exec: PreExecuteLike): Promise<strin
 
 /** 注册交付闸门；读取/解析失败放行（不能把正常交付卡死），但形状不安全与坏 numbering 会 deny。 */
 export function registerPrdGate(ctx: Context, overrides: Partial<PrdGateDeps> = {}): void {
-  const deps: PrdGateDeps = { check: validateProductDocs, readFile: readCompanyFileAt, ...overrides }
+  const usesRealReader = overrides.readFile === undefined || overrides.readFile === readCompanyFileAt
+  const deps: PrdGateDeps = {
+    check: validateProductDocs,
+    readFile: readCompanyFileAt,
+    ...(usesRealReader ? { checkReq: checkRequirements, listDrafts: listCompanyDraftsAt } : {}),
+    ...(ctx.logger === undefined ? {} : { logger: ctx.logger }),
+    ...overrides,
+  }
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
     try {
       // SAFETY: dsh 的 pre-execute 事件载荷没有导出结构化类型；这里一次收窄成「name/arguments/agent.cwd/signal」窄面，
-      // 读不到的字段一律当缺席（外层 try/catch 兜底放行，不会把正常交付卡死）。
+      // 读不到的字段一律当缺席（外层 try/catch 打日志并兜底放行，不会把正常交付卡死）。
       const raw = exec as unknown as PreExecuteLike
       const cwd = await resolveGateCwd(ctx, raw)
       const call: GateToolCall = { ...(raw as GateToolCall), ...(cwd === undefined ? {} : { cwd }) }
       const verdict = gateToolCall(call, deps)
       if (verdict !== undefined) return verdict
-    } catch {
-      // 闸门是旁路：读取/解析失败放行，由 /prd check 的人类命令给出可操作错误。
+    } catch (error) {
+      // 闸门是旁路：异常记录结构化日志并放行，由操作员命令给出可操作错误（BUG-421）。
+      deps.logger?.warn?.('prd-gate: unexpected error while gating present', error)
     }
     return next()
   })

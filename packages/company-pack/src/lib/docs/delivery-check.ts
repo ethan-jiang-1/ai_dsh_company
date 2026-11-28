@@ -1,0 +1,114 @@
+/**
+ * 交付模式规则解析与文档/section 校验（纯逻辑，零 node:fs、零 CJK 字面量；`/delivery check` 与 `prd-gate` 共用）。
+ *
+ * 返回结构化 `problems`（BUG-421 + R2 CJK 棘轮 = 0），由 host 命令层统一格式化中英文文案。
+ */
+import { scanDocumentDetailed, sectionStructuralText, splitTableRow } from './markdown-shape.ts'
+import { metaScalarField } from './requirements-check.ts'
+
+export interface DeliveryDocument {
+  readonly file?: string
+  readonly owner?: string
+  readonly template?: string
+}
+
+export interface DeliveryRules {
+  readonly deliveryMode?: string
+  readonly documents?: Record<string, DeliveryDocument>
+  readonly requiredSections?: Record<string, string[]>
+}
+
+export type DeliveryFileLookup =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unsafe'; readonly reason: string }
+
+export type DeliveryProblem =
+  | { readonly code: 'bad-file'; readonly key: string; readonly value: string }
+  | { readonly code: 'unsafe'; readonly key: string; readonly file: string; readonly reason: string }
+  | { readonly code: 'missing'; readonly key: string; readonly file: string }
+  | { readonly code: 'missing-section'; readonly key: string; readonly file: string; readonly needle: string }
+
+export interface DeliveryCheckResult {
+  readonly ok: boolean
+  readonly problems: readonly DeliveryProblem[]
+  readonly unsafePaths: readonly { readonly file: string; readonly reason: string }[]
+  readonly docs: number
+  readonly sections: number
+}
+
+/** 读 `deliveryMode:` 行；缺省/占位符 = `'productized'`（与 `/req check`、`/delivery check` 同口径）。 */
+export function parseDeliveryMode(text: string | undefined): string {
+  const field = metaScalarField(text, 'deliveryMode')
+  if (!field.declared || field.problem !== null) return 'productized'
+  const value = field.value.trim()
+  if (value === '' || (value.startsWith('<') && value.endsWith('>'))) return 'productized'
+  return value
+}
+
+/** 解析 `delivery-rules.json` 文本；非法 JSON/非对象返回 null。 */
+export function parseDeliveryRulesJson(rulesText: string): DeliveryRules | null {
+  try {
+    const parsed = JSON.parse(rulesText) as unknown
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
+    return parsed as DeliveryRules
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 必填小节是否以**结构**出现（BUG-373）：围栏/HTML 注释里的模板样例不算。
+ * `## x` → 结构标题；`| a | b |` → 结构表行的前缀匹配；其它 → 结构行包含。
+ */
+export function hasStructuralSection(text: string, needle: string): boolean {
+  const wanted = needle.trim()
+  const heading = /^(#{1,6})\s+(.*)$/.exec(wanted)
+  if (heading !== null) return sectionStructuralText(text, heading[2] ?? '', (heading[1] ?? '##').length) !== undefined
+  const scan = scanDocumentDetailed(text)
+  if (wanted.startsWith('|')) {
+    const cells = splitTableRow(wanted)
+    return scan.lines.some(line => {
+      if (!line.structural || !line.text.trim().startsWith('|')) return false
+      const row = splitTableRow(line.text)
+      return cells.length <= row.length && cells.every((cell, index) => row[index] === cell)
+    })
+  }
+  return scan.lines.some(line => line.structural && line.text.includes(wanted))
+}
+
+/** 按 `delivery-rules.json` 校验交付文档是否在场及必填 section 是否结构出现。 */
+export function validateDeliveryRules(
+  rules: DeliveryRules,
+  readDraft: (rel: string) => DeliveryFileLookup,
+): DeliveryCheckResult {
+  const problems: DeliveryProblem[] = []
+  const unsafePaths: Array<{ readonly file: string; readonly reason: string }> = []
+  let docs = 0
+  let sections = 0
+  for (const [key, doc] of Object.entries(rules.documents ?? {})) {
+    const file = doc.file
+    if (typeof file !== 'string' || !file.startsWith('drafts/')) {
+      problems.push({ code: 'bad-file', key, value: String(file) })
+      continue
+    }
+    const read = readDraft(file)
+    if (read.kind === 'unsafe') {
+      unsafePaths.push({ file, reason: read.reason })
+      problems.push({ code: 'unsafe', key, file, reason: read.reason })
+      continue
+    }
+    if (read.kind === 'missing') {
+      problems.push({ code: 'missing', key, file })
+      continue
+    }
+    docs += 1
+    for (const needle of rules.requiredSections?.[key] ?? []) {
+      sections += 1
+      if (!hasStructuralSection(read.text, needle)) {
+        problems.push({ code: 'missing-section', key, file, needle })
+      }
+    }
+  }
+  return { ok: problems.length === 0, problems, unsafePaths, docs, sections }
+}

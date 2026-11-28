@@ -61,7 +61,7 @@
       "signoff"
     ]
   },
-  "notes": "A delivery mode is not a product type; the requirements chain still follows the product type. v1 adds no /delivery check; the operator closes out per document-map.",
+  "notes": "A delivery mode is not a product type; the requirements chain still follows the product type. The operator and host present gate enforce /delivery check per document-map.",
   "requiredSections": {
     "SOW": [
       "## 2. Scope",

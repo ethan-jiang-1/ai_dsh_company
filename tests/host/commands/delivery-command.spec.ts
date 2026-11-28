@@ -364,3 +364,13 @@ describe('requiredSections 的标题层级（BUG-380）', () => {
     } finally { cleanup(); rmSync(content, { recursive: true, force: true }) }
   })
 })
+
+// 负例留证 2026-11-28：delivery-rules.json 保留过期文案 `v1 adds no /delivery check` ⇒ 本用例红；清理后绿。BUG-421
+describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
+  it('project-services 与 managed-service 的 delivery-rules.json 不再含过期「无 /delivery check」声明', () => {
+    for (const mode of ['project-services', 'managed-service']) {
+      const raw = readFileSync(join(CONTENT_DIR, 'delivery-modes', mode, 'delivery-rules.json'), 'utf8')
+      expect(raw).not.toContain('v1 adds no /delivery check')
+    }
+  })
+})

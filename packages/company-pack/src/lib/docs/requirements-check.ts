@@ -80,6 +80,7 @@ export interface Definition {
   readonly rel: string
   readonly line: number
   readonly status: string
+  readonly recommendation?: string
   readonly source: readonly string[]
   readonly traces: readonly string[]
   readonly covers: readonly string[]
@@ -101,6 +102,8 @@ export interface RequirementIndex {
   readonly matrix: Readonly<Record<string, readonly string[]>>
   /** 应被覆盖但没有任何下游引用的号。 */
   readonly uncovered: readonly string[]
+  /** 因 MRD `recommendation === 'no-go'` 而合法豁免下游引用的 MR 号（BUG-420）。 */
+  readonly exemptedNoGo: readonly string[]
 }
 
 export interface RequirementsCheckResult {
@@ -133,12 +136,16 @@ const CANONICAL: Readonly<Record<Layer, string>> = {
   'V&V': 'vv-plan.md',
 }
 
+/** 需求文档清单（存在即读；`/req check` 与 `prd-gate` 共用）。 */
+export const REQ_DOCS = ['mrd.md', 'strs.md', 'prd.md', 'syrs.md', 'irs.md', 'vv-plan.md', 'allocation.md'] as const
+
 const emptyIndex = (): RequirementIndex => ({
   definitions: [],
   edges: [],
   counts: { MR: 0, REQ: 0, IF: 0, TC: 0, AC: 0 },
   matrix: {},
   uncovered: [],
+  exemptedNoGo: [],
 })
 
 export const isLayer = (value: string): value is Layer => (LAYERS as readonly string[]).includes(value)
@@ -271,12 +278,13 @@ function jsonLedgerDefinitions(rel: string, text: string, layer: Layer, errors: 
     const root = (parsed as { mrd?: { opportunities?: unknown } }).mrd
     const opportunities = Array.isArray(root?.opportunities) ? root.opportunities : []
     for (const item of opportunities) {
-      const record = item as { id?: unknown; status?: unknown }
+      const record = item as { id?: unknown; status?: unknown; recommendation?: unknown }
       const id = typeof record.id === 'string' ? record.id : ''
       if (!ID_PATTERN.test(id) || idKind(id) !== 'MR') {
         errors.push(tr(`${rel} 的机会条目 id 非法：${String(record.id)}`, `${rel}: invalid opportunity id ${String(record.id)}`))
         continue
       }
+      const recommendation = typeof record.recommendation === 'string' ? record.recommendation.trim() : undefined
       definitions.push({
         id,
         kind: 'MR',
@@ -284,6 +292,7 @@ function jsonLedgerDefinitions(rel: string, text: string, layer: Layer, errors: 
         rel,
         line: lineOf(id),
         status: typeof record.status === 'string' ? record.status : '',
+        ...(recommendation === undefined ? {} : { recommendation }),
         source: [],
         traces: [],
         covers: [],
@@ -642,8 +651,13 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
     if (byId.get(edge.from)?.[0]?.kind === 'TC') tcCovered.add(edge.to)
   }
   const uncovered: string[] = []
+  const exemptedNoGo: string[] = []
   for (const definition of definitions) {
     if (definition.kind === 'AC' || definition.layer === 'V&V') continue
+    if (definition.kind === 'MR' && definition.recommendation === 'no-go') {
+      exemptedNoGo.push(definition.id)
+      continue
+    }
     if (tcScope && (definition.kind === 'REQ' || definition.kind === 'IF')) {
       if (!tcCovered.has(definition.id)) uncovered.push(definition.id)
       continue
@@ -672,6 +686,6 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
     errors,
     warnings,
     layers,
-    index: { definitions, edges, counts, matrix, uncovered },
+    index: { definitions, edges, counts, matrix, uncovered, exemptedNoGo },
   }
 }

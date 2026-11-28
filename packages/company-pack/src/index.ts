@@ -182,8 +182,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   registerDeliverablesCommand(ctx, { dataBlocked, ...blockedFields, workspace, ledgerStorePromise, exportNow, language })
   registerPrdCommand(ctx, { dataBlocked, ...blockedFields, workspace, language })
-  // 交付闸门：present 前跑 `/prd check` 同一判据（2026-11-13 方案 A；旧动议按 numbering 标记豁免）。
-  registerPrdGate(ctx)
+  // 交付闸门：present 前串联 `/prd check` + `/req check` + `/delivery check`（BUG-421；旧动议按 numbering 标记豁免）。
+  registerPrdGate(ctx, { contentDir })
   registerReqCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerDeliveryCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerSettingsCommand(ctx, {

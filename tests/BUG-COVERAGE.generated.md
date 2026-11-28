@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 408 |
-| 有具名守卫 | 305 |
+| 已修卡 | 409 |
+| 有具名守卫 | 306 |
 | 无具名守卫 | 103 |
 | 覆盖率 | 74.8% |
 
@@ -429,3 +429,4 @@
 | 416 | 2026-11-28 | tests/client/ux/company-resources.spec.ts:825 |
 | 417 | 2026-11-28 | tests/client/ux/company-turn-tail.spec.ts:227；tests/client/ux/company-user-text.spec.ts:129 |
 | 418 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:372 |
+| 419 | 2026-11-28 | tests/client/startup/strategy-panel-input.spec.ts:136；tests/client/ui/client-css.spec.ts:396；tests/client/ux/signoff-card.spec.ts:391 |

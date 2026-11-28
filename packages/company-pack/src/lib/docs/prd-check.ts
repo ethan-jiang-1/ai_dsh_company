@@ -323,11 +323,16 @@ function isCalendarDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 
+/** 列表拆分（兼容 ASCII 逗号 `,`、全角逗号 `，` 与中文顿号 `、`；BUG-420）。 */
+function splitListItems(raw: string): string[] {
+  return raw.split(/[,，、]/).map(item => item.trim()).filter(item => item !== '')
+}
+
 function parseBracketList(raw: string): string[] {
   const value = raw.trim()
   if (value === '' || value === '[]') return []
   const inner = value.startsWith('[') && value.endsWith(']') ? value.slice(1, -1) : value
-  return inner.split(',').map(item => item.trim()).filter(item => item !== '')
+  return splitListItems(inner)
 }
 
 
@@ -365,7 +370,7 @@ export function parsePrdSlices(text: string, errors: string[], tr: Tr = ZH_ONLY)
     const goal = cells[1] ?? ''
     const requirementCell = cells[2] ?? ''
     if (/…|\.\.\.|~/.test(requirementCell)) errors.push(tr(`slice ${id} 的 requirements 必须是显式 REQ id（不用区间）`, `slice ${id} requirements must list explicit REQ ids (no ranges)`))
-    const requirements = requirementCell.split(',').map(item => item.trim()).filter(item => item !== '')
+    const requirements = splitListItems(requirementCell)
     for (const reqId of requirements) {
       if (!/^REQ-\d{3}$/.test(reqId)) {
         errors.push(tr(`slice ${id} 含非法 REQ id：${reqId}`, `slice ${id} contains an invalid REQ id: ${reqId}`))
@@ -615,8 +620,11 @@ export function validateProductDocs(mrdText: string, prdText: string, options: {
       else {
         const recommendation = recommendationById.get(sourceId)
         if (recommendation === 'no-go') errors.push(tr(`${requirement.id}.source 指向 no-go 机会 ${sourceId}（no-go 不得进 PRD）`, `${requirement.id}.source points at no-go opportunity ${sourceId} (no-go must not enter the PRD)`))
-        if (recommendation === 'defer' && requirement.priority === 'P0') {
-          errors.push(tr(`${requirement.id}.source 指向 defer 机会 ${sourceId}（defer 不得进 P0，应落 P2/deferred）`, `${requirement.id}.source points at deferred opportunity ${sourceId} (defer must not enter P0; use P2/deferred)`))
+        if (recommendation === 'defer' && requirement.priority !== 'P2' && requirement.status !== 'deferred') {
+          errors.push(tr(
+            `${requirement.id}.source 指向 defer 机会 ${sourceId}（须 priority: P2 或 status: deferred; ${requirement.priority}/${requirement.status})`,
+            `${requirement.id}.source points at defer opportunity ${sourceId} (a deferred requirement must have priority: P2 or status: deferred; got priority=${requirement.priority} / status=${requirement.status})`,
+          ))
         }
       }
     }

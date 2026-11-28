@@ -18,14 +18,12 @@ import { contentMemberFile, isSafeContentId } from './content-id.ts'
 import { isPlainFileInside, readTextInside } from '../fs/safe-file.ts'
 import { ensureCompanyRoot } from '../run-bundle/company-root.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
-import { checkRequirements, isLayer, metaListField, metaScalarField, type MotionDoc } from '../../lib/docs/requirements-check.ts'
+import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
+import { parseDeliveryMode } from '../../lib/docs/delivery-check.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 export const REQ_USAGE = '用法：/req check <deliverables 目录名>（读 .dsh-company/deliverables/<name>/drafts/{mrd,strs,prd,syrs,irs,vv-plan}.md + meta.md）'
 const REQ_USAGE_EN = 'Usage: /req check <deliverables-directory> (reads .dsh-company/deliverables/<name>/drafts/{mrd,strs,prd,syrs,irs,vv-plan}.md + meta.md)'
-
-/** 需求文档清单（存在即读；缺的不报错——缺层由 checker 的 `需求层` 声明判）。 */
-const REQ_DOCS = ['mrd.md', 'strs.md', 'prd.md', 'syrs.md', 'irs.md', 'vv-plan.md', 'allocation.md'] as const
 
 export type ParsedReqCheck =
   | { readonly ok: true; readonly slug: string }
@@ -76,15 +74,6 @@ function parseProductType(text: string | undefined): string | null {
   if (!field.declared || field.problem !== null) return null
   const value = field.value.trim()
   if (value === '' || (value.startsWith('<') && value.endsWith('>'))) return null
-  return value
-}
-
-/** 读 `deliveryMode:` 行；缺省 = productized（不阻塞旧动议）。 */
-function parseDeliveryMode(text: string | undefined): string {
-  const field = metaScalarField(text, 'deliveryMode')
-  if (!field.declared || field.problem !== null) return 'productized'
-  const value = field.value.trim()
-  if (value === '' || (value.startsWith('<') && value.endsWith('>'))) return 'productized'
   return value
 }
 
@@ -339,12 +328,13 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
         const detail = result.errors.map(error => `- ${error}`).join('\n')
         return { kind: 'error' as const, text: tr(`编号校验失败（${parsed.slug}）：\n${detail}`, `Numbering check failed (${parsed.slug}):\n${detail}`) }
       }
-      const { counts, definitions, edges } = result.index
+      const { counts, definitions, edges, exemptedNoGo } = result.index
+      const exemptedNote = exemptedNoGo.length === 0 ? '' : `; no-go exempted (${exemptedNoGo.join(', ')})`
       return {
         kind: 'success' as const,
         text: tr(
-          `编号校验通过（${parsed.slug}）：MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}；层 = ${result.layers.join('/')}${typeNoteZh}${deliveryNoteZh}${deliveryWarningNoteZh}；索引 = ${String(definitions.length)} 条定义 / ${String(edges.length)} 条追溯。`,
-          `Numbering check passed (${parsed.slug}): MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}; layers = ${result.layers.join('/')}${typeNoteEn}${deliveryNoteEn}${deliveryWarningNoteEn}; index = ${String(definitions.length)} definitions / ${String(edges.length)} trace edges.`,
+          `编号校验通过（${parsed.slug}）：MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}；层 = ${result.layers.join('/')}${typeNoteZh}${deliveryNoteZh}${exemptedNote}${deliveryWarningNoteZh}；索引 = ${String(definitions.length)} 条定义 / ${String(edges.length)} 条追溯。`,
+          `Numbering check passed (${parsed.slug}): MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}; layers = ${result.layers.join('/')}${typeNoteEn}${deliveryNoteEn}${exemptedNote}${deliveryWarningNoteEn}; index = ${String(definitions.length)} definitions / ${String(edges.length)} trace edges.`,
         ),
       }
     },

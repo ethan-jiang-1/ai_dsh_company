@@ -5,7 +5,7 @@
  * 读、写都必须先证明：根是 workspace 内的普通目录；中间目录不是 symlink；最终文件不是目录。
  * 这里把「根/子目录/读/原子写」收成一份判据；catalog / ledger / startup / bootstrap / 命令共用。
  */
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync, type Stats } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync, type Stats } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { plainFileProblem, isInside } from '../fs/safe-file.ts'
@@ -415,12 +415,42 @@ export type CompanyFileRead =
  * @param rel - 相对 companyHome 的路径。
  * @returns text / missing / unsafe；`missing/unsafe` 沿用底层判据分桶，不保证精确区分errno；unsafe reason可作诊断文案。
  */
+/** 读 companyHome 下文件并保留形状子类（BUG-156）。 */
 export function readCompanyFileAt(companyHome: string, rel: string): CompanyFileRead {
   let root: string
   try { root = ensureCompanyRootAt(companyHome) } catch (error) {
     return { kind: 'unsafe', reason: `公司盘根不是可读目录：${(error as Error).message}` }
   }
   return readCompanyFileUnderRoot(root, rel, false)
+}
+
+/** 列出 companyHome 下某子目录的直属 .md 普通文件（BUG-421：识别 symlink 越界 `drafts/` 目录）。 */
+export type CompanyDraftList =
+  | { readonly kind: 'files'; readonly files: readonly string[] }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unsafe'; readonly reason: string }
+
+export function listCompanyDraftsAt(companyHome: string, draftsRel: string): CompanyDraftList {
+  let root: string
+  let target: string
+  try {
+    root = ensureCompanyRootAt(companyHome)
+    const segments = verifyCompanySubpathAt(root, draftsRel)
+    target = join(root, ...segments)
+  } catch (error) {
+    return { kind: 'unsafe', reason: `${draftsRel} unsafe path: ${(error as Error).message}` }
+  }
+  const info = lstatOrNull(target)
+  if (info === null) return { kind: 'missing' }
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    return { kind: 'unsafe', reason: `${draftsRel} is not a plain directory` }
+  }
+  try {
+    const entries = readdirSync(target).filter(name => name.endsWith('.md')).sort()
+    return { kind: 'files', files: entries }
+  } catch (error) {
+    return { kind: 'unsafe', reason: `${draftsRel} read failed: ${(error as Error).message}` }
+  }
 }
 
 /** 原子写 companyHome 下文件（父目录安全、目标非目录；symlink 由 rename 替换）。 */

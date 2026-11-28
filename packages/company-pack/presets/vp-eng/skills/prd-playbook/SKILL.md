@@ -1,6 +1,6 @@
 ---
 name: prd-playbook
-description: 'VP-Eng PRD playbook: take CMO MRD+StRS and produce a traceable, acceptance-ready, decomposable product-layer requirements ledger (REQ/AC/slice, source→MR, traces→StRS); pass DoR/DoD and /prd check + /req check; read the shared product-definition spine and the product-type playbook first.'
+description: 'VP-Eng PRD playbook: take CMO MRD+StRS and produce a traceable, acceptance-ready, decomposable product-layer requirements ledger (REQ/AC/slice, source→MR, traces→StRS); satisfy DoR/DoD and /prd + /req gates; read product-definition spine and product-type playbook first.'
 ---
 # PRD playbook (VP-Eng)
 
@@ -25,7 +25,7 @@ engineering consumes it slice by slice, and each REQ can enter the task board in
 6. **Feasibility**: for items over 2 person-weeks, cross-system, or with an undecided dependency, mark "to verify" and write the verification method; do not write guesses as conclusions.
 7. **Pass DoR/DoD**: before `draft → ready`, fields are complete, AC is decidable, source is traceable, dependencies are declared;
    before `accepted`, every AC is verified. Write state changes to the changeLog.
-8. **Mechanical check**: `/prd check <slug>`; fix red, do not bypass it.
+8. **Mechanical check**: Satisfy the `/prd check <slug>` and `/req check <slug>` criteria (human operator commands per R10 enforced automatically by host `present`; roles never run shell check scripts); fix red, do not bypass them.
 
 ## PRD output
 
@@ -36,8 +36,7 @@ Write it with `<company-content>/templates/prd.md`, save to `deliverables/<slug>
 - Body: overview, scope and non-scope, constraints, dependencies and risks, a Slices table (explicit REQ ids, no ranges), then one section per REQ.
   `verification` ∈ `test | demonstration | analysis | inspection`; every REQ needs at least one AC with `given` / `when` / `then`.
 - Numbering: REQ-###, AC-<REQ>-<n>; append-only, never renumber; withdraw through status (`withdrawn`), do not reorder or reuse.
-- Mechanical check: `/prd check <slug>` (structure) + `/req check <slug>` (numbering/layer/traceability); fix red. `present` runs the same PRD check and
-  **blocks the delivery** while it is red — fix the PRD, do not split the delivery to bypass the gate.
+- Mechanical check: `/prd check <slug>` (structure) + `/req check <slug>` (numbering/layer/traceability) are human operator commands (R10); roles do not search outside the workspace or run check scripts in bash. Host `present` runs these checks automatically and **blocks the delivery** while red — fix the PRD/traces, do not split delivery to bypass the gate.
 
 ## Boundary
 

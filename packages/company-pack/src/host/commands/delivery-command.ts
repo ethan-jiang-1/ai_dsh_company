@@ -15,8 +15,13 @@ import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
 import { isPlainFileInside, readTextInside } from '../fs/safe-file.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
-import { metaScalarField } from '../../lib/docs/requirements-check.ts'
-import { scanDocumentDetailed, sectionStructuralText, splitTableRow } from '../../lib/docs/markdown-shape.ts'
+import {
+  parseDeliveryMode,
+  parseDeliveryRulesJson,
+  validateDeliveryRules,
+  type DeliveryProblem,
+  type DeliveryRules,
+} from '../../lib/docs/delivery-check.ts'
 
 export const DELIVERY_USAGE = '用法：/delivery check <deliverables 目录名>（读 meta.md 的 交付模式 + content/delivery-modes/<id>/delivery-rules.json）'
 const DELIVERY_USAGE_EN = 'Usage: /delivery check <deliverables-directory> (reads the delivery mode in meta.md + content/delivery-modes/<id>/delivery-rules.json)'
@@ -46,51 +51,6 @@ export interface DeliveryCommandOptions {
   readonly language?: CompanyLanguageState
 }
 
-interface DeliveryDocument {
-  readonly file?: string
-  readonly owner?: string
-  readonly template?: string
-}
-
-interface DeliveryRules {
-  readonly deliveryMode?: string
-  readonly documents?: Record<string, DeliveryDocument>
-  readonly requiredSections?: Record<string, string[]>
-}
-
-/**
- * 必填小节是否以**结构**出现（BUG-373）：围栏/HTML 注释里的模板样例不算。
- * `## x` → 结构标题；`| a | b |` → 结构表行的前缀匹配；其它 → 结构行包含。
- * @param text - 文档全文。
- * @param needle - 规则里的 requiredSections 原串。
- * @returns 结构上存在即 true。
- */
-function hasStructuralSection(text: string, needle: string): boolean {
-  const wanted = needle.trim()
-  const heading = /^(#{1,6})\s+(.*)$/.exec(wanted)
-  if (heading !== null) return sectionStructuralText(text, heading[2] ?? '', (heading[1] ?? '##').length) !== undefined
-  const scan = scanDocumentDetailed(text)
-  if (wanted.startsWith('|')) {
-    const cells = splitTableRow(wanted)
-    return scan.lines.some(line => {
-      if (!line.structural || !line.text.trim().startsWith('|')) return false
-      const row = splitTableRow(line.text)
-      return cells.length <= row.length && cells.every((cell, index) => row[index] === cell)
-    })
-  }
-  return scan.lines.some(line => line.structural && line.text.includes(wanted))
-}
-
-/** 读 `deliveryMode:` 行；缺省/占位符 = productized。 */
-function parseDeliveryMode(text: string | undefined): string {
-  // 与 `/req check` 同一结构感知判据（BUG-375）：围栏里的示例行不算。
-  const field = metaScalarField(text, 'deliveryMode')
-  if (!field.declared || field.problem !== null) return 'productized'
-  const value = field.value.trim()
-  if (value === '' || (value.startsWith('<') && value.endsWith('>'))) return 'productized'
-  return value
-}
-
 /** 盘上可用的交付模式 id（只用于错误提示）。 */
 function availableModes(contentDir: string): string[] {
   try {
@@ -109,6 +69,48 @@ const readIfExists = (path: string): string | undefined => {
   } catch {
     return undefined
   }
+}
+
+/** 读 `content/delivery-modes/<mode>/delivery-rules.json`（`/delivery check` 与 `prd-gate` 共用，BUG-421）。 */
+export function loadDeliveryRulesForMode(
+  contentDir: string,
+  mode: string,
+  tr: (zh: string, en: string) => string = zh => zh,
+): { readonly ok: true; readonly rules: DeliveryRules } | { readonly ok: false; readonly message: string } {
+  const available = availableModes(contentDir)
+  if (!isSafeContentId(mode) || !available.includes(mode)) {
+    const choices = ['productized', ...available]
+    return { ok: false, message: tr(`未知交付模式「${mode}」；可用：${choices.join(' / ')}`, `Unknown delivery mode "${mode}"; available: ${choices.join(' / ')}`) }
+  }
+  const rulesPath = contentMemberFile(contentDir, 'delivery-modes', mode, 'delivery-rules.json')
+  const rulesText = rulesPath === null ? undefined : readIfExists(rulesPath)
+  if (rulesText === undefined) {
+    return { ok: false, message: tr(`交付模式「${mode}」的 delivery-rules.json 缺失`, `delivery-rules.json is missing for delivery mode "${mode}"`) }
+  }
+  const rules = parseDeliveryRulesJson(rulesText)
+  if (rules === null) {
+    return { ok: false, message: tr(`交付规则不可解析：${rulesPath}`, `Delivery rules are unparsable: ${rulesPath}`) }
+  }
+  return { ok: true, rules }
+}
+
+/** 结构化 `DeliveryProblem` → 可读文案（`/delivery check` 与 `prd-gate` 共用）。 */
+export function formatDeliveryProblems(
+  problems: readonly DeliveryProblem[],
+  tr: (zh: string, en: string) => string = zh => zh,
+): string[] {
+  return problems.map(problem => {
+    if (problem.code === 'bad-file') {
+      return tr(`${problem.key}.file 不是 drafts/<name>.md：${problem.value}`, `${problem.key}.file is not drafts/<name>.md: ${problem.value}`)
+    }
+    if (problem.code === 'unsafe') {
+      return `Unsafe path for ${problem.key} (${problem.file}: ${problem.reason})`
+    }
+    if (problem.code === 'missing') {
+      return tr(`缺 ${problem.key}（${problem.file}）`, `Missing ${problem.key} (${problem.file})`)
+    }
+    return tr(`${problem.key} 缺 section「${problem.needle}」`, `${problem.key} is missing section "${problem.needle}"`)
+  })
 }
 
 /** 注册 `/delivery` 命令。 */
@@ -156,52 +158,25 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
         return { kind: 'error' as const, text: tr(`无法读取交付模式「${mode}」的规则（contentDir 未配置）。`, `Cannot read rules for delivery mode "${mode}" (contentDir is not configured).`) }
       }
       // 模式来自模型可写 meta：先做成员校验，再拼 content 路径；未知/穿越就报错，不读 workspace 规则。
-      const available = availableModes(options.contentDir)
-      if (!isSafeContentId(mode) || !available.includes(mode)) {
-        const choices = ['productized', ...available]
-        return { kind: 'error' as const, text: tr(`未知交付模式「${mode}」；可用：${choices.join(' / ')}`, `Unknown delivery mode "${mode}"; available: ${choices.join(' / ')}`) }
-      }
-      const rulesPath = contentMemberFile(options.contentDir, 'delivery-modes', mode, 'delivery-rules.json')
-      const rulesText = rulesPath === null ? undefined : readIfExists(rulesPath)
-      if (rulesText === undefined) {
-        return { kind: 'error' as const, text: tr(`交付模式「${mode}」的 delivery-rules.json 缺失`, `delivery-rules.json is missing for delivery mode "${mode}"`) }
-      }
-      let rules: DeliveryRules
-      try {
-        rules = JSON.parse(rulesText) as DeliveryRules
-      } catch {
-        return { kind: 'error' as const, text: tr(`交付规则不可解析：${rulesPath}`, `Delivery rules are unparsable: ${rulesPath}`) }
-      }
-      const errors: string[] = []
-      let docs = 0
-      let sections = 0
-      for (const [key, doc] of Object.entries(rules.documents ?? {})) {
-        const file = doc.file
-        if (typeof file !== 'string' || !file.startsWith('drafts/')) {
-          errors.push(tr(`${key}.file 不是 drafts/<name>.md：${String(file)}`, `${key}.file is not drafts/<name>.md: ${String(file)}`))
-          continue
-        }
-        const path = join(root, file)
-        const text = readTextInside(companyRoot, path)
-        if (text === undefined) {
-          errors.push(tr(`缺 ${key}（${file}）`, `Missing ${key} (${file})`))
-          continue
-        }
-        docs += 1
-        for (const needle of rules.requiredSections?.[key] ?? []) {
-          sections += 1
-          if (!hasStructuralSection(text, needle)) errors.push(tr(`${key} 缺 section「${needle}」`, `${key} is missing section "${needle}"`))
-        }
-      }
-      if (errors.length > 0) {
+      const loaded = loadDeliveryRulesForMode(options.contentDir, mode, tr)
+      if (!loaded.ok) return { kind: 'error' as const, text: loaded.message }
+      const checked = validateDeliveryRules(
+        loaded.rules,
+        rel => {
+          const text = readTextInside(companyRoot, join(root, rel))
+          return text === undefined ? { kind: 'missing' } : { kind: 'text', text }
+        },
+      )
+      if (!checked.ok) {
+        const formatted = formatDeliveryProblems(checked.problems, tr)
         return {
           kind: 'error' as const,
-          text: tr(`交付检查失败（${parsed.slug}，${mode}）：\n${errors.map(error => `- ${error}`).join('\n')}`, `Delivery check failed (${parsed.slug}, ${mode}):\n${errors.map(error => `- ${error}`).join('\n')}`),
+          text: tr(`交付检查失败（${parsed.slug}，${mode}）：\n${formatted.map(error => `- ${error}`).join('\n')}`, `Delivery check failed (${parsed.slug}, ${mode}):\n${formatted.map(error => `- ${error}`).join('\n')}`),
         }
       }
       return {
         kind: 'success' as const,
-        text: tr(`交付检查通过（${parsed.slug}）：交付模式 = ${mode}；文档 ${String(docs)} 份；section ${String(sections)} 条。`, `Delivery check passed (${parsed.slug}): delivery mode = ${mode}; ${String(docs)} document(s); ${String(sections)} section(s).`),
+        text: tr(`交付检查通过（${parsed.slug}）：交付模式 = ${mode}；文档 ${String(checked.docs)} 份；section ${String(checked.sections)} 条。`, `Delivery check passed (${parsed.slug}): delivery mode = ${mode}; ${String(checked.docs)} document(s); ${String(checked.sections)} section(s).`),
       }
     },
   })

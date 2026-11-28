@@ -434,3 +434,55 @@ describe('错误明细语言（BUG-338）', () => {
     for (const error of result.errors) expect(error).not.toMatch(/[\u3400-\u9fff]/u)
   })
 })
+
+// 负例留证 2026-11-28：prd-check 退回 .split(',') 或把 defer 写回 priority === 'P0' ⇒ 中文顿号/逗号误报或 defer P1+draft 漏放（BUG-420）；修复后绿。BUG-420
+describe('中文分隔符兼容与 defer 规则对齐（BUG-420）', () => {
+  it('Slices 与 source/dependsOn 支持中文顿号 、 与全角逗号 ，且保持区间禁令红灯', () => {
+    const mrdMulti = mrd({
+      opportunities: [
+        { id: 'MR-001', title: '机会1', segment: 'S', pain: 'P', evidence: [{ kind: 'fact', source: '访谈' }], recommendation: 'go' },
+        { id: 'MR-002', title: '机会2', segment: 'S', pain: 'P', evidence: [{ kind: 'fact', source: '访谈' }], recommendation: 'go' },
+      ],
+    })
+    const twoReqs = [
+      requirementSection({ id: 'REQ-001', source: '[MR-001、MR-002]', dependsOn: '[]' }),
+      requirementSection({
+        id: 'REQ-002',
+        acceptance: '  - AC-002-1\n    - given: 有流水文件\n    - when: 导入\n    - then: 生成对账草稿',
+        source: '[MR-001，MR-002]',
+        dependsOn: '[REQ-001]',
+      }),
+    ].join('\n')
+    const okRes = validateProductDocs(mrdDoc(mrdMulti), prd({
+      slices: '| S1 | 端到端 | REQ-001、REQ-002 | ok |',
+      sections: twoReqs,
+    }))
+    expect(okRes.ok, okRes.errors.join('\n')).toBe(true)
+
+    const rangeRes = validateProductDocs(mrdDoc(mrdMulti), prd({
+      slices: '| S1 | 端到端 | REQ-001…REQ-002 | ok |',
+      sections: twoReqs,
+    }))
+    expect(rangeRes.ok).toBe(false)
+  })
+
+  it('defer 需求仅接受 P2 或 status=deferred；P0+draft 与 P1+draft 均判红，中英双语一致', () => {
+    const deferMrd = mrdDoc(mrd({
+      opportunities: [{ id: 'MR-001', title: '缓做', segment: 'S', pain: 'P', evidence: [{ kind: 'fact', source: '访谈' }], recommendation: 'defer' }],
+    }))
+    const p1Draft = validateProductDocs(deferMrd, prd({ sections: requirementSection({ priority: 'P1', status: 'draft' }) }))
+    expect(p1Draft.ok).toBe(false)
+    expect(p1Draft.errors.join()).toContain('priority: P2')
+    expect(p1Draft.errors.join()).toContain('status: deferred')
+
+    const p1DraftEn = validateProductDocs(deferMrd, prd({ sections: requirementSection({ priority: 'P1', status: 'draft' }) }), { text: (_zh: string, en: string) => en })
+    expect(p1DraftEn.ok).toBe(false)
+    expect(p1DraftEn.errors.join()).toContain('priority: P2')
+    expect(p1DraftEn.errors.join()).not.toMatch(/[\u3400-\u9fff]/u)
+
+    const deferLog = '\n  - 2026-11-28 · vp-eng · 标记为 deferred'
+    expect(validateProductDocs(deferMrd, prd({ sections: requirementSection({ priority: 'P0', status: 'deferred', changeLog: deferLog }) })).ok).toBe(true)
+    expect(validateProductDocs(deferMrd, prd({ sections: requirementSection({ priority: 'P1', status: 'deferred', changeLog: deferLog }) })).ok).toBe(true)
+    expect(validateProductDocs(deferMrd, prd({ sections: requirementSection({ priority: 'P2', status: 'draft' }) })).ok).toBe(true)
+  })
+})
