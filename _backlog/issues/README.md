@@ -4,9 +4,9 @@
 
 ## 活跃清单
 
-**活跃 1 张**（按 [backlog 入口](../README.md) 推敲与确认后再推进；不从归档里自行开工）：
+**活跃 0 张**（按 [backlog 入口](../README.md) 推敲与确认后再推进；不从归档里自行开工）。
 
-- [梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）](2026-11-28-flagship-ux-ui-dsh-showcase.md) — `待落地`（2026-11-28）：以「旗舰驾驶舱体验 × DSH 能力上限标杆示范」双目标，经 W0 探针 + W1 减法与原生视觉对齐 + W2 DSH 高光机制（`userText` 芯片/`ctx.resources`/旁路下钻/会话悬停/R16 里程碑）+ W3 960px 总部与轻量培养 + W4 投影去轮询与几何验收 + W5 能力导览与盲审收口（适配 `/goal` 一口气驱动落地）。
+（2026-11-28 旗舰 UX/UI 重塑与 DSH 标杆示范卡「梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-flagship-ux-ui-dsh-showcase.md)。）
 
 （2026-11-27 Round 3 UX/UI 全面深化审计卡「梦之队 UX/UI Round 3 · 修复回归核验、隐藏深层缝隙、可访问性与真实交互闭环全扫计划」已结归档：已完成 28 单元走查与 Phase 0–3 三路实证，排伪 6 项后立案 `BUG-399..BUG-405` 共 7 张活跃 Bug 卡，0 产品代码改动；去向 = none，卡片见[归档](../_archive/settled_issues/2026-11-27-ux-ui-round3-deep-audit-and-e2e.md)。）
 
@@ -48,6 +48,8 @@
 v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajectory/New terminal 收回卡均已结归档。已结卡见[归档索引](../_archive/README.md)。新问题按 [backlog 入口](../README.md) 立卡，不从归档里自行开工。
 
 ## 近期归档
+
+- 梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）卡 2026-11-28 已结：4 幕渐进式原生高光示范全量落地（Hero 品牌与单菜单 / `userText` 6 角色色标芯片与 `REQ-###` 定位 / `TeamToolCard` 9 工具降噪分层 / 右栏 3→2 收敛回归原生 `GuideBody` / `company-motion://` 与 `company-role://` 自定义协议含 `/req`/`/prd`/`/delivery` 规范检核 / 作战室节点下钻 `subagentchat` / 左栏悬停组织脉搏 / R16 里程碑卡 / 960px 旗舰总部 6 高管墙 + 3 项 Day-0 样板动议 + 轻量培养工坊 / Host `companySessionPulse` 只读投影去轮询 / 中英双语 42 项多视口真实活跃会话几何防线 / 12 项开发者导览），独立只读子代理三轮盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)；卡在[归档](../_archive/settled_issues/2026-11-28-flagship-ux-ui-dsh-showcase.md)。
 
 - UX/UI Round 2 历史遗漏盲区与契约边界深扫卡 2026-11-27 已结：Phase 0–4 白盒 DOM 靶向复现（15/15）+ 双盘 Chromium 实测 + 真模型 `/prd`/`/delivery` 与 `request_signoff` 拒绝流 + HQ 培养工坊套娃与报错实拍，排伪 5 项后实证立出 `BUG-392..BUG-398`（7 张活跃 Bug 卡，只报不修，0 产品代码改动）；去向 = none；卡在[归档](../_archive/settled_issues/2026-11-27-ux-ui-round2-deep-audit-and-e2e.md)。
 

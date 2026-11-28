@@ -376,7 +376,10 @@ export function CultivationCompose(props: CultivationComposeProps) {
                     <Button size="sm" variant="ghost" onClick={() => { setPickerOpen(true) }}>{CULTIVATION_COPY.contextAdd}</Button>
                   </div>
                 )}
-                {context !== null && (
+                {context !== null && (() => {
+                  const isPathOnly = context.ref.kind === 'deliverable' && context.excerpt === context.ref.ref
+                  const canExpand = !isPathOnly && context.excerpt.split('\n').length > 3
+                  return (
                   <div className="wk-cultivation-context-card" aria-label={CULTIVATION_COPY.composeContextAria(context.title)}>
                     <div className="wk-cultivation-context-card-head">
                       <strong>{context.title}</strong>
@@ -389,7 +392,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                       </span>
                     </div>
                     <div className="wk-cultivation-context-excerpt" style={{ whiteSpace: 'pre-wrap' }}>
-                      {context.ref.kind === 'deliverable' && context.excerpt === context.ref.ref
+                      {isPathOnly
                         ? <PathLabel path={context.ref.ref} />
                         : (expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n'))}
                     </div>
@@ -398,17 +401,20 @@ export function CultivationCompose(props: CultivationComposeProps) {
                       <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextSecretWarning}</div>
                     )}
                     <div className="wk-cultivation-actions">
-                      <Button size="sm" variant="ghost" aria-expanded={expanded}
-                        onClick={() => { setExpanded(value => !value) }}>
-                        {expanded ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
-                      </Button>
+                      {canExpand && (
+                        <Button size="sm" variant="ghost" aria-expanded={expanded}
+                          onClick={() => { setExpanded(value => !value) }}>
+                          {expanded ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
+                        </Button>
+                      )}
                       <Button size="sm" variant="ghost" aria-expanded={pickerOpen} onClick={event => { togglePicker(event.currentTarget) }}>
                         {CULTIVATION_COPY.contextChange}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={removeContext}>{CULTIVATION_COPY.contextRemove}</Button>
                     </div>
                   </div>
-                )}
+                  )
+                })()}
                 {pickerOpen && (
                   <div id="cultivation-context-picker">
                     <CultivationContextPicker

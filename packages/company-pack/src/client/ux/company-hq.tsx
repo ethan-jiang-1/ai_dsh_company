@@ -42,6 +42,7 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
+import { readCompanyPulse } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -461,18 +462,23 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const [historyItems, setHistoryItems] = useState<readonly AttentionItem[]>([])
   const primaryId = primarySession?.id
   const historyScan = useMemo(() => {
-    if (primaryId === undefined) return { key: '', total: 0, capped: 0 }
+    if (primaryId === undefined) return { idsKey: '', pulseKey: '', total: 0, capped: 0 }
     const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20)
-    const ids = candidates.ok ? [String(primaryId), ...candidates.ids] : [String(primaryId)]
+    const ids = [...new Set(candidates.ok ? [String(primaryId), ...candidates.ids] : [String(primaryId)])]
+    const pulseSig = ids.map(id => {
+      const pulse = readCompanyPulse(projectionsBySession?.[id as SessionId]?.values)
+      return `${id}:${String(pulse?.revision ?? 0)}`
+    }).join('\n')
     return {
-      key: [...new Set(ids)].join('\n'),
+      idsKey: ids.join('\n'),
+      pulseKey: pulseSig,
       total: candidates.ok ? candidates.total : 0,
       capped: candidates.ok ? candidates.capped : 0,
     }
-  }, [byId, primaryId])
+  }, [byId, primaryId, projectionsBySession])
 
   useEffect(() => {
-    const ids = historyScan.key === '' ? [] : historyScan.key.split('\n')
+    const ids = historyScan.idsKey === '' ? [] : historyScan.idsKey.split('\n')
     if (ids.length === 0 || pageHistory === undefined) {
       setHistoryItems([])
       return
@@ -484,7 +490,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       })
       .catch(() => { /* fallback to live pending items */ })
     return () => { controller.abort() }
-  }, [historyScan.key, pageHistory])
+  }, [historyScan.idsKey, historyScan.pulseKey, pageHistory])
 
   const pendingItems = useMemo(
     () => mergeAttention(livePendingItems, historyItems).filter(item => item.kind !== 'completion'),

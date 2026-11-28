@@ -32,15 +32,35 @@
   - `ui/` —— 共用视觉件：`styles`（CSS 唯一源）、`Brand`、`RoleBadge`、`tab-icons`、`float-geometry`（浮窗几何）、
     `DelegationCard` / `TeamToolCard`（工具卡）。
   - `tabs/` —— 页签面：`company-tabs`（容器外框 `PanelFrame` 与浮出几何）、`company-panels`（看板/依赖图/在场/用量）、`company-hub-tabs`
-    （右栏三合一聚合页签 `OpsHubTab` / `TeamHubTab` / `ArchiveHubTab`）、`hub-subview-store`、`company-tab-registration`
-    （三页签目录 → 类型/body/title/guide 四处贡献）、`tab-copy`（页签三处文案 key 表）、原单页签体 + `TasksPanel`。
-  - `ux/` —— Wave S1–S4 DSH 原生 L0/L1 扩展：`register-s1-ux`..`register-s4-ux`、`ambient-chrome`、`command-views`、
-    `company-guide`（`sidebar.right.tab.guide` L1 透传）、`company-hq`（`main` 全局总部 + 内嵌培养会话）、
-    `company-toast`、`company-triggers-shortcuts`（`@` 角色触发与固定快捷键）、`company-turn-tail`、`contextual-actions`、`signoff-card`。
-  - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作/背景选择器、`cultivation-actions|data|context-data`、
-    `use-cultivation-board`（对话 UI 已于 Wave S3 迁入 `ux/company-hq` 原生内嵌会话）。
-  - `startup/` —— 启动策略面：`StrategyPanel`（`ui-primitives` 控件）、`startup-handlers`、`startup-store`、选项数据与 **preset 挂载健康面**（`preset-health.ts`：启动时点名 broken preset）。
+    （右栏 2 合一聚合页签 `OpsHubTab` 作战室 / `ArchiveHubTab` 档案室 + `CompanyTabMenuItems`）、`hub-subview-store`、
+    `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`tab-copy`、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `TasksPanel`。
+  - `ux/` —— DSH 原生 L0/L1 高阶扩展：
+    - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`ambient-chrome`（Hero 单触发器 / 活跃态检核菜单 / 顶栏按需待办角标 / 超紧凑底栏胶囊）；
+    - `company-user-text`（`@role`/`REQ-###`/`MR-###` 语义芯片）、`company-resources`（`company-motion://` 与 `company-role://` 自定义协议及文档检核）；
+    - `session-chrome`（左侧会话悬停组织脉搏 + `...` 菜单）、`company-hq`（960px 总部 + 6 高管墙 + Day-0 样板动议 + 内嵌培养会话）；
+    - `company-turn-tail`（R16 里程碑卡）、`signoff-card`、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
+  - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`cultivation-actions|data|context-data`、`use-cultivation-board`。
+  - `startup/` —— 启动策略面：`StrategyPanel`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-store` 与选项数据（preset 挂载健康面住 `host/startup/preset-health.ts`）。
   Cordis 各槽仍各自等待声明并负责卸载/重装；构建走 tsdown client 半（产物 `lib/client.js`）。
+
+## Dream Team × DSH 客户端能力对照导览（12 项示范矩阵）
+
+> 面向 DSH 外部插件开发者的实盘参考索引：每一项原生能力仅占 1 个最贴合业务心智的高光舞台，严守零 `vendor/dsh/` 修改与 `PLATFORM_MODULES` 11 包白名单。
+
+| # | 示范舞台 | 界面体验 | DSH 官方 API / 扩展槽 | 本仓源码入口 |
+|---|---|---|---|---|
+| 1 | 0s · Hero 首屏 | 梦之队专属徽标 + 单枚不溢框动议模板菜单 | `conversation.hero.brand.mark` + `conversation.hero.options` + `Menu` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ux/ambient-chrome.tsx`](./client/ux/ambient-chrome.tsx) |
+| 2 | 10s · 主对话流 | `@ceo`/`@vp-eng`/`REQ-###`/`MR-###` 可点语义芯片，与 `@file`/`/cmd` 共存 | `uiConversation.userText.register` + `conversation.user.text.node` + `ReferenceChip` | [`client/ux/company-user-text.tsx`](./client/ux/company-user-text.tsx) |
+| 3 | 10s · 主对话流 | 轮询工具退 24px 流光轻行；委派与沟通升聚焦卡 | `tool.call.toolview` (`priority: -1`) + `DisclosureRow` + `TextShimmer` | [`client/ui/TeamToolCard.tsx`](./client/ui/TeamToolCard.tsx) · [`client/ui/DelegationCard.tsx`](./client/ui/DelegationCard.tsx) |
+| 4 | 10s · 主对话流 | 高管红线双签审批卡（`bash` 等其他审批 100% 透传） | `conversation.composer` chain (`priority: 0`) + `displayReason` | [`client/ux/signoff-card.tsx`](./client/ux/signoff-card.tsx) · [`host/commands/signoff-tool.ts`](./host/commands/signoff-tool.ts) |
+| 5 | 10s · 主对话流 | 有实质委派/双签/终稿的回合末尾展示 R16 里程碑卡 | `uiConversation.events.register` + `conversation.chat.turnTail` | [`client/ux/company-turn-tail.tsx`](./client/ux/company-turn-tail.tsx) |
+| 6 | 30s · 右栏卷宗与档案 | 动议卷宗与高管档案支持 URI 去重聚焦、切 Tab 保活与边界告警 | `ctx.resources.register` + `sidebarRightTabs` (`keepMounted`) + `useResource` | [`client/ux/company-resources.tsx`](./client/ux/company-resources.tsx) |
+| 7 | 30s · 右栏双页签 | 作战室 / 档案室双页签，次要分屏与收起动作进 Tab `...` 菜单 | `sidebarRightTabs.register` + `sidebar.right.tab.menu.item` + `SegmentedControl` | [`client/tabs/company-tab-registration.ts`](./client/tabs/company-tab-registration.ts) · [`client/tabs/company-hub-tabs.tsx`](./client/tabs/company-hub-tabs.tsx) |
+| 8 | 30s · 右栏引导态 | 融入原生居中 R20 胶囊与快捷键提示，全量透传上游工具 | `sidebar.right.tab.guide.entry`（回归原生 `GuideBody`） | [`client/ui/tab-icons.tsx`](./client/ui/tab-icons.tsx) · [`client/tabs/company-tab-registration.ts`](./client/tabs/company-tab-registration.ts) |
+| 9 | 30s · 作战室下钻 | 点击委派树 / DAG 节点高亮依赖链并侧滑打开高管子会话现场 | `sidebarRight.openResource('dsh-resource://subagentchat/...')` | [`client/tabs/DelegationFlowPanel.tsx`](./client/tabs/DelegationFlowPanel.tsx) · [`client/tabs/company-panels.tsx`](./client/tabs/company-panels.tsx) · [`client/ux/company-triggers-shortcuts.ts`](./client/ux/company-triggers-shortcuts.ts) |
+| 10 | 30s · 左侧会话栏 | 悬停会话行零占地弹出组织脉搏卡；`...` 菜单直达总部/培养 | `sidebar.session.row.hover` + `sidebar.workspaces.session.menu.item` (`order: 350/360`) | [`client/ux/session-chrome.tsx`](./client/ux/session-chrome.tsx) |
+| 11 | 60s · 梦之队总部 HQ | 960px 居中流、6 高管墙、3 项 Day-0 样板动议、一体化培养工坊 | `sidebar.panellist` + `main` + `uiWorkspace.startSession` + `embedded` 会话 | [`client/ux/company-hq.tsx`](./client/ux/company-hq.tsx) · [`client/ux/register-s3-ux.ts`](./client/ux/register-s3-ux.ts) |
+| 12 | 全站底层协同 | Host 只读态势投影驱动事件失效刷新 + 高级原生 UI 原语全覆盖 | Host `sessionProjections` (`companySessionPulse`) + `HoverCardGroup`/`MarkdownText`/`PathLabel`/`Modal` | [`host/delegation/company-session-pulse.ts`](./host/delegation/company-session-pulse.ts) · [`client/data/workspace-text.ts`](./client/data/workspace-text.ts) · [`client/tabs/DeliverablesTab.tsx`](./client/tabs/DeliverablesTab.tsx) · [`client/cultivation/CultivationBoardSections.tsx`](./client/cultivation/CultivationBoardSections.tsx) |
 
 **UI 文案纪律（Phase 0 起）**：任何 company Web UI 文案从第一个 commit 就必须 zh+en；改 UI 前加载 `company-ui-change-definition` skill；文案只住 typed `company` 字典，纯 view model 返回 token 而不是中文。A4 未落地，勿引用；当前由 skill + review 守。
 

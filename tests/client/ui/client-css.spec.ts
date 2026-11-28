@@ -87,22 +87,40 @@ describe('客户端 CSS：令牌存在性', () => {
 describe('客户端 CSS：动画元素纯度（animation 声明高于作者声明）', () => {
   const animated = ['.wk-node', '.wk-edge']
 
-  it('带动画的元素自身不声明 opacity / transform（会被动画结束态吃掉）', () => {
+  /** 取逗号选择器列表中每一条的最末复合选择器，判断是否直接落在被动画元素自身（含带属性/伪类后缀）。 */
+  function targetsAnimatedSelf(fullSelector: string): string | null {
+    for (const branch of fullSelector.split(',')) {
+      const leaf = branch.trim().split(/\s+/).pop() ?? ''
+      for (const cls of animated) {
+        if (leaf === cls || leaf.startsWith(`${cls}[`) || leaf.startsWith(`${cls}:`) || leaf.startsWith(`${cls}.`)) {
+          return branch.trim()
+        }
+      }
+    }
+    return null
+  }
+
+  it('带动画的元素自身（含属性选择器）不声明 opacity / transform（会被动画结束态吃掉）', () => {
     const offenders: string[] = []
     for (const rule of rules(STYLES)) {
-      if (!animated.includes(rule.selector)) continue
+      const hit = targetsAnimatedSelf(rule.full)
+      if (hit === null) continue
       for (const property of ['opacity', 'transform']) {
-        if (new RegExp(`(^|;|\\s)${property}\\s*:`).test(rule.body)) offenders.push(`${rule.selector} { ${property} }`)
+        if (new RegExp(`(^|;|\\s)${property}\\s*:`).test(rule.body)) offenders.push(`${hit} { ${property} }`)
       }
     }
     expect(offenders, `动画元素上出现会被覆盖的属性：${offenders.join('；')}`).toEqual([])
   })
 
-  it('完成态降透明落在**不被动画的子元素**上（结构性钉子）', () => {
+  it('完成态与依赖链淡化降透明均落在**不被动画的子元素**上（结构性钉子）', () => {
     const dim = rules(STYLES).find(rule => /^\.wk-node\[data-status='completed'\]\s+\./.test(rule.full))
     expect(dim, '找不到"完成态降透明"规则，或它没落在子元素上').toBeDefined()
     expect(dim!.body).toContain('opacity')
     expect(dim!.full).toContain('.wk-dag-card')
+
+    const chainDim = rules(STYLES).find(rule => /\.wk-node\[data-dimmed=['"]true['"]\]\s+\.wk-dag-card/.test(rule.full))
+    expect(chainDim, '找不到 DAG 依赖链高亮降透明规则，或它没落在子元素 .wk-dag-card 上').toBeDefined()
+    expect(chainDim!.body).toContain('opacity')
   })
 })
 
@@ -263,11 +281,22 @@ describe('客户端 CSS：窄栏不换行护栏与响应式折叠（BUG-386 / BU
   })
 })
 
-describe('客户端 CSS 与原语标尺反回归守卫（W1）', () => {
-  it('styles.ts 不含离标圆角（6px/7px/9px/10px）且已撤掉 3px 强色装饰条 .wk-pane-strip', () => {
+describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
+  it('styles.ts 不含离标或未令牌化像素圆角（除 6px 微进度条 .wk-bar 3px 豁免）且已撤掉 .wk-pane-strip', () => {
     const offScaleRadii = [...STYLES.matchAll(/border-radius:\s*(6|7|9|10)px\b/g)].map(m => m[0])
     expect(offScaleRadii).toEqual([])
+    const nonTokenPxRadii = [...STYLES.matchAll(/border-radius:\s*(\d+)px\b/g)]
+      .map(m => Number(m[1]))
+      .filter(px => px !== 3 && px < 999)
+    expect(nonTokenPxRadii).toEqual([])
     expect(STYLES).not.toContain('.wk-pane-strip')
+  })
+
+  it('W2 userText 角色芯片定义并真实消费 --wk-chip-accent（六角色互有色标通道）', () => {
+    expect(STYLES).toMatch(/var\(--wk-chip-accent\b/)
+    for (const role of ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo']) {
+      expect(STYLES).toContain(`.wk-role-chip-wrap[data-role="${role}"]`)
+    }
   })
 
   it('client/src 不含原生 <select> 与 <table className="wk-table"> 粗犷表单/表格控件', () => {

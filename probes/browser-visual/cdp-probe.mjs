@@ -594,20 +594,48 @@ try {
       const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
       const heroMenu = document.querySelector('.wk-hero-menu, .wk-ux-hero-options, [data-company-hero-options]');
       const heroRect = heroMenu ? heroMenu.getBoundingClientRect() : null;
-      const heroClipped = heroRect !== null && (heroRect.right > vw + 1 || heroRect.left < -1 || heroRect.width <= 0);
-      const pill = document.querySelector('.wk-composer-pill');
+      const heroParentRect = heroMenu?.parentElement ? heroMenu.parentElement.getBoundingClientRect() : null;
+      const heroClipped = heroRect !== null && (
+        heroRect.right > vw + 1
+        || heroRect.left < -1
+        || heroRect.width <= 0
+        || (heroParentRect !== null && heroParentRect.width > 0 && heroRect.right > heroParentRect.right + 2)
+      );
+      const pill = document.querySelector('[data-company-composer-dock], .wk-composer-status');
       const pillRect = pill ? pill.getBoundingClientRect() : null;
-      const pillWrapped = pill !== null && pillRect !== null && (pillRect.height > 36 || /色：\\n|角色\\n/.test(pill.innerText ?? ''));
-      const seat = document.querySelector('[data-conversation-region="composer"]') ?? document.querySelector('[data-composer-seat]');
-      const scroller = seat?.parentElement ?? null;
-      const scrollerHeight = scroller ? scroller.clientHeight : 0;
-      const composerInput = document.querySelector('[data-composer-input]');
-      const inputHeight = composerInput ? Math.min(composerInput.getBoundingClientRect().height + 84, 180) : 120;
-      const isHero = heroMenu !== null || document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') !== null;
-      const activeChromeHeight = isHero ? inputHeight : (seat ? seat.offsetHeight : inputHeight);
-      const chatHeightRatio = vh > 0 && scrollerHeight > 0 ? Number(((scrollerHeight - activeChromeHeight) / vh).toFixed(3)) : 0;
-      const scrollerRatio = vh > 0 && scrollerHeight > 0 ? Number((scrollerHeight / vh).toFixed(3)) : 0;
-      return { vw, vh, docOverflow, heroClipped, pillWrapped, scrollerRatio, chatHeightRatio, isHero };
+      const pillWrapped = pill !== null && pillRect !== null && (
+        pillRect.width <= 0
+        || pillRect.height > 36
+        || /色：\\n|角色\\n/.test(pill.innerText ?? '')
+      );
+      const chatRegion = document.querySelector('[data-conversation-region="chat"]');
+      const seat = document.querySelector('[data-conversation-region="composer"]');
+      const phase = chatRegion?.getAttribute('data-content-phase') ?? '';
+      const isHero = phase === 'hero'
+        || heroMenu !== null
+        || document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') !== null;
+      const chatHeight = chatRegion ? chatRegion.getBoundingClientRect().height : 0;
+      const seatHeight = seat ? seat.getBoundingClientRect().height : 0;
+      const visibleChatHeight = Math.max(0, chatHeight - seatHeight);
+      const chatHeightRatio = vh > 0 && chatHeight > 0 ? Number((visibleChatHeight / vh).toFixed(3)) : 0;
+      const headerCorner = document.querySelector('[data-conversation-header-corner]');
+      const headerNav = headerCorner?.parentElement?.querySelector('nav') ?? null;
+      const headerRect = headerNav ? headerNav.getBoundingClientRect() : null;
+      const cornerRect = headerCorner ? headerCorner.getBoundingClientRect() : null;
+      const headerTitleWidth = headerRect ? Math.round(headerRect.width) : 0;
+      const headerTitleCrushed = !isHero && headerNav !== null && (
+        headerTitleWidth < 48
+        || (headerRect !== null && headerRect.height > 44)
+        || (headerRect !== null && cornerRect !== null && cornerRect.width > 0 && headerRect.right > cornerRect.left + 4)
+      );
+      const roleChipCount = document.querySelectorAll('.wk-role-chip-wrap').length;
+      const reqChipCount = document.querySelectorAll('.wk-req-chip-wrap').length;
+      const turnTailCount = document.querySelectorAll('.wk-turn-tail, [data-company-turn-tail]').length;
+      return {
+        vw, vh, docOverflow, heroClipped, pillPresent: pill !== null, pillWrapped,
+        chatHeightRatio, isHero, phase, headerTitlePresent: headerNav !== null, headerTitleWidth, headerTitleCrushed,
+        roleChipCount, reqChipCount, turnTailCount,
+      };
     })()`);
     const measureHq = () => evaluate(`(() => {
       const vw = window.innerWidth;
@@ -619,6 +647,59 @@ try {
       const containerWidth = rect ? Math.round(rect.width) : 0;
       return { vw, docOverflow, hqPresent: container !== null, containerWidth, execCount, starterCount };
     })()`);
+    const enterHeroSession = async () => {
+      const alreadyHero = await evaluate(`(() => {
+        const region = document.querySelector('[data-conversation-region="chat"]');
+        return (region?.getAttribute('data-content-phase') ?? '') === 'hero';
+      })()`) === true;
+      if (alreadyHero) return true;
+      await evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => /^(新会话|New session|New chat)/i.test((b.textContent ?? '').trim()));
+        if (btn !== undefined) btn.click();
+      })()`);
+      return await waitForCondition(`(() => {
+        const region = document.querySelector('[data-conversation-region="chat"]');
+        return (region?.getAttribute('data-content-phase') ?? '') === 'hero';
+      })()`, 4000, 100);
+    };
+    const enterActiveSessionKeyless = async () => {
+      const alreadyActive = await evaluate(`(() => {
+        const region = document.querySelector('[data-conversation-region="chat"]');
+        const phase = region?.getAttribute('data-content-phase') ?? '';
+        return phase === 'active' && document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') === null;
+      })()`) === true;
+      if (alreadyActive) return true;
+      // 优先点击左侧边栏中已存在的非空会话（绝不误点顶部的插件/自动化任务/梦之队总部导航项）
+      const clickedSidebar = await evaluate(`(() => {
+        const navBlacklist = /^(新会话|New session|New chat|插件|Plugins|自动化任务|Automations|梦之队总部|Dream Team HQ|更多|More|工作区|Workspaces|company-workspace)$/i;
+        const all = [...document.querySelectorAll('aside button, nav button, aside [role="button"], [data-session-id], [role="treeitem"]')];
+        const exact = all.find(el => /REQ-001|Product Kickoff|新产品立项/.test((el.textContent ?? '').trim()));
+        const byUntitled = exact ?? all.find(el => {
+          const text = (el.textContent ?? '').trim();
+          const rect = el.getBoundingClientRect();
+          return rect.left < 280 && rect.top > 240 && rect.height >= 24 && rect.height <= 48
+            && (/未命名|Untitled/.test(text) || el.querySelector('.wk-role-badge') !== null);
+        });
+        const fallback = byUntitled ?? all.find(el => {
+          const text = (el.textContent ?? '').trim();
+          const rect = el.getBoundingClientRect();
+          return rect.left < 280 && rect.top > 280 && rect.height >= 24 && rect.height <= 48
+            && text !== '' && !navBlacklist.test(text);
+        });
+        if (fallback === undefined) return false;
+        fallback.click();
+        return true;
+      })()`) === true;
+      if (!clickedSidebar) return false;
+      return await waitForCondition(`(() => {
+        const region = document.querySelector('[data-conversation-region="chat"]');
+        const phase = region?.getAttribute('data-content-phase') ?? '';
+        const dock = document.querySelector('[data-company-composer-dock], .wk-composer-status');
+        return phase === 'active'
+          && document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') === null
+          && dock !== null;
+      })()`, 8000, 120);
+    };
 
     let shotDir;
     if (evidenceShotsDir !== undefined) {
@@ -626,42 +707,42 @@ try {
       mkdirSync(shotDir, { recursive: true });
     }
 
-    // 1) Capture Hero + War Room golden shots at 1440x900 light
+    // 1) Hero golden shot (1440x900 light, right sidebar closed)
+    await handle.setViewport(1440, 900);
+    await applyTheme('light');
+    await setRightSidebar(false);
+    await enterHeroSession();
+    await sleep(200);
     if (shotDir !== undefined) {
-      await handle.setViewport(1440, 900);
-      await applyTheme('light');
-      await setRightSidebar(false);
-      await sleep(200);
       const heroShot = join(shotDir, '01-hero-light-1440.png');
       if (await handle.screenshot(heroShot)) verdict.evidenceShots.push(heroShot);
-
-      await setRightSidebar(true);
-      await openCompanyTab(tabs[0].title, { direct: true });
-      await sleep(250);
-      const warroomShot = join(shotDir, '02-chat-warroom-1440.png');
-      if (await handle.screenshot(warroomShot)) verdict.evidenceShots.push(warroomShot);
     }
 
-    // 2) Multi-viewport × dual-theme geometric assertions on Hero/Chat + HQ
+    // 2) Phase A: Hero & HQ multi-viewport × dual-theme geometric assertions (plus right-sidebar-open Hero check)
     await setRightSidebar(false);
     for (const vp of viewports) {
       await handle.setViewport(vp.width, vp.height);
       for (const theme of themes) {
         await applyTheme(theme);
         const shell = await measureShell();
-        const shellEntry = { surface: 'shell', viewport: vp.label, theme, ...shell };
-        layoutChecks.push(shellEntry);
-        if (shell?.docOverflow === true) layoutFailures.push(`shell ${vp.label} ${theme}: docOverflow`);
-        if (shell?.heroClipped === true) layoutFailures.push(`shell ${vp.label} ${theme}: heroClipped`);
-        if (shell?.pillWrapped === true) layoutFailures.push(`shell ${vp.label} ${theme}: pillWrapped`);
-        if (vp.width >= 1280 && (shell?.chatHeightRatio ?? 0) < 0.65) {
-          layoutFailures.push(`shell ${vp.label} ${theme}: chatHeightRatio=${String(shell?.chatHeightRatio)} < 0.65`);
+        layoutChecks.push({ surface: 'hero', viewport: vp.label, theme, rightSidebar: false, ...shell });
+        if (shell?.docOverflow === true) layoutFailures.push(`hero ${vp.label} ${theme}: docOverflow`);
+        if (shell?.heroClipped === true) layoutFailures.push(`hero ${vp.label} ${theme}: heroClipped`);
+        if (shell?.pillWrapped === true) layoutFailures.push(`hero ${vp.label} ${theme}: pillWrapped`);
+
+        if (vp.width >= 1280 && theme === 'light') {
+          await setRightSidebar(true);
+          const shellWithRight = await measureShell();
+          layoutChecks.push({ surface: 'hero-rightbar', viewport: vp.label, theme, rightSidebar: true, ...shellWithRight });
+          if (shellWithRight?.docOverflow === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: docOverflow`);
+          if (shellWithRight?.heroClipped === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: heroClipped`);
+          if (shellWithRight?.pillWrapped === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: pillWrapped`);
+          await setRightSidebar(false);
         }
 
         const openedHq = await openHq();
         const hq = await measureHq();
-        const hqEntry = { surface: 'hq', viewport: vp.label, theme, openedHq, ...hq };
-        layoutChecks.push(hqEntry);
+        layoutChecks.push({ surface: 'hq', viewport: vp.label, theme, openedHq, ...hq });
         if (!openedHq || hq?.hqPresent !== true) layoutFailures.push(`hq ${vp.label} ${theme}: missing [data-hq-container="960"]`);
         if (hq?.docOverflow === true) layoutFailures.push(`hq ${vp.label} ${theme}: docOverflow`);
         if ((hq?.containerWidth ?? 0) > 964) layoutFailures.push(`hq ${vp.label} ${theme}: containerWidth=${String(hq?.containerWidth)} > 964`);
@@ -679,6 +760,53 @@ try {
 
         await closeHq();
       }
+    }
+
+    // 3) Phase B: Open a real non-blank active session (seeded v4 showcase session in isolated mode, or existing non-blank session in live dev home)
+    //    and measure true active chat stream height (>= 65%), header title width, real composer dock, and right-sidebar-open state.
+    await handle.setViewport(1440, 900);
+    await applyTheme('light');
+    await setRightSidebar(false);
+    const activeEntered = await enterActiveSessionKeyless();
+    if (!activeEntered) {
+      layoutFailures.push('active-chat: failed to open an active non-blank conversation');
+    } else {
+      for (const vp of viewports) {
+        await handle.setViewport(vp.width, vp.height);
+        for (const theme of themes) {
+          await applyTheme(theme);
+          const active = await measureShell();
+          layoutChecks.push({ surface: 'active-chat', viewport: vp.label, theme, rightSidebar: false, ...active });
+          if (active?.isHero === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: still in Hero phase`);
+          if (active?.docOverflow === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: docOverflow`);
+          if (active?.pillPresent !== true) layoutFailures.push(`active-chat ${vp.label} ${theme}: missing [data-company-composer-dock]`);
+          if (active?.pillWrapped === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: pillWrapped`);
+          if (active?.headerTitleCrushed === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: headerTitleCrushed (width=${String(active?.headerTitleWidth)})`);
+          if (vp.width >= 1280 && (active?.chatHeightRatio ?? 0) < 0.65) {
+            layoutFailures.push(`active-chat ${vp.label} ${theme}: chatHeightRatio=${String(active?.chatHeightRatio)} < 0.65`);
+          }
+        }
+      }
+
+      // Active chat + right sidebar open (War Room) geometry & golden shot
+      await handle.setViewport(1440, 900);
+      await applyTheme('light');
+      await setRightSidebar(true);
+      await openCompanyTab(tabs[0].title, { direct: true });
+      await sleep(250);
+      const activeWithRight = await measureShell();
+      layoutChecks.push({ surface: 'active-chat-rightbar', viewport: '1440x900', theme: 'light', rightSidebar: true, ...activeWithRight });
+      if (activeWithRight?.docOverflow === true) layoutFailures.push('active-chat-rightbar 1440x900 light: docOverflow');
+      if (activeWithRight?.pillWrapped === true) layoutFailures.push('active-chat-rightbar 1440x900 light: pillWrapped');
+      if (activeWithRight?.headerTitleCrushed === true) layoutFailures.push(`active-chat-rightbar 1440x900 light: headerTitleCrushed`);
+      if ((activeWithRight?.chatHeightRatio ?? 0) < 0.65) {
+        layoutFailures.push(`active-chat-rightbar 1440x900 light: chatHeightRatio=${String(activeWithRight?.chatHeightRatio)} < 0.65`);
+      }
+      if (shotDir !== undefined) {
+        const warroomShot = join(shotDir, '02-chat-warroom-1440.png');
+        if (await handle.screenshot(warroomShot)) verdict.evidenceShots.push(warroomShot);
+      }
+      await setRightSidebar(false);
     }
     await applyTheme('light');
     await handle.setViewport(1600, 1000);

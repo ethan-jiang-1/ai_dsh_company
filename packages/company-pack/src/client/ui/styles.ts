@@ -325,7 +325,7 @@ const CSS = `
   overflow: auto;
   padding: 10px 12px;
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
+  border-radius: var(--dsw-radius-md);
   background: var(--dsw-specific-menu);
   box-shadow: var(--dsw-elevation-prominent);
   color: var(--dsw-alias-label-primary);
@@ -439,7 +439,7 @@ const CSS = `
   color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-bg-base);
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   padding: 6px 8px;
 }
 .wk-cultivation-body-input { width: 100%; box-sizing: border-box; resize: vertical; font-size: 12px; line-height: 1.5; }
@@ -504,7 +504,7 @@ const CSS = `
 .wk-cultivation-context-list { display: grid; gap: 2px; }
 .wk-cultivation-context-option {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between;
-  width: 100%; padding: 4px 6px; border: 0; border-radius: 4px; background: transparent;
+  width: 100%; padding: 4px 6px; border: 0; border-radius: var(--dsw-radius-xs); background: transparent;
   color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .wk-cultivation-context-option:hover { background: var(--dsw-alias-interactive-bg-hover); }
@@ -526,7 +526,7 @@ const CSS = `
 .wk-row-wrap { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
 .wk-row-button {
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -772,7 +772,7 @@ const CSS = `
   height: 32px;
   padding: 0 10px;
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-radius: 16px;
+  border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
@@ -1059,7 +1059,7 @@ const CSS = `
   gap: 6px;
   padding: 8px 10px;
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-1);
 }
 .wk-guide-actions-label {
@@ -1078,7 +1078,7 @@ const CSS = `
   gap: 6px;
   padding: 6px 10px;
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
@@ -1174,7 +1174,7 @@ const CSS = `
   gap: 8px;
   padding: 6px 8px;
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
 }
 .wk-hq-row-label {
   flex: 1 1 auto;
@@ -1191,7 +1191,7 @@ const CSS = `
   gap: 8px;
   padding: 16px;
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
 }
@@ -1293,14 +1293,23 @@ const CSS = `
 .wk-role-chip-wrap {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   vertical-align: baseline;
 }
+.wk-role-chip-wrap::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--wk-chip-accent, var(--dsw-alias-brand-primary));
+  flex: none;
+}
 .wk-role-chip-wrap[data-role="ceo"] { --wk-chip-accent: var(--dsw-alias-brand-primary); }
-.wk-role-chip-wrap[data-role="vp-eng"] { --wk-chip-accent: var(--dsw-alias-state-business-primary); }
-.wk-role-chip-wrap[data-role="vp-sales"] { --wk-chip-accent: var(--dsw-alias-state-warn-primary); }
-.wk-role-chip-wrap[data-role="coo"] { --wk-chip-accent: var(--dsw-alias-state-success-primary); }
-.wk-role-chip-wrap[data-role="cfo"] { --wk-chip-accent: var(--dsw-alias-state-error-primary); }
-.wk-role-chip-wrap[data-role="cmo"] { --wk-chip-accent: var(--dsw-alias-brand-primary); }
+.wk-role-chip-wrap[data-role="vp-eng"] { --wk-chip-accent: var(--dsw-static-amber-500); }
+.wk-role-chip-wrap[data-role="vp-sales"] { --wk-chip-accent: var(--dsw-static-red-600); }
+.wk-role-chip-wrap[data-role="coo"] { --wk-chip-accent: var(--dsw-static-green-500); }
+.wk-role-chip-wrap[data-role="cfo"] { --wk-chip-accent: var(--dsw-static-blue-600); }
+.wk-role-chip-wrap[data-role="cmo"] { --wk-chip-accent: var(--dsw-static-deepseek-600); }
 .wk-req-chip-wrap {
   display: inline-flex;
   align-items: center;
@@ -1437,8 +1446,34 @@ const CSS = `
 .wk-node[data-task-id] {
   cursor: pointer;
 }
-.wk-node[data-dimmed="true"], .wk-edge[data-dimmed="true"] {
+/* 依赖链高亮淡化：同完成态降透明（L255），必须落在不被 wk-node-in 动画的子元素上，
+   否则 animation-fill-mode: both 终态 opacity:1 会覆盖普通作者声明。 */
+.wk-node[data-dimmed='true'] .wk-dag-card,
+.wk-node[data-dimmed='true'] .wk-dag-node {
   opacity: 0.28;
+}
+.wk-edge[data-dimmed='true'] {
+  stroke-opacity: 0.28;
+}
+.wk-resource-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wk-resource-check-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wk-resource-check-result {
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 .wk-node[data-selected="true"] .wk-dag-card {
   stroke: var(--dsw-alias-brand-primary);
@@ -1586,7 +1621,7 @@ const CSS = `
   justify-content: flex-start;
   padding-top: 2px;
 }
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   .wk-hq-exec-grid,
   .wk-hq-starter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

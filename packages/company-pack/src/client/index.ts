@@ -46,7 +46,7 @@ import { registerWaveS2Ux } from './ux/register-s2-ux.ts'
 import { registerWaveS3Ux } from './ux/register-s3-ux.ts'
 import { registerWaveS4Ux } from './ux/register-s4-ux.ts'
 import { registerCompanyUserText } from './ux/company-user-text.tsx'
-import { companyRoleAddress, makeMotionResourceReaders, registerCompanyResources } from './ux/company-resources.tsx'
+import { companyRoleAddress, makeMotionCheckRunner, makeMotionResourceReaders, registerCompanyResources } from './ux/company-resources.tsx'
 import { registerSessionChrome } from './ux/session-chrome.tsx'
 import { deliverablesFocusStore } from './tabs/deliverables-focus-store.ts'
 import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
@@ -218,6 +218,7 @@ function registerWaveW2Showcase(
       readCatalog,
       readLedger,
       ...makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf),
+      runCheck: makeMotionCheckRunner(scoped.remote.commands, leadOf),
       currentSessionId: () => {
         const byId = scoped.sessions.list.getSnapshot().byId
         return mainViewSession(byId)?.id ?? Object.values(byId)[0]?.id

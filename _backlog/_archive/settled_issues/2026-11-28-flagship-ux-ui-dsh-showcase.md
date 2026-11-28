@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 ---
 
 # 梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）
 
-> 立卡：2026-11-28 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-11-28 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（三轮独立只读盲审 `4bf397b5-014b-4cbb-88ad-0956a0cd1232`，0 blocker）
 >
-> **结论/去向**：`rfc` — 由 `/goal` 按本卡 W0–W5 逐波落地并收口为 `notes/implemented/` 实现 Note（用户启动 `/goal` 即授予本卡范围实施权限）
+> **结论/去向**：note — [实现 Note](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
 > **来源调研**：[ux-ui-rethink](../research/ux-ui-rethink/README.md) · [现状结构性评估与 DSH 深度能力盘点](../research/ux-ui-rethink/2026-11-28-ux-ui-baseline-and-dsh-leverage.md)
 
 **问题与期望结果：** Wave S1–S4 与三轮缺陷清理（`BUG-384..405`）已消除了早期 DOM/CSS 脆债，但整体仍停留在“按槽位补齐 + 缺陷清零”的工程迁移态，存在 Hero 胶囊溢框与斜杠提示自相矛盾、活跃会话顶底六层挤压、同一业务散落 3–6 处入口、团队轮询刷屏淹没决策、右栏三层叠壳与工程黑话裸露、交互只读死胡同、以及 Day-0 空盘冰冷等 6 类结构性问题。本卡目标是在**不改动 `vendor/dsh/` 一字节**的前提下，同时达成双重北极星——**① 交付旗舰级呼吸感与高信噪比的虚拟公司驾驶舱体验；② 成为 DSH 客户端+Host 双半插件能力上限的官方级标杆示范项目**（以「4 幕渐进式高光示范」取代「全槽铺满」）。
@@ -37,9 +37,9 @@ opened: 2026-11-28
 1. **零 `vendor/dsh/` 修改**：`git diff --name-only vendor/dsh` 始终为空（`vendor-pin` / `vendor-clean` 强制）；撞到上游平台硬边界时写进《上游 DSH 能力反哺清单》并走规范降级，禁止 CSS/DOM Hack。
 2. **运行时白名单（`PLATFORM_MODULES`）**：客户端 runtime import 仅允许白名单 11 包（`react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`, `@deepseek-ai/cordis`, `zod`, `@tanstack/react-virtual`, `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-slots`, `@deepseek-ai/dsh-client-ui-primitives`, `@deepseek-ai/dsh-client-ui-dockkit`）；其余 `@deepseek-ai/dsh-*` 仅允许 `import type`。新增依赖服务须同步写入 `packages/company-pack/package.json` 的 `dsh.client.inject`（`platform: "web"`）与 `devDependencies` / `peerDependencies`（保持 `preset-row-deps` 与 `pack-*` 门禁绿）。
 3. **L2 / L3 碰撞禁区**：严禁注册 `uiConversation.groups('chat')`、`conversation.approval.detail`、`sidebar.toggle.badge`、无路径守卫的 `.md` `documentPreviews`；严禁出现 `data-composer-seat`、`data-dsh-cultivation-view`、`dockkit-float`、裸十六进制色值与组件内直调 `useSyncExternalStore`。
-4. **双语纪律（`company-ui-change-definition`）**：所有新增/改动用户可见字符串从首个提交起同时维护 `zh` + `en`（默认 `zh`），走 [locales.ts](../../packages/company-pack/src/client/locales.ts)。
-5. **门禁/探针数量只降不升（[policy §P2](../../docs/policy.md#p2-门禁准入原语垄断与资产封顶2026-09-28-立2026-11-14-升格)）**：扩展视觉几何校验优先并入既有 [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs) 或 `tests/client/`，不平白新增活跃探针或门禁文件。
-6. **`/goal` 节奏与三类停止条件（[policy §P1](../../docs/policy.md#p1-任务入口与授权d23--d32)）**：
+4. **双语纪律（`company-ui-change-definition`）**：所有新增/改动用户可见字符串从首个提交起同时维护 `zh` + `en`（默认 `zh`），走 [locales.ts](../../../packages/company-pack/src/client/locales.ts)。
+5. **门禁/探针数量只降不升（[policy §P2](../../../docs/policy.md#p2-门禁准入原语垄断与资产封顶2026-09-28-立2026-11-14-升格)）**：扩展视觉几何校验优先并入既有 [cdp-probe.mjs](../../../probes/browser-visual/cdp-probe.mjs) 或 `tests/client/`，不平白新增活跃探针或门禁文件。
+6. **`/goal` 节奏与三类停止条件（[policy §P1](../../../docs/policy.md#p1-任务入口与授权d23--d32)）**：
    - 每波按 TDD 红→绿推进，本波验收全绿即打一个清晰 commit，严禁跨波堆积未验变更；
    - **停止条件①（清单清空）**：W0–W5 全部验收全绿 + 独立只读子代理盲审 0 blocker + 收尾 Note 与人审四件套齐备 → 收口报告；
    - **停止条件②（预算耗尽）**：在当前最近一个全绿波次的干净提交点收口，汇报已完成波次与剩余项，不留半成品脏树；
@@ -91,7 +91,7 @@ opened: 2026-11-28
   1. `ctx.uiConversation.userText.register()` + `conversation.user.text.node` + `ReferenceChip` 识别 `@vp-eng` / `REQ-001` 且与 `@file` / `/cmd` 零冲突；
   2. `ctx.resources.register({ protocol: 'company-motion' | 'company-role', open })` + `sidebarRightTabs.register` 在右栏的打开、同 URI 去重聚焦、切换 Tab 保活与卸载清理；
   3. `conversation.hero.brand.mark`、`sidebar.session.row.hover`、`sidebar.workspaces.session.menu.item`、`sidebar.right.tab.menu.item`、`sidebar.right.tab.guide.entry` 的真实渲染与 Light/Dark 几何边界；
-  4. Host `sessionProjections`（参照 [delegation-terminal.ts](../../packages/company-pack/src/host/delegation/delegation-terminal.ts)）推送公司会话态势的可行性边界。
+  4. Host `sessionProjections`（参照 [delegation-terminal.ts](../../../packages/company-pack/src/host/delegation/delegation-terminal.ts)）推送公司会话态势的可行性边界。
 - **产出**：在 [ux-ui-rethink](../research/ux-ui-rethink/README.md) 题目录内新增 W0 实机探针实证材料（文件命名按 `YYYY-MM-DD-w0-dsh-capability-probes.md`）并在 `ux-ui-rethink/README.md` 点名；凡发现上游平台硬限制，同篇附《上游 DSH 能力反哺清单》与选定降级策略。
 - **本波出口门**：`git diff --name-only packages/ vendor/dsh` 为空；`pnpm verify` 退出码 `0`。
 
@@ -105,43 +105,43 @@ opened: 2026-11-28
   - 右栏 3 页签收敛为清爽 **2 页签**：**① `作战室`（war-room：在场 + 委派拓扑/DAG/任务紧凑视图，撤掉重复的 `用量` 与错位的 `策略`）；② `档案室`（archives：成品 + 台账统一视图，搜索与筛选去重）**。
 - **视觉对齐与对话流降噪**：
   - 移除右栏三层叠壳与 3px 强色装饰横条（`.wk-pane-strip`），将「浮出 / 分屏 / 刷新」等面板次要操作迁入 `sidebar.right.tab.menu.item`；
-  - [styles.ts](../../packages/company-pack/src/client/ui/styles.ts) 全面对齐 `vendor/dsh/docs/ui-radius.md`（清零 `6/7/9/10px` 离标圆角），原生 `<select>` / 原始 `<table>` 替换为 `ui-primitives` `Menu` 与 DSH 风格透明 hover 列表行；
+  - [styles.ts](../../../packages/company-pack/src/client/ui/styles.ts) 全面对齐 `vendor/dsh/docs/ui-radius.md`（清零 `6/7/9/10px` 离标圆角），原生 `<select>` / 原始 `<table>` 替换为 `ui-primitives` `Menu` 与 DSH 风格透明 hover 列表行；
   - `conversation.hero.brand.mark` 植入梦之队徽标，`conversation.hero.options` 收缩为单枚不溢框紧凑菜单触发器；
-  - [company-guide.tsx](../../packages/company-pack/src/client/ux/company-guide.tsx) 优先回归 `sidebar.right.tab.guide.entry` 原生 `GuideBody` 协作（或按 W0 探针结论严格对齐原生居中胶囊美学并保持上游工具透传）；
-  - [TeamToolCard.tsx](../../packages/company-pack/src/client/ui/TeamToolCard.tsx) 9 工具分层：`wait_agent` / `list_agents` / `team_task_list` / `team_task_get` 等查询轮询改用 `DisclosureRow` + `TextShimmer` 24px 轻行；`spawn_teammate` / 关键跨角色委派 / `request_signoff` 保留聚焦业务卡。
+  - [company-guide.tsx](../../../packages/company-pack/src/client/ux/company-guide.tsx) 优先回归 `sidebar.right.tab.guide.entry` 原生 `GuideBody` 协作（或按 W0 探针结论严格对齐原生居中胶囊美学并保持上游工具透传）；
+  - [TeamToolCard.tsx](../../../packages/company-pack/src/client/ui/TeamToolCard.tsx) 9 工具分层：`wait_agent` / `list_agents` / `team_task_list` / `team_task_get` 等查询轮询改用 `DisclosureRow` + `TextShimmer` 24px 轻行；`spawn_teammate` / 关键跨角色委派 / `request_signoff` 保留聚焦业务卡。
 - **双层诚实文案（`zh` + `en` 同步）**：
-  - 全量清洗 [locales.ts](../../packages/company-pack/src/client/locales.ts) 与培养文案中的工程黑话（`静态索引`、`(世界时)`、`present 未核`、`台账外`、`meta 形状错`、`domain`、`wire 上没有金额字段`、`还有 N 个会话没扫`、`host 投影`、`d0/d1/d2`、`透传`、`cultivation_propose`），并清洗台账元信息中的裸 `**`；
+  - 全量清洗 [locales.ts](../../../packages/company-pack/src/client/locales.ts) 与培养文案中的工程黑话（`静态索引`、`(世界时)`、`present 未核`、`台账外`、`meta 形状错`、`domain`、`wire 上没有金额字段`、`还有 N 个会话没扫`、`host 投影`、`d0/d1/d2`、`透传`、`cultivation_propose`），并清洗台账元信息中的裸 `**`；
   - 审计来源、索引时间戳、扫描上限、异常元数据详情统一保留在 `Tooltip` 或折叠「诊断详情」内。
-- **同步与验证**：更新 [company-tab-catalog.mjs](../../tools/lib/probe/company-tab-catalog.mjs)、`tests/client/**`、`tests/ui/ui-expected.spec.ts`、`client-css.spec.ts`（加离标圆角反回归守卫），运行 `node checks/lanes/ui-scene.entry.mjs --isolated --refresh-expected` 更新 [ui.expected.json](../../snapshots/visual/company-shell/ui.expected.json)，跑全 `pnpm typecheck && pnpm test && pnpm verify && pnpm lint && node checks/lanes/client-load.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated`。
+- **同步与验证**：更新 [company-tab-catalog.mjs](../../../tools/lib/probe/company-tab-catalog.mjs)、`tests/client/**`、`tests/ui/ui-expected.spec.ts`、`client-css.spec.ts`（加离标圆角反回归守卫），运行 `node checks/lanes/ui-scene.entry.mjs --isolated --refresh-expected` 更新 [ui.expected.json](../../../snapshots/visual/company-shell/ui.expected.json)，跑全 `pnpm typecheck && pnpm test && pnpm verify && pnpm lint && node checks/lanes/client-load.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated`。
 
 ### Wave W2 · DSH 独门高光机制上线（示范力质变）
 - **`userText` 语义芯片**：注册 `ctx.uiConversation.userText.register` + `conversation.user.text.node`，将 `@ceo`/`@vp-eng`/`@vp-sales`/`@coo`/`@cfo`/`@cmo` 与 `REQ-###`/`MR-###` 渲染为带角色色标与图标的 `ReferenceChip`，点击直达 `company-role://` 档案或关联动议卷宗/文档（单测覆盖边界符号、不截胡 `@file` 与 `/command`）。
 - **`ctx.resources` 自定义资源协议**：
   - 注册 `dsh-resource://company-motion/<slug>`（**动议卷宗**：聚合 `final.md` 预览/打开、`drafts/` 列表、`/req`/`/prd`/`/delivery` 校验状态、台账元信息与一键进入培养）与 `dsh-resource://company-role/<roleId>`（**高管档案**：职责宪章摘要、红线权限、近期动议、一键发起该角色会话）；
-  - 通过 `ctx.sidebarRightTabs.register` 接入右栏（确保与 [company-tab-catalog.mjs](../../tools/lib/probe/company-tab-catalog.mjs) 的常驻页签目录边界清晰，不破坏 `ui-expected-freshness`）。
+  - 通过 `ctx.sidebarRightTabs.register` 接入右栏（确保与 [company-tab-catalog.mjs](../../../tools/lib/probe/company-tab-catalog.mjs) 的常驻页签目录边界清晰，不破坏 `ui-expected-freshness`）。
 - **打通所有只读死胡同**：
   - 档案室/台账列表每行可点击直开 `company-motion://` 卷宗或 `final.md`；增加即时搜索框与 `HoverCardGroup` + `MarkdownText(variant="compact")` 悬停速览；
   - 作战室 `DelegationFlowPanel` 与 `DagPanel` 节点支持点击高亮上下游依赖链，并直接调用 `sidebarRight.openResource('dsh-resource://subagentchat/...')` 侧滑查看该高管实时子会话现场。
 - **左栏零占地组织脉搏**：
   - 注册 `sidebar.session.row.hover`（悬停展示角色全称、活跃任务进度、待双签提示）与 `sidebar.workspaces.session.menu.item`（`在总部查看` / `培养此角色`）。
-- **R16 里程碑收口卡**：升级 [company-turn-tail.tsx](../../packages/company-pack/src/client/ux/company-turn-tail.tsx) 对齐 `ui-deliverables` / `ui-schedule` 的 R16 + 40px R10 图标瓦片语言，仅在产生实质委派/双签/交付时渲染，无产出回合静默返回 `null`。
+- **R16 里程碑收口卡**：升级 [company-turn-tail.tsx](../../../packages/company-pack/src/client/ux/company-turn-tail.tsx) 对齐 `ui-deliverables` / `ui-schedule` 的 R16 + 40px R10 图标瓦片语言，仅在产生实质委派/双签/交付时渲染，无产出回合静默返回 `null`。
 - **本波出口门**：新增对应 keyless 单测覆盖 `userText` 芯片、自定义 resource 去重与保活、DAG/委派点击下钻、会话 hover/menu 与 R16 TurnTail；全跑 `pnpm typecheck && pnpm test && pnpm verify && pnpm lint && node checks/lanes/client-load.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated`。
 
 ### Wave W3 · 梦之队总部 HQ 旗舰重塑、Day-0 冷启动与轻量培养工坊
-- **960px 旗舰中控台布局**：参照 `PluginManagerPage` / `TaskManagerPage` 重构 [company-hq.tsx](../../packages/company-pack/src/client/ux/company-hq.tsx)，支持 `data-platform="darwin"` 顶栏避让与大屏呼吸留白。
+- **960px 旗舰中控台布局**：参照 `PluginManagerPage` / `TaskManagerPage` 重构 [company-hq.tsx](../../../packages/company-pack/src/client/ux/company-hq.tsx)，支持 `data-platform="darwin"` 顶栏避让与大屏呼吸留白。
 - **6 位高管名片墙**：顶部直观呈现 CEO / VP-Eng / VP-Sales / COO / CFO / CMO 的职责定位、协作状态与「以此角色开会 / 查看档案」一键动作。
-- **Day-0 样板动议冷启动区**：空盘或无活跃动议时，优雅呈现对齐 [demo-scenes.md](../../docs/guides/demo-scenes.md) 的 3 个一键示范动议（新产品立项 MRD→PRD / 周五硬期限三角色拍板 / 8.8 折双签测验），消除冰冷空态。
+- **Day-0 样板动议冷启动区**：空盘或无活跃动议时，优雅呈现对齐 [demo-scenes.md](../../../docs/guides/demo-scenes.md) 的 3 个一键示范动议（新产品立项 MRD→PRD / 周五硬期限三角色拍板 / 8.8 折双签测验），消除冰冷空态。
 - **通栏动议档案室 & 轻量培养工坊**：
   - 档案室告别窄右栏卡片套娃，采用宽屏通栏检索列表，点击直达 `company-motion://` 卷宗；
-  - 重构 [CultivationView.tsx](../../packages/company-pack/src/client/cultivation/CultivationView.tsx) / [CultivationBoard.tsx](../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx)：消除 5 栏重型表单与裸本机绝对路径（来源路径换 `PathLabel`，预览折叠为按需展开），缩短为「选来源/描述问题 + 目标高管 → 一键进入右侧嵌入式培养对话并落案」，高风险撤回使用 `Modal` / `RiskConfirmation`；
-  - 将「启动策略」收敛为清爽的原生控件配置区（[StrategyPanel.tsx](../../packages/company-pack/src/client/startup/StrategyPanel.tsx) 全部原生 `<select>` 清零，并在输入框旁保留低占地快速切换入口）。
+  - 重构 [CultivationView.tsx](../../../packages/company-pack/src/client/cultivation/CultivationView.tsx) / [CultivationBoard.tsx](../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx)：消除 5 栏重型表单与裸本机绝对路径（来源路径换 `PathLabel`，预览折叠为按需展开），缩短为「选来源/描述问题 + 目标高管 → 一键进入右侧嵌入式培养对话并落案」，高风险撤回使用 `Modal` / `RiskConfirmation`；
+  - 将「启动策略」收敛为清爽的原生控件配置区（[StrategyPanel.tsx](../../../packages/company-pack/src/client/startup/StrategyPanel.tsx) 全部原生 `<select>` 清零，并在输入框旁保留低占地快速切换入口）。
 - **本波出口门**：更新 HQ 与培养单测，实跑 `pnpm typecheck && pnpm test && pnpm verify && pnpm lint && node checks/lanes/client-load.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated`。
 
 ### Wave W4 · Host 态势投影去轮询与多视口视觉几何防线
 - **Host 态势投影与节流收口**：
-  - 参照 [delegation-terminal.ts](../../packages/company-pack/src/host/delegation/delegation-terminal.ts) 评估并实现公司态势只读投影或事件驱动刷新，消除无差别 `2s / 15s / 30s` 后台空轮询（跨会话受限场景仅在目标视图可见且页面活跃时低频刷新，零静默错误，平台边界记录进上游反哺清单）。
+  - 参照 [delegation-terminal.ts](../../../packages/company-pack/src/host/delegation/delegation-terminal.ts) 评估并实现公司态势只读投影或事件驱动刷新，消除无差别 `2s / 15s / 30s` 后台空轮询（跨会话受限场景仅在目标视图可见且页面活跃时低频刷新，零静默错误，平台边界记录进上游反哺清单）。
 - **升级视觉与几何真浏览器断言（不增新探针文件）**：
-  - 扩展 [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs)（或对应既有浏览器校验入口），实测并断言：
+  - 扩展 [cdp-probe.mjs](../../../probes/browser-visual/cdp-probe.mjs)（或对应既有浏览器校验入口），实测并断言：
     - `1440×900`、`1280×800`、`960×720` × `Light / Dark` 双主题零横向溢出/零文本裁断/零异常换行；
     - 活跃会话主对话流可视高度占比 ≥ `65%`；
     - `zh` 与 `en` 双语全表面零缺键、零裸工程黑话、零 console error；
@@ -150,9 +150,9 @@ opened: 2026-11-28
 
 ### Wave W5 · 开发者《DSH 能力对照导览》、独立只读盲审与收口毕业
 - **补齐“示范项目”最后一公里**：
-  - 在 [client-ui.md](../../docs/contracts/client-ui.md) 与 [src/README.md](../../packages/company-pack/src/README.md) 精炼更新现行合同与「界面高光体验 ↔ DSH 官方 API/槽位 ↔ 本仓源码入口」对照表（严格遵守 `DOC_BYTE_BUDGETS` 与“只写 now”纪律）；
+  - 在 [client-ui.md](../../../docs/contracts/client-ui.md) 与 [src/README.md](../../../packages/company-pack/src/README.md) 精炼更新现行合同与「界面高光体验 ↔ DSH 官方 API/槽位 ↔ 本仓源码入口」对照表（严格遵守 `DOC_BYTE_BUDGETS` 与“只写 now”纪律）；
   - 若 W0–W4 撞到上游 DSH 平台硬限制，把《上游 DSH 能力反哺清单》完整归入调研材料供后续提上游参考。
-- **验收权分立（[policy §P5](../../docs/policy.md#p5-自主优先协议d29)）**：
+- **验收权分立（[policy §P5](../../../docs/policy.md#p5-自主优先协议d29)）**：
   - 拉起**无历史上下文的只读 `research` 子代理**对完整改动 `git diff` + 本卡验收标准 + 现行合同 + 实跑证据做独立盲审，blocker 清零。
 - **规范毕业与四件套人审交付**：
   - 按 `agent-note-definition` 与 `close-out-definition` 在 `notes/implemented/` 下落盘收口实现 Note（文件命名按 `YYYY-MM-DD-flagship-ux-ui-dsh-showcase.md`，含决定 / 输掉的方案 / 状态事实与载体 / 未覆盖轴 / 真红→真绿实跑收据）；
@@ -167,7 +167,7 @@ opened: 2026-11-28
   - 新增客户端只读派生状态：动议卷宗资源流（`dsh-resource://company-motion/<slug>`）、高管档案资源流（`dsh-resource://company-role/<roleId>`）、用户文本芯片解析（`@role` / `REQ-###` / `MR-###`）、会话悬停态势摘要；
   - 修改既有呈现事实：右栏页签目录（3 → 2 静态页签 + 按需资源页签）、HQ 全页布局与 6 高管卡片、Hero 品牌与单触发器、工具分层卡片与 R16 TurnTail、双层双语字典 `locales.ts`；
   - 可选新增 Host 只读 `sessionProjections`（不改变磁盘真相源 `.dsh-company/` 格式）。
-- **唯一入口**：客户端装配入口 [client/index.ts](../../packages/company-pack/src/client/index.ts)；Host 装配入口 [src/index.ts](../../packages/company-pack/src/index.ts)；文案字典唯一源 [locales.ts](../../packages/company-pack/src/client/locales.ts)。
+- **唯一入口**：客户端装配入口 [client/index.ts](../../../packages/company-pack/src/client/index.ts)；Host 装配入口 [src/index.ts](../../../packages/company-pack/src/index.ts)；文案字典唯一源 [locales.ts](../../../packages/company-pack/src/client/locales.ts)。
 - **读载体 / 写载体**：读载体 = `.dsh-company/` 既有账本/成品/培养/策略存储 + DSH 会话/子智能体/团队状态；写载体 = 仅经既有 Host 命令/RPC（启动策略、培养提案/对话、双签应答），**零新增前端直写盘路径**。
 - **环境坏法**：
   - **根**：隔离 home（`runtime/harness-home`）vs 日用 home 串台、未登记 workspace；
@@ -192,7 +192,7 @@ opened: 2026-11-28
    - `rg -n "<select\b" packages/company-pack/src/client/` 返回 0 匹配（退出码 `1`）。
 3. **真浏览器同形加载、双语 Golden 与多视口几何验收**：
    - `source run/env.sh && node checks/lanes/client-load.entry.mjs` 退出码 `0`（零控制台 error、零挂载失败）。
-   - `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated` 与 `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --lang en` 退出码均为 `0`（与新 [ui.expected.json](../../snapshots/visual/company-shell/ui.expected.json) 完全一致，英文态零中文泄漏）。
+   - `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated` 与 `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --lang en` 退出码均为 `0`（与新 [ui.expected.json](../../../snapshots/visual/company-shell/ui.expected.json) 完全一致，英文态零中文泄漏）。
    - `source run/env.sh && node probes/browser-visual/cdp-probe.mjs '<URL>'` 在 `1440×900`、`1280×800`、`960×720` × `Light / Dark` 断言：Hero 零横向裁断、顶栏标题不被压碎、Composer 底栏零异常竖折、活跃态主聊天可视高度占比 ≥ `65%`、console 0 error。
 4. **4 幕示范与核心交互行为场景（Given/When/Then）**：
    - **Given** 空盘首启进入 Hero 与梦之队总部 HQ；**When** 查看首屏与 HQ；**Then** Hero 展示梦之队品牌徽标与不溢框的紧凑入口（无矛盾斜杠提示），HQ 展示 960px 居中的 6 位高管名片墙与 3 个一键示范动议，右栏零重复的 `0` 统计与工程黑话。
@@ -219,4 +219,21 @@ opened: 2026-11-28
 1. Wave W0–W5 全部落地并独立验证，`vendor/dsh/` 零变更，且「验收标准」节全部命令与场景真实通过；
 2. 独立只读子代理盲审 0 blocker，并已在 `notes/implemented/` 落盘完整实现 Note（含红→绿证据、淘汰方案、未覆盖轴与实盘文件锚点）；
 3. 本卡补齐「落地证据」与 `结论/去向：note — [...]`、`审查：agent` 后归档至 `_backlog/_archive/settled_issues/`，`ux-ui-rethink` 调研题同步迁入 `_backlog/_archive/research/` 并更新索引；
-4. 交付符合 [policy §P5](../../docs/policy.md#p5-自主优先协议d29) 的四件套人审包（跑起来的实例 + 单页 4 幕走查单 + 截屏证据 + 收尾六行回执）。
+4. 交付符合 [policy §P5](../../../docs/policy.md#p5-自主优先协议d29) 的四件套人审包（跑起来的实例 + 单页 4 幕走查单 + 截屏证据 + 收尾六行回执）。
+
+---
+
+## 落地证据
+
+- **逐波提交**：W0 `5b91956a` · W1 `9992eabf` · W2 `4171c443` · W3 `a0c22a5e` · W4 `3b05afa3` · W5 收口同批提交（含独立三轮只读盲审 B1–B5 / R2-B1 / N1–N6 修复、开发者能力导览、实现 Note 与归档）。
+- **改动的系统面**：
+  - `packages/company-pack/src/client/`（4 幕原生槽位、`ux/company-user-text.tsx`、`ux/company-resources.tsx`、`ux/session-chrome.tsx`、`ux/company-hq.tsx`、`ux/company-turn-tail.tsx`、`tabs/company-hub-tabs.tsx`、`tabs/company-tab-registration.ts`、`tabs/DeliverablesTab.tsx`、`tabs/DelegationFlowPanel.tsx`、`tabs/company-panels.tsx`、`ui/styles.ts`、`ui/TeamToolCard.tsx`、`ui/Brand.tsx`、`cultivation/`、`startup/StrategyPanel.tsx`、`locales.ts`、`data/deliverables-index.ts`、`data/workspace-text.ts`）
+  - `packages/company-pack/src/host/delegation/company-session-pulse.ts` 与 `packages/company-pack/src/index.ts`
+  - `probes/browser-visual/cdp-probe.mjs`、`tools/drivers/cdp-driver.mjs`、`checks/lanes/ui-scene.entry.mjs`、`snapshots/visual/company-shell/ui.expected.json`
+  - `docs/contracts/client-ui.md`、`packages/company-pack/src/README.md`、`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md` 及对应 `tests/`
+- **实跑命令与结果**：
+  - `git diff --name-only vendor/dsh` → 空（零改动）；5 组反回归 `rg` 全 0 命中；
+  - `pnpm typecheck && pnpm lint && pnpm dup && pnpm test && pnpm coverage:ratchet && pnpm verify && pnpm notes:audit` → 全部退出码 `0`（311 文件 / 2,960 用例、75/75 门禁、`coverage:ratchet` 0 回归、oxlint 0/0、static-audit 176/0、dup 0 clones）；
+  - `source run/env.sh && node checks/lanes/client-load.entry.mjs` → `ALL PASS`；
+  - `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --expected --audit-layout --evidence-shots runtime/tmp/flagship-ux-evidence` 与 `--isolated --lang en --audit-layout` → 双语 42/42 多视口几何检查全绿（1440×900 聊天高度 `79.9%` / 右栏开 `75.0%`、1280×800 `77.4%`、960×720 `74.9%`，`roleChipCount=2 / reqChipCount=1 / turnTailCount=1`，en 零中文残留）；
+  - 独立只读 `research` 子代理（`4bf397b5-014b-4cbb-88ad-0956a0cd1232`）三轮盲审（HOLD 5 blocker → HOLD 1 blocker → **`APPROVE` 0 blocker**）。

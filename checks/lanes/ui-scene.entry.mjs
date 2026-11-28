@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { zstdCompressSync } from 'node:zlib'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { startWeb } from '../../tools/lib/probe/probe-web.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
@@ -128,6 +129,84 @@ if (ISOLATED) {
   // 预置 workspace registry，把 defaultWorkspaceId 指到隔离公司盘；app 首启就不会去建 OS 默认盘。
   const workspaceId = randomUUID()
   const now = new Date().toISOString()
+  const seededSessionIds = []
+  if (AUDIT_LAYOUT) {
+    // 为 --audit-layout 预置 1 条合规的 v4 活跃示范会话（含 @vp-eng / @cfo / REQ-001、轮询+委派工具与回合终态），
+    // 让多视口几何防线在零 LLM 成本下真测活跃会话聊天流高度（>=65%）、顶栏标题、真实底栏胶囊与 10s 示范视觉。
+    const seededId = randomUUID()
+    const nowMs = Date.now()
+    const bucket = (() => {
+      let readable = ''
+      let sepRun = false
+      for (let i = 0; i < company.length; i++) {
+        const code = company.charCodeAt(i)
+        const ch = String.fromCharCode(code)
+        if (ch === '/' || ch === '\\' || ch === ':') {
+          if (!sepRun) readable += '-'
+          sepRun = true
+        } else if (ch !== '~' && /^[A-Za-z0-9._-]$/.test(ch)) {
+          readable += ch
+          sepRun = false
+        } else {
+          readable += `~${code.toString(16).toUpperCase().padStart(4, '0')}`
+          sepRun = false
+        }
+      }
+      return `--${(readable.replace(/^-+/, '') || 'root').slice(0, 251)}--`
+    })()
+    const sessionDir = join(home, 'sessions', bucket, seededId)
+    mkdirSync(sessionDir, { recursive: true })
+    const title = LANG === 'en' ? 'Product Kickoff REQ-001' : '新产品立项动议 REQ-001'
+    const promptText = LANG === 'en'
+      ? 'Please align @vp-eng and @cfo on REQ-001 product kickoff feasibility and margin floor.'
+      : '请统筹 @vp-eng 与 @cfo 联合评估 REQ-001 新产品立项的技术边界与毛利底线。'
+    const step1Text = LANG === 'en'
+      ? 'Delegating technical boundary review to VP-Eng and checking teammate readiness.'
+      : '正在委派工程副总裁评估技术边界，并同步团队成员在场进度。'
+    const finalText = LANG === 'en'
+      ? 'VP-Eng confirmed 4-week delivery feasibility for REQ-001; summary is ready for executive decision.'
+      : 'VP-Eng 已确认 REQ-001 核心架构可在 4 周内落地，现汇总关键取舍供拍板。'
+    const lines = [
+      { type: 'session', version: 4, id: seededId, createdAt: nowMs, cwd: company, isSeeded: false, delegationDepth: 0, agentPreset: 'ceo' },
+      { type: 'agent-preset/selected', seq: 0, time: nowMs + 1, data: { agentPreset: 'ceo' } },
+      { type: 'turn/start', seq: 1, time: nowMs + 2, data: { turn: 1 } },
+      { type: 'user/message', seq: 2, time: nowMs + 3, data: { role: 'user', id: randomUUID(), source: { kind: 'user' }, content: [{ type: 'text', text: promptText }] }, surfaceOp: 'append' },
+      { type: 'session/title', seq: 3, time: nowMs + 4, data: { title, messageSeqs: [2], source: { kind: 'fallback' } } },
+      { type: 'step/start', seq: 4, time: nowMs + 5, data: { turn: 1, step: 1 } },
+      {
+        type: 'assistant/message', seq: 5, time: nowMs + 6,
+        data: {
+          turn: 1, step: 1,
+          message: {
+            role: 'assistant',
+            id: randomUUID(),
+            source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' },
+            content: [
+              { type: 'text', text: step1Text },
+              { type: 'tool-call', id: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"name":"vp-eng","timeout_ms":30000}' },
+              { type: 'tool-call', id: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Evaluate REQ-001 architecture & delivery plan"}' },
+            ],
+          },
+          stream: [],
+        },
+        surfaceOp: 'append',
+      },
+      { type: 'tool/call', seq: 6, time: nowMs + 7, data: { turn: 1, step: 1, callId: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"name":"vp-eng","timeout_ms":30000}' } },
+      { type: 'tool/result', seq: 7, time: nowMs + 8, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_wait_1' }, toolCallId: 'call_seed_wait_1', isError: false, content: [{ type: 'text', text: 'vp-eng ready' }] } }, sourceEventSeqs: [6], surfaceOp: 'append' },
+      { type: 'tool/call', seq: 8, time: nowMs + 9, data: { turn: 1, step: 1, callId: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Evaluate REQ-001 architecture & delivery plan"}' } },
+      { type: 'tool/result', seq: 9, time: nowMs + 10, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_spawn_1' }, toolCallId: 'call_seed_spawn_1', isError: false, content: [{ type: 'text', text: 'vp-eng joined team' }] } }, sourceEventSeqs: [8], surfaceOp: 'append' },
+      { type: 'step/end', seq: 10, time: nowMs + 11, data: { turn: 1, step: 1 } },
+      { type: 'step/start', seq: 11, time: nowMs + 12, data: { turn: 1, step: 2 } },
+      { type: 'assistant/message', seq: 12, time: nowMs + 13, data: { turn: 1, step: 2, message: { role: 'assistant', id: randomUUID(), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' }, content: [{ type: 'text', text: finalText }] }, stream: [] }, surfaceOp: 'append' },
+      { type: 'step/end', seq: 13, time: nowMs + 14, data: { turn: 1, step: 2 } },
+      { type: 'turn/end', seq: 14, time: nowMs + 15, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    // DSH zstd 会话日志要求 frame 0 单独装 header 行（assertZstdHeaderFrame），后续帧装事件体。
+    const headerFrame = zstdCompressSync(Buffer.from(`${JSON.stringify(lines[0])}\n`, 'utf8'))
+    const bodyFrame = zstdCompressSync(Buffer.from(`${lines.slice(1).map(entry => JSON.stringify(entry)).join('\n')}\n`, 'utf8'))
+    writeFileSync(join(sessionDir, 'session.v4.jsonl.zstd'), Buffer.concat([headerFrame, bodyFrame]))
+    seededSessionIds.push(seededId)
+  }
   mkdirSync(join(home, 'storages'), { recursive: true })
   writeFileSync(join(home, 'storages/workspace.json'), `${JSON.stringify({
     unit: { name: 'workspace', version: 2 },
@@ -143,7 +222,7 @@ if (ISOLATED) {
         [workspaceId]: {
           path: company,
           title: 'company-workspace',
-          sessionIds: [],
+          sessionIds: seededSessionIds,
           createdAt: now,
           updatedAt: now,
         },

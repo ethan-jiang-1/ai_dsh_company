@@ -7,7 +7,7 @@
  * 从而保持右栏引导页清爽 2 静态页签（作战室 / 档案室），且同 URI 重复打开由 DSH 原生去重聚焦与 `keepMounted` 保活。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   Button,
   MarkdownText,
@@ -22,7 +22,8 @@ import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import { parseCatalog } from '../data/deliverables-index.ts'
+import { catalogResultLabel, catalogTypeLabel, parseCatalog, resultTone } from '../data/deliverables-index.ts'
+import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../data/read-limits.ts'
 import { COMPANY_NS, type CompanyKey, type CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 
@@ -36,9 +37,17 @@ export interface CompanyMotionDraftEntry {
   readonly path: string
 }
 
+export type MotionCheckKind = 'req' | 'prd' | 'delivery'
+
+export interface MotionCheckOutcome {
+  readonly ok: boolean
+  readonly text: string
+}
+
 export interface CompanyMotionResourceData {
   readonly sessionId: SessionId
   readonly slug: string
+  readonly dir?: string | undefined
   readonly kickoff: string
   readonly type: string
   readonly result: string
@@ -122,6 +131,7 @@ export function companyMarkdownLabels(t: CompanyT): MarkdownLabels {
 export interface MotionDossierInjected {
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openCultivation: (context?: { readonly filePath?: string }) => void
+  readonly runCheck?: ((sessionId: SessionId, kind: MotionCheckKind, dir: string) => Promise<MotionCheckOutcome>) | undefined
 }
 
 export type MotionDossierTabProps =
@@ -129,18 +139,27 @@ export type MotionDossierTabProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<MotionDossierInjected>
 
-/** 动议卷宗右栏页签体：聚合终稿预览、草稿列表、台账状态与一键培养。 */
+const MOTION_CHECKS: ReadonlyArray<{ readonly kind: MotionCheckKind; readonly labelKey: CompanyKey }> = [
+  { kind: 'req', labelKey: 'resource.motion.checkReq' },
+  { kind: 'prd', labelKey: 'resource.motion.checkPrd' },
+  { kind: 'delivery', labelKey: 'resource.motion.checkDelivery' },
+]
+
+/** 动议卷宗右栏页签体：聚合终稿预览、草稿列表、文档规范检核、台账状态与一键培养。 */
 export function MotionDossierTab({
   useTabInfo,
   useResource,
   openFinal,
   openCultivation,
+  runCheck,
   t,
 }: MotionDossierTabProps): ReactNode {
   const info = useTabInfo()
   const address = info.tab.contentId
   const snap = useResource<'company-motion'>(address)
   const labels = useMemo(() => companyMarkdownLabels(t), [t])
+  const [runningCheck, setRunningCheck] = useState<MotionCheckKind | null>(null)
+  const [checkState, setCheckState] = useState<{ readonly kind: MotionCheckKind; readonly outcome: MotionCheckOutcome } | null>(null)
 
   if (snap.status === 'loading' || snap.status === 'none') {
     return (
@@ -158,20 +177,34 @@ export function MotionDossierTab({
   }
 
   const data = snap.value
+  const localizedType = data.type === '' ? '' : catalogTypeLabel(data.type, t)
+  const checkDir = data.dir !== undefined && data.dir.trim() !== '' ? data.dir : data.slug
+
+  const triggerCheck = (kind: MotionCheckKind): void => {
+    if (runCheck === undefined || runningCheck !== null) return
+    setRunningCheck(kind)
+    void runCheck(data.sessionId, kind, checkDir)
+      .then((outcome) => { setCheckState({ kind, outcome }) })
+      .catch((error: unknown) => {
+        setCheckState({ kind, outcome: { ok: false, text: error instanceof Error ? error.message : String(error) } })
+      })
+      .finally(() => { setRunningCheck(null) })
+  }
+
   return (
     <div className="wk-resource-pane" data-company-resource="motion" data-motion-slug={data.slug}>
       <header className="wk-resource-header">
         <div className="wk-resource-title-row">
           <h3 className="wk-resource-title">{data.slug}</h3>
           <div className="wk-resource-badges">
-            {data.result !== '' ? <Tag tone={data.result === 'rejected' ? 'danger' : 'success'}>{data.result}</Tag> : null}
+            {data.result !== '' ? <Tag tone={resultTone(data.result)}>{catalogResultLabel(data.result, t)}</Tag> : null}
             {data.presented === true ? <Tag tone="success">{t('resource.motion.presented')}</Tag> : null}
             {data.presented === false ? <Tag tone="warning">{t('resource.motion.notPresented')}</Tag> : null}
             {data.ledgered ? <Tag tone="info">{t('resource.motion.ledgered')}</Tag> : <Tag tone="outline">{t('deliverables.unledgeredTag')}</Tag>}
           </div>
         </div>
         <div className="wk-meta">
-          {[data.kickoff, data.type, data.participants, data.wallClock].filter(v => v.trim() !== '').join(' · ')}
+          {[data.kickoff, localizedType, data.participants, data.wallClock].filter(v => v.trim() !== '').join(' · ')}
         </div>
         <div className="wk-resource-actions">
           {data.finalPath !== null ? (
@@ -199,6 +232,38 @@ export function MotionDossierTab({
           <div className="wk-error" role="status">{data.partialWarning}</div>
         ) : null}
       </header>
+
+      {runCheck !== undefined ? (
+        <section className="wk-resource-section wk-resource-checks" data-motion-checks="">
+          <div className="wk-section-title">{t('resource.motion.checksHeading')}</div>
+          <div className="wk-resource-check-buttons">
+            {MOTION_CHECKS.map(item => (
+              <Button
+                key={item.kind}
+                size="sm"
+                variant={checkState?.kind === item.kind ? 'primary' : 'outline'}
+                disabled={runningCheck !== null}
+                data-motion-check={item.kind}
+                onClick={() => { triggerCheck(item.kind) }}
+              >
+                {t(item.labelKey)}
+              </Button>
+            ))}
+          </div>
+          {runningCheck !== null ? (
+            <div className="wk-meta wk-loading">{t('resource.motion.checkRunning')}</div>
+          ) : checkState !== null ? (
+            <div className="wk-resource-check-result" data-motion-check-result={checkState.kind} role="status">
+              <div className="wk-resource-badges">
+                <Tag tone={checkState.outcome.ok ? 'success' : 'warning'}>
+                  {checkState.outcome.ok ? t('resource.motion.checkPassed') : t('resource.motion.checkFailed')}
+                </Tag>
+              </div>
+              {checkState.outcome.text !== '' ? <div>{checkState.outcome.text}</div> : null}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {data.summary !== '' ? (
         <section className="wk-resource-section">
@@ -383,6 +448,7 @@ export interface CompanyResourcesDeps {
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openCultivation: (context?: { readonly filePath?: string }) => void
   readonly startRoleSession: (roleId: RoleId) => void
+  readonly runCheck?: ((sessionId: SessionId, kind: MotionCheckKind, dir: string) => Promise<MotionCheckOutcome>) | undefined
 }
 
 export interface MotionResourceWorkspaceFiles {
@@ -425,6 +491,42 @@ export function makeMotionResourceReaders(
   }
 }
 
+export interface MotionCheckCommandsRemote {
+  readonly execute: (
+    sessionId: SessionId,
+    line: string,
+    attachments: readonly never[],
+  ) => Promise<
+    | {
+      readonly ok: true
+      readonly value?: {
+        readonly result?: { readonly kind?: string; readonly text?: string | undefined } | undefined
+      } | undefined
+    }
+    | { readonly ok: false; readonly error?: { readonly message?: string } | undefined }
+  >
+}
+
+/** 构造动议卷宗的 `/req` / `/prd` / `/delivery` 规范检核执行器（直接消费 Host `kind: 'success' | 'error'`，命令未命中时 fail-closed）。 */
+export function makeMotionCheckRunner(
+  commands: MotionCheckCommandsRemote,
+  leadOf: (sessionId: SessionId) => SessionId,
+): NonNullable<CompanyResourcesDeps['runCheck']> {
+  return async (sessionId, kind, dir) => {
+    const safeDir = dir.trim().replace(/\s+/g, '')
+    const res = await commands.execute(leadOf(sessionId), `/${kind} check ${safeDir}`, [])
+    if (!res.ok) {
+      return { ok: false, text: res.error?.message ?? '' }
+    }
+    const result = res.value?.result
+    if (result === undefined) {
+      return { ok: false, text: '' }
+    }
+    const text = typeof result.text === 'string' ? result.text.trim() : ''
+    return { ok: result.kind === 'success', text }
+  }
+}
+
 /** 注册 `company-motion://` 与 `company-role://` 自定义协议及其按需右栏资源页签。 */
 export function registerCompanyResources(ctx: ClientContext, deps: CompanyResourcesDeps): void {
   const t = ctx.locale.bind(COMPANY_NS)
@@ -446,17 +548,26 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         const ledgerRead = await deps.readLedger(parsed.sessionId, signal).catch(() => null)
         if (signal.aborted) return
 
+        const catalogFailed = catalogRead === null || !catalogRead.ok
+        const ledgerFailed = ledgerRead === null || !ledgerRead.ok
+        if (catalogFailed && ledgerFailed) {
+          yield { ok: false, error: makeResourceFailure(t('resource.motion.unreadable')) }
+          return
+        }
+
         const warnings: string[] = []
-        const catalog = catalogRead !== null && catalogRead.ok && catalogRead.eof ? parseCatalog(catalogRead.text) : null
-        if (catalogRead !== null && catalogRead.ok && !catalogRead.eof) {
-          warnings.push(t('deliverables.tooLarge', { limit: 2000 }))
+        if (catalogFailed) warnings.push(t('deliverables.unreadable'))
+        if (ledgerFailed) warnings.push(t('ledger.unreadable'))
+        const catalog = !catalogFailed && catalogRead.eof ? parseCatalog(catalogRead.text) : null
+        if (!catalogFailed && !catalogRead.eof) {
+          warnings.push(t('deliverables.tooLarge', { limit: CATALOG_READ_LIMIT }))
         }
         if (catalog !== null && catalog.skipped > 0) {
           warnings.push(t('deliverables.skipped', { count: catalog.skipped }))
         }
-        const ledger = ledgerRead !== null && ledgerRead.ok ? parseMotionLedger(ledgerRead.text) : null
-        if (ledgerRead !== null && ledgerRead.ok && !ledgerRead.eof) {
-          warnings.push(t('ledger.truncated', { limit: 240 }))
+        const ledger = !ledgerFailed ? parseMotionLedger(ledgerRead.text) : null
+        if (!ledgerFailed && !ledgerRead.eof) {
+          warnings.push(t('ledger.truncated', { limit: LEDGER_READ_LIMIT }))
         }
         if (ledger !== null && !ledger.headerOk) {
           warnings.push(t('ledger.headerMismatch'))
@@ -480,11 +591,17 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         ])
         if (signal.aborted) return
 
+        if (catEntry === null && ledgerRow === null && drafts.length === 0 && finalPreview === null) {
+          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound')) }
+          return
+        }
+
         yield {
           ok: true,
           value: {
             sessionId: parsed.sessionId,
             slug: catEntry?.slug ?? ledgerRow?.slug ?? parsed.slug,
+            dir: catEntry?.dir ?? parsed.slug,
             kickoff: catEntry?.kickoff ?? ledgerRow?.date ?? '',
             type: catEntry?.type ?? ledgerRow?.kind ?? '',
             result: catEntry?.result ?? '',
@@ -515,20 +632,24 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         const activeSid = deps.currentSessionId()
         if (activeSid !== undefined) {
           const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => null)
-          if (!signal.aborted && ledgerRead !== null && ledgerRead.ok) {
-            const warnings: string[] = []
-            if (!ledgerRead.eof) warnings.push(t('ledger.truncated', { limit: 240 }))
-            const parsed = parseMotionLedger(ledgerRead.text)
-            if (!parsed.headerOk) warnings.push(t('ledger.headerMismatch'))
-            if (parsed.badRows.length > 0) warnings.push(t('ledger.badRows', { count: parsed.badRows.length }))
-            const token = roleId.replace(/-/g, '').toLowerCase()
-            recentMotions = parsed.headerOk
-              ? parsed.rows
-                  .filter(row => row.roles.replace(/[-_\s]/g, '').toLowerCase().includes(token))
-                  .slice(0, 8)
-                  .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
-              : []
-            partialWarning = warnings.length > 0 ? warnings.join(' ') : null
+          if (!signal.aborted) {
+            if (ledgerRead === null || !ledgerRead.ok) {
+              partialWarning = t('ledger.unreadable')
+            } else {
+              const warnings: string[] = []
+              if (!ledgerRead.eof) warnings.push(t('ledger.truncated', { limit: LEDGER_READ_LIMIT }))
+              const parsed = parseMotionLedger(ledgerRead.text)
+              if (!parsed.headerOk) warnings.push(t('ledger.headerMismatch'))
+              if (parsed.badRows.length > 0) warnings.push(t('ledger.badRows', { count: parsed.badRows.length }))
+              const token = roleId.replace(/-/g, '').toLowerCase()
+              recentMotions = parsed.headerOk
+                ? parsed.rows
+                    .filter(row => row.roles.replace(/[-_\s]/g, '').toLowerCase().includes(token))
+                    .slice(0, 8)
+                    .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
+                : []
+              partialWarning = warnings.length > 0 ? warnings.join(' ') : null
+            }
           }
         }
         if (signal.aborted) return
@@ -565,6 +686,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         inject: (): MotionDossierInjected => ({
           openFinal: deps.openFinal,
           openCultivation: deps.openCultivation,
+          runCheck: deps.runCheck,
         }),
       }, MotionDossierTab),
       scoped.slots.register({

@@ -10,6 +10,7 @@ import {
   COMPANY_ROLE_PROTOCOL,
   companyMotionAddress,
   companyRoleAddress,
+  makeMotionCheckRunner,
   makeMotionResourceReaders,
   MotionDossierTab,
   parseCompanyMotionAddress,
@@ -88,8 +89,37 @@ describe('Wave W2 company resource URIs & views', () => {
 
     expect(host.querySelector('[data-company-resource="motion"]')).not.toBeNull()
     expect(host.textContent).toContain('2026-11-28-demo')
+    expect(host.textContent).toContain(zh['catalog.result.completed'])
+    expect(host.textContent).toContain(zh['catalog.type.production'])
+    expect(host.textContent).not.toContain('completed')
+    expect(host.textContent).not.toContain('production')
     expect(host.textContent).toContain('立项结论')
     expect(host.textContent).toContain('mrd.md')
+
+    // Document checks (/req /prd /delivery) execute real check callback & render result status
+    const runCheck = vi.fn().mockResolvedValueOnce({ ok: true, text: 'All 5 layers valid' })
+      .mockRejectedValueOnce(new Error('command offline'))
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m1', contentId: address } }),
+        useResource: () => snapshot,
+        openFinal,
+        openCultivation,
+        runCheck,
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionDossierTab>))
+    })
+    const reqCheckBtn = host.querySelector('[data-motion-check="req"]') as HTMLButtonElement
+    await act(async () => { reqCheckBtn.click() })
+    expect(runCheck).toHaveBeenCalledWith('s-1', 'req', '2026-11-28-demo')
+    expect(host.textContent).toContain(zh['resource.motion.checkPassed'])
+    expect(host.textContent).toContain('All 5 layers valid')
+
+    const prdCheckBtn = host.querySelector('[data-motion-check="prd"]') as HTMLButtonElement
+    await act(async () => { prdCheckBtn.click() })
+    expect(host.textContent).toContain(zh['resource.motion.checkFailed'])
+    expect(host.textContent).toContain('command offline')
 
     const openBtn = host.querySelector('[data-motion-open-final]') as HTMLButtonElement
     await act(async () => { openBtn.click() })
@@ -309,7 +339,7 @@ describe('Wave W2 company resource URIs & views', () => {
       readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
       readLedger: async () => ({ ok: true, eof: false, text: ledgerMd }),
       readFilePreview: async () => '# Final',
-      listDrafts: async () => [{ name: 'a.md', path: 'drafts/a.md' }],
+      listDrafts: async (_sid, dir) => (dir.includes('flagship-m1') ? [{ name: 'a.md', path: 'drafts/a.md' }] : []),
       currentSessionId: () => 's-1' as SessionId,
       openFinal: vi.fn(),
       openCultivation,
@@ -397,5 +427,69 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(await readers.readFilePreview('s-1' as SessionId, 'missing.md', sig)).toBeNull()
     expect(await readers.listDrafts('s-1' as SessionId, 'ok', sig)).toEqual([{ name: 'mrd.md', path: 'ok/mrd.md' }])
     expect(await readers.listDrafts('s-1' as SessionId, 'bad', sig)).toEqual([])
+
+    // makeMotionCheckRunner invokes real Host /req /prd /delivery commands, trusts authoritative kind:'success'|'error', and fails closed on unmatched value:undefined
+    const checkRunner = makeMotionCheckRunner({
+      execute: async (_sid, line) => {
+        if (line === '/req check flagship-m1') {
+          return {
+            ok: true,
+            value: { result: { kind: 'success', text: 'OK; delivery reminders: missing sow.md (required by project-services)' } },
+          }
+        }
+        if (line === '/prd check flagship-m1') return { ok: true, value: { result: { kind: 'error', text: '❌ 缺失验收标准' } } }
+        if (line === '/delivery check unmatched') return { ok: true, value: undefined }
+        return { ok: false, error: { message: 'workspace blocked' } }
+      },
+    }, id => id)
+    expect(await checkRunner('s-1' as SessionId, 'req', 'flagship-m1')).toEqual({
+      ok: true,
+      text: 'OK; delivery reminders: missing sow.md (required by project-services)',
+    })
+    expect(await checkRunner('s-1' as SessionId, 'prd', 'flagship-m1')).toEqual({ ok: false, text: '❌ 缺失验收标准' })
+    expect(await checkRunner('s-1' as SessionId, 'delivery', 'unmatched')).toEqual({ ok: false, text: '' })
+    expect(await checkRunner('s-1' as SessionId, 'delivery', 'flagship-m1')).toEqual({ ok: false, text: 'workspace blocked' })
+
+    // B5 fail-loud: missing slug yields ok: false instead of blank ok: true card
+    const missingFrames = await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'non-existent-slug'))
+    expect(missingFrames[0]).toMatchObject({ ok: false })
+
+    // B5 fail-loud: both catalog and ledger unreadable yields ok: false; role ledger failure yields partialWarning
+    const failProviders = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
+    registerCompanyResources({
+      ...fakeCtx,
+      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
+        fn({
+          effect: (run: () => void) => { run() },
+          resources: {
+            register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
+              failProviders.set(def.protocol, def)
+              return () => {}
+            },
+          },
+          sidebarRightTabs: { register: () => () => {} },
+          sidebarRight: { openResource },
+          slots: { inject: () => {}, register: () => () => {} },
+        })
+      },
+    } as never, {
+      readCatalog: async () => ({ ok: false, reason: 'EACCES' }),
+      readLedger: async () => ({ ok: false, reason: 'EACCES' }),
+      readFilePreview: async () => null,
+      listDrafts: async () => [],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    const failCollect = async (protocol: string, addr: string) => {
+      const frames: unknown[] = []
+      for await (const f of failProviders.get(protocol)!.open(addr, { signal: new AbortController().signal })) frames.push(f)
+      return frames
+    }
+    expect((await failCollect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1')))[0]).toMatchObject({ ok: false })
+    const roleWarnFrame = (await failCollect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('ceo')))[0] as { ok: boolean; value: { partialWarning: string | null } }
+    expect(roleWarnFrame.ok).toBe(true)
+    expect(roleWarnFrame.value.partialWarning).toBe(zh['ledger.unreadable'])
   })
 })

@@ -282,7 +282,7 @@ describe('CultivationBoard：作用域与失败原因的 en 面（BUG-291）', (
       // 无 workspaceLabel 时的 en 兜底（不点名，也不留空括号）
       const noLabel = render({ records: [] })
       expect(noLabel).toContain('No cultivation records in this workspace.')
-      expect(noLabel).toContain('the company disk')
+      expect(noLabel).toContain('company workspace')
       // 第四格的 en 文案与单复数（1 条 / 多条各跑一次，分支都要有判据）
       expect(render({ records: [record({ status: 'adopted', methodSlug: 'm-1' })] })).toContain('1 record total')
       expect(render({

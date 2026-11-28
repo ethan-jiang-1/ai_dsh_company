@@ -1,6 +1,6 @@
 # 利用 DSH 原生扩展能力升级梦之队 UX/UI 并清退脆弱 CSS/DOM 债（S1–S4）
 
-状态：implemented（2026-11-26）；批准：用户 2026-11-26「研究透彻后，立一个 issue 出来，可以被 `/goal` 完整全部跑完」「严格按照本实施卡硬性红线，按 S1 → S2 → S3 → S4 顺序逐波落地」。
+状态：implemented（2026-11-26）；批准：用户 2026-11-26「研究透彻后，立一个 issue 出来，可以被 `/goal` 完整全部跑完」「严格按照本实施卡硬性红线，按 S1 → S2 → S3 → S4 顺序逐波落地」；部分被 [2026-11-28-flagship-ux-ui-dsh-showcase](2026-11-28-flagship-ux-ui-dsh-showcase.md) 取代（右栏 3→2 收敛、撤回 Guide 整页 chain 覆写回归原生 `GuideBody`、撤除 `SidebarFooterCompanyAction` 与原生 `<select>`）。
 
 上游 = [已结实施卡](../../_backlog/_archive/settled_issues/2026-11-26-dsh-native-ux-upgrade.md)；依据 = [可行性研究总纲](../../_backlog/_archive/research/dsh-native-ux-feasibility/README.md)（含 [L0–L3 安全矩阵](../../_backlog/_archive/research/dsh-native-ux-feasibility/2026-11-26-dsh-extension-surface-feasibility.md)、[E1–E3 真机实证](../../_backlog/_archive/research/dsh-native-ux-feasibility/2026-11-26-live-experiments-e1-e3.md)、[E4 迁移图谱](../../_backlog/_archive/research/dsh-native-ux-feasibility/2026-11-26-gates-and-migration-map-e4.md)）。
 

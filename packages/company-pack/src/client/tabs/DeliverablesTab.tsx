@@ -28,12 +28,16 @@ import { joinList, listSeparator } from '../ui/list-separator.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { deliverablesFocusStore } from './deliverables-focus-store.ts'
 import {
+  catalogResultLabel,
+  catalogTypeLabel,
   filterCatalog,
   parseCatalog,
+  resultTone,
   type CatalogFilter,
   type DeliverablesCatalog,
   type DeliverablesCatalogEntry,
 } from '../data/deliverables-index.ts'
+export { catalogResultLabel, catalogTypeLabel, resultTone }
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** 页签体注入面。 */
@@ -80,46 +84,18 @@ function rowAria(entry: DeliverablesCatalogEntry, t: CompanyT): string {
   return joinList([`${entry.kickoff || t('deliverables.dateMissing')} ${entry.slug}`, type, result, ...tags], listSeparator(t))
 }
 
-/** 结果词表（唯一家 = 手册 meta 模板的枚举）→ Tag 色调。新增值必须在这里点名。 */
-const RESULT_TONES: Readonly<Record<string, 'success' | 'info' | 'warning' | 'danger'>> = {
-  completed: 'success',
-  accepted: 'success',
-  'in-progress': 'info',
-  undecidable: 'warning',
-  deferred: 'warning',
-  rejected: 'danger',
-  obsolete: 'danger',
+function isRequirementRef(target: string): boolean {
+  return /^(REQ|MR)-\d+$/i.test(target.trim())
 }
 
-/** 结果 → Tag 色调（未知值给 outline，不猜）。 */
-export function resultTone(result: string): 'success' | 'info' | 'warning' | 'danger' | 'outline' {
-  return RESULT_TONES[result] ?? 'outline'
-}
-
-const TYPE_KEYS: Readonly<Record<string, CompanyKey>> = {
-  decision: 'catalog.type.decision',
-  production: 'catalog.type.production',
-  diagnostic: 'catalog.type.diagnostic',
-  qa: 'catalog.type.qa',
-}
-const RESULT_KEYS: Readonly<Record<string, CompanyKey>> = {
-  'in-progress': 'catalog.result.in-progress',
-  accepted: 'catalog.result.accepted',
-  rejected: 'catalog.result.rejected',
-  deferred: 'catalog.result.deferred',
-  obsolete: 'catalog.result.obsolete',
-  undecidable: 'catalog.result.undecidable',
-  completed: 'catalog.result.completed',
-}
-
-/** 目录字段的表达层文案；未知值原样显示，不猜。 */
-export function catalogTypeLabel(type: string, t: CompanyT): string {
-  const key = TYPE_KEYS[type]
-  return key === undefined ? type : t(key)
-}
-export function catalogResultLabel(result: string, t: CompanyT): string {
-  const key = RESULT_KEYS[result]
-  return key === undefined ? result : t(key)
+function matchesFocusTarget(entry: DeliverablesCatalogEntry, target: string): boolean {
+  if (entry.dir === target || entry.slug === target || entry.path === target) return true
+  if (!isRequirementRef(target)) return false
+  const needle = target.trim().toLowerCase()
+  return entry.slug.toLowerCase().includes(needle)
+    || entry.summary.toLowerCase().includes(needle)
+    || entry.dir.toLowerCase().includes(needle)
+    || entry.path.toLowerCase().includes(needle)
 }
 
 const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
@@ -142,7 +118,10 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t 
   readonly t?: CompanyT
 }) {
   const [filter, setFilter] = useState<Filter>('all')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(() => {
+    const focus = deliverablesFocusStore.get()
+    return focus !== null && isRequirementRef(focus.target) ? focus.target : ''
+  })
   const [highlightedTarget, setHighlightedTarget] = useState<string | null>(() => {
     const focus = deliverablesFocusStore.get()
     return focus === null ? null : focus.target
@@ -153,6 +132,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t 
       const focus = deliverablesFocusStore.get()
       if (focus === null) return
       setHighlightedTarget(focus.target)
+      if (isRequirementRef(focus.target)) setSearchQuery(focus.target)
       setFilter('all')
       deliverablesFocusStore.consume(focus.id)
     }
@@ -182,6 +162,8 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t 
     ? filteredByTag
     : filteredByTag.filter(entry =>
         entry.slug.toLowerCase().includes(trimmedSearch)
+        || entry.dir.toLowerCase().includes(trimmedSearch)
+        || entry.path.toLowerCase().includes(trimmedSearch)
         || entry.summary.toLowerCase().includes(trimmedSearch)
         || entry.kickoff.toLowerCase().includes(trimmedSearch)
         || (entry.type === '' ? '' : catalogTypeLabel(entry.type, t).toLowerCase()).includes(trimmedSearch))
@@ -247,8 +229,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t 
                   <div key={month} role="group" aria-label={t('deliverables.monthAria', { month })}>
                     <div className="wk-section-title">{t('deliverables.monthCount', { month, count: rows.length })}</div>
                     {rows.map(entry => {
-                      const isHighlighted = highlightedTarget !== null
-                        && (entry.dir === highlightedTarget || entry.slug === highlightedTarget || entry.path === highlightedTarget)
+                      const isHighlighted = highlightedTarget !== null && matchesFocusTarget(entry, highlightedTarget)
                       const previewMd = `**${entry.slug}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
                       const slugEl = openMotion === undefined ? (
                         <span className="wk-deliverable-slug" title={entry.slug}>{entry.slug}</span>

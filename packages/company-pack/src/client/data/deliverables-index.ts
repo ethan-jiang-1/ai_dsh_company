@@ -6,6 +6,7 @@
  * host 侧生成器仍是 `lib/deliverables-catalog.ts`（build from disk），两者没有互相依赖。
  */
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import type { CompanyKey, CompanyT } from '../locales.ts'
 
 /** 一条成品目录项（与 `tools/lib/company/deliverables-catalog.mjs`（不随包分发）同形）。 */
 export interface DeliverablesCatalogEntry {
@@ -100,4 +101,49 @@ export function filterCatalog(entries: readonly DeliverablesCatalogEntry[], filt
   if (filter === 'unledgered') return entries.filter(entry => !entry.ledgered)
   if (filter === 'unpresented') return entries.filter(entry => entry.presented === false)
   return entries
+}
+
+/** 结果词表（唯一家 = 手册 meta 模板的枚举）→ Tag 色调。新增值必须在这里点名。 */
+const RESULT_TONES: Readonly<Record<string, 'success' | 'info' | 'warning' | 'danger'>> = {
+  completed: 'success',
+  accepted: 'success',
+  'in-progress': 'info',
+  undecidable: 'warning',
+  deferred: 'warning',
+  rejected: 'danger',
+  obsolete: 'danger',
+}
+
+/** 结果 → Tag 色调（未知值给 outline，不猜）。 */
+export function resultTone(result: string): 'success' | 'info' | 'warning' | 'danger' | 'outline' {
+  return RESULT_TONES[result] ?? 'outline'
+}
+
+const TYPE_KEYS: Readonly<Record<string, CompanyKey>> = {
+  decision: 'catalog.type.decision',
+  production: 'catalog.type.production',
+  diagnostic: 'catalog.type.diagnostic',
+  qa: 'catalog.type.qa',
+}
+
+const RESULT_KEYS: Readonly<Record<string, CompanyKey>> = {
+  'in-progress': 'catalog.result.in-progress',
+  accepted: 'catalog.result.accepted',
+  rejected: 'catalog.result.rejected',
+  deferred: 'catalog.result.deferred',
+  obsolete: 'catalog.result.obsolete',
+  undecidable: 'catalog.result.undecidable',
+  completed: 'catalog.result.completed',
+}
+
+/** 目录类型字段的表达层文案；未知值原样显示，不猜。 */
+export function catalogTypeLabel(type: string, t: CompanyT): string {
+  const key = TYPE_KEYS[type]
+  return key === undefined ? type : t(key)
+}
+
+/** 目录结果字段的表达层文案；未知值原样显示，不猜。 */
+export function catalogResultLabel(result: string, t: CompanyT): string {
+  const key = RESULT_KEYS[result]
+  return key === undefined ? result : t(key)
 }

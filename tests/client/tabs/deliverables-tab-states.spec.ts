@@ -11,7 +11,14 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DeliverablesTab, DeliverablesView, formatGeneratedAt } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
+import {
+  catalogResultLabel,
+  catalogTypeLabel,
+  DeliverablesTab,
+  DeliverablesView,
+  formatGeneratedAt,
+  resultTone,
+} from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
 import { createDeliverablesFocusStore, deliverablesFocusStore, extractDeliverableRelativePath, extractDeliverableTarget } from '../../../packages/company-pack/src/client/tabs/deliverables-focus-store.ts'
 import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -250,5 +257,61 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       }))
     })
     expect(h2.textContent).toContain(zh['deliverables.emptyAll'])
+  })
+
+  it('B4：点击 REQ-###/MR-### 语义芯片发布焦目标后自动填入搜索并高亮关联成品行', async () => {
+    deliverablesFocusStore.publish('REQ-042')
+    const catalog = {
+      schema: 1 as const,
+      generatedAt: '2026-11-28T01:00:00Z',
+      skipped: 0,
+      entries: [
+        {
+          slug: 'flagship-ux',
+          kickoff: '2026-11-28',
+          type: 'production',
+          result: 'completed',
+          summary: '实现 REQ-042 高管档案与动议卷宗联调',
+          root: RUN_BUNDLE_PATHS.deliverables,
+          dir: '2026-11-28-flagship-ux',
+          path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-flagship-ux/final.md`,
+          ledgered: true,
+          presented: true,
+          metaProblem: null,
+        },
+        {
+          slug: 'other-motion',
+          kickoff: '2026-11-28',
+          type: 'decision',
+          result: 'accepted',
+          summary: '无关动议',
+          root: RUN_BUNDLE_PATHS.deliverables,
+          dir: '2026-11-28-other-motion',
+          path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-other-motion/final.md`,
+          ledgered: true,
+          presented: true,
+          metaProblem: null,
+        },
+      ],
+    }
+    const host = await mount(createElement(DeliverablesView, {
+      catalog,
+      sessionId: 'session-1' as never,
+      openFinal: () => {},
+      t,
+    }))
+    const searchInput = host.querySelector('[data-deliverables-search]') as HTMLInputElement | null
+    expect(searchInput?.value).toBe('REQ-042')
+    const highlighted = host.querySelectorAll('.wk-deliverable-row[data-highlighted="true"]')
+    expect(highlighted).toHaveLength(1)
+    expect(highlighted[0]?.textContent).toContain('flagship-ux')
+    expect(host.textContent).not.toContain('other-motion')
+
+    // Unknown result/type fallbacks stay truthful without guessing
+    expect(resultTone('unknown-value')).toBe('outline')
+    expect(resultTone('obsolete')).toBe('danger')
+    expect(resultTone('deferred')).toBe('warning')
+    expect(catalogTypeLabel('custom-kind', t)).toBe('custom-kind')
+    expect(catalogResultLabel('custom-status', t)).toBe('custom-status')
   })
 })

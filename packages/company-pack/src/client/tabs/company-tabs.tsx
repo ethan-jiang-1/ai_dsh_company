@@ -237,7 +237,7 @@ export function PresenceTab(props: PresenceTabProps) {
                     <span className="wk-row-name">
                       <StateDot state={memberDot(row.status)} />
                       {row.displayName}
-                      {row.role === 'lead' ? <Tag tone="neutral">Lead</Tag> : null}
+                      {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
                     </span>
                     <span className="wk-row-status"><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}` as CompanyKey)}</Tag></span>
                     <span className="wk-row-task" title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
