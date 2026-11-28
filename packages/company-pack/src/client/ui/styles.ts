@@ -1712,8 +1712,16 @@ const CSS = `
   background: var(--dsw-alias-interactive-bg-active);
   outline: 1px solid var(--dsw-alias-border-l2);
 }
+.wk-delegation-flow-row[data-clickable="true"]:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
 .wk-node[data-task-id] {
   cursor: pointer;
+}
+.wk-node[data-task-id]:focus-visible .wk-dag-card {
+  stroke: var(--dsw-alias-brand-primary);
+  stroke-width: 2;
 }
 /* 依赖链高亮淡化：同完成态降透明（L255），必须落在不被 wk-node-in 动画的子元素上，
    否则 animation-fill-mode: both 终态 opacity:1 会覆盖普通作者声明。 */

@@ -133,5 +133,36 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
     const link = host.querySelector('.wk-row-link') as HTMLButtonElement
     await act(async () => { link.click() })
     expect(openMotion).toHaveBeenCalledWith('session-test', 'alpha-pricing')
+
+// 负例留证 2026-11-28：LedgerTab 零动议/搜索无命中白板且切 sessionId 残留旧 query（BUG-418）；补齐空态、清空按钮与切会话复位即绿。BUG-418
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(search, 'does-not-exist')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(host.textContent).toContain('没有匹配「does-not-exist」')
+    const clearBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('清空搜索'))!
+    expect(clearBtn).not.toBeUndefined()
+    await act(async () => { clearBtn.click() })
+    expect(search.value).toBe('')
+    expect(host.textContent).toContain('beta-launch')
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(search, 'pricing')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const hostSwitched = await mount(createElement(LedgerTab, props({
+      sessionId: 'session-other' as never,
+      readLedger: async () => ({ ok: true as const, eof: true, text: multi }),
+      openMotion,
+    })))
+    expect((hostSwitched.querySelector('[data-ledger-search]') as HTMLInputElement).value).toBe('')
+
+    const emptyTable = '| slug | date | type | participants | wallClock | deliverable | summary |\n|---|---|---|---|---|---|---|\n'
+    const emptyHost = await mount(createElement(LedgerTab, props({
+      readLedger: async () => ({ ok: true as const, eof: true, text: emptyTable }),
+    })))
+    expect(emptyHost.textContent).toContain('还没有记录在案的动议')
   })
 })

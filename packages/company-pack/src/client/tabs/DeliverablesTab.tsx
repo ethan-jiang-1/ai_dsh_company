@@ -13,7 +13,7 @@
  */
 import { CATALOG_READ_LIMIT } from '../data/read-limits.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -128,13 +128,23 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
     const focus = deliverablesFocusStore.get()
     return focus === null ? null : focus.target
   })
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const prevSessionRef = useRef(sessionId)
   const markdownLabels = useMemo(() => companyMarkdownLabels(t), [t])
+  useEffect(() => {
+    if (prevSessionRef.current !== sessionId) {
+      prevSessionRef.current = sessionId
+      setSearchQuery('')
+      setHighlightedTarget(null)
+    }
+  }, [sessionId])
   useEffect(() => {
     const applyFocus = (): void => {
       const focus = deliverablesFocusStore.get()
       if (focus === null) return
       setHighlightedTarget(focus.target)
       if (isRequirementRef(focus.target)) setSearchQuery(focus.target)
+      else setSearchQuery('')
       setFilter('all')
       deliverablesFocusStore.consume(focus.id)
     }
@@ -169,6 +179,11 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
         || entry.summary.toLowerCase().includes(trimmedSearch)
         || entry.kickoff.toLowerCase().includes(trimmedSearch)
         || (entry.type === '' ? '' : catalogTypeLabel(entry.type, t).toLowerCase()).includes(trimmedSearch))
+  useEffect(() => {
+    if (highlightedTarget === null || listRef.current === null) return
+    const targetEl = listRef.current.querySelector('[data-highlighted="true"]') as { readonly scrollIntoView?: (options?: ScrollIntoViewOptions) => void } | null
+    targetEl?.scrollIntoView?.({ block: 'nearest' })
+  }, [highlightedTarget, filtered])
   const groups = useMemo(() => {
     const byMonth = new Map<string, DeliverablesCatalogEntry[]>()
     for (const entry of filtered) {
@@ -203,7 +218,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
           <div className="wk-search-bar">
             <Input
               value={searchQuery}
-              onChange={(event) => { setSearchQuery(event.currentTarget.value) }}
+              onChange={(event) => { setSearchQuery(event.currentTarget.value); setHighlightedTarget(null) }}
               placeholder={t('deliverables.searchPlaceholder')}
               aria-label={t('deliverables.searchPlaceholder')}
               data-deliverables-search=""
@@ -258,7 +273,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
           )
         : (
             <HoverCardGroup className="wk-deliverable-list">
-              <div role="list" aria-label={t('deliverables.listAria')}>
+              <div ref={listRef} role="list" aria-label={t('deliverables.listAria')}>
                 {groups.map(([month, rows]) => (
                   <div key={month} role="group" aria-label={t('deliverables.monthAria', { month })}>
                     <div className="wk-section-title">{t('deliverables.monthCount', { month, count: rows.length })}</div>

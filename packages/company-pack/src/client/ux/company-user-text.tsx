@@ -30,17 +30,23 @@ const ROLE_LOOKUP: ReadonlyMap<string, RoleId> = new Map(
   ROLE_IDS.map(id => [id.toLowerCase(), id]),
 )
 
-const WORD_CHAR_RE = /[A-Za-z0-9._/-]/
-const LEFT_WORD_RE = /[A-Za-z0-9._-]/
+const LEFT_BOUNDARY_RE = /[A-Za-z0-9._:/-]/
+const RIGHT_TOKEN_RE = /[A-Za-z0-9_/-]/
 
 function isLeftBoundary(text: string, index: number): boolean {
   if (index <= 0) return true
-  return !LEFT_WORD_RE.test(text[index - 1] ?? '')
+  return !LEFT_BOUNDARY_RE.test(text[index - 1] ?? '')
 }
 
 function isRightBoundary(text: string, end: number): boolean {
   if (end >= text.length) return true
-  return !WORD_CHAR_RE.test(text[end] ?? '')
+  const next = text[end] ?? ''
+  if (next === '.') {
+    // 区分英文句末标点（@ceo. / @vp-eng. 後接空白/行尾/右括号）与文件后缀/域名（@ceo.md / @ceo.com）。
+    const afterDot = text[end + 1] ?? ''
+    return afterDot === '' || !/[A-Za-z0-9]/.test(afterDot)
+  }
+  return !RIGHT_TOKEN_RE.test(next)
 }
 
 /** 识别 `@ceo`/`@vp-eng`/`@vp-sales`/`@coo`/`@cfo`/`@cmo`（order 20：低于显式 session 10、高于 file 30）。 */
@@ -68,7 +74,7 @@ export const companyRoleUserTextRule: UserTextRule<typeof COMPANY_ROLE_RULE_ID> 
   },
 }
 
-/** 识别 `REQ-###` / `MR-###`（order 25：跳过路径段与斜杠命令 `/req check`）。 */
+/** 识别 `REQ-###` / `MR-###`（order 25：跳过路径段、文件名与斜杠命令 `/req check`）。 */
 export const companyReqUserTextRule: UserTextRule<typeof COMPANY_REQ_RULE_ID> = {
   id: COMPANY_REQ_RULE_ID,
   order: 25,
@@ -79,8 +85,12 @@ export const companyReqUserTextRule: UserTextRule<typeof COMPANY_REQ_RULE_ID> = 
       const start = m.index
       const raw = m[0]
       const end = start + raw.length
-      if (start > 0 && /[A-Za-z0-9_/-]/.test(text[start - 1] ?? '')) continue
-      if (end < text.length && /[A-Za-z0-9_/-]/.test(text[end] ?? '')) continue
+      if (start > 0) {
+        const prev = text[start - 1] ?? ''
+        if (/[A-Za-z0-9_/-]/.test(prev)) continue
+        if (prev === '.' && start >= 2 && /[A-Za-z0-9]/.test(text[start - 2] ?? '')) continue
+      }
+      if (!isRightBoundary(text, end)) continue
       const kind = m[1] === 'MR' ? 'MR' : 'REQ'
       return {
         id: COMPANY_REQ_RULE_ID,

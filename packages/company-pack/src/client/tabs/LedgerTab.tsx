@@ -15,6 +15,7 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
+import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { useCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
@@ -150,6 +151,9 @@ export function ledgerBannerOf(state: { readonly status: 'loading' | 'unreadable
 export function LedgerTab(props: LedgerTabProps) {
   const { t = defaultT, openMotion } = props
   const [query, setQuery] = useState('')
+  useEffect(() => {
+    setQuery('')
+  }, [props.sessionId])
   const pulse = useCompanySessionPulse(props.useProjection)
   const { state } = useWorkspaceText(props.readLedger, props.sessionId, { refreshMs: REFRESH_MS, invalidationKey: pulse?.revision })
   const parsed = state.status === 'ready' ? parseMotionLedger(state.text) : null
@@ -201,10 +205,23 @@ export function LedgerTab(props: LedgerTabProps) {
       )}
       {rows === null
         ? (error === null && <div className="wk-meta">{t('ledger.loading')}</div>)
-        : (
-          <div role="list" aria-label={t('ledger.listAria')} className="wk-list wk-ledger-list">
-            {rows.map(row => (
-              <div key={row.slug} role="listitem" className="wk-row" aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t).replace(/\*\*/g, ''), date: row.date })}>
+        : rows.length === 0
+          ? (
+              trimmedQuery !== ''
+                ? (
+                  <div className="wk-empty-row">
+                    <StateNote text={t('ledger.emptySearch', { query: query.trim() })} />
+                    <Button size="sm" variant="ghost" onClick={() => { setQuery('') }}>
+                      {t('ledger.clearSearch')}
+                    </Button>
+                  </div>
+                )
+                : (parsed?.headerOk === true && error === null ? <StateNote text={t('ledger.emptyAll')} /> : null)
+            )
+          : (
+            <div role="list" aria-label={t('ledger.listAria')} className="wk-list wk-ledger-list">
+              {rows.map((row, index) => (
+                <div key={`${row.slug}#${String(index)}`} role="listitem" className="wk-row" aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t).replace(/\*\*/g, ''), date: row.date })}>
                 <span className="wk-row-name">
                   {row.final.includes('✅') ? <Tag tone="info">{t('ledger.final')}</Tag> : <Tag tone="outline">{t('ledger.noFinal')}</Tag>}
                   {openMotion === undefined ? (

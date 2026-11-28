@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 404 |
-| 有具名守卫 | 301 |
+| 已修卡 | 406 |
+| 有具名守卫 | 303 |
 | 无具名守卫 | 103 |
-| 覆盖率 | 74.5% |
+| 覆盖率 | 74.6% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -406,7 +406,7 @@
 | 392 | 2026-11-27 | tests/client/ux/signoff-card.spec.ts:167 |
 | 393 | 2026-11-27 | tests/client/startup/command-scope-hint.spec.ts:43；tests/client/ux/ambient-chrome.spec.ts:308；tests/client/ux/company-hq.spec.ts:602；tests/client/ux/contextual-actions.spec.ts:173；tests/client/wiring/company-context-wiring.spec.ts:112；tests/client/wiring/company-context-wiring.spec.ts:137 |
 | 394 | 2026-11-27 | tests/client/data/workspace-text.spec.ts:104；tests/client/startup/startup-handlers.spec.ts:44；tests/client/startup/strategy-panel-input.spec.ts:91；tests/client/ui/brand.spec.ts:69 |
-| 395 | 2026-11-27 | tests/client/tabs/dag-panel.spec.ts:138；tests/client/tabs/dag-panel.spec.ts:154；tests/client/tabs/deliverables-tab-states.spec.ts:102 |
+| 395 | 2026-11-27 | tests/client/tabs/dag-panel.spec.ts:139；tests/client/tabs/dag-panel.spec.ts:155；tests/client/tabs/deliverables-tab-states.spec.ts:102 |
 | 396 | 2026-11-27 | tests/client/cultivation/cultivation-compose-context.spec.ts:238；tests/client/cultivation/cultivation-context-picker.spec.ts:173；tests/client/cultivation/cultivation-view.spec.ts:102 |
 | 397 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:609；tests/client/cultivation/cultivation-compose-context.spec.ts:261；tests/client/tabs/delegation-flow-panel.spec.ts:72；tests/client/wiring/instance-guard.spec.ts:110 |
 | 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:144；tests/client/tabs/panel-frame.spec.ts:100；tests/client/ui/client-css.spec.ts:249；tests/client/ux/ambient-chrome.spec.ts:262；tests/client/ux/company-hq.spec.ts:700 |
@@ -425,3 +425,5 @@
 | 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts:349；tests/client/ux/company-resources.spec.ts:663 |
 | 412 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:337；tests/client/ui/client-css.spec.ts:374 |
 | 414 | 2026-11-28 | tests/client/ux/company-triggers-shortcuts.spec.ts:313 |
+| 415 | 2026-11-28 | tests/client/cultivation/cultivation-context.spec.ts:355；tests/client/ux/company-hq.spec.ts:1479 |
+| 416 | 2026-11-28 | tests/client/ux/company-resources.spec.ts:825 |

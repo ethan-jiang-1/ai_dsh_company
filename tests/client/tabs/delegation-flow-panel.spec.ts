@@ -135,15 +135,23 @@ describe('DelegationFlowPanel 的缺失标签（BUG-337）', () => {
       root.render(createElement(DelegationFlowPanel, { tree: interactiveTree, onInspectNode }))
     })
     const rows = [...host.querySelectorAll('.wk-delegation-flow-row')] as HTMLLIElement[]
-    // Click root (depth 0) → shows notice, does not call onInspectNode
+    // Click root (depth 0) → shows notice, does not call onInspectNode or stick data-selected
     await act(async () => { rows[0]!.click() })
     expect(onInspectNode).not.toHaveBeenCalled()
+    expect(rows[0]!.getAttribute('data-selected')).toBeNull()
+    expect(rows[0]!.getAttribute('tabindex')).toBeNull()
     expect(host.querySelector('[role="status"]')?.textContent).toBeTruthy()
 
-    // Click live child (depth 1) → clears notice and calls onInspectNode
+    // Click live child (depth 1) → clears notice and calls onInspectNode; keyboard Enter/Space supported (BUG-418)
     await act(async () => { rows[1]!.click() })
     expect(onInspectNode).toHaveBeenCalledWith(expect.objectContaining({ id: 'child-1' }))
+    expect(rows[1]!.getAttribute('tabindex')).toBe('0')
+    expect(rows[1]!.getAttribute('role')).toBe('button')
     expect(host.querySelector('[role="status"]')).toBeNull()
+    await act(async () => {
+      rows[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    expect(onInspectNode).toHaveBeenCalledTimes(2)
 
     // Click missing child → shows notice
     await act(async () => { rows[2]!.click() })

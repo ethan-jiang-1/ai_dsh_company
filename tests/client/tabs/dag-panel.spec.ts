@@ -13,6 +13,7 @@ import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
+import { en, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
 import type { TaskRow } from '../../../packages/company-pack/src/lib/presence/board.ts'
 
@@ -210,6 +211,27 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
       expect(inspectBtn).not.toBeNull()
       act(() => { inspectBtn.click() })
       expect(onInspectAssignee).toHaveBeenCalledWith('vp-eng')
+
+// 负例留证 2026-11-28：DagPanel 节点零键盘可达且英文 Waiting badge 右溢跨卡重叠（BUG-418）；补 tabIndex/role/Enter 与 clipPath+宽度预算截断即绿。BUG-418
+      expect(nodeT2.getAttribute('tabindex')).toBe('0')
+      expect(nodeT2.getAttribute('role')).toBe('button')
+      expect(nodeT2.getAttribute('aria-pressed')).toBe('true')
+      act(() => { nodeT2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+      expect(nodeT2.getAttribute('data-selected')).toBeNull()
+      act(() => { nodeT2.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })) })
+      expect(nodeT2.getAttribute('data-selected')).toBe('true')
+
+      const tEn = ((k: CompanyKey, p?: Record<string, string | number>) => {
+        const s = en[k]
+        return p === undefined ? s : s.replace(/\{(\w+)\}/g, (_m, name: string) => String(p[name] ?? ''))
+      }) as unknown as CompanyT
+      const enHtml = renderToString(createElement(DagPanel, {
+        layout: layoutDag([task('a'), task('b'), task('c', ['a', 'b'])]),
+        t: tEn,
+      }))
+      expect(enHtml).toContain('<clipPath')
+      expect(enHtml).toContain('clip-path="url(#')
+      expect(enHtml).not.toContain('>Waiting on 2 items<')
     } finally {
       act(() => { root.unmount() })
       host.remove()

@@ -367,4 +367,77 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     await act(async () => { slugBtn!.click() })
     expect(openMotion).toHaveBeenCalledWith('session-1', 'hover-motion')
   })
+
+// 负例留证 2026-11-28：DeliverablesView 仅 REQ 目标改搜索、非 REQ 焦目标被旧搜索词藏匿、缺 scrollIntoView 且切会话残留搜索（BUG-418）；全部修齐即绿。BUG-418
+  it('BUG-418：非 REQ 焦目标清空旧 searchQuery 并滚动高亮，切 sessionId 清空搜索与高亮', async () => {
+    const catalog = {
+      schema: 1 as const,
+      generatedAt: '2026-11-28T01:00:00Z',
+      skipped: 0,
+      entries: [
+        {
+          slug: 'alpha-doc',
+          kickoff: '2026-11-28',
+          type: 'decision',
+          result: 'accepted',
+          summary: 'REQ-010 结论',
+          root: RUN_BUNDLE_PATHS.deliverables,
+          dir: '2026-11-28-alpha-doc',
+          path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-alpha-doc/final.md`,
+          ledgered: true,
+          presented: true,
+          metaProblem: null,
+        },
+        {
+          slug: 'beta-doc',
+          kickoff: '2026-11-28',
+          type: 'production',
+          result: 'completed',
+          summary: '第二份交付',
+          root: RUN_BUNDLE_PATHS.deliverables,
+          dir: '2026-11-28-beta-doc',
+          path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-beta-doc/final.md`,
+          ledgered: true,
+          presented: true,
+          metaProblem: null,
+        },
+      ],
+    }
+
+    deliverablesFocusStore.publish('REQ-010')
+    const host = await mount(createElement(DeliverablesView, {
+      catalog,
+      sessionId: 'session-1' as never,
+      openFinal: () => {},
+      t,
+    }))
+    const search = host.querySelector('[data-deliverables-search]') as HTMLInputElement
+    expect(search.value).toBe('REQ-010')
+    expect(host.textContent).not.toContain('beta-doc')
+
+    const scrollSpy = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollSpy })
+    try {
+      await act(async () => {
+        deliverablesFocusStore.publish('beta-doc')
+        await Promise.resolve()
+      })
+      expect(search.value).toBe('')
+      expect(host.textContent).toContain('beta-doc')
+      expect(host.querySelector('[data-highlighted="true"]')?.textContent).toContain('beta-doc')
+      expect(scrollSpy).toHaveBeenCalled()
+
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog,
+          sessionId: 'session-2' as never,
+          openFinal: () => {},
+          t,
+        }))
+      })
+      expect(host.querySelector('[data-highlighted="true"]')).toBeNull()
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
 })

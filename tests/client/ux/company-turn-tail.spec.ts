@@ -54,7 +54,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     expect(companyTurnSummaryDefinition.match(callEvt as never)).toEqual({ id: '3', role: 'update' })
     expect(companyTurnSummaryDefinition.match(bashEvt as never)).toBeNull()
     expect(companyTurnSummaryDefinition.match({ type: 'tool/result', seq: 9, time: 109, data: { turn: 3 } } as never)).toEqual({ id: '3', role: 'update' })
-    expect(companyTurnSummaryDefinition.match({ type: 'tool/result', surface: 'replace', seq: 9, time: 109, data: { turn: 3 } } as never)).toBeNull()
+    expect(companyTurnSummaryDefinition.match({ type: 'tool/result', surfaceOp: { op: 'replace', startSeq: 1, endSeq: 2 }, seq: 9, time: 109, data: { turn: 3 } } as never)).toBeNull()
     expect(companyTurnSummaryDefinition.match({ type: 'assistant/text', seq: 10, time: 110, data: {} } as never)).toBeNull()
     expect(() => companyTurnSummaryDefinition.start({} as never, { event: callEvt } as unknown as StartInput, {} as never)).toThrow()
 
@@ -221,5 +221,62 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     mounted = undefined
     expect(() => injected?.openArchive?.()).not.toThrow()
     expect(openTab).toHaveBeenLastCalledWith('company-archive')
+  })
+
+// 负例留证 2026-11-28：TurnTail 误读 event.surface、计入 isError 失败、按 toolName 压扁并行数且普通会话调 present 误弹（BUG-417）；全修即绿。BUG-417
+  it('BUG-417：跳过 isError=true、按 callId 累计并行次数、并对非公司会话隐藏', async () => {
+    let state = companyTurnSummaryDefinition.start({} as never, {
+      event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } },
+    } as unknown as StartInput, {} as never)
+
+    const tools: Array<{ id: string; name: string; err: boolean }> = [
+      { id: 'c1', name: 'spawn_teammate', err: false },
+      { id: 'c2', name: 'spawn_teammate', err: false },
+      { id: 'c3', name: 'spawn_teammate', err: false },
+      { id: 'c4', name: 'spawn_teammate', err: false },
+      { id: 'c-fail', name: 'request_signoff', err: true },
+    ]
+    for (const item of tools) {
+      state = companyTurnSummaryDefinition.update({ state } as never, {
+        event: { type: 'tool/call', seq: 2, time: 2, data: { turn: 1, callId: item.id, name: item.name, arguments: '{}' } },
+      } as unknown as UpdateInput)
+      state = companyTurnSummaryDefinition.update({ state } as never, {
+        event: { type: 'tool/result', seq: 3, time: 3, data: { turn: 1, message: { isError: item.err, source: { callId: item.id } } } },
+      } as unknown as UpdateInput)
+    }
+
+    const loc = companyTurnSummaryDefinition.buildLocationData?.({ state } as never, 'turn', null)
+    expect(loc).toMatchObject({
+      key: COMPANY_TURN_SUMMARY_KIND,
+      value: {
+        hasSignoff: false,
+        hasDelegation: true,
+      },
+    })
+    expect((loc as { readonly value: { readonly completedTools: readonly string[] } }).value.completedTools).toHaveLength(4)
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const plainSessions = <S,>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
+      sel({ projectionsBySession: { 's-plain': { values: {} } } })
+    const presentTurn = {
+      data: new Map([[COMPANY_TURN_SUMMARY_KIND, { turn: 1, completedTools: ['present'], hasSignoff: false, hasDelegation: false, hasDeliverable: true }]]),
+    } as unknown as TurnProp
+
+    await act(async () => {
+      root.render(createElement(CompanyTurnTailCard, {
+        sessionId: 's-plain' as never,
+        useSessions: plainSessions as never,
+        turn: presentTurn,
+        openOps: vi.fn(),
+        openArchive: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
+    })
+    expect(host.querySelector('[data-company-turn-tail]')).toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })

@@ -189,12 +189,13 @@ export function DagTab(props: CompanyTabProps & { readonly openMemberAside?: ((s
       {data.error !== null && <div className="wk-error">{data.error}</div>}
       {data.streamError === null ? null : <StreamErrorNotice message={data.streamError} t={props.t} />}
       <DelegationFlowPanel
+        key={`flow:${props.sessionId}`}
         tree={tree}
         onInspectNode={openMemberAside === undefined ? undefined : (node) => { openMemberAside(props.sessionId, node.id) }}
         t={props.t}
       />
       <DagPanel
-        key={redrawKey}
+        key={`${props.sessionId}:${String(redrawKey)}`}
         layout={data.dag}
         roleLabel={label => roleTextForCanonical(label, props.t)}
         onInspectAssignee={inspectAssignee}

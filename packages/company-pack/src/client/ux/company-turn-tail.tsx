@@ -13,6 +13,7 @@ import type {
   TurnLocation,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
 import { DELEGATION_TOOL_KEYS } from '../wiring/delegation-keys.ts'
 import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../ui/TeamToolCard.tsx'
 import { COMPANY_NS } from '../locales.ts'
@@ -37,6 +38,7 @@ declare module '@deepseek-ai/dsh-client-ui-conversation/client' {
 interface CompanyTurnState {
   readonly turn: number
   readonly calls: ReadonlyMap<string, string>
+  readonly completedCallIds: ReadonlySet<string>
   readonly completedTools: readonly string[]
   readonly hasSignoff: boolean
   readonly hasDelegation: boolean
@@ -65,8 +67,8 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
         : null
     }
     if (event.type === 'tool/result') {
-      const surface = (event as { readonly surface?: unknown }).surface
-      if (surface === 'replace') return null
+      const surfaceOp = (event as { readonly surfaceOp?: unknown }).surfaceOp
+      if (surfaceOp !== undefined && surfaceOp !== 'append') return null
       return { id: String(event.data.turn), role: 'update' }
     }
     return null
@@ -78,6 +80,7 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
     return {
       turn: match.event.data.turn,
       calls: new Map<string, string>(),
+      completedCallIds: new Set<string>(),
       completedTools: [],
       hasSignoff: false,
       hasDelegation: false,
@@ -93,14 +96,20 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
       return { ...state, calls }
     }
     if (match.event.type !== 'tool/result') return state
-    const callId = String(match.event.data.message.source.callId)
+    const message = match.event.data.message as {
+      readonly isError?: unknown
+      readonly source?: { readonly callId?: unknown }
+    } | undefined
+    if (message?.isError === true) return state
+    const callId = String(message?.source?.callId ?? '')
     const toolName = state.calls.get(callId)
-    if (toolName === undefined) return state
-    const completedTools = state.completedTools.includes(toolName)
-      ? state.completedTools
-      : [...state.completedTools, toolName]
+    if (toolName === undefined || state.completedCallIds.has(callId)) return state
+    const completedCallIds = new Set(state.completedCallIds)
+    completedCallIds.add(callId)
+    const completedTools = [...state.completedTools, toolName]
     return {
       ...state,
+      completedCallIds,
       completedTools,
       hasSignoff: state.hasSignoff || toolName === 'request_signoff',
       hasDelegation: state.hasDelegation || DELEGATION_SET.has(toolName) || toolName === 'spawn_teammate',
@@ -160,15 +169,31 @@ function milestoneToneOf(summary: CompanyTurnSummaryData): 'signoff' | 'delivera
   return 'delegation'
 }
 
-/** `conversation.chat.turnTail` R16 里程碑收口卡（40px R10 图标瓦片；零实质产出静默返回 null）。 */
+function noopTurnSessions<S>(sel: (state: {
+  readonly projectionsBySession: Readonly<Record<string, { readonly values: Readonly<Record<string, unknown>> } | undefined>>
+}) => S): S {
+  return sel({ projectionsBySession: {} })
+}
+
+/** `conversation.chat.turnTail` R16 里程碑收口卡（40px R10 图标瓦片；非公司会话与零实质产出静默返回 null）。 */
 export function CompanyTurnTailCard({
+  sessionId,
+  useSessions,
   turn,
   openOps,
   openArchive,
   t,
 }: CompanyTurnTailCardProps): ReactNode {
+  const hasSessionScope = typeof useSessions === 'function' && sessionId !== undefined
+  const sessionHook = typeof useSessions === 'function'
+    ? useSessions
+    : (noopTurnSessions as unknown as NonNullable<typeof useSessions>)
+  const presetRaw = sessionHook(s => (sessionId === undefined ? undefined : s.projectionsBySession[sessionId]?.values.agentPreset))
   const summary = selectCompanyTurnSummary(turn)
   if (summary === null) return null
+  if (hasSessionScope && (typeof presetRaw !== 'string' || !(presetRaw in ROLE_COPY))) {
+    return null
+  }
   const tone = milestoneToneOf(summary)
 
   return (

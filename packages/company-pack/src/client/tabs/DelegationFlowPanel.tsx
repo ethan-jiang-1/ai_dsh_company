@@ -51,14 +51,15 @@ export function DelegationFlowPanel({
   readonly t?: CompanyT
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<'noAside' | null>(null)
   if (tree.root === null) return <StateNote text={t('delegationFlow.empty')} />
-  const handleSelect = (node: DelegationNode): void => {
-    setSelectedId(node.id)
-    if (node.depth === 0 || node.missing || onInspectNode === undefined) {
-      setNotice(t('delegationFlow.noAside'))
+  const handleSelect = (node: DelegationNode, canInspect: boolean): void => {
+    if (!canInspect || onInspectNode === undefined) {
+      setSelectedId(null)
+      setNotice('noAside')
       return
     }
+    setSelectedId(prev => prev === node.id ? null : node.id)
     setNotice(null)
     onInspectNode(node)
   }
@@ -84,10 +85,22 @@ export function DelegationFlowPanel({
             key={node.id}
             data-depth={node.depth}
             data-status={node.status}
-            data-selected={selectedId === node.id ? 'true' : undefined}
+            data-selected={canInspect && selectedId === node.id ? 'true' : undefined}
             data-clickable={canInspect ? 'true' : undefined}
+            role={canInspect ? 'button' : undefined}
+            tabIndex={canInspect ? 0 : undefined}
+            aria-pressed={canInspect ? selectedId === node.id : undefined}
+            aria-label={canInspect ? t('delegationFlow.openAside', { label: node.label }) : undefined}
             title={canInspect ? t('delegationFlow.openAside', { label: node.label }) : node.id}
-            onClick={onInspectNode === undefined ? undefined : () => { handleSelect(node) }}
+            onClick={onInspectNode === undefined ? undefined : () => { handleSelect(node, canInspect) }}
+            onKeyDown={canInspect
+              ? (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    handleSelect(node, canInspect)
+                  }
+                }
+              : undefined}
           >
             {Array.from({ length: node.depth }, (_, index) => (
               <span
@@ -114,7 +127,7 @@ export function DelegationFlowPanel({
           )
         })}
       </ol>
-      {notice !== null ? <div className="wk-meta" role="status">{notice}</div> : null}
+      {notice !== null ? <div className="wk-meta" role="status">{t('delegationFlow.noAside')}</div> : null}
     </section>
   )
 }

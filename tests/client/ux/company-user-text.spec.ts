@@ -124,4 +124,34 @@ describe('Wave W2 company userText rules', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+// 负例留证 2026-11-28：WORD_CHAR_RE 含 '.' 导致英文句末 `@ceo.` 失效被 fileReferenceRule 劫持且 URL/@file/REQ-001.md 边界不对称（BUG-417）；区句末标点与扩展名即绿。BUG-417
+  it('BUG-417：英语句末 @ceo./@vp-eng. 正常命中，URL 与 .md 后缀不误截', () => {
+    const collectRoles = (input: string): string[] => {
+      const out: string[] = []
+      let pos = 0
+      while (pos < input.length) {
+        const m = companyRoleUserTextRule.match(input, pos, emptyContext)
+        if (m === undefined) break
+        if (m.id === COMPANY_ROLE_RULE_ID) out.push(m.data.raw)
+        pos = m.end
+      }
+      return out
+    }
+    expect(collectRoles('Please align with @ceo. Check @vp-eng. Thanks!')).toEqual(['@ceo', '@vp-eng'])
+    expect(collectRoles('Skip https://medium.com/@ceo and org/@cfo and @ceo.md')).toEqual([])
+
+    const collectReqs = (input: string): string[] => {
+      const out: string[] = []
+      let pos = 0
+      while (pos < input.length) {
+        const m = companyReqUserTextRule.match(input, pos, emptyContext)
+        if (m === undefined) break
+        if (m.id === COMPANY_REQ_RULE_ID) out.push(m.data.refId)
+        pos = m.end
+      }
+      return out
+    }
+    expect(collectReqs('See REQ-001. Ignore REQ-001.md and foo.REQ-002')).toEqual(['REQ-001'])
+  })
 })
