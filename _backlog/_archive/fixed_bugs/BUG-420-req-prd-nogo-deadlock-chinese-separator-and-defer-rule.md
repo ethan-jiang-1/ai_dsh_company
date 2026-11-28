@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-420：`/req check` 与 `/prd check` 对 `no-go` 机会互锁死局，且 `prd-check` 不认中文分隔符并漏检 `defer` 的 `status`/`P1` 口径
 
-> 严重级别：P1（需求机械校验核心链路缺陷：真实多角色立项跑测中，`no-go` MR 被两套校验器反向夹死迫使角色把结构化 `no-go` 决策踢出 MRD JSON 账本降级为散文；中文顿号/全角逗号触发 30+ 级联误报；`defer` 规则文字要求 `P2/deferred`，代码却只拦 `P0` 既误拦 `P0+deferred` 又放行 `P1+draft`）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（需求机械校验核心链路缺陷：真实多角色立项跑测中，`no-go` MR 被两套校验器反向夹死迫使角色把结构化 `no-go` 决策踢出 MRD JSON 账本降级为散文；中文顿号/全角逗号触发 30+ 级联误报；`defer` 规则文字要求 `P2/deferred`，代码却只拦 `P0` 既误拦 `P0+deferred` 又放行 `P1+draft`）｜发现：2026-11-28｜状态：已修（`96ff6f45`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -25,11 +25,11 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = lib + content**：
-  - [requirements-check.ts](../../packages/company-pack/src/lib/docs/requirements-check.ts#L645-L656)
-  - [prd-check.ts](../../packages/company-pack/src/lib/docs/prd-check.ts#L326-L331)
-  - [prd-check.ts](../../packages/company-pack/src/lib/docs/prd-check.ts#L366-L378)
-  - [prd-check.ts](../../packages/company-pack/src/lib/docs/prd-check.ts#L616-L621)
-  - [strs.md](../../packages/company-pack/content/templates/strs.md)（L27–L30）
+  - [requirements-check.ts](../../../packages/company-pack/src/lib/docs/requirements-check.ts#L645-L656)
+  - [prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts#L326-L331)
+  - [prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts#L366-L378)
+  - [prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts#L616-L621)
+  - [strs.md](../../../packages/company-pack/content/templates/strs.md)（L27–L30）
 
 ## 复现
 
@@ -43,9 +43,9 @@ pnpm test tests/lib/docs/prd-check.spec.ts tests/lib/docs/requirements-check.spe
 
 ## 根因与证据
 
-1. [requirements-check.ts](../../packages/company-pack/src/lib/docs/requirements-check.ts#L645-L656)：覆盖率循环直接遍历 MRD 抽出的全部 `MR` ID，未读取 MRD JSON 块中各条目的 `recommendation`，导致 `no-go` 机会被当成必覆盖项。
-2. [prd-check.ts](../../packages/company-pack/src/lib/docs/prd-check.ts#L330) 与 [prd-check.ts](../../packages/company-pack/src/lib/docs/prd-check.ts#L368)：两处均硬编码 `.split(',')`，未兼容中文顿号 `、` 与全角逗号 `，`（而 [req-command.ts](../../packages/company-pack/src/host/commands/req-command.ts#L99) 已用 `/[,，、;；\s]+/`）。
-3. [prd-check.ts](../../packages/company-pack/src/lib/docs/prd-check.ts#L618-L620)：`defer` 分支未检查 `requirement.status` 且仅排除了 `P0` 未界定 `P1` 语义，规则实现与文案承诺不一致。
+1. [requirements-check.ts](../../../packages/company-pack/src/lib/docs/requirements-check.ts#L645-L656)：覆盖率循环直接遍历 MRD 抽出的全部 `MR` ID，未读取 MRD JSON 块中各条目的 `recommendation`，导致 `no-go` 机会被当成必覆盖项。
+2. [prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts#L330) 与 [prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts#L368)：两处均硬编码 `.split(',')`，未兼容中文顿号 `、` 与全角逗号 `，`（而 [req-command.ts](../../../packages/company-pack/src/host/commands/req-command.ts#L99) 已用 `/[,，、;；\s]+/`）。
+3. [prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts#L618-L620)：`defer` 分支未检查 `requirement.status` 且仅排除了 `P0` 未界定 `P1` 语义，规则实现与文案承诺不一致。
 
 ## 失败类与同类排查
 
@@ -58,3 +58,10 @@ pnpm test tests/lib/docs/prd-check.spec.ts tests/lib/docs/requirements-check.spe
 - `prd-check.ts` 的 `parsePrdSlices` 与 `parseBracketList`（及 `requirements-check.ts` 同类列表解析）统一支持 `,` / `，` / `、` 分隔符，且保持 R8 区间禁令（`…`/`...`/`~`）继续红；
 - 明确并统一 `defer` 机会在 PRD 中的合法组合（实现与中英双语报错文案逐字对齐）；
 - `tests/lib/docs/prd-check.spec.ts` 与 `tests/lib/docs/requirements-check.spec.ts` 补齐三组先红后绿回归用例。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/requirements-check.ts` · `packages/company-pack/src/lib/docs/prd-check.ts` · `packages/company-pack/src/host/commands/req-command.ts` · `packages/company-pack/content/templates/strs.md` · `tests/lib/docs/requirements-check.spec.ts` · `tests/lib/docs/prd-check.spec.ts`
+- 红：`pnpm -s exec vitest run tests/lib/docs/ tests/host/commands/ tests/presets/` 失败（`no-go` MR 被 `/req check` 报 `未覆盖` 与 `/prd check` 互锁、`Slices`/`source` 中文顿号/全角逗号触发非法 ID、`defer` 下 `P1+draft` 漏放且 `P0+deferred` 误拦）。
+- 绿：`pnpm -s exec vitest run tests/lib/docs/ tests/host/commands/ tests/presets/` 29 份 spec 共 362/362 通过，`pnpm typecheck` / `pnpm lint`（`company-static-audit: violations=0`）/ `pnpm dup` 均通过。
+- 提交：commit 96ff6f45

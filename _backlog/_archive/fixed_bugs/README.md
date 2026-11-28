@@ -4,6 +4,9 @@
 
 ## 修复流水（倒序）
 
+- **BUG-420 / BUG-421**（2026-11-28，运行态立项闭环批顺位 5 / P1×2）：① `requirements-check` 豁免 MRD `no-go` 机会并在 `exemptedNoGo` 记数（`req-command` 透出）、`prd-check` 共用 `splitListItems` 兼容 `,`/`，`/`、` 且将 `defer` 对齐为 `priority: P2 || status: deferred`、修订 `strs.md`；② 抽纯逻辑 `delivery-check.ts` 由 `delivery-command`（`formatDeliveryProblems`）与 `prd-gate` 共享、`prd-gate` 串联 `/prd`+`/req`+`/delivery` 并拦截错位 `drafts/meta.md` 与缺失 `meta.md` 且改记 `logger.warn`、修订 4 份 skill 与两份 `delivery-rules.json` 消除诱导越界指令并实过 `preset.entry.mjs`——
+  [420](BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)、[421](BUG-421-prd-gate-omits-req-delivery-checks-silent-skip-and-agent-check-gap.md)。证据提交 `96ff6f45`。
+
 - **BUG-419**（2026-11-28，UX/UI 二期批顺位 4 / P1）：`StrategyPanel` 拆 `wikiNote`/`checkedAt` 至 `.wk-strategy-meta-row` 并给 wiki `<Input>` 设 `flex: 1 1 140px` 与 `:has(input:disabled)`、`onMouseDown`+`relatedTarget` 避让 `onBlur` 吞重置、加 `inFlightRef`+受控 `AbortController` 切会话/卸载中止及渲染期重译报错与 IME/`Escape`/`<label>`；`SignoffComposerCard` 拆子组件按 `matched.key` 隔离实例与请求代次、挂载无外部焦点时自动接管使 `(Enter)`/`(Esc)` 即刻生效、`:focus-visible` 补齐且 `!answerable` 隐去快捷键后缀——
   [419](BUG-419-strategy-panel-wiki-race-and-signoff-composer-key-focus.md)。证据提交 `14a34e75`。
 

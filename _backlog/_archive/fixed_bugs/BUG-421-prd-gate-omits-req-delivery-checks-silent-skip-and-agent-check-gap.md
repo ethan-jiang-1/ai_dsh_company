@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-421：`present` 闸门漏检 `/req check` 与 `/delivery check` 且缺 `meta.md`/异常时静默放行；角色技能指令与无工具现状矛盾逼出工作区越界脚本
 
-> 严重级别：P1（交付质量闸门缺口与安全/可移植性风险：真实跑测中 `meta.md` 声明 `deliveryMode: project-services` 却缺全部 5 份交付文档，`present` 仍静默放行；`prd-gate` 漏跑 `/req check` 且 `catch {}` 静默吞错无日志；4 份角色 skill 指令要求角色「跑 `/prd check` + `/req check`」却无可读工具，导致 CEO 耗费 13 步逃出工作区翻阅源码仓与 `vendor/dsh` 并在 `/tmp` 写死开发仓路径脚本）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（交付质量闸门缺口与安全/可移植性风险：真实跑测中 `meta.md` 声明 `deliveryMode: project-services` 却缺全部 5 份交付文档，`present` 仍静默放行；`prd-gate` 漏跑 `/req check` 且 `catch {}` 静默吞错无日志；4 份角色 skill 指令要求角色「跑 `/prd check` + `/req check`」却无可读工具，导致 CEO 耗费 13 步逃出工作区翻阅源码仓与 `vendor/dsh` 并在 `/tmp` 写死开发仓路径脚本）｜发现：2026-11-28｜状态：已修（`96ff6f45`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -27,13 +27,13 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = host + preset + content**：
-  - [prd-gate.ts](../../packages/company-pack/src/host/commands/prd-gate.ts#L201-L231)
-  - [prd-gate.ts](../../packages/company-pack/src/host/commands/prd-gate.ts#L263-L279)
-  - [delivery-command.ts](../../packages/company-pack/src/host/commands/delivery-command.ts#L155-L205)
-  - [assembling-the-team/SKILL.md](../../packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md)（L95）
-  - [mrd-playbook/SKILL.md](../../packages/company-pack/presets/cmo/skills/mrd-playbook/SKILL.md)（L40）
-  - [eng-workflow/SKILL.md](../../packages/company-pack/presets/vp-eng/skills/eng-workflow/SKILL.md)（L16）
-  - [prd-playbook/SKILL.md](../../packages/company-pack/presets/vp-eng/skills/prd-playbook/SKILL.md)（L28–L39）
+  - [prd-gate.ts](../../../packages/company-pack/src/host/commands/prd-gate.ts#L201-L231)
+  - [prd-gate.ts](../../../packages/company-pack/src/host/commands/prd-gate.ts#L263-L279)
+  - [delivery-command.ts](../../../packages/company-pack/src/host/commands/delivery-command.ts#L155-L205)
+  - [assembling-the-team/SKILL.md](../../../packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md)（L95）
+  - [mrd-playbook/SKILL.md](../../../packages/company-pack/presets/cmo/skills/mrd-playbook/SKILL.md)（L40）
+  - [eng-workflow/SKILL.md](../../../packages/company-pack/presets/vp-eng/skills/eng-workflow/SKILL.md)（L16）
+  - [prd-playbook/SKILL.md](../../../packages/company-pack/presets/vp-eng/skills/prd-playbook/SKILL.md)（L28–L39）
 
 ## 复现
 
@@ -47,7 +47,7 @@ pnpm test tests/host/commands/prd-gate.spec.ts tests/host/commands/delivery-comm
 
 ## 根因与证据
 
-1. [prd-gate.ts](../../packages/company-pack/src/host/commands/prd-gate.ts#L202-L231)：仅接入 `validateProductDocs`，未复用 `checkRequirements` 与 `delivery-command` 规则判据；缺 `meta.md` 与 `catch {}` 均静默吞过，无结构化事件或 `ctx.logger.warn` 记录。
+1. [prd-gate.ts](../../../packages/company-pack/src/host/commands/prd-gate.ts#L202-L231)：仅接入 `validateProductDocs`，未复用 `checkRequirements` 与 `delivery-command` 规则判据；缺 `meta.md` 与 `catch {}` 均静默吞过，无结构化事件或 `ctx.logger.warn` 记录。
 2. 架构设计未闭环「谁执行机械检查」：R10 声明由人类操作员跑斜杠命令，但 4 份角色 skill 把检查写成角色自身 DoD 必做步骤，且 `present` 闸门只覆盖了一半校验器，迫使追求严谨的模型在运行态通过 `bash` 越界找源码自建检查脚本。
 
 ## 失败类与同类排查
@@ -60,3 +60,10 @@ pnpm test tests/host/commands/prd-gate.spec.ts tests/host/commands/delivery-comm
 - 明确并拍板统一机制（二选一或组合）：① 给角色提供受控只读检查工具（或让 `present` 闸门同时执行 `/prd check` + `/req check` + 适用的 `/delivery check` / 明确立项阶段与交付阶段边界），并把 4 份 skill 与 R10 合同文案统一为同一真相，不再诱导角色翻源码或写 `/tmp` 脚本；
 - `prd-gate.ts` 不再使用静默空 `catch {}`，至少记录结构化诊断日志（及在 `drafts/meta.md` 错位/缺失且存在 `mrd.md`+`prd.md` 时给出明确告警或拦截）；
 - `tests/host/commands/prd-gate.spec.ts` 与 preset 契约测试补齐先红后绿回归（涉及 preset 改动时按 `preset-change-definition` 跑 `checks/lanes/preset.entry.mjs`）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/docs/delivery-check.ts` · `packages/company-pack/src/host/commands/delivery-command.ts` · `packages/company-pack/src/host/commands/prd-gate.ts` · `packages/company-pack/src/host/run-bundle/company-root.ts` · `packages/company-pack/src/index.ts` · `packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md` · `packages/company-pack/presets/cmo/skills/mrd-playbook/SKILL.md` · `packages/company-pack/presets/vp-eng/skills/eng-workflow/SKILL.md` · `packages/company-pack/presets/vp-eng/skills/prd-playbook/SKILL.md` · `packages/company-pack/content/delivery-modes/project-services/delivery-rules.json` · `packages/company-pack/content/delivery-modes/managed-service/delivery-rules.json` · `tests/host/commands/prd-gate.spec.ts` · `tests/host/commands/delivery-command.spec.ts`
+- 红：`pnpm -s exec vitest run tests/lib/docs/ tests/host/commands/ tests/presets/` 失败（`project-services` 缺 SOW/UAT 时 `present` 仍放行、`/req check` 失败放行、错位 `drafts/meta.md` 静默跳过、`catch {}` 零日志、`delivery-rules.json` 含过期文案）。
+- 绿：`pnpm -s exec vitest run tests/lib/docs/ tests/host/commands/ tests/presets/` 29 份 spec 共 362/362 通过，且 `node checks/lanes/preset.entry.mjs` `preset-smoke: ALL PASS`（6 角色 + 5 非角色），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 96ff6f45

@@ -10,7 +10,7 @@ opened: 2026-11-28
 > **结论/去向**：（待推敲定性）
 
 **问题与期望结果：** 2026-11-28 首次完整复盘一场 25 分钟、3 角色（CEO + CMO + VP-Eng）、189 步、248 次工具调用的真实立项跑测（`smart-power-monitoring`）时发现：整场跑测期间 Web 日志仅有 1 条启动告警 + 4 条模型列表拉取，**company-pack host 侧运行期日志几乎为零**；事后排查必须手写一次性解压脚本、人工追子会话 UUID、人工算 token/耗时/重试浪费，而仓内既有审计与诊断脚本又存在 v3 盲区/卡死/影子事件问题。期望建立「**轻量结构化宿主事件日志 + 多角色动议一键诊断探针 + 实时诊断面可见**」的可观测闭环，让任何真实跑测在出问题或结束后 10 秒内定位卡点、成本浪费、闸门决策与越界行为。
-**当前情况：** 已完成全仓宿主日志清点（`packages/company-pack/src/host/` 仅 16 处 `logger.info/warn`，全部集中在启动/降级阶段；运行期闸门、斜杠命令、写闸、座位守卫、委派均零运行日志），并已将明确的代码缺陷另立缺陷卡 [BUG-420](../bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)–[BUG-423](../bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)。
+**当前情况：** 已完成全仓宿主日志清点（`packages/company-pack/src/host/` 仅 16 处 `logger.info/warn`，全部集中在启动/降级阶段；运行期闸门、斜杠命令、写闸、座位守卫、委派均零运行日志），并已将明确的代码缺陷另立缺陷卡 [BUG-420](../_archive/fixed_bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)–[BUG-423](../bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)。
 **未决问题：** 待用户拍板日志落盘载体（独立 `logs/company-host-events.jsonl` vs 复用 `ctx.logger`）、敏感字段脱敏级别、以及多角色探针的定位（扩 `pnpm diagnose` 还是在 `probes/analyze/` 新增独立多角色轨迹探针）。
 **下一步：** 用户确认未决分支后定性范围、补 `## 验收标准` 翻 `待落地`（或转 RFC）。
 
@@ -23,7 +23,7 @@ opened: 2026-11-28
 - **不在范围内**：
   - 严禁修改 `vendor/dsh/` 任何受版本控制字节（上游 `FS_NOT_OBSERVED` 跨轮 `WeakMap` 复位、重复 `subagent-settled` 通知、`wait_agent` 匿名唤醒等只做探针显性告警与上游反哺记录，不改上游）；
   - 不自建外部 APM/Prometheus/监控面板服务（遵循本仓「不发明重基础设施、优先复用 DSH 与本地旋转日志」原则）；
-  - 已明确属于现有缺陷的修补（`prd-check`/`requirements-check` 规则、三大审计脚本修复、`session-diagnose` 影子事件修复）归 [BUG-420](../bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)–[BUG-423](../bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)，不与本推敲卡重复。
+  - 已明确属于现有缺陷的修补（`prd-check`/`requirements-check` 规则、三大审计脚本修复、`session-diagnose` 影子事件修复）归 [BUG-420](../_archive/fixed_bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)–[BUG-423](../bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)，不与本推敲卡重复。
 
 ## 已知与未决
 
