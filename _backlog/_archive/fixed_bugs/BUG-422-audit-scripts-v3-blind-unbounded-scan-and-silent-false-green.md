@@ -6,7 +6,7 @@ opened: 2026-11-28
 
 # BUG-422：仓内事后审计脚本（`authorship-audit` / `deliverables-check` / `journal-audit`）脱离 v3 布局、全盘扫描卡死且存在 0 命中假绿
 
-> 严重级别：P1（质量审计失效与假绿风险：真实运行结束后跑仓内三大审计脚本，`authorship-audit` 盲于 v3 `.dsh-company/` 且同步解压全 `$DSH_HOME` 数千会话直接卡死、且漏记 `bash` 写文件；`deliverables-check --only <带日期目录名>` 命中 0 份却退出 0 报 `ALL PASS`；`journal-audit` 硬编码仅审 `company-workspace` 静默跳过其他工作区）｜发现：2026-11-28｜状态：已修（`5ba430dd`）｜留痕：待收口 Note 汇总
+> 严重级别：P1（质量审计失效与假绿风险：真实运行结束后跑仓内三大审计脚本，`authorship-audit` 盲于 v3 `.dsh-company/` 且同步解压全 `$DSH_HOME` 数千会话直接卡死、且漏记 `bash` 写文件；`deliverables-check --only <带日期目录名>` 命中 0 份却退出 0 报 `ALL PASS`；`journal-audit` 硬编码仅审 `company-workspace` 静默跳过其他工作区）｜发现：2026-11-28｜状态：已修（`5ba430dd`）｜留痕：[批次 Note](../../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md)
 
 ## 症状
 

@@ -8,7 +8,7 @@
 
 ## 活跃清单
 
-**活跃缺陷 0 张**（`BUG-412..423` 共 12 张已全部修毕带证迁入 `fixed_bugs/`）。
+**活跃缺陷 0 张**（`BUG-412..423` 共 12 张已全部修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md)）。
 
 **既有活跃 0 张**（UX/UI 二期批已全清；剩余仅新增 4 张运行态/审计/诊断缺陷）。
 
@@ -32,7 +32,7 @@
 | **5 需求规则互通、交付闸门与角色技能** | [420](../_archive/fixed_bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)（已修 `96ff6f45`） + [421](../_archive/fixed_bugs/BUG-421-prd-gate-omits-req-delivery-checks-silent-skip-and-agent-check-gap.md)（已修 `96ff6f45`） | `requirements-check` 无视 MRD `no-go` 豁免导致与 `prd-check` 互锁、`.split(',')` 不认中文 `、` / `，`、`defer` 未对齐 `status`/`P1`；`present` 闸门漏检 `/req check` 与 `/delivery check` 且吞错、4 份 skill 要角色跑操作员命令诱导越界 | `no-go` 豁免下游必覆盖并记报告、`prd-check` 统一兼容 `,`/`，`/`、`、`defer` 统一为 `P2 \| status=deferred`；抽共享 `delivery-check` 接入 `prd-gate` 并同检 `req`/`delivery`/错位或缺失 `meta.md`+打日志，4 份 skill 与 `delivery-rules.json` 对齐单一事实 | 5 |
 | **6 v3 审计脚本与真实事件诊断** | [422](../_archive/fixed_bugs/BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md)（已修 `5ba430dd`） + [423](../_archive/fixed_bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)（已修 `5ba430dd`） | `authorship-audit` 写死平铺路径/全盘解压/漏 `bash` 写盘、`deliverables-check --only` 0 命中 exit 0、`journal-audit` 写死 `company-workspace`；`session-diagnose` 听影子事件 `user-questions/request` 且丢 `parentSession`/`children` | 三支审计脚本接 v3 双根 + 目标 workspace bucket + 日期前缀 `--only` + 0 命中/未知参数 fail-loud + `bash` 写盘告警；`session-diagnose` 改按 `tool/call(ask_user_question)` ↔ `tool/result`/`user-question-reply` 配对并透出 `parentSession`/`delegationDepth`/`children` | 6 |
 
-**终点**：12 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇批次伞形 Note + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道 + `preset.entry.mjs` 全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
+**终点**：12 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇[批次伞形 Note](../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md) + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道 + `preset.entry.mjs` 全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
 
 ## 2026-11-28 修复交接（UX 实图复核深扫批次：BUG-408..411）
 

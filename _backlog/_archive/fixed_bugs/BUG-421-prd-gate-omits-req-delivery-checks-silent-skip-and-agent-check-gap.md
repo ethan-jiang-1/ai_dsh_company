@@ -6,7 +6,7 @@ opened: 2026-11-28
 
 # BUG-421：`present` 闸门漏检 `/req check` 与 `/delivery check` 且缺 `meta.md`/异常时静默放行；角色技能指令与无工具现状矛盾逼出工作区越界脚本
 
-> 严重级别：P1（交付质量闸门缺口与安全/可移植性风险：真实跑测中 `meta.md` 声明 `deliveryMode: project-services` 却缺全部 5 份交付文档，`present` 仍静默放行；`prd-gate` 漏跑 `/req check` 且 `catch {}` 静默吞错无日志；4 份角色 skill 指令要求角色「跑 `/prd check` + `/req check`」却无可读工具，导致 CEO 耗费 13 步逃出工作区翻阅源码仓与 `vendor/dsh` 并在 `/tmp` 写死开发仓路径脚本）｜发现：2026-11-28｜状态：已修（`96ff6f45`）｜留痕：待收口 Note 汇总
+> 严重级别：P1（交付质量闸门缺口与安全/可移植性风险：真实跑测中 `meta.md` 声明 `deliveryMode: project-services` 却缺全部 5 份交付文档，`present` 仍静默放行；`prd-gate` 漏跑 `/req check` 且 `catch {}` 静默吞错无日志；4 份角色 skill 指令要求角色「跑 `/prd check` + `/req check`」却无可读工具，导致 CEO 耗费 13 步逃出工作区翻阅源码仓与 `vendor/dsh` 并在 `/tmp` 写死开发仓路径脚本）｜发现：2026-11-28｜状态：已修（`96ff6f45`）｜留痕：[批次 Note](../../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md)
 
 ## 症状
 
