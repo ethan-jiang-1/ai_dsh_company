@@ -131,4 +131,117 @@ describe('策略 wiki 输入：受控（BUG-301）', () => {
     expect(host.textContent).not.toContain('save failed err')
     expect(wikiInput(host).value).toBe('')
   })
+
+  // 负例留证 2026-11-28：移除 StrategyPanel onBlur 避让清晰按钮、IME/Escape 守卫、label htmlFor、错误重译或 commit 并发/切会话中断护栏 ⇒ 本用例红；修复后绿。BUG-419
+  it('BUG-419：wiki 芯片拆进 meta 行、onBlur 不吞自动按钮、IME/Esc/label 完备、切语重译报错且切会话中断遗留 reload', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/w' },
+      options: {
+        ...EMPTY_STARTUP_OPTIONS,
+        wikiCheck: { value: '/w', ok: true, problem: null, location: 'inside', checkedAt: '2026-11-28T10:00:00.000Z' },
+      },
+    })
+    const saveCalls: Array<{ sessionId: string; field: string; value: string | null }> = []
+    let releaseSave!: (v: { ok: true }) => void
+    const save = vi.fn(async (sessionId: string, field: string, value: string | null) => {
+      saveCalls.push({ sessionId, field, value })
+      if (value === '/block-race') {
+        return new Promise<{ ok: true }>((resolve) => { releaseSave = resolve })
+      }
+      return { ok: true as const }
+    })
+    const reloadSignals: Array<{ sessionId: string; signal: AbortSignal }> = []
+    const load = vi.fn(async (sessionId: string, signal: AbortSignal) => {
+      reloadSignals.push({ sessionId, signal })
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    const makeTrans = (dict: Record<CompanyKey, string>) => ((key: CompanyKey, params?: Record<string, string | number>) => {
+      const tpl = String(dict[key])
+      return params === undefined ? tpl : tpl.replace(/\{(\w+)\}/g, (_m, n: string) => String(params[n] ?? ''))
+    }) as CompanyT
+    const { en: enDict } = await import('../../../packages/company-pack/src/client/locales.ts')
+
+    const renderPanel = (sessionId: string, trans: CompanyT = t) => createElement(StrategyPanel, {
+      sessionId,
+      store,
+      load,
+      save,
+      reset: async () => ({ ok: true }),
+      floatTab: () => {},
+      unfloatTab: () => {},
+      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+      t: trans,
+    } as never)
+
+    await act(async () => { mounted?.render(renderPanel('s-1')) })
+
+    // 1. wiki 标签通过 label htmlFor 绑定原生 input，且状态徽标在独立 .wk-strategy-meta-row
+    const input = wikiInput(host)
+    expect(input.id).not.toBe('')
+    const wikiLabel = host.querySelector(`label[for="${input.id}"]`)
+    expect(wikiLabel?.textContent).toContain(zh['strategy.field.wiki'])
+    const controlRow = host.querySelector('[data-field="wiki"] .wk-strategy-row-control')!
+    expect(controlRow.querySelector('.wk-strategy-auto-tag')).toBeNull()
+    expect(host.querySelector('[data-field="wiki"] .wk-strategy-meta-row')?.textContent).toContain(zh['strategy.wiki.inside'])
+
+    // 2. IME 输入期间按 Enter 不触发保存，Escape 恢复草稿
+    const blurSpy = vi.spyOn(input, 'blur')
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '/draft-edited')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
+    })
+    expect(blurSpy).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(input.value).toBe('/w')
+
+    // 3. 改脏草稿后直接点「自动」按钮，onBlur 避让不把脏草稿抢先保存
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '/dirty-before-clear')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const clearBtn = host.querySelector('.wk-strategy-clear') as HTMLButtonElement
+    await act(async () => {
+      clearBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: clearBtn }))
+      clearBtn.click()
+      await Promise.resolve()
+    })
+    expect(saveCalls).toEqual([{ sessionId: 's-1', field: 'wiki', value: null }])
+
+    // 4. 在途锁 + 切会话中止：上一会话在途保存完成后不写回当前会话报错，也不发未追踪 reload
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '/block-race')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    expect(clearBtn.disabled).toBe(true)
+    const countBeforeSwitch = reloadSignals.length
+    await act(async () => { mounted?.render(renderPanel('s-2')) })
+    await act(async () => {
+      releaseSave({ ok: true })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    // 旧会话完成后不该为 s-1 追加新的未取消 reload
+    expect(reloadSignals.slice(countBeforeSwitch).some(r => r.sessionId === 's-1')).toBe(false)
+
+    // 5. 报错存状态码/原文，切换英文后实时重译（不卡死中文 prefix）
+    save.mockResolvedValueOnce({ ok: false, message: 'disk busy' } as never)
+    const s2Trigger = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
+    await act(async () => { s2Trigger.click() })
+    await act(async () => { (document.body.querySelector('[role="menuitem"]') as HTMLElement).click() })
+    expect(host.querySelector('.wk-strategy-error')?.textContent).toContain('没保存上：disk busy')
+    await act(async () => { mounted?.render(renderPanel('s-2', makeTrans(enDict))) })
+    expect(host.querySelector('.wk-strategy-error')?.textContent).toContain('Not saved: disk busy')
+  })
 })

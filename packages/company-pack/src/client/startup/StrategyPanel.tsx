@@ -7,7 +7,7 @@
  * 没有「保存」按钮：每次选完立即发一条 `/company-settings set …`（client → host 的写通道），
  * 成功即重读盘；注入段是活读的，所以最快下一轮生效。
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Input, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -73,7 +73,7 @@ export function formatCheckedAt(iso: string, lang: 'zh' | 'en' = 'zh'): string {
   )
 }
 
-function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, templatePath }: {
+function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, templatePath, skipBlurRef }: {
   readonly row: StartupRow
   readonly t: CompanyT
   readonly onPick: (field: StartupField, value: string | null) => void
@@ -84,8 +84,12 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   readonly checkCurrent: boolean
   /** 当前部署的模板绝对路径（缺 index.md 的提示用；null = 不知道）。 */
   readonly templatePath: string | null
+  /** 点「自动/恢复自动」按钮时避让 wiki onBlur 自动保存竞态（BUG-419）。 */
+  readonly skipBlurRef: MutableRefObject<boolean>
 }): ReactNode {
   const label = t(FIELD_LABEL[row.field])
+  const inputId = useId()
+  const labelId = `${inputId}-label`
   const options = optionsFor(row)
   // wiki 输入必须受控（BUG-301）：值来自 store，重置/保存生效时输入框要跟着变；
   // 非受控时「恢复自动」只在盘上生效，输入框仍显示旧值，碰一下失焦还会把旧值写回去。
@@ -118,35 +122,69 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   const checkedAt = row.field === 'wiki' && checkCurrent && wikiCheck.checkedAt !== null
     ? t('strategy.wiki.checkedAt', { time: formatCheckedAt(wikiCheck.checkedAt, t('meta.language') === 'en' ? 'en' : 'zh') })
     : null
+  const hasWikiMeta = wikiNote !== null || checkedAt !== null || wikiUnchecked !== null
   return (
     <div className="wk-strategy-row" data-field={row.field}>
-      <div className="wk-strategy-row-label">{label}</div>
+      <label id={labelId} className="wk-strategy-row-label" htmlFor={inputId}>{label}</label>
       {row.field === 'wiki'
         ? (
-          <div className="wk-strategy-row-control">
-            <Input
-              className="wk-strategy-input"
-              value={draft}
-              placeholder={t('strategy.placeholder.wiki')}
-              disabled={busy}
-              onChange={(event) => { setDraft(event.currentTarget.value) }}
-              onBlur={() => {
-                const next = draft.trim()
-                // 与 store 相同就什么都不写——「碰一下再失焦」不能撤销重置（BUG-301）。
-                if ((next === '' ? null : next) === row.value) return
-                onWiki(next === '' ? null : next)
-              }}
-              onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-            />
-            {row.value === null ? null : (
-              <Button size="sm" variant="ghost" className="wk-strategy-clear" disabled={busy} onClick={() => { onWiki(null) }}>
-                {t('strategy.auto')}
-              </Button>
-            )}
-            {wikiNote === null ? null : <span className="wk-strategy-auto-tag">{wikiNote}</span>}
-            {checkedAt === null ? null : <span className="wk-strategy-auto-tag">{checkedAt}</span>}
-            {wikiUnchecked === null ? null : <div className="wk-strategy-row-warning">{wikiUnchecked}</div>}
-          </div>
+          <>
+            <div className="wk-strategy-row-control">
+              <Input
+                id={inputId}
+                className="wk-strategy-input"
+                value={draft}
+                placeholder={t('strategy.placeholder.wiki')}
+                disabled={busy}
+                onChange={(event) => { setDraft(event.currentTarget.value) }}
+                onBlur={(event) => {
+                  const target = event.relatedTarget
+                  if (skipBlurRef.current || (target instanceof Element && target.closest('.wk-strategy-clear, .wk-strategy-reset') !== null)) {
+                    skipBlurRef.current = false
+                    return
+                  }
+                  const next = draft.trim()
+                  // 与 store 相同就什么都不写——「碰一下再失焦」不能撤销重置（BUG-301）。
+                  if ((next === '' ? null : next) === row.value) return
+                  onWiki(next === '' ? null : next)
+                }}
+                onKeyDown={(event) => {
+                  // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback for engines without isComposing.
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                    event.currentTarget.blur()
+                    return
+                  }
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    skipBlurRef.current = false
+                    setDraft(row.value ?? '')
+                  }
+                }}
+              />
+              {row.value === null ? null : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="wk-strategy-clear"
+                  disabled={busy}
+                  onMouseDown={() => { skipBlurRef.current = true }}
+                  onClick={() => {
+                    skipBlurRef.current = false
+                    onWiki(null)
+                  }}
+                >
+                  {t('strategy.auto')}
+                </Button>
+              )}
+            </div>
+            {hasWikiMeta ? (
+              <div className="wk-strategy-meta-row">
+                {wikiNote === null ? null : <span className="wk-strategy-auto-tag">{wikiNote}</span>}
+                {checkedAt === null ? null : <span className="wk-strategy-auto-tag">{checkedAt}</span>}
+                {wikiUnchecked === null ? null : <div className="wk-strategy-row-warning">{wikiUnchecked}</div>}
+              </div>
+            ) : null}
+          </>
         )
         : (
           <div className="wk-strategy-row-control">
@@ -163,12 +201,14 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
               portal
               anchor={(
                 <Button
+                  id={inputId}
                   size="sm"
                   variant="outline"
                   className="wk-strategy-select"
                   disabled={busy}
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
+                  aria-labelledby={labelId}
                   data-strategy-select={row.field}
                   onClick={() => { setMenuOpen(prev => !prev) }}
                 >
@@ -191,6 +231,17 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
   const [errorState, setErrorState] = useState<{ readonly sessionId: SessionId; readonly message: string } | null>(null)
   const { sessionId, load, save, reset, t } = props
   const error = errorState?.sessionId === sessionId ? errorState.message : null
+  const mountedRef = useRef(true)
+  const activeSessionRef = useRef(sessionId)
+  activeSessionRef.current = sessionId
+  const inFlightRef = useRef(false)
+  const reloadControllerRef = useRef<AbortController | null>(null)
+  const skipBlurRef = useRef(false)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   useEffect(() => {
     setFace(props.store.get())
@@ -203,26 +254,45 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
 
   useEffect(() => {
     const controller = new AbortController()
+    reloadControllerRef.current?.abort()
+    reloadControllerRef.current = controller
     void reload(controller.signal)
-    return () => { controller.abort() }
+    return () => {
+      controller.abort()
+      if (reloadControllerRef.current === controller) reloadControllerRef.current = null
+      inFlightRef.current = false
+      skipBlurRef.current = false
+      setBusy(false)
+    }
   }, [reload])
 
   const commit = useCallback(async (action: () => Promise<SaveResult>): Promise<void> => {
+    if (inFlightRef.current) return
+    const targetSession = sessionId
+    inFlightRef.current = true
     setBusy(true)
     setErrorState(null)
     try {
       const result = await action()
+      if (!mountedRef.current || activeSessionRef.current !== targetSession) return
       if (!result.ok) {
-        setErrorState({ sessionId, message: t('strategy.saveFailed', { message: result.message }) })
+        setErrorState({ sessionId: targetSession, message: result.message })
         return
       }
-      await reload(new AbortController().signal)
+      reloadControllerRef.current?.abort()
+      const controller = new AbortController()
+      reloadControllerRef.current = controller
+      await load(targetSession, controller.signal)
     } catch (cause) {
-      setErrorState({ sessionId, message: t('strategy.saveFailed', { message: (cause as Error).message }) })
+      if (!mountedRef.current || activeSessionRef.current !== targetSession) return
+      setErrorState({ sessionId: targetSession, message: (cause as Error).message })
     } finally {
-      setBusy(false)
+      if (mountedRef.current && activeSessionRef.current === targetSession) {
+        inFlightRef.current = false
+        setBusy(false)
+      }
     }
-  }, [reload, sessionId, t])
+  }, [load, sessionId])
 
   const rows = startupRows(face.settings, face.options)
   const optionsUnreadable = face.optionsProblem === 'unreadable'
@@ -239,7 +309,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
       <div className="wk-strategy-panel">
         <h2 className="wk-strategy-heading">{t('strategy.title')}</h2>
         <p className="wk-strategy-sub">{t('strategy.subtitle')}</p>
-        {error === null ? null : <p className="wk-strategy-error" role="status">{error}</p>}
+        {error === null ? null : <p className="wk-strategy-error" role="status">{t('strategy.saveFailed', { message: error })}</p>}
         {optionsUnreadable ? <p className="wk-strategy-error" role="status">{t('strategy.optionsUnreadable')}</p> : null}
         {settingsProblem === 'corrupt' ? <p className="wk-strategy-error" role="status">{face.settingsField === undefined ? t('strategy.settingsCorrupt') : t('strategy.settingsFieldCorrupt', { field: face.settingsField })}</p> : null}
         {settingsProblem === 'unsupported' ? <p className="wk-strategy-error" role="status">{t('strategy.settingsUnsupported')}</p> : null}
@@ -254,6 +324,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
             wikiCheck={face.options.wikiCheck}
             checkCurrent={checkCurrent}
             templatePath={face.options.wikiTemplate}
+            skipBlurRef={skipBlurRef}
             onPick={(field, value) => { void commit(() => save(sessionId, field, value)) }}
             onWiki={(value) => { void commit(() => save(sessionId, 'wiki', value)) }}
           />
@@ -265,7 +336,11 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
           variant="ghost"
           className="wk-strategy-reset"
           disabled={busy}
-          onClick={() => { void commit(() => reset(sessionId)) }}
+          onMouseDown={() => { skipBlurRef.current = true }}
+          onClick={() => {
+            skipBlurRef.current = false
+            void commit(() => reset(sessionId))
+          }}
         >
           {t('strategy.reset')}
         </Button>

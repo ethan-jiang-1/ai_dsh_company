@@ -221,13 +221,15 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
     act(() => { group.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) })
     expect(answer).not.toHaveBeenCalled()
 
-    // 5. 同 tick 双击/连按只发一次 answer
+    // 5. 同 tick 双击/连按只发一次 answer（切到新 key 后需重查已挂载 DOM 节点）
     const pendingSyncLock = { ...pending, key: 'approval:lock', answerable: true, answer }
     rerender(createElement(SignoffComposerCard, { ...baseProps, matched: pendingSyncLock }))
+    const lockGroup = container.querySelector('[role="group"]') as HTMLElement
+    const lockApproveBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(zh['signoff.approve']))!
     act(() => {
-      approveBtn.click()
-      approveBtn.click()
-      group.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      lockApproveBtn.click()
+      lockApproveBtn.click()
+      lockGroup.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
     })
     expect(answer).toHaveBeenCalledTimes(1)
   })
@@ -383,5 +385,82 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     } as unknown as ComponentProps<typeof SignoffToolView>))
     expect(container.textContent).toContain(en['signoff.state.stopped'])
     expect(container.textContent).not.toContain(en['signoff.pendingTag'])
+  })
+
+  // 负例留证 2026-11-28：去掉 SignoffComposerCardBody 的 key={matched.key} 隔离、挂载自动接管焦点或 !answerable 只读去快捷键文案 ⇒ 本用例红；修复后绿。BUG-419
+  it('BUG-419：切 key 彻底复位 details 与并发异常、挂载自动聚焦使 Enter/Esc 即刻生效、只读态隐去快捷键', async () => {
+    let rejectFirst!: (err: Error) => void
+    const firstAnswer = vi.fn(() => new Promise<void>((_res, rej) => { rejectFirst = rej }))
+    const secondAnswer = vi.fn().mockResolvedValue(undefined)
+    const makePending = (key: string, answer: typeof firstAnswer, answerable = true) => ({
+      kind: 'approval' as const,
+      key,
+      toolName: 'request_signoff' as const,
+      displayReason: { zh: `线(${key})：决定事项（补充详细正文 ${key}）`, en: `Line(${key}): summary (detail ${key})` },
+      answerable,
+      answer,
+    })
+
+    // 1. 挂载且当前无焦点（activeElement === body）时自动聚焦卡片，不点卡片直接按 Esc 即可生效
+    const escAnswer = vi.fn().mockResolvedValue(undefined)
+    const { container, rerender } = mountDom(createElement(SignoffComposerCard, {
+      matched: makePending('approval:k1', firstAnswer),
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    const card1 = container.querySelector('[data-company-signoff-composer]') as HTMLElement
+    expect(document.activeElement).toBe(card1)
+
+    // 展开 details 并触发一次在途 reject，然后切到新 key
+    const details1 = container.querySelector('details[data-signoff-detail-toggle]') as HTMLDetailsElement
+    details1.open = true
+    const approve1 = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(zh['signoff.approve']))!
+    await act(async () => { approve1.click() })
+
+    rerender(createElement(SignoffComposerCard, {
+      matched: makePending('approval:k2', escAnswer),
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    const details2 = container.querySelector('details[data-signoff-detail-toggle]') as HTMLDetailsElement
+    expect(details2.open).toBe(false)
+
+    // 旧 approval:k1 晚到的 reject 不得污染新 approval:k2 的报错区
+    await act(async () => {
+      rejectFirst(new Error('stale error from k1'))
+      await Promise.resolve()
+    })
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+
+    // 挂载后无需重新点卡，直接键盘 Esc 即命中 k2
+    const card2 = container.querySelector('[data-company-signoff-composer]') as HTMLElement
+    await act(async () => {
+      card2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await Promise.resolve()
+    })
+    expect(escAnswer).toHaveBeenCalledWith('rejected')
+
+    // 2. 若用户已聚焦外面的 input，切新 key 不强抢焦点
+    const externalInput = document.createElement('input')
+    document.body.appendChild(externalInput)
+    externalInput.focus()
+    rerender(createElement(SignoffComposerCard, {
+      matched: makePending('approval:k3', secondAnswer),
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    expect(document.activeElement).toBe(externalInput)
+    externalInput.remove()
+
+    // 3. !answerable 只读态移除 (Enter)/(Esc) 后缀并展示只读说明
+    rerender(createElement(SignoffComposerCard, {
+      matched: makePending('approval:ro', secondAnswer, false),
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    const roText = container.textContent ?? ''
+    expect(roText).not.toContain('(Enter)')
+    expect(roText).not.toContain('(Esc)')
+    expect(roText).toContain(zh['signoff.readonlyHint'])
   })
 })

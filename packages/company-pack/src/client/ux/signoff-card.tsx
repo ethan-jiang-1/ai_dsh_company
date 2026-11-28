@@ -158,11 +158,17 @@ export function resolveSignoffReason(
   return reason ?? ''
 }
 
-/** 输入区 Chain 替换卡：仅当 `pendingInteraction` 为 `request_signoff` 时接管（L1 priority 0）。 */
-export function SignoffComposerCard({ matched, resolveReason, t }: SignoffComposerProps): ReactNode {
+/** 输入区 Chain 替换卡（按 `matched.key` 隔离实例，防止连续审批间 state/ref 串台）。 */
+export function SignoffComposerCard(props: SignoffComposerProps): ReactNode {
+  return <SignoffComposerCardBody key={props.matched.key ?? '__none__'} {...props} />
+}
+
+function SignoffComposerCardBody({ matched, resolveReason, t }: SignoffComposerProps): ReactNode {
   const [submitting, setSubmitting] = useState<'allowed-once' | 'rejected' | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const cardRef = useRef<HTMLDivElement | null>(null)
   const waitingRef = useRef(false)
+  const reqGenRef = useRef(0)
   const activeRef = useRef(true)
   const composingRef = useRef(false)
   const compositionEndedRef = useRef(false)
@@ -176,20 +182,30 @@ export function SignoffComposerCard({ matched, resolveReason, t }: SignoffCompos
   }, [])
 
   useEffect(() => {
+    reqGenRef.current += 1
     waitingRef.current = false
     setSubmitting(null)
     setErrorMessage(null)
   }, [matched.key, matched.answer])
 
+  useEffect(() => {
+    if (!answerable || typeof document === 'undefined') return
+    const active = document.activeElement
+    if (active === null || active === document.body) {
+      cardRef.current?.focus({ preventScroll: true })
+    }
+  }, [answerable, matched.key])
+
   const submitDecision = async (outcome: 'allowed-once' | 'rejected'): Promise<void> => {
     if (waitingRef.current || busy || !answerable) return
+    const gen = reqGenRef.current
     waitingRef.current = true
     setSubmitting(outcome)
     setErrorMessage(null)
     try {
       await matched.answer(outcome)
     } catch (error) {
-      if (!activeRef.current) return
+      if (!activeRef.current || gen !== reqGenRef.current) return
       waitingRef.current = false
       setErrorMessage(error instanceof Error ? error.message : String(error))
       setSubmitting(null)
@@ -216,8 +232,12 @@ export function SignoffComposerCard({ matched, resolveReason, t }: SignoffCompos
     void submitDecision(event.key === 'Enter' ? 'allowed-once' : 'rejected')
   }
 
+  const rejectLabel = answerable ? t('signoff.reject') : t('signoff.rejectReadOnly')
+  const approveLabel = answerable ? t('signoff.approve') : t('signoff.approveReadOnly')
+
   return (
     <div
+      ref={cardRef}
       className="wk-signoff-composer"
       role="group"
       aria-label={t('signoff.title')}
@@ -255,16 +275,16 @@ export function SignoffComposerCard({ matched, resolveReason, t }: SignoffCompos
           </div>
         </details>
       ) : null}
-      <p className="wk-signoff-hint">{t('signoff.hint')}</p>
+      <p className="wk-signoff-hint">{answerable ? t('signoff.hint') : t('signoff.readonlyHint')}</p>
       {errorMessage !== null ? (
         <p className="wk-signoff-error" role="alert">{t('signoff.errorRetry', { message: errorMessage })}</p>
       ) : null}
       <div className="wk-signoff-actions">
         <Button size="sm" variant="outline" disabled={busy || !answerable} onClick={() => { void submitDecision('rejected') }}>
-          {submitting === 'rejected' ? t('signoff.submitting') : t('signoff.reject')}
+          {submitting === 'rejected' ? t('signoff.submitting') : rejectLabel}
         </Button>
         <Button size="sm" variant="primary" disabled={busy || !answerable} onClick={() => { void submitDecision('allowed-once') }}>
-          {submitting === 'allowed-once' ? t('signoff.submitting') : t('signoff.approve')}
+          {submitting === 'allowed-once' ? t('signoff.submitting') : approveLabel}
         </Button>
       </div>
     </div>

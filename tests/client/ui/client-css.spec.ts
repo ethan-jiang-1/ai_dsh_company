@@ -391,4 +391,17 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const sourceLabel = parsed.find(r => r.selector === '.wk-cultivation-source > span:first-child')
     expect(sourceLabel?.body).toContain('white-space: nowrap')
   })
+
+  // 负例留证 2026-11-28：去掉 .wk-strategy-input 的 min-width 弹性基础、移除 .wk-strategy-meta-row / .wk-strategy-input:has(input:disabled) 或移除 .wk-signoff-composer:focus-visible ⇒ 本用例红；修复后绿。BUG-419
+  it('BUG-419：StrategyPanel wiki 控件保底宽且标签进 meta 行、disabled 映射包装器、Signoff 保留 focus-visible 轮廓', () => {
+    const parsed = rules(STYLES)
+    const wikiCtrl = parsed.find(r => r.selector === '.wk-strategy-row-control > .wk-strategy-input')
+    expect(wikiCtrl?.body).toContain('flex: 1 1 140px')
+    const metaRow = parsed.find(r => r.selector === '.wk-strategy-meta-row')
+    expect(metaRow?.body).toContain('flex-wrap: wrap')
+    const disabledRule = parsed.find(r => r.full.includes('.wk-strategy-input:has(input:disabled)'))
+    expect(disabledRule?.body).toContain('opacity:')
+    const signoffFocus = parsed.find(r => r.full.includes('.wk-signoff-composer:focus-visible'))
+    expect(signoffFocus?.body).toContain('outline:')
+  })
 })
