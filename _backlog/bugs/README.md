@@ -2,13 +2,42 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 412；已分配 BUG-001..411。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 420；已分配 BUG-001..419。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-**活跃 0 张（2026-11-28 UX 实图复核深扫批次 BUG-408..411 已修 `acbeb827` / `a586b619` 并迁入 `fixed_bugs/`）**。
+**活跃 8 张（2026-11-28 UX/UI 盲区深挖二期：暗色/英文/390px 真机 + 全量源码双路只读审计，只报不修，`status: 调查中`）**：
+
+| 卡 | 级别 | 运行面 | 摘要 | 状态 |
+|---|---|---|---|---|
+| [BUG-412](BUG-412-hovercard-light-contrast-unreadable-and-rightbar-clipping.md) | P1 | client | 悬停卡（侧栏脉冲与成品预览）浅色模式黑字叠 `#2C2C2E` 对比度仅 1.36/3.76，右栏 `<HoverCard>` 无钳制溢屏裁切 | 调查中 |
+| [BUG-413](BUG-413-cultivation-revoke-modal-fullwidth-and-masked-error.md) | P1 | client | 培养「撤回…」`<Modal>` 被遗留 `.wk-cultivation-confirm` 拉爆满屏宽（~1392px），失败报错被遮罩彻底吞掉 | 调查中 |
+| [BUG-414](BUG-414-narrow-en-overflow-tag-wrap-and-hq-cultivation-blank-pane.md) | P1 | client | 四段 `SegmentedControl`、长句 `<Tag>`、`CultivationJournal/Feedback`、`出处：` 与 HQ 培养工坊右侧空态窄屏/英文溢框或首屏死区 | 调查中 |
+| [BUG-415](BUG-415-archived-session-kickout-workshop-lifecycle-and-en-cjk-excerpt.md) | P1 | client+lib | 已归档会话未过滤致点击清空主视图踢出 HQ、高管态漏算子代理、培养工坊受控角色/无 `cwd` 断链、英文摘录硬编码 `用户：`/`分身：` | 调查中 |
+| [BUG-416](BUG-416-resource-tabs-role-ledger-mismatch-and-archived-motion-check.md) | P1 | client | 高管档案漏「全员六人」动议、倒取最老 8 条且跨工作区 URI 串台；动议卷宗检核对归档与带前缀 `dir` 必误报失败 | 调查中 |
+| [BUG-417](BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md) | P1 | client | 英语句末 `@role.` 被上游劫持为坏文件芯片；`TurnTail` 错读 `event.surface`、计入失败工具、压扁计数且非公司会话误弹 | 调查中 |
+| [BUG-418](BUG-418-archive-search-empty-focus-and-dag-a11y-overflow.md) | P1 | client | `LedgerTab` 零动议/无匹配白板且串搜索词、`DeliverablesTab` 旧搜索藏匿「核对草稿」目标、DAG 零键盘可达与英文 SVG 徽章右溢叠卡 | 调查中 |
+| [BUG-419](BUG-419-strategy-panel-wiki-race-and-signoff-composer-key-focus.md) | P1 | client | `StrategyPanel` 窄栏 Wiki 框挤塌/`onBlur` 吞重置/跨会话串写全局仓；`SignoffComposerCard` 缺 `key` 隔离且 `(Enter)`/`(Esc)` 失效 | 调查中 |
+
+**按根因聚类（供后续授权修复排期）**：
+- **组 A · 原语样式与窄屏/主题几何**（`BUG-412` + `BUG-413` + `BUG-414`）：上游 `HoverCard` / `Modal` / `SegmentedControl` / `Tag` 几何与主题契约错配；
+- **组 B · 跨会话/归档生命周期与资源协议**（`BUG-415` + `BUG-416`）：归档过滤、受控状态复位、资源 URI 作用域、台账口径与共享 `lib` 双语摘录；
+- **组 C · 对话流、右栏与高频表单/双签闭环**（`BUG-417` + `BUG-418` + `BUG-419`）：词法边界与 `surfaceOp`、保活搜索/空态与键盘无障碍、失焦竞态与审批焦点隔离。
+
+## 2026-11-28 修复交接（UX/UI 盲区深挖二期批次：BUG-412..419）
+
+**用户指令（2026-11-28）**：系统性聚类修复 `_backlog/bugs` 最近发现的 `BUG-412..419`，按根因与依赖序静默自主推进至全绿收口。
+
+| 顺位 | 组 / 卡 | 共同根因 / 依赖 | 修法与留痕 | 序 |
+|---|---|---|---|---|
+| **1 原语样式与窄屏/主题几何** | [BUG-412](BUG-412-hovercard-light-contrast-unreadable-and-rightbar-clipping.md) + [BUG-413](BUG-413-cultivation-revoke-modal-fullwidth-and-masked-error.md) + [BUG-414](BUG-414-narrow-en-overflow-tag-wrap-and-hq-cultivation-blank-pane.md) | 固定深底 `HoverCard` 混用反转字色、右栏 `compact` 无钳制；撤回 `<Modal>` 沿用 `width: 100%` 且错未进弹窗；四段 `SegmentedControl`/长 `<Tag>`/工坊右侧空态与 `出处：` 窄屏英文溢裁或掉出首屏 | 脉搏卡用静态高对比浅色与折行；成品预览切 `inline`；撤回 `<Modal>` 去 `width: 100%` 并内显 `role="alert"`；四段外框滚动/紧凑、`openSubagentAside` 窄屏禁分屏、`.wk-hq-cultivation-chat` `sticky` 保首屏、长 `<Tag>`/`Journal`/`Feedback`/`出处：` 加换行与列表类 | 1 |
+| **2 跨会话/归档生命周期与资源协议** | [BUG-415](BUG-415-archived-session-kickout-workshop-lifecycle-and-en-cjk-excerpt.md) + [BUG-416](BUG-416-resource-tabs-role-ledger-mismatch-and-archived-motion-check.md) | 侧栏与 HQ 未过滤 `archivedSessionIds`、`roleStatusMap` 漏算运行子代理、受控角色/无 `cwd`/`localStorage` 漏护、`pickSessionTurn`/`secretLikeFindings` 缺英文分流；高管档案漏全员动议/倒取最老/缺会话 URI、卷宗对归档与前缀 `dir` 误判 | 全链路排除已归档并计入子代理、`HqCultivationWorkshop` 复位受控角色/保护无 `cwd` 与 `localStorage`、`pickSessionTurn`/`secretLikeFindings` 按语言切换；高管档案认全员动议/倒取最近 8 条/带会话 URI、卷宗归一单段 `dir` 并禁归档检核 | 2 |
+| **3 对话流边界、档案搜索与 DAG 无障碍** | [BUG-417](BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md) + [BUG-418](BUG-418-archive-search-empty-focus-and-dag-a11y-overflow.md) | `@role.`/`REQ-001.md` 与 `fileReferenceRule` 边界错配、`TurnTail` 误读 `event.surface`/计入报错/按名压缩/非公司误弹；`LedgerTab`/`DeliverablesTab` 缺空态与搜索复位、`DagPanel`/`DelegationFlowPanel` 缺键盘/session 隔离与 SVG 右溢 | 收紧 `companyRoleUserTextRule`/`companyReqUserTextRule` 左右边界、`TurnTail` 对齐 `surfaceOp`/跳过 `isError`/按 `callId` 计数且限公司会话；两档案页签补齐空态、切会话与聚焦清搜、滚动高亮；DAG 与委派补键盘可达、切会话复位与 `<clipPath>` 防溢 | 3 |
+| **4 高频表单竞态与双签焦点隔离** | [BUG-419](BUG-419-strategy-panel-wiki-race-and-signoff-composer-key-focus.md) | `StrategyPanel` Wiki 状态芯片挤垮输入框、`onBlur` 先禁掉「自动」按钮、`reload` 缺并发/切会话中止锁、缺 `<label>`；`SignoffComposerCard` 缺 `matched.key` 隔离与焦点接管 | `StrategyPanel` 芯片拆行、`onBlur` 避让重置、加 `inFlightRef`+受控 `AbortController`、报错代码化+IME/`Escape`/`label`；`SignoffComposerCard` 按 `matched.key` 隔离实例/请求代次并保障 `(Enter)`/`(Esc)` 可达及只读提示 | 4 |
+
+**终点**：8 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇批次伞形 Note + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
 
 ## 2026-11-28 修复交接（UX 实图复核深扫批次：BUG-408..411）
 
