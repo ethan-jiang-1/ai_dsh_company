@@ -81,11 +81,11 @@ export function openSplitPreset(
     try { fn() } catch { /* 右栏未挂会话面或窗格不足时安全退避，不抛裸异常（BUG-393）。 */ }
   }
   if (preset === 'ops') {
-    hubStore.select('ops', 'board')
+    hubStore.select('ops', 'presence')
     safeTry(() => { sidebarRight.openTab('company-ops') })
     if (isNarrow) return
-    hubStore.select('team', 'presence')
-    safeTry(() => { sidebarRight.openTab('company-team', { preferNewPane: true }) })
+    hubStore.select('archive', 'deliverables')
+    safeTry(() => { sidebarRight.openTab('company-archive', { preferNewPane: true }) })
     return
   }
   hubStore.select('archive', 'deliverables')
@@ -94,7 +94,7 @@ export function openSplitPreset(
   try {
     sidebarRight.openTab('files', { preferNewPane: true })
   } catch {
-    hubStore.select('ops', 'board')
+    hubStore.select('ops', 'presence')
     safeTry(() => { sidebarRight.openTab('company-ops', { preferNewPane: true }) })
   }
 }
@@ -135,14 +135,22 @@ export function createCompanyRoleTriggerSource(t: CompanyT): InputTriggerSource 
 function safeOpenHubFromShortcut(
   sidebarRight: Pick<ISidebarRight, 'openTab'> & SidebarRightSurfaceLike,
   hubStore: HubSubViewStore,
-  kind: 'company-ops' | 'company-team' | 'company-archive',
+  target: 'ops-presence' | 'ops-attention' | 'archive-deliverables',
   returnToMain?: () => void,
 ): void {
   openOnSessionSurface(sidebarRight, returnToMain, () => {
-    if (kind === 'company-ops') hubStore.select('ops', 'board')
-    if (kind === 'company-team') hubStore.select('team', 'attention')
-    if (kind === 'company-archive') hubStore.select('archive', 'deliverables')
-    sidebarRight.openTab(kind)
+    if (target === 'ops-presence') {
+      hubStore.select('ops', 'presence')
+      sidebarRight.openTab('company-ops')
+      return
+    }
+    if (target === 'ops-attention') {
+      hubStore.select('ops', 'attention')
+      sidebarRight.openTab('company-ops')
+      return
+    }
+    hubStore.select('archive', 'deliverables')
+    sidebarRight.openTab('company-archive')
   })
 }
 
@@ -186,13 +194,13 @@ export function registerCompanyShortcuts(
       if (!gesture.alt || !gesture.shift || gesture.control || gesture.meta) return
       if (gesture.code === 'Digit1') {
         input.consume()
-        safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'company-ops', deps.returnToMain)
+        safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'ops-presence', deps.returnToMain)
       } else if (gesture.code === 'Digit2') {
         input.consume()
-        safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'company-team', deps.returnToMain)
+        safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'ops-attention', deps.returnToMain)
       } else if (gesture.code === 'Digit3') {
         input.consume()
-        safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'company-archive', deps.returnToMain)
+        safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'archive-deliverables', deps.returnToMain)
       }
     }),
   ]

@@ -3,7 +3,7 @@
  * + 任务板表格视图（页签体共用）。
  */
 import { joinList, listSeparator } from '../ui/list-separator.ts'
-import { Button, IconChecklistOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChecklistOutlineMedium, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -73,47 +73,40 @@ export function TasksTableView({ view, roleLabel = name => name, t = defaultT }:
       {tasks.length === 0
         ? <StateNote text={t('tasks.empty')} />
         : (
-            <table className="wk-table">
-              <thead>
-                <tr>
-                  <th>{t('tasks.col.task')}</th>
-                  <th>{t('tasks.col.dependencies')}</th>
-                  <th>{t('tasks.col.status')}</th>
-                  <th>{t('tasks.col.owner')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tasks.map(task => (
-                  <tr key={task.id}>
-                    <td data-col="subject">
-                      <span className="wk-cell-id">{task.id}@{task.revision}</span> {task.subject}
-                    </td>
-                    <td data-col="blocked">
-                      {task.blockedBy.length === 0
-                        ? '—'
-                        : (
-                            <span className="wk-deps">
-                              {task.blockedBy.map(id => <DependencyLabel key={id} id={id} byId={byId} t={t} />)}
-                            </span>
-                          )}
-                    </td>
-                    <td data-col="status">
-                      {/* 「（阻塞）」只在**待办**行上有意义：`ready` 的官方语义是
-                          `status === 'pending' && taskReady(...)`（`task-view.ts:56`），
-                          非 pending 时恒 false——单看 `ready === false` 会给**已完成/进行中**的行
-                          也挂上「（阻塞）」。2026-10-19 真 wire 实测：298 行里 280 行挂了该标记，
-                          其中 273 行是非 pending（活都干完了还标阻塞）。同 BUG-027 族的第二处。 */}
+            <div className="wk-task-list" role="list" aria-label={t('tasks.title')}>
+              <div className="wk-task-list-head" aria-hidden="true">
+                <span>{t('tasks.col.task')}</span>
+                <span>{t('tasks.col.dependencies')}</span>
+                <span>{t('tasks.col.status')}</span>
+                <span>{t('tasks.col.owner')}</span>
+              </div>
+              {tasks.map(task => (
+                <div key={task.id} role="listitem" className="wk-task-row">
+                  <div className="wk-task-cell" data-col="subject">
+                    <span className="wk-cell-id">{task.id}@{task.revision}</span>
+                    <span>{task.subject}</span>
+                  </div>
+                  <div className="wk-task-cell" data-col="blocked">
+                    {task.blockedBy.length === 0
+                      ? '—'
+                      : (
+                          <span className="wk-deps">
+                            {task.blockedBy.map(id => <DependencyLabel key={id} id={id} byId={byId} t={t} />)}
+                          </span>
+                        )}
+                  </div>
+                  <div className="wk-task-cell" data-col="status">
+                    <Tag tone={task.status === 'completed' ? 'success' : task.status === 'in_progress' ? 'info' : 'outline'}>
                       {STATUS_KEYS[task.status] === undefined ? task.status : t(STATUS_KEYS[task.status] as CompanyKey)}
-                      {task.status === 'pending' && task.ready === false ? t('tasks.blocked') : ''}
-                      {/* 降级不是正常态：未知 status / 缺 revision 必须在状态格显式标出（BUG-277/278）。 */}
-                      {task.statusGap ? ` · ${t('tasks.gap.status')}` : ''}
-                      {task.revisionGap ? ` · ${t('tasks.gap.revision')}` : ''}
-                    </td>
-                    <td data-col="owner">{task.ownerName ?? t('tasks.unassigned')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </Tag>
+                    {task.status === 'pending' && task.ready === false ? <span className="wk-meta">{t('tasks.blocked')}</span> : null}
+                    {task.statusGap ? <span className="wk-meta">{` · ${t('tasks.gap.status')}`}</span> : null}
+                    {task.revisionGap ? <span className="wk-meta">{` · ${t('tasks.gap.revision')}`}</span> : null}
+                  </div>
+                  <div className="wk-task-cell" data-col="owner">{task.ownerName ?? t('tasks.unassigned')}</div>
+                </div>
+              ))}
+            </div>
           )}
     </>
   )

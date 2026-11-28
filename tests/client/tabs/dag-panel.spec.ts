@@ -83,7 +83,7 @@ describe('DagPanel 画布自适应栏宽（2026-09-28 两轮试用反馈：右�
       children: null,
     }))
     expect(html).toContain('重画') // action 槽进页签头（与「浮出」同簇）
-    expect(html).toContain('投影更新') // 默认新鲜度文案：推送面板说真话，不再假装 5 秒轮询
+    expect(html).toContain('实时') // 默认新鲜度文案：推送面板说真话，不再假装 5 秒轮询
     expect(html).not.toContain('每 5 秒')
   })
 

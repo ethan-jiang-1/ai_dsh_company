@@ -58,9 +58,9 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
     // 工作区已就绪（cwd 已解析）才算「真的没有」；未就绪属于边界，按 327/328 的规则压住空态。
     const host = await mount(createElement(AttentionTab, props({ useSessions: resolvedSessions() })))
     expect(host.textContent).toContain('等你处理')
-    expect(host.textContent).toContain('没有等你的事')
-    expect(host.textContent).toContain('暂无交付通知')
-    expect(host.textContent).toContain('每 2 秒自动刷新')
+    expect(host.textContent).toContain(zh['attention.emptyWaiting'])
+    expect(host.textContent).toContain(zh['attention.emptyDone'])
+    expect(host.textContent).toContain(zh['attention.refresh'])
   })
 
   // 作用域诚实（BUG-292）：面板的活体面是整页的，历史重建只覆盖**本会话**——
@@ -190,7 +190,7 @@ describe('待办页签：跨会话挂起项（BUG-292）', () => {
   it('page 面缺席时不报错、退回只覆盖本会话（空态仍诚实）', async () => {
     const host = await mount(createElement(AttentionTab, props({ useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
-    expect(host.textContent).toContain('没有等你的事')
+    expect(host.textContent).toContain(zh['attention.emptyWaiting'])
     expect(host.textContent).toContain('同工作区其它会话')
   })
 })
@@ -254,13 +254,13 @@ describe('AttentionTab · cwd 未解析时不跨工作区（BUG-323）', () => {
 describe('AttentionTab · 注意力管线的边界', () => {
   const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`s${String(i)}`, { id: `s${String(i)}`, cwd: '/ws', updatedAt: i }]))
 
-  it('候选被截 ⇒ 「还有 N 个会话没扫」（BUG-318）', async () => {
+  it('候选被截 ⇒ 诚实说明另有 N 个历史会话未展开（BUG-318）', async () => {
     const useSessionsStub = (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown =>
       selector({ byId: { 'session-lead': { id: 'session-lead', cwd: '/ws' }, ...many(25) } })
     const pageHistory = vi.fn(async () => ({ ok: true as const, value: { records: [], hasMore: false } }))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
-    expect(host.textContent).toContain('个会话没扫')
+    expect(host.textContent).toContain('历史会话未展开')
   })
 
   it('本会话事件超窗 ⇒ 「只保留最近 N 条事件」，且压住空态（BUG-317）', async () => {
@@ -341,9 +341,9 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
     await expectBoundary(createElement(AttentionTab, props()), '工作区还没就绪')
   })
 
-  it('② 候选被截 ⇒ 提示「还有 N 个会话没扫」且压住空态', async () => {
+  it('② 候选被截 ⇒ 提示另有 N 个历史会话未展开且压住空态', async () => {
     const many = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`s${String(i)}`, { id: `s${String(i)}`, cwd: '/ws', updatedAt: i }]))
-    await expectBoundary(createElement(AttentionTab, props({ useSessions: stub({ ...readyById, ...many }), pageHistory: page([]) })), '个会话没扫')
+    await expectBoundary(createElement(AttentionTab, props({ useSessions: stub({ ...readyById, ...many }), pageHistory: page([]) })), '历史会话未展开', zh['attention.emptyWaiting'])
   })
 
   it('④ 历史读取失败 ⇒ 错误行且压住空态', async () => {

@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import { startupRows, type StartupField, type StartupRow, type WikiCheck } from '../../lib/startup/startup-settings.ts'
@@ -89,11 +89,19 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   // 非受控时「恢复自动」只在盘上生效，输入框仍显示旧值，碰一下失焦还会把旧值写回去。
   const [draft, setDraft] = useState<string>(row.value ?? '')
   const [synced, setSynced] = useState<string | null>(row.value)
+  const [menuOpen, setMenuOpen] = useState(false)
   if (row.value !== synced) {
     // 外部值变了（保存生效 / 恢复自动 / 别的观察窗改了）：以 store 为准刷新草稿。
     setSynced(row.value)
     setDraft(row.value ?? '')
   }
+  const menuItems: readonly MenuEntry[] = row.field === 'wiki' ? [] : [
+    { id: '__auto__', label: t('strategy.auto') },
+    ...options.map(option => ({ id: option, label: option })),
+    ...(row.invalid && row.value !== null && !options.includes(row.value)
+      ? [{ id: row.value, label: row.value }]
+      : []),
+  ]
   // wiki 的失效原因来自 host 的盘上检查；另两行的失效是「值不在枚举里」。
   // 检查过期 / 对不上当前值时，失效结论也不许冒充（BUG-082 的对称面）。
   const invalid = row.invalid && (row.field !== 'wiki' || checkCurrent)
@@ -140,19 +148,33 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
         )
         : (
           <div className="wk-strategy-row-control">
-            <select
-              className="wk-strategy-select"
-              value={row.value ?? ''}
-              disabled={busy}
-              onChange={(event) => {
-                const next = event.currentTarget.value
-                onPick(row.field, next === '' ? null : next)
+            <Menu
+              open={menuOpen}
+              onClose={() => { setMenuOpen(false) }}
+              items={menuItems}
+              selectedId={row.value ?? '__auto__'}
+              onSelect={(picked) => {
+                setMenuOpen(false)
+                onPick(row.field, picked === '__auto__' ? null : picked)
               }}
-            >
-              <option value="">{t('strategy.auto')}</option>
-              {options.map(option => <option key={option} value={option}>{option}</option>)}
-              {row.invalid && row.value !== null ? <option value={row.value}>{row.value}</option> : null}
-            </select>
+              minWidthFromAnchor
+              portal
+              anchor={(
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="wk-strategy-select"
+                  disabled={busy}
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen}
+                  data-strategy-select={row.field}
+                  onClick={() => { setMenuOpen(prev => !prev) }}
+                >
+                  <span className="wk-strategy-select-value">{row.value ?? t('strategy.auto')}</span>
+                  <span className="wk-strategy-select-caret" aria-hidden="true">▾</span>
+                </Button>
+              )}
+            />
             {row.isAuto ? <span className="wk-strategy-auto-tag">{t('strategy.autoTag')}</span> : null}
           </div>
         )}

@@ -28,7 +28,10 @@ export interface LedgerTabInjected {
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
 }
 
-export type LedgerTabProps = PropsRuntime<'sidebar.right.pane.tab'> & LedgerTabInjected & { readonly t: CompanyT }
+export type LedgerTabProps = PropsRuntime<'sidebar.right.pane.tab'> & LedgerTabInjected & {
+  readonly t: CompanyT
+  readonly compact?: boolean | undefined
+}
 
 const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
   const template = zh[key]
@@ -157,6 +160,7 @@ export function LedgerTab(props: LedgerTabProps) {
       tone="archive"
       title={t('ledger.title')}
       tabProps={props satisfies PanelFrameProps}
+      compact={props.compact === true}
       refreshLabel={t('ledger.refresh', { seconds: REFRESH_MS / 1000 })}
     >
       {error !== null && <div className="wk-error">{error}</div>}
@@ -166,7 +170,7 @@ export function LedgerTab(props: LedgerTabProps) {
       {(parsed?.badRows.length ?? 0) > 0 && (
         <div className="wk-error">{t('ledger.badRows', { count: parsed?.badRows.length ?? 0 })}</div>
       )}
-      {stats !== null && (
+      {stats !== null && stats.total > 0 && (
         <div className="wk-meta" aria-label={t('ledger.statsAria')}>
           {t('ledger.stats', { total: stats.total, finals: stats.finals, untimed: stats.untimed })}
         </div>
@@ -176,18 +180,21 @@ export function LedgerTab(props: LedgerTabProps) {
         : (
           <div role="list" aria-label={t('ledger.listAria')} className="wk-list wk-ledger-list">
             {rows.map(row => (
-              <div key={row.slug} role="listitem" className="wk-row" aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t), date: row.date })}>
+              <div key={row.slug} role="listitem" className="wk-row" aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t).replace(/\*\*/g, ''), date: row.date })}>
                 <span className="wk-row-name">
                   {row.final.includes('✅') ? <Tag tone="info">{t('ledger.final')}</Tag> : <Tag tone="outline">{t('ledger.noFinal')}</Tag>}
                   {row.slug}
                 </span>
-                <span className="wk-row-status">{row.date} · {ledgerKindLabel(row.kind, t)} · {row.roles}</span>
+                <span className="wk-row-status">{row.date} · {ledgerInline(ledgerKindLabel(row.kind, t))} · {row.roles}</span>
                 <LedgerSummary summary={row.summary} t={t} />
               </div>
             ))}
           </div>
         )}
-      <div className="wk-meta">{t('ledger.maintain')}</div>
+      <details className="wk-diag-details">
+        <summary>{t('ledger.maintainSummary')}</summary>
+        <div className="wk-meta">{t('ledger.maintain')}</div>
+      </details>
     </PanelFrame>
   )
 }

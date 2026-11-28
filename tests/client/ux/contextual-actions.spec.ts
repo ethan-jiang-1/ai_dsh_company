@@ -92,8 +92,9 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     expect(openCultivation).toHaveBeenCalledWith({ messageId: 'msg-42' })
   })
 
-  it('registerWaveS1Ux falls back to right-sidebar cultivation when openHq is absent and formats context', () => {
+  it('registerWaveS1Ux routes openCultivation to HQ when provided and safely handles missing openHq', () => {
     const openTab = vi.fn()
+    const openHq = vi.fn()
     const hubStore = createHubSubViewStore()
     let registeredCultivate: ((ctx?: { messageId?: string; filePath?: string }) => void) | undefined
     let registeredDraftCmd: ((cmd: string) => void) | undefined
@@ -104,11 +105,11 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
         fn({
           slots: {
             inject: (_n: string, reg: () => void) => { reg() },
-            register: (def: { name: string; select?: (ctx: { pendingInteraction: unknown }) => unknown; inject?: (sid: string) => Record<string, unknown> }) => {
+            register: (def: { name: string; id?: string; select?: (ctx: { pendingInteraction: unknown }) => unknown; inject?: (sid: string) => Record<string, unknown> }) => {
               if (def.name === 'conversation.chat.assistant-actions') {
                 registeredCultivate = def.inject?.('s1').openCultivation as typeof registeredCultivate
               }
-              if (def.name === 'conversation.input.dock') {
+              if (def.name === 'conversation.input.left' && def.id === 'company-motion-dock') {
                 registeredDraftCmd = def.inject?.('s1').onDraftCommand as typeof registeredDraftCmd
               }
               if (def.name === 'conversation.composer') {
@@ -122,7 +123,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
         })
       },
     }
-    registerWaveS1Ux(fakeCtx as never, { attention: createAttentionRegistry(), hubStore })
+    registerWaveS1Ux(fakeCtx as never, { attention: createAttentionRegistry(), hubStore, openHq })
     expect(composerDef?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'request_signoff', answer: vi.fn() } })).not.toBeNull()
     expect(composerDef?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'bash', answer: vi.fn() } })).toBeNull()
     expect(composerDef?.inject?.().resolveReason).toBeUndefined()
@@ -150,8 +151,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     expect(resolveText).toHaveBeenCalledOnce()
 
     registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables/m1/final.md' })
-    expect(hubStore.store.getSnapshot().archive).toBe('cultivation')
-    expect(openTab).toHaveBeenCalledWith('company-archive')
+    expect(openHq).toHaveBeenCalledWith('cultivation')
     registeredDraftCmd?.('/req check ')
   })
 
@@ -165,7 +165,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     const selectPanel = vi.fn((panel: null) => {
       expect(panel).toBeNull()
     })
-    let clickFooter!: (tab: 'company-attention' | 'company-board') => void
+    let clickHeaderAttention!: (tab: 'company-attention' | 'company-board') => void
     registerWaveS1Ux({
       locale: { bind: () => makeT(zh) },
       inject: (deps: readonly string[], fn: (scoped: unknown) => void) => {
@@ -177,8 +177,8 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
           slots: {
             inject: (_n: string, reg: () => void) => { reg() },
             register: (def: { name: string; inject?: (sid: string) => Record<string, unknown> }) => {
-              if (def.name === 'sidebar.footer.action') {
-                clickFooter = def.inject?.('s1').openTab as typeof clickFooter
+              if (def.name === 'conversation.session.header.utilities') {
+                clickHeaderAttention = def.inject?.('s1').openTab as typeof clickHeaderAttention
               }
               return () => {}
             },
@@ -198,12 +198,13 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       },
     } as never, { attention: createAttentionRegistry(), hubStore })
 
-    clickFooter('company-attention')
+    clickHeaderAttention('company-attention')
     expect(selectPanel).toHaveBeenCalledWith(null)
     expect(openTab).not.toHaveBeenCalled()
 
     mountedSession = 's1'
     for (const listener of mountedListeners) listener()
-    expect(openTab).toHaveBeenCalledWith('company-team')
+    expect(openTab).toHaveBeenCalledWith('company-ops')
+    expect(hubStore.store.getSnapshot().ops).toBe('attention')
   })
 })

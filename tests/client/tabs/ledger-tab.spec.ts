@@ -59,7 +59,7 @@ describe('台账页签 ready 路径（R5-09）', () => {
 
   it('读不到台账时明确不可读，不静默空面板', async () => {
     const host = await mount(createElement(LedgerTab, props({ readLedger: async () => ({ ok: false as const, reason: 'missing' }) })))
-    expect(host.textContent).toContain('台账不可读')
+    expect(host.textContent).toContain('台账暂不可读')
   })
 })
 

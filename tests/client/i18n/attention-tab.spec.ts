@@ -58,7 +58,7 @@ describe('AttentionTab i18n', () => {
     const html = render(tZh)
     expect(html).toContain('待办')
     expect(html).toContain('等你处理')
-    expect(html).toContain('没有等你的事')
+    expect(html).toContain(zh['attention.emptyWaiting'])
     expect(html).toContain('刚完成')
   })
 
@@ -66,7 +66,7 @@ describe('AttentionTab i18n', () => {
     const html = render(tEn)
     expect(html).toContain('Inbox')
     expect(html).toContain('Waiting for you')
-    expect(html).toContain('Nothing is waiting for you')
+    expect(html).toContain(en['attention.emptyWaiting'])
     expect(html).toContain('Just completed')
     assertEnglishUiClean(html, 'AttentionTab empty en')
 

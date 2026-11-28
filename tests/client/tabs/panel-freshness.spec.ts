@@ -19,18 +19,18 @@ const tabProps = {
 } as never
 
 describe('页签新鲜度文案', () => {
-  it('PanelFrame 默认 = 投影更新（推送面板不再假装 5 秒轮询）', () => {
+  it('PanelFrame 默认 = 实时（推送面板不再假装 5 秒轮询）', () => {
     const html = renderToStaticMarkup(createElement(PanelFrame, {
       title: '看板',
       tone: 'overview',
       tabProps,
       children: null,
     }))
-    expect(html).toContain('投影更新')
+    expect(html).toContain('实时')
     expect(html).not.toContain('每 5 秒')
   })
 
-  it('LedgerTab 显式声明 30 秒轮询（默认值不再替它说话）', () => {
+  it('LedgerTab 显式声明 30 秒同步（默认值不再替它说话）', () => {
     const html = renderToStaticMarkup(createElement(LedgerTab, {
       sessionId: 'session-test',
       readLedger: async () => null,
@@ -38,7 +38,7 @@ describe('页签新鲜度文案', () => {
       floatTab: () => {},
       unfloatTab: () => {},
     } as never))
-    expect(html).toContain('每 30 秒自动刷新')
+    expect(html).toContain('每 30 秒同步')
     expect(html).not.toContain('每 5 秒')
   })
 

@@ -3,31 +3,28 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { SidebarRightTabRegistry } from '@deepseek-ai/dsh-client-ui-sidebar-right/tab-registry'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { CultivationFiles } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import type { CompanyTabRegistrationData } from '../../../packages/company-pack/src/client/tabs/company-tab-registration.ts'
-import { ArchiveHubTab, OpsHubTab, TeamHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
+import { ArchiveHubTab, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
-import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
 import {
-  ArchiveTabTitle, OpsTabTitle, TeamTabTitle,
-  ArchiveGuideEntry, OpsGuideEntry, TeamGuideEntry,
-  ArchiveGuideIcon, OpsGuideIcon, TeamGuideIcon,
+  ArchiveTabTitle, OpsTabTitle,
+  ArchiveGuideEntry, OpsGuideEntry,
+  ArchiveGuideIcon, OpsGuideIcon,
 } from '../../../packages/company-pack/src/client/ui/tab-icons.tsx'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerCompanyTabs } from '../../../packages/company-pack/src/client/tabs/company-tab-registration.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 
 const EXPECTED_TYPES = [
-  { id: 'dsh-company-pack/ops', kind: 'company-ops', title: '作战板', order: 20, description: '项目作战总台：合并看板、依赖图、任务板与项目策略' },
-  { id: 'dsh-company-pack/team', kind: 'company-team', title: '团队', order: 30, description: '团队协同中心：汇总待办、高管在场动态与令牌预算' },
-  { id: 'dsh-company-pack/archive', kind: 'company-archive', title: '档案', order: 40, description: '公司资产档案：集中审阅成品终稿、动议台账与培养规则' },
+  { id: 'dsh-company-pack/ops', kind: 'company-ops', title: zh['tabs.ops.label'], order: 20, description: zh['tabs.ops.description'] },
+  { id: 'dsh-company-pack/archive', kind: 'company-archive', title: zh['tabs.archive.label'], order: 30, description: zh['tabs.archive.description'] },
 ] as const
 
-const BODY_COMPONENTS = [OpsHubTab, TeamHubTab, ArchiveHubTab]
-const TITLE_COMPONENTS = [OpsTabTitle, TeamTabTitle, ArchiveTabTitle]
-const GUIDE_COMPONENTS = [OpsGuideEntry, TeamGuideEntry, ArchiveGuideEntry]
-const GUIDE_ICONS = [OpsGuideIcon, TeamGuideIcon, ArchiveGuideIcon]
+const BODY_COMPONENTS = [OpsHubTab, ArchiveHubTab]
+const TITLE_COMPONENTS = [OpsTabTitle, ArchiveTabTitle]
+const GUIDE_COMPONENTS = [OpsGuideEntry, ArchiveGuideEntry]
+const GUIDE_ICONS = [OpsGuideIcon, ArchiveGuideIcon]
 const BODY_SLOT = 'sidebar.right.pane.tab'
 const TITLE_SLOT = 'sidebar.right.pane.tab.title'
 const GUIDE_SLOT = 'sidebar.right.tab.guide.entry'
@@ -38,15 +35,6 @@ const EMPTY_ENTRY = () => null
 const KEYED_SESSION = { kind: 'keyed', scope: 'session' } as const
 
 function tabData(t: CompanyTabRegistrationData['t'] = ((key: keyof typeof zh) => zh[key]) as CompanyTabRegistrationData['t']) {
-  const cultivationFiles: CultivationFiles = {
-    listJournal: vi.fn(async () => []),
-    readHead: vi.fn(async () => null),
-    readJournalMore: vi.fn(async () => null),
-    listRecords: vi.fn(async () => ({ ok: true as const, names: [] })),
-    readRecordHead: vi.fn(async () => null),
-    readRecord: vi.fn(async () => ({ ok: false as const, reason: 'missing' as const })),
-  }
-  const roleSource = { getSnapshot: vi.fn(() => ({ projectionsBySession: {} })), subscribe: vi.fn(() => () => {}) }
   const attention = createAttentionRegistry()
   const pending = { kind: 'question', sessionId: 'test-session', what: 'Open item', since: 1 } as const
   attention.begin(pending)
@@ -58,21 +46,8 @@ function tabData(t: CompanyTabRegistrationData['t'] = ((key: keyof typeof zh) =>
     unfloatTab: vi.fn(),
     pageHistory: vi.fn(async () => ({ ok: false as const })),
     openMember: vi.fn(async () => {}),
-    cultivationFiles,
-    cultivationActions: vi.fn(() => ({ run: vi.fn(async () => ({ ok: true, text: 'ok' })) })),
-    roleSource,
     readLedger: vi.fn(async () => ({ ok: true as const, text: 'ledger text', eof: true })),
     readCatalog: vi.fn(async () => ({ ok: true as const, text: 'catalog text', eof: true })),
-    contextSources: vi.fn(() => ({
-      listSessions: () => ({ ok: true as const, value: [] }),
-      listDeliverables: async () => ({ ok: true as const, value: [] }),
-      readPreview: async () => ({ ok: false, problem: 'missing' }),
-    })),
-    openContext: vi.fn(async () => ({ ok: true as const })),
-    startupStore: createStartupStore(),
-    loadStartup: vi.fn(async () => {}),
-    saveStartup: vi.fn(async () => ({ ok: true as const })),
-    resetStartup: vi.fn(async () => ({ ok: true as const })),
     t,
   }
   return { data, pending }
@@ -179,26 +154,20 @@ describe('company tab registration', () => {
     expect(opsProps.unfloatTab).toBe(harness.data.unfloatTab)
     expect(opsProps.leadOf).toBe(harness.data.leadOf)
     expect(opsProps.follow).toBe(harness.data.follow)
+    expect(opsProps.attention).toBe(harness.data.attention)
+    expect((opsProps.attention as typeof harness.data.attention).list()).toEqual([harness.pending])
+    expect((opsProps.hooks as { hubState: { getSnapshot(): HubSubViewState } }).hubState.getSnapshot().ops).toBe('presence')
+    ;(opsProps.selectSection as typeof hubStore.select)('ops', 'board')
     expect((opsProps.hooks as { hubState: { getSnapshot(): HubSubViewState } }).hubState.getSnapshot().ops).toBe('board')
-    ;(opsProps.selectSection as typeof hubStore.select)('ops', 'tasks')
-    expect((opsProps.hooks as { hubState: { getSnapshot(): HubSubViewState } }).hubState.getSnapshot().ops).toBe('tasks')
-
-    const teamProps = bodyProps[1]!
-    expect(teamProps.floatTab).toBe(harness.data.floatTab)
-    expect(teamProps.unfloatTab).toBe(harness.data.unfloatTab)
-    expect(teamProps.attention).toBe(harness.data.attention)
-    expect((teamProps.attention as typeof harness.data.attention).list()).toEqual([harness.pending])
-    ;(teamProps.openSession as (sessionId: SessionId) => void)('test-session' as SessionId)
+    ;(opsProps.openSession as (sessionId: SessionId) => void)('test-session' as SessionId)
     expect(harness.openSession).toHaveBeenCalledWith('test-session')
     const member = { id: 'member-1', role: 'teammate' } as const
-    await (teamProps.openMember as CompanyTabRegistrationData['openMember'])('child-session' as SessionId, member)
+    await (opsProps.openMember as CompanyTabRegistrationData['openMember'])('child-session' as SessionId, member)
     expect(harness.data.openMember).toHaveBeenCalledWith('child-session', member)
 
-    const archiveProps = bodyProps[2]!
+    const archiveProps = bodyProps[1]!
     expect(archiveProps.floatTab).toBe(harness.data.floatTab)
     expect(archiveProps.unfloatTab).toBe(harness.data.unfloatTab)
-    expect(archiveProps.cultivationFiles).toBe(harness.data.cultivationFiles)
-    expect(archiveProps.roleSource).toBe(harness.data.roleSource)
     const signal = new AbortController().signal
     await expect((archiveProps.readLedger as CompanyTabRegistrationData['readLedger'])('lead-session' as SessionId, signal)).resolves.toEqual({ ok: true, text: 'ledger text', eof: true })
     expect(harness.data.readLedger).toHaveBeenCalledWith('lead-session', signal)
@@ -233,15 +202,15 @@ describe('company tab registration', () => {
     let dict: Record<string, string> = zh
     const t = ((key: string) => dict[key] ?? key) as CompanyTabRegistrationData['t']
     const harness = await mountHarness(t)
-    const team = harness.sidebarRightTabs.entries().find(definition => definition.id === 'dsh-company-pack/team')
-    expect(team, 'team tab type').toBeDefined()
-    expect(team!.title('')).toBe('团队')
-    expect(team!.guide?.[0]?.description?.()).toContain('团队协同中心')
+    const ops = harness.sidebarRightTabs.entries().find(definition => definition.id === 'dsh-company-pack/ops')
+    expect(ops, 'ops tab type').toBeDefined()
+    expect(ops!.title('')).toBe(zh['tabs.ops.label'])
+    expect(ops!.guide?.[0]?.description?.()).toBe(zh['tabs.ops.description'])
     dict = en
-    expect(team!.title('')).toBe('Team')
-    expect(team!.guide?.[0]?.description?.()).toContain('Team hub')
+    expect(ops!.title('')).toBe(en['tabs.ops.label'])
+    expect(ops!.guide?.[0]?.description?.()).toBe(en['tabs.ops.description'])
     dict = zh
-    expect(team!.title('')).toBe('团队')
+    expect(ops!.title('')).toBe(zh['tabs.ops.label'])
   })
 
   it('collapses one declaration at a time; reinstallation and final unload stay scoped', async () => {

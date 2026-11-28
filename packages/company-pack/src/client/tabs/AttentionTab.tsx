@@ -50,7 +50,10 @@ export interface AttentionTabInjected {
   readonly pageHistory?: SessionPageFace | undefined
 }
 
-export type AttentionTabProps = PropsRuntime<'sidebar.right.pane.tab'> & AttentionTabInjected & { readonly t: CompanyT }
+export type AttentionTabProps = PropsRuntime<'sidebar.right.pane.tab'> & AttentionTabInjected & {
+  readonly t: CompanyT
+  readonly compact?: boolean | undefined
+}
 
 /** 流累计上限（防长会话撑爆内存与折算扫描）。 */
 const MAX_EVENTS = 1_000
@@ -218,6 +221,7 @@ export function AttentionTab(props: AttentionTabProps) {
       tone="attention"
       tabProps={props satisfies PanelFrameProps}
       refreshLabel={t('attention.refresh')}
+      compact={props.compact === true}
     >
       {streamError !== null && <div className="wk-error">{t('attention.streamError', { message: streamError })}</div>}
       {/* 边界必须可见（BUG-304/305）：全失败 ≠ 没有；窗口截断 ≠ 完整。 */}

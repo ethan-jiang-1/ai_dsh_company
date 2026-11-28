@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { companyIdentity, subscribeCompanyIdentity } from '../data/company-identity.ts'
 import type { CompanyT } from '../locales.ts'
 
-/** Sidebar brand occupants for the deployment (company skin, first stroke). */
+/** Sidebar & Hero brand occupants for the Dream Team deployment. */
 
 /**
  * Render the sidebar brand name.
@@ -11,7 +11,42 @@ import type { CompanyT } from '../locales.ts'
  * @param props - 槽注入的 `company` translator。
  * @returns the deployment wordmark.
  */
-export function DreamTeamBrandName({ t }: { readonly t: CompanyT }) {
+export function DreamTeamBrandName({ t }: { readonly t: CompanyT }): ReactNode {
   const identity = useSyncExternalStore(subscribeCompanyIdentity, companyIdentity, companyIdentity)
   return <span>{identity.productName || t('brand.name')}</span>
+}
+
+/**
+ * Render the Dream Team geometric emblem in `conversation.hero.brand.mark`.
+ * Uses pure `--dsw-alias-*` tokens so Light and Dark themes invert cleanly.
+ */
+export function DreamTeamHeroMark({ size = 34, className }: {
+  readonly size?: number | undefined
+  readonly className?: string | undefined
+}): ReactNode {
+  return (
+    <span
+      className={className === undefined ? 'wk-hero-brand-mark' : `wk-hero-brand-mark ${className}`}
+      data-company-hero-brand=""
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+        <rect x="2" y="2" width="32" height="32" rx="10" fill="var(--dsw-alias-brand-primary)" />
+        <path
+          d="M18 8.5L25.8 13v9L18 26.5 10.2 22v-9L18 8.5Z"
+          stroke="var(--dsw-alias-label-primary-inverted)"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <circle cx="18" cy="17.5" r="2.6" fill="var(--dsw-alias-label-primary-inverted)" />
+        <path
+          d="M18 11.2v3.2M12.8 20.5l2.8-1.6M23.2 20.5l-2.8-1.6"
+          stroke="var(--dsw-alias-label-primary-inverted)"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  )
 }

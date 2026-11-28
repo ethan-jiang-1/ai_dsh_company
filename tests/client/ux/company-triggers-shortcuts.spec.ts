@@ -83,10 +83,10 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     const openTab = vi.fn()
     const toggleExpanded = vi.fn()
     openSplitPreset({ openTab }, store, 'ops')
-    expect(store.store.getSnapshot().ops).toBe('board')
-    expect(store.store.getSnapshot().team).toBe('presence')
+    expect(store.store.getSnapshot().ops).toBe('presence')
+    expect(store.store.getSnapshot().archive).toBe('deliverables')
     expect(openTab).toHaveBeenNthCalledWith(1, 'company-ops')
-    expect(openTab).toHaveBeenNthCalledWith(2, 'company-team', { preferNewPane: true })
+    expect(openTab).toHaveBeenNthCalledWith(2, 'company-archive', { preferNewPane: true })
 
     openTab.mockClear()
     openSplitPreset({ openTab }, store, 'review')
@@ -185,7 +185,8 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
       consume,
     })
     expect(consume).toHaveBeenCalledOnce()
-    expect(openTab).toHaveBeenCalledWith('company-team')
+    expect(openTab).toHaveBeenCalledWith('company-ops')
+    expect(hubStore.store.getSnapshot().ops).toBe('attention')
 
     const blockedConsume = vi.fn()
     listener!({

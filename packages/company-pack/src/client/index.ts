@@ -15,24 +15,21 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { FloatRectLike } from './ui/float-geometry.ts'
-import { DreamTeamBrandName } from './ui/Brand.tsx'
+import { DreamTeamBrandName, DreamTeamHeroMark } from './ui/Brand.tsx'
 import { COMPANY_NS, en, zh } from './locales.ts'
 import { startInstanceGuard } from './wiring/instance-guard.ts'
 import { createAttentionRegistry } from './wiring/attention-registry.ts'
 import { createMergedAttentionObservable, createSwitchableAttentionObservable } from './wiring/attention-source.ts'
 import { asSessionPageFace } from './presence/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
-import { createCultivationView } from './cultivation/CultivationView.tsx'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
 import { applyCompanyIdentityRead, resetCompanyIdentity } from './data/company-identity.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
-import { makeContextWiring, type ContextWiringScoped } from './wiring/context-wiring.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { titleUpdateFor } from './wiring/title-state.ts'
-import { createLeadLookup } from './wiring/company-session-adapters.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
-import { openOnSessionSurface, trackReturnToMain } from './wiring/sidebar-right-guard.ts'
+import { trackReturnToMain } from './wiring/sidebar-right-guard.ts'
 import { DelegationCard } from './ui/DelegationCard.tsx'
 import { installStyles } from './ui/styles.ts'
 import { createStartupStore, type StartupStore } from './startup/startup-store.ts'
@@ -41,7 +38,6 @@ import { StrategyButton } from './startup/StrategyButton.tsx'
 import { registerCommandScopeHint } from './startup/CommandScopeHint.tsx'
 import { createErrorRelay, installErrorCapture, type ClientErrorEntry, type ErrorCaptureTarget } from './wiring/error-ring.ts'
 import { ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from './ui/RoleBadge.tsx'
-import { TasksAction } from './tabs/TasksPanel.tsx'
 import { TEAM_TOOL_KEYS, TeamToolCard } from './ui/TeamToolCard.tsx'
 import { createHubSubViewStore, type HubSubViewStore } from './tabs/hub-subview-store.ts'
 import { openSplitPreset, openSubagentAside } from './ux/company-triggers-shortcuts.ts'
@@ -52,9 +48,6 @@ import { registerWaveS4Ux } from './ux/register-s4-ux.ts'
 
 /** Required services: the slot registry plus the remote namespace we read. */
 export const inject = ['slots', 'remote', 'sessions', 'locale']
-
-/** 培养主视图的 cell id（`conversation.view` list 槽的 id；与官方 chat 并列）。 */
-const CULTIVATION_VIEW_ID = 'dsh-company-pack/cultivation'
 
 /**
  * 本包 client 面登记四处：委派工具卡（R3）、部署品牌、会话头部任务板、公司驾驶舱页签（R5b）。
@@ -129,13 +122,11 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerToolCards(ctx)
 
-  registerSidebarIdentity(ctx, hubStore)
+  registerSidebarIdentity(ctx)
 
   const s3 = registerWaveS3Ux(ctx, { attention, startupStore })
 
-  registerCompanyTabsWiring(ctx, attention, hubStore, startupStore)
-
-  registerCultivationViewWiring(ctx, hubStore, () => { s3.openHq('cultivation') })
+  registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, () => { s3.openHq('strategy') })
 
   // BUG-404：顶栏/侧栏角标与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源。
   const switchableAttention = createSwitchableAttentionObservable({
@@ -177,15 +168,11 @@ function registerCompanyTabsWiring(
   attention: ReturnType<typeof createAttentionRegistry>,
   hubStore: HubSubViewStore,
   startupStore: StartupStore,
+  openHqStrategy: () => void,
 ): void {
-  // Company workspace files are read through this injected session Remote; the
-  // tab-registration module keeps the four matching contribution surfaces local.
-  // ⚠ `remote.commands` = 人侧动作面（2026-10-17 培养 GUI 卡）：面板按钮/创作表单经它发
-  //   `/cultivation …`（平台原生命令执行面，host 照旧记 source: user、角色闸在 host）。
-  //   与 remote.session / remote.workspaceFiles 同款：按命名空间 inject，vendor 装配。
   ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
     const sessions = scoped.sessions
-    const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped)
+    const { leadOf, follow, readWorkspaceText } = createCompanyDataPlane(scoped)
     const floatTab = (tabId: TabId, rect?: FloatRectLike): void => { scoped.sidebarRight.float(tabId, rect) }
     const unfloatTab = (paneId: string): void => { scoped.sidebarRight.dock(paneId as PaneId) }
     const openMember = makeOpenMember({ sessions, uiWorkspace: scoped.uiWorkspace, leadOf })
@@ -198,23 +185,17 @@ function registerCompanyTabsWiring(
         { selectPanel: returnToMainFn },
       )
     }
-    // 动作面按会话取（命令作用在面板所在会话；跨角色会被 host 角色闸拒，错误原话回到面板行内）。
-    // 读取闭包唯一实现 = data plane 的 readWorkspaceText（Lead 寻址 + 失败 null 都在工厂里）。
     const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
     const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
-    const contextWiring = makeContextWiring(scoped as unknown as ContextWiringScoped, leadOf, rawFollow, readCatalog, returnToMainFn)
 
-    // 启动策略：读走 workspaceFiles（无日志噪声），写走 /company-settings 命令；
-    // 面板、composer 按钮与 HQ 共用一个仓，保存后即时同步。
-    const { loadStartup, saveStartup, resetStartup } = createStartupHandlers({
+    // 启动策略：读走 workspaceFiles，点击直接定位至总部 HQ 的策略配置区（唯一主入口）。
+    const { loadStartup } = createStartupHandlers({
       remote: scoped.remote,
       leadOf,
       readWorkspaceText,
       startupStore,
     })
 
-    // 跨会话挂起项重建：只有 remote.session.page 对**未打开**的会话可读（retain 的 source 是封闭联合、
-    // follow 对未打开会话零帧——见 presence/attention-history.ts 头注）。
     registerCompanyTabs(scoped, {
       attention,
       pageHistory: asSessionPageFace(scoped.remote.session.page),
@@ -224,23 +205,14 @@ function registerCompanyTabsWiring(
       unfloatTab,
       openMember,
       openMemberAside,
-      cultivationFiles,
-      cultivationActions,
-      roleSource: sessions.list,
       readLedger,
       readCatalog,
-      contextSources: contextWiring.contextSources,
-      openContext: contextWiring.openContext,
       t: ctx.locale.bind(COMPANY_NS),
-      startupStore,
-      loadStartup,
-      saveStartup,
-      resetStartup,
       hubStore,
       openSplit: (preset: 'ops' | 'review' | 'quiet') => { openSplitPreset(scoped.sidebarRight, hubStore, preset) },
     })
 
-    // composer 入口：排在 auto-continue（未设 order = 0）之后；只显示状态，不承担表单。
+    // composer 入口：排在 auto-continue（未设 order = 0）之后；只显示状态，点击打开 HQ 策略区。
     scoped.slots.inject('conversation.input.left', () => scoped.slots.register({
       name: 'conversation.input.left',
       id: 'company-strategy',
@@ -249,12 +221,7 @@ function registerCompanyTabsWiring(
         sessionId,
         store: startupStore,
         load: loadStartup,
-        open: () => {
-          openOnSessionSurface(scoped.sidebarRight, returnToMainFn, () => {
-            hubStore.select('ops', 'strategy')
-            scoped.sidebarRight.openTab('company-ops')
-          })
-        },
+        open: openHqStrategy,
         t: ctx.locale.bind(COMPANY_NS),
       }),
     }, StrategyButton))
@@ -266,47 +233,6 @@ function registerCompanyTabsWiring(
         register: (definition, component) => scoped.slots.register(definition as never, component as never),
       },
     }, ctx.locale.bind(COMPANY_NS), scoped.sessions.list)
-  })
-}
-
-function registerCultivationViewWiring(
-  ctx: ClientContext,
-  hubStore: HubSubViewStore,
-  openHqCultivation: () => void,
-): void {
-  const returnToMain = trackReturnToMain(ctx)
-  // 培养主视图（2026-10-28；2026-11-02 起主区就剩 Chat + 培养——Trajectory 已从 company profile 禁用）。
-  // 公司总览不再占第三个 tab：它的看板/依赖/在场/交付已经住在右栏页签，按钮直接打开。
-  // Wave S3 起右侧原手写对话替换为导向全局 HQ 培养工坊（原生 embedded 会话）的入口卡片。
-  ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sidebarRight', 'slots'], (scoped) => {
-    const sessions = scoped.sessions
-    const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped)
-    const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
-    const contextWiring = makeContextWiring(scoped as unknown as ContextWiringScoped, leadOf, rawFollow, readCatalog, returnToMain)
-    const openCompanyOverview = (): void => {
-      openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
-        hubStore.select('ops', 'board')
-        scoped.sidebarRight.openTab('company-ops')
-      })
-    }
-    const CultivationView = createCultivationView({
-      sessions,
-      cultivationFiles,
-      cultivationActions,
-      followEvents: follow,
-      roleSource: sessions.list,
-      contextSources: contextWiring.contextSources,
-      openContext: contextWiring.openContext,
-      openCompanyOverview,
-      openHqCultivation,
-    })
-    scoped.slots.inject('conversation.view', () => scoped.slots.register({
-      name: 'conversation.view',
-      id: CULTIVATION_VIEW_ID,
-      order: 20,
-      locale: COMPANY_NS,
-      label: () => ctx.locale.bind(COMPANY_NS)('view.cultivation'),
-    }, CultivationView))
   })
 }
 
@@ -359,16 +285,15 @@ function registerToolCards(ctx: ClientContext): void {
   })
 }
 
-function registerSidebarIdentity(ctx: ClientContext, hubStore: HubSubViewStore): void {
-  const returnToMain = trackReturnToMain(ctx)
-  ctx.inject(['sessions', 'remote.workspaceFiles', 'sidebarRight', 'slots'], (scoped) => {
+function registerSidebarIdentity(ctx: ClientContext): void {
+  ctx.inject(['sessions', 'remote.workspaceFiles', 'slots'], (scoped) => {
     scoped.slots.inject('sidebar.brand.name', () =>
       scoped.slots.register({ name: 'sidebar.brand.name', locale: COMPANY_NS }, DreamTeamBrandName))
 
+    scoped.slots.inject('conversation.hero.brand.mark', () =>
+      scoped.slots.register({ name: 'conversation.hero.brand.mark', locale: COMPANY_NS }, DreamTeamHeroMark))
+
     // 角色身份 UX · B 段：侧栏会话行首的角色徽标（官方 ambient 行装饰位，仅 idle 行渲染）。
-    // root 作用域只给 sessionId（槽合同原话"nothing else"）⇒ 数据经 inject 面注入
-    // 会话列表快照；徽标内部用 useSyncExternalStore 订阅上游 agentPreset 投影。
-    // 无角色/未知 preset 优雅降级为不渲染（RoleBadge 返回 null）。
     scoped.slots.inject('sidebar.session.row.leading', () =>
       scoped.slots.register({
         name: 'sidebar.session.row.leading',
@@ -379,7 +304,6 @@ function registerSidebarIdentity(ctx: ClientContext, hubStore: HubSubViewStore):
       }, RoleBadge))
 
     const sessions = scoped.sessions
-    const leadSessionId = createLeadLookup(sessions)
 
     // 部署身份（2026-11-09）：订阅 sessions.list 等到可用会话后读一次 workspace 的 company.md，
     // 品牌从它取 productName；读不到（无会话/无文件/读失败）保持出厂词标——品牌是装饰面，不阻塞页面。
@@ -445,23 +369,5 @@ function registerSidebarIdentity(ctx: ClientContext, hubStore: HubSubViewStore):
         resetCompanyIdentity()
       }
     })
-
-    // 条目 ② S3：头部按钮从 anchored 弹窗改为打开右栏平台页签（与官方 Agent Team 弹窗不再互盖）。
-    scoped.slots.inject('conversation.session.header.actions', () =>
-      scoped.slots.register({
-        name: 'conversation.session.header.actions',
-        id: 'company-tasks',
-        order: 21,
-        locale: COMPANY_NS,
-        inject: () => ({
-          leadOf: leadSessionId,
-          openTasks: () => {
-            openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
-              hubStore.select('ops', 'tasks')
-              scoped.sidebarRight.openTab('company-ops')
-            })
-          },
-        }),
-      }, TasksAction))
   })
 }

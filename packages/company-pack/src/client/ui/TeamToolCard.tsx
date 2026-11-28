@@ -1,6 +1,9 @@
 /**
- * 团队工具卡（S2）：把 `spawn_teammate` / `send_message` / `team_task_*` 这类**团队动作**在对话流里
- * 渲染成公司语义的卡——"不讲解也能看懂"最便宜的一招（研究 §5 决策速览）。
+ * 团队工具卡（S2 + W1 分层降噪）：
+ * - **聚焦层**（`spawn_teammate` / `send_message` / `interrupt_agent` / `team_task_create` / `team_task_update`）：
+ *   渲染为聚焦业务卡，突出委派、跨高管沟通与任务编排；
+ * - **静默查询层**（`list_agents` / `wait_agent` / `team_task_list` / `team_task_get`）：
+ *   退回 DSH 原生 24px `DisclosureRow`（运行中自动带 `TextShimmer` 流光），消除对话流轮询噪音。
  *
  * ⚠ keyed slot 的 key 域是开放的：拼错**不报错**，卡只是永远不出现。所以
  * `tests/client/ui/team-tool-card.spec.ts` 有一条守卫把 `TEAM_TOOL_KEYS` 与 vendor 的工具注册名钉在一起。
@@ -8,7 +11,7 @@
 import { joinList, listSeparator } from '../ui/list-separator.ts'
 import { useState, type KeyboardEvent } from 'react'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, DisclosureRow, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import {
   cardStateOf,
@@ -35,11 +38,32 @@ export const TEAM_TOOL_KEYS = [
   'team_task_update',
 ] as const
 
+/** 底层轮询/读取类团队工具：采用 24px 原生 DisclosureRow 轻行，不以厚卡片淹没高管决策流。 */
+export const QUIET_TEAM_TOOL_KEYS: ReadonlySet<string> = new Set([
+  'list_agents',
+  'wait_agent',
+  'team_task_list',
+  'team_task_get',
+])
+
 const STATE_KEYS: Record<CardState, CompanyKey> = {
   running: 'teamCard.running',
   ok: 'teamCard.ok',
   error: 'teamCard.error',
   stopped: 'teamCard.stopped',
+}
+
+function stateDotOf(state: CardState): 'ongoing' | 'idle' | 'warning' {
+  if (state === 'running') return 'ongoing'
+  if (state === 'error' || state === 'stopped') return 'warning'
+  return 'idle'
+}
+
+function stateTagTone(state: CardState): 'info' | 'success' | 'danger' | 'warning' {
+  if (state === 'running') return 'info'
+  if (state === 'ok') return 'success'
+  if (state === 'error') return 'danger'
+  return 'warning'
 }
 
 const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
@@ -72,7 +96,6 @@ export interface TeamCardModel {
  */
 export function teamCardModel(toolName: string, block: ToolCallViewProps['block'], t: CompanyT = defaultT): TeamCardModel {
   const settled = 'kind' in block
-  // rc.2：`PreparingToolCall`（参数未到）没有 `argsRaw`，只有 `StartedToolCall` 有 ⇒ 收窄后读；未到按空串。
   const source = settled ? block.call : block
   const argsRaw = (source !== undefined && source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
   const args = parseArgsObject(argsRaw)
@@ -88,7 +111,6 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
   let detail: string | null = null
   let titleToken: CardToken | undefined
   let detailToken: CardToken | undefined
-  /** 任务依赖的 id 清单：分隔符到渲染处才按语言拼（模型是语言无关的）。 */
   let blockIds: readonly string[] = []
   switch (toolName) {
     case 'spawn_teammate':
@@ -110,7 +132,6 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
       break
     case 'team_task_create':
       titleToken = subject === '' ? { key: 'teamCard.taskCreateNew' } : { key: 'teamCard.taskCreate', params: { subject } }
-      // 分隔符在**渲染处**按语言取（模型层不带语言；BUG-329）。
       if (blockers.length > 0) {
         blockIds = blockers
         detailToken = { key: 'teamCard.taskDeps', ids: blockers }
@@ -139,16 +160,47 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
 }
 
 /**
- * 渲染一张团队工具卡：抬头是公司语义动作、中间是细节、下面是结果。
- * @param props - keyed toolview 载荷（`toolName` 决定抬头，`block` 是 call/result 节点）。
- * @returns 团队动作卡。
+ * 渲染团队工具：查询/等待类用原生 24px DisclosureRow 轻行，编排/委派类用聚焦业务卡。
  */
 export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCallViewProps & { readonly t?: CompanyT }) {
   const { title, titleToken, detail, detailToken, blockIds, state, output } = teamCardModel(toolName, block, t)
   const [expanded, setExpanded] = useState(false)
+  const resolvedTitle = titleToken === undefined ? title : t(titleToken.key, titleToken.params)
   const expandable = output !== null || (detail !== null && detail.length > 60)
   const open = expanded && expandable
   const toggle = (): void => { setExpanded(value => !value) }
+
+  if (QUIET_TEAM_TOOL_KEYS.has(toolName)) {
+    return (
+      <div className="wk-team-quiet-row" data-tool={toolName} data-state={state} data-team-tier="quiet">
+        <DisclosureRow
+          icon={<StateDot state={stateDotOf(state)} />}
+          title={resolvedTitle}
+          open={open}
+          expandable={expandable}
+          onToggle={toggle}
+          running={state === 'running'}
+          expandOnRowClick
+          previewChevron
+          collapsedContent={<span className="wk-delegation-state">{t(STATE_KEYS[state])}</span>}
+          keepContentWhenOpen
+        >
+          {output !== null ? (
+            <div className="wk-mt-xs">
+              <div className="wk-delegation-state">{t('teamCard.result')}</div>
+              <pre className="wk-delegation-result" data-role="team-tool-result">{output}</pre>
+            </div>
+          ) : null}
+          {inspect !== undefined ? (
+            <div className="wk-delegation-actions">
+              <Button size="sm" variant="outline" onClick={inspect}>{t('teamCard.inspect')}</Button>
+            </div>
+          ) : null}
+        </DisclosureRow>
+      </div>
+    )
+  }
+
   const toggleFromKeyboard = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!expandable || (event.key !== 'Enter' && event.key !== ' ')) return
     event.preventDefault()
@@ -156,7 +208,7 @@ export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCal
   }
 
   return (
-    <div className="wk-delegation" data-tool={toolName} data-state={state}>
+    <div className="wk-delegation" data-tool={toolName} data-state={state} data-team-tier="focus">
       <div
         className="wk-delegation-head"
         role={expandable ? 'button' : undefined}
@@ -165,8 +217,8 @@ export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCal
         onClick={expandable ? toggle : undefined}
         onKeyDown={expandable ? toggleFromKeyboard : undefined}
       >
-        <span className="wk-delegation-role">{titleToken === undefined ? title : t(titleToken.key, titleToken.params)}</span>
-        <span className="wk-delegation-state">{t(STATE_KEYS[state])}</span>
+        <span className="wk-delegation-role">{resolvedTitle}</span>
+        <Tag tone={stateTagTone(state)}>{t(STATE_KEYS[state])}</Tag>
         <span style={{ flex: 1 }} />
         {expandable && <span className="wk-delegation-state">{open ? t('teamCard.collapse') : t('teamCard.expand')}</span>}
       </div>

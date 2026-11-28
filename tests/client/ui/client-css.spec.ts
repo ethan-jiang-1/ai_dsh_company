@@ -262,3 +262,20 @@ describe('客户端 CSS：窄栏不换行护栏与响应式折叠（BUG-386 / BU
     expect(Number(zMatch![1])).toBeLessThan(1000)
   })
 })
+
+describe('客户端 CSS 与原语标尺反回归守卫（W1）', () => {
+  it('styles.ts 不含离标圆角（6px/7px/9px/10px）且已撤掉 3px 强色装饰条 .wk-pane-strip', () => {
+    const offScaleRadii = [...STYLES.matchAll(/border-radius:\s*(6|7|9|10)px\b/g)].map(m => m[0])
+    expect(offScaleRadii).toEqual([])
+    expect(STYLES).not.toContain('.wk-pane-strip')
+  })
+
+  it('client/src 不含原生 <select> 与 <table className="wk-table"> 粗犷表单/表格控件', () => {
+    const clientFiles = collect(CLIENT_SRC, '.ts').concat(collect(CLIENT_SRC, '.tsx'))
+    for (const file of clientFiles) {
+      const text = readFileSync(file, 'utf8')
+      expect(text, file).not.toMatch(/<select\b/)
+      expect(text, file).not.toMatch(/<table\b/)
+    }
+  })
+})

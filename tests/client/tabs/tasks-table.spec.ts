@@ -43,9 +43,9 @@ const VIEW: TeamViewLike = {
 
 const render = () => renderToStaticMarkup(createElement(TasksTableView, { view: VIEW }))
 
-/** 取一行（`<tr>`）的 HTML；`id@` 前缀区分行。 */
+/** 取一行（`wk-task-row`）的 HTML；`id@` 前缀区分行。 */
 function row(id: string): string {
-  const rows = render().split('<tr').slice(1)
+  const rows = render().split('role="listitem"').slice(1)
   const found = rows.find(item => item.includes(`>${id}@`))
   expect(found, `找不到 ${id} 的行（夹具或渲染变了，复核本断言）`).toBeDefined()
   return found!
@@ -59,8 +59,8 @@ const tEn = ((key: CompanyKey, params?: Record<string, string | number>) => {
 describe('TasksTableView：英文表达层', () => {
   it('表头、状态、阻塞与未分配走 en 字典', () => {
     const html = renderToStaticMarkup(createElement(TasksTableView, { view: VIEW, t: tEn }))
-    expect(html).toContain('<th>Task</th>')
-    expect(html).toContain('<th>Dependencies</th>')
+    expect(html).toContain('>Task<')
+    expect(html).toContain('>Dependencies<')
     expect(html).toContain('In progress')
     expect(html).toContain('(blocked)')
   })
@@ -132,7 +132,7 @@ describe('TasksTableView：状态格的降级标记（BUG-277/278）', () => {
 
   it('未知 status 行带「未知状态」，缺 revision 行带「修订缺失」，正常行零标记', () => {
     const html = renderToStaticMarkup(createElement(TasksTableView, { view: DEGRADED }))
-    const rows = html.split('<tr').slice(1)
+    const rows = html.split('role="listitem"').slice(1)
     const byId = (id: string) => rows.find(item => item.includes(`>${id}@`))
     expect(byId('g1')).toContain('未知状态')
     expect(byId('g2')).toContain('修订缺失')

@@ -61,11 +61,11 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     expect(host.textContent).not.toContain('形状不符')
   })
 
-  it('读完但内容坏 ⇒ 仍是「形状不符」', async () => {
+  it('读完但内容坏 ⇒ 报「格式异常」', async () => {
     const host = await mount(createElement(DeliverablesTab, props({
       readCatalog: async () => ({ ok: true as const, eof: true, text: 'not json' }),
     })))
-    expect(host.textContent).toContain('形状不符')
+    expect(host.textContent).toContain('格式异常')
   })
 
   it('读不到 ⇒ 「不可读」', async () => {

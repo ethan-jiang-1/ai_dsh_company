@@ -111,11 +111,12 @@ describe('策略 wiki 输入：受控（BUG-301）', () => {
     } as never)
 
     await act(async () => { mounted?.render(renderFor('sess-1')) })
-    const select = host.querySelector('.wk-strategy-select') as HTMLSelectElement
-    await act(async () => {
-      select.value = ''
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    const selectTrigger = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
+    expect(selectTrigger).not.toBeNull()
+    await act(async () => { selectTrigger.click() })
+    const autoItem = document.body.querySelector('[role="menuitem"]') as HTMLElement | null
+    expect(autoItem).not.toBeNull()
+    await act(async () => { autoItem!.click() })
     expect(host.textContent).toContain('save failed err')
 
     const input = wikiInput(host)

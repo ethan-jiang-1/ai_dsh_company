@@ -74,7 +74,7 @@ describe('LedgerTab i18n', () => {
       } as never))
     })
     await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
-    expect(host.textContent).toContain('Ledger unreadable')
+    expect(host.textContent).toContain('Ledger unavailable')
     assertEnglishUiClean(host.textContent ?? '', 'LedgerTab unreadable en')
   })
 })

@@ -189,20 +189,26 @@ interface GuideEntryProps {
   readonly openTab: (kind: string) => void
 }
 
-/** guide 条目胶囊骨架：Tooltip 包整颗胶囊（hover 出提示），点击开对应页签。 */
-function GuideEntry({ tone, glyph: GlyphComponent, label, tooltip, kind, openTab }: GuideEntryProps & {
+/** guide 条目胶囊骨架：对齐原生 GuideBody R20 胶囊（icon + 标题 + 一句话描述），hover 带 Tooltip。 */
+function GuideEntry({ tone, glyph: GlyphComponent, label, description, tooltip, kind, openTab }: GuideEntryProps & {
   readonly tone: string
   readonly glyph: (props: GlyphProps) => ReactNode
   readonly label: string
+  readonly description?: string | undefined
   readonly tooltip: string
 }): ReactNode {
   return (
     <Tooltip label={tooltip} side="bottom" delayMs={250}>
       <button type="button" className="wk-guide-entry" onClick={() => { openTab(kind) }}>
-        <span className={`wk-tab-title wk-tone-${tone}`}>
+        <span className={`wk-guide-entry-icon wk-tab-title wk-tone-${tone}`}>
           <GlyphComponent size={20} />
         </span>
-        <span className="wk-guide-entry-label">{label}</span>
+        <span className="wk-guide-entry-text">
+          <span className="wk-guide-entry-label">{label}</span>
+          {description !== undefined && description !== '' ? (
+            <span className="wk-guide-entry-desc">{description}</span>
+          ) : null}
+        </span>
       </button>
     </Tooltip>
   )
@@ -243,7 +249,7 @@ const titleOf = (face: TabFace, key: FaceKey) => function TabFaceTitle({ t }: { 
 }
 const entryOf = (face: TabFace, key: FaceKey) => function TabFaceEntry({ t, ...props }: GuideEntryProps & { readonly t: CompanyT }): ReactNode {
   const copy = tabCopyFor(key, t)
-  return <GuideEntry {...props} tone={face.tone} glyph={face.glyph} label={copy.label} tooltip={copy.tooltip} />
+  return <GuideEntry {...props} tone={face.tone} glyph={face.glyph} label={copy.label} description={props.description ?? copy.description} tooltip={copy.tooltip} />
 }
 const iconOf = (face: TabFace) => guideIcon(face.tone, face.glyph)
 

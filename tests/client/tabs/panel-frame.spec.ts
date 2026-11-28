@@ -81,7 +81,7 @@ describe('PanelFrame 浮出接线（真实 SidebarRightTabInfo 契约）', () =>
       tabProps,
       children: createElement('div', null, 'panel body'),
     }))
-    expect(root.textContent).toContain('投影更新')
+    expect(root.textContent).toContain('实时')
     await act(async () => { buttonByText(root, '浮出').click() })
     expect(tabProps.floatTab).toHaveBeenCalledWith('tab-fallback', undefined)
   })

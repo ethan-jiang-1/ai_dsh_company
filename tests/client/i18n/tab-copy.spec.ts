@@ -50,12 +50,12 @@ describe('company 页签壳 zh/en', () => {
   })
 
   it('关键页签的 language 映射没有错位', () => {
-    expect(tabCopyFor('ops', zhT).label).toBe('作战板')
-    expect(tabCopyFor('ops', enT).label).toBe('Ops Hub')
+    expect(tabCopyFor('ops', zhT).label).toBe('作战室')
+    expect(tabCopyFor('ops', enT).label).toBe('War Room')
     expect(tabCopyFor('team', zhT).label).toBe('团队')
     expect(tabCopyFor('team', enT).label).toBe('Team')
-    expect(tabCopyFor('archive', zhT).label).toBe('档案')
-    expect(tabCopyFor('archive', enT).label).toBe('Archive')
+    expect(tabCopyFor('archive', zhT).label).toBe('档案室')
+    expect(tabCopyFor('archive', enT).label).toBe('Archives')
     expect(tabCopyFor('attention', zhT).label).toBe('待办')
     expect(tabCopyFor('attention', enT).label).toBe('Inbox')
     expect(tabCopyFor('catalog', zhT).label).toBe('成品')

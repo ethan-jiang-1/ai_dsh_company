@@ -73,7 +73,7 @@ describe('用量面板', () => {
     expect(html).toContain('缓存读')
     expect(html).toContain('65%')
     expect(html).toContain('width:65%')
-    expect(html).toContain('只显示令牌')   // 不编造金额的口径声明
+    expect(html).toContain('仅统计令牌消耗')   // 不编造金额的口径声明
   })
 
   it('缺轮次/步数/占比时给破折号或省略，不显示 0 冒充数据', () => {
@@ -82,7 +82,7 @@ describe('用量面板', () => {
     expect(html).toContain('轮次 —')
     expect(html).toContain('步数 —')
     expect(html).not.toContain('工具耗时占比')
-    expect(html).toContain('只显示令牌')
+    expect(html).toContain('仅统计令牌消耗')
   })
 })
 

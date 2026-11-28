@@ -1,14 +1,13 @@
 /**
- * Wave S1 轻量化环境扩展槽组件（全 L0）：
- * - `HeaderAttentionUtility` (`conversation.session.header.utilities`, order: 20)
- * - `SidebarFooterCompanyAction` (`sidebar.footer.action`, order: 20)
- * - `HeroMotionOptions` (`conversation.hero.options`, order: 20)
- * - `MotionCommandDock` (`conversation.input.dock`, order: 20)
- * - `ComposerStatusPill` (`conversation.composer.dock`, order: 20)
+ * 轻量化环境扩展槽组件（W1 收敛与去挤压）：
+ * - `HeaderAttentionUtility` (`conversation.session.header.utilities`, order: 20)：仅 `pendingCount > 0` 才现身，0 态隐身；
+ * - `HeroMotionOptions` (`conversation.hero.options`, order: 20)：收敛为 1 枚紧凑 `Menu` 按钮，在 960/1280/1440px 永不溢框；
+ * - `MotionCommandDock` (`conversation.input.left`, order: 12)：仅非空白公司会话显示 1 枚紧凑 `Menu`（消除空白态与斜杠提示矛盾，省下 40px 垂直空间）；
+ * - `ComposerStatusPill` (`conversation.composer.dock`, order: 20)：紧凑角色标识（有待办才附加警示 Tag，不挤压原生 Token 统计或竖折）。
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import { Button, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Menu, Pill, Tag, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
@@ -33,22 +32,19 @@ export type HeaderAttentionUtilityProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<AttentionObservableInjected & TabOpenerInjected>
 
-/** 活跃会话顶栏待办角标（order >= 10，避让 upstream open-in-app=-10 与 schedule=0）。 */
+/** 活跃会话顶栏待办角标（order >= 10；0 待办时克制隐身，释放顶栏标题宽度）。 */
 export function HeaderAttentionUtility({ useAttentionItems, openTab, t }: HeaderAttentionUtilityProps): ReactNode {
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
+  if (pendingCount <= 0) return null
   return (
     <span className="wk-ux-header-badge" data-company-header-attention="">
       <Button
         size="sm"
-        variant={pendingCount > 0 ? 'outline' : 'ghost'}
+        variant="outline"
         title={t('header.attentionTooltip')}
         onClick={() => openTab('company-attention')}
       >
-        {pendingCount > 0 ? (
-          <Tag tone="warning">{t('header.attentionBadge', { count: pendingCount })}</Tag>
-        ) : (
-          <span>{t('header.attentionClear')}</span>
-        )}
+        <Tag tone="warning">{t('header.attentionBadge', { count: pendingCount })}</Tag>
       </Button>
     </span>
   )
@@ -59,24 +55,24 @@ export type SidebarFooterCompanyActionProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<AttentionObservableInjected & TabOpenerInjected>
 
-/** 左侧栏底部公司快捷状态按钮（宽栏展示文案+徽标，窄栏收为紧凑 Tag）。 */
+/**
+ * 历史兼容导出（W1 已停止在 `sidebar.footer.action` 注册，仅保留供既有单测/类型引用；0 态返回 null）。
+ */
 export function SidebarFooterCompanyAction({ wide, useAttentionItems, openTab, t }: SidebarFooterCompanyActionProps): ReactNode {
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
+  if (pendingCount <= 0) return null
   return (
     <span className="wk-ux-footer-action" data-company-footer-action="">
       <Button
         size="sm"
         variant="ghost"
         title={t('footer.hqTooltip')}
-        onClick={() => openTab(pendingCount > 0 ? 'company-attention' : 'company-board')}
+        onClick={() => openTab('company-attention')}
       >
         {wide ? (
-          <>
-            <span>{t('footer.hqLabel')}</span>
-            {pendingCount > 0 ? <Tag tone="warning">{t('footer.hqBadge', { count: pendingCount })}</Tag> : null}
-          </>
+          <Tag tone="warning">{t('footer.hqBadge', { count: pendingCount })}</Tag>
         ) : (
-          <Tag tone={pendingCount > 0 ? 'warning' : 'neutral'}>{pendingCount > 0 ? String(pendingCount) : 'HQ'}</Tag>
+          <Tag tone="warning">{String(pendingCount)}</Tag>
         )}
       </Button>
     </span>
@@ -104,8 +100,11 @@ function emptyDraftHook(sel: (s: { readonly draft: string }) => string): string 
 
 type HeroUseSessions = NonNullable<HeroMotionOptionsProps['useSessions']>
 
-function emptySessionsHook<S>(sel: (state: { readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }> }) => S): S {
-  return sel({ projectionsBySession: {} })
+function emptySessionsHook<S>(sel: (state: {
+  readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }>
+  readonly byId?: Record<string, { readonly blank?: boolean } | undefined>
+}) => S): S {
+  return sel({ projectionsBySession: {}, byId: {} })
 }
 
 function useIsEmbeddedWorkshop(sessionId: SessionId | undefined): boolean {
@@ -119,8 +118,13 @@ function useIsEmbeddedWorkshop(sessionId: SessionId | undefined): boolean {
   return embedded
 }
 
-/** 新会话 Hero 态的 3 个高频动议模板速启胶囊。 */
+function readCompanyRole(raw: unknown): RoleId | null {
+  return typeof raw === 'string' && raw in ROLE_COPY ? (raw as RoleId) : null
+}
+
+/** 新会话 Hero 态的紧凑单钮「动议模板」下拉菜单（永不在 `.heroWorkspaceRow` 单行布局中裁断）。 */
 export function HeroMotionOptions({ sessionId, useSessions, useInput, inputActions, notifyDraft, t }: HeroMotionOptionsProps): ReactNode {
+  const [open, setOpen] = useState(false)
   const embedded = useIsEmbeddedWorkshop(sessionId)
   const useSessionState: HeroUseSessions = typeof useSessions === 'function' ? useSessions : (emptySessionsHook as unknown as HeroUseSessions)
   const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset)
@@ -128,24 +132,44 @@ export function HeroMotionOptions({ sessionId, useSessions, useInput, inputActio
   const useDraftInput = typeof useInput === 'function' ? useInput : emptyDraftHook
   const currentDraft = useDraftInput(s => s.draft)
   if (embedded || roleId === null) return null
+
+  const items: readonly MenuEntry[] = HERO_TEMPLATES.map(item => ({
+    id: item.id,
+    label: t(item.labelKey),
+  }))
+
   return (
-    <div className="wk-hero-options" data-company-hero-options="">
-      <span className="wk-hero-options-label">{t('hero.quickLabel')}</span>
-      {HERO_TEMPLATES.map(item => (
-        <Pill
-          key={item.id}
-          onClick={() => {
-            const label = t(item.labelKey)
-            const prompt = t(item.promptKey)
-            const next = currentDraft.trim() === '' ? prompt : `${currentDraft.trimEnd()}\n\n${prompt}`
-            inputActions.setDraft(next)
-            notifyDraft(label)
-          }}
-        >
-          {t(item.labelKey)}
-        </Pill>
-      ))}
-    </div>
+    <span className="wk-hero-options" data-company-hero-options="">
+      <Menu
+        open={open}
+        onClose={() => { setOpen(false) }}
+        items={items}
+        align="end"
+        portal
+        onSelect={(pickedId) => {
+          setOpen(false)
+          const item = HERO_TEMPLATES.find(candidate => candidate.id === pickedId)
+          if (item === undefined) return
+          const label = t(item.labelKey)
+          const prompt = t(item.promptKey)
+          const next = currentDraft.trim() === '' ? prompt : `${currentDraft.trimEnd()}\n\n${prompt}`
+          inputActions.setDraft(next)
+          notifyDraft(label)
+        }}
+        anchor={(
+          <Button
+            size="sm"
+            variant="outline"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            data-company-hero-menu=""
+            onClick={() => { setOpen(prev => !prev) }}
+          >
+            {t('hero.templatesButton')} ▾
+          </Button>
+        )}
+      />
+    </span>
   )
 }
 
@@ -154,15 +178,17 @@ export interface MotionDockInjected extends AttentionObservableInjected, TabOpen
 }
 
 export type MotionCommandDockProps =
-  PropsRuntime<'conversation.input.dock'>
+  PropsRuntime<'conversation.input.left'>
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<MotionDockInjected>
 
-function readCompanyRole(raw: unknown): RoleId | null {
-  return typeof raw === 'string' && raw in ROLE_COPY ? (raw as RoleId) : null
-}
+const DOCK_COMMANDS: ReadonlyArray<{ readonly id: string; readonly cmd: string; readonly labelKey: CompanyKey }> = [
+  { id: 'req', cmd: '/req check ', labelKey: 'dock.action.req' },
+  { id: 'prd', cmd: '/prd check ', labelKey: 'dock.action.prd' },
+  { id: 'delivery', cmd: '/delivery check ', labelKey: 'dock.action.delivery' },
+]
 
-/** 输入框上方「动议指挥带」：仅对公司角色会话显示快速命令与看板入口。 */
+/** 输入工具栏紧凑「检核命令」菜单（仅非空白公司会话展示，消除空白态矛盾并省下 40px 对话高度）。 */
 export function MotionCommandDock({
   sessionId,
   useInput,
@@ -173,13 +199,15 @@ export function MotionCommandDock({
   onDraftCommand,
   t,
 }: MotionCommandDockProps): ReactNode {
+  const [open, setOpen] = useState(false)
   const embedded = useIsEmbeddedWorkshop(sessionId)
   const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
+  const isBlank = useSessions(s => (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
   const useDraftInput = typeof useInput === 'function' ? useInput : emptyDraftHook
   const currentDraft = useDraftInput(s => s.draft)
   const roleId = readCompanyRole(presetRaw)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
-  if (embedded || roleId === null) return null
+  if (embedded || roleId === null || isBlank) return null
 
   const draftCommand = (cmd: string): void => {
     const trimmed = currentDraft.trimStart()
@@ -188,27 +216,43 @@ export function MotionCommandDock({
     onDraftCommand(cmd)
   }
 
+  const items: readonly MenuEntry[] = [
+    ...DOCK_COMMANDS.map(item => ({ id: item.id, label: t(item.labelKey) })),
+    { type: 'separator', id: 'sep-nav' },
+    { id: 'board', label: t('dock.action.board') },
+    ...(pendingCount > 0 ? [{ id: 'attention', label: t('dock.action.attention', { count: pendingCount }) }] : []),
+  ]
+
   return (
-    <div className="wk-motion-dock" data-company-motion-dock="">
-      <span className="wk-motion-dock-label">{t('dock.stageLabel')}</span>
-      <Button size="sm" variant="ghost" onClick={() => draftCommand('/req check ')}>
-        {t('dock.action.req')}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => draftCommand('/prd check ')}>
-        {t('dock.action.prd')}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => draftCommand('/delivery check ')}>
-        {t('dock.action.delivery')}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => openTab('company-board')}>
-        {t('dock.action.board')}
-      </Button>
-      {pendingCount > 0 ? (
-        <Button size="sm" variant="outline" onClick={() => openTab('company-attention')}>
-          <Tag tone="warning">{t('dock.action.attention', { count: pendingCount })}</Tag>
-        </Button>
-      ) : null}
-    </div>
+    <span className="wk-motion-trigger" data-company-motion-dock="">
+      <Menu
+        open={open}
+        onClose={() => { setOpen(false) }}
+        items={items}
+        side="top"
+        align="start"
+        portal
+        onSelect={(pickedId) => {
+          setOpen(false)
+          if (pickedId === 'board') { openTab('company-board'); return }
+          if (pickedId === 'attention') { openTab('company-attention'); return }
+          const cmdItem = DOCK_COMMANDS.find(c => c.id === pickedId)
+          if (cmdItem !== undefined) draftCommand(cmdItem.cmd)
+        }}
+        anchor={(
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            data-company-checks-menu=""
+            onClick={() => { setOpen(prev => !prev) }}
+          >
+            {t('dock.checksButton')} ▾
+          </Button>
+        )}
+      />
+    </span>
   )
 }
 
@@ -217,7 +261,7 @@ export type ComposerStatusPillProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<AttentionObservableInjected & TabOpenerInjected>
 
-/** 活跃会话输入框下方脚手栏状态胶囊：显示当前角色与待批计数。 */
+/** 活跃会话输入框下方脚手栏超紧凑状态胶囊：仅短角色名 + 有待办才附警示计数，绝不挤压原生 Token 统计。 */
 export function ComposerStatusPill({
   sessionId,
   useSessions,
@@ -235,12 +279,10 @@ export function ComposerStatusPill({
   return (
     <span className="wk-composer-status" data-company-composer-dock="">
       <Pill onClick={() => openTab(pendingCount > 0 ? 'company-attention' : 'company-board')}>
-        <span>{t('composerDock.activeRole', { role: roleLabel })}</span>
+        <span>{roleLabel}</span>
         {pendingCount > 0 ? (
           <Tag tone="warning">{t('composerDock.pending', { count: pendingCount })}</Tag>
-        ) : (
-          <Tag tone="quiet">{t('composerDock.idle')}</Tag>
-        )}
+        ) : null}
       </Pill>
     </span>
   )

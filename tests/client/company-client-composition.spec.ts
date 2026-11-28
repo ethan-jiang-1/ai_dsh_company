@@ -28,7 +28,6 @@ import { registerWaveS1Ux, S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../pac
 import { registerWaveS3Ux } from '../../packages/company-pack/src/client/ux/register-s3-ux.ts'
 import { createStartupStore } from '../../packages/company-pack/src/client/startup/startup-store.ts'
 import { createAttentionRegistry } from '../../packages/company-pack/src/client/wiring/attention-registry.ts'
-import { CompanyGuideHub } from '../../packages/company-pack/src/client/ux/company-guide.tsx'
 import { COMPANY_SHORTCUT_IDS } from '../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts'
 import { COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { COMPANY_TURN_TAIL_ID } from '../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
@@ -44,7 +43,6 @@ const roster = bundleRoster(
 
 const COMPANY_TAB_IDS = [
   'dsh-company-pack/ops',
-  'dsh-company-pack/team',
   'dsh-company-pack/archive',
 ] as const
 
@@ -120,22 +118,21 @@ describe('company client apply through the whole-client tier', () => {
       expect(keys).toEqual([...COMPANY_TAB_IDS])
     }
 
-    // S1 原生扩展槽均成功注册
+    // S1 / W1 原生扩展槽均成功注册（撤掉 footerStatus、conversation.input.dock、CompanyGuideHub 与冗余顶栏槽）
     expect((slots as SlotsRegistry).entries('shell.overlay').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.toastOverlay)
     expect((slots as SlotsRegistry).entries('conversation.session.header.utilities').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.headerAttention)
-    expect((slots as SlotsRegistry).entries('sidebar.footer.action').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.footerStatus)
     expect((slots as SlotsRegistry).entries('conversation.hero.options').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.heroMotions)
-    expect((slots as SlotsRegistry).entries('conversation.input.dock').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.motionDock)
+    expect((slots as SlotsRegistry).entries('conversation.input.left').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.motionDock)
     expect((slots as SlotsRegistry).entries('conversation.composer.dock').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.composerDock)
     expect((slots as SlotsRegistry).entries('conversation.chat.assistant-actions').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.assistantCultivate)
     expect((slots as SlotsRegistry).entries('sidebar.right.tab.document.actions').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.docFinalActions)
+    expect((slots as SlotsRegistry).entries('sidebar.right.tab.menu.item').map(s => s.options.id)).toContain('dsh-company-pack/tab-actions')
+    expect((slots as SlotsRegistry).entries('conversation.hero.brand.mark').some(s => s.locale === 'company')).toBe(true)
     expect((slots as SlotsRegistry).entries('tool.call.toolview').map(s => s.options.key)).toContain(S1_TOOL_KEYS.signoff)
     for (const cmd of S1_TOOL_KEYS.commands) {
       expect((slots as SlotsRegistry).entries('conversation.chat.commandview').map(s => s.options.key)).toContain(cmd)
     }
 
-    // S2 原生 Guide Hub、@ trigger 与固定快捷键均成功注册
-    expect((slots as SlotsRegistry).entries('sidebar.right.tab.guide').map(s => s.component)).toContain(CompanyGuideHub)
     // S3 全局 HQ 面板与左侧导航项注册
     expect((slots as SlotsRegistry).entries('sidebar.panellist').map(s => s.options.id)).toContain(COMPANY_HQ_PANEL_ID)
     expect((slots as SlotsRegistry).entries('main').map(s => s.options.key)).toContain(COMPANY_HQ_PANEL_ID)
@@ -172,7 +169,7 @@ describe('company client apply through the whole-client tier', () => {
     expect(slots.entries('shell.overlay').map(s => s.options.id)).not.toContain(S1_CLIENT_SURFACE_IDS.toastOverlay)
     expect(slots.entries('conversation.chat.assistant-actions').map(s => s.options.id)).not.toContain(S1_CLIENT_SURFACE_IDS.assistantCultivate)
     expect(slots.entries('tool.call.toolview').map(s => s.options.key)).not.toContain(S1_TOOL_KEYS.signoff)
-    expect(slots.entries('sidebar.right.tab.guide').map(s => s.component)).not.toContain(CompanyGuideHub)
+    expect(slots.entries('sidebar.right.tab.menu.item').map(s => s.options.id)).not.toContain('dsh-company-pack/tab-actions')
     expect(slots.entries('sidebar.panellist').map(s => s.options.id)).not.toContain(COMPANY_HQ_PANEL_ID)
     expect(slots.entries('main').map(s => s.options.key)).not.toContain(COMPANY_HQ_PANEL_ID)
     expect(slots.entries('conversation.chat.turnTail').map(s => s.options.id)).not.toContain(COMPANY_TURN_TAIL_ID)
@@ -331,27 +328,30 @@ describe('company client apply through the whole-client tier', () => {
       )
     }
 
-    const inputLeft = slots.entries('conversation.input.left').filter(e => e.options.id === 'company-strategy' || e.options.id === 'company-command-scope')
-    expect(inputLeft).toHaveLength(2)
+    const inputLeft = slots.entries('conversation.input.left').filter(e =>
+      e.options.id === 'company-strategy'
+      || e.options.id === 'company-command-scope'
+      || e.options.id === S1_CLIENT_SURFACE_IDS.motionDock)
+    expect(inputLeft).toHaveLength(3)
     for (const entry of inputLeft) {
-      targets.push({ slot: `conversation.input.left:${entry.options.id}`, entry, owner: { sessionId, useSessions, useProjection } })
+      targets.push({ slot: `conversation.input.left:${entry.options.id}`, entry, owner: { sessionId, inputActions: { setDraft: () => {} }, useSessions, useProjection } })
     }
-
-    const cultView = slots.entries('conversation.view').find(e => e.options.id === 'dsh-company-pack/cultivation')
-    expect(cultView).toBeDefined()
-    targets.push({ slot: 'conversation.view:cultivation', entry: cultView!, owner: { sessionId, useSessions, useProjection } })
 
     const brand = slots.entries('sidebar.brand.name').find(e => e.locale === 'company')
     expect(brand).toBeDefined()
     targets.push({ slot: 'sidebar.brand.name', entry: brand!, owner: {} })
 
+    const heroMark = slots.entries('conversation.hero.brand.mark').find(e => e.locale === 'company')
+    expect(heroMark).toBeDefined()
+    targets.push({ slot: 'conversation.hero.brand.mark', entry: heroMark!, owner: {} })
+
     const badge = slots.entries('sidebar.session.row.leading').find(e => e.options.id === 'company-role-badge')
     expect(badge).toBeDefined()
     targets.push({ slot: 'sidebar.session.row.leading', entry: badge!, owner: { sessionId } })
 
-    const tasksAct = slots.entries('conversation.session.header.actions').find(e => e.options.id === 'company-tasks')
-    expect(tasksAct).toBeDefined()
-    targets.push({ slot: 'conversation.session.header.actions', entry: tasksAct!, owner: { sessionId, useSessions } })
+    const tabMenu = slots.entries('sidebar.right.tab.menu.item').find(e => e.options.id === 'dsh-company-pack/tab-actions')
+    expect(tabMenu).toBeDefined()
+    targets.push({ slot: 'sidebar.right.tab.menu.item', entry: tabMenu!, owner: { tab: { id: 't1', kind: 'company-ops', title: '作战室' }, dismiss: () => {} } })
 
     // `tool.call.toolview` only activates once an owner declares it; if the minimal web closure
     // didn't mount ui-tool's conversation node owner, declare it via `shell.overlay` so our own
@@ -376,23 +376,20 @@ describe('company client apply through the whole-client tier', () => {
       targets.push({ slot: `tool.call.toolview:${key}`, entry: tool!, owner: { sessionId, toolName: key, block: { name: key, argsRaw: '{}' } } })
     }
 
-    // S1–S4 新增槽位真 inject() + 挂载守卫（含 chain selector & injected callbacks）
+    // S1–S4 + W1 扩展槽真 inject() + 挂载守卫（含 chain selector & injected callbacks）
     const s1Toast = slots.entries('shell.overlay').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)
     const s1Header = slots.entries('conversation.session.header.utilities').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.headerAttention)
-    const s1Footer = slots.entries('sidebar.footer.action').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.footerStatus)
     const s1Hero = slots.entries('conversation.hero.options').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.heroMotions)
-    const s1Dock = slots.entries('conversation.input.dock').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.motionDock)
     const s1CompDock = slots.entries('conversation.composer.dock').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.composerDock)
     const s1Assist = slots.entries('conversation.chat.assistant-actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.assistantCultivate)
     const s1DocAct = slots.entries('sidebar.right.tab.document.actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.docFinalActions)
     const s1Composer = slots.entries('conversation.composer').find(e => e.locale === 'company')
-    const s2Guide = slots.entries('sidebar.right.tab.guide').find(e => e.component === CompanyGuideHub)
     const s3Icon = slots.entries('sidebar.panellist').find(e => e.options.id === COMPANY_HQ_PANEL_ID)
     const s3Main = slots.entries('main').find(e => e.options.key === COMPANY_HQ_PANEL_ID)
     const s4TurnTail = slots.entries('conversation.chat.turnTail').find(e => e.options.id === COMPANY_TURN_TAIL_ID)
 
-    expect(s1Toast && s1Header && s1Footer && s1Hero && s1Dock && s1CompDock && s1Assist && s1DocAct).toBeDefined()
-    expect(s1Composer && s2Guide && s3Icon && s3Main && s4TurnTail).toBeDefined()
+    expect(s1Toast && s1Header && s1Hero && s1CompDock && s1Assist && s1DocAct).toBeDefined()
+    expect(s1Composer && s3Icon && s3Main && s4TurnTail).toBeDefined()
 
     for (const cmd of S1_TOOL_KEYS.commands) {
       const cmdEntry = slots.entries('conversation.chat.commandview').find(e => e.options.key === cmd)
@@ -402,9 +399,7 @@ describe('company client apply through the whole-client tier', () => {
     targets.push(
       { slot: 'shell.overlay:toast', entry: s1Toast!, owner: {} },
       { slot: 'header.utilities:attention', entry: s1Header!, owner: { sessionId } },
-      { slot: 'sidebar.footer.action', entry: s1Footer!, owner: { wide: true } },
       { slot: 'conversation.hero.options', entry: s1Hero!, owner: { sessionId, inputActions: { setDraft: () => {} } } },
-      { slot: 'conversation.input.dock', entry: s1Dock!, owner: { sessionId, session: { id: sessionId }, input: {}, inputActions: { setDraft: () => {} }, useSessions } },
       { slot: 'conversation.composer.dock', entry: s1CompDock!, owner: { sessionId, useSessions } },
       { slot: 'assistant-actions', entry: s1Assist!, owner: { sessionId, message: { id: 'm1', content: [] } } },
       { slot: 'document.actions', entry: s1DocAct!, owner: { absolutePath: '.dsh-company/deliverables/m1/final.md' } },
@@ -412,11 +407,6 @@ describe('company client apply through the whole-client tier', () => {
         slot: 'conversation.composer:signoff',
         entry: s1Composer!,
         owner: { pendingInteraction: { kind: 'approval', toolName: 'request_signoff', reason: 'Margin: test', answer: () => {} } },
-      },
-      {
-        slot: 'sidebar.right.tab.guide:company',
-        entry: s2Guide!,
-        owner: { useTabInfo: () => ({ tab: { id: 'g', contentId: 'guide', actions: { openTab: () => {} } } }) },
       },
       { slot: 'sidebar.panellist:hq', entry: s3Icon!, owner: { size: 18, active: false } },
       {
@@ -454,9 +444,6 @@ describe('company client apply through the whole-client tier', () => {
           expect(selected).not.toBeNull()
           expect(target.entry.select?.({ pendingInteraction: { kind: 'approval', toolName: 'bash', answer: () => {} } })).toBeNull()
         }
-        if (target.slot === 'sidebar.right.tab.guide:company') {
-          expect(selected).toEqual({ active: true })
-        }
         const injected = target.entry.inject !== undefined ? target.entry.inject(sessionId) : {}
         // Exercise safe navigation / callback wires injected by S1–S4 & company-tab-registration
         if (target.slot === 'tab.body:dsh-company-pack/archive') {
@@ -469,13 +456,9 @@ describe('company client apply through the whole-client tier', () => {
           } catch { /* ok when no surface */ }
         } else if (target.slot === 'conversation.input.left:company-strategy') {
           try { (injected as { open?: () => void }).open?.() } catch { /* ok */ }
-        } else if (target.slot === 'conversation.view:cultivation') {
-          try { (injected as { openCompanyOverview?: () => void }).openCompanyOverview?.() } catch { /* ok */ }
-        } else if (target.slot === 'tab.body:dsh-company-pack/team') {
+        } else if (target.slot === 'tab.body:dsh-company-pack/ops') {
           try { (injected as { openMemberAside?: (sid: string, m: string) => void }).openMemberAside?.(sessionId, 'child-1') } catch { /* ok when no surface */ }
-        } else if (target.slot === 'conversation.session.header.actions') {
-          try { (injected as { openTasks?: () => void }).openTasks?.() } catch { /* ok when no surface */ }
-        } else if (target.slot === 'header.utilities:attention' || target.slot === 'conversation.input.dock' || target.slot === 'conversation.composer.dock') {
+        } else if (target.slot === 'header.utilities:attention' || target.slot === `conversation.input.left:${S1_CLIENT_SURFACE_IDS.motionDock}` || target.slot === 'conversation.composer.dock') {
           const openTabFn = injected.openTab as ((id: string) => void) | undefined
           openTabFn?.('company-attention')
           openTabFn?.('company-board')
@@ -483,7 +466,7 @@ describe('company client apply through the whole-client tier', () => {
             openTabSpy.mockImplementationOnce(() => { throw new Error('surface unavailable') })
             openTabFn?.('company-board')
           }
-          if (target.slot === 'conversation.input.dock') {
+          if (target.slot === `conversation.input.left:${S1_CLIENT_SURFACE_IDS.motionDock}`) {
             ;(injected.onDraftCommand as ((cmd: string) => void) | undefined)?.('/req check ')
           }
         } else if (target.slot === 'conversation.hero.options') {
@@ -496,7 +479,7 @@ describe('company client apply through the whole-client tier', () => {
           openCult?.()
         } else if (target.slot === 'document.actions') {
           ;(injected.openDeliverables as ((p?: string) => void) | undefined)?.('.dsh-company/deliverables/m1/final.md')
-        } else if (target.slot === 'sidebar.right.tab.guide:company') {
+        } else if (target.slot === 'sidebar.right.tab.menu.item') {
           try { (injected.openSplit as ((p: string) => void) | undefined)?.('ops') } catch { /* ok */ }
           try { (injected.openSplit as ((p: string) => void) | undefined)?.('quiet') } catch { /* ok */ }
         } else if (target.slot === 'main:hq') {

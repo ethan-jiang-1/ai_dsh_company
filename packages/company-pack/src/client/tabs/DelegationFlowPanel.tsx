@@ -8,7 +8,7 @@
  * 边界：客户端只读 `sessions.byId` + `subagentCatalog` + host `companyDelegationTerminal` 投影；
  * 有投影才显示精确终态；缺数据标 missing，不伪造 completed/interrupted/lost。
  */
-import { StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { StateDot, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DelegationNode, DelegationTree } from '../../lib/delegation/delegation-tree.ts'
 import { roleText } from '../roles.ts'
 import { StateNote } from './company-panels.tsx'
@@ -47,7 +47,9 @@ export function DelegationFlowPanel({ tree, t = defaultT }: { readonly tree: Del
       <div className="wk-delegation-flow-head">
         <strong>{t('delegationFlow.title')}</strong>
         <span className="wk-meta">{t('delegationFlow.meta', { nodes: tree.nodes.length, depth: tree.maxDepth })}</span>
-        <span className="wk-meta">{t('delegationFlow.source')}</span>
+        <Tooltip label={t('delegationFlow.source')} side="bottom">
+          <span className="wk-meta wk-info-hint" tabIndex={0} aria-label={t('delegationFlow.source')}>ⓘ</span>
+        </Tooltip>
       </div>
       <ol className="wk-delegation-flow-list">
         {tree.nodes.map(node => (
@@ -70,7 +72,7 @@ export function DelegationFlowPanel({ tree, t = defaultT }: { readonly tree: Del
             <span className="wk-delegation-flow-label">{node.label}</span>
             {node.preset !== null && <Tag tone="info">{presetLabel(node.preset, t)}</Tag>}
             {node.mode !== null && <Tag tone="outline">{modeLabel(node.mode, t)}</Tag>}
-            <span className="wk-delegation-flow-depth">d{node.depth}</span>
+            <span className="wk-delegation-flow-depth">L{node.depth}</span>
             {node.terminal === 'completed' && <Tag tone="success">{t('delegationFlow.terminal.completed')}</Tag>}
             {node.terminal === 'failed' && <Tag tone="warning">{t('delegationFlow.terminal.failed')}</Tag>}
             {node.terminal === 'interrupted' && <Tag tone="warning">{t('delegationFlow.terminal.interrupted')}</Tag>}

@@ -45,7 +45,10 @@ export interface DeliverablesTabInjected {
   readonly openFinal: (sessionId: SessionId, path: string) => void
 }
 
-export type DeliverablesTabProps = PropsRuntime<'sidebar.right.pane.tab'> & DeliverablesTabInjected & { readonly t: CompanyT }
+export type DeliverablesTabProps = PropsRuntime<'sidebar.right.pane.tab'> & DeliverablesTabInjected & {
+  readonly t: CompanyT
+  readonly compact?: boolean | undefined
+}
 
 type Filter = CatalogFilter
 
@@ -184,33 +187,34 @@ export function DeliverablesView({ catalog, sessionId, openFinal, t = defaultT }
 
   return (
     <>
-      {/* 坏条目必须可见（BUG-310）：5 条只显示 2 条而不说，是把审计视图当完整。 */}
       {catalog.skipped > 0 && <div className="wk-error">{t('deliverables.skipped', { count: catalog.skipped })}</div>}
-      <div className="wk-catalog-summary" aria-label={t('deliverables.statsAria')}>
-        <span>{t('deliverables.totalPrefix')} <strong>{counts.total}</strong> {t('deliverables.totalSuffix')}</span>
-        <Tag tone="info">{t('deliverables.active', { count: counts.active })}</Tag>
-        <Tag tone="outline">{t('deliverables.archive', { count: counts.archive })}</Tag>
-        {counts.unledgered > 0 && <Tag tone="warning">{t('deliverables.unledgered', { count: counts.unledgered })}</Tag>}
-        {counts.presented > 0 && <Tag tone="success">{t('deliverables.presented', { count: counts.presented })}</Tag>}
-        {counts.notPresented > 0 && <Tag tone="warning">{t('deliverables.notPresented', { count: counts.notPresented })}</Tag>}
-        {counts.presentUnknown > 0 && <Tag tone="outline">{t('deliverables.presentUnknown', { count: counts.presentUnknown })}</Tag>}
-      </div>
-      <div className="wk-catalog-filters" role="group" aria-label={t('deliverables.filterAria')}>
-        {FILTERS.map(item => (
-          (item !== 'unledgered' || counts.unledgered > 0)
-          && (item !== 'unpresented' || counts.notPresented > 0) && (
-            <Button
-              key={item}
-              size="sm"
-              variant={activeFilter === item ? 'primary' : 'ghost'}
-              aria-pressed={activeFilter === item}
-              onClick={() => { setFilter(item) }}
-            >
-              {filterLabel(item, t)} {filterCount(item)}
-            </Button>
-          )
-        ))}
-      </div>
+      {counts.total > 0 ? (
+        <>
+          <div className="wk-catalog-summary" aria-label={t('deliverables.statsAria')}>
+            <span>{t('deliverables.totalPrefix')} <strong>{counts.total}</strong> {t('deliverables.totalSuffix')}</span>
+            {counts.presented > 0 && <Tag tone="success">{t('deliverables.presented', { count: counts.presented })}</Tag>}
+            {counts.notPresented > 0 && <Tag tone="warning">{t('deliverables.notPresented', { count: counts.notPresented })}</Tag>}
+            {counts.unledgered > 0 && <Tag tone="warning">{t('deliverables.unledgered', { count: counts.unledgered })}</Tag>}
+            {counts.presentUnknown > 0 && <Tag tone="outline">{t('deliverables.presentUnknown', { count: counts.presentUnknown })}</Tag>}
+          </div>
+          <div className="wk-catalog-filters" role="group" aria-label={t('deliverables.filterAria')}>
+            {FILTERS.map(item => (
+              (item !== 'unledgered' || counts.unledgered > 0)
+              && (item !== 'unpresented' || counts.notPresented > 0) && (
+                <Button
+                  key={item}
+                  size="sm"
+                  variant={activeFilter === item ? 'primary' : 'ghost'}
+                  aria-pressed={activeFilter === item}
+                  onClick={() => { setFilter(item) }}
+                >
+                  {filterLabel(item, t)} {filterCount(item)}
+                </Button>
+              )
+            ))}
+          </div>
+        </>
+      ) : null}
       {filtered.length === 0
         ? <StateNote text={activeFilter === 'all' ? t('deliverables.emptyAll') : t('deliverables.emptyFilter')} />
         : (
@@ -257,9 +261,10 @@ export function DeliverablesView({ catalog, sessionId, openFinal, t = defaultT }
               ))}
             </div>
           )}
-      <div className="wk-meta wk-catalog-foot">
-        {t('deliverables.footer')}
-      </div>
+      <details className="wk-diag-details wk-catalog-foot">
+        <summary>{t('deliverables.auditDetailsSummary')}</summary>
+        <div className="wk-meta">{t('deliverables.footer')}</div>
+      </details>
     </>
   )
 }
@@ -305,12 +310,13 @@ export function DeliverablesTab(props: DeliverablesTabProps) {
       title={props.t('deliverables.title')}
       tone="archive"
       tabProps={props satisfies PanelFrameProps}
+      compact={props.compact === true}
       refreshLabel={catalog === null ? props.t('deliverables.staticIndex') : props.t('deliverables.staticIndexGenerated', { time: formatGeneratedAt(catalog.generatedAt, props.t) })}
       action={(
         <Button
           size="sm"
           variant="ghost"
-          title={props.t('deliverables.rereadTitle')}
+          title={catalog === null ? props.t('deliverables.rereadTitle') : `${props.t('deliverables.staticIndexGenerated', { time: formatGeneratedAt(catalog.generatedAt, props.t) })} · ${props.t('deliverables.rereadTitle')}`}
           onClick={reload}
         >
           {props.t('deliverables.reread')}

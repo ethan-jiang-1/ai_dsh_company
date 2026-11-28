@@ -1,6 +1,13 @@
 /**
- * Wave S1 总装配：按独立 `ctx.inject` 边界注册所有零破坏增量扩展槽。
- * 任何外围服务（如 sidebarRight / layout）缺失均不影响基础功能挂载。
+ * Wave S1 + W1 增量扩展槽装配：
+ * - `shell.overlay` 全局 Toast
+ * - `tool.call.toolview` (`request_signoff`) + `conversation.composer` 双签审批条
+ * - `conversation.session.header.utilities` 顶栏待办角标（仅 pending > 0 出现）
+ * - `conversation.hero.options` 紧凑单钮「动议模板」菜单
+ * - `conversation.input.left` 活跃会话「检核命令」紧凑菜单（替代空白态矛盾的常驻 40px 指挥带）
+ * - `conversation.composer.dock` 极简角色状态胶囊
+ * - `conversation.chat.commandview` + `conversation.chat.assistant-actions` + `sidebar.right.tab.document.actions`
+ * （W1 已撤掉无图标的 `sidebar.footer.action` 漂浮项）
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
@@ -22,7 +29,6 @@ import {
   HeaderAttentionUtility,
   HeroMotionOptions,
   MotionCommandDock,
-  SidebarFooterCompanyAction,
 } from './ambient-chrome.tsx'
 import { COMPANY_COMMAND_VIEW_KEYS, CompanyCommandView } from './command-views.tsx'
 import { createCompanyToastSource, CompanyToastOverlay } from './company-toast.tsx'
@@ -40,7 +46,6 @@ import type { HqSection } from './company-hq.tsx'
 export const S1_CLIENT_SURFACE_IDS = {
   toastOverlay: 'company-toast',
   headerAttention: 'company-attention',
-  footerStatus: 'company-footer-status',
   heroMotions: 'company-hero-motions',
   motionDock: 'company-motion-dock',
   composerDock: 'company-status-pill',
@@ -68,13 +73,12 @@ export function asAttentionObservable(attention: AttentionRegistry): ObservableS
   }
 }
 
-/** 挂载 Wave S1 全部原生 L0/L1 槽贡献。 */
+/** 挂载原生增量体验槽贡献。 */
 export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
   const t = ctx.locale.bind(COMPANY_NS)
   const toastSource = createCompanyToastSource()
   const attentionObservable = deps.attentionObservable ?? asAttentionObservable(deps.attention)
 
-  // 1. `shell.overlay` 全局 Toast（无强会话依赖，单独 slots 注入）
   ctx.inject(['slots'], (scoped) => {
     scoped.slots.inject('shell.overlay', () =>
       scoped.slots.register({
@@ -88,7 +92,6 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       }, CompanyToastOverlay),
     )
 
-    // 2. `request_signoff` 对话流卡（L0） + 底部 `conversation.composer` Chain（L1 priority 0）
     scoped.slots.inject('tool.call.toolview', () =>
       scoped.slots.register({
         name: 'tool.call.toolview',
@@ -114,12 +117,11 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     )
   })
 
-  // 3. 需要 rightSidebar / sessions 的会话与上下文增强槽
   const returnToMain = trackReturnToMain(ctx)
 
   ctx.inject(['slots', 'sidebarRight', 'sessions'], (scoped) => {
     const safeOpenTab = (
-      tabId: 'company-attention' | 'company-board' | 'company-cultivation' | 'company-deliverables',
+      tabId: 'company-attention' | 'company-board' | 'company-deliverables',
       onSuccess?: () => void,
     ): void => {
       openOnSessionSurface(
@@ -127,14 +129,11 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         returnToMain,
         () => {
           if (tabId === 'company-attention') {
-            deps.hubStore?.select('team', 'attention')
-            scoped.sidebarRight.openTab('company-team')
-          } else if (tabId === 'company-board') {
-            deps.hubStore?.select('ops', 'board')
+            deps.hubStore?.select('ops', 'attention')
             scoped.sidebarRight.openTab('company-ops')
-          } else if (tabId === 'company-cultivation') {
-            deps.hubStore?.select('archive', 'cultivation')
-            scoped.sidebarRight.openTab('company-archive')
+          } else if (tabId === 'company-board') {
+            deps.hubStore?.select('ops', 'presence')
+            scoped.sidebarRight.openTab('company-ops')
           } else {
             deps.hubStore?.select('archive', 'deliverables')
             scoped.sidebarRight.openTab('company-archive')
@@ -162,13 +161,9 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     const openCultivation = (context?: { readonly messageId?: string; readonly filePath?: string }): void => {
       composeIntentStore.publish({
         ...context,
-        target: deps.openHq !== undefined ? 'hq' : 'sidebar',
+        target: 'hq',
       })
-      if (deps.openHq !== undefined) {
-        deps.openHq('cultivation')
-      } else {
-        safeOpenTab('company-cultivation')
-      }
+      deps.openHq?.('cultivation')
       const ref = formatContextRef(context)
       toastSource.notify(
         ref === null ? t('toast.cultivationDraftReady') : t('toast.cultivationDraftContext', { ref }),
@@ -196,19 +191,6 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       }, HeaderAttentionUtility),
     )
 
-    scoped.slots.inject('sidebar.footer.action', () =>
-      scoped.slots.register({
-        name: 'sidebar.footer.action',
-        id: S1_CLIENT_SURFACE_IDS.footerStatus,
-        order: 20,
-        locale: COMPANY_NS,
-        inject: () => ({
-          hooks: { attentionItems: attentionObservable },
-          openTab: (tabId: 'company-attention' | 'company-board') => { safeOpenTab(tabId) },
-        }),
-      }, SidebarFooterCompanyAction),
-    )
-
     scoped.slots.inject('conversation.hero.options', () =>
       scoped.slots.register({
         name: 'conversation.hero.options',
@@ -223,11 +205,11 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       }, HeroMotionOptions),
     )
 
-    scoped.slots.inject('conversation.input.dock', () =>
+    scoped.slots.inject('conversation.input.left', () =>
       scoped.slots.register({
-        name: 'conversation.input.dock',
+        name: 'conversation.input.left',
         id: S1_CLIENT_SURFACE_IDS.motionDock,
-        order: 20,
+        order: 12,
         locale: COMPANY_NS,
         inject: (sessionId: SessionId) => ({
           hooks: { attentionItems: attentionObservable },

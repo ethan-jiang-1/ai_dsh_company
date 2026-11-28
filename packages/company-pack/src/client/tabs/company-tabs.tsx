@@ -33,7 +33,10 @@ export interface CompanyTabInjected extends CompanyDataInjected {
 }
 
 /** 页签体 props：槽标准 props（含 `sessionId` / `useProjection` / `useTabInfo`）+ 注入面。 */
-export type CompanyTabProps = PropsRuntime<'sidebar.right.pane.tab'> & CompanyTabInjected & { readonly t: CompanyT }
+export type CompanyTabProps = PropsRuntime<'sidebar.right.pane.tab'> & CompanyTabInjected & {
+  readonly t: CompanyT
+  readonly compact?: boolean | undefined
+}
 
 /** 在场页签额外需要成员空间入口与旁路对话深链（行可点）。 */
 export type PresenceTabProps = CompanyTabProps & {
@@ -63,45 +66,47 @@ export function isFloatingPaneInfo(info: { readonly panel?: { readonly id?: stri
   return typeof info?.panel?.id === 'string' && info.panel.id.startsWith('float')
 }
 
-export function PanelFrame({ title, tone, tabProps, action, children, refreshLabel }: {
+export function PanelFrame({ title, tabProps, action, children, refreshLabel, compact = false }: {
   readonly title: string
-  readonly tone: string
+  readonly tone?: string
   readonly tabProps: PanelFrameProps
   readonly action?: ReactNode
   readonly children: ReactNode
   /** 页签头的新鲜度文案；**必须说真话**。 */
   readonly refreshLabel?: string
+  /** 嵌入聚合 Hub 时折叠冗余标题行，消除三层叠壳。 */
+  readonly compact?: boolean
 }) {
   const t = tabProps.t ?? defaultPanelT
   const info = tabProps.useTabInfo()
   const floatTab = tabProps.floatTab
   const isFloating = isFloatingPaneInfo(info)
+  const showHead = !compact || action !== undefined
   return (
-    <div className="wk-pane">
-      <div className={`wk-pane-strip wk-tone-${tone}`} aria-hidden="true" />
-      <div className="wk-pane-head">
-        <strong>{title}</strong>
-        <span className="wk-meta">{refreshLabel ?? t('panel.projected')}</span>
-        <span style={{ flex: 1 }} />
-        {action}
-        {floatTab === undefined || isFloating ? null : (
-          <Button
-            size="sm"
-            variant="ghost"
-            title={t('panel.floatTitle')}
-            onClick={() => {
-              const tabKey = info.tab.contentId !== '' ? info.tab.contentId : info.tab.id
-              const saved = loadFloatRect(window.localStorage, tabKey)
-              floatTab(info.tab.id, saved === null ? undefined : clampRect(saved, window.innerWidth, window.innerHeight))
-            }}
-          >
-            {t('panel.float')}
-          </Button>
-        )}
-      </div>
-      {/* data-company-tab-title = 面板标题，给真实页面探针一个「面板体在场」的稳定锚；
-          标题文本会出现在 tab strip，不能拿 body 里的标题词判断面板是否渲染。
-          data-company-tab 保留平台 contentId（kind/id 语义由平台定），不作 catalog id 使用。 */}
+    <div className={compact ? 'wk-pane wk-pane-compact' : 'wk-pane'}>
+      {showHead ? (
+        <div className="wk-pane-head">
+          {!compact ? <strong>{title}</strong> : null}
+          {!compact ? <span className="wk-meta">{refreshLabel ?? t('panel.projected')}</span> : null}
+          <span style={{ flex: 1 }} />
+          {action}
+          {compact || floatTab === undefined || isFloating ? null : (
+            <Button
+              size="sm"
+              variant="ghost"
+              title={t('panel.floatTitle')}
+              onClick={() => {
+                const tabKey = info.tab.contentId !== '' ? info.tab.contentId : info.tab.id
+                const saved = loadFloatRect(window.localStorage, tabKey)
+                floatTab(info.tab.id, saved === null ? undefined : clampRect(saved, window.innerWidth, window.innerHeight))
+              }}
+            >
+              {t('panel.float')}
+            </Button>
+          )}
+        </div>
+      ) : null}
+      {/* data-company-tab-title = 面板标题，给真实页面探针一个「面板体在场」的稳定锚。 */}
       <div className="wk-pane-body" data-company-tab={info.tab.contentId} data-company-tab-title={title}>{children}</div>
     </div>
   )
@@ -126,7 +131,7 @@ export const boardRoleLabel = (t: CompanyT) => (label: string): string => roleTe
 export function BoardTab(props: CompanyTabProps) {
   const data = useCompanyData(props, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   return (
-    <PanelFrame title={props.t('tabs.board.label')} tone="overview" tabProps={props}>
+    <PanelFrame title={props.t('tabs.board.label')} tone="overview" tabProps={props} compact={props.compact === true}>
       {data.error !== null && <div className="wk-error">{data.error}</div>}
       {data.streamError === null ? null : <StreamErrorNotice message={data.streamError} t={props.t} />}
       <BoardPanel columns={data.columns} roleLabel={boardRoleLabel(props.t)} t={props.t} />
@@ -136,10 +141,6 @@ export function BoardTab(props: CompanyTabProps) {
 
 /**
  * 依赖图页签体。
- * 「重画」（2026-09-28 用户令）：偶发渲染抽风时手动强制重画——`key` 递增 ⇒ DagPanel 整组件
- * 重挂载（重测容器宽、重放布局与入场动画）；平时不需要（5 秒自动刷新只换数据不重挂载）。
- * @param props - 槽 props + 注入数据面。
- * @returns 依赖图。
  */
 export function DagTab(props: CompanyTabProps) {
   const data = useCompanyData(props, props.sessionId, props.useProjection, props.useSessions, { stream: true })
@@ -153,6 +154,7 @@ export function DagTab(props: CompanyTabProps) {
       title={props.t('tabs.dag.label')}
       tone="structure"
       tabProps={props}
+      compact={props.compact === true}
       action={(
         <Button
           size="sm"
@@ -173,16 +175,14 @@ export function DagTab(props: CompanyTabProps) {
 }
 
 /**
- * 在场页签体（原驾驶舱升级）：成员行（点行进成员空间）+ 流式协作动态。
- * @param props - 槽 props + 注入数据面 + 成员空间入口。
- * @returns 在场面板。
+ * 在场页签体：成员行（点行进成员空间 / 旁路打开子会话）+ 流式协作动态。
  */
 export function PresenceTab(props: PresenceTabProps) {
-  const { openMember, openMemberAside, t, ...dataFace } = props
+  const { openMember, openMemberAside, t, compact, ...dataFace } = props
   const data = useCompanyData(dataFace, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   const rows = data.rows.map(row => ({ ...row, displayName: presenceRoleText(row, t) }))
   return (
-    <PanelFrame title={t('tabs.presence.label')} tone="people" tabProps={props}>
+    <PanelFrame title={t('tabs.presence.label')} tone="people" tabProps={props} compact={compact === true}>
       {data.error !== null && <div className="wk-error">{data.error}</div>}
       {data.streamError !== null && <div className="wk-error">{t('presence.streamError', { message: data.streamError })}</div>}
       {rows.length === 0

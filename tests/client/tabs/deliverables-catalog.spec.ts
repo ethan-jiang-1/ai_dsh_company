@@ -73,7 +73,7 @@ describe('filterCatalog / formatGeneratedAt', () => {
     expect(filterCatalog(CATALOG.entries, 'all')).toHaveLength(3)
   })
 
-  it('生成时间按语言格式化为世界时/UTC 分钟（不依赖浏览器时区）', () => {
+  it('生成时间按语言格式化为干净可读的分钟（不暴露裸 UTC/世界时黑话）', () => {
     const tEn = ((key: CompanyKey, params?: Record<string, string | number>) => {
       const tpl = en[key]
       return params === undefined ? tpl : tpl.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
@@ -82,20 +82,20 @@ describe('filterCatalog / formatGeneratedAt', () => {
       const tpl = zh[key]
       return params === undefined ? tpl : tpl.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
     }) as CompanyT
-    expect(formatGeneratedAt('2026-10-19T15:14:50.242Z', tZh)).toBe('2026-10-19 15:14（世界时）')
-    expect(formatGeneratedAt('2026-10-19T15:14:50.242Z', tEn)).toBe('2026-10-19 15:14 UTC')
+    expect(formatGeneratedAt('2026-10-19T15:14:50.242Z', tZh)).toBe('2026-10-19 15:14')
+    expect(formatGeneratedAt('2026-10-19T15:14:50.242Z', tEn)).toBe('2026-10-19 15:14')
     expect(formatGeneratedAt('not-a-date', tZh)).toBe('not-a-date')
   })
 })
 
 describe('DeliverablesView（空态）', () => {
-  it('空目录明确说“还没有成品”，不指维护者工具', () => {
+  it('空目录明确说“尚无正式交付件”，不指维护者工具', () => {
     const html = renderToStaticMarkup(createElement(DeliverablesView, {
       catalog: { schema: 1, generatedAt: '', entries: [], skipped: 0 },
       sessionId: 'session-empty' as never,
       openFinal: () => {},
     }))
-    expect(html).toContain('还没有带 final.md 的成品')
+    expect(html).toContain(zh['deliverables.emptyAll'])
     expect(html).not.toContain('tools/deliverables')
   })
 })
@@ -107,19 +107,20 @@ describe('DeliverablesView（静态渲染）', () => {
     openFinal: () => {},
   }))
 
-  it('先给统计：共 3 份 / 活跃 2 / 归档 1 / 台账外 2 / present 1 / 未 present 1 / 未核 1', () => {
+  it('先给统计：共 3 份 / 活跃 2 / 归档 1 / 未入台账 2 / 已发布 1 / 未发布 1 / 待核验 1', () => {
     expect(html).toContain('共 <strong>3</strong> 份成品')
     expect(html).toContain('活跃 2')
     expect(html).toContain('归档 1')
-    expect(html).toContain('台账外 2')
-    expect(html).toContain('present 1')
-    expect(html).toContain('未 present 1')
-    expect(html).toContain('present 未核 1')
+    expect(html).toContain('未入台账 2')
+    expect(html).toContain('已发布 1')
+    expect(html).toContain('未发布 1')
+    expect(html).toContain('待核验 1')
   })
 
-  it('明确派生显示而非审计权威（presented 以 domain 审计账本为准）', () => {
-    expect(html).toContain('派生显示')
-    expect(html).toContain('审计权威')
+  it('将审计来源与只读边界诚实收入折叠说明块，不污染主界面', () => {
+    expect(html).toContain('wk-diag-details')
+    expect(html).toContain(zh['deliverables.auditDetailsSummary'])
+    expect(html).toContain('审计记录')
   })
 
   it('按月分组，行里同时有 slug、日期/类型、结论、结果 tag 与「打开」', () => {
@@ -129,15 +130,15 @@ describe('DeliverablesView（静态渲染）', () => {
     expect(html).toContain('一句结论一')
     expect(html).toContain('打开')
     expect(html).toContain('归档')
-    expect(html).toContain('台账外')
-    expect(html).toContain('未 present')
-    expect(html).toContain('present 未核')
+    expect(html).toContain('未入台账')
+    expect(html).toContain('未发布')
+    expect(html).toContain('待核验')
   })
 
   it('有可访问的目录与筛选面；行/打开按钮不是纯视觉', () => {
     expect(html).toContain('aria-label="成品目录"')
     expect(html).toContain('role="listitem"')
-    expect(html).toContain('aria-label="打开 ledgered-one 的 final.md"')
+    expect(html).toContain('aria-label="打开 ledgered-one 的终稿"')
     expect(html).toContain('aria-pressed="true"')
   })
 })
@@ -179,7 +180,7 @@ describe('DeliverablesView i18n', () => {
     }))
     expect(html).toContain('Total <strong>3</strong> deliverables')
     expect(html).toContain('Active 2')
-    expect(html).toContain('Unledgered 2')
+    expect(html).toContain('Not in ledger 2')
     expect(html).toContain('Deliverable catalog')
     expect(html).toContain('Open')
   })

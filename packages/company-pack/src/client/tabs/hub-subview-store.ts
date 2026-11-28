@@ -1,17 +1,15 @@
 /**
- * 右栏 3 合一集成页签共享子视图状态仓。
- * 供 OpsHub / TeamHub / ArchiveHub 顶部分段切换与外部快捷打开定位到特定子面板。
+ * 右栏 2 合一集成页签共享子视图状态仓（W1 收敛：作战室 + 档案室）。
+ * 供 OpsHub（作战室）/ ArchiveHub（档案室）顶部分段切换与外部快捷打开定位到特定子面板。
  */
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 
-export type HubId = 'ops' | 'team' | 'archive'
-export type OpsSection = 'board' | 'dag' | 'tasks' | 'strategy'
-export type TeamSection = 'attention' | 'presence' | 'budget'
-export type ArchiveSection = 'deliverables' | 'ledger' | 'cultivation'
+export type HubId = 'ops' | 'archive'
+export type OpsSection = 'presence' | 'attention' | 'board' | 'dag'
+export type ArchiveSection = 'deliverables' | 'ledger'
 
 export interface HubSubViewState {
   readonly ops: OpsSection
-  readonly team: TeamSection
   readonly archive: ArchiveSection
 }
 
@@ -21,12 +19,11 @@ export interface HubSubViewStore {
 }
 
 const INITIAL_HUB_STATE: HubSubViewState = {
-  ops: 'board',
-  team: 'attention',
+  ops: 'presence',
   archive: 'deliverables',
 }
 
-/** 创建三合一右栏集成页签子视图仓。 */
+/** 创建二合一右栏集成页签子视图仓。 */
 export function createHubSubViewStore(): HubSubViewStore {
   const store = createSnapshotStore<HubSubViewState>(INITIAL_HUB_STATE)
   return {

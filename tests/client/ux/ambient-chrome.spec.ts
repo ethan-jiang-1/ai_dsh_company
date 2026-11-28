@@ -149,38 +149,48 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       } as unknown as ComponentProps<typeof ComposerStatusPill>),
     ))
 
+    const pickMenuItem = (triggerSelector: string, label: string): void => {
+      const trigger = container.querySelector(triggerSelector) as HTMLButtonElement | null
+      expect(trigger, `missing trigger ${triggerSelector}`).not.toBeNull()
+      act(() => { trigger!.click() })
+      const menuItem = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(label)) as HTMLElement | undefined
+      expect(menuItem, `missing menu item ${label}`).toBeDefined()
+      act(() => { menuItem!.click() })
+    }
+
     expect(container.textContent).toContain('待办 1')
-    const buttons = [...container.querySelectorAll('button')]
-    act(() => { buttons.find(b => b.textContent === zh['dock.action.req'])!.click() })
+    pickMenuItem('[data-company-checks-menu]', zh['dock.action.req'])
     expect(setDraft).toHaveBeenCalledWith('/req check ')
     expect(onDraftCommand).toHaveBeenCalledWith('/req check ')
-    act(() => { buttons.find(b => b.textContent === zh['dock.action.prd'])!.click() })
+    pickMenuItem('[data-company-checks-menu]', zh['dock.action.prd'])
     expect(setDraft).toHaveBeenCalledWith('/prd check ')
     expect(onDraftCommand).toHaveBeenCalledWith('/prd check ')
-    act(() => { buttons.find(b => b.textContent === zh['dock.action.delivery'])!.click() })
+    pickMenuItem('[data-company-checks-menu]', zh['dock.action.delivery'])
     expect(setDraft).toHaveBeenCalledWith('/delivery check ')
     expect(onDraftCommand).toHaveBeenCalledWith('/delivery check ')
-    act(() => { buttons.find(b => b.textContent === zh['dock.action.board'])!.click() })
+    pickMenuItem('[data-company-checks-menu]', zh['dock.action.board'])
     act(() => { (container.querySelector('[data-company-header-attention] button') as HTMLButtonElement).click() })
     act(() => {
       for (const footerBtn of container.querySelectorAll('[data-company-footer-action] button')) {
         (footerBtn as HTMLButtonElement).click()
       }
     })
-    act(() => { buttons.find(b => b.textContent?.includes(zh['dock.action.attention'].replace('{count}', '1')))!.click() })
+    pickMenuItem('[data-company-checks-menu]', zh['dock.action.attention'].replace('{count}', '1'))
     const composerBtn = container.querySelector('[data-company-composer-dock] button, [data-company-composer-dock] [role="button"]') as HTMLElement | null
     act(() => { composerBtn?.click() })
     expect(openTab).toHaveBeenCalledWith('company-attention')
     expect(openTab).toHaveBeenCalledWith('company-board')
 
-    act(() => { buttons.find(b => b.textContent === en['hero.template.prd'])!.click() })
+    pickMenuItem('[data-company-hero-menu]', en['hero.template.prd'])
     expect(setDraft).toHaveBeenCalledWith(en['hero.template.prdPrompt'])
     expect(notifyDraft).toHaveBeenCalledWith(en['hero.template.prd'])
 
-    // Ordinary non-company session hides MotionCommandDock & ComposerStatusPill, and empty attention shows idle pill
+    // Ordinary non-company session & blank session hide MotionCommandDock; 0-pending hides HeaderAttentionUtility
     done()
-    const useSessionsOther = <S,>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
-      sel({ projectionsBySession: {} })
+    const useSessionsOther = <S,>(sel: (v: { projectionsBySession: Record<string, undefined>; byId?: Record<string, { blank?: boolean }> }) => S) =>
+      sel({ projectionsBySession: {}, byId: {} })
+    const useSessionsBlank = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }>; byId: Record<string, { blank: boolean }> }) => S) =>
+      sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } }, byId: { s1: { blank: true } } })
     rerender(createElement(
       Fragment,
       null,
@@ -188,11 +198,13 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       createElement(SidebarFooterCompanyAction, { wide: true, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof SidebarFooterCompanyAction>),
       createElement(SidebarFooterCompanyAction, { wide: false, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof SidebarFooterCompanyAction>),
       createElement(MotionCommandDock, { sessionId: 's2', session: { id: 's2' }, input: {}, inputActions: { setDraft }, useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn } as unknown as ComponentProps<typeof MotionCommandDock>),
+      createElement(MotionCommandDock, { sessionId: 's1', session: { id: 's1' }, input: {}, inputActions: { setDraft }, useSessions: useSessionsBlank, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn } as unknown as ComponentProps<typeof MotionCommandDock>),
       createElement(ComposerStatusPill, { sessionId: 's2', useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof ComposerStatusPill>),
       createElement(ComposerStatusPill, { sessionId: 's1', useSessions: useSessionsCompany, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof ComposerStatusPill>),
     ))
+    expect(container.querySelector('[data-company-header-attention]')).toBeNull()
     expect(container.querySelector('[data-company-motion-dock]')).toBeNull()
-    expect(container.textContent).toContain(en['composerDock.idle'])
+    expect(container.querySelector('[data-company-composer-dock]')?.textContent).toBe(en['roles.ceo.short'])
 
     // BUG-393 + BUG-400：内嵌培养工坊会话隐藏顶层 HeroMotionOptions、MotionCommandDock 与 ComposerStatusPill
     const releaseWorkshop = registerEmbeddedWorkshopSession('s-workshop' as never)
@@ -272,11 +284,14 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       } as unknown as ComponentProps<typeof MotionCommandDock>),
     ))
 
-    const buttons = [...container.querySelectorAll('button')]
-    act(() => { buttons.find(b => b.textContent === en['hero.template.prd'])!.click() })
+    act(() => { (container.querySelector('[data-company-hero-menu]') as HTMLButtonElement).click() })
+    const heroPrd = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(en['hero.template.prd'])) as HTMLElement
+    act(() => { heroPrd.click() })
     expect(setDraft).toHaveBeenLastCalledWith(`MY UNSENT USER DRAFT\n\n${en['hero.template.prdPrompt']}`)
 
-    act(() => { buttons.find(b => b.textContent === zh['dock.action.prd'])!.click() })
+    act(() => { (container.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
+    const dockPrd = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.prd'])) as HTMLElement
+    act(() => { dockPrd.click() })
     expect(setDraft).toHaveBeenLastCalledWith('/prd check MY UNSENT USER DRAFT')
   })
 

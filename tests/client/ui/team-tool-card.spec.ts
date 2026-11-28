@@ -89,14 +89,23 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     expect(html).toContain('Spawn · vp-sales')
   })
 
-  it('组件能静态渲染出抬头文案（不需要浏览器）', () => {
-    const html = renderToStaticMarkup(createElement(TeamToolCard, {
+  it('组件能静态渲染出抬头文案（不需要浏览器），并按 W1 区分聚焦卡与 24px 轮询轻行', () => {
+    const focusHtml = renderToStaticMarkup(createElement(TeamToolCard, {
       toolName: 'spawn_teammate',
       block: running('spawn_teammate', JSON.stringify({ name: 'vp-sales', description: '市场与定价' })),
     } as Parameters<typeof TeamToolCard>[0]))
-    expect(html).toContain('派活 · vp-sales')
-    expect(html).toContain('市场与定价')
-    expect(html).toContain('data-tool="spawn_teammate"')
+    expect(focusHtml).toContain('派活 · vp-sales')
+    expect(focusHtml).toContain('市场与定价')
+    expect(focusHtml).toContain('data-tool="spawn_teammate"')
+    expect(focusHtml).toContain('data-team-tier="focus"')
+
+    const quietHtml = renderToStaticMarkup(createElement(TeamToolCard, {
+      toolName: 'wait_agent',
+      block: running('wait_agent', '{}'),
+    } as Parameters<typeof TeamToolCard>[0]))
+    expect(quietHtml).toContain('等成员收工')
+    expect(quietHtml).toContain('data-tool="wait_agent"')
+    expect(quietHtml).toContain('data-team-tier="quiet"')
   })
 })
 
