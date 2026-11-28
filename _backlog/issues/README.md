@@ -4,6 +4,8 @@
 
 ## 活跃清单
 
+- [运行态结构化日志补齐与多角色动议诊断探针体系](2026-11-28-runtime-logging-and-diagnostic-probes.md) — `推敲中`（2026-11-28 立卡；基于真实多角色立项全轨迹复盘，盘点 host 零运行日志黑盒与多角色轨迹诊断缺口，待拍板日志载体、探针入口与观察边界）
+
 （2026-11-28 旗舰 UX/UI 原型差距收口精修卡「梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-ux-prototype-gap-closure.md)。）
 
 （2026-11-28 旗舰 UX/UI 重塑与 DSH 标杆示范卡「梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-flagship-ux-ui-dsh-showcase.md)。）

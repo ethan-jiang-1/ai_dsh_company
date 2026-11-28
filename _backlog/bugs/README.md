@@ -2,13 +2,22 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 420；已分配 BUG-001..419。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 424；已分配 BUG-001..423。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-**活跃 8 张（2026-11-28 UX/UI 盲区深挖二期：暗色/英文/390px 真机 + 全量源码双路只读审计，只报不修，`status: 调查中`）**：
+**新增活跃 4 张（2026-11-28 真实多角色立项跑测 `smart-power-monitoring` 全轨迹复盘与诊断工具走查，只报不修，`status: 调查中`）**：
+
+| 卡 | 级别 | 运行面 | 摘要 | 状态 |
+|---|---|---|---|---|
+| [BUG-420](BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md) | P1 | lib+content | `/req check` 与 `/prd check` 对 `no-go` MR 互锁死局；`prd-check` 仅认 ASCII `,` 致中文顿号/全角逗号触发 30+ 误报；`defer` 规则漏检 `status` 与 `P1` 口径 | 调查中 |
+| [BUG-421](BUG-421-prd-gate-omits-req-delivery-checks-silent-skip-and-agent-check-gap.md) | P1 | host+preset+content | `present` 闸门漏检 `/req check` 与 `/delivery check`（`project-services` 缺 5 份交付文档仍放行）、缺 `meta.md`/`catch {}` 静默吞错；4 份 skill 要角色跑命令却无可读工具逼出越界 `/tmp` 脚本 | 调查中 |
+| [BUG-422](BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md) | P1 | tooling | `authorship-audit` 盲于 v3 `.dsh-company/` 且全盘解压卡死、漏记 `bash` 改写；`deliverables-check --only` 0 命中静默 `ALL PASS`；`journal-audit` 硬编码 `company-workspace` 跳过其他工作区 | 调查中 |
+| [BUG-423](BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md) | P2 | tooling | `session-diagnose` 监听不存在的影子事件 `user-questions/request` 致 `pendingQuestions` 恒 0；队友会话只印 `PRESET ceo` 且不穿透父子会话拓扑 | 调查中 |
+
+**既有活跃 8 张（2026-11-28 UX/UI 盲区深挖二期：暗色/英文/390px 真机 + 全量源码双路只读审计，只报不修，`status: 调查中`）**：
 
 | 卡 | 级别 | 运行面 | 摘要 | 状态 |
 |---|---|---|---|---|
@@ -24,11 +33,13 @@
 **按根因聚类（供后续授权修复排期）**：
 - **组 A · 原语样式与窄屏/主题几何**（`BUG-412` + `BUG-413` + `BUG-414`）：上游 `HoverCard` / `Modal` / `SegmentedControl` / `Tag` 几何与主题契约错配；
 - **组 B · 跨会话/归档生命周期与资源协议**（`BUG-415` + `BUG-416`）：归档过滤、受控状态复位、资源 URI 作用域、台账口径与共享 `lib` 双语摘录；
-- **组 C · 对话流、右栏与高频表单/双签闭环**（`BUG-417` + `BUG-418` + `BUG-419`）：词法边界与 `surfaceOp`、保活搜索/空态与键盘无障碍、失焦竞态与审批焦点隔离。
+- **组 C · 对话流、右栏与高频表单/双签闭环**（`BUG-417` + `BUG-418` + `BUG-419`）：词法边界与 `surfaceOp`、保活搜索/空态与键盘无障碍、失焦竞态与审批焦点隔离；
+- **组 D · 需求规则互通、交付闸门与角色技能口径**（`BUG-420` + `BUG-421`）：`no-go` 互锁/中文分隔符/`defer` 语义漂移、`present` 闸门漏检与角色无检查工具诱导越界；
+- **组 E · v3 审计脚本与真实事件诊断**（`BUG-422` + `BUG-423`）：v3 `.dsh-company/` 与自定义 workspace 审计盲区/0 命中假绿、影子事件 `user-questions/request` 与队友/父子会话拓扑缺失。
 
-## 2026-11-28 修复交接（UX/UI 盲区深挖二期批次：BUG-412..419）
+## 2026-11-28 修复交接（UX/UI 二期 + 多角色运行态收口批次：BUG-412..423）
 
-**用户指令（2026-11-28）**：系统性聚类修复 `_backlog/bugs` 最近发现的 `BUG-412..419`，按根因与依赖序静默自主推进至全绿收口。
+**用户指令（2026-11-28）**：系统性聚类修复 `_backlog/bugs` 下全部 12 张活跃缺陷（`BUG-412..423`），按根因与依赖序 setup goal 静默自主推进，遇阻自行解决直至全绿收口。
 
 | 顺位 | 组 / 卡 | 共同根因 / 依赖 | 修法与留痕 | 序 |
 |---|---|---|---|---|
@@ -36,8 +47,10 @@
 | **2 跨会话/归档生命周期与资源协议** | [BUG-415](BUG-415-archived-session-kickout-workshop-lifecycle-and-en-cjk-excerpt.md) + [BUG-416](BUG-416-resource-tabs-role-ledger-mismatch-and-archived-motion-check.md) | 侧栏与 HQ 未过滤 `archivedSessionIds`、`roleStatusMap` 漏算运行子代理、受控角色/无 `cwd`/`localStorage` 漏护、`pickSessionTurn`/`secretLikeFindings` 缺英文分流；高管档案漏全员动议/倒取最老/缺会话 URI、卷宗对归档与前缀 `dir` 误判 | 全链路排除已归档并计入子代理、`HqCultivationWorkshop` 复位受控角色/保护无 `cwd` 与 `localStorage`、`pickSessionTurn`/`secretLikeFindings` 按语言切换；高管档案认全员动议/倒取最近 8 条/带会话 URI、卷宗归一单段 `dir` 并禁归档检核 | 2 |
 | **3 对话流边界、档案搜索与 DAG 无障碍** | [BUG-417](BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md) + [BUG-418](BUG-418-archive-search-empty-focus-and-dag-a11y-overflow.md) | `@role.`/`REQ-001.md` 与 `fileReferenceRule` 边界错配、`TurnTail` 误读 `event.surface`/计入报错/按名压缩/非公司误弹；`LedgerTab`/`DeliverablesTab` 缺空态与搜索复位、`DagPanel`/`DelegationFlowPanel` 缺键盘/session 隔离与 SVG 右溢 | 收紧 `companyRoleUserTextRule`/`companyReqUserTextRule` 左右边界、`TurnTail` 对齐 `surfaceOp`/跳过 `isError`/按 `callId` 计数且限公司会话；两档案页签补齐空态、切会话与聚焦清搜、滚动高亮；DAG 与委派补键盘可达、切会话复位与 `<clipPath>` 防溢 | 3 |
 | **4 高频表单竞态与双签焦点隔离** | [BUG-419](BUG-419-strategy-panel-wiki-race-and-signoff-composer-key-focus.md) | `StrategyPanel` Wiki 状态芯片挤垮输入框、`onBlur` 先禁掉「自动」按钮、`reload` 缺并发/切会话中止锁、缺 `<label>`；`SignoffComposerCard` 缺 `matched.key` 隔离与焦点接管 | `StrategyPanel` 芯片拆行、`onBlur` 避让重置、加 `inFlightRef`+受控 `AbortController`、报错代码化+IME/`Escape`/`label`；`SignoffComposerCard` 按 `matched.key` 隔离实例/请求代次并保障 `(Enter)`/`(Esc)` 可达及只读提示 | 4 |
+| **5 需求规则互通、交付闸门与角色技能** | [BUG-420](BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md) + [BUG-421](BUG-421-prd-gate-omits-req-delivery-checks-silent-skip-and-agent-check-gap.md) | `requirements-check` 无视 MRD `no-go` 豁免导致与 `prd-check` 互锁、`.split(',')` 不认中文 `、` / `，`、`defer` 未对齐 `status`/`P1`；`present` 闸门漏检 `/req check` 与 `/delivery check` 且吞错、4 份 skill 要角色跑操作员命令诱导越界 | `no-go` 豁免下游必覆盖并记报告、`prd-check` 统一兼容 `,`/`，`/`、`、`defer` 统一为 `P2 \| status=deferred`；抽共享 `delivery-check` 接入 `prd-gate` 并同检 `req`/`delivery`/错位或缺失 `meta.md`+打日志，4 份 skill 与 `delivery-rules.json` 对齐单一事实 | 5 |
+| **6 v3 审计脚本与真实事件诊断** | [BUG-422](BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md) + [BUG-423](BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md) | `authorship-audit` 写死平铺路径/全盘解压/漏 `bash` 写盘、`deliverables-check --only` 0 命中 exit 0、`journal-audit` 写死 `company-workspace`；`session-diagnose` 听影子事件 `user-questions/request` 且丢 `parentSession`/`children` | 三支审计脚本接 v3 双根 + 目标 workspace bucket + 日期前缀 `--only` + 0 命中/未知参数 fail-loud + `bash` 写盘告警；`session-diagnose` 改按 `tool/call(ask_user_question)` ↔ `tool/result`/`user-question-reply` 配对并透出 `parentSession`/`delegationDepth`/`children` | 6 |
 
-**终点**：8 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇批次伞形 Note + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
+**终点**：12 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇批次伞形 Note + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道 + `preset.entry.mjs` 全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
 
 ## 2026-11-28 修复交接（UX 实图复核深扫批次：BUG-408..411）
 
