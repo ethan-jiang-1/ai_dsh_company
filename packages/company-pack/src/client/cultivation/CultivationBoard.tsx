@@ -78,6 +78,8 @@ export interface CultivationBoardProps {
   readonly language?: 'zh' | 'en' | undefined
   /** 意图消费作用域（HQ 与侧栏页签隔离，BUG-399）。 */
   readonly intentScope?: ComposeIntentTarget | undefined
+  /** 首屏默认折叠可达的 journal 素材块（不可达行自动展开不隐瞒，P2.1）。 */
+  readonly defaultCollapseJournal?: boolean | undefined
 }
 
 /** 一条记录的操作行文案（待办给命令、已处理给回执）——**只在没有动作面时**当降级文案用。 */
@@ -140,7 +142,7 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       <CultivationAdopted board={board} records={board.records} roleLabel={roleLabel} />
 
-      <CultivationJournal rows={props.journalRows} />
+      <CultivationJournal rows={props.journalRows} defaultCollapsed={props.defaultCollapseJournal} />
 
       <CultivationFeedback feedback={props.feedback} reachable={props.feedbackReachable} />
 

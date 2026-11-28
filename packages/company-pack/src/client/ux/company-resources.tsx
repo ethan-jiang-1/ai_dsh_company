@@ -305,7 +305,7 @@ export function MotionDossierTab({
 
 export interface RoleProfileInjected {
   readonly startRoleSession: (roleId: RoleId) => void
-  readonly openCultivation: () => void
+  readonly openCultivation: (roleId?: RoleId) => void
   readonly openMotion: (sessionId: SessionId, slug: string) => void
 }
 
@@ -370,7 +370,7 @@ export function RoleProfileTab({
             size="sm"
             variant="outline"
             data-role-cultivate=""
-            onClick={() => { openCultivation() }}
+            onClick={() => { openCultivation(roleId) }}
           >
             {t('resource.role.cultivate')}
           </Button>
@@ -446,7 +446,7 @@ export interface CompanyResourcesDeps {
   readonly listDrafts: (sessionId: SessionId, dirPath: string, signal: AbortSignal) => Promise<readonly CompanyMotionDraftEntry[]>
   readonly currentSessionId: () => SessionId | undefined
   readonly openFinal: (sessionId: SessionId, path: string) => void
-  readonly openCultivation: (context?: { readonly filePath?: string }) => void
+  readonly openCultivation: (context?: { readonly filePath?: string; readonly roleId?: RoleId }) => void
   readonly startRoleSession: (roleId: RoleId) => void
   readonly runCheck?: ((sessionId: SessionId, kind: MotionCheckKind, dir: string) => Promise<MotionCheckOutcome>) | undefined
 }
@@ -582,12 +582,21 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
 
         const finalPath = catEntry?.path ?? null
         const dirPath = catEntry !== null
-          ? `${catEntry.root}/${catEntry.dir}`
+          ? (catEntry.dir.startsWith(`${catEntry.root}/`) || catEntry.dir === catEntry.root
+              ? catEntry.dir
+              : `${catEntry.root}/${catEntry.dir}`)
           : `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
+
+        const loadDrafts = async (): Promise<readonly CompanyMotionDraftEntry[]> => {
+          const subDrafts = await deps.listDrafts(parsed.sessionId, `${dirPath}/drafts`, signal).catch(() => [])
+          if (subDrafts.length > 0 || signal.aborted) return subDrafts
+          const rootFiles = await deps.listDrafts(parsed.sessionId, dirPath, signal).catch(() => [])
+          return rootFiles.filter(entry => entry.name !== 'final.md' && entry.name !== 'meta.md')
+        }
 
         const [finalPreview, drafts] = await Promise.all([
           finalPath === null ? Promise.resolve(null) : deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => null),
-          deps.listDrafts(parsed.sessionId, `${dirPath}/drafts`, signal).catch(() => []),
+          loadDrafts(),
         ])
         if (signal.aborted) return
 
@@ -695,7 +704,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         locale: COMPANY_NS,
         inject: (): RoleProfileInjected => ({
           startRoleSession: deps.startRoleSession,
-          openCultivation: () => { deps.openCultivation() },
+          openCultivation: (roleId?: RoleId) => { deps.openCultivation(roleId === undefined ? undefined : { roleId }) },
           openMotion,
         }),
       }, RoleProfileTab),

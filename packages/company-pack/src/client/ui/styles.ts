@@ -1270,6 +1270,66 @@ const CSS = `
   background: var(--dsw-alias-bg-layer-1);
   padding: 12px;
 }
+.wk-hq-role-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.wk-hq-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wk-hq-readonly-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-hq-cultivation-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  min-height: 360px;
+  height: 100%;
+  padding: 28px 24px;
+  box-sizing: border-box;
+}
+.wk-hq-cultivation-empty .wk-hq-subtitle {
+  max-width: 320px;
+  line-height: 1.55;
+}
+.wk-cultivation-journal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wk-cultivation-journal-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.wk-cultivation-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
 @media (max-width: 820px) {
   .wk-hq-header {
     padding: 10px 12px;

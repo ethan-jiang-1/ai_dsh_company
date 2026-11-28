@@ -725,4 +725,39 @@ describe('渲染入口自检', () => {
     expect(mineBlock.textContent).toContain('曾采纳并已撤回 → method-rec-gui-open')
     expect(mineBlock.textContent).not.toContain('目标角色语境下的人已采纳 → method-rec-gui-open')
   })
+
+  it('P2.1：defaultCollapseJournal 默认折叠可达 journal 且点击展开；不可达行自动展开不隐瞒；已采纳路径出处走 PathLabel', async () => {
+    const { container } = mount({
+      defaultCollapseJournal: true,
+      journalRows: [
+        { role: 'ceo', label: 'CEO', count: 0, reach: 'ok', entries: [] },
+        { role: 'cfo', label: 'CFO', count: 1, reach: 'ok', entries: [{ title: '毛利底线复盘' }] },
+      ],
+      records: [
+        record({ id: 'r-path', status: 'adopted', methodSlug: 'path-method', source: '.dsh-company/deliverables/2026-11-28-demo/final.md' }),
+      ],
+    })
+    // Collapsed by default: list hidden, summary toggle visible
+    expect(container.querySelector('[aria-label="培养待审收件箱"]')).toBeNull()
+    const toggle = container.querySelector('[data-journal-toggle]') as HTMLButtonElement | null
+    expect(toggle).not.toBeNull()
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
+    await click(toggle!)
+    expect(container.querySelector('[aria-label="培养待审收件箱"]')).not.toBeNull()
+    expect(container.textContent).toContain('毛利底线复盘')
+
+    // PathLabel used for file-path provenance in adopted method
+    const pathEl = container.querySelector('[data-path-label]')
+    expect(pathEl).not.toBeNull()
+    expect(pathEl?.getAttribute('title')).toBe('.dsh-company/deliverables/2026-11-28-demo/final.md')
+
+    // Fail-loud: unreachable row auto-expands even when defaultCollapseJournal=true
+    const { container: failBox } = mount({
+      defaultCollapseJournal: true,
+      journalRows: [
+        { role: 'cfo', label: 'CFO', count: 0, reach: 'unreachable', entries: [] },
+      ],
+    })
+    expect(failBox.textContent).toContain('目录不可达')
+  })
 })

@@ -317,14 +317,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
   it('registerWaveS3Ux opens HQ via openHq with or without an explicit section and exposes label thunk', () => {
     const selectPanel = vi.fn()
-    const registered: Array<{ name: string; label?: () => string }> = []
+    const registered: Array<{ name: string; label?: () => string; inject?: () => Record<string, unknown> }> = []
     const fakeCtx = {
       locale: { bind: () => makeT(zh) },
       inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
         fn({
           slots: {
             inject: (_name: string, reg: () => void) => { reg() },
-            register: (def: { name: string; label?: () => string }) => {
+            register: (def: { name: string; label?: () => string; inject?: () => Record<string, unknown> }) => {
               registered.push(def)
               return () => {}
             },
@@ -347,9 +347,18 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     })
     handle.openHq()
     handle.openHq('cultivation')
-    expect(selectPanel).toHaveBeenCalledTimes(2)
+    handle.openHq('cultivation', { cultivationRole: 'vp-eng' })
+    expect(selectPanel).toHaveBeenCalledTimes(3)
     const navDef = registered.find(d => d.name === 'sidebar.panellist')
     expect(navDef?.label?.()).toBe(zh['hq.panel'])
+    const mainDef = registered.find(d => d.name === 'main')
+    const injected = mainDef?.inject?.() as {
+      hooks: { cultivationRole: { getSnapshot(): string | null } }
+      selectCultivationRole: (role: string | null) => void
+    }
+    expect(injected.hooks.cultivationRole.getSnapshot()).toBe('vp-eng')
+    injected.selectCultivationRole('cfo')
+    expect(injected.hooks.cultivationRole.getSnapshot()).toBe('cfo')
   })
 
   it('BUG-384：creating a cultivation session updates store updatedAt without bouncing primarySession or looping create', async () => {
@@ -1059,6 +1068,123 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await renderCurrent()
     expect(host.textContent).not.toContain(zh['strategy.refresh'])
     expect(host.textContent).not.toContain(zh['strategy.hint.close'])
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('P2.1/P2.2：HQ 培养工坊支持 6 角色只读切换查看方法层（严守非 viewerRole 无写按钮）、空工坊居中态与 roleId 透传', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    hqStore.selectCultivationRole('cfo')
+    const startRoleSession = vi.fn()
+    const startupStore = createStartupStore()
+    const sessionsState = {
+      byId: {
+        's-ceo': { id: 's-ceo' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100, displayTitle: 'CEO Main', retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        's-ceo': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    const recordsText: Record<string, string> = {
+      'cfo-rule.md': [
+        '---',
+        'schema: 2',
+        'kind: suggestion',
+        'targetRole: cfo',
+        'proposerRole: ceo',
+        'proposerKind: human',
+        'source: deliverables/x/final.md',
+        'expectation: 超标折扣必附 24 月 LTV 测算',
+        'status: adopted',
+        'methodSlug: discount-ltv-check',
+        '---',
+        '正文',
+      ].join('\n'),
+      'cfo-open.md': [
+        '---',
+        'schema: 2',
+        'kind: correction',
+        'targetRole: cfo',
+        'proposerRole: cfo',
+        'proposerKind: human',
+        'source: deliverables/x/final.md',
+        'expectation: CFO 待审项',
+        'status: open',
+        '---',
+        '正文',
+      ].join('\n'),
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderHq = async () => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(zh),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: <S,>(sel: (v: string | null) => S) => sel(hqStore.cultivationRole.getSnapshot()),
+          selectCultivationRole: (role: 'ceo' | 'cfo' | 'coo' | 'vp-eng' | 'vp-sales' | 'cmo' | null) => { hqStore.selectCultivationRole(role) },
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession,
+          useSessions: <S,>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: {
+            listJournal: vi.fn(async () => []),
+            readHead: vi.fn(async () => null),
+            listRecords: vi.fn(async () => ({ ok: true as const, names: Object.keys(recordsText) })),
+            readRecordHead: vi.fn(async (_sid: SessionId, path: string) => {
+              const name = path.split('/').at(-1) ?? ''
+              return recordsText[name] ?? null
+            }),
+            readRecord: vi.fn(async (_sid: SessionId, path: string) => {
+              const name = path.split('/').at(-1) ?? ''
+              const text = recordsText[name]
+              return text === undefined ? { ok: false as const, reason: 'unavailable' as const } : { ok: true as const, text, eof: true }
+            }),
+          },
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        await new Promise(resolve => { setTimeout(resolve, 10) })
+      })
+    }
+
+    await renderHq()
+    // Pre-focused on CFO (read-only since active session is CEO): shows CFO adopted method & zero write buttons!
+    expect(host.querySelector('.wk-hq-cultivation-empty')).not.toBeNull()
+    expect(host.querySelectorAll('[data-hq-cultivation-role]')).toHaveLength(6)
+    expect(host.textContent).toContain('discount-ltv-check')
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
+    const btnLabels = [...host.querySelectorAll('button')].map(b => b.textContent?.trim())
+    expect(btnLabels).not.toContain(CULTIVATION_COPY.adopt)
+    expect(btnLabels).not.toContain(CULTIVATION_COPY.revoke)
+    expect(btnLabels).not.toContain(CULTIVATION_COPY.composeOpen)
+    const startRoleBtn = host.querySelector('[data-hq-cultivation-readonly] button') as HTMLButtonElement
+    await act(async () => { startRoleBtn.click() })
+    expect(startRoleSession).toHaveBeenCalledWith('cfo')
+
+    // Switch back to CEO (viewerRole): restores full write actions
+    const ceoPill = host.querySelector('[data-hq-cultivation-role="ceo"]') as HTMLButtonElement
+    await act(async () => { ceoPill.click() })
+    await renderHq()
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
+    expect([...host.querySelectorAll('button')].map(b => b.textContent?.trim())).toContain(CULTIVATION_COPY.composeOpen)
 
     act(() => { root.unmount() })
     host.remove()

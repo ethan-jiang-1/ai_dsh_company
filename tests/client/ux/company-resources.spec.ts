@@ -178,7 +178,7 @@ describe('Wave W2 company resource URIs & views', () => {
 
     const cultBtn = host.querySelector('[data-role-cultivate]') as HTMLButtonElement
     await act(async () => { cultBtn.click() })
-    expect(openCultivation).toHaveBeenCalledOnce()
+    expect(openCultivation).toHaveBeenCalledWith('cfo')
 
     const motionBtn = [...host.querySelectorAll('button.wk-row-button')][0] as HTMLButtonElement
     await act(async () => { motionBtn.click() })
@@ -378,11 +378,11 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(tabDefs[1]?.title('bad')).toBe(zh['resource.role.title'])
 
     const roleBodyReg = slotRegs.find(r => r.name === 'sidebar.right.pane.tab' && (r.key?.includes('role') ?? false))
-    const roleInjected = roleBodyReg?.inject?.() as { openMotion: (s: SessionId, slug: string) => void; openCultivation: () => void }
+    const roleInjected = roleBodyReg?.inject?.() as { openMotion: (s: SessionId, slug: string) => void; openCultivation: (roleId?: string) => void }
     roleInjected.openMotion('s-1' as SessionId, 'flagship-m1')
-    roleInjected.openCultivation()
+    roleInjected.openCultivation('vp-eng')
     expect(openResource).toHaveBeenCalledWith(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
-    expect(openCultivation).toHaveBeenCalledOnce()
+    expect(openCultivation).toHaveBeenCalledWith({ roleId: 'vp-eng' })
 
     // Render title components
     const host = document.createElement('div')
@@ -491,5 +491,73 @@ describe('Wave W2 company resource URIs & views', () => {
     const roleWarnFrame = (await failCollect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('ceo')))[0] as { ok: boolean; value: { partialWarning: string | null } }
     expect(roleWarnFrame.ok).toBe(true)
     expect(roleWarnFrame.value.partialWarning).toBe(zh['ledger.unreadable'])
+
+    // P2.2：drafts 子目录为空时回退扫描动议根目录 *.md（排除 final.md / meta.md），且正确归一已带 root 前缀的 dir
+    const fallbackProviders = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
+    const listedDirs: string[] = []
+    registerCompanyResources({
+      ...fakeCtx,
+      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
+        fn({
+          effect: (run: () => void) => { run() },
+          resources: {
+            register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
+              fallbackProviders.set(def.protocol, def)
+              return () => {}
+            },
+          },
+          sidebarRightTabs: { register: () => () => {} },
+          sidebarRight: { openResource },
+          slots: { inject: () => {}, register: () => () => {} },
+        })
+      },
+    } as never, {
+      readCatalog: async () => ({
+        ok: true,
+        eof: true,
+        text: JSON.stringify({
+          schema: 1,
+          generatedAt: '2026-11-28T00:00:00Z',
+          entries: [{
+            slug: 'discount-m1',
+            kickoff: '2026-11-28',
+            type: 'decision',
+            result: 'accepted',
+            summary: 'Discount approved',
+            root: RUN_BUNDLE_PATHS.deliverables,
+            dir: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1`,
+            path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/final.md`,
+            ledgered: true,
+            presented: true,
+          }],
+        }),
+      }),
+      readLedger: async () => ({ ok: true, eof: true, text: '' }),
+      readFilePreview: async () => '# Final',
+      listDrafts: async (_sid, dir) => {
+        listedDirs.push(dir)
+        if (dir.endsWith('/drafts')) return []
+        return [
+          { name: 'final.md', path: `${dir}/final.md` },
+          { name: 'meta.md', path: `${dir}/meta.md` },
+          { name: 'cfo-audit.md', path: `${dir}/cfo-audit.md` },
+        ]
+      },
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    const fbFrames: unknown[] = []
+    for await (const f of fallbackProviders.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'discount-m1'), { signal: new AbortController().signal })) {
+      fbFrames.push(f)
+    }
+    expect(listedDirs).toEqual([
+      `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/drafts`,
+      `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1`,
+    ])
+    expect((fbFrames[0] as { value: { drafts: readonly { name: string }[] } }).value.drafts).toEqual([
+      { name: 'cfo-audit.md', path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/cfo-audit.md` },
+    ])
   })
 })

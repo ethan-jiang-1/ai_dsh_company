@@ -24,6 +24,7 @@ import { asSessionPageFace } from './presence/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
 import { applyCompanyIdentityRead, resetCompanyIdentity } from './data/company-identity.ts'
+import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { titleUpdateFor } from './wiring/title-state.ts'
@@ -178,7 +179,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   registerWaveW2Showcase(ctx, {
     hubStore,
     attentionObservable: switchableAttention,
-    openHq: (section) => { s3.openHq(section) },
+    openHq: (section, options) => { s3.openHq(section, options) },
   })
 }
 
@@ -187,7 +188,10 @@ function registerWaveW2Showcase(
   deps: {
     readonly hubStore: HubSubViewStore
     readonly attentionObservable: ReturnType<typeof createSwitchableAttentionObservable>
-    readonly openHq: (section?: 'overview' | 'ledger' | 'strategy' | 'cultivation') => void
+    readonly openHq: (
+      section?: 'overview' | 'ledger' | 'strategy' | 'cultivation',
+      options?: { readonly cultivationRole?: RoleId },
+    ) => void
   },
 ): void {
   const returnToMain = trackReturnToMain(ctx)
@@ -232,7 +236,7 @@ function registerWaveW2Showcase(
         if (context?.filePath !== undefined && context.filePath.trim() !== '') {
           composeIntentStore.publish({ filePath: context.filePath, target: 'hq' })
         }
-        deps.openHq('cultivation')
+        deps.openHq('cultivation', context?.roleId === undefined ? undefined : { cultivationRole: context.roleId })
       },
       startRoleSession: (roleId) => {
         returnToMain()
@@ -248,7 +252,8 @@ function registerWaveW2Showcase(
       },
       openHqCultivation: (sessionId) => {
         scoped.uiWorkspace.openSession(sessionId)
-        deps.openHq('cultivation')
+        const preset = readPresetOf(scoped.sessions.list, sessionId)
+        deps.openHq('cultivation', preset !== null && isRoleId(preset) ? { cultivationRole: preset } : undefined)
       },
     })
   })

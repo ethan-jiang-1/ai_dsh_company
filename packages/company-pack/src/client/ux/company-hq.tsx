@@ -7,7 +7,7 @@
 import '../data/session-source.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { Button, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Pill, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
   InjectFace,
   PropsLocale,
@@ -26,7 +26,7 @@ import type { CultivationContext } from '../../lib/cultivation/cultivation-conte
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import { attentionItemKey, mergeAttention, type AttentionItem, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
-import { ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
 import type { CompanyKey } from '../locales.ts'
 import { historyCandidates, readPendingAcrossSessions, type CandidateSession, type SessionPageFace } from '../presence/attention-history.ts'
@@ -67,17 +67,25 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 export interface HqSectionStore {
   readonly store: SnapshotStore<HqSection>
+  readonly cultivationRole: SnapshotStore<RoleId | null>
   select(section: HqSection): void
+  selectCultivationRole(role: RoleId | null): void
 }
 
-/** 创建总部当前分区仓。 */
+/** 创建总部当前分区仓与培养查看角色仓。 */
 export function createHqSectionStore(): HqSectionStore {
   const store = createSnapshotStore<HqSection>('overview')
+  const cultivationRole = createSnapshotStore<RoleId | null>(null)
   return {
     store,
+    cultivationRole,
     select(section) {
       if (store.getSnapshot() === section) return
       store.set(section)
+    },
+    selectCultivationRole(role) {
+      if (cultivationRole.getSnapshot() === role) return
+      cultivationRole.set(role)
     },
   }
 }
@@ -123,8 +131,10 @@ export interface CompanyHqInjected {
   readonly hooks: {
     readonly hqSection: ObservableSnapshot<HqSection>
     readonly attentionItems: ObservableSnapshot<readonly LivePending[]>
+    readonly cultivationRole: ObservableSnapshot<RoleId | null>
   }
   readonly selectSection: (next: HqSection) => void
+  readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
   readonly returnToChat: () => void
   readonly openSession: (sessionId: SessionId) => void
   readonly startRoleSession?: ((roleId: RoleId) => void) | undefined
@@ -224,6 +234,9 @@ function HqCultivationWorkshop({
   mainSessionId,
   cwd,
   viewerRole,
+  requestedRole,
+  onSelectRole,
+  startRoleSession,
   sessions,
   cultivationFiles,
   cultivationActions,
@@ -239,6 +252,9 @@ function HqCultivationWorkshop({
   readonly mainSessionId: SessionId | undefined
   readonly cwd: string | undefined
   readonly viewerRole: string | null
+  readonly requestedRole?: RoleId | null | undefined
+  readonly onSelectRole?: ((role: RoleId | null) => void) | undefined
+  readonly startRoleSession?: ((roleId: RoleId) => void) | undefined
   readonly sessions: ISessions
   readonly cultivationFiles: CultivationFiles
   readonly cultivationActions: CultivationActionsFactory
@@ -259,9 +275,19 @@ function HqCultivationWorkshop({
   const actions = useMemo(() => cultivationActions(effectiveSessionId), [cultivationActions, effectiveSessionId])
   const scopedSources = useMemo(() => contextSources(effectiveSessionId), [contextSources, effectiveSessionId])
 
+  const [localRole, setLocalRole] = useState<RoleId | null>(null)
   const [startedSession, setStartedSession] = useState<SessionId | undefined>(undefined)
   const [retryNonce, setRetryNonce] = useState(0)
   const [workshop, setWorkshop] = useState<WorkshopState>({ status: 'waiting' })
+
+  const activeRequested = requestedRole ?? null
+  const effectiveRole: string | null = activeRequested ?? localRole ?? viewerRole
+  const effectiveRoleId: RoleId | null = effectiveRole !== null && isRoleId(effectiveRole) ? effectiveRole : null
+  const isReadOnlyInspection = effectiveRole !== null && effectiveRole !== viewerRole
+  const pickRole = (role: RoleId): void => {
+    setLocalRole(role)
+    onSelectRole?.(role)
+  }
 
   const started = mainSessionId !== undefined && startedSession === mainSessionId
   const key = mainSessionId === undefined ? null : `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}`
@@ -342,47 +368,88 @@ function HqCultivationWorkshop({
         {mainSessionId === undefined ? (
           <div className="wk-hq-empty">{t('hq.cultivationWaiting')}</div>
         ) : (
-          <CultivationBoard
-            language={lang}
-            intentScope="hq"
-            viewerRole={viewerRole}
-            viewerLabel={viewerRole === null ? null : roleText(viewerRole, 'label', t, roleLabel(viewerRole))}
-            workspaceLabel={workspaceLabelOf(cwd)}
-            recordsProblem={panelData.recordsProblem}
-            roleLabel={role => roleText(role, 'label', t, roleLabel(role))}
-            journalRows={panelData.journalRows}
-            records={panelData.records}
-            brokenRecords={panelData.brokenRecords}
-            unexpandedRecords={panelData.unexpandedRecords}
-            feedback={feedback}
-            feedbackReachable
-            actions={actions}
-            onRefresh={panelData.refresh}
-            contextSources={scopedSources}
-            currentSessionId={mainSessionId}
-            teammate={false}
-            openContext={context => openContext(mainSessionId, context)}
-          />
+          <>
+            <div className="wk-hq-role-switcher" role="group" aria-label={t('hq.cultivationRoleSwitchAria')}>
+              {ROLE_IDS.map(roleId => (
+                <Pill
+                  key={roleId}
+                  active={effectiveRole === roleId}
+                  data-hq-cultivation-role={roleId}
+                  onClick={() => { pickRole(roleId) }}
+                >
+                  <span className="wk-hq-role-pill">
+                    <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
+                    <span>{roleText(roleId, 'short', t)}</span>
+                  </span>
+                </Pill>
+              ))}
+            </div>
+            {isReadOnlyInspection && effectiveRoleId !== null ? (
+              <div className="wk-hq-readonly-banner" data-hq-cultivation-readonly="">
+                <span className="wk-meta">
+                  {t('hq.cultivationReadOnlyRole', {
+                    role: roleText(effectiveRoleId, 'short', t),
+                    current: viewerRole === null ? '—' : roleText(viewerRole, 'short', t, roleLabel(viewerRole)),
+                  })}
+                </span>
+                {startRoleSession !== undefined ? (
+                  <Button size="sm" variant="outline" onClick={() => { startRoleSession(effectiveRoleId) }}>
+                    {t('hq.cultivationStartRoleSession', { role: roleText(effectiveRoleId, 'short', t) })}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            <CultivationBoard
+              language={lang}
+              intentScope="hq"
+              defaultCollapseJournal
+              viewerRole={effectiveRole}
+              viewerLabel={effectiveRole === null ? null : roleText(effectiveRole, 'label', t, roleLabel(effectiveRole))}
+              workspaceLabel={workspaceLabelOf(cwd)}
+              recordsProblem={panelData.recordsProblem}
+              roleLabel={role => roleText(role, 'label', t, roleLabel(role))}
+              journalRows={panelData.journalRows}
+              records={panelData.records}
+              brokenRecords={panelData.brokenRecords}
+              unexpandedRecords={panelData.unexpandedRecords}
+              feedback={feedback}
+              feedbackReachable
+              actions={isReadOnlyInspection ? undefined : actions}
+              onRefresh={panelData.refresh}
+              contextSources={scopedSources}
+              currentSessionId={mainSessionId}
+              teammate={false}
+              openContext={context => openContext(mainSessionId, context)}
+            />
+          </>
         )}
       </div>
       <section className="wk-hq-cultivation-chat" aria-label={t('hq.tab.cultivation')}>
         {mainSessionId === undefined ? (
-          <div className="wk-hq-empty">{t('hq.cultivationWaiting')}</div>
+          <div className="wk-hq-cultivation-empty">
+            <p className="wk-hq-subtitle">{t('hq.cultivationWaiting')}</p>
+          </div>
         ) : workshop.status === 'ready' ? (
           <SessionProvider session={workshop.reference}>
             {renderSlot(COMPANY_HQ_CULTIVATION_SLOT, {})}
           </SessionProvider>
         ) : workshop.status === 'creating' ? (
-          <div className="wk-hq-empty">{t('hq.cultivationCreating')}</div>
+          <div className="wk-hq-cultivation-empty">
+            <p className="wk-hq-subtitle">{t('hq.cultivationCreating')}</p>
+          </div>
         ) : workshop.status === 'error' ? (
-          <div className="wk-hq-empty">
+          <div className="wk-hq-cultivation-empty">
             <p className="wk-error">{workshop.message}</p>
             <Button size="sm" variant="outline" onClick={() => { setRetryNonce(n => n + 1) }}>
               {t('hq.cultivationStart')}
             </Button>
           </div>
         ) : (
-          <div className="wk-hq-empty">
+          <div className="wk-hq-cultivation-empty">
+            {effectiveRoleId !== null ? (
+              <span className="wk-role-avatar" data-role={effectiveRoleId}>{roleText(effectiveRoleId, 'short', t)}</span>
+            ) : null}
+            <div className="wk-hq-card-title">{t('hq.cultivationWorkshopTitle')}</div>
             <p className="wk-hq-subtitle">{t('hq.cultivationWorkshopHint')}</p>
             <Button size="sm" variant="primary" onClick={() => { setStartedSession(mainSessionId) }}>
               {t('hq.cultivationStart')}
@@ -405,13 +472,19 @@ const STARTER_MOTIONS: ReadonlyArray<{
   { id: 'signoff', titleKey: 'hq.starter.signoff.title', descKey: 'hq.starter.signoff.desc', promptKey: 'hq.starter.signoff.prompt' },
 ]
 
+function noopUseCultivationRole<S>(sel: (value: RoleId | null) => S): S {
+  return sel(null)
+}
+
 /** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
     t,
     useHqSection,
+    useCultivationRole = noopUseCultivationRole,
     useAttentionItems,
     selectSection,
+    selectCultivationRole,
     returnToChat,
     openSession,
     startRoleSession,
@@ -438,6 +511,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   } = props
 
   const section = useHqSection(value => value)
+  const requestedCultivationRole = useCultivationRole(value => value)
   const livePendingItems = useAttentionItems(value => value)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
@@ -757,6 +831,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   mainSessionId={primarySession?.id}
                   cwd={primarySession?.cwd}
                   viewerRole={viewerRole}
+                  requestedRole={requestedCultivationRole}
+                  onSelectRole={selectCultivationRole}
+                  startRoleSession={startRoleSession}
                   sessions={sessions}
                   cultivationFiles={cultivationFiles}
                   cultivationActions={cultivationActions}

@@ -2,7 +2,7 @@
  * 培养面板的三个只读/半只读块（2026-10-28 R4-P3 自 CultivationBoard 抽出）：
  * 我提交的 · 已采纳 · journal · 赞踩。状态仍由 `useCultivationBoard` 持有，本文件只渲染。
  */
-import { Button, Modal, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
 import { CULTIVATION_COPY, cultivationClauseSeparator, cultivationTimeLabel, revokeLine, verifyLine } from './cultivation-actions.ts'
@@ -169,7 +169,14 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
                       : isInSessionSource(record.source)
                         ? <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceSession}</span>
                         : record.source !== ''
-                          ? <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>
+                          ? (record.source.includes('/') || record.source.includes('\\')
+                            ? (
+                              <span className="wk-meta wk-cultivation-source">
+                                <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
+                                <PathLabel path={record.source} />
+                              </span>
+                            )
+                            : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
                           : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceMissing}</span>}
                     {stampOf(record.id) !== null && <span className="wk-meta">{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
                     {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now()))}</span>}
@@ -307,39 +314,71 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
   )
 }
 
-export function CultivationJournal({ rows }: { readonly rows: readonly CultivationRow[] | null }) {
+export function CultivationJournal({ rows, defaultCollapsed = false }: {
+  readonly rows: readonly CultivationRow[] | null
+  readonly defaultCollapsed?: boolean | undefined
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const hasUnreachable = rows?.some(row => row.reach === 'unreachable') === true
+  const pendingTotal = rows?.reduce((sum, row) => sum + row.count, 0) ?? 0
+  const collapsible = defaultCollapsed && !hasUnreachable
+  const open = !collapsible || expanded
   return (
       <div className="wk-activity-block" aria-label={CULTIVATION_COPY.journalAria}>
-        <strong>{CULTIVATION_COPY.journalTitle}</strong>
-        {rows === null
-          ? <div className="wk-meta">{CULTIVATION_COPY.journalLoading}</div>
-          : (
-            <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className="wk-list">
-              {rows.map(row => (
-                <div key={row.role} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.journalRowAria(row.label, row.count)}>
-                  <span className="wk-row-name">
-                    {row.label}
-                    {row.reach === 'unreachable'
-                      ? <Tag tone="warning">{CULTIVATION_COPY.journalUnreachable}</Tag>
-                      : row.count > 0
-                        ? <Tag tone={row.count > 5 ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(row.count)}</Tag>
-                        : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
-                  </span>
-                  <span className="wk-row-task">
-                    {row.reach === 'unreachable'
-                      ? '—'
-                      : row.entries.length === 0
-                        ? '—'
-                        : row.entries.map(entry => entry.title).join(cultivationClauseSeparator())}
-                    {row.reach === 'ok' && row.count > row.entries.length ? CULTIVATION_COPY.journalMore(row.count) : ''}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        <div className="wk-meta">
-          {CULTIVATION_COPY.journalNote}
+        <div className="wk-cultivation-journal-head">
+          <strong>{CULTIVATION_COPY.journalTitle}</strong>
+          {collapsible ? (
+            <span className="wk-cultivation-journal-controls">
+              {rows === null
+                ? <span className="wk-meta">{CULTIVATION_COPY.journalLoading}</span>
+                : pendingTotal > 0
+                  ? <Tag tone="info">{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
+                  : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
+              <Button
+                size="sm"
+                variant="ghost"
+                data-journal-toggle=""
+                aria-expanded={open}
+                onClick={() => { setExpanded(prev => !prev) }}
+              >
+                {open ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
+              </Button>
+            </span>
+          ) : null}
         </div>
+        {open ? (
+          <>
+            {rows === null
+              ? <div className="wk-meta">{CULTIVATION_COPY.journalLoading}</div>
+              : (
+                <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className="wk-list">
+                  {rows.map(row => (
+                    <div key={row.role} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.journalRowAria(row.label, row.count)}>
+                      <span className="wk-row-name">
+                        {row.label}
+                        {row.reach === 'unreachable'
+                          ? <Tag tone="warning">{CULTIVATION_COPY.journalUnreachable}</Tag>
+                          : row.count > 0
+                            ? <Tag tone={row.count > 5 ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(row.count)}</Tag>
+                            : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
+                      </span>
+                      <span className="wk-row-task">
+                        {row.reach === 'unreachable'
+                          ? '—'
+                          : row.entries.length === 0
+                            ? '—'
+                            : row.entries.map(entry => entry.title).join(cultivationClauseSeparator())}
+                        {row.reach === 'ok' && row.count > row.entries.length ? CULTIVATION_COPY.journalMore(row.count) : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            <div className="wk-meta">
+              {CULTIVATION_COPY.journalNote}
+            </div>
+          </>
+        ) : null}
       </div>
   )
 }

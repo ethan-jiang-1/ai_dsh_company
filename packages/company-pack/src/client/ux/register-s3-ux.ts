@@ -40,7 +40,7 @@ export interface WaveS3Deps {
 }
 
 export interface WaveS3Handle {
-  openHq(section?: HqSection): void
+  openHq(section?: HqSection, options?: { readonly cultivationRole?: RoleId }): void
 }
 
 /** 挂载 Wave S3 全局「梦之队总部」面板与内嵌培养工坊。 */
@@ -48,7 +48,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
   const t = ctx.locale.bind(COMPANY_NS)
   const hqSectionStore = createHqSectionStore()
   const attentionObservable = asAttentionObservable(deps.attention)
-  let openPanelImpl: ((section?: HqSection) => void) | undefined
+  let openPanelImpl: ((section?: HqSection, options?: { readonly cultivationRole?: RoleId }) => void) | undefined
 
   ctx.inject(
     ['slots', 'layout', 'sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sidebarRight'],
@@ -65,7 +65,12 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         startupStore: deps.startupStore,
       })
 
-      openPanelImpl = (section?: HqSection) => {
+      openPanelImpl = (section?: HqSection, options?: { readonly cultivationRole?: RoleId }) => {
+        if (options?.cultivationRole !== undefined) {
+          hqSectionStore.selectCultivationRole(options.cultivationRole)
+        } else if (section === 'cultivation') {
+          hqSectionStore.selectCultivationRole(null)
+        }
         if (section !== undefined) hqSectionStore.select(section)
         scoped.layout.selectPanel(COMPANY_HQ_PANEL_ID)
       }
@@ -91,9 +96,11 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
           inject: () => ({
             hooks: {
               hqSection: hqSectionStore.store,
+              cultivationRole: hqSectionStore.cultivationRole,
               attentionItems: attentionObservable,
             },
             selectSection: (next: HqSection) => { hqSectionStore.select(next) },
+            selectCultivationRole: (role: RoleId | null) => { hqSectionStore.selectCultivationRole(role) },
             returnToChat,
             openSession: (sessionId: SessionId) => {
               scoped.uiWorkspace.openSession(sessionId)
@@ -150,8 +157,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
   )
 
   return {
-    openHq(section?: HqSection) {
-      openPanelImpl?.(section)
+    openHq(section?: HqSection, options?: { readonly cultivationRole?: RoleId }) {
+      openPanelImpl?.(section, options)
     },
   }
 }
