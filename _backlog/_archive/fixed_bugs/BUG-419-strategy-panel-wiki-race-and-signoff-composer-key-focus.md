@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-419：`StrategyPanel` 窄栏 Wiki 框被挤塌、`onBlur` 吞重置点击且跨会话串写全局仓；`SignoffComposerCard` 缺 `key` 隔离与承诺快捷键失效
 
-> 严重级别：P1（高频表单与核心双签交互缺陷：策略面板窄栏 Wiki 输入框被挤成 20–40px 不可编辑、改字后直接点「自动/恢复自动」被 `onBlur` 劫持反而保存草稿吞掉重置、切会话重读覆写全局仓；连续双签审批异步报错串台且未聚焦令按钮标明的 `(Enter)`/`(Esc)` 直接失效）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（高频表单与核心双签交互缺陷：策略面板窄栏 Wiki 输入框被挤成 20–40px 不可编辑、改字后直接点「自动/恢复自动」被 `onBlur` 劫持反而保存草稿吞掉重置、切会话重读覆写全局仓；连续双签审批异步报错串台且未聚焦令按钮标明的 `(Enter)`/`(Esc)` 直接失效）｜发现：2026-11-28｜状态：已修（`14a34e75`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -23,9 +23,9 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = client**：
-  - [StrategyPanel.tsx](../../packages/company-pack/src/client/startup/StrategyPanel.tsx#L122-L185,L200-L226,L263-L271)
-  - [styles.ts](../../packages/company-pack/src/client/ui/styles.ts#L854-L868)
-  - [signoff-card.tsx](../../packages/company-pack/src/client/ux/signoff-card.tsx#L162-L272)
+  - [StrategyPanel.tsx](../../../packages/company-pack/src/client/startup/StrategyPanel.tsx#L122-L185,L200-L226,L263-L271)
+  - [styles.ts](../../../packages/company-pack/src/client/ui/styles.ts#L854-L868)
+  - [signoff-card.tsx](../../../packages/company-pack/src/client/ux/signoff-card.tsx#L162-L272)
 
 ## 复现
 
@@ -35,8 +35,8 @@ pnpm test tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/sign
 
 ## 根因与证据
 
-1. [StrategyPanel.tsx](../../packages/company-pack/src/client/startup/StrategyPanel.tsx#L126-L149,L210-L225)：Wiki 辅助状态芯片塞在输入同排；`onBlur` 与清空/重置按钮之间无 `onMouseDown` 避让或统一意图协调；`commit` 临时 `new AbortController()` 脱离组件生命周期与 `sessionId` 守卫。
-2. [signoff-card.tsx](../../packages/company-pack/src/client/ux/signoff-card.tsx#L162-L229)：缺按 `matched.key` 拆分的子组件/请求代次守卫，缺挂载/`matched.key` 变更时的焦点管理与 `answerable === false` 只读态文案区分。
+1. [StrategyPanel.tsx](../../../packages/company-pack/src/client/startup/StrategyPanel.tsx#L126-L149,L210-L225)：Wiki 辅助状态芯片塞在输入同排；`onBlur` 与清空/重置按钮之间无 `onMouseDown` 避让或统一意图协调；`commit` 临时 `new AbortController()` 脱离组件生命周期与 `sessionId` 守卫。
+2. [signoff-card.tsx](../../../packages/company-pack/src/client/ux/signoff-card.tsx#L162-L229)：缺按 `matched.key` 拆分的子组件/请求代次守卫，缺挂载/`matched.key` 变更时的焦点管理与 `answerable === false` 只读态文案区分。
 
 ## 失败类与同类排查
 
@@ -48,3 +48,10 @@ pnpm test tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/sign
 - `StrategyPanel` 将 Wiki 状态芯片拆到输入行下方（输入框始终保证可用宽度）、解决 `onBlur` 与「自动/恢复自动」点击竞态、`commit` 加同步锁与受托管可中止 `reload`（切换 `sessionId`/卸载即中止不污染全局仓）、报错存结构化消息支持热切语、补 IME/`Escape`/`<label>`/可访问名及 `:has(input:disabled)` 样式；
 - `SignoffComposerCard` 按 `matched.key` 隔离渲染与异步请求代次（旧审批 reject 绝不污染新审批、`<details>` 不串台）、就绪时合理接管焦点或对齐快捷键监听令 `(Enter)`/`(Esc)` 真实可用、`answerable === false` 明确展示只读态文案并隐去不可用快捷键后缀；
 - 对应 spec 补齐全部场景先红后绿回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/locales.ts` · `packages/company-pack/src/client/ui/styles.ts` · `packages/company-pack/src/client/startup/StrategyPanel.tsx` · `packages/company-pack/src/client/ux/signoff-card.tsx` · `tests/client/ui/client-css.spec.ts` · `tests/client/startup/strategy-panel-input.spec.ts` · `tests/client/ux/signoff-card.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/signoff-card.spec.ts` 失败（3 failed：缺 `.wk-strategy-meta-row`/`.wk-strategy-input:has(input:disabled)`/`.wk-signoff-composer:focus-visible`、`StrategyPanel` 缺 `label htmlFor`/IME/避让/中断与热切语、`SignoffComposerCard` 缺 `key` 隔离/自动聚焦与只读文案）。
+- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/signoff-card.spec.ts` 全数通过（48/48 含 `strategy-panel.spec.ts`），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 14a34e75

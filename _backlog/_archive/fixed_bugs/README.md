@@ -4,6 +4,9 @@
 
 ## 修复流水（倒序）
 
+- **BUG-419**（2026-11-28，UX/UI 二期批顺位 4 / P1）：`StrategyPanel` 拆 `wikiNote`/`checkedAt` 至 `.wk-strategy-meta-row` 并给 wiki `<Input>` 设 `flex: 1 1 140px` 与 `:has(input:disabled)`、`onMouseDown`+`relatedTarget` 避让 `onBlur` 吞重置、加 `inFlightRef`+受控 `AbortController` 切会话/卸载中止及渲染期重译报错与 IME/`Escape`/`<label>`；`SignoffComposerCard` 拆子组件按 `matched.key` 隔离实例与请求代次、挂载无外部焦点时自动接管使 `(Enter)`/`(Esc)` 即刻生效、`:focus-visible` 补齐且 `!answerable` 隐去快捷键后缀——
+  [419](BUG-419-strategy-panel-wiki-race-and-signoff-composer-key-focus.md)。证据提交 `14a34e75`。
+
 - **BUG-417 / BUG-418**（2026-11-28，UX/UI 二期批顺位 3 / P1×2）：① 收紧 `companyRoleUserTextRule`/`companyReqUserTextRule` 边界（句末 `@ceo.` 合法、拒 `@ceo.md`/`https://medium.com/@ceo`/`REQ-001.md`），`TurnTail` 改读 `surfaceOp`、跳过 `isError === true`、按 `callId` 计数并限公司角色会话渲染；② `LedgerTab` 补零动议/搜索无结果空态+清搜与 `sessionId` 复位、`headerMismatch` 对齐，`DeliverablesTab` 非 REQ `applyFocus` 清搜+高亮滚入+可消，`DagPanel`/`DelegationFlowPanel` 补全键盘无障碍与 `sessionId` 隔离、结构化提示及 `<clipPath>` 零右溢——
   [417](BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md)、[418](BUG-418-archive-search-empty-focus-and-dag-a11y-overflow.md)。证据提交 `40bf09cd`。
 
