@@ -1167,7 +1167,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     await renderHq()
     // Pre-focused on CFO (read-only since active session is CEO): shows CFO adopted method & zero write buttons!
+    // Right-hand empty workshop honestly shows viewerRole (CEO) avatar because launching starts a CEO cultivation thread.
     expect(host.querySelector('.wk-hq-cultivation-empty')).not.toBeNull()
+    expect(host.querySelector('.wk-hq-cultivation-empty .wk-role-avatar')?.getAttribute('data-role')).toBe('ceo')
     expect(host.querySelectorAll('[data-hq-cultivation-role]')).toHaveLength(6)
     expect(host.textContent).toContain('discount-ltv-check')
     expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()

@@ -1455,6 +1455,9 @@ const CSS = `
   flex-wrap: wrap;
   gap: 10px;
 }
+[data-company-resource="role"] .wk-resource-title-row {
+  justify-content: flex-start;
+}
 .wk-resource-title {
   margin: 0;
   font-size: 15px;

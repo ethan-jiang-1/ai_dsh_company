@@ -283,6 +283,7 @@ function HqCultivationWorkshop({
   const activeRequested = requestedRole ?? null
   const effectiveRole: string | null = activeRequested ?? localRole ?? viewerRole
   const effectiveRoleId: RoleId | null = effectiveRole !== null && isRoleId(effectiveRole) ? effectiveRole : null
+  const workshopRoleId: RoleId | null = viewerRole !== null && isRoleId(viewerRole) ? viewerRole : null
   const isReadOnlyInspection = effectiveRole !== null && effectiveRole !== viewerRole
   const pickRole = (role: RoleId): void => {
     setLocalRole(role)
@@ -446,8 +447,8 @@ function HqCultivationWorkshop({
           </div>
         ) : (
           <div className="wk-hq-cultivation-empty">
-            {effectiveRoleId !== null ? (
-              <span className="wk-role-avatar" data-role={effectiveRoleId}>{roleText(effectiveRoleId, 'short', t)}</span>
+            {workshopRoleId !== null ? (
+              <span className="wk-role-avatar" data-role={workshopRoleId}>{roleText(workshopRoleId, 'short', t)}</span>
             ) : null}
             <div className="wk-hq-card-title">{t('hq.cultivationWorkshopTitle')}</div>
             <p className="wk-hq-subtitle">{t('hq.cultivationWorkshopHint')}</p>
