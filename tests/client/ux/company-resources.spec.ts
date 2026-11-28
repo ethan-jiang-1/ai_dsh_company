@@ -10,9 +10,11 @@ import {
   COMPANY_ROLE_PROTOCOL,
   companyMotionAddress,
   companyRoleAddress,
+  makeMotionResourceReaders,
   MotionDossierTab,
   parseCompanyMotionAddress,
   parseCompanyRoleAddress,
+  registerCompanyResources,
   RoleProfileTab,
 } from '../../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -148,7 +150,252 @@ describe('Wave W2 company resource URIs & views', () => {
     await act(async () => { cultBtn.click() })
     expect(openCultivation).toHaveBeenCalledOnce()
 
+    const motionBtn = [...host.querySelectorAll('button.wk-row-button')][0] as HTMLButtonElement
+    await act(async () => { motionBtn.click() })
+
+    // Invalid URI, loading/failed/partialWarning states for both MotionDossierTab & RoleProfileTab
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m2', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
+        useResource: () => ({ status: 'loading' as const, value: undefined, failure: undefined }),
+        openFinal: vi.fn(),
+        openCultivation: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionDossierTab>))
+    })
+    expect(host.textContent).toContain(zh['resource.motion.loading'])
+
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
+        useResource: () => ({ status: 'failed' as const, value: undefined, failure: { message: 'boom' } }),
+        openFinal: vi.fn(),
+        openCultivation: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionDossierTab>))
+    })
+    expect(host.textContent).toContain('boom')
+
+    const openCult2 = vi.fn()
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m4', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
+        useResource: () => ({
+          status: 'live' as const,
+          value: {
+            sessionId: 's-1' as SessionId,
+            slug: 'rejected-motion',
+            kickoff: '2026-11-28',
+            type: 'decision',
+            result: 'rejected',
+            summary: '',
+            finalPath: null,
+            finalPreview: null,
+            drafts: [],
+            presented: false,
+            ledgered: false,
+            participants: '',
+            wallClock: '',
+            partialWarning: 'truncated warning',
+          },
+          failure: undefined,
+        }),
+        openFinal: vi.fn(),
+        openCultivation: openCult2,
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionDossierTab>))
+    })
+    expect(host.textContent).toContain('truncated warning')
+    await act(async () => { (host.querySelector('[data-motion-cultivate]') as HTMLButtonElement).click() })
+    expect(openCult2).toHaveBeenCalledWith(undefined)
+
+    await act(async () => {
+      root.render(createElement(RoleProfileTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-r2', contentId: 'dsh-resource://company-role/invalid' } }),
+        useResource: () => ({ status: 'none' as const, value: undefined, failure: undefined }),
+        startRoleSession: vi.fn(),
+        openCultivation: vi.fn(),
+        openMotion: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof RoleProfileTab>))
+    })
+    expect(host.textContent).toContain(zh['resource.role.notFound'])
+
+    await act(async () => {
+      root.render(createElement(RoleProfileTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-r3', contentId: companyRoleAddress('ceo') } }),
+        useResource: () => ({ status: 'live' as const, value: { roleId: 'ceo' as const, recentMotions: [], partialWarning: 'ledger warn' }, failure: undefined }),
+        startRoleSession: vi.fn(),
+        openCultivation: vi.fn(),
+        openMotion: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof RoleProfileTab>))
+    })
+    expect(host.textContent).toContain('ledger warn')
+    expect(host.textContent).toContain(zh['resource.role.recentEmpty'])
+
     act(() => { root.unmount() })
     host.remove()
+  })
+
+  it('registerCompanyResources 协议流覆盖正常聚合、边界告警、非法地址与页签标题', async () => {
+    const providers = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
+    const tabDefs: Array<{ id: string; title: (addr: string) => string }> = []
+    const slotRegs: Array<{ name: string; key?: string; inject?: () => Record<string, unknown>; component: unknown }> = []
+    const openResource = vi.fn()
+    const openCultivation = vi.fn()
+
+    const fakeCtx = {
+      locale: { bind: () => makeT(zh) },
+      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
+        fn({
+          effect: (run: () => void) => { run() },
+          resources: {
+            register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
+              providers.set(def.protocol, def)
+              return () => {}
+            },
+          },
+          sidebarRightTabs: {
+            register: (def: { id: string; title: (addr: string) => string }) => {
+              tabDefs.push(def)
+              return () => {}
+            },
+          },
+          sidebarRight: { openResource },
+          slots: {
+            inject: (_slot: string, factory: () => unknown) => { factory() },
+            register: (opts: { name: string; key?: string; inject?: () => Record<string, unknown> }, component: unknown) => {
+              slotRegs.push({ ...opts, component })
+              return () => {}
+            },
+          },
+        })
+      },
+    }
+
+    const catalogJson = JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-11-28T00:00:00Z',
+      entries: [
+        {
+          slug: 'flagship-m1',
+          kickoff: '2026-11-28',
+          type: 'production',
+          result: 'completed',
+          summary: 'Done',
+          root: RUN_BUNDLE_PATHS.deliverables,
+          dir: 'flagship-m1',
+          path: `${RUN_BUNDLE_PATHS.deliverables}/flagship-m1/final.md`,
+          ledgered: true,
+          presented: true,
+        },
+        { bad: true },
+      ],
+    })
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      '| flagship-m1 | 2026-11-28 | production | CEO, CFO | 5m | ✅ | 通过 |',
+      '| broken-row-missing-cols |',
+    ].join('\n')
+
+    registerCompanyResources(fakeCtx as never, {
+      readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
+      readLedger: async () => ({ ok: true, eof: false, text: ledgerMd }),
+      readFilePreview: async () => '# Final',
+      listDrafts: async () => [{ name: 'a.md', path: 'drafts/a.md' }],
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation,
+      startRoleSession: vi.fn(),
+    })
+
+    const collect = async (protocol: string, addr: string, abort = false) => {
+      const ctrl = new AbortController()
+      if (abort) ctrl.abort()
+      const frames: unknown[] = []
+      for await (const f of providers.get(protocol)!.open(addr, { signal: ctrl.signal })) frames.push(f)
+      return frames
+    }
+
+    // Invalid URIs → ok: false
+    expect((await collect(COMPANY_MOTION_PROTOCOL, 'dsh-resource://company-motion/bad'))[0]).toMatchObject({ ok: false })
+    expect((await collect(COMPANY_ROLE_PROTOCOL, 'dsh-resource://company-role/nope'))[0]).toMatchObject({ ok: false })
+
+    // Aborted signal → yields nothing
+    expect(await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1'), true)).toEqual([])
+    expect(await collect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('cfo'), true)).toEqual([])
+
+    // Valid URIs → ok: true with partialWarning (skipped catalog entry + truncated ledger + bad row)
+    const mFrames = await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
+    expect(mFrames[0]).toMatchObject({ ok: true, value: { slug: 'flagship-m1', finalPreview: '# Final' } })
+    expect((mFrames[0] as { value: { partialWarning: string | null } }).value.partialWarning).toBeTruthy()
+
+    const rFrames = await collect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('cfo'))
+    expect(rFrames[0]).toMatchObject({ ok: true, value: { roleId: 'cfo' } })
+    expect((rFrames[0] as { value: { recentMotions: readonly unknown[] } }).value.recentMotions).toHaveLength(1)
+
+    // Tab titles & injected callbacks
+    expect(tabDefs[0]?.title(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))).toBe('flagship-m1')
+    expect(tabDefs[0]?.title('bad')).toBe(zh['resource.motion.title'])
+    expect(tabDefs[1]?.title(companyRoleAddress('ceo'))).toBe(zh['roles.ceo.label'])
+    expect(tabDefs[1]?.title('bad')).toBe(zh['resource.role.title'])
+
+    const roleBodyReg = slotRegs.find(r => r.name === 'sidebar.right.pane.tab' && (r.key?.includes('role') ?? false))
+    const roleInjected = roleBodyReg?.inject?.() as { openMotion: (s: SessionId, slug: string) => void; openCultivation: () => void }
+    roleInjected.openMotion('s-1' as SessionId, 'flagship-m1')
+    roleInjected.openCultivation()
+    expect(openResource).toHaveBeenCalledWith(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
+    expect(openCultivation).toHaveBeenCalledOnce()
+
+    // Render title components
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const titleRegs = slotRegs.filter(r => r.name === 'sidebar.right.pane.tab.title')
+    for (const reg of titleRegs) {
+      const Comp = reg.component as (p: Record<string, unknown>) => React.ReactNode
+      await act(async () => {
+        root.render(createElement(Comp, {
+          useTabInfo: () => ({ tab: { id: 't', contentId: reg.key?.includes('role') ? companyRoleAddress('ceo') : companyMotionAddress('s-1' as SessionId, 'm1') } }),
+          t: makeT(zh),
+        }))
+      })
+      await act(async () => {
+        root.render(createElement(Comp, {
+          useTabInfo: () => ({ tab: { id: 't', contentId: 'bad' } }),
+          t: makeT(zh),
+        }))
+      })
+    }
+    act(() => { root.unmount() })
+    host.remove()
+
+    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/%E0%A4%A/slug')).toBeNull()
+
+    // makeMotionResourceReaders handles eof true/false, read failure, and file/dir draft filtering
+    const sig = new AbortController().signal
+    const readers = makeMotionResourceReaders({
+      read: async (_sid, path) => {
+        if (path === 'full.md') return { ok: true, value: { text: '# Full', eof: true } }
+        if (path === 'trunc.md') return { ok: true, value: { text: '# Part', eof: false } }
+        return { ok: false }
+      },
+      list: async (_sid, dir) => {
+        if (dir === 'ok') return { ok: true, value: { entries: [{ kind: 'file', name: 'mrd.md' }, { type: 'file', name: 'notes.txt' }, { kind: 'dir', name: 'sub' }] } }
+        return { ok: false }
+      },
+    }, id => id)
+    expect(await readers.readFilePreview('s-1' as SessionId, 'full.md', sig)).toBe('# Full')
+    expect(await readers.readFilePreview('s-1' as SessionId, 'trunc.md', sig)).toBe('# Part\n\n…')
+    expect(await readers.readFilePreview('s-1' as SessionId, 'missing.md', sig)).toBeNull()
+    expect(await readers.listDrafts('s-1' as SessionId, 'ok', sig)).toEqual([{ name: 'mrd.md', path: 'ok/mrd.md' }])
+    expect(await readers.listDrafts('s-1' as SessionId, 'bad', sig)).toEqual([])
   })
 })

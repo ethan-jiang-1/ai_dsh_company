@@ -22,7 +22,7 @@ import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { LedgerSummary } from './LedgerTab.tsx'
 import { companyMarkdownLabels } from '../ux/company-resources.tsx'
-import { useWorkspaceText } from '../data/workspace-text.ts'
+import { useCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { joinList, listSeparator } from '../ui/list-separator.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
@@ -347,7 +347,8 @@ export function catalogProblemOf(
 }
 
 export function DeliverablesTab(props: DeliverablesTabProps) {
-  const { state, reload } = useWorkspaceText(props.readCatalog, props.sessionId)
+  const pulse = useCompanySessionPulse(props.useProjection)
+  const { state, reload } = useWorkspaceText(props.readCatalog, props.sessionId, { invalidationKey: pulse?.presentedCount })
   const catalog = state.status === 'ready' ? parseCatalog(state.text) : null
   // 顺序很重要（BUG-298）：截断导致的 parse 失败必须报「超出读取上限」，不能报「形状不符」。
   const problem = catalogProblemOf(state, catalog)

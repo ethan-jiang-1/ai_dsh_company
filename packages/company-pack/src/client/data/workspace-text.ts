@@ -19,16 +19,49 @@ export type WorkspaceTextState =
   /** `truncated = !eof`：面板必须自己决定「说只读了前 N 行」还是「当作完整」，不许默认完整。 */
   | { readonly status: 'ready'; readonly text: string; readonly truncated: boolean }
 
+export interface CompanySessionPulseSnapshot {
+  readonly revision?: number
+  readonly pendingSignoffs?: number
+  readonly activeDelegations?: number
+  readonly presentedCount?: number
+  readonly lastTurnEnd?: string
+}
+
+/** 从 `SessionSummary.projectionValues` 或单投影值中安全提取 `companySessionPulse` 只读视图。 */
+export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const record = value as Record<string, unknown>
+  if ('companySessionPulse' in record) {
+    const nested = record.companySessionPulse
+    return nested !== null && typeof nested === 'object' ? nested as CompanySessionPulseSnapshot : undefined
+  }
+  return typeof record.revision === 'number' || typeof record.presentedCount === 'number'
+    ? record as CompanySessionPulseSnapshot
+    : undefined
+}
+
+/** 通过槽位的 `useProjection` hook 订阅本会话 Host `companySessionPulse` 投影（缺席时返回 undefined）。 */
+export function useCompanySessionPulse(useProjection: unknown): CompanySessionPulseSnapshot | undefined {
+  const fn = typeof useProjection === 'function' ? useProjection as (key: string) => unknown : undefined
+  return fn === undefined ? undefined : readCompanyPulse(fn('companySessionPulse'))
+}
+
 export interface WorkspaceTextOptions {
-  /** 给定则周期重读（毫秒）；缺省 = 只在挂载与 reload 时读。 */
+  /** 给定则仅在页面可见时低频保鲜重读（毫秒）；缺省 = 只在挂载、失效键变化与 reload 时读。 */
   readonly refreshMs?: number
+  /** Host 投影修订号或事件失效键：变化时立刻触发重读，不等定时保鲜（W4）。 */
+  readonly invalidationKey?: string | number | undefined
+}
+
+function isDocumentVisible(): boolean {
+  return typeof document === 'undefined' || document.visibilityState === 'visible'
 }
 
 /**
  * 读一段工作区文本并维持状态机。
  * @param load - 读取闭包（失败 null）。
  * @param sessionId - 面板所在会话（闭包内部经 Lead 寻址）。
- * @param options - 可选周期刷新。
+ * @param options - 可选可见态保鲜与投影失效键。
  * @returns 当前状态与手动重读入口（调用方自己决定空/错文案）。
  */
 export function useWorkspaceText(
@@ -39,7 +72,7 @@ export function useWorkspaceText(
   const [state, setState] = useState<WorkspaceTextState>({ status: 'loading' })
   const [syncedSessionId, setSyncedSessionId] = useState<SessionId>(sessionId)
   const [tick, setTick] = useState(0)
-  const { refreshMs } = options
+  const { refreshMs, invalidationKey } = options
   if (syncedSessionId !== sessionId) {
     // BUG-394：会话/工作区切换立刻清回 loading，防止新盘加载窗口内残留展示上一盘正文。
     setSyncedSessionId(sessionId)
@@ -60,9 +93,27 @@ export function useWorkspaceText(
       }
     }
     void run()
-    const timer = refreshMs === undefined ? undefined : setInterval(() => { void run() }, refreshMs)
-    return () => { controller.abort(); if (timer !== undefined) clearInterval(timer) }
-  }, [load, sessionId, refreshMs, tick])
+    const timer = refreshMs === undefined
+      ? undefined
+      : setInterval(() => {
+          if (isDocumentVisible()) void run()
+        }, refreshMs)
+    const onVisibilityChange = refreshMs === undefined
+      ? undefined
+      : (): void => {
+          if (isDocumentVisible() && !controller.signal.aborted) void run()
+        }
+    if (onVisibilityChange !== undefined && typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange)
+    }
+    return () => {
+      controller.abort()
+      if (timer !== undefined) clearInterval(timer)
+      if (onVisibilityChange !== undefined && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
+    }
+  }, [load, sessionId, refreshMs, invalidationKey, tick])
   const reload = useCallback(() => { setTick(value => value + 1) }, [])
   return { state: syncedSessionId !== sessionId ? { status: 'loading' } : state, reload }
 }

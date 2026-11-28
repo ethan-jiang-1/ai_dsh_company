@@ -47,6 +47,7 @@ import { registerTeamSeatGuard } from './host/delegation/team-seat-guard.ts'
 import { registerSubagentRetry } from './host/delegation/subagent-retry.ts'
 import { SUBAGENT_RETRY_SURFACE } from './lib/delegation/retry-policy.ts'
 import { registerDelegationTerminal } from './host/delegation/delegation-terminal.ts'
+import { registerCompanySessionPulse } from './host/delegation/company-session-pulse.ts'
 import { migrateLegacyMethodLayers } from './host/cultivation/cultivation-storage.ts'
 import {
   createPresentedLedgerStore,
@@ -169,6 +170,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   // 模型 retrySurface() 同源，parity spec 钉着）；这里不再写第二份 preset 列表（BUG-045/049）。
   registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE })
   registerDelegationTerminal(ctx)
+  registerCompanySessionPulse(ctx)
   registerClientDiagnostics(ctx, runtime.dshHome, {
     language,
     presetHealth,

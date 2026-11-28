@@ -107,6 +107,31 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     expect(quietHtml).toContain('data-tool="wait_agent"')
     expect(quietHtml).toContain('data-team-tier="quiet"')
   })
+
+  it('W1：静默轻行与聚焦卡覆盖全工具模型、错误态与可展开提示', () => {
+    expect(teamCardModel('interrupt_agent', running('interrupt_agent', JSON.stringify({ name: 'coo' }))).title).toContain('coo')
+    expect(teamCardModel('interrupt_agent', running('interrupt_agent', '{}')).title).toBeTruthy()
+    expect(teamCardModel('team_task_get', running('team_task_get', JSON.stringify({ task_id: 't1' }))).title).toContain('t1')
+    expect(teamCardModel('team_task_update', running('team_task_update', JSON.stringify({ task_id: 't2' }))).title).toContain('t2')
+    expect(teamCardModel('unknown_tool', running('unknown_tool', '{}')).title).toBe('unknown_tool')
+
+    const errorBlock = { ...settled('wait_agent', '{}', 'timed out'), isError: true } as unknown as Block
+    const quietErrHtml = renderToStaticMarkup(createElement(TeamToolCard, {
+      toolName: 'wait_agent',
+      block: errorBlock,
+      inspect: () => {},
+    } as Parameters<typeof TeamToolCard>[0]))
+    expect(quietErrHtml).toContain('data-state="error"')
+
+    const longDesc = '这是一段超过六十个字符的详细委派任务描述，确保默认处于可展开状态并验证静默与聚焦卡完整状态渲染。'
+    const focusHtml = renderToStaticMarkup(createElement(TeamToolCard, {
+      toolName: 'spawn_teammate',
+      block: settled('spawn_teammate', JSON.stringify({ name: 'vp-eng', description: longDesc }), 'spawned ok'),
+      inspect: () => {},
+    } as Parameters<typeof TeamToolCard>[0]))
+    expect(focusHtml).toContain('data-state="ok"')
+    expect(focusHtml).toContain('展开')
+  })
 })
 
 describe('TEAM_TOOL_KEYS 与 vendor 工具注册名同源（防漂移）', () => {

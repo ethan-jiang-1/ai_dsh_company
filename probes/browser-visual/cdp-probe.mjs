@@ -6,7 +6,7 @@
 //   ③升 pin / 收割后 UI 回归。成本：默认档零模型（真实渲染断言面）；`--ask` 加一次真实模型调用。
 // 前置：GUI URL（demo.md §前置：source run/env.sh → pnpm dsh web -- --port 0 --no-open → 横幅 URL）；
 //   Chrome 二进制：DSH_PROBE_CHROME 环境变量或系统 Chrome（run/env.sh 已指 Chrome for Testing）。
-// 用法：node probes/browser-visual/cdp-probe.mjs '<gui-url>' [--ask '问题'] [--keep-browser] [--evidence] [--texts] [--watch-tab <页签标题> --watch-expect <文本>] [--json-out <path>] [--steps <file>] [--body-out <path>] [--html-out <path>]
+// 用法：node probes/browser-visual/cdp-probe.mjs '<gui-url>' [--ask '问题'] [--keep-browser] [--evidence] [--texts] [--audit-layout] [--evidence-shots <dir>] [--watch-tab <页签标题> --watch-expect <文本>] [--json-out <path>] [--steps <file>] [--body-out <path>] [--html-out <path>]
 //       node probes/browser-visual/cdp-probe.mjs --attach <devtools-port> [--attach-url <substring>] [--evidence]
 //   --attach：附着到用户已开的 Chrome（需 --remote-debugging-port=9222），只做当前页只读快照
 //   （不导航、不关模态、不点页签、不 --ask/--steps）；抓 composer/品牌/错误环/body/截图。
@@ -47,11 +47,18 @@ const watchTabIndex = args.indexOf('--watch-tab');
 const watchTab = watchTabIndex === -1 ? undefined : args[watchTabIndex + 1];
 const watchExpectIndex = args.indexOf('--watch-expect');
 const watchExpect = watchExpectIndex === -1 ? undefined : args[watchExpectIndex + 1];
+const evidenceShotsIndex = args.indexOf('--evidence-shots');
+const evidenceShotsDir = evidenceShotsIndex === -1 ? undefined : args[evidenceShotsIndex + 1];
+if (evidenceShotsIndex !== -1 && (evidenceShotsDir === undefined || evidenceShotsDir.startsWith('--'))) {
+  console.error('cdp-probe: --evidence-shots 需要一个目录路径');
+  process.exit(2);
+}
 const positional = args.filter((a, i) => !a.startsWith('--')
   && !(attachIndex !== -1 && i === attachIndex + 1)
   && !(attachUrlIndex !== -1 && i === attachUrlIndex + 1)
   && !(watchTabIndex !== -1 && i === watchTabIndex + 1)
-  && !(watchExpectIndex !== -1 && i === watchExpectIndex + 1));
+  && !(watchExpectIndex !== -1 && i === watchExpectIndex + 1)
+  && !(evidenceShotsIndex !== -1 && i === evidenceShotsIndex + 1));
 const guiUrl = positional[0];
 if (attachPort !== undefined && (!Number.isSafeInteger(attachPort) || attachPort < 1 || attachPort > 65535)) {
   console.error('cdp-probe: --attach 需要一个 1..65535 的 DevTools 端口');
@@ -62,6 +69,7 @@ const askIndex = args.indexOf('--ask');
 const ask = askIndex >= 0 ? (args[askIndex + 1] ?? '用一句话自报角色与职责。') : undefined;
 const keepBrowser = flag('--keep-browser');
 const saveEvidence = flag('--evidence');   // 成功也落 verdict/截图（R3-23；默认只在失败时落）
+const auditLayout = flag('--audit-layout') || evidenceShotsDir !== undefined;
 // --texts：逐页签捕获归一化可见文本（UI 金样用）；--json-out <path>：verdict 落指定文件（跨进程消费）。
 const captureTexts = flag('--texts');
 const jsonOutIndex = args.indexOf('--json-out');
@@ -120,6 +128,8 @@ const verdict = {
   bodyTextLength: 0,
   htmlOut: null,
   watch: null,
+  layoutAudit: null,
+  evidenceShots: [],
 };
 
 // 页签清单 = 注册源解析（单一事实）；解析为空直接 fail-loud，不静默退化成少一个也绿。
@@ -531,6 +541,153 @@ try {
       verdict.bodyOutError = String(error?.message ?? error);
     }
   }
+  // --audit-layout / --evidence-shots（W4）：多视口（1440×900 / 1280×800 / 960×720）× 双主题（light / dark）
+  // 几何防线（零横向溢出 / Hero 与底栏不裁断不竖折 / 聊天流可视高度占比 >= 65% / HQ 960px 6 高管 + 3 样板动议）。
+  if (attachPort === undefined && auditLayout && typeof handle.setViewport === 'function') {
+    const viewports = [
+      { label: '1440x900', width: 1440, height: 900 },
+      { label: '1280x800', width: 1280, height: 800 },
+      { label: '960x720', width: 960, height: 720 },
+    ];
+    const themes = ['light', 'dark'];
+    const layoutChecks = [];
+    const layoutFailures = [];
+    const applyTheme = async (theme) => {
+      await evaluate(`(() => {
+        document.body.toggleAttribute('data-ds-dark-theme', ${JSON.stringify(theme === 'dark')});
+        document.documentElement.style.colorScheme = ${JSON.stringify(theme)};
+        document.documentElement.setAttribute('data-dsh-theme-source', ${JSON.stringify(theme)});
+      })()`);
+      await sleep(120);
+    };
+    const setRightSidebar = async (wantOpen) => {
+      await evaluate(`(() => {
+        const openBtn = [...document.querySelectorAll('button')].find(b => /Open right sidebar|打开右侧边栏|展开右侧边栏/.test(b.getAttribute('aria-label') ?? ''));
+        const closeBtn = [...document.querySelectorAll('button')].find(b => /Close right sidebar|Collapse right sidebar|关闭右侧边栏|收起右侧边栏/.test(b.getAttribute('aria-label') ?? ''));
+        if (${JSON.stringify(wantOpen)} && openBtn !== undefined) openBtn.click();
+        if (${JSON.stringify(!wantOpen)} && closeBtn !== undefined) closeBtn.click();
+      })()`);
+      await sleep(220);
+    };
+    const openHq = async () => {
+      const clicked = await evaluate(`(() => {
+        const direct = document.querySelector('button[aria-label="梦之队总部"], button[aria-label="Dream Team HQ"]');
+        const btn = direct ?? [...document.querySelectorAll('button')].find(b => /梦之队总部|Dream Team HQ/.test((b.textContent ?? '') + ' ' + (b.getAttribute('aria-label') ?? '')));
+        if (btn === undefined || btn === null) return false;
+        btn.click();
+        return true;
+      })()`) === true;
+      if (clicked) await waitForCondition(`document.querySelector('[data-hq-container="960"]') !== null`, 2000, 80);
+      return clicked;
+    };
+    const closeHq = async () => {
+      await evaluate(`(() => {
+        const root = document.querySelector('[data-company-hq], .wk-hq') ?? document;
+        const back = [...root.querySelectorAll('button')].find(b => /返回对话|Back to chat/i.test(b.textContent ?? ''));
+        if (back !== undefined) back.click();
+      })()`);
+      await waitForCondition(`document.querySelector('[data-hq-container="960"]') === null && document.querySelector('[data-composer-input]') !== null`, 2000, 80);
+    };
+    const measureShell = () => evaluate(`(() => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+      const heroMenu = document.querySelector('.wk-hero-menu, .wk-ux-hero-options, [data-company-hero-options]');
+      const heroRect = heroMenu ? heroMenu.getBoundingClientRect() : null;
+      const heroClipped = heroRect !== null && (heroRect.right > vw + 1 || heroRect.left < -1 || heroRect.width <= 0);
+      const pill = document.querySelector('.wk-composer-pill');
+      const pillRect = pill ? pill.getBoundingClientRect() : null;
+      const pillWrapped = pill !== null && pillRect !== null && (pillRect.height > 36 || /色：\\n|角色\\n/.test(pill.innerText ?? ''));
+      const seat = document.querySelector('[data-conversation-region="composer"]') ?? document.querySelector('[data-composer-seat]');
+      const scroller = seat?.parentElement ?? null;
+      const scrollerHeight = scroller ? scroller.clientHeight : 0;
+      const composerInput = document.querySelector('[data-composer-input]');
+      const inputHeight = composerInput ? Math.min(composerInput.getBoundingClientRect().height + 84, 180) : 120;
+      const isHero = heroMenu !== null || document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') !== null;
+      const activeChromeHeight = isHero ? inputHeight : (seat ? seat.offsetHeight : inputHeight);
+      const chatHeightRatio = vh > 0 && scrollerHeight > 0 ? Number(((scrollerHeight - activeChromeHeight) / vh).toFixed(3)) : 0;
+      const scrollerRatio = vh > 0 && scrollerHeight > 0 ? Number((scrollerHeight / vh).toFixed(3)) : 0;
+      return { vw, vh, docOverflow, heroClipped, pillWrapped, scrollerRatio, chatHeightRatio, isHero };
+    })()`);
+    const measureHq = () => evaluate(`(() => {
+      const vw = window.innerWidth;
+      const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+      const container = document.querySelector('[data-hq-container="960"]');
+      const rect = container ? container.getBoundingClientRect() : null;
+      const execCount = document.querySelectorAll('[data-hq-exec-card]').length;
+      const starterCount = document.querySelectorAll('[data-hq-starter-card]').length;
+      const containerWidth = rect ? Math.round(rect.width) : 0;
+      return { vw, docOverflow, hqPresent: container !== null, containerWidth, execCount, starterCount };
+    })()`);
+
+    let shotDir;
+    if (evidenceShotsDir !== undefined) {
+      shotDir = resolve(evidenceShotsDir);
+      mkdirSync(shotDir, { recursive: true });
+    }
+
+    // 1) Capture Hero + War Room golden shots at 1440x900 light
+    if (shotDir !== undefined) {
+      await handle.setViewport(1440, 900);
+      await applyTheme('light');
+      await setRightSidebar(false);
+      await sleep(200);
+      const heroShot = join(shotDir, '01-hero-light-1440.png');
+      if (await handle.screenshot(heroShot)) verdict.evidenceShots.push(heroShot);
+
+      await setRightSidebar(true);
+      await openCompanyTab(tabs[0].title, { direct: true });
+      await sleep(250);
+      const warroomShot = join(shotDir, '02-chat-warroom-1440.png');
+      if (await handle.screenshot(warroomShot)) verdict.evidenceShots.push(warroomShot);
+    }
+
+    // 2) Multi-viewport × dual-theme geometric assertions on Hero/Chat + HQ
+    await setRightSidebar(false);
+    for (const vp of viewports) {
+      await handle.setViewport(vp.width, vp.height);
+      for (const theme of themes) {
+        await applyTheme(theme);
+        const shell = await measureShell();
+        const shellEntry = { surface: 'shell', viewport: vp.label, theme, ...shell };
+        layoutChecks.push(shellEntry);
+        if (shell?.docOverflow === true) layoutFailures.push(`shell ${vp.label} ${theme}: docOverflow`);
+        if (shell?.heroClipped === true) layoutFailures.push(`shell ${vp.label} ${theme}: heroClipped`);
+        if (shell?.pillWrapped === true) layoutFailures.push(`shell ${vp.label} ${theme}: pillWrapped`);
+        if (vp.width >= 1280 && (shell?.chatHeightRatio ?? 0) < 0.65) {
+          layoutFailures.push(`shell ${vp.label} ${theme}: chatHeightRatio=${String(shell?.chatHeightRatio)} < 0.65`);
+        }
+
+        const openedHq = await openHq();
+        const hq = await measureHq();
+        const hqEntry = { surface: 'hq', viewport: vp.label, theme, openedHq, ...hq };
+        layoutChecks.push(hqEntry);
+        if (!openedHq || hq?.hqPresent !== true) layoutFailures.push(`hq ${vp.label} ${theme}: missing [data-hq-container="960"]`);
+        if (hq?.docOverflow === true) layoutFailures.push(`hq ${vp.label} ${theme}: docOverflow`);
+        if ((hq?.containerWidth ?? 0) > 964) layoutFailures.push(`hq ${vp.label} ${theme}: containerWidth=${String(hq?.containerWidth)} > 964`);
+        if (hq?.execCount !== 6) layoutFailures.push(`hq ${vp.label} ${theme}: execCount=${String(hq?.execCount)} !== 6`);
+        if (hq?.starterCount !== 3) layoutFailures.push(`hq ${vp.label} ${theme}: starterCount=${String(hq?.starterCount)} !== 3`);
+
+        if (shotDir !== undefined && vp.label === '1440x900' && theme === 'light') {
+          const hqShot = join(shotDir, '03-hq-executives-1440.png');
+          if (await handle.screenshot(hqShot)) verdict.evidenceShots.push(hqShot);
+        }
+        if (shotDir !== undefined && vp.label === '960x720' && theme === 'dark') {
+          const hqDarkShot = join(shotDir, '04-hq-dark-960.png');
+          if (await handle.screenshot(hqDarkShot)) verdict.evidenceShots.push(hqDarkShot);
+        }
+
+        await closeHq();
+      }
+    }
+    await applyTheme('light');
+    await handle.setViewport(1600, 1000);
+    verdict.layoutAudit = {
+      passed: layoutFailures.length === 0,
+      checks: layoutChecks,
+      failures: layoutFailures,
+    };
+  }
   // 浏览器侧错误环（client/error-ring.ts 安装）：页面内的 error/unhandledrejection/console.error。
   // 这是 agent 能看到的「用户当时到底撞了什么」——此前这类事实只活在用户自己的 DevTools 里。
   const ring = await evaluate(`JSON.stringify({
@@ -553,6 +710,7 @@ try {
     || verdict.clientErrors.length > 0
     || verdict.errorRingInstalled !== true
     || verdict.stepFailures.length > 0
+    || (verdict.layoutAudit !== null && verdict.layoutAudit.passed !== true)
     || (verdict.watch !== null && watchExpect !== undefined && verdict.watch.expectFound !== true)
     || (ask !== undefined && (verdict.askError !== undefined || verdict.askTranscriptGrew !== true));
   if (bad) await writeEvidence('assertion');
@@ -577,6 +735,7 @@ if (verdict.consoleProblems.some(p => p.startsWith('console.error')) || verdict.
 if (verdict.clientErrors.length > 0) exitCode = 1;
 if (verdict.errorRingInstalled !== true) exitCode = 1;
 if (verdict.stepFailures.length > 0) exitCode = 1;
+if (verdict.layoutAudit !== null && verdict.layoutAudit.passed !== true) exitCode = 1;
 if (verdict.watch !== null && watchExpect !== undefined && verdict.watch.expectFound !== true) exitCode = 1;
 if (ask !== undefined && (verdict.askError !== undefined || verdict.askTranscriptGrew !== true)) exitCode = 1;
 process.exit(exitCode);

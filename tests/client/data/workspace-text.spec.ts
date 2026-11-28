@@ -20,8 +20,21 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function Probe({ load, refreshMs, sessionId = 'session-lead' }: { readonly load: WorkspaceTextLoader; readonly refreshMs?: number; readonly sessionId?: string }) {
-  const { state, reload } = useWorkspaceText(load, sessionId as never, refreshMs === undefined ? {} : { refreshMs })
+function Probe({
+  load,
+  refreshMs,
+  invalidationKey,
+  sessionId = 'session-lead',
+}: {
+  readonly load: WorkspaceTextLoader
+  readonly refreshMs?: number
+  readonly invalidationKey?: string | number
+  readonly sessionId?: string
+}) {
+  const { state, reload } = useWorkspaceText(load, sessionId as never, {
+    ...(refreshMs === undefined ? {} : { refreshMs }),
+    ...(invalidationKey === undefined ? {} : { invalidationKey }),
+  })
   return createElement('div', null,
     createElement('span', { 'data-status': state.status }, state.status),
     createElement('span', { 'data-text': '' }, state.status === 'ready' ? state.text : ''),
@@ -109,5 +122,42 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
     await act(async () => { resolveB({ ok: true, eof: true, text: 'WORKSPACE_B_TEXT' }) })
     expect(status(host)).toBe('ready')
     expect(host.textContent).toContain('WORKSPACE_B_TEXT')
+  })
+
+  it('invalidationKey 变化时立即重读，且隐藏页签跳过后台定时轮询、恢复可见后立即补读（W4）', async () => {
+    vi.useFakeTimers()
+    const origVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    let visibility: DocumentVisibilityState = 'hidden'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+    try {
+      let version = 1
+      const load = vi.fn(async () => ({ ok: true as const, eof: true, text: `V${String(version)}` }))
+      const host = document.createElement('div')
+      document.body.append(host)
+      mounted = createRoot(host)
+      await act(async () => { mounted?.render(createElement(Probe, { load, refreshMs: 10_000, invalidationKey: 0 })) })
+      expect(load).toHaveBeenCalledTimes(1)
+
+      // Hidden tab: periodic refresh must NOT fire blind background RPCs
+      await act(async () => { vi.advanceTimersByTime(35_000) })
+      expect(load).toHaveBeenCalledTimes(1)
+
+      // Host projection revision changes → immediate reactive reload
+      version = 2
+      await act(async () => { mounted?.render(createElement(Probe, { load, refreshMs: 10_000, invalidationKey: 1 })) })
+      expect(load).toHaveBeenCalledTimes(2)
+      expect(host.textContent).toContain('V2')
+
+      // Tab returns to visible → immediate catch-up reload
+      version = 3
+      visibility = 'visible'
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(load).toHaveBeenCalledTimes(3)
+      expect(host.textContent).toContain('V3')
+    } finally {
+      if (origVisibility !== undefined) Object.defineProperty(document, 'visibilityState', origVisibility)
+      else delete (document as unknown as { visibilityState?: unknown }).visibilityState
+      vi.useRealTimers()
+    }
   })
 })

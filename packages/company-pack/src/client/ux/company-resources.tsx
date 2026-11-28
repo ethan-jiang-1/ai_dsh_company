@@ -385,6 +385,46 @@ export interface CompanyResourcesDeps {
   readonly startRoleSession: (roleId: RoleId) => void
 }
 
+export interface MotionResourceWorkspaceFiles {
+  readonly read: (
+    sessionId: SessionId,
+    path: string,
+    options: { readonly limit: number },
+    signal: AbortSignal,
+  ) => Promise<{ readonly ok: true; readonly value: { readonly text: string; readonly eof?: boolean } } | { readonly ok: false }>
+  readonly list: (
+    sessionId: SessionId,
+    dir: string,
+    signal: AbortSignal,
+  ) => Promise<{ readonly ok: true; readonly value: { readonly entries: readonly { readonly kind?: string; readonly type?: string; readonly name: string }[] } } | { readonly ok: false }>
+}
+
+/** 构造动议卷宗的终稿预览与草稿列举读取器（显式消费 `eof`，不静默截断）。 */
+export function makeMotionResourceReaders(
+  workspaceFiles: MotionResourceWorkspaceFiles,
+  leadOf: (sessionId: SessionId) => SessionId,
+): Pick<CompanyResourcesDeps, 'readFilePreview' | 'listDrafts'> {
+  return {
+    readFilePreview: async (sessionId, path, signal) => {
+      const res = await workspaceFiles.read(leadOf(sessionId), path, { limit: 80 }, signal)
+      if (!res.ok || typeof res.value?.text !== 'string') return null
+      return res.value.eof === false ? `${res.value.text}\n\n…` : res.value.text
+    },
+    listDrafts: async (sessionId, dirPath, signal) => {
+      const res = await workspaceFiles.list(leadOf(sessionId), dirPath, signal)
+      if (!res.ok || !Array.isArray(res.value?.entries)) return []
+      const drafts: CompanyMotionDraftEntry[] = []
+      for (const item of res.value.entries) {
+        const isFile = item.kind === 'file' || item.type === 'file'
+        if (isFile && typeof item.name === 'string' && item.name.endsWith('.md')) {
+          drafts.push({ name: item.name, path: `${dirPath}/${item.name}` })
+        }
+      }
+      return drafts
+    },
+  }
+}
+
 /** 注册 `company-motion://` 与 `company-role://` 自定义协议及其按需右栏资源页签。 */
 export function registerCompanyResources(ctx: ClientContext, deps: CompanyResourcesDeps): void {
   const t = ctx.locale.bind(COMPANY_NS)

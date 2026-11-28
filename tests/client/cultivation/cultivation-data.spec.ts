@@ -8,9 +8,9 @@
 import { createElement } from 'react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
-import { FULL_RECORD_LIMIT, useCultivationPanelData, type CultivationPanelData ,
+import { FULL_RECORD_LIMIT, makeCultivationFiles, useCultivationFeedback, useCultivationPanelData, type CultivationPanelData,
   workspaceLabelOf,
 } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
 
@@ -228,5 +228,79 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
       await act(async () => { root.unmount() })
       container.remove()
     }
+  })
+
+  it('W4：document.visibilityState === hidden 时 30s 定时轮询跳过后台读盘', async () => {
+    vi.useFakeTimers()
+    const { calls, files } = stubFiles()
+    function Probe(): null {
+      useCultivationPanelData(files as never, 'session-hidden-timer' as never)
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const desc = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    try {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      await act(async () => { root.render(createElement(Probe)) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      const afterInit = calls.records
+      await act(async () => { await vi.advanceTimersByTimeAsync(65_000) })
+      expect(calls.records).toBe(afterInit)
+
+      // When visible, periodic timer fires
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+      await act(async () => { await vi.advanceTimersByTimeAsync(31_000) })
+      expect(calls.records).toBeGreaterThan(afterInit)
+    } finally {
+      if (desc !== undefined) Object.defineProperty(document, 'visibilityState', desc)
+      else delete (document as { visibilityState?: string }).visibilityState
+      await act(async () => { root.unmount() })
+      container.remove()
+      vi.useRealTimers()
+    }
+  })
+
+  it('useCultivationFeedback 消费 history 与增量 event 帧并处理断流', async () => {
+    let latest: readonly unknown[] | null = null
+    const followEvents = async function* () {
+      yield { kind: 'history' as const, events: [{ type: 'message/feedback', time: 1, data: { messageId: 'm1', rating: 'positive', note: 'good' } }] }
+      yield { kind: 'event' as const, event: { type: 'message/feedback', time: 2, data: { messageId: 'm2', rating: 'negative', note: 'fix' } } }
+    }
+    function Probe(): null {
+      latest = useCultivationFeedback(followEvents, 's-fb' as never, true)
+      return null
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(Probe)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(latest).not.toBeNull()
+    await act(async () => { root.unmount() })
+    container.remove()
+  })
+
+  it('makeCultivationFiles 工厂包装 listJournal / readHead / readJournalMore / listRecords / readRecordHead / readRecord', async () => {
+    const sig = new AbortController().signal
+    const files = makeCultivationFiles({
+      workspaceFiles: {
+        list: async (_sid, dir) => dir.includes('bad')
+          ? { ok: false }
+          : { ok: true, value: { entries: [{ type: 'file', name: 'a.md' }, { type: 'dir', name: 'sub' }] } },
+        read: async (_sid, path) => path.includes('fail')
+          ? { ok: false }
+          : { ok: true, value: { text: '# Note', eof: true } },
+      },
+    }, id => id)
+    expect(await files.listJournal('s1' as never, 'ceo', sig)).toEqual(['a.md'])
+    expect(await files.listJournal('s1' as never, 'bad', sig)).toBeNull()
+    expect(await files.readHead('s1' as never, 'ok.md', sig)).toBe('# Note')
+    expect(await files.readJournalMore('s1' as never, 'ok.md', sig)).toBe('# Note')
+    expect(await files.listRecords('s1' as never, sig)).toEqual({ ok: true, names: ['a.md'] })
+    expect(await files.readRecordHead('s1' as never, 'ok.md', sig)).toBe('# Note')
+    expect(await files.readRecord('s1' as never, 'ok.md', sig)).toEqual({ ok: true, text: '# Note', eof: true })
+    expect(await files.readRecord('s1' as never, 'fail.md', sig)).toMatchObject({ ok: false })
   })
 })

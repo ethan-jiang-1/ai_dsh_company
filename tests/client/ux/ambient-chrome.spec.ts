@@ -185,6 +185,12 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     expect(setDraft).toHaveBeenCalledWith(en['hero.template.prdPrompt'])
     expect(notifyDraft).toHaveBeenCalledWith(en['hero.template.prd'])
 
+    // Open and close both Menus via Escape to cover Menu onClose handlers
+    act(() => { (container.querySelector('[data-company-hero-menu]') as HTMLButtonElement).click() })
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    act(() => { (container.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+
     // Ordinary non-company session & blank session hide MotionCommandDock; 0-pending hides HeaderAttentionUtility
     done()
     const useSessionsOther = <S,>(sel: (v: { projectionsBySession: Record<string, undefined>; byId?: Record<string, { blank?: boolean }> }) => S) =>
@@ -205,6 +211,9 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     expect(container.querySelector('[data-company-header-attention]')).toBeNull()
     expect(container.querySelector('[data-company-motion-dock]')).toBeNull()
     expect(container.querySelector('[data-company-composer-dock]')?.textContent).toBe(en['roles.ceo.short'])
+    const idleComposerPill = container.querySelector('[data-company-composer-dock] button, [data-company-composer-dock] [role="button"]') as HTMLElement | null
+    act(() => { idleComposerPill?.click() })
+    expect(openTab).toHaveBeenCalledWith('company-board')
 
     // BUG-393 + BUG-400：内嵌培养工坊会话隐藏顶层 HeroMotionOptions、MotionCommandDock 与 ComposerStatusPill
     const releaseWorkshop = registerEmbeddedWorkshopSession('s-workshop' as never)
@@ -348,5 +357,30 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       release?.()
     })
     expect(container.querySelector('[data-company-composer-dock]')).not.toBeNull()
+
+    // Fallback branches when useSessions / sessionId omitted on HeroMotionOptions / MotionCommandDock
+    const { container: fallbackBox } = mountDom(createElement(
+      Fragment,
+      null,
+      createElement(HeroMotionOptions, {
+        sessionId: undefined,
+        inputActions: { setDraft: vi.fn() },
+        notifyDraft: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof HeroMotionOptions>),
+      createElement(MotionCommandDock, {
+        sessionId: 'plain-sess-2',
+        session: { id: 'plain-sess-2' },
+        input: {},
+        useSessions: useSessionsOther,
+        inputActions: { setDraft: vi.fn() },
+        useAttentionItems: useHookFrom(mergedObs),
+        openTab: vi.fn(),
+        onDraftCommand: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionCommandDock>),
+    ))
+    expect(fallbackBox.querySelector('[data-company-hero-options]')).toBeNull()
+    expect(fallbackBox.querySelector('[data-company-motion-dock]')).toBeNull()
   })
 })

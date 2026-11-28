@@ -153,6 +153,30 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     await act(async () => { openBtn.click() })
     expect(openFinal).toHaveBeenCalledWith('session-1', `${RUN_BUNDLE_PATHS.deliverables}/2026-11-27-item-1/final.md`)
 
+    // W2: openMotion slug click + instant search filtering
+    const openMotion = vi.fn()
+    await act(async () => {
+      mounted?.render(createElement(DeliverablesView, {
+        catalog,
+        sessionId: 'session-1' as never,
+        openFinal,
+        openMotion,
+        t,
+      }))
+    })
+    const slugBtn = host.querySelector('button.wk-deliverable-slug') as HTMLButtonElement | null
+    expect(slugBtn).not.toBeNull()
+    await act(async () => { slugBtn!.click() })
+    expect(openMotion).toHaveBeenCalledWith('session-1', 'item-1')
+    const searchInput = host.querySelector('[data-deliverables-search]') as HTMLInputElement | null
+    expect(searchInput).not.toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(searchInput!, 'no-such-match')
+      searchInput!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(host.textContent).toContain(zh['deliverables.emptyFilter'])
+
     expect(extractDeliverableTarget(undefined)).toBeNull()
     expect(extractDeliverableTarget('   ')).toBeNull()
     expect(extractDeliverableTarget('custom-slug')).toBe('custom-slug')

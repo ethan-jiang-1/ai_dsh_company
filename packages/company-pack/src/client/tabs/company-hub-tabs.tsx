@@ -169,6 +169,7 @@ export function OpsHubTab(props: OpsHubTabProps): ReactNode {
                   {...tabRest}
                   t={t}
                   getPending={() => attention.list()}
+                  subscribePending={listener => attention.subscribe(listener)}
                   openSession={openSession}
                   pageHistory={pageHistory}
                   compact

@@ -16,7 +16,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
-import { useWorkspaceText } from '../data/workspace-text.ts'
+import { useCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 
@@ -150,7 +150,8 @@ export function ledgerBannerOf(state: { readonly status: 'loading' | 'unreadable
 export function LedgerTab(props: LedgerTabProps) {
   const { t = defaultT, openMotion } = props
   const [query, setQuery] = useState('')
-  const { state } = useWorkspaceText(props.readLedger, props.sessionId, { refreshMs: REFRESH_MS })
+  const pulse = useCompanySessionPulse(props.useProjection)
+  const { state } = useWorkspaceText(props.readLedger, props.sessionId, { refreshMs: REFRESH_MS, invalidationKey: pulse?.revision })
   const parsed = state.status === 'ready' ? parseMotionLedger(state.text) : null
   const allRows = parsed === null ? null : [...parsed.rows]
   const trimmedQuery = query.trim().toLowerCase()

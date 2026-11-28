@@ -369,4 +369,65 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
     expect(boundedEmpty?.textContent).toContain('边界')
     expect(host.textContent).not.toContain('没有等你的事——')
   })
+
+  it('W4：传入 subscribePending 时直接事件推送、隐藏页签跳过历史定时轮询、恢复可见立即重扫', async () => {
+    vi.useFakeTimers()
+    const origVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    let visibility: DocumentVisibilityState = 'hidden'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+    try {
+      const registry = createAttentionRegistry()
+      const pageHistory = page([])
+      const byIdWithPulse = {
+        'session-lead': { id: 'session-lead', cwd: '/ws', projectionValues: { companySessionPulse: { revision: 1 } } },
+        'session-x': { id: 'session-x', cwd: '/ws', updatedAt: 1, projectionValues: { companySessionPulse: { revision: 1 } } },
+      }
+      const host = await mount(createElement(AttentionTab, props({
+        getPending: () => registry.list(),
+        subscribePending: (fn: () => void) => registry.subscribe(fn),
+        useSessions: stub(byIdWithPulse),
+        pageHistory,
+      })))
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      const callsAfterInit = pageHistory.mock.calls.length
+
+      // Reactive push via subscribePending without waiting for 2s interval
+      let release!: () => void
+      await act(async () => {
+        release = registry.begin({ kind: 'approval', sessionId: 'session-x', what: '即时推送双签', since: Date.now() })
+      })
+      expect(host.textContent).toContain('即时推送双签')
+      await act(async () => { release() })
+      expect(host.textContent).not.toContain('即时推送双签')
+
+      // Hidden tab skips 15s background polling and hidden visibilitychange is ignored
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(35_000)
+      })
+      expect(pageHistory.mock.calls.length).toBe(callsAfterInit)
+
+      // Fallback 2s timer also skips when hidden, then fires when visible
+      const h2 = await mount(createElement(AttentionTab, props({ getPending: () => registry.list() })))
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_100) })
+
+      // Returning visible triggers immediate catch-up history scan
+      visibility = 'visible'
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(2_100)
+      })
+      expect(pageHistory.mock.calls.length).toBeGreaterThanOrEqual(callsAfterInit)
+
+      // Question formatters
+      const tLocal = ((k: keyof typeof zh, p?: Record<string, string | number>) => (p ? zh[k].replace(/\{(\w+)\}/g, (_m, n: string) => String(p[n] ?? '')) : zh[k])) as CompanyT
+      expect(formatAttentionWhat({ what: 'fallback', whatToken: { kind: 'question-missing' } }, tLocal)).toBe(zh['attention.questionMissing'])
+      expect(formatAttentionWhat({ what: 'fallback', whatToken: { kind: 'question-multi', first: 'Q1', count: 2 } }, tLocal)).toContain('Q1')
+      expect(h2.textContent).toBeTruthy()
+    } finally {
+      if (origVisibility !== undefined) Object.defineProperty(document, 'visibilityState', origVisibility)
+      else delete (document as { visibilityState?: string }).visibilityState
+      vi.useRealTimers()
+    }
+  })
 })

@@ -42,6 +42,8 @@ export interface AttentionTabInjected {
   readonly unfloatTab?: ((paneId: string) => void) | undefined
   /** apply 世界登记处的快照读（远端事件观察者写入）。 */
   readonly getPending: () => readonly LivePending[]
+  /** 可选登记处订阅（W4：提供时直接事件推送，零 2s 轮询）。 */
+  readonly subscribePending?: ((listener: () => void) => () => void) | undefined
   /** 一键跳会话（`sessions.open`）。 */
   readonly openSession: (sessionId: SessionId) => void
   /** 子会话 → lead 归并（follow 与流折条目的归属）。 */
@@ -120,7 +122,7 @@ export function formatAttentionWhat(item: Pick<AttentionItem, 'what' | 'whatToke
 }
 
 export function AttentionTab(props: AttentionTabProps) {
-  const { t = defaultAttentionT, getPending, follow, pageHistory, sessionId } = props
+  const { t = defaultAttentionT, getPending, subscribePending, follow, pageHistory, sessionId } = props
   const [live, setLive] = useState<readonly LivePending[]>([])
   const [events, setEvents] = useState<readonly AttentionEventLike[]>([])
   const [eventsSeen, setEventsSeen] = useState(0)
@@ -128,13 +130,16 @@ export function AttentionTab(props: AttentionTabProps) {
   const byId = props.useSessions(state => state.byId)
   const leadId = props.leadOf(sessionId)
 
-  // 挂起项：本地快照轮询（内存读，2s 即时感足够；观察者实时写入登记处）。
+  // 挂起项：有 subscribePending 时走事件推送（0 轮询）；缺席（旧测试桩）降级为仅可见态 2s 快照。
   useEffect(() => {
     const read = (): void => { setLive(getPending()) }
     read()
-    const timer = setInterval(read, 2_000)
+    if (subscribePending !== undefined) return subscribePending(read)
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') read()
+    }, 2_000)
     return () => { clearInterval(timer) }
-  }, [getPending])
+  }, [getPending, subscribePending])
 
   // follow 流：快照给历史，其后逐条实时；断流显式落错误行（不静默）。
   useEffect(() => {
@@ -170,10 +175,19 @@ export function AttentionTab(props: AttentionTabProps) {
     () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, sessionId, HISTORY_SCAN_CAP),
     [byId, sessionId],
   )
-  const historyKey = candidates.ok ? candidates.ids.join('\n') : ''
+  const historyKey = candidates.ok
+    ? candidates.ids
+      .map((id) => {
+        const pulse = (byId[id as SessionId] as {
+          readonly projectionValues?: { readonly companySessionPulse?: { readonly revision?: number } }
+        } | undefined)?.projectionValues?.companySessionPulse?.revision ?? 0
+        return `${id}@${String(pulse)}`
+      })
+      .join('\n')
+    : ''
 
   useEffect(() => {
-    const ids = historyKey === '' ? [] : historyKey.split('\n')
+    const ids = historyKey === '' ? [] : historyKey.split('\n').map(entry => entry.split('@')[0]!)
     if (ids.length === 0 || pageHistory === undefined) { setHistory({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' }); return }
     const controller = new AbortController()
     const read = async (): Promise<void> => {
@@ -185,9 +199,20 @@ export function AttentionTab(props: AttentionTabProps) {
       }
     }
     void read()
-    // 别的会话里新挂起的审批不会像活体那样推过来（观察者只覆盖本页在场期），所以按慢周期重读。
-    const timer = setInterval(() => { void read() }, HISTORY_REFRESH_MS)
-    return () => { controller.abort(); clearInterval(timer) }
+    // 别的会话变动主要通过 Host `companySessionPulse.revision` 推进立即触发重读；
+    // 兜底慢周期仅在页面可见时触发，隐藏页签零后台轮询（W4）。
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') void read()
+    }, HISTORY_REFRESH_MS)
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible' && !controller.signal.aborted) void read()
+    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [historyKey, pageHistory])
 
   const eventsTruncated = eventsSeen > MAX_EVENTS

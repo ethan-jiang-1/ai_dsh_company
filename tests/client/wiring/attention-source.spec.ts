@@ -137,6 +137,71 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     expect(handle.observable.getSnapshot()).toHaveLength(1)
     handle.dispose()
   })
+
+  it('兄弟会话 companySessionPulse.revision 推进时立即触发重扫，且页面隐藏时跳过后台定时轮询（W4）', async () => {
+    vi.useFakeTimers()
+    const origVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    let visibility: DocumentVisibilityState = 'hidden'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+    try {
+      const attention = createAttentionRegistry()
+      const sessionsList = createStubSessionsList({
+        byId: {
+          ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 } },
+          cfo: {
+            id: 'cfo',
+            cwd: '/ws/company',
+            updatedAt: 10,
+            projectionValues: { companySessionPulse: { revision: 1 } },
+          },
+        },
+      })
+      const pageHistory: SessionPageFace = vi.fn(async () => okPage([]))
+      const handle = createMergedAttentionObservable({
+        attention,
+        sessionsList,
+        pageHistory,
+        refreshMs: 15_000,
+      })
+      const off = handle.observable.subscribe(() => {})
+      await vi.advanceTimersByTimeAsync(0)
+      const callsAfterInit = (pageHistory as ReturnType<typeof vi.fn>).mock.calls.length
+      expect(callsAfterInit).toBeGreaterThan(0)
+
+      // Hidden tab: 30s passes with ZERO blind background scans
+      await vi.advanceTimersByTimeAsync(35_000)
+      expect((pageHistory as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsAfterInit)
+
+      // Projection revision advances on sibling session → immediate reactive re-scan
+      sessionsList.setSnapshot({
+        byId: {
+          ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 } },
+          cfo: {
+            id: 'cfo',
+            cwd: '/ws/company',
+            updatedAt: 10,
+            projectionValues: { companySessionPulse: { revision: 2 } },
+          },
+        },
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      const callsAfterPulse = (pageHistory as ReturnType<typeof vi.fn>).mock.calls.length
+      expect(callsAfterPulse).toBeGreaterThan(callsAfterInit)
+
+      // Returning to visible triggers catch-up scan
+      visibility = 'visible'
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect((pageHistory as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(callsAfterPulse)
+
+      off()
+      handle.dispose()
+    } finally {
+      if (origVisibility !== undefined) Object.defineProperty(document, 'visibilityState', origVisibility)
+      else delete (document as unknown as { visibilityState?: unknown }).visibilityState
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('createSwitchableAttentionObservable', () => {

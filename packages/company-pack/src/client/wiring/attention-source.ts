@@ -7,6 +7,7 @@
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { mergeAttention, type AttentionItem } from '../../lib/presence/attention.ts'
 import { historyCandidates, readPendingAcrossSessions, type CandidateSession, type SessionPageFace } from '../presence/attention-history.ts'
+import { readCompanyPulse } from '../data/workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */
@@ -19,6 +20,7 @@ const DEFAULT_REFRESH_MS = 15_000
 export interface SessionsSnapshotLike {
   readonly byId: Readonly<Record<string, (CandidateSession & {
     readonly retainedBy?: { readonly mainView?: number }
+    readonly projectionValues?: Readonly<Record<string, unknown>>
   }) | undefined>>
 }
 
@@ -61,18 +63,34 @@ function pickBaseSessionId(byId: SessionsSnapshotLike['byId']): string | undefin
 function scanPlanFromSnapshot(
   snapshot: SessionsSnapshotLike,
   cap: number,
-): { readonly ids: readonly string[]; readonly candidatesCapped: number; readonly candidatesTotal: number } {
+): {
+  readonly ids: readonly string[]
+  readonly key: string
+  readonly candidatesCapped: number
+  readonly candidatesTotal: number
+} {
   const baseId = pickBaseSessionId(snapshot.byId)
-  if (baseId === undefined) return { ids: [], candidatesCapped: 0, candidatesTotal: 0 }
+  if (baseId === undefined) return { ids: [], key: '', candidatesCapped: 0, candidatesTotal: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap)
+  const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
+  // 将每个候选会话的 Host `companySessionPulse.revision` 编入失效键（W4）：
+  // 兄弟会话产生新审批/委派/交付时随 `sessions.list` 推送立刻重扫，不等低频保鲜。
+  const key = ids
+    .map(id => `${id}@${String(readCompanyPulse(snapshot.byId[id]?.projectionValues)?.revision ?? 0)}`)
+    .join('\n')
   if (!candidates.ok) {
-    return { ids: [baseId], candidatesCapped: 0, candidatesTotal: 0 }
+    return { ids, key, candidatesCapped: 0, candidatesTotal: 0 }
   }
   return {
-    ids: [...new Set([baseId, ...candidates.ids])],
+    ids,
+    key,
     candidatesCapped: candidates.capped,
     candidatesTotal: candidates.total,
   }
+}
+
+function isPageVisible(): boolean {
+  return typeof document === 'undefined' || document.visibilityState === 'visible'
 }
 
 export type AttentionBadgeItem = Pick<AttentionItem, 'kind'> & { readonly jumpTo?: string | undefined }
@@ -181,25 +199,33 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
   const syncFromSessions = (force: boolean): void => {
     if (disposed) return
     const plan = scanPlanFromSnapshot(sessionsList.getSnapshot(), cap)
-    const key = plan.ids.join('\n')
-    if (!force && key === lastScanKey) return
-    lastScanKey = key
+    if (!force && plan.key === lastScanKey) return
+    lastScanKey = plan.key
     runScan(plan)
   }
 
   const offAttention = attention.subscribe(() => { recompute() })
   let offSessions: (() => void) | null = null
   let timer: ReturnType<typeof setInterval> | null = null
+  let onVisibilityChange: (() => void) | null = null
 
   const startRemoteObserving = (): void => {
     if (disposed || offSessions !== null) return
     offSessions = sessionsList.subscribe(() => { syncFromSessions(false) })
     timer = refreshMs > 0
       ? setInterval(() => {
-          if (disposed) return
+          if (disposed || !isPageVisible()) return
           runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap))
         }, refreshMs)
       : null
+    if (refreshMs > 0 && typeof document !== 'undefined') {
+      onVisibilityChange = () => {
+        if (!disposed && isPageVisible()) {
+          runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap))
+        }
+      }
+      document.addEventListener('visibilitychange', onVisibilityChange)
+    }
     syncFromSessions(true)
   }
 
@@ -209,6 +235,10 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     if (timer !== null) {
       clearInterval(timer)
       timer = null
+    }
+    if (onVisibilityChange !== null && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      onVisibilityChange = null
     }
     offSessions?.()
     offSessions = null

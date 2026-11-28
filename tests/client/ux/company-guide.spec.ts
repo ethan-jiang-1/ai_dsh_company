@@ -97,6 +97,28 @@ describe('Wave S2 CompanyGuideHub', () => {
     await act(async () => { quietBtn!.click() })
     expect(openSplit).toHaveBeenCalledWith('quiet')
 
+    // Render with custom icon + no description + empty upstream (covers optional icon/desc/upstream branches)
+    const iconEntries: readonly SidebarRightGuideBox[] = [
+      {
+        id: 'dsh-company-pack/ops',
+        providerId: 'dsh-company-pack/ops',
+        kind: 'company-ops',
+        order: 20,
+        title: () => '作战室',
+        icon: () => createElement('svg', { 'data-custom-icon': '1' }),
+      },
+    ]
+    await act(async () => {
+      root.render(createElement(CompanyGuideHub, {
+        useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab } } }),
+        useGuideEntries: (sel: (items: readonly SidebarRightGuideBox[]) => unknown) => sel(iconEntries),
+        openSplit,
+        t,
+      } as unknown as ComponentProps<typeof CompanyGuideHub>))
+    })
+    expect(host.querySelector('[data-custom-icon="1"]')).not.toBeNull()
+    expect(host.querySelector('.wk-guide-tools')).toBeNull()
+
     act(() => { root.unmount() })
     host.remove()
   })

@@ -36,6 +36,13 @@ const KEEP = args.includes('--keep')
 const ISOLATED = args.includes('--isolated')
 const EXPECTED = args.includes('--expected')
 const REFRESH_EXPECTED = args.includes('--refresh-expected')
+const AUDIT_LAYOUT = args.includes('--audit-layout')
+const evidenceShotsIndex = args.indexOf('--evidence-shots')
+const EVIDENCE_SHOTS = evidenceShotsIndex === -1 ? undefined : args[evidenceShotsIndex + 1]
+if (evidenceShotsIndex !== -1 && (EVIDENCE_SHOTS === undefined || EVIDENCE_SHOTS.startsWith('--'))) {
+  console.error('ui-scene-smoke: --evidence-shots 需要一个目录路径')
+  process.exit(2)
+}
 const langIndex = args.indexOf('--lang')
 const LANG = langIndex === -1 ? 'zh' : (args[langIndex + 1] ?? '')
 const askIndex = args.indexOf('--ask')
@@ -201,6 +208,8 @@ function runProbe(jsonOut) {
       ...(jsonOut === undefined ? [] : ['--texts', '--json-out', jsonOut]),
       ...(ASK === undefined ? [] : ['--ask', ASK]),
       ...(STEPS === undefined ? [] : ['--steps', STEPS]),
+      ...(AUDIT_LAYOUT ? ['--audit-layout'] : []),
+      ...(EVIDENCE_SHOTS === undefined ? [] : ['--evidence-shots', EVIDENCE_SHOTS]),
       ...(LANG === 'zh' ? [] : ['--lang', LANG]),
     ], { cwd: ROOT, env: isolatedEnv ?? process.env, stdio: ['ignore', 'pipe', 'pipe'] })
     let output = ''

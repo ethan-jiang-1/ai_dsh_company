@@ -102,6 +102,16 @@ async function connectSession(target) {
     return true;
   };
 
+  // Local extension (W4): multi-viewport layout & responsive geometry audit inside one session.
+  const setViewport = async (width, height) => {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  };
+
   const evaluate = async (expression) => {
     const reply = await send('Runtime.evaluate', { expression, returnByValue: true });
     if (reply.result?.exceptionDetails !== undefined) {
@@ -125,7 +135,7 @@ async function connectSession(target) {
     return 'clicked';
   })()`);
 
-  return { ws, problems, exceptions, evaluate, click, pressKey, screenshot, close: () => ws.close() };
+  return { ws, problems, exceptions, evaluate, click, pressKey, screenshot, setViewport, close: () => ws.close() };
 }
 
 /**
@@ -194,6 +204,7 @@ export async function launchCdpBrowser({ url, chromeBin, windowSize = '1600,1000
     click: session.click,
     pressKey: session.pressKey,
     screenshot: session.screenshot,
+    setViewport: session.setViewport,
     consoleProblems: session.problems,
     exceptions: session.exceptions,
     profileDir,
@@ -247,6 +258,7 @@ export async function attachCdpBrowser({ port, urlIncludes, bootTimeoutMs = 2000
     click: session.click,
     pressKey: session.pressKey,
     screenshot: session.screenshot,
+    setViewport: session.setViewport,
     consoleProblems: session.problems,
     exceptions: session.exceptions,
     pageUrl: target.url,

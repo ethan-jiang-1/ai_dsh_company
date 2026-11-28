@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -34,7 +36,10 @@ const GUIDE_OWNER = 'company.test.guide-owner'
 const EMPTY_ENTRY = () => null
 const KEYED_SESSION = { kind: 'keyed', scope: 'session' } as const
 
-function tabData(t: CompanyTabRegistrationData['t'] = ((key: keyof typeof zh) => zh[key]) as CompanyTabRegistrationData['t']) {
+function tabData(
+  t: CompanyTabRegistrationData['t'] = ((key: keyof typeof zh) => zh[key]) as CompanyTabRegistrationData['t'],
+  withSplit = false,
+) {
   const attention = createAttentionRegistry()
   const pending = { kind: 'question', sessionId: 'test-session', what: 'Open item', since: 1 } as const
   attention.begin(pending)
@@ -48,6 +53,7 @@ function tabData(t: CompanyTabRegistrationData['t'] = ((key: keyof typeof zh) =>
     openMember: vi.fn(async () => {}),
     readLedger: vi.fn(async () => ({ ok: true as const, text: 'ledger text', eof: true })),
     readCatalog: vi.fn(async () => ({ ok: true as const, text: 'catalog text', eof: true })),
+    ...(withSplit ? { openSplit: vi.fn() } : {}),
     t,
   }
   return { data, pending }
@@ -85,21 +91,22 @@ function mountKeyedDeclaration(ctx: Context, owner: string, slot: string) {
   })
 }
 
-async function mountHarness(t?: CompanyTabRegistrationData['t']) {
+async function mountHarness(t?: CompanyTabRegistrationData['t'], withSplit = false) {
   const ctx = new Context()
   const slots = new SlotRegistry(ctx)
   const sidebarRightTabs = new SidebarRightTabRegistry(ctx)
-  const { data, pending } = tabData(t)
+  const { data, pending } = tabData(t, withSplit)
   const openTab = vi.fn()
+  const openResource = vi.fn()
   const openSession = vi.fn()
   ctx.provide('sidebarRightTabs', sidebarRightTabs)
-  ctx.provide('sidebarRight', { openTab })
+  ctx.provide('sidebarRight', { openTab, openResource })
   ctx.provide('uiWorkspace', { openSession })
   onTestFinished(async () => { await ctx.fiber.dispose() })
   const companyFiber = mountCompanyTabs(ctx, data)
   onTestFinished(async () => { await companyFiber.dispose() })
   await companyFiber.await()
-  return { ctx, slots, sidebarRightTabs, data, pending, openTab, openSession, companyFiber }
+  return { ctx, slots, sidebarRightTabs, data, pending, openTab, openResource, openSession, companyFiber }
 }
 
 async function declareRoot(harness: Awaited<ReturnType<typeof mountHarness>>) {
@@ -137,7 +144,7 @@ describe('company tab registration', () => {
   })
 
   it('mounts body, title and guide only after declarations, with injected data intact', async () => {
-    const harness = await mountHarness()
+    const harness = await mountHarness(undefined, true)
     await declareRoot(harness)
     const bodyFiber = await declareSlot(harness, BODY_OWNER, BODY_SLOT)
     const bodyEntries = harness.slots.entries(BODY_SLOT)
@@ -174,6 +181,15 @@ describe('company tab registration', () => {
     expect(archiveProps.readCatalog).toBe(harness.data.readCatalog)
     await expect((archiveProps.readCatalog as CompanyTabRegistrationData['readCatalog'])('lead-session' as SessionId, signal)).resolves.toEqual({ ok: true, text: 'catalog text', eof: true })
     expect(harness.data.readCatalog).toHaveBeenCalledWith('lead-session', signal)
+    ;(archiveProps.openFinal as (sid: SessionId, path: string) => void)('lead-session' as SessionId, 'final.md')
+    ;(archiveProps.openMotion as (sid: SessionId, slug: string) => void)('lead-session' as SessionId, 'demo-slug')
+    expect(harness.openResource).toHaveBeenCalledTimes(2)
+
+    // Render GuideIcon / GuideEntry / TabTitle variations (with/without className & empty description)
+    expect(renderToStaticMarkup(createElement(OpsGuideIcon, { size: 18, className: 'extra' }))).toContain('extra')
+    expect(renderToStaticMarkup(createElement(ArchiveGuideIcon, {}))).toContain('wk-tab-title')
+    expect(renderToStaticMarkup(createElement(OpsGuideEntry, { kind: 'company-ops', description: '', openTab: vi.fn(), t: harness.data.t }))).toContain('wk-guide-entry')
+    expect(renderToStaticMarkup(createElement(OpsTabTitle, { t: harness.data.t }))).toContain(zh['tabs.ops.label'])
 
     const titleFiber = await declareSlot(harness, TITLE_OWNER, TITLE_SLOT)
     expect(harness.slots.entries(TITLE_SLOT).map(entry => entry.options.key)).toEqual(EXPECTED_TYPES.map(type => type.id))
@@ -217,6 +233,7 @@ describe('company tab registration', () => {
     const harness = await mountHarness()
     await declareRoot(harness)
     let bodyFiber = await declareSlot(harness, BODY_OWNER, BODY_SLOT)
+    for (const entry of harness.slots.entries(BODY_SLOT)) entry.inject?.()
     let titleFiber = await declareSlot(harness, TITLE_OWNER, TITLE_SLOT)
     let guideFiber = await declareSlot(harness, GUIDE_OWNER, GUIDE_SLOT)
 

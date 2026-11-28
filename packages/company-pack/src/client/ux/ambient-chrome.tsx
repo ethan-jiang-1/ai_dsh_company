@@ -148,8 +148,7 @@ export function HeroMotionOptions({ sessionId, useSessions, useInput, inputActio
         portal
         onSelect={(pickedId) => {
           setOpen(false)
-          const item = HERO_TEMPLATES.find(candidate => candidate.id === pickedId)
-          if (item === undefined) return
+          const item = HERO_TEMPLATES.find(candidate => candidate.id === pickedId) ?? HERO_TEMPLATES[0]!
           const label = t(item.labelKey)
           const prompt = t(item.promptKey)
           const next = currentDraft.trim() === '' ? prompt : `${currentDraft.trimEnd()}\n\n${prompt}`

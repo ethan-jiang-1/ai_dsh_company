@@ -1,8 +1,10 @@
+// @vitest-environment happy-dom
 // 负例留证 2026-11-27：DelegationFlowPanel 直接渲染裸 preset/mode 且 delegation-tree labelOf 未剥离 session- 前缀 ⇒ 中文列表印出 ceo/subagent/continuable 与 session-xxx（BUG-397）；还原后绿。BUG-397
 /** DelegationFlowPanel 静态渲染：只读树 → 流程列表；缺数据不伪造终态。 */
-import { createElement } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DelegationFlowPanel } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
 import { buildDelegationTree } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 import { en, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -100,5 +102,54 @@ describe('DelegationFlowPanel 的缺失标签（BUG-337）', () => {
     expect(enHtml).toContain('>Subagent<')
     expect(enHtml).toContain('>Continuable<')
     assertEnglishUiClean(enHtml)
+  })
+
+  it('W2：点击子节点触发 onInspectNode，点击根节点或缺失节点显示无可打开提示', async () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const interactiveTree = buildDelegationTree({
+      byId: {
+        root: {
+          displayTitle: 'CEO',
+          running: true,
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [
+              { id: 'child-1', label: 'vp-eng', mode: 'subagent' },
+              { id: 'gone-1', label: 'cfo', mode: 'custom-mode' },
+            ],
+          },
+        },
+        'child-1': {
+          parentId: 'root',
+          origin: 'subagent',
+          running: false,
+          projectionValues: { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'aborted' } },
+        },
+      },
+    }, 'root')
+    const onInspectNode = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(DelegationFlowPanel, { tree: interactiveTree, onInspectNode }))
+    })
+    const rows = [...host.querySelectorAll('.wk-delegation-flow-row')] as HTMLLIElement[]
+    // Click root (depth 0) → shows notice, does not call onInspectNode
+    await act(async () => { rows[0]!.click() })
+    expect(onInspectNode).not.toHaveBeenCalled()
+    expect(host.querySelector('[role="status"]')?.textContent).toBeTruthy()
+
+    // Click live child (depth 1) → clears notice and calls onInspectNode
+    await act(async () => { rows[1]!.click() })
+    expect(onInspectNode).toHaveBeenCalledWith(expect.objectContaining({ id: 'child-1' }))
+    expect(host.querySelector('[role="status"]')).toBeNull()
+
+    // Click missing child → shows notice
+    await act(async () => { rows[2]!.click() })
+    expect(host.querySelector('[role="status"]')?.textContent).toBeTruthy()
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })

@@ -342,7 +342,9 @@ export function useCultivationPanelData(
       setUnexpandedRecords(unexpanded)
     }
     void load()
-    const timer = setInterval(() => { void load() }, CULTIVATION_REFRESH_MS)
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') void load()
+    }, CULTIVATION_REFRESH_MS)
     // 注意力回来就刷新（2026-10-18 走查抓到：只靠 30s 轮询时，外部刚提的记录最长要等 30s 才出现）。
     // 只读、幂等、跟着 effect 的 abort 走——不是第二个轮询源，是"人看向面板"这个事件的一次触发。
     const wake = (): void => { if (!controller.signal.aborted) void load() }

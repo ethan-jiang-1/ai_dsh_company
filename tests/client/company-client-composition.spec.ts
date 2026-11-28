@@ -470,8 +470,15 @@ describe('company client apply through the whole-client tier', () => {
         // Exercise safe navigation / callback wires injected by S1–S4 & company-tab-registration
         if (target.slot === 'tab.body:dsh-company-pack/archive') {
           try {
-            const tabActs = injected as { openFinal?: (sid: string, p: string) => void; floatTab?: (id: string) => void; unfloatTab?: (id: string) => void; openSplit?: (preset: string) => void }
+            const tabActs = injected as {
+              openFinal?: (sid: string, p: string) => void
+              openMotion?: (sid: string, slug: string) => void
+              floatTab?: (id: string) => void
+              unfloatTab?: (id: string) => void
+              openSplit?: (preset: string) => void
+            }
             tabActs.openFinal?.(sessionId, '.dsh-company/deliverables/m1/final.md')
+            tabActs.openMotion?.(sessionId, 'm1')
             tabActs.floatTab?.('tab-1')
             tabActs.unfloatTab?.('pane-1')
             tabActs.openSplit?.('ops')
@@ -508,7 +515,15 @@ describe('company client apply through the whole-client tier', () => {
           ;(injected.selectSection as ((s: string) => void) | undefined)?.('overview')
           ;(injected.returnToChat as (() => void) | undefined)?.()
           try { (injected.openSession as ((id: string) => void) | undefined)?.(sessionId) } catch { /* ok */ }
+          try { (injected.startRoleSession as ((r: string) => void) | undefined)?.('vp-eng') } catch { /* ok */ }
+          try { (injected.openRoleProfile as ((r: string) => void) | undefined)?.('cfo') } catch { /* ok */ }
+          try { (injected.startStarterMotion as ((r: string, p: string) => void) | undefined)?.('ceo', 'Starter motion') } catch { /* ok */ }
+          try { (injected.openMotion as ((sid: string, slug: string) => void) | undefined)?.(sessionId, 'demo-slug') } catch { /* ok */ }
           try { (injected.openFinal as ((sid: string, p: string) => void) | undefined)?.(sessionId, 'final.md') } catch { /* ok */ }
+          // Exercise company-data-plane cultivationActions & rawFollow
+          try { (injected.cultivationActions as ((sid: string) => unknown) | undefined)?.(sessionId) } catch { /* ok */ }
+          try { (injected.followEvents as ((sid: string, sig: AbortSignal) => unknown) | undefined)?.(sessionId, new AbortController().signal) } catch { /* ok */ }
+          try { (injected.contextSources as ((sid: string) => { listMessages?: (sig: AbortSignal) => Promise<unknown> }) | undefined)?.(sessionId)?.listMessages?.(new AbortController().signal).catch(() => {}) } catch { /* ok */ }
           expect(openResourceSpy).toHaveBeenCalled()
         } else if (target.slot === 'conversation.chat.turnTail') {
           try { (injected.openOps as (() => void) | undefined)?.() } catch { /* ok when no surface */ }
@@ -542,6 +557,47 @@ describe('company client apply through the whole-client tier', () => {
       }
       const toastInjected = s1Toast!.inject?.(sessionId) as { dismiss?: () => void } | undefined
       toastInjected?.dismiss?.()
+
+      // Exercise W2 userText node chips, session chrome menu items, and custom resource wires on real bootClient
+      const userTextNodes = slots.entries('conversation.user.text.node')
+      for (const nodeEntry of userTextNodes) {
+        const nodeInj = nodeEntry.inject?.(sessionId) ?? {}
+        ;(nodeInj.openRole as ((r: string) => void) | undefined)?.('ceo')
+        ;(nodeInj.openReq as ((s: string, r: string) => void) | undefined)?.(sessionId, 'REQ-001')
+      }
+      const sessionMenuItems = slots.entries('sidebar.workspaces.session.menu.item')
+      for (const itemEntry of sessionMenuItems) {
+        const itemInj = itemEntry.inject?.(sessionId) ?? {}
+        try { (itemInj.openHq as ((s: string) => void) | undefined)?.(sessionId) } catch { /* ok */ }
+        try { (itemInj.openCultivation as ((s: string) => void) | undefined)?.(sessionId) } catch { /* ok */ }
+      }
+      const resourceTabs = slots.entries('sidebar.right.pane.tab').filter(e =>
+        e.options.key === 'dsh-company-pack/motion-dossier' || e.options.key === 'dsh-company-pack/role-profile')
+      expect(resourceTabs).toHaveLength(2)
+      for (const resTab of resourceTabs) {
+        const resInj = resTab.inject?.(sessionId) ?? {}
+        ;(resInj.openFinal as ((s: string, p: string) => void) | undefined)?.(sessionId, '.dsh-company/deliverables/m1/final.md')
+        ;(resInj.openCultivation as ((c?: { filePath?: string }) => void) | undefined)?.({ filePath: '.dsh-company/deliverables/m1/final.md' })
+        ;(resInj.openCultivation as ((c?: { filePath?: string }) => void) | undefined)?.({ filePath: '   ' })
+        ;(resInj.openCultivation as ((c?: { filePath?: string }) => void) | undefined)?.()
+        try { (resInj.startRoleSession as ((r: string) => void) | undefined)?.('cfo') } catch { /* ok */ }
+      }
+      const resourcesSvc = client.ctx.get('resources') as {
+        open?: (address: string, signal?: AbortSignal) => AsyncIterable<unknown>
+      } | undefined
+      if (typeof resourcesSvc?.open === 'function') {
+        for (const addr of [
+          `dsh-resource://company-motion/session/${sessionId}/demo-slug`,
+          'dsh-resource://company-role/ceo',
+        ]) {
+          const ctrl = new AbortController()
+          try {
+            for await (const _frame of resourcesSvc.open(addr, ctrl.signal)) {
+              break
+            }
+          } catch { /* ok */ }
+        }
+      }
 
       // Exercise registerWaveS1Ux without openHq/hubStore fallback (safeOpenTab('company-cultivation') & string error)
       const registeredActions: Array<{ slot: string; inject?: (sid: string) => Record<string, unknown> }> = []

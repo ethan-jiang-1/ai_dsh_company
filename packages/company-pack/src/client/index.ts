@@ -46,7 +46,7 @@ import { registerWaveS2Ux } from './ux/register-s2-ux.ts'
 import { registerWaveS3Ux } from './ux/register-s3-ux.ts'
 import { registerWaveS4Ux } from './ux/register-s4-ux.ts'
 import { registerCompanyUserText } from './ux/company-user-text.tsx'
-import { companyRoleAddress, registerCompanyResources, type CompanyMotionDraftEntry } from './ux/company-resources.tsx'
+import { companyRoleAddress, makeMotionResourceReaders, registerCompanyResources } from './ux/company-resources.tsx'
 import { registerSessionChrome } from './ux/session-chrome.tsx'
 import { deliverablesFocusStore } from './tabs/deliverables-focus-store.ts'
 import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
@@ -74,6 +74,13 @@ export const inject = ['slots', 'remote', 'sessions', 'locale']
  * @param ctx - Client root context.
  */
 
+/** 从 `sessions.list` 快照中取当前主视图会话（无 mainView 保留时返回 undefined）。 */
+function mainViewSession<T extends { readonly retainedBy?: { readonly mainView?: number } }>(
+  byId: Readonly<Record<string, T | undefined>>,
+): T | undefined {
+  return Object.values(byId).find((s): s is T => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0)
+}
+
 export async function apply(ctx: ClientContext): Promise<void> {
   // typed zh/en 字典：先注册再登记任何带 locale 的槽，避免首帧显示 key。
   ctx.effect(() => ctx.locale.register(COMPANY_NS, { zh, en }), 'company: dictionaries')
@@ -100,7 +107,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
     const list = scoped.sessions.list
     let reporterWarned = false
     const relay = createErrorRelay({
-      currentSessionId: () => Object.values(list.getSnapshot().byId).find(s => (s.retainedBy.mainView ?? 0) > 0)?.id,
+      currentSessionId: () => mainViewSession(list.getSnapshot().byId)?.id,
       send: (sessionId, entry) => scoped.remote.commands.execute(sessionId, `/company-diagnostics client-error ${encodeURIComponent(JSON.stringify(entry))}`, []),
       // 落盘失败不再静默：只喊一次（console.warn 不进错误环，避免自激），开发者能在页面上看到。
       onSendError: (error) => {
@@ -210,25 +217,10 @@ function registerWaveW2Showcase(
     registerCompanyResources(ctx, {
       readCatalog,
       readLedger,
-      readFilePreview: async (sessionId, path, signal) => {
-        const res = await scoped.remote.workspaceFiles.read(leadOf(sessionId), path, { limit: 80 }, signal)
-        if (!res.ok || typeof res.value?.text !== 'string') return null
-        return res.value.eof ? res.value.text : `${res.value.text}\n\n…`
-      },
-      listDrafts: async (sessionId, dirPath, signal) => {
-        const res = await scoped.remote.workspaceFiles.list(leadOf(sessionId), dirPath, signal)
-        if (!res.ok || !Array.isArray(res.value?.entries)) return []
-        const drafts: CompanyMotionDraftEntry[] = []
-        for (const item of res.value.entries) {
-          if (item.kind === 'file' && typeof item.name === 'string' && item.name.endsWith('.md')) {
-            drafts.push({ name: item.name, path: `${dirPath}/${item.name}` })
-          }
-        }
-        return drafts
-      },
+      ...makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf),
       currentSessionId: () => {
-        const rows = Object.values(scoped.sessions.list.getSnapshot().byId)
-        return rows.find(s => (s.retainedBy.mainView ?? 0) > 0)?.id ?? rows[0]?.id
+        const byId = scoped.sessions.list.getSnapshot().byId
+        return mainViewSession(byId)?.id ?? Object.values(byId)[0]?.id
       },
       openFinal: (sessionId, path) => {
         openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
@@ -346,7 +338,7 @@ function registerTitle(ctx: ClientContext): void {
       const list = scoped.sessions.list
       const update = (): void => {
         const state = list.getSnapshot()
-        const current = Object.values(state.byId).find(s => (s.retainedBy.mainView ?? 0) > 0)
+        const current = mainViewSession(state.byId)
         const preset = current === undefined ? null : readPresetOf(list, current.id)
         const result = titleUpdateFor({ current, preset, roleShort: ROLE_SHORT, titleOf: sessionTitleOf, t: tCompany })
         if (result.title !== undefined) document.title = result.title

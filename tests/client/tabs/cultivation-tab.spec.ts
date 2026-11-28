@@ -111,5 +111,27 @@ describe('培养页签：外壳、viewer 角色与真实记录（R5-06）', () =
       },
     })))
     expect(host.textContent).toContain('不可达')
+
+    // Compact mode + English locale + openContext branch
+    const tEn = ((key: keyof typeof zh) => (key === 'meta.language' ? 'en' : zh[key])) as CompanyT
+    const openContext = async () => ({ ok: true as const })
+    await act(async () => {
+      mounted?.render(createElement(CultivationTab, props({
+        compact: true,
+        t: tEn,
+        openContext,
+        useSessions: (selector: (state: { byId: Record<string, { cwd?: string }> }) => unknown) =>
+          selector({ byId: { 'session-lead': { cwd: '/tmp/company-demo' } } }),
+      })))
+    })
+    expect(host.textContent).toContain('company-demo')
+
+    // Null viewerRole branch
+    await act(async () => {
+      mounted?.render(createElement(CultivationTab, props({
+        roleSource: { getSnapshot: () => ({ projectionsBySession: {} }), subscribe: () => () => {} },
+      })))
+    })
+    expect(host.textContent).toContain('请选择负责的角色')
   })
 })

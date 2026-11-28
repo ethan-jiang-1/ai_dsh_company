@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
-import { TasksTableView } from '../../../packages/company-pack/src/client/tabs/TasksPanel.tsx'
+import { TasksAction, TasksTableView } from '../../../packages/company-pack/src/client/tabs/TasksPanel.tsx'
 import type { TeamViewLike } from '../../../packages/company-pack/src/lib/presence/presence.ts'
 import { en, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 
@@ -145,5 +145,27 @@ describe('TasksTableView：状态格的降级标记（BUG-277/278）', () => {
     const html = renderToStaticMarkup(createElement(TasksTableView, { view: partial }))
     expect(html).toContain('成员：（无）')
     expect(html).toContain('还没有共享任务。')
+    expect(renderToStaticMarkup(createElement(TasksTableView, { view: null }))).toContain('读取团队状态')
+    const unassigned = renderToStaticMarkup(createElement(TasksTableView, {
+      view: { members: [], tasks: [{ id: 't0', subject: 'Solo', status: 'pending', revision: 1 }] },
+    }))
+    expect(unassigned).toContain('Solo')
+
+    // TasksAction legacy header export renders 0-live and N-live counts cleanly
+    const emptyAct = renderToStaticMarkup(createElement(TasksAction, {
+      sessionId: 's1',
+      leadOf: (id: string) => id,
+      openTasks: () => {},
+      useSessions: (sel: (s: { projectionsBySession: Record<string, unknown> }) => unknown) => sel({ projectionsBySession: {} }),
+    } as never))
+    expect(emptyAct).toContain('任务')
+    const liveAct = renderToStaticMarkup(createElement(TasksAction, {
+      sessionId: 's1',
+      leadOf: (id: string) => id,
+      openTasks: () => {},
+      useSessions: (sel: (s: { projectionsBySession: Record<string, { values: { agentTeam: typeof VIEW } }> }) => unknown) =>
+        sel({ projectionsBySession: { s1: { values: { agentTeam: VIEW } } } }),
+    } as never))
+    expect(liveAct).toContain('(5)')
   })
 })

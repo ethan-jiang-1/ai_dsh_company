@@ -168,6 +168,9 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
         t,
       } as unknown as ComponentProps<typeof CompanyTabMenuItems>))
     })
+    const reviewSplitBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['layout.splitReview']))!
+    await act(async () => { reviewSplitBtn.click() })
+    expect(openSplit).toHaveBeenCalledWith('review')
     const quietBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['layout.splitQuiet']))!
     await act(async () => { quietBtn.click() })
     expect(openSplit).toHaveBeenCalledWith('quiet')
