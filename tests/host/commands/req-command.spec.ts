@@ -486,4 +486,25 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
       }
     }
   })
+
+  it('deliveryMode 缺失 contentDir 或 rules 损坏时安全回落提醒清单，无 workspace 返回 error', async () => {
+    const emptyWs = mount('')
+    expect((await emptyWs.handler({ rawInput: 'check 2026-11-07-demo' })).kind).toBe('error')
+
+    const { workspace, cleanup } = fixture(['mrd.md', 'strs.md', 'prd.md'], `${META}deliveryMode: project-services\n`)
+    const badRules = mkdtempSync(join(tmpdir(), 'req-bad-rules-'))
+    mkdirSync(join(badRules, 'delivery-modes/project-services'), { recursive: true })
+    writeFileSync(join(badRules, 'delivery-modes/project-services/delivery-rules.json'), '{bad-json')
+    try {
+      const noDirRes = await mount(workspace, {}).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(noDirRes.kind).toBe('success')
+      expect(noDirRes.text).toContain('sow.md')
+      const badRes = await mount(workspace, { contentDir: badRules }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(badRes.kind).toBe('success')
+      expect(badRes.text).toContain('sow.md')
+    } finally {
+      cleanup()
+      rmSync(badRules, { recursive: true, force: true })
+    }
+  })
 })

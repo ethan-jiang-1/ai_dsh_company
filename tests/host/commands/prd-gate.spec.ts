@@ -260,5 +260,53 @@ describe('registerPrdGate', () => {
       expect(res.kind).toBe('allow')
       expect(warned.length).toBe(1)
     } finally { cleanup() }
+
+    // 5. unsafe 文件读取与非 productized 旧动议交付缺项（>12 条截断 + listDrafts unsafe）
+    const pRel = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+    for (const badRel of ['drafts/meta.md', 'drafts/mrd.md', 'drafts/prd.md', 'drafts/strs.md']) {
+      const v = gateToolCall(present('/w', pRel), {
+        ...goodCheck,
+        checkReq: () => ({ ok: true, skipped: false, reason: '', errors: [], warnings: [], layers: [], index: { definitions: [], edges: [], counts: { MR: 0, REQ: 0, IF: 0, TC: 0, AC: 0 }, matrix: {}, uncovered: [], exemptedNoGo: [] } }),
+        readFile: (_r: string, rel: string): CompanyFileRead => {
+          if (rel.endsWith(badRel)) return { kind: 'unsafe', reason: 'symlink' }
+          if (badRel === 'drafts/meta.md') return { kind: 'missing' }
+          if (rel.endsWith('/meta.md')) return { kind: 'text', text: 'slug: demo\nnumbering: identity\n' }
+          if (rel.endsWith('/mrd.md')) return { kind: 'text', text: MRD }
+          if (rel.endsWith('/prd.md')) return { kind: 'text', text: PRD }
+          return { kind: 'missing' }
+        },
+      })
+      expect(v?.kind, badRel).toBe('deny')
+    }
+
+    const unsafeDraftsDir = gateToolCall(present('/w', pRel), {
+      ...goodCheck,
+      checkReq: () => ({ ok: true, skipped: false, reason: '', errors: [], warnings: [], layers: [], index: { definitions: [], edges: [], counts: { MR: 0, REQ: 0, IF: 0, TC: 0, AC: 0 }, matrix: {}, uncovered: [], exemptedNoGo: [] } }),
+      listDrafts: () => ({ kind: 'unsafe', reason: 'dir-symlink' }),
+      readFile: texts({ meta: 'slug: demo\nnumbering: identity\n', mrd: MRD, prd: PRD }),
+    })
+    expect(unsafeDraftsDir?.kind).toBe('deny')
+
+    const legacyNonProd = gateToolCall(present('/w', pRel), {
+      ...goodCheck,
+      contentDir: CONTENT_DIR,
+      readFile: texts({ meta: 'slug: demo\ndeliveryMode: managed-service\n' }),
+    })
+    expect(legacyNonProd?.kind).toBe('deny')
+    if (legacyNonProd?.kind === 'deny') expect(legacyNonProd.reason).toContain('/delivery check 2026-11-13-demo')
+
+    // 6. 缺 meta.md 但 mrd+prd 已在场 → deny；缺 meta 时 mrd unsafe → deny；未知 deliveryMode → deny；非数组 files → allow
+    expect(gateToolCall(present('/w', pRel), { ...goodCheck, readFile: texts({ mrd: MRD, prd: PRD }) })?.kind).toBe('deny')
+    expect(gateToolCall(present('/w', pRel), {
+      ...goodCheck,
+      readFile: (_r: string, rel: string): CompanyFileRead => (rel.endsWith('drafts/mrd.md') ? { kind: 'unsafe', reason: 'symlink' } : { kind: 'missing' }),
+    })?.kind).toBe('deny')
+    expect(gateToolCall(present('/w', pRel), {
+      ...goodCheck,
+      contentDir: CONTENT_DIR,
+      readFile: texts({ meta: 'slug: demo\ndeliveryMode: unknown-mode\nnumbering: identity\n', mrd: MRD, prd: PRD }),
+    })?.kind).toBe('deny')
+    expect(gateToolCall({ name: 'present', arguments: null, agent: undefined }, { ...goodCheck, readFile: texts({}) })).toBeUndefined()
+    expect(gateToolCall({ name: 'present', arguments: { files: 'bad' }, agent: undefined }, { ...goodCheck, readFile: texts({}) })).toBeUndefined()
   })
 })

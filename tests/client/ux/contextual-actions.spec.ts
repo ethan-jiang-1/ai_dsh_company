@@ -11,6 +11,7 @@ import {
   DeliverableFinalDocActions,
   isDeliverableFinalMarkdown,
 } from '../../../packages/company-pack/src/client/ux/contextual-actions.tsx'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
@@ -105,6 +106,20 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     } as unknown as ComponentProps<typeof AssistantCultivateAction>))
     act(() => { container.querySelector('button')!.click() })
     expect(openCultivation).toHaveBeenCalledWith({ messageId: 'msg-42' })
+
+    let release!: () => void
+    act(() => { release = registerEmbeddedWorkshopSession('s1' as never) })
+    expect(container.querySelector('button')).toBeNull()
+    act(() => { release() })
+    expect(container.querySelector('button')).not.toBeNull()
+
+    rerender(createElement(AssistantCultivateAction, {
+      sessionId: 's1',
+      messageId: 'msg-42',
+      t: makeT(zh),
+      openCultivation,
+    } as unknown as ComponentProps<typeof AssistantCultivateAction>))
+    expect(container.querySelector('button')).toBeNull()
   })
 
   it('registerWaveS1Ux routes openCultivation to HQ when provided and safely handles missing openHq', () => {

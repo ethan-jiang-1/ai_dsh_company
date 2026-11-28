@@ -13,6 +13,7 @@ import { CultivationCompose } from '../../../packages/company-pack/src/client/cu
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
 import { CULTIVATION_COPY, setCultivationLanguage, type ActionOutcome, type CultivationActions } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
+import { composeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
 import type {
   ContextSessionRow,
   CultivationContextSources,
@@ -370,5 +371,16 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     await click(button(container, CULTIVATION_COPY.submit))
     await flush()
     expect(container.textContent).toContain('安全的工作区相对路径')
+
+    // 触发 HQ composeIntentStore：非交付路径 filePath 重置背景、messageId 预选当前会话最近一轮
+    await act(async () => {
+      composeIntentStore.publish({ filePath: '/outside/README.md', target: 'hq' })
+      await Promise.resolve()
+    })
+    await act(async () => {
+      composeIntentStore.publish({ messageId: 'm-1', target: 'hq' })
+      await Promise.resolve()
+    })
+    await flush()
   })
 })

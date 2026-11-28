@@ -198,5 +198,14 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
     expect(parented.children).toEqual([
       { id: 'child-cmo', name: 'cmo', label: 'Chief Marketing Officer', mode: 'continuable', phase: 'idle' },
     ])
+
+    // 3. job/settled 非零 bash、无 callId 的 user-question-reply 回退消重、坏 JSON 参数
+    const edge = summarize([
+      { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q-fifo', arguments: '{not-json' } },
+      { type: 'user/message', data: { source: { kind: 'user-question-reply' } } },
+      { type: 'job/settled', data: { kind: 'bash', jobId: 'job-2', detail: 'exit code: 2', label: 'cmd failed' } },
+    ])
+    expect(edge.pendingQuestions).toEqual([])
+    expect(edge.toolNonZeroExits).toEqual([{ toolCallId: 'job-2', toolName: 'bash', code: 2, text: 'cmd failed' }])
   })
 })

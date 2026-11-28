@@ -485,4 +485,17 @@ describe('中文分隔符兼容与 defer 规则对齐（BUG-420）', () => {
     expect(validateProductDocs(deferMrd, prd({ sections: requirementSection({ priority: 'P1', status: 'deferred', changeLog: deferLog }) })).ok).toBe(true)
     expect(validateProductDocs(deferMrd, prd({ sections: requirementSection({ priority: 'P2', status: 'draft' }) })).ok).toBe(true)
   })
+
+  it('coerceMrd 缺顶层 mrd 或 json-ledger prd.status 非法时返回明确错误', () => {
+    const missingMrd = validateProductDocs('---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{}\n```\n', prd())
+    expect(missingMrd.ok).toBe(false)
+    expect(missingMrd.errors.join()).toContain('mrd')
+
+    const badLegacy = validateProductDocs(
+      mrdDoc(mrd()),
+      '---\nlayer: PRD\ndefinition: json-ledger\n---\n\n```json\n{"prd":{"version":"0.1","status":"bogus","slices":[],"requirements":[]}}\n```\n',
+    )
+    expect(badLegacy.ok).toBe(false)
+    expect(badLegacy.errors.join()).toContain('prd.status')
+  })
 })

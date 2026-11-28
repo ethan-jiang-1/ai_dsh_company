@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
 /**
- * composer 策略按钮的静态渲染判据（2026-11-12）。
+ * composer 策略按钮的静态与 DOM 渲染判据（2026-11-12）。
  *
  * 为什么这层够用：按钮的可观察行为就是「显示当前状态」——纯由 store 快照 + 字典决定，
  * 不需要浏览器。真页面腿（`ui-scene-smoke` / 探针）覆盖挂载与交互。
@@ -10,9 +11,10 @@
  * ③ 有覆盖 = 列出已设值；
  * ④ zh / en 同时成立，且 `data-overridden` 反映有无覆盖。
  */
-import { createElement } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { StrategyButton } from '../../../packages/company-pack/src/client/startup/StrategyButton.tsx'
 import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
 import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
@@ -86,6 +88,40 @@ describe('StrategyButton', () => {
       expect(render(EMPTY_STARTUP_SETTINGS, true, zh)).toBe('')
     } finally {
       release()
+    }
+  })
+
+  it('DOM 挂载时触发 load/store 订阅、点击回调与内嵌会话切换卸载清理', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const store = createStartupStore({ loaded: false, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS })
+    const load = vi.fn(async () => {})
+    const open = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    try {
+      act(() => {
+        root.render(createElement(StrategyButton, {
+          sessionId: 'session-dom',
+          store,
+          load,
+          open,
+          t: translator(zh),
+        } as never))
+      })
+      expect(load).toHaveBeenCalledOnce()
+      act(() => { store.set({ loaded: true, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS }) })
+      act(() => { host.querySelector('button')?.click() })
+      expect(open).toHaveBeenCalledOnce()
+
+      let release!: () => void
+      act(() => { release = registerEmbeddedWorkshopSession('session-dom' as never) })
+      expect(host.querySelector('button')).toBeNull()
+      act(() => { release() })
+      expect(host.querySelector('button')).not.toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
     }
   })
 })

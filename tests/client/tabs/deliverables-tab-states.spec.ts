@@ -436,6 +436,35 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
         }))
       })
       expect(host.querySelector('[data-highlighted="true"]')).toBeNull()
+
+      // 空筛选结果时点 clearSearch 清空搜索词
+      await act(async () => {
+        deliverablesFocusStore.publish('REQ-999')
+        await Promise.resolve()
+      })
+      const clearPopulated = [...host.querySelectorAll('button')].find(b => b.textContent === zh['deliverables.clearSearch'])
+      expect(clearPopulated).not.toBeUndefined()
+      await act(async () => { clearPopulated!.click() })
+      expect((host.querySelector('[data-deliverables-search]') as HTMLInputElement).value).toBe('')
+
+      // total===0 且有搜索词时点 clearSearch
+      await act(async () => {
+        mounted?.render(createElement(DeliverablesView, {
+          catalog: { schema: 1, generatedAt: '2026-11-28T01:00:00Z', skipped: 0, entries: [] },
+          sessionId: 'session-3' as never,
+          openFinal: () => {},
+          t,
+        }))
+        await Promise.resolve()
+      })
+      await act(async () => {
+        deliverablesFocusStore.publish('REQ-998')
+        await Promise.resolve()
+      })
+      const clearEmpty = [...host.querySelectorAll('button')].find(b => b.textContent === zh['deliverables.clearSearch'])
+      expect(clearEmpty).not.toBeUndefined()
+      await act(async () => { clearEmpty!.click() })
+      expect(host.querySelector('[data-deliverables-search]')).toBeNull()
     } finally {
       delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }

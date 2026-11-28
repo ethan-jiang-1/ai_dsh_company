@@ -673,5 +673,29 @@ describe('BUG-422：审计日期目录名 --only 归一与严格 CLI 参数解�
 
     const missingVal = parseAuditCliArgs(['--only'], { valueFlags: ['--only'] })
     expect(missingVal.ok).toBe(false)
+
+    expect(normalizeOnlySlug(undefined)).toBeUndefined()
+    const helped = parseAuditCliArgs(['--help', '--verbose'], { boolFlags: ['--verbose'] })
+    expect(helped.ok).toBe(true)
+    expect(helped.help).toBe(true)
+
+    const { metaLedgerFindings, parseSessionLog } = await import('../../checks/lib/deliverables-audit.mjs')
+    const parsedLog = parseSessionLog([
+      '',
+      '{bad-json',
+      JSON.stringify({ type: 'session', id: 's2', agentPreset: 'ceo', delegationDepth: 0, cwd: '/ws' }),
+      JSON.stringify({ type: 'deliverables/presented', data: { files: [{ path: 123 }] } }),
+    ].join('\n'))
+    expect(parsedLog.presented).toEqual([])
+    const metaOut = metaLedgerFindings({
+      metas: [
+        { path: 'deliverables/a/meta.md', slug: 'a' },
+        { path: 'deliverables/b/meta.md', slug: 'b' },
+      ],
+      finalSlugs: ['a', 'c'],
+      ledgerDateBySlug: new Map([['b', '2026-11-28']]),
+      readMeta: (rel: string) => (rel.includes('/b/') ? 'slug: b\nkickoff: 2026-11-27\nstatus: 已交付\nresult: 完成\n' : undefined),
+    })
+    expect(metaOut.results.some((r: { kind: string; detail: string }) => r.kind === 'warning' && r.detail.includes('台账日期'))).toBe(true)
   })
 })

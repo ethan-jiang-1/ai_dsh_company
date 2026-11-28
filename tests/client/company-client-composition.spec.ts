@@ -644,7 +644,7 @@ describe('company client apply through the whole-client tier', () => {
               register: (opts: unknown) => opts,
             },
             layout: { selectPanel: () => {} },
-            sessions: { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => {} }, binding: () => undefined },
+            sessions: { list: { getSnapshot: () => ({ byId: { 's-open': { id: 's-open' } } }), subscribe: () => () => {} }, binding: () => undefined },
             uiWorkspace: { openSession: () => {} },
             remote: { session: {}, workspaceFiles: {}, commands: {} },
             sidebarRight: { mounted: { getSnapshot: () => 's1', subscribe: () => () => {} }, openResource: () => {} },
@@ -653,8 +653,12 @@ describe('company client apply through the whole-client tier', () => {
       }
       const s3Handle = registerWaveS3Ux(fakeS3Ctx as never, { attention: createAttentionRegistry(), startupStore: createStartupStore() })
       s3Handle.openHq()
-      const mainProps = s3Injected[1]?.inject?.()
+      const mainProps = s3Injected[1]?.inject?.() as {
+        pageHistory?: unknown
+        openRoleProfile?: (role: string) => void
+      } | undefined
       expect(mainProps?.pageHistory).toBeUndefined()
+      mainProps?.openRoleProfile?.('cfo')
     } finally {
       mountedSpy?.mockRestore()
       openTabSpy.mockRestore()

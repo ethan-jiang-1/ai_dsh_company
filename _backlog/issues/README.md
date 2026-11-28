@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-- [运行态结构化日志补齐与多角色动议诊断探针体系](2026-11-28-runtime-logging-and-diagnostic-probes.md) — `推敲中`（2026-11-28 立卡；基于真实多角色立项全轨迹复盘，盘点 host 零运行日志黑盒与多角色轨迹诊断缺口，待拍板日志载体、探针入口与观察边界）
+- [运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）](2026-11-28-runtime-logging-and-diagnostic-probes.md) — `推敲中`（2026-11-28 已拍板 DSH 原生优先定案，毕业：做；命令级复用原生 `command/*`、会话级走 `appendPluginRecord('plugin:company/...')`、进程级用常驻 Cordis exporter `levels:{default:2}` 接内存环 + `company-host.log`、dev 用 `run/debug.overlay.yml` 复用原生 Trajectory/Inspector、离线扩 `pnpm diagnose --tree`，待指示开工）
 
 （2026-11-28 旗舰 UX/UI 原型差距收口精修卡「梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-ux-prototype-gap-closure.md)。）
 

@@ -17,6 +17,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import {
   UnsafeCompanyPathError,
   createCompanyDir,
+  listCompanyDraftsAt,
   readCompanyTextAt,
   writeCompanyAtomic,
   writeCompanyAtomicAt,
@@ -181,12 +182,18 @@ describe('零覆盖入口：*At 与 createCompanyDir', () => {
     } finally { world.cleanup() }
   })
 
-  it('writeCompanyAtomicAt / readCompanyTextAt 在 companyHome 域工作', () => {
+  it('writeCompanyAtomicAt / readCompanyTextAt 与 listCompanyDraftsAt 在 companyHome 域工作', () => {
     const world = makeWorld()
     const home = join(world.ws, '.dsh-company')
     try {
       writeCompanyAtomicAt(home, 'kb/x.json', 'x\n')
       expect(readCompanyTextAt(home, 'kb/x.json')).toBe('x\n')
+      expect(listCompanyDraftsAt(home, 'deliverables/demo/drafts')).toEqual({ kind: 'missing' })
+      expect(listCompanyDraftsAt(home, '../outside').kind).toBe('unsafe')
+      writeCompanyAtomicAt(home, 'deliverables/file-not-dir/drafts', 'not-a-dir')
+      expect(listCompanyDraftsAt(home, 'deliverables/file-not-dir/drafts').kind).toBe('unsafe')
+      writeCompanyAtomicAt(home, 'deliverables/demo/drafts/prd.md', '# prd')
+      expect(listCompanyDraftsAt(home, 'deliverables/demo/drafts')).toEqual({ kind: 'files', files: ['prd.md'] })
     } finally { world.cleanup() }
   })
 

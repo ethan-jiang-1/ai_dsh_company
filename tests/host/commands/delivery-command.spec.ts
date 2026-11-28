@@ -12,7 +12,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, wri
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { registerDeliveryCommand } from '../../../packages/company-pack/src/host/commands/delivery-command.ts'
+import { formatDeliveryProblems, loadDeliveryRulesForMode, registerDeliveryCommand } from '../../../packages/company-pack/src/host/commands/delivery-command.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
@@ -372,5 +372,37 @@ describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
       const raw = readFileSync(join(CONTENT_DIR, 'delivery-modes', mode, 'delivery-rules.json'), 'utf8')
       expect(raw).not.toContain('v1 adds no /delivery check')
     }
+  })
+
+  it('边界分支：空 workspace、未知/损坏 rules 与 formatDeliveryProblems bad-file/unsafe/en', async () => {
+    const emptyWs = mount('')
+    expect((await emptyWs.handler({ rawInput: `check ${SLUG}` })).kind).toBe('error')
+    const missingArg = fixture('productized')
+    try {
+      expect((await mount(missingArg.workspace).handler({ rawInput: '' })).kind).toBe('error')
+    } finally { missingArg.cleanup() }
+
+    const { workspace, cleanup } = fixture('project-services')
+    try {
+      let noContentDef: Definition | undefined
+      registerDeliveryCommand({ commands: { register: (d: Definition) => { noContentDef = d } } } as never, { dataBlocked: false, workspace })
+      expect((await noContentDef!.handler({ rawInput: `check ${SLUG}` })).kind).toBe('error')
+    } finally { cleanup() }
+
+    const badContent = mkdtempSync(join(tmpdir(), 'delivery-bad-json-'))
+    mkdirSync(join(badContent, 'delivery-modes/broken'), { recursive: true })
+    writeFileSync(join(badContent, 'delivery-modes/broken/delivery-rules.json'), '{not-json')
+    try {
+      expect(loadDeliveryRulesForMode(badContent, 'broken').ok).toBe(false)
+      expect(loadDeliveryRulesForMode(badContent, 'missing-mode').ok).toBe(false)
+    } finally { rmSync(badContent, { recursive: true, force: true }) }
+
+    const formatted = formatDeliveryProblems([
+      { code: 'bad-file', key: 'SOW', value: '../x.md' },
+      { code: 'unsafe', key: 'SLA', file: 'drafts/sla.md', reason: 'symlink' },
+      { code: 'missing', key: 'Runbook', file: 'drafts/runbook.md' },
+    ], (_zh, en) => en)
+    expect(formatted.some(line => line.includes('not drafts/<name>.md'))).toBe(true)
+    expect(formatted.some(line => line.includes('Unsafe path'))).toBe(true)
   })
 })

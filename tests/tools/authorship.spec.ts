@@ -154,13 +154,24 @@ describe('版本一致交叉核对（R0-3）', () => {
   it('BUG-422：bashWriteSuspectsOf 捕获通过 bash 重定向/python 改写交付物路径，放行只读命令', async () => {
     const { bashWriteSuspectsOf } = await import('../../checks/lib/authorship.mjs')
     const log = [
+      '',
+      '{not-json',
+      JSON.stringify({ type: 'session', id: 'sess-1' }),
+      JSON.stringify({ type: 'tool/call' }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'read', arguments: { file_path: 'drafts/a.md' } } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: '{bad-json' } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: null } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: {} } }),
       JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: JSON.stringify({ command: 'ls -la .dsh-company/deliverables/demo/drafts' }) } }),
       JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: JSON.stringify({ command: 'cat <<EOF > .dsh-company/deliverables/2026-11-28-demo/drafts/cmo.md\nhi\nEOF' }) } }),
       JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: JSON.stringify({ command: 'python3 -c "open(\'deliverables/demo/final.md\', \'w\').write(\'x\')"' }) } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: { command: 'echo x > drafts/cmo.md' } } }),
     ].join('\n')
     const suspects = bashWriteSuspectsOf(log, 'sess-1')
-    expect(suspects).toHaveLength(2)
+    expect(suspects).toHaveLength(3)
     expect(suspects[0]).toMatchObject({ sessionId: 'sess-1', slug: 'demo' })
     expect(suspects[1]).toMatchObject({ sessionId: 'sess-1', slug: 'demo' })
+    expect(suspects[2]).toMatchObject({ sessionId: 'sess-1' })
+    expect(suspects[2]!.slug).toBeUndefined()
   })
 })
