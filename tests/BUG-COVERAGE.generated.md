@@ -425,12 +425,12 @@
 | 412 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:337；tests/client/ui/client-css.spec.ts:374 |
 | 413 | 2026-11-28 | tests/client/cultivation/cultivation-board-actions.spec.ts:643 |
 | 414 | 2026-11-28 | tests/client/ux/company-triggers-shortcuts.spec.ts:313 |
-| 415 | 2026-11-28 | tests/client/cultivation/cultivation-context.spec.ts:355；tests/client/ux/company-hq.spec.ts:1479 |
+| 415 | 2026-11-28 | tests/client/cultivation/cultivation-context.spec.ts:355；tests/client/ux/company-hq.spec.ts:1479；tests/client/ux/company-hq.spec.ts:1572 |
 | 416 | 2026-11-28 | tests/client/ux/company-resources.spec.ts:825 |
 | 417 | 2026-11-28 | tests/client/ux/company-turn-tail.spec.ts:227；tests/client/ux/company-user-text.spec.ts:129 |
 | 418 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:372 |
 | 419 | 2026-11-28 | tests/client/startup/strategy-panel-input.spec.ts:136；tests/client/ui/client-css.spec.ts:396；tests/client/ux/signoff-card.spec.ts:391 |
-| 420 | 2026-11-28 | tests/lib/docs/prd-check.spec.ts:439；tests/lib/docs/requirements-check.spec.ts:435 |
+| 420 | 2026-11-28 | tests/host/commands/req-command.spec.ts:512；tests/lib/docs/prd-check.spec.ts:439；tests/lib/docs/requirements-check.spec.ts:435 |
 | 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:369；tests/host/commands/prd-gate.spec.ts:202 |
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.mjs:33；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:641 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:170 |

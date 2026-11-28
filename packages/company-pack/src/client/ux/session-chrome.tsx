@@ -115,7 +115,10 @@ export function SessionRowPulseHover({
       </span>
       <span className="wk-session-pulse-tags">
         {totalCount > 0 ? (
-          <Tag tone={activeCount > 0 ? 'info' : 'outline'}>
+          <Tag
+            tone={activeCount > 0 ? 'info' : 'outline'}
+            className={activeCount > 0 ? undefined : 'wk-session-pulse-tag-outline'}
+          >
             {t('sessionPulse.tasks', { active: activeCount, total: totalCount })}
           </Tag>
         ) : null}

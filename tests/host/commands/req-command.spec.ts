@@ -507,4 +507,25 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
       rmSync(badRules, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-11-28：req-command.ts no-go 豁免说明仅拼英文 '; no-go exempted' ⇒ zh 断言红；按 tr(...) 中英分流后绿。BUG-420
+  it('BUG-420：no-go 豁免说明在 zh/en 回执中分别按当前语言格式输出', async () => {
+    const mrdNoGo = `---\nlayer: MRD\ndefinition: json-ledger\n---\n\n\`\`\`json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"Go","recommendation":"go"},{"id":"MR-002","title":"Skip","recommendation":"no-go"}]}}\n\`\`\`\n`
+    const { workspace, dir, cleanup } = fixture(['strs.md', 'prd.md'], META)
+    writeFileSync(join(dir, 'mrd.md'), mrdNoGo)
+    try {
+      const zhRes = await mount(workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(zhRes.kind).toBe('success')
+      expect(zhRes.text).toContain('；no-go 豁免：MR-002')
+      expect(zhRes.text).not.toContain('; no-go exempted')
+
+      const enLang = { get: () => 'en', subscribe: () => () => {}, text: (_z: string, en: string) => en }
+      const enRes = await mount(workspace, { contentDir: CONTENT_DIR, language: enLang }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(enRes.kind).toBe('success')
+      expect(enRes.text).toContain('; no-go exempted: MR-002')
+      expect(enRes.text).not.toMatch(/[\u4e00-\u9fff]/)
+    } finally {
+      cleanup()
+    }
+  })
 })

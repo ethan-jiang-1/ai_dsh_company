@@ -270,6 +270,25 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
       )
       expect(missingEntry.kind).toBe('error')
       expect(missingEntry.text).not.toMatch(cjk)
+
+      // BUG-415 Blocker 1：host readContext 在 en 模式下必须透传 lang='en' 给 pickSessionTurn，落盘摘录不得出现「用户：/分身：」
+      const enEvents = [
+        { type: 'turn/start', data: { turn: 1 }, time: at },
+        { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Check pending items' }] }, time: at },
+        { type: 'assistant/message', data: { turn: 1, step: 1, message: { content: [{ type: 'text', text: 'Zero pending items' }] } }, time: at },
+      ]
+      const enSaved = await invokeCultivation(
+        cultivationRegistrations({}, query({
+          observeSession: async (sessionId: string) => ({ header: { id: sessionId, agentPreset: 'cfo' }, events: enEvents }),
+        }), workspace, undefined, undefined, undefined, en).command,
+        'ceo', workspace, `correct --context=${tokenOf({ kind: 'session', ref: 'session-en', label: 'Closeout' })} List pending items ::`,
+      )
+      expect(enSaved.kind).toBe('success')
+      const created = recordsOf(workspace)
+      expect(created).toHaveLength(1)
+      expect(created[0]!.contexts?.[0]?.excerpt).toContain('User:')
+      expect(created[0]!.contexts?.[0]?.excerpt).toContain('Double:')
+      expect(created[0]!.contexts?.[0]?.excerpt).not.toMatch(cjk)
     })
   })
 })

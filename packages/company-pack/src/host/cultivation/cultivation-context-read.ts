@@ -78,7 +78,8 @@ async function readSessionContext(
       return { problem: t('背景会话不是子会话（origin 不是 subagent）。', 'This context session is not a subagent session (origin is not subagent).') }
     }
   }
-  const picked = pickSessionTurn(observation.events, ref.turn)
+  const lang = t('zh', 'en') === 'en' ? 'en' : 'zh'
+  const picked = pickSessionTurn(observation.events, ref.turn, lang)
   if (picked === null) {
     return {
       problem: ref.turn === undefined

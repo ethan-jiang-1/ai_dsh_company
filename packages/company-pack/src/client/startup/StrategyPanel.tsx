@@ -240,7 +240,10 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
 
   useEffect(() => {
     mountedRef.current = true
-    return () => { mountedRef.current = false }
+    return () => {
+      mountedRef.current = false
+      reloadControllerRef.current?.abort()
+    }
   }, [])
 
   useEffect(() => {

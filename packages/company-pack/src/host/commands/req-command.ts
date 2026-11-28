@@ -273,6 +273,7 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
         : deliveryMode === 'managed-service'
           ? '; delivery mode = managed-service (SLA/on-call/monthly reports belong to COO; renewal economics to CFO; docs in content/delivery-modes/managed-service/)'
           : `; delivery mode = ${deliveryMode}${deliveryDeclared ? '' : ' (default)'}`
+      const unknownLabel = tr('未知', 'unknown')
       if (rules !== null && rules.layers !== undefined) {
         const allowed = new Set(rules.layers)
         const unsupported = parseDeclaredLayers(metaText).filter(isLayer).filter(layer => !allowed.has(layer))
@@ -280,8 +281,8 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
           return {
             kind: 'error' as const,
             text: tr(
-              `产品类型「${rules.productType ?? resolution.id ?? '未知'}」不支持需求层 ${unsupported.join('/')}；可用层：${rules.layers.join('/')}`,
-              `Product type "${rules.productType ?? resolution.id ?? 'unknown'}" does not support requirement layer(s) ${unsupported.join('/')}; available layers: ${rules.layers.join('/')}`,
+              `产品类型「${rules.productType ?? resolution.id ?? unknownLabel}」不支持需求层 ${unsupported.join('/')}；可用层：${rules.layers.join('/')}`,
+              `Product type "${rules.productType ?? resolution.id ?? unknownLabel}" does not support requirement layer(s) ${unsupported.join('/')}; available layers: ${rules.layers.join('/')}`,
             ),
           }
         }
@@ -306,8 +307,8 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
         return {
           kind: 'success' as const,
           text: tr(
-            `本产品类型（${rules.productType ?? '未知'}）不走五层编号体系（层 = ${(rules.layers ?? []).join('/')}）；按 product-types/${rules.productType ?? ''}/overview.md 的文档链自查。`,
-            `This product type (${rules.productType ?? 'unknown'}) does not use the five-layer numbering system (layers = ${(rules.layers ?? []).join('/')}); self-check against the document chain in product-types/${rules.productType ?? ''}/overview.md.`,
+            `本产品类型（${rules.productType ?? unknownLabel}）不走五层编号体系（层 = ${(rules.layers ?? []).join('/')}）；按 product-types/${rules.productType ?? ''}/overview.md 的文档链自查。`,
+            `This product type (${rules.productType ?? unknownLabel}) does not use the five-layer numbering system (layers = ${(rules.layers ?? []).join('/')}); self-check against the document chain in product-types/${rules.productType ?? ''}/overview.md.`,
           ),
         }
       }
@@ -329,7 +330,9 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
         return { kind: 'error' as const, text: tr(`编号校验失败（${parsed.slug}）：\n${detail}`, `Numbering check failed (${parsed.slug}):\n${detail}`) }
       }
       const { counts, definitions, edges, exemptedNoGo } = result.index
-      const exemptedNote = exemptedNoGo.length === 0 ? '' : `; no-go exempted (${exemptedNoGo.join(', ')})`
+      const exemptedNote = exemptedNoGo.length === 0
+        ? ''
+        : `${tr('；no-go 豁免：', '; no-go exempted: ')}${exemptedNoGo.join(', ')}`
       return {
         kind: 'success' as const,
         text: tr(

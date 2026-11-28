@@ -1568,4 +1568,59 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  it('BUG-415：HQ 卸载后切主会话再从左侧栏重进 main 槽，registerWaveS3Ux 自动复位受控 cultivationRole', () => {
+    let sessionsById: Record<string, { id: SessionId; origin?: string; retainedBy?: { mainView?: number } }> = {
+      's-ceo': { id: 's-ceo' as SessionId, origin: 'human', retainedBy: { mainView: 1 } },
+    }
+    const listeners = new Set<() => void>()
+    const disposeHandlers: Array<() => void> = []
+    let mainInject: (() => Record<string, unknown>) | undefined
+    const fakeCtx = {
+      locale: { bind: () => makeT(zh) },
+      on: (ev: string, fn: () => void) => { if (ev === 'dispose') disposeHandlers.push(fn) },
+      inject: (_deps: readonly string[], fn: (sc: unknown) => void) => {
+        fn({
+          slots: {
+            inject: (_slot: string, factory: () => unknown) => { factory() },
+            register: (def: { name: string; inject?: () => Record<string, unknown> }) => {
+              if (def.name === 'main') mainInject = def.inject
+              return () => {}
+            },
+          },
+          layout: { selectPanel: () => {} },
+          sessions: {
+            list: {
+              getSnapshot: () => ({ byId: sessionsById }),
+              subscribe: (listener: () => void) => {
+                listeners.add(listener)
+                return () => { listeners.delete(listener) }
+              },
+            },
+            binding: () => undefined,
+          },
+          uiWorkspace: { openSession: () => {} },
+          remote: { session: {}, workspaceFiles: {}, commands: {} },
+          sidebarRight: { mounted: { getSnapshot: () => 's-ceo', subscribe: () => () => {} }, openResource: () => {} },
+        })
+      },
+    }
+    const handle = registerWaveS3Ux(fakeCtx as never, { attention: createAttentionRegistry(), startupStore: createStartupStore() })
+    handle.openHq('cultivation', { cultivationRole: 'cfo' })
+    const readRole = () => {
+      const props = mainInject?.() as { hooks?: { cultivationRole?: { getSnapshot: () => string | null } } } | undefined
+      return props?.hooks?.cultivationRole?.getSnapshot()
+    }
+    expect(readRole()).toBe('cfo')
+
+    // 模拟离开 HQ（unmount）→ 切至 vp-eng（经过空档期再进入 s-vpeng）→ 经左侧栏直接打开 main 槽（不走 openHq）
+    sessionsById = {}
+    for (const fn of listeners) fn()
+    sessionsById = { 's-vpeng': { id: 's-vpeng' as SessionId, origin: 'human', retainedBy: { mainView: 1 } } }
+    for (const fn of listeners) fn()
+    expect(readRole()).toBeNull()
+
+    for (const fn of disposeHandlers) fn()
+    expect(listeners.size).toBe(0)
+  })
 })

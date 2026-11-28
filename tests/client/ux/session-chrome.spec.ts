@@ -71,6 +71,20 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     expect(host.textContent).toContain('1/3')
     expect(host.textContent).toContain('1')
 
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-paused-tasks' as SessionId,
+        useSessions: (sel: (state: unknown) => unknown) => sel({
+          projectionsBySession: {
+            's-paused-tasks': { values: { agentPreset: 'cfo', agentTeam: { tasks: [{ id: 't1', status: 'pending' }] } } },
+          },
+        }),
+        useAttentionItems: (sel: (items: readonly unknown[]) => unknown) => sel([]),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.querySelector('.wk-session-pulse-tag-outline')).not.toBeNull()
+
     const idleSessions = (sel: (state: unknown) => unknown) => sel({
       projectionsBySession: { 's-idle': { values: { agentPreset: 'cfo' } } },
     })

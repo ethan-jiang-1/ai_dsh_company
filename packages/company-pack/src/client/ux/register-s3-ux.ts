@@ -44,6 +44,15 @@ export interface WaveS3Handle {
 }
 
 /** 挂载 Wave S3 全局「梦之队总部」面板与内嵌培养工坊。 */
+function mainViewSessionIdOf(byId: Readonly<Record<string, { readonly id: SessionId; readonly origin?: string; readonly retainedBy?: { readonly mainView?: number } } | undefined>>): SessionId | undefined {
+  for (const item of Object.values(byId)) {
+    if (item !== undefined && item.origin !== 'subagent' && (item.retainedBy?.mainView ?? 0) > 0) {
+      return item.id
+    }
+  }
+  return undefined
+}
+
 export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Handle {
   const t = ctx.locale.bind(COMPANY_NS)
   const hqSectionStore = createHqSectionStore()
@@ -53,6 +62,17 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
   ctx.inject(
     ['slots', 'layout', 'sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sidebarRight'],
     (scoped) => {
+      let lastMainSessionId = mainViewSessionIdOf(scoped.sessions.list.getSnapshot().byId)
+      const unsubscribeMainWatcher = scoped.sessions.list.subscribe(() => {
+        const nextMainSessionId = mainViewSessionIdOf(scoped.sessions.list.getSnapshot().byId)
+        if (nextMainSessionId === undefined) return
+        if (lastMainSessionId !== undefined && nextMainSessionId !== lastMainSessionId) {
+          hqSectionStore.selectCultivationRole(null)
+        }
+        lastMainSessionId = nextMainSessionId
+      })
+      const disposerCarrier = ctx as unknown as { readonly on?: (event: string, fn: () => void) => void }
+      if (typeof disposerCarrier.on === 'function') disposerCarrier.on('dispose', unsubscribeMainWatcher)
       const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped)
       const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
