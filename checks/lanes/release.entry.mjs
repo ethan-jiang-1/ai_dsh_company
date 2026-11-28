@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { plainNodeEnv, releaseProcesses } from '../../tools/drivers/release-process.mjs'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
 
@@ -75,8 +76,12 @@ try {
     DSH_COMPANY_HOME: companyHome,
     // vendor 通道安装侧有 browser 两包；显式开，避免 auto 探测从 profile 看而误关。
     DSH_COMPANY_BROWSER: 'on',
-    npm_config_cache: join(home, 'tmp/npm-cache'), npm_config_store_dir: join(ROOT, '.pnpm-store'),
-    npm_config_verify_deps_before_run: 'false',
+    ...pnpmIsolationEnv({
+      storeDir: join(ROOT, '.pnpm-store'),
+      cacheDir: join(home, 'cache/pnpm'),
+      npmCacheDir: join(home, 'tmp/npm-cache'),
+      verifyDepsBeforeRun: false,
+    }),
   })
   processes = releaseProcesses({ cwd: ROOT, env })
   const run = (cmd, args, opts) => processes.run(cmd, args, opts)
@@ -128,7 +133,6 @@ try {
   // FAQ 20：自定义 profile 首次用 shipped web template；不手写 package.json / bundle list。
   await run(process.execPath, [cli, '--profile', PROFILE, '--from-default-profile', 'web', '--dump-default-config'],
     { cwd: home, timeoutMs: 120_000 })
-  writeFileSync(join(profileDir, '.npmrc'), `store-dir=${join(ROOT, '.pnpm-store')}\ncache-dir=${join(home, 'cache/pnpm')}\n`)
   const initialized = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8'))
   check('官方 init 的 dependencies 是对象', typeof initialized.dependencies === 'object' && initialized.dependencies !== null)
   check('官方 init 不写 patchReload', !Object.hasOwn(initialized.dsh?.profile ?? {}, 'patchReload'))
@@ -186,7 +190,6 @@ try {
   const inApp = processes.start(process.execPath, [cli, '--profile', inAppProfile, '--', '--port', '0', '--no-open'], { timeoutMs: 180_000 })
   try {
     const inAppBanner = await inApp.waitFor(/http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+)/, BOOT_TIMEOUT_MS)
-    writeFileSync(join(inAppDir, '.npmrc'), `store-dir=${join(ROOT, '.pnpm-store')}\ncache-dir=${join(home, 'cache/pnpm')}\n`)
     const inAppInit = JSON.parse(readFileSync(join(inAppDir, 'package.json'), 'utf8'))
     check('shipped web profile 自动初始化（base+web-app）', ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']
       .every(bundle => (inAppInit?.dsh?.profile?.bundles ?? []).includes(bundle)))

@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 
 const BASE = join(ROOT, 'runtime/external-workspace-smoke')
@@ -20,7 +21,7 @@ const HOME = join(BASE, 'home'); const MOVED = join(BASE, 'home-moved'); const E
 const failures = []; const active = new Set()
 const check = (label, ok, detail = '') => { console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail ? `（${detail}）` : ''}`); if (!ok) failures.push(label) }
 const sha = p => createHash('sha256').update(readFileSync(p)).digest('hex')
-const envFor = (home) => ({ HOME: join(BASE, 'user'), DSH_HOME: home, DSH_COMPANY_HOME: EXT, PATH: `${join(BASE, 'bin')}:${process.env.PATH}`, npm_config_store_dir: join(BASE, 'store'), npm_config_cache: join(BASE, 'cache') })
+const envFor = (home) => ({ HOME: join(BASE, 'user'), DSH_HOME: home, DSH_COMPANY_HOME: EXT, PATH: `${join(BASE, 'bin')}:${process.env.PATH}`, ...pnpmIsolationEnv({ storeDir: join(BASE, 'store'), cacheDir: join(BASE, 'cache') }) })
 const dsh = (home, args) => spawnSync(join(BASE, 'bin/dsh'), args, { cwd: BASE, env: envFor(home), encoding: 'utf8', timeout: 180_000 })
 const boot = (home) => {
   const child = spawn(join(BASE, 'bin/dsh'), ['--profile', 'web', '--', '--port', '0', '--no-open'], { cwd: BASE, env: envFor(home), stdio: ['ignore', 'pipe', 'pipe'] })

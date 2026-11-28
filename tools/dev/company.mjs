@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { devTarballName, ensureDefaultPort, migrationNotice, planDevStart, resolveDevMode, shouldReuseBuild, splitLauncherPatchArgs } from '../lib/core/dev-install.mjs'
+import { devTarballName, ensureDefaultPort, migrationNotice, planDevStart, pnpmIsolationEnv, resolveDevMode, shouldReuseBuild, splitLauncherPatchArgs } from '../lib/core/dev-install.mjs'
 import { devBuildFingerprint } from '../lib/core/pack-source.mjs'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
 import { redactTokenUrls } from '../lib/session/session-diagnose.mjs'
@@ -69,7 +69,17 @@ for (let i = 0; i < args.length; i += 1) {
 const { launcherArgs, passthrough } = splitLauncherPatchArgs(rawPassthrough, process.cwd())
 // 端口是环境状态：没点名 --port 时交系统分配，避免撞上日常 GUI（通常 3080）。
 const childArgs = ensureDefaultPort(passthrough)
-const env = { ...process.env, DSH_HOME: home, DSH_COMPANY_HOME: workspace }
+const env = {
+  ...process.env,
+  ...pnpmIsolationEnv({
+    storeDir: join(root, '.pnpm-store'),
+    cacheDir: join(home, 'cache/pnpm'),
+    npmCacheDir: join(home, 'cache/npm'),
+    baseEnv: process.env,
+  }),
+  DSH_HOME: home,
+  DSH_COMPANY_HOME: workspace,
+}
 const run = (argv, options = {}) => {
   const result = spawnSync(argv[0], argv.slice(1), { cwd: root, env, stdio: 'inherit', ...options })
   if (result.status !== 0) {

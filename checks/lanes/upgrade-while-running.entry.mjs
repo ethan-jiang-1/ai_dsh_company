@@ -9,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 
 const BASE = join(ROOT, 'runtime/upgrade-while-running-smoke')
@@ -25,7 +26,7 @@ const V2 = join(BASE, `dsh-company-pack-${V2_VERSION}.tgz`)
 const HOME = join(BASE, 'home'); const WS = join(HOME, 'company-workspace')
 const failures = []; const active = new Set()
 const check = (label, ok, detail = '') => { console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${detail ? `（${detail}）` : ''}`); if (!ok) failures.push(label) }
-const env = { HOME: join(BASE, 'user'), DSH_HOME: HOME, DSH_COMPANY_HOME: WS, PATH: `${join(BASE, 'bin')}:${process.env.PATH}`, npm_config_store_dir: join(BASE, 'store'), npm_config_cache: join(BASE, 'cache') }
+const env = { HOME: join(BASE, 'user'), DSH_HOME: HOME, DSH_COMPANY_HOME: WS, PATH: `${join(BASE, 'bin')}:${process.env.PATH}`, ...pnpmIsolationEnv({ storeDir: join(BASE, 'store'), cacheDir: join(BASE, 'cache') }) }
 const dsh = args => spawnSync(join(BASE, 'bin/dsh'), args, { cwd: BASE, env, encoding: 'utf8', timeout: 300_000 })
 const boot = () => {
   const child = spawn(join(BASE, 'bin/dsh'), ['--profile', 'web', '--', '--port', '0', '--no-open'], { cwd: BASE, env, stdio: ['ignore', 'pipe', 'pipe'] })

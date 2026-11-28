@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { plainNodeEnv } from '../../tools/drivers/release-process.mjs'
 import { COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
 
@@ -69,8 +70,7 @@ function envFor(name, base, browser) {
     DSH_HOME: join(base, 'home'),
     DSH_COMPANY_HOME: join(base, 'company'),
     DSH_COMPANY_BOOTSTRAP: 'if-missing',
-    npm_config_cache: join(base, 'npm-cache'),
-    npm_config_store_dir: join(base, 'store'),
+    ...pnpmIsolationEnv({ storeDir: join(base, 'store'), cacheDir: join(base, 'pnpm-cache'), npmCacheDir: join(base, 'npm-cache') }),
     COREPACK_ENABLE_NETWORK: '1',
   }
   // 继承的 dev 值会污染 auto/off；只有显式 on/off 才写回。

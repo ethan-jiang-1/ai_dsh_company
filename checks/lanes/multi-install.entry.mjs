@@ -16,6 +16,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 
 const KEEP = process.argv.includes('--keep')
@@ -32,7 +33,7 @@ const check = (label, ok, detail = '') => {
 const envFor = (home, workspace) => ({
   HOME: join(home, 'user'), DSH_HOME: join(home, 'dsh'), DSH_COMPANY_HOME: workspace,
   PATH: `${join(BASE, 'bin')}:${process.env.PATH}`,
-  npm_config_store_dir: join(home, 'store'), npm_config_cache: join(home, 'cache'),
+  ...pnpmIsolationEnv({ storeDir: join(home, 'store'), cacheDir: join(home, 'cache') }),
 })
 const shim = () => {
   mkdirSync(join(BASE, 'bin'), { recursive: true })

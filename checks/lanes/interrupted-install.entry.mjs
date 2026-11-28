@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 
 const BASE = join(ROOT, 'runtime/interrupted-install-smoke')
@@ -24,7 +25,8 @@ const check = (label, ok, detail = '') => { console.log(`  ${ok ? 'PASS' : 'FAIL
 const sha = p => createHash('sha256').update(readFileSync(p)).digest('hex')
 const env = {
   HOME: join(BASE, 'user'), DSH_HOME: HOME, DSH_COMPANY_HOME: WS,
-  PATH: `${join(BASE, 'bin')}:${process.env.PATH}`, npm_config_store_dir: join(BASE, 'store'), npm_config_cache: join(BASE, 'cache'),
+  PATH: `${join(BASE, 'bin')}:${process.env.PATH}`,
+  ...pnpmIsolationEnv({ storeDir: join(BASE, 'store'), cacheDir: join(BASE, 'cache') }),
 }
 const dsh = (args, options = {}) => spawnSync(join(BASE, 'bin/dsh'), args, { cwd: BASE, env, encoding: 'utf8', timeout: 180_000, ...options })
 const profile = () => join(HOME, 'profiles/web')

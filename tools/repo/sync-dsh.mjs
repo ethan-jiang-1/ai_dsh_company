@@ -8,6 +8,7 @@ import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
 import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { requireDevHome } from '../lib/core/runtime-home.mjs'
+import { pnpmIsolationEnv } from '../lib/core/dev-install.mjs'
 import { assertProcessReview, pinTransaction, replaceOne } from '../lib/release/pin-transaction.mjs'
 import { plainNodeEnv, releaseProcesses } from '../drivers/release-process.mjs'
 
@@ -23,8 +24,13 @@ try {
   }
   const home = pin === undefined ? undefined : requireDevHome('sync-dsh')
   const env = plainNodeEnv({ ...process.env, ...(home ? {
-    DSH_HOME: home, npm_config_cache: join(home, 'tmp/npm-cache'), npm_config_store_dir: join(ROOT, '.pnpm-store'),
-    npm_config_verify_deps_before_run: 'false',
+    DSH_HOME: home,
+    ...pnpmIsolationEnv({
+      storeDir: join(ROOT, '.pnpm-store'),
+      cacheDir: join(home, 'cache/pnpm'),
+      npmCacheDir: join(home, 'tmp/npm-cache'),
+      verifyDepsBeforeRun: false,
+    }),
   } : {}) })
   processes = releaseProcesses({ cwd: ROOT, env })
   const run = (cmd, argv, options) => processes.run(cmd, argv, options)

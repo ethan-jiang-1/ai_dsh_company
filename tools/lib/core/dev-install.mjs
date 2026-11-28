@@ -14,6 +14,40 @@ export function resolveDevMode(argv = []) {
 }
 
 /**
+ * 构造 pnpm v11 生效的 store/cache 隔离环境变量（BUG-424）：
+ * pnpm v11 起忽略项目 `.npmrc` 中的 `store-dir`/`cache-dir` 及 `npm_config_store_dir` /
+ * `npm_config_verify_deps_before_run`，必须显式设置 `pnpm_config_*`（并保留 `npm_config_cache` 供 `npm pack` 使用）。
+ * 传入 `baseEnv` 时尊重调用方已显式设置的覆盖值。
+ *
+ * @param {{
+ *   storeDir: string,
+ *   cacheDir: string,
+ *   npmCacheDir?: string,
+ *   verifyDepsBeforeRun?: boolean | string,
+ *   baseEnv?: Record<string, string | undefined>,
+ * }} options
+ */
+export function pnpmIsolationEnv({
+  storeDir,
+  cacheDir,
+  npmCacheDir = cacheDir,
+  verifyDepsBeforeRun,
+  baseEnv,
+}) {
+  if (typeof storeDir !== 'string' || storeDir === '') throw new Error('pnpmIsolationEnv: storeDir 缺失')
+  if (typeof cacheDir !== 'string' || cacheDir === '') throw new Error('pnpmIsolationEnv: cacheDir 缺失')
+  const out = {
+    pnpm_config_store_dir: baseEnv?.pnpm_config_store_dir || storeDir,
+    pnpm_config_cache_dir: baseEnv?.pnpm_config_cache_dir || cacheDir,
+    npm_config_cache: baseEnv?.npm_config_cache || npmCacheDir,
+  }
+  if (verifyDepsBeforeRun !== undefined) {
+    out.pnpm_config_verify_deps_before_run = baseEnv?.pnpm_config_verify_deps_before_run ?? String(verifyDepsBeforeRun)
+  }
+  return out
+}
+
+/**
  * 拆分 `pnpm company` 透传参数中的 DSH launcher `--patch <path>` / `--patch=<path>` 选项：
  * DSH CLI 仅在 `--` 之前解析 launcher overlay（`vendor/dsh/apps/cli/src/args.ts`），
  * 且子进程 `cwd` 是 `company-workspace/` 而非调用者目录，因此必须在调用者 `cwd` 下先转绝对路径，

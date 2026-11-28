@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import { COMPANY_ROLE_IDS } from '../../../tools/lib/company/company-roles.mjs'
@@ -10,6 +10,7 @@ import {
   migrationNotice,
   needsInstall,
   planDevStart,
+  pnpmIsolationEnv,
   resolveDevMode,
   shouldReuseBuild,
   splitLauncherPatchArgs,
@@ -129,5 +130,44 @@ describe('dev 初始化工具与角色唯一事实家', () => {
     const launcher = readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')
     expect(launcher).toContain('splitLauncherPatchArgs')
     expect(launcher).toMatch(/\.\.\.launcherArgs,\s*'--',\s*\.\.\.childArgs/)
+  })
+
+  // 负例留证 2026-11-28：把 tools/dev/company.mjs 或 checks/lanes/*.entry.mjs 退回失效的 npm_config_store_dir / 仅写 .npmrc ⇒ 本组回归红（pnpm v11 忽略两者并报 ERR_PNPM_UNEXPECTED_STORE）；统一走 pnpmIsolationEnv 后绿。BUG-424
+  it('BUG-424：pnpmIsolationEnv 走 pnpm v11 生效的 pnpm_config_* 且全仓 dev 启动器与隔离车道零残留失效的 npm_config_store_dir', () => {
+    expect(pnpmIsolationEnv({
+      storeDir: '/repo/.pnpm-store',
+      cacheDir: '/home/cache/pnpm',
+      npmCacheDir: '/home/cache/npm',
+      verifyDepsBeforeRun: false,
+    })).toEqual({
+      pnpm_config_store_dir: '/repo/.pnpm-store',
+      pnpm_config_cache_dir: '/home/cache/pnpm',
+      npm_config_cache: '/home/cache/npm',
+      pnpm_config_verify_deps_before_run: 'false',
+    })
+    // 调用方已显式设 pnpm_config_store_dir 时尊重覆盖；缺 storeDir/cacheDir 时 fail-closed
+    expect(pnpmIsolationEnv({
+      storeDir: '/repo/.pnpm-store',
+      cacheDir: '/home/cache/pnpm',
+      baseEnv: { pnpm_config_store_dir: '/custom/store' },
+    }).pnpm_config_store_dir).toBe('/custom/store')
+    expect(() => pnpmIsolationEnv({ storeDir: '', cacheDir: '/home/cache/pnpm' })).toThrow('storeDir')
+    expect(() => pnpmIsolationEnv({ storeDir: '/repo/.pnpm-store', cacheDir: '' })).toThrow('cacheDir')
+
+    // 全仓扫描：dev 启动器、sync-dsh 与所有隔离车道不得再使用被 pnpm v11 忽略的 npm_config_store_dir / npm_config_verify_deps_before_run
+    const checkedFiles = [
+      'tools/dev/company.mjs',
+      'tools/repo/sync-dsh.mjs',
+      ...readdirSync(join(ROOT, 'checks/lanes'))
+        .filter(f => f.endsWith('.mjs'))
+        .map(f => `checks/lanes/${f}`),
+    ]
+    for (const rel of checkedFiles) {
+      const content = readFileSync(join(ROOT, rel), 'utf8')
+      expect(content, `${rel} 不得使用被 pnpm v11 忽略的 npm_config_store_dir`).not.toContain('npm_config_store_dir')
+      expect(content, `${rel} 不得使用被 pnpm v11 忽略的 npm_config_verify_deps_before_run`).not.toContain('npm_config_verify_deps_before_run')
+    }
+    expect(readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')).toContain('pnpmIsolationEnv(')
+    expect(readFileSync(join(ROOT, 'tools/repo/sync-dsh.mjs'), 'utf8')).toContain('pnpmIsolationEnv(')
   })
 })

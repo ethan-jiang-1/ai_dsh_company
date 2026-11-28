@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { plainNodeEnv, releaseProcesses } from '../../tools/drivers/release-process.mjs'
 
 const PROFILE = 'revoke-recovery'
@@ -56,15 +57,17 @@ try {
     ...process.env,
     DSH_HOME: home,
     DSH_COMPANY_HOME: company,
-    npm_config_cache: join(home, 'tmp/npm-cache'),
-    npm_config_store_dir: join(ROOT, '.pnpm-store'),
-    npm_config_verify_deps_before_run: 'false',
+    ...pnpmIsolationEnv({
+      storeDir: join(ROOT, '.pnpm-store'),
+      cacheDir: join(home, 'cache/pnpm'),
+      npmCacheDir: join(home, 'tmp/npm-cache'),
+      verifyDepsBeforeRun: false,
+    }),
   })
   processes = releaseProcesses({ cwd: ROOT, env })
   if (!existsSync(pack)) throw new Error(`缺 tarball：${pack}；先跑 tools/release/export-dist.mjs`)
   await processes.run(process.execPath, [cli, '--profile', PROFILE, '--from-default-profile', 'web',
     '--dump-default-config'], { cwd: home, timeoutMs: 120_000 })
-  writeFileSync(join(profileDir, '.npmrc'), `store-dir=${join(ROOT, '.pnpm-store')}\ncache-dir=${join(home, 'cache/pnpm')}\n`)
   await processes.run(process.execPath, [cli, 'plugin', '--profile', PROFILE, 'add', `file:${pack}`], { timeoutMs: 180_000 })
   await boot()
   check('首次 boot 建立公司状态', existsSync(join(company, '.dsh-company/kb/company.md')))

@@ -70,7 +70,7 @@
 2. **越界需求优先用"重定向"消灭，而不是申请**：凡工具要把状态写到 HOME（缓存 / store / 配置），
    **先配置重定向进仓库 gitignored 区，再首次使用**。已有落点：
    - DSH 数据层：`DSH_HOME=runtime/harness-home`（env.sh，双 home）
-   - pnpm store：仓库根 `.pnpm-store/`；dev profile 的 `.npmrc` 把 `store-dir` / `cache-dir` 钉在 repo 内
+   - pnpm store：仓库根 `.pnpm-store/`；dev 启动器与隔离车道通过 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 钉在 repo 内（pnpm v11 不再读项目 `.npmrc` 与 `npm_config_store_dir`）
    - dev profile 的 pack：默认 `npm pack` + `plugin add file:<tgz>`（用户侧同形）；`pnpm company --link` 是显式快速通道
    - 排练/探针 cwd：`runtime/rehearsal-workspace/`
    **新工具进工具链时，重定向配置必须在首次使用前完成**——这是引导配方（[bootstrap](./guides/bootstrap.md)）的一部分。

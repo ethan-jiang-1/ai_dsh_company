@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { plainNodeEnv } from '../../tools/drivers/release-process.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 
 const KEEP = process.argv.includes('--keep')
@@ -41,7 +42,7 @@ function envFor(caseDir, home, company, extra = {}) {
     DSH_HOME: home,
        PATH: `${join(process.execPath, '..')}:${process.env.PATH ?? ''}`,
     COREPACK_ENABLE_NETWORK: '1',
-    npm_config_cache: join(caseDir, 'npm-cache'),
+    ...pnpmIsolationEnv({ storeDir: join(caseDir, 'store'), cacheDir: join(caseDir, 'pnpm-cache'), npmCacheDir: join(caseDir, 'npm-cache') }),
     ...extra,
   }
   if (company === undefined) delete env.DSH_COMPANY_HOME
