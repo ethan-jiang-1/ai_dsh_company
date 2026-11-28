@@ -1,12 +1,12 @@
 ---
-status: 修复就绪
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-409：HQ「台账与成品」页漏传 `useProjection`，导致 Host `companySessionPulse` 实时失效刷新在总部失效
 
-> 严重级别：P1（功能断接：总部「台账与成品」通过 `as unknown as` 绕过 TS 类型检查漏传 `useProjection`，新成品 `present` 或动议台账更新推送 `companySessionPulse` 后总部不会自动失效重读，台账悄然退回 30s 轮询）｜发现：2026-11-28｜状态：修复就绪（用户 2026-11-28 明确授权全部修复并显性留痕）
+> 严重级别：P1（功能断接：总部「台账与成品」通过 `as unknown as` 绕过 TS 类型检查漏传 `useProjection`，新成品 `present` 或动议台账更新推送 `companySessionPulse` 后总部不会自动失效重读，台账悄然退回 30s 轮询）｜发现：2026-11-28｜状态：已修（`acbeb827` / `a586b619`）｜审查：独立只读盲审两轮通过（`cb8cce44-b1f2-40a6-84de-e920b6427d70`，0 阻断）｜留痕：Note [2026-11-28-flagship-ux-ui-dsh-showcase.md](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
 
 ## 症状
 
@@ -16,7 +16,7 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = client**：
-  - [company-hq.tsx](../../packages/company-pack/src/client/ux/company-hq.tsx#L772-L808)
+  - [company-hq.tsx](../../../packages/company-pack/src/client/ux/company-hq.tsx#L772-L808)
 
 ## 复现
 
@@ -28,8 +28,8 @@ pnpm test tests/client/ux/company-hq.spec.ts
 
 ## 根因与证据
 
-- [company-hq.tsx](../../packages/company-pack/src/client/ux/company-hq.tsx#L780-L805) 渲染 `<DeliverablesTab>` 与 `<LedgerTab>` 时通过 `as unknown as DeliverablesTabProps` / `as unknown as LedgerTabProps` 强转，漏传了 `useProjection` prop；
-- 两组件内部通过 `useCompanySessionPulse(props.useProjection)` 读取 `companySessionPulse` 作为 `useWorkspaceText` 的 `invalidationKey`（[DeliverablesTab.tsx](../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx#L349-L350)、[LedgerTab.tsx](../../packages/company-pack/src/client/tabs/LedgerTab.tsx#L153-L154)），缺席时恒得 `undefined`。
+- [company-hq.tsx](../../../packages/company-pack/src/client/ux/company-hq.tsx#L780-L805) 渲染 `<DeliverablesTab>` 与 `<LedgerTab>` 时通过 `as unknown as DeliverablesTabProps` / `as unknown as LedgerTabProps` 强转，漏传了 `useProjection` prop；
+- 两组件内部通过 `useCompanySessionPulse(props.useProjection)` 读取 `companySessionPulse` 作为 `useWorkspaceText` 的 `invalidationKey`（[DeliverablesTab.tsx](../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx#L349-L350)、[LedgerTab.tsx](../../../packages/company-pack/src/client/tabs/LedgerTab.tsx#L153-L154)），缺席时恒得 `undefined`。
 
 ## 失败类与同类排查
 
@@ -40,3 +40,10 @@ pnpm test tests/client/ux/company-hq.spec.ts
 
 - 同一条命令 `pnpm test tests/client/ux/company-hq.spec.ts` 修前红、修后绿；
 - `CompanyHqPage` 基于已订阅的 `projectionsBySession[primarySession.id]?.values` 构造 `useProjection` 透传给 `<DeliverablesTab>` 与 `<LedgerTab>`；当 `companySessionPulse.presentedCount` / `revision` 递增时，两者立即各触发一次重读（`readCatalog` / `readLedger` 调用次数 1→2），且无多刷或空指针错误。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-hq.tsx`、`tests/client/ux/company-hq.spec.ts`。
+- 红：先加 `BUG-409` 脉冲失效测试后实跑 `pnpm test tests/client/ux/company-hq.spec.ts` → `2 failed | 15 passed (17)`（`companySessionPulse` 递增后 `readCatalog` 与 `readLedger` 调用次数均停留在 `1`，未触发重读）。
+- 绿：`CompanyHqPage` 派生 `usePrimaryProjection`（同形支持上游 `UseProjection` 二参 `selector` 重载与 `projectionsBySession → primarySession.projectionValues` 按 key 回退）透传至 `<DeliverablesTab>` 与 `<LedgerTab>` 后复跑 `pnpm test tests/client/ux/company-hq.spec.ts` → `17 passed (17)`（`projectionsBySession` 1→2 与 `projectionValues` 回退 3→4 均实时重读；首修 `acbeb827`，N1 加固 `a586b619`）。
+- 提交：commit a586b619

@@ -4,6 +4,9 @@
 
 ## 修复流水（倒序）
 
+- **BUG-408 / BUG-409 / BUG-410 / BUG-411**（2026-11-28，UX 实图复核深扫批次 / P1×2 + P2×2）：① `CultivationInbox` 按当前角色下方可见集合（`mine ∪ processedForViewer ∪ adoptedForViewer`）去重计数并配齐全块与人类自纠正行 `zh`/`en` 第三人称只读词表，消除跨角色只读假计数、悬空「在下面」与第一人称错位；② `CompanyHqPage` 派生 `usePrimaryProjection`（支持二参 `selector` 与按 key 回退）透传给 `DeliverablesTab`/`LedgerTab` 恢复 Host `companySessionPulse` 实时失效刷新；③ 严格对齐上游 `SessionSummary.title`/`displayTitle` 与 `tree.ts` 过滤冷启动目录名占位、保留显式同名持久化标题并补 `hq.sessionUnnamed` 双语键；④ `MotionDossierTab` 草稿切 `outline` + 文档图标、`RoleProfileTab` 近期动议改 `.wk-role-motions` 纵向两行堆叠并锁日期不换行、`.wk-hq-row > :not(.wk-hq-row-label)` 锁单行不换行，同步升级 16 页满数据真 Chromium 实拍并逐张目视核验——
+  [408](BUG-408-hq-cultivation-readonly-false-count-dangling-pointer-and-pronoun-mismatch.md)、[409](BUG-409-hq-ledger-and-deliverables-missing-use-projection-pulse.md)、[410](BUG-410-hq-cold-start-history-session-shows-workspace-basename.md)、[411](BUG-411-resource-tabs-draft-affordance-and-recent-motions-layout.md)。证据提交 `acbeb827` / `a586b619`。
+
 - **BUG-407**（2026-11-27，P1 / infra & lanes）：`.githooks/pre-push` 职责归位为免浏览器/免 `DSH_HOME` 秒级安全网，将 `client-load`/`preset`/`replay` 解耦至开发收口 `pnpm smoke:surface`（`--lanes-only`）与发版门 `pnpm release --verify`（补齐 `replay-smoke`）；新增 `planVitestRun` 将 `vitest related` 与 `targeted` 收敛为最多一次调用（小改动合并去重、大改动单次全测封顶，消灭 84.8s 倒挂）；`security-scan` 改原生 blob SHA-1 + 6 路并发、`markdown-links` 扩缓存至 4096、`preset.entry.mjs` 并发建会话（10.8s→5.45s）——
   [407](BUG-407-prepush-serial-pipeline-duplicate-vitest-and-double-web-boot.md)。证据提交 `a01238c1`。
 

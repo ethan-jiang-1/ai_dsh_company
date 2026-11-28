@@ -2,16 +2,25 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 408；已分配 BUG-001..407。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 412；已分配 BUG-001..411。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-**活跃 0 张（BUG-407 已修 `a01238c1` 并迁入 `fixed_bugs/`）**：
+**活跃 0 张（2026-11-28 UX 实图复核深扫批次 BUG-408..411 已修 `acbeb827` / `a586b619` 并迁入 `fixed_bugs/`）**。
 
-| 卡 | 级别 | 运行面 | 摘要 | 状态 |
+## 2026-11-28 修复交接（UX 实图复核深扫批次：BUG-408..411）
+
+**用户指令（2026-11-28）**：「好的，全部直接修掉吧。我觉得还是显性化，留个痕吧」。
+
+| 顺位 | 组 / 卡 | 共同根因 / 依赖 | 修法与留痕 | 序 |
 |---|---|---|---|---|
+| **1 培养跨角色只读真相** | [408](../_archive/fixed_bugs/BUG-408-hq-cultivation-readonly-false-count-dangling-pointer-and-pronoun-mismatch.md)（已修 `acbeb827` / `a586b619`） | `CultivationInbox` 以全盘 `records.length` 充当单角色已处理数并写死「在下面」，`readOnlyRole` 复用第一人称标题/空态/人类自纠正行文案 | 按角色下方真实可见集合去重计数区分「本角色已处理 N 条见下方」与「他角色共有 N 条」，`readOnlyRole` 全块及人类自纠正行切第三人称只读双语词表 | 1 |
+| **2 总部投影与冷态会话契约** | [409](../_archive/fixed_bugs/BUG-409-hq-ledger-and-deliverables-missing-use-projection-pulse.md)（已修 `acbeb827` / `a586b619`） + [410](../_archive/fixed_bugs/BUG-410-hq-cold-start-history-session-shows-workspace-basename.md)（已修 `acbeb827` / `a586b619`） | `CompanyHqPage` 强转漏传 `useProjection` 致 `companySessionPulse` 失效；会话标题优先消费 `displayTitle` 目录名兜底且漏覆盖 `blank=false` | 从 `projectionsBySession[primaryId]`（按 key 回退 `projectionValues` 并支持二参 `selector`）透传 `useProjection` 至 `DeliverablesTab`/`LedgerTab`；严格对齐上游 `SessionSummary.title` 与 `tree.ts` 契约 | 2 |
+| **3 资源页签交互视觉与满数据实拍** | [411](../_archive/fixed_bugs/BUG-411-resource-tabs-draft-affordance-and-recent-motions-layout.md)（已修 `acbeb827` / `a586b619`） | 草稿按钮用无框 `ghost`、高管档案近期动议复用定宽 flex `.wk-row-name(11rem)`、`.wk-hq-row` 长文案把「进入会话」压折两行，此前实拍未覆盖满数据作战室与运行态双签 | 草稿切 `outline` + 文档图标；近期动议改 `.wk-role-motions` 两行堆叠并锁日期不换行；`.wk-hq-row > :not(.wk-hq-row-label)` 锁 `flex: none; white-space: nowrap`；升级隔离 Chromium 实拍覆盖无遮挡 Hero 与满数据多成员/待办/看板/DAG/待拍板双签/委派轨迹 | 3 |
+
+**终点**：4 张全部带真红→真绿证据与独立只读盲审迁入 `fixed_bugs/`，回链 [旗舰 UX/UI Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，全套门禁 + 双语多视口 + 满数据 Chromium 实拍全绿，并重启干净可写的 Web 观察窗实例。
 
 **按根因聚类摘要（供下轮修复排期）**：
 - **组 1 · 交互安全与宿主生命周期**（[392](../_archive/fixed_bugs/BUG-392-signoff-composer-enter-focus-trap-and-answerable-guard-gaps.md)、[393](../_archive/fixed_bugs/BUG-393-hq-rightbar-no-surface-crash-and-embedded-workshop-lifecycle.md)、[396](../_archive/fixed_bugs/BUG-396-context-picker-arrow-trap-modal-shortcuts-and-stacked-drag.md) 快捷键部分）：容器级键盘未豁免可聚焦控件/`modal`/`terminal`，HQ 全局面板呼唤右栏漏切回会话，内嵌工坊未清理会话 Hero/Chrome；
