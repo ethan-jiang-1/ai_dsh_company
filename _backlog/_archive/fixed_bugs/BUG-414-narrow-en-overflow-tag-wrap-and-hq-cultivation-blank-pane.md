@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-414：四段 `SegmentedControl`、长句 `<Tag>`、`CultivationJournal/Feedback` 与培养工坊右侧空态在窄屏/英文下溢框裁切或首屏留空
 
-> 严重级别：P1（多处真实版式破损：390px 移动端 HQ 顶栏「培养工坊」右溢裁断至 `right: 427 > 390`、英文作战室四段控件超 506px 在标准右栏裁切；HQ 培养工坊右侧「启动培养对话」被长左栏推到 600px 折下致首屏整列黑/白死区；窄屏「出处：」竖折两行与 `<Tag>` 长句撑破容器）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（多处真实版式破损：390px 移动端 HQ 顶栏「培养工坊」右溢裁断至 `right: 427 > 390`、英文作战室四段控件超 506px 在标准右栏裁切；HQ 培养工坊右侧「启动培养对话」被长左栏推到 600px 折下致首屏整列黑/白死区；窄屏「出处：」竖折两行与 `<Tag>` 长句撑破容器）｜发现：2026-11-28｜状态：已修（`690360ad`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -23,12 +23,12 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = client**：
-  - [styles.ts](../../packages/company-pack/src/client/ui/styles.ts#L175-L182,L1024-L1038,L1191-L1204,L1257-L1349)
-  - [company-hub-tabs.tsx](../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx#L128-L147)
-  - [CultivationBoardSections.tsx](../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L66,L90-L91,L369-L421)
-  - [CultivationInbox.tsx](../../packages/company-pack/src/client/cultivation/CultivationInbox.tsx#L107,L125-L132)
-  - [company-panels.tsx](../../packages/company-pack/src/client/tabs/company-panels.tsx#L134,L139)
-  - [company-triggers-shortcuts.ts](../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts#L48-L64)
+  - [styles.ts](../../../packages/company-pack/src/client/ui/styles.ts#L175-L182,L1024-L1038,L1191-L1204,L1257-L1349)
+  - [company-hub-tabs.tsx](../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx#L128-L147)
+  - [CultivationBoardSections.tsx](../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L66,L90-L91,L369-L421)
+  - [CultivationInbox.tsx](../../../packages/company-pack/src/client/cultivation/CultivationInbox.tsx#L107,L125-L132)
+  - [company-panels.tsx](../../../packages/company-pack/src/client/tabs/company-panels.tsx#L134,L139)
+  - [company-triggers-shortcuts.ts](../../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts#L48-L64)
 
 ## 复现
 
@@ -55,3 +55,10 @@ pnpm test tests/client/ui/client-css.spec.ts tests/client/ux/company-hq.spec.ts 
 - `.wk-hq-cultivation-split` 保持左右独立滚动或右栏 `position: sticky` / 有界可视高，确保展开长创作表单时「启动培养对话」卡始终首屏居中可见、绝不出现整列空白死区；
 - 长句 `<Tag>` 补齐允许换行或改普通正文承载、`CultivationJournal`/`CultivationFeedback` 补 `.wk-cultivation-list`、`.wk-cultivation-source > span:first-child` 锁 `flex: none; white-space: nowrap`；
 - 补齐 `client-css.spec.ts` / `cultivation-board.spec.ts` 先红后绿单测，并重跑真 Chromium 390px / 768px / 1440px 暗色+英文实拍验证全零裁切、零死区。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts` · `packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx` · `packages/company-pack/src/client/cultivation/CultivationInbox.tsx` · `packages/company-pack/src/client/tabs/company-panels.tsx` · `packages/company-pack/src/client/ux/company-triggers-shortcuts.ts` · `tests/client/ui/client-css.spec.ts` · `tests/client/cultivation/cultivation-board-actions.spec.ts` · `tests/client/ux/company-triggers-shortcuts.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/cultivation/cultivation-board-actions.spec.ts tests/client/ux/company-triggers-shortcuts.spec.ts` 失败（缺 `.wk-tag-wrap`、`.wk-hub-bar` / `.wk-hq-cultivation-chat` sticky 约束、`CultivationJournal` / `Feedback` 缺 `.wk-cultivation-list`、`openSubagentAside` 在 `<768px` 仍传 `preferNewPane: true`）。
+- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/cultivation/cultivation-board-actions.spec.ts tests/client/ux/company-triggers-shortcuts.spec.ts` 68/68 通过（20 + 42 + 6），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 690360ad

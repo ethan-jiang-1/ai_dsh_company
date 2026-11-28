@@ -17,13 +17,10 @@
 | [BUG-422](BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md) | P1 | tooling | `authorship-audit` 盲于 v3 `.dsh-company/` 且全盘解压卡死、漏记 `bash` 改写；`deliverables-check --only` 0 命中静默 `ALL PASS`；`journal-audit` 硬编码 `company-workspace` 跳过其他工作区 | 调查中 |
 | [BUG-423](BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md) | P2 | tooling | `session-diagnose` 监听不存在的影子事件 `user-questions/request` 致 `pendingQuestions` 恒 0；队友会话只印 `PRESET ceo` 且不穿透父子会话拓扑 | 调查中 |
 
-**既有活跃 8 张（2026-11-28 UX/UI 盲区深挖二期：暗色/英文/390px 真机 + 全量源码双路只读审计，只报不修，`status: 调查中`）**：
+**既有活跃 5 张（2026-11-28 UX/UI 盲区深挖二期：暗色/英文/390px 真机 + 全量源码双路只读审计，只报不修，`status: 调查中`）**：
 
 | 卡 | 级别 | 运行面 | 摘要 | 状态 |
 |---|---|---|---|---|
-| [BUG-412](BUG-412-hovercard-light-contrast-unreadable-and-rightbar-clipping.md) | P1 | client | 悬停卡（侧栏脉冲与成品预览）浅色模式黑字叠 `#2C2C2E` 对比度仅 1.36/3.76，右栏 `<HoverCard>` 无钳制溢屏裁切 | 调查中 |
-| [BUG-413](BUG-413-cultivation-revoke-modal-fullwidth-and-masked-error.md) | P1 | client | 培养「撤回…」`<Modal>` 被遗留 `.wk-cultivation-confirm` 拉爆满屏宽（~1392px），失败报错被遮罩彻底吞掉 | 调查中 |
-| [BUG-414](BUG-414-narrow-en-overflow-tag-wrap-and-hq-cultivation-blank-pane.md) | P1 | client | 四段 `SegmentedControl`、长句 `<Tag>`、`CultivationJournal/Feedback`、`出处：` 与 HQ 培养工坊右侧空态窄屏/英文溢框或首屏死区 | 调查中 |
 | [BUG-415](BUG-415-archived-session-kickout-workshop-lifecycle-and-en-cjk-excerpt.md) | P1 | client+lib | 已归档会话未过滤致点击清空主视图踢出 HQ、高管态漏算子代理、培养工坊受控角色/无 `cwd` 断链、英文摘录硬编码 `用户：`/`分身：` | 调查中 |
 | [BUG-416](BUG-416-resource-tabs-role-ledger-mismatch-and-archived-motion-check.md) | P1 | client | 高管档案漏「全员六人」动议、倒取最老 8 条且跨工作区 URI 串台；动议卷宗检核对归档与带前缀 `dir` 必误报失败 | 调查中 |
 | [BUG-417](BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md) | P1 | client | 英语句末 `@role.` 被上游劫持为坏文件芯片；`TurnTail` 错读 `event.surface`、计入失败工具、压扁计数且非公司会话误弹 | 调查中 |
@@ -43,7 +40,7 @@
 
 | 顺位 | 组 / 卡 | 共同根因 / 依赖 | 修法与留痕 | 序 |
 |---|---|---|---|---|
-| **1 原语样式与窄屏/主题几何** | [BUG-412](BUG-412-hovercard-light-contrast-unreadable-and-rightbar-clipping.md) + [BUG-413](BUG-413-cultivation-revoke-modal-fullwidth-and-masked-error.md) + [BUG-414](BUG-414-narrow-en-overflow-tag-wrap-and-hq-cultivation-blank-pane.md) | 固定深底 `HoverCard` 混用反转字色、右栏 `compact` 无钳制；撤回 `<Modal>` 沿用 `width: 100%` 且错未进弹窗；四段 `SegmentedControl`/长 `<Tag>`/工坊右侧空态与 `出处：` 窄屏英文溢裁或掉出首屏 | 脉搏卡用静态高对比浅色与折行；成品预览切 `inline`；撤回 `<Modal>` 去 `width: 100%` 并内显 `role="alert"`；四段外框滚动/紧凑、`openSubagentAside` 窄屏禁分屏、`.wk-hq-cultivation-chat` `sticky` 保首屏、长 `<Tag>`/`Journal`/`Feedback`/`出处：` 加换行与列表类 | 1 |
+| **1 原语样式与窄屏/主题几何** | [412](../_archive/fixed_bugs/BUG-412-hovercard-light-contrast-unreadable-and-rightbar-clipping.md)（已修 `690360ad`） + [413](../_archive/fixed_bugs/BUG-413-cultivation-revoke-modal-fullwidth-and-masked-error.md)（已修 `690360ad`） + [414](../_archive/fixed_bugs/BUG-414-narrow-en-overflow-tag-wrap-and-hq-cultivation-blank-pane.md)（已修 `690360ad`） | 固定深底 `HoverCard` 混用反转字色、右栏 `compact` 无钳制；撤回 `<Modal>` 沿用 `width: 100%` 且错未进弹窗；四段 `SegmentedControl`/长 `<Tag>`/工坊右侧空态与 `出处：` 窄屏英文溢裁或掉出首屏 | 脉搏卡用静态高对比浅色与折行；成品预览切 `inline`；撤回 `<Modal>` 去 `width: 100%` 并内显 `role="alert"`；四段外框滚动/紧凑、`openSubagentAside` 窄屏禁分屏、`.wk-hq-cultivation-chat` `sticky` 保首屏、长 `<Tag>`/`Journal`/`Feedback`/`出处：` 加换行与列表类 | 1 |
 | **2 跨会话/归档生命周期与资源协议** | [BUG-415](BUG-415-archived-session-kickout-workshop-lifecycle-and-en-cjk-excerpt.md) + [BUG-416](BUG-416-resource-tabs-role-ledger-mismatch-and-archived-motion-check.md) | 侧栏与 HQ 未过滤 `archivedSessionIds`、`roleStatusMap` 漏算运行子代理、受控角色/无 `cwd`/`localStorage` 漏护、`pickSessionTurn`/`secretLikeFindings` 缺英文分流；高管档案漏全员动议/倒取最老/缺会话 URI、卷宗对归档与前缀 `dir` 误判 | 全链路排除已归档并计入子代理、`HqCultivationWorkshop` 复位受控角色/保护无 `cwd` 与 `localStorage`、`pickSessionTurn`/`secretLikeFindings` 按语言切换；高管档案认全员动议/倒取最近 8 条/带会话 URI、卷宗归一单段 `dir` 并禁归档检核 | 2 |
 | **3 对话流边界、档案搜索与 DAG 无障碍** | [BUG-417](BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md) + [BUG-418](BUG-418-archive-search-empty-focus-and-dag-a11y-overflow.md) | `@role.`/`REQ-001.md` 与 `fileReferenceRule` 边界错配、`TurnTail` 误读 `event.surface`/计入报错/按名压缩/非公司误弹；`LedgerTab`/`DeliverablesTab` 缺空态与搜索复位、`DagPanel`/`DelegationFlowPanel` 缺键盘/session 隔离与 SVG 右溢 | 收紧 `companyRoleUserTextRule`/`companyReqUserTextRule` 左右边界、`TurnTail` 对齐 `surfaceOp`/跳过 `isError`/按 `callId` 计数且限公司会话；两档案页签补齐空态、切会话与聚焦清搜、滚动高亮；DAG 与委派补键盘可达、切会话复位与 `<clipPath>` 防溢 | 3 |
 | **4 高频表单竞态与双签焦点隔离** | [BUG-419](BUG-419-strategy-panel-wiki-race-and-signoff-composer-key-focus.md) | `StrategyPanel` Wiki 状态芯片挤垮输入框、`onBlur` 先禁掉「自动」按钮、`reload` 缺并发/切会话中止锁、缺 `<label>`；`SignoffComposerCard` 缺 `matched.key` 隔离与焦点接管 | `StrategyPanel` 芯片拆行、`onBlur` 避让重置、加 `inFlightRef`+受控 `AbortController`、报错代码化+IME/`Escape`/`label`；`SignoffComposerCard` 按 `matched.key` 隔离实例/请求代次并保障 `(Enter)`/`(Esc)` 可达及只读提示 | 4 |

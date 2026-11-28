@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-413：培养「撤回…」`<Modal>` 被遗留样式拉爆至全屏宽度，且撤回失败时报错被遮罩彻底掩盖
 
-> 严重级别：P1（严重弹窗版式破坏与错误反馈静默：桌面 1440px 下撤回弹窗被拉成 ~1392px 横穿整屏宽条；撤回命令失败时弹窗留在屏幕中央但错误信息渲染在被模糊遮罩盖住的底层卡片，用户零报错反馈）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（严重弹窗版式破坏与错误反馈静默：桌面 1440px 下撤回弹窗被拉成 ~1392px 横穿整屏宽条；撤回命令失败时弹窗留在屏幕中央但错误信息渲染在被模糊遮罩盖住的底层卡片，用户零报错反馈）｜发现：2026-11-28｜状态：已修（`690360ad`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -18,9 +18,9 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = client**：
-  - [CultivationBoardSections.tsx](../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L286-L326)
-  - [styles.ts](../../packages/company-pack/src/client/ui/styles.ts#L529)
-  - [cultivation-copy.ts](../../packages/company-pack/src/client/cultivation/cultivation-copy.ts)
+  - [CultivationBoardSections.tsx](../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L286-L326)
+  - [styles.ts](../../../packages/company-pack/src/client/ui/styles.ts#L529)
+  - [cultivation-copy.ts](../../../packages/company-pack/src/client/cultivation/cultivation-copy.ts)
 
 ## 复现
 
@@ -32,8 +32,8 @@ pnpm test tests/client/cultivation/cultivation-board-actions.spec.ts tests/clien
 
 ## 根因与证据
 
-1. [CultivationBoardSections.tsx](../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L303) 向 `<Modal>` 传入迁移前内联确认框遗留的 `className="wk-cultivation-confirm"`；上游 `vendor/dsh/packages/client/ui-primitives/src/Modal.tsx:64` 将其直接拼接至对话框本体 `clsx(css.dialog, className)`。由于 `installStyles()` 后注入 `<style>`，[styles.ts](../../packages/company-pack/src/client/ui/styles.ts#L529) 的 `.wk-cultivation-confirm { display: grid; gap: 6px; width: 100%; }` 同优先级覆盖了上游 `Modal.module.css:37-40` 的 `display: flex; flex-direction: column; gap: 20px; width: min(380px, 100%)`。
-2. [CultivationBoardSections.tsx](../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L323-L325) 未在 Modal 正文内渲染 `outcomeOf(revokingRecord.id)`，仅依赖被遮罩覆盖的卡片行展示报错；`title` 直接复用带省略号的 `CULTIVATION_COPY.revoke`。
+1. [CultivationBoardSections.tsx](../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L303) 向 `<Modal>` 传入迁移前内联确认框遗留的 `className="wk-cultivation-confirm"`；上游 `vendor/dsh/packages/client/ui-primitives/src/Modal.tsx:64` 将其直接拼接至对话框本体 `clsx(css.dialog, className)`。由于 `installStyles()` 后注入 `<style>`，[styles.ts](../../../packages/company-pack/src/client/ui/styles.ts#L529) 的 `.wk-cultivation-confirm { display: grid; gap: 6px; width: 100%; }` 同优先级覆盖了上游 `Modal.module.css:37-40` 的 `display: flex; flex-direction: column; gap: 20px; width: min(380px, 100%)`。
+2. [CultivationBoardSections.tsx](../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L323-L325) 未在 Modal 正文内渲染 `outcomeOf(revokingRecord.id)`，仅依赖被遮罩覆盖的卡片行展示报错；`title` 直接复用带省略号的 `CULTIVATION_COPY.revoke`。
 
 ## 失败类与同类排查
 
@@ -45,3 +45,10 @@ pnpm test tests/client/cultivation/cultivation-board-actions.spec.ts tests/clien
 - 移除 `<Modal>` 上覆盖宽度的 `width: 100%` / `display: grid` 规则（回归上游 `min(380px, 100%)` 居中弹窗几何），为弹窗标题提供独立无省略号的双语文案（如 `确认撤回方法` / `Revoke method`）；
 - 撤回失败（`outcome?.ok === false`）时在 `<Modal>` 内以 `role="alert"` 明确展示错误原因，pending 期间确认按钮显示运行中态并禁用；
 - 补齐 `cultivation-board-actions.spec.ts` 与 `client-css.spec.ts` 先红后绿单测，真 Chromium 重拍 `10b` 确认浅/深与中/英弹窗均为紧凑居中 380px 框。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts` · `packages/company-pack/src/client/cultivation/cultivation-copy.ts` · `packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx` · `tests/client/ui/client-css.spec.ts` · `tests/client/cultivation/cultivation-board-actions.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/cultivation/cultivation-board-actions.spec.ts` 失败（存在覆盖 `<Modal>` 宽度的 `.wk-cultivation-confirm`、弹窗标题带 `…` 且失败时弹窗内无 `role="alert"`）。
+- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/cultivation/cultivation-board-actions.spec.ts` 62/62 通过（20 + 42），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 690360ad
