@@ -11,16 +11,16 @@
 
 ## 2. 4 幕渐进式原生扩展面（现行架构）
 
-- **0s · Hero 首屏**：`conversation.hero.brand.mark` 渲染梦之队徽标（`ui/Brand.tsx`），`conversation.hero.options` 收敛为单枚紧凑「动议模板」`Menu` 触发器，在 960/1280/1440px 永不溢框。
+- **0s · Hero 与品牌**：`sidebar.brand.mark` / `conversation.hero.brand.mark` 统一梦之队徽标（`ui/Brand.tsx`），`conversation.hero.options` 收敛为单枚「动议模板」`Menu` 触发器，960/1280/1440px 零溢框。
 - **10s · 主对话流与签字拦截**：
   - `ux/company-user-text.tsx` 注册 `uiConversation.userText`（`order: 20/25`）+ `conversation.user.text.node` 将 `@role` 与 `REQ-###`/`MR-###` 渲染为可点 `ReferenceChip`，与 `@file`/`/cmd` 共存。
   - `ui/TeamToolCard.tsx`（`priority: -1`）将轮询类工具退为 24px `DisclosureRow`/`TextShimmer` 轻行，委派与沟通保留聚焦卡；`ux/signoff-card.tsx` 精确拦截 `request_signoff` 双签，其余审批返回 `null` 透传上游。
   - `ux/company-turn-tail.tsx` 仅对含委派/双签/终稿产出的回合渲染 R16 + 40px 瓦片里程碑卡；`conversation.input.left` 挂接策略按钮与活跃态紧凑检核菜单。
 - **30s · 右栏双页签、自定义协议与左栏悬停**：
   - `tabs/company-tab-registration.ts` 注册 **2 个常驻聚合页签**——**作战室**（`dsh-company-pack/ops`：在场/待办/看板/依赖图）与**档案室**（`dsh-company-pack/archive`：成品/台账）；回归原生 `GuideBody`（`sidebar.right.tab.guide.entry`），分屏/收起迁入 `sidebar.right.tab.menu.item`。
-  - `ux/company-resources.tsx` 经 `ctx.resources.register` 注册 `company-motion://`（动议卷宗）与 `company-role://`（高管档案）按需资源页签；点击作战室节点直接 `openResource('dsh-resource://subagentchat/...')` 旁路打开子会话。
+  - `ux/company-resources.tsx` 注册 `company-motion://`（草稿优先 `drafts/`，空时回退根目录 `.md` 排除 `final/meta.md`）与 `company-role://`（透传 `roleId` 至 HQ 培养）；作战室节点直开 `subagentchat://` 子会话。
   - `ux/session-chrome.tsx` 注册 `sidebar.session.row.hover` 组织脉搏卡与 `sidebar.workspaces.session.menu.item`（`order: 350/360`）；`sidebar.right.tab.document.actions` 仅守卫 `deliverables/**/final.md`。
-- **60s · 梦之队总部 HQ（960px 居中流）**：`ux/company-hq.tsx` 注册 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），承载 6 高管名片墙、3 项 Day-0 样板动议、通栏档案室、原生 `Menu` 策略区与一体化培养工坊（`PathLabel` + 原生 `<Modal>` 撤回确认 + `embedded` 会话）。
+- **60s · 梦之队总部 HQ（960px 居中流）**：`ux/company-hq.tsx` 注册 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），承载 6 色高管墙、3 项 Day-0 样板动议、通栏档案室、等宽原生 `Menu` 策略区与轻量化培养工坊（6 角色只读切换、默认折叠 `journal`、`PathLabel`、`<Modal>` 撤回确认与 `embedded` 会话）。
 
 ## 3. 安全红线与设计语言守卫
 

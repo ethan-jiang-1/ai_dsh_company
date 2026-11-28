@@ -18,6 +18,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [flagship-ux-prototype/](flagship-ux-prototype/README.md) · 梦之队旗舰 UX/UI 完整单文件交互 HTML 原型、设计意图说明与 DSH 12 项能力 X-Ray 透视对照 | 2 份（含 HTML 原型） | 用户 2026-11-28 UX/UI 评审与差距对照；[原型差距收口精修卡](../settled_issues/2026-11-28-ux-prototype-gap-closure.md) | 同卡（[实现 Note](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)） | 2026-11-28 |
 | [ux-ui-rethink/](ux-ui-rethink/README.md) · 面向「虚拟公司驾驶舱」体验的 UX/UI 结构重塑与 DSH 深度能力利用（现状评估 + W0 四项实机探针与上游反哺清单） | 2 份 | 用户 2026-11-28 点名调研与 `/goal` 实施；[旗舰 UX/UI 与 DSH 标杆示范卡](../settled_issues/2026-11-28-flagship-ux-ui-dsh-showcase.md) | 同卡（[实现 Note](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)） | 2026-11-28 |
 | [dsh-native-ux-feasibility/](dsh-native-ux-feasibility/README.md) · 不魔改前提下利用 DSH 原生能力的 UX/UI 可行性探索（L0–L3 与 E1–E4） | 3 份 | 用户 2026-11-26 点名研究；[UX/UI 升级卡](../settled_issues/2026-11-26-dsh-native-ux-upgrade.md) | 同卡（[Note](../../../notes/implemented/2026-11-26-dsh-native-ux-upgrade.md)） | 2026-11-26 |
 | [bug-prevention-and-discovery/](bug-prevention-and-discovery/README.md) · 缺陷预防与非 E2E 发现手段：为什么试点后仍靠 E2E 找 Bug | 5 份 | 用户 2026-11-23 点名委托；[首卡](../settled_issues/2026-11-23-client-static-guards-and-contract-sweep.md)、[二期卡](../settled_issues/2026-11-23-fuzz-bounded-differential-guards.md) | 同两张卡（Tier 0 / Tier 1 核心已结；Tier 1-4 RAII 与 Tier 2 按触发再议） | 2026-11-25 |

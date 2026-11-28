@@ -1,16 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-28
 ---
 
 # 梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）
 
-> 立卡：2026-11-28 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-11-28 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（`fa018a3e-38f8-473e-8ed7-c3bce5d2b572` 两轮盲审 APPROVE，0 Blocker）
 >
-> **结论/去向**：note — [W0–W5 旗舰 UX/UI 实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
+> **结论/去向**：note — [W0–W5 与 P1–P2 旗舰 UX/UI 实现 Note](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
 > **来源调研**：[flagship-ux-prototype](../research/flagship-ux-prototype/README.md) · [完整交互 HTML 原型](../research/flagship-ux-prototype/dream-team-flagship-prototype.html) · [设计意图说明](../research/flagship-ux-prototype/2026-11-28-design-intent-and-prototype-guide.md)
 
-**问题与期望结果：** 经真实无头 Chromium 对全部 11 个实盘页面逐页截屏并与完整交互 HTML 原型比对，确认 DSH 12 项机制骨架已接通，但在品牌统一、角色视觉识别、搜索框/看板/在场/策略表单几何布局、对话芯片与卡片层次、以及培养工坊首屏信噪比方面仍存在 10 项高感知视觉与交互落差（综合还原度 ~70%）。本卡目标是在**绝对不修改 `vendor/dsh/` 一字节**（[policy §P0](../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）的前提下，通过 P1–P2 两个短波精修将实盘 11 页整体体验拉齐至原型水准（~92%），并经独立只读盲审与逐页真浏览器实拍验收收口。
+**问题与期望结果：** 经真实无头 Chromium 对全部 11 个实盘页面逐页截屏并与完整交互 HTML 原型比对，确认 DSH 12 项机制骨架已接通，但在品牌统一、角色视觉识别、搜索框/看板/在场/策略表单几何布局、对话芯片与卡片层次、以及培养工坊首屏信噪比方面仍存在 10 项高感知视觉与交互落差（综合还原度 ~70%）。本卡目标是在**绝对不修改 `vendor/dsh/` 一字节**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）的前提下，通过 P1–P2 两个短波精修将实盘 11 页整体体验拉齐至原型水准（~92%），并经独立只读盲审与逐页真浏览器实拍验收收口。
 **当前情况：** `packages/company-pack/` 已完成 W0–W5 与原型基准提交（`336822ec`），`vendor/dsh/` 绝对只读铁律已内化进 `.githooks/pre-commit` 与 `docs/policy.md §P0`（`d3346f88`）。
 **未决问题：** 空白态输入框内 `CommandScopeHint`（`斜杠命令要等会话开始后才回话`）与培养看板既有单测/契约的兼容边界，在改动前先读相关 `tests/` 确认，绝不破坏既有诚实边界或削弱断言。
 **下一步：** 用户已明确授权「立卡后直接开干 `/goal` 驱动」，立即按 Wave P1 → Wave P2 → 11 页实拍对比 → 独立只读盲审 → 归档收口顺序执行。
@@ -59,8 +59,15 @@ opened: 2026-11-28
 
 ## 落地证据
 
-- 改了哪些系统面（路径）：待 P1–P2 完成后据实填写（范围限定 `packages/company-pack/src/client/`、`tests/client/`、`snapshots/visual/company-shell/ui.expected.json`、`docs/contracts/client-ui.md`、`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md`）。
-- 实跑命令与结果：待按上方 `## 验收标准` 全量实跑后逐条回填红→绿证据与提交 SHA（示例入口：`pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm test && pnpm coverage:ratchet`）。
+- **改了哪些系统面（路径）**：`packages/company-pack/src/client/{index.ts,locales.ts}`、`packages/company-pack/src/client/ui/{Brand.tsx,DelegationCard.tsx,styles.ts}`、`packages/company-pack/src/client/tabs/{company-tabs.tsx,DeliverablesTab.tsx,LedgerTab.tsx}`、`packages/company-pack/src/client/startup/StrategyPanel.tsx`、`packages/company-pack/src/client/cultivation/{CultivationBoard.tsx,CultivationBoardSections.tsx,CultivationInbox.tsx,cultivation-copy.ts}`、`packages/company-pack/src/client/ux/{company-hq.tsx,company-resources.tsx,company-user-text.tsx,register-s3-ux.ts,session-chrome.tsx}`、`snapshots/visual/company-shell/ui.expected.json`、`tests/client/`（13 份回归 spec + `tests/BUG-COVERAGE.generated.md`）、`docs/contracts/client-ui.md`、`packages/company-pack/src/README.md`、`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md`。`vendor/dsh/` 严格零字节改动。
+- **提交链**：立卡 `fe8abd3e` → P1 视觉与几何精修 `e724238d` → P2 培养工坊降噪与卷宗/角色闭环 `b3686aac` → 真机 16 页实拍像素修正 `1e44d7a0` → 首轮盲审 B1–B5 + N1/N4 清零 `33612923` → 文档/Note 同步与归档收口提交。
+- **实跑命令与结果**：
+  - `git diff --name-only vendor/dsh && git -C vendor/dsh status --porcelain` → 均为空（HEAD 钉 `b830ec95`）；
+  - `node tools/dev/build-client.mjs && pnpm typecheck && pnpm lint && pnpm dup` → 全部 exit 0（oxlint 0/0、static-audit 176/0、jscpd 0 clones）；
+  - `pnpm test && pnpm coverage:ratchet` → 311 文件 / 2,968 用例全绿，覆盖率棘轮 0 回归；
+  - `pnpm verify && pnpm notes:audit` → 75/75 PASS（1 SKIP `replay-ui-freshness`），`doc-budget` `client-ui.md` 6146/6656B，`notes:audit` 硬项全 0；
+  - `source run/env.sh && node checks/lanes/client-load.entry.mjs && node checks/lanes/ui-scene.entry.mjs --isolated --expected --audit-layout --evidence-shots runtime/tmp/flagship-ux-evidence && node checks/lanes/ui-scene.entry.mjs --isolated --lang en --audit-layout` → 真实 Chromium 加载零错误，zh/en 42/42 几何检查与 2 页签金样全绿，en 0 CJK；
+  - 全站 16 页真机 Chromium 端到端实拍（`runtime/tmp/gap-audit-after/r01`–`r16` + 4 张多视口/暗色图）全部目视核验通过（`presenceMetrics` 623/623 通栏、`ceoInboxPathLabelCount=1`、`consoleProblems=[]`），独立只读盲审子代理（`fa018a3e-38f8-473e-8ed7-c3bce5d2b572`）两轮复审 **`APPROVE`（0 Blocker）**。
 
 ## 关闭条件
 

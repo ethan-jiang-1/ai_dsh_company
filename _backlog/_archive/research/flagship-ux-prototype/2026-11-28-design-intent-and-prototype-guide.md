@@ -6,13 +6,13 @@ intent: 说明梦之队旗舰 UX/UI 单文件交互 HTML 原型的设计意图�
 # 梦之队旗舰 UX/UI 完整交互原型与设计意图说明
 
 > **直接打开原型**：双击或浏览器打开同目录 [`dream-team-flagship-prototype.html`](dream-team-flagship-prototype.html)（零外部 CDN/字体依赖，100% 离线可运行）。
-> **对应真实现**：[`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md`](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md) · [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`packages/company-pack/src/README.md`](../../../packages/company-pack/src/README.md)。
+> **对应真实现**：[`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md`](../../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md) · [`docs/contracts/client-ui.md`](../../../../docs/contracts/client-ui.md) · [`packages/company-pack/src/README.md`](../../../../packages/company-pack/src/README.md)。
 
 ## 1. 为什么单独沉淀一份完整 HTML 原型
 
 真实插件代码跑在 `vendor/dsh` 运行时内，受限于历史数据、模型是否在线与单次演示视口，很难一眼把「0s → 10s → 30s → 60s」四幕完整设计意图、每个微交互状态（悬停、下钻、双签审批、检核回执、撤回弹窗）以及 **DSH 12 项高阶能力的对应关系** 同时摊开评审。
 
-这份交互原型忠实复刻 `vendor/dsh/packages/client/ui-theme/src/styles/design-platform.css` 与 `base.css` 的全部 `--dsw-*` 设计令牌（浅色蓝灰 / 暗色石墨、0.5px 细线、R4/R8/R12/R16/R20/R28 圆角标尺、字重 ≤ 500）与 [`packages/company-pack/src/client/ui/styles.ts`](../../../packages/company-pack/src/client/ui/styles.ts) 的 6 位高管 WCAG AA 色系，作为**设计意图的活蓝图**与后续 UX/UI 精修的视觉/交互基准。
+这份交互原型忠实复刻 `vendor/dsh/packages/client/ui-theme/src/styles/design-platform.css` 与 `base.css` 的全部 `--dsw-*` 设计令牌（浅色蓝灰 / 暗色石墨、0.5px 细线、R4/R8/R12/R16/R20/R28 圆角标尺、字重 ≤ 500）与 [`packages/company-pack/src/client/ui/styles.ts`](../../../../packages/company-pack/src/client/ui/styles.ts) 的 6 位高管 WCAG AA 色系，作为**设计意图的活蓝图**与后续 UX/UI 精修的视觉/交互基准。
 
 ## 2. 顶部原型控制台（不侵入产品本体）
 

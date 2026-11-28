@@ -58,7 +58,7 @@ opened: YYYY-MM-DD
 
 ## 索引
 
-- [flagship-ux-prototype](flagship-ux-prototype/README.md)（调研中，2026-11-28）—— 梦之队旗舰 UX/UI 完整交互 HTML 原型、设计意图说明与 DSH 12 项能力 X-Ray 透视对照
+（2026-11-28 flagship-ux-prototype 随原型差距收口精修卡结项迁入[研究归档](../_archive/research/README.md)。）
 
 （2026-11-28 ux-ui-rethink 随旗舰 UX/UI 重塑与 DSH 标杆示范卡结项迁入[研究归档](../_archive/research/README.md)。）
 

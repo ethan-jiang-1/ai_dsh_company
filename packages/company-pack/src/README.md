@@ -49,7 +49,7 @@
 
 | # | 示范舞台 | 界面体验 | DSH 官方 API / 扩展槽 | 本仓源码入口 |
 |---|---|---|---|---|
-| 1 | 0s · Hero 首屏 | 梦之队专属徽标 + 单枚不溢框动议模板菜单 | `conversation.hero.brand.mark` + `conversation.hero.options` + `Menu` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ux/ambient-chrome.tsx`](./client/ux/ambient-chrome.tsx) |
+| 1 | 0s · Hero 与侧栏品牌 | 全站统一梦之队徽标 + 单枚不溢框动议模板菜单 | `sidebar.brand.mark` + `conversation.hero.brand.mark` + `conversation.hero.options` + `Menu` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ux/ambient-chrome.tsx`](./client/ux/ambient-chrome.tsx) |
 | 2 | 10s · 主对话流 | `@ceo`/`@vp-eng`/`REQ-###`/`MR-###` 可点语义芯片，与 `@file`/`/cmd` 共存 | `uiConversation.userText.register` + `conversation.user.text.node` + `ReferenceChip` | [`client/ux/company-user-text.tsx`](./client/ux/company-user-text.tsx) |
 | 3 | 10s · 主对话流 | 轮询工具退 24px 流光轻行；委派与沟通升聚焦卡 | `tool.call.toolview` (`priority: -1`) + `DisclosureRow` + `TextShimmer` | [`client/ui/TeamToolCard.tsx`](./client/ui/TeamToolCard.tsx) · [`client/ui/DelegationCard.tsx`](./client/ui/DelegationCard.tsx) |
 | 4 | 10s · 主对话流 | 高管红线双签审批卡（`bash` 等其他审批 100% 透传） | `conversation.composer` chain (`priority: 0`) + `displayReason` | [`client/ux/signoff-card.tsx`](./client/ux/signoff-card.tsx) · [`host/commands/signoff-tool.ts`](./host/commands/signoff-tool.ts) |
@@ -59,7 +59,7 @@
 | 8 | 30s · 右栏引导态 | 融入原生居中 R20 胶囊与快捷键提示，全量透传上游工具 | `sidebar.right.tab.guide.entry`（回归原生 `GuideBody`） | [`client/ui/tab-icons.tsx`](./client/ui/tab-icons.tsx) · [`client/tabs/company-tab-registration.ts`](./client/tabs/company-tab-registration.ts) |
 | 9 | 30s · 作战室下钻 | 点击委派树 / DAG 节点高亮依赖链并侧滑打开高管子会话现场 | `sidebarRight.openResource('dsh-resource://subagentchat/...')` | [`client/tabs/DelegationFlowPanel.tsx`](./client/tabs/DelegationFlowPanel.tsx) · [`client/tabs/company-panels.tsx`](./client/tabs/company-panels.tsx) · [`client/ux/company-triggers-shortcuts.ts`](./client/ux/company-triggers-shortcuts.ts) |
 | 10 | 30s · 左侧会话栏 | 悬停会话行零占地弹出组织脉搏卡；`...` 菜单直达总部/培养 | `sidebar.session.row.hover` + `sidebar.workspaces.session.menu.item` (`order: 350/360`) | [`client/ux/session-chrome.tsx`](./client/ux/session-chrome.tsx) |
-| 11 | 60s · 梦之队总部 HQ | 960px 居中流、6 高管墙、3 项 Day-0 样板动议、一体化培养工坊 | `sidebar.panellist` + `main` + `uiWorkspace.startSession` + `embedded` 会话 | [`client/ux/company-hq.tsx`](./client/ux/company-hq.tsx) · [`client/ux/register-s3-ux.ts`](./client/ux/register-s3-ux.ts) |
+| 11 | 60s · 梦之队总部 HQ | 960px 居中流、6 色高管墙、3 项 Day-0 样板动议、6 角色只读切换轻量化培养工坊 | `sidebar.panellist` + `main` + `uiWorkspace.startSession` + `embedded` 会话 | [`client/ux/company-hq.tsx`](./client/ux/company-hq.tsx) · [`client/ux/register-s3-ux.ts`](./client/ux/register-s3-ux.ts) |
 | 12 | 全站底层协同 | Host 只读态势投影驱动事件失效刷新 + 高级原生 UI 原语全覆盖 | Host `sessionProjections` (`companySessionPulse`) + `HoverCardGroup`/`MarkdownText`/`PathLabel`/`Modal` | [`host/delegation/company-session-pulse.ts`](./host/delegation/company-session-pulse.ts) · [`client/data/workspace-text.ts`](./client/data/workspace-text.ts) · [`client/tabs/DeliverablesTab.tsx`](./client/tabs/DeliverablesTab.tsx) · [`client/cultivation/CultivationBoardSections.tsx`](./client/cultivation/CultivationBoardSections.tsx) |
 
 **UI 文案纪律（Phase 0 起）**：任何 company Web UI 文案从第一个 commit 就必须 zh+en；改 UI 前加载 `company-ui-change-definition` skill；文案只住 typed `company` 字典，纯 view model 返回 token 而不是中文。A4 未落地，勿引用；当前由 skill + review 守。

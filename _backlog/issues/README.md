@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-- [梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）](2026-11-28-ux-prototype-gap-closure.md)（`待落地`，Feature，2026-11-28，去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)）—— 对照完整 HTML 原型补齐 11 页实盘高感知视觉与交互差距（零改 `vendor/dsh/`）
+（2026-11-28 旗舰 UX/UI 原型差距收口精修卡「梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-ux-prototype-gap-closure.md)。）
 
 （2026-11-28 旗舰 UX/UI 重塑与 DSH 标杆示范卡「梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-flagship-ux-ui-dsh-showcase.md)。）
 
@@ -48,6 +48,8 @@
 v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajectory/New terminal 收回卡均已结归档。已结卡见[归档索引](../_archive/README.md)。新问题按 [backlog 入口](../README.md) 立卡，不从归档里自行开工。
 
 ## 近期归档
+
+- 梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）卡 2026-11-28 已结：零改 `vendor/dsh/` 下完成 `sidebar.brand.mark` 统一徽标、6 高管 WCAG AA 头像色系、100% 通宽搜索框、窄栏垂直堆叠看板、无框通栏按需旁路在场行、等宽紧凑启动策略、投影实时台账与紧凑成品、主对话紧凑芯片/委派色标/琥珀双签/悬停徽章、HQ 培养工坊受控 6 角色只读巡检 + 默认折叠 `journal` + 双区 `PathLabel`、以及动议卷宗草稿安全回退与角色页头/培养闭环；经 16 页实盘真浏览器重拍目视核验与独立只读子代理两轮盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)；卡在[归档](../_archive/settled_issues/2026-11-28-ux-prototype-gap-closure.md)。
 
 - 梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）卡 2026-11-28 已结：4 幕渐进式原生高光示范全量落地（Hero 品牌与单菜单 / `userText` 6 角色色标芯片与 `REQ-###` 定位 / `TeamToolCard` 9 工具降噪分层 / 右栏 3→2 收敛回归原生 `GuideBody` / `company-motion://` 与 `company-role://` 自定义协议含 `/req`/`/prd`/`/delivery` 规范检核 / 作战室节点下钻 `subagentchat` / 左栏悬停组织脉搏 / R16 里程碑卡 / 960px 旗舰总部 6 高管墙 + 3 项 Day-0 样板动议 + 轻量培养工坊 / Host `companySessionPulse` 只读投影去轮询 / 中英双语 42 项多视口真实活跃会话几何防线 / 12 项开发者导览），独立只读子代理三轮盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)；卡在[归档](../_archive/settled_issues/2026-11-28-flagship-ux-ui-dsh-showcase.md)。
 
