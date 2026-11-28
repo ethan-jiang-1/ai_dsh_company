@@ -58,6 +58,8 @@ opened: YYYY-MM-DD
 
 ## 索引
 
+- [ux-ui-rethink](ux-ui-rethink/README.md) — `调研中`（2026-11-28）：面向虚拟公司驾驶舱的 UX/UI 结构重塑评估、DSH 深度能力盘点与 R1–R5 实验规划
+
 （2026-11-26 dsh-native-ux-feasibility 随 UX/UI 升级卡结项迁入[研究归档](../_archive/research/README.md)。）
 
 （2026-11-25 bug-prevention-and-discovery 随首卡与二期卡结项迁入[研究归档](../_archive/research/README.md)。）
