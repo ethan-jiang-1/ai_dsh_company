@@ -1,0 +1,182 @@
+/**
+ * Wave W2 `userText` 语义芯片：
+ * - `companyRoleUserTextRule` (order: 20)：识别 `@ceo` / `@vp-eng` / `@vp-sales` / `@coo` / `@cfo` / `@cmo`
+ *   （位于上游 `session` order 10 与 `file`/`folder` order 30 之间，不截胡邮箱与 `@file` 路径）；
+ * - `companyReqUserTextRule` (order: 25)：识别 `REQ-###` / `MR-###` 需求/动议编号（不截胡 `/req check` 与路径段）；
+ * - `CompanyRoleReference` / `CompanyReqReference`：用 DSH 原生 `ReferenceChip` 渲染，点击打开高管档案或档案室定位。
+ */
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { ReactNode } from 'react'
+import { ReferenceChip } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { UserTextNodeProps, UserTextRule } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import { COMPANY_NS } from '../locales.ts'
+import { roleText } from '../roles.ts'
+
+export const COMPANY_ROLE_RULE_ID = 'company-role' as const
+export const COMPANY_REQ_RULE_ID = 'company-req' as const
+
+declare module '@deepseek-ai/dsh-client-ui-conversation/client' {
+  interface UserTextDataMap {
+    'company-role': { readonly roleId: RoleId; readonly raw: string }
+    'company-req': { readonly refId: string; readonly kind: 'REQ' | 'MR'; readonly raw: string }
+  }
+}
+
+const ROLE_LOOKUP: ReadonlyMap<string, RoleId> = new Map(
+  ROLE_IDS.map(id => [id.toLowerCase(), id]),
+)
+
+const WORD_CHAR_RE = /[A-Za-z0-9._/-]/
+const LEFT_WORD_RE = /[A-Za-z0-9._-]/
+
+function isLeftBoundary(text: string, index: number): boolean {
+  if (index <= 0) return true
+  return !LEFT_WORD_RE.test(text[index - 1] ?? '')
+}
+
+function isRightBoundary(text: string, end: number): boolean {
+  if (end >= text.length) return true
+  return !WORD_CHAR_RE.test(text[end] ?? '')
+}
+
+/** 识别 `@ceo`/`@vp-eng`/`@vp-sales`/`@coo`/`@cfo`/`@cmo`（order 20：低于显式 session 10、高于 file 30）。 */
+export const companyRoleUserTextRule: UserTextRule<typeof COMPANY_ROLE_RULE_ID> = {
+  id: COMPANY_ROLE_RULE_ID,
+  order: 20,
+  match(text, from) {
+    const pattern = /@(vp-eng|vp-sales|ceo|coo|cfo|cmo)/gi
+    pattern.lastIndex = Math.max(0, from)
+    for (let m = pattern.exec(text); m !== null; m = pattern.exec(text)) {
+      const start = m.index
+      const raw = m[0]
+      const end = start + raw.length
+      if (!isLeftBoundary(text, start) || !isRightBoundary(text, end)) continue
+      const roleId = ROLE_LOOKUP.get((m[1] ?? '').toLowerCase())
+      if (roleId === undefined) continue
+      return {
+        id: COMPANY_ROLE_RULE_ID,
+        start,
+        end,
+        data: { roleId, raw },
+      }
+    }
+    return undefined
+  },
+}
+
+/** 识别 `REQ-###` / `MR-###`（order 25：跳过路径段与斜杠命令 `/req check`）。 */
+export const companyReqUserTextRule: UserTextRule<typeof COMPANY_REQ_RULE_ID> = {
+  id: COMPANY_REQ_RULE_ID,
+  order: 25,
+  match(text, from) {
+    const pattern = /\b(REQ|MR)-(\d{1,6})\b/g
+    pattern.lastIndex = Math.max(0, from)
+    for (let m = pattern.exec(text); m !== null; m = pattern.exec(text)) {
+      const start = m.index
+      const raw = m[0]
+      const end = start + raw.length
+      if (start > 0 && /[A-Za-z0-9_/-]/.test(text[start - 1] ?? '')) continue
+      if (end < text.length && /[A-Za-z0-9_/-]/.test(text[end] ?? '')) continue
+      const kind = m[1] === 'MR' ? 'MR' : 'REQ'
+      return {
+        id: COMPANY_REQ_RULE_ID,
+        start,
+        end,
+        data: { refId: raw, kind, raw },
+      }
+    }
+    return undefined
+  },
+}
+
+export interface CompanyRoleRefInjected {
+  readonly openRole: (roleId: RoleId) => void
+}
+
+export interface CompanyReqRefInjected {
+  readonly openReq: (refId: string) => void
+}
+
+export type CompanyRoleReferenceProps =
+  UserTextNodeProps<typeof COMPANY_ROLE_RULE_ID>
+  & InjectFace<CompanyRoleRefInjected>
+  & PropsLocale<typeof COMPANY_NS>
+
+export type CompanyReqReferenceProps =
+  UserTextNodeProps<typeof COMPANY_REQ_RULE_ID>
+  & InjectFace<CompanyReqRefInjected>
+  & PropsLocale<typeof COMPANY_NS>
+
+/** 将 `@vp-eng` 等渲染为带角色色标的原生 `ReferenceChip`，点击打开高管档案。 */
+export function CompanyRoleReference({ node, raw, interactive, openRole, t }: CompanyRoleReferenceProps): ReactNode {
+  const { roleId } = node.data
+  const label = roleText(roleId, 'label', t)
+  return (
+    <span className="wk-role-chip-wrap" data-role={roleId}>
+      <ReferenceChip
+        appearance="session"
+        label={label}
+        title={t('chip.roleTitle', { role: label, raw })}
+        {...(interactive ? { onActivate: () => { openRole(roleId) } } : {})}
+      />
+    </span>
+  )
+}
+
+/** 将 `REQ-###` / `MR-###` 渲染为原生 `ReferenceChip`，点击在档案室定位关联动议。 */
+export function CompanyReqReference({ node, raw, interactive, openReq, t }: CompanyReqReferenceProps): ReactNode {
+  const { refId, kind } = node.data
+  return (
+    <span className="wk-req-chip-wrap" data-req-kind={kind}>
+      <ReferenceChip
+        appearance="file"
+        label={refId}
+        title={t('chip.reqTitle', { refId, raw })}
+        {...(interactive ? { onActivate: () => { openReq(refId) } } : {})}
+      />
+    </span>
+  )
+}
+
+export interface CompanyUserTextDeps {
+  readonly openRole: (roleId: RoleId) => void
+  readonly openReq: (sessionId: SessionId, refId: string) => void
+}
+
+/** 注册 `userText` 规则与 `conversation.user.text.node` keyed 渲染器。 */
+export function registerCompanyUserText(ctx: ClientContext, deps: CompanyUserTextDeps): void {
+  ctx.inject(['uiConversation', 'slots'], (scoped) => {
+    scoped.effect(
+      () => scoped.uiConversation.userText.register(companyRoleUserTextRule),
+      'company-pack: userText role rule',
+    )
+    scoped.effect(
+      () => scoped.uiConversation.userText.register(companyReqUserTextRule),
+      'company-pack: userText req rule',
+    )
+    scoped.slots.inject('conversation.user.text.node', () => [
+      scoped.slots.register({
+        name: 'conversation.user.text.node',
+        key: COMPANY_ROLE_RULE_ID,
+        priority: 50,
+        locale: COMPANY_NS,
+        inject: (): CompanyRoleRefInjected => ({
+          openRole: deps.openRole,
+        }),
+      }, CompanyRoleReference),
+      scoped.slots.register({
+        name: 'conversation.user.text.node',
+        key: COMPANY_REQ_RULE_ID,
+        priority: 50,
+        locale: COMPANY_NS,
+        inject: (sessionId: SessionId): CompanyReqRefInjected => ({
+          openReq: (refId: string) => { deps.openReq(sessionId, refId) },
+        }),
+      }, CompanyReqReference),
+    ])
+  })
+}

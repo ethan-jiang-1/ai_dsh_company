@@ -45,6 +45,13 @@ import { registerWaveS1Ux } from './ux/register-s1-ux.ts'
 import { registerWaveS2Ux } from './ux/register-s2-ux.ts'
 import { registerWaveS3Ux } from './ux/register-s3-ux.ts'
 import { registerWaveS4Ux } from './ux/register-s4-ux.ts'
+import { registerCompanyUserText } from './ux/company-user-text.tsx'
+import { companyRoleAddress, registerCompanyResources, type CompanyMotionDraftEntry } from './ux/company-resources.tsx'
+import { registerSessionChrome } from './ux/session-chrome.tsx'
+import { deliverablesFocusStore } from './tabs/deliverables-focus-store.ts'
+import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
+import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
+import { composeIntentStore } from './cultivation/compose-intent-store.ts'
 
 /** Required services: the slot registry plus the remote namespace we read. */
 export const inject = ['slots', 'remote', 'sessions', 'locale']
@@ -161,6 +168,97 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerWaveS4Ux(ctx, { hubStore })
 
+  registerWaveW2Showcase(ctx, {
+    hubStore,
+    attentionObservable: switchableAttention,
+    openHq: (section) => { s3.openHq(section) },
+  })
+}
+
+function registerWaveW2Showcase(
+  ctx: ClientContext,
+  deps: {
+    readonly hubStore: HubSubViewStore
+    readonly attentionObservable: ReturnType<typeof createSwitchableAttentionObservable>
+    readonly openHq: (section?: 'overview' | 'ledger' | 'strategy' | 'cultivation') => void
+  },
+): void {
+  const returnToMain = trackReturnToMain(ctx)
+
+  ctx.inject(['sidebarRight'], (scoped) => {
+    registerCompanyUserText(ctx, {
+      openRole: (roleId) => {
+        openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+          scoped.sidebarRight.openResource(companyRoleAddress(roleId))
+        })
+      },
+      openReq: (_sessionId, refId) => {
+        deliverablesFocusStore.publish(refId)
+        openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+          deps.hubStore.select('archive', 'deliverables')
+          scoped.sidebarRight.openTab('company-archive')
+        })
+      },
+    })
+  })
+
+  ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sidebarRight'], (scoped) => {
+    const { leadOf, readWorkspaceText } = createCompanyDataPlane(scoped)
+    const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
+    const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
+
+    registerCompanyResources(ctx, {
+      readCatalog,
+      readLedger,
+      readFilePreview: async (sessionId, path, signal) => {
+        const res = await scoped.remote.workspaceFiles.read(leadOf(sessionId), path, { limit: 80 }, signal)
+        if (!res.ok || typeof res.value?.text !== 'string') return null
+        return res.value.eof ? res.value.text : `${res.value.text}\n\n…`
+      },
+      listDrafts: async (sessionId, dirPath, signal) => {
+        const res = await scoped.remote.workspaceFiles.list(leadOf(sessionId), dirPath, signal)
+        if (!res.ok || !Array.isArray(res.value?.entries)) return []
+        const drafts: CompanyMotionDraftEntry[] = []
+        for (const item of res.value.entries) {
+          if (item.kind === 'file' && typeof item.name === 'string' && item.name.endsWith('.md')) {
+            drafts.push({ name: item.name, path: `${dirPath}/${item.name}` })
+          }
+        }
+        return drafts
+      },
+      currentSessionId: () => {
+        const rows = Object.values(scoped.sessions.list.getSnapshot().byId)
+        return rows.find(s => (s.retainedBy.mainView ?? 0) > 0)?.id ?? rows[0]?.id
+      },
+      openFinal: (sessionId, path) => {
+        openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+          scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+        })
+      },
+      openCultivation: (context) => {
+        if (context?.filePath !== undefined && context.filePath.trim() !== '') {
+          composeIntentStore.publish({ filePath: context.filePath, target: 'hq' })
+        }
+        deps.openHq('cultivation')
+      },
+      startRoleSession: (roleId) => {
+        returnToMain()
+        scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId })
+      },
+    })
+
+    registerSessionChrome(ctx, {
+      attentionObservable: deps.attentionObservable,
+      openHqOverview: (sessionId) => {
+        scoped.uiWorkspace.openSession(sessionId)
+        deps.openHq('overview')
+      },
+      openHqCultivation: (sessionId) => {
+        scoped.uiWorkspace.openSession(sessionId)
+        deps.openHq('cultivation')
+      },
+    })
+  })
 }
 
 function registerCompanyTabsWiring(

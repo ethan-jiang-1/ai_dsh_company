@@ -13,7 +13,7 @@ import type { ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { useWorkspaceText } from '../data/workspace-text.ts'
@@ -26,6 +26,8 @@ export interface LedgerTabInjected {
   readonly unfloatTab?: ((paneId: string) => void) | undefined
   /** 读 `kb/motion-ledger.md` 全文；不可达给 null（面板显示读取失败，不静默）。 */
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
+  /** 点击动议打开 `dsh-resource://company-motion/...` 动议卷宗（W2）。 */
+  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
 }
 
 export type LedgerTabProps = PropsRuntime<'sidebar.right.pane.tab'> & LedgerTabInjected & {
@@ -146,14 +148,24 @@ export function ledgerBannerOf(state: { readonly status: 'loading' | 'unreadable
 }
 
 export function LedgerTab(props: LedgerTabProps) {
-  const { t = defaultT } = props
+  const { t = defaultT, openMotion } = props
+  const [query, setQuery] = useState('')
   const { state } = useWorkspaceText(props.readLedger, props.sessionId, { refreshMs: REFRESH_MS })
   const parsed = state.status === 'ready' ? parseMotionLedger(state.text) : null
-  const rows = parsed === null ? null : [...parsed.rows]
+  const allRows = parsed === null ? null : [...parsed.rows]
+  const trimmedQuery = query.trim().toLowerCase()
+  const rows = allRows === null || trimmedQuery === ''
+    ? allRows
+    : allRows.filter(row =>
+        row.slug.toLowerCase().includes(trimmedQuery)
+        || row.roles.toLowerCase().includes(trimmedQuery)
+        || row.summary.toLowerCase().includes(trimmedQuery)
+        || row.date.toLowerCase().includes(trimmedQuery)
+        || ledgerKindLabel(row.kind, t).toLowerCase().includes(trimmedQuery))
   const banner = ledgerBannerOf(state)
   const error = banner === null ? null : t(banner.key, 'params' in banner ? banner.params : undefined)
 
-  const stats = rows === null ? null : ledgerStats(rows)
+  const stats = allRows === null ? null : ledgerStats(allRows)
 
   return (
     <PanelFrame
@@ -171,9 +183,20 @@ export function LedgerTab(props: LedgerTabProps) {
         <div className="wk-error">{t('ledger.badRows', { count: parsed?.badRows.length ?? 0 })}</div>
       )}
       {stats !== null && stats.total > 0 && (
-        <div className="wk-meta" aria-label={t('ledger.statsAria')}>
-          {t('ledger.stats', { total: stats.total, finals: stats.finals, untimed: stats.untimed })}
-        </div>
+        <>
+          <div className="wk-meta" aria-label={t('ledger.statsAria')}>
+            {t('ledger.stats', { total: stats.total, finals: stats.finals, untimed: stats.untimed })}
+          </div>
+          <div className="wk-search-bar">
+            <Input
+              value={query}
+              onChange={(event) => { setQuery(event.currentTarget.value) }}
+              placeholder={t('ledger.searchPlaceholder')}
+              aria-label={t('ledger.searchPlaceholder')}
+              data-ledger-search=""
+            />
+          </div>
+        </>
       )}
       {rows === null
         ? (error === null && <div className="wk-meta">{t('ledger.loading')}</div>)
@@ -183,7 +206,18 @@ export function LedgerTab(props: LedgerTabProps) {
               <div key={row.slug} role="listitem" className="wk-row" aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t).replace(/\*\*/g, ''), date: row.date })}>
                 <span className="wk-row-name">
                   {row.final.includes('✅') ? <Tag tone="info">{t('ledger.final')}</Tag> : <Tag tone="outline">{t('ledger.noFinal')}</Tag>}
-                  {row.slug}
+                  {openMotion === undefined ? (
+                    row.slug
+                  ) : (
+                    <button
+                      type="button"
+                      className="wk-row-link"
+                      aria-label={t('ledger.openDossier', { slug: row.slug })}
+                      onClick={() => { openMotion(props.sessionId, row.slug) }}
+                    >
+                      {row.slug}
+                    </button>
+                  )}
                 </span>
                 <span className="wk-row-status">{row.date} · {ledgerInline(ledgerKindLabel(row.kind, t))} · {row.roles}</span>
                 <LedgerSummary summary={row.summary} t={t} />

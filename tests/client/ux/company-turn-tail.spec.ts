@@ -37,6 +37,11 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     expect(isCompanyTurnTool('vp_eng')).toBe(true)
     expect(isCompanyTurnTool('spawn_teammate')).toBe(true)
     expect(isCompanyTurnTool('bash')).toBe(false)
+    // W2：纯轮询查询工具不触发里程碑卡，保持对话流安静
+    expect(isCompanyTurnTool('wait_agent')).toBe(false)
+    expect(isCompanyTurnTool('list_agents')).toBe(false)
+    expect(isCompanyTurnTool('team_task_list')).toBe(false)
+    expect(isCompanyTurnTool('team_task_get')).toBe(false)
 
     const startEvt = { type: 'turn/start', seq: 1, time: 100, data: { turn: 3 } }
     const callEvt = { type: 'tool/call', seq: 2, time: 101, data: { turn: 3, callId: 'c1', name: 'request_signoff', arguments: '{}' } }
@@ -85,6 +90,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
         completedTools: ['request_signoff', 'vp_eng', 'spawn_teammate'],
         hasSignoff: true,
         hasDelegation: true,
+        hasDeliverable: false,
       },
     })
     expect(companyTurnSummaryDefinition.buildLocationData?.({ state } as never, 'turn', loc ?? null)).toBe(loc)
@@ -98,9 +104,10 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       data: new Map([
         [COMPANY_TURN_SUMMARY_KIND, {
           turn: 2,
-          completedTools: ['request_signoff', 'vp_eng'],
+          completedTools: ['request_signoff', 'vp_eng', 'present'],
           hasSignoff: true,
           hasDelegation: true,
+          hasDeliverable: true,
         }],
       ]),
     } as unknown as TurnProp
@@ -130,9 +137,11 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
     })
     expect(host.querySelector('[data-company-turn-tail]')).not.toBeNull()
-    expect(host.textContent).toContain('2')
+    expect(host.querySelector('.wk-turn-tail-tile')).not.toBeNull()
+    expect(host.textContent).toContain('3')
     expect(host.textContent).toContain(zh['turnTail.signoff'])
     expect(host.textContent).toContain(zh['turnTail.delegation'])
+    expect(host.textContent).toContain(zh['turnTail.deliverable'])
 
     const opsBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === zh['turnTail.openOps'])!
     const archBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.trim() === zh['turnTail.openArchive'])!
@@ -149,7 +158,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
         t: makeT(en),
       } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
     })
-    expect(host.textContent).toContain('Turn summary: 2')
+    expect(host.textContent).toContain('Turn summary: 3')
     expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
 
     act(() => { root.unmount() })

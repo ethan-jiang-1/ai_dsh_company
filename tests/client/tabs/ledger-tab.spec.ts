@@ -8,7 +8,7 @@
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LedgerTab, ledgerBannerOf } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -106,5 +106,32 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
     ].join('\n')
     const host = await mount(createElement(LedgerTab, props({ readLedger: async () => ({ ok: true as const, eof: true, text }) })))
     expect(host.textContent).toContain('表头与两种口径都对不上')
+  })
+
+  it('W2：支持动议即时搜索与点击条目直达 company-motion 动议卷宗', async () => {
+    const openMotion = vi.fn()
+    const multi = [
+      '| slug | date | type | participants | wallClock | deliverable | summary |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      '| alpha-pricing | 2026-11-28 | decision | CEO/CFO | 8m | ✅ | 确认毛利底线 |',
+      '| beta-launch | 2026-11-27 | production | CEO/VP-Eng | 15m | ✅ | 完成上线方案 |',
+    ].join('\n')
+    const host = await mount(createElement(LedgerTab, props({
+      readLedger: async () => ({ ok: true as const, eof: true, text: multi }),
+      openMotion,
+    })))
+    const search = host.querySelector('[data-ledger-search]') as HTMLInputElement
+    expect(search).not.toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(search, 'pricing')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(host.textContent).toContain('alpha-pricing')
+    expect(host.textContent).not.toContain('beta-launch')
+
+    const link = host.querySelector('.wk-row-link') as HTMLButtonElement
+    await act(async () => { link.click() })
+    expect(openMotion).toHaveBeenCalledWith('session-test', 'alpha-pricing')
   })
 })

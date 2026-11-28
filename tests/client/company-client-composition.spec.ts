@@ -31,6 +31,9 @@ import { createAttentionRegistry } from '../../packages/company-pack/src/client/
 import { COMPANY_SHORTCUT_IDS } from '../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts'
 import { COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { COMPANY_TURN_TAIL_ID } from '../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
+import { MOTION_TAB_ID, ROLE_TAB_ID } from '../../packages/company-pack/src/client/ux/company-resources.tsx'
+import { COMPANY_REQ_RULE_ID, COMPANY_ROLE_RULE_ID } from '../../packages/company-pack/src/client/ux/company-user-text.tsx'
+import { SESSION_CULTIVATE_MENU_ID, SESSION_HQ_MENU_ID, SESSION_PULSE_HOVER_ID } from '../../packages/company-pack/src/client/ux/session-chrome.tsx'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -44,6 +47,12 @@ const roster = bundleRoster(
 const COMPANY_TAB_IDS = [
   'dsh-company-pack/ops',
   'dsh-company-pack/archive',
+] as const
+
+const ALL_COMPANY_TAB_IDS = [
+  ...COMPANY_TAB_IDS,
+  MOTION_TAB_ID,
+  ROLE_TAB_ID,
 ] as const
 
 const COMPANY_SLOTS = [
@@ -106,7 +115,7 @@ describe('company client apply through the whole-client tier', () => {
     const registered = (tabs as TabsRegistry).entries()
       .map(definition => definition.id)
       .filter(id => id.startsWith('dsh-company-pack/'))
-    expect(registered).toEqual([...COMPANY_TAB_IDS])
+    expect(registered).toEqual([...ALL_COMPANY_TAB_IDS])
 
     const slots = client.ctx.get('slots')
     expect(slots, 'slots service composed by the roster').toBeDefined()
@@ -115,8 +124,17 @@ describe('company client apply through the whole-client tier', () => {
         .entries(slot)
         .map(stored => stored.options.key)
         .filter((key): key is string => typeof key === 'string' && key.startsWith('dsh-company-pack/'))
-      expect(keys).toEqual([...COMPANY_TAB_IDS])
+      expect(keys).toEqual(slot === 'sidebar.right.tab.guide.entry' ? [...COMPANY_TAB_IDS] : [...ALL_COMPANY_TAB_IDS])
     }
+
+    // W2 语义芯片、会话悬停脉搏与会话菜单项均成功注册
+    expect((slots as SlotsRegistry).entries('conversation.user.text.node').map(s => s.options.key)).toEqual(
+      expect.arrayContaining([COMPANY_ROLE_RULE_ID, COMPANY_REQ_RULE_ID]),
+    )
+    expect((slots as SlotsRegistry).entries('sidebar.session.row.hover').map(s => s.options.id)).toContain(SESSION_PULSE_HOVER_ID)
+    expect((slots as SlotsRegistry).entries('sidebar.workspaces.session.menu.item').map(s => s.options.id)).toEqual(
+      expect.arrayContaining([SESSION_HQ_MENU_ID, SESSION_CULTIVATE_MENU_ID]),
+    )
 
     // S1 / W1 原生扩展槽均成功注册（撤掉 footerStatus、conversation.input.dock、CompanyGuideHub 与冗余顶栏槽）
     expect((slots as SlotsRegistry).entries('shell.overlay').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.toastOverlay)
@@ -170,6 +188,10 @@ describe('company client apply through the whole-client tier', () => {
     expect(slots.entries('conversation.chat.assistant-actions').map(s => s.options.id)).not.toContain(S1_CLIENT_SURFACE_IDS.assistantCultivate)
     expect(slots.entries('tool.call.toolview').map(s => s.options.key)).not.toContain(S1_TOOL_KEYS.signoff)
     expect(slots.entries('sidebar.right.tab.menu.item').map(s => s.options.id)).not.toContain('dsh-company-pack/tab-actions')
+    expect(slots.entries('conversation.user.text.node').map(s => s.options.key)).not.toContain(COMPANY_ROLE_RULE_ID)
+    expect(slots.entries('conversation.user.text.node').map(s => s.options.key)).not.toContain(COMPANY_REQ_RULE_ID)
+    expect(slots.entries('sidebar.session.row.hover').map(s => s.options.id)).not.toContain(SESSION_PULSE_HOVER_ID)
+    expect(slots.entries('sidebar.workspaces.session.menu.item').map(s => s.options.id)).not.toContain(SESSION_HQ_MENU_ID)
     expect(slots.entries('sidebar.panellist').map(s => s.options.id)).not.toContain(COMPANY_HQ_PANEL_ID)
     expect(slots.entries('main').map(s => s.options.key)).not.toContain(COMPANY_HQ_PANEL_ID)
     expect(slots.entries('conversation.chat.turnTail').map(s => s.options.id)).not.toContain(COMPANY_TURN_TAIL_ID)
@@ -279,7 +301,7 @@ describe('company client apply through the whole-client tier', () => {
     await client.reload('dsh-company-pack')
 
     const registered = tabs.entries().map(definition => definition.id).filter(id => id.startsWith('dsh-company-pack/'))
-    expect(registered).toEqual([...COMPANY_TAB_IDS])
+    expect(registered).toEqual([...ALL_COMPANY_TAB_IDS])
     const beats = JSON.parse(localStorage.getItem(HEARTBEATS) ?? '{}') as Record<string, number>
     expect(Object.keys(beats).filter(id => id.startsWith('tab-'))).toHaveLength(1)
   })

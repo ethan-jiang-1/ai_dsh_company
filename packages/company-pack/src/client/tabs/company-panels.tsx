@@ -6,8 +6,8 @@
  */
 import { clauseSeparator, joinList, listSeparator } from '../ui/list-separator.ts'
 import { MAX_ACTIVITY } from '../data/use-company-data.ts'
-import { useEffect, useId, useRef, useState } from 'react'
-import { StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { BoardCard, BoardColumn, TaskRow } from '../../lib/presence/board.ts'
 import type { BudgetSummary } from '../../lib/accounting/budget.ts'
 import { formatTokens } from '../../lib/accounting/budget.ts'
@@ -182,13 +182,59 @@ export function fitScale(availableWidth: number, graphWidth: number): number {
  * @param props.layout - `layoutDag` 算好的节点/边与画布尺寸。
  * @returns SVG（空图给空态文案）。
  */
-export function DagPanel({ layout, roleLabel = label => label, t = defaultT }: { readonly layout: DagLayout; readonly roleLabel?: (ownerLabel: string) => string; readonly t?: CompanyT }) {
+/** 计算所选节点在依赖图上的全部上下游关联集合（W2 高亮链）。 */
+export function dagDependencyChain(edges: DagLayout['edges'], selectedId: string): ReadonlySet<string> {
+  const related = new Set<string>([selectedId])
+  const parents = new Map<string, string[]>()
+  const children = new Map<string, string[]>()
+  for (const edge of edges) {
+    parents.set(edge.to, [...(parents.get(edge.to) ?? []), edge.from])
+    children.set(edge.from, [...(children.get(edge.from) ?? []), edge.to])
+  }
+  const walk = (start: string, adjacency: Map<string, string[]>): void => {
+    const queue = [start]
+    while (queue.length > 0) {
+      const current = queue.shift()!
+      for (const next of adjacency.get(current) ?? []) {
+        if (!related.has(next)) {
+          related.add(next)
+          queue.push(next)
+        }
+      }
+    }
+  }
+  walk(selectedId, parents)
+  walk(selectedId, children)
+  return related
+}
+
+export function DagPanel({
+  layout,
+  roleLabel = label => label,
+  onInspectAssignee,
+  t = defaultT,
+}: {
+  readonly layout: DagLayout
+  readonly roleLabel?: (ownerLabel: string) => string
+  readonly onInspectAssignee?: ((ownerLabel: string) => boolean) | undefined
+  readonly t?: CompanyT
+}) {
   const fitRef = useRef<HTMLDivElement | null>(null)
   const [availableWidth, setAvailableWidth] = useState(0)
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const [inspectNotice, setInspectNotice] = useState<string | null>(null)
   const markerPrefix = useId().replace(/:/g, '')
   const waitMarkerId = `${markerPrefix}-wk-arrow-wait`
   const doneMarkerId = `${markerPrefix}-wk-arrow-done`
   const hasNodes = layout.nodes.length > 0
+  const selectedNode = useMemo(
+    () => selectedTaskId === null ? null : (layout.nodes.find(n => n.id === selectedTaskId) ?? null),
+    [layout.nodes, selectedTaskId],
+  )
+  const chain = useMemo(
+    () => selectedNode === null ? null : dagDependencyChain(layout.edges, selectedNode.id),
+    [layout.edges, selectedNode],
+  )
   useEffect(() => {
     if (!hasNodes) return
     const element = fitRef.current
@@ -226,18 +272,24 @@ export function DagPanel({ layout, roleLabel = label => label, t = defaultT }: {
           <path className="wk-arrow-tip-done" d="M 0 0 L 8 4 L 0 8 z" />
         </marker>
       </defs>
-      {layout.edges.map(edge => (
+      {layout.edges.map(edge => {
+        const edgeHighlighted = chain !== null && chain.has(edge.from) && chain.has(edge.to)
+        const edgeDimmed = chain !== null && !edgeHighlighted
+        return (
         <path
           key={`${edge.from}->${edge.to}`}
           className="wk-edge"
           data-done={edge.done}
+          data-highlighted={edgeHighlighted ? 'true' : undefined}
+          data-dimmed={edgeDimmed ? 'true' : undefined}
           d={edge.path}
           markerEnd={`url(#${edge.done ? doneMarkerId : waitMarkerId})`}
           /* pathLength=1：把 dash 单位归一化 ⇒ dashoffset 1→0 的"画线"与真实长度无关。
              颜色/线宽/dash 全在 CSS（.wk-edge[data-done]）——含浅色对比度修正。 */
           pathLength={1}
         />
-      ))}
+        )
+      })}
       {layout.nodes.map(node => {
         // 两层 g 分家（2026-09-25 实验现场红证）：外层只管**定位**（transform 属性）；
         // 内层 wk-node 只管**入场动画**——动画关键帧里的 CSS transform 会覆盖 SVG transform
@@ -250,9 +302,23 @@ export function DagPanel({ layout, roleLabel = label => label, t = defaultT }: {
         const badge = statusBadge(node, t)
         const owner = node.ownerLabel === null ? null : truncateToWidth(roleLabel(node.ownerLabel), 90, 10)
         const ownerWidth = owner === null ? 0 : Math.round(textWidth(owner, 10) + 10)
+        const isSelected = selectedNode?.id === node.id
+        const isHighlighted = chain !== null && chain.has(node.id)
+        const isDimmed = chain !== null && !isHighlighted
         return (
           <g key={node.id} transform={`translate(${String(node.x)} ${String(node.y)})`}>
-            <g className="wk-node" data-status={node.status}>
+            <g
+              className="wk-node"
+              data-task-id={node.id}
+              data-status={node.status}
+              data-selected={isSelected ? 'true' : undefined}
+              data-highlighted={isHighlighted ? 'true' : undefined}
+              data-dimmed={isDimmed ? 'true' : undefined}
+              onClick={() => {
+                setInspectNotice(null)
+                setSelectedTaskId(prev => prev === node.id ? null : node.id)
+              }}
+            >
               <rect
                 className="wk-dag-card"
                 width={node.width}
@@ -282,6 +348,37 @@ export function DagPanel({ layout, roleLabel = label => label, t = defaultT }: {
       })}
         </svg>
       </div>
+      {selectedNode !== null ? (
+        <div className="wk-dag-detail-bar" data-dag-detail="">
+          <span className="wk-meta">{t('dag.selectedTask', { subject: selectedNode.subject })}</span>
+          <span className="wk-dag-detail-actions">
+            {selectedNode.ownerLabel !== null && onInspectAssignee !== undefined ? (
+              <Button
+                size="sm"
+                variant="outline"
+                data-dag-inspect-owner=""
+                onClick={() => {
+                  const opened = onInspectAssignee(selectedNode.ownerLabel!)
+                  if (!opened) setInspectNotice(t('dag.noChildSession'))
+                }}
+              >
+                {t('dag.inspectAssignee', { owner: roleLabel(selectedNode.ownerLabel) })}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSelectedTaskId(null)
+                setInspectNotice(null)
+              }}
+            >
+              {t('dag.clearSelection')}
+            </Button>
+          </span>
+          {inspectNotice !== null ? <div className="wk-meta" role="status">{inspectNotice}</div> : null}
+        </div>
+      ) : null}
     </div>
   )
 }

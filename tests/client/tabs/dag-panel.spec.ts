@@ -10,8 +10,8 @@
 import { act, createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-import { DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
+import { describe, expect, it, vi } from 'vitest'
+import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
 import type { TaskRow } from '../../../packages/company-pack/src/lib/presence/board.ts'
@@ -179,6 +179,40 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
       act(() => { root.unmount() })
       host.remove()
       globalThis.ResizeObserver = OrigRO
+    }
+  })
+
+  it('W2：点击 DAG 节点高亮完整上下游依赖链并支持下钻负责人旁路会话', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const layout = layoutDag([
+      task('t1'),
+      task('t2', ['t1']),
+      task('t3', ['t2']),
+      task('isolated'),
+    ])
+    expect([...dagDependencyChain(layout.edges, 't2')].sort()).toEqual(['t1', 't2', 't3'])
+
+    const onInspectAssignee = vi.fn(() => true)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      act(() => {
+        root.render(createElement(DagPanel, { layout, onInspectAssignee }))
+      })
+      const nodeT2 = host.querySelector('[data-task-id="t2"]') as SVGGElement
+      act(() => { nodeT2.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      expect(host.querySelector('[data-task-id="t1"]')?.getAttribute('data-highlighted')).toBe('true')
+      expect(host.querySelector('[data-task-id="t3"]')?.getAttribute('data-highlighted')).toBe('true')
+      expect(host.querySelector('[data-task-id="isolated"]')?.getAttribute('data-dimmed')).toBe('true')
+
+      const inspectBtn = host.querySelector('[data-dag-inspect-owner]') as HTMLButtonElement
+      expect(inspectBtn).not.toBeNull()
+      act(() => { inspectBtn.click() })
+      expect(onInspectAssignee).toHaveBeenCalledWith('vp-eng')
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
     }
   })
 })

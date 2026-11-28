@@ -75,11 +75,13 @@ function scanPlanFromSnapshot(
   }
 }
 
+export type AttentionBadgeItem = Pick<AttentionItem, 'kind'> & { readonly jumpTo?: string | undefined }
+
 /** 创建可热替换底层源的注意力代理，供 `apply()` 早于 `sessions/remote.session` 注册槽位时绑定。 */
 export function createSwitchableAttentionObservable(
-  fallback: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]>,
-): ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> & {
-  readonly attach: (source: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]>) => () => void
+  fallback: ObservableSnapshot<readonly AttentionBadgeItem[]>,
+): ObservableSnapshot<readonly AttentionBadgeItem[]> & {
+  readonly attach: (source: ObservableSnapshot<readonly AttentionBadgeItem[]>) => () => void
 } {
   let active = fallback
   let offActive: (() => void) | null = null

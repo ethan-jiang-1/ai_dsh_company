@@ -53,6 +53,7 @@ export interface ArchiveHubInjected extends HubCommonInjected {
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly openFinal: (sessionId: SessionId, path: string) => void
+  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
 }
 
 export type OpsHubTabProps = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<OpsHubInjected>
@@ -175,7 +176,7 @@ export function OpsHubTab(props: OpsHubTabProps): ReactNode {
               ),
             },
             { id: 'board', render: () => <BoardTab {...tabRest} t={t} compact /> },
-            { id: 'dag', render: () => <DagTab {...tabRest} t={t} compact /> },
+            { id: 'dag', render: () => <DagTab {...tabRest} t={t} openMemberAside={openMemberAside} compact /> },
           ]}
         />
       </div>
@@ -193,6 +194,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
     readLedger,
     readCatalog,
     openFinal,
+    openMotion,
     ...tabRest
   } = props
   const { fullscreen, floating } = useHubContainerMode(props.useTabInfo)
@@ -231,11 +233,12 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
                   t={t}
                   readCatalog={readCatalog}
                   openFinal={openFinal}
+                  openMotion={openMotion}
                   compact
                 />
               ),
             },
-            { id: 'ledger', render: () => <LedgerTab {...tabRest} t={t} readLedger={readLedger} compact /> },
+            { id: 'ledger', render: () => <LedgerTab {...tabRest} t={t} readLedger={readLedger} openMotion={openMotion} compact /> },
           ]}
         />
       </div>

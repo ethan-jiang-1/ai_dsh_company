@@ -1,0 +1,547 @@
+/**
+ * Wave W2 自定义 DSH 资源协议（`ctx.resources.register` + `sidebarRightTabs` 按需资源页签）：
+ * - `dsh-resource://company-motion/session/<sessionId>/<slug>` → **动议卷宗**（终稿预览/打开、草稿清单、台账与状态、一键复盘培养）；
+ * - `dsh-resource://company-role/<roleId>` → **高管档案**（角色宪章摘要、红线权限、近期参与动议、一键以此角色开会/培养）。
+ *
+ * 注意：两类按需资源页签**不声明 `guide`**，也不写入 `company-tab-registration.ts` 的 `TAB_REGISTRATIONS`，
+ * 从而保持右栏引导页清爽 2 静态页签（作战室 / 档案室），且同 URI 重复打开由 DSH 原生去重聚焦与 `keepMounted` 保活。
+ */
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import { useMemo, type ReactNode } from 'react'
+import {
+  Button,
+  MarkdownText,
+  Tag,
+  type MarkdownLabels,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
+import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import { parseCatalog } from '../data/deliverables-index.ts'
+import { COMPANY_NS, type CompanyKey, type CompanyT } from '../locales.ts'
+import { roleText } from '../roles.ts'
+
+export const COMPANY_MOTION_PROTOCOL = 'company-motion' as const
+export const COMPANY_ROLE_PROTOCOL = 'company-role' as const
+export const MOTION_TAB_ID = 'dsh-company-pack/motion-dossier' as const
+export const ROLE_TAB_ID = 'dsh-company-pack/role-profile' as const
+
+export interface CompanyMotionDraftEntry {
+  readonly name: string
+  readonly path: string
+}
+
+export interface CompanyMotionResourceData {
+  readonly sessionId: SessionId
+  readonly slug: string
+  readonly kickoff: string
+  readonly type: string
+  readonly result: string
+  readonly summary: string
+  readonly finalPath: string | null
+  readonly finalPreview: string | null
+  readonly drafts: readonly CompanyMotionDraftEntry[]
+  readonly presented: boolean | null
+  readonly ledgered: boolean
+  readonly participants: string
+  readonly wallClock: string
+  readonly partialWarning?: string | null | undefined
+}
+
+export interface CompanyRoleRecentMotion {
+  readonly slug: string
+  readonly date: string
+  readonly summary: string
+}
+
+export interface CompanyRoleResourceData {
+  readonly roleId: RoleId
+  readonly recentMotions: readonly CompanyRoleRecentMotion[]
+  readonly partialWarning?: string | null | undefined
+}
+
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface ResourceProtocolMap {
+    'company-motion': CompanyMotionResourceData
+    'company-role': CompanyRoleResourceData
+  }
+}
+
+const MOTION_PREFIX = 'dsh-resource://company-motion/session/'
+const ROLE_PREFIX = 'dsh-resource://company-role/'
+
+/** 构造动议卷宗资源 URI：`dsh-resource://company-motion/session/<sessionId>/<slug>`。 */
+export function companyMotionAddress(sessionId: SessionId, slug: string): string {
+  return `${MOTION_PREFIX}${encodeURIComponent(sessionId)}/${encodeURIComponent(slug)}`
+}
+
+/** 解析动议卷宗资源 URI；非法路径返回 null。 */
+export function parseCompanyMotionAddress(address: string): { readonly sessionId: SessionId; readonly slug: string } | null {
+  if (!address.startsWith(MOTION_PREFIX)) return null
+  const rest = address.slice(MOTION_PREFIX.length)
+  const slash = rest.indexOf('/')
+  if (slash <= 0 || slash >= rest.length - 1) return null
+  try {
+    const sessionId = decodeURIComponent(rest.slice(0, slash))
+    const slug = decodeURIComponent(rest.slice(slash + 1))
+    if (sessionId.trim() === '' || slug.trim() === '' || slug.includes('/')) return null
+    return { sessionId: sessionId as SessionId, slug }
+  } catch {
+    return null
+  }
+}
+
+/** 构造高管档案资源 URI：`dsh-resource://company-role/<roleId>`。 */
+export function companyRoleAddress(roleId: RoleId): string {
+  return `${ROLE_PREFIX}${roleId}`
+}
+
+/** 解析高管档案资源 URI；非六位公司角色返回 null。 */
+export function parseCompanyRoleAddress(address: string): RoleId | null {
+  if (!address.startsWith(ROLE_PREFIX)) return null
+  const raw = address.slice(ROLE_PREFIX.length).trim()
+  return isRoleId(raw) ? raw : null
+}
+
+/** 构造稳定 MarkdownLabels 对象（用于紧凑预览，不引入任何中文硬编码）。 */
+export function companyMarkdownLabels(t: CompanyT): MarkdownLabels {
+  return {
+    code: {
+      copyLabel: t('markdown.copy'),
+      copiedLabel: t('markdown.copied'),
+    },
+    footnotes: t('markdown.footnotes'),
+  }
+}
+
+export interface MotionDossierInjected {
+  readonly openFinal: (sessionId: SessionId, path: string) => void
+  readonly openCultivation: (context?: { readonly filePath?: string }) => void
+}
+
+export type MotionDossierTabProps =
+  PropsRuntime<'sidebar.right.pane.tab'>
+  & PropsLocale<typeof COMPANY_NS>
+  & InjectFace<MotionDossierInjected>
+
+/** 动议卷宗右栏页签体：聚合终稿预览、草稿列表、台账状态与一键培养。 */
+export function MotionDossierTab({
+  useTabInfo,
+  useResource,
+  openFinal,
+  openCultivation,
+  t,
+}: MotionDossierTabProps): ReactNode {
+  const info = useTabInfo()
+  const address = info.tab.contentId
+  const snap = useResource<'company-motion'>(address)
+  const labels = useMemo(() => companyMarkdownLabels(t), [t])
+
+  if (snap.status === 'loading' || snap.status === 'none') {
+    return (
+      <div className="wk-resource-pane" data-company-resource="motion">
+        <div className="wk-meta wk-loading">{t('resource.motion.loading')}</div>
+      </div>
+    )
+  }
+  if (snap.status === 'failed' || snap.value === undefined) {
+    return (
+      <div className="wk-resource-pane" data-company-resource="motion">
+        <div className="wk-error">{snap.failure?.message ?? t('resource.motion.notFound')}</div>
+      </div>
+    )
+  }
+
+  const data = snap.value
+  return (
+    <div className="wk-resource-pane" data-company-resource="motion" data-motion-slug={data.slug}>
+      <header className="wk-resource-header">
+        <div className="wk-resource-title-row">
+          <h3 className="wk-resource-title">{data.slug}</h3>
+          <div className="wk-resource-badges">
+            {data.result !== '' ? <Tag tone={data.result === 'rejected' ? 'danger' : 'success'}>{data.result}</Tag> : null}
+            {data.presented === true ? <Tag tone="success">{t('resource.motion.presented')}</Tag> : null}
+            {data.presented === false ? <Tag tone="warning">{t('resource.motion.notPresented')}</Tag> : null}
+            {data.ledgered ? <Tag tone="info">{t('resource.motion.ledgered')}</Tag> : <Tag tone="outline">{t('deliverables.unledgeredTag')}</Tag>}
+          </div>
+        </div>
+        <div className="wk-meta">
+          {[data.kickoff, data.type, data.participants, data.wallClock].filter(v => v.trim() !== '').join(' · ')}
+        </div>
+        <div className="wk-resource-actions">
+          {data.finalPath !== null ? (
+            <Button
+              size="sm"
+              variant="primary"
+              data-motion-open-final=""
+              onClick={() => { openFinal(data.sessionId, data.finalPath!) }}
+            >
+              {t('resource.motion.openFinal')}
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            data-motion-cultivate=""
+            onClick={() => {
+              openCultivation(data.finalPath === null ? undefined : { filePath: data.finalPath })
+            }}
+          >
+            {t('resource.motion.cultivate')}
+          </Button>
+        </div>
+        {data.partialWarning != null && data.partialWarning !== '' ? (
+          <div className="wk-error" role="status">{data.partialWarning}</div>
+        ) : null}
+      </header>
+
+      {data.summary !== '' ? (
+        <section className="wk-resource-section">
+          <div className="wk-section-title">{t('resource.motion.summaryHeading')}</div>
+          <p className="wk-resource-summary">{data.summary}</p>
+        </section>
+      ) : null}
+
+      {data.drafts.length > 0 ? (
+        <section className="wk-resource-section">
+          <div className="wk-section-title">{t('resource.motion.draftsHeading', { count: data.drafts.length })}</div>
+          <div className="wk-resource-drafts">
+            {data.drafts.map(draft => (
+              <Button
+                key={draft.path}
+                size="sm"
+                variant="ghost"
+                data-motion-draft={draft.name}
+                onClick={() => { openFinal(data.sessionId, draft.path) }}
+              >
+                {draft.name}
+              </Button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {data.finalPreview !== null && data.finalPreview.trim() !== '' ? (
+        <section className="wk-resource-section">
+          <div className="wk-section-title">{t('resource.motion.previewHeading')}</div>
+          <div className="wk-resource-preview">
+            <MarkdownText text={data.finalPreview} variant="compact" labels={labels} />
+          </div>
+        </section>
+      ) : null}
+    </div>
+  )
+}
+
+export interface RoleProfileInjected {
+  readonly startRoleSession: (roleId: RoleId) => void
+  readonly openCultivation: () => void
+  readonly openMotion: (sessionId: SessionId, slug: string) => void
+}
+
+export type RoleProfileTabProps =
+  PropsRuntime<'sidebar.right.pane.tab'>
+  & PropsLocale<typeof COMPANY_NS>
+  & InjectFace<RoleProfileInjected>
+
+function roleCharterKey(roleId: RoleId): CompanyKey {
+  return `roleProfile.${roleId}.charter` as CompanyKey
+}
+
+function roleRedlineKey(roleId: RoleId): CompanyKey {
+  return `roleProfile.${roleId}.redline` as CompanyKey
+}
+
+/** 高管档案右栏页签体：职责宪章、红线边界、近期参与动议与一键发起会话/培养。 */
+export function RoleProfileTab({
+  sessionId,
+  useTabInfo,
+  useResource,
+  startRoleSession,
+  openCultivation,
+  openMotion,
+  t,
+}: RoleProfileTabProps): ReactNode {
+  const info = useTabInfo()
+  const address = info.tab.contentId
+  const snap = useResource<'company-role'>(address)
+  const fallbackRole = parseCompanyRoleAddress(address)
+  const roleId = snap.value?.roleId ?? fallbackRole
+
+  if (roleId === null) {
+    return (
+      <div className="wk-resource-pane" data-company-resource="role">
+        <div className="wk-error">{t('resource.role.notFound')}</div>
+      </div>
+    )
+  }
+
+  const recentMotions = snap.value?.recentMotions ?? []
+  return (
+    <div className="wk-resource-pane" data-company-resource="role" data-role={roleId}>
+      <header className="wk-resource-header">
+        <div className="wk-resource-title-row">
+          <span className="wk-role-avatar" data-role={roleId}>{roleText(roleId, 'short', t)}</span>
+          <div>
+            <h3 className="wk-resource-title">{roleText(roleId, 'label', t)}</h3>
+            <div className="wk-meta">{roleText(roleId, 'full', t)}</div>
+          </div>
+        </div>
+        <div className="wk-resource-actions">
+          <Button
+            size="sm"
+            variant="primary"
+            data-role-start-session=""
+            onClick={() => { startRoleSession(roleId) }}
+          >
+            {t('resource.role.startSession')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            data-role-cultivate=""
+            onClick={() => { openCultivation() }}
+          >
+            {t('resource.role.cultivate')}
+          </Button>
+        </div>
+      </header>
+
+      <section className="wk-resource-section">
+        <div className="wk-section-title">{t('resource.role.charterHeading')}</div>
+        <p className="wk-resource-summary">{t(roleCharterKey(roleId))}</p>
+      </section>
+
+      <section className="wk-resource-section">
+        <div className="wk-section-title">{t('resource.role.redlineHeading')}</div>
+        <p className="wk-resource-summary">{t(roleRedlineKey(roleId))}</p>
+      </section>
+
+      <section className="wk-resource-section">
+        <div className="wk-section-title">{t('resource.role.recentHeading')}</div>
+        {snap.value?.partialWarning != null && snap.value.partialWarning !== '' ? (
+          <div className="wk-error" role="status">{snap.value.partialWarning}</div>
+        ) : null}
+        {recentMotions.length === 0 ? (
+          <div className="wk-meta wk-empty">{t('resource.role.recentEmpty')}</div>
+        ) : (
+          <div className="wk-list">
+            {recentMotions.map(item => (
+              <button
+                key={item.slug}
+                type="button"
+                className="wk-row wk-row-button"
+                onClick={() => { openMotion(sessionId, item.slug) }}
+              >
+                <span className="wk-row-name">{item.slug}</span>
+                <span className="wk-meta">{item.date}</span>
+                <span className="wk-row-task">{item.summary}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+type ResourceFailure = NonNullable<ResourceSnapshot<unknown>['failure']>
+
+function makeResourceFailure(message: string): ResourceFailure {
+  return {
+    isDSHRemoteError: true,
+    name: 'RemoteError',
+    code: 'invalid_argument',
+    message,
+    details: undefined,
+  } as unknown as ResourceFailure
+}
+
+function MotionTabTitle({ useTabInfo, t }: PropsRuntime<'sidebar.right.pane.tab.title'> & PropsLocale<typeof COMPANY_NS>): ReactNode {
+  const { tab } = useTabInfo()
+  const parsed = parseCompanyMotionAddress(tab.contentId)
+  return <span className="wk-tab-title">{parsed?.slug ?? t('resource.motion.title')}</span>
+}
+
+function RoleTabTitle({ useTabInfo, t }: PropsRuntime<'sidebar.right.pane.tab.title'> & PropsLocale<typeof COMPANY_NS>): ReactNode {
+  const { tab } = useTabInfo()
+  const roleId = parseCompanyRoleAddress(tab.contentId)
+  return <span className="wk-tab-title">{roleId === null ? t('resource.role.title') : roleText(roleId, 'label', t)}</span>
+}
+
+export interface CompanyResourcesDeps {
+  readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
+  readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
+  readonly readFilePreview: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>
+  readonly listDrafts: (sessionId: SessionId, dirPath: string, signal: AbortSignal) => Promise<readonly CompanyMotionDraftEntry[]>
+  readonly currentSessionId: () => SessionId | undefined
+  readonly openFinal: (sessionId: SessionId, path: string) => void
+  readonly openCultivation: (context?: { readonly filePath?: string }) => void
+  readonly startRoleSession: (roleId: RoleId) => void
+}
+
+/** 注册 `company-motion://` 与 `company-role://` 自定义协议及其按需右栏资源页签。 */
+export function registerCompanyResources(ctx: ClientContext, deps: CompanyResourcesDeps): void {
+  const t = ctx.locale.bind(COMPANY_NS)
+
+  ctx.inject(['resources', 'sidebarRightTabs', 'sidebarRight', 'slots'], (scoped) => {
+    const openMotion = (sessionId: SessionId, slug: string): void => {
+      scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
+    }
+
+    scoped.effect(() => scoped.resources.register({
+      protocol: COMPANY_MOTION_PROTOCOL,
+      async *open(address, { signal }) {
+        const parsed = parseCompanyMotionAddress(address)
+        if (parsed === null) {
+          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound')) }
+          return
+        }
+        const catalogRead = await deps.readCatalog(parsed.sessionId, signal).catch(() => null)
+        const ledgerRead = await deps.readLedger(parsed.sessionId, signal).catch(() => null)
+        if (signal.aborted) return
+
+        const warnings: string[] = []
+        const catalog = catalogRead !== null && catalogRead.ok && catalogRead.eof ? parseCatalog(catalogRead.text) : null
+        if (catalogRead !== null && catalogRead.ok && !catalogRead.eof) {
+          warnings.push(t('deliverables.tooLarge', { limit: 2000 }))
+        }
+        if (catalog !== null && catalog.skipped > 0) {
+          warnings.push(t('deliverables.skipped', { count: catalog.skipped }))
+        }
+        const ledger = ledgerRead !== null && ledgerRead.ok ? parseMotionLedger(ledgerRead.text) : null
+        if (ledgerRead !== null && ledgerRead.ok && !ledgerRead.eof) {
+          warnings.push(t('ledger.truncated', { limit: 240 }))
+        }
+        if (ledger !== null && !ledger.headerOk) {
+          warnings.push(t('ledger.headerMismatch'))
+        }
+        if (ledger !== null && ledger.badRows.length > 0) {
+          warnings.push(t('ledger.badRows', { count: ledger.badRows.length }))
+        }
+        const catEntry = catalog?.entries.find(e => e.slug === parsed.slug || e.dir === parsed.slug) ?? null
+        const ledgerRow = ledger !== null && ledger.headerOk
+          ? (ledger.rows.find(r => r.slug === parsed.slug) ?? null)
+          : null
+
+        const finalPath = catEntry?.path ?? null
+        const dirPath = catEntry !== null
+          ? `${catEntry.root}/${catEntry.dir}`
+          : `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
+
+        const [finalPreview, drafts] = await Promise.all([
+          finalPath === null ? Promise.resolve(null) : deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => null),
+          deps.listDrafts(parsed.sessionId, `${dirPath}/drafts`, signal).catch(() => []),
+        ])
+        if (signal.aborted) return
+
+        yield {
+          ok: true,
+          value: {
+            sessionId: parsed.sessionId,
+            slug: catEntry?.slug ?? ledgerRow?.slug ?? parsed.slug,
+            kickoff: catEntry?.kickoff ?? ledgerRow?.date ?? '',
+            type: catEntry?.type ?? ledgerRow?.kind ?? '',
+            result: catEntry?.result ?? '',
+            summary: catEntry?.summary ?? ledgerRow?.summary ?? '',
+            finalPath,
+            finalPreview,
+            drafts,
+            presented: catEntry?.presented ?? null,
+            ledgered: catEntry?.ledgered ?? ledgerRow !== null,
+            participants: ledgerRow?.roles ?? '',
+            wallClock: ledgerRow?.wallClock ?? '',
+            partialWarning: warnings.length > 0 ? warnings.join(' ') : null,
+          },
+        }
+      },
+    }), 'company-pack: company-motion resource provider')
+
+    scoped.effect(() => scoped.resources.register({
+      protocol: COMPANY_ROLE_PROTOCOL,
+      async *open(address, { signal }) {
+        const roleId = parseCompanyRoleAddress(address)
+        if (roleId === null) {
+          yield { ok: false, error: makeResourceFailure(t('resource.role.notFound')) }
+          return
+        }
+        let recentMotions: readonly CompanyRoleRecentMotion[] = []
+        let partialWarning: string | null = null
+        const activeSid = deps.currentSessionId()
+        if (activeSid !== undefined) {
+          const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => null)
+          if (!signal.aborted && ledgerRead !== null && ledgerRead.ok) {
+            const warnings: string[] = []
+            if (!ledgerRead.eof) warnings.push(t('ledger.truncated', { limit: 240 }))
+            const parsed = parseMotionLedger(ledgerRead.text)
+            if (!parsed.headerOk) warnings.push(t('ledger.headerMismatch'))
+            if (parsed.badRows.length > 0) warnings.push(t('ledger.badRows', { count: parsed.badRows.length }))
+            const token = roleId.replace(/-/g, '').toLowerCase()
+            recentMotions = parsed.headerOk
+              ? parsed.rows
+                  .filter(row => row.roles.replace(/[-_\s]/g, '').toLowerCase().includes(token))
+                  .slice(0, 8)
+                  .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
+              : []
+            partialWarning = warnings.length > 0 ? warnings.join(' ') : null
+          }
+        }
+        if (signal.aborted) return
+        yield { ok: true, value: { roleId, recentMotions, partialWarning } }
+      },
+    }), 'company-pack: company-role resource provider')
+
+    scoped.effect(() => scoped.sidebarRightTabs.register({
+      id: MOTION_TAB_ID,
+      kind: COMPANY_MOTION_PROTOCOL,
+      priority: 'extension',
+      keepMounted: true,
+      patterns: ['dsh-resource://company-motion/**'],
+      title: (address) => parseCompanyMotionAddress(address)?.slug ?? t('resource.motion.title'),
+    }), 'company-pack: company-motion tab type')
+
+    scoped.effect(() => scoped.sidebarRightTabs.register({
+      id: ROLE_TAB_ID,
+      kind: COMPANY_ROLE_PROTOCOL,
+      priority: 'extension',
+      keepMounted: true,
+      patterns: ['dsh-resource://company-role/**'],
+      title: (address) => {
+        const roleId = parseCompanyRoleAddress(address)
+        return roleId === null ? t('resource.role.title') : roleText(roleId, 'label', t)
+      },
+    }), 'company-pack: company-role tab type')
+
+    scoped.slots.inject('sidebar.right.pane.tab', () => [
+      scoped.slots.register({
+        name: 'sidebar.right.pane.tab',
+        key: MOTION_TAB_ID,
+        locale: COMPANY_NS,
+        inject: (): MotionDossierInjected => ({
+          openFinal: deps.openFinal,
+          openCultivation: deps.openCultivation,
+        }),
+      }, MotionDossierTab),
+      scoped.slots.register({
+        name: 'sidebar.right.pane.tab',
+        key: ROLE_TAB_ID,
+        locale: COMPANY_NS,
+        inject: (): RoleProfileInjected => ({
+          startRoleSession: deps.startRoleSession,
+          openCultivation: () => { deps.openCultivation() },
+          openMotion,
+        }),
+      }, RoleProfileTab),
+    ])
+
+    scoped.slots.inject('sidebar.right.pane.tab.title', () => [
+      scoped.slots.register({ name: 'sidebar.right.pane.tab.title', key: MOTION_TAB_ID, locale: COMPANY_NS }, MotionTabTitle),
+      scoped.slots.register({ name: 'sidebar.right.pane.tab.title', key: ROLE_TAB_ID, locale: COMPANY_NS }, RoleTabTitle),
+    ])
+  })
+}

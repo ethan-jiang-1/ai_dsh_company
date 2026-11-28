@@ -1,7 +1,8 @@
 /**
- * Wave S4 Turn 级公司协同摘要条：
+ * Wave S4 + W2 Turn 级 R16 里程碑收口卡：
  * 1) 经 `ctx.uiConversation.events.register` 注册 `companyTurnSummaryDefinition`（绝不占用 `'chat'` 分组 L3 禁区）；
- * 2) 经 `conversation.chat.turnTail` list 槽在回合结尾呈现结构化标签（双签 / 委派）与跳转动作。
+ * 2) 仅记录有实质业务产出的工具（双签 / 委派 / 交付 / 派活 / 建改任务），忽略纯轮询工具（`wait_agent`/`list_agents`/`team_task_list`/`team_task_get`）；
+ * 3) 经 `conversation.chat.turnTail` 以对齐 `ui-deliverables` / `ui-schedule` 的 R16 + 40px R10 图标瓦片美学呈现；无实质产出的回合静默返回 `null`。
  */
 import type { ReactNode } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -13,7 +14,7 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import { DELEGATION_TOOL_KEYS } from '../wiring/delegation-keys.ts'
-import { TEAM_TOOL_KEYS } from '../ui/TeamToolCard.tsx'
+import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../ui/TeamToolCard.tsx'
 import { COMPANY_NS } from '../locales.ts'
 
 export const COMPANY_TURN_SUMMARY_KIND = 'company-turn-summary' as const
@@ -24,6 +25,7 @@ export interface CompanyTurnSummaryData {
   readonly completedTools: readonly string[]
   readonly hasSignoff: boolean
   readonly hasDelegation: boolean
+  readonly hasDeliverable: boolean
 }
 
 declare module '@deepseek-ai/dsh-client-ui-conversation/client' {
@@ -38,13 +40,15 @@ interface CompanyTurnState {
   readonly completedTools: readonly string[]
   readonly hasSignoff: boolean
   readonly hasDelegation: boolean
+  readonly hasDeliverable: boolean
 }
 
 const DELEGATION_SET = new Set<string>(DELEGATION_TOOL_KEYS)
 const TEAM_SET = new Set<string>(TEAM_TOOL_KEYS)
 
-/** 判别一条工具名是否属于梦之队公司协同工具（双签 / 委派 / 团队 / present / company_*）。 */
+/** 判别一条工具名是否属于梦之队**实质**公司协同动作（过滤纯轮询噪声，保持普通回合安静）。 */
 export function isCompanyTurnTool(name: string): boolean {
+  if (QUIET_TEAM_TOOL_KEYS.has(name)) return false
   if (name === 'request_signoff' || name === 'present') return true
   if (name.startsWith('company_')) return true
   return DELEGATION_SET.has(name) || TEAM_SET.has(name)
@@ -77,6 +81,7 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
       completedTools: [],
       hasSignoff: false,
       hasDelegation: false,
+      hasDeliverable: false,
     }
   },
   update: (context, match: ConversationMatch) => {
@@ -99,6 +104,7 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
       completedTools,
       hasSignoff: state.hasSignoff || toolName === 'request_signoff',
       hasDelegation: state.hasDelegation || DELEGATION_SET.has(toolName) || toolName === 'spawn_teammate',
+      hasDeliverable: state.hasDeliverable || toolName === 'present',
     }
   },
   buildLocationData: (context, scope, previous) => {
@@ -109,6 +115,7 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
       completedTools: context.state.completedTools,
       hasSignoff: context.state.hasSignoff,
       hasDelegation: context.state.hasDelegation,
+      hasDeliverable: context.state.hasDeliverable,
     }
     if (
       previous?.kind === 'turn'
@@ -117,6 +124,7 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
       && previous.value.completedTools === context.state.completedTools
       && previous.value.hasSignoff === context.state.hasSignoff
       && previous.value.hasDelegation === context.state.hasDelegation
+      && previous.value.hasDeliverable === context.state.hasDeliverable
     ) {
       return previous
     }
@@ -146,7 +154,13 @@ export type CompanyTurnTailCardProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<CompanyTurnTailInjected>
 
-/** `conversation.chat.turnTail` 回合结尾紧凑收口卡（零公司动作返回 null）。 */
+function milestoneToneOf(summary: CompanyTurnSummaryData): 'signoff' | 'deliverable' | 'delegation' {
+  if (summary.hasSignoff) return 'signoff'
+  if (summary.hasDeliverable) return 'deliverable'
+  return 'delegation'
+}
+
+/** `conversation.chat.turnTail` R16 里程碑收口卡（40px R10 图标瓦片；零实质产出静默返回 null）。 */
 export function CompanyTurnTailCard({
   turn,
   openOps,
@@ -155,16 +169,33 @@ export function CompanyTurnTailCard({
 }: CompanyTurnTailCardProps): ReactNode {
   const summary = selectCompanyTurnSummary(turn)
   if (summary === null) return null
+  const tone = milestoneToneOf(summary)
 
   return (
-    <div className="wk-turn-tail" data-company-turn-tail="">
-      <div className="wk-turn-tail-meta">
-        <span>{t('turnTail.summary', { count: summary.completedTools.length })}</span>
-        {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
-        {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
+    <div className="wk-turn-tail" data-company-turn-tail="" data-milestone-tone={tone}>
+      <div className="wk-turn-tail-main">
+        <span className="wk-turn-tail-tile" data-milestone-tone={tone} aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            {tone === 'signoff' ? (
+              <path d="M12 3L4 7v6c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V7l-8-4Zm-1.2 11.4-2.8-2.8 1.2-1.2 1.6 1.6 3.9-3.9 1.2 1.2-5.1 5.1Z" fill="currentColor" />
+            ) : tone === 'deliverable' ? (
+              <path d="M6 3h8l4 4v14H6V3Zm7 1.5V8h3.5L13 4.5ZM9 12h6v1.5H9V12Zm0 3.5h6V17H9v-1.5Z" fill="currentColor" />
+            ) : (
+              <path d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm-6 9a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Zm12 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM8.5 14l2.5-3.2M15.5 14 13 10.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+            )}
+          </svg>
+        </span>
+        <div className="wk-turn-tail-copy">
+          <div className="wk-turn-tail-title">{t('turnTail.summary', { count: summary.completedTools.length })}</div>
+          <div className="wk-turn-tail-meta">
+            {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
+            {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
+            {summary.hasDeliverable ? <Tag tone="success">{t('turnTail.deliverable')}</Tag> : null}
+          </div>
+        </div>
       </div>
       <div className="wk-turn-tail-actions">
-        <Button size="sm" variant="ghost" onClick={openOps}>
+        <Button size="sm" variant="outline" onClick={openOps}>
           {t('turnTail.openOps')}
         </Button>
         <Button size="sm" variant="ghost" onClick={openArchive}>

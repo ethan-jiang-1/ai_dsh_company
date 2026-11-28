@@ -17,10 +17,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, HoverCard, HoverCardGroup, Input, MarkdownText, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { LedgerSummary } from './LedgerTab.tsx'
+import { companyMarkdownLabels } from '../ux/company-resources.tsx'
 import { useWorkspaceText } from '../data/workspace-text.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { joinList, listSeparator } from '../ui/list-separator.ts'
@@ -43,6 +44,8 @@ export interface DeliverablesTabInjected {
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   /** 在右栏打开 final.md（sessionId 用于 file resource 寻址）。 */
   readonly openFinal: (sessionId: SessionId, path: string) => void
+  /** 点击条目打开 `dsh-resource://company-motion/...` 动议卷宗（W2）。 */
+  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
 }
 
 export type DeliverablesTabProps = PropsRuntime<'sidebar.right.pane.tab'> & DeliverablesTabInjected & {
@@ -131,17 +134,20 @@ export function formatGeneratedAt(value: string, t: CompanyT = defaultT): string
 }
 
 /** 目录视图（纯展示 + 本地筛选；数据读取在页签体内，便于 keyless 静态渲染）。 */
-export function DeliverablesView({ catalog, sessionId, openFinal, t = defaultT }: {
+export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t = defaultT }: {
   readonly catalog: DeliverablesCatalog
   readonly sessionId: SessionId
   readonly openFinal: (sessionId: SessionId, path: string) => void
+  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   readonly t?: CompanyT
 }) {
   const [filter, setFilter] = useState<Filter>('all')
+  const [searchQuery, setSearchQuery] = useState('')
   const [highlightedTarget, setHighlightedTarget] = useState<string | null>(() => {
     const focus = deliverablesFocusStore.get()
     return focus === null ? null : focus.target
   })
+  const markdownLabels = useMemo(() => companyMarkdownLabels(t), [t])
   useEffect(() => {
     const applyFocus = (): void => {
       const focus = deliverablesFocusStore.get()
@@ -170,7 +176,15 @@ export function DeliverablesView({ catalog, sessionId, openFinal, t = defaultT }
   useEffect(() => {
     if (activeFilter !== filter) setFilter('all')
   }, [activeFilter, filter])
-  const filtered = filterCatalog(entries, activeFilter)
+  const trimmedSearch = searchQuery.trim().toLowerCase()
+  const filteredByTag = filterCatalog(entries, activeFilter)
+  const filtered = trimmedSearch === ''
+    ? filteredByTag
+    : filteredByTag.filter(entry =>
+        entry.slug.toLowerCase().includes(trimmedSearch)
+        || entry.summary.toLowerCase().includes(trimmedSearch)
+        || entry.kickoff.toLowerCase().includes(trimmedSearch)
+        || (entry.type === '' ? '' : catalogTypeLabel(entry.type, t).toLowerCase()).includes(trimmedSearch))
   const groups = useMemo(() => {
     const byMonth = new Map<string, DeliverablesCatalogEntry[]>()
     for (const entry of filtered) {
@@ -197,6 +211,15 @@ export function DeliverablesView({ catalog, sessionId, openFinal, t = defaultT }
             {counts.unledgered > 0 && <Tag tone="warning">{t('deliverables.unledgered', { count: counts.unledgered })}</Tag>}
             {counts.presentUnknown > 0 && <Tag tone="outline">{t('deliverables.presentUnknown', { count: counts.presentUnknown })}</Tag>}
           </div>
+          <div className="wk-search-bar">
+            <Input
+              value={searchQuery}
+              onChange={(event) => { setSearchQuery(event.currentTarget.value) }}
+              placeholder={t('deliverables.searchPlaceholder')}
+              aria-label={t('deliverables.searchPlaceholder')}
+              data-deliverables-search=""
+            />
+          </div>
           <div className="wk-catalog-filters" role="group" aria-label={t('deliverables.filterAria')}>
             {FILTERS.map(item => (
               (item !== 'unledgered' || counts.unledgered > 0)
@@ -216,50 +239,75 @@ export function DeliverablesView({ catalog, sessionId, openFinal, t = defaultT }
         </>
       ) : null}
       {filtered.length === 0
-        ? <StateNote text={activeFilter === 'all' ? t('deliverables.emptyAll') : t('deliverables.emptyFilter')} />
+        ? <StateNote text={activeFilter === 'all' && trimmedSearch === '' ? t('deliverables.emptyAll') : t('deliverables.emptyFilter')} />
         : (
-            <div role="list" aria-label={t('deliverables.listAria')} className="wk-deliverable-list">
-              {groups.map(([month, rows]) => (
-                <div key={month} role="group" aria-label={t('deliverables.monthAria', { month })}>
-                  <div className="wk-section-title">{t('deliverables.monthCount', { month, count: rows.length })}</div>
-                  {rows.map(entry => {
-                    const isHighlighted = highlightedTarget !== null
-                      && (entry.dir === highlightedTarget || entry.slug === highlightedTarget || entry.path === highlightedTarget)
-                    return (
-                    <div
-                      key={entry.path}
-                      role="listitem"
-                      className="wk-row wk-deliverable-row"
-                      data-highlighted={isHighlighted ? 'true' : undefined}
-                      aria-label={rowAria(entry, t)}
-                    >
-                      <span className="wk-row-name">
-                        <Tag tone={resultTone(entry.result)}>{entry.result === '' ? t('deliverables.unfilled') : catalogResultLabel(entry.result, t)}</Tag>
+            <HoverCardGroup className="wk-deliverable-list">
+              <div role="list" aria-label={t('deliverables.listAria')}>
+                {groups.map(([month, rows]) => (
+                  <div key={month} role="group" aria-label={t('deliverables.monthAria', { month })}>
+                    <div className="wk-section-title">{t('deliverables.monthCount', { month, count: rows.length })}</div>
+                    {rows.map(entry => {
+                      const isHighlighted = highlightedTarget !== null
+                        && (entry.dir === highlightedTarget || entry.slug === highlightedTarget || entry.path === highlightedTarget)
+                      const previewMd = `**${entry.slug}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
+                      const slugEl = openMotion === undefined ? (
                         <span className="wk-deliverable-slug" title={entry.slug}>{entry.slug}</span>
-                        {entry.root === RUN_BUNDLE_PATHS.archive && <Tag tone="outline">{t('deliverables.archived')}</Tag>}
-                        {!entry.ledgered && <Tag tone="warning">{t('deliverables.unledgeredTag')}</Tag>}
-                        {entry.presented === false && <Tag tone="warning">{t('deliverables.notPresentedTag')}</Tag>}
-                        {entry.presented === null && <Tag tone="outline">{t('deliverables.presentUnknownTag')}</Tag>}
-                        {entry.metaProblem !== null && <span title={entry.metaProblem}><Tag tone="warning">{t('deliverables.metaShape')}</Tag></span>}
-                        <span className="wk-deliverable-meta">{entry.kickoff || t('deliverables.dateMissing')} · {entry.type === '' ? t('deliverables.untyped') : catalogTypeLabel(entry.type, t)}</span>
-                      </span>
-                      <LedgerSummary summary={entry.summary || t('deliverables.summaryMissing')} t={t} />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="wk-deliverable-open"
-                        title={t('deliverables.openPath', { path: entry.path })}
-                        aria-label={t('deliverables.openAria', { slug: entry.slug })}
-                        onClick={() => { openFinal(sessionId, entry.path) }}
+                      ) : (
+                        <button
+                          type="button"
+                          className="wk-row-link wk-deliverable-slug"
+                          title={t('ledger.openDossier', { slug: entry.slug })}
+                          onClick={() => { openMotion(sessionId, entry.slug) }}
+                        >
+                          {entry.slug}
+                        </button>
+                      )
+                      return (
+                      <div
+                        key={entry.path}
+                        role="listitem"
+                        className="wk-row wk-deliverable-row"
+                        data-highlighted={isHighlighted ? 'true' : undefined}
+                        aria-label={rowAria(entry, t)}
                       >
-                        {t('deliverables.open')}
-                      </Button>
-                    </div>
-                    )
-                  })}
-                </div>
-              ))}
-            </div>
+                        <span className="wk-row-name">
+                          <Tag tone={resultTone(entry.result)}>{entry.result === '' ? t('deliverables.unfilled') : catalogResultLabel(entry.result, t)}</Tag>
+                          <HoverCard
+                            grouped
+                            variant="compact"
+                            openDelayMs={300}
+                            anchor={slugEl}
+                            content={(
+                              <div className="wk-hover-preview">
+                                <MarkdownText text={previewMd} variant="compact" labels={markdownLabels} />
+                              </div>
+                            )}
+                          />
+                          {entry.root === RUN_BUNDLE_PATHS.archive && <Tag tone="outline">{t('deliverables.archived')}</Tag>}
+                          {!entry.ledgered && <Tag tone="warning">{t('deliverables.unledgeredTag')}</Tag>}
+                          {entry.presented === false && <Tag tone="warning">{t('deliverables.notPresentedTag')}</Tag>}
+                          {entry.presented === null && <Tag tone="outline">{t('deliverables.presentUnknownTag')}</Tag>}
+                          {entry.metaProblem !== null && <span title={entry.metaProblem}><Tag tone="warning">{t('deliverables.metaShape')}</Tag></span>}
+                          <span className="wk-deliverable-meta">{entry.kickoff || t('deliverables.dateMissing')} · {entry.type === '' ? t('deliverables.untyped') : catalogTypeLabel(entry.type, t)}</span>
+                        </span>
+                        <LedgerSummary summary={entry.summary || t('deliverables.summaryMissing')} t={t} />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="wk-deliverable-open"
+                          title={t('deliverables.openPath', { path: entry.path })}
+                          aria-label={t('deliverables.openAria', { slug: entry.slug })}
+                          onClick={() => { openFinal(sessionId, entry.path) }}
+                        >
+                          {t('deliverables.open')}
+                        </Button>
+                      </div>
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+            </HoverCardGroup>
           )}
       <details className="wk-diag-details wk-catalog-foot">
         <summary>{t('deliverables.auditDetailsSummary')}</summary>
@@ -326,7 +374,7 @@ export function DeliverablesTab(props: DeliverablesTabProps) {
       {error !== null && <div className="wk-error">{error}</div>}
       {catalog === null && error === null && <StateNote kind="loading" text={props.t('deliverables.loading')} />}
       {catalog !== null && (
-        <DeliverablesView catalog={catalog} sessionId={props.sessionId} openFinal={props.openFinal} t={props.t} />
+        <DeliverablesView catalog={catalog} sessionId={props.sessionId} openFinal={props.openFinal} openMotion={props.openMotion} t={props.t} />
       )}
     </PanelFrame>
   )

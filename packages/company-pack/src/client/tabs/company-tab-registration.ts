@@ -7,6 +7,7 @@ import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import type { SessionPageFace } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
+import { companyMotionAddress } from '../ux/company-resources.tsx'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from './company-hub-tabs.tsx'
 import { createHubSubViewStore, type HubId, type HubSubViewState, type HubSubViewStore } from './hub-subview-store.ts'
 import { TAB_IDENTITY, type FaceKey } from '../ui/tab-icons.tsx'
@@ -88,6 +89,9 @@ const TAB_REGISTRATIONS = [
         readCatalog: data.readCatalog,
         openFinal: (sessionId: SessionId, path: string) => {
           scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+        },
+        openMotion: (sessionId: SessionId, slug: string) => {
+          scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
         },
       }),
     }, ArchiveHubTab),

@@ -351,7 +351,7 @@
 | 338 | 2026-11-23 | tests/host/commands/command-language.spec.ts:31；tests/host/commands/prd-command.spec.ts:222；tests/host/commands/settings-command.spec.ts:261；tests/lib/docs/prd-check.spec.ts:429；tests/lib/docs/requirements-check.spec.ts:359；tests/lib/docs/requirements-check.spec.ts:373 |
 | 339 | 2026-11-23 | tests/lib/shared/parsers-fuzz.property.spec.ts:416 |
 | 340 | 2026-11-23 | tests/client/cultivation/cultivation-copy.spec.ts:101；tests/client/cultivation/cultivation-copy.spec.ts:120；tests/tools/company-static-audit.spec.ts:220 |
-| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:181；tests/client/ui/brand.spec.ts:77 |
+| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:203；tests/client/ui/brand.spec.ts:77 |
 | 342 | 2026-11-23 | tests/host/prompt/handbook.spec.ts:45；tests/host/prompt/handbook.spec.ts:153 |
 | 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:226 |
 | 344 | 2026-11-23 | tests/host/delegation/subagent-retry.spec.ts:249 |
@@ -409,7 +409,7 @@
 | 396 | 2026-11-27 | tests/client/cultivation/cultivation-compose-context.spec.ts:238；tests/client/cultivation/cultivation-context-picker.spec.ts:172；tests/client/cultivation/cultivation-view.spec.ts:102 |
 | 397 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:602；tests/client/cultivation/cultivation-compose-context.spec.ts:261；tests/client/tabs/delegation-flow-panel.spec.ts:70；tests/client/wiring/instance-guard.spec.ts:110 |
 | 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:120；tests/client/tabs/panel-frame.spec.ts:100；tests/client/ui/client-css.spec.ts:230；tests/client/ux/ambient-chrome.spec.ts:252；tests/client/ux/company-hq.spec.ts:689 |
-| 399 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:800；tests/client/ux/company-triggers-shortcuts.spec.ts:227；tests/client/ux/company-turn-tail.spec.ts:159 |
+| 399 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:800；tests/client/ux/company-triggers-shortcuts.spec.ts:227；tests/client/ux/company-turn-tail.spec.ts:168 |
 | 400 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:635；tests/client/cultivation/cultivation-context-picker.spec.ts:197；tests/client/cultivation/cultivation-data.spec.ts:200；tests/client/startup/command-scope-hint.spec.ts:84；tests/client/ux/ambient-chrome.spec.ts:306 |
 | 401 | 2026-11-27 | tests/client/tabs/company-panels.spec.ts:149；tests/client/tabs/tasks-table.spec.ts:143；tests/client/ux/signoff-card.spec.ts:355；tests/client/wiring/attention.spec.ts:468；tests/client/wiring/error-relay.spec.ts:116；tests/client/wiring/error-relay.spec.ts:145；tests/client/wiring/error-ring.spec.ts:204 |
 | 402 | 2026-11-27 | tests/client/ui/client-css.spec.ts:242 |

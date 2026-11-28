@@ -8,6 +8,7 @@
  * 边界：客户端只读 `sessions.byId` + `subagentCatalog` + host `companyDelegationTerminal` 投影；
  * 有投影才显示精确终态；缺数据标 missing，不伪造 completed/interrupted/lost。
  */
+import { useState } from 'react'
 import { StateDot, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DelegationNode, DelegationTree } from '../../lib/delegation/delegation-tree.ts'
 import { roleText } from '../roles.ts'
@@ -40,8 +41,27 @@ function stateOf(node: DelegationNode): 'ongoing' | 'idle' | 'warning' {
  * @param props.tree - 由 `buildDelegationTree` 折好的只读树。
  * @returns 面板；根缺席时给空态。
  */
-export function DelegationFlowPanel({ tree, t = defaultT }: { readonly tree: DelegationTree; readonly t?: CompanyT }) {
+export function DelegationFlowPanel({
+  tree,
+  onInspectNode,
+  t = defaultT,
+}: {
+  readonly tree: DelegationTree
+  readonly onInspectNode?: ((node: DelegationNode) => void) | undefined
+  readonly t?: CompanyT
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   if (tree.root === null) return <StateNote text={t('delegationFlow.empty')} />
+  const handleSelect = (node: DelegationNode): void => {
+    setSelectedId(node.id)
+    if (node.depth === 0 || node.missing || onInspectNode === undefined) {
+      setNotice(t('delegationFlow.noAside'))
+      return
+    }
+    setNotice(null)
+    onInspectNode(node)
+  }
   return (
     <section className="wk-delegation-flow" aria-label={t('delegationFlow.aria')} data-company-delegation="flow">
       <div className="wk-delegation-flow-head">
@@ -52,13 +72,18 @@ export function DelegationFlowPanel({ tree, t = defaultT }: { readonly tree: Del
         </Tooltip>
       </div>
       <ol className="wk-delegation-flow-list">
-        {tree.nodes.map(node => (
+        {tree.nodes.map(node => {
+          const canInspect = onInspectNode !== undefined && node.depth > 0 && !node.missing
+          return (
           <li
             className="wk-delegation-flow-row"
             key={node.id}
             data-depth={node.depth}
             data-status={node.status}
-            title={node.id}
+            data-selected={selectedId === node.id ? 'true' : undefined}
+            data-clickable={canInspect ? 'true' : undefined}
+            title={canInspect ? t('delegationFlow.openAside', { label: node.label }) : node.id}
+            onClick={onInspectNode === undefined ? undefined : () => { handleSelect(node) }}
           >
             {Array.from({ length: node.depth }, (_, index) => (
               <span
@@ -82,8 +107,10 @@ export function DelegationFlowPanel({ tree, t = defaultT }: { readonly tree: Del
             {node.terminal === 'lost' && <Tag tone="danger">{t('delegationFlow.terminal.lost')}</Tag>}
             {node.missing && <Tag tone="warning">{t('delegationFlow.missing')}</Tag>}
           </li>
-        ))}
+          )
+        })}
       </ol>
+      {notice !== null ? <div className="wk-meta" role="status">{notice}</div> : null}
     </section>
   )
 }

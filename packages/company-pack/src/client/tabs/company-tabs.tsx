@@ -142,13 +142,32 @@ export function BoardTab(props: CompanyTabProps) {
 /**
  * 依赖图页签体。
  */
-export function DagTab(props: CompanyTabProps) {
+export function DagTab(props: CompanyTabProps & { readonly openMemberAside?: ((sessionId: SessionId, memberId: string) => void) | undefined }) {
   const data = useCompanyData(props, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   const byId = props.useSessions(state => (state as unknown as {
     readonly byId?: Readonly<Record<string, DelegationSessionSummaryLike>>
   }).byId)
   const tree = buildDelegationTree(byId === undefined ? {} : { byId }, props.leadOf(props.sessionId))
   const [redrawKey, setRedrawKey] = useState(0)
+  const { openMemberAside } = props
+  const inspectAssignee = openMemberAside === undefined ? undefined : (ownerLabel: string): boolean => {
+    const norm = ownerLabel.trim().toLowerCase().replace(/[_-]/g, '')
+    const member = data.rows.find(row =>
+      row.role === 'teammate'
+      && (row.name.toLowerCase().replace(/[_-]/g, '') === norm || row.id === ownerLabel))
+    if (member !== undefined) {
+      openMemberAside(props.sessionId, member.id)
+      return true
+    }
+    const childNode = tree.nodes.find(node =>
+      node.depth > 0 && !node.missing
+      && ((node.preset ?? '').toLowerCase().replace(/[_-]/g, '') === norm || node.label.toLowerCase().replace(/[_-]/g, '') === norm))
+    if (childNode !== undefined) {
+      openMemberAside(props.sessionId, childNode.id)
+      return true
+    }
+    return false
+  }
   return (
     <PanelFrame
       title={props.t('tabs.dag.label')}
@@ -168,8 +187,18 @@ export function DagTab(props: CompanyTabProps) {
     >
       {data.error !== null && <div className="wk-error">{data.error}</div>}
       {data.streamError === null ? null : <StreamErrorNotice message={data.streamError} t={props.t} />}
-      <DelegationFlowPanel tree={tree} t={props.t} />
-      <DagPanel key={redrawKey} layout={data.dag} roleLabel={label => roleTextForCanonical(label, props.t)} t={props.t} />
+      <DelegationFlowPanel
+        tree={tree}
+        onInspectNode={openMemberAside === undefined ? undefined : (node) => { openMemberAside(props.sessionId, node.id) }}
+        t={props.t}
+      />
+      <DagPanel
+        key={redrawKey}
+        layout={data.dag}
+        roleLabel={label => roleTextForCanonical(label, props.t)}
+        onInspectAssignee={inspectAssignee}
+        t={props.t}
+      />
     </PanelFrame>
   )
 }
