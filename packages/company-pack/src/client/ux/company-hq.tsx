@@ -26,7 +26,9 @@ import type { CultivationContext } from '../../lib/cultivation/cultivation-conte
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import { attentionItemKey, mergeAttention, type AttentionItem, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
+import { ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
+import type { CompanyKey } from '../locales.ts'
 import { historyCandidates, readPendingAcrossSessions, type CandidateSession, type SessionPageFace } from '../presence/attention-history.ts'
 import { registerEmbeddedWorkshopSession } from './workshop-sessions.ts'
 import { CultivationBoard } from '../cultivation/CultivationBoard.tsx'
@@ -124,6 +126,10 @@ export interface CompanyHqInjected {
   readonly selectSection: (next: HqSection) => void
   readonly returnToChat: () => void
   readonly openSession: (sessionId: SessionId) => void
+  readonly startRoleSession?: ((roleId: RoleId) => void) | undefined
+  readonly openRoleProfile?: ((roleId: RoleId) => void) | undefined
+  readonly startStarterMotion?: ((roleId: RoleId, prompt: string) => void) | undefined
+  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   readonly sessions: ISessions
   readonly cultivationFiles: CultivationFiles
   readonly cultivationActions: CultivationActionsFactory
@@ -384,7 +390,18 @@ function HqCultivationWorkshop({
   )
 }
 
-/** 梦之队全局总部主面板（`main` keyed 槽）。 */
+const STARTER_MOTIONS: ReadonlyArray<{
+  readonly id: 'mrd' | 'deadline' | 'signoff'
+  readonly titleKey: CompanyKey
+  readonly descKey: CompanyKey
+  readonly promptKey: CompanyKey
+}> = [
+  { id: 'mrd', titleKey: 'hq.starter.mrd.title', descKey: 'hq.starter.mrd.desc', promptKey: 'hq.starter.mrd.prompt' },
+  { id: 'deadline', titleKey: 'hq.starter.deadline.title', descKey: 'hq.starter.deadline.desc', promptKey: 'hq.starter.deadline.prompt' },
+  { id: 'signoff', titleKey: 'hq.starter.signoff.title', descKey: 'hq.starter.signoff.desc', promptKey: 'hq.starter.signoff.prompt' },
+]
+
+/** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
     t,
@@ -393,6 +410,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     selectSection,
     returnToChat,
     openSession,
+    startRoleSession,
+    openRoleProfile,
+    startStarterMotion,
+    openMotion,
     useSessions,
     sessions,
     cultivationFiles,
@@ -415,7 +436,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const section = useHqSection(value => value)
   const livePendingItems = useAttentionItems(value => value)
   const byId = useSessions(state => state.byId)
+  const projectionsBySession = useSessions(state => state.projectionsBySession)
   const sessionList = useMemo(() => sessionSummaryList({ byId }), [byId])
+  const roleStatusMap = useMemo(() => {
+    const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
+    for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
+    for (const item of sessionList) {
+      const preset = projectionsBySession[item.id]?.values.agentPreset
+      if (typeof preset === 'string' && status.has(preset as RoleId)) {
+        const current = status.get(preset as RoleId)!
+        if (item.running) status.set(preset as RoleId, 'running')
+        else if (current === 'ready') status.set(preset as RoleId, 'active')
+      }
+    }
+    return status
+  }, [sessionList, projectionsBySession])
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
   const knownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current)
@@ -472,30 +507,33 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   return (
     <div className="wk-hq-page" data-company-hq="">
       <header className="wk-hq-header">
-        <div className="wk-hq-header-title">
-          <h1 className="wk-hq-title">{t('hq.title')}</h1>
-          <p className="wk-hq-subtitle">{t('hq.subtitle')}</p>
-        </div>
-        <div className="wk-hq-header-actions">
-          <SegmentedControl<HqSection>
-            id="company-hq-segments"
-            label={t('hq.title')}
-            value={section}
-            onChange={selectSection}
-            options={[
-              { value: 'overview', label: t('hq.tab.overview') },
-              { value: 'ledger', label: t('hq.tab.ledger') },
-              { value: 'strategy', label: t('hq.tab.strategy') },
-              { value: 'cultivation', label: t('hq.tab.cultivation') },
-            ]}
-          />
-          <Button size="sm" variant="outline" onClick={returnToChat}>
-            {t('hq.returnToChat')}
-          </Button>
+        <div className="wk-hq-header-inner">
+          <div className="wk-hq-header-title">
+            <h1 className="wk-hq-title">{t('hq.title')}</h1>
+            <p className="wk-hq-subtitle">{t('hq.subtitle')}</p>
+          </div>
+          <div className="wk-hq-header-actions">
+            <SegmentedControl<HqSection>
+              id="company-hq-segments"
+              label={t('hq.title')}
+              value={section}
+              onChange={selectSection}
+              options={[
+                { value: 'overview', label: t('hq.tab.overview') },
+                { value: 'ledger', label: t('hq.tab.ledger') },
+                { value: 'strategy', label: t('hq.tab.strategy') },
+                { value: 'cultivation', label: t('hq.tab.cultivation') },
+              ]}
+            />
+            <Button size="sm" variant="outline" onClick={returnToChat}>
+              {t('hq.returnToChat')}
+            </Button>
+          </div>
         </div>
       </header>
 
       <div className="wk-hq-body">
+        <div className="wk-hq-container" data-hq-container="960">
         <SegmentedTabPanels<HqSection>
           controlId="company-hq-segments"
           active={section}
@@ -503,49 +541,124 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
             {
               id: 'overview',
               render: () => (
-                <div className="wk-hq-grid">
-                  <section className="wk-hq-card">
-                    <div className="wk-hq-card-title">{t('hq.sessionsHeading')}</div>
-                    {sessionList.length === 0 ? (
-                      <div className="wk-hq-empty">{t('hq.sessionsEmpty')}</div>
-                    ) : (
-                      <div className="wk-hq-list">
-                        {sessionList.map(item => (
-                          <div key={item.id} className="wk-hq-row">
-                            <span className="wk-hq-row-label">{sessionTitleOf(item) ?? item.id}</span>
-                            <Tag tone={item.running ? 'warning' : 'neutral'}>{shortSessionId(item.id)}</Tag>
-                            <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
-                              {t('hq.openSession')}
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                <div className="wk-hq-overview-stack">
+                  <section className="wk-hq-section" data-hq-executives="">
+                    <div className="wk-hq-section-head">
+                      <h2 className="wk-hq-section-title">{t('hq.execWallHeading')}</h2>
+                      <p className="wk-hq-subtitle">{t('hq.execWallSubtitle')}</p>
+                    </div>
+                    <div className="wk-hq-exec-grid">
+                      {ROLE_IDS.map((roleId) => {
+                        const status = roleStatusMap.get(roleId) ?? 'ready'
+                        const statusTone = status === 'running' ? 'info' : status === 'active' ? 'success' : 'outline'
+                        const statusKey: CompanyKey = status === 'running'
+                          ? 'hq.execStatusRunning'
+                          : status === 'active'
+                            ? 'hq.execStatusActive'
+                            : 'hq.execStatusReady'
+                        return (
+                          <article key={roleId} className="wk-hq-exec-card" data-hq-exec-card={roleId}>
+                            <div className="wk-hq-exec-head">
+                              <span className="wk-role-avatar" data-role={roleId}>{roleText(roleId, 'short', t)}</span>
+                              <div className="wk-hq-exec-id">
+                                <div className="wk-hq-exec-name">{roleText(roleId, 'label', t)}</div>
+                                <Tag tone={statusTone}>{t(statusKey)}</Tag>
+                              </div>
+                            </div>
+                            <p className="wk-hq-exec-charter">{t(`roleProfile.${roleId}.charter` as CompanyKey)}</p>
+                            <div className="wk-hq-exec-actions">
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                data-hq-start-role={roleId}
+                                onClick={() => { startRoleSession?.(roleId) }}
+                              >
+                                {t('hq.execStartSession')}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                data-hq-role-profile={roleId}
+                                onClick={() => { openRoleProfile?.(roleId) }}
+                              >
+                                {t('hq.execViewProfile')}
+                              </Button>
+                            </div>
+                          </article>
+                        )
+                      })}
+                    </div>
                   </section>
 
-                  <section className="wk-hq-card">
-                    <div className="wk-hq-card-title">{t('hq.pendingHeading')}</div>
-                    {historyScan.capped > 0 && historyScan.total > 0 && (
-                      <div className="wk-meta">{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
-                    )}
-                    {pendingItems.length === 0 ? (
-                      <div className="wk-hq-empty">{t('hq.pendingEmpty')}</div>
-                    ) : (
-                      <div className="wk-hq-list">
-                        {pendingItems.map(item => (
-                          <div key={attentionItemKey(item)} className="wk-hq-row">
-                            <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
-                              {t(ATTENTION_KEYS[item.kind])}
-                            </Tag>
-                            <span className="wk-hq-row-label">{formatAttentionWhat(item, t)}</span>
-                            <Button size="sm" variant="ghost" onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}>
-                              {t('hq.openSession')}
+                  <section className="wk-hq-section" data-hq-starter-motions="">
+                    <div className="wk-hq-section-head">
+                      <h2 className="wk-hq-section-title">{t('hq.startersHeading')}</h2>
+                      <p className="wk-hq-subtitle">{t('hq.startersSubtitle')}</p>
+                    </div>
+                    <div className="wk-hq-starter-grid">
+                      {STARTER_MOTIONS.map(item => (
+                        <article key={item.id} className="wk-hq-starter-card" data-hq-starter-card={item.id}>
+                          <div className="wk-hq-starter-title">{t(item.titleKey)}</div>
+                          <p className="wk-hq-starter-desc">{t(item.descKey)}</p>
+                          <div className="wk-hq-starter-foot">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              data-hq-starter-launch={item.id}
+                              onClick={() => { startStarterMotion?.('ceo', t(item.promptKey)) }}
+                            >
+                              {t('hq.startersLaunch')}
                             </Button>
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        </article>
+                      ))}
+                    </div>
                   </section>
+
+                  <div className="wk-hq-grid">
+                    <section className="wk-hq-card">
+                      <div className="wk-hq-card-title">{t('hq.sessionsHeading')}</div>
+                      {sessionList.length === 0 ? (
+                        <div className="wk-hq-empty">{t('hq.sessionsEmpty')}</div>
+                      ) : (
+                        <div className="wk-hq-list">
+                          {sessionList.map(item => (
+                            <div key={item.id} className="wk-hq-row">
+                              <span className="wk-hq-row-label">{sessionTitleOf(item) ?? item.id}</span>
+                              <Tag tone={item.running ? 'warning' : 'neutral'}>{shortSessionId(item.id)}</Tag>
+                              <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
+                                {t('hq.openSession')}
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+
+                    <section className="wk-hq-card">
+                      <div className="wk-hq-card-title">{t('hq.pendingHeading')}</div>
+                      {historyScan.capped > 0 && historyScan.total > 0 && (
+                        <div className="wk-meta">{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
+                      )}
+                      {pendingItems.length === 0 ? (
+                        <div className="wk-hq-empty">{t('hq.pendingEmpty')}</div>
+                      ) : (
+                        <div className="wk-hq-list">
+                          {pendingItems.map(item => (
+                            <div key={attentionItemKey(item)} className="wk-hq-row">
+                              <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
+                                {t(ATTENTION_KEYS[item.kind])}
+                              </Tag>
+                              <span className="wk-hq-row-label">{formatAttentionWhat(item, t)}</span>
+                              <Button size="sm" variant="ghost" onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}>
+                                {t('hq.openSession')}
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  </div>
                 </div>
               ),
             },
@@ -555,18 +668,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 primarySession === undefined ? (
                   <div className="wk-hq-empty">{t('hq.ledgerEmpty')}</div>
                 ) : (
-                  <div className="wk-hq-grid">
-                    <section className="wk-hq-card">
-                      <LedgerTab
-                        {...({
-                          sessionId: primarySession.id,
-                          useSessions,
-                          useTabInfo: hqTabInfo,
-                          readLedger,
-                          t,
-                        } as unknown as LedgerTabProps)}
-                      />
-                    </section>
+                  <div className="wk-hq-archive-stack">
                     <section className="wk-hq-card">
                       <DeliverablesTab
                         {...({
@@ -575,8 +677,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           useTabInfo: hqTabInfo,
                           readCatalog,
                           openFinal,
+                          openMotion,
                           t,
                         } as unknown as DeliverablesTabProps)}
+                      />
+                    </section>
+                    <section className="wk-hq-card">
+                      <LedgerTab
+                        {...({
+                          sessionId: primarySession.id,
+                          useSessions,
+                          useTabInfo: hqTabInfo,
+                          readLedger,
+                          openMotion,
+                          t,
+                        } as unknown as LedgerTabProps)}
                       />
                     </section>
                   </div>
@@ -629,6 +744,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
             },
           ]}
         />
+        </div>
       </div>
     </div>
   )

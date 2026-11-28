@@ -2,7 +2,7 @@
  * 培养面板的三个只读/半只读块（2026-10-28 R4-P3 自 CultivationBoard 抽出）：
  * 我提交的 · 已采纳 · journal · 赞踩。状态仍由 `useCultivationBoard` 持有，本文件只渲染。
  */
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
 import { CULTIVATION_COPY, cultivationClauseSeparator, cultivationTimeLabel, revokeLine, verifyLine } from './cultivation-actions.ts'
@@ -130,6 +130,9 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
       setVerificationProblem(null)
     })
   }
+  const revokingRecord = revokingSlug === null
+    ? null
+    : (inbox.adoptedForViewer.find(r => (r.methodSlug ?? r.id) === revokingSlug) ?? null)
   return (
       <div className="wk-activity-block" aria-label={CULTIVATION_COPY.adoptedAria}>
         <strong>{CULTIVATION_COPY.adoptedTitle}</strong>
@@ -246,35 +249,17 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
                               <Button disabled={pendingIds.has(record.id)} onClick={() => { startVerification(record.id, 'fail') }}>{CULTIVATION_COPY.verifyFail}</Button>
                             </>
                           )}
-                        {revokingSlug === slug
-                          ? (
-                            <div className="wk-cultivation-confirm">
-                              {/* 先读后点：后果独占一行、在确认按钮之前（走查抓到的"警告夹在按钮中间"）。 */}
-                              <div className="wk-meta wk-cultivation-consequence">{CULTIVATION_COPY.revokeConsequence}</div>
-                              <div className="wk-cultivation-actions">
-                                <Button
-                                  disabled={pendingIds.has(record.id)}
-                                  onClick={() => { void run(record.id, revokeLine(slug), () => { setRevokingSlug(null) }) }}
-                                >
-                                  {CULTIVATION_COPY.revokeConfirm}
-                                </Button>
-                                <Button disabled={pendingIds.has(record.id)} onClick={() => { setRevokingSlug(null) }}>{CULTIVATION_COPY.cancel}</Button>
-                              </div>
-                            </div>
-                          )
-                          : (
-                            <Button
-                              disabled={pendingIds.has(record.id)}
-                              onClick={() => {
-                                setVerifyingId(null)
-                                setVerificationEvidence('')
-                                setVerificationProblem(null)
-                                setRevokingSlug(slug)
-                              }}
-                            >
-                              {CULTIVATION_COPY.revoke}
-                            </Button>
-                          )}
+                        <Button
+                          disabled={pendingIds.has(record.id)}
+                          onClick={() => {
+                            setVerifyingId(null)
+                            setVerificationEvidence('')
+                            setVerificationProblem(null)
+                            setRevokingSlug(slug)
+                          }}
+                        >
+                          {CULTIVATION_COPY.revoke}
+                        </Button>
                       </div>
                     )}
                     {outcome !== undefined && (
@@ -288,6 +273,36 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
             </div>
           )}
             {capControl('adopted', inbox.adoptedForViewer.length)}
+        {revokingRecord !== null && revokingSlug !== null && (
+          <Modal
+            open
+            onClose={() => { if (!pendingIds.has(revokingRecord.id)) setRevokingSlug(null) }}
+            title={CULTIVATION_COPY.revoke}
+            closeLabel={CULTIVATION_COPY.cancel}
+            className="wk-cultivation-confirm"
+            footer={(
+              <>
+                <Button
+                  variant="outline"
+                  disabled={pendingIds.has(revokingRecord.id)}
+                  onClick={() => { setRevokingSlug(null) }}
+                >
+                  {CULTIVATION_COPY.cancel}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={pendingIds.has(revokingRecord.id)}
+                  onClick={() => { void run(revokingRecord.id, revokeLine(revokingSlug), () => { setRevokingSlug(null) }) }}
+                >
+                  {CULTIVATION_COPY.revokeConfirm}
+                </Button>
+              </>
+            )}
+          >
+            <div className="wk-meta wk-cultivation-consequence">{CULTIVATION_COPY.revokeConsequence}</div>
+            <div className="wk-meta">{revokingSlug}</div>
+          </Modal>
+        )}
       </div>
   )
 }

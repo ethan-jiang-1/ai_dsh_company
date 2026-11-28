@@ -14,7 +14,7 @@
  * keyless 判据 = `tests/client/cultivation/cultivation-board-actions.spec.ts` +
  * `tests/client/cultivation/cultivation-compose-context.spec.ts`。
  */
-import { Button, Input, Pill } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, PathLabel, Pill } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useRef, useState } from 'react'
 import { CULTIVATION_ROLES, extractSubmittedRecordId, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import { clipExcerpt, encodeContextToken, secretLikeFindings, type CultivationContextRef } from '../../lib/cultivation/cultivation-context.ts'
@@ -389,7 +389,9 @@ export function CultivationCompose(props: CultivationComposeProps) {
                       </span>
                     </div>
                     <div className="wk-cultivation-context-excerpt" style={{ whiteSpace: 'pre-wrap' }}>
-                      {expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n')}
+                      {context.ref.kind === 'deliverable' && context.excerpt === context.ref.ref
+                        ? <PathLabel path={context.ref.ref} />
+                        : (expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n'))}
                     </div>
                     {context.truncated === true && <div className="wk-meta">{CULTIVATION_COPY.contextClipped}</div>}
                     {secretLikeFindings(context.excerpt).length > 0 && (
@@ -425,8 +427,8 @@ export function CultivationCompose(props: CultivationComposeProps) {
               </div>
             )}
             {hasDraft && (
-              <div className="wk-cultivation-preview" aria-label={CULTIVATION_COPY.previewLabel}>
-                <span className="wk-meta">{CULTIVATION_COPY.previewLabel}</span>
+              <details className="wk-cultivation-preview wk-diag-details" aria-label={CULTIVATION_COPY.previewLabel}>
+                <summary>{CULTIVATION_COPY.previewLabel}</summary>
                 <div className="wk-cultivation-preview-row">
                   <span className="wk-meta">{CULTIVATION_COPY.previewTarget}</span>
                   <strong>{roleLabel(targetRole)}{isSuggest ? CULTIVATION_COPY.composeSuggestionSuffix : ''}</strong>
@@ -437,7 +439,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                     <span>{row.value}</span>
                   </div>
                 ))}
-              </div>
+              </details>
             )}
             <div className="wk-cultivation-actions">
               <Button variant="primary" disabled={pending || contextStatus === 'loading'} onClick={() => { void submit() }}>

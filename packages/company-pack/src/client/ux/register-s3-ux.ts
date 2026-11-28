@@ -17,10 +17,12 @@ import { COMPANY_NS } from '../locales.ts'
 import { createStartupHandlers } from '../startup/startup-handlers.ts'
 import type { StartupStore } from '../startup/startup-store.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
+import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace } from '../presence/attention-history.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { makeContextWiring, type ContextWiringScoped } from '../wiring/context-wiring.ts'
 import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
+import { companyMotionAddress, companyRoleAddress } from './company-resources.tsx'
 import { asAttentionObservable } from './register-s1-ux.ts'
 import {
   COMPANY_HQ_CULTIVATION_SLOT,
@@ -96,6 +98,24 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             openSession: (sessionId: SessionId) => {
               scoped.uiWorkspace.openSession(sessionId)
               scoped.layout.selectPanel(null)
+            },
+            startRoleSession: (roleId: RoleId) => {
+              scoped.layout.selectPanel(null)
+              void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId })
+            },
+            openRoleProfile: (roleId: RoleId) => {
+              openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+                scoped.sidebarRight.openResource(companyRoleAddress(roleId))
+              })
+            },
+            startStarterMotion: (roleId: RoleId, prompt: string) => {
+              scoped.layout.selectPanel(null)
+              void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId, prompt, whenDraftExists: 'replace' })
+            },
+            openMotion: (sessionId: SessionId, slug: string) => {
+              openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+                scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
+              })
             },
             sessions: scoped.sessions,
             cultivationFiles,

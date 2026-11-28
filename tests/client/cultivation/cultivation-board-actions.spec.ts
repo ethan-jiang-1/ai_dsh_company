@@ -202,8 +202,8 @@ describe('治理动作：点一下就发出对那条记录的命令（S2）', ()
     expect(revoke, '已采纳行应有独立撤回入口').not.toBeNull()
     await click(revoke!)
     expect(lines, '验证失败不是撤回，首次点击不执行撤回').toHaveLength(2)
-    expect(container.textContent).toContain('不能再被采纳')
-    await click(button(container, CULTIVATION_COPY.revokeConfirm)!)
+    expect(document.body.textContent).toContain('不能再被采纳')
+    await click(button(document.body, CULTIVATION_COPY.revokeConfirm)!)
     expect(lines[2]).toBe('/cultivation revoke method-r-9')
   })
 
@@ -391,8 +391,8 @@ describe('走查抓到的四处 UX 缺陷（2026-10-18，图为证）', () => {
     const { actions } = stubActions()
     const { container } = mount({ records: [record({ id: 'r-9', status: 'adopted', methodSlug: 'method-r-9' })], actions })
     await click(button(container, CULTIVATION_COPY.revoke)!)
-    const warning = container.querySelector('.wk-cultivation-consequence')
-    const confirm = button(container, CULTIVATION_COPY.revokeConfirm)
+    const warning = document.body.querySelector('.wk-cultivation-consequence')
+    const confirm = button(document.body, CULTIVATION_COPY.revokeConfirm)
     expect(warning, '后果说明要在场').not.toBeNull()
     expect(confirm).not.toBeNull()
     // DOM 顺序：警告在前（compareDocumentPosition 的 FOLLOWING 位）
@@ -658,11 +658,12 @@ describe('渲染入口自检', () => {
 
     await click(button(actionBox, CULTIVATION_COPY.revoke)!)
     expect(actionBox.querySelector('.wk-cultivation-verification-form')).toBeNull()
-    expect(actionBox.querySelector('.wk-cultivation-confirm')).not.toBeNull()
+    const modal = document.body.querySelector('.wk-cultivation-confirm') as HTMLElement | null
+    expect(modal).not.toBeNull()
 
-    await click(button(actionBox, CULTIVATION_COPY.revokeConfirm)!)
-    expect(button(actionBox, CULTIVATION_COPY.revokeConfirm)!.disabled).toBe(true)
-    expect(button(actionBox, CULTIVATION_COPY.cancel)!.disabled).toBe(true)
+    await click(button(modal!, CULTIVATION_COPY.revokeConfirm)!)
+    expect(button(modal!, CULTIVATION_COPY.revokeConfirm)!.disabled).toBe(true)
+    expect(button(modal!, CULTIVATION_COPY.cancel)!.disabled).toBe(true)
 
     resolveRevoke?.({ ok: true, text: 'revoked' })
     await act(async () => { await new Promise(r => setTimeout(r, 10)) })

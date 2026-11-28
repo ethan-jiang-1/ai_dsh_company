@@ -414,7 +414,7 @@
 | 401 | 2026-11-27 | tests/client/tabs/company-panels.spec.ts:149；tests/client/tabs/tasks-table.spec.ts:143；tests/client/ux/signoff-card.spec.ts:355；tests/client/wiring/attention.spec.ts:468；tests/client/wiring/error-relay.spec.ts:116；tests/client/wiring/error-relay.spec.ts:145；tests/client/wiring/error-ring.spec.ts:204 |
 | 402 | 2026-11-27 | tests/client/ui/client-css.spec.ts:242 |
 | 403 | 2026-11-27 | tests/client/tabs/panel-frame.spec.ts:105；tests/client/ui/client-css.spec.ts:251；tests/client/ux/company-hq.spec.ts:879；tests/client/ux/company-hub-tabs.spec.ts:220；tests/client/wiring/instance-guard.spec.ts:136 |
-| 404 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:700；tests/client/ux/ambient-chrome.spec.ts:306；tests/client/wiring/attention-source.spec.ts:35 |
+| 404 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:701；tests/client/ux/ambient-chrome.spec.ts:306；tests/client/wiring/attention-source.spec.ts:35 |
 | 405 | 2026-11-27 | tests/client/cultivation/cultivation-context.spec.ts:323；tests/client/cultivation/cultivation-copy.spec.ts:120；tests/host/cultivation/cultivation-command.spec.ts:535；tests/host/cultivation/cultivation-command.spec.ts:561；tests/host/cultivation/cultivation-context.spec.ts:198；tests/host/run-bundle/write-gate.spec.ts:105 |
 | 406 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:155 |
 | 407 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:200 |

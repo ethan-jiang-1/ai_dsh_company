@@ -919,4 +919,75 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  it('W3：960px 居中旗舰总部展示 6 位高管名片墙与 Day-0 样板动议冷启动，并响应开会/档案/示范动议动作', async () => {
+    const hqStore = createHqSectionStore()
+    const startRoleSession = vi.fn()
+    const openRoleProfile = vi.fn()
+    const startStarterMotion = vi.fn()
+    const openMotion = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const renderWith = (tDict: Record<CompanyKey, string>) => {
+      act(() => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(tDict),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession,
+          openRoleProfile,
+          startStarterMotion,
+          openMotion,
+          useSessions: <S,>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
+            sel({ byId: {}, projectionsBySession: {} }),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore: createStartupStore(),
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })
+    }
+
+    renderWith(zh)
+    expect(host.querySelector('[data-hq-container="960"]')).not.toBeNull()
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
+    expect(host.querySelectorAll('[data-hq-starter-card]')).toHaveLength(3)
+
+    const startEngBtn = host.querySelector('[data-hq-start-role="vp-eng"]') as HTMLButtonElement
+    act(() => { startEngBtn.click() })
+    expect(startRoleSession).toHaveBeenCalledWith('vp-eng')
+
+    const profileCfoBtn = host.querySelector('[data-hq-role-profile="cfo"]') as HTMLButtonElement
+    act(() => { profileCfoBtn.click() })
+    expect(openRoleProfile).toHaveBeenCalledWith('cfo')
+
+    const firstStarter = host.querySelector('[data-hq-starter-launch]') as HTMLButtonElement
+    act(() => { firstStarter.click() })
+    expect(startStarterMotion).toHaveBeenCalledOnce()
+
+    // English HQ overview renders cleanly with zero CJK
+    renderWith(en)
+    expect(host.querySelectorAll('[data-hq-exec-card]')).toHaveLength(6)
+    expect(host.querySelectorAll('[data-hq-starter-card]')).toHaveLength(3)
+    expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

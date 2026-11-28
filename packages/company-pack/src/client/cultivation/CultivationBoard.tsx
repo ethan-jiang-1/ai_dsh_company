@@ -144,8 +144,8 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       <CultivationFeedback feedback={props.feedback} reachable={props.feedbackReachable} />
 
-      <div className="wk-activity-block">
-        <strong>{CULTIVATION_COPY.boardHow}</strong>
+      <details className="wk-activity-block wk-diag-details">
+        <summary><strong>{CULTIVATION_COPY.boardHow}</strong></summary>
         <ul className="wk-activity">
           <li>{CULTIVATION_COPY.boardHowChange}</li>
           <li>{CULTIVATION_COPY.boardHowOther}</li>
@@ -165,7 +165,7 @@ export function CultivationBoard(props: CultivationBoardProps) {
             <li>{CULTIVATION_COPY.boardCmdCheck}</li>
           </ul>
         </details>
-      </div>
+      </details>
     </>
   )
 }
