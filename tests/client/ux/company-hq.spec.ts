@@ -1474,4 +1474,98 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+// 负例留证 2026-11-28：CompanyHqPage 未排除 archivedSessionIds、roleStatusMap 漏算运行中子代理、切 mainSessionId 不复位受控角色且缺 cwd/无角色只读提示失真（BUG-415）；全部收紧即绿。BUG-415
+  it('BUG-415：过滤已归档会话、计入运行中子代理、切会话复位受控角色、守护缺失 cwd 与无角色只读横幅', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const selectCultivationRole = vi.fn((next: 'ceo' | 'cfo' | null) => {
+      hqStore.selectCultivationRole(next)
+    })
+    hqStore.selectCultivationRole('cfo')
+
+    let sessionsState: {
+      byId: Record<string, { id: SessionId; origin: string; cwd?: string; updatedAt: number; title?: string; running?: boolean; retainedBy?: { mainView: number } }>
+      projectionsBySession: Record<string, { values: { agentPreset?: string } }>
+    } = {
+      byId: {
+        's-arch': { id: 's-arch' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 500, title: 'Archived Lead', running: true },
+        's-ceo': { id: 's-ceo' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 200, title: 'CEO Live', retainedBy: { mainView: 1 } },
+        'sub-eng': { id: 'sub-eng' as SessionId, origin: 'subagent', cwd: '/ws', updatedAt: 400, running: true },
+      },
+      projectionsBySession: {
+        's-arch': { values: { agentPreset: 'coo' } },
+        's-ceo': { values: { agentPreset: 'ceo' } },
+        'sub-eng': { values: { agentPreset: 'vp-eng' } },
+      },
+    }
+    const useWorkspaces = <S,>(sel: (s: { readonly archivedSessionIds: readonly SessionId[] }) => S): S =>
+      sel({ archivedSessionIds: ['s-arch' as SessionId] })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderPage = async () => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(zh),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: <S,>(sel: (v: 'ceo' | 'cfo' | null) => S) => sel(hqStore.cultivationRole.getSnapshot() as 'ceo' | 'cfo' | null),
+          useWorkspaces,
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          selectCultivationRole,
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession: vi.fn(),
+          useSessions: <S,>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          renderSlot: () => null,
+          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })
+    }
+
+    await renderPage()
+    // 总览不出现已归档的 coo；运行中子代理 vp-eng 显示为「执行中」；已归档 coo 保持「待命」
+    expect(host.textContent).not.toContain('Archived Lead')
+    expect(host.querySelector('[data-hq-exec-card="vp-eng"]')?.textContent).toContain(zh['hq.execStatusRunning'])
+    expect(host.querySelector('[data-hq-exec-card="coo"]')?.textContent).toContain(zh['hq.execStatusReady'])
+
+    // 切到无 cwd 的普通主会话：受控角色 cfo 复位为 null；右侧不挂死「启动培养对话」而展示缺少 cwd 说明
+    hqStore.select('cultivation')
+    sessionsState = {
+      byId: {
+        's-plain': { id: 's-plain' as SessionId, origin: 'human', updatedAt: 600, title: 'Plain Chat', retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        's-plain': { values: {} },
+      },
+    }
+    await renderPage()
+    expect(selectCultivationRole).toHaveBeenCalledWith(null)
+    expect(host.textContent).toContain(zh['hq.cultivationMissingCwd'])
+    expect([...host.querySelectorAll('button')].some(b => b.textContent?.trim() === zh['hq.cultivationStart'])).toBe(false)
+
+    // 无角色会话下点击 CFO 药丸进入只读时，不出现「活动会话为 —」
+    hqStore.selectCultivationRole('cfo')
+    await renderPage()
+    expect(host.textContent).not.toContain('活动会话为 —')
+    expect(host.textContent).toContain('开启 CFO 会话')
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

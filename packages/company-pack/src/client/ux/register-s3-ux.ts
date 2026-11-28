@@ -111,8 +111,11 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
               void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId })
             },
             openRoleProfile: (roleId: RoleId) => {
+              const targetSessionId = Object.values(scoped.sessions.list.getSnapshot().byId).find(
+                s => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0,
+              )?.id
               openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
-                scoped.sidebarRight.openResource(companyRoleAddress(roleId))
+                scoped.sidebarRight.openResource(companyRoleAddress(roleId, targetSessionId))
               })
             },
             startStarterMotion: (roleId: RoleId, prompt: string) => {

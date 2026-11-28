@@ -144,7 +144,7 @@ export function CompanyReqReference({ node, raw, interactive, openReq, t }: Comp
 }
 
 export interface CompanyUserTextDeps {
-  readonly openRole: (roleId: RoleId) => void
+  readonly openRole: (roleId: RoleId, sessionId?: SessionId) => void
   readonly openReq: (sessionId: SessionId, refId: string) => void
 }
 
@@ -165,8 +165,8 @@ export function registerCompanyUserText(ctx: ClientContext, deps: CompanyUserTex
         key: COMPANY_ROLE_RULE_ID,
         priority: 50,
         locale: COMPANY_NS,
-        inject: (): CompanyRoleRefInjected => ({
-          openRole: deps.openRole,
+        inject: (sessionId: SessionId): CompanyRoleRefInjected => ({
+          openRole: (roleId: RoleId) => { deps.openRole(roleId, sessionId) },
         }),
       }, CompanyRoleReference),
       scoped.slots.register({

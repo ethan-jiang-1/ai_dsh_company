@@ -7,15 +7,16 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 401 |
-| 有具名守卫 | 299 |
-| 无具名守卫 | 102 |
-| 覆盖率 | 74.6% |
+| 已修卡 | 404 |
+| 有具名守卫 | 301 |
+| 无具名守卫 | 103 |
+| 覆盖率 | 74.5% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
+| 413 | 2026-11-28 | cultivation-revoke-modal-fullwidth-and-masked-error |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |
@@ -421,4 +422,6 @@
 | 408 | 2026-11-28 | tests/client/cultivation/cultivation-board.spec.ts:401 |
 | 409 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1241 |
 | 410 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1367 |
-| 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts:349；tests/client/ux/company-resources.spec.ts:661 |
+| 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts:349；tests/client/ux/company-resources.spec.ts:663 |
+| 412 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:337；tests/client/ui/client-css.spec.ts:374 |
+| 414 | 2026-11-28 | tests/client/ux/company-triggers-shortcuts.spec.ts:313 |

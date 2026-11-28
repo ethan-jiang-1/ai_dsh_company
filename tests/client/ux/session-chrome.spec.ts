@@ -172,6 +172,25 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     await act(async () => { (host.querySelector('[role="menuitem"]') as HTMLButtonElement).click() })
     expect(openCultivation).toHaveBeenCalledWith('s-ceo')
 
+// 负例留证 2026-11-28：SessionRowPulseHover / HqMenu / CultivateMenu 不过滤 archivedSessionIds ⇒ 点开已归档触发 clearArchivedCurrent 踢出 HQ（BUG-415）；过滤后均返回空即绿。BUG-415
+    const archivedHook = <S,>(sel: (s: { readonly archivedSessionIds: readonly SessionId[] }) => S): S =>
+      sel({ archivedSessionIds: ['s-ceo' as SessionId] })
+    for (const Node of [SessionRowHqMenuItem, SessionRowCultivateMenuItem]) {
+      await act(async () => {
+        root.render(createElement(Node as never, {
+          sessionId: 's-ceo' as SessionId,
+          displayTitle: 'Archived CEO',
+          useMenuOpenState: () => [true, setOpen] as const,
+          useSessions,
+          useWorkspaces: archivedHook,
+          openHq,
+          openCultivation,
+          t: makeT(zh),
+        } as never))
+      })
+      expect(host.innerHTML).toBe('')
+    }
+
     act(() => { root.unmount() })
     host.remove()
   })

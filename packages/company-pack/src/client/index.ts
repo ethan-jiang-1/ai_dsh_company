@@ -198,9 +198,9 @@ function registerWaveW2Showcase(
 
   ctx.inject(['sidebarRight'], (scoped) => {
     registerCompanyUserText(ctx, {
-      openRole: (roleId) => {
+      openRole: (roleId, sessionId) => {
         openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
-          scoped.sidebarRight.openResource(companyRoleAddress(roleId))
+          scoped.sidebarRight.openResource(companyRoleAddress(roleId, sessionId))
         })
       },
       openReq: (_sessionId, refId) => {

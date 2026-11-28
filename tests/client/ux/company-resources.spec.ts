@@ -14,8 +14,10 @@ import {
   makeMotionCheckRunner,
   makeMotionResourceReaders,
   MotionDossierTab,
+  normalizeMotionDir,
   parseCompanyMotionAddress,
   parseCompanyRoleAddress,
+  parseCompanyRoleTarget,
   registerCompanyResources,
   RoleProfileTab,
 } from '../../../packages/company-pack/src/client/ux/company-resources.tsx'
@@ -724,7 +726,152 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(motionRow).not.toBeNull()
     expect(motionRow?.querySelector('.wk-role-motion-head')).not.toBeNull()
 
+    // BUG-416：loading 状态不误闪空态、archived 禁用活跃目录检核、空回执显示本地化兜底
+    await act(async () => {
+      root.render(createElement(RoleProfileTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-r-load', contentId: companyRoleAddress('ceo', 's-1' as SessionId) } }),
+        useResource: () => ({ status: 'loading' as const, value: undefined, failure: undefined }),
+        startRoleSession: vi.fn(),
+        openCultivation: vi.fn(),
+        openMotion: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof RoleProfileTab>))
+    })
+    expect(host.textContent).toContain(zh['resource.role.loading'])
+    expect(host.textContent).not.toContain(zh['resource.role.recentEmpty'])
+
+    const runCheckMock = vi.fn(async () => ({ ok: false, text: '' }))
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m-arch', contentId: companyMotionAddress('s-1' as SessionId, 'old-m') } }),
+        useResource: () => ({
+          status: 'live' as const,
+          value: {
+            sessionId: 's-1' as SessionId,
+            slug: 'old-m',
+            dir: '.dsh-company/deliverables-archive/2026-11-28-old-m',
+            kickoff: '2026-11-28',
+            type: 'decision',
+            result: 'approved',
+            summary: '',
+            finalPath: null,
+            finalPreview: null,
+            drafts: [],
+            presented: true,
+            ledgered: true,
+            archived: true,
+            participants: '',
+            wallClock: '',
+          },
+          failure: undefined,
+        }),
+        openFinal: vi.fn(),
+        openCultivation: vi.fn(),
+        runCheck: runCheckMock,
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionDossierTab>))
+    })
+    const checkBtn = host.querySelector('[data-motion-check="req"]') as HTMLButtonElement
+    expect(checkBtn.disabled).toBe(true)
+    expect(host.textContent).toContain(zh['resource.motion.archivedChecksNote'])
+    await act(async () => { checkBtn.click() })
+    expect(runCheckMock).not.toHaveBeenCalled()
+
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m-live', contentId: companyMotionAddress('s-1' as SessionId, 'live-m') } }),
+        useResource: () => ({
+          status: 'live' as const,
+          value: {
+            sessionId: 's-1' as SessionId,
+            slug: 'live-m',
+            dir: '.dsh-company/deliverables/2026-11-28-live-m',
+            kickoff: '2026-11-28',
+            type: 'decision',
+            result: 'approved',
+            summary: '',
+            finalPath: null,
+            finalPreview: null,
+            drafts: [],
+            presented: false,
+            ledgered: true,
+            archived: false,
+            participants: '',
+            wallClock: '',
+          },
+          failure: undefined,
+        }),
+        openFinal: vi.fn(),
+        openCultivation: vi.fn(),
+        runCheck: runCheckMock,
+        t: makeT(en),
+      } as unknown as ComponentProps<typeof MotionDossierTab>))
+    })
+    await act(async () => {
+      (host.querySelector('[data-motion-check="req"]') as HTMLButtonElement).click()
+      await Promise.resolve()
+    })
+    expect(runCheckMock).toHaveBeenCalledWith('s-1', 'req', '2026-11-28-live-m')
+    expect(host.textContent).toContain(en['resource.motion.checkUnavailable'])
+
     act(() => { root.unmount() })
     host.remove()
+  })
+
+// 负例留证 2026-11-28：高管档案漏全员六人/倒取最老 8 条且缺会话 URI、卷宗未剥 dir 前缀与归档禁用检核（BUG-416）；修齐即绿。BUG-416
+  it('BUG-416：company-role 匹配全员动议并倒序取最新 8 条且支持会话 URI 隔离，normalizeMotionDir 剥除根前缀', async () => {
+    const scopedUri = companyRoleAddress('cfo', 's-ws-2' as SessionId)
+    expect(parseCompanyRoleAddress(scopedUri)).toBe('cfo')
+    expect(parseCompanyRoleTarget(scopedUri)).toEqual({ roleId: 'cfo', sessionId: 's-ws-2' })
+    expect(normalizeMotionDir('.dsh-company/deliverables/2026-11-28-foo/', 'foo')).toBe('2026-11-28-foo')
+
+    const ledgerRows = Array.from({ length: 10 }, (_, idx) => (
+      `| m-${String(idx + 1).padStart(2, '0')} | 2026-11-${String(10 + idx).padStart(2, '0')} | decision | ${idx === 9 ? '全员六人' : 'CFO'} | 1m | 1k | 结论${String(idx + 1)} |`
+    )).join('\n')
+    const providers = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
+    const readLedger = vi.fn(async (sid: SessionId) => ({
+      ok: true as const,
+      eof: true,
+      text: sid === 's-ws-2'
+        ? `| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n${ledgerRows}`
+        : `| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n| old-ws | 2026-11-01 | decision | CEO | 1m | ✅ | 旧工作区 |`,
+    }))
+
+    registerCompanyResources({
+      locale: { bind: () => makeT(zh) },
+      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
+        fn({
+          effect: (factory: () => () => void) => { factory() },
+          resources: { register: (def: { protocol: string; open: (a: string, o: { signal: AbortSignal }) => AsyncIterable<unknown> }) => { providers.set(def.protocol, def); return () => {} } },
+          sidebarRightTabs: { register: () => () => {} },
+          sidebarRight: { openResource: vi.fn() },
+          slots: { inject: () => () => {}, register: () => () => {} },
+        })
+      },
+    } as never, {
+      readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
+      readLedger,
+      listDrafts: async () => [],
+      readFilePreview: async () => null,
+      currentSessionId: () => 's-ws-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+
+    const roleOpen = providers.get(COMPANY_ROLE_PROTOCOL)!.open
+    const frames: Array<{ ok: boolean; value: { recentMotions: Array<{ slug: string }> } }> = []
+    for await (const frame of roleOpen(scopedUri, { signal: new AbortController().signal })) {
+      frames.push(frame as typeof frames[number])
+    }
+    expect(readLedger).toHaveBeenCalledWith('s-ws-2', expect.any(Object))
+    const slugs = frames[0]!.value.recentMotions.map(r => r.slug)
+    expect(slugs).toHaveLength(8)
+    expect(slugs[0]).toBe('m-10')
+    expect(slugs).not.toContain('m-01')
+    expect(slugs).not.toContain('m-02')
   })
 })

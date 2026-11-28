@@ -40,9 +40,24 @@ export type SessionRowPulseHoverProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<SessionPulseInjected>
 
+const EMPTY_ARCHIVED_SESSIONS: readonly SessionId[] = []
+
+function noopWorkspaces<S>(sel: (state: { readonly archivedSessionIds?: readonly SessionId[] }) => S): S {
+  return sel({ archivedSessionIds: EMPTY_ARCHIVED_SESSIONS })
+}
+
+function useArchivedSessionSet(useWorkspaces: unknown): ReadonlySet<string> {
+  const hook = typeof useWorkspaces === 'function'
+    ? (useWorkspaces as typeof noopWorkspaces)
+    : noopWorkspaces
+  const archivedIds = hook(s => s.archivedSessionIds ?? EMPTY_ARCHIVED_SESSIONS)
+  return new Set(archivedIds.map(String))
+}
+
 function collectSessionSubtree(
   sessionId: SessionId,
   byId: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>> | undefined,
+  archivedSet: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const family = new Set<string>([String(sessionId)])
   if (byId === undefined) return family
@@ -50,7 +65,7 @@ function collectSessionSubtree(
   while (changed) {
     changed = false
     for (const [id, entry] of Object.entries(byId)) {
-      if (entry?.parentId !== undefined && family.has(String(entry.parentId)) && !family.has(id)) {
+      if (entry?.parentId !== undefined && family.has(String(entry.parentId)) && !family.has(id) && !archivedSet.has(id)) {
         family.add(id)
         changed = true
       }
@@ -59,25 +74,28 @@ function collectSessionSubtree(
   return family
 }
 
-/** 左侧会话悬停卡中的组织脉搏段（非公司会话静默返回 null）。 */
+/** 左侧会话悬停卡中的组织脉搏段（非公司会话与已归档会话静默返回 null）。 */
 export function SessionRowPulseHover({
   sessionId,
   useSessions,
+  useWorkspaces,
   useAttentionItems,
   t,
 }: SessionRowPulseHoverProps): ReactNode {
+  const archivedSet = useArchivedSessionSet(useWorkspaces)
+  const isArchived = archivedSet.has(String(sessionId))
   const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
   const teamRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentTeam) as TeamProjectionLike | undefined
   const byId = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>>
   }).byId)
-  const familyIds = collectSessionSubtree(sessionId, byId)
+  const familyIds = collectSessionSubtree(sessionId, byId, archivedSet)
   const pendingForSession = useAttentionItems(
     (items: readonly AttentionBadgeItem[]) =>
       items.filter(item => familyIds.has(String(item.jumpTo))).length,
   )
   const roleId = asRoleId(presetRaw)
-  if (roleId === null) return null
+  if (isArchived || roleId === null) return null
 
   const tasks = Array.isArray(teamRaw?.tasks)
     ? teamRaw.tasks.filter(task => task.status !== 'deleted')
@@ -132,17 +150,19 @@ export type SessionRowCultivateMenuItemProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<SessionCultivateMenuInjected>
 
-/** 会话 `...` 菜单项（order 350）：在总部查看（仅公司会话可见）。 */
+/** 会话 `...` 菜单项（order 350）：在总部查看（仅活跃公司会话可见）。 */
 export function SessionRowHqMenuItem({
   sessionId,
   useSessions,
+  useWorkspaces,
   useMenuOpenState,
   openHq,
   t,
 }: SessionRowHqMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
+  const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
   const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
-  if (asRoleId(presetRaw) === null) return null
+  if (isArchived || asRoleId(presetRaw) === null) return null
   return (
     <MenuItemButton
       separatorBefore
@@ -156,17 +176,19 @@ export function SessionRowHqMenuItem({
   )
 }
 
-/** 会话 `...` 菜单项（order 360）：培养此角色（仅公司会话可见）。 */
+/** 会话 `...` 菜单项（order 360）：培养此角色（仅活跃公司会话可见）。 */
 export function SessionRowCultivateMenuItem({
   sessionId,
   useSessions,
+  useWorkspaces,
   useMenuOpenState,
   openCultivation,
   t,
 }: SessionRowCultivateMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
+  const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
   const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
-  if (asRoleId(presetRaw) === null) return null
+  if (isArchived || asRoleId(presetRaw) === null) return null
   return (
     <MenuItemButton
       onSelect={() => {

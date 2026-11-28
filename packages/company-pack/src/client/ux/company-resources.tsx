@@ -75,6 +75,7 @@ export interface CompanyMotionResourceData {
   readonly drafts: readonly CompanyMotionDraftEntry[]
   readonly presented: boolean | null
   readonly ledgered: boolean
+  readonly archived?: boolean | undefined
   readonly participants: string
   readonly wallClock: string
   readonly partialWarning?: string | null | undefined
@@ -125,16 +126,39 @@ export function parseCompanyMotionAddress(address: string): { readonly sessionId
   }
 }
 
-/** 构造高管档案资源 URI：`dsh-resource://company-role/<roleId>`。 */
-export function companyRoleAddress(roleId: RoleId): string {
-  return `${ROLE_PREFIX}${roleId}`
+/** 构造高管档案资源 URI：`dsh-resource://company-role/<roleId>[?session=<sessionId>]`。 */
+export function companyRoleAddress(roleId: RoleId, sessionId?: SessionId): string {
+  const base = `${ROLE_PREFIX}${roleId}`
+  if (sessionId === undefined || String(sessionId).trim() === '') return base
+  return `${base}?session=${encodeURIComponent(String(sessionId))}`
+}
+
+/** 解析高管档案资源 URI 与可选会话作用域；非六位公司角色返回 null。 */
+export function parseCompanyRoleTarget(address: string): { readonly roleId: RoleId; readonly sessionId?: SessionId } | null {
+  if (!address.startsWith(ROLE_PREFIX)) return null
+  const rest = address.slice(ROLE_PREFIX.length)
+  const queryIdx = rest.indexOf('?')
+  const rawRole = (queryIdx === -1 ? rest : rest.slice(0, queryIdx)).trim()
+  if (!isRoleId(rawRole)) return null
+  if (queryIdx === -1) return { roleId: rawRole }
+  const params = new URLSearchParams(rest.slice(queryIdx + 1))
+  const rawSession = params.get('session')?.trim() ?? ''
+  return rawSession === '' ? { roleId: rawRole } : { roleId: rawRole, sessionId: rawSession as SessionId }
 }
 
 /** 解析高管档案资源 URI；非六位公司角色返回 null。 */
 export function parseCompanyRoleAddress(address: string): RoleId | null {
-  if (!address.startsWith(ROLE_PREFIX)) return null
-  const raw = address.slice(ROLE_PREFIX.length).trim()
-  return isRoleId(raw) ? raw : null
+  return parseCompanyRoleTarget(address)?.roleId ?? null
+}
+
+/** 将目录字段规范化为单段目录名（剥离 `.dsh-company/deliverables(-archive)/` 前缀与尾部斜杠）。 */
+export function normalizeMotionDir(rawDir: string | undefined, fallbackSlug: string): string {
+  if (rawDir === undefined) return fallbackSlug
+  const trimmed = rawDir.trim().replace(/^\/+|\/+$/g, '')
+  if (trimmed === '') return fallbackSlug
+  const segments = trimmed.split('/').filter(Boolean)
+  const leaf = segments.at(-1)
+  return leaf !== undefined && leaf !== '' ? leaf : fallbackSlug
 }
 
 /** 构造稳定 MarkdownLabels 对象（用于紧凑预览，不引入任何中文硬编码）。 */
@@ -199,10 +223,11 @@ export function MotionDossierTab({
   const data = snap.value
   const partialWarningText = renderPartialWarning(data.partialWarnings, data.partialWarning, t)
   const localizedType = data.type === '' ? '' : catalogTypeLabel(data.type, t)
-  const checkDir = data.dir !== undefined && data.dir.trim() !== '' ? data.dir : data.slug
+  const checkDir = normalizeMotionDir(data.dir, data.slug)
+  const isArchived = data.archived === true
 
   const triggerCheck = (kind: MotionCheckKind): void => {
-    if (runCheck === undefined || runningCheck !== null) return
+    if (runCheck === undefined || runningCheck !== null || isArchived) return
     setRunningCheck(kind)
     void runCheck(data.sessionId, kind, checkDir)
       .then((outcome) => { setCheckState({ kind, outcome }) })
@@ -263,7 +288,7 @@ export function MotionDossierTab({
                 key={item.kind}
                 size="sm"
                 variant={checkState?.kind === item.kind ? 'primary' : 'outline'}
-                disabled={runningCheck !== null}
+                disabled={isArchived || runningCheck !== null}
                 data-motion-check={item.kind}
                 onClick={() => { triggerCheck(item.kind) }}
               >
@@ -271,6 +296,9 @@ export function MotionDossierTab({
               </Button>
             ))}
           </div>
+          {isArchived ? (
+            <div className="wk-meta" data-motion-archived-checks="">{t('resource.motion.archivedChecksNote')}</div>
+          ) : null}
           {runningCheck !== null ? (
             <div className="wk-meta wk-loading">{t('resource.motion.checkRunning')}</div>
           ) : checkState !== null ? (
@@ -280,7 +308,7 @@ export function MotionDossierTab({
                   {checkState.outcome.ok ? t('resource.motion.checkPassed') : t('resource.motion.checkFailed')}
                 </Tag>
               </div>
-              {checkState.outcome.text !== '' ? <div>{checkState.outcome.text}</div> : null}
+              <div>{checkState.outcome.text.trim() !== '' ? checkState.outcome.text : t('resource.motion.checkUnavailable')}</div>
             </div>
           ) : null}
         </section>
@@ -361,8 +389,9 @@ export function RoleProfileTab({
   const info = useTabInfo()
   const address = info.tab.contentId
   const snap = useResource<'company-role'>(address)
-  const fallbackRole = parseCompanyRoleAddress(address)
-  const roleId = snap.value?.roleId ?? fallbackRole
+  const target = parseCompanyRoleTarget(address)
+  const roleId = snap.value?.roleId ?? target?.roleId ?? null
+  const scopedSessionId = target?.sessionId ?? sessionId
 
   if (roleId === null) {
     return (
@@ -372,6 +401,7 @@ export function RoleProfileTab({
     )
   }
 
+  const isLoading = snap.status === 'loading' && snap.value === undefined
   const recentMotions = snap.value?.recentMotions ?? []
   const rolePartialWarning = renderPartialWarning(snap.value?.partialWarnings, snap.value?.partialWarning, t)
   return (
@@ -419,7 +449,9 @@ export function RoleProfileTab({
         {rolePartialWarning !== null ? (
           <div className="wk-error" role="status">{rolePartialWarning}</div>
         ) : null}
-        {recentMotions.length === 0 ? (
+        {isLoading ? (
+          <div className="wk-meta wk-loading">{t('resource.role.loading')}</div>
+        ) : recentMotions.length === 0 ? (
           <div className="wk-meta wk-empty">{t('resource.role.recentEmpty')}</div>
         ) : (
           <div className="wk-list wk-role-motions">
@@ -428,7 +460,7 @@ export function RoleProfileTab({
                 key={item.slug}
                 type="button"
                 className="wk-row-button wk-role-motion-row"
-                onClick={() => { openMotion(sessionId, item.slug) }}
+                onClick={() => { openMotion(scopedSessionId, item.slug) }}
               >
                 <span className="wk-role-motion-head">
                   <span className="wk-role-motion-slug">{item.slug}</span>
@@ -655,7 +687,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           value: {
             sessionId: parsed.sessionId,
             slug: catEntry?.slug ?? ledgerRow?.slug ?? parsed.slug,
-            dir: catEntry?.dir ?? parsed.slug,
+            dir: normalizeMotionDir(catEntry?.dir, parsed.slug),
+            archived: catEntry?.root === RUN_BUNDLE_PATHS.archive,
             kickoff: catEntry?.kickoff ?? ledgerRow?.date ?? '',
             type: catEntry?.type ?? ledgerRow?.kind ?? '',
             result: catEntry?.result ?? '',
@@ -677,14 +710,15 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
     scoped.effect(() => scoped.resources.register({
       protocol: COMPANY_ROLE_PROTOCOL,
       async *open(address, { signal }) {
-        const roleId = parseCompanyRoleAddress(address)
-        if (roleId === null) {
+        const target = parseCompanyRoleTarget(address)
+        if (target === null) {
           yield { ok: false, error: makeResourceFailure(t('resource.role.notFound')) }
           return
         }
+        const { roleId } = target
         let recentMotions: readonly CompanyRoleRecentMotion[] = []
         const warningTokens: ResourceWarningToken[] = []
-        const activeSid = deps.currentSessionId()
+        const activeSid = target.sessionId ?? deps.currentSessionId()
         if (activeSid !== undefined) {
           const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => null)
           if (!signal.aborted) {
@@ -698,8 +732,12 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
               const token = roleId.replace(/-/g, '').toLowerCase()
               recentMotions = parsed.headerOk
                 ? parsed.rows
-                    .filter(row => row.roles.replace(/[-_\s]/g, '').toLowerCase().includes(token))
-                    .slice(0, 8)
+                    .filter((row) => {
+                      const compact = row.roles.replace(/[-_\s]/g, '').toLowerCase()
+                      return compact.includes(token) || /全员|\ball\b/i.test(row.roles)
+                    })
+                    .slice(-8)
+                    .reverse()
                     .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
                 : []
             }

@@ -22,6 +22,7 @@ import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversa
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import { ASKS_CAP, attentionItemKey, mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
@@ -183,6 +184,33 @@ const hqTabInfo: UseSidebarRightTabInfo = () => ({
 
 const CULTIVATION_STORAGE_PREFIX = 'dsh-company-hq-cultivation:'
 
+function safeStorageGet(storageKey: string): string | null {
+  if (typeof localStorage === 'undefined') return null
+  try {
+    return localStorage.getItem(storageKey)
+  } catch {
+    return null
+  }
+}
+
+function safeStorageSet(storageKey: string, value: string): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(storageKey, value)
+  } catch {
+    // intentional-fallback: 存储配额受限/隐私模式时忽略写入。
+  }
+}
+
+function safeStorageRemove(storageKey: string): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.removeItem(storageKey)
+  } catch {
+    // intentional-fallback: 存储受限时忽略删除。
+  }
+}
+
 function readKnownCultivationIds(inMemory: ReadonlySet<string>): Set<string> {
   const ids = new Set<string>(inMemory)
   if (typeof localStorage === 'undefined') return ids
@@ -190,7 +218,7 @@ function readKnownCultivationIds(inMemory: ReadonlySet<string>): Set<string> {
     for (let i = 0; i < localStorage.length; i++) {
       const storageKey = localStorage.key(i)
       if (storageKey !== null && storageKey.startsWith(CULTIVATION_STORAGE_PREFIX)) {
-        const value = localStorage.getItem(storageKey)
+        const value = safeStorageGet(storageKey)
         if (value !== null && value !== '') ids.add(value)
       }
     }
@@ -200,22 +228,29 @@ function readKnownCultivationIds(inMemory: ReadonlySet<string>): Set<string> {
   return ids
 }
 
-function sessionSummaryList(state: {
-  readonly byId: Readonly<Record<string, {
-    readonly id: SessionId
-    readonly origin?: string
-    readonly blank?: boolean
-    readonly running?: boolean
-    readonly updatedAt?: number
-    readonly cwd?: string
-    readonly title?: string
-    readonly displayTitle?: string
-    readonly projectionValues?: Readonly<Record<string, unknown>>
-    readonly retainedBy?: { readonly mainView?: number }
-  } | undefined>>
-}) {
+function sessionSummaryList(
+  state: {
+    readonly byId: Readonly<Record<string, {
+      readonly id: SessionId
+      readonly origin?: string
+      readonly blank?: boolean
+      readonly running?: boolean
+      readonly updatedAt?: number
+      readonly cwd?: string
+      readonly title?: string
+      readonly displayTitle?: string
+      readonly projectionValues?: Readonly<Record<string, unknown>>
+      readonly retainedBy?: { readonly mainView?: number }
+    } | undefined>>
+  },
+  archivedIds: ReadonlySet<string>,
+) {
   return Object.values(state.byId)
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined && entry.origin !== 'subagent')
+    .filter((entry): entry is NonNullable<typeof entry> => (
+      entry !== undefined
+      && entry.origin !== 'subagent'
+      && !archivedIds.has(String(entry.id))
+    ))
     .toSorted((left, right) => {
       const blankOrder = (left.blank === true ? 1 : 0) - (right.blank === true ? 1 : 0)
       return blankOrder !== 0 ? blankOrder : (right.updatedAt ?? 0) - (left.updatedAt ?? 0)
@@ -303,18 +338,24 @@ function HqCultivationWorkshop({
     setLocalRole(role)
   }
 
-  const started = mainSessionId !== undefined && startedSession === mainSessionId
+  const hasCwd = cwd !== undefined && cwd.trim() !== ''
+  const started = mainSessionId !== undefined && hasCwd && startedSession === mainSessionId
   const key = mainSessionId === undefined ? null : `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}`
-  const existingStoredId = key === null || typeof localStorage === 'undefined' ? null : localStorage.getItem(key)
-  const shouldConnect = started || (existingStoredId !== null && existingStoredId !== '')
+  const existingStoredId = key === null ? null : safeStorageGet(key)
+  const shouldConnect = started || (hasCwd && existingStoredId !== null && existingStoredId !== '')
 
+  const prevMainSessionRef = useRef<SessionId | undefined>(mainSessionId)
   useEffect(() => {
     setRetryNonce(0)
     setLocalRole(null)
-  }, [mainSessionId])
+    if (prevMainSessionRef.current !== undefined && prevMainSessionRef.current !== mainSessionId) {
+      onSelectRole?.(null)
+    }
+    prevMainSessionRef.current = mainSessionId
+  }, [mainSessionId, onSelectRole])
 
   useEffect(() => {
-    if (mainSessionId === undefined || cwd === undefined || !shouldConnect) {
+    if (mainSessionId === undefined || !hasCwd || cwd === undefined || !shouldConnect) {
       setWorkshop({ status: 'waiting' })
       return
     }
@@ -342,7 +383,7 @@ function HqCultivationWorkshop({
         await open(mainSessionId)
         return
       }
-      const stored = typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
+      const stored = safeStorageGet(storageKey)
       if (stored !== null && stored !== '') {
         try {
           await open(stored as SessionId)
@@ -352,7 +393,7 @@ function HqCultivationWorkshop({
           reference = undefined
           // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
           if (cancelled) return
-          if (typeof localStorage !== 'undefined') localStorage.removeItem(storageKey)
+          safeStorageRemove(storageKey)
         }
       }
       const created = await sessions.create({
@@ -360,7 +401,7 @@ function HqCultivationWorkshop({
         ...(viewerRole === null ? {} : { agentPreset: viewerRole }),
       })
       onCultivationSessionCreated(created)
-      if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey, String(created))
+      safeStorageSet(storageKey, String(created))
       if (cancelled) return
       await open(created)
     }
@@ -375,7 +416,7 @@ function HqCultivationWorkshop({
       releaseEmbedded?.()
       try { reference?.release() } catch { /* already released */ }
     }
-  }, [sessions, mainSessionId, cwd, viewerRole, shouldConnect, retryNonce, isKnownCultivationSession, onCultivationSessionCreated])
+  }, [sessions, mainSessionId, hasCwd, cwd, viewerRole, shouldConnect, retryNonce, isKnownCultivationSession, onCultivationSessionCreated])
 
   return (
     <div className="wk-hq-cultivation-split">
@@ -403,10 +444,12 @@ function HqCultivationWorkshop({
             {isReadOnlyInspection && effectiveRoleId !== null ? (
               <div className="wk-hq-readonly-banner" data-hq-cultivation-readonly="">
                 <span className="wk-meta">
-                  {t('hq.cultivationReadOnlyRole', {
-                    role: roleText(effectiveRoleId, 'short', t),
-                    current: viewerRole === null ? '—' : roleText(viewerRole, 'short', t, roleLabel(viewerRole)),
-                  })}
+                  {viewerRole === null
+                    ? t('hq.cultivationReadOnlyNoViewer', { role: roleText(effectiveRoleId, 'short', t) })
+                    : t('hq.cultivationReadOnlyRole', {
+                        role: roleText(effectiveRoleId, 'short', t),
+                        current: roleText(viewerRole, 'short', t, roleLabel(viewerRole)),
+                      })}
                 </span>
                 {startRoleSession !== undefined ? (
                   <Button size="sm" variant="outline" onClick={() => { startRoleSession(effectiveRoleId) }}>
@@ -442,9 +485,18 @@ function HqCultivationWorkshop({
         )}
       </div>
       <section className="wk-hq-cultivation-chat" aria-label={t('hq.tab.cultivation')}>
+        {isReadOnlyInspection && workshopRoleId !== null ? (
+          <div className="wk-meta" data-hq-workshop-owner="">
+            {t('hq.cultivationWorkshopOwner', { role: roleText(workshopRoleId, 'short', t) })}
+          </div>
+        ) : null}
         {mainSessionId === undefined ? (
           <div className="wk-hq-cultivation-empty">
             <p className="wk-hq-subtitle">{t('hq.cultivationWaiting')}</p>
+          </div>
+        ) : !hasCwd ? (
+          <div className="wk-hq-cultivation-empty">
+            <p className="wk-hq-subtitle">{t('hq.cultivationMissingCwd')}</p>
           </div>
         ) : workshop.status === 'ready' ? (
           <SessionProvider session={workshop.reference}>
@@ -493,12 +545,19 @@ function noopUseCultivationRole<S>(sel: (value: RoleId | null) => S): S {
   return sel(null)
 }
 
+const EMPTY_HQ_ARCHIVED: readonly SessionId[] = []
+
+function noopHqUseWorkspaces<S>(sel: (value: { readonly archivedSessionIds: readonly SessionId[] }) => S): S {
+  return sel({ archivedSessionIds: EMPTY_HQ_ARCHIVED })
+}
+
 /** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
     t,
     useHqSection,
     useCultivationRole = noopUseCultivationRole,
+    useWorkspaces,
     useAttentionItems,
     selectSection,
     selectCultivationRole,
@@ -530,29 +589,45 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const section = useHqSection(value => value)
   const requestedCultivationRole = useCultivationRole(value => value)
   const livePendingItems = useAttentionItems(value => value)
+  const archivedIds = (typeof useWorkspaces === 'function' ? useWorkspaces : noopHqUseWorkspaces)(
+    s => (s as { readonly archivedSessionIds?: readonly SessionId[] }).archivedSessionIds ?? EMPTY_HQ_ARCHIVED,
+  )
+  const archivedSet = useMemo(() => new Set(archivedIds.map(String)), [archivedIds])
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
-  const sessionList = useMemo(() => sessionSummaryList({ byId }), [byId])
-  const roleStatusMap = useMemo(() => {
-    const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
-    for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
-    for (const item of sessionList) {
-      const preset = projectionsBySession[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
-      if (typeof preset === 'string' && status.has(preset as RoleId)) {
-        const current = status.get(preset as RoleId)!
-        if (item.running) status.set(preset as RoleId, 'running')
-        else if (current === 'ready') status.set(preset as RoleId, 'active')
-      }
-    }
-    return status
-  }, [sessionList, projectionsBySession])
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
   const knownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current)
-  const primarySession = pickPrimarySession(sessionList, knownCultivationIds, pinnedSessionIdRef.current)
+  const rawSummaryList = useMemo(() => sessionSummaryList({ byId }, archivedSet), [byId, archivedSet])
+  const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current)
   if (primarySession !== undefined && !knownCultivationIds.has(String(primarySession.id))) {
     pinnedSessionIdRef.current = primarySession.id
   }
+  const primaryCwd = primarySession?.cwd
+  const sessionList = useMemo(
+    () => rawSummaryList.filter(item => (
+      !knownCultivationIds.has(String(item.id))
+      && (primaryCwd === undefined || item.cwd === undefined || item.cwd === primaryCwd)
+    )),
+    [rawSummaryList, knownCultivationIds, primaryCwd],
+  )
+  const roleStatusMap = useMemo(() => {
+    const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
+    for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
+    for (const item of Object.values(byId)) {
+      if (item === undefined || archivedSet.has(String(item.id)) || knownCultivationIds.has(String(item.id))) continue
+      if (primaryCwd !== undefined && item.cwd !== undefined && item.cwd !== primaryCwd) continue
+      const isSubagent = item.origin === 'subagent'
+      if (isSubagent && item.running !== true) continue
+      const preset = projectionsBySession[item.id]?.values.agentPreset ?? (item as { readonly projectionValues?: Readonly<Record<string, unknown>> }).projectionValues?.agentPreset
+      if (typeof preset === 'string' && status.has(preset as RoleId)) {
+        const current = status.get(preset as RoleId)!
+        if (item.running) status.set(preset as RoleId, 'running')
+        else if (!isSubagent && current === 'ready') status.set(preset as RoleId, 'active')
+      }
+    }
+    return status
+  }, [byId, archivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
   const [historyState, setHistoryState] = useState<PendingAcrossSessions>({
     items: [],
     asksCapped: 0,
@@ -561,6 +636,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     window: 'none',
   })
   const primaryId = primarySession?.id
+  const prevPrimaryIdRef = useRef<SessionId | undefined>(primaryId)
+  useEffect(() => {
+    if (prevPrimaryIdRef.current !== undefined && prevPrimaryIdRef.current !== primaryId) {
+      selectCultivationRole?.(null)
+    }
+    prevPrimaryIdRef.current = primaryId
+  }, [primaryId, selectCultivationRole])
   // BUG-409：把已订阅的主会话投影透传给 HQ 内嵌的 DeliverablesTab / LedgerTab，确保 companySessionPulse 失效刷新生效；
   // 同形支持上游 UseProjection 二参 selector 重载与按 key 回退（projectionsBySession → primarySession.projectionValues）。
   const primaryLiveProjection = (primaryId === undefined

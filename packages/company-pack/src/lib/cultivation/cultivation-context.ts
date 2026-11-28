@@ -346,26 +346,28 @@ export function contextPayloadText(items: readonly CultivationContext[]): string
 
 /** 背景的 head+tail 有界截取；截断时 `truncated: true`，不把“已截取”写进 excerpt。 */
 /** 背景里常见的密钥/令牌样式（只报类别，不回显值）。 */
-const SECRET_PATTERNS: readonly { readonly label: string, readonly re: RegExp }[] = [
-  { label: '私钥', re: /-----BEGIN (?:RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY-----/ },
-  { label: '云访问密钥', re: /\bAKIA[0-9A-Z]{16}\b/ },
-  { label: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
-  { label: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
-  { label: 'sk- token', re: /\bsk-[A-Za-z0-9_-]{16,}\b/ },
-  { label: 'Bearer token', re: /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i },
-  { label: 'password/secret 赋值', re: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*[^\s]{8,}/i },
+const SECRET_PATTERNS: readonly { readonly labelZh: string; readonly labelEn: string; readonly re: RegExp }[] = [
+  { labelZh: '私钥', labelEn: 'private key', re: /-----BEGIN (?:RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY-----/ },
+  { labelZh: '云访问密钥', labelEn: 'cloud access key', re: /\bAKIA[0-9A-Z]{16}\b/ },
+  { labelZh: 'GitHub token', labelEn: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
+  { labelZh: 'Slack token', labelEn: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
+  { labelZh: 'sk- token', labelEn: 'sk- token', re: /\bsk-[A-Za-z0-9_-]{16,}\b/ },
+  { labelZh: 'Bearer token', labelEn: 'Bearer token', re: /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i },
+  { labelZh: 'password/secret 赋值', labelEn: 'password/secret assignment', re: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*[^\s]{8,}/i },
 ]
 
 /**
  * 扫描一段背景文字里常见的密钥/令牌样式。
  * 只返回类别（不回显值），供 UI 在“写入公司盘”前提示；不阻断、不自动脱敏。
  * @param text - 背景摘录/正文。
+ * @param lang - 语言（默认 `zh` 保持向后兼容）。
  * @returns 命中的类别（去重、稳定顺序）。
  */
-export function secretLikeFindings(text: string): string[] {
+export function secretLikeFindings(text: string, lang: ContextLang = 'zh'): string[] {
   const found: string[] = []
   for (const pattern of SECRET_PATTERNS) {
-    if (pattern.re.test(text) && !found.includes(pattern.label)) found.push(pattern.label)
+    const label = lang === 'en' ? pattern.labelEn : pattern.labelZh
+    if (pattern.re.test(text) && !found.includes(label)) found.push(label)
   }
   return found
 }
@@ -429,7 +431,7 @@ function textBlocks(value: unknown): string[] {
  * @param wanted - 指定轮次；省略 = 最后一轮有文字的 turn。
  * @returns 该轮的 `用户：…` + `分身：…`；没有文字背景给 null。
  */
-export function pickSessionTurn(events: readonly SessionEventLike[], wanted?: number): SessionTurnPick | null {
+export function pickSessionTurn(events: readonly SessionEventLike[], wanted?: number, lang: ContextLang = 'zh'): SessionTurnPick | null {
   const turns = new Map<number, { user: string[]; assistant: string[]; at?: string }>()
   let current = 0
   for (const event of events) {
@@ -466,9 +468,11 @@ export function pickSessionTurn(events: readonly SessionEventLike[], wanted?: nu
   if (target === undefined) return null
   const entry = turns.get(target)
   if (entry === undefined) return null
+  const userPrefix = lang === 'en' ? 'User: ' : '用户：'
+  const assistantPrefix = lang === 'en' ? 'Double: ' : '分身：'
   const text = [
-    entry.user.length === 0 ? '' : `用户：${entry.user.join('\n')}`,
-    entry.assistant.length === 0 ? '' : `分身：${entry.assistant.join('\n')}`,
+    entry.user.length === 0 ? '' : `${userPrefix}${entry.user.join('\n')}`,
+    entry.assistant.length === 0 ? '' : `${assistantPrefix}${entry.assistant.join('\n')}`,
   ].filter(part => part !== '').join('\n')
   if (text === '') return null
   return entry.at === undefined ? { turn: target, text } : { turn: target, text, at: entry.at }

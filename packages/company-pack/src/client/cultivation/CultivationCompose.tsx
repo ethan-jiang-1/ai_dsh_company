@@ -412,7 +412,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                         : (expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n'))}
                     </div>
                     {context.truncated === true && <div className="wk-meta">{CULTIVATION_COPY.contextClipped}</div>}
-                    {secretLikeFindings(context.excerpt).length > 0 && (
+                    {secretLikeFindings(context.excerpt, getCultivationLanguage()).length > 0 && (
                       <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextSecretWarning}</div>
                     )}
                     <div className="wk-cultivation-actions">

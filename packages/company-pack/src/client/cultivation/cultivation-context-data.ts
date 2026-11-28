@@ -22,7 +22,7 @@ import {
 } from '../../lib/cultivation/cultivation-context.ts'
 import { parseCatalog } from '../data/deliverables-index.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { CULTIVATION_COPY, formatCultivationReadReason } from './cultivation-actions.ts'
+import { CULTIVATION_COPY, formatCultivationReadReason, getCultivationLanguage } from './cultivation-actions.ts'
 
 /** 客户端 sessions store 的行（`SessionListState.byId` 的读子集）。 */
 export interface ContextSessionRowLike {
@@ -273,7 +273,7 @@ export async function readSessionPreview(
       const events = (frame.records ?? [])
         .map(record => record.event)
         .filter((event): event is SessionEventLike => event !== undefined)
-      const turn = pickSessionTurn(events, ref.turn)
+      const turn = pickSessionTurn(events, ref.turn, getCultivationLanguage())
       return turn === null
         ? { ok: false, problem: CULTIVATION_COPY.contextNoText }
         : { ok: true, turn }
