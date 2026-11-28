@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻（repo dev-only）
 // 何时跑：维护者要在 dev workspace 起一个 `company` profile 看交付形态时。
-// 用法：pnpm company [--link] [--install-only] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
+// 用法：pnpm company [--link] [--install-only] [--patch <overlay.yml>] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
 // 端口缺省 = 0（交系统分配；避免撞上日常 GUI 的 3080），显式 --port 优先。
 //
 // 这**不是**启动入口，也不进 tarball：启动入口是 `dsh --profile company`。
@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { devTarballName, ensureDefaultPort, migrationNotice, planDevStart, resolveDevMode, shouldReuseBuild } from '../lib/core/dev-install.mjs'
+import { devTarballName, ensureDefaultPort, migrationNotice, planDevStart, resolveDevMode, shouldReuseBuild, splitLauncherPatchArgs } from '../lib/core/dev-install.mjs'
 import { devBuildFingerprint } from '../lib/core/pack-source.mjs'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
 import { redactTokenUrls } from '../lib/session/session-diagnose.mjs'
@@ -27,12 +27,13 @@ const valueOf = (name) => {
   return index >= 0 ? args[index + 1] : undefined
 }
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`用法：pnpm company [--link] [--install-only] [--rebuild] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
+  console.log(`用法：pnpm company [--link] [--install-only] [--rebuild] [--patch <overlay.yml>] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
 
 dev-only：默认 tsc + tsdown + npm pack → \`dsh plugin --profile company add file:<tgz>\` → exec dsh。
 --link = 符号链接快速通道（改 presets/** 即刻生效；不验打包面）。
 --install-only = 仅完成构建与安装到 company profile，不启动常驻 dsh 进程。
 --rebuild = 忽略构建缓存，强制重新构建打包（默认：源/vendor pin/lockfile 未变时复用上次 tarball）。
+--patch <overlay.yml> = 叠加 DSH launcher overlay（可重复，按当前目录转绝对路径后传给 dsh；如 --patch run/debug.overlay.yml）。
 --port 缺省 = 0（交系统分配；URL 从启动横幅读），显式 --port 优先。
 应用内安装/启动见 README 与 _dist 手册；本脚本不写 profile patch、不问 workspace。`)
   process.exit(0)
@@ -58,12 +59,14 @@ const currentDependency = profileExists
   ? JSON.parse(readFileSync(profileManifest, 'utf8'))?.dependencies?.[manifest.name]
   : undefined
 const stateDir = join(home, 'tmp/dev-pack')
-const passthrough = []
+const rawPassthrough = []
 for (let i = 0; i < args.length; i += 1) {
   if (args[i] === '--home' || args[i] === '--workspace') { i += 1; continue }
   if (args[i] === '--link' || args[i] === '--rebuild' || args[i] === '--install-only') continue
-  passthrough.push(args[i])
+  rawPassthrough.push(args[i])
 }
+// --patch 属于 DSH launcher 旗标，必须在 `--` 之前传入并按调用者目录解析为绝对路径（cwd 会切到 workspace）。
+const { launcherArgs, passthrough } = splitLauncherPatchArgs(rawPassthrough, process.cwd())
 // 端口是环境状态：没点名 --port 时交系统分配，避免撞上日常 GUI（通常 3080）。
 const childArgs = ensureDefaultPort(passthrough)
 const env = { ...process.env, DSH_HOME: home, DSH_COMPANY_HOME: workspace }
@@ -187,7 +190,7 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-')
 const logPath = join(logDir, `company-${stamp}.log`)
 const logStream = createWriteStream(logPath, { flags: 'a' })
 console.log(`company(dev): 启动日志 → ${logPath}（含运行输出，token 已脱敏；勿提交）`)
-const child = spawn(process.execPath, [cli, '--profile', 'company', '--', ...childArgs], {
+const child = spawn(process.execPath, [cli, '--profile', 'company', ...launcherArgs, '--', ...childArgs], {
   cwd: workspace, env, stdio: ['inherit', 'pipe', 'pipe'],
 })
 // 包装进程被 SIGTERM（脚本/launcher 收摊）时把信号转给 dsh 子进程：否则子进程成孤儿，继续持

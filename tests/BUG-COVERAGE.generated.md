@@ -135,7 +135,7 @@
 | 022 | 2026-10-18 | tests/tools/question-stop.spec.ts:57 |
 | 027 | 2026-10-19 | tests/client/tabs/board-panel.spec.ts:83；tests/client/tabs/tasks-table.spec.ts:69；tests/lib/presence/board.spec.ts:77 |
 | 028 | 2026-10-19 | tests/tools/deliverables-audit.spec.ts:248；tests/tools/deliverables-audit.spec.ts:276 |
-| 030 | 2026-10-20 | tests/session/session-diagnose.spec.ts:16 |
+| 030 | 2026-10-20 | tests/session/session-diagnose.spec.ts:17 |
 | 033 | 2026-10-27 | tests/host/cultivation/revoke-journal.spec.ts:66 |
 | 041 | 2026-11-08 | tests/host/delegation/delegation-control.spec.ts:359 |
 | 045 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts:119 |
@@ -362,7 +362,7 @@
 | 349 | 2026-11-23 | tests/host/cultivation/cultivation-command.spec.ts:221 |
 | 350 | 2026-11-23 | tests/client/cultivation/cultivation-compose-context.spec.ts:213 |
 | 351 | 2026-11-24 | tests/host/cultivation/cultivation-command.spec.ts:244 |
-| 352 | 2026-11-24 | tests/session/session-diagnose.spec.ts:146 |
+| 352 | 2026-11-24 | tests/session/session-diagnose.spec.ts:147 |
 | 353 | 2026-11-24 | tests/tools/workspace-roots.spec.ts:6 |
 | 354 | 2026-11-24 | tests/client/i18n/presence-budget.spec.ts:108 |
 | 355 | 2026-11-24 | tests/client/cultivation/cultivation-data-races.spec.ts:32；tests/client/cultivation/cultivation-data-races.spec.ts:61 |
@@ -433,4 +433,4 @@
 | 420 | 2026-11-28 | tests/host/commands/req-command.spec.ts:512；tests/lib/docs/prd-check.spec.ts:439；tests/lib/docs/requirements-check.spec.ts:435 |
 | 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:369；tests/host/commands/prd-gate.spec.ts:202 |
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.mjs:33；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:641 |
-| 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:170 |
+| 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |

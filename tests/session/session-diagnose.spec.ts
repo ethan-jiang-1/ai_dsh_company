@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { redactTokenUrls, summarizeSessionEvents } from '../../tools/lib/session/session-diagnose.mjs'
+import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
 // 事件形状是动态日志；纯函数返回的 summary 字段很多，局部用 wide 类型收口。
 const summarize: any = summarizeSessionEvents
+const summarizeTree: any = summarizeSessionTree
 
 const token = '0123456789abcdefghij'
 
@@ -207,5 +208,192 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
     ])
     expect(edge.pendingQuestions).toEqual([])
     expect(edge.toolNonZeroExits).toEqual([{ toolCallId: 'job-2', toolName: 'bash', code: 2, text: 'cmd failed' }])
+  })
+
+  it('配对提取原生 command/run↔command/done、plugin:company/* 与 session-stats 口径指标', () => {
+    const summary = summarize([
+      { type: 'session', id: 'lead-1', cwd: '/ws', agentPreset: 'ceo', createdAt: 1000 },
+      { type: 'command/run', time: 1100, data: { commandId: 'cmd-1', name: 'prd', args: 'check smart-power', source: { kind: 'user' } } },
+      { type: 'command/done', time: 1350, data: { commandId: 'cmd-1', kind: 'success', text: 'PRD OK' } },
+      { type: 'step/start', time: 2000, data: { turn: 1, step: 1 } },
+      {
+        type: 'assistant/message',
+        time: 3200,
+        data: {
+          turn: 1,
+          step: 1,
+          message: { content: [{ type: 'text', text: 'presenting' }] },
+          usage: { inputTokens: 1000, outputTokens: 400, cacheReadTokens: 9000, cacheWriteTokens: 0 },
+        },
+      },
+      { type: 'tool/call', time: 3300, data: { turn: 1, step: 1, callId: 'p1', name: 'present', arguments: '{}' } },
+      { type: 'plugin:company/present-gate', seq: 6, time: 3320, ignorable: true, data: { outcome: 'allow', slug: 'smart-power', errorsCount: 0, durationMs: 12 } },
+      { type: 'tool/result', time: 3500, data: { turn: 1, step: 1, message: { toolCallId: 'p1', content: [{ type: 'text', text: 'ok' }] } } },
+      { type: 'step/end', time: 3600, data: { turn: 1, step: 1 } },
+    ])
+    expect(summary.commands).toEqual([
+      { commandId: 'cmd-1', name: 'prd', args: 'check smart-power', startedAt: 1100, outcome: 'success', durationMs: 250, text: 'PRD OK' },
+    ])
+    expect(summary.pluginRecords).toHaveLength(1)
+    expect(summary.pluginRecords[0]).toMatchObject({
+      type: 'plugin:company/present-gate',
+      data: { outcome: 'allow', slug: 'smart-power', errorsCount: 0, durationMs: 12 },
+    })
+    expect(summary.stats).toEqual({
+      steps: 1,
+      llmMs: 1200,
+      toolMs: 200,
+      inTok: 1000,
+      outTok: 400,
+      cacheRead: 9000,
+      cacheWrite: 0,
+      cacheHitRate: 0.9,
+      maxContext: 10000,
+    })
+    expect(summary.timeWindow).toEqual({ firstEventAt: 1100, lastEventAt: 3600, wallClockMs: 2500 })
+  })
+
+  it('4 类反模式体检精准命中，正常只读操作不误报', () => {
+    const bigPrd = 'A'.repeat(2100)
+    const dirty = summarize([
+      { type: 'session', id: 's-dirty', cwd: '/ws/company', agentPreset: 'vp-eng' },
+      // 1. FS_NOT_OBSERVED 后大体积重写
+      { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ path: '.dsh-company/deliverables/m1/drafts/prd.md', content: 'old' }) } },
+      { type: 'tool/result', data: { message: { isError: true, toolCallId: 'w1', content: [{ type: 'text', text: 'FS_NOT_OBSERVED: read before write' }] }, error: { name: 'FsError', code: 'FS_NOT_OBSERVED' } } },
+      { type: 'tool/call', data: { callId: 'w2', name: 'write', arguments: JSON.stringify({ path: '.dsh-company/deliverables/m1/drafts/prd.md', content: bigPrd }) } },
+      // 2. /tmp 与源码仓越界写盘
+      { type: 'tool/call', data: { callId: 'e1', name: 'write', arguments: JSON.stringify({ path: '/tmp/scratch-dump.txt', content: 'x' }) } },
+      { type: 'tool/call', data: { callId: 'e2', name: 'edit', arguments: JSON.stringify({ path: '/repo/packages/company-pack/src/index.ts' }) } },
+      // 3. bash 旁路改交付物
+      { type: 'tool/call', data: { callId: 'b1', name: 'bash', arguments: JSON.stringify({ command: 'sed -i "" "s/a/b/" .dsh-company/deliverables/m1/drafts/prd.md' }) } },
+      // 4. 重复通知膨胀
+      { type: 'user/message', data: { source: { kind: 'subagent-settled' }, content: [{ type: 'text', text: '[Subagent c1 settled] finished work' }] } },
+      { type: 'user/message', data: { source: { kind: 'subagent-settled' }, content: [{ type: 'text', text: '[Subagent c1 settled] finished work' }] } },
+    ])
+    const kinds = dirty.smells.map((s: { kind: string }) => s.kind)
+    expect(kinds).toEqual([
+      'fs-not-observed-rewrite',
+      'workspace-escape',
+      'workspace-escape',
+      'bash-deliverables-bypass',
+      'duplicate-notifications',
+    ])
+
+    // 正常只读 bash 查看交付物 + 普通 workspace 写盘 ⇒ 零反模式
+    const clean = summarize([
+      { type: 'session', id: 's-clean', cwd: '/ws/company', agentPreset: 'ceo' },
+      { type: 'tool/call', data: { callId: 'ok1', name: 'write', arguments: JSON.stringify({ path: '.dsh-company/deliverables/m1/meta.md', content: 'ok' }) } },
+      { type: 'tool/call', data: { callId: 'ok2', name: 'bash', arguments: JSON.stringify({ command: 'cat .dsh-company/deliverables/m1/meta.md' }) } },
+      { type: 'tool/call', data: { callId: 'ok3', name: 'bash', arguments: JSON.stringify({ command: 'python3 -c \'print(len(open(".dsh-company/deliverables/m1/meta.md").read()))\'' }) } },
+      { type: 'tool/call', data: { callId: 'ok4', name: 'bash', arguments: JSON.stringify({ command: 'ls .dsh-company/kb/vp-eng/ 2>&1 | head; tail -c 50 .dsh-company/deliverables/m1/drafts/prd.md 2>/dev/null' }) } },
+      { type: 'tool/call', data: { callId: 'ok5', name: 'bash', arguments: JSON.stringify({ command: 'cp -r /tmp/input-asset ./notes/copy' }) } },
+    ])
+    expect(clean.smells).toEqual([])
+
+    const tmpDest = summarize([
+      { type: 'session', id: 's-tmp-dest', cwd: '/ws/company', agentPreset: 'ceo' },
+      { type: 'tool/call', data: { callId: 'bad-cp', name: 'bash', arguments: JSON.stringify({ command: 'cp ./notes/copy /tmp/leaked.txt' }) } },
+    ])
+    expect(tmpDest.smells.map((s: { kind: string }) => s.kind)).toEqual(['workspace-escape'])
+  })
+
+  it('summarizeSessionTree 展开多角色树、还原队友名、聚合总账并按时间窗关联宿主/客户端日志', () => {
+    const leadRecords = [
+      { type: 'session', id: 'lead-1', cwd: '/ws/company', agentPreset: 'ceo', createdAt: 10_000 },
+      { type: 'team/member', time: 11_000, data: { version: 2, member: { id: 'child-cmo', name: 'cmo', description: 'CMO', phase: 'active' } } },
+      { type: 'team/member', time: 12_000, data: { version: 2, member: { id: 'child-vpe', name: 'vp-eng', description: 'VP Eng', phase: 'active' } } },
+      { type: 'step/start', time: 12_000, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 13_000, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 200, outputTokens: 100, cacheReadTokens: 800 } } },
+      { type: 'step/end', time: 13_100, data: { turn: 1, step: 1 } },
+      { type: 'turn/end', time: 20_000, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    const cmoRecords = [
+      { type: 'session', id: 'child-cmo', cwd: '/ws/company', agentPreset: 'ceo', parentSession: 'lead-1', delegationDepth: 1, createdAt: 11_500 },
+      { type: 'subagent/catalog', time: 14_000, data: { childId: 'grand-worker', mode: 'one-shot', label: 'market-scan' } },
+      { type: 'step/start', time: 14_000, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 15_000, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 300, outputTokens: 200, cacheReadTokens: 2700 } } },
+      { type: 'step/end', time: 15_100, data: { turn: 1, step: 1 } },
+      { type: 'turn/end', time: 16_000, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    const workerRecords = [
+      { type: 'session', id: 'grand-worker', cwd: '/ws/company', agentPreset: 'worker', parentSession: 'child-cmo', delegationDepth: 2, createdAt: 14_200 },
+      { type: 'step/start', time: 14_300, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 14_800, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 500, outputTokens: 50, cacheReadTokens: 500 } } },
+      { type: 'step/end', time: 14_900, data: { turn: 1, step: 1 } },
+      { type: 'turn/end', time: 14_950, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+
+    const tree = summarizeTree(
+      leadRecords,
+      [
+        { id: 'child-cmo', records: cmoRecords },
+        { id: 'grand-worker', records: workerRecords },
+      ],
+      {
+        hostLogs: [
+          { ts: new Date(12_500).toISOString(), level: 'warn', name: 'company:gate', workspace: '/ws/company', message: `deny ?token=${token}` },
+          { ts: new Date(12_500).toISOString(), level: 'warn', name: 'company:gate', workspace: '/other/ws', message: 'other workspace ignored' },
+          { ts: new Date(99_000).toISOString(), level: 'info', name: 'company:lease', workspace: '/ws/company', message: 'out of window' },
+        ],
+        clientErrors: [
+          { at: new Date(15_000).toISOString(), entry: { kind: 'error', message: `ui err ?token=${token}` } },
+          { at: new Date(99_000).toISOString(), entry: { kind: 'error', message: 'too late' } },
+        ],
+      },
+    )
+
+    expect(tree.nodes.map((n: { role: string; depth: number }) => `${n.role}@${String(n.depth)}`)).toEqual([
+      'ceo@0',
+      'cmo@1',
+      'market-scan@2',
+    ])
+    expect(tree.totals).toMatchObject({
+      roles: 3,
+      turns: 3,
+      steps: 3,
+      inTok: 1000,
+      outTok: 350,
+      cacheRead: 4000,
+      cacheHitRate: 0.8,
+      maxContext: 3000,
+      wallClockMs: 9_000,
+    })
+    expect(tree.correlatedLogs.host).toHaveLength(1)
+    expect(tree.correlatedLogs.host[0].message).toBe('deny ?token=<redacted>')
+    expect(tree.correlatedLogs.clientErrors).toHaveLength(1)
+    expect(tree.correlatedLogs.clientErrors[0].message).toBe('ui err ?token=<redacted>')
+  })
+
+  it('summarizeSessionTree 跳过 fork 子会话继承前缀（session/end-seed inherited:true），绝不重复累加父会话 token/steps', () => {
+    const leadRecords = [
+      { type: 'session', id: 'lead-f', cwd: '/ws', agentPreset: 'ceo', createdAt: 1000 },
+      { type: 'step/start', time: 1100, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 1600, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 4000 } } },
+      { type: 'step/end', time: 1700, data: { turn: 1, step: 1 } },
+      { type: 'subagent/catalog', time: 1800, data: { childId: 'fork-1', mode: 'one-shot', label: 'fork-reviewer' } },
+      { type: 'turn/end', time: 2500, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    const forkChildRecords = [
+      { type: 'session', id: 'fork-1', cwd: '/ws', agentPreset: 'ceo', parentSession: 'lead-f', delegationDepth: 1, isSeeded: true, createdAt: 1850 },
+      // 继承自父会话的前缀（必须被跳过）
+      { type: 'step/start', time: 1100, data: { turn: 1, step: 1 } },
+      { type: 'assistant/message', time: 1600, data: { turn: 1, step: 1, message: { content: [] }, usage: { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 4000 } } },
+      { type: 'step/end', time: 1700, data: { turn: 1, step: 1 } },
+      { type: 'session/end-seed', time: 1850, data: { inherited: true } },
+      // fork 子会话自有事件
+      { type: 'step/start', time: 1900, data: { turn: 2, step: 1 } },
+      { type: 'assistant/message', time: 2100, data: { turn: 2, step: 1, message: { content: [] }, usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 5000 } } },
+      { type: 'step/end', time: 2200, data: { turn: 2, step: 1 } },
+      { type: 'turn/end', time: 2300, data: { turn: 2, reason: { kind: 'completed' } } },
+    ]
+    const tree = summarizeTree(leadRecords, [{ id: 'fork-1', records: forkChildRecords }])
+    expect(tree.totals).toMatchObject({
+      roles: 2,
+      steps: 2,
+      inTok: 1100,
+      outTok: 250,
+      cacheRead: 9000,
+      llmMs: 700,
+    })
   })
 })

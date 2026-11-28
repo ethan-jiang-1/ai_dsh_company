@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-- [运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）](2026-11-28-runtime-logging-and-diagnostic-probes.md) — `推敲中`（2026-11-28 已拍板 DSH 原生优先定案，毕业：做；命令级复用原生 `command/*`、会话级走 `appendPluginRecord('plugin:company/...')`、进程级用常驻 Cordis exporter `levels:{default:2}` 接内存环 + `company-host.log`、dev 用 `run/debug.overlay.yml` 复用原生 Trajectory/Inspector、离线扩 `pnpm diagnose --tree`，待指示开工）
+（2026-11-28 运行态原生可观测与多角色诊断卡「运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)。）
 
 （2026-11-28 旗舰 UX/UI 原型差距收口精修卡「梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-ux-prototype-gap-closure.md)。）
 
@@ -50,6 +50,8 @@
 v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajectory/New terminal 收回卡均已结归档。已结卡见[归档索引](../_archive/README.md)。新问题按 [backlog 入口](../README.md) 立卡，不从归档里自行开工。
 
 ## 近期归档
+
+- 运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）卡 2026-11-28 已结：零改 `vendor/dsh/` 下落地 Host 原生三层留痕（复用原生 `command/*`、`appendPluginRecord('plugin:company/...')` 接入 4 处控制面、唯一常驻 Cordis exporter `levels:{default:2}` 根治 `WARN` 丢失并双写 200 条内存环 + 256 KiB 脱敏轮转 `company-host.log`、掉锁停定时器 + `/company-diagnostics status` 实时输出）、dev-only `run/debug.overlay.yml` 与 `company.mjs --patch` 透传 + 三档排障文档、以及 `pnpm diagnose --tree` 同 bucket 多角色总账 + 4 类纯事后反模式体检 + 日志时间窗关联；三轮独立只读盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)；卡在[归档](../_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)。
 
 - 梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）卡 2026-11-28 已结：零改 `vendor/dsh/` 下完成 `sidebar.brand.mark` 统一徽标、6 高管 WCAG AA 头像色系、100% 通宽搜索框、窄栏垂直堆叠看板、无框通栏按需旁路在场行、等宽紧凑启动策略、投影实时台账与紧凑成品、主对话紧凑芯片/委派色标/琥珀双签/悬停徽章、HQ 培养工坊受控 6 角色只读巡检 + 默认折叠 `journal` + 双区 `PathLabel`、以及动议卷宗草稿安全回退与角色页头/培养闭环；经 16 页实盘真浏览器重拍目视核验与独立只读子代理两轮盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)；卡在[归档](../_archive/settled_issues/2026-11-28-ux-prototype-gap-closure.md)。
 

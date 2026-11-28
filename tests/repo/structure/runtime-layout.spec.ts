@@ -5,7 +5,7 @@ import { repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
 
 // 条目 A 布局守卫（RFC driver-surface-package，2026-10-06；2026-10-07 S1 起 run/）：run/ 只收 tracked 启动配置，
 // 运行残留家 = 顶层 runtime/。断言全部落在 tracked 文件上——fresh clone 与开发机同判。
-const LAUNCH_CONFIG = ['README.md', 'company.overlay.yml', 'entry-probe.patch.yml', 'env.sh']
+const LAUNCH_CONFIG = ['README.md', 'company.overlay.yml', 'debug.overlay.yml', 'entry-probe.patch.yml', 'env.sh']
 const RESIDUE_HOMES = ['harness-home', 'harness-home-b', 'pw-browsers', 'rehearsal-workspace']
 
 describe('launch config and runtime residue separation (item A)', () => {

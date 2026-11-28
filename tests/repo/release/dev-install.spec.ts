@@ -12,6 +12,7 @@ import {
   planDevStart,
   resolveDevMode,
   shouldReuseBuild,
+  splitLauncherPatchArgs,
 } from '../../../tools/lib/core/dev-install.mjs'
 
 const SHA = 'a'.repeat(64)
@@ -114,5 +115,19 @@ describe('dev 初始化工具与角色唯一事实家', () => {
   it('bundle:init 覆盖全部公司角色（含 2026-11-05 新增的 CMO）', () => {
     const launcher = readFileSync(join(ROOT, 'tools/dev/bundle-init.mjs'), 'utf8')
     for (const role of COMPANY_ROLE_IDS) expect(launcher, role).toContain(`'${role}'`)
+  })
+
+  it('B2 回归：company.mjs 把 --patch 转绝对路径并拼在 -- 之前（launcher 旗标不落入 web-app）', () => {
+    const split = splitLauncherPatchArgs(
+      ['--no-open', '--patch', 'run/debug.overlay.yml', '--patch=run/extra.yml', '--port', '4123'],
+      '/repo',
+    )
+    expect(split).toEqual({
+      launcherArgs: ['--patch', '/repo/run/debug.overlay.yml', '--patch', '/repo/run/extra.yml'],
+      passthrough: ['--no-open', '--port', '4123'],
+    })
+    const launcher = readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')
+    expect(launcher).toContain('splitLauncherPatchArgs')
+    expect(launcher).toMatch(/\.\.\.launcherArgs,\s*'--',\s*\.\.\.childArgs/)
   })
 })

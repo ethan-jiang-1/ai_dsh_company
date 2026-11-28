@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, join, relative } from 'node:path'
 import { registerSignoffTool } from './host/commands/signoff-tool.ts'
@@ -60,7 +61,9 @@ import { registerDelegationControl } from './host/delegation/delegation-control.
 import { registerWorkflowRuns } from './host/delegation/workflow-runs.ts'
 import { exportGovernance, type ExportLedgerSource } from './host/ledger/governance-export.ts'
 import { prepareCompanyRuntime } from './host/run-bundle/runtime-guard.ts'
+import { readCompanyLeaseStatus } from './host/run-bundle/lease.ts'
 import { validateHostConfig } from './host/run-bundle/config.ts'
+import { companyLogger, installCompanyHostLogger } from './host/logging/host-observability.ts'
 import { staleWorkspacePaths, staleWorkspacePathsFromRegistry, type WorkspaceRegistryLike } from './host/workspace/workspace-registry.ts'
 import { canonicalPath } from './host/run-bundle/paths.ts'
 
@@ -79,12 +82,18 @@ export type HostConfig = CultivationHostConfig & {
  */
 export async function apply(ctx: Context, config: HostConfig = {}): Promise<void> {
   validateHostConfig(config)
+  // 常驻 Cordis exporter（levels: { default: 2 }）：在 prepareCompanyRuntime 前挂载，确保启动告警与运行期 warn 全部进环与 company-host.log。
+  const hostLog = installCompanyHostLogger(ctx, resolveDshHome())
   // BUG-037/041 真修：根会话被团队版控制名 shadow 时，仍能列出/续驶自己的 subagent child。
   registerDelegationControl(ctx)
   // BUG-044 修复：后台 workflow run 的 durable 视图（job 注册表随进程死，run 记录不死）。
   registerWorkflowRuns(ctx)
 
   const runtime = prepareCompanyRuntime(ctx)
+  hostLog.setWorkspace(runtime.workspace)
+  companyLogger(ctx, 'workspace').info(
+    `company-pack: workspace=${runtime.workspace || '(unset)'} source=${runtime.source} dataBlocked=${String(runtime.dataBlocked)}`,
+  )
   const language = createCompanyLanguage(ctx)
   // preset 挂载健康面（dim10）：软件 registry 就绪后点名 broken，UI 吞错时仍可诊断。
   const presetHealth = createPresetHealth(ctx)
@@ -176,6 +185,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     presetHealth,
     workspace,
     dataBlocked,
+    hostLog,
+    leaseStatus: () => readCompanyLeaseStatus(runtime.dshHome),
     ...blockedFields,
     ...(blockedReasonEn === undefined ? {} : { blockedReasonEn }),
   })

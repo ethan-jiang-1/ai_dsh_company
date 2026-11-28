@@ -20,6 +20,7 @@ import { acquireCompanyLease } from './lease.ts'
 import { profilesWithCompanyPack } from './profiles.ts'
 import { canonicalPath } from './paths.ts'
 import { readSavedWorkspace, resolveWorkspace, writeSavedWorkspace, type WorkspaceSource } from '../workspace/workspace-resolution.ts'
+import { companyLogger } from '../logging/host-observability.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from './write-gate.ts'
 
 /** 一次 apply 的运行前提（后续注册与自举都从这里取事实）。 */
@@ -88,16 +89,29 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
   // 有 workspace 才需要 writer 锁：没有 workspace 时本模块不写任何公司数据（「零写」含 lease 文件）。
   // 2026-11-03 第六轮：此前 lease 在 workspace 解析之前取，无 workspace 也会在 home 根落锁文件，
   // 与 README/profile 的「无 workspace 时零写」相反。
-  const lease = acquireCompanyLease(dshHome)
+  const leaseLog = companyLogger(ctx, 'lease')
+  const writeGateLog = companyLogger(ctx, 'write-gate')
+  const lease = acquireCompanyLease(dshHome, new Date(), process.pid, (lostReason) => {
+    leaseLog.warn(`company-pack: lease lost (${lostReason})`)
+    writeGateLog.warn(`company-pack: write-gate blocked (${lostReason})`)
+  })
   if (!lease.acquired) {
     warn(ctx, `company-pack：${lease.reason}；公司数据已停写（DSH 会话仍可用），先关掉另一个 writer`)
     block(`writer lease 被占用：${lease.reason}`, `Writer lease is held: ${lease.reasonEn}`)
     blockCompanyWrites(lease.reason, lease.reasonEn)
+    writeGateLog.warn(`company-pack: write-gate blocked (${lease.reasonEn})`)
   } else {
     unblockCompanyWrites()
+    leaseLog.info(`company-pack: writer lease acquired (pid=${String(process.pid)}, path=${lease.path})`)
+    writeGateLog.info('company-pack: write-gate writable')
     if (lease.warning !== undefined) warn(ctx, `company-pack：${lease.warning}`)
     const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-    if (typeof effect === 'function') effect.call(ctx, () => () => lease.release())
+    if (typeof effect === 'function') {
+      effect.call(ctx, () => () => {
+        lease.release()
+        leaseLog.info(`company-pack: writer lease released (pid=${String(process.pid)})`)
+      })
+    }
   }
 
   // 文档承诺的「最近选择」tier（README / profile / data-model）：解析到就记住，下次从别的 cwd 启动也能回到它。

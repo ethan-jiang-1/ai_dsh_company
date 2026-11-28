@@ -16,6 +16,9 @@ import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import type { PresetHealth } from '../startup/preset-health.ts'
 import { appendRotatingLine } from '../logging/rotating-log.ts'
+import { HOST_LOG_REL, redactLogText, type CompanyHostLogger, type HostLogEntry } from '../logging/host-observability.ts'
+import type { CompanyLeaseStatus } from '../run-bundle/lease.ts'
+import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 
 /** 诊断日志落点（相对 DSH_HOME；宿主日志，不是公司数据）。 */
 export const CLIENT_ERRORS_REL = 'logs/company-client-errors.log'
@@ -35,11 +38,11 @@ export interface ClientDiagnosticsOptions {
   readonly dataBlocked?: boolean
   readonly blockedReason?: string
   readonly blockedReasonEn?: string
+  readonly hostLog?: Pick<CompanyHostLogger, 'recent' | 'count'>
+  readonly leaseStatus?: () => CompanyLeaseStatus
 }
 
-function redact(text: string): string {
-  return text.replace(/([?&]token=)[^\s&"'<>]+/g, '$1<redacted>')
-}
+const redact = redactLogText
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`
@@ -83,6 +86,40 @@ function readRecentErrorSummary(dshHome: string): { readonly count: number, read
   }
 }
 
+function readHostLogSummary(
+  dshHome: string,
+  hostLog?: Pick<CompanyHostLogger, 'recent' | 'count'>,
+): { readonly count: number, readonly recent: readonly HostLogEntry[] } {
+  if (hostLog !== undefined && hostLog.count() > 0) {
+    return { count: hostLog.count(), recent: hostLog.recent(3) }
+  }
+  const logPath = join(dshHome, HOST_LOG_REL)
+  if (!existsSync(logPath)) return { count: 0, recent: [] }
+  try {
+    const lines = readFileSync(logPath, 'utf8').split('\n').filter(line => line.trim() !== '')
+    const parsed: HostLogEntry[] = []
+    for (const line of lines.slice(-3)) {
+      const row = JSON.parse(line) as Partial<HostLogEntry>
+      if (typeof row.ts === 'string' && typeof row.level === 'string' && typeof row.name === 'string' && typeof row.message === 'string') {
+        parsed.push({ ts: row.ts, level: row.level, name: row.name, message: row.message })
+      }
+    }
+    return { count: lines.length, recent: parsed }
+  } catch {
+    // intentional-fallback: 宿主日志损坏时不阻断自检输出
+    return { count: 0, recent: [] }
+  }
+}
+
+function formatHostEventTime(iso: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/.exec(iso)
+  return match === null ? iso : `${match[1]} ${match[2]} UTC`
+}
+
+function formatHostEventLine(entry: HostLogEntry): string {
+  return `[${formatHostEventTime(entry.ts)}] ${entry.level.toUpperCase()} ${entry.name}: ${redact(entry.message).slice(0, 120)}`
+}
+
 /** 注册 `/company-diagnostics [status | client-error <encoded>]`（命令面随语言；BUG-367 / dim10）。 */
 export function registerClientDiagnostics(
   ctx: Context,
@@ -101,10 +138,30 @@ export function registerClientDiagnostics(
       : { ready: false, broken: [] as readonly string[] }
     const cache = readCacheSummary(dshHome)
     const errors = readRecentErrorSummary(dshHome)
+    const hostEvents = readHostLogSummary(dshHome, options.hostLog)
+    const lease = options.leaseStatus?.()
+    const leaseLine = lease === undefined
+      ? 'not checked'
+      : lease.state === 'held-self'
+        ? `held by this host (pid ${String(lease.pid ?? '?')})`
+        : lease.state === 'held-other'
+          ? `held by another writer (pid ${String(lease.pid ?? '?')})`
+          : 'unlocked'
+    const hostEventLines = hostEvents.count === 0
+      ? [`- host events: 0 entries (${HOST_LOG_REL})`]
+      : [
+        `- host events: ${String(hostEvents.count)} entry/entries (${HOST_LOG_REL})`,
+        ...hostEvents.recent.map(entry => `  - ${formatHostEventLine(entry)}`),
+      ]
+    const liveBlockReason = companyWriteBlockReason()
+    const liveBlockReasonEn = companyWriteBlockReasonEn()
+    const effectiveBlocked = options.dataBlocked === true || liveBlockReason !== null
+    const effectiveReason = liveBlockReason ?? options.blockedReason ?? '未知原因'
+    const effectiveReasonEn = liveBlockReasonEn ?? options.blockedReasonEn ?? options.blockedReason ?? 'unknown reason'
     const lang = options.language?.current() ?? 'zh'
     if (lang === 'en') {
-      const gateLine = options.dataBlocked === true
-        ? `blocked (${options.blockedReasonEn ?? options.blockedReason ?? 'unknown reason'})`
+      const gateLine = effectiveBlocked
+        ? `blocked (${effectiveReasonEn})`
         : 'writable'
       const presetLine = !health.ready
         ? 'not ready (no agentPresets service in current composition)'
@@ -119,13 +176,15 @@ export function registerClientDiagnostics(
         'Company runtime diagnostics:',
         `- workspace: ${ws ?? '(unset)'}`,
         `- data gate: ${gateLine}`,
+        `- writer lease: ${leaseLine}`,
         `- presets: ${presetLine}`,
         `- search cache: ${cacheLine}`,
         `- client errors: ${errorLine}`,
+        ...hostEventLines,
       ].join('\n')
     }
-    const gateZh = options.dataBlocked === true
-      ? `停写（${options.blockedReason ?? '未知原因'}）`
+    const gateZh = effectiveBlocked
+      ? `停写（${effectiveReason}）`
       : '正常可写'
     const presetZh = !health.ready
       ? '未就绪（当前组合无 agentPresets 服务）'
@@ -137,7 +196,8 @@ export function registerClientDiagnostics(
       ? `0 条（${CLIENT_ERRORS_REL}）`
       : `共 ${String(errors.count)} 条；最近 ${errors.latest ?? '-'}`
     return [
-      `公司运行态自检：\n- workspace：${ws ?? '(unset)'}\n- 数据闸门：${gateZh}\n- 预设挂载：${presetZh}\n- 派生索引：${cacheZh}\n- 客户端错误环：${errorZh}`,
+      `公司运行态自检：\n- workspace：${ws ?? '(unset)'}\n- 数据闸门：${gateZh}\n- writer lease: ${leaseLine}\n- 预设挂载：${presetZh}\n- 派生索引：${cacheZh}\n- 客户端错误环：${errorZh}`,
+      ...hostEventLines,
     ].join('\n')
   }
   const definition = () => ({

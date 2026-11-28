@@ -60,8 +60,9 @@
 | 症状 | 判断 | 动作 |
 |---|---|---|
 | **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `node checks/lanes/ui-scene.entry.mjs`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
-| **用户报「页面报错了」或查预设/数据闸门状态** | 浏览器错误进错误环并追加到 `$DSH_HOME/logs/company-client-errors.log`；预设挂载由 `presetHealth` 跟踪 | 会话内敲 `/company-diagnostics`（或 `/company-diagnostics status`）看 `workspace`、数据闸门、broken preset、检索缓存体积与最近错误；整链回归 = `node checks/lanes/client-error-chain.entry.mjs` |
-| **会话卡住 / 以为崩了** | 多在等人回答或审批，非进程死 | 跑 `pnpm diagnose --session <slug>/<id>`：`NONZERO` 列非零 bash；中断轮标明等回答/等审批/真崩溃；child 目录也可点名 |
+| **用户报「页面报错了」或查预设/数据闸门/租约/宿主事件** | 浏览器错误落 `$DSH_HOME/logs/company-client-errors.log`；宿主运行期 `company:*` 事件经唯一常驻 Cordis exporter（`levels:{default:2}`）落内存环与 `$DSH_HOME/logs/company-host.log` | 会话内敲 `/company-diagnostics`（看 workspace、数据闸门、写锁租约、broken preset、检索缓存、客户端错误环与最近宿主事件）；查实际装配行开原生 **Settings → Plugins → Plugin Inventory**；整链回归 = `node checks/lanes/client-error-chain.entry.mjs` |
+| **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认关闭 `ui-trajectory`；DSH 原生自带 Trajectory、Session Inspector 与 NodeJS Inspector | 开发态启动附 `--patch run/debug.overlay.yml`（或 Web Plugins 页勾选官方 **Developer Tools**）：切 **Trajectory** 看 TTFT/Decode/Tool 泳道，侧栏开 **Session Log** 过滤 `plugin:company` / `command/` / `tool/result`，按 `Ctrl/Cmd+Shift+.` 开内嵌 **NodeJS Inspector** |
+| **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答或审批，非进程死；多角色分布在 Lead + 同 bucket 子会话 | 单会话快查：`pnpm diagnose --session <slug>/<id>`；整场多角色总账、命令/闸门留痕与反模式体检：`pnpm diagnose --tree --session <slug>/<id>`；整棵会话树明文打包带走：Lead 会话敲原生 `/export` |
 | **重启时仍有 subagent 在跑** | 宿主退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等 child 终态或 cancel；重启后父会话用 `list_subagents` 查，要结果则 `send_to_subagent` 冷恢复 |
 | **改了手册/CHARTER，进行中会话看不到** | 指令注入是触达驱动（无 watcher） | 让成员碰一次工作区文件（read/edit）或重开会话 |
 | **启动报错随终端消失** | `pnpm company` 自动 tee 到 `runtime/web-logs/company-<ts>.log`（已脱敏） | 查看 `company(dev): 启动日志 → …`；vendor 直起时手动 `2>&1 \| tee`（原文含 token，绝不提交） |

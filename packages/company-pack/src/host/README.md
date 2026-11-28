@@ -15,7 +15,7 @@
 | `prompt/` | 公司手册注入（T0）、workflow / delegation 能力域合同注入、公司工作语言 policy | handbook, contracts, delegation-contracts, language-policy |
 | `startup/` | 启动策略（`startup.json` 人改 + `startup-options.json` host 派生）、每轮可见的 prompt section、变更 watcher | startup-store, startup-prompt, startup-watch, startup-workspace |
 | `language/` | Host 工作语言桥（`settings.describe()` 的 `locale.preference` → zh/en；默认 zh、live update） | company-language |
-| `logging/` | 有界追加日志（client-errors / upgrade log 共用） | rotating-log |
+| `logging/` | 有界追加日志（client-errors / host / upgrade log 共用）与 Host 原生留痕层（`appendPluginRecord` + 常驻 Cordis exporter `levels:{default:2}`） | rotating-log, host-observability |
 | `fs/` | 可写目录里「可读普通文件」的判据（存在 + 普通文件 + 非 symlink + realpath 在 root 内） | safe-file |
 
 **入口**：`src/index.ts` 组合以上组，公开面只导出 loader 需要的 `apply` / `inject`。

@@ -18,6 +18,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
+import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { TEAM_SURFACE_TOOLS } from './seat.ts'
@@ -29,6 +30,7 @@ interface GuardTools {
 
 interface AgentLike {
   readonly ctx: Context
+  readonly session?: unknown
 }
 
 /** 模型可见的拒绝理由：点名工具/座位、给出替代路径、叫停重试；非 support 或非 team 工具返回 undefined。 */
@@ -49,6 +51,18 @@ export function registerTeamSeatGuard(ctx: Context): void {
     if (!isSupportPreset(preset)) return
     const tools = scope.get('tools') as GuardTools | undefined
     if (tools?.guard === undefined) return
-    scope.effect(() => tools.guard(exec => supportTeamDenial(preset, exec.name)))
+    const seatLog = companyLogger(ctx, 'seat-guard')
+    scope.effect(() => tools.guard((exec) => {
+      const denial = supportTeamDenial(preset, exec.name)
+      if (denial !== undefined && preset !== undefined) {
+        recordCompanySessionTrace(agent.session, 'plugin:company/seat-guard', {
+          tool: exec.name,
+          preset,
+          reason: 'support-seat-no-team',
+        }, seatLog)
+        seatLog.warn(`company-pack: seat-guard denied tool="${exec.name}" for support preset="${preset}"`)
+      }
+      return denial
+    }))
   })
 }

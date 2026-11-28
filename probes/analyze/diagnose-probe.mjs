@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // 状态：常驻
-// 何时跑：一场会话/动议跑完后要回答「刚才哪里不对」时；或用户报症状、你要先读日志再猜原因时。
-// 作用：从 dev home 的会话日志里折出失败摘要——非 completed 的 turn、tool/result 错误、bash 非零退出、
-//   被拒/非 allow 或未 decided 的审批、待答问询、team failed、present 调用、最后 assistant 正文；中断轮（有 start 无 end）
-//   会按最后工具区分「等人回答/等审批/真崩溃」；tool 调用统计；只读、无模型、无浏览器。
-//   `--strict` = 有失败或非零 bash 即 exit 1（默认 0）；child 目录（无 `session-` 前缀）也可 `--session`。
-// 用法：source run/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--json] [--home <路径>] [--strict]
+// 何时跑：一场会话/动议跑完后要回答「刚才哪里不对」或做整场多角色复盘时；或用户报症状、你要先读日志再猜原因时。
+// 作用：从 dev home 的会话日志里折出诊断摘要——默认单会话（非 completed 的 turn、tool/result 错误、bash 非零退出、
+//   被拒/非 allow 或未 decided 的审批、待答问询、team failed、present 调用、最后 assistant 正文、中断轮归因）；
+//   `--tree` 展开同 workspace bucket 下的整棵 Lead→teammate/subagent 树，输出分角色与整场 token/缓存/耗时总账、
+//   原生 `command/*` 与 `plugin:company/*` 留痕、4 类已知反模式体检，以及同时间窗 `company-host.log` / `company-client-errors.log` 关联。
+//   只读、无模型、无浏览器；`--strict` = 有失败或非零 bash 即 exit 1（默认 0）；child 目录也可 `--session`。
+// 用法：source run/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
 //   不给 --session = 选最近更新的会话；日志优先走 pickSessionLog（zstd 多帧用 CLI 解）。
 // 前置：dev home 有 sessions/；离开 dev home 时 fail-closed（requireDevHome）。
 // `--home <路径>`（2026-10-23）：显式读一个**非 dev home**（如日用 `~/.dsh`——Web GUI 会话就住那儿）的会话日志。
@@ -15,13 +16,14 @@ import { join, resolve } from 'node:path'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
-import { redactTokenUrls, summarizeSessionEvents } from '../../tools/lib/session/session-diagnose.mjs'
+import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
 
 const args = process.argv.slice(2)
-const USAGE = `用法：source run/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--json] [--home <路径>] [--strict]
+const USAGE = `用法：source run/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
 
   （无参数）        最近更新的会话
   --session <s>    指定会话（slug 路径；child 目录也可，无 session- 前缀）
+  --tree           展开同 workspace bucket 下的整棵多角色树（成本总账 + 留痕 + 反模式 + 日志关联）
   --json           机器可读摘要
   --home <dir>     显式读另一个 home（如日用 ~/.dsh）；默认 fail-closed 只认 dev home
   --strict         有失败或非零 bash 即 exit 1（默认 0，只读摘要）
@@ -32,7 +34,7 @@ if (args.includes('--help') || args.includes('-h')) {
 }
 // 未知参数 fail-loud：旧行为是静默忽略（`--help` 会打印一份真实会话摘要并 exit 0，问用法的人拿到错误答案）。
 const VALUE_FLAGS = new Set(['--session', '--home'])
-const BOOL_FLAGS = new Set(['--json', '--strict'])
+const BOOL_FLAGS = new Set(['--json', '--strict', '--tree'])
 const unknownArgs = []
 for (let i = 0; i < args.length; i++) {
   const token = args[i]
@@ -49,6 +51,7 @@ const arg = (name) => {
   return index === -1 ? undefined : args[index + 1]
 }
 const JSON_OUT = args.includes('--json')
+const TREE_MODE = args.includes('--tree')
 // --strict：把「摘要里有失败」变成非零退出（默认 0 保持只读摘要的兼容语义）。
 const STRICT = args.includes('--strict')
 
@@ -81,6 +84,36 @@ function sessionStamp(dir) {
   const picked = pickSessionLog(dir)
   if (picked === undefined) return 0
   try { return statSync(join(dir, picked.name)).mtimeMs } catch { return 0 }
+}
+
+/** 读取一个会话目录的完整事件列表。 */
+function readSessionDir(dir) {
+  const picked = pickSessionLog(dir)
+  if (picked === undefined) return null
+  const logPath = join(dir, picked.name)
+  const text = picked.zstd ? zstdText(logPath) : readFileSync(logPath, 'utf8')
+  const records = []
+  let badLines = 0
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    try { records.push(JSON.parse(line)) } catch { badLines++ }
+  }
+  return { logPath, records, badLines }
+}
+
+/** 读取旋转 JSONL 日志（含 `.1` 备份，忽略损坏行）。 */
+function readJsonlLog(filePath) {
+  const rows = []
+  for (const path of [`${filePath}.1`, filePath]) {
+    if (!existsSync(path)) continue
+    try {
+      for (const line of readFileSync(path, 'utf8').split('\n')) {
+        if (line.trim() === '') continue
+        try { rows.push(JSON.parse(line)) } catch { /* skip corrupt line */ }
+      }
+    } catch { /* skip unreadable log */ }
+  }
+  return rows
 }
 
 /** 找最近的会话目录。 */
@@ -117,6 +150,52 @@ function selectedSession(selection) {
   return candidates[0]
 }
 
+/**
+ * 按 `team/member` 与 `subagent/catalog` 边递归寻址同 workspace bucket 下的后代子树（严禁扫全 `$DSH_HOME`）：
+ * 仅解压已登记的后代会话目录，跳过同 bucket 内的无关历史会话。
+ */
+function collectBucketDescendants(slugDir, leadId, leadSummary) {
+  const dirBySessionId = new Map()
+  for (const entry of readdirSync(slugDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const raw = entry.name
+    dirBySessionId.set(raw, join(slugDir, raw))
+    if (raw.startsWith('session-')) dirBySessionId.set(raw.slice('session-'.length), join(slugDir, raw))
+  }
+  const seen = new Set([leadId])
+  const queue = [...leadSummary.children.map(c => c.id).filter(Boolean)]
+  const collected = []
+  while (queue.length > 0) {
+    const childId = queue.shift()
+    if (!childId || seen.has(childId)) continue
+    seen.add(childId)
+    const dir = dirBySessionId.get(childId)
+      ?? dirBySessionId.get(`session-${childId}`)
+      ?? dirBySessionId.get(childId.replace(/^session-/, ''))
+    if (dir === undefined) continue
+    const loaded = readSessionDir(dir)
+    if (loaded === null) continue
+    const childSummary = summarizeSessionEvents(loaded.records, { recent: 0, ownOnly: true })
+    collected.push({ id: childSummary.session.id || childId, records: loaded.records, log: loaded.logPath, badLines: loaded.badLines })
+    for (const grand of childSummary.children) {
+      if (grand.id && !seen.has(grand.id)) queue.push(grand.id)
+    }
+  }
+  return collected
+}
+
+function formatTok(n) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
+  return String(n)
+}
+
+function formatMs(ms) {
+  if (ms >= 60_000) return `${(ms / 60_000).toFixed(1)}m`
+  if (ms >= 1_000) return `${(ms / 1_000).toFixed(1)}s`
+  return `${String(ms)}ms`
+}
+
 let target
 try {
   target = arg('session') === undefined ? newestSession() : selectedSession(arg('session'))
@@ -129,22 +208,83 @@ if (target === null) {
   process.exit(2)
 }
 
-const picked = pickSessionLog(target.dir)
-if (picked === undefined) {
+const loaded = readSessionDir(target.dir)
+if (loaded === null) {
   console.error(`diagnose: 会话目录没有 canonical 日志：${target.dir}`)
   process.exit(2)
 }
-const logPath = join(target.dir, picked.name)
-const text = picked.zstd ? zstdText(logPath) : readFileSync(logPath, 'utf8')
-const records = []
-let badLines = 0
-for (const line of text.split('\n')) {
-  if (line.trim() === '') continue
-  try { records.push(JSON.parse(line)) } catch { badLines++ }
-}
+const { logPath, records, badLines } = loaded
 const summary = summarizeSessionEvents(records, { recent: 1 })
 summary.log = logPath
 summary.badLines = badLines
+
+if (TREE_MODE) {
+  const slugDir = join(sessionsRoot, target.slug)
+  const leadId = summary.session.id || target.id
+  const descendants = collectBucketDescendants(slugDir, leadId, summary)
+  const hostLogs = readJsonlLog(join(home, 'logs', 'company-host.log'))
+  const clientErrors = readJsonlLog(join(home, 'logs', 'company-client-errors.log'))
+  const tree = summarizeSessionTree(records, descendants, { hostLogs, clientErrors })
+  tree.slug = target.slug
+  tree.log = logPath
+
+  const hasStrictFailure = badLines > 0 || tree.nodes.some(node =>
+    node.toolErrors > 0
+    || node.bashNonZero > 0
+    || node.nonCompletedTurns.length > 0
+    || node.teamFailures.length > 0
+    || node.interruptedHints.length > 0
+    || (node.approvals?.length ?? 0) > 0
+    || node.pendingApprovals.length > 0
+    || node.pendingQuestions.length > 0
+    || node.badLines > 0,
+  )
+
+  if (JSON_OUT) {
+    console.log(JSON.stringify(tree, null, 2))
+    process.exit(STRICT && hasStrictFailure ? 1 : 0)
+  }
+
+  const t = tree.totals
+  console.log(`TREE ${target.slug}/${target.id}  ROLES=${String(t.roles)}  WALL=${formatMs(t.wallClockMs)}`)
+  console.log(`TOTALS turns=${String(t.turns)} steps=${String(t.steps)} tools=${String(t.toolCalls)} err=${String(t.toolErrors)} nonzero=${String(t.bashNonZero)} in=${formatTok(t.inTok)} out=${formatTok(t.outTok)} cacheRead=${formatTok(t.cacheRead)} cacheHit=${(t.cacheHitRate * 100).toFixed(1)}% maxCtx=${formatTok(t.maxContext)}`)
+  console.log('ROLES')
+  for (const node of tree.nodes) {
+    const indent = '  '.repeat(node.depth)
+    console.log(
+      `  ${indent}- ${node.role} (${node.id.slice(0, 12)}) depth=${String(node.depth)} turns=${String(node.turns)} steps=${String(node.steps)} wall=${formatMs(node.wallClockMs)} tools=${String(node.toolCalls)} err=${String(node.toolErrors)} nz=${String(node.bashNonZero)} in=${formatTok(node.inTok)} out=${formatTok(node.outTok)} cache=${(node.cacheHitRate * 100).toFixed(1)}%`,
+    )
+  }
+  if (tree.commands.length > 0) {
+    console.log(`COMMANDS ${String(tree.commands.length)}`)
+    for (const cmd of tree.commands.slice(0, 15)) {
+      console.log(`  - [${cmd.role}] /${cmd.name} ${cmd.args} → ${cmd.outcome}${cmd.durationMs === null ? '' : ` (${formatMs(cmd.durationMs)})`}`)
+    }
+  }
+  if (tree.pluginRecords.length > 0) {
+    console.log(`HOST TRACES ${String(tree.pluginRecords.length)}`)
+    for (const rec of tree.pluginRecords.slice(0, 15)) {
+      console.log(`  - [${rec.role}] ${rec.type} ${JSON.stringify(rec.data)}`)
+    }
+  }
+  if (tree.smells.length === 0) {
+    console.log('SMELLS none')
+  } else {
+    console.log(`SMELLS ${String(tree.smells.length)}`)
+    for (const smell of tree.smells.slice(0, 15)) {
+      console.log(`  - [${smell.role}] ${smell.kind}: ${JSON.stringify(smell)}`)
+    }
+  }
+  console.log(`CORRELATED LOGS host=${String(tree.correlatedLogs.host.length)} clientErrors=${String(tree.correlatedLogs.clientErrors.length)}`)
+  for (const entry of tree.correlatedLogs.host.slice(-10)) {
+    console.log(`  - [host] ${entry.ts} ${entry.level.toUpperCase()} ${entry.name}: ${entry.message}`)
+  }
+  for (const err of tree.correlatedLogs.clientErrors.slice(-5)) {
+    console.log(`  - [client] ${err.at} ${err.kind}: ${err.message}`)
+  }
+  if (STRICT && hasStrictFailure) process.exitCode = 1
+  process.exit(process.exitCode ?? 0)
+}
 
 const failures = []
 for (const hint of summary.interruptedHints) {
@@ -173,7 +313,7 @@ if (s.parentSession !== '' || Number(s.delegationDepth ?? 0) > 0) {
   console.log(`PARENT ${s.parentSession === '' ? '?' : s.parentSession}  DEPTH ${String(s.delegationDepth ?? 0)}`)
 }
 console.log(`LOG ${logPath}${badLines > 0 ? `（${String(badLines)} 行坏 JSON 已跳过）` : ''}`)
-console.log(`EVENTS total=${String(summary.total)} turns=${String(summary.turns)} interrupted=${String(summary.interruptedTurns.length)} nonCompleted=${String(summary.nonCompletedTurns.length)} toolCalls=${String(summary.toolCalls.total)} toolErrors=${String(summary.toolErrors.length)} nonzero=${String(summary.toolNonZeroExits.length)} approvals=${String(summary.approvals.length)} pendingApprovals=${String(summary.pendingApprovals.length)} pendingQuestions=${String(summary.pendingQuestions.length)} presentCalls=${String(summary.presentCalls.length)}`)
+console.log(`EVENTS total=${String(summary.total)} turns=${String(summary.turns)} steps=${String(summary.stats.steps)} interrupted=${String(summary.interruptedTurns.length)} nonCompleted=${String(summary.nonCompletedTurns.length)} toolCalls=${String(summary.toolCalls.total)} toolErrors=${String(summary.toolErrors.length)} nonzero=${String(summary.toolNonZeroExits.length)} approvals=${String(summary.approvals.length)} pendingApprovals=${String(summary.pendingApprovals.length)} pendingQuestions=${String(summary.pendingQuestions.length)} presentCalls=${String(summary.presentCalls.length)}`)
 if (Array.isArray(summary.children) && summary.children.length > 0) {
   console.log(`CHILDREN ${String(summary.children.length)}`)
   for (const child of summary.children) {
@@ -185,6 +325,24 @@ if (Array.isArray(summary.children) && summary.children.length > 0) {
 if (summary.toolCalls.total > 0) {
   const top = Object.entries(summary.toolCalls.byName).sort((left, right) => right[1] - left[1]).slice(0, 6)
   console.log(`TOOLS ${top.map(([name, count]) => `${name}×${String(count)}`).join(' ')}`)
+}
+if (summary.commands.length > 0) {
+  console.log(`COMMANDS ${String(summary.commands.length)}`)
+  for (const cmd of summary.commands.slice(0, 6)) {
+    console.log(`  - /${cmd.name} ${cmd.args} → ${cmd.outcome}${cmd.durationMs === null ? '' : ` (${formatMs(cmd.durationMs)})`}`)
+  }
+}
+if (summary.pluginRecords.length > 0) {
+  console.log(`HOST TRACES ${String(summary.pluginRecords.length)}`)
+  for (const rec of summary.pluginRecords.slice(0, 6)) {
+    console.log(`  - ${rec.type} ${JSON.stringify(rec.data)}`)
+  }
+}
+if (summary.smells.length > 0) {
+  console.log(`SMELLS ${String(summary.smells.length)}`)
+  for (const smell of summary.smells.slice(0, 6)) {
+    console.log(`  - ${smell.kind}: ${JSON.stringify(smell)}`)
+  }
 }
 if (summary.toolNonZeroExits.length > 0) {
   console.log(`NONZERO ${String(summary.toolNonZeroExits.length)}（bash 非零退出；不都是故障，逐条看）`)

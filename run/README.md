@@ -37,4 +37,5 @@ dev 入口 = `pnpm company --no-open`（repo wrapper；默认 pack + `plugin add
 |---|---|
 | `env.sh` | 进入开发环境的唯一入口：双 home 兜底（`DSH_HOME` → `runtime/harness-home/`）、`DSH_COMPANY_HOME` → dev workspace、裸 `dsh` 拦截、pre-push 门禁接线 |
 | `company.overlay.yml` | headless 动议实验 overlay（向无 web-app 行的组合补公司行） |
+| `debug.overlay.yml` | 开发态排障 overlay（`--patch run/debug.overlay.yml` 一键恢复原生 `ui-trajectory` 并挂载官方 `inspector-profile`；不进产品 bundle） |
 | `entry-probe.patch.yml` | entry-probe 用的 overlay |

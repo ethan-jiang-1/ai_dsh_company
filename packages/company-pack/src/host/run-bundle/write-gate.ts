@@ -41,6 +41,11 @@ export function companyWriteBlockReason(): string | null {
   return blockedReason
 }
 
+/** 当前被 block 的英文原因；null = 可写或未提供英文原话。 */
+export function companyWriteBlockReasonEn(): string | null {
+  return blockedReasonEn
+}
+
 /** 写前守卫；被 block 时抛 `CompanyWriteBlockedError`（lang='en' 时 error.message 直接给英文）。 */
 export function assertCompanyWritesAllowed(lang: 'zh' | 'en' = 'zh'): void {
   if (blockedReason === null) return

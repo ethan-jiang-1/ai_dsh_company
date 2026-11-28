@@ -61,5 +61,5 @@
 ## 未覆盖轴
 
 - [covered] 311 个 spec 文件（3001 用例）、248 文件覆盖率棘轮、`typecheck`/`oxlint`/`company-static-audit`/`jscpd` 与 6 条无密钥检查/真浏览器 E2E 车道均实际通过 → 去向：[BUG-COVERAGE.generated.md](../../tests/BUG-COVERAGE.generated.md) / [coverage-baseline.mjs](../../checks/lib/coverage-baseline.mjs) / [ui-scene.entry.mjs](../../checks/lanes/ui-scene.entry.mjs)
-- [environment-gap] 真实 `DEEPSEEK_API_KEY` 多角色立项回放与现场运行时探针观察尚未在本轮修复后重跑 → 去向：[2026-11-28-runtime-logging-and-diagnostic-probes.md](../../_backlog/issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)
+- [environment-gap] 真实 `DEEPSEEK_API_KEY` 多角色立项回放与现场运行时探针观察尚未在本轮修复后重跑 → 去向：[2026-11-28-runtime-logging-and-diagnostic-probes.md](../../_backlog/_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md) / [2026-11-28-native-runtime-observability-and-diagnostics.md](2026-11-28-native-runtime-observability-and-diagnostics.md)
 - [policy] 历史 v3 数据盘残留修补与全仓旧动议回补属既有存量治理范畴，不在本轮 Bugfix 代码 diff 中改写 → 去向：[audit-scripts.test.mjs](../../tests/checks/audit-scripts.test.mjs)

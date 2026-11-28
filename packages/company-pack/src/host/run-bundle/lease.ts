@@ -102,14 +102,53 @@ function makeRelease(path: string): () => void {
   }
 }
 
+/** 只读租约状态快照（供 `/company-diagnostics status` 展示，零写入）。 */
+export interface CompanyLeaseStatus {
+  readonly state: 'held-self' | 'held-other' | 'unlocked'
+  readonly path: string
+  readonly pid?: number
+  readonly startedAt?: string
+}
+
+/** 只读检查当前 home 的 writer lease 状态（同时校验盘上 token，避免掉锁未到心跳前谎报 held-self）。 */
+export function readCompanyLeaseStatus(dshHome: string): CompanyLeaseStatus {
+  const path = leasePath(dshHome)
+  const local = held.get(path)
+  let onDisk: LeaseHolder | null = null
+  try {
+    onDisk = parseHolder(readFileSync(path, 'utf8'))
+  } catch {
+    // intentional-fallback: 锁文件不存在或不可读按无盘上锁处理
+  }
+  if (local !== undefined) {
+    if (onDisk?.token === local.holder.token) {
+      return { state: 'held-self', path, pid: local.holder.pid, startedAt: local.holder.startedAt }
+    }
+    if (onDisk !== null) {
+      return { state: 'held-other', path, pid: onDisk.pid, startedAt: onDisk.startedAt }
+    }
+    return { state: 'unlocked', path }
+  }
+  if (onDisk !== null) {
+    return { state: 'held-other', path, pid: onDisk.pid, startedAt: onDisk.startedAt }
+  }
+  return { state: 'unlocked', path }
+}
+
 /**
  * 获取/共享同 home 的 writer lease。
  * @param dshHome - DSH home。
  * @param now - 时钟（测试注入）。
  * @param pid - 当前进程号（测试注入）。
+ * @param onLost - 心跳检测到锁被外部接管时的只读通知回调。
  * @returns 已获取（含 release），或点名 holder 的拒绝。
  */
-export function acquireCompanyLease(dshHome: string, now: Date = new Date(), pid: number = process.pid): LeaseResult {
+export function acquireCompanyLease(
+  dshHome: string,
+  now: Date = new Date(),
+  pid: number = process.pid,
+  onLost?: (reason: string) => void,
+): LeaseResult {
   const path = leasePath(dshHome)
   const existing = held.get(path)
   if (existing !== undefined) {
@@ -133,7 +172,13 @@ export function acquireCompanyLease(dshHome: string, now: Date = new Date(), pid
       writeFileSync(path, text, { flag: 'wx' })
       unblockCompanyWrites()
       const timer = setInterval(() => {
-        if (!touchLease(path, holder.token)) blockCompanyWrites('writer lease 已被接管（盘上 token 已变化），本 host 停止写公司数据', 'Writer lease was taken over (on-disk token changed); this host paused company data writes.')
+        if (!touchLease(path, holder.token)) {
+          clearInterval(timer)
+          if (held.get(path)?.holder.token === holder.token) held.delete(path)
+          const reason = 'writer lease 已被接管（盘上 token 已变化），本 host 停止写公司数据'
+          blockCompanyWrites(reason, 'Writer lease was taken over (on-disk token changed); this host paused company data writes.')
+          onLost?.(reason)
+        }
       }, LEASE_HEARTBEAT_MS)
       ;(timer as unknown as { unref?: () => void }).unref?.()
       held.set(path, { holder, refs: 1, timer })

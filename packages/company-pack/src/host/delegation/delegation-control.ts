@@ -27,6 +27,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { delegationSeatOf } from './seat.ts'
+import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 
 /** 父会话 durable catalog 里的 `subagent/catalog` 事件（只取本模块用到的字段）。 */
 interface CatalogEvent {
@@ -386,10 +387,18 @@ export function registerDelegationControl(ctx: Context): void {
               row.lastTurnEnd = 'unavailable'
               row.lastTurnEndDetail = readErrorDetail(lastError)
               row.identityDetail = readErrorDetail(lastError)
-              ;(ctx as unknown as { logger?: { warn(message: string): void } }).logger?.warn(
+              const delegLog = companyLogger(ctx, 'delegation')
+              delegLog.warn(
                 `list_subagents: cannot read durable log for ${row.id}: ${String(lastError)}`,
               )
             }))
+            const degradedCount = rows.filter(row => row.lastTurnEnd === 'unavailable').length
+            recordCompanySessionTrace(agent.session, 'plugin:company/delegation-control', {
+              action: 'list_subagents',
+              outcome: degradedCount > 0 ? 'degraded' : 'ok',
+              count: rows.length,
+              ...(degradedCount > 0 ? { degradedCount } : {}),
+            }, companyLogger(ctx, 'delegation'))
             return { subagents: rows }
           },
         }))
@@ -427,17 +436,35 @@ export function registerDelegationControl(ctx: Context): void {
             }],
           },
           async execute(args, exec) {
-            const agent = exec.agent
+            const agent = exec.agent as AgentLike | undefined
             if (agent === undefined) throw new Error('send_to_subagent requires a calling agent')
             const subagents = ctx.get('subagents') as SubagentsLike | undefined
             if (subagents === undefined) throw new Error('send_to_subagent requires the subagents service')
-            const messageId = await subagents.sendMessage(
-              agent,
-              args.subagent_id,
-              [{ type: 'text', text: args.message }],
-              { signal: exec.signal },
-            )
-            return { messageId: String(messageId) }
+            const delegLog = companyLogger(ctx, 'delegation')
+            try {
+              const messageId = await subagents.sendMessage(
+                agent,
+                args.subagent_id,
+                [{ type: 'text', text: args.message }],
+                { signal: exec.signal },
+              )
+              recordCompanySessionTrace(agent.session, 'plugin:company/delegation-control', {
+                action: 'send_to_subagent',
+                outcome: 'ok',
+                childId: args.subagent_id,
+              }, delegLog)
+              return { messageId: String(messageId) }
+            } catch (error) {
+              const detail = error instanceof Error ? error.message : String(error)
+              recordCompanySessionTrace(agent.session, 'plugin:company/delegation-control', {
+                action: 'send_to_subagent',
+                outcome: 'error',
+                childId: args.subagent_id,
+                detail: detail.slice(0, 200),
+              }, delegLog)
+              delegLog.warn(`send_to_subagent: failed for ${args.subagent_id}: ${detail}`)
+              throw error
+            }
           },
         }))
 

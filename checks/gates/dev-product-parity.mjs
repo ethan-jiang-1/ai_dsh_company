@@ -24,6 +24,9 @@ import { join } from 'node:path'
 //   ⑤ 2026-11-05 启动次序守卫（真树植入，`pnpm verify` 原话）：把 `spawn(process.execPath, [cli, '--profile',
 //      'company', '--', ...])` 改成直接 `[cli, 'web', ...]`（旁路 profile）→
 //      `dev 启动器没有经 DSH CLI 启动（缺 spawn [cli, --profile, company, --]）`；还原即绿。
+//   ⑥ 2026-11-28 放行 `--patch` 透传 `...launcherArgs,`（真树植入）：把 `[cli, '--profile', 'company',
+//      ...launcherArgs, '--', ...childArgs]` 改为 `[cli, 'web', ...childArgs]` →
+//      `dev 启动器没有经 DSH CLI 启动（缺 spawn [cli, --profile, company, (--patch...) --]）`；还原即绿。
 export function run({ root, ok, fail }) {
   const problems = []
 
@@ -36,8 +39,8 @@ export function run({ root, ok, fail }) {
     if (!/resolveDevMode\(args\)/.test(launcher)) problems.push('dev 启动器没有从 resolveDevMode 取安装模式')
     if (!/npm'\s*,\s*\['pack'/.test(launcher)) problems.push('dev 启动器缺 npm pack（用户侧同形安装的第一步）')
     if (!/'plugin', '--profile', 'company', 'add'/.test(launcher)) problems.push('dev 启动器缺 plugin add（roster 由 DSH 写，不手改 profile）')
-    if (!/spawn\(process\.execPath, \[cli, '--profile', 'company', '--'/.test(launcher)) {
-      problems.push('dev 启动器没有经 DSH CLI 启动（缺 spawn [cli, --profile, company, --]）——启动次序必须走 DSH 原生，不得旁路起服务')
+    if (!/spawn\(process\.execPath, \[cli, '--profile', 'company',(?: \.\.\.launcherArgs,)? '--'/.test(launcher)) {
+      problems.push('dev 启动器没有经 DSH CLI 启动（缺 spawn [cli, --profile, company, (--patch...) --]）——启动次序必须走 DSH 原生，不得旁路起服务')
     }
     if (!/planDevStart\(/.test(launcher)) problems.push('dev 启动器没有再走 planDevStart——安装判定被旁路')
     const planner = join(root, 'tools/lib/core/dev-install.mjs')

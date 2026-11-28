@@ -6,9 +6,41 @@
  * 合同 = [dev-product-parity](../../docs/guides/dev-product-parity.md)。
  */
 
+import { resolve } from 'node:path'
+
 /** 安装模式：默认 tarball（产品同形）；`--link` 显式切快速通道。 */
 export function resolveDevMode(argv = []) {
   return argv.includes('--link') ? 'link' : 'tarball'
+}
+
+/**
+ * 拆分 `pnpm company` 透传参数中的 DSH launcher `--patch <path>` / `--patch=<path>` 选项：
+ * DSH CLI 仅在 `--` 之前解析 launcher overlay（`vendor/dsh/apps/cli/src/args.ts`），
+ * 且子进程 `cwd` 是 `company-workspace/` 而非调用者目录，因此必须在调用者 `cwd` 下先转绝对路径，
+ * 并放到 `--` 之前；其余参数继续透传到 `--` 之后给 web-app。
+ */
+export function splitLauncherPatchArgs(argv = [], cwd = process.cwd()) {
+  const launcherArgs = []
+  const passthrough = []
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i]
+    if (token === '--patch') {
+      const next = argv[i + 1]
+      if (next !== undefined && next !== '') {
+        launcherArgs.push('--patch', resolve(cwd, next))
+        i += 1
+        continue
+      }
+    } else if (token.startsWith('--patch=')) {
+      const raw = token.slice('--patch='.length)
+      if (raw !== '') {
+        launcherArgs.push('--patch', resolve(cwd, raw))
+        continue
+      }
+    }
+    passthrough.push(token)
+  }
+  return { launcherArgs, passthrough }
 }
 
 /**
