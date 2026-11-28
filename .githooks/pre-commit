@@ -1,0 +1,32 @@
+#!/bin/sh
+# pre-commit：绝对铁律硬拦截——严禁改动 vendor/dsh/ 一字节（提交前即时阻断）。
+# 为什么：vendor/dsh 是钉 SHA 只读上游子模块；仅靠 pre-push / verify 拦截太晚，
+#   把闸门前移到 pre-commit，让任何 agent/人连本地提交都无法把 vendor/dsh 改动带入历史。
+# 允许面：只读 + vendor 内被 .gitignore 覆盖的构建产物（lib/、dist/、node_modules/）。
+# 唯一合法升 pin 逃生阀：仅限官方 `tools/repo/sync-dsh.mjs` 升 pin 流程显式传 `DSH_ALLOW_VENDOR_PIN_BUMP=1`。
+set -eu
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+# 1. 拦暂存区触碰 vendor/dsh 子模块指针或路径（升 pin 须显式 DSH_ALLOW_VENDOR_PIN_BUMP=1）
+staged_vendor="$(git diff --cached --name-only -- vendor/dsh 2>/dev/null || true)"
+if [ -n "$staged_vendor" ] && [ "${DSH_ALLOW_VENDOR_PIN_BUMP:-0}" != "1" ]; then
+  echo "BLOCK pre-commit: 禁止提交 vendor/dsh 改动（绝对铁律：vendor/dsh 只读零改动）。" >&2
+  echo "  暂存命中：$staged_vendor" >&2
+  echo "  正路：本包扩展 / 登记上游反哺；仅官方 sync-dsh.mjs 升 pin 时可传 DSH_ALLOW_VENDOR_PIN_BUMP=1。" >&2
+  exit 1
+fi
+
+# 2. 拦 vendor/dsh 工作树任何受版本控制修改或未忽略脏文件
+if [ -e "$repo_root/vendor/dsh/.git" ]; then
+  dirty_vendor="$(git -C "$repo_root/vendor/dsh" status --porcelain 2>/dev/null || true)"
+  if [ -n "$dirty_vendor" ]; then
+    echo "BLOCK pre-commit: vendor/dsh 工作树不干净（绝对铁律：严禁改动 vendor/dsh 一字节）。" >&2
+    printf '%s\n' "$dirty_vendor" | head -n 5 >&2
+    echo "  先清理还原 vendor/dsh 工作树，再重新提交。" >&2
+    exit 1
+  fi
+fi
+
+exit 0

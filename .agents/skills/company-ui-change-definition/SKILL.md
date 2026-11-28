@@ -19,6 +19,7 @@ description: Use when adding or changing any company Web UI string, panel, tab, 
 
 ## 判据
 
+- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（遇上游组件/槽位限制只在 `packages/company-pack/` 走规范降级或登记反哺，绝不碰 `vendor/dsh/`）。
 - [ ] `locales.ts` 的 zh/en key 与 placeholder 成对；`en` 无 CJK。
 - [ ] 组件/注册处没有新增中文字面量；纯函数没有新增中文展示字段。
 - [ ] zh/en 都能在真页面看到；缺省仍是 zh；切换不需要刷新。
