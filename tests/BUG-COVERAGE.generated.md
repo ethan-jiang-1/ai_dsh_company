@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 413 |
-| 有具名守卫 | 311 |
+| 已修卡 | 414 |
+| 有具名守卫 | 312 |
 | 无具名守卫 | 102 |
-| 覆盖率 | 75.3% |
+| 覆盖率 | 75.4% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -434,3 +434,4 @@
 | 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:369；tests/host/commands/prd-gate.spec.ts:202 |
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.mjs:33；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:641 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |
+| 424 | 2026-11-28 | tests/repo/release/dev-install.spec.ts:136 |

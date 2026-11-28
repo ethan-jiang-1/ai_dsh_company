@@ -4,6 +4,9 @@
 
 ## 修复流水（倒序）
 
+- **BUG-424**（2026-11-28，P1 / dev 启动器与 11 支隔离车道 pnpm v11 适配）：抽共享 `pnpmIsolationEnv` 生成 pnpm v11 生效的 `pnpm_config_store_dir` / `pnpm_config_cache_dir` / `pnpm_config_verify_deps_before_run`（保留 `npm_config_cache` 给 `npm pack`），全量接入 `tools/dev/company.mjs`、`tools/repo/sync-dsh.mjs` 与 11 支 `checks/lanes/*.entry.mjs`，清理失效 `.npmrc` 写入并同步 `policy.md`/`bootstrap.md`，根治 `pnpm company` 报 `ERR_PNPM_UNEXPECTED_STORE` 与隔离车道逃逸宿主 store——
+  [424](BUG-424-pnpm-v11-ignores-npmrc-and-npm-config-store-dir.md)。证据提交 `d46eb6b1`。
+
 - **BUG-422 / BUG-423**（2026-11-28，审计脚本与诊断事件收口批顺位 6 / P1+P2）：① 抽 `normalizeOnlySlug` / `parseAuditCliArgs` / `bashWriteSuspectsOf`，修复 `deliverables-check` `--only` 日期目录名与 0 命中 exit 1、`authorship-audit` 接 v3 `.dsh-company/` + 目标 bucket + `bash` 写盘报告、`journal-audit` 认 `--cwd`/`--workspace` 并去掉 `company-workspace` 硬编码，三支脚本均严格拒未知参数（exit 2）；② `session-diagnose.mjs` 清除影子事件 `user-questions/request` 改用真实 `tool/call(ask_user_question)` ↔ `tool/result`/`user-question-reply` 配对并输出 `parentSession`/`delegationDepth`/`children`，`diagnose-probe` 补父子层级输出——
   [422](BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md)、[423](BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)。证据提交 `5ba430dd`。
 

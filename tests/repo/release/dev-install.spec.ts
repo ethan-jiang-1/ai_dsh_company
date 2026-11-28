@@ -136,22 +136,22 @@ describe('dev 初始化工具与角色唯一事实家', () => {
   it('BUG-424：pnpmIsolationEnv 走 pnpm v11 生效的 pnpm_config_* 且全仓 dev 启动器与隔离车道零残留失效的 npm_config_store_dir', () => {
     expect(pnpmIsolationEnv({
       storeDir: '/repo/.pnpm-store',
-      cacheDir: '/home/cache/pnpm',
-      npmCacheDir: '/home/cache/npm',
+      cacheDir: '/dsh-state/cache/pnpm',
+      npmCacheDir: '/dsh-state/cache/npm',
       verifyDepsBeforeRun: false,
     })).toEqual({
       pnpm_config_store_dir: '/repo/.pnpm-store',
-      pnpm_config_cache_dir: '/home/cache/pnpm',
-      npm_config_cache: '/home/cache/npm',
+      pnpm_config_cache_dir: '/dsh-state/cache/pnpm',
+      npm_config_cache: '/dsh-state/cache/npm',
       pnpm_config_verify_deps_before_run: 'false',
     })
     // 调用方已显式设 pnpm_config_store_dir 时尊重覆盖；缺 storeDir/cacheDir 时 fail-closed
     expect(pnpmIsolationEnv({
       storeDir: '/repo/.pnpm-store',
-      cacheDir: '/home/cache/pnpm',
+      cacheDir: '/dsh-state/cache/pnpm',
       baseEnv: { pnpm_config_store_dir: '/custom/store' },
     }).pnpm_config_store_dir).toBe('/custom/store')
-    expect(() => pnpmIsolationEnv({ storeDir: '', cacheDir: '/home/cache/pnpm' })).toThrow('storeDir')
+    expect(() => pnpmIsolationEnv({ storeDir: '', cacheDir: '/dsh-state/cache/pnpm' })).toThrow('storeDir')
     expect(() => pnpmIsolationEnv({ storeDir: '/repo/.pnpm-store', cacheDir: '' })).toThrow('cacheDir')
 
     // 全仓扫描：dev 启动器、sync-dsh 与所有隔离车道不得再使用被 pnpm v11 忽略的 npm_config_store_dir / npm_config_verify_deps_before_run
