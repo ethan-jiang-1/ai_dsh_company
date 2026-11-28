@@ -4,6 +4,9 @@
 
 ## 修复流水（倒序）
 
+- **BUG-422 / BUG-423**（2026-11-28，审计脚本与诊断事件收口批顺位 6 / P1+P2）：① 抽 `normalizeOnlySlug` / `parseAuditCliArgs` / `bashWriteSuspectsOf`，修复 `deliverables-check` `--only` 日期目录名与 0 命中 exit 1、`authorship-audit` 接 v3 `.dsh-company/` + 目标 bucket + `bash` 写盘报告、`journal-audit` 认 `--cwd`/`--workspace` 并去掉 `company-workspace` 硬编码，三支脚本均严格拒未知参数（exit 2）；② `session-diagnose.mjs` 清除影子事件 `user-questions/request` 改用真实 `tool/call(ask_user_question)` ↔ `tool/result`/`user-question-reply` 配对并输出 `parentSession`/`delegationDepth`/`children`，`diagnose-probe` 补父子层级输出——
+  [422](BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md)、[423](BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)。证据提交 `5ba430dd`。
+
 - **BUG-420 / BUG-421**（2026-11-28，运行态立项闭环批顺位 5 / P1×2）：① `requirements-check` 豁免 MRD `no-go` 机会并在 `exemptedNoGo` 记数（`req-command` 透出）、`prd-check` 共用 `splitListItems` 兼容 `,`/`，`/`、` 且将 `defer` 对齐为 `priority: P2 || status: deferred`、修订 `strs.md`；② 抽纯逻辑 `delivery-check.ts` 由 `delivery-command`（`formatDeliveryProblems`）与 `prd-gate` 共享、`prd-gate` 串联 `/prd`+`/req`+`/delivery` 并拦截错位 `drafts/meta.md` 与缺失 `meta.md` 且改记 `logger.warn`、修订 4 份 skill 与两份 `delivery-rules.json` 消除诱导越界指令并实过 `preset.entry.mjs`——
   [420](BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)、[421](BUG-421-prd-gate-omits-req-delivery-checks-silent-skip-and-agent-check-gap.md)。证据提交 `96ff6f45`。
 

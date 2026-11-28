@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-11-28
 ---
 
 # BUG-423：`session-diagnose` 监听不存在的影子事件 `user-questions/request` 致 `pendingQuestions` 恒为 0，且队友会话丢失角色身份与父子联动
 
-> 严重级别：P2（一线诊断工具失真：`pnpm diagnose` 在真实会话暂停等待 `ask_user_question` 时仍报 `pendingQuestions=0`，无法识别卡在用户问询；队友会话只印 `PRESET ceo` 隐藏真实成员名与父会话关系，无法从 Lead 会话自动穿透诊断整场多角色动议）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P2（一线诊断工具失真：`pnpm diagnose` 在真实会话暂停等待 `ask_user_question` 时仍报 `pendingQuestions=0`，无法识别卡在用户问询；队友会话只印 `PRESET ceo` 隐藏真实成员名与父会话关系，无法从 Lead 会话自动穿透诊断整场多角色动议）｜发现：2026-11-28｜状态：已修（`5ba430dd`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -21,10 +21,10 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = tooling**：
-  - [session-diagnose.mjs](../../tools/lib/session/session-diagnose.mjs#L51-L62)
-  - [session-diagnose.mjs](../../tools/lib/session/session-diagnose.mjs#L152-L168)
-  - [diagnose-probe.mjs](../../probes/analyze/diagnose-probe.mjs#L1-L120)
-  - [session-diagnose.spec.ts](../../tests/session/session-diagnose.spec.ts#L1-L40)
+  - [session-diagnose.mjs](../../../tools/lib/session/session-diagnose.mjs#L51-L62)
+  - [session-diagnose.mjs](../../../tools/lib/session/session-diagnose.mjs#L152-L168)
+  - [diagnose-probe.mjs](../../../probes/analyze/diagnose-probe.mjs#L1-L120)
+  - [session-diagnose.spec.ts](../../../tests/session/session-diagnose.spec.ts#L1-L40)
 
 ## 复现
 
@@ -32,14 +32,14 @@ opened: 2026-11-28
 pnpm test tests/session/session-diagnose.spec.ts
 ```
 
-1. 查看 [session-diagnose.spec.ts](../../tests/session/session-diagnose.spec.ts#L23)：测试夹具手造了影子事件 `{ type: 'user-questions/request', ... }`，未对账真实 DSH 会话日志事件类型。
+1. 查看 [session-diagnose.spec.ts](../../../tests/session/session-diagnose.spec.ts#L23)：测试夹具手造了影子事件 `{ type: 'user-questions/request', ... }`，未对账真实 DSH 会话日志事件类型。
 2. 构造真实形状事件流：`turn/start` → `tool/call { name: 'ask_user_question', callId: 'c1', arguments: '{"questions":[{"question":"确认边界?"}]}' }`（尚无对应 `tool/result`），调用 `summarizeSessionEvents`：`pendingQuestions` 返回 `[]`。
 3. 构造含 `parentSession` / `delegationDepth: 1` 的队友会话头与含 `subagent/catalog` / `team/member` 的 Lead 事件流：`summarizeSessionEvents` 输出不包含 `parentSession` / `delegationDepth` / `children`。
 
 ## 根因与证据
 
-1. [session-diagnose.mjs](../../tools/lib/session/session-diagnose.mjs#L152-L157)：混用了客户端实时总线事件名 `user-questions/request` 与持久化会话 JSONL 事件集（对比 [company-session-pulse.ts](../../packages/company-pack/src/host/delegation/company-session-pulse.ts#L8-L12) 明确标注只消费 `KNOWN_SESSION_EVENT_TYPES` 中的 `tool/call(ask_user_question)` ↔ `tool/result` / `user/message(user-question-reply)`），且单测夹具复刻了该影子事件，导致测试绿而实盘盲。
-2. [session-diagnose.mjs](../../tools/lib/session/session-diagnose.mjs#L55-L61)：`summary.session` 仅提取 `id`/`cwd`/`preset`/`createdAt`，丢弃了 `header.parentSession`、`header.delegationDepth` 及事件流中的 `subagent/catalog`、`team/member` 名册信息。
+1. [session-diagnose.mjs](../../../tools/lib/session/session-diagnose.mjs#L152-L157)：混用了客户端实时总线事件名 `user-questions/request` 与持久化会话 JSONL 事件集（对比 [company-session-pulse.ts](../../../packages/company-pack/src/host/delegation/company-session-pulse.ts#L8-L12) 明确标注只消费 `KNOWN_SESSION_EVENT_TYPES` 中的 `tool/call(ask_user_question)` ↔ `tool/result` / `user/message(user-question-reply)`），且单测夹具复刻了该影子事件，导致测试绿而实盘盲。
+2. [session-diagnose.mjs](../../../tools/lib/session/session-diagnose.mjs#L55-L61)：`summary.session` 仅提取 `id`/`cwd`/`preset`/`createdAt`，丢弃了 `header.parentSession`、`header.delegationDepth` 及事件流中的 `subagent/catalog`、`team/member` 名册信息。
 
 ## 失败类与同类排查
 
@@ -51,3 +51,10 @@ pnpm test tests/session/session-diagnose.spec.ts
 - `session-diagnose.mjs` 改用真实持久化事件配对追踪未答问询（`tool/call` `ask_user_question` 开启，对应 `tool/result` 或 `user/message(source.kind === 'user-question-reply')` 消除；提取 `arguments.questions` 首题与数量，不再依赖影子事件 `user-questions/request`）；
 - `session-diagnose.mjs` 透出 `parentSession`、`delegationDepth` 及从 `team/member` + `subagent/catalog` 折叠的子会话清单（成员名 / childId / label / phase），`diagnose-probe.mjs` 清晰打印角色/层级与子会话指针；
 - `tests/session/session-diagnose.spec.ts` 改用真实持久化事件夹具验证（覆盖「悬停待答」与「已答清零」两态及父子元数据提取），先红后绿。
+
+## 修复证据
+
+- 改动面：`tools/lib/session/session-diagnose.mjs` · `probes/analyze/diagnose-probe.mjs` · `tests/session/session-diagnose.spec.ts`
+- 红：`pnpm -s exec vitest run tests/tools/ tests/session/session-diagnose.spec.ts tests/repo/structure/layering.spec.ts && pnpm test:checks` 失败（仅监听影子事件 `user-questions/request` 导致真实 `tool/call(ask_user_question)` `pendingQuestions` 为 `[]`，且 `parentSession` / `delegationDepth` / `children` 缺失）。
+- 绿：`pnpm -s exec vitest run tests/tools/ tests/session/session-diagnose.spec.ts tests/repo/structure/layering.spec.ts && pnpm test:checks` 全数通过（Vitest 34 份 spec 438/438 通过，`test:checks` 12/12 通过），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 5ba430dd

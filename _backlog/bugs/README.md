@@ -8,12 +8,7 @@
 
 ## 活跃清单
 
-**新增活跃 2 张（2026-11-28 真实多角色立项跑测 `smart-power-monitoring` 全轨迹复盘与诊断工具走查，只报不修，`status: 调查中`）**：
-
-| 卡 | 级别 | 运行面 | 摘要 | 状态 |
-|---|---|---|---|---|
-| [BUG-422](BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md) | P1 | tooling | `authorship-audit` 盲于 v3 `.dsh-company/` 且全盘解压卡死、漏记 `bash` 改写；`deliverables-check --only` 0 命中静默 `ALL PASS`；`journal-audit` 硬编码 `company-workspace` 跳过其他工作区 | 调查中 |
-| [BUG-423](BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md) | P2 | tooling | `session-diagnose` 监听不存在的影子事件 `user-questions/request` 致 `pendingQuestions` 恒 0；队友会话只印 `PRESET ceo` 且不穿透父子会话拓扑 | 调查中 |
+**活跃缺陷 0 张**（`BUG-412..423` 共 12 张已全部修毕带证迁入 `fixed_bugs/`）。
 
 **既有活跃 0 张**（UX/UI 二期批已全清；剩余仅新增 4 张运行态/审计/诊断缺陷）。
 
@@ -35,7 +30,7 @@
 | **3 对话流边界、档案搜索与 DAG 无障碍** | [417](../_archive/fixed_bugs/BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md)（已修 `40bf09cd`） + [418](../_archive/fixed_bugs/BUG-418-archive-search-empty-focus-and-dag-a11y-overflow.md)（已修 `40bf09cd`） | `@role.`/`REQ-001.md` 与 `fileReferenceRule` 边界错配、`TurnTail` 误读 `event.surface`/计入报错/按名压缩/非公司误弹；`LedgerTab`/`DeliverablesTab` 缺空态与搜索复位、`DagPanel`/`DelegationFlowPanel` 缺键盘/session 隔离与 SVG 右溢 | 收紧 `companyRoleUserTextRule`/`companyReqUserTextRule` 左右边界、`TurnTail` 对齐 `surfaceOp`/跳过 `isError`/按 `callId` 计数且限公司会话；两档案页签补齐空态、切会话与聚焦清搜、滚动高亮；DAG 与委派补键盘可达、切会话复位与 `<clipPath>` 防溢 | 3 |
 | **4 高频表单竞态与双签焦点隔离** | [419](../_archive/fixed_bugs/BUG-419-strategy-panel-wiki-race-and-signoff-composer-key-focus.md)（已修 `14a34e75`） | `StrategyPanel` Wiki 状态芯片挤垮输入框、`onBlur` 先禁掉「自动」按钮、`reload` 缺并发/切会话中止锁、缺 `<label>`；`SignoffComposerCard` 缺 `matched.key` 隔离与焦点接管 | `StrategyPanel` 芯片拆行、`onBlur` 避让重置、加 `inFlightRef`+受控 `AbortController`、报错代码化+IME/`Escape`/`label`；`SignoffComposerCard` 按 `matched.key` 隔离实例/请求代次并保障 `(Enter)`/`(Esc)` 可达及只读提示 | 4 |
 | **5 需求规则互通、交付闸门与角色技能** | [420](../_archive/fixed_bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)（已修 `96ff6f45`） + [421](../_archive/fixed_bugs/BUG-421-prd-gate-omits-req-delivery-checks-silent-skip-and-agent-check-gap.md)（已修 `96ff6f45`） | `requirements-check` 无视 MRD `no-go` 豁免导致与 `prd-check` 互锁、`.split(',')` 不认中文 `、` / `，`、`defer` 未对齐 `status`/`P1`；`present` 闸门漏检 `/req check` 与 `/delivery check` 且吞错、4 份 skill 要角色跑操作员命令诱导越界 | `no-go` 豁免下游必覆盖并记报告、`prd-check` 统一兼容 `,`/`，`/`、`、`defer` 统一为 `P2 \| status=deferred`；抽共享 `delivery-check` 接入 `prd-gate` 并同检 `req`/`delivery`/错位或缺失 `meta.md`+打日志，4 份 skill 与 `delivery-rules.json` 对齐单一事实 | 5 |
-| **6 v3 审计脚本与真实事件诊断** | [BUG-422](BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md) + [BUG-423](BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md) | `authorship-audit` 写死平铺路径/全盘解压/漏 `bash` 写盘、`deliverables-check --only` 0 命中 exit 0、`journal-audit` 写死 `company-workspace`；`session-diagnose` 听影子事件 `user-questions/request` 且丢 `parentSession`/`children` | 三支审计脚本接 v3 双根 + 目标 workspace bucket + 日期前缀 `--only` + 0 命中/未知参数 fail-loud + `bash` 写盘告警；`session-diagnose` 改按 `tool/call(ask_user_question)` ↔ `tool/result`/`user-question-reply` 配对并透出 `parentSession`/`delegationDepth`/`children` | 6 |
+| **6 v3 审计脚本与真实事件诊断** | [422](../_archive/fixed_bugs/BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md)（已修 `5ba430dd`） + [423](../_archive/fixed_bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)（已修 `5ba430dd`） | `authorship-audit` 写死平铺路径/全盘解压/漏 `bash` 写盘、`deliverables-check --only` 0 命中 exit 0、`journal-audit` 写死 `company-workspace`；`session-diagnose` 听影子事件 `user-questions/request` 且丢 `parentSession`/`children` | 三支审计脚本接 v3 双根 + 目标 workspace bucket + 日期前缀 `--only` + 0 命中/未知参数 fail-loud + `bash` 写盘告警；`session-diagnose` 改按 `tool/call(ask_user_question)` ↔ `tool/result`/`user-question-reply` 配对并透出 `parentSession`/`delegationDepth`/`children` | 6 |
 
 **终点**：12 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇批次伞形 Note + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道 + `preset.entry.mjs` 全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
 
