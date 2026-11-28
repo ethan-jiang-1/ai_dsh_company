@@ -88,6 +88,8 @@ describe('Wave W2 company userText rules', () => {
     const roleBtn = host.querySelector('[data-ref-chip="session"]') as HTMLButtonElement | null
     expect(roleBtn).not.toBeNull()
     expect(roleBtn?.textContent).toContain('VP-Eng')
+    expect(roleBtn?.textContent).not.toContain('工程副总裁')
+    expect(roleBtn?.getAttribute('title')).toContain('工程副总裁')
     await act(async () => { roleBtn!.click() })
     expect(openRole).toHaveBeenCalledWith('vp-eng')
 

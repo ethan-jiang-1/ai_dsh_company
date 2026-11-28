@@ -307,4 +307,41 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
       expect(text, file).not.toMatch(/<table\b/)
     }
   })
+
+  it('P1：六高管 .wk-role-avatar 互有 WCAG AA 色系、搜索框 100% 撑宽、右栏看板垂直堆叠、策略控件等宽与待双签琥珀边框', () => {
+    const parsed = rules(STYLES)
+    const avatarRules = parsed
+      .filter(rule => /^\.wk-role-avatar\[data-role='[a-z-]+'\]$/.test(rule.selector))
+      .map(rule => ({
+        selector: rule.selector,
+        background: /(^|;|\s)background:\s*([^;]+)/.exec(rule.body)?.[2]?.trim() ?? '',
+        color: /(^|;|\s)color:\s*([^;]+)/.exec(rule.body)?.[2]?.trim() ?? '',
+      }))
+    expect(avatarRules.map(r => r.selector)).toEqual([
+      ".wk-role-avatar[data-role='ceo']",
+      ".wk-role-avatar[data-role='cfo']",
+      ".wk-role-avatar[data-role='coo']",
+      ".wk-role-avatar[data-role='vp-eng']",
+      ".wk-role-avatar[data-role='vp-sales']",
+      ".wk-role-avatar[data-role='cmo']",
+    ])
+    expect(new Set(avatarRules.map(r => r.background)).size).toBe(6)
+    expect(avatarRules.every(r => r.background.includes('var(--dsw-') && r.color.includes('var(--dsw-'))).toBe(true)
+
+    const searchBar = parsed.find(r => r.selector === '.wk-search-bar')
+    expect(searchBar?.body).toContain('width: 100%')
+    const searchInput = parsed.find(r => r.full.includes('.wk-search-bar input'))
+    expect(searchInput?.body).toContain('width: 100%')
+
+    const hubBoard = parsed.find(r => r.selector === '.wk-hub-body .wk-board')
+    expect(hubBoard?.body).toContain('flex-direction: column')
+    const hubCol = parsed.find(r => r.selector === '.wk-hub-body .wk-column')
+    expect(hubCol?.body).toContain('min-width: 0')
+
+    const strategyCtrl = parsed.find(r => r.selector === '.wk-strategy-row-control > :first-child')
+    expect(strategyCtrl?.body).toContain('flex: 1 1 0')
+
+    const signoffAccent = parsed.find(r => r.full.includes('.wk-signoff-composer') && r.full.includes("data-state='running'"))
+    expect(signoffAccent?.body).toContain('--dsw-alias-state-warn-primary')
+  })
 })

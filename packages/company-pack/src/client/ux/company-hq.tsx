@@ -52,7 +52,7 @@ import { DeliverablesTab, type DeliverablesTabProps } from '../tabs/Deliverables
 import { SegmentedTabPanels } from '../tabs/company-hub-tabs.tsx'
 import { LedgerTab, type LedgerTabProps } from '../tabs/LedgerTab.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../tabs/AttentionTab.tsx'
-import { readPresetFromSnapshot, sessionTitleOf } from '../ui/RoleBadge.tsx'
+import { ROLE_MARK, readPresetFromSnapshot, sessionTitleOf } from '../ui/RoleBadge.tsx'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
@@ -198,7 +198,10 @@ function sessionSummaryList(state: {
 }) {
   return Object.values(state.byId)
     .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined && entry.origin !== 'subagent')
-    .toSorted((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0))
+    .toSorted((left, right) => {
+      const blankOrder = (left.blank === true ? 1 : 0) - (right.blank === true ? 1 : 0)
+      return blankOrder !== 0 ? blankOrder : (right.updatedAt ?? 0) - (left.updatedAt ?? 0)
+    })
 }
 
 function pickPrimarySession<T extends { readonly id: SessionId; readonly retainedBy?: { readonly mainView?: number } }>(
@@ -628,15 +631,30 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         <div className="wk-hq-empty">{t('hq.sessionsEmpty')}</div>
                       ) : (
                         <div className="wk-hq-list">
-                          {sessionList.map(item => (
-                            <div key={item.id} className="wk-hq-row">
-                              <span className="wk-hq-row-label">{sessionTitleOf(item) ?? item.id}</span>
-                              <Tag tone={item.running ? 'warning' : 'neutral'}>{shortSessionId(item.id)}</Tag>
-                              <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
-                                {t('hq.openSession')}
-                              </Button>
-                            </div>
-                          ))}
+                          {sessionList.map(item => {
+                            const presetRaw = projectionsBySession[item.id]?.values.agentPreset
+                            const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
+                            const rawTitle = sessionTitleOf(item)
+                            const wsLabel = workspaceLabelOf(item.cwd)
+                            const isPlaceholderBlank = item.blank === true && (rawTitle === undefined || (wsLabel !== null && rawTitle === wsLabel))
+                            const displayLabel = isPlaceholderBlank
+                              ? (rolePreset !== null
+                                ? t('hq.sessionUntitledRole', { role: roleText(rolePreset, 'short', t, rolePreset) })
+                                : t('hq.sessionUntitled'))
+                              : (rawTitle ?? item.id)
+                            return (
+                              <div key={item.id} className="wk-hq-row">
+                                {rolePreset !== null ? (
+                                  <span className="wk-role-badge" data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
+                                ) : null}
+                                <span className="wk-hq-row-label">{displayLabel}</span>
+                                <Tag tone={item.running ? 'warning' : 'neutral'}>{shortSessionId(item.id)}</Tag>
+                                <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
+                                  {t('hq.openSession')}
+                                </Button>
+                              </div>
+                            )
+                          })}
                         </div>
                       )}
                     </section>
@@ -676,6 +694,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                 ) : (
                   <div className="wk-hq-archive-stack">
                     <section className="wk-hq-card">
+                      <div className="wk-hq-card-title">{t('deliverables.title')}</div>
                       <DeliverablesTab
                         {...({
                           sessionId: primarySession.id,
@@ -684,11 +703,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           readCatalog,
                           openFinal,
                           openMotion,
+                          compact: true,
                           t,
                         } as unknown as DeliverablesTabProps)}
                       />
                     </section>
                     <section className="wk-hq-card">
+                      <div className="wk-hq-card-title">{t('ledger.title')}</div>
                       <LedgerTab
                         {...({
                           sessionId: primarySession.id,
@@ -696,6 +717,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           useTabInfo: hqTabInfo,
                           readLedger,
                           openMotion,
+                          compact: true,
                           t,
                         } as unknown as LedgerTabProps)}
                       />
@@ -720,6 +742,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         load: loadStartup,
                         save: saveStartup,
                         reset: resetStartup,
+                        compact: true,
                         t,
                       } as unknown as StrategyPanelProps)}
                     />

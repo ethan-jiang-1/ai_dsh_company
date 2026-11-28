@@ -174,7 +174,7 @@ export function LedgerTab(props: LedgerTabProps) {
       title={t('ledger.title')}
       tabProps={props satisfies PanelFrameProps}
       compact={props.compact === true}
-      refreshLabel={t('ledger.refresh', { seconds: REFRESH_MS / 1000 })}
+      refreshLabel={pulse !== undefined ? t('panel.projected') : t('ledger.refresh', { seconds: REFRESH_MS / 1000 })}
     >
       {error !== null && <div className="wk-error">{error}</div>}
       {/* 表头不符必须可见（BUG-311）：否则「共 0 场」会被读成「台账是空的」。 */}

@@ -14,7 +14,7 @@ import {
   resetCompanyIdentity,
   setCompanyIdentity,
 } from '../../../packages/company-pack/src/client/data/company-identity.ts'
-import { DreamTeamBrandName, DreamTeamHeroMark } from '../../../packages/company-pack/src/client/ui/Brand.tsx'
+import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from '../../../packages/company-pack/src/client/ui/Brand.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { listCompanyFixtureIds, loadCompanyFixture } from '../../support/company-fixture.ts'
 
@@ -37,6 +37,15 @@ describe('Brand', () => {
     const html = renderToStaticMarkup(createElement(DreamTeamHeroMark, { size: 36, className: 'custom' }))
     expect(html).toContain('data-company-hero-brand')
     expect(html).toContain('wk-hero-brand-mark custom')
+    expect(html).toContain('--dsw-alias-brand-primary')
+    expect(html).toContain('<svg')
+  })
+
+  it('DreamTeamSidebarMark 渲染侧栏统一六边形品牌徽标且不复用 hero 探针标记（P1.1）', () => {
+    const html = renderToStaticMarkup(createElement(DreamTeamSidebarMark, { size: 24, className: 'rail' }))
+    expect(html).toContain('data-company-sidebar-brand')
+    expect(html).not.toContain('data-company-hero-brand')
+    expect(html).toContain('wk-sidebar-brand-mark rail')
     expect(html).toContain('--dsw-alias-brand-primary')
     expect(html).toContain('<svg')
   })

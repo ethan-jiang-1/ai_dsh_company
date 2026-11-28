@@ -359,6 +359,10 @@ describe('company client apply through the whole-client tier', () => {
       targets.push({ slot: `conversation.input.left:${entry.options.id}`, entry, owner: { sessionId, inputActions: { setDraft: () => {} }, useSessions, useProjection } })
     }
 
+    const brandMark = slots.entries('sidebar.brand.mark').find(e => e.locale === 'company')
+    expect(brandMark).toBeDefined()
+    targets.push({ slot: 'sidebar.brand.mark', entry: brandMark!, owner: { size: 24 } })
+
     const brand = slots.entries('sidebar.brand.name').find(e => e.locale === 'company')
     expect(brand).toBeDefined()
     targets.push({ slot: 'sidebar.brand.name', entry: brand!, owner: {} })

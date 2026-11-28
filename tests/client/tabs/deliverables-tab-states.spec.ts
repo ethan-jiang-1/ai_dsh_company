@@ -82,6 +82,23 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     expect(host.textContent).toContain('不可读')
   })
 
+  it('P1.7：compact 态取消顶栏空白行并将刷新按钮内联至摘要/空态/错误行', async () => {
+    const readCatalog = vi.fn()
+      .mockResolvedValueOnce({ ok: true as const, eof: true, text: '{"schema":1,"generatedAt":"2026-11-28T01:00:00Z","entries":[]}' })
+      .mockResolvedValueOnce({ ok: false as const, reason: 'EACCES' })
+    const host = await mount(createElement(DeliverablesTab, props({ compact: true, readCatalog })))
+    expect(host.querySelector('.wk-pane-head')).toBeNull()
+    const refreshBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['deliverables.reread']) as HTMLButtonElement | undefined
+    expect(refreshBtn).toBeDefined()
+    await act(async () => {
+      refreshBtn!.click()
+      await new Promise(resolve => { setTimeout(resolve, 0) })
+    })
+    expect(host.querySelector('.wk-pane-head')).toBeNull()
+    expect(host.textContent).toContain('不可读')
+    expect([...host.querySelectorAll('button')].some(b => b.textContent?.trim() === zh['deliverables.reread'])).toBe(true)
+  })
+
   it('BUG-395：选中「台账外/未 present」筛选且计数归零后自动退回「全部」，不卡死空态', async () => {
     const makeCatalog = (unledgered: boolean) => ({
       schema: 1 as const,

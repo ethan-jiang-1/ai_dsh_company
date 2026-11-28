@@ -990,4 +990,77 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  it('P1.6/P1.7：HQ 会话行展示角色徽标且空白会话不重复工作区名；台账/策略区 compact 无冗余头', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore({
+      loaded: true,
+      settings: EMPTY_STARTUP_SETTINGS,
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const sessionsState = {
+      byId: {
+        's-blank': { id: 's-blank' as SessionId, origin: 'human', blank: true, cwd: '/tmp/company-workspace', title: 'company-workspace', updatedAt: 200 },
+        's-active': { id: 's-active' as SessionId, origin: 'human', blank: false, cwd: '/tmp/company-workspace', displayTitle: '8.8 折审批', updatedAt: 100 },
+        's-plain-blank': { id: 's-plain-blank' as SessionId, origin: 'human', blank: true, cwd: '/tmp/company-workspace', updatedAt: 50 },
+      },
+      projectionsBySession: {
+        's-blank': { values: { agentPreset: 'cfo' } },
+        's-active': { values: { agentPreset: 'ceo' } },
+        's-plain-blank': { values: {} },
+      },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderCurrent = async () => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(zh),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S,>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '{"schema":1,"generatedAt":"","entries":[]}' })),
+          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        await Promise.resolve()
+      })
+    }
+
+    await renderCurrent()
+    const labels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
+    expect(labels[0]).toBe('8.8 折审批')
+    expect(labels).toContain('CFO 新会话')
+    expect(labels).toContain(zh['hq.sessionUntitled'])
+    expect(host.querySelector('.wk-hq-row .wk-role-badge[data-wk-role="ceo"]')).not.toBeNull()
+    expect(host.querySelector('.wk-hq-row .wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
+
+    hqStore.select('ledger')
+    await renderCurrent()
+    expect(host.textContent).not.toContain('每 30 秒同步')
+
+    hqStore.select('strategy')
+    await renderCurrent()
+    expect(host.textContent).not.toContain(zh['strategy.refresh'])
+    expect(host.textContent).not.toContain(zh['strategy.hint.close'])
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

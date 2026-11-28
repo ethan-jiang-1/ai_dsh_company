@@ -23,6 +23,7 @@ import { TasksTableView } from './TasksPanel.tsx'
 import { MAX_ACTIVITY, useCompanyData, type CompanyDataInjected } from '../data/use-company-data.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { memberRoleText, presenceRoleText, roleTextForCanonical } from '../roles.ts'
+import { ROLE_MARK } from '../ui/RoleBadge.tsx'
 
 /** 页签体注入面：数据面 + 平台浮出操作。 */
 export interface CompanyTabInjected extends CompanyDataInjected {
@@ -203,13 +204,20 @@ export function DagTab(props: CompanyTabProps & { readonly openMemberAside?: ((s
   )
 }
 
+/** 解析在场行对应的公司角色色标 key（非公司角色返回 null）。 */
+function presenceBadgeRole(row: PresenceRow): string | null {
+  if (row.role === 'lead') return 'ceo'
+  const normalized = row.name.trim().toLowerCase().replace(/_/g, '-')
+  return normalized in ROLE_MARK ? normalized : null
+}
+
 /**
  * 在场页签体：成员行（点行进成员空间 / 旁路打开子会话）+ 流式协作动态。
  */
 export function PresenceTab(props: PresenceTabProps) {
   const { openMember, openMemberAside, t, compact, ...dataFace } = props
   const data = useCompanyData(dataFace, props.sessionId, props.useProjection, props.useSessions, { stream: true })
-  const rows = data.rows.map(row => ({ ...row, displayName: presenceRoleText(row, t) }))
+  const rows = data.rows.map(row => ({ ...row, displayName: presenceRoleText(row, t), badgeRole: presenceBadgeRole(row) }))
   return (
     <PanelFrame title={t('tabs.presence.label')} tone="people" tabProps={props} compact={compact === true}>
       {data.error !== null && <div className="wk-error">{data.error}</div>}
@@ -218,25 +226,29 @@ export function PresenceTab(props: PresenceTabProps) {
         ? <StateNote text={t('presence.empty')} />
         : (
           <>
-            <div className="wk-row wk-row-head" aria-hidden="true">
-              <span className="wk-row-name">{t('presence.member')}</span>
-              <span className="wk-row-status">{t('presence.statusColumn')}</span>
-              <span className="wk-row-task">{t('presence.taskColumn')}</span>
+            <div className="wk-row wk-row-head wk-presence-head" aria-hidden="true">
+              <span className="wk-presence-head-cols">
+                <span className="wk-row-name">{t('presence.member')}</span>
+                <span className="wk-row-status" title={t('presence.statusNote')}>{t('presence.statusColumn')}</span>
+              </span>
               {openMemberAside !== undefined ? <span className="wk-row-aside-cell" /> : null}
             </div>
-            <div role="list" aria-label={t('presence.boardAria')} className="wk-list">
+            <div role="list" aria-label={t('presence.boardAria')} className="wk-list wk-presence-list">
               {rows.map(row => (
                 <div key={row.id} role="listitem" className="wk-row-wrap">
                   <button
                     type="button"
-                    className="wk-row wk-row-button"
+                    className="wk-row wk-row-button wk-presence-row"
                     aria-label={t('presence.rowAria', { name: row.displayName, status: t(`presence.status.${row.status}` as CompanyKey), task: row.currentTasks === null ? t('presence.noTask') : t('presence.task', { task: joinList(row.currentTasks, listSeparator(t)) }) })}
                     title={row.role === 'lead' ? t('presence.openLead') : t('presence.openMember')}
                     onClick={() => { void openMember(props.sessionId, { id: row.id, role: row.role }) }}
                   >
                     <span className="wk-row-name">
+                      {row.badgeRole !== null ? (
+                        <span className="wk-role-badge" data-wk-role={row.badgeRole} aria-hidden="true">{ROLE_MARK[row.badgeRole]}</span>
+                      ) : null}
                       <StateDot state={memberDot(row.status)} />
-                      {row.displayName}
+                      <span className="wk-presence-name-text">{row.displayName}</span>
                       {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
                     </span>
                     <span className="wk-row-status"><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}` as CompanyKey)}</Tag></span>
@@ -259,7 +271,6 @@ export function PresenceTab(props: PresenceTabProps) {
                 </div>
               ))}
             </div>
-            <div className="wk-meta wk-lead-note">{t('presence.statusNote')}</div>
           </>
         )}
       <div className="wk-activity-block">

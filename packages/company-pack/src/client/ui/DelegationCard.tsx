@@ -6,6 +6,7 @@ import { cardStateOf, parseArgsObject, resultTextOf, textOf, type CardState } fr
 import { DELEGATION_TOOL_ROLES, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { ROLE_MARK } from './RoleBadge.tsx'
 
 /** 卡片生命周期（S2 起与团队工具卡共用同一实现，见 `lib/tool-card.ts`）。 */
 export type { CardState }
@@ -85,19 +86,29 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
     toggle()
   }
 
+  const badgeMark = roleId === null ? undefined : ROLE_MARK[roleId]
+
   const header: ReactNode = (
-    <div
-      className="wk-delegation-head"
-      role={expandable ? 'button' : undefined}
-      tabIndex={expandable ? 0 : undefined}
-      aria-expanded={expandable ? open : undefined}
-      onClick={expandable ? toggle : undefined}
-      onKeyDown={expandable ? toggleFromKeyboard : undefined}
-    >
-      <span className="wk-delegation-role">{t('delegation.assigned', { role })}</span>
-      <span className="wk-delegation-state">{t(STATE_KEYS[state])}</span>
-      <span style={{ flex: 1 }} />
-      {expandable && <span className="wk-delegation-state">{open ? t('delegation.collapse') : t('delegation.expand')}</span>}
+    <div className="wk-delegation-head">
+      <div
+        className="wk-delegation-trigger"
+        role={expandable ? 'button' : undefined}
+        tabIndex={expandable ? 0 : undefined}
+        aria-expanded={expandable ? open : undefined}
+        onClick={expandable ? toggle : undefined}
+        onKeyDown={expandable ? toggleFromKeyboard : undefined}
+      >
+        {badgeMark !== undefined && roleId !== null ? (
+          <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
+        ) : null}
+        <span className="wk-delegation-role">{t('delegation.assigned', { role })}</span>
+        <span className="wk-delegation-state">{t(STATE_KEYS[state])}</span>
+        <span style={{ flex: 1 }} />
+        {expandable && <span className="wk-delegation-state">{open ? t('delegation.collapse') : t('delegation.expand')}</span>}
+      </div>
+      {inspect !== undefined ? (
+        <Button size="sm" variant="ghost" onClick={inspect}>{t('delegation.inspect')}</Button>
+      ) : null}
     </div>
   )
 
@@ -112,11 +123,6 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
         <div className="wk-mt-sm">
           <div className="wk-delegation-state">{t('delegation.output')}</div>
           <pre className="wk-delegation-result" data-role="delegation-result">{output}</pre>
-        </div>
-      ) : null}
-      {open && inspect !== undefined ? (
-        <div className="wk-delegation-actions">
-          <Button size="sm" variant="outline" onClick={inspect}>{t('delegation.inspect')}</Button>
         </div>
       ) : null}
     </div>

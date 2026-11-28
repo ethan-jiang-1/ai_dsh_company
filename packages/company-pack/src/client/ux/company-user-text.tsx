@@ -12,7 +12,7 @@ import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { UserTextNodeProps, UserTextRule } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import { ROLE_CANONICAL, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 
@@ -114,13 +114,14 @@ export type CompanyReqReferenceProps =
 /** 将 `@vp-eng` 等渲染为带角色色标的原生 `ReferenceChip`，点击打开高管档案。 */
 export function CompanyRoleReference({ node, raw, interactive, openRole, t }: CompanyRoleReferenceProps): ReactNode {
   const { roleId } = node.data
-  const label = roleText(roleId, 'label', t)
+  const fullLabel = roleText(roleId, 'label', t)
+  const chipLabel = ROLE_CANONICAL[roleId]
   return (
     <span className="wk-role-chip-wrap" data-role={roleId}>
       <ReferenceChip
         appearance="session"
-        label={label}
-        title={t('chip.roleTitle', { role: label, raw })}
+        label={chipLabel}
+        title={t('chip.roleTitle', { role: fullLabel, raw })}
         {...(interactive ? { onActivate: () => { openRole(roleId) } } : {})}
       />
     </span>

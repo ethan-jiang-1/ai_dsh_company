@@ -166,4 +166,22 @@ describe('StrategyPanel · 字段级诊断', () => {
     } as never))
     expect(markup).toContain('productType')
   })
+
+  it('P1.6：compact 嵌入 HQ 时去双标题与过时抽屉话术，非 compact 保留原样', () => {
+    const compactMarkup = renderToStaticMarkup(createElement(StrategyPanel, {
+      sessionId: 'session-1',
+      compact: true,
+      store: createStartupStore({ loaded: true, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS }),
+      load: async () => {}, save: async () => ({ ok: true }), reset: async () => ({ ok: true }),
+      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/hq' }, layout: 'dock' }),
+      t: translator(zh),
+    } as never))
+    expect(compactMarkup).toContain(zh['strategy.title'])
+    expect(compactMarkup).not.toContain(zh['strategy.refresh'])
+    expect(compactMarkup).not.toContain(zh['strategy.hint.close'])
+
+    const standaloneMarkup = render(EMPTY_STARTUP_SETTINGS, EMPTY_STARTUP_OPTIONS)
+    expect(standaloneMarkup).toContain(zh['strategy.refresh'])
+    expect(standaloneMarkup).toContain(zh['strategy.hint.close'])
+  })
 })

@@ -15,6 +15,7 @@ import type { AttentionBadgeItem } from '../wiring/attention-source.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { ROLE_MARK } from '../ui/RoleBadge.tsx'
 
 export const SESSION_PULSE_HOVER_ID = 'dsh-company-pack/session-pulse' as const
 export const SESSION_HQ_MENU_ID = 'dsh-company-pack/session-hq' as const
@@ -61,9 +62,16 @@ export function SessionRowPulseHover({
   const activeCount = tasks.filter(task => task.status === 'in_progress').length
   const totalCount = tasks.length
 
+  const badgeMark = ROLE_MARK[roleId]
+
   return (
     <div className="wk-session-pulse" data-company-session-pulse="" data-role={roleId}>
-      <span className="wk-session-pulse-role">{roleText(roleId, 'label', t)}</span>
+      <span className="wk-session-pulse-id">
+        {badgeMark !== undefined ? (
+          <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
+        ) : null}
+        <span className="wk-session-pulse-role">{roleText(roleId, 'label', t)}</span>
+      </span>
       <span className="wk-session-pulse-tags">
         {totalCount > 0 ? (
           <Tag tone={activeCount > 0 ? 'info' : 'outline'}>
@@ -74,6 +82,9 @@ export function SessionRowPulseHover({
           <Tag tone="warning">
             {t('sessionPulse.pending', { count: pendingForSession })}
           </Tag>
+        ) : null}
+        {totalCount === 0 && pendingForSession === 0 ? (
+          <Tag tone="outline">{t('sessionPulse.ready')}</Tag>
         ) : null}
       </span>
     </div>

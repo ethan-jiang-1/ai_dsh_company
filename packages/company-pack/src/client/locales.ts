@@ -469,6 +469,8 @@ export const zh = {
   'hq.tab.cultivation': '培养工坊',
   'hq.sessionsHeading': '公司会话',
   'hq.sessionsEmpty': '暂无活跃公司会话，请先新建或打开一个会话。',
+  'hq.sessionUntitled': '新会话',
+  'hq.sessionUntitledRole': '{role} 新会话',
   'hq.pendingHeading': '待处理审批与问询',
   'hq.pendingEmpty': '当前没有挂起的审批或问询。',
   'hq.openSession': '进入会话',
@@ -555,6 +557,7 @@ export const zh = {
 
   'sessionPulse.tasks': '任务 {active}/{total}',
   'sessionPulse.pending': '待拍板 {count}',
+  'sessionPulse.ready': '就绪',
   'sessionMenu.openHq': '在总部查看',
   'sessionMenu.cultivateRole': '培养此角色',
 
@@ -1031,6 +1034,8 @@ export const en: Record<CompanyKey, string> = {
   'hq.tab.cultivation': 'Cultivation Workshop',
   'hq.sessionsHeading': 'Company Sessions',
   'hq.sessionsEmpty': 'No active company sessions yet. Start or open a session first.',
+  'hq.sessionUntitled': 'New session',
+  'hq.sessionUntitledRole': '{role} new session',
   'hq.pendingHeading': 'Pending Approvals & Questions',
   'hq.pendingEmpty': 'No pending approvals or questions right now.',
   'hq.openSession': 'Open Session',
@@ -1117,6 +1122,7 @@ export const en: Record<CompanyKey, string> = {
 
   'sessionPulse.tasks': 'Tasks {active}/{total}',
   'sessionPulse.pending': '{count} waiting',
+  'sessionPulse.ready': 'Ready',
   'sessionMenu.openHq': 'View in HQ',
   'sessionMenu.cultivateRole': 'Cultivate role',
 

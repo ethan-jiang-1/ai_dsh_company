@@ -351,7 +351,7 @@
 | 338 | 2026-11-23 | tests/host/commands/command-language.spec.ts:31；tests/host/commands/prd-command.spec.ts:222；tests/host/commands/settings-command.spec.ts:261；tests/lib/docs/prd-check.spec.ts:429；tests/lib/docs/requirements-check.spec.ts:359；tests/lib/docs/requirements-check.spec.ts:373 |
 | 339 | 2026-11-23 | tests/lib/shared/parsers-fuzz.property.spec.ts:416 |
 | 340 | 2026-11-23 | tests/client/cultivation/cultivation-copy.spec.ts:101；tests/client/cultivation/cultivation-copy.spec.ts:120；tests/tools/company-static-audit.spec.ts:220 |
-| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:203；tests/client/ui/brand.spec.ts:77 |
+| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:203；tests/client/ui/brand.spec.ts:86 |
 | 342 | 2026-11-23 | tests/host/prompt/handbook.spec.ts:45；tests/host/prompt/handbook.spec.ts:153 |
 | 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:226 |
 | 344 | 2026-11-23 | tests/host/delegation/subagent-retry.spec.ts:249 |
@@ -378,7 +378,7 @@
 | 365 | 2026-11-24 | tests/client/data/company-stream.spec.ts:9 |
 | 366 | 2026-11-24 | tests/client/cultivation/cultivation-context-data.spec.ts:159；tests/client/cultivation/cultivation-context-data.spec.ts:223；tests/client/cultivation/cultivation-context-picker.spec.ts:74；tests/client/wiring/company-context-wiring.spec.ts:151 |
 | 367 | 2026-11-24 | tests/host/commands/signoff-language.spec.ts:25；tests/host/commands/signoff-language.spec.ts:45；tests/host/commands/signoff-language.spec.ts:56；tests/lib/accounting/signoff.spec.ts:39 |
-| 368 | 2026-11-24 | tests/client/ui/brand.spec.ts:49；tests/lib/docs/yaml-scalar.spec.ts:27 |
+| 368 | 2026-11-24 | tests/client/ui/brand.spec.ts:58；tests/lib/docs/yaml-scalar.spec.ts:27 |
 | 369 | 2026-11-24 | tests/host/workspace/workspace-doors.spec.ts:86；tests/host/workspace/workspace-doors.spec.ts:106；tests/lib/presence/doors.spec.ts:41；tests/lib/presence/doors.spec.ts:54；tests/lib/presence/doors.spec.ts:75 |
 | 370 | 2026-11-24 | tests/lib/docs/requirements-check.spec.ts:396 |
 | 371 | 2026-11-24 | tests/tools/meta-shape-parity.spec.ts:20 |
@@ -404,11 +404,11 @@
 | 391 | 2026-11-27 | tests/client/cultivation/cultivation-copy.spec.ts:82；tests/client/i18n/locales.spec.ts:43；tests/client/tabs/panel-frame.spec.ts:89 |
 | 392 | 2026-11-27 | tests/client/ux/signoff-card.spec.ts:167 |
 | 393 | 2026-11-27 | tests/client/startup/command-scope-hint.spec.ts:43；tests/client/ux/ambient-chrome.spec.ts:307；tests/client/ux/company-hq.spec.ts:591；tests/client/ux/contextual-actions.spec.ts:158；tests/client/wiring/company-context-wiring.spec.ts:112；tests/client/wiring/company-context-wiring.spec.ts:137 |
-| 394 | 2026-11-27 | tests/client/data/workspace-text.spec.ts:104；tests/client/startup/startup-handlers.spec.ts:44；tests/client/startup/strategy-panel-input.spec.ts:91；tests/client/ui/brand.spec.ts:60 |
-| 395 | 2026-11-27 | tests/client/tabs/dag-panel.spec.ts:138；tests/client/tabs/dag-panel.spec.ts:154；tests/client/tabs/deliverables-tab-states.spec.ts:85 |
+| 394 | 2026-11-27 | tests/client/data/workspace-text.spec.ts:104；tests/client/startup/startup-handlers.spec.ts:44；tests/client/startup/strategy-panel-input.spec.ts:91；tests/client/ui/brand.spec.ts:69 |
+| 395 | 2026-11-27 | tests/client/tabs/dag-panel.spec.ts:138；tests/client/tabs/dag-panel.spec.ts:154；tests/client/tabs/deliverables-tab-states.spec.ts:102 |
 | 396 | 2026-11-27 | tests/client/cultivation/cultivation-compose-context.spec.ts:238；tests/client/cultivation/cultivation-context-picker.spec.ts:172；tests/client/cultivation/cultivation-view.spec.ts:102 |
 | 397 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:609；tests/client/cultivation/cultivation-compose-context.spec.ts:261；tests/client/tabs/delegation-flow-panel.spec.ts:72；tests/client/wiring/instance-guard.spec.ts:110 |
-| 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:127；tests/client/tabs/panel-frame.spec.ts:100；tests/client/ui/client-css.spec.ts:248；tests/client/ux/ambient-chrome.spec.ts:261；tests/client/ux/company-hq.spec.ts:689 |
+| 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:144；tests/client/tabs/panel-frame.spec.ts:100；tests/client/ui/client-css.spec.ts:248；tests/client/ux/ambient-chrome.spec.ts:261；tests/client/ux/company-hq.spec.ts:689 |
 | 399 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:800；tests/client/ux/company-triggers-shortcuts.spec.ts:227；tests/client/ux/company-turn-tail.spec.ts:188 |
 | 400 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:642；tests/client/cultivation/cultivation-context-picker.spec.ts:197；tests/client/cultivation/cultivation-data.spec.ts:200；tests/client/startup/command-scope-hint.spec.ts:84；tests/client/ux/ambient-chrome.spec.ts:315 |
 | 401 | 2026-11-27 | tests/client/tabs/company-panels.spec.ts:149；tests/client/tabs/tasks-table.spec.ts:143；tests/client/ux/signoff-card.spec.ts:355；tests/client/wiring/attention.spec.ts:468；tests/client/wiring/error-relay.spec.ts:116；tests/client/wiring/error-relay.spec.ts:145；tests/client/wiring/error-ring.spec.ts:204 |

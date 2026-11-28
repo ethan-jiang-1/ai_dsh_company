@@ -110,11 +110,13 @@ export function formatGeneratedAt(value: string, t: CompanyT = defaultT): string
 }
 
 /** 目录视图（纯展示 + 本地筛选；数据读取在页签体内，便于 keyless 静态渲染）。 */
-export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t = defaultT }: {
+export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, onRefresh, refreshTitle, t = defaultT }: {
   readonly catalog: DeliverablesCatalog
   readonly sessionId: SessionId
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
+  readonly onRefresh?: (() => void) | undefined
+  readonly refreshTitle?: string | undefined
   readonly t?: CompanyT
 }) {
   const [filter, setFilter] = useState<Filter>('all')
@@ -192,6 +194,11 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t 
             {counts.notPresented > 0 && <Tag tone="warning">{t('deliverables.notPresented', { count: counts.notPresented })}</Tag>}
             {counts.unledgered > 0 && <Tag tone="warning">{t('deliverables.unledgered', { count: counts.unledgered })}</Tag>}
             {counts.presentUnknown > 0 && <Tag tone="outline">{t('deliverables.presentUnknown', { count: counts.presentUnknown })}</Tag>}
+            {onRefresh !== undefined && (
+              <Button size="sm" variant="ghost" className="wk-catalog-refresh" title={refreshTitle} onClick={onRefresh}>
+                {t('deliverables.reread')}
+              </Button>
+            )}
           </div>
           <div className="wk-search-bar">
             <Input
@@ -221,7 +228,18 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, t 
         </>
       ) : null}
       {filtered.length === 0
-        ? <StateNote text={activeFilter === 'all' && trimmedSearch === '' ? t('deliverables.emptyAll') : t('deliverables.emptyFilter')} />
+        ? (
+            activeFilter === 'all' && trimmedSearch === '' && onRefresh !== undefined
+              ? (
+                <div className="wk-empty-row">
+                  <StateNote text={t('deliverables.emptyAll')} />
+                  <Button size="sm" variant="ghost" title={refreshTitle} onClick={onRefresh}>
+                    {t('deliverables.reread')}
+                  </Button>
+                </div>
+              )
+              : <StateNote text={activeFilter === 'all' && trimmedSearch === '' ? t('deliverables.emptyAll') : t('deliverables.emptyFilter')} />
+          )
         : (
             <HoverCardGroup className="wk-deliverable-list">
               <div role="list" aria-label={t('deliverables.listAria')}>
@@ -335,28 +353,42 @@ export function DeliverablesTab(props: DeliverablesTabProps) {
   const problem = catalogProblemOf(state, catalog)
   const error = problem === null ? null : props.t(problem.key, 'params' in problem ? problem.params : undefined)
 
+  const compact = props.compact === true
+  const refreshTitle = catalog === null
+    ? props.t('deliverables.rereadTitle')
+    : `${props.t('deliverables.staticIndexGenerated', { time: formatGeneratedAt(catalog.generatedAt, props.t) })} · ${props.t('deliverables.rereadTitle')}`
+  const refreshButton = (
+    <Button size="sm" variant="ghost" title={refreshTitle} onClick={reload}>
+      {props.t('deliverables.reread')}
+    </Button>
+  )
+
   return (
     <PanelFrame
       title={props.t('deliverables.title')}
       tone="archive"
       tabProps={props satisfies PanelFrameProps}
-      compact={props.compact === true}
+      compact={compact}
       refreshLabel={catalog === null ? props.t('deliverables.staticIndex') : props.t('deliverables.staticIndexGenerated', { time: formatGeneratedAt(catalog.generatedAt, props.t) })}
-      action={(
-        <Button
-          size="sm"
-          variant="ghost"
-          title={catalog === null ? props.t('deliverables.rereadTitle') : `${props.t('deliverables.staticIndexGenerated', { time: formatGeneratedAt(catalog.generatedAt, props.t) })} · ${props.t('deliverables.rereadTitle')}`}
-          onClick={reload}
-        >
-          {props.t('deliverables.reread')}
-        </Button>
-      )}
+      action={compact ? undefined : refreshButton}
     >
-      {error !== null && <div className="wk-error">{error}</div>}
+      {error !== null && (
+        <div className="wk-empty-row">
+          <div className="wk-error">{error}</div>
+          {compact ? refreshButton : null}
+        </div>
+      )}
       {catalog === null && error === null && <StateNote kind="loading" text={props.t('deliverables.loading')} />}
       {catalog !== null && (
-        <DeliverablesView catalog={catalog} sessionId={props.sessionId} openFinal={props.openFinal} openMotion={props.openMotion} t={props.t} />
+        <DeliverablesView
+          catalog={catalog}
+          sessionId={props.sessionId}
+          openFinal={props.openFinal}
+          openMotion={props.openMotion}
+          onRefresh={compact ? reload : undefined}
+          refreshTitle={compact ? refreshTitle : undefined}
+          t={props.t}
+        />
       )}
     </PanelFrame>
   )

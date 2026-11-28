@@ -66,9 +66,24 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       } as unknown as ComponentProps<typeof SessionRowPulseHover>))
     })
     expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
+    expect(host.querySelector('.wk-role-badge[data-wk-role="ceo"]')).not.toBeNull()
     expect(host.textContent).toContain('CEO')
     expect(host.textContent).toContain('1/3')
     expect(host.textContent).toContain('1')
+
+    const idleSessions = (sel: (state: unknown) => unknown) => sel({
+      projectionsBySession: { 's-idle': { values: { agentPreset: 'cfo' } } },
+    })
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-idle' as SessionId,
+        useSessions: idleSessions,
+        useAttentionItems: (sel: (items: readonly unknown[]) => unknown) => sel([]),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.querySelector('.wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
+    expect(host.textContent).toContain(zh['sessionPulse.ready'])
 
     await act(async () => {
       root.render(createElement(SessionRowPulseHover, {

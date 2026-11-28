@@ -33,7 +33,9 @@ export interface StrategyPanelInjected {
 }
 
 /** 页签体 props = 槽运行时 + 注入面。 */
-export type StrategyPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & StrategyPanelInjected
+export type StrategyPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & StrategyPanelInjected & {
+  readonly compact?: boolean | undefined
+}
 
 /** 字段 → 文案 key。 */
 const FIELD_LABEL: Readonly<Record<StartupField, CompanyKey>> = {
@@ -233,7 +235,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
     && face.options.wikiCheck.checkedAt !== null
 
   return (
-    <PanelFrame title={t('tabs.strategy.label')} tone="structure" tabProps={props} refreshLabel={t('strategy.refresh')}>
+    <PanelFrame title={t('tabs.strategy.label')} tone="structure" tabProps={props} refreshLabel={t('strategy.refresh')} compact={props.compact === true}>
       <div className="wk-strategy-panel">
         <h2 className="wk-strategy-heading">{t('strategy.title')}</h2>
         <p className="wk-strategy-sub">{t('strategy.subtitle')}</p>
@@ -257,7 +259,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
           />
         ))}
         <p className="wk-strategy-hint">{t('strategy.hint.noSave')}</p>
-        <p className="wk-strategy-hint">{t('strategy.hint.close')}</p>
+        {props.compact === true ? null : <p className="wk-strategy-hint">{t('strategy.hint.close')}</p>}
         <Button
           size="sm"
           variant="ghost"

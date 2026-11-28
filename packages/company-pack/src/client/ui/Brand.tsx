@@ -16,6 +16,27 @@ export function DreamTeamBrandName({ t }: { readonly t: CompanyT }): ReactNode {
   return <span>{identity.productName || t('brand.name')}</span>
 }
 
+function DreamTeamEmblemSvg({ size }: { readonly size: number }): ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+      <rect x="2" y="2" width="32" height="32" rx="10" fill="var(--dsw-alias-brand-primary)" />
+      <path
+        d="M18 8.5L25.8 13v9L18 26.5 10.2 22v-9L18 8.5Z"
+        stroke="var(--dsw-alias-label-primary-inverted)"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="18" cy="17.5" r="2.6" fill="var(--dsw-alias-label-primary-inverted)" />
+      <path
+        d="M18 11.2v3.2M12.8 20.5l2.8-1.6M23.2 20.5l-2.8-1.6"
+        stroke="var(--dsw-alias-label-primary-inverted)"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 /**
  * Render the Dream Team geometric emblem in `conversation.hero.brand.mark`.
  * Uses pure `--dsw-alias-*` tokens so Light and Dark themes invert cleanly.
@@ -31,22 +52,27 @@ export function DreamTeamHeroMark({ size = 34, className }: {
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <svg width={size} height={size} viewBox="0 0 36 36" fill="none">
-        <rect x="2" y="2" width="32" height="32" rx="10" fill="var(--dsw-alias-brand-primary)" />
-        <path
-          d="M18 8.5L25.8 13v9L18 26.5 10.2 22v-9L18 8.5Z"
-          stroke="var(--dsw-alias-label-primary-inverted)"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-        <circle cx="18" cy="17.5" r="2.6" fill="var(--dsw-alias-label-primary-inverted)" />
-        <path
-          d="M18 11.2v3.2M12.8 20.5l2.8-1.6M23.2 20.5l-2.8-1.6"
-          stroke="var(--dsw-alias-label-primary-inverted)"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-      </svg>
+      <DreamTeamEmblemSvg size={size} />
+    </span>
+  )
+}
+
+/**
+ * Render the same Dream Team geometric emblem in `sidebar.brand.mark` (expanded header & collapsed rail).
+ * Uses a distinct `data-company-sidebar-brand` marker so Hero probe selectors stay unambiguous.
+ */
+export function DreamTeamSidebarMark({ size = 24, className }: {
+  readonly size?: number | undefined
+  readonly className?: string | undefined
+}): ReactNode {
+  return (
+    <span
+      className={className === undefined ? 'wk-sidebar-brand-mark' : `wk-sidebar-brand-mark ${className}`}
+      data-company-sidebar-brand=""
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <DreamTeamEmblemSvg size={size} />
     </span>
   )
 }

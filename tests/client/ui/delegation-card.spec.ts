@@ -82,13 +82,16 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
     const html = renderToStaticMarkup(createElement(DelegationCard, {
       toolName: 'vp_eng',
       block: settled(BRIEF, '结论：可行。'),
+      inspect: () => {},
       t,
     } as unknown as CardProps))
     expect(html).toContain('data-tool="vp_eng"')
     expect(html).toContain('data-state="ok"')
+    expect(html).toContain('data-wk-role="vp-eng"')
     expect(html).toContain('委派')
     expect(html).toContain('VP-Eng · 研发')
     expect(html).toContain('已交稿')
+    expect(html).toContain('查看轨迹')
     expect(html).toContain('技术可行性评估')
   })
 

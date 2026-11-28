@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { FloatRectLike } from './ui/float-geometry.ts'
-import { DreamTeamBrandName, DreamTeamHeroMark } from './ui/Brand.tsx'
+import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './ui/Brand.tsx'
 import { COMPANY_NS, en, zh } from './locales.ts'
 import { startInstanceGuard } from './wiring/instance-guard.ts'
 import { createAttentionRegistry } from './wiring/attention-registry.ts'
@@ -378,6 +378,9 @@ function registerToolCards(ctx: ClientContext): void {
 
 function registerSidebarIdentity(ctx: ClientContext): void {
   ctx.inject(['sessions', 'remote.workspaceFiles', 'slots'], (scoped) => {
+    scoped.slots.inject('sidebar.brand.mark', () =>
+      scoped.slots.register({ name: 'sidebar.brand.mark', locale: COMPANY_NS }, DreamTeamSidebarMark))
+
     scoped.slots.inject('sidebar.brand.name', () =>
       scoped.slots.register({ name: 'sidebar.brand.name', locale: COMPANY_NS }, DreamTeamBrandName))
 
