@@ -22,6 +22,9 @@
 |---|---|---|---|
 | replace | `ui-trajectory` | `@deepseek-ai/dsh-client-ui-trajectory` | disabled |
 | replace | `ui-sidebar-terminal` | `@deepseek-ai/dsh-client-ui-sidebar-terminal` | disabled |
+| replace | `ui-plugin-manager` | `@deepseek-ai/dsh-client-ui-plugin-manager` | disabled |
+| replace | `ui-schedule` | `@deepseek-ai/dsh-client-ui-schedule` | disabled |
+| replace | `entry-customization` | `@deepseek-ai/dsh-client-ui-entry-customization` | disabled |
 | replace | `locale` | `@deepseek-ai/dsh-client-locale` | override |
 | replace | `agent-preset-registry` | `@deepseek-ai/dsh-agent-preset-registry` | override |
 | insert | `company-session-search` | `cordis:group` | cordis:group |

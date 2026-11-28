@@ -31,27 +31,32 @@ function topLevelRow(text: string, id: string): string {
   return out.join('\n')
 }
 
-describe('company profile UI 收口：Trajectory / New terminal', () => {
-  it.each(['ui-trajectory', 'ui-sidebar-terminal'])('web-app 确有 %s 行（禁用的是真行，不是拼错）', (id) => {
+describe('company profile UI 收口：出厂冗余入口整行禁用', () => {
+  it.each([
+    'ui-trajectory',
+    'ui-sidebar-terminal',
+    'ui-plugin-manager',
+    'ui-schedule',
+    'entry-customization',
+  ])('web-app 确有 %s 行（禁用的是真行，不是拼错）', (id) => {
     expect(WEB_APP_PATCH, `web-app bundle 缺 ${id}；上游改名/删行后本 patch 会静默 not-found`)
       .toMatch(new RegExp(`^\\s+- id: ${id}$`, 'm'))
   })
 
-  it('ui-trajectory 被替换行禁用（只去视图，轨迹数据/会话日志仍在）', () => {
-    const row = topLevelRow(PACK_PATCH, 'ui-trajectory')
-    expect(row, '缺顶层 ui-trajectory 替换行').not.toBe('')
-    expect(row).toContain("name: '@deepseek-ai/dsh-client-ui-trajectory'")
+  it.each([
+    ['ui-trajectory', '@deepseek-ai/dsh-client-ui-trajectory'],
+    ['ui-sidebar-terminal', '@deepseek-ai/dsh-client-ui-sidebar-terminal'],
+    ['ui-plugin-manager', '@deepseek-ai/dsh-client-ui-plugin-manager'],
+    ['ui-schedule', '@deepseek-ai/dsh-client-ui-schedule'],
+    ['entry-customization', '@deepseek-ai/dsh-client-ui-entry-customization'],
+  ])('%s 被顶层替换行禁用（%s）', (id, pkg) => {
+    const row = topLevelRow(PACK_PATCH, id)
+    expect(row, `缺顶层 ${id} 替换行`).not.toBe('')
+    expect(row).toContain(`name: '${pkg}'`)
     expect(row).toMatch(/^\s+disabled: true$/m)
   })
 
-  it('ui-sidebar-terminal 被替换行禁用（入口 + tab 类型 + 快捷键一起消失）', () => {
-    const row = topLevelRow(PACK_PATCH, 'ui-sidebar-terminal')
-    expect(row, '缺顶层 ui-sidebar-terminal 替换行').not.toBe('')
-    expect(row).toContain("name: '@deepseek-ai/dsh-client-ui-sidebar-terminal'")
-    expect(row).toMatch(/^\s+disabled: true$/m)
-  })
-
-  it('terminal-controller 不跟着禁用（D4：保留无 UI 的宿主服务，回滚面小）', () => {
-    expect(PACK_PATCH).not.toMatch(/^- id: terminal-controller$/m)
+  it.each(['terminal-controller', 'schedule'])('宿主服务 %s 不跟着禁用（仅隐藏前端入口，能力与回滚面保留）', (id) => {
+    expect(PACK_PATCH).not.toMatch(new RegExp(`^- id: ${id}$`, 'm'))
   })
 })

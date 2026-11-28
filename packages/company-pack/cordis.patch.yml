@@ -7,20 +7,31 @@
 # 依赖纪律（R5a 起）：runtime 依赖声明为 peerDependencies（不精确钉死；pre-stable API），
 # 已认证 tag 台账在 tools/lib/core/compat-tags.json（不随包分发）—— 合同见 docs/contracts/release.md。
 
-# ── 产品 UI 收口（2026-11-02：去掉 Trajectory 页签与 New Terminal 入口）──
-# 两行都是 web-app 出厂 UI 行；整行 disabled 是唯一不碰 vendor 的窄口径。
-# 已知预期 WARN（2026-11-17 实证登记，非缺陷）：ui-trajectory 被 disabled 后，上游 attachment 行
-# 的 inject 指针悬空，preset-smoke 每跑必报一条「非本包模块 inject 引用未知包名」——
-# ui-scene 真页面错误环零命中 + 10 页签金样一致（2026-11-17），无用户可见残缺；
-# 处置 = 知悉，不建门禁。若上游修复该 inject，这条 WARN 会自行消失。
+# ── 产品 UI 收口（2026-11-02 起；2026-11-29 扩）──
+# 以下 5 行都是 web-app 出厂 UI 行；整行 disabled 是唯一不碰 vendor 的窄口径：
+# - ui-trajectory / ui-sidebar-terminal（2026-11-02）：去掉 Trajectory 页签与 New Terminal 入口；
+# - ui-plugin-manager / ui-schedule / entry-customization（2026-11-29）：去掉左侧栏「插件」/「自动化任务」/「更多」
+#   与右侧开始页「更多工具」（entry-customization 同时拥有左右两处「更多/更多工具」入口）。
+# 宿主侧服务（terminal-controller / schedule / plugin-manager）保持 active，CLI（dsh plugin ...）与角色 tool-schedule 不受影响。
+# 已知预期 WARN（非缺陷）：ui-trajectory 与 ui-plugin-manager 被 disabled 后，上游伴随行
+# （ui-attachment / ui-settings-{shell,agent-loop,subagent,web-search}）的 inject 指针悬空，
+# preset-smoke 报非致命「非本包模块 inject 引用未知包名」WARN，运行态静默无报错、无用户可见残缺。
 # 不用 developerTools 开关：它连带代码差异/交互预览与 built-in ptc/minimal，且是每用户设置。
-# 用户决定与验收 = _backlog/_archive/settled_issues/2026-11-02-remove-trajectory-terminal-ui.md（仓库内，不随包）；
-# 落地 Note = notes/implemented/2026-11-02-remove-trajectory-terminal-ui.md。（仓库内，不随包）
+# 历史决策 Note = notes/implemented/2026-11-02-remove-trajectory-terminal-ui.md。（仓库内，不随包）
 - id: ui-trajectory
   name: '@deepseek-ai/dsh-client-ui-trajectory'
   disabled: true
 - id: ui-sidebar-terminal
   name: '@deepseek-ai/dsh-client-ui-sidebar-terminal'
+  disabled: true
+- id: ui-plugin-manager
+  name: '@deepseek-ai/dsh-client-ui-plugin-manager'
+  disabled: true
+- id: ui-schedule
+  name: '@deepseek-ai/dsh-client-ui-schedule'
+  disabled: true
+- id: entry-customization
+  name: '@deepseek-ai/dsh-client-ui-entry-customization'
   disabled: true
 
 # ── 语言缺省（Phase A1）：替换 web-app 的 locale 行，缺省中文 ──
