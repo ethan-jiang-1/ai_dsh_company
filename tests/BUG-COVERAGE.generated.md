@@ -8,15 +8,14 @@
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 413 |
-| 有具名守卫 | 310 |
-| 无具名守卫 | 103 |
-| 覆盖率 | 75.1% |
+| 有具名守卫 | 311 |
+| 无具名守卫 | 102 |
+| 覆盖率 | 75.3% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
-| 413 | 2026-11-28 | cultivation-revoke-modal-fullwidth-and-masked-error |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |
@@ -411,11 +410,11 @@
 | 397 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:609；tests/client/cultivation/cultivation-compose-context.spec.ts:261；tests/client/tabs/delegation-flow-panel.spec.ts:72；tests/client/wiring/instance-guard.spec.ts:110 |
 | 398 | 2026-11-27 | tests/client/tabs/deliverables-tab-states.spec.ts:144；tests/client/tabs/panel-frame.spec.ts:100；tests/client/ui/client-css.spec.ts:249；tests/client/ux/ambient-chrome.spec.ts:262；tests/client/ux/company-hq.spec.ts:700 |
 | 399 | 2026-11-27 | tests/client/ux/company-hq.spec.ts:811；tests/client/ux/company-triggers-shortcuts.spec.ts:269；tests/client/ux/company-turn-tail.spec.ts:188 |
-| 400 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:642；tests/client/cultivation/cultivation-context-picker.spec.ts:198；tests/client/cultivation/cultivation-data.spec.ts:200；tests/client/startup/command-scope-hint.spec.ts:84；tests/client/ux/ambient-chrome.spec.ts:316 |
+| 400 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:643；tests/client/cultivation/cultivation-context-picker.spec.ts:198；tests/client/cultivation/cultivation-data.spec.ts:200；tests/client/startup/command-scope-hint.spec.ts:84；tests/client/ux/ambient-chrome.spec.ts:316 |
 | 401 | 2026-11-27 | tests/client/tabs/company-panels.spec.ts:149；tests/client/tabs/tasks-table.spec.ts:143；tests/client/ux/signoff-card.spec.ts:357；tests/client/wiring/attention.spec.ts:470；tests/client/wiring/error-relay.spec.ts:116；tests/client/wiring/error-relay.spec.ts:145；tests/client/wiring/error-ring.spec.ts:204 |
 | 402 | 2026-11-27 | tests/client/ui/client-css.spec.ts:261 |
 | 403 | 2026-11-27 | tests/client/tabs/panel-frame.spec.ts:105；tests/client/ui/client-css.spec.ts:270；tests/client/ux/company-hq.spec.ts:890；tests/client/ux/company-hub-tabs.spec.ts:223；tests/client/wiring/instance-guard.spec.ts:136 |
-| 404 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:716；tests/client/ux/ambient-chrome.spec.ts:316；tests/client/wiring/attention-source.spec.ts:35 |
+| 404 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:717；tests/client/ux/ambient-chrome.spec.ts:316；tests/client/wiring/attention-source.spec.ts:35 |
 | 405 | 2026-11-27 | tests/client/cultivation/cultivation-context.spec.ts:323；tests/client/cultivation/cultivation-copy.spec.ts:120；tests/host/cultivation/cultivation-command.spec.ts:535；tests/host/cultivation/cultivation-command.spec.ts:561；tests/host/cultivation/cultivation-context.spec.ts:198；tests/host/run-bundle/write-gate.spec.ts:105 |
 | 406 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:155 |
 | 407 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:200 |
@@ -424,6 +423,7 @@
 | 410 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1367 |
 | 411 | 2026-11-28 | tests/client/ui/client-css.spec.ts:349；tests/client/ux/company-resources.spec.ts:663 |
 | 412 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:337；tests/client/ui/client-css.spec.ts:374 |
+| 413 | 2026-11-28 | tests/client/cultivation/cultivation-board-actions.spec.ts:643 |
 | 414 | 2026-11-28 | tests/client/ux/company-triggers-shortcuts.spec.ts:313 |
 | 415 | 2026-11-28 | tests/client/cultivation/cultivation-context.spec.ts:355；tests/client/ux/company-hq.spec.ts:1479 |
 | 416 | 2026-11-28 | tests/client/ux/company-resources.spec.ts:825 |

@@ -278,7 +278,7 @@ export function DagPanel({
         </marker>
         {layout.nodes.map((node, nodeIndex) => (
           <clipPath key={`clip-${node.id}`} id={`${markerPrefix}-node-clip-${String(nodeIndex)}`}>
-            <rect x={0} y={0} width={node.width} height={node.height} rx={8} />
+            <rect x={-9} y={-7} width={node.width} height={node.height} rx={8} />
           </clipPath>
         ))}
       </defs>

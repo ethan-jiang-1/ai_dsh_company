@@ -93,7 +93,7 @@ describe('BoardPanel & DagPanel i18n', () => {
           waitingOn: 1,
           x: 10,
           y: 10,
-          width: 140,
+          width: 176,
           height: 54,
         }],
         edges: [],

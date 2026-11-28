@@ -639,7 +639,8 @@ describe('渲染入口自检', () => {
     assertEnglishUiClean(enText, 'BUG-397 live locale switch')
   })
 
-  it('BUG-400：records=null 与 reachable=true/feedback=null 显示读取态、撤回等待时禁用取消并互斥验证表单、卸载不误回调', async () => {
+  // 负例留证 2026-11-28：撤回 Modal 带 .wk-cultivation-confirm（width:100%）且失败不渲染弹窗 alert ⇒ BUG-413 红；去类并内显 alert 即绿。BUG-413
+  it('BUG-400 / BUG-413：records=null 与 reachable=true/feedback=null 显示读取态、撤回等待时禁用取消并互斥验证表单、卸载不误回调', async () => {
     // 1. records=null & feedback=null & reachable=true -> loading copy, NOT unreachable
     const { container: loadingBox } = mount({
       records: null,
@@ -755,7 +756,6 @@ describe('渲染入口自检', () => {
     expect(container.querySelector('[aria-label="培养待审收件箱"]')).not.toBeNull()
     expect(container.textContent).toContain('毛利底线复盘')
 
-// 负例留证 2026-11-28：撤回 Modal 带 .wk-cultivation-confirm（width:100%）且失败不渲染弹窗 alert ⇒ BUG-413 红；去类并内显 alert 即绿。BUG-413
 // 负例留证 2026-11-28：CultivationJournal / CultivationFeedback 漏挂 wk-cultivation-list 且 CultivationMine 长标签无 wk-tag-wrap ⇒ 窄屏挤压叠行（BUG-414）；补齐即绿。BUG-414
     // PathLabel used for file-path provenance in BOTH CultivationInbox and CultivationAdopted
     const pathTitles = [...container.querySelectorAll('[data-path-label]')].map(el => el.getAttribute('title'))
