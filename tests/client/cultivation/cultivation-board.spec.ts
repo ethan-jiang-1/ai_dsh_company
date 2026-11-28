@@ -222,9 +222,10 @@ describe('背景卡：有 contexts 的记录（D1=A / D2=A）', () => {
     expect(markup).not.toContain('出处：会话「收口检查」')
   })
 
-  it('无 contexts 的旧记录仍显示「出处：…」', () => {
+  it('无 contexts 的旧记录仍显示「出处：…」（路径出处走 PathLabel）', () => {
     const markup = render({ records: [record({ source: 'deliverables/x/final.md' })] })
-    expect(markup).toContain('出处：deliverables/x/final.md')
+    expect(markup).toContain('data-path-label="true"')
+    expect(markup.replace(/<[^>]+>/g, '')).toContain('出处：deliverables/x/final.md')
   })
 
   it('无 openContext 时不渲染「打开会话」（不出死按钮）', () => {

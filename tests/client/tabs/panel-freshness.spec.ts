@@ -42,4 +42,17 @@ describe('页签新鲜度文案', () => {
     expect(html).not.toContain('每 5 秒')
   })
 
+  it('LedgerTab 接通投影脉冲（useProjection）时声明实时更新，不再误报每 30 秒同步', () => {
+    const html = renderToStaticMarkup(createElement(LedgerTab, {
+      sessionId: 'session-test',
+      readLedger: async () => null,
+      useProjection: () => ({ revision: 1 }),
+      useTabInfo: () => ({ tab: { id: 'stub-tab', contentId: 'stub-content' } }),
+      floatTab: () => {},
+      unfloatTab: () => {},
+    } as never))
+    expect(html).toContain('实时')
+    expect(html).not.toContain('每 30 秒同步')
+  })
+
 })

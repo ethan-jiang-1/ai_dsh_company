@@ -80,6 +80,8 @@ export interface CultivationBoardProps {
   readonly intentScope?: ComposeIntentTarget | undefined
   /** 首屏默认折叠可达的 journal 素材块（不可达行自动展开不隐瞒，P2.1）。 */
   readonly defaultCollapseJournal?: boolean | undefined
+  /** HQ 跨角色只读巡检态（隐藏孤立创作标题、本会话赞踩与跨会话误导斜杠回退）。 */
+  readonly readOnlyRole?: boolean | undefined
 }
 
 /** 一条记录的操作行文案（待办给命令、已处理给回执）——**只在没有动作面时**当降级文案用。 */
@@ -103,6 +105,8 @@ export function CultivationBoard(props: CultivationBoardProps) {
     capControl,
   } = board
 
+  const readOnlyInspection = props.readOnlyRole === true && actions === undefined
+
   return (
     <>
       <div className="wk-activity-block" aria-label={CULTIVATION_COPY.boardAria}>
@@ -114,10 +118,12 @@ export function CultivationBoard(props: CultivationBoardProps) {
         </div>
       </div>
 
-      <div className="wk-activity-block wk-cultivation-main" aria-label={CULTIVATION_COPY.boardMainAria}>
-        <strong>{CULTIVATION_COPY.boardMainTitle}</strong>
-        <div className="wk-meta">{CULTIVATION_COPY.boardMainSub}</div>
-      </div>
+      {!readOnlyInspection && (
+        <div className="wk-activity-block wk-cultivation-main" aria-label={CULTIVATION_COPY.boardMainAria}>
+          <strong>{CULTIVATION_COPY.boardMainTitle}</strong>
+          <div className="wk-meta">{CULTIVATION_COPY.boardMainSub}</div>
+        </div>
+      )}
 
       {viewer !== null && actions !== undefined && (
         <CultivationCompose
@@ -136,7 +142,7 @@ export function CultivationBoard(props: CultivationBoardProps) {
         />
       )}
 
-      <CultivationInbox board={board} roleLabel={roleLabel} />
+      <CultivationInbox board={board} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
 
       <CultivationMine inbox={inbox} roleLabel={roleLabel} capList={capList} capControl={capControl} />
 
@@ -144,7 +150,9 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       <CultivationJournal rows={props.journalRows} defaultCollapsed={props.defaultCollapseJournal} />
 
-      <CultivationFeedback feedback={props.feedback} reachable={props.feedbackReachable} />
+      {!readOnlyInspection && (
+        <CultivationFeedback feedback={props.feedback} reachable={props.feedbackReachable} />
+      )}
 
       <details className="wk-activity-block wk-diag-details">
         <summary><strong>{CULTIVATION_COPY.boardHow}</strong></summary>

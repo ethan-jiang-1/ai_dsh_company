@@ -581,17 +581,33 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           : null
 
         const finalPath = catEntry?.path ?? null
-        const dirPath = catEntry !== null
-          ? (catEntry.dir.startsWith(`${catEntry.root}/`) || catEntry.dir === catEntry.root
-              ? catEntry.dir
-              : `${catEntry.root}/${catEntry.dir}`)
-          : `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
+        const dirFromPath = (path: string | null): string | null => {
+          if (path === null) return null
+          const trimmed = path.trim().replace(/\/+$/, '')
+          const slash = trimmed.lastIndexOf('/')
+          return slash > 0 ? trimmed.slice(0, slash) : null
+        }
+        const resolveMotionDir = (): string => {
+          if (catEntry === null) return `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
+          const rootClean = catEntry.root.trim().replace(/\/+$/, '')
+          const rawDir = catEntry.dir.trim().replace(/\/+$/, '')
+          if (rawDir !== '' && rawDir !== rootClean) {
+            return rawDir.startsWith(`${rootClean}/`)
+              ? rawDir
+              : `${rootClean}/${rawDir}`
+          }
+          return dirFromPath(catEntry.path) ?? `${rootClean}/${parsed.slug}`
+        }
+        const dirPath = resolveMotionDir()
 
         const loadDrafts = async (): Promise<readonly CompanyMotionDraftEntry[]> => {
           const subDrafts = await deps.listDrafts(parsed.sessionId, `${dirPath}/drafts`, signal).catch(() => [])
           if (subDrafts.length > 0 || signal.aborted) return subDrafts
           const rootFiles = await deps.listDrafts(parsed.sessionId, dirPath, signal).catch(() => [])
-          return rootFiles.filter(entry => entry.name !== 'final.md' && entry.name !== 'meta.md')
+          return rootFiles.filter(entry => {
+            const lower = entry.name.toLowerCase()
+            return lower.endsWith('.md') && lower !== 'final.md' && lower !== 'meta.md'
+          })
         }
 
         const [finalPreview, drafts] = await Promise.all([

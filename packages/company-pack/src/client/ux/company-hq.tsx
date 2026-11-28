@@ -280,14 +280,19 @@ function HqCultivationWorkshop({
   const [retryNonce, setRetryNonce] = useState(0)
   const [workshop, setWorkshop] = useState<WorkshopState>({ status: 'waiting' })
 
-  const activeRequested = requestedRole ?? null
-  const effectiveRole: string | null = activeRequested ?? localRole ?? viewerRole
+  const isControlledRole = onSelectRole !== undefined
+  const effectiveRole: string | null = isControlledRole
+    ? (requestedRole ?? viewerRole)
+    : (localRole ?? requestedRole ?? viewerRole)
   const effectiveRoleId: RoleId | null = effectiveRole !== null && isRoleId(effectiveRole) ? effectiveRole : null
   const workshopRoleId: RoleId | null = viewerRole !== null && isRoleId(viewerRole) ? viewerRole : null
   const isReadOnlyInspection = effectiveRole !== null && effectiveRole !== viewerRole
   const pickRole = (role: RoleId): void => {
+    if (isControlledRole) {
+      onSelectRole(role)
+      return
+    }
     setLocalRole(role)
-    onSelectRole?.(role)
   }
 
   const started = mainSessionId !== undefined && startedSession === mainSessionId
@@ -297,6 +302,7 @@ function HqCultivationWorkshop({
 
   useEffect(() => {
     setRetryNonce(0)
+    setLocalRole(null)
   }, [mainSessionId])
 
   useEffect(() => {
@@ -404,6 +410,7 @@ function HqCultivationWorkshop({
               language={lang}
               intentScope="hq"
               defaultCollapseJournal
+              readOnlyRole={isReadOnlyInspection}
               viewerRole={effectiveRole}
               viewerLabel={effectiveRole === null ? null : roleText(effectiveRole, 'label', t, roleLabel(effectiveRole))}
               workspaceLabel={workspaceLabelOf(cwd)}

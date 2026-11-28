@@ -3,7 +3,7 @@
  * 只读 board 状态；控件/文案/错误原话与拆前逐字一致。
  */
 import { joinList } from '../ui/list-separator.ts'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { isInSessionSource, roleLabel as defaultRoleLabel, type CultivationRecord } from '../../lib/cultivation/cultivation.ts'
 import { CULTIVATION_COPY, cultivationListSeparator, formatCultivationReadReason, adoptLine, resolveDraftProblem } from './cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
@@ -18,7 +18,11 @@ function recordProvenance(record: CultivationRecord, roleLabel: (role: string) =
   return CULTIVATION_COPY.inboxProvenance(proposer, roleLabel(record.targetRole))
 }
 
-export function CultivationInbox({ board, roleLabel = defaultRoleLabel }: { readonly board: CultivationBoardState; readonly roleLabel?: (role: string) => string }) {
+export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnlyRole = false }: {
+  readonly board: CultivationBoardState
+  readonly roleLabel?: (role: string) => string
+  readonly readOnlyRole?: boolean | undefined
+}) {
   const {
     inbox,
     actions,
@@ -92,14 +96,35 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel }: { read
                       )}
                       {record.work !== undefined && record.work !== '' && <span className="wk-row-task">{CULTIVATION_COPY.inboxWork(record.work)}</span>}
                       <span className="wk-meta">{recordProvenance(record, roleLabel)}</span>
-                      <span className="wk-meta">
-                        {stampOf(record.id) === null ? '' : CULTIVATION_COPY.inboxStamp(String(stampOf(record.id)))}
-                        {(record.contexts?.length ?? 0) > 0
-                          ? ''
-                          : isInSessionSource(record.source)
-                            ? CULTIVATION_COPY.inboxSourceSession
-                            : record.source !== '' ? `${stampOf(record.id) === null ? '' : ' · '}${CULTIVATION_COPY.inboxSourceRecorded(record.source).replace(' · ', '')}` : CULTIVATION_COPY.inboxSourceMissing}
-                      </span>
+                      {(() => {
+                        const stamp = stampOf(record.id)
+                        const hasContext = (record.contexts?.length ?? 0) > 0
+                        const isPathSource = !hasContext
+                          && record.source !== ''
+                          && !isInSessionSource(record.source)
+                          && (record.source.includes('/') || record.source.includes('\\'))
+                        if (isPathSource) {
+                          return (
+                            <span className="wk-meta wk-cultivation-source">
+                              <span>
+                                {stamp === null ? '' : `${CULTIVATION_COPY.inboxStamp(String(stamp))} · `}
+                                {CULTIVATION_COPY.inboxSourcePrefix}
+                              </span>
+                              <PathLabel path={record.source} />
+                            </span>
+                          )
+                        }
+                        return (
+                          <span className="wk-meta">
+                            {stamp === null ? '' : CULTIVATION_COPY.inboxStamp(String(stamp))}
+                            {hasContext
+                              ? ''
+                              : isInSessionSource(record.source)
+                                ? CULTIVATION_COPY.inboxSourceSession
+                                : record.source !== '' ? `${stamp === null ? '' : ' · '}${CULTIVATION_COPY.inboxSourceRecorded(record.source).replace(' · ', '')}` : CULTIVATION_COPY.inboxSourceMissing}
+                          </span>
+                        )
+                      })()}
                       {record.contextProblem != null && (
                         <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</div>
                       )}
@@ -169,11 +194,13 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel }: { read
                         )
                       })()}
                       {actions === undefined
-                        ? (
-                          <span className="wk-row-task">
-                            {CULTIVATION_COPY.inboxCommand(record.id)}
-                          </span>
-                        )
+                        ? (readOnlyRole
+                          ? null
+                          : (
+                            <span className="wk-row-task">
+                              {CULTIVATION_COPY.inboxCommand(record.id)}
+                            </span>
+                          ))
                         : (
                           <div className="wk-cultivation-actions">
                             <Button

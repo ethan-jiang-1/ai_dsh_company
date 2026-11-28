@@ -301,10 +301,10 @@
 | 287 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:51 |
 | 289 | 2026-11-20 | tests/repo/structure/dev-entry-guards.spec.ts:63 |
 | 290 | 2026-11-20 | tests/client/startup/command-scope-hint.spec.ts:32 |
-| 291 | 2026-11-21 | tests/client/cultivation/cultivation-board.spec.ts:240；tests/client/cultivation/cultivation-board.spec.ts:272；tests/client/cultivation/cultivation-board.spec.ts:310 |
+| 291 | 2026-11-21 | tests/client/cultivation/cultivation-board.spec.ts:241；tests/client/cultivation/cultivation-board.spec.ts:273；tests/client/cultivation/cultivation-board.spec.ts:311 |
 | 292 | 2026-11-21 | tests/client/presence/attention-history.spec.ts:40；tests/client/tabs/attention-tab.spec.ts:69；tests/client/tabs/attention-tab.spec.ts:164 |
 | 293 | 2026-11-21 | tests/client/startup/command-scope-hint.spec.ts:147 |
-| 294 | 2026-11-21 | tests/client/cultivation/cultivation-board.spec.ts:300 |
+| 294 | 2026-11-21 | tests/client/cultivation/cultivation-board.spec.ts:301 |
 | 295 | 2026-11-21 | tests/client/wiring/attention.spec.ts:234 |
 | 296 | 2026-11-21 | tests/tools/client-bundle.spec.ts:36 |
 | 297 | 2026-11-22 | tests/client/startup/startup-load.spec.ts:15；tests/client/startup/strategy-panel.spec.ts:129 |
@@ -312,12 +312,12 @@
 | 299 | 2026-11-22 | tests/client/wiring/attention-observers.spec.ts:137；tests/client/wiring/attention.spec.ts:269 |
 | 300 | 2026-11-22 | tests/lib/cultivation/cultivation-record-time.spec.ts:12 |
 | 301 | 2026-11-22 | tests/client/startup/strategy-panel-input.spec.ts:59 |
-| 302 | 2026-11-22 | tests/client/cultivation/cultivation-board.spec.ts:320；tests/lib/cultivation/cultivation-record-time.spec.ts:30 |
+| 302 | 2026-11-22 | tests/client/cultivation/cultivation-board.spec.ts:321；tests/lib/cultivation/cultivation-record-time.spec.ts:30 |
 | 303 | 2026-11-22 | tests/client/tabs/ledger-tab.spec.ts:84 |
 | 304 | 2026-11-22 | tests/client/presence/attention-history.spec.ts:82；tests/client/presence/attention-parity.property.spec.ts:46 |
 | 305 | 2026-11-22 | tests/client/tabs/attention-tab.spec.ts:201 |
-| 306 | 2026-11-22 | tests/client/cultivation/cultivation-board.spec.ts:353；tests/client/cultivation/list-caps-consumed.spec.ts:19 |
-| 307 | 2026-11-22 | tests/client/cultivation/cultivation-board.spec.ts:372 |
+| 306 | 2026-11-22 | tests/client/cultivation/cultivation-board.spec.ts:354；tests/client/cultivation/list-caps-consumed.spec.ts:19 |
+| 307 | 2026-11-22 | tests/client/cultivation/cultivation-board.spec.ts:373 |
 | 308 | 2026-11-22 | tests/client/ux/company-hq.spec.ts:49 |
 | 309 | 2026-11-22 | tests/lib/cultivation/cultivation.spec.ts:337 |
 | 310 | 2026-11-22 | tests/client/tabs/deliverables-catalog.spec.ts:232 |
@@ -400,7 +400,7 @@
 | 387 | 2026-11-27 | tests/client/ui/client-css.spec.ts:219；tests/client/ui/client-css.spec.ts:238；tests/client/ux/company-hub-tabs.spec.ts:182 |
 | 388 | 2026-11-27 | tests/client/presence/attention-parity.property.spec.ts:252；tests/client/tabs/attention-tab.spec.ts:363；tests/client/wiring/attention.spec.ts:539 |
 | 389 | 2026-11-27 | tests/client/ux/signoff-card.spec.ts:118；tests/host/commands/signoff-language.spec.ts:78 |
-| 390 | 2026-11-27 | tests/client/tabs/attention-tab.spec.ts:88；tests/client/tabs/company-tabs-body.spec.ts:212；tests/client/ux/company-hq.spec.ts:540；tests/lib/presence/presence-board.spec.ts:147；tests/lib/shared/text-and-status.spec.ts:33 |
+| 390 | 2026-11-27 | tests/client/tabs/attention-tab.spec.ts:88；tests/client/tabs/company-tabs-body.spec.ts:239；tests/client/ux/company-hq.spec.ts:540；tests/lib/presence/presence-board.spec.ts:147；tests/lib/shared/text-and-status.spec.ts:33 |
 | 391 | 2026-11-27 | tests/client/cultivation/cultivation-copy.spec.ts:82；tests/client/i18n/locales.spec.ts:43；tests/client/tabs/panel-frame.spec.ts:89 |
 | 392 | 2026-11-27 | tests/client/ux/signoff-card.spec.ts:167 |
 | 393 | 2026-11-27 | tests/client/startup/command-scope-hint.spec.ts:43；tests/client/ux/ambient-chrome.spec.ts:307；tests/client/ux/company-hq.spec.ts:600；tests/client/ux/contextual-actions.spec.ts:158；tests/client/wiring/company-context-wiring.spec.ts:112；tests/client/wiring/company-context-wiring.spec.ts:137 |

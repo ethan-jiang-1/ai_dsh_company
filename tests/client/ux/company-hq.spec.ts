@@ -1175,18 +1175,62 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
     const btnLabels = [...host.querySelectorAll('button')].map(b => b.textContent?.trim())
     expect(btnLabels).not.toContain(CULTIVATION_COPY.adopt)
+    expect(btnLabels).not.toContain(CULTIVATION_COPY.reject)
     expect(btnLabels).not.toContain(CULTIVATION_COPY.revoke)
+    expect(btnLabels).not.toContain(CULTIVATION_COPY.verifyPass)
+    expect(btnLabels).not.toContain(CULTIVATION_COPY.verifyFail)
     expect(btnLabels).not.toContain(CULTIVATION_COPY.composeOpen)
+    // Cross-role read-only inspection hides orphaned compose heading, current-session ratings, and misleading slash command fallback
+    expect(host.textContent).not.toContain('/cultivation adopt cfo-open')
+    expect(host.textContent).not.toContain(CULTIVATION_COPY.boardMainTitle)
+    expect(host.textContent).not.toContain(CULTIVATION_COPY.feedbackTitle)
     const startRoleBtn = host.querySelector('[data-hq-cultivation-readonly] button') as HTMLButtonElement
     await act(async () => { startRoleBtn.click() })
     expect(startRoleSession).toHaveBeenCalledWith('cfo')
 
-    // Switch back to CEO (viewerRole): restores full write actions
-    const ceoPill = host.querySelector('[data-hq-cultivation-role="ceo"]') as HTMLButtonElement
-    await act(async () => { ceoPill.click() })
+    // Click VP-Eng pill then reset requestedRole -> null externally (e.g. openHq('cultivation')): MUST return to viewerRole (CEO) without localRole shadowing
+    const vpEngPill = host.querySelector('[data-hq-cultivation-role="vp-eng"]') as HTMLButtonElement
+    await act(async () => { vpEngPill.click() })
+    await renderHq()
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
+    hqStore.selectCultivationRole(null)
     await renderHq()
     expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
     expect([...host.querySelectorAll('button')].map(b => b.textContent?.trim())).toContain(CULTIVATION_COPY.composeOpen)
+
+    // Uncontrolled mode (no selectCultivationRole callback): clicking pills switches locally cleanly
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, {
+        t: makeT(zh),
+        useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+        useCultivationRole: <S,>(sel: (v: string | null) => S) => sel('cfo'),
+        useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+        selectSection: (s: HqSection) => { hqStore.select(s) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        startRoleSession,
+        useSessions: <S,>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+        sessions: { retain: vi.fn(), create: vi.fn() },
+        cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecordHead: vi.fn(async () => null), readRecord: vi.fn(async () => ({ ok: false as const, reason: 'unavailable' as const })) },
+        cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+        followEvents: async function* () {},
+        readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+        readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+        contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+        openContext: vi.fn(async () => ({ ok: true as const })),
+        openFinal: vi.fn(),
+        startupStore,
+        loadStartup: vi.fn(async () => {}),
+        saveStartup: vi.fn(async () => ({ ok: true as const })),
+        resetStartup: vi.fn(async () => ({ ok: true as const })),
+        renderSlot: () => null,
+        SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+      } as unknown as ComponentProps<typeof CompanyHqPage>))
+    })
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
+    const uncontrolledCeoPill = host.querySelector('[data-hq-cultivation-role="ceo"]') as HTMLButtonElement
+    await act(async () => { uncontrolledCeoPill.click() })
+    expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
 
     act(() => { root.unmount() })
     host.remove()

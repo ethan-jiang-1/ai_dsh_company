@@ -538,8 +538,9 @@ describe('Wave W2 company resource URIs & views', () => {
         listedDirs.push(dir)
         if (dir.endsWith('/drafts')) return []
         return [
-          { name: 'final.md', path: `${dir}/final.md` },
-          { name: 'meta.md', path: `${dir}/meta.md` },
+          { name: 'FINAL.MD', path: `${dir}/FINAL.MD` },
+          { name: 'Meta.md', path: `${dir}/Meta.md` },
+          { name: 'notes.txt', path: `${dir}/notes.txt` },
           { name: 'cfo-audit.md', path: `${dir}/cfo-audit.md` },
         ]
       },
@@ -558,6 +559,78 @@ describe('Wave W2 company resource URIs & views', () => {
     ])
     expect((fbFrames[0] as { value: { drafts: readonly { name: string }[] } }).value.drafts).toEqual([
       { name: 'cfo-audit.md', path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/cfo-audit.md` },
+    ])
+
+    // Short-circuit: when drafts/ is non-empty, never fall back to root dir; empty dir derives from entry path or slug (never deliverables root!)
+    const scDirs: string[] = []
+    const scProviders = new Map<string, { open: (uri: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
+    registerCompanyResources({
+      ...fakeCtx,
+      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
+        fn({
+          effect: (run: () => void) => { run() },
+          resources: {
+            register: (def: { protocol: string; open: (uri: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
+              scProviders.set(def.protocol, def)
+              return () => {}
+            },
+          },
+          sidebarRightTabs: { register: () => () => {} },
+          sidebarRight: { openResource },
+          slots: { inject: () => {}, register: () => () => {} },
+        })
+      },
+    } as never, {
+      readCatalog: async () => ({
+        ok: true,
+        eof: true,
+        text: JSON.stringify({
+          schema: 1,
+          generatedAt: '2026-11-28T00:00:00Z',
+          entries: [
+            {
+              slug: 'empty-dir-with-path',
+              kickoff: '2026-11-28',
+              type: 'decision',
+              result: 'accepted',
+              summary: 'Path derived dir',
+              root: RUN_BUNDLE_PATHS.deliverables,
+              dir: '',
+              path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-empty-dir-with-path/final.md`,
+              ledgered: true,
+              presented: true,
+            },
+            {
+              slug: 'empty-dir-no-path',
+              kickoff: '2026-11-28',
+              type: 'decision',
+              result: 'accepted',
+              summary: 'Slug fallback dir',
+              root: RUN_BUNDLE_PATHS.deliverables,
+              dir: RUN_BUNDLE_PATHS.deliverables,
+              ledgered: true,
+              presented: false,
+            },
+          ],
+        }),
+      }),
+      readLedger: async () => ({ ok: true, eof: true, text: '' }),
+      readFilePreview: async () => '# Final',
+      listDrafts: async (_sid, dir) => {
+        scDirs.push(dir)
+        if (dir.endsWith('/drafts')) return [{ name: 'sub-draft.md', path: `${dir}/sub-draft.md` }]
+        return []
+      },
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    for await (const _f of scProviders.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'empty-dir-with-path'), { signal: new AbortController().signal })) { /* consume */ }
+    for await (const _f of scProviders.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'empty-dir-no-path'), { signal: new AbortController().signal })) { /* consume */ }
+    expect(scDirs).toEqual([
+      `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-empty-dir-with-path/drafts`,
+      `${RUN_BUNDLE_PATHS.deliverables}/empty-dir-no-path/drafts`,
     ])
   })
 })

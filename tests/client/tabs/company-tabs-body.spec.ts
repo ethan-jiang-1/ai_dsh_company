@@ -113,6 +113,11 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       await act(async () => { btn?.click() })
       expect(clickedMember).not.toBeNull()
       expect(host.querySelector('[data-presence-aside="m-lead"]')).toBeNull()
+      expect(host.querySelector('.wk-lead-note')).toBeNull()
+      expect(host.querySelectorAll('.wk-presence-row')).toHaveLength(5)
+      for (const role of ['ceo', 'vp-eng', 'cfo', 'coo', 'cmo']) {
+        expect(host.querySelector(`.wk-presence-row .wk-role-badge[data-wk-role="${role}"]`)).not.toBeNull()
+      }
       expect(host.querySelector('.wk-row-head .wk-row-aside-cell')).not.toBeNull()
       const rowWraps = [...host.querySelectorAll('.wk-row-wrap')]
       expect(rowWraps.length).toBeGreaterThan(1)
@@ -122,6 +127,28 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       const asideBtn = host.querySelector('[data-presence-aside="m-eng"]') as HTMLButtonElement | null
       await act(async () => { asideBtn?.click() })
       expect(asideTarget).toEqual(['session-test', 'm-eng'])
+
+      const leadOnlyState = {
+        byId: { 'session-test': { id: 'session-test', origin: 'human', running: false } },
+        projectionsBySession: {
+          'session-test': {
+            values: {
+              agentTeam: {
+                members: [{ id: 'm-lead', name: 'lead', role: 'lead', phase: 'idle' }],
+                tasks: [],
+              },
+            },
+          },
+        },
+      }
+      const htmlLeadOnly = renderToStaticMarkup(createElement(PresenceTab as never, props({
+        useSessions: (selector: (state: unknown) => unknown) => selector(leadOnlyState),
+        openMember: async () => {},
+        openMemberAside: () => {},
+      })))
+      expect(htmlLeadOnly).toContain('wk-presence-row')
+      expect(htmlLeadOnly).toContain('data-wk-role="ceo"')
+      expect(htmlLeadOnly).not.toContain('wk-row-aside-cell')
 
       const htmlNoAside = renderToStaticMarkup(createElement(PresenceTab as never, props({
         useSessions: (selector: (state: unknown) => unknown) => selector(populatedState),

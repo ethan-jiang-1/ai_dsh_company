@@ -218,6 +218,7 @@ export function PresenceTab(props: PresenceTabProps) {
   const { openMember, openMemberAside, t, compact, ...dataFace } = props
   const data = useCompanyData(dataFace, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   const rows = data.rows.map(row => ({ ...row, displayName: presenceRoleText(row, t), badgeRole: presenceBadgeRole(row) }))
+  const showAsideColumn = openMemberAside !== undefined && rows.some(row => row.role === 'teammate')
   return (
     <PanelFrame title={t('tabs.presence.label')} tone="people" tabProps={props} compact={compact === true}>
       {data.error !== null && <div className="wk-error">{data.error}</div>}
@@ -231,7 +232,7 @@ export function PresenceTab(props: PresenceTabProps) {
                 <span className="wk-row-name">{t('presence.member')}</span>
                 <span className="wk-row-status" title={t('presence.statusNote')}>{t('presence.statusColumn')}</span>
               </span>
-              {openMemberAside !== undefined ? <span className="wk-row-aside-cell" /> : null}
+              {showAsideColumn ? <span className="wk-row-aside-cell" /> : null}
             </div>
             <div role="list" aria-label={t('presence.boardAria')} className="wk-list wk-presence-list">
               {rows.map(row => (
@@ -254,7 +255,7 @@ export function PresenceTab(props: PresenceTabProps) {
                     <span className="wk-row-status"><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}` as CompanyKey)}</Tag></span>
                     <span className="wk-row-task" title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
                   </button>
-                  {openMemberAside !== undefined ? (
+                  {showAsideColumn ? (
                     <span className="wk-row-aside-cell">
                       {row.role === 'teammate' ? (
                         <Button

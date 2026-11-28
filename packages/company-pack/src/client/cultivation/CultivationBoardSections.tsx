@@ -320,6 +320,7 @@ export function CultivationJournal({ rows, defaultCollapsed = false }: {
 }) {
   const [expanded, setExpanded] = useState(false)
   const hasUnreachable = rows?.some(row => row.reach === 'unreachable') === true
+  const hasHighPending = rows?.some(row => row.count > 5) === true
   const pendingTotal = rows?.reduce((sum, row) => sum + row.count, 0) ?? 0
   const collapsible = defaultCollapsed && !hasUnreachable
   const open = !collapsible || expanded
@@ -332,7 +333,7 @@ export function CultivationJournal({ rows, defaultCollapsed = false }: {
               {rows === null
                 ? <span className="wk-meta">{CULTIVATION_COPY.journalLoading}</span>
                 : pendingTotal > 0
-                  ? <Tag tone="info">{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
+                  ? <Tag tone={hasHighPending ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
                   : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
               <Button
                 size="sm"
