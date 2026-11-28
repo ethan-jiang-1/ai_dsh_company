@@ -1,0 +1,17 @@
+---
+status: 调研中
+opened: 2026-11-28
+---
+
+# flagship-ux-prototype：梦之队旗舰 UX/UI 完整交互设计原型与意图蓝图
+
+> 问题：在「虚拟公司旗舰驾驶舱体验」与「DSH 客户端高阶能力上限标杆示范」双目标下，理想态的 4 幕完整交互原型长什么样？每个界面细节、状态切换与 DSH 扩展槽如何一一对应，并与当前 W0–W5 已落地实现对照演化？
+> 消费者：用户 UX/UI 体验评审与后续迭代参考（承接 [W0–W5 实现 Note](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md) 与 [ux-ui-rethink 归档研究](../../_archive/research/ux-ui-rethink/README.md)）
+> 产出的卡：—
+
+## 材料
+
+| 文件 | 作用 | 日期 |
+|---|---|---|
+| [2026-11-28-design-intent-and-prototype-guide.md](2026-11-28-design-intent-and-prototype-guide.md) | 完整设计意图说明、4 幕交互与 DSH 12 项能力透视对照表、以及原型理想态与 W0–W5 现状差异 | 2026-11-28 |
+| [dream-team-flagship-prototype.html](dream-team-flagship-prototype.html) | 零外部依赖的单文件高保真可交互 HTML 原型（4 幕切换、Light/Dark、中/英、多视口、真实交互、DSH 能力 X-Ray 透视镜） | 2026-11-28 |

@@ -1,0 +1,3479 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-platform="darwin" data-wk-role="ceo">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DSH 梦之队 · 旗舰 UX/UI 交互设计原型（4 幕示范 × 12 项 DSH 能力）</title>
+<style>
+/* ============================================================================
+ * 1. Authentic DSH Design Tokens
+ *    Mirrors vendor/dsh/packages/client/ui-theme/src/styles/base.css
+ *    & design-platform.css (Light + Dark) verbatim — zero CDN dependencies.
+ * ============================================================================ */
+:root {
+  --dsh-font-family-text-default: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --dsw-font-family: var(--dsh-font-family-text-default);
+  --ds-font-family-code: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas,
+    'Liberation Mono', Menlo, Courier, 'PingFang SC', 'Microsoft YaHei';
+  --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ds-transition-duration: 0.2s;
+  --ds-transition-duration-fast: 0.1s;
+  --ds-transition-duration-slow: 0.3s;
+  --dsw-radius-xs: 4px;
+  --dsw-radius-sm: 8px;
+  --dsw-radius-md: 12px;
+  --dsw-radius-lg: 16px;
+  --dsw-radius-xl: 20px;
+  --dsw-radius-panel: 28px;
+  --dsw-elevation-subtle: 0 2px 8px rgba(15, 17, 21, 0.06);
+  --dsw-elevation-prominent: 0 12px 32px rgba(15, 17, 21, 0.14), 0 2px 6px rgba(15, 17, 21, 0.06);
+}
+
+body {
+  --dsw-static-amber-100: rgb(254, 245, 231);
+  --dsw-static-amber-400: rgb(247, 173, 49);
+  --dsw-static-amber-500: rgb(245, 158, 11);
+  --dsw-static-amber-600: rgb(221, 134, 41);
+  --dsw-static-amber-900: rgb(39, 36, 31);
+  --dsw-static-blue-100: rgb(219, 234, 254);
+  --dsw-static-blue-400: rgb(96, 165, 250);
+  --dsw-static-blue-500: rgb(59, 130, 246);
+  --dsw-static-blue-600: rgb(37, 99, 235);
+  --dsw-static-blue-800: rgb(30, 64, 175);
+  --dsw-static-deepseek-50: rgb(237, 243, 254);
+  --dsw-static-deepseek-100: rgb(228, 237, 253);
+  --dsw-static-deepseek-200: rgb(211, 226, 255);
+  --dsw-static-deepseek-400: rgb(122, 170, 255);
+  --dsw-static-deepseek-500: rgb(65, 118, 230);
+  --dsw-static-deepseek-600: rgb(72, 104, 178);
+  --dsw-static-deepseek-800: rgb(52, 65, 91);
+  --dsw-static-green-100: rgb(230, 250, 237);
+  --dsw-static-green-400: rgb(78, 209, 126);
+  --dsw-static-green-500: rgb(34, 197, 94);
+  --dsw-static-green-900: rgb(35, 60, 44);
+  --dsw-static-neutral-00: rgb(255, 255, 255);
+  --dsw-static-neutral-50: rgb(250, 250, 250);
+  --dsw-static-neutral-100: rgb(245, 245, 245);
+  --dsw-static-neutral-200: rgb(229, 229, 229);
+  --dsw-static-neutral-300: rgb(212, 212, 212);
+  --dsw-static-neutral-600: rgb(84, 85, 87);
+  --dsw-static-neutral-700: rgb(60, 60, 61);
+  --dsw-static-neutral-800: rgb(41, 41, 41);
+  --dsw-static-neutral-1000: rgb(0, 0, 0);
+  --dsw-static-neutral-bluish-00: rgb(255, 255, 255);
+  --dsw-static-neutral-bluish-50: rgb(249, 250, 251);
+  --dsw-static-neutral-bluish-60: rgb(245, 246, 247);
+  --dsw-static-neutral-bluish-75: rgb(241, 243, 245);
+  --dsw-static-neutral-bluish-100: rgb(235, 238, 242);
+  --dsw-static-neutral-bluish-150: rgb(233, 236, 242);
+  --dsw-static-neutral-bluish-200: rgb(225, 229, 238);
+  --dsw-static-neutral-bluish-300: rgb(207, 211, 214);
+  --dsw-static-neutral-bluish-400: rgb(173, 178, 184);
+  --dsw-static-neutral-bluish-500: rgb(151, 157, 166);
+  --dsw-static-neutral-bluish-600: rgb(129, 133, 140);
+  --dsw-static-neutral-bluish-700: rgb(97, 102, 107);
+  --dsw-static-neutral-bluish-750: rgb(67, 69, 74);
+  --dsw-static-neutral-bluish-800: rgb(53, 54, 56);
+  --dsw-static-neutral-bluish-850: rgb(44, 44, 46);
+  --dsw-static-neutral-bluish-875: rgb(35, 35, 36);
+  --dsw-static-neutral-bluish-900: rgb(27, 27, 28);
+  --dsw-static-neutral-bluish-950: rgb(21, 21, 23);
+  --dsw-static-neutral-bluish-1000: rgb(15, 17, 21);
+  --dsw-static-red-100: rgb(254, 226, 226);
+  --dsw-static-red-400: rgb(242, 90, 90);
+  --dsw-static-red-500: rgb(239, 68, 68);
+  --dsw-static-red-600: rgb(236, 19, 19);
+  --dsw-static-red-900: rgb(87, 12, 12);
+
+  /* Light theme aliases */
+  --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-1: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-bg-module-platform: var(--dsw-static-neutral-bluish-60);
+  --dsw-alias-bg-overlay: var(--dsw-static-neutral-bluish-150);
+  --dsw-alias-border-l1: rgba(0, 0, 0, 0.06);
+  --dsw-alias-border-l2: rgba(0, 0, 0, 0.10);
+  --dsw-alias-border-l3: rgba(0, 0, 0, 0.14);
+  --dsw-alias-border-l4: rgba(0, 0, 0, 0.18);
+  --dsw-alias-brand-primary: var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
+  --dsw-alias-button-primary-hover: var(--dsw-static-neutral-bluish-750);
+  --dsw-alias-interactive-bg-hover: rgba(38, 49, 72, 0.055);
+  --dsw-alias-interactive-bg-active: rgba(38, 49, 72, 0.10);
+  --dsw-alias-interactive-bg-hover-danger: rgba(236, 19, 19, 0.06);
+  --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-label-primary-inverted: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-700);
+  --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-link: var(--dsw-static-deepseek-500);
+  --dsw-alias-state-business-primary: var(--dsw-static-deepseek-500);
+  --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-100);
+  --dsw-alias-state-success-primary: var(--dsw-static-green-500);
+  --dsw-alias-state-success-tertiary: var(--dsw-static-green-100);
+  --dsw-alias-state-warn-primary: var(--dsw-static-amber-500);
+  --dsw-alias-state-warn-label: var(--dsw-static-amber-600);
+  --dsw-alias-state-warn-tertiary: var(--dsw-static-amber-100);
+  --dsw-alias-state-error-primary: var(--dsw-static-red-600);
+  --dsw-alias-state-error-tertiary: var(--dsw-static-red-100);
+  --dsw-alias-state-idle-primary: var(--dsw-static-neutral-300);
+  --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-800);
+  --dsw-alias-toast-label: var(--dsw-static-neutral-bluish-00);
+  --dsw-specific-bubble: var(--dsw-static-deepseek-50);
+  --dsw-specific-input-major: var(--dsw-static-neutral-bluish-00);
+  --dsw-specific-menu: rgba(248, 249, 250, 0.96);
+  --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-50);
+  --dsw-specific-sidebar-nav-item-active: var(--dsw-static-neutral-bluish-100);
+  --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-75);
+  --dsw-alias-markdown-code-block: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-bg-mask-1: rgba(0, 0, 0, 0.28);
+  --studio-bg: #eef1f5;
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-950);
+  --dsw-alias-bg-layer-1: var(--dsw-static-neutral-bluish-875);
+  --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-bg-module-platform: var(--dsw-static-neutral-bluish-800);
+  --dsw-alias-bg-overlay: var(--dsw-static-neutral-bluish-700);
+  --dsw-alias-border-l1: rgba(255, 255, 255, 0.07);
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.13);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.18);
+  --dsw-alias-border-l4: rgba(255, 255, 255, 0.22);
+  --dsw-alias-brand-primary: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
+  --dsw-alias-button-primary-hover: var(--dsw-static-neutral-bluish-100);
+  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.08);
+  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.14);
+  --dsw-alias-interactive-bg-hover-danger: rgba(242, 90, 90, 0.14);
+  --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-label-primary-inverted: var(--dsw-static-neutral-bluish-950);
+  --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-300);
+  --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-link: var(--dsw-static-deepseek-400);
+  --dsw-alias-state-business-primary: var(--dsw-static-deepseek-400);
+  --dsw-alias-state-business-tertiary: var(--dsw-static-deepseek-800);
+  --dsw-alias-state-success-primary: var(--dsw-static-green-500);
+  --dsw-alias-state-success-tertiary: var(--dsw-static-green-900);
+  --dsw-alias-state-warn-primary: var(--dsw-static-amber-500);
+  --dsw-alias-state-warn-label: var(--dsw-static-amber-400);
+  --dsw-alias-state-warn-tertiary: var(--dsw-static-amber-900);
+  --dsw-alias-state-error-primary: var(--dsw-static-red-400);
+  --dsw-alias-state-error-tertiary: var(--dsw-static-red-900);
+  --dsw-alias-state-idle-primary: var(--dsw-static-neutral-600);
+  --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-750);
+  --dsw-alias-toast-label: var(--dsw-static-neutral-bluish-00);
+  --dsw-specific-bubble: var(--dsw-static-neutral-bluish-850);
+  --dsw-specific-input-major: var(--dsw-static-neutral-bluish-875);
+  --dsw-specific-menu: rgba(44, 45, 50, 0.96);
+  --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-900);
+  --dsw-specific-sidebar-nav-item-active: var(--dsw-static-neutral-bluish-750);
+  --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-markdown-code-block: var(--dsw-static-neutral-bluish-900);
+  --dsw-alias-bg-mask-1: rgba(0, 0, 0, 0.56);
+  --dsw-elevation-prominent: 0 14px 36px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --studio-bg: #0c0d10;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+  font-family: var(--dsw-font-family);
+  font-size: 13px; line-height: 1.5; font-weight: 400;
+  color: var(--dsw-alias-label-primary);
+  background: var(--studio-bg);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+code, .mono { font-family: var(--ds-font-family-code); font-size: 11.5px; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Subtle scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--dsw-alias-border-l3); border-radius: 99px; }
+
+/* ============================================================================
+ * 2. Prototype Studio Bar (Top control bar, outside DSH app chrome)
+ * ============================================================================ */
+.studio-root {
+  display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden;
+}
+.studio-bar {
+  flex: none; height: 42px; padding: 0 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: #14171f; color: #f1f3f7;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px; user-select: none; z-index: 950;
+}
+.studio-left, .studio-center, .studio-right {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.studio-brand {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-weight: 500; color: #fff; white-space: nowrap; margin-right: 4px;
+}
+.studio-brand-tag {
+  font-size: 10px; padding: 1px 6px; border-radius: 99px;
+  background: rgba(122, 170, 255, 0.18); color: #9ec0ff;
+  border: 0.5px solid rgba(122, 170, 255, 0.35);
+}
+.studio-seg {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px; border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+}
+.studio-btn {
+  border: 0; background: transparent; color: rgba(241, 243, 247, 0.72);
+  padding: 4px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 500;
+  white-space: nowrap; transition: all 0.15s var(--ds-ease-in-out);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.studio-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
+.studio-btn.active { background: #fff; color: #0f1115; }
+.studio-btn.xray-btn {
+  border: 0.5px solid rgba(122, 170, 255, 0.35);
+  color: #b7d0ff; background: rgba(65, 118, 230, 0.14);
+}
+.studio-btn.xray-btn.active {
+  background: rgb(65, 118, 230); color: #fff; border-color: rgb(122, 170, 255);
+  box-shadow: 0 0 0 2px rgba(65, 118, 230, 0.32);
+}
+
+/* Viewport frame host */
+.stage-host {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  display: flex; align-items: stretch; justify-content: center;
+  padding: 0; transition: padding 0.2s var(--ds-ease-in-out);
+}
+.stage-host.framed {
+  padding: 18px; align-items: flex-start;
+}
+.app-shell {
+  position: relative;
+  display: flex; width: 100%; height: 100%; min-height: 0;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  transition: width 0.22s var(--ds-ease-in-out), height 0.22s var(--ds-ease-in-out);
+}
+.stage-host.framed .app-shell {
+  flex: none;
+  border-radius: 14px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22), 0 4px 14px rgba(0, 0, 0, 0.10);
+}
+/* 3px top role brand bar (:root[data-wk-role] body::before mirror) */
+.app-shell::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2.5px; z-index: 600;
+  background: var(--role-bar-color, var(--dsw-alias-brand-primary));
+  pointer-events: none; transition: background 0.2s;
+}
+
+/* ============================================================================
+ * 3. Role Palette (Exact 6 WCAG AA tones from packages/company-pack/src/client/ui/styles.ts)
+ * ============================================================================ */
+.role-dot, .role-badge, .role-avatar { flex: none; user-select: none; }
+[data-role='ceo']      { --role-bg: var(--dsw-alias-brand-primary); --role-fg: var(--dsw-alias-label-primary-inverted); --role-accent: var(--dsw-alias-brand-primary); }
+[data-role='vp-eng']   { --role-bg: var(--dsw-static-amber-500); --role-fg: var(--dsw-static-neutral-1000); --role-accent: var(--dsw-static-amber-500); }
+[data-role='vp-sales'] { --role-bg: var(--dsw-static-red-600); --role-fg: var(--dsw-static-neutral-00); --role-accent: var(--dsw-static-red-600); }
+[data-role='coo']      { --role-bg: var(--dsw-static-green-500); --role-fg: var(--dsw-static-neutral-1000); --role-accent: var(--dsw-static-green-500); }
+[data-role='cfo']      { --role-bg: var(--dsw-static-blue-600); --role-fg: var(--dsw-static-neutral-00); --role-accent: var(--dsw-static-blue-600); }
+[data-role='cmo']      { --role-bg: var(--dsw-static-deepseek-600); --role-fg: var(--dsw-static-neutral-00); --role-accent: var(--dsw-static-deepseek-600); }
+
+.role-badge-12 {
+  width: 14px; height: 14px; border-radius: var(--dsw-radius-xs);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 500; line-height: 1;
+  background: var(--role-bg); color: var(--role-fg); flex: none;
+}
+.role-avatar-36 {
+  width: 36px; height: 36px; border-radius: var(--dsw-radius-md);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 500;
+  background: var(--role-bg); color: var(--role-fg); flex: none;
+}
+
+/* ============================================================================
+ * 4. Shared DSH UI Primitives
+ * ============================================================================ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 28px; padding: 0 10px; border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid transparent; background: transparent;
+  font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
+  transition: background 0.12s var(--ds-ease-in-out), border-color 0.12s, color 0.12s;
+}
+.btn-xs { height: 24px; padding: 0 8px; font-size: 11.5px; }
+.btn-primary {
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-inverted);
+}
+.btn-primary:hover { background: var(--dsw-alias-button-primary-hover); }
+.btn-outline {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}
+.btn-outline:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.btn-ghost { color: var(--dsw-alias-label-secondary); }
+.btn-ghost:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.btn-danger-ghost { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-border-l2); }
+.btn-danger-ghost:hover { background: var(--dsw-alias-interactive-bg-hover-danger); }
+.btn-icon { width: 28px; padding: 0; }
+.btn-pill { border-radius: 999px; }
+
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 20px; padding: 0 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap;
+  background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary);
+  border: 0.5px solid transparent;
+}
+.tag-outline { background: transparent; border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-tertiary); }
+.tag-info { background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-primary); }
+.tag-success { background: var(--dsw-alias-state-success-tertiary); color: var(--dsw-alias-state-success-primary); }
+.tag-warning { background: var(--dsw-alias-state-warn-tertiary); color: var(--dsw-alias-state-warn-label); }
+.tag-danger { background: var(--dsw-alias-state-error-tertiary); color: var(--dsw-alias-state-error-primary); }
+
+.seg-ctrl {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px; border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-module-platform);
+  border: 0.5px solid var(--dsw-alias-border-l1);
+}
+.seg-item {
+  border: 0; background: transparent; color: var(--dsw-alias-label-secondary);
+  padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  white-space: nowrap; transition: all 0.14s var(--ds-ease-in-out);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.seg-item:hover { color: var(--dsw-alias-label-primary); }
+.seg-item.active {
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* Native Frosted Menu Surface */
+.menu-wrap { position: relative; display: inline-flex; }
+.menu-surface {
+  position: absolute; z-index: 400; min-width: 210px; padding: 5px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-menu);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--dsw-elevation-prominent);
+  display: none; flex-direction: column; gap: 2px;
+}
+.menu-surface.open { display: flex; animation: menu-in 0.12s var(--ds-ease-in-out); }
+.menu-surface.pos-bottom-left { top: calc(100% + 6px); left: 0; }
+.menu-surface.pos-bottom-right { top: calc(100% + 6px); right: 0; }
+.menu-surface.pos-top-left { bottom: calc(100% + 6px); left: 0; }
+.menu-header {
+  padding: 5px 8px 3px; font-size: 10.5px; font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+}
+.menu-item {
+  width: 100%; border: 0; background: transparent; text-align: left;
+  padding: 7px 9px; border-radius: var(--dsw-radius-sm);
+  display: flex; align-items: flex-start; gap: 8px;
+  color: var(--dsw-alias-label-primary); font-size: 12px;
+  transition: background 0.1s;
+}
+.menu-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.menu-item.selected { background: var(--dsw-alias-interactive-bg-active); font-weight: 500; }
+.menu-item-desc { display: block; font-size: 11px; color: var(--dsw-alias-label-tertiary); margin-top: 1px; line-height: 1.35; }
+.menu-sep { height: 0.5px; background: var(--dsw-alias-border-l1); margin: 4px 6px; }
+
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(3px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ============================================================================
+ * 5. Left Sidebar (248px, authentic DSH layout)
+ * ============================================================================ */
+.left-sidebar {
+  flex: none; width: 248px; height: 100%;
+  background: var(--dsw-specific-sidebar-fill);
+  border-right: 0.5px solid var(--dsw-alias-border-l1);
+  display: flex; flex-direction: column; min-height: 0;
+  transition: width 0.2s var(--ds-ease-in-out);
+  position: relative;
+}
+.app-shell.vp-narrow .left-sidebar { width: 204px; }
+.sidebar-top {
+  padding: 12px 12px 8px; display: flex; flex-direction: column; gap: 10px;
+}
+.traffic-row {
+  display: flex; align-items: center; justify-content: space-between; height: 18px;
+}
+.traffic-dots { display: flex; align-items: center; gap: 7px; }
+.t-dot { width: 11px; height: 11px; border-radius: 50%; }
+.t-red { background: #ff5f57; } .t-yellow { background: #febc2e; } .t-green { background: #28c840; }
+
+.sidebar-brand-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.sidebar-brand {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13.5px; font-weight: 500; color: var(--dsw-alias-label-primary);
+  min-width: 0;
+}
+.sidebar-nav {
+  padding: 2px 8px 8px; display: flex; flex-direction: column; gap: 2px;
+}
+.nav-item {
+  width: 100%; height: 32px; padding: 0 9px; border: 0;
+  border-radius: var(--dsw-radius-sm); background: transparent;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: var(--dsw-alias-label-secondary); font-size: 12.5px; font-weight: 500;
+  text-align: left; transition: background 0.12s, color 0.12s;
+}
+.nav-item:hover { background: var(--dsw-specific-sidebar-nav-item-hover); color: var(--dsw-alias-label-primary); }
+.nav-item.active { background: var(--dsw-specific-sidebar-nav-item-active); color: var(--dsw-alias-label-primary); }
+.nav-item-l { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+
+.sidebar-section-head {
+  padding: 10px 14px 4px; font-size: 11px; font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.session-list {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 2px;
+}
+.session-row {
+  position: relative;
+  height: 32px; padding: 0 6px 0 8px; border-radius: var(--dsw-radius-sm);
+  display: flex; align-items: center; gap: 7px; cursor: pointer;
+  color: var(--dsw-alias-label-secondary); font-size: 12.5px;
+  transition: background 0.12s, color 0.12s;
+}
+.session-row:hover { background: var(--dsw-specific-sidebar-nav-item-hover); color: var(--dsw-alias-label-primary); }
+.session-row.active { background: var(--dsw-specific-sidebar-nav-item-active); color: var(--dsw-alias-label-primary); font-weight: 500; }
+.session-title-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-pulse-dot {
+  width: 6px; height: 6px; border-radius: 50%; flex: none;
+  background: var(--dsw-alias-state-warn-primary);
+}
+.session-row-more {
+  opacity: 0; border: 0; background: transparent; width: 22px; height: 22px;
+  border-radius: 5px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--dsw-alias-label-tertiary); flex: none;
+}
+.session-row:hover .session-row-more, .session-row.menu-open .session-row-more { opacity: 1; }
+.session-row-more:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+
+/* Floating Session Hover Pulse Card (sidebar.session.row.hover) */
+.session-hover-card {
+  position: fixed; z-index: 700; width: 248px; padding: 10px 12px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-menu);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--dsw-elevation-prominent);
+  pointer-events: none; opacity: 0; transform: translateX(-4px);
+  transition: opacity 0.14s var(--ds-ease-in-out), transform 0.14s var(--ds-ease-in-out);
+}
+.session-hover-card.visible { opacity: 1; transform: translateX(0); }
+.pulse-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.pulse-role-name { font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.pulse-meta { font-size: 11px; color: var(--dsw-alias-label-secondary); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pulse-foot {
+  margin-top: 7px; padding-top: 6px; border-top: 0.5px solid var(--dsw-alias-border-l1);
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 10.5px; color: var(--dsw-alias-label-tertiary);
+}
+
+.sidebar-footer {
+  flex: none; padding: 8px 10px; border-top: 0.5px solid var(--dsw-alias-border-l1);
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; color: var(--dsw-alias-label-tertiary);
+}
+
+/* ============================================================================
+ * 6. Main Conversation Column (Acts 1, 2, 3)
+ * ============================================================================ */
+.center-pane {
+  flex: 1 1 0; min-width: 0; height: 100%;
+  display: flex; flex-direction: column; background: var(--dsw-alias-bg-base);
+  position: relative;
+}
+.conv-header {
+  flex: none; height: 46px; padding: 0 16px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.conv-header-left {
+  display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto;
+}
+.conv-title {
+  font-size: 13.5px; font-weight: 500; min-width: 140px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.conv-header-right {
+  display: flex; align-items: center; gap: 6px; flex: none;
+}
+
+/* Act 1: Hero Empty State */
+.hero-stage {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 28px 24px 64px;
+}
+.hero-inner {
+  width: 100%; max-width: 660px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.hero-mark-wrap {
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: transform 0.25s var(--ds-ease-in-out);
+}
+.hero-mark-wrap:hover { transform: translateY(-2px) scale(1.03); }
+.hero-heading {
+  margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.015em;
+  text-align: center; color: var(--dsw-alias-label-primary);
+}
+.hero-sub {
+  margin: -6px 0 8px; font-size: 12.5px; color: var(--dsw-alias-label-secondary); text-align: center;
+}
+.composer-shell {
+  width: 100%;
+  border-radius: var(--dsw-radius-xl);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-input-major);
+  box-shadow: var(--dsw-elevation-subtle);
+  padding: 12px 14px 10px;
+  display: flex; flex-direction: column; gap: 10px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.composer-shell:focus-within {
+  border-color: var(--dsw-alias-border-l4);
+  box-shadow: 0 4px 18px rgba(15, 17, 21, 0.08);
+}
+.composer-input {
+  width: 100%; border: 0; outline: 0; background: transparent; resize: none;
+  font-size: 13.5px; line-height: 1.55; min-height: 44px; max-height: 120px;
+  color: var(--dsw-alias-label-primary);
+}
+.composer-input::placeholder { color: var(--dsw-alias-label-caption); }
+.hero-workspace-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex-wrap: nowrap; min-width: 0;
+}
+.hero-ws-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hero-ws-pill {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px;
+  border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-secondary); font-size: 12px; white-space: nowrap;
+}
+.hero-send-btn {
+  width: 30px; height: 30px; border-radius: 999px; border: 0;
+  background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-inverted);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.hero-send-btn:hover { background: var(--dsw-alias-button-primary-hover); }
+
+/* Act 2 & 3: Active Chat Stream */
+.chat-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding: 14px 20px 18px;
+}
+.chat-stream {
+  width: 100%; max-width: 720px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 11px;
+}
+.msg-user-wrap { display: flex; justify-content: flex-end; }
+.msg-user-bubble {
+  max-width: 88%; padding: 9px 13px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-specific-bubble);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px; line-height: 1.55;
+}
+
+/* userText ReferenceChip (6 role dots + REQ chip) */
+.ref-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 7px 1px 6px; margin: 0 2px; border-radius: 6px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px; font-weight: 500; line-height: 1.45; vertical-align: baseline;
+  cursor: pointer; transition: background 0.12s, border-color 0.12s, transform 0.1s;
+}
+.ref-chip:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-color: var(--dsw-alias-border-l4);
+}
+.ref-chip-dot {
+  width: 6px; height: 6px; border-radius: 50%; flex: none;
+  background: var(--role-accent, var(--dsw-alias-brand-primary));
+}
+.ref-chip-req {
+  color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+  border-color: transparent;
+}
+.ref-chip-req:hover { filter: brightness(0.96); }
+
+/* Assistant Turn */
+.msg-assistant { display: flex; flex-direction: column; gap: 8px; }
+.assistant-meta {
+  display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dsw-alias-label-secondary);
+}
+
+/* Quiet 24px DisclosureRow + TextShimmer */
+.disclosure-group { display: flex; flex-direction: column; gap: 3px; }
+.disclosure-row {
+  border-radius: var(--dsw-radius-sm);
+}
+.disclosure-trigger {
+  width: 100%; min-height: 24px; padding: 2px 6px; border: 0; background: transparent;
+  display: flex; align-items: center; gap: 6px; text-align: left;
+  font-size: 12px; color: var(--dsw-alias-label-tertiary);
+  border-radius: var(--dsw-radius-xs); transition: background 0.1s, color 0.1s;
+}
+.disclosure-trigger:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
+.disclosure-chev { transition: transform 0.15s; display: inline-flex; flex: none; }
+.disclosure-row.open .disclosure-chev { transform: rotate(90deg); }
+.disclosure-body {
+  display: none; margin: 3px 0 6px 20px; padding: 7px 10px;
+  border-radius: var(--dsw-radius-sm); border: 0.5px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-markdown-code-block);
+  font-family: var(--ds-font-family-code); font-size: 11px; color: var(--dsw-alias-label-secondary);
+  white-space: pre-wrap;
+}
+.disclosure-row.open .disclosure-body { display: block; }
+
+.text-shimmer {
+  background: linear-gradient(90deg, var(--dsw-alias-label-tertiary) 0%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-label-tertiary) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: wk-shimmer 2.2s linear infinite;
+}
+@keyframes wk-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* High-Signal Delegation Card */
+.delegation-card {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-left: 3px solid var(--dsw-alias-state-success-primary);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 5px;
+}
+.delegation-card[data-state='warn'] { border-left-color: var(--dsw-alias-state-warn-primary); }
+.delegation-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.delegation-who { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; }
+.delegation-summary { font-size: 12.5px; color: var(--dsw-alias-label-secondary); line-height: 1.5; margin: 0; }
+
+.assistant-prose {
+  font-size: 13.5px; line-height: 1.65; color: var(--dsw-alias-label-primary);
+}
+.assistant-prose p { margin: 0 0 8px; }
+.assistant-prose ul { margin: 4px 0 8px; padding-left: 18px; }
+.assistant-prose li { margin: 3px 0; color: var(--dsw-alias-label-secondary); }
+.assistant-prose li strong { font-weight: 500; color: var(--dsw-alias-label-primary); }
+
+.assistant-actions {
+  display: flex; align-items: center; gap: 4px; margin-top: -2px;
+}
+
+/* Interactive Sign-Off Card (request_signoff) */
+.signoff-card {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+  padding: 13px 15px; display: flex; flex-direction: column; gap: 8px;
+  box-shadow: var(--dsw-elevation-subtle);
+}
+.signoff-card[data-decision='pending'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 42%, var(--dsw-alias-border-l2));
+}
+.signoff-card[data-decision='approved'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 42%, var(--dsw-alias-border-l2));
+}
+.signoff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.signoff-title { font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 7px; }
+.signoff-kv { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 10px; font-size: 12.5px; }
+.signoff-k { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); font-weight: 500; }
+.signoff-details summary {
+  cursor: pointer; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); user-select: none;
+}
+.signoff-details-body {
+  margin-top: 6px; padding: 8px 10px; border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-module-platform); font-size: 12px; color: var(--dsw-alias-label-secondary);
+}
+.signoff-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; padding-top: 4px; border-top: 0.5px solid var(--dsw-alias-border-l1);
+}
+.signoff-hint { font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+
+/* R16 + 40px Tile Turn Tail Milestone Card */
+.turn-tail-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 14px; border-radius: var(--dsw-radius-lg);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.turn-tail-main { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 220px; }
+.turn-tail-tile {
+  width: 40px; height: 40px; border-radius: var(--dsw-radius-md); flex: none;
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-state-warn-primary);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.turn-tail-tile.settled { color: var(--dsw-alias-state-success-primary); }
+.turn-tail-title { font-size: 13px; font-weight: 500; }
+.turn-tail-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+
+/* Command Check Result Card */
+.cmd-card {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  padding: 10px 13px; display: flex; flex-direction: column; gap: 6px;
+}
+
+/* Active Bottom Composer Dock (Single crisp row, zero vertical stack!) */
+.active-composer-wrap {
+  flex: none; padding: 8px 20px 12px; background: var(--dsw-alias-bg-base);
+}
+.active-composer-inner { width: 100%; max-width: 720px; margin: 0 auto; }
+.composer-dock-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex-wrap: nowrap; min-width: 0;
+}
+.composer-dock-left, .composer-dock-right {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.strategy-pill {
+  height: 28px; padding: 0 9px; border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary); font-size: 11.5px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+}
+.strategy-pill:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.strategy-pill[data-overridden='true'] {
+  border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary);
+}
+.dock-metrics {
+  font-size: 11px; color: var(--dsw-alias-label-tertiary); white-space: nowrap;
+}
+.role-pill-compact {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+  border-radius: 999px; background: var(--dsw-alias-bg-module-platform);
+  font-size: 11px; font-weight: 500; color: var(--dsw-alias-label-primary); white-space: nowrap;
+}
+
+/* ============================================================================
+ * 7. Right Sidebar (2 Permanent Tabs + Dynamic Protocol Tabs + Native GuideBody)
+ * ============================================================================ */
+.right-sidebar {
+  flex: none; width: 416px; height: 100%;
+  border-left: 0.5px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-base);
+  display: flex; flex-direction: column; min-height: 0;
+  transition: width 0.2s var(--ds-ease-in-out);
+  position: relative;
+}
+.right-sidebar.collapsed { width: 0; border-left: 0; overflow: hidden; }
+.right-sidebar.mode-ops { width: 452px; }
+.right-sidebar.mode-review { width: 492px; }
+.right-sidebar.mode-quiet { width: 356px; }
+.app-shell.vp-narrow .right-sidebar:not(.collapsed) { width: 332px; }
+
+.right-tabbar {
+  flex: none; height: 46px; padding: 0 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+}
+.right-tabs-scroll {
+  display: flex; align-items: center; gap: 3px; overflow-x: auto; min-width: 0; flex: 1 1 auto;
+}
+.rtab {
+  height: 30px; padding: 0 9px; border: 0; border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font-size: 12px; font-weight: 500; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  transition: background 0.12s, color 0.12s;
+}
+.rtab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.rtab.active { background: var(--dsw-alias-interactive-bg-active); color: var(--dsw-alias-label-primary); }
+.rtab-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 15px; height: 15px; border-radius: 4px; font-size: 12px; opacity: 0.6;
+}
+.rtab-close:hover { opacity: 1; background: var(--dsw-alias-interactive-bg-hover); }
+.tone-ops { color: var(--dsw-static-blue-600); }
+.tone-archive { color: var(--dsw-static-amber-600); }
+.tone-motion { color: var(--dsw-static-deepseek-500); }
+.tone-role { color: var(--dsw-static-green-500); }
+
+.right-subbar {
+  flex: none; padding: 8px 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.right-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+/* Native GuideBody (centered R20 pills + upstream tools pass-through) */
+.guide-body {
+  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px 18px; gap: 16px; text-align: center;
+}
+.guide-compass {
+  width: 44px; height: 44px; border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.guide-pills { width: 100%; max-width: 310px; display: flex; flex-direction: column; gap: 8px; }
+.guide-pill-card {
+  width: 100%; padding: 12px 14px; border-radius: var(--dsw-radius-xl);
+  border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
+  transition: background 0.14s, border-color 0.14s;
+}
+.guide-pill-card:hover { background: var(--dsw-alias-interactive-bg-hover); border-color: var(--dsw-alias-border-l3); }
+.guide-pill-l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.guide-pill-title { font-size: 13px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+.guide-pill-desc { font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+.kbd {
+  font-family: var(--ds-font-family-code); font-size: 10.5px; padding: 2px 6px;
+  border-radius: 5px; background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-tertiary); border: 0.5px solid var(--dsw-alias-border-l1);
+}
+.guide-upstream {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px;
+}
+
+/* Presence, Inbox, Board, DAG */
+.list-card {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.presence-row {
+  padding: 8px 10px; border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid transparent;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  cursor: pointer; transition: background 0.12s, border-color 0.12s;
+}
+.presence-row:hover { background: var(--dsw-alias-interactive-bg-hover); border-color: var(--dsw-alias-border-l1); }
+.presence-l { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.presence-name { font-size: 12.5px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.presence-task { font-size: 11.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.activity-feed {
+  border-top: 0.5px solid var(--dsw-alias-border-l1); padding-top: 10px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.activity-item {
+  font-size: 11.5px; color: var(--dsw-alias-label-secondary);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.activity-time { font-size: 10.5px; color: var(--dsw-alias-label-tertiary); flex: none; }
+
+/* Interactive SVG DAG */
+.dag-box {
+  border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2); padding: 10px; overflow-x: auto;
+}
+.dag-svg { width: 100%; min-width: 340px; height: 224px; display: block; }
+.wk-node { cursor: pointer; }
+.wk-dag-card {
+  fill: var(--dsw-alias-bg-layer-1); stroke: var(--dsw-alias-border-l2); stroke-width: 1;
+  transition: opacity 0.18s, stroke 0.18s, stroke-width 0.18s;
+}
+.wk-dag-node { transition: opacity 0.18s; }
+.wk-node[data-status='in_progress'] .wk-dag-card { stroke: var(--dsw-alias-state-business-primary); stroke-width: 1.5; }
+.wk-node[data-selected='true'] .wk-dag-card { stroke: var(--dsw-alias-brand-primary); stroke-width: 1.8; }
+/* Mirrors B3 rule: dim children, NEVER the animated group itself */
+.wk-node[data-dimmed='true'] .wk-dag-card,
+.wk-node[data-dimmed='true'] .wk-dag-node { opacity: 0.28; }
+.wk-edge { fill: none; stroke: var(--dsw-alias-label-tertiary); stroke-width: 1.4; transition: stroke-opacity 0.18s, stroke-width 0.18s; }
+.wk-edge[data-done='true'] { stroke: var(--dsw-alias-state-success-primary); }
+.wk-edge[data-highlighted='true'] { stroke-width: 2.2; stroke: var(--dsw-alias-state-business-primary); }
+.wk-edge[data-dimmed='true'] { stroke-opacity: 0.24; }
+
+.dag-detail-bar {
+  padding: 9px 11px; border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+}
+
+/* Deliverables Search & HoverCard */
+.search-input {
+  width: 100%; height: 32px; padding: 0 10px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 12.5px; outline: none;
+}
+.search-input:focus { border-color: var(--dsw-alias-brand-primary); }
+.archive-row {
+  padding: 10px 11px; border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1);
+  display: flex; flex-direction: column; gap: 5px;
+  transition: background 0.14s, border-color 0.14s; position: relative;
+}
+.archive-row:hover { border-color: var(--dsw-alias-border-l3); background: var(--dsw-alias-interactive-bg-hover); }
+.archive-row.highlighted {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+}
+.archive-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.archive-link {
+  border: 0; background: transparent; padding: 0; font-size: 13px; font-weight: 500;
+  color: var(--dsw-alias-label-primary); text-align: left;
+}
+.archive-link:hover { color: var(--dsw-alias-link); text-decoration: underline; }
+.archive-desc { font-size: 12px; color: var(--dsw-alias-label-secondary); line-height: 1.45; margin: 0; }
+
+/* Resource Protocol Panes (company-motion://, company-role://, subagentchat://) */
+.resource-uri {
+  font-family: var(--ds-font-family-code); font-size: 10.5px;
+  padding: 2px 7px; border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-tertiary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+  display: inline-block;
+}
+.resource-box {
+  padding: 11px 12px; border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.resource-section-title {
+  font-size: 11.5px; font-weight: 500; color: var(--dsw-alias-label-tertiary); margin: 0;
+}
+
+/* ============================================================================
+ * 8. Act 4: Dream Team HQ (960px centered flagship layout)
+ * ============================================================================ */
+.hq-page {
+  flex: 1 1 0; min-width: 0; height: 100%;
+  display: flex; flex-direction: column; background: var(--dsw-alias-bg-base);
+}
+.hq-header {
+  flex: none; padding: 14px 20px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.hq-header-inner {
+  width: 100%; max-width: 960px; margin: 0 auto;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.hq-title { margin: 0; font-size: 16px; font-weight: 500; }
+.hq-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.hq-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px;
+}
+.hq-container {
+  width: 100%; max-width: 960px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 22px;
+}
+.hq-sec-head h2 { margin: 0; font-size: 14px; font-weight: 500; }
+.hq-sec-head p { margin: 2px 0 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+
+.hq-exec-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px;
+}
+.hq-starter-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px;
+}
+.app-shell.vp-narrow .hq-exec-grid,
+.app-shell.vp-narrow .hq-starter-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 980px) {
+  .hq-exec-grid, .hq-starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.hq-exec-card, .hq-starter-card, .hq-card {
+  padding: 14px; border-radius: var(--dsw-radius-lg);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+}
+.hq-exec-head { display: flex; align-items: center; gap: 10px; }
+.hq-exec-id { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.hq-exec-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hq-exec-charter { margin: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); line-height: 1.5; flex: 1 1 auto; }
+.hq-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.app-shell.vp-narrow .hq-two-col { grid-template-columns: 1fr; }
+.hq-list-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 9px; border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+/* Strategy Panel (Zero <select>, Pure Native Menu) */
+.strategy-grid { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
+.strategy-field { display: flex; flex-direction: column; gap: 5px; }
+.strategy-label { font-size: 11.5px; font-weight: 500; color: var(--dsw-alias-label-tertiary); }
+.strategy-menu-trigger {
+  width: 100%; height: 36px; padding: 0 11px; border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
+  display: flex; align-items: center; justify-content: space-between; font-size: 12.5px;
+}
+.strategy-menu-trigger:hover { background: var(--dsw-alias-interactive-bg-hover); }
+
+/* Cultivation Split Workshop */
+.cult-split {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr); gap: 14px;
+  min-height: 480px;
+}
+.app-shell.vp-narrow .cult-split { grid-template-columns: 1fr; }
+.cult-panel {
+  border-radius: var(--dsw-radius-lg); border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1); padding: 14px;
+  display: flex; flex-direction: column; gap: 12px; min-height: 0;
+}
+.path-label {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 9px; border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-module-platform); border: 0.5px solid var(--dsw-alias-border-l1);
+  font-family: var(--ds-font-family-code); font-size: 11px; color: var(--dsw-alias-label-secondary);
+}
+.path-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cult-rule-card {
+  padding: 10px 12px; border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.embedded-chat {
+  flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; min-height: 360px;
+}
+.embedded-messages {
+  flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  padding-right: 4px;
+}
+
+/* ============================================================================
+ * 9. Native Modal, HoverCard & Toast
+ * ============================================================================ */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 900; background: var(--dsw-alias-bg-mask-1);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-dialog {
+  width: 100%; max-width: 420px; padding: 18px 20px;
+  border-radius: var(--dsw-radius-lg); border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1); box-shadow: var(--dsw-elevation-prominent);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.modal-title { margin: 0; font-size: 14.5px; font-weight: 500; }
+.modal-body { margin: 0; font-size: 12.5px; color: var(--dsw-alias-label-secondary); line-height: 1.55; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+.hover-preview {
+  position: fixed; z-index: 750; width: 296px; padding: 11px 13px;
+  border-radius: var(--dsw-radius-md); border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-menu); backdrop-filter: blur(16px);
+  box-shadow: var(--dsw-elevation-prominent); pointer-events: none;
+  opacity: 0; transition: opacity 0.14s;
+}
+.hover-preview.visible { opacity: 1; }
+
+.toast-stack {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 960;
+  display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+}
+.toast {
+  padding: 8px 14px; border-radius: 999px;
+  background: var(--dsw-alias-toast-bg); color: var(--dsw-alias-toast-label);
+  font-size: 12px; font-weight: 500; box-shadow: var(--dsw-elevation-prominent);
+  animation: toast-in 0.18s var(--ds-ease-in-out);
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ============================================================================
+ * 10. DSH Capability X-Ray Overlay (12-Item Showcase Inspector)
+ * ============================================================================ */
+[data-xray] { position: relative; }
+.xray-pin {
+  display: none; position: absolute; top: -8px; right: -8px; z-index: 500;
+  width: 22px; height: 22px; border-radius: 999px; border: 1.5px solid #fff;
+  background: rgb(65, 118, 230); color: #fff; font-size: 11px; font-weight: 500;
+  align-items: center; justify-content: center; padding: 0;
+  box-shadow: 0 3px 10px rgba(65, 118, 230, 0.45);
+  transition: transform 0.14s;
+}
+body.xray-on .xray-pin { display: inline-flex; }
+body.xray-on [data-xray] {
+  outline: 1px dashed rgba(65, 118, 230, 0.55);
+  outline-offset: 2px;
+  border-radius: var(--dsw-radius-sm);
+}
+body.xray-on [data-xray].xray-focus {
+  outline: 2px solid rgb(65, 118, 230);
+  box-shadow: 0 0 0 4px rgba(65, 118, 230, 0.18);
+}
+.xray-pin:hover { transform: scale(1.16); }
+
+.xray-drawer {
+  position: fixed; left: 16px; bottom: 16px; z-index: 940;
+  width: 372px; max-height: 66vh; overflow: hidden;
+  border-radius: var(--dsw-radius-lg);
+  border: 1px solid rgba(122, 170, 255, 0.45);
+  background: rgba(18, 22, 31, 0.96); color: #eef2fa;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+  display: none; flex-direction: column;
+}
+.mini-md h4 { margin: 0 0 5px; font-size: 12.5px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+.mini-md ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.mini-md li { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
+.mini-md strong { font-weight: 500; color: var(--dsw-alias-label-primary); }
+.mini-md code { padding: 1px 4px; border-radius: 4px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); }
+body.xray-on .xray-drawer { display: flex; }
+.xray-drawer-head {
+  padding: 11px 14px; border-bottom: 0.5px solid rgba(255, 255, 255, 0.12);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.xray-pills {
+  padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.08);
+}
+.xray-num-btn {
+  width: 24px; height: 24px; border-radius: 6px; border: 0.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06); color: #cfd8eb; font-size: 11px; font-weight: 500;
+}
+.xray-num-btn.active { background: rgb(65, 118, 230); color: #fff; border-color: rgb(122, 170, 255); }
+.xray-detail {
+  padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+  font-size: 12px; line-height: 1.55;
+}
+.xray-api {
+  padding: 6px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.06);
+  font-family: var(--ds-font-family-code); font-size: 11px; color: #9ec0ff; word-break: break-word;
+}
+.xray-tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.xray-chip {
+  font-size: 10.5px; padding: 2px 7px; border-radius: 99px;
+  background: rgba(78, 209, 126, 0.16); color: #7ee3a2;
+}
+.xray-chip.upstream { background: rgba(247, 173, 49, 0.16); color: #f8c468; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="studio-root">
+  <!-- ======================================================================
+       Prototype Studio Control Bar (Outside DSH App Shell)
+       ====================================================================== -->
+  <header class="studio-bar" id="studioBar">
+    <div class="studio-left">
+      <div class="studio-brand">
+        <svg width="18" height="18" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="10" fill="#ffffff"/>
+          <path d="M18 8.5L25.8 13v9L18 26.5 10.2 22v-9L18 8.5Z" stroke="#0f1115" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="18" cy="17.5" r="2.8" fill="#0f1115"/>
+        </svg>
+        <span data-i18n="studioTitle">梦之队 UX/UI 设计原型</span>
+        <span class="studio-brand-tag">4-Act · 12 DSH</span>
+      </div>
+      <div class="studio-seg" id="actSwitcher" role="tablist">
+        <button class="studio-btn" data-act="hero" data-i18n="act1">0s Hero 首屏</button>
+        <button class="studio-btn active" data-act="chat" data-i18n="act2">10s 主对话流 &amp; 双签</button>
+        <button class="studio-btn" data-act="ops" data-i18n="act3">30s 作战室 &amp; 卷宗</button>
+        <button class="studio-btn" data-act="hq" data-i18n="act4">60s 梦之队总部 HQ</button>
+      </div>
+    </div>
+    <div class="studio-center">
+      <div class="studio-seg" id="vpSwitcher">
+        <button class="studio-btn active" data-vp="full" data-i18n="vpFull">自适应</button>
+        <button class="studio-btn tabular" data-vp="1440">1440</button>
+        <button class="studio-btn tabular" data-vp="1280">1280</button>
+        <button class="studio-btn tabular" data-vp="960">960</button>
+      </div>
+    </div>
+    <div class="studio-right">
+      <button class="studio-btn xray-btn" id="xrayToggle">
+        <span>◎</span><span data-i18n="xrayBtn">DSH 能力透视</span>
+      </button>
+      <button class="studio-btn" id="langToggle">EN</button>
+      <button class="studio-btn" id="themeToggle" title="Light / Dark">🌙</button>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       DSH Application Shell (Authentic 3-Pane / HQ Flagship Prototype)
+       ====================================================================== -->
+  <div class="stage-host" id="stageHost">
+    <div class="app-shell" id="appShell">
+
+      <!-- LEFT SIDEBAR -->
+      <aside class="left-sidebar">
+        <div class="sidebar-top">
+          <div class="traffic-row">
+            <div class="traffic-dots" aria-hidden="true">
+              <span class="t-dot t-red"></span><span class="t-dot t-yellow"></span><span class="t-dot t-green"></span>
+            </div>
+            <span class="tabular" style="font-size:10.5px;color:var(--dsw-alias-label-tertiary)" id="pulseRevPill">pulse rev #5</span>
+          </div>
+          <div class="sidebar-brand-row">
+            <div class="sidebar-brand">
+              <svg width="20" height="20" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="32" height="32" rx="10" fill="var(--dsw-alias-brand-primary)"/>
+                <path d="M18 8.5L25.8 13v9L18 26.5 10.2 22v-9L18 8.5Z" stroke="var(--dsw-alias-label-primary-inverted)" stroke-width="1.7" stroke-linejoin="round"/>
+                <circle cx="18" cy="17.5" r="2.6" fill="var(--dsw-alias-label-primary-inverted)"/>
+              </svg>
+              <span data-i18n="brandName">DSH 梦之队</span>
+            </div>
+            <button class="btn btn-xs btn-outline" id="newMotionBtn" title="New motion">+ <span data-i18n="newMotion">新动议</span></button>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav" data-xray="11">
+          <button class="xray-pin" data-xray-pin="11">11</button>
+          <button class="nav-item active" id="navChatBtn">
+            <span class="nav-item-l">
+              <svg width="15" height="15" viewBox="0 0 18 18" fill="none"><path d="M3 4.5A1.5 1.5 0 014.5 3h9A1.5 1.5 0 0115 4.5v7a1.5 1.5 0 01-1.5 1.5H7l-3.2 2.2A.5.5 0 013 14.8V4.5z" stroke="currentColor" stroke-width="1.35"/></svg>
+              <span data-i18n="navChat">对话工作台</span>
+            </span>
+          </button>
+          <button class="nav-item" id="navHqBtn">
+            <span class="nav-item-l">
+              <svg width="15" height="15" viewBox="0 0 18 18" fill="none"><rect x="2.5" y="3" width="13" height="12" rx="2.5" stroke="currentColor" stroke-width="1.35"/><path d="M5.5 7.5h7M5.5 10.5h4.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="12.5" cy="10.5" r="1" fill="currentColor"/></svg>
+              <span data-i18n="navHq">梦之队总部</span>
+            </span>
+            <span class="tag tag-warning tabular" id="hqNavPendingTag">1</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-section-head">
+          <span>company-workspace</span>
+          <span class="tabular" id="sessionCountBadge">4</span>
+        </div>
+
+        <div class="session-list" id="sessionList" data-xray="10">
+          <button class="xray-pin" data-xray-pin="10" style="top:2px;right:4px">10</button>
+          <!-- Rendered by JS -->
+        </div>
+
+        <div class="sidebar-footer">
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            <span style="width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary)"></span>
+            <span data-i18n="sidebarHealthy">公司盘已就绪</span>
+          </span>
+          <button class="btn btn-xs btn-ghost" id="sidebarMoreBtn">•••</button>
+        </div>
+      </aside>
+
+      <!-- CENTER STAGE: CONVERSATION (Acts 1-3) OR HQ (Act 4) -->
+      <main class="center-pane" id="centerConversation">
+        <div class="conv-header">
+          <div class="conv-header-left">
+            <span class="role-badge-12" id="headerRoleBadge" data-role="ceo">C</span>
+            <span class="conv-title" id="convTitle">8.8 折大客户签约与 REQ-001 立项评审</span>
+          </div>
+          <div class="conv-header-right">
+            <button class="btn btn-xs btn-ghost" id="headerTeamBtn">
+              <span style="width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary)"></span>
+              <span data-i18n="headerTeam">团队 (4)</span>
+            </button>
+            <button class="btn btn-xs tag-warning" id="headerAttentionBtn" style="border:0.5px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 40%,transparent)">
+              <span id="headerAttentionText">待办 1</span>
+            </button>
+            <button class="btn btn-xs btn-outline" id="toggleRightbarBtn" title="Toggle right panel">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2.5" width="13" height="11" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M10 2.5v11" stroke="currentColor" stroke-width="1.3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- ACT 1: HERO EMPTY STATE -->
+        <section class="hero-stage" id="heroStage" style="display:none">
+          <div class="hero-inner">
+            <div class="hero-mark-wrap" data-xray="1">
+              <button class="xray-pin" data-xray-pin="1">1</button>
+              <svg width="44" height="44" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="32" height="32" rx="10" fill="var(--dsw-alias-brand-primary)"/>
+                <path d="M18 8.5L25.8 13v9L18 26.5 10.2 22v-9L18 8.5Z" stroke="var(--dsw-alias-label-primary-inverted)" stroke-width="1.6" stroke-linejoin="round"/>
+                <circle cx="18" cy="17.5" r="2.6" fill="var(--dsw-alias-label-primary-inverted)"/>
+                <path d="M18 11.2v3.2M12.8 20.5l2.8-1.6M23.2 20.5l-2.8-1.6" stroke="var(--dsw-alias-label-primary-inverted)" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h1 class="hero-heading" data-i18n="heroHeading">今天推进哪项公司动议？</h1>
+            <p class="hero-sub" data-i18n="heroSub">6 位核心高管常驻就绪 · 单一紧凑入口，零溢框、零空白态噪点</p>
+
+            <div class="composer-shell">
+              <textarea class="composer-input" id="heroTextarea" rows="2" placeholder="描述你的商业目标、输入 @vp-eng / @cfo 点名高管，或从下方选择动议模板…"></textarea>
+              <div class="hero-workspace-row">
+                <div class="hero-ws-left">
+                  <span class="hero-ws-pill">
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2 4.5A1.5 1.5 0 013.5 3h3l1.4 1.5h4.6A1.5 1.5 0 0114 6v5.5A1.5 1.5 0 0112.5 13h-9A1.5 1.5 0 012 11.5v-7z" stroke="currentColor" stroke-width="1.25"/></svg>
+                    company-workspace
+                  </span>
+                  <div class="menu-wrap">
+                    <button class="btn btn-outline" id="heroRoleBtn">
+                      <span class="role-badge-12" data-role="ceo" id="heroRoleDot">C</span>
+                      <span id="heroRoleLabel">CEO</span>
+                      <span style="opacity:.55">▾</span>
+                    </button>
+                    <div class="menu-surface pos-bottom-left" id="heroRoleMenu"></div>
+                  </div>
+                  <div class="menu-wrap" data-xray="1">
+                    <button class="btn btn-outline" id="heroTemplateBtn">
+                      <span data-i18n="heroTemplates">动议模板</span>
+                      <span style="opacity:.55">▾</span>
+                    </button>
+                    <div class="menu-surface pos-bottom-left" id="heroTemplateMenu"></div>
+                  </div>
+                </div>
+                <button class="hero-send-btn" id="heroSendBtn" title="Start motion">↑</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ACT 2 & 3: ACTIVE CONVERSATION STREAM -->
+        <section class="chat-scroll" id="chatScroll">
+          <div class="chat-stream" id="chatStream">
+            <!-- User message with interactive userText semantic chips -->
+            <div class="msg-user-wrap">
+              <div class="msg-user-bubble" data-xray="2" id="primaryUserMsg">
+                <button class="xray-pin" data-xray-pin="2">2</button>
+                <span data-i18n="userMsgP1">重点客户要求年度合同给到 8.8 折，请 </span>
+                <button class="ref-chip" data-open-role="vp-sales" data-role="vp-sales"><span class="ref-chip-dot"></span>@vp-sales</button>
+                <span data-i18n="userMsgP2"> 说明商机价值并请 </span>
+                <button class="ref-chip" data-open-role="cfo" data-role="cfo"><span class="ref-chip-dot"></span>@cfo</button>
+                <span data-i18n="userMsgP3"> 核算毛利底线；同时让 </span>
+                <button class="ref-chip" data-open-role="vp-eng" data-role="vp-eng"><span class="ref-chip-dot"></span>@vp-eng</button>
+                <span data-i18n="userMsgP4"> 核对 </span>
+                <button class="ref-chip ref-chip-req" data-open-req="REQ-001">▤ REQ-001</button>
+                <span data-i18n="userMsgP5"> 定制交付排期，如触及红线请直接发起双签。</span>
+              </div>
+            </div>
+
+            <!-- CEO Assistant Turn -->
+            <div class="msg-assistant">
+              <div class="assistant-meta">
+                <span class="role-badge-12" data-role="ceo">C</span>
+                <strong style="font-weight:500;color:var(--dsw-alias-label-primary)">CEO</strong>
+                <span>·</span>
+                <span data-i18n="ceoMeta">已并行统筹 3 位高管并完成红线核算</span>
+              </div>
+
+              <!-- Quiet 24px DisclosureRows (TeamToolCard noise reduction) -->
+              <div class="disclosure-group" data-xray="3">
+                <button class="xray-pin" data-xray-pin="3">3</button>
+                <div class="disclosure-row">
+                  <button class="disclosure-trigger" data-toggle-disclosure>
+                    <span class="disclosure-chev">▸</span>
+                    <span data-i18n="disc1">查看组织名册 · 6 位高管在线（VP-Eng / CFO / VP-Sales 已响应）</span>
+                  </button>
+                  <div class="disclosure-body">list_agents() → 6 active presets: ceo(lead), vp-eng(idle), cfo(idle), vp-sales(idle), coo(ready), cmo(ready)</div>
+                </div>
+                <div class="disclosure-row">
+                  <button class="disclosure-trigger" data-toggle-disclosure>
+                    <span class="disclosure-chev">▸</span>
+                    <span data-i18n="disc2">同步团队任务板 · T1 / T2 / T3 已交付，T4 待双签收敛</span>
+                  </button>
+                  <div class="disclosure-body">team_task_list() → T1[completed:vp-sales] T2[completed:vp-eng] T3[completed:cfo] T4[in_progress:ceo]</div>
+                </div>
+                <div class="disclosure-row">
+                  <button class="disclosure-trigger" data-toggle-disclosure>
+                    <span class="disclosure-chev">▸</span>
+                    <span class="text-shimmer" data-i18n="disc3">监听高管交稿与 Host 态势投影 · 零前台轮询</span>
+                  </button>
+                  <div class="disclosure-body">companySessionPulse(rev #5) → delegationCount=3, pendingSignoffs=1, lastEvent=approval/asked</div>
+                </div>
+              </div>
+
+              <!-- High-Signal Delegation Cards -->
+              <div class="delegation-card" data-state="ok">
+                <div class="delegation-head">
+                  <span class="delegation-who">
+                    <span class="role-badge-12" data-role="vp-eng">E</span>
+                    <span data-i18n="delEngTitle">VP-Eng · REQ-001 定制交付排期评估</span>
+                    <span class="tag tag-success" data-i18n="stateSettled">已交稿</span>
+                  </span>
+                  <button class="btn btn-xs btn-ghost" data-open-aside="vp-eng" data-i18n="inspectAside">查看子会话 ↗</button>
+                </div>
+                <p class="delegation-summary" data-i18n="delEngBody">REQ-001 租户计费接口复用现有 Billing Pipeline 需 6 人日，不触及底层存储架构红线，可在签约后 2 周内随常规发布交付。</p>
+              </div>
+
+              <div class="delegation-card" data-state="warn">
+                <div class="delegation-head">
+                  <span class="delegation-who">
+                    <span class="role-badge-12" data-role="cfo">F</span>
+                    <span data-i18n="delCfoTitle">CFO · 8.8 折年度合同毛利底线核算</span>
+                    <span class="tag tag-warning" data-i18n="stateRedline">触发红线</span>
+                  </span>
+                  <button class="btn btn-xs btn-ghost" data-open-aside="cfo" data-i18n="inspectAside">查看子会话 ↗</button>
+                </div>
+                <p class="delegation-summary" data-i18n="delCfoBody">单年 8.8 折使综合毛利降至 66.2%（低于 70% 公司红线）；若绑定 24 个月锁定期 + 首年一次性预付，LTV 毛利回升至 72.4%，符合破例双签条件。</p>
+              </div>
+
+              <!-- CEO Synthesis -->
+              <div class="assistant-prose">
+                <p data-i18n="ceoSummaryP1">结合 <strong>VP-Sales</strong> 商机估值（ARR ¥180 万）、<strong>VP-Eng</strong> 研发可控排期（6 人日）与 <strong>CFO</strong> 毛利测算，我建议采用<strong>「8.8 折 + 24 个月锁定期 + 预付」</strong>补偿方案：</p>
+                <ul>
+                  <li data-i18n="ceoBullet1"><strong>商业价值</strong>：锁定华东标杆客户，带动 Q4 渠道复购样板。</li>
+                  <li data-i18n="ceoBullet2"><strong>财务护栏</strong>：24 个月预付将综合毛利从 66.2% 抬升至 72.4%，守住现金流与底线。</li>
+                  <li data-i18n="ceoBullet3"><strong>执行节奏</strong>：双签通过后由 CEO 正式归档 <code>enterprise-discount-m1</code> 终稿并通知商务签约。</li>
+                </ul>
+              </div>
+
+              <div class="assistant-actions">
+                <button class="btn btn-xs btn-ghost" id="copyReplyBtn" data-i18n="copyReply">复制</button>
+                <button class="btn btn-xs btn-ghost" id="cultivateReplyBtn" data-i18n="cultivateReply">✦ 培养此回复</button>
+              </div>
+
+              <!-- Interactive Sign-Off Card (request_signoff) -->
+              <div class="signoff-card" id="signoffCard" data-decision="pending" data-xray="4">
+                <button class="xray-pin" data-xray-pin="4">4</button>
+                <div class="signoff-head">
+                  <div class="signoff-title">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 1.5l5.5 2.5v4c0 3.3-2.3 5.5-5.5 6.5C4.8 13.5 2.5 11.3 2.5 8V4L8 1.5z" stroke="var(--dsw-alias-state-warn-primary)" stroke-width="1.35"/><path d="M8 5.2v3.2M8 10.6h.01" stroke="var(--dsw-alias-state-warn-primary)" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    <span data-i18n="signoffTitle">高管红线双签请求</span>
+                  </div>
+                  <span class="tag tag-warning" id="signoffBadge">待拍板</span>
+                </div>
+                <div class="signoff-kv">
+                  <span class="signoff-k" data-i18n="signoffLineLabel">签字红线</span>
+                  <span data-i18n="signoffLineVal">年度商务折扣低于 9.0 折（CFO 毛利底线规则 · 需董事长 + CFO 双签）</span>
+                  <span class="signoff-k" data-i18n="signoffSummaryLabel">决策事项</span>
+                  <span data-i18n="signoffSummaryVal">批准华东大客户 8.8 折签约，前置条件：24 个月合同锁定期 + 首年全额预付</span>
+                </div>
+                <details class="signoff-details">
+                  <summary data-i18n="signoffDetailToggle">展开备选对比 / 补充上下文</summary>
+                  <div class="signoff-details-body" data-i18n="signoffDetailBody">
+                    方案 A（推荐）：8.8 折 + 24 月锁定期预付 → 综合毛利 72.4%，成交概率 85%。<br/>
+                    方案 B（保守）：坚持 9.0 折单年签 → 综合毛利 70.8%，客户延期风险高（成交概率 ~45%）。<br/>
+                    注：本卡仅拦截 <code>request_signoff</code>，所有 <code>bash</code> / 文件审批 100% 透传原生审批器。
+                  </div>
+                </details>
+                <div class="signoff-foot">
+                  <span class="signoff-hint" id="signoffHintText" data-i18n="signoffHint">一次性本轮签批：批准后高管方可落稿发布，拒绝则退回重拟。</span>
+                  <div style="display:flex;gap:6px" id="signoffBtns">
+                    <button class="btn btn-danger-ghost" id="rejectSignoffBtn" data-i18n="signoffReject">拒绝 (Esc)</button>
+                    <button class="btn btn-primary" id="approveSignoffBtn" data-i18n="signoffApprove">批准双签 (Enter)</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dynamic injected check cards / user follow-up messages land here -->
+              <div id="dynamicStreamSlot" style="display:flex;flex-direction:column;gap:10px"></div>
+
+              <!-- R16 + 40px Tile Turn Tail Milestone Card -->
+              <div class="turn-tail-card" id="turnTailCard" data-xray="5">
+                <button class="xray-pin" data-xray-pin="5">5</button>
+                <div class="turn-tail-main">
+                  <div class="turn-tail-tile" id="turnTailTile">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 2.5l6 3.5v7l-6 3.5-6-3.5V6l6-3.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.5 10l1.8 1.8L13 8.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </div>
+                  <div>
+                    <div class="turn-tail-title" id="turnTailTitle">本轮协同：3 项公司动作已汇总</div>
+                    <div class="turn-tail-tags">
+                      <span class="tag tag-info" data-i18n="tagDelegation">含委派</span>
+                      <span class="tag tag-warning" id="turnTailSignoffTag">含双签 · 待拍板</span>
+                      <span class="tag tag-success" data-i18n="tagDeliverable">含交付</span>
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-xs btn-outline" id="tailOpenOpsBtn" data-i18n="openOps">查看作战室</button>
+                  <button class="btn btn-xs btn-outline" id="tailOpenArchiveBtn" data-i18n="openArchive">查看档案室</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ACTIVE SINGLE-LINE COMPOSER -->
+        <div class="active-composer-wrap" id="activeComposerWrap">
+          <div class="active-composer-inner">
+            <div class="composer-shell" style="padding:10px 12px 8px;gap:7px">
+              <textarea class="composer-input" id="activeTextarea" rows="1" style="min-height:28px" placeholder="继续向 CEO 下达指令，试试输入 @vp-eng 或 REQ-001 后按 Enter…"></textarea>
+              <div class="composer-dock-row" data-company-composer-dock="">
+                <div class="composer-dock-left">
+                  <div class="menu-wrap">
+                    <button class="strategy-pill" id="dockStrategyBtn" data-overridden="false">
+                      <span>⚙</span>
+                      <span id="dockStrategyLabel">策略：自动</span>
+                      <span style="opacity:.55">▾</span>
+                    </button>
+                    <div class="menu-surface pos-top-left" id="dockStrategyMenu"></div>
+                  </div>
+                  <div class="menu-wrap">
+                    <button class="strategy-pill" id="dockChecksBtn">
+                      <span>✓</span>
+                      <span data-i18n="dockChecks">检核</span>
+                      <span style="opacity:.55">▾</span>
+                    </button>
+                    <div class="menu-surface pos-top-left" id="dockChecksMenu"></div>
+                  </div>
+                </div>
+                <div class="composer-dock-right">
+                  <span class="dock-metrics tabular">2 轮 11 步 · 48K tok</span>
+                  <span class="role-pill-compact" id="dockRolePill">
+                    <span class="role-badge-12" data-role="ceo" id="dockRoleDot">C</span>
+                    <span id="dockRoleText">CEO</span>
+                  </span>
+                  <button class="hero-send-btn" id="activeSendBtn" style="width:26px;height:26px" title="Send">↑</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- ACT 4: DREAM TEAM HQ (960px Centered Layout) -->
+      <main class="hq-page" id="hqPage" style="display:none">
+        <header class="hq-header">
+          <div class="hq-header-inner">
+            <div>
+              <h1 class="hq-title" data-i18n="hqTitle">梦之队总部</h1>
+              <p class="hq-subtitle" data-i18n="hqSubtitle">跨会话公司总览、6 位高管名片墙、动议档案室、启动策略与角色培养工坊</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="seg-ctrl" id="hqSegCtrl">
+                <button class="seg-item active" data-hq-sec="overview" data-i18n="hqTabOverview">总部总览</button>
+                <button class="seg-item" data-hq-sec="ledger" data-i18n="hqTabLedger">台账与成品</button>
+                <button class="seg-item" data-hq-sec="strategy" data-i18n="hqTabStrategy">启动策略</button>
+                <button class="seg-item" data-hq-sec="cultivation" data-i18n="hqTabCultivation">培养工坊</button>
+              </div>
+              <button class="btn btn-outline" id="hqReturnBtn" data-i18n="hqReturn">返回对话</button>
+            </div>
+          </div>
+        </header>
+        <div class="hq-body">
+          <div class="hq-container" id="hqContainer">
+            <!-- Rendered by JS based on hqSection -->
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT SIDEBAR (2 Permanent Tabs + Dynamic Protocol Tabs + Native GuideBody) -->
+      <aside class="right-sidebar" id="rightSidebar">
+        <div class="right-tabbar" data-xray="7">
+          <button class="xray-pin" data-xray-pin="7" style="top:2px;right:34px">7</button>
+          <div class="right-tabs-scroll" id="rightTabsScroll">
+            <!-- Rendered by JS -->
+          </div>
+          <div style="display:flex;align-items:center;gap:2px;flex:none">
+            <button class="btn btn-xs btn-ghost btn-icon" id="openGuideTabBtn" title="Guide">+</button>
+            <div class="menu-wrap">
+              <button class="btn btn-xs btn-ghost btn-icon" id="rightTabMenuBtn" title="Split layout & actions">•••</button>
+              <div class="menu-surface pos-bottom-right" id="rightTabMenu"></div>
+            </div>
+          </div>
+        </div>
+        <div id="rightSubbarSlot"></div>
+        <div class="right-body" id="rightBody">
+          <!-- Rendered by JS -->
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- Floating Session Hover Pulse Card -->
+<div class="session-hover-card" id="sessionHoverCard"></div>
+
+<!-- Floating HoverCard Markdown Preview for Deliverables -->
+<div class="hover-preview" id="hoverPreview"></div>
+
+<!-- Native DSH Modal (Cultivation Withdraw Confirmation) -->
+<div class="modal-backdrop" id="withdrawModal" role="dialog" aria-modal="true">
+  <div class="modal-dialog">
+    <h3 class="modal-title" data-i18n="modalWithdrawTitle">确认撤回这条已采纳方法？</h3>
+    <p class="modal-body" id="withdrawModalBody">撤回后该规则将从角色方法层移除，不会删除历史复盘记录；你随时可以在培养工坊重新采纳。</p>
+    <div class="modal-foot">
+      <button class="btn btn-outline" id="modalCancelBtn" data-i18n="cancel">取消</button>
+      <button class="btn btn-primary" id="modalConfirmBtn" style="background:var(--dsw-alias-state-error-primary);color:#fff" data-i18n="confirmWithdraw">确认撤回</button>
+    </div>
+  </div>
+</div>
+
+<!-- DSH Capability X-Ray Inspector Drawer -->
+<aside class="xray-drawer" id="xrayDrawer">
+  <div class="xray-drawer-head">
+    <strong style="font-size:12.5px;font-weight:500" data-i18n="xrayTitle">DSH 12 项客户端/Host 高阶能力透视镜</strong>
+    <button class="studio-btn" id="xrayCloseBtn" style="padding:2px 6px">✕</button>
+  </div>
+  <div class="xray-pills" id="xrayPills"></div>
+  <div class="xray-detail" id="xrayDetail"></div>
+</aside>
+
+<!-- Toast Stack -->
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==========================================================================
+   * Data & Bilingual Dictionary (Aligned with packages/company-pack/src/client/locales.ts)
+   * ========================================================================== */
+  const ROLES = [
+    {
+      id: 'ceo', short: 'C',
+      zh: { label: 'CEO', full: 'CEO · 首席执行官', charter: '统筹战略方向、跨职能决策拍板与最终交付件正式发布，对产品立项与优先级取舍负责。', redline: '重大路线变更、对外正式承诺与破例授权须经董事长确认或高管双签。' },
+      en: { label: 'CEO', full: 'CEO · Chief Executive Officer', charter: 'Leads strategic alignment, cross-functional trade-offs, and official deliverable publication.', redline: 'Major pivots, external commitments, and exceptions require chair confirmation or dual sign-off.' },
+      status: 'running',
+    },
+    {
+      id: 'vp-eng', short: 'E',
+      zh: { label: 'VP-Eng', full: 'VP-Eng · 研发副总裁', charter: '负责技术架构、研发排期、工程可行性评估与技术风险把关，将需求转化为可落地研发方案。', redline: '核心架构不可逆变更、安全与隐私红线问题拥有一票否决权，需显式升级拍板。' },
+      en: { label: 'VP-Eng', full: 'VP-Eng · Engineering', charter: 'Owns system architecture, engineering feasibility, delivery estimates, and technical risk review.', redline: 'Holds veto authority on irreversible architecture compromises and security/privacy red lines.' },
+      status: 'active',
+    },
+    {
+      id: 'vp-sales', short: 'S',
+      zh: { label: 'VP-Sales', full: 'VP-Sales · 销售副总裁', charter: '负责客户声音、报价策略、商业化机会与大客户打单推进，确保方案具备真实商业竞争力。', redline: '触及毛利底线与超标折扣（低于 9.0 折）的商务让步须触发高管红线双签。' },
+      en: { label: 'VP-Sales', full: 'VP-Sales · Sales', charter: 'Drives customer discovery, pricing strategy, commercial packaging, and deal execution.', redline: 'Commercial concessions crossing margin floors or discount limits require dual sign-off.' },
+      status: 'active',
+    },
+    {
+      id: 'coo', short: 'O',
+      zh: { label: 'COO', full: 'COO · 首席运营官', charter: '负责跨团队运营节奏、交付承接能力、排期协调与落地闭环，保障承诺按期兑现。', redline: '超出团队吞吐上限的硬期限承诺须明确取舍清单并经统筹确认。' },
+      en: { label: 'COO', full: 'COO · Operations', charter: 'Coordinates operational cadence, cross-team throughput, milestone scheduling, and delivery closure.', redline: 'Hard-deadline commitments exceeding team capacity require an explicit trade-off list.' },
+      status: 'ready',
+    },
+    {
+      id: 'cfo', short: 'F',
+      zh: { label: 'CFO', full: 'CFO · 首席财务官', charter: '负责财务测算、毛利底线、预算约束与合规风控，为定价与资源投入提供量化依据。', redline: '涉及现金流安全、毛利底线与法务合规底线的方案须经 CFO 审定双签。' },
+      en: { label: 'CFO', full: 'CFO · Finance', charter: 'Owns financial modeling, gross-margin floors, budget guardrails, and compliance controls.', redline: 'Proposals affecting cash flow, margin floors, or compliance require CFO dual sign-off.' },
+      status: 'active',
+    },
+    {
+      id: 'cmo', short: 'M',
+      zh: { label: 'CMO', full: 'CMO · 首席营销官', charter: '负责市场洞察、品牌定位、增长叙事与 MRD 市场需求定义，确保产品切中真实市场痛点。', redline: '对外品牌口径与核心市场定位变更须保持跨渠道一致性并经主审确认。' },
+      en: { label: 'CMO', full: 'CMO · Marketing', charter: 'Owns market intelligence, positioning, growth narrative, and MRD market definition.', redline: 'Brand positioning and external messaging changes require consistent cross-channel review.' },
+      status: 'ready',
+    },
+  ];
+
+  const SESSIONS = [
+    { id: 's-01', role: 'ceo', titleZh: '8.8 折大客户签约与 REQ-001 评审', titleEn: '12% Discount & REQ-001 Review', tasksDone: 3, tasksTotal: 4, hasPending: true, updated: '刚刚' },
+    { id: 's-02', role: 'vp-eng', titleZh: '核心存储架构可行性评估', titleEn: 'Storage Architecture Feasibility', tasksDone: 2, tasksTotal: 2, hasPending: false, updated: '18m' },
+    { id: 's-03', role: 'cfo', titleZh: 'Q4 年度毛利底线复核', titleEn: 'Q4 Gross-Margin Floor Audit', tasksDone: 1, tasksTotal: 1, hasPending: false, updated: '2h' },
+    { id: 's-04', role: 'cmo', titleZh: '新产品目标客群与 MRD 定义', titleEn: 'Target Segment & MRD Framing', tasksDone: 2, tasksTotal: 3, hasPending: false, updated: '昨天' },
+  ];
+
+  const MOTIONS = [
+    {
+      slug: 'enterprise-discount-m1',
+      refIds: ['REQ-001'],
+      date: '2026-11-28',
+      type: 'decision',
+      result: 'in-progress',
+      scope: 'active',
+      presented: true,
+      ledgered: true,
+      roles: ['ceo', 'vp-sales', 'cfo', 'vp-eng'],
+      titleZh: '华东大客户 8.8 折签约与 REQ-001 定制交付方案',
+      titleEn: 'Enterprise 12% Discount & REQ-001 Delivery Proposal',
+      summaryZh: '采用「8.8 折 + 24 个月锁定期预付」守住 72.4% 综合毛利，REQ-001 计费接口 6 人日随常规发布交付。',
+      summaryEn: '8.8x pricing paired with a 24-month prepaid lockup holds 72.4% gross margin; REQ-001 billing API ships in 6 eng-days.',
+      drafts: ['mrd-deal-context.md', 'eng-feasibility-req001.md', 'cfo-margin-audit.md'],
+      previewZh: '## 最终拍板结论\n- **商业条款**：8.8 折（ARR ¥180 万），前置 24 个月锁定期与首年全额预付。\n- **需求追溯**：`REQ-001` 租户计费导出接口复用现有管线，零破坏性变更。\n- **红线记录**：已触发 CFO 毛利红线双签流，留痕归档。',
+      previewEn: '## Final Decision Summary\n- **Commercial**: 12% discount ($250K ARR) gated by 24-month prepaid commitment.\n- **Traceability**: `REQ-001` tenant billing API reuses existing pipeline with zero breaking change.\n- **Sign-Off**: CFO margin guardrail dual-signoff recorded.',
+    },
+    {
+      slug: 'friday-launch-tradeoff',
+      refIds: ['REQ-004', 'MR-012'],
+      date: '2026-11-26',
+      type: 'production',
+      result: 'accepted',
+      scope: 'active',
+      presented: true,
+      ledgered: true,
+      roles: ['ceo', 'vp-eng', 'coo', 'vp-sales'],
+      titleZh: '周五硬期限上线范围取舍（MR-012）',
+      titleEn: 'Friday Hard-Deadline Scope Trade-Off (MR-012)',
+      summaryZh: '保底交付核心鉴权与监控看板，批量导出延至下周迭代；运营侧提前 24h 完成客户口径同步。',
+      summaryEn: 'Ship core auth & telemetry by Friday; defer bulk export one sprint while COO aligns customer expectations 24h ahead.',
+      drafts: ['eng-scope-cut.md', 'coo-rollout-checklist.md'],
+      previewZh: '## 范围取舍清单\n- **Must-Ship**：核心鉴权链路、错误环上报、发布回滚预案。\n- **延后一期**：CSV 异步批量导出（`REQ-004`），不阻塞首周上线。',
+      previewEn: '## Scope Trade-Offs\n- **Must-Ship**: Auth flow, error-ring telemetry, rollback checklist.\n- **Deferred**: Async CSV export (`REQ-004`), non-blocking for launch week.',
+    },
+    {
+      slug: 'q4-gtm-positioning',
+      refIds: ['REQ-009'],
+      date: '2026-11-22',
+      type: 'decision',
+      result: 'completed',
+      scope: 'archive',
+      presented: true,
+      ledgered: true,
+      roles: ['ceo', 'cmo', 'vp-sales'],
+      titleZh: 'Q4 旗舰版市场定位与官方标杆叙事',
+      titleEn: 'Q4 Flagship Positioning & Benchmark Narrative',
+      summaryZh: '确立「零改内核、双半插件展现完整平台能力上限」的对外定位与 4 幕演示剧本。',
+      summaryEn: 'Established zero-core-patch dual-half plugin positioning and the 4-act progressive showcase script.',
+      drafts: ['cmo-market-brief.md', 'sales-battlecard.md'],
+      previewZh: '## 品牌与示范主线\n- **定位**：虚拟公司驾驶舱旗舰体验 × DSH 平台能力标杆示范。\n- **验证标准**：3 分钟 4 幕走查零死胡同。',
+      previewEn: '## Narrative Core\n- **Positioning**: Flagship virtual-company cockpit × DSH capability benchmark.\n- **Proof**: 3-minute 4-act interactive walkthrough with zero dead-ends.',
+    },
+  ];
+
+  const DAG_NODES = [
+    { id: 'T1', x: 14, y: 18, owner: 'vp-sales', status: 'completed', titleZh: 'T1 商机价值评估', titleEn: 'T1 Deal Value Brief', deps: [] },
+    { id: 'T2', x: 14, y: 118, owner: 'vp-eng', status: 'completed', titleZh: 'T2 REQ-001 排期', titleEn: 'T2 REQ-001 Estimate', deps: [] },
+    { id: 'T3', x: 186, y: 18, owner: 'cfo', status: 'completed', titleZh: 'T3 毛利红线核算', titleEn: 'T3 Margin Audit', deps: ['T1'] },
+    { id: 'T4', x: 186, y: 118, owner: 'ceo', status: 'in_progress', titleZh: 'T4 双签与终稿收敛', titleEn: 'T4 Sign-Off & Final', deps: ['T2', 'T3'] },
+  ];
+
+  const STARTERS = [
+    {
+      id: 'mrd',
+      titleZh: '新产品立项（MRD → PRD）', titleEn: 'Product Kickoff (MRD → PRD)',
+      descZh: '召集 CMO 与 VP-Eng 评估市场机会与研发边界，产出结构化立项方案并核验发布。',
+      descEn: 'Pair CMO market framing with VP-Eng feasibility to converge on an actionable kickoff proposal.',
+      promptZh: '请以 CEO 身份牵头新产品立项动议：先委派 @cmo 输出市场机会与目标客群（MRD 要点），并行让 @vp-eng 评估核心技术边界与 REQ-001 排期，最后收敛为可执行立项方案。',
+      promptEn: 'Lead a product kickoff motion as CEO: delegate MRD framing to @cmo while @vp-eng assesses technical boundaries and REQ-001 schedule, then converge into an actionable proposal.',
+    },
+    {
+      id: 'deadline',
+      titleZh: '周五硬期限三角色拍板', titleEn: 'Friday Hard-Deadline Trade-Off',
+      descZh: '模拟客户周五上线硬期限，联动 VP-Eng、COO、VP-Sales 权衡范围取舍并拍板。',
+      descEn: 'Align VP-Eng, COO, and VP-Sales on scope cuts and delivery risks under a Friday deadline.',
+      promptZh: '客户要求本周五前上线新版本，请召集 @vp-eng、@coo、@vp-sales 三方并行评估范围取舍、交付风险与对外沟通口径。',
+      promptEn: 'A key customer requires a Friday release. Convene @vp-eng, @coo, and @vp-sales to align on must-ship scope, capacity risks, and external comms.',
+    },
+    {
+      id: 'signoff',
+      titleZh: '8.8 折红线双签测验', titleEn: '12% Discount Dual-Signoff Check',
+      descZh: '大客户要求 8.8 折年度签约，触发 CFO 毛利底线核算与高管红线双签审批流。',
+      descEn: 'Test the CFO gross-margin guardrail and executive dual-signoff approval flow.',
+      promptZh: '重点客户要求年度合同给到 8.8 折，请 @vp-sales 说明商机价值并请 @cfo 核算毛利底线；如触及签字红线请直接发起双签审批。',
+      promptEn: 'An enterprise prospect requested a 12% discount. Have @vp-sales frame value and @cfo audit margin floor; trigger dual sign-off if crossed.',
+    },
+  ];
+
+  const XRAY_ITEMS = [
+    {
+      id: 1, act: 'hero',
+      titleZh: '① 0s Hero 品牌换装与单触发模板菜单', titleEn: '① 0s Hero Brand & Single Template Menu',
+      api: 'conversation.hero.brand.mark + conversation.hero.options + Menu',
+      src: 'packages/company-pack/src/client/ui/Brand.tsx · ux/ambient-chrome.tsx',
+      intentZh: '上游 .heroWorkspaceRow 为单行不换行布局，旧版 3 枚长胶囊必裁断且空白态斜杠带自相矛盾。改为 1 枚六边形徽标 + 1 枚紧凑「动议模板 ▾」菜单，960px 亦零溢框。',
+      intentEn: 'Replaces overflowing multi-pills and contradictory empty-state slash bar with DreamTeamHeroMark + a single compact Menu trigger.',
+      status: 'W1 已实盘落地', upstream: '上游 .heroWorkspaceRow 保持单行约束',
+    },
+    {
+      id: 2, act: 'chat',
+      titleZh: '② userText 语义芯片（6 角色色标 + REQ 定位）', titleEn: '② userText Semantic Chips (6 Role Accents + REQ)',
+      api: 'uiConversation.userText.register(order:20/25) + conversation.user.text.node + ReferenceChip',
+      src: 'packages/company-pack/src/client/ux/company-user-text.tsx',
+      intentZh: '与 DSH 原生 @file / /cmd 芯片和平共处；点 @role 直达高管档案，点 REQ-001 自动切换档案室并填充搜索框高亮匹配成品行。',
+      intentEn: 'Coexists with native @file & /cmd chips; clicking @role opens profile, clicking REQ-001 searches & highlights in Archives.',
+      status: 'W2 + W5 已实盘落地', upstream: '理想态可向上游提议 ReferenceChip 原生 role accent 变体',
+    },
+    {
+      id: 3, act: 'chat',
+      titleZh: '③ 对话流信噪比分层（24px 轻行 vs 聚焦卡）', titleEn: '③ Tool Noise Reduction (24px Disclosure vs Focus Card)',
+      api: 'tool.call.toolview (priority: -1) + DisclosureRow + TextShimmer',
+      src: 'packages/company-pack/src/client/ui/TeamToolCard.tsx · DelegationCard.tsx',
+      intentZh: '查名册/读任务板/等成员等轮询工具降为安静 24px 披露行，把视觉重心留给真正的高管委派、红线双签与终稿决策。',
+      intentEn: 'Demotes polling/read tools to quiet 24px DisclosureRows while keeping focus cards for delegations & sign-offs.',
+      status: 'W1 已实盘落地', upstream: '完全使用官方原语',
+    },
+    {
+      id: 4, act: 'chat',
+      titleZh: '④ 红线双签专属审批卡（原生审批 100% 透传）', titleEn: '④ Executive Dual Sign-Off Card (Native Pass-Through)',
+      api: 'conversation.composer chain (priority: 0) + request_signoff + displayReason',
+      src: 'packages/company-pack/src/client/ux/signoff-card.tsx · host/commands/signoff-tool.ts',
+      intentZh: '仅对 request_signoff 升级业务双签语义卡片（红线/事项/备选对比），bash 与文件审批 100% 原样透传给上游审批器。',
+      intentEn: 'Intercepts only request_signoff with executive context while passing bash/file approvals through untouched.',
+      status: 'W1–W5 已实盘落地', upstream: '完全走官方 chain 机制',
+    },
+    {
+      id: 5, act: 'chat',
+      titleZh: '⑤ R16 + 40px 图标瓦片回合里程碑卡', titleEn: '⑤ R16 + 40px Tile Turn Tail Milestone Card',
+      api: 'uiConversation.events.register + conversation.chat.turnTail',
+      src: 'packages/company-pack/src/client/ux/company-turn-tail.tsx',
+      intentZh: '对齐上游交付/计划卡 R16 视觉家族；无实质公司动作的普通对话回合静默返回 null，绝不制造视觉噪音。',
+      intentEn: 'Matches upstream R16 milestone card grammar and stays silent (returns null) on plain chat turns.',
+      status: 'W2 已实盘落地', upstream: '完全使用官方事件与尾槽',
+    },
+    {
+      id: 6, act: 'ops', openMotion: 'enterprise-discount-m1',
+      titleZh: '⑥ 自定义资源协议（动议卷宗 & 高管档案）', titleEn: '⑥ Custom Resource Protocols (Motion & Role)',
+      api: 'ctx.resources.register + sidebarRightTabs(keepMounted) + useResource',
+      src: 'packages/company-pack/src/client/ux/company-resources.tsx',
+      intentZh: '注册 company-motion:// 与 company-role:// 协议：同 URI 自动去重聚焦、切页保活、内建 /req·/prd·/delivery 严格 fail-closed 规范检核器。',
+      intentEn: 'Registers company-motion:// and company-role:// with URI deduplication, keepMounted tabs, and fail-closed checks.',
+      status: 'W2 + W5 已实盘落地', upstream: '免 runtime import protocol 包',
+    },
+    {
+      id: 7, act: 'ops',
+      titleZh: '⑦ 右栏 3→2 常驻收敛与 Tab 菜单分屏预设', titleEn: '⑦ 2 Permanent Right Tabs + Tab Menu Split Presets',
+      api: 'sidebarRightTabs.register + sidebar.right.tab.menu.item + SegmentedControl',
+      src: 'packages/company-pack/src/client/tabs/company-tab-registration.ts · company-hub-tabs.tsx',
+      intentZh: '砍掉冗余页签与 3px 粗色条，只留「作战室 / 档案室」2 常驻；分屏/收起次要动作收纳进 Tab ••• 菜单释放页头高度。',
+      intentEn: 'Consolidates right sidebar to War Room & Archives; moves split/close presets into Tab ••• menu.',
+      status: 'W1 已实盘落地', upstream: '完全符合 DSH 右栏扩展规范',
+    },
+    {
+      id: 8, act: 'hero', openGuide: true,
+      titleZh: '⑧ 回归原生 GuideBody（阈值 4 居中胶囊）', titleEn: '⑧ Native GuideBody Restoration (Threshold 4)',
+      api: 'sidebar.right.tab.guide.entry',
+      src: 'packages/company-pack/src/client/ui/tab-icons.tsx',
+      intentZh: '撤回整页 chain 覆写，2 个公司页签自然落入原生 GuideBody 4 项阈值内，零成本透传终端/文件/预览/浏览器等上游工具。',
+      intentEn: 'Removes full-page guide override so War Room & Archives fit natively alongside upstream DSH tools.',
+      status: 'W1 已实盘落地', upstream: '完全回归原生 GuideBody',
+    },
+    {
+      id: 9, act: 'ops', opsSub: 'dag',
+      titleZh: '⑨ 作战室交互式 DAG 依赖高亮与子会话下钻', titleEn: '⑨ Interactive DAG Highlight & Subagent Drill-Down',
+      api: "sidebarRight.openResource('dsh-resource://subagentchat/...')",
+      src: 'packages/company-pack/src/client/tabs/company-panels.tsx · DelegationFlowPanel.tsx',
+      intentZh: '点击任意任务节点高亮整条上下游依赖链（淡化落在非动画子元素避开 animation-fill-mode 冲突），一键旁路查看高管实时子会话。',
+      intentEn: 'Click any DAG node to highlight upstream/downstream chains and slide open live subagent transcripts.',
+      status: 'W2 + W5 已实盘落地', upstream: '零改上游 subagent 协议',
+    },
+    {
+      id: 10, act: 'chat',
+      titleZh: '⑩ 左栏零占地悬停脉搏卡 & 会话 ••• 菜单', titleEn: '⑩ Zero-Footprint Session Hover Pulse & ••• Menu',
+      api: 'sidebar.session.row.hover + sidebar.workspaces.session.menu.item (order: 350/360)',
+      src: 'packages/company-pack/src/client/ux/session-chrome.tsx',
+      intentZh: '移除左栏底部漂浮异物按钮，将角色态势、任务进度与待拍板数收进悬停浮卡，快捷入口放进会话 ••• 菜单。',
+      intentEn: 'Replaces floating sidebar footer button with zero-footprint hover pulse cards and session context actions.',
+      status: 'W2 已实盘落地', upstream: '完全使用官方侧栏槽位',
+    },
+    {
+      id: 11, act: 'hq',
+      titleZh: '⑪ 960px 旗舰总部 HQ、6 高管墙与内嵌培养工坊', titleEn: '⑪ 960px Flagship HQ, 6-Exec Wall & Embedded Cultivation',
+      api: 'sidebar.panellist + main + uiWorkspace.startSession + embedded conversation.content',
+      src: 'packages/company-pack/src/client/ux/company-hq.tsx · cultivation/CultivationBoardSections.tsx',
+      intentZh: '960px 居中呼吸流（960px 自动 2×3）呈现 6 高管名片墙与 3 项 Day-0 示范动议；策略清零 <select>；培养工坊用 PathLabel + 原生 Modal + 内嵌原生会话。',
+      intentEn: '960px centered HQ with 6-exec wall, 3 Day-0 starters, zero-<select> strategy Menus, and native embedded cultivation chat.',
+      status: 'W3 已实盘落地', upstream: '完全对齐 PluginManagerPage / TaskManagerPage 标尺',
+    },
+    {
+      id: 12, act: 'chat',
+      titleZh: '⑫ Host companySessionPulse 只读投影去后台轮询', titleEn: '⑫ Host companySessionPulse Projection (Zero Polling)',
+      api: 'Host sessionProjections (KNOWN_SESSION_EVENT_TYPES + DELEGATION_TOOL_KEYS) + HoverCard/PathLabel/Modal',
+      src: 'packages/company-pack/src/host/delegation/company-session-pulse.ts',
+      intentZh: '仅消费上游真实事件随 sessions.list 推送修订号 rev #N，配合 visibilityState 门控淘汰盲轮询。点击上方「批准双签」可实时观察 rev 递增与全界面同步！',
+      intentEn: 'Folds real KNOWN_SESSION_EVENT_TYPES into sessions.list revisions to eliminate blind polling.',
+      status: 'W4 + W5 已实盘落地', upstream: '跨会话磁盘直改监听已登记至上游反哺清单',
+    },
+  ];
+
+  const I18N = {
+    zh: {
+      studioTitle: '梦之队 UX/UI 设计原型', act1: '0s Hero 首屏', act2: '10s 主对话流 & 双签', act3: '30s 作战室 & 卷宗', act4: '60s 梦之队总部 HQ',
+      vpFull: '自适应', xrayBtn: 'DSH 能力透视', brandName: 'DSH 梦之队', newMotion: '新动议',
+      navChat: '对话工作台', navHq: '梦之队总部', sidebarHealthy: '公司盘已就绪', headerTeam: '团队 (4)',
+      heroHeading: '今天推进哪项公司动议？', heroSub: '6 位核心高管常驻就绪 · 单一紧凑入口，零溢框、零空白态噪点', heroTemplates: '动议模板',
+      userMsgP1: '重点客户要求年度合同给到 8.8 折，请 ', userMsgP2: ' 说明商机价值并请 ', userMsgP3: ' 核算毛利底线；同时让 ', userMsgP4: ' 核对 ', userMsgP5: ' 定制交付排期，如触及红线请直接发起双签。',
+      ceoMeta: '已并行统筹 3 位高管并完成红线核算',
+      disc1: '查看组织名册 · 6 位高管在线（VP-Eng / CFO / VP-Sales 已响应）',
+      disc2: '同步团队任务板 · T1 / T2 / T3 已交付，T4 待双签收敛',
+      disc3: '监听高管交稿与 Host 态势投影 · 零前台轮询',
+      delEngTitle: 'VP-Eng · REQ-001 定制交付排期评估', delEngBody: 'REQ-001 租户计费接口复用现有 Billing Pipeline 需 6 人日，不触及底层存储架构红线，可在签约后 2 周内随常规发布交付。',
+      delCfoTitle: 'CFO · 8.8 折年度合同毛利底线核算', delCfoBody: '单年 8.8 折使综合毛利降至 66.2%（低于 70% 公司红线）；若绑定 24 个月锁定期 + 首年一次性预付，LTV 毛利回升至 72.4%，符合破例双签条件。',
+      stateSettled: '已交稿', stateRedline: '触发红线', inspectAside: '查看子会话 ↗',
+      ceoSummaryP1: '结合 <strong>VP-Sales</strong> 商机估值（ARR ¥180 万）、<strong>VP-Eng</strong> 研发可控排期（6 人日）与 <strong>CFO</strong> 毛利测算，我建议采用<strong>「8.8 折 + 24 个月锁定期 + 预付」</strong>补偿方案：',
+      ceoBullet1: '<strong>商业价值</strong>：锁定华东标杆客户，带动 Q4 渠道复购样板。',
+      ceoBullet2: '<strong>财务护栏</strong>：24 个月预付将综合毛利从 66.2% 抬升至 72.4%，守住现金流与底线。',
+      ceoBullet3: '<strong>执行节奏</strong>：双签通过后由 CEO 正式归档 <code>enterprise-discount-m1</code> 终稿并通知商务签约。',
+      copyReply: '复制', cultivateReply: '✦ 培养此回复',
+      signoffTitle: '高管红线双签请求', signoffLineLabel: '签字红线', signoffLineVal: '年度商务折扣低于 9.0 折（CFO 毛利底线规则 · 需董事长 + CFO 双签）',
+      signoffSummaryLabel: '决策事项', signoffSummaryVal: '批准华东大客户 8.8 折签约，前置条件：24 个月合同锁定期 + 首年全额预付',
+      signoffDetailToggle: '展开备选对比 / 补充上下文',
+      signoffDetailBody: '方案 A（推荐）：8.8 折 + 24 月锁定期预付 → 综合毛利 72.4%，成交概率 85%。<br/>方案 B（保守）：坚持 9.0 折单年签 → 综合毛利 70.8%，成交概率 ~45%。<br/>注：本卡仅拦截 <code>request_signoff</code>，所有 <code>bash</code> / 文件审批 100% 透传原生审批器。',
+      signoffHint: '一次性本轮签批：批准后高管方可落稿发布，拒绝则退回重拟。', signoffReject: '拒绝 (Esc)', signoffApprove: '批准双签 (Enter)',
+      tagDelegation: '含委派', tagDeliverable: '含交付', openOps: '查看作战室', openArchive: '查看档案室', dockChecks: '检核',
+      hqTitle: '梦之队总部', hqSubtitle: '跨会话公司总览、6 位高管名片墙、动议档案室、启动策略与角色培养工坊',
+      hqTabOverview: '总部总览', hqTabLedger: '台账与成品', hqTabStrategy: '启动策略', hqTabCultivation: '培养工坊', hqReturn: '返回对话',
+      modalWithdrawTitle: '确认撤回这条已采纳方法？', cancel: '取消', confirmWithdraw: '确认撤回',
+      xrayTitle: 'DSH 12 项客户端/Host 高阶能力透视镜',
+      opsLabel: '作战室', archiveLabel: '档案室', leadTag: '牵头',
+    },
+    en: {
+      studioTitle: 'Dream Team UX/UI Prototype', act1: '0s Hero', act2: '10s Chat & Sign-Off', act3: '30s War Room & Dossier', act4: '60s Dream Team HQ',
+      vpFull: 'Auto', xrayBtn: 'DSH X-Ray', brandName: 'DSH Dream Team', newMotion: 'New',
+      navChat: 'Workspace Chat', navHq: 'Dream Team HQ', sidebarHealthy: 'Workspace ready', headerTeam: 'Team (4)',
+      heroHeading: 'Which company motion shall we run today?', heroSub: 'Six executives ready · Single compact template trigger, zero overflow, zero empty-state noise', heroTemplates: 'Templates',
+      userMsgP1: 'An enterprise prospect asked for a 12% discount. Have ', userMsgP2: ' frame deal value and ', userMsgP3: ' verify margin floor; also have ', userMsgP4: ' estimate ', userMsgP5: ' delivery and trigger dual sign-off if a red line is crossed.',
+      ceoMeta: 'Coordinated 3 executives in parallel & completed guardrail check',
+      disc1: 'Checked team roster · 6 executives ready (VP-Eng / CFO / VP-Sales replied)',
+      disc2: 'Synced task board · T1 / T2 / T3 completed, T4 awaiting dual sign-off',
+      disc3: 'Subscribed to Host companySessionPulse · Zero blind polling',
+      delEngTitle: 'VP-Eng · REQ-001 Custom Delivery Estimate', delEngBody: 'REQ-001 tenant billing API reuses our Billing Pipeline (6 eng-days), clears architecture guardrails, and ships within 2 weeks.',
+      delCfoTitle: 'CFO · 12% Discount Margin Guardrail Audit', delCfoBody: '1-year 12% discount drops gross margin to 66.2% (below 70% floor); adding a 24-month prepaid lockup lifts LTV margin to 72.4% for dual sign-off.',
+      stateSettled: 'Delivered', stateRedline: 'Red Line', inspectAside: 'Inspect Aside ↗',
+      ceoSummaryP1: 'Combining <strong>VP-Sales</strong> deal sizing ($250K ARR), <strong>VP-Eng</strong> feasibility (6 eng-days), and <strong>CFO</strong> margin modeling, I recommend the <strong>12% Discount + 24-Month Prepaid Lockup</strong> package:',
+      ceoBullet1: '<strong>Commercial</strong>: Secures flagship enterprise logo for Q4 expansion.',
+      ceoBullet2: '<strong>Margin Guardrail</strong>: 24-month prepay lifts blended margin from 66.2% to 72.4%.',
+      ceoBullet3: '<strong>Execution</strong>: Once signed off, CEO publishes <code>enterprise-discount-m1</code> final and clears closing.',
+      copyReply: 'Copy', cultivateReply: '✦ Cultivate Reply',
+      signoffTitle: 'Executive Sign-Off Request', signoffLineLabel: 'Sign Line', signoffLineVal: 'Discount beyond 10% floor (CFO Margin Guardrail · Chair + CFO Dual Sign-Off)',
+      signoffSummaryLabel: 'Decision', signoffSummaryVal: 'Approve 12% discount gated by 24-month lockup & upfront Year-1 payment',
+      signoffDetailToggle: 'Show alternatives & supporting context',
+      signoffDetailBody: 'Option A (Recommended): 12% off + 24-mo prepay → 72.4% margin, 85% win rate.<br/>Option B (Hold): 10% cap on 1-yr → 70.8% margin, ~45% win rate.<br/>Note: Intercepts only <code>request_signoff</code>; <code>bash</code>/file approvals pass through 100% natively.',
+      signoffHint: 'One-shot turn sign-off: approving lets CEO finalize; rejecting returns for revision.', signoffReject: 'Reject (Esc)', signoffApprove: 'Approve Sign-Off (Enter)',
+      tagDelegation: 'Delegation', tagDeliverable: 'Deliverable', openOps: 'Open War Room', openArchive: 'Open Archives', dockChecks: 'Checks',
+      hqTitle: 'Dream Team HQ', hqSubtitle: 'Cross-session overview, 6-executive wall, archives, strategy, and role cultivation workshop',
+      hqTabOverview: 'Overview', hqTabLedger: 'Ledger & Deliverables', hqTabStrategy: 'Strategy', hqTabCultivation: 'Cultivation Workshop', hqReturn: 'Back to Chat',
+      modalWithdrawTitle: 'Withdraw this adopted method rule?', cancel: 'Cancel', confirmWithdraw: 'Withdraw',
+      xrayTitle: 'DSH 12-Capability Client & Host X-Ray Inspector',
+      opsLabel: 'War Room', archiveLabel: 'Archives', leadTag: 'Lead',
+    },
+  };
+
+  /* ==========================================================================
+   * Interactive Prototype State
+   * ========================================================================== */
+  const state = {
+    act: 'chat',           // 'hero' | 'chat' | 'ops' | 'hq'
+    lang: 'zh',            // 'zh' | 'en'
+    dark: false,
+    viewport: 'full',      // 'full' | '1440' | '1280' | '960'
+    xray: false,
+    xraySelected: 2,
+    activeRole: 'ceo',
+    activeSessionId: 's-01',
+    pulseRev: 5,
+    signoffDecision: 'pending', // 'pending' | 'approved' | 'rejected'
+    rightOpen: true,
+    rightLayout: 'default', // 'default' | 'ops' | 'review' | 'quiet'
+    rightActiveTab: 'ops',  // 'ops' | 'archive' | 'guide' | 'motion:<slug>' | 'role:<id>' | 'aside:<id>'
+    dynamicTabs: [],        // [{ id, kind, key, labelZh, labelEn }]
+    opsSub: 'presence',     // 'presence' | 'inbox' | 'board' | 'dag'
+    archiveSub: 'catalog',  // 'catalog' | 'ledger'
+    archiveSearch: '',
+    archiveFilter: 'all',
+    highlightedReq: '',
+    selectedDagId: null,
+    motionCheckState: {},   // { [slug]: { cmd, passed, text } }
+    hqSection: 'overview',  // 'overview' | 'ledger' | 'strategy' | 'cultivation'
+    strategy: { productType: 'auto', deliveryMode: 'auto', externalRef: 'allow' },
+    cultRole: 'vp-eng',
+    cultContextPath: 'company-workspace/.dsh-company/motions/enterprise-discount-m1/final.md',
+    cultRules: [
+      { id: 'r-1', role: 'cfo', titleZh: '超标折扣必附 24 月 LTV 测算对比', titleEn: 'Include 24-mo LTV comparison on >10% discounts', evidence: 'enterprise-discount-m1', status: 'adopted' },
+      { id: 'r-2', role: 'vp-eng', titleZh: '定制排期须明示是否触及架构红线', titleEn: 'Explicitly flag architecture red lines in estimates', evidence: 'REQ-001', status: 'adopted' },
+      { id: 'r-3', role: 'ceo', titleZh: '多方会审先给可执行取舍再展开细节', titleEn: 'Lead multi-exec syntheses with concrete trade-offs', evidence: 'friday-launch-tradeoff', status: 'pending' },
+    ],
+    cultMessages: [
+      { from: 'assistant', textZh: '已载入 `enterprise-discount-m1/final.md` 上下文。你想沉淀哪条长期行为准则，或纠正哪位高管的表达方式？', textEn: 'Loaded `enterprise-discount-m1/final.md`. Which reusable rule or executive correction would you like to draft?' },
+    ],
+    pendingWithdrawRuleId: null,
+  };
+
+  /* Helpers */
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const t = (key) => (I18N[state.lang][key] ?? I18N.zh[key] ?? key);
+  const zh = () => state.lang === 'zh';
+  const roleOf = (id) => ROLES.find((r) => r.id === id) || ROLES[0];
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function renderMiniMd(md) {
+    const inline = (line) => esc(line)
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+    const lines = String(md).split('\n');
+    let out = '';
+    let inList = false;
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line.startsWith('## ')) {
+        if (inList) { out += '</ul>'; inList = false; }
+        out += `<h4>${inline(line.slice(3))}</h4>`;
+      } else if (line.startsWith('- ')) {
+        if (!inList) { out += '<ul>'; inList = true; }
+        out += `<li>${inline(line.slice(2))}</li>`;
+      } else {
+        if (inList) { out += '</ul>'; inList = false; }
+        out += `<p style="margin:0 0 4px">${inline(line)}</p>`;
+      }
+    }
+    if (inList) out += '</ul>';
+    return `<div class="mini-md">${out}</div>`;
+  }
+
+  function toast(msg) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    $('#toastStack').appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .2s'; setTimeout(() => el.remove(), 220); }, 2300);
+  }
+
+  function closeAllMenus() {
+    $$('.menu-surface.open').forEach((m) => m.classList.remove('open'));
+    $$('.session-row.menu-open').forEach((r) => r.classList.remove('menu-open'));
+  }
+
+  function bumpPulse() {
+    state.pulseRev += 1;
+    $('#pulseRevPill').textContent = `pulse rev #${state.pulseRev}`;
+  }
+
+  /* ==========================================================================
+   * Dynamic Protocol Tabs (company-motion://, company-role://, subagentchat://)
+   * ========================================================================== */
+  function openDynamicTab(kind, key) {
+    const id = `${kind}:${key}`;
+    if (!state.dynamicTabs.some((tab) => tab.id === id)) {
+      let labelZh = key;
+      let labelEn = key;
+      if (kind === 'motion') {
+        const m = MOTIONS.find((x) => x.slug === key);
+        labelZh = `卷宗：${m ? m.slug.slice(0, 14) : key}`;
+        labelEn = `Motion: ${m ? m.slug.slice(0, 12) : key}`;
+      } else if (kind === 'role') {
+        const r = roleOf(key);
+        labelZh = `高管：${r.zh.label}`;
+        labelEn = `Role: ${r.en.label}`;
+      } else if (kind === 'aside') {
+        const r = roleOf(key);
+        labelZh = `现场：${r.zh.label}`;
+        labelEn = `Aside: ${r.en.label}`;
+      }
+      state.dynamicTabs.push({ id, kind, key, labelZh, labelEn });
+    }
+    state.rightOpen = true;
+    state.rightActiveTab = id;
+    if (state.act === 'hq') state.act = 'ops';
+    renderAll();
+  }
+
+  function closeDynamicTab(id) {
+    state.dynamicTabs = state.dynamicTabs.filter((tab) => tab.id !== id);
+    if (state.rightActiveTab === id) state.rightActiveTab = 'ops';
+    renderAll();
+  }
+
+  /* ==========================================================================
+   * Renderers
+   * ========================================================================== */
+  function applyI18n() {
+    document.documentElement.lang = zh() ? 'zh-CN' : 'en';
+    $$('[data-i18n]').forEach((el) => {
+      const k = el.getAttribute('data-i18n');
+      const val = t(k);
+      if (val.includes('<strong>') || val.includes('<code>') || val.includes('<br')) el.innerHTML = val;
+      else el.textContent = val;
+    });
+    $('#langToggle').textContent = zh() ? 'EN' : '中文';
+    $('#themeToggle').textContent = state.dark ? '☀️' : '🌙';
+    $('#heroTextarea').placeholder = zh()
+      ? '描述你的商业目标、输入 @vp-eng / @cfo 点名高管，或从下方选择动议模板…'
+      : 'Describe your goal, mention @vp-eng / @cfo, or pick a starter template below…';
+    $('#activeTextarea').placeholder = zh()
+      ? '继续向 CEO 下达指令，试试输入 @vp-eng 或 REQ-001 后按 Enter…'
+      : 'Send a follow-up to CEO — try typing @vp-eng or REQ-001 and press Enter…';
+  }
+
+  function renderStudioAndViewport() {
+    $$('#actSwitcher .studio-btn').forEach((b) => b.classList.toggle('active', b.dataset.act === state.act));
+    $$('#vpSwitcher .studio-btn').forEach((b) => b.classList.toggle('active', b.dataset.vp === state.viewport));
+    $('#xrayToggle').classList.toggle('active', state.xray);
+    document.body.classList.toggle('xray-on', state.xray);
+    document.body.toggleAttribute('data-ds-dark-theme', state.dark);
+
+    const host = $('#stageHost');
+    const shell = $('#appShell');
+    const isFramed = state.viewport !== 'full';
+    host.classList.toggle('framed', isFramed);
+    shell.classList.toggle('vp-narrow', state.viewport === '960');
+    if (state.viewport === '1440') { shell.style.width = '1440px'; shell.style.height = '860px'; }
+    else if (state.viewport === '1280') { shell.style.width = '1280px'; shell.style.height = '780px'; }
+    else if (state.viewport === '960') { shell.style.width = '960px'; shell.style.height = '700px'; }
+    else { shell.style.width = '100%'; shell.style.height = '100%'; }
+
+    const activeRole = roleOf(state.activeRole);
+    document.documentElement.setAttribute('data-wk-role', activeRole.id);
+    $('#headerRoleBadge').dataset.role = activeRole.id;
+    $('#headerRoleBadge').textContent = activeRole.short;
+    $('#dockRoleDot').dataset.role = activeRole.id;
+    $('#dockRoleDot').textContent = activeRole.short;
+    $('#dockRoleText').textContent = activeRole[state.lang].label;
+    $('#heroRoleDot').dataset.role = activeRole.id;
+    $('#heroRoleDot').textContent = activeRole.short;
+    $('#heroRoleLabel').textContent = activeRole[state.lang].label;
+  }
+
+  function renderSidebar() {
+    const pendingCount = state.signoffDecision === 'pending' ? 1 : 0;
+    $('#navChatBtn').classList.toggle('active', state.act !== 'hq');
+    $('#navHqBtn').classList.toggle('active', state.act === 'hq');
+    $('#hqNavPendingTag').style.display = pendingCount > 0 ? 'inline-flex' : 'none';
+    $('#hqNavPendingTag').textContent = String(pendingCount);
+
+    const list = $('#sessionList');
+    const pinHtml = '<button class="xray-pin" data-xray-pin="10" style="top:2px;right:4px">10</button>';
+    list.innerHTML = pinHtml + SESSIONS.map((s) => {
+      const r = roleOf(s.role);
+      const isPending = s.hasPending && pendingCount > 0;
+      const title = zh() ? s.titleZh : s.titleEn;
+      return `
+        <div class="session-row ${state.activeSessionId === s.id && state.act !== 'hero' ? 'active' : ''}" data-sid="${s.id}">
+          <span class="role-badge-12" data-role="${r.id}">${r.short}</span>
+          <span class="session-title-text">${esc(title)}</span>
+          ${isPending ? '<span class="session-pulse-dot" title="Pending sign-off"></span>' : ''}
+          <button class="session-row-more" data-session-menu="${s.id}" title="Actions">•••</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderMainStage() {
+    const isHq = state.act === 'hq';
+    const isHero = state.act === 'hero';
+    $('#centerConversation').style.display = isHq ? 'none' : 'flex';
+    $('#hqPage').style.display = isHq ? 'flex' : 'none';
+    $('#heroStage').style.display = isHero ? 'flex' : 'none';
+    $('#chatScroll').style.display = isHero ? 'none' : 'block';
+    $('#activeComposerWrap').style.display = isHero ? 'none' : 'block';
+    $('#rightSidebar').style.display = isHq ? 'none' : 'flex';
+
+    const curSession = SESSIONS.find((s) => s.id === state.activeSessionId) || SESSIONS[0];
+    $('#convTitle').textContent = isHero
+      ? (zh() ? '新建公司动议' : 'New Company Motion')
+      : (zh() ? curSession.titleZh : curSession.titleEn);
+
+    // Header attention badge: strictly invisible when pending === 0!
+    const pendingCount = state.signoffDecision === 'pending' ? 1 : 0;
+    const attBtn = $('#headerAttentionBtn');
+    attBtn.style.display = (!isHero && pendingCount > 0) ? 'inline-flex' : 'none';
+    $('#headerAttentionText').textContent = zh() ? `待办 ${pendingCount}` : `Inbox ${pendingCount}`;
+
+    // Signoff card state
+    const card = $('#signoffCard');
+    card.dataset.decision = state.signoffDecision;
+    const badge = $('#signoffBadge');
+    const btns = $('#signoffBtns');
+    const tailTile = $('#turnTailTile');
+    const tailTag = $('#turnTailSignoffTag');
+    const tailTitle = $('#turnTailTitle');
+    if (state.signoffDecision === 'pending') {
+      badge.className = 'tag tag-warning';
+      badge.textContent = zh() ? '待拍板' : 'Pending';
+      btns.innerHTML = `
+        <button class="btn btn-danger-ghost" id="rejectSignoffBtn">${t('signoffReject')}</button>
+        <button class="btn btn-primary" id="approveSignoffBtn">${t('signoffApprove')}</button>
+      `;
+      tailTile.classList.remove('settled');
+      tailTag.className = 'tag tag-warning';
+      tailTag.textContent = zh() ? '含双签 · 待拍板' : 'Sign-Off · Pending';
+      tailTitle.textContent = zh() ? '本轮协同：3 项公司动作已汇总' : 'Turn summary: 3 company actions settled';
+    } else if (state.signoffDecision === 'approved') {
+      badge.className = 'tag tag-success';
+      badge.textContent = zh() ? '已批准双签' : 'Signed Off';
+      btns.innerHTML = `<button class="btn btn-xs btn-ghost" id="resetSignoffBtn">${zh() ? '重置演示态' : 'Reset demo'}</button>`;
+      tailTile.classList.add('settled');
+      tailTag.className = 'tag tag-success';
+      tailTag.textContent = zh() ? '双签已批准' : 'Sign-Off Approved';
+      tailTitle.textContent = zh() ? '本轮协同：3 项动作已收口 · 终稿可发布' : 'Turn summary: 3 actions closed · Ready to publish';
+    } else {
+      badge.className = 'tag tag-danger';
+      badge.textContent = zh() ? '已拒绝 · 退回重拟' : 'Rejected · Returned';
+      btns.innerHTML = `<button class="btn btn-xs btn-ghost" id="resetSignoffBtn">${zh() ? '重置演示态' : 'Reset demo'}</button>`;
+      tailTile.classList.remove('settled');
+      tailTag.className = 'tag tag-danger';
+      tailTag.textContent = zh() ? '双签已退回' : 'Sign-Off Rejected';
+    }
+
+    // Strategy pill reflection
+    const overridden = state.strategy.productType !== 'auto' || state.strategy.deliveryMode !== 'auto';
+    $('#dockStrategyBtn').dataset.overridden = overridden ? 'true' : 'false';
+    const stratVal = overridden
+      ? [state.strategy.productType, state.strategy.deliveryMode].filter((x) => x !== 'auto').join(' · ')
+      : (zh() ? '自动' : 'auto');
+    $('#dockStrategyLabel').textContent = zh() ? `策略：${stratVal}` : `Strategy: ${stratVal}`;
+
+    if (isHq) renderHqPage();
+  }
+
+  function renderRightSidebar() {
+    const bar = $('#rightSidebar');
+    bar.classList.toggle('collapsed', !state.rightOpen);
+    bar.classList.remove('mode-ops', 'mode-review', 'mode-quiet');
+    if (state.rightLayout !== 'default') bar.classList.add(`mode-${state.rightLayout}`);
+
+    const tabs = [
+      { id: 'ops', label: t('opsLabel'), tone: 'tone-ops', icon: '◈', closable: false },
+      { id: 'archive', label: t('archiveLabel'), tone: 'tone-archive', icon: '▤', closable: false },
+      ...state.dynamicTabs.map((dt) => ({
+        id: dt.id,
+        label: zh() ? dt.labelZh : dt.labelEn,
+        tone: dt.kind === 'motion' ? 'tone-motion' : 'tone-role',
+        icon: dt.kind === 'motion' ? '◫' : dt.kind === 'role' ? '●' : '↳',
+        closable: true,
+      })),
+    ];
+
+    $('#rightTabsScroll').innerHTML = tabs.map((tb) => `
+      <button class="rtab ${state.rightActiveTab === tb.id ? 'active' : ''}" data-rtab="${esc(tb.id)}">
+        <span class="${tb.tone}">${tb.icon}</span>
+        <span>${esc(tb.label)}</span>
+        ${tb.closable ? `<span class="rtab-close" data-close-rtab="${esc(tb.id)}">×</span>` : ''}
+      </button>
+    `).join('');
+
+    const subSlot = $('#rightSubbarSlot');
+    const body = $('#rightBody');
+    subSlot.innerHTML = '';
+
+    if (state.rightActiveTab === 'guide') {
+      renderGuideBody(body);
+    } else if (state.rightActiveTab === 'ops') {
+      renderOpsTab(subSlot, body);
+    } else if (state.rightActiveTab === 'archive') {
+      renderArchiveTab(subSlot, body);
+    } else if (state.rightActiveTab.startsWith('motion:')) {
+      renderMotionResource(body, state.rightActiveTab.slice(7));
+    } else if (state.rightActiveTab.startsWith('role:')) {
+      renderRoleResource(body, state.rightActiveTab.slice(5));
+    } else if (state.rightActiveTab.startsWith('aside:')) {
+      renderAsideResource(body, state.rightActiveTab.slice(6));
+    }
+  }
+
+  function renderGuideBody(body) {
+    body.innerHTML = `
+      <div class="guide-body" data-xray="8">
+        <button class="xray-pin" data-xray-pin="8" style="top:6px;right:6px">8</button>
+        <div class="guide-compass">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8.5" stroke="currentColor" stroke-width="1.4"/><path d="M14.3 7.7l-2.1 5.1-4.5 1.5 2.1-5.1 4.5-1.5z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:500">${zh() ? '梦之队工作台 · 原生 GuideBody' : 'Dream Team Workspace · Native GuideBody'}</div>
+          <div style="font-size:12px;color:var(--dsw-alias-label-secondary);margin-top:3px">
+            ${zh() ? '2 个公司常驻页签落入原生 4 项阈值内，零覆写透传全部上游工具' : '2 company tabs fit natively within the 4-entry GuideBody threshold alongside upstream tools'}
+          </div>
+        </div>
+        <div class="guide-pills">
+          <button class="guide-pill-card" data-jump-rtab="ops">
+            <div class="guide-pill-l">
+              <span class="tone-ops" style="font-size:16px">◈</span>
+              <div>
+                <div class="guide-pill-title">${t('opsLabel')}</div>
+                <div class="guide-pill-desc">${zh() ? '在场、待办拍板、看板与 DAG 依赖下钻' : 'Presence, inbox, board & DAG drill-down'}</div>
+              </div>
+            </div>
+            <span class="kbd">⌘⇧O</span>
+          </button>
+          <button class="guide-pill-card" data-jump-rtab="archive">
+            <div class="guide-pill-l">
+              <span class="tone-archive" style="font-size:16px">▤</span>
+              <div>
+                <div class="guide-pill-title">${t('archiveLabel')}</div>
+                <div class="guide-pill-desc">${zh() ? '正式成品搜索速览与公司动议台账' : 'Published deliverables search & motion ledger'}</div>
+              </div>
+            </div>
+            <span class="kbd">⌘⇧A</span>
+          </button>
+        </div>
+        <div class="guide-upstream">
+          <span class="tag tag-outline">⌘ ${zh() ? '终端' : 'Terminal'}</span>
+          <span class="tag tag-outline">▤ ${zh() ? '文件树' : 'Files'}</span>
+          <span class="tag tag-outline">◫ ${zh() ? '文档预览' : 'Preview'}</span>
+          <span class="tag tag-outline">◎ ${zh() ? '浏览器' : 'Browser'}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderOpsTab(subSlot, body) {
+    const pendingCount = state.signoffDecision === 'pending' ? 1 : 0;
+    subSlot.innerHTML = `
+      <div class="right-subbar">
+        <div class="seg-ctrl">
+          <button class="seg-item ${state.opsSub === 'presence' ? 'active' : ''}" data-ops-sub="presence">${zh() ? '在场' : 'Presence'}</button>
+          <button class="seg-item ${state.opsSub === 'inbox' ? 'active' : ''}" data-ops-sub="inbox">${zh() ? '待办' : 'Inbox'}${pendingCount ? ` (${pendingCount})` : ''}</button>
+          <button class="seg-item ${state.opsSub === 'board' ? 'active' : ''}" data-ops-sub="board">${zh() ? '看板' : 'Board'}</button>
+          <button class="seg-item ${state.opsSub === 'dag' ? 'active' : ''}" data-ops-sub="dag">${zh() ? '依赖图' : 'DAG'}</button>
+        </div>
+        <span class="tag tag-outline tabular">rev #${state.pulseRev}</span>
+      </div>
+    `;
+
+    if (state.opsSub === 'presence') {
+      const taskMap = {
+        ceo: zh() ? '收敛 8.8 折双签与最终交付终稿' : 'Converging 12% discount sign-off & final',
+        'vp-eng': zh() ? '完成 REQ-001 排期评估（6 人日）' : 'Delivered REQ-001 estimate (6 eng-days)',
+        cfo: zh() ? '完成毛利红线测算（72.4% 预付方案）' : 'Completed margin audit (72.4% prepaid)',
+        'vp-sales': zh() ? '已提交华东大客户 ARR ¥180 万商机简报' : 'Submitted enterprise deal brief ($250K ARR)',
+        coo: zh() ? '待命 · 准备承接签约后交付排期' : 'Ready · Standing by for delivery handoff',
+        cmo: zh() ? '待命 · 无进行中任务' : 'Ready · Idle',
+      };
+      body.innerHTML = `
+        <div class="list-card">
+          ${ROLES.map((r) => `
+            <div class="presence-row" data-open-aside="${r.id}">
+              <div class="presence-l">
+                <span class="role-badge-12" data-role="${r.id}">${r.short}</span>
+                <div style="min-width:0">
+                  <div class="presence-name">
+                    <span>${r[state.lang].label}</span>
+                    ${r.id === 'ceo' ? `<span class="tag tag-info">${t('leadTag')}</span>` : ''}
+                  </div>
+                  <div class="presence-task">${esc(taskMap[r.id])}</div>
+                </div>
+              </div>
+              <span class="tag ${r.status === 'running' ? 'tag-info' : r.status === 'active' ? 'tag-success' : 'tag-outline'}">
+                ${r.status === 'running' ? (zh() ? '执行中' : 'Running') : r.status === 'active' ? (zh() ? '在线' : 'Active') : (zh() ? '待命' : 'Ready')}
+              </span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="activity-feed">
+          <div class="resource-section-title">${zh() ? '协作动态（Host 投影实时驱动）' : 'Activity Stream (Host Projection)'}</div>
+          <div class="activity-item"><span>${state.signoffDecision === 'approved' ? (zh() ? '董事长批准了 CFO 毛利红线双签' : 'Chair approved CFO margin dual sign-off') : (zh() ? 'CEO 发起高管红线双签请求（等待拍板）' : 'CEO requested executive dual sign-off')}</span><span class="activity-time">${zh() ? '刚刚' : 'Now'}</span></div>
+          <div class="activity-item"><span>${zh() ? 'CFO 完成 T3 毛利底线核算并回传' : 'CFO completed T3 margin audit'}</span><span class="activity-time">1m</span></div>
+          <div class="activity-item"><span>${zh() ? 'VP-Eng 完成 T2 REQ-001 排期评估' : 'VP-Eng completed T2 REQ-001 estimate'}</span><span class="activity-time">2m</span></div>
+          <div class="activity-item"><span>${zh() ? 'VP-Sales 完成 T1 商机价值简报' : 'VP-Sales completed T1 deal brief'}</span><span class="activity-time">3m</span></div>
+        </div>
+      `;
+    } else if (state.opsSub === 'inbox') {
+      body.innerHTML = `
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? '等你拍板（零轮询 subscribePending）' : 'Waiting on you (Zero-polling subscribePending)'}</div>
+          ${pendingCount > 0 ? `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <span class="tag tag-danger">${zh() ? '待批双签' : 'Sign-Off'}</span>
+                <button class="btn btn-xs btn-primary" id="inboxJumpSignoff">${zh() ? '去处理' : 'Handle'}</button>
+              </div>
+              <div style="font-size:12.5px;font-weight:500">${zh() ? '高管红线双签：8.8 折年度签约 + 24 月锁定期' : 'Dual Sign-Off: 12% discount + 24-mo lockup'}</div>
+              <div style="font-size:11.5px;color:var(--dsw-alias-label-secondary)">${zh() ? '来自 CEO / CFO · 批准后方可正式落稿归档' : 'From CEO / CFO · Required before final publication'}</div>
+            </div>
+          ` : `
+            <div style="font-size:12px;color:var(--dsw-alias-label-secondary);padding:6px 0">
+              ✓ ${zh() ? '暂无待你拍板的事项（顶栏待办角标已自动静默隐藏）' : 'All clear — header attention badge automatically hidden.'}
+            </div>
+          `}
+        </div>
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? '刚完成交付' : 'Recently Settled'}</div>
+          <div class="hq-list-row">
+            <span style="font-size:12px">${zh() ? 'REQ-001 工程可行性评估报告' : 'REQ-001 Feasibility Draft'}</span>
+            <button class="btn btn-xs btn-ghost" data-open-motion="enterprise-discount-m1">${zh() ? '看卷宗' : 'Dossier'}</button>
+          </div>
+        </div>
+      `;
+    } else if (state.opsSub === 'board') {
+      const groups = [
+        { key: 'in_progress', label: zh() ? '进行中 (1)' : 'In Progress (1)', tone: 'tag-info' },
+        { key: 'completed', label: zh() ? '已完成 (3)' : 'Completed (3)', tone: 'tag-success' },
+      ];
+      body.innerHTML = groups.map((g) => {
+        const items = DAG_NODES.filter((n) => n.status === g.key);
+        return `
+          <div class="resource-box">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span class="resource-section-title">${g.label}</span>
+              <span class="tag ${g.tone}">${items.length}</span>
+            </div>
+            ${items.map((n) => {
+              const r = roleOf(n.owner);
+              return `
+                <div class="hq-list-row" style="cursor:pointer" data-open-aside="${r.id}">
+                  <div style="display:flex;align-items:center;gap:7px;min-width:0">
+                    <span class="role-badge-12" data-role="${r.id}">${r.short}</span>
+                    <span style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(zh() ? n.titleZh : n.titleEn)}</span>
+                  </div>
+                  <span class="tag tag-outline">${n.deps.length ? (zh() ? `等 ${n.deps.join(',')}` : `After ${n.deps.join(',')}`) : (zh() ? '已就绪' : 'Ready')}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }).join('');
+    } else {
+      renderDagView(body);
+    }
+  }
+
+  function dagRelatedIds(selectedId) {
+    if (!selectedId) return null;
+    const ancestors = new Set([selectedId]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const n of DAG_NODES) {
+        if (ancestors.has(n.id)) {
+          for (const d of n.deps) if (!ancestors.has(d)) { ancestors.add(d); changed = true; }
+        }
+      }
+    }
+    const descendants = new Set([selectedId]);
+    changed = true;
+    while (changed) {
+      changed = false;
+      for (const n of DAG_NODES) {
+        if (!descendants.has(n.id) && n.deps.some((d) => descendants.has(d))) {
+          descendants.add(n.id); changed = true;
+        }
+      }
+    }
+    return new Set([...ancestors, ...descendants]);
+  }
+
+  function renderDagView(body) {
+    const related = dagRelatedIds(state.selectedDagId);
+    const edges = [
+      { from: 'T1', to: 'T3', path: 'M158 50 C172 50, 172 50, 186 50', done: true },
+      { from: 'T2', to: 'T4', path: 'M158 150 C172 150, 172 150, 186 150', done: true },
+      { from: 'T3', to: 'T4', path: 'M258 84 C258 101, 258 101, 258 118', done: true },
+    ];
+    const selNode = DAG_NODES.find((n) => n.id === state.selectedDagId);
+    const selRole = selNode ? roleOf(selNode.owner) : null;
+
+    body.innerHTML = `
+      <div data-xray="9">
+        <button class="xray-pin" data-xray-pin="9">9</button>
+        <div style="font-size:11.5px;color:var(--dsw-alias-label-secondary);margin-bottom:8px">
+          ${zh() ? '点击任意节点高亮上下游依赖链，并一键旁路查看该高管实时子会话：' : 'Click any node to highlight its dependency chain & inspect the executive subagent aside:'}
+        </div>
+        <div class="dag-box">
+          <svg class="dag-svg" viewBox="0 0 344 202">
+            ${edges.map((e) => {
+              const hl = related && related.has(e.from) && related.has(e.to);
+              const dim = related && !hl;
+              return `<path class="wk-edge" d="${e.path}" data-done="${e.done}" data-highlighted="${hl ? 'true' : 'false'}" data-dimmed="${dim ? 'true' : 'false'}"/>`;
+            }).join('')}
+            ${DAG_NODES.map((n) => {
+              const r = roleOf(n.owner);
+              const selected = state.selectedDagId === n.id;
+              const dimmed = related && !related.has(n.id);
+              const title = zh() ? n.titleZh : n.titleEn;
+              const statusTxt = n.status === 'completed' ? (zh() ? '已完成' : 'Done') : (zh() ? '进行中' : 'Running');
+              return `
+                <g class="wk-node" transform="translate(${n.x},${n.y})" data-dag-id="${n.id}" data-status="${n.status}" data-selected="${selected ? 'true' : 'false'}" data-dimmed="${dimmed ? 'true' : 'false'}">
+                  <rect class="wk-dag-card" width="144" height="64" rx="10"></rect>
+                  <g class="wk-dag-node">
+                    <circle cx="15" cy="20" r="4" fill="${n.status === 'completed' ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-state-business-primary)'}"></circle>
+                    <text x="25" y="24" font-size="11.5" font-weight="500" fill="var(--dsw-alias-label-primary)">${esc(title)}</text>
+                    <rect x="12" y="36" width="54" height="18" rx="5" fill="var(--dsw-alias-bg-module-platform)"></rect>
+                    <text x="19" y="48.5" font-size="10" fill="var(--dsw-alias-label-secondary)">${esc(r[state.lang].label)}</text>
+                    <text x="132" y="48.5" font-size="10" text-anchor="end" fill="${n.status === 'completed' ? 'var(--dsw-alias-label-tertiary)' : 'var(--dsw-alias-state-business-primary)'}">${esc(statusTxt)}</text>
+                  </g>
+                </g>
+              `;
+            }).join('')}
+          </svg>
+        </div>
+        ${selNode ? `
+          <div class="dag-detail-bar" style="margin-top:8px">
+            <div style="font-size:12px">
+              <strong style="font-weight:500">${esc(zh() ? selNode.titleZh : selNode.titleEn)}</strong>
+              <span style="color:var(--dsw-alias-label-tertiary)"> · ${esc(selRole[state.lang].full)}</span>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-xs btn-primary" data-open-aside="${selRole.id}">${zh() ? `查看 ${selRole.zh.label} 现场` : `Inspect ${selRole.en.label}`}</button>
+              <button class="btn btn-xs btn-ghost" id="clearDagBtn">${zh() ? '清除高亮' : 'Clear'}</button>
+            </div>
+          </div>
+        ` : ''}
+        <div class="resource-box" style="margin-top:10px">
+          <div class="resource-section-title">${zh() ? '委派流程树（可点击下钻）' : 'Delegation Tree (Click to Drill Down)'}</div>
+          ${['vp-sales', 'vp-eng', 'cfo'].map((rid) => {
+            const r = roleOf(rid);
+            return `
+              <div class="hq-list-row" style="cursor:pointer" data-open-aside="${rid}">
+                <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px">
+                  <span style="color:var(--dsw-alias-label-tertiary)">└─</span>
+                  <span class="role-badge-12" data-role="${rid}">${r.short}</span>
+                  <span>${r[state.lang].full}</span>
+                </span>
+                <span class="tag tag-outline">${zh() ? '旁路 ↗' : 'Aside ↗'}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderArchiveTab(subSlot, body) {
+    subSlot.innerHTML = `
+      <div class="right-subbar">
+        <div class="seg-ctrl">
+          <button class="seg-item ${state.archiveSub === 'catalog' ? 'active' : ''}" data-arch-sub="catalog">${zh() ? '成品' : 'Deliverables'}</button>
+          <button class="seg-item ${state.archiveSub === 'ledger' ? 'active' : ''}" data-arch-sub="ledger">${zh() ? '台账' : 'Ledger'}</button>
+        </div>
+        <span class="tag tag-outline tabular">${MOTIONS.length} ${zh() ? '份' : 'items'}</span>
+      </div>
+    `;
+
+    const q = state.archiveSearch.trim().toLowerCase();
+    const filtered = MOTIONS.filter((m) => {
+      if (state.archiveFilter !== 'all' && m.scope !== state.archiveFilter) return false;
+      if (!q) return true;
+      const hay = `${m.slug} ${m.titleZh} ${m.titleEn} ${m.summaryZh} ${m.summaryEn} ${m.refIds.join(' ')} ${m.roles.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    body.innerHTML = `
+      <input class="search-input" id="archiveSearchInput" value="${esc(state.archiveSearch)}" placeholder="${zh() ? '搜索动议标题、REQ 编号或结论…' : 'Search motions, REQ IDs, or summaries…'}" />
+      ${state.archiveSub === 'catalog' ? `
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          ${['all', 'active', 'archive'].map((f) => `
+            <button class="btn btn-xs ${state.archiveFilter === f ? 'btn-primary' : 'btn-outline'}" data-arch-filter="${f}">
+              ${f === 'all' ? (zh() ? '全部' : 'All') : f === 'active' ? (zh() ? '活跃' : 'Active') : (zh() ? '归档' : 'Archive')}
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${filtered.length === 0 ? `<div style="font-size:12px;color:var(--dsw-alias-label-tertiary);padding:12px 0">${zh() ? '没有匹配的动议记录。' : 'No matching motions found.'}</div>` : filtered.map((m) => {
+          const isHl = state.highlightedReq && m.refIds.includes(state.highlightedReq);
+          return `
+            <article class="archive-row ${isHl ? 'highlighted' : ''}" data-hover-motion="${m.slug}">
+              <div class="archive-row-head">
+                <button class="archive-link" data-open-motion="${m.slug}">${esc(zh() ? m.titleZh : m.titleEn)}</button>
+                <span class="tag ${m.result === 'in-progress' ? 'tag-warning' : 'tag-success'}">
+                  ${m.result === 'in-progress' ? (zh() ? '进行中' : 'Active') : (zh() ? '已归档' : 'Settled')}
+                </span>
+              </div>
+              <p class="archive-desc">${esc(zh() ? m.summaryZh : m.summaryEn)}</p>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:2px">
+                <div style="display:flex;gap:4px;align-items:center">
+                  ${m.refIds.map((rid) => `<span class="tag tag-info">${rid}</span>`).join('')}
+                  <span style="font-size:11px;color:var(--dsw-alias-label-tertiary)" class="tabular">${m.date}</span>
+                </div>
+                <button class="btn btn-xs btn-ghost" data-open-motion="${m.slug}">${zh() ? '打开卷宗 →' : 'Open Dossier →'}</button>
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+      <details class="signoff-details">
+        <summary>${zh() ? '档案口径说明（诚实边界折叠收纳）' : 'Archive scope note (honest boundary)'}</summary>
+        <div class="signoff-details-body">${zh() ? '成品目录与动议台账来自当前公司盘 kb/motion-ledger.md 与 deliverables 索引；悬停条目可速览终稿要点，点击直达 company-motion:// 卷宗。' : 'Backed by workspace kb/motion-ledger.md and deliverables catalog; hover any row for preview or click to open its company-motion:// dossier.'}</div>
+      </details>
+    `;
+  }
+
+  function renderMotionResource(body, slug) {
+    const m = MOTIONS.find((x) => x.slug === slug) || MOTIONS[0];
+    const check = state.motionCheckState[m.slug];
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:12px" data-xray="6">
+        <button class="xray-pin" data-xray-pin="6">6</button>
+        <div>
+          <span class="resource-uri">dsh-resource://company-motion/session/${state.activeSessionId}/${m.slug}</span>
+          <h3 style="margin:7px 0 4px;font-size:14.5px;font-weight:500">${esc(zh() ? m.titleZh : m.titleEn)}</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            <span class="tag tag-success">${zh() ? '已正式发布' : 'Published'}</span>
+            <span class="tag tag-info">${zh() ? '已入台账' : 'In Ledger'}</span>
+            ${m.refIds.map((r) => `<span class="tag tag-outline">${r}</span>`).join('')}
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-primary" data-cultivate-motion="${m.slug}">${zh() ? '发起复盘培养' : 'Start Cultivation Review'}</button>
+          <button class="btn btn-outline" id="copyMotionUriBtn">${zh() ? '复制资源 URI' : 'Copy URI'}</button>
+        </div>
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? '规范检核（实时执行 /req · /prd · /delivery）' : 'Validation Checks (/req · /prd · /delivery)'}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-xs btn-outline" data-run-motion-check="${m.slug}|/req">${zh() ? '需求检核' : 'Req check'}</button>
+            <button class="btn btn-xs btn-outline" data-run-motion-check="${m.slug}|/prd">${zh() ? '产品检核' : 'PRD check'}</button>
+            <button class="btn btn-xs btn-outline" data-run-motion-check="${m.slug}|/delivery">${zh() ? '交付检核' : 'Delivery check'}</button>
+          </div>
+          ${check ? `
+            <div style="padding:8px 10px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-module-platform);font-size:12px">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+                <code>${esc(check.cmd)}</code>
+                <span class="tag ${check.passed ? 'tag-success' : 'tag-warning'}">${check.passed ? (zh() ? '检核通过' : 'Passed') : (zh() ? '待补齐' : 'Needs attention')}</span>
+              </div>
+              <div style="color:var(--dsw-alias-label-secondary)">${esc(check.text)}</div>
+            </div>
+          ` : ''}
+        </div>
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? `草稿文档（${m.drafts.length}）` : `Drafts (${m.drafts.length})`}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px">
+            ${m.drafts.map((d) => `<span class="tag tag-outline mono">${esc(d)}</span>`).join('')}
+          </div>
+        </div>
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? '终稿速览（final.md）' : 'Final Preview (final.md)'}</div>
+          ${renderMiniMd(zh() ? m.previewZh : m.previewEn)}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRoleResource(body, roleId) {
+    const r = roleOf(roleId);
+    const recent = MOTIONS.filter((m) => m.roles.includes(r.id));
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:12px" data-xray="6">
+        <button class="xray-pin" data-xray-pin="6">6</button>
+        <span class="resource-uri">dsh-resource://company-role/${r.id}</span>
+        <div style="display:flex;align-items:center;gap:11px">
+          <span class="role-avatar-36" data-role="${r.id}">${r.short}</span>
+          <div>
+            <div style="font-size:15px;font-weight:500">${esc(r[state.lang].full)}</div>
+            <div style="margin-top:2px"><span class="tag tag-success">${zh() ? '常驻高管分身' : 'Resident Executive'}</span></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-primary" data-start-role="${r.id}">${zh() ? '以此角色开会' : 'Start Session'}</button>
+          <button class="btn btn-outline" data-cultivate-role="${r.id}">${zh() ? '培养此角色' : 'Cultivate Role'}</button>
+        </div>
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? '职责定位' : 'Charter & Focus'}</div>
+          <div style="font-size:12.5px;color:var(--dsw-alias-label-secondary);line-height:1.55">${esc(r[state.lang].charter)}</div>
+        </div>
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? '关键红线与签字权' : 'Red Lines & Sign-Off Authority'}</div>
+          <div style="font-size:12.5px;color:var(--dsw-alias-label-secondary);line-height:1.55">${esc(r[state.lang].redline)}</div>
+        </div>
+        <div class="resource-box">
+          <div class="resource-section-title">${zh() ? `近期参与动议（${recent.length}）` : `Recent Motions (${recent.length})`}</div>
+          ${recent.map((m) => `
+            <div class="hq-list-row">
+              <button class="archive-link" style="font-size:12px" data-open-motion="${m.slug}">${esc(zh() ? m.titleZh : m.titleEn)}</button>
+              <span style="font-size:11px;color:var(--dsw-alias-label-tertiary)" class="tabular">${m.date}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAsideResource(body, roleId) {
+    const r = roleOf(roleId);
+    body.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <span class="resource-uri">dsh-resource://subagentchat/s-01/${r.id}-child-01</span>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="role-badge-12" data-role="${r.id}">${r.short}</span>
+            <strong style="font-weight:500">CEO ▸ ${esc(r[state.lang].full)}</strong>
+          </div>
+          <span class="tag tag-outline">${zh() ? '只读旁路现场' : 'Read-Only Aside'}</span>
+        </div>
+        <div class="resource-box">
+          <div style="font-size:11px;color:var(--dsw-alias-label-tertiary)">${zh() ? '收到 CEO 任务书' : 'Delegation Brief from CEO'}</div>
+          <div style="font-size:12px;color:var(--dsw-alias-label-secondary)">${zh() ? `请从 ${r.zh.label} 视角独立核验华东大客户 8.8 折方案的风险、排期与红线边界，并直接交稿至工作区草稿目录。` : `Independently evaluate the 12% enterprise discount package from ${r.en.label}'s perspective and publish draft findings.`}</div>
+        </div>
+        <div class="disclosure-row open">
+          <button class="disclosure-trigger" data-toggle-disclosure>
+            <span class="disclosure-chev">▸</span>
+            <span>${zh() ? '检索工作区历史案例与红线手册 · 3 处命中' : 'Read workspace charter & precedent ledger · 3 matches'}</span>
+          </button>
+          <div class="disclosure-body">read_file(kb/charter.md) ✓
+read_file(kb/motion-ledger.md) ✓
+write_file(motions/enterprise-discount-m1/draft-${r.id}.md) ✓</div>
+        </div>
+        <div class="resource-box">
+          <div style="font-size:11px;color:var(--dsw-alias-label-tertiary)">${zh() ? '高管交稿结论' : 'Executive Handoff'}</div>
+          <div style="font-size:12.5px;line-height:1.55">${esc(r.id === 'cfo' ? t('delCfoBody') : t('delEngBody'))}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHqPage() {
+    $$('#hqSegCtrl .seg-item').forEach((b) => b.classList.toggle('active', b.dataset.hqSec === state.hqSection));
+    const c = $('#hqContainer');
+    const pendingCount = state.signoffDecision === 'pending' ? 1 : 0;
+
+    if (state.hqSection === 'overview') {
+      c.innerHTML = `
+        <section data-xray="11">
+          <button class="xray-pin" data-xray-pin="11">11</button>
+          <div class="hq-sec-head">
+            <h2>${zh() ? '核心高管团队' : 'Executive Team'}</h2>
+            <p>${zh() ? '按职能与签字权分工协同，随时点名单聊或查看高管档案（960px 窄屏自动 2×3 响应式）' : 'Six functional leads with clear charters & sign-off lines (auto 2×3 at 960px)'}</p>
+          </div>
+          <div class="hq-exec-grid">
+            ${ROLES.map((r) => `
+              <article class="hq-exec-card">
+                <div class="hq-exec-head">
+                  <span class="role-avatar-36" data-role="${r.id}">${r.short}</span>
+                  <div class="hq-exec-id">
+                    <span class="hq-exec-name">${esc(r[state.lang].label)}</span>
+                    <span class="tag ${r.status === 'running' ? 'tag-info' : r.status === 'active' ? 'tag-success' : 'tag-outline'}">
+                      ${r.status === 'running' ? (zh() ? '执行中' : 'Running') : r.status === 'active' ? (zh() ? '在线' : 'Active') : (zh() ? '待命' : 'Ready')}
+                    </span>
+                  </div>
+                </div>
+                <p class="hq-exec-charter">${esc(r[state.lang].charter)}</p>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button class="btn btn-xs btn-primary" data-start-role="${r.id}">${zh() ? '以此角色开会' : 'Start session'}</button>
+                  <button class="btn btn-xs btn-ghost" data-open-role="${r.id}">${zh() ? '查看档案' : 'Profile'}</button>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        </section>
+
+        <section>
+          <div class="hq-sec-head">
+            <h2>${zh() ? '快速发起示范动议（Day-0 冷启动）' : 'Starter Motions (Day-0 Launchpad)'}</h2>
+            <p>${zh() ? '一键体验梦之队完整协作流：跨角色并行起稿、红线双签与成品落盘' : 'Launch a showcase motion in one click with parallel delegation & dual sign-off'}</p>
+          </div>
+          <div class="hq-starter-grid">
+            ${STARTERS.map((st) => `
+              <article class="hq-starter-card">
+                <div style="font-size:13px;font-weight:500">${esc(zh() ? st.titleZh : st.titleEn)}</div>
+                <p style="margin:0;font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.5;flex:1">${esc(zh() ? st.descZh : st.descEn)}</p>
+                <div><button class="btn btn-xs btn-outline" data-launch-starter="${st.id}">${zh() ? '发起动议 →' : 'Launch motion →'}</button></div>
+              </article>
+            `).join('')}
+          </div>
+        </section>
+
+        <div class="hq-two-col">
+          <section class="hq-card">
+            <div style="font-size:13px;font-weight:500">${zh() ? '公司会话' : 'Company Sessions'}</div>
+            ${SESSIONS.map((s) => {
+              const r = roleOf(s.role);
+              return `
+                <div class="hq-list-row">
+                  <div style="display:flex;align-items:center;gap:7px;min-width:0">
+                    <span class="role-badge-12" data-role="${r.id}">${r.short}</span>
+                    <span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(zh() ? s.titleZh : s.titleEn)}</span>
+                  </div>
+                  <button class="btn btn-xs btn-ghost" data-enter-session="${s.id}">${zh() ? '进入会话' : 'Open'}</button>
+                </div>
+              `;
+            }).join('')}
+          </section>
+          <section class="hq-card">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-size:13px;font-weight:500">${zh() ? '待处理审批与问询' : 'Pending Approvals & Questions'}</span>
+              <span class="tag tag-outline tabular">pulse rev #${state.pulseRev}</span>
+            </div>
+            ${pendingCount > 0 ? `
+              <div class="hq-list-row">
+                <div style="display:flex;align-items:center;gap:7px;min-width:0">
+                  <span class="tag tag-danger">${zh() ? '双签' : 'Sign-Off'}</span>
+                  <span style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${zh() ? '8.8 折大客户签约红线审批' : '12% Enterprise Discount Sign-Off'}</span>
+                </div>
+                <button class="btn btn-xs btn-primary" data-enter-session="s-01">${zh() ? '去拍板' : 'Review'}</button>
+              </div>
+            ` : `<div style="font-size:12px;color:var(--dsw-alias-label-secondary);padding:10px 0">✓ ${zh() ? '当前没有挂起的审批或问询。' : 'No pending approvals or questions.'}</div>`}
+          </section>
+        </div>
+      `;
+    } else if (state.hqSection === 'ledger') {
+      c.innerHTML = `
+        <section class="hq-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <span style="font-size:14px;font-weight:500">${zh() ? '公司成品目录与动议台账（960px 通栏视角）' : 'Company Deliverables & Motion Ledger (960px Full Width)'}</span>
+            <span class="tag tag-info">${MOTIONS.length} ${zh() ? '份已归档/活跃动议' : 'motions'}</span>
+          </div>
+          ${MOTIONS.map((m) => `
+            <div class="hq-list-row" style="padding:10px 12px">
+              <div style="min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                  <button class="archive-link" data-open-motion="${m.slug}">${esc(zh() ? m.titleZh : m.titleEn)}</button>
+                  ${m.refIds.map((id) => `<span class="tag tag-info">${id}</span>`).join('')}
+                </div>
+                <div style="font-size:12px;color:var(--dsw-alias-label-secondary);margin-top:3px">${esc(zh() ? m.summaryZh : m.summaryEn)}</div>
+              </div>
+              <button class="btn btn-xs btn-outline" data-open-motion="${m.slug}">${zh() ? '打开卷宗 →' : 'Open Dossier →'}</button>
+            </div>
+          `).join('')}
+        </section>
+      `;
+    } else if (state.hqSection === 'strategy') {
+      const prodOpts = [
+        { v: 'auto', zh: '自动（由 CEO 根据动议判断）', en: 'Auto (CEO decides per motion)' },
+        { v: 'B2B SaaS', zh: 'B2B SaaS 企业软件', en: 'B2B SaaS Enterprise' },
+        { v: 'DevTools', zh: '开发者工具与平台插件', en: 'Developer Tools & Plugins' },
+      ];
+      const modeOpts = [
+        { v: 'auto', zh: '自动（按任务复杂度自适应）', en: 'Auto (Adaptive cadence)' },
+        { v: '严谨生产', zh: '严谨生产交付（全检核门禁）', en: 'Production Rigor (Full Checks)' },
+        { v: '快速原型', zh: '快速探索原型（轻量收敛）', en: 'Rapid Prototype (Fast Loop)' },
+      ];
+      const curProd = prodOpts.find((o) => o.v === state.strategy.productType) || prodOpts[0];
+      const curMode = modeOpts.find((o) => o.v === state.strategy.deliveryMode) || modeOpts[0];
+
+      c.innerHTML = `
+        <section class="hq-card">
+          <div>
+            <h2 style="margin:0;font-size:14.5px;font-weight:500">${zh() ? '项目启动策略（纯原生 Menu，零 <select>）' : 'Project Startup Strategy (Native Menu, Zero <select>)'}</h2>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary)">${zh() ? '修改即刻生效并同步至聊天底栏「策略」胶囊，下一轮对话自动注入全部高管上下文。' : 'Changes apply immediately and sync to the chat composer Strategy pill for the next turn.'}</p>
+          </div>
+          <div class="strategy-grid">
+            <div class="strategy-field">
+              <span class="strategy-label">${zh() ? '产品类型' : 'Product Type'}</span>
+              <div class="menu-wrap" style="width:100%">
+                <button class="strategy-menu-trigger" data-hq-menu="prodMenu">
+                  <span>${esc(curProd[state.lang])}</span><span style="opacity:.55">▾</span>
+                </button>
+                <div class="menu-surface pos-bottom-left" id="prodMenu" style="width:100%">
+                  ${prodOpts.map((o) => `<button class="menu-item ${o.v === state.strategy.productType ? 'selected' : ''}" data-set-strategy="productType|${o.v}">${esc(o[state.lang])}</button>`).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="strategy-field">
+              <span class="strategy-label">${zh() ? '交付模式' : 'Delivery Mode'}</span>
+              <div class="menu-wrap" style="width:100%">
+                <button class="strategy-menu-trigger" data-hq-menu="modeMenu">
+                  <span>${esc(curMode[state.lang])}</span><span style="opacity:.55">▾</span>
+                </button>
+                <div class="menu-surface pos-bottom-left" id="modeMenu" style="width:100%">
+                  ${modeOpts.map((o) => `<button class="menu-item ${o.v === state.strategy.deliveryMode ? 'selected' : ''}" data-set-strategy="deliveryMode|${o.v}">${esc(o[state.lang])}</button>`).join('')}
+                </div>
+              </div>
+            </div>
+            <div>
+              <button class="btn btn-xs btn-ghost" id="resetStrategyBtn" style="text-decoration:underline">${zh() ? '恢复全部默认（自动）' : 'Reset all to auto'}</button>
+            </div>
+          </div>
+        </section>
+      `;
+    } else {
+      const activeRole = roleOf(state.cultRole);
+      c.innerHTML = `
+        <div class="cult-split">
+          <section class="cult-panel">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:13.5px;font-weight:500">${zh() ? '分身方法层看板' : 'Role Method Layer'}</strong>
+              <span class="tag tag-info">${activeRole[state.lang].label}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              ${ROLES.map((r) => `
+                <button class="btn btn-xs ${state.cultRole === r.id ? 'btn-primary' : 'btn-outline'}" data-cult-role="${r.id}">
+                  <span class="role-badge-12" data-role="${r.id}">${r.short}</span>${r[state.lang].label}
+                </button>
+              `).join('')}
+            </div>
+            <div>
+              <div class="resource-section-title" style="margin-bottom:4px">${zh() ? '当前引用证据（PathLabel 原语）' : 'Linked Evidence (PathLabel Primitive)'}</div>
+              <div class="path-label" title="${esc(state.cultContextPath)}">
+                <span>▤</span><span>${esc(state.cultContextPath)}</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="resource-section-title">${zh() ? '方法准则与待采纳建议' : 'Adopted Rules & Pending Proposals'}</div>
+              ${state.cultRules.map((rule) => {
+                const rr = roleOf(rule.role);
+                return `
+                  <div class="cult-rule-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500">
+                        <span class="role-badge-12" data-role="${rr.id}">${rr.short}</span>
+                        ${esc(zh() ? rule.titleZh : rule.titleEn)}
+                      </span>
+                      <span class="tag ${rule.status === 'adopted' ? 'tag-success' : 'tag-warning'}">
+                        ${rule.status === 'adopted' ? (zh() ? '已采纳' : 'Adopted') : (zh() ? '待审' : 'Pending')}
+                      </span>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                      <span style="font-size:11px;color:var(--dsw-alias-label-tertiary)">${zh() ? '依据：' : 'Evidence: '}<code>${esc(rule.evidence)}</code></span>
+                      <div style="display:flex;gap:5px">
+                        ${rule.status === 'pending'
+                          ? `<button class="btn btn-xs btn-primary" data-adopt-rule="${rule.id}">${zh() ? '采纳' : 'Adopt'}</button>`
+                          : `<button class="btn btn-xs btn-danger-ghost" data-withdraw-rule="${rule.id}">${zh() ? '撤回' : 'Withdraw'}</button>`}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <details class="signoff-details">
+              <summary>${zh() ? '方法层写入规则与审计边界（折叠）' : 'Method persistence & audit rules'}</summary>
+              <div class="signoff-details-body">${zh() ? '仅经人审采纳的准则写入对应角色 methods 层，撤回走原生 <Modal> 二次确认，历史日志不可篡改。' : 'Only human-approved rules persist to role methods; withdrawal uses native <Modal> confirmation.'}</div>
+            </details>
+          </section>
+
+          <section class="cult-panel">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <strong style="font-size:13.5px;font-weight:500">${zh() ? '内嵌培养会话（embedded）' : 'Embedded Cultivation Thread'}</strong>
+              <span class="tag tag-outline">conversation.content</span>
+            </div>
+            <div class="embedded-chat">
+              <div class="embedded-messages" id="cultMessages">
+                ${state.cultMessages.map((m) => `
+                  <div style="align-self:${m.from === 'user' ? 'flex-end' : 'flex-start'};max-width:92%;padding:8px 11px;border-radius:var(--dsw-radius-md);background:${m.from === 'user' ? 'var(--dsw-specific-bubble)' : 'var(--dsw-alias-bg-layer-2)'};font-size:12.5px;line-height:1.5">
+                    ${renderMiniMd(m.raw ?? (zh() ? m.textZh : m.textEn))}
+                  </div>
+                `).join('')}
+              </div>
+              <div style="display:flex;gap:6px">
+                <input class="search-input" id="cultChatInput" placeholder="${zh() ? `给 ${activeRole.zh.label} 留一条纠正或好做法，按 Enter 试运行…` : `Draft a correction for ${activeRole.en.label} and press Enter…`}" />
+                <button class="btn btn-primary" id="cultSendBtn">${zh() ? '发送' : 'Send'}</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+  }
+
+  function renderXrayDrawer() {
+    const pills = $('#xrayPills');
+    pills.innerHTML = XRAY_ITEMS.map((it) => `
+      <button class="xray-num-btn ${state.xraySelected === it.id ? 'active' : ''}" data-xray-select="${it.id}">${it.id}</button>
+    `).join('');
+
+    const item = XRAY_ITEMS.find((x) => x.id === state.xraySelected) || XRAY_ITEMS[0];
+    $('#xrayDetail').innerHTML = `
+      <div style="font-size:13.5px;font-weight:500;color:#fff">${esc(zh() ? item.titleZh : item.titleEn)}</div>
+      <div class="xray-api">${esc(item.api)}</div>
+      <div style="color:#d6def0">${esc(zh() ? item.intentZh : item.intentEn)}</div>
+      <div style="font-size:11px;color:#9aa8c4">源码入口：<code>${esc(item.src)}</code></div>
+      <div class="xray-tag-row">
+        <span class="xray-chip">✓ ${esc(item.status)}</span>
+        <span class="xray-chip upstream">★ ${esc(item.upstream)}</span>
+      </div>
+    `;
+
+    $$('[data-xray]').forEach((el) => {
+      el.classList.toggle('xray-focus', state.xray && Number(el.dataset.xray) === state.xraySelected);
+    });
+  }
+
+  function populateStaticMenus() {
+    $('#heroRoleMenu').innerHTML = `<div class="menu-header">${zh() ? '选择开会高管' : 'Select Executive'}</div>` + ROLES.map((r) => `
+      <button class="menu-item ${state.activeRole === r.id ? 'selected' : ''}" data-pick-hero-role="${r.id}">
+        <span class="role-badge-12" data-role="${r.id}" style="margin-top:2px">${r.short}</span>
+        <span>${esc(r[state.lang].full)}<span class="menu-item-desc">${esc(r[state.lang].charter.slice(0, 32))}…</span></span>
+      </button>
+    `).join('');
+
+    $('#heroTemplateMenu').innerHTML = `<div class="menu-header">${zh() ? '一键载入动议模板' : 'Motion Starter Templates'}</div>` + STARTERS.map((st) => `
+      <button class="menu-item" data-pick-template="${st.id}">
+        <span>${esc(zh() ? st.titleZh : st.titleEn)}<span class="menu-item-desc">${esc(zh() ? st.descZh : st.descEn)}</span></span>
+      </button>
+    `).join('');
+
+    $('#dockStrategyMenu').innerHTML = `
+      <div class="menu-header">${zh() ? '快速切换项目策略' : 'Quick Strategy Preset'}</div>
+      <button class="menu-item ${state.strategy.deliveryMode === 'auto' ? 'selected' : ''}" data-quick-strategy="auto">${zh() ? '自动（由模型自适应）' : 'Auto (Model decides)'}</button>
+      <button class="menu-item ${state.strategy.deliveryMode === '严谨生产' ? 'selected' : ''}" data-quick-strategy="严谨生产">${zh() ? '严谨生产交付（全检核）' : 'Production Rigor'}</button>
+      <button class="menu-item ${state.strategy.deliveryMode === '快速原型' ? 'selected' : ''}" data-quick-strategy="快速原型">${zh() ? '快速探索原型' : 'Rapid Prototype'}</button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" data-open-hq-sec="strategy">${zh() ? '在总部打开完整策略设置 →' : 'Full Strategy in HQ →'}</button>
+    `;
+
+    $('#dockChecksMenu').innerHTML = `
+      <div class="menu-header">${zh() ? '规范检核命令' : 'Motion Validation Checks'}</div>
+      <button class="menu-item" data-run-stream-check="/req"><span>/req · ${zh() ? '需求追溯检核' : 'Requirements check'}</span></button>
+      <button class="menu-item" data-run-stream-check="/prd"><span>/prd · ${zh() ? 'MRD / PRD 结构检核' : 'MRD / PRD check'}</span></button>
+      <button class="menu-item" data-run-stream-check="/delivery"><span>/delivery · ${zh() ? '交付就绪检核' : 'Delivery check'}</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" data-jump-rtab="ops">${zh() ? '打开右栏作战室' : 'Open War Room'}</button>
+    `;
+
+    $('#rightTabMenu').innerHTML = `
+      <div class="menu-header">${zh() ? '分屏布局预设' : 'Split Layout Presets'}</div>
+      <button class="menu-item ${state.rightLayout === 'ops' ? 'selected' : ''}" data-right-layout="ops">${zh() ? '督战分屏（452px）' : 'Command Split (452px)'}</button>
+      <button class="menu-item ${state.rightLayout === 'review' ? 'selected' : ''}" data-right-layout="review">${zh() ? '审稿分屏（492px）' : 'Review Split (492px)'}</button>
+      <button class="menu-item ${state.rightLayout === 'quiet' ? 'selected' : ''}" data-right-layout="quiet">${zh() ? '清净专注（356px）' : 'Focus View (356px)'}</button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" data-right-layout="close">${zh() ? '收起右侧栏' : 'Close Right Panel'}</button>
+    `;
+  }
+
+  function renderAll() {
+    applyI18n();
+    renderStudioAndViewport();
+    renderSidebar();
+    renderMainStage();
+    renderRightSidebar();
+    populateStaticMenus();
+    renderXrayDrawer();
+  }
+
+  /* ==========================================================================
+   * Interactive Actions
+   * ========================================================================== */
+  function switchAct(act) {
+    state.act = act;
+    if (act === 'hero') {
+      state.rightOpen = true;
+      state.rightActiveTab = 'guide';
+    } else if (act === 'chat') {
+      state.rightOpen = true;
+      state.rightActiveTab = 'ops';
+      state.opsSub = 'presence';
+    } else if (act === 'ops') {
+      state.rightOpen = true;
+      openDynamicTab('motion', 'enterprise-discount-m1');
+      return;
+    } else if (act === 'hq') {
+      state.hqSection = 'overview';
+    }
+    renderAll();
+  }
+
+  function appendUserFollowup(rawText) {
+    const text = rawText.trim();
+    if (!text) return;
+    if (state.act === 'hero') {
+      state.act = 'chat';
+      state.rightActiveTab = 'ops';
+    }
+    const html = esc(text)
+      .replace(/@(ceo|vp-eng|vp-sales|coo|cfo|cmo)\b/gi, (m, r) => {
+        const id = r.toLowerCase();
+        return `<button class="ref-chip" data-open-role="${id}" data-role="${id}"><span class="ref-chip-dot"></span>@${id}</button>`;
+      })
+      .replace(/\b(REQ-\d+|MR-\d+)\b/g, (m) => `<button class="ref-chip ref-chip-req" data-open-req="${m}">▤ ${m}</button>`);
+
+    const slot = $('#dynamicStreamSlot');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-user-wrap';
+    wrap.innerHTML = `<div class="msg-user-bubble">${html}</div>`;
+    slot.appendChild(wrap);
+    bumpPulse();
+    renderAll();
+    $('#chatScroll').scrollTop = $('#chatScroll').scrollHeight;
+    toast(zh() ? '已发送并解析语义芯片' : 'Message sent with parsed semantic chips');
+  }
+
+  function runStreamCheck(cmd) {
+    const labels = {
+      '/req': { zh: '需求追溯检核 (/req)', en: 'Requirements Check (/req)', bodyZh: 'REQ-001 已完整映射至工程排期与终稿条款（0 孤立需求）。', bodyEn: 'REQ-001 mapped cleanly to estimate & final clauses (0 orphan reqs).' },
+      '/prd': { zh: 'MRD / PRD 结构检核 (/prd)', en: 'MRD / PRD Structure Check (/prd)', bodyZh: '目标客群、核心边界、风险护栏 3 项结构齐全。', bodyEn: 'Target segment, technical boundaries, and guardrails verified.' },
+      '/delivery': { zh: '交付就绪检核 (/delivery)', en: 'Delivery Readiness Check (/delivery)', bodyZh: '3 份草稿与 final.md 就位；待董事长完成双签后自动入正式发布。', bodyEn: '3 drafts + final.md ready; awaiting dual sign-off for publication.' },
+    }[cmd];
+    const card = document.createElement('div');
+    card.className = 'cmd-card';
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <strong style="font-size:12.5px;font-weight:500">${esc(zh() ? labels.zh : labels.en)}</strong>
+        <span class="tag tag-success">${zh() ? '通过' : 'Passed'}</span>
+      </div>
+      <div style="font-size:12px;color:var(--dsw-alias-label-secondary)">${esc(zh() ? labels.bodyZh : labels.bodyEn)}</div>
+      <div style="display:flex;justify-content:flex-end;gap:6px">
+        <button class="btn btn-xs btn-outline" data-open-motion="enterprise-discount-m1">${zh() ? '打开动议卷宗' : 'Open Dossier'}</button>
+      </div>
+    `;
+    $('#dynamicStreamSlot').appendChild(card);
+    bumpPulse();
+    renderAll();
+    $('#chatScroll').scrollTop = $('#chatScroll').scrollHeight;
+    toast(zh() ? `已执行 ${cmd}` : `Executed ${cmd}`);
+  }
+
+  function submitCultivationMessage() {
+    const input = $('#cultChatInput');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+    state.cultMessages.push({ from: 'user', raw: text });
+    const r = roleOf(state.cultRole);
+    const newId = `r-${Date.now()}`;
+    state.cultRules.unshift({
+      id: newId, role: r.id,
+      titleZh: text.length > 26 ? `${text.slice(0, 26)}…` : text,
+      titleEn: text.length > 34 ? `${text.slice(0, 34)}…` : text,
+      evidence: 'embedded-workshop', status: 'pending',
+    });
+    state.cultMessages.push({
+      from: 'assistant',
+      textZh: `已为 ${r.zh.label} 生成待审方法建议并同步到左侧看板，请核对后点击「采纳」。`,
+      textEn: `Drafted a pending method proposal for ${r.en.label} in the left board — click Adopt to persist.`,
+    });
+    renderAll();
+    toast(zh() ? `已为 ${r.zh.label} 生成培养建议` : `Drafted proposal for ${r.en.label}`);
+  }
+
+  /* ==========================================================================
+   * Event Delegation
+   * ========================================================================== */
+  document.addEventListener('click', (ev) => {
+    const target = ev.target;
+    const btn = target.closest('button, [data-sid], [data-open-aside], [data-dag-id]');
+
+    // Close open menus when clicking outside
+    if (!target.closest('.menu-wrap') && !target.closest('[data-session-menu]')) closeAllMenus();
+
+    if (!btn) return;
+
+    // Studio bar controls
+    if (btn.dataset.act) { switchAct(btn.dataset.act); return; }
+    if (btn.dataset.vp) { state.viewport = btn.dataset.vp; renderAll(); return; }
+    if (btn.id === 'xrayToggle') {
+      state.xray = !state.xray;
+      if (state.xray) {
+        const match = XRAY_ITEMS.find((x) => x.act === state.act);
+        if (match) state.xraySelected = match.id;
+      }
+      renderAll(); return;
+    }
+    if (btn.id === 'xrayCloseBtn') { state.xray = false; renderAll(); return; }
+    if (btn.id === 'langToggle') { state.lang = zh() ? 'en' : 'zh'; renderAll(); return; }
+    if (btn.id === 'themeToggle') { state.dark = !state.dark; renderAll(); return; }
+
+    // X-Ray pin or drawer selection
+    const xPin = target.closest('[data-xray-pin], [data-xray-select]');
+    if (xPin) {
+      ev.stopPropagation();
+      const id = Number(xPin.dataset.xrayPin || xPin.dataset.xraySelect);
+      state.xraySelected = id;
+      const item = XRAY_ITEMS.find((x) => x.id === id);
+      if (item) {
+        state.act = item.act;
+        if (item.openGuide) { state.rightOpen = true; state.rightActiveTab = 'guide'; }
+        else if (item.openMotion) { openDynamicTab('motion', item.openMotion); return; }
+        else if (item.opsSub) { state.rightOpen = true; state.rightActiveTab = 'ops'; state.opsSub = item.opsSub; }
+      }
+      renderAll();
+      return;
+    }
+
+    // Sidebar navigation & sessions
+    if (btn.id === 'newMotionBtn') { switchAct('hero'); return; }
+    if (btn.id === 'navChatBtn') { switchAct(state.act === 'hero' ? 'hero' : 'chat'); return; }
+    if (btn.id === 'navHqBtn') { switchAct('hq'); return; }
+    if (btn.id === 'hqReturnBtn') { switchAct('chat'); return; }
+    if (btn.dataset.sessionMenu) {
+      ev.stopPropagation();
+      const sid = btn.dataset.sessionMenu;
+      const sess = SESSIONS.find((s) => s.id === sid);
+      toast(zh() ? `会话菜单（${roleOf(sess.role).zh.label}）：可一键「在总部查看」或「培养此角色」` : `Session menu: Jump to HQ or Cultivate ${roleOf(sess.role).en.label}`);
+      state.cultRole = sess.role;
+      state.act = 'hq';
+      state.hqSection = 'cultivation';
+      renderAll();
+      return;
+    }
+    if (btn.dataset.sid) {
+      const s = SESSIONS.find((x) => x.id === btn.dataset.sid);
+      state.activeSessionId = s.id;
+      state.activeRole = s.role;
+      if (state.act === 'hero' || state.act === 'hq') state.act = 'chat';
+      renderAll();
+      return;
+    }
+
+    // Header buttons
+    if (btn.id === 'toggleRightbarBtn') { state.rightOpen = !state.rightOpen; renderAll(); return; }
+    if (btn.id === 'headerTeamBtn') { state.rightOpen = true; state.rightActiveTab = 'ops'; state.opsSub = 'presence'; renderAll(); return; }
+    if (btn.id === 'headerAttentionBtn') { state.rightOpen = true; state.rightActiveTab = 'ops'; state.opsSub = 'inbox'; renderAll(); return; }
+    if (btn.id === 'openGuideTabBtn') { state.rightOpen = true; state.rightActiveTab = 'guide'; renderAll(); return; }
+
+    // Dropdown menus toggle
+    const menuTriggers = {
+      heroRoleBtn: '#heroRoleMenu',
+      heroTemplateBtn: '#heroTemplateMenu',
+      dockStrategyBtn: '#dockStrategyMenu',
+      dockChecksBtn: '#dockChecksMenu',
+      rightTabMenuBtn: '#rightTabMenu',
+    };
+    if (menuTriggers[btn.id]) {
+      ev.stopPropagation();
+      const m = $(menuTriggers[btn.id]);
+      const wasOpen = m.classList.contains('open');
+      closeAllMenus();
+      if (!wasOpen) m.classList.add('open');
+      return;
+    }
+    if (btn.dataset.hqMenu) {
+      ev.stopPropagation();
+      const m = $(`#${btn.dataset.hqMenu}`);
+      const wasOpen = m.classList.contains('open');
+      closeAllMenus();
+      if (!wasOpen) m.classList.add('open');
+      return;
+    }
+
+    // Menu actions
+    if (btn.dataset.pickHeroRole) {
+      state.activeRole = btn.dataset.pickHeroRole;
+      closeAllMenus(); renderAll(); return;
+    }
+    if (btn.dataset.pickTemplate) {
+      const st = STARTERS.find((x) => x.id === btn.dataset.pickTemplate);
+      $('#heroTextarea').value = zh() ? st.promptZh : st.promptEn;
+      $('#heroTextarea').focus();
+      closeAllMenus();
+      toast(zh() ? `已套用模板：${st.titleZh}` : `Inserted template: ${st.titleEn}`);
+      return;
+    }
+    if (btn.dataset.quickStrategy) {
+      state.strategy.deliveryMode = btn.dataset.quickStrategy;
+      closeAllMenus(); bumpPulse(); renderAll();
+      toast(zh() ? '已更新项目策略（下一轮生效）' : 'Strategy updated (effective next turn)');
+      return;
+    }
+    if (btn.dataset.openHqSec) {
+      state.act = 'hq'; state.hqSection = btn.dataset.openHqSec;
+      closeAllMenus(); renderAll(); return;
+    }
+    if (btn.dataset.runStreamCheck) {
+      closeAllMenus(); runStreamCheck(btn.dataset.runStreamCheck); return;
+    }
+    if (btn.dataset.rightLayout) {
+      const mode = btn.dataset.rightLayout;
+      closeAllMenus();
+      if (mode === 'close') state.rightOpen = false;
+      else { state.rightOpen = true; state.rightLayout = mode; }
+      renderAll(); return;
+    }
+
+    // Hero & Active Send
+    if (btn.id === 'heroSendBtn') {
+      const val = $('#heroTextarea').value.trim() || STARTERS[0][zh() ? 'promptZh' : 'promptEn'];
+      $('#heroTextarea').value = '';
+      appendUserFollowup(val);
+      return;
+    }
+    if (btn.id === 'activeSendBtn') {
+      const val = $('#activeTextarea').value;
+      $('#activeTextarea').value = '';
+      appendUserFollowup(val);
+      return;
+    }
+
+    // Disclosure rows
+    if (btn.hasAttribute('data-toggle-disclosure')) {
+      btn.closest('.disclosure-row').classList.toggle('open');
+      return;
+    }
+
+    // Semantic Chips & Drill-downs
+    if (btn.dataset.openRole) { openDynamicTab('role', btn.dataset.openRole); return; }
+    if (btn.dataset.openReq) {
+      state.rightOpen = true;
+      state.rightActiveTab = 'archive';
+      state.archiveSub = 'catalog';
+      state.archiveSearch = btn.dataset.openReq;
+      state.highlightedReq = btn.dataset.openReq;
+      renderAll();
+      toast(zh() ? `已在档案室定位并高亮 ${btn.dataset.openReq}` : `Located & highlighted ${btn.dataset.openReq} in Archives`);
+      return;
+    }
+    if (btn.dataset.openMotion) { openDynamicTab('motion', btn.dataset.openMotion); return; }
+    if (btn.dataset.openAside) { openDynamicTab('aside', btn.dataset.openAside); return; }
+
+    // Sign-off interactive approval/rejection
+    if (btn.id === 'approveSignoffBtn') {
+      state.signoffDecision = 'approved';
+      bumpPulse();
+      renderAll();
+      toast(zh() ? '已批准高管红线双签 · Host pulse 同步并自动隐藏顶栏 0 待办角标' : 'Dual sign-off approved · Header 0-pending badge hidden');
+      return;
+    }
+    if (btn.id === 'rejectSignoffBtn') {
+      state.signoffDecision = 'rejected';
+      bumpPulse();
+      renderAll();
+      toast(zh() ? '已拒绝双签 · 退回高管重拟方案' : 'Sign-off rejected · Returned for revision');
+      return;
+    }
+    if (btn.id === 'resetSignoffBtn') {
+      state.signoffDecision = 'pending';
+      bumpPulse();
+      renderAll();
+      return;
+    }
+
+    // Turn tail / Assistant actions
+    if (btn.id === 'tailOpenOpsBtn') { state.rightOpen = true; state.rightActiveTab = 'ops'; renderAll(); return; }
+    if (btn.id === 'tailOpenArchiveBtn') { state.rightOpen = true; state.rightActiveTab = 'archive'; renderAll(); return; }
+    if (btn.id === 'copyReplyBtn') { toast(zh() ? '已复制 CEO 总结至剪贴板' : 'Copied CEO summary'); return; }
+    if (btn.id === 'cultivateReplyBtn') {
+      state.act = 'hq'; state.hqSection = 'cultivation'; state.cultRole = 'ceo';
+      renderAll();
+      toast(zh() ? '已载入该回复上下文并打开培养工坊' : 'Opened Cultivation Workshop with reply context');
+      return;
+    }
+
+    // Right sidebar tab switching / closing
+    const closeEl = target.closest('[data-close-rtab]');
+    if (closeEl) { ev.stopPropagation(); closeDynamicTab(closeEl.dataset.closeRtab); return; }
+    if (btn.dataset.rtab) { state.rightActiveTab = btn.dataset.rtab; renderAll(); return; }
+    if (btn.dataset.jumpRtab) { state.rightOpen = true; state.rightActiveTab = btn.dataset.jumpRtab; closeAllMenus(); renderAll(); return; }
+    if (btn.dataset.opsSub) { state.opsSub = btn.dataset.opsSub; renderAll(); return; }
+    if (btn.dataset.archSub) { state.archiveSub = btn.dataset.archSub; renderAll(); return; }
+    if (btn.dataset.archFilter) { state.archiveFilter = btn.dataset.archFilter; renderAll(); return; }
+    if (btn.id === 'inboxJumpSignoff') {
+      state.act = 'chat'; renderAll();
+      $('#signoffCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    // DAG selection
+    if (btn.dataset.dagId) {
+      state.selectedDagId = state.selectedDagId === btn.dataset.dagId ? null : btn.dataset.dagId;
+      renderAll(); return;
+    }
+    if (btn.id === 'clearDagBtn') { state.selectedDagId = null; renderAll(); return; }
+
+    // Motion dossier validation check
+    if (btn.dataset.runMotionCheck) {
+      const [slug, cmd] = btn.dataset.runMotionCheck.split('|');
+      const passed = cmd !== '/delivery' || state.signoffDecision === 'approved';
+      state.motionCheckState[slug] = {
+        cmd, passed,
+        text: passed
+          ? (zh() ? `${cmd} 校验通过（Host result.kind === 'success'）：结构与追溯链完整。` : `${cmd} passed (authoritative result.kind === 'success').`)
+          : (zh() ? `${cmd} 待补齐：终稿发布前尚有 1 项红线双签待拍板（批准双签后再检即绿）。` : `${cmd} needs attention: 1 pending dual sign-off before final publish.`),
+      };
+      renderAll();
+      return;
+    }
+    if (btn.dataset.cultivateMotion) {
+      state.act = 'hq'; state.hqSection = 'cultivation';
+      state.cultContextPath = `company-workspace/.dsh-company/motions/${btn.dataset.cultivateMotion}/final.md`;
+      renderAll(); return;
+    }
+    if (btn.id === 'copyMotionUriBtn') { toast(zh() ? '已复制 dsh-resource:// 动议卷宗 URI' : 'Copied dsh-resource:// URI'); return; }
+
+    // HQ actions
+    if (btn.dataset.hqSec) { state.hqSection = btn.dataset.hqSec; renderAll(); return; }
+    if (btn.dataset.startRole) {
+      state.activeRole = btn.dataset.startRole;
+      state.act = 'hero';
+      renderAll();
+      toast(zh() ? `已切换至 ${roleOf(state.activeRole).zh.full} 准备开会` : `Ready to meet with ${roleOf(state.activeRole).en.full}`);
+      return;
+    }
+    if (btn.dataset.cultivateRole) {
+      state.act = 'hq'; state.hqSection = 'cultivation'; state.cultRole = btn.dataset.cultivateRole;
+      renderAll(); return;
+    }
+    if (btn.dataset.launchStarter) {
+      const st = STARTERS.find((x) => x.id === btn.dataset.launchStarter);
+      state.activeRole = 'ceo';
+      appendUserFollowup(zh() ? st.promptZh : st.promptEn);
+      return;
+    }
+    if (btn.dataset.enterSession) {
+      state.activeSessionId = btn.dataset.enterSession;
+      state.act = 'chat';
+      renderAll(); return;
+    }
+    if (btn.dataset.setStrategy) {
+      const [field, val] = btn.dataset.setStrategy.split('|');
+      state.strategy[field] = val;
+      closeAllMenus(); bumpPulse(); renderAll();
+      toast(zh() ? '已保存策略设置' : 'Strategy saved');
+      return;
+    }
+    if (btn.id === 'resetStrategyBtn') {
+      state.strategy = { productType: 'auto', deliveryMode: 'auto', externalRef: 'allow' };
+      bumpPulse(); renderAll();
+      toast(zh() ? '已恢复全部策略为自动' : 'Reset all strategies to auto');
+      return;
+    }
+    if (btn.dataset.cultRole) { state.cultRole = btn.dataset.cultRole; renderAll(); return; }
+    if (btn.dataset.adoptRule) {
+      const rule = state.cultRules.find((x) => x.id === btn.dataset.adoptRule);
+      if (rule) rule.status = 'adopted';
+      renderAll();
+      toast(zh() ? '已采纳进角色方法层' : 'Adopted into role method layer');
+      return;
+    }
+    if (btn.dataset.withdrawRule) {
+      state.pendingWithdrawRuleId = btn.dataset.withdrawRule;
+      $('#withdrawModal').classList.add('open');
+      return;
+    }
+    if (btn.id === 'modalCancelBtn') { $('#withdrawModal').classList.remove('open'); state.pendingWithdrawRuleId = null; return; }
+    if (btn.id === 'modalConfirmBtn') {
+      state.cultRules = state.cultRules.filter((x) => x.id !== state.pendingWithdrawRuleId);
+      state.pendingWithdrawRuleId = null;
+      $('#withdrawModal').classList.remove('open');
+      renderAll();
+      toast(zh() ? '已撤回该方法准则' : 'Rule withdrawn');
+      return;
+    }
+    if (btn.id === 'cultSendBtn') { submitCultivationMessage(); return; }
+  });
+
+  // Live search input & Enter-to-send
+  document.addEventListener('input', (ev) => {
+    if (ev.target.id === 'archiveSearchInput') {
+      state.archiveSearch = ev.target.value;
+      state.highlightedReq = '';
+      renderRightSidebar();
+      const inp = $('#archiveSearchInput');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      closeAllMenus();
+      $('#withdrawModal').classList.remove('open');
+    }
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      if (ev.target.id === 'heroTextarea') {
+        ev.preventDefault();
+        $('#heroSendBtn').click();
+      } else if (ev.target.id === 'activeTextarea') {
+        ev.preventDefault();
+        $('#activeSendBtn').click();
+      } else if (ev.target.id === 'cultChatInput') {
+        ev.preventDefault();
+        submitCultivationMessage();
+      }
+    }
+  });
+
+  // Session row hover pulse card (sidebar.session.row.hover)
+  const hoverCard = $('#sessionHoverCard');
+  $('#sessionList').addEventListener('mouseover', (ev) => {
+    const row = ev.target.closest('.session-row');
+    if (!row) return;
+    const s = SESSIONS.find((x) => x.id === row.dataset.sid);
+    if (!s) return;
+    const r = roleOf(s.role);
+    const pend = s.hasPending && state.signoffDecision === 'pending' ? 1 : 0;
+    const rect = row.getBoundingClientRect();
+    hoverCard.innerHTML = `
+      <div class="pulse-head">
+        <span class="pulse-role-name"><span class="role-badge-12" data-role="${r.id}">${r.short}</span>${esc(r[state.lang].full)}</span>
+        <span class="tag ${pend ? 'tag-warning' : 'tag-success'}">${pend ? (zh() ? '待拍板 1' : '1 waiting') : (zh() ? '推进顺畅' : 'Healthy')}</span>
+      </div>
+      <div class="pulse-meta">
+        <span>${zh() ? `任务 ${s.tasksDone}/${s.tasksTotal}` : `Tasks ${s.tasksDone}/${s.tasksTotal}`}</span>
+        <span>·</span>
+        <span>${zh() ? '活跃更新：' : 'Updated: '}${esc(s.updated)}</span>
+      </div>
+      <div class="pulse-foot">
+        <span>companySessionPulse</span>
+        <span class="tabular">rev #${state.pulseRev}</span>
+      </div>
+    `;
+    hoverCard.style.left = `${Math.min(rect.right + 8, window.innerWidth - 264)}px`;
+    hoverCard.style.top = `${Math.max(50, Math.min(rect.top - 6, window.innerHeight - 130))}px`;
+    hoverCard.classList.add('visible');
+  });
+  $('#sessionList').addEventListener('mouseleave', () => hoverCard.classList.remove('visible'));
+
+  // Deliverables HoverCard preview
+  const hoverPrev = $('#hoverPreview');
+  $('#rightBody').addEventListener('mouseover', (ev) => {
+    const row = ev.target.closest('[data-hover-motion]');
+    if (!row) return;
+    const m = MOTIONS.find((x) => x.slug === row.dataset.hoverMotion);
+    if (!m) return;
+    const rect = row.getBoundingClientRect();
+    hoverPrev.innerHTML = `
+      <div style="font-size:11px;color:var(--dsw-alias-label-tertiary);margin-bottom:5px">HoverCard · final.md ${zh() ? '速览' : 'Preview'}</div>
+      ${renderMiniMd(zh() ? m.previewZh : m.previewEn)}
+    `;
+    hoverPrev.style.left = `${Math.max(12, rect.left - 308)}px`;
+    hoverPrev.style.top = `${Math.max(50, Math.min(rect.top, window.innerHeight - 180))}px`;
+    hoverPrev.classList.add('visible');
+  });
+  $('#rightBody').addEventListener('mouseout', (ev) => {
+    if (!ev.relatedTarget || !ev.relatedTarget.closest('[data-hover-motion]')) hoverPrev.classList.remove('visible');
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
