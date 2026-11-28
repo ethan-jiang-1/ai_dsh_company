@@ -6,7 +6,7 @@ opened: 2026-11-28
 
 # BUG-423：`session-diagnose` 监听不存在的影子事件 `user-questions/request` 致 `pendingQuestions` 恒为 0，且队友会话丢失角色身份与父子联动
 
-> 严重级别：P2（一线诊断工具失真：`pnpm diagnose` 在真实会话暂停等待 `ask_user_question` 时仍报 `pendingQuestions=0`，无法识别卡在用户问询；队友会话只印 `PRESET ceo` 隐藏真实成员名与父会话关系，无法从 Lead 会话自动穿透诊断整场多角色动议）｜发现：2026-11-28｜状态：已修（`5ba430dd`）｜留痕：[批次 Note](../../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md)
+> 严重级别：P2（一线诊断工具失真：`pnpm diagnose` 在真实会话暂停等待 `ask_user_question` 时仍报 `pendingQuestions=0`，无法识别卡在用户问询；队友会话只印 `PRESET ceo` 隐藏真实成员名与父会话关系，无法从 Lead 会话自动穿透诊断整场多角色动议）｜发现：2026-11-28｜状态：已修（`5ba430dd`）｜审查：独立只读盲审两轮通过（`2c769f73-2aa5-4eab-b8f0-6e1e4f2ddab0`，0 阻断）｜留痕：[批次 Note](../../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md)
 
 ## 症状
 

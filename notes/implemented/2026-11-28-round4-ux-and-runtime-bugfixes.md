@@ -4,14 +4,14 @@
 
 ## 决定
 
-（自 2026-11-28 起生效）第四轮 UX/UI 与真实立项运行态发现的 12 张缺陷卡（`BUG-412..BUG-423`）按根因与依赖分为六批修复并全量验证归档（覆盖率补齐提交 `7aff3476`）：
+（自 2026-11-28 起生效）第四轮 UX/UI 与真实立项运行态发现的 12 张缺陷卡（`BUG-412..BUG-423`）按根因与依赖分为六批修复并全量验证归档（覆盖率补齐提交 `7aff3476`；盲审阻断与建议清零提交 `477478c6`）：
 
 1. **批 1 · 悬停对比度/钳制、撤回弹窗几何与窄屏/英文布局（代码 `690360ad` / 归档 `054bc61d`；`BUG-412` + `BUG-413` + `BUG-414`）**
    - [styles.ts](../../packages/company-pack/src/client/ui/styles.ts) 与 [DeliverablesTab.tsx](../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx) 为固定深底 `.wk-session-pulse` 补齐静态高亮前景 `--dsw-static-neutral-00`、CEO/Outline 对比度兜底与 `flex-wrap`，将成品悬停预览收敛至四向视口钳制且去冲突原生 `title` 的 `inline` `<HoverCard>`；
    - [CultivationBoardSections.tsx](../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx)、[cultivation-actions.ts](../../packages/company-pack/src/client/cultivation/cultivation-actions.ts)、[cultivation-copy.ts](../../packages/company-pack/src/client/cultivation/cultivation-copy.ts) 与 [locales.ts](../../packages/company-pack/src/client/locales.ts) 移除覆盖 `<Modal>` 宽度的 `.wk-cultivation-confirm`、补无省略号 `revokeModalTitle`、撤回失败直接在弹窗内渲染 `role="alert"`；
    - 补齐 `.wk-hub-bar` / `.wk-hq-header-actions` 窄屏与英文紧凑尺寸、`<768px` `openSubagentAside` 禁 `preferNewPane`、`.wk-hq-cultivation-chat` sticky 首屏定位及 `.wk-tag-wrap` / `.wk-cultivation-list` / `.wk-cultivation-source`。
-2. **批 2 · 归档会话过滤、工坊生命周期与资源协议作用域（代码 `1a73a218` / 归档 `692bc2d1`；`BUG-415` + `BUG-416`）**
-   - [session-chrome.tsx](../../packages/company-pack/src/client/ux/session-chrome.tsx)、[company-hq.tsx](../../packages/company-pack/src/client/ux/company-hq.tsx)（含 `HqCultivationWorkshop`）、[CultivationCompose.tsx](../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx) 与 [cultivation-context-data.ts](../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts) 统一按 `archivedSessionIds` 过滤已归档会话、将运行中子代理纳入角色状态、切会话复位受控角色与缺 `cwd`/无角色只读保护，并由 [cultivation-context-read.ts](../../packages/company-pack/src/host/cultivation/cultivation-context-read.ts) 按 `'zh' | 'en'` 本地化背景摘录；
+2. **批 2 · 归档会话过滤、工坊生命周期与资源协议作用域（代码 `1a73a218` / 归档 `692bc2d1`；盲审追补 `477478c6`；`BUG-415` + `BUG-416`）**
+   - [session-chrome.tsx](../../packages/company-pack/src/client/ux/session-chrome.tsx)、[company-hq.tsx](../../packages/company-pack/src/client/ux/company-hq.tsx)（含 `HqCultivationWorkshop`）、[register-s3-ux.ts](../../packages/company-pack/src/client/ux/register-s3-ux.ts)（`mainViewSessionIdOf` + `sessions.list` 监听跨卸载复位受控角色）、[CultivationCompose.tsx](../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx) 与 [cultivation-context-data.ts](../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts) 统一按 `archivedSessionIds` 过滤已归档会话、将运行中子代理纳入角色状态、切会话复位受控角色与缺 `cwd`/无角色只读保护，并由 [cultivation-context-read.ts](../../packages/company-pack/src/host/cultivation/cultivation-context-read.ts) 按 `'zh' | 'en'` 本地化背景摘录；
    - [company-resources.tsx](../../packages/company-pack/src/client/ux/company-resources.tsx)（含 `RoleProfileTab` / `MotionDossierTab` / `normalizeMotionDir`）为 `company-role://` 增加 `?session=` 作用域、识别「全员/`all`」参与行并倒序取最新 8 条，剥除根目录前缀并对已归档动议禁用检核。
 3. **批 3 · 对话芯片边界、`TurnTail` 实计、档案空态与 DAG 无障碍/防溢（代码 `40bf09cd` / 归档 `ed6f3df9`；补充 `<clipPath>` 对齐 `95b03bfe`；`BUG-417` + `BUG-418`）**
    - [company-user-text.tsx](../../packages/company-pack/src/client/ux/company-user-text.tsx)（`companyRoleUserTextRule` / `companyReqUserTextRule`）兼容英文句末 `@role.` 且放行 `@role.md`、`URL/@role` 与 `REQ-001.md` / `foo.REQ-001`；[ambient-chrome.tsx](../../packages/company-pack/src/client/ux/ambient-chrome.tsx) 与 [company-turn-tail.tsx](../../packages/company-pack/src/client/ux/company-turn-tail.tsx) 对齐 `surfaceOp`、跳过 `isError === true` 工具、按 `callId` 计数并仅在公司角色/动作会话展示；
@@ -43,19 +43,20 @@
 
 ## 验证（真跑过）
 
-以下验证在最终代码/测试提交 `95b03bfe` / `7aff3476` 对应状态下实跑通过：
+以下验证分别在 `7aff3476` 全量基线与 `477478c6` 最终代码提交状态下实跑通过：
 
-- `node tools/dev/build-client.mjs` → 构建 ESM `481.33 kB`、CJS `775.77 kB`（指纹 `3d059ffced0a…`）。
-- `node tools/repo/bug-coverage.mjs --write && pnpm typecheck && pnpm lint && pnpm dup` → `BUG-COVERAGE.generated.md` 写入 436 行；5 套 tsconfig 类型检查 0 错误；`oxlint` 0 警告 0 错误（505 文件）；[company-static-audit.mjs](../../checks/audit/company-static-audit.mjs) `--strict` `scanned=177 violations=0`；`jscpd` 0 克隆（168 文件）。
-- `pnpm -s exec vitest run --maxWorkers=2 --testTimeout=60000 --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=runtime/coverage-ratchet && node checks/audit/coverage-ratchet.mjs --from-existing` → **Test Files 311 passed (311)**，**Tests 3001 passed (3001)**；`coverage-ratchet: PASS（248 文件；基线 2026-11-26；豁免 4 条）`。
-- 6 条无密钥检查链（`source run/env.sh`，在 `7aff3476` 后实跑退出 0）：
+- `node tools/dev/build-client.mjs`（`477478c6`）→ 构建 ESM `481.48 kB`、CJS `776.70 kB`（指纹 `22da890b14d2…`）。
+- `node tools/repo/bug-coverage.mjs --write && pnpm typecheck && pnpm lint && pnpm dup`（`7aff3476` 全仓无并行未提交改动时）→ `BUG-COVERAGE.generated.md` 写入 436 行；5 套 tsconfig 0 错误；`477478c6` 下 `oxlint` 0 警告 0 错误（506 文件）、[company-static-audit.mjs](../../checks/audit/company-static-audit.mjs) `--strict` `scanned=178 violations=0`、`jscpd` 0 克隆（169 文件）。
+- `pnpm -s exec vitest run --maxWorkers=2 --testTimeout=60000 --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=runtime/coverage-ratchet && node checks/audit/coverage-ratchet.mjs --from-existing`（`7aff3476`）→ **Test Files 311 passed (311)**，**Tests 3001 passed (3001)**；`coverage-ratchet: PASS（248 文件；基线 2026-11-26；豁免 4 条）`；`477478c6` 针对性 6 组回归（`cultivation-context` / `company-hq` / `session-chrome` / `req-command` / `strategy-panel` / `strategy-panel-input`）→ **6 passed (6)**，**79 passed (79)**。
+- 6 条无密钥检查链（`source run/env.sh`，在 `7aff3476` 实跑退出 0）：
   - `node checks/lanes/preset.entry.mjs` → `ALL PASS`（6 个角色 + 5 个非角色 preset 全部可挂载）。
   - `node checks/lanes/client-load.entry.mjs` → `ALL PASS`。
   - `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `ALL PASS`（金样一致 2 个页签：作战室/档案室）。
   - `node checks/lanes/ui-scene.entry.mjs --isolated --lang en` → `ALL PASS`（en 页面无中文残留：War Room/Archives）。
   - `node checks/lanes/client-error-chain.entry.mjs` → `ALL PASS`。
   - `node checks/lanes/multi-window-banner.entry.mjs` → `ALL PASS`。
-- 审查：待本轮独立只读 `research` 子代理盲审完成后回填。
+- `git diff dcc6a029..477478c6 --name-only -- vendor/dsh` → 输出为空（`vendor/dsh/` 零字节改动）。
+- 审查：独立只读 `research` 子代理两轮盲审通过（`2c769f73-2aa5-4eab-b8f0-6e1e4f2ddab0`；首轮审 `dcc6a029..0923e66b` 报 2 阻断 3 建议 → `477478c6` 全清 → 复审 `0923e66b..477478c6` 判定 **PASS，0 阻断**）。
 
 ## 未覆盖轴
 
