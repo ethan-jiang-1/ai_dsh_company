@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 409 |
-| 有具名守卫 | 306 |
+| 已修卡 | 411 |
+| 有具名守卫 | 308 |
 | 无具名守卫 | 103 |
-| 覆盖率 | 74.8% |
+| 覆盖率 | 74.9% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -430,3 +430,5 @@
 | 417 | 2026-11-28 | tests/client/ux/company-turn-tail.spec.ts:227；tests/client/ux/company-user-text.spec.ts:129 |
 | 418 | 2026-11-28 | tests/client/tabs/deliverables-tab-states.spec.ts:372 |
 | 419 | 2026-11-28 | tests/client/startup/strategy-panel-input.spec.ts:136；tests/client/ui/client-css.spec.ts:396；tests/client/ux/signoff-card.spec.ts:391 |
+| 420 | 2026-11-28 | tests/lib/docs/prd-check.spec.ts:439；tests/lib/docs/requirements-check.spec.ts:435 |
+| 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:369；tests/host/commands/prd-gate.spec.ts:202 |

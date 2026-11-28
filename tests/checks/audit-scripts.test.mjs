@@ -1,0 +1,128 @@
+// 状态：常驻
+// 何时跑：改 checks/audit/*.mjs 作用域/参数/v3 布局判据后；`pnpm test:checks`（秒级、keyless）。
+// 跑法：`node tests/checks/audit-scripts.test.mjs`
+//
+// 负例留证 2026-11-28：回退 deliverables-check --only 0 命中 exit 1 / 日期前缀归一、authorship-audit v3 双根+bucket+bash 检测，或 journal-audit --workspace 自定义盘支持 ⇒ 本组用例子进程退化失败；修复后全绿。BUG-422
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
+
+function runScript(scriptRel, args, envExtra = {}) {
+  const full = join(ROOT, scriptRel)
+  try {
+    const stdout = execFileSync(process.execPath, [full, ...args], {
+      cwd: ROOT,
+      env: { ...process.env, ...envExtra },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    return { code: 0, stdout, stderr: '' }
+  } catch (error) {
+    return {
+      code: error.status ?? 1,
+      stdout: String(error.stdout ?? ''),
+      stderr: String(error.stderr ?? ''),
+    }
+  }
+}
+
+test('BUG-422：deliverables-check / authorship-audit / journal-audit 在 v3 自定义工作区端到端判据与 fail-loud', () => {
+  const base = resolve(ROOT, 'runtime/tmp')
+  mkdirSync(base, { recursive: true })
+  const tmp = mkdtempSync(join(base, 'audit-cli-'))
+  try {
+    const ws = join(tmp, 'custom-rehearsal-ws')
+    const dshHome = join(tmp, 'fake-dsh-home')
+    const slugDir = '2026-11-28-smart-demo'
+    const deliv = join(ws, '.dsh-company/deliverables', slugDir)
+    mkdirSync(join(deliv, 'drafts'), { recursive: true })
+    mkdirSync(join(ws, '.dsh-company/kb/cmo/journal'), { recursive: true })
+    mkdirSync(join(ws, '.dsh-company/kb/ceo/journal'), { recursive: true })
+    mkdirSync(join(dshHome, 'sessions', sessionStoreKey(ws), 'session-lead-1'), { recursive: true })
+    mkdirSync(join(dshHome, 'sessions', sessionStoreKey(ws), 'member-cmo'), { recursive: true })
+    // 无关 bucket 放置损坏目录名，验证不会扫全盘也不会被他盘噪声干扰
+    mkdirSync(join(dshHome, 'sessions', 'unrelated-bucket', 'session-bad'), { recursive: true })
+
+    writeFileSync(join(deliv, 'meta.md'), [
+      'slug: smart-demo',
+      'kickoff: 2026-11-28',
+      'type: production',
+      'participants: ceo+cmo',
+      'result: accepted',
+      'closed: 2026-11-28',
+      'wallClock: 5 minutes',
+      'summary: 完备交付结论',
+      '',
+    ].join('\n'))
+    writeFileSync(join(deliv, 'final.md'), '# Smart Demo Final\n\n- see `drafts/cmo.md` v1\n')
+    writeFileSync(join(deliv, 'drafts/ceo.md'), '> By: ceo｜Version v1｜Brief = briefs/ceo.md\n\n# CEO Synthesis\n')
+    writeFileSync(join(deliv, 'drafts/cmo.md'), '> By: cmo｜Version v1｜Brief = briefs/cmo.md\n\n# CMO Draft\n')
+    writeFileSync(join(ws, '.dsh-company/kb/cmo/journal/2026-11-28-smart-demo.md'), '# Journal\n\nslug smart-demo done.\n')
+    writeFileSync(join(ws, '.dsh-company/kb/ceo/journal/2026-11-28-smart-demo.md'), '# Journal\n\nslug smart-demo done.\n')
+
+    const sessionLog = join(dshHome, 'sessions', sessionStoreKey(ws), 'session-lead-1/session.v4.jsonl')
+    const sessionLines = [
+      { type: 'session', id: 'session-lead-1', cwd: ws, agentPreset: 'ceo', delegationDepth: 0, createdAt: Date.now() },
+      { type: 'team/member', data: { version: 2, member: { id: 'member-cmo', name: 'cmo', phase: 'idle' } } },
+      { type: 'team/task', data: { task: { status: 'completed', ownerId: 'member-cmo', title: 'slug: smart-demo' } } },
+      { type: 'tool/call', data: { name: 'write', callId: 'w0', arguments: JSON.stringify({ file_path: `.dsh-company/deliverables/${slugDir}/drafts/ceo.md` }) } },
+      { type: 'tool/call', data: { name: 'bash', callId: 'b1', arguments: JSON.stringify({ command: `cat >> .dsh-company/deliverables/${slugDir}/final.md <<'EOF'\nhi\nEOF` }) } },
+      { type: 'tool/call', data: { name: 'present', callId: 'p1', arguments: JSON.stringify({ files: [{ path: `.dsh-company/deliverables/${slugDir}/final.md` }] }) } },
+      { type: 'deliverables/presented', data: { files: [{ path: `.dsh-company/deliverables/${slugDir}/final.md` }] } },
+    ]
+    writeFileSync(sessionLog, `${sessionLines.map(x => JSON.stringify(x)).join('\n')}\n`)
+    const childLog = join(dshHome, 'sessions', sessionStoreKey(ws), 'member-cmo/session.v4.jsonl')
+    const childLines = [
+      { type: 'session', id: 'member-cmo', cwd: ws, agentPreset: 'ceo', delegationDepth: 1, parentSession: 'session-lead-1', createdAt: Date.now() },
+      { type: 'tool/call', data: { name: 'write', callId: 'w1', arguments: JSON.stringify({ file_path: `.dsh-company/deliverables/${slugDir}/drafts/cmo.md` }) } },
+    ]
+    writeFileSync(childLog, `${childLines.map(x => JSON.stringify(x)).join('\n')}\n`)
+    // 兼测 plain .jsonl 目录（--sessions）
+    const plainSessions = join(tmp, 'plain-sessions')
+    mkdirSync(plainSessions, { recursive: true })
+    writeFileSync(join(plainSessions, 'lead.jsonl'), `${sessionLines.map(x => JSON.stringify(x)).join('\n')}\n`)
+
+    // 1. deliverables-check --only 带日期目录名正常命中并 ALL PASS
+    const dcOk = runScript('checks/audit/deliverables-check.mjs', ['--workspace', ws, '--sessions', plainSessions, '--only', slugDir, '--json'])
+    assert.equal(dcOk.code, 0, dcOk.stdout + dcOk.stderr)
+    assert.match(dcOk.stdout, /成品 1 份/)
+
+    // 2. deliverables-check --only 不存在 slug 必须 exit 1（禁 ALL PASS 假绿）
+    const dcZero = runScript('checks/audit/deliverables-check.mjs', ['--workspace', ws, '--sessions', plainSessions, '--only', 'no-such-motion'])
+    assert.equal(dcZero.code, 1, dcZero.stdout + dcZero.stderr)
+    assert.match(dcZero.stdout, /only-slug-not-found/)
+    assert.doesNotMatch(dcZero.stdout, /ALL PASS/)
+
+    // 3. deliverables-check 未知参数必须 exit 2
+    const dcBadFlag = runScript('checks/audit/deliverables-check.mjs', ['--bogus'])
+    assert.equal(dcBadFlag.code, 2)
+
+    // 4. authorship-audit 识别 v3 .dsh-company + 队友映射 + bash 疑似写盘 + --only 0 命中 exit 1 + 未知参数 exit 2
+    const aaOk = runScript('checks/audit/authorship-audit.mjs', ['--workspace', ws, '--only', slugDir], { DSH_HOME: dshHome })
+    assert.equal(aaOk.code, 0, aaOk.stdout + aaOk.stderr)
+    assert.match(aaOk.stdout, /2 份稿/)
+    assert.match(aaOk.stdout, /bash 疑似写盘 1 条/)
+
+    const aaZero = runScript('checks/audit/authorship-audit.mjs', ['--workspace', ws, '--only', 'no-such-motion'], { DSH_HOME: dshHome })
+    assert.equal(aaZero.code, 1)
+
+    const aaBadFlag = runScript('checks/audit/authorship-audit.mjs', ['--bogus'], { DSH_HOME: dshHome })
+    assert.equal(aaBadFlag.code, 2)
+
+    // 5. journal-audit --workspace 自定义非 company-workspace 目录不跳过且正常审计
+    const jaOk = runScript('checks/audit/journal-audit.mjs', ['--workspace', ws], { DSH_HOME: dshHome })
+    assert.equal(jaOk.code, 0, jaOk.stdout + jaOk.stderr)
+    assert.match(jaOk.stdout, /扫 2 个真盘会话/)
+    assert.match(jaOk.stdout, /审计 1 场/)
+    assert.match(jaOk.stdout, /cmo:确认/)
+
+    const jaBadFlag = runScript('checks/audit/journal-audit.mjs', ['--bogus'], { DSH_HOME: dshHome })
+    assert.equal(jaBadFlag.code, 2)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

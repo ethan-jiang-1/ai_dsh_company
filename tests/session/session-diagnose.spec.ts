@@ -20,7 +20,7 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
       { type: 'turn/end', data: { turn: 2, reason: { kind: 'error', error: 'boom' } } },
       { type: 'tool/result', data: { message: { isError: true, toolCallId: 'c1', content: [{ type: 'text', text: `failed https://example.invalid/?token=${token}` }] } } },
-      { type: 'user-questions/request', data: { questions: [{ question: 'need data?' }] } },
+      { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q-main', arguments: JSON.stringify({ questions: [{ question: 'need data?' }] }) } },
       { type: 'tool/call', data: { name: 'present', callId: 'p1' } },
       { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: `done https://example.invalid/?token=${token}` }] } } },
     ])
@@ -164,5 +164,39 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
   it('redactTokenUrls 只脱敏值，不吞 URL 结构', () => {
     expect(redactTokenUrls(`x https://example.invalid/p?token=${token}&a=1 y`))
       .toBe('x https://example.invalid/p?token=<redacted>&a=1 y')
+  })
+
+  // 负例留证 2026-11-28：恢复监听影子事件 user-questions/request 或丢弃 header.parentSession/delegationDepth/children ⇒ 本组红；按真实 tool/call(ask_user_question) ↔ tool/result/user-question-reply 与拓扑字段折叠后绿。BUG-423
+  it('BUG-423：ask_user_question 按真实 tool/call ↔ tool/result / user-question-reply 消重并忽略影子事件，同时透出 parentSession/children', () => {
+    // 1. 仅存在影子事件 user-questions/request 不产生 pendingQuestions；未回答 ask_user_question 挂起，回答后清零
+    const pending = summarize([
+      { type: 'user-questions/request', data: { questions: [{ question: 'shadow ignored?' }] } },
+      { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q-1', arguments: JSON.stringify({ questions: [{ question: '预算上限?' }, { question: '周期?' }] }) } },
+      { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q-2', arguments: { questions: [{ question: '交付模式?' }] } } },
+    ])
+    expect(pending.pendingQuestions).toEqual([
+      { count: 2, first: '预算上限?' },
+      { count: 1, first: '交付模式?' },
+    ])
+
+    const answered = summarize([
+      { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q-1', arguments: JSON.stringify({ questions: [{ question: '预算上限?' }] }) } },
+      { type: 'tool/result', data: { message: { toolCallId: 'q-1', content: [{ type: 'text', text: '50w' }] } } },
+      { type: 'tool/call', data: { name: 'ask_user_question', callId: 'q-2', arguments: JSON.stringify({ questions: [{ question: '周期?' }] }) } },
+      { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'q-2' } } },
+    ])
+    expect(answered.pendingQuestions).toEqual([])
+
+    // 2. 透出 parentSession / delegationDepth 并折叠 subagent/catalog + team/member 子会话拓扑
+    const parented = summarize([
+      { type: 'session', id: 'child-1', cwd: '/ws', agentPreset: 'ceo', parentSession: 'lead-1', delegationDepth: 1 },
+      { type: 'subagent/catalog', data: { childId: 'child-cmo', mode: 'continuable', label: 'CMO market research' } },
+      { type: 'team/member', data: { version: 2, member: { id: 'child-cmo', name: 'cmo', description: 'Chief Marketing Officer', phase: 'idle' } } },
+    ])
+    expect(parented.session.parentSession).toBe('lead-1')
+    expect(parented.session.delegationDepth).toBe(1)
+    expect(parented.children).toEqual([
+      { id: 'child-cmo', name: 'cmo', label: 'Chief Marketing Officer', mode: 'continuable', phase: 'idle' },
+    ])
   })
 })

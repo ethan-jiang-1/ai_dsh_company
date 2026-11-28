@@ -33,22 +33,32 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { join, resolve } from 'node:path'
 import { WARNING, ACTIVE_ROOT, ARCHIVE_ROOT, isPlaceholderClaim, validateMeta } from '../../tools/lib/company/deliverables.mjs'
-import { VIOLATION, RUN_BUNDLE_DIRNAME, auditDeliverables, metaLedgerFindings, parseSessionLog, partitionArchiveViolations, presentResultRows, resolveRunRoots, uncoveredPendingMaterial } from '../lib/deliverables-audit.mjs'
+import { VIOLATION, RUN_BUNDLE_DIRNAME, auditDeliverables, metaLedgerFindings, normalizeOnlySlug, parseAuditCliArgs, parseSessionLog, partitionArchiveViolations, presentResultRows, resolveRunRoots, uncoveredPendingMaterial } from '../lib/deliverables-audit.mjs'
 import { parseAssignments } from '../../tools/lib/company/candidate-scan.mjs'
 
-const arg = (name, fallback) => {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? fallback : process.argv[i + 1]
+const CLI = parseAuditCliArgs(process.argv.slice(2), {
+  valueFlags: ['--workspace', '--sessions', '--only', '--evidence-from'],
+  boolFlags: ['--legacy-flat', '--json'],
+})
+if (CLI.help) {
+  console.log('用法：node checks/audit/deliverables-check.mjs [--workspace <dir>] [--sessions <dir>] [--only <slug|YYYY-MM-DD-slug>] [--evidence-from YYYY-MM-DD] [--legacy-flat] [--json]')
+  process.exit(0)
 }
-const LEGACY_FLAT = process.argv.includes('--legacy-flat')
-/** 只审一个交付物（审归档快照必给，见文件头）。 */
-const ONLY_SLUG = arg('only')
-/** 证据可得性（BUG-019）：声明「该日期之前的会话日志不可得」⇒ 该期内无 present 背书的成品降观察档。 */
-const EVIDENCE_FROM = arg('evidence-from')
-/** 机器可读摘要（成品目录生成器用）：人类报告之后追加一行 `JSON:{...}`。 */
-const JSON_OUT = process.argv.includes('--json')
+if (!CLI.ok) {
+  console.error(`deliverables-check: 未知或缺少参数值的参数：${CLI.unknown.join(' ')}（--help 看用法）`)
+  process.exit(2)
+}
 
-const workspaceRel = arg('workspace', 'company-workspace')
+const LEGACY_FLAT = CLI.bools.has('--legacy-flat')
+/** 只审一个交付物（支持裸 slug 或 YYYY-MM-DD-<slug> 目录名，BUG-422）。 */
+const RAW_ONLY = CLI.values.get('--only')
+const ONLY_SLUG = normalizeOnlySlug(RAW_ONLY)
+/** 证据可得性（BUG-019）：声明「该日期之前的会话日志不可得」⇒ 该期内无 present 背书的成品降观察档。 */
+const EVIDENCE_FROM = CLI.values.get('--evidence-from')
+/** 机器可读摘要（成品目录生成器用）：人类报告之后追加一行 `JSON:{...}`。 */
+const JSON_OUT = CLI.bools.has('--json')
+
+const workspaceRel = CLI.values.get('--workspace') ?? 'company-workspace'
 const workspace = resolve(ROOT, workspaceRel)
 if (!existsSync(workspace)) {
   console.error(`deliverables-check: 工作区不存在：${workspace}`)
@@ -82,7 +92,7 @@ function listFiles(dir, base = dir, out = []) {
  * - 否则按 `$DSH_HOME` + 工作区绝对路径的目录名映射（DSH 的 per-workspace 分组）。
  */
 function sessionLogs() {
-  const explicit = arg('sessions')
+  const explicit = CLI.values.get('--sessions')
   if (explicit !== undefined) {
     const dir = resolve(ROOT, explicit)
     const found = []
@@ -278,6 +288,14 @@ console.log(`  过程稿 ${result.drafts.length} 份`)
   violations.length = 0
   violations.push(...archived.violations)
   warnings.push(...archived.warnings)
+}
+// BUG-422：显式指定 `--only` 却 0 份成品且 0 份过程稿命中时严禁静默 ALL PASS，必须 fail-loud 判红。
+if (ONLY_SLUG !== undefined && result.finals.length === 0 && result.drafts.length === 0) {
+  violations.push({
+    code: VIOLATION.ONLY_SLUG_NOT_FOUND,
+    path: `deliverables/${RAW_ONLY}`,
+    detail: `--only ${RAW_ONLY}（归一 slug=${ONLY_SLUG}）命中 0 份成品与 0 份过程稿；拒绝 0 命中假绿，请确认动议目录名与 --workspace`,
+  })
 }
 /** 机器判词：唯一一份结构化裁决；下面的人读段落是它的 formatter（2026-10-23 判词结构化）。 */
 const verdict = {

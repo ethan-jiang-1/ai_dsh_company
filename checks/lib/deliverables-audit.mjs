@@ -83,6 +83,50 @@ export const VIOLATION = {
   PENDING_MATERIAL_WITHOUT_SCHEDULE: 'pending-material-without-schedule',
   /** 反向门禁：Lead present 过的成品，meta「结果」仍非终态（留空/进行中——布局卡评审修正 6）。 */
   PRESENT_RESULT_NOT_FINAL: 'present-result-not-final',
+  /** 指定 `--only` 作用域时盘上命中 0 份成品与 0 份过程稿（拒绝静默假绿，BUG-422）。 */
+  ONLY_SLUG_NOT_FOUND: 'only-slug-not-found',
+}
+
+/** 归一 `--only` 参数：同时接受裸 `slug` 与带日期前缀的目录名 `YYYY-MM-DD-<slug>`（BUG-422）。 */
+export function normalizeOnlySlug(raw) {
+  if (raw === undefined) return undefined
+  return String(raw).trim().replace(/^\d{4}-\d{2}-\d{2}-/, '')
+}
+
+/**
+ * 严格解析审计脚本 CLI 参数（拒绝未知参数，防止拼错 flag 时静默走默认值，BUG-422）。
+ * @param {readonly string[]} argv
+ * @param {{ readonly valueFlags?: readonly string[]; readonly boolFlags?: readonly string[] }} spec
+ */
+export function parseAuditCliArgs(argv, { valueFlags = [], boolFlags = [] } = {}) {
+  const valueSet = new Set(valueFlags)
+  const boolSet = new Set(boolFlags)
+  const values = new Map()
+  const bools = new Set()
+  const unknown = []
+  let help = false
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i]
+    if (token === '--help' || token === '-h') {
+      help = true
+      continue
+    }
+    if (valueSet.has(token)) {
+      const next = argv[i + 1]
+      if (next === undefined || next.startsWith('-')) {
+        return { ok: false, help, unknown: [`${token} 缺少参数值`], values, bools }
+      }
+      values.set(token, next)
+      i += 1
+      continue
+    }
+    if (boolSet.has(token)) {
+      bools.add(token)
+      continue
+    }
+    unknown.push(token)
+  }
+  return { ok: unknown.length === 0, help, unknown, values, bools }
 }
 
 /** 身份比较用的键（`kind` 参与比较：成品与过程稿不能互相顶替）。 */
@@ -323,7 +367,7 @@ export function auditDeliverables(input) {
   const { workspaceFiles, sessions } = input
   const legacyFlat = input.legacyFlat === true
   const leadPreset = input.leadPreset ?? 'ceo'
-  // 只审一个 slug：按**归一后的 slug** 匹配（T-7——A1 日期前缀目录名 ≠ slug，字面前缀匹配会静默零匹配）。
+  // 只审一个 slug：按**归一后的 slug** 匹配（T-7；CLI `--only` 入口用 `normalizeOnlySlug` 剥日期前缀后再传入）。
   const onlySlug = input.onlySlug === undefined ? undefined : String(input.onlySlug)
   // 证据可得性（BUG-019，2026-10-16）：调用方声明「该日期之前的会话日志不可得」⇒ 落在该期内的
   // 「无 present 背书」从违规降为观察档（证据不可考 ≠ 声明缺失）。不声明 = 维持严格判红。

@@ -169,8 +169,19 @@ if (JSON_OUT) {
 const s = summary.session
 console.log(`SESSION ${target.slug}/${target.id}`)
 console.log(`PRESET ${s.preset === '' ? '?' : s.preset}  CWD ${s.cwd === '' ? '?' : s.cwd}`)
+if (s.parentSession !== '' || Number(s.delegationDepth ?? 0) > 0) {
+  console.log(`PARENT ${s.parentSession === '' ? '?' : s.parentSession}  DEPTH ${String(s.delegationDepth ?? 0)}`)
+}
 console.log(`LOG ${logPath}${badLines > 0 ? `（${String(badLines)} 行坏 JSON 已跳过）` : ''}`)
 console.log(`EVENTS total=${String(summary.total)} turns=${String(summary.turns)} interrupted=${String(summary.interruptedTurns.length)} nonCompleted=${String(summary.nonCompletedTurns.length)} toolCalls=${String(summary.toolCalls.total)} toolErrors=${String(summary.toolErrors.length)} nonzero=${String(summary.toolNonZeroExits.length)} approvals=${String(summary.approvals.length)} pendingApprovals=${String(summary.pendingApprovals.length)} pendingQuestions=${String(summary.pendingQuestions.length)} presentCalls=${String(summary.presentCalls.length)}`)
+if (Array.isArray(summary.children) && summary.children.length > 0) {
+  console.log(`CHILDREN ${String(summary.children.length)}`)
+  for (const child of summary.children) {
+    const who = child.name !== '' ? child.name : (child.label || child.id)
+    const meta = [child.mode, child.phase].filter(Boolean).join(', ')
+    console.log(`  - ${who} (${child.id})${meta ? ` [${meta}]` : ''}${child.label && child.name !== '' ? `：${redactTokenUrls(child.label).slice(0, 120)}` : ''}`)
+  }
+}
 if (summary.toolCalls.total > 0) {
   const top = Object.entries(summary.toolCalls.byName).sort((left, right) => right[1] - left[1]).slice(0, 6)
   console.log(`TOOLS ${top.map(([name, count]) => `${name}×${String(count)}`).join(' ')}`)

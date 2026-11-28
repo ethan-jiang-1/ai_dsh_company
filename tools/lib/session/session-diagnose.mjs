@@ -58,6 +58,8 @@ export function summarizeSessionEvents(records, { recent = 1 } = {}) {
       cwd: header.cwd ?? '',
       preset: header.agentPreset ?? header.preset ?? '',
       createdAt: header.createdAt ?? '',
+      parentSession: header.parentSession ?? header.parentSessionId ?? '',
+      delegationDepth: typeof header.delegationDepth === 'number' ? header.delegationDepth : 0,
     },
     total: records.length,
     turns: 0,
@@ -73,6 +75,8 @@ export function summarizeSessionEvents(records, { recent = 1 } = {}) {
     /** asked 后没有 decided 的审批（等待人，不是进程崩溃）。 */
     pendingApprovals: [],
     pendingQuestions: [],
+    /** 从 `team/member` 与 `subagent/catalog` 折叠的子会话拓扑（BUG-423）。 */
+    children: [],
     /** team/member.phase=failed（队友 provision/运行失败）。 */
     teamFailures: [],
     /** 中断轮的归因（等人回答/等审批/真崩溃）。 */
@@ -83,6 +87,9 @@ export function summarizeSessionEvents(records, { recent = 1 } = {}) {
   const assistantTexts = []
   const askedApprovals = new Map()
   const pendingApprovalById = new Map()
+  const pendingQuestionsByCall = new Map()
+  const childrenById = new Map()
+  let questionSeq = 0
   const toolNameByCall = new Map()
   const lastToolByTurn = new Map()
   const nonZeroSeen = new Set()
@@ -108,7 +115,8 @@ export function summarizeSessionEvents(records, { recent = 1 } = {}) {
     } else if (type === 'tool/result') {
       const message = data.message ?? {}
       const isError = message.isError === true || data.isError === true
-      const toolCallId = message.toolCallId ?? data.toolCallId ?? ''
+      const toolCallId = message.toolCallId ?? data.toolCallId ?? data.callId ?? ''
+      if (toolCallId !== '') pendingQuestionsByCall.delete(toolCallId)
       const fullText = redactTokenUrls(textOf(message.content) || detailOf(message.error) || detailOf(data.error))
       const text = fullText.slice(0, 400)
       if (isError) {
@@ -149,12 +157,16 @@ export function summarizeSessionEvents(records, { recent = 1 } = {}) {
           decision: redactTokenUrls(String(decision)).slice(0, 120),
         })
       }
-    } else if (type === 'user-questions/request') {
-      const questions = Array.isArray(data.questions) ? data.questions : []
-      summary.pendingQuestions.push({
-        count: questions.length,
-        first: redactTokenUrls(String(questions[0]?.question ?? '')).slice(0, 300),
-      })
+    } else if (type === 'user/message') {
+      const source = data.source ?? data.message?.source
+      if (source?.kind === 'user-question-reply') {
+        const replyCallId = typeof source.callId === 'string' ? source.callId : ''
+        if (replyCallId !== '') pendingQuestionsByCall.delete(replyCallId)
+        else {
+          const oldest = pendingQuestionsByCall.keys().next().value
+          if (oldest !== undefined) pendingQuestionsByCall.delete(oldest)
+        }
+      }
     } else if (type === 'tool/call') {
       const name = data.name ?? data.toolName ?? data.message?.name ?? ''
       const callId = data.callId ?? data.id ?? ''
@@ -165,16 +177,57 @@ export function summarizeSessionEvents(records, { recent = 1 } = {}) {
         summary.toolCalls.byName[name] = (summary.toolCalls.byName[name] ?? 0) + 1
       }
       if (name === 'present') summary.presentCalls.push({ callId: data.id ?? data.callId ?? '' })
+      if (name === 'ask_user_question') {
+        let parsedArgs = data.arguments ?? data.input ?? data.message?.arguments
+        if (typeof parsedArgs === 'string') {
+          try { parsedArgs = JSON.parse(parsedArgs) } catch { parsedArgs = null }
+        }
+        const questions = parsedArgs !== null && typeof parsedArgs === 'object' && Array.isArray(parsedArgs.questions)
+          ? parsedArgs.questions
+          : []
+        questionSeq += 1
+        const key = callId !== '' ? callId : `__q_${String(questionSeq)}`
+        pendingQuestionsByCall.set(key, {
+          count: questions.length,
+          first: redactTokenUrls(String(questions[0]?.question ?? '')).slice(0, 300),
+        })
+      }
+    } else if (type === 'subagent/catalog') {
+      const childId = typeof data.childId === 'string' ? data.childId : ''
+      if (childId !== '') {
+        const prev = childrenById.get(childId) ?? { id: childId, name: '', label: '', mode: '', phase: '' }
+        childrenById.set(childId, {
+          id: childId,
+          name: prev.name,
+          label: typeof data.label === 'string' && data.label !== '' ? data.label : prev.label,
+          mode: typeof data.mode === 'string' && data.mode !== '' ? data.mode : prev.mode,
+          phase: prev.phase,
+        })
+      }
     } else if (type === 'team/member' || type === 'agent-team/member') {
       // BUG-352：vendor 真实 v2 事件把 phase/error/name 嵌在 `data.member` 下；旧扁平形状只作退化兼容。
       const member = data.member !== null && typeof data.member === 'object' && !Array.isArray(data.member) ? data.member : null
       const phase = member?.phase ?? data.phase ?? data.status ?? ''
+      const memberName = member === null
+        ? (typeof data.member === 'string' ? data.member : (data.name ?? data.id ?? ''))
+        : (typeof member.name === 'string' && member.name !== '' ? member.name : (typeof member.id === 'string' ? member.id : ''))
+      const childId = member === null
+        ? String(data.sessionId ?? data.childId ?? data.id ?? '')
+        : String(member.sessionId ?? member.childId ?? member.id ?? '')
+      if (childId !== '' || memberName !== '') {
+        const key = childId !== '' ? childId : memberName
+        const prev = childrenById.get(key) ?? { id: key, name: '', label: '', mode: '', phase: '' }
+        childrenById.set(key, {
+          id: prev.id || key,
+          name: memberName !== '' ? String(memberName) : prev.name,
+          label: typeof member?.description === 'string' && member.description !== '' ? member.description : prev.label,
+          mode: prev.mode,
+          phase: phase !== '' ? String(phase) : prev.phase,
+        })
+      }
       if (phase === 'failed') {
-        const name = member === null
-          ? (typeof data.member === 'string' ? data.member : (data.id ?? data.name ?? ''))
-          : (typeof member.name === 'string' && member.name !== '' ? member.name : (typeof member.id === 'string' ? member.id : ''))
         summary.teamFailures.push({
-          member: name,
+          member: memberName,
           detail: redactTokenUrls(detailOf(member?.error ?? data.error ?? data.detail ?? data.reason)).slice(0, 300),
         })
       }
@@ -185,6 +238,8 @@ export function summarizeSessionEvents(records, { recent = 1 } = {}) {
   }
   summary.interruptedTurns = [...startedTurns].sort((left, right) => Number(left ?? 0) - Number(right ?? 0))
   summary.pendingApprovals = [...pendingApprovalById.values()].slice(0, 10)
+  summary.pendingQuestions = [...pendingQuestionsByCall.values()]
+  summary.children = [...childrenById.values()]
   summary.interruptedHints = summary.interruptedTurns.map(turn => {
     const last = lastToolByTurn.get(turn)
     if (last?.name === 'ask_user_question') return { turn, kind: 'waiting-user', detail: last.name }

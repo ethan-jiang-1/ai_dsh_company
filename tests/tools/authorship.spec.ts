@@ -149,4 +149,18 @@ describe('版本一致交叉核对（R0-3）', () => {
     expect(currentVersionOf(BODY_SIGNED('cfo'))).toBe(1)
     expect(currentVersionOf('# 无版号稿')).toBeUndefined()
   })
+
+  // 负例留证 2026-11-28：去掉 bashWriteSuspectsOf 对 bash 写 deliverables/drafts/final.md 的检测 ⇒ 本用例红；修复后绿。BUG-422
+  it('BUG-422：bashWriteSuspectsOf 捕获通过 bash 重定向/python 改写交付物路径，放行只读命令', async () => {
+    const { bashWriteSuspectsOf } = await import('../../checks/lib/authorship.mjs')
+    const log = [
+      JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: JSON.stringify({ command: 'ls -la .dsh-company/deliverables/demo/drafts' }) } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: JSON.stringify({ command: 'cat <<EOF > .dsh-company/deliverables/2026-11-28-demo/drafts/cmo.md\nhi\nEOF' }) } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'bash', arguments: JSON.stringify({ command: 'python3 -c "open(\'deliverables/demo/final.md\', \'w\').write(\'x\')"' }) } }),
+    ].join('\n')
+    const suspects = bashWriteSuspectsOf(log, 'sess-1')
+    expect(suspects).toHaveLength(2)
+    expect(suspects[0]).toMatchObject({ sessionId: 'sess-1', slug: 'demo' })
+    expect(suspects[1]).toMatchObject({ sessionId: 'sess-1', slug: 'demo' })
+  })
 })

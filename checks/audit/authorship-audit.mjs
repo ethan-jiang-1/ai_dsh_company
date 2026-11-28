@@ -22,27 +22,88 @@
 //     队友写入按成员名归属；depth=0 的根会话（人开第二扇门 preset 没改的真代笔）不受影响。
 //   ✓ **版本一致**（R0-3，2026-10-03 加）—— final 依据所引稿版号 == 稿面署名行当前版号；
 //   ✗ **版本过期** —— 引用 vN ≠ 稿面当前 vM（quote-z-2026 失败模式仪器化：双签锚 v2、盘面已 v3）。
-// 用法：source run/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>]
-// 退出码：0 = 无"署名不实"；1 = 有；2 = 环境（缺 DSH_HOME）。
+// 用法：source run/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>] [--sessions <dir|id1,id2>] [--only <slug|YYYY-MM-DD-slug>]
+// 退出码：0 = 无"署名不实"且命中作用域；1 = 有署名不实 / 版本过期 / --only 0 命中；2 = 参数或环境错误。
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
+import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
-import { join, relative, resolve } from 'node:path'
-import { deliverableId, normalizeRel } from '../../tools/lib/company/deliverables.mjs'
-import { classifyAuthorship, crossCheckVersions, currentVersionOf } from '../lib/authorship.mjs'
+import { basename, join, relative, resolve } from 'node:path'
+import { ACTIVE_ROOT, ARCHIVE_ROOT, deliverableId, normalizeRel } from '../../tools/lib/company/deliverables.mjs'
+import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { bashWriteSuspectsOf, classifyAuthorship, crossCheckVersions, currentVersionOf } from '../lib/authorship.mjs'
+import { normalizeOnlySlug, parseAuditCliArgs, resolveRunRoots, RUN_BUNDLE_DIRNAME } from '../lib/deliverables-audit.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 
-const WS_FLAG = process.argv.indexOf('--workspace')
-const WS = WS_FLAG === -1 ? join(ROOT, 'company-workspace') : resolve(process.argv[WS_FLAG + 1])
+const CLI = parseAuditCliArgs(process.argv.slice(2), {
+  valueFlags: ['--workspace', '--sessions', '--only'],
+})
+if (CLI.help) {
+  console.log('用法：source run/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>] [--sessions <dir|id1,id2>] [--only <slug|YYYY-MM-DD-slug>]')
+  process.exit(0)
+}
+if (!CLI.ok) {
+  console.error(`authorship-audit: 未知或缺少参数值的参数：${CLI.unknown.join(' ')}（--help 看用法）`)
+  process.exit(2)
+}
 
-// 日用 home 拒绝走家族守卫（2026-10-07 体检轮接线：原先只查 DSH_HOME 存在，日用 home 直读）
-const HOME = (() => { try { return requireDevHome('authorship-audit') } catch (error) { console.error(error.message); process.exit(2) } })()
-const SESSIONS = join(HOME, 'sessions')
+const WS_RAW = CLI.values.get('--workspace') ?? 'company-workspace'
+const WS = resolve(ROOT, WS_RAW)
+const SESSIONS_OPT = CLI.values.get('--sessions')
+const RAW_ONLY = CLI.values.get('--only')
+const ONLY_SLUG = normalizeOnlySlug(RAW_ONLY)
 
-/** 读 zstd 会话日志（多帧，用 zstd -dc；读不了就跳过）。 */
-function readLog(file) {
-  try { return execFileSync('zstd', ['-dc', file], { maxBuffer: 64 * 1024 * 1024 }).toString('utf8') } catch { return '' }
+// v3 双根 解析：支持 `<ws>/.dsh-company/deliverables*` 与旧平铺 `<ws>/deliverables*`（BUG-422）。
+const roots = resolveRunRoots({
+  workspace: WS,
+  bundleDeliverables: [ACTIVE_ROOT, ARCHIVE_ROOT].some(dir => existsSync(join(WS, RUN_BUNDLE_DIRNAME, dir))),
+  flatDeliverables: [ACTIVE_ROOT, ARCHIVE_ROOT].some(dir => existsSync(join(WS, dir))),
+})
+const { workspaceRoot, companyRoot } = roots
+
+/** 收集待扫会话文件 [{ sessionId, file, zstd }]；优先读 --sessions 目录，否则仅扫目标 workspace bucket。 */
+function collectSessionSources() {
+  if (SESSIONS_OPT !== undefined) {
+    const dir = resolve(ROOT, SESSIONS_OPT)
+    if (existsSync(dir) && statSync(dir).isDirectory()) {
+      const files = []
+      for (const candidateDir of [dir, join(dir, 'sessions')]) {
+        if (!existsSync(candidateDir)) continue
+        for (const name of readdirSync(candidateDir)) {
+          if (name.endsWith('.jsonl')) {
+            files.push({ sessionId: basename(name, '.jsonl'), file: join(candidateDir, name), zstd: false })
+          }
+        }
+      }
+      return files
+    }
+  }
+  const HOME = (() => { try { return requireDevHome('authorship-audit') } catch (error) { console.error(error.message); process.exit(2) } })()
+  const bucketDir = join(HOME, 'sessions', sessionStoreKey(workspaceRoot))
+  if (!existsSync(bucketDir)) return []
+  const prefixFilter = SESSIONS_OPT === undefined
+    ? null
+    : SESSIONS_OPT.split(',').map(s => s.trim()).filter(Boolean)
+  const cutoff = Date.now() - 90 * 24 * 3600 * 1000 // 仅按目标 bucket 扫最近 90 天，不再解压全盘 3,000+ 会话（BUG-422）
+  const out = []
+  for (const id of readdirSync(bucketDir)) {
+    if (prefixFilter !== null && !prefixFilter.some(prefix => id === prefix || id.startsWith(`session-${prefix}`) || id.replace(/^session-/, '').startsWith(prefix))) {
+      continue
+    }
+    const sdir = join(bucketDir, id)
+    if (!statSync(sdir).isDirectory()) continue
+    const newest = pickSessionLog(sdir)
+    if (newest === undefined) continue
+    const file = join(sdir, newest.name)
+    if (prefixFilter === null && statSync(file).mtimeMs < cutoff) continue
+    out.push({ sessionId: id, file, zstd: newest.zstd })
+  }
+  return out
+}
+
+/** 读单份会话日志（兼容明文 .jsonl 与多帧 zstd）。 */
+function readLog(file, compressed) {
+  try { return compressed ? zstdText(file, { maxBuffer: 64 * 1024 * 1024 }) : readFileSync(file, 'utf8') } catch { return '' }
 }
 
 /** 一份日志里所有 write/edit 的目标文件（按该会话 cwd 归一成绝对路径）+ 会话 preset。 */
@@ -80,56 +141,63 @@ function writesOf(logText) {
 // 日志里的老路径与盘上的新路径解析到同一身份，写入者匹配不断链；判据射程外的路径退回裸路径键。
 const writers = new Map()
 const memberBySession = new Map()
-const cutoff = Date.now() - 90 * 24 * 3600 * 1000   // 覆盖全部历史动议（09-21 起）
+const bashSuspects = []
+const sources = collectSessionSources()
 let scanned = 0
-for (const bucket of readdirSync(SESSIONS)) {
-  const bdir = join(SESSIONS, bucket)
-  if (!statSync(bdir).isDirectory()) continue
-  for (const id of readdirSync(bdir)) {
-    const sdir = join(bdir, id)
-    if (!statSync(sdir).isDirectory()) continue
-    const newest = pickSessionLog(sdir)?.name
-    if (newest === undefined) continue
-    const file = join(sdir, newest)
-    if (statSync(file).mtimeMs < cutoff) continue
-    scanned += 1
-    const logText = readLog(file)
-    // team/member 事件：sessionId → 成员名（写入者归属的优先键；只有 Lead 会话日志携带，扫到就收）
-    for (const line of logText.split('\n')) {
-      if (!line.includes('"team/member"')) continue
+for (const source of sources) {
+  scanned += 1
+  const logText = readLog(source.file, source.zstd)
+  let sessionId = source.sessionId
+  for (const line of logText.split('\n')) {
+    if (line === '') continue
+    if (line.includes('"type":"session"') || line.includes('"type": "session"')) {
       try {
         const rec = JSON.parse(line)
-        const member = rec?.data?.member
-        if (typeof member?.id === 'string' && typeof member?.name === 'string') {
-          memberBySession.set(member.id, member.name)
-        }
-      } catch { /* 坏行跳过——判据只认结构化事件 */ }
+        if (rec?.type === 'session' && typeof rec.id === 'string' && rec.id !== '') sessionId = rec.id
+      } catch { /* ignore */ }
     }
-    const { preset, files } = writesOf(logText)
-    for (const [abs, seq] of files) {
-      const absResolved = resolve(abs)
-      const rel = relative(WS, absResolved)
-      // 内层变量名 = did：不遮蔽外层循环的 `id`（会话目录名——成员归属的键；首版遮蔽 bug = 成员名永远查不到）
-      const did = rel.startsWith('deliverables') ? deliverableId(normalizeRel(rel)) : undefined
-      const key = did !== undefined ? `id:${JSON.stringify([did.slug, did.kind, did.role ?? ''])}` : absResolved
-      const prev = writers.get(key)
-      if (prev === undefined || seq > prev.seq) writers.set(key, { preset, seq, session: id })
-    }
+    if (!line.includes('"team/member"')) continue
+    try {
+      const rec = JSON.parse(line)
+      const member = rec?.data?.member
+      if (typeof member?.id === 'string' && typeof member?.name === 'string') {
+        memberBySession.set(member.id, member.name)
+      }
+    } catch { /* 坏行跳过——判据只认结构化事件 */ }
+  }
+  const { preset, files } = writesOf(logText)
+  for (const suspect of bashWriteSuspectsOf(logText, sessionId)) bashSuspects.push(suspect)
+  for (const [abs, seq] of files) {
+    const absResolved = resolve(abs)
+    const relUnderCompany = normalizeRel(relative(companyRoot, absResolved))
+    const rel = !relUnderCompany.startsWith('..')
+      ? relUnderCompany
+      : normalizeRel(relative(workspaceRoot, absResolved)).replace(new RegExp(`^${RUN_BUNDLE_DIRNAME}/`), '')
+    const did = rel.startsWith('deliverables') ? deliverableId(rel) : undefined
+    const key = did !== undefined ? `id:${JSON.stringify([did.slug, did.kind, did.role ?? ''])}` : absResolved
+    const prev = writers.get(key)
+    if (prev === undefined || seq > prev.seq) writers.set(key, { preset, seq, session: sessionId })
   }
 }
 
-// 共享盘（活跃根 + 归档根，C1 跟随扩根）：每份稿 判档（判据 = lib/authorship.mjs）
+const matchesScope = (rawSlug) => {
+  if (ONLY_SLUG === undefined) return true
+  return normalizeOnlySlug(rawSlug) === ONLY_SLUG
+}
+
+// 共享盘（v3 `.dsh-company/` 或平铺；活跃根 + 归档根）：每份稿 判档（判据 = lib/authorship.mjs）
 const rows = []
-for (const root of ['deliverables', 'deliverables-archive']) {
-  const rootDir = join(WS, root)
+for (const root of [ACTIVE_ROOT, ARCHIVE_ROOT]) {
+  const rootDir = join(companyRoot, root)
   if (!existsSync(rootDir)) continue
   for (const slug of readdirSync(rootDir)) {
+    if (!matchesScope(slug)) continue
     const drafts = join(rootDir, slug, 'drafts')
     if (!existsSync(drafts)) continue
     for (const name of readdirSync(drafts)) {
       if (!name.endsWith('.md')) continue
       const path = join(drafts, name)
-      const rel = normalizeRel(relative(WS, path))
+      const rel = normalizeRel(relative(companyRoot, path))
       const writerId = deliverableId(rel)
       const key = writerId !== undefined ? `id:${JSON.stringify([writerId.slug, writerId.kind, writerId.role ?? ''])}` : resolve(path)
       const writerEntry = writers.get(key) ?? null
@@ -142,10 +210,11 @@ for (const root of ['deliverables', 'deliverables-archive']) {
 // 版本一致交叉核对（R0-3，2026-10-03；quote-z-2026 失败模式仪器化——final 依据所引版号 ≠ 稿面当前版号）：
 //   ✓ 引用版号 == 当前版号；✗ 不等（依据无法按所引版号在盘上复核）；？稿面无版号行（历史稿，观察）。
 const versionRows = []
-for (const root of ['deliverables', 'deliverables-archive']) {
-  const rootDir = join(WS, root)
+for (const root of [ACTIVE_ROOT, ARCHIVE_ROOT]) {
+  const rootDir = join(companyRoot, root)
   if (!existsSync(rootDir)) continue
   for (const slug of readdirSync(rootDir)) {
+    if (!matchesScope(slug)) continue
     const slugDir = join(rootDir, slug)
     const finalPath = join(slugDir, 'final.md')
     if (!existsSync(finalPath)) continue
@@ -161,10 +230,24 @@ for (const root of ['deliverables', 'deliverables-archive']) {
 }
 const staleRefs = versionRows.filter(r => r.stale)
 const unversionedRefs = versionRows.filter(r => !r.stale && r.current === undefined)
+const scopedBashSuspects = ONLY_SLUG === undefined
+  ? bashSuspects
+  : bashSuspects.filter(item => item.slug === undefined || item.slug === ONLY_SLUG)
+
+if (ONLY_SLUG !== undefined && rows.length === 0 && versionRows.length === 0) {
+  console.error(`authorship-audit: --only ${RAW_ONLY}（归一 slug=${ONLY_SLUG}）在 ${companyRoot} 命中 0 份稿与 0 份 final（拒绝 0 命中假绿）`)
+  process.exit(1)
+}
 
 const COUNT = { match: 0, reclaimed: 0, fail: 0, unsigned: 0, 'unsigned-mismatch': 0, unknown: 0 }
 const MARK = { match: '✓', reclaimed: '◐', fail: '✗', 'unsigned-mismatch': '？', unsigned: '？', unknown: '？' }
-console.log(`authorship-audit: 扫 ${String(scanned)} 个会话 / ${String(rows.length)} 份稿 / ${String(versionRows.length)} 处 final 版本引用（workspace=${WS}）`)
+console.log(`authorship-audit: 扫 ${String(scanned)} 个会话 / ${String(rows.length)} 份稿 / ${String(versionRows.length)} 处 final 版本引用 / ${String(scopedBashSuspects.length)} 处 bash 疑似写盘（companyRoot=${companyRoot}）`)
+if (scopedBashSuspects.length > 0) {
+  console.log(`  ⚠ bash 疑似写盘 ${String(scopedBashSuspects.length)} 条（write/edit 之外的旁路写入嫌疑）：`)
+  for (const item of scopedBashSuspects.slice(0, 10)) {
+    console.log(`    · ${item.sessionId || '?'}：${item.excerpt}`)
+  }
+}
 for (const r of versionRows) {
   if (r.current === undefined) console.log(`  ？ ${r.slug}/final.md 引用 ${r.draft} v${String(r.cited)}｜稿面无版号行（观察）`)
   else if (r.stale) console.log(`  ✗ ${r.slug}/final.md 引用 ${r.draft} v${String(r.cited)} ≠ 稿面当前 v${String(r.current)}（依据无法按所引版号复核——quote-z 失败模式）`)

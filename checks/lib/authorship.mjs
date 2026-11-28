@@ -107,3 +107,40 @@ export function classifyAuthorship(body, fileName, writerPreset) {
   }
   return { level: 'fail', claimed, byName, writer, writerRaw }
 }
+
+const BASH_DELIVERABLE_PATH_RE = /deliverables(?:-archive)?\/|\bdrafts\/|\bfinal\.md\b/
+const BASH_WRITE_OP_RE = /(?:>>?|<<|\|\s*tee\b|sed\s+-i|perl\s+-i|\bmv\s|\bcp\s|writeFileSync|writeAtomic|\.write_text\(|\bopen\s*\(|\bpython[23]?\b|\bnode\b)/i
+
+/**
+ * 识别通过 `bash` 工具写/改交付物路径的嫌疑调用（BUG-422：authorship-audit 此前仅看 write/edit，
+ * 对通过 heredoc / python / node 重定向写稿或 final.md 的会话盲视）。
+ */
+export function bashWriteSuspectsOf(logText, sessionId = '') {
+  const suspects = []
+  let seq = 0
+  for (const line of logText.split('\n')) {
+    if (line === '') continue
+    let record
+    try { record = JSON.parse(line) } catch { continue }
+    if (record.type !== 'tool/call') continue
+    const data = record.data ?? {}
+    if (data.name !== 'bash') continue
+    seq += 1
+    let args = data.arguments
+    if (typeof args === 'string') { try { args = JSON.parse(args) } catch { continue } }
+    if (args === null || typeof args !== 'object') continue
+    const cmd = String(args.command ?? '')
+    if (cmd === '') continue
+    if (BASH_DELIVERABLE_PATH_RE.test(cmd) && BASH_WRITE_OP_RE.test(cmd)) {
+      const slugMatch = /deliverables(?:-archive)?\/([a-z0-9][a-z0-9-]*)\//.exec(cmd)
+      const slug = slugMatch === null ? undefined : slugMatch[1].replace(/^\d{4}-\d{2}-\d{2}-/, '')
+      suspects.push({
+        seq,
+        sessionId,
+        ...(slug === undefined ? {} : { slug }),
+        excerpt: cmd.replace(/\s+/g, ' ').trim().slice(0, 140),
+      })
+    }
+  }
+  return suspects
+}

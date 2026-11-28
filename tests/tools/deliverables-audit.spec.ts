@@ -636,3 +636,42 @@ describe('v3 布局双根与 present 前缀（BUG-286）', () => {
     expect(auditDeliverables({ ...v3Input, presentPrefix: '.dsh-company/' }).violations.map(row => row.code)).not.toContain(VIOLATION.FINAL_NOT_PRESENTED)
   })
 })
+
+// 负例留证 2026-11-28：去掉 normalizeOnlySlug 与 parseAuditCliArgs 的日期前缀归一/未知参数拒绝 ⇒ 本组红；修复后绿。BUG-422
+describe('BUG-422：审计日期目录名 --only 归一与严格 CLI 参数解析', () => {
+  it('CLI normalizeOnlySlug 将 YYYY-MM-DD-<slug> 归一为裸 slug 喂给 auditDeliverables，且严格解析 CLI 参数', async () => {
+    const { normalizeOnlySlug, parseAuditCliArgs } = await import('../../checks/lib/deliverables-audit.mjs')
+    const normalized = normalizeOnlySlug('2026-11-28-smart-power-monitoring')
+    expect(normalized).toBe('smart-power-monitoring')
+    expect(normalizeOnlySlug('smart-power-monitoring')).toBe('smart-power-monitoring')
+
+    const res = auditDeliverables({
+      workspaceFiles: ['deliverables/2026-11-28-demo/final.md'],
+      sessions: [{
+        id: 's1',
+        agentPreset: 'ceo',
+        delegationDepth: 0,
+        cwd: '/ws',
+        presented: [{ path: 'deliverables/2026-11-28-demo/final.md' }],
+      }],
+      onlySlug: normalizeOnlySlug('2026-11-28-demo'),
+    })
+    expect(res.finals.map(f => f.slug)).toEqual(['demo'])
+    expect(res.violations).toEqual([])
+
+    const parsed = parseAuditCliArgs(['--workspace', 'company-workspace', '--only', '2026-11-28-demo', '--json'], {
+      valueFlags: ['--workspace', '--only'],
+      boolFlags: ['--json'],
+    })
+    expect(parsed.ok).toBe(true)
+    expect(parsed.values.get('--only')).toBe('2026-11-28-demo')
+    expect(parsed.bools.has('--json')).toBe(true)
+
+    const unknown = parseAuditCliArgs(['--workspace', 'company-workspace', '--bogus'], { valueFlags: ['--workspace'] })
+    expect(unknown.ok).toBe(false)
+    expect(unknown.unknown).toContain('--bogus')
+
+    const missingVal = parseAuditCliArgs(['--only'], { valueFlags: ['--only'] })
+    expect(missingVal.ok).toBe(false)
+  })
+})

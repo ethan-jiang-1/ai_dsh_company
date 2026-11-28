@@ -15,23 +15,31 @@
 //     🟡 已知历史缺口 = 已被角色 CHARTER / Note 承认、且早于对应纪律强制面落地的历史缺席——
 //       每次照报提醒、**不进退出码**（deliverables-check「观察项」同款档，2026-10-05 立）
 // 输入 = `$DSH_HOME/sessions/` 里的**真盘**会话（排练场默认排除——排练产物本就不写公司盘）。
-// 用法：source run/env.sh && node checks/audit/journal-audit.mjs [--cwd <公司盘绝对路径>] [--limit N]
-// 退出码：0 = 无违规；1 = 有违规（红）；2 = 环境问题（缺 DSH_HOME / 无 zstd）。
+// 用法：source run/env.sh && node checks/audit/journal-audit.mjs [--cwd <公司盘路径> | --workspace <公司盘路径>] [--limit N]
+// 退出码：0 = 无违规；1 = 有违规（红）；2 = 环境或参数错误。
 import { execFileSync, execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { snapshotScenes } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT, snapshotScenes } from '../../tools/lib/core/repository-layout.mjs'
 import { pickArchivedJournal } from '../../tools/lib/company/converge-rules.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
+import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.mjs'
 import { COMPANY_BUNDLE_DIRNAME, resolveCompanyRoots } from '../../tools/lib/company/workspace-roots.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { parseAuditCliArgs } from '../lib/deliverables-audit.mjs'
 
-const args = process.argv.slice(2)
-const argOf = name => {
-  const index = args.indexOf(name)
-  return index === -1 ? undefined : args[index + 1]
+const CLI = parseAuditCliArgs(process.argv.slice(2), {
+  valueFlags: ['--cwd', '--workspace', '--limit', '--since'],
+})
+if (CLI.help) {
+  console.log('用法：source run/env.sh && node checks/audit/journal-audit.mjs [--cwd <dir> | --workspace <dir>] [--limit N] [--since ISO]')
+  process.exit(0)
+}
+if (!CLI.ok) {
+  console.error(`journal-audit: 未知或缺少参数值的参数：${CLI.unknown.join(' ')}（--help 看用法）`)
+  process.exit(2)
 }
 // 日用 home 拒绝走家族守卫（2026-10-07 体检轮接线：原手搓等值检查只挡精确命中，漏双向重叠与符号链接别名）
 const HOME = (() => { try { return requireDevHome('journal-audit') } catch (error) { console.error(error.message); process.exit(2) } })()
@@ -47,13 +55,14 @@ if (!existsSync(SESSIONS)) {
   console.error(`journal-audit: 没有会话库 ${SESSIONS}`)
   process.exit(2)
 }
-const TARGET = argOf('--cwd') === undefined ? undefined : resolve(argOf('--cwd'))
+const RAW_TARGET = CLI.values.get('--cwd') ?? CLI.values.get('--workspace')
+const TARGET = RAW_TARGET === undefined ? undefined : resolve(ROOT, RAW_TARGET)
 /** BUG-353：v3 盘把 kb/ 放进了 `.dsh-company/`；在场判据必须跟着双根走。 */
 const companyRootOf = workspace => resolveCompanyRoots(workspace, existsSync(join(workspace, COMPANY_BUNDLE_DIRNAME))).companyRoot
-const LIMIT = Number(argOf('--limit') ?? '400')
+const LIMIT = Number(CLI.values.get('--limit') ?? '400')
 // 「收工留痕」硬闸门语气 2026-09-25 才进 skill；早于此的场次按**历史**单列（不判违规——
 // 拿今天的规矩去判规则生效前的行为是假阳性，会淹掉真信号）。
-const SINCE = Date.parse(argOf('--since') ?? '2026-09-24T00:00:00Z')
+const SINCE = Date.parse(CLI.values.get('--since') ?? '2026-09-24T00:00:00Z')
 
 /**
  * 已知历史缺口名册（2026-10-05 立；观察项档，不进退出码）。入册三条件：①缺席为真且角色侧
@@ -83,28 +92,32 @@ const read = file => zstdText(file, { maxBuffer: 512 * 1024 * 1024 })
 /** 只取表头（会话元数据在首行）——不为此解压整个日志。 */
 const readHeader = file => execSync(`zstd -d -c ${JSON.stringify(file)} 2>/dev/null | head -c 8000`, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
-/** 会话库 → [{file, workspace, createdAt, sessionId}]，只取真盘会话（排练场默认排除）。 */
+/** 会话库 → [{file, workspace, createdAt, sessionId}]；指定 --cwd/--workspace 时直取目标 bucket（BUG-422）。 */
 function candidates() {
   const found = []
-  for (const bucket of readdirSync(SESSIONS)) {
+  const buckets = TARGET !== undefined
+    ? [sessionStoreKey(TARGET)]
+    : readdirSync(SESSIONS).filter(bucket => bucket.includes('company-workspace'))
+  for (const bucket of buckets) {
     const dir = join(SESSIONS, bucket)
-    if (!statSync(dir).isDirectory()) continue
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) continue
     for (const id of readdirSync(dir).slice(0, LIMIT)) {
-      // 会话日志有两代（v3 / v4）——只认 v4 会把 09-25 之前的场次全漏掉（首版就漏了 26/30）。
       const sessionDir = join(dir, id)
       if (!statSync(sessionDir).isDirectory()) continue
-      // 世代选择唯一口径 = session-log-generation（版本化数值取最高——只认单一世代或按字典序都会漏场/读旧世代）。
-      const name = pickSessionLog(sessionDir)?.name
-      if (name === undefined) continue
-      const file = join(sessionDir, name)
+      const picked = pickSessionLog(sessionDir)
+      if (picked === undefined) continue
+      const file = join(sessionDir, picked.name)
+      const headText = picked.zstd ? readHeader(file) : readFileSync(file, 'utf8').slice(0, 8000)
       let header
       try {
-        header = JSON.parse(readHeader(file).split('\n', 1)[0])
+        header = JSON.parse(headText.split('\n', 1)[0])
       } catch { continue }
       const workspace = String(header.cwd ?? '')
-      if (!workspace.endsWith('company-workspace')) continue
-      if (TARGET !== undefined && resolve(workspace) !== TARGET) continue
-      found.push({ file, workspace: resolve(workspace), createdAt: Number(header.createdAt ?? 0), sessionId: String(header.id ?? id) })
+      if (workspace === '') continue
+      const resolvedWorkspace = resolve(workspace)
+      if (TARGET === undefined && !resolvedWorkspace.endsWith('company-workspace')) continue
+      if (TARGET !== undefined && resolvedWorkspace !== TARGET) continue
+      found.push({ file, workspace: resolvedWorkspace, createdAt: Number(header.createdAt ?? 0), sessionId: String(header.id ?? id), zstd: picked.zstd })
     }
   }
   return found
@@ -125,7 +138,8 @@ function motionOf(entry) {
   let selfRole
   let isRootSession = false
   const mySlugs = new Set()
-  for (const line of read(entry.file).split('\n')) {
+  const body = entry.zstd ? read(entry.file) : readFileSync(entry.file, 'utf8')
+  for (const line of body.split('\n')) {
     if (line === '') continue
     let record
     try { record = JSON.parse(line) } catch { continue }
