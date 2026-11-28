@@ -4,6 +4,9 @@
 
 ## 修复流水（倒序）
 
+- **BUG-417 / BUG-418**（2026-11-28，UX/UI 二期批顺位 3 / P1×2）：① 收紧 `companyRoleUserTextRule`/`companyReqUserTextRule` 边界（句末 `@ceo.` 合法、拒 `@ceo.md`/`https://medium.com/@ceo`/`REQ-001.md`），`TurnTail` 改读 `surfaceOp`、跳过 `isError === true`、按 `callId` 计数并限公司角色会话渲染；② `LedgerTab` 补零动议/搜索无结果空态+清搜与 `sessionId` 复位、`headerMismatch` 对齐，`DeliverablesTab` 非 REQ `applyFocus` 清搜+高亮滚入+可消，`DagPanel`/`DelegationFlowPanel` 补全键盘无障碍与 `sessionId` 隔离、结构化提示及 `<clipPath>` 零右溢——
+  [417](BUG-417-user-text-sentence-period-hijack-and-turn-tail-accounting.md)、[418](BUG-418-archive-search-empty-focus-and-dag-a11y-overflow.md)。证据提交 `40bf09cd`。
+
 - **BUG-415 / BUG-416**（2026-11-28，UX/UI 二期批顺位 2 / P1×2）：① `session-chrome` 与 `CompanyHqPage` 全链路排除 `archivedSessionIds`、`roleStatusMap` 纳入运行中子代理、`HqCultivationWorkshop` 切会话同步复位受控角色并守护缺失 `cwd`/无角色只读横幅/`localStorage` 异常，`pickSessionTurn` 与 `secretLikeFindings` 补 `'en'` 双语分流；② `company-role://` 增加 `?session=` 作用域、匹配「全员/`all`」并倒取最新 8 条、`RoleProfileTab` 补 `loading` 态、`MotionDossierTab` 归一单段 `dir` 并对归档禁用活跃检核与补空回执说明——
   [415](BUG-415-archived-session-kickout-workshop-lifecycle-and-en-cjk-excerpt.md)、[416](BUG-416-resource-tabs-role-ledger-mismatch-and-archived-motion-check.md)。证据提交 `1a73a218`。
 

@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-417：英语句末 `@role.` 遭上游劫持为坏文件芯片；`TurnTail` 错读 `event.surface`、计入失败工具、压扁并行计数且非公司会话误弹
 
-> 严重级别：P1（对话流核心高光功能失真与交互报错：用户英文输入句末 `@ceo.` 变成坏文件芯片点击弹报错弹窗；工具失败/报错仍弹正向里程碑卡、并行委派计数被压成 `1`，且普通非公司会话调 `present` 误弹梦之队里程碑卡）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（对话流核心高光功能失真与交互报错：用户英文输入句末 `@ceo.` 变成坏文件芯片点击弹报错弹窗；工具失败/报错仍弹正向里程碑卡、并行委派计数被压成 `1`，且普通非公司会话调 `present` 误弹梦之队里程碑卡）｜发现：2026-11-28｜状态：已修（`40bf09cd`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -23,8 +23,8 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = client**：
-  - [company-user-text.tsx](../../packages/company-pack/src/client/ux/company-user-text.tsx#L33-L94)
-  - [company-turn-tail.tsx](../../packages/company-pack/src/client/ux/company-turn-tail.tsx#L50-L109,L164-L206)
+  - [company-user-text.tsx](../../../packages/company-pack/src/client/ux/company-user-text.tsx#L33-L94)
+  - [company-turn-tail.tsx](../../../packages/company-pack/src/client/ux/company-turn-tail.tsx#L50-L109,L164-L206)
 
 ## 复现
 
@@ -36,8 +36,8 @@ pnpm test tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn
 
 ## 根因与证据
 
-1. [company-user-text.tsx](../../packages/company-pack/src/client/ux/company-user-text.tsx#L33-L44)：`WORD_CHAR_RE` 无条件包含 `.`，未区分「句末标点 `.`（后接空白/换行/行尾/右括号）」与「文件后缀 `.md`（`.` 后紧跟 `[A-Za-z0-9]`）」；`LEFT_WORD_RE` 遗漏 `/` 与 `:`；`companyReqUserTextRule`（L82-83）遗漏 `.` 邻接字母数字检查。
-2. [company-turn-tail.tsx](../../packages/company-pack/src/client/ux/company-turn-tail.tsx#L68-L108)：误写 `event.surface`、缺 `isError` 守卫、`completedTools` 用工具名数组去重、组件侧缺 `agentPreset` 公司角色守卫。
+1. [company-user-text.tsx](../../../packages/company-pack/src/client/ux/company-user-text.tsx#L33-L44)：`WORD_CHAR_RE` 无条件包含 `.`，未区分「句末标点 `.`（后接空白/换行/行尾/右括号）」与「文件后缀 `.md`（`.` 后紧跟 `[A-Za-z0-9]`）」；`LEFT_WORD_RE` 遗漏 `/` 与 `:`；`companyReqUserTextRule`（L82-83）遗漏 `.` 邻接字母数字检查。
+2. [company-turn-tail.tsx](../../../packages/company-pack/src/client/ux/company-turn-tail.tsx#L68-L108)：误写 `event.surface`、缺 `isError` 守卫、`completedTools` 用工具名数组去重、组件侧缺 `agentPreset` 公司角色守卫。
 
 ## 失败类与同类排查
 
@@ -49,3 +49,10 @@ pnpm test tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn
 - `companyRoleUserTextRule` 正确匹配句末 `@ceo.`/`@vp-eng.`（`.` 后非字母数字），同时仍拒绝 `@ceo.md`、`a@ceo.com`、`https://medium.com/@ceo`、`org/@cfo`；`companyReqUserTextRule` 不再截断 `REQ-001.md` / `foo.REQ-001`；
 - `companyTurnSummaryDefinition` 对齐上游 `surfaceOp`、跳过 `isError === true` 失败结果、按 `callId` 计数真实完成动作数（并修复英文单复数），且 `CompanyTurnTailCard` 仅在公司角色会话（或存在专属公司工具）渲染；
 - 对应 spec 补齐上述全部正反例先红后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-user-text.tsx` · `packages/company-pack/src/client/ux/company-turn-tail.tsx` · `packages/company-pack/src/client/locales.ts` · `tests/client/ux/company-user-text.spec.ts` · `tests/client/ux/company-turn-tail.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn-tail.spec.ts tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/delegation-flow-panel.spec.ts tests/client/tabs/company-panels.spec.ts` 失败（句末 `@ceo.` 失配、`https://medium.com/@ceo` 误拆、`REQ-001.md` 截断、`TurnTail` 读旧 `surface`/计入 `isError`/压扁并行 `callId`/非公司会话误弹）。
+- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn-tail.spec.ts tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/delegation-flow-panel.spec.ts tests/client/tabs/company-panels.spec.ts` 8 份 spec 共 73/73 通过，`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 40bf09cd
