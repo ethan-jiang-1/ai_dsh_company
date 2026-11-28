@@ -216,6 +216,7 @@ describe('客户端 CSS 与源码脆债反回归守卫（Wave S4）', () => {
 // 负例留证 2026-11-27：删掉 .wk-command-scope-hint 规则或恢复重复 .wk-guide-entry 声明 ⇒ BUG-398 用例红；还原后绿。BUG-398
 // 负例留证 2026-11-27：恢复 --dsw-alias-bg-layer-2 高亮/轨道背景或去掉 .wk-cultivation-body-input 的 box-sizing: border-box ⇒ Light 白底隐身且 390px 右溢 +18px（BUG-402）；替换浅色可见令牌与 border-box 后绿。BUG-402
 // 负例留证 2026-11-27：恢复 focus-visible outline: none 或把 :root[data-wk-role] body::before z-index 设回 2147483647 ⇒ 键盘焦点框丢失且角色顶带压过弹窗（BUG-403）；修复后绿。BUG-403
+// 负例留证 2026-11-28：删除 .wk-role-motions / .wk-role-motion-row / .wk-resource-draft-btn / .wk-hq-row > :not(.wk-hq-row-label) 规则 ⇒ 高管档案近期动议退回 11rem 定宽 flex 挤窄、草稿芯片失样式且 HQ 列表「进入会话」按钮遇长文案竖折成两行（BUG-411）；补齐样式规则后绿。BUG-411
 describe('客户端 CSS：窄栏不换行护栏与响应式折叠（BUG-386 / BUG-387）', () => {
   it('BUG-386：五处内嵌 slot 包装类与旁路按钮禁止单字竖折，.wk-row-button 使用 min-width: 0 而非 width: 100%', () => {
     const parsed = rules(STYLES)
@@ -343,5 +344,25 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
 
     const signoffAccent = parsed.find(r => r.full.includes('.wk-signoff-composer') && r.full.includes("data-state='running'"))
     expect(signoffAccent?.body).toContain('--dsw-alias-state-warn-primary')
+  })
+
+  it('BUG-411：高管档案近期动议采用纵向两行堆叠（.wk-role-motion-row）、草稿芯片带可读对齐样式且 HQ 行按钮禁竖折', () => {
+    const parsed = rules(STYLES)
+    const motionRow = parsed.find(r => r.selector === '.wk-role-motion-row')
+    expect(motionRow, '找不到 .wk-role-motion-row').toBeDefined()
+    expect(motionRow!.body).toContain('flex-direction: column')
+    const motionHead = parsed.find(r => r.selector === '.wk-role-motion-head')
+    expect(motionHead, '找不到 .wk-role-motion-head').toBeDefined()
+    expect(motionHead!.body).toContain('justify-content: space-between')
+    const draftBtn = parsed.find(r => r.selector === '.wk-resource-draft-btn')
+    expect(draftBtn, '找不到 .wk-resource-draft-btn').toBeDefined()
+    expect(draftBtn!.body).toContain('align-items: center')
+    const hqRowFixed = parsed.find(r => r.selector === '.wk-hq-row > :not(.wk-hq-row-label)')
+    expect(hqRowFixed, '找不到 .wk-hq-row > :not(.wk-hq-row-label)').toBeDefined()
+    expect(hqRowFixed!.body).toContain('flex: none')
+    expect(hqRowFixed!.body).toContain('white-space: nowrap')
+    const hqRowLabel = parsed.find(r => r.selector === '.wk-hq-row-label')
+    expect(hqRowLabel, '找不到 .wk-hq-row-label').toBeDefined()
+    expect(hqRowLabel!.body).toContain('flex: 1 1 0')
   })
 })

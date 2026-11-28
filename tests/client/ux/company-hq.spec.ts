@@ -9,6 +9,8 @@
 // 负例留证 2026-11-27：openCultivation 仅弹 toast 不入 composeIntentStore ⇒ HQ 培养表单不自动展开也无来源背景预填（BUG-398）；接通后绿。BUG-398
 // 负例留证 2026-11-27：CultivationCompose 缺少 intentScope 区分 HQ 与侧栏实例且 deliverables-archive 未归一 ⇒ 侧栏表单先消费并误吞 HQ 意图或归档路径拒收（BUG-399）；还原后绿。BUG-399
 // 负例留证 2026-11-27：CompanyHqPage 的 SegmentedControl 缺配对 id="company-hq-segments-<sec>-panel" role="tabpanel" ⇒ 4 个分段标签全产悬空 aria-controls（BUG-403）；接入 SegmentedTabPanels 后绿。BUG-403
+// 负例留证 2026-11-28：CompanyHqPage 渲染 DeliverablesTab / LedgerTab 时漏传 useProjection ⇒ companySessionPulse 递增后 readCatalog / readLedger 均停留在 1 次不重读（BUG-409）；透传 primarySession 投影后绿。BUG-409
+// 负例留证 2026-11-28：CompanyHqPage 会话列表直接消费 displayTitle 且仅对 blank=true 滤目录名 ⇒ 冷启动非空白未命名会话露出 company-workspace 目录名（BUG-410）；改按上游 title 口径过滤目录名/ID 兜底后绿。BUG-410
 import { act, createElement, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1231,6 +1233,166 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const uncontrolledCeoPill = host.querySelector('[data-hq-cultivation-role="ceo"]') as HTMLButtonElement
     await act(async () => { uncontrolledCeoPill.click() })
     expect(host.querySelector('[data-hq-cultivation-readonly]')).toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('BUG-409：HQ 台账与成品透传主会话 useProjection，companySessionPulse 递增时立即失效重读', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('ledger')
+    const startupStore = createStartupStore()
+    let pulse = { revision: 1, presentedCount: 1, pendingSignoffs: 0, activeDelegations: 0 }
+    const readCatalog = vi.fn(async () => ({
+      ok: true as const,
+      eof: true,
+      text: JSON.stringify({ schema: 1, generatedAt: '2026-11-28T00:00:00Z', entries: [] }),
+    }))
+    const readLedger = vi.fn(async () => ({
+      ok: true as const,
+      eof: true,
+      text: '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n',
+    }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const renderLedger = async () => {
+      const storeState = {
+        byId: {
+          's-main': { id: 's-main' as SessionId, origin: 'human', blank: false, cwd: '/tmp/ws', title: 'Main', updatedAt: 100 },
+        },
+        projectionsBySession: {
+          's-main': { values: { agentPreset: 'ceo', companySessionPulse: pulse } },
+        },
+      }
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(zh),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S,>(sel: (v: typeof storeState) => S) => sel(storeState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger,
+          readCatalog,
+          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        await Promise.resolve()
+      })
+    }
+
+    await renderLedger()
+    expect(readCatalog).toHaveBeenCalledTimes(1)
+    expect(readLedger).toHaveBeenCalledTimes(1)
+
+    pulse = { revision: 2, presentedCount: 2, pendingSignoffs: 0, activeDelegations: 0 }
+    await renderLedger()
+    expect(readCatalog).toHaveBeenCalledTimes(2)
+    expect(readLedger).toHaveBeenCalledTimes(2)
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('BUG-410：冷启动未水合标题的非空白历史会话在 HQ 总览显示「未命名会话」而非工作区目录名（zh/en）', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('overview')
+    const startupStore = createStartupStore()
+    const sessionsState = {
+      byId: {
+        'cold-hist-1': {
+          id: 'cold-hist-1' as SessionId,
+          origin: 'human',
+          blank: false,
+          cwd: '/tmp/company-workspace',
+          displayTitle: 'company-workspace',
+          updatedAt: 300,
+        },
+        'cold-hist-2': {
+          id: 'cold-hist-2' as SessionId,
+          origin: 'human',
+          blank: false,
+          cwd: '/tmp/company-workspace',
+          displayTitle: 'cold-hist-2',
+          projectionValues: { agentPreset: 'cfo' },
+          updatedAt: 200,
+        },
+        'named-hist-3': {
+          id: 'named-hist-3' as SessionId,
+          origin: 'human',
+          blank: false,
+          cwd: '/tmp/company-workspace',
+          title: '8.8 折大客户签约评审',
+          displayTitle: '8.8 折大客户签约评审',
+          updatedAt: 100,
+        },
+      },
+      projectionsBySession: {
+        'cold-hist-1': { values: {} },
+        'named-hist-3': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const renderOverview = async (dict: Record<CompanyKey, string>) => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(dict),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: <S,>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
+          followEvents: async function* () {},
+          readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
+          readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
+          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          openContext: vi.fn(async () => ({ ok: true as const })),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: vi.fn(async () => {}),
+          saveStartup: vi.fn(async () => ({ ok: true as const })),
+          resetStartup: vi.fn(async () => ({ ok: true as const })),
+          renderSlot: () => null,
+          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })
+    }
+
+    await renderOverview(zh)
+    const zhLabels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
+    expect(zhLabels).not.toContain('company-workspace')
+    expect(zhLabels).not.toContain('cold-hist-2')
+    expect(zhLabels).toContain('未命名会话')
+    expect(zhLabels).toContain('CFO 未命名会话')
+    expect(zhLabels).toContain('8.8 折大客户签约评审')
+    expect(host.querySelector('.wk-hq-row .wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
+
+    await renderOverview(en)
+    const enLabels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
+    expect(enLabels).not.toContain('company-workspace')
+    expect(enLabels).toContain('Untitled session')
+    expect(enLabels).toContain('CFO untitled session')
 
     act(() => { root.unmount() })
     host.remove()

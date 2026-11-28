@@ -107,15 +107,23 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
   const readOnlyInspection = props.readOnlyRole === true && actions === undefined
 
+  const roleDisplay = viewer === null ? null : (props.viewerLabel ?? viewer)
+  const boardHeading = roleDisplay === null
+    ? CULTIVATION_COPY.boardChooseRole
+    : readOnlyInspection
+      ? CULTIVATION_COPY.boardRoleLayer(roleDisplay)
+      : CULTIVATION_COPY.boardMyDouble(roleDisplay)
+  const boardSubheading = roleDisplay === null
+    ? CULTIVATION_COPY.boardNotRole
+    : readOnlyInspection
+      ? CULTIVATION_COPY.boardReadOnlyTarget(roleDisplay, props.workspaceLabel ?? null)
+      : CULTIVATION_COPY.boardTarget(roleDisplay, props.workspaceLabel ?? null)
+
   return (
     <>
-      <div className="wk-activity-block" aria-label={CULTIVATION_COPY.boardAria}>
-        <strong>{viewer === null ? CULTIVATION_COPY.boardChooseRole : CULTIVATION_COPY.boardMyDouble(props.viewerLabel ?? viewer)}</strong>
-        <div className="wk-meta">
-          {viewer === null
-            ? CULTIVATION_COPY.boardNotRole
-            : CULTIVATION_COPY.boardTarget(props.viewerLabel ?? viewer, props.workspaceLabel ?? null)}
-        </div>
+      <div className="wk-activity-block" aria-label={readOnlyInspection ? CULTIVATION_COPY.boardReadOnlyAria : CULTIVATION_COPY.boardAria}>
+        <strong>{boardHeading}</strong>
+        <div className="wk-meta">{boardSubheading}</div>
       </div>
 
       {!readOnlyInspection && (
@@ -144,9 +152,9 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
       <CultivationInbox board={board} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
 
-      <CultivationMine inbox={inbox} roleLabel={roleLabel} capList={capList} capControl={capControl} />
+      <CultivationMine inbox={inbox} roleLabel={roleLabel} capList={capList} capControl={capControl} readOnlyRole={readOnlyInspection} />
 
-      <CultivationAdopted board={board} records={board.records} roleLabel={roleLabel} />
+      <CultivationAdopted board={board} records={board.records} roleLabel={roleLabel} readOnlyRole={readOnlyInspection} />
 
       <CultivationJournal rows={props.journalRows} defaultCollapsed={props.defaultCollapseJournal} />
 

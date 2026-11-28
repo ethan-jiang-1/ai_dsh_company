@@ -1211,6 +1211,7 @@ const CSS = `
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   padding: 14px;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-md);
@@ -1231,12 +1232,17 @@ const CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
   padding: 6px 8px;
   border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-sm);
 }
+.wk-hq-row > :not(.wk-hq-row-label) {
+  flex: none;
+  white-space: nowrap;
+}
 .wk-hq-row-label {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   font-size: 12.5px;
   overflow: hidden;
@@ -1489,7 +1495,38 @@ const CSS = `
 .wk-resource-drafts {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+}
+.wk-resource-draft-btn {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+}
+.wk-role-motions {
+  gap: 6px;
+}
+.wk-role-motion-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 10px;
+  border-color: var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.wk-role-motion-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.wk-role-motion-slug {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .wk-resource-preview {
   padding: 10px 12px;

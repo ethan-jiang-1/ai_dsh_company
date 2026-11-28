@@ -42,22 +42,23 @@ function verificationTime(entry: CultivationVerification, now: number): string {
   return Number.isNaN(at) ? entry.at : cultivationTimeLabel(timeParts(at, now))
 }
 
-export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, capControl }: {
+export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, capControl, readOnlyRole = false }: {
   readonly inbox: CultivationBoardState['inbox']
   readonly roleLabel?: (role: string) => string
   /** 折叠：`LIST_CAPS.mine` 声明在 hook 里，渲染面必须真的用上（BUG-306 是它没接上）。 */
   readonly capList: (key: 'mine', list: readonly CultivationRecord[]) => readonly CultivationRecord[]
   /** 折叠控件：`hidden` = 实际被隐藏的条数（多列表共用一键时必须显式给，BUG-307）。 */
   readonly capControl: (key: 'mine', total: number, hidden?: number) => ReactNode
+  readonly readOnlyRole?: boolean | undefined
 }) {
   const processed = capList('mine', inbox.processedForViewer)
   const mine = capList('mine', inbox.mine)
   return (
     <>
       {(inbox.mine.length > 0 || inbox.processedForViewer.length > 0) && (
-        <div className="wk-activity-block" aria-label={CULTIVATION_COPY.mineAria}>
-          <strong>{CULTIVATION_COPY.mineTitle}</strong>
-          <div className="wk-meta">{CULTIVATION_COPY.mineSub}</div>
+        <div className="wk-activity-block" aria-label={readOnlyRole ? CULTIVATION_COPY.mineReadOnlyAria : CULTIVATION_COPY.mineAria}>
+          <strong>{readOnlyRole ? CULTIVATION_COPY.mineReadOnlyTitle : CULTIVATION_COPY.mineTitle}</strong>
+          <div className="wk-meta">{readOnlyRole ? CULTIVATION_COPY.mineReadOnlySub : CULTIVATION_COPY.mineSub}</div>
           <div role="list" aria-label={CULTIVATION_COPY.mineListAria} className="wk-list wk-cultivation-list">
             {processed.map(record => (
               <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.mineRejectedAria(record.id)}>
@@ -104,7 +105,12 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
   )
 }
 
-export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabel }: { readonly board: CultivationBoardState; readonly records: readonly CultivationRecord[] | null; readonly roleLabel?: (role: string) => string }) {
+export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabel, readOnlyRole = false }: {
+  readonly board: CultivationBoardState
+  readonly records: readonly CultivationRecord[] | null
+  readonly roleLabel?: (role: string) => string
+  readonly readOnlyRole?: boolean | undefined
+}) {
   const { inbox, actions, pendingIds, revokingSlug, capList, capControl, stampOf, now, run, outcomeOf, setRevokingSlug } = board
   const [verifyingId, setVerifyingId] = useState<string | null>(null)
   const [verificationOutcome, setVerificationOutcome] = useState<'pass' | 'fail'>('pass')
@@ -139,7 +145,7 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
         {records === null
           ? <div className="wk-meta">{CULTIVATION_COPY.adoptedLoading}</div>
           : inbox.adoptedForViewer.length === 0
-            ? <div className="wk-meta">{CULTIVATION_COPY.adoptedEmpty}</div>
+            ? <div className="wk-meta">{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
             : (
             <div role="list" aria-label={CULTIVATION_COPY.adoptedAria} className="wk-list wk-cultivation-list">
               {capList('adopted', inbox.adoptedForViewer).map(record => {

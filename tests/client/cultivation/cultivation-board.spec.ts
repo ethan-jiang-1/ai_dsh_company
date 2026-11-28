@@ -396,3 +396,149 @@ describe('CultivationBoard · 我提交的：控件与去重（BUG-307）', () =
     expect(markup).not.toContain('已拒绝 CEO · 首席执行官的纠正')
   })
 })
+
+// 负例留证 2026-11-28：CultivationInbox 拿全盘 records.length 当当前角色计数并写死「已处理的在下面」，且 readOnlyRole 仍渲染「我的分身 / 当前培养 / 需要我处理」⇒ `pnpm test tests/client/cultivation/cultivation-board.spec.ts` BUG-408 用例红；改按角色实际可见已处理数计数并切只读第三人称双语词表后绿。BUG-408
+describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致（BUG-408）', () => {
+  afterEach(() => { setCultivationLanguage('zh') })
+
+  const crossRoleRecords = [
+    record({ id: 'r-ceo-open', targetRole: 'ceo', proposerRole: 'ceo', status: 'open', expectation: 'CEO pending item', title: 'CEO open title' }),
+    record({ id: 'r-cfo-adopted', kind: 'suggestion', targetRole: 'cfo', proposerRole: 'ceo', status: 'adopted', methodSlug: 'ltv-floor', expectation: 'CFO margin rule', title: 'CFO adopted title' }),
+  ]
+
+  it('只读巡检 0 记录角色（VP-Eng）不误报「共 2 条、已处理的在下面」且不出现第一人称「我的分身」', () => {
+    const markup = render({
+      viewerRole: 'vp-eng',
+      viewerLabel: 'VP-Eng · 工程副总裁',
+      workspaceLabel: 'company-workspace',
+      readOnlyRole: true,
+      journalRows: [],
+      records: crossRoleRecords,
+    })
+    expect(markup).toContain('角色方法层：VP-Eng · 工程副总裁')
+    expect(markup).toContain('只读查看：VP-Eng · 工程副总裁')
+    expect(markup).toContain('待该角色处理')
+    expect(markup).toContain('该角色暂无待处理或已处理记录（工作区其它角色共有 2 条）')
+    expect(markup).toContain('该角色还没有已采纳的方法')
+    expect(markup).not.toContain('我的分身')
+    expect(markup).not.toContain('已处理的在下面')
+    expect(markup).not.toContain('<strong>需要我处理</strong>')
+  })
+
+  it('只读巡检仅有 1 条已采纳记录的角色（CFO）仅计该角色下方可见的 1 条，不混入 CEO 记录', () => {
+    const markup = render({
+      viewerRole: 'cfo',
+      viewerLabel: 'CFO · 首席财务官',
+      workspaceLabel: 'company-workspace',
+      readOnlyRole: true,
+      journalRows: [],
+      records: crossRoleRecords,
+    })
+    expect(markup).toContain('该角色暂无待处理记录（另有 1 条已处理记录见下方）')
+    expect(markup).toContain('ltv-floor')
+    expect(markup).not.toContain('共 2 条')
+  })
+
+  it('常规非只读态工作区仅有其他角色记录时，不虚假提示「已处理的在下面」', () => {
+    const markup = render({
+      viewerRole: 'vp-eng',
+      viewerLabel: 'VP-Eng · 工程副总裁',
+      workspaceLabel: 'company-workspace',
+      journalRows: [],
+      records: crossRoleRecords,
+    })
+    expect(markup).toContain('当前角色暂无培养记录（工作区其它角色共有 2 条）')
+    expect(markup).not.toContain('已处理的在下面')
+  })
+
+  it('只读态存在由该角色提交的记录时，Mine 标题切换为只读第三人称且 en 渲染零 CJK', () => {
+    const zhWithMine = render({
+      viewerRole: 'cfo',
+      viewerLabel: 'CFO',
+      readOnlyRole: true,
+      journalRows: [],
+      records: [
+        record({ id: 'r-cfo-mine', kind: 'suggestion', proposerRole: 'cfo', targetRole: 'ceo', status: 'open', expectation: 'Give CEO heads-up', title: 'CFO mine title' }),
+      ],
+    })
+    expect(zhWithMine).toContain('该角色提交与已处理')
+    expect(zhWithMine).not.toContain('我提交的 · 我已处理')
+
+    setCultivationLanguage('en')
+    const enZero = render({
+      viewerRole: 'vp-eng',
+      viewerLabel: 'VP-Eng',
+      workspaceLabel: 'company-workspace',
+      readOnlyRole: true,
+      journalRows: [],
+      records: crossRoleRecords,
+    })
+    expect(enZero).toContain('Role method layer: VP-Eng')
+    expect(enZero).toContain('Pending for this role')
+    expect(enZero).toContain('2 records belong to other roles')
+    expect(enZero).toContain('This role has no adopted method yet')
+    expect(enZero).not.toMatch(/[\u4e00-\u9fff]/)
+
+    const enOne = render({
+      viewerRole: 'cfo',
+      viewerLabel: 'CFO',
+      readOnlyRole: true,
+      journalRows: [],
+      records: [crossRoleRecords[1]!],
+    })
+    expect(enOne).toContain('1 handled record shown below')
+    expect(enOne).not.toMatch(/[\u4e00-\u9fff]/)
+
+    const enTwoHandled = render({
+      viewerRole: 'cfo',
+      viewerLabel: 'CFO',
+      readOnlyRole: true,
+      journalRows: [],
+      records: [
+        crossRoleRecords[1]!,
+        record({ id: 'r-cfo-rej', kind: 'suggestion', targetRole: 'cfo', proposerRole: 'ceo', status: 'rejected', reason: 'dup', expectation: 'No dup', title: 'Rejected title' }),
+      ],
+    })
+    expect(enTwoHandled).toContain('2 handled records shown below')
+    expect(enTwoHandled).toContain('Submitted · Processed (role)')
+    expect(enTwoHandled).not.toMatch(/[\u4e00-\u9fff]/)
+
+    const enReadOnlyOpen = render({
+      viewerRole: 'ceo',
+      viewerLabel: 'CEO',
+      readOnlyRole: true,
+      journalRows: [],
+      records: [crossRoleRecords[0]!],
+    })
+    expect(enReadOnlyOpen).toContain('Cultivation records awaiting this role')
+    expect(enReadOnlyOpen).not.toMatch(/[\u4e00-\u9fff]/)
+
+    const enReadOnlyOneOther = render({
+      viewerRole: 'vp-eng',
+      viewerLabel: 'VP-Eng',
+      readOnlyRole: true,
+      journalRows: [],
+      records: [crossRoleRecords[0]!],
+    })
+    expect(enReadOnlyOneOther).toContain('1 record belongs to other roles')
+    expect(enReadOnlyOneOther).not.toMatch(/[\u4e00-\u9fff]/)
+
+    const enSingleOther = render({
+      viewerRole: 'vp-eng',
+      viewerLabel: 'VP-Eng',
+      journalRows: [],
+      records: [crossRoleRecords[0]!],
+    })
+    expect(enSingleOther).toContain('1 record belongs to other roles')
+    expect(enSingleOther).not.toMatch(/[\u4e00-\u9fff]/)
+
+    const enTwoOther = render({
+      viewerRole: 'vp-eng',
+      viewerLabel: 'VP-Eng',
+      journalRows: [],
+      records: crossRoleRecords,
+    })
+    expect(enTwoOther).toContain('2 records belong to other roles')
+    expect(enTwoOther).not.toMatch(/[\u4e00-\u9fff]/)
+  })
+})

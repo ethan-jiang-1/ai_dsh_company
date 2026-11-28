@@ -54,9 +54,30 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
     setReasonProblem,
     openContext,
   } = board
+  const handledCount = new Set([
+    ...inbox.mine,
+    ...inbox.processedForViewer,
+    ...inbox.adoptedForViewer,
+  ].map(item => item.id)).size
+  const inboxHeading = readOnlyRole ? CULTIVATION_COPY.inboxReadOnlyTitle : CULTIVATION_COPY.inboxTitle
+  const inboxListAria = readOnlyRole ? CULTIVATION_COPY.inboxReadOnlyListAria : CULTIVATION_COPY.inboxListAria
+  const emptyInboxText = records === null
+    ? ''
+    : records.length === 0
+      // 记录目录真的空：点名工作区（BUG-291）。
+      ? CULTIVATION_COPY.inboxEmpty(workspaceLabel)
+      : handledCount === 0
+        // 工作区有记录、但全属其他角色：绝不虚报为当前角色总数或给出悬空「在下面」指引（BUG-408）。
+        ? (readOnlyRole
+          ? CULTIVATION_COPY.inboxReadOnlyNone(records.length)
+          : CULTIVATION_COPY.inboxNoPendingOtherRoles(records.length))
+        // 有本角色记录、且均已处理：只计本角色下方可见的已处理条数，不否认工作区有记录（BUG-294 / BUG-408）。
+        : (readOnlyRole
+          ? CULTIVATION_COPY.inboxReadOnlyNoPending(handledCount)
+          : CULTIVATION_COPY.inboxNoPending(handledCount))
   return (
-      <div className="wk-activity-block" aria-label={CULTIVATION_COPY.inboxTitle}>
-        <strong>{CULTIVATION_COPY.inboxTitle}</strong>
+      <div className="wk-activity-block" aria-label={inboxHeading}>
+        <strong>{inboxHeading}</strong>
         {(brokenRecords ?? []).length > 0 && (
           <div className="wk-meta">
             {CULTIVATION_COPY.inboxBroken(brokenRecords!.length, joinList(brokenRecords ?? [], cultivationListSeparator()))}
@@ -72,14 +93,10 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
             ? CULTIVATION_COPY.inboxLoading
             : CULTIVATION_COPY.inboxUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason))}</div>
           : inbox.needsDecision.length === 0
-            ? <div className="wk-meta">{records.length === 0
-              // 记录目录真的空：点名工作区（BUG-291）。
-              ? CULTIVATION_COPY.inboxEmpty(workspaceLabel)
-              // 有记录、但都已处理：不否认工作区里有记录（BUG-294）。
-              : CULTIVATION_COPY.inboxNoPending(records.length)}</div>
+            ? <div className="wk-meta">{emptyInboxText}</div>
             : (
               <>
-              <div role="list" aria-label={CULTIVATION_COPY.inboxListAria} className="wk-list wk-cultivation-list">
+              <div role="list" aria-label={inboxListAria} className="wk-list wk-cultivation-list">
                 {capList('inbox', inbox.needsDecision).map(record => {
                   const outcome = outcomeOf(record.id)
                   return (

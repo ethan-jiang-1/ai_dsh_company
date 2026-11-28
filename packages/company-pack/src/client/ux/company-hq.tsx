@@ -52,7 +52,7 @@ import { DeliverablesTab, type DeliverablesTabProps } from '../tabs/Deliverables
 import { SegmentedTabPanels } from '../tabs/company-hub-tabs.tsx'
 import { LedgerTab, type LedgerTabProps } from '../tabs/LedgerTab.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../tabs/AttentionTab.tsx'
-import { ROLE_MARK, readPresetFromSnapshot, sessionTitleOf } from '../ui/RoleBadge.tsx'
+import { ROLE_MARK, readPresetFromSnapshot } from '../ui/RoleBadge.tsx'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
@@ -203,6 +203,7 @@ function sessionSummaryList(state: {
     readonly cwd?: string
     readonly title?: string
     readonly displayTitle?: string
+    readonly projectionValues?: Readonly<Record<string, unknown>>
     readonly retainedBy?: { readonly mainView?: number }
   } | undefined>>
 }) {
@@ -528,7 +529,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
     for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
     for (const item of sessionList) {
-      const preset = projectionsBySession[item.id]?.values.agentPreset
+      const preset = projectionsBySession[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
       if (typeof preset === 'string' && status.has(preset as RoleId)) {
         const current = status.get(preset as RoleId)!
         if (item.running) status.set(preset as RoleId, 'running')
@@ -546,6 +547,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }
   const [historyItems, setHistoryItems] = useState<readonly AttentionItem[]>([])
   const primaryId = primarySession?.id
+  // BUG-409：把已订阅的主会话投影透传给 HQ 内嵌的 DeliverablesTab / LedgerTab，确保 companySessionPulse 失效刷新生效。
+  const primaryProjectionValues = (primaryId === undefined
+    ? undefined
+    : (projectionsBySession?.[primaryId]?.values ?? primarySession?.projectionValues)) as Readonly<Record<string, unknown>> | undefined
+  const usePrimaryProjection = useCallback(
+    (key: string): unknown => primaryProjectionValues?.[key],
+    [primaryProjectionValues],
+  )
   const historyScan = useMemo(() => {
     if (primaryId === undefined) return { idsKey: '', pulseKey: '', total: 0, capped: 0 }
     const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20)
@@ -714,16 +723,27 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       ) : (
                         <div className="wk-hq-list">
                           {sessionList.map(item => {
-                            const presetRaw = projectionsBySession[item.id]?.values.agentPreset
+                            const presetRaw = projectionsBySession[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
                             const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
-                            const rawTitle = sessionTitleOf(item)
+                            // BUG-410：对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId），
+                            // 冷启动未水合的非空白会话显示「未命名会话」，绝不把工作区目录名当会话名。
                             const wsLabel = workspaceLabelOf(item.cwd)
-                            const isPlaceholderBlank = item.blank === true && (rawTitle === undefined || (wsLabel !== null && rawTitle === wsLabel))
-                            const displayLabel = isPlaceholderBlank
-                              ? (rolePreset !== null
-                                ? t('hq.sessionUntitledRole', { role: roleText(rolePreset, 'short', t, rolePreset) })
-                                : t('hq.sessionUntitled'))
-                              : (rawTitle ?? item.id)
+                            const isPlaceholderTitle = (candidate: string | undefined): boolean =>
+                              candidate === undefined
+                              || candidate === ''
+                              || candidate === String(item.id)
+                              || (wsLabel !== null && candidate === wsLabel)
+                            const storedTitle = typeof item.title === 'string' ? item.title.trim() : undefined
+                            const displayFallback = typeof item.displayTitle === 'string' ? item.displayTitle.trim() : undefined
+                            const durableTitle = !isPlaceholderTitle(storedTitle)
+                              ? storedTitle
+                              : (!isPlaceholderTitle(displayFallback) ? displayFallback : undefined)
+                            const roleShort = rolePreset === null ? null : roleText(rolePreset, 'short', t, rolePreset)
+                            const displayLabel = durableTitle !== undefined
+                              ? durableTitle
+                              : item.blank === true
+                                ? (roleShort !== null ? t('hq.sessionUntitledRole', { role: roleShort }) : t('hq.sessionUntitled'))
+                                : (roleShort !== null ? t('hq.sessionUnnamedRole', { role: roleShort }) : t('hq.sessionUnnamed'))
                             return (
                               <div key={item.id} className="wk-hq-row">
                                 {rolePreset !== null ? (
@@ -781,6 +801,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         {...({
                           sessionId: primarySession.id,
                           useSessions,
+                          useProjection: usePrimaryProjection,
                           useTabInfo: hqTabInfo,
                           readCatalog,
                           openFinal,
@@ -796,6 +817,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                         {...({
                           sessionId: primarySession.id,
                           useSessions,
+                          useProjection: usePrimaryProjection,
                           useTabInfo: hqTabInfo,
                           readLedger,
                           openMotion,

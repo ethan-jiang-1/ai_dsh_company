@@ -280,11 +280,16 @@ export function MotionDossierTab({
               <Button
                 key={draft.path}
                 size="sm"
-                variant="ghost"
+                variant="outline"
+                className="wk-resource-draft-btn"
                 data-motion-draft={draft.name}
                 onClick={() => { openFinal(data.sessionId, draft.path) }}
               >
-                {draft.name}
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4 2.5h5.5L12.5 5.5v8H4v-11Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+                  <path d="M9.5 2.5v3h3" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+                </svg>
+                <span>{draft.name}</span>
               </Button>
             ))}
           </div>
@@ -395,16 +400,18 @@ export function RoleProfileTab({
         {recentMotions.length === 0 ? (
           <div className="wk-meta wk-empty">{t('resource.role.recentEmpty')}</div>
         ) : (
-          <div className="wk-list">
+          <div className="wk-list wk-role-motions">
             {recentMotions.map(item => (
               <button
                 key={item.slug}
                 type="button"
-                className="wk-row wk-row-button"
+                className="wk-row-button wk-role-motion-row"
                 onClick={() => { openMotion(sessionId, item.slug) }}
               >
-                <span className="wk-row-name">{item.slug}</span>
-                <span className="wk-meta">{item.date}</span>
+                <span className="wk-role-motion-head">
+                  <span className="wk-role-motion-slug">{item.slug}</span>
+                  <span className="wk-meta">{item.date}</span>
+                </span>
                 <span className="wk-row-task">{item.summary}</span>
               </button>
             ))}

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 /** Wave W2 自定义协议资源（company-motion:// 与 company-role://）及按需右栏页签单测。 */
+// 负例留证 2026-11-28：MotionDossierTab 草稿按钮使用无框 ghost 且无文档图标、RoleProfileTab 近期动议复用定宽横向 flex .wk-row-name ⇒ `pnpm test tests/client/ux/company-resources.spec.ts` BUG-411 用例红；改用 outline + 文档图标及 .wk-role-motions 堆叠行后绿。BUG-411
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
@@ -632,5 +633,73 @@ describe('Wave W2 company resource URIs & views', () => {
       `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-empty-dir-with-path/drafts`,
       `${RUN_BUNDLE_PATHS.deliverables}/empty-dir-no-path/drafts`,
     ])
+  })
+
+  it('BUG-411：动议卷宗草稿按钮具可点外框与文档图标，高管档案近期动议使用纵向两行堆叠布局', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m1', contentId: companyMotionAddress('s-1' as SessionId, 'demo') } }),
+        useResource: () => ({
+          status: 'live' as const,
+          value: {
+            sessionId: 's-1' as SessionId,
+            slug: 'demo',
+            kickoff: '2026-11-28',
+            type: 'decision',
+            result: 'accepted',
+            summary: 'ok',
+            finalPath: null,
+            finalPreview: null,
+            drafts: [{ name: 'cfo-audit.md', path: 'drafts/cfo-audit.md' }],
+            presented: true,
+            ledgered: true,
+            participants: 'CEO, CFO',
+            wallClock: '5m',
+          },
+          failure: undefined,
+        }),
+        openFinal: vi.fn(),
+        openCultivation: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof MotionDossierTab>))
+    })
+    const draftBtn = host.querySelector('[data-motion-draft="cfo-audit.md"]') as HTMLButtonElement | null
+    expect(draftBtn).not.toBeNull()
+    expect(draftBtn?.className).toContain('wk-resource-draft-btn')
+    expect(draftBtn?.querySelector('svg')).not.toBeNull()
+
+    await act(async () => {
+      root.render(createElement(RoleProfileTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-r1', contentId: companyRoleAddress('vp-eng') } }),
+        useResource: () => ({
+          status: 'live' as const,
+          value: {
+            roleId: 'vp-eng' as const,
+            recentMotions: [
+              { slug: 'enterprise-discount-m1', date: '2026-11-28', summary: '采用 8.8 折方案' },
+            ],
+          },
+          failure: undefined,
+        }),
+        startRoleSession: vi.fn(),
+        openCultivation: vi.fn(),
+        openMotion: vi.fn(),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof RoleProfileTab>))
+    })
+    const motionList = host.querySelector('.wk-role-motions')
+    expect(motionList).not.toBeNull()
+    const motionRow = motionList?.querySelector('.wk-role-motion-row')
+    expect(motionRow).not.toBeNull()
+    expect(motionRow?.querySelector('.wk-role-motion-head')).not.toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })
