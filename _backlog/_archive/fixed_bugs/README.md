@@ -4,6 +4,9 @@
 
 ## 修复流水（倒序）
 
+- **BUG-415 / BUG-416**（2026-11-28，UX/UI 二期批顺位 2 / P1×2）：① `session-chrome` 与 `CompanyHqPage` 全链路排除 `archivedSessionIds`、`roleStatusMap` 纳入运行中子代理、`HqCultivationWorkshop` 切会话同步复位受控角色并守护缺失 `cwd`/无角色只读横幅/`localStorage` 异常，`pickSessionTurn` 与 `secretLikeFindings` 补 `'en'` 双语分流；② `company-role://` 增加 `?session=` 作用域、匹配「全员/`all`」并倒取最新 8 条、`RoleProfileTab` 补 `loading` 态、`MotionDossierTab` 归一单段 `dir` 并对归档禁用活跃检核与补空回执说明——
+  [415](BUG-415-archived-session-kickout-workshop-lifecycle-and-en-cjk-excerpt.md)、[416](BUG-416-resource-tabs-role-ledger-mismatch-and-archived-motion-check.md)。证据提交 `1a73a218`。
+
 - **BUG-412 / BUG-413 / BUG-414**（2026-11-28，UX/UI 二期批顺位 1 / P1×3）：① `.wk-session-pulse` 固定深底改 `--dsw-static-neutral-00` 静态高对比浅色并允许窄宽两行折行、`DeliverablesTab` 预览切四向视口钳制的 `inline` `<HoverCard>`；② 清理覆盖 `<Modal>` 的 `.wk-cultivation-confirm` 全宽样式、新增无省略号 `revokeModalTitle` 并在弹窗内显 `role="alert"`；③ `.wk-hub-bar` / `.wk-hq-header-actions` 补窄屏滚动与紧凑标签、`<768px` `openSubagentAside` 禁分屏、`.wk-hq-cultivation-chat` `sticky` 保首屏、`Tag`/日志/赞踩/`出处：` 补折行与列表类——
   [412](BUG-412-hovercard-light-contrast-unreadable-and-rightbar-clipping.md)、[413](BUG-413-cultivation-revoke-modal-fullwidth-and-masked-error.md)、[414](BUG-414-narrow-en-overflow-tag-wrap-and-hq-cultivation-blank-pane.md)。证据提交 `690360ad`。
 

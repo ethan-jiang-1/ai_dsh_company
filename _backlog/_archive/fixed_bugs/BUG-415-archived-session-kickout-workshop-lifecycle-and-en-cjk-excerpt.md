@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-415：已归档会话未过滤致点击清空主视图踢出 HQ、培养工坊受控角色/无 `cwd` 断链，且英文培养背景摘录硬编码中文 `用户：`/`分身：`
 
-> 严重级别：P1（主视图误清空、状态失真、主按钮无响应与英文 UI 实盘中文泄漏：点击已归档会话触发上游 `clearArchivedCurrent` 踢出 HQ 并清空主视图；HQ 培养工坊切会话角色卡死、`cwd` 缺席时按钮点无反应；英文态展开创作表单肉眼露出中文 `用户：` 与 `分身：`）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（主视图误清空、状态失真、主按钮无响应与英文 UI 实盘中文泄漏：点击已归档会话触发上游 `clearArchivedCurrent` 踢出 HQ 并清空主视图；HQ 培养工坊切会话角色卡死、`cwd` 缺席时按钮点无反应；英文态展开创作表单肉眼露出中文 `用户：` 与 `分身：`）｜发现：2026-11-28｜状态：已修（`1a73a218`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -23,10 +23,10 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = client + lib**：
-  - [company-hq.tsx](../../packages/company-pack/src/client/ux/company-hq.tsx#L196-L216,L284-L358,L436-L468,L527-L540,L729-L764)
-  - [session-chrome.tsx](../../packages/company-pack/src/client/ux/session-chrome.tsx#L44-L157)
-  - [cultivation-context.ts](../../packages/company-pack/src/lib/cultivation/cultivation-context.ts#L349-L371,L432-L475)
-  - [cultivation-context-data.ts](../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts)
+  - [company-hq.tsx](../../../packages/company-pack/src/client/ux/company-hq.tsx#L196-L216,L284-L358,L436-L468,L527-L540,L729-L764)
+  - [session-chrome.tsx](../../../packages/company-pack/src/client/ux/session-chrome.tsx#L44-L157)
+  - [cultivation-context.ts](../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts#L349-L371,L432-L475)
+  - [cultivation-context-data.ts](../../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts)
 
 ## 复现
 
@@ -40,7 +40,7 @@ pnpm test tests/client/ux/company-hq.spec.ts tests/client/ux/session-chrome.spec
 
 1. `sessionSummaryList`（`company-hq.tsx:196-216`）与 `session-chrome.tsx` 均未对照工作区 `archivedSessionIds` 过滤，导致已归档会话混入菜单、悬停、HQ 列表与 `primarySession` 候选；`roleStatusMap`（`:528-540`）复用了过滤掉 `origin === 'subagent'` 的 `sessionList`，漏统计运行中子代理。
 2. `HqCultivationWorkshop`（`company-hq.tsx:304-307`）在 `mainSessionId` 变更时仅调用 `setLocalRole(null)` 未通知受控 `onSelectRole?.(null)`；第 437 行仅判 `mainSessionId === undefined` 未判 `cwd === undefined`；第 301/338/348/356 行裸调 `localStorage`；只读横幅在 `viewerRole === null` 时把 `—` 拼入「活动会话为 {active}」。
-3. [cultivation-context.ts](../../packages/company-pack/src/lib/cultivation/cultivation-context.ts#L469-L472) `pickSessionTurn` 硬编码 `` `用户：...` `` 与 `` `分身：...` ``，且 [L349-L357](../../packages/company-pack/src/lib/cultivation/cultivation-context.ts#L349-L357) `SECRET_PATTERNS` 仅含中文 `label`，未接受 `lang: ContextLang` 参数按当前语言输出。
+3. [cultivation-context.ts](../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts#L469-L472) `pickSessionTurn` 硬编码 `` `用户：...` `` 与 `` `分身：...` ``，且 [L349-L357](../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts#L349-L357) `SECRET_PATTERNS` 仅含中文 `label`，未接受 `lang: ContextLang` 参数按当前语言输出。
 
 ## 失败类与同类排查
 
@@ -53,3 +53,10 @@ pnpm test tests/client/ux/company-hq.spec.ts tests/client/ux/session-chrome.spec
 - `HqCultivationWorkshop` 切 `mainSessionId` 同步复位受控 `onSelectRole(null)`、`cwd === undefined` 明确展示等待/缺失提示不挂死按钮、`viewerRole === null` 使用专属无角色只读提示（不出现 `活动会话为 —`）、全部 `localStorage` 操作加安全降级包装，并在跨角色只读时于右侧工坊明示当前工坊归属角色；
 - `pickSessionTurn` 与 `secretLikeFindings` 支持 `lang: ContextLang`（默认 `'zh'` 向后兼容，`'en'` 输出 `User:` / `Double:` 与英文密钥类别），客户端按当前语言传入；英文实拍 `10a-hq-cultivation-compose` 达 `cjkCount === 0`；
 - 对应 spec 全部先红后绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/session-chrome.tsx` · `packages/company-pack/src/client/ux/company-hq.tsx` · `packages/company-pack/src/lib/cultivation/cultivation-context.ts` · `packages/company-pack/src/client/cultivation/cultivation-context-data.ts` · `packages/company-pack/src/client/cultivation/CultivationCompose.tsx` · `packages/company-pack/src/client/locales.ts` · `tests/client/ux/company-hq.spec.ts` · `tests/client/ux/session-chrome.spec.ts` · `tests/client/cultivation/cultivation-context.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ux/company-hq.spec.ts tests/client/ux/session-chrome.spec.ts tests/client/cultivation/cultivation-context.spec.ts` 失败（已归档会话仍渲染且污染高管态与菜单、运行中子代理未置 `'running'`、切会话不复位受控角色、`cwd` 缺失仍挂死按钮、无角色只读露出 `活动会话为 —`、英文摘录含中文 `用户：`/`分身：`）。
+- 绿：`pnpm -s exec vitest run tests/client/ux/company-hq.spec.ts tests/client/ux/session-chrome.spec.ts tests/client/cultivation/cultivation-context.spec.ts` 64/64 通过（18 + 2 + 44），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 1a73a218

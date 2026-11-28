@@ -1,12 +1,12 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-11-28
 ---
 
 # BUG-416：高管档案漏全部「全员六人」动议、倒取最老 8 条且跨工作区串台；动议卷宗检核对归档与带前缀 `dir` 必误报失败
 
-> 严重级别：P1（核心资源协议数据失真与功能必败：实盘约 40% 全员动议在高管档案中凭空消失、列表永显最老 8 条且切换工作区复用旧缓存导致点开 404；动议卷宗对归档动议与带根前缀目录点检核必报假错）｜发现：2026-11-28｜状态：调查中
+> 严重级别：P1（核心资源协议数据失真与功能必败：实盘约 40% 全员动议在高管档案中凭空消失、列表永显最老 8 条且切换工作区复用旧缓存导致点开 404；动议卷宗对归档动议与带根前缀目录点检核必报假错）｜发现：2026-11-28｜状态：已修（`1a73a218`）｜留痕：待收口 Note 汇总
 
 ## 症状
 
@@ -23,8 +23,8 @@ opened: 2026-11-28
 ## 运行面
 
 - **面 = client**：
-  - [company-resources.tsx](../../packages/company-pack/src/client/ux/company-resources.tsx#L108-L118,L181-L192,L236-L266,L354,L400-L402,L518-L535,L601-L608,L636,L654-L711)
-  - 对照 Host 契约：[deliverable-path.ts](../../packages/company-pack/src/host/commands/deliverable-path.ts#L16,L33-L44)
+  - [company-resources.tsx](../../../packages/company-pack/src/client/ux/company-resources.tsx#L108-L118,L181-L192,L236-L266,L354,L400-L402,L518-L535,L601-L608,L636,L654-L711)
+  - 对照 Host 契约：[deliverable-path.ts](../../../packages/company-pack/src/host/commands/deliverable-path.ts#L16,L33-L44)
 
 ## 复现
 
@@ -36,8 +36,8 @@ pnpm test tests/client/ux/company-resources.spec.ts
 
 ## 根因与证据
 
-1. [company-resources.tsx](../../packages/company-pack/src/client/ux/company-resources.tsx#L676-L682)：`row.roles.replace(/[-_\s]/g, '').toLowerCase().includes(token)` 既未识别 `全员` / `all` 参与标记，又对正序数组直接 `.slice(0, 8)`（应取最新 8 条倒序）；`companyRoleAddress(roleId)` 未绑定 `sessionId`（或未随会话/工作区刷新）；第 400 行未判断 `snap.status === 'loading'`。
-2. [company-resources.tsx](../../packages/company-pack/src/client/ux/company-resources.tsx#L636)：将未剥根前缀的 `catEntry.dir` 赋给 `data.dir`，且未将 `archived: boolean` 透传至 `MotionDossierTab` 以禁用/提示归档动议不适用活跃目录检核；[L529-L530](../../packages/company-pack/src/client/ux/company-resources.tsx#L529-L530) 命令未命中时返回空串 `text: ''`。
+1. [company-resources.tsx](../../../packages/company-pack/src/client/ux/company-resources.tsx#L676-L682)：`row.roles.replace(/[-_\s]/g, '').toLowerCase().includes(token)` 既未识别 `全员` / `all` 参与标记，又对正序数组直接 `.slice(0, 8)`（应取最新 8 条倒序）；`companyRoleAddress(roleId)` 未绑定 `sessionId`（或未随会话/工作区刷新）；第 400 行未判断 `snap.status === 'loading'`。
+2. [company-resources.tsx](../../../packages/company-pack/src/client/ux/company-resources.tsx#L636)：将未剥根前缀的 `catEntry.dir` 赋给 `data.dir`，且未将 `archived: boolean` 透传至 `MotionDossierTab` 以禁用/提示归档动议不适用活跃目录检核；[L529-L530](../../../packages/company-pack/src/client/ux/company-resources.tsx#L529-L530) 命令未命中时返回空串 `text: ''`。
 
 ## 失败类与同类排查
 
@@ -49,3 +49,10 @@ pnpm test tests/client/ux/company-resources.spec.ts
 - `RoleProfileTab` 识别 `全员`（`全员六人`/`全员五人`/`all`）参与行、按最新倒序取最近 8 条、在 URI 中带入会话/工作区作用域（兼容旧无 sessionId 格式回落）并正确渲染 `loading` 态；
 - `MotionDossierTab` 将 `dir` 规范化为单段目录名供 `/req`/`/prd`/`/delivery` 检核、对归档动议禁用活跃目录检核并给出可读说明、对命令未命中/空回执展示本地化不可用说明；
 - 在 `tests/client/ux/company-resources.spec.ts` 补齐全部场景先红后绿回归。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-resources.tsx` · `packages/company-pack/src/client/ux/register-s3-ux.ts` · `packages/company-pack/src/client/ux/company-user-text.tsx` · `packages/company-pack/src/client/index.ts` · `packages/company-pack/src/client/locales.ts` · `tests/client/ux/company-resources.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ux/company-resources.spec.ts` 失败（`company-role://` 不带会话作用域且漏匹配「全员」并只取最老 8 条、`loading` 态误闪空态、`archived` 动议可点活跃目录检核、`dir` 未剥根前缀、空回执缺说明）。
+- 绿：`pnpm -s exec vitest run tests/client/ux/company-resources.spec.ts` 6/6 通过，`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 提交：commit 1a73a218
