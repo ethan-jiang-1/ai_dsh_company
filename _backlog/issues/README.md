@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-**活跃 0 张**（按 [backlog 入口](../README.md) 推敲与确认后再推进；不从归档里自行开工）。
+- [梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）](2026-11-28-ux-prototype-gap-closure.md)（`待落地`，Feature，2026-11-28，去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)）—— 对照完整 HTML 原型补齐 11 页实盘高感知视觉与交互差距（零改 `vendor/dsh/`）
 
 （2026-11-28 旗舰 UX/UI 重塑与 DSH 标杆示范卡「梦之队旗舰 UX/UI 重塑与 DSH 客户端高阶能力标杆示范（W0–W5）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-flagship-ux-ui-dsh-showcase.md)。）
 
