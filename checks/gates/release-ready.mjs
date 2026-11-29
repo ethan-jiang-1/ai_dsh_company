@@ -8,22 +8,19 @@
 //   禁用 `ui-plugin-manager` 但 `README.shipped.md` 仍称重启后用 Plugins 页验装 → release-ready 红；对齐 → 绿。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
-import { headingSections } from '../../tools/lib/core/repo-markdown.mjs'
+import { headingSections, loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
 
-const yaml = createRequire(new URL('../../vendor/dsh/package.json', import.meta.url))('js-yaml')
-const yamlSchema = yaml.DEFAULT_SCHEMA.extend([
-  new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: data => data }),
-])
-
-function isPluginManagerDisabled(root) {
+function readPluginManagerDisabled(root) {
   const patchPath = join(root, 'packages/company-pack/cordis.patch.yml')
-  if (!existsSync(patchPath)) return false
+  if (!existsSync(patchPath)) return { ok: true, disabled: false }
   try {
-    const rows = yaml.load(readFileSync(patchPath, 'utf8'), { schema: yamlSchema })
-    return Array.isArray(rows) && rows.some(row => row?.id === 'ui-plugin-manager' && row?.disabled === true)
-  } catch {
-    return false
+    const rows = loadCordisYaml(readFileSync(patchPath, 'utf8'))
+    return {
+      ok: true,
+      disabled: Array.isArray(rows) && rows.some(row => row?.id === 'ui-plugin-manager' && row?.disabled === true),
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
 }
 
@@ -71,7 +68,12 @@ export function run({ root, ok, fail }) {
       return
     }
   }
-  if (isPluginManagerDisabled(root)) {
+  const pluginMgr = readPluginManagerDisabled(root)
+  if (!pluginMgr.ok) {
+    fail('release-ready', `packages/company-pack/cordis.patch.yml 不可解析（${pluginMgr.error}）——无法校验 ui-plugin-manager 禁用口径`)
+    return
+  }
+  if (pluginMgr.disabled) {
     const staleClaims = [
       ['packages/company-pack/README.shipped.md', /The Plugins page shows the bundle and all eleven preset rows/],
       ['packages/company-pack/README.md', /^- Plugins 页：bundle 卡片可见/m],

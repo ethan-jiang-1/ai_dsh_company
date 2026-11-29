@@ -76,6 +76,7 @@
 | <a id="d74"></a>D74 | Eval Wave 2：DSH-SDK 隔离多跑（`Rc/Mb=0` + 自检 + `pass^k` + `M_old=1` NFR + 三元组锁，吸收 `product-team-e2e`） | [Wave 2 Note](../notes/implemented/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) |
 | <a id="d75"></a>D75 | Eval Wave 3：DSH Feedback 脱敏回流、18 题行为集（4 对蜕变）与 Verifier Agresti-Coull Youden J 校准 | [Wave 3 Note](../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) |
 | <a id="d76"></a>D76 | Eval Wave 4：按会话统计保依赖瘦身工具、硬红线下沉 `tools.guard()`、规则代谢与逃逸率/变异 | [Wave 4 Note](../notes/implemented/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) |
+| <a id="d77"></a>D77 | 12 维健康度收口（0.11.12）：强制 `pnpm run setup`、去客户端/宿主单例、封顶 74 门禁、瘦身常驻上下文与 R4 棘轮 | [12-dim remediation Note](../notes/implemented/2026-11-30-12-dim-health-remediation.md) |
 
 ## 已退役
 

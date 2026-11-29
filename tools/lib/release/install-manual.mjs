@@ -143,7 +143,7 @@ ${q('kb/deliverables-index.json')} 是生成索引（首启 / 交付后生成，
   Desktop 如需在界面操作 Plugins 页，可先在 profile patch 临时启用 ${q('ui-plugin-manager')} 后重启。
 - 包内容随包版本只读；${q('.dsh-company/')} 状态只补缺，不覆盖你改过的文件。
 - ${q('.dsh-company/bundle.json')} 的 ${q('pack')} 字段记录**创建这个公司状态的包版本**，不是当前
-  安装版本；排障时以 profile ${q('package.json')} 依赖或 ${q('dsh plugin list')} 版本为准。
+  安装版本；排障时以 profile ${q('package.json')} 依赖或 ${q('dsh plugin --profile company list')} 版本为准。
 - **降级/回退**：先备份 → 装回旧包 → 重启；更高 schema 的 ${q('bundle.json')}/账本/记录不会被旧版静默改写。
   DSH 没有命令级回滚；回退就是装回旧版本。
 

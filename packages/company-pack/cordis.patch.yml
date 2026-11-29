@@ -13,9 +13,9 @@
 # - ui-plugin-manager / ui-schedule / entry-customization（2026-11-29）：去掉左侧栏「插件」/「自动化任务」/「更多」
 #   与右侧开始页「更多工具」（entry-customization 同时拥有左右两处「更多/更多工具」入口）。
 # 宿主侧服务（terminal-controller / schedule / plugin-manager）保持 active，CLI（dsh plugin ...）与角色 tool-schedule 不受影响。
-# 已知预期 WARN（非缺陷）：ui-trajectory 与 ui-plugin-manager 被 disabled 后，上游伴随行
+# 已知预期悬空（非缺陷）：ui-trajectory 与 ui-plugin-manager 被 disabled 后，上游伴随行
 # （ui-attachment / ui-settings-{shell,agent-loop,subagent,web-search}）的 inject 指针悬空，
-# preset-smoke 报非致命「非本包模块 inject 引用未知包名」WARN，运行态静默无报错、无用户可见残缺。
+# preset-smoke 按 cordis.patch.yml disabled 行单源分类输出 INFO（不报 WARN），运行态静默无报错、无用户可见残缺。
 # 不用 developerTools 开关：它连带代码差异/交互预览与 built-in ptc/minimal，且是每用户设置。
 # 历史决策 Note = notes/implemented/2026-11-02-remove-trajectory-terminal-ui.md。（仓库内，不随包）
 - id: ui-trajectory

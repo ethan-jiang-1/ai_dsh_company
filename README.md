@@ -40,7 +40,7 @@ Desktop 自带 Node/pnpm；命令行版 DSH 需 pnpm 在 PATH（或 `corepack en
 
 **装好的标志**：安装当下（重启前）Plugins 页显示「Dream Team Company Pack」（`dsh-company-pack`）已安装；**重启后**本包默认精简左侧栏并隐藏 Plugins 页（`ui-plugin-manager: disabled`），以三样界面变化为准：① 侧栏品牌变成「DSH 梦之队」；② 新建会话默认角色是「梦之队 CEO」；③ 右栏菜单里出现公司页签。命令行安装、升级与卸载见《安装手册》§六/§八与附录 A。
 
-![Plugins 页：Installed plugins 里 Dream Team Company Pack 已启用](docs/assets/readme-plugins.png)
+![安装当下（重启前）Plugins 页：Installed plugins 里 Dream Team Company Pack 已启用](docs/assets/readme-plugins.png)
 
 ## 第一次经营一家公司
 

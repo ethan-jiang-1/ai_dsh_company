@@ -2,6 +2,18 @@
 
 本文件只记用户/收件人可见的变化；维护者过程证据在 `notes/implemented/` 与 `_dist/release-manifest.json`。
 
+## 0.11.12 — 2026-11-30
+
+### Fixed
+
+- Client 与 Host 生命周期实例隔离：消除 4 处客户端模块级单例（`company-identity`、`deliverables-focus-store`、`compose-intent-store` 与培养语言模块全局），全部收敛为插件 `apply(ctx)` 实例仓与 React `CultivationLanguageContext`，并在 Host `runtime-guard` 双分支注册 `ctx.effect` 释放 `write-gate`，避免 HMR/热重载与多会话串态。
+- 发布包形状净化：`export-dist` 在 `README.shipped.md` 覆盖为 `README.md` 后清除源模板文件，tarball 不再携带冗余 `README.shipped.md`。
+- 安装/升级/卸载文档与实际运行态对齐：补齐 `cordis.patch.yml` 禁用 `ui-plugin-manager` 后的重启验装口径与 CLI 升/卸载指引；同步根 `README.md` 的 `engines.dsh` 兼容窗口至 `>=0.2.1-rc.2 <0.2.2`。
+
+### Changed
+
+- 角色常驻上下文瘦身：精简 `ceo` 与 `vp-eng` persona 中与注入委托合同/质量环技能重复的散文（最大 persona 从 4,485B 降至 2,845B，常驻角色上限同步收紧），不改变任何工具面、技能或交付物契约。
+
 ## 0.11.11 — 2026-11-28
 
 ### Fixed

@@ -1,6 +1,6 @@
 {
-  "version": "0.11.11",
+  "version": "0.11.12",
   "requiresPublish": true,
-  "since": "2026-11-28",
-  "reason": "索引声明的 0.11.11 尚未发布到 npm registry；发布后删除本文件并按 publish-handoff 校准 publishTimestamp。"
+  "since": "2026-11-30",
+  "reason": "索引声明的 0.11.12 尚未发布到 npm registry；发布后删除本文件并按 publish-handoff 校准 publishTimestamp。"
 }

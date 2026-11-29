@@ -485,6 +485,12 @@ const mutateOrFail = (label, path, transform) => {
     writeFileSync(shippedReadmePath, `${origShipped}\n- The Plugins page shows the bundle and all eleven preset rows without a broken marker.\n`)
     report('release-ready：ui-plugin-manager 禁用态下旧 Plugins 页验装文案 → 红', run(releaseReady, root), '已禁用 ui-plugin-manager')
     writeFileSync(shippedReadmePath, origShipped)
+
+    const patchPath = join(root, 'packages/company-pack/cordis.patch.yml')
+    const origPatch = readFileSync(patchPath, 'utf8')
+    writeFileSync(patchPath, ':\n  - [unterminated\n')
+    report('release-ready：cordis.patch.yml 损坏时 fail-closed → 红', run(releaseReady, root), '不可解析')
+    writeFileSync(patchPath, origPatch)
   } finally { rmSync(root, { recursive: true, force: true }) }
 }
 
