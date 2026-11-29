@@ -335,4 +335,52 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     `)
     expect(fakeCtxMethod.violations.map(v => v.rule)).toEqual(['R5:no-fake-cordis-ctx'])
   })
+
+  it('R5:scoped-inject-escape 拦截 inject 回调内逃逸到外层 ctx.effect / ctx.on(dispose) / register*(ctx) / trackReturnToMain(ctx)（含简写箭头体）', () => {
+    const escapedEffect = runVirtual('packages/company-pack/src/client/bad-scoped-effect.ts', `
+      export function bad(ctx: { inject: (deps: string[], fn: (scoped: { effect: (cb: () => () => void) => void }) => void) => void; effect: (cb: () => () => void) => void; on: (ev: string, cb: () => void) => void }) {
+        ctx.inject(['sessions'], (scoped) => {
+          void scoped
+          ctx.effect(() => () => {})
+          ctx.on('dispose', () => {})
+        })
+      }
+    `)
+    expect(escapedEffect.violations.map(v => v.rule)).toEqual(['R5:scoped-inject-escape', 'R5:scoped-inject-escape'])
+
+    const escapedConciseArrow = runVirtual('packages/company-pack/src/client/bad-scoped-concise.ts', `
+      function registerDemo(_c: unknown) {}
+      export function bad(ctx: { inject: (deps: string[], fn: (scoped: unknown) => unknown) => void; effect: (cb: () => () => void) => void }) {
+        ctx.inject(['sessions'], (scoped) => ctx.effect(() => () => { void scoped }))
+        ctx.inject(['sidebarRight'], (_scoped) => registerDemo(ctx))
+      }
+    `)
+    expect(escapedConciseArrow.violations.map(v => v.rule)).toEqual(['R5:scoped-inject-escape', 'R5:scoped-inject-escape'])
+
+    const escapedRegister = runVirtual('packages/company-pack/src/client/bad-scoped-register.ts', `
+      function registerDemo(_c: unknown) {}
+      function trackReturnToMain(_c: unknown) {}
+      export function bad(ctx: { inject: (deps: string[], fn: (scoped: unknown) => void) => void }) {
+        ctx.inject(['sidebarRight'], (scoped) => {
+          void scoped
+          registerDemo(ctx)
+          trackReturnToMain(ctx)
+        })
+      }
+    `)
+    expect(escapedRegister.violations.map(v => v.rule)).toEqual(['R5:scoped-inject-escape', 'R5:scoped-inject-escape'])
+
+    const properScoped = runVirtual('packages/company-pack/src/client/good-scoped.ts', `
+      function registerDemo(_c: unknown) {}
+      function trackReturnToMain(_c: unknown) {}
+      export function good(ctx: { inject: (deps: string[], fn: (scoped: { effect: (cb: () => () => void) => void }) => void) => void }) {
+        ctx.inject(['sidebarRight'], (scoped) => {
+          scoped.effect(() => () => {})
+          registerDemo(scoped)
+          trackReturnToMain(scoped)
+        })
+      }
+    `)
+    expect(properScoped.violations).toEqual([])
+  })
 })

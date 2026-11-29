@@ -66,15 +66,23 @@ export function openOnSessionSurface(
   timer = setTimeout(cleanup, SURFACE_WAIT_TIMEOUT_MS)
 }
 
-/** 可选挂载 `layout.selectPanel(null)` 回调，供跨表面导航切回会话主区；缺失 `layout` 时安全降级。 */
+/** 可选挂载 `layout.selectPanel(null)` 回调，供跨表面导航切回会话主区；缺失或卸载 `layout` 时安全降级。 */
 export function trackReturnToMain(ctx: {
   inject?(deps: readonly string[], callback: (scoped: unknown) => void): unknown
 }): () => void {
   let selectNull: (() => void) | undefined
   ctx.inject?.(['layout'], (scoped) => {
-    const layout = (scoped as { readonly layout?: { readonly selectPanel?: (panel: null) => void } } | undefined)?.layout
+    const carrier = scoped as {
+      readonly layout?: { readonly selectPanel?: (panel: null) => void }
+      readonly effect?: (fn: () => () => void) => unknown
+    } | undefined
+    const layout = carrier?.layout
     if (typeof layout?.selectPanel === 'function') {
-      selectNull = () => { layout.selectPanel!(null) }
+      const fn = (): void => { layout.selectPanel!(null) }
+      selectNull = fn
+      carrier?.effect?.(() => () => {
+        if (selectNull === fn) selectNull = undefined
+      })
     }
   })
   return () => { selectNull?.() }

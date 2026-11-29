@@ -707,12 +707,22 @@ try {
       mkdirSync(shotDir, { recursive: true });
     }
 
-    // 1) Hero golden shot (1440x900 light, right sidebar closed)
+    // 1) Hero golden shot (1440x900 light, right sidebar closed) + 8d0c5600 disabled upstream UI absence guard
     await handle.setViewport(1440, 900);
     await applyTheme('light');
     await setRightSidebar(false);
     await enterHeroSession();
     await sleep(200);
+    const leakedDisabledUi = await evaluate(`(() => {
+      const forbidden = /^(Plugins|插件|Automations|Schedules|计划任务|自动化任务|More tools|更多工具)$/i;
+      return [...document.querySelectorAll('button, a, [role="menuitem"], [role="button"]')]
+        .map(el => ({ text: (el.textContent ?? '').trim(), aria: (el.getAttribute('aria-label') ?? '').trim() }))
+        .filter(item => forbidden.test(item.text) || forbidden.test(item.aria));
+    })()`);
+    layoutChecks.push({ surface: 'disabled-upstream-ui', leakedCount: Array.isArray(leakedDisabledUi) ? leakedDisabledUi.length : 0 });
+    if (Array.isArray(leakedDisabledUi) && leakedDisabledUi.length > 0) {
+      layoutFailures.push(`disabled-upstream-ui: leaked entries ${JSON.stringify(leakedDisabledUi)}`);
+    }
     if (shotDir !== undefined) {
       const heroShot = join(shotDir, '01-hero-light-1440.png');
       if (await handle.screenshot(heroShot)) verdict.evidenceShots.push(heroShot);
@@ -760,6 +770,19 @@ try {
 
         await closeHq();
       }
+    }
+
+    // Mobile 390x844 HQ geometry guard (light + dark): closes BUG-387/402/414 narrow overflow blindspot
+    await handle.setViewport(390, 844);
+    for (const theme of themes) {
+      await applyTheme(theme);
+      const openedMobileHq = await openHq();
+      const mobileHq = await measureHq();
+      layoutChecks.push({ surface: 'hq-mobile', viewport: '390x844', theme, openedHq: openedMobileHq, ...mobileHq });
+      if (!openedMobileHq || mobileHq?.hqPresent !== true) layoutFailures.push(`hq-mobile 390x844 ${theme}: missing [data-hq-container="960"]`);
+      if (mobileHq?.docOverflow === true) layoutFailures.push(`hq-mobile 390x844 ${theme}: docOverflow`);
+      if ((mobileHq?.containerWidth ?? 0) > 392) layoutFailures.push(`hq-mobile 390x844 ${theme}: containerWidth=${String(mobileHq?.containerWidth)} > 392`);
+      await closeHq();
     }
 
     // 3) Phase B: Open a real non-blank active session (seeded v4 showcase session in isolated mode, or existing non-blank session in live dev home)

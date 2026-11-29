@@ -35,7 +35,7 @@
 [quality-loop-audit](audit/quality-loop-audit.mjs) · [refactor-drift-audit](audit/refactor-drift-audit.mjs)
 [surface-matrix-audit](audit/surface-matrix-audit.mjs)
 
-## 窄机制与视觉探针（probes/，67 = 66 probes + 1 fixture）
+## 窄机制与视觉探针（probes/，64 = 63 probes + 1 fixture）
 
 ### analyze（7）
 
@@ -47,20 +47,17 @@
 [propose-sampler-probe](../probes/analyze/propose-sampler-probe.mjs)
 [session-log-export-probe](../probes/analyze/session-log-export-probe.mjs)
 
-### browser-visual（14）
+### browser-visual（11）
 
-[attention-panel-probe](../probes/browser-visual/attention-panel-probe.mjs)
 [board-drift-probe](../probes/browser-visual/board-drift-probe.mjs)
 [browser-behavior-probe](../probes/browser-visual/browser-behavior-probe.mjs)
 [budget-panel-probe](../probes/browser-visual/budget-panel-probe.mjs)
 [cdp-probe](../probes/browser-visual/cdp-probe.mjs)
-[cultivation-ux-scenarios-probe](../probes/browser-visual/cultivation-ux-scenarios-probe.mjs)
 [cultivation-ux-walkthrough-probe](../probes/browser-visual/cultivation-ux-walkthrough-probe.mjs)
 [dag-midflight-probe](../probes/browser-visual/dag-midflight-probe.mjs)
 [dag-visual-probe](../probes/browser-visual/dag-visual-probe.mjs)
 [deliverables-catalog-probe](../probes/browser-visual/deliverables-catalog-probe.mjs)
 [ledger-summary-probe](../probes/browser-visual/ledger-summary-probe.mjs)
-[presence-panel-probe](../probes/browser-visual/presence-panel-probe.mjs)
 [sidebar-role-mark-probe](../probes/browser-visual/sidebar-role-mark-probe.mjs)
 [tasks-panel-probe](../probes/browser-visual/tasks-panel-probe.mjs)
 

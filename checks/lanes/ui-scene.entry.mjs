@@ -313,6 +313,7 @@ const verdictPath = join(tmpdir(), `ui-scene-verdict-${String(process.pid)}.json
 let code = 1
 let output = ''
 let verdict = null
+let hostLogProblems = []
 try {
   const wantVerdict = EXPECTED || REFRESH_EXPECTED || LANG === 'en'
   const result = await runProbe(wantVerdict ? verdictPath : undefined)
@@ -320,6 +321,31 @@ try {
   output = result.output
   if (wantVerdict) {
     try { verdict = JSON.parse(readFileSync(verdictPath, 'utf8')) } catch { verdict = null }
+  }
+  // Host-side world-state verification (re-03 Ch.02): browser green ≠ host healthy.
+  if (ISOLATED && code === 0) {
+    const hostLogPath = join(home, 'logs', 'company-host.log')
+    if (!existsSync(hostLogPath)) {
+      hostLogProblems.push('missing logs/company-host.log on real isolated boot')
+    } else {
+      const rawHostLog = readFileSync(hostLogPath, 'utf8')
+      if (/([?&]token=)(?!<redacted>)[^\s&"'<>]+/.test(rawHostLog)) {
+        hostLogProblems.push('unredacted token= leaked into logs/company-host.log')
+      }
+      if (/(?:Bearer\s+(?!<redacted>)[A-Za-z0-9._~+/=-]{8,}|sk-[A-Za-z0-9_-]{8,})/.test(rawHostLog)) {
+        hostLogProblems.push('unredacted bearer/sk secret leaked into logs/company-host.log')
+      }
+      for (const line of rawHostLog.split('\n').filter(l => l.trim() !== '')) {
+        try {
+          const entry = JSON.parse(line)
+          if (entry?.level === 'error') {
+            hostLogProblems.push(`host error logged: ${String(entry.name ?? '')} ${String(entry.message ?? '').slice(0, 120)}`)
+          }
+        } catch {
+          hostLogProblems.push(`corrupt JSON line in logs/company-host.log: ${line.slice(0, 80)}`)
+        }
+      }
+    }
   }
 } finally {
   stopWeb()
@@ -355,6 +381,12 @@ if (code !== 0) {
   const evidence = /证据目录 = (.+)/.exec(output)?.[1]?.trim()
   writeReceipt()
   console.error(`ui-scene-smoke: FAIL（真实页面断言失败${evidence === undefined ? '' : `；证据 = ${evidence}`}）`)
+  process.exit(1)
+}
+if (hostLogProblems.length > 0) {
+  writeReceipt({ hostLogProblems })
+  for (const problem of hostLogProblems) console.error(`  HOST LOG FAIL ${problem}`)
+  console.error('ui-scene-smoke: FAIL（真实宿主 logs/company-host.log 世界状态校验失败）')
   process.exit(1)
 }
 

@@ -8,15 +8,15 @@
 | 指标 | 数量 |
 |---|---|
 | 冒烟 | 30 |
-| 探针 | 66 |
+| 探针 | 63 |
 | 结构门禁 | 75 |
-| keyless spec 文件 | 312 |
+| keyless spec 文件 | 315 |
 | 门禁自测（tests/checks） | 12 |
 | fast lane | 4 |
 | surface lane | 6 |
 | weekly lane | 21 |
 | 未分类失败类 | 0 |
-| 无消费者资产 | 52 |
+| 无消费者资产 | 50 |
 
 ## 失败类分布
 
@@ -24,7 +24,7 @@
 |---|---|
 | 模型可见文本 | 23 |
 | 配置组合 | 19 |
-| client UI | 18 |
+| client UI | 15 |
 | 会话持久化 | 13 |
 | 子进程并发 | 10 |
 | 工具定义 | 5 |
@@ -60,7 +60,7 @@
 | upgrade-while-running | classic | weekly | 配置组合 | example | 2 |
 | client-error-chain | browser | weekly | client UI | example | 1 |
 | multi-window-banner | browser | weekly | client UI | example | 1 |
-| ui-scene | browser | weekly | client UI | example | 6 |
+| ui-scene | browser | weekly | client UI | example | 8 |
 | channel-matrix | browser | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
 | release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 8 |
 | probe | model | 手动（真模型档（连通 ~6s / 内容 --full 5–10min），按内容改动触发） | 模型可见文本 | example | 4 |
@@ -83,18 +83,15 @@
 | orient-probe | analyze | 会话持久化 | example | 3 |
 | propose-sampler-probe | analyze | 模型可见文本 | example | 0 |
 | session-log-export-probe | analyze | 会话持久化 | example | 0 |
-| attention-panel-probe | browser-visual | client UI | example | 0 |
 | board-drift-probe | browser-visual | client UI | example | 2 |
 | browser-behavior-probe | browser-visual | client UI | example | 0 |
 | budget-panel-probe | browser-visual | client UI | example | 0 |
 | cdp-probe | browser-visual | client UI | example | 7 |
-| cultivation-ux-scenarios-probe | browser-visual | client UI | example | 0 |
-| cultivation-ux-walkthrough-probe | browser-visual | client UI | example | 1 |
+| cultivation-ux-walkthrough-probe | browser-visual | client UI | example | 0 |
 | dag-midflight-probe | browser-visual | client UI | example | 0 |
 | dag-visual-probe | browser-visual | client UI | example | 2 |
 | deliverables-catalog-probe | browser-visual | client UI | example | 1 |
 | ledger-summary-probe | browser-visual | client UI | example | 1 |
-| presence-panel-probe | browser-visual | client UI | example | 0 |
 | sidebar-role-mark-probe | browser-visual | client UI | example | 2 |
 | tasks-panel-probe | browser-visual | client UI | example | 1 |
 | collaboration-oracle-probe | fs-taskboard | 纯逻辑 | example | 0 |

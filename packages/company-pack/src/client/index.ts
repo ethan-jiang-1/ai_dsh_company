@@ -92,7 +92,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // 浏览器侧错误环（R3-03）：error / unhandledrejection / console.error 进 `window.__DSH_COMPANY_ERRORS__`，
   // 由真页面探针（cdp-probe / ui-scene-smoke）读进 verdict 与证据目录；有当前会话时再经
   // /company-diagnostics 追加到 $DSH_HOME/logs/company-client-errors.log（agent 可 read；仍不写会话事件）。
-  const errorReporter: { current?: (entry: ClientErrorEntry) => void } = {}
+  const errorReporter: { current?: ((entry: ClientErrorEntry) => void) | undefined } = {}
   ctx.effect(() => installErrorCapture(window as unknown as ErrorCaptureTarget, undefined, entry => { errorReporter.current?.(entry) }))
 
   // 多实例探活横幅（卡②，2026-10-10 拍板：警告横幅）：同一浏览器多实例并存 = 静默互踩
@@ -119,8 +119,12 @@ export async function apply(ctx: ClientContext): Promise<void> {
     })
     // 会话出现/切换时补送队列里排着的条目（首屏报错 → 开会话后仍能落盘）。
     const unsubscribe = list.subscribe(() => relay.flush())
-    ctx.effect(() => () => { unsubscribe(); relay.dispose() })
     errorReporter.current = (entry) => relay.push(entry)
+    scoped.effect(() => () => {
+      errorReporter.current = undefined
+      unsubscribe()
+      relay.dispose()
+    })
   })
 
   // 驾驶舱①·「待办」：挂起项登记处（apply 闭包内创建——client 纪律禁模块级单例）。
@@ -197,7 +201,7 @@ function registerWaveW2Showcase(
   const returnToMain = trackReturnToMain(ctx)
 
   ctx.inject(['sidebarRight'], (scoped) => {
-    registerCompanyUserText(ctx, {
+    registerCompanyUserText(scoped, {
       openRole: (roleId, sessionId) => {
         openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
           scoped.sidebarRight.openResource(companyRoleAddress(roleId, sessionId))
@@ -218,7 +222,7 @@ function registerWaveW2Showcase(
     const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
     const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
 
-    registerCompanyResources(ctx, {
+    registerCompanyResources(scoped, {
       readCatalog,
       readLedger,
       ...makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf),
@@ -244,7 +248,7 @@ function registerWaveW2Showcase(
       },
     })
 
-    registerSessionChrome(ctx, {
+    registerSessionChrome(scoped, {
       attentionObservable: deps.attentionObservable,
       openHqOverview: (sessionId) => {
         scoped.uiWorkspace.openSession(sessionId)
@@ -272,7 +276,7 @@ function registerCompanyTabsWiring(
     const floatTab = (tabId: TabId, rect?: FloatRectLike): void => { scoped.sidebarRight.float(tabId, rect) }
     const unfloatTab = (paneId: string): void => { scoped.sidebarRight.dock(paneId as PaneId) }
     const openMember = makeOpenMember({ sessions, uiWorkspace: scoped.uiWorkspace, leadOf })
-    const returnToMainFn = trackReturnToMain(ctx)
+    const returnToMainFn = trackReturnToMain(scoped)
     const openMemberAside = (sessionId: SessionId, memberId: string): void => {
       openSubagentAside(
         scoped.sidebarRight,

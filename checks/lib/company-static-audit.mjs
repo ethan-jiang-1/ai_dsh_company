@@ -14,12 +14,17 @@
  *   type escapes (`undefined/null as never`, general `as never`, and `JSON.parse(...) as T`).
  * - R4 (`hygiene-smells`, read-only): Counts silent catches without `// intentional-fallback:`, JSX
  *   `defaultValue=`, and `x === undefined || ...` fail-open guards.
- * - R5 (`dual-owner-agent-inject` & `no-fake-cordis-ctx`, blocking): Forbids raw `<agent>.ctx.inject(...)`
- *   in `src/host/**` outside `for-each-agent.ts` (must use `injectEachAgent` for dual-owner disposal),
- *   and forbids hand-rolled `{ inject: fn }` fake Cordis contexts in `tests/host/index/**`.
+ * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape` & `no-fake-cordis-ctx`, blocking): Forbids raw
+ *   `<agent>.ctx.inject(...)` in `src/host/**` outside `for-each-agent.ts` (must use `injectEachAgent`),
+ *   forbids escaping the child fiber inside `<ctx>.inject([...], (scoped) => ...)` by calling `<ctx>.effect(...)`,
+ *   `<ctx>.on('dispose', ...)`, or passing outer `<ctx>` to `register*(<ctx>, ...)` / `install*(<ctx>, ...)` /
+ *   `trackReturnToMain(<ctx>)` instead of `scoped`, and forbids hand-rolled `{ inject: fn }` fake Cordis
+ *   contexts in `tests/host/index/**`.
  */
 // 负例留证 2026-11-28：重构前 `packages/company-pack/src/host/delegation/subagent-retry.ts:119` 留裸 `agent.ctx.inject` →
 //   `FAIL [R5:dual-owner-agent-inject] packages/company-pack/src/host/delegation/subagent-retry.ts:119:19`；改用 `injectEachAgent` 后 → violations=0。
+// 负例留证 2026-11-29：重构前 `packages/company-pack/src/client/index.ts` 在 `ctx.inject(..., (scoped) => ...)` 内调 `ctx.effect` 与 `registerCompanyUserText(ctx, ...)` →
+//   `FAIL [R5:scoped-inject-escape]`；改传 `scoped` 后 → violations=0。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
@@ -756,13 +761,77 @@ function checkTypeEscapesAndSmells(sf, relFile, violations, metrics) {
 
 const AGENT_INJECT_OWNER = 'packages/company-pack/src/host/run-bundle/for-each-agent.ts'
 
+function checkScopedInjectEscapes(sf, relFile, node, violations) {
+  if (!ts.isCallExpression(node)) return
+  const callee = node.expression
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'inject') return
+  if (!ts.isIdentifier(callee.expression)) return
+  const outerName = callee.expression.text
+  const cb = node.arguments[1]
+  if (cb === undefined || (!ts.isArrowFunction(cb) && !ts.isFunctionExpression(cb))) return
+  const firstParam = cb.parameters[0]
+  if (firstParam === undefined || !ts.isIdentifier(firstParam.name)) return
+  const scopedName = firstParam.name.text
+  if (scopedName === outerName) return
+
+  function scanBody(cur) {
+    if (ts.isCallExpression(cur)) {
+      const expr = cur.expression
+      if (
+        ts.isPropertyAccessExpression(expr) &&
+        ts.isIdentifier(expr.expression) &&
+        expr.expression.text === outerName &&
+        (
+          expr.name.text === 'effect' ||
+          (
+            expr.name.text === 'on' &&
+            cur.arguments.length > 0 &&
+            ts.isStringLiteral(cur.arguments[0]) &&
+            cur.arguments[0].text === 'dispose'
+          )
+        )
+      ) {
+        const { line, col } = lineOf(sf, cur)
+        violations.push({
+          rule: 'R5:scoped-inject-escape',
+          file: relFile,
+          line,
+          col,
+          message: `Inside \`${outerName}.inject(..., (${scopedName}) => ...)\`, call \`${scopedName}.effect(...)\` instead of \`${outerName}.${expr.name.text}(...)\` so cleanup tracks the child fiber`,
+        })
+      } else if (
+        ts.isIdentifier(expr) &&
+        (/^(register|install)[A-Z]/.test(expr.text) || expr.text === 'trackReturnToMain') &&
+        cur.arguments.length > 0 &&
+        ts.isIdentifier(cur.arguments[0]) &&
+        cur.arguments[0].text === outerName
+      ) {
+        const { line, col } = lineOf(sf, cur)
+        violations.push({
+          rule: 'R5:scoped-inject-escape',
+          file: relFile,
+          line,
+          col,
+          message: `Inside \`${outerName}.inject(..., (${scopedName}) => ...)\`, pass \`${scopedName}\` instead of outer \`${outerName}\` to \`${expr.text}(...)\` to avoid duplicate/leaked registrations on dependency reload`,
+        })
+      }
+    }
+    ts.forEachChild(cur, scanBody)
+  }
+  scanBody(cb.body)
+}
+
 function checkCordisLifecycleRules(sf, relFile, violations) {
   const isHostNonOwner = (relFile.startsWith('packages/company-pack/src/host/') || relFile === 'packages/company-pack/src/index.ts')
     && relFile !== AGENT_INJECT_OWNER
+  const isPackSrc = relFile.startsWith('packages/company-pack/src/')
   const isHostIndexSpec = relFile.startsWith('tests/host/index/')
-  if (!isHostNonOwner && !isHostIndexSpec) return
+  if (!isHostNonOwner && !isPackSrc && !isHostIndexSpec) return
 
   function visit(node) {
+    if (isPackSrc) {
+      checkScopedInjectEscapes(sf, relFile, node, violations)
+    }
     if (isHostNonOwner && ts.isCallExpression(node)) {
       const callee = node.expression
       if (
