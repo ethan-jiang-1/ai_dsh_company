@@ -1,11 +1,11 @@
 ---
 name: web-window-ops
-description: Use when starting the web observation window, doing live operations during a demo, or before presenting a running instance to the user, to run the boot-and-verify sequence — env isolation, pnpm company --workspace, token URL from the startup banner, the zero-mount-failure smoke — and to act on the live symptom-to-action runbook.
+description: Use when starting the web observation window, doing live operations during a demo, or before presenting a running instance to the user, to run `pnpm window` — one command that boots, self-checks, and prints `READY <token URL>` — and to act on the live symptom-to-action runbook.
 ---
 
 # 观察窗启动与现场运维
 
-**启动口令约定**：在本仓库上下文中，用户说“启动一下这个插件”“启动一下这个”或“把这个跑起来”，默认就是启动当前 Dream Team company pack 的独立 DSH Web 环境。直接执行本技能的启动与验证步骤；不要把日用 GUI 的端口当作运行口（端口是环境状态），也不要等待用户重复说明“Web、隔离环境、新端口”。完成启动后交付新 DSH 进程的带 token URL；除非用户明确要求，不自动创建会话或运行 demo。
+**启动口令约定**：在本仓库上下文中，用户说“启动一下这个插件”“启动一下这个”或“把这个跑起来”，默认就是启动当前 Dream Team company pack 的独立 DSH Web 环境。直接执行本技能的启动步骤；不要把日用 GUI 的端口当作运行口（端口是环境状态），也不要等待用户重复说明“Web、隔离环境、新端口”。完成启动后交付 `READY` 行里的带 token URL；除非用户明确要求，不自动创建会话或运行 demo。
 
 适用：起观察窗、demo 现场运维、给用户呈现运行实例前（呈现即验证——先自己跑通，全绿才呈现）。
 规则 owner：启动步骤与判据 = [docs/guides/demo-scenes.md §前置](../../../docs/guides/demo-scenes.md#前置本机)；现场症状→动作表 = [docs/guides/run-ops.md §4](../../../docs/guides/run-ops.md#4-现场排障-runbook症状--动作)；呈现即验证规则 = [dev-loop §2](../../../docs/guides/dev-loop.md#2-执行链从授权到有证据交接)。
@@ -13,6 +13,8 @@ description: Use when starting the web observation window, doing live operations
 ## 步骤
 
 1. `source run/env.sh`——新 shell 必须；不 source = **静默**落日用 home。自检代替警告：`pnpm dsh --profile company --dump-config | grep -c company-pack` ≥ 1。
-2. `pnpm company --workspace "$PWD/company-workspace" --no-open`——缺 profile 时初始化；默认构建 + `npm pack` + `plugin add file:<tgz>` → exec（`--link` 快速通道）；workspace 登记/seed 由 DSH 启动完成。端口与 token URL 从启动横幅读（端口是环境状态）。
-3. 零挂载失败冒烟：`node checks/lanes/client-load.entry.mjs`——断言什么、前置与成本见[脚本头注](../../../checks/lanes/client-load.entry.mjs)。
-4. 现场出状况 → 按 [run-ops §4](../../../docs/guides/run-ops.md#4-现场排障-runbook症状--动作) 症状表行动；**日用 GUI 永不动**（其端口是环境状态，用 `lsof` 查；判据见 [multi-human-runbook](../../../docs/guides/multi-human-runbook.md)）。
+2. **一条命令交付**：在**后台任务**里跑 `source run/env.sh && pnpm window`（常驻进程不会自己退出；缺省 `--port 0`，workspace = `company-workspace`）。它内部按原生次序：company 同形安装 → 同一实例自检（roster 6 角色 + 5 support 零 broken、真浏览器品牌/composer/公司页签/console/error-ring）→ 尾部输出 `READY <token URL>`。
+3. 读到 `READY ` 行即完成：**只把这一行的 URL 交给用户**。不要再手工跑 `client-load` / `preset` / `cdp-probe`——两条车道各自 boot 一个实例（合计多等约一分钟），且它们的定位是改动面门禁，不是开门动作。
+4. 停窗 = `pnpm window --stop`（或结束那个后台任务）；已在跑的健康窗口会被复用（同一 URL，秒回）；`--restart` 重起，`--link` 是改 `presets/**` 的快速通道，`--no-probe` 仅调试用（跳过浏览器探针）。
+5. 红了（exit 1，打印证据目录/尾注）→ 按 [run-ops §4](../../../docs/guides/run-ops.md#4-现场排障-runbook症状--动作) 症状表修，再重跑同一条命令。
+6. 只有要逐步观察或 window 本身坏了才手排：`pnpm company --workspace "$PWD/company-workspace" --no-open` → 从横幅读 URL → `node checks/lanes/client-load.entry.mjs`。**日用 GUI 永不动**（其端口是环境状态，用 `lsof` 查；判据见 [multi-human-runbook](../../../docs/guides/multi-human-runbook.md)）。

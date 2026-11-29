@@ -14,7 +14,7 @@
 - **任务源**：用户点名或已批 RFC（`notes/proposed/` 含「批准：」）；`待落地` 卡不是任务源；唯一例外 = 缺陷卡 `修复就绪` 自授权（[policy §P1-B](docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）。
 - **落地/修复判据**：系统面可验证变更 + 实跑红→绿证据 + 可对账提交；只写 RFC/翻状态/`git mv` 不算（门禁 = `fix-evidence`；细则 = [_backlog 章程](_backlog/README.md)）。
 - **按需扩展**：[开发环](docs/guides/dev-loop.md) · [环境排障](docs/guides/run-ops.md) · [测试宪法](docs/testing.md) · [脚本索引](checks/README.md) · [orient](docs/guides/orient.md) · [notes 规范](notes/README.md)。
-- **五条高频命令**：`pnpm run setup`（[setup.mjs](tools/dev/setup.mjs)；须带 `run` 避 pnpm 内建遮蔽）、`source run/env.sh && pnpm company --no-open`（dev-only，`--link` 快速通道；产品入口 = `dsh --profile company`）、`pnpm verify`、`pnpm test`、`pnpm typecheck`。
+- **五条高频命令**：`pnpm run setup`（[setup.mjs](tools/dev/setup.mjs)；须带 `run` 避 pnpm 内建遮蔽）、`source run/env.sh && pnpm window`（起观察窗，尾行 `READY <url>`；dev-only，产品入口 = `dsh --profile company`）、`pnpm verify`、`pnpm test`、`pnpm typecheck`。
 - **首跑与验收**：fresh clone 唯一序 = [bootstrap](docs/guides/bootstrap.md)（全量构建当前仅认证 macOS；仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`）；首跑验收 = [tests/README.md](tests/README.md)。
 
 ## 布局
@@ -45,7 +45,7 @@ corepack enable pnpm && pnpm install   # workspace 解析；全配方见 docs/gu
 source run/env.sh                      # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线
 pnpm bundle:init                       # fresh clone 建 dev .dsh-company/（已有盘不动）
 pnpm run setup                         # 全量构建 vendor + company-pack（须带 run）
-source run/env.sh && pnpm company --no-open  # dev-only（--link 快速通道）
+source run/env.sh && pnpm window         # 起观察窗并自检；READY 即 URL
 pnpm verify                            # 结构门禁（唯一源 = checks/gates/）
 pnpm test                              # keyless 回归（不进真模型/浏览器）
 pnpm typecheck                         # pack 两面 + tests/{client,host,lib,content,repo,contract,tools,session,evidence,ui,presets}

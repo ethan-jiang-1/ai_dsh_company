@@ -28,7 +28,8 @@ workspace 登记 / lease / 方法层 / presented 账本 / 身份备份）。一�
 一条命令看当前实况：`pnpm orient`（keyless 只读；场景视图 `--scenario <kind>/<场景>`）。
 公司状态清单/基部指纹看 `<workspace>/.dsh-company/bundle.json`；首次 apply 写、只创建不覆盖。
 dev 入口 = `pnpm company --no-open`（repo wrapper；默认 pack + `plugin add file:`；`--workspace <dir>`
-只是 wrapper 的调试覆盖，不是用户侧命令行参数）；启动入口 = `dsh --profile company`；源码直启（`pnpm dsh`）
+只是 wrapper 的调试覆盖，不是用户侧命令行参数）；**起观察窗并交付 URL = `pnpm window`**（在 company 之上加
+roster + 真页面自检，尾行 `READY <token URL>`）；启动入口 = `dsh --profile company`；源码直启（`pnpm dsh`）
 需显式 `DSH_COMPANY_HOME`。
 
 ## 件

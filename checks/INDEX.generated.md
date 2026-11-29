@@ -42,14 +42,14 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.mjs)
 
-## 维护工具（tools/，23 = 21 tools + 1 runner + 1 query）
+## 维护工具（tools/，24 = 22 tools + 1 runner + 1 query）
 
-### dev/（7）
+### dev/（8）
 
 [build-client](../tools/dev/build-client.mjs) · [bundle-init](../tools/dev/bundle-init.mjs)
 [company](../tools/dev/company.mjs) · [hooks-install](../tools/dev/hooks-install.mjs)
 [methods-init](../tools/dev/methods-init.mjs) · [rehearsal-init](../tools/dev/rehearsal-init.mjs)
-[setup](../tools/dev/setup.mjs)
+[setup](../tools/dev/setup.mjs) · [window](../tools/dev/window.mjs)
 
 ### release/（4）
 

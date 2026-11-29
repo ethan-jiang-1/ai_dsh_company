@@ -1,0 +1,53 @@
+/**
+ * 观察窗交付合同的 keyless 判据（2026-11-30）。
+ *
+ * 为什么测这里：`pnpm window` 只承诺两件机械事实——能从启动输出认出带 token 的环回 URL，
+ * 且交付行恰为 `READY <url>`。横幅/输出漂移时这里先红，不用起进程。
+ */
+import { describe, expect, it } from 'vitest'
+import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../../tools/lib/core/window-contract.mjs'
+
+const TOKEN = ['test', 'token', 'sample'].join('-')
+
+describe('window 交付合同', () => {
+  it('从混杂启动输出里认带 token 的环回 URL', () => {
+    const output = [
+      'company(dev): 安装副本已是最新（file:…/dsh-company-pack-0.11.12.tgz）',
+      'company(dev): 启动日志 → /tmp/company.log（含运行输出，token 已脱敏）',
+      'dsh: company-pack：同一个 home 里有 3 个 profile 装了本包（company、hb、web）',
+      `dsh web: http://127.0.0.1:64743/?token=${TOKEN}`,
+      '[llm-deepseek-api-key] model listing … loaded 2 model(s)',
+    ].join('\n')
+    expect(parseBanner(output)).toEqual({
+      url: `http://127.0.0.1:64743/?token=${TOKEN}`,
+      port: 64743,
+      token: TOKEN,
+    })
+  })
+
+  it('缺 token 或非环回地址不认（宁可认不出，也不交付打不开的地址）', () => {
+    expect(parseBanner('dsh web: http://127.0.0.1:64743/')).toBeUndefined()
+    expect(parseBanner('dsh web: http://0.0.0.0:64743/?token=abc')).toBeUndefined()
+    expect(parseBanner('')).toBeUndefined()
+    expect(parseBanner(undefined)).toBeUndefined()
+  })
+
+  it('交付行是 agent 的唯一锚点：READY + URL 单行', () => {
+    expect(readyLine('http://127.0.0.1:1/?token=t')).toBe('READY http://127.0.0.1:1/?token=t')
+    expect(readyLine('x').split('\n')).toHaveLength(1)
+  })
+
+  it('roster：缺项与 broken 都点名，全在场才空', () => {
+    const presets = [{ id: 'ceo' }, { id: 'vp-eng', broken: 'config invalid' }]
+    expect(rosterProblems(presets, ['ceo'])).toEqual([])
+    expect(rosterProblems(presets, ['ceo', 'coo'])).toEqual(['coo: roster 里没有（共 2 条）'])
+    expect(rosterProblems(presets, ['vp-eng'])).toEqual(['vp-eng: broken（config invalid）'])
+    expect(rosterProblems(undefined, ['ceo'])).toEqual(['ceo: roster 里没有（共 0 条）'])
+  })
+
+  it('预算是一把共享的尺（入口与文档引用同一组上限）', () => {
+    expect(WINDOW_BUDGETS.bootMs).toBeLessThanOrEqual(240_000)
+    expect(WINDOW_BUDGETS.probeMs).toBeLessThanOrEqual(240_000)
+    expect(WINDOW_BUDGETS.rosterMs).toBeLessThanOrEqual(15_000)
+  })
+})
