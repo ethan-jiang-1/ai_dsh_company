@@ -19,7 +19,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.mjs'
-import { flattenCordisRows, loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
+import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 
 const arg = (name, fallback) => {
@@ -262,7 +262,8 @@ try {
   const closure = await moduleClosure(base, cookie)
   const ours = closure.missing.filter(item => item.startsWith(OUR_PACKAGE))
   const foreign = closure.missing.filter(item => !item.startsWith(OUR_PACKAGE))
-  const patchRows = flattenCordisRows(loadCordisYaml(readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8')))
+  const patchDoc = loadCordisYaml(readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8'))
+  const patchRows = Array.isArray(patchDoc) ? patchDoc : []
   const disabledTargets = new Set(
     patchRows
       .filter(row => row?.disabled === true && typeof row?.name === 'string')
