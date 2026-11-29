@@ -16,7 +16,7 @@
 | 6 | 会话 / 持久化 / 迁移 | unit + 真持久化世界断言 | `tests/host/ledger`、`tests/host/logging/host-observability-real-persistence.spec.ts`、`run-bundle`、`presented-*` | 有（含 DSH 真 v4 zstd 持久化↔诊断三方对账） |
 | 7 | provider / adapter / 模型路由 | unit + with-key e2e | 本仓无 provider 插件 | 不适用 |
 | 8 | 子进程 / 沙箱 / 并发写 | 真进程 + 独立 home | `company-root-process.e2e`、`two-homes`、`cross-process-fs-probe` | 有资产；**按面 pre-push 已接，进程级矩阵在 weekly** |
-| 9 | client UI / 浏览器 / 布局 | DSH 原生 slot 装配/交互 + 薄真页面几何 | `tests/client/company-slot-interactions.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts` + `ui-scene --audit-layout` | 有（交互/归档/切语下沉至秒级 DSH 装配；真几何含 390 窄屏与宿主日志校验） |
+| 9 | client UI / 浏览器 / 布局 | DSH 原生 slot/whole-client 装配 + 薄真页面几何 | `SlotTestRuntime`、`tests/client/company-slot-interactions.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts` + `ui-scene --audit-layout` | 有（Slot/交互/归档/切语下沉至毫秒–秒级 DSH 底座；真几何含 390 窄屏、SSE 绊线与宿主日志校验） |
 | 10 | 配置 / profile / 组合（`cordis.yml`） | 静态门 + 真 bundle roster + 真挂载 | `company-client-lifecycle-and-surface.spec.ts` + `preset-smoke` / `client-load-smoke` + manifest specs | 有；bundle 级禁用态已进秒级单测 |
 | 11 | 性能敏感路径（时间 / 内存 / 吞吐） | benchmark + 预算 | 无 | **缺**：本仓无性能层（显式未覆盖） |
 | 12 | 文档 / 生成物 / 指针 | 静态门 | `md-links` / `bare-path` / `doc-budget` / `dist-freshness` | 有（本仓最强的一类） |
@@ -33,4 +33,18 @@
 - 资产形状词表 = `example | generator | model | meta`；census 的 `shape` 列是账，`tools/lib/core/asset-lanes.mjs` 是唯一家。
 - `## 未覆盖轴` 的每条必须带 `[covered|policy|environment-gap|unprovable]` 前缀且 `→` 右侧指向盘上真实文件锚点；机械门 = `notes-axes`（生效日 2026-11-14，扫 `implemented/` + `archived/`）。
 - 具名守卫只升不降；新修 BUG（opened ≥ 2026-11-15）必须在 spec/test 标题里带 `BUG-nnn`；账 = `tests/BUG-COVERAGE.generated.md` + `tests/support/bug-coverage-baseline.json`。
-- **端到端探索 → DSH 原生下沉漏斗（2026-11-29）**：端到端探索只作**发现雷达**（一次性探测放 `runtime/tmp/` 用完即删，不留新慢 E2E 债）；确认真问题后按「静态规则（`company-static-audit`）→ DSH 原生进程内快资产（`createClientTest`/`SlotRegistry`/`RemoteMock`/`SessionStore`+`JsonlSessionPersistence`）→ 薄真页面几何（`ui-scene --audit-layout`）」优先级向下沉淀，并同步标出被替代的旧慢探针（`replaceBy` / `状态：已耗`）。
+- **端到端探索 → DSH 原生下沉漏斗（2026-11-29）**：端到端探索只作**发现雷达**（一次性探测放 `runtime/tmp/` 用完即删，不留新慢 E2E 债）；确认真问题后按下表优先级向下沉淀，并同步退役被替代的旧慢探针（退登记 `asset-lanes.mjs` + 下调 `MAX_PROBES`）。
+
+## DSH 原生测试武器梯队（选型优先级：从上到下，能低不升）
+
+> 政策与红线唯一家 = [docs/testing.md §3](../docs/testing.md)；新增测试资产执行清单 = [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。本仓源码面铁律：Vitest 一律经 `vitest.config.ts` alias / `tsconfig` paths 指向 `vendor/dsh/packages/` 下对应源码 `src/`（绝不加载构建产物 `lib/`，防双份 React/Cordis 单例）。
+
+| 优先级 | 底座 / 武器 | 速度 | 适合测什么 | 本仓接通状态 |
+|---|---|---|---|---|
+| 1 | 静态 AST 门（`checks/lib/company-static-audit.mjs` R1–R5） | ~0.3s | 边界字段必消费、禁硬编码 CJK、禁类型逃逸、Cordis `scoped` 生命周期防逃逸 | 已接 `pnpm lint` |
+| 2 | 纯逻辑 / 视图模型单测（`tests/lib`、`tests/tools`） | 毫秒级 | 编解码、状态机、读模型、纯函数格式化与对抗性矩阵 | 已接 `pnpm test` |
+| 3 | **Client Slot 级真运行时**（`@deepseek-ai/dsh-client-test-runtime`：`SlotTestRuntime.create()` + `TestRemote` / `RemoteError`） | ~10–100ms | 单插件/单槽位在生产 `SlotRegistry` + `SlotRenderer` + `LocaleRuntime` 下的可见行为、实时切语、`dispose()` HMR 清理 | 已接 `vitest.config.ts` & `tsconfig.test-client.json` |
+| 4 | **Client Whole-Client 真装配**（`@deepseek-ai/dsh-client-test-runtime/assembly` + `@deepseek-ai/dsh-remote-mock`：`createClientTest` + `bundleRoster`） | ~1–2s | 真 `WEB_PROFILE_BUNDLES + cordis.patch.yml` 裁剪禁用态、跨插件组合、未 stub RPC fail-loud、全量 HMR 重载 | 已接 `vitest.config.ts` & `tsconfig.test-client.json` |
+| 5 | **Host 真持久化与真组合台**（真 `SessionStore` + `JsonlSessionPersistence` + `scanZstdFrames`、`@deepseek-ai/dsh-agent-loop-testkit`、`@deepseek-ai/dsh-llm-mock-server`、`@deepseek-ai/dsh-loader-smoke`） | ~0.1–2s | 真 v4 zstd 持久化↔诊断三方一致、真实 tool/hook/seat-guard/agent-loop 组合（仅 mock LLM/Remote/Clock 边界） | 真持久化已接 `tests/host/`；`agent-loop-testkit` 已用于 `workflow-contract.e2e`；其余在 `vendor/dsh/tsconfig.base.json` 已映射，按需引入 |
+| 6 | **薄真浏览器几何与 wire 车道**（`ui-scene --isolated --audit-layout` / `cdp-probe`） | ~25s | 真实 Chromium 多视口几何/溢出/对比度、禁用 UI DOM 零泄漏、`pageerror` + SSE 断连/补洞绊线、宿主 `company-host.log` 双证 | 已接手动/收口车道（不进 `pnpm test`） |
+| 7 | **一次性探索脚本**（`runtime/tmp/`） | 分钟级 | 高风险发版前或盲区摸底的发现雷达；**跑完即删，禁入常驻回归** | 按需使用 |

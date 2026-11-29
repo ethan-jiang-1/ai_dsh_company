@@ -45,7 +45,7 @@
 
 1. **验证世界，不信自报**：断言从会话日志、在盘文件、RPC/外部观察取；agent 自述与模型正文不算证据。
 2. **mock 白名单**：只许替非确定边界（模型/网络/时钟），下游保持真实现；每个替身写明"证明不了什么"。本仓 keyless 层零**未列入白名单**的模块 mock；当前模块级 mock 包括 `foundation-safety` 的 `vi.mock('node:os')`（环境边界）。`company-client-composition` 的 RemoteMock 与 `probe-web.spec` 的 spawn/fetch 都是**参数注入式假件**（网络/进程边界），不是模块 mock；每个 spec 头注自述“证明不了什么”，不占模块白名单。
-   - **定点文件读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可在测试内包装原生 `node:fs.readFileSync`，仅当绝对目标路径与用例显式指定路径相等时计数/注入一次打开失败/读后变更；非目标调用及目标成功读取都必须真实 call-through。不得替换自有 owner、解析器或返回结果，不得扩为全局计数器或普通业务 spec 的调用次数断言。此例外仅支撑明确承诺的单次 payload-read 合同。
+   - **定点文件读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对用例显式指定的绝对路径计数或注入一次失败/读后变更，其余调用必须真实 call-through；不得扩为普通业务 spec 计数器。
 3. **真实入口**："能跑"的证据取自真实形态（`pnpm dsh`、真挂载、发布产物）；手搭组装不算数。
 4. **单向归因**：单跑才绿 = spec 自身缺陷，不赖环境；测试获取的资源自己负责到 teardown。
 5. **掩盖黑名单**：加 sleep、加超时不指认等待状态、加重试、整文件串行化、弱化断言、改归一化凑绿——都不是修法。retry 只许出现在真模型档。
@@ -53,19 +53,20 @@
 7. **prove-it-red 与共享层升格**：守卫只有挡得住回归才算守卫——制造回归看红、还原看绿，三步留证。**标题带 `BUG-nnn` 的 `describe`/`it` = 守卫声明**：须对到真事故卡 + 同文件带 `// 负例留证 日期：…`（`guard-red-record` 门禁强制；判据为何长这样见该 Note）。**单点业务分支缺陷**可交具名例子守卫；凡根因在**横切共享语义**（Markdown/YAML 解析、安全路径段消解、状态机、门禁判据）或同模块二次复发，**单点例子不予结案**——必须先收口至唯一原语（禁门禁/工具层手写裸正则解析），并同 diff 交付**独立参考真值差分**（如 `mdast` 标准 AST）或**读写全通道等价类矩阵**。
 8. **红/场景先行**：机制面改动 = 实现前那个测试已存在且红（红→绿）；行为/UX 面 = 场景先立（Given/When/Then + 判据点名）；口头担忧第二次提起 → 立卡或明确否决，不留复发性话题。
 9. **判据读什么，写死**：探针/审计的判据只读类型化字段（agent 正文只认 `content[].type==='text'`、路径只认 `file_path`、行为只认事件 `type`），不对整段 `data`/`arguments` 做正则；结论必须有收口凭据（`turn/end`），超时 = 无结论、不得判绿；判据要能拿同一份事件流离线复判（`--log`/`--evidence`）。
+10. **DSH 底座优先与插件双红线**：按 [failure-classes.md](../tests/failure-classes.md) 武器梯队选最低真底座，不手写假壳或留慢 E2E；组件测可见行为、不锁类名/内部 hook；凡注册必证 `dispose()` 与局部重载零残留（HMR-safety）；执行单 = [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。
+11. **探索→下沉与薄浏览器确定性**：端到端探索仅作发现雷达（一次性脚本放 `runtime/tmp/` 用完即删），真问题向下沉淀并同步退役被替代的旧慢探针；真浏览器检查必拦 `pageerror` 与 SSE 断连/重同步告警，禁 `networkidle`/裸 sleep，配宿主磁盘/日志权威态双证（[2026-11-29 Note](../notes/implemented/2026-11-29-exploratory-mining-dsh-native-sinking.md)）。
 
 ## 4. 资产所有权
 
 - 证据三分法：**回放场景**（会话录制 + 期望，`snapshot.yml`）/ **归档证据**（日期目录，追加不改写）/ **视觉夹具**（合成输入，零模型）——树的规则唯一家 = [snapshots/README.md](../snapshots/README.md)。
 - `workspace.expected/` **独立编写**（与录制解耦）——防"同一录制既当回放输入又当期望的一致作弊"。
-- 行为质量语料（`candidate-scan-corpus`）已随真实证据移出产品仓：本仓无该资产，`candidate-scan-eval` 标已耗（恢复语料时重跑）；恢复语料时 `labels.md` 仍是判据家。
+- `candidate-scan-corpus` 已随真实证据移出产品仓，恢复语料时以 `labels.md` 为判据家。
 
 ## 5. 节奏与授权
 
-- 不默认全量：本地按 §2 选最小证据；CI = 结构门禁 + 干净环境差异；pre-push hook = 免浏览器/免 `DSH_HOME` 的秒级确定性安全网：无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针跑受影响的增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 最多一次合并去重 `vitest`；未分类 fail-closed；规则唯一家 = `tools/lib/core/asset-lanes.mjs`）。
-- **真入口面（`client-load` / `preset` / `replay`）**：不再阻塞 `git push`；改由开发收口 `source run/env.sh && pnpm smoke:surface`、PR/push 触及插件或车道时的 macOS CI job、每周 CI `fresh-clone.yml`（含 `preset`/`client-load`/`company-entry`/`replay`/`channel-matrix`/`coverage:ratchet`）与发版前 `pnpm release --verify` 强制兜底。
-- **执行下限** = 关键模块阈值（[`vitest.config.ts`](../vitest.config.ts) `coverage.thresholds`）+ **全量棘轮** `checks/lib/coverage-baseline.json`（只升不降；新文件 80/70 下限；<50% 已知空洞须豁免并写移除条件）；`pnpm coverage:ratchet`（带 `maxWorkers` 上限与同 HEAD 干净树复用）在 `release:verify`、每周 CI 与阶段收口执行。失败类决策表 = [tests/failure-classes.md](../tests/failure-classes.md)。
-- **探索→下沉闭环**：端到端探索只作发现雷达，真问题下沉至 DSH 原生快资产并退役过期慢探针（[2026-11-29 Note](../notes/implemented/2026-11-29-exploratory-mining-dsh-native-sinking.md)）。
-- **tests 的类型面（全量覆盖）**：由四套 `tsconfig.test-*.json`（`test-client`、`test-company`、`test-harness`、`test-vendor-bridge`）并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（不写分数计数：随测试树增删必漂，零漏网由 `typecheck-coverage-claim.spec` 用真实 TS 配置解析器机械守卫）。
+- 不默认全量：本地按 §2 选最小证据；CI = 结构门禁 + 干净环境差异；pre-push = 免浏览器/免 `DSH_HOME` 的秒级确定性安全网（无条件 `verify` + 按改动面分派，未分类 fail-closed；规则唯一家 = `tools/lib/core/asset-lanes.mjs`）。
+- **真入口面（`client-load` / `preset` / `replay`）**：不再阻塞 `git push`；改由开发收口 `source run/env.sh && pnpm smoke:surface`、触及插件或车道时的 macOS CI、每周 `fresh-clone.yml` 与发版前 `pnpm release --verify` 兜底。
+- **执行下限** = 关键模块阈值（[`vitest.config.ts`](../vitest.config.ts) `coverage.thresholds`）+ **全量棘轮** `checks/lib/coverage-baseline.json`（只升不降；新文件 80/70 下限；<50% 已知空洞须豁免并写移除条件）；`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与阶段收口执行。失败类决策表 = [tests/failure-classes.md](../tests/failure-classes.md)。
+- **tests 的类型面（全量覆盖）**：由四套 `tsconfig.test-*.json` 并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（不写分数计数：随测试树增删必漂，零漏网由 `typecheck-coverage-claim.spec` 用真实 TS 配置解析器机械守卫）。
 - **自测轮**（全门禁 sweep + UX 走查 + entry-probe 语义探针）：agent 阶段收口时提案、用户批后跑（2026-10-04 定）；预算按 [policy §P3](./policy.md) 轻任务纪律。
 - **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面——4 个常驻真模型判据探针（dual-ceo / task-discovery / claim-race / dual-signoff，触发见头注；历史判据见 [collaboration-probe-evidence](../notes/archived/2026-10-09-collaboration-probe-evidence.md)）；机制面 E1/E2 与 `fs-guard-probe` 不变。

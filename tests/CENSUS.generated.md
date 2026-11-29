@@ -86,7 +86,7 @@
 | board-drift-probe | browser-visual | client UI | example | 2 |
 | browser-behavior-probe | browser-visual | client UI | example | 0 |
 | budget-panel-probe | browser-visual | client UI | example | 0 |
-| cdp-probe | browser-visual | client UI | example | 7 |
+| cdp-probe | browser-visual | client UI | example | 8 |
 | cultivation-ux-walkthrough-probe | browser-visual | client UI | example | 0 |
 | dag-midflight-probe | browser-visual | client UI | example | 0 |
 | dag-visual-probe | browser-visual | client UI | example | 2 |

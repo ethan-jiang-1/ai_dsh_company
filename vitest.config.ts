@@ -29,6 +29,7 @@ export default defineConfig({
       { find: '@deepseek-ai/dsh-remote-mock', replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/remote-mock/src/index.ts', import.meta.url)) },
       { find: '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster', replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/client-runtime/src/assembly/bundle-roster.ts', import.meta.url)) },
       { find: '@deepseek-ai/dsh-client-test-runtime/assembly', replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/client-runtime/src/assembly/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-client-test-runtime$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/client-runtime/src/index.ts', import.meta.url)) },
     ],
   },
   plugins: [tsconfigPaths({

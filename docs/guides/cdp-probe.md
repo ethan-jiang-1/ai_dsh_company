@@ -45,7 +45,8 @@ console.log），JSON verdict 的 `evidenceDir` 指向它；`--evidence` 让成�
 
 本仓借鉴当夜新踩平的（场景层已编码）：
 - **两段式导航**：冷 profile 直接带 token URL，303 换 cookie 链会丢状态、页面停在 "authentication required"（CPD 实测，body 只有 68 字节提示行）；先 `location.href = origin` 建立上下文，再带 token 进——完整挂载。
-- **驱动的 evaluate 不 await Promise**：`(async () => { … })()` 返回序列化 Promise 恒真值不可用——时序由场景侧 sleep 控制，页面动作用**同步 IIFE**。
+- **驱动的 evaluate 不 await Promise**：`(async () => { … })()` 返回序列化 Promise 恒真值不可用——页面动作一律用**同步 IIFE**，状态等待以 `waitForCondition` 轮询真实可观察态为主，严禁 `networkidle`（SSE 常开永不 settle）或用裸 sleep 替代就绪屏障。
+- **SSE 断连/重同步绊线**：除 `console.error` / 未捕获异常与 `__DSH_COMPANY_ERRORS__` 外，同步拦截 DSH 上游 SSE 断连/补洞告警（`connection lost` / `gap repair` / `discontinuous`），防连接自愈掩盖坏 wire。
 - **首启双模态**（Internal Testing Notice + Preview Notice，0.2.0 起两个）：每个新浏览器上下文
   都会弹，Continue 同名按钮逐个关。
 - **Start-chip 回切**：右栏开一个页签后 guide 列表被页签条替换——开下一个页签前先回 Start。

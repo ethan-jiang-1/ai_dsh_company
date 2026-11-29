@@ -34,7 +34,7 @@ description: Use when finishing any non-trivial change before reporting it done,
    （判据 = [policy.md §P1-B](../../../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)；**归档卡必须带 `## 修复证据`：
    改动面 / 红 / 绿（同一条命令）/ 提交（HEAD 祖先且改到改动面）**；这也是「手上有个 bug 先分诊」的入口）——
    非材料性当场修掉，commit 写根因与影响面，不建卡
-   ②行为值得钉吗（判据「变了我们要不要知道」→ replay 场景 / keyless 断言 / 视觉夹具；钉之前反证一次：把被测函数改成返回 null，断言仍绿 = 这条没钉住）
+   ②行为值得钉吗（判据「变了我们要不要知道」→ 按 [test-asset-definition](../test-asset-definition/SKILL.md) 选最低 DSH 原生底座沉淀，不把探索脚本留成慢 E2E；钉之前反证一次：把被测函数改成返回 null，断言仍绿 = 这条没钉住）
    ③撞到运行态事实没（→ 调试阶梯 / Note / 升级 probe）。**三问全「无」也是合法答案，如实记。**
 5. **指针收口。** 改过的路径/符号/默认值，在所有**活文档**里的引用是否都指到现行家
    （门禁 `bare-path` / `md-links` 查得到的部分交给门禁，查不到的——散文里的描述、表格里的行——自己过一遍）。
@@ -76,4 +76,5 @@ description: Use when finishing any non-trivial change before reporting it done,
 **本 skill 是收尾次序与六行回执形状的唯一家**（§5 与 orient 只链接，不复述）；
 Note 侧的完成定义 = [agent-note-definition](../agent-note-definition/SKILL.md)；
 门禁侧 = [gate-change-definition](../gate-change-definition/SKILL.md)；
+测试资产沉淀侧 = [test-asset-definition](../test-asset-definition/SKILL.md)；
 证据分层 = [testing.md](../../../docs/testing.md)。

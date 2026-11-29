@@ -1,6 +1,6 @@
 # tests/ · 加 spec 的门（薄；导航唯一家 = README）
 
-> 你为什么看到本文件：正在写 `tests/`。先看 README 的「改动面 → 最窄检查」。
+> 你为什么看到本文件：正在写 `tests/`。先看 [README](./README.md)「改动面 → 最窄检查」与完整完成定义 [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。
 
 ## 三问
 

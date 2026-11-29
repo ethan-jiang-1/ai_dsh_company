@@ -18,6 +18,9 @@
  * 4. Real `registerAttentionObservers` waterfall contract under valid & malformed payloads
  *    (`next()` is always called, valid approvals/questions enter registry while in-flight and clear
  *    on both resolve and reject).
+ * 5. Real `SlotTestRuntime.create()` production slot-renderer test (`registerSessionChrome` on
+ *    `sidebar.session.row.hover`): proves DSH's real `SlotRenderer` reacts to `locale.setLocale`
+ *    automatically without manual re-render AND tears down cleanly on `provider.dispose()` (HMR-safety).
  *
  * Does NOT prove: real Chromium CSS geometry, contrast, or viewport clipping (covered by `ui-scene.entry.mjs --audit-layout`).
  */
@@ -25,12 +28,14 @@ import { act, createElement, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { ok } from '@deepseek-ai/dsh-remote-mock'
+import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
 import { COMPANY_NS, en as companyEn, zh as companyZh, type CompanyKey, type CompanyT } from '../../packages/company-pack/src/client/locales.ts'
-import { SessionRowPulseHover } from '../../packages/company-pack/src/client/ux/session-chrome.tsx'
+import { registerSessionChrome, SessionRowPulseHover } from '../../packages/company-pack/src/client/ux/session-chrome.tsx'
 import { COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { SignoffComposerCard, type SignoffPendingInteraction } from '../../packages/company-pack/src/client/ux/signoff-card.tsx'
 import { createAttentionRegistry } from '../../packages/company-pack/src/client/wiring/attention-registry.ts'
@@ -368,5 +373,66 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
 
     dispose()
     expect(handlers.size).toBe(0)
+  })
+
+  it('SlotTestRuntime drives registerSessionChrome through production SlotRenderer with live locale updates and clean HMR dispose', async () => {
+    const runtime = await SlotTestRuntime.create()
+    try {
+      const locale = new LocaleRuntime(runtime.ctx)
+      runtime.ctx.provide('locale', locale)
+      runtime.slots.installLocale(locale)
+      locale.register(COMPANY_NS, { zh: companyZh, en: companyEn })
+      locale.setLocale('zh')
+
+      const ceoId = await runtime.sessions.add({
+        id: 'sess-slot-runtime-ceo',
+      })
+      act(() => {
+        runtime.sessions.list.update((draft) => {
+          draft.projectionsBySession = {
+            ...draft.projectionsBySession,
+            [ceoId]: {
+              revision: 1,
+              values: { agentPreset: 'ceo', agentTeam: { tasks: [{ status: 'in_progress' }] } },
+            },
+          } as typeof draft.projectionsBySession
+        })
+      })
+
+      await runtime.declare({
+        'sidebar.session.row.hover': { kind: 'list', scope: 'root' },
+        'sidebar.workspaces.session.menu.item': { kind: 'list', scope: 'root' },
+      } as never)
+
+      const attentionObs = {
+        getSnapshot: () => [{ jumpTo: ceoId, kind: 'approval' as const, label: 'Signoff' }],
+        subscribe: () => () => {},
+      }
+      const provider = await runtime.mount({
+        inject: ['slots', 'locale'],
+        apply: (ctx: typeof runtime.ctx) => {
+          registerSessionChrome(ctx, {
+            attentionObservable: attentionObs,
+            openHqOverview: () => {},
+            openHqCultivation: () => {},
+          })
+        },
+      })
+
+      const view = runtime.renderSlot('sidebar.session.row.hover' as never, { sessionId: ceoId } as never)
+      expect(view.container.textContent ?? '').toContain('CEO')
+      expect(view.container.textContent ?? '').toContain(companyZh['sessionPulse.pending'].replace('{count}', '1'))
+
+      // Real SlotRenderer reacts to locale.setLocale('en') with ZERO manual re-render!
+      act(() => { locale.setLocale('en') })
+      expect(view.container.textContent ?? '').toContain(companyEn['sessionPulse.pending'].replace('{count}', '1'))
+      assertEnglishUiClean(view.container.textContent ?? '', 'SlotTestRuntime live locale switch')
+
+      // HMR-safety: disposing provider fiber removes slot entry and clears rendered DOM
+      await provider.dispose()
+      expect(view.container.textContent?.trim()).toBe('')
+    } finally {
+      await runtime.dispose()
+    }
   })
 })

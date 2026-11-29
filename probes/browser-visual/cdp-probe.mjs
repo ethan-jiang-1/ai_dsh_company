@@ -116,6 +116,7 @@ const verdict = {
   askSession: null,
   askTranscriptTail: '',
   consoleProblems: [],
+  wireWarnings: [],
   exceptions: [],
   clientErrors: [],
   errorRingInstalled: false,
@@ -171,6 +172,15 @@ if (attachPort !== undefined) verdict.pageUrl = handle.pageUrl ?? '';
 const { evaluate, consoleProblems, exceptions } = handle;
 verdict.consoleProblems = consoleProblems;
 verdict.exceptions = exceptions;
+
+/**
+ * DSH upstream Web console tripwire (`vendor/dsh/apps/web/tests/scaffold.ts`):
+ * SSE disconnect / gap-repair / discontinuity self-healing warnings must fail the probe,
+ * never hide a broken wire behind eventual consistency.
+ */
+const WIRE_RESYNC_TRIPWIRE = /connection lost|gap repair|discontinuous/i;
+const hasFatalConsole = () =>
+  consoleProblems.some(p => p.startsWith('console.error') || WIRE_RESYNC_TRIPWIRE.test(p));
 
 /** 金样文本稳定判据：面板 async 读取未完成时不许录成期望。 */
 const LOADING_MARKERS = ['读取中…', '读取团队状态…', '加载中…'];
@@ -852,11 +862,12 @@ try {
   } catch { verdict.errorRingInstalled = false; verdict.clientErrors = []; }
 } finally {
   verdict.consoleProblems = consoleProblems.slice(0, 10);
+  verdict.wireWarnings = consoleProblems.filter(p => WIRE_RESYNC_TRIPWIRE.test(p)).slice(0, 10);
   verdict.exceptions = exceptions.slice(0, 10);
   const bad = verdict.composerReady !== true
     || (attachPort === undefined && verdict.brandPresent !== true)
     || (attachPort === undefined && verdict.tabFailures.length > 0)
-    || verdict.consoleProblems.some(p => p.startsWith('console.error'))
+    || hasFatalConsole()
     || verdict.exceptions.length > 0
     || verdict.clientErrors.length > 0
     || verdict.errorRingInstalled !== true
@@ -882,7 +893,7 @@ let exitCode = 0;
 if (verdict.booted === false || verdict.error !== undefined) exitCode = 1;
 if (verdict.composerReady !== true || (attachPort === undefined && verdict.brandPresent !== true)) exitCode = 1;
 if (attachPort === undefined && (verdict.tabsOpened.length !== tabs.length || verdict.tabFailures.length > 0)) exitCode = 1;
-if (verdict.consoleProblems.some(p => p.startsWith('console.error')) || verdict.exceptions.length > 0) exitCode = 1;
+if (hasFatalConsole() || verdict.exceptions.length > 0) exitCode = 1;
 if (verdict.clientErrors.length > 0) exitCode = 1;
 if (verdict.errorRingInstalled !== true) exitCode = 1;
 if (verdict.stepFailures.length > 0) exitCode = 1;

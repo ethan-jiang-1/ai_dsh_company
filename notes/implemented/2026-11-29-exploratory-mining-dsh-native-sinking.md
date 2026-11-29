@@ -18,7 +18,11 @@
    - **资产 3（P0，~0.16s）**：[host-observability-real-persistence.spec.ts](../../tests/host/logging/host-observability-real-persistence.spec.ts) — 进程内挂载真实 `SessionStore` + 真实 `JsonlSessionPersistence`（zstd v4 多帧）+ 真实 `gateToolCall` + 真实 `registerTeamSeatGuard` + `recordCompanySessionTrace` + `installCompanyHostLogger`，用 DSH `scanZstdFrames` 零子进程解包真盘文件，验证 `Producer ↔ v4 zstd 盘格式 ↔ session-diagnose --tree` 三方一致、4 类 `plugin:company/*` 无损持久化，以及宿主日志脱敏/降噪/有界环/安全序列化/幂等释放；
    - **资产 4（P1，静态门 ~0.3s 并入 `pnpm lint`）**：[company-static-audit.mjs](../../checks/lib/company-static-audit.mjs) 新增阻断规则 `R5:scoped-inject-escape`（零新门禁文件，守 `MAX_GATES = 75`），在编译/lint 阶段静态拦截 `ctx.inject(..., (scoped) => ...)` 回调（含简写箭头表达式体）内逃逸到外层 `ctx.effect` / `ctx.on('dispose', ...)` 或向 `register*(ctx)` / `install*(ctx)` / `trackReturnToMain(ctx)` 传外层 `ctx`；负例由 [company-static-audit.spec.ts](../../tests/tools/company-static-audit.spec.ts) 钉死；
    - **资产 5（P1，薄第 3 层升级 ~25s + 慢探针减法）**：在 [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs) `--audit-layout` 中补齐 `390×844` 移动端 HQ 几何（light/dark）与 `8d0c5600` 禁用上游 UI 零泄漏断言，在 [ui-scene.entry.mjs](../../checks/lanes/ui-scene.entry.mjs) `--isolated` 补齐真实宿主 `logs/company-host.log` 世界状态核验（在场、零 error、零未脱敏 `token=`/`Bearer`/`sk-`）；同时直接退役删除 3 支已过期且零消费者的慢视觉探针（`attention-panel-probe` / `presence-panel-probe` / `cultivation-ux-scenarios-probe`，历史归 git），活跃探针棘轮 `MAX_PROBES` 由 `66 → 63`（[test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts)）。
-3. **固化下沉规则**：在 [tests/failure-classes.md](../../tests/failure-classes.md) 更新失败类 #2/#6/#9/#10 载体与「端到端探索 → DSH 原生下沉漏斗」。
+3. **固化下沉规则、武器梯队与可执行宪章**：
+   - [docs/testing.md](../../docs/testing.md) `§3.10–11` 补立 DSH 原生底座优先、Client 插件双红线（可见行为 + HMR `dispose()`）与薄浏览器确定性红线（`pageerror` + SSE 断连/重同步拦截 + 禁 `networkidle`/裸 sleep + 宿主双证）；
+   - [tests/failure-classes.md](../../tests/failure-classes.md) 更新失败类 #2/#6/#9/#10 并建立「DSH 原生测试武器梯队（1→7 优先级表）」；
+   - 新增自动触发的完成定义技能 [test-asset-definition](../../.agents/skills/test-asset-definition/SKILL.md) 并在 [tests/AGENTS.md](../../tests/AGENTS.md) 与 [close-out-definition](../../.agents/skills/close-out-definition/SKILL.md) 接线；
+   - 配套底座实装：在 [vitest.config.ts](../../vitest.config.ts) 与 [tsconfig.test-client.json](../../tsconfig.test-client.json) 接通顶层 `@deepseek-ai/dsh-client-test-runtime`（`SlotTestRuntime.create()`），并在 [company-slot-interactions.spec.ts](../../tests/client/company-slot-interactions.spec.ts) 用真实 `SlotRenderer` 实跑 live 切语 + HMR `dispose()`；在 [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs) 按上游 `vendor/dsh/apps/web/tests/scaffold.ts` 补齐 SSE 断连/补洞告警绊线（`connection lost|gap repair|discontinuous`），同步清理 [docs/guides/cdp-probe.md](../../docs/guides/cdp-probe.md) 过时裸 sleep 措辞。
 
 ## 输掉的方案
 
@@ -41,16 +45,16 @@
 | 层 | 失败类 | 命令与负控（见过红） |
 |---|---|---|
 | keyless 单测（资产 1） | 注册生命周期 / 配置组合 | `pnpm exec vitest run tests/client/company-client-lifecycle-and-surface.spec.ts`：修复前 `srFiber1.dispose()` 真实报红 `userText rules must dispose when sidebarRight unloads: expected 2 to be 0`（9ms）；修复 `client/index.ts` / `sidebar-right-guard.ts` / `register-s3-ux.ts` 后 3/3 绿（tests 2.13s） |
-| keyless 单测（资产 2） | client UI | `pnpm exec vitest run tests/client/company-slot-interactions.spec.ts`：未注册 `session/page` 时 `RemoteMock.assertNoUnmatched` 实红；补齐后 3/3 绿（tests 2.33s） |
+| keyless 单测（资产 2） | client UI | `pnpm exec vitest run tests/client/company-slot-interactions.spec.ts`：未注册 `session/page` 时 `RemoteMock.assertNoUnmatched` 实红；新增 `SlotTestRuntime.create()` 用例在未写入 `list.projectionsBySession` 时实红（`expected '' to contain 'CEO'`），经 `runtime.sessions.list.update` 写入后真实 `SlotRenderer` 自动响应 `locale.setLocale('en')` 与 `provider.dispose()` 清空，4/4 绿（tests 2.44s，其中 SlotTestRuntime 用例 ~16ms） |
 | keyless 真持久化（资产 3） | 会话持久化 | `pnpm exec vitest run tests/host/logging/host-observability-real-persistence.spec.ts`：仅单帧解压时 `commands` 报红 `expected [] to match object`；接通 DSH `scanZstdFrames` 多帧解压、真实 `registerTeamSeatGuard` 与日志脱敏/降噪/环边界用例后 3/3 绿（tests 164ms） |
 | 静态门（资产 4） | 注册生命周期 | `pnpm exec vitest run tests/tools/company-static-audit.spec.ts`（17/17 绿，含 `R5:scoped-inject-escape` 块体与简写箭头体负例拦截 `ctx.effect` / `ctx.on('dispose')` / `registerDemo(ctx)` / `trackReturnToMain(ctx)`）+ `node checks/audit/company-static-audit.mjs --strict`（scanned=178 violations=0） |
-| 薄真浏览器（资产 5） | client UI / 会话持久化 | `node tools/dev/build-client.mjs && source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout`：ALL PASS（`disabled-upstream-ui leakedCount=0`，`hq-mobile 390x844 light/dark docOverflow=false`，宿主 `logs/company-host.log` 世界状态与 `token=`/`Bearer`/`sk-` 脱敏断言全绿） |
-| 全量门禁 | 全部 | `pnpm verify` 75/75 ALL PASS、`pnpm typecheck` 5 套 tsconfig 0 errors、`pnpm lint` 0 warnings/0 errors（静态审计 178 文件 0 违例）、`pnpm dup` 0 clones、`pnpm test:checks` 12/12 PASS、`pnpm notes:audit` 全 0、`pnpm test` 315/315 文件 3035/3035 用例全绿、`pnpm coverage:ratchet` PASS（249 文件，含 `host-observability.ts` 达标且 `company-static-audit.mjs` 升至 90.94/87.78）、`vendor/dsh/` 0 字节改动；独立盲审见下 |
+| 薄真浏览器（资产 5） | client UI / 会话持久化 | `node tools/dev/build-client.mjs && source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout`：ALL PASS（`disabled-upstream-ui leakedCount=0`，`hq-mobile 390x844 light/dark docOverflow=false`，SSE `WIRE_RESYNC_TRIPWIRE` `wireWarnings=[]`，宿主 `logs/company-host.log` 世界状态与 `token=`/`Bearer`/`sk-` 脱敏断言全绿） |
+| 全量门禁 | 全部 | `pnpm verify` 75/75 ALL PASS（含 `docs/testing.md` 10362/11136B 留白 6.95%）、`pnpm typecheck` 5 套 tsconfig 0 errors（含顶层 `@deepseek-ai/dsh-client-test-runtime`）、`pnpm lint` 0 warnings/0 errors（静态审计 178 文件 0 违例）、`pnpm dup` 0 clones、`pnpm test:checks` 12/12 PASS、`pnpm notes:audit` 全 0、`pnpm test` 315/315 文件 3036/3036 用例全绿、`pnpm coverage:ratchet` PASS（249 文件）、`vendor/dsh/` 0 字节改动；独立盲审见下 |
 
 ## 语义审阅
 
-- **首轮独立只读盲审（`2cfaef70-1b8c-45ba-9295-9424020ce4ef`，FAIL → 4 Blocker）**：指出 ① 退役 3 支慢探针后旧 Note/归档卡留有 3 处断链；② `ui-scene.entry.mjs` 宿主机密脱敏检测带 `&& !includes('token=<redacted>')` 存在假绿绕过；③ `R5:scoped-inject-escape` 用 `forEachChild(cb.body)` 漏掉简写箭头表达式体；④ 3 支新 spec 头注与实现存在过度宣称（缺独立 `sessions` 子 fiber 卸载测试、缺 `document.activeElement` 焦点断言、未实调 `registerTeamSeatGuard`）。
-- **二轮复审清零（`2cfaef70-1b8c-45ba-9295-9424020ce4ef`，PASS → 0 Blocker）**：确认上述 4 项阻断与全部非阻断建议已真实修复并对齐，`vendor/dsh/` 零改动，所有门禁与测试层诚实闭环。
+- **首批 5 资产独立盲审（`2cfaef70-1b8c-45ba-9295-9424020ce4ef`）**：首轮指出 4 项阻断（历史断链、脱敏正则绕过、简写箭头漏扫、spec 头注过宣），全修后二轮 **PASS（0 Blocker）**。
+- **宪章与 `SlotTestRuntime`/SSE 底座批独立盲审（`2b89a3e2-e498-4b0f-bed4-938b39f216d7`）**：确认 `SlotTestRuntime` 源码面接入、真实 `SlotRenderer` 切语/HMR 销毁与 `cdp-probe` SSE 绊线全部成立，指出 3 项文档/Note 阻断与 2 项建议（① 本 Note 验证表未刷新至 4/4 与 3036 用例；② `test-asset-definition/SKILL.md` 复述了 `failure-classes.md` 梯队表违背单家原则；③ `failure-classes.md` 把 `agent-loop-testkit` 误标为 `tests/` 已接且将 `SlotRenderer` 写作 `UiRenderer`；另建议 `hasFatalConsole` 去顺序依赖与 `cdp-probe.md` 措辞对齐）——已逐项全部修复清零。
 
 ## 未覆盖轴
 

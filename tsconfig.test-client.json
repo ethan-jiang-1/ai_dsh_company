@@ -56,6 +56,9 @@
       "@deepseek-ai/dsh-client-test-runtime/assembly": [
         "./vendor/dsh/packages/test-support/client-runtime/lib/types/assembly/index.d.ts"
       ],
+      "@deepseek-ai/dsh-client-test-runtime": [
+        "./vendor/dsh/packages/test-support/client-runtime/lib/types/index.d.ts"
+      ],
       "react": [
         "./vendor/dsh/node_modules/@types/react"
       ],
