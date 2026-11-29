@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   DELEGATION_HEADER_SECTION,
   DELEGATION_SEAT_SECTION,
@@ -10,6 +10,7 @@ import {
   registerDelegationContracts,
   supportSeatNote,
 } from '../../../packages/company-pack/src/host/prompt/delegation-contracts.ts'
+import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
 
 // 负例留证 2026-11-11：把 team 判据从 `seat.teamCollaborate` 改回 `seat.teamLead` ⇒「teammate: collaboration」
 // 用例红（协作面被删）；还原 → 8 passed。BUG-077
@@ -40,9 +41,14 @@ interface HarnessOptions {
   readonly depth?: number
 }
 
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
 interface Harness {
-  readonly ctx: unknown
-  readonly fire: () => void
+  readonly ctx: Context
+  readonly fire: () => Promise<void>
   readonly sections: Array<{ name: string; order: number; text: string }>
   readonly warnings: string[]
 }
@@ -50,54 +56,40 @@ interface Harness {
 function harness(options: HarnessOptions): Harness {
   const sections: Array<{ name: string; order: number; text: string }> = []
   const warnings: string[] = []
-  const listeners = new Map<string, ((payload: unknown) => void)[]>()
-  const tools = new Set(options.tools ?? [])
-  const ctx = {
-    logger: { warn: (message: string) => { warnings.push(message) } },
-    on: (name: string, listener: (payload: unknown) => void) => {
-      listeners.set(name, [...(listeners.get(name) ?? []), listener])
-    },
+  const host = new Context()
+  const warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+  Object.defineProperty(host, 'logger', {
+    configurable: true,
+    value: Object.assign(() => ({ info: () => {}, warn, error: () => {} }), { info: () => {}, warn, error: () => {} }),
+  })
+  const agentHarness = createRealAgentHarness({
+    ...(options.preset === undefined ? {} : { preset: options.preset }),
+    ...(options.parentSession === undefined ? {} : { parentSession: options.parentSession }),
+    ...(options.depth === undefined ? {} : { delegationDepth: options.depth }),
+    fixedTools: options.tools ?? [],
+    ...(options.role === 'none' || options.role === undefined ? {} : { teamRole: options.role }),
+  })
+  if (options.role === 'none') {
+    agentHarness.agent.ctx.provide('agentTeams', { tryMembership: () => undefined } as never)
+  } else if (options.role === undefined) {
+    agentHarness.agent.ctx.provide('agentTeams', { tryMembership: () => ({ role: 'lead' }) } as never)
   }
-  const presets = options.preset === undefined ? undefined : { composedPreset: () => options.preset }
-  const scope = {
-    get: (name: string) => {
-      if (name === 'agentPresets') return presets
-      if (name === 'tools') return { get: (toolName: string) => tools.has(toolName) ? { name: toolName } : undefined }
-      return undefined
-    },
-    systemPrompt: {
-      getSectionOrder: () => 2800,
-      section: (section: { name: string; order: number; text: string }) => {
-        sections.push(section)
-        return () => {}
-      },
-    },
-    effect: (callback: () => () => unknown) => { callback() },
-  }
-  const agent = {
-    ctx: {
-      get: (name: string) => {
-        if (name === 'agentPresets') return presets
-        if (name === 'agentTeams') {
-          return { tryMembership: () => options.role === 'none' ? undefined : { role: options.role ?? 'lead' } }
-        }
-        return undefined
-      },
-      inject: (_deps: readonly string[], callback: (value: unknown) => void) => { callback(scope) },
-    },
-    session: {
-      header: {
-        ...(options.parentSession === undefined ? {} : { parentSession: options.parentSession }),
-        ...(options.depth === undefined ? {} : { delegationDepth: options.depth }),
-      },
-    },
-  }
+  disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+
   return {
-    ctx,
+    ctx: host,
     sections,
     warnings,
-    fire: () => {
-      for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
+    fire: async () => {
+      emitAgentCreated(host, agentHarness.agent)
+      await new Promise(resolve => { setImmediate(resolve) })
+      for (const s of agentHarness.sections.values()) {
+        sections.push({
+          name: s.name,
+          order: s.order ?? 2800,
+          text: typeof s.text === 'function' ? s.text() : s.text,
+        })
+      }
     },
   }
 }
@@ -105,12 +97,12 @@ function harness(options: HarnessOptions): Harness {
 const names = (h: Harness): string[] => h.sections.map(section => section.name)
 
 describe('registerDelegationContracts', () => {
-  it('CEO root: collaboration + Lead-only spawn; no fork/workflow/retry', () => {
+  it('CEO root: collaboration + Lead-only spawn; no fork/workflow/retry', async () => {
     const dir = content()
     try {
       const h = harness({ preset: 'ceo', tools: ['spawn_teammate', 'team_task_list'], role: 'lead' })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(names(h)).toEqual([
         DELEGATION_HEADER_SECTION,
         `${DELEGATION_SECTION_PREFIX}spawn`,
@@ -128,7 +120,7 @@ describe('registerDelegationContracts', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('COO root: spawn/fork/collaboration/Lead spawn/retry; no workflow section', () => {
+  it('COO root: spawn/fork/collaboration/Lead spawn/retry; no workflow section', async () => {
     const dir = content()
     try {
       const h = harness({
@@ -136,8 +128,8 @@ describe('registerDelegationContracts', () => {
         tools: ['subagent', 'subagent_fork', 'subagent_retry', 'spawn_teammate', 'team_task_list'],
         role: 'lead',
       })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(names(h)).toEqual([
         DELEGATION_HEADER_SECTION,
         `${DELEGATION_SECTION_PREFIX}spawn`,
@@ -150,7 +142,7 @@ describe('registerDelegationContracts', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('vp-eng root: every channel, collaboration + Lead spawn', () => {
+  it('vp-eng root: every channel, collaboration + Lead spawn', async () => {
     const dir = content()
     try {
       const h = harness({
@@ -158,8 +150,8 @@ describe('registerDelegationContracts', () => {
         tools: ['subagent', 'subagent_fork', 'subagent_retry', 'workflow', 'spawn_teammate', 'team_task_list'],
         role: 'lead',
       })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(names(h)).toEqual([
         DELEGATION_HEADER_SECTION,
         `${DELEGATION_SECTION_PREFIX}spawn`,
@@ -172,7 +164,7 @@ describe('registerDelegationContracts', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('teammate: collaboration present, Lead-only spawn absent (BUG-077)', () => {
+  it('teammate: collaboration present, Lead-only spawn absent (BUG-077)', async () => {
     const dir = content()
     try {
       const h = harness({
@@ -182,8 +174,8 @@ describe('registerDelegationContracts', () => {
         parentSession: 'parent',
         depth: 1,
       })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(names(h)).toEqual([
         DELEGATION_HEADER_SECTION,
         `${DELEGATION_SECTION_PREFIX}spawn`,
@@ -201,7 +193,7 @@ describe('registerDelegationContracts', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('CEO teammate: no usable child channel ⇒ no spawn section/header (BUG-079)', () => {
+  it('CEO teammate: no usable child channel ⇒ no spawn section/header (BUG-079)', async () => {
     const dir = content()
     try {
       const h = harness({
@@ -211,8 +203,8 @@ describe('registerDelegationContracts', () => {
         parentSession: 'parent',
         depth: 1,
       })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(names(h)).toEqual([
         DELEGATION_HEADER_SECTION,
         `${DELEGATION_SECTION_PREFIX}team`,
@@ -223,7 +215,7 @@ describe('registerDelegationContracts', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('named child: no team surface (not in the roster), even with team tools on the face', () => {
+  it('named child: no team surface (not in the roster), even with team tools on the face', async () => {
     const dir = content()
     try {
       const h = harness({
@@ -232,20 +224,20 @@ describe('registerDelegationContracts', () => {
         role: 'none',
         parentSession: 'parent',
       })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(names(h)).not.toContain(`${DELEGATION_SECTION_PREFIX}team`)
       expect(names(h)).not.toContain(`${DELEGATION_SECTION_PREFIX}team-spawn`)
       expect(names(h)).toContain(`${DELEGATION_SECTION_PREFIX}workflow`)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('support root: no header/sections except the seat correction (BUG-072/076)', () => {
+  it('support root: no header/sections except the seat correction (BUG-072/076)', async () => {
     const dir = content()
     try {
       const h = harness({ preset: 'worker', tools: ['spawn_teammate', 'team_task_list'], role: 'lead' })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(names(h)).toEqual([DELEGATION_SEAT_SECTION])
       const note = h.sections[0]?.text ?? ''
       expect(note).toContain('support capability seat')
@@ -255,80 +247,61 @@ describe('registerDelegationContracts', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('no available channel: no header/sections, no seat note for a support child', () => {
+  it('no available channel: no header/sections, no seat note for a support child', async () => {
     const dir = content()
     try {
       const h = harness({ preset: 'worker', tools: [], role: 'teammate', parentSession: 'parent' })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(h.sections).toHaveLength(0)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('missing one content file: warn and inject nothing (fail-safe)', () => {
+  it('missing one content file: warn and inject nothing (fail-safe)', async () => {
     const dir = content('team-spawn')
     try {
       const h = harness({ preset: 'vp-eng', tools: ['workflow', 'spawn_teammate'], role: 'lead' })
-      registerDelegationContracts(h.ctx as never, dir)
-      h.fire()
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
       expect(h.sections).toHaveLength(0)
       expect(h.warnings.join('\n')).toContain('delegation 政策段缺失')
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('tools.get 抛错或缺失时安全视为不可用，不中断其余通道注入', () => {
+  it('tools.get 抛错或缺失时安全视为不可用，不中断其余通道注入', async () => {
     const dir = content()
     try {
-      const sections: Array<{ name: string; text: string }> = []
-      const listeners = new Map<string, ((payload: unknown) => void)[]>()
-      const ctx = {
-        logger: { warn: () => {} },
-        on: (name: string, fn: (payload: unknown) => void) => {
-          listeners.set(name, [...(listeners.get(name) ?? []), fn])
-        },
-      }
-      const agent = {
-        ctx: {
-          get: (name: string) => name === 'agentPresets' ? { composedPreset: () => 'vp-eng' } : undefined,
-          inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
-            cb({
-              get: (name: string) => {
-                if (name === 'agentPresets') return { composedPreset: () => 'vp-eng' }
-                if (name === 'tools') return { get: () => { throw new Error('scope mismatch') } }
-                return undefined
-              },
-              systemPrompt: {
-                getSectionOrder: () => 2800,
-                section: (s: { name: string; text: string }) => { sections.push(s) },
-              },
-            })
-            return { dispose: async () => {} }
-          },
-        },
-      }
-      registerDelegationContracts(ctx as never, dir)
-      for (const fn of listeners.get('agent/created') ?? []) {
-        fn({ agent })
-        fn({
-          agent: {
-            ctx: {
-              get: (name: string) => name === 'agentPresets' ? { composedPreset: () => 'ceo' } : undefined,
-              inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
-                cb({
-                  get: () => undefined,
-                  systemPrompt: {
-                    getSectionOrder: () => 2800,
-                    section: (s: { name: string; text: string }) => { sections.push(s) },
-                  },
-                })
-                return { dispose: async () => {} }
-              },
-            },
-          },
-        })
-      }
-      expect(sections.map(s => s.name)).toContain(DELEGATION_HEADER_SECTION)
+      const host = new Context()
+      const throwingAgent = createRealAgentHarness({ preset: 'vp-eng' })
+      throwingAgent.agent.ctx.provide('tools', { get: () => { throw new Error('scope mismatch') } } as never)
+      const noToolsAgent = createRealAgentHarness({ preset: 'ceo' })
+      disposers.push(
+        () => throwingAgent.disposeAgent(host),
+        () => noToolsAgent.disposeAgent(host),
+        () => host.fiber.dispose(),
+      )
+      registerDelegationContracts(host, dir)
+      emitAgentCreated(host, throwingAgent.agent)
+      emitAgentCreated(host, noToolsAgent.agent)
+      await new Promise(resolve => { setImmediate(resolve) })
+      expect([...throwingAgent.sections.keys()]).toContain(DELEGATION_HEADER_SECTION)
       expect(supportSeatNote(undefined)).toContain('support capability seat, not a company role')
+
+      // scope !== agent.ctx 时 composedPresetOf(scope) 返回 undefined 并回 fallback agent.ctx
+      const hostFallback = new Context()
+      const agentCtx = new Context()
+      const sections: string[] = []
+      agentCtx.provide('systemPrompt', {
+        getSectionOrder: () => 2800,
+        section: (s: { name: string }) => { sections.push(s.name); return () => {} },
+      } as never)
+      agentCtx.provide('tools', undefined as never)
+      agentCtx.provide('agentPresets', { composedPreset: (target: unknown) => target === agentCtx ? 'vp-eng' : undefined } as never)
+      disposers.push(() => agentCtx.fiber.dispose(), () => hostFallback.fiber.dispose())
+      registerDelegationContracts(hostFallback, dir)
+      emitAgentCreated(hostFallback, { ctx: agentCtx })
+      await new Promise(resolve => { setImmediate(resolve) })
+      expect(sections).toContain(DELEGATION_HEADER_SECTION)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })

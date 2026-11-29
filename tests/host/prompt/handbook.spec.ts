@@ -5,10 +5,16 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { readHandbook, registerHandbook, HANDBOOK_SECTION } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
 import { handbookSkipPresets } from '../../../tools/lib/company/delegation-model.mjs'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
+import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
+
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
 
 function content(): string {
   const dir = mkdtempSync(join(tmpdir(), 'handbook-content-'))
@@ -88,98 +94,54 @@ describe('readHandbook', () => {
 })
 
 describe('registerHandbook', () => {
-  it('agent/created 时注册 systemPrompt section（agent 作用域）', () => {
+  it('agent/created 时注册 systemPrompt section（agent 作用域）', async () => {
     const dir = content()
-    const sections: Array<{ name: string; text: () => string }> = []
-    const listeners = new Map<string, ((payload: unknown) => void)[]>()
-    const ctx = {
-      logger: { warn: () => {} },
-      on: (name: string, listener: (payload: unknown) => void) => {
-        listeners.set(name, [...(listeners.get(name) ?? []), listener])
-      },
-    }
-    const agent = {
-      ctx: {
-        inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-          callback({ systemPrompt: { section: (section: { name: string; text: () => string }) => {
-            sections.push(section)
-            return () => {}
-          } } })
-          return { dispose: async () => {} }
-        },
-      },
-    }
+    const host = new Context()
+    const agentHarness = createRealAgentHarness()
+    disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
     try {
-      registerHandbook(ctx as never, dir)
-      for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
-      expect(sections).toHaveLength(1)
-      expect(sections[0]?.name).toBe(HANDBOOK_SECTION)
-      expect(sections[0]?.text()).toContain('只认本手册的规则')
+      registerHandbook(host, dir)
+      emitAgentCreated(host, agentHarness.agent)
+      await new Promise(resolve => { setImmediate(resolve) })
+      expect(agentHarness.sections.size).toBe(1)
+      expect(agentHarness.sections.has(HANDBOOK_SECTION)).toBe(true)
+      expect(agentHarness.readSectionText(HANDBOOK_SECTION)).toContain('只认本手册的规则')
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('skipPresets：worker 不注册公司手册（执行手不是公司角色）', () => {
+  it('skipPresets：worker 不注册公司手册（执行手不是公司角色）', async () => {
     const dir = content()
-    const sections: Array<{ name: string }> = []
-    const listeners = new Map<string, ((payload: unknown) => void)[]>()
-    let injected = false
-    const ctx = {
-      logger: { warn: () => {} },
-      on: (name: string, listener: (payload: unknown) => void) => {
-        listeners.set(name, [...(listeners.get(name) ?? []), listener])
-      },
-    }
-    const agent = {
-      ctx: {
-        get: (name: string) => name === 'agentPresets' ? { composedPreset: () => 'worker' } : undefined,
-        inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-          injected = true
-          callback({ systemPrompt: { section: (section: { name: string }) => {
-            sections.push(section)
-            return () => {}
-          } } })
-          return { dispose: async () => {} }
-        },
-      },
-    }
+    const host = new Context()
+    const agentHarness = createRealAgentHarness({ preset: 'worker' })
+    disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
     try {
-      registerHandbook(ctx as never, dir, undefined, { skipPresets: ['worker'] })
-      for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
-      expect(injected).toBe(false)
-      expect(sections).toHaveLength(0)
+      registerHandbook(host, dir, undefined, { skipPresets: ['worker'] })
+      emitAgentCreated(host, agentHarness.agent)
+      await new Promise(resolve => { setImmediate(resolve) })
+      expect(agentHarness.sections.size).toBe(0)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('BUG-342：override 为目录或 symlink 时 registerHandbook 记录 warn 且不打崩注册', () => {
+  it('BUG-342：override 为目录或 symlink 时 registerHandbook 记录 warn 且不打崩注册', async () => {
     const dir = content()
     const workspace = mkdtempSync(join(tmpdir(), 'handbook-reg-dir-'))
     const warnings: string[] = []
-    const sections: Array<{ name: string; text: () => string }> = []
-    const listeners = new Map<string, ((payload: unknown) => void)[]>()
-    const ctx = {
-      logger: { warn: (msg: string) => { warnings.push(msg) } },
-      on: (name: string, listener: (payload: unknown) => void) => {
-        listeners.set(name, [...(listeners.get(name) ?? []), listener])
-      },
-    }
-    const agent = {
-      ctx: {
-        inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-          callback({ systemPrompt: { section: (section: { name: string; text: () => string }) => {
-            sections.push(section)
-            return () => {}
-          } } })
-          return { dispose: async () => {} }
-        },
-      },
-    }
+    const host = new Context()
+    const warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')) }
+    Object.defineProperty(host, 'logger', {
+      configurable: true,
+      value: Object.assign(() => ({ info: () => {}, warn, error: () => {} }), { info: () => {}, warn, error: () => {} }),
+    })
+    const agentHarness = createRealAgentHarness()
+    disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
     try {
       mkdirSync(join(workspace, RUN_BUNDLE_PATHS.overrides, 'AGENTS.md'), { recursive: true })
-      registerHandbook(ctx as never, dir, workspace)
-      for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
+      registerHandbook(host, dir, workspace)
+      emitAgentCreated(host, agentHarness.agent)
+      await new Promise(resolve => { setImmediate(resolve) })
       expect(warnings.some(w => w.includes('AGENTS.md') || w.includes('覆盖'))).toBe(true)
-      expect(sections).toHaveLength(1)
-      expect(sections[0]?.text()).toContain('只认本手册的规则')
+      expect(agentHarness.sections.size).toBe(1)
+      expect(agentHarness.readSectionText(HANDBOOK_SECTION)).toContain('只认本手册的规则')
     } finally {
       rmSync(dir, { recursive: true, force: true })
       rmSync(workspace, { recursive: true, force: true })
@@ -188,49 +150,33 @@ describe('registerHandbook', () => {
 })
 
 /** 注册一次 handbook，返回该 preset 被注册的 section（`agent/created` 触发）。 */
-function sectionsFor(dir: string, preset: string, options?: { skipPresets?: readonly string[] }): Array<{ name: string }> {
-  const sections: Array<{ name: string }> = []
-  const listeners = new Map<string, ((payload: unknown) => void)[]>()
-  const ctx = {
-    logger: { warn: () => {} },
-    on: (name: string, listener: (payload: unknown) => void) => {
-      listeners.set(name, [...(listeners.get(name) ?? []), listener])
-    },
-  }
-  const agent = {
-    ctx: {
-      get: (name: string) => name === 'agentPresets' ? { composedPreset: () => preset } : undefined,
-      inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-        callback({ systemPrompt: { section: (section: { name: string }) => {
-          sections.push(section)
-          return () => {}
-        } } })
-        return { dispose: async () => {} }
-      },
-    },
-  }
-  registerHandbook(ctx as never, dir, undefined, options)
-  for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
-  return sections
+async function sectionsFor(dir: string, preset: string, options?: { skipPresets?: readonly string[] }): Promise<Array<{ name: string }>> {
+  const host = new Context()
+  const agentHarness = createRealAgentHarness({ preset })
+  disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+  registerHandbook(host, dir, undefined, options)
+  emitAgentCreated(host, agentHarness.agent)
+  await new Promise(resolve => { setImmediate(resolve) })
+  return [...agentHarness.sections.values()]
 }
 
 describe('worker family 的 handbook 边界（BUG-047）', () => {
-  it('默认跳过整张非角色表：worker family 与质量环能力档都不注入', () => {
+  it('默认跳过整张非角色表：worker family 与质量环能力档都不注入', async () => {
     const dir = content()
     try {
       // 期望集合来自模型（不是被删窄的运行时表），这样“少跳一个 profile”会真红。
       expect([...handbookSkipPresets()]).toEqual(['worker', 'worker-researcher', 'worker-orchestrator', 'quality-loop-producer', 'quality-loop-verifier'])
       for (const preset of handbookSkipPresets()) {
-        expect(sectionsFor(dir, preset), preset).toHaveLength(0)
+        expect(await sectionsFor(dir, preset), preset).toHaveLength(0)
       }
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  it('full role 仍注入；显式 skipPresets 仍是覆盖旋钮', () => {
+  it('full role 仍注入；显式 skipPresets 仍是覆盖旋钮', async () => {
     const dir = content()
     try {
-      expect(sectionsFor(dir, 'vp-eng')).toHaveLength(1)
-      expect(sectionsFor(dir, 'ceo', { skipPresets: ['ceo'] })).toHaveLength(0)
+      expect(await sectionsFor(dir, 'vp-eng')).toHaveLength(1)
+      expect(await sectionsFor(dir, 'ceo', { skipPresets: ['ceo'] })).toHaveLength(0)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })

@@ -10,13 +10,18 @@
 // 负例留证 2026-11-10：去掉 blockedReason / 改回旧「无 workspace/身份/lease 问题」文案 ⇒「回执点名真实原因（BUG-058）」用例红；还原即绿。
 
 // 负例留证 2026-11-10：删掉 slug 校验 ⇒「越界 slug」用例红（读根外 + 调用 checker；BUG-057）；还原即绿。
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { resolveDeliverablePath } from '../../../packages/company-pack/src/host/commands/deliverable-path.ts'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
 import { parsePrdCheck, registerPrdCommand } from '../../../packages/company-pack/src/host/commands/prd-command.ts'
+
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
 
 const doc = (json: string) => `# 文档\n\n\`\`\`json\n${json}\n\`\`\`\n`
 const mrdJson = JSON.stringify({
@@ -60,8 +65,10 @@ const prdText = ({ source = '[MR-001]' } = {}): string => `${PRD_HEAD}
 function mount(workspace = '/w', options = {}) {
   type Def = { handler: (input: { readonly rawInput: string, readonly agent?: { session?: { header?: { cwd?: string } } } }) => Promise<{ readonly kind: string, readonly text: string }> }
   let definition: Def | undefined
-  const ctx = { commands: { register: (def: Def) => { definition = def } } }
-  registerPrdCommand(ctx as unknown as Context, { dataBlocked: false, workspace, ...options })
+  const ctx = new Context()
+  disposers.push(() => ctx.fiber.dispose())
+  ctx.provide('commands', { register: (def: Def) => { definition = def; return () => {} } } as never)
+  registerPrdCommand(ctx, { dataBlocked: false, workspace, ...options })
   return definition as Def
 }
 

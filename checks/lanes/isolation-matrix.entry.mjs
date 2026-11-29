@@ -4,7 +4,7 @@
 // 成本：~1-2 分钟 keyless（真 tarball 安装 + 每个 case 一次 boot；global 通道需要网络）
 // 前置：已导出 `_dist/dsh-company-pack-<version>.tgz`；PATH 里有真实 `dsh`（global 通道）
 //
-// 证明形状（只证明这里列出的落点/身份边界，不证明两 home 全隔离——那是 multi-install 的事）：
+// 证明形状（只证明这里列出的落点/身份边界，不证明两 home 全隔离——那是 install-lifecycle 的事）：
 // - no-workspace：没有 DSH_COMPANY_HOME ⇒ 不建默认盘、不写 home bundle、输出可操作告警；
 // - external：显式外部 workspace ⇒ 首启落 v3 `bundle.json` 到 workspace，home 不写；
 // - unsafe：DSH_COMPANY_HOME=DSH_HOME ⇒ 不把公司盘写进 home 根；
@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os'
 import { plainNodeEnv } from '../../tools/drivers/release-process.mjs'
 import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 
 const KEEP = process.argv.includes('--keep')
 const PACK = process.argv.includes('--pack')
@@ -110,13 +111,13 @@ async function noWorkspaceCase() {
 async function externalCase() {
   const caseDir = join(BASE, 'external')
   const home = join(caseDir, 'home')
-  const ws = join(caseDir, 'external company')
+  const ws = join(caseDir, '外部 公司盘')
   rmSync(caseDir, { recursive: true, force: true }); mkdirSync(join(caseDir, 'user'), { recursive: true }); mkdirSync(ws, { recursive: true })
   const installed = install(caseDir, home)
   check('external install', installed.status === 0, (installed.stderr ?? '').slice(-240))
   if (installed.status !== 0) return
   const out = await boot(caseDir, home, ws, { waitPath: join(ws, '.dsh-company/bundle.json') })
-  check('external 首启落 v3 身份到 workspace', existsSync(join(ws, '.dsh-company/bundle.json')), out.output().slice(-300))
+  check('external 首启落 v3 身份到 workspace（含空格与中文路径）', existsSync(join(ws, '.dsh-company/bundle.json')), out.output().slice(-300))
   const manifest = JSON.parse(readFileSync(join(ws, '.dsh-company/bundle.json'), 'utf8'))
   check('external v3 形状', manifest.v === 3 && manifest.pack?.name === 'dsh-company-pack' && typeof manifest.id === 'string', JSON.stringify(manifest))
   check('external home 不写 bundle', !existsSync(join(home, 'bundle.json')))
@@ -198,15 +199,45 @@ async function moveHomeCase() {
   const caseDir = join(BASE, 'move-home')
   const home = join(caseDir, 'home')
   const moved = join(caseDir, 'home-moved')
-  const ws = join(caseDir, 'company')
+  const ws = join(caseDir, '外部 move-home 盘')
   rmSync(caseDir, { recursive: true, force: true }); mkdirSync(join(caseDir, 'user'), { recursive: true }); mkdirSync(ws, { recursive: true })
   const installed = install(caseDir, home)
   check('move-home install', installed.status === 0, (installed.stderr ?? '').slice(-240))
   if (installed.status !== 0) return
   await boot(caseDir, home, ws, { waitPath: join(ws, '.dsh-company/bundle.json') })
+  mkdirSync(join(ws, '.dsh-company/kb/ceo/journal'), { recursive: true })
+  writeFileSync(join(ws, '.dsh-company/kb/company.md'), '公司名: Acme\n')
+  writeFileSync(join(ws, '.dsh-company/kb/ceo/journal/acme.md'), '# Acme\n')
   const id = JSON.parse(readFileSync(join(ws, '.dsh-company/bundle.json'), 'utf8')).id
   renameSync(home, moved)
-  await boot(caseDir, moved, ws, { waitPath: join(ws, '.dsh-company/bundle.json') })
+  // 合并自 external-workspace：搬 home 后同步以 RPC 核对 agentPresets/list 含 ceo 且数据不丢。
+  const child = spawn('dsh', ['--profile', 'web', '--', '--port', '0', '--no-open'], {
+    cwd: caseDir, env: envFor(caseDir, moved, ws), stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let output = ''
+  child.stdout.on('data', chunk => { output += chunk })
+  child.stderr.on('data', chunk => { output += chunk })
+  try {
+    const deadline = Date.now() + 60_000
+    let match = null
+    while (Date.now() < deadline) {
+      match = /http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+)/.exec(output)
+      if (match !== null) break
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    check('搬 home 后 boot 成功', match !== null, output.slice(-300))
+    if (match !== null) {
+      const base = `http://127.0.0.1:${match[1]}`
+      const cookie = await companyCookie({ fetch: globalThis.fetch, base, token: match[2] })
+      const rpc = companyRpc({ fetch: globalThis.fetch, base, cookie, prefix: 'ext-' })
+      const roster = await rpc('agentPresets/list', {})
+      check('搬 home 后 roster 仍含 ceo', (roster.presets ?? []).some(p => p.id === 'ceo') === true)
+    }
+  } finally {
+    child.kill('SIGTERM')
+    await new Promise(resolve => setTimeout(resolve, 400))
+  }
+  check('搬 home 后公司盘/数据仍在', existsSync(join(ws, '.dsh-company/kb/company.md')) && readFileSync(join(ws, '.dsh-company/kb/company.md'), 'utf8').includes('Acme'))
   const movedManifest = JSON.parse(readFileSync(join(ws, '.dsh-company/bundle.json'), 'utf8'))
   check('搬 home 后同一 workspace v3 id 不变', movedManifest.v === 3 && movedManifest.id === id)
 }

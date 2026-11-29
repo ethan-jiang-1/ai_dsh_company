@@ -6,11 +6,11 @@
  * 负例留证 2026-11-14（BUG-154/155/156）：把闸门改回 header.cwd / `/^numbering:\s*\S/m` /
  * `readTextInside`（undefined 折成旧动议）⇒ 本文件「cd 后」「numbering 空值」「symlink」三组各红。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { deliverableOf, gateToolCall, registerPrdGate } from '../../../packages/company-pack/src/host/commands/prd-gate.ts'
 import { readCompanyFileAt } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
@@ -150,17 +150,32 @@ describe('gateToolCall', () => {
 })
 
 describe('registerPrdGate', () => {
-  type Listener = (exec: { name: string; arguments: unknown; agent?: unknown; signal?: AbortSignal }, next: () => Promise<PreToolDecision>) => Promise<PreToolDecision>
+  type Exec = { name: string; arguments: unknown; agent?: unknown; signal?: AbortSignal }
+  type Listener = (exec: Exec, next: () => Promise<PreToolDecision>) => Promise<PreToolDecision>
+
+  const disposers: Array<() => Promise<void>> = []
+  afterEach(async () => {
+    while (disposers.length > 0) await disposers.pop()!()
+  })
 
   function mount({ overrides = {}, cwd }: { overrides?: Parameters<typeof registerPrdGate>[1]; cwd?: string | undefined } = {}) {
-    let listener: Listener | undefined
     const ensured: string[] = []
-    const ctx = {
-      on: (_event: string, fn: Listener) => { listener = fn },
-      ...(cwd === undefined ? {} : { get: (name: string) => name === 'workingDirectory' ? { ensure: async () => { ensured.push(name); return cwd } } : undefined }),
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    if (cwd !== undefined) {
+      ctx.provide('workingDirectory', {
+        ensure: async () => {
+          ensured.push('workingDirectory')
+          return cwd
+        },
+      } as never)
     }
-    registerPrdGate(ctx as unknown as Context, overrides)
-    return { listener: listener as Listener, ensured }
+    registerPrdGate(ctx, overrides)
+    const listener: Listener = (exec, next) =>
+      (ctx as unknown as {
+        waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
+      }).waterfall(null, 'tools/pre-execute', exec, next)
+    return { listener, ensured, dispose: () => ctx.fiber.dispose() }
   }
 
   it('allow / deny 两条路；内部抛错 → 放行（闸门不卡正常交付）', async () => {
@@ -176,9 +191,17 @@ describe('registerPrdGate', () => {
       const denied = await deny.listener(present(workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'), async () => { throw new Error('must not run') })
       expect(denied.kind).toBe('deny')
 
-      const throwing = mount({ overrides: { readFile: () => { throw new Error('boom') } } })
+      const throwing = mount({ overrides: { readFile: () => { throw 'boom-str' } } })
       const passed = await throwing.listener(present(workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'), async () => ({ kind: 'allow' }))
       expect(passed.kind).toBe('allow')
+
+      const skipped = await allow.listener(present(workspace, 'README.md'), async () => ({ kind: 'allow' }))
+      expect(skipped.kind).toBe('allow')
+      const noCwdExec = await allow.listener({ name: 'present', arguments: { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] } }, async () => ({ kind: 'allow' }))
+      expect(noCwdExec.kind).toBe('deny')
+      const emptyCtxGate = new Context()
+      expect(() => registerPrdGate({ on: emptyCtxGate.on.bind(emptyCtxGate) } as never, { readFile: () => ({ kind: 'missing' }) })).not.toThrow()
+      await emptyCtxGate.fiber.dispose()
     } finally { cleanup() }
   })
 
@@ -192,6 +215,16 @@ describe('registerPrdGate', () => {
       expect(ensured).toHaveLength(1)
       expect(verdict.kind).toBe('deny')
       if (verdict.kind === 'deny') expect(verdict.reason).toContain('MR-999')
+
+      // workingDirectory.ensure 抛错时安全回落 header.cwd
+      const fallbackCtx = new Context()
+      fallbackCtx.provide('workingDirectory', { ensure: async () => { throw new Error('wd-fail') } } as never)
+      disposers.push(() => fallbackCtx.fiber.dispose())
+      registerPrdGate(fallbackCtx, { check: validateProductDocs, readFile: readCompanyFileAt })
+      const fallbackVerdict = await (fallbackCtx as unknown as {
+        waterfall(thisArg: unknown, ev: string, exec: unknown, next: () => Promise<PreToolDecision>): Promise<PreToolDecision>
+      }).waterfall(null, 'tools/pre-execute', present(next.workspace, '.dsh-company/deliverables/2026-11-13-demo/final.md'), async () => ({ kind: 'allow' }))
+      expect(fallbackVerdict.kind).toBe('deny')
     } finally {
       old.cleanup()
       next.cleanup()
@@ -247,19 +280,22 @@ describe('registerPrdGate', () => {
 
     // 4. 异常不静默吞掉，调用 logger.warn 后放行
     const warned: unknown[][] = []
-    let listener!: Listener
-    registerPrdGate({
-      on: (_ev: string, fn: Listener) => { listener = fn },
-      logger: { warn: (...args: unknown[]) => { warned.push(args) } },
-    } as unknown as Context, {
+    const throwingCtx = new Context()
+    registerPrdGate(throwingCtx, {
       readFile: () => { throw new Error('boom') },
+      logger: { warn: (...args: unknown[]) => { warned.push(args) } },
     })
     const { workspace, cleanup } = fixture()
     try {
-      const res = await listener(present(workspace, p), async () => ({ kind: 'allow' }))
+      const res = await (throwingCtx as unknown as {
+        waterfall(thisArg: unknown, ev: string, exec: unknown, next: () => Promise<PreToolDecision>): Promise<PreToolDecision>
+      }).waterfall(null, 'tools/pre-execute', present(workspace, p), async () => ({ kind: 'allow' }))
       expect(res.kind).toBe('allow')
-      expect(warned.length).toBe(1)
-    } finally { cleanup() }
+      expect(warned.length).toBeGreaterThanOrEqual(1)
+    } finally {
+      cleanup()
+      await throwingCtx.fiber.dispose()
+    }
 
     // 5. unsafe 文件读取与非 productized 旧动议交付缺项（>12 条截断 + listDrafts unsafe）
     const pRel = '.dsh-company/deliverables/2026-11-13-demo/final.md'

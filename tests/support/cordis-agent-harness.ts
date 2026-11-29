@@ -30,6 +30,8 @@ export interface RealAgentOptions {
   readonly cwd?: string
   readonly parentSession?: string
   readonly delegationDepth?: number
+  readonly runtimeDepth?: number
+  readonly ownEvents?: () => readonly { type: string; data: unknown; seq?: number }[]
   readonly fixedTools?: readonly string[]
   readonly teamRole?: 'lead' | 'teammate'
 }
@@ -135,9 +137,9 @@ export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgen
     session: {
       id,
       header,
-      ownEvents: () => [],
+      ownEvents: options.ownEvents ?? (() => []),
     },
-    options: {},
+    options: options.runtimeDepth === undefined ? {} : { subagentDepth: options.runtimeDepth },
   }
 
   return {

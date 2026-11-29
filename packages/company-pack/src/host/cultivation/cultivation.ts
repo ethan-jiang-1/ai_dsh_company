@@ -19,7 +19,7 @@
  * 文件操作与路径安全判据住 `./cultivation-storage.ts`（2026-10-16 拆出——存储层独立成模块，
  * 本文件只留命令语义与注册面）；安全不变量与威胁模型见该模块头注。
  *
- * keyless 判据 = `tests/host/cultivation/`（command / context / maintenance / revoke-journal / sandbox：读模型 + 已注册命令与临时文件行为）；真启动恢复 = `checks/lanes/revoke-recovery.entry.mjs`（不随包分发）。
+ * keyless 判据 = `tests/host/cultivation/`（command / context / maintenance / revoke-journal / sandbox：读模型 + 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { blockedCompanyText, blockedCompanyTextPair } from '../commands/blocked-text.ts'

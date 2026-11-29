@@ -4,18 +4,25 @@
  */
 // 负例留证 2026-11-10：去掉 blockedReason / 改回旧「无 workspace/身份/lease 问题」文案 ⇒「回执点名真实原因（BUG-058）」用例红；还原即绿。
 
-import { describe, expect, it, vi } from 'vitest'
-import type { Context } from '@deepseek-ai/cordis'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import { parseDeliverablesAudit, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
+
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
 
 function mount(options = {}) {
   type Def = { handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string, readonly text: string }> }
   let definition: Def | undefined
-  const ctx = { commands: { register: (def: Def) => { definition = def } } }
+  const ctx = new Context()
+  disposers.push(() => ctx.fiber.dispose())
+  ctx.provide('commands', { register: (def: Def) => { definition = def; return () => {} } } as never)
   const audit = vi.fn(async () => ({ ledger: { schema: 1, updatedAt: '', paths: {}, slugs: {} }, path: 'p' }))
   const regenerate = vi.fn(() => ({ warnings: [], written: false, catalog: null, path: 'x' }))
   const exportNow = vi.fn()
-  registerDeliverablesCommand(ctx as unknown as Context, {
+  registerDeliverablesCommand(ctx, {
     dataBlocked: false,
     workspace: '/w',
     ledgerStorePromise: Promise.resolve({ kind: 'domain' }) as never,

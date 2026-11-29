@@ -9,8 +9,9 @@
 //   不能是半份/交错；temp 不残留；company-root 外零写入。
 // - 残留 temp：上一次崩溃留下的 `.tmp` 不影响下一次写，也不会被读成数据。
 // - 根 symlink：子进程拒绝写，外部目录零写入（进程级复核 keyless 矩阵）。
-// - lease：stale 锁（PID 活但 mtime 过期）可接管并警告；新鲜锁拒绝且不删别人的锁。
-// 不证明：真 DSH host 的 web 启动/会话层（那归 concurrent-home-smoke）；断电级 durability。
+// - lease：stale 锁（PID 活但 mtime 过期）可接管并警告；新鲜锁拒绝且不删别人的锁；
+//   同 home 两进程并发竞争 writer lease：恰好一个获锁、另一个被点名「另一个 writer」，退出后可接管（下沉自 concurrent-home）。
+// 不证明：真 DSH host 的 web 启动/会话层；断电级 durability。
 
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
@@ -127,6 +128,23 @@ try {
   const liveJson = JSON.parse(live.stdout.trim() || '{}')
   check('新鲜锁拒绝', liveJson.acquired === false && String(liveJson.reason).includes('另一个 writer'), liveJson.reason)
   check('不删别人的锁', existsSync(lock))
+  rmSync(lock, { force: true })
+
+  console.log('⑦ lease：同 home 两进程并发竞争 writer lease（下沉自 concurrent-home）')
+  const [raceA, raceB] = await Promise.all([
+    run(LEASE_PROBE, [home, '--hold-ms', '400']),
+    run(LEASE_PROBE, [home, '--hold-ms', '400']),
+  ])
+  const parsedRace = [raceA, raceB].map(r => JSON.parse(r.stdout.trim() || '{}'))
+  const winners = parsedRace.filter(r => r.acquired === true)
+  const losers = parsedRace.filter(r => r.acquired === false)
+  check('同 home 恰好一个 writer（另一个被点名停写）',
+    winners.length === 1 && losers.length === 1 && String(losers[0].reason).includes('另一个 writer'),
+    JSON.stringify(parsedRace))
+  check('并发进程退出后 lock 已释放', !existsSync(lock))
+  const afterRace = await run(LEASE_PROBE, [home])
+  const afterRaceJson = JSON.parse(afterRace.stdout.trim() || '{}')
+  check('并发退出后新进程可正常接管 lease', afterRaceJson.acquired === true, JSON.stringify(afterRaceJson))
 } catch (error) {
   check('smoke 自身未抛异常', false, error?.message ?? String(error))
 } finally {

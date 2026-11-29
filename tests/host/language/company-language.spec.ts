@@ -3,10 +3,16 @@
  *
  * 证明边界：不证明真 settings 服务的网络时序（→ 真启动）；这里钉住纯判据与桥的接线。
  */
-import { describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   bindSettings, createCompanyLanguage, createCompanyLanguageState, languageFromPreference, resultLabelFor,
 } from '../../../packages/company-pack/src/host/language/company-language.ts'
+
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
 
 describe('resultLabelFor', () => {
   it('成品结果 zh/en 映射；未知值原样', () => {
@@ -55,58 +61,53 @@ describe('createCompanyLanguageState', () => {
 })
 
 describe('bindSettings', () => {
-  it('服务出现时读 preference；locale 更新即重读；相同值不通知', () => {
+  it('服务出现时读 preference；locale 更新即重读；相同值不通知', async () => {
     const state = createCompanyLanguageState('zh')
-    const updates = new Map<string, (ns: string) => void>()
     let preference: unknown = 'en'
     const settings = {
       describe: () => [{ ns: 'locale', value: { preference } }],
     }
-    const scope = {
-      get: (name: string) => name === 'settings' ? settings : undefined,
-      on: (name: string, listener: (ns: string) => void) => {
-        updates.set(name, listener)
-        return () => { updates.delete(name) }
-      },
-    }
-    const ctx = {
-      inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-        callback(scope)
-        return { dispose: async () => {} }
-      },
-    }
+    const ctx = new Context()
+    ctx.provide('settings', settings as never)
+    disposers.push(() => ctx.fiber.dispose())
     const listener = vi.fn()
     state.subscribe(listener)
-    bindSettings(ctx as never, state)
+    bindSettings(ctx, state)
+    await new Promise(resolve => { setImmediate(resolve) })
     expect(state.current()).toBe('en')
     expect(listener).toHaveBeenCalledTimes(1)
-    updates.get('settings/document-updated')?.('locale')
+    ;(ctx as unknown as { emit(ev: string, ns: string): void }).emit('settings/document-updated', 'locale')
     expect(listener).toHaveBeenCalledTimes(1)
     preference = 'zh'
-    updates.get('settings/document-updated')?.('locale')
+    ;(ctx as unknown as { emit(ev: string, ns: string): void }).emit('settings/document-updated', 'locale')
     expect(state.current()).toBe('zh')
     expect(listener).toHaveBeenCalledTimes(2)
-    updates.get('settings/document-updated')?.('other')
+    ;(ctx as unknown as { emit(ev: string, ns: string): void }).emit('settings/document-updated', 'other')
     expect(state.current()).toBe('zh')
   })
 
-  it('没有 ctx.inject 的最小 host 替身也返回 zh 状态（不因测试/极简组合抛错）', () => {
-    const state = createCompanyLanguage({} as never)
+  it('没有 settings 服务或无 ctx.inject 也返回 zh 状态（不因极简组合抛错）', async () => {
+    expect(createCompanyLanguage({} as never).current()).toBe('zh')
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    const state = createCompanyLanguage(ctx)
     expect(state.current()).toBe('zh')
   })
 
-  it('settings 缺失/读取抛错时保持 zh', () => {
+  it('settings 缺失/读取抛错或 value 非对象时保持 zh', async () => {
     const state = createCompanyLanguageState('zh')
-    const ctx = {
-      inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-        callback({
-          get: () => ({ describe: () => { throw new Error('not ready') } }),
-          on: () => () => {},
-        })
-        return { dispose: async () => {} }
-      },
-    }
-    bindSettings(ctx as never, state)
+    const badCtx = new Context()
+    badCtx.provide('settings', { describe: () => [{ ns: 'locale', value: 'bad' }] } as never)
+    disposers.push(() => badCtx.fiber.dispose())
+    bindSettings(badCtx, state)
+    await new Promise(resolve => { setImmediate(resolve) })
+    expect(state.current()).toBe('zh')
+
+    const ctx = new Context()
+    ctx.provide('settings', { describe: () => { throw new Error('not ready') } } as never)
+    disposers.push(() => ctx.fiber.dispose())
+    bindSettings(ctx, state)
+    await new Promise(resolve => { setImmediate(resolve) })
     expect(state.current()).toBe('zh')
   })
 })

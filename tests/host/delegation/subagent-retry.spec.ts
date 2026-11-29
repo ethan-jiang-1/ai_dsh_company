@@ -11,9 +11,15 @@
 // 负例留证 2026-11-10：把 `abortable(activation.result, exec.signal)` 改回裸 `await activation.result`
 // ⇒「abort parent signal」用例在 1s 守卫上红（hung）；还原 ⇒ 绿。BUG-053
 // 负例留证 2026-11-23：把 startActivation abort catch 的 attempts 改回 0 ⇒ BUG-344 第 2 次尝试在 startActivation 被取消仍返 attempts: 0 用例红；还原 ⇒ 绿。BUG-344
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { registerSubagentRetry } from '../../../packages/company-pack/src/host/delegation/subagent-retry.ts'
 import { SUBAGENT_RETRY_SURFACE } from '../../../packages/company-pack/src/lib/delegation/retry-policy.ts'
+import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
+
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
 
 interface FakeResult {
   output: Array<{ type: 'text'; text: string }>
@@ -40,28 +46,10 @@ interface HarnessOptions {
   readonly hangStartOnAttempt?: number
 }
 
-function harness(options: HarnessOptions): Harness {
+async function harness(options: HarnessOptions): Promise<Harness> {
   const calls: Harness['calls'] = []
   const interrupts: Harness['interrupts'] = []
-  let captured: Harness['tool']
-  const listeners = new Map<string, ((payload: unknown) => void)[]>()
-  const ctx = {
-    on: (name: string, listener: (payload: unknown) => void) => {
-      listeners.set(name, [...(listeners.get(name) ?? []), listener])
-    },
-    subagents: undefined as unknown,
-    inject: (_deps: readonly string[], callback: (value: unknown) => void) => {
-      callback({ subagents })
-      return { dispose: async () => {} }
-    },
-  }
-  const presets = { composedPreset: () => options.preset }
-  const tools = {
-    register: (tool: Harness['tool']) => {
-      captured = tool
-      return () => {}
-    },
-  }
+  const host = new Context()
   const subagents = {
     startActivation: async (spec: { label: string; request: { agentPreset: string; maxDepth: number; prompt: Array<{ text: string }> } }) => {
       calls.push({
@@ -83,26 +71,20 @@ function harness(options: HarnessOptions): Harness {
     },
     interrupt: (childId: string, authority: unknown) => { interrupts.push({ childId, authority }) },
   }
-  ctx.subagents = subagents
-  const scope = {
-    tools,
-    get: (name: string) => name === 'tools' ? tools : name === 'subagents' ? subagents : undefined,
-    effect: (callback: () => () => void) => callback(),
-  }
-  const agent = {
-    session: { header: { delegationDepth: options.depth ?? 0 } },
-    options: options.runtimeDepth === undefined ? {} : { subagentDepth: options.runtimeDepth },
-    ctx: {
-      get: (name: string) => name === 'agentPresets' ? presets : undefined,
-      inject: (_deps: readonly string[], callback: (value: unknown) => void) => {
-        callback(scope)
-        return { dispose: async () => {} }
-      },
-    },
-  }
-  registerSubagentRetry(ctx as never, { surface: SUBAGENT_RETRY_SURFACE })
-  for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
-  return { tool: captured, calls, interrupts }
+  host.provide('subagents', subagents as never)
+  const agentHarness = createRealAgentHarness({
+    preset: options.preset,
+    delegationDepth: options.depth ?? 0,
+    ...(options.runtimeDepth === undefined ? {} : { runtimeDepth: options.runtimeDepth }),
+  })
+  disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+
+  registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
+  await new Promise(resolve => { setImmediate(resolve) })
+  emitAgentCreated(host, agentHarness.agent)
+  await new Promise(resolve => { setImmediate(resolve) })
+  const tool = agentHarness.tools.get('subagent_retry') as Harness['tool']
+  return { tool, calls, interrupts }
 }
 
 const completed = (text: string): FakeResult => ({ output: [{ type: 'text', text }], stopReason: 'completed' })
@@ -117,17 +99,17 @@ const run = async (h: Harness, idempotent = true, signal = new AbortController()
 }
 
 describe('subagent_retry：注册面与深度预算（BUG-045）', () => {
-  it('按调用者 preset 注册：有 generic subagent 行的 full role 有工具，CEO/worker 没有', () => {
+  it('按调用者 preset 注册：有 generic subagent 行的 full role 有工具，CEO/worker 没有', async () => {
     for (const preset of ['vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo']) {
-      expect(harness({ preset, results: [completed('ok')] }).tool, `${preset} 应注册`).toBeDefined()
+      expect((await harness({ preset, results: [completed('ok')] })).tool, `${preset} 应注册`).toBeDefined()
     }
     for (const preset of ['ceo', 'worker', 'worker-orchestrator', 'worker-researcher']) {
-      expect(harness({ preset, results: [completed('ok')] }).tool, `${preset} 不该注册`).toBeUndefined()
+      expect((await harness({ preset, results: [completed('ok')] })).tool, `${preset} 不该注册`).toBeUndefined()
     }
   })
 
   it('CMO 在 depth 2 调用 → 预算 2，拒绝起 child（不静默绕过行级 maxDepth）', async () => {
-    const h = harness({ preset: 'cmo', depth: 2, results: [completed('should not run')] })
+    const h = await harness({ preset: 'cmo', depth: 2, results: [completed('should not run')] })
     const result = await run(h)
     expect(h.calls).toHaveLength(0)
     expect(result).toMatchObject({ attempts: 0, childIds: [], stopReason: 'depth-exceeded', exhausted: true })
@@ -136,28 +118,28 @@ describe('subagent_retry：注册面与深度预算（BUG-045）', () => {
   })
 
   it('vp-sales 在 depth 2 调用 → 同款拒绝（预算 2，child 会是 3）', async () => {
-    const h = harness({ preset: 'vp-sales', depth: 2, results: [completed('should not run')] })
+    const h = await harness({ preset: 'vp-sales', depth: 2, results: [completed('should not run')] })
     const result = await run(h)
     expect(h.calls).toHaveLength(0)
     expect(result.stopReason).toBe('depth-exceeded')
   })
 
   it('vp-eng 长链仍放行：depth 2 → child depth 3，maxDepth 3', async () => {
-    const h = harness({ preset: 'vp-eng', depth: 2, results: [completed('long chain ok')] })
+    const h = await harness({ preset: 'vp-eng', depth: 2, results: [completed('long chain ok')] })
     const result = await run(h)
     expect(result).toMatchObject({ attempts: 1, stopReason: 'completed' })
     expect(h.calls[0]).toMatchObject({ agentPreset: 'worker', maxDepth: 3 })
   })
 
   it('vp-eng 到 depth 3 也拒绝（child 会是 4 > 3）', async () => {
-    const h = harness({ preset: 'vp-eng', depth: 3, results: [completed('should not run')] })
+    const h = await harness({ preset: 'vp-eng', depth: 3, results: [completed('should not run')] })
     const result = await run(h)
     expect(h.calls).toHaveLength(0)
     expect(result.stopReason).toBe('depth-exceeded')
   })
 
   it('运行时 subagentDepth 与 header 取大（引擎口径），不放宽也不收紧', async () => {
-    const h = harness({ preset: 'cmo', depth: 0, runtimeDepth: 2, results: [completed('should not run')] })
+    const h = await harness({ preset: 'cmo', depth: 0, runtimeDepth: 2, results: [completed('should not run')] })
     const result = await run(h)
     expect(h.calls).toHaveLength(0)
     expect(result.stopReason).toBe('depth-exceeded')
@@ -165,7 +147,7 @@ describe('subagent_retry：注册面与深度预算（BUG-045）', () => {
 
   it('每个 preset 的 host maxDepth 与运行时表一致', async () => {
     for (const [preset, maxDepth] of Object.entries(SUBAGENT_RETRY_SURFACE.presets)) {
-      const h = harness({ preset, depth: 0, results: [completed('ok')] })
+      const h = await harness({ preset, depth: 0, results: [completed('ok')] })
       await run(h)
       expect(h.calls[0], preset).toMatchObject({ maxDepth })
     }
@@ -174,14 +156,14 @@ describe('subagent_retry：注册面与深度预算（BUG-045）', () => {
 
 describe('subagent_retry：重试分类（既有语义不回归）', () => {
   it('completed → attempts 1', async () => {
-    const h = harness({ preset: 'vp-eng', results: [completed('ok')] })
+    const h = await harness({ preset: 'vp-eng', results: [completed('ok')] })
     const result = await run(h)
     expect(result).toMatchObject({ attempts: 1, childIds: ['child-1'], stopReason: 'completed', exhausted: false, output: 'ok' })
     expect(h.calls[0]).toMatchObject({ agentPreset: 'worker', maxDepth: 3, prompt: 'do one thing' })
   })
 
   it('error 第一次失败 → 幂等再派一次 → completed；childIds 记录两次', async () => {
-    const h = harness({ preset: 'vp-eng', results: [failure('error'), completed('retry ok')] })
+    const h = await harness({ preset: 'vp-eng', results: [failure('error'), completed('retry ok')] })
     const result = await run(h, true)
     expect(result).toMatchObject({ attempts: 2, stopReason: 'completed', exhausted: false, output: 'retry ok' })
     expect(result.childIds).toEqual(['child-1', 'child-2'])
@@ -189,7 +171,7 @@ describe('subagent_retry：重试分类（既有语义不回归）', () => {
   })
 
   it('error 两次 → exhausted，不第三次', async () => {
-    const h = harness({ preset: 'vp-eng', results: [failure('error'), failure('error')] })
+    const h = await harness({ preset: 'vp-eng', results: [failure('error'), failure('error')] })
     const result = await run(h, true)
     expect(result).toMatchObject({ attempts: 2, stopReason: 'error', exhausted: true })
     expect(h.calls).toHaveLength(2)
@@ -197,7 +179,7 @@ describe('subagent_retry：重试分类（既有语义不回归）', () => {
 
   it('refusal / aborted / max-tokens 不自动重试', async () => {
     for (const stopReason of ['refusal', 'aborted', 'max-tokens']) {
-      const h = harness({ preset: 'vp-eng', results: [failure(stopReason), completed('should not run')] })
+      const h = await harness({ preset: 'vp-eng', results: [failure(stopReason), completed('should not run')] })
       const result = await run(h, true)
       expect(result).toMatchObject({ attempts: 1, stopReason, exhausted: false })
       expect(h.calls).toHaveLength(1)
@@ -205,14 +187,14 @@ describe('subagent_retry：重试分类（既有语义不回归）', () => {
   })
 
   it('非幂等不重试', async () => {
-    const h = harness({ preset: 'vp-eng', results: [failure('error'), completed('should not run')] })
+    const h = await harness({ preset: 'vp-eng', results: [failure('error'), completed('should not run')] })
     const result = await run(h, false)
     expect(result).toMatchObject({ attempts: 1, stopReason: 'error', exhausted: false })
     expect(h.calls).toHaveLength(1)
   })
 
   it('startActivation 抛错 → 不重试、带 diagnostic、不炸', async () => {
-    const h = harness({ preset: 'vp-eng', results: [new Error('spawn unavailable')] })
+    const h = await harness({ preset: 'vp-eng', results: [new Error('spawn unavailable')] })
     const result = await run(h, true)
     expect(result).toMatchObject({ attempts: 1, stopReason: 'error', exhausted: false, diagnostic: 'spawn unavailable' })
     expect(h.calls).toHaveLength(1)
@@ -221,7 +203,7 @@ describe('subagent_retry：重试分类（既有语义不回归）', () => {
 
 describe('subagent_retry：取消收敛（BUG-053）', () => {
   it('parent signal abort：interrupt child 并返回 aborted，不悬挂', async () => {
-    const h = harness({ preset: 'vp-eng', neverResolve: true, results: [] })
+    const h = await harness({ preset: 'vp-eng', neverResolve: true, results: [] })
     const controller = new AbortController()
     const pending = run(h, true, controller.signal)
     for (let i = 0; i < 100 && h.calls.length === 0; i += 1) await new Promise(resolve => setTimeout(resolve, 2))
@@ -238,7 +220,7 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
   })
 
   it('已经 abort 的 signal：不启动 child、直接返回 aborted', async () => {
-    const h = harness({ preset: 'vp-eng', results: [completed('should not run')] })
+    const h = await harness({ preset: 'vp-eng', results: [completed('should not run')] })
     const controller = new AbortController()
     controller.abort(new Error('already'))
     const result = await run(h, true, controller.signal)
@@ -247,14 +229,14 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
   })
 
   it('BUG-344：第 1 次 startActivation 被取消返 attempts: 0，第 2 次重试在 startActivation 被取消返 attempts: 1', async () => {
-    const h1 = harness({ preset: 'vp-eng', hangStartOnAttempt: 1, results: [] })
+    const h1 = await harness({ preset: 'vp-eng', hangStartOnAttempt: 1, results: [] })
     const c1 = new AbortController()
     const p1 = run(h1, true, c1.signal)
     for (let i = 0; i < 100 && h1.calls.length === 0; i += 1) await new Promise(resolve => setTimeout(resolve, 2))
     c1.abort(new Error('cancel-1'))
     expect(await p1).toMatchObject({ attempts: 0, childIds: [], stopReason: 'aborted', exhausted: false })
 
-    const h2 = harness({ preset: 'vp-eng', hangStartOnAttempt: 2, results: [failure('error')] })
+    const h2 = await harness({ preset: 'vp-eng', hangStartOnAttempt: 2, results: [failure('error')] })
     const c2 = new AbortController()
     const p2 = run(h2, true, c2.signal)
     for (let i = 0; i < 100 && h2.calls.length < 2; i += 1) await new Promise(resolve => setTimeout(resolve, 2))
@@ -262,5 +244,37 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
     c2.abort(new Error('cancel-2'))
     const r2 = await p2
     expect(r2).toMatchObject({ attempts: 1, childIds: ['child-1'], stopReason: 'aborted', exhausted: false })
+  })
+
+  it('防御分支：无 inject 上下文、缺 exec.agent、非法 depth 与 activation.result 拒绝', async () => {
+    expect(() => { registerSubagentRetry({} as never, { surface: SUBAGENT_RETRY_SURFACE }) }).not.toThrow()
+    const h = await harness({ preset: 'vp-eng', results: [completed('ok')] })
+    const noAgentRes = await (h.tool as unknown as {
+      execute(a: unknown, e: { signal: AbortSignal }): Promise<{ stopReason: string }>
+    }).execute({ prompt: 'p', description: 'd', idempotent: true }, { signal: new AbortController().signal })
+    expect(noAgentRes.stopReason).toBe('unavailable')
+
+    const badDepth = await harness({ preset: 'vp-eng', depth: -1, results: [completed('ok')] })
+    await expect(run(badDepth, true)).rejects.toThrow(TypeError)
+
+    const host = new Context()
+    host.provide('subagents', {
+      startActivation: async () => ({
+        childId: 'c-fail',
+        result: Promise.reject(new Error('result crashed')),
+      }),
+    } as never)
+    const agentHarness = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+    disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+    registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
+    await new Promise(resolve => { setImmediate(resolve) })
+    emitAgentCreated(host, agentHarness.agent)
+    await new Promise(resolve => { setImmediate(resolve) })
+    const tool = agentHarness.tools.get('subagent_retry') as Harness['tool'] & {
+      output?: { render?: (a: unknown, v: unknown) => unknown[] }
+    }
+    const crashRes = await run({ tool, calls: [], interrupts: [] }, true)
+    expect(crashRes).toMatchObject({ attempts: 1, stopReason: 'error', exhausted: false, diagnostic: 'result crashed' })
+    expect(tool.output?.render?.({}, crashRes)).toHaveLength(1)
   })
 })

@@ -30,6 +30,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.m
 import { startWeb } from '../../tools/lib/probe/probe-web.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
+import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.mjs'
 
 const args = process.argv.slice(2)
@@ -309,11 +310,101 @@ function stopWeb() {
   try { web.child.kill('SIGTERM') } catch { /* 已退出 */ }
 }
 
+const sleepMs = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function waitUntil(predicate, timeoutMs, intervalMs = 150) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await predicate()) return true
+    await sleepMs(intervalMs)
+  }
+  return Boolean(await predicate())
+}
+
+/**
+ * 合并自 client-error-chain.entry.mjs：在已启动的隔离 web 实例上实测
+ * console.error → window.__DSH_COMPANY_ERRORS__ → /company-diagnostics client-error → company-client-errors.log。
+ */
+async function runClientErrorChainSubcheck(targetUrl, dshHome) {
+  const failures = []
+  const browser = await launchChromium(await loadChromium(ROOT))
+  let page
+  try {
+    page = await browser.newPage()
+    await page.goto(targetUrl, { waitUntil: 'load', timeout: 60_000 })
+    const composer = page.locator('[data-composer-input][contenteditable="true"]').first()
+    const continueBtn = page.getByRole('button', { name: /^Continue$|^继续$/ }).first()
+    await waitUntil(async () => (await composer.count()) > 0 || (await continueBtn.count()) > 0, 15_000, 150)
+    for (let i = 0; i < 4; i++) {
+      if (await continueBtn.count() === 0) break
+      await continueBtn.click({ timeout: 2_000 }).catch(() => {})
+      await sleepMs(150)
+    }
+    await waitUntil(async () => (await composer.count()) > 0, 10_000, 150)
+    if (await composer.count() === 0) {
+      failures.push('client-error-chain: 隔离页面没有 composer')
+      return failures
+    }
+
+    const logPath = join(dshHome, 'logs/company-client-errors.log')
+    const earlyMarker = `client-error-early-${String(Date.now())}`
+    await page.evaluate(m => console.error(m), earlyMarker)
+    const earlyRingOk = await waitUntil(async () => {
+      const ring = await page.evaluate(() => globalThis.__DSH_COMPANY_ERRORS__?.list?.() ?? [])
+      return ring.some(entry => String(entry.message).includes(earlyMarker))
+    }, 3_000, 100)
+    if (!earlyRingOk) failures.push(`加载即报错未入 __DSH_COMPANY_ERRORS__ (${earlyMarker})`)
+
+    if (!(await page.title()).includes('】')) {
+      await composer.focus()
+      await page.keyboard.type('hi', { delay: 10 })
+      await page.keyboard.press('Enter')
+      const ready = await waitUntil(async () => (await page.title()).includes('】'), 10_000, 150)
+      if (!ready) failures.push(`会话未打开（当前 title=${await page.title()}）`)
+    }
+
+    const earlyLogged = await waitUntil(
+      () => existsSync(logPath) && readFileSync(logPath, 'utf8').includes(earlyMarker),
+      10_000,
+      150,
+    )
+    if (!earlyLogged) failures.push(`加载即报错未落盘 (${earlyMarker})`)
+
+    const marker = `client-error-chain-${String(Date.now())}`
+    await page.evaluate(m => console.error(m), marker)
+    const ringOk = await waitUntil(async () => {
+      const ring = await page.evaluate(() => globalThis.__DSH_COMPANY_ERRORS__?.list?.() ?? [])
+      return ring.some(entry => String(entry.message).includes(marker))
+    }, 3_000, 100)
+    if (!ringOk) failures.push(`会话内报错未入 __DSH_COMPANY_ERRORS__ (${marker})`)
+
+    const logged = await waitUntil(
+      () => existsSync(logPath) && readFileSync(logPath, 'utf8').includes(marker),
+      10_000,
+      150,
+    )
+    if (!logged) failures.push(`会话内报错未落盘 (${marker})`)
+    if (failures.length === 0) {
+      console.log('  PASS client-error-chain（早于首消息 + 会话内 console.error → 错误环 → company-client-errors.log）')
+    }
+  } catch (error) {
+    failures.push(`client-error-chain 异常: ${String(error?.message ?? error).slice(0, 240)}`)
+  } finally {
+    if (failures.length > 0 && page !== undefined) {
+      const errDir = diagnosisDir(ROOT, 'ui-scene-error-chain')
+      await page.screenshot({ path: join(errDir, 'page.png'), fullPage: false }).catch(() => {})
+      writeFileSync(join(errDir, 'body.txt'), await page.locator('body').innerText().catch(() => ''), 'utf8')
+    }
+    await browser.close().catch(() => {})
+  }
+  return failures
+}
+
 const verdictPath = join(tmpdir(), `ui-scene-verdict-${String(process.pid)}.json`)
 let code = 1
 let output = ''
 let verdict = null
 let hostLogProblems = []
+let errorChainProblems = []
 try {
   const wantVerdict = EXPECTED || REFRESH_EXPECTED || LANG === 'en'
   const result = await runProbe(wantVerdict ? verdictPath : undefined)
@@ -321,6 +412,9 @@ try {
   output = result.output
   if (wantVerdict) {
     try { verdict = JSON.parse(readFileSync(verdictPath, 'utf8')) } catch { verdict = null }
+  }
+  if (ISOLATED && code === 0 && !REFRESH_EXPECTED && LANG === 'zh') {
+    errorChainProblems = await runClientErrorChainSubcheck(url, home)
   }
   // Host-side world-state verification (re-03 Ch.02): browser green ≠ host healthy.
   if (ISOLATED && code === 0) {
@@ -387,6 +481,12 @@ if (hostLogProblems.length > 0) {
   writeReceipt({ hostLogProblems })
   for (const problem of hostLogProblems) console.error(`  HOST LOG FAIL ${problem}`)
   console.error('ui-scene-smoke: FAIL（真实宿主 logs/company-host.log 世界状态校验失败）')
+  process.exit(1)
+}
+if (errorChainProblems.length > 0) {
+  writeReceipt({ errorChainProblems })
+  for (const problem of errorChainProblems) console.error(`  ERROR CHAIN FAIL ${problem}`)
+  console.error('ui-scene-smoke: FAIL（client-error-chain 子检查失败）')
   process.exit(1)
 }
 

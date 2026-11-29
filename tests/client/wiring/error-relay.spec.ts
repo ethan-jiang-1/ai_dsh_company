@@ -5,7 +5,7 @@
  * `if (current === undefined) return` 直接丢条目，首屏（还没有会话）报的错永远到不了
  * `company-client-errors.log`，用户症状没有盘上证据。本档用注入时钟/定时器把语义钉死。
  *
- * 证明不了：真实浏览器事件捕获（error-ring 自身）、远端命令真的写盘（client-error-chain-smoke）、
+ * 证明不了：真实浏览器事件捕获（error-ring 自身）、远端命令真的写盘（`ui-scene --isolated` 错误链子检查）、
  * 会话服务的真实快照（company-client-composition）。
  */
 // 负例留证 2026-11-27：createErrorRelay 在 options.send() 前先 queue.shift() ⇒ 同步抛错时条目立即被弹出丢失（BUG-401）；先发后弹出与单次重试后绿。BUG-401

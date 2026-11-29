@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import {
   auditLedger,
   createPresentedLedgerStore,
@@ -23,8 +24,12 @@ import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
 let env: TempEnv
+const disposers: Array<() => Promise<void>> = []
 beforeEach(() => { env = createTempEnv('presented-domain-') })
-afterEach(() => { env.cleanup() })
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+  env.cleanup()
+})
 
 const rel = `${RUN_BUNDLE_PATHS.deliverables}/2026-10-28-alpha/final.md`
 
@@ -44,21 +49,22 @@ function fakeDomain(): { records: Map<string, unknown>; handle: unknown } {
   }
 }
 
-function ctxWith(facility: unknown): { ctx: unknown; warns: string[] } {
+function ctxWith(facility: unknown): { ctx: Context; warns: string[] } {
   const warns: string[] = []
-  return {
-    warns,
-    ctx: {
-      get: (name: string) => name === 'storageDomain' ? facility : undefined,
-      effect: (callback: () => () => void) => callback,
-      logger: { warn: (message: string) => { warns.push(message) } },
-    },
-  }
+  const ctx = new Context()
+  disposers.push(() => ctx.fiber.dispose())
+  if (facility !== undefined) ctx.provide('storageDomain', facility as never)
+  const warn = (message: string) => { warns.push(message) }
+  Object.defineProperty(ctx, 'logger', {
+    configurable: true,
+    value: Object.assign(() => ({ warn, info: () => {}, error: () => {} }), { warn, info: () => {}, error: () => {} }),
+  })
+  return { warns, ctx }
 }
 
 async function domainStoreWith(facility: unknown, workspace = env.workspace): Promise<PresentedLedgerStore> {
   const { ctx } = ctxWith(facility)
-  return await createPresentedLedgerStore(ctx as never, env.home, workspace)
+  return await createPresentedLedgerStore(ctx, env.home, workspace)
 }
 
 describe('presented domain v3', () => {
@@ -106,7 +112,7 @@ describe('presented domain v3', () => {
 
   it('storageDomain 缺席 → host-only 文件 store + 告警', async () => {
     const { ctx, warns } = ctxWith(undefined)
-    const store = await createPresentedLedgerStore(ctx as never, env.home, env.workspace)
+    const store = await createPresentedLedgerStore(ctx, env.home, env.workspace)
     expect(store.kind).toBe('file')
     expect(store.workspace).toBe(env.workspace)
     expect(warns.some(message => message.includes('storageDomain'))).toBe(true)
@@ -116,7 +122,7 @@ describe('presented domain v3', () => {
 
   it('domain 打开失败 → host-only 文件 store + 告警（降级不静默）', async () => {
     const { ctx, warns } = ctxWith({ open: async () => { throw new Error('backend down') } })
-    const store = await createPresentedLedgerStore(ctx as never, env.home, env.workspace)
+    const store = await createPresentedLedgerStore(ctx, env.home, env.workspace)
     expect(store.kind).toBe('file')
     expect(warns.some(message => message.includes('domain 打开失败'))).toBe(true)
   })
@@ -125,8 +131,8 @@ describe('presented domain v3', () => {
     const other = join(env.dir, 'other-workspace')
     mkdirSync(other, { recursive: true })
     const { ctx } = ctxWith(undefined)
-    const a = await createPresentedLedgerStore(ctx as never, env.home, env.workspace)
-    const b = await createPresentedLedgerStore(ctx as never, env.home, other)
+    const a = await createPresentedLedgerStore(ctx, env.home, env.workspace)
+    const b = await createPresentedLedgerStore(ctx, env.home, other)
     await ensureLedger(a)
     await ensureLedger(b)
     await recordLedger(a, { paths: [rel] })
@@ -145,7 +151,7 @@ describe('presented domain v3', () => {
       },
     }
     const { ctx } = ctxWith({ open: async () => ({ name: presentedDomain.name, table: () => slowTable, close: async () => {} }) })
-    const dStore = await createPresentedLedgerStore(ctx as never, env.home, env.workspace)
+    const dStore = await createPresentedLedgerStore(ctx, env.home, env.workspace)
     const relA = `${RUN_BUNDLE_PATHS.deliverables}/2026-11-23-a/final.md`
     const relB = `${RUN_BUNDLE_PATHS.deliverables}/2026-11-23-b/final.md`
     const relC = `${RUN_BUNDLE_PATHS.deliverables}/2026-11-23-c/final.md`
@@ -166,8 +172,8 @@ describe('presented domain v3', () => {
     }
 
     const fCtx = ctxWith(undefined)
-    const fStore = await createPresentedLedgerStore(fCtx.ctx as never, env.home, env.workspace)
-    const fStorePeer = await createPresentedLedgerStore(fCtx.ctx as never, env.home, env.workspace)
+    const fStore = await createPresentedLedgerStore(fCtx.ctx, env.home, env.workspace)
+    const fStorePeer = await createPresentedLedgerStore(fCtx.ctx, env.home, env.workspace)
     const writes = await Promise.all([
       recordLedger(fStore, { paths: [relA] }),
       recordLedger(fStore, { paths: [relB] }),

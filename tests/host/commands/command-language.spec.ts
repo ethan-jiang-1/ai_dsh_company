@@ -3,8 +3,8 @@
  * host 命令面的语言合同（BUG-338）：`en` 实例的命令描述/提示/停写回执随 locale，
  * zh 仍是缺省。证明边界 = 注册面与停写分支；真 locale 切换由 `company-language` spec 守。
  */
-import type { Context } from '@deepseek-ai/cordis'
-import { describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
 import { registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
 import { registerPrdCommand } from '../../../packages/company-pack/src/host/commands/prd-command.ts'
@@ -21,10 +21,17 @@ interface Definition {
   readonly handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string, readonly text: string }>
 }
 
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
 const register = (fn: (ctx: Context, options: never) => void, options: Record<string, unknown>): Definition => {
   let definition: Definition | undefined
-  const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-  fn(ctx as unknown as Context, options as never)
+  const ctx = new Context()
+  ctx.provide('commands', { register: (def: Definition) => { definition = def; return () => {} } } as never)
+  fn(ctx, options as never)
+  disposers.push(() => ctx.fiber.dispose())
   return definition as Definition
 }
 
@@ -49,8 +56,10 @@ describe('host 命令面语言合同（BUG-338）', () => {
   it('en：/company-diagnostics 的描述与错误回执零中文', async () => {
     const language = createCompanyLanguageState('en')
     let definition: Definition | undefined
-    const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-    registerClientDiagnostics(ctx as unknown as Context, '/tmp/dsh-home', { language })
+    const ctx = new Context()
+    ctx.provide('commands', { register: (def: Definition) => { definition = def; return () => {} } } as never)
+    disposers.push(() => ctx.fiber.dispose())
+    registerClientDiagnostics(ctx, '/tmp/dsh-home', { language })
     assertEnglishUiClean(definition!.description, 'diagnostics en description')
     const result = await definition!.handler({ rawInput: ' client-error' })
     expect(result.kind).toBe('error')

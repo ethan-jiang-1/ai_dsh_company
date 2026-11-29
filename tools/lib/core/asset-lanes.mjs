@@ -47,7 +47,7 @@ export const FAILURE_CLASSES = [
 
 /** 冒烟与探针的失败类唯一映射（W4 起全量显式分类，零「未分类」负债；新增资产必须同 diff 判定）。 */
 export const FAILURE_CLASS_BY_NAME = {
-  // ── 冒烟（30）───────────────────────────────────────────────────────────────
+  // ── 冒烟（21；Wave 3 下沉 4 条 ciSafe:false 重车道 + 合并重叠车道 30 → 21）──────
   'workflow-contract': '工具定义',
   'present-catalog': '会话持久化',
   'company-root-process': '子进程并发',
@@ -56,17 +56,8 @@ export const FAILURE_CLASS_BY_NAME = {
   'preset': '配置组合',
   'replay': '会话持久化',
   'company-entry': '配置组合',
-  'concurrent-home': '子进程并发',
-  'external-workspace': '子进程并发',
-  'interrupted-install': '配置组合',
+  'install-lifecycle': '配置组合',
   'isolation-matrix': '配置组合',
-  'multi-install': '配置组合',
-  'permissions-recovery': '配置组合',
-  'profile-row': '配置组合',
-  'revoke-recovery': '注册生命周期',
-  'upgrade-while-running': '配置组合',
-  'client-error-chain': 'client UI',
-  'multi-window-banner': 'client UI',
   'ui-scene': 'client UI',
   'channel-matrix': '配置组合',
   'release': '导出形态',
@@ -136,7 +127,7 @@ export const ASSETS = [
     why: 'present 事件 → catalog/账本接线',
   }),
   define('company-root-process', 'classic', ['fast', 'surface', 'weekly'], {
-    why: 'company-root 原子写 / lease 接管 / 同文件并发写',
+    why: 'company-root 原子写 / lease 接管 / 同文件并发写 / 同 home 双进程 writer lease 竞争',
   }),
   define('snapshot-motion', 'classic', ['fast', 'weekly'], {
     why: 'snapshot-motion CLI 与 workspace capture 接线',
@@ -163,61 +154,18 @@ export const ASSETS = [
     ciSafe: false,
     manualReason: '需要 _dist 发布 tarball（CI 不导出 _dist）；本地跑法与证据面不变',
   }),
-  define('concurrent-home', 'classic', ['weekly'], {
-    why: '两个 writer 同 home 的 lease 与停写行为',
-    // ciSafe:false（2026-11-17 weekly --ci 实证）：需要 DSH_HOME dev 态，干净 CI 无。
+  define('install-lifecycle', 'classic', ['weekly'], {
+    why: '多 home 隔离、profile patch / 第二 bundle 组合行、坏 add 保数据与运行中升级 V2 完整生命周期',
     ciSafe: false,
-    manualReason: '需要 DSH_HOME dev 态（干净 CI 无）；本地跑法与证据面不变',
-  }),
-  define('external-workspace', 'classic', ['weekly'], {
-    why: 'DSH_COMPANY_HOME / 外部盘 / 搬家逻辑',
-    ciSafe: false,
-    manualReason: '需要 DSH_HOME + DSH_COMPANY_HOME dev 态（干净 CI 无）；本地跑法与证据面不变',
-  }),
-  define('interrupted-install', 'classic', ['weekly'], {
-    why: 'install/remove/upgrade 的失败与恢复路径',
-    ciSafe: false,
-    manualReason: '需要安装态前置（已装 pack / dev home；干净 CI 无）；本地跑法与证据面不变',
+    manualReason: '需要 _dist 发布 tarball + 多 home/profile 真安装态（干净 CI 无 _dist）；本地跑法与证据面不变',
   }),
   define('isolation-matrix', 'classic', ['weekly'], {
-    why: 'workspace 解析 / 身份落点 / 停写的隔离矩阵',
+    why: 'workspace 解析 / 外部空格中文盘 / 搬家 RPC 恢复 / 身份落点 / 停写的隔离矩阵',
     ciSafe: false,
     manualReason: '需要 DSH_HOME dev 态（干净 CI 无）；本地跑法与证据面不变',
   }),
-  define('multi-install', 'classic', ['weekly'], {
-    why: 'profile 组合 / 安装形状 / 多 pack 共存',
-    ciSafe: false,
-    manualReason: '需要已装 pack 的 profile 组合前置（干净 CI 无安装态）；本地跑法与证据面不变',
-  }),
-  define('permissions-recovery', 'classic', ['weekly'], {
-    why: 'bootstrap/catalog 的文件权限与坏索引恢复',
-    ciSafe: false,
-    manualReason: '需要 dev home/catalog 前置（干净 CI 无 dev 态）；本地跑法与证据面不变',
-  }),
-  define('profile-row', 'classic', ['weekly'], {
-    why: 'profile patch / 组合行 / 第二 bundle 的装配',
-    ciSafe: false,
-    manualReason: '需要 dev home profile 前置（干净 CI 无安装态）；本地跑法与证据面不变',
-  }),
-  define('revoke-recovery', 'classic', ['weekly'], {
-    why: 'revoke / pending journal / 方法层恢复',
-    ciSafe: false,
-    manualReason: '需要 DSH_HOME（实证：缺 DSH_HOME 即抛「先 source run/env.sh」）；干净 CI 无 dev home',
-  }),
-  define('upgrade-while-running', 'classic', ['weekly'], {
-    why: '运行中升级的边界（旧实例继续工作、数据不丢）',
-    // ciSafe:false（2026-11-17 weekly --ci 实证）：需要 _dist 发布 tarball + 运行中实例。
-    ciSafe: false,
-    manualReason: '需要 _dist 发布 tarball + 运行中实例（实证缺 tgz 即抛）；本地跑法与证据面不变',
-  }),
-  define('client-error-chain', 'browser', ['weekly'], {
-    why: '真页面 console.error → 错误环 → host 日志落点',
-  }),
-  define('multi-window-banner', 'browser', ['weekly'], {
-    why: 'client instance-guard 与多实例横幅',
-  }),
   define('ui-scene', 'browser', ['weekly'], {
-    why: '真页面 9 页签 + 错误环 + 金样（隔离档）',
+    why: '真页面 9 页签 + 活跃会话 16px 几何 + 早/中段客户端错误环落盘 + 金样（隔离档）',
   }),
 
   // ── 明确手动（lanes 为空；manualReason 必填）────────────────────────────────
@@ -713,33 +661,24 @@ export function allAssets() {
 export const SUFFIX_BY_NAME = {
   'attention-e2e': 'entry',
   'channel-matrix': 'entry',
-  'client-error-chain': 'entry',
   'client-load': 'entry',
   'company-entry': 'entry',
   'company-root-process': 'e2e',
-  'concurrent-home': 'entry',
   'delegation': 'entry',
   'entry-probe': 'entry',
-  'external-workspace': 'entry',
-  'human-loop-e2e': 'entry',
   'generative': 'e2e',
-  'interrupted-install': 'entry',
+  'human-loop-e2e': 'entry',
+  'install-lifecycle': 'entry',
   'isolation-matrix': 'entry',
-  'multi-install': 'entry',
-  'multi-window-banner': 'entry',
-  'permissions-recovery': 'entry',
   'presence-e2e': 'entry',
   'present-catalog': 'e2e',
   'preset': 'entry',
   'probe': 'entry',
   'product-team-e2e': 'entry',
-  'profile-row': 'entry',
   'release': 'entry',
   'replay': 'e2e',
-  'revoke-recovery': 'entry',
   'snapshot-motion': 'e2e',
   'ui-scene': 'entry',
-  'upgrade-while-running': 'entry',
   'workflow-contract': 'e2e',
 }
 

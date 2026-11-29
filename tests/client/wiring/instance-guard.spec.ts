@@ -142,4 +142,31 @@ describe('心跳新鲜度双边窗口（BUG-364）', () => {
     expect(Number(banner!.style.zIndex)).toBeLessThan(1000)
     dispose()
   })
+
+  it('同源双实例共享 localStorage 互见心跳即渲染警告横幅（下沉自 multi-window-banner.entry.mjs）', () => {
+    vi.useFakeTimers()
+    const docA = document.implementation.createHTMLDocument('window-a')
+    const docB = document.implementation.createHTMLDocument('window-b')
+    Object.defineProperty(docA, 'defaultView', { value: window })
+    Object.defineProperty(docB, 'defaultView', { value: window })
+    const disposeA = startInstanceGuard(docA, translateWith(zh))
+    const disposeB = startInstanceGuard(docB, translateWith(zh))
+
+    // Two live instances wrote distinct tab-* heartbeats into shared localStorage.
+    const beats = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number>
+    expect(Object.keys(beats).length).toBe(2)
+
+    // Next check cycle on docA & docB detects the peer heartbeat and mounts the warning banner.
+    vi.advanceTimersByTime(10_000)
+
+    const BANNER_RE = /观察窗实例|多实例同写共享盘|静默互踩/
+    expect(docA.getElementById(BANNER_ID)?.textContent ?? '').toMatch(BANNER_RE)
+    expect(docB.getElementById(BANNER_ID)?.textContent ?? '').toMatch(BANNER_RE)
+
+    disposeA()
+    disposeB()
+    expect(docA.getElementById(BANNER_ID)).toBeNull()
+    expect(docB.getElementById(BANNER_ID)).toBeNull()
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toEqual({})
+  })
 })

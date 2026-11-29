@@ -12,12 +12,18 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { afterEach, describe, expect, it } from 'vitest'
 import { apply } from '../../../packages/company-pack/src/index.ts'
 import { signoffDecisionNote, signoffReason } from '../../../packages/company-pack/src/lib/accounting/signoff.ts'
 
-/** 只实现 apply/execute 用到的面（tools/approval/commands）；其余 cast 掉——stand-in 的是 ctx 壳，不是被测逻辑。 */
-function harness(approve: 'allowed-once' | 'denied') {
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
+/** 启动真实 Cordis `Context` 并挂载 `apply`；只提供 tools/approval/commands/workspaceRegistry 边界。 */
+async function harness(approve: 'allowed-once' | 'denied') {
   const registered: Array<{
     name: string
     execute(args: unknown, exec: { agent?: unknown; callId?: string; signal: AbortSignal }): Promise<{
@@ -26,22 +32,26 @@ function harness(approve: 'allowed-once' | 'denied') {
     }>
   }> = []
   const requests: Array<Record<string, unknown>> = []
-  const ctx = {
-    tools: { register: (def: never) => { registered.push(def as never) } },
-    approval: {
-      request: async (req: Record<string, unknown>) => {
-        requests.push(req)
-        return approve
-      },
+  const ctx = new Context()
+  ctx.provide('tools', {
+    register: (def: never) => {
+      registered.push(def as never)
+      return () => {}
     },
-    // 2026-10-13 培养卡：apply 里新增 /cultivation 命令族注册（ctx.commands.register）——
-    // no-op stand-in（本 spec 只测 request_signoff；命令族判据 = 机制探针）。
-    commands: { register: () => () => {} },
-    // BUG-002 修复：apply 里新加了 api-session 事件监听 + workspace_doors 工具注册——
-    // 两个 ctx.tools.register 调用都被上面捕获，但 harness 只测第一个（signoff）。
-    // ctx.on 是 Cordis 标准 API——mock 一个 no-op 让事件监听不炸即可。
-    on: () => () => {},
-  }
+  } as never)
+  ctx.provide('approval', {
+    request: async (req: Record<string, unknown>) => {
+      requests.push(req)
+      return approve
+    },
+  } as never)
+  ctx.provide('commands', { register: () => () => {} } as never)
+  ctx.provide('workspaceRegistry', {
+    list: () => [],
+    getDefaultWorkspaceId: () => undefined,
+    create: async (path: string) => ({ id: 'ws-1', path }),
+  } as never)
+
   const root = mkdtempSync(join(tmpdir(), 'signoff-tool-'))
   const workspace = join(root, 'company-workspace')
   mkdirSync(workspace, { recursive: true })
@@ -54,8 +64,9 @@ function harness(approve: 'allowed-once' | 'denied') {
   process.env.DSH_COMPANY_HOME = workspace
   process.env.DSH_COMPANY_BOOTSTRAP = 'off'
   try {
-    apply(ctx as unknown as Parameters<typeof apply>[0], {})
+    await apply(ctx, {})
   } finally {
+    disposers.push(() => ctx.fiber.dispose())
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
@@ -71,14 +82,14 @@ const ARGS = { line: '毛利线双签', summary: '报价低于签字线，需要
 
 describe('request_signoff · execute 行为（真 defineTool 包装 + stub 审批边界）', () => {
   it('注册面：工具名与必填参数经真 schema 校验（缺 line 即拒，不进审批）', async () => {
-    const { captured } = harness('allowed-once')
+    const { captured } = await harness('allowed-once')
     expect(captured.name).toBe('request_signoff')
     await expect(captured.execute({ summary: '缺签字线' }, { agent: {}, signal: new AbortController().signal }))
       .rejects.toThrow()
   })
 
   it('fail-closed：无发起会话（agent 缺席）→ unavailable，且不触达审批边界', async () => {
-    const { captured, requests } = harness('allowed-once')
+    const { captured, requests } = await harness('allowed-once')
     const result = await captured.execute(ARGS, { signal: new AbortController().signal })
     expect(result.decision).toBe('unavailable')
     expect(result.note).toContain('会话')
@@ -86,7 +97,7 @@ describe('request_signoff · execute 行为（真 defineTool 包装 + stub 审�
   })
 
   it('透传线：reason 按判据单一来源映射，decision 原样返回、note 走同一映射', async () => {
-    const { captured, requests, signal } = harness('allowed-once')
+    const { captured, requests, signal } = await harness('allowed-once')
     const result = await captured.execute(ARGS, { agent: {}, callId: 'call-1', signal })
     expect(result).toEqual({
       decision: 'allowed-once',
@@ -106,7 +117,7 @@ describe('request_signoff · execute 行为（真 defineTool 包装 + stub 审�
   })
 
   it('callId 缺省时请求里不带 callId 键（可选参数不撒谎）', async () => {
-    const { captured, requests } = harness('denied')
+    const { captured, requests } = await harness('denied')
     await captured.execute(ARGS, { agent: {}, signal: new AbortController().signal })
     expect('callId' in requests[0]!).toBe(false)
     expect(requests[0]!.toolName).toBe('request_signoff')

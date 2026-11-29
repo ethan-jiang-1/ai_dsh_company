@@ -1,4 +1,5 @@
 /** Host `companySessionPulse` projection: read-only session pulse aligned to real DSH SessionEventMap (W4/W5). */
+import { Context } from '@deepseek-ai/cordis'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -136,16 +137,33 @@ describe('companySessionPulse projection (W4)', () => {
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(view)).not.toThrow()
   })
 
-  it('registers through optional sessionProjections seam and safely no-ops when absent', () => {
+  it('registers through optional sessionProjections seam and safely no-ops when absent', async () => {
+    const ctx = new Context()
     let registered: unknown
-    const ctx = {
-      inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-        callback({ sessionProjections: { register: (definition: unknown) => { registered = definition; return () => {} } } })
-        return { dispose: async () => {} }
+    ctx.provide('sessionProjections', {
+      register: (definition: unknown) => {
+        registered = definition
+        return () => { registered = undefined }
       },
-    }
-    registerCompanySessionPulse(ctx as never)
+    } as never)
+    registerCompanySessionPulse(ctx)
+    await Promise.resolve()
     expect((registered as { key?: string }).key).toBe(COMPANY_SESSION_PULSE_KEY)
+    await ctx.fiber.dispose()
+
+    const emptyCtx = new Context()
+    expect(() => { registerCompanySessionPulse(emptyCtx) }).not.toThrow()
     expect(() => { registerCompanySessionPulse({} as never) }).not.toThrow()
+    await emptyCtx.fiber.dispose()
+  })
+
+  it('deduplicates repeated pending ids and ignores empty or unknown settlement events', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'q-dup', name: 'ask_user_question' } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'q-dup', name: 'ask_user_question' } })
+    expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(1)
+    expect(companySessionPulseDefinition.apply(state, { type: 'tool/result', data: {} })).toBe(state)
+    expect(companySessionPulseDefinition.apply(state, { type: 'user/message', data: { source: { kind: 'other' } } })).toBe(state)
+    expect(companySessionPulseDefinition.apply(state, { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'q-missing' } } })).toBe(state)
   })
 })

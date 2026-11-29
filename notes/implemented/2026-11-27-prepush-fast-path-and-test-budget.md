@@ -68,5 +68,5 @@
 
 - [covered] Vitest 并发上限、同 `HEAD` + `summarySha256` 缓存复用判据与 `planPrePush` 按面规则 → `tests/tools/coverage-baseline.spec.ts`、`tests/tools/lane-match.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs`
 - [covered] `fix-evidence` 批量 git 索引（含 7 位短 SHA 与 merge 回落）与 5 分支拒绝语义 → `tests/checks/fix-evidence.test.mjs`、`tests/checks/gate-mutation.test.mjs`
-- [covered] 4 条改写等待逻辑的浏览器车道与探针（`client-load`、`multi-window-banner`、`client-error-chain`、`ui-scene` + `cdp-probe`）均已真 Chromium 实跑 PASS → `checks/lanes/client-load.entry.mjs`、`checks/lanes/multi-window-banner.entry.mjs`、`checks/lanes/client-error-chain.entry.mjs`、`probes/browser-visual/cdp-probe.mjs`
+- [covered] 4 条改写等待逻辑的浏览器车道与探针（`client-load`、`multi-window-banner`〔Wave 3 下沉〕、`client-error-chain`〔Wave 3 合并进 `ui-scene`〕、`ui-scene` + `cdp-probe`）均已真 Chromium 实跑 PASS → `checks/lanes/client-load.entry.mjs`、`tests/client/wiring/instance-guard.spec.ts`、`checks/lanes/ui-scene.entry.mjs`、`probes/browser-visual/cdp-probe.mjs`
 - [policy] 全仓覆盖率棘轮在 `pre-push` 不再逐次触发，改由发布前 `release:verify`、每周 `fresh-clone.yml` CI 与阶段收口手动 `pnpm coverage:ratchet` 守底线 → `docs/testing.md`

@@ -11,31 +11,31 @@
  * 负例留证 2026-11-03：删掉 `workspace-doors.ts` 的 `if (summary.origin === 'subagent') return`（只追根会话）
  *   → `× subagent 会话不进门投影（只追根会话）` 红（委派 child 被当成第二扇 CEO 门）；还原 → 4 passed。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import { registerWorkspaceDoors } from '../../../packages/company-pack/src/host/workspace/workspace-doors.ts'
 
 // 负例留证 2026-11-03：删掉 workspace-doors.ts 的 `if (summary.origin === 'subagent') return`（BUG-002 只追根会话）
 // → 「subagent 会话不进门投影」用例红（委派 child 被当成第二扇 CEO 门）；还原 → 4 passed。
 
-type Listener = (...args: unknown[]) => void
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
 
-/** 最小 ctx：收集事件监听与注册的工具；工具定义原样交回给测试调用。 */
+/** 真实 Cordis Context：收集事件监听与注册的工具；工具定义原样交回给测试调用。 */
 function fakeCtx() {
-  const listeners = new Map<string, Listener[]>()
+  const ctx = new Context()
+  disposers.push(() => ctx.fiber.dispose())
   const tools: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }[] = []
-  const ctx = {
-    on: (event: string, listener: Listener) => {
-      listeners.set(event, [...(listeners.get(event) ?? []), listener])
+  ctx.provide('tools', {
+    register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }) => {
+      tools.push(tool)
+      return () => {}
     },
-    tools: {
-      register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }) => {
-        tools.push(tool)
-        return () => {}
-      },
-    },
-  }
+  } as never)
   const emit = (event: string, ...args: unknown[]) => {
-    for (const listener of listeners.get(event) ?? []) listener(...args)
+    ;(ctx as unknown as { emit(ev: string, ...payload: unknown[]): void }).emit(event, ...args)
   }
   return { ctx, emit, tools }
 }
@@ -55,7 +55,7 @@ const execFor = (cwd: string) => ({ agent: { session: { header: { cwd } } } })
 describe('workspace_doors 接线（BUG-002 双 CEO 检测面）', () => {
   it('同 cwd 同 preset 两个根会话 → duplicateWarning；另一 preset 单独一行；其它 cwd 被过滤', async () => {
     const { ctx, emit, tools } = fakeCtx()
-    registerWorkspaceDoors(ctx as never)
+    registerWorkspaceDoors(ctx)
     emit('api-session/added', added('s1', '/ws/a', 'ceo'))
     emit('api-session/added', added('s2', '/ws/a', 'ceo'))
     emit('api-session/added', added('s3', '/ws/a', 'vp-eng'))
@@ -75,7 +75,7 @@ describe('workspace_doors 接线（BUG-002 双 CEO 检测面）', () => {
 
   it('subagent 会话不进门投影（只追根会话）', async () => {
     const { ctx, emit, tools } = fakeCtx()
-    registerWorkspaceDoors(ctx as never)
+    registerWorkspaceDoors(ctx)
     emit('api-session/added', added('s1', '/ws/a', 'ceo'))
     emit('api-session/added', added('child-1', '/ws/a', 'ceo', { origin: 'subagent' }))
     const value = await tools[0]!.execute({}, execFor('/ws/a')) as { hasDuplicate: boolean; rows: { sessionCount: number }[] }
@@ -85,7 +85,7 @@ describe('workspace_doors 接线（BUG-002 双 CEO 检测面）', () => {
 
   it('会话移除后不再计入；未选 preset 的根会话输出省略 preset 键（BUG-369）', async () => {
     const { ctx, emit, tools } = fakeCtx()
-    registerWorkspaceDoors(ctx as never)
+    registerWorkspaceDoors(ctx)
     emit('api-session/added', added('s1', '/ws/a', 'ceo'))
     emit('api-session/added', added('s2', '/ws/a'))
     emit('api-session/removed', 's1')
@@ -95,7 +95,7 @@ describe('workspace_doors 接线（BUG-002 双 CEO 检测面）', () => {
 
   it('没有当前 agent（无 cwd 语境）→ 空投影，不猜', async () => {
     const { ctx, emit, tools } = fakeCtx()
-    registerWorkspaceDoors(ctx as never)
+    registerWorkspaceDoors(ctx)
     emit('api-session/added', added('s1', '/ws/a', 'ceo'))
     const value = await tools[0]!.execute({}, {}) as { hasDuplicate: boolean; rows: unknown[] }
     expect(value).toEqual({ hasDuplicate: false, rows: [] })
@@ -106,7 +106,7 @@ describe('workspace_doors 接线（BUG-002 双 CEO 检测面）', () => {
 describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () => {
   it('null 省略 preset 键；真叫展示串的 preset 原样保留', async () => {
     const { ctx, emit, tools } = fakeCtx()
-    registerWorkspaceDoors(ctx as never)
+    registerWorkspaceDoors(ctx)
     emit('api-session/added', added('s1', '/ws/a'))
     emit('api-session/added', added('s2', '/ws/a', '(未选 preset)'))
     const value = await tools[0]!.execute({}, execFor('/ws/a')) as { rows: { preset?: string, sessionCount: number }[] }

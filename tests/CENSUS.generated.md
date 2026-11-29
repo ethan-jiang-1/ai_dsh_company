@@ -7,14 +7,14 @@
 
 | 指标 | 数量 |
 |---|---|
-| 冒烟 | 30 |
+| 冒烟 | 21 |
 | 探针 | 8 |
 | 结构门禁 | 75 |
-| keyless spec 文件 | 285 |
+| keyless spec 文件 | 286 |
 | 门禁自测（tests/checks） | 12 |
 | fast lane | 4 |
 | surface lane | 6 |
-| weekly lane | 21 |
+| weekly lane | 12 |
 | 未分类失败类 | 0 |
 | 无消费者资产 | 8 |
 
@@ -22,15 +22,14 @@
 
 | 失败类 | 资产数 |
 |---|---|
-| 配置组合 | 9 |
 | 会话持久化 | 8 |
 | 模型可见文本 | 6 |
-| client UI | 5 |
-| 子进程并发 | 3 |
+| 配置组合 | 5 |
+| client UI | 3 |
 | 文档指针 | 3 |
 | 工具定义 | 2 |
+| 子进程并发 | 1 |
 | 导出形态 | 1 |
-| 注册生命周期 | 1 |
 
 ## 字段（v2）
 
@@ -48,17 +47,8 @@
 | preset | classic | surface + weekly | 配置组合 | example | 9 |
 | replay | classic | surface + weekly | 会话持久化 | example | 13 |
 | company-entry | classic | weekly | 配置组合 | example | 2 |
-| concurrent-home | classic | weekly | 子进程并发 | example | 1 |
-| external-workspace | classic | weekly | 子进程并发 | example | 1 |
-| interrupted-install | classic | weekly | 配置组合 | example | 1 |
+| install-lifecycle | classic | weekly | 配置组合 | example | 2 |
 | isolation-matrix | classic | weekly | 配置组合 | example | 1 |
-| multi-install | classic | weekly | 配置组合 | example | 1 |
-| permissions-recovery | classic | weekly | 配置组合 | example | 1 |
-| profile-row | classic | weekly | 配置组合 | example | 1 |
-| revoke-recovery | classic | weekly | 注册生命周期 | example | 1 |
-| upgrade-while-running | classic | weekly | 配置组合 | example | 2 |
-| client-error-chain | browser | weekly | client UI | example | 1 |
-| multi-window-banner | browser | weekly | client UI | example | 1 |
 | ui-scene | browser | weekly | client UI | example | 8 |
 | channel-matrix | classic | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
 | release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 6 |

@@ -1,41 +1,28 @@
 /**
  * 公司工作语言 policy（Phase A3）：公司 preset 才注入；文本随语言状态切换。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   createCompanyLanguageState,
 } from '../../../packages/company-pack/src/host/language/company-language.ts'
 import {
   LANGUAGE_POLICY_SECTION, languagePolicyText, registerLanguagePolicy,
 } from '../../../packages/company-pack/src/host/prompt/language-policy.ts'
+import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
 
-function sectionsFor(preset: string, state = createCompanyLanguageState('zh')) {
-  const sections: Array<{ name: string; text: () => string }> = []
-  const listeners = new Map<string, ((payload: unknown) => void)[]>()
-  const ctx = {
-    on: (name: string, listener: (payload: unknown) => void) => {
-      listeners.set(name, [...(listeners.get(name) ?? []), listener])
-    },
-  }
-  const agentCtx = {
-    get: (name: string) => name === 'agentPresets' ? { composedPreset: () => preset } : undefined,
-    inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-      callback({
-        get: (name: string) => name === 'agentPresets' ? { composedPreset: () => preset } : undefined,
-        systemPrompt: {
-          section: (section: { name: string; text: () => string }) => {
-            sections.push(section)
-            return () => {}
-          },
-        },
-      })
-      return { dispose: async () => {} }
-    },
-  }
-  const agent = { ctx: agentCtx }
-  registerLanguagePolicy(ctx as never, state)
-  for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
-  return sections
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
+async function sectionsFor(preset: string, state = createCompanyLanguageState('zh')) {
+  const host = new Context()
+  const agentHarness = createRealAgentHarness({ preset })
+  disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+  registerLanguagePolicy(host, state)
+  emitAgentCreated(host, agentHarness.agent)
+  await new Promise(resolve => { setImmediate(resolve) })
+  return [...agentHarness.sections.values()]
 }
 
 describe('languagePolicyText', () => {
@@ -50,22 +37,23 @@ describe('languagePolicyText', () => {
 })
 
 describe('registerLanguagePolicy', () => {
-  it('11 个公司 preset（6 角色 + 5 support）都注入；standard 不注入', () => {
+  it('11 个公司 preset（6 角色 + 5 support）都注入；standard 不注入', async () => {
     const presets = [
       'ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo',
       'worker', 'worker-researcher', 'worker-orchestrator',
       'quality-loop-producer', 'quality-loop-verifier',
     ]
-    for (const preset of presets) expect(sectionsFor(preset), preset).toHaveLength(1)
-    expect(sectionsFor('standard')).toHaveLength(0)
+    for (const preset of presets) expect(await sectionsFor(preset), preset).toHaveLength(1)
+    expect(await sectionsFor('standard')).toHaveLength(0)
   })
 
-  it('section 文本随语言状态 live 切换', () => {
+  it('section 文本随语言状态 live 切换', async () => {
     const state = createCompanyLanguageState('zh')
-    const sections = sectionsFor('ceo', state)
+    const sections = await sectionsFor('ceo', state)
     expect(sections[0]?.name).toBe(LANGUAGE_POLICY_SECTION)
-    expect(sections[0]?.text()).toContain('简体中文')
+    const resolveText = (t: string | (() => string) | undefined) => (typeof t === 'function' ? t() : t)
+    expect(resolveText(sections[0]?.text)).toContain('简体中文')
     state.set('en')
-    expect(sections[0]?.text()).toContain('Company working language: English')
+    expect(resolveText(sections[0]?.text)).toContain('Company working language: English')
   })
 })

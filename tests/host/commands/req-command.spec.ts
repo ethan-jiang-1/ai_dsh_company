@@ -19,10 +19,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
-import { describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { afterEach, describe, expect, it } from 'vitest'
 import { parseReqCheck, registerReqCommand } from '../../../packages/company-pack/src/host/commands/req-command.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 
@@ -67,8 +72,10 @@ type Definition = { name: string; handler: (input: { readonly rawInput: string, 
 
 function mount(workspace = '/w', options: Record<string, unknown> = {}): Definition {
   let definition: Definition | undefined
-  const ctx = { commands: { register: (def: Definition) => { definition = def } } }
-  registerReqCommand(ctx as unknown as Context, { dataBlocked: false, workspace, ...options })
+  const ctx = new Context()
+  disposers.push(() => ctx.fiber.dispose())
+  ctx.provide('commands', { register: (def: Definition) => { definition = def; return () => {} } } as never)
+  registerReqCommand(ctx, { dataBlocked: false, workspace, ...options })
   return definition as Definition
 }
 

@@ -17,7 +17,7 @@
    - 改造 [company-static-audit.spec.ts](../../tests/tools/company-static-audit.spec.ts)：移除在 Vitest 内重复跑全仓 178 文件 TS TypeChecker 的慢用例（`pnpm lint` 无条件执行 `node checks/audit/company-static-audit.mjs --strict`，`.githooks/pre-push` 通过 `planPrePush` 对 `packages/company-pack/src/**`、`packages/company-pack/tsconfig.*.json`、`tests/**`、`checks/**`、`tools/**`、`probes/**` 与 `.oxlintrc.json` 改动面自动触发 `lint`），保留全部 R1–R5 虚拟正反例、临时目录真实 `tsconfig.json` 加载与 `tests/host/index/*.spec.ts` 磁盘发现路径验证、标准库缓存键验证，并补 1 支快分支用例覆盖 `styles.ts` CSS 注释、`useMemo` 块返回、转发形态与 `remoteRead.value` 解构；
    - 单文件耗时由 **13,601ms → 0.72s–1.96s**（加速 7×–19×），同时 [company-static-audit.mjs](../../checks/lib/company-static-audit.mjs) 覆盖率不降反升（`90.52% / 87.11% → 93.53% / 88.54%`）。
 3. **修复 2 处已实证车道活 Bug**：
-   - [revoke-recovery.entry.mjs](../../checks/lanes/revoke-recovery.entry.mjs)：将轮询路径由已删 v2 路径 `kb/deliverables-index.json` 修正为现行 v3 `.dsh-company/kb/deliverables-index.json`，消除每次 3×20s 无效等待；
+   - [revoke-journal.spec.ts](../../tests/host/cultivation/revoke-journal.spec.ts)（原 `revoke-recovery.entry.mjs`）：将轮询路径由已删 v2 路径 `kb/deliverables-index.json` 修正为现行 v3 `.dsh-company/kb/deliverables-index.json`，消除每次 3×20s 无效等待（后于 Wave 3 下沉为 `apply()` 单测）；
    - [asset-lanes.mjs](../../tools/lib/core/asset-lanes.mjs)：将 `channel-matrix` 的 `kind` 由 `'browser'` 修正为 `'classic'`（该车道从不启动 Playwright）。
 
 ## 输掉的方案
@@ -52,5 +52,5 @@
 
 ## 未覆盖轴
 
-- [covered] 55 支历史探针与 7 个孤立 `probes/lib` 退役、8 支常驻探针棘轮、`sidebar-role-mark` G0–G3 真浏览器吸收、`company-static-audit.spec.ts` 提速保覆、`revoke-recovery` 路径修复与 `channel-matrix` 类型修正 → [test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts) / [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs) / [company-static-audit.spec.ts](../../tests/tools/company-static-audit.spec.ts) / [revoke-recovery.entry.mjs](../../checks/lanes/revoke-recovery.entry.mjs)
+- [covered] 55 支历史探针与 7 个孤立 `probes/lib` 退役、8 支常驻探针棘轮、`sidebar-role-mark` G0–G3 真浏览器吸收、`company-static-audit.spec.ts` 提速保覆、`revoke-recovery` 路径修复与 `channel-matrix` 类型修正 → [test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts) / [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs) / [company-static-audit.spec.ts](../../tests/tools/company-static-audit.spec.ts) / [revoke-journal.spec.ts](../../tests/host/cultivation/revoke-journal.spec.ts)
 - [policy] `tests/client/` `SlotTestRuntime` 迁移与类名断言清理、Host testkit 接入与重车道合并、`snapshots/replay/` 多角色组装回放分别归 Wave 2–4 独立波次连续推进 → [_backlog/issues/README.md](../../_backlog/issues/README.md) / [tests/failure-classes.md](../../tests/failure-classes.md)

@@ -1,7 +1,7 @@
 // client 构建产物的**新鲜度**判据（BUG-296，2026-11-21）。
 //
-// 为什么需要：`packages/company-pack/lib/client.js` 是 gitignored 的构建产物，三条真页面车道
-// （ui-scene / client-load / client-error-chain）都直接或间接伺服它。此前它们只查「文件存在」——
+// 为什么需要：`packages/company-pack/lib/client.js` 是 gitignored 的构建产物，两条真页面车道
+// （ui-scene / client-load）都直接或间接伺服它。此前它们只查「文件存在」——
 // 源码改了没重建时，车道照样启动、照样对着**旧字节**断言、照样报绿。2026-11-21 就是这么把
 // BUG-293（`list: undefined as never` 的槽崩溃）藏了一整个提交：那次提交后的「真绿」跑的是旧 bundle。
 //

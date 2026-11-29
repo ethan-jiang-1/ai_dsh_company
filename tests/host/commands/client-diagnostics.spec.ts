@@ -1,4 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,21 +25,23 @@ function makeHome(): string {
   tempDirs.push(dir)
   return dir
 }
-afterEach(() => {
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
   while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true })
 })
 
 function mountDiagnostics(dshHome: string, options: ClientDiagnosticsOptions = {}): RegisteredCommand {
   let current: RegisteredCommand | undefined
-  const ctx = {
-    commands: {
-      register: (def: RegisteredCommand) => {
-        current = def
-        return () => {}
-      },
+  const ctx = new Context()
+  ctx.provide('commands', {
+    register: (def: RegisteredCommand) => {
+      current = def
+      return () => { current = undefined }
     },
-  }
-  registerClientDiagnostics(ctx as unknown as Context, dshHome, options)
+  } as never)
+  registerClientDiagnostics(ctx, dshHome, options)
+  disposers.push(() => ctx.fiber.dispose())
   return current!
 }
 

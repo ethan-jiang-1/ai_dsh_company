@@ -5,12 +5,12 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
 import type { CommandDefinition } from '@deepseek-ai/dsh-commands'
-import type { Context } from '@deepseek-ai/cordis'
 import { registerCultivation, type CultivationHostConfig } from '../../packages/company-pack/src/host/cultivation/cultivation.ts'
 import type { CompanyLanguageState } from '../../packages/company-pack/src/host/language/company-language.ts'
 
-/** 注册真正的培养工具/命令；只替身 Cordis 注册面，回调仍是生产实现。 */
+/** 注册真正的培养工具/命令；底层使用真实 Cordis `Context` 与 `ctx.provide`，回调仍是生产实现。 */
 type RegisteredCultivationTool = Parameters<Context['tools']['register']>[0]
 
 export function cultivationRegistrations(
@@ -35,25 +35,35 @@ export function cultivationRegistrations(
   /** 实时读取当前已注册命令（包含语言切换重注册后的最新版本，BUG-405）。 */
   readonly latestDefinition: () => CommandDefinition | undefined
   readonly proposal: RegisteredCultivationTool
+  readonly dispose: () => Promise<void>
 } {
   const commands: CommandDefinition[] = []
   const tools: RegisteredCultivationTool[] = []
   let activeCommand: CommandDefinition | undefined
-  const ctx = {
-    tools: { register: (definition: RegisteredCultivationTool) => { tools.push(definition); return () => {} } },
-    commands: {
-      register: (definition: CommandDefinition) => {
-        commands.push(definition)
-        activeCommand = definition
-        return () => {
-          if (activeCommand === definition) activeCommand = undefined
-        }
-      },
+  const ctx = new Context()
+  ctx.provide('tools', {
+    register: (definition: RegisteredCultivationTool) => {
+      tools.push(definition)
+      return ctx.effect(() => () => {
+        const idx = tools.indexOf(definition)
+        if (idx !== -1) tools.splice(idx, 1)
+      })
     },
-    get: (name: string) => name === 'sessionQuery' ? sessionQuery : name === 'fs' ? fs : name === 'sandboxPolicy' ? sandboxPolicy : undefined,
-  }
+  } as never)
+  ctx.provide('commands', {
+    register: (definition: CommandDefinition) => {
+      commands.push(definition)
+      activeCommand = definition
+      return () => {
+        if (activeCommand === definition) activeCommand = undefined
+      }
+    },
+  } as never)
+  if (sessionQuery !== undefined) ctx.provide('sessionQuery', sessionQuery as never)
+  if (fs !== undefined) ctx.provide('fs', fs as never)
+  if (sandboxPolicy !== undefined) ctx.provide('sandboxPolicy', sandboxPolicy as never)
   registerCultivation(
-    ctx as Parameters<typeof registerCultivation>[0],
+    ctx,
     config,
     companyHome,
     dataBlocked,
@@ -73,6 +83,7 @@ export function cultivationRegistrations(
     definition: command,
     latestDefinition: () => activeCommand,
     proposal,
+    dispose: () => ctx.fiber.dispose(),
   }
 }
 

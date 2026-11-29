@@ -136,7 +136,7 @@ opened: 2026-11-01
 
 - **交付**：手册升级段改「卸载 → 装新版 → 重启」；卸载段列精确删除面；`bundle.json.pack.version`
   语义写清（若选跟随，则加更新逻辑与测试）；新增卸载残留快照 smoke（复用
-  [`interrupted-install.entry.mjs`](../../../checks/lanes/interrupted-install.entry.mjs) 的形状）。
+  [`install-lifecycle.entry.mjs`](../../../checks/lanes/install-lifecycle.entry.mjs) 的形状）。
 - **出场门**：升级实验（0.6.x → 0.7.x）依赖/包副本/run bundle 断言通过；卸载后残留面与文档逐项一致；
   不再出现「删整个 `DSH_HOME`」。
 - **失败就停**：残留面与文档不一致 → 改文档或改实现，不带错发布。

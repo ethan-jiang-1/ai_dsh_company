@@ -1,7 +1,8 @@
 /** 运行时委派座位矩阵（BUG-076/077/078/079 的共同判据）：角色来自 membership，不被 preset 冒充。 */
 // 负例留证 2026-11-11：把 `controlsChildren` 改回 `teamRole !== 'teammate'`（或去掉 childDepth 字段）⇒
 // CEO teammate（false 仍对，但字段缺失）与 vp-eng teammate（应 true）用例红；还原 → 10 passed。BUG-079
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import {
   TEAM_SURFACE_TOOLS,
   delegationSeatOf,
@@ -15,25 +16,32 @@ interface FakeOptions {
   readonly depth?: number
 }
 
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
 /**
- * 最小 Agent 夹具：agentTeams 返回 membership（Error = 抛），agentPresets 返回 preset。
+ * 真实 Cordis Context Agent 夹具：agentTeams 返回 membership（Error = 抛），agentPresets 返回 preset。
  * @param options - 座位输入。
  * @returns 可传给 seat 判据的 agent。
  */
-function agentOf(options: FakeOptions = {}): { ctx: never; session: { header: Record<string, string | number> } } {
-  const teams = options.membership === undefined
-    ? undefined
-    : {
-        tryMembership: () => {
-          if (options.membership instanceof Error) throw options.membership
-          return options.membership
-        },
-      }
-  const presets = options.preset === undefined ? undefined : { composedPreset: () => options.preset }
+function agentOf(options: FakeOptions = {}): { ctx: Context; session: { header: Record<string, string | number> } } {
+  const ctx = new Context()
+  disposers.push(() => ctx.fiber.dispose())
+  if (options.membership !== undefined) {
+    ctx.provide('agentTeams', {
+      tryMembership: () => {
+        if (options.membership instanceof Error) throw options.membership
+        return options.membership
+      },
+    } as never)
+  }
+  if (options.preset !== undefined) {
+    ctx.provide('agentPresets', { composedPreset: () => options.preset } as never)
+  }
   return {
-    ctx: {
-      get: (name: string) => name === 'agentTeams' ? teams : name === 'agentPresets' ? presets : undefined,
-    } as never,
+    ctx,
     session: {
       header: {
         ...(options.parentSession === undefined ? {} : { parentSession: options.parentSession }),

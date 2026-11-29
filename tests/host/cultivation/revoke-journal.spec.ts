@@ -1,8 +1,10 @@
 // 负例留证 2026-10-27：BUG-033 的“revokedAt + 正文被改”在旧实现会回滚旧全文；本 spec 该用例先红（expected conflict, received rolled-back）→ 修复后绿。
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
+import { apply } from '../../../packages/company-pack/src/index.ts'
 import { applyRecordUpdates, nodeCultivationStorage } from '../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts'
 import {
   clearPendingRevoke,
@@ -99,6 +101,87 @@ describe('revoke pending journal 恢复（2026-10-27 R4）', () => {
       clearPendingRevoke(f.root)
     } finally {
       rmSync(f.root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('host apply() 启动期 revoke journal 恢复（下沉自 revoke-recovery.entry.mjs）', () => {
+  it('真实 Context + apply(ctx, { cultivationRoot }) 恢复两态（方法还在→回滚，方法已删→补完）并清 journal', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'revoke-apply-'))
+    const dshHome = join(base, 'home')
+    const ws = join(base, 'workspace')
+    const methods = join(base, 'methods')
+    const records = join(ws, '.dsh-company/cultivation/records')
+    const methodSkill = join(methods, 'ceo/recovery-method/SKILL.md')
+    const REVOKED_AT = '2026-10-27T00:00:00.000Z'
+
+    const bootHost = async (): Promise<void> => {
+      const saved = {
+        DSH_HOME: process.env.DSH_HOME,
+        DSH_COMPANY_HOME: process.env.DSH_COMPANY_HOME,
+        DSH_COMPANY_BOOTSTRAP: process.env.DSH_COMPANY_BOOTSTRAP,
+      }
+      const ctx = new Context()
+      ctx.provide('tools', { register: () => () => {} } as never)
+      ctx.provide('commands', { register: () => () => {} } as never)
+      ctx.provide('approval', { request: async () => 'denied' } as never)
+      ctx.provide('workspaceRegistry', {
+        list: () => [],
+        getDefaultWorkspaceId: () => undefined,
+        create: async (path: string) => ({ id: 'ws-1', path }),
+      } as never)
+      process.env.DSH_HOME = dshHome
+      process.env.DSH_COMPANY_HOME = ws
+      process.env.DSH_COMPANY_BOOTSTRAP = 'if-missing'
+      try {
+        await apply(ctx, { cultivationRoot: methods })
+        await new Promise(resolve => setTimeout(resolve, 20))
+      } finally {
+        await ctx.fiber.dispose()
+        for (const [k, v] of Object.entries(saved)) {
+          if (v === undefined) delete process.env[k]
+          else process.env[k] = v
+        }
+      }
+    }
+
+    try {
+      mkdirSync(dshHome, { recursive: true })
+      mkdirSync(records, { recursive: true })
+      await bootHost()
+      expect(existsSync(join(ws, '.dsh-company/kb/company.md'))).toBe(true)
+
+      const id = nodeCultivationStorage.writeRecord(records, {
+        kind: 'correction', targetRole: 'ceo', proposerRole: 'ceo', proposerKind: 'human',
+        source: 'smoke', expectation: 'recovery', body: 'the body',
+      })
+      const baseText = nodeCultivationStorage.readRecord(records, id)!.text
+      nodeCultivationStorage.updateRecord(records, id, { status: 'adopted', methodSlug: 'recovery-method' }, baseText)
+      const oldText = nodeCultivationStorage.readRecord(records, id)!.text
+      nodeCultivationStorage.installMethod(methods, 'ceo', 'recovery-method', '# recovery-method')
+
+      // 状态 A：方法还在 + 记录已写 revokedAt ⇒ 启动恢复回滚记录、保留方法、清理 journal
+      nodeCultivationStorage.updateRecord(records, id, { revokedAt: REVOKED_AT }, oldText)
+      writePendingRevoke(ws, {
+        schema: 1, role: 'ceo', slug: 'recovery-method', revokedAt: REVOKED_AT, createdAt: REVOKED_AT,
+        records: [{ id, text: oldText }],
+      })
+      await bootHost()
+      expect(nodeCultivationStorage.readRecord(records, id)?.text).toBe(oldText)
+      expect(existsSync(methodSkill)).toBe(true)
+      expect(existsSync(pendingRevokePath(ws))).toBe(false)
+
+      // 状态 B：方法已删 + 记录仍旧 ⇒ 启动恢复补完 revokedAt、清理 journal
+      nodeCultivationStorage.removeMethod(methods, 'ceo', 'recovery-method')
+      writePendingRevoke(ws, {
+        schema: 1, role: 'ceo', slug: 'recovery-method', revokedAt: REVOKED_AT, createdAt: REVOKED_AT,
+        records: [{ id, text: oldText }],
+      })
+      await bootHost()
+      expect(nodeCultivationStorage.readRecord(records, id)?.text).toContain(`revokedAt: ${REVOKED_AT}`)
+      expect(existsSync(pendingRevokePath(ws))).toBe(false)
+    } finally {
+      rmSync(base, { recursive: true, force: true })
     }
   })
 })

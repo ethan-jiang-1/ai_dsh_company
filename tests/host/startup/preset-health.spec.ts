@@ -1,24 +1,28 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import {
   brokenPresetLines,
   createPresetHealth,
   presetHealthMessage,
 } from '../../../packages/company-pack/src/host/startup/preset-health.ts'
 
-/** 最小 ctx 替身：只需要软 inject + logger（真实 Cordis 由 preset-smoke 覆盖）。 */
-function fakeCtx(registry: unknown): {
-  ctx: unknown
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
+/** 真实 Cordis `Context` 夹具：provide agentPresets 并挂 logger spy。 */
+function realCtx(registry: unknown): {
+  ctx: Context
   warnings: string[]
 } {
   const warnings: string[] = []
-  const ctx = {
-    inject: (deps: readonly string[], callback: (scoped: unknown) => void) => {
-      expect(deps).toEqual(['agentPresets'])
-      callback({ agentPresets: registry })
-      return undefined
-    },
-    logger: { warn: (message: string) => { warnings.push(message) } },
+  const ctx = new Context()
+  ctx.provide('agentPresets', registry as never)
+  ;(ctx.logger as unknown as { warn: (...args: unknown[]) => void }).warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(' '))
   }
+  disposers.push(() => ctx.fiber.dispose())
   return { ctx, warnings }
 }
 
@@ -32,24 +36,35 @@ describe('preset health', () => {
   })
 
   it('registry 就绪时 report 返回 broken 清单', async () => {
-    const { ctx } = fakeCtx({ list: async () => [{ id: 'ceo' }, { id: 'vp-eng', broken: 'row config invalid' }] })
-    const health = createPresetHealth(ctx as never)
+    const { ctx } = realCtx({ list: async () => [{ id: 'ceo' }, { id: 'vp-eng', broken: 'row config invalid' }] })
+    const health = createPresetHealth(ctx)
     health.start()
+    await new Promise(resolve => { setImmediate(resolve) })
     const report = await health.report()
     expect(report.ready).toBe(true)
     expect(report.broken).toEqual(['vp-eng: row config invalid'])
   })
 
-  it('registry 缺席时 ready=false（命令不许谎报“全好”）', async () => {
-    const health = createPresetHealth({} as never)
+  it('registry 缺席或 list 抛错时 ready=false（命令不许谎报“全好”）', async () => {
+    expect(() => { createPresetHealth({} as never).start() }).not.toThrow()
+    const emptyCtx = new Context()
+    disposers.push(() => emptyCtx.fiber.dispose())
+    const health = createPresetHealth(emptyCtx)
+    health.start()
     health.start()
     expect(await health.report()).toEqual({ ready: false, broken: [] })
+
+    const failing = realCtx({ list: async () => { throw new Error('boom') } })
+    const failingHealth = createPresetHealth(failing.ctx)
+    failingHealth.start()
+    await new Promise(resolve => { setImmediate(resolve) })
+    expect(await failingHealth.report()).toEqual({ ready: false, broken: [] })
   })
 
   it('启动自检把 broken 写进 logger 与 stderr 文案', async () => {
-    const { ctx, warnings } = fakeCtx({ list: async () => [{ id: 'cfo', broken: 'unknown plugin name' }] })
-    createPresetHealth(ctx as never).start()
-    await new Promise(resolve => setTimeout(resolve, 0))
+    const { ctx, warnings } = realCtx({ list: async () => [{ id: 'cfo', broken: 'unknown plugin name' }] })
+    createPresetHealth(ctx).start()
+    await new Promise(resolve => setTimeout(resolve, 10))
     expect(warnings).toEqual([presetHealthMessage(['cfo: unknown plugin name'])])
     expect(warnings[0]).toContain('1 preset(s) failed to mount')
   })

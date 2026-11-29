@@ -13,11 +13,13 @@
  *    （跳过该条 + warning，其余 seed 照常）。
  */
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import { describe, expect, it } from 'vitest'
+import { apply } from '../../../packages/company-pack/src/index.ts'
 import { loadCompanyFixture } from '../../support/company-fixture.ts'
 import {
   applyBootstrap,
@@ -485,5 +487,106 @@ describe('listRunBundleFiles', () => {
     expect(result.created).toEqual([])
     expect(result.warnings.some(warning => warning.includes('不是目录'))).toBe(true)
     rmSync(ws, { recursive: true, force: true })
+  })
+})
+
+describe('host apply() 权限/缺骨架/坏索引恢复（下沉自 permissions-recovery.entry.mjs）', () => {
+  const waitUntil = async (predicate: () => boolean, timeoutMs = 2_000): Promise<void> => {
+    const deadline = Date.now() + timeoutMs
+    while (!predicate()) {
+      if (Date.now() >= deadline) throw new Error('waitUntil timeout')
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+  }
+
+  const runApply = async (dshHome: string, workspace: string): Promise<void> => {
+    const saved = {
+      DSH_HOME: process.env.DSH_HOME,
+      DSH_COMPANY_HOME: process.env.DSH_COMPANY_HOME,
+      DSH_COMPANY_BOOTSTRAP: process.env.DSH_COMPANY_BOOTSTRAP,
+    }
+    const ctx = new Context()
+    ctx.provide('tools', { register: () => () => {} } as never)
+    ctx.provide('commands', { register: () => () => {} } as never)
+    ctx.provide('approval', { request: async () => 'denied' } as never)
+    ctx.provide('workspaceRegistry', {
+      list: () => [],
+      getDefaultWorkspaceId: () => undefined,
+      create: async (path: string) => ({ id: 'ws-1', path }),
+    } as never)
+    process.env.DSH_HOME = dshHome
+    process.env.DSH_COMPANY_HOME = workspace
+    process.env.DSH_COMPANY_BOOTSTRAP = 'if-missing'
+    try {
+      await apply(ctx, {})
+      await new Promise(resolve => setTimeout(resolve, 30))
+    } finally {
+      await ctx.fiber.dispose()
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+      }
+    }
+  }
+
+  it('只读 workspace 不崩且不破坏 company.md；缺 kb/ceo 补建；坏 catalog 重建 schema 1', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'perm-recovery-'))
+    const dshHome = join(base, 'home')
+    const ws = join(base, 'ws')
+    const catalogFile = join(ws, '.dsh-company/kb/deliverables-index.json')
+    const companyMd = join(ws, '.dsh-company/kb/company.md')
+    const chmodTree = (dir: string, mode: number): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, entry.name)
+        if (entry.isDirectory()) {
+          chmodTree(p, mode)
+          chmodSync(p, mode)
+        } else {
+          chmodSync(p, mode)
+        }
+      }
+      chmodSync(dir, mode)
+    }
+    try {
+      mkdirSync(dshHome, { recursive: true })
+      mkdirSync(ws, { recursive: true })
+      await runApply(dshHome, ws)
+      await waitUntil(() => existsSync(companyMd) && existsSync(catalogFile))
+      writeFileSync(companyMd, '公司名: Acme\n')
+
+      // ① 只读 workspace（删 catalog 后整树只读）：boot/apply 继续且不破坏 company.md
+      rmSync(catalogFile, { force: true })
+      chmodTree(ws, 0o555)
+      try {
+        await expect(runApply(dshHome, ws)).resolves.toBeUndefined()
+      } finally {
+        chmodTree(ws, 0o755)
+      }
+      expect(readFileSync(companyMd, 'utf8')).toContain('Acme')
+
+      // ② 缺骨架目录（删 .dsh-company/kb/ceo）：下一 apply 补建 CHARTER.md 且不覆盖 company.md
+      rmSync(join(ws, '.dsh-company/kb/ceo'), { recursive: true, force: true })
+      await runApply(dshHome, ws)
+      expect(existsSync(join(ws, '.dsh-company/kb/ceo/CHARTER.md'))).toBe(true)
+      expect(readFileSync(companyMd, 'utf8')).toContain('Acme')
+
+      // ③ 坏 catalog JSON：下一 apply 重建为合法 schema 1
+      writeFileSync(catalogFile, '{ definitely not json')
+      await runApply(dshHome, ws)
+      await waitUntil(() => {
+        try {
+          const parsed = JSON.parse(readFileSync(catalogFile, 'utf8')) as { schema?: number; entries?: unknown[] }
+          return parsed.schema === 1 && Array.isArray(parsed.entries)
+        } catch {
+          return false
+        }
+      })
+      const rebuilt = JSON.parse(readFileSync(catalogFile, 'utf8')) as { schema: number; entries: unknown[] }
+      expect(rebuilt.schema).toBe(1)
+      expect(Array.isArray(rebuilt.entries)).toBe(true)
+    } finally {
+      try { chmodTree(ws, 0o755) } catch { /* ignore */ }
+      rmSync(base, { recursive: true, force: true })
+    }
   })
 })

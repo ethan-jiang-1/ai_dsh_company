@@ -41,7 +41,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
   })
 
   it('BUG-285：升级守卫断言现行身份语义（id/createdAt 保留 + pack.version 跟随 + v3 备份）', () => {
-    const lane = read('checks/lanes/upgrade-while-running.entry.mjs')
+    const lane = read('checks/lanes/install-lifecycle.entry.mjs')
     expect(lane).toContain('bundle 身份保留 id/createdAt')
     expect(lane).toContain('bundle pack.version 跟到')
     expect(lane).toContain('bundle.json.v3-')

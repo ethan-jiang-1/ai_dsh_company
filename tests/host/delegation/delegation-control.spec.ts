@@ -11,8 +11,9 @@
 // worker/0）⇒「暴露 header 身份」与「缺 header 显式 unavailable」两条红；还原 ⇒ 绿。BUG-046
 // 负例留证 2026-11-10：把 install 的 worker family 过滤去掉（或只跳过 worker）⇒「worker family 不安装
 // control」红（orchestrator 出现 control 名）；还原 ⇒ 绿。BUG-052
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { childTurnState, readChildTurnState, registerDelegationControl, subagentRows, terminalOf } from '../../../packages/company-pack/src/host/delegation/delegation-control.ts'
+import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
 
 // 负例留证 2026-11-11：去掉 teammate 的“无通用 child 通道”判据（只按 preset）⇒
 // 「teammate without a generic child channel」用例红（死工具回来）；还原 → 24 passed。BUG-078
@@ -24,7 +25,12 @@ type ToolDefinition = {
   output: { render(args: never, value: never): Array<{ type: string; text: string }> }
 }
 
-function harness(
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
+async function harness(
   options: {
     subagents?: unknown; agents?: unknown; agentTeams?: unknown; sessionPersistence?: unknown; warnings?: string[]
     /** agent 工具面里的子通道名（teammate 能力判据）；默认空。 */
@@ -36,52 +42,38 @@ function harness(
   } = {},
   preset: string | undefined = 'vp-eng',
 ) {
-  const tools = new Map<string, ToolDefinition>()
-  const listeners = new Map<string, ((payload: unknown) => void)[]>()
-  const ctx = {
-    logger: { warn: (message: string) => { options.warnings?.push(message) } },
-    on: (name: string, listener: (payload: unknown) => void) => {
-      listeners.set(name, [...(listeners.get(name) ?? []), listener])
-    },
-    get: (name: string) => name === 'subagents' ? options.subagents
-      : name === 'agents' ? options.agents
-        : name === 'agentTeams' ? options.agentTeams
-          : name === 'sessionPersistence' ? options.sessionPersistence
-            : undefined,
+  const host = new Context()
+  if (options.warnings !== undefined) {
+    const warn = (...args: unknown[]) => {
+      options.warnings!.push(args.map(String).join(' '))
+    }
+    Object.defineProperty(host, 'logger', {
+      configurable: true,
+      value: Object.assign(() => ({ info: () => {}, warn, error: () => {} }), { info: () => {}, warn, error: () => {} }),
+    })
   }
-  registerDelegationControl(ctx as never)
-  // control 工具现在是 per-agent 安装（BUG-052）：fake 一个 agent scope，触发 agent/created。
-  const childTools = new Set(options.childTools ?? [])
-  const agent = {
-    session: {
-      id: 'parent',
-      ownEvents: () => [],
-      header: {
-        ...(options.parentSession === undefined ? {} : { parentSession: options.parentSession }),
-        ...(options.depth === undefined ? {} : { delegationDepth: options.depth }),
-      },
-    },
-    ctx: {
-      get: (name: string) => name === 'agentPresets' ? { composedPreset: () => preset }
-        : name === 'agentTeams' ? options.agentTeams
-          : undefined,
-      inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
-        callback({
-          tools: {
-            register: (definition: ToolDefinition) => {
-              tools.set(definition.name, definition)
-              return () => {}
-            },
-            get: (name: string) => childTools.has(name) ? { name } : undefined,
-          },
-          effect: (callback: () => () => void) => callback(),
-        })
-        return { dispose: async () => {} }
-      },
-    },
+  if (options.subagents !== undefined) host.provide('subagents', options.subagents as never)
+  if (options.agents !== undefined) host.provide('agents', options.agents as never)
+  if (options.agentTeams !== undefined) host.provide('agentTeams', options.agentTeams as never)
+  if (options.sessionPersistence !== undefined) host.provide('sessionPersistence', options.sessionPersistence as never)
+
+  registerDelegationControl(host)
+
+  const agentHarness = createRealAgentHarness({
+    id: 'parent',
+    ...(preset === undefined ? {} : { preset }),
+    ...(options.parentSession === undefined ? {} : { parentSession: options.parentSession }),
+    ...(options.depth === undefined ? {} : { delegationDepth: options.depth }),
+    fixedTools: options.childTools ?? [],
+  })
+  if (options.agentTeams !== undefined) {
+    agentHarness.agent.ctx.provide('agentTeams', options.agentTeams as never)
   }
-  for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
-  return tools
+  disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+
+  emitAgentCreated(host, agentHarness.agent)
+  await new Promise(resolve => { setImmediate(resolve) })
+  return agentHarness.tools as unknown as Map<string, ToolDefinition>
 }
 
 /** `sessionPersistence` 的只读假件：按 id 返回事件日志；值是 Error 时模拟读失败。 */
@@ -104,8 +96,8 @@ const catalog = (childId: string, label: string, mode = 'continuable') => ({
 const agentWith = (events: unknown[]) => ({ session: { id: 'parent', ownEvents: () => events } })
 
 describe('delegation control tools', () => {
-  it('registers names the team shadow cannot occupy', () => {
-    const tools = harness()
+  it('registers names the team shadow cannot occupy', async () => {
+    const tools = await harness()
     expect([...tools.keys()].sort()).toEqual(['list_subagents', 'send_to_subagent'])
     // 两条寻址规则写在模型面：role/address + team send_message vs send_to_subagent。
     const list = tools.get('list_subagents')?.description ?? ''
@@ -115,25 +107,25 @@ describe('delegation control tools', () => {
     expect(tools.get('send_to_subagent')?.description ?? '').toContain('teammate')
   })
 
-  it('非角色 preset 不安装 control 工具；company 角色保留（BUG-052）', () => {
+  it('非角色 preset 不安装 control 工具；company 角色保留（BUG-052）', async () => {
     // 表 = 模型 handbookSkipPresets() 同一张（worker family + 质量环能力档）；验证者尤其不该拿 send_to_subagent。
     for (const preset of ['worker', 'worker-researcher', 'worker-orchestrator', 'quality-loop-producer', 'quality-loop-verifier']) {
-      expect([...harness({}, preset).keys()], preset).toEqual([])
+      expect([...(await harness({}, preset)).keys()], preset).toEqual([])
     }
     for (const preset of ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo']) {
-      expect([...harness({}, preset).keys()].sort(), preset).toEqual(['list_subagents', 'send_to_subagent'])
+      expect([...(await harness({}, preset)).keys()].sort(), preset).toEqual(['list_subagents', 'send_to_subagent'])
     }
     // 未知 preset（非 company 组合）保持旧行为：安装，不因过滤漏掉根会话。
-    expect([...harness({}, undefined).keys()].sort()).toEqual(['list_subagents', 'send_to_subagent'])
+    expect([...(await harness({}, undefined)).keys()].sort()).toEqual(['list_subagents', 'send_to_subagent'])
   })
 
-  it('teammate without a generic child channel: no dead control tools (BUG-078)', () => {
-    const tools = harness({ agentTeams: { tryMembership: () => ({ role: 'teammate' }) }, depth: 1 }, 'ceo')
+  it('teammate without a generic child channel: no dead control tools (BUG-078)', async () => {
+    const tools = await harness({ agentTeams: { tryMembership: () => ({ role: 'teammate' }) }, depth: 1 }, 'ceo')
     expect([...tools.keys()]).toEqual([])
   })
 
-  it('teammate with a generic child channel keeps control tools (vp-eng teammate)', () => {
-    const tools = harness({
+  it('teammate with a generic child channel keeps control tools (vp-eng teammate)', async () => {
+    const tools = await harness({
       agentTeams: { tryMembership: () => ({ role: 'teammate' }) },
       childTools: ['subagent'],
       depth: 1,
@@ -141,8 +133,8 @@ describe('delegation control tools', () => {
     expect([...tools.keys()].sort()).toEqual(['list_subagents', 'send_to_subagent'])
   })
 
-  it('named child (not in the roster) keeps control tools', () => {
-    const tools = harness({ parentSession: 'root', childTools: ['subagent'], depth: 1 }, 'vp-eng')
+  it('named child (not in the roster) keeps control tools', async () => {
+    const tools = await harness({ parentSession: 'root', childTools: ['subagent'], depth: 1 }, 'vp-eng')
     expect([...tools.keys()].sort()).toEqual(['list_subagents', 'send_to_subagent'])
   })
 
@@ -161,7 +153,7 @@ describe('delegation control tools', () => {
   })
 
   it('list_subagents reads the calling session own events and live status', async () => {
-    const tool = harness({ agents: { get: (id: string) => (id === 'child-2' ? { status: 'running' } : undefined) } })
+    const tool = (await harness({ agents: { get: (id: string) => (id === 'child-2' ? { status: 'running' } : undefined) } }))
       .get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
@@ -177,7 +169,7 @@ describe('delegation control tools', () => {
   })
 
   it('list_subagents requires a calling agent instead of silently returning nothing', async () => {
-    const tool = harness().get('list_subagents')
+    const tool = (await harness()).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     await expect(tool.execute({} as never, { signal: new AbortController().signal } as never))
       .rejects.toThrow(/calling agent/)
@@ -191,7 +183,7 @@ describe('delegation control tools', () => {
         return 'msg-1'
       },
     }
-    const tool = harness({ subagents }).get('send_to_subagent')
+    const tool = (await harness({ subagents })).get('send_to_subagent')
     if (tool === undefined) throw new Error('send_to_subagent not registered')
     const signal = new AbortController().signal
     const agent = agentWith([])
@@ -206,7 +198,7 @@ describe('delegation control tools', () => {
   })
 
   it('send_to_subagent names the missing service instead of failing obscurely', async () => {
-    const tool = harness().get('send_to_subagent')
+    const tool = (await harness()).get('send_to_subagent')
     if (tool === undefined) throw new Error('send_to_subagent not registered')
     await expect(tool.execute({ subagent_id: 'x', message: 'y' } as never, { agent: agentWith([]) } as never))
       .rejects.toThrow(/subagents service/)
@@ -242,7 +234,7 @@ describe('delegation control tools', () => {
       tryMembership: () => ({ lead: 'parent' }),
       listMembers: () => [{ id: 'child-2', name: 'eng-2', role: 'teammate' }],
     }
-    const tool = harness({ agentTeams }).get('list_subagents')
+    const tool = (await harness({ agentTeams })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'worker'), catalog('child-2', 'eng-2')]),
@@ -256,7 +248,7 @@ describe('delegation control tools', () => {
 
   it('treats every child as a subagent when the caller is not in a team', async () => {
     const agentTeams = { tryMembership: () => undefined, listMembers: () => [] }
-    const tool = harness({ agentTeams }).get('list_subagents')
+    const tool = (await harness({ agentTeams })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'worker')]),
@@ -277,7 +269,7 @@ describe('delegation control tools', () => {
         }
       },
     }
-    const tool = harness({ sessionPersistence }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),
@@ -290,7 +282,7 @@ describe('delegation control tools', () => {
   it('reports unavailable and logs one warning when all retries fail', async () => {
     const warnings: string[] = []
     const sessionPersistence = { open: async () => { throw new Error('persistently unreadable') } }
-    const tool = harness({ sessionPersistence, warnings }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence, warnings })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),
@@ -320,7 +312,7 @@ describe('delegation control tools', () => {
     const sessionPersistence = persistenceOf({
       'child-1': [{ type: 'turn/start', data: {} }],
     })
-    const tool = harness({ sessionPersistence }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),
@@ -333,7 +325,7 @@ describe('delegation control tools', () => {
     const sessionPersistence = persistenceOf({
       'child-1': [{ type: 'turn/start', data: {} }],
     })
-    const tool = harness({ sessionPersistence, agents: { get: () => ({ status: 'running' }) } }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence, agents: { get: () => ({ status: 'running' }) } })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),
@@ -361,7 +353,7 @@ describe('delegation control tools', () => {
       'child-1': [{ type: 'turn/start', data: {} }, { type: 'turn/end', data: { reason: { kind: 'interrupted' } } }],
       'child-2': [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }],
     })
-    const tool = harness({ sessionPersistence }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1'), catalog('child-2', 'w2')]),
@@ -377,7 +369,7 @@ describe('delegation control tools', () => {
 
   it('list_subagents keeps the rows and reports unavailable when a child log cannot be read', async () => {
     const sessionPersistence = persistenceOf({ 'child-1': new Error('corrupt child log') })
-    const tool = harness({ sessionPersistence }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),
@@ -393,7 +385,7 @@ describe('delegation control tools', () => {
       { 'child-1': [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] },
       { agentPreset: 'worker', delegationDepth: 3 },
     )
-    const tool = harness({ sessionPersistence }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),
@@ -406,7 +398,7 @@ describe('delegation control tools', () => {
     const sessionPersistence = persistenceOf({
       'child-1': [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }],
     })
-    const tool = harness({ sessionPersistence }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),
@@ -420,7 +412,7 @@ describe('delegation control tools', () => {
       { 'child-1': [{ type: 'turn/end', data: { reason: { kind: 'completed' } } }] },
       { delegationDepth: 0 },
     )
-    const tool = harness({ sessionPersistence }).get('list_subagents')
+    const tool = (await harness({ sessionPersistence })).get('list_subagents')
     if (tool === undefined) throw new Error('list_subagents not registered')
     const result = await tool.execute({} as never, {
       agent: agentWith([catalog('child-1', 'w1')]),

@@ -6,8 +6,9 @@
  *   completed/cancelled/running/lost 四态与 children；`lost` = 无 run-end 且 job 注册表不认识。
  * 不证明：真实装配里模型会不会用它（那是 C7 探针）；原 job 结果可恢复（明确不恢复）。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createWorkflowRunsTool, registerWorkflowRuns, workflowRunRows } from '../../../packages/company-pack/src/host/delegation/workflow-runs.ts'
+import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
 
 type ToolDefinition = {
   name: string
@@ -41,42 +42,32 @@ const result = (seq: number, callId: string, text: string) => ({
 const backgroundText = (name: string, jobId: string) => `workflow "${name}" started in the background as job ${jobId}. Its return value arrives with the completion notice; check on it with job_output, stop it with job_kill.`
 const foregroundText = (name: string, agents: number) => `workflow "${name}" completed (${agents} agents).\nReturn value:\n{}`
 
+const disposers: Array<() => Promise<void>> = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
+})
+
 function harness(events: unknown[], jobs?: unknown) {
   const tools = new Map<string, ToolDefinition>()
-  const ctx = {
-    get: (name: string) => (name === 'jobs' ? jobs : undefined),
-  }
-  const tool = createWorkflowRunsTool(ctx as never) as ToolDefinition
+  const ctx = new Context()
+  if (jobs !== undefined) ctx.provide('jobs', jobs as never)
+  disposers.push(() => ctx.fiber.dispose())
+  const tool = createWorkflowRunsTool(ctx) as unknown as ToolDefinition
   tools.set(tool.name, tool)
   return { tools, agent: { session: { id: 'parent', ownEvents: () => events } } }
 }
 
-/** 真装配形状：只有工具面里有 workflow 的 Agent 才拿到 workflow_runs。 */
-function installHarness(hasWorkflow: boolean) {
-  const tools = new Map<string, ToolDefinition>()
-  let listener: ((payload: { agent: unknown }) => void) | undefined
-  const ctx = {
-    on: (name: string, callback: (payload: { agent: unknown }) => void) => {
-      if (name === 'agent/created') listener = callback
-    },
-  }
-  const scope = {
-    get: (name: string) => name === 'tools'
-      ? {
-          get: (toolName: string) => (hasWorkflow && toolName === 'workflow' ? { name: 'workflow' } : undefined),
-          register: (definition: ToolDefinition) => { tools.set(definition.name, definition); return () => {} },
-        }
-      : undefined,
-    effect: (callback: () => () => unknown) => { callback() },
-  }
-  const agent = {
-    ctx: {
-      inject: (_deps: readonly string[], callback: (value: unknown) => void) => { callback(scope) },
-    },
-  }
-  registerWorkflowRuns(ctx as never)
-  listener?.({ agent })
-  return tools
+/** 真 Cordis `Context` 装配形状：只有工具面里有 workflow 的 Agent 才拿到 workflow_runs。 */
+async function installHarness(hasWorkflow: boolean) {
+  const host = new Context()
+  const agentHarness = createRealAgentHarness({
+    fixedTools: hasWorkflow ? ['workflow'] : [],
+  })
+  disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+  registerWorkflowRuns(host)
+  emitAgentCreated(host, agentHarness.agent)
+  await new Promise(resolve => { setImmediate(resolve) })
+  return agentHarness.tools
 }
 
 describe('workflow run durable view', () => {
@@ -160,9 +151,9 @@ describe('workflow run durable view', () => {
     expect(output.runs).toEqual([expect.objectContaining({ runId: 'r1', status: 'lost' })])
   })
 
-  it('per-agent install: only a scope with the workflow tool gets workflow_runs', () => {
-    expect(installHarness(true).has('workflow_runs')).toBe(true)
-    expect(installHarness(false).has('workflow_runs')).toBe(false)
+  it('per-agent install: only a scope with the workflow tool gets workflow_runs', async () => {
+    expect((await installHarness(true)).has('workflow_runs')).toBe(true)
+    expect((await installHarness(false)).has('workflow_runs')).toBe(false)
   })
 
   it('treats a missing job registry as unknown, not as running', () => {

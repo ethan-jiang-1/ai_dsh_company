@@ -15,6 +15,7 @@ import { consumerCount } from '../../../tools/lib/repo/asset-consumers.mjs'
  *   入口总数不变，非能力增长）——探针 cap 59→66 与迁移同 diff；此后新增仍只降不升。
  */
 const MAX_GATES = 75
+const MAX_SMOKES = 21
 const MAX_PROBES = 8
 
 function probeFiles() {
@@ -43,9 +44,10 @@ describe('资产盘子与负债上限棘轮（census + P2 硬顶）', () => {
     expect(new Set(registered).size).toBe(registered.length)
   })
 
-  it('门禁数与探针数封顶（policy §P2；探针 cap 随分类口径同步，新增仍只降不升）', () => {
+  it('门禁数、冒烟车道数与探针数封顶（policy §P2；探针/车道 cap 只降不升）', () => {
     const { gateCount } = countProjectSurface(ROOT)
     expect(gateCount, `结构门禁总数不得超过 ${String(MAX_GATES)}（新规则并入既有门禁或先合并旧门）`).toBeLessThanOrEqual(MAX_GATES)
+    expect(ASSETS.length, `冒烟车道总数不得超过 ${String(MAX_SMOKES)}（合并/下沉后禁止车道回潮）`).toBeLessThanOrEqual(MAX_SMOKES)
     expect(PROBES.length, `活跃探针总数不得超过 ${String(MAX_PROBES)}（加一减一，禁止探针负债回潮）`).toBeLessThanOrEqual(MAX_PROBES)
   })
 

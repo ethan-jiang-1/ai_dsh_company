@@ -9,11 +9,12 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import { prepareCompanyRuntime } from '../../../packages/company-pack/src/host/run-bundle/runtime-guard.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
 let env: TempEnv
-let disposers: Array<() => void> = []
+let disposers: Array<() => Promise<void>> = []
 
 beforeEach(() => {
   env = createTempEnv('runtime-guard-')
@@ -23,27 +24,22 @@ beforeEach(() => {
   disposers = []
 })
 
-afterEach(() => {
-  for (const dispose of disposers) dispose()
-  disposers = []
+afterEach(async () => {
+  while (disposers.length > 0) await disposers.pop()!()
   env.cleanup()
 })
 
 function ctx() {
   const warn = vi.fn()
   const info = vi.fn()
-  return {
-    warn,
-    info,
-    value: {
-      logger: { warn, info, debug: vi.fn() },
-      effect: (callback: () => () => void) => {
-        const dispose = callback()
-        disposers.push(dispose)
-        return () => {}
-      },
-    } as never,
-  }
+  const debug = vi.fn()
+  const value = new Context()
+  Object.defineProperty(value, 'logger', {
+    configurable: true,
+    value: Object.assign(() => ({ warn, info, debug }), { warn, info, debug }),
+  })
+  disposers.push(() => value.fiber.dispose())
+  return { warn, info, value }
 }
 
 function lockWith(pid: number): void {
