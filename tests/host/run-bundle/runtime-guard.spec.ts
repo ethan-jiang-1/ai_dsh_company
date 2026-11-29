@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { prepareCompanyRuntime } from '../../../packages/company-pack/src/host/run-bundle/runtime-guard.ts'
+import { assertCompanyWritesAllowed, blockCompanyWrites, CompanyWriteBlockedError } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
 let env: TempEnv
@@ -104,5 +105,28 @@ describe('运行前提守卫：写盘决策（R5-07）', () => {
     // 没有 workspace 就不写「最近选择」（零写在无 workspace 时仍成立）。
     expect(existsSync(join(env.home, 'company/settings.json'))).toBe(false)
     expect(existsSync(join(env.home, 'company-pack.lock')), '无 workspace 不取 lease（零写）').toBe(false)
+  })
+
+  it('fiber dispose 复位进程级 write-gate（无论 lease 获取失败还是运行中丢失）', async () => {
+    // 1) !lease.acquired 分支：阻塞后 dispose 必须复位，不污染后续同进程加载。
+    lockWith(process.ppid)
+    const blocked = ctx()
+    const runtimeBlocked = prepareCompanyRuntime(blocked.value)
+    expect(runtimeBlocked.dataBlocked).toBe(true)
+    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    await blocked.value.fiber.dispose()
+    expect(() => assertCompanyWritesAllowed()).not.toThrow()
+
+    // 2) lease.acquired 分支：运行中被 block 后 dispose 同样释放 lease 并复位 write-gate。
+    const freshHome = join(env.dir, 'home-dispose-acquired')
+    mkdirSync(freshHome, { recursive: true })
+    env.set({ DSH_HOME: freshHome, DSH_COMPANY_HOME: env.company })
+    const acquired = ctx()
+    const runtimeOk = prepareCompanyRuntime(acquired.value)
+    expect(runtimeOk.dataBlocked).toBe(false)
+    blockCompanyWrites('simulated mid-run loss', 'Simulated mid-run loss')
+    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    await acquired.value.fiber.dispose()
+    expect(() => assertCompanyWritesAllowed()).not.toThrow()
   })
 })

@@ -1,16 +1,14 @@
 // 负例留证 2026-11-24：把字典拆回去/删掉 sweep ⇒ 本 spec 的条目可执行与覆盖率用例红。BUG-340
 // 负例留证 2026-11-27：cultivation-copy journalNote 恢复裸 Markdown `**` 星号 ⇒ BUG-391 用例红；清除后绿。BUG-391
 /** 培养文案表：按视图语言切换；zh 是缺省，en 不混中文。 */
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
-  CULTIVATION_COPY,
   cultivationClauseSeparator,
+  cultivationCopyFor,
+  cultivationTimeLabel,
   formatCultivationReadReason,
-  getCultivationLanguage,
   renderThrown,
-  setCultivationLanguage,
 } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
-import { cultivationTimeLabel } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { decidedTime } from '../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx'
 import { timeParts } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
@@ -20,79 +18,72 @@ import {
   CULTIVATION_COPY_ZH_FOR_TEST,
 } from '../../../packages/company-pack/src/client/cultivation/cultivation-copy.ts'
 
-afterEach(() => { setCultivationLanguage('zh') })
-
-describe('CULTIVATION_COPY 语言代理', () => {
+describe('cultivationCopyFor 纯函数多语言表', () => {
   it('zh 缺省：采纳 / 处理中 / 从句分隔符', () => {
-    setCultivationLanguage('zh')
-    expect(CULTIVATION_COPY.adopt).toBe('采纳')
-    expect(CULTIVATION_COPY.running).toBe('处理中…')
-    expect(cultivationClauseSeparator()).toBe('；')
+    const zhCopy = cultivationCopyFor('zh')
+    expect(zhCopy.adopt).toBe('采纳')
+    expect(zhCopy.running).toBe('处理中…')
+    expect(cultivationClauseSeparator('zh')).toBe('；')
   })
 
   it('en：Adopt / Working / 函数仍带参数', () => {
-    setCultivationLanguage('en')
-    expect(CULTIVATION_COPY.adopt).toBe('Adopt')
-    expect(CULTIVATION_COPY.running).toBe('Working…')
-    expect(CULTIVATION_COPY.selfNote('CEO')).toContain('CEO')
-    expect(CULTIVATION_COPY.selfNote('CEO')).toContain('your own role')
-    expect(CULTIVATION_COPY.inboxTitle).toBe('Needs me')
-    expect(CULTIVATION_COPY.inboxSuggestion('CFO')).toContain('CFO')
-    expect(CULTIVATION_COPY.journalTitle).toContain('Journal')
-    expect(CULTIVATION_COPY.feedbackPositive).toContain('👍')
-    expect(CULTIVATION_COPY.mineTitle).toContain('Mine')
-    expect(CULTIVATION_COPY.mineSuggestionFor('CFO')).toContain('CFO')
-    expect(CULTIVATION_COPY.mineRevokedByTarget(undefined)).not.toContain('→')
-    expect(CULTIVATION_COPY.mineRevokedByTarget('s1')).toContain('→ s1')
-    expect(CULTIVATION_COPY.adoptedLoading).toContain('Reading')
-    expect(CULTIVATION_COPY.feedbackLoading).toContain('Reading')
-    expect(getCultivationLanguage()).toBe('en')
-    setCultivationLanguage('zh')
-    expect(CULTIVATION_COPY.mineRevokedByTarget(undefined)).not.toContain('→')
-    expect(CULTIVATION_COPY.mineRevokedByTarget('s1')).toContain('→ s1')
-    expect(getCultivationLanguage()).toBe('zh')
-    setCultivationLanguage('en')
-    expect(CULTIVATION_COPY.adoptedTitle).toBe('Adopted methods')
-    expect(CULTIVATION_COPY.adoptedShowAll(3)).toContain('3')
-    expect(CULTIVATION_COPY.boardHow).toBe('How to cultivate')
-    expect(CULTIVATION_COPY.boardCmdCheck).toContain('/cultivation check')
-    expect(CULTIVATION_COPY.chatTitle).toBe('Cultivation conversation')
-    expect(CULTIVATION_COPY.chatSend).toBe('Send')
-    expect(CULTIVATION_COPY.composeAria).toContain('proposal')
-    expect(CULTIVATION_COPY.composeTurn(2)).toContain('2')
-    expect(cultivationClauseSeparator()).toBe('; ')
-    expect(CULTIVATION_COPY.contextCatalogMissing).toContain('deliverables catalog')
-    expect(CULTIVATION_COPY.contextCatalogBadShape).toContain('invalid format')
-    expect(CULTIVATION_COPY.contextCatalogReadFailed('boom')).toContain('boom')
-    expect(CULTIVATION_COPY.contextCatalogSkipped(2)).toContain('2')
-    expect(CULTIVATION_COPY.contextCatalogSkipped(1)).toContain('entry was skipped')
-    expect(CULTIVATION_COPY.contextTruncated(1, 40)).toContain('1 turn')
-    expect(CULTIVATION_COPY.contextTruncated(2, 40)).toContain('2 turns')
-    expect(CULTIVATION_COPY.inboxBroken(1, 'id-1')).toContain('1 record unreadable')
-    expect(CULTIVATION_COPY.inboxUnexpanded(1)).toContain('1 older record ')
-    expect(CULTIVATION_COPY.timedOut(1)).toContain('1 second ')
-    expect(CULTIVATION_COPY.timeMinutesAgo(1)).toBe('1 minute ago')
-    expect(CULTIVATION_COPY.timeHoursAgo(1)).toBe('1 hour ago')
-    expect(CULTIVATION_COPY.listShowAll(1)).toContain('1 item')
-    expect(CULTIVATION_COPY.contextSessionsCapped(3, 8)).toContain('3')
-    expect(CULTIVATION_COPY.contextDeliverablesCapped(5, 8)).toContain('5')
-    assertEnglishUiClean(CULTIVATION_COPY.contextSessionsCapped(3, 8), 'contextSessionsCapped en')
-    assertEnglishUiClean(CULTIVATION_COPY.contextDeliverablesCapped(5, 8), 'contextDeliverablesCapped en')
-    expect(CULTIVATION_COPY.contextOpenSessionMissing).toContain('no longer be opened')
-    expect(CULTIVATION_COPY.contextOpenFileMissing).toContain('missing')
-    expect(CULTIVATION_COPY.contextOpenFileFailed('EIO')).toContain('EIO')
-    expect(formatCultivationReadReason('dir-denied')).toBe(CULTIVATION_COPY.inboxUnreadDirDenied)
-    expect(formatCultivationReadReason('read-denied: kb/a.md')).toContain('kb/a.md')
-    expect(formatCultivationReadReason('raw-err')).toBe('raw-err')
+    const enCopy = cultivationCopyFor('en')
+    const zhCopy = cultivationCopyFor('zh')
+    expect(enCopy.adopt).toBe('Adopt')
+    expect(enCopy.running).toBe('Working…')
+    expect(enCopy.selfNote('CEO')).toContain('CEO')
+    expect(enCopy.selfNote('CEO')).toContain('your own role')
+    expect(enCopy.inboxTitle).toBe('Needs me')
+    expect(enCopy.inboxSuggestion('CFO')).toContain('CFO')
+    expect(enCopy.journalTitle).toContain('Journal')
+    expect(enCopy.feedbackPositive).toContain('👍')
+    expect(enCopy.mineTitle).toContain('Mine')
+    expect(enCopy.mineSuggestionFor('CFO')).toContain('CFO')
+    expect(enCopy.mineRevokedByTarget(undefined)).not.toContain('→')
+    expect(enCopy.mineRevokedByTarget('s1')).toContain('→ s1')
+    expect(enCopy.adoptedLoading).toContain('Reading')
+    expect(enCopy.feedbackLoading).toContain('Reading')
+    expect(zhCopy.mineRevokedByTarget(undefined)).not.toContain('→')
+    expect(zhCopy.mineRevokedByTarget('s1')).toContain('→ s1')
+    expect(enCopy.adoptedTitle).toBe('Adopted methods')
+    expect(enCopy.adoptedShowAll(3)).toContain('3')
+    expect(enCopy.boardHow).toBe('How to cultivate')
+    expect(enCopy.boardCmdCheck).toContain('/cultivation check')
+    expect(enCopy.chatTitle).toBe('Cultivation conversation')
+    expect(enCopy.chatSend).toBe('Send')
+    expect(enCopy.composeAria).toContain('proposal')
+    expect(enCopy.composeTurn(2)).toContain('2')
+    expect(cultivationClauseSeparator('en')).toBe('; ')
+    expect(enCopy.contextCatalogMissing).toContain('deliverables catalog')
+    expect(enCopy.contextCatalogBadShape).toContain('invalid format')
+    expect(enCopy.contextCatalogReadFailed('boom')).toContain('boom')
+    expect(enCopy.contextCatalogSkipped(2)).toContain('2')
+    expect(enCopy.contextCatalogSkipped(1)).toContain('entry was skipped')
+    expect(enCopy.contextTruncated(1, 40)).toContain('1 turn')
+    expect(enCopy.contextTruncated(2, 40)).toContain('2 turns')
+    expect(enCopy.inboxBroken(1, 'id-1')).toContain('1 record unreadable')
+    expect(enCopy.inboxUnexpanded(1)).toContain('1 older record ')
+    expect(enCopy.timedOut(1)).toContain('1 second ')
+    expect(enCopy.timeMinutesAgo(1)).toBe('1 minute ago')
+    expect(enCopy.timeHoursAgo(1)).toBe('1 hour ago')
+    expect(enCopy.listShowAll(1)).toContain('1 item')
+    expect(enCopy.contextSessionsCapped(3, 8)).toContain('3')
+    expect(enCopy.contextDeliverablesCapped(5, 8)).toContain('5')
+    assertEnglishUiClean(enCopy.contextSessionsCapped(3, 8), 'contextSessionsCapped en')
+    assertEnglishUiClean(enCopy.contextDeliverablesCapped(5, 8), 'contextDeliverablesCapped en')
+    expect(enCopy.contextOpenSessionMissing).toContain('no longer be opened')
+    expect(enCopy.contextOpenFileMissing).toContain('missing')
+    expect(enCopy.contextOpenFileFailed('EIO')).toContain('EIO')
+    expect(formatCultivationReadReason('dir-denied', 'en')).toBe(enCopy.inboxUnreadDirDenied)
+    expect(formatCultivationReadReason('read-denied: kb/a.md', 'en')).toContain('kb/a.md')
+    expect(formatCultivationReadReason('raw-err', 'en')).toBe('raw-err')
     const poisoned = { toString() { throw new Error('bad') } }
-    expect(renderThrown(poisoned)).toBe(CULTIVATION_COPY.unreadableThrown)
+    expect(renderThrown(poisoned, 'en')).toBe(enCopy.unreadableThrown)
   })
 
   it('zh/en 培养文案纯文本字段不残留裸 Markdown ** 星号（BUG-391）', () => {
-    setCultivationLanguage('zh')
-    expect(CULTIVATION_COPY.journalNote).not.toContain('**')
-    setCultivationLanguage('en')
-    expect(CULTIVATION_COPY.journalNote).not.toContain('**')
+    expect(cultivationCopyFor('zh').journalNote).not.toContain('**')
+    expect(cultivationCopyFor('en').journalNote).not.toContain('**')
   })
 })
 
@@ -100,28 +91,25 @@ describe('CULTIVATION_COPY 语言代理', () => {
 describe('非法 decidedAt 的时间渲染（BUG-335）', () => {
   it('非法 ISO 回退原串；timeParts 的 invalid 片段给语言化「未知时间」', () => {
     expect(decidedTime('invalid-date-xyz', Date.now())).toBe('invalid-date-xyz')
-    expect(cultivationTimeLabel(timeParts(Number.NaN, Date.now()))).not.toContain('NaN')
-    setCultivationLanguage('en')
-    expect(cultivationTimeLabel(timeParts(Number.NaN, Date.now()))).toBe('unknown time')
+    expect(cultivationTimeLabel(timeParts(Number.NaN, Date.now()), 'zh')).not.toContain('NaN')
+    expect(cultivationTimeLabel(timeParts(Number.NaN, Date.now()), 'en')).toBe('unknown time')
   })
 })
 
 // 覆盖 cultivation-copy 独立文件的六档时间与两种分隔符（BUG-340 拆文件后的下限）。
 describe('cultivation-copy 独立字典面（BUG-340）', () => {
   it('六档时间片段 + 两种分隔符随语言', () => {
-    setCultivationLanguage('zh')
-    expect(listSepFromCopy()).toBe('、')
-    expect(timeLabelFromCopy({ kind: 'just-now' })).toBe(CULTIVATION_COPY.timeJustNow)
-    expect(timeLabelFromCopy({ kind: 'minutes', n: 5 })).toContain('5')
-    expect(timeLabelFromCopy({ kind: 'hours', n: 2 })).toContain('2')
-    expect(timeLabelFromCopy({ kind: 'yesterday', hhmm: '08:00' })).toContain('08:00')
-    expect(timeLabelFromCopy({ kind: 'date', text: '11-23 08:00' })).toContain('11-23')
-    expect(timeLabelFromCopy({ kind: 'invalid' })).toBe(CULTIVATION_COPY.timeInvalid)
-    setCultivationLanguage('en')
-    expect(listSepFromCopy()).toBe(', ')
-    expect(timeLabelFromCopy({ kind: 'minutes', n: 5 })).toContain('5')
-    assertEnglishUiClean(timeLabelFromCopy({ kind: 'yesterday', hhmm: '08:00' }), 'time yesterday en')
-    setCultivationLanguage('zh')
+    const zhCopy = cultivationCopyFor('zh')
+    expect(listSepFromCopy('zh')).toBe('、')
+    expect(timeLabelFromCopy({ kind: 'just-now' }, 'zh')).toBe(zhCopy.timeJustNow)
+    expect(timeLabelFromCopy({ kind: 'minutes', n: 5 }, 'zh')).toContain('5')
+    expect(timeLabelFromCopy({ kind: 'hours', n: 2 }, 'zh')).toContain('2')
+    expect(timeLabelFromCopy({ kind: 'yesterday', hhmm: '08:00' }, 'zh')).toContain('08:00')
+    expect(timeLabelFromCopy({ kind: 'date', text: '11-23 08:00' }, 'zh')).toContain('11-23')
+    expect(timeLabelFromCopy({ kind: 'invalid' }, 'zh')).toBe(zhCopy.timeInvalid)
+    expect(listSepFromCopy('en')).toBe(', ')
+    expect(timeLabelFromCopy({ kind: 'minutes', n: 5 }, 'en')).toContain('5')
+    assertEnglishUiClean(timeLabelFromCopy({ kind: 'yesterday', hhmm: '08:00' }, 'en'), 'time yesterday en')
   })
 })
 
@@ -129,10 +117,10 @@ describe('cultivation-copy 独立字典面（BUG-340）', () => {
 describe('cultivation-copy 条目可执行（BUG-340 / BUG-405）', () => {
   it('每个函数项都能被调用并返回非空字符串（zh 与 en 均扫）', () => {
     for (const lang of ['zh', 'en'] as const) {
-      setCultivationLanguage(lang)
+      const copy = cultivationCopyFor(lang)
       for (const [key, zhValue] of Object.entries(CULTIVATION_COPY_ZH_FOR_TEST)) {
         if (typeof zhValue !== 'function') continue
-        const value = CULTIVATION_COPY[key as keyof typeof CULTIVATION_COPY] as (...args: unknown[]) => unknown
+        const value = copy[key as keyof typeof copy] as (...args: unknown[]) => unknown
         let result: unknown
         try {
           result = value(...Array.from({ length: Math.max(0, zhValue.length) }, () => '占位'))
@@ -142,8 +130,25 @@ describe('cultivation-copy 条目可执行（BUG-340 / BUG-405）', () => {
         expect(typeof result, `copy.${key} (${lang})`).toBe('string')
         expect((result as string).length, `copy.${key} (${lang})`).toBeGreaterThan(0)
       }
-      expect(CULTIVATION_COPY.mineAdoptedByTarget(undefined)).not.toContain('→')
-      expect(CULTIVATION_COPY.mineRevokedByTarget(undefined)).not.toContain('→')
+      expect(copy.mineAdoptedByTarget(undefined)).not.toContain('→')
+      expect(copy.mineRevokedByTarget(undefined)).not.toContain('→')
     }
+  })
+
+  it('createComposeIntentStore 按实例隔离发布/消费与错 id 忽略', async () => {
+    const { createComposeIntentStore } = await import('../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts')
+    const storeA = createComposeIntentStore()
+    const storeB = createComposeIntentStore()
+    const events: number[] = []
+    const unsub = storeA.subscribe(() => { events.push(storeA.get()?.id ?? 0) })
+    const intent = storeA.publish({ messageId: 'm1', filePath: 'a.md', target: 'hq' })
+    expect(storeA.get()).toEqual(intent)
+    expect(storeB.get()).toBeNull()
+    storeA.consume(intent.id + 999)
+    expect(storeA.get()).toEqual(intent)
+    storeA.consume(intent.id)
+    expect(storeA.get()).toBeNull()
+    expect(events).toEqual([intent.id, 0])
+    unsub()
   })
 })

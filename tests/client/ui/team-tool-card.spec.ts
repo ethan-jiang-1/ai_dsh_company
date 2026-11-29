@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { joinList, listSeparator } from '../../../packages/company-pack/src/client/ui/list-separator.ts'
-import { cultivationListSeparator, setCultivationLanguage } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { cultivationListSeparator } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { TEAM_TOOL_KEYS, TeamToolCard, teamCardModel } from '../../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 import { en, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
@@ -189,9 +189,7 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
     expect(joinList(['a', '', 'b'], '、')).toBe('a、b')
     expect(joinList(['a', 'b'], ', ')).toBe('a, b')
     expect(joinList([], '、')).toBe('')
-    setCultivationLanguage('en')
-    expect(cultivationListSeparator()).toBe(', ')
-    setCultivationLanguage('zh')
-    expect(cultivationListSeparator()).toBe('、')
+    expect(cultivationListSeparator('en')).toBe(', ')
+    expect(cultivationListSeparator('zh')).toBe('、')
   })
 })

@@ -9,8 +9,9 @@
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CultivationTab } from '../../../packages/company-pack/src/client/tabs/CultivationTab.tsx'
+import { contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
@@ -210,5 +211,30 @@ describe('CultivationTab i18n（en 填充态 / 边界态 / 损坏诊断）', () 
     expect(host.textContent).toContain('Verification history is malformed')
     expect(host.textContent).toContain('Background context is malformed')
     assertEnglishUiClean(host.textContent ?? '', 'CultivationTab corrupt records en')
+  })
+
+  it('openContext 透传当前会话 sessionId 给回调', async () => {
+    const encoded = contextPayloadText([{ kind: 'session', ref: 's-ref', title: 'Ref Session', excerpt: 'excerpt' }])
+    const record = [
+      '---', 'schema: 2', 'kind: correction', 'targetRole: ceo', 'proposerRole: ceo', 'proposerKind: human',
+      'expectation: verify context open', 'status: open', `contexts: ${encoded}`,
+      '---', 'Body.',
+    ].join('\n')
+    const openContext = vi.fn(async () => ({ ok: true as const }))
+    const host = await mount(createElement(CultivationTab, props({
+      openContext,
+      cultivationFiles: {
+        listJournal: async () => [],
+        readHead: async () => null,
+        readJournalMore: async () => null,
+        listRecords: async () => ({ ok: true as const, names: ['r1.md'] }),
+        readRecordHead: async () => record,
+        readRecord: async () => ({ ok: true as const, eof: true, text: record }),
+      },
+    })))
+    const openBtn = [...host.querySelectorAll('button')].find(btn => btn.textContent?.includes('打开会话'))
+    expect(openBtn).toBeDefined()
+    await act(async () => { openBtn?.click(); await Promise.resolve() })
+    expect(openContext).toHaveBeenCalledWith('session-lead', expect.objectContaining({ ref: 's-ref' }))
   })
 })

@@ -22,6 +22,7 @@ import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { AttentionTab } from './AttentionTab.tsx'
 import { BoardTab, DagTab, isFloatingPaneInfo, PresenceTab } from './company-tabs.tsx'
 import { DeliverablesTab } from './DeliverablesTab.tsx'
+import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
 import {
   type ArchiveSection,
   type HubId,
@@ -54,6 +55,7 @@ export interface ArchiveHubInjected extends HubCommonInjected {
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
+  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
 }
 
 export type OpsHubTabProps = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<OpsHubInjected>
@@ -205,6 +207,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
     readCatalog,
     openFinal,
     openMotion,
+    deliverablesFocusStore,
     ...tabRest
   } = props
   const { fullscreen, floating } = useHubContainerMode(props.useTabInfo)
@@ -245,6 +248,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
                   readCatalog={readCatalog}
                   openFinal={openFinal}
                   openMotion={openMotion}
+                  deliverablesFocusStore={deliverablesFocusStore}
                   compact
                 />
               ),

@@ -40,7 +40,7 @@ import {
 } from '../presence/attention-history.ts'
 import { registerEmbeddedWorkshopSession } from './workshop-sessions.ts'
 import { CultivationBoard } from '../cultivation/CultivationBoard.tsx'
-import { setCultivationLanguage, type CultivationActionsFactory } from '../cultivation/cultivation-actions.ts'
+import type { CultivationActionsFactory } from '../cultivation/cultivation-actions.ts'
 import type { CultivationContextSources } from '../cultivation/cultivation-context-data.ts'
 import {
   useCultivationFeedback,
@@ -56,6 +56,8 @@ import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
 import { StrategyPanel, type SaveResult } from '../startup/StrategyPanel.tsx'
 import type { StartupStore } from '../startup/startup-store.ts'
+import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
+import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
 import { DeliverablesTab, type DeliverablesTabProps } from '../tabs/DeliverablesTab.tsx'
 import { SegmentedTabPanels } from '../tabs/company-hub-tabs.tsx'
 import { LedgerTab, type LedgerTabProps } from '../tabs/LedgerTab.tsx'
@@ -163,6 +165,8 @@ export interface CompanyHqInjected {
   readonly loadStartup: (sessionId: SessionId, signal: AbortSignal) => Promise<void>
   readonly saveStartup: (sessionId: SessionId, field: StartupField, value: string | null) => Promise<SaveResult>
   readonly resetStartup: (sessionId: SessionId) => Promise<SaveResult>
+  readonly composeIntentStore?: ComposeIntentStore | undefined
+  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
 }
 
 export type CompanyHqPageProps =
@@ -290,6 +294,7 @@ function HqCultivationWorkshop({
   SessionProvider,
   isKnownCultivationSession,
   onCultivationSessionCreated,
+  composeIntentStore,
   t,
 }: {
   readonly mainSessionId: SessionId | undefined
@@ -308,10 +313,10 @@ function HqCultivationWorkshop({
   readonly SessionProvider: SessionProviderComponent
   readonly isKnownCultivationSession: (id: SessionId) => boolean
   readonly onCultivationSessionCreated: (id: SessionId) => void
+  readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly t: CompanyT
 }): ReactNode {
   const lang = t('meta.language') === 'en' ? 'en' : 'zh'
-  setCultivationLanguage(lang)
   const effectiveSessionId = (mainSessionId ?? 'hq-none') as SessionId
   const panelData = useCultivationPanelData(cultivationFiles, effectiveSessionId)
   const feedback = useCultivationFeedback(followEvents, effectiveSessionId)
@@ -479,6 +484,7 @@ function HqCultivationWorkshop({
               contextSources={scopedSources}
               currentSessionId={mainSessionId}
               teammate={false}
+              composeIntentStore={composeIntentStore}
               openContext={context => openContext(mainSessionId, context)}
             />
           </>
@@ -582,6 +588,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     loadStartup,
     saveStartup,
     resetStartup,
+    composeIntentStore,
+    deliverablesFocusStore,
     renderSlot,
     SessionProvider,
   } = props
@@ -936,6 +944,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           readCatalog,
                           openFinal,
                           openMotion,
+                          deliverablesFocusStore,
                           compact: true,
                           t,
                         } as unknown as DeliverablesTabProps)}
@@ -1004,6 +1013,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   SessionProvider={SessionProvider}
                   isKnownCultivationSession={isKnownCultivationSession}
                   onCultivationSessionCreated={onCultivationSessionCreated}
+                  composeIntentStore={composeIntentStore}
                   t={t}
                 />
               ),

@@ -8,7 +8,6 @@ import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
-import { setCultivationLanguage } from '../cultivation/cultivation-actions.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
@@ -55,7 +54,6 @@ export type CultivationTabProps = PropsRuntime<'sidebar.right.pane.tab'> & Culti
 export function CultivationTab(props: CultivationTabProps) {
   const { roleSource, contextSources: makeContextSources, cultivationActions, sessionId } = props
   const lang = props.t('meta.language') === 'en' ? 'en' : 'zh'
-  setCultivationLanguage(lang)
   // viewer 角色（上游 agentPreset 投影；订阅制，无轮询——照 RoleBadge 的手法）。
   const subscribe = useMemo(() => roleSource.subscribe.bind(roleSource), [roleSource])
   const getPreset = useCallback(() => readPresetOf(roleSource, sessionId), [roleSource, sessionId])

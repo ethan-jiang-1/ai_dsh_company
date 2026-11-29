@@ -95,23 +95,27 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     leaseLog.warn(`company-pack: lease lost (${lostReason})`)
     writeGateLog.warn(`company-pack: write-gate blocked (${lostReason})`)
   })
+  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
+  let cleanup: () => void
   if (!lease.acquired) {
     warn(ctx, `company-pack：${lease.reason}；公司数据已停写（DSH 会话仍可用），先关掉另一个 writer`)
     block(`writer lease 被占用：${lease.reason}`, `Writer lease is held: ${lease.reasonEn}`)
     blockCompanyWrites(lease.reason, lease.reasonEn)
     writeGateLog.warn(`company-pack: write-gate blocked (${lease.reasonEn})`)
+    cleanup = () => { unblockCompanyWrites() }
   } else {
     unblockCompanyWrites()
     leaseLog.info(`company-pack: writer lease acquired (pid=${String(process.pid)}, path=${lease.path})`)
     writeGateLog.info('company-pack: write-gate writable')
     if (lease.warning !== undefined) warn(ctx, `company-pack：${lease.warning}`)
-    const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-    if (typeof effect === 'function') {
-      effect.call(ctx, () => () => {
-        lease.release()
-        leaseLog.info(`company-pack: writer lease released (pid=${String(process.pid)})`)
-      })
+    cleanup = () => {
+      lease.release()
+      unblockCompanyWrites()
+      leaseLog.info(`company-pack: writer lease released (pid=${String(process.pid)})`)
     }
+  }
+  if (typeof effect === 'function') {
+    effect.call(ctx, () => cleanup)
   }
 
   // 文档承诺的「最近选择」tier（README / profile / data-model）：解析到就记住，下次从别的 cwd 启动也能回到它。

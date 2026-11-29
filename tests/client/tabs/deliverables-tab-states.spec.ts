@@ -19,7 +19,7 @@ import {
   resultTone,
 } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
 import { filterCatalog, parseCatalog, type DeliverablesCatalog } from '../../../packages/company-pack/src/client/data/deliverables-index.ts'
-import { createDeliverablesFocusStore, deliverablesFocusStore, extractDeliverableRelativePath, extractDeliverableTarget } from '../../../packages/company-pack/src/client/tabs/deliverables-focus-store.ts'
+import { createDeliverablesFocusStore, extractDeliverableRelativePath, extractDeliverableTarget } from '../../../packages/company-pack/src/client/tabs/deliverables-focus-store.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -146,6 +146,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
   })
 
   it('BUG-398：deliverablesFocusStore 发布路径后重置筛选并高亮匹配成品行', async () => {
+    const deliverablesFocusStore = createDeliverablesFocusStore()
     deliverablesFocusStore.publish('/ws/.dsh-company/deliverables/2026-11-27-item-1/final.md')
     const catalog = {
       schema: 1 as const,
@@ -170,6 +171,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       catalog,
       sessionId: 'session-1' as never,
       openFinal,
+      focusStore: deliverablesFocusStore,
       t,
     }))
     const row = host.querySelector('[data-highlighted="true"]')
@@ -251,6 +253,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       catalog: makeUnpresented(false),
       sessionId: 'session-1' as never,
       openFinal,
+      focusStore: deliverablesFocusStore,
       t,
     }))
     expect(h2.querySelector('[data-highlighted="true"]')).not.toBeNull()
@@ -282,6 +285,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
   })
 
   it('B4：点击 REQ-###/MR-### 语义芯片发布焦目标后自动填入搜索并高亮关联成品行', async () => {
+    const deliverablesFocusStore = createDeliverablesFocusStore()
     deliverablesFocusStore.publish('REQ-042')
     const catalog = {
       schema: 1 as const,
@@ -320,6 +324,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       catalog,
       sessionId: 'session-1' as never,
       openFinal: () => {},
+      focusStore: deliverablesFocusStore,
       t,
     }))
     const searchInput = host.querySelector('[data-deliverables-search]') as HTMLInputElement | null
@@ -408,11 +413,13 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       ],
     }
 
+    const deliverablesFocusStore = createDeliverablesFocusStore()
     deliverablesFocusStore.publish('REQ-010')
     const host = await mount(createElement(DeliverablesView, {
       catalog,
       sessionId: 'session-1' as never,
       openFinal: () => {},
+      focusStore: deliverablesFocusStore,
       t,
     }))
     const search = host.querySelector('[data-deliverables-search]') as HTMLInputElement
@@ -436,6 +443,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
           catalog,
           sessionId: 'session-2' as never,
           openFinal: () => {},
+          focusStore: deliverablesFocusStore,
           t,
         }))
       })
@@ -457,6 +465,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
           catalog: { schema: 1, generatedAt: '2026-11-28T01:00:00Z', skipped: 0, entries: [] },
           sessionId: 'session-3' as never,
           openFinal: () => {},
+          focusStore: deliverablesFocusStore,
           t,
         }))
         await Promise.resolve()

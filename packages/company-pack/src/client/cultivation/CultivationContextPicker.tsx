@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import { CULTIVATION_COPY, getCultivationLanguage } from './cultivation-actions.ts'
+import { cultivationCopyFor, useCultivationLanguage } from './cultivation-actions.ts'
 import {
   CONTEXT_CANDIDATE_CAP,
   contextSessionLabel,
@@ -50,7 +50,8 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
   const [problem, setProblem] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const panel = useRef<HTMLDivElement>(null)
-  const lang = getCultivationLanguage()
+  const lang = useCultivationLanguage()
+  const CULTIVATION_COPY = cultivationCopyFor(lang)
   const sessionsResult = props.sources.listSessions(props.currentSessionId, props.targetRole)
   // BUG-340：边界字段 capped 必须跟着结果一起消费（会话路径不产 skipped）。
   // BUG-366：未知 cwd 的 ok:false 原因必须露出来，不能折成「没有候选」。
@@ -59,7 +60,6 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
     : { sessions: [], sessionsCapped: 0, sessionsProblem: sessionsResult.problem }
 
   useEffect(() => {
-    void lang
     const controller = new AbortController()
     let live = true
     void props.sources.listDeliverables(props.currentSessionId, controller.signal).then(result => {
@@ -85,11 +85,11 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
       setProblem(CULTIVATION_COPY.contextCatalogReadFailed(reason))
     })
     return () => { live = false; controller.abort() }
-  }, [props.sources, props.currentSessionId, lang])
+  }, [props.sources, props.currentSessionId, lang, CULTIVATION_COPY])
 
   const current = sessions.find(row => row.current) ?? null
-  const recent = sessions.filter(row => !row.current && matches(query, row.title, row.role, contextSessionLabel(row, roleLabel)))
-  const currentMatches = current !== null && matches(query, current.title, current.role, contextSessionLabel(current, roleLabel))
+  const recent = sessions.filter(row => !row.current && matches(query, row.title, row.role, contextSessionLabel(row, roleLabel, lang)))
+  const currentMatches = current !== null && matches(query, current.title, current.role, contextSessionLabel(current, roleLabel, lang))
   const filteredDeliverables = deliverables.filter(row => matches(query, row.slug, row.result, row.summary))
   const hasAnyCandidates = sessions.length > 0 || deliverables.length > 0
   const hasVisibleCandidates = currentMatches || recent.length > 0 || filteredDeliverables.length > 0
@@ -162,7 +162,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
             <div className="wk-meta" role="presentation">{CULTIVATION_COPY.contextUseCurrent}</div>
             <button type="button" role="option" aria-selected="false" className="wk-cultivation-context-option"
               onClick={() => { props.onPick({ kind: 'session', row: current }) }}>
-              <span>{contextSessionLabel(current, roleLabel)} · {current.title}</span>
+              <span>{contextSessionLabel(current, roleLabel, lang)} · {current.title}</span>
             </button>
           </>
         )}
@@ -174,7 +174,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
                 className="wk-cultivation-context-option"
                 onClick={() => { props.onPick({ kind: 'session', row }) }}>
                 <span>{row.title}</span>
-                <span className="wk-meta">{contextSessionLabel(row, roleLabel)}</span>
+                <span className="wk-meta">{contextSessionLabel(row, roleLabel, lang)}</span>
               </button>
             ))}
           </>

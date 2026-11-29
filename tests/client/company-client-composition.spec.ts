@@ -19,7 +19,7 @@ import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 // 构建产物会炸；provide 与根仓「vitest 一律走 src 源码面」纪律一致，模块本体仍是生产实现。
 // 负例留证 2026-11-23：把 registerSidebarIdentity 的 sessions.list 订阅去掉改回一次性 void loadIdentity() ⇒ BUG-341 冷启动用例红；还原 ⇒ 绿。BUG-341
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
-import { companyIdentity, resetCompanyIdentity } from '../../packages/company-pack/src/client/data/company-identity.ts'
+import type { CompanyIdentityStore } from '../../packages/company-pack/src/client/data/company-identity.ts'
 import { HEARTBEAT_KEY } from '../../packages/company-pack/src/client/wiring/instance-guard.ts'
 import { en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import { DELEGATION_TOOL_KEYS } from '../../packages/company-pack/src/client/wiring/delegation-keys.ts'
@@ -198,7 +198,6 @@ describe('company client apply through the whole-client tier', () => {
   })
 
   test('BUG-341：冷启动 sessions.list 为 pending 空快照后到达会话时自动加载 company.md', async ({ mock, start }) => {
-    resetCompanyIdentity()
     let readCount = 0
     const readSessionIds: string[] = []
     mock.load({
@@ -214,8 +213,16 @@ describe('company client apply through the whole-client tier', () => {
       },
     })
     const client = await start()
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    const brandSlot = slots.entries('sidebar.brand.name').find(
+      entry => entry.locale === 'company',
+    ) as unknown as {
+      inject?: () => { identityStore?: CompanyIdentityStore }
+    } | undefined
+    const identityStore = brandSlot?.inject?.().identityStore
+    expect(identityStore).toBeDefined()
     expect(readCount).toBe(0)
-    expect(companyIdentity().company).toBe('')
+    expect(identityStore!.get().company).toBe('')
 
     const sessions = client.ctx.get('sessions') as unknown as {
       handleSessionAdded(summary: {
@@ -238,7 +245,7 @@ describe('company client apply through the whole-client tier', () => {
     })
     await vi.waitFor(() => {
       expect(readCount).toBe(1)
-      expect(companyIdentity()).toEqual({
+      expect(identityStore!.get()).toEqual({
         company: 'Cold Boot Inc',
         productName: 'Cold Brand',
         productType: '',
@@ -248,13 +255,13 @@ describe('company client apply through the whole-client tier', () => {
     expect(readSessionIds).toEqual(['s-cold-boot-1'])
     try { (client.ctx.get('uiWorkspace') as { openSession(id: string): void }).openSession('s-cold-boot-1') } catch { /* ok */ }
 
-    // Removing the only session triggers target === undefined -> resetCompanyIdentity() (index.ts L378-385)
+    // Removing the only session triggers target === undefined -> identityStore.reset()
     sessions.handleSessionRemoved('s-cold-boot-1')
     await vi.waitFor(() => {
-      expect(companyIdentity().productName).toBe('')
+      expect(identityStore!.get().productName).toBe('')
     })
 
-    // Subagent-only session without cwd falls back to rows[0] & empty cwd key (index.ts L371-372, L387)
+    // Subagent-only session without cwd falls back to rows[0] & empty cwd key
     sessions.handleSessionAdded({
       sessionId: 's-sub-only',
       origin: 'subagent',
@@ -267,7 +274,7 @@ describe('company client apply through the whole-client tier', () => {
       expect(readSessionIds).toContain('s-sub-only')
     })
 
-    // Subsequent session whose workspaceFiles/read rejects falls back cleanly (index.ts L399-403)
+    // Subsequent session whose workspaceFiles/read rejects falls back cleanly
     let secondReadAttempted = false
     mock.load({
       unary: {
@@ -286,7 +293,7 @@ describe('company client apply through the whole-client tier', () => {
     })
     await vi.waitFor(() => {
       expect(secondReadAttempted).toBe(true)
-      expect(companyIdentity().productName).toBe('')
+      expect(identityStore!.get().productName).toBe('')
     })
   })
 
@@ -521,10 +528,26 @@ describe('company client apply through the whole-client tier', () => {
           try { (injected.startStarterMotion as ((r: string, p: string) => void) | undefined)?.('ceo', 'Starter motion') } catch { /* ok */ }
           try { (injected.openMotion as ((sid: string, slug: string) => void) | undefined)?.(sessionId, 'demo-slug') } catch { /* ok */ }
           try { (injected.openFinal as ((sid: string, p: string) => void) | undefined)?.(sessionId, 'final.md') } catch { /* ok */ }
-          // Exercise company-data-plane cultivationActions & rawFollow
+          // Exercise company-data-plane cultivationActions, contextWiring, and live zh/en currentLanguage
           try { (injected.cultivationActions as ((sid: string) => unknown) | undefined)?.(sessionId) } catch { /* ok */ }
           try { (injected.followEvents as ((sid: string, sig: AbortSignal) => unknown) | undefined)?.(sessionId, new AbortController().signal) } catch { /* ok */ }
           try { (injected.contextSources as ((sid: string) => { listMessages?: (sig: AbortSignal) => Promise<unknown> }) | undefined)?.(sessionId)?.listMessages?.(new AbortController().signal).catch(() => {}) } catch { /* ok */ }
+          const openContextFn = injected.openContext as ((sid: string, ctx: unknown) => Promise<{ ok: boolean; problem?: string }>) | undefined
+          if (openContextFn !== undefined) {
+            const localeWithSetter = locale as { setLocale?: (next: string) => void }
+            localeWithSetter.setLocale?.('zh')
+            const zhMissing = await openContextFn(sessionId, { kind: 'session', ref: 'missing-session', title: 't', excerpt: '' })
+            expect(zhMissing.ok).toBe(false)
+            expect(zhMissing.problem).toMatch(/[\u4e00-\u9fff]/)
+            localeWithSetter.setLocale?.('en')
+            try {
+              const enMissing = await openContextFn(sessionId, { kind: 'session', ref: 'missing-session', title: 't', excerpt: '' })
+              expect(enMissing.ok).toBe(false)
+              expect(enMissing.problem).not.toMatch(/[\u4e00-\u9fff]/)
+            } finally {
+              localeWithSetter.setLocale?.('zh')
+            }
+          }
           expect(openResourceSpy).toHaveBeenCalled()
         } else if (target.slot === 'conversation.chat.turnTail') {
           try { (injected.openOps as (() => void) | undefined)?.() } catch { /* ok when no surface */ }
@@ -555,6 +578,16 @@ describe('company client apply through the whole-client tier', () => {
         })
         act(() => { root.unmount() })
         host.remove()
+        if (target.slot === 'sidebar.brand.name') {
+          const fallbackHost = document.createElement('div')
+          document.body.append(fallbackHost)
+          const fallbackRoot = createRoot(fallbackHost)
+          act(() => {
+            fallbackRoot.render(createElement(target.entry.component, { t: tCompany }))
+          })
+          act(() => { fallbackRoot.unmount() })
+          fallbackHost.remove()
+        }
       }
       const toastInjected = s1Toast!.inject?.(sessionId) as { dismiss?: () => void } | undefined
       toastInjected?.dismiss?.()

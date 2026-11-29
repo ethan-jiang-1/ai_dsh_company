@@ -5,14 +5,23 @@
 import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
-import { CULTIVATION_COPY, cultivationClauseSeparator, cultivationTimeLabel, revokeLine, verifyLine } from './cultivation-actions.ts'
+import {
+  cultivationClauseSeparator,
+  cultivationCopyFor,
+  cultivationTimeLabel,
+  revokeLine,
+  useCultivationLanguage,
+  verifyLine,
+  type CultivationCopyTable,
+  type CultivationLanguage,
+} from './cultivation-actions.ts'
 import type { CultivationBoardState } from './use-cultivation-board.tsx'
 
 /** 验证态 → Tag（V8：未验证 ≠ 已掌握）。 */
-function verificationTag(record: CultivationRecord): { readonly tone: 'success' | 'warning' | 'outline', readonly text: string } {
-  if (record.verification === 'pass') return { tone: 'success', text: CULTIVATION_COPY.adoptedVerified }
-  if (record.verification === 'fail') return { tone: 'warning', text: CULTIVATION_COPY.adoptedVerificationFailed }
-  return { tone: 'outline', text: CULTIVATION_COPY.adoptedUnverified }
+function verificationTag(record: CultivationRecord, copy: CultivationCopyTable): { readonly tone: 'success' | 'warning' | 'outline', readonly text: string } {
+  if (record.verification === 'pass') return { tone: 'success', text: copy.adoptedVerified }
+  if (record.verification === 'fail') return { tone: 'warning', text: copy.adoptedVerificationFailed }
+  return { tone: 'outline', text: copy.adoptedUnverified }
 }
 
 const MAX_VISIBLE_VERIFICATIONS = 3
@@ -23,23 +32,23 @@ function isSelfRecord(record: CultivationRecord): boolean {
 }
 
 /** 记录类型的人话名词（拒绝回执按 kind 说，不把纠正叫成建议）。 */
-function kindNoun(record: CultivationRecord): string {
-  return record.kind === 'suggestion' ? CULTIVATION_COPY.mineKindSuggestion : CULTIVATION_COPY.mineKindCorrection
+function kindNoun(record: CultivationRecord, copy: CultivationCopyTable): string {
+  return record.kind === 'suggestion' ? copy.mineKindSuggestion : copy.mineKindCorrection
 }
 
 /**
  * `decidedAt` → 人话（BUG-335）：非法 ISO 回退原串而不是拼出 `NaN-NaN-NaN`；
  * 原始 ISO 仍放在 `title` 里供核对。
  */
-export function decidedTime(iso: string, now: number): string {
+export function decidedTime(iso: string, now: number, language: CultivationLanguage = 'zh'): string {
   const at = Date.parse(iso)
-  return Number.isNaN(at) ? iso : cultivationTimeLabel(timeParts(at, now))
+  return Number.isNaN(at) ? iso : cultivationTimeLabel(timeParts(at, now), language)
 }
 
 /** 观察时间用人话；原始 ISO 只放在 title 里供核对。 */
-function verificationTime(entry: CultivationVerification, now: number): string {
+function verificationTime(entry: CultivationVerification, now: number, language: CultivationLanguage = 'zh'): string {
   const at = Date.parse(entry.at)
-  return Number.isNaN(at) ? entry.at : cultivationTimeLabel(timeParts(at, now))
+  return Number.isNaN(at) ? entry.at : cultivationTimeLabel(timeParts(at, now), language)
 }
 
 export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, capControl, readOnlyRole = false }: {
@@ -51,6 +60,8 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
   readonly capControl: (key: 'mine', total: number, hidden?: number) => ReactNode
   readonly readOnlyRole?: boolean | undefined
 }) {
+  const lang = useCultivationLanguage()
+  const CULTIVATION_COPY = cultivationCopyFor(lang)
   const processed = capList('mine', inbox.processedForViewer)
   const mine = capList('mine', inbox.mine)
   return (
@@ -63,11 +74,11 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
             {processed.map(record => (
               <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.mineRejectedAria(record.id)}>
                 <span className="wk-row-name">
-                  {CULTIVATION_COPY.mineRejectedLine(roleLabel(record.proposerRole), kindNoun(record))}<Tag tone="outline" className="wk-tag-wrap">{record.expectation}</Tag>
+                  {CULTIVATION_COPY.mineRejectedLine(roleLabel(record.proposerRole), kindNoun(record, CULTIVATION_COPY))}<Tag tone="outline" className="wk-tag-wrap">{record.expectation}</Tag>
                   <Tag tone="warning" className="wk-tag-wrap">{CULTIVATION_COPY.mineRejectedByTarget}</Tag>
                 </span>
                 <span className="wk-row-task">{CULTIVATION_COPY.mineReason(record.reason ?? CULTIVATION_COPY.inboxNoReason)}</span>
-                {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.mineRejectedAt(decidedTime(record.decidedAt, Date.now()))}</span>}
+                {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.mineRejectedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
                 {record.contextProblem != null && <span className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</span>}
 
               </div>
@@ -119,6 +130,8 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
   readonly roleLabel?: (role: string) => string
   readonly readOnlyRole?: boolean | undefined
 }) {
+  const lang = useCultivationLanguage()
+  const CULTIVATION_COPY = cultivationCopyFor(lang)
   const { inbox, actions, pendingIds, revokingSlug, capList, capControl, stampOf, now, run, outcomeOf, setRevokingSlug } = board
   const [verifyingId, setVerifyingId] = useState<string | null>(null)
   const [verificationOutcome, setVerificationOutcome] = useState<'pass' | 'fail'>('pass')
@@ -167,7 +180,7 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
                       {slug}
                       {revoked ? <Tag tone="warning">{CULTIVATION_COPY.adoptedRevoked}</Tag> : <Tag tone="info">{CULTIVATION_COPY.adoptedBadge}</Tag>}
                       {!revoked && (() => {
-                        const v = verificationTag(record)
+                        const v = verificationTag(record, CULTIVATION_COPY)
                         return <Tag tone={v.tone}>{v.text}</Tag>
                       })()}
                     </span>
@@ -194,7 +207,7 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
                             : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
                           : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceMissing}</span>}
                     {stampOf(record.id) !== null && <span className="wk-meta">{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
-                    {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now()))}</span>}
+                    {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
                     {record.contextProblem != null && <span className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</span>}
                     {record.body !== '' && (() => {
                       const expanded = expandedEvidence[record.id] === true
@@ -219,7 +232,7 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
                             <div key={`${entry.at}:${index}`} className="wk-cultivation-observation">
                               <div className="wk-cultivation-observation-head">
                                 <Tag tone={entry.outcome === 'pass' ? 'success' : 'warning'}>{entry.outcome === 'pass' ? CULTIVATION_COPY.adoptedPass : CULTIVATION_COPY.adoptedFail}</Tag>
-                                <span className="wk-meta" title={entry.at}>{verificationTime(entry, now)}</span>
+                                <span className="wk-meta" title={entry.at}>{verificationTime(entry, now, lang)}</span>
                               </div>
                               <div className="wk-cultivation-observation-evidence">{entry.evidence}</div>
                             </div>
@@ -345,6 +358,8 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
   readonly roleLabel?: ((role: string) => string) | undefined
   readonly defaultCollapsed?: boolean | undefined
 }) {
+  const lang = useCultivationLanguage()
+  const CULTIVATION_COPY = cultivationCopyFor(lang)
   const [expanded, setExpanded] = useState(false)
   const hasUnreachable = rows?.some(row => row.reach === 'unreachable') === true
   const hasHighPending = rows?.some(row => row.count > 5) === true
@@ -397,7 +412,7 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
                           ? '—'
                           : row.entries.length === 0
                             ? '—'
-                            : row.entries.map(entry => entry.title).join(cultivationClauseSeparator())}
+                            : row.entries.map(entry => entry.title).join(cultivationClauseSeparator(lang))}
                         {row.reach === 'ok' && row.count > row.entries.length ? CULTIVATION_COPY.journalMore(row.count) : ''}
                       </span>
                     </div>
@@ -415,6 +430,7 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
 }
 
 export function CultivationFeedback({ feedback, reachable }: { readonly feedback: readonly FeedbackItem[] | null; readonly reachable: boolean }) {
+  const CULTIVATION_COPY = cultivationCopyFor(useCultivationLanguage())
   return (
       <div className="wk-activity-block" aria-label={CULTIVATION_COPY.feedbackAria}>
         <strong>{CULTIVATION_COPY.feedbackTitle}</strong>

@@ -23,7 +23,7 @@ import { createMergedAttentionObservable, createSwitchableAttentionObservable } 
 import { asSessionPageFace } from './presence/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
-import { applyCompanyIdentityRead, resetCompanyIdentity } from './data/company-identity.ts'
+import { createCompanyIdentityStore, type CompanyIdentityStore } from './data/company-identity.ts'
 import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
@@ -49,10 +49,10 @@ import { registerWaveS4Ux } from './ux/register-s4-ux.ts'
 import { registerCompanyUserText } from './ux/company-user-text.tsx'
 import { companyRoleAddress, makeMotionCheckRunner, makeMotionResourceReaders, registerCompanyResources } from './ux/company-resources.tsx'
 import { registerSessionChrome } from './ux/session-chrome.tsx'
-import { deliverablesFocusStore } from './tabs/deliverables-focus-store.ts'
+import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './tabs/deliverables-focus-store.ts'
 import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
-import { composeIntentStore } from './cultivation/compose-intent-store.ts'
+import { createComposeIntentStore, type ComposeIntentStore } from './cultivation/compose-intent-store.ts'
 
 /** Required services: the slot registry plus the remote namespace we read. */
 export const inject = ['slots', 'remote', 'sessions', 'locale']
@@ -132,6 +132,9 @@ export async function apply(ctx: ClientContext): Promise<void> {
   const attention = createAttentionRegistry()
   const hubStore = createHubSubViewStore()
   const startupStore = createStartupStore()
+  const identityStore = createCompanyIdentityStore()
+  const deliverablesFocusStore = createDeliverablesFocusStore()
+  const composeIntentStore = createComposeIntentStore()
 
   // 驾驶舱①·远端事件观察者（跨会话、实时）：user-questions/request（待答问询）与
   // approval/request（待批审批；切片二落地前不会触发，管线先行）。⚠ 只登记、**永远委托**
@@ -141,11 +144,11 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerToolCards(ctx)
 
-  registerSidebarIdentity(ctx)
+  registerSidebarIdentity(ctx, identityStore)
 
-  const s3 = registerWaveS3Ux(ctx, { attention, startupStore })
+  const s3 = registerWaveS3Ux(ctx, { attention, startupStore, composeIntentStore, deliverablesFocusStore })
 
-  registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, () => { s3.openHq('strategy') })
+  registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => { s3.openHq('strategy') })
 
   // BUG-404：顶栏/侧栏角标与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源。
   const switchableAttention = createSwitchableAttentionObservable({
@@ -173,6 +176,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
     attention,
     attentionObservable: switchableAttention,
     hubStore,
+    composeIntentStore,
+    deliverablesFocusStore,
     openHq: (section) => { s3.openHq(section) },
   })
 
@@ -182,6 +187,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerWaveW2Showcase(ctx, {
     hubStore,
+    deliverablesFocusStore,
+    composeIntentStore,
     attentionObservable: switchableAttention,
     openHq: (section, options) => { s3.openHq(section, options) },
   })
@@ -191,6 +198,8 @@ function registerWaveW2Showcase(
   ctx: ClientContext,
   deps: {
     readonly hubStore: HubSubViewStore
+    readonly deliverablesFocusStore: DeliverablesFocusStore
+    readonly composeIntentStore: ComposeIntentStore
     readonly attentionObservable: ReturnType<typeof createSwitchableAttentionObservable>
     readonly openHq: (
       section?: 'overview' | 'ledger' | 'strategy' | 'cultivation',
@@ -208,7 +217,7 @@ function registerWaveW2Showcase(
         })
       },
       openReq: (_sessionId, refId) => {
-        deliverablesFocusStore.publish(refId)
+        deps.deliverablesFocusStore.publish(refId)
         openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
           deps.hubStore.select('archive', 'deliverables')
           scoped.sidebarRight.openTab('company-archive')
@@ -238,7 +247,7 @@ function registerWaveW2Showcase(
       },
       openCultivation: (context) => {
         if (context?.filePath !== undefined && context.filePath.trim() !== '') {
-          composeIntentStore.publish({ filePath: context.filePath, target: 'hq' })
+          deps.composeIntentStore.publish({ filePath: context.filePath, target: 'hq' })
         }
         deps.openHq('cultivation', context?.roleId === undefined ? undefined : { cultivationRole: context.roleId })
       },
@@ -268,6 +277,7 @@ function registerCompanyTabsWiring(
   attention: ReturnType<typeof createAttentionRegistry>,
   hubStore: HubSubViewStore,
   startupStore: StartupStore,
+  deliverablesFocusStore: DeliverablesFocusStore,
   openHqStrategy: () => void,
 ): void {
   ctx.inject(['sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
@@ -309,6 +319,7 @@ function registerCompanyTabsWiring(
       readCatalog,
       t: ctx.locale.bind(COMPANY_NS),
       hubStore,
+      deliverablesFocusStore,
       openSplit: (preset: 'ops' | 'review' | 'quiet') => { openSplitPreset(scoped.sidebarRight, hubStore, preset) },
     })
 
@@ -385,13 +396,17 @@ function registerToolCards(ctx: ClientContext): void {
   })
 }
 
-function registerSidebarIdentity(ctx: ClientContext): void {
+function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdentityStore): void {
   ctx.inject(['sessions', 'remote.workspaceFiles', 'slots'], (scoped) => {
     scoped.slots.inject('sidebar.brand.mark', () =>
       scoped.slots.register({ name: 'sidebar.brand.mark', locale: COMPANY_NS }, DreamTeamSidebarMark))
 
     scoped.slots.inject('sidebar.brand.name', () =>
-      scoped.slots.register({ name: 'sidebar.brand.name', locale: COMPANY_NS }, DreamTeamBrandName))
+      scoped.slots.register({
+        name: 'sidebar.brand.name',
+        locale: COMPANY_NS,
+        inject: () => ({ identityStore }),
+      }, DreamTeamBrandName))
 
     scoped.slots.inject('conversation.hero.brand.mark', () =>
       scoped.slots.register({ name: 'conversation.hero.brand.mark', locale: COMPANY_NS }, DreamTeamHeroMark))
@@ -438,7 +453,7 @@ function registerSidebarIdentity(ctx: ClientContext): void {
             lastTargetKey = null
             activeController?.abort()
             activeController = null
-            resetCompanyIdentity()
+            identityStore.reset()
           }
           return
         }
@@ -452,12 +467,12 @@ function registerSidebarIdentity(ctx: ClientContext): void {
           try {
             const result = await identityFiles.read(target.id, RUN_BUNDLE_PATHS.company, { limit: 200 }, controller.signal)
             if (!disposed && !controller.signal.aborted) {
-              applyCompanyIdentityRead(result)
+              identityStore.applyRead(result)
             }
           } catch {
             // intentional-fallback: 品牌读不到就用出厂词标；不把装饰面错误升级成页面错误。
             if (!disposed && !controller.signal.aborted) {
-              resetCompanyIdentity()
+              identityStore.reset()
             }
           }
         })()
@@ -469,7 +484,7 @@ function registerSidebarIdentity(ctx: ClientContext): void {
         disposed = true
         activeController?.abort()
         offList()
-        resetCompanyIdentity()
+        identityStore.reset()
       }
     })
   })

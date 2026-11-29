@@ -11,19 +11,19 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
-import { CULTIVATION_COPY, setCultivationLanguage, type ActionOutcome, type CultivationActions } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { cultivationCopyFor, type ActionOutcome, type CultivationActions } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
-import { composeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
+import { createComposeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
 import type {
   ContextSessionRow,
   CultivationContextSources,
 } from '../../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts'
 
+const CULTIVATION_COPY = cultivationCopyFor('zh')
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const mounted: { root: Root, container: HTMLElement }[] = []
 afterEach(() => {
-  setCultivationLanguage('zh')
   for (const entry of mounted.splice(0)) {
     act(() => { entry.root.unmount() })
     entry.container.remove()
@@ -345,7 +345,8 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
           : { ok: false as const, problem: '重试预览失败' }
       },
     }
-    const container = mount({ sources: flakeySources, currentSessionId: 'session-1' })
+    const intentStore = createComposeIntentStore()
+    const container = mount({ sources: flakeySources, currentSessionId: 'session-1', intentStore })
     await openCorrection(container)
     await flush()
 
@@ -374,11 +375,11 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
 
     // 触发 HQ composeIntentStore：非交付路径 filePath 重置背景、messageId 预选当前会话最近一轮
     await act(async () => {
-      composeIntentStore.publish({ filePath: '/outside/README.md', target: 'hq' })
+      intentStore.publish({ filePath: '/outside/README.md', target: 'hq' })
       await Promise.resolve()
     })
     await act(async () => {
-      composeIntentStore.publish({ messageId: 'm-1', target: 'hq' })
+      intentStore.publish({ messageId: 'm-1', target: 'hq' })
       await Promise.resolve()
     })
     await flush()

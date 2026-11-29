@@ -7,12 +7,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 // 负例留证 2026-11-23：把 parseCompanyIdentity 的 yamlScalar 改回 (field[2] ?? '').trim() ⇒ BUG-341（出厂 productName: '' 解析成字面量 ''）红；还原 ⇒ 绿。BUG-341
 import {
-  applyCompanyIdentityRead,
-  companyIdentity,
+  createCompanyIdentityStore,
   FALLBACK_IDENTITY,
   parseCompanyIdentity,
-  resetCompanyIdentity,
-  setCompanyIdentity,
+  type CompanyIdentityStore,
 } from '../../../packages/company-pack/src/client/data/company-identity.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from '../../../packages/company-pack/src/client/ui/Brand.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -30,7 +28,8 @@ const ids = listCompanyFixtureIds()
 const t = ((key: keyof typeof zh) => zh[key]) as CompanyT
 const tEn = ((key: keyof typeof en) => en[key]) as CompanyT
 
-beforeEach(() => { resetCompanyIdentity() })
+let identityStore: CompanyIdentityStore
+beforeEach(() => { identityStore = createCompanyIdentityStore() })
 
 describe('Brand', () => {
   it('DreamTeamHeroMark 渲染梦之队 Hero 徽标并纯用 --dsw-alias-* 令牌（W1）', () => {
@@ -66,21 +65,29 @@ describe('Brand', () => {
     expect(parseCompanyIdentity('---\nproductName: Acme\n---\n')).toBeNull()
   })
 
-  it('applyCompanyIdentityRead：失败/截断（eof=false）/坏文件回落出厂身份；完整且有效才写入（BUG-394）', () => {
-    setCompanyIdentity({ company: 'OldCorp', productName: 'NovaCorp', productType: '', timeZone: '' })
-    expect(applyCompanyIdentityRead({ ok: false })).toBe(false)
-    expect(companyIdentity()).toEqual(FALLBACK_IDENTITY)
+  it('applyRead：失败/截断（eof=false）/坏文件回落出厂身份；完整且有效才写入（BUG-394）', () => {
+    identityStore.set({ company: 'OldCorp', productName: 'NovaCorp', productType: '', timeZone: '' })
+    expect(identityStore.applyRead({ ok: false })).toBe(false)
+    expect(identityStore.get()).toEqual(FALLBACK_IDENTITY)
 
-    setCompanyIdentity({ company: 'OldCorp', productName: 'NovaCorp', productType: '', timeZone: '' })
-    expect(applyCompanyIdentityRead({ ok: true, value: { text: '---\ncompany: X\nproductName: Y\n---\n', eof: false } })).toBe(false)
-    expect(companyIdentity()).toEqual(FALLBACK_IDENTITY)
+    identityStore.set({ company: 'OldCorp', productName: 'NovaCorp', productType: '', timeZone: '' })
+    expect(identityStore.applyRead({ ok: true, value: { text: '---\ncompany: X\nproductName: Y\n---\n', eof: false } })).toBe(false)
+    expect(identityStore.get()).toEqual(FALLBACK_IDENTITY)
 
-    setCompanyIdentity({ company: 'OldCorp', productName: 'NovaCorp', productType: '', timeZone: '' })
-    expect(applyCompanyIdentityRead({ ok: true, value: { text: '# no frontmatter', eof: true } })).toBe(false)
-    expect(companyIdentity()).toEqual(FALLBACK_IDENTITY)
+    identityStore.set({ company: 'OldCorp', productName: 'NovaCorp', productType: '', timeZone: '' })
+    expect(identityStore.applyRead({ ok: true, value: { text: '# no frontmatter', eof: true } })).toBe(false)
+    expect(identityStore.get()).toEqual(FALLBACK_IDENTITY)
 
-    expect(applyCompanyIdentityRead({ ok: true, value: { text: '---\ncompany: X\nproductName: Y\n---\n', eof: true } })).toBe(true)
-    expect(companyIdentity().productName).toBe('Y')
+    expect(identityStore.applyRead({ ok: true, value: { text: '---\ncompany: X\nproductName: Y\n---\n', eof: true } })).toBe(true)
+    expect(identityStore.get().productName).toBe('Y')
+  })
+
+  it('双独立 identityStore 实例互不串态（去模块级单例隔离）', () => {
+    const storeA = createCompanyIdentityStore()
+    const storeB = createCompanyIdentityStore()
+    storeA.set({ company: 'Alpha', productName: 'Alpha Brand', productType: '', timeZone: '' })
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore: storeA }))).toContain('Alpha Brand')
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore: storeB }))).toContain(zh['brand.name'])
   })
 
   it('BUG-341：出厂 company.md 的 productName: "" / 引号与占位符正确解包，不渲染字面量空引号', () => {
@@ -88,9 +95,9 @@ describe('Brand', () => {
     const factoryParsed = parseCompanyIdentity(factoryText)
     expect(factoryParsed?.company).toBe('Dream Team (sample)')
     expect(factoryParsed?.productName).toBe('')
-    setCompanyIdentity(factoryParsed!)
-    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t }))).toContain(zh['brand.name'])
-    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t: tEn }))).toContain(en['brand.name'])
+    identityStore.set(factoryParsed!)
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))).toContain(zh['brand.name'])
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t: tEn, identityStore }))).toContain(en['brand.name'])
 
     const quoted = parseCompanyIdentity('---\ncompany: "Acme Corp" # 注释\nproductName: "Acme Brand"\nproductType: \'<your-type>\'\n---\n')
     expect(quoted).toEqual({
@@ -110,7 +117,7 @@ describe.each(ids)('品牌跟随部署身份：%s', (id) => {
     const parsed = parseCompanyIdentity(text)
     expect(parsed, 'fixture identity 解析失败').not.toBeNull()
     expect(parsed?.company).toBe(fixture.identity['company'])
-    setCompanyIdentity(parsed!)
-    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t }))).toContain(fixture.identity['productName'] as string)
+    identityStore.set(parsed!)
+    expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))).toContain(fixture.identity['productName'] as string)
   })
 })

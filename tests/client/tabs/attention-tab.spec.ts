@@ -108,10 +108,11 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
     }, tEn)).toBe(`${en['attention.tool.requestSignoff']}: margin check`)
 
     const registry = createAttentionRegistry()
-    // 超过 1 小时以走到 HH:MM 分支（23:46 本地时间测试 24 小时制且无 AM/PM）
+    // 超过 1 小时以走到 HH:MM 分支（23:46 本地时间测试 24 小时制且无 AM/PM；跨午夜 00:00–00:46 再退一天避免 <1h 落分钟分支）
     const d = new Date()
     d.setHours(23, 46, 0, 0)
-    const oldMs = d.getTime() > Date.now() - 3_600_000 ? d.getTime() - 86_400_000 : d.getTime()
+    let oldMs = d.getTime()
+    while (oldMs > Date.now() - 3_600_000) oldMs -= 86_400_000
     registry.begin({
       kind: 'approval',
       sessionId: 'session-abcdef1234',

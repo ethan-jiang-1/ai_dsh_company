@@ -18,16 +18,22 @@
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { CULTIVATION_ROLES, WORK_TEXT_LIMIT } from '../../lib/cultivation/cultivation.ts'
-import { CULTIVATION_COPY } from './cultivation-copy.ts'
+import {
+  cultivationCopyFor,
+  type CultivationCopyTable,
+  type CultivationLanguage,
+} from './cultivation-copy.ts'
 
 export {
-  CULTIVATION_COPY,
+  CultivationLanguageContext,
   cultivationClauseSeparator,
+  cultivationCopyFor,
   cultivationListSeparator,
   cultivationTimeLabel,
   formatCultivationReadReason,
-  getCultivationLanguage,
-  setCultivationLanguage,
+  useCultivationLanguage,
+  type CultivationCopyTable,
+  type CultivationLanguage,
 } from './cultivation-copy.ts'
 
 export type DraftProblemCode =
@@ -46,7 +52,7 @@ export interface DraftProblem {
   readonly code?: DraftProblemCode
 }
 
-const DRAFT_PROBLEM_KEYS: Readonly<Record<DraftProblemCode, keyof typeof CULTIVATION_COPY>> = {
+const DRAFT_PROBLEM_KEYS: Readonly<Record<DraftProblemCode, keyof CultivationCopyTable>> = {
   expectationEmpty: 'problemExpectationEmpty',
   expectationSeparator: 'problemExpectationSeparator',
   workEmpty: 'problemWorkEmpty',
@@ -57,11 +63,11 @@ const DRAFT_PROBLEM_KEYS: Readonly<Record<DraftProblemCode, keyof typeof CULTIVA
   reason: 'problemReason',
 }
 
-/** 渲染期按当前培养语言解析校验错误，避免热切语言后滞留旧语文案（BUG-397）。 */
-export function resolveDraftProblem(problem: DraftProblem): string {
+/** 渲染期按指定培养语言解析校验错误，避免热切语言后滞留旧语文案（BUG-397）。 */
+export function resolveDraftProblem(problem: DraftProblem, language: CultivationLanguage = 'zh'): string {
   if (problem.code === undefined) return problem.message
   const key = DRAFT_PROBLEM_KEYS[problem.code]
-  return String(CULTIVATION_COPY[key])
+  return String(cultivationCopyFor(language)[key])
 }
 
 /** 线构造结果：可发或不可发（不可发必须带一句可读的原因）。 */
@@ -117,10 +123,11 @@ export interface CultivationActions {
 export type CultivationActionsFactory = (sessionId: SessionId) => CultivationActions
 
 /** 校验期望行为一句话（非空、不含 `::`）。 */
-function expectationProblem(expectation: string): DraftProblem | null {
+function expectationProblem(expectation: string, language: CultivationLanguage = 'zh'): DraftProblem | null {
+  const copy = cultivationCopyFor(language)
   const one = expectation.trim()
-  if (one === '') return { field: 'expectation', message: CULTIVATION_COPY.problemExpectationEmpty, code: 'expectationEmpty' }
-  if (one.includes('::')) return { field: 'expectation', message: CULTIVATION_COPY.problemExpectationSeparator, code: 'expectationSeparator' }
+  if (one === '') return { field: 'expectation', message: copy.problemExpectationEmpty, code: 'expectationEmpty' }
+  if (one.includes('::')) return { field: 'expectation', message: copy.problemExpectationSeparator, code: 'expectationSeparator' }
   return null
 }
 
@@ -135,9 +142,10 @@ export function adoptLine(id: string): string {
 }
 
 /** `reject <记录id> :: <理由>`：理由非空且压成一行。 */
-export function rejectLine(id: string, reason: string): DraftResult {
+export function rejectLine(id: string, reason: string, language: CultivationLanguage = 'zh'): DraftResult {
+  const copy = cultivationCopyFor(language)
   const one = flattenReason(reason)
-  if (one === '') return { ok: false, problem: { field: 'reason', message: CULTIVATION_COPY.problemReason, code: 'reason' } }
+  if (one === '') return { ok: false, problem: { field: 'reason', message: copy.problemReason, code: 'reason' } }
   return { ok: true, line: `/cultivation reject ${id} :: ${one}` }
 }
 
@@ -155,18 +163,25 @@ export function revokeLine(slug: string): string {
 }
 
 /** `correct [--context=…] [--work=…] <期望行为> :: <正文>`（正文保真多行；期望句不得含 `::`）。 */
-export function correctLine(expectation: string, body: string, contextToken?: string, work?: string): DraftResult {
-  const problem = expectationProblem(expectation)
+export function correctLine(
+  expectation: string,
+  body: string,
+  contextToken?: string,
+  work?: string,
+  language: CultivationLanguage = 'zh',
+): DraftResult {
+  const copy = cultivationCopyFor(language)
+  const problem = expectationProblem(expectation, language)
   if (problem !== null) return { ok: false, problem }
   const workText = work?.trim() ?? ''
   if (work !== undefined && workText === '') {
-    return { ok: false, problem: { field: 'body', message: CULTIVATION_COPY.problemWorkEmpty, code: 'workEmpty' } }
+    return { ok: false, problem: { field: 'body', message: copy.problemWorkEmpty, code: 'workEmpty' } }
   }
   if (workText.length > WORK_TEXT_LIMIT) {
-    return { ok: false, problem: { field: 'body', message: CULTIVATION_COPY.problemWorkTooLong, code: 'workTooLong' } }
+    return { ok: false, problem: { field: 'body', message: copy.problemWorkTooLong, code: 'workTooLong' } }
   }
   if (body.trim() === '' && contextToken === undefined && workText === '') {
-    return { ok: false, problem: { field: 'body', message: CULTIVATION_COPY.problemBodyEmpty, code: 'bodyEmpty' } }
+    return { ok: false, problem: { field: 'body', message: copy.problemBodyEmpty, code: 'bodyEmpty' } }
   }
   const flags = [
     contextToken === undefined ? '' : `--context=${contextToken}`,
@@ -183,25 +198,34 @@ export function correctLine(expectation: string, body: string, contextToken?: st
  * @param body - 建议与证据正文。
  * @param ownRole - 当前会话角色；给了就挡住"建议指向自己"（host 也会拒，这里先给人话）。
  */
-export function suggestLine(targetRole: string, expectation: string, body: string, ownRole?: string, contextToken?: string, work?: string): DraftResult {
+export function suggestLine(
+  targetRole: string,
+  expectation: string,
+  body: string,
+  ownRole?: string,
+  contextToken?: string,
+  work?: string,
+  language: CultivationLanguage = 'zh',
+): DraftResult {
+  const copy = cultivationCopyFor(language)
   if (!(CULTIVATION_ROLES as readonly string[]).includes(targetRole)) {
-    return { ok: false, problem: { field: 'role', message: CULTIVATION_COPY.problemRoleUnknown, code: 'roleUnknown' } }
+    return { ok: false, problem: { field: 'role', message: copy.problemRoleUnknown, code: 'roleUnknown' } }
   }
   if (ownRole !== undefined && ownRole === targetRole) {
-    return { ok: false, problem: { field: 'role', message: CULTIVATION_COPY.problemRoleSelf, code: 'roleSelf' } }
+    return { ok: false, problem: { field: 'role', message: copy.problemRoleSelf, code: 'roleSelf' } }
   }
-  const draft = correctLine(expectation, body, contextToken, work)
+  const draft = correctLine(expectation, body, contextToken, work, language)
   if (!draft.ok) return draft
   return { ok: true, line: `/cultivation suggest ${targetRole}${draft.line.slice('/cultivation correct'.length)}` }
 }
 
 /** 抛出来的东西折成一句可读原因（不信任 toString：照 vendor `renderThrown` 的手法）。 */
-export function renderThrown(value: unknown): string {
+export function renderThrown(value: unknown, language: CultivationLanguage = 'zh'): string {
   try {
     return String(value)
   } catch {
     // intentional-fallback: String(value) 抛错（Poisoned toString）时退回安全占位。
-    return CULTIVATION_COPY.unreadableThrown
+    return cultivationCopyFor(language).unreadableThrown
   }
 }
 
@@ -214,12 +238,14 @@ export function renderThrown(value: unknown): string {
 export function makeCultivationActions(
   face: CommandsRemoteFace | undefined,
   sessionId: SessionId,
-  options: { readonly timeoutMs?: number } = {},
+  options: { readonly timeoutMs?: number; readonly language?: (() => CultivationLanguage) | undefined } = {},
 ): CultivationActions {
   const timeoutMs = options.timeoutMs ?? DEFAULT_ACTION_TIMEOUT_MS
+  const currentLang = (): CultivationLanguage => options.language?.() ?? 'zh'
   return {
     async run(line: string): Promise<ActionOutcome> {
-      if (face === undefined) return { ok: false, text: CULTIVATION_COPY.unavailable }
+      const copy = cultivationCopyFor(currentLang())
+      if (face === undefined) return { ok: false, text: copy.unavailable }
       let result: Awaited<ReturnType<CommandsRemoteFace['execute']>>
       // 断连时命令面可能**既不 resolve 也不 reject**（实测）⇒ 超时即取消：面板永远能自己收口。
       const controller = new AbortController()
@@ -235,19 +261,22 @@ export function makeCultivationActions(
       try {
         result = await Promise.race([face.execute(sessionId, line, [], controller.signal), deadline])
       } catch (error) {
+        const lang = currentLang()
+        const errCopy = cultivationCopyFor(lang)
         return {
           ok: false,
           text: controller.signal.aborted
-            ? CULTIVATION_COPY.timedOut(Math.round(timeoutMs / 1000))
-            : CULTIVATION_COPY.unreachable(renderThrown(error)),
+            ? errCopy.timedOut(Math.round(timeoutMs / 1000))
+            : errCopy.unreachable(renderThrown(error, lang)),
         }
       } finally {
         if (timer !== undefined) clearTimeout(timer)
       }
-      if (!result.ok) return { ok: false, text: CULTIVATION_COPY.remoteFailed(result.error.code, result.error.message) }
-      if (result.value === undefined) return { ok: false, text: CULTIVATION_COPY.unmatched }
+      const postCopy = cultivationCopyFor(currentLang())
+      if (!result.ok) return { ok: false, text: postCopy.remoteFailed(result.error.code, result.error.message) }
+      if (result.value === undefined) return { ok: false, text: postCopy.unmatched }
       const { kind, text } = result.value.result
-      const readable = text === undefined || text === '' ? CULTIVATION_COPY.done : text
+      const readable = text === undefined || text === '' ? postCopy.done : text
       const outcome = { ok: kind === 'success', text: readable }
       // 成功才广播（失败没有状态变化可同步；广播本身也只在浏览器里——SSR/测试环境没有 window 就跳过）
       if (outcome.ok && typeof window !== 'undefined') {

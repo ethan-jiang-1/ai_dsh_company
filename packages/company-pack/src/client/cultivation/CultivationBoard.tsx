@@ -22,8 +22,9 @@ import {
   type FeedbackItem,
 } from '../../lib/cultivation/cultivation.ts'
 import {
-  CULTIVATION_COPY,
-  setCultivationLanguage,
+  CultivationLanguageContext,
+  cultivationCopyFor,
+  useCultivationLanguage,
   type CultivationActions,
 } from './cultivation-actions.ts'
 import { CultivationCompose } from './CultivationCompose.tsx'
@@ -34,7 +35,7 @@ import { roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation
 import { CultivationAdopted, CultivationFeedback, CultivationJournal, CultivationMine } from './CultivationBoardSections.tsx'
 import type { CultivationContextSources } from './cultivation-context-data.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
-import type { ComposeIntentTarget } from './compose-intent-store.ts'
+import type { ComposeIntentStore, ComposeIntentTarget } from './compose-intent-store.ts'
 
 /** 页签体注入面。 */
 
@@ -78,6 +79,8 @@ export interface CultivationBoardProps {
   readonly language?: 'zh' | 'en' | undefined
   /** 意图消费作用域（HQ 与侧栏页签隔离，BUG-399）。 */
   readonly intentScope?: ComposeIntentTarget | undefined
+  /** 按插件实例隔离的培养意图仓。 */
+  readonly composeIntentStore?: ComposeIntentStore | undefined
   /** 首屏默认折叠可达的 journal 素材块（不可达行自动展开不隐瞒，P2.1）。 */
   readonly defaultCollapseJournal?: boolean | undefined
   /** HQ 跨角色只读巡检态（隐藏孤立创作标题、本会话赞踩与跨会话误导斜杠回退）。 */
@@ -91,11 +94,11 @@ export interface CultivationBoardProps {
  * @returns 面板内容（容器自己套壳：公司页直接放、侧栏套 PanelFrame）。
  */
 export function CultivationBoard(props: CultivationBoardProps) {
-  if (props.language !== undefined) {
-    setCultivationLanguage(props.language)
-  }
+  const inheritedLang = useCultivationLanguage()
+  const lang = props.language ?? inheritedLang
+  const copy = cultivationCopyFor(lang)
   const roleLabel = props.roleLabel ?? defaultRoleLabel
-  const board = useCultivationBoard(props)
+  const board = useCultivationBoard({ ...props, language: lang })
   const {
     viewer,
     actions,
@@ -109,27 +112,27 @@ export function CultivationBoard(props: CultivationBoardProps) {
 
   const roleDisplay = viewer === null ? null : (props.viewerLabel ?? viewer)
   const boardHeading = roleDisplay === null
-    ? CULTIVATION_COPY.boardChooseRole
+    ? copy.boardChooseRole
     : readOnlyInspection
-      ? CULTIVATION_COPY.boardRoleLayer(roleDisplay)
-      : CULTIVATION_COPY.boardMyDouble(roleDisplay)
+      ? copy.boardRoleLayer(roleDisplay)
+      : copy.boardMyDouble(roleDisplay)
   const boardSubheading = roleDisplay === null
-    ? CULTIVATION_COPY.boardNotRole
+    ? copy.boardNotRole
     : readOnlyInspection
-      ? CULTIVATION_COPY.boardReadOnlyTarget(roleDisplay, props.workspaceLabel ?? null)
-      : CULTIVATION_COPY.boardTarget(roleDisplay, props.workspaceLabel ?? null)
+      ? copy.boardReadOnlyTarget(roleDisplay, props.workspaceLabel ?? null)
+      : copy.boardTarget(roleDisplay, props.workspaceLabel ?? null)
 
   return (
-    <>
-      <div className="wk-activity-block" aria-label={readOnlyInspection ? CULTIVATION_COPY.boardReadOnlyAria : CULTIVATION_COPY.boardAria}>
+    <CultivationLanguageContext.Provider value={lang}>
+      <div className="wk-activity-block" aria-label={readOnlyInspection ? copy.boardReadOnlyAria : copy.boardAria}>
         <strong>{boardHeading}</strong>
         <div className="wk-meta">{boardSubheading}</div>
       </div>
 
       {!readOnlyInspection && (
-        <div className="wk-activity-block wk-cultivation-main" aria-label={CULTIVATION_COPY.boardMainAria}>
-          <strong>{CULTIVATION_COPY.boardMainTitle}</strong>
-          <div className="wk-meta">{CULTIVATION_COPY.boardMainSub}</div>
+        <div className="wk-activity-block wk-cultivation-main" aria-label={copy.boardMainAria}>
+          <strong>{copy.boardMainTitle}</strong>
+          <div className="wk-meta">{copy.boardMainSub}</div>
         </div>
       )}
 
@@ -147,6 +150,7 @@ export function CultivationBoard(props: CultivationBoardProps) {
           teammate={props.teammate}
           roleLabel={roleLabel}
           intentScope={props.intentScope}
+          intentStore={props.composeIntentStore}
         />
       )}
 
@@ -163,27 +167,27 @@ export function CultivationBoard(props: CultivationBoardProps) {
       )}
 
       <details className="wk-activity-block wk-diag-details">
-        <summary><strong>{CULTIVATION_COPY.boardHow}</strong></summary>
+        <summary><strong>{copy.boardHow}</strong></summary>
         <ul className="wk-activity">
-          <li>{CULTIVATION_COPY.boardHowChange}</li>
-          <li>{CULTIVATION_COPY.boardHowOther}</li>
-          <li>{CULTIVATION_COPY.boardHowAdopt}</li>
-          <li>{CULTIVATION_COPY.boardHowVerify}</li>
-          <li>{CULTIVATION_COPY.boardHowPropose}</li>
-          <li>{CULTIVATION_COPY.boardHowTeammate}</li>
+          <li>{copy.boardHowChange}</li>
+          <li>{copy.boardHowOther}</li>
+          <li>{copy.boardHowAdopt}</li>
+          <li>{copy.boardHowVerify}</li>
+          <li>{copy.boardHowPropose}</li>
+          <li>{copy.boardHowTeammate}</li>
         </ul>
         <details className="wk-cultivation-commands">
-          <summary>{CULTIVATION_COPY.boardCommands}</summary>
+          <summary>{copy.boardCommands}</summary>
           <ul className="wk-activity">
-            <li>{CULTIVATION_COPY.boardCmdCorrect}</li>
-            <li>{CULTIVATION_COPY.boardCmdSuggest}</li>
-            <li>{CULTIVATION_COPY.boardCmdAdopt}</li>
-            <li>{CULTIVATION_COPY.boardCmdVerify}</li>
-            <li>{CULTIVATION_COPY.boardCmdArchive}</li>
-            <li>{CULTIVATION_COPY.boardCmdCheck}</li>
+            <li>{copy.boardCmdCorrect}</li>
+            <li>{copy.boardCmdSuggest}</li>
+            <li>{copy.boardCmdAdopt}</li>
+            <li>{copy.boardCmdVerify}</li>
+            <li>{copy.boardCmdArchive}</li>
+            <li>{copy.boardCmdCheck}</li>
           </ul>
         </details>
       </details>
-    </>
+    </CultivationLanguageContext.Provider>
   )
 }

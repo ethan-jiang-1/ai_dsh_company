@@ -22,30 +22,17 @@ export const FALLBACK_IDENTITY: CompanyIdentity = {
   timeZone: '',
 }
 
-let current: CompanyIdentity = FALLBACK_IDENTITY
-const listeners = new Set<() => void>()
-
-/** 当前身份快照（稳定引用，供 useSyncExternalStore）。 */
-export function companyIdentity(): CompanyIdentity {
-  return current
+export interface CompanyIdentityStore {
+  get(): CompanyIdentity
+  subscribe(listener: () => void): () => void
+  set(next: CompanyIdentity): void
+  reset(): void
+  applyRead(result: CompanyIdentityReadResult): boolean
 }
 
-/** 订阅身份变化；返回退订。 */
-export function subscribeCompanyIdentity(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => { listeners.delete(listener) }
-}
-
-/** 覆盖当前身份（加载成功或测试注入）。 */
-export function setCompanyIdentity(next: CompanyIdentity): void {
-  current = next
-  for (const listener of listeners) listener()
-}
-
-/** 恢复出厂身份（测试清理用）。 */
-export function resetCompanyIdentity(): void {
-  setCompanyIdentity(FALLBACK_IDENTITY)
-}
+export type CompanyIdentityReadResult =
+  | { readonly ok: true; readonly value: { readonly text: string; readonly eof?: boolean } }
+  | { readonly ok: false }
 
 /**
  * 解析 `identity.md` 的 frontmatter（company / productName / productType / timeZone）。
@@ -74,22 +61,37 @@ export function parseCompanyIdentity(text: string | null): CompanyIdentity | nul
   }
 }
 
-/**
- * 消费一次 workspaceFiles.read 结果（拒绝半文件 `eof === false` 与失败结果）。
- * 解析有效时更新全局品牌缓存并返 true，否则回落出厂身份并返 false（BUG-394：跨盘切换不残留旧名）。
- */
-export function applyCompanyIdentityRead(
-  result: { readonly ok: true; readonly value: { readonly text: string; readonly eof?: boolean } } | { readonly ok: false },
-): boolean {
-  if (!result.ok || result.value.eof === false) {
-    resetCompanyIdentity()
-    return false
+/** 创建按插件实例隔离的部署身份仓（`apply(ctx)` 闭包内创建，禁止模块级单例）。 */
+export function createCompanyIdentityStore(): CompanyIdentityStore {
+  let current: CompanyIdentity = FALLBACK_IDENTITY
+  const listeners = new Set<() => void>()
+  const set = (next: CompanyIdentity): void => {
+    current = next
+    for (const listener of listeners) listener()
   }
-  const parsed = parseCompanyIdentity(result.value.text)
-  if (parsed === null) {
-    resetCompanyIdentity()
-    return false
+  const reset = (): void => {
+    set(FALLBACK_IDENTITY)
   }
-  setCompanyIdentity(parsed)
-  return true
+  return {
+    get: () => current,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    set,
+    reset,
+    applyRead(result) {
+      if (!result.ok || result.value.eof === false) {
+        reset()
+        return false
+      }
+      const parsed = parseCompanyIdentity(result.value.text)
+      if (parsed === null) {
+        reset()
+        return false
+      }
+      set(parsed)
+      return true
+    },
+  }
 }

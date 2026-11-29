@@ -53,5 +53,3 @@ export function createComposeIntentStore(): ComposeIntentStore {
     },
   }
 }
-
-export const composeIntentStore: ComposeIntentStore = createComposeIntentStore()

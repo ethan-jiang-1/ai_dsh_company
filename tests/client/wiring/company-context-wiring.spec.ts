@@ -220,4 +220,24 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
     returnToMain()
     expect(selectPanel).toHaveBeenCalledTimes(1)
   })
+
+  it('makeContextWiring 按 language 回调切换中英文错误文案', async () => {
+    let lang: 'zh' | 'en' = 'en'
+    const scoped = makeScoped()
+    const wiring = makeContextWiring(
+      scoped as never,
+      leadOf as never,
+      rawFollow as never,
+      readCatalog as never,
+      undefined,
+      () => lang,
+    )
+    const enResult = await wiring.openContext('session-1' as never, sessionContext({ ref: 'gone' }) as never)
+    expect(enResult.ok).toBe(false)
+    if (!enResult.ok) expect(enResult.problem).not.toMatch(/[\u4e00-\u9fff]/)
+
+    lang = 'zh'
+    const zhResult = await wiring.openContext('session-1' as never, sessionContext({ ref: 'gone' }) as never)
+    expect(zhResult).toEqual({ ok: false, problem: '这个会话现在打不开了（可能已删除）。' })
+  })
 })

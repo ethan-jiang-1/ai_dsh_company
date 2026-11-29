@@ -7,10 +7,9 @@
  * 红证（先红后绿）：本 spec 在模块存在前 import 即红（见毕业 Note 的验证节）。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { cultivationTimeLabel, setCultivationLanguage } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cultivationCopyFor, cultivationTimeLabel } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { describe, expect, it } from 'vitest'
 import {
-  CULTIVATION_COPY,
   adoptLine,
   correctLine,
   makeCultivationActions,
@@ -21,6 +20,8 @@ import {
   type CommandsRemoteFace,
 } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { WORK_TEXT_LIMIT } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
+
+const CULTIVATION_COPY = cultivationCopyFor('zh')
 
 const SESSION = 'session-1' as SessionId
 
@@ -225,8 +226,6 @@ describe('可选背景的命令线（D1=A：只带 ref token）', () => {
 
 // 时间渲染的唯一出口（BUG-302）：五档片段 → 当前语言。
 describe('cultivationTimeLabel：五档都走当前语言', () => {
-  afterEach(() => { setCultivationLanguage('zh') })
-
   it('zh / en 各五档（en 不出现中文）', () => {
     const parts = [
       { kind: 'just-now' as const },
@@ -235,10 +234,9 @@ describe('cultivationTimeLabel：五档都走当前语言', () => {
       { kind: 'yesterday' as const, hhmm: '09:30' },
       { kind: 'date' as const, text: '10-29 11:20' },
     ]
-    const zhTexts = parts.map(part => cultivationTimeLabel(part))
+    const zhTexts = parts.map(part => cultivationTimeLabel(part, 'zh'))
     expect(zhTexts).toEqual(['刚刚', '5 分钟前', '3 小时前', '昨天 09:30', '10-29 11:20'])
-    setCultivationLanguage('en')
-    const enTexts = parts.map(part => cultivationTimeLabel(part))
+    const enTexts = parts.map(part => cultivationTimeLabel(part, 'en'))
     expect(enTexts).toEqual(['just now', '5 minutes ago', '3 hours ago', 'yesterday 09:30', '10-29 11:20'])
     expect(enTexts.join('')).not.toMatch(/[\u4e00-\u9fff]/)
   })

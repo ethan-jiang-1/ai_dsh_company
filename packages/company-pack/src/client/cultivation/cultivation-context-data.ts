@@ -22,7 +22,7 @@ import {
 } from '../../lib/cultivation/cultivation-context.ts'
 import { parseCatalog } from '../data/deliverables-index.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
-import { CULTIVATION_COPY, formatCultivationReadReason, getCultivationLanguage } from './cultivation-actions.ts'
+import { cultivationCopyFor, formatCultivationReadReason, type CultivationLanguage } from './cultivation-actions.ts'
 
 /** 客户端 sessions store 的行（`SessionListState.byId` 的读子集）。 */
 export interface ContextSessionRowLike {
@@ -179,13 +179,15 @@ export function projectContextSessions(
   rows: readonly ContextSessionRowLike[],
   currentSessionId: string,
   targetRole?: string,
+  language: CultivationLanguage = 'zh',
 ): Bounded<ContextSessionRow> & { readonly problem?: string } {
+  const copy = cultivationCopyFor(language)
   const byId = new Map(rows.map(row => [row.sessionId, row]))
   const current = byId.get(currentSessionId)
   const currentCwd = current === undefined ? undefined : rowCwdOf(current, byId)
   if (currentCwd === undefined) {
     // 未知 ≠ 匹配（BUG-323 同口径）：这一轮不产候选，由面板说「还不知道这个会话属于哪个工作区」。
-    return { items: [], total: 0, capped: 0, truncated: false, problem: CULTIVATION_COPY.contextCwdUnknown }
+    return { items: [], total: 0, capped: 0, truncated: false, problem: copy.contextCwdUnknown }
   }
   const scope = rows.filter(row => row.blank !== true && rowCwdOf(row, byId) === currentCwd)
   const projected: ContextSessionRow[] = []
@@ -227,10 +229,14 @@ export function projectContextSessions(
 }
 
 /** 成品候选（复用成品页签的 parser；按 kickoff 倒序，最多 {@link CONTEXT_CANDIDATE_CAP} 行并上报 `capped`）。 */
-export function projectContextDeliverables(catalogText: string | null): ContextSourceResult<ContextDeliverableRow> {
-  if (catalogText === null) return { ok: false, problem: CULTIVATION_COPY.contextCatalogMissing }
+export function projectContextDeliverables(
+  catalogText: string | null,
+  language: CultivationLanguage = 'zh',
+): ContextSourceResult<ContextDeliverableRow> {
+  const copy = cultivationCopyFor(language)
+  if (catalogText === null) return { ok: false, problem: copy.contextCatalogMissing }
   const catalog = parseCatalog(catalogText)
-  if (catalog === null) return { ok: false, problem: CULTIVATION_COPY.contextCatalogBadShape }
+  if (catalog === null) return { ok: false, problem: copy.contextCatalogBadShape }
   const rows = catalog.entries
     .map(entry => ({
       slug: entry.slug,
@@ -250,13 +256,16 @@ export function projectContextDeliverables(catalogText: string | null): ContextS
  * @param ref - 背景引用（根/子会话地址）。
  * @param signal - 调用方取消。
  * @param timeoutMs - 首帧截止（默认 8s；RFC 的 5–10s 档）。
+ * @param language - 目标语言（默认 `zh`）。
  */
 export async function readSessionPreview(
   follow: FollowLike,
   ref: Pick<CultivationContextRef, 'ref' | 'parentSessionId' | 'mode' | 'turn'>,
   signal: AbortSignal,
   timeoutMs = 8_000,
+  language: CultivationLanguage = 'zh',
 ): Promise<SessionPreviewResult> {
+  const copy = cultivationCopyFor(language)
   const timeout = AbortSignal.timeout(timeoutMs)
   const combined = AbortSignal.any([signal, timeout])
   const address = ref.parentSessionId === undefined
@@ -273,17 +282,17 @@ export async function readSessionPreview(
       const events = (frame.records ?? [])
         .map(record => record.event)
         .filter((event): event is SessionEventLike => event !== undefined)
-      const turn = pickSessionTurn(events, ref.turn, getCultivationLanguage())
+      const turn = pickSessionTurn(events, ref.turn, language)
       return turn === null
-        ? { ok: false, problem: CULTIVATION_COPY.contextNoText }
+        ? { ok: false, problem: copy.contextNoText }
         : { ok: true, turn }
     }
-    return { ok: false, problem: CULTIVATION_COPY.contextNoTextShort }
+    return { ok: false, problem: copy.contextNoTextShort }
   } catch (error) {
     if (!signal.aborted && timeout.aborted) {
-      return { ok: false, problem: CULTIVATION_COPY.contextTimeout, timeout: true }
+      return { ok: false, problem: copy.contextTimeout, timeout: true }
     }
-    return { ok: false, problem: CULTIVATION_COPY.contextReadFailed(error instanceof Error ? error.message : String(error)) }
+    return { ok: false, problem: copy.contextReadFailed(error instanceof Error ? error.message : String(error)) }
   }
 }
 
@@ -299,30 +308,38 @@ export function makeCultivationContextSources(options: {
   readonly follow: FollowLike
   readonly readCatalog: (sessionId: string, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly timeoutMs?: number
+  readonly language?: (() => CultivationLanguage) | undefined
 }): CultivationContextSources {
+  const currentLang = (): CultivationLanguage => options.language?.() ?? 'zh'
   return {
     listSessions: (currentSessionId, targetRole) => {
-      const projected = projectContextSessions(options.getSessions(), currentSessionId, targetRole)
+      const projected = projectContextSessions(options.getSessions(), currentSessionId, targetRole, currentLang())
       if (projected.problem !== undefined) return { ok: false, problem: projected.problem }
       return { ok: true, value: projected.items, ...(projected.capped > 0 ? { capped: projected.capped } : {}) }
     },
     listDeliverables: async (sessionId, signal) => {
+      const lang = currentLang()
+      const copy = cultivationCopyFor(lang)
       try {
         const read = await options.readCatalog(sessionId, signal)
         // 截断的索引 = 读到了前半段：按「不可判定」报，不拿半个 JSON 当清单。
-        if (!read.ok) return { ok: false, problem: CULTIVATION_COPY.contextCatalogReadFailed(formatCultivationReadReason(read.reason)) }
-        if (!read.eof) return { ok: false, problem: CULTIVATION_COPY.contextCatalogTruncated }
-        return projectContextDeliverables(read.text)
+        if (!read.ok) return { ok: false, problem: copy.contextCatalogReadFailed(formatCultivationReadReason(read.reason, lang)) }
+        if (!read.eof) return { ok: false, problem: copy.contextCatalogTruncated }
+        return projectContextDeliverables(read.text, lang)
       } catch (error) {
-        return { ok: false, problem: CULTIVATION_COPY.contextCatalogReadFailed(error instanceof Error ? error.message : String(error)) }
+        return { ok: false, problem: copy.contextCatalogReadFailed(error instanceof Error ? error.message : String(error)) }
       }
     },
-    readPreview: async (row, signal) => readSessionPreview(options.follow, row.ref, signal, options.timeoutMs),
+    readPreview: async (row, signal) => readSessionPreview(options.follow, row.ref, signal, options.timeoutMs, currentLang()),
   }
 }
 
 /** 会话行的展示名（根 = 角色名；成员 = “成员 <name>（CEO 团队）”）。 */
-export function contextSessionLabel(row: ContextSessionRow, roleLabel: (role: string) => string = defaultRoleLabel): string {
+export function contextSessionLabel(
+  row: ContextSessionRow,
+  roleLabel: (role: string) => string = defaultRoleLabel,
+  language: CultivationLanguage = 'zh',
+): string {
   if (row.role === undefined) return row.title
-  return row.member ? CULTIVATION_COPY.memberBadge(row.role) : roleLabel(row.role)
+  return row.member ? cultivationCopyFor(language).memberBadge(row.role) : roleLabel(row.role)
 }

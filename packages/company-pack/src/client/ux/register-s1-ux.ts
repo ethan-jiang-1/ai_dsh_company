@@ -22,8 +22,8 @@ import { COMPANY_NS } from '../locales.ts'
 import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { openOnSessionSurface, trackReturnToMain } from '../wiring/sidebar-right-guard.ts'
-import { composeIntentStore } from '../cultivation/compose-intent-store.ts'
-import { deliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
+import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
+import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
 import {
   ComposerStatusPill,
   HeaderAttentionUtility,
@@ -63,6 +63,8 @@ export interface WaveS1Deps {
   readonly attentionObservable?: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> | undefined
   readonly hubStore?: HubSubViewStore
   readonly openHq?: (section?: HqSection) => void
+  readonly composeIntentStore?: ComposeIntentStore | undefined
+  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
 }
 
 /** 将 AttentionRegistry 包装为纯 ObservableSnapshot 供各槽 `hooks` 隔层消费。 */
@@ -164,7 +166,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     }
 
     const openCultivation = (context?: { readonly messageId?: string; readonly filePath?: string }): void => {
-      composeIntentStore.publish({
+      deps.composeIntentStore?.publish({
         ...context,
         target: 'hq',
       })
@@ -177,7 +179,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     }
 
     const openDeliverables = (filePath?: string): void => {
-      if (filePath !== undefined) deliverablesFocusStore.publish(filePath)
+      if (filePath !== undefined) deps.deliverablesFocusStore?.publish(filePath)
       safeOpenTab('company-deliverables', () => {
         toastSource.notify(t('toast.reviewOpened'), 'success')
       })

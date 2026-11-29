@@ -68,5 +68,3 @@ export function createDeliverablesFocusStore(): DeliverablesFocusStore {
     },
   }
 }
-
-export const deliverablesFocusStore: DeliverablesFocusStore = createDeliverablesFocusStore()

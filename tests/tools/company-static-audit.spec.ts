@@ -407,6 +407,44 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     expect(properScoped.violations).toEqual([])
   })
 
+  // 负例留证 2026-11-30：src/client 顶层 `let` 与 `create*Store()` 单例跨 HMR/重载泄漏；加 R5:no-client-module-singleton 阻断。
+  it('R5:no-client-module-singleton 拦截 src/client 顶层 let/var 与 create*Store/Registry/State 单例（含解构/类型断言/export default），放行函数内实例化与 declare', () => {
+    const badSingletons = runVirtual('packages/company-pack/src/client/bad-singleton.ts', `
+      function createDemoStore() { return { value: 0 } }
+      const ns = { createDemoState: () => ({ ok: true }) }
+      let leakedLang = 'zh'
+      var leakedFlag = false
+      export const demoStore = createDemoStore()
+      export const { value: destructured } = (createDemoStore() as { value: number })
+      export const memberState = ns.createDemoState() satisfies { ok: boolean }
+      export default createDemoStore()
+      export function touch() { leakedLang = 'en'; leakedFlag = true; return { leakedLang, leakedFlag } }
+    `)
+    expect(badSingletons.violations.map(v => v.rule)).toEqual([
+      'R5:no-client-module-singleton',
+      'R5:no-client-module-singleton',
+      'R5:no-client-module-singleton',
+      'R5:no-client-module-singleton',
+      'R5:no-client-module-singleton',
+      'R5:no-client-module-singleton',
+    ])
+
+    const scopedGood = runVirtual('packages/company-pack/src/client/good-factory.ts', `
+      declare let ambientGlobal: string | undefined
+      export const CONSTANT = 'zh'
+      export function createDemoStore() {
+        let current = 0
+        return { get: () => current, set: (n: number) => { current = n } }
+      }
+      export function apply() {
+        void ambientGlobal
+        const store = createDemoStore()
+        return store
+      }
+    `)
+    expect(scopedGood.violations).toEqual([])
+  })
+
   it('覆盖 styles.ts CSS 注释、useMemo 块返回、转发形态与 remoteRead.value 解构路径', () => {
     const stylesOk = runVirtual('packages/company-pack/src/client/ui/styles.ts', `
       export const CSS = \`/* 中文注释在 CSS 模板里不报 */ .box { color: red; }\`

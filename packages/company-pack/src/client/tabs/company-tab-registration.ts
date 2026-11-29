@@ -9,6 +9,7 @@ import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import { companyMotionAddress } from '../ux/company-resources.tsx'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from './company-hub-tabs.tsx'
+import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
 import { createHubSubViewStore, type HubId, type HubSubViewState, type HubSubViewStore } from './hub-subview-store.ts'
 import { TAB_IDENTITY, type FaceKey } from '../ui/tab-icons.tsx'
 import { tabCopyFor } from './tab-copy.ts'
@@ -33,6 +34,7 @@ export interface CompanyTabRegistrationData {
   readonly pageHistory: SessionPageFace
   readonly hubStore?: HubSubViewStore
   readonly openSplit?: (preset: 'ops' | 'review' | 'quiet') => void
+  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
 }
 
 interface TabRegistration {
@@ -93,6 +95,7 @@ const TAB_REGISTRATIONS = [
         openMotion: (sessionId: SessionId, slug: string) => {
           scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
         },
+        ...(data.deliverablesFocusStore === undefined ? {} : { deliverablesFocusStore: data.deliverablesFocusStore }),
       }),
     }, ArchiveHubTab),
   },

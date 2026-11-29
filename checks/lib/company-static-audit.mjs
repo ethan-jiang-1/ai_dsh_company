@@ -14,12 +14,13 @@
  *   type escapes (`undefined/null as never`, general `as never`, and `JSON.parse(...) as T`).
  * - R4 (`hygiene-smells`, read-only): Counts silent catches without `// intentional-fallback:`, JSX
  *   `defaultValue=`, and `x === undefined || ...` fail-open guards.
- * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape` & `no-fake-cordis-ctx`, blocking): Forbids raw
- *   `<agent>.ctx.inject(...)` in `src/host/**` outside `for-each-agent.ts` (must use `injectEachAgent`),
+ * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape`, `no-client-module-singleton` & `no-fake-cordis-ctx`, blocking):
+ *   Forbids raw `<agent>.ctx.inject(...)` in `src/host/**` outside `for-each-agent.ts` (must use `injectEachAgent`),
  *   forbids escaping the child fiber inside `<ctx>.inject([...], (scoped) => ...)` by calling `<ctx>.effect(...)`,
  *   `<ctx>.on('dispose', ...)`, or passing outer `<ctx>` to `register*(<ctx>, ...)` / `install*(<ctx>, ...)` /
- *   `trackReturnToMain(<ctx>)` instead of `scoped`, and forbids hand-rolled `{ inject: fn }` fake Cordis
- *   contexts in `tests/host/index/**`.
+ *   `trackReturnToMain(<ctx>)` instead of `scoped`, forbids module-level mutable state (`let`/`var`) or
+ *   `create*Store/Registry/State()` singletons in `src/client/**` (must be created inside `apply(ctx)` or React context),
+ *   and forbids hand-rolled `{ inject: fn }` fake Cordis contexts in `tests/host/index/**`.
  */
 // 负例留证 2026-11-28：重构前 `packages/company-pack/src/host/delegation/subagent-retry.ts:119` 留裸 `agent.ctx.inject` →
 //   `FAIL [R5:dual-owner-agent-inject] packages/company-pack/src/host/delegation/subagent-retry.ts:119:19`；改用 `injectEachAgent` 后 → violations=0。
@@ -821,12 +822,94 @@ function checkScopedInjectEscapes(sf, relFile, node, violations) {
   scanBody(cb.body)
 }
 
+const CLIENT_SINGLETON_FACTORY_RE = /^create[A-Z]\w*(?:Store|Registry|State)$/
+
+function unwrapSingletonExpr(expr) {
+  let cur = expr
+  while (
+    ts.isParenthesizedExpression(cur)
+    || ts.isAsExpression(cur)
+    || ts.isSatisfiesExpression(cur)
+    || ts.isNonNullExpression(cur)
+  ) {
+    cur = cur.expression
+  }
+  return cur
+}
+
+function singletonFactoryName(expr) {
+  const inner = unwrapSingletonExpr(expr)
+  if (!ts.isCallExpression(inner)) return null
+  const callee = inner.expression
+  if (ts.isIdentifier(callee) && CLIENT_SINGLETON_FACTORY_RE.test(callee.text)) return callee.text
+  if (ts.isPropertyAccessExpression(callee) && CLIENT_SINGLETON_FACTORY_RE.test(callee.name.text)) return callee.name.text
+  return null
+}
+
+function hasDeclareModifier(node) {
+  return ts.canHaveModifiers(node)
+    && (ts.getModifiers(node)?.some(m => m.kind === ts.SyntaxKind.DeclareKeyword) ?? false)
+}
+
+function checkClientModuleSingletons(sf, relFile, violations) {
+  for (const stmt of sf.statements) {
+    if (ts.isExportAssignment(stmt)) {
+      const factory = singletonFactoryName(stmt.expression)
+      if (factory !== null) {
+        const { line, col } = lineOf(sf, stmt)
+        violations.push({
+          rule: 'R5:no-client-module-singleton',
+          file: relFile,
+          line,
+          col,
+          message: `Top-level singleton \`${factory}()\` in src/client leaks state across HMR/reload — instantiate inside \`apply(ctx)\` and inject via props/context`,
+        })
+      }
+      continue
+    }
+    if (!ts.isVariableStatement(stmt)) continue
+    if (hasDeclareModifier(stmt)) continue
+    const list = stmt.declarationList
+    const isConst = (list.flags & ts.NodeFlags.Const) !== 0
+    if (!isConst) {
+      const { line, col } = lineOf(sf, stmt)
+      violations.push({
+        rule: 'R5:no-client-module-singleton',
+        file: relFile,
+        line,
+        col,
+        message: 'Top-level mutable variable (`let`/`var`) in src/client leaks state across HMR/reload/sessions — scope state inside `apply(ctx)` or React context',
+      })
+      continue
+    }
+    for (const decl of list.declarations) {
+      if (decl.initializer === undefined) continue
+      const factory = singletonFactoryName(decl.initializer)
+      if (factory !== null) {
+        const { line, col } = lineOf(sf, decl)
+        violations.push({
+          rule: 'R5:no-client-module-singleton',
+          file: relFile,
+          line,
+          col,
+          message: `Top-level singleton \`${factory}()\` in src/client leaks state across HMR/reload — instantiate inside \`apply(ctx)\` and inject via props/context`,
+        })
+      }
+    }
+  }
+}
+
 function checkCordisLifecycleRules(sf, relFile, violations) {
   const isHostNonOwner = (relFile.startsWith('packages/company-pack/src/host/') || relFile === 'packages/company-pack/src/index.ts')
     && relFile !== AGENT_INJECT_OWNER
+  const isClientSrc = relFile.startsWith('packages/company-pack/src/client/')
   const isPackSrc = relFile.startsWith('packages/company-pack/src/')
   const isHostIndexSpec = relFile.startsWith('tests/host/index/')
   if (!isHostNonOwner && !isPackSrc && !isHostIndexSpec) return
+
+  if (isClientSrc) {
+    checkClientModuleSingletons(sf, relFile, violations)
+  }
 
   function visit(node) {
     if (isPackSrc) {

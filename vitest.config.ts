@@ -64,7 +64,7 @@ export default defineConfig({
         'packages/company-pack/src/client/wiring/title-state.ts': { statements: 95, branches: 90 },
         'packages/company-pack/src/host/workspace/workspace-resolution.ts': { statements: 85, branches: 75 },
         'packages/company-pack/src/host/run-bundle/runtime-guard.ts': { statements: 70, branches: 60 },
-        'packages/company-pack/src/client/index.ts': { statements: 65, branches: 10 },
+        'packages/company-pack/src/client/index.ts': { statements: 80, branches: 55 },
         'packages/company-pack/src/client/data/use-company-data.ts': { statements: 95, branches: 85 },
         'packages/company-pack/src/host/commands/deliverables-command.ts': { statements: 90, branches: 70 },
         'packages/company-pack/src/host/ledger/catalog-state.ts': { statements: 80, branches: 70 },

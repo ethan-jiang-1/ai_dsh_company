@@ -4,7 +4,6 @@
  * 组件只负责“把状态排成四块可见面”；状态机、双击护栏、动作回执、列表折叠、时间标签都在这里。
  * 测试仍从组件外向里断言；本 hook 不 import React 组件（只借 `Button` 渲染折叠控件）。
  */
-import { cultivationTimeLabel } from './cultivation-actions.ts'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -15,11 +14,13 @@ import {
   type CultivationRecord,
 } from '../../lib/cultivation/cultivation.ts'
 import {
-  CULTIVATION_COPY,
+  cultivationCopyFor,
+  cultivationTimeLabel,
   rejectLine,
   renderThrown,
   type ActionOutcome,
   type CultivationActions,
+  type CultivationLanguage,
   type DraftProblem,
 } from './cultivation-actions.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
@@ -43,12 +44,15 @@ export interface CultivationBoardStateProps {
   readonly actions?: CultivationActions | undefined
   readonly openContext?: ((context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false, readonly problem: string }>) | undefined
   readonly onRefresh?: (() => void) | undefined
+  readonly language: CultivationLanguage
 }
 
 export type CultivationBoardState = ReturnType<typeof useCultivationBoard>
 
 /** 培养面板的全部可变状态与动作。 */
 export function useCultivationBoard(props: CultivationBoardStateProps) {
+  const lang = props.language
+  const copy = cultivationCopyFor(lang)
   // 会话 preset 不在五角色名册（Standard / PTC / 自建 mode）⇒ 与“未选角色”同处理：
   // 否则面板会把它当成一个角色（实测显示“我的分身：ptc”、还开创作入口——提了也会被 host 拒）。
   const viewer = props.viewerRole !== null && (CULTIVATION_ROLES as readonly string[]).includes(props.viewerRole)
@@ -119,14 +123,14 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
       : (
         <div className="wk-cultivation-actions">
           <Button size="sm" onClick={() => { setExpandedLists(previous => ({ ...previous, [key]: previous[key] !== true })) }}>
-            {expandedLists[key] === true ? CULTIVATION_COPY.listShowLess : CULTIVATION_COPY.listShowAll(total)}
+            {expandedLists[key] === true ? copy.listShowLess : copy.listShowAll(total)}
           </Button>
         </div>
       )
   /** 记录的时间标签（id 形状不符给 null——不猜）；渲染走当前语言（BUG-302）。 */
   const stampOf = (id: string): string | null => {
     const at = recordStampOf(id)
-    return at === null ? null : cultivationTimeLabel(timeParts(at, now))
+    return at === null ? null : cultivationTimeLabel(timeParts(at, now), lang)
   }
 
   const run = async (key: string, line: string, after?: () => void): Promise<void> => {
@@ -142,7 +146,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
       result = await actions.run(line)
     } catch (error) {
       // 契约上 `run` 永不抛；真抛了也必须把 pending 收回来，否则按钮永久停在「处理中…」。
-      result = { ok: false, text: CULTIVATION_COPY.unexpected(renderThrown(error)) }
+      result = { ok: false, text: copy.unexpected(renderThrown(error, lang)) }
     } finally {
       inFlight.current.delete(key)
       setPendingIds(previous => {
@@ -161,7 +165,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
   }
 
   const confirmReject = async (id: string): Promise<void> => {
-    const draft = rejectLine(id, reason)
+    const draft = rejectLine(id, reason, lang)
     if (!draft.ok) {
       setReasonProblem(draft.problem)
       return

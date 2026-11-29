@@ -16,7 +16,6 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import type { CompanyT } from '../locales.ts'
-import { setCultivationLanguage } from './cultivation-actions.ts'
 import { roleText } from '../roles.ts'
 import { CultivationBoard } from './CultivationBoard.tsx'
 import type { CultivationActionsFactory } from './cultivation-actions.ts'
@@ -108,7 +107,6 @@ export function createCultivationView(injected: CultivationViewInjected) {
   return function CultivationView(props: CultivationViewProps) {
     const { sessionId, t } = props
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
-    setCultivationLanguage(lang)
     const viewerRole = props.useSessions(state => (
       readPresetFromSnapshot(state as unknown as RoleBadgeSourceFace, sessionId)
     ))

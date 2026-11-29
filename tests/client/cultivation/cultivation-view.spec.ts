@@ -92,6 +92,13 @@ describe('CultivationView（Wave S3 去 Hack 化）', () => {
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     })
     expect(split.style.getPropertyValue('--wk-cult-chat-width')).toBe('406px')
+    await act(async () => {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    expect(split.style.getPropertyValue('--wk-cult-chat-width')).toBe('390px')
+    await act(async () => {
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    })
     expect(localStorage.getItem('dsh-company-cultivation-chat-width')).toBe('406')
     await act(async () => {
       handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))

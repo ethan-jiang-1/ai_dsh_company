@@ -16,6 +16,8 @@ import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../data/read-limits.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { createStartupHandlers } from '../startup/startup-handlers.ts'
 import type { StartupStore } from '../startup/startup-store.ts'
+import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
+import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace } from '../presence/attention-history.ts'
@@ -37,6 +39,8 @@ import {
 export interface WaveS3Deps {
   readonly attention: AttentionRegistry
   readonly startupStore: StartupStore
+  readonly composeIntentStore?: ComposeIntentStore | undefined
+  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
 }
 
 export interface WaveS3Handle {
@@ -76,11 +80,12 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         openPanelImpl = undefined
       }
       scoped.effect(() => cleanup)
-      const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped)
+      const currentLanguage = (): 'zh' | 'en' => (t('meta.language') === 'en' ? 'en' : 'zh')
+      const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped, { language: currentLanguage })
       const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
       const returnToChat = (): void => { scoped.layout.selectPanel(null) }
-      const contextWiring = makeContextWiring(scoped as unknown as ContextWiringScoped, leadOf, rawFollow, readCatalog, returnToChat)
+      const contextWiring = makeContextWiring(scoped as unknown as ContextWiringScoped, leadOf, rawFollow, readCatalog, returnToChat, currentLanguage)
       const { loadStartup, saveStartup, resetStartup } = createStartupHandlers({
         remote: scoped.remote,
         leadOf,
@@ -170,6 +175,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             loadStartup,
             saveStartup,
             resetStartup,
+            ...(deps.composeIntentStore === undefined ? {} : { composeIntentStore: deps.composeIntentStore }),
+            ...(deps.deliverablesFocusStore === undefined ? {} : { deliverablesFocusStore: deps.deliverablesFocusStore }),
           }),
         }, CompanyHqPage),
       )

@@ -5,18 +5,26 @@
 import { joinList } from '../ui/list-separator.ts'
 import { Button, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { isInSessionSource, roleLabel as defaultRoleLabel, type CultivationRecord } from '../../lib/cultivation/cultivation.ts'
-import { CULTIVATION_COPY, cultivationListSeparator, formatCultivationReadReason, adoptLine, resolveDraftProblem } from './cultivation-actions.ts'
+import {
+  adoptLine,
+  cultivationCopyFor,
+  cultivationListSeparator,
+  formatCultivationReadReason,
+  resolveDraftProblem,
+  useCultivationLanguage,
+  type CultivationCopyTable,
+} from './cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
 
-function recordKindLabel(record: CultivationRecord, roleLabel: (role: string) => string, readOnlyRole: boolean): string {
-  if (record.kind === 'suggestion') return CULTIVATION_COPY.inboxSuggestion(roleLabel(record.proposerRole))
-  if (record.proposerKind === 'agent') return CULTIVATION_COPY.inboxCorrectionAgent(roleLabel(record.proposerRole))
-  return readOnlyRole ? CULTIVATION_COPY.inboxCorrectionHumanReadOnly : CULTIVATION_COPY.inboxCorrectionHuman
+function recordKindLabel(record: CultivationRecord, roleLabel: (role: string) => string, readOnlyRole: boolean, copy: CultivationCopyTable): string {
+  if (record.kind === 'suggestion') return copy.inboxSuggestion(roleLabel(record.proposerRole))
+  if (record.proposerKind === 'agent') return copy.inboxCorrectionAgent(roleLabel(record.proposerRole))
+  return readOnlyRole ? copy.inboxCorrectionHumanReadOnly : copy.inboxCorrectionHuman
 }
 
-function recordProvenance(record: CultivationRecord, roleLabel: (role: string) => string): string {
-  const proposer = record.proposerKind === 'agent' ? CULTIVATION_COPY.inboxProposerAgent(roleLabel(record.proposerRole)) : CULTIVATION_COPY.inboxProposerHuman(roleLabel(record.proposerRole))
-  return CULTIVATION_COPY.inboxProvenance(proposer, roleLabel(record.targetRole))
+function recordProvenance(record: CultivationRecord, roleLabel: (role: string) => string, copy: CultivationCopyTable): string {
+  const proposer = record.proposerKind === 'agent' ? copy.inboxProposerAgent(roleLabel(record.proposerRole)) : copy.inboxProposerHuman(roleLabel(record.proposerRole))
+  return copy.inboxProvenance(proposer, roleLabel(record.targetRole))
 }
 
 export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnlyRole = false }: {
@@ -24,6 +32,8 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
   readonly roleLabel?: (role: string) => string
   readonly readOnlyRole?: boolean | undefined
 }) {
+  const lang = useCultivationLanguage()
+  const CULTIVATION_COPY = cultivationCopyFor(lang)
   const {
     inbox,
     actions,
@@ -81,7 +91,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
         <strong>{inboxHeading}</strong>
         {(brokenRecords ?? []).length > 0 && (
           <div className="wk-meta">
-            {CULTIVATION_COPY.inboxBroken(brokenRecords!.length, joinList(brokenRecords ?? [], cultivationListSeparator()))}
+            {CULTIVATION_COPY.inboxBroken(brokenRecords!.length, joinList(brokenRecords ?? [], cultivationListSeparator(lang)))}
           </div>
         )}
         {(unexpandedRecords ?? 0) > 0 && (
@@ -92,7 +102,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
         {records === null
           ? <div className="wk-meta">{recordsProblem === null
             ? CULTIVATION_COPY.inboxLoading
-            : CULTIVATION_COPY.inboxUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason))}</div>
+            : CULTIVATION_COPY.inboxUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}</div>
           : inbox.needsDecision.length === 0
             ? <div className="wk-meta">{emptyInboxText}</div>
             : (
@@ -103,7 +113,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                   return (
                     <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.inboxRowAria(record.id)}>
                       <span className="wk-row-name">
-                        {recordKindLabel(record, roleLabel, readOnlyRole)}
+                        {recordKindLabel(record, roleLabel, readOnlyRole, CULTIVATION_COPY)}
                         <Tag tone="info" className="wk-tag-wrap">{record.expectation}</Tag>
                         {highlightId === record.id && <Tag tone="success">{CULTIVATION_COPY.justSaved}</Tag>}
                       </span>
@@ -113,7 +123,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                         <span className="wk-meta">{CULTIVATION_COPY.bodyEmptyWithContext}</span>
                       )}
                       {record.work !== undefined && record.work !== '' && <span className="wk-row-task">{CULTIVATION_COPY.inboxWork(record.work)}</span>}
-                      <span className="wk-meta">{recordProvenance(record, roleLabel)}</span>
+                      <span className="wk-meta">{recordProvenance(record, roleLabel, CULTIVATION_COPY)}</span>
                       {(() => {
                         const stamp = stampOf(record.id)
                         const hasContext = (record.contexts?.length ?? 0) > 0
@@ -273,7 +283,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           </Button>
                           <Button onClick={() => { setRejectingId(null); setReasonProblem(null) }}>{CULTIVATION_COPY.cancel}</Button>
                           {reasonProblem !== null && (
-                            <div className="wk-meta wk-cultivation-problem">{resolveDraftProblem(reasonProblem)}</div>
+                            <div className="wk-meta wk-cultivation-problem">{resolveDraftProblem(reasonProblem, lang)}</div>
                           )}
                         </div>
                       )}

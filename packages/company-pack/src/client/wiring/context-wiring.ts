@@ -13,7 +13,7 @@ import {
   type CultivationContextSources,
   type FollowLike,
 } from '../cultivation/cultivation-context-data.ts'
-import { CULTIVATION_COPY } from '../cultivation/cultivation-actions.ts'
+import { cultivationCopyFor, type CultivationLanguage } from '../cultivation/cultivation-actions.ts'
 import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import { openOnSessionSurface, type MountedSurfaceSnapshot } from './sidebar-right-guard.ts'
@@ -47,6 +47,7 @@ export function makeContextWiring(
   rawFollow: FollowLike,
   readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>,
   returnToMain?: () => void,
+  language?: () => CultivationLanguage,
 ): {
   readonly contextSources: (sessionId: SessionId) => CultivationContextSources
   readonly openContext: (sessionId: SessionId, context: CultivationContext) => Promise<
@@ -55,20 +56,23 @@ export function makeContextWiring(
 } {
   const rows = (): ReturnType<typeof contextRowsFromStore> =>
     contextRowsFromStore(scoped.sessions.list.getSnapshot().byId as never)
+  const copyOf = () => cultivationCopyFor(language?.() ?? 'zh')
   return {
     contextSources: () => makeCultivationContextSources({
       getSessions: rows,
       follow: rawFollow,
       readCatalog: (sessionId, signal) => readCatalog(sessionId as SessionId, signal),
+      language,
     }),
     openContext: async (sessionId, context) => {
+      const copy = copyOf()
       try {
         if (context.kind === 'session') {
           const state = scoped.sessions.list.getSnapshot()
           const exists = state.byId[context.ref as SessionId] !== undefined
             || (context.parentSessionId !== undefined
               && scoped.sessions.subagentAddress(context.ref as SessionId) !== undefined)
-          if (!exists) return { ok: false, problem: CULTIVATION_COPY.contextOpenSessionMissing }
+          if (!exists) return { ok: false, problem: copy.contextOpenSessionMissing }
           const target = context.parentSessionId === undefined
             ? context.ref
             : { parentSessionId: context.parentSessionId, childSessionId: context.ref, mode: context.mode ?? 'unknown' }
@@ -77,7 +81,7 @@ export function makeContextWiring(
         }
         const lead = leadOf(sessionId)
         const stat = await scoped.remote.workspaceFiles.stat(lead, context.ref, new AbortController().signal)
-        if (!stat.ok) return { ok: false, problem: CULTIVATION_COPY.contextOpenFileMissing }
+        if (!stat.ok) return { ok: false, problem: copy.contextOpenFileMissing }
         let openError: unknown = null
         openOnSessionSurface(
           scoped.sidebarRight,
@@ -88,7 +92,7 @@ export function makeContextWiring(
         if (openError !== null) throw openError
         return { ok: true }
       } catch (error) {
-        return { ok: false, problem: CULTIVATION_COPY.contextOpenFileFailed(error instanceof Error ? error.message : String(error)) }
+        return { ok: false, problem: copy.contextOpenFileFailed(error instanceof Error ? error.message : String(error)) }
       }
     },
   }

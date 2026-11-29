@@ -7,6 +7,7 @@ import { createCompanySessionAdapters } from '../wiring/company-session-adapters
 import {
   makeCultivationActions,
   type CultivationActionsFactory,
+  type CultivationLanguage,
 } from '../cultivation/cultivation-actions.ts'
 import type { FollowLike } from '../cultivation/cultivation-context-data.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -50,13 +51,20 @@ export interface CompanyDataPlane {
  * @param scoped - 已注入 sessions / remote.session / remote.commands 的 scoped context。
  * @returns 四个闭包（Lead 寻址、follow 流、培养文件、人侧动作工厂）。
  */
-export function createCompanyDataPlane(scoped: CompanyDataPlaneContext): CompanyDataPlane {
+export function createCompanyDataPlane(
+  scoped: CompanyDataPlaneContext,
+  options: { readonly language?: () => CultivationLanguage } = {},
+): CompanyDataPlane {
   const { leadOf, follow } = createCompanySessionAdapters(scoped.sessions, scoped.remote.session)
   return {
     leadOf,
     follow,
     cultivationFiles: makeCultivationFiles(scoped.remote, leadOf),
-    cultivationActions: (sessionId) => makeCultivationActions(scoped.remote.commands, sessionId),
+    cultivationActions: (sessionId) => makeCultivationActions(
+      scoped.remote.commands,
+      sessionId,
+      { language: options.language },
+    ),
     rawFollow: (request, signal) => scoped.remote.session.follow(request as never, signal) as never,
     readWorkspaceText: makeWorkspaceTextReader(scoped.remote, leadOf),
   }

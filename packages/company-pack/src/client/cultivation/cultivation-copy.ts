@@ -5,6 +5,7 @@
  * 和字典混在一起，逻辑区写死中文也查不到。字典归本文件（审计认可的字典面），逻辑留在
  * `cultivation-actions.ts`（R2 正常拦截）。
  */
+import { createContext, useContext } from 'react'
 import { CULTIVATION_ROLES, WORK_TEXT_LIMIT, type TimeParts } from '../../lib/cultivation/cultivation.ts'
 
 const CULTIVATION_COPY_ZH = {
@@ -596,62 +597,59 @@ const CULTIVATION_COPY_EN = {
   composeTurn: (turn: number): string => `turn ${String(turn)}`,
 } satisfies typeof CULTIVATION_COPY_ZH
 
-let cultivationLanguage: 'zh' | 'en' = 'zh'
+export type CultivationLanguage = 'zh' | 'en'
+export type CultivationCopyTable = typeof CULTIVATION_COPY_ZH
 
-/** 当前培养语言下的列表分隔符（zh「、」/ en ", "，BUG-329）。 */
-export function cultivationListSeparator(): string {
-  return cultivationLanguage === 'en' ? ', ' : '、'
+/** 按组件树作用域隔离的培养表达语言 Context（替代模块级单例）。 */
+export const CultivationLanguageContext = createContext<CultivationLanguage>('zh')
+
+/** 读取当前 React 渲染树中的培养语言。 */
+export function useCultivationLanguage(): CultivationLanguage {
+  return useContext(CultivationLanguageContext)
 }
 
-/** 当前培养语言下的从句分隔符（zh「；」/ en "; "）。 */
-export function cultivationClauseSeparator(): string {
-  return cultivationLanguage === 'en' ? '; ' : '；'
+/** 纯函数取指定语言的培养文案表（不读写模块级状态）。 */
+export function cultivationCopyFor(language: CultivationLanguage = 'zh'): CultivationCopyTable {
+  return language === 'en' ? CULTIVATION_COPY_EN : CULTIVATION_COPY_ZH
 }
 
-/** 将数据层返回的机器读取失败 reason token 折成当前语言文案。 */
-export function formatCultivationReadReason(reason: string): string {
-  if (reason === 'dir-denied') return CULTIVATION_COPY.inboxUnreadDirDenied
+/** 指定培养语言下的列表分隔符（zh「、」/ en ", "，BUG-329）。 */
+export function cultivationListSeparator(language: CultivationLanguage = 'zh'): string {
+  return language === 'en' ? ', ' : '、'
+}
+
+/** 指定培养语言下的从句分隔符（zh「；」/ en "; "）。 */
+export function cultivationClauseSeparator(language: CultivationLanguage = 'zh'): string {
+  return language === 'en' ? '; ' : '；'
+}
+
+/** 将数据层返回的机器读取失败 reason token 折成指定语言文案。 */
+export function formatCultivationReadReason(reason: string, language: CultivationLanguage = 'zh'): string {
+  const copy = cultivationCopyFor(language)
+  if (reason === 'dir-denied') return copy.inboxUnreadDirDenied
   if (reason.startsWith('read-denied: ')) {
-    return `${CULTIVATION_COPY.inboxUnreadReadDenied} (${reason.slice('read-denied: '.length)})`
+    return `${copy.inboxUnreadReadDenied} (${reason.slice('read-denied: '.length)})`
   }
   return reason
 }
 
-/** Set the expression language for the cultivation copy table (called by CultivationView). */
-export function setCultivationLanguage(language: 'zh' | 'en'): void {
-  cultivationLanguage = language
-}
-
-/** Current expression language for cultivation helpers/tokens (BUG-405). */
-export function getCultivationLanguage(): 'zh' | 'en' {
-  return cultivationLanguage
-}
-
-/** Language-aware copy table; consumers keep reading CULTIVATION_COPY as before. */
-export const CULTIVATION_COPY: typeof CULTIVATION_COPY_ZH = new Proxy(CULTIVATION_COPY_ZH, {
-  get(target, property, receiver) {
-    if (cultivationLanguage === 'en') return Reflect.get(CULTIVATION_COPY_EN, property, receiver)
-    return Reflect.get(target, property, receiver)
-  },
-})
-
 /**
- * 时间片段 → 当前语言的人话（培养面板的唯一时间渲染出口）。
+ * 时间片段 → 指定语言的人话（培养面板的唯一时间渲染出口）。
  * @param parts - `timeParts` 的结构片段。
+ * @param language - 目标语言（默认 `zh`）。
  * @returns 人话时间。
  */
-export function cultivationTimeLabel(parts: TimeParts): string {
+export function cultivationTimeLabel(parts: TimeParts, language: CultivationLanguage = 'zh'): string {
+  const copy = cultivationCopyFor(language)
   switch (parts.kind) {
-    case 'just-now': return CULTIVATION_COPY.timeJustNow
-    case 'minutes': return CULTIVATION_COPY.timeMinutesAgo(parts.n)
-    case 'hours': return CULTIVATION_COPY.timeHoursAgo(parts.n)
-    case 'yesterday': return CULTIVATION_COPY.timeYesterday(parts.hhmm)
-    case 'date': return CULTIVATION_COPY.timeDate(parts.text)
-    case 'invalid': return CULTIVATION_COPY.timeInvalid
+    case 'just-now': return copy.timeJustNow
+    case 'minutes': return copy.timeMinutesAgo(parts.n)
+    case 'hours': return copy.timeHoursAgo(parts.n)
+    case 'yesterday': return copy.timeYesterday(parts.hhmm)
+    case 'date': return copy.timeDate(parts.text)
+    case 'invalid': return copy.timeInvalid
   }
 }
-
-/** 人写文本的校验问题（字段 + 给用户看的一句话）。 */
 
 /** 测试专用：zh 原表（sweep 全部文案条目，避免死文案）。 */
 export const CULTIVATION_COPY_ZH_FOR_TEST: typeof CULTIVATION_COPY_ZH = CULTIVATION_COPY_ZH

@@ -19,16 +19,16 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { CULTIVATION_ROLES, extractSubmittedRecordId, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import { clipExcerpt, encodeContextToken, secretLikeFindings, type CultivationContextRef } from '../../lib/cultivation/cultivation-context.ts'
 import {
-  CULTIVATION_COPY,
   correctLine,
-  getCultivationLanguage,
+  cultivationCopyFor,
   resolveDraftProblem,
   suggestLine,
+  useCultivationLanguage,
   type ActionOutcome,
   type CultivationActions,
   type DraftProblem,
 } from './cultivation-actions.ts'
-import { composeIntentStore, type ComposeIntentTarget } from './compose-intent-store.ts'
+import type { ComposeIntentStore, ComposeIntentTarget } from './compose-intent-store.ts'
 import { extractDeliverableRelativePath, extractDeliverableTarget } from '../tabs/deliverables-focus-store.ts'
 import { CultivationContextPicker, type ContextPickerPick } from './CultivationContextPicker.tsx'
 import type { ContextDeliverableRow, ContextSessionRow, CultivationContextSources } from './cultivation-context-data.ts'
@@ -64,6 +64,8 @@ export interface CultivationComposeProps {
   readonly roleLabel?: (role: string) => string
   /** 意图消费作用域（区分总部工坊与侧栏页签，避免双挂载互抢；缺席 = 全消费）。 */
   readonly intentScope?: ComposeIntentTarget | undefined
+  /** 按插件实例隔离的上下文意图仓（`apply(ctx)` 闭包内创建，禁止模块级单例）。 */
+  readonly intentStore?: ComposeIntentStore | undefined
 }
 
 type ContextStatus = 'idle' | 'loading'
@@ -93,6 +95,8 @@ const cardFromDeliverable = (row: ContextDeliverableRow): ComposeContextCard => 
  * @returns 入口按钮或展开的表单（含预览、回执与校验提示）。
  */
 export function CultivationCompose(props: CultivationComposeProps) {
+  const lang = useCultivationLanguage()
+  const CULTIVATION_COPY = cultivationCopyFor(lang)
   const roleLabel = props.roleLabel ?? defaultRoleLabel
   const [open, setOpen] = useState(false)
   const [targetRole, setTargetRole] = useState(props.viewerRole)
@@ -156,14 +160,16 @@ export function CultivationCompose(props: CultivationComposeProps) {
     }
     setContext(cardFromSession(row, result.turn.text, result.turn.turn))
     setExpanded(false)
-  }, [sources])
+  }, [sources, CULTIVATION_COPY.contextNoText])
 
   useEffect(() => {
+    const store = props.intentStore
+    if (store === undefined) return
     const applyIntent = (): void => {
-      const intent = composeIntentStore.get()
+      const intent = store.get()
       if (intent === null) return
       if (intent.target !== undefined && props.intentScope !== undefined && intent.target !== props.intentScope) return
-      composeIntentStore.consume(intent.id)
+      store.consume(intent.id)
       seq.current += 1
       inflight.current?.abort()
       inflight.current = null
@@ -199,8 +205,8 @@ export function CultivationCompose(props: CultivationComposeProps) {
       }
     }
     applyIntent()
-    return composeIntentStore.subscribe(applyIntent)
-  }, [props.viewerRole, props.intentScope, sources, currentSessionId, pickSession])
+    return store.subscribe(applyIntent)
+  }, [props.intentStore, props.viewerRole, props.intentScope, sources, currentSessionId, pickSession])
   // 纠正/建议由目标角色推导：人先说工作，类型不是选择题。
   const isSuggest = targetRole !== props.viewerRole
 
@@ -271,7 +277,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
         mode: isSuggest ? 'suggest' : 'correct',
         ...(isSuggest ? { targetRole } : {}),
         items: [context.ref],
-      }, getCultivationLanguage())
+      }, lang)
       if (!encoded.ok) {
         setProblem(encoded.problem)
         return
@@ -281,8 +287,8 @@ export function CultivationCompose(props: CultivationComposeProps) {
     // work 是可选字段：空串 = 没填（不是"填了但为空"），不触发必填校验。
     const workText = work.trim() === '' ? undefined : work
     const draft = isSuggest
-      ? suggestLine(targetRole, expectation, body, props.viewerRole, token, workText)
-      : correctLine(expectation, body, token, workText)
+      ? suggestLine(targetRole, expectation, body, props.viewerRole, token, workText, lang)
+      : correctLine(expectation, body, token, workText, lang)
     if (!draft.ok) {
       setProblem(draft.problem)
       return
@@ -412,7 +418,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                         : (expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n'))}
                     </div>
                     {context.truncated === true && <div className="wk-meta">{CULTIVATION_COPY.contextClipped}</div>}
-                    {secretLikeFindings(context.excerpt, getCultivationLanguage()).length > 0 && (
+                    {secretLikeFindings(context.excerpt, lang).length > 0 && (
                       <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextSecretWarning}</div>
                     )}
                     <div className="wk-cultivation-actions">
@@ -472,7 +478,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
         )}
       {problem !== null && (
         <div className="wk-meta wk-cultivation-problem">
-          {typeof problem === 'string' ? problem : resolveDraftProblem(problem)}
+          {typeof problem === 'string' ? problem : resolveDraftProblem(problem, lang)}
         </div>
       )}
       {outcome !== null && (

@@ -8,11 +8,10 @@
  */
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { CultivationBoard } from '../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx'
 import type { CultivationRecord, CultivationRow } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
 import type { CultivationContext } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
-import { setCultivationLanguage } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 
 /** 最小行/记录 fixture（形状见 lib/cultivation.ts）。 */
 const journalRow = (over: Partial<CultivationRow> = {}): CultivationRow => ({
@@ -272,26 +271,22 @@ describe('CultivationBoard：作用域与可诊断失败（BUG-291）', () => {
 // en 面同判（coverage ratchet 只升不降 + 产品要求 zh/en 同批）：作用域与失败原因在 en 下也要说出来。
 describe('CultivationBoard：作用域与失败原因的 en 面（BUG-291）', () => {
   it('en 下标题点名 workspace、空态点名 workspace、不可达点名目录与原因', () => {
-    setCultivationLanguage('en')
-    try {
-      const empty = render({ records: [], workspaceLabel: 'company-workspace' })
-      expect(empty).toContain('company-workspace')
-      expect(empty).toContain('No cultivation records')
-      const broken = render({ records: null, recordsProblem: { path: '.dsh-company/cultivation/records', reason: 'boom' }, workspaceLabel: 'company-workspace' })
-      expect(broken).toContain('.dsh-company/cultivation/records')
-      expect(broken).toContain('boom')
-      // 无 workspaceLabel 时的 en 兜底（不点名，也不留空括号）
-      const noLabel = render({ records: [] })
-      expect(noLabel).toContain('No cultivation records in this workspace.')
-      expect(noLabel).toContain('company workspace')
-      // 第四格的 en 文案与单复数（1 条 / 多条各跑一次，分支都要有判据）
-      expect(render({ records: [record({ status: 'adopted', methodSlug: 'm-1' })] })).toContain('1 record total')
-      expect(render({
-        records: [record({ id: 'r-a', status: 'adopted', methodSlug: 'm-1' }), record({ id: 'r-b', status: 'rejected', reason: '口径不同' })],
-      })).toContain('2 records total')
-    } finally {
-      setCultivationLanguage('zh')
-    }
+    const empty = render({ language: 'en', records: [], workspaceLabel: 'company-workspace' })
+    expect(empty).toContain('company-workspace')
+    expect(empty).toContain('No cultivation records')
+    const broken = render({ language: 'en', records: null, recordsProblem: { path: '.dsh-company/cultivation/records', reason: 'boom' }, workspaceLabel: 'company-workspace' })
+    expect(broken).toContain('.dsh-company/cultivation/records')
+    expect(broken).toContain('boom')
+    // 无 workspaceLabel 时的 en 兜底（不点名，也不留空括号）
+    const noLabel = render({ language: 'en', records: [] })
+    expect(noLabel).toContain('No cultivation records in this workspace.')
+    expect(noLabel).toContain('company workspace')
+    // 第四格的 en 文案与单复数（1 条 / 多条各跑一次，分支都要有判据）
+    expect(render({ language: 'en', records: [record({ status: 'adopted', methodSlug: 'm-1' })] })).toContain('1 record total')
+    expect(render({
+      language: 'en',
+      records: [record({ id: 'r-a', status: 'adopted', methodSlug: 'm-1' }), record({ id: 'r-b', status: 'rejected', reason: '口径不同' })],
+    })).toContain('2 records total')
   })
 })
 
@@ -321,11 +316,9 @@ describe('CultivationBoard：四态矩阵的第四格（BUG-294）', () => {
 describe('CultivationBoard · en 渲染无 CJK（BUG-302）', () => {
   const cjk = /[\u4e00-\u9fff]/
 
-  afterEach(() => { setCultivationLanguage('zh') })
-
   it('采纳/拒绝时间与提出时间都是英文（不出现「刚刚 / 分钟前 / 昨天」）', () => {
-    setCultivationLanguage('en')
     const markup = render({
+      language: 'en',
       viewerRole: 'cfo',
       viewerLabel: 'CFO',
       records: [
@@ -341,8 +334,7 @@ describe('CultivationBoard · en 渲染无 CJK（BUG-302）', () => {
   })
 
   it('读不到的原因也走字典（不是硬编码中文）', () => {
-    setCultivationLanguage('en')
-    const markup = render({ records: null, recordsProblem: { path: '.dsh-company/cultivation/records', reason: 'dir-denied' } })
+    const markup = render({ language: 'en', records: null, recordsProblem: { path: '.dsh-company/cultivation/records', reason: 'dir-denied' } })
     expect(markup).toContain('the directory listing was denied')
     expect(markup).not.toMatch(cjk)
   })
@@ -399,7 +391,6 @@ describe('CultivationBoard · 我提交的：控件与去重（BUG-307）', () =
 
 // 负例留证 2026-11-28：CultivationInbox 拿全盘 records.length 当当前角色计数并写死「已处理的在下面」，且 readOnlyRole 仍渲染「我的分身 / 当前培养 / 需要我处理」⇒ `pnpm test tests/client/cultivation/cultivation-board.spec.ts` BUG-408 用例红；改按角色实际可见已处理数计数并切只读第三人称双语词表后绿。BUG-408
 describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致（BUG-408）', () => {
-  afterEach(() => { setCultivationLanguage('zh') })
 
   const crossRoleRecords = [
     record({ id: 'r-ceo-open', targetRole: 'ceo', proposerRole: 'ceo', status: 'open', expectation: 'CEO pending item', title: 'CEO open title' }),
@@ -479,8 +470,8 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(zhReadOnlySelfOpen).not.toContain('待我决定')
     expect(zhReadOnlySelfOpen).not.toContain('我提交的 r-ceo-open')
 
-    setCultivationLanguage('en')
     const enZero = render({
+      language: 'en',
       viewerRole: 'vp-eng',
       viewerLabel: 'VP-Eng',
       workspaceLabel: 'company-workspace',
@@ -495,6 +486,7 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enZero).not.toMatch(/[\u4e00-\u9fff]/)
 
     const enOne = render({
+      language: 'en',
       viewerRole: 'cfo',
       viewerLabel: 'CFO',
       readOnlyRole: true,
@@ -505,6 +497,7 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enOne).not.toMatch(/[\u4e00-\u9fff]/)
 
     const enTwoHandled = render({
+      language: 'en',
       viewerRole: 'cfo',
       viewerLabel: 'CFO',
       readOnlyRole: true,
@@ -519,6 +512,7 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enTwoHandled).not.toMatch(/[\u4e00-\u9fff]/)
 
     const enReadOnlyOpen = render({
+      language: 'en',
       viewerRole: 'ceo',
       viewerLabel: 'CEO',
       readOnlyRole: true,
@@ -535,6 +529,7 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enReadOnlyOpen).not.toMatch(/[\u4e00-\u9fff]/)
 
     const enReadOnlyOneOther = render({
+      language: 'en',
       viewerRole: 'vp-eng',
       viewerLabel: 'VP-Eng',
       readOnlyRole: true,
@@ -545,6 +540,7 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enReadOnlyOneOther).not.toMatch(/[\u4e00-\u9fff]/)
 
     const enSingleOther = render({
+      language: 'en',
       viewerRole: 'vp-eng',
       viewerLabel: 'VP-Eng',
       journalRows: [],
@@ -554,6 +550,7 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enSingleOther).not.toMatch(/[\u4e00-\u9fff]/)
 
     const enTwoOther = render({
+      language: 'en',
       viewerRole: 'vp-eng',
       viewerLabel: 'VP-Eng',
       journalRows: [],

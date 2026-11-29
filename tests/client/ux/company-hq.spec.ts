@@ -31,10 +31,13 @@ import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
-import { CULTIVATION_COPY, setCultivationLanguage } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { cultivationCopyFor } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
+import { contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
-import { composeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
+import { createComposeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
 import { decodeContextToken } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
+
+const CULTIVATION_COPY = cultivationCopyFor('zh')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -118,6 +121,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       overrides?: {
         byId?: Record<string, unknown>
         attention?: readonly Record<string, unknown>[]
+        pageHistory?: (...args: unknown[]) => Promise<unknown>
       },
     ) => {
       const currentState = overrides?.byId === undefined
@@ -133,6 +137,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           returnToChat,
           openSession,
           useSessions: (sel: (v: typeof sessionState) => unknown) => sel(currentState as typeof sessionState),
+          ...(overrides?.pageHistory === undefined ? {} : { pageHistory: overrides.pageHistory }),
           useProjection: () => undefined,
           sessions: { retain, create },
           cultivationFiles: {
@@ -163,7 +168,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         { kind: 'approval', sessionId: 'lead-1', id: 'a1', what: 'Signoff item', since: 10 },
         { kind: 'escalation', sessionId: 'lead-1', id: 'e1', what: 'Needs CEO', since: 11 },
       ],
+      pageHistory: async () => { throw new Error('history unavailable') },
     })
+    await act(async () => { await Promise.resolve() })
     expect(host.querySelector('[data-company-hq]')).not.toBeNull()
     expect(host.textContent).toContain('Lead Session')
     expect(host.textContent).toContain('Signoff item')
@@ -528,7 +535,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   })
 
   it('BUG-385：opening HQ cultivation workshop directly in en locale renders English CultivationBoard without Chinese copy', async () => {
-    setCultivationLanguage('zh')
     const hqStore = createHqSectionStore()
     hqStore.select('cultivation')
     const startupStore = createStartupStore()
@@ -540,6 +546,13 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host)
     const root = createRoot(host)
 
+    const encodedCtx = contextPayloadText([{ kind: 'session', ref: 's-ctx-1', title: 'Ctx Session', excerpt: 'line one' }])
+    const openRec = [
+      '---', 'schema: 2', 'kind: correction', 'targetRole: ceo', 'proposerRole: ceo', 'proposerKind: human',
+      'expectation: Check en openContext', 'status: open', `contexts: ${encodedCtx}`,
+      '---', 'Details.',
+    ].join('\n')
+    const openContextSpy = vi.fn(async () => ({ ok: true as const }))
     const renderWithLang = async (dict: Record<CompanyKey, string>) => {
       await act(async () => {
         root.render(createElement(CompanyHqPage, {
@@ -552,13 +565,19 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
           useProjection: () => undefined,
           sessions: { retain: vi.fn(), create: vi.fn() },
-          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationFiles: {
+            listJournal: async () => [],
+            readHead: async () => null,
+            listRecords: async () => ({ ok: true as const, names: ['r-en.md'] }),
+            readRecordHead: async () => openRec,
+            readRecord: async () => ({ ok: true as const, eof: true, text: openRec }),
+          },
           cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
           followEvents: async function* () {},
           readLedger: async () => ({ ok: true as const, text: '' }),
           readCatalog: async () => ({ ok: true as const, text: '' }),
           contextSources: () => ({ entries: [] }),
-          openContext: async () => ({ ok: true as const }),
+          openContext: openContextSpy,
           openFinal: vi.fn(),
           startupStore,
           loadStartup: async () => {},
@@ -571,10 +590,15 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
 
     await renderWithLang(en)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
     const boardText = host.querySelector('#company-hq-segments-cultivation-panel')?.textContent ?? host.textContent ?? ''
     expect(boardText).toContain('My double')
     expect(boardText).toContain('Needs me')
     expect(boardText).not.toMatch(/[\u3400-\u9fff]/u)
+    const openCtxBtn = [...host.querySelectorAll('button')].find(btn => btn.textContent?.includes('Open session'))
+    expect(openCtxBtn).toBeDefined()
+    await act(async () => { openCtxBtn?.click(); await Promise.resolve() })
+    expect(openContextSpy).toHaveBeenCalledWith('lead-1', expect.objectContaining({ ref: 's-ctx-1' }))
 
     await renderWithLang(zh)
     const boardTextZh = host.querySelector('#company-hq-segments-cultivation-panel')?.textContent ?? host.textContent ?? ''
@@ -582,7 +606,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(boardTextZh).toContain('需要我处理')
 
     act(() => { root.unmount() })
-    setCultivationLanguage('zh')
     host.remove()
   })
 
@@ -747,6 +770,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   it('BUG-398：从 final.md 发起复盘培养后跳转 HQ 时自动展开 CultivationCompose 并预填交付背景', async () => {
     const hqStore = createHqSectionStore()
     const hubStore = createHubSubViewStore()
+    const composeIntentStore = createComposeIntentStore()
     const harness = await createCompanySlotRuntime('zh')
     try {
       harness.provideLayout(vi.fn())
@@ -758,6 +782,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         registerWaveS1Ux(ctx, {
           attention: createAttentionRegistry(),
           hubStore,
+          composeIntentStore,
           openHq: (section) => { if (section !== undefined) hqStore.select(section) },
         })
       })
@@ -796,6 +821,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
+          composeIntentStore,
           loadStartup: async () => {},
           saveStartup: async () => ({ ok: true as const }),
           resetStartup: async () => ({ ok: true as const }),
@@ -864,12 +890,13 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       listDeliverables: async () => ({ ok: true as const, value: [] }),
       readPreview: async () => ({ ok: true as const }),
     }
+    const intentStore = createComposeIntentStore()
     await act(async () => {
-      rSide.render(createElement(CultivationCompose, { viewerRole: 'ceo', actions, intentScope: 'sidebar', sources: stubSources, currentSessionId: 's1' }))
-      rHq.render(createElement(CultivationCompose, { viewerRole: 'ceo', actions, intentScope: 'hq', sources: stubSources, currentSessionId: 's1' }))
+      rSide.render(createElement(CultivationCompose, { viewerRole: 'ceo', actions, intentScope: 'sidebar', intentStore, sources: stubSources, currentSessionId: 's1' }))
+      rHq.render(createElement(CultivationCompose, { viewerRole: 'ceo', actions, intentScope: 'hq', intentStore, sources: stubSources, currentSessionId: 's1' }))
     })
     await act(async () => {
-      composeIntentStore.publish({ filePath: '/ws/.dsh-company/deliverables-archive/2026-11-27-old/final.md', target: 'hq' })
+      intentStore.publish({ filePath: '/ws/.dsh-company/deliverables-archive/2026-11-27-old/final.md', target: 'hq' })
       await Promise.resolve()
     })
     expect(sidebarHost.querySelector('textarea')).toBeNull()

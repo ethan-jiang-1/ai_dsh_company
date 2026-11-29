@@ -26,7 +26,7 @@ import { useCompanySessionPulse, useWorkspaceText } from '../data/workspace-text
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { joinList, listSeparator } from '../ui/list-separator.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
-import { deliverablesFocusStore } from './deliverables-focus-store.ts'
+import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
 import {
   catalogResultLabel,
   catalogTypeLabel,
@@ -50,6 +50,8 @@ export interface DeliverablesTabInjected {
   readonly openFinal: (sessionId: SessionId, path: string) => void
   /** 点击条目打开 `dsh-resource://company-motion/...` 动议卷宗（W2）。 */
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
+  /** 按插件实例隔离的定位意图仓。 */
+  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
 }
 
 export type DeliverablesTabProps = PropsRuntime<'sidebar.right.pane.tab'> & DeliverablesTabInjected & {
@@ -110,22 +112,23 @@ export function formatGeneratedAt(value: string, t: CompanyT = defaultT): string
 }
 
 /** 目录视图（纯展示 + 本地筛选；数据读取在页签体内，便于 keyless 静态渲染）。 */
-export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, onRefresh, refreshTitle, t = defaultT }: {
+export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, onRefresh, refreshTitle, focusStore, t = defaultT }: {
   readonly catalog: DeliverablesCatalog
   readonly sessionId: SessionId
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   readonly onRefresh?: (() => void) | undefined
   readonly refreshTitle?: string | undefined
+  readonly focusStore?: DeliverablesFocusStore | undefined
   readonly t?: CompanyT
 }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [searchQuery, setSearchQuery] = useState(() => {
-    const focus = deliverablesFocusStore.get()
+    const focus = focusStore?.get() ?? null
     return focus !== null && isRequirementRef(focus.target) ? focus.target : ''
   })
   const [highlightedTarget, setHighlightedTarget] = useState<string | null>(() => {
-    const focus = deliverablesFocusStore.get()
+    const focus = focusStore?.get() ?? null
     return focus === null ? null : focus.target
   })
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -139,18 +142,19 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
     }
   }, [sessionId])
   useEffect(() => {
+    if (focusStore === undefined) return
     const applyFocus = (): void => {
-      const focus = deliverablesFocusStore.get()
+      const focus = focusStore.get()
       if (focus === null) return
       setHighlightedTarget(focus.target)
       if (isRequirementRef(focus.target)) setSearchQuery(focus.target)
       else setSearchQuery('')
       setFilter('all')
-      deliverablesFocusStore.consume(focus.id)
+      focusStore.consume(focus.id)
     }
     applyFocus()
-    return deliverablesFocusStore.subscribe(applyFocus)
-  }, [])
+    return focusStore.subscribe(applyFocus)
+  }, [focusStore])
   const entries = catalog.entries
   const counts = useMemo(() => ({
     total: entries.length,
@@ -418,6 +422,7 @@ export function DeliverablesTab(props: DeliverablesTabProps) {
           openMotion={props.openMotion}
           onRefresh={compact ? reload : undefined}
           refreshTitle={compact ? refreshTitle : undefined}
+          focusStore={props.deliverablesFocusStore}
           t={props.t}
         />
       )}
