@@ -5,7 +5,6 @@
 
 | 路径 | 面 | 理由 |
 |---|---|---|
-| `checks/audit/candidate-scan-eval.mjs` | 非面（已耗） | 头注 `状态：已耗（2026-11-13 语料已移出本仓）`；缺语料 exit 2。 |
 | `checks/lanes/fast-lane.mjs` | 非面（runner） | 只调度 FAST 4 条，自身不证明行为。 |
 | `checks/lanes/keyless-lane.mjs` | 非面（runner） | 只调度 weekly 全量。 |
 | `tools/repo/run-check-tests.mjs` | 非面（runner） | 只调度 tests/checks。 |

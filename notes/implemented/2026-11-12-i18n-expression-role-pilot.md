@@ -1,7 +1,7 @@
 # 2026-11-12 · i18n 表达层角色名 + I1 pilot + 英文棘轮
 
 状态：implemented（2026-11-12；切片交付，不代表 I1/I2/I3 完成）
-上游 = [表达层 RFC](../proposed/2026-11-12-bilingual-company.md) · [内部全英文 RFC](../proposed/2026-11-12-internal-english-canonical.md)
+上游 = [表达层 Note](2026-11-12-bilingual-company.md) · [内部全英文 Note](2026-11-12-internal-english-canonical.md)
 
 ## 决定
 

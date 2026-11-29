@@ -4,7 +4,7 @@
 
 > **2026-10-27 部分取代（运行模式）**：`--ui` / `--refresh-ui` 已停用（本仓没有声明 `uiEvidence` 的场景），
 > r3 金样随真实证据移出产品仓；本文的“当前模式”作废。机制判据（sha256 sidecar + 静态复算）保留在
-> [replay-ui-freshness 门禁](../../checks/gates/replay-ui-freshness.mjs)；现行 UI 回归 = [ui-scene-smoke](../../checks/lanes/ui-scene.entry.mjs)。
+> `replay-ui-freshness` 门禁（2026-11-30 退役，盘上已无回放金样）；现行 UI 回归 = [ui-scene-smoke](../../checks/lanes/ui-scene.entry.mjs)。
 
 ## 决定
 

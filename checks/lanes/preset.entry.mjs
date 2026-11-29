@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.mjs'
+import { flattenCordisRows, loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 
 const arg = (name, fallback) => {
@@ -261,11 +262,25 @@ try {
   const closure = await moduleClosure(base, cookie)
   const ours = closure.missing.filter(item => item.startsWith(OUR_PACKAGE))
   const foreign = closure.missing.filter(item => !item.startsWith(OUR_PACKAGE))
+  const patchRows = flattenCordisRows(loadCordisYaml(readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8')))
+  const disabledTargets = new Set(
+    patchRows
+      .filter(row => row?.disabled === true && typeof row?.name === 'string')
+      .map(row => row.name),
+  )
+  const expectedDisabledForeign = foreign.filter(item => {
+    const dep = item.split(' → ')[1]?.trim()
+    return dep !== undefined && disabledTargets.has(dep)
+  })
+  const unexpectedForeign = foreign.filter(item => !expectedDisabledForeign.includes(item))
   await check(`client 模块闭包 lint（${String(closure.count)} 个模块，本包缺失 ${String(ours.length)}）`, async () => {
     if (ours.length > 0) throw new Error(`本包模块引用未知包名：${ours.join(', ')}`)
   })
-  if (foreign.length > 0) {
-    console.log(`  WARN 非本包模块 inject 引用未知包名（上游配置可疑）：${foreign.join(', ')}`)
+  if (expectedDisabledForeign.length > 0) {
+    console.log(`  INFO 预期裁减（cordis.patch.yml disabled）引起的上游非关键 inject 悬空（非故障）：${expectedDisabledForeign.join(', ')}`)
+  }
+  if (unexpectedForeign.length > 0) {
+    console.log(`  WARN 非本包模块 inject 引用未知包名（上游配置可疑）：${unexpectedForeign.join(', ')}`)
   }
 } finally {
   child.kill('SIGTERM')

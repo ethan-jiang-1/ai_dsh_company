@@ -2,20 +2,20 @@
 // 状态：已耗（2026-11-13 语料已移出本仓；恢复语料时重跑）
 // 实验语料打分器（2026-09-26 立；keyless，秒级）——实验 B 的"仪器自检"腿 + "金标准打分"腿。
 // 何时跑：`tools/lib/company/candidate-scan.mjs` 改动时；语料须先在盘上（本仓已无该资产，缺则 exit 2）；
-//         金标准标注文件改动时（打分腿）：`node checks/audit/candidate-scan-eval.mjs --labels <标注文件>`。
+//         金标准标注文件改动时（打分腿）：`node tools/archive/candidate-scan-eval.mjs --labels <标注文件>`。
 //
 // ⚠ 自检腿只出**仪器自检**结论（语料期望值自标）——**不能给真实精确率/召回率**。
 // 打分腿吃「标注文件」（格式约定见标注文件头部；当前 = labels-draft-machine.md 机器初标，
 // **人复核前给出的是"按此草标"的条件值**）。它能给的证据 = 三规则 vs 标注的
 // 召回/精确/错误已完成/错误需立即处理 + **零容忍违规计数**（审批漏报 / 取消误报 / 阻塞漏显示）。
 //
-// 用法：source run/env.sh && node checks/audit/candidate-scan-eval.mjs [--labels <path>] [--variants]
+// 用法：source run/env.sh && node tools/archive/candidate-scan-eval.mjs [--labels <path>] [--variants]
 //   --variants：与 --labels 连用——并排实跑变体 R2′（关闭检查）/ R3′（双源依赖）出 delta（RFC scan-rule-iteration）。
 // 退出码：0 = 全过；1 = 有不符（自检腿 = case 与期望不符；打分腿 = 标注引用了不存在的 case/状态非法）。
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { scanR1, scanR2, scanR2Closed, scanR3, scanR3Dual, parseLabelsText, scoreLabels } from '../../tools/lib/company/candidate-scan.mjs'
+import { scanR1, scanR2, scanR2Closed, scanR3, scanR3Dual, parseLabelsText, scoreLabels } from '../lib/company/candidate-scan.mjs'
 
 const CORPUS = join(ROOT, 'snapshots/corpora/candidate-scan-corpus/cases')
 const DELIVERABLES = join(ROOT, 'company-workspace/deliverables')

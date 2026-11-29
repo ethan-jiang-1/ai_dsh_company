@@ -1,19 +1,14 @@
----
-status: proposed
-opened: 2026-11-12
----
-
-> **2026-11-12 最终范围**：只做**界面呈现层** zh/en（Tab / Label / Button / 空态 / 错误）+ 默认 zh + 角色名混排。内部 content 存量 / 注释 / docs 的全量英文不在本 RFC 的验收；I2/I3 是独立债务。证据 = en 9 页签无中文、zh 金样一致、1669 tests、verify 全绿。
-
 # 插件中英文双语（默认中文启动）
 
-> 状态：proposed（已批；Phase 0/A1/A3a/A2-tab-shell 已实现，A2 其余/A3b/A4 未开始）｜ 批准：用户 2026-11-12「按流程推动落地」｜ 上游：[问题卡](../../_backlog/_archive/settled_issues/2026-11-12-bilingual-company.md) · [研究题](../../_backlog/_archive/research/bilingual-company/README.md)
+状态：已交付（2026-11-12 最终范围：界面呈现层 zh/en + 默认 zh + 角色名表达层 + host CompanyLanguage + 静态审计 R2 门禁均已落地；2026-11-30 从 `notes/proposed/` 毕业）｜归类：决策记忆｜取代：无｜批准：用户 2026-11-12「按流程推动落地」｜上游：[问题卡](../../_backlog/_archive/settled_issues/2026-11-12-bilingual-company.md) · [研究题](../../_backlog/_archive/research/bilingual-company/README.md)
+
+> **2026-11-12 最终范围**：只做**界面呈现层** zh/en（Tab / Label / Button / 空态 / 错误）+ 默认 zh + 角色名混排。内部 content 存量 / 注释 / docs 的全量英文不在本 RFC 的验收；I2/I3 是独立债务。证据 = en 9 页签无中文、zh 金样一致、1669 tests、verify 全绿（现行静态门禁 = `checks/lib/company-static-audit.mjs` R2）。
 >
-> **2026-11-12 方向修正**：双语只在**表达层**；内部代码/提示/内容用**英文单份 canonical**；角色名也属于表达层。Phase B 从「中文正文 + 英文 overlay」改为「内部英文单份 canonicalization」；详见[表达层方向材料](../../_backlog/_archive/research/bilingual-company/2026-11-12-expression-layer-direction.md)。
->
-> **2026-11-12 后续决策**：[内部全英文 canonical RFC](2026-11-12-internal-english-canonical.md) 接管内部语言方向；本 RFC 的 Phase B 被它取代，Phase 0/A1–A4 的表达层地基仍是现行。
->
-> 本 RFC 把「插件中英文双语、默认中文」拆成 Phase 0 / A1–A4 / B / C；**本 RFC 的实施单元 = Phase 0 + Phase A1–A4**，Phase B/C 另卡。语言开关唯一源 = DSH `locale.preference`；默认 `zh` 由 bundle patch 落；客户端用 typed `company` 字典；host 用 `CompanyLanguage` + 动态 policy；content/persona/skill/docs 的全量英文不在本 RFC 内。
+> **2026-11-12 后续决策**：[内部全英文 canonical Note](2026-11-12-internal-english-canonical.md) 接管内部语言方向；本 RFC 的 Phase B 被它取代，表达层地基仍是现行。
+
+## 决定
+
+- 表达层双语（zh/en，默认 zh）以 DSH `locale.preference` 为唯一开关、client typed `company` 字典 + host `CompanyLanguage` + 静态审计 R2 为现行机制；Phase B/C 内部英文方向交由 [内部全英文 canonical Note](2026-11-12-internal-english-canonical.md)，I2/I3 不在本 RFC 验收内。
 
 ## 问题
 

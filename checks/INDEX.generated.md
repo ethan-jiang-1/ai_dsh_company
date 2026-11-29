@@ -19,13 +19,12 @@
 [replay.e2e](lanes/replay.e2e.mjs) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs)
 [ui-scene.entry](lanes/ui-scene.entry.mjs) · [workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
 
-## 盘面审计（checks/audit/，12）
+## 盘面审计（checks/audit/，11）
 
-[authorship-audit](audit/authorship-audit.mjs) · [candidate-scan-eval](audit/candidate-scan-eval.mjs)
-[company-static-audit](audit/company-static-audit.mjs) · [coverage-ratchet](audit/coverage-ratchet.mjs)
-[deliverables-check](audit/deliverables-check.mjs) · [escape-rate-audit](audit/escape-rate-audit.mjs)
-[journal-audit](audit/journal-audit.mjs) · [quality-loop-audit](audit/quality-loop-audit.mjs)
-[refactor-drift-audit](audit/refactor-drift-audit.mjs)
+[authorship-audit](audit/authorship-audit.mjs) · [company-static-audit](audit/company-static-audit.mjs)
+[coverage-ratchet](audit/coverage-ratchet.mjs) · [deliverables-check](audit/deliverables-check.mjs)
+[escape-rate-audit](audit/escape-rate-audit.mjs) · [journal-audit](audit/journal-audit.mjs)
+[quality-loop-audit](audit/quality-loop-audit.mjs) · [refactor-drift-audit](audit/refactor-drift-audit.mjs)
 [surface-matrix-audit](audit/surface-matrix-audit.mjs) · [tool-usage-audit](audit/tool-usage-audit.mjs)
 [verifier-calibration-audit](audit/verifier-calibration-audit.mjs)
 
@@ -67,6 +66,6 @@
 [snapshot-path](../tools/repo/snapshot-path.mjs) · [sync-dsh](../tools/repo/sync-dsh.mjs)
 [test-census](../tools/repo/test-census.mjs)
 
-## 结构门禁（checks/gates/，75 个模块）
+## 结构门禁（checks/gates/，74 个模块）
 
 清单唯一源 = 目录本身；装配 = [run-gates](run-gates.mjs)，接线一致性由 `gate-wiring` 门禁强制。

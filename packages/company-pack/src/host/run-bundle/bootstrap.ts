@@ -342,7 +342,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
           writeFileSync(temporary, data, { flag: 'wx' })
           renameSync(temporary, target)
         } catch (error) {
-          try { unlinkSync(temporary) } catch { /* 未创建/已 rename */ }
+          try { unlinkSync(temporary) } catch { /* intentional-fallback: temp file may already be renamed or uncreated before rethrowing */ }
           throw error
         }
       } else {

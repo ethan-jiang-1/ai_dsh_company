@@ -13,7 +13,7 @@ opened: 2026-11-15
 
 ## 症状
 
-[checks/audit/candidate-scan-eval.mjs](../../../checks/audit/candidate-scan-eval.mjs) 第 141 行写：
+[tools/archive/candidate-scan-eval.mjs](../../../tools/archive/candidate-scan-eval.mjs)（原 `checks/audit/candidate-scan-eval.mjs`）第 141 行写：
 
 ```text
 // IO + 三规则实跑；解析与打分逻辑在 lib（纯逻辑，配 tests/tools/candidate-scan-labels.spec.ts）

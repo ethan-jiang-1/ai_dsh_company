@@ -361,7 +361,7 @@ function ensureRunBundle(
       }
       try {
         appendUpgradeLog(workspace, `run bundle identity ${action}; pack ${pack.version}; previous ${bundleState?.status ?? 'missing'}`)
-      } catch { /* 日志失败不影响运行 */ }
+      } catch { /* intentional-fallback: upgrade log is best-effort and must not block boot */ }
     }
   } catch (error) {
     ctx.logger?.warn?.(`company-pack run bundle 初始化跳过（不影响运行）：${(error as Error).message}`)

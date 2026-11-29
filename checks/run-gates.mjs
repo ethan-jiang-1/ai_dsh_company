@@ -89,7 +89,6 @@ import * as scriptIndex from './gates/script-index.mjs'
 import * as devProductParity from './gates/dev-product-parity.mjs'
 import * as surfaceCoverage from './gates/surface-coverage.mjs'
 import * as replayFixtureFreshness from './gates/replay-fixture-freshness.mjs'
-import * as replayUiFreshness from './gates/replay-ui-freshness.mjs'
 import * as gateWiring from './gates/gate-wiring.mjs'
 import * as companyRootCarriers from './gates/company-root-carriers.mjs'
 import * as charterEntry from './gates/charter-entry.mjs'
@@ -106,7 +105,7 @@ const fail = (name, detail) => { failures.push(`${name}: ${detail}`); console.lo
 //   防止「静默全跳」变成新的假绿（testing.md §3.6 的零 skip 规矩由此适配）。
 const skips = []
 const skip = (name, reason) => { skips.push({ name, reason }); console.log(`  SKIP ${name}: ${reason}`) }
-const EXPECTED_SKIPS = new Set(['replay-ui-freshness', 'dist-freshness'])
+const EXPECTED_SKIPS = new Set(['dist-freshness'])
 
 const ctx = { root, ok, fail, skip }
 mdUtf8.run(ctx)
@@ -181,7 +180,6 @@ scriptIndex.run(ctx)
 devProductParity.run(ctx)
 surfaceCoverage.run(ctx)
 replayFixtureFreshness.run(ctx)
-replayUiFreshness.run(ctx)
 companyRootCarriers.run(ctx)
 gateWiring.run(ctx)
 

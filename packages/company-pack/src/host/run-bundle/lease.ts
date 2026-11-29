@@ -242,7 +242,7 @@ export function acquireCompanyLease(
       if (isAlive(current.pid)) takeover = current
     }
     // 同 pid 但没有进程内登记 = 上次异常残留；stale/坏文件都清掉后重试一次。
-    try { unlinkSync(path) } catch { /* 被别的进程抢先清掉 */ }
+    try { unlinkSync(path) } catch { /* intentional-fallback: another writer may have already removed the stale lock */ }
   }
   return {
     acquired: false,

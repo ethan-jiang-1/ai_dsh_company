@@ -13,6 +13,13 @@ import { join } from 'node:path'
 //   FAIL gate-wiring: checks/gates/zz-orphan-demo.mjs 未在 run-gates.mjs 接线（静默哑弹：门永远不跑）；
 // 删除该文件 → 绿（全部门禁接线）。zz- 前缀沿用 FIXTURE_PATH 假路径语义（本门对 zz- 不豁免——
 // 它就是给负例用的形状）。
+// ── 门禁总数封顶棘轮（policy §P2，2026-11-30 M4 立）───────────────────────────────
+// 为什么：无封顶的门禁会持续膨胀并掩盖空转/重复规则；退役长期无对象的 replay-ui-freshness 后降至 74，
+//   从此硬钉上限 MAX_GATES = 74（只降不升）：新规则优先并入既有 owner 门禁，确需新增先退役旧门。
+// 负例留证 2026-11-30：向临时根目录 checks/gates/ 注入第 75 门并接线 →
+//   `FAIL gate-wiring: checks/gates/ 门禁总数 75 超过封顶 74（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`；还原 → 绿。
+export const MAX_GATES = 74
+
 export function run({ root, ok, fail }) {
   const gatesDir = join(root, 'checks/gates')
   const runner = readFileSync(join(root, 'checks/run-gates.mjs'), 'utf8')
@@ -21,7 +28,14 @@ export function run({ root, ok, fail }) {
     .filter(e => e.isFile() && e.name.endsWith('.mjs'))
     .map(e => e.name.replace(/\.mjs$/, ''))
   const orphans = files.filter(name => !wired.has(name))
-  orphans.length === 0
-    ? ok(`gate-wiring ×${String(files.length)}（gates/ 目录与 run-gates.mjs 接线一致，零静默哑弹）`)
-    : fail('gate-wiring', `这些门禁文件未在 run-gates.mjs 接线（静默哑弹：门永远不跑；接线或删除二选一）：${orphans.map(n => `checks/gates/${n}.mjs`).join('；')}`)
+  const problems = []
+  if (orphans.length > 0) {
+    problems.push(`这些门禁文件未在 run-gates.mjs 接线（静默哑弹：门永远不跑；接线或删除二选一）：${orphans.map(n => `checks/gates/${n}.mjs`).join('；')}`)
+  }
+  if (files.length > MAX_GATES) {
+    problems.push(`checks/gates/ 门禁总数 ${String(files.length)} 超过封顶 ${String(MAX_GATES)}（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`)
+  }
+  problems.length === 0
+    ? ok(`gate-wiring ×${String(files.length)}/${String(MAX_GATES)}（gates/ 目录与 run-gates.mjs 接线一致，零静默哑弹，未超封顶）`)
+    : fail('gate-wiring', problems.join('；'))
 }

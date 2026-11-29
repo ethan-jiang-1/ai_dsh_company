@@ -20,7 +20,7 @@ export function profilesWithCompanyPack(profilesDir: string, packName = 'dsh-com
       }
       const bundles = raw?.dsh?.profile?.bundles
       if (Array.isArray(bundles) && bundles.includes(packName)) found.push(entry.name)
-    } catch { /* 坏 profile 不参与点名 */ }
+    } catch { /* intentional-fallback: malformed sibling profile package.json is skipped during discovery */ }
   }
   return found.sort()
 }

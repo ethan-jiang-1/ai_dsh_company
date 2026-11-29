@@ -41,7 +41,7 @@ fresh-context 走查发现三层缺口，而不是一层：
 | # | 落点 | 改法 |
 |---|---|---|
 | 1 | `_backlog/README.md:24` | 落地出口改成「去向落点 + 真证据（`note` = Note 回链；`implementation` = 提交/合同；`rfc` = RFC 链接）」，与 `:40` 对齐；压缩同节一段以守 140 行预算。 |
-| 2 | `notes/proposed/2026-11-12-bilingual-company.md` | 半实施 RFC 迁 `notes/implemented/`（状态 `部分交付`），剩余 A2/A3b/A4 开一张 issue 卡承接；或把 `notes/README.md:16` 的 proposed 定义改为「已批、未完全实施，剩余条目须有归宿」并同步 `proposal-graduated` 判据。**二选一，RFC 实施时定**；默认前者（毕业 = 每条有归宿）。 |
+| 2 | `notes/implemented/2026-11-12-bilingual-company.md`（原 proposed） | 半实施 RFC 迁 `notes/implemented/`（已于 2026-11-30 毕业）；剩余项由现行实施机制承接。 |
 | 3 | `docs/contracts/data-model.md:12` | 表头补 `读者` / `写者` 两列；行内填现有 carriers；不新增行，只加列。若某些行确实无读者，写 `—`。 |
 | 4 | `packages/company-pack/src/README.md:13` | 「四个 `/命令`」→「五个」；`:39` 的 A4 将来时改成「A4 未落地，勿引用；当前由 skill + review 守」。 |
 | 5 | `_backlog/triggers.md:5` | 不改「不收用户点名」的规矩；把 FTS 的 >100–200 页触发写回其 issue 卡（`新建:_backlog/issues/...` 或现有卡），`triggers.md` 只收可观察事件。 |

@@ -118,7 +118,7 @@ function atomicWriteFile(path: string, data: string): void {
     writeFileSync(temporary, data, { flag: 'wx' })
     renameSync(temporary, path)
   } catch (error) {
-    try { unlinkSync(temporary) } catch { /* 临时文件未创建或已 rename */ }
+    try { unlinkSync(temporary) } catch { /* intentional-fallback: temp file may already be renamed or uncreated before rethrowing */ }
     throw error
   }
 }
@@ -346,7 +346,7 @@ export function writeBundleManifest(
   if (plan.action === 'create' && existsSync(plan.path)) return { created: false, skipped: true, upgraded: false }
   const stalePath = plan.legacyPath ?? plan.previousVersionPath
   if (plan.action === 'upgrade' && stalePath !== undefined && existsSync(plan.path)) {
-    try { renameSync(plan.path, stalePath) } catch { /* 备份失败不阻塞写入；旧内容仍在 */ }
+    try { renameSync(plan.path, stalePath) } catch { /* intentional-fallback: backup rename is best-effort; atomic write proceeds safely */ }
   }
   writeCompanyAtomic(workspace, BUNDLE_MANIFEST_REL, `${JSON.stringify(plan.manifest, null, 2)}\n`)
   writeIdentityBackup(plan.backupPath, plan.manifest)

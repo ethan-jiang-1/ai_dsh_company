@@ -236,6 +236,20 @@ describe('R2 no-literal-cjk-or-punct · R3 no-type-escape · R4 hygiene', () => 
     expect(report.metrics.jsxDefaultValue).toBe(1)
     expect(report.metrics.failOpenUndefined).toBe(1)
     expect(formatStaticAuditReport(report)).toContain('FAIL [R3:no-type-escape]')
+
+    const abs = resolve(ROOT, 'packages/company-pack/src/client/bad-r4-ratchet.ts')
+    const r4Prog = createVirtualProgram({
+      [abs]: `
+        export function f(a?: string) {
+          try { if (a === undefined || a === 'ok') return 1 } catch {}
+          return 0
+        }
+      `,
+    })
+    const r4Fail = runStaticAudit(ROOT, { programs: [r4Prog], r4Caps: { silentCatch: 0, failOpenUndefined: 0 } })
+    expect(r4Fail.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toHaveLength(2)
+    const r4Pass = runStaticAudit(ROOT, { programs: [r4Prog], r4Caps: { silentCatch: 1, failOpenUndefined: 1 } })
+    expect(r4Pass.violations.filter(v => v.rule === 'R4:hygiene-ratchet')).toEqual([])
   })
 })
 

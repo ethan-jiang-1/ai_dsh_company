@@ -1,15 +1,12 @@
----
-status: proposed
-opened: 2026-11-12
----
-
-> **2026-11-12 最终范围修正**：用户明确只做界面呈现层（TAB / Label / button）。本文保留内部英文的盘面与原则；**I2 注释/日志/测试名、I3 开发者文档不做全量迁移**，不作为 UI 交付的验收条件。UI 落地 = [表达层 RFC](2026-11-12-bilingual-company.md) + [实施 Note](../implemented/2026-11-12-i18n-expression-role-pilot.md)。
-
 # 内部全英文 canonical + 表达层双语
 
-> 状态：proposed（已批，未实施）｜ 批准：用户 2026-11-12「同意你的想法……要么就全英文」｜ 上游：[问题卡](../../_backlog/_archive/settled_issues/2026-11-12-internal-english-canonical.md)
->
-> 本 RFC 接管 [表达层双语 RFC](2026-11-12-bilingual-company.md) 的**内部语言方向**：内部产品层全英文单份 canonical；表达层（UI/角色名/回执/输出）zh/en。旧 RFC 的 Phase B「中文正文 + `content/en` overlay」被本 RFC 取代；旧 RFC 的 Phase 0/A1–A4 表达层地基仍是现行。
+状态：已交付（产品层英文 canonical：persona/methods/templates/state 已落英文单份并由 `tests/presets/persona-english.spec.ts` / `tests/content/*-english.spec.ts` 守卫；I2 注释/日志与 I3 开发者文档经用户 2026-11-12 明确排除；2026-11-30 从 `notes/proposed/` 毕业）｜归类：决策记忆｜取代：无｜批准：用户 2026-11-12「同意你的想法……要么就全英文」｜上游：[问题卡](../../_backlog/_archive/settled_issues/2026-11-12-internal-english-canonical.md)
+
+> **2026-11-12 最终范围修正**：用户明确只做界面呈现层（TAB / Label / button）。本文保留内部英文的盘面与原则；**I2 注释/日志/测试名、I3 开发者文档不做全量迁移**，不作为 UI 交付的验收条件。UI 落地 = [表达层双语 Note](2026-11-12-bilingual-company.md) + [实施 Note](2026-11-12-i18n-expression-role-pilot.md)。
+
+## 决定
+
+- 内部产品内容（persona、methods、templates、state、领域 ID）收敛为英文单份 canonical，表达层（UI/角色显示名/命令回执）走 zh/en 双语字典；不建 `content/zh` + `content/en` 双份副本；I2 代码注释/日志与 I3 开发者文档不作全量迁移。
 
 ## 问题
 

@@ -36,11 +36,11 @@ export function run({ root, ok, fail }) {
   // 为什么：会话 system prompt 的常驻面 = 手册（上面两轴）+ 角色 persona prefix + skills catalog
   //   （skill-filesystem 把每个 SKILL.md 的 name+description 注入目录）。前两者有预算，后两者从没有过
   //   ——只加不减的常驻文本会安静吃掉上下文，且这里没有「读一次就知道花多少」的读取面。
-  // 判据（棘轮，只降不升；值 = 2026-11-16 实测最大者 +10% 取整）：persona ≤ 5120B（实测 ceo 4612B）、
+  // 判据（棘轮，只降不升；2026-11-30 M4 瘦身后从 5120B 收紧至 3328B）：persona ≤ 3328B、
   //   catalog ≤ 2304B（实测 vp-eng 2082B，8 个 skill）。超限先瘦身（persona 细则挪 CHARTER/skill；
   //   skill description 写短），确需提额须 Note 论证。
   // 负例留证 2026-11-16：ceo persona prefix 追加 600B 文本 → persona-budget 红点名 ceo；还原 → 绿。
-  const PERSONA_MAX_BYTES = 5_120
+  const PERSONA_MAX_BYTES = 3_328
   const CATALOG_MAX_BYTES = 2_304
   const personaProblems = []
   const catalogProblems = []
@@ -119,9 +119,9 @@ export function run({ root, ok, fail }) {
   // 为什么：此前只单看 T0 / persona / catalog，漏算了 host 按能力常驻注入的 `contracts/workflow.md`、
   //   `contracts/delegation/{spawn,fork,workflow,team,team-spawn,retry}.md`、capability header、
   //   `plan-mode.section`、`company:language` 与 `company:startup-settings`（最大 vp-eng 额外 ~11KB）。
-  // 判据（实测最大 +10% 取整，只降不升）：角色总常驻 ≤ 23296B（vp-eng 21007B）、support 总常驻 ≤ 3686B（worker-orchestrator 3351B）。
-  // 负例留证 2026-11-28：临时向 content/contracts/workflow.md 追加 3000B → `FAIL role-resident-budget: … vp-eng 24008B > 23296B`；还原 → 绿。
-  const ROLE_RESIDENT_MAX_BYTES = 23_296
+  // 判据（实测最大 +10% 取整，只降不升；2026-11-30 M4 瘦身后从 23296B 收紧至 21248B）：角色总常驻 ≤ 21248B、support 总常驻 ≤ 3686B。
+  // 负例留证 2026-11-28：临时向 content/contracts/workflow.md 追加 3000B → `FAIL role-resident-budget: … vp-eng … > …`；还原 → 绿。
+  const ROLE_RESIDENT_MAX_BYTES = 21_248
   const SUPPORT_RESIDENT_MAX_BYTES = 3_686
   const SUPPORT_PRESETS = new Set(['worker', 'worker-researcher', 'worker-orchestrator', 'quality-loop-producer', 'quality-loop-verifier'])
   const LANGUAGE_POLICY_CEILING_BYTES = 460

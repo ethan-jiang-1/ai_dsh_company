@@ -7,7 +7,7 @@ opened: 2026-11-12
 
 > 立卡：2026-11-12 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：用户 — 2026-11-12「要么就全英文」批准方向；agent — 结构门禁 + 语义审（表达层/内部层边界）
 >
-> **结论/去向**：rfc — [RFC](../../../notes/proposed/2026-11-12-internal-english-canonical.md)（已批，未实施；本卡随 RFC 成立归档）
+> **结论/去向**：rfc — [RFC/Note](../../../notes/implemented/2026-11-12-internal-english-canonical.md)（已批并毕业；本卡随 RFC 成立归档）
 >
 > 用户 2026-11-12：同意表达层双语；绕不过去的边界「只要统一了就行」；内部不能一半英文一半中文，**要么就全英文**。
 
@@ -31,7 +31,7 @@ opened: 2026-11-12
 - 旧 RFC 的 Phase 0/A1/A3a/A2-tab-shell 已落地：locale 字典、默认 zh、host 语言桥、页签壳、品牌；表达层基础不回退。
 - 旧 RFC 的 Phase B 原为「中文正文 + `content/en` overlay」，与用户「内部全英文」冲突；已由新 RFC 取代。
 - I1（内容/领域值/picker 英文）、I2（注释/日志/测试名英文）、I3（开发者文档英文）均未开始。
-- 详细盘面/阶段/验收 = [新 RFC](../../../notes/proposed/2026-11-12-internal-english-canonical.md)；表达层边界 = [方向材料](../research/bilingual-company/2026-11-12-expression-layer-direction.md)。
+- 详细盘面/阶段/验收 = [新 RFC/Note](../../../notes/implemented/2026-11-12-internal-english-canonical.md)；表达层边界 = [方向材料](../research/bilingual-company/2026-11-12-expression-layer-direction.md)。
 
 ## 范围与排除项
 

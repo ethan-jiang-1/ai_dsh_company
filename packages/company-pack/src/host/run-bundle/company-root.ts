@@ -216,7 +216,7 @@ function writeAtomicAtRoot(
     recheckParent(root, traversedPrefixes, parentSegments, parentReal, deps.realpath ?? realpathSync, lang)
     ;(deps.rename ?? renameSync)(temporary, target)
   } catch (error) {
-    try { (deps.unlink ?? unlinkSync)(temporary) } catch { /* 未创建/已 rename */ }
+    try { (deps.unlink ?? unlinkSync)(temporary) } catch { /* intentional-fallback: temp file may already be renamed or uncreated before rethrowing */ }
     throw error
   }
 }

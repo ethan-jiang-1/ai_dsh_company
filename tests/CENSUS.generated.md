@@ -9,7 +9,7 @@
 |---|---|
 | 冒烟 | 20 |
 | 探针 | 6 |
-| 结构门禁 | 75 |
+| 结构门禁 | 74 |
 | keyless spec 文件 | 296 |
 | 门禁自测（tests/checks） | 13 |
 | fast lane | 4 |
@@ -46,7 +46,7 @@
 | snapshot-motion | classic | fast + weekly | 会话持久化 | example | 3 |
 | client-load | browser | surface + weekly | client UI | example | 11 |
 | preset | classic | surface + weekly | 配置组合 | example | 14 |
-| replay | classic | surface + weekly | 会话持久化 | example | 15 |
+| replay | classic | surface + weekly | 会话持久化 | example | 14 |
 | company-entry | classic | weekly | 配置组合 | example | 2 |
 | install-lifecycle | classic | weekly | 配置组合 | example | 2 |
 | isolation-matrix | classic | weekly | 配置组合 | example | 1 |

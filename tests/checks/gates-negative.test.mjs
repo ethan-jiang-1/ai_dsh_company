@@ -35,6 +35,7 @@ import * as packShape from '../../checks/gates/pack-shape.mjs'
 import * as presetRowDeps from '../../checks/gates/preset-row-deps.mjs'
 import * as handbookBudget from '../../checks/gates/handbook-budget.mjs'
 import * as releaseReady from '../../checks/gates/release-ready.mjs'
+import * as gateWiring from '../../checks/gates/gate-wiring.mjs'
 import { mutateFile } from '../support/mutation.mjs'
 
 const ROOT = new URL('../../', import.meta.url).pathname
@@ -484,6 +485,21 @@ const mutateOrFail = (label, path, transform) => {
     writeFileSync(shippedReadmePath, `${origShipped}\n- The Plugins page shows the bundle and all eleven preset rows without a broken marker.\n`)
     report('release-ready：ui-plugin-manager 禁用态下旧 Plugins 页验装文案 → 红', run(releaseReady, root), '已禁用 ui-plugin-manager')
     writeFileSync(shippedReadmePath, origShipped)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}
+
+{
+  // 2026-11-30 M4 负例：gate-wiring 门禁总数封顶棘轮（MAX_GATES=74）+ 孤儿门禁拦截。
+  const root = mkdtempSync(join(tmpdir(), 'gates-m4-wiring-'))
+  try {
+    mkdirSync(join(root, 'checks'), { recursive: true })
+    cpSync(join(ROOT, 'checks/gates'), join(root, 'checks/gates'), { recursive: true })
+    cpSync(join(ROOT, 'checks/run-gates.mjs'), join(root, 'checks/run-gates.mjs'))
+    writeFileSync(join(root, 'checks/gates/zz-extra-gate.mjs'), 'export function run() {}\n')
+    report('gate-wiring：孤儿门禁 → 红', run(gateWiring, root), '未在 run-gates.mjs 接线')
+    const runnerPath = join(root, 'checks/run-gates.mjs')
+    writeFileSync(runnerPath, `${readFileSync(runnerPath, 'utf8')}\nimport * as zzExtraGate from './gates/zz-extra-gate.mjs'\n`)
+    report('gate-wiring：门禁总数超 MAX_GATES=74 → 红', run(gateWiring, root), '超过封顶 74')
   } finally { rmSync(root, { recursive: true, force: true }) }
 }
 

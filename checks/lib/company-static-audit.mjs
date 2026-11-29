@@ -12,8 +12,9 @@
  *   ratchet in `src/lib/**` and `src/host/**` (host ratchet map; host entry `src/index.ts` included).
  * - R3 (`no-type-escape`, blocking for `undefined/null as never`; baseline for remaining): AST check for
  *   type escapes (`undefined/null as never`, general `as never`, and `JSON.parse(...) as T`).
- * - R4 (`hygiene-smells`, read-only): Counts silent catches without `// intentional-fallback:`, JSX
- *   `defaultValue=`, and `x === undefined || ...` fail-open guards.
+ * - R4 (`hygiene-ratchet`, blocking ratchet on full scan): Counts silent catches without
+ *   `// intentional-fallback:`, JSX `defaultValue=`, and `x === undefined || ...` fail-open guards;
+ *   enforces non-increasing caps (`R4_RATCHET_CAPS`) for `silentCatch` and `failOpenUndefined`.
  * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape`, `no-client-module-singleton` & `no-fake-cordis-ctx`, blocking):
  *   Forbids raw `<agent>.ctx.inject(...)` in `src/host/**` outside `for-each-agent.ts` (must use `injectEachAgent`),
  *   forbids escaping the child fiber inside `<ctx>.inject([...], (scoped) => ...)` by calling `<ctx>.effect(...)`,
@@ -29,6 +30,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
+
+/** R4 可观测性/静默吞错棘轮上限（只降不升；2026-11-30 M4 从只读基线升级为阻断棘轮）。 */
+export const R4_RATCHET_CAPS = Object.freeze({
+  silentCatch: 44,
+  failOpenUndefined: 52,
+})
 
 const CLIENT_DICT_FILES = new Set([
   'packages/company-pack/src/client/locales.ts',
@@ -971,7 +978,7 @@ function checkCordisLifecycleRules(sf, relFile, violations) {
 /**
  * Run R1/R2/R3/R4/R5 static audit across one or more TypeScript programs.
  * @param {string} root - Repository root.
- * @param {{ tsconfigs?: readonly string[]; programs?: readonly ts.Program[] }} [options]
+ * @param {{ tsconfigs?: readonly string[]; programs?: readonly ts.Program[]; r4Caps?: { readonly silentCatch?: number; readonly failOpenUndefined?: number } }} [options]
  */
 export function runStaticAudit(root, options = {}) {
   const tsconfigRelPaths = options.tsconfigs ?? [
@@ -1038,6 +1045,28 @@ export function runStaticAudit(root, options = {}) {
         const sf = ts.createSourceFile(join(hostIndexDir, name), text, ts.ScriptTarget.Latest, true)
         checkCordisLifecycleRules(sf, relFile, violations)
       }
+    }
+  }
+
+  const r4Caps = options.r4Caps ?? (options.programs === undefined ? R4_RATCHET_CAPS : undefined)
+  if (r4Caps !== undefined) {
+    if (r4Caps.silentCatch !== undefined && metrics.silentCatch > r4Caps.silentCatch) {
+      violations.push({
+        rule: 'R4:hygiene-ratchet',
+        file: 'packages/company-pack/src',
+        line: 1,
+        col: 1,
+        message: `silentCatch count ${String(metrics.silentCatch)} exceeds ratchet cap ${String(r4Caps.silentCatch)} — log via ctx.logger or mark /* intentional-fallback: <reason> */`,
+      })
+    }
+    if (r4Caps.failOpenUndefined !== undefined && metrics.failOpenUndefined > r4Caps.failOpenUndefined) {
+      violations.push({
+        rule: 'R4:hygiene-ratchet',
+        file: 'packages/company-pack/src',
+        line: 1,
+        col: 1,
+        message: `failOpenUndefined count ${String(metrics.failOpenUndefined)} exceeds ratchet cap ${String(r4Caps.failOpenUndefined)} — avoid fail-open \`x === undefined || ...\``,
+      })
     }
   }
 
