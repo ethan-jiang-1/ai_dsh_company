@@ -63,5 +63,5 @@
 - [covered] Per-Agent 双边 fiber 释放、全量 Spec 类型覆盖、`137 == 137` 单源包契约、三向依赖镜像、角色常驻总预算与双语诊断命令 → [`tests/checks/gates-negative.test.mjs`](../../tests/checks/gates-negative.test.mjs)
 - [covered] `0.11.11` 真实打包安装、首启落盘、11 预设真挂载、浏览器首屏、隔离视觉金样与无 key 会话重放 → [`checks/lanes/release.entry.mjs`](../../checks/lanes/release.entry.mjs)
 - [policy] `npm publish` 与公开市场索引托管属人工发布交接，保留 `market-index.staged.json` 防误托管哨兵 → [`docs/guides/publish-handoff.md`](../../docs/guides/publish-handoff.md)
-- [environment-gap] 真模型多角色端到端探针（需在线消耗 `DEEPSEEK_API_KEY` 配额，不进自动化回归门）→ [`checks/lanes/product-team-e2e.entry.mjs`](../../checks/lanes/product-team-e2e.entry.mjs)
+- [environment-gap] 真模型多角色端到端探针（需在线消耗 `DEEPSEEK_API_KEY` 配额，不进自动化回归门）→ [`checks/lanes/behavior-eval.entry.mjs`](../../checks/lanes/behavior-eval.entry.mjs)
 - [unprovable] 跨平台 Desktop GUI 真机安装未逐平台认证（发布合同已明示适用边界）→ [`docs/contracts/release.md`](../../docs/contracts/release.md)

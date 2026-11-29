@@ -1,16 +1,18 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-29
 ---
 
 # 推敲：Agent 评估与演化 Eval Wave 2 — 基于 DSH-SDK 与只读快照的薄多跑行为评估底座（`Rc/Mb` + `pass^k` + 条件 NFR）
 
-> 立卡：2026-11-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — `notes/implemented/<日期>-eval-wave2-dsh-sdk-eval-harness.md`（待实施落地后填实链接）
+> **结论/去向**：note — [Eval Wave 2 实现 Note](../../../notes/implemented/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)
+>
+> **审查**：agent（独立只读盲审）— `fb8c6cac-0012-4f55-8f17-9a45454907c7`（首轮 4 Blocker + 6 Suggestion 全清零；二轮 PASS / 0 Blocker）
 
 **问题与期望结果：** 当前本仓全部真模型验证（`product-team-e2e`、`presence-e2e`、`attention-e2e`、`human-loop-e2e`、`entry-probe`）各自手写 `startWeb + cookie + RPC + sleep` 轮询，且同时存在四大结构失真：① 全员 `n=1` 单跑，没有无偏 `pass@k` / `pass^k` 与跨跑噪声底，无法分辨模型/Prompt 改动是真增益还是采样骰子；② 共享同一个可变目录 `runtime/rehearsal-workspace`，不验无关文件附带损伤 `Mb = 0`，也不做评测器“空操作必判 FAIL / 参考解必判 PASS”前置自检；③ 缺乏 `(model_snapshot_id, pack_git_sha, eval_dataset_sha)` 三元组版本锁与逐题条件 NFR（分母 `M_old = 1`）账本；④ 像 `product-team-e2e.entry.mjs` 这类用例在 prompt 里手把手喂了工具名与任务板 DAG。期望在**零修改 `vendor/dsh/`**、**不自造重平台**的前提下，基于 `@deepseek-ai/dsh-sdk-client` + `sandbox-local` + `captureWorkspaceSnapshot` + Wave 1 Minefield 判分器，落成一套 ~250–350 行薄胶水的 DSH 原生多跑行为评估底座。
-**当前情况：** `vendor/dsh/packages/sdk/client/`（`DeepSeekHarness` / `subscribeSessionTree`）、`vendor/dsh/packages/sandbox/`（`sandbox-local`）与 `vendor/dsh/packages/test-support/session-snapshot/src/workspace.ts`（`captureWorkspaceSnapshot`）均已核实可用（见 [DSH 原生能力核查](../research/agent-eval-and-harness-evolution/2026-11-29-dsh-native-eval-primitives.md)）；建议在 **Eval Wave 1 归档之后**执行本卡。
+**当前情况：** `vendor/dsh/packages/sdk/client/`（`DeepSeekHarness` / `subscribeSessionTree`）、`vendor/dsh/packages/sandbox/`（`sandbox-local`）与 `vendor/dsh/packages/test-support/session-snapshot/src/workspace.ts`（`captureWorkspaceSnapshot`）均已核实可用（见 [DSH 原生能力核查](../../research/agent-eval-and-harness-evolution/2026-11-29-dsh-native-eval-primitives.md)）；已按 Eval Wave 2 顺序落地并归档。
 **未决问题：** 需在 Slice 2A 首步实测 `DeepSeekHarness` 在本仓挂载 `company-pack` patch 与指定 `agentPreset`（如 `ceo` / `vp-eng`）及 `sandbox-local` 的最小启动形态；若 `sdk` profile 缺某项公司必需行（如 `agent-team`），需用薄 eval overlay 补齐并记录边界，绝不改 `vendor/dsh/`。
 **下一步：** Eval Wave 1 结项且用户以 `/goal` 触发本卡后，按 Slice 2A → 2B → 2C 顺序落地并经独立只读盲审归档。
 
@@ -78,9 +80,10 @@ opened: 2026-11-29
 
 ## 落地证据
 
-- **立卡基线（2026-11-29 只读审计实测；待 `/goal` 实施落地后回填终态改动面与红→绿结果）**：
-  - 基线命令：`rg -n "REHEARSAL_REL|spawn_teammate" checks/lanes/product-team-e2e.entry.mjs`（确认共享 `runtime/rehearsal-workspace`、单跑 `n=1`、L63 直接手把手指定 `spawn_teammate`）；
-  - 待实施系统面：`tools/lib/`（评估统计与快照差分）、`checks/lanes/`（薄多跑评估入口）、`tools/lib/core/asset-lanes.mjs`、`tests/tools/`、`tests/failure-classes.md`。
+- **终态改动与验证（2026-11-29 实测全绿；`vendor/dsh/` 0 字节改动）**：
+  - Slice 2A：`tools/lib/eval/behavior-eval.mjs` 落成 `Rc/Mb` 差分（含 `T=0` 防除零、DSH `WorkspaceBinaryFileSnapshot.base64`、`allowUnchanged` 防偷渡）、`verifyOraclePreflight`/`runOraclePreflight`（No-op/Gold 双检）、精确 `BigInt` 无偏 `pass@k`/`pass^k` + Wilson CI + 双控噪声底、`M_old=1` 条件 NFR（含基线 `coreRedline: false` 升级 `true` 一票否决）与三元组/禁缓存/全集校验；
+  - Slice 2B & 2C：`tools/lib/eval/behavior-eval-cases.mjs`（含不喂答案 `ceo-product-def-two-piece`）+ `checks/lanes/lib/sdk-eval-preset-bridge.mjs`（via `--patch` 挂接 `company-pack` 预设，不改 `vendor/dsh/` 与生产包）+ `sdk-eval-driver.mjs` + `checks/lanes/behavior-eval.entry.mjs`（每 `(case_id, trial)` 独立 `mkdtempSync` + `DSH_HOME` + `workspace-write` + `zstdText` 多角色恢复）；退役 `checks/lanes/product-team-e2e.entry.mjs`，更新 `tools/lib/core/asset-lanes.mjs`、`tests/failure-classes.md`、`docs/contracts/delegation.md`、`tests/README.md` 与 `docs/decisions.md#d74`；
+  - 验证实证：`tests/tools/behavior-eval.spec.ts` + `behavior-eval-cases.spec.ts` 16/16 PASS、`node checks/lanes/behavior-eval.entry.mjs --mock --baseline ...` exit 0（No-op / `Mb=1` / `two-artifact-shortcut` 全阻断 + `repeat=3` Gold `pass^3=1.0000` + Conditional NFR `0.00%`）；全仓 `verify`/`typecheck`/`lint`/`dup`/`test:checks`/`notes:audit`/`test`/`coverage:ratchet` 全绿（详见 Note 验证表）。
 
 ## 关闭条件
 

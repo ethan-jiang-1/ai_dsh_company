@@ -27,7 +27,7 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义；D28——清单随�
 
 | 改动面 | 最窄检查（先跑这个） | 受影响时升档 | 同 diff 义务（政策原则 = [testing.md §2](../docs/testing.md)） |
 |---|---|---|---|
-| persona / skill 文案（`packages/company-pack/presets/`） | `pnpm test tests/presets` | [preset-smoke](../checks/lanes/preset.entry.mjs) | **行为判据面**改动（改变"模型被要求做什么/判据怎么落"）→ 场景同 diff 必带（两件套组队 = [product-team-e2e-smoke](../checks/lanes/product-team-e2e.entry.mjs)）；纯措辞润色 → 连通档兜 |
+| persona / skill 文案（`packages/company-pack/presets/`） | `pnpm test tests/presets` | [preset-smoke](../checks/lanes/preset.entry.mjs) | **行为判据面**改动（改变"模型被要求做什么/判据怎么落"）→ 场景同 diff 必带（DSH-SDK 不喂答案两件套 = [behavior-eval](../checks/lanes/behavior-eval.entry.mjs)）；纯措辞润色 → 连通档兜 |
 | 手册 / CHARTER / 模板（`packages/company-pack/content/`——**只读注入面**；host 注入，不落 workspace） | `pnpm verify`（handbook-budget + **replay-fixture-freshness**：runnable 场景的注入新鲜度静态比对） | [handbook.spec](./host/prompt/handbook.spec.ts)（keyless：content/override/section 注册）+ 受影响 replay 场景重跑（[replay-smoke](../checks/lanes/replay.e2e.mjs)：4 角色矩阵与 `foundation-workspace`） | 注入内容变化 ⇒ 受影响 runnable 场景**同 diff 刷新/重录**（authored 场景用 `--refresh`）或声明降档（带日期理由）；规矩变化 ⇒ 行为判据面义务同上行 |
 | bundle / preset 行 config（机制面） | `pnpm test tests/presets` | + [delegation-smoke](../checks/lanes/delegation.entry.mjs)（工具行） | 同 diff 必带 |
 | workflow/subagent 机制面（schema 语义 / 结果渲染 / 委派控制面 / retry 深度与注册面） | `pnpm test tests/contract`（真引擎渲染与子集语义）+ `pnpm test tests/host/delegation/delegation-control.spec.ts` + `pnpm test tests/presets/delegation-retry.spec.ts tests/host/delegation/subagent-retry.spec.ts` | `node --import tsx/esm checks/lanes/workflow-contract.e2e.mjs`（keyless 机制档；改组合行或升 pin） | 上游修好时按 [收口 Note](../notes/implemented/2026-11-08-delegation-contract-repair.md) 的退役条件删规则/工具 |

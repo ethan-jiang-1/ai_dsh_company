@@ -881,6 +881,14 @@
       "statements": 96.29,
       "branches": 94.62
     },
+    "tools/lib/eval/behavior-eval-cases.mjs": {
+      "statements": 100,
+      "branches": 88.57
+    },
+    "tools/lib/eval/behavior-eval.mjs": {
+      "statements": 88.47,
+      "branches": 78.8
+    },
     "tools/lib/probe/cdp-attach.mjs": {
       "statements": 100,
       "branches": 100
@@ -946,8 +954,8 @@
       "branches": 96.87
     },
     "tools/lib/session/motion-trajectory-oracle.mjs": {
-      "statements": 91.34,
-      "branches": 75.45
+      "statements": 91.64,
+      "branches": 80.73
     },
     "tools/lib/session/notes-audit.mjs": {
       "statements": 96.55,

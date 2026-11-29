@@ -30,7 +30,7 @@ intent: 对照两组 FAQ 与本仓现有资产，解释补洞循环的结构性�
 | 共享原语 + 同类复发升格 | [既有决定：11](../../../../notes/implemented/2026-11-14-test-asset-leverage.md)与[复发规则：30](../../../../tests/failure-classes.md)已有；Markdown 的[独立 AST 差分](../../../../tests/lib/docs/markdown-shape.property.spec.ts#L85)真在比较结构 | 有能力拦一类错误，但只能覆盖生成器表达的语法和比较的投影；不能据此说所有解析或所有业务行为都受保 |
 | 静态 config 必填检查 | [实现](../../../../checks/gates/preset-required-config.mjs#L70)收集 config 下任意更深层键；只遍历角色清单，且[跳过无 config 行](../../../../checks/gates/preset-required-config.mjs#L80) | “识别到 20 行”不等于每行被正确校验；新增 YAML 形状可能落到旧判据之外，见实验 A |
 | 发布证据绑定源码和产物 | [就绪函数](../../../../tools/lib/release/readiness.mjs#L71)要求 verify/test 为 pass，再拒绝已出现的非 pass 值；[现有测试](../../../../tests/repo/release/docs-only.spec.ts#L59)也以两个键作为全对齐样本 | 同一错误假设可以同时进入实现与测试；缺记录不同于有失败记录，见实验 B |
-| CEO 组队真模型检查 | [题目](../../../../checks/lanes/product-team-e2e.entry.mjs#L59)指定成员、工具、任务与依赖；[停止条件](../../../../checks/lanes/product-team-e2e.entry.mjs#L105)是中间投影出现 | 能证明指定路线和投影接线，不能证明自主选路、最终产物或完成交付；“跑了真模型”仍会证明错命题 |
+| CEO 组队真模型检查 | 原 `product-team-e2e` [题目](../../../../checks/lanes/behavior-eval.entry.mjs)（Wave 2 已退旧喂答案脚本并升格不喂答案底座）指定成员、工具、任务与依赖；停止条件为中间投影出现 | 能证明指定路线和投影接线，不能证明自主选路、最终产物或完成交付；“跑了真模型”仍会证明错命题 |
 | 场景同 diff、回放新鲜度 | [当前场景盘面：10](../../../../snapshots/README.md)仅 foundation 文件工具合成回放、空壳 UI 金样和入口答卷；[宪法：43](../../../../docs/testing.md)明说公司行为回放已移部署仓 | 产品仓缺少可独立复跑的公司任务轨迹；管线可跑不能代替行为覆盖，需有合成场景或可查的外部证据关联 |
 | 按面强制选检查 | [注册表](../../../../tools/lib/core/asset-lanes.mjs#L367)让 preset 改动跑挂载；[模型行为资产：66](../../../../tests/CENSUS.generated.md)仍是手动档 | 是覆盖接线，不自动保证每次行为变化有相应决策和结果评估；不能把选到 lane 等同于验证充分 |
 | hook 与 CI | [本地 hook](../../../../.githooks/pre-push#L32)跑较多行为检查；[PR CI](../../../../.github/workflows/ci.yml#L21)止于 verify，完整干净环境检查另有周期 | 执行位置有已解释的成本取舍，但“本地跑过”“所有提交必经”“干净安装跑过”是不同保证 |
@@ -84,7 +84,7 @@ intent: 对照两组 FAQ 与本仓现有资产，解释补洞循环的结构性�
 
 ### B. 用一个合成业务任务打通“组装→决策→成果”
 
-- 从[现有组队检查](../../../../checks/lanes/product-team-e2e.entry.mjs#L59)的承诺出发，先裁清它要测机制还是自主决策；复用驱动，不保留夸大的名称与注释。
+- 从[现有组队检查](../../../../checks/lanes/behavior-eval.entry.mjs)（原 `product-team-e2e`）的承诺出发，先裁清它要测机制还是自主决策；复用驱动，不保留夸大的名称与注释。
 - 固定路线题继续检查机制；另给不泄漏路线的业务目标，配一个只需单职能结果的反题。若产品承诺某种任务关系，再检查该关系；否则允许已认可的多种合理路线。
 - 资料与交付验收先写：完成终态、必要文件、内容对应与来源、关键引用或计算、获准目录/原件保护；缺资料版与补齐版成对。不把 exact wording 或 verifier 的 pass 作为成果正确性。
 - 首次真模型运行在独立 home/临时 workspace 且有调用、墙钟、成本预算；保留原始结果。工程轨迹可脱敏后接入真实 company-pack 组合的合成回放，最终期望不随 record/refresh 自动更新。

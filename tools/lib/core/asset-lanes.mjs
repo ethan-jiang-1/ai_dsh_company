@@ -64,7 +64,7 @@ export const FAILURE_CLASS_BY_NAME = {
   'release': '导出形态',
   'probe': '模型可见文本',
   'delegation': '工具定义',
-  'product-team-e2e': '模型可见文本',
+  'behavior-eval': 'Agent行为合规',
   'attention-e2e': '模型可见文本',
   'human-loop-e2e': '模型可见文本',
   'entry-probe': '文档指针',
@@ -184,9 +184,10 @@ export const ASSETS = [
     why: '模型可见工具目录与 shadow 边界',
     manualReason: '真模型 1 条 prompt（升 pin 或委托边界改动时）',
   }),
-  define('product-team-e2e', 'model', [], {
-    why: 'CEO 组队判据与命名委托快捷路径',
-    manualReason: '真模型 ~$1，按组队/判据面验收触发',
+  define('behavior-eval', 'model', [], {
+    shape: 'model',
+    why: 'DSH-SDK 隔离多跑行为评估（Rc/Mb=0 + Minefield + pass^k + 条件 NFR；吸收原 product-team-e2e 为不喂答案场景）',
+    manualReason: '真模型 ~$1–3/repeat=3（--mock 支持无 key 闭环）；按行为判据/preset 职责/delegation 改动验收触发',
   }),
   define('attention-e2e', 'model', [], {
     why: '人机三节点全回路（触线→审批→面板→人批→继续）',
@@ -666,7 +667,7 @@ export const SUFFIX_BY_NAME = {
   'present-catalog': 'e2e',
   'preset': 'entry',
   'probe': 'entry',
-  'product-team-e2e': 'entry',
+  'behavior-eval': 'entry',
   'release': 'entry',
   'replay': 'e2e',
   'snapshot-motion': 'e2e',

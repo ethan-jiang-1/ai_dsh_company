@@ -73,6 +73,7 @@
 | <a id="d71"></a>D71 | `root → docs/` 16 文件骨架（顶层 6 + 三分区）、UTF-8 字节预算、自动包目录与双向命令表 | [16-file alignment Note](../notes/implemented/2026-11-27-docs-16-file-standard-alignment.md) |
 | <a id="d72"></a>D72 | 13 维接手全绿护栏：双 owner 注入原语、全量 spec 进 tsc、137 单源包+三向依赖、总常驻预算与诊断自检 | [13d-readiness Note](../notes/implemented/2026-11-28-all-green-13d-readiness-closure.md) |
 | <a id="d73"></a>D73 | Eval Wave 1：清理 probe 坏正则/8 项游离资产；离线 6 红线 Minefield+DAG+first-attempt 接入 `diagnose --tree` | [Wave 1 Note](../notes/implemented/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) |
+| <a id="d74"></a>D74 | Eval Wave 2：DSH-SDK 隔离多跑（`Rc/Mb=0` + 自检 + `pass^k` + `M_old=1` NFR + 三元组锁，吸收 `product-team-e2e`） | [Wave 2 Note](../notes/implemented/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) |
 
 ## 已退役
 

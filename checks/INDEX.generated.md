@@ -5,8 +5,9 @@
 
 ## 冒烟 / 真实入口（checks/lanes/，22 = 20 assets + 2 runners）
 
-[attention-e2e.entry](lanes/attention-e2e.entry.mjs) · [channel-matrix.entry](lanes/channel-matrix.entry.mjs)
-[client-load.entry](lanes/client-load.entry.mjs) · [company-entry.entry](lanes/company-entry.entry.mjs)
+[attention-e2e.entry](lanes/attention-e2e.entry.mjs) · [behavior-eval.entry](lanes/behavior-eval.entry.mjs)
+[channel-matrix.entry](lanes/channel-matrix.entry.mjs) · [client-load.entry](lanes/client-load.entry.mjs)
+[company-entry.entry](lanes/company-entry.entry.mjs)
 [company-root-process.e2e](lanes/company-root-process.e2e.mjs)
 [delegation.entry](lanes/delegation.entry.mjs) · [entry-probe.entry](lanes/entry-probe.entry.mjs)
 [fast-lane](lanes/fast-lane.mjs) · [generative.e2e](lanes/generative.e2e.mjs)
@@ -14,10 +15,9 @@
 [install-lifecycle.entry](lanes/install-lifecycle.entry.mjs)
 [isolation-matrix.entry](lanes/isolation-matrix.entry.mjs) · [keyless-lane](lanes/keyless-lane.mjs)
 [present-catalog.e2e](lanes/present-catalog.e2e.mjs) · [preset.entry](lanes/preset.entry.mjs)
-[probe.entry](lanes/probe.entry.mjs) · [product-team-e2e.entry](lanes/product-team-e2e.entry.mjs)
-[release.entry](lanes/release.entry.mjs) · [replay.e2e](lanes/replay.e2e.mjs)
-[snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs) · [ui-scene.entry](lanes/ui-scene.entry.mjs)
-[workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
+[probe.entry](lanes/probe.entry.mjs) · [release.entry](lanes/release.entry.mjs)
+[replay.e2e](lanes/replay.e2e.mjs) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs)
+[ui-scene.entry](lanes/ui-scene.entry.mjs) · [workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
 
 ## 盘面审计（checks/audit/，9）
 
