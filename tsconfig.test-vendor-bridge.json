@@ -21,6 +21,7 @@
     "tests/host/index/host-loader-and-testkit.spec.ts",
     "tests/host/ledger/presented-domain-real.spec.ts",
     "tests/host/logging/host-observability-real-persistence.spec.ts",
+    "tests/session/motion-trajectory-vendor-bridge.spec.ts",
     "tests/contract/**/*.spec.ts",
     "tests/support/temp-env.ts"
   ],

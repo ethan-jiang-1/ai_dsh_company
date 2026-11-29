@@ -15,8 +15,8 @@ import { consumerCount } from '../../../tools/lib/repo/asset-consumers.mjs'
  *   入口总数不变，非能力增长）——探针 cap 59→66 与迁移同 diff；此后新增仍只降不升。
  */
 const MAX_GATES = 75
-const MAX_SMOKES = 21
-const MAX_PROBES = 8
+const MAX_SMOKES = 20
+const MAX_PROBES = 6
 
 function probeFiles() {
   const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {

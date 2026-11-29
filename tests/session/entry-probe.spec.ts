@@ -187,3 +187,13 @@ describe('coding 指令与公司运行指令分开', () => {
     expect(() => assertCodingBaseline('# AGENTS.md — 本仓库的入口链\nvendor 铁律\n# 梦之队 · 公司手册')).toThrow('混入')
   })
 })
+
+describe('entry-probe.entry.mjs 只读静态合同', () => {
+  it('绑定 entry-probe overlay、standard preset、read-only 权限与 expectedTag 校验', () => {
+    const source = readFileSync(join(process.cwd(), 'checks/lanes/entry-probe.entry.mjs'), 'utf8')
+    expect(source).toContain('run/entry-probe.patch.yml')
+    expect(source).toContain("DSH_PERMISSION_MODE: 'read-only'")
+    expect(source).toContain("agentPreset: 'standard'")
+    expect(source).toContain('evaluateEntryProbe(reply, readSource, { expectedTag })')
+  })
+})

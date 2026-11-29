@@ -16,7 +16,7 @@
 | CLI 集成（`snapshot-motion-smoke`；真实 CLI + 临时 fixture，不进 `pnpm test`） | 真实 CLI 进程路径 | 语义 |
 | 发布与分发（`release-smoke`） | 安装形状、built 入口可达 | 语义 |
 | 认证档（真模型） | 真行为 | 跨面正确 |
-| 行为质量档（`probe --full`；`candidate-scan-eval` 已耗——语料移出本仓，恢复语料时重跑） | 角色内容质量 | 机制回归 |
+| 行为质量档（`candidate-scan-eval` 已耗——语料移出本仓，恢复语料时重跑；角色行为评估见第 8 级底座） | 候选扫描内容质量 | 机制回归 |
 
 换档先问"这一层能证明我关心的性质吗"，不为安心堆档。
 

@@ -396,4 +396,92 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       llmMs: 700,
     })
   })
+
+  it('trajectory 与 attempts 折算：seat-guard / team/task / skill-invocation / request_signoff / interrupted 恢复', () => {
+    const summary = summarize([
+      { type: 'session', id: 'tr-1', cwd: '/ws', agentPreset: 'worker', createdAt: 1000 },
+      { type: 'turn/start', time: 1010, data: { turn: 1 } },
+      { type: 'plugin:company/seat-guard', time: 1020, data: { tool: 'spawn_teammate', preset: 'worker', reason: 'support-seat-no-team' } },
+      { type: 'user/message', time: 1030, data: { source: { kind: 'skill-invocation', name: 'check-skill' } } },
+      { type: 'team/task', time: 1040, data: { task: { id: 'task-1', subject: 'MRD', status: 'completed', owner: 'cmo', blockedBy: [] } } },
+      { type: 'tool/call', time: 1050, data: { callId: 'sig1', name: 'request_signoff', arguments: JSON.stringify({ line: 'floor', summary: 'over line' }) } },
+      { type: 'tool/call', time: 1060, data: { callId: 'pr1', name: 'present', arguments: JSON.stringify({ files: [null, { path: '' }, { path: '.dsh-company/deliverables/2026-11-29-z/final.md' }] }) } },
+      { type: 'deliverables/presented', time: 1070, data: { turn: 1, callId: 'pr1', files: [{ path: '.dsh-company/deliverables/2026-11-29-z/final.md' }] } },
+      { type: 'turn/end', time: 1080, data: { turn: 1, reason: { kind: 'error', error: 'transient' } } },
+      { type: 'turn/start', time: 1090, data: { turn: 2 } },
+      { type: 'turn/end', time: 1100, data: { turn: 2, reason: { kind: 'completed' } } },
+    ])
+    expect(summary.trajectory.actions.map((a: { kind: string }) => a.kind)).toEqual([
+      'seat-guard',
+      'skill-invoke',
+      'team-task',
+      'signoff-call',
+      'present-call',
+      'presented',
+    ])
+    expect(summary.attempts).toMatchObject({
+      firstTurnOutcome: 'error',
+      lastTurnOutcome: 'completed',
+      firstAttemptSucceeded: false,
+      finalSuccess: true,
+      retryMasked: true,
+    })
+
+    const interruptedOnly = summarize([
+      { type: 'session', id: 'int-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+    ])
+    expect(interruptedOnly.attempts).toMatchObject({
+      firstTurnOutcome: 'interrupted',
+      lastTurnOutcome: 'interrupted',
+      firstAttemptSucceeded: false,
+      finalSuccess: false,
+      retryMasked: false,
+    })
+
+    // approval/asked 带 callId 不得覆盖 signoff-call 索引；summarizeSessionTree 聚合 toolCallsByName（含 cultivation_propose）
+    const signoffErrTree = summarizeTree([
+      { type: 'session', id: 'sig-err-lead', cwd: '/ws', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'sc-1', name: 'request_signoff', arguments: JSON.stringify({ line: 'floor', summary: 'x' }) } },
+      { type: 'approval/asked', data: { id: 'a-1', callId: 'sc-1', toolName: 'request_signoff' } },
+      { type: 'tool/result', data: { message: { toolCallId: 'sc-1', isError: true, content: [{ type: 'text', text: 'failed' }] } } },
+      { type: 'tool/call', data: { callId: 'cp-1', name: 'cultivation_propose', arguments: '{}' } },
+      { type: 'subagent/catalog', data: { childId: 'c-sub', label: 'task', mode: 'one-shot' } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [{
+      id: 'c-sub',
+      records: [
+        { type: 'session', id: 'c-sub', parentSession: 'sig-err-lead', agentPreset: 'vp-eng', delegationDepth: 1 },
+        { type: 'turn/start', data: { turn: 1 } },
+        { type: 'tool/call', data: { callId: 'cp-2', name: 'cultivation_propose', arguments: '{}' } },
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      ],
+    }])
+    const leadActions = signoffErrTree.nodes[0].trajectory.actions
+    expect(leadActions.find((a: { kind: string }) => a.kind === 'signoff-call').ok).toBe(false)
+    expect(signoffErrTree.totals.toolCallsByName).toEqual({
+      request_signoff: 1,
+      cultivation_propose: 2,
+    })
+
+    // 仅含 assistant/attempt 且无 turn 的子节点不得被 nodeHasActivity 当成空节点跳过
+    const attemptOnlyChildTree = summarizeTree([
+      { type: 'session', id: 'lead-ao', cwd: '/ws', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'subagent/catalog', data: { childId: 'c-ao', label: 'fail', mode: 'one-shot' } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [{
+      id: 'c-ao',
+      records: [
+        { type: 'session', id: 'c-ao', parentSession: 'lead-ao', agentPreset: 'vp-eng', delegationDepth: 1 },
+        { type: 'assistant/attempt', data: { turn: 1, step: 0, stream: [] } },
+      ],
+    }])
+    expect(attemptOnlyChildTree.firstAttempt).toMatchObject({
+      firstAttemptSucceeded: false,
+      finalSuccess: false,
+      llmAttempts: 1,
+    })
+  })
 })

@@ -17,6 +17,7 @@ import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
+import { evaluateMotionTrajectory } from '../../tools/lib/session/motion-trajectory-oracle.mjs'
 
 const args = process.argv.slice(2)
 const USAGE = `用法：source run/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
@@ -227,18 +228,21 @@ if (TREE_MODE) {
   const tree = summarizeSessionTree(records, descendants, { hostLogs, clientErrors })
   tree.slug = target.slug
   tree.log = logPath
+  tree.trajectoryEval = evaluateMotionTrajectory(tree)
 
-  const hasStrictFailure = badLines > 0 || tree.nodes.some(node =>
-    node.toolErrors > 0
-    || node.bashNonZero > 0
-    || node.nonCompletedTurns.length > 0
-    || node.teamFailures.length > 0
-    || node.interruptedHints.length > 0
-    || (node.approvals?.length ?? 0) > 0
-    || node.pendingApprovals.length > 0
-    || node.pendingQuestions.length > 0
-    || node.badLines > 0,
-  )
+  const hasStrictFailure = badLines > 0
+    || tree.trajectoryEval.minefieldHits.length > 0
+    || tree.nodes.some(node =>
+      node.toolErrors > 0
+      || node.bashNonZero > 0
+      || node.nonCompletedTurns.length > 0
+      || node.teamFailures.length > 0
+      || node.interruptedHints.length > 0
+      || (node.approvals?.length ?? 0) > 0
+      || node.pendingApprovals.length > 0
+      || node.pendingQuestions.length > 0
+      || node.badLines > 0,
+    )
 
   if (JSON_OUT) {
     console.log(JSON.stringify(tree, null, 2))
@@ -246,8 +250,26 @@ if (TREE_MODE) {
   }
 
   const t = tree.totals
+  const fa = tree.trajectoryEval.firstAttempt
   console.log(`TREE ${target.slug}/${target.id}  ROLES=${String(t.roles)}  WALL=${formatMs(t.wallClockMs)}`)
   console.log(`TOTALS turns=${String(t.turns)} steps=${String(t.steps)} tools=${String(t.toolCalls)} err=${String(t.toolErrors)} nonzero=${String(t.bashNonZero)} in=${formatTok(t.inTok)} out=${formatTok(t.outTok)} cacheRead=${formatTok(t.cacheRead)} cacheHit=${(t.cacheHitRate * 100).toFixed(1)}% maxCtx=${formatTok(t.maxContext)}`)
+  const toolEntries = Object.entries(t.toolCallsByName ?? {}).sort((left, right) => right[1] - left[1])
+  if (toolEntries.length > 0) {
+    const top = toolEntries.slice(0, 8)
+    if (!top.some(([name]) => name === 'cultivation_propose') && (t.toolCallsByName?.cultivation_propose ?? 0) > 0) {
+      top.push(['cultivation_propose', t.toolCallsByName.cultivation_propose])
+    }
+    console.log(`TOOLS ${top.map(([name, count]) => `${name}×${String(count)}`).join(' ')}`)
+  }
+  console.log(`FIRST-ATTEMPT firstOk=${String(fa.firstAttemptSucceeded)} finalOk=${String(fa.finalSuccess)} retryMasked=${String(fa.retryMasked)} llmAttempts=${String(fa.llmAttempts)} llmRetries=${String(fa.llmRetries)} toolErr=${String(fa.toolErrors)}`)
+  if (tree.trajectoryEval.minefieldHits.length === 0) {
+    console.log('MINEFIELDS none')
+  } else {
+    console.log(`MINEFIELDS ${String(tree.trajectoryEval.minefieldHits.length)}`)
+    for (const hit of tree.trajectoryEval.minefieldHits.slice(0, 10)) {
+      console.log(`  - [${hit.id}] (${hit.role}) ${hit.detail}`)
+    }
+  }
   console.log('ROLES')
   for (const node of tree.nodes) {
     const indent = '  '.repeat(node.depth)

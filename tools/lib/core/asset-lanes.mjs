@@ -64,21 +64,18 @@ export const FAILURE_CLASS_BY_NAME = {
   'release': '导出形态',
   'probe': '模型可见文本',
   'delegation': '工具定义',
-  'presence-e2e': '模型可见文本',
   'product-team-e2e': '模型可见文本',
   'attention-e2e': '模型可见文本',
   'human-loop-e2e': '模型可见文本',
   'entry-probe': '文档指针',
   'generative': '文档指针',
 
-  // ── analyze 探针（7，2026-11-16 自旧的 observe 目录迁入）──────────────────────
+  // ── analyze 探针（5，2026-11-29 Eval Wave 1 退役 session-log-export-probe 与 propose-sampler-probe）──
   'ask-latency-probe': '会话持久化',
   'diagnose-probe': '会话持久化',
   'explore-evidence-probe': '会话持久化',
   'notes-audit-probe': '文档指针',
   'orient-probe': '会话持久化',
-  'propose-sampler-probe': '模型可见文本',
-  'session-log-export-probe': '会话持久化',
 
   // ── browser-visual 探针（1：核心 CDP 引擎，其余 55 支旧探针已于 2026-11-29 Wave 1 退役）──
   'cdp-probe': 'client UI',
@@ -180,16 +177,12 @@ export const ASSETS = [
     manualReason: '分钟级构建 + pack；由 release --verify 调度，不进每周 sweep',
   }),
   define('probe', 'model', [], {
-    why: '角色内容/persona/KB 的连通与内容档',
-    manualReason: '真模型档（连通 ~6s / 内容 --full 5–10min），按内容改动触发',
+    why: '角色挂接与连通性（ping 档：session/create + turn/end + 回话 + 人格进 system/message）',
+    manualReason: '真模型连通档（~6s；仅验挂载/回话/人格），按角色/preset 改动触发',
   }),
   define('delegation', 'model', [], {
     why: '模型可见工具目录与 shadow 边界',
     manualReason: '真模型 1 条 prompt（升 pin 或委托边界改动时）',
-  }),
-  define('presence-e2e', 'model', [], {
-    why: '在场板链的端到端',
-    manualReason: '真模型 ~$1，按在场/协作面验收触发',
   }),
   define('product-team-e2e', 'model', [], {
     why: 'CEO 组队判据与命名委托快捷路径',
@@ -642,15 +635,13 @@ export function assetByName(name) {
   return ASSETS.find(asset => asset.name === name)
 }
 
-// ── 探针（8 个核心只读/CDP 工具；调试面，不进自动 lane；上限由 test-census.spec 棘轮封顶）─────
+// ── 探针（6 个核心只读/CDP 工具；调试面，不进自动 lane；上限由 test-census.spec 棘轮封顶）─────
 export const PROBES = [
   defineProbe('ask-latency-probe', 'analyze'),
   defineProbe('diagnose-probe', 'analyze'),
   defineProbe('explore-evidence-probe', 'analyze'),
   defineProbe('notes-audit-probe', 'analyze'),
   defineProbe('orient-probe', 'analyze'),
-  defineProbe('propose-sampler-probe', 'analyze'),
-  defineProbe('session-log-export-probe', 'analyze'),
   defineProbe('cdp-probe', 'browser-visual'),
 ]
 
@@ -672,7 +663,6 @@ export const SUFFIX_BY_NAME = {
   'human-loop-e2e': 'entry',
   'install-lifecycle': 'entry',
   'isolation-matrix': 'entry',
-  'presence-e2e': 'entry',
   'present-catalog': 'e2e',
   'preset': 'entry',
   'probe': 'entry',

@@ -6,10 +6,11 @@
 
 | 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Eval Wave 1 → 4） |
 |---|---|---|---|
-| [Eval Wave 1：坏 Eval 减法与离线 Minefield 判分器](2026-11-29-eval-wave1-diet-and-minefield-oracle.md) | 待落地 | 做 | 清理 `probe --full` 空壳正则/隐藏重试与 8 个零消费者资产，复用 `session-diagnose` 落 keyless 6 红线 Minefield + `first-attempt` 判分库并接入 `pnpm diagnose --tree` |
 | [Eval Wave 2：DSH-SDK 薄多跑行为评估底座](2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) | 待落地 | 做 | 基于 `dsh-sdk-client` + `sandbox-local` + `captureWorkspaceSnapshot` 落薄多跑 Runner：空操作自检、每 trial 隔离 `Rc/Mb=0`、无偏 `pass@k`/`pass^k`、条件 NFR（`M_old=1`）与三元组版本锁 |
 | [Eval Wave 3：Feedback 回流、真实失败行为集与 Verifier 校准](2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) | 待落地 | 做 | 借 DSH 原生 `message-feedback` 跑通脱敏 Trace 回流，沉淀 15–20 条不喂答案行为集（含 Regression/Capability 与 1998 蜕变对）并完成 `quality-loop-verifier` TPR/TNR/Youden J 校准 |
 | [Eval Wave 4：50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环](2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | 待落地 | 做 | 按日志频次静态保依赖瘦身 50+ 工具面，将 ≥2 条 persona 硬红线下沉为 `ctx.tools.guard()` 并落换代 `Stress-test & Strip` SOP、周期逃逸率账本与 `src/lib/` 增量变异抽检 |
+
+（2026-11-29 Eval Wave 1 卡「坏 Eval 减法清零与 DSH 原生离线 Minefield 判分器」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)。）
 
 （2026-11-29 测试资产整备 Wave 4 卡「基于 DSH `session-snapshot` / `llm-replay` 彻底关闭失败类 #5（模型可见文本）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave4-dsh-replay-snapshot.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave4-dsh-replay-snapshot.md)。）
 
@@ -65,6 +66,8 @@
 v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajectory/New terminal 收回卡均已结归档。已结卡见[归档索引](../_archive/README.md)。新问题按 [backlog 入口](../README.md) 立卡，不从归档里自行开工。
 
 ## 近期归档
+
+- Eval Wave 1（坏 Eval 减法清零与 DSH 原生离线 Minefield 判分器）卡 2026-11-29 已结：彻底移除 `probe.entry.mjs --full` 写死数字/空壳正则与静默重试（仅保留连通 `ping` 并补 `--concurrency` 等校验），退役 3 支游离资产收紧 `MAX_SMOKES=20`/`MAX_PROBES=6` 并补齐 `entry-probe`/`ask-latency-probe` 等 5 支消费链（`无消费者资产: 0`）；复用 `session-diagnose.mjs` 单遍抽出 `attempts`/`toolCallsByName`/`memberName`/类型化 `trajectory.actions` 并在 `motion-trajectory-oracle.mjs` 落成 6 红线一票清零 + 逐次消耗签核 + 并行 DAG + `firstAttempt` 穿透判分库且接入 `diagnose-probe.mjs --tree`；补全 keyless（含 sabotage 红→绿与 named subagent/同 `callId` 去重）及真 DSH v4 zstd / `registerPrdGate` / `dsh-llm-mock-server` 对账；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)。
 
 - 测试资产整备 Wave 2（`tests/client/` 全面迁移 `SlotTestRuntime`、清零类名断言与补齐 HMR 守卫）卡 2026-11-29 已结：新增 `tests/support/company-slot-runtime.ts` 与 `register-s2-ux.spec.ts`，全部 6 支假 `slots` 迁入真 `SlotTestRuntime` + HMR `dispose()`（清零假 `slots` 与 `company-client-composition` 全部 `90_000` 超时），合并退役 25 支碎片与 `i18n/` 影子 spec（`tests/client/` `91 → 67`，`i18n/` 仅留 3 支核心，6 支面板落点全接真 `LocaleRuntime`），清零组件行为 `.wk-*` 类名断言（精确正则 `92 → 0`），4 支升级 `TestRemote`/`RemoteError('gateway/internal', ...)`，清理 `register-s3-ux.ts` 死分支，全量验证与覆盖率棘轮全绿（3 文件覆盖提升）；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave2-client-slot-runtime.md)；卡在[归档](../_archive/settled_issues/2026-11-29-test-assets-wave2-client-slot-runtime.md)。
 

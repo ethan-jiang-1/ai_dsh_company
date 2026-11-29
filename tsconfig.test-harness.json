@@ -29,6 +29,9 @@
     "tests/ui/**/*.spec.ts",
     "tests/support/temp-env.ts"
   ],
+  "exclude": [
+    "tests/session/motion-trajectory-vendor-bridge.spec.ts"
+  ],
   "references": [
     { "path": "./packages/company-pack/tsconfig.host.json" },
     { "path": "./packages/company-pack/tsconfig.client.json" }

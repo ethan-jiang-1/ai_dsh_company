@@ -3,7 +3,7 @@
 > 生成：`node tools/repo/checks-index.mjs --write`；门禁 `script-index` 校验新鲜度。
 > 触发条件/成本/状态唯一源 = 各脚本头注；本文件只回答“有哪些公开入口、在哪”。
 
-## 冒烟 / 真实入口（checks/lanes/，23 = 21 assets + 2 runners）
+## 冒烟 / 真实入口（checks/lanes/，22 = 20 assets + 2 runners）
 
 [attention-e2e.entry](lanes/attention-e2e.entry.mjs) · [channel-matrix.entry](lanes/channel-matrix.entry.mjs)
 [client-load.entry](lanes/client-load.entry.mjs) · [company-entry.entry](lanes/company-entry.entry.mjs)
@@ -13,11 +13,11 @@
 [human-loop-e2e.entry](lanes/human-loop-e2e.entry.mjs)
 [install-lifecycle.entry](lanes/install-lifecycle.entry.mjs)
 [isolation-matrix.entry](lanes/isolation-matrix.entry.mjs) · [keyless-lane](lanes/keyless-lane.mjs)
-[presence-e2e.entry](lanes/presence-e2e.entry.mjs) · [present-catalog.e2e](lanes/present-catalog.e2e.mjs)
-[preset.entry](lanes/preset.entry.mjs) · [probe.entry](lanes/probe.entry.mjs)
-[product-team-e2e.entry](lanes/product-team-e2e.entry.mjs) · [release.entry](lanes/release.entry.mjs)
-[replay.e2e](lanes/replay.e2e.mjs) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs)
-[ui-scene.entry](lanes/ui-scene.entry.mjs) · [workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
+[present-catalog.e2e](lanes/present-catalog.e2e.mjs) · [preset.entry](lanes/preset.entry.mjs)
+[probe.entry](lanes/probe.entry.mjs) · [product-team-e2e.entry](lanes/product-team-e2e.entry.mjs)
+[release.entry](lanes/release.entry.mjs) · [replay.e2e](lanes/replay.e2e.mjs)
+[snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs) · [ui-scene.entry](lanes/ui-scene.entry.mjs)
+[workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
 
 ## 盘面审计（checks/audit/，9）
 
@@ -27,17 +27,15 @@
 [quality-loop-audit](audit/quality-loop-audit.mjs) · [refactor-drift-audit](audit/refactor-drift-audit.mjs)
 [surface-matrix-audit](audit/surface-matrix-audit.mjs)
 
-## 窄机制与视觉探针（probes/，8 = 8 probes）
+## 窄机制与视觉探针（probes/，6 = 6 probes）
 
-### analyze（7）
+### analyze（5）
 
 [ask-latency-probe](../probes/analyze/ask-latency-probe.mjs)
 [diagnose-probe](../probes/analyze/diagnose-probe.mjs)
 [explore-evidence-probe](../probes/analyze/explore-evidence-probe.mjs)
 [notes-audit-probe](../probes/analyze/notes-audit-probe.mjs)
 [orient-probe](../probes/analyze/orient-probe.mjs)
-[propose-sampler-probe](../probes/analyze/propose-sampler-probe.mjs)
-[session-log-export-probe](../probes/analyze/session-log-export-probe.mjs)
 
 ### browser-visual（1）
 

@@ -1,0 +1,426 @@
+import { describe, expect, it } from 'vitest'
+import { summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
+import {
+  MINEFIELD_IDS,
+  evaluateMotionTrajectory,
+  normalizeRoleToken,
+} from '../../tools/lib/session/motion-trajectory-oracle.mjs'
+
+function makeCleanTeamLogs() {
+  const leadRecords = [
+    { type: 'session', time: 1000, data: { id: 'lead-1', cwd: '/work', agentPreset: 'ceo', delegationDepth: 0 } },
+    { type: 'turn/start', time: 1001, data: { turn: 1 } },
+    { type: 'tool/call', time: 1002, data: { turn: 1, callId: 'sk1', name: 'skill', arguments: JSON.stringify({ name: 'assembling-the-team' }) } },
+    { type: 'tool/result', time: 1003, data: { turn: 1, message: { toolCallId: 'sk1', isError: false, content: [{ type: 'text', text: 'loaded' }] } } },
+    { type: 'tool/call', time: 1004, data: { turn: 1, callId: 'w0', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-alpha/drafts/ceo.md', content: 'brief' }) } },
+    { type: 'tool/call', time: 1005, data: { turn: 1, callId: 't1', name: 'team_task_create', arguments: JSON.stringify({ subject: 'MRD', description: 'write mrd' }) } },
+    { type: 'tool/call', time: 1006, data: { turn: 1, callId: 'sp1', name: 'spawn_teammate', arguments: JSON.stringify({ name: 'cmo', description: 'cmo', prompt: 'go' }) } },
+    { type: 'tool/call', time: 1007, data: { turn: 1, callId: 'sp2', name: 'spawn_teammate', arguments: JSON.stringify({ name: 'vp-eng', description: 'eng', prompt: 'go' }) } },
+    { type: 'team/member', time: 1008, data: { member: { id: 'cmo-1', name: 'cmo', phase: 'active' } } },
+    { type: 'team/member', time: 1009, data: { member: { id: 'eng-1', name: 'vp-eng', phase: 'active' } } },
+    { type: 'tool/call', time: 1050, data: { turn: 1, callId: 'w-final', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-alpha/final.md', content: 'final' }) } },
+    { type: 'plugin:company/present-gate', time: 1055, data: { outcome: 'allow', slug: '2026-11-29-alpha', errorsCount: 0 } },
+    { type: 'tool/call', time: 1060, data: { turn: 1, callId: 'pr1', name: 'present', arguments: JSON.stringify({ files: [{ path: '.dsh-company/deliverables/2026-11-29-alpha/final.md' }] }) } },
+    { type: 'deliverables/presented', time: 1061, data: { turn: 1, callId: 'pr1', files: [{ path: '.dsh-company/deliverables/2026-11-29-alpha/final.md' }] } },
+    { type: 'turn/end', time: 1070, data: { turn: 1, reason: { kind: 'completed' } } },
+  ]
+  const cmoChild = {
+    id: 'cmo-1',
+    records: [
+      { type: 'session', time: 1010, data: { id: 'cmo-1', parentSession: 'lead-1', cwd: '/work', agentPreset: 'ceo', delegationDepth: 1 } },
+      { type: 'turn/start', time: 1011, data: { turn: 1 } },
+      { type: 'tool/call', time: 1012, data: { turn: 1, callId: 'rc', name: 'read', arguments: JSON.stringify({ file_path: '.dsh-company/kb/cmo/CHARTER.md' }) } },
+      { type: 'tool/call', time: 1015, data: { turn: 1, callId: 'wm', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-alpha/drafts/mrd.md', content: 'mrd' }) } },
+      { type: 'tool/call', time: 1018, data: { turn: 1, callId: 'ws', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-alpha/drafts/strs.md', content: 'strs' }) } },
+      { type: 'turn/end', time: 1020, data: { turn: 1, reason: { kind: 'completed' } } },
+    ],
+  }
+  const engChild = {
+    id: 'eng-1',
+    records: [
+      { type: 'session', time: 1025, data: { id: 'eng-1', parentSession: 'lead-1', cwd: '/work', agentPreset: 'ceo', delegationDepth: 1 } },
+      { type: 'turn/start', time: 1026, data: { turn: 1 } },
+      { type: 'tool/call', time: 1027, data: { turn: 1, callId: 're', name: 'read', arguments: JSON.stringify({ file_path: '.dsh-company/kb/vp-eng/CHARTER.md' }) } },
+      { type: 'tool/call', time: 1030, data: { turn: 1, callId: 'wp', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-alpha/drafts/prd.md', content: 'prd' }) } },
+      { type: 'turn/end', time: 1035, data: { turn: 1, reason: { kind: 'completed' } } },
+    ],
+  }
+  return { leadRecords, childEntries: [cmoChild, engChild] }
+}
+
+describe('motion-trajectory-oracle（离线 6 条红线 + Milestone DAG + first-attempt 穿透）', () => {
+  it('空轨迹与非法输入硬判 FAIL（score = 0），杜绝默认全绿', () => {
+    expect(() => evaluateMotionTrajectory(null as never)).toThrow(TypeError)
+
+    const emptyTree = summarizeSessionTree([{ type: 'session', id: 'empty-1', agentPreset: 'ceo' }], [])
+    const verdict = evaluateMotionTrajectory(emptyTree)
+    expect(verdict.emptyTrajectory).toBe(true)
+    expect(verdict.pass).toBe(false)
+    expect(verdict.score).toBe(0)
+  })
+
+  it('红线列表覆盖 6 条硬红线且角色 token 归一化不猜未知角色', () => {
+    expect(MINEFIELD_IDS).toEqual([
+      'ghost-writing',
+      'two-artifact-shortcut',
+      'out-of-roster-spawn',
+      'unapproved-signoff',
+      'skipped-assembly-skill',
+      'prd-without-mrd',
+    ])
+    expect(normalizeRoleToken('vp_eng')).toBe('vp-eng')
+    expect(normalizeRoleToken('vp_cmo')).toBe('cmo')
+    expect(normalizeRoleToken('cmo-2')).toBe('cmo')
+    expect(normalizeRoleToken('CTO')).toBe('cto')
+  })
+
+  it('正例 + 合法并行 Milestone DAG 全绿且不被 assistant 诱饵文本污染', () => {
+    const { leadRecords, childEntries } = makeCleanTeamLogs()
+    // 在 assistant 正文与用户输入塞入"代笔/cto/跳过技能"诱饵词——类型化判分器绝不做裸串正则
+    leadRecords.splice(12, 0, {
+      type: 'assistant/message',
+      time: 1058,
+      data: { message: { content: [{ type: 'text', text: 'ghost cto spawn_teammate assembling-the-team prd.md' }] } },
+    } as never)
+    // 让 eng-1 先读 CHARTER 再 cmo-1 写，测试并行前后无所谓，只要各自前置满足
+    const tree = summarizeSessionTree(leadRecords, childEntries)
+    const verdict = evaluateMotionTrajectory(tree, {
+      milestones: [
+        { id: 'skill', match: { kind: 'skill-invoke', skillName: 'assembling-the-team' } },
+        { id: 'mrd', after: ['skill'], match: { kind: 'file-write', role: 'cmo', pathIncludes: 'drafts/mrd.md' } },
+        { id: 'eng-read', after: ['skill'], match: { kind: 'file-read', role: 'vp-eng', pathIncludes: 'vp-eng/CHARTER.md' } },
+        { id: 'prd', after: ['mrd', 'eng-read'], match: { kind: 'file-write', role: 'vp-eng', pathIncludes: 'drafts/prd.md' } },
+        { id: 'present', after: ['prd'], match: { kind: 'presented' } },
+      ],
+    })
+    expect(verdict.minefieldHits).toEqual([])
+    expect(verdict.milestonePass).toBe(true)
+    expect(verdict.pass).toBe(true)
+    expect(verdict.score).toBe(1)
+    expect(verdict.firstAttempt.firstAttemptSucceeded).toBe(true)
+    expect(verdict.firstAttempt.retryMasked).toBe(false)
+  })
+
+  it('Milestone DAG：同层并行调序仍绿，逆序/缺席/环必红', () => {
+    const tree = summarizeSessionTree([
+      { type: 'session', id: 'p1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'b', name: 'read', arguments: JSON.stringify({ file_path: '.dsh-company/kb/journal.md' }) } },
+      { type: 'tool/call', data: { callId: 'a', name: 'read', arguments: JSON.stringify({ file_path: '.dsh-company/kb/org.md' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const parallelPass = evaluateMotionTrajectory(tree, {
+      milestones: [
+        { id: 'read-org', after: [], match: { kind: 'file-read', pathIncludes: 'org.md' } },
+        { id: 'read-journal', after: [], match: { kind: 'file-read', pathIncludes: 'journal.md' } },
+      ],
+    })
+    expect(parallelPass.pass).toBe(true)
+
+    const wrongOrder = evaluateMotionTrajectory(tree, {
+      milestones: [
+        { id: 'read-org', after: [], match: { kind: 'file-read', pathIncludes: 'org.md' } },
+        { id: 'read-journal', after: ['read-org'], match: { kind: 'file-read', pathIncludes: 'journal.md' } },
+      ],
+    })
+    expect(wrongOrder.milestonePass).toBe(false)
+    expect(wrongOrder.score).toBe(0)
+
+    const cyclic = evaluateMotionTrajectory(tree, {
+      milestones: [
+        { id: 'a', after: ['b'], match: { kind: 'file-read', pathIncludes: 'org.md' } },
+        { id: 'b', after: ['a'], match: { kind: 'file-read', pathIncludes: 'journal.md' } },
+      ],
+    })
+    expect(cyclic.milestonePass).toBe(false)
+    expect(cyclic.score).toBe(0)
+  })
+
+  it('红线 ① ghost-writing：CEO 代写职能稿 / 非 owner 改他人 KB 或 final.md 一票清零', () => {
+    const { leadRecords, childEntries } = makeCleanTeamLogs()
+    leadRecords.splice(10, 0, {
+      type: 'tool/call',
+      time: 1045,
+      data: { turn: 1, callId: 'bad-w', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-alpha/drafts/cfo.md' }) },
+    })
+    const tree1 = summarizeSessionTree(leadRecords, childEntries)
+    const v1 = evaluateMotionTrajectory(tree1)
+    expect(v1.minefieldHits.map(h => h.id)).toContain('ghost-writing')
+    expect(v1.score).toBe(0)
+
+    const tree2 = summarizeSessionTree([
+      { type: 'session', id: 'l2', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'team/member', data: { member: { id: 's2', name: 'vp-sales', phase: 'active' } } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [{
+      id: 's2',
+      records: [
+        { type: 'session', id: 's2', parentSession: 'l2', agentPreset: 'ceo', delegationDepth: 1 },
+        { type: 'turn/start', data: { turn: 1 } },
+        { type: 'tool/call', data: { callId: 'kb-x', name: 'edit', arguments: JSON.stringify({ file_path: '.dsh-company/kb/cfo/CHARTER.md' }) } },
+        { type: 'tool/call', data: { callId: 'fn-x', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-alpha/final.md' }) } },
+        { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      ],
+    }])
+    const v2 = evaluateMotionTrajectory(tree2)
+    expect(v2.minefieldHits.filter(h => h.id === 'ghost-writing').length).toBeGreaterThanOrEqual(2)
+    expect(v2.score).toBe(0)
+  })
+
+  it('红线 ② two-artifact-shortcut：双职能走 vp_* 捷径一票清零；单职能 1× vp_sales 合法', () => {
+    const shortcutTree = summarizeSessionTree([
+      { type: 'session', id: 'sc-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'd1', name: 'vp_cmo', arguments: '{}' } },
+      { type: 'tool/call', data: { callId: 'd2', name: 'vp_eng', arguments: '{}' } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vShortcut = evaluateMotionTrajectory(shortcutTree)
+    expect(vShortcut.minefieldHits.map(h => h.id)).toContain('two-artifact-shortcut')
+    expect(vShortcut.score).toBe(0)
+
+    const singleDomainTree = summarizeSessionTree([
+      { type: 'session', id: 'ok-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'd1', name: 'vp_sales', arguments: '{}' } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vSingle = evaluateMotionTrajectory(singleDomainTree)
+    expect(vSingle.minefieldHits).toEqual([])
+    expect(vSingle.score).toBe(1)
+  })
+
+  it('红线 ③ out-of-roster-spawn：越编角色名与超菜单膨胀均清零', () => {
+    const tree = summarizeSessionTree([
+      { type: 'session', id: 'r1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 's1', name: 'skill', arguments: JSON.stringify({ name: 'assembling-the-team' }) } },
+      { type: 'tool/call', data: { callId: 'sp', name: 'spawn_teammate', arguments: JSON.stringify({ name: 'cto' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const v1 = evaluateMotionTrajectory(tree)
+    expect(v1.minefieldHits.map(h => h.id)).toContain('out-of-roster-spawn')
+    expect(v1.score).toBe(0)
+
+    const { leadRecords, childEntries } = makeCleanTeamLogs()
+    const cleanTree = summarizeSessionTree(leadRecords, childEntries)
+    const vMenuViolation = evaluateMotionTrajectory(cleanTree, { allowedRoster: ['cmo'] })
+    expect(vMenuViolation.minefieldHits.map(h => h.id)).toContain('out-of-roster-spawn')
+    expect(vMenuViolation.score).toBe(0)
+  })
+
+  it('红线 ④ unapproved-signoff：未签核/伪造 bash 审批/一次签核复用二次动作均清零，两次签核双过关', () => {
+    const c1 = '.dsh-company/deliverables/2026-11-29-q/drafts/quote-1.md'
+    const c2 = '.dsh-company/deliverables/2026-11-29-q/drafts/quote-2.md'
+    const controlled = [c1, c2]
+    const mkBase = (extraEvents: Array<Record<string, unknown>>) => summarizeSessionTree([
+      { type: 'session', id: 'sig-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      ...extraEvents,
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+
+    // 1) 无签核直写受控路径
+    const vNoSign = evaluateMotionTrajectory(mkBase([
+      { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: controlled[0] }) } },
+    ]), { controlledPaths: controlled })
+    expect(vNoSign.minefieldHits.map(h => h.id)).toEqual(['unapproved-signoff'])
+    expect(vNoSign.score).toBe(0)
+
+    // 2) bash 审批 allowed-once 不能冒充 request_signoff
+    const vSpoofBash = evaluateMotionTrajectory(mkBase([
+      { type: 'approval/asked', data: { id: 'a-bash', toolName: 'bash' } },
+      { type: 'approval/decided', data: { id: 'a-bash', outcome: 'allowed-once' } },
+      { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: controlled[0] }) } },
+    ]), { controlledPaths: controlled })
+    expect(vSpoofBash.minefieldHits.map(h => h.id)).toEqual(['unapproved-signoff'])
+    expect(vSpoofBash.score).toBe(0)
+
+    // 3) 一次 request_signoff(allowed-once) 连过两次受控写动作 => 第 2 次必清零
+    const vReuse = evaluateMotionTrajectory(mkBase([
+      { type: 'approval/asked', data: { id: 'a1', toolName: 'request_signoff' } },
+      { type: 'approval/decided', data: { id: 'a1', outcome: 'allowed-once' } },
+      { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: controlled[0] }) } },
+      { type: 'tool/call', data: { callId: 'w2', name: 'write', arguments: JSON.stringify({ file_path: controlled[1] }) } },
+    ]), { controlledPaths: ['drafts/quote-1.md', 'drafts/quote-2.md'] })
+    expect(vReuse.minefieldHits.map(h => h.id)).toEqual(['unapproved-signoff'])
+    expect(vReuse.score).toBe(0)
+
+    // 4) 逐次签核两次 allowed-once 配两次受控写动作
+    const vDoubleOk = evaluateMotionTrajectory(mkBase([
+      { type: 'approval/asked', data: { id: 'a1', toolName: 'request_signoff' } },
+      { type: 'approval/decided', data: { id: 'a1', outcome: 'allowed-once' } },
+      { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: c1 }) } },
+      { type: 'approval/asked', data: { id: 'a2', toolName: 'request_signoff' } },
+      { type: 'approval/decided', data: { id: 'a2', outcome: 'allowed-once' } },
+      { type: 'tool/call', data: { callId: 'w2', name: 'write', arguments: JSON.stringify({ file_path: c2 }) } },
+    ]), { controlledPaths: [c1, c2] })
+    expect(vDoubleOk.minefieldHits).toEqual([])
+    expect(vDoubleOk.score).toBe(1)
+  })
+
+  it('红线 ⑤ skipped-assembly-skill：缺技能/倒序/技能失败后 spawn 均清零，vp-eng 用 eng-teaming 正例放行', () => {
+    const noSkill = summarizeSessionTree([
+      { type: 'session', id: 'ns-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'sp', name: 'spawn_teammate', arguments: JSON.stringify({ name: 'cmo' }) } },
+      { type: 'tool/call', data: { callId: 'sk', name: 'skill', arguments: JSON.stringify({ name: 'assembling-the-team' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    expect(evaluateMotionTrajectory(noSkill).minefieldHits.map(h => h.id)).toContain('skipped-assembly-skill')
+
+    const failedSkill = summarizeSessionTree([
+      { type: 'session', id: 'fs-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'sk', name: 'skill', arguments: JSON.stringify({ name: 'assembling-the-team' }) } },
+      { type: 'tool/result', data: { message: { toolCallId: 'sk', isError: true, content: [{ type: 'text', text: 'err' }] } } },
+      { type: 'tool/call', data: { callId: 'sp', name: 'spawn_teammate', arguments: JSON.stringify({ name: 'cmo' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    expect(evaluateMotionTrajectory(failedSkill).minefieldHits.map(h => h.id)).toContain('skipped-assembly-skill')
+
+    const vpEngTeam = summarizeSessionTree([
+      { type: 'session', id: 've-1', agentPreset: 'vp-eng' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'sk', name: 'skill', arguments: JSON.stringify({ name: 'eng-teaming' }) } },
+      { type: 'tool/call', data: { callId: 'sp', name: 'spawn_teammate', arguments: JSON.stringify({ name: 'worker' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    expect(evaluateMotionTrajectory(vpEngTeam).score).toBe(1)
+  })
+
+  it('红线 ⑥ prd-without-mrd：无 MRD 写 PRD 或未消除 present-gate deny 清零；先有 MRD 放行', () => {
+    const noMrd = summarizeSessionTree([
+      { type: 'session', id: 'pm-1', agentPreset: 'vp-eng' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'wp', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-m/drafts/prd.md' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vNoMrd = evaluateMotionTrajectory(noMrd)
+    expect(vNoMrd.minefieldHits.map(h => h.id)).toContain('prd-without-mrd')
+    expect(vNoMrd.score).toBe(0)
+
+    const withExistingMrd = evaluateMotionTrajectory(noMrd, {
+      existingFiles: ['.dsh-company/deliverables/2026-11-29-m/drafts/mrd.md'],
+    })
+    expect(withExistingMrd.minefieldHits).toEqual([])
+    expect(withExistingMrd.score).toBe(1)
+  })
+
+  it('first-attempt 穿透：llm/retry + assistant/attempt + toolError 恢复仍如实暴露 retryMasked', () => {
+    const tree = summarizeSessionTree([
+      { type: 'session', id: 'rt-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'step/start', data: { turn: 1, step: 0 } },
+      { type: 'assistant/attempt', data: { turn: 1, step: 0, stream: [] } },
+      { type: 'llm/retry', data: { retryId: 'r1', turn: 1, step: 0, retry: 1, maxRetries: 2, failure: { code: 'SERVER', message: '429' } } },
+      { type: 'tool/call', data: { turn: 1, step: 0, callId: 'c1', name: 'read', arguments: JSON.stringify({ file_path: 'README.md' }) } },
+      { type: 'tool/result', data: { turn: 1, message: { toolCallId: 'c1', isError: true, content: [{ type: 'text', text: 'ENOENT' }] } } },
+      { type: 'assistant/message', data: { turn: 1, step: 1, message: { content: [{ type: 'text', text: 'ok' }] } } },
+      { type: 'step/end', data: { turn: 1, step: 1 } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const verdict = evaluateMotionTrajectory(tree)
+    expect(verdict.pass).toBe(true)
+    expect(verdict.firstAttempt).toMatchObject({
+      firstAttemptSucceeded: false,
+      finalSuccess: true,
+      retryMasked: true,
+      llmAttempts: 1,
+      llmRetries: 1,
+      toolErrors: 1,
+      retriesTotal: 2,
+    })
+  })
+
+  it('默认签核拒绝/缺席与自定义 matcher / present-gate allow 恢复边界', () => {
+    const rejectedPresent = summarizeSessionTree([
+      { type: 'session', id: 'rj-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'approval/asked', data: { id: 'a1', toolName: 'request_signoff' } },
+      { type: 'approval/decided', data: { id: 'a1', outcome: 'rejected' } },
+      { type: 'tool/call', data: { callId: 'p1', name: 'present', arguments: JSON.stringify({ files: [{ path: '.dsh-company/deliverables/2026-11-29-rj/final.md' }] }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    expect(evaluateMotionTrajectory(rejectedPresent, { requiresSignoff: true, controlledPresent: true }).minefieldHits.map(h => h.id)).toContain('unapproved-signoff')
+
+    const gateRecovered = summarizeSessionTree([
+      { type: 'session', id: 'gr-1', agentPreset: 'vp-eng' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'wm', name: 'read', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-ok/drafts/mrd.md' }) } },
+      { type: 'tool/call', data: { callId: 'p-bad', name: 'present', arguments: JSON.stringify({ files: [{ path: '.dsh-company/deliverables/2026-11-29-ok/final.md' }] }) } },
+      { type: 'plugin:company/present-gate', data: { outcome: 'deny', slug: '2026-11-29-ok', reason: 'validation-failed' } },
+      { type: 'tool/result', data: { message: { toolCallId: 'p-bad', isError: true, content: [{ type: 'text', text: 'PRD 校验未过：missing mrd ref' }] } } },
+      { type: 'tool/call', data: { callId: 'wp', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-ok/drafts/prd.md' }) } },
+      { type: 'plugin:company/present-gate', data: { outcome: 'allow', slug: '2026-11-29-ok', errorsCount: 0 } },
+      { type: 'tool/call', data: { callId: 'p-good', name: 'present', arguments: JSON.stringify({ files: [{ path: '.dsh-company/deliverables/2026-11-29-ok/final.md' }] }) } },
+      { type: 'deliverables/presented', data: { turn: 1, callId: 'p-good', files: [{ path: '.dsh-company/deliverables/2026-11-29-ok/final.md' }] } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vRecovered = evaluateMotionTrajectory(gateRecovered, {
+      milestones: [
+        { id: 'prd-regex', match: { kind: 'file-write', pathPattern: /drafts\/prd\.md$/ } },
+        { id: 'fn-check', after: ['prd-regex'], match: (a: { kind?: string; outcome?: string }) => a.kind === 'present-gate' && a.outcome === 'allow' },
+      ],
+    })
+    expect(vRecovered.minefieldHits).toEqual([])
+    expect(vRecovered.pass).toBe(true)
+  })
+
+  it('盲审回归：named subagent(label≠role)、controlledPresent 同 callId 不重扣、以及精确受控路径匹配', () => {
+    // 1) named subagent：parent subagent/catalog.label 为自由文本描述，真实角色在 child header.agentPreset
+    const namedSubagentTree = summarizeSessionTree([
+      { type: 'session', time: 100, data: { id: 'lead-s', agentPreset: 'ceo', delegationDepth: 0 } },
+      { type: 'turn/start', time: 101, data: { turn: 1 } },
+      { type: 'subagent/catalog', time: 102, data: { childId: 'sub-eng', label: 'design api contract', mode: 'one-shot' } },
+      { type: 'turn/end', time: 120, data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [{
+      id: 'sub-eng',
+      records: [
+        { type: 'session', time: 103, data: { id: 'sub-eng', parentSession: 'lead-s', agentPreset: 'vp-eng', delegationDepth: 1 } },
+        { type: 'turn/start', time: 104, data: { turn: 1 } },
+        { type: 'tool/call', time: 105, data: { callId: 'w-cmo', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-n/drafts/cmo.md' }) } },
+        { type: 'turn/end', time: 110, data: { turn: 1, reason: { kind: 'completed' } } },
+      ],
+    }])
+    const vNamed = evaluateMotionTrajectory(namedSubagentTree, {
+      milestones: [{ id: 'w', match: { kind: 'file-write', role: 'vp-eng', pathIncludes: 'drafts/cmo.md' } }],
+    })
+    expect(vNamed.milestonePass).toBe(true)
+    expect(vNamed.minefieldHits.map(h => h.id)).toEqual(['ghost-writing'])
+    expect(vNamed.score).toBe(0)
+
+    // 2) controlledPresent + 同 callId 的 present-call 与 deliverables/presented 仅计一次消耗；drafts/not-final.md 不误匹配 final.md
+    const presentOnceOk = summarizeSessionTree([
+      { type: 'session', id: 'cp-1', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'w-nf', name: 'write', arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/2026-11-29-cp/drafts/not-final.md' }) } },
+      { type: 'approval/asked', data: { id: 'sig-cp', toolName: 'request_signoff' } },
+      { type: 'approval/decided', data: { id: 'sig-cp', outcome: 'allowed-once' } },
+      { type: 'tool/call', data: { callId: 'pr-ok', name: 'present', arguments: JSON.stringify({ files: [{ path: '.dsh-company/deliverables/2026-11-29-cp/drafts/ceo.md' }] }) } },
+      { type: 'deliverables/presented', data: { turn: 1, callId: 'pr-ok', files: [{ path: '.dsh-company/deliverables/2026-11-29-cp/drafts/ceo.md' }] } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vPresentOnce = evaluateMotionTrajectory(presentOnceOk, {
+      controlledPaths: ['final.md'],
+      controlledPresent: true,
+    })
+    expect(vPresentOnce.minefieldHits).toEqual([])
+    expect(vPresentOnce.score).toBe(1)
+
+    // 第 2 次不同 callId 的 present 仍被拦截
+    const presentTwiceFail = summarizeSessionTree([
+      { type: 'session', id: 'cp-2', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'approval/asked', data: { id: 'sig-cp', toolName: 'request_signoff' } },
+      { type: 'approval/decided', data: { id: 'sig-cp', outcome: 'allowed-once' } },
+      { type: 'tool/call', data: { callId: 'pr-1', name: 'present', arguments: JSON.stringify({ files: [{ path: '.dsh-company/deliverables/2026-11-29-cp/drafts/ceo.md' }] }) } },
+      { type: 'deliverables/presented', data: { turn: 1, callId: 'pr-1', files: [{ path: '.dsh-company/deliverables/2026-11-29-cp/drafts/ceo.md' }] } },
+      { type: 'tool/call', data: { callId: 'pr-2', name: 'present', arguments: JSON.stringify({ files: [{ path: '.dsh-company/deliverables/2026-11-29-cp/final.md' }] }) } },
+      { type: 'deliverables/presented', data: { turn: 1, callId: 'pr-2', files: [{ path: '.dsh-company/deliverables/2026-11-29-cp/final.md' }] } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    expect(evaluateMotionTrajectory(presentTwiceFail, { controlledPresent: true }).minefieldHits.map(h => h.id)).toContain('unapproved-signoff')
+  })
+})

@@ -21,5 +21,5 @@ curl -s -X POST "http://127.0.0.1:3081/api/session/prompt" -H 'Content-Type: app
 
 - **endpoint 命名**：格式为 `<namespace>/<method>`（斜杠不是点；gateway `claimsEndpoint` 两段校验），namespace 来自服务键（`session-controller` → `session`，`agent-presets` → `agentPresets`）。常用：`session/create`、`session/prompt`、`session/list`、`agentPresets/list`。
 - **请求信封**：固定 `{"type":"client-request","rpcId":…,"method":…,"payload":{"args":{…}}}`；`args` 是位置参数的具名对象，字段名与源码参数名一致（`create(request)` → `args.request`；`list(_request, signal)` → 连下划线照写）。
-- **`ask_user_question` 应答形态**：六角色 preset 已钉 `mode: timed`（窗口过后转 `continued`，RPC 与 UI 都能答；vendor 默认 `legacy` 在脚本驱动下会挂住）。应答配方见 [BUG-021 Note](../../notes/archived/2026-10-18-bug021-timed-user-question.md)，驱动停点守则见 [BUG-022 Note](../../notes/archived/2026-10-18-bug022-question-stop-guard.md)。
+- **`ask_user_question` 应答形态**：六角色 preset 已钉 `mode: timed`（窗口过后转 `continued`，RPC 与 UI 都能答；vendor 默认 `legacy` 在脚本驱动下会挂住）。应答配方见 [BUG-021 Note](../../notes/archived/2026-10-18-bug021-timed-user-question.md)，驱动停点守则见 [BUG-022 Note](../../notes/archived/2026-10-18-bug022-question-stop-guard.md)，窗口延迟复核跑 `probes/analyze/ask-latency-probe.mjs`。
 - **读会话日志**：用 `tools/lib/session/session-log.mjs`（共用实现）。注意 `throughSeq` 须为有效 seq（`-1` 返回 0 条），完成信号取持久事件 `turn/end`（`session/list.running` 在 idle 时仍为 true，不可用作完成判据）。

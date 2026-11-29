@@ -60,14 +60,14 @@
 | ③ UI 走哪层 | presenter 纯函数 → `tool.call.toolview` 槽 → `dsh.client.inject`，不一步到顶 | [ui-demo Note](../../notes/implemented/2026-11-10-ui-demo-rationale.md) 分层（D6） |
 | ④ 证据是什么 | **红/场景先行**：机制面先写会红测试；行为/UX 面先立 Given/When/Then 场景；口头担忧第二次提起 → 立卡或明确否决 | 该变更 Note 的验证表或探针头注 |
 
-## 4. 门禁分层：连通档（默认，秒级）vs 内容档（按需，分钟级）
+## 4. 门禁分层：连通档（秒级）与行为评估分治
 
-会话级门禁按同一脚本分两档，默认走快档（范例 = [`checks/lanes/probe.entry.mjs`](../../checks/lanes/probe.entry.mjs)，五条设计要点住该脚本头注）：
+会话级连通冒烟只跑轻量 ping 档（范例 = [`checks/lanes/probe.entry.mjs`](../../checks/lanes/probe.entry.mjs)，设计要点住该脚本头注）：
 
 | 档 | 判据 | 成本 |
 |---|---|---|
-| **连通档（默认）** | 每角色一句 ping（只回复「在岗」，不调工具），断言四件事：① `session/create` 成功 ② 日志出现新 `turn/end` ③ assistant 正文非空 ④ 人格进 prompt（`system/message` 含角色标记） | 全角色并发 **≈6s** |
-| 内容档（`--full`） | 身份 / 知识 / 产出三探针，按 KB 事实与 veto 语义断言 | 5–10min，按需 |
+| **连通档（ping）** | 每角色一句 ping（只回复「在岗」，不调工具），断言四件事：① `session/create` 成功 ② 日志出现新 `turn/end` ③ assistant 正文非空 ④ 人格进 prompt（`system/message` 含角色标记），单次直报零重试 | 全角色并发 **≈6s** |
+| **行为评估** | 自然动议下多跑与过程合规判分（`Rc/Mb` + Minefield + `pass^k`），不依赖旧写死正则或共享排练场 | 见 [agent-eval-definition](../../.agents/skills/agent-eval-definition/SKILL.md) |
 
 门禁升格与封顶判据 = [policy.md §P2](../policy.md)。
 

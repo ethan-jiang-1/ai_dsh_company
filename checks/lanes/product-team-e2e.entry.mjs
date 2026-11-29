@@ -5,8 +5,8 @@
 // 何时跑：CEO 组队判据 / assembling-the-team / 命名委托快捷路径改动，或验收明确要求时；真模型 ~$1
 //
 // 为什么存在：2026-11-06 用户实证——两件套（MRD+PRD）被 CEO 用 vp_* 快捷委托拆成两份单职能稿，
-// 没有 team/task 投影，右侧看板/依赖图/在场全空。presence-e2e 证明宿主投影活着，本脚本证明
-// **CEO 的组队判断**在真实模型下能过；两件套走快捷 = 红。
+// 没有 team/task 投影，右侧看板/依赖图/在场全空。本脚本在真实模型下验证
+// **CEO 的组队判断**；两件套走快捷 = 红（计划于 Eval Wave 2 迁入 DSH-SDK 不喂答案底座）。
 //
 // 端到端：排练场起 CEO 会话 → 发产品定义 prompt → 轮询 session/projections 的 agentTeam：
 //   - members 含 cmo + vp-eng（role=teammate），且不出现 vp-sales/coo/cfo 越编；

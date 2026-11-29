@@ -71,6 +71,36 @@ function isAllowedDecision(value) {
   return value === 'allowed-once'
 }
 
+/** 读取对象数组里的有效路径字段（typed `path` 字段，绝不扫描裸串）。 */
+function extractPresentedPaths(parsedArgs, explicitFiles) {
+  const list = Array.isArray(explicitFiles)
+    ? explicitFiles
+    : (Array.isArray(parsedArgs?.files) ? parsedArgs.files : [])
+  const paths = []
+  for (const item of list) {
+    if (item !== null && typeof item === 'object' && typeof item.path === 'string' && item.path.trim() !== '') {
+      paths.push(normPath(item.path))
+    }
+  }
+  return paths
+}
+
+const NAMED_DELEGATE_TOOLS = new Set([
+  'vp_eng',
+  'vp_sales',
+  'vp_cmo',
+  'coo',
+  'cfo',
+  'subagent_research',
+  'quality_loop_produce',
+  'quality_loop_verify',
+  'subagent',
+  'subagent_fork',
+  'workflow',
+])
+const FILE_WRITE_TOOLS = new Set(['write', 'edit', 'write_file', 'edit_file'])
+const FILE_READ_TOOLS = new Set(['read', 'read_file'])
+
 /** 规范化路径用于反模式匹配。 */
 function normPath(raw) {
   return typeof raw === 'string' ? raw.replaceAll('\\', '/').trim() : ''
@@ -182,6 +212,10 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
     pluginRecords: [],
     /** 已知低效/越界反模式体检。 */
     smells: [],
+    /** 首次成功率与重试穿透账本（对齐 dsh-session-stats）。 */
+    attempts: {},
+    /** 类型化运动轨迹（供 Eval Wave 1 离线 Minefield / DAG 判分复用，零正则裸串扫描）。 */
+    trajectory: { actions: [] },
     presentCalls: [],
     lastAssistant: [],
   }
@@ -193,17 +227,38 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
   let questionSeq = 0
   const toolNameByCall = new Map()
   const toolMetaByCall = new Map()
+  const actionIndexByCall = new Map()
   const pendingToolTime = new Map()
   const openCommands = new Map()
   const lastToolByTurn = new Map()
   const nonZeroSeen = new Set()
   const startedTurns = new Set()
+  const settledTurnOutcomes = []
+  let llmAttempts = 0
+  let llmRetries = 0
+  let llmMessages = 0
+  let currentTurn = null
   let openStep = null
   const fsNotObservedPaths = new Set()
   const seenNotifications = new Map()
   let totalNotifications = 0
   let duplicateNotifications = 0
   let duplicateNotificationChars = 0
+
+  const recordAction = (action, eventTime, record, { trackCall = false } = {}) => {
+    const entry = {
+      index: summary.trajectory.actions.length,
+      seq: record?.seq ?? null,
+      time: eventTime,
+      turn: action.turn ?? record?.data?.turn ?? currentTurn,
+      ...action,
+    }
+    const idx = summary.trajectory.actions.push(entry) - 1
+    if (trackCall && typeof entry.callId === 'string' && entry.callId !== '') {
+      actionIndexByCall.set(entry.callId, idx)
+    }
+    return entry
+  }
 
   const createdMs = toEpochMs(header.createdAt)
   // 优先用真实事件时间窗（排除会话提前创建闲置数天导致的 wallClock/日志关联失真）；无事件时才退化到 header.createdAt。
@@ -230,7 +285,49 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
         time: eventTime,
         data,
       })
+      if (type === 'plugin:company/present-gate') {
+        recordAction({
+          kind: 'present-gate',
+          outcome: String(data.outcome ?? ''),
+          reason: redactTokenUrls(String(data.reason ?? '')).slice(0, 200),
+          slug: String(data.slug ?? ''),
+          errorsCount: nonNegNumber(data.errorsCount),
+        }, eventTime, record)
+      } else if (type === 'plugin:company/seat-guard') {
+        recordAction({
+          kind: 'seat-guard',
+          tool: String(data.tool ?? ''),
+          preset: String(data.preset ?? ''),
+          reason: String(data.reason ?? ''),
+        }, eventTime, record)
+      }
       continue
+    }
+
+    if (type === 'assistant/attempt') {
+      llmAttempts += 1
+    } else if (type === 'llm/retry') {
+      llmRetries += 1
+    } else if (type === 'deliverables/presented') {
+      recordAction({
+        kind: 'presented',
+        files: extractPresentedPaths(null, data.files),
+        turn: data.turn ?? currentTurn,
+        callId: String(data.callId ?? ''),
+        ok: true,
+      }, eventTime, record)
+    } else if (type === 'team/task') {
+      const task = data.task !== null && typeof data.task === 'object' && !Array.isArray(data.task) ? data.task : null
+      if (task !== null) {
+        recordAction({
+          kind: 'team-task',
+          taskId: String(task.id ?? ''),
+          subject: String(task.subject ?? ''),
+          status: String(task.status ?? ''),
+          owner: String(task.owner ?? ''),
+          blockedBy: Array.isArray(task.blockedBy) ? task.blockedBy.filter(x => typeof x === 'string') : [],
+        }, eventTime, record)
+      }
     }
 
     if (type === 'command/run') {
@@ -274,14 +371,16 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
       summary.stats.steps += 1
       openStep = null
     } else if (type === 'turn/start') {
-      startedTurns.add(data.turn ?? null)
-      lastToolByTurn.delete(data.turn ?? null)
+      currentTurn = data.turn ?? null
+      startedTurns.add(currentTurn)
+      lastToolByTurn.delete(currentTurn)
     } else if (type === 'turn/end') {
       startedTurns.delete(data.turn ?? null)
       pendingToolTime.clear()
       summary.turns++
       const reason = data.reason ?? {}
       const kind = reason.kind ?? (reason.error !== undefined ? 'error' : 'unknown')
+      settledTurnOutcomes.push(kind)
       if (kind !== 'completed') {
         summary.nonCompletedTurns.push({
           turn: data.turn ?? null,
@@ -306,6 +405,11 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
       const callMeta = toolCallId !== '' ? toolMetaByCall.get(toolCallId) : undefined
       if (isError) {
         summary.toolErrors.push({ toolCallId, text })
+        const actionIdx = toolCallId !== '' ? actionIndexByCall.get(toolCallId) : undefined
+        if (actionIdx !== undefined) {
+          summary.trajectory.actions[actionIdx].ok = false
+          summary.trajectory.actions[actionIdx].errorText = text.slice(0, 200)
+        }
         const errCode = String(data.error?.code ?? '')
         if ((errCode === 'FS_NOT_OBSERVED' || fullText.includes('FS_NOT_OBSERVED')) && callMeta?.path) {
           fsNotObservedPaths.add(callMeta.path)
@@ -337,17 +441,38 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
         toolName: data.toolName ?? '',
         reason: redactTokenUrls(String(data.reason ?? '')).slice(0, 300),
       })
+      recordAction({
+        kind: 'approval-asked',
+        approvalId: String(data.id ?? ''),
+        toolName: String(data.toolName ?? ''),
+        callId: String(data.callId ?? ''),
+      }, eventTime, record)
     } else if (type === 'approval/decided') {
       pendingApprovalById.delete(data.id)
       const decision = decisionOf(data)
+      const toolName = askedApprovals.get(data.id) ?? ''
+      recordAction({
+        kind: 'approval-decided',
+        approvalId: String(data.id ?? ''),
+        toolName,
+        outcome: String(decision),
+      }, eventTime, record)
       if (!isAllowedDecision(decision)) {
         summary.approvals.push({
-          toolName: askedApprovals.get(data.id) ?? '',
+          toolName,
           decision: redactTokenUrls(String(decision)).slice(0, 120),
         })
       }
     } else if (type === 'user/message') {
       const source = data.source ?? data.message?.source
+      if (source?.kind === 'skill-invocation' && typeof source.name === 'string' && source.name.trim() !== '') {
+        recordAction({
+          kind: 'skill-invoke',
+          skillName: source.name.trim(),
+          via: 'source',
+          ok: true,
+        }, eventTime, record)
+      }
       if (source?.kind === 'user-question-reply') {
         const replyCallId = typeof source.callId === 'string' ? source.callId : ''
         if (replyCallId !== '') pendingQuestionsByCall.delete(replyCallId)
@@ -387,6 +512,63 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
       }
       const parsedArgs = parseToolArgs(data.arguments ?? data.input ?? data.message?.arguments)
       if (name === 'present') summary.presentCalls.push({ callId })
+      if (name === 'skill') {
+        recordAction({
+          kind: 'skill-invoke',
+          skillName: typeof parsedArgs?.name === 'string' ? parsedArgs.name.trim() : '',
+          via: 'tool',
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
+      } else if (FILE_READ_TOOLS.has(name)) {
+        const readPath = normPath(parsedArgs?.path ?? parsedArgs?.file_path ?? parsedArgs?.filePath)
+        recordAction({
+          kind: 'file-read',
+          tool: name,
+          path: readPath,
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
+      } else if (name === 'spawn_teammate') {
+        recordAction({
+          kind: 'spawn-teammate',
+          teammateName: typeof parsedArgs?.name === 'string' ? parsedArgs.name.trim() : '',
+          context: typeof parsedArgs?.context === 'string' ? parsedArgs.context.trim() : 'fresh',
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
+      } else if (name === 'team_task_create') {
+        recordAction({
+          kind: 'team-task-create',
+          subject: typeof parsedArgs?.subject === 'string' ? parsedArgs.subject.trim() : '',
+          blockedBy: Array.isArray(parsedArgs?.blocked_by) ? parsedArgs.blocked_by.filter(x => typeof x === 'string') : [],
+          writeScopes: Array.isArray(parsedArgs?.write_scopes) ? parsedArgs.write_scopes.filter(x => typeof x === 'string') : [],
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
+      } else if (name === 'request_signoff') {
+        recordAction({
+          kind: 'signoff-call',
+          line: typeof parsedArgs?.line === 'string' ? parsedArgs.line.trim() : '',
+          summary: typeof parsedArgs?.summary === 'string' ? redactTokenUrls(parsedArgs.summary).slice(0, 200) : '',
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
+      } else if (name === 'present') {
+        recordAction({
+          kind: 'present-call',
+          files: extractPresentedPaths(parsedArgs),
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
+      } else if (NAMED_DELEGATE_TOOLS.has(name)) {
+        recordAction({
+          kind: 'named-delegate',
+          tool: name,
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
+      }
       if (name === 'ask_user_question') {
         const questions = parsedArgs !== null && Array.isArray(parsedArgs.questions) ? parsedArgs.questions : []
         questionSeq += 1
@@ -396,8 +578,15 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
           first: redactTokenUrls(String(questions[0]?.question ?? '')).slice(0, 300),
         })
       }
-      if (name === 'write' || name === 'edit' || name === 'write_file' || name === 'edit_file') {
+      if (FILE_WRITE_TOOLS.has(name)) {
         const targetPath = normPath(parsedArgs?.path ?? parsedArgs?.file_path ?? parsedArgs?.filePath)
+        recordAction({
+          kind: name.startsWith('edit') ? 'file-edit' : 'file-write',
+          tool: name,
+          path: targetPath,
+          callId,
+          ok: true,
+        }, eventTime, record, { trackCall: true })
         if (callId !== '' && targetPath !== '') toolMetaByCall.set(callId, { name, path: targetPath })
         const escaped = detectPathEscape(targetPath, summary.session.cwd)
         if (escaped !== null) {
@@ -482,7 +671,16 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
           detail: redactTokenUrls(detailOf(member?.error ?? data.error ?? data.detail ?? data.reason)).slice(0, 300),
         })
       }
+      if (memberName !== '' || phase !== '') {
+        recordAction({
+          kind: 'team-member',
+          name: String(memberName),
+          phase: String(phase),
+          sessionId: childId,
+        }, eventTime, record)
+      }
     } else if (type === 'assistant/message') {
+      llmMessages += 1
       if (
         openStep !== null
         && openStep.startTime !== null
@@ -540,6 +738,39 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
     return { turn, kind: 'interrupted', detail: last?.name ?? '' }
   })
   summary.lastAssistant = assistantTexts.slice(-Math.max(1, recent)).map(text => text.slice(-600))
+  const firstTurnOutcome = settledTurnOutcomes[0] ?? (summary.interruptedTurns.length > 0 ? 'interrupted' : 'none')
+  const lastTurnOutcome = summary.interruptedTurns.length > 0
+    ? 'interrupted'
+    : (settledTurnOutcomes.at(-1) ?? 'none')
+  const finalSuccess = summary.turns > 0
+    && lastTurnOutcome === 'completed'
+    && summary.interruptedTurns.length === 0
+    && summary.pendingApprovals.length === 0
+    && summary.pendingQuestions.length === 0
+    && summary.teamFailures.length === 0
+  const firstAttemptSucceeded = finalSuccess
+    && firstTurnOutcome === 'completed'
+    && llmAttempts === 0
+    && llmRetries === 0
+    && summary.toolErrors.length === 0
+    && summary.toolNonZeroExits.length === 0
+    && summary.nonCompletedTurns.length === 0
+    && summary.approvals.length === 0
+  summary.attempts = {
+    llmAttempts,
+    llmRetries,
+    llmMessages,
+    toolErrors: summary.toolErrors.length,
+    toolNonZeroExits: summary.toolNonZeroExits.length,
+    teamFailures: summary.teamFailures.length,
+    nonCompletedTurns: summary.nonCompletedTurns.length,
+    interruptedTurns: summary.interruptedTurns.length,
+    firstTurnOutcome,
+    lastTurnOutcome,
+    firstAttemptSucceeded,
+    finalSuccess,
+    retryMasked: !firstAttemptSucceeded && finalSuccess,
+  }
   return summary
 }
 
@@ -599,12 +830,14 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
     if (entry === undefined) return
     const s = entry.summary
     const hint = roleHintById.get(id)
+    const memberName = hint?.name || ''
     const role = depth === 0
       ? (s.session.preset || 'lead')
-      : (hint?.name || hint?.label || s.session.preset || id)
+      : (memberName || hint?.label || s.session.preset || id)
     nodes.push({
       id,
       role,
+      memberName,
       preset: s.session.preset,
       parentId: s.session.parentSession || fallbackParentId,
       depth: s.session.delegationDepth > 0 ? s.session.delegationDepth : depth,
@@ -614,6 +847,7 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
       llmMs: s.stats.llmMs,
       toolMs: s.stats.toolMs,
       toolCalls: s.toolCalls.total,
+      toolCallsByName: s.toolCalls.byName,
       toolErrors: s.toolErrors.length,
       bashNonZero: s.toolNonZeroExits.length,
       inTok: s.stats.inTok,
@@ -626,6 +860,8 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
       commands: s.commands,
       pluginRecords: s.pluginRecords,
       smells: s.smells.map(smell => ({ ...smell, role, sessionId: id })),
+      attempts: s.attempts,
+      trajectory: s.trajectory,
       teamFailures: s.teamFailures,
       approvals: s.approvals,
       nonCompletedTurns: s.nonCompletedTurns,
@@ -655,6 +891,7 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
     llmMs: 0,
     toolMs: 0,
     toolCalls: 0,
+    toolCallsByName: {},
     toolErrors: 0,
     bashNonZero: 0,
     inTok: 0,
@@ -664,17 +901,27 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
     cacheHitRate: 0,
     maxContext: 0,
     presentCalls: 0,
+    llmAttempts: 0,
+    llmRetries: 0,
+    firstAttemptSucceeded: false,
+    finalSuccess: false,
+    retryMasked: false,
   }
   const allCommands = []
   const allPluginRecords = []
   const allSmells = []
+  const rawTimeline = []
 
-  for (const node of nodes) {
+  for (let nodeOrder = 0; nodeOrder < nodes.length; nodeOrder += 1) {
+    const node = nodes[nodeOrder]
     totals.turns += node.turns
     totals.steps += node.steps
     totals.llmMs += node.llmMs
     totals.toolMs += node.toolMs
     totals.toolCalls += node.toolCalls
+    for (const [toolName, count] of Object.entries(node.toolCallsByName)) {
+      totals.toolCallsByName[toolName] = (totals.toolCallsByName[toolName] ?? 0) + count
+    }
     totals.toolErrors += node.toolErrors
     totals.bashNonZero += node.bashNonZero
     totals.inTok += node.inTok
@@ -682,6 +929,8 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
     totals.cacheRead += node.cacheRead
     totals.cacheWrite += node.cacheWrite
     totals.presentCalls += node.presentCalls
+    totals.llmAttempts += node.attempts?.llmAttempts ?? 0
+    totals.llmRetries += node.attempts?.llmRetries ?? 0
     if (node.maxContext > totals.maxContext) totals.maxContext = node.maxContext
     if (node.timeWindow.firstEventAt !== null && (firstAt === null || node.timeWindow.firstEventAt < firstAt)) {
       firstAt = node.timeWindow.firstEventAt
@@ -692,6 +941,68 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
     for (const cmd of node.commands) allCommands.push({ ...cmd, role: node.role, sessionId: node.id })
     for (const rec of node.pluginRecords) allPluginRecords.push({ ...rec, role: node.role, sessionId: node.id })
     for (const smell of node.smells) allSmells.push(smell)
+    let carriedTime = node.timeWindow.firstEventAt
+    const actions = node.trajectory?.actions ?? []
+    for (let localOrder = 0; localOrder < actions.length; localOrder += 1) {
+      const action = actions[localOrder]
+      if (action.time !== null && action.time !== undefined) carriedTime = action.time
+      rawTimeline.push({
+        ...action,
+        role: node.role,
+        memberName: node.memberName,
+        preset: node.preset,
+        nodeId: node.id,
+        depth: node.depth,
+        _hasTime: action.time !== null && action.time !== undefined,
+        _sortTime: carriedTime,
+        _nodeOrder: nodeOrder,
+        _localOrder: localOrder,
+      })
+    }
+  }
+  const hasTimestamps = rawTimeline.some(item => item._hasTime)
+  rawTimeline.sort((a, b) => {
+    if (hasTimestamps && a._sortTime !== null && b._sortTime !== null && a._sortTime !== b._sortTime) {
+      return a._sortTime - b._sortTime
+    }
+    if (a._nodeOrder !== b._nodeOrder) return a._nodeOrder - b._nodeOrder
+    return a._localOrder - b._localOrder
+  })
+  const timeline = rawTimeline.map(({ _hasTime, _sortTime, _nodeOrder, _localOrder, ...rest }) => rest)
+
+  const leadNode = nodes[0]
+  const nodeHasActivity = n => (
+    n.turns > 0
+    || n.toolCalls > 0
+    || n.nonCompletedTurns.length > 0
+    || n.interruptedHints.length > 0
+    || n.teamFailures.length > 0
+    || n.attempts.llmAttempts > 0
+    || n.attempts.llmRetries > 0
+    || n.trajectory.actions.length > 0
+  )
+  const hasActivity = nodes.some(nodeHasActivity)
+  const allFinalSucceeded = hasActivity
+    && Boolean(leadNode?.attempts?.finalSuccess)
+    && nodes.every(n => (!nodeHasActivity(n) || Boolean(n.attempts?.finalSuccess)))
+  const allFirstAttemptSucceeded = allFinalSucceeded
+    && nodes.every(n => (!nodeHasActivity(n) || Boolean(n.attempts?.firstAttemptSucceeded)))
+  totals.finalSuccess = allFinalSucceeded
+  totals.firstAttemptSucceeded = allFirstAttemptSucceeded
+  totals.retryMasked = !allFirstAttemptSucceeded && allFinalSucceeded
+  const firstAttempt = {
+    firstAttemptSucceeded: allFirstAttemptSucceeded,
+    finalSuccess: allFinalSucceeded,
+    retryMasked: totals.retryMasked,
+    llmAttempts: totals.llmAttempts,
+    llmRetries: totals.llmRetries,
+    toolErrors: totals.toolErrors,
+    toolNonZeroExits: totals.bashNonZero,
+    retriesTotal: totals.llmAttempts + totals.llmRetries,
+    turns: totals.turns,
+    steps: totals.steps,
+    inTok: totals.inTok,
+    outTok: totals.outTok,
   }
   totals.wallClockMs = firstAt !== null && lastAt !== null ? Math.max(0, lastAt - firstAt) : 0
   const totalPrompt = totals.inTok + totals.cacheRead + totals.cacheWrite
@@ -730,7 +1041,9 @@ export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs 
     lead: leadSummary.session,
     timeWindow: { firstEventAt: firstAt, lastEventAt: lastAt, wallClockMs: totals.wallClockMs },
     totals,
+    firstAttempt,
     nodes,
+    timeline,
     commands: allCommands,
     pluginRecords: allPluginRecords,
     smells: allSmells,
