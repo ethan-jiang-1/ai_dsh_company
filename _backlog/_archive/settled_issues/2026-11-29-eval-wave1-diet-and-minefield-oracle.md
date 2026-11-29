@@ -11,7 +11,7 @@ opened: 2026-11-29
 >
 > **审查**：agent（独立只读盲审）— `a82185f5-c4c9-49e0-9dfe-bc10a65fd0ea`（首轮 5 Blocker + 4 Suggestion 全清零；二轮 PASS / 0 Blocker）
 
-**问题与期望结果：** 2026-11-29 审计（见 [研究题名页](../../research/agent-eval-and-harness-evolution/README.md)）发现，在研发侧 Wave 1–4 落地后，产品 Agent 评估面仍存在两处立刻失血的源头：① `checks/lanes/probe.entry.mjs` `--full` 档内含写死旧模拟公司数字与正反皆过的空壳正则（如 `/签|不签|条件/`、`/做|不做|标准包|no-go/`），且头注带“失败换会话重试一次”遮蔽真实首次失败；同时 `tests/CENSUS.generated.md` 仍有 8 个无消费者游离资产；② 公司章程里的 6 条硬红线（越权代笔、两件套走 `vp_*` 捷径、越编拉人、未签核过线/复用签核、跳技能直接组队、无 MRD 强出 PRD）缺少统一的 **keyless 离线轨迹 Minefield + `first-attempt` 穿透判分器**，无法为日常 `pnpm diagnose --tree` 与后续 Eval Wave 2/3 提供同一把确定性硬尺子。期望先做减法清掉坏 Eval 与游离资产，再基于既有 `session-diagnose.mjs` 落成 100% keyless、经 sabotage 红→绿自证的离线 Minefield 判分库。
+**问题与期望结果：** 2026-11-29 审计（见 [研究题名页](../research/agent-eval-and-harness-evolution/README.md)）发现，在研发侧 Wave 1–4 落地后，产品 Agent 评估面仍存在两处立刻失血的源头：① `checks/lanes/probe.entry.mjs` `--full` 档内含写死旧模拟公司数字与正反皆过的空壳正则（如 `/签|不签|条件/`、`/做|不做|标准包|no-go/`），且头注带“失败换会话重试一次”遮蔽真实首次失败；同时 `tests/CENSUS.generated.md` 仍有 8 个无消费者游离资产；② 公司章程里的 6 条硬红线（越权代笔、两件套走 `vp_*` 捷径、越编拉人、未签核过线/复用签核、跳技能直接组队、无 MRD 强出 PRD）缺少统一的 **keyless 离线轨迹 Minefield + `first-attempt` 穿透判分器**，无法为日常 `pnpm diagnose --tree` 与后续 Eval Wave 2/3 提供同一把确定性硬尺子。期望先做减法清掉坏 Eval 与游离资产，再基于既有 `session-diagnose.mjs` 落成 100% keyless、经 sabotage 红→绿自证的离线 Minefield 判分库。
 **当前情况：** 2026-11-29 已将产品 Agent 评估铁律内化进 `docs/testing.md §3.12`、`tests/failure-classes.md`（第 13 失败类）与 `.agents/skills/agent-eval-definition/SKILL.md`；2026-11-28 落地的 `tools/lib/session/session-diagnose.mjs` 已具备单 bucket 多角色树展开、fork 继承前缀跳过与 4 类反模式骨架。本卡是 **Eval Wave 1 → 4 的首波前置底座**。
 **未决问题：** 8 个无消费者资产中哪些应接入现有消费链、哪些应退役删除，需在 Slice 1A 逐件核实历史引用与唯一覆盖面后拍板执行（不丢任何有效 `BUG-nnn` 守卫）。
 **下一步：** 用户以 `/goal` 触发本卡后，按 Slice 1A → 1B → 1C 顺序落地并经独立只读盲审归档。

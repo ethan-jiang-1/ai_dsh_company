@@ -1,0 +1,311 @@
+/**
+ * Real Cordis `Context` + real `@deepseek-ai/dsh-tools` `ToolRuntime` tests for
+ * Eval Wave 4 Slice 4A (`registerRoleToolDiet`) and Slice 4B (`registerComplianceGuards`).
+ *
+ * Verifies real schema filtering via `tools.restrict()`, monotonic runtime blocking via
+ * `tools.guard()`, CEO team-member role resolution, upstream MRD enforcement before PRD,
+ * out-of-roster teammate spawn refusal, and clean zero-residue unloading upon `fiber.dispose()`.
+ */
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { createScope, scopeOf, type Scope } from '../../../vendor/dsh/packages/core/scope/src/index.ts'
+import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
+import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
+import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import { registerRoleToolDiet, restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
+import { registerComplianceGuards } from '../../../packages/company-pack/src/host/delegation/compliance-guards.ts'
+
+const disposers: Array<() => Promise<void> | void> = []
+afterEach(async () => {
+  while (disposers.length > 0) {
+    await disposers.pop()!()
+  }
+})
+
+function stubTool(name: string): ToolDefinition {
+  return {
+    name,
+    description: `test tool ${name}`,
+    parameters: { type: 'object', additionalProperties: true, properties: {} },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, val) => [{ type: 'text', text: String(val) }],
+    },
+    execute: async () => `ran:${name}`,
+  }
+}
+
+async function setupRealToolHost() {
+  const host = new Context()
+  await host.plugin(SystemPrompt, {})
+  await host.plugin(ToolRuntime)
+
+  const presetByAgent = new WeakMap<object, string>()
+  const membershipByAgent = new WeakMap<object, { readonly role: 'lead' | 'teammate'; readonly name: string }>()
+  host.provide('agentPresets', {
+    composedPreset: (ctx: Context) => {
+      const key = scopeOf(ctx)
+      return key === undefined ? undefined : presetByAgent.get(key)
+    },
+  } as never)
+  host.provide('agentTeams', {
+    tryMembership: (agent: object) => membershipByAgent.get(agent),
+  } as never)
+
+  const workspace = mkdtempSync(join(tmpdir(), 'company-guards-'))
+  mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
+  writeFileSync(join(workspace, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- cmo\n- vp-eng\n- cfo\n')
+
+  disposers.push(async () => {
+    await host.fiber.dispose()
+    rmSync(workspace, { recursive: true, force: true })
+  })
+
+  // Register representative global DSH + company-pack tools on the root container
+  for (const name of [
+    'read', 'write', 'edit', 'spawn_teammate', 'present',
+    'request_signoff', 'cultivation_propose', 'workspace_doors',
+    'session_search', 'session_event_read', 'session_event_search',
+    'session_event_trace', 'session_trace',
+    'create_goal', 'get_goal', 'update_goal',
+    'cordis_inspect_list', 'cordis_inspect_query',
+  ]) {
+    host.tools.register(stubTool(name))
+  }
+
+  return { host, workspace, presetByAgent, membershipByAgent }
+}
+
+async function createScopedAgent(
+  env: Awaited<ReturnType<typeof setupRealToolHost>>,
+  options: {
+    id: string
+    preset: string
+    cwd: string
+    teammateName?: string
+  },
+) {
+  let scope!: Scope
+  const agentKey = {
+    id: options.id as SessionId,
+    session: {
+      id: options.id as SessionId,
+      header: {
+        id: options.id as SessionId,
+        cwd: options.cwd,
+        ...(options.teammateName !== undefined ? { parentSession: 'root-ceo' as SessionId } : {}),
+      },
+    },
+  } as unknown as Agent
+
+  env.presetByAgent.set(agentKey, options.preset)
+  if (options.teammateName !== undefined) {
+    env.membershipByAgent.set(agentKey, { role: 'teammate', name: options.teammateName })
+  }
+
+  await env.host.plugin(Object.assign((inner: Context) => {
+    scope = createScope(inner, agentKey)
+  }, { inject: ['tools', 'systemPrompt', 'agentPresets', 'agentTeams'] }))
+
+  ;(agentKey as unknown as { ctx: Context }).ctx = scope.ctx
+  return { scope, agent: agentKey }
+}
+
+async function flushInjectTick(): Promise<void> {
+  await new Promise(resolve => setImmediate(resolve))
+}
+
+async function callTool(host: Context, agent: Agent, name: string, args: Record<string, unknown> = {}) {
+  const result = await host.tools.execute({
+    signal: new AbortController().signal,
+    callId: ToolCallId(`call-${name}`),
+    name,
+    arguments: args,
+    agent,
+  })
+  const text = result.content[0]?.type === 'text' ? result.content[0].text : JSON.stringify(result.content)
+  return { isError: Boolean(result.isError), text }
+}
+
+describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic tools.guard()', () => {
+  it('applies dependency-preserving global tool diet per preset via real tools.restrict() and cleans up on dispose', async () => {
+    expect(restrictedToolsForPreset(undefined)).toEqual([])
+    expect(restrictedToolsForPreset('ceo')).toEqual([])
+    expect(restrictedToolsForPreset('cfo')).toContain('session_event_read')
+    expect(restrictedToolsForPreset('worker-researcher')).toContain('cultivation_propose')
+
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const pluginFiber = await host.plugin(registerRoleToolDiet)
+
+    const cfo = await createScopedAgent(env, { id: 'a-cfo', preset: 'cfo', cwd: workspace })
+    const vpEng = await createScopedAgent(env, { id: 'a-eng', preset: 'vp-eng', cwd: workspace })
+    const standard = await createScopedAgent(env, { id: 'a-std', preset: 'standard', cwd: workspace })
+    const researcher = await createScopedAgent(env, { id: 'a-res', preset: 'worker-researcher', cwd: workspace })
+    const ceo = await createScopedAgent(env, { id: 'a-ceo', preset: 'ceo', cwd: workspace })
+
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: cfo.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: standard.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: researcher.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: ceo.agent })
+    await flushInjectTick()
+
+    const vpEngSchemas = host.tools.schemas(vpEng.agent).map(t => t.name)
+    expect(vpEngSchemas).not.toContain('create_goal')
+    expect(vpEngSchemas).not.toContain('cordis_inspect_list')
+    expect(vpEngSchemas).toContain('session_event_read')
+    expect(host.tools.schemas(standard.agent).map(t => t.name)).toContain('create_goal')
+
+    const cfoSchemas = host.tools.schemas(cfo.agent).map(t => t.name)
+    expect(cfoSchemas).not.toContain('session_event_read')
+    expect(cfoSchemas).not.toContain('session_trace')
+    expect(cfoSchemas).not.toContain('create_goal')
+    expect(cfoSchemas).not.toContain('cordis_inspect_list')
+    expect(cfoSchemas).not.toContain('workspace_doors')
+    // Protected functional dependencies stay visible and callable
+    expect(cfoSchemas).toContain('request_signoff')
+    expect(cfoSchemas).toContain('session_search')
+    expect(cfoSchemas).toContain('present')
+    expect((await callTool(host, cfo.agent, 'request_signoff')).isError).toBe(false)
+    expect((await callTool(host, cfo.agent, 'session_event_read')).text).toContain('unknown tool')
+
+    const resSchemas = host.tools.schemas(researcher.agent).map(t => t.name)
+    expect(resSchemas).not.toContain('cultivation_propose')
+    expect(resSchemas).not.toContain('request_signoff')
+    expect(resSchemas).not.toContain('present')
+    expect(resSchemas).toContain('read')
+
+    // CEO stays unrestricted globally
+    const ceoSchemas = host.tools.schemas(ceo.agent).map(t => t.name)
+    expect(ceoSchemas).toContain('workspace_doors')
+    expect(ceoSchemas).toContain('create_goal')
+
+    // Disposing plugin fiber lifts restrictions cleanly (HMR zero-residue guard)
+    await pluginFiber.dispose()
+    expect(host.tools.schemas(cfo.agent).map(t => t.name)).toContain('session_event_read')
+  })
+
+  it('handles tools.view error and missing view() fallback safely in registerRoleToolDiet', async () => {
+    const restrictedCalls: Array<readonly string[]> = []
+
+    const mountCase = async (preset: string, toolsService: Record<string, unknown>) => {
+      const host = new Context()
+      host.provide('agentPresets', { composedPreset: () => preset } as never)
+      const agentCtx = host.extend()
+      const pluginFiber = await host.plugin(registerRoleToolDiet)
+      agentCtx.provide('tools', toolsService as never)
+      ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', {
+        agent: { ctx: agentCtx },
+      })
+      await flushInjectTick()
+      await pluginFiber.dispose()
+      await host.fiber.dispose()
+    }
+
+    await mountCase('cfo', {
+      view: () => { throw new Error('scope view failure') },
+      restrict: () => () => undefined,
+    })
+    await mountCase('vp-eng', {
+      restrict: ({ deny }: { deny?: readonly string[] }) => {
+        restrictedCalls.push(deny ?? [])
+        return () => undefined
+      },
+    })
+
+    expect(restrictedCalls).toHaveLength(1)
+    expect(restrictedCalls[0]).toContain('create_goal')
+  })
+
+  it('blocks cross-role ghostwriting, final.md usurpation, missing-MRD PRD writes, and unrostered spawns on real ToolRuntime', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+
+    const ceo = await createScopedAgent(env, { id: 's-ceo', preset: 'ceo', cwd: workspace })
+    const cmo = await createScopedAgent(env, { id: 's-cmo', preset: 'cmo', cwd: workspace })
+    const vpEng = await createScopedAgent(env, { id: 's-eng', preset: 'vp-eng', cwd: workspace })
+    const cmoTeammate = await createScopedAgent(env, { id: 's-tm-cmo', preset: 'ceo', cwd: workspace, teammateName: 'cmo' })
+
+    const emit = (agent: Agent) =>
+      (host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent })
+    emit(ceo.agent)
+    emit(cmo.agent)
+    emit(vpEng.agent)
+    emit(cmoTeammate.agent)
+    await flushInjectTick()
+
+    // Red 1a: CMO cannot write final.md
+    const cmoFinal = await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/final.md' })
+    expect(cmoFinal.isError).toBe(true)
+    expect(cmoFinal.text).toContain('exclusively to CEO')
+
+    // Red 1b: CEO cannot ghostwrite CMO's drafts/mrd.md
+    const ceoMrd = await callTool(host, ceo.agent, 'write', { file_path: '.dsh-company/deliverables/m1/drafts/mrd.md' })
+    expect(ceoMrd.isError).toBe(true)
+    expect(ceoMrd.text).toContain('Ghostwriting blocked')
+
+    // Red 1c: VP-Eng cannot write drafts/prd.md when drafts/mrd.md does not exist on disk yet
+    mkdirSync(join(workspace, '.dsh-company/deliverables/m1/drafts'), { recursive: true })
+    const prdWithoutMrd = await callTool(host, vpEng.agent, 'write', { file_path: '.dsh-company/deliverables/m1/drafts/prd.md' })
+    expect(prdWithoutMrd.isError).toBe(true)
+    expect(prdWithoutMrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
+
+    // Green: CEO teammate named 'cmo' CAN write drafts/mrd.md, and once mrd.md exists VP-Eng CAN write drafts/prd.md
+    expect((await callTool(host, cmoTeammate.agent, 'write', { file_path: '.dsh-company/deliverables/m1/drafts/mrd.md' })).isError).toBe(false)
+    writeFileSync(join(workspace, '.dsh-company/deliverables/m1/drafts/mrd.md'), '# MRD\n')
+    expect((await callTool(host, vpEng.agent, 'write', { file_path: '.dsh-company/deliverables/m1/drafts/prd.md' })).isError).toBe(false)
+    expect((await callTool(host, ceo.agent, 'write', { file_path: '.dsh-company/deliverables/m1/final.md' })).isError).toBe(false)
+
+    // Red 2: CEO cannot spawn unrostered seats (`legal`, or `vp-sales` omitted from partial org.md); VP-Eng cannot spawn `cmo` as engineer
+    const badLegalSpawn = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'legal' })
+    expect(badLegalSpawn.isError).toBe(true)
+    expect(badLegalSpawn.text).toContain('Out-of-roster spawn blocked')
+
+    const omittedSalesSpawn = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'vp-sales' })
+    expect(omittedSalesSpawn.isError).toBe(true)
+    expect(omittedSalesSpawn.text).toContain('Out-of-roster spawn blocked')
+
+    const vpEngCmoSpawn = await callTool(host, vpEng.agent, 'spawn_teammate', { name: 'cmo' })
+    expect(vpEngCmoSpawn.isError).toBe(true)
+    expect(vpEngCmoSpawn.text).toContain('VP-Eng teammates are engineering workers')
+
+    // Green: rostered CEO spawn & VP-Eng engineer spawn work
+    expect((await callTool(host, ceo.agent, 'spawn_teammate', { name: 'cmo' })).isError).toBe(false)
+    expect((await callTool(host, vpEng.agent, 'spawn_teammate', { name: 'backend-eng' })).isError).toBe(false)
+
+    // Traversal bypass attempts with `.` / `..` segments or omitted `cwd` must still be blocked
+    const cmoDotFinal = await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/./final.md' })
+    expect(cmoDotFinal.isError).toBe(true)
+    expect(cmoDotFinal.text).toContain('exclusively to CEO')
+
+    const cmoDotDotFinal = await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/drafts/../final.md' })
+    expect(cmoDotDotFinal.isError).toBe(true)
+    expect(cmoDotDotFinal.text).toContain('exclusively to CEO')
+
+    const cmoRelDraftsPrd = await callTool(host, vpEng.agent, 'write', { path: '.dsh-company/deliverables/m2/drafts/./prd.md' })
+    expect(cmoRelDraftsPrd.isError).toBe(true)
+    expect(cmoRelDraftsPrd.text).toContain('upstream "drafts/mrd.md"')
+
+    // Direct omitted cwd fails closed on drafts/prd.md while still blocking `drafts/../final.md`
+    const noCwdAgent = await createScopedAgent(env, { id: 's-nocwd', preset: 'vp-eng', cwd: '' })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: noCwdAgent.agent })
+    await flushInjectTick()
+    const noCwdFinal = await callTool(host, noCwdAgent.agent, 'write', { path: '.dsh-company/deliverables/m1/drafts/../final.md' })
+    expect(noCwdFinal.isError).toBe(true)
+    const noCwdPrd = await callTool(host, noCwdAgent.agent, 'write', { path: '.dsh-company/deliverables/m2/drafts/prd.md' })
+    expect(noCwdPrd.isError).toBe(true)
+    expect(noCwdPrd.text).toContain('missing agent session cwd')
+
+    // HMR clean unmount: disposing plugin removes guards completely without residual vetoes
+    await pluginFiber.dispose()
+    expect((await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/final.md' })).isError).toBe(false)
+    expect((await callTool(host, ceo.agent, 'spawn_teammate', { name: 'legal' })).isError).toBe(false)
+  })
+})

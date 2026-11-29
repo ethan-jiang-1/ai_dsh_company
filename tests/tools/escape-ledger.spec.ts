@@ -1,0 +1,68 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import {
+  CANONICAL_FAILURE_CLASSES,
+  classifyBugFailureClass,
+  computeEscapeRateLedger,
+  formatEscapeRateLedger,
+  loadBugRecords,
+} from '../../tools/lib/repo/escape-ledger.mjs'
+
+describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution', () => {
+  it('computes exact numerator/denominator and 13-class attribution while rejecting zero/missing commit denominators', () => {
+    expect(() => computeEscapeRateLedger({ bugs: [], totalCommits: 0 })).toThrow(RangeError)
+    expect(() => computeEscapeRateLedger({ bugs: [], totalCommits: -5 })).toThrow(RangeError)
+
+    const ledger = computeEscapeRateLedger({
+      bugs: [
+        { bugId: 'BUG-421', pool: 'fixed', date: '2026-11-28', classId: 13, classLabel: 'Agent 行为决策与 Judge 校准' },
+        { bugId: 'BUG-419', pool: 'fixed', date: '2026-11-28', classId: 9, classLabel: 'Client UI / 浏览器 / 布局' },
+        { bugId: 'BUG-100', pool: 'fixed', date: '2026-09-01', classId: 1, classLabel: '纯逻辑 / 数据变换' },
+        { bugId: 'BUG-999', pool: 'open', date: null, classId: 6, classLabel: '会话 / 持久化 / 迁移' },
+      ],
+      totalCommits: 80,
+      windowDays: 30,
+      sinceDate: '2026-11-01',
+    })
+
+    expect(ledger.inWindowBugs).toBe(3)
+    expect(ledger.fixedInWindow).toBe(2)
+    expect(ledger.openInWindow).toBe(1)
+    expect(ledger.undatedBugs).toBe(1)
+    expect(ledger.totalPoolBugs).toBe(4)
+    expect(ledger.escapeRatePer100Commits).toBe(3.75)
+    expect(formatEscapeRateLedger(ledger)).toContain('numerator=3 (fixed=2, open=1) denominator=80 commits => 3.75 bugs/100 commits')
+  })
+
+  it('loads and classifies real fixed bugs from _backlog/_archive/fixed_bugs/', () => {
+    const bugs = loadBugRecords({
+      fixedDir: join(ROOT, '_backlog', '_archive', 'fixed_bugs'),
+      openDir: join(ROOT, '_backlog', 'bugs'),
+    })
+    expect(bugs.length).toBeGreaterThanOrEqual(200)
+    expect(CANONICAL_FAILURE_CLASSES).toHaveLength(13)
+    expect(classifyBugFailureClass('BUG-421-prd-gate.md', '# BUG-421 prd-gate\n\ndrafts/raci.md packages/company-pack').classId).toBe(13)
+    expect(classifyBugFailureClass('BUG-424-pnpm-v11.md', '# BUG-424 pnpm-v11\n\nchecks/lanes/release.entry.mjs').classId).toBe(6)
+    expect(classifyBugFailureClass('BUG-888-misc.md', '# BUG-888\n\n> summary\n\nsubagent timeout occurred in worker').classId).toBe(8)
+    expect(classifyBugFailureClass('BUG-999-unknown-thing.md', 'miscellaneous glitch').classId).toBe(1)
+
+    const tmp = mkdtempSync(join(tmpdir(), 'escape-ledger-'))
+    try {
+      mkdirSync(join(tmp, 'fixed'), { recursive: true })
+      writeFileSync(join(tmp, 'fixed', 'BUG-101-panel.md'), '---\nopened: 2026-11-20\n---\n# panel fix\n')
+      writeFileSync(join(tmp, 'fixed', 'BUG-102-2026-11-21-misc.md'), '---\nopened: 123\n---\n# body no date\n')
+      writeFileSync(join(tmp, 'fixed', 'BUG-103-undated.md'), '# undated bug\n')
+      const loaded = loadBugRecords({ fixedDir: join(tmp, 'fixed'), openDir: join(tmp, 'missing-open') })
+      expect(loaded.map(r => [r.bugId, r.date])).toEqual([
+        ['BUG-103', null],
+        ['BUG-102', '2026-11-21'],
+        ['BUG-101', '2026-11-20'],
+      ])
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+})

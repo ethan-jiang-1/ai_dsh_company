@@ -35,4 +35,14 @@ const mutResult = spawnSync(
     stdio: 'inherit',
   },
 )
-process.exit(mutResult.status ?? 1)
+if (mutResult.status !== 0) process.exit(mutResult.status ?? 1)
+
+const libMutResult = spawnSync(
+  process.execPath,
+  ['tests/checks/src-lib-mutation.test.mjs'],
+  {
+    cwd: root,
+    stdio: 'inherit',
+  },
+)
+process.exit(libMutResult.status ?? 1)

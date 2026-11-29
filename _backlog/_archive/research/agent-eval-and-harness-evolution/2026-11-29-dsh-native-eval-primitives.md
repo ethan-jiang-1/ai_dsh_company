@@ -5,7 +5,7 @@ intent: 逐包核查 vendor/dsh（dsh-v0.2.1-rc.5）原生测试、隔离、观�
 
 # `vendor/dsh`（`dsh-v0.2.1-rc.5`）原生 Agent 评估与演化能力核查清单
 
-> 铁律：`vendor/dsh/` 绝对只读零字节改动（[docs/policy.md §P0](../../../docs/policy.md)）。以下全部能力均经直读 `vendor/dsh/packages/` 对应 `README.md` 与源码确认存在。
+> 铁律：`vendor/dsh/` 绝对只读零字节改动（[docs/policy.md §P0](../../../../docs/policy.md)）。以下全部能力均经直读 `vendor/dsh/packages/` 对应 `README.md` 与源码确认存在。
 
 ## 1. 可直接复用的 DSH 原生积木
 

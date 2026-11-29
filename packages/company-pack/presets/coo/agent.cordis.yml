@@ -74,10 +74,6 @@
           #    vendor/dsh/packages/bundle/web-app/presets/standard.patch.yml）──
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
-          - id: command-goal
-            name: '@deepseek-ai/dsh-command-goal'
-          - id: tool-goal
-            name: '@deepseek-ai/dsh-tool-goal'
           # ── 0.2.0 harvest 批5a：计划模式（推敲位）——会话切进 plan 模式后生效。
           #    section 为**公司化改写**（vendor 原文是编码代理口味：repository / another engineer）。
           - id: planning
@@ -116,8 +112,6 @@
                   tailChars: 1024
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-cordis
-            name: '@deepseek-ai/dsh-tool-cordis'
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:
@@ -148,25 +142,6 @@
           #    preset 只声明工具行（自包含原则：bundle 工具到不了会话——R1 教训）。
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
-          # ── 真实浏览器（第一手核证位，2026-10-10 全员化）：JS 重页面 / 反爬站 / 公众号文章
-          #    的兜底通道；playwright-mcp 零模型 key，Chromium 与本仓 .pnpm store 同源。
-          #    ⚠ browserUse 是需要 isolate realm 的服务 ⇒ 两行包组（shape 照 vp-sales 首挂）。
-          - id: browser-use
-            name: cordis:group
-            group: true
-            # 浏览器是可选面：npm 发布的 DSH meta package 不含这两个包；缺包时整组禁用，公司角色照常可用。
-            # 装包后 profile 可解析即自动开；也可用 DSH_COMPANY_BROWSER=on/off 强制（dev 的 run/env.sh 设 on）。
-            disabled: !!js "process.env.DSH_COMPANY_BROWSER === 'off' || (process.env.DSH_COMPANY_BROWSER !== 'on' && (() => { try { const r = process.getBuiltinModule('node:module').createRequire(new URL('package.json', baseUrl)); r.resolve('@deepseek-ai/dsh-browser-use'); r.resolve('@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'); return false } catch { return true } })())"
-            isolate:
-              browserUse: true
-            config:
-              - id: browser-use-def
-                name: '@deepseek-ai/dsh-browser-use'
-              - id: browser-use-playwright
-                name: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'
-                config:
-                  mode: launch
-                  headless: true
 
           # ④ 生 worker（深挖盘点用）
           - id: delegation

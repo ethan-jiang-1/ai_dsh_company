@@ -70,7 +70,7 @@
       "branches": 71.87
     },
     "packages/company-pack/src/index.ts": {
-      "statements": 68.46,
+      "statements": 68.75,
       "branches": 64.47
     },
     "packages/company-pack/src/client/index.ts": {
@@ -461,6 +461,10 @@
       "statements": 98.36,
       "branches": 81.25
     },
+    "packages/company-pack/src/host/delegation/compliance-guards.ts": {
+      "statements": 85.34,
+      "branches": 78.57
+    },
     "packages/company-pack/src/host/delegation/delegation-control.ts": {
       "statements": 90.76,
       "branches": 83.72
@@ -480,6 +484,10 @@
     "packages/company-pack/src/host/delegation/team-seat-guard.ts": {
       "statements": 94.44,
       "branches": 92.85
+    },
+    "packages/company-pack/src/host/delegation/tool-diet.ts": {
+      "statements": 100,
+      "branches": 87.5
     },
     "packages/company-pack/src/host/delegation/workflow-runs.ts": {
       "statements": 95.87,
@@ -961,6 +969,10 @@
       "statements": 100,
       "branches": 93.33
     },
+    "tools/lib/repo/escape-ledger.mjs": {
+      "statements": 100,
+      "branches": 94.44
+    },
     "tools/lib/repo/package-catalog.mjs": {
       "statements": 100,
       "branches": 83.07
@@ -978,8 +990,8 @@
       "branches": 89.74
     },
     "tools/lib/session/session-diagnose.mjs": {
-      "statements": 96.36,
-      "branches": 82.47
+      "statements": 96.55,
+      "branches": 82.86
     },
     "tools/lib/session/session-evidence.mjs": {
       "statements": 95.45,
@@ -996,6 +1008,10 @@
     "tools/lib/session/session-store-key.mjs": {
       "statements": 100,
       "branches": 100
+    },
+    "tools/lib/session/tool-usage-audit.mjs": {
+      "statements": 93.64,
+      "branches": 81.81
     }
   },
   "exemptions": [

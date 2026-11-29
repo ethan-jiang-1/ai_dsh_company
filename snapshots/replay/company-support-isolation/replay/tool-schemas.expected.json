@@ -1,41 +1,6 @@
 {
   "initial": [
     {
-      "name": "cultivation_propose",
-      "description": "Propose a cultivation record for your own role (correction) or another role (suggestion). A correction targets YOUR role and describes a working practice to adopt; a suggestion goes to a DIFFERENT role with evidence. Proposals are recorded in the company workspace and await the target role driver's decision (/cultivation adopt or reject, human-only). You cannot adopt your own or anyone's proposal.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "description": "\"correction\" (for your own role) or \"suggestion\" (to another role)."
-          },
-          "targetRole": {
-            "type": "string",
-            "description": "Role id the cultivation targets: ceo / vp-eng / vp-sales / coo / cfo / cmo."
-          },
-          "expectation": {
-            "type": "string",
-            "description": "One sentence of the expected behavior, e.g. \"收口前逐项列出未决项\"."
-          },
-          "body": {
-            "type": "string",
-            "description": "The proposed practice and its evidence (methodology first; keep company facts cited, not embedded)."
-          },
-          "source": {
-            "type": "string",
-            "description": "Optional coordinate of the original material, e.g. \"deliverables/x/final.md\" or a session reference."
-          }
-        },
-        "required": [
-          "kind",
-          "targetRole",
-          "expectation",
-          "body"
-        ]
-      }
-    },
-    {
       "name": "glob",
       "description": "Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns up to 100 paths in modification-time order; a larger result keeps the first paths and reports where the complete list was saved.",
       "parameters": {
@@ -104,39 +69,6 @@
       }
     },
     {
-      "name": "present",
-      "description": "Declare existing files as final deliverables for the user. Use it when the user needs a separate file, especially Office documents, spreadsheets, and slide decks; prefer your final response when that suffices. The user opens the current files; their contents are not copied.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "files": {
-            "type": "array",
-            "description": "Usually the 1-2 most important deliverables; at most 4 per call.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "type": "string",
-                  "description": "Path of an existing regular file. Relative paths use the Session working directory."
-                },
-                "description": {
-                  "type": "string",
-                  "description": "Brief description for the user."
-                }
-              },
-              "required": [
-                "path"
-              ]
-            }
-          }
-        },
-        "required": [
-          "files"
-        ]
-      }
-    },
-    {
       "name": "read",
       "description": "Read a UTF-8 text file and return line-numbered content.",
       "parameters": {
@@ -177,31 +109,6 @@
       }
     },
     {
-      "name": "request_signoff",
-      "description": "Request human sign-off for a company sign-line (双签 / 会签线). Call this BEFORE finalizing any conclusion that crosses a sign line — for example a proposal below the margin floor or a discount below the discount floor (values live in the deployment policy file). The turn pauses until the human decides; proceed with the conclusion only when the decision is allowed-once.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "line": {
-            "type": "string",
-            "description": "Which sign line this hits, written in the conversation language (e.g. margin sign line or discount sign line; values live in the deployment policy)."
-          },
-          "summary": {
-            "type": "string",
-            "description": "One sentence of what needs the human decision, numbers included."
-          },
-          "detail": {
-            "type": "string",
-            "description": "Optional supporting context: options considered and their numbers."
-          }
-        },
-        "required": [
-          "line",
-          "summary"
-        ]
-      }
-    },
-    {
       "name": "send_message",
       "description": "Send one message to another Team member. A running target receives it at the nearest step boundary; an inactive target starts or resumes a turn.",
       "parameters": {
@@ -219,109 +126,6 @@
         "required": [
           "target",
           "message"
-        ]
-      }
-    },
-    {
-      "name": "session_event_read",
-      "description": "Read one full unabridged event and optional neighboring raw-event summaries from an authorized session.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "session_id": {
-            "type": "string",
-            "description": "Target session id. Omit for the current session."
-          },
-          "seq": {
-            "type": "integer",
-            "description": "Target event sequence number."
-          },
-          "before": {
-            "type": "integer",
-            "description": "Number of preceding raw events to summarize. Omit for none."
-          },
-          "after": {
-            "type": "integer",
-            "description": "Number of following raw events to summarize. Omit for none."
-          }
-        },
-        "required": [
-          "seq"
-        ]
-      }
-    },
-    {
-      "name": "session_event_search",
-      "description": "Search prior events in one authorized session; the current session excludes the step performing this call.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "session_id": {
-            "type": "string",
-            "description": "Target session id. Omit for the current session."
-          },
-          "query": {
-            "type": "string",
-            "description": "Literal full-text query over the target session."
-          },
-          "seq_from": {
-            "type": "integer",
-            "description": "Inclusive event sequence lower bound."
-          },
-          "seq_to": {
-            "type": "integer",
-            "description": "Inclusive event sequence upper bound."
-          },
-          "time_from": {
-            "type": "string",
-            "description": "Inclusive timezone-qualified ISO 8601 event-time lower bound."
-          },
-          "time_to": {
-            "type": "string",
-            "description": "Inclusive timezone-qualified ISO 8601 event-time upper bound."
-          },
-          "event_types": {
-            "type": "array",
-            "description": "Event types to include.",
-            "items": {
-              "type": "string"
-            }
-          },
-          "surfaces": {
-            "type": "array",
-            "description": "Event surfaces to include.",
-            "items": {
-              "type": "string",
-              "enum": [
-                "current",
-                "shadowed",
-                "log-only"
-              ]
-            }
-          }
-        },
-        "required": [
-          "query"
-        ]
-      }
-    },
-    {
-      "name": "session_event_trace",
-      "description": "Read every direct replacement and relationship to a cited source event for one event in an authorized session.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "session_id": {
-            "type": "string",
-            "description": "Target session id. Omit for the current session."
-          },
-          "seq": {
-            "type": "integer",
-            "description": "Target event sequence number."
-          }
-        },
-        "required": [
-          "seq"
         ]
       }
     },
@@ -411,19 +215,6 @@
         "required": [
           "query"
         ]
-      }
-    },
-    {
-      "name": "session_trace",
-      "description": "Read the authorized session lineage around one session, including complete visible ancestor and descendant relationships.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "session_id": {
-            "type": "string",
-            "description": "Target session id. Omit for the current session."
-          }
-        }
       }
     },
     {
@@ -705,14 +496,6 @@
             "description": "Existing directory to enter. Omit to read the current directory."
           }
         }
-      }
-    },
-    {
-      "name": "workspace_doors",
-      "description": "Show which role presets currently have root sessions (doors) open on this workspace. A duplicate warning means two or more sessions share the same preset — for example two CEO doors (the default preset is ceo; forgetting to select your role creates a second CEO). Use this before closing a motion or presenting final.md to detect silent supersession.",
-      "parameters": {
-        "type": "object",
-        "properties": {}
       }
     }
   ],

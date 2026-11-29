@@ -23,7 +23,7 @@
 | 查看已运行页面 | [cdp-probe](../probes/browser-visual/cdp-probe.mjs)；指南 = [CDP 指南](../docs/guides/cdp-probe.md) |
 | 确认录制行为与工作区判据 | [replay-smoke](lanes/replay.e2e.mjs)（默认跑全部 5 个 runnable 合成场景：4 角色矩阵与 `foundation-workspace`） |
 | 确认 workflow 引擎机制（失败重试/fatal/null/回执拼接） | [workflow-contract-smoke](lanes/workflow-contract.e2e.mjs)（keyless ~2s，fake provider + 真引擎） |
-| 审计动议输出与角色留痕 | [deliverables-check](audit/deliverables-check.mjs) · [authorship-audit](audit/authorship-audit.mjs) · [journal-audit](audit/journal-audit.mjs) |
+| 审计动议输出与角色留痕 | [deliverables-check](audit/deliverables-check.mjs) · [authorship-audit](audit/authorship-audit.mjs) · [journal-audit](audit/journal-audit.mjs) · [tool-usage-audit](audit/tool-usage-audit.mjs) · [escape-rate-audit](audit/escape-rate-audit.mjs) · [verifier-calibration-audit](audit/verifier-calibration-audit.mjs) |
 | 核对发布链或导出交付包 | [release-smoke](lanes/release.entry.mjs) · [channel-matrix-smoke](lanes/channel-matrix.entry.mjs) · [export-dist](../tools/release/export-dist.mjs) · [market-index](../tools/release/market-index.mjs) |
 | **dev 启动** | `pnpm company --no-open` → [company](../tools/dev/company.mjs)：缺 profile 时初始化；默认构建 + `npm pack` + `plugin add file:<tgz>` → exec `dsh --profile company`；`--link` 快速通道 |
 | 启动入口端到端（真 tarball 装 profile → `dsh --profile company` → workspace/公司状态） | [company-entry-smoke](lanes/company-entry.entry.mjs)（keyless，~1-2 分钟） |

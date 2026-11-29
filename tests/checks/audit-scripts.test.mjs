@@ -184,3 +184,27 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-test/--window-days', () => {
+  const tuRes = runScript('checks/audit/tool-usage-audit.mjs', ['--self-test', '--json'])
+  assert.equal(tuRes.code, 0, tuRes.stdout + tuRes.stderr)
+  const tuJson = JSON.parse(tuRes.stdout)
+  assert.equal(tuJson.ok, true)
+  assert.equal(tuJson.guards?.ok, true)
+  assert.deepEqual(tuJson.guards?.baseGuards?.repeatToolReminderThresholds, [3, 5, 8])
+  assert.ok(tuJson.comparison?.cfo?.safePruneCandidates?.includes('cordis_inspect_list'))
+
+  const esRes = runScript('checks/audit/escape-rate-audit.mjs', ['--self-test', '--json'])
+  assert.equal(esRes.code, 0, esRes.stdout + esRes.stderr)
+  const esJson = JSON.parse(esRes.stdout)
+  assert.equal(esJson.ok, true)
+  assert.equal(esJson.synthetic?.inWindowBugs, 2)
+  assert.equal(esJson.synthetic?.totalCommits, 50)
+  assert.equal(esJson.synthetic?.escapeRatePer100Commits, 4)
+
+  const liveWindowRes = runScript('checks/audit/escape-rate-audit.mjs', ['--window-days', '30', '--json'])
+  assert.equal(liveWindowRes.code, 0, liveWindowRes.stdout + liveWindowRes.stderr)
+  const liveWindow = JSON.parse(liveWindowRes.stdout)
+  assert.ok(liveWindow.totalCommits > 0 && liveWindow.totalPoolBugs > 0)
+  assert.ok(Array.isArray(liveWindow.byFailureClass) && liveWindow.byFailureClass.length > 0)
+})

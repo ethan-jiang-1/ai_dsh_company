@@ -1,0 +1,107 @@
+name: Drift Eval (opt-in real DeepSeek API)
+
+# Opt-in weekly & manual live drift evaluation (`checks/lanes/behavior-eval.entry.mjs` +
+# `checks/audit/verifier-calibration-audit.mjs --live`), modeling `vendor/dsh/.github/workflows/e2e.yml`.
+# Runs on `macos-latest` (matching `.github/workflows/fresh-clone.yml` `setup-macos`, because
+# full vendor host/runtime/native build depends on macOS setup rather than Linux musl-gcc).
+#
+# By default, scheduled triggers remain dormant unless repository variable
+# `COMPANY_DRIFT_EVAL_ENABLED == 'true'` is explicitly opted in (paired with repo secret
+# `DEEPSEEK_API_KEY_EXTERNAL`). External API endpoint is pinned (`https://api.deepseek.com/anthropic`)
+# so no stray `.env` can redirect live runs, and the secret is scoped strictly to preflight and live steps.
+#
+# SECURITY — NEVER change any trigger in this workflow to `pull_request_target` (or run with secrets
+# on untrusted PR code). Fork PRs and Dependabot PRs withhold secrets in GitHub Actions; any future
+# PR trigger must preserve:
+#   `github.event_name != 'pull_request' || !(github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]')`
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: 'Behavior eval repeat count per case (>= 3 recommended)'
+        required: false
+        default: '3'
+  schedule:
+    # Weekly Monday 01:19 UTC = 09:19 Asia/Shanghai (off top-of-hour CI stampede); opt-in via repo var.
+    - cron: '19 1 * * 1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: read-only checkout; never needs write tokens.
+permissions:
+  contents: read
+
+env:
+  DSH_TELEMETRY_DISABLED: '1'
+
+jobs:
+  drift-eval:
+    name: drift-eval
+    runs-on: macos-latest
+    # Dormant until maintainer sets repository var `COMPANY_DRIFT_EVAL_ENABLED = true` (or invokes manual dispatch),
+    # and always excludes untrusted fork/Dependabot PR contexts if a PR trigger is ever added later.
+    if: >-
+      (github.event_name == 'workflow_dispatch' || vars.COMPANY_DRIFT_EVAL_ENABLED == 'true')
+      && (github.event_name != 'pull_request' || !(github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]'))
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - run: corepack enable pnpm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install (immutable) & init workspace
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm bundle:init
+
+      # Guard against a false green: live eval cannot run without an API key,
+      # so an opted-in / manual run must hard-fail loudly if the repo secret is absent.
+      - name: Preflight (require DEEPSEEK_API_KEY)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY_EXTERNAL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
+            echo "::error::DEEPSEEK_API_KEY is empty. Configure repo secret DEEPSEEK_API_KEY_EXTERNAL before enabling drift-eval."
+            exit 1
+          fi
+          echo "DEEPSEEK_API_KEY present."
+
+      # Full setup builds vendor types, vendor host/client JS runtimes (needed by dsh-sdk-client
+      # and vendor CLI), native/system, and company-pack (`lib/index.js`, `lib/client.js`).
+      - name: Build vendor runtimes, native system, and company-pack
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          pnpm run setup
+          node tools/dev/setup.mjs --check
+
+      # Keyed drift steps: secret is scoped exclusively to these steps (and preflight)
+      # and pinned to the official external API endpoint. `behavior-eval.entry.mjs` runs live
+      # mode by default when `--mock` is omitted, constructing an isolated temp SDK profile.
+      - name: Run live behavior drift evaluation (opt-in)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY_EXTERNAL }}
+          DEEPSEEK_BASE_URL: https://api.deepseek.com/anthropic
+          DSH_HOME: ${{ github.workspace }}/runtime/harness-home
+        run: |
+          set -euo pipefail
+          node checks/lanes/behavior-eval.entry.mjs --repeat "${{ inputs.repeat || '3' }}"
+
+      - name: Run quality-loop-verifier Judge calibration drift check (opt-in)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY_EXTERNAL }}
+          DEEPSEEK_BASE_URL: https://api.deepseek.com/anthropic
+          DSH_HOME: ${{ github.workspace }}/runtime/harness-home
+        run: |
+          set -euo pipefail
+          node checks/audit/verifier-calibration-audit.mjs --live --json

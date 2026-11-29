@@ -75,6 +75,7 @@
 | <a id="d73"></a>D73 | Eval Wave 1：清理 probe 坏正则/8 项游离资产；离线 6 红线 Minefield+DAG+first-attempt 接入 `diagnose --tree` | [Wave 1 Note](../notes/implemented/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) |
 | <a id="d74"></a>D74 | Eval Wave 2：DSH-SDK 隔离多跑（`Rc/Mb=0` + 自检 + `pass^k` + `M_old=1` NFR + 三元组锁，吸收 `product-team-e2e`） | [Wave 2 Note](../notes/implemented/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) |
 | <a id="d75"></a>D75 | Eval Wave 3：DSH Feedback 脱敏回流、18 题行为集（4 对蜕变）与 Verifier Agresti-Coull Youden J 校准 | [Wave 3 Note](../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) |
+| <a id="d76"></a>D76 | Eval Wave 4：按会话统计保依赖瘦身工具、硬红线下沉 `tools.guard()`、规则代谢与逃逸率/变异 | [Wave 4 Note](../notes/implemented/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) |
 
 ## 已退役
 

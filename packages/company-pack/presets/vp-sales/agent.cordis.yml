@@ -73,10 +73,6 @@
           #    vendor/dsh/packages/bundle/web-app/presets/standard.patch.yml）──
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
-          - id: command-goal
-            name: '@deepseek-ai/dsh-command-goal'
-          - id: tool-goal
-            name: '@deepseek-ai/dsh-tool-goal'
           # ── 0.2.0 harvest 批5a：计划模式（推敲位）——会话切进 plan 模式后生效。
           #    section 为**公司化改写**（vendor 原文是编码代理口味：repository / another engineer）。
           - id: planning
@@ -115,8 +111,6 @@
                   tailChars: 1024
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-cordis
-            name: '@deepseek-ai/dsh-tool-cordis'
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:

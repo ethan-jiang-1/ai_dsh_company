@@ -108,12 +108,13 @@ cwd 会自动迁移。
 `toSha`、`reviewedBy`、`reviewedAt`、`processContractReview`。脚本核对文件受版本控制、字段非空及 SHA
 对应；这是人审声明，不是自动语义审计，也不认证签名者身份。
 
-人审结论必须额外覆盖三项：
+人审结论必须额外覆盖四项：
 
 1. **experimental 行重校**：本 pack 直插的 experimental 行逐字段对照 vendor 同 tag 的官方 optional
    bundle patch；差异须是有意识偏离并写明理由。
 2. **货架过账**：对照外部研究树当轮 `_digested/plugin-inventory`；新增/退役能力按判收四档记入收割台账 Note。
 3. **合成回放与窗口同步**：vendor 换 tag 后先跑 `replay-smoke` 再谈语义结论；跨 minor 升 pin（如升 `0.2.2`）时须同步更新 `packages/company-pack/package.json`、`README.shipped.md`、`README.md` 与 `install-manual.mjs` 的 `engines.dsh` 上界（`pack-engines` 强制覆盖当前 pin）。
+4. **规则代谢 `Stress-test & Strip`（policy §P2）**：新文本拐杖写清依据与退役条件；换 pin 或换模型时先跑 `behavior-eval` 与 `replay` 压测——能代码化者下沉 `tools.guard()`，失效拐杖直接删除；安全/合规底线禁自动剪枝，不建双文件编译链。
 
 程序：验证旧簿记及 `verify` → fetch tag 并核对证据 SHA → 暂存新簿记/台账 → checkout 候选 →
 `pnpm install` → vendor 面 staging 构建后拷回（`git archive` 候选 → 独立 install + `pnpm run build` →

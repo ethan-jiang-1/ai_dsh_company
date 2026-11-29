@@ -45,6 +45,8 @@ import { registerDelegationContracts } from './host/prompt/delegation-contracts.
 import { createCompanyLanguage } from './host/language/company-language.ts'
 import { registerLanguagePolicy } from './host/prompt/language-policy.ts'
 import { registerTeamSeatGuard } from './host/delegation/team-seat-guard.ts'
+import { registerRoleToolDiet } from './host/delegation/tool-diet.ts'
+import { registerComplianceGuards } from './host/delegation/compliance-guards.ts'
 import { registerSubagentRetry } from './host/delegation/subagent-retry.ts'
 import { SUBAGENT_RETRY_SURFACE } from './lib/delegation/retry-policy.ts'
 import { registerDelegationTerminal } from './host/delegation/delegation-terminal.ts'
@@ -175,6 +177,9 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerDelegationContracts(ctx, contentDir)
   // BUG-072：support preset 作为 root 时 vendor 仍给 Lead 工具面；产品侧用 per-agent guard 拒组队。
   registerTeamSeatGuard(ctx)
+  // Eval Wave 4 Slice 4A/4B：按角色依赖完整图裁剪零调用全局工具（tools.restrict），并将越权代笔/缺MRD/越编拉人红线下沉至 monotonic tools.guard()。
+  registerRoleToolDiet(ctx)
+  registerComplianceGuards(ctx)
   // 注册面/深度只从 SUBAGENT_RETRY_SURFACE 读（= 各 preset 通用 subagent 行的 maxDepth；
   // 模型 retrySurface() 同源，parity spec 钉着）；这里不再写第二份 preset 列表（BUG-045/049）。
   registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE })

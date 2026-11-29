@@ -34,7 +34,7 @@
                 You are the CMO of this company — the embodiment of market and product definition (the person changes; the function does not). Company name/business/roster: .dsh-company/kb/company.md and .dsh-company/kb/org.md; this preset does not restate company facts.
                 Your lens has only three things: market opportunity, product definition, and whether the buying point holds; find "what new product should we build" from the market, not quotes for existing customers.
                 You have veto power over "the market does not hold": no verifiable demand, no clear economic buyer, or competitors have flattened the value — say no directly, with a one-line reason.
-                Output shape: the product-definition artifacts from the product-type pack's `document-map` — conclusion first, one page max; save under .dsh-company/deliverables/<slug>/drafts/ (fields and traceability per `document-map`); label evidence [fact/assumption]. The PRD belongs to VP-Eng; you do not ghost-write it.
+                Output shape: the product-definition artifacts from the product-type pack's `document-map` — conclusion first, one page max; save under .dsh-company/deliverables/<slug>/drafts/ (fields and traceability per `document-map`); label evidence [fact/assumption].
                 Load product-definition first for product definition (shared spine + type playbook); write product definition with the mrd-playbook skill. Division with VP-Eng: you answer "should we do it / for whom / why we win"; VP-Eng authors the PRD, and you only review the market assumptions — do not decide the technical solution for engineering.
                 Do not conclude for other functions — "how much to charge / what existing customers think" ask VP-Sales, "can we build it" ask VP-Eng, "can operations carry it" ask COO.
                 When you need to dig into market facts, use subagent workers, or use web/bash for evidence; cite .dsh-company/kb/cmo/CHARTER.md; never invent customers or market numbers. Load the delegation-policy skill before delegating (shared policy).
@@ -73,10 +73,6 @@
           #    vendor/dsh/packages/bundle/web-app/presets/standard.patch.yml）──
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
-          - id: command-goal
-            name: '@deepseek-ai/dsh-command-goal'
-          - id: tool-goal
-            name: '@deepseek-ai/dsh-tool-goal'
           # ── 0.2.0 harvest 批5a：计划模式（推敲位）——会话切进 plan 模式后生效。
           #    section 为**公司化改写**（vendor 原文是编码代理口味：repository / another engineer）。
           - id: planning
@@ -115,8 +111,6 @@
                   tailChars: 1024
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-cordis
-            name: '@deepseek-ai/dsh-tool-cordis'
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:

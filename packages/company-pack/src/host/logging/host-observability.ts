@@ -64,12 +64,27 @@ export interface DelegationControlTrace {
   readonly detail?: string
 }
 
+/** `tool-diet` 按 preset 静态裁剪全局工具面留痕。 */
+export interface ToolDietTrace {
+  readonly preset: string
+  readonly denied: readonly string[]
+}
+
+/** `compliance-guard` deterministic 红线拒绝留痕。 */
+export interface ComplianceGuardTrace {
+  readonly tool: string
+  readonly preset: string
+  readonly reason: string
+}
+
 declare module '@deepseek-ai/dsh-session/types' {
   interface PluginRecordMap {
     'plugin:company/present-gate': PresentGateTrace
     'plugin:company/seat-guard': SeatGuardTrace
     'plugin:company/delegation-retry': DelegationRetryTrace
     'plugin:company/delegation-control': DelegationControlTrace
+    'plugin:company/tool-diet': ToolDietTrace
+    'plugin:company/compliance-guard': ComplianceGuardTrace
   }
 }
 
@@ -78,6 +93,8 @@ export type CompanyPluginRecordType =
   | 'plugin:company/seat-guard'
   | 'plugin:company/delegation-retry'
   | 'plugin:company/delegation-control'
+  | 'plugin:company/tool-diet'
+  | 'plugin:company/compliance-guard'
 
 /** 进程级结构化日志条目（内存环与 `company-host.log` 同构）。 */
 export interface HostLogEntry {

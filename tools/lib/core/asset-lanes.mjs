@@ -202,7 +202,7 @@ export const ASSETS = [
     manualReason: '真模型认证档；入口链文档改动后手动跑',
   }),
   define('generative', 'classic', ['weekly'], {
-    why: '1000 seeded 文档 × mdast 真值差分 + 4 消费者契约差分 + 6 门禁分支级 mutation',
+    why: '1000 seeded 文档 × mdast 真值差分 + 4 消费者契约差分 + 门禁分支 mutation + src/lib 核心 3 模块 7 定向 BUG 变异',
     shape: 'generator',
   }),
 ]

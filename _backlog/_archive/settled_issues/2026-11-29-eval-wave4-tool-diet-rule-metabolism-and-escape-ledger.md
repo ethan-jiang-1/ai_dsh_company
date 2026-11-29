@@ -1,13 +1,15 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-29
 ---
 
 # 推敲：Agent 评估与演化 Eval Wave 4 — 50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环
 
-> 立卡：2026-11-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — `notes/implemented/<日期>-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md`（待实施落地后填实链接）
+> **结论/去向**：note — [Eval Wave 4 实现 Note](../../../notes/implemented/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)
+>
+> **审查**：agent（独立只读盲审）— `99fe9436-abdb-4a39-b0a3-459e1811a32b`（首轮 3 Blocker + 2 Nit 全清零；二轮 `VERDICT: PASS (0 Blocker)`）
 
 **问题与期望结果：** 拥有 Eval Wave 1–3 的硬尺子和行为集之后，才能安全推进最容易产生长期复利的三项演化治理：① **50+ 工具面过胖税**：当前 CEO 52 / VP-Eng 54 / CFO 49 工具每轮全量重传，推高多步 Input 二次方成本并稀释工具路由注意力（且 `ComplexMCP` 证实不能用静态 RAG 盲裁互依赖工具池，必须靠真实日志统计 + 显式前置依赖图做静态按角色裁剪）；② **规则只增不删（`Catastrophic Remembering`）**：75 个门禁、`AGENTS.md` 99 行与各角色 persona 里大量旧模型/旧 DSH 微操拐杖缺少 `warrant / refute` 代谢记录与“升 pin / 换模型 `Stress-test & Strip`”流程，也尚未把能代码化的硬红线下沉为 `ctx.tools.guard()`；③ **行覆盖率泡沫与缺后验逃逸率闭环**：`BUG-COVERAGE` 缺同期 commit/PR 分母与“哪层漏放”归因，`packages/company-pack/src/lib/` 核心读模型尚无周期增量变异抽检，也缺少借鉴 DSH `e2e.yml` 的有密钥漂移探测 CI 模板。期望以证据驱动完成工具面保依赖瘦身、规则代谢机制与逃逸率闭环。
 **当前情况：** `vendor/dsh/packages/core/tools/` 原生提供 `ctx.tools.guard()` 与 `ctx.tools.restrict()`；`vendor/dsh/packages/guard/` 原生提供 `repeat-tool-reminder` / `timeout-policy`；`vendor/dsh/.agents/notes/implemented/testing/2026-06-19-real-api-e2e-ci.zh.md` 提供了现成的有密钥漂移 CI + preflight 防自跳过范式。建议在 **Eval Wave 3 归档之后**执行本卡（确保瘦身与拆拐杖全程受行为集与 `replay.e2e.mjs` 回归保护）。
@@ -76,9 +78,11 @@ opened: 2026-11-29
 
 ## 落地证据
 
-- **立卡基线（2026-11-29 只读审计实测；待 `/goal` 实施落地后回填终态改动面与红→绿结果）**：
-  - 基线命令：`rg -n "CEO 52 工具" tests/failure-classes.md`（确认 CEO 52 / VP-Eng 54 / CFO 49 工具）+ `node checks/lanes/generative.e2e.mjs`（当前仅含 `mdast` 差分与 `gate-mutation`，无 `src/lib/` 业务变异）；
-  - 待实施系统面：`packages/company-pack/presets/*/agent.cordis.yml`、`packages/company-pack/src/host/`、`snapshots/replay/*/replay/tool-schemas.expected.json`、`checks/lanes/generative.e2e.mjs`、`docs/contracts/release.md`、`.github/workflows/`（opt-in 漂移模板）。
+- **终态改动与验证（2026-11-29 实测全绿；`vendor/dsh/` 0 字节改动）**：
+  - Slice 4A：`tools/lib/session/tool-usage-audit.mjs` + `checks/audit/tool-usage-audit.mjs` 遍历 4,209 会话并验证 `@deepseek-ai/dsh-guard`（`repeat-tool-reminder=[3,5,8]`、`timeout-policy=true`）；基于真实零调用统计与 `ComplexMCP` 保依赖边界（零 RAG 盲裁），移除 `{cfo,cmo,coo,vp-sales,vp-eng}` 冗余 `command-goal`/`tool-goal`/`tool-cordis` 与 `{cfo,coo}` `browser-use` 声明，并在 `packages/company-pack/src/host/delegation/tool-diet.ts` 经 `ctx.tools.restrict({ deny })`（`scope.effect()`）精准压降 `vp-eng`（`54→49`）、`cfo`（`49→39`）与 `worker-researcher`（`26→18`），保留 `ceo` 全局 `52` 工具不变防嵌套遮蔽；同步刷新 `snapshots/replay/*/replay/tool-schemas.expected.json` 与 `snapshots/replay/company-support-isolation/snapshot.yml`。
+  - Slice 4B：`packages/company-pack/src/host/delegation/compliance-guards.ts` 经 DSH monotonic `ctx.tools.guard()` 下沉「交付物越权写 `final.md`/跨角色代笔/缺 `drafts/mrd.md` 拒写 `drafts/prd.md`（含 `.` / `..` 词法路径归一与缺 `cwd` fail-closed，且经 `agentTeams.tryMembership` 放行合法 CEO 队友）」与「`org.md` 越编拉人/VP-Eng 禁止误拉职能角色」两条硬守卫；在 `tests/host/delegation/compliance-guards.spec.ts` 真 `Cordis Context + ToolRuntime` 实证拦截与 `pluginFiber.dispose()` 零残留，并真删除 `ceo`/`cmo`/`vp-eng` persona 中 4 处冗余文本禁令；在 `docs/contracts/release.md` §`升 pin 程序` 接入第 4 项 `Stress-test & Strip` 检查单（`13764/14848B`，安全红线禁自动剪枝，不建双文件链）。
+  - Slice 4C：`tools/lib/repo/escape-ledger.mjs` + `checks/audit/escape-rate-audit.mjs`（`parseFrontmatter` 复用、全 13 类词边界标题优先归因、0 commit 严格 `RangeError`；当前 30 天基线 `390 / 989 commits = 39.43 bugs/100 commits`）+ `tests/checks/src-lib-mutation.test.mjs`（对 `src/lib/` 3 个核心纯模块注入 7 组历史 BUG 变异并接入 `checks/lanes/generative.e2e.mjs`，7/7 杀死）+ `.github/workflows/drift-eval.yml`（`macos-latest`、`pnpm run setup`、opt-in `COMPANY_DRIFT_EVAL_ENABLED == 'true'`、fork/Dependabot 隔离、无 `pull_request_target`、`Preflight`、`DEEPSEEK_API_KEY_EXTERNAL` 步级绑定）。
+  - 全链路回归：`tests/presets/` 13/13（138/138）、`preset.entry.mjs` ALL PASS、`replay.e2e.mjs` 5/5 场景 ALL PASS、`behavior-eval.entry.mjs --mock` ALL PASS（`pass@3=1.0000`, `pass^3=1.0000`）、`generative.e2e.mjs` ALL PASS、`verify` 75 门全绿（`replay-ui-freshness` skip）、`typecheck`/`lint`/`dup`/`test:checks`(13/13)/`notes:audit --strict` 全绿、`coverage:ratchet` 296/296 文件（2,961/2,961 用例，`tool-diet.ts 100%/87.5%`、`compliance-guards.ts 85.34%/78.57%`、`tool-usage-audit.mjs 93.64%/81.81%`、`escape-ledger.mjs 100%/94.44%`）、`vendor/dsh/` 0 字节改动；独立只读盲审 Round 2 `VERDICT: PASS (0 Blocker)`。
 
 ## 关闭条件
 

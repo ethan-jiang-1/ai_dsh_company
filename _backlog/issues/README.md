@@ -4,9 +4,9 @@
 
 ## 活跃清单
 
-| 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Eval Wave 1 → 4） |
-|---|---|---|---|
-| [Eval Wave 4：50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环](2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | 待落地 | 做 | 按日志频次静态保依赖瘦身 50+ 工具面，将 ≥2 条 persona 硬红线下沉为 `ctx.tools.guard()` 并落换代 `Stress-test & Strip` SOP、周期逃逸率账本与 `src/lib/` 增量变异抽检 |
+**当前活跃 issue 0 张**（Eval Wave 1–4 全部结项并归档，见下摘要与[归档](../_archive/README.md)）。
+
+（2026-11-29 Eval Wave 4 卡「50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)。）
 
 （2026-11-29 Eval Wave 3 卡「DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。）
 

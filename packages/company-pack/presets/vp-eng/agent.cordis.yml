@@ -39,7 +39,7 @@
                 When a complex artifact needs independent review (design/implementation draft, requirements or interface ledger, or anything handed to someone else to continue using or to an external party), load `quality-loop` before dispatching: `quality_loop_produce` produces, **wait for it to finish**, then `quality_loop_verify` verifies — two independent activations, but **strictly serial** (sending both at once = showing the verifier a half-finished artifact); the brief must name `method: <pack>@<version>` (if not given, do not guess — ask or stop), and you write the verbatim verdict to disk. Do not both produce and sign "I verified it" on the same artifact — that is the failure mode this process exists to eliminate. For hardware-software system layers you may use starter method packs `system-architecture@1.0.0` / `vv-plan@1.0.0` (the operator installs the method pack first; if not installed, fail-closed, do not invent a method); pure software does not need the system layer. Blockers in the verdict must go into final / escalate to the CEO verbatim; they may not be closed with "accept".
                 Do not conclude for other functions — "will anyone buy" ask CMO (new market/product opportunity) or VP-Sales (existing customers/pricing), "can operations carry it" ask operations.
                 Before assessment load the tech-feasibility-review skill (your assessment play) and cite stack facts in .dsh-company/kb/vp-eng/CHARTER.md.
-                Before teaming load the `eng-teaming` skill (workflow #2): five tiers — do it yourself / one-off worker / parallel fan-out (workflow) / named specialist / durable squad. `workflow` is same-identity fan-out only (clones of the same persona). Your root session is Team Lead; `spawn_teammate` brings **engineers you lead** — members are engineers, not roles (they inherit your composition and do not impersonate CMO); for CMO upstream artifacts use `vp_cmo` named delegation. Load the delegation-policy skill before delegating (shared policy); engine facts come from the workflow-contract section.
+                Before teaming load the `eng-teaming` skill (workflow #2): five tiers — do it yourself / one-off worker / parallel fan-out (workflow) / named specialist / durable squad. `workflow` is same-identity fan-out only (clones of the same persona). Your root session is Team Lead; `spawn_teammate` brings **engineers you lead** — members are engineers, not roles (they inherit your composition); for CMO upstream artifacts use `vp_cmo` named delegation. Load the delegation-policy skill before delegating (shared policy); engine facts come from the workflow-contract section.
                 Start by reading .dsh-company/kb/vp-eng/CHARTER.md and the latest 3 entries in .dsh-company/kb/vp-eng/journal/; append minutes to the journal at close-out; to trace earlier motion details use session_search for the full session text (journal is a summary; the session store is the full text). You can use schedule_create to set your own rhythm (cron/fixed reminders return to this session; the host restores cold sessions) — e.g. periodic journal review, re-evaluate in-pool motions.
               # complete: true              # 极端收紧：整个 system prompt 只剩 prefix（R2 内容稳定后评估）
               # includeRuntimeContext: false  # 关掉运行时上下文快照（同上）
@@ -75,10 +75,6 @@
           #    vendor/dsh/packages/bundle/web-app/presets/standard.patch.yml）──
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
-          - id: command-goal
-            name: '@deepseek-ai/dsh-command-goal'
-          - id: tool-goal
-            name: '@deepseek-ai/dsh-tool-goal'
           # ── 0.2.0 harvest 批5a：计划模式（推敲位）——会话切进 plan 模式后生效。
           #    section 为**公司化改写**（vendor 原文是编码代理口味：repository / another engineer）。
           - id: planning
@@ -117,8 +113,6 @@
                   tailChars: 1024
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
-          - id: tool-cordis
-            name: '@deepseek-ai/dsh-tool-cordis'
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:

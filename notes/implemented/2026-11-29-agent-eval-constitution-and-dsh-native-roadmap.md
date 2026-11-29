@@ -1,6 +1,6 @@
 # 2026-11-29 产品 Agent 行为评估宪章内化与 DSH 原生四波次路线（Eval Wave 0）
 
-状态：implemented（2026-11-29）｜归类：决策记忆｜取代：无（与既定 Note 共存）｜上游卡：[agent-eval-and-harness-evolution 研究题](../../_backlog/research/agent-eval-and-harness-evolution/README.md)
+状态：implemented（2026-11-29）｜归类：决策记忆｜取代：无（与既定 Note 共存）｜上游卡：[agent-eval-and-harness-evolution 研究题（已归档）](../../_backlog/_archive/research/agent-eval-and-harness-evolution/README.md)
 
 ## 决定
 
@@ -12,7 +12,7 @@
    - [tests/failure-classes.md](../../tests/failure-classes.md) 与 [asset-lanes.mjs](../../tools/lib/core/asset-lanes.mjs)：新增第 13 失败类「产品 Agent 行为决策与副作用合规」（词表 `'Agent行为合规'`，当前显式标「缺」待 Eval Wave 1–3 关闭）与第 8 级「DSH 原生 Agent 行为评估栈」。
    - [`.agents/skills/agent-eval-definition/SKILL.md`](../../.agents/skills/agent-eval-definition/SKILL.md)：新建可执行完成定义 Skill（DSH 会话自动发现），并从 `preset-change-definition`、`test-asset-definition`、`close-out-definition` 挂单行指针。
 2. **显性化研究与 4 张 `/goal` 驱动卡（`_backlog/` 标准流）**：
-   - 研究题 [agent-eval-and-harness-evolution](../../_backlog/research/agent-eval-and-harness-evolution/README.md)（已定性）承载外部 `RE-01/02/04` 缺口审计与 `vendor/dsh`（`dsh-v0.2.1-rc.5`）原生积木逐包实核；
+   - 研究题 [agent-eval-and-harness-evolution（已归档）](../../_backlog/_archive/research/agent-eval-and-harness-evolution/README.md)（已定性，随 Wave 4 结项迁入归档）承载外部 `RE-01/02/04` 缺口审计与 `vendor/dsh`（`dsh-v0.2.1-rc.5`）原生积木逐包实核；
    - 4 张依赖递增的 `待落地` 问题卡按序推进：**Eval Wave 1**（坏 Eval 减法 + 8 项零消费者清账 + keyless 离线 Minefield/`first-attempt` 判分器）→ **Eval Wave 2**（`dsh-sdk-client` + `sandbox-local` + `captureWorkspaceSnapshot` 薄多跑评估底座）→ **Eval Wave 3**（DSH `message-feedback` 回流飞轮 + 15–20 题不喂答案行为集与 1998 蜕变对 + `quality-loop-verifier` TPR/TNR/Youden J 校准）→ **Eval Wave 4**（50+ 工具面保依赖静态瘦身、`ctx.tools.guard()` 下沉与规则代谢 SOP、周期逃逸率与 `src/lib/` 增量变异）。
 
 ## 输掉的方案
@@ -29,7 +29,7 @@
 | 测试宪法与规则代谢 | [docs/testing.md](../../docs/testing.md) §3.12 · [docs/policy.md](../../docs/policy.md) §P2 | UTF-8 字节均守在 95% headroom 内，未提额 |
 | 失败类账本与词表 | [tests/failure-classes.md](../../tests/failure-classes.md) · [asset-lanes.mjs](../../tools/lib/core/asset-lanes.mjs) · [CENSUS.generated.md](../../tests/CENSUS.generated.md) | 新增第 13 类 `'Agent行为合规'`（当前 0 资产，标「缺」待关闭） |
 | 执行态 Skill 与指针链 | [agent-eval-definition](../../.agents/skills/agent-eval-definition/SKILL.md) · [preset-change-definition](../../.agents/skills/preset-change-definition/SKILL.md) · [test-asset-definition](../../.agents/skills/test-asset-definition/SKILL.md) · [close-out-definition](../../.agents/skills/close-out-definition/SKILL.md) | DSH 会话自动发现；只管执行次序与完成判据，不复述细则 |
-| 研究与 `/goal` 路线卡 | [agent-eval-and-harness-evolution](../../_backlog/research/agent-eval-and-harness-evolution/README.md) · [_backlog/issues/README.md](../../_backlog/issues/README.md) | 4 张 `待落地` 卡按 Eval Wave 1 → 4 顺序推进，卡本身不自动授予实施权限 |
+| 研究与 `/goal` 路线卡 | [agent-eval-and-harness-evolution（已归档）](../../_backlog/_archive/research/agent-eval-and-harness-evolution/README.md) · [_backlog/_archive/README.md](../../_backlog/_archive/README.md) | 4 张 `/goal` 问题卡（Eval Wave 1–4）及研究题已全部结项归档 |
 
 ## 验证（真跑过）
 
@@ -41,4 +41,4 @@
 ## 未覆盖轴
 
 - [covered] 宪章/政策/Skill 内化、第 13 失败类账本登记、研究题与 4 张 `/goal` 就绪问题卡的机械一致性与文档预算均已实跑验证 → 去向：[docs/testing.md](../../docs/testing.md) / [docs/policy.md](../../docs/policy.md) / [agent-eval-definition](../../.agents/skills/agent-eval-definition/SKILL.md) / [_backlog/issues/README.md](../../_backlog/issues/README.md)
-- [policy] Eval Wave 1–4 对应的代码、离线 Minefield 判分器、DSH-SDK 薄 Runner、行为错题集、Verifier 校准与工具面瘦身均属后续实施范围，待用户按波次以 `/goal` 授权推进（本轮立项与宪章内化不冒充代码落地） → 去向：[Eval Wave 1（已结归档）](../../_backlog/_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) / [Eval Wave 2（已结归档）](../../_backlog/_archive/settled_issues/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) / [Eval Wave 3（已结归档）](../../_backlog/_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) / [Eval Wave 4](../../_backlog/issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)
+- [policy] Eval Wave 1–4 对应的代码、离线 Minefield 判分器、DSH-SDK 薄 Runner、行为错题集、Verifier 校准与工具面瘦身已全部按波落地结项归档 → 去向：[Eval Wave 1（已结归档）](../../_backlog/_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) / [Eval Wave 2（已结归档）](../../_backlog/_archive/settled_issues/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) / [Eval Wave 3（已结归档）](../../_backlog/_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) / [Eval Wave 4（已结归档）](../../_backlog/_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)
