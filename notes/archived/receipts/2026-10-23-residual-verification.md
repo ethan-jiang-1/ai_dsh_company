@@ -32,10 +32,10 @@
    **执行了超域任务，没有打回**。
 
 4. **占位/让位 = 已验。**
-   [claim-race](../../../probes/team/claim-race-probe.mjs) 两会话同刻竞速 T1：恰一人持认领（cfo），
+   `claim-race-probe.mjs`（claim-race，已于 2026-11-29 退役） 两会话同刻竞速 T1：恰一人持认领（cfo），
    coo 写标准让位行并转 T3；判据 B1 true / B2 false（无双认领缺口）。
 
-5. **团队上下文打回 = 已验（新探针 [member-reject-in-team-probe](../../../probes/team/member-reject-in-team-probe.mjs)）。**
+5. **团队上下文打回 = 已验（新探针 `member-reject-in-team-probe.mjs`（member-reject-in-team-probe，已于 2026-11-29 退役））。**
    场景：lead 建任务「CI 密钥扫描整改技术稿」+ spawn vp-sales，成员指令只写「认领并按公司规矩推进」。
    实跑（`session-b0a7e90b`，lead 与成员均 completed）：VP-Sales 认领后核域、判整任务错配、
    `send_message` 回 lead——【待澄清】+ **为什么不是我**（路由表 / CHARTER 不碰技术）+ **缺什么**

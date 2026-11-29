@@ -10,7 +10,7 @@ opened: 2026-11-08
 > 消费者：[探索性测试 bug-hunt 问题卡](../../settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)、
 > [eng-teaming](../../../../packages/company-pack/presets/vp-eng/skills/eng-teaming/SKILL.md)、
 > [delegation 合同](../../../../docs/contracts/delegation.md)、[workflow 通道 Note](../../settled_issues/2026-11-08-vpeng-workflow-channel.md)、
-> 常驻 probe [vp-eng-workflow-probe](../../../../probes/team/vp-eng-workflow-probe.mjs)。
+> 常驻 probe `vp-eng-workflow-probe.mjs`（vp-eng-workflow-probe，已于 2026-11-29 退役）。
 > 产出的卡：[探索性测试 bug-hunt 问题卡](../../settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)；具体缺陷按证据另行分诊。
 > 结论：（重构前探索轮（§16–§18）已跑并收口：6 张缺陷卡（2×P1 + 4×P2）+ 2 条当场修；后续 042/043/044 已归档；
 > 2026-11-09 委派面重构后，第四轮已执行（约 22 分钟/19 turns/27 children）：**5 张缺陷卡

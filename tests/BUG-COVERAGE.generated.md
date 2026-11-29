@@ -126,11 +126,11 @@
 | 008 | 2026-10-10 | tests/tools/deliverables-audit.spec.ts:295 |
 | 011 | 2026-10-11 | tests/tools/candidate-scan-assignments.spec.ts:49 |
 | 013 | 2026-10-12 | tests/repo/security/tracked-secrets.spec.ts:22；tests/repo/security/tracked-token.spec.ts:20 |
-| 014 | 2026-10-12 | tests/tools/converge-rules.spec.ts:149 |
-| 016 | 2026-10-12 | tests/tools/converge-rules.spec.ts:177 |
+| 014 | 2026-10-12 | tests/tools/converge-rules.spec.ts:148 |
+| 016 | 2026-10-12 | tests/tools/converge-rules.spec.ts:176 |
 | 018 | 2026-10-16 | tests/tools/authorship.spec.ts:19；tests/tools/authorship.spec.ts:29 |
 | 019 | 2026-10-16 | tests/tools/deliverables-audit.spec.ts:517 |
-| 020 | 2026-10-16 | tests/tools/converge-rules.spec.ts:121 |
+| 020 | 2026-10-16 | tests/tools/converge-rules.spec.ts:120 |
 | 021 | 2026-10-17 | tests/presets/presets.spec.ts:481 |
 | 022 | 2026-10-18 | tests/tools/question-stop.spec.ts:57 |
 | 027 | 2026-10-19 | tests/client/tabs/board-panel.spec.ts:83；tests/client/tabs/tasks-table.spec.ts:69；tests/lib/presence/board.spec.ts:77 |
@@ -350,7 +350,7 @@
 | 337 | 2026-11-23 | tests/client/tabs/delegation-flow-panel.spec.ts:54 |
 | 338 | 2026-11-23 | tests/host/commands/command-language.spec.ts:31；tests/host/commands/prd-command.spec.ts:222；tests/host/commands/settings-command.spec.ts:261；tests/lib/docs/prd-check.spec.ts:429；tests/lib/docs/requirements-check.spec.ts:359；tests/lib/docs/requirements-check.spec.ts:373 |
 | 339 | 2026-11-23 | tests/lib/shared/parsers-fuzz.property.spec.ts:416 |
-| 340 | 2026-11-23 | tests/client/cultivation/cultivation-copy.spec.ts:110；tests/client/cultivation/cultivation-copy.spec.ts:129；tests/tools/company-static-audit.spec.ts:220 |
+| 340 | 2026-11-23 | tests/client/cultivation/cultivation-copy.spec.ts:110；tests/client/cultivation/cultivation-copy.spec.ts:129；tests/tools/company-static-audit.spec.ts:243 |
 | 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:203；tests/client/ui/brand.spec.ts:86 |
 | 342 | 2026-11-23 | tests/host/prompt/handbook.spec.ts:45；tests/host/prompt/handbook.spec.ts:153 |
 | 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:226 |

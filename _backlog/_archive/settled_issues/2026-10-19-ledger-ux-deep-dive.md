@@ -46,7 +46,7 @@ opened: 2026-10-19
 
 0. 前置：`source run/env.sh`；用隔离 web（不另起用户观察窗）跑探针；读探针头注。
 1. **行数**：`npx tsx` 读真文件 `parseMotionLedger` 得 N（当前 40）；探针 `--expected-rows N` 断言面板 `metrics.length === N`。**不硬写 40**。
-2. **全文入口**：复用 [`ledger-summary-probe --fixture`](../../../probes/browser-visual/ledger-summary-probe.mjs)：两行稳定、被裁必有入口、键盘/鼠标/触屏取全文；产物落 `snapshots/visual/ledger-summary`。
+2. **全文入口**：复用 `ledger-summary-probe.mjs`（ledger-summary-probe --fixture，已于 2026-11-29 退役）：两行稳定、被裁必有入口、键盘/鼠标/触屏取全文；产物落 `snapshots/visual/ledger-summary`。
 3. **人读计时**：`role-boundary-diagnosis-2026`（525 字）——60 秒 / 5 步；复述难度高；总体还行。
 4. **刷新**：台账页签显示「每 30 秒自动刷新」（探针 label 断言）。
 5. **收口**：`pnpm verify` + `pnpm test` + 探针复跑（`set -o pipefail`）。

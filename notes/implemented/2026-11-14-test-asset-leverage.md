@@ -68,7 +68,7 @@
 ## 未覆盖轴
 
 - [covered] **4 消费者跨层契约差分**（`prd-check` / `requirements-check` / `prd-gate` / 读卡原语同语料）→ `tests/host/contract/structure-agreement.spec.ts`
-- [covered] **R2 collaboration verdict 纯逻辑抽离**（拆除源码切片 `vm.runInNewContext`）→ `probes/lib/collaboration-oracle-verdict.mjs`、`tests/evidence/collaboration-probe-verdict.spec.ts`
+- [covered] **R2 collaboration verdict 纯逻辑抽离**（原协作探针与配套 verdict 库已于 2026-11-29 Wave 1 一并退役，失败类账本与棘轮由现行资产承接）→ `tests/repo/budget/test-census.spec.ts`
 - [environment-gap] **Windows 实机/CI runner** → `_backlog/triggers.md`、`tests/host/contract/file-shape-agreement.spec.ts`
 - [unprovable] **静态门禁内证明测试命令“历史上真红过”** → `checks/gates/fix-evidence.mjs`、`.agents/skills/close-out-definition/SKILL.md`
 - [policy] **失败类跨轮复发轮次不单造假精确字段**：以具名守卫棘轮与生成式差分承接 → `tests/failure-classes.md`、`tests/repo/budget/bug-coverage.spec.ts`

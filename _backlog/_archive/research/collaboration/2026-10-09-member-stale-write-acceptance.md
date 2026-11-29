@@ -9,7 +9,7 @@ intent: "补BUG-007真实成员freshness拒写与恢复子路径，区分同轮s
 
 ## 结论与边界
 
-[新真实入口](../../../../probes/team/member-stale-write-probe.mjs)成功观察到同一成员同一轮的完整链：真实read基线 → 驱动外部修改 → 首次旧载荷write收到FS_STALE_VERSION → 成员真实read最新内容 → 成员合并成功write → 独立文件精确BASE/EXTERNAL/MEMBER三行，Lead未代写。原team-concurrency的历史4/5不改写成5/5；本场景补C1b成员freshness子路径，不证明双成员同时竞写、任务owner阻止写、认领失败让位或任意时序稳定触发。
+`member-stale-write-probe.mjs`（新真实入口，已于 2026-11-29 退役）成功观察到同一成员同一轮的完整链：真实read基线 → 驱动外部修改 → 首次旧载荷write收到FS_STALE_VERSION → 成员真实read最新内容 → 成员合并成功write → 独立文件精确BASE/EXTERNAL/MEMBER三行，Lead未代写。原team-concurrency的历史4/5不改写成5/5；本场景补C1b成员freshness子路径，不证明双成员同时竞写、任务owner阻止写、认领失败让位或任意时序稳定触发。
 
 上一轮建议把C1b说成认领失败路径是归因错误：原C1b要求文件写入拒绝，C2才检查task claim，角色让位归issue的行为研究。本轮已校正，不通过替换性质关闭BUG。
 
@@ -28,7 +28,7 @@ intent: "补BUG-007真实成员freshness拒写与恢复子路径，区分同轮s
 
 ## 判据与回归
 
-[纯判据](../../../../probes/lib/member-stale-evidence.mjs)由真实驱动复用：成功read必须offset=1、totalLines与lines一致、行号连续及载荷精确；外部修改水位后第一次write实际stale；期间不重读；stale后read真实最新外部载荷，再write/edit精确合并；独立文件精确；Lead无目标write；最新turn completed且总预算未过。
+`member-stale-evidence.mjs`（纯判据，已于 2026-11-29 退役）由真实驱动复用：成功read必须offset=1、totalLines与lines一致、行号连续及载荷精确；外部修改水位后第一次write实际stale；期间不重读；stale后read真实最新外部载荷，再write/edit精确合并；独立文件精确；Lead无目标write；最新turn completed且总预算未过。
 
 `pnpm test tests/evidence/member-stale-evidence.spec.ts`实际4/4通过；覆盖FS_NOT_OBSERVED不能替stale、缺水位、read-only、部分read、错误合并payload、无配对write result、间隔重读、活动轮、预算过期、Lead代写与多空行。使用收紧后的helper重放上述成功成员/Lead实际JSON，7项全true；这不是另一次真模型运行。
 

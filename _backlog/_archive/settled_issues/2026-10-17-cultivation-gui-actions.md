@@ -53,7 +53,7 @@ UX 视角、人的输入清单（把手审计）、迭代框架与落地切片 S
 
 dev 组合里命令面确实是挂着的：培养机制探针判据④（`commands/list` 含 `cultivation`，且 `correct` 真落记录到公司盘）
 在 2026-10-13/15 实跑 ALL PASS——收据 = [agent-cultivation-loop](../../../notes/archived/2026-10-13-agent-cultivation-loop.md) ⑤，
-探针 = [cultivation-method-layer-probe.mjs](../../../probes/session-context/cultivation-method-layer-probe.mjs)。
+探针 = `cultivation-method-layer-probe.mjs`（cultivation-method-layer-probe.mjs，已于 2026-11-29 退役）。
 
 ### ② 面板里的命令是**纯文本**，板没有动作面
 

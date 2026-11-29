@@ -5,7 +5,7 @@
  * 板面 `blockedBy=[]` 时卡片会印"依赖已就绪"，任务文本里却写着"依赖 T1,T2"（真事故：
  * 会话 session-663ff4b6 的 task-3，静默缺边到人工扫盘才发现）。判据 = 分叉 tag 在场、
  * 文案点名缺哪几条边，且**无分叉的卡不许出现这个 tag**（防"人人带警告"的假阳性）。
- * 真几何/真令牌渲染面 = 视觉夹具（`probes/browser-visual/board-drift-probe.mjs`）。
+ * 真几何/真令牌渲染面 = 视觉夹具测试（`board-drift-fixture.spec.ts`；原 `board-drift-probe.mjs` 已于 Wave 1 退役）。
  * 反证：把 `company-panels.tsx` 里的 `card.drift !== null &&` 分支删掉 ⇒ 第一条红。
  */
 // 负例留证 2026-10-19：守卫 BUG-027（依赖徽章只在待办卡上）。实地造红→还原→绿：把

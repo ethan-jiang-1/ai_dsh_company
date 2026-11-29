@@ -1,13 +1,13 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-29
 ---
 
 # 推敲：测试资产整备 Wave 1 — 僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复
 
-> 立卡：2026-11-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（0c6eaad6-c8b1-430c-8a92-54f3fa0366cc，三轮独立只读盲审 0 Blocker PASS）
 >
-> **结论/去向**：note — `notes/implemented/<日期>-test-assets-wave1-probe-diet-and-speedup.md`（待实施落地后填实链接）
+> **结论/去向**：note — [Wave 1 实施 Note](../../../notes/implemented/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)
 
 **问题与期望结果：** 2026-11-29 全仓测试资产只读审计显示：`probes/` 积压 **63 支探针（10,031 LOC）**，全部标 `状态：常驻`，其中 **40 支（5,528 LOC）为 9–11 月一次性真模型探索僵尸**（零消费者、需 `DEEPSEEK_API_KEY`）、另有 **11–15 支过期视觉/节点探针**（对应 `snapshots/visual/<panel>/` 早已删除）；同时 `tests/tools/company-static-audit.spec.ts` 在 Vitest 内重复跑全仓 TS TypeChecker 扫描，独占 `pnpm test` 耗时 **13.6s（21%）**；`checks/lanes/revoke-recovery.entry.mjs:46` 仍轮询已删 v2 路径 `kb/deliverables-index.json` 每次白烧 60s 超时，`channel-matrix` 被误标 `kind: 'browser'`。期望以零产品行为风险完成第一波大减法与止血，显著降低维护面并提速秒级回归环。
 **当前情况：** 前置宪章与底座（Wave 0，提交 `12de1183`：`docs/testing.md §3.10–11`、`tests/failure-classes.md` 武器梯队、`.agents/skills/test-asset-definition/SKILL.md`、`SlotTestRuntime` 源码面接入）已合入 `master`。本卡是测试资产整备 4 波次（Wave 1→4）的首波独立可执行工作包。
@@ -18,8 +18,8 @@ opened: 2026-11-29
 
 - **在范围内**：
   1. **退役零消费者历史僵尸探针（`probes/` 63 → ≤ 16 甚至直达 8–10 支）**：
-     - 直接 `git rm` 全部 **40 支一次性真模型探索僵尸探针**（`probes/team/` 全部 20 支 + `probes/team/read-barrier/` 夹具、`probes/session-context/` 13 支真模型探针、`probes/fs-taskboard/` 6 支真模型探针、`probes/browser-visual/dag-midflight-probe.mjs`）；
-     - 直接 `git rm` 3 支已过时无消费者 keyless 探针（`probes/fs-taskboard/collaboration-oracle-probe.mjs`、`cross-process-fs-probe.mjs`、`probes/browser-visual/browser-behavior-probe.mjs`）及已在 `asset-lanes.mjs` 标 `replaceBy` 的 `cultivation-ux-walkthrough-probe.mjs`；
+     - 直接 `git rm` 全部 **40 支一次性真模型探索僵尸探针**（原 team 20 支 + read-barrier 夹具、原 session-context 13 支真模型探针、原 fs-taskboard 6 支真模型探针、`dag-midflight-probe.mjs`）；
+     - 直接 `git rm` 3 支已过时无消费者 keyless 探针（`collaboration-oracle-probe.mjs`、`cross-process-fs-probe.mjs`、`browser-behavior-probe.mjs`）及已在 `asset-lanes.mjs` 标 `replaceBy` 的 `cultivation-ux-walkthrough-probe.mjs`；
      - 核查其余 **7 支 `probes/browser-visual/` 旧面板探针**（`board-drift` / `budget-panel` / `dag-visual` / `deliverables-catalog` / `ledger-summary` / `sidebar-role-mark` / `tasks-panel`）与 **4 支 keyless 过程探针**（`cultivation-context` / `cultivation-method-layer` / `converge-e2e` / `observed-write-conflict`）：已由现有 `tests/` 覆盖的直接退役，若有未覆盖断言先在对应 `tests/` 或 `cdp-probe --audit-layout`（如 `sidebar-role-mark` 的 16px 溢出检查）补齐后再退役；
      - **保留 8 支核心运维/诊断工具**：`probes/analyze/` 全部 7 支（`orient`、`diagnose`、`notes-audit`、`explore-evidence`、`session-log-export`、`ask-latency`、`propose-sampler`）+ `probes/browser-visual/cdp-probe.mjs`；
      - 同步退登记 `tools/lib/core/asset-lanes.mjs`，下调 `tests/repo/budget/test-census.spec.ts` 的 `MAX_PROBES` 棘轮至实际剩余数，刷新 `checks/INDEX.generated.md` 与 `tests/CENSUS.generated.md`。
@@ -86,9 +86,8 @@ opened: 2026-11-29
 
 ## 落地证据
 
-- **立卡基线（2026-11-29 只读审计实测；待 `/goal` 实施落地后回填终态改动面与红→绿结果）**：
-  - 基线命令：`pnpm test`（`tests/tools/company-static-audit.spec.ts` 实测 `13,601ms`，占全量 64.1s 的 21%）+ `tests/CENSUS.generated.md`（`probes/` 63 支全常驻，其中 40 支零消费历史真模型探针）；
-  - 待实施系统面：`probes/**/*-probe.mjs`、`probes/lib/*.mjs`、`tests/tools/company-static-audit.spec.ts`、`checks/lanes/revoke-recovery.entry.mjs`、`tools/lib/core/asset-lanes.mjs`、`tests/repo/budget/test-census.spec.ts`。
+- **终态改动面**：`probes/` 退役 55 支历史探针 + 2 份 `read-barrier` 夹具 + 7 个零消费者 `probes/lib/*.mjs` + 6 个死探针 `tests/evidence/*.spec.ts`（`63 → 8`，`MAX_PROBES` 收紧至 `8`）；`probes/browser-visual/cdp-probe.mjs` 吸收活跃会话 `sidebar-role-mark` G0–G3 守卫（可见 `checked >= 1` + 锚点缺失 fail-loud）；`tests/tools/company-static-audit.spec.ts` 提速（`13.60s → 0.71s–1.96s`）且 `checks/lib/company-static-audit.mjs` 覆盖率升至 `93.53/88.54`；修复 `checks/lanes/revoke-recovery.entry.mjs:46` v3 路径与 `tools/lib/core/asset-lanes.mjs` `channel-matrix` `kind: 'classic'` 及 `tsconfig.*.json → lint` 联动；更新 `checks/INDEX.generated.md`、`tests/CENSUS.generated.md`、`tests/BUG-COVERAGE.generated.md`、`checks/lib/coverage-baseline.json`（`--drop` 7 文件至 242 文件）及活文档/归档文档指针（`link-debt` 基线维持 `4/0/0` 零上调）。
+- **实跑命令与结果**：`set -o pipefail && pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm test:checks && pnpm notes:audit && pnpm test && pnpm coverage:ratchet` 全绿（`verify` 75/75 ALL PASS、`typecheck` 5 套 0 errors、`lint` 0/0 全仓 `scanned=178 violations=0`、`dup` 0、`test:checks` 12/12、`notes:audit` 全 0、`test` 309/309 文件 2,975/2,975 用例、`coverage:ratchet` 242 文件 PASS、`vendor/dsh/` 0 字节改动）；`source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout` ALL PASS（`sidebar-role-mark checked=1 issues=[]`）；独立只读盲审 `0c6eaad6-c8b1-430c-8a92-54f3fa0366cc` 三轮裁决 `PASS (0 Blocker)`。
 
 ## 关闭条件
 

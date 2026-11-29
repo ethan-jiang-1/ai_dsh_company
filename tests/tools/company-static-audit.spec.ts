@@ -1,10 +1,14 @@
 /**
  * Domain static audit tests (`checks/lib/company-static-audit.mjs`):
  * proves R1 (TypeChecker boundary consumption), R2 (CJK/punct AST guard + lib ratchet),
- * R3 (`undefined/null as never` ban + baseline metrics), and R4 (read-only hygiene counts)
- * both pass on the live repo AND fail loudly on injected negative controls.
+ * R3 (`undefined/null as never` ban + baseline metrics), R4 (read-only hygiene counts),
+ * and R5 (Cordis lifecycle guards) on real tsconfig loading + injected negative controls.
+ * Full-repo 178-file scan is enforced by `pnpm lint` (`checks/audit/company-static-audit.mjs --strict`)
+ * and `pre-push`, keeping this Vitest spec sub-second.
  */
-import { resolve } from 'node:path'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   createVirtualProgram,
@@ -47,16 +51,35 @@ function runVirtual(relPath: string, code: string) {
   return runStaticAudit(ROOT, { programs: [program] })
 }
 
-describe('company-static-audit · 实仓扫描与格式', () => {
-  it('实仓全量双面扫描 zero violations（R1/R2/R3 全部通过）', () => {
-    const report = runStaticAudit(ROOT)
-    expect(report.scannedFiles).toBeGreaterThanOrEqual(100)
-    expect(report.violations).toEqual([])
-    expect(LIB_CJK_RATCHET.size).toBeGreaterThan(0)
-    const formatted = formatStaticAuditReport(report)
-    expect(formatted).toContain('violations=0')
-    expect(formatted).toContain('metrics(baseline):')
-  }, 180_000)
+describe('company-static-audit · 真实 tsconfig 加载、磁盘扫描与格式', () => {
+  it('真实 tsconfig + 磁盘 tests/host/index 扫描零误报且格式化输出完整（全仓 178 文件扫描由 pnpm lint 执行）', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'dsh-static-audit-'))
+    try {
+      mkdirSync(join(tempRoot, 'packages/company-pack/src/client'), { recursive: true })
+      mkdirSync(join(tempRoot, 'tests/host/index'), { recursive: true })
+      writeFileSync(join(tempRoot, 'tsconfig.mini.json'), JSON.stringify({
+        compilerOptions: { strict: true, noLib: true, target: 'ES2022', module: 'ESNext' },
+        include: ['packages/company-pack/src/**/*.ts'],
+      }))
+      writeFileSync(
+        join(tempRoot, 'packages/company-pack/src/client/clean.ts'),
+        'export const answer = 42\nexport function greet(name: string): string { return `hi ${name}` }\n',
+      )
+      writeFileSync(
+        join(tempRoot, 'tests/host/index/clean.spec.ts'),
+        'export const ok = true\n',
+      )
+      const report = runStaticAudit(tempRoot, { tsconfigs: ['tsconfig.mini.json'] })
+      expect(report.scannedFiles).toBe(2)
+      expect(report.violations).toEqual([])
+      expect(LIB_CJK_RATCHET.size).toBeGreaterThan(0)
+      const formatted = formatStaticAuditReport(report)
+      expect(formatted).toContain('scanned=2 violations=0')
+      expect(formatted).toContain('metrics(baseline):')
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true })
+    }
+  })
 
   it('无效 tsconfig 路径立即抛错（fail-loud）', () => {
     expect(() => loadTsProgram('/tmp/nonexistent-company-pack-tsconfig.json')).toThrow(/tsconfig read failed/)
@@ -64,9 +87,9 @@ describe('company-static-audit · 实仓扫描与格式', () => {
 
   it('同 compilerOptions 复用标准库 SourceFile，不同 compilerOptions 缓存键互不碰撞', () => {
     const abs = resolve(ROOT, 'packages/company-pack/src/client/virtual-opt.ts')
-    const p1 = createVirtualProgram({ [abs]: 'export const x = 1\n' }, { target: 7 })
-    const p1b = createVirtualProgram({ [abs]: 'export const x = 11\n' }, { target: 7 })
-    const p2 = createVirtualProgram({ [abs]: 'export const x = 2\n' }, { target: 9 })
+    const p1 = createVirtualProgram({ [abs]: 'export const x = 1\n' }, { target: 7, lib: ['lib.es5.d.ts'] })
+    const p1b = createVirtualProgram({ [abs]: 'export const x = 11\n' }, { target: 7, lib: ['lib.es5.d.ts'] })
+    const p2 = createVirtualProgram({ [abs]: 'export const x = 2\n' }, { target: 9, lib: ['lib.es5.d.ts'] })
     const lib1 = p1.getSourceFiles().find(sf => sf.fileName.endsWith('/lib.es5.d.ts'))
     const lib1b = p1b.getSourceFiles().find(sf => sf.fileName.endsWith('/lib.es5.d.ts'))
     const lib2 = p2.getSourceFiles().find(sf => sf.fileName.endsWith('/lib.es5.d.ts'))
@@ -382,5 +405,40 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
       }
     `)
     expect(properScoped.violations).toEqual([])
+  })
+
+  it('覆盖 styles.ts CSS 注释、useMemo 块返回、转发形态与 remoteRead.value 解构路径', () => {
+    const stylesOk = runVirtual('packages/company-pack/src/client/ui/styles.ts', `
+      export const CSS = \`/* 中文注释在 CSS 模板里不报 */ .box { color: red; }\`
+    `)
+    expect(stylesOk.violations).toEqual([])
+
+    const advancedR1 = runVirtual('packages/company-pack/src/client/advanced-r1.tsx', `
+      import { readApprovals, remoteRead, readLedger } from './virtual-types.js'
+      declare function useMemo<T>(fn: () => T, deps: unknown[]): T
+      declare function consume(x: unknown): void
+      export async function branches(flag: boolean) {
+        const blockMemo = useMemo(() => { return readApprovals() }, [])
+        const fromBlock = blockMemo.items
+        const [arrFwd] = await Promise.all([readApprovals()])
+        consume(arrFwd)
+        const a1 = readApprovals()
+        const obj = { ...a1, a1, r: a1, arr: [a1], cond: flag ? a1 : null }
+        const jsx = <div>{a1}</div>
+        const rem1 = await remoteRead()
+        if (rem1.ok) { const { text, eof } = rem1.value; consume([text, eof]) }
+        const rem2 = await remoteRead()
+        const fwdVal = rem2.ok ? rem2.value : null
+        const rem3 = await remoteRead()
+        if (rem3.ok) { const { value } = rem3; consume(value.text) }
+        const led = readLedger()
+        const { rows: renamedRows, badRows, headerOk } = led
+        const j = (JSON.parse('{}')) as { ok: boolean }
+        return { fromBlock, obj, jsx, fwdVal, renamedRows, badRows, headerOk, j }
+      }
+      export const arrowFwd = () => { const a = readApprovals(); const fn = () => a; return fn() }
+    `)
+    expect(advancedR1.violations.map(v => v.rule)).toContain('R1:must-use-boundary')
+    expect(advancedR1.metrics.jsonParseAs).toBe(1)
   })
 })

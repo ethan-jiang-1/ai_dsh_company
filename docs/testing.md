@@ -69,4 +69,4 @@
 - **执行下限** = 关键模块阈值（[`vitest.config.ts`](../vitest.config.ts) `coverage.thresholds`）+ **全量棘轮** `checks/lib/coverage-baseline.json`（只升不降；新文件 80/70 下限；<50% 已知空洞须豁免并写移除条件）；`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与阶段收口执行。失败类决策表 = [tests/failure-classes.md](../tests/failure-classes.md)。
 - **tests 的类型面（全量覆盖）**：由四套 `tsconfig.test-*.json` 并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（不写分数计数：随测试树增删必漂，零漏网由 `typecheck-coverage-claim.spec` 用真实 TS 配置解析器机械守卫）。
 - **自测轮**（全门禁 sweep + UX 走查 + entry-probe 语义探针）：agent 阶段收口时提案、用户批后跑（2026-10-04 定）；预算按 [policy §P3](./policy.md) 轻任务纪律。
-- **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面——4 个常驻真模型判据探针（dual-ceo / task-discovery / claim-race / dual-signoff，触发见头注；历史判据见 [collaboration-probe-evidence](../notes/archived/2026-10-09-collaboration-probe-evidence.md)）；机制面 E1/E2 与 `fs-guard-probe` 不变。
+- **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面（历史真模型协作探针已于 Wave 1 退役，历史判据见 [collaboration-probe-evidence](../notes/archived/2026-10-09-collaboration-probe-evidence.md)，并发写进程隔离由 `company-root-process.e2e` 承接）。

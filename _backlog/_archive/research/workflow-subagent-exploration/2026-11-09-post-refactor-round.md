@@ -50,7 +50,7 @@ intent: 给下一位执行者一份重构后 delta、入口矩阵、charters、�
   返回 `attempts` / `childIds` / `stopReason` / `exhausted` / `output`（可选 `diagnostic`）。
 - 证据：源码 [`subagent-retry.ts`](../../../../packages/company-pack/src/host/delegation/subagent-retry.ts)、
   keyless spec [`subagent-retry.spec.ts`](../../../../tests/host/delegation/subagent-retry.spec.ts)、
-  真实采用探针 [`subagent-retry-probe.mjs`](../../../../probes/team/subagent-retry-probe.mjs)。
+  真实采用探针 `subagent-retry-probe.mjs`（subagent-retry-probe.mjs，已于 2026-11-29 退役）。
 - **真实 LLM 失败不可确定性复现**：P-H 只证“模型会调用、attempts=1/completed”；确定性失败注入在
   keyless tool-boundary spec，不在真模型门禁里。本轮不要用“让 child 自称失败”来补齐。
 
@@ -454,10 +454,10 @@ coo/cfo root 的逐个 retry 采用；长期采纳/workspace-write/release。
   [delegation-tree.ts](../../../../packages/company-pack/src/lib/delegation/delegation-tree.ts)、
   [DelegationFlowPanel.tsx](../../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx)、
   [subagent-retry.ts](../../../../packages/company-pack/src/host/delegation/subagent-retry.ts)。
-- 探针：[delegation-contract-probe](../../../../probes/team/delegation-contract-probe.mjs)、
-  [delegation-depth-probe](../../../../probes/team/delegation-depth-probe.mjs)、
-  [subagent-retry-probe](../../../../probes/team/subagent-retry-probe.mjs)、
-  [worker-orchestrator-probe](../../../../probes/team/worker-orchestrator-probe.mjs)、
-  [worker-researcher-probe](../../../../probes/team/worker-researcher-probe.mjs)、
-  [vp-eng-workflow-probe](../../../../probes/team/vp-eng-workflow-probe.mjs)。
+- 探针：`delegation-contract-probe.mjs`（delegation-contract-probe，已于 2026-11-29 退役）、
+  `delegation-depth-probe.mjs`（delegation-depth-probe，已于 2026-11-29 退役）、
+  `subagent-retry-probe.mjs`（subagent-retry-probe，已于 2026-11-29 退役）、
+  `worker-orchestrator-probe.mjs`（worker-orchestrator-probe，已于 2026-11-29 退役）、
+  `worker-researcher-probe.mjs`（worker-researcher-probe，已于 2026-11-29 退役）、
+  `vp-eng-workflow-probe.mjs`（vp-eng-workflow-probe，已于 2026-11-29 退役）。
 - 旧轮次：[2026-11-08 plan](2026-11-08-exploration-plan.md)（§1–§15 重构前设计；§16–§18 结果）。

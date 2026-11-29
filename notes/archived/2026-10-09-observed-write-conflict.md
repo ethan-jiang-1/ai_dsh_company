@@ -4,7 +4,7 @@
 
 ## 决定
 
-[确定性探针](../../probes/fs-taskboard/observed-write-conflict-probe.mjs)在同一真实fs-local实例上收集两份读取内容与version，用钉住vendor已有inspectTemp钩子暂停首个写者于发布前，提交第二次同version写请求后放行。分别让A/B先提交，不依赖sleep或随机重复。
+`observed-write-conflict-probe.mjs`（确定性探针，已于 2026-11-29 退役）在同一真实fs-local实例上收集两份读取内容与version，用钉住vendor已有inspectTemp钩子暂停首个写者于发布前，提交第二次同version写请求后放行。分别让A/B先提交，不依赖sleep或随机重复。
 
 证据保留两次读取、两次写结果、发布次数、独立在盘胜者载荷、败者重读版本与合并终态；只有实际FS_STALE_VERSION算冲突拒绝，FS_NOT_OBSERVED不能代替。实验失败保留JSON和文件，不删除现场；输出只包含本实验固定载荷与版本，无密钥。
 

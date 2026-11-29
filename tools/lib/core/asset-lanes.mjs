@@ -88,69 +88,8 @@ export const FAILURE_CLASS_BY_NAME = {
   'propose-sampler-probe': '模型可见文本',
   'session-log-export-probe': '会话持久化',
 
-  // ── browser-visual 探针（11）────────────────────────────────────────────────
-  'board-drift-probe': 'client UI',
-  'browser-behavior-probe': 'client UI',
-  'budget-panel-probe': 'client UI',
+  // ── browser-visual 探针（1：核心 CDP 引擎，其余 55 支旧探针已于 2026-11-29 Wave 1 退役）──
   'cdp-probe': 'client UI',
-  'cultivation-ux-walkthrough-probe': 'client UI',
-  'dag-midflight-probe': 'client UI',
-  'dag-visual-probe': 'client UI',
-  'deliverables-catalog-probe': 'client UI',
-  'ledger-summary-probe': 'client UI',
-  'sidebar-role-mark-probe': 'client UI',
-  'tasks-panel-probe': 'client UI',
-
-  // ── fs-taskboard 探针（10）──────────────────────────────────────────────────
-  'collaboration-oracle-probe': '纯逻辑',
-  'converge-e2e-probe': '会话持久化',
-  'cross-process-fs-probe': '子进程并发',
-  'fs-guard-probe': '工具定义',
-  'motion-taskboard-probe': '模型可见文本',
-  'observed-write-conflict-probe': '子进程并发',
-  'review-staleness-probe': '模型可见文本',
-  'task-discovery-probe': '模型可见文本',
-  'taskboard-presence-probe': '会话持久化',
-  'taskboard-scope-probe': '会话持久化',
-
-  // ── session-context 探针（15）───────────────────────────────────────────────
-  'ask-user-timed-probe': '配置组合',
-  'budget-signoff-probe': '模型可见文本',
-  'ceo-assembly-probe': '模型可见文本',
-  'cultivation-context-probe': '会话持久化',
-  'cultivation-method-layer-probe': '配置组合',
-  'date-rule-probe': '模型可见文本',
-  'dual-ceo-probe': '配置组合',
-  'dual-signoff-probe': '模型可见文本',
-  'hitl-dispatch-order-probe': '模型可见文本',
-  'human-exits-probe': '模型可见文本',
-  'journal-boundary-probe': '模型可见文本',
-  'member-bounceback-probe': '模型可见文本',
-  'reconcile-round-probe': '模型可见文本',
-  'team-taskbook-probe': '模型可见文本',
-  'time-context-probe': '配置组合',
-
-  // ── team 探针（20）──────────────────────────────────────────────────────────
-  'claim-race-probe': '子进程并发',
-  'delegation-contract-probe': '配置组合',
-  'delegation-depth-probe': '配置组合',
-  'delegation-lifecycle-probe': '注册生命周期',
-  'dissent-preservation-probe': '模型可见文本',
-  'member-inquiry-probe': '工具定义',
-  'member-interrupt-probe': '注册生命周期',
-  'member-reject-in-team-probe': '模型可见文本',
-  'member-rescue-probe': '模型可见文本',
-  'member-stale-write-probe': '子进程并发',
-  'multi-user-e2e-probe': '配置组合',
-  'quality-loop-r2-probe': '模型可见文本',
-  'subagent-retry-probe': '工具定义',
-  'team-atomicity-probe': '子进程并发',
-  'team-claim-loser-probe': '子进程并发',
-  'team-concurrency-probe': '子进程并发',
-  'team-recovery-probe': '会话持久化',
-  'vp-eng-workflow-probe': '配置组合',
-  'worker-orchestrator-probe': '配置组合',
-  'worker-researcher-probe': '配置组合',
 }
 
 /** 某资产的失败类；未登记返回「未分类」（census 与 test-census.spec 会直接判红）。 */
@@ -282,7 +221,7 @@ export const ASSETS = [
   }),
 
   // ── 明确手动（lanes 为空；manualReason 必填）────────────────────────────────
-  define('channel-matrix', 'browser', [], {
+  define('channel-matrix', 'classic', [], {
     why: '安装通道矩阵（global/npm 通道）',
     manualReason: '要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all',
   }),
@@ -600,6 +539,7 @@ export function planPrePush(paths) {
       || path.startsWith('packages/company-pack/scripts/')
     ) {
       stepSet.add('typecheck')
+      stepSet.add('lint')
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo/pack')
       targetedSpecs.add('tests/repo/release')
@@ -695,6 +635,7 @@ export function planPrePush(paths) {
       || path.startsWith('vendor/')
     ) {
       stepSet.add('typecheck')
+      stepSet.add('lint')
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo')
     }
@@ -751,7 +692,7 @@ export function assetByName(name) {
   return ASSETS.find(asset => asset.name === name)
 }
 
-// ── 探针（66 个；调试面，不进自动 lane；上限由 test-census.spec 棘轮封顶）─────
+// ── 探针（8 个核心只读/CDP 工具；调试面，不进自动 lane；上限由 test-census.spec 棘轮封顶）─────
 export const PROBES = [
   defineProbe('ask-latency-probe', 'analyze'),
   defineProbe('diagnose-probe', 'analyze'),
@@ -760,65 +701,7 @@ export const PROBES = [
   defineProbe('orient-probe', 'analyze'),
   defineProbe('propose-sampler-probe', 'analyze'),
   defineProbe('session-log-export-probe', 'analyze'),
-  defineProbe('board-drift-probe', 'browser-visual'),
-  defineProbe('browser-behavior-probe', 'browser-visual'),
-  defineProbe('budget-panel-probe', 'browser-visual'),
   defineProbe('cdp-probe', 'browser-visual'),
-  defineProbe('cultivation-ux-walkthrough-probe', 'browser-visual', {
-    replaceBy: 'tests/client/cultivation/* + ui-scene --audit-layout',
-    retireWhen: 'checks/README 培养复核行迁至 ui-scene --audit-layout 后退役',
-  }),
-  defineProbe('dag-midflight-probe', 'browser-visual'),
-  defineProbe('dag-visual-probe', 'browser-visual'),
-  defineProbe('deliverables-catalog-probe', 'browser-visual'),
-  defineProbe('ledger-summary-probe', 'browser-visual'),
-  defineProbe('sidebar-role-mark-probe', 'browser-visual'),
-  defineProbe('tasks-panel-probe', 'browser-visual'),
-  defineProbe('collaboration-oracle-probe', 'fs-taskboard'),
-  defineProbe('converge-e2e-probe', 'fs-taskboard'),
-  defineProbe('cross-process-fs-probe', 'fs-taskboard'),
-  defineProbe('fs-guard-probe', 'fs-taskboard'),
-  defineProbe('motion-taskboard-probe', 'fs-taskboard'),
-  defineProbe('observed-write-conflict-probe', 'fs-taskboard'),
-  defineProbe('review-staleness-probe', 'fs-taskboard'),
-  defineProbe('task-discovery-probe', 'fs-taskboard'),
-  defineProbe('taskboard-presence-probe', 'fs-taskboard'),
-  defineProbe('taskboard-scope-probe', 'fs-taskboard'),
-  defineProbe('ask-user-timed-probe', 'session-context'),
-  defineProbe('budget-signoff-probe', 'session-context'),
-  defineProbe('ceo-assembly-probe', 'session-context'),
-  defineProbe('cultivation-context-probe', 'session-context'),
-  defineProbe('cultivation-method-layer-probe', 'session-context'),
-  defineProbe('date-rule-probe', 'session-context'),
-  defineProbe('dual-ceo-probe', 'session-context'),
-  defineProbe('dual-signoff-probe', 'session-context'),
-  defineProbe('hitl-dispatch-order-probe', 'session-context'),
-  defineProbe('human-exits-probe', 'session-context'),
-  defineProbe('journal-boundary-probe', 'session-context'),
-  defineProbe('member-bounceback-probe', 'session-context'),
-  defineProbe('reconcile-round-probe', 'session-context'),
-  defineProbe('team-taskbook-probe', 'session-context'),
-  defineProbe('time-context-probe', 'session-context'),
-  defineProbe('claim-race-probe', 'team'),
-  defineProbe('delegation-contract-probe', 'team'),
-  defineProbe('delegation-depth-probe', 'team'),
-  defineProbe('delegation-lifecycle-probe', 'team'),
-  defineProbe('dissent-preservation-probe', 'team'),
-  defineProbe('member-inquiry-probe', 'team'),
-  defineProbe('member-interrupt-probe', 'team'),
-  defineProbe('member-reject-in-team-probe', 'team'),
-  defineProbe('member-rescue-probe', 'team'),
-  defineProbe('member-stale-write-probe', 'team'),
-  defineProbe('multi-user-e2e-probe', 'team'),
-  defineProbe('quality-loop-r2-probe', 'team'),
-  defineProbe('subagent-retry-probe', 'team'),
-  defineProbe('team-atomicity-probe', 'team'),
-  defineProbe('team-claim-loser-probe', 'team'),
-  defineProbe('team-concurrency-probe', 'team'),
-  defineProbe('team-recovery-probe', 'team'),
-  defineProbe('vp-eng-workflow-probe', 'team'),
-  defineProbe('worker-orchestrator-probe', 'team'),
-  defineProbe('worker-researcher-probe', 'team'),
 ]
 
 /** 冒烟 + 探针的全集（census 与盘面双向校验用）。 */

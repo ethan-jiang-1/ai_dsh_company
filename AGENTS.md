@@ -31,7 +31,7 @@
 | [`_backlog/`](_backlog/) | 上游推敲层：`issues/`、`bugs/`、`research/`、`methods/`、`_archive/` + `triggers.md`（卡流转与五道门） | [_backlog/README.md](_backlog/README.md) · [_backlog/AGENTS.md](_backlog/AGENTS.md) |
 | [`checks/`](checks/) | judge：会拦人的判断（`gates/`、`lanes/`、`audit/`；`lib/` = 判据支撑） | [checks/AGENTS.md](checks/AGENTS.md) · [checks/README.md](checks/README.md) |
 | [`tests/`](tests/) | keyless 回归（按面分区 spec；真模型/浏览器不进本树） | [tests/README.md](tests/README.md) |
-| [`probes/`](probes/) | show：给人看的证据（`team/`、`fs-taskboard/`、`browser-visual/`、`session-context/`、`analyze/`） | [checks/README.md](checks/README.md) |
+| [`probes/`](probes/) | show：给人看的证据（`analyze/`、`browser-visual/`；`lib/` = 证据支撑） | [checks/README.md](checks/README.md) |
 | [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`lib/`、`drivers/`） | [checks/README.md](checks/README.md) |
 | [`_dist/`](_dist/) | 导出目的地：tarball（gitignored）+ 生成式《安装手册》（唯一 tracked 例外） | [release.md](docs/contracts/release.md) |
 | [`run/`](run/) | tracked 启动配置：`env.sh`（双 home + 裸 `dsh` 拦截）+ `company`/`entry-probe` overlay | [run/README.md](run/README.md) |

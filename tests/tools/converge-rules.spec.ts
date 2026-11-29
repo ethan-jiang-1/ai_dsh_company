@@ -9,8 +9,7 @@ afterAll(() => { for (const d of TMP) rmSync(d, { recursive: true, force: true }
 
 // converge.mjs 的纯判定规则（判据单一来源 = tools/lib/company/converge-rules.mjs；IO 在驱动脚本
 // ——沙箱对照实验与真仓复现收据见 _backlog 卡 BUG-014 / BUG-015）。
-// ⚠ 2026-10-13：归档搬移那条初版在此**真跑 git**，被 layering 守卫当场拦下（回归层不许起子进程）——
-// 真跑那半已搬去 probes/fs-taskboard/converge-e2e-probe.mjs（archive-move-probe 已删）；本文件只留纯计划断言。
+// ⚠ 2026-10-13：归档搬移那条初版在此真跑 git，被 layering 守卫拦下；本文件只留纯计划断言（历史真跑探针已于 2026-11-29 退役）。
 // 负例留证 2026-10-12：BUG-014 —— 修复前判据（整文件 includes）对下方 COO 反例恒真阳性
 //   （「旧判据 includes 误报」用例钉住它）；真仓零写入 re-run 五角色全报「已有——跳过」而 COO 条目为 0
 //   （收据 = 卡复现节）；本文件实现前实跑 = 模块不存在红。

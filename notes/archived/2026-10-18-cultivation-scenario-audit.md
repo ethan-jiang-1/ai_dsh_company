@@ -308,5 +308,5 @@ cultivation_propose 调用：2 次
 
 ## 指针
 
-- 探针：`cultivation-ux-scenarios-probe.mjs`（`--shots`；已于 2026-11-29 退役删除）｜顺路档：[cultivation-ux-walkthrough.mjs](../../probes/browser-visual/cultivation-ux-walkthrough-probe.mjs)
+- 探针：`cultivation-ux-scenarios-probe.mjs`（`--shots`；已于 2026-11-29 退役删除）｜顺路档：`cultivation-ux-walkthrough-probe.mjs`（cultivation-ux-walkthrough.mjs，已于 2026-11-29 退役）
 - 新卡：[BUG-023](../../_backlog/_archive/fixed_bugs/BUG-023-cultivation-float-actions-dead.md)｜前一轮：[firsttimer-audit](./2026-10-18-cultivation-firsttimer-audit.md)

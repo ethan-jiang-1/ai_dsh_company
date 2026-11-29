@@ -61,7 +61,7 @@ export const DOC_BYTE_BUDGETS = [
   ['docs/reference/commands.md', 4992],
   ['docs/reference/external.md', 9472],
   ['docs/reference/glossary.md', 3712],
-  ['docs/reference/surface-exceptions.md', 1280],
+  ['docs/reference/surface-exceptions.md', 1152],
   ['packages/company-pack/AGENTS.md', 4736],
   ['packages/company-pack/content/AGENTS.md', 4736],
   ['checks/AGENTS.md', 3712],

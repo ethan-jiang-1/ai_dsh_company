@@ -804,6 +804,44 @@ try {
     if (!activeEntered) {
       layoutFailures.push('active-chat: failed to open an active non-blank conversation');
     } else {
+      // Sidebar role badge 16px seat geometry guard (G0–G3; absorbs retired sidebar-role-mark-probe.mjs)
+      const badgeSeat = await evaluate(`(() => {
+        const badges = [...document.querySelectorAll('[data-row-key] .wk-role-badge, [data-slot="sidebar.session.row.leading"] .wk-role-badge')];
+        let checked = 0;
+        const issues = [];
+        for (const b of badges) {
+          const rect = b.getBoundingClientRect();
+          if (rect.width === 0 && rect.height === 0) continue;
+          checked += 1;
+          const row = b.closest('[data-row-key]');
+          const rowRect = row ? row.getBoundingClientRect() : null;
+          const title = row ? row.querySelector('[class*="_title"]') : null;
+          const titleRect = title ? title.getBoundingClientRect() : null;
+          const missingAnchor = rowRect === null || titleRect === null;
+          const badWidth = rect.width > 16.05;
+          const badLeft = rect.left < -0.05 || (rowRect !== null && rect.left < rowRect.left - 0.05);
+          const badTitleCollision = titleRect !== null && rect.right > titleRect.left + 0.05;
+          if (missingAnchor || badWidth || badLeft || badTitleCollision) {
+            issues.push({
+              role: b.getAttribute('data-wk-role') ?? '',
+              missingAnchor,
+              width: +rect.width.toFixed(2),
+              left: +rect.left.toFixed(2),
+              right: +rect.right.toFixed(2),
+              rowLeft: rowRect ? +rowRect.left.toFixed(2) : null,
+              titleLeft: titleRect ? +titleRect.left.toFixed(2) : null,
+            });
+          }
+        }
+        return { checked, issues };
+      })()`);
+      layoutChecks.push({ surface: 'sidebar-role-mark', ...(badgeSeat ?? { checked: 0, issues: [] }) });
+      if ((badgeSeat?.checked ?? 0) === 0) {
+        layoutFailures.push('sidebar-role-mark: G0 checked=0 (no visible rendered .wk-role-badge in sidebar session list)');
+      }
+      if (Array.isArray(badgeSeat?.issues) && badgeSeat.issues.length > 0) {
+        layoutFailures.push(`sidebar-role-mark: G1-G3 seat violation ${JSON.stringify(badgeSeat.issues)}`);
+      }
       for (const vp of viewports) {
         await handle.setViewport(vp.width, vp.height);
         for (const theme of themes) {

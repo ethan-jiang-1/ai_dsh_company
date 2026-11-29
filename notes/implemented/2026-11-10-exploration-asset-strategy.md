@@ -36,9 +36,9 @@
    B4 实测证明委派卡在 DOM（`data-tool=coo/cfo`、`委派 COO（运营与交付）`、`已交稿`），
    但挂在 `data-step-process-body hidden="until-found"` 下；默认 transcript 不可见是折叠/探针限制，
    不是卡未渲染（修正 OBS-5）。
-5. **生命周期注入（B1）**：`probes/team/delegation-lifecycle-probe.mjs --fault cancel|sigterm`：
+5. **生命周期注入（B1）**：原 `delegation-lifecycle-probe.mjs --fault cancel|sigterm`（已于 2026-11-29 Wave 1 退役，历史归 git）曾实证
    cancel 后 root/child `turn/end=aborted`、无残留；SIGTERM → 同 home 重启后
-   root/child=`interrupted`。`team-taskbook-probe` 加 `--role coo|cfo`，证角色包不是只对 COO 成立。
+   root/child=`interrupted`。原 `team-taskbook-probe`（同批退役）曾加 `--role coo|cfo`，证角色包不是只对 COO 成立；现行由 `tests/host/delegation/` 与 `tests/presets/` 承接。
 
 ## 输掉的方案
 

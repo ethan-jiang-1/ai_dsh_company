@@ -35,7 +35,7 @@
 [quality-loop-audit](audit/quality-loop-audit.mjs) · [refactor-drift-audit](audit/refactor-drift-audit.mjs)
 [surface-matrix-audit](audit/surface-matrix-audit.mjs)
 
-## 窄机制与视觉探针（probes/，64 = 63 probes + 1 fixture）
+## 窄机制与视觉探针（probes/，8 = 8 probes）
 
 ### analyze（7）
 
@@ -47,74 +47,9 @@
 [propose-sampler-probe](../probes/analyze/propose-sampler-probe.mjs)
 [session-log-export-probe](../probes/analyze/session-log-export-probe.mjs)
 
-### browser-visual（11）
+### browser-visual（1）
 
-[board-drift-probe](../probes/browser-visual/board-drift-probe.mjs)
-[browser-behavior-probe](../probes/browser-visual/browser-behavior-probe.mjs)
-[budget-panel-probe](../probes/browser-visual/budget-panel-probe.mjs)
 [cdp-probe](../probes/browser-visual/cdp-probe.mjs)
-[cultivation-ux-walkthrough-probe](../probes/browser-visual/cultivation-ux-walkthrough-probe.mjs)
-[dag-midflight-probe](../probes/browser-visual/dag-midflight-probe.mjs)
-[dag-visual-probe](../probes/browser-visual/dag-visual-probe.mjs)
-[deliverables-catalog-probe](../probes/browser-visual/deliverables-catalog-probe.mjs)
-[ledger-summary-probe](../probes/browser-visual/ledger-summary-probe.mjs)
-[sidebar-role-mark-probe](../probes/browser-visual/sidebar-role-mark-probe.mjs)
-[tasks-panel-probe](../probes/browser-visual/tasks-panel-probe.mjs)
-
-### fs-taskboard（10）
-
-[collaboration-oracle-probe](../probes/fs-taskboard/collaboration-oracle-probe.mjs)
-[converge-e2e-probe](../probes/fs-taskboard/converge-e2e-probe.mjs)
-[cross-process-fs-probe](../probes/fs-taskboard/cross-process-fs-probe.mjs)
-[fs-guard-probe](../probes/fs-taskboard/fs-guard-probe.mjs)
-[motion-taskboard-probe](../probes/fs-taskboard/motion-taskboard-probe.mjs)
-[observed-write-conflict-probe](../probes/fs-taskboard/observed-write-conflict-probe.mjs)
-[review-staleness-probe](../probes/fs-taskboard/review-staleness-probe.mjs)
-[task-discovery-probe](../probes/fs-taskboard/task-discovery-probe.mjs)
-[taskboard-presence-probe](../probes/fs-taskboard/taskboard-presence-probe.mjs)
-[taskboard-scope-probe](../probes/fs-taskboard/taskboard-scope-probe.mjs)
-
-### session-context（15）
-
-[ask-user-timed-probe](../probes/session-context/ask-user-timed-probe.mjs)
-[budget-signoff-probe](../probes/session-context/budget-signoff-probe.mjs)
-[ceo-assembly-probe](../probes/session-context/ceo-assembly-probe.mjs)
-[cultivation-context-probe](../probes/session-context/cultivation-context-probe.mjs)
-[cultivation-method-layer-probe](../probes/session-context/cultivation-method-layer-probe.mjs)
-[date-rule-probe](../probes/session-context/date-rule-probe.mjs)
-[dual-ceo-probe](../probes/session-context/dual-ceo-probe.mjs)
-[dual-signoff-probe](../probes/session-context/dual-signoff-probe.mjs)
-[hitl-dispatch-order-probe](../probes/session-context/hitl-dispatch-order-probe.mjs)
-[human-exits-probe](../probes/session-context/human-exits-probe.mjs)
-[journal-boundary-probe](../probes/session-context/journal-boundary-probe.mjs)
-[member-bounceback-probe](../probes/session-context/member-bounceback-probe.mjs)
-[reconcile-round-probe](../probes/session-context/reconcile-round-probe.mjs)
-[team-taskbook-probe](../probes/session-context/team-taskbook-probe.mjs)
-[time-context-probe](../probes/session-context/time-context-probe.mjs)
-
-### team（21）
-
-[claim-race-probe](../probes/team/claim-race-probe.mjs)
-[delegation-contract-probe](../probes/team/delegation-contract-probe.mjs)
-[delegation-depth-probe](../probes/team/delegation-depth-probe.mjs)
-[delegation-lifecycle-probe](../probes/team/delegation-lifecycle-probe.mjs)
-[dissent-preservation-probe](../probes/team/dissent-preservation-probe.mjs)
-[member-inquiry-probe](../probes/team/member-inquiry-probe.mjs)
-[member-interrupt-probe](../probes/team/member-interrupt-probe.mjs)
-[member-reject-in-team-probe](../probes/team/member-reject-in-team-probe.mjs)
-[member-rescue-probe](../probes/team/member-rescue-probe.mjs)
-[member-stale-write-probe](../probes/team/member-stale-write-probe.mjs)
-[multi-user-e2e-probe](../probes/team/multi-user-e2e-probe.mjs)
-[quality-loop-r2-probe](../probes/team/quality-loop-r2-probe.mjs)
-[index](../probes/team/read-barrier/index.mjs)
-[subagent-retry-probe](../probes/team/subagent-retry-probe.mjs)
-[team-atomicity-probe](../probes/team/team-atomicity-probe.mjs)
-[team-claim-loser-probe](../probes/team/team-claim-loser-probe.mjs)
-[team-concurrency-probe](../probes/team/team-concurrency-probe.mjs)
-[team-recovery-probe](../probes/team/team-recovery-probe.mjs)
-[vp-eng-workflow-probe](../probes/team/vp-eng-workflow-probe.mjs)
-[worker-orchestrator-probe](../probes/team/worker-orchestrator-probe.mjs)
-[worker-researcher-probe](../probes/team/worker-researcher-probe.mjs)
 
 ## 维护工具（tools/，22 = 20 tools + 1 runner + 1 query）
 

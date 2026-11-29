@@ -80,7 +80,12 @@ describe('checks-index 纯逻辑', () => {
       probeNames: PROBES.map(probe => probe.name),
     })
     expect(text).toContain(`checks/lanes/，${String(laneFiles.length)} = ${String(ASSETS.length)} assets + ${String(laneFiles.length - ASSETS.length)} runners`)
-    expect(text).toContain(`probes/，${String(probeFiles.length)} = ${String(PROBES.length)} probes + 1 fixture`)
+    const probeFixtures = probeFiles.length - PROBES.length
+    expect(text).toContain(
+      probeFixtures > 0
+        ? `probes/，${String(probeFiles.length)} = ${String(PROBES.length)} probes + ${String(probeFixtures)} fixture`
+        : `probes/，${String(probeFiles.length)} = ${String(PROBES.length)} probes`,
+    )
     expect(text).toContain(`tools/，${String(toolFiles.length)} = ${String(toolFiles.length - 2)} tools + 1 runner + 1 query`)
   })
 

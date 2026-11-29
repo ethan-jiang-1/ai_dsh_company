@@ -8,7 +8,7 @@ import { LedgerSummary } from '../../../packages/company-pack/src/client/tabs/Le
  *
  * 为什么这层是主门禁：静态渲染能钉住**首屏形态**（长文首帧就带入口、短摘要不加噪声、摘要本体不挂 title），
  * 毫秒级、无浏览器。**「真被裁没裁」只有浏览器量得出来**（`scrollHeight > clientHeight`），
- * 那部分归真浏览器探针 `probes/browser-visual/ledger-summary-probe.mjs`（认证档，不进回归）——
+ * 那部分由真浏览器几何车道 `checks/lanes/ui-scene.entry.mjs --isolated --audit-layout` 兜底（原 `ledger-summary-probe.mjs` 已于 Wave 1 退役）——
  * 它同时断言两行边界（宽/窄视口 maxLines ≤ 2）与「被裁必有入口」（clipped == buttons）。
  *
  * 红配方（都实测过）：把入口条件改假 ⇒ 「超长 fixture 必须带入口」转红；

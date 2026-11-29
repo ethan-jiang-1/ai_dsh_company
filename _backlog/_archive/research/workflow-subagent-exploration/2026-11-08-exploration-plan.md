@@ -377,7 +377,7 @@ await rpc('session/prompt', { request: { requestId, sessionId, mode: 'queue', co
 - [agent-team README](../../../../vendor/dsh/packages/experimental/agent-team/README.md)
 - [delegation 合同](../../../../docs/contracts/delegation.md) · [presets 摘要](../../../../docs/contracts/presets.md) ·
   [architecture](../../../../docs/architecture.md)
-- [常驻 probe](../../../../probes/team/vp-eng-workflow-probe.mjs)
+- `vp-eng-workflow-probe.mjs`（常驻 probe，已于 2026-11-29 退役）
 - [preset 改动完成定义](../../../../.agents/skills/preset-change-definition/SKILL.md)
 
 ## 16. 2026-11-08 第一轮探索结果（真模型 + keyless 机制档）

@@ -10,4 +10,3 @@
 | `checks/lanes/keyless-lane.mjs` | 非面（runner） | 只调度 weekly 全量。 |
 | `tools/repo/run-check-tests.mjs` | 非面（runner） | 只调度 tests/checks。 |
 | `tools/repo/snapshot-path.mjs` | 非面（查询） | 解析引用、打印路径，不读不写证据。 |
-| `probes/team/read-barrier/index.mjs` | 非面（fixture） | 实验监听器，被 concurrency probe overlay 加载。 |

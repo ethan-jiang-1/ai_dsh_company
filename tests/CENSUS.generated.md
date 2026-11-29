@@ -8,30 +8,29 @@
 | 指标 | 数量 |
 |---|---|
 | 冒烟 | 30 |
-| 探针 | 63 |
+| 探针 | 8 |
 | 结构门禁 | 75 |
-| keyless spec 文件 | 315 |
+| keyless spec 文件 | 309 |
 | 门禁自测（tests/checks） | 12 |
 | fast lane | 4 |
 | surface lane | 6 |
 | weekly lane | 21 |
 | 未分类失败类 | 0 |
-| 无消费者资产 | 50 |
+| 无消费者资产 | 8 |
 
 ## 失败类分布
 
 | 失败类 | 资产数 |
 |---|---|
-| 模型可见文本 | 23 |
-| 配置组合 | 19 |
-| client UI | 15 |
-| 会话持久化 | 13 |
-| 子进程并发 | 10 |
-| 工具定义 | 5 |
+| 配置组合 | 9 |
+| 会话持久化 | 8 |
+| 模型可见文本 | 6 |
+| client UI | 5 |
+| 子进程并发 | 3 |
 | 文档指针 | 3 |
-| 注册生命周期 | 3 |
+| 工具定义 | 2 |
 | 导出形态 | 1 |
-| 纯逻辑 | 1 |
+| 注册生命周期 | 1 |
 
 ## 字段（v2）
 
@@ -60,9 +59,9 @@
 | upgrade-while-running | classic | weekly | 配置组合 | example | 2 |
 | client-error-chain | browser | weekly | client UI | example | 1 |
 | multi-window-banner | browser | weekly | client UI | example | 1 |
-| ui-scene | browser | weekly | client UI | example | 8 |
-| channel-matrix | browser | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
-| release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 8 |
+| ui-scene | browser | weekly | client UI | example | 9 |
+| channel-matrix | classic | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
+| release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 6 |
 | probe | model | 手动（真模型档（连通 ~6s / 内容 --full 5–10min），按内容改动触发） | 模型可见文本 | example | 4 |
 | delegation | model | 手动（真模型 1 条 prompt（升 pin 或委托边界改动时）） | 工具定义 | example | 4 |
 | presence-e2e | model | 手动（真模型 ~$1，按在场/协作面验收触发） | 模型可见文本 | example | 0 |
@@ -83,59 +82,4 @@
 | orient-probe | analyze | 会话持久化 | example | 3 |
 | propose-sampler-probe | analyze | 模型可见文本 | example | 0 |
 | session-log-export-probe | analyze | 会话持久化 | example | 0 |
-| board-drift-probe | browser-visual | client UI | example | 2 |
-| browser-behavior-probe | browser-visual | client UI | example | 0 |
-| budget-panel-probe | browser-visual | client UI | example | 0 |
-| cdp-probe | browser-visual | client UI | example | 8 |
-| cultivation-ux-walkthrough-probe | browser-visual | client UI | example | 0 |
-| dag-midflight-probe | browser-visual | client UI | example | 0 |
-| dag-visual-probe | browser-visual | client UI | example | 2 |
-| deliverables-catalog-probe | browser-visual | client UI | example | 1 |
-| ledger-summary-probe | browser-visual | client UI | example | 1 |
-| sidebar-role-mark-probe | browser-visual | client UI | example | 2 |
-| tasks-panel-probe | browser-visual | client UI | example | 1 |
-| collaboration-oracle-probe | fs-taskboard | 纯逻辑 | example | 0 |
-| converge-e2e-probe | fs-taskboard | 会话持久化 | example | 1 |
-| cross-process-fs-probe | fs-taskboard | 子进程并发 | example | 1 |
-| fs-guard-probe | fs-taskboard | 工具定义 | example | 1 |
-| motion-taskboard-probe | fs-taskboard | 模型可见文本 | example | 0 |
-| observed-write-conflict-probe | fs-taskboard | 子进程并发 | example | 0 |
-| review-staleness-probe | fs-taskboard | 模型可见文本 | example | 0 |
-| task-discovery-probe | fs-taskboard | 模型可见文本 | example | 0 |
-| taskboard-presence-probe | fs-taskboard | 会话持久化 | example | 0 |
-| taskboard-scope-probe | fs-taskboard | 会话持久化 | example | 1 |
-| ask-user-timed-probe | session-context | 配置组合 | example | 0 |
-| budget-signoff-probe | session-context | 模型可见文本 | example | 0 |
-| ceo-assembly-probe | session-context | 模型可见文本 | example | 0 |
-| cultivation-context-probe | session-context | 会话持久化 | example | 0 |
-| cultivation-method-layer-probe | session-context | 配置组合 | example | 1 |
-| date-rule-probe | session-context | 模型可见文本 | example | 0 |
-| dual-ceo-probe | session-context | 配置组合 | example | 0 |
-| dual-signoff-probe | session-context | 模型可见文本 | example | 0 |
-| hitl-dispatch-order-probe | session-context | 模型可见文本 | example | 0 |
-| human-exits-probe | session-context | 模型可见文本 | example | 0 |
-| journal-boundary-probe | session-context | 模型可见文本 | example | 0 |
-| member-bounceback-probe | session-context | 模型可见文本 | example | 0 |
-| reconcile-round-probe | session-context | 模型可见文本 | example | 0 |
-| team-taskbook-probe | session-context | 模型可见文本 | example | 0 |
-| time-context-probe | session-context | 配置组合 | example | 0 |
-| claim-race-probe | team | 子进程并发 | example | 0 |
-| delegation-contract-probe | team | 配置组合 | example | 0 |
-| delegation-depth-probe | team | 配置组合 | example | 0 |
-| delegation-lifecycle-probe | team | 注册生命周期 | example | 0 |
-| dissent-preservation-probe | team | 模型可见文本 | example | 0 |
-| member-inquiry-probe | team | 工具定义 | example | 0 |
-| member-interrupt-probe | team | 注册生命周期 | example | 0 |
-| member-reject-in-team-probe | team | 模型可见文本 | example | 0 |
-| member-rescue-probe | team | 模型可见文本 | example | 0 |
-| member-stale-write-probe | team | 子进程并发 | example | 0 |
-| multi-user-e2e-probe | team | 配置组合 | example | 0 |
-| quality-loop-r2-probe | team | 模型可见文本 | example | 0 |
-| subagent-retry-probe | team | 工具定义 | example | 0 |
-| team-atomicity-probe | team | 子进程并发 | example | 1 |
-| team-claim-loser-probe | team | 子进程并发 | example | 1 |
-| team-concurrency-probe | team | 子进程并发 | example | 0 |
-| team-recovery-probe | team | 会话持久化 | example | 0 |
-| vp-eng-workflow-probe | team | 配置组合 | example | 0 |
-| worker-orchestrator-probe | team | 配置组合 | example | 0 |
-| worker-researcher-probe | team | 配置组合 | example | 0 |
+| cdp-probe | browser-visual | client UI | example | 10 |

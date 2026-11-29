@@ -25,7 +25,7 @@ CI=true pnpm company --no-open   # 端口是环境状态；见下方"端口不�
    （`drafts/<角色>.md`、`kb/<角色>/journal/`、`final.md` 归 CEO）+ 说一声"我写完了"。
 4. **角色一眼可辨（2026-09-26 起 client 面自带）**：侧栏每个公司会话行首有**角色标记**
    （座位 12px、单字母 C/F/O/E/S/M + **六色底色**——字母管是谁、底色管一眼扫过是谁，悬停出全称缩写；
-   几何与色调/对比度判据 = [sidebar-role-mark-probe](../../probes/browser-visual/sidebar-role-mark-probe.mjs)）：
+   几何与色调/对比度判据 = [cdp-probe](../../probes/browser-visual/cdp-probe.mjs) `--audit-layout` + `tests/client/ui/client-css.spec.ts`）：
    CEO 黑、CFO 蓝、COO 绿、VPE 橙、VPS 红、CMO 蓝紫；
    当前会话的**浏览器窗口标题**带【角色】前缀、窗口最顶有一条细色带——多窗并排也不会认错门。
    **开每扇门时记得选对 preset**（默认是 `ceo`，已实测踩坑）。
@@ -76,14 +76,14 @@ CEO 门、人应答 → final + present）。证据快照已随真实部署证�
 3. **同盘并发**——**"一个文件同一时刻一个写者"是本仓的流程政策，不是文件系统的保证**。
    机制实况（**E1/E2 实测结论**，详见 [redis-r0-native-collab](../../notes/archived/2026-10-03-redis-r0-native-collab.md) 与 [collaboration-probe-evidence](../../notes/archived/2026-10-09-collaboration-probe-evidence.md)）：
    - **有**：`fs-local` 的**实例内** per-target 排队锁 + 版本守卫（读过再写时版本变了报 `FS_STALE_VERSION`，
-     "一胜一 stale"有官方测试）。**E1 实测（真角色会话 ×4 轮全绿，`probes/fs-taskboard/fs-guard-probe.mjs`）**：
+     "一胜一 stale"有官方测试）。**E1 实测（真角色会话 ×4 轮全绿，原 `fs-guard-probe.mjs` 已退役）**：
      守卫在角色会话真实生效——盲写既有文件被拒（`FS_NOT_OBSERVED`，模型被拒后重读重写）、stale 拒 4/4；
      **新机制事实：守卫管新鲜度不管独占**——并发同文件败者天然先读后合法重写 = 后写者静默胜出
      （机械拒只在败者恰好盲写时出现）；
    - **没有**：**跨进程 / 跨 `$DSH_HOME` / 外部编辑器**的共享租约——**E2 实测（真 fs-local × 2 进程）**：
      同版本守卫写 ×20 轮 20/20 双双成功互踩（守卫检查与发布间无跨进程原子性）⇒ 跨进程互斥的正解 =
      `dsh-atomic-write`（维护者/脚本侧）；**无版本期望的写仍是无条件原子覆盖**。
-    - **分野（2026-10-05 T3/T4 实测，probe = `probes/fs-taskboard/cross-process-fs-probe.mjs` 新增段）**：覆盖写
+    - **分野（2026-10-05 T3/T4 实测，原 `cross-process-fs-probe.mjs` 已退役，现由 `checks/lanes/company-root-process.e2e.mjs` 守卫）**：覆盖写
       （replaceIfVersion）跨进程竞态窗 20/20 命中；**创建（createIfAbsent）= hard-link no-replace
       原子发布、20/20 一胜一拒**（fsio.ts:584 硬链接不可替换发布，内核级原子）⇒ **`claim=acknowledged`的
       机器可查抢注跨进程闭合**——竞态窗只在覆盖写路径（由先读再写 + 单写进程约定覆盖）。

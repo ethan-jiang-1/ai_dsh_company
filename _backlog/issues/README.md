@@ -6,10 +6,11 @@
 
 | 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Wave 1 → 4） |
 |---|---|---|---|
-| [测试资产整备 Wave 1 — 僵尸探针瘦身、pnpm test 提速与车道活 Bug 修复](./2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) | `待落地` | `做` | 退役 40+ 支历史真模型僵尸探针（63 → ≤12）、剔除与 `lint` 重复的 13.6s 全仓扫描、修复 `revoke-recovery` v2 活 Bug 与 `channel-matrix` 错标 |
 | [测试资产整备 Wave 2 — tests/client/ 全面迁移 SlotTestRuntime、清零类名断言与补齐 HMR 守卫](./2026-11-29-test-assets-wave2-client-slot-runtime.md) | `待落地` | `做` | 消灭 25 支手写假 Cordis 服务与 6 支 `i18n/` 影子文件、补齐 5 处缺失的 HMR `dispose()` 与 `register-s2-ux` 直测、清零 107 处 `.wk-*` 类名断言 |
 | [测试资产整备 Wave 3 — Host 接入 DSH 原生 Testkit 与重车道瘦身合并](./2026-11-29-test-assets-wave3-host-testkit-and-lanes.md) | `待落地` | `做` | 接入 `dsh-agent-loop-testkit`/`loader-smoke`/`llm-mock-server` 消灭 33 支假 `ctx` 与 `session-evidence` 影子契约，4 条 `ciSafe:false` 重车道下沉为秒级 CI 必跑，车道 30 → ≤21 |
 | [测试资产整备 Wave 4 — 基于 DSH session-snapshot / llm-replay 彻底关闭失败类 #5](./2026-11-29-test-assets-wave4-dsh-replay-snapshot.md) | `待落地` | `做` | 拆除 `.v3.jsonl` 装 `v4` 暗雷、瘦身 794 行 `replay.e2e.mjs`、建成 4 类角色原型 + 工具调用 keyless 组装回放矩阵，关闭 `failure-classes.md` #5 缺口 |
+
+（2026-11-29 测试资产整备 Wave 1 卡「僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。）
 
 （2026-11-28 运行态原生可观测与多角色诊断卡「运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)。）
 
@@ -57,6 +58,8 @@
 v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajectory/New terminal 收回卡均已结归档。已结卡见[归档索引](../_archive/README.md)。新问题按 [backlog 入口](../README.md) 立卡，不从归档里自行开工。
 
 ## 近期归档
+
+- 测试资产整备 Wave 1（僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复）卡 2026-11-29 已结：退役 55 支历史真模型与过时视觉/过程探针 + 7 个零消费者 `probes/lib` + 6 份死探针自测（`probes/` `63 → 8`，`MAX_PROBES = 8`，零 `BUG-nnn` 守卫丢失），在 `cdp-probe.mjs --audit-layout` 活跃会话吸收 `sidebar-role-mark` G0–G3 守卫，`company-static-audit.spec.ts` 由 13.6s 提速至 ~0.7–1.9s 且覆盖率反升至 `93.53/88.54`，修复 `revoke-recovery` v3 路径与 `channel-matrix` 错标；三轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)；卡在[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。
 
 - 运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）卡 2026-11-28 已结：零改 `vendor/dsh/` 下落地 Host 原生三层留痕（复用原生 `command/*`、`appendPluginRecord('plugin:company/...')` 接入 4 处控制面、唯一常驻 Cordis exporter `levels:{default:2}` 根治 `WARN` 丢失并双写 200 条内存环 + 256 KiB 脱敏轮转 `company-host.log`、掉锁停定时器 + `/company-diagnostics status` 实时输出）、dev-only `run/debug.overlay.yml` 与 `company.mjs --patch` 透传 + 三档排障文档、以及 `pnpm diagnose --tree` 同 bucket 多角色总账 + 4 类纯事后反模式体检 + 日志时间窗关联；三轮独立只读盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)；卡在[归档](../_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)。
 

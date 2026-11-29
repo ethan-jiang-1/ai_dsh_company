@@ -31,7 +31,7 @@
 4. **`charterBackfill` 不再解析 `convergence-*` 日期目录**：直接看归档件 `journal/` 是否在场；
    历史收敛没有副本时，写“历史收敛未留 journal 副本”，不再因找不到目录而 fail。
 5. **删除 `archive-move-probe`**（它认证的 git add 面已不存在；git 历史保留）；现行端到端证据 =
-   [converge-e2e-probe](../../probes/fs-taskboard/converge-e2e-probe.mjs)。
+   `converge-e2e-probe.mjs`（已于 2026-11-29 Wave 1 退役，现行收敛校验见 [converge-rules.spec.ts](../../tests/tools/converge-rules.spec.ts)）。
 
 ## 输掉的方案
 
@@ -52,7 +52,7 @@
   `snapshots/archive/...` 是历史路径，不再改写（D38 只要求现行落点）。
 - `snapshots/` 的预算与索引不再受收敛影响；`convergenceSlices` 只为存量/历史口径保留。
 - 历史归档件没有 `journal/`：backfill 会如实写“历史收敛未留 journal 副本”，不伪造路径。
-- `archive-move-probe` 已删除（git 历史保留）；现行判据在 `converge-e2e-probe`。
+- `archive-move-probe` 已删除（git 历史保留）；`converge-e2e-probe` 已于 2026-11-29 Wave 1 退役，现行防线由 `tests/tools/converge-rules.spec.ts` 承接。
 
 ## 验证（真跑）
 

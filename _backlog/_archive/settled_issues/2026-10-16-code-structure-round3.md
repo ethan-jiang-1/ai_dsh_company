@@ -51,7 +51,7 @@ opened: 2026-10-16
 （事实全部 2026-10-16 实读实跑。）
 
 - 全仓代码（除 vendor）238 文件 / 27,780 行；83% 文件 ≤200 行，仅 5 文件 >400 行（最大 715）。整体结构已被前两轮收敛，本轮只剩局部接缝。
-- deliverables.mjs：506 行 / 23 导出；三套词汇混住（路径身份 / meta.md 格式 / 审计语义）；消费面三组互不重叠——[authorship-audit](../../../checks/audit/authorship-audit.mjs) 只拿 2 个身份导出、[deliverables-check](../../../checks/audit/deliverables-check.mjs) 全是审计簇、[claim-race-probe](../../../probes/team/claim-race-probe.mjs) 只要让位行常量；presets.spec 有意不 import（测试侧独立事实源，2026-10-14 轮拍板）。
+- deliverables.mjs：506 行 / 23 导出；三套词汇混住（路径身份 / meta.md 格式 / 审计语义）；消费面三组互不重叠——[authorship-audit](../../../checks/audit/authorship-audit.mjs) 只拿 2 个身份导出、[deliverables-check](../../../checks/audit/deliverables-check.mjs) 全是审计簇、`claim-race-probe.mjs`（claim-race-probe，已于 2026-11-29 退役） 只要让位行常量；presets.spec 有意不 import（测试侧独立事实源，2026-10-14 轮拍板）。
 - presence.ts：396 行 / 17 导出；状态/显示名词汇（约 65 行）与板/事件折算（约 330 行）混住；8 个 client importer + host 入口 `export *` + replay-smoke 经 built 入口拿 presenceFromEvents。
 - 构建/门禁面：tsconfig.client 的 include 是目录制（src/lib 整目录）→ 新 lib 文件自动入编；tsdown 走 tsc 产物 → 零配置改动；[pack-exports 守卫](../../../tests/repo/pack/pack-exports.spec.ts) 只钉 inject/apply/无 default；tools/lib 纯逻辑模块无「状态：」头注要求（script-status 只扫脚本面）。
 

@@ -19,7 +19,7 @@
 `workspaceFiles` 读、分身经 fs 读——写留日志）。闭环：纠正或跨角色建议（CEO 仅建议权，
 目标角色本人采纳）→ 本人采纳 → 方法落方法层 → 新会话生效 → 同类任务验证回填（`verify`）
 → 不灵可撤回（`revoke`）。每次验证都附一项采纳后的相似工作事实，pass/fail、证据和时间追加到记录历史；失败只记为观察、不自动撤回。缺少原始出处显示为未记录，不推断来源或自然人身份。数据诚实 = 不可达 ≠ 0、未验证 ≠ 已掌握。机制与判据 =
-[cultivation-method-layer-probe](../../probes/session-context/cultivation-method-layer-probe.mjs)。**撤回/对账的完整性（2026-11-13）**：records 不可达 → 拒绝 `revoke`；本 workspace 无采纳记录时需 `revoke <slug> --orphan` 显式确认（方法层 home 级、records workspace 级，0 条 ≠ 全局无记录）。`check` 排除 `revokedAt`、计入坏记录、非法 `methodSlug` 报「记录坏」而不是抛错；legacy 迁移的非法 slug 隔离到 `.legacy-invalid/`，不进方法根。
+`tests/host/cultivation/` 与 `checks/lanes/revoke-recovery.entry.mjs`。**撤回/对账的完整性（2026-11-13）**：records 不可达 → 拒绝 `revoke`；本 workspace 无采纳记录时需 `revoke <slug> --orphan` 显式确认（方法层 home 级、records workspace 级，0 条 ≠ 全局无记录）。`check` 排除 `revokedAt`、计入坏记录、非法 `methodSlug` 报「记录坏」而不是抛错；legacy 迁移的非法 slug 隔离到 `.legacy-invalid/`，不进方法根。
 **可选参考背景（2026-10-23）**：`/cultivation correct|suggest` 接受可选的
 `--context=<base64url(ref JSON)>`（GUI 培养面板发出；不带 flag 的旧语法逐字不变）。命令只带引用
 （session/成品 path + turn/address），**host 读后**把自包含 `contexts`（kind/ref/title/at/turn/excerpt/
@@ -28,7 +28,7 @@ truncated）写进记录 frontmatter；客户端只做预览。有背景或 `--w
 成品只认 `kb/deliverables-index.json` 条目；host 读不到就不落记录。背景随记录共享、相关角色可见；
 只取用户/助手文字（排除 tool/reasoning/checkpoint）。teammate 会话只做背景源：记录按 Lead（CEO）身份
 记账，成员继承 CEO 的方法层——指向成员名的 suggest 改不到该成员。机制判据 =
-[cultivation-context-probe](../../probes/session-context/cultivation-context-probe.mjs)。
+`tests/host/cultivation/cultivation-context.spec.ts` 与 `tests/client/cultivation/`。
 
 **生效边界按面**（D25；依据 = vendor 源码 + [2026-09-24 活体探针](../../notes/archived/2026-09-24-twin-cultivation.md)）：
 
@@ -40,7 +40,7 @@ truncated）写进记录 frontmatter；客户端只做预览。有背景或 `--w
 | 方法层撤回（`revoke` 删目录） | 删除后新会话不再加载；已加载进历史的正文不回改（append-only） | 2026-10-13 机制探针 |
 
 **培养验收**：完整完成定义 = [preset-change-definition skill](../../.agents/skills/preset-change-definition/SKILL.md)（次序/最小证据/场景义务的唯一家；`pnpm test`/`preset-smoke`/场景义务都在那里）。本段只补“培养内容”特有的一条：`probe-smoke --full`（5–10 分钟，内容质量档）按需跑，不是完成门槛——最小证据按 skill + [tests/README](../../tests/README.md) 的改动面选择。方法层机制改动另跑
-[cultivation-method-layer-probe](../../probes/session-context/cultivation-method-layer-probe.mjs)（keyless 真 boot；
+`tests/host/cultivation/` 与 `checks/lanes/ui-scene.entry.mjs`（keyless 真 boot；
 判写隔离前先钉 `DSH_PERMISSION_MODE=workspace-write`——本机 Seatbelt 禁用时 env.sh 的
 danger-full-access 处方会让围栏缺席，这是机器条件不是机制缺口）。
 

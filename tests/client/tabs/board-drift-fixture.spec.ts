@@ -1,6 +1,6 @@
 /**
  * 看板"声明 vs 板面"分叉的**视觉夹具发射器**（2026-10-13 立）：
- * 视觉认证档 `probes/browser-visual/board-drift-probe.mjs` 要"真组件 + 真 CSS"渲染出的看板，
+ * 原 `board-drift-probe.mjs` 已于 Wave 1 退役；本测试保持"真组件 + 真 CSS"渲染出的看板夹具验证，
  * 而它们只能在本仓转换链里拿到（组件 import vendor 的 UI primitives）⇒ 本测试默认只断言
  * 夹具能渲染（`pnpm test` 零副作用），设了 `BOARD_DRIFT_EMIT=<路径>` 时发射 `{ css, html }`
  * 供认证档注入真 web app（借真主题令牌）截图。

@@ -50,7 +50,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
 
   it('BUG-287：探针/车道不得再写死英文可访问名（默认 zh 产品档会整批超时）', () => {
     const offenders: string[] = []
-    for (const rel of ['probes/lib/probe-window.mjs', 'checks/lanes/attention-e2e.entry.mjs', 'checks/lanes/human-loop-e2e.entry.mjs', 'probes/browser-visual/tasks-panel-probe.mjs']) {
+    for (const rel of ['probes/lib/probe-window.mjs', 'checks/lanes/attention-e2e.entry.mjs', 'checks/lanes/human-loop-e2e.entry.mjs']) {
       const text = read(rel)
       for (const literal of ["'Search sessions'", "'Chat'", "'Open right sidebar'", "'Allow once'"]) {
         if (text.includes(`name: ${literal}`)) offenders.push(`${rel}: ${literal}`)

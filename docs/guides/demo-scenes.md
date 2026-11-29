@@ -185,7 +185,7 @@ COO 承接能力内；毛利不得低于 CFO 底线。
 ⚠ **"根会话 vs 被委派成员"是这一步的分水岭**：被委派的成员发审批**必被自动拒**
 （`child-agent.ts:254` 硬编码 `never`），所以手册那条"成员触线一律升级 CEO"对它们成立；
 而**每扇门都是根会话**（它自己就是那个角色的 owner）⇒ **该由它自己发起**，卡才会落到它门上。
-（实测：`probes/session-context/budget-signoff-probe.mjs` 正例——CFO 根会话确实会发 `request_signoff`。）
+（实测：`budget-signoff-probe.mjs` 历史正例与 `tests/host/index/signoff-tool.spec.ts`——CFO 根会话确实会发 `request_signoff`。）
 
 ⚠ **别在门乙/门丙那边说"你以 CEO 的身份…"**——每扇门只用**它自己角色**的权限；越权的话，
 `owners.md` 的授权面就成了摆设（demo 的卖点正是"谁签得动"按人分）。

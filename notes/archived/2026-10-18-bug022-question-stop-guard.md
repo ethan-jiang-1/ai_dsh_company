@@ -58,5 +58,5 @@ if (verdict?.action === 'stop') {
 ## 指针
 
 - 卡（三次真跑时序、候选 A/B/C/D）：[BUG-022（已归档）](../../_backlog/_archive/fixed_bugs/BUG-022-ask-user-unbounded-timeout-override.md)
-- 判定实现：[question-stop.mjs](../../probes/lib/question-stop.mjs)｜判据：[question-stop.spec.ts](../../tests/tools/question-stop.spec.ts)｜真模型两档：[ask-user-timed-probe.mjs](../../probes/session-context/ask-user-timed-probe.mjs)
+- 判定实现：[question-stop.mjs](../../probes/lib/question-stop.mjs)｜判据：[question-stop.spec.ts](../../tests/tools/question-stop.spec.ts)｜真模型两档：`ask-user-timed-probe.mjs`（ask-user-timed-probe.mjs，已于 2026-11-29 退役）
 - 文档面：[web-rpc.md](../../docs/guides/web-rpc.md)｜前决定：[BUG-021 Note](./2026-10-18-bug021-timed-user-question.md)

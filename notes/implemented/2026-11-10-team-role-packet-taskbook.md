@@ -27,7 +27,7 @@ team 角色包告诉成员角色 / CHARTER / skill / KB / 产出 / 边界，却�
    并给出 `任务书 = 角色包（无文件）` 的显式 fallback——路径必须来自任务书/角色包，不得按默认
    模板编造。
 4. **可机械核对**：presets spec 钉住角色包字段、spawn 前置句与署名行契约；新增
-   `probes/session-context/team-taskbook-probe.mjs` 用真模型验证「任务书先落盘、成员署名行指向它」。
+   历史真模型验证（原 `team-taskbook-probe.mjs` 已于 2026-11-29 退役）确认「任务书先落盘、成员署名行指向它」。
 
 ## 输掉的方案
 

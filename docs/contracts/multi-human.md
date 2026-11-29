@@ -15,7 +15,7 @@
 | 事实 | 证据 |
 |---|---|
 | **卡按"发起它的那个 agent 的会话"作用域** ⇒ 只有那个会话的 owner 看得到 | 两门实测：让其中一扇门的 agent 发 `request_signoff`，面板只在"请求所属会话"那扇门显示（A=true / B=false） |
-| **被委派的成员（含 team teammate）一律拉不到人**——问询在服务层被拒、审批硬编码 `never` | `probes/team/member-inquiry-probe.mjs` 逐字报错：`human interaction is unavailable while the calling agent is owned by another live agent`；`packages/interaction/user-questions/src/index.ts`（:140 附近）+ `child-agent.ts:254` |
+| **被委派的成员（含 team teammate）一律拉不到人**——问询在服务层被拒、审批硬编码 `never` | 历史实测（`member-inquiry-probe.mjs`，已退役）逐字报错：`human interaction is unavailable while the calling agent is owned by another live agent`；`packages/interaction/user-questions/src/index.ts`（:140 附近）+ `child-agent.ts:254` |
 | **任务板 per-team**：每根会话一个 team（`TeamId(root.id)`）⇒ `team_task_*` 工具看到的板**互不可见**——两门各自创建的任务对方看不到 | S5 实测（2026-10-06 `taskboard-scope-probe`）：CFO 门 `team_task_create` renewal-z + `team_task_list` 确认可见；COO 门 `team_task_list` 返回空数组——跨门 CAS 仲裁不可用，协调只能靠文件层约定（占位/让位 + 派活行，BUG-004 的面） |
 | **日志只读半旁路**：根会话能通过 `session_event_read`/`session_event_search` 读到别门根会话的事件（含审批请求的存在与等待状态），但**看不到人面面板、也调不了批准服务**——可见性半旁路、处理通道为零 | BUG-005 现场实测（2026-10-06 `dual-signoff-probe`）：CEO 根会话逐 seq 查到 CFO 门的 pending 请求 + "Not accessible to me" + "I can't call services" |
 
@@ -36,7 +36,7 @@
 
 **所以多人模式下的正确动作是反过来的**：門乙（CFO 的根会话）撞签字线时**由它自己发起**，
 **不要**"升级给 CEO"（那会把卡送到甲的门上，恰好演示反了）。
-实测依据：`probes/session-context/budget-signoff-probe.mjs` 的正例——CFO 根会话确实会发 `request_signoff`。
+实测依据：历史正例（`budget-signoff-probe.mjs`，已退役）与 `tests/host/index/signoff-tool.spec.ts`——CFO 根会话确实会发 `request_signoff`。
 
 （手册「问人两条路」与「审批三档」均已含这条根会话 vs 被委派成员的区分——见两节的 ⚠ 段；
 [RFC](../../notes/archived/2026-09-26-multi-human-role-routing.md) 进度表 f 行随之闭合。）

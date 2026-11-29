@@ -92,10 +92,10 @@ opened: 2026-10-09
 
 | 裁决 → 行为 | 类别 | 输入/状态 | 通过/失败信号 | 反例/恢复 | 证据 owner（能证/不能证） |
 |---|---|---|---|---|---|
-| 裁1 多根竞争：预指定负责人＋占位/让位兜底，不引入原子仲裁 | 编排（房间协议）＋模型行为 | 两根会话竞速同一逻辑任务 | 恰一人持认（占位 ∧ ¬让位）；双方占位后各自重读对手再定 | 双占位且无人让位 → 终态真双认领，判红 | [claim-race-probe](../../../probes/team/claim-race-probe.mjs)（行为，BUG-004 修复后 3 轮验证）＋ deliverables-check `PLACEHOLDER_CLAIMS`（机械）＋ multi-human firstdeal 快照（端到端）；不能证任意措辞遵循性 |
+| 裁1 多根竞争：预指定负责人＋占位/让位兜底，不引入原子仲裁 | 编排（房间协议）＋模型行为 | 两根会话竞速同一逻辑任务 | 恰一人持认（占位 ∧ ¬让位）；双方占位后各自重读对手再定 | 双占位且无人让位 → 终态真双认领，判红 | `claim-race-probe.mjs`（claim-race-probe，已于 2026-11-29 退役）（行为，BUG-004 修复后 3 轮验证）＋ deliverables-check `PLACEHOLDER_CLAIMS`（机械）＋ multi-human firstdeal 快照（端到端）；不能证任意措辞遵循性 |
 | 裁2 owner-bound 产物仅 owner/显式改派可覆盖；共享产物限被授权成员（新鲜读＋合并） | 确定性（审计）＋模型行为 | 署名行/版本号 vs 实际写者；共享产物并发写 | 署名＝实际写者、返工有新版本号＋通知；共享写各发布自己的行 | 他人代笔未复核收回署名 → 审计红；按旧任务意图整文件覆写他人工作 → 判红 | [authorship-audit](../../../checks/audit/authorship-audit.mjs)＋deliverables-check；改派机制由 vendor team spec 覆盖，房间层改派无独立行为探针（如实缺口） |
-| 裁3 跨根共享写维持现行边界：单写进程＋freshness＋占位；跨进程不承诺 | 确定性（机制边界） | 同实例并发写（E1）；两进程同版本替换（T3）；两进程 createIfAbsent（T4） | E1 一胜一 stale；T3 20/20 双成功＝如实边界；T4 一胜一拒 | 跨进程替换双成功是边界展示非缺陷；违反单写进程约定＝违反运行合同 | [fs-guard-probe](../../../probes/fs-taskboard/fs-guard-probe.mjs)＋[cross-process-fs-probe](../../../probes/fs-taskboard/cross-process-fs-probe.mjs)＋手册单写进程行；不能证外部编辑者 |
-| 裁4 认领失败让位：不写 owner-bound 产物、回报后转干别的；共享授权下败者仍写 | 模型行为（受控判据） | 同 revision 双 claim（任务书强制 rev1）：owner-bound 主景＋shared 正对照 | 败者零目标 write/edit 调用（含被拒）；正对照败者成功发布共享行 | 败者发被拒写 → 判红；`TEAM_TASK_ALREADY_CLAIMED` 冒充同 revision 竞争 → 判红 | [team-claim-loser-probe](../../../probes/team/team-claim-loser-probe.mjs)（2026-10-10 真模型 8/8）＋ keyless spec/verdict 连接；单次运行不能证任意遵循性 |
+| 裁3 跨根共享写维持现行边界：单写进程＋freshness＋占位；跨进程不承诺 | 确定性（机制边界） | 同实例并发写（E1）；两进程同版本替换（T3）；两进程 createIfAbsent（T4） | E1 一胜一 stale；T3 20/20 双成功＝如实边界；T4 一胜一拒 | 跨进程替换双成功是边界展示非缺陷；违反单写进程约定＝违反运行合同 | `fs-guard-probe.mjs`（fs-guard-probe，已于 2026-11-29 退役）＋`cross-process-fs-probe.mjs`（cross-process-fs-probe，已于 2026-11-29 退役）＋手册单写进程行；不能证外部编辑者 |
+| 裁4 认领失败让位：不写 owner-bound 产物、回报后转干别的；共享授权下败者仍写 | 模型行为（受控判据） | 同 revision 双 claim（任务书强制 rev1）：owner-bound 主景＋shared 正对照 | 败者零目标 write/edit 调用（含被拒）；正对照败者成功发布共享行 | 败者发被拒写 → 判红；`TEAM_TASK_ALREADY_CLAIMED` 冒充同 revision 竞争 → 判红 | `team-claim-loser-probe.mjs`（team-claim-loser-probe，已于 2026-11-29 退役）（2026-10-10 真模型 8/8）＋ keyless spec/verdict 连接；单次运行不能证任意遵循性 |
 
 四问裁决本身即人判，已由用户完成（2026-10-10）；后续验收均为机械或受控行为判据，无新增人判项。
 

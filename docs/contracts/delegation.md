@@ -73,7 +73,7 @@ subagent child 不在团队名册上 ⇒ 在 CEO 会话里**既发不了消息�
 三种门的能力不同，别用一个门承诺另一个：① VP-Eng 根门 = Lead，能组 team、能命名请 CMO；
 ② CEO 命名 `vp_eng` child = 不是 member，不能 spawn，但能请专家（depth 2）；③ CEO teammate `vp-eng`
 = 继承 CEO 组合，受 CEO 侧 `vp_cmo` 行的深度上限限制。root=Lead 的探针证据 =
-`probes/team/vp-eng-workflow-probe.mjs`。
+`vp-eng-workflow-probe.mjs`（历史实测已于 Wave 1 退役，现行契约由 `checks/lanes/workflow-contract.e2e.mjs` 与 `checks/lanes/product-team-e2e.entry.mjs` 守卫）。
 
 ## 3. 团队（通道 B，主通道 D4）
 

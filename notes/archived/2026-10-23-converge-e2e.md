@@ -14,7 +14,7 @@
    - `DELIVERABLES_WS_REL`：成品索引生成器的扫描/输出根，默认同样；converge 起子进程时它已在环境里。
 2. **搬移计划带工作区根**：`archiveMovePlan(dirName, wsRel)` 与 `steps({..., wsRel})` 同源；
    `clearLiveJournal` 与 `rewriteRefs` 的路径前缀也改读 `WS_REL`。
-3. **新探针 [converge-e2e-probe.mjs](../../probes/fs-taskboard/converge-e2e-probe.mjs)**：
+3. **新探针 `converge-e2e-probe.mjs`（converge-e2e-probe.mjs，已于 2026-11-29 退役）**：
    在 `runtime/probe-converge-<ts>/` 造一个已闭合动议 + 一篇 journal + 台账，真跑一次收敛，断言 8 件盘面事实
    （退出码 / 完成行 / 归档家 / 活跃区消失 / journal 清 / 归档件内 journal 副本 / 台账行 / 索引含 slug），最后清干净。
 

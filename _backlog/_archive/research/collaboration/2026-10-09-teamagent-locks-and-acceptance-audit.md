@@ -89,7 +89,7 @@ node /Users/bowhead/ai_dsh_company/node_modules/vitest/vitest.mjs run packages/e
 
 ## 3. 已执行的判据反例：5 类假绿
 
-保留最窄复现：[collaboration-oracle-probe](../../../../probes/fs-taskboard/collaboration-oracle-probe.mjs)。它执行当前原探针的判据片段，用独立坏样本喂入，不修改生产实现。命令 `node probes/fs-taskboard/collaboration-oracle-probe.mjs`：**退出1，5/5 FAIL**；这里 FAIL 才准确表示验收漏洞。未来源码变形时提取失败返回2，不把失效静默算绿。
+保留最窄复现：`collaboration-oracle-probe.mjs`（collaboration-oracle-probe，已于 2026-11-29 退役）。它执行当前原探针的判据片段，用独立坏样本喂入，不修改生产实现。命令 `node probes/fs-taskboard/collaboration-oracle-probe.mjs`：**退出1，5/5 FAIL**；这里 FAIL 才准确表示验收漏洞。未来源码变形时提取失败返回2，不把失效静默算绿。
 
 | 原子项 | 独立反例 | 实际判据输出 | 失败原因 |
 |---|---|---|---|
@@ -168,8 +168,8 @@ node /Users/bowhead/ai_dsh_company/node_modules/vitest/vitest.mjs run packages/e
 
 授权原文：「先按 BUG-007 修复判据与驱动退出条件，再用可信证据决定协作协议或机制要补到哪一层」。本节是后续实施收据，前文的调查失败是修前证据，不继承为当前判据状态。实现取舍见 [判据 Note](../../../../notes/archived/2026-10-09-collaboration-probe-evidence.md)；未改生产代码、preset、vendor、协作协议或锁服务。
 
-- 当前 [纯事件判据](../../../../probes/lib/collaboration-evidence.mjs)与[恢复/跨根判据](../../../../probes/lib/recovery-scope-evidence.mjs)位于既有keyless seam；真实驱动与回归共用。旧五类坏样本被拒，现oracle完整11项均拒绝（exit0）；缺反例清单会报错，不允许0/0假绿。
-- [事实回归](../../../../tests/evidence/collaboration-evidence.spec.ts)、[恢复跨根回归](../../../../tests/evidence/recovery-scope-evidence.spec.ts)、[实际退出连接](../../../../tests/evidence/collaboration-probe-verdict.spec.ts)验证正例、路径/任务/成员错归因、无结果/仅read、重复/额外行、旧恢复事件、单轮结束及required行失败退出。
+- 当前 `collaboration-evidence.mjs`（纯事件判据，已于 2026-11-29 退役）与`recovery-scope-evidence.mjs`（恢复/跨根判据，已于 2026-11-29 退役）位于既有keyless seam；真实驱动与回归共用。旧五类坏样本被拒，现oracle完整11项均拒绝（exit0）；缺反例清单会报错，不允许0/0假绿。
+- `collaboration-evidence.spec.ts`（事实回归，已于 2026-11-29 退役）、`recovery-scope-evidence.spec.ts`（恢复跨根回归，已于 2026-11-29 退役）、`collaboration-probe-verdict.spec.ts`（实际退出连接，已于 2026-11-29 退役）验证正例、路径/任务/成员错归因、无结果/仅read、重复/额外行、旧恢复事件、单轮结束及required行失败退出。
 - 原子读承诺明确收窄：验证每轮三次独立成功追加后的完整read采样与精确末态，不证明任意reader全过程永不见半截。一次写入全三行/一次read不能冒充三轮，审阅反例实际先红（expected false收到true），修后绿。
 - warning合同校正：钉住的task-view只要求被指的另一任务in_progress，发warning的当前任务可以completed；不是两个任务必须同时active，也不是completed任务保留了过期warning。模型正文不参与此判定。
 

@@ -43,7 +43,7 @@ const boot = async () => {
   const child = processes.start(process.execPath, [cli, '--profile', PROFILE, '--', '--port', '0', '--no-open'], { timeoutMs: 180_000 })
   await child.waitFor(/http:\/\/127\.0\.0\.1:(\d+)\/\?token=(\S+)/, 120_000)
   const deadline = Date.now() + 20_000
-  while (!existsSync(join(company, 'kb/deliverables-index.json')) && Date.now() < deadline) {
+  while (!existsSync(join(company, '.dsh-company/kb/deliverables-index.json')) && Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 50))
   }
   await child.stop()

@@ -2,7 +2,7 @@
 
 状态：implemented（2026-11-29）｜归类：决策记忆｜取代：无
 
-> 关联：与 [探索测试的资产策略](./2026-11-10-exploration-asset-strategy.md) 共存，补齐 DSH 原生测试底座下沉路径与慢探针瘦身闭环。
+> 关联：与 [探索测试的资产策略](./2026-11-10-exploration-asset-strategy.md) 共存，补齐 DSH 原生测试底座下沉路径与慢探针瘦身闭环；后续 55 支僵尸探针退役与提速见 [Wave 1 实施 Note](./2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。
 
 ## 决定
 
@@ -60,4 +60,4 @@
 
 - [covered] 客户端 5 项禁用 UI 运行时组合、全量 HMR 与部分依赖重载、跨消费面归档过滤与实时切语、真 DSH v4 zstd 持久化↔诊断三方对账、`R5:scoped-inject-escape` 静态阻断、以及 1440/1280/960/390 真浏览器几何与宿主日志核验 → [company-client-lifecycle-and-surface.spec.ts](../../tests/client/company-client-lifecycle-and-surface.spec.ts) / [company-slot-interactions.spec.ts](../../tests/client/company-slot-interactions.spec.ts) / [host-observability-real-persistence.spec.ts](../../tests/host/logging/host-observability-real-persistence.spec.ts) / [ui-scene.entry.mjs](../../checks/lanes/ui-scene.entry.mjs)
 - [environment-gap] 真实 `DEEPSEEK_API_KEY` 多角色立项下的实时模型委派与 `diagnose --tree` 真会话复跑本轮未触发（遵循 `policy §P3` 轻任务纪律，待下次真模型验收轮复用） → [presence-e2e.entry.mjs](../../checks/lanes/presence-e2e.entry.mjs)
-- [policy] 其余仍被文档/夹具引用的慢探针（如 `cultivation-ux-walkthrough-probe` / `sidebar-role-mark-probe`）暂保留并仅在 `asset-lanes.mjs` 登记替代条件，待对应文档入口迁移后再分批转已耗 → [asset-lanes.mjs](../../tools/lib/core/asset-lanes.mjs)
+- [covered] 其余 55 支历史慢探针（含 `cultivation-ux-walkthrough-probe` 与被吸收 G0–G3 守卫的 `sidebar-role-mark-probe`）已于 Wave 1 彻底退役删除，`MAX_PROBES` 收紧至 8 → [Wave 1 实施 Note](./2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)
