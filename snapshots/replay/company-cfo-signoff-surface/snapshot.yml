@@ -1,0 +1,10 @@
+version: 1
+scenario: company-cfo-signoff-surface
+profile: web
+agentPreset: cfo
+composition: company-web-cfo
+recording: authored
+replayJudges: full
+# 来源性质：authored 合成会话 fixture（仅验证真实 dsh-company-pack + CFO 预设挂载、公司手册注入与 request_signoff / 工具面，零真实客户数据）。
+replayEligible: runnable
+# 资格理由（2026-11-29）：keyless web+company-pack CFO 回放 ALL PASS（full 档会话+sidecar 零 diff + request_signoff/present 工具面与手册注入新鲜度守卫）

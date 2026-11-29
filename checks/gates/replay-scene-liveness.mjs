@@ -1,6 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseReplayFixtureName, verifyReplayFixtureVersion } from '../lib/replay-logic.mjs'
 
 // ── 重放场景活性门禁（replay-scene-liveness，2026-10-09 立）─────────────────────
 // 为什么：`snapshots/replay/` 现在只保留 foundation-workspace 合成场景（~100K）；r3/r2 真实
@@ -8,10 +9,12 @@ import { join } from 'node:path'
 // "这个场景算不算能跑的回归门"全靠 README 散文记着，没有任何机制发现"又收了一个跑不起来的场景"。
 // DSH 立场：Skill = guidance，只有**机械可判**的规则才进门禁。本门禁把散文升成字段。
 // 三态（各场景 snapshot.yml 的 `replayEligible:`）+ 每种态各查什么：
-//   runnable —— 必须**有** fixture（replay/session*.v3.jsonl）**且**有 replay/cordis.snapshot.yml
+//   runnable —— 必须**有** fixture（replay/session*.v<N>.jsonl，世代号须与首行 header version 一致）**且**有 replay/cordis.snapshot.yml
 //               （后者是 replay-smoke 硬要求的组合 patch，缺了 exit(2) 起不来）；
 //   archived —— 必须**有** fixture（否则该归 baseline）；判据红/起不来的理由写在「# 资格理由（日期）：」；
 //   baseline —— 必须**没有** fixture（有输入却叫 baseline = 静默死资产，正是本门禁要抓的）。
+// 负例留证 2026-11-29（W4）：把 foundation-workspace/replay/session.v4.jsonl 首行 `"version":4` 改为 `"version":3`
+//   ⇒ FAIL replay-scene-liveness: foundation-workspace（session.v4.jsonl 文件名声明 v4，但首行声明 "version": 3）；还原 → PASS。
 // 另：每个场景都必须有 snapshot.yml + `replayEligible` 三值之一 + 「# 资格理由（YYYY-MM-DD）：」行
 // （资格是判断，判断要留痕 **且带判定日期**——无日期就查不出"这条还成立吗"：一轮实测的 ALL PASS
 //  会随机制漂移过期，日期让陈旧资格可被回溯。r6 为什么不算回归门也因此可查）。
@@ -50,21 +53,31 @@ if (existsSync(replayRoot)) {
     const state = m[1]
     if (!(state in tally)) { problems.push(`${scene}（replayEligible: ${state} 不是三态之一——只认 runnable|archived|baseline）`); continue }
     if (!/^#\s*资格理由（\d{4}-\d{2}-\d{2}）：/m.test(yml)) { problems.push(`${scene}（缺「# 资格理由（YYYY-MM-DD）：」行——资格是判断，判断会过期，无日期就查不出「这条还成立吗」）`); continue }
-    // fixture 判据 = replay-smoke 真正读的输入；replay/ 与场景根两处都认（r3 历史形状在 replay/ 下）
-    const hasFixture = [join(sceneDir, 'replay'), sceneDir]
-      .some(d => existsSync(d) && readdirSync(d).some(n => /^session(\.\d+)?\.v3\.jsonl$/.test(n)))
+    // fixture 判据 = replay-smoke 真正读的输入；replay/ 与场景根两处都认（W4 起兼查文件名世代号 === header.version）
+    const fixtureEntries = [join(sceneDir, 'replay'), sceneDir].flatMap(d => (
+      existsSync(d)
+        ? readdirSync(d)
+            .filter(n => parseReplayFixtureName(n) !== undefined && /\.v[1-9]\d*\.jsonl$/.test(n))
+            .map(n => ({ dir: d, name: n }))
+        : []
+    ))
+    const hasFixture = fixtureEntries.length > 0
+    for (const { dir, name } of fixtureEntries) {
+      const check = verifyReplayFixtureVersion(name, readFileSync(join(dir, name), 'utf8'))
+      if (!check.ok) problems.push(`${scene}（${check.reason}）`)
+    }
     const hasPatch = ['replay', ''].some(sub => existsSync(join(sceneDir, sub, 'cordis.snapshot.yml')))
     if (state === 'baseline' && hasFixture) {
-      problems.push(`${scene}（有 replay/session*.v3.jsonl 却声明 baseline——能重放却没人知道，静默死资产）`)
+      problems.push(`${scene}（有 replay/session*.vN.jsonl 却声明 baseline——能重放却没人知道，静默死资产）`)
     } else if (state !== 'baseline' && !hasFixture) {
-      problems.push(`${scene}（声明 ${state} 但盘上没有 replay/session*.v3.jsonl——重放起不来）`)
+      problems.push(`${scene}（声明 ${state} 但盘上没有 replay/session*.vN.jsonl——重放起不来）`)
     } else if (state === 'runnable' && !hasPatch) {
       problems.push(`${scene}（声明 runnable 但缺 replay/cordis.snapshot.yml——replay-smoke 硬要求，缺了直接 exit(2)）`)
     }
     if (state in tally) tally[state]++
   }
   problems.length === 0
-    ? ok(`replay-scene-liveness ×${scenes.length}（声明↔磁盘一致；runnable ${tally.runnable} / archived ${tally.archived} / baseline ${tally.baseline}）`)
+    ? ok(`replay-scene-liveness ×${scenes.length}（声明↔磁盘与世代号一致；runnable ${tally.runnable} / archived ${tally.archived} / baseline ${tally.baseline}）`)
     : fail('replay-scene-liveness', `重放场景声明与磁盘不符或元数据缺字段（三态事实家 = 各场景 snapshot.yml，散文旧记 = snapshots/README.md §快照与 live 盘差异的语义）：${problems.join('；')}`)
 }
 }

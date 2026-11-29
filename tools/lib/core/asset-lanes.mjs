@@ -144,7 +144,8 @@ export const ASSETS = [
     manualReason: '需要已装 pack 的 dev home profile（干净 CI 无安装态）；本地 smoke:surface / release:verify / smoke:all 不受影响',
   }),
   define('replay', 'classic', ['surface', 'weekly'], {
-    why: '合成回放场景的会话日志 + workspace 判据',
+    nodeArgs: TSX,
+    why: '合成 keyless 回放矩阵（foundation + CEO/VP-Eng/CFO/support 四角色原型；日志/sidecar/prd-gate oracle）',
   }),
 
   // ── weekly lane（每周全量 keyless；不在 push 时跑，但最多陈旧 7 天）──────────

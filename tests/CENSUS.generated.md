@@ -45,7 +45,7 @@
 | snapshot-motion | classic | fast + weekly | 会话持久化 | example | 3 |
 | client-load | browser | surface + weekly | client UI | example | 8 |
 | preset | classic | surface + weekly | 配置组合 | example | 9 |
-| replay | classic | surface + weekly | 会话持久化 | example | 13 |
+| replay | classic | surface + weekly | 会话持久化 | example | 14 |
 | company-entry | classic | weekly | 配置组合 | example | 2 |
 | install-lifecycle | classic | weekly | 配置组合 | example | 2 |
 | isolation-matrix | classic | weekly | 配置组合 | example | 1 |

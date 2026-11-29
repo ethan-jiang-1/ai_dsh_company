@@ -21,7 +21,7 @@
 | 确认 client 真的装配 | [client-load-smoke](lanes/client-load.entry.mjs) |
 | **看真页面 / 复现 UI 症状 / 错误链落盘** | [ui-scene-smoke](lanes/ui-scene.entry.mjs)：自起实例 → 全部公司页签 + 浏览器错误环 + 隔离档早/中段 `console.error → company-client-errors.log` → 证据（`--keep` 留实例；`--isolated --expected` = 隔离空壳金样档；`--steps` = 复现点击/输入） |
 | 查看已运行页面 | [cdp-probe](../probes/browser-visual/cdp-probe.mjs)；指南 = [CDP 指南](../docs/guides/cdp-probe.md) |
-| 确认录制行为与工作区判据 | [replay-smoke](lanes/replay.e2e.mjs)（默认跑全部 runnable 合成场景：含 `company-handbook-smoke` 与 `foundation-workspace`） |
+| 确认录制行为与工作区判据 | [replay-smoke](lanes/replay.e2e.mjs)（默认跑全部 5 个 runnable 合成场景：4 角色矩阵与 `foundation-workspace`） |
 | 确认 workflow 引擎机制（失败重试/fatal/null/回执拼接） | [workflow-contract-smoke](lanes/workflow-contract.e2e.mjs)（keyless ~2s，fake provider + 真引擎） |
 | 审计动议输出与角色留痕 | [deliverables-check](audit/deliverables-check.mjs) · [authorship-audit](audit/authorship-audit.mjs) · [journal-audit](audit/journal-audit.mjs) |
 | 核对发布链或导出交付包 | [release-smoke](lanes/release.entry.mjs) · [channel-matrix-smoke](lanes/channel-matrix.entry.mjs) · [export-dist](../tools/release/export-dist.mjs) · [market-index](../tools/release/market-index.mjs) |

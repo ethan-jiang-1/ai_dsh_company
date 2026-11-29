@@ -1,0 +1,10 @@
+version: 1
+scenario: company-support-isolation
+profile: web
+agentPreset: worker-researcher
+composition: company-web-support-isolation
+recording: authored
+replayJudges: full
+# 来源性质：authored 合成会话 fixture（验证 support/worker-researcher preset 零公司手册注入与受限工具面，零真实客户数据）。
+replayEligible: runnable
+# 资格理由（2026-11-29）：keyless web+company-pack worker-researcher 回放 ALL PASS（仅委派短注、零公司手册注入、26 个受限工具 schema 中无 write/edit/subagent/bash/workflow）

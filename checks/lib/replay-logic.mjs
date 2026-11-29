@@ -36,9 +36,12 @@ export function normalizeReplayTimeContext(text) {
     .replace(WEB_SURFACE_SECTION, '$1<web-surface>$2')
     .split(/\r?\n/)
     .map(line => {
-      if (!line.includes('"sandbox/mode"') && !line.includes('"approval/policy"') && !line.includes('"permission/preset"')) return line
+      if (!line.includes('"sandbox/mode"') && !line.includes('"approval/policy"') && !line.includes('"permission/preset"') && !line.includes('"plugin:company/')) return line
       try {
         const parsed = JSON.parse(line)
+        if (typeof parsed.type === 'string' && parsed.type.startsWith('plugin:company/') && parsed.data && typeof parsed.data.durationMs === 'number') {
+          return JSON.stringify({ ...parsed, data: { ...parsed.data, durationMs: 0 } })
+        }
         if (!POSTURE_EVENT_TYPES.has(parsed.type)) return line
         /** @type {Record<string, unknown>} */
         const data = {}
@@ -141,4 +144,156 @@ export function judgeReplaySessions(actualSessions, expectedSessions, mode = 'fu
     }
   }
   return differences
+}
+
+const REPLAY_FIXTURE_FILE = /^session(?:\.([1-9]\d*))?(?:\.v([1-9]\d*))?\.jsonl$/u
+const WEB_URL_IN_PROMPT = /DeepSeek Harness Web GUI at (http:\/\/127\.0\.0\.1:\d+)/
+
+/**
+ * Parse a canonical replay session fixture filename (`session[.k].v<N>.jsonl`).
+ * @param {string} name
+ * @returns {{ index: number, version: number, name: string } | undefined}
+ */
+export function parseReplayFixtureName(name) {
+  const match = REPLAY_FIXTURE_FILE.exec(name)
+  if (match === null) return undefined
+  const index = match[1] === undefined ? 0 : Number(match[1])
+  const version = match[2] === undefined ? 0 : Number(match[2])
+  if (!Number.isSafeInteger(index) || !Number.isSafeInteger(version)) return undefined
+  return { index, version, name }
+}
+
+/**
+ * Verify that a fixture filename's physical generation matches the JSONL header `"version"`.
+ * @param {string} name
+ * @param {string} content
+ * @returns {{ ok: true, index: number, version: number } | { ok: false, reason: string }}
+ */
+export function verifyReplayFixtureVersion(name, content) {
+  const parsed = parseReplayFixtureName(name)
+  if (parsed === undefined) return { ok: false, reason: `${name} 不是规范回放夹具文件名` }
+  const firstLine = String(content ?? '').split(/\r?\n/u).find(line => line.trim() !== '')
+  if (firstLine === undefined) return { ok: false, reason: `${name} 为空文件，缺 session header` }
+  let header
+  try {
+    header = JSON.parse(firstLine)
+  } catch {
+    return { ok: false, reason: `${name} 首行不是合法 JSON` }
+  }
+  if (!header || typeof header !== 'object' || Array.isArray(header) || header.type !== 'session') {
+    return { ok: false, reason: `${name} 首行 type 必须是 "session"` }
+  }
+  const declaredVersion = header.version === undefined ? 0 : header.version
+  if (!Number.isSafeInteger(declaredVersion) || declaredVersion < 0) {
+    return { ok: false, reason: `${name} header.version 非法：${String(header.version)}` }
+  }
+  if (declaredVersion !== parsed.version) {
+    return { ok: false, reason: `${name} 文件名声明 v${String(parsed.version)}，但首行声明 "version": ${String(declaredVersion)}（世代名与内容错配）` }
+  }
+  return { ok: true, index: parsed.index, version: parsed.version }
+}
+
+/** @param {string} text @returns {any[]} */
+export function parseJsonlRecords(text) {
+  return String(text ?? '').split(/\r?\n/u).filter(line => line.trim() !== '').map(line => JSON.parse(line))
+}
+
+/** @param {string} text @returns {Record<string, any>} */
+export function headerOfSessionLog(text) {
+  return parseJsonlRecords(text)[0] ?? {}
+}
+
+/** @param {Record<string, any> | undefined} meta @returns {number} */
+export function declaredChildrenCount(meta) {
+  const children = meta?.session?.children
+  if (children === undefined || children === null) return 0
+  return Array.isArray(children) ? children.length : 1
+}
+
+/** @param {string[]} texts @returns {{ sessionIds: string[], cwd: string }} */
+export function runSessionCtx(texts) {
+  const firstHeader = headerOfSessionLog(texts[0] ?? '')
+  return {
+    sessionIds: texts.map(t => String(headerOfSessionLog(t).id ?? '')).filter(id => id !== ''),
+    cwd: typeof firstHeader.cwd === 'string' ? firstHeader.cwd : '',
+  }
+}
+
+/** @param {string} text @returns {{ provider: string, model: string }} */
+export function modelFromSessionLog(text) {
+  for (const record of parseJsonlRecords(text)) {
+    if (record.type !== 'request/header') continue
+    const config = record.data?.header?.config ?? {}
+    if (typeof config.provider === 'string' && typeof config.model === 'string') {
+      return { provider: config.provider, model: config.model }
+    }
+  }
+  throw new Error('录制里没有 request/header 模型信息')
+}
+
+/** @param {string} text @returns {string[]} */
+export function tasksFromSessionLog(text) {
+  const out = []
+  for (const record of parseJsonlRecords(text)) {
+    if (record.type !== 'user/message') continue
+    const msg = record.data
+    if (msg?.source?.kind !== 'user' || !Array.isArray(msg.content)) continue
+    if (msg.content.length === 1 && msg.content[0]?.type === 'text' && typeof msg.content[0].text === 'string') {
+      out.push(msg.content[0].text)
+    }
+  }
+  if (out.length === 0) throw new Error('录制里提取不到用户任务（source.kind=user 的单文本块）')
+  return out
+}
+
+/** @param {string} text @returns {string} */
+export function webUrlFromPrompt(text) {
+  return WEB_URL_IN_PROMPT.exec(text)?.[1] ?? ''
+}
+
+/** @param {string} text @returns {string} */
+export function tokenizeDeliveryBarrier(text) {
+  return String(text).replace(/(\{"type":"session-log-deepseek\/delivery-accepted","data":\{[^}]*?"throughSeq":)\d+/g, '$1"<delivery-barrier>"')
+}
+
+/**
+ * Split normalized session log into ordered sequence (excluding timing-sensitive delivery plumbing) + sorted deliveries.
+ * @param {string} log
+ * @returns {{ sequence: any[], deliveries: string[] }}
+ */
+export function splitDeliveryPlumbing(log) {
+  const sequence = []
+  const deliveries = []
+  for (const line of String(log).split('\n')) {
+    if (line.trim() === '') continue
+    const record = JSON.parse(line)
+    if (record.type === 'session-log-deepseek/delivery-accepted') continue
+    if (record.type === 'agent/inbox/spliced') {
+      const inserted = record.data?.inserted
+      if (Array.isArray(inserted) && inserted.length > 0) deliveries.push(JSON.stringify(inserted))
+      continue
+    }
+    sequence.push(record)
+  }
+  return { sequence, deliveries: deliveries.sort() }
+}
+
+/** @param {string} expected @param {string} actual @returns {string} */
+export function firstTextDiff(expected, actual) {
+  const e = expected.split('\n')
+  const a = actual.split('\n')
+  for (let i = 0; i < Math.max(e.length, a.length); i++) {
+    if (e[i] !== a[i]) return `第 ${String(i + 1)} 行：期望 ${JSON.stringify(e[i] ?? '(缺)').slice(0, 160)} / 实际 ${JSON.stringify(a[i] ?? '(缺)').slice(0, 160)}`
+  }
+  return '内容一致（可能是行尾差异）'
+}
+
+/** @param {string} expected @param {string} actual @returns {string} */
+export function charTextDiff(expected, actual) {
+  const e = String(expected)
+  const a = String(actual)
+  let at = 0
+  while (at < e.length && at < a.length && e[at] === a[at]) at++
+  const win = s => s.slice(Math.max(0, at - 60), at + 120).replace(/\n/g, '\\n')
+  return `首差@字符${String(at)}：期望 …${win(e)}… / 实际 …${win(a)}…`
 }

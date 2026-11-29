@@ -11,8 +11,8 @@
 | 1 | 纯逻辑 / 编解码 / 数据变换 | keyless unit | `tests/lib`、`tests/tools` | 有 |
 | 2 | 服务 / 注册表 / 贡献生命周期（dispose 后残留） | unit + 生命周期 + 静态门 | `tests/host`、`tests/client/company-client-lifecycle-and-surface.spec.ts`、`R5:scoped-inject-escape` | 有（全量 HMR + 依赖重载 + 静态防逃逸） |
 | 3 | 导出形态 / 包入口（Loader 丢弃 inject、default export） | 静态门 + 导出守卫 | `tests/repo/pack/pack-exports.spec.ts` + pack-shape / pack-source | 有 |
-| 4 | 工具定义（schema / args / result 渲染） | unit（真 `tools.execute`）+ 组装 | `signoff-tool` 等行为 spec | 部分：无录制钉 schema |
-| 5 | 模型可见文本（prompt / 工具描述 / 诊断） | **组装转录**（keyless 回放） | 现有只有真模型冒烟（抽样） | **缺**：待组装回放场景（研究 B6） |
+| 4 | 工具定义（schema / args / result 渲染） | unit（真 `tools.execute`）+ `tool-schemas.expected.json` sidecar | `signoff-tool` 等行为 spec + 4 角色回放矩阵 `tool-schemas.expected.json`（CEO 52 工具 / VP-Eng 54 工具含 `present`+`quality_loop` / CFO 49 工具含 `request_signoff` / `worker-researcher` 26 个受限工具 schema，无 `write`/`edit`/`subagent`/`bash`/`workflow`） | 有（录制 sidecar 钉死 + `tool-schemas` 零 diff） |
+| 5 | 模型可见文本（prompt / 工具描述 / 诊断） | **组装转录**（keyless 回放） | [replay.e2e.mjs](../checks/lanes/replay.e2e.mjs) 5 场景 keyless 矩阵（`foundation-workspace` + `company-handbook-smoke` [CEO] + `company-vp-eng-prd-gate` [VP-Eng + 真 `prd-gate` deny + 独立 `workspace.expected/`] + `company-cfo-signoff-surface` [CFO] + `company-support-isolation` [worker-researcher 零手册/只读]）+ `replay-fixture-freshness` / `replay-scene-liveness` 双门禁 | **有**（Wave 4 补齐 4 角色原型 + 工具调用/门禁 + support 隔离 keyless 回放，≤ 15s） |
 | 6 | 会话 / 持久化 / 迁移 | unit + 真持久化世界断言 | `tests/host/ledger`、`tests/host/logging/host-observability-real-persistence.spec.ts`、`run-bundle`、`presented-*` | 有（含 DSH 真 v4 zstd 持久化↔诊断三方对账） |
 | 7 | provider / adapter / 模型路由 | unit + with-key e2e | 本仓无 provider 插件 | 不适用 |
 | 8 | 子进程 / 沙箱 / 并发写 | 真进程 + 独立 home | `company-root-process.e2e`、`two-homes` | 有资产；**按面 pre-push 已接，进程级矩阵在 weekly** |
@@ -46,5 +46,6 @@
 | 3 | **Client Slot 级真运行时**（`@deepseek-ai/dsh-client-test-runtime`：`SlotTestRuntime.create()` + `TestRemote` / `RemoteError`） | ~10–100ms | 单插件/单槽位在生产 `SlotRegistry` + `SlotRenderer` + `LocaleRuntime` 下的可见行为、实时切语、`dispose()` HMR 清理 | 已接 `vitest.config.ts` & `tsconfig.test-client.json` |
 | 4 | **Client Whole-Client 真装配**（`@deepseek-ai/dsh-client-test-runtime/assembly` + `@deepseek-ai/dsh-remote-mock`：`createClientTest` + `bundleRoster`） | ~1–2s | 真 `WEB_PROFILE_BUNDLES + cordis.patch.yml` 裁剪禁用态、跨插件组合、未 stub RPC fail-loud、全量 HMR 重载 | 已接 `vitest.config.ts` & `tsconfig.test-client.json` |
 | 5 | **Host 真持久化与真组合台**（真 `SessionStore` + `JsonlSessionPersistence` + `scanZstdFrames`、`@deepseek-ai/dsh-agent-loop-testkit`、`@deepseek-ai/dsh-llm-mock-server`、`@deepseek-ai/dsh-loader-smoke`） | ~0.1–2s | 真 v4 zstd 持久化↔诊断三方一致、真实 tool/hook/seat-guard/agent-loop 组合（仅 mock LLM/Remote/Clock 边界） | 已接 `vitest.config.ts` & `tsconfig.test-vendor-bridge.json`（`host-loader-and-testkit.spec.ts` 实测 testkit / mock-server / loader-smoke+include / v4 zstd 对账，核心 Host spec 已全面迁至真 Cordis `Context`） |
-| 6 | **薄真浏览器几何与 wire 车道**（`ui-scene --isolated --audit-layout` / `cdp-probe`） | ~25s | 真实 Chromium 多视口几何/溢出/对比度、禁用 UI DOM 零泄漏、`pageerror` + SSE 断连/补洞绊线、宿主 `company-host.log` 双证 | 已接手动/收口车道（不进 `pnpm test`） |
-| 7 | **一次性探索脚本**（`runtime/tmp/`） | 分钟级 | 高风险发版前或盲区摸底的发现雷达；**跑完即删，禁入常驻回归** | 按需使用 |
+| 6 | **Keyless 组装回放层**（`@deepseek-ai/dsh-session-snapshot` + `@deepseek-ai/dsh-llm-replay` → `replay.e2e.mjs`） | ~15s（5 场景） | 真 `dsh-company-pack` + `web`/`headless` 组装下的 `.v4.jsonl` 会话转录、`system-prompt.expected.md`、`tool-schemas.expected.json`、`prd-gate` deny 与独立 `workspace.expected/` 树零 diff | 已接手动/收口车道（`replay.e2e.mjs` + `replay-fixture-freshness` / `replay-scene-liveness` 静态门禁进 `pnpm verify`） |
+| 7 | **薄真浏览器几何与 wire 车道**（`ui-scene --isolated --audit-layout` / `cdp-probe`） | ~25s | 真实 Chromium 多视口几何/溢出/对比度、禁用 UI DOM 零泄漏、`pageerror` + SSE 断连/补洞绊线、宿主 `company-host.log` 双证 | 已接手动/收口车道（不进 `pnpm test`） |
+| 8 | **一次性探索脚本**（`runtime/tmp/`） | 分钟级 | 高风险发版前或盲区摸底的发现雷达；**跑完即删，禁入常驻回归** | 按需使用 |

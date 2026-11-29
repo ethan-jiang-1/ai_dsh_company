@@ -1,0 +1,16 @@
+version: 1
+scenario: company-vp-eng-prd-gate
+profile: web
+agentPreset: vp-eng
+composition: company-web-vp-eng-prd-gate
+recording: authored
+replayJudges: full
+header:
+  class: company-web-vp-eng-prd-gate
+workspace:
+  final: true
+  before: workspace.before/
+  expected: workspace.expected/
+# 来源性质：authored 合成场景，独立预写 workspace.before/ 与 workspace.expected/ 并在回放中真实触发 prd-gate 拦截（零真实客户数据）。
+replayEligible: runnable
+# 资格理由（2026-11-29）：keyless web+company-pack VP-Eng 回放 ALL PASS（真实 prd-gate pre-execute 拦截 MR-999 断链 + write 写盘独立 workspace.expected/ 零 diff）

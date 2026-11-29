@@ -6,7 +6,8 @@
 
 | 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Wave 1 → 4） |
 |---|---|---|---|
-| [测试资产整备 Wave 4 — 基于 DSH session-snapshot / llm-replay 彻底关闭失败类 #5](./2026-11-29-test-assets-wave4-dsh-replay-snapshot.md) | `待落地` | `做` | 拆除 `.v3.jsonl` 装 `v4` 暗雷、瘦身 794 行 `replay.e2e.mjs`、建成 4 类角色原型 + 工具调用 keyless 组装回放矩阵，关闭 `failure-classes.md` #5 缺口 |
+
+（2026-11-29 测试资产整备 Wave 4 卡「基于 DSH `session-snapshot` / `llm-replay` 彻底关闭失败类 #5（模型可见文本）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave4-dsh-replay-snapshot.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave4-dsh-replay-snapshot.md)。）
 
 （2026-11-29 测试资产整备 Wave 3 卡「Host 接入 DSH 原生 Testkit 与重车道瘦身合并」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)。）
 

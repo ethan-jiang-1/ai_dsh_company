@@ -7,7 +7,7 @@
 ## 决定
 
 1. **负例 mutation 必须证明改了字节**：新增 `tests/support/mutation.mjs` 的 `mutateFile`；`two-axis-gates-smoke` 的品类表 / meta 两处 mutation 改为现行 canonical 文本（`Hardware-software product` 行、`deliveryMode:` 字段），替换不命中直接报「mutation 没命中」；`gates-negative-smoke` 的三处文本 mutation 同用。根因是 2026-11-12 canonical 英文化后旧字符串不再命中，smoke 把「夹具过期」误报成「gate 没红」。
-2. **replay 用 `--refresh` 复绿，不重录**：`node checks/lanes/replay.e2e.mjs --refresh`（headless authored、无 key；workspace oracle 失败会拒绝）刷新会话/sidecar；`snapshot.yml` 的资格理由日期更新为 2026-11-13。`raw/lead.jsonl` 与 `replay/session.v3.jsonl` 随刷新更新。
+2. **replay 用 `--refresh` 复绿，不重录**：`node --import tsx/esm checks/lanes/replay.e2e.mjs --refresh`（headless authored、无 key；workspace oracle 失败会拒绝）刷新会话/sidecar；`snapshot.yml` 的资格理由日期更新为 2026-11-13。`raw/lead.jsonl` 与 `replay/session.v4.jsonl` 随刷新更新。
 3. **`candidate-scan-eval` 标已耗**：语料已移出本仓，脚本 exit 2；头注状态从「常驻」改「已耗（2026-11-13 语料已移出本仓；恢复语料时重跑）」，`tests/README.md` / `docs/testing.md` 同步。
 4. **`smoke:fast` 6 条进 pre-push**：新增 `checks/lanes/fast-lane.mjs` + `package.json` 的 `smoke:fast`，串行跑 workflow-contract / present-catalog / company-root-process / gates-negative / snapshot-motion / two-axis；`replay`（3.9s、易漂）先留在自己的触发线上。`.githooks/pre-push` 在 `test` 前加 `pnpm -s smoke:fast || exit 1`。
 5. **预算注释实测化**：`.githooks/pre-push` 与 `.github/workflows/ci.yml` 的旧读数（test 1.3s / verify 2s）改成 2026-11-13 实测（冷分项和 ~44s；热缓存 hook 29–35s（两次实测））；`tests/README.md` 的命令预算表补 `smoke:fast`。

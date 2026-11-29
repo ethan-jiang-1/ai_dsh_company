@@ -33,17 +33,17 @@ describe('replay-fixture-freshness 纯逻辑', () => {
 
   it('freshnessProblems：注入面与现行一致 = 无问题；漂移点名场景/文件/行号与三选一出路', () => {
     const handbook = '# 手册\n- 条款一'
-    const fresh = freshnessProblems('r9', [{ file: 'session.v3.jsonl', injections: [wrap(handbook)] }], `${handbook}\n`)
+    const fresh = freshnessProblems('r9', [{ file: 'session.v4.jsonl', injections: [wrap(handbook)] }], `${handbook}\n`)
     expect(fresh).toEqual([])
-    const drifted = freshnessProblems('r9', [{ file: 'session.v3.jsonl', injections: [wrap('# 手册\n- 旧条款')] }], handbook)
+    const drifted = freshnessProblems('r9', [{ file: 'session.v4.jsonl', injections: [wrap('# 手册\n- 旧条款')] }], handbook)
     expect(drifted).toHaveLength(1)
-    expect(drifted[0]).toContain('r9/session.v3.jsonl')
+    expect(drifted[0]).toContain('r9/session.v4.jsonl')
     expect(drifted[0]).toContain('第 2 行')
     expect(drifted[0]).toContain('重录')
   })
 
   it('freshnessProblems：runnable+full 却无任何注入面 = 形状异常 fail-loud，不静默跳过', () => {
-    const problems = freshnessProblems('r9', [{ file: 'session.v3.jsonl', injections: [] }], '# 手册')
+    const problems = freshnessProblems('r9', [{ file: 'session.v4.jsonl', injections: [] }], '# 手册')
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain('未找到手册注入面')
   })

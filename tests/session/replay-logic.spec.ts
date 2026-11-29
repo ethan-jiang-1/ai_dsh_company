@@ -3,11 +3,24 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  charTextDiff,
+  declaredChildrenCount,
+  firstTextDiff,
+  headerOfSessionLog,
   judgeReplaySessions,
   listRunnableReplayScenes,
+  modelFromSessionLog,
   normalizeReplayPromptPaths,
   normalizeReplayTempPaths,
   normalizeReplayTimeContext,
+  parseJsonlRecords,
+  parseReplayFixtureName,
+  runSessionCtx,
+  splitDeliveryPlumbing,
+  tasksFromSessionLog,
+  tokenizeDeliveryBarrier,
+  verifyReplayFixtureVersion,
+  webUrlFromPrompt,
 } from '../../checks/lib/replay-logic.mjs'
 
 describe('replay fixture normalization and judgements', () => {
@@ -160,5 +173,69 @@ describe('replay temp path normalization · 不碰 cwd 字段', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  it('parseReplayFixtureName / verifyReplayFixtureVersion 拦截世代号与首行 version 错配', () => {
+    expect(parseReplayFixtureName('session.v4.jsonl')).toEqual({ index: 0, version: 4, name: 'session.v4.jsonl' })
+    expect(parseReplayFixtureName('session.2.v4.jsonl')).toEqual({ index: 2, version: 4, name: 'session.2.v4.jsonl' })
+    expect(parseReplayFixtureName('notes.md')).toBeUndefined()
+
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', '{"type":"session","version":4}\n')).toEqual({ ok: true, index: 0, version: 4 })
+    const mismatch = verifyReplayFixtureVersion('session.v3.jsonl', '{"type":"session","version":4}\n')
+    expect(mismatch.ok).toBe(false)
+    if (!mismatch.ok) expect(mismatch.reason).toContain('世代名与内容错配')
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', '').ok).toBe(false)
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', '{bad').ok).toBe(false)
+  })
+
+  it('拆出的日志解析、投递簿记剥离与首差定位工具保持等价', () => {
+    const sample = [
+      '{"type":"session","version":4,"id":"s1","cwd":"/ws"}',
+      '{"type":"request/header","data":{"header":{"config":{"provider":"p1","model":"m1"}}}}',
+      '{"type":"user/message","data":{"source":{"kind":"user"},"content":[{"type":"text","text":"Do task"}]}}',
+      '{"type":"session-log-deepseek/delivery-accepted","data":{"throughSeq":12}}',
+      '{"type":"agent/inbox/spliced","data":{"inserted":[{"id":"x"}]}}',
+    ].join('\n')
+    expect(parseJsonlRecords(sample)).toHaveLength(5)
+    expect(headerOfSessionLog(sample)).toMatchObject({ id: 's1', cwd: '/ws' })
+    expect(runSessionCtx([sample])).toEqual({ sessionIds: ['s1'], cwd: '/ws' })
+    expect(modelFromSessionLog(sample)).toEqual({ provider: 'p1', model: 'm1' })
+    expect(tasksFromSessionLog(sample)).toEqual(['Do task'])
+    expect(declaredChildrenCount({ session: { children: ['a', 'b'] } })).toBe(2)
+    expect(webUrlFromPrompt('DeepSeek Harness Web GUI at http://127.0.0.1:4321 ok')).toBe('http://127.0.0.1:4321')
+    const tokenized = tokenizeDeliveryBarrier(sample)
+    expect(tokenized).toContain('"<delivery-barrier>"')
+    const stream = splitDeliveryPlumbing(tokenized)
+    expect(stream.sequence).toHaveLength(3)
+    expect(stream.deliveries).toEqual(['[{"id":"x"}]'])
+    expect(firstTextDiff('a\nb', 'a\nc')).toContain('第 2 行')
+    expect(charTextDiff('abcXdef', 'abcYdef')).toContain('首差@字符3')
+
+    const gateRow = '{"type":"plugin:company/present-gate","data":{"outcome":"deny","slug":"m1","reason":"validation-failed","errorsCount":2,"durationMs":97},"ignorable":true}'
+    const normGate = JSON.parse(normalizeReplayTimeContext(gateRow))
+    expect(normGate.data).toEqual({ outcome: 'deny', slug: 'm1', reason: 'validation-failed', errorsCount: 2, durationMs: 0 })
+
+    expect(verifyReplayFixtureVersion('notes.md', '').ok).toBe(false)
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', '{"type":"turn/start"}\n').ok).toBe(false)
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', '{"type":"session","version":-1}\n').ok).toBe(false)
+    expect(verifyReplayFixtureVersion('session.jsonl', '{"type":"session"}\n').ok).toBe(true)
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', '{"type":"session","version":4}\n\n').ok).toBe(true)
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', '[]').ok).toBe(false)
+    expect(verifyReplayFixtureVersion('session.v4.jsonl', 'null').ok).toBe(false)
+    expect(verifyReplayFixtureVersion('session.99999999999999999999.jsonl', '{"type":"session"}').ok).toBe(false)
+    expect(headerOfSessionLog('')).toEqual({})
+    expect(declaredChildrenCount(undefined)).toBe(0)
+    expect(declaredChildrenCount({ session: { children: 'one' } })).toBe(1)
+    expect(runSessionCtx([])).toEqual({ sessionIds: [], cwd: '' })
+    expect(() => modelFromSessionLog('{"type":"session","version":4}\n{"type":"request/header","data":{}}')).toThrow()
+    expect(() => tasksFromSessionLog('{"type":"user/message","data":{"source":{"kind":"system"},"content":[]}}\n{"type":"user/message","data":{}}')).toThrow()
+    expect(webUrlFromPrompt('no web url')).toBe('')
+    expect(splitDeliveryPlumbing('\n{"type":"agent/inbox/spliced","data":{"inserted":[]}}')).toEqual({ sequence: [], deliveries: [] })
+    expect(normalizeReplayTimeContext('{bad "plugin:company/x"')).toBe('{bad "plugin:company/x"')
+    expect(normalizeReplayTimeContext('{"type":"plugin:company/x","data":{}}')).toBe('{"type":"plugin:company/x","data":{}}')
+    expect(firstTextDiff('a\nb', 'a\nb')).toContain('行尾差异')
+    expect(firstTextDiff('a', 'a\nb')).toContain('"(缺)"')
+    expect(firstTextDiff('a\nb', 'a')).toContain('"(缺)"')
+    expect(charTextDiff('same', 'same')).toContain('首差@字符4')
   })
 })

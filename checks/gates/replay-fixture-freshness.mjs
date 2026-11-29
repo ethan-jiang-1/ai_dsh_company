@@ -1,7 +1,9 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
 import { freshnessProblems } from '../lib/replay-fixture-freshness.mjs'
+import { parseReplayFixtureName } from '../lib/replay-logic.mjs'
 
 // ── 重放注入面新鲜度门禁（replay-fixture-freshness，2026-10-20 立）────────────────
 // 为什么：手册（packages/company-pack/content/AGENTS.md，唯一家；company-workspace 是符号链接）
@@ -20,6 +22,9 @@ import { freshnessProblems } from '../lib/replay-fixture-freshness.mjs'
 //   ② 单测负例（replay-fixture-freshness.spec）：无注入面 → 报形状异常；marker 缺席 → undefined 不误判。
 // 负例留证 2026-11-28（v3 system-prompt sidecar 接入 company-handbook-smoke 真树造红→还原→绿）：
 //   篡改 packages/company-pack/content/AGENTS.md 首行 → `FAIL replay-fixture-freshness: … company-handbook-smoke/system-prompt.expected.md（注入手册第 1 行与现行不一致…）`；还原 → PASS。
+// 负例留证 2026-11-29（W4 多角色与 support 零泄漏真树造红→还原→绿）：
+//   ① 向 company-support-isolation/replay/system-prompt.expected.md 注入 `prefer the override for templates/charters/handbook.` ⇒ FAIL replay-fixture-freshness（support 预设 worker-researcher 禁止注入公司手册）；还原 → PASS。
+//   ② 篡改 packages/company-pack/content/AGENTS.md 末尾 ⇒ 3 个角色场景（cfo / handbook / vp-eng）同时报注入手册第 38 行不一致 FAIL；还原 → PASS。
 export function run({ root, ok, fail, skip }) {
   const replayRoot = join(root, 'snapshots/replay')
   const handbookPath = join(root, 'packages/company-pack/content/AGENTS.md')
@@ -32,6 +37,7 @@ export function run({ root, ok, fail, skip }) {
     .map(e => e.name).sort()
   const problems = []
   let checkedScenes = 0
+  let checkedIsolation = 0
   let skippedPresence = 0
   let skippedHeadless = 0
   let checkedInjections = 0
@@ -46,16 +52,17 @@ export function run({ root, ok, fail, skip }) {
     // 没有注入面可查，不是“录制形状坏了”。
     if (/^profile:\s*headless\s*$/m.test(yml)) { skippedHeadless++; continue }
     if (/^replayJudges:\s*presence\s*$/m.test(yml)) { skippedPresence++; continue }
-    checkedScenes++
+    const agentPreset = /^agentPreset:\s*(\S+)\s*$/m.exec(yml)?.[1]
+    const isSupportPreset = agentPreset !== undefined && COMPANY_SUPPORT_PRESET_IDS.includes(agentPreset)
     const fixtureDirs = [join(sceneDir, 'replay'), sceneDir]
-      .filter(d => existsSync(d) && readdirSync(d).some(n => /^session(\.\d+)?\.v3\.jsonl$/.test(n)))
+      .filter(d => existsSync(d) && readdirSync(d).some(n => parseReplayFixtureName(n) !== undefined && /\.v[1-9]\d*\.jsonl$/.test(n)))
     if (fixtureDirs.length === 0) {
-      problems.push(`${scene}（runnable+full 但找不到 replay/session*.v3.jsonl——归 replay-scene-liveness 报，此处不重复）`)
+      problems.push(`${scene}（runnable+full 但找不到 replay/session*.vN.jsonl——归 replay-scene-liveness 报，此处不重复）`)
       continue
     }
     const fixtureHandbooks = []
     for (const dir of fixtureDirs) {
-      for (const name of readdirSync(dir).filter(n => /^session(\.\d+)?\.v3\.jsonl$/.test(n)).sort()) {
+      for (const name of readdirSync(dir).filter(n => parseReplayFixtureName(n) !== undefined && /\.v[1-9]\d*\.jsonl$/.test(n)).sort()) {
         const injections = []
         for (const line of readFileSync(join(dir, name), 'utf8').split('\n')) {
           if (line.trim() === '') continue
@@ -69,21 +76,28 @@ export function run({ root, ok, fail, skip }) {
       }
       for (const name of readdirSync(dir).filter(n => /^system-prompt(?:\.\d+)?\.expected\.md$/.test(n)).sort()) {
         const text = readFileSync(join(dir, name), 'utf8')
-        if (text.includes('prefer the override for templates/charters/handbook.')) {
+        if (text.includes('prefer the override for templates/charters/handbook.') || text.includes('# Company handbook')) {
           fixtureHandbooks.push({ file: name, injections: [text] })
         }
       }
     }
+    if (isSupportPreset) {
+      checkedIsolation++
+      if (fixtureHandbooks.length > 0) {
+        const leaked = fixtureHandbooks.map(entry => entry.file).join(', ')
+        problems.push(`${scene}（support 预设 ${agentPreset} 禁止注入公司手册，却在 ${leaked} 检测到手册注入面）`)
+      }
+      continue
+    }
+    checkedScenes++
     checkedInjections += fixtureHandbooks.reduce((n, entry) => n + entry.injections.length, 0)
     problems.push(...freshnessProblems(scene, fixtureHandbooks, currentHandbook))
   }
   if (problems.length > 0) {
     fail('replay-fixture-freshness', `runnable+full 场景的注入面与现行手册漂移——改注入源必须同 diff 重跑/重录受影响场景（改动面映射 = tests/README「注入面」行）：${problems.join('；')}`)
-  } else if (checkedScenes === 0) {
-    // 无对象 ≠ 通过（R3-06）：本仓唯一 runnable 场景是 headless 合成场景，没有公司手册注入面可查；
-    // 公司行为的注入面随真实证据移出产品仓。门禁照旧存在，等场景回来（或部署仓）自动接上。
+  } else if (checkedScenes === 0 && checkedIsolation === 0) {
     skip('replay-fixture-freshness', `盘上没有需查注入面的 runnable 场景（headless 跳过 ${String(skippedHeadless)} / presence 跳过 ${String(skippedPresence)}）——公司行为回放已移私有仓`)
   } else {
-    ok(`replay-fixture-freshness ×${String(checkedScenes)} 场景 ${String(checkedInjections)} 处注入面与现行手册一致（presence 跳过 ${String(skippedPresence)} / headless 跳过 ${String(skippedHeadless)}）`)
+    ok(`replay-fixture-freshness ×${String(checkedScenes)} 场景 ${String(checkedInjections)} 处注入面与现行手册一致（support 零泄漏 ${String(checkedIsolation)} / presence 跳过 ${String(skippedPresence)} / headless 跳过 ${String(skippedHeadless)}）`)
   }
 }
