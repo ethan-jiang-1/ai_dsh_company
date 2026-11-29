@@ -7,7 +7,7 @@
 
 | 命令 | 用途 | 实现入口 |
 |---|---|---|
-| `pnpm setup` | fresh clone 一键配置与构建验证（无参；`--check`/`--types`/`--step` 用 `node tools/dev/setup.mjs`） | `tools/dev/setup.mjs` |
+| `pnpm run setup` | fresh clone 一键配置与构建验证（须带 `run` 避 pnpm 内建 `setup`；带参用 `node tools/dev/setup.mjs`） | `tools/dev/setup.mjs` |
 | `pnpm prepare` | 安装仓库 git hooks（pre-push 接线） | `tools/dev/hooks-install.mjs` |
 | `pnpm bundle:init` | 初始化 dev 盘 `company-workspace/.dsh-company/`（不覆盖已有盘） | `tools/dev/bundle-init.mjs` |
 | `pnpm methods:init` | 初始化或同步公司方法层目录 | `tools/dev/methods-init.mjs` |

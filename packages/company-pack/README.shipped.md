@@ -41,16 +41,22 @@ Restart the profile you installed into, then start with the same entry point.
 
 - `dsh --profile company --dump-config` lists the `company-client` and `company-session-search` rows.
 - Starting the profile produces no `did not activate` / `skipping profile bundle` diagnostics.
-- The Plugins page shows the bundle and all eleven preset rows without a broken marker.
+- Before restarting, the Plugins page shows `Dream Team Company Pack` installed; after restarting into the
+  company profile, `cordis.patch.yml` disables `ui-plugin-manager` to streamline the sidebar, so verify via
+  the sidebar brand, default `ceo` preset, right-sidebar company tabs, and zero broken preset diagnostics in
+  startup logs.
 
 ## Upgrade / remove
 
-- Upgrade by installing a newer version over the old one, then restart the profile and hard-refresh
+- Upgrade by installing a newer version over the old one (`dsh plugin --profile company add <tarball>` for
+  CLI web profiles; for GUI profiles where `ui-plugin-manager` is hidden after install, manage via CLI or
+  temporarily re-enable `ui-plugin-manager` in a profile patch), then restart the profile and hard-refresh
   the browser. There is no separate Update button for external plugins.
-- Remove the plugin from the same profile. Company state under `<workspace>/.dsh-company/` is user
-  data and is not removed by the package; derived search caches live under `<DSH_HOME>/cache/company/`
-  (including `.db-wal`/`.db-shm`) and browser UI state uses `localStorage` keys
-  `dsh-company-pack/*`, `dsh-company-hq-cultivation:*`, and `dsh-company-cultivation-chat-width`.
+- Remove the plugin from the same profile (`dsh plugin --profile company remove dsh-company-pack`). Company
+  state under `<workspace>/.dsh-company/` is user data and is not removed by the package; derived search
+  caches live under `<DSH_HOME>/cache/company/` (including `.db-wal`/`.db-shm`) and browser UI state uses
+  `localStorage` keys `dsh-company-pack/*`, `dsh-company-hq-cultivation:*`, and
+  `dsh-company-cultivation-chat-width`.
 - Roll back by installing the previous tarball version.
 
 ## Links

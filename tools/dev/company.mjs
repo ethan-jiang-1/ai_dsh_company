@@ -47,7 +47,7 @@ if (!existsSync(workspace)) {
 }
 const cli = join(root, 'vendor/dsh/apps/cli/lib/bin.js')
 if (!existsSync(cli)) {
-  console.error('company(dev): vendor CLI 未构建；先跑 `pnpm setup`（入口 = tools/dev/setup.mjs）')
+  console.error('company(dev): vendor CLI 未构建；先跑 `pnpm run setup`（入口 = tools/dev/setup.mjs）')
   process.exit(2)
 }
 const packDir = join(root, 'packages/company-pack')

@@ -16,9 +16,26 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
 describe('setup 调用形', () => {
-  it('带参数的 setup 不走 pnpm setup --...', () => {
-    for (const rel of ['tools/dev/setup.mjs', 'docs/guides/bootstrap.md', 'docs/reference/commands.md', '.github/workflows/fresh-clone.yml', 'README.md', 'CHANGELOG.md']) {
+  it('禁止裸 pnpm setup（会被 pnpm v11 内建 setup 遮蔽）与 pnpm setup --...', () => {
+    for (const rel of [
+      'AGENTS.md',
+      'tools/dev/setup.mjs',
+      'tools/dev/company.mjs',
+      'tools/release/release.mjs',
+      'packages/company-pack/scripts/prepack-check.mjs',
+      'docs/guides/bootstrap.md',
+      'docs/guides/repo-handoff.md',
+      'docs/reference/commands.md',
+      'docs/contracts/release.md',
+      'tests/README.md',
+      '.github/workflows/ci.yml',
+      '.github/workflows/fresh-clone.yml',
+      'README.md',
+    ]) {
       expect(read(rel), `${rel} 不应出现 pnpm setup --...`).not.toMatch(/pnpm setup\s+--/)
+      // 允许注释/警示语里写「勿写裸 `pnpm setup`」等反例提示，禁止实际命令行/表格出现裸 pnpm setup
+      const stripped = read(rel).replace(/(?:勿写裸|禁止|不要|避[^\n]*|内置)\s*`?pnpm setup`?/g, '')
+      expect(stripped, `${rel} 不应指示裸 pnpm setup（须写 pnpm run setup）`).not.toMatch(/(?:^|[\s$`(|])pnpm setup(?:\s|$|`)/m)
     }
     expect(read('.github/workflows/fresh-clone.yml')).toContain('node tools/dev/setup.mjs --check')
     expect(read('tools/dev/setup.mjs')).toContain('node tools/dev/setup.mjs')

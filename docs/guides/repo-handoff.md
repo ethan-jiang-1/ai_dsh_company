@@ -21,13 +21,13 @@ git submodule update --init
 corepack enable pnpm
 pnpm install
 pnpm bundle:init
-pnpm setup                 # vendor host/client/native/web + pack；首次分钟级
+pnpm run setup             # vendor host/client/native/web + pack；首次分钟级（须带 run，避 pnpm 内建 setup）
 node tools/dev/setup.mjs --check
 pnpm verify && pnpm test
 pnpm typecheck
 ```
 
-- `pnpm setup` 无参数；`--check/--types` 用 `node tools/dev/setup.mjs ...`。
+- `pnpm run setup` 无参数（须带 `run` 避 pnpm 内建 `setup` 遮蔽）；`--check/--types` 用 `node tools/dev/setup.mjs ...`。仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`。
 - `lib/`、`_dist/*.tgz`、`runtime/` 都是 gitignored：clean clone 没有它们，`npm pack` 会被
   `prepack-check` 拒绝空包。
 - 链接/裸路径门禁是 **repo-closed**：只认仓库内可追踪目标，不依赖本机相邻目录（外部研究材料写成代码跨度或 URL）。
@@ -39,7 +39,7 @@ pnpm typecheck
 source run/env.sh
 pnpm company --no-open           # 缺 company profile 时用 web 模板初始化；构建 + file: 安装 + exec
 node checks/lanes/preset.entry.mjs
-pnpm dlx playwright install chromium   # 只有 client-load 需要；pnpm setup 不装浏览器
+pnpm dlx playwright install chromium   # 只有 client-load 需要；pnpm run setup 不装浏览器
 node checks/lanes/client-load.entry.mjs
 ```
 
@@ -73,6 +73,6 @@ pnpm release --check --allow-pre-publish-index
 
 - 构建慢/缺原生：按 [bootstrap](./bootstrap.md) 的单步排障；Linux 全量构建仍有已知缺口
   （[release.md](../contracts/release.md) 的 fresh-clone CI 口径）。
-- 浏览器缺失：`pnpm dlx playwright install chromium`；`pnpm setup` 不下载浏览器。
+- 浏览器缺失：`pnpm dlx playwright install chromium`；`pnpm run setup` 不下载浏览器。
 - 发布红：先看 `_dist/release-manifest.json` 的 `gitSha` 与
   [release-runbook](./release-runbook.md) §3，别先删 staged。

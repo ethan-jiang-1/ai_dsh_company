@@ -30,6 +30,6 @@ const required = [
 const missing = required.filter((rel) => !existsSync(join(packDir, rel)))
 
 if (missing.length > 0) {
-  console.error(`pack: 缺 ${missing.join(' / ')}——先跑 \`pnpm setup\`（lib/ 是 gitignored 构建产物；没有它 npm pack 会打出不可安装的空包）`)
+  console.error(`pack: 缺 ${missing.join(' / ')}——先跑 \`pnpm run setup\`（lib/ 是 gitignored 构建产物；没有它 npm pack 会打出不可安装的空包）`)
   process.exit(1)
 }

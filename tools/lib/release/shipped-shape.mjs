@@ -317,6 +317,9 @@ export function checkShippedPackage({ pkg, entries, read, platformModules: platf
   }
 
   // 5. shipped 文本
+  if (entrySet.has('package/README.shipped.md')) {
+    problems.push('README: 发布包不应携带源模板 README.shipped.md（sanitizePackage 应将其拷贝为 README.md 后删除原件）')
+  }
   const readme = entrySet.has('package/README.md') ? read('package/README.md') : ''
   for (const match of readme.matchAll(/\]\(([^)\s]+)\)/g)) {
     const link = match[1]
@@ -517,5 +520,7 @@ export function sanitizePackage({ dir, shippedReadme }) {
   }
 
   if (existsSync(shippedReadme)) copyFileSync(shippedReadme, join(dir, 'README.md'))
+  // npm pack 会无条件收入任意 README*（无视 files 白名单），拷贝为 README.md 后必须删除模板件防随包泄漏。
+  rmSync(join(dir, 'README.shipped.md'), { force: true })
   return pkg
 }

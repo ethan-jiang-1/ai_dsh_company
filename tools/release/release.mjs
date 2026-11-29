@@ -89,7 +89,7 @@ function vendorInfo() {
   const head = capture('git', ['-C', VENDOR, 'rev-parse', 'HEAD']).trim()
   const dirty = capture('git', ['-C', VENDOR, 'status', '--porcelain']).trim() !== ''
   if (!existsSync(VENDOR_CLI)) {
-    fail('缺 vendor CLI（vendor/dsh/apps/cli/lib/bin.js）；先跑 `pnpm setup`，否则 release-smoke 用的是旧/无产物')
+    fail('缺 vendor CLI（vendor/dsh/apps/cli/lib/bin.js）；先跑 `pnpm run setup`，否则 release-smoke 用的是旧/无产物')
   }
   return {
     head,

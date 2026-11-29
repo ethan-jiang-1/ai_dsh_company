@@ -24,7 +24,7 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 
 - `dsh --profile company --dump-config`：能看到 `company-client` 与 `company-session-search` 行；
 - 真启动一次：stderr 没有 `did not activate` / `skipping profile bundle`；
-- Plugins 页：bundle 卡片可见，十一条 preset 行（ceo / vp-eng / vp-sales / coo / cfo / cmo / worker / worker-researcher / worker-orchestrator / quality-loop-producer / quality-loop-verifier）不 broken；
+- 安装当下（重启前）Plugins 页可见 bundle 已装；重启进入公司组合后本包禁用 `ui-plugin-manager` 精简左侧栏，改以侧栏品牌、默认 CEO 角色、右栏公司页签及启动日志零 broken preset（十一条 preset 均正常）为准；
 - 应用内安装的结果是 `application: applied`，或 `restart-required`（按提示重启后再验）；`failed` 才是失败。
 
 ## 交付形态

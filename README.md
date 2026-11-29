@@ -27,7 +27,7 @@
 
 ## 5 分钟装好
 
-需要：**DSH**（版本 `>=0.2.1-rc.2 <0.3.0`，先跑 `dsh --version` 确认）· 一个**项目目录** · 能装包的网络
+需要：**DSH**（版本 `>=0.2.1-rc.2 <0.2.2`，先跑 `dsh --version` 确认）· 一个**项目目录** · 能装包的网络
 · DSH 里已配好模型凭据（**Settings → Models** 填 DeepSeek API Key）。
 Desktop 自带 Node/pnpm；命令行版 DSH 需 pnpm 在 PATH（或 `corepack enable pnpm`）。
 
@@ -38,9 +38,7 @@ Desktop 自带 Node/pnpm；命令行版 DSH 需 pnpm 在 PATH（或 `corepack en
 2. 若提示重启，按提示重启**当前这个 profile**（DSH 里的一套已装插件与配置）；装进哪个入口，就从哪个入口启动。
 3. 用同一个入口重新打开 DSH。
 
-**装好的标志**：Plugins 页的 **Installed plugins** 里出现「Dream Team Company Pack」（包名 `dsh-company-pack`）
-且已启用；侧栏品牌变成「DSH 梦之队」；新建会话默认角色是「梦之队 CEO」，右栏菜单里出现公司页签。
-三样都在 = 装好了。命令行安装见《安装手册》附录 A。
+**装好的标志**：安装当下（重启前）Plugins 页显示「Dream Team Company Pack」（`dsh-company-pack`）已安装；**重启后**本包默认精简左侧栏并隐藏 Plugins 页（`ui-plugin-manager: disabled`），以三样界面变化为准：① 侧栏品牌变成「DSH 梦之队」；② 新建会话默认角色是「梦之队 CEO」；③ 右栏菜单里出现公司页签。命令行安装、升级与卸载见《安装手册》§六/§八与附录 A。
 
 ![Plugins 页：Installed plugins 里 Dream Team Company Pack 已启用](docs/assets/readme-plugins.png)
 

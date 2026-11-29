@@ -1,11 +1,31 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 // 发布就绪的**源码面**判据（FAQ 24 §6/§9.2）：版本必须有 CHANGELOG 条目，且 package 不再携带
-// DSH 不读的 `dsh.compatibility`。制品/手册/sha 的核对在 `node tools/release/release.mjs --check`（需要 _dist），
+// DSH 不读的 `dsh.compatibility`；并校验根 README 与 `engines.dsh` 窗口一致、及 `ui-plugin-manager`
+// 禁用态与安装文档口径一致（2026-11-29 扩）。制品/手册/sha 的核对在 `node tools/release/release.mjs --check`（需要 _dist），
 // 这里不依赖 _dist，所以每次 verify 都能跑。
 // 负例留证 2026-10-26：删掉 `## 0.3.3` 整段 → release-ready 红；还原 → 绿。
+// 负例留证 2026-11-29：README.md 写 `<0.3.0` 与 `engines.dsh`（`<0.2.2`）冲突，或 `cordis.patch.yml`
+//   禁用 `ui-plugin-manager` 但 `README.shipped.md` 仍称重启后用 Plugins 页验装 → release-ready 红；对齐 → 绿。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createRequire } from 'node:module'
 import { headingSections } from '../../tools/lib/core/repo-markdown.mjs'
+
+const yaml = createRequire(new URL('../../vendor/dsh/package.json', import.meta.url))('js-yaml')
+const yamlSchema = yaml.DEFAULT_SCHEMA.extend([
+  new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: data => data }),
+])
+
+function isPluginManagerDisabled(root) {
+  const patchPath = join(root, 'packages/company-pack/cordis.patch.yml')
+  if (!existsSync(patchPath)) return false
+  try {
+    const rows = yaml.load(readFileSync(patchPath, 'utf8'), { schema: yamlSchema })
+    return Array.isArray(rows) && rows.some(row => row?.id === 'ui-plugin-manager' && row?.disabled === true)
+  } catch {
+    return false
+  }
+}
 
 export function run({ root, ok, fail }) {
   const packPath = join(root, 'packages/company-pack/package.json')
@@ -42,5 +62,29 @@ export function run({ root, ok, fail }) {
     fail('release-ready', `${packPath} 仍携带 dsh.compatibility（DSH 不读；台账应在 tools/lib/core/compat-tags.json）`)
     return
   }
-  ok(`release-ready（${version}；条目 ${top.match[2]}；源码指纹看 release --check）`)
+  const enginesDsh = pack?.engines?.dsh
+  const rootReadmePath = join(root, 'README.md')
+  if (typeof enginesDsh === 'string' && existsSync(rootReadmePath)) {
+    const rootReadme = readFileSync(rootReadmePath, 'utf8')
+    if (!rootReadme.includes(enginesDsh)) {
+      fail('release-ready', `README.md 缺或偏离 package.json engines.dsh 窗口（期望 \`${enginesDsh}\`）`)
+      return
+    }
+  }
+  if (isPluginManagerDisabled(root)) {
+    const staleClaims = [
+      ['packages/company-pack/README.shipped.md', /The Plugins page shows the bundle and all eleven preset rows/],
+      ['packages/company-pack/README.md', /^- Plugins 页：bundle 卡片可见/m],
+      ['README.md', /^\*\*装好的标志\*\*：Plugins 页的 \*\*Installed plugins\*\* 里出现/m],
+    ]
+    for (const [rel, pattern] of staleClaims) {
+      const full = join(root, rel)
+      if (!existsSync(full)) continue
+      if (pattern.test(readFileSync(full, 'utf8'))) {
+        fail('release-ready', `${rel} 在 cordis.patch.yml 已禁用 ui-plugin-manager 的情况下仍把重启后 Plugins 页写成装好标志`)
+        return
+      }
+    }
+  }
+  ok(`release-ready（${version}；条目 ${top.match[2]}；engines.dsh 与 UI 裁剪口径对齐；源码指纹看 release --check）`)
 }

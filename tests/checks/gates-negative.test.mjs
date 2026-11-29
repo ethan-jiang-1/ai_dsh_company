@@ -34,6 +34,7 @@ import * as devProductParity from '../../checks/gates/dev-product-parity.mjs'
 import * as packShape from '../../checks/gates/pack-shape.mjs'
 import * as presetRowDeps from '../../checks/gates/preset-row-deps.mjs'
 import * as handbookBudget from '../../checks/gates/handbook-budget.mjs'
+import * as releaseReady from '../../checks/gates/release-ready.mjs'
 import { mutateFile } from '../support/mutation.mjs'
 
 const ROOT = new URL('../../', import.meta.url).pathname
@@ -448,6 +449,42 @@ const mutateOrFail = (label, path, transform) => {
     if (!sandboxOk) failures += 1
     console.log(`${sandboxOk ? 'PASS' : 'FAIL'} run/env.sh Seatbelt 失败默认保持 fail-closed（opt-in 才切 danger-full-access）`)
   } finally { rmSync(tmpEnvDir, { recursive: true, force: true }) }
+}
+
+{
+  // 2026-11-29 M1 负例：command-refs 拦截被 pnpm 内建遮蔽的裸 `pnpm setup`；release-ready 拦截 README engines.dsh 漂移与禁用 ui-plugin-manager 后的旧 Plugins 页验装文案。
+  const root = mkdtempSync(join(tmpdir(), 'gates-m1-alignment-'))
+  try {
+    mkdirSync(join(root, 'docs/reference'), { recursive: true })
+    mkdirSync(join(root, 'packages/company-pack'), { recursive: true })
+    cpSync(join(ROOT, 'package.json'), join(root, 'package.json'))
+    cpSync(join(ROOT, 'docs/reference/commands.md'), join(root, 'docs/reference/commands.md'))
+    cpSync(join(ROOT, 'AGENTS.md'), join(root, 'AGENTS.md'))
+    cpSync(join(ROOT, 'README.md'), join(root, 'README.md'))
+    cpSync(join(ROOT, 'CHANGELOG.md'), join(root, 'CHANGELOG.md'))
+    cpSync(join(ROOT, 'packages/company-pack/package.json'), join(root, 'packages/company-pack/package.json'))
+    cpSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), join(root, 'packages/company-pack/cordis.patch.yml'))
+    cpSync(join(ROOT, 'packages/company-pack/README.shipped.md'), join(root, 'packages/company-pack/README.shipped.md'))
+    cpSync(join(ROOT, 'packages/company-pack/README.md'), join(root, 'packages/company-pack/README.md'))
+
+    const agentsPath = join(root, 'AGENTS.md')
+    const origAgents = readFileSync(agentsPath, 'utf8')
+    writeFileSync(agentsPath, `${origAgents}\n\`pnpm setup\`\n`)
+    report('command-refs：裸 pnpm setup 被内建遮蔽 → 红', run(commandRefs, root), '被 pnpm 内建命令遮蔽')
+    writeFileSync(agentsPath, origAgents)
+
+    const readmePath = join(root, 'README.md')
+    const origReadme = readFileSync(readmePath, 'utf8')
+    writeFileSync(readmePath, origReadme.replace('>=0.2.1-rc.2 <0.2.2', '>=0.2.1-rc.2 <0.3.0'))
+    report('release-ready：README engines.dsh 窗口漂移 → 红', run(releaseReady, root), '偏离 package.json engines.dsh')
+    writeFileSync(readmePath, origReadme)
+
+    const shippedReadmePath = join(root, 'packages/company-pack/README.shipped.md')
+    const origShipped = readFileSync(shippedReadmePath, 'utf8')
+    writeFileSync(shippedReadmePath, `${origShipped}\n- The Plugins page shows the bundle and all eleven preset rows without a broken marker.\n`)
+    report('release-ready：ui-plugin-manager 禁用态下旧 Plugins 页验装文案 → 红', run(releaseReady, root), '已禁用 ui-plugin-manager')
+    writeFileSync(shippedReadmePath, origShipped)
+  } finally { rmSync(root, { recursive: true, force: true }) }
 }
 
 console.log(failures === 0 ? 'gates-negative-smoke: ALL PASS' : `gates-negative-smoke: ${failures} FAILURE(S)`)

@@ -15,8 +15,8 @@
 - **任务源**：用户点名或已批 RFC（`notes/proposed/` 带「批准：」）；`待落地` 卡不是任务源；唯一例外 = 缺陷卡 `修复就绪` 自授权（边界唯一家 = [policy §P1-B](docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）。
 - **“落地”与“修复”同一判据**：系统里出现可验证的变更（代码/文档/门禁/模板/技能）+ 实跑红→绿证据 + 可对账提交；只写 RFC、翻状态、`git mv` 不算落地或修复（机械门 = `fix-evidence`；细则 = [_backlog 章程](_backlog/README.md)）。
 - **按需扩展**：[架构与运行态](docs/architecture.md) · [开发环 §1](docs/guides/dev-loop.md#1-任务入口与交接)/[§2](docs/guides/dev-loop.md#2-执行链从授权到有证据交接) · [环境与排障](docs/guides/run-ops.md) · [policy（含维护面）](docs/policy.md) · [测试宪法](docs/testing.md) · [脚本索引](checks/README.md) · [orient 七问](docs/guides/orient.md)。
-- **五条高频命令**：`pnpm setup`（[setup.mjs](tools/dev/setup.mjs)）、`source run/env.sh && pnpm company --no-open`（dev-only，`--link` 快速通道；产品入口 = `dsh --profile company`）、`pnpm verify`、`pnpm test`、`pnpm typecheck`。
-- **首跑与验收**：fresh clone 首跑顺序唯一家 = [bootstrap](docs/guides/bootstrap.md)，新 Agent 首跑验收 = [tests/README.md](tests/README.md)。
+- **五条高频命令**：`pnpm run setup`（[setup.mjs](tools/dev/setup.mjs)；须带 `run` 避 pnpm 内建 `setup` 遮蔽）、`source run/env.sh && pnpm company --no-open`（dev-only，`--link` 快速通道；产品入口 = `dsh --profile company`）、`pnpm verify`、`pnpm test`、`pnpm typecheck`。
+- **首跑与验收**：fresh clone 首跑顺序唯一家 = [bootstrap](docs/guides/bootstrap.md)（全量构建当前仅认证 macOS；不构建仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`），新 Agent 首跑验收 = [tests/README.md](tests/README.md)。
 
 ## 布局
 
@@ -49,7 +49,7 @@ git submodule update --init            # 拉下 vendor/dsh（已钉 tag）
 corepack enable pnpm && pnpm install   # workspace 解析；全配方（含 vendor 构建）见 docs/guides/bootstrap.md
 source run/env.sh                      # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线（⚠ 见 docs/guides/run-ops.md）
 pnpm bundle:init                       # fresh clone：建 dev 的 .dsh-company/ 状态（不复制插件内容；已有盘不动）
-pnpm setup                             # 全量构建：vendor host/client/native/web + company-pack（自动扩容堆防 OOM）
+pnpm run setup                         # 全量构建：vendor host/client/native/web + company-pack（自动扩容堆防 OOM；须带 run，避 pnpm 内建 setup）
 source run/env.sh && pnpm company --no-open  # repo dev-only：pack + plugin add file: + exec dsh --profile company（--link 快速通道）
 pnpm verify                            # 结构门禁（清单唯一源 = checks/gates/ 目录）
 pnpm test                              # keyless 回归（真模型/浏览器不进；layering 守卫）

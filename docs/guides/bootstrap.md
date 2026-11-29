@@ -26,10 +26,12 @@ git submodule update --init             # 拉下钉住 tag 的 vendor/dsh
 corepack enable pnpm                    # 一次性：启用根 packageManager 声明的 pnpm
 pnpm install                            # 安装根 workspace 并经 prepare 接好 .githooks/pre-push
 pnpm bundle:init                        # 建 dev 的 company-workspace/.dsh-company/（gitignored，已有盘不动）
-pnpm setup                              # 全量构建：vendor host/client/native/web + company-pack
+pnpm run setup                          # 全量构建：vendor host/client/native/web + company-pack（须带 run，避免 pnpm 内建 setup 遮蔽）
 node tools/dev/setup.mjs --check        # 核对全部构建产物在场
 pnpm verify && pnpm test && pnpm typecheck
 ```
+
+> **前置边界**：仅跑 `pnpm verify`（跳过全量构建）时需先执行 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`（门禁经 vendor 锚解析 `js-yaml`/`mdast`）；全量构建当前仅认证 macOS（Linux 缺口见下）。
 
 启动隔离观察窗并做最小真挂载验收：
 
@@ -43,9 +45,9 @@ node checks/lanes/client-load.entry.mjs # client 真页面加载（需先 pnpm d
 > 改 `presets/**` 后需重启 `pnpm company`（默认 tarball 安装副本）；快速迭代可用 `pnpm company --link`（显式快速通道，不验打包面）。
 > 改 `src/**` 必须重跑 `tsc -b` + `tsdown`（或重跑 `pnpm company`）并刷新浏览器（无 HMR）；仅查 `verify` 不会替你重建 `lib/`。
 
-## 二、内部步骤与单步排障（`pnpm setup` 失败时才手跑）
+## 二、内部步骤与单步排障（`pnpm run setup` 失败时才手跑）
 
-`pnpm setup` 的构建图唯一真源为 [`tools/dev/setup.mjs`](../../tools/dev/setup.mjs)（`vendorTsc` 已内置 `--max-old-space-size=6144` 防默认 2GB 堆 OOM，且 `pack` 步自动写入 `lib/.build-fingerprint`）。某一步失败时按 `--step` 单独重跑定位，不在本文档手抄易漂移的第二份构建参数：
+`pnpm run setup` 的构建图唯一真源为 [`tools/dev/setup.mjs`](../../tools/dev/setup.mjs)（`vendorTsc` 已内置 `--max-old-space-size=6144` 防默认 2GB 堆 OOM，且 `pack` 步自动写入 `lib/.build-fingerprint`）。某一步失败时按 `--step` 单独重跑定位，不在本文档手抄易漂移的第二份构建参数：
 
 ```sh
 node tools/dev/setup.mjs --step install        # 根与 vendor 双 lock 依赖收敛

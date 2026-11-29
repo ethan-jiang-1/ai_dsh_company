@@ -96,7 +96,7 @@ describe('clean-clone 首跑序列单家锚点（防 handoff/bootstrap 漂移）
   // 盲审 S4 边界登记：ordered() 取全文首现序（非 §1 块提取）。今日全部首现恰在 §1 sh 块内（有效）；
   // 前文早提同命令会致假红（保守方向，安全）；邻位窗口提及理论上可掩盖 §1 删步——现盘无此形，
   // 若将来 handoff 前文引入同命令再收窄到块提取（仿本文件「AGENTS 命令表」的块抽取）。
-  const INIT = ['git submodule update --init', 'corepack enable pnpm', 'pnpm install', 'pnpm bundle:init', 'pnpm setup']
+  const INIT = ['git submodule update --init', 'corepack enable pnpm', 'pnpm install', 'pnpm bundle:init', 'pnpm run setup']
   const ACCEPTANCE = ['node tools/dev/setup.mjs --check', 'pnpm verify', 'pnpm test', 'pnpm typecheck']
   const ordered = (text: string, cmds: string[]) => {
     let last = -1

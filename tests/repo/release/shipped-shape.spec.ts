@@ -743,6 +743,28 @@ describe('sanitizer 与字节工具', () => {
     expect(releasePipelineFiles(ROOT)).not.toContain('tools/lib/core/repository-layout.mjs')
   })
 
+  it('package/README.shipped.md 泄漏进发布包时 checker 红，sanitizePackage 会删除它', () => {
+    const base = fixture()
+    const leaked = {
+      ...base,
+      entries: [...base.entries, 'package/README.shipped.md'],
+      read: (entry: string) => entry === 'package/README.shipped.md' ? README : base.read(entry),
+    }
+    expect(checkShippedPackage(leaked).some(problem => problem.includes('README.shipped.md'))).toBe(true)
+
+    const dir = mkdtempSync(join(tmpdir(), 'shipped-sanitize-readme-'))
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'dsh-company-pack', version: '0.11.11' }))
+      writeFileSync(join(dir, 'README.md'), '# dev readme\n')
+      writeFileSync(join(dir, 'README.shipped.md'), '# shipped readme\n')
+      sanitizePackage({ dir, shippedReadme: join(dir, 'README.shipped.md') })
+      expect(readFileSync(join(dir, 'README.md'), 'utf8')).toBe('# shipped readme\n')
+      expect(existsSync(join(dir, 'README.shipped.md'))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('packageRootOf 取 package 名', () => {
     expect(packageRootOf('react/jsx-runtime')).toBe('react')
     expect(packageRootOf('@scope/name/sub')).toBe('@scope/name')

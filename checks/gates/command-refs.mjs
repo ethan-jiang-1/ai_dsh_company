@@ -26,6 +26,8 @@ import { splitGfmTableCells } from '../../tools/lib/core/repo-markdown.mjs'
 //   两例还原即绿；把 package.json 的 orient 改名后本门在「pnpm orient」处红（同轮已验）。
 // 负例留证 2026-11-27：在 `docs/reference/commands.md` 删掉 `pnpm gen:catalog` 行 →
 //   `FAIL command-refs: package.json 脚本未登记在 docs/reference/commands.md：gen:catalog`；还原即绿。
+// 负例留证 2026-11-29：活跃文档写入裸 `pnpm setup`（与 pnpm v11 内建命令同名而被遮蔽，不执行 scripts.setup）→
+//   `FAIL command-refs: ... → pnpm setup 被 pnpm 内建命令遮蔽，必须写 pnpm run setup`；改回 `pnpm run setup` → 绿。
 const PNPM_BUILTIN = new Set(['install', 'i', 'add', 'remove', 'rm', 'uninstall', 'update', 'up', 'upgrade', 'link',
   'unlink', 'import', 'rebuild', 'prune', 'exec', 'dlx', 'create', 'init', 'publish', 'pack', 'deploy', 'list', 'ls',
   'll', 'la', 'outdated', 'why', 'licenses', 'audit', 'bin', 'root', 'store', 'config', 'setup', 'help', 'env', 'node',
@@ -86,6 +88,12 @@ export function run({ root, ok, fail }) {
           continue
         }
         if (rel === 'docs/reference/commands.md') commandsDocScripts.add(token)
+        // 2026-11-29：脚本名与 pnpm 内建命令撞名（如 setup）时，裸写 `pnpm <name>` 会执行 pnpm 内建命令而非
+        // package.json scripts（pnpm@11.28.5 实测 `pnpm setup` 写 PNPM_HOME），活跃文档必须显式写 `pnpm run <name>`。
+        if (scripts.has(token) && PNPM_BUILTIN.has(token)) {
+          problems.push(`${rel}:${String(span.line)} → pnpm ${token} 被 pnpm 内建命令遮蔽（不执行 scripts.${token}），必须写 pnpm run ${token}`)
+          continue
+        }
         if (PNPM_BUILTIN.has(token) || scripts.has(token) || UPSTREAM_SCRIPTS.has(token)) continue
         problems.push(`${rel}:${String(span.line)} → pnpm ${token} 不是本仓脚本（改脚本名/删除命令，或加到 package.json scripts）`)
       }

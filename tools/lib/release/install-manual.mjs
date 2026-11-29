@@ -78,8 +78,8 @@ export function renderInstallManual(input) {
 
 **装好的三个可见标志（都在界面上，不用命令）**：
 
-- Plugins 页的 **Installed plugins** 里出现「Dream Team Company Pack」（包名 ${q('dsh-company-pack')}），
-  状态为已安装/已启用；
+- 装完当下（重启前）Plugins 页的 **Installed plugins** 里出现「Dream Team Company Pack」（包名 ${q('dsh-company-pack')}），
+  状态为已安装；**重启后**本包默认精简左侧栏并隐藏 Plugins 页（${q('ui-plugin-manager: disabled')}），后续以以下三项界面标志为准：
 - 侧栏品牌变成「DSH 梦之队」；
 - 新建会话的默认角色是「CEO」，右栏菜单里出现公司页签（任务板 / 在场 / 成品等，清单以界面为准）。
 
@@ -138,11 +138,12 @@ ${q('kb/deliverables-index.json')} 是生成索引（首启 / 交付后生成，
 ## 六、升级
 
 - **外部插件没有 Update 按钮**：升级 = 安装新版本覆盖（tarball / registry 皆可），然后重启 profile、
-  浏览器硬刷新；必要时才 Remove 再装。GUI 用 Plugins 页的 Remove / Add plugin；CLI（仅 web 自动化）用
-  ${q('dsh plugin --profile company remove dsh-company-pack')} → ${q('dsh plugin --profile company add <新版本 tarball 路径>')}（或 ${q('dsh-company-pack@' + input.version)}）。
+  浏览器硬刷新；必要时才 Remove 再装。由于重启后左侧栏默认隐藏 Plugins 页（${q('ui-plugin-manager: disabled')}），
+  CLI（仅 web 自动化）直接用 ${q('dsh plugin --profile company remove dsh-company-pack')} → ${q('dsh plugin --profile company add <新版本 tarball 路径>')}（或 ${q('dsh-company-pack@' + input.version)}）；
+  Desktop 如需在界面操作 Plugins 页，可先在 profile patch 临时启用 ${q('ui-plugin-manager')} 后重启。
 - 包内容随包版本只读；${q('.dsh-company/')} 状态只补缺，不覆盖你改过的文件。
 - ${q('.dsh-company/bundle.json')} 的 ${q('pack')} 字段记录**创建这个公司状态的包版本**，不是当前
-  安装版本；排障时以 Plugins 页/依赖里的版本为准。
+  安装版本；排障时以 profile ${q('package.json')} 依赖或 ${q('dsh plugin list')} 版本为准。
 - **降级/回退**：先备份 → 装回旧包 → 重启；更高 schema 的 ${q('bundle.json')}/账本/记录不会被旧版静默改写。
   DSH 没有命令级回滚；回退就是装回旧版本。
 
@@ -166,8 +167,8 @@ ${b}${b}${b}
 
 ## 八、卸载
 
-在 DSH 应用内 Plugin Manager 移除 ${q('dsh-company-pack')}（CLI 自动化才用
-${q('dsh plugin --profile company remove dsh-company-pack')}）。只卸插件与 profile 层；数据默认留下：
+在 CLI web profile 执行 ${q('dsh plugin --profile company remove dsh-company-pack')}（因本包默认隐藏左侧栏
+Plugins 页，Desktop 如需在界面 Plugin Manager 移除，先在 profile patch 临时启用 ${q('ui-plugin-manager')}）。只卸插件与 profile 层；数据默认留下：
 
 | 留下什么 | 位置 |
 |---|---|
@@ -218,7 +219,7 @@ ${b}${b}${b}
 1. 先按 9.1 对照；机器核对见附录 B。
 2. 仍不行：公开问题去 [仓库 issue](https://github.com/ethan-jiang-1/ai_dsh_company/issues)；
    未发布期拿到的是 tarball，也可以直接找给你安装包的发布方。
-3. 提问时带上四样，能省一轮来回：${q('dsh --version')} 输出、包版本（Plugins 页）、
+3. 提问时带上四样，能省一轮来回：${q('dsh --version')} 输出、包版本（profile ${q('package.json')} 或安装前 Plugins 页）、
    现象截图/原文报错、启动 stderr（有 ${q('did not activate')} 时贴整行）。
 4. **回退**：备份整个 home + workspace；用同一个安装入口装回上一个版本；旧版不会静默改写更高 schema 的状态文件。
 
@@ -262,7 +263,7 @@ ${q('browser-use-def ... never started')}。
 
 ${b}${b}${b}sh
 dsh --version                    # 在 engines.dsh 窗口内
-# GUI：Plugins 页显示 Dream Team Company Pack（包名 dsh-company-pack）已安装/启用
+# 界面：重启后左侧栏品牌为「DSH 梦之队」、默认角色为 CEO、右栏出现公司页签（Plugins 页已默认精简隐藏）
 # CLI 自动化：
 dsh --profile company --dump-config | grep -c company-pack   # 期望 ≥1
 ${b}${b}${b}
