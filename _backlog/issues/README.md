@@ -4,6 +4,13 @@
 
 ## 活跃清单
 
+| 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Wave 1 → 4） |
+|---|---|---|---|
+| [测试资产整备 Wave 1 — 僵尸探针瘦身、pnpm test 提速与车道活 Bug 修复](./2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) | `待落地` | `做` | 退役 40+ 支历史真模型僵尸探针（63 → ≤12）、剔除与 `lint` 重复的 13.6s 全仓扫描、修复 `revoke-recovery` v2 活 Bug 与 `channel-matrix` 错标 |
+| [测试资产整备 Wave 2 — tests/client/ 全面迁移 SlotTestRuntime、清零类名断言与补齐 HMR 守卫](./2026-11-29-test-assets-wave2-client-slot-runtime.md) | `待落地` | `做` | 消灭 25 支手写假 Cordis 服务与 6 支 `i18n/` 影子文件、补齐 5 处缺失的 HMR `dispose()` 与 `register-s2-ux` 直测、清零 107 处 `.wk-*` 类名断言 |
+| [测试资产整备 Wave 3 — Host 接入 DSH 原生 Testkit 与重车道瘦身合并](./2026-11-29-test-assets-wave3-host-testkit-and-lanes.md) | `待落地` | `做` | 接入 `dsh-agent-loop-testkit`/`loader-smoke`/`llm-mock-server` 消灭 33 支假 `ctx` 与 `session-evidence` 影子契约，4 条 `ciSafe:false` 重车道下沉为秒级 CI 必跑，车道 30 → ≤21 |
+| [测试资产整备 Wave 4 — 基于 DSH session-snapshot / llm-replay 彻底关闭失败类 #5](./2026-11-29-test-assets-wave4-dsh-replay-snapshot.md) | `待落地` | `做` | 拆除 `.v3.jsonl` 装 `v4` 暗雷、瘦身 794 行 `replay.e2e.mjs`、建成 4 类角色原型 + 工具调用 keyless 组装回放矩阵，关闭 `failure-classes.md` #5 缺口 |
+
 （2026-11-28 运行态原生可观测与多角色诊断卡「运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)。）
 
 （2026-11-28 旗舰 UX/UI 原型差距收口精修卡「梦之队旗舰 UX/UI 原型差距收口精修（P1–P2）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-ux-prototype-gap-closure.md)。）
