@@ -1,9 +1,13 @@
 /** 角色标记（角色身份 UX · B 段，keyless：纯读函数 + 静态渲染形状 + 座位标记形状）。 */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ROLE_MARK, ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from '../../../packages/company-pack/src/client/ui/RoleBadge.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+
+const ROOT = resolve('.')
 
 const SID = 'session-1111-2222' as Parameters<typeof readPresetOf>[1]
 const t = ((key: keyof typeof zh) => zh[key]) as CompanyT
@@ -60,10 +64,9 @@ describe('ROLE_MARK（座位标记字母；16px 格里放得下）', () => {
   })
 })
 
-describe('RoleBadge（静态渲染形状）', () => {
-  it('有角色 ⇒ 标记：类名 + data-wk-role + 座位字母 + 全称缩写 title', () => {
+describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
+  it('有角色 ⇒ 标记：data-wk-role + 座位字母 + 全称缩写 title', () => {
     const html = renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: sourceOf({ agentPreset: 'cfo' }), t }))
-    expect(html).toContain('wk-role-badge')
     expect(html).toContain('data-wk-role="cfo"')
     expect(html).toContain('title="CFO · 首席财务官"')
     expect(html).toContain('>F</span>')
@@ -76,5 +79,21 @@ describe('RoleBadge（静态渲染形状）', () => {
     const html = renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: sourceOf({ agentPreset: 'cfo' }), t: tEn }))
     expect(html).toContain('title="CFO"')
     expect(html).not.toContain('首席财务官')
+  })
+  it('六角色各渲染一个 12px 座位标记，并可按 SIDEBAR_ROLE_MARK_EMIT 发射对照夹具', () => {
+    const roles = ['ceo', 'cfo', 'coo', 'vp-eng', 'vp-sales', 'cmo'] as const
+    const rendered = roles.map(role => renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: sourceOf({ agentPreset: role }), t })))
+    for (const [idx, role] of roles.entries()) {
+      expect(rendered[idx], `${role} 的标记没渲出来`).toContain(`data-wk-role="${role}"`)
+      expect(rendered[idx]).toContain(`>${ROLE_MARK[role]}</span>`)
+    }
+    const stylesSrc = readFileSync(join(ROOT, 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+    const start = stylesSrc.indexOf('const CSS = `') + 'const CSS = `'.length
+    const css = stylesSrc.slice(start, stylesSrc.indexOf('`', start))
+    expect(css).toContain('width: 12px')
+    const emit = (process.env as Record<string, string | undefined>).SIDEBAR_ROLE_MARK_EMIT
+    if (emit !== undefined && emit !== '') {
+      writeFileSync(emit, JSON.stringify({ css, html: rendered.join('\n'), roles }, null, 2), 'utf8')
+    }
   })
 })

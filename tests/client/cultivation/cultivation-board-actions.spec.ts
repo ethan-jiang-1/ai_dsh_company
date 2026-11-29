@@ -334,16 +334,17 @@ describe('创作面：不看说明也能提交一条（S5，判据 ①/G1；2026
       records: [record({ id: 'r-history', status: 'adopted', methodSlug: 'method-r-history', verification: 'pass', verificationHistory: history })],
       actions,
     })
-    expect(container.querySelectorAll('.wk-cultivation-observation')).toHaveLength(3)
+    const countObs = (): number => container.querySelectorAll(`[aria-label="${CULTIVATION_COPY.adoptedHistoryAria}"] [title]`).length
+    expect(countObs()).toBe(3)
     expect(container.textContent).toContain('后续相似工作观察：4 条')
     expect(container.textContent).toContain('观察证据 4')
     expect(container.textContent, '原始 ISO 不该出现在可见文本').not.toContain(history[0]!.at)
     expect(container.querySelector(`[title="${history[3]!.at}"]`), '原始时间保留在 title 供核对').not.toBeNull()
 
     await click(button(container, '查看全部 4 条观察')!)
-    expect(container.querySelectorAll('.wk-cultivation-observation')).toHaveLength(4)
+    expect(countObs()).toBe(4)
     await click(button(container, '只看最近 3 条')!)
-    expect(container.querySelectorAll('.wk-cultivation-observation')).toHaveLength(3)
+    expect(countObs()).toBe(3)
   })
 })
 
@@ -398,7 +399,8 @@ describe('走查抓到的四处 UX 缺陷（2026-10-18，图为证）', () => {
     const { actions } = stubActions()
     const { container } = mount({ records: [record({ id: 'r-9', status: 'adopted', methodSlug: 'method-r-9' })], actions })
     await click(button(container, CULTIVATION_COPY.revoke)!)
-    const warning = document.body.querySelector('.wk-cultivation-consequence')
+    const modal = document.body.querySelector('[role="dialog"]')
+    const warning = modal === null ? null : [...modal.querySelectorAll('p, div')].find(el => el.children.length === 0 && (el.textContent ?? '').includes('不能再被采纳')) ?? null
     const confirm = button(document.body, CULTIVATION_COPY.revokeConfirm)
     expect(warning, '后果说明要在场').not.toBeNull()
     expect(confirm).not.toBeNull()
@@ -484,7 +486,7 @@ describe('大规模折叠（2026-10-19：300 条一屏滚 = 能用但不好用�
     const { container } = mount({ records: many(10) })
     expect(rowsIn(container)).toBe(10)
     // 断言要**限定在待办块**：我提交的另有一套 5 条上限（BUG-306），10 条记录在那里本来就有控件。
-    const inboxBlock = container.querySelector('[aria-label="待我处理的培养记录"]')?.closest('.wk-activity-block')
+    const inboxBlock = container.querySelector('[aria-label="待我处理的培养记录"]')?.parentElement
     expect(inboxBlock?.textContent ?? '').not.toContain('显示全部')
   })
 })
@@ -662,10 +664,10 @@ describe('渲染入口自检', () => {
     })
     const verifyTrigger = [...actionBox.querySelectorAll('button')].find(b => b.textContent?.trim() === CULTIVATION_COPY.verifyPass)!
     await click(verifyTrigger)
-    expect(actionBox.querySelector('.wk-cultivation-verification-form')).not.toBeNull()
+    expect(actionBox.querySelector(`textarea[placeholder="${CULTIVATION_COPY.verificationEvidencePlaceholder}"]`)).not.toBeNull()
 
     await click(button(actionBox, CULTIVATION_COPY.revoke)!)
-    expect(actionBox.querySelector('.wk-cultivation-verification-form')).toBeNull()
+    expect(actionBox.querySelector(`textarea[placeholder="${CULTIVATION_COPY.verificationEvidencePlaceholder}"]`)).toBeNull()
     const modal = document.body.querySelector('[role="dialog"]') as HTMLElement | null
     expect(modal).not.toBeNull()
     expect(modal!.classList.contains('wk-cultivation-confirm')).toBe(false)

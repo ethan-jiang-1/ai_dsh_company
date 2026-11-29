@@ -77,7 +77,7 @@ describe('CompanyCommandView · /req /prd /delivery 结构化卡片', () => {
     const buttons = [...container.querySelectorAll('button')]
     const toggleBtn = buttons.find(b => b.textContent === zh['cmdCard.toggleRaw'])!
     act(() => { toggleBtn.click() })
-    expect(container.querySelector('.wk-cmd-card-raw')?.textContent).toContain('PRD 校验失败（demo）：')
+    expect(container.querySelector('pre')?.textContent ?? container.textContent).toContain('PRD 校验失败（demo）：')
 
     const delivBtn = [...container.querySelectorAll('button')].find(b => b.textContent === zh['cmdCard.openDeliverables'])!
     act(() => { delivBtn.click() })

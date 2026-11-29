@@ -30,7 +30,7 @@ opened: 2026-11-28
 ## 复现
 
 ```sh
-pnpm test tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/signoff-card.spec.ts
+pnpm test tests/client/startup/strategy-panel.spec.ts tests/client/ux/signoff-card.spec.ts
 ```
 
 ## 根因与证据
@@ -51,7 +51,7 @@ pnpm test tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/sign
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/client/locales.ts` · `packages/company-pack/src/client/ui/styles.ts` · `packages/company-pack/src/client/startup/StrategyPanel.tsx` · `packages/company-pack/src/client/ux/signoff-card.tsx` · `tests/client/ui/client-css.spec.ts` · `tests/client/startup/strategy-panel-input.spec.ts` · `tests/client/ux/signoff-card.spec.ts`
-- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/signoff-card.spec.ts` 失败（3 failed：缺 `.wk-strategy-meta-row`/`.wk-strategy-input:has(input:disabled)`/`.wk-signoff-composer:focus-visible`、`StrategyPanel` 缺 `label htmlFor`/IME/避让/中断与热切语、`SignoffComposerCard` 缺 `key` 隔离/自动聚焦与只读文案）。
-- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/startup/strategy-panel-input.spec.ts tests/client/ux/signoff-card.spec.ts` 全数通过（48/48 含 `strategy-panel.spec.ts`），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 改动面：`packages/company-pack/src/client/locales.ts` · `packages/company-pack/src/client/ui/styles.ts` · `packages/company-pack/src/client/startup/StrategyPanel.tsx` · `packages/company-pack/src/client/ux/signoff-card.tsx` · `tests/client/ui/client-css.spec.ts` · `tests/client/startup/strategy-panel.spec.ts` · `tests/client/ux/signoff-card.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/startup/strategy-panel.spec.ts tests/client/ux/signoff-card.spec.ts` 失败（3 failed：缺 `.wk-strategy-meta-row`/`.wk-strategy-input:has(input:disabled)`/`.wk-signoff-composer:focus-visible`、`StrategyPanel` 缺 `label htmlFor`/IME/避让/中断与热切语、`SignoffComposerCard` 缺 `key` 隔离/自动聚焦与只读文案）。
+- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/startup/strategy-panel.spec.ts tests/client/ux/signoff-card.spec.ts` 全数通过（48/48 含 `strategy-panel.spec.ts`），`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
 - 提交：commit 14a34e75

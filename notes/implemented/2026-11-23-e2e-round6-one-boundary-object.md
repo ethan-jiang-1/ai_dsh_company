@@ -53,7 +53,7 @@
 - **325/331/332**：`vitest run tests/client/wiring/attention.spec.ts tests/client/wiring/attention-observers.spec.ts tests/client/presence/attention-history.spec.ts` —— 47/47 + 12/12 + 17/17。
   红证：去掉跨源去重 → 同一条问询两行；只读 `questions[0]` → 缺「共 N 个问题」；窗口改回 `>= limit` → 恰好一页误报。
 - **326**：`vitest run tests/host/cultivation/cultivation-command.spec.ts tests/host/commands/blocked-text.spec.ts` —— 24/24 + 3/3（en 下 description/hint 无 CJK；两类错误 `messageEn` 无 CJK 且保留原文片段；停写回执 en 出 `writes are paused`）。
-- **329**：`vitest run tests/client/ui/list-separator.spec.ts tests/client/ui/team-tool-card.spec.ts` —— 3/3 + 12/12。
+- **329**：`vitest run tests/client/ui/team-tool-card.spec.ts` —— 15/15（含 `list-separator` 合并守卫）。
 - 收尾：`test` 2604、`verify` ALL PASS、`typecheck` 0、`lint` 0、`dup` 0、`coverage-ratchet` PASS（211 文件）。
 
 ## 未覆盖轴

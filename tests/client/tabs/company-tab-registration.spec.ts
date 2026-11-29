@@ -13,9 +13,11 @@ import {
   ArchiveTabTitle, OpsTabTitle,
   ArchiveGuideEntry, OpsGuideEntry,
   ArchiveGuideIcon, OpsGuideIcon,
+  TAB_IDENTITY,
 } from '../../../packages/company-pack/src/client/ui/tab-icons.tsx'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerCompanyTabs } from '../../../packages/company-pack/src/client/tabs/company-tab-registration.ts'
+import { TAB_COPY_KEYS, tabCopyFor, type FaceKey } from '../../../packages/company-pack/src/client/tabs/tab-copy.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 
 const EXPECTED_TYPES = [
@@ -187,8 +189,8 @@ describe('company tab registration', () => {
 
     // Render GuideIcon / GuideEntry / TabTitle variations (with/without className & empty description)
     expect(renderToStaticMarkup(createElement(OpsGuideIcon, { size: 18, className: 'extra' }))).toContain('extra')
-    expect(renderToStaticMarkup(createElement(ArchiveGuideIcon, {}))).toContain('wk-tab-title')
-    expect(renderToStaticMarkup(createElement(OpsGuideEntry, { kind: 'company-ops', description: '', openTab: vi.fn(), t: harness.data.t }))).toContain('wk-guide-entry')
+    expect(renderToStaticMarkup(createElement(ArchiveGuideIcon, {}))).toContain('<svg')
+    expect(renderToStaticMarkup(createElement(OpsGuideEntry, { kind: 'company-ops', description: '', openTab: vi.fn(), t: harness.data.t }))).toContain(zh['tabs.ops.label'])
     expect(renderToStaticMarkup(createElement(OpsTabTitle, { t: harness.data.t }))).toContain(zh['tabs.ops.label'])
 
     const titleFiber = await declareSlot(harness, TITLE_OWNER, TITLE_SLOT)
@@ -273,5 +275,36 @@ describe('company tab registration', () => {
     await bodyFiber.dispose()
     await titleFiber.dispose()
     await guideFiber.dispose()
+  })
+
+  it('全部 13 项页签/分段壳的 zh/en copy 与 Title/GuideEntry 组件均无中文泄漏且映射正确（真 LocaleRuntime）', async () => {
+    const { translateWithLocaleRuntime } = await import('../../support/company-slot-runtime.ts')
+    const CJK = /[\u3400-\u9fff]/u
+    const zhT = translateWithLocaleRuntime(zh)
+    const enT = translateWithLocaleRuntime(en)
+    const faces = Object.keys(TAB_COPY_KEYS) as FaceKey[]
+    expect(faces).toHaveLength(13)
+    for (const face of faces) {
+      const zhCopy = tabCopyFor(face, zhT)
+      const enCopy = tabCopyFor(face, enT)
+      for (const field of ['label', 'tooltip', 'description'] as const) {
+        expect(zhCopy[field].trim(), `${face}.${field} zh`).not.toBe('')
+        expect(enCopy[field].trim(), `${face}.${field} en`).not.toBe('')
+        expect(enCopy[field], `${face}.${field} en 混入中文`).not.toMatch(CJK)
+        expect(enCopy[field], `${face}.${field} 两种语言相同`).not.toBe(zhCopy[field])
+      }
+      expect(renderToStaticMarkup(createElement(TAB_IDENTITY[face].Title, { t: zhT }))).toContain(zhCopy.label)
+      const enTitle = renderToStaticMarkup(createElement(TAB_IDENTITY[face].Title, { t: enT }))
+      expect(enTitle).toContain(enCopy.label)
+      expect(enTitle).not.toContain(zhCopy.label)
+      expect(renderToStaticMarkup(createElement(TAB_IDENTITY[face].Entry, { t: enT, kind: face, openTab: () => {} }))).toContain(enCopy.label)
+    }
+    expect(tabCopyFor('ops', zhT).label).toBe('作战室')
+    expect(tabCopyFor('ops', enT).label).toBe('War Room')
+    expect(tabCopyFor('archive', zhT).label).toBe('档案室')
+    expect(tabCopyFor('archive', enT).label).toBe('Archives')
+    expect(tabCopyFor('attention', enT).label).toBe('Inbox')
+    expect(tabCopyFor('catalog', enT).label).toBe('Deliverables')
+    expect(tabCopyFor('cultivation', enT).label).toBe('Cultivation')
   })
 })

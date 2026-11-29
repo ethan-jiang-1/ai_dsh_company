@@ -55,7 +55,7 @@ bash -c 'source run/env.sh && node runtime/tmp/ux-audit-r2/round2-deep-audit.mjs
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/client/data/company-identity.ts`、`packages/company-pack/src/client/index.ts`、`packages/company-pack/src/client/data/workspace-text.ts`、`packages/company-pack/src/client/startup/startup-handlers.ts`、`packages/company-pack/src/client/startup/StrategyPanel.tsx`、`tests/client/ui/brand.spec.ts`、`tests/client/data/workspace-text.spec.ts`、`tests/client/startup/startup-handlers.spec.ts`、`tests/client/startup/strategy-panel-input.spec.ts`
-- 红：`pnpm test tests/client/ui/brand.spec.ts tests/client/data/workspace-text.spec.ts tests/client/startup/startup-handlers.spec.ts tests/client/startup/strategy-panel-input.spec.ts`（修前 4 个文件新增 BUG-394 负例均红：品牌保留 `NovaCorp`、切会话仍见 `前盘 deliverables/old.md`、`optionsProblem` 被写为 `'unreadable'`、切会话仍留 `前次保存失败` 与未保存 `wiki` 草稿）
-- 绿：`pnpm test tests/client/ui/brand.spec.ts tests/client/data/workspace-text.spec.ts tests/client/startup/startup-handlers.spec.ts tests/client/startup/strategy-panel-input.spec.ts`（4 files, 19/19 passed）
+- 改动面：`packages/company-pack/src/client/data/company-identity.ts`、`packages/company-pack/src/client/index.ts`、`packages/company-pack/src/client/data/workspace-text.ts`、`packages/company-pack/src/client/startup/startup-handlers.ts`、`packages/company-pack/src/client/startup/StrategyPanel.tsx`、`tests/client/ui/brand.spec.ts`、`tests/client/data/workspace-text.spec.ts`、`tests/client/startup/startup-handlers.spec.ts`、`tests/client/startup/strategy-panel.spec.ts`
+- 红：`pnpm test tests/client/ui/brand.spec.ts tests/client/data/workspace-text.spec.ts tests/client/startup/startup-handlers.spec.ts tests/client/startup/strategy-panel.spec.ts`（修前 4 个文件新增 BUG-394 负例均红：品牌保留 `NovaCorp`、切会话仍见 `前盘 deliverables/old.md`、`optionsProblem` 被写为 `'unreadable'`、切会话仍留 `前次保存失败` 与未保存 `wiki` 草稿）
+- 绿：`pnpm test tests/client/ui/brand.spec.ts tests/client/data/workspace-text.spec.ts tests/client/startup/startup-handlers.spec.ts tests/client/startup/strategy-panel.spec.ts`（4 files, 19/19 passed）
 - 提交：commit e2337ab8

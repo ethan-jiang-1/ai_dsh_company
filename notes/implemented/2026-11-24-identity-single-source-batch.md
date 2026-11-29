@@ -65,7 +65,7 @@
 - [covered] 台账转义竖线：`tests/lib/accounting/ledger.spec.ts` 与 `tests/tools/deliverables-catalog-tools.spec.ts`（TS/JS 同方言） → 去向：[ledger.spec.ts](../../tests/lib/accounting/ledger.spec.ts)
 - [covered] presented 自定义 slug 归档延续与旧账本回退：`tests/host/ledger/catalog.spec.ts` → 去向：[catalog.spec.ts](../../tests/host/ledger/catalog.spec.ts)
 - [covered] 注意力同毫秒身份与跨源去重：`tests/client/wiring/attention.spec.ts` → 去向：[attention.spec.ts](../../tests/client/wiring/attention.spec.ts)
-- [covered] 培养数据并发：`tests/client/cultivation/cultivation-data-races.spec.ts` → 去向：[cultivation-data-races.spec.ts](../../tests/client/cultivation/cultivation-data-races.spec.ts)
+- [covered] 培养数据并发：`tests/client/cultivation/cultivation-data.spec.ts` → 去向：[cultivation-data-races.spec.ts](../../tests/client/cultivation/cultivation-data.spec.ts)
 - [covered] 诊断 v2 形状：`tests/session/session-diagnose.spec.ts` → 去向：[session-diagnose.spec.ts](../../tests/session/session-diagnose.spec.ts)
 - [policy] `journal-audit` 的归档证据只认 snapshots 场景；生产里 `.dsh-company/deliverables-archive/**/journal` 的在场判定仍靠 live journal 或快照 → 去向：[journal-audit.mjs](../../checks/audit/journal-audit.mjs)
 - [policy] `session-diagnose` 的 `user-questions/request` 分支仍按运行时 waterfall 形状读，落盘日志里通常是 `tool/call(ask_user_question)`；本批只修 `team/member` → 去向：[BUG-352](../../_backlog/_archive/fixed_bugs/BUG-352-session-diagnose-reads-flat-team-member-shape.md)

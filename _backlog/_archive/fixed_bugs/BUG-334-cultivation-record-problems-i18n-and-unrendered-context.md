@@ -23,7 +23,7 @@ opened: 2026-11-23
 ## 复现
 
 ```sh
-pnpm exec vitest run tests/client/i18n/cultivation-and-strategy.spec.ts
+pnpm exec vitest run tests/client/tabs/cultivation-tab.spec.ts
 ```
 
 （用以下最小场景可当场触发：把 `status: adopted` + `verificationHistory: %E0%A4%A` + `contexts: %ZZ` 的记录经 `parseRecord` 解析后喂给英文模式 `CultivationAdopted` / `CultivationInbox`——`CultivationAdopted` 输出 `<span class="wk-meta wk-cultivation-problem">验证历史格式损坏；当前状态与原始提案仍可查看。</span>`，命中 `CJK_IDEOGRAPH_RE`；而 `record.contextProblem` 在整个渲染 HTML 中完全不存在。）
@@ -32,7 +32,7 @@ pnpm exec vitest run tests/client/i18n/cultivation-and-strategy.spec.ts
 
 1. [`cultivation-record.ts:208`](../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts#L208) 在 `lib/` 层直接硬编码中文 `const verificationHistoryProblem = verificationHistory === null ? '验证历史格式损坏；当前状态与原始提案仍可查看。' : null`，而 [`CultivationBoardSections.tsx:166`](../../../packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx#L166) 直接渲染 `{record.verificationHistoryProblem}`（同文件第 167 行另一条 `adoptedHistoryNotRecorded` 却走了 `CULTIVATION_COPY`）。
 2. [`cultivation-context.ts:291-307`](../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts#L291-L307) 同样在 `lib/` 层返回硬编码中文 `problem: '背景格式坏：…'`，而 `CultivationInbox.tsx` / `CultivationMine` / `CultivationAdopted` 均未读取 `record.contextProblem`。
-3. 静态审计 R2 给 `cultivation-record.ts`（棘轮 `6`）与 `cultivation-context.ts`（棘轮 `62`）留了字面量配额，掩盖了这两条会流向用户 UI 的中文字符串；[`cultivation-and-strategy.spec.ts`](../../../tests/client/i18n/cultivation-and-strategy.spec.ts#L68-L115) 仅测了 `status: open` 正常记录，未覆盖损坏 `verificationHistory` 与损坏 `contexts`。
+3. 静态审计 R2 给 `cultivation-record.ts`（棘轮 `6`）与 `cultivation-context.ts`（棘轮 `62`）留了字面量配额，掩盖了这两条会流向用户 UI 的中文字符串；[`cultivation-and-strategy.spec.ts`](../../../tests/client/tabs/cultivation-tab.spec.ts) 仅测了 `status: open` 正常记录，未覆盖损坏 `verificationHistory` 与损坏 `contexts`。
 
 ## 失败类与同类排查
 
@@ -48,11 +48,11 @@ pnpm exec vitest run tests/client/i18n/cultivation-and-strategy.spec.ts
 
 - `verificationHistory` 损坏的 `adopted` 记录在 `en` 渲染零中文，显示对应英文诊断；
 - `contexts` 损坏的记录在 UI 中显式提示背景损坏（`zh`/`en` 各自干净），不再静默消失；
-- `tests/client/i18n/cultivation-and-strategy.spec.ts` 补入损坏 `verificationHistory` + `contexts` 场景并通过 `assertEnglishUiClean`。
+- `tests/client/tabs/cultivation-tab.spec.ts` 补入损坏 `verificationHistory` + `contexts` 场景并通过 `assertEnglishUiClean`。
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/lib/cultivation/cultivation-record.ts`、`packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx`、`packages/company-pack/src/client/cultivation/CultivationInbox.tsx`、`packages/company-pack/src/client/cultivation/cultivation-actions.ts`、`tests/client/i18n/cultivation-and-strategy.spec.ts`
-- 红：`pnpm test tests/client/i18n/cultivation-and-strategy.spec.ts` —— 还原前 1 failed（en 漏出「验证历史格式损坏」，背景告警完全不渲染）
-- 绿：`pnpm test tests/client/i18n/cultivation-and-strategy.spec.ts` —— 3/3 passed（两条英文告警 + `assertEnglishUiClean` 零中文）
+- 改动面：`packages/company-pack/src/lib/cultivation/cultivation-record.ts`、`packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx`、`packages/company-pack/src/client/cultivation/CultivationInbox.tsx`、`packages/company-pack/src/client/cultivation/cultivation-actions.ts`、`tests/client/tabs/cultivation-tab.spec.ts`
+- 红：`pnpm test tests/client/tabs/cultivation-tab.spec.ts` —— 还原前 1 failed（en 漏出「验证历史格式损坏」，背景告警完全不渲染）
+- 绿：`pnpm test tests/client/tabs/cultivation-tab.spec.ts` —— 3/3 passed（两条英文告警 + `assertEnglishUiClean` 零中文）
 - 提交：commit dd019422

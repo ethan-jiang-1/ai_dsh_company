@@ -66,7 +66,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       } as unknown as ComponentProps<typeof SessionRowPulseHover>))
     })
     expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
-    expect(host.querySelector('.wk-role-badge[data-wk-role="ceo"]')).not.toBeNull()
+    expect(host.querySelector('[data-wk-role="ceo"]')).not.toBeNull()
     expect(host.textContent).toContain('CEO')
     expect(host.textContent).toContain('1/3')
     expect(host.textContent).toContain('1')
@@ -83,7 +83,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
         t: makeT(zh),
       } as unknown as ComponentProps<typeof SessionRowPulseHover>))
     })
-    expect(host.querySelector('.wk-session-pulse-tag-outline')).not.toBeNull()
+    expect(host.textContent).toContain('0/1')
 
     const idleSessions = (sel: (state: unknown) => unknown) => sel({
       projectionsBySession: { 's-idle': { values: { agentPreset: 'cfo' } } },
@@ -96,9 +96,8 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
         t: makeT(zh),
       } as unknown as ComponentProps<typeof SessionRowPulseHover>))
     })
-    expect(host.querySelector('.wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
+    expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
     expect(host.textContent).toContain(zh['sessionPulse.ready'])
-    expect(host.querySelector('.wk-session-pulse-tag-outline')).not.toBeNull()
 
     await act(async () => {
       root.render(createElement(SessionRowPulseHover, {

@@ -1,8 +1,11 @@
 // 负例留证 2026-11-27：去掉 loadStartup 的 signal.aborted 守卫 ⇒ 会话切换取消读取时直接覆写 startupStore 为 optionsProblem: unreadable（BUG-394）；还原后绿。BUG-394
 /** 启动策略 client 读写动作闭包包 (`createStartupHandlers`) 单测。 */
 import { describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { createStartupHandlers } from '../../../packages/company-pack/src/client/startup/startup-handlers.ts'
+import { startupFaceFrom, startupFaceFromReads } from '../../../packages/company-pack/src/client/startup/startup-load.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
 import { makeWorkspaceTextReader } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
 import {
@@ -79,13 +82,12 @@ describe('createStartupHandlers', () => {
   it('缺失文件时走 workspaceFiles.list 探测存在性，commands.execute 抛错时安全折为 SaveResult 失败', async () => {
     const store = createStartupStore()
     const list = vi.fn(async () => ({ ok: true as const, value: { entries: [] } }))
-    const execute = vi.fn(async () => { throw new Error('ipc disconnected') })
+    const execute = vi.fn(async () => { throw new RemoteError('gateway/internal', 'ipc disconnected', {}) })
     const readWorkspaceText = vi.fn(() => async () => ({ ok: false as const, reason: 'ENOENT' }))
+    const remoteCtx = new Context()
+    const testRemote = new TestRemote(remoteCtx, { commands: { execute }, workspaceFiles: { list } })
     const handlers = createStartupHandlers({
-      remote: {
-        commands: { execute },
-        workspaceFiles: { list },
-      } as never,
+      remote: testRemote as unknown as Parameters<typeof createStartupHandlers>[0]['remote'],
       leadOf: id => id,
       readWorkspaceText,
       startupStore: store,
@@ -120,5 +122,48 @@ describe('createStartupHandlers', () => {
     await expect(h2.saveStartup('s-1' as SessionId, 'productType', 'b2b')).resolves.toEqual({ ok: false, message: 'rpc err' })
     await expect(h2.saveStartup('s-1' as SessionId, 'productType', 'b2b')).resolves.toEqual({ ok: false, message: 'command unavailable' })
     await expect(h2.resetStartup('s-1' as SessionId)).resolves.toEqual({ ok: false, message: 'denied' })
+  })
+})
+
+// 负例留证 2026-11-22：把坏 JSON 的 problem 吞成 null 后 `vitest run tests/client/startup/startup-handlers.spec.ts` 失败（corrupt/unsupported）；还原后绿。BUG-297
+// 负例留证 2026-11-22：去掉字段检查（只查 v）后 `vitest run tests/client/startup/startup-handlers.spec.ts` 失败（字段名丢失）。BUG-314
+describe('startupFaceFrom / startupFaceFromReads（BUG-297 / BUG-314）', () => {
+  const read = (text: string) => ({ ok: true as const, eof: true, text })
+  const missing = () => ({ ok: false as const, reason: 'ENOENT' })
+
+  it('BUG-297：合法/坏 JSON/未来 schema/不可读/缺失与选项不可读各自成一态', async () => {
+    const okFace = startupFaceFrom(read(JSON.stringify({ v: 1, productType: 'business-software' })), read(''))
+    expect(okFace.loaded).toBe(true)
+    expect(okFace.settings.productType).toBe('business-software')
+    expect(okFace.settingsProblem ?? null).toBeNull()
+
+    expect(startupFaceFrom(read('{ this is not json'), read('')).settingsProblem).toBe('corrupt')
+    expect(startupFaceFrom(read(JSON.stringify({ v: 2 })), read('')).settingsProblem).toBe('unsupported')
+    expect(startupFaceFrom(missing(), read(''), true).settingsProblem).toBe('unreadable')
+    expect(startupFaceFrom(missing(), read(''), false).settingsProblem ?? null).toBeNull()
+    expect(startupFaceFrom(read(''), read('')).settingsProblem ?? null).toBeNull()
+    expect(startupFaceFrom(read(''), { ok: false, reason: 'x' }).optionsProblem).toBe('unreadable')
+
+    let probed = 0
+    const noProbe = await startupFaceFromReads({ settings: read(JSON.stringify({ v: 1 })), options: read('') }, async () => { probed += 1; return false })
+    expect(probed).toBe(0)
+    expect(noProbe.settingsProblem ?? null).toBeNull()
+
+    const present = await startupFaceFromReads({ settings: missing(), options: read('') }, async () => { probed += 1; return true })
+    expect(probed).toBe(1)
+    expect(present.settingsProblem).toBe('unreadable')
+    const absent = await startupFaceFromReads({ settings: missing(), options: read('') }, async () => false)
+    expect(absent.settingsProblem ?? null).toBeNull()
+  })
+
+  it('BUG-314：字段类型坏报 corrupt 并点名字段，数字标量保持合法兼容', async () => {
+    const arr = await startupFaceFromReads({ settings: read(JSON.stringify({ v: 1, productType: [] })), options: read('') }, async () => false)
+    expect(arr.settingsProblem).toBe('corrupt')
+    expect(arr.settingsField).toBe('productType')
+
+    const wiki = await startupFaceFromReads({ settings: read(JSON.stringify({ v: 1, wiki: {} })), options: read('') }, async () => false)
+    expect(wiki.settingsField).toBe('wiki')
+    const num = await startupFaceFromReads({ settings: read(JSON.stringify({ v: 1, deliveryMode: 42 })), options: read('') }, async () => false)
+    expect(num.settingsProblem ?? null).toBeNull()
   })
 })

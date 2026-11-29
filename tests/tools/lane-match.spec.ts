@@ -118,6 +118,7 @@ describe('planPrePush 按改动面精准选步', () => {
     const meta = planPrePush(['packages/company-pack/package.json'])
     expect(meta.steps).toEqual(['typecheck', 'test:spec'])
     expect(meta.targetedSpecs).toEqual(['tests/repo/pack', 'tests/repo/release'])
+    expect(planPrePush(['packages/company-pack/tsconfig.client.json']).steps).toEqual(['typecheck', 'lint', 'test:spec'])
   })
 
   it('tests / fixtures / checks / tools / probes / lint 配置 / 根配置各自命中最小必要步骤', () => {
@@ -178,6 +179,7 @@ describe('planPrePush 按改动面精准选步', () => {
     const rootCfg = planPrePush(['vitest.config.ts'])
     expect(rootCfg.steps).toEqual(['typecheck', 'test:spec'])
     expect(rootCfg.targetedSpecs).toEqual(['tests/repo'])
+    expect(planPrePush(['tsconfig.test-client.json']).steps).toEqual(['typecheck', 'lint', 'test:spec'])
   })
 
   it('planVitestRun 最多生成一次 Vitest 调用，小改动去重合并，超阈值回退单次全测', () => {

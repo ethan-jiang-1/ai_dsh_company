@@ -266,7 +266,7 @@ Observation（静态矩阵 / 图 spec / 场景 / 探针）
 
 **必须保留的现有面**（改动前先跑对应最窄检查）：
 
-- 任务看板 / 依赖图：[company-panels.tsx](../../../packages/company-pack/src/client/tabs/company-panels.tsx) 的 `BoardPanel` / `DagPanel`；对应 [board-panel.spec.ts](../../../tests/client/tabs/board-panel.spec.ts)、[dag-panel.spec.ts](../../../tests/client/tabs/dag-panel.spec.ts)。SVG 的定位/动画分层、transform 缩放、双 marker、无 foreignObject 都是事故钉，不许动。
+- 任务看板 / 依赖图：[company-panels.tsx](../../../packages/company-pack/src/client/tabs/company-panels.tsx) 的 `BoardPanel` / `DagPanel`；对应 [board-panel.spec.ts](../../../tests/client/tabs/company-panels.spec.ts)、[dag-panel.spec.ts](../../../tests/client/tabs/dag-panel.spec.ts)。SVG 的定位/动画分层、transform 缩放、双 marker、无 foreignObject 都是事故钉，不许动。
 - 任务表 / 页签容器：[TasksPanel.tsx](../../../packages/company-pack/src/client/tabs/TasksPanel.tsx)、[company-tabs.tsx](../../../packages/company-pack/src/client/tabs/company-tabs.tsx)、[company-tab-registration.ts](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts)；对应 `tasks-table.spec.ts`、`company-tabs-body.spec.ts`。
 - 委派卡：[DelegationCard.tsx](../../../packages/company-pack/src/client/ui/DelegationCard.tsx) + [delegation-keys.ts](../../../packages/company-pack/src/client/wiring/delegation-keys.ts) + [delegation-card.spec.ts](../../../tests/client/ui/delegation-card.spec.ts)、[client-face.spec.ts](../../../tests/client/wiring/client-face.spec.ts)（key ↔ toolName 逐字一致）。
 - Team 工具卡/面板：[TeamToolCard.tsx](../../../packages/company-pack/src/client/ui/TeamToolCard.tsx) + 官方 `ui-agent-team` 的 Team 按钮/roster/任务板；不替换、不 shadow。

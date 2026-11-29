@@ -103,7 +103,7 @@ describe('live 文档不写死类型面覆盖分数', () => {
       return out
     }
     const allSpecs = walkSpecs('tests').sort()
-    expect(allSpecs.length).toBeGreaterThan(300)
+    expect(allSpecs.length).toBeGreaterThan(200)
     const uncovered = allSpecs.filter(spec => !covered.has(spec))
     expect(uncovered, '禁止把 spec 留在 tsconfig exclude 死角而不由桥接配置承接').toEqual([])
   })

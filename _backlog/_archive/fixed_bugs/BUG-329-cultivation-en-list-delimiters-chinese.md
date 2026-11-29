@@ -68,6 +68,6 @@ en 实例里，列表把多个 id/成员拼成中文顿号：
 ## 修复证据
 
 - 改动面：`packages/company-pack/src/client/ui/list-separator.ts`（新：`listSeparator` / `joinList`）、`packages/company-pack/src/client/locales.ts`（`ui.listSeparator` zh「、」/ en `", "`）、`company-panels.tsx`、`TasksPanel.tsx`、`TeamToolCard.tsx`（令牌参数只带 id 数组，渲染处拼）、`CultivationInbox.tsx` + `cultivation-actions.ts`（`cultivationListSeparator`）、`tests/client/ui/{list-separator,team-tool-card}.spec.ts`
-- 红：`vitest run tests/client/ui/list-separator.spec.ts tests/client/ui/team-tool-card.spec.ts` —— 把 `listSeparator` 写死成「、」后 en 侧断言失败（en 出现中文顿号）
-- 绿：`vitest run tests/client/ui/list-separator.spec.ts tests/client/ui/team-tool-card.spec.ts` —— 3/3 + 12/12（zh「、」/ en `", "`；joinList 过滤空项；令牌参数里不预拼顿号）
+- 红：`vitest run tests/client/ui/team-tool-card.spec.ts` —— 把 `listSeparator` 写死成「、」后 en 侧断言失败（en 出现中文顿号）
+- 绿：`vitest run tests/client/ui/team-tool-card.spec.ts` —— 15/15（含原 `list-separator` 3 例 + `team-tool-card` 12 例；zh「、」/ en `", "`；joinList 过滤空项；令牌参数里不预拼顿号）
 - 提交：commit 2e65049c

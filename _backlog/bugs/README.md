@@ -299,7 +299,7 @@
 **收口（2026-11-22）**：6 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)，每卡 `审查：` + 四行证据齐。
 证据提交 = `51747ad0`（304+305）/ `1a2a0eb7`（303）/ `2899fd4`… → `c2899fd4`（302）/ `40be5b63`（301）/ `dff4e34b`（306）。
 两条新判据落地：**en 渲染无 CJK**（`cultivation-board.spec.ts` 两条）、**`LIST_CAPS` 每个键必须有消费点**
-（`tests/client/cultivation/list-caps-consumed.spec.ts`，红证 = 删 `capControl('mine'` 那行）。
+（`tests/client/cultivation/cultivation-data.spec.ts`，红证 = 删 `capControl('mine'` 那行）。
 收尾：`test` 2520 · `verify` ALL PASS · `coverage-ratchet` PASS（210 文件）· `client-load` / `ui-scene --isolated --expected` 真绿（指纹 3c38f472）。
 
 ## 2026-11-22 修复交接（E2E 第二轮：BUG-297/298/299/300）

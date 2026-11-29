@@ -49,7 +49,7 @@ source run/env.sh && node probes/browser-visual/attention-panel-probe.mjs --titl
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/lib/presence/attention.ts`、`packages/company-pack/src/client/wiring/attention-observers.ts`、`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`tests/client/wiring/attention.spec.ts`、`tests/client/presence/attention-parity.property.spec.ts`、`tests/client/tabs/attention-tab.spec.ts`、`tests/client/i18n/attention-tab.spec.ts`
+- 改动面：`packages/company-pack/src/lib/presence/attention.ts`、`packages/company-pack/src/client/wiring/attention-observers.ts`、`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`tests/client/wiring/attention.spec.ts`、`tests/client/presence/attention-parity.property.spec.ts`、`tests/client/tabs/attention-tab.spec.ts`、`tests/client/tabs/attention-tab.spec.ts`
 - 红：`pnpm test tests/client/wiring/attention.spec.ts tests/client/presence/attention-parity.property.spec.ts tests/client/tabs/attention-tab.spec.ts` —— 修复前 5 failed（live+history `callId` 重复叠成 2 条；无 `callId` 预算未抵消；`[data-attention-empty-bounded]` 为 null）
 - 绿：`pnpm test tests/client/wiring/attention.spec.ts tests/client/presence/attention-parity.property.spec.ts tests/client/tabs/attention-tab.spec.ts` —— 3 个测试文件全部通过（联动 `attention-observers.spec.ts` 与 `i18n/attention-tab.spec.ts` 共 5 files 96/96 passed）
 - 提交：commit 0a04d1e2

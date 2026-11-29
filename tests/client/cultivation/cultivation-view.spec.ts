@@ -9,7 +9,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createCultivationView } from '../../../packages/company-pack/src/client/cultivation/CultivationView.tsx'
+import { BOARD_MIN, CHAT_MIN, createCultivationView, SPLIT_GAP, splitLayout } from '../../../packages/company-pack/src/client/cultivation/CultivationView.tsx'
 import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import type { CultivationFiles } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
 
@@ -69,7 +69,7 @@ describe('CultivationView（Wave S3 去 Hack 化）', () => {
   it('左培养板 + 右总部工坊入口；绝不修改 documentElement.dataset.dshCultivationView', async () => {
     const { host, openCompanyOverview, openHqCultivation } = await mount()
     expect(host.textContent).toContain('让角色今后的工作更好')
-    expect(host.querySelector('.wk-cult-view-split')).not.toBeNull()
+    expect(host.querySelector('[role="separator"]')).not.toBeNull()
     expect(host.querySelector('[data-company-cultivation-workshop]')).not.toBeNull()
     expect(document.documentElement.dataset.dshCultivationView).toBeUndefined()
 
@@ -84,8 +84,8 @@ describe('CultivationView（Wave S3 去 Hack 化）', () => {
 
   it('分界可拖/键盘调宽，宽度持久化', async () => {
     const { host } = await mount()
-    const split = host.querySelector('.wk-cult-view-split') as HTMLElement
     const handle = host.querySelector('[role="separator"]') as HTMLElement
+    const split = handle.parentElement as HTMLElement
     expect(handle.getAttribute('aria-orientation')).toBe('vertical')
     expect(split.style.getPropertyValue('--wk-cult-chat-width')).toBe('390px')
     await act(async () => {
@@ -104,8 +104,8 @@ describe('CultivationView（Wave S3 去 Hack 化）', () => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 500 })
     try {
       const { host } = await mount()
-      const split = host.querySelector('.wk-cult-view-split') as HTMLElement
       const handle = host.querySelector('[role="separator"]') as HTMLElement
+      const split = handle.parentElement as HTMLElement
       expect(split.getAttribute('data-stacked')).toBe('true')
       expect(handle.getAttribute('aria-orientation')).toBe('horizontal')
       expect(split.style.getPropertyValue('--wk-cult-chat-height')).toBe('260px')
@@ -134,5 +134,24 @@ describe('CultivationView（Wave S3 去 Hack 化）', () => {
         delete (HTMLElement.prototype as { clientWidth?: unknown }).clientWidth
       }
     }
+  })
+})
+
+// 负例留证 2026-11-22：把 splitLayout 改回「永远两栏、右栏按期望宽」后 `vitest run tests/client/cultivation/cultivation-view.spec.ts` 失败（393 容器下两侧都低于下限）。BUG-315
+describe('splitLayout：声明下限成为唯一消费点（BUG-315）', () => {
+  it('768 视口堆叠、1440 两栏、边界精确、期望过宽钳制、0/NaN 首帧不跳', () => {
+    expect(splitLayout(393, 390)).toEqual({ stacked: true, chat: 393 })
+    const wide = splitLayout(1100, 390)
+    expect(wide.stacked).toBe(false)
+    expect(1100 - wide.chat - SPLIT_GAP).toBeGreaterThanOrEqual(BOARD_MIN)
+    expect(wide.chat).toBeGreaterThanOrEqual(CHAT_MIN)
+    expect(splitLayout(BOARD_MIN + CHAT_MIN + SPLIT_GAP, 390).stacked).toBe(false)
+    expect(splitLayout(BOARD_MIN + CHAT_MIN + SPLIT_GAP - 1, 390).stacked).toBe(true)
+    const avail = BOARD_MIN + CHAT_MIN + SPLIT_GAP + 100
+    const clamped = splitLayout(avail, 700)
+    expect(clamped.stacked).toBe(false)
+    expect(avail - clamped.chat - SPLIT_GAP).toBeGreaterThanOrEqual(BOARD_MIN)
+    expect(splitLayout(0, 390)).toEqual({ stacked: false, chat: 390 })
+    expect(splitLayout(Number.NaN, 100)).toEqual({ stacked: false, chat: CHAT_MIN })
   })
 })

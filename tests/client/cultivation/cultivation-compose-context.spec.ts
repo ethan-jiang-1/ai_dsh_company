@@ -245,14 +245,14 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     await click(changeBtn)
     await flush()
 
-    const pickerHost = container.querySelector('.wk-cultivation-context-picker') as HTMLElement
+    const pickerHost = container.querySelector(`[role="group"][aria-label="${CULTIVATION_COPY.contextPickTitle}"]`) as HTMLElement | null
     expect(pickerHost).not.toBeNull()
-    const pickerInput = pickerHost.querySelector('input') as HTMLInputElement
+    const pickerInput = pickerHost!.querySelector('input') as HTMLInputElement | null
     expect(pickerInput).not.toBeNull()
-    pickerInput.focus()
+    pickerInput!.focus()
     expect(document.activeElement).toBe(pickerInput)
     await act(async () => {
-      pickerInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      pickerInput!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     await flush()
     const restoredBtn = button(container, CULTIVATION_COPY.contextChange)
@@ -308,9 +308,9 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     act(() => { root.render(createElement(CultivationBoard, base)) })
     mounted.push({ root, container })
 
-    const contextCard = container.querySelector('.wk-cultivation-context-card')
-    expect(contextCard?.textContent).toContain('VP-Eng')
-    expect(contextCard?.textContent).not.toContain('vp_eng')
+    expect(container.textContent).toContain('工程复盘')
+    expect(container.textContent).toContain('VP-Eng')
+    expect(container.textContent).not.toContain('vp_eng')
 
     await openCorrection(container)
     await flush()

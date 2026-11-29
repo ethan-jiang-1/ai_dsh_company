@@ -2,7 +2,7 @@
 
 状态：implemented（2026-11-29）｜归类：决策记忆｜取代：无
 
-> 关联：与 [探索测试的资产策略](./2026-11-10-exploration-asset-strategy.md) 共存，补齐 DSH 原生测试底座下沉路径与慢探针瘦身闭环；后续 55 支僵尸探针退役与提速见 [Wave 1 实施 Note](./2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。
+> 关联：与 [探索测试的资产策略](./2026-11-10-exploration-asset-strategy.md) 共存，补齐 DSH 原生测试底座下沉路径与慢探针瘦身闭环；后续分波落地见 [Wave 1 实施 Note](./2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) 与 [Wave 2 实施 Note](./2026-11-29-test-assets-wave2-client-slot-runtime.md)。
 
 ## 决定
 

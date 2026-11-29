@@ -72,7 +72,7 @@ const dirPayload: Entry = { rel: 'x', action: 'create', kind: 'dir', content: 'x
 
 **降级已经到最终用户。** presence 合并有单一 owner，保留未知状态或 deleted 重建时标记 revisionGap，按 revision 拒绝旧覆盖（[合并:124](../../../../packages/company-pack/src/lib/presence/presence.ts#L124)）；board 把未知状态折为 pending，同时记录 statusGap，并透传 revisionGap（[归一:199](../../../../packages/company-pack/src/lib/presence/board.ts#L199)）。TaskRow 和 BoardCard 各声明两标记，boardColumns 再逐字段拷贝（[形状:33](../../../../packages/company-pack/src/lib/presence/board.ts#L33)、[卡:139](../../../../packages/company-pack/src/lib/presence/board.ts#L139)、[拷贝:234](../../../../packages/company-pack/src/lib/presence/board.ts#L234)）；任务表、看板都渲染它们（[表:103](../../../../packages/company-pack/src/client/tabs/TasksPanel.tsx#L103)、[卡面:139](../../../../packages/company-pack/src/client/tabs/company-panels.tsx#L139)）。
 
-残留义务是新增降级原因时，要同步 **2 个读模型形状、1 次拷贝、2 个显示点**。未来可让必填的 evidence 值随任务一起传递，例如精确、状态推断及原因，而非分别声明并逐字段复制的布尔标记；这将减少原因的逐字段复制，不能删除两个 UI 的呈现责任。必须保留未知原值及“状态序不证明时间序”的政策。当前消费者已受保护（[组件正反对照:129](../../../../tests/client/tabs/board-panel.spec.ts#L129)），没有证据值得现在迁移全部模型；改成联合也不会自动迫使 UI 把所有原因显示出来。
+残留义务是新增降级原因时，要同步 **2 个读模型形状、1 次拷贝、2 个显示点**。未来可让必填的 evidence 值随任务一起传递，例如精确、状态推断及原因，而非分别声明并逐字段复制的布尔标记；这将减少原因的逐字段复制，不能删除两个 UI 的呈现责任。必须保留未知原值及“状态序不证明时间序”的政策。当前消费者已受保护（[组件正反对照:129](../../../../tests/client/tabs/company-panels.spec.ts)），没有证据值得现在迁移全部模型；改成联合也不会自动迫使 UI 把所有原因显示出来。
 
 ## 唯一推荐的小试点：bootstrap payload 联合，先验证局部收益
 

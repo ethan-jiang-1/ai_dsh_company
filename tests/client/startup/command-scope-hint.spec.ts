@@ -7,12 +7,13 @@
  * 触发错了要么是噪声（每个会话都挂一句废话），要么等于没做（该出现时不在）。判据面 = 纯渲染；
  * 真页面复核 = 隔离 home 起实例看 composer 行。
  */
-import { createElement } from 'react'
+import { act, createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CommandScopeHint, registerCommandScopeHint } from '../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx'
 import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { zh } from '../../../packages/company-pack/src/client/locales.ts'
+import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 
 /** 假会话列表快照面：`blank` 由用例指定。 */
 const listFace = (blank: boolean | undefined) => ({
@@ -120,34 +121,53 @@ describe('composer 命令作用域提示（BUG-290）', () => {
   })
 })
 
-/** 注册体：注入闭包在单测里不执行，所以注册这块必须自己有判据（否则等于没人验过）。 */
-describe('registerCommandScopeHint：挂到 composer 槽', () => {
-  const mountRegistered = (blank: boolean) => {
-    const registered: { name?: string, id?: string, order?: number, inject?: (id: string) => unknown }[] = []
-    const injected: string[] = []
-    const list = {
-      subscribe: () => () => {},
-      getSnapshot: () => ({ byId: { 'session-1': { blank } } }),
-    }
-    registerCommandScopeHint({
-      slots: {
-        inject: (name, register) => { injected.push(name); register() },
-        register: (definition) => { registered.push(definition); return () => {} },
-      },
-    }, t, list)
-    expect(injected).toEqual(['conversation.input.left'])
-    expect(registered[0]?.id).toBe('company-command-scope')
-    expect(registered[0]?.order).toBe(11)
-    return registered[0]?.inject?.('session-1')
-  }
-
+/** 注册体：走真实 SlotTestRuntime + SlotRegistry + SlotRenderer，并证 HMR dispose 零残留。 */
+describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR）', () => {
   // BUG-293 的教训：注册体用例此前只断言 id/order/sessionId，于是「组件本身能用」与「真实注入的面」
   // 两半各自绿、拼起来崩。判据必须**渲染 inject 的真实产物**。
   // 负例留证 2026-11-22：把 inject 恢复成 list: undefined as never 后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 1 failed / 3 passed；接回真实 list 后 4/4 绿。BUG-293
-  it('真实 inject 产物能渲染（BUG-293）：blank=true 出提示，blank=false 不出', () => {
-    const blankFace = mountRegistered(true) as { sessionId: string, list: unknown, t: unknown }
-    expect(renderToStaticMarkup(createElement(CommandScopeHint, blankFace as never))).toContain('斜杠命令要等会话开始后才回话')
-    const startedFace = mountRegistered(false) as { sessionId: string, list: unknown, t: unknown }
-    expect(renderToStaticMarkup(createElement(CommandScopeHint, startedFace as never))).toBe('')
+  it('真实 SlotTestRuntime inject 产物经 SlotRenderer 渲染（BUG-293）：blank=true 出提示，blank=false 不出，且 dispose 零残留', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const sessionId = await harness.sessions.add({ id: 'session-1' })
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          const cur = draft.byId[sessionId]
+          if (cur !== undefined) draft.byId[sessionId] = { ...cur, blank: true }
+        })
+      })
+      const ref = harness.sessions.retain(sessionId, { source: 'testView' })
+      await harness.runtime.declare({ 'conversation.input.left': { kind: 'list', scope: 'session' } } as never)
+
+      const handle = await harness.mountPlugin((ctx) => {
+        ctx.inject(['slots'], (scoped) => {
+          registerCommandScopeHint(scoped as never, harness.t(), harness.sessions.list as never)
+        })
+      })
+
+      const entries = harness.slots.entries('conversation.input.left')
+      expect(entries).toHaveLength(1)
+      expect(entries[0]?.options.id).toBe('company-command-scope')
+      expect(entries[0]?.options.order).toBe(11)
+
+      const view = harness.runtime.renderSlot('conversation.input.left', {} as never, { session: ref })
+      expect(view.container.textContent).toContain(zh['command.scopeHint'])
+
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          const cur = draft.byId[sessionId]
+          if (cur !== undefined) draft.byId[sessionId] = { ...cur, blank: false }
+        })
+      })
+      expect(view.container.textContent?.trim()).toBe('')
+
+      // HMR dispose must remove the slot registration and clear rendered DOM
+      await handle.dispose()
+      ref.release()
+      expect(harness.slots.entries('conversation.input.left')).toHaveLength(0)
+      expect(view.container.textContent?.trim()).toBe('')
+    } finally {
+      await harness.dispose()
+    }
   })
 })

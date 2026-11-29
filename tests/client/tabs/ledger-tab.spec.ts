@@ -8,10 +8,18 @@
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LedgerTab, ledgerBannerOf } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
+import { LedgerSummary, LedgerTab, ledgerBannerOf } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
+import { en } from '../../../packages/company-pack/src/client/locales.ts'
+import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+;(globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
+  observe(): void {}
+  disconnect(): void {}
+}
 
 const SAMPLE = [
   '| slug | date | type | participants | wallClock | deliverable | summary |',
@@ -130,7 +138,7 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
     expect(host.textContent).toContain('alpha-pricing')
     expect(host.textContent).not.toContain('beta-launch')
 
-    const link = host.querySelector('.wk-row-link') as HTMLButtonElement
+    const link = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('alpha-pricing')) as HTMLButtonElement
     await act(async () => { link.click() })
     expect(openMotion).toHaveBeenCalledWith('session-test', 'alpha-pricing')
 
@@ -164,5 +172,91 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
       readLedger: async () => ({ ok: true as const, eof: true, text: emptyTable }),
     })))
     expect(emptyHost.textContent).toContain('还没有记录在案的动议')
+  })
+})
+
+const LONG_FIXTURE = 'V4 达标，反事实未达标的原因是修复前的占位缺陷；真实缺陷已修复，结论保留对应来源与复核记录。'.repeat(3)
+const SHORT_FIXTURE = '方向批做、只批只读窄口径（首月赠送、按日硬顶），owner 未指派不启动'
+
+describe('LedgerSummary（长短摘要首屏、内联加粗与全文/收起交互）', () => {
+  it('超长摘要：首帧就给可聚焦的全文入口，且摘要本体不挂 title', () => {
+    expect(LONG_FIXTURE.length, 'fixture 必须超过 120 字首屏提示阈值').toBeGreaterThan(120)
+    const html = renderToStaticMarkup(createElement(LedgerSummary, { summary: LONG_FIXTURE }))
+    expect(html, '超长摘要没有全文入口 ⇒ 只能 hover，触屏/键盘读不全').toContain('查看完整结论')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toMatch(/<span[^>]*title=/)
+  })
+
+  it('短摘要：不预置入口；120 字阈值不预置、121 字起预置', () => {
+    expect(SHORT_FIXTURE.length).toBeLessThanOrEqual(120)
+    const html = renderToStaticMarkup(createElement(LedgerSummary, { summary: SHORT_FIXTURE }))
+    expect(html).not.toContain('查看完整结论')
+    expect(html).toContain(SHORT_FIXTURE)
+    expect(renderToStaticMarkup(createElement(LedgerSummary, { summary: '结'.repeat(120) }))).not.toContain('查看完整结论')
+    expect(renderToStaticMarkup(createElement(LedgerSummary, { summary: '结'.repeat(121) }))).toContain('查看完整结论')
+  })
+
+  it('成对的 ** 渲染成 <strong>，落单的 ** 不吞字', () => {
+    const html = renderToStaticMarkup(createElement(LedgerSummary, {
+      summary: '**今天不进**：不投一分钱、不增一人、不设一点、不对外承诺一个价一个日期',
+    }))
+    expect(html).not.toContain('**')
+    expect(html).toContain('<strong>今天不进</strong>')
+    expect(renderToStaticMarkup(createElement(LedgerSummary, { summary: '单边记号 ** 后面还有正文' }))).toContain('后面还有正文')
+  })
+
+  it('长摘要给「全文」入口，点开变「收起」并切换 aria-expanded；短摘要不给入口', async () => {
+    const findToggle = (root: HTMLElement): HTMLButtonElement | undefined =>
+      [...root.querySelectorAll('button')].find(node => node.textContent?.includes('全文') || node.textContent?.includes('收起'))
+    const host = await mount(createElement(LedgerSummary, { summary: '这是一条超过一百二十字的摘要。'.repeat(12) }))
+    const open = findToggle(host)
+    expect(open).toBeDefined()
+    expect(open?.textContent).toContain('全文')
+    expect(open?.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => { open?.click() })
+    const close = findToggle(host)
+    expect(close?.textContent).toContain('收起')
+    expect(close?.getAttribute('aria-expanded')).toBe('true')
+
+    const shortHost = await mount(createElement(LedgerSummary, { summary: '短摘要' }))
+    expect(findToggle(shortHost)).toBeUndefined()
+  })
+})
+
+describe('LedgerTab & LedgerSummary i18n', () => {
+  const tEn = translateWith(en)
+
+  it('en：LedgerSummary 长结论给 Full text / View the full conclusion，零中文', () => {
+    const html = renderToStaticMarkup(createElement(LedgerSummary, {
+      summary: 'A long summary sentence to trigger expansion. '.repeat(8),
+      t: tEn,
+    }))
+    expect(html).toContain('Full text')
+    expect(html).toContain('View the full conclusion')
+    expect(html).not.toContain('收起')
+    assertEnglishUiClean(html, 'LedgerSummary en')
+  })
+
+  it('en：填充旧盘中文类型/坏行/截断与不可读态均翻译为干净英文', async () => {
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      '| alpha-motion | 2026-11-20 | 决策 | CEO, CFO | 2m | ✅ | Approved plan |',
+      '| bad-row-only-two-cells | 2026-11-21 |',
+    ].join('\n')
+    const host = await mount(createElement(LedgerTab, props({
+      t: tEn,
+      readLedger: async () => ({ ok: true as const, eof: false, text: ledgerMd }),
+    })))
+    expect(host.textContent).toContain('Decision')
+    expect(host.textContent).toContain('rows were skipped as malformed')
+    assertEnglishUiClean(host.textContent ?? '', 'LedgerTab populated+truncated+badRows en')
+
+    const errHost = await mount(createElement(LedgerTab, props({
+      t: tEn,
+      readLedger: async () => ({ ok: false as const, reason: 'EACCES' }),
+    })))
+    expect(errHost.textContent).toContain('Ledger unavailable')
+    assertEnglishUiClean(errHost.textContent ?? '', 'LedgerTab unreadable en')
   })
 })

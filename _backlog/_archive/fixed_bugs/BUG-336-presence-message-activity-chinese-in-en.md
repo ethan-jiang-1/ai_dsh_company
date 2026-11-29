@@ -39,7 +39,7 @@ console.log(activityFromEvents([
 
 1. [`presence.ts`](../../../packages/company-pack/src/lib/presence/presence.ts#L331-L375) 中的 `team/member` 与 `team/task` 全部构造了 `token: { key, params }` 交由 `client` 字典翻译，唯有第 376-385 行的 `isMessageEvent` 分支没有构造 `token`，只写了中文字符串 `text: \`${...} → ${...}：${preview === '' ? '（空）' : preview}\``。
 2. [`company-panels.tsx:415-417`](../../../packages/company-pack/src/client/tabs/company-panels.tsx#L415-L417) `activityText(entry, t)` 在 `entry.token === undefined` 时直接返回 `entry.text`，导致中文冒号与`（空）`原样进英文 UI。
-3. 静态审计 R2 给 `presence.ts` 设了 `30` 的 CJK 棘轮；[`presence-budget.spec.ts`](../../../tests/client/i18n/presence-budget.spec.ts#L28-L33) 手写了一个 `task` token 夹具，从未通过 `activityFromEvents` 喂入真实 `team/*` 事件。
+3. 静态审计 R2 给 `presence.ts` 设了 `30` 的 CJK 棘轮；[`presence-budget.spec.ts`](../../../tests/client/tabs/company-panels.spec.ts) 手写了一个 `task` token 夹具，从未通过 `activityFromEvents` 喂入真实 `team/*` 事件。
 
 ## 失败类与同类排查
 
@@ -58,11 +58,11 @@ console.log(activityFromEvents([
 ## 已修判定
 
 - `activityFromEvents` 含 `team/message/queued`（有正文与空正文）在 `PresencePanel` `en` 渲染零 CJK 与全角标点；
-- `tests/client/i18n/presence-budget.spec.ts` 覆盖由 `activityFromEvents` 直接生成的全类事件，不再只测手写 `token`。
+- `tests/client/tabs/company-panels.spec.ts` 覆盖由 `activityFromEvents` 直接生成的全类事件，不再只测手写 `token`。
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/lib/presence/presence.ts`、`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/tabs/company-tabs.tsx`、`packages/company-pack/src/client/tabs/company-panels.tsx`、`tests/client/i18n/presence-budget.spec.ts`、`tests/lib/presence/presence-board.spec.ts`、`tests/client/tabs/company-panels.spec.ts`
-- 红：`pnpm test tests/client/i18n/presence-budget.spec.ts` —— 还原前 2 failed / 3 passed（消息动态 token 为 `undefined`、多任务拼接取不到列表）
-- 绿：`pnpm test tests/client/i18n/presence-budget.spec.ts` —— 5/5 passed；联动 `pnpm test tests/client/i18n tests/lib/presence tests/client/tabs tests/client/ui` 282/282、`pnpm typecheck`、`pnpm lint` 全绿
+- 改动面：`packages/company-pack/src/lib/presence/presence.ts`、`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/tabs/company-tabs.tsx`、`packages/company-pack/src/client/tabs/company-panels.tsx`、`tests/client/tabs/company-panels.spec.ts`、`tests/lib/presence/presence-board.spec.ts`、`tests/client/tabs/company-panels.spec.ts`
+- 红：`pnpm test tests/client/tabs/company-panels.spec.ts` —— 还原前 2 failed / 3 passed（消息动态 token 为 `undefined`、多任务拼接取不到列表）
+- 绿：`pnpm test tests/client/tabs/company-panels.spec.ts` —— 5/5 passed；联动 `pnpm test tests/client/i18n tests/lib/presence tests/client/tabs tests/client/ui` 282/282、`pnpm typecheck`、`pnpm lint` 全绿
 - 提交：commit d3386c23

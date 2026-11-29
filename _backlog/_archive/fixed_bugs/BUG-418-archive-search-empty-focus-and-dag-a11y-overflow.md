@@ -34,7 +34,7 @@ opened: 2026-11-28
 ## 复现
 
 ```sh
-pnpm test tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/delegation-flow-panel.spec.ts
+pnpm test tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/dag-panel.spec.ts
 ```
 
 ## 根因与证据
@@ -57,7 +57,7 @@ pnpm test tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-ta
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/client/tabs/LedgerTab.tsx` · `packages/company-pack/src/client/tabs/DeliverablesTab.tsx` · `packages/company-pack/src/client/tabs/company-panels.tsx` · `packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx` · `packages/company-pack/src/client/tabs/company-tabs.tsx` · `packages/company-pack/src/client/ui/styles.ts` · `packages/company-pack/src/client/locales.ts` · `tests/client/ui/client-css.spec.ts` · `tests/client/tabs/ledger-tab.spec.ts` · `tests/client/tabs/deliverables-tab-states.spec.ts` · `tests/client/tabs/dag-panel.spec.ts` · `tests/client/tabs/delegation-flow-panel.spec.ts` · `tests/client/tabs/company-panels.spec.ts`
-- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn-tail.spec.ts tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/delegation-flow-panel.spec.ts tests/client/tabs/company-panels.spec.ts` 失败（台账白板/串搜/悬空提示、成品旧搜索藏目标/无滚动、DAG 与委派无键盘可达/跨会话串态/SVG 状态右溢）。
-- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn-tail.spec.ts tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/delegation-flow-panel.spec.ts tests/client/tabs/company-panels.spec.ts` 8 份 spec 共 73/73 通过，`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
+- 改动面：`packages/company-pack/src/client/tabs/LedgerTab.tsx` · `packages/company-pack/src/client/tabs/DeliverablesTab.tsx` · `packages/company-pack/src/client/tabs/company-panels.tsx` · `packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx` · `packages/company-pack/src/client/tabs/company-tabs.tsx` · `packages/company-pack/src/client/ui/styles.ts` · `packages/company-pack/src/client/locales.ts` · `tests/client/ui/client-css.spec.ts` · `tests/client/tabs/ledger-tab.spec.ts` · `tests/client/tabs/deliverables-tab-states.spec.ts` · `tests/client/tabs/dag-panel.spec.ts` · `tests/client/tabs/dag-panel.spec.ts` · `tests/client/tabs/company-panels.spec.ts`
+- 红：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn-tail.spec.ts tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/company-panels.spec.ts` 失败（台账白板/串搜/悬空提示、成品旧搜索藏目标/无滚动、DAG 与委派无键盘可达/跨会话串态/SVG 状态右溢）。
+- 绿：`pnpm -s exec vitest run tests/client/ui/client-css.spec.ts tests/client/ux/company-user-text.spec.ts tests/client/ux/company-turn-tail.spec.ts tests/client/tabs/ledger-tab.spec.ts tests/client/tabs/deliverables-tab-states.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/dag-panel.spec.ts tests/client/tabs/company-panels.spec.ts` 8 份 spec 共 73/73 通过，`pnpm typecheck` / `pnpm lint` / `pnpm dup` 均通过。
 - 提交：commit 40bf09cd

@@ -1,5 +1,5 @@
 /**
- * Shared i18n rendering assertion helpers for `tests/client/i18n/*`.
+ * Shared i18n rendering assertion helpers (pure — safe for both host and client tsconfigs).
  */
 import { expect } from 'vitest'
 import type { CompanyKey, CompanyT } from '../../packages/company-pack/src/client/locales.ts'

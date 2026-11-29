@@ -10,11 +10,14 @@
 // 负例留证 2026-11-27：AttentionTab 去掉 shortSessionId / request_signoff 本地化 / zh-CN 24h formatWhen ⇒ 露出 session-、request_signoff: 与 AM/PM（BUG-390）；还原后绿。BUG-390
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttentionTab, formatAttentionWhat } from '../../../packages/company-pack/src/client/tabs/AttentionTab.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { buildApprovalCopy, buildQuestionCopy, type LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
+import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
-import type { LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -466,5 +469,64 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
     const approvalSpan = [...host.querySelectorAll('li span[title]')].find(el => el.getAttribute('title')?.includes('88% floor'))
     expect(approvalSpan?.getAttribute('title')).toContain('Executive signoff')
     expect(approvalSpan?.getAttribute('title')).not.toContain('request_signoff')
+  })
+})
+
+describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', () => {
+  const tZh = translateWith(zh)
+  const tEn = translateWith(en)
+  const readySessions = (selector: (state: { byId: Record<string, unknown> }) => unknown) =>
+    selector({ byId: { 'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 1 } } })
+
+  it('zh 空态：标题、等你处理、刚完成', () => {
+    const html = renderToStaticMarkup(createElement(AttentionTab, props({ t: tZh, useSessions: readySessions })))
+    expect(html).toContain('待办')
+    expect(html).toContain('等你处理')
+    expect(html).toContain(zh['attention.emptyWaiting'])
+    expect(html).toContain('刚完成')
+  })
+
+  it('en 空态与边界空态：标题、waiting、completed，且不残留中文/全角标点/裸 ISO', () => {
+    const html = renderToStaticMarkup(createElement(AttentionTab, props({ t: tEn, useSessions: readySessions })))
+    expect(html).toContain('Inbox')
+    expect(html).toContain('Waiting for you')
+    expect(html).toContain(en['attention.emptyWaiting'])
+    expect(html).toContain('Just completed')
+    assertEnglishUiClean(html, 'AttentionTab empty en')
+
+    const unresolved = (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({ byId: {} })
+    const boundedHtml = renderToStaticMarkup(createElement(AttentionTab, props({ t: tEn, useSessions: unresolved })))
+    expect(boundedHtml).toContain('data-attention-empty-bounded')
+    expect(boundedHtml).toContain('within the covered boundary')
+    assertEnglishUiClean(boundedHtml, 'AttentionTab bounded empty en')
+  })
+
+  it('en 填充态与边界态（多问题/缺工具名审批/带理由审批/未解析工作区）：zh/en 均干净', async () => {
+    const missingTool = buildApprovalCopy(undefined, undefined)
+    const approvalReason = buildApprovalCopy('bash', 'Deploy scripts check')
+    const multiQ = buildQuestionCopy(['First question', 'Second question'])
+    const missingQ = buildQuestionCopy([])
+    const live: LivePending[] = [
+      { kind: 'approval', sessionId: 's-missing', what: missingTool.what, whatToken: missingTool.whatToken, since: 1_000 },
+      { kind: 'approval', sessionId: 's-bash', what: approvalReason.what, whatToken: approvalReason.whatToken, ...(approvalReason.detail === undefined ? {} : { detail: approvalReason.detail }), since: 2_000 },
+      { kind: 'question', sessionId: 's-multi', what: multiQ.what, ...(multiQ.whatToken === undefined ? {} : { whatToken: multiQ.whatToken }), ...(multiQ.detail === undefined ? {} : { detail: multiQ.detail }), since: 3_000 },
+      { kind: 'question', sessionId: 's-q0', what: missingQ.what, ...(missingQ.whatToken === undefined ? {} : { whatToken: missingQ.whatToken }), since: 4_000 },
+    ]
+    const unresolvedSessions = (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({ byId: {} })
+    const hostEn = await mount(createElement(AttentionTab, props({ t: tEn, getPending: () => live, useSessions: unresolvedSessions })))
+    const textEn = hostEn.textContent ?? ''
+    expect(textEn).toContain('(tool name missing)')
+    expect(textEn).toContain('bash: Deploy scripts check')
+    expect(textEn).toContain('First question (2 questions)')
+    expect(textEn).toContain('(question missing)')
+    expect(textEn).toContain('The workspace is not ready yet')
+    assertEnglishUiClean(textEn, 'AttentionTab populated en')
+
+    const hostZh = await mount(createElement(AttentionTab, props({ t: tZh, getPending: () => live, useSessions: unresolvedSessions })))
+    const textZh = hostZh.textContent ?? ''
+    expect(textZh).toContain('（工具名缺失）')
+    expect(textZh).toContain('bash：Deploy scripts check')
+    expect(textZh).toContain('First question（共 2 个问题）')
+    expect(textZh).toContain('（问询内容缺失）')
   })
 })

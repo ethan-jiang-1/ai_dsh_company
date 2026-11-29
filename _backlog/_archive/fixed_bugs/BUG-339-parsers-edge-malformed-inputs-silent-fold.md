@@ -57,7 +57,7 @@ console.log('qs:', pendingQuestions([{ type: 'tool/call', time: 1, data: { callI
 ## 失败类与同类排查
 
 - **失败类**：宽松解析静默归一化（[`BUG-313`](BUG-313-startup-options-bad-shape-silent-empty.md) / [`BUG-324`](BUG-324-deliverables-catalog-field-shape-silent.md) / [`BUG-303`](BUG-303-ledger-malformed-rows-silent-drop.md) 同族）。
-- **同类排查**：同步核对了 `parseStartupSettingsState`（已有 `deliveryMode: number` 显式兼容契约 [`startup-load.spec.ts:98`](../../../tests/client/startup/startup-load.spec.ts#L98)，不列入坏形状；`updatedAt` 非字符串仍宜在校验时注意不误破旧盘）。
+- **同类排查**：同步核对了 `parseStartupSettingsState`（已有 `deliveryMode: number` 显式兼容契约 [`startup-load.spec.ts:98`](../../../tests/client/startup/startup-handlers.spec.ts)，不列入坏形状；`updatedAt` 非字符串仍宜在校验时注意不误破旧盘）。
 
 ## 修复方案与范围
 

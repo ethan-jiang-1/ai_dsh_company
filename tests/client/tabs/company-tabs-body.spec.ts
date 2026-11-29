@@ -109,20 +109,21 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
         })))
         await new Promise(resolve => { setTimeout(resolve, 10) })
       })
-      const btn = host.querySelector('.wk-row-button') as HTMLButtonElement | null
+      const rowWraps = [...host.querySelectorAll('[role="listitem"]')]
+      expect(rowWraps).toHaveLength(5)
+      const btn = rowWraps[0]?.querySelector('button') as HTMLButtonElement | null
       await act(async () => { btn?.click() })
       expect(clickedMember).not.toBeNull()
       expect(host.querySelector('[data-presence-aside="m-lead"]')).toBeNull()
-      expect(host.querySelector('.wk-lead-note')).toBeNull()
-      expect(host.querySelectorAll('.wk-presence-row')).toHaveLength(5)
+      expect(host.textContent).not.toContain('当前主会话')
       for (const role of ['ceo', 'vp-eng', 'cfo', 'coo', 'cmo']) {
-        expect(host.querySelector(`.wk-presence-row .wk-role-badge[data-wk-role="${role}"]`)).not.toBeNull()
+        expect(host.querySelector(`[role="listitem"] [data-wk-role="${role}"]`)).not.toBeNull()
       }
-      expect(host.querySelector('.wk-row-head .wk-row-aside-cell')).not.toBeNull()
-      const rowWraps = [...host.querySelectorAll('.wk-row-wrap')]
-      expect(rowWraps.length).toBeGreaterThan(1)
+      // BUG-386: header row and every member row must keep the same column count (2 children: row + aside column) when aside is active
+      const presenceHeader = host.querySelector('[role="list"]')?.previousElementSibling
+      expect(presenceHeader?.children).toHaveLength(2)
       for (const wrap of rowWraps) {
-        expect(wrap.querySelector('.wk-row-aside-cell')).not.toBeNull()
+        expect(wrap.children).toHaveLength(2)
       }
       const asideBtn = host.querySelector('[data-presence-aside="m-eng"]') as HTMLButtonElement | null
       await act(async () => { asideBtn?.click() })
@@ -146,15 +147,15 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
         openMember: async () => {},
         openMemberAside: () => {},
       })))
-      expect(htmlLeadOnly).toContain('wk-presence-row')
+      expect(htmlLeadOnly).toContain('role="listitem"')
       expect(htmlLeadOnly).toContain('data-wk-role="ceo"')
-      expect(htmlLeadOnly).not.toContain('wk-row-aside-cell')
+      expect(htmlLeadOnly).not.toContain('data-presence-aside=')
 
       const htmlNoAside = renderToStaticMarkup(createElement(PresenceTab as never, props({
         useSessions: (selector: (state: unknown) => unknown) => selector(populatedState),
         openMember: async () => {},
       })))
-      expect(htmlNoAside).not.toContain('wk-row-aside-cell')
+      expect(htmlNoAside).not.toContain('data-presence-aside=')
 
       const failingFollow = (msg: string) => () => ({
         [Symbol.asyncIterator]: () => ({
@@ -218,10 +219,12 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
         await new Promise(resolve => { setTimeout(resolve, 10) })
       })
       // Click DelegationFlowPanel child node & DagPanel task nodes (teammate, subagentCatalog child, and unknown assignee)
-      const flowChild = host.querySelector('.wk-delegation-flow-row[data-clickable="true"]') as HTMLLIElement | null
+      const flowChild = host.querySelector('li[data-clickable="true"]') as HTMLLIElement | null
       await act(async () => { flowChild?.click() })
       expect(asideTarget).toEqual(['session-test', 'child-cmo'])
-      for (const dagNode of host.querySelectorAll('.wk-dag-node')) {
+      const dagNodes = [...host.querySelectorAll('[data-task-id]')]
+      expect(dagNodes).toHaveLength(3)
+      for (const dagNode of dagNodes) {
         await act(async () => { (dagNode as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })) })
         const inspectBtn = host.querySelector('[data-dag-inspect-owner]') as HTMLButtonElement | null
         if (inspectBtn !== null) {
@@ -298,7 +301,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       await act(async () => {
         root.render(createElement(TeamToolCard, { key: 'focus', toolName: 'spawn_teammate', block: stoppedBlock, inspect } as never))
       })
-      const trigger = host.querySelector('.wk-delegation-trigger') as HTMLDivElement
+      const trigger = host.querySelector('[role="button"][aria-expanded]') as HTMLDivElement
       await act(async () => { trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
       expect(host.textContent).toContain('spawned ok')
       const inspectFocus = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('查看')) as HTMLButtonElement | undefined

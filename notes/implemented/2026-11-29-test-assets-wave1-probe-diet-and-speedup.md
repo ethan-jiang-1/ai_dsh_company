@@ -31,7 +31,7 @@
 | 事实 | 唯一载体 | 边界 |
 |---|---|---|
 | 活跃探针清单（8 支）与失败类归属 | [asset-lanes.mjs](../../tools/lib/core/asset-lanes.mjs) / [test-census.spec.ts](../../tests/repo/budget/test-census.spec.ts) | `MAX_PROBES = 8`；零一次性真模型探索脚本 |
-| 侧栏 16px 角色徽标真实渲染盒守卫（G0–G3） | [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs)（`ui-scene --isolated --audit-layout`） | 活跃会话 1440×900 必测可见 `checked >= 1` + 锚点非空 fail-loud；12px CSS 宽度与六角色夹具由 [client-css.spec.ts](../../tests/client/ui/client-css.spec.ts) / [role-mark-fixture.spec.ts](../../tests/client/ui/role-mark-fixture.spec.ts) 守卫 |
+| 侧栏 16px 角色徽标真实渲染盒守卫（G0–G3） | [cdp-probe.mjs](../../probes/browser-visual/cdp-probe.mjs)（`ui-scene --isolated --audit-layout`） | 活跃会话 1440×900 必测可见 `checked >= 1` + 锚点非空 fail-loud；12px CSS 宽度与六角色夹具由 [client-css.spec.ts](../../tests/client/ui/client-css.spec.ts) / [role-mark-fixture.spec.ts](../../tests/client/ui/role-badge.spec.ts) 守卫 |
 | 静态审计规则 R1–R5 秒级单测 + 全仓强制门 | [company-static-audit.spec.ts](../../tests/tools/company-static-audit.spec.ts) + `pnpm lint` | 单测 < 2s 测规则正确性；全仓 178 文件扫描归 `pnpm lint` |
 | 覆盖率棘轮基线（242 文件） | [coverage-baseline.json](../../checks/lib/coverage-baseline.json) | 7 个孤立 `probes/lib/*.mjs` 经 `--drop` 退册；其余只升不降 |
 

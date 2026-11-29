@@ -48,7 +48,7 @@ describe('Wave S2 CompanyGuideHub', () => {
     expect(parts.upstream.map(item => item.kind)).toEqual(['files'])
   })
 
-  it('renders company .wk-guide-entry-label entries, split presets, and passes through upstream files openTab', async () => {
+  it('renders company guide entries, split presets, and passes through upstream files openTab', async () => {
     const openTab = vi.fn()
     const openSplit = vi.fn()
     const host = document.createElement('div')
@@ -66,8 +66,10 @@ describe('Wave S2 CompanyGuideHub', () => {
       } as unknown as ComponentProps<typeof CompanyGuideHub>))
     })
 
-    const labels = Array.from(host.querySelectorAll('.wk-guide-entry-label')).map(el => el.textContent?.trim())
-    expect(labels).toEqual(['作战板', '团队'])
+    const companyEntries = Array.from(host.querySelectorAll('[data-sidebar-right-guide-entry^="company-"]'))
+    expect(companyEntries.map(el => el.getAttribute('data-sidebar-right-guide-entry'))).toEqual(['company-ops', 'company-team'])
+    expect(companyEntries[0]?.textContent).toContain('作战板')
+    expect(companyEntries[1]?.textContent).toContain('团队')
 
     const opsEntry = host.querySelector('[data-sidebar-right-guide-entry="company-ops"]') as HTMLButtonElement | null
     expect(opsEntry).not.toBeNull()
@@ -117,7 +119,8 @@ describe('Wave S2 CompanyGuideHub', () => {
       } as unknown as ComponentProps<typeof CompanyGuideHub>))
     })
     expect(host.querySelector('[data-custom-icon="1"]')).not.toBeNull()
-    expect(host.querySelector('.wk-guide-tools')).toBeNull()
+    expect(host.textContent).not.toContain(zh['guide.upstreamSection'])
+    expect(host.querySelector('[data-sidebar-right-guide-entry="files"]')).toBeNull()
 
     act(() => { root.unmount() })
     host.remove()

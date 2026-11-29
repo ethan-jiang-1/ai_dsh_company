@@ -262,7 +262,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
       await Promise.resolve()
     })
     assertEnglishUiClean(host.textContent ?? '', 'SignoffComposerCard !answerable en')
-    const cardRo = host.querySelector('.wk-signoff-composer') as HTMLElement
+    const cardRo = host.firstElementChild as HTMLElement
     expect(cardRo).not.toBeNull()
     await act(async () => {
       cardRo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -279,7 +279,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
       }))
       await Promise.resolve()
     })
-    const card1 = host.querySelector('.wk-signoff-composer') as HTMLElement
+    const card1 = host.firstElementChild as HTMLElement
     expect(document.activeElement, 'answerable SignoffComposerCard should receive initial DOM focus').toBe(card1)
 
     const outsideInput = document.createElement('input')
@@ -309,7 +309,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
       }))
       await Promise.resolve()
     })
-    const card2 = host.querySelector('.wk-signoff-composer') as HTMLElement
+    const card2 = host.firstElementChild as HTMLElement
     await act(async () => {
       card2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       await Promise.resolve()

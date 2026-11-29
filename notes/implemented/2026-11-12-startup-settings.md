@@ -72,7 +72,7 @@
 - `pnpm typecheck`：绿（pack 两面 + tests/client/host/lib/content/harness）。
 - `pnpm test`：**231 files / 1704 tests passed**（新增 5 个 spec：`tests/lib/startup/startup-settings.spec.ts` 13 项、
   `tests/host/startup/startup-store.spec.ts` 8 项、`tests/host/startup/startup-prompt.spec.ts` 4 项、
-  `tests/host/commands/settings-command.spec.ts` 8 项、`tests/client/startup/strategy-button.spec.ts` 4 项）。
+  `tests/host/commands/settings-command.spec.ts` 8 项、`tests/client/startup/strategy-panel.spec.ts` 4 项）。
 - `pnpm verify`：ALL PASS（含 `ui-expected-freshness` 刷新后复跑）。
 - `node checks/lanes/ui-scene.entry.mjs --isolated --refresh-expected` → 金样更新为 10 页签；
   随后 `--expected` 复核 `金样一致（10 个页签）`、`ALL PASS（自起实例 + 全部公司页签 + 浏览器错误环零命中）`；

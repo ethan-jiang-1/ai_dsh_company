@@ -1,21 +1,26 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-11-27：把 DagPanel ResizeObserver useEffect 依赖改回 [] 或改回写死 id="wk-arrow-wait" ⇒ 空态先挂后再加节点 observer 不触发且双面板 SVG marker ID 冲突（BUG-395）；还原后绿。BUG-395
+// 负例留证 2026-11-27：DelegationFlowPanel 直接渲染裸 preset/mode 且 delegation-tree labelOf 未剥离 session- 前缀 ⇒ 中文列表印出 ceo/subagent/continuable 与 session-xxx（BUG-397）；还原后绿。BUG-397
 /**
- * DagPanel 渲染结构 keyless 回归（2026-09-25 实验现场红证立的钉）：
- * CSS 动画的 transform 会覆盖 SVG <g> 的 transform 定位属性 ⇒ 定位与动画必须**分层**——
- * 外层 g 只带 translate(x,y)，内层 g 才带 wk-node（动画）。合并一层 = 动画结束态把定位吃掉，
- * 所有节点堆到 (0,0)（依赖图"只剩左上角一个"的事故形态）。client-load 看不见这类错
- * （不开会话不渲染面板），静态渲染是这层唯一 keyless 防线。
+ * DagPanel & DelegationFlowPanel 渲染结构、自适应缩放、无障碍与双语完整 keyless 回归。
  */
 import { act, createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
-import { renderToString } from 'react-dom/server'
+import { renderToStaticMarkup, renderToString } from 'react-dom/server'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { dagDependencyChain, DagPanel, fitScale, wrapTitle } from '../../../packages/company-pack/src/client/tabs/company-panels.tsx'
 import { PanelFrame } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
-import { en, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { DelegationFlowPanel } from '../../../packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx'
+import { en } from '../../../packages/company-pack/src/client/locales.ts'
+import { buildDelegationTree } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 import { layoutDag } from '../../../packages/company-pack/src/lib/presence/dag.ts'
 import type { TaskRow } from '../../../packages/company-pack/src/lib/presence/board.ts'
+import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { translateWithLocaleRuntime } from '../../support/company-slot-runtime.ts'
+
+const ROOT = resolve('.')
 
 const task = (id: string, blockedBy: readonly string[] = [], status: TaskRow['status'] = 'pending'): TaskRow =>
   ({ id, subject: `任务 ${id}`, status, blockedBy, ownerName: 'vp-eng', description: '', ready: blockedBy.length === 0, revision: 1, revisionGap: false, statusGap: false })
@@ -27,46 +32,37 @@ describe('DagPanel 渲染结构（定位/动画分层）', () => {
 
   it('节点全渲染（含 owner 与状态徽章）', () => {
     for (const id of ['a', 'b', 'c', 'd']) expect(html).toContain(`任务 ${id}`)
-    expect(html).toContain('wk-dag-owner')
+    expect(html).toContain('vp-eng')
   })
 
-  it('定位层数：外层 g 带 translate 且不带 wk-node（每节点 3 处 translate：定位 + 内容 + meta）', () => {
+  it('定位层数：外层 g 带 translate 且内层独立 g 承接节点动画（每节点 3 处 translate：定位 + 内容 + meta）', () => {
     const positioned = (html.match(/transform="translate\(/g) ?? []).length
     expect(positioned).toBe(4 * 3)
-    // 事故形态回归钉：wk-node 与 transform 出现在同一个 g 上 = 动画会吃定位。
-    expect(html).not.toMatch(/class="wk-node"[^>]*transform=|transform="[^"]*"[^>]*class="wk-node"/)
-  })
-
-  it('动画层数 = 节点数：wk-node 在内层独立 g 上', () => {
-    expect((html.match(/class="wk-node"/g) ?? []).length).toBe(4)
+    // 事故形态回归钉：节点动画层（data-task-id）与定位 transform 不得合并在同一个 <g> 上。
+    expect(html).not.toMatch(/<g[^>]*data-task-id="[^"]*"[^>]*transform=|<g[^>]*transform="[^"]*"[^>]*data-task-id=/)
+    expect((html.match(/data-task-id="/g) ?? []).length).toBe(4)
   })
 
   it('边带箭头 marker', () => {
-    expect(html).toContain('marker-end')
-    expect(html).toContain('wk-arrow')
+    expect(html).toContain('marker-end="url(#')
+    expect(html).toContain('<marker ')
   })
 })
 
 describe('DagPanel 画布自适应栏宽（2026-09-28 两轮试用反馈：右缘裁切 + Safari 文字堆角）', () => {
-  /* 第一轮：定宽 832px 的图在 ~731px 栏里右缘拦腰裁切 ⇒ 要缩放。
-     第二轮：CSS 宽度缩放（max-width:100%）在 Safari 里 foreignObject 的 HTML 不跟缩——
-     卡和线缩了、文字堆向左上角 ⇒ 改 **transform: scale()**（绘制级，整面一起缩）。 */
   it('fitScale：fit 容器宽优先、0.75 下限、宽容器不放大', () => {
-    expect(fitScale(731, 832)).toBeCloseTo(731 / 832, 5) // 现场：832px 图在 731px 栏 → 0.879
-    expect(fitScale(500, 832)).toBe(0.75) // 触底：再小字不可读，回退横向滚动
-    expect(fitScale(2000, 832)).toBe(1) // 容器更宽也不放大（只缩不放）
-    expect(fitScale(0, 832)).toBe(1) // 未测得容器宽（SSR/首帧）：不缩放
+    expect(fitScale(731, 832)).toBeCloseTo(731 / 832, 5)
+    expect(fitScale(500, 832)).toBe(0.75)
+    expect(fitScale(2000, 832)).toBe(1)
+    expect(fitScale(0, 832)).toBe(1)
   })
 
-  it('svg 用 transform 缩放（Safari 安全）且带量宽 wrapper；不用 CSS 宽度缩放', () => {
+  it('svg 用 transform 缩放（Safari 安全），不用 CSS 宽度缩放', () => {
     const html = renderToString(createElement(DagPanel, {
       layout: layoutDag([task('a'), task('b'), task('c'), task('d')]),
-    })) // 4 根并行一层 = 832px（现场 731px 栏里会裁切的形状）
-    expect(html).toContain('wk-dag-fit') // 外层量容器宽的 wrapper（ResizeObserver 挂点）
-    // 只断言 **style 属性**：整页正则会被无关 class 名（含 max-width 字样）误伤；
-    // 也不行只断 <svg> 标签——宽度缩放若加在 wrapper 上同样是事故形态（Safari 文字堆角）。
+    }))
     const inlineStyles = [...html.matchAll(/style="([^"]*)"/g)].map(match => match[1] ?? '').join(';')
-    expect(inlineStyles).toMatch(/transform:scale\(/) // 绘制级缩放（SSR 首帧 scale=1，测得后再缩）
+    expect(inlineStyles).toMatch(/transform:scale\(/)
     expect(inlineStyles, 'CSS 宽度缩放已被 Safari 事故证伪').not.toMatch(/max-width/)
     expect(inlineStyles, '旧下限机制由 fitScale 接管').not.toMatch(/min-width/)
   })
@@ -83,23 +79,24 @@ describe('DagPanel 画布自适应栏宽（2026-09-28 两轮试用反馈：右�
       action: createElement('button', { type: 'button' }, '重画'),
       children: null,
     }))
-    expect(html).toContain('重画') // action 槽进页签头（与「浮出」同簇）
-    expect(html).toContain('实时') // 默认新鲜度文案：推送面板说真话，不再假装 5 秒轮询
+    expect(html).toContain('重画')
+    expect(html).toContain('实时')
     expect(html).not.toContain('每 5 秒')
   })
 
   it('节点内容禁用 foreignObject（「文字堆左上角」整类问题的根因，2026-09-28 移除防回潮）', () => {
     const html = renderToString(createElement(DagPanel, { layout: layoutDag([task('a'), task('b', ['a'])]) }))
     expect(html).not.toContain('foreignObject')
-    expect(html).toContain('wk-dag-node-title') // 文字仍由依赖图标题元素承载（现在是 SVG text）
+    expect(html).toContain('<text ')
+    expect(html).toContain('任务 a')
   })
 
   it('wrapTitle：短标题单行、长标题两行带省略号、单字超宽不死循环', () => {
     expect(wrapTitle('短标题', 145)).toEqual(['短标题', null])
     const [line1, line2] = wrapTitle('T7 CFO 互审 VP-Sales 稿（报价区间 ↔ 毛利底线与签字线）', 145)
-    expect(line2).not.toBeNull() // 长标题折两行
-    expect(line1!.length + line2!.length).toBeLessThan(40) // 且有截断
-    expect(wrapTitle('长', 1)[0]).toBe('长') // 单字超宽不死循环
+    expect(line2).not.toBeNull()
+    expect(line1!.length + line2!.length).toBeLessThan(40)
+    expect(wrapTitle('长', 1)[0]).toBe('长')
   })
 })
 
@@ -118,35 +115,29 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
     expect(html).toContain('等 1 项')
   })
 
-  it('进行中不得被读成可开工：两态各自只出一种文案', () => {
+  it('进行中不得被读成可开工：两态各自只出一种文案且徽章色调分离', () => {
     const inProgress = renderToString(createElement(DagPanel, { layout: layoutDag([task('a', [], 'in_progress')]) }))
     expect(inProgress).toContain('进行中')
     expect(inProgress).not.toContain('可开工')
     const pending = renderToString(createElement(DagPanel, { layout: layoutDag([task('a')]) }))
     expect(pending).toContain('可开工')
     expect(pending).not.toContain('进行中')
-  })
-
-  it('进行中徽章用独立样式，不与可开工共用 wk-dag-ready', () => {
-    const inProgress = renderToString(createElement(DagPanel, { layout: layoutDag([task('a', [], 'in_progress')]) }))
-    expect(inProgress).toContain('wk-dag-progress')
-    expect(inProgress, '进行中再穿可开工的绿色 = 同一枚徽章两个意思').not.toContain('wk-dag-ready')
-    const pending = renderToString(createElement(DagPanel, { layout: layoutDag([task('a')]) }))
-    expect(pending).toContain('wk-dag-ready')
-    expect(pending).not.toContain('wk-dag-progress')
+    const inProgressBadge = /<text[^>]*>进行中<\/text>/.exec(inProgress)?.[0]
+    const pendingBadge = /<text[^>]*>可开工<\/text>/.exec(pending)?.[0]
+    expect(inProgressBadge).toBeDefined()
+    expect(pendingBadge).toBeDefined()
+    expect(inProgressBadge).not.toBe(pendingBadge)
   })
 
   it('箭头 = 双 marker 显式上色（不依赖 SVG2 context-stroke）且双实例 marker ID 互不冲突（BUG-395）', () => {
     const layout = layoutDag([task('a', [], 'completed'), task('b', ['a']), task('c', ['b'])])
     const htmlBoth = renderToString(createElement(Fragment, null, createElement(DagPanel, { layout }), createElement(DagPanel, { layout })))
-    const waitIds = [...htmlBoth.matchAll(/id="([^"]*wk-arrow-wait)"/g)].map(m => m[1]!)
-    const doneIds = [...htmlBoth.matchAll(/id="([^"]*wk-arrow-done)"/g)].map(m => m[1]!)
+    const waitIds = [...htmlBoth.matchAll(/id="([^"]*arrow-wait)"/g)].map(m => m[1]!)
+    const doneIds = [...htmlBoth.matchAll(/id="([^"]*arrow-done)"/g)].map(m => m[1]!)
     expect(waitIds).toHaveLength(2)
     expect(doneIds).toHaveLength(2)
     expect(waitIds[0]).not.toBe(waitIds[1])
     expect(doneIds[0]).not.toBe(doneIds[1])
-    expect(htmlBoth).toContain('wk-arrow-tip-wait')
-    expect(htmlBoth).toContain('wk-arrow-tip-done')
     expect(htmlBoth, 'context-stroke 在 Safari 无信号，不支持时箭头会变黑').not.toContain('context-stroke')
     for (const id of doneIds) expect(htmlBoth).toContain(`url(#${id})`)
     for (const id of waitIds) expect(htmlBoth).toContain(`url(#${id})`)
@@ -221,10 +212,7 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
       act(() => { nodeT2.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })) })
       expect(nodeT2.getAttribute('data-selected')).toBe('true')
 
-      const tEn = ((k: CompanyKey, p?: Record<string, string | number>) => {
-        const s = en[k]
-        return p === undefined ? s : s.replace(/\{(\w+)\}/g, (_m, name: string) => String(p[name] ?? ''))
-      }) as unknown as CompanyT
+      const tEn = translateWithLocaleRuntime(en)
       const enHtml = renderToString(createElement(DagPanel, {
         layout: layoutDag([task('a'), task('b'), task('c', ['a', 'b'])]),
         t: tEn,
@@ -236,5 +224,146 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
       act(() => { root.unmount() })
       host.remove()
     }
+  })
+
+  it('DAG 视觉夹具：7 节点/6 边三态同屏 + 21 节点串行链并支持 DAG_VISUAL_EMIT 发射', () => {
+    const fxTask = (id: string, blockedBy: readonly string[] = [], status: TaskRow['status'] = 'pending', ownerName = 'vp-eng'): TaskRow =>
+      ({ id, subject: `T${id} 任务标题示例`, status, blockedBy, ownerName, description: '', ready: false, revision: 1, revisionGap: false, statusGap: false })
+    const fixtureTasks: readonly TaskRow[] = [
+      fxTask('1', [], 'completed', 'vp-sales'),
+      fxTask('2', [], 'completed', 'cfo'),
+      fxTask('3', ['1'], 'in_progress', 'vp-eng'),
+      fxTask('4', ['1', '2'], 'pending', 'coo'),
+      fxTask('5', ['3'], 'pending', 'vp-sales'),
+      fxTask('6', ['3', '4'], 'pending', 'cfo'),
+      fxTask('7', ['ghost'], 'pending', 'coo'),
+    ]
+    const layout = layoutDag(fixtureTasks)
+    const svg = renderToString(createElement(DagPanel, { layout }))
+    expect(layout.nodes).toHaveLength(7)
+    expect(layout.edges).toHaveLength(6)
+    expect((svg.match(/data-task-id="/g) ?? []).length).toBe(7)
+
+    const chainTasks = Array.from({ length: 21 }, (_, index) =>
+      fxTask(String(index + 1), index === 0 ? [] : [String(index)], 'pending', 'vp-eng'))
+    const chainLayout = layoutDag(chainTasks)
+    const chainSvg = renderToString(createElement(DagPanel, { layout: chainLayout }))
+    expect(chainLayout.nodes).toHaveLength(21)
+    expect((chainSvg.match(/data-task-id="/g) ?? []).length).toBe(21)
+
+    const stylesSource = readFileSync(join(ROOT, 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+    const start = stylesSource.indexOf('const CSS = `') + 'const CSS = `'.length
+    const css = stylesSource.slice(start, stylesSource.indexOf('`', start))
+    expect(css.length).toBeGreaterThan(1000)
+
+    const emit = (process.env as Record<string, string | undefined>).DAG_VISUAL_EMIT
+    if (emit !== undefined && emit !== '') {
+      writeFileSync(emit, JSON.stringify({ svg, css, tasks: fixtureTasks.length, edges: layout.edges.length, chainSvg, chainNodes: chainLayout.nodes.length, chainHeight: chainLayout.height }), 'utf8')
+    }
+  })
+})
+
+// 负例留证 2026-11-23：把 missing 标签改回硬编码英文 ⇒ 中文用例红（BUG-337）。
+describe('DelegationFlowPanel（只读树、BUG-337、BUG-397、BUG-418 键盘与交互）', () => {
+  const tEn = translateWithLocaleRuntime(en)
+
+  it('渲染流程头、节点、preset/mode/depth 与空态，不伪造终态', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        root: { displayTitle: 'CEO', running: true, projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'w1', label: 'worker-1', mode: 'subagent' }, { id: 'w2', label: 'worker-2', mode: 'subagent' }] } },
+        w1: { parentId: 'root', origin: 'subagent', running: true, projectionValues: { agentPreset: 'worker', subagentTiming: { lastTurnCompleted: true } } },
+        w2: { parentId: 'root', origin: 'subagent', running: false, projectionValues: { agentPreset: 'worker', subagentTiming: { lastTurnCompleted: false } } },
+      },
+    }, 'root')
+    const html = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree }))
+    expect(html).toContain('委派流程')
+    expect(html).toContain('3 个节点')
+    expect(html).toContain('最深 1 层')
+    expect(html).toContain('终态由运行态状态实时同步')
+    expect(html).toContain('worker-1')
+    expect(html).toContain('worker-2')
+    expect(html).toContain('data-company-delegation="flow"')
+    expect(html).toContain('data-last="true"')
+    expect(html).toContain('完成')
+    expect(html).toContain('未完成')
+
+    const interrupted = buildDelegationTree({ byId: { root: { displayTitle: 'Lead', projectionValues: { subagentCatalog: [{ id: 'x', mode: 'continuable' }] } }, x: { parentId: 'root', origin: 'subagent', projectionValues: { companyDelegationTerminal: { lastTurnEnd: 'interrupted' } } } } }, 'root')
+    expect(renderToStaticMarkup(createElement(DelegationFlowPanel, { tree: interrupted }))).toContain('中断')
+
+    const emptyHtml = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree: buildDelegationTree({ byId: {} }, 'root') }))
+    expect(emptyHtml).toContain('当前会话还没有委派记录')
+    expect(emptyHtml).not.toContain('data-company-delegation="flow"')
+  })
+
+  it('BUG-337 & BUG-397：缺失标签本地化、ceo/subagent/continuable 本地化与 session- 前缀剥离', () => {
+    const missingTree = buildDelegationTree({
+      byId: { root: { displayTitle: 'Lead', projectionValues: { subagentCatalog: [{ id: 'gone', label: 'vp-eng', mode: 'one-shot' }] } } },
+    }, 'root')
+    expect(renderToStaticMarkup(createElement(DelegationFlowPanel, { tree: missingTree }))).toContain('缺失')
+    const enMissing = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree: missingTree, t: tEn }))
+    expect(enMissing).toContain('>missing<')
+    expect(enMissing).toContain('>One-shot<')
+    assertEnglishUiClean(enMissing)
+
+    const richTree = buildDelegationTree({
+      byId: {
+        'session-root01': { running: true, projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'session-ff123456', mode: 'continuable' }] } },
+        'session-ff123456': { parentId: 'session-root01', origin: 'subagent', running: false, projectionValues: { agentPreset: 'subagent' } },
+      },
+    }, 'session-root01')
+    expect(richTree.root?.label).toBe('root01')
+    expect(richTree.nodes[1]?.label).toBe('ff123456')
+
+    const zhHtml = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree: richTree }))
+    expect(zhHtml).toContain('>CEO · 首席执行官<')
+    expect(zhHtml).toContain('>子代理<')
+    expect(zhHtml).toContain('>持续对话<')
+    expect(zhHtml).not.toContain('>ceo<')
+    expect(zhHtml).not.toContain('>subagent<')
+    expect(zhHtml).not.toContain('>continuable<')
+
+    const enRich = renderToStaticMarkup(createElement(DelegationFlowPanel, { tree: richTree, t: tEn }))
+    expect(enRich).toContain('>Subagent<')
+    expect(enRich).toContain('>Continuable<')
+    assertEnglishUiClean(enRich)
+  })
+
+  it('W2 & BUG-418：点击/键盘 Enter 子节点触发 onInspectNode，根节点与缺失节点提示无可打开', async () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const interactiveTree = buildDelegationTree({
+      byId: {
+        root: { displayTitle: 'CEO', running: true, projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'child-1', label: 'vp-eng', mode: 'subagent' }, { id: 'gone-1', label: 'cfo', mode: 'custom-mode' }] } },
+        'child-1': { parentId: 'root', origin: 'subagent', running: false, projectionValues: { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'aborted' } } },
+      },
+    }, 'root')
+    const onInspectNode = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(DelegationFlowPanel, { tree: interactiveTree, onInspectNode }))
+    })
+    const rows = [...host.querySelectorAll('li')] as HTMLLIElement[]
+    await act(async () => { rows[0]!.click() })
+    expect(onInspectNode).not.toHaveBeenCalled()
+    expect(rows[0]!.getAttribute('data-selected')).toBeNull()
+    expect(rows[0]!.getAttribute('tabindex')).toBeNull()
+    expect(host.querySelector('[role="status"]')?.textContent).toBeTruthy()
+
+    await act(async () => { rows[1]!.click() })
+    expect(onInspectNode).toHaveBeenCalledWith(expect.objectContaining({ id: 'child-1' }))
+    expect(rows[1]!.getAttribute('tabindex')).toBe('0')
+    expect(rows[1]!.getAttribute('role')).toBe('button')
+    expect(host.querySelector('[role="status"]')).toBeNull()
+    await act(async () => {
+      rows[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    expect(onInspectNode).toHaveBeenCalledTimes(2)
+
+    await act(async () => { rows[2]!.click() })
+    expect(host.querySelector('[role="status"]')?.textContent).toBeTruthy()
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })

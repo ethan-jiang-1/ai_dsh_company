@@ -11,7 +11,9 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CultivationTab } from '../../../packages/company-pack/src/client/tabs/CultivationTab.tsx'
-import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -133,5 +135,80 @@ describe('培养页签：外壳、viewer 角色与真实记录（R5-06）', () =
       })))
     })
     expect(host.textContent).toContain('请选择负责的角色')
+  })
+})
+
+describe('CultivationTab i18n（en 填充态 / 边界态 / 损坏诊断）', () => {
+  const tEn = translateWith(en)
+
+  it('en：journal、open+adopted 记录、feedback note 不漏中文', async () => {
+    const openMd = [
+      '---',
+      'schema: 2',
+      'kind: correction',
+      'targetRole: ceo',
+      'proposerRole: vp-eng',
+      'proposerKind: agent',
+      'work: Audit handoff',
+      'expectation: Check all boundaries',
+      'status: open',
+      'source: （会话内提交）',
+      '---',
+      'Body details in plain English.',
+    ].join('\n')
+    const host = await mount(createElement(CultivationTab, props({
+      t: tEn,
+      useSessions: (selector: (state: { byId: Record<string, unknown> }) => unknown) =>
+        selector({ byId: { 'session-lead': { origin: undefined, cwd: '/ws/company' } } }),
+      cultivationActions: () => ({ run: async () => ({ ok: true, text: 'ok' }) }),
+      cultivationFiles: {
+        listJournal: async () => ['j1.md'],
+        readHead: async () => '# Journal item one\nDetails',
+        readJournalMore: async () => null,
+        listRecords: async () => ({ ok: true as const, names: ['20261123-080000-r1.md', 'bad.md'] }),
+        readRecordHead: async (_s: string, path: string) => (path.includes('bad') ? null : openMd),
+        readRecord: async (_s: string, path: string) =>
+          path.includes('bad') ? { ok: false as const, reason: 'read-denied: cultivation/records/bad.md' } : { ok: true as const, eof: true, text: openMd },
+      },
+    })))
+    expect(host.textContent).toContain('Needs me')
+    expect(host.textContent).toContain('source: submitted in-session')
+    assertEnglishUiClean(host.textContent ?? '', 'CultivationTab populated en')
+  })
+
+  // 负例留证 2026-11-23：把损坏诊断改回 lib 中文串（或删掉 contextProblem 渲染）⇒ 本用例红（en 漏中文/背景静默消失）。BUG-334
+  it('BUG-334：en 损坏 verificationHistory 与 contexts 都给英文告警，零中文', async () => {
+    const openCorrupt = [
+      '---', 'schema: 2', 'kind: correction', 'targetRole: ceo', 'proposerRole: ceo', 'proposerKind: agent',
+      'work: Keep handoffs clean', 'expectation: check the boundary', 'status: open', 'contexts: %ZZ',
+      '---', 'Body in English.',
+    ].join('\n')
+    const adoptedCorrupt = [
+      '---', 'schema: 2', 'kind: correction', 'targetRole: ceo', 'proposerRole: ceo', 'proposerKind: agent',
+      'work: Keep handoffs clean', 'expectation: check the boundary', 'status: adopted', 'methodSlug: retry-check',
+      'verification: pass', 'verificationHistory: %E0%A4%A', 'decidedAt: 2026-11-23T08:00:00.000Z',
+      '---', 'Body in English.',
+    ].join('\n')
+    const contents: Record<string, string> = { 'open.md': openCorrupt, 'adopted.md': adoptedCorrupt }
+    const host = await mount(createElement(CultivationTab, props({
+      t: tEn,
+      useSessions: (selector: (state: { byId: Record<string, unknown> }) => unknown) =>
+        selector({ byId: { 'session-lead': { origin: undefined, cwd: '/ws/company' } } }),
+      cultivationActions: () => ({ run: async () => ({ ok: true, text: 'ok' }) }),
+      cultivationFiles: {
+        listJournal: async () => [],
+        readHead: async () => null,
+        readJournalMore: async () => null,
+        listRecords: async () => ({ ok: true as const, names: ['open.md', 'adopted.md'] }),
+        readRecordHead: async (_s: string, path: string) => contents[path.split('/').pop() ?? ''] ?? null,
+        readRecord: async (_s: string, path: string) => {
+          const text = contents[path.split('/').pop() ?? '']
+          return text === undefined ? { ok: false as const, reason: 'missing' } : { ok: true as const, eof: true, text }
+        },
+      },
+    })))
+    expect(host.textContent).toContain('Verification history is malformed')
+    expect(host.textContent).toContain('Background context is malformed')
+    assertEnglishUiClean(host.textContent ?? '', 'CultivationTab corrupt records en')
   })
 })

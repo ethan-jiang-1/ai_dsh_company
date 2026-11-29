@@ -36,7 +36,7 @@ describe('Brand', () => {
   it('DreamTeamHeroMark 渲染梦之队 Hero 徽标并纯用 --dsw-alias-* 令牌（W1）', () => {
     const html = renderToStaticMarkup(createElement(DreamTeamHeroMark, { size: 36, className: 'custom' }))
     expect(html).toContain('data-company-hero-brand')
-    expect(html).toContain('wk-hero-brand-mark custom')
+    expect(html).toMatch(/class="[^"]*\bcustom\b[^"]*"/)
     expect(html).toContain('--dsw-alias-brand-primary')
     expect(html).toContain('<svg')
   })
@@ -45,7 +45,7 @@ describe('Brand', () => {
     const html = renderToStaticMarkup(createElement(DreamTeamSidebarMark, { size: 24, className: 'rail' }))
     expect(html).toContain('data-company-sidebar-brand')
     expect(html).not.toContain('data-company-hero-brand')
-    expect(html).toContain('wk-sidebar-brand-mark rail')
+    expect(html).toMatch(/class="[^"]*\brail\b[^"]*"/)
     expect(html).toContain('--dsw-alias-brand-primary')
     expect(html).toContain('<svg')
   })

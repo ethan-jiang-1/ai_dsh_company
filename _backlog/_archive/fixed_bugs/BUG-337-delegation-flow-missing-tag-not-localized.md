@@ -54,7 +54,7 @@ console.log(renderToStaticMarkup(createElement(DelegationFlowPanel, {
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx`、`tests/client/tabs/delegation-flow-panel.spec.ts`
-- 红：`pnpm test tests/client/tabs/delegation-flow-panel.spec.ts` —— 还原前 1 failed（中文界面出现裸 `missing`）
-- 绿：`pnpm test tests/client/tabs/delegation-flow-panel.spec.ts` —— 全绿（zh「缺失」/ en `missing`）
+- 改动面：`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/tabs/DelegationFlowPanel.tsx`、`tests/client/tabs/dag-panel.spec.ts`
+- 红：`pnpm test tests/client/tabs/dag-panel.spec.ts` —— 还原前 1 failed（中文界面出现裸 `missing`）
+- 绿：`pnpm test tests/client/tabs/dag-panel.spec.ts` —— 全绿（zh「缺失」/ en `missing`）
 - 提交：commit e88459fa

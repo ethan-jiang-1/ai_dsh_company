@@ -9,7 +9,7 @@
 在零新第三方 npm 依赖的前提下，针对 11-20～23 占比 **55%** 的三大高发根因族（F1 有界截断、F2 解析器宽松吞错、F4 活体↔历史多源分裂）建立生成式契约与结构防线，并修掉顺带核出的现行脆弱点：
 
 1. **加固 6 大解析器契约与双源共享提取**：
-   - [`startup-settings.ts`](../../packages/company-pack/src/lib/startup/startup-settings.ts)：`parseStartupOptionsState` 校验 `productTypes`/`deliveryModes` 数组元素必须全为 `string`，且 `wikiCheck` 在场时必须为非数组对象，否则报 `unreadable`；保留 `settingsFieldProblem` 对 legacy 数字标量的既有 [`startup-load.spec.ts`](../../tests/client/startup/startup-load.spec.ts) 兼容。
+   - [`startup-settings.ts`](../../packages/company-pack/src/lib/startup/startup-settings.ts)：`parseStartupOptionsState` 校验 `productTypes`/`deliveryModes` 数组元素必须全为 `string`，且 `wikiCheck` 在场时必须为非数组对象，否则报 `unreadable`；保留 `settingsFieldProblem` 对 legacy 数字标量的既有 [`startup-load.spec.ts`](../../tests/client/startup/startup-handlers.spec.ts) 兼容。
    - [`deliverables-index.ts`](../../packages/company-pack/src/client/data/deliverables-index.ts)：`parseCatalog` 对 `slug`/`path` 先 `trim()` 再判空，并将 `kickoff`/`type`/`result`/`summary`/`dir`/`metaProblem` 在场却给错类型（非 string）的条目跳过计入 `skipped`。
    - [`deliverables-catalog.ts`](../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts) 与 [`deliverables-catalog.mjs`](../../tools/lib/company/deliverables-catalog.mjs)：`metaProblemsOf` 在 TS 与 JS 两侧统一 `.trim()` 校验必填字段，使空/空白必填值只报一次 `缺行`，不与格式 error 双重误报。
    - [`attention.ts`](../../packages/company-pack/src/lib/presence/attention.ts) 与 [`attention-observers.ts`](../../packages/company-pack/src/client/wiring/attention-observers.ts)：抽取并复用共享安全提取 `questionsFromPayload(payload)` 与 `approvalFromPayload(payload)`；修复原 `approval/request` 与 `user-questions/request` 对 `null`/`undefined`/非数组 `questions` 解引用抛出同步异常、阻断 `next()` waterfall 的风险；`mergeAttention` 将跨源问询去重改为计数多重集（`Map<string, number>` 1:1 抵消），避免 1 条活体把 2 条同文历史问询全吞。
@@ -25,7 +25,7 @@
 ## 输掉的方案
 
 - **引入 `fast-check` 或 `StrykerJS` 到本次提交**：仓内 [`markdown-shape.property.spec.ts`](../../tests/lib/docs/markdown-shape.property.spec.ts) 已证明零依赖确定性 seeded 生成器在 Vitest 下可跑出高稳定度差分且无构建/升级税；先保持零新依赖路线，按 Tier 2 触发条件再行评估。
-- **`settingsFieldProblem` 立刻拒绝数字标量**：实仓 [`startup-load.spec.ts`](../../tests/client/startup/startup-load.spec.ts) 已明确写有「`deliveryMode` 是数字 ⇒ 不报（数字是合法标量）」的 BUG-314 契约用例；保留数字标量兼容、严格阻断布尔/数组/对象，避免打破既有测试契约。
+- **`settingsFieldProblem` 立刻拒绝数字标量**：实仓 [`startup-load.spec.ts`](../../tests/client/startup/startup-handlers.spec.ts) 已明确写有「`deliveryMode` 是数字 ⇒ 不报（数字是合法标量）」的 BUG-314 契约用例；保留数字标量兼容、严格阻断布尔/数组/对象，避免打破既有测试契约。
 
 ## 状态事实与载体
 

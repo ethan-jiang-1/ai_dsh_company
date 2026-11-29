@@ -51,7 +51,7 @@ opened: 2026-11-24
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/client/cultivation/cultivation-data.ts`、`tests/client/cultivation/cultivation-data-races.spec.ts`
-- 红：`pnpm test tests/client/cultivation/cultivation-data-races.spec.ts` —— 还原前 3 failed（旧会话赞踩仍在、中止写 `dir-denied`、旧 load 把 1 条覆盖回 0）
-- 绿：`pnpm test tests/client/cultivation/cultivation-data-races.spec.ts` —— 3/3 passed；联动 `pnpm test tests/client/cultivation tests/lib/cultivation` 217/217、`pnpm lint` 绿
+- 改动面：`packages/company-pack/src/client/cultivation/cultivation-data.ts`、`tests/client/cultivation/cultivation-data.spec.ts`
+- 红：`pnpm test tests/client/cultivation/cultivation-data.spec.ts` —— 还原前 3 failed（旧会话赞踩仍在、中止写 `dir-denied`、旧 load 把 1 条覆盖回 0）
+- 绿：`pnpm test tests/client/cultivation/cultivation-data.spec.ts` —— 3/3 passed；联动 `pnpm test tests/client/cultivation tests/lib/cultivation` 217/217、`pnpm lint` 绿
 - 提交：commit ebe92e7c

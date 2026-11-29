@@ -12,9 +12,10 @@ import {
   isDeliverableFinalMarkdown,
 } from '../../../packages/company-pack/src/client/ux/contextual-actions.tsx'
 import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
-import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
+import { registerWaveS1Ux, S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
+import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -122,119 +123,131 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     expect(container.querySelector('button')).toBeNull()
   })
 
-  it('registerWaveS1Ux routes openCultivation to HQ when provided and safely handles missing openHq', () => {
-    const openTab = vi.fn()
-    const openHq = vi.fn()
-    const hubStore = createHubSubViewStore()
-    let registeredCultivate: ((ctx?: { messageId?: string; filePath?: string }) => void) | undefined
-    let registeredDraftCmd: ((cmd: string) => void) | undefined
-    let composerDef: { select?: (ctx: { pendingInteraction: unknown }) => unknown; inject?: () => Record<string, unknown> } | undefined
-    const fakeCtx = {
-      locale: { bind: () => makeT(zh) },
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          slots: {
-            inject: (_n: string, reg: () => void) => { reg() },
-            register: (def: { name: string; id?: string; select?: (ctx: { pendingInteraction: unknown }) => unknown; inject?: (sid: string) => Record<string, unknown> }) => {
-              if (def.name === 'conversation.chat.assistant-actions') {
-                registeredCultivate = def.inject?.('s1').openCultivation as typeof registeredCultivate
-              }
-              if (def.name === 'conversation.input.left' && def.id === 'company-motion-dock') {
-                registeredDraftCmd = def.inject?.('s1').onDraftCommand as typeof registeredDraftCmd
-              }
-              if (def.name === 'conversation.composer') {
-                composerDef = def as unknown as typeof composerDef
-              }
-              return () => {}
-            },
-          },
-          sidebarRight: { openTab },
-          sessions: { binding: (id: string) => (id === 's1' ? { id } : undefined) },
-        })
-      },
+  it('registerWaveS1Ux mounts all S1 slots on real SlotTestRuntime, handles HQ/fallback/error branches, and disposes cleanly (HMR)', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const openTab = vi.fn()
+      const openHq = vi.fn()
+      const hubStore = createHubSubViewStore()
+      await harness.runtime.declare({
+        'shell.overlay': { kind: 'list', scope: 'root' },
+        'tool.call.toolview': { kind: 'keyed', scope: 'session' },
+        'conversation.composer': { kind: 'first-match', scope: 'session' },
+        'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
+        'conversation.hero.options': { kind: 'list', scope: 'session' },
+        'conversation.input.left': { kind: 'list', scope: 'session' },
+        'conversation.composer.dock': { kind: 'list', scope: 'session' },
+        'conversation.chat.commandview': { kind: 'keyed', scope: 'session' },
+        'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
+        'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
+      } as never)
+      harness.provideSidebarRight({ initialMounted: 's1' as never, onOpenTab: openTab })
+      const sid = await harness.sessions.add({ id: 's1' })
+      const ref = harness.sessions.retain(sid, { source: 'testView' })
+
+      const handle = await harness.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), hubStore, openHq })
+      })
+
+      const composerEntry = harness.slotEntries('conversation.composer')[0]
+      expect(composerEntry?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'request_signoff', answer: vi.fn() } })).not.toBeNull()
+      expect(composerEntry?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'bash', answer: vi.fn() } })).toBeNull()
+      const composerInjected = composerEntry?.inject?.() as { resolveReason?: (t: unknown) => string } | undefined
+      expect(composerInjected?.resolveReason?.({ zh: '毛利', en: 'Margin' })).toBe('毛利')
+
+      const assistEntry = harness.slotEntries('conversation.chat.assistant-actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.assistantCultivate)
+      const registeredCultivate = (assistEntry?.inject?.(sid) as { openCultivation?: (c?: { messageId?: string; filePath?: string }) => void } | undefined)?.openCultivation
+      registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables/m1/final.md' })
+      expect(openHq).toHaveBeenCalledWith('cultivation')
+
+      const dockEntry = harness.slotEntries('conversation.input.left').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.motionDock)
+      const registeredDraftCmd = (dockEntry?.inject?.(sid) as { onDraftCommand?: (cmd: string) => void } | undefined)?.onDraftCommand
+      registeredDraftCmd?.('/req check ')
+
+      expect(harness.slots.entries('shell.overlay').some(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)).toBe(true)
+      expect(harness.slots.entries('tool.call.toolview').some(e => e.options.key === S1_TOOL_KEYS.signoff)).toBe(true)
+      expect(harness.slots.entries('conversation.chat.commandview')).toHaveLength(S1_TOOL_KEYS.commands.length)
+      expect(harness.slots.entries('sidebar.right.tab.document.actions').some(e => e.options.id === S1_CLIENT_SURFACE_IDS.docFinalActions)).toBe(true)
+
+      ref.release()
+      await handle.dispose()
+      expect(harness.slots.entries('shell.overlay')).toHaveLength(0)
+      expect(harness.slots.entries('tool.call.toolview')).toHaveLength(0)
+      expect(harness.slots.entries('conversation.composer')).toHaveLength(0)
+      expect(harness.slots.entries('conversation.session.header.utilities')).toHaveLength(0)
+      expect(harness.slots.entries('conversation.hero.options')).toHaveLength(0)
+      expect(harness.slots.entries('conversation.input.left')).toHaveLength(0)
+      expect(harness.slots.entries('conversation.composer.dock')).toHaveLength(0)
+      expect(harness.slots.entries('conversation.chat.commandview')).toHaveLength(0)
+      expect(harness.slots.entries('conversation.chat.assistant-actions')).toHaveLength(0)
+      expect(harness.slots.entries('sidebar.right.tab.document.actions')).toHaveLength(0)
+    } finally {
+      await harness.dispose()
     }
-    registerWaveS1Ux(fakeCtx as never, { attention: createAttentionRegistry(), hubStore, openHq })
-    expect(composerDef?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'request_signoff', answer: vi.fn() } })).not.toBeNull()
-    expect(composerDef?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'bash', answer: vi.fn() } })).toBeNull()
-    expect(composerDef?.inject?.().resolveReason).toBeUndefined()
-
-    let composerInjectWithLocale: Record<string, unknown> | undefined
-    const resolveText = vi.fn((text: string | { readonly en: string }) => (typeof text === 'string' ? text : text.en))
-    registerWaveS1Ux({
-      locale: { bind: () => makeT(zh), resolveText },
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          slots: {
-            inject: (_n: string, reg: () => void) => { reg() },
-            register: (def: { name: string; inject?: () => Record<string, unknown> }) => {
-              if (def.name === 'conversation.composer') composerInjectWithLocale = def.inject?.()
-              return () => {}
-            },
-          },
-          sidebarRight: { openTab },
-          sessions: { binding: () => undefined },
-        })
-      },
-    } as never, { attention: createAttentionRegistry(), hubStore })
-    const resolved = (composerInjectWithLocale?.resolveReason as ((t: unknown) => string))?.({ en: 'Margin', zh: '毛利' })
-    expect(resolved).toBe('Margin')
-    expect(resolveText).toHaveBeenCalledOnce()
-
-    registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables/m1/final.md' })
-    expect(openHq).toHaveBeenCalledWith('cultivation')
-    registeredDraftCmd?.('/req check ')
   })
 
-  it('BUG-393：HQ 占屏 sidebarRight.mounted 为 undefined 时，safeOpenTab 先 selectPanel(null) 并等 mounted 就绪后开右栏', () => {
-    const hubStore = createHubSubViewStore()
-    let mountedSession: string | undefined = undefined
-    const mountedListeners = new Set<() => void>()
-    const openTab = vi.fn(() => {
-      if (mountedSession === undefined) throw new Error('sidebarRight: no session surface is mounted')
-    })
-    const selectPanel = vi.fn((panel: null) => {
-      expect(panel).toBeNull()
-    })
-    let clickHeaderAttention!: (tab: 'company-attention' | 'company-board') => void
-    registerWaveS1Ux({
-      locale: { bind: () => makeT(zh) },
-      inject: (deps: readonly string[], fn: (scoped: unknown) => void) => {
-        if (deps.includes('layout')) {
-          fn({ layout: { selectPanel } })
-          return
+  it('registerWaveS1Ux safely handles missing openHq/hubStore and string openTab error via toast notification', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      await harness.runtime.declare({
+        'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
+        'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },
+      } as never)
+      harness.provideSidebarRight({
+        initialMounted: 's1' as never,
+        onOpenTab: () => { throw 'tab open failed' },
+      })
+      const handle = await harness.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, { attention: createAttentionRegistry() })
+      })
+      const headerEntry = harness.slots.entries('conversation.session.header.utilities')[0]
+      const openHeaderTab = (headerEntry?.inject?.('s1' as never) as { openTab?: (id: 'company-attention') => void } | undefined)?.openTab
+      expect(() => openHeaderTab?.('company-attention')).not.toThrow()
+      const assistEntry = harness.slots.entries('conversation.chat.assistant-actions')[0]
+      const openCultivation = (assistEntry?.inject?.('s1' as never) as { openCultivation?: () => void } | undefined)?.openCultivation
+      expect(() => openCultivation?.()).not.toThrow()
+      await handle.dispose()
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  it('BUG-393：HQ 占屏 sidebarRight.mounted 为 undefined 时，safeOpenTab 先 selectPanel(null) 并等 mounted 就绪后开右栏', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const hubStore = createHubSubViewStore()
+      await harness.runtime.declare({
+        'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
+      } as never)
+      const openTab = vi.fn((id: string) => {
+        if (sidebar.mounted.getSnapshot() === undefined) {
+          throw new Error(`sidebarRight: no session surface is mounted (${id})`)
         }
-        fn({
-          slots: {
-            inject: (_n: string, reg: () => void) => { reg() },
-            register: (def: { name: string; inject?: (sid: string) => Record<string, unknown> }) => {
-              if (def.name === 'conversation.session.header.utilities') {
-                clickHeaderAttention = def.inject?.('s1').openTab as typeof clickHeaderAttention
-              }
-              return () => {}
-            },
-          },
-          sidebarRight: {
-            mounted: {
-              getSnapshot: () => mountedSession,
-              subscribe: (listener: () => void) => {
-                mountedListeners.add(listener)
-                return () => { mountedListeners.delete(listener) }
-              },
-            },
-            openTab,
-          },
-          sessions: { binding: () => undefined },
-        })
-      },
-    } as never, { attention: createAttentionRegistry(), hubStore })
+      })
+      const sidebar = harness.provideSidebarRight({ initialMounted: undefined, onOpenTab: openTab })
+      const selectPanel = vi.fn((panel: string | null) => {
+        expect(panel).toBeNull()
+      })
+      harness.provideLayout(selectPanel)
 
-    clickHeaderAttention('company-attention')
-    expect(selectPanel).toHaveBeenCalledWith(null)
-    expect(openTab).not.toHaveBeenCalled()
+      const handle = await harness.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), hubStore })
+      })
 
-    mountedSession = 's1'
-    for (const listener of mountedListeners) listener()
-    expect(openTab).toHaveBeenCalledWith('company-ops')
-    expect(hubStore.store.getSnapshot().ops).toBe('attention')
+      const headerEntry = harness.slots.entries('conversation.session.header.utilities')[0]
+      const clickHeaderAttention = (headerEntry?.inject?.('s1' as never) as { openTab?: (tab: 'company-attention' | 'company-board') => void } | undefined)?.openTab
+      clickHeaderAttention?.('company-attention')
+      expect(selectPanel).toHaveBeenCalledWith(null)
+      expect(openTab).not.toHaveBeenCalled()
+
+      sidebar.setMounted('s1' as never)
+      expect(openTab).toHaveBeenCalledWith('company-ops')
+      expect(hubStore.store.getSnapshot().ops).toBe('attention')
+
+      await handle.dispose()
+      expect(harness.slots.entries('conversation.session.header.utilities')).toHaveLength(0)
+    } finally {
+      await harness.dispose()
+    }
   })
 })

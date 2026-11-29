@@ -21,7 +21,7 @@
 3. **I 声明必须有唯一消费点（306）**
    - `CultivationMine` 接 `capList` / `capControl`；控件计数用**折叠前**总数（cap 之后再取长度永远等于上限）。
    - 判据：6 条 ⇒ 5 条 + 「显示全部（共 6 条）」；另加静态判据——`LIST_CAPS` 的每个键都必须有
-     `capControl('<key>'` 消费点（`tests/client/cultivation/list-caps-consumed.spec.ts`）。
+     `capControl('<key>'` 消费点（`tests/client/cultivation/cultivation-data.spec.ts`）。
 4. **J 受控输入 + 外部重置（301）**
    - wiki 输入改受控：本地草稿 + 外部值变化时以 store 为准同步；失焦比较草稿与 store，相同则不写。
 
@@ -55,7 +55,7 @@
 - **302**：`vitest run tests/client/cultivation/cultivation-board.spec.ts` —— 31/31（en 渲染无 CJK，时间出
   `5 minutes ago`、原因出 `the directory listing was denied`）；`cultivation-record-time.spec.ts` 五档 + `cultivation-actions.spec.ts` zh/en 五档。
   红证：时间渲染改回 `timeLabel` → 2 failed。
-- **301**：`vitest run tests/client/startup/strategy-panel-input.spec.ts` —— 3/3（重置后清空、同值失焦零写入、改字写入）。
+- **301**：`vitest run tests/client/startup/strategy-panel.spec.ts` —— 3/3（重置后清空、同值失焦零写入、改字写入）。
   红证：换回 `defaultValue` → 1 failed。
 - **306**：`vitest run tests/client/cultivation/cultivation-board.spec.ts`（31/31）+ `list-caps-consumed.spec.ts`（1/1）。
   红证：删掉 `capControl('mine'` 消费点 → 判据说「这些键声明了但渲染面从不消费：mine」。
@@ -67,4 +67,4 @@
 - [policy] 800 条窗口保留（报边界而非改大）；未来要「真分页」是另一张卡 → `packages/company-pack/src/client/presence/attention-history.ts`
 - [policy] en-CJK 判据目前覆盖培养面板；其他面板接入同一判据是下一轮的机械扩展 → `tests/client/cultivation/cultivation-board.spec.ts`
 - [covered] 三个上限的边界与折叠控件 → `tests/client/cultivation/cultivation-board.spec.ts`
-- [covered] `LIST_CAPS` 每个键的消费点 → `tests/client/cultivation/list-caps-consumed.spec.ts`
+- [covered] `LIST_CAPS` 每个键的消费点 → `tests/client/cultivation/cultivation-data.spec.ts`

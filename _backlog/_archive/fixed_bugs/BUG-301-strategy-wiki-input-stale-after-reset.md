@@ -80,7 +80,7 @@ after stale-input blur: {"wiki":"wiki"} input=wiki
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/client/startup/StrategyPanel.tsx`（wiki 输入改受控 + 外部值同步）、`tests/client/startup/strategy-panel-input.spec.ts`（新）
-- 红：`vitest run tests/client/startup/strategy-panel-input.spec.ts` —— 换回 `defaultValue`（非受控）后「store 重置为 null 后输入框清空」失败（输入框仍 `wiki`）；同条件「同值失焦不写回」在旧实现里会把 `wiki` 写回
-- 绿：`vitest run tests/client/startup/strategy-panel-input.spec.ts` —— 3/3（重置后清空、同值失焦零写入、改字失焦写入 `wiki`）
+- 改动面：`packages/company-pack/src/client/startup/StrategyPanel.tsx`（wiki 输入改受控 + 外部值同步）、`tests/client/startup/strategy-panel.spec.ts`（新）
+- 红：`vitest run tests/client/startup/strategy-panel.spec.ts` —— 换回 `defaultValue`（非受控）后「store 重置为 null 后输入框清空」失败（输入框仍 `wiki`）；同条件「同值失焦不写回」在旧实现里会把 `wiki` 写回
+- 绿：`vitest run tests/client/startup/strategy-panel.spec.ts` —— 3/3（重置后清空、同值失焦零写入、改字失焦写入 `wiki`）
 - 提交：commit 40be5b63

@@ -8,9 +8,11 @@
 // 负例留证 2026-11-27：PanelFrame 对 panel.id 以 float 开头的浮窗仍渲染「浮出」按钮 ⇒ 浮窗内留无意义冗余按钮（BUG-403）；按 isFloatingPaneInfo 隐藏后绿。BUG-403
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { PanelFrame, type PanelFrameProps } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
+import { LedgerTab } from '../../../packages/company-pack/src/client/tabs/LedgerTab.tsx'
 import { storageKey } from '../../../packages/company-pack/src/client/ui/float-geometry.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -111,5 +113,42 @@ describe('PanelFrame 浮出接线（真实 SidebarRightTabInfo 契约）', () =>
     }))
     const floatBtn = [...root.querySelectorAll('button')].find(node => node.textContent?.includes('浮出'))
     expect(floatBtn).toBeUndefined()
+  })
+
+  it('页签新鲜度文案：PanelFrame 默认实时；LedgerTab 无投影报每 30 秒同步，接通 useProjection 报实时', () => {
+    const baseTab = {
+      useTabInfo: () => ({ tab: { id: 'stub-tab', contentId: 'stub-content' } }),
+      floatTab: () => {},
+      unfloatTab: () => {},
+    } as never
+    const frameHtml = renderToStaticMarkup(createElement(PanelFrame, {
+      title: '看板',
+      tone: 'overview',
+      tabProps: baseTab,
+      children: null,
+    }))
+    expect(frameHtml).toContain('实时')
+    expect(frameHtml).not.toContain('每 5 秒')
+
+    const pollHtml = renderToStaticMarkup(createElement(LedgerTab, {
+      sessionId: 'session-test',
+      readLedger: async () => null,
+      useTabInfo: () => ({ tab: { id: 'stub-tab', contentId: 'stub-content' } }),
+      floatTab: () => {},
+      unfloatTab: () => {},
+    } as never))
+    expect(pollHtml).toContain('每 30 秒同步')
+    expect(pollHtml).not.toContain('每 5 秒')
+
+    const pulseHtml = renderToStaticMarkup(createElement(LedgerTab, {
+      sessionId: 'session-test',
+      readLedger: async () => null,
+      useProjection: () => ({ revision: 1 }),
+      useTabInfo: () => ({ tab: { id: 'stub-tab', contentId: 'stub-content' } }),
+      floatTab: () => {},
+      unfloatTab: () => {},
+    } as never))
+    expect(pulseHtml).toContain('实时')
+    expect(pulseHtml).not.toContain('每 30 秒同步')
   })
 })

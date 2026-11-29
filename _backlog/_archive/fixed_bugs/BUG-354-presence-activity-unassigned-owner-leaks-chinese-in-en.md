@@ -48,7 +48,7 @@ opened: 2026-11-24
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/lib/presence/presence.ts`、`packages/company-pack/src/client/locales.ts`、`tests/client/i18n/presence-budget.spec.ts`
-- 红：`pnpm test tests/client/i18n/presence-budget.spec.ts` —— 还原前 2 failed（en 漏「未分配 claimed/completed」）
-- 绿：`pnpm test tests/client/i18n/presence-budget.spec.ts` —— 全绿（en `Unassigned` 零中文；zh 仍「未分配」）
+- 改动面：`packages/company-pack/src/lib/presence/presence.ts`、`packages/company-pack/src/client/locales.ts`、`tests/client/tabs/company-panels.spec.ts`
+- 红：`pnpm test tests/client/tabs/company-panels.spec.ts` —— 还原前 2 failed（en 漏「未分配 claimed/completed」）
+- 绿：`pnpm test tests/client/tabs/company-panels.spec.ts` —— 全绿（en `Unassigned` 零中文；zh 仍「未分配」）
 - 提交：commit 39e5acab

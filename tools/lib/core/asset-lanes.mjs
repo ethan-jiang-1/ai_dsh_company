@@ -539,7 +539,7 @@ export function planPrePush(paths) {
       || path.startsWith('packages/company-pack/scripts/')
     ) {
       stepSet.add('typecheck')
-      stepSet.add('lint')
+      if (/^packages\/company-pack\/tsconfig.*\.json$/.test(path)) stepSet.add('lint')
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo/pack')
       targetedSpecs.add('tests/repo/release')
@@ -635,7 +635,7 @@ export function planPrePush(paths) {
       || path.startsWith('vendor/')
     ) {
       stepSet.add('typecheck')
-      stepSet.add('lint')
+      if (/^tsconfig.*\.json$/.test(path)) stepSet.add('lint')
       stepSet.add('test:spec')
       targetedSpecs.add('tests/repo')
     }

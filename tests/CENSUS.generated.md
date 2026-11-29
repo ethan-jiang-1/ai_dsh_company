@@ -10,7 +10,7 @@
 | 冒烟 | 30 |
 | 探针 | 8 |
 | 结构门禁 | 75 |
-| keyless spec 文件 | 309 |
+| keyless spec 文件 | 285 |
 | 门禁自测（tests/checks） | 12 |
 | fast lane | 4 |
 | surface lane | 6 |
@@ -59,7 +59,7 @@
 | upgrade-while-running | classic | weekly | 配置组合 | example | 2 |
 | client-error-chain | browser | weekly | client UI | example | 1 |
 | multi-window-banner | browser | weekly | client UI | example | 1 |
-| ui-scene | browser | weekly | client UI | example | 9 |
+| ui-scene | browser | weekly | client UI | example | 8 |
 | channel-matrix | classic | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
 | release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 6 |
 | probe | model | 手动（真模型档（连通 ~6s / 内容 --full 5–10min），按内容改动触发） | 模型可见文本 | example | 4 |
@@ -82,4 +82,4 @@
 | orient-probe | analyze | 会话持久化 | example | 3 |
 | propose-sampler-probe | analyze | 模型可见文本 | example | 0 |
 | session-log-export-probe | analyze | 会话持久化 | example | 0 |
-| cdp-probe | browser-visual | client UI | example | 10 |
+| cdp-probe | browser-visual | client UI | example | 9 |

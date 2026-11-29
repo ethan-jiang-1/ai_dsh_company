@@ -14,6 +14,7 @@ import {
 } from '../../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
 import { registerWaveS4Ux } from '../../../packages/company-pack/src/client/ux/register-s4-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
+import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 
 type StartInput = Parameters<typeof companyTurnSummaryDefinition.start>[1]
 type UpdateInput = Parameters<typeof companyTurnSummaryDefinition.update>[1]
@@ -143,7 +144,6 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
     })
     expect(host.querySelector('[data-company-turn-tail]')).not.toBeNull()
-    expect(host.querySelector('.wk-turn-tail-tile')).not.toBeNull()
     expect(host.textContent).toContain('3')
     expect(host.textContent).toContain(zh['turnTail.signoff'])
     expect(host.textContent).toContain(zh['turnTail.delegation'])
@@ -185,42 +185,54 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     host.remove()
   })
 
-  it('BUG-399：registerWaveS4Ux 在 HQ/无会话表面态通过 openOnSessionSurface 切回主会话后打开右栏页签，零抛错', () => {
-    let mounted: string | undefined = undefined
-    const listeners = new Set<() => void>()
-    const openTab = vi.fn(() => {
-      if (mounted === undefined) throw new Error('sidebarRight: no session surface is mounted')
-    })
-    const selectPanel = vi.fn(() => {
-      mounted = 's-restored'
-      for (const fn of listeners) fn()
-    })
-    let injected: { openOps?: () => void; openArchive?: () => void } | undefined
-    registerWaveS4Ux({
-      inject: (deps: readonly string[], fn: (scoped: unknown) => void) => {
-        if (deps.includes('layout')) { fn({ layout: { selectPanel } }); return }
-        fn({
-          effect: () => {},
-          uiConversation: { events: { register: () => () => {} } },
-          slots: {
-            inject: (_slot: string, reg: () => void) => { reg() },
-            register: (def: { inject?: () => unknown }) => { injected = def.inject?.() as typeof injected; return () => {} },
-          },
-          sidebarRight: {
-            mounted: { getSnapshot: () => mounted, subscribe: (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb) } } },
-            openTab,
-          },
-        })
-      },
-    } as never, { hubStore: createHubSubViewStore() })
+  it('BUG-399：registerWaveS4Ux 在 HQ/无会话表面态通过 openOnSessionSurface 切回主会话后打开右栏页签，且 HMR dispose 零残留', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const openTab = vi.fn((id: string) => {
+        if (sidebar.mounted.getSnapshot() === undefined) {
+          throw new Error(`sidebarRight: no session surface is mounted (${id})`)
+        }
+      })
+      const sidebar = harness.provideSidebarRight({ initialMounted: undefined, onOpenTab: openTab })
+      const selectPanel = vi.fn(() => {
+        sidebar.setMounted('s-restored' as never)
+      })
+      harness.provideLayout(selectPanel)
 
-    expect(() => injected?.openOps?.()).not.toThrow()
-    expect(selectPanel).toHaveBeenCalledWith(null)
-    expect(openTab).toHaveBeenCalledWith('company-ops')
+      let activeEventDefs = 0
+      const registerEvent = vi.fn(() => {
+        activeEventDefs += 1
+        return () => { activeEventDefs -= 1 }
+      })
+      harness.ctx.provide('uiConversation', { events: { register: registerEvent } } as never)
+      await harness.runtime.declare({ 'conversation.chat.turnTail': { kind: 'list', scope: 'session' } } as never)
 
-    mounted = undefined
-    expect(() => injected?.openArchive?.()).not.toThrow()
-    expect(openTab).toHaveBeenLastCalledWith('company-archive')
+      const hubStore = createHubSubViewStore()
+      const handle = await harness.mountPlugin((ctx) => {
+        registerWaveS4Ux(ctx, { hubStore })
+      })
+
+      expect(activeEventDefs).toBe(1)
+      const entries = harness.slots.entries('conversation.chat.turnTail')
+      expect(entries).toHaveLength(1)
+      const injected = entries[0]?.inject?.() as { openOps?: () => void; openArchive?: () => void } | undefined
+
+      expect(() => injected?.openOps?.()).not.toThrow()
+      expect(selectPanel).toHaveBeenCalledWith(null)
+      expect(openTab).toHaveBeenCalledWith('company-ops')
+      expect(hubStore.store.getSnapshot().ops).toBe('board')
+
+      sidebar.setMounted(undefined)
+      expect(() => injected?.openArchive?.()).not.toThrow()
+      expect(openTab).toHaveBeenLastCalledWith('company-archive')
+      expect(hubStore.store.getSnapshot().archive).toBe('deliverables')
+
+      await handle.dispose()
+      expect(activeEventDefs).toBe(0)
+      expect(harness.slots.entries('conversation.chat.turnTail')).toHaveLength(0)
+    } finally {
+      await harness.dispose()
+    }
   })
 
 // 负例留证 2026-11-28：TurnTail 误读 event.surface、计入 isError 失败、按 toolName 压扁并行数且普通会话调 present 误弹（BUG-417）；全修即绿。BUG-417

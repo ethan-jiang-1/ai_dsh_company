@@ -131,8 +131,8 @@ PY
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/client/cultivation/cultivation-data.ts`、`packages/company-pack/src/client/data/workspace-text.ts`、`packages/company-pack/src/client/data/read-limits.ts`、`packages/company-pack/src/client/tabs/LedgerTab.tsx`、`packages/company-pack/src/client/tabs/DeliverablesTab.tsx`、`packages/company-pack/src/client/startup/startup-load.ts`、`tests/client/data/workspace-read-limits.spec.ts`
-- 红：`vitest run tests/client/data/workspace-read-limits.spec.ts` —— 读面拿掉 `eof`（改回裸 string）后，limit-1 档位断言失败（截断被当完整）；同窗口三个面板原话：台账「共 236 场」无声、索引「形状不符」、记录 `bodyTruncated=false`
-- 绿：`vitest run tests/client/data/workspace-read-limits.spec.ts` —— 4/4（limit-1 ⇒ eof=false、limit/limit+1 ⇒ eof=true、失败带原因）；真页面三条（隔离 workspace 夹具）：
+- 改动面：`packages/company-pack/src/client/cultivation/cultivation-data.ts`、`packages/company-pack/src/client/data/workspace-text.ts`、`packages/company-pack/src/client/data/read-limits.ts`、`packages/company-pack/src/client/tabs/LedgerTab.tsx`、`packages/company-pack/src/client/tabs/DeliverablesTab.tsx`、`packages/company-pack/src/client/startup/startup-load.ts`、`tests/client/data/workspace-text.spec.ts`
+- 红：`vitest run tests/client/data/workspace-text.spec.ts` —— 读面拿掉 `eof`（改回裸 string）后，limit-1 档位断言失败（截断被当完整）；同窗口三个面板原话：台账「共 236 场」无声、索引「形状不符」、记录 `bodyTruncated=false`
+- 绿：`vitest run tests/client/data/workspace-text.spec.ts` —— 4/4（limit-1 ⇒ eof=false、limit/limit+1 ⇒ eof=true、失败带原因）；真页面三条（隔离 workspace 夹具）：
   台账「只读取了前 240 行（文件更长）——下面的统计与清单都不完整」／索引「成品索引超出读取上限（只读到前 2000 行）——不是形状问题」／记录「正文只加载了摘要，可能不完整；完整原文在 …」
 - 提交：commit cb15f92c

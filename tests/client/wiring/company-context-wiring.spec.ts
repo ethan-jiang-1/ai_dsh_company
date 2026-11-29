@@ -8,10 +8,16 @@
  * 证明边界：不证 slot 注册、remote 真装配与 UI 呈现（→ company-client-composition / ui-scene）。
  */
 import { describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { makeContextWiring } from '../../../packages/company-pack/src/client/wiring/context-wiring.ts'
+import { openOnSessionSurface, trackReturnToMain } from '../../../packages/company-pack/src/client/wiring/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts'
 
-function makeScoped(over = {}) {
+function makeScoped(over: Record<string, unknown> = {}) {
+  const ctx = new Context()
+  const stat = vi.fn(async () => ({ ok: true }))
+  const remote = new TestRemote(ctx, { workspaceFiles: { stat } })
   return {
     sessions: {
       list: { getSnapshot: () => ({ byId: { 'session-1': { id: 'session-1' } } }) },
@@ -19,7 +25,7 @@ function makeScoped(over = {}) {
     },
     uiWorkspace: { openSession: vi.fn() },
     sidebarRight: { openResource: vi.fn() },
-    remote: { workspaceFiles: { stat: vi.fn(async () => ({ ok: true })) } },
+    remote,
     ...over,
   }
 }
@@ -92,7 +98,7 @@ describe('makeContextWiring / openContext', () => {
 
   it('文件 stat !ok → 原文不在 problem', async () => {
     const scoped = makeScoped({
-      remote: { workspaceFiles: { stat: vi.fn(async () => ({ ok: false })) } },
+      remote: new TestRemote(new Context(), { workspaceFiles: { stat: vi.fn(async () => ({ ok: false })) } }),
     })
     const wiring = wiringFor(scoped)
     await expect(wiring.openContext('session-1', fileContext()))
@@ -100,9 +106,9 @@ describe('makeContextWiring / openContext', () => {
     expect(scoped.sidebarRight.openResource).not.toHaveBeenCalled()
   })
 
-  it('stat 抛错 → 打不开原文，保留错误原话', async () => {
+  it('stat 抛 RemoteError → 打不开原文，保留错误原话', async () => {
     const scoped = makeScoped({
-      remote: { workspaceFiles: { stat: vi.fn(async () => { throw new Error('boom') }) } },
+      remote: new TestRemote(new Context(), { workspaceFiles: { stat: vi.fn(async () => { throw new RemoteError('gateway/internal', 'boom', {}) }) } }),
     })
     const wiring = wiringFor(scoped)
     await expect(wiring.openContext('session-1', fileContext()))
@@ -154,5 +160,64 @@ describe('makeContextWiring / contextSources', () => {
     const result = wiring.contextSources('session-1').listSessions('session-1')
     expect(result.ok).toBe(false)
     expect((result as { readonly problem?: string }).problem).toBeTruthy()
+  })
+})
+
+describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () => {
+  it('覆盖 subscribe 期间仍未就绪通知、subscribe 内同步就绪与 trackReturnToMain 卸载清理', async () => {
+    // 1. listener fires once while still undefined, then fires when mounted
+    let mounted: string | undefined = undefined
+    const listeners = new Set<() => void>()
+    const action = vi.fn()
+    const onSuccess = vi.fn()
+    openOnSessionSurface(
+      { mounted: { getSnapshot: () => mounted, subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } } } },
+      () => {},
+      action,
+      undefined,
+      onSuccess,
+    )
+    for (const fn of listeners) fn() // still undefined -> ignored
+    expect(action).not.toHaveBeenCalled()
+    mounted = 's-1'
+    for (const fn of listeners) fn()
+    expect(action).toHaveBeenCalledOnce()
+    expect(onSuccess).toHaveBeenCalledOnce()
+
+    // 2. mounted flips ready synchronously during subscribe registration
+    let syncMounted: string | undefined = undefined
+    const syncAction = vi.fn()
+    openOnSessionSurface(
+      {
+        mounted: {
+          getSnapshot: () => syncMounted,
+          subscribe: () => {
+            syncMounted = 's-sync'
+            return () => {}
+          },
+        },
+      },
+      () => {},
+      syncAction,
+    )
+    expect(syncAction).toHaveBeenCalledOnce()
+
+    // 3. trackReturnToMain wires layout.selectPanel(null) and cleans up on fiber dispose
+    const ctx = new Context()
+    const selectPanel = vi.fn()
+    ctx.provide('layout', { selectPanel })
+    let returnToMain!: () => void
+    const fiber = ctx.plugin({
+      name: 'test-track-return',
+      apply(subCtx) {
+        returnToMain = trackReturnToMain(subCtx as never)
+      },
+    })
+    await fiber.await()
+    returnToMain()
+    expect(selectPanel).toHaveBeenCalledWith(null)
+    await fiber.dispose()
+    returnToMain()
+    expect(selectPanel).toHaveBeenCalledTimes(1)
   })
 })

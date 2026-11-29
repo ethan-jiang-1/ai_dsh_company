@@ -75,12 +75,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         unsubscribeMainWatcher()
         openPanelImpl = undefined
       }
-      if (typeof scoped.effect === 'function') {
-        scoped.effect(() => cleanup)
-      } else {
-        const disposerCarrier = ctx as { readonly on?: (event: string, fn: () => void) => void }
-        if (typeof disposerCarrier.on === 'function') disposerCarrier.on('dispose', cleanup)
-      }
+      scoped.effect(() => cleanup)
       const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped)
       const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)

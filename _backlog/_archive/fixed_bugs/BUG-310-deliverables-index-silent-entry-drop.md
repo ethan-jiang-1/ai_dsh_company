@@ -87,6 +87,6 @@ console.log(c.entries.length, c.entries.map(e => e.slug))
 ## 修复证据
 
 - 改动面：`packages/company-pack/src/client/data/deliverables-index.ts`（`DeliverablesCatalog.skipped`）、`packages/company-pack/src/client/tabs/DeliverablesTab.tsx`
-- 红：`vitest run tests/client/tabs/deliverables-catalog.spec.ts` —— 把 `skipped` 恒置 0（恢复静默丢）后「skipped > 0 ⇒ 出提示」失败（5 条只渲染 2 条、无提示）
-- 绿：`vitest run tests/client/tabs/deliverables-catalog.spec.ts` —— 19/19（坏 entry 计数 2 + 面板提示）
+- 红：`vitest run tests/client/tabs/deliverables-tab-states.spec.ts` —— 把 `skipped` 恒置 0（恢复静默丢）后「skipped > 0 ⇒ 出提示」失败（5 条只渲染 2 条、无提示）
+- 绿：`vitest run tests/client/tabs/deliverables-tab-states.spec.ts` —— 19/19（坏 entry 计数 2 + 面板提示）
 - 提交：commit 272fd450

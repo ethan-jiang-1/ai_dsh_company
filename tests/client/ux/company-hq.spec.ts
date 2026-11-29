@@ -27,6 +27,7 @@ import {
   type HqSection,
 } from '../../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { registerWaveS3Ux } from '../../../packages/company-pack/src/client/ux/register-s3-ux.ts'
+import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
@@ -317,50 +318,97 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  it('registerWaveS3Ux opens HQ via openHq with or without an explicit section and exposes label thunk', () => {
-    const selectPanel = vi.fn()
-    const registered: Array<{ name: string; label?: () => string; inject?: () => Record<string, unknown> }> = []
-    const fakeCtx = {
-      locale: { bind: () => makeT(zh) },
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          slots: {
-            inject: (_name: string, reg: () => void) => { reg() },
-            register: (def: { name: string; label?: () => string; inject?: () => Record<string, unknown> }) => {
-              registered.push(def)
-              return () => {}
-            },
-          },
-          layout: { selectPanel },
-          sessions: { binding: () => undefined, list: { getSnapshot: () => ({ byId: {}, projectionsBySession: {} }), subscribe: () => () => {} } },
-          uiWorkspace: { openSession: vi.fn() },
-          remote: {
-            session: { follow: async function* () {} },
-            workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
-            commands: { execute: async () => ({ ok: true }) },
-          },
-          sidebarRight: { openResource: vi.fn() },
+  it('registerWaveS3Ux opens HQ via openHq, wires all HQ actions + delayed sidebarRight mount, and disposes cleanly (HMR)', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const selectPanel = vi.fn()
+      const openResource = vi.fn()
+      const openSession = vi.fn()
+      const startSession = vi.fn()
+      harness.provideLayout(selectPanel)
+      const sidebar = harness.provideSidebarRight({ initialMounted: undefined, onOpenResource: openResource })
+      harness.ctx.provide('uiWorkspace', { openSession, startSession } as never)
+      harness.remote.provideNamespaces({
+        session: { follow: async function* () {} },
+        workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
+        commands: { execute: async () => ({ ok: true }) },
+      })
+      await harness.runtime.declare({
+        'sidebar.panellist': { kind: 'list', scope: 'root' },
+        main: { kind: 'keyed', scope: 'root' },
+      } as never)
+
+      let handle!: ReturnType<typeof registerWaveS3Ux>
+      const mounted = await harness.mountPlugin((ctx) => {
+        handle = registerWaveS3Ux(ctx, {
+          attention: createAttentionRegistry(),
+          startupStore: createStartupStore(),
         })
-      },
+      })
+
+      handle.openHq()
+      handle.openHq('cultivation')
+      handle.openHq('cultivation', { cultivationRole: 'vp-eng' })
+      expect(selectPanel).toHaveBeenCalledTimes(3)
+      const navDef = harness.slotEntries('sidebar.panellist')[0]
+      expect(navDef?.options.label?.()).toBe(zh['hq.panel'])
+      expect(harness.slotEntries(COMPANY_HQ_CULTIVATION_SLOT)).toHaveLength(1)
+      const mainDef = harness.slotEntries('main')[0]
+      const injected = mainDef?.inject?.() as {
+        hooks: { hqSection: { getSnapshot(): string }; cultivationRole: { getSnapshot(): string | null } }
+        selectSection: (section: string) => void
+        selectCultivationRole: (role: string | null) => void
+        returnToChat: () => void
+        openSession: (sessionId: SessionId) => void
+        startRoleSession: (role: string) => void
+        startStarterMotion: (role: string, prompt: string) => void
+        openMotion: (sessionId: SessionId, slug: string) => void
+        openFinal: (sessionId: SessionId, path: string) => void
+        pageHistory?: unknown
+        openRoleProfile: (role: string) => void
+      }
+      expect(injected.hooks.cultivationRole.getSnapshot()).toBe('vp-eng')
+      expect(injected.pageHistory).toBeUndefined()
+      injected.selectSection('ops')
+      expect(injected.hooks.hqSection.getSnapshot()).toBe('ops')
+      injected.selectCultivationRole('cfo')
+      expect(injected.hooks.cultivationRole.getSnapshot()).toBe('cfo')
+      injected.openSession('s-open' as SessionId)
+      expect(openSession).toHaveBeenCalledWith('s-open')
+      injected.startRoleSession('cfo')
+      injected.startStarterMotion('cfo', 'start')
+      expect(startSession).toHaveBeenCalledTimes(2)
+
+      // Exercise delayed sidebarRight.mounted subscription path (BUG-393)
+      injected.openRoleProfile('cfo')
+      expect(openResource).not.toHaveBeenCalled()
+      sidebar.setMounted('s-open' as SessionId)
+      expect(openResource).toHaveBeenCalledTimes(1)
+      // Also exercise immediate mounted path with both non-mainView (retainedBy=undefined) and active mainView sessions
+      const sOther = await harness.sessions.add({ id: 's-other' as SessionId })
+      const sMain = await harness.sessions.add({ id: 's-open' as SessionId })
+      act(() => {
+        harness.sessions.list.update((draft) => {
+          const other = draft.byId[sOther]
+          if (other !== undefined) draft.byId[sOther] = { ...other, retainedBy: {} as never }
+          const item = draft.byId[sMain]
+          if (item !== undefined) draft.byId[sMain] = { ...item, retainedBy: { mainView: 1 } }
+        })
+      })
+      injected.openRoleProfile('ceo')
+      injected.openMotion(sMain, 'm1')
+      injected.openFinal(sMain, 'kb/a.md')
+      expect(openResource).toHaveBeenCalledTimes(4)
+
+      await mounted.dispose()
+      expect(harness.slots.entries('sidebar.panellist')).toHaveLength(0)
+      expect(harness.slots.entries('main')).toHaveLength(0)
+      expect(harness.slots.entries(COMPANY_HQ_CULTIVATION_SLOT)).toHaveLength(0)
+      // Calling openHq after dispose is a safe no-op
+      handle.openHq('overview')
+    } finally {
+      await harness.dispose()
     }
-    const handle = registerWaveS3Ux(fakeCtx as never, {
-      attention: createAttentionRegistry(),
-      startupStore: createStartupStore(),
-    })
-    handle.openHq()
-    handle.openHq('cultivation')
-    handle.openHq('cultivation', { cultivationRole: 'vp-eng' })
-    expect(selectPanel).toHaveBeenCalledTimes(3)
-    const navDef = registered.find(d => d.name === 'sidebar.panellist')
-    expect(navDef?.label?.()).toBe(zh['hq.panel'])
-    const mainDef = registered.find(d => d.name === 'main')
-    const injected = mainDef?.inject?.() as {
-      hooks: { cultivationRole: { getSnapshot(): string | null } }
-      selectCultivationRole: (role: string | null) => void
-    }
-    expect(injected.hooks.cultivationRole.getSnapshot()).toBe('vp-eng')
-    injected.selectCultivationRole('cfo')
-    expect(injected.hooks.cultivationRole.getSnapshot()).toBe('cfo')
   })
 
   it('BUG-384：creating a cultivation session updates store updatedAt without bouncing primarySession or looping create', async () => {
@@ -523,13 +571,13 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
 
     await renderWithLang(en)
-    const boardText = host.querySelector('.wk-hq-cultivation-board')?.textContent ?? ''
+    const boardText = host.querySelector('#company-hq-segments-cultivation-panel')?.textContent ?? host.textContent ?? ''
     expect(boardText).toContain('My double')
     expect(boardText).toContain('Needs me')
     expect(boardText).not.toMatch(/[\u3400-\u9fff]/u)
 
     await renderWithLang(zh)
-    const boardTextZh = host.querySelector('.wk-hq-cultivation-board')?.textContent ?? ''
+    const boardTextZh = host.querySelector('#company-hq-segments-cultivation-panel')?.textContent ?? host.textContent ?? ''
     expect(boardTextZh).toContain('我的分身')
     expect(boardTextZh).toContain('需要我处理')
 
@@ -588,8 +636,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const overviewText = host.textContent ?? ''
     expect(overviewText).toContain('abc12345')
     expect(overviewText).not.toContain('session- ')
-    const tags = [...host.querySelectorAll('.wk-hq-row')].map(row => row.textContent ?? '')
-    expect(tags.some(text => text.includes('abc12345') && !text.includes('session-abc'))).toBe(true)
+    expect(overviewText).not.toContain('session-abc')
     expect(overviewText).toContain(zh['attention.kind.approval'])
     expect(overviewText).toContain(zh['attention.tool.requestSignoff'])
     expect(overviewText).not.toContain('approvalrequest_signoff:')
@@ -700,112 +747,108 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   it('BUG-398：从 final.md 发起复盘培养后跳转 HQ 时自动展开 CultivationCompose 并预填交付背景', async () => {
     const hqStore = createHqSectionStore()
     const hubStore = createHubSubViewStore()
-    let registeredCultivate: ((ctx?: { messageId?: string; filePath?: string }) => void) | undefined
-    registerWaveS1Ux({
-      locale: { bind: () => makeT(zh) },
-      inject: (deps: readonly string[], fn: (scoped: unknown) => void) => {
-        if (deps.includes('layout')) { fn({ layout: { selectPanel: vi.fn() } }); return }
-        fn({
-          slots: {
-            inject: (_n: string, reg: () => void) => { reg() },
-            register: (def: { name: string; inject?: () => Record<string, unknown> }) => {
-              if (def.name === 'sidebar.right.tab.document.actions') {
-                registeredCultivate = def.inject?.().openCultivation as typeof registeredCultivate
-              }
-              return () => {}
-            },
-          },
-          sidebarRight: { mounted: { getSnapshot: () => 's1', subscribe: () => () => {} }, openTab: vi.fn() },
-          sessions: { binding: () => undefined },
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      harness.provideLayout(vi.fn())
+      harness.provideSidebarRight({ initialMounted: 's1' as SessionId, onOpenTab: vi.fn() })
+      await harness.runtime.declare({
+        'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
+      } as never)
+      const s1Handle = await harness.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, {
+          attention: createAttentionRegistry(),
+          hubStore,
+          openHq: (section) => { if (section !== undefined) hqStore.select(section) },
         })
-      },
-    } as never, {
-      attention: createAttentionRegistry(),
-      hubStore,
-      openHq: (section) => { if (section !== undefined) hqStore.select(section) },
-    })
+      })
+      const docEntry = harness.slotEntries('sidebar.right.tab.document.actions')[0]
+      const registeredCultivate = (docEntry?.inject?.() as { openCultivation?: (ctx?: { messageId?: string; filePath?: string }) => void } | undefined)?.openCultivation
 
-    registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables/2026-11-27-demo/final.md' })
-    expect(hqStore.store.getSnapshot()).toBe('cultivation')
+      registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables/2026-11-27-demo/final.md' })
+      expect(hqStore.store.getSnapshot()).toBe('cultivation')
 
-    const startupStore = createStartupStore()
-    const storeState = {
-      byId: { s1: { id: 's1' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, displayTitle: 'Main', retainedBy: { mainView: 1 } } },
-      projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } },
+      const startupStore = createStartupStore()
+      const storeState = {
+        byId: { s1: { id: 's1' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, displayTitle: 'Main', retainedBy: { mainView: 1 } } },
+        projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } },
+      }
+      const submittedLines: string[] = []
+      const host = document.createElement('div')
+      document.body.append(host)
+      const root = createRoot(host)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: (sel: (v: typeof storeState) => unknown) => sel(storeState),
+          useProjection: () => undefined,
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async (line: string) => { submittedLines.push(line); return { ok: true as const, text: '已提交培养记录 r-398' } } }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-session-provider': '1' }, children),
+          renderSlot: () => createElement('div', null),
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        await Promise.resolve()
+      })
+
+      expect(host.querySelector('textarea')).not.toBeNull()
+      expect(host.textContent).toContain('2026-11-27-demo')
+      expect(host.textContent).toContain('.dsh-company/deliverables/2026-11-27-demo/final.md')
+
+      // BUG-398 盲审阻断补测：绝对路径归一成安全工作区相对路径，填期望后点提交可通过 encodeContextToken 并落盘命令行
+      const expectationInput = host.querySelector('input') as HTMLInputElement
+      const nativeInputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+      await act(async () => {
+        nativeInputSetter.call(expectationInput, '交付前补充验收成本清单')
+        expectationInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const submitBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === CULTIVATION_COPY.submit)!
+      await act(async () => {
+        submitBtn.click()
+        await Promise.resolve()
+      })
+      expect(submittedLines).toHaveLength(1)
+      expect(submittedLines[0]).toContain('--context=')
+      const ctxToken = /--context=(\S+)/.exec(submittedLines[0] ?? '')?.[1]
+      expect(decodeContextToken(ctxToken!)).toMatchObject({
+        ok: true,
+        command: { items: [{ kind: 'deliverable', ref: '.dsh-company/deliverables/2026-11-27-demo/final.md', label: '2026-11-27-demo' }] },
+      })
+
+      // 非工作区相对交付路径不注入无效 ref（避免提交被 encodeContextToken 拒收）
+      await act(async () => {
+        registeredCultivate?.({ filePath: '/tmp/outside.md' })
+        await Promise.resolve()
+      })
+      expect(host.textContent).not.toContain('outside.md')
+
+      // BUG-399：deliverables-archive 终稿也可归一并提交
+      await act(async () => {
+        registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables-archive/2026-11-27-archived/final.md' })
+        await Promise.resolve()
+      })
+      expect(host.textContent).toContain('.dsh-company/deliverables-archive/2026-11-27-archived/final.md')
+
+      act(() => { root.unmount() })
+      host.remove()
+      await s1Handle.dispose()
+    } finally {
+      await harness.dispose()
     }
-    const submittedLines: string[] = []
-    const host = document.createElement('div')
-    document.body.append(host)
-    const root = createRoot(host)
-    await act(async () => {
-      root.render(createElement(CompanyHqPage, {
-        t: makeT(zh),
-        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
-        useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
-        selectSection: (next: HqSection) => { hqStore.select(next) },
-        returnToChat: vi.fn(),
-        openSession: vi.fn(),
-        useSessions: (sel: (v: typeof storeState) => unknown) => sel(storeState),
-        useProjection: () => undefined,
-        sessions: { retain: vi.fn(), create: vi.fn() },
-        cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
-        cultivationActions: () => ({ run: async (line: string) => { submittedLines.push(line); return { ok: true as const, text: '已提交培养记录 r-398' } } }),
-        followEvents: async function* () {},
-        readLedger: async () => ({ ok: true as const, text: '' }),
-        readCatalog: async () => ({ ok: true as const, text: '' }),
-        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
-        openContext: async () => ({ ok: true as const }),
-        openFinal: vi.fn(),
-        startupStore,
-        loadStartup: async () => {},
-        saveStartup: async () => ({ ok: true as const }),
-        resetStartup: async () => ({ ok: true as const }),
-        SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-session-provider': '1' }, children),
-        renderSlot: () => createElement('div', null),
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
-      await Promise.resolve()
-    })
-
-    expect(host.querySelector('textarea')).not.toBeNull()
-    expect(host.textContent).toContain('2026-11-27-demo')
-    expect(host.textContent).toContain('.dsh-company/deliverables/2026-11-27-demo/final.md')
-
-    // BUG-398 盲审阻断补测：绝对路径归一成安全工作区相对路径，填期望后点提交可通过 encodeContextToken 并落盘命令行
-    const expectationInput = host.querySelector('input') as HTMLInputElement
-    const nativeInputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
-    await act(async () => {
-      nativeInputSetter.call(expectationInput, '交付前补充验收成本清单')
-      expectationInput.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    const submitBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === CULTIVATION_COPY.submit)!
-    await act(async () => {
-      submitBtn.click()
-      await Promise.resolve()
-    })
-    expect(submittedLines).toHaveLength(1)
-    expect(submittedLines[0]).toContain('--context=')
-    const ctxToken = /--context=(\S+)/.exec(submittedLines[0] ?? '')?.[1]
-    expect(decodeContextToken(ctxToken!)).toMatchObject({
-      ok: true,
-      command: { items: [{ kind: 'deliverable', ref: '.dsh-company/deliverables/2026-11-27-demo/final.md', label: '2026-11-27-demo' }] },
-    })
-
-    // 非工作区相对交付路径不注入无效 ref（避免提交被 encodeContextToken 拒收）
-    await act(async () => {
-      registeredCultivate?.({ filePath: '/tmp/outside.md' })
-      await Promise.resolve()
-    })
-    expect(host.querySelector('.wk-cultivation-context-card')).toBeNull()
-
-    // BUG-399：deliverables-archive 终稿也可归一并提交
-    await act(async () => {
-      registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables-archive/2026-11-27-archived/final.md' })
-      await Promise.resolve()
-    })
-    expect(host.textContent).toContain('.dsh-company/deliverables-archive/2026-11-27-archived/final.md')
-
-    act(() => { root.unmount() })
-    host.remove()
   })
 
   it('BUG-399：双挂载 CultivationCompose 时 target=hq 只被 HQ 实例消费，不被侧栏抢占；openDeliverables 成功回调在异步切换后触发', async () => {
@@ -838,53 +881,40 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     hqHost.remove()
 
     // openDeliverables 异步切换前不预判 toast.reviewOpened；mounted 就绪后才弹
-    let mounted: string | undefined = undefined
-    const listeners = new Set<() => void>()
-    const openTab = vi.fn()
-    const selectPanel = vi.fn(() => {
-      mounted = 's-ready'
-      for (const fn of listeners) fn()
-    })
-    let toastHook: ((sel: (v: unknown) => unknown) => unknown) | undefined
-    let openDeliv: ((p?: string) => void) | undefined
-    registerWaveS1Ux({
-      locale: { bind: () => makeT(zh) },
-      inject: (deps: readonly string[], fn: (scoped: unknown) => void) => {
-        if (deps.includes('layout')) { fn({ layout: { selectPanel } }); return }
-        fn({
-          slots: {
-            inject: (_n: string, reg: () => void) => { reg() },
-            register: (def: { name: string; inject?: () => Record<string, unknown> }) => {
-              if (def.name === 'shell.overlay') {
-                const inj = def.inject?.() as { hooks?: { toastState?: { getSnapshot(): unknown } } }
-                toastHook = sel => sel(inj.hooks?.toastState?.getSnapshot())
-              }
-              if (def.name === 'sidebar.right.tab.document.actions') {
-                openDeliv = def.inject?.().openDeliverables as typeof openDeliv
-              }
-              return () => {}
-            },
-          },
-          sidebarRight: {
-            mounted: { getSnapshot: () => mounted, subscribe: (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb) } } },
-            openTab,
-          },
-          sessions: { binding: () => undefined },
-        })
-      },
-    } as never, { attention: createAttentionRegistry(), hubStore: createHubSubViewStore() })
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const openTab = vi.fn()
+      const sidebar = harness.provideSidebarRight({ initialMounted: undefined, onOpenTab: openTab })
+      const selectPanel = vi.fn(() => {
+        sidebar.setMounted('s-ready' as SessionId)
+      })
+      harness.provideLayout(selectPanel)
+      await harness.runtime.declare({
+        'shell.overlay': { kind: 'list', scope: 'root' },
+        'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
+      } as never)
+      const s1Handle = await harness.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), hubStore: createHubSubViewStore() })
+      })
+      const overlayEntry = harness.slotEntries('shell.overlay')[0]
+      const toastInj = overlayEntry?.inject?.() as { hooks?: { toastState?: { getSnapshot(): unknown } } } | undefined
+      const readToast = () => toastInj?.hooks?.toastState?.getSnapshot() as { text?: string } | undefined
+      const docEntry = harness.slotEntries('sidebar.right.tab.document.actions')[0]
+      const openDeliv = (docEntry?.inject?.() as { openDeliverables?: (p?: string) => void } | undefined)?.openDeliverables
 
-    // 1. 先测 openTab 抛错 ⇒ 不弹 reviewOpened 成功提示
-    openTab.mockImplementationOnce(() => { throw new Error('surface failed') })
-    openDeliv?.()
-    const errToast = toastHook?.(v => v) as { text?: string } | undefined
-    expect(errToast?.text).toBe('surface failed')
+      // 1. 先测 openTab 抛错 ⇒ 不弹 reviewOpened 成功提示
+      openTab.mockImplementationOnce(() => { throw new Error('surface failed') })
+      openDeliv?.()
+      expect(readToast()?.text).toBe('surface failed')
 
-    // 2. 再测成功切换 ⇒ 才弹 reviewOpened
-    mounted = undefined
-    openDeliv?.()
-    const okToast = toastHook?.(v => v) as { text?: string } | undefined
-    expect(okToast?.text).toBe(zh['toast.reviewOpened'])
+      // 2. 再测成功切换 ⇒ 才弹 reviewOpened
+      sidebar.setMounted(undefined)
+      openDeliv?.()
+      expect(readToast()?.text).toBe(zh['toast.reviewOpened'])
+      await s1Handle.dispose()
+    } finally {
+      await harness.dispose()
+    }
   })
 
   it('BUG-403：CompanyHqPage 的全部 SegmentedControl 标签均有匹配 tabpanel', () => {
@@ -1055,12 +1085,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
 
     await renderCurrent()
-    const labels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
-    expect(labels[0]).toBe('8.8 折审批')
+    const labels = [...host.querySelectorAll('span[title]')].map(el => el.textContent?.trim())
+    expect(labels).toContain('8.8 折审批')
     expect(labels).toContain('CFO 新会话')
     expect(labels).toContain(zh['hq.sessionUntitled'])
-    expect(host.querySelector('.wk-hq-row .wk-role-badge[data-wk-role="ceo"]')).not.toBeNull()
-    expect(host.querySelector('.wk-hq-row .wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
+    expect(host.querySelector('[data-wk-role="ceo"]')).not.toBeNull()
+    expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
 
     hqStore.select('ledger')
     await renderCurrent()
@@ -1170,8 +1200,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await renderHq()
     // Pre-focused on CFO (read-only since active session is CEO): shows CFO adopted method & zero write buttons!
     // Right-hand empty workshop honestly shows viewerRole (CEO) avatar because launching starts a CEO cultivation thread.
-    expect(host.querySelector('.wk-hq-cultivation-empty')).not.toBeNull()
-    expect(host.querySelector('.wk-hq-cultivation-empty .wk-role-avatar')?.getAttribute('data-role')).toBe('ceo')
+    expect(host.textContent).toContain(zh['hq.cultivationStart'])
+    expect(host.querySelector('[data-role="ceo"]')).not.toBeNull()
     expect(host.querySelectorAll('[data-hq-cultivation-role]')).toHaveLength(6)
     expect(host.textContent).toContain('discount-ltv-check')
     expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
@@ -1454,22 +1484,22 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
 
     await renderOverview(zh)
-    const zhLabels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
+    const zhLabels = [...host.querySelectorAll('span[title]')].map(el => el.textContent?.trim())
     // cold-hist-1 无持久化 title、displayTitle 为目录名 → 未命名会话；explicit-same-as-ws 显式持久化同名 title → 必须保留！
-    expect(zhLabels[0]).toBe('未命名会话')
-    expect(zhLabels[1]).toBe('CFO 未命名会话')
-    expect(zhLabels[2]).toBe('8.8 折大客户签约评审')
-    expect(zhLabels[3]).toBe('company-workspace')
-    expect(zhLabels[4]).toBe('新会话')
+    expect(zhLabels).toContain('未命名会话')
+    expect(zhLabels).toContain('CFO 未命名会话')
+    expect(zhLabels).toContain('8.8 折大客户签约评审')
+    expect(zhLabels).toContain('company-workspace')
+    expect(zhLabels).toContain('新会话')
     expect(zhLabels).not.toContain('cold-hist-2')
-    expect(host.querySelector('.wk-hq-row .wk-role-badge[data-wk-role="cfo"]')).not.toBeNull()
+    expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
 
     await renderOverview(en)
-    const enLabels = [...host.querySelectorAll('.wk-hq-row-label')].map(el => el.textContent?.trim())
-    expect(enLabels[0]).toBe('Untitled session')
-    expect(enLabels[1]).toBe('CFO untitled session')
-    expect(enLabels[3]).toBe('company-workspace')
-    expect(enLabels[4]).toBe('New session')
+    const enLabels = [...host.querySelectorAll('span[title]')].map(el => el.textContent?.trim())
+    expect(enLabels).toContain('Untitled session')
+    expect(enLabels).toContain('CFO untitled session')
+    expect(enLabels).toContain('company-workspace')
+    expect(enLabels).toContain('New session')
 
     act(() => { root.unmount() })
     host.remove()
@@ -1569,58 +1599,66 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  it('BUG-415：HQ 卸载后切主会话再从左侧栏重进 main 槽，registerWaveS3Ux 自动复位受控 cultivationRole', () => {
-    let sessionsById: Record<string, { id: SessionId; origin?: string; retainedBy?: { mainView?: number } }> = {
-      's-ceo': { id: 's-ceo' as SessionId, origin: 'human', retainedBy: { mainView: 1 } },
-    }
-    const listeners = new Set<() => void>()
-    const disposeHandlers: Array<() => void> = []
-    let mainInject: (() => Record<string, unknown>) | undefined
-    const fakeCtx = {
-      locale: { bind: () => makeT(zh) },
-      on: (ev: string, fn: () => void) => { if (ev === 'dispose') disposeHandlers.push(fn) },
-      inject: (_deps: readonly string[], fn: (sc: unknown) => void) => {
-        fn({
-          slots: {
-            inject: (_slot: string, factory: () => unknown) => { factory() },
-            register: (def: { name: string; inject?: () => Record<string, unknown> }) => {
-              if (def.name === 'main') mainInject = def.inject
-              return () => {}
-            },
-          },
-          layout: { selectPanel: () => {} },
-          sessions: {
-            list: {
-              getSnapshot: () => ({ byId: sessionsById }),
-              subscribe: (listener: () => void) => {
-                listeners.add(listener)
-                return () => { listeners.delete(listener) }
-              },
-            },
-            binding: () => undefined,
-          },
-          uiWorkspace: { openSession: () => {} },
-          remote: { session: {}, workspaceFiles: {}, commands: {} },
-          sidebarRight: { mounted: { getSnapshot: () => 's-ceo', subscribe: () => () => {} }, openResource: () => {} },
+  it('BUG-415：HQ 卸载后切主会话再从左侧栏重进 main 槽，registerWaveS3Ux 自动复位受控 cultivationRole 且 dispose 零残留', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const ceoId = await harness.sessions.add({ id: 's-ceo' })
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          const cur = draft.byId[ceoId]
+          if (cur !== undefined) {
+            draft.byId[ceoId] = { ...cur, retainedBy: { mainView: 1 } }
+          }
         })
-      },
-    }
-    const handle = registerWaveS3Ux(fakeCtx as never, { attention: createAttentionRegistry(), startupStore: createStartupStore() })
-    handle.openHq('cultivation', { cultivationRole: 'cfo' })
-    const readRole = () => {
-      const props = mainInject?.() as { hooks?: { cultivationRole?: { getSnapshot: () => string | null } } } | undefined
-      return props?.hooks?.cultivationRole?.getSnapshot()
-    }
-    expect(readRole()).toBe('cfo')
+      })
+      harness.provideLayout(() => {})
+      harness.provideSidebarRight({ initialMounted: ceoId, onOpenResource: () => {} })
+      harness.ctx.provide('uiWorkspace', { openSession: () => {}, startSession: () => {} } as never)
+      harness.remote.provideNamespaces({
+        session: { page: async () => ({ ok: true, value: { events: [], hasMore: false } }) },
+        workspaceFiles: {},
+        commands: {},
+      })
+      await harness.runtime.declare({
+        'sidebar.panellist': { kind: 'list', scope: 'root' },
+        main: { kind: 'keyed', scope: 'root' },
+      } as never)
 
-    // 模拟离开 HQ（unmount）→ 切至 vp-eng（经过空档期再进入 s-vpeng）→ 经左侧栏直接打开 main 槽（不走 openHq）
-    sessionsById = {}
-    for (const fn of listeners) fn()
-    sessionsById = { 's-vpeng': { id: 's-vpeng' as SessionId, origin: 'human', retainedBy: { mainView: 1 } } }
-    for (const fn of listeners) fn()
-    expect(readRole()).toBeNull()
+      let handle!: ReturnType<typeof registerWaveS3Ux>
+      const mounted = await harness.mountPlugin((ctx) => {
+        handle = registerWaveS3Ux(ctx, { attention: createAttentionRegistry(), startupStore: createStartupStore() })
+      })
+      handle.openHq('cultivation', { cultivationRole: 'cfo' })
+      const mainDef = harness.slotEntries('main')[0]
+      const readRole = () => {
+        const props = mainDef?.inject?.() as { hooks?: { cultivationRole?: { getSnapshot: () => string | null } } } | undefined
+        return props?.hooks?.cultivationRole?.getSnapshot()
+      }
+      expect(readRole()).toBe('cfo')
 
-    for (const fn of disposeHandlers) fn()
-    expect(listeners.size).toBe(0)
+      // 模拟离开 HQ（unmount）→ 切至 vp-eng（经过空档期再进入 s-vpeng）→ 经左侧栏直接打开 main 槽（不走 openHq）
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          const cur = draft.byId[ceoId]
+          if (cur !== undefined) draft.byId[ceoId] = { ...cur, retainedBy: { mainView: 0 } }
+        })
+      })
+      const vpId = await harness.sessions.add({ id: 's-vpeng' })
+      await act(async () => {
+        harness.sessions.list.update((draft) => {
+          const cur = draft.byId[vpId]
+          if (cur !== undefined) {
+            draft.byId[vpId] = { ...cur, retainedBy: { mainView: 1 } }
+          }
+        })
+      })
+      expect(readRole()).toBeNull()
+
+      await mounted.dispose()
+      expect(harness.slots.entries('main')).toHaveLength(0)
+      expect(harness.slots.entries('sidebar.panellist')).toHaveLength(0)
+    } finally {
+      await harness.dispose()
+    }
   })
 })

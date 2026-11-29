@@ -9,13 +9,14 @@ import { createElement } from 'react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { RemoteError, TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { CULTIVATION_CHANGED_EVENT } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { FULL_RECORD_LIMIT, makeCultivationFiles, useCultivationFeedback, useCultivationPanelData, type CultivationPanelData,
   workspaceLabelOf,
 } from '../../../packages/company-pack/src/client/cultivation/cultivation-data.ts'
 
-const IS_REACT_ACT_ENVIRONMENT = true
-void IS_REACT_ACT_ENVIRONMENT
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 /** 极简远程面：只实现面板读盘用到的两个方法，记录调用次数。 */
 function stubFiles() {
@@ -282,18 +283,22 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
     container.remove()
   })
 
-  it('makeCultivationFiles 工厂包装 listJournal / readHead / readJournalMore / listRecords / readRecordHead / readRecord', async () => {
-    const sig = new AbortController().signal
-    const files = makeCultivationFiles({
+  it('makeCultivationFiles 工厂包装 listJournal / readHead / readJournalMore / listRecords / readRecordHead / readRecord（经 TestRemote + RemoteError）', async () => {
+    const remote = new TestRemote(new Context(), {
       workspaceFiles: {
-        list: async (_sid, dir) => dir.includes('bad')
+        list: async (_sid: string, dir: string) => dir.includes('bad')
           ? { ok: false }
           : { ok: true, value: { entries: [{ type: 'file', name: 'a.md' }, { type: 'dir', name: 'sub' }] } },
-        read: async (_sid, path) => path.includes('fail')
-          ? { ok: false }
-          : { ok: true, value: { text: '# Note', eof: true } },
+        read: async (_sid: string, path: string) => {
+          if (path.includes('throw')) throw new RemoteError('gateway/internal', 'denied', {})
+          return path.includes('fail')
+            ? { ok: false }
+            : { ok: true, value: { text: '# Note', eof: true } }
+        },
       },
-    }, id => id)
+    })
+    const sig = new AbortController().signal
+    const files = makeCultivationFiles(remote as never, id => id)
     expect(await files.listJournal('s1' as never, 'ceo', sig)).toEqual(['a.md'])
     expect(await files.listJournal('s1' as never, 'bad', sig)).toBeNull()
     expect(await files.readHead('s1' as never, 'ok.md', sig)).toBe('# Note')
@@ -302,5 +307,144 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
     expect(await files.readRecordHead('s1' as never, 'ok.md', sig)).toBe('# Note')
     expect(await files.readRecord('s1' as never, 'ok.md', sig)).toEqual({ ok: true, text: '# Note', eof: true })
     expect(await files.readRecord('s1' as never, 'fail.md', sig)).toMatchObject({ ok: false })
+    expect(await files.readRecord('s1' as never, 'throw.md', sig)).toMatchObject({ ok: false })
+  })
+})
+
+// 负例留证 2026-11-22：删掉 `{capControl('mine', …)}` 那一行后 `vitest run tests/client/cultivation/cultivation-data.spec.ts` 失败（「这些键声明了但渲染面从不消费：mine」）；还原后绿。BUG-306
+describe('LIST_CAPS：每个声明键都有渲染面消费点（BUG-306）', () => {
+  it('声明键集合 == 渲染面 capControl 的键集合', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join, resolve } = await import('node:path')
+    const root = resolve('.')
+    const hook = readFileSync(join(root, 'packages/company-pack/src/client/cultivation/use-cultivation-board.tsx'), 'utf8')
+    const declared = /\/\*\*[^*]*\*\/\s*const LIST_CAPS = \{([^}]*)\}/.exec(hook)?.[1]
+    expect(declared).toBeDefined()
+    const keys = [...(declared ?? '').matchAll(/(\w+)\s*:/g)].map(match => match[1]).sort()
+    expect(keys.length).toBeGreaterThan(0)
+    const consumers = [
+      'packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx',
+      'packages/company-pack/src/client/cultivation/CultivationInbox.tsx',
+    ].map(path => readFileSync(join(root, path), 'utf8')).join('\n')
+    const used = [...consumers.matchAll(/capControl\('(\w+)'/g)].map(match => match[1])
+    expect(keys.filter(key => !used.includes(key))).toEqual([])
+  })
+})
+
+// 负例留证 2026-11-24：去掉 setFeedback(null)/中止守卫/loadSeq 任一处 ⇒ 对应用例红。BUG-355
+describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG-355）', () => {
+  const flush = async (): Promise<void> => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) }) }
+
+  it('切到首连失败的新会话后不再展示旧会话赞踩', async () => {
+    const { useState } = await import('react')
+    let current: readonly unknown[] | null = null
+    let setSession: (id: string) => void = () => {}
+    const follow = async function* (_id: string) {
+      if (_id === 'sess-2') throw new Error('connect failed')
+      yield { kind: 'history', events: [{ type: 'feedback/message-put', data: { sessionId: 's1', item: { messageId: 'm1', rating: 'positive', version: 'v', createdAt: 1, updatedAt: 1 } } }] }
+      await new Promise(resolve => setTimeout(resolve, 5))
+    }
+    function Probe(): null {
+      const [session, set] = useState('sess-1')
+      setSession = set
+      current = useCultivationFeedback(follow as never, session as never, true)
+      return null
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      act(() => { root.render(createElement(Probe)) })
+      await flush()
+      expect(current).toHaveLength(1)
+      act(() => { setSession('sess-2') })
+      await flush()
+      expect(current).toBeNull()
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
+
+  it('listRecords 中止不写 dir-denied，且旧 load 晚完成不回滚新 records', async () => {
+    const { useState } = await import('react')
+    const { recordText } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation.ts')
+    const rec = recordText({ kind: 'correction', targetRole: 'ceo', proposerRole: 'ceo', proposerKind: 'agent', source: '', expectation: 'x', body: '' })
+
+    const view1: { data: CultivationPanelData | null } = { data: null }
+    let setSession: (id: string) => void = () => {}
+    let releaseAbort: (() => void) | null = null
+    let calls1 = 0
+    const files1 = {
+      listJournal: async () => [],
+      listRecords: async () => {
+        calls1 += 1
+        if (calls1 === 1) {
+          await new Promise<void>(resolve => { releaseAbort = resolve })
+          return { ok: false as const, reason: 'dir-denied' }
+        }
+        return { ok: true as const, names: [] }
+      },
+      readRecordHead: async () => null,
+      readRecord: async () => ({ ok: false as const, reason: 'unavailable' }),
+    }
+    function Probe1(): null {
+      const [session, set] = useState('sess-1')
+      setSession = set
+      view1.data = useCultivationPanelData(files1 as never, session as never)
+      return null
+    }
+    const h1 = document.createElement('div')
+    document.body.append(h1)
+    const r1 = createRoot(h1)
+    try {
+      act(() => { r1.render(createElement(Probe1)) })
+      await flush()
+      act(() => { setSession('sess-2') })
+      await flush()
+      act(() => { releaseAbort?.() })
+      await flush()
+      expect(view1.data?.recordsProblem).toBeNull()
+    } finally {
+      act(() => { r1.unmount() })
+      h1.remove()
+    }
+
+    const view2: { data: { records: readonly unknown[] | null } | null } = { data: null }
+    let calls2 = 0
+    let releaseFirst: (() => void) | null = null
+    const files2 = {
+      listJournal: async () => [],
+      listRecords: async () => {
+        calls2 += 1
+        if (calls2 === 1) {
+          await new Promise<void>(resolve => { releaseFirst = resolve })
+          return { ok: true as const, names: [] }
+        }
+        return { ok: true as const, names: ['r1.md'] }
+      },
+      readRecordHead: async () => rec,
+      readRecord: async () => ({ ok: true as const, eof: true, text: rec }),
+    }
+    function Probe2(): null {
+      view2.data = useCultivationPanelData(files2 as never, 'sess-1' as never)
+      return null
+    }
+    const h2 = document.createElement('div')
+    document.body.append(h2)
+    const r2 = createRoot(h2)
+    try {
+      act(() => { r2.render(createElement(Probe2)) })
+      await flush()
+      act(() => { window.dispatchEvent(new Event('focus')) })
+      await flush()
+      expect(view2.data?.records).toHaveLength(1)
+      act(() => { releaseFirst?.() })
+      await flush()
+      expect(view2.data?.records).toHaveLength(1)
+    } finally {
+      act(() => { r2.unmount() })
+      h2.remove()
+    }
   })
 })

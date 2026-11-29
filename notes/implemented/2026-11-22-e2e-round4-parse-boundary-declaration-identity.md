@@ -52,22 +52,22 @@
 
 - **307/309**：`vitest run tests/client/cultivation/cultivation-board.spec.ts tests/lib/cultivation/cultivation.spec.ts` —— 34/34 + 23/23。
   红证：控件 total 改回「两列表之和」→ 4+4 全显示还挂「共 8 条」；去掉 proposer 过滤 → self-rejected 进两个箱子。
-- **310/311**：`vitest run tests/client/tabs/deliverables-catalog.spec.ts`（19/19）、
+- **310/311**：`vitest run tests/client/tabs/deliverables-tab-states.spec.ts`（19/19）、
   `vitest run tests/lib/accounting/ledger.spec.ts tests/client/tabs/ledger-tab.spec.ts`（9/9 + 7/7）。
   红证：`skipped` 恒 0 / `headerOk` 恒 true → 面板不提示。
-- **313/314**：`vitest run tests/lib/startup/startup-settings.spec.ts`（28/28）、`tests/client/startup/startup-load.spec.ts`（10/10）。
+- **313/314**：`vitest run tests/lib/startup/startup-settings.spec.ts`（28/28）、`tests/client/startup/startup-handlers.spec.ts`（10/10）。
   红证：去掉字段检查 → 字段名丢失、折成空/auto。
 - **308**：`vitest run tests/client/ux/company-hq.spec.ts` —— Wave S3 将原 `cultivation-chat-panel.spec.ts`（7/7）守卫迁入 HQ 专题测试。红证：en 字典混入 CJK → 用例红；清除后绿。
 - **312**：`vitest run tests/client/wiring/attention.spec.ts tests/client/wiring/attention-observers.spec.ts` —— 79/79。
   红证：去掉合成 id → 同文两条问询 id 都是 undefined。
-- **315**：`vitest run tests/client/cultivation/cultivation-view-layout.spec.ts` —— 5/5（393 堆叠 / 1100 两栏 / 边界 / 期望过宽 / 首帧）。
+- **315**：`vitest run tests/client/cultivation/cultivation-view.spec.ts` —— 5/5（393 堆叠 / 1100 两栏 / 边界 / 期望过宽 / 首帧）。
   真 Chromium 量真 CSS 规则（从 `styles.ts` 原样抽）：1440 ⇒ 1044/390，1100 ⇒ 704/390，768 堆叠 ⇒ 768/768，375 ⇒ 375/375。
 - 收尾：`test` 2548、`verify` ALL PASS、`typecheck` 0、`lint` 0、`dup` 0、`coverage-ratchet` PASS（210 文件）。
 
 ## 未覆盖轴
 
 - [environment-gap] 315 的**整页**测量没取到：隔离实例无登录/模型，GUI 停在落地页开不出会话 → `packages/company-pack/src/client/cultivation/CultivationView.tsx`
-- [policy] 布局判据落在「单元三档 + 真 Chromium 量真规则」；把它做成车道级断言需要可登录的实例 → `tests/client/cultivation/cultivation-view-layout.spec.ts`
+- [policy] 布局判据落在「单元三档 + 真 Chromium 量真规则」；把它做成车道级断言需要可登录的实例 → `tests/client/cultivation/cultivation-view.spec.ts`
 - [policy] 问询合成 id 的唯一性靠「毫秒 + 进程内序号」，跨进程不保证 → `packages/company-pack/src/client/wiring/attention-observers.ts`
-- [covered] 解析层 `skipped` / `headerOk` → `tests/client/tabs/deliverables-catalog.spec.ts`、`tests/lib/accounting/ledger.spec.ts`
-- [covered] `LIST_CAPS` 每个键都有消费点 → `tests/client/cultivation/list-caps-consumed.spec.ts`
+- [covered] 解析层 `skipped` / `headerOk` → `tests/client/tabs/deliverables-tab-states.spec.ts`、`tests/lib/accounting/ledger.spec.ts`
+- [covered] `LIST_CAPS` 每个键都有消费点 → `tests/client/cultivation/cultivation-data.spec.ts`

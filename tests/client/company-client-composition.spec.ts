@@ -24,10 +24,7 @@ import { HEARTBEAT_KEY } from '../../packages/company-pack/src/client/wiring/ins
 import { en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import { DELEGATION_TOOL_KEYS } from '../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { TEAM_TOOL_KEYS } from '../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
-import { registerWaveS1Ux, S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../packages/company-pack/src/client/ux/register-s1-ux.ts'
-import { registerWaveS3Ux } from '../../packages/company-pack/src/client/ux/register-s3-ux.ts'
-import { createStartupStore } from '../../packages/company-pack/src/client/startup/startup-store.ts'
-import { createAttentionRegistry } from '../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { COMPANY_SHORTCUT_IDS } from '../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts'
 import { COMPANY_HQ_PANEL_ID } from '../../packages/company-pack/src/client/ux/company-hq.tsx'
 import { COMPANY_TURN_TAIL_ID } from '../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
@@ -169,7 +166,7 @@ describe('company client apply through the whole-client tier', () => {
     // The instance guard ran inside the real apply and owns one heartbeat.
     const beats = JSON.parse(localStorage.getItem(HEARTBEATS) ?? '{}') as Record<string, number>
     expect(Object.keys(beats).filter(id => id.startsWith('tab-'))).toHaveLength(1)
-  }, 90_000)
+  })
 
   test('unloading the pack row removes its tab types, slot entries, and guard heartbeat', async ({ mock, start }) => {
     declareWorkspaceFilesNamespace(mock)
@@ -602,63 +599,6 @@ describe('company client apply through the whole-client tier', () => {
           } catch { /* ok */ }
         }
       }
-
-      // Exercise registerWaveS1Ux without openHq/hubStore fallback (safeOpenTab('company-cultivation') & string error)
-      const registeredActions: Array<{ slot: string; inject?: (sid: string) => Record<string, unknown> }> = []
-      const fakeCtx = {
-        locale: { bind: () => (k: string) => k },
-        inject: (_deps: readonly string[], fn: (sc: unknown) => void) => {
-          fn({
-            slots: {
-              inject: (slot: string, factory: () => unknown) => {
-                const entry = factory() as { inject?: (sid: string) => Record<string, unknown> }
-                registeredActions.push({
-                  slot,
-                  ...(entry.inject === undefined ? {} : { inject: entry.inject }),
-                })
-              },
-              register: (opts: unknown) => opts,
-            },
-            sidebarRight: {
-              mounted: { getSnapshot: () => 's1', subscribe: () => () => {} },
-              openTab: () => { throw 'tab open failed' },
-            },
-            sessions: { binding: () => undefined },
-          })
-        },
-      }
-      registerWaveS1Ux(fakeCtx as never, { attention: createAttentionRegistry() })
-      const assist = registeredActions.find(a => a.slot === 'conversation.chat.assistant-actions')
-      ;(assist?.inject?.(sessionId) as { openCultivation?: () => void } | undefined)?.openCultivation?.()
-
-      // Exercise registerWaveS3Ux with missing remote.session.page (register-s3-ux.ts L113 : undefined branch)
-      const s3Injected: Array<{ inject?: () => Record<string, unknown> }> = []
-      const fakeS3Ctx = {
-        locale: { bind: () => (k: string) => k },
-        inject: (_deps: readonly string[], fn: (sc: unknown) => void) => {
-          fn({
-            slots: {
-              inject: (_slot: string, factory: () => unknown) => {
-                s3Injected.push(factory() as { inject?: () => Record<string, unknown> })
-              },
-              register: (opts: unknown) => opts,
-            },
-            layout: { selectPanel: () => {} },
-            sessions: { list: { getSnapshot: () => ({ byId: { 's-open': { id: 's-open' } } }), subscribe: () => () => {} }, binding: () => undefined },
-            uiWorkspace: { openSession: () => {} },
-            remote: { session: {}, workspaceFiles: {}, commands: {} },
-            sidebarRight: { mounted: { getSnapshot: () => 's1', subscribe: () => () => {} }, openResource: () => {} },
-          })
-        },
-      }
-      const s3Handle = registerWaveS3Ux(fakeS3Ctx as never, { attention: createAttentionRegistry(), startupStore: createStartupStore() })
-      s3Handle.openHq()
-      const mainProps = s3Injected[1]?.inject?.() as {
-        pageHistory?: unknown
-        openRoleProfile?: (role: string) => void
-      } | undefined
-      expect(mainProps?.pageHistory).toBeUndefined()
-      mainProps?.openRoleProfile?.('cfo')
     } finally {
       mountedSpy?.mockRestore()
       openTabSpy.mockRestore()
@@ -668,5 +608,5 @@ describe('company client apply through the whole-client tier', () => {
       errorSpy.mockRestore()
     }
     expect(errors).toEqual([])
-  }, 90_000)
+  })
 })

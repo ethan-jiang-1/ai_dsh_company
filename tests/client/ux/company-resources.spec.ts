@@ -22,6 +22,7 @@ import {
   RoleProfileTab,
 } from '../../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
+import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -183,7 +184,7 @@ describe('Wave W2 company resource URIs & views', () => {
     await act(async () => { cultBtn.click() })
     expect(openCultivation).toHaveBeenCalledWith('cfo')
 
-    const motionBtn = [...host.querySelectorAll('button.wk-row-button')][0] as HTMLButtonElement
+    const motionBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('pricing-floor')) as HTMLButtonElement
     await act(async () => { motionBtn.click() })
 
     // Invalid URI, loading/failed/partialWarning states for both MotionDossierTab & RoleProfileTab
@@ -278,7 +279,7 @@ describe('Wave W2 company resource URIs & views', () => {
       } as unknown as ComponentProps<typeof RoleProfileTab>))
     })
     expect(host.textContent).toContain(en['ledger.unreadable'])
-    expect(host.querySelector('.wk-role-motion-row strong')?.textContent).toBe('加粗结论')
+    expect(host.querySelector('strong')?.textContent).toBe('加粗结论')
     expect(host.textContent).not.toContain('**加粗结论**')
 
     await act(async () => {
@@ -299,42 +300,38 @@ describe('Wave W2 company resource URIs & views', () => {
     host.remove()
   })
 
-  it('registerCompanyResources 协议流覆盖正常聚合、边界告警、非法地址与页签标题', async () => {
+  const mountCompanyResources = async (
+    deps: Parameters<typeof registerCompanyResources>[1],
+  ) => {
+    const harness = await createCompanySlotRuntime('zh')
+    await harness.runtime.declare({
+      'sidebar.right.pane.tab': { kind: 'keyed', scope: 'root' },
+      'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'root' },
+    } as never)
     const providers = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
-    const tabDefs: Array<{ id: string; title: (addr: string) => string }> = []
-    const slotRegs: Array<{ name: string; key?: string; inject?: () => Record<string, unknown>; component: unknown }> = []
+    const tabDefs = new Map<string, { id: string; title: (addr: string) => string }>()
     const openResource = vi.fn()
-    const openCultivation = vi.fn()
-
-    const fakeCtx = {
-      locale: { bind: () => makeT(zh) },
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          effect: (run: () => void) => { run() },
-          resources: {
-            register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
-              providers.set(def.protocol, def)
-              return () => {}
-            },
-          },
-          sidebarRightTabs: {
-            register: (def: { id: string; title: (addr: string) => string }) => {
-              tabDefs.push(def)
-              return () => {}
-            },
-          },
-          sidebarRight: { openResource },
-          slots: {
-            inject: (_slot: string, factory: () => unknown) => { factory() },
-            register: (opts: { name: string; key?: string; inject?: () => Record<string, unknown> }, component: unknown) => {
-              slotRegs.push({ ...opts, component })
-              return () => {}
-            },
-          },
-        })
+    harness.provideSidebarRight({ initialMounted: 's-1' as SessionId, onOpenResource: openResource })
+    harness.ctx.provide('resources', {
+      register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
+        providers.set(def.protocol, def)
+        return () => { providers.delete(def.protocol) }
       },
-    }
+    } as never)
+    harness.ctx.provide('sidebarRightTabs', {
+      register: (def: { id: string; title: (addr: string) => string }) => {
+        tabDefs.set(def.id, def)
+        return () => { tabDefs.delete(def.id) }
+      },
+    } as never)
+    const handle = await harness.mountPlugin((ctx) => {
+      registerCompanyResources(ctx, deps)
+    })
+    return { harness, providers, tabDefs, openResource, handle }
+  }
 
+  it('registerCompanyResources 协议流覆盖正常聚合、边界告警、非法地址、页签标题与 HMR dispose 零残留', async () => {
+    const openCultivation = vi.fn()
     const catalogJson = JSON.stringify({
       schema: 1,
       generatedAt: '2026-11-28T00:00:00Z',
@@ -361,7 +358,7 @@ describe('Wave W2 company resource URIs & views', () => {
       '| broken-row-missing-cols |',
     ].join('\n')
 
-    registerCompanyResources(fakeCtx as never, {
+    const mounted = await mountCompanyResources({
       readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
       readLedger: async () => ({ ok: true, eof: false, text: ledgerMd }),
       readFilePreview: async () => '# Final',
@@ -371,69 +368,87 @@ describe('Wave W2 company resource URIs & views', () => {
       openCultivation,
       startRoleSession: vi.fn(),
     })
+    try {
+      const { harness, providers, tabDefs, openResource, handle } = mounted
+      const collect = async (protocol: string, addr: string, abort = false) => {
+        const ctrl = new AbortController()
+        if (abort) ctrl.abort()
+        const frames: unknown[] = []
+        for await (const f of providers.get(protocol)!.open(addr, { signal: ctrl.signal })) frames.push(f)
+        return frames
+      }
 
-    const collect = async (protocol: string, addr: string, abort = false) => {
-      const ctrl = new AbortController()
-      if (abort) ctrl.abort()
-      const frames: unknown[] = []
-      for await (const f of providers.get(protocol)!.open(addr, { signal: ctrl.signal })) frames.push(f)
-      return frames
+      // Invalid URIs → ok: false
+      expect((await collect(COMPANY_MOTION_PROTOCOL, 'dsh-resource://company-motion/bad'))[0]).toMatchObject({ ok: false })
+      expect((await collect(COMPANY_ROLE_PROTOCOL, 'dsh-resource://company-role/nope'))[0]).toMatchObject({ ok: false })
+
+      // Aborted signal → yields nothing
+      expect(await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1'), true)).toEqual([])
+      expect(await collect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('cfo'), true)).toEqual([])
+
+      // Valid URIs → ok: true with partialWarning (skipped catalog entry + truncated ledger + bad row)
+      const mFrames = await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
+      expect(mFrames[0]).toMatchObject({ ok: true, value: { slug: 'flagship-m1', finalPreview: '# Final' } })
+      expect((mFrames[0] as { value: { partialWarning: string | null } }).value.partialWarning).toBeTruthy()
+
+      const rFrames = await collect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('cfo'))
+      expect(rFrames[0]).toMatchObject({ ok: true, value: { roleId: 'cfo' } })
+      expect((rFrames[0] as { value: { recentMotions: readonly unknown[] } }).value.recentMotions).toHaveLength(1)
+
+      // Tab titles & injected callbacks from real SlotRegistry
+      const tabDefList = [...tabDefs.values()]
+      expect(tabDefList[0]?.title(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))).toBe('flagship-m1')
+      expect(tabDefList[0]?.title('bad')).toBe(zh['resource.motion.title'])
+      expect(tabDefList[1]?.title(companyRoleAddress('ceo'))).toBe(zh['roles.ceo.label'])
+      expect(tabDefList[1]?.title('bad')).toBe(zh['resource.role.title'])
+
+      const roleBodyReg = harness.slotEntries('sidebar.right.pane.tab').find(r => r.options.key?.includes('role') ?? false)
+      const roleInjected = roleBodyReg?.inject?.() as { openMotion: (s: SessionId, slug: string) => void; openCultivation: (roleId?: string) => void }
+      roleInjected.openMotion('s-1' as SessionId, 'flagship-m1')
+      roleInjected.openCultivation('vp-eng')
+      expect(openResource).toHaveBeenCalledWith(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
+      expect(openCultivation).toHaveBeenCalledWith({ roleId: 'vp-eng' })
+
+      // Render title components registered in real SlotRegistry
+      const host = document.createElement('div')
+      document.body.append(host)
+      const root = createRoot(host)
+      const titleRegs = harness.slots.entries('sidebar.right.pane.tab.title')
+      expect(titleRegs).toHaveLength(2)
+      for (const reg of titleRegs) {
+        const Comp = reg.component as unknown as (p: Record<string, unknown>) => React.ReactNode
+        const key = (reg.options as { key?: string }).key
+        await act(async () => {
+          root.render(createElement(Comp, {
+            useTabInfo: () => ({ tab: { id: 't', contentId: key?.includes('role') ? companyRoleAddress('ceo') : companyMotionAddress('s-1' as SessionId, 'm1') } }),
+            t: makeT(zh),
+          }))
+        })
+        await act(async () => {
+          root.render(createElement(Comp, {
+            useTabInfo: () => ({ tab: { id: 't', contentId: 'bad' } }),
+            t: makeT(zh),
+          }))
+        })
+      }
+      act(() => { root.unmount() })
+      host.remove()
+
+      expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/%E0%A4%A/slug')).toBeNull()
+
+      // B5 fail-loud: missing slug yields ok: false instead of blank ok: true card
+      const missingFrames = await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'non-existent-slug'))
+      expect(missingFrames[0]).toMatchObject({ ok: false })
+
+      // HMR dispose: protocols, tabs, and all 4 slot registrations must clear cleanly
+      await handle.dispose()
+      expect(providers.size).toBe(0)
+      expect(tabDefs.size).toBe(0)
+      expect(harness.slots.entries('sidebar.right.pane.tab')).toHaveLength(0)
+      expect(harness.slots.entries('sidebar.right.pane.tab.title')).toHaveLength(0)
+    } finally {
+      await mounted.harness.dispose()
     }
-
-    // Invalid URIs → ok: false
-    expect((await collect(COMPANY_MOTION_PROTOCOL, 'dsh-resource://company-motion/bad'))[0]).toMatchObject({ ok: false })
-    expect((await collect(COMPANY_ROLE_PROTOCOL, 'dsh-resource://company-role/nope'))[0]).toMatchObject({ ok: false })
-
-    // Aborted signal → yields nothing
-    expect(await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1'), true)).toEqual([])
-    expect(await collect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('cfo'), true)).toEqual([])
-
-    // Valid URIs → ok: true with partialWarning (skipped catalog entry + truncated ledger + bad row)
-    const mFrames = await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
-    expect(mFrames[0]).toMatchObject({ ok: true, value: { slug: 'flagship-m1', finalPreview: '# Final' } })
-    expect((mFrames[0] as { value: { partialWarning: string | null } }).value.partialWarning).toBeTruthy()
-
-    const rFrames = await collect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('cfo'))
-    expect(rFrames[0]).toMatchObject({ ok: true, value: { roleId: 'cfo' } })
-    expect((rFrames[0] as { value: { recentMotions: readonly unknown[] } }).value.recentMotions).toHaveLength(1)
-
-    // Tab titles & injected callbacks
-    expect(tabDefs[0]?.title(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))).toBe('flagship-m1')
-    expect(tabDefs[0]?.title('bad')).toBe(zh['resource.motion.title'])
-    expect(tabDefs[1]?.title(companyRoleAddress('ceo'))).toBe(zh['roles.ceo.label'])
-    expect(tabDefs[1]?.title('bad')).toBe(zh['resource.role.title'])
-
-    const roleBodyReg = slotRegs.find(r => r.name === 'sidebar.right.pane.tab' && (r.key?.includes('role') ?? false))
-    const roleInjected = roleBodyReg?.inject?.() as { openMotion: (s: SessionId, slug: string) => void; openCultivation: (roleId?: string) => void }
-    roleInjected.openMotion('s-1' as SessionId, 'flagship-m1')
-    roleInjected.openCultivation('vp-eng')
-    expect(openResource).toHaveBeenCalledWith(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
-    expect(openCultivation).toHaveBeenCalledWith({ roleId: 'vp-eng' })
-
-    // Render title components
-    const host = document.createElement('div')
-    document.body.append(host)
-    const root = createRoot(host)
-    const titleRegs = slotRegs.filter(r => r.name === 'sidebar.right.pane.tab.title')
-    for (const reg of titleRegs) {
-      const Comp = reg.component as (p: Record<string, unknown>) => React.ReactNode
-      await act(async () => {
-        root.render(createElement(Comp, {
-          useTabInfo: () => ({ tab: { id: 't', contentId: reg.key?.includes('role') ? companyRoleAddress('ceo') : companyMotionAddress('s-1' as SessionId, 'm1') } }),
-          t: makeT(zh),
-        }))
-      })
-      await act(async () => {
-        root.render(createElement(Comp, {
-          useTabInfo: () => ({ tab: { id: 't', contentId: 'bad' } }),
-          t: makeT(zh),
-        }))
-      })
-    }
-    act(() => { root.unmount() })
-    host.remove()
-
-    expect(parseCompanyMotionAddress('dsh-resource://company-motion/session/%E0%A4%A/slug')).toBeNull()
 
     // makeMotionResourceReaders handles eof true/false, read failure, and file/dir draft filtering
     const sig = new AbortController().signal
@@ -476,29 +491,8 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(await checkRunner('s-1' as SessionId, 'delivery', 'unmatched')).toEqual({ ok: false, text: '' })
     expect(await checkRunner('s-1' as SessionId, 'delivery', 'flagship-m1')).toEqual({ ok: false, text: 'workspace blocked' })
 
-    // B5 fail-loud: missing slug yields ok: false instead of blank ok: true card
-    const missingFrames = await collect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'non-existent-slug'))
-    expect(missingFrames[0]).toMatchObject({ ok: false })
-
     // B5 fail-loud: both catalog and ledger unreadable yields ok: false; role ledger failure yields partialWarning
-    const failProviders = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
-    registerCompanyResources({
-      ...fakeCtx,
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          effect: (run: () => void) => { run() },
-          resources: {
-            register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
-              failProviders.set(def.protocol, def)
-              return () => {}
-            },
-          },
-          sidebarRightTabs: { register: () => () => {} },
-          sidebarRight: { openResource },
-          slots: { inject: () => {}, register: () => () => {} },
-        })
-      },
-    } as never, {
+    const failMounted = await mountCompanyResources({
       readCatalog: async () => ({ ok: false, reason: 'EACCES' }),
       readLedger: async () => ({ ok: false, reason: 'EACCES' }),
       readFilePreview: async () => null,
@@ -508,36 +502,23 @@ describe('Wave W2 company resource URIs & views', () => {
       openCultivation: vi.fn(),
       startRoleSession: vi.fn(),
     })
-    const failCollect = async (protocol: string, addr: string) => {
-      const frames: unknown[] = []
-      for await (const f of failProviders.get(protocol)!.open(addr, { signal: new AbortController().signal })) frames.push(f)
-      return frames
+    try {
+      const failCollect = async (protocol: string, addr: string) => {
+        const frames: unknown[] = []
+        for await (const f of failMounted.providers.get(protocol)!.open(addr, { signal: new AbortController().signal })) frames.push(f)
+        return frames
+      }
+      expect((await failCollect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1')))[0]).toMatchObject({ ok: false })
+      const roleWarnFrame = (await failCollect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('ceo')))[0] as { ok: boolean; value: { partialWarning: string | null } }
+      expect(roleWarnFrame.ok).toBe(true)
+      expect(roleWarnFrame.value.partialWarning).toBe(zh['ledger.unreadable'])
+    } finally {
+      await failMounted.harness.dispose()
     }
-    expect((await failCollect(COMPANY_MOTION_PROTOCOL, companyMotionAddress('s-1' as SessionId, 'flagship-m1')))[0]).toMatchObject({ ok: false })
-    const roleWarnFrame = (await failCollect(COMPANY_ROLE_PROTOCOL, companyRoleAddress('ceo')))[0] as { ok: boolean; value: { partialWarning: string | null } }
-    expect(roleWarnFrame.ok).toBe(true)
-    expect(roleWarnFrame.value.partialWarning).toBe(zh['ledger.unreadable'])
 
     // P2.2：drafts 子目录为空时回退扫描动议根目录 *.md（排除 final.md / meta.md），且正确归一已带 root 前缀的 dir
-    const fallbackProviders = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
     const listedDirs: string[] = []
-    registerCompanyResources({
-      ...fakeCtx,
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          effect: (run: () => void) => { run() },
-          resources: {
-            register: (def: { protocol: string; open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
-              fallbackProviders.set(def.protocol, def)
-              return () => {}
-            },
-          },
-          sidebarRightTabs: { register: () => () => {} },
-          sidebarRight: { openResource },
-          slots: { inject: () => {}, register: () => () => {} },
-        })
-      },
-    } as never, {
+    const fallbackMounted = await mountCompanyResources({
       readCatalog: async () => ({
         ok: true,
         eof: true,
@@ -575,38 +556,25 @@ describe('Wave W2 company resource URIs & views', () => {
       openCultivation: vi.fn(),
       startRoleSession: vi.fn(),
     })
-    const fbFrames: unknown[] = []
-    for await (const f of fallbackProviders.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'discount-m1'), { signal: new AbortController().signal })) {
-      fbFrames.push(f)
+    try {
+      const fbFrames: unknown[] = []
+      for await (const f of fallbackMounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'discount-m1'), { signal: new AbortController().signal })) {
+        fbFrames.push(f)
+      }
+      expect(listedDirs).toEqual([
+        `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/drafts`,
+        `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1`,
+      ])
+      expect((fbFrames[0] as { value: { drafts: readonly { name: string }[] } }).value.drafts).toEqual([
+        { name: 'cfo-audit.md', path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/cfo-audit.md` },
+      ])
+    } finally {
+      await fallbackMounted.harness.dispose()
     }
-    expect(listedDirs).toEqual([
-      `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/drafts`,
-      `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1`,
-    ])
-    expect((fbFrames[0] as { value: { drafts: readonly { name: string }[] } }).value.drafts).toEqual([
-      { name: 'cfo-audit.md', path: `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-discount-m1/cfo-audit.md` },
-    ])
 
     // Short-circuit: when drafts/ is non-empty, never fall back to root dir; empty dir derives from entry path or slug (never deliverables root!)
     const scDirs: string[] = []
-    const scProviders = new Map<string, { open: (uri: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
-    registerCompanyResources({
-      ...fakeCtx,
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          effect: (run: () => void) => { run() },
-          resources: {
-            register: (def: { protocol: string; open: (uri: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }) => {
-              scProviders.set(def.protocol, def)
-              return () => {}
-            },
-          },
-          sidebarRightTabs: { register: () => () => {} },
-          sidebarRight: { openResource },
-          slots: { inject: () => {}, register: () => () => {} },
-        })
-      },
-    } as never, {
+    const scMounted = await mountCompanyResources({
       readCatalog: async () => ({
         ok: true,
         eof: true,
@@ -652,12 +620,16 @@ describe('Wave W2 company resource URIs & views', () => {
       openCultivation: vi.fn(),
       startRoleSession: vi.fn(),
     })
-    for await (const _f of scProviders.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'empty-dir-with-path'), { signal: new AbortController().signal })) { /* consume */ }
-    for await (const _f of scProviders.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'empty-dir-no-path'), { signal: new AbortController().signal })) { /* consume */ }
-    expect(scDirs).toEqual([
-      `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-empty-dir-with-path/drafts`,
-      `${RUN_BUNDLE_PATHS.deliverables}/empty-dir-no-path/drafts`,
-    ])
+    try {
+      for await (const _f of scMounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'empty-dir-with-path'), { signal: new AbortController().signal })) { /* consume */ }
+      for await (const _f of scMounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'empty-dir-no-path'), { signal: new AbortController().signal })) { /* consume */ }
+      expect(scDirs).toEqual([
+        `${RUN_BUNDLE_PATHS.deliverables}/2026-11-28-empty-dir-with-path/drafts`,
+        `${RUN_BUNDLE_PATHS.deliverables}/empty-dir-no-path/drafts`,
+      ])
+    } finally {
+      await scMounted.harness.dispose()
+    }
   })
 
   it('BUG-411：动议卷宗草稿按钮具可点外框与文档图标，高管档案近期动议使用纵向两行堆叠布局', async () => {
@@ -695,7 +667,7 @@ describe('Wave W2 company resource URIs & views', () => {
     })
     const draftBtn = host.querySelector('[data-motion-draft="cfo-audit.md"]') as HTMLButtonElement | null
     expect(draftBtn).not.toBeNull()
-    expect(draftBtn?.className).toContain('wk-resource-draft-btn')
+    expect(draftBtn?.textContent).toContain('cfo-audit.md')
     expect(draftBtn?.className).toMatch(/outline/)
     expect(draftBtn?.className).not.toMatch(/ghost/)
     expect(draftBtn?.querySelector('svg')).not.toBeNull()
@@ -720,11 +692,11 @@ describe('Wave W2 company resource URIs & views', () => {
         t: makeT(zh),
       } as unknown as ComponentProps<typeof RoleProfileTab>))
     })
-    const motionList = host.querySelector('.wk-role-motions')
-    expect(motionList).not.toBeNull()
-    const motionRow = motionList?.querySelector('.wk-role-motion-row')
-    expect(motionRow).not.toBeNull()
-    expect(motionRow?.querySelector('.wk-role-motion-head')).not.toBeNull()
+    const recentMotionBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('enterprise-discount-m1'))
+    expect(recentMotionBtn).toBeDefined()
+    expect(recentMotionBtn?.textContent).toContain('2026-11-28')
+    expect(recentMotionBtn?.textContent).toContain('采用 8.8 折方案')
+    expect(recentMotionBtn?.children.length).toBeGreaterThanOrEqual(2)
 
     // BUG-416：loading 状态不误闪空态、archived 禁用活跃目录检核、空回执显示本地化兜底
     await act(async () => {
@@ -831,7 +803,6 @@ describe('Wave W2 company resource URIs & views', () => {
     const ledgerRows = Array.from({ length: 10 }, (_, idx) => (
       `| m-${String(idx + 1).padStart(2, '0')} | 2026-11-${String(10 + idx).padStart(2, '0')} | decision | ${idx === 9 ? '全员六人' : 'CFO'} | 1m | 1k | 结论${String(idx + 1)} |`
     )).join('\n')
-    const providers = new Map<string, { open: (addr: string, opts: { signal: AbortSignal }) => AsyncIterable<unknown> }>()
     const readLedger = vi.fn(async (sid: SessionId) => ({
       ok: true as const,
       eof: true,
@@ -839,19 +810,7 @@ describe('Wave W2 company resource URIs & views', () => {
         ? `| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n${ledgerRows}`
         : `| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n| old-ws | 2026-11-01 | decision | CEO | 1m | ✅ | 旧工作区 |`,
     }))
-
-    registerCompanyResources({
-      locale: { bind: () => makeT(zh) },
-      inject: (_deps: readonly string[], fn: (scoped: unknown) => void) => {
-        fn({
-          effect: (factory: () => () => void) => { factory() },
-          resources: { register: (def: { protocol: string; open: (a: string, o: { signal: AbortSignal }) => AsyncIterable<unknown> }) => { providers.set(def.protocol, def); return () => {} } },
-          sidebarRightTabs: { register: () => () => {} },
-          sidebarRight: { openResource: vi.fn() },
-          slots: { inject: () => () => {}, register: () => () => {} },
-        })
-      },
-    } as never, {
+    const scopedMounted = await mountCompanyResources({
       readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
       readLedger,
       listDrafts: async () => [],
@@ -861,17 +820,20 @@ describe('Wave W2 company resource URIs & views', () => {
       openCultivation: vi.fn(),
       startRoleSession: vi.fn(),
     })
-
-    const roleOpen = providers.get(COMPANY_ROLE_PROTOCOL)!.open
-    const frames: Array<{ ok: boolean; value: { recentMotions: Array<{ slug: string }> } }> = []
-    for await (const frame of roleOpen(scopedUri, { signal: new AbortController().signal })) {
-      frames.push(frame as typeof frames[number])
+    try {
+      const roleOpen = scopedMounted.providers.get(COMPANY_ROLE_PROTOCOL)!.open
+      const frames: Array<{ ok: boolean; value: { recentMotions: Array<{ slug: string }> } }> = []
+      for await (const frame of roleOpen(scopedUri, { signal: new AbortController().signal })) {
+        frames.push(frame as typeof frames[number])
+      }
+      expect(readLedger).toHaveBeenCalledWith('s-ws-2', expect.any(Object))
+      const slugs = frames[0]!.value.recentMotions.map(r => r.slug)
+      expect(slugs).toHaveLength(8)
+      expect(slugs[0]).toBe('m-10')
+      expect(slugs).not.toContain('m-01')
+      expect(slugs).not.toContain('m-02')
+    } finally {
+      await scopedMounted.harness.dispose()
     }
-    expect(readLedger).toHaveBeenCalledWith('s-ws-2', expect.any(Object))
-    const slugs = frames[0]!.value.recentMotions.map(r => r.slug)
-    expect(slugs).toHaveLength(8)
-    expect(slugs[0]).toBe('m-10')
-    expect(slugs).not.toContain('m-01')
-    expect(slugs).not.toContain('m-02')
   })
 })

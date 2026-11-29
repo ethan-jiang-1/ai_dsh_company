@@ -74,6 +74,7 @@
     "tests/client/**/*.ts",
     "tests/client/**/*.tsx",
     "tests/support/temp-env.ts",
-    "tests/support/i18n-assertions.ts"
+    "tests/support/i18n-assertions.ts",
+    "tests/support/company-slot-runtime.ts"
   ]
 }

@@ -78,6 +78,6 @@ opened: 2026-11-22
 ## 修复证据
 
 - 改动面：`packages/company-pack/src/lib/startup/startup-settings.ts`（两个解析器增字段检查 + `field`）、`packages/company-pack/src/client/startup/{startup-store,startup-load,StrategyPanel}.ts(x)`、`packages/company-pack/src/client/locales.ts`
-- 红：`vitest run tests/client/startup/startup-load.spec.ts tests/lib/startup/startup-settings.spec.ts` —— 去掉字段检查（只查 `v`）后「字段类型坏」用例失败 —— 去掉字段检查（只查 `v`）后「字段类型坏」用例失败（折成 null/空集合、无字段名）
-- 绿：`vitest run tests/client/startup/startup-load.spec.ts tests/lib/startup/startup-settings.spec.ts` —— 28/28 + 10/10（三个字段各自分支、options 双字段、null/缺省不误报、面板点名 `productType`）
+- 红：`vitest run tests/client/startup/startup-handlers.spec.ts tests/lib/startup/startup-settings.spec.ts` —— 去掉字段检查（只查 `v`）后「字段类型坏」用例失败 —— 去掉字段检查（只查 `v`）后「字段类型坏」用例失败（折成 null/空集合、无字段名）
+- 绿：`vitest run tests/client/startup/startup-handlers.spec.ts tests/lib/startup/startup-settings.spec.ts` —— 28/28 + 10/10（三个字段各自分支、options 双字段、null/缺省不误报、面板点名 `productType`）
 - 提交：commit c94655f1

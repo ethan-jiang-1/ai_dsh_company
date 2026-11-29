@@ -43,7 +43,7 @@
 
 ## 验证（真跑过）
 
-- **298**：`vitest run tests/client/data/workspace-read-limits.spec.ts` 4/4（limit-1 ⇒ `eof=false`、limit/limit+1 ⇒ true、失败带原因）；真页面三夹具：
+- **298**：`vitest run tests/client/data/workspace-text.spec.ts` 4/4（limit-1 ⇒ `eof=false`、limit/limit+1 ⇒ true、失败带原因）；真页面三夹具：
   台账「只读取了前 240 行（文件更长）——下面的统计与清单都不完整」／索引「成品索引超出读取上限（只读到前 2000 行）——不是形状问题」／
   记录「正文只加载了摘要，可能不完整；完整原文在 …」。
 - **297**：`startup-load.spec` 6/6 + `strategy-panel.spec` 12/12；真页面坏 JSON ⇒「策略文件损坏（JSON 读不动），当前按「自动」显示——…」，
@@ -57,6 +57,6 @@
 
 - [environment-gap] 造真实挂起审批仍要 `DSH_PERMISSION_MODE=workspace-write`（本机默认 `never` 自动拒）→ `run/env.sh`
 - [policy] 读面上限是行数、且每个消费方各自决定「截断怎么显示」；未来新读面必须自己声明策略 → `packages/company-pack/src/client/data/read-limits.ts`
-- [covered] 三个上限的边界（limit±1）与四种状态提示 → `tests/client/data/workspace-read-limits.spec.ts`
-- [covered] 策略文件三态与「缺失不报错」→ `tests/client/startup/startup-load.spec.ts`
+- [covered] 三个上限的边界（limit±1）与四种状态提示 → `tests/client/data/workspace-text.spec.ts`
+- [covered] 策略文件三态与「缺失不报错」→ `tests/client/startup/startup-handlers.spec.ts`
 - [covered] 待办身份去重与活体 detail → `tests/client/wiring/attention.spec.ts`

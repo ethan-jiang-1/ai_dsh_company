@@ -6,6 +6,8 @@
  * **永远委托 `next()`（观察者不是应答者）**、**按发起会话登记**、**`next()` 结算后销账**（含抛错）。
  */
 import { describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { installAttentionObservers, registerAttentionObservers, type AttentionRemote, type AttentionSessions } from '../../../packages/company-pack/src/client/wiring/attention-observers.ts'
 
@@ -30,32 +32,35 @@ const sessions: AttentionSessions = {
 }
 
 describe('待办观察者：登记、委托与销账（R3-10）', () => {
-  it('生产接线 installAttentionObservers 把观察者挂到注入的 remote 上', async () => {
-    const { remote, handlers, offs } = fakeRemote()
+  it('生产接线 installAttentionObservers 在真实 Cordis Context + TestRemote 上挂接并在 fiber.dispose() 干净退订', async () => {
+    const ctx = new Context()
+    const remote = new TestRemote(ctx)
+    const onSpy = vi.spyOn(remote, '$on')
+    ctx.provide('sessions', sessions)
     const registry = createAttentionRegistry()
-    let cleanup: (() => void) | undefined
-    const ctx = {
-      inject: (deps: readonly string[], callback: (scoped: unknown) => void) => {
-        expect(deps).toEqual(['sessions', 'remote'])
-        callback({
-          remote,
-          sessions,
-          effect: (fn: () => (() => void)) => { cleanup = fn(); return () => {} },
-        })
+    const fiber = ctx.plugin({
+      name: 'test-attention-observers',
+      apply(subCtx) {
+        installAttentionObservers(subCtx as never, registry)
       },
-    }
-    installAttentionObservers(ctx as never, registry)
+    })
+    await fiber.await()
+    expect(onSpy.mock.calls.map(c => c[0])).toEqual(['user-questions/request', 'approval/request'])
+    const approvalHandler = onSpy.mock.calls.find(c => c[0] === 'approval/request')?.[1] as
+      ((this: unknown, request: unknown, next: () => unknown) => unknown) | undefined
     const next = vi.fn(async () => {
       expect(registry.list()[0]).toEqual(expect.objectContaining({ kind: 'approval', sessionId: 'session-vp-eng' }))
       return 'ok'
     })
-    await handlers.get('approval/request')?.call('owner-1', { toolName: 'request_signoff', reason: '发布' }, next)
+    await approvalHandler?.call('owner-1', { toolName: 'request_signoff', reason: '发布' }, next)
     expect(next).toHaveBeenCalledTimes(1)
     expect(registry.list()).toEqual([])
-    expect(cleanup).toBeTypeOf('function')
-    cleanup?.()
-    expect(offs.get('user-questions/request')).toHaveBeenCalledTimes(1)
-    expect(offs.get('approval/request')).toHaveBeenCalledTimes(1)
+
+    await fiber.dispose()
+    // After HMR dispose, emitting events must no longer invoke any observer
+    const afterNext = vi.fn(() => 'after')
+    remote.emit('approval/request', [{ toolName: 'request_signoff', reason: '发布' }, afterNext])
+    expect(afterNext).not.toHaveBeenCalled()
   })
 
   it('cleanup 同时退订问询与审批两个事件', () => {

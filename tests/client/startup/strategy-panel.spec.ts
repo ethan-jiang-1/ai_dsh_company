@@ -1,23 +1,19 @@
+// @vitest-environment happy-dom
+// 负例留证 2026-11-27：去掉 StrategyPanel 按 sessionId 重置 error 与 StrategyRow key ⇒ 切会话保留上一会话保存报错与未提交 wiki 草稿（BUG-394）；还原后绿。BUG-394
 /**
- * 策略面板的 wiki 新鲜度渲染判据（2026-11-12，新鲜度）。
+ * 策略面板与策略按钮的完整 keyless 渲染/受控输入/双语判据。
  *
- * 为什么这层够用：面板对 wiki 的结论纯由 `settings` + 派生 `wikiCheck`（含 `checkedAt`）决定；
+ * 为什么这层够用：面板对 wiki 新鲜度、受控输入、错误重译与按钮状态纯由 `store` + 字典决定；
  * 真页面腿（ui-scene-smoke / cdp-probe）覆盖挂载与删除后的重开。
- *
- * 判据：
- * ① 检查对得上当前值且有 `checkedAt` → 显示可写/只读 + 「上次检查」；
- * ② 失效同上 → 显示三因之一 + 「上次检查」；
- * ③ 值不匹配 / 无 `checkedAt`（旧派生文件）→ 不显示可用或失效结论，显示「还没检查」；
- * ④ 未设 wiki → 不出现「还没检查」。
- *
- * 红配方：把 `checkCurrent` 恒设为 true → ③ 的「谎报可用」用例红；
- * 把 `checkedAt` 标签去掉 → ①/② 的「上次检查」用例红。
  */
-import { createElement } from 'react'
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { StrategyButton } from '../../../packages/company-pack/src/client/startup/StrategyButton.tsx'
 import { StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
-import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
+import { createStartupStore, type StartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   EMPTY_STARTUP_OPTIONS,
@@ -25,13 +21,17 @@ import {
   type StartupOptions,
   type StartupSettings,
 } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
+import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { translateWithLocaleRuntime as translator } from '../../support/company-slot-runtime.ts'
 
-function translator(dict: Record<CompanyKey, string>): CompanyT {
-  return ((key: CompanyKey, params?: Record<string, string | number>) => {
-    const template = dict[key]
-    return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-  }) as CompanyT
-}
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let mounted: Root | null = null
+afterEach(() => {
+  act(() => { mounted?.unmount() })
+  mounted = null
+  document.body.innerHTML = ''
+})
 
 const AT = '2026-11-12T12:34:00.000Z'
 
@@ -183,5 +183,310 @@ describe('StrategyPanel · 字段级诊断', () => {
     const standaloneMarkup = render(EMPTY_STARTUP_SETTINGS, EMPTY_STARTUP_OPTIONS)
     expect(standaloneMarkup).toContain(zh['strategy.refresh'])
     expect(standaloneMarkup).toContain(zh['strategy.hint.close'])
+  })
+
+  it('en i18n：已选值、wiki outside 检查与损坏/不可读提示不漏中文与裸 ISO 时间戳', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { v: 1, updatedAt: null, productType: 'SaaS', deliveryMode: null, wiki: '/tmp/outside-wiki' },
+      optionsProblem: 'unreadable',
+      settingsProblem: 'corrupt',
+      settingsField: 'productType',
+      options: {
+        productTypes: ['SaaS'],
+        deliveryModes: ['Pragmatic'],
+        wikiTemplate: '/ws/content/wiki-template',
+        wikiCheck: {
+          ok: false,
+          value: '/tmp/outside-wiki',
+          problem: 'no-index',
+          location: 'outside',
+          checkedAt: '2026-11-23T08:15:30.000Z',
+        },
+      },
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    await act(async () => {
+      mounted?.render(createElement(StrategyPanel, {
+        sessionId: 's1',
+        store,
+        load: async () => {},
+        save: async () => ({ ok: true as const }),
+        reset: async () => ({ ok: true as const }),
+        useTabInfo: () => ({ tab: { id: 'tab-s', contentId: 'dsh-company-pack/strategy' } }),
+        floatTab: () => {},
+        unfloatTab: () => {},
+        t: translator(en),
+      } as never))
+    })
+    expect(host.textContent).toContain('Project strategy')
+    expect(host.textContent).toContain('The directory has no index.md')
+    expect(host.textContent).toContain('The options file is unreadable')
+    assertEnglishUiClean(host.textContent ?? '', 'StrategyPanel populated+error en')
+  })
+})
+
+// 负例留证 2026-11-22：把输入换回 defaultValue（非受控）后 `vitest run tests/client/startup/strategy-panel.spec.ts` 1 failed（重置后仍显示旧值）；还原后全绿。BUG-301
+describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301 / BUG-394 / BUG-419）', () => {
+  const tZh = translator(zh)
+  async function mountWith(store: StartupStore, save: (field: string, value: string | null) => Promise<{ ok: boolean }>) {
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    await act(async () => {
+      mounted?.render(createElement(StrategyPanel, {
+        sessionId: 'session-1',
+        store,
+        load: async () => {},
+        save,
+        reset: async () => ({ ok: true }),
+        floatTab: () => {},
+        unfloatTab: () => {},
+        useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+        t: tZh,
+      } as never))
+    })
+    return host
+  }
+
+  const wikiInput = (host: HTMLElement): HTMLInputElement => {
+    const input = host.querySelector('[data-field="wiki"] input')
+    if (input === null) throw new Error('wiki input not found')
+    return input as HTMLInputElement
+  }
+
+  it('store 重置为 null 后输入框清空；相同值失焦不写回；改字失焦写入新值', async () => {
+    const store = createStartupStore({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: 'wiki' }, options: EMPTY_STARTUP_OPTIONS })
+    const save = vi.fn(async () => ({ ok: true }))
+    const host = await mountWith(store, save)
+    expect(wikiInput(host).value).toBe('wiki')
+    await act(async () => { store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: null }, options: EMPTY_STARTUP_OPTIONS }) })
+    expect(wikiInput(host).value).toBe('')
+
+    const input = wikiInput(host)
+    await act(async () => { input.dispatchEvent(new Event('focusout', { bubbles: true })) })
+    expect(save).not.toHaveBeenCalled()
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, 'wiki')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input.dispatchEvent(new Event('focusout', { bubbles: true })) })
+    expect(save).toHaveBeenCalledWith('session-1', 'wiki', 'wiki')
+  })
+
+  it('BUG-394：切换 sessionId 时清除上一会话的保存失败 error 与未提交 wiki 草稿', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: null },
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const save = vi.fn(async () => ({ ok: false as const, message: 'save failed err' }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    const renderFor = (sessionId: string) => createElement(StrategyPanel, {
+      sessionId,
+      store,
+      load: async () => {},
+      save,
+      reset: async () => ({ ok: true }),
+      floatTab: () => {},
+      unfloatTab: () => {},
+      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+      t: tZh,
+    } as never)
+
+    await act(async () => { mounted?.render(renderFor('sess-1')) })
+    const selectTrigger = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
+    await act(async () => { selectTrigger.click() })
+    const autoItem = document.body.querySelector('[role="menuitem"]') as HTMLElement
+    await act(async () => { autoItem.click() })
+    expect(host.textContent).toContain('save failed err')
+
+    const input = wikiInput(host)
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, 'unsaved-draft-s1')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(wikiInput(host).value).toBe('unsaved-draft-s1')
+
+    await act(async () => { mounted?.render(renderFor('sess-2')) })
+    expect(host.textContent).not.toContain('save failed err')
+    expect(wikiInput(host).value).toBe('')
+  })
+
+  // 负例留证 2026-11-28：移除 StrategyPanel onBlur 避让清晰按钮、IME/Escape 守卫、label htmlFor、错误重译或 commit 并发/切会话中断护栏 ⇒ 本用例红；修复后绿。BUG-419
+  it('BUG-419：wiki 芯片拆进 meta 行、onBlur 不吞自动按钮、IME/Esc/label 完备、切语重译报错且切会话中断遗留 reload', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: '/w' },
+      options: {
+        ...EMPTY_STARTUP_OPTIONS,
+        wikiCheck: { value: '/w', ok: true, problem: null, location: 'inside', checkedAt: '2026-11-28T10:00:00.000Z' },
+      },
+    })
+    const saveCalls: Array<{ sessionId: string; field: string; value: string | null }> = []
+    let releaseSave!: (v: { ok: true }) => void
+    const save = vi.fn(async (sessionId: string, field: string, value: string | null) => {
+      saveCalls.push({ sessionId, field, value })
+      if (value === '/block-race') {
+        return new Promise<{ ok: true }>((resolve) => { releaseSave = resolve })
+      }
+      return { ok: true as const }
+    })
+    const reloadSignals: Array<{ sessionId: string; signal: AbortSignal }> = []
+    const load = vi.fn(async (sessionId: string, signal: AbortSignal) => {
+      reloadSignals.push({ sessionId, signal })
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+
+    const renderPanel = (sessionId: string, trans: CompanyT = tZh) => createElement(StrategyPanel, {
+      sessionId,
+      store,
+      load,
+      save,
+      reset: async () => ({ ok: true }),
+      floatTab: () => {},
+      unfloatTab: () => {},
+      useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
+      t: trans,
+    } as never)
+
+    await act(async () => { mounted?.render(renderPanel('s-1')) })
+
+    const input = wikiInput(host)
+    expect(input.id).not.toBe('')
+    const wikiLabel = host.querySelector(`label[for="${input.id}"]`)
+    expect(wikiLabel?.textContent).toContain(zh['strategy.field.wiki'])
+    const wikiField = host.querySelector('[data-field="wiki"]')!
+    expect(wikiField.textContent).toContain(zh['strategy.wiki.inside'])
+
+    const blurSpy = vi.spyOn(input, 'blur')
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '/draft-edited')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
+    })
+    expect(blurSpy).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(input.value).toBe('/w')
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '/dirty-before-clear')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const clearBtn = [...wikiField.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['strategy.auto']) as HTMLButtonElement
+    expect(clearBtn).toBeDefined()
+    await act(async () => {
+      clearBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: clearBtn }))
+      clearBtn.click()
+      await Promise.resolve()
+    })
+    expect(saveCalls).toEqual([{ sessionId: 's-1', field: 'wiki', value: null }])
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '/block-race')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    expect(clearBtn.disabled).toBe(true)
+    const countBeforeSwitch = reloadSignals.length
+    await act(async () => { mounted?.render(renderPanel('s-2')) })
+    await act(async () => {
+      releaseSave({ ok: true })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(reloadSignals.slice(countBeforeSwitch).some(r => r.sessionId === 's-1')).toBe(false)
+
+    save.mockResolvedValueOnce({ ok: false, message: 'disk busy' } as never)
+    const s2Trigger = host.querySelector('[data-strategy-select="productType"]') as HTMLButtonElement
+    await act(async () => { s2Trigger.click() })
+    await act(async () => { (document.body.querySelector('[role="menuitem"]') as HTMLElement).click() })
+    expect(host.querySelector('[role="alert"]')?.textContent ?? host.textContent).toContain('没保存上：disk busy')
+    await act(async () => { mounted?.render(renderPanel('s-2', translator(en))) })
+    expect(host.querySelector('[role="alert"]')?.textContent ?? host.textContent).toContain('Not saved: disk busy')
+  })
+})
+
+describe('StrategyButton', () => {
+  const renderBtn = (settings: StartupSettings, loaded: boolean, dict: Record<CompanyKey, string>): string => {
+    const store = createStartupStore({ loaded, settings, options: EMPTY_STARTUP_OPTIONS })
+    return renderToStaticMarkup(createElement(StrategyButton, {
+      sessionId: 'session-1',
+      store,
+      load: async () => {},
+      open: () => {},
+      t: translator(dict),
+    } as never))
+  }
+
+  it('未读盘/全自动/有覆盖/英文/tooltip 与内嵌培养工坊隐藏', () => {
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, false, zh)).toContain('策略')
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, false, zh)).not.toContain('策略：自动')
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh)).toContain('data-overridden="false"')
+    const overridden = renderBtn({ ...EMPTY_STARTUP_SETTINGS, productType: 'business-software' }, true, zh)
+    expect(overridden).toContain('策略：business-software')
+    expect(overridden).toContain('data-overridden="true"')
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, en)).toContain('Strategy: auto')
+    expect(renderBtn({ ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'project-services' }, true, en)).toContain('Strategy: project-services')
+    const tip = renderBtn({
+      ...EMPTY_STARTUP_SETTINGS,
+      productType: 'business-software',
+      deliveryMode: 'project-services',
+      wiki: '/very/long/path/to/a/wiki/directory',
+    }, true, zh)
+    expect(tip).toContain('做什么: business-software')
+    expect(tip).toContain('怎么交付: project-services')
+    expect(tip).toContain('参考资料（wiki）: /very/long/path/to/a/wiki/directory')
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh)).toContain('现在是全自动')
+    const release = registerEmbeddedWorkshopSession('session-1' as never)
+    try {
+      expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh)).toBe('')
+    } finally {
+      release()
+    }
+  })
+
+  it('DOM 挂载时触发 load/store 订阅、点击回调与内嵌会话切换卸载清理', () => {
+    const store = createStartupStore({ loaded: false, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS })
+    const load = vi.fn(async () => {})
+    const open = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    mounted = createRoot(host)
+    act(() => {
+      mounted?.render(createElement(StrategyButton, {
+        sessionId: 'session-dom',
+        store,
+        load,
+        open,
+        t: translator(zh),
+      } as never))
+    })
+    expect(load).toHaveBeenCalledOnce()
+    act(() => { store.set({ loaded: true, settings: EMPTY_STARTUP_SETTINGS, options: EMPTY_STARTUP_OPTIONS }) })
+    act(() => { host.querySelector('button')?.click() })
+    expect(open).toHaveBeenCalledOnce()
+
+    let release!: () => void
+    act(() => { release = registerEmbeddedWorkshopSession('session-dom' as never) })
+    expect(host.querySelector('button')).toBeNull()
+    act(() => { release() })
+    expect(host.querySelector('button')).not.toBeNull()
   })
 })

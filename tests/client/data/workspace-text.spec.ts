@@ -161,3 +161,52 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
     }
   })
 })
+
+// 负例留证 2026-11-22：把 makeWorkspaceTextReader 改回「只返回 text」后 `vitest run tests/client/data/workspace-text.spec.ts` 失败（eof 无法区分，limit-1 档把截断当完整）；还原后绿。BUG-298
+describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-297 / BUG-298）', () => {
+  it('workspaceFileExists 区分文件存在/缺失/列目录失败与根路径', async () => {
+    const { workspaceFileExists } = await import('../../../packages/company-pack/src/client/cultivation/cultivation-data.ts')
+    const makeFace = (behaviour: 'list' | 'fail' | 'throw', entries: readonly string[] = []) => ({
+      workspaceFiles: {
+        list: async () => {
+          if (behaviour === 'throw') throw new Error('boom')
+          if (behaviour === 'fail') return { ok: false as const }
+          return { ok: true as const, value: { entries: entries.map(name => ({ type: 'file', name })) } }
+        },
+        read: async () => ({ ok: false as const }),
+      },
+    })
+    const sig = new AbortController().signal
+    expect(await workspaceFileExists(makeFace('list', ['startup.json', 'other.md']), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(true)
+    expect(await workspaceFileExists(makeFace('list', ['other.md']), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(false)
+    expect(await workspaceFileExists(makeFace('fail'), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(false)
+    expect(await workspaceFileExists(makeFace('throw'), id => id, 's1' as never, '.dsh-company/startup.json', sig)).toBe(false)
+    expect(await workspaceFileExists(makeFace('list', ['board.json']), id => id, 's1' as never, 'board.json', sig)).toBe(true)
+  })
+
+  it('makeWorkspaceTextReader 区分 limit-1/limit/limit+1 截断与失败原因；asWindowReader 失败折 null（BUG-298）', async () => {
+    const { asWindowReader, makeWorkspaceTextReader } = await import('../../../packages/company-pack/src/client/cultivation/cultivation-data.ts')
+    const lines = Array.from({ length: 10 }, (_, i) => `line-${String(i + 1)}`)
+    const makeRemote = (fail = false) => ({
+      workspaceFiles: {
+        list: async () => ({ ok: true as const, value: { entries: [] } }),
+        read: async (_sid: unknown, _path: unknown, options: { limit: number }) => {
+          if (fail) return { ok: false as const }
+          const taken = lines.slice(0, options.limit)
+          return { ok: true as const, value: { text: taken.join('\n'), eof: taken.length === lines.length } }
+        },
+      },
+    })
+    const r9 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 9)('s1' as never, new AbortController().signal)
+    expect(r9.ok && !r9.eof && r9.text.split('\n').length === 9).toBe(true)
+    const r10 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 10)('s1' as never, new AbortController().signal)
+    expect(r10.ok && r10.eof).toBe(true)
+    const r11 = await makeWorkspaceTextReader(makeRemote(), id => id)('kb/x.md', 11)('s1' as never, new AbortController().signal)
+    expect(r11.ok && r11.eof).toBe(true)
+    const rFail = await makeWorkspaceTextReader(makeRemote(true), id => id)('kb/x.md', 10)('s1' as never, new AbortController().signal)
+    expect(!rFail.ok && rFail.reason.includes('kb/x.md')).toBe(true)
+
+    expect(await asWindowReader(async () => ({ ok: true, eof: false, text: 'head' }))('s' as never, new AbortController().signal)).toBe('head')
+    expect(await asWindowReader(async () => ({ ok: false, reason: 'x' }))('s' as never, new AbortController().signal)).toBeNull()
+  })
+})

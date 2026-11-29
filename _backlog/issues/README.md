@@ -6,9 +6,10 @@
 
 | 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Wave 1 → 4） |
 |---|---|---|---|
-| [测试资产整备 Wave 2 — tests/client/ 全面迁移 SlotTestRuntime、清零类名断言与补齐 HMR 守卫](./2026-11-29-test-assets-wave2-client-slot-runtime.md) | `待落地` | `做` | 消灭 25 支手写假 Cordis 服务与 6 支 `i18n/` 影子文件、补齐 5 处缺失的 HMR `dispose()` 与 `register-s2-ux` 直测、清零 107 处 `.wk-*` 类名断言 |
 | [测试资产整备 Wave 3 — Host 接入 DSH 原生 Testkit 与重车道瘦身合并](./2026-11-29-test-assets-wave3-host-testkit-and-lanes.md) | `待落地` | `做` | 接入 `dsh-agent-loop-testkit`/`loader-smoke`/`llm-mock-server` 消灭 33 支假 `ctx` 与 `session-evidence` 影子契约，4 条 `ciSafe:false` 重车道下沉为秒级 CI 必跑，车道 30 → ≤21 |
 | [测试资产整备 Wave 4 — 基于 DSH session-snapshot / llm-replay 彻底关闭失败类 #5](./2026-11-29-test-assets-wave4-dsh-replay-snapshot.md) | `待落地` | `做` | 拆除 `.v3.jsonl` 装 `v4` 暗雷、瘦身 794 行 `replay.e2e.mjs`、建成 4 类角色原型 + 工具调用 keyless 组装回放矩阵，关闭 `failure-classes.md` #5 缺口 |
+
+（2026-11-29 测试资产整备 Wave 2 卡「`tests/client/` 全面迁移 `SlotTestRuntime`、清零类名断言与补齐 HMR 守卫」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave2-client-slot-runtime.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave2-client-slot-runtime.md)。）
 
 （2026-11-29 测试资产整备 Wave 1 卡「僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。）
 
@@ -58,6 +59,8 @@
 v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajectory/New terminal 收回卡均已结归档。已结卡见[归档索引](../_archive/README.md)。新问题按 [backlog 入口](../README.md) 立卡，不从归档里自行开工。
 
 ## 近期归档
+
+- 测试资产整备 Wave 2（`tests/client/` 全面迁移 `SlotTestRuntime`、清零类名断言与补齐 HMR 守卫）卡 2026-11-29 已结：新增 `tests/support/company-slot-runtime.ts` 与 `register-s2-ux.spec.ts`，全部 6 支假 `slots` 迁入真 `SlotTestRuntime` + HMR `dispose()`（清零假 `slots` 与 `company-client-composition` 全部 `90_000` 超时），合并退役 25 支碎片与 `i18n/` 影子 spec（`tests/client/` `91 → 67`，`i18n/` 仅留 3 支核心，6 支面板落点全接真 `LocaleRuntime`），清零组件行为 `.wk-*` 类名断言（精确正则 `92 → 0`），4 支升级 `TestRemote`/`RemoteError('gateway/internal', ...)`，清理 `register-s3-ux.ts` 死分支，全量验证与覆盖率棘轮全绿（3 文件覆盖提升）；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave2-client-slot-runtime.md)；卡在[归档](../_archive/settled_issues/2026-11-29-test-assets-wave2-client-slot-runtime.md)。
 
 - 测试资产整备 Wave 1（僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复）卡 2026-11-29 已结：退役 55 支历史真模型与过时视觉/过程探针 + 7 个零消费者 `probes/lib` + 6 份死探针自测（`probes/` `63 → 8`，`MAX_PROBES = 8`，零 `BUG-nnn` 守卫丢失），在 `cdp-probe.mjs --audit-layout` 活跃会话吸收 `sidebar-role-mark` G0–G3 守卫，`company-static-audit.spec.ts` 由 13.6s 提速至 ~0.7–1.9s 且覆盖率反升至 `93.53/88.54`，修复 `revoke-recovery` v3 路径与 `channel-matrix` 错标；三轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)；卡在[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。
 

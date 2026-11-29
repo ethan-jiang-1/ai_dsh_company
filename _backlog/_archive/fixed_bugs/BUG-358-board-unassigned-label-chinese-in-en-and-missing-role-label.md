@@ -58,7 +58,7 @@ console.log(JSON.stringify({ label: UNASSIGNED_LABEL, card: cols[0].cards[0].own
 
 ## 修复证据
 
-- 改动面：`packages/company-pack/src/lib/presence/board.ts`、`packages/company-pack/src/client/tabs/company-panels.tsx`、`packages/company-pack/src/client/tabs/company-tabs.tsx`、`tests/client/tabs/board-panel.spec.ts`、`tests/lib/presence/board.spec.ts`
-- 红：`pnpm test tests/client/tabs/board-panel.spec.ts` —— 还原前 1 failed（未分配直出「未分配」、roleLabel 缺位）
-- 绿：`pnpm test tests/client/tabs/board-panel.spec.ts` —— 9/9 passed（en Unassigned 零汉字、roleLabel 生效）
+- 改动面：`packages/company-pack/src/lib/presence/board.ts`、`packages/company-pack/src/client/tabs/company-panels.tsx`、`packages/company-pack/src/client/tabs/company-tabs.tsx`、`tests/client/tabs/company-panels.spec.ts`、`tests/lib/presence/board.spec.ts`
+- 红：`pnpm test tests/client/tabs/company-panels.spec.ts` —— 还原前 1 failed（未分配直出「未分配」、roleLabel 缺位）
+- 绿：`pnpm test tests/client/tabs/company-panels.spec.ts` —— 9/9 passed（en Unassigned 零汉字、roleLabel 生效）
 - 提交：commit 9c27cb8c

@@ -7,7 +7,7 @@
 ## 问题
 
 - **verify 的暖树假绿**：在临时目录的干净 clone（repo HEAD `3f9506f7` + 钉住 submodule）上装完跑 `pnpm verify`，3 处 `bare-path` 红：hooks 组、vendor 根级 `lib`、session-query 下的 tool-session-query。三处都只存在于 warm 树——它们是被 gitignore 的旧构建残壳，pin 源码树 `git ls-tree` 零命中；warm 树 verify 因此把「残壳」当成了事实。
-- **test 的双 React**：同 clone 的 `pnpm test` 在 `tests/client/i18n/tab-copy.spec.ts` 报 `TypeError: Cannot read properties of null (reading 'useId')`。根因 = vendor 自己的安装落下第二份 react（bootstrap 的正规步），与根 `react-dom` 的 dispatcher 不同源；warm 树因为没有 vendor `node_modules` 才绿。
+- **test 的双 React**：同 clone 的 `pnpm test` 在 `tests/client/tabs/company-tab-registration.spec.ts` 报 `TypeError: Cannot read properties of null (reading 'useId')`。根因 = vendor 自己的安装落下第二份 react（bootstrap 的正规步），与根 `react-dom` 的 dispatcher 不同源；warm 树因为没有 vendor `node_modules` 才绿。
 
 ## 决定
 
