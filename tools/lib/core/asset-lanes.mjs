@@ -345,6 +345,11 @@ export const SURFACE_RULES = [
     coveredBy: ['verify', 'typecheck', 'test:spec'],
     why: '根配置/锁文件/CI/hook/vendor 指针 = verify + 增量 typecheck + tests/repo 合同回归；vendor 内容只读（双门禁）',
   },
+  {
+    globs: ['CLAUDE.md', '.claude/**'],
+    coveredBy: ['verify'],
+    why: '已退役根目录兼容入口的删档提交仍会进入 pre-push diff：保留 verify 覆盖使删档推送通过 fail-closed 分面检查',
+  },
 ]
 // 为什么后若干条用 coveredBy 而不是 assets：它们的证据是 hook 的无条件 verify 或按面精准触发的
 // fast lane / typecheck / test:checks / 窄 vitest，再列一次 = 同一检查跑两遍；而昂贵的真入口
