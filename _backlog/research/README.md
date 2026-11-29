@@ -58,6 +58,10 @@ opened: YYYY-MM-DD
 
 ## 索引
 
+| 研究题 | 状态 | 一句话问题 |
+|---|---|---|
+| [agent-eval-and-harness-evolution](agent-eval-and-harness-evolution/README.md) | 已定性 | 对照 `RE-01/02/04` 与 `vendor/dsh` 原生能力，补齐产品 Agent 行为评估底座、反馈回流与规则/工具面演化卫生（产出 Eval Wave 1–4） |
+
 （2026-11-28 flagship-ux-prototype 随原型差距收口精修卡结项迁入[研究归档](../_archive/research/README.md)。）
 
 （2026-11-28 ux-ui-rethink 随旗舰 UX/UI 重塑与 DSH 标杆示范卡结项迁入[研究归档](../_archive/research/README.md)。）

@@ -28,7 +28,7 @@ export const KINDS = ['classic', 'browser', 'model', 'tool']
 
 const TSX = ['--import', 'tsx/esm']
 
-/** 12 类失败词表（DSH 05 的本仓投影）+「未分类」；失败类决策表 = tests/failure-classes.md。 */
+/** 13 类失败词表（DSH 05 的 12 类投影 + 产品 Agent 行为合规）+「未分类」；失败类决策表 = tests/failure-classes.md。 */
 export const FAILURE_CLASSES = [
   '纯逻辑',
   '注册生命周期',
@@ -42,6 +42,7 @@ export const FAILURE_CLASSES = [
   '配置组合',
   '性能',
   '文档指针',
+  'Agent行为合规',
   '未分类',
 ]
 

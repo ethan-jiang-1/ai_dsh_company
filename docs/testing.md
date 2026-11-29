@@ -1,8 +1,8 @@
 # 测试宪法：什么算证据
 
 > 性质：合同层——本仓测试政策的**唯一家**。什么时候读 = 挑验证、写验收、判断「这算不算证据」时。规则的目标不是让测试变多，是**让绿有意义**。
-> 本文件管**政策与证明边界**；行级映射与命令预算 = [tests/README](../tests/README.md)，脚本索引 = [checks/README](../checks/README.md)。命令与预算档 = [tests/README §验证分层与预算](../tests/README.md)；每个脚本头注自述「何时跑/成本/状态」（门禁强制）；
-> 快照树规则 = [snapshots/README.md](../snapshots/README.md)；理由与教训 = `notes/`。思想源头 = DSH `docs/testing.md` 经 `_digested/test-strategy` 消化的本仓投影（登记见 [external.md](./reference/external.md)）。
+> 本文件管**政策与证明边界**；行级映射与命令预算 = [tests/README](../tests/README.md)，脚本索引 = [checks/README](../checks/README.md)；每个脚本头注自述「何时跑/成本/状态」（门禁强制）。
+> 快照树规则 = [snapshots/README.md](../snapshots/README.md)；理由与教训 = `notes/`。思想源头 = DSH `docs/testing.md` 本仓投影（登记见 [external.md](./reference/external.md)）。
 
 ## 1. 分层与证明边界（每层只证明自己能观察的性质）
 
@@ -44,7 +44,7 @@
 ## 3. 证据纪律（DSH 教义的本仓投影）
 
 1. **验证世界，不信自报**：断言从会话日志、在盘文件、RPC/外部观察取；agent 自述与模型正文不算证据。
-2. **mock 白名单**：只许替非确定边界（模型/网络/时钟），下游保持真实现；每个替身写明"证明不了什么"。本仓 keyless 层零**未列入白名单**的模块 mock；当前模块级 mock 包括 `foundation-safety` 的 `vi.mock('node:os')`（环境边界）。`company-client-composition` 的 RemoteMock 与 `probe-web.spec` 的 spawn/fetch 都是**参数注入式假件**（网络/进程边界），不是模块 mock；每个 spec 头注自述“证明不了什么”，不占模块白名单。
+2. **mock 白名单**：只许替非确定边界（模型/网络/时钟），下游保持真实现；每个替身写明"证明不了什么"。本仓 keyless 层零未白名单模块 mock（现仅 `foundation-safety` 的 `vi.mock('node:os')`）；`company-client-composition` 与 `probe-web.spec` 的参数注入假件自述边界，不占模块白名单。
    - **定点文件读取观察例外**：`tests/host/contract/file-shape-agreement.spec.ts` 可包装 `node:fs.readFileSync`，仅对用例显式指定的绝对路径计数或注入一次失败/读后变更，其余调用必须真实 call-through；不得扩为普通业务 spec 计数器。
 3. **真实入口**："能跑"的证据取自真实形态（`pnpm dsh`、真挂载、发布产物）；手搭组装不算数。
 4. **单向归因**：单跑才绿 = spec 自身缺陷，不赖环境；测试获取的资源自己负责到 teardown。
@@ -55,6 +55,7 @@
 9. **判据读什么，写死**：探针/审计的判据只读类型化字段（agent 正文只认 `content[].type==='text'`、路径只认 `file_path`、行为只认事件 `type`），不对整段 `data`/`arguments` 做正则；结论必须有收口凭据（`turn/end`），超时 = 无结论、不得判绿；判据要能拿同一份事件流离线复判（`--log`/`--evidence`）。
 10. **DSH 底座优先与插件双红线**：按 [failure-classes.md](../tests/failure-classes.md) 武器梯队选最低真底座，不手写假壳或留慢 E2E；组件测可见行为、不锁类名/内部 hook；凡注册必证 `dispose()` 与局部重载零残留（HMR-safety）；执行单 = [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。
 11. **探索→下沉与薄浏览器确定性**：端到端探索仅作发现雷达（一次性脚本放 `runtime/tmp/` 用完即删），真问题向下沉淀并同步退役被替代的旧慢探针；真浏览器检查必拦 `pageerror` 与 SSE 断连/重同步告警，禁 `networkidle`/裸 sleep，配宿主磁盘/日志权威态双证（[2026-11-29 Note](../notes/implemented/2026-11-29-exploratory-mining-dsh-native-sinking.md)）。
+12. **产品 Agent 行为评估铁律**：真模型行为评估 ≠ `n=1` 冒烟——评测器先过空操作自检；每 trial 独立只读快照拆算正向 `Rc` 与旁文件 `Mb = 0`；过程红线走 Minefield 一票清零，禁喂答案与隐藏重试（并报 `first-attempt`/`pass@k`/`pass^k`/条件 NFR）；LLM Judge 惩罚外置代码并拆报 TPR/TNR/Youden J；执行单 = [agent-eval-definition](../.agents/skills/agent-eval-definition/SKILL.md)。
 
 ## 4. 资产所有权
 
@@ -69,4 +70,4 @@
 - **执行下限** = 关键模块阈值（[`vitest.config.ts`](../vitest.config.ts) `coverage.thresholds`）+ **全量棘轮** `checks/lib/coverage-baseline.json`（只升不降；新文件 80/70 下限；<50% 已知空洞须豁免并写移除条件）；`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与阶段收口执行。失败类决策表 = [tests/failure-classes.md](../tests/failure-classes.md)。
 - **tests 的类型面（全量覆盖）**：由四套 `tsconfig.test-*.json` 并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（不写分数计数：随测试树增删必漂，零漏网由 `typecheck-coverage-claim.spec` 用真实 TS 配置解析器机械守卫）。
 - **自测轮**（全门禁 sweep + UX 走查 + entry-probe 语义探针）：agent 阶段收口时提案、用户批后跑（2026-10-04 定）；预算按 [policy §P3](./policy.md) 轻任务纪律。
-- **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面（历史真模型协作探针已于 Wave 1 退役，历史判据见 [collaboration-probe-evidence](../notes/archived/2026-10-09-collaboration-probe-evidence.md)，并发写进程隔离由 `company-root-process.e2e` 承接）。
+- **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面（历史真模型协作探针已于 Wave 1 退役，判据见 [collaboration-probe-evidence](../notes/archived/2026-10-09-collaboration-probe-evidence.md)，并发写隔离由 `company-root-process.e2e` 承接）。

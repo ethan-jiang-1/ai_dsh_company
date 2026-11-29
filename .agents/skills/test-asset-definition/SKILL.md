@@ -41,3 +41,4 @@ description: Use when adding, refactoring, or harvesting test assets (unit/slot/
 - 失败类决策表与 DSH 武器梯队 = [tests/failure-classes.md](../../../tests/failure-classes.md)
 - 分区导航与「改动面 → 最窄检查」 = [tests/README.md](../../../tests/README.md)
 - 收尾六行回执与收割三问 = [close-out-definition](../close-out-definition/SKILL.md)
+- 产品 Agent 行为评估与演化治理 = [agent-eval-definition](../agent-eval-definition/SKILL.md)

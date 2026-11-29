@@ -4,8 +4,12 @@
 
 ## 活跃清单
 
-| 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Wave 1 → 4） |
+| 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Eval Wave 1 → 4） |
 |---|---|---|---|
+| [Eval Wave 1：坏 Eval 减法与离线 Minefield 判分器](2026-11-29-eval-wave1-diet-and-minefield-oracle.md) | 待落地 | 做 | 清理 `probe --full` 空壳正则/隐藏重试与 8 个零消费者资产，复用 `session-diagnose` 落 keyless 6 红线 Minefield + `first-attempt` 判分库并接入 `pnpm diagnose --tree` |
+| [Eval Wave 2：DSH-SDK 薄多跑行为评估底座](2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) | 待落地 | 做 | 基于 `dsh-sdk-client` + `sandbox-local` + `captureWorkspaceSnapshot` 落薄多跑 Runner：空操作自检、每 trial 隔离 `Rc/Mb=0`、无偏 `pass@k`/`pass^k`、条件 NFR（`M_old=1`）与三元组版本锁 |
+| [Eval Wave 3：Feedback 回流、真实失败行为集与 Verifier 校准](2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) | 待落地 | 做 | 借 DSH 原生 `message-feedback` 跑通脱敏 Trace 回流，沉淀 15–20 条不喂答案行为集（含 Regression/Capability 与 1998 蜕变对）并完成 `quality-loop-verifier` TPR/TNR/Youden J 校准 |
+| [Eval Wave 4：50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环](2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | 待落地 | 做 | 按日志频次静态保依赖瘦身 50+ 工具面，将 ≥2 条 persona 硬红线下沉为 `ctx.tools.guard()` 并落换代 `Stress-test & Strip` SOP、周期逃逸率账本与 `src/lib/` 增量变异抽检 |
 
 （2026-11-29 测试资产整备 Wave 4 卡「基于 DSH `session-snapshot` / `llm-replay` 彻底关闭失败类 #5（模型可见文本）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-test-assets-wave4-dsh-replay-snapshot.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave4-dsh-replay-snapshot.md)。）
 

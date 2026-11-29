@@ -77,4 +77,5 @@ description: Use when finishing any non-trivial change before reporting it done,
 Note 侧的完成定义 = [agent-note-definition](../agent-note-definition/SKILL.md)；
 门禁侧 = [gate-change-definition](../gate-change-definition/SKILL.md)；
 测试资产沉淀侧 = [test-asset-definition](../test-asset-definition/SKILL.md)；
+产品 Agent 行为评估侧 = [agent-eval-definition](../agent-eval-definition/SKILL.md)；
 证据分层 = [testing.md](../../../docs/testing.md)。
