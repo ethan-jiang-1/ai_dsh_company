@@ -40,6 +40,7 @@ function envFor(caseDir, home, company, extra = {}) {
   const env = {
     ...plainNodeEnv(),
     HOME: join(caseDir, 'user'),
+    COREPACK_HOME: join(BASE, 'corepack-cache'),
     DSH_HOME: home,
        PATH: `${join(process.execPath, '..')}:${process.env.PATH ?? ''}`,
     COREPACK_ENABLE_NETWORK: '1',

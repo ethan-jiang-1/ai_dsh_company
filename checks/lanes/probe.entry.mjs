@@ -71,12 +71,12 @@ const ROLES = COMPANY_ROLE_IDS
 
 /** 人格是否进 prompt 的标记（system/message 里的角色特征串）。 */
 const PERSONA_MARKERS = {
-  ceo: /的 CEO|动议的唯一入口/,
+  ceo: /You are the CEO of this company|的 CEO|动议的唯一入口/,
   'vp-eng': /VP of Engineering/,
   'vp-sales': /VP of Sales/,
-  coo: /的 COO|运营职能的化身/,
-  cfo: /的 CFO|财务职能的化身/,
-  cmo: /的 CMO|市场与产品/,
+  coo: /You are the COO of this company|的 COO|运营职能的化身/,
+  cfo: /You are the CFO of this company|的 CFO|财务职能的化身/,
+  cmo: /You are the CMO of this company|的 CMO|市场与产品/,
 }
 
 /** 快速档唯一的问题：越短越便宜；不许调工具（那会把一轮拖到几分钟）。 */
