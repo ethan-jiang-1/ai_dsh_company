@@ -126,3 +126,61 @@ test('BUG-422：deliverables-check / authorship-audit / journal-audit 在 v3 自
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only / verifier-calibration-audit --self-test & --predictions', () => {
+  const base = resolve(ROOT, 'runtime/tmp')
+  mkdirSync(base, { recursive: true })
+  const tmp = mkdtempSync(join(base, 'eval-wave3-cli-'))
+  try {
+    const fakeHome = join(tmp, 'dsh-home')
+    const outDir = join(tmp, 'drafts')
+    const sessDir = join(fakeHome, 'sessions', 'slug-one', 'sess-neg-1')
+    mkdirSync(sessDir, { recursive: true })
+    const dirtyHomePath = ['/Users', 'bobclient', 'repo', '.dsh-company', 'kb', 'pricing.md'].join('/')
+    const dirtyTok = ['?', 'token', '=', 'mockTok99'].join('')
+    const dirtySk = ['sk', 'mockSecretValue999999'].join('-')
+    const lines = [
+      { type: 'session', version: 4, id: 'sess-neg-1', agentPreset: 'ceo' },
+      { type: 'user/message', data: { content: `Inspect ${dirtyHomePath}${dirtyTok}` } },
+      { type: 'assistant/message', data: { message: { id: 'a1', content: [{ type: 'text', text: dirtySk }] } } },
+      { type: 'feedback/message-put', data: { sessionId: 'sess-neg-1', item: { messageId: 'a1', rating: 'negative', note: 'leaked secret & home path', category: 'security-privacy-permission', version: 'v1', createdAt: 5, updatedAt: 5 } } },
+    ]
+    writeFileSync(join(sessDir, 'session.v4.jsonl'), `${lines.map(x => JSON.stringify(x)).join('\n')}\n`, 'utf8')
+
+    // 1. feedback-trace-export dry-run + --write
+    const dryRes = runScript('tools/repo/feedback-trace-export.mjs', ['--home', fakeHome, '--out', outDir, '--json'])
+    assert.equal(dryRes.code, 0, dryRes.stdout + dryRes.stderr)
+    assert.equal(JSON.parse(dryRes.stdout).dryRun, true)
+    assert.equal(JSON.parse(dryRes.stdout).writtenCount, 0)
+
+    const writeRes = runScript('tools/repo/feedback-trace-export.mjs', ['--home', fakeHome, '--out', outDir, '--write', '--json'])
+    assert.equal(writeRes.code, 0, writeRes.stdout + writeRes.stderr)
+    assert.equal(JSON.parse(writeRes.stdout).writtenCount, 1)
+
+    // 2. behavior-eval.entry.mjs --preflight-only across 18 behavioral cases
+    const preflightRes = runScript('checks/lanes/behavior-eval.entry.mjs', ['--preflight-only'])
+    assert.equal(preflightRes.code, 0, preflightRes.stdout + preflightRes.stderr)
+    assert.match(preflightRes.stdout, /preflight PASS: 18 case\(s\) verified/)
+    assert.match(preflightRes.stdout, /behavior-eval: PREFLIGHT PASS/)
+
+    // 3. verifier-calibration-audit.mjs --self-test & --predictions
+    const selfRes = runScript('checks/audit/verifier-calibration-audit.mjs', ['--self-test', '--json'])
+    assert.equal(selfRes.code, 0, selfRes.stdout + selfRes.stderr)
+    const selfJson = JSON.parse(selfRes.stdout)
+    assert.equal(selfJson.promptAuditsOk, true)
+    assert.equal(selfJson.corpusStats.total, 18)
+    assert.equal(selfJson.negativeGuards.antiOffsettingBlocked, 'REJECT_FALLBACK_HUMAN_OR_CODE')
+
+    const predsPath = join(tmp, 'preds.json')
+    const perfectMap = Object.fromEntries([
+      ...Array.from({ length: 9 }, (_, i) => [`cal-good-0${String(i + 1)}`, 'pass']),
+      ...Array.from({ length: 9 }, (_, i) => [`cal-bad-0${String(i + 1)}`, 'fail']),
+    ])
+    writeFileSync(predsPath, JSON.stringify(perfectMap), 'utf8')
+    const predRes = runScript('checks/audit/verifier-calibration-audit.mjs', ['--predictions', predsPath, '--json'])
+    assert.equal(predRes.code, 0, predRes.stdout + predRes.stderr)
+    assert.equal(JSON.parse(predRes.stdout).passed, true)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

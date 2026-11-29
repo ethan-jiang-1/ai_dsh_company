@@ -19,13 +19,14 @@
 [replay.e2e](lanes/replay.e2e.mjs) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs)
 [ui-scene.entry](lanes/ui-scene.entry.mjs) · [workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
 
-## 盘面审计（checks/audit/，9）
+## 盘面审计（checks/audit/，10）
 
 [authorship-audit](audit/authorship-audit.mjs) · [candidate-scan-eval](audit/candidate-scan-eval.mjs)
 [company-static-audit](audit/company-static-audit.mjs) · [coverage-ratchet](audit/coverage-ratchet.mjs)
 [deliverables-check](audit/deliverables-check.mjs) · [journal-audit](audit/journal-audit.mjs)
 [quality-loop-audit](audit/quality-loop-audit.mjs) · [refactor-drift-audit](audit/refactor-drift-audit.mjs)
 [surface-matrix-audit](audit/surface-matrix-audit.mjs)
+[verifier-calibration-audit](audit/verifier-calibration-audit.mjs)
 
 ## 窄机制与视觉探针（probes/，6 = 6 probes）
 
@@ -41,7 +42,7 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.mjs)
 
-## 维护工具（tools/，22 = 20 tools + 1 runner + 1 query）
+## 维护工具（tools/，23 = 21 tools + 1 runner + 1 query）
 
 ### dev/（7）
 
@@ -55,10 +56,11 @@
 [export-dist](../tools/release/export-dist.mjs) · [market-index](../tools/release/market-index.mjs)
 [release](../tools/release/release.mjs) · [shipped-shape](../tools/release/shipped-shape.mjs)
 
-### repo/（11）
+### repo/（12）
 
 [bug-coverage](../tools/repo/bug-coverage.mjs) · [checks-index](../tools/repo/checks-index.mjs)
 [converge](../tools/repo/converge.mjs) · [deliverables-index](../tools/repo/deliverables-index.mjs)
+[feedback-trace-export](../tools/repo/feedback-trace-export.mjs)
 [gen-catalog](../tools/repo/gen-catalog.mjs) · [prune-runtime](../tools/repo/prune-runtime.mjs)
 [run-check-tests](../tools/repo/run-check-tests.mjs) · [snapshot-motion](../tools/repo/snapshot-motion.mjs)
 [snapshot-path](../tools/repo/snapshot-path.mjs) · [sync-dsh](../tools/repo/sync-dsh.mjs)

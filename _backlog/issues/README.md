@@ -6,8 +6,9 @@
 
 | 卡 | 状态 | 毕业 | 一句话目标（建议 `/goal` 顺序：Eval Wave 1 → 4） |
 |---|---|---|---|
-| [Eval Wave 3：Feedback 回流、真实失败行为集与 Verifier 校准](2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) | 待落地 | 做 | 借 DSH 原生 `message-feedback` 跑通脱敏 Trace 回流，沉淀 15–20 条不喂答案行为集（含 Regression/Capability 与 1998 蜕变对）并完成 `quality-loop-verifier` TPR/TNR/Youden J 校准 |
 | [Eval Wave 4：50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环](2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) | 待落地 | 做 | 按日志频次静态保依赖瘦身 50+ 工具面，将 ≥2 条 persona 硬红线下沉为 `ctx.tools.guard()` 并落换代 `Stress-test & Strip` SOP、周期逃逸率账本与 `src/lib/` 增量变异抽检 |
+
+（2026-11-29 Eval Wave 3 卡「DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。）
 
 （2026-11-29 Eval Wave 2 卡「基于 DSH-SDK 与只读快照的薄多跑行为评估底座（`Rc/Mb` + `pass^k` + 条件 NFR）」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)。）
 
@@ -67,6 +68,8 @@
 v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajectory/New terminal 收回卡均已结归档。已结卡见[归档索引](../_archive/README.md)。新问题按 [backlog 入口](../README.md) 立卡，不从归档里自行开工。
 
 ## 近期归档
+
+- Eval Wave 3（DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准）卡 2026-11-29 已结：新增 `tools/lib/eval/feedback-trace.mjs` 与默认 `--dry-run` `feedback-trace-export.mjs`（按 `ownSessionId` 隔离分叉反馈、`!srcKind || srcKind === 'user'` 过滤 v4 注入上下文，并 fail-closed 脱敏 URL token/`Bearer`/`sk-`/JSON 引号键值/裸 `token=`/家目录/邮箱）；在 `snapshots/corpora/company-behavior-cases/` 落成 **18 题**不喂答案行为集与盘上 `before/`（13 Regression / 5 Capability / 4 组 1998 蜕变对）并接入 `behavior-eval.entry.mjs --preflight-only`/`--mock`（全 18 题 No-op FAIL / Gold PASS）；在 `snapshots/corpora/quality-loop-verifier-calibration/` 落成 **18 份**合成金标交付物（9 good + 9 bad 覆盖 5 类缺陷）、Audit 验证 `quality-loop-verifier` + 2 套方法 skill 零惩罚倍数词、在 `tools/lib/eval/verifier-calibration.mjs` 与 `verifier-calibration-audit.mjs` 落 Agresti-Coull CI / `Youden J` / `ΔTPR·ΔTNR` 防反向抵消门禁并完成一轮 `--live` 实测 **18/18 命中（`PASS_QUALIFIED`，`TPR=1.0000`、`TNR=1.0000`、`YoudenJ=1.0000`）**；迁 `sdk-eval-{driver,preset-bridge}.mjs` 至 `tools/drivers/`，更新 `tests/failure-classes.md` 第 13 行为「有（已接 Wave 1–3）」与 [D75](../../docs/decisions.md#d75)；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。
 
 - Eval Wave 1（坏 Eval 减法清零与 DSH 原生离线 Minefield 判分器）卡 2026-11-29 已结：彻底移除 `probe.entry.mjs --full` 写死数字/空壳正则与静默重试（仅保留连通 `ping` 并补 `--concurrency` 等校验），退役 3 支游离资产收紧 `MAX_SMOKES=20`/`MAX_PROBES=6` 并补齐 `entry-probe`/`ask-latency-probe` 等 5 支消费链（`无消费者资产: 0`）；复用 `session-diagnose.mjs` 单遍抽出 `attempts`/`toolCallsByName`/`memberName`/类型化 `trajectory.actions` 并在 `motion-trajectory-oracle.mjs` 落成 6 红线一票清零 + 逐次消耗签核 + 并行 DAG + `firstAttempt` 穿透判分库且接入 `diagnose-probe.mjs --tree`；补全 keyless（含 sabotage 红→绿与 named subagent/同 `callId` 去重）及真 DSH v4 zstd / `registerPrdGate` / `dsh-llm-mock-server` 对账；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)。
 

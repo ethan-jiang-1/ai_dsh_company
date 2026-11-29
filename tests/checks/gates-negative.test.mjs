@@ -272,33 +272,16 @@ const mutateOrFail = (label, path, transform) => {
 }
 
 {
-  // layout-block（2026-11-27）：DSH 软链（CLAUDE.md / .claude/skills）与布局路径非零守卫。
+  // layout-block（2026-11-29）：布局路径存在性与 ×0 防空转守卫（已移除无需的 Claude 兼容软链强制项）。
   const root = mkdtempSync(join(tmpdir(), 'gates-layout-'))
   try {
     mkdirSync(join(root, 'docs'), { recursive: true })
     mkdirSync(join(root, '.agents/skills'), { recursive: true })
-    mkdirSync(join(root, '.claude'), { recursive: true })
     writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/`](./docs/) | 文档 |\n')
-    symlinkSync('AGENTS.md', join(root, 'CLAUDE.md'))
-    symlinkSync('../.agents/skills', join(root, '.claude/skills'))
     const okMsgs = run(layoutBlock, root)
     const okClean = okMsgs.every(m => !m.startsWith('FAIL'))
     if (!okClean) failures += 1
-    console.log(`${okClean ? 'PASS' : 'FAIL'} layout-block：表格布局 + 双软链 → 绿`)
-
-    rmSync(join(root, 'CLAUDE.md'))
-    writeFileSync(join(root, 'CLAUDE.md'), '# copy\n')
-    report('layout-block：CLAUDE.md 写成普通文件 → 红', run(layoutBlock, root), '不是符号链接')
-
-    rmSync(join(root, 'CLAUDE.md'))
-    symlinkSync('AGENTS.md', join(root, 'CLAUDE.md'))
-    rmSync(join(root, '.claude/skills'))
-    report('layout-block：.claude/skills 缺失 → 红', run(layoutBlock, root), '.claude/skills 缺失')
-
-    symlinkSync('../wrong-target', join(root, '.claude/skills'))
-    report('layout-block：软链目标不符 → 红', run(layoutBlock, root), '软链目标为 ../wrong-target')
-    rmSync(join(root, '.claude/skills'))
-    symlinkSync('../.agents/skills', join(root, '.claude/skills'))
+    console.log(`${okClean ? 'PASS' : 'FAIL'} layout-block：表格布局存在性 → 绿`)
 
     writeFileSync(join(root, 'AGENTS.md'), '# AGENTS\n\n## 布局\n\n| 目录 | 用途 |\n|---|---|\n| [`docs/no-such-file.md`](./docs/no-such-file.md) | 死路径 |\n')
     report('layout-block：布局表死路径 → 红', run(layoutBlock, root), '不存在')

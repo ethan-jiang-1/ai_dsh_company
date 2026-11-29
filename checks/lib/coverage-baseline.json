@@ -883,11 +883,27 @@
     },
     "tools/lib/eval/behavior-eval-cases.mjs": {
       "statements": 100,
-      "branches": 88.57
+      "branches": 97.5
+    },
+    "tools/lib/eval/behavior-eval-corpus.mjs": {
+      "statements": 87.7,
+      "branches": 75.13
+    },
+    "tools/lib/eval/behavior-eval-side-effects.mjs": {
+      "statements": 100,
+      "branches": 100
     },
     "tools/lib/eval/behavior-eval.mjs": {
       "statements": 88.47,
-      "branches": 78.8
+      "branches": 79.1
+    },
+    "tools/lib/eval/feedback-trace.mjs": {
+      "statements": 95.43,
+      "branches": 85.12
+    },
+    "tools/lib/eval/verifier-calibration.mjs": {
+      "statements": 85.88,
+      "branches": 74.01
     },
     "tools/lib/probe/cdp-attach.mjs": {
       "statements": 100,
@@ -954,8 +970,8 @@
       "branches": 96.87
     },
     "tools/lib/session/motion-trajectory-oracle.mjs": {
-      "statements": 91.64,
-      "branches": 80.73
+      "statements": 92.83,
+      "branches": 81.94
     },
     "tools/lib/session/notes-audit.mjs": {
       "statements": 96.55,

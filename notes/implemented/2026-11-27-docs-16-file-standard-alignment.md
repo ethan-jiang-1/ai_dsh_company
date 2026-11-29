@@ -1,6 +1,6 @@
 # 2026-11-27 · `root → docs/` 16 文件核心骨架对齐、UTF-8 字节预算与自动目录收口
 
-状态：implemented（2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；决定号 = [D71](../../docs/decisions.md#d71)；取代 [2026-11-16-retire-claude-md-symlink.md](./2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](./2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](./2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](./2026-11-10-docs-dsh-alignment.md)）
+状态：implemented（2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；决定号 = [D71](../../docs/decisions.md#d71)；取代 [2026-11-16-retire-claude-md-symlink.md](./2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](./2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](./2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](./2026-11-10-docs-dsh-alignment.md)；另其中仓根 `CLAUDE.md` 与 `.claude/` 软链部分已被 [2026-11-29-retire-claude-compat-symlinks.md](./2026-11-29-retire-claude-compat-symlinks.md) 取代退役）
 
 ## 决定
 
@@ -32,7 +32,7 @@
 
 | 事实 | 唯一入口 | 读载体 / 写载体 |
 |---|---|---|
-| DSH 根软链与布局表校验 | [`AGENTS.md`](../../AGENTS.md) · [`checks/gates/layout-block.mjs`](../../checks/gates/layout-block.mjs) | `CLAUDE.md -> AGENTS.md`、`.claude/skills -> ../.agents/skills`；`pnpm verify` |
+| 根布局表校验（原含 Claude 软链） | [`AGENTS.md`](../../AGENTS.md) · [`checks/gates/layout-block.mjs`](../../checks/gates/layout-block.mjs) | `pnpm verify`（仓根双软链已于 2026-11-29 退役，见 [retire-claude-compat-symlinks](./2026-11-29-retire-claude-compat-symlinks.md)） |
 | 文档字节预算与反单行正文墙 | [`docs/AGENTS.md`](../../docs/AGENTS.md) · [`checks/gates/doc-budget.mjs`](../../checks/gates/doc-budget.mjs) | `DOC_BYTE_BUDGETS` + `proseWallHits`（≤350 字符） |
 | 顶层 6 文件 + 三分区拓扑 | [`docs/README.md`](../../docs/README.md) · [`checks/gates/doc-taxonomy.mjs`](../../checks/gates/doc-taxonomy.mjs) | 三分区（`contracts`/`guides`/`reference`）、最大深度 2、禁子 README、禁链 `_backlog/` |
 | 决策台账真身（D1–D71） | [`docs/decisions.md`](../../docs/decisions.md) · [`checks/gates/ledger-routing.mjs`](../../checks/gates/ledger-routing.mjs) | `ledger-routing` 守双表锚点、连续性与单格 ≤100 字 |

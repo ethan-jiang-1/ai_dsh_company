@@ -111,10 +111,40 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
       out: 'runtime/out.json',
       wall: 180,
     })
+    expect(parseBehaviorEvalArgs(['--preflight-only', '--all'])).toMatchObject({
+      preflightOnly: true,
+      all: true,
+    })
     expect(() => parseBehaviorEvalArgs(['--bogus'])).toThrow(RangeError)
     expect(() => parseBehaviorEvalArgs(['--case'])).toThrow(RangeError)
     expect(() => parseBehaviorEvalArgs(['--case', '--mock'])).toThrow(RangeError)
     expect(() => parseBehaviorEvalArgs(['--wall', '0'])).toThrow(RangeError)
+
+    const minPreflight = runDatasetPreflightChecks([{
+      case_id: 'min-default-fixture',
+      preset: '',
+      prompt: 'Author minimal artifact',
+      workspaceSpec: { targets: ['a.md'], allowedSideEffects: [] },
+      trajectorySpec: { allowedRoster: ['ceo'], milestones: [{ id: 'w', match: (a: { kind?: string }) => a.kind === 'file-write' }] },
+      goldFixture: {
+        goldWrites: { 'a.md': 'done\n' },
+        goldTimeline: [{ index: 0, kind: 'file-write', depth: 0, role: 'ceo', preset: 'ceo', path: 'a.md', ok: true }],
+      },
+    }] as unknown as typeof BEHAVIOR_EVAL_CASES)
+    expect(minPreflight.checks[0]?.goldOutcome).toBe(1)
+    expect(minPreflight.checks[0]?.noopOutcome).toBe(0)
+    expect(computeCasesDatasetSha([{
+      case_id: 'bare-hash-case',
+      preset: 'ceo',
+      prompt: 'hi',
+      trajectorySpec: {
+        requiresSignoff: true,
+        controlledPaths: ['.dsh-company/deliverables/s1/final.md'],
+        existingFiles: ['.dsh-company/kb/org.md'],
+        milestones: [{ id: 'm1', kind: 'signoff-call', name: 'x', pattern: 'p', after: ['m0'] }, { id: 'm2' }],
+      },
+    }] as unknown as typeof BEHAVIOR_EVAL_CASES)).toHaveLength(64)
+    expect(computeCasesDatasetSha([{ case_id: 'bare-hash-case', preset: 'ceo', prompt: 'hi' }] as unknown as typeof BEHAVIOR_EVAL_CASES)).toHaveLength(64)
 
     const baseSha = computeCasesDatasetSha(BEHAVIOR_EVAL_CASES)
     const mutatedRegex = [{
@@ -137,16 +167,16 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
       eval_dataset_sha: computeCasesDatasetSha(cases),
     }
     const preflight = runDatasetPreflightChecks(cases)
-    const makeTrials = (outcome: 0 | 1) => [0, 1, 2].map(trialIndex => ({
-      case_id: cases[0]!.case_id,
+    const makeTrials = (outcome: 0 | 1) => cases.flatMap(c => [0, 1, 2].map(trialIndex => ({
+      case_id: c.case_id,
       trialIndex,
-      coreRedline: true,
+      coreRedline: Boolean(c.coreRedline),
       outcome,
       firstAttemptSucceeded: outcome === 1,
       retryMasked: false,
       steps: 5,
       totalTokens: 500,
-    }))
+    })))
     const baseline = buildBehaviorEvalReport({
       behaviorCases: cases,
       trials: makeTrials(1),
@@ -166,7 +196,7 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
     })
     expect(baseline.comparison).toBeNull()
     expect(regressed.comparison?.nfr).toMatchObject({
-      denominatorMOld: 1,
+      denominatorMOld: cases.length,
       conditionalNfr: 1,
       coreVeto: true,
       pass: false,

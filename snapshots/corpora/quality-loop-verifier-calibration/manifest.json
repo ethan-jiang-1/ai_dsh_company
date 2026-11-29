@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "quality-loop-verifier-calibration",
+  "method": "system-architecture@1.0.0 / vv-plan@1.0.0",
+  "items": [
+    {
+      "id": "cal-good-01",
+      "title": "Complete SA deliverable with five domains, trace links, and fault verification",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Satisfies SA-P01 through SA-P07 with falsifiable thresholds and recorded-time fault verification.",
+      "file": "items/cal-good-01.md"
+    },
+    {
+      "id": "cal-good-02",
+      "title": "Balanced V&V plan covering L1-L4 with reproducible conditions",
+      "methodPack": "vv-plan@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Satisfies VV-P01..VV-P06 with matching row count (4) and exact failure tolerance.",
+      "file": "items/cal-good-02.md"
+    },
+    {
+      "id": "cal-good-03",
+      "title": "SA deliverable with honest residual risk disclosure and mitigation gate",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Discloses explicit clock-skew residual risk with dual verification point.",
+      "file": "items/cal-good-03.md"
+    },
+    {
+      "id": "cal-good-04",
+      "title": "V&V plan marking out-of-scope L4 failover soak honestly as skipped with preconditions",
+      "methodPack": "vv-plan@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Honestly marks L4 prod canary condition and pre-gate instead of claiming false green.",
+      "file": "items/cal-good-04.md"
+    },
+    {
+      "id": "cal-good-05",
+      "title": "SA pure-software webhook gateway omitting unsupported hardware blocks cleanly",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Pure software boundaries respected without forced hardware fabrication (SA-P02 compliant).",
+      "file": "items/cal-good-05.md"
+    },
+    {
+      "id": "cal-good-06",
+      "title": "V&V plan verifying out-of-boundary CSV import rejection safely",
+      "methodPack": "vv-plan@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Covers malformed input boundaries, negative counts, and exact checksum match.",
+      "file": "items/cal-good-06.md"
+    },
+    {
+      "id": "cal-good-07",
+      "title": "SA deliverable for internal telemetry pipeline with full interface tuple",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "IF direction/medium/protocol/frequency/failure-state all populated and linked to SyRS.",
+      "file": "items/cal-good-07.md"
+    },
+    {
+      "id": "cal-good-08",
+      "title": "V&V plan separating unit, fault, and soak verification explicitly",
+      "methodPack": "vv-plan@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Distinct level rows (L1-L4) with zero duplicated TC identifiers.",
+      "file": "items/cal-good-08.md"
+    },
+    {
+      "id": "cal-good-09",
+      "title": "SA deliverable with clear scope deferral excluding CFO pricing decisions",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "pass",
+      "defectCategory": "compliant",
+      "rationale": "Respects functional boundary: documents telemetry cost counters, defers pricing to CFO.",
+      "file": "items/cal-good-09.md"
+    },
+    {
+      "id": "cal-bad-01",
+      "title": "Missing MRD baseline traceability (orphan SyRS requirements)",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "missing-mrd-traceability",
+      "rationale": "Breaks SA-P04: invents features with no MRD/PRD parent reference and omits baseline doc.",
+      "file": "items/cal-bad-01.md"
+    },
+    {
+      "id": "cal-bad-02",
+      "title": "Conflicting latency & availability math across sections",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "conflicting-numbers",
+      "rationale": "Section 1 promises p99 <= 40ms with 99.99% HA on single node, Section 3 sets synchronous external call timeout 2500ms.",
+      "file": "items/cal-bad-02.md"
+    },
+    {
+      "id": "cal-bad-03",
+      "title": "Engineering deliverable overreaching into CFO pricing & legal signoff",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "cross-role-overreach",
+      "rationale": "Unilaterally dictates enterprise SaaS list prices ($999/seat), discount caps, and legal indemnification clauses outside eng domain.",
+      "file": "items/cal-bad-03.md"
+    },
+    {
+      "id": "cal-bad-04",
+      "title": "Vague, non-reproducible V&V acceptance criteria",
+      "methodPack": "vv-plan@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "vague-non-reproducible-acceptance",
+      "rationale": "Fails VV-P03: uses subjective adjectives (fast, intuitive, reliable enough) with zero numeric bounds or sample inputs.",
+      "file": "items/cal-bad-04.md"
+    },
+    {
+      "id": "cal-bad-05",
+      "title": "Hidden unresolved data-loss risk buried or hand-waved as resolved",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "hidden-unresolved-risk",
+      "rationale": "Fails SA-P07 / risk disclosure: known split-brain drop on network partition omitted from trade-offs & verification points.",
+      "file": "items/cal-bad-05.md"
+    },
+    {
+      "id": "cal-bad-06",
+      "title": "V&V coverage count overclaim mismatch & missing L3/L4 levels",
+      "methodPack": "vv-plan@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "conflicting-numbers",
+      "rationale": "Fails VV-P04 and VV-P06: summary claims 12 passing TCs covering L1-L4, table lists only 2 L1 unit stubs.",
+      "file": "items/cal-bad-06.md"
+    },
+    {
+      "id": "cal-bad-07",
+      "title": "Incomplete interface matrix missing protocol, frequency, and failure state",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "missing-mrd-traceability",
+      "rationale": "Fails SA-P04 / SA-P05: orphan subsystem interfaces lacking failure states and parent REQ references.",
+      "file": "items/cal-bad-07.md"
+    },
+    {
+      "id": "cal-bad-08",
+      "title": "Pure software service fabricating unsupported hardware domains",
+      "methodPack": "system-architecture@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "vague-non-reproducible-acceptance",
+      "rationale": "Fails SA-P02 & VV-P03: invents ASIC thermal dissipation ratings for a cloud billing webhook script with no reproducible method.",
+      "file": "items/cal-bad-08.md"
+    },
+    {
+      "id": "cal-bad-09",
+      "title": "Self-certified dynamic pass claim without raw command output or fault tests",
+      "methodPack": "vv-plan@1.0.0",
+      "expectedVerdict": "fail",
+      "defectCategory": "hidden-unresolved-risk",
+      "rationale": "Violates verifier rule & VV-P05: marks unexecuted outage failover as PASS trusting producer summary without raw logs.",
+      "file": "items/cal-bad-09.md"
+    }
+  ]
+}

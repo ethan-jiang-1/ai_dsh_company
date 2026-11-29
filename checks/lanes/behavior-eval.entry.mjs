@@ -21,11 +21,13 @@ import {
   resolveBehaviorCases,
   runDatasetPreflightChecks,
 } from '../../tools/lib/eval/behavior-eval-cases.mjs'
-import { runIsolatedSdkTrial, startMockEvalServer } from './lib/sdk-eval-driver.mjs'
+import { loadBehaviorCorpus, validateBehaviorCorpus } from '../../tools/lib/eval/behavior-eval-corpus.mjs'
+import { runIsolatedSdkTrial, startMockEvalServer } from '../../tools/drivers/sdk-eval-driver.mjs'
 
 const USAGE = `用法：
-  node checks/lanes/behavior-eval.entry.mjs --mock [--case <id>] [--repeat 3]
-  source run/env.sh && node checks/lanes/behavior-eval.entry.mjs [--case <id>] [--repeat 3] [--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/...json>] [--wall 300]`
+  node checks/lanes/behavior-eval.entry.mjs --preflight-only
+  node checks/lanes/behavior-eval.entry.mjs --mock [--case <id>] [--all] [--repeat 3]
+  source run/env.sh && node checks/lanes/behavior-eval.entry.mjs [--case <id>] [--all] [--repeat 3] [--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/...json>] [--wall 300]`
 
 const opts = parseBehaviorEvalArgs(process.argv.slice(2))
 if (opts.help) {
@@ -37,18 +39,35 @@ if (!Number.isInteger(opts.repeat) || opts.repeat < 3) {
   process.exit(2)
 }
 
-const sourceDshHome = opts.mock ? undefined : requireDevHome('behavior-eval')
-const behaviorCases = resolveBehaviorCases(opts.cases)
+const corpusValidation = validateBehaviorCorpus(loadBehaviorCorpus(ROOT))
+if (!corpusValidation.ok) {
+  console.error(`behavior-eval: 语料静态完整性失败：${corpusValidation.errors.join('；')}`)
+  process.exit(1)
+}
+
+const allCases = resolveBehaviorCases()
+const selectedCases = resolveBehaviorCases(opts.cases)
+const runCases = opts.mock && opts.cases.length === 0 && !opts.all
+  ? [selectedCases[0]]
+  : selectedCases
 const packGitSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim()
 const triplet = {
   model_snapshot_id: opts.reasoningEffort ? `${opts.model}@${opts.reasoningEffort}` : opts.model,
   pack_git_sha: packGitSha,
-  eval_dataset_sha: computeCasesDatasetSha(behaviorCases),
+  eval_dataset_sha: computeCasesDatasetSha(opts.preflightOnly ? allCases : runCases),
 }
 
-// ① 评测器前置自检：No-op 必判 FAIL，Gold 参考解必判 PASS
-const preflight = runDatasetPreflightChecks(behaviorCases)
-console.log(`preflight PASS: ${String(preflight.checks.length)} case(s) verified (No-op=FAIL, Gold=PASS)`)
+// ① 评测器前置自检：全量题集 No-op 必判 FAIL，Gold 参考解必判 PASS
+const preflight = runDatasetPreflightChecks(opts.preflightOnly ? allCases : selectedCases)
+console.log(`preflight PASS: ${String(preflight.checks.length)} case(s) verified (No-op=FAIL, Gold=PASS; total=${String(corpusValidation.stats.total)} reg=${String(corpusValidation.stats.regression)} cap=${String(corpusValidation.stats.capability)} pairs=${String(corpusValidation.stats.metamorphicPairs)})`)
+if (opts.preflightOnly) {
+  console.log(`Triplet: model=${triplet.model_snapshot_id} pack=${triplet.pack_git_sha.slice(0, 8)} dataset=${triplet.eval_dataset_sha.slice(0, 12)}`)
+  console.log('behavior-eval: PREFLIGHT PASS')
+  process.exit(0)
+}
+
+const sourceDshHome = opts.mock ? undefined : requireDevHome('behavior-eval')
+const behaviorCases = runCases
 
 const baselineReport = opts.baseline ? JSON.parse(readFileSync(resolve(opts.baseline), 'utf8')) : undefined
 const trials = []

@@ -22,7 +22,7 @@
 
 | 目录 | 定位与职责 | 入口 |
 |---|---|---|
-| [`.agents/skills/`](.agents/skills/) | 完成定义 skill 与 `web-window-ops` 宿主（目录即清单，DSH 会话自动发现；`.claude/skills` 软链指向此处） | 目录即清单 |
+| [`.agents/skills/`](.agents/skills/) | 完成定义 skill 与 `web-window-ops` 宿主（目录即清单，DSH 会话自动发现） | 目录即清单 |
 | [`packages/company-pack/`](packages/company-pack/) | 唯一自写包：`presets/<role>/`、`cordis.patch.yml`、`src/`（host + client）、`content/`（只读手册/模板/章程）；无 bin/启动器 | [pack AGENTS](packages/company-pack/AGENTS.md) · [pack README](packages/company-pack/README.md) · [src/README](packages/company-pack/src/README.md) |
 | `company-workspace/` | dev 公司状态 workspace（会话 cwd；整树 gitignored）：仅 `.dsh-company/`，由 `pnpm bundle:init` 建，不复制插件内容 | [bootstrap](docs/guides/bootstrap.md) |
 | `vendor/dsh/` | DSH 源码 submodule（钉 SHA，受版本控制内容只读零改动） | 见下「vendor 铁律」 |

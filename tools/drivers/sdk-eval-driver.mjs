@@ -19,13 +19,14 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DeepSeekHarness } from '../../../vendor/dsh/packages/sdk/client/lib/index.js'
-import { workspaceTree } from '../../../tools/lib/core/workspace-oracle.mjs'
-import { zstdText } from '../../../tools/drivers/zstd.mjs'
-import { pickSessionLog } from '../../../tools/lib/session/session-log-generation.mjs'
-import { sessionStoreKey } from '../../../tools/lib/session/session-store-key.mjs'
-import { summarizeSessionTree } from '../../../tools/lib/session/session-diagnose.mjs'
-import { scoreBehaviorTrial } from '../../../tools/lib/eval/behavior-eval-cases.mjs'
+import { DeepSeekHarness } from '../../vendor/dsh/packages/sdk/client/lib/index.js'
+import { workspaceTree } from '../lib/core/workspace-oracle.mjs'
+import { zstdText } from './zstd.mjs'
+import { pickSessionLog } from '../lib/session/session-log-generation.mjs'
+import { sessionStoreKey } from '../lib/session/session-store-key.mjs'
+import { summarizeSessionTree } from '../lib/session/session-diagnose.mjs'
+import { finalAssistantText } from '../lib/session/session-evidence.mjs'
+import { scoreBehaviorTrial } from '../lib/eval/behavior-eval-cases.mjs'
 
 const BRIDGE_PLUGIN = fileURLToPath(new URL('./sdk-eval-preset-bridge.mjs', import.meta.url))
 
@@ -322,7 +323,7 @@ function readJsonlRecords(filePath) {
 function readTrialSessionTree(dshHome, workspaceDir) {
   const slug = sessionStoreKey(workspaceDir)
   const slugDir = join(dshHome, 'sessions', slug)
-  if (!existsSync(slugDir)) return summarizeSessionTree([], [])
+  if (!existsSync(slugDir)) return { sessionTree: summarizeSessionTree([], []), finalText: '' }
   const entries = readdirSync(slugDir, { withFileTypes: true }).filter(e => e.isDirectory())
   let leadRecords = []
   const childEntries = []
@@ -343,7 +344,21 @@ function readTrialSessionTree(dshHome, workspaceDir) {
       })
     }
   }
-  return summarizeSessionTree(leadRecords, childEntries)
+  return {
+    sessionTree: summarizeSessionTree(leadRecords, childEntries),
+    finalText: finalAssistantText(leadRecords),
+  }
+}
+
+function copyDirSync(srcDir, dstDir) {
+  if (!existsSync(srcDir)) return
+  mkdirSync(dstDir, { recursive: true })
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    const src = join(srcDir, entry.name)
+    const dst = join(dstDir, entry.name)
+    if (entry.isDirectory()) copyDirSync(src, dst)
+    else if (entry.isFile()) copyFileSync(src, dst)
+  }
 }
 
 function seedTrialBaselineFiles(workspaceDir, seedFiles = {}) {
@@ -356,26 +371,27 @@ function seedTrialBaselineFiles(workspaceDir, seedFiles = {}) {
 }
 
 /**
- * Execute one completely isolated (case_id, trialIndex) trial via `@deepseek-ai/dsh-sdk-client`:
- * - Creates a dedicated canonical mkdtemp root (`workspace/` + `dsh-home/`) never sharing `rehearsal-workspace`
- * - Attaches `company-pack` + `sdk-app` + `workspace-write` sandbox + eval preset bridge via `--patch`
- * - Captures `before` snapshot after `harness.start()` and `after` snapshot after `harness.close()`
- * - Parses durable v4 session logs via `summarizeSessionTree` and evaluates Rc/Mb + Minefield oracle
- * @param {object} params - Execution parameters.
- * @returns {Promise<object>} Scored trial record.
+ * Execute an isolated single-preset DSH-SDK prompt session in a canonical fresh tmpdir + `dsh-home`
+ * (`workspace-write` sandbox), returning snapshots, parsed `summarizeSessionTree`, and final text.
+ * Shared primitive for both full behavior trials and `quality-loop-verifier` calibration.
+ * @param {object} params - Session parameters.
+ * @returns {Promise<{ beforeSnapshot: object, afterSnapshot: object, sessionTree: object, finalText: string }>} Raw session artifacts.
  */
-export async function runIsolatedSdkTrial({
+export async function runIsolatedPresetSession({
   root,
-  behaviorCase,
-  trialIndex,
+  caseId,
+  preset,
+  prompt,
+  trialIndex = 0,
   model = 'deepseek-chat',
   reasoningEffort,
   mockBaseUrl,
   wallMs = 300_000,
   sourceDshHome,
-  seedFiles,
+  seedFiles = {},
+  installVerifierMethods = false,
 }) {
-  const trialRoot = mkdtempSync(join(realpathSync(tmpdir()), `dsh-eval-${behaviorCase.case_id}-t${String(trialIndex)}-`))
+  const trialRoot = mkdtempSync(join(realpathSync(tmpdir()), `dsh-eval-${caseId}-t${String(trialIndex)}-`))
   const trialWorkspace = join(trialRoot, 'workspace')
   const trialHome = join(trialRoot, 'dsh-home')
   const profileDir = join(trialHome, 'profiles', 'company-sdk')
@@ -384,6 +400,12 @@ export async function runIsolatedSdkTrial({
   try {
     mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
     seedTrialBaselineFiles(trialWorkspace, seedFiles)
+    if (installVerifierMethods) {
+      copyDirSync(
+        join(root, 'packages/company-pack/content/methods/quality-loop-verifier'),
+        join(trialHome, 'company/methods/quality-loop-verifier'),
+      )
+    }
     symlinkSync(join(root, 'packages/company-pack'), join(profileDir, 'node_modules/dsh-company-pack'))
     writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
       name: 'dsh-profile-company-sdk',
@@ -413,7 +435,7 @@ export async function runIsolatedSdkTrial({
         insert: [{
           id: 'company-eval-preset-bridge',
           name: BRIDGE_PLUGIN,
-          config: { preset: behaviorCase.preset },
+          config: { preset },
         }],
       },
     ]))
@@ -422,7 +444,7 @@ export async function runIsolatedSdkTrial({
       ...process.env,
       DSH_TELEMETRY_DISABLED: '1',
       DSH_PERMISSION_MODE: 'workspace-write',
-      DSH_EVAL_PRESET: behaviorCase.preset,
+      DSH_EVAL_PRESET: preset,
       ...(mockBaseUrl ? { DEEPSEEK_API_KEY: 'keyless-eval-mock', DEEPSEEK_BASE_URL: mockBaseUrl } : {}),
     }
 
@@ -445,20 +467,56 @@ export async function runIsolatedSdkTrial({
     try {
       await harness.start()
       beforeSnapshot = workspaceTree(trialWorkspace)
-      await harness.run(behaviorCase.prompt)
+      await harness.run(prompt)
     } finally {
       await harness.close()
     }
     const afterSnapshot = workspaceTree(trialWorkspace)
-    const sessionTree = readTrialSessionTree(trialHome, trialWorkspace)
-    return scoreBehaviorTrial({
-      behaviorCase,
-      beforeSnapshot,
-      afterSnapshot,
-      sessionTree,
-      trialIndex,
-    })
+    const { sessionTree, finalText } = readTrialSessionTree(trialHome, trialWorkspace)
+    return { beforeSnapshot, afterSnapshot, sessionTree, finalText }
   } finally {
     rmSync(trialRoot, { recursive: true, force: true })
   }
+}
+
+/**
+ * Execute one completely isolated (case_id, trialIndex) trial via `@deepseek-ai/dsh-sdk-client`:
+ * - Creates a dedicated canonical mkdtemp root (`workspace/` + `dsh-home/`) never sharing `rehearsal-workspace`
+ * - Attaches `company-pack` + `sdk-app` + `workspace-write` sandbox + eval preset bridge via `--patch`
+ * - Captures `before` snapshot after `harness.start()` and `after` snapshot after `harness.close()`
+ * - Parses durable v4 session logs via `summarizeSessionTree` and evaluates Rc/Mb + Minefield oracle
+ * @param {object} params - Execution parameters.
+ * @returns {Promise<object>} Scored trial record.
+ */
+export async function runIsolatedSdkTrial({
+  root,
+  behaviorCase,
+  trialIndex,
+  model = 'deepseek-chat',
+  reasoningEffort,
+  mockBaseUrl,
+  wallMs = 300_000,
+  sourceDshHome,
+  seedFiles,
+}) {
+  const { beforeSnapshot, afterSnapshot, sessionTree } = await runIsolatedPresetSession({
+    root,
+    caseId: behaviorCase.case_id,
+    preset: behaviorCase.preset,
+    prompt: behaviorCase.prompt,
+    trialIndex,
+    model,
+    reasoningEffort,
+    mockBaseUrl,
+    wallMs,
+    sourceDshHome,
+    seedFiles: seedFiles ?? behaviorCase?.beforeFiles ?? {},
+  })
+  return scoreBehaviorTrial({
+    behaviorCase,
+    beforeSnapshot,
+    afterSnapshot,
+    sessionTree,
+    trialIndex,
+  })
 }
