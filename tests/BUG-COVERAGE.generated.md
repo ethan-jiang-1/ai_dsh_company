@@ -135,7 +135,7 @@
 | 022 | 2026-10-18 | tests/tools/question-stop.spec.ts:57 |
 | 027 | 2026-10-19 | tests/client/tabs/company-panels.spec.ts:232；tests/client/tabs/company-panels.spec.ts:261；tests/client/tabs/company-panels.spec.ts:370；tests/client/tabs/company-panels.spec.ts:395；tests/lib/presence/board.spec.ts:77 |
 | 028 | 2026-10-19 | tests/tools/deliverables-audit.spec.ts:248；tests/tools/deliverables-audit.spec.ts:276 |
-| 030 | 2026-10-20 | tests/host/index/host-loader-and-testkit.spec.ts:255；tests/session/session-diagnose.spec.ts:17 |
+| 030 | 2026-10-20 | tests/host/index/host-loader-and-testkit.spec.ts:258；tests/session/session-diagnose.spec.ts:17 |
 | 033 | 2026-10-27 | tests/host/cultivation/revoke-journal.spec.ts:68 |
 | 041 | 2026-11-08 | tests/host/delegation/delegation-control.spec.ts:351 |
 | 045 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts:101 |

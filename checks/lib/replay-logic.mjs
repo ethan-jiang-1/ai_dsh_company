@@ -297,3 +297,20 @@ export function charTextDiff(expected, actual) {
   const win = s => s.slice(Math.max(0, at - 60), at + 120).replace(/\n/g, '\\n')
   return `首差@字符${String(at)}：期望 …${win(e)}… / 实际 …${win(a)}…`
 }
+
+/**
+ * 非写入场景的「workspace 未变化」判据：同一棵树的前后快照做零 diff 比较。
+ * 为什么需要：没有独立 oracle 的场景此前只打印 SKIP，意外落盘无人知晓（DSH: 未声明写入的场景应检查未变化）。
+ * @param {Map<string, Buffer>} before - 回放前的完整树快照（`workspaceTree`）。
+ * @param {Map<string, Buffer>} after - 回放后的完整树快照。
+ * @param {readonly string[]} [ignorePrefixes] - 按路径前缀豁免的子树（如 `.dsh-company/`：非 oracle 场景里它就是宿主公司态）。
+ * @returns {string[]} `missing:` / `extra:` / `content:` 三类差异；空数组 = 未变化。
+ */
+export function diffWorkspaceSnapshots(before, after, ignorePrefixes = []) {
+  const ignored = name => ignorePrefixes.some(prefix => name === prefix.slice(0, -1) || name.startsWith(prefix))
+  return [
+    ...[...before.keys()].filter(name => !after.has(name) && !ignored(name)).map(name => `missing: ${name}`),
+    ...[...after.keys()].filter(name => !before.has(name) && !ignored(name)).map(name => `extra: ${name}`),
+    ...[...before].filter(([name, bytes]) => after.has(name) && !bytes.equals(after.get(name)) && !ignored(name)).map(([name]) => `content: ${name}`),
+  ]
+}

@@ -22,7 +22,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
-import { compareWorkspace, seedWorkspace, workspaceOracle } from '../../tools/lib/core/workspace-oracle.mjs'
+import { compareWorkspace, seedWorkspace, workspaceOracle, workspaceTree } from '../../tools/lib/core/workspace-oracle.mjs'
 import { mirrorCompanyReference } from '../../tools/lib/core/rehearsal.mjs'
 import {
   charTextDiff,
@@ -41,6 +41,7 @@ import {
   tasksFromSessionLog,
   tokenizeDeliveryBarrier,
   webUrlFromPrompt,
+  diffWorkspaceSnapshots,
 } from '../lib/replay-logic.mjs'
 import {
   normalizeSessionLog,
@@ -95,6 +96,12 @@ const replayDir = join(scenarioDir, 'replay')
 const rawLead = join(replayDir, 'raw', 'lead.jsonl')
 const metadata = load(readFileSync(join(scenarioDir, 'snapshot.yml'), 'utf8'))
 const oracle = workspaceOracle(scenarioDir, metadata)
+/**
+ * 非 oracle 场景里 workspace 兼作 runRoot：只剪枝宿主基础设施（DSH home / agents home / harness 自己落的 patch 副本）。
+ * `.dsh-company/` **不剪**——播种会生成 `kb/`，场景若写 deliverables / journal 必须被抓到（2026-11-30 盲审 B1：
+ * 整树豁免会让基线与比较双侧同时为空，判据恒绿）。
+ */
+const NON_ORACLE_IGNORE = ['.dsh/', '.agents/', '.snapshot-patches/']
 const HEADLESS = metadata.profile === 'headless'
 const PRESET_PATCHES = COMPANY_ROLE_IDS
   .flatMap(role => ['--patch', join(ROOT, 'packages/company-pack/presets', role, 'agent.cordis.yml')])
@@ -243,6 +250,8 @@ async function driveScenario({ patchSource, env, tasks }) {
   mkdirSync(companyHome, { recursive: true })
   if (oracle) seedWorkspace(oracle.before, workspace)
   else mirrorCompanyReference(workspace, join(ROOT, 'company-workspace'))
+  // 非写入场景的判据基线：播种完成后、回放开始前的用户工作区（宿主态目录按 NON_ORACLE_IGNORE 前缀剪枝）。
+  const workspaceBaseline = oracle ? null : workspaceTree(workspace, { ignore: NON_ORACLE_IGNORE })
   const profileDir = join(runRoot, '.dsh', 'profiles', 'web')
   mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
   symlinkSync(join(ROOT, 'packages', 'company-pack'), join(profileDir, 'node_modules', 'dsh-company-pack'), 'dir')
@@ -355,7 +364,7 @@ async function driveScenario({ patchSource, env, tasks }) {
     const parsed = logs.map(text => ({ text, header: headerOfSessionLog(text) }))
       .sort((a, b) => ((a.header.parentSession ? 1 : 0) - (b.header.parentSession ? 1 : 0))
         || Number(a.header.createdAt ?? 0) - Number(b.header.createdAt ?? 0))
-    return { workspace, runRoot, child, parsed, baseUrl: base }
+    return { workspace, runRoot, child, parsed, baseUrl: base, workspaceBaseline }
   } catch (error) {
     child?.kill('SIGTERM')
     throw error
@@ -396,9 +405,9 @@ if (RECORD) {
 
 const JUDGES = metadata.replayJudges === 'presence' ? 'presence' : 'full'
 console.log(`  判据档位 = ${JUDGES}（${SCENARIO}）`)
-const workspaceScope = oracle ? '完整 workspace 文件树（before → expected）' : '仅会话/读模型；workspace 未认证'
+const workspaceScope = oracle ? '完整 workspace 文件树（before → expected）' : 'workspace 未变化（仅 .dsh/ .agents/ .snapshot-patches/ 宿主基础设施剪枝）'
 console.log(`  范围 = ${workspaceScope}`)
-if (!oracle) console.log('  SKIP workspace：未声明 workspace.final: true + before/expected')
+if (!oracle) console.log('  非写入场景：断言 workspace 未变化（.dsh-company/ 计入比较；仅 .dsh/ .agents/ .snapshot-patches/ 剪枝）')
 
 const { leadPath: fixLead, childPaths: childFixtures } = resolveFixtureList()
 if (!existsSync(join(replayDir, 'cordis.snapshot.yml'))) {
@@ -414,9 +423,9 @@ const check = makeFailingCheck(failures)
 let failureDumpDir = null
 const dumpDir = () => (failureDumpDir ??= diagnosisDir(ROOT, `replay-${SCENARIO}`))
 
-let workspace, runRoot, parsed = [], webChild, replayBase = ''
+let workspace, runRoot, parsed = [], webChild, replayBase = '', workspaceBaseline = null
 try {
-  ;({ workspace, runRoot, parsed, child: webChild, baseUrl: replayBase } = await driveScenario({
+  ;({ workspace, runRoot, parsed, child: webChild, baseUrl: replayBase, workspaceBaseline } = await driveScenario({
     patchSource: join(replayDir, 'cordis.snapshot.yml'),
     env: {
       DSH_SNAPSHOT: 'replay',
@@ -432,6 +441,13 @@ try {
     // `.dsh-company/startup-options.json` is host-derived by company-pack with local repo `wikiTemplate` paths.
     const differences = compareWorkspace(oracle.expected, workspace).filter(d => d !== 'extra: .dsh-company/startup-options.json')
     check('完整 workspace 文件树零 diff（missing/extra/content）', differences.length === 0, differences.join('; '))
+  } else {
+    // 未声明写入的场景：检查用户工作区**未变化**（DSH 快照纪律；此前这里只打 SKIP，意外落盘无人知晓）。
+    // 与 oracle 分支同口径：只排除 host 派生的 startup-options.json（含本机绝对路径），其余（含
+    // `.dsh-company/deliverables/**` 与 journal）必须零 diff。
+    const differences = diffWorkspaceSnapshots(workspaceBaseline, workspaceTree(workspace, { ignore: NON_ORACLE_IGNORE }))
+      .filter(d => d !== 'extra: .dsh-company/startup-options.json')
+    check('workspace 未变化（非写入场景，missing/extra/content 零 diff）', differences.length === 0, differences.join('; '))
   }
   const expectedSessions = 1 + childFixtures.length
   check(`持久化会话数 = ${String(expectedSessions)}（lead + ${String(childFixtures.length)} child）`, parsed.length === expectedSessions, `实际 ${String(parsed.length)}`)

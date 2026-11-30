@@ -21,7 +21,7 @@ import {
 const wait = (): Promise<void> => new Promise(resolve => { setImmediate(resolve) })
 
 describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
-  it('agent/disposed 与 plugin dispose 任一先触发均幂等摘除注册，不重复报错', async () => {
+  it('(HMR safety) agent/disposed 与 plugin dispose 任一先触发均幂等摘除注册，且邻居 built-in 贡献仍在', async () => {
     const host = new Context()
     const a1 = createRealAgentHarness({ id: 'a1', preset: 'ceo' })
     const a2 = createRealAgentHarness({ id: 'a2', preset: 'vp-eng' })
@@ -47,12 +47,21 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     expect(a1.sections.has('test:a1')).toBe(true)
     expect(a2.sections.has('test:a2')).toBe(true)
 
+    // Neighbor built-in: a separately mounted fiber's section must survive every disposal below.
+    const neighborFiber = a1.agent.ctx.plugin(Object.assign((scoped: Context) => {
+      scoped.systemPrompt.section({ name: 'builtin:a1', order: 2, text: 'builtin' })
+    }, { inject: ['systemPrompt'] }))
+    await neighborFiber
+    expect(a1.sections.has('builtin:a1')).toBe(true)
+
     // First: agent/disposed tears down a1 while plugin stays mounted
     emitAgentDisposed(host, a1.agent)
     emitAgentDisposed(host, a1.agent) // idempotent repeat
     await wait()
     expect(a1.sections.has('test:a1')).toBe(false)
     expect(a2.sections.has('test:a2')).toBe(true)
+    // Two-half rule: the neighbor contribution is untouched by the disposed plugin's teardown.
+    expect(a1.sections.has('builtin:a1')).toBe(true)
 
     // Second: plugin fiber dispose tears down remaining live agent a2
     await pluginFiber.dispose()
@@ -65,6 +74,7 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     await wait()
     expect(a3.sections.size).toBe(0)
 
+    await neighborFiber.dispose()
     await a1.disposeAgent()
     await a2.disposeAgent()
     await a3.disposeAgent()

@@ -133,7 +133,7 @@ async function callTool(host: Context, agent: Agent, name: string, args: Record<
 }
 
 describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic tools.guard()', () => {
-  it('applies dependency-preserving global tool diet per preset via real tools.restrict() and cleans up on dispose', async () => {
+  it('(HMR safety) applies dependency-preserving global tool diet per preset via real tools.restrict() and only lifts its own restrictions on dispose', async () => {
     expect(restrictedToolsForPreset(undefined)).toEqual([])
     expect(restrictedToolsForPreset('ceo')).toEqual([])
     expect(restrictedToolsForPreset('cfo')).toContain('session_event_read')
@@ -186,9 +186,15 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(ceoSchemas).toContain('workspace_doors')
     expect(ceoSchemas).toContain('create_goal')
 
-    // Disposing plugin fiber lifts restrictions cleanly (HMR zero-residue guard)
+    // Neighbor built-in: an independently registered restriction in the same agent scope.
+    const neighborDispose = cfo.agent.ctx.tools.restrict({ deny: ['write'] })
+    expect(host.tools.schemas(cfo.agent).map(t => t.name)).not.toContain('write')
+
+    // Disposing plugin fiber lifts only its own restrictions (HMR zero-residue, neighbor intact)
     await pluginFiber.dispose()
     expect(host.tools.schemas(cfo.agent).map(t => t.name)).toContain('session_event_read')
+    expect(host.tools.schemas(cfo.agent).map(t => t.name)).not.toContain('write')
+    neighborDispose()
   })
 
   it('handles tools.view error and missing view() fallback safely in registerRoleToolDiet', async () => {
@@ -223,7 +229,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(restrictedCalls[0]).toContain('create_goal')
   })
 
-  it('blocks cross-role ghostwriting, final.md usurpation, missing-MRD PRD writes, and unrostered spawns on real ToolRuntime', async () => {
+  it('(HMR safety) blocks cross-role ghostwriting, final.md usurpation, missing-MRD PRD writes, and unrostered spawns, and leaves neighbor guards intact', async () => {
     const env = await setupRealToolHost()
     const { host, workspace } = env
     const pluginFiber = await host.plugin(registerComplianceGuards)
@@ -303,9 +309,14 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(noCwdPrd.isError).toBe(true)
     expect(noCwdPrd.text).toContain('missing agent session cwd')
 
-    // HMR clean unmount: disposing plugin removes guards completely without residual vetoes
+    // Neighbor built-in: an independently mounted guard must survive the plugin's unmount.
+    const neighborGuardDispose = host.tools.guard(exec => exec.name === 'read' ? 'neighbor guard veto' : undefined)
+
+    // HMR clean unmount: disposing plugin removes its guards without residual vetoes, neighbor intact
     await pluginFiber.dispose()
     expect((await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/final.md' })).isError).toBe(false)
     expect((await callTool(host, ceo.agent, 'spawn_teammate', { name: 'legal' })).isError).toBe(false)
+    expect((await callTool(host, ceo.agent, 'read', { path: 'x' })).isError).toBe(true)
+    neighborGuardDispose()
   })
 })

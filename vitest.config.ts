@@ -37,6 +37,16 @@ export default defineConfig({
       { find: /^@deepseek-ai\/dsh-loader-smoke$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/loader-smoke/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-llm-replay$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/llm-replay/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-session-snapshot$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/session-snapshot/src/index.ts', import.meta.url)) },
+      // 台阶四 level 1（host-loader-composition.spec）：真 Loader boot 所需的 host 侧真服务，同款源码面 alias。
+      { find: /^@deepseek-ai\/dsh-agent$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/core/agent/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-system-prompt$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/core/system-prompt/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-user-approval$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/interaction/user-approval/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-commands$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/interaction/commands/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-workspace$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/workspace/workspace/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-storage$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/storage/storage/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-storage-json$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/storage/storage-json/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-storage-domain$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/storage/storage-domain/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-session-persistence-jsonl$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts', import.meta.url)) },
     ],
   },
   plugins: [tsconfigPaths({

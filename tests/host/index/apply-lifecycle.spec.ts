@@ -126,7 +126,7 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     }
   })
 
-  it('双 owner 卸载（维3）：plugin fiber dispose 时已打开会话上的全部 section / tool / guard 归零', async () => {
+  it('(HMR safety) 双 owner 卸载（维3）：plugin fiber dispose 摘净本公司 section / tool / guard，且邻居插件贡献仍在', async () => {
     const { ctx, provideSubagents } = mount()
     provideSubagents()
     const { scoped, pluginFiber } = await start(ctx)
@@ -157,24 +157,39 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     expect(worker.sections.has('company:language')).toBe(true)
 
     // 插件热卸载（会话仍存活，未发 agent/disposed）：全部 per-agent 注入项、工具与守卫必须归零
+        // 邻居插件在同一 agent scope 注册的 section：插件 fiber 卸载后必须仍在（两半）。
+    const neighborFiber = vpEng.agent.ctx.plugin(Object.assign((scopedCtx: Context) => {
+      scopedCtx.systemPrompt.section({ name: 'neighbor:keep', order: 1, text: 'neighbor' })
+    }, { inject: ['systemPrompt'] }))
+    await neighborFiber
+    expect(vpEng.sections.has('neighbor:keep')).toBe(true)
+
     await pluginFiber.dispose()
     await wait()
 
-    expect([...vpEng.sections.keys()]).toEqual([])
+    expect([...vpEng.sections.keys()]).toEqual(['neighbor:keep'])
     expect([...vpEng.tools.keys()]).toEqual([])
     expect(vpEng.guards.size).toBe(0)
     expect([...worker.sections.keys()]).toEqual([])
     expect(worker.guards.size).toBe(0)
+    // 两半：本公司贡献全摘，但邻居 section 仍在。
+    expect(vpEng.sections.has('neighbor:keep')).toBe(true)
+
 
     await vpEng.disposeAgent()
     await worker.disposeAgent()
+    await neighborFiber.dispose()
     await ctx.fiber.dispose()
   })
 
-  it('live 热启用（维3）：apply 前已在 agents 注册表存活的会话立即挂上，卸载后同样摘净', async () => {
+  it('(HMR safety) live 热启用（维3）：apply 前已在 agents 注册表存活的会话立即挂上，卸载后摘净且邻居贡献仍在', async () => {
     const existingCeo = createRealAgentHarness({ id: 'session-live-ceo', preset: 'ceo', cwd: env.company })
     const { ctx } = mount([existingCeo.agent])
     const { pluginFiber } = await start(ctx)
+    const neighborFiber = existingCeo.agent.ctx.plugin(Object.assign((scopedCtx: Context) => {
+      scopedCtx.systemPrompt.section({ name: 'neighbor:live', order: 2, text: 'neighbor' })
+    }, { inject: ['systemPrompt'] }))
+    await neighborFiber
 
     expect(existingCeo.sections.has('company:handbook')).toBe(true)
     expect(existingCeo.sections.has('company:language')).toBe(true)
@@ -182,8 +197,11 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
 
     await pluginFiber.dispose()
     await wait()
-    expect([...existingCeo.sections.keys()]).toEqual([])
+    expect(existingCeo.sections.has('company:handbook')).toBe(false)
     expect([...existingCeo.tools.keys()]).toEqual([])
+    // 两半：公司 section 全摘，邻居 section 仍在。
+    expect(existingCeo.sections.has('neighbor:live')).toBe(true)
+    await neighborFiber.dispose()
 
     await existingCeo.disposeAgent()
     await ctx.fiber.dispose()

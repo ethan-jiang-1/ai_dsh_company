@@ -1,0 +1,259 @@
+/**
+ * DSH 插件五台阶 · 台阶四 level 1：本仓 host 入口经**真 Loader** 读一份 test-only `cordis.yml` 启动。
+ *
+ * Proves:
+ *  - `dsh-company-pack` host 入口在最小真组合（真 Tools / Approval / Commands / WorkspaceRegistry / Agent /
+ *    SystemPrompt）下真的 boot 并激活公司贡献（工具行、命令行）——不是 `applyEntryPatches` 的 patch 代数；
+ *  - import 面被白名单钉死：组合引用白名单外的包 → Loader boot 拒绝；
+ *  - `handbookSkipPresets` 是真旋钮不是常量：同一 flag 经真 Loader boot 后，**注册面**（agent scope 里的
+ *    `company:handbook` section）与**渲染面**（真 `SystemPrompt.assemble` 的渲染文本）同随；
+ *  - 非法 config 在 apply 处 fail-loud，boot 永不到达运行态。
+ *
+ * Does NOT prove:
+ *  - preset 级组合（`presets/<role>/agent.cordis.yml` 含 persona / skills / 工具行）能 boot——那是 level 2
+ *    `checks/lanes/preset.entry.mjs` 的子进程真 profile 证据；
+ *  - 真 `agentPresets.composedPreset` 的 preset 挂载语义——preset id 来源是测试在真 Context 上 `provide` 的
+ *    最小替身（DSH tool-todo 样板同款边界：只有 agent 包装与其 preset id 来源是替身，Loader / SystemPrompt /
+ *    Tools / 本包 apply 全是发布代码）；
+ *  - 真 DeepSeek API、浏览器、子进程。
+ *
+ * 样板 = vendor `packages/todo/tool-todo/tests/loader-composition.spec.ts`。
+ */
+// 负例留证 2026-11-30：① 把 registerHandbook 的 skip 改成忽略 options.skipPresets 的常量 ⇒ 「两脸同随」用例红；还原 ⇒ 绿。
+//   ② 把白名单删掉 '@deepseek-ai/dsh-commands' ⇒ 「白名单外 import 拒绝」与「boot 激活」同时红；还原 ⇒ 绿。
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import Loader from '@deepseek-ai/cordis-plugin-loader'
+import Include from '@deepseek-ai/cordis-plugin-include'
+import { Context, FiberState } from '@deepseek-ai/cordis'
+import AgentRegistry from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
+import ToolRuntime from '@deepseek-ai/dsh-tools'
+import UserApproval from '@deepseek-ai/dsh-user-approval'
+import Commands from '@deepseek-ai/dsh-commands'
+import WorkspaceRegistry from '@deepseek-ai/dsh-workspace'
+import Storage from '@deepseek-ai/dsh-storage'
+// function 插件（具名 inject/apply、无 default）：Loader 经 unwrapExports 吃 namespace，白名单也必须给 namespace。
+import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
+import * as StorageJson from '@deepseek-ai/dsh-storage-json'
+import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
+import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { afterEach, describe, expect, it } from 'vitest'
+import * as companyPackHost from '../../../packages/company-pack/src/index.ts'
+import { HANDBOOK_SECTION, readHandbook } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
+import { createTempEnv } from '../../support/temp-env.ts'
+import { loadCordisYaml } from '../../../tools/lib/core/repo-markdown.mjs'
+
+const PACK = 'dsh-company-pack'
+/**
+ * 最小真组合：本包 `inject` 的四个服务 + 渲染两脸所需的 Agent / SystemPrompt，
+ * 再加 `workspaceRegistry` 的真上游链（storage ← storage-domain ← session-persistence-jsonl）。
+ * 白名单 = 这张表，多一个都拒；每多一行都是真依赖，不是凑数。
+ */
+const WHITELIST = new Map<string, unknown>([
+  ['@deepseek-ai/dsh-agent', AgentRegistry],
+  ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
+  ['@deepseek-ai/dsh-tools', ToolRuntime],
+  ['@deepseek-ai/dsh-user-approval', UserApproval],
+  ['@deepseek-ai/dsh-commands', Commands],
+  ['@deepseek-ai/dsh-storage', Storage],
+  ['@deepseek-ai/dsh-storage-json', StorageJson],
+  ['@deepseek-ai/dsh-storage-domain', StorageDomain],
+  ['@deepseek-ai/dsh-session-persistence-jsonl', SessionPersistenceJsonl],
+  ['@deepseek-ai/dsh-workspace', WorkspaceRegistry],
+  [PACK, companyPackHost],
+])
+
+const contexts: Context[] = []
+const envs: Array<ReturnType<typeof createTempEnv>> = []
+
+afterEach(async () => {
+  // 一次用例可 boot 多次（两脸）：逐个卸载，不能只清最后一次。
+  while (contexts.length > 0) await contexts.pop()?.fiber.dispose()
+  while (envs.length > 0) envs.pop()?.cleanup()
+})
+
+/**
+ * Boot a test-only cordis.yml through the real Loader; every import resolves through the whitelist.
+ * @param configLines - YAML lines nested under the pack entry's `config:` key (empty = no config block).
+ * @param extraEntries - additional top-level YAML lines appended before the pack entry.
+ * @returns the booted root context.
+ */
+async function boot(configLines: readonly string[] = [], extraEntries: readonly string[] = []): Promise<Context> {
+  const env = createTempEnv('host-loader-composition-')
+  envs.push(env)
+  // 显式 workspace：否则 host 会按 process.cwd()（仓库根）落 `.dsh-company/`，污染工作树。
+  mkdirSync(env.workspace, { recursive: true })
+  env.set({ DSH_HOME: env.home, DSH_COMPANY_HOME: env.workspace })
+  const configPath = join(env.dir, 'cordis.yml')
+  writeFileSync(configPath, [
+    "- name: '@deepseek-ai/dsh-agent'",
+    "- name: '@deepseek-ai/dsh-system-prompt'",
+    "- name: '@deepseek-ai/dsh-tools'",
+    "- name: '@deepseek-ai/dsh-user-approval'",
+    "- name: '@deepseek-ai/dsh-commands'",
+    "- name: '@deepseek-ai/dsh-storage'",
+    "- name: '@deepseek-ai/dsh-storage-json'",
+    '  config:',
+    `    root: ${JSON.stringify(join(env.home, 'storages'))}`,
+    "- name: '@deepseek-ai/dsh-storage-domain'",
+    '  config:',
+    '    backend: json',
+    "- name: '@deepseek-ai/dsh-session-persistence-jsonl'",
+    '  config:',
+    `    root: ${JSON.stringify(join(env.home, 'sessions'))}`,
+    '    compression: none',
+    "- name: '@deepseek-ai/dsh-workspace'",
+    ...extraEntries,
+    `- name: '${PACK}'`,
+    ...(configLines.length > 0 ? ['  config:', ...configLines] : []),
+    '',
+  ].join('\n'))
+
+  const ctx = new Context()
+  contexts.push(ctx)
+  ctx.baseUrl = pathToFileURL(env.dir).href + '/'
+  await ctx.plugin(Loader)
+  ctx.loader.builtins.include = Include
+  ctx.loader.internal = {
+    version: 'v2',
+    async import(specifier: string) {
+      if (!WHITELIST.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`)
+      return WHITELIST.get(specifier)
+    },
+  } as unknown as NonNullable<typeof ctx.loader.internal>
+  await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
+  await ctx.loader.await()
+  for (const entry of ctx.loader.entries()) await entry.fiber?.await()
+  // boot 成功 = 每个 entry 都真的起来了。vendor Loader 对 import 被拒的 entry 会静默留空（无 fiber），
+  // 只 await 根部不报错——不逐个核对就等于「patch 合并成功」冒充「组合激活」。
+  const notActive = [...ctx.loader.entries()].flatMap(entry => {
+    const name = String((entry.options as { name?: string }).name ?? '?')
+    if (entry.fiber === undefined) return [`${name}: import 未产生 fiber（被白名单拒绝或模块缺失）`]
+    return entry.fiber.state === FiberState.ACTIVE ? [] : [`${name}: state=${String(entry.fiber.state)}`]
+  })
+  if (notActive.length > 0) throw new Error(`Loader 组合未完全激活：${notActive.join('；')}`)
+  return ctx
+}
+
+/** 真 Context 上 provide 最小 preset id 来源：`composedPreset(ctx)` 按 agent ctx 查表。 */
+const presetByCtx = new WeakMap<object, string>()
+function providePresetReader(ctx: Context): void {
+  ctx.provide('agentPresets', {
+    composedPreset(scope: Context): string | undefined { return presetByCtx.get(scope) },
+  } as unknown as Context['agentPresets'])
+}
+
+/** 假 parent Agent：只有包装是替身，ctx 是真 Cordis scope、session 是真 Session（DSH tool-todo 样板同款边界）。 */
+class LoaderTestAgent implements Agent {
+  readonly id: ReturnType<typeof SessionId>
+  readonly session: ReturnType<typeof Session.create>
+  readonly options = {}
+  readonly inbox = unsupportedInbox()
+  status = 'idle' as const
+  constructor(readonly ctx: Context, id: string) {
+    this.id = SessionId(id)
+    this.session = Session.create(SessionId(id))
+  }
+  followup(): void {}
+  steer(): void {}
+  inject(): void {}
+  send(): void {}
+  cancel(): void {}
+  async runMaintenance<T>(task: (signal: AbortSignal) => Promise<T>): Promise<T> { return task(new AbortController().signal) }
+  async whenIdle(): Promise<void> {}
+}
+
+async function registerAgent(ctx: Context, preset: string, id: string): Promise<Agent> {
+  const scope = ctx.plugin(() => {})
+  presetByCtx.set(scope.ctx, preset)
+  const value = new LoaderTestAgent(scope.ctx, id)
+  await ctx.agents.register(value)
+  return value
+}
+
+async function renderedFor(ctx: Context, agent: Agent): Promise<{ names: string[]; text: string }> {
+  const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent } as never)
+  return { names: assembly.sections.map(section => section.name), text: renderPrompt(assembly) }
+}
+
+/** 手动接住 boot 的拒绝并只比 message：Loader 的 Error 带 Context/fiber 字段，vitest pretty-format 打印会崩。 */
+async function bootFailure(configLines: readonly string[] = [], extraEntries: readonly string[] = []): Promise<string> {
+  const error = await boot(configLines, extraEntries).then(() => undefined, (reason: unknown) => reason as Error)
+  expect(error).toBeInstanceOf(Error)
+  return String((error as Error).message)
+}
+
+describe('dsh-company-pack host entry through the real Loader (台阶四 level 1)', () => {
+  it('boots the minimal composition and activates company contributions', async () => {
+    const ctx = await boot()
+    providePresetReader(ctx)
+    const toolNames = ctx.tools.schemas().map(schema => schema.name)
+    expect(toolNames).toEqual(expect.arrayContaining(['request_signoff', 'cultivation_propose']))
+    const agent = await registerAgent(ctx, 'ceo', 'ceo-contributions')
+    expect(ctx.commands.list(agent).map(command => command.name)).toEqual(expect.arrayContaining(['deliverables', 'req']))
+  }, 30_000)
+
+  it('accepts the shipped cordis.patch.yml entry keys through the real Loader', async () => {
+    // 真实 shipped patch 的入口（id / name / config 键）必须被本包接受：键名写错 ⇒ apply 前 fail-loud。
+    // 边界：patch 的 `insert` / id 覆盖 / `!!js` 求值 / `disabled` 语义属于完整 bundle 组合，归 level 2
+    // （`preset.entry.mjs` / `replay.e2e.mjs` 经真 `dsh` 起 profile），不在本用例范围。
+    const patch = loadCordisYaml(readFileSync(new URL('../../../packages/company-pack/cordis.patch.yml', import.meta.url), 'utf8')) as Array<{ insert?: Array<{ id?: string; name?: string; config?: Record<string, unknown> }> }>
+    const entry = patch.flatMap(line => line.insert ?? []).find(candidate => candidate.name === PACK)
+    expect(entry, 'cordis.patch.yml 必须有一条 name = dsh-company-pack 的 insert 行').toBeDefined()
+    expect(entry?.id).toBe('company-client')
+    // shipped patch 目前只设 cultivationRoot（handbookSkipPresets 在注释里作部署覆盖示例）。
+    expect(Object.keys(entry?.config ?? {}).sort()).toEqual(['cultivationRoot'])
+
+    const methods = mkdtempSync(join(tmpdir(), 'company-methods-'))
+    try {
+      const ctx = await boot([
+        `    cultivationRoot: ${JSON.stringify(methods)}`,
+      ])
+      // shipped 键被真 Loader 组合接受且插件激活（键名写错会在 apply 前 fail-loud，本用例即红）。
+      expect(ctx.tools.schemas().map(schema => schema.name)).toContain('request_signoff')
+    } finally {
+      rmSync(methods, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('rejects a composition that imports outside the whitelist', async () => {
+    expect(await bootFailure([], ["- name: '@deepseek-ai/dsh-not-in-the-whitelist'"]))
+      .toContain('@deepseek-ai/dsh-not-in-the-whitelist: import 未产生 fiber')
+  }, 30_000)
+
+  it('fails loading when handbookSkipPresets is not an array (apply rejects, boot never reaches running)', async () => {
+    expect(await bootFailure(['    handbookSkipPresets: ceo'])).toContain('handbookSkipPresets 必须是非空字符串数组')
+  }, 30_000)
+
+  it('handbookSkipPresets is real configurability: registration and rendering faces both follow the flag', async () => {
+    const contentDir = new URL('../../../packages/company-pack/content/', import.meta.url).pathname
+    const handbookText = readHandbook(contentDir).text
+
+    // Face A — omitted: CEO keeps the handbook (default set skips only non-role presets).
+    const omitted = await boot()
+    providePresetReader(omitted)
+    const ceoDefault = await registerAgent(omitted, 'ceo', 'ceo-default')
+    const a = await renderedFor(omitted, ceoDefault)
+    expect(a.names).toContain(HANDBOOK_SECTION)
+    expect(a.text).toContain(handbookText)
+
+    // Face B — `handbookSkipPresets: ['ceo']`: the same CEO agent loses the section AND the rendered text.
+    const skipped = await boot(['    handbookSkipPresets:', '      - ceo'])
+    providePresetReader(skipped)
+    const ceoSkipped = await registerAgent(skipped, 'ceo', 'ceo-skipped')
+    const b = await renderedFor(skipped, ceoSkipped)
+    expect(b.names).not.toContain(HANDBOOK_SECTION)
+    expect(b.text).not.toContain(handbookText)
+
+    // A non-listed role is untouched by the override: VP-Eng still gets the handbook in the same boot.
+    const vpEng = await registerAgent(skipped, 'vp-eng', 'vp-eng-skipped-boot')
+    const c = await renderedFor(skipped, vpEng)
+    expect(c.names).toContain(HANDBOOK_SECTION)
+    expect(c.text).toContain(handbookText)
+  }, 60_000)
+})

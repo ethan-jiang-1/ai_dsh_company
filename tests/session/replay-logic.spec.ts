@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  diffWorkspaceSnapshots,
   charTextDiff,
   declaredChildrenCount,
   firstTextDiff,
@@ -237,5 +238,21 @@ describe('replay temp path normalization · 不碰 cwd 字段', () => {
     expect(firstTextDiff('a', 'a\nb')).toContain('"(缺)"')
     expect(firstTextDiff('a\nb', 'a')).toContain('"(缺)"')
     expect(charTextDiff('same', 'same')).toContain('首差@字符4')
+  })
+
+  it('diffWorkspaceSnapshots 判据：未变化为空、三类差异各报、前缀豁免生效', () => {
+    const tree = (entries: Record<string, string>) => new Map(Object.entries(entries).map(([name, text]) => [name, Buffer.from(text)]))
+    const before = tree({ 'readme.md': 'a', 'deliverables/m1/drafts/prd.md': 'x', '.dsh-company/bundle.json': 'u1' })
+
+    // 未变化 = 空（含被豁免的宿主公司态变化）
+    expect(diffWorkspaceSnapshots(before, tree({ 'readme.md': 'a', 'deliverables/m1/drafts/prd.md': 'x', '.dsh-company/bundle.json': 'u2' }), ['.dsh-company/'])).toEqual([])
+
+    // 三类差异各自报出，且豁免前缀不参与
+    expect(diffWorkspaceSnapshots(before, tree({ 'readme.md': 'b', 'deliverables/m1/extra.md': 'y' }), ['.dsh-company/']))
+      .toEqual(['missing: deliverables/m1/drafts/prd.md', 'extra: deliverables/m1/extra.md', 'content: readme.md'])
+
+    // 不传豁免时宿主公司态也被计入（默认严格）
+    expect(diffWorkspaceSnapshots(before, tree({ 'readme.md': 'a', 'deliverables/m1/drafts/prd.md': 'x', '.dsh-company/bundle.json': 'u2' })))
+      .toEqual(['content: .dsh-company/bundle.json'])
   })
 })

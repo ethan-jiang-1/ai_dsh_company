@@ -221,7 +221,10 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
     }
   })
 
-  it('Cordis Loader + cordis-plugin-include + dsh-loader-smoke：真引擎组合 cordis.patch.yml 与 preset 入口形态', () => {
+  // 本用例只证明 patch 代数：applyEntryPatches 的合并结果与 unwrapExports 的入口形态。
+  // 它**不**证明组合能启动——真 Loader boot 的证据见同目录 host-loader-composition.spec.ts
+  // （DSH 台阶四 level 1；2026-11-30 拆开，此前本用例标题自称「真引擎组合」是过度声明）。
+  it('patch 代数：applyEntryPatches 合并 base+web+company+preset，并保留 pack 入口形态', () => {
     expect(resolveExampleMode('src')).toBe('src')
 
     // 1) Real Cordis Loader unwrapExports accepts the pack host entry

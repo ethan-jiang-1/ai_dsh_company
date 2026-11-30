@@ -6,6 +6,8 @@
 
 **当前活跃 issue 0 张**（Eval Wave 1–4 全部结项并归档，见下摘要与[归档](../_archive/README.md)）。
 
+（2026-11-30 DSH 插件五台阶 gap 收口卡已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-30-dsh-five-step-ladder-gap-closure.md)，卡片见[归档](../_archive/settled_issues/2026-11-30-dsh-five-step-ladder-gap-closure.md)。）
+
 （2026-11-29 Eval Wave 4 卡「50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)。）
 
 （2026-11-29 Eval Wave 3 卡「DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准」已结归档：去向 = [实现 Note](../../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。）

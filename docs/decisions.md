@@ -77,6 +77,7 @@
 | <a id="d75"></a>D75 | Eval Wave 3：DSH Feedback 脱敏回流、18 题行为集（4 对蜕变）与 Verifier Agresti-Coull Youden J 校准 | [Wave 3 Note](../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) |
 | <a id="d76"></a>D76 | Eval Wave 4：按会话统计保依赖瘦身工具、硬红线下沉 `tools.guard()`、规则代谢与逃逸率/变异 | [Wave 4 Note](../notes/implemented/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) |
 | <a id="d77"></a>D77 | 12 维健康度收口（0.11.12）：强制 `pnpm run setup`、去客户端/宿主单例、封顶 74 门禁、瘦身常驻上下文与 R4 棘轮 | [12-dim remediation Note](../notes/implemented/2026-11-30-12-dim-health-remediation.md) |
+| <a id="d78"></a>D78 | DSH 插件五台阶内化：对表（`tests/failure-classes.md`）= 唯一家，执行单 `test-asset-definition` 步骤 2 + 包层指针 = 触发点 | [五台阶 Note](../notes/implemented/2026-11-30-dsh-five-step-ladder-gap-closure.md) |
 
 ## 已退役
 

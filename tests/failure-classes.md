@@ -28,6 +28,24 @@
 一行都选不出来 = 要么这次没有行为变更（走文档/静态门），要么表缺一行——立卡改表，不许硬套。
 同一变更常跨多行（例如改 preset 同时触碰模型可见文本与组合装配），每行各要一条证据。
 
+## 插件五台阶对表
+
+> 本仓本身是 DSH 插件，DSH 给插件作者的**五级台阶**（导出形态 → 行为 spec → 注册生命周期 → REAL composition → 组装转录；`_digested/test-strategy/plugin-testing/13–15`，登记 = [external.md](../docs/reference/external.md)）是比上表更贴身的尺子。
+> 与上表分工：上表答「这类失败哪层看得见」；本表答「**这个插件面的五阶齐了吗**」。改动触及 host/client `apply`、`inject`、host config 键、`cordis.patch.yml` / preset 组合行、任何 registry 贡献时逐行过；执行次序 = [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md) 步骤 2。
+> 状态列只写 有 / 部分 / 缺；「缺 / 部分」= 已登记缺口，补齐时同 diff 翻「有」。「最小形态」列是 DSH 原样，缩写它就失去了判据。
+
+| 阶 | 抓什么 | 最小形态（DSH 原样） | 本仓载体 | 状态（2026-11-30 实测） |
+|---|---|---|---|---|
+| 1 导出形态 | Loader 丢弃命名空间 / default export 混入 / `inject` 丢失 | `expect('default' in mod).toBe(false)` + `unwrapExports` round-trip + `name`/`inject` 穿过仍在 | [pack-exports.spec](repo/pack/pack-exports.spec.ts)（host + client 两半） | 有 |
+| 2 行为 spec | 逻辑 / 边界 / 错误路径 / 事件顺序 | 挂真依赖服务，只 stand-in 最外层（模型 adapter / 网络 / 时钟）；从注册后的入口调 | `tests/host`、`tests/client`（Slot / whole-client 真运行时）、[host-loader-and-testkit.spec](host/index/host-loader-and-testkit.spec.ts)（testkit + mock-server + 真 zstd 持久化） | 有 |
+| 3 注册生命周期 | dispose 后贡献残留，**或邻居 built-in 被误删** | 注册 → 断言在 → `await fiber.dispose()` → 断言贡献消失**且服务 built-in 仍在**（两半） | client 面两半齐（[company-client-composition](client/company-client-composition.spec.ts) / [lifecycle-and-surface](client/company-client-lifecycle-and-surface.spec.ts)）；host 面 12 个 dispose 用例中两半已证 = 原 5 + 本轮 5（[for-each-agent](host/run-bundle/for-each-agent.spec.ts) section / [compliance-guards](host/delegation/compliance-guards.spec.ts) restrict+guard / [apply-lifecycle](host/index/apply-lifecycle.spec.ts) ×2）；余 2 例（apply-lifecycle:88、host-composition:135）dispose 根 ctx，邻居同归零属预期 | 有 |
+| 4 REAL composition | 手搭 `ctx.plugin()` 过了，真 Loader 下不工作 | **两级**：① 进程内真 Loader boot test-only `cordis.yml`（`ctx.plugin(Loader)` + `loader.internal.import` 白名单 + `loader.create` + `await`）→ 断言内部状态与 **Config 两脸**；② 子进程 smoke 断言发布形态拓扑 | ① [host-loader-composition](host/index/host-loader-composition.spec.ts)（真 Loader boot + 逐 entry ACTIVE + shipped `cordis.patch.yml` 入口键 + `handbookSkipPresets` 两脸；insert / `!!js` / `disabled` 归 level 2）；② [preset.entry](../checks/lanes/preset.entry.mjs) / [client-load.entry](../checks/lanes/client-load.entry.mjs) / [replay.e2e](../checks/lanes/replay.e2e.mjs) | 有 |
+| 5 组装转录 | 模型可见 schema / prompt / 工具结果漂移 | 同 PR 加/刷录制场景或等价金样；diff 人工过目；`workspace.expected/` 独立编写，refresh 不改写 | [snapshots/replay/](../snapshots/replay/) 5 场景 / 4 角色原型（CEO / VP-Eng+prd-gate+独立 oracle / CFO / support 隔离） | 有 |
+
+- **Config 两脸**：进入模型可见面的 host config 键至少一条用例经真 Loader boot 证明**模型可见面**（prompt / 工具 description）与**行为面**同随（当前 = `handbookSkipPresets`）；`DEFAULT_*` 常量或单测直调 `apply` 不构成可配置性证据。单面键（如 `cultivationRoot` 只影响文件系统）免两脸，但须真 boot 接受其值。
+- **采用等级**：本仓公开发布 + 有 built 入口 = **L2** → 五阶全必选 + built smoke（[release.entry](../checks/lanes/release.entry.mjs)）+ with-key e2e 独立 workflow（[drift-eval.yml](../.github/workflows/drift-eval.yml)，opt-in）。
+- **7 preset 不建场景的张力**（policy）：4 原型按**代码分支**覆盖全部注入 / 门禁 / 隔离路径；但 CMO 等 persona 文案改动仍是模型可见面变更，今天只有 `tests/presets` 的声明级检查、无 keyless 转录 pin——此类回归一旦出现即扩场景，不在事前建。
+
 ## 复发棘轮（2026-11-14）
 
 - 同一失败类连续两轮 exploratory 出现，且资产形状只有 `example` → 下一轮必须补生成器/模型/元测试；再补一条手写 spec 不算。
@@ -35,6 +53,11 @@
 - `## 未覆盖轴` 的每条必须带 `[covered|policy|environment-gap|unprovable]` 前缀且 `→` 右侧指向盘上真实文件锚点；机械门 = `notes-axes`（生效日 2026-11-14，扫 `implemented/` + `archived/`）。
 - 具名守卫只升不降；新修 BUG（opened ≥ 2026-11-15）必须在 spec/test 标题里带 `BUG-nnn`；账 = `tests/BUG-COVERAGE.generated.md` + `tests/support/bug-coverage-baseline.json`。
 - **端到端探索 → DSH 原生下沉漏斗（2026-11-29）**：端到端探索只作**发现雷达**（一次性探测放 `runtime/tmp/` 用完即删，不留新慢 E2E 债）；确认真问题后按下表优先级向下沉淀，并同步退役被替代的旧慢探针（退登记 `asset-lanes.mjs` + 下调 `MAX_PROBES`）。
+
+## 可靠性与性能
+
+- **归因阶梯**（flake 出现时按序问；加超时 / 重试 / sleep 是 [testing.md §3.5](../docs/testing.md) 的掩盖黑名单，不是台阶）：① 单跑绿、并跑红 = **spec 自身缺陷**，先查自己持有的进程级资源（fake timers / `process.env` / 端口 / 临时目录）是否在 `afterEach` 恢复到原状；② 再查每个获取的资源是否有明确 owner 负责到静默（teardown 等到子进程退出、端口释放，不是发出 kill 就算）；③ 一次绿的重跑不证明是基础设施问题，保留首次失败现场（日志 / 临时目录）再归因。依据 = DSH 08「共享执行环境 + 资源归属 + quiescence」。
+- **性能层：本仓无**（上表 #11，显式未覆盖）。触发条件 = 出现用户可感慢（公司页签 / 长会话渲染 / 培养面板大数据量）或升 pin 改了渲染路径时，先立 DSH 式 benchmark + **预算常量（预算数字自己也要有测试）**，再谈优化；手动 perf lane 永不进 required。
 
 ## DSH 原生测试武器梯队（选型优先级：从上到下，能低不升）
 

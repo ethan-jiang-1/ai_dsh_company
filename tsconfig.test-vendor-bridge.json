@@ -20,6 +20,7 @@
     "tests/host/cultivation/fs-record-write.spec.ts",
     "tests/host/delegation/compliance-guards.spec.ts",
     "tests/host/index/host-loader-and-testkit.spec.ts",
+    "tests/host/index/host-loader-composition.spec.ts",
     "tests/host/ledger/presented-domain-real.spec.ts",
     "tests/host/logging/host-observability-real-persistence.spec.ts",
     "tests/session/motion-trajectory-vendor-bridge.spec.ts",

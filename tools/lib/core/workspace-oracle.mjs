@@ -23,15 +23,24 @@ function disjoint(a, b) {
   if (contains(a, b) || contains(b, a)) throw new Error(`Workspace paths overlap: ${a} / ${b}`)
 }
 
-/** Read every regular file as bytes. Symlinks and special files fail closed; .empty is a fixture-only marker. */
-export function workspaceTree(root, { emptyMarker = false } = {}) {
+/**
+ * Read every regular file as bytes. Symlinks and special files fail closed; .empty is a fixture-only marker.
+ * @param root - tree root.
+ * @param {{ emptyMarker?: boolean, ignore?: readonly string[] }} [options] - `emptyMarker` keeps the fixture-only
+ *   `.empty` marker out; `ignore` prunes whole path prefixes during the walk (host state such as `.dsh/` lives
+ *   inside some run roots and legitimately holds symlinks). **Prefixes must end with `/`** (a bare `.dsh` would
+ *   also prune `.dsh-company`).
+ */
+export function workspaceTree(root, { emptyMarker = false, ignore = [] } = {}) {
   const tree = new Map()
   const absolute = checkedPath(root)
   if (!lstatSync(absolute).isDirectory()) throw new Error(`Workspace tree must be a directory: ${root}`)
+  const pruned = name => ignore.some(prefix => name.startsWith(prefix))
   const walk = (dir, prefix) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const path = join(dir, entry.name)
       const name = prefix === '' ? entry.name : `${prefix}/${entry.name}`
+      if (pruned(name)) continue
       if (entry.isSymbolicLink()) throw new Error(`Symlink refused: ${path}`)
       if (entry.isDirectory()) walk(path, name)
       else if (entry.isFile()) {

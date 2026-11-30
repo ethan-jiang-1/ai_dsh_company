@@ -2,7 +2,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.m
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { captureWorkspace, compareWorkspace, seedWorkspace, workspaceOracle } from '../../tools/lib/core/workspace-oracle.mjs'
+import { captureWorkspace, compareWorkspace, seedWorkspace, workspaceOracle, workspaceTree } from '../../tools/lib/core/workspace-oracle.mjs'
 
 let root: string
 const capture = (options: Record<string, unknown>) => captureWorkspace(options as never)
@@ -88,6 +88,21 @@ describe('complete workspace replay assertion', () => {
     file(join(actual, 'extra'))
     writeFileSync(join(actual, 'bytes'), Buffer.from([0, 254]))
     expect(compareWorkspace(expected, actual)).toEqual(['missing: .hidden', 'extra: extra', 'content: bytes'])
+  })
+
+  it('prunes ignored host-state prefixes (with their symlinks) and keeps .dsh-company measurable', () => {
+    const root = tree('pruned')
+    file(join(root, 'result.txt'), 'user')
+    file(join(root, '.dsh-company/deliverables/prd.md'), 'company')
+    file(join(root, '.dsh/home/session.jsonl'), 'host')
+    // 宿主态目录里的软链会让默认遍历 fail-closed；ignore 必须在走进去之前剪枝。
+    symlinkSync(join(root, 'result.txt'), join(root, '.dsh/link'))
+
+    expect(() => workspaceTree(root)).toThrow('Symlink refused')
+    expect(() => workspaceTree(root, { ignore: ['nope/'] })).toThrow('Symlink refused')
+
+    const pruned = [...workspaceTree(root, { ignore: ['.dsh/'] }).keys()].sort()
+    expect(pruned).toEqual(['.dsh-company/deliverables/prd.md', 'nested/file.txt', 'result.txt'])
   })
 
   it('seeds the complete before tree, handles empty markers, and rejects nonempty destinations', () => {

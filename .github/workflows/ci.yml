@@ -76,7 +76,10 @@ jobs:
       - run: pnpm run setup
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-      - run: pnpm test
+      - name: Keyless regression + coverage ratchet (一次运行，两个产出)
+        run: |
+          set -o pipefail
+          pnpm coverage:ratchet
       - name: Run live preset and client-load mount smoke
         if: needs.verify-and-typecheck.outputs.run_mount == 'true'
         env:

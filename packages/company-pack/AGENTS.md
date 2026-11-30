@@ -32,6 +32,8 @@
 
 ## 4. 按改动面选最窄验证
 
+改动触及**插件面**（新入口 / `inject` / host config 键 / `cordis.patch.yml`、preset 组合行 / 任何 registry 贡献）时，先过[插件五台阶对表](../../tests/failure-classes.md#插件五台阶对表)逐阶点名载体（执行次序 = [test-asset-definition](../../.agents/skills/test-asset-definition/SKILL.md)），再按下表选命令。
+
 | 改动面 | 必跑命令 |
 |---|---|
 | `src/host/**` 或 `src/lib/**` | `pnpm typecheck && pnpm test`（对应 spec）+ `pnpm verify` |
