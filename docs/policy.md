@@ -1,8 +1,8 @@
 # 政策：授权边界与常设禁令
 
-> 性质：**政策层**——常设的「必须 / 不许」，回答「这件事我能不能自己做、要不要拉人、能不能写到仓库外、
-> 自动化能跑多久」。什么时候读：开工判断授权、加门禁、跑自动化、要写仓库外路径、阶段收口前。
-> 层规矩 = [docs/AGENTS.md](./AGENTS.md)；操作步骤与命令 = [开发环](./guides/dev-loop.md)（本文只写规则，不写步骤）。
+> 性质：**政策层**——常设的「必须 / 不许」：能不能自己做、要不要拉人、能写到哪、自动化能跑多久。
+> 什么时候读：开工判授权、加门禁、跑自动化、写仓库外、阶段收口前。
+> 层规矩 = [docs/AGENTS.md](./AGENTS.md)；操作步骤 = [开发环](./guides/dev-loop.md)（本文只写规则）。
 
 ## P0 绝对铁律：严禁改动 `vendor/dsh/`
 
@@ -14,7 +14,7 @@
 
 入口步骤（三种分支怎么走）= [开发环 §1](./guides/dev-loop.md#1-任务入口与交接)。下面是常设规则：
 
-三种分支都只读相关 Notes（`implemented/` 与各 Note 的「备选方案」节里仍有效的决定与约束；被推翻/过时的研究稿在 [`notes/rejected/`](../notes/rejected/AGENTS.md)（D30 修订设立——2026-09-25 的「不设目录」裁断已废），需要时一并读），不扫全树。行动前确认结果、owner、范围和验收；用户指令定义目标和授权，合同定义预期，Note 解释取舍，实现与日志证明实际。发生冲突时查关联决定并做区分“实现缺陷/事实过期”的窄检查；关键需求或授权仍不明确时先问人。扩大范围或遇到未授权的关键选择，先确认。
+三种分支都只读相关 Notes（`implemented/` 与各 Note 的「备选方案」节里仍有效的决定与约束；被推翻/过时的研究稿在 [`notes/rejected/`](../notes/rejected/AGENTS.md)，需要时一并读），不扫全树。行动前确认结果、owner、范围和验收；用户指令定义目标和授权，合同定义预期，Note 解释取舍，实现与日志证明实际。发生冲突时查关联决定并做区分“实现缺陷/事实过期”的窄检查；关键需求或授权仍不明确时先问人。扩大范围或遇到未授权的关键选择，先确认。
 
 **先澄清问题，再形成 RFC**：
 - 问题、用户结果、范围或验收尚未明确时，先在 `_backlog/issues/` 与其专属内部作业手册 `_backlog/methods/` 中推敲，短结论记在问题卡，长依据放 `_backlog/research/`（`_backlog/` 是上游沙盒，不构成 `docs/` 权威依赖，也不自动授权实施）。
@@ -43,8 +43,7 @@
 ## P3 自动化只许是轻任务（硬上限，不许无限跑）
 
 
-**背景原则**：不要把"跑一场多人动议"当无人值守自动化任务启动，无预算无刹车会无限消耗上下文与轮次。
-用户裁定：**"自动化的任务都一定要变成轻任务，别跑得没完没了。"**
+**原则**：不为无预算无刹车的长跑开自动化（用户裁定：「自动化的任务都一定要变成轻任务，别跑得没完没了」）。
 
 **纪律（写进所有脚本/后台任务）**：
 
@@ -61,21 +60,17 @@
 
 ## P4 工具态与越界写入
 
-
-**背景原则**：工具默认把缓存或元数据写进 `$HOME`（如 `~/Library/Caches/pnpm`）会触发沙箱越界与离线恢复故障，必须提前在仓库内重定向。
-
-**原则（三条）**：
+**原则（四条）**：工具默认把缓存/元数据写进 `$HOME`（如 `~/Library/Caches/pnpm`）会触发沙箱越界与离线恢复故障 ⇒ 必须提前在仓库内重定向。
 
 1. **repo 内 = 自由区**：仓库及其 gitignored 运行态区（`runtime/harness-home/`、`.pnpm-store/`、
    `runtime/rehearsal-workspace/`、`runtime/harness-home/cache/`）内的读写不需要任何授权。
-2. **越界需求优先用"重定向"消灭，而不是申请**：凡工具要把状态写到 HOME（缓存 / store / 配置），
-   **先配置重定向进仓库 gitignored 区，再首次使用**。已有落点：
-   - DSH 数据层：`DSH_HOME=runtime/harness-home`（env.sh，双 home）
-   - pnpm store：仓库根 `.pnpm-store/`；dev 启动器与隔离车道通过 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 钉在 repo 内（pnpm v11 不再读项目 `.npmrc` 与 `npm_config_store_dir`）
-   - dev profile 的 pack：默认 `npm pack` + `plugin add file:<tgz>`（用户侧同形）；`pnpm company --link` 是显式快速通道
-   - 排练/探针 cwd：`runtime/rehearsal-workspace/`
-   **新工具进工具链时，重定向配置必须在首次使用前完成**——这是引导配方（[bootstrap](./guides/bootstrap.md)）的一部分。
-3. **确需越界（重定向覆盖不了的场景）**：先问人，一次说清"写哪个路径、为什么没有替代"；沙箱是最后防线（[run-ops §1](./guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)），不拿它当默认方案。（反例：`~/Library/Caches/pnpm` `synthetic-from-store` 合成元数据。）
+2. **越界需求优先用「重定向」消灭，而不是申请**：凡工具要把状态写到 HOME（缓存 / store / 配置），
+   **先配置重定向进仓库 gitignored 区，再首次使用**——落点表（`DSH_HOME` / pnpm store / dev pack / 排练 cwd）住
+   [bootstrap](./guides/bootstrap.md) 与 [run-ops](./guides/run-ops.md)。**新工具进工具链时，重定向配置必须在首次使用前完成**。
+3. **确需越界先问人**，一次说清「写哪个路径、为什么没有替代」；沙箱是最后防线（[run-ops §1](./guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）。（反例：`~/Library/Caches/pnpm` `synthetic-from-store` 合成元数据。）
+4. **零审批纪律（2026-12-01 用户令）**：**会弹用户授权（sandbox 升级 / approval）的动作默认不做**——先找免审批通道（`read`/`grep`/`edit`/`write`、`cordis_inspect_query`、`web_search`/`web_fetch`）；
+   没有就停手说「这条路要授权」，交人显式定档位（`/permission danger-full-access`）。**反复弹授权是严重设计失误**，不是安全默认：
+   批准后跑的仍是同一条无围栏命令，卡片只消耗注意力。依据 = [Note](../notes/implemented/process/2026-12-01-network-never-via-bash.md)。
 
 
 ## P5 自主优先协议（D29）

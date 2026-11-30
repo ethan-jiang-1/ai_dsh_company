@@ -1,0 +1,110 @@
+/**
+ * Preset 网络通道不变量（BUG-425 守卫，keyless；跑法 = `pnpm test tests/presets`）。
+ *
+ * 为什么：BUG-425 的根子不是某句文案写错，而是「一次无沙箱开发环境的实测」被当成产品事实写进角色手册——
+ * 「shell egress is not restricted」「不挡 shell 出网（curl+UA 直取 200 实证）」「能力探针 = 一次 `web_search`
+ * + 一次 `bash curl`」进了 3 个 CEO skill 与 6 个 preset 注释。而在 `workspace-write` 下 bash 触网不在沙箱内，
+ * 它是**一条 `danger-full-access` 申请**：角色越照手册办事，用户的审批卡被弹得越多（卡面写着「允许本次操作使用
+ * danger-full-access 权限：能力探针：确认本机 shell 出网是否可用」）。手册教一次，每个回合都可能再来一张。
+ *
+ * 证明什么（三条断言，只读文本，不走模型）：
+ *   ① `presets/**` 的 skill 正文与 preset 声明注释都不再断言 bash/curl 出网「不受限 / 不被拦」；
+ *   ② 模型可见的 skill 正文里，凡出现能力探针指令（`capability probe`）的行，均不得同时出现 `bash` / `curl`；
+ *   ③ 取证手册的第一通道是 `web_search` + `web_fetch`，且八个通道里没有以 bash/curl 命名的通道。
+ *
+ * 不证明什么：模型是否真的不再选 bash（行为面——唯一可观察物是会话日志里的审批事件，不在门禁内；见
+ * [Note](../../notes/implemented/process/2026-12-01-network-never-via-bash.md)「未覆盖轴」）。
+ * 也不判语义：它挡的是 2026-12-01 那批具体断言复发，不是「任何提到 bash 的句子」——否定式说明
+ * （「a `curl` probe is not a capability check」）正是这条决定想要的写法。
+ *
+ * 负例留证 2026-12-01：`git checkout 8668655b^ -- packages/company-pack/presets` 把修前正文放回真树，
+ * 跑 `pnpm test tests/presets` 三条断言全红（① 命中 `shell egress is not restricted` 与
+ * `不挡 shell 出网`；② 命中 `one \`web_search\` + one \`bash curl\``；③ 首通道标题 = `bash curl direct (preferred)`）
+ * → `git checkout HEAD -- packages/company-pack/presets` 接回 → 全绿。BUG-425。
+ */
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+
+const PRESETS = join(ROOT, 'packages/company-pack/presets')
+const PLAYBOOK = join(PRESETS, 'ceo/skills/fact-finding-playbook/SKILL.md')
+
+/** 模型可见的指令面：角色与 support preset 的 `SKILL.md`。 */
+const SKILL = 'SKILL.md'
+/** preset 声明文件：YAML 注释不进模型上下文（维护者面），但与 skill 同属内容面，同一批断言一起扫。 */
+const PRESET_YML = 'agent.cordis.yml'
+
+/** 递归收集 `presets/` 下某文件名的全部路径（绝对路径）。 */
+function collect(dir: string, name: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) collect(full, name, out)
+    else if (entry.name === name) out.push(full)
+  }
+  return out
+}
+
+/** 网络处境词：谁在谈"出网"。 */
+const EGRESS = String.raw`(?:shell|bash|curl|出网|egress)`
+/** 否定受限词：2026-12-01 前的三种写法各占一种（not restricted / does not block / 不挡）。 */
+const NOT_LIMITED = String.raw`(?:不受限|不被拦|不拦|不挡|unrestricted|not\s+restricted|not\s+blocked|does\s+not\s+block|doesn't\s+block)`
+/** 断言 ①：「出网不受限」类断言 = 处境词与否定受限词在 40 字内共现（两个语序都算）。 */
+const UNRESTRICTED_EGRESS = new RegExp(
+  String.raw`(?:${EGRESS}[^\n]{0,40}${NOT_LIMITED}|${NOT_LIMITED}[^\n]{0,40}${EGRESS})`, 'i')
+
+/** 断言 ②：能力探针指令的名词短语（否定句「is not a capability check」不含它）。 */
+const PROBE_INSTRUCTION = /capability probe|能力探针/i
+/** 断言 ②：探针里出现它就说明它在教 shell 取网（修前原文 = "one `web_search` + one `bash curl`"）。 */
+const SHELL_NETWORK = /`?bash`?|\bcurl\b/i
+
+/** 断言 ③：取证手册的编号通道行（`1. **…**` 起头），通道名 = 行首到第一个冒号。 */
+const NUMBERED = /^\d+\.\s/
+
+describe('preset 网络通道不变量（BUG-425）', () => {
+  const skillFiles = collect(PRESETS, SKILL)
+  const presetYmls = collect(PRESETS, PRESET_YML)
+
+  it('presets 正文与注释不断言 bash/curl 出网不受限（BUG-425）', () => {
+    // fail-closed：路径改名/目录搬走后对象为 0 会静默假绿，这两条是本 spec 的扫描前置。
+    expect(skillFiles.length).toBeGreaterThan(0)
+    expect(presetYmls.length).toBeGreaterThan(0)
+    const offenders: string[] = []
+    for (const file of [...skillFiles, ...presetYmls]) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        const hit = UNRESTRICTED_EGRESS.exec(line)
+        if (hit !== null) offenders.push(`${relative(ROOT, file)} → ${hit[0]}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('能力探针指令不教 bash/curl 取网（BUG-425）', () => {
+    expect(skillFiles.length).toBeGreaterThan(0)
+    const offenders: string[] = []
+    for (const file of skillFiles) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (!PROBE_INSTRUCTION.test(line)) continue
+        const hit = SHELL_NETWORK.exec(line)
+        if (hit !== null) offenders.push(`${relative(ROOT, file)} → ${hit[0]}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('取证手册第一通道是 web_search + web_fetch，没有 bash/curl 命名的通道（BUG-425）', () => {
+    const text = readFileSync(PLAYBOOK, 'utf8')
+    const numbered = text.split('\n').filter(line => NUMBERED.test(line))
+    // 八通道 = 手册的通道骨架；编号被压平/格式漂移时不能静默过关。
+    expect(numbered.length).toBeGreaterThan(5)
+    const first = numbered.at(0) ?? ''
+    expect(first).toContain('web_search')
+    expect(first).toContain('web_fetch')
+    const named = numbered
+      .map(line => line.split(':').at(0) ?? '')
+      .filter(title => /bash|curl/i.test(title))
+    expect(named).toEqual([])
+    // frontmatter 的通道顺序同样从 web_search 起（description 是模型选通道时先看到的序）。
+    expect(text).toMatch(/^description: '.*web_search/m)
+  })
+})

@@ -2,15 +2,15 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 425；已分配 BUG-001..424。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 428；已分配 BUG-001..427。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-**活跃缺陷 0 张**（`BUG-412..423` 共 12 张已全部修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)）。
+**活跃缺陷 3 张**：[BUG-425](BUG-425-approval-storm-bash-curl-probe.md)（审批轰炸：手册教角色用 `bash`+`curl` 做能力探针；preset 面已落 `8668655b`）、[BUG-426](BUG-426-replay-fixture-stale-skill-catalog.md)（`company-handbook-smoke` 录制轨迹仍是旧技能描述，replay 会红）、[BUG-427](BUG-427-handbook-permits-bash-channel-conflict.md)（出厂手册仍把 bash 列为取证通道，与技能口径相反）。
 
-**既有活跃 0 张**（UX/UI 二期批已全清；剩余仅新增 4 张运行态/审计/诊断缺陷）。
+**既有活跃 0 张**（`BUG-412..423` 共 12 张已修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)；UX/UI 二期批已全清）。
 
 **按根因聚类（供后续授权修复排期）**：
 - **组 A · 原语样式与窄屏/主题几何**（`BUG-412` + `BUG-413` + `BUG-414`）：上游 `HoverCard` / `Modal` / `SegmentedControl` / `Tag` 几何与主题契约错配；
@@ -18,6 +18,20 @@
 - **组 C · 对话流、右栏与高频表单/双签闭环**（`BUG-417` + `BUG-418` + `BUG-419`）：词法边界与 `surfaceOp`、保活搜索/空态与键盘无障碍、失焦竞态与审批焦点隔离；
 - **组 D · 需求规则互通、交付闸门与角色技能口径**（`BUG-420` + `BUG-421`）：`no-go` 互锁/中文分隔符/`defer` 语义漂移、`present` 闸门漏检与角色无检查工具诱导越界；
 - **组 E · v3 审计脚本与真实事件诊断**（`BUG-422` + `BUG-423`）：v3 `.dsh-company/` 与自定义 workspace 审计盲区/0 命中假绿、影子事件 `user-questions/request` 与队友/父子会话拓扑缺失。
+
+## 2026-12-01 修复交接（取证通道口径批次：BUG-425 / 427 / 426）
+
+**用户指令（2026-12-01）**：「那现在bug要修啊，按照我们的流程」→「另外两个也按照我们的流程修复」。
+
+| 顺位 | 组 / 卡 | 共同根因 / 依赖 | 修法与留痕 | 序 |
+|---|---|---|---|---|
+| **1 网络通道口径（规则 + 守卫）** | [425](BUG-425-approval-storm-bash-curl-probe.md)（已修 `PENDING`） | 2026-10-10 一次无沙箱环境的实测被写成产品事实（「shell 出网不受限」/「能力探针 = web_search + bash curl」），`8668655b` 只清了技能面；规则条（`docs/policy.md` P4 第 4 条）与内容面守卫未落 | 零审批纪律入 policy（理由住 Note）；内容面钉一条 keyless 不变量 `tests/presets/network-channel.spec.ts`（不算出网不受限 / 探针不教 bash·curl / 首通道 = 工具通道），还原 `8668655b^` 正文见红 | 1 |
+| **2 出厂手册同口径** | [427](BUG-427-handbook-permits-bash-channel-conflict.md)（已修 `PENDING`） | 同一决定的第三个消费者：`content/AGENTS.md` 仍把「approved `bash`/`browser` channels」列为取证通道，与技能相反；system prompt 比按需 skill 更靠前 ⇒ 老行为复燃 | 手册改成「工具通道 + 需人显式开通道才谈 bash」，与 `fact-finding-playbook` 同口径；守卫扩到 content 面 | 2 |
+| **3 录制回放对齐** | [426](BUG-426-replay-fixture-stale-skill-catalog.md)（已修 `PENDING`） | `8668655b` 改了 skill 描述，但 `snapshots/replay/company-handbook-smoke` 的录制轨迹未刷新（技能目录 + 手册文本都随 system-reminder 回放）⇒ replay 判据对着旧组合报红 | 刷新录制资产（`workspace.expected/` 独立编写不随之改写），跑 replay 判据核红→绿 | 3 |
+
+**顺序依赖**：427 改手册 → 426 的录制必须在其后刷新（否则两次覆盖同一份回放资产）。
+
+**终点**：3 张带实跑红→绿证据迁入 `fixed_bugs/`；1 篇共用 [Note](../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（425/427 = 同一决定的规则面与手册面，426 = 机械刷新走 commit）；`pnpm verify` / `pnpm test` / `pnpm typecheck` / `pnpm lint` 与 `preset.entry.mjs` 全绿。
 
 ## 2026-11-28 修复交接（UX/UI 二期 + 多角色运行态收口批次：BUG-412..423）
 

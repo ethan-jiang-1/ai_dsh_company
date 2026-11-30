@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/presets/ceo/skills/fact-finding-playbook/SKILL.md`
-> Pin: 无 — 代价：这条决定约束的是模型的选路，仓库里没有可观测「它选了哪个工具」的检查面；能观测的只有会话日志里的审批事件，不在门禁内。
+> Pin: `tests/presets/network-channel.spec.ts`（内容面三条断言：不算 bash 触网不受限、探针不教 bash/curl、首通道是工具通道）；模型选路本身仍无 keyless 判据（见「未覆盖轴」）。
 > Supersedes: 无
 
 > （2026-12-01）
@@ -22,6 +22,10 @@ Status: implemented
 公司角色的外部事实取证只走 `web_search` / `web_fetch`；**`bash` 不是网络通道**。
 `web_fetch` 被域名检查拦住 = 这条通道关闭：记事实缺口、依赖任务标 `pending-sources`、交人决定。
 取消 `curl` 的"能力探针"；DoH / `--resolve` 只在人明确为这场动议开网络通道后才可用（仍走 bash，仍要人批准）。
+
+由此立**常设规则**（规则正文 = [policy §P4](../../../docs/policy.md#p4-工具态与越界写入) 第 4 条「零审批纪律」，理由住本篇）：
+**会弹用户授权（sandbox 升级 / approval）的动作默认不做**——先找免审批通道，没有就停手说「这条路要授权」，交人显式定档位。
+反复弹授权是严重设计失误：批准后跑的仍是同一条无围栏命令，卡片只消耗注意力，还会把「点同意」训成肌肉记忆。
 
 ## 备选方案
 
@@ -44,6 +48,7 @@ Status: implemented
 
 ## 验证
 
+- 内容面（Pin）：`pnpm test tests/presets` 的 `network-channel.spec.ts` 三条断言——不算 bash 触网不受限、能力探针不教 bash/curl、取证手册首通道是 `web_search` + `web_fetch`；红样 = 还原 `8668655b^` 的 preset 正文（命中 8 处断言 + 首通道标题 = `bash curl direct (preferred)`）。
 - 挂载面：`node checks/lanes/preset.entry.mjs`，红样 = `preset-smoke: … FAIL`（任一 preset 行或 skills 组合坏掉）；它只证明挂得上，不证明模型换路。
 - 结构面：`pnpm verify` 的 `content-contract` / `doc-taxonomy` 在 skill 文件缺 frontmatter 或被误链时红。
-- 行为面：没有 keyless 判据（见 Pin 的代价）——可观察的失败是会话日志里再次出现 bash 网络审批，只能人工复核。
+- 行为面：没有 keyless 判据（Pin 只到内容面）——可观察的失败是会话日志里再次出现 bash 网络审批，只能人工复核。
