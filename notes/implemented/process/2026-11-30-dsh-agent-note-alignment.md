@@ -2,6 +2,8 @@
 
 Status: implemented
 
+> 部分取代 [2026-11-13 加工环路 Note](2026-11-13-workflow-entry-and-fact-checkpoint.md) 的 notes 侧（`## 状态事实与载体` / `## 未覆盖轴` 必填与 `notes-liveness`）；入口、一致性、事实检查点与验收可执行四条仍现行。
+
 > 上游：[2026-11-30 对齐卡](../../../_backlog/_archive/settled_issues/2026-11-30-notes-dsh-agent-note-alignment.md)（含逐段进度与红证原话）
 
 ## 问题

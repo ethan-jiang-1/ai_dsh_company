@@ -7,7 +7,7 @@ opened: 2026-11-13
 
 > 立卡：2026-11-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：rfc — [RFC](../../../notes/proposed/process/2026-11-13-workflow-entry-and-fact-checkpoint.md)；本卡关闭 = RFC 成立，实施判据由 RFC 的 `## 验收` 承接。
+> **结论/去向**：rfc — [RFC（已毕业）](../../../notes/implemented/process/2026-11-13-workflow-entry-and-fact-checkpoint.md)；本卡关闭 = RFC 成立，实施判据由 RFC 的 `## 验收` 承接。
 >
 > **审查**：agent — RFC 成立（`批准：` + `## 验收` + P0/P1/P2 分档 + 预算/回滚齐）；`pnpm verify` ALL PASS；`pnpm test` 242 files / 1997 tests；实施不在本卡关闭条件内。
 >
