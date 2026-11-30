@@ -38,7 +38,8 @@ Status: implemented
    不按字数、年龄或配额。
 6. **门禁**：重写 `notes-tree`、新增 `notes-format` 与 `notes-archive-seal`、`notes-supersession` 与
    `proposals` 改递归；退役 `notes-liveness` / `notes-axes` / `notes-archived-links`（74 → 73 门，未撞封顶）。
-7. **存量迁移**：355 篇 Note + 2 个 pin 人审 JSON 按分类表 `git mv` 进 class 目录；头部与章节名归一；
+7. **存量迁移**：355 篇 Note + 2 个 pin 人审 JSON 按分类表 `git mv` 进 class 目录（清单、分类表与脚本冻结在
+   [_backlog/_archive/research/notes-consistency](../../../_backlog/_archive/research/notes-consistency/README.md)）；头部与章节名归一；
    有引言且缺 `## 问题` 的补问题；全仓相对链接与字面路径改写；归档首次封存 199 件。
 
 ## 备选方案

@@ -1,0 +1,358 @@
+lifecycle	file	class	confidence	reason
+implemented	2026-10-09-implemented-note-currency.md	process	high	notes liveness; stale facts rewritten in place
+implemented	2026-10-09-replay-scene-liveness.md	testing	high	replay eligibility field plus gate
+implemented	2026-10-30-backlog-research-topics.md	process	high	backlog research topic directory convention
+implemented	2026-10-30-converge-evidence-home.md	process	medium	converge evidence home; snapshots/archive retired
+implemented	2026-10-30-notes-consistency-governance.md	process	high	notes audit probe and triage
+implemented	2026-11-01-plugin-as-product-v2-manifest.md	architecture	high	company profile and bundle identity
+implemented	2026-11-01-plugin-as-product-v3-native-entry.md	architecture	high	bundle is product unit; content split
+implemented	2026-11-01-plugin-lifecycle-publish.md	process	medium	install path; npm identity; publish handoff
+implemented	2026-11-02-backlog-five-gates.md	process	high	backlog state-as-position gates
+implemented	2026-11-02-dev-product-path-parity.md	process	high	dev launcher mirrors product install
+implemented	2026-11-02-distribution-alignment.md	process	medium	release evidence chain and terminology
+implemented	2026-11-02-remove-trajectory-terminal-ui.md	simplification	high	removes two pack UI surfaces
+implemented	2026-11-08-delegation-contract-repair.md	bug-fix	high	BUG-036..041 batch repair
+implemented	2026-11-08-workflow-subagent-exploration-fixes.md	testing	medium	exploratory test round; two live fixes
+implemented	2026-11-09-delegation-residuals-closeout.md	bug-fix	medium	closes delegation residual gaps
+implemented	2026-11-09-delegation-surface-single-source.md	architecture	high	delegation declaration surface single source
+implemented	2026-11-09-generic-specific-separation.md	architecture	high	three-layer content separation
+implemented	2026-11-09-handbook-worker-family.md	architecture	medium	handbook membership derived from company role
+implemented	2026-11-09-presets-delegation-model.md	architecture	high	delegation modeled as capability rows
+implemented	2026-11-09-retire-sa-sqa.md	simplification	high	deletes two presets and channels
+implemented	2026-11-09-subagent-identity-observable.md	feature	high	list_subagents exposes preset and depth
+implemented	2026-11-10-architecture-rationale.md	architecture	high	repo shape and role-as-preset
+implemented	2026-11-10-blocking-tool-cancellation.md	architecture	medium	cancellable await seam for host primitives
+implemented	2026-11-10-business-software-product-type.md	feature	medium	new product type plus doc chain
+implemented	2026-11-10-capability-surface-enforcement.md	architecture	medium	per-agent tool scope; honest fan-out
+implemented	2026-11-10-command-blocked-reason.md	bug-fix	medium	receipts now name the blocking cause
+implemented	2026-11-10-command-slug-boundary.md	architecture	medium	single-segment slug path resolver
+implemented	2026-11-10-content-charter.md	process	high	content placement charter and entry gates
+implemented	2026-11-10-coo-cfo-delegation.md	feature	medium	COO/CFO named delegation channels
+implemented	2026-11-10-docs-dsh-alignment.md	process	high	docs corrected against DSH
+implemented	2026-11-10-docs-layer-restructure.md	process	high	docs tree layering
+implemented	2026-11-10-exploration-asset-strategy.md	testing	high	exploratory test asset ROI policy
+implemented	2026-11-10-materiality-and-trace-decision.md	process	high	materiality criterion and trace point
+implemented	2026-11-10-motion-product-type.md	feature	medium	per-motion product type field
+implemented	2026-11-10-producer-verifier-quality-loop.md	feature	high	producer and verifier support presets
+implemented	2026-11-10-quality-loop-verdict-hash.md	feature	medium	verdict hash tool in pack
+implemented	2026-11-10-readonly-command-session-workspace.md	bug-fix	high	readonly commands no longer blocked
+implemented	2026-11-10-role-content-rationale.md	architecture	high	persona/skills/KB division of labor
+implemented	2026-11-10-roles-isolation-rationale.md	architecture	high	six isolation faces; composition watershed
+implemented	2026-11-10-sa-sqa-method-packs.md	feature	high	two method packs ship with pack
+implemented	2026-11-10-team-role-packet-taskbook.md	feature	high	team taskbook before spawn
+implemented	2026-11-10-ui-demo-rationale.md	architecture	medium	official team UI plus company skin
+implemented	2026-11-11-capability-seat-single-source.md	architecture	high	seat vs install capability carriers
+implemented	2026-11-11-declaration-carrier-gates.md	process	high	pack path and tier gates
+implemented	2026-11-11-delegation-contract-truth.md	architecture	medium	maxDepth and channel truth corrected
+implemented	2026-11-11-delegation-policy-capability-scoped.md	architecture	high	per-preset capability table
+implemented	2026-11-11-delivery-check-v2.md	feature	high	new /delivery check command
+implemented	2026-11-11-delivery-mode-axis.md	architecture	medium	orthogonal delivery-mode axis
+implemented	2026-11-11-handoff-gap-closure-round2.md	process	medium	prepack, hook, uninstall reconciliation
+implemented	2026-11-11-handoff-gap-closure-round3.md	process	medium	pnpm pin and pre-publish READY
+implemented	2026-11-11-handoff-gap-closure.md	process	high	clean-clone first run via pnpm setup
+implemented	2026-11-11-handoff-hygiene.md	process	medium	release cutoff, ports, pointer closure
+implemented	2026-11-11-inject-reentrancy-false-positive.md	bug-fix	medium	BUG-074 disproved; guards kept
+implemented	2026-11-11-method-contract-type-facts.md	feature	medium	method contracts declare type and facts
+implemented	2026-11-11-product-type-single-source.md	architecture	high	allowed values derived from directories
+implemented	2026-11-11-seat-matrix-team-collaboration.md	architecture	high	DelegationSeat as sole seat judge
+implemented	2026-11-11-seat-spawn-depth.md	architecture	medium	capability table carries childDepth
+implemented	2026-11-11-second-layer-gates.md	process	high	working-tree scans and fail-loud config
+implemented	2026-11-11-third-layer-publish-scope.md	process	medium	pre-publish gate and config keys
+implemented	2026-11-12-bilingual-company.md	feature	high	bilingual plugin defaulting to zh
+implemented	2026-11-12-i18n-expression-role-pilot.md	feature	medium	role names bilingual; English ratchet
+implemented	2026-11-12-internal-english-canonical.md	architecture	medium	internal English canonical layers
+implemented	2026-11-12-startup-settings.md	feature	high	startup strategy composer entry
+implemented	2026-11-12-startup-strategy-wiki-bug-sweep.md	bug-fix	high	workspace and wiki defect sweep
+implemented	2026-11-12-wiki-knowledge-map-landing.md	feature	high	wiki template and protocol skill
+implemented	2026-11-13-adversarial-shape-matrix.md	testing	high	world shapes plus consistency specs
+implemented	2026-11-13-clean-clone-rehearsal.md	bug-fix	medium	warm-tree-only green defects fixed
+implemented	2026-11-13-client-error-ring-benign-notices.md	bug-fix	high	benign notices no longer client errors
+implemented	2026-11-13-deep-surface-bug-sweep.md	bug-fix	high	deep surface defect sweep
+implemented	2026-11-13-followup-bug-sweep.md	bug-fix	high	follow-up regression defect sweep
+implemented	2026-11-13-landing-semantics.md	process	high	defines what landing means
+implemented	2026-11-13-last-direct-writers.md	bug-fix	high	BUG-147..149 write surfaces closed
+implemented	2026-11-13-prd-headings-definition.md	architecture	medium	PRD definition moves to headings
+implemented	2026-11-13-release-0.11.6-refresh.md	process	high	patch bump and dist rebuild
+implemented	2026-11-13-state-root-write-gate-sweep.md	bug-fix	high	BUG-114..143 root and write gates
+implemented	2026-11-13-suffix-lane-alignment.md	testing	high	suffix declares evidence type
+implemented	2026-11-13-test-asset-fence.md	testing	high	mutation red assets and fast lane
+implemented	2026-11-13-test-asset-loop.md	testing	high	test asset self-correction loop
+implemented	2026-11-13-test-asset-naming.md	testing	high	test tree renamed by concern
+implemented	2026-11-14-decision-ledger-unification.md	process	high	decision ledger cross-repo alignment
+implemented	2026-11-14-eight-bug-second-sources.md	bug-fix	high	four second-source roots fixed
+implemented	2026-11-14-fix-evidence-gate.md	process	high	defect fix evidence gate
+implemented	2026-11-14-institutional-test-ratchet.md	testing	high	test governance ratchet
+implemented	2026-11-14-notes-tree-and-carrier-gates.md	process	high	notes tree shape gates
+implemented	2026-11-14-shape-fences-and-gate-parsing.md	process	medium	gate parsing and fence closure
+implemented	2026-11-14-shape-layer-and-structure-semantics.md	architecture	medium	shared markdown shape layer
+implemented	2026-11-14-shape-state-machine-and-gate-edges.md	bug-fix	medium	shape state machine gaps closed
+implemented	2026-11-14-test-asset-leverage.md	testing	high	consolidate assets then add leverage
+implemented	2026-11-15-defect-fix-method.md	process	high	bug-fix method document
+implemented	2026-11-15-src-tests-dir-alignment.md	architecture	medium	src and tests directory mirror
+implemented	2026-11-15-tests-tree-axis.md	testing	high	mirror as invariant; owner axis
+implemented	2026-11-15-tools-purpose-groups.md	process	high	tools split by purpose
+implemented	2026-11-16-guard-surfaces-not-samples.md	process	high	guards cover full carrier set
+implemented	2026-11-16-maintenance-surface-declaration-and-migration.md	process	high	surface contract; observe dissolved
+implemented	2026-11-16-move-side-effects-and-live-pointers.md	process	medium	non-static move consumers guarded
+implemented	2026-11-16-nav-count-doc-class.md	process	medium	nav-count gate extends to doc counts
+implemented	2026-11-16-retire-claude-md-symlink.md	simplification	high	CLAUDE.md symlink and gate deleted
+implemented	2026-11-16-surface-root-unification-direction.md	process	high	three-repo root naming commitment
+implemented	2026-11-17-c12-ownership-wave-repairs.md	bug-fix	high	ten ownership defects repaired
+implemented	2026-11-17-ci-fresh-tree-vendor-install-and-heap.md	process	high	CI fresh-tree prerequisites
+implemented	2026-11-17-fresh-checkout-pointer-and-init-stderr.md	bug-fix	medium	pointer and init stderr defects
+implemented	2026-11-17-lib-ownership-split.md	process	high	shared implementation ownership layering
+implemented	2026-11-17-shipped-package-boundary.md	process	medium	release build constructs tarball shape
+implemented	2026-11-17-surface-ownership-cleanup.md	process	medium	six moves plus import-edge guard
+implemented	2026-11-18-pipeline-fingerprint-and-runtime-closure.md	process	high	pipeline fingerprint and shipped closure
+implemented	2026-11-18-release-docs-only-and-pre-push-budget.md	process	high	docs-only fast path; push budget
+implemented	2026-11-18-shipped-key-closure-and-unreadable-inputs.md	process	high	shipped key closure gate
+implemented	2026-11-18-shipped-shape-closure-and-low-confidence-runtime.md	process	high	checker input closure
+implemented	2026-11-19-guard-residuals-closure.md	process	high	guard inputs derived, one implementation
+implemented	2026-11-20-bootstrap-plan-payload-contract.md	architecture	medium	bootstrap plan discriminated union
+implemented	2026-11-20-company-file-read-state.md	architecture	high	typed company file read result
+implemented	2026-11-20-quality-prevention-contract-pilot.md	testing	high	content contract worlds
+implemented	2026-11-21-cross-session-pending-approvals.md	feature	high	cross-session approvals via session page
+implemented	2026-11-21-diagnosable-failure-and-scope.md	feature	medium	read failures carry reason and scope
+implemented	2026-11-22-e2e-round-byte-freshness-state-matrix-summary.md	bug-fix	high	E2E round defect closure
+implemented	2026-11-22-e2e-round2-read-state-identity.md	bug-fix	high	E2E round two defect closure
+implemented	2026-11-22-e2e-round3-boundary-language-declaration.md	bug-fix	high	E2E round three defect closure
+implemented	2026-11-22-e2e-round4-parse-boundary-declaration-identity.md	bug-fix	high	E2E round four defect closure
+implemented	2026-11-22-retracted-bugs-in-fixed-bugs.md	process	medium	retracted cards live in fixed_bugs
+implemented	2026-11-23-client-static-guards-and-contract-sweep.md	testing	medium	static client guards and mount specs
+implemented	2026-11-23-e2e-round5-boundary-pipeline-asks.md	bug-fix	high	E2E round five defect closure
+implemented	2026-11-23-e2e-round6-one-boundary-object.md	bug-fix	high	E2E round six defect closure
+implemented	2026-11-23-fuzz-bounded-differential-guards.md	architecture	medium	Bounded primitive plus fuzz guards
+implemented	2026-11-23-quality-defenses-bugfix-batch.md	bug-fix	high	BUG-333..350 batch closure
+implemented	2026-11-24-boundary-window-and-bad-shape-batch.md	bug-fix	high	BUG-360..369 batch closure
+implemented	2026-11-24-degrade-and-structure-batch.md	bug-fix	high	BUG-377..383 batch closure
+implemented	2026-11-24-identity-single-source-batch.md	bug-fix	high	BUG-351..359 batch closure
+implemented	2026-11-24-meta-single-source-and-presence-parity.md	bug-fix	high	BUG-370..376 batch closure
+implemented	2026-11-25-handoff-repo-closed-gates.md	process	high	repo-closed links; preset mount health
+implemented	2026-11-26-dsh-native-ux-upgrade.md	architecture	medium	client extensions onto native contracts
+implemented	2026-11-27-docs-16-file-standard-alignment.md	process	high	docs skeleton and byte budgets
+implemented	2026-11-27-docs-architecture-and-dependency-alignment.md	process	medium	architecture docs and one-way deps
+implemented	2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md	process	high	pre-push decoupled from live lanes
+implemented	2026-11-27-prepush-fast-path-and-test-budget.md	process	medium	pre-push budget and worker caps
+implemented	2026-11-27-ux-ui-audit-batch-fixes.md	bug-fix	high	BUG-384..391 batch closure
+implemented	2026-11-27-ux-ui-round2-batch-fixes.md	bug-fix	high	BUG-392..398 batch closure
+implemented	2026-11-27-ux-ui-round3-batch-fixes.md	bug-fix	high	BUG-399..405 batch closure
+implemented	2026-11-28-all-green-13d-readiness-closure.md	process	medium	readiness closure and release certification
+implemented	2026-11-28-flagship-ux-ui-dsh-showcase.md	feature	high	flagship UX/UI showcase
+implemented	2026-11-28-native-runtime-observability-and-diagnostics.md	process	medium	native observability and diagnostic probes
+implemented	2026-11-28-round4-ux-and-runtime-bugfixes.md	bug-fix	high	BUG-412..423 batch closure
+implemented	2026-11-29-agent-eval-constitution-and-dsh-native-roadmap.md	testing	high	agent eval constitution and waves
+implemented	2026-11-29-eval-wave1-diet-and-minefield-oracle.md	testing	high	eval diet and minefield oracle
+implemented	2026-11-29-eval-wave2-dsh-sdk-eval-harness.md	testing	high	SDK eval harness with snapshots
+implemented	2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md	testing	high	behavioral corpus and verifier calibration
+implemented	2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md	testing	medium	tool diet and rule metabolism eval
+implemented	2026-11-29-exploratory-mining-dsh-native-sinking.md	testing	high	e2e mining into native test assets
+implemented	2026-11-29-retire-claude-compat-symlinks.md	simplification	high	CLAUDE.md and .claude removed
+implemented	2026-11-29-test-assets-wave1-probe-diet-and-speedup.md	testing	high	probe diet and test speedup
+implemented	2026-11-29-test-assets-wave2-client-slot-runtime.md	testing	high	client tests onto SlotTestRuntime
+implemented	2026-11-29-test-assets-wave3-host-testkit-and-lanes.md	testing	high	host testkit and lane diet
+implemented	2026-11-29-test-assets-wave4-dsh-replay-snapshot.md	testing	high	replay via native snapshot primitives
+implemented	2026-11-30-12-dim-health-remediation.md	process	medium	health remediation and release
+implemented	2026-11-30-dsh-five-step-ladder-gap-closure.md	testing	high	five-step ladder into asset execution
+implemented	2026-11-30-run-surface-into-tools.md	process	high	top-level run/ merged into tools/
+implemented	2026-11-30-snapshots-annex-renaming.md	testing	medium	snapshots as frozen test asset annex
+implemented	2026-11-30-window-one-command-start.md	process	high	pnpm window one-command start
+archived	2026-09-22-agent-workflow-community-practice.md	process	high	completion definition on agent side
+archived	2026-09-22-org-presence-board.md	feature	high	presence board in cockpit
+archived	2026-09-22-r4-workshop-flow.md	process	medium	deliverable three-state machinery
+archived	2026-09-22-skill-root-isolation.md	architecture	high	preset skill roots isolated
+archived	2026-09-22-wochen-naming.md	architecture	medium	company and role display naming
+archived	2026-09-24-twin-cultivation.md	feature	medium	cultivation loop first delivery
+archived	2026-09-25-human-agent-integration.md	architecture	low	human-to-role pairing data model
+archived	2026-09-25-longrun-goal-shape.md	process	high	two long-run goal shapes
+archived	2026-09-26-entry-execution-chain-debt.md	process	high	exploration and execution chain cleanup
+archived	2026-09-26-inquiry-throttle.md	feature	medium	handbook rules throttling questions
+archived	2026-09-26-journal-date-mechanism.md	bug-fix	medium	date drift stopped by copy rule
+archived	2026-09-26-journal-presence-mechanism.md	feature	medium	journal absence audit and executor swap
+archived	2026-09-26-multi-human-role-routing.md	feature	high	multi-human doors and owners routing
+archived	2026-09-26-multi-human-ux.md	feature	medium	multi-human UX boundaries
+archived	2026-09-26-role-identity-ux.md	feature	high	role badge, title, window identity
+archived	2026-09-27-enforcement-channel-and-boundaries.md	process	high	pre-push hook, CI, counter-evidence ledger
+archived	2026-09-28-backlog-deliberation-space.md	process	high	backlog layer established
+archived	2026-09-28-faq-04-05-11-15-judgment.md	process	medium	FAQ judgments into contracts
+archived	2026-09-28-roadmap-retirement.md	process	high	ROADMAP deleted, functions rewired
+archived	2026-09-29-role-web-access.md	feature	high	per-preset web search and fetch
+archived	2026-09-30-pin-review-dsh-v0.2.0-rc.2.json	process	high	pin review record
+archived	2026-09-30-pin-upgrade-0.2.0-rc.2.md	process	high	vendor pin upgrade
+archived	2026-10-03-backlog-charter-refit.md	process	high	backlog charter refit
+archived	2026-10-03-redis-r0-native-collab.md	architecture	medium	write guard and claim semantics
+archived	2026-10-05-notes-taxonomy-owner.md	process	high	notes taxonomy owner and liveness gate
+archived	2026-10-05-rfc-tdd-loop.md	process	high	RFC lifecycle as red-green loop
+archived	2026-10-07-driver-purpose-top-level.md	process	high	top-level directories by purpose
+archived	2026-10-07-plugin-corpus-realignment.md	process	high	corpus comparison; dev-loop chain
+archived	2026-10-09-backlog-issue-lifecycle.md	process	high	backlog issue lifecycle imported
+archived	2026-10-09-collaboration-probe-evidence.md	testing	high	collaboration probe criteria
+archived	2026-10-09-completion-definition-skills.md	process	high	three completion definition skills
+archived	2026-10-09-docs-tier-taxonomy.md	process	high	docs tier taxonomy and gate
+archived	2026-10-09-guard-red-record.md	process	high	prove-it-red gate
+archived	2026-10-09-ledger-routing-table.md	process	high	ledger as pure routing table
+archived	2026-10-09-member-stale-write-entry.md	testing	medium	controlled stale-write instrument
+archived	2026-10-09-n7-ci-narrowing.md	process	medium	CI narrowing; no coverage gate
+archived	2026-10-09-notes-curation.md	process	high	notes inventory curating
+archived	2026-10-09-observed-write-conflict.md	testing	medium	same-version concurrent write probe
+archived	2026-10-09-postmortem-guard-restoration.md	process	high	preset-required-config gate restored
+archived	2026-10-10-claim-loser-yield-entry.md	testing	medium	claim loser yield criteria probe
+archived	2026-10-10-dreamteam-naming.md	architecture	low	company rename across identity
+archived	2026-10-10-fact-finding-ladder.md	feature	high	all presets get bash and browser
+archived	2026-10-10-fresh-agent-map-sweep.md	process	high	entry map drift and counts
+archived	2026-10-10-hitl-fact-gate.md	feature	low	HITL freeze when facts unreadable
+archived	2026-10-10-minimal-evidence-mapping-home.md	process	high	change-surface mapping single home
+archived	2026-10-10-probe-web-and-backlog-liveness-extraction.md	simplification	high	duplicate boot code collapsed
+archived	2026-10-10-replay-posture-redaction.md	testing	medium	replay posture redaction and re-record
+archived	2026-10-10-sandbox-backend-probe.md	process	medium	sandbox backend probe in dev env
+archived	2026-10-10-smoke-boot-extraction.md	simplification	medium	ten boot blocks into one module
+archived	2026-10-10-stale-pointer-retired-path-gate.md	process	high	retired-path gate and pointer repair
+archived	2026-10-11-human-exits-batch1.md	feature	medium	summary and ledger source governance
+archived	2026-10-11-human-exits-batch2-contract.md	feature	medium	expression contract in CEO preset
+archived	2026-10-11-human-exits-batch3-ui.md	feature	medium	ledger tab and scene entries
+archived	2026-10-11-human-exits.md	feature	high	two-track human-readable exits
+archived	2026-10-12-assembly-robustness-three-layers.md	feature	medium	team assembly three-layer defense
+archived	2026-10-12-backlog-process-made-explicit.md	process	high	backlog defect channel and lifecycle
+archived	2026-10-12-navigation-enumeration-retirement.md	process	high	growing lists leave nav docs
+archived	2026-10-12-pin-upgrade-policy.md	process	high	user-driven pin upgrade policy
+archived	2026-10-12-workspace-convergence-executor.md	process	high	converge executor at round end
+archived	2026-10-13-agent-cultivation-loop.md	feature	high	cultivation loop with method layer
+archived	2026-10-13-board-dependency-drift-visible.md	feature	medium	board shows declared vs board deps
+archived	2026-10-13-company-workspace-skeleton-shipped.md	feature	medium	factory workspace shipped with pack
+archived	2026-10-13-first-run-bootstrap.md	feature	high	idempotent first-run bootstrap
+archived	2026-10-13-sidebar-role-mark-fits-seat.md	bug-fix	low	sidebar role mark rework
+archived	2026-10-13-task-dependency-two-phase.md	architecture	medium	board issues ids; two-phase deps
+archived	2026-10-13-workspace-slimming.md	process	medium	process material leaves git
+archived	2026-10-14-client-host-replay-locality.md	architecture	high	client, host, replay seams localized
+archived	2026-10-14-code-restructure.md	architecture	medium	six structural consolidations
+archived	2026-10-15-cultivation-host-safety.md	bug-fix	high	adopt body fix; host file safety
+archived	2026-10-16-archived-journal-lookup.md	bug-fix	medium	journal audit two shapes and criteria
+archived	2026-10-16-authorship-instance-preset.md	bug-fix	high	BUG-018 base role normalization
+archived	2026-10-16-client-composition-tier.md	testing	high	whole-client composition tier
+archived	2026-10-16-closeout-requires-present.md	process	medium	present before done closeout rule
+archived	2026-10-16-converge-resume.md	bug-fix	medium	resume half-done convergence
+archived	2026-10-16-deliverables-audit-seam.md	architecture	medium	wide interface split into two
+archived	2026-10-16-evidence-availability.md	bug-fix	medium	evidence missing vs declaration missing
+archived	2026-10-16-presence-status-seam.md	architecture	medium	presence vocabulary module plus facade
+archived	2026-10-16-snapshots-budget-coverage.md	bug-fix	medium	two generations counted in budget
+archived	2026-10-17-cultivation-gui-actions.md	feature	high	cultivation panel GUI actions
+archived	2026-10-18-bug021-timed-user-question.md	bug-fix	high	BUG-021 timed ask-user form
+archived	2026-10-18-bug022-question-stop-guard.md	bug-fix	high	BUG-022 question stop guard
+archived	2026-10-18-cultivation-firsttimer-audit.md	bug-fix	medium	walkthrough fixes four UI defects
+archived	2026-10-18-cultivation-scenario-audit.md	bug-fix	medium	scenario walkthrough three defects
+archived	2026-10-19-company-panel-freshness-and-dag-badge.md	feature	medium	freshness copy and DAG badge
+archived	2026-10-19-deliverables-catalog.md	feature	high	derived catalog and readonly tab
+archived	2026-10-19-gate4-anchor-granularity.md	process	high	gate anchor granularity criterion
+archived	2026-10-19-pin-upgrade-0.2.1-rc.2.md	process	high	vendor pin upgrade
+archived	2026-10-19-projection-state-vs-wire.md	bug-fix	high	three bug cards re-review
+archived	2026-10-19-taskboard-dependency-labels.md	feature	medium	dependency column human first
+archived	2026-10-20-fresh-agent-consistency-sweep.md	process	high	audit sweep via ledger and primitives
+archived	2026-10-20-tracked-token-guard.md	process	high	tracked token class-level guard
+archived	2026-10-21-followup-sweep-p0-implementation.md	process	medium	hygiene round P0 feedback path
+archived	2026-10-21-followup-sweep-phases-b-f.md	process	medium	hygiene round structure, tests, docs
+archived	2026-10-23-audit-verdict.md	architecture	medium	verdict object as single contract
+archived	2026-10-23-catalog-contract.md	testing	high	contract fixture pins both sides
+archived	2026-10-23-converge-assess.md	process	medium	shared assess pure function
+archived	2026-10-23-converge-e2e.md	testing	medium	converge end-to-end evidence
+archived	2026-10-23-converge-steps.md	process	medium	steps() makes dry-run the plan
+archived	2026-10-23-cultivation-context.md	feature	high	cultivation context references
+archived	2026-10-23-diagnose-home.md	process	high	diagnose --home read-only
+archived	2026-10-23-prune-runtime.md	process	high	runtime pruning rule
+archived	2026-10-23-record-self-check.md	bug-fix	medium	record self-check fixes BUG-032
+archived	2026-10-23-replay-ui-freshness.md	testing	medium	replay ui golden freshness gate
+archived	2026-10-23-retro-env-findings.md	process	medium	criteria into testing constitution
+archived	2026-10-23-tab-identity.md	simplification	medium	three tab identity sources collapsed
+archived	2026-10-23-workspace-text-seam.md	architecture	medium	workspace text read closure
+archived	2026-10-24-run-bundle-install-unit.md	architecture	high	run bundle as install unit
+archived	2026-10-25-backlog-notes-handoff-contract.md	process	high	backlog to notes handoff
+archived	2026-10-25-distribution-lifecycle.md	process	high	distribution and install lifecycle contract
+archived	2026-10-25-installed-shape-self-sufficient.md	architecture	medium	installed shape self-sufficient
+archived	2026-10-25-repo-hygiene-contract.md	process	high	default deny and class gates
+archived	2026-10-25-standalone-deployment.md	process	medium	directory-as-deployment entry
+archived	2026-10-26-faq24-alignment.md	process	medium	release shape and data plane alignment
+archived	2026-10-26-multi-profile-contract.md	process	medium	multi-home profile install contract
+archived	2026-10-26-real-channel-browser-home.md	process	medium	real npm channel; conditional browser
+archived	2026-10-27-d1-start-path.md	process	high	start path into entry doc
+archived	2026-10-27-d4-release-and-dist-guard.md	process	high	version consistency and dist guard
+archived	2026-10-27-data-model-alignment.md	architecture	high	scope, version, ledger, disk swap
+archived	2026-10-27-data-model-p1-p2.md	architecture	high	record consistency and place safety
+archived	2026-10-27-data-model-r1-r6.md	architecture	high	lease, recovery, reconciliation
+archived	2026-10-27-data-model-review-followup.md	bug-fix	medium	review follow-up F1-F10 and BUG-033
+archived	2026-10-27-r3-b-authority-and-closeout.md	process	high	authorization single home; closeout skill
+archived	2026-10-27-r3-c-second-half-ui-lane.md	testing	medium	real page lane and browser evidence
+archived	2026-10-27-r3-c5-layer-guard.md	process	high	src layering gate and typecheck
+archived	2026-10-27-r3-d-first-half-disclosure.md	process	high	index, budgets, barrel cycles
+archived	2026-10-27-r3-d-second-half-policy-layer.md	process	high	policy layer; dev-loop cut
+archived	2026-10-27-r3-d4-giant-functions.md	architecture	medium	runtime guard extracted from giant functions
+archived	2026-10-28-cultivation-main-view.md	feature	high	cultivation main view tab
+archived	2026-10-28-d5-ui-golden.md	testing	high	ui smoke to golden regression net
+archived	2026-10-28-data-design-hardening.md	architecture	high	write channel, authority, migration
+archived	2026-10-28-data-design-round2.md	architecture	high	write via ctx.fs; read trust
+archived	2026-10-28-r4-batch-b-ui-lane.md	testing	high	isolated stable ui golden
+archived	2026-10-28-r4-batch-c-diagnose.md	process	medium	diagnose reports non-zero and failures
+archived	2026-10-28-r4-batch-e6-client-apply.md	architecture	medium	client apply compressed; registers named
+archived	2026-10-28-r4-d6-client-errors.md	feature	high	browser errors into host diagnostics
+archived	2026-10-30-cultivation-case-entry.md	feature	high	single cultivation entry form
+archived	2026-10-30-cultivation-entry-followup.md	feature	medium	entry and evidence readability
+archived	2026-10-30-cultivation-work-improvement-traceability.md	feature	medium	cultivation main line traceability
+archived	2026-11-03-backlog-auth-single-source.md	process	high	authorization boundary single source
+archived	2026-11-03-client-error-durability.md	bug-fix	medium	client errors persist despite write block
+archived	2026-11-03-client-error-relay.md	bug-fix	medium	error relay queue instead of discard
+archived	2026-11-03-client-layering-restructure.md	architecture	high	client five concern directories
+archived	2026-11-03-client-test-typecheck.md	testing	high	tests/client into tsc
+archived	2026-11-03-closeout-release-claim.md	process	high	release claim needs raw READY line
+archived	2026-11-03-company-test-typecheck.md	testing	high	tests/host into tsc
+archived	2026-11-03-context-picker-spec.md	testing	high	context picker keyless criteria
+archived	2026-11-03-context-rot-guards.md	process	high	four drift channels guarded
+archived	2026-11-03-coverage-thresholds.md	testing	high	coverage thresholds for key modules
+archived	2026-11-03-cultivation-spec-split.md	testing	high	929-line spec split by behavior
+archived	2026-11-03-cultivation-tab-render-spec.md	testing	high	cultivation tab render criteria
+archived	2026-11-03-d1-dev-loop-and-manual.md	process	high	dev-loop slimming and manual fixes
+archived	2026-11-03-d1-generated-inventory.md	process	high	checks inventory generated
+archived	2026-11-03-d2-catalog-split.md	architecture	medium	catalog split state/ledger/generate
+archived	2026-11-03-d2-companyview-removal.md	simplification	high	dead CompanyView deleted
+archived	2026-11-03-d2-context-wiring-extraction.md	architecture	medium	context wiring extracted and tested
+archived	2026-11-03-d2-deliverables-command.md	architecture	medium	/deliverables audit extracted
+archived	2026-11-03-d2-member-title-extraction.md	architecture	medium	openMember and title state extracted
+archived	2026-11-03-d2-spec-split-exports.md	testing	medium	host spec split by family
+archived	2026-11-03-d4-semantic-drift.md	process	high	contracts follow implementation
+archived	2026-11-03-d5-catalog-audit.md	testing	high	catalog audit path tests
+archived	2026-11-03-d5-tabs-ledger-skip.md	testing	high	tab bodies render; ledger path fixed
+archived	2026-11-03-d6-client-error-chain-fix.md	bug-fix	high	rawInput leading whitespace chain
+archived	2026-11-03-doc-budget-owner-docs.md	process	high	doc line budgets extended
+archived	2026-11-03-harness-test-typecheck.md	testing	high	harness subset into tsc
+archived	2026-11-03-launcher-startup-log.md	process	medium	launcher output tee to file
+archived	2026-11-03-ledger-summary-behavior.md	testing	high	source assertion to behavior assertion
+archived	2026-11-03-ledger-tab-ready.md	testing	medium	ledger tab ready path render
+archived	2026-11-03-notes-liveness-decision.md	process	high	new notes must carry decision section
+archived	2026-11-03-panel-frame-float-spec.md	testing	high	panel frame float wiring tests
+archived	2026-11-03-pre-push-typecheck.md	process	high	typecheck added to pre-push
+archived	2026-11-03-retired-path-v3.md	process	high	retired path gate adds v3 paths
+archived	2026-11-03-review-integrity-fixes.md	bug-fix	medium	two-axis review repairs
+archived	2026-11-03-runtime-guard-spec.md	testing	high	runtime guard four write decisions
+archived	2026-11-03-session-projection-type.md	bug-fix	low	client projection type augmentation
+archived	2026-11-03-skip-expected-n.md	testing	high	skip guard checks expected N
+archived	2026-11-03-test-tree-layering.md	testing	high	tests into five concern directories
+archived	2026-11-03-workspace-choice-and-lease-order.md	bug-fix	medium	workspace convenience now writes
+archived	2026-11-04-lint-and-dup-upstream.md	process	high	adopt upstream oxlint and jscpd
+archived	2026-11-05-boot-fast-sequence.md	process	medium	boot fast sequence in demo contract
+archived	2026-11-05-cmo-prd-product-definition.md	feature	high	CMO role and PRD ownership
+archived	2026-11-05-dev-build-cache.md	process	high	build cache reuses tarball
+archived	2026-11-05-pin-review-dsh-v0.2.1-rc.5.json	process	high	pin review record
+archived	2026-11-05-pin-upgrade-0.2.1-rc.5.md	process	high	vendor pin upgrade
+archived	2026-11-06-cdp-chrome-keychain-dialog.md	bug-fix	medium	probe keychain dialog fix
+archived	2026-11-06-ceo-five-reports-cmo-routing.md	feature	high	CEO routing with CMO
+archived	2026-11-06-ceo-two-artifact-team-rule.md	feature	medium	CEO must team for two artifacts
+archived	2026-11-06-owner-uniqueness-no-substitution.md	feature	medium	artifact owner uniqueness rule
+archived	2026-11-06-panel-live-update-probe.md	testing	high	panel live update probe switches
+archived	2026-11-06-roster-drift-backfill.md	feature	medium	roster backfill on session open
+archived	2026-11-06-sa-sqa-subpersonas.md	feature	high	SA and SQA delegate subpersonas
+archived	2026-11-06-wait-agent-short-timeout.md	feature	low	wait_agent capped at three minutes
+archived	2026-11-07-requirements-teaming-program.md	feature	high	requirement ids and VP-Eng teaming
+archived	2026-11-07-sa-sqa-evidence-chain.md	feature	high	SA/SQA evidence chain checks
+archived	2026-11-08-sa-sqa-capability-routing.md	feature	medium	SA picks discipline domains first
+archived	2026-11-08-user-facing-readme-and-first-use.md	process	high	README and manual user-facing
+archived	2026-11-08-vpeng-workflow-channel.md	feature	high	VP-Eng workflow fan-out channel
+archived	2026-11-09-host-tests-layout-mirror.md	architecture	high	host groups and tests mirror
+archived	2026-11-09-specialist-worker-taxonomy.md	architecture	medium	worker vs specialist taxonomy
+archived	2026-11-09-worker-workflow-no-go.md	simplification	high	worker-workflow not published
+proposed	2026-11-13-workflow-entry-and-fact-checkpoint.md	process	high	workflow entry and fact checkpoints

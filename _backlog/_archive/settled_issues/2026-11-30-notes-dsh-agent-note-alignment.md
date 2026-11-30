@@ -22,7 +22,7 @@ skill 三件一起回答。
 
 **当前情况：** 规则层与门禁层已落工作树（notes/README、四张 lifecycle AGENTS 门牌、`notes-tree` 重写、
 新增 `notes-format` 与 `notes-archive-seal`、退役 `notes-liveness`/`notes-axes`/`notes-archived-links`）；
-356 篇 Note 的 class 分类与 157 篇删除/合并审计已成表（`runtime/notes-migration/`，gitignored）；
+356 篇 Note 的 class 分类与 157 篇删除/合并审计已成表（inventory/classes/迁移脚本 = [notes-consistency 迁移材料](../research/notes-consistency/README.md)，已 tracked）；
 存量迁移与封存尚未执行。
 
 **未决问题：** ① 2 个 pin 人审 JSON 现行住 `notes/archived/` 根，双轴树不许根散件——迁入
