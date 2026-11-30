@@ -60,7 +60,7 @@
 
 ## P4 工具态与越界写入
 
-**原则（四条）**：工具默认把缓存/元数据写进 `$HOME`（如 `~/Library/Caches/pnpm`）会触发沙箱越界与离线恢复故障 ⇒ 必须提前在仓库内重定向。
+**原则（五条）**：工具默认把缓存/元数据写进 `$HOME`（如 `~/Library/Caches/pnpm`）会触发沙箱越界与离线恢复故障 ⇒ 必须提前在仓库内重定向。
 
 1. **repo 内 = 自由区**：仓库及其 gitignored 运行态区（`runtime/harness-home/`、`.pnpm-store/`、
    `runtime/rehearsal-workspace/`、`runtime/harness-home/cache/`）内的读写不需要任何授权。
@@ -68,9 +68,10 @@
    **先配置重定向进仓库 gitignored 区，再首次使用**——落点表（`DSH_HOME` / pnpm store / dev pack / 排练 cwd）住
    [bootstrap](./guides/bootstrap.md) 与 [run-ops](./guides/run-ops.md)。**新工具进工具链时，重定向配置必须在首次使用前完成**。
 3. **确需越界先问人**，一次说清「写哪个路径、为什么没有替代」；沙箱是最后防线（[run-ops §1](./guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）。（反例：`~/Library/Caches/pnpm` `synthetic-from-store` 合成元数据。）
-4. **零审批纪律（2026-12-01 用户令）**：**会弹用户授权（sandbox 升级 / approval）的动作默认不做**——先找免审批通道（`read`/`grep`/`edit`/`write`、`cordis_inspect_query`、`web_search`/`web_fetch`）；
-   没有就停手说「这条路要授权」，交人显式定档位（`/permission danger-full-access`）。**反复弹授权是严重设计失误**，不是安全默认：
-   批准后跑的仍是同一条无围栏命令，卡片只消耗注意力。依据 = [Note](../notes/implemented/process/2026-12-01-network-never-via-bash.md)。
+4. **零审批纪律（2026-12-01 用户令）**：**会弹用户授权（sandbox 升级 / approval）的动作默认不做**——先找免审批通道（读写工具、`cordis_inspect_query`、`web_search`/`web_fetch`）；
+   没有就停手说「这条路要授权」，交人显式定档位（`/permission danger-full-access`）。**反复弹授权是严重设计失误**：批准后跑的多半还是同一条无围栏命令。
+   依据 = [Note](../notes/implemented/process/2026-12-01-network-never-via-bash.md)。
+5. **用户不裁决技术权限（产品面）**：公司角色不挂会弹审批的工具（shell 一类）；用户是业务负责人，不是运维——需要权限的事默认不做，记缺口交人。
 
 
 ## P5 自主优先协议（D29）
