@@ -5,7 +5,7 @@
 ## 修复流水（倒序）
 
 - **BUG-425 / BUG-427 / BUG-426**（2026-12-01，取证通道口径批 / P1×3）：① `docs/policy.md` 新增 P4 第 4 条「零审批纪律」（会弹授权（sandbox 升级 / approval）的动作默认不做 → 先找免审批通道 → 没有就停手报「这条路要授权」，档位由人显式选），并按 doc-budget 的「先搬/压」把越界落点表迁成 bootstrap/run-ops 指针；② 内容面钉一条 keyless 不变量 `tests/presets/network-channel.spec.ts`（不算 bash/curl 出网不受限、能力探针不教 bash·curl、取证手册首通道 = 工具通道、出厂手册不把 bash 写成可用通道、录制的 skills catalog 与现行 description 同源）；③ 出厂手册 `content/AGENTS.md` 与 `fact-finding-playbook` 同口径（`bash` 不是网络通道）；④ 三份 replay 录制按现行注入面刷新（同时清掉 `8668655b` 遗留的旧 skills catalog）——
-  [425](BUG-425-approval-storm-bash-curl-probe.md)、[427](BUG-427-handbook-permits-bash-channel-conflict.md)、[426](BUG-426-replay-fixture-stale-skill-catalog.md)。证据提交 `5b26cbbc` / `22320a47`；留痕 = [Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（426 为机械刷新，走 commit）。
+  [425](BUG-425-approval-storm-bash-curl-probe.md)、[427](BUG-427-handbook-permits-bash-channel-conflict.md)、[426](BUG-426-replay-fixture-stale-skill-catalog.md)。证据提交 `5b26cbbc` / `81df7612`；留痕 = [Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（426 为机械刷新，走 commit）。
 
 - **BUG-424**（2026-11-28，P1 / dev 启动器与 11 支隔离车道 pnpm v11 适配）：抽共享 `pnpmIsolationEnv` 生成 pnpm v11 生效的 `pnpm_config_store_dir` / `pnpm_config_cache_dir` / `pnpm_config_verify_deps_before_run`（保留 `npm_config_cache` 给 `npm pack`），全量接入 `tools/dev/company.mjs`、`tools/repo/sync-dsh.mjs` 与 11 支 `checks/lanes/*.entry.mjs`，清理失效 `.npmrc` 写入并同步 `policy.md`/`bootstrap.md`，根治 `pnpm company` 报 `ERR_PNPM_UNEXPECTED_STORE` 与隔离车道逃逸宿主 store——
   [424](BUG-424-pnpm-v11-ignores-npmrc-and-npm-config-store-dir.md)。证据提交 `d46eb6b1`。

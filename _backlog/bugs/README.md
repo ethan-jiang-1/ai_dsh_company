@@ -26,8 +26,8 @@
 | 顺位 | 组 / 卡 | 共同根因 / 依赖 | 修法与留痕 | 序 |
 |---|---|---|---|---|
 | **1 网络通道口径（规则 + 守卫）** | [425](../_archive/fixed_bugs/BUG-425-approval-storm-bash-curl-probe.md)（已修 `5b26cbbc`） | 2026-10-10 一次无沙箱环境的实测被写成产品事实（「shell 出网不受限」/「能力探针 = web_search + bash curl」），`8668655b` 只清了技能面；规则条（`docs/policy.md` P4 第 4 条）与内容面守卫未落 | 零审批纪律入 policy（理由住 Note）；内容面钉一条 keyless 不变量 `tests/presets/network-channel.spec.ts`（不算出网不受限 / 探针不教 bash·curl / 首通道 = 工具通道），还原 `8668655b^` 正文见红 | 1 |
-| **2 出厂手册同口径** | [427](../_archive/fixed_bugs/BUG-427-handbook-permits-bash-channel-conflict.md)（已修 `22320a47`） | 同一决定的第三个消费者：`content/AGENTS.md` 仍把「approved `bash`/`browser` channels」列为取证通道，与技能相反；system prompt 比按需 skill 更靠前 ⇒ 老行为复燃 | 手册改成「工具通道 + 需人显式开通道才谈 bash」，与 `fact-finding-playbook` 同口径；守卫扩到 content 面 | 2 |
-| **3 录制回放对齐** | [426](../_archive/fixed_bugs/BUG-426-replay-fixture-stale-skill-catalog.md)（已修 `22320a47`） | `8668655b` 改了 skill 描述，但 `snapshots/replay/company-handbook-smoke` 的录制轨迹未刷新（技能目录 + 手册文本都随 system-reminder 回放）⇒ replay 判据对着旧组合报红 | 刷新录制资产（`workspace.expected/` 独立编写不随之改写），跑 replay 判据核红→绿 | 3 |
+| **2 出厂手册同口径** | [427](../_archive/fixed_bugs/BUG-427-handbook-permits-bash-channel-conflict.md)（已修 `81df7612`） | 同一决定的第三个消费者：`content/AGENTS.md` 仍把「approved `bash`/`browser` channels」列为取证通道，与技能相反；system prompt 比按需 skill 更靠前 ⇒ 老行为复燃 | 手册改成「工具通道 + 需人显式开通道才谈 bash」，与 `fact-finding-playbook` 同口径；守卫扩到 content 面 | 2 |
+| **3 录制回放对齐** | [426](../_archive/fixed_bugs/BUG-426-replay-fixture-stale-skill-catalog.md)（已修 `81df7612`） | `8668655b` 改了 skill 描述，但 `snapshots/replay/company-handbook-smoke` 的录制轨迹未刷新（技能目录 + 手册文本都随 system-reminder 回放）⇒ replay 判据对着旧组合报红 | 刷新录制资产（`workspace.expected/` 独立编写不随之改写），跑 replay 判据核红→绿 | 3 |
 
 **顺序依赖**：427 改手册 → 426 的录制必须在其后刷新（否则两次覆盖同一份回放资产）。
 

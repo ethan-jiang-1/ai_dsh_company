@@ -6,9 +6,9 @@ opened: 2026-12-01
 
 # BUG-426：录制的历史轨迹已过期——`company-handbook-smoke` 快照里仍是旧版 `fact-finding-playbook` 描述
 
-> 严重级别：P1（重要）｜发现：2026-12-01｜状态：已修（`22320a47`）｜审查：agent（独立只读盲审）— 首轮 4 阻断（手册漏回 `browser-use` 工具通道 / 守卫 helper 与 import 缺失 / Note `Owns` 与卡面矛盾 / 断言声称面与实现不一致）全部修毕，修后 `verify`/`test`/`typecheck`/`lint`/`preset.entry` 复跑绿｜留痕：commit `22320a47`（机械刷新，不产 Note；同一注入面改动的决定住 [Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)）
+> 严重级别：P1（重要）｜发现：2026-12-01｜状态：已修（`81df7612`）｜审查：agent（独立只读盲审两轮）— 首轮 4 阻断、复审 2 阻断（手册把 `browser-use` 写成全员通道但 cfo/coo 未挂 / 断言⑤ 头注声称面大于实现）全部修毕，修后 `verify`/`test`/`typecheck`/`lint`/`preset.entry`/`replay-smoke` 复跑绿｜留痕：commit `81df7612`（机械刷新，不产 Note；同一注入面改动的决定住 [Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)）
 >
-> **留痕**：commit `22320a47`——录制刷新是机械动作，不是新决定（决定 Note 见 BUG-425/427）。
+> **留痕**：commit `81df7612`——录制刷新是机械动作，不是新决定（决定 Note 见 BUG-425/427）。
 
 ## 症状
 
@@ -61,4 +61,4 @@ grep -n "fact-finding-playbook" snapshots/replay/company-handbook-smoke/replay/s
 - 改动面：`snapshots/replay/company-handbook-smoke/replay/session.v4.jsonl` · `snapshots/replay/company-cfo-signoff-surface/replay/session.v4.jsonl` · `snapshots/replay/company-vp-eng-prd-gate/replay/session.v4.jsonl`
 - 红：刷新前 `node checks/lanes/replay.e2e.mjs --scenario company-handbook-smoke` 失败（`FAIL 归一化日志零 diff（投递簿记除外）`：session#0 第 7 行首差 = 录制技能目录 `bash direct / mirrored copy / …` vs 现行 `web_search / web_fetch / mirrored copy / …`）。
 - 绿：`replay.e2e.mjs --refresh` 刷新三份录制后，同一条命令 `node checks/lanes/replay.e2e.mjs --scenario company-handbook-smoke` 通过（`replay-smoke: ALL PASS（company-handbook-smoke，full…）`）；`replay-fixture-freshness` 同时转绿。
-- 提交：commit 22320a47
+- 提交：commit 81df7612

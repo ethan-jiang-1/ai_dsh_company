@@ -6,7 +6,7 @@ opened: 2026-12-01
 
 # BUG-425：取证手册教角色用 `bash`+`curl`，把「看一眼网页」变成 danger-full-access 审批卡
 
-> 严重级别：P1（重要）｜发现：2026-12-01｜状态：已修（`5b26cbbc`）｜审查：agent（独立只读盲审）— 首轮 4 阻断（手册漏回 `browser-use` 工具通道 / 守卫 helper 与 import 缺失 / Note `Owns` 与卡面矛盾 / 断言声称面与实现不一致）全部修毕，修后 `verify`/`test`/`typecheck`/`lint`/`preset.entry` 复跑绿｜留痕：[Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（该决定另立常设规则 = `docs/policy.md` P4 第 4 条）
+> 严重级别：P1（重要）｜发现：2026-12-01｜状态：已修（`5b26cbbc`）｜审查：agent（独立只读盲审两轮）— 首轮 4 阻断、复审 2 阻断（涉及本卡的 = 守卫 helper/import 缺失、断言②声称面、断言⑤头注）全部修毕，修后 `verify`/`test`/`typecheck`/`lint`/`preset.entry`/`replay-smoke` 复跑绿｜留痕：[Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（该决定另立常设规则 = `docs/policy.md` P4 第 4 条）
 >
 > **留痕**：Note [`2026-12-01-network-never-via-bash`](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)——preset 收敛 `8668655b` + 规则条与内容面守卫 `5b26cbbc`。
 

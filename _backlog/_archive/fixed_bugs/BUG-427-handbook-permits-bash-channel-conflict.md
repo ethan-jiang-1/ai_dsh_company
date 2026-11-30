@@ -6,7 +6,7 @@ opened: 2026-12-01
 
 # BUG-427：出厂手册仍把「approved bash channels」列为可用取证通道，与技能新口径相反
 
-> 严重级别：P1（重要）｜发现：2026-12-01｜状态：已修（`22320a47`）｜审查：agent（独立只读盲审）— 首轮 4 阻断（手册漏回 `browser-use` 工具通道 / 守卫 helper 与 import 缺失 / Note `Owns` 与卡面矛盾 / 断言声称面与实现不一致）全部修毕，修后 `verify`/`test`/`typecheck`/`lint`/`preset.entry` 复跑绿｜留痕：[Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（与 BUG-426 同一提交收口）
+> 严重级别：P1（重要）｜发现：2026-12-01｜状态：已修（`81df7612`）｜审查：agent（独立只读盲审两轮）— 首轮 4 阻断、复审 2 阻断（手册把 `browser-use` 写成全员通道但 cfo/coo 未挂 / 断言⑤ 头注声称面大于实现）全部修毕，修后 `verify`/`test`/`typecheck`/`lint`/`preset.entry`/`replay-smoke` 复跑绿｜留痕：[Note](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（与 BUG-426 同一提交收口）
 >
 > **留痕**：Note [`2026-12-01-network-never-via-bash`](../../../notes/implemented/process/2026-12-01-network-never-via-bash.md)（该 Note 的 `Owns` 钉的是 playbook 单路径；本手册是同一条决定的第二个落点，理由与备选住该 Note）。
 
@@ -61,4 +61,4 @@ grep -n "Network never goes through \`bash\`" packages/company-pack/presets/ceo/
 - 改动面：`packages/company-pack/content/AGENTS.md` · `tests/presets/network-channel.spec.ts`
 - 红：先加第 4 条断言、手册仍是旧句时 `pnpm test tests/presets` 失败（`network-channel.spec.ts → 出厂手册不把 bash 写成可用的取证通道（BUG-427）`：`content/AGENTS.md → approved `bash``）。
 - 绿：改手册后同一条命令 `pnpm test tests/presets` 通过（14 files / 142 passed）；`pnpm verify` 的 `replay-fixture-freshness` 先报 3 个场景「注入手册第 34 行与现行不一致」→ `--refresh` 后 PASS。
-- 提交：commit 22320a47
+- 提交：commit 81df7612
