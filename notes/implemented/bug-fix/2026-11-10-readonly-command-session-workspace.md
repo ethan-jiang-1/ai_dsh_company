@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/commands/command-workspace.ts#commandWorkspace`
+> Pin: `tests/host/commands/req-command.spec.ts`
+> Supersedes: 无
+
 > （2026-11-10 交付；上游 = [BUG-060](../../../_backlog/_archive/fixed_bugs/BUG-060-readonly-command-session-workspace.md)）
 > 同机制的上游决定：[停写回执点名原因](2026-11-10-command-blocked-reason.md)（BUG-058；本 Note 缩小它的
 > 「raw session cwd 不改变命令启动态」结论：**只读**命令现在会用会话 cwd；写命令仍走停写守卫）。

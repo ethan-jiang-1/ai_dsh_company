@@ -2,9 +2,13 @@
 
 Status: implemented
 
+> Owns: `checks/gates/replay-scene-liveness.mjs`
+> Pin: `replay-scene-liveness`
+> Supersedes: 无
+
 > （2026-11-29）
 
-> 关联：承接 [Wave 1 实施 Note](2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)、[Wave 2 实施 Note](2026-11-29-test-assets-wave2-client-slot-runtime.md) 与 [Wave 3 实施 Note](2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)，完成测试资产 4 波次整备的收官波 Wave 4。
+> 关联：承接 [Wave 1 实施 Note](../../archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)、[Wave 2 实施 Note](2026-11-29-test-assets-wave2-client-slot-runtime.md) 与 [Wave 3 实施 Note](2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)，完成测试资产 4 波次整备的收官波 Wave 4。
 
 ## 决定
 

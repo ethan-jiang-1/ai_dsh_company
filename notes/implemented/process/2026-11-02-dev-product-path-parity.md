@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `docs/guides/dev-product-parity.md`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-02；用户点名「严格遵循流程推进落地」）
 
 > 上游 = [dev/产品路径 parity 卡](../../../_backlog/_archive/settled_issues/2026-11-02-dev-product-path-parity.md)（已结归档）。

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/prompt/delegation-contracts.ts#buildCapabilityHeader`
+> Pin: `tests/host/prompt/delegation-contracts.spec.ts`
+> Supersedes: 无
+
 > （2026-11-11；上游 = BUG-071/072/073/075；模型可见文案 + host 行为 + preset 内容 + 文档）
 > 上游 = [BUG-071](../../../_backlog/_archive/fixed_bugs/BUG-071-capability-header-not-installed-wording.md) · [BUG-072](../../../_backlog/_archive/fixed_bugs/BUG-072-support-root-can-spawn-team.md) · [BUG-073](../../../_backlog/_archive/fixed_bugs/BUG-073-readme-one-shot-child-team-tools-stale.md) · [BUG-075](../../../_backlog/_archive/fixed_bugs/BUG-075-eng-teaming-schema-rule-duplicated.md)
 

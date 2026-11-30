@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `snapshots/README.md`
+> Pin: `snapshot-index`
+> Supersedes: 无
+
 > （2026-11-30 落地）
 
 上游 = 用户 2026-11-30「snapshots/ 底下的安排不知道合理还是不合理，先到 vendor/dsh 挖掘、充分理解意义之后安排恰当，再教育一下怎么充分利用」；

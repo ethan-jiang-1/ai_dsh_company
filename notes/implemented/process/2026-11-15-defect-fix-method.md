@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `_backlog/methods/bug-fix.md`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-15 落地；决定号 = D62）
 
 上游 = 用户 2026-11-15：「`_backlog/methods` 看看这里头其实是我们的一些方法学……backlog 里头其实是有两个东西，一个是 issue 的落地（往往可能是先满足出现高质量的 note），一个是 bug 的 fix……没显性化的流程模型可能会瞎发挥……越全面越好，记得这个是 DSH 插件的开发」。
@@ -40,20 +44,6 @@ Status: implemented
 ## 归位
 
 **为什么这层**：这是「怎么做」的工作程序，随做法变；问题轨的同类已经在 `methods/`，缺陷轨的对应物也应在同一层。**什么会逼它搬家**：如果缺陷修复变成公司 preset 的通用能力（不是本仓 backlog 的工作程序），才进 `content/` 的方法层。**哪个更低层被排除**：`bugs/README.md` 是台账 / 模板 / 流水，`_backlog/AGENTS.md` 是按目录注入的薄门牌，根 `AGENTS.md` 是入口链——都不适合放一篇完整程序。
-
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | 缺陷轨有独立工作程序；批次 = 本轮子集，按机制聚类、按依赖排序；翻 `修复就绪` 前必须有 复现 / 根因与证据 / 失败类与同类排查 / 已修判定 四节；修 = 系统面改动 + 同一条命令红→绿 + 对账提交 |
-| 规则唯一家 | `_backlog/README.md`「缺陷的通道」 |
-| 程序唯一家 | `_backlog/methods/bug-fix.md` |
-| 卡形状 | `_backlog/bugs/README.md` 模板；注入门牌 = `_backlog/bugs/AGENTS.md` |
-| 批次记录 | `_backlog/bugs/README.md`「修复交接」段（组 / 卡 / 共同根因 / 顺序 / 证据）；不建第二套 tracker |
-| Note 门槛 | 共享机制决定 → 一篇批次 Note；独立机械 one-off → commit；判据仍 = `notes/README.md` §二 |
-| 机械门 | `checks/gates/backlog-liveness.mjs`（翻门票前四节；`opened ≥ 2026-11-15` 的复现节须有围栏/行内命令，裸行与只贴输出不算）+ `checks/gates/fix-evidence.mjs`（归档四行 + 提交对账） |
-| 导航 | `_backlog/methods/README.md`、`_backlog/AGENTS.md` |
-| 决策台账 | `docs/decisions.md` D62（一行路由） |
 
 ## 验证
 

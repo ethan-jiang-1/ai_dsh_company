@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/session/notes-audit.mjs`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-10-30；授权 = 用户「能长远做，把它做对，别太短视，因为这是个长项目」——
 > 明确要机制而不是一次性清扫）
 

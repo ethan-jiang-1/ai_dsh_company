@@ -2,11 +2,15 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/run-bundle/company-root.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-20 落地；验证见下）
 
 ## 问题
 
-上游 = [状态读取 Issue](../../../_backlog/_archive/settled_issues/2026-11-20-company-file-read-state.md)。本决定只部分细化[状态根/写gate决定](../bug-fix/2026-11-13-state-root-write-gate-sweep.md)的workspace读取结果与五个消费者观察协议；根路径安全、写gate仍由旧Note拥有。补充[后三处直写Note](../bug-fix/2026-11-13-last-direct-writers.md)中的bundle-manifest现行读入口形状；不取代其写升级决定。不是新增安全机制或全仓优先级裁定。
+上游 = [状态读取 Issue](../../../_backlog/_archive/settled_issues/2026-11-20-company-file-read-state.md)。本决定只部分细化[状态根/写gate决定](../../archived/bug-fix/2026-11-13-state-root-write-gate-sweep.md)的workspace读取结果与五个消费者观察协议；根路径安全、写gate仍由旧Note拥有。补充[后三处直写Note](../../archived/bug-fix/2026-11-13-last-direct-writers.md)中的bundle-manifest现行读入口形状；不取代其写升级决定。不是新增安全机制或全仓优先级裁定。
 
 ## 决定
 
@@ -21,13 +25,6 @@ Startup settings/options、bundle manifest、catalog state、presented ledger �
 - **在每个消费者继续配对 `companyFileProblem` 与 `readCompanyText`**：实测五处各读目标文本两次，且调用者要维护观察顺序；现在的定点反例会抓住任一处恢复配对。
 - **把消费者直接改到 `readCompanyFileAt`**：At使用确切companyHome且不剥workspace前缀，也不做workspace containment；会改变输入语义。
 - **统一JSON store/schema或重做错误分类**：收益不能证明扩大的发布与领域耦合成本；本变更保留各消费域政策和历史保守类别。
-
-## 状态事实与载体
-
-- 唯一读取owner：`packages/company-pack/src/host/run-bundle/company-root.ts` 的 `readCompanyFile`（workspace）及独立的 `readCompanyFileAt`（exact companyHome）。
-- 读取事实：公司盘文件是workspace下 `.dsh-company/` 的普通文件。读载体是五个host状态函数；写载体不变，本决定无写入/持久化协议变化。
-- 环境失败：missing/unsafe沿用safe-file/company-root现有分桶；坏JSON与版本含义由每个consumer处理。
-- 无模型或Cordis组合行为变化，无外部字节变更承诺。
 
 ## 验证
 

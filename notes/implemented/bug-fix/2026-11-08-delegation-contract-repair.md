@@ -2,9 +2,13 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/delegation/delegation-control.ts#subagentRows`
+> Pin: `tests/host/delegation/delegation-control.spec.ts`
+> Supersedes: 无
+
 > （2026-11-08；6 张全部归档；040 按产品规避收口，引擎缺陷留档）
 > 上游 = [探索性测试问题卡](../../../_backlog/_archive/settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)
-> （第一轮发现 = [探索 Note](../testing/2026-11-08-workflow-subagent-exploration-fixes.md)；修复交接 =
+> （第一轮发现 = [探索 Note](../../archived/testing/2026-11-08-workflow-subagent-exploration-fixes.md)；修复交接 =
 > [bugs/README §2026-11-08 修复交接](../../../_backlog/bugs/README.md)）
 
 ## 决定

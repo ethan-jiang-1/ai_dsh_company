@@ -2,9 +2,13 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/asset-lanes.mjs#planPrePush`
+> Pin: `surface-coverage`
+> Supersedes: 无
+
 > （2026-11-27 落地；用户批准方案 A）
 
-> **部分取代**：[2026-11-13-test-asset-loop](../testing/2026-11-13-test-asset-loop.md) 第 6 项（`coverage:ratchet` 不再无条件塞进 `.githooks/pre-push` 每次运行；下沉至 `pnpm release --verify`、每周 CI 与手动 `pnpm coverage:ratchet`）；[2026-11-18-release-docs-only-and-pre-push-budget](2026-11-18-release-docs-only-and-pre-push-budget.md) 第 2 项（原 pre-push 46s 预算挂起与「输掉的方案：pre-push 去掉 coverage」因触发条件兑现由本决定取代）。另本决定第 3 项中「`pre-push` 阻塞执行真入口面与拆两次跑 `vitest related` + `targeted`」已于同日被 [2026-11-27-prepush-decouple-live-lanes-and-single-vitest](2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md) 进一步演进取代。
+> **部分取代**：[2026-11-13-test-asset-loop](../testing/2026-11-13-test-asset-loop.md) 第 6 项（`coverage:ratchet` 不再无条件塞进 `.githooks/pre-push` 每次运行；下沉至 `pnpm release --verify`、每周 CI 与手动 `pnpm coverage:ratchet`）；[2026-11-18-release-docs-only-and-pre-push-budget](../../archived/process/2026-11-18-release-docs-only-and-pre-push-budget.md) 第 2 项（原 pre-push 46s 预算挂起与「输掉的方案：pre-push 去掉 coverage」因触发条件兑现由本决定取代）。另本决定第 3 项中「`pre-push` 阻塞执行真入口面与拆两次跑 `vitest related` + `targeted`」已于同日被 [2026-11-27-prepush-decouple-live-lanes-and-single-vitest](2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md) 进一步演进取代。
 ## 问题
 
 上游 = 用户 2026-11-27 指令修复 [BUG-406](../../../_backlog/_archive/fixed_bugs/BUG-406-regression-coverage-prepush-cpu-saturation-and-timeouts.md) 并批准方案 A。
@@ -33,15 +37,6 @@ Status: implemented
 - **方案 B（移出 coverage，改代码仍每次 pre-push 跑全量 `pnpm test`）**：即便全量 `pnpm test` 已优化至 ~30s，单行代码改动仍要重跑全部 305 份 spec，不符合快速高频 push 的最小面成本边界。
 - **方案 C（仅限并发 + 提速，仍保留全量 `coverage:ratchet` 在每次 pre-push）**：每次新 commit 都会使 HEAD 缓存失效，每次 push 仍强制承受全量 V8 插桩与 305 份 spec 耗时，且与 `vitest.config.ts` 注释及 BUG-406 原则冲突。
 - **提高 `testTimeout` 或整文件串行化**：属于 `docs/testing.md §3.5` 掩盖黑名单，未解决 CPU 过载与算法 O(N×M)/重复解析的真根因。
-
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | Vitest 并发与池策略、覆盖率棘轮落点与缓存复用、pre-push 按面执行计划、以及核心门禁/测试性能基线 |
-| 唯一入口 | `vitest.config.ts`、`tools/lib/core/asset-lanes.mjs`（`planPrePush`）、`checks/pre-push-surfaces.mjs`（`--exec-plan`）、`.githooks/pre-push`、`checks/audit/coverage-ratchet.mjs`、`checks/lib/coverage-baseline.mjs`、`tools/release/release.mjs` |
-| 读载体 | `docs/testing.md` §5、`tests/README.md`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/tools/lane-match.spec.ts`、`tests/tools/coverage-baseline.spec.ts` |
-| 一致性判据 | `asset-lanes.spec.ts` 核对 `UNCONDITIONAL_STEPS`、`SCOPED_STEPS`、`coveredBy` 真实被 `planPrePush` 触发、`probes/**` 命中 `entry-import-graph.spec.ts` 且 `.githooks/pre-push` 不再调用 `coverage-ratchet.mjs` |
 
 ## 验证
 

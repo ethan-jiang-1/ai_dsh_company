@@ -13,9 +13,10 @@ description: Use when notes/ feels noisy or self-contradictory, when a mechanism
 
 ## 步骤
 
-1. **机械基线。** `pnpm notes:audit`（只读工作表）+ `pnpm notes:seal`（封存完整性，不带 `--write` 只报不写）。
-   *完成*：拿到每篇入链、死路径、取代缺回链、状态行异常，以及归档封条是否一致。
-2. **定现行真值。** 画「机制 → 现行 owner」表：合同文档 / 代码符号 / 门禁。
+1. **机械基线。** `pnpm notes:audit`（只读工作表）+ `pnpm notes:seal`（封存完整性，不带 `--write` 只报不写）+
+   `pnpm notes:for <path>` / `pnpm notes:drift`（点查与漂移候选）。
+   *完成*：拿到每篇入链、死路径、取代缺回链、状态行异常、三边缺口，以及归档封条是否一致。
+2. **定现行真值。** 画「机制 → 现行 owner」表：合同文档 / 代码符号 / 门禁 / **Note 的 `Owns` 面**。
    *完成*：每条被 Note 断言的行为都能指到一个**现在**的 owner；指不到就先别判旧文对错。
 3. **逐篇四分**（一篇只给一个结论，附一行证据）：
    - **delete**：只记小 UI 调整或纯机械改动，理由已被代码/文档/测试完整承载 → 整篇删，修入链。
@@ -26,8 +27,10 @@ description: Use when notes/ feels noisy or self-contradictory, when a mechanism
      插 `Archived:` 行、`pnpm notes:seal --write`、修或删**入链**。以下任一仍有用就**留**：
      备选、所有权边界、负向保证、durable/wire 语义、安全规则、重引入条件。
    - **keep**：仍是现行决定的 owner（决定 + 备选 + 后果），或仍能阻止一个可信的重开。
+   - **owner 面无主 / 两主**：`Owns` 缺 = 回填候选；同一面两篇 = 合并或换锚点；owner 面已不存在 = 先判死路径。
 4. **执行。** 删除需用户点头；归档只做四件事（移动 / `Archived:` 行 / 重记 manifest / 修入链），正文零改动。
-   移动或删除后同 diff 修全部反链；`pnpm verify` 与 `pnpm notes:audit` 都要绿。
+   移动或删除后同 diff 修全部反链；`pnpm verify` 与 `pnpm notes:audit` 都要绿。keep 的 Note 同 diff 补三边；
+   旧 `## 状态事实与载体` 表在 `Owns` 回填后删除（它不再是第二事实源）。
 5. **留痕。** 报告落 `_backlog/_archive/research/notes-consistency/<日期>-<范围>.md`（不是 Note）：
    范围、命令、四分表、已执行/待批、残余。只有**规则或机制变了**才写 Note。
 6. **防复发。** 同一类漂移第二次复发 → 按 policy §P2 提议门禁改动；不靠下一次人工清扫。
@@ -62,8 +65,8 @@ description: Use when notes/ feels noisy or self-contradictory, when a mechanism
 命令：`pnpm notes:audit` / `pnpm notes:seal` / `pnpm verify`
 现行真值：<机制 → 合同/代码/门禁>
 
-| Note | 结论 | 证据（行） | 吸收者 / 动作 |
-|---|---|---|---|
+| Note | Owns | 结论 | 证据（行） | 吸收者 / 动作 |
+|---|---|---|---|---|
 
 ## 待用户点头
 - <删除整篇 / 删除仍有引用的 Note>：理由 + 恢复路径（git 提交）

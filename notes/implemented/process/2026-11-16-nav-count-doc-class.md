@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/nav-count-claims.mjs`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-16；触发 = 用户点名「接手成本评估」remediation，目标全绿；非 _backlog 卡毕业）
 
 > 教义上游 = [增长型清单退出导航文档（D28）](../../archived/process/2026-10-12-navigation-enumeration-retirement.md)（归档冻结，不回写；本 Note 单侧承载指针）。
@@ -24,13 +28,6 @@ Status: implemented
 - **新建独立 gate 文件**：gates/ 总量棘轮 + 先并后加；nav-count-claims 已是「导航面计数声明」唯一 owner，扩它而非造第二门。否。
 - **Top3 新建 first-run-sequence.spec.ts**：新 tracked 文件触 surface-coverage/naming 申报摩擦；navigation-assets.spec 已是导航骨架守卫 owner，并入即可。否。
 - **release --bump 0.11.9**：本轮授权 = 「全绿 at HEAD」非「发新版」；同版 `--prepare --force` 重生 + staged 预发布即满足，bump/publish 留给用户裁决。否（范围外）。
-
-## 状态事实与载体
-
-- **事实**：导航面不得写增长型库存的篇数计数（D28 投影）；clean-clone 首跑序列两家（handoff/bootstrap）不得分叉。
-- **唯一入口**：计数声明门 = [nav-count-claims.mjs](../../../checks/gates/nav-count-claims.mjs)；序列锚点 = [navigation-assets.spec.ts](../../../tests/repo/docs/navigation-assets.spec.ts)。
-- **读载体**：`pnpm verify`（nav-count-claims）；`pnpm test`（navigation-assets）；`pnpm test:checks`（[gates-negative](../../../tests/checks/gates-negative.test.mjs) conformance）。
-- **写载体**：门内 `DOC_COUNT_PHRASE` 正则；spec 内 `INIT`/`ACCEPTANCE` 常量。
 
 ## 未覆盖轴
 

@@ -2,10 +2,14 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/presets/_shared/wiki/skills/consulting-the-knowledge-map/SKILL.md`
+> Pin: `tests/content/wiki-template.spec.ts`
+> Supersedes: 无
+
 > （2026-11-12 落地；验证见下）
 
 > 部分取代：模板链接门禁（`shipped-links` 不再整目录排除、按模板根验内部链接）与安装路径见
-> [启动策略 + wiki 缺陷横扫 Note](../bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md)。
+> [启动策略 + wiki 缺陷横扫 Note](../../archived/bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md)。
 
 上游 = 用户 2026-11-12 点名研究并要求落地（「wiki 可能不在 workspace 里面，agent 只读也可以」→「把它落地吧」）；
 研究 = [wiki-knowledge-map 研究题](../../../_backlog/_archive/research/wiki-knowledge-map/README.md)（AK 一手 / OKF 规范 / 搜索阶梯 / 载体盘点 / 只读边界实测）；

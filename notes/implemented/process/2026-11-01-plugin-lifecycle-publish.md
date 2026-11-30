@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `docs/guides/publish-handoff.md`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-02；P0–P5 落地，0.7.0 发布字节与验收证据在下方）
 
 > 上游：[插件生命周期与发布卡](../../../_backlog/_archive/settled_issues/2026-11-01-plugin-lifecycle-publish.md)（已结，发布就绪 + handoff）、

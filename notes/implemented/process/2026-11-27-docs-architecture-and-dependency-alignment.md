@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> （2026-11-27；批准：用户「整理整理，同步同步，对齐对齐……docs/ 尽量别依赖 _backlog/ 可以依赖 notes/……选项 B / 选项 A / doc-taxonomy 门禁」；部分取代 [2026-11-10-docs-dsh-alignment.md](2026-11-10-docs-dsh-alignment.md) 的 tier 集合与导航结构，并部分演进 [2026-11-10-materiality-and-trace-decision.md](2026-11-10-materiality-and-trace-decision.md) 将材料性唯一定义迁入 `docs/policy.md §P1-B`；部分被 [2026-11-27-docs-16-file-standard-alignment.md](2026-11-27-docs-16-file-standard-alignment.md) 取代：合入顶层 6 文件 + 三分区 16 文件骨架）
+> （2026-11-27；批准：用户「整理整理，同步同步，对齐对齐……docs/ 尽量别依赖 _backlog/ 可以依赖 notes/……选项 B / 选项 A / doc-taxonomy 门禁」；部分取代 [2026-11-10-docs-dsh-alignment.md](../../archived/process/2026-11-10-docs-dsh-alignment.md) 的 tier 集合与导航结构，并部分演进 [2026-11-10-materiality-and-trace-decision.md](2026-11-10-materiality-and-trace-decision.md) 将材料性唯一定义迁入 `docs/policy.md §P1-B`；部分被 [2026-11-27-docs-16-file-standard-alignment.md](2026-11-27-docs-16-file-standard-alignment.md) 取代：合入顶层 6 文件 + 三分区 16 文件骨架）
 
 ## 决定
 

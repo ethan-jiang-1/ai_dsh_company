@@ -50,7 +50,7 @@
 | <a id="d47"></a>D47 | backlog→notes 交接契约：用户是队列；notes 不是收件箱；卡顶结论/去向为记录家；关闭以结论确认为准 | [handoff-contract](../notes/archived/process/2026-10-25-backlog-notes-handoff-contract.md) |
 | <a id="d49"></a>D49 | notes 长期治理：取代回链门禁 + 机械审计（收据层已随 D79 移出 notes）；收敛证据随归档件 | [governance](../notes/implemented/process/2026-10-30-notes-consistency-governance.md) · [D79](#d79) |
 | <a id="d50"></a>D50 | 研究按研究题组织：题目录 + 题名页（问题/消费者/产出的卡/材料）；双索引一题一行；`backlog-liveness` 两级校验 | [research-topics Note](../notes/implemented/process/2026-10-30-backlog-research-topics.md) |
-| <a id="d51"></a>D51 | 插件即产品：`company` profile + workspace 自持 run bundle（v2 入口形状升为 D52；方法层/账本留 host 沿用） | [v2 manifest Note](../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md) |
+| <a id="d51"></a>D51 | 插件即产品：`company` profile + workspace 自持 run bundle（v2 入口形状升为 D52；方法层/账本留 host 沿用） | [v2 manifest Note](../notes/archived/architecture/2026-11-01-plugin-as-product-v2-manifest.md) |
 | <a id="d52"></a>D52 | 插件即产品 v3：DSH-native 入口；无 launcher；内容在包；run bundle 与账本按 workspace 分区 | [v3 Note](../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) |
 | <a id="d53"></a>D53 | 会话检索 = bundle 内 insert + isolate 独立 provider 组；不替换 host 行（默认 in-app 安装约束） | [lifecycle Note](../notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md) |
 | <a id="d54"></a>D54 | 发布姿态 = MIT + npm 身份 + 市场 index 交接；npm publish 仍人工（[publish-handoff](./guides/publish-handoff.md)） | [lifecycle Note](../notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md) |

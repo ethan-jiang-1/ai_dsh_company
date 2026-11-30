@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/delegation/delegation-control.ts#SubagentRow`
+> Pin: `tests/host/delegation/delegation-control.spec.ts`
+> Supersedes: 无
+
 > （2026-11-09 交付；上游 = [BUG-046](../../../_backlog/_archive/fixed_bugs/BUG-046-parent-cannot-verify-child-preset-depth.md)）
 
 ## 问题

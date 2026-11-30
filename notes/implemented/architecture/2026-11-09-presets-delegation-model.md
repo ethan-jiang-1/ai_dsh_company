@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/company/delegation-model.mjs#COMPOSITIONS`
+> Pin: `tests/presets/delegation-composition.spec.ts`
+> Supersedes: 无
+
 > （2026-11-09 交付；P1–P4 的交付面完成：模型/静态矩阵、两层合同、P-A/B/C/D/J 真探针、UI 树形流程+completed/failed 终态、深度预算、`subagent_retry`（P-H 采用 PASS）、worker leaf+小工头；P5 不生成、P-I host 不自动重试为显式决定；worker-workflow no-go（P-K 采用不稳定，见 [no-go Note](../../archived/simplification/2026-11-09-worker-workflow-no-go.md)）；P-H/P-I 确定性失败注入（tool-boundary fake + adoption）；interrupted/aborted/max-tokens/refusal 由 companyDelegationTerminal host 投影接 UI，lost 仅当 host 提供）—— 批准：用户 2026-11-09「开始推进」，按“长期正确 / 长期可维护 / 结构柔韧”拍板。
 > 后续修正：worker-researcher / specialist 边界见 [2026-11-09-specialist-worker-taxonomy](../../archived/architecture/2026-11-09-specialist-worker-taxonomy.md)（2026-11-09）。
 > 部分取代：retry 的注册面/深度与合同载体状态见 [2026-11-09-delegation-surface-single-source](2026-11-09-delegation-surface-single-source.md)（2026-11-09，BUG-049/045）。
@@ -155,7 +159,7 @@ Observation（静态矩阵 / 图 spec / 场景 / 探针 / UI）
 
 ## 验证状态
 
-- 本 Note 已交付（P1–P4 + P5/P-I 决议；P3 UI/链场景已落）；残差 = 无；worker-workflow no-go、P-H/P-I 决定、host terminal 投影均见 [残差收口 Note](../bug-fix/2026-11-09-delegation-residuals-closeout.md)。P1 核心 + P2 keyless 载体 + P-A/P-B/P-C/P-D 真探针 + P3 UI 首片 + 深度预算已完成；下有真跑证据。
+- 本 Note 已交付（P1–P4 + P5/P-I 决议；P3 UI/链场景已落）；残差 = 无；worker-workflow no-go、P-H/P-I 决定、host terminal 投影均见 [残差收口 Note](../../archived/bug-fix/2026-11-09-delegation-residuals-closeout.md)。P1 核心 + P2 keyless 载体 + P-A/P-B/P-C/P-D 真探针 + P3 UI 首片 + 深度预算已完成；下有真跑证据。
 - P1 绿（2026-11-09）：`pnpm test tests/presets` **82/82**（模型 9 + 组合 14 + retry 5 + 旧 54）；`pnpm test` **1285/158 files**；`pnpm typecheck` 绿；`pnpm verify` **ALL PASS**（`presets ×6 + 子人格 ×4`、`proposal-scheduled ×1`）；`preset-smoke` **ALL PASS**（6 角色 + 4 子人格，worker 真挂载）。
 - P1 红配方（真跑）：删 vp-eng 的 `agentPreset: worker` → `tests/presets` **2 failed / 80 passed**（`workerProfile` 与 `agentPreset` 断言）；还原 → **82/82 绿**。证明静态矩阵能红。
 - P2 keyless 绿（2026-11-09）：policy skill 挂六 full role（真挂载 skill catalog 绿）；workflow-contract section host 插件 + 纯 spec 绿；P2 section 真实 vp-eng `systemPrompt` 含 section 全文，CEO/worker/worker-orchestrator 零命中；`pnpm test` **1294/160 files**（当时）；`pnpm typecheck` 绿；`pnpm verify` **ALL PASS**；`preset-smoke` **ALL PASS**。

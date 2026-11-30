@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `docs/contracts/delegation.md`
+> Pin: `checks/lanes/delegation.entry.mjs`
+> Supersedes: 无
+
 > （2026-11-10 由原 design/roles-isolation 稿转为 Note；现行语义以 `contracts/` 与 `presets/` 为准）
 > 上游 = [docs-dsh-alignment](../../../_backlog/_archive/settled_issues/2026-11-10-docs-dsh-alignment.md)（步 3：design/ → notes/ + architecture.md）
 

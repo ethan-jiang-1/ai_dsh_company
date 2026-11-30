@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/README.md`
+> Pin: `tests/repo/structure/mirror.spec.ts`
+> Supersedes: 无
+
 > （2026-11-15 落地；卡 = [src-tests-dir-alignment](../../../_backlog/_archive/settled_issues/2026-11-15-src-tests-dir-alignment.md)，前置 = [tests-tree-axis](../testing/2026-11-15-tests-tree-axis.md)）
 
 > 上游 = 用户 2026-11-15「src 也有类似问题；最理想是代码目录名和测试目录名对齐，Agent 找测试资产容易」。上一轮把 host/client 的镜像做成断言后，还剩两块不对齐：host 两个单文件组靠例外表活着，`src/lib` 33 个模块平铺、没有目录名可对。

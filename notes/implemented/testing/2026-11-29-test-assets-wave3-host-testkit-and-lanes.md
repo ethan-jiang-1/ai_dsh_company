@@ -2,9 +2,13 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/asset-lanes.mjs#ASSETS`
+> Pin: `surface-coverage`
+> Supersedes: 无
+
 > （2026-11-29）
 
-> 关联：承接 [Wave 1 实施 Note](2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) 与 [Wave 2 实施 Note](2026-11-29-test-assets-wave2-client-slot-runtime.md)，完成测试资产 4 波次整备的 Wave 3（Host DSH 原生 Testkit 迁移 + 4 条 `ciSafe: false` 重车道下沉 + 重车道 30 → 21 合并瘦身）。
+> 关联：承接 [Wave 1 实施 Note](../../archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) 与 [Wave 2 实施 Note](2026-11-29-test-assets-wave2-client-slot-runtime.md)，完成测试资产 4 波次整备的 Wave 3（Host DSH 原生 Testkit 迁移 + 4 条 `ciSafe: false` 重车道下沉 + 重车道 30 → 21 合并瘦身）。
 
 ## 决定
 

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/commands/delivery-command.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-11 落地；验证见下）
 
 上游 = [两轴交付模式 v2 卡](../../../_backlog/_archive/settled_issues/2026-11-11-delivery-mode-v2.md)（已结，去向 = 本 Note）；

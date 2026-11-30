@@ -4,7 +4,7 @@ Status: implemented
 
 > （2026-11-29）
 
-> 关联：与 [探索测试的资产策略](2026-11-10-exploration-asset-strategy.md) 共存，补齐 DSH 原生测试底座下沉路径与慢探针瘦身闭环；后续分波落地见 [Wave 1 实施 Note](2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) 与 [Wave 2 实施 Note](2026-11-29-test-assets-wave2-client-slot-runtime.md)。
+> 关联：与 [探索测试的资产策略](2026-11-10-exploration-asset-strategy.md) 共存，补齐 DSH 原生测试底座下沉路径与慢探针瘦身闭环；后续分波落地见 [Wave 1 实施 Note](../../archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md) 与 [Wave 2 实施 Note](2026-11-29-test-assets-wave2-client-slot-runtime.md)。
 
 ## 决定
 
@@ -62,4 +62,4 @@ Status: implemented
 
 - [covered] 客户端 5 项禁用 UI 运行时组合、全量 HMR 与部分依赖重载、跨消费面归档过滤与实时切语、真 DSH v4 zstd 持久化↔诊断三方对账、`R5:scoped-inject-escape` 静态阻断、以及 1440/1280/960/390 真浏览器几何与宿主日志核验 → [company-client-lifecycle-and-surface.spec.ts](../../../tests/client/company-client-lifecycle-and-surface.spec.ts) / [company-slot-interactions.spec.ts](../../../tests/client/company-slot-interactions.spec.ts) / [host-observability-real-persistence.spec.ts](../../../tests/host/logging/host-observability-real-persistence.spec.ts) / [ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs)
 - [environment-gap] 真实 `DEEPSEEK_API_KEY` 多角色立项下的实时模型委派与 `diagnose --tree` 真会话复跑本轮未触发（遵循 `policy §P3` 轻任务纪律，待下次真模型验收轮复用） → [behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs)
-- [covered] 其余 55 支历史慢探针（含 `cultivation-ux-walkthrough-probe` 与被吸收 G0–G3 守卫的 `sidebar-role-mark-probe`）已于 Wave 1 彻底退役删除，`MAX_PROBES` 收紧至 8 → [Wave 1 实施 Note](2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)
+- [covered] 其余 55 支历史慢探针（含 `cultivation-ux-walkthrough-probe` 与被吸收 G0–G3 守卫的 `sidebar-role-mark-probe`）已于 Wave 1 彻底退役删除，`MAX_PROBES` 收紧至 8 → [Wave 1 实施 Note](../../archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/repo/converge.mjs`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-10-30；起因 = notes/ 分诊时发现「下一次真收敛会让 `snapshot-index` 变红」；
 > 顺手撞出第二个洞：run bundle 后 `company-workspace/` 整树 gitignored，归档步的 `git add` 对忽略路径必败。
 > 授权 = 用户「能长远做，把它做对」的长期治理目标）

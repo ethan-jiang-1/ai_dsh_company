@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/delegation/delegation-capabilities.ts#DELEGATION_CAPABILITIES`
+> Pin: `tests/presets/delegation-capabilities.spec.ts`
+> Supersedes: 无
+
 > （2026-11-11；上游 = 委派政策能力域化卡；行为面改动 + 真挂载/单场 pilot 证据）
 > 上游 = [委派政策能力域化](../../../_backlog/_archive/settled_issues/2026-11-11-delegation-policy-capability-scoped.md)
 

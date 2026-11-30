@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { headingSections, structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
 import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
+import { edgeValue, noteEdgeProblems, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
 
 // ── Agent Note 格式门禁（notes-format，2026-11-30 立，对齐 vendor scripts/verify-agent-note-format.ts）──
 // 为什么：我们的 Note 头部曾是散文（`状态：implemented（日期）｜归类：…｜取代：…`），机器读不了；
@@ -17,9 +18,15 @@ import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
 //      rejected = 提案。必需节必须非空；
 //   ⑤ implemented 禁提案期标题：`## 提案`、`## 计划`、`## 迁移计划`、`## 验收标准`；
 //   ⑥ `## 备选方案` 必载；迁移前写成且备选不可复盘的，只许用精确注释代替。
-// 生效日：格式 2026-11-30 定稿；文件名日期 ≥ 2026-12-01 的 Note 必须满足完整骨架（含 `## 后果`），
-//   更早的存量按迁移当日形态保留（`## 后果` 不追补）。
+//   ⑦ 三边（2026-12-01 起的新 implemented Note）：头部恰好一行 `> Owns:`（一个交付面，路径存在、
+//      `#anchor` 在目标里找得到、活跃树内唯一）、一行 `> Pin:`（具体门禁 id / 存在的 spec 路径，或
+//      `无 — 代价`）、一行 `> Supersedes:`（存在的 Note 路径 / `部分 <path>` / `无`）。
+//      解析与判据住 `tools/lib/core/agent-note-edges.mjs`；语义对错仍归人读。
+// 生效日：格式 2026-11-30 定稿；文件名日期 ≥ 2026-12-01 的 Note 必须满足完整骨架（含 `## 后果`）与三边，
+//   更早的存量按迁移当日形态保留（`## 后果` 不追补，三边由处置轮回填）。
 // 负例留证：tests/checks/notes-format.test.mjs（临时树逐条植入 → 红 → 删 → 绿）。
+// 真树负例留证 2026-11-30：临时放一篇 `2026-12-01-temp-edge-red.md`（implemented，无三边）→
+//   `FAIL notes-format: 缺 \`> Owns:\`…；缺 \`> Pin:\`…；缺 \`> Supersedes:\`…`；删除后 `PASS notes-format ×159`。
 export const FORMAT_ADOPTED = '2026-12-01'
 export const ALTERNATIVES_GRANDFATHER = '<!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->'
 /** 各 lifecycle 的 `Status:` 语法。 */
@@ -55,7 +62,7 @@ function unfencedLines(text) {
 
 /**
  * 判一篇活跃 Note 的格式问题（相对仓库根的路径 + 全文 + 文件名日期）。
- * @param {{file: string, text: string, date: string, lifecycle: string}} note 待判 Note。
+ * @param {{file: string, text: string, date: string, lifecycle: string, root?: string, ownsOwners?: Map<string, string[]>}} note 待判 Note。
  * @returns {string[]} 问题串（空 = 合规）。
  */
 export function noteFormatProblems(note) {
@@ -102,6 +109,17 @@ export function noteFormatProblems(note) {
   if (hasAlternatives && hasGrandfather) push('同时带了 `## 备选方案` 与「未记录」注释——删掉注释')
   if (!hasAlternatives && !hasGrandfather) push(`缺 \`${REQUIRED_ALWAYS}\`（迁移前的存量确实无法复盘时，用精确注释代替）`)
   if (hasGrandfather && note.date >= FORMAT_ADOPTED) push('「备选未记录」注释只对早于 2026-12-01 的 Note 有效')
+
+  if (note.root !== undefined) {
+    problems.push(...noteEdgeProblems({
+      root: note.root,
+      file: note.file,
+      text: note.text,
+      date: note.date,
+      lifecycle: note.lifecycle,
+      ownsOwners: note.ownsOwners,
+    }))
+  }
   return problems
 }
 
@@ -114,15 +132,35 @@ export function formatProblems(root) {
   const { notes } = walkAgentNoteTree(root)
   const active = notes.filter(note => !note.archived)
   const problems = []
+  const texts = new Map(active.map(note => [note.file, readFileSync(join(root, note.file), 'utf8')]))
+  // 同一交付面只能有一个 owner：只收**本门会判的那类**（新写 implemented），
+  // 否则 proposed/RFC 或存量 Note 会让新 Note 红，而它自己不被判（盲审 R4）。
+  const ownsOwners = new Map()
+  const edgeChecked = active.filter(note => note.lifecycle === 'implemented' && note.date >= FORMAT_ADOPTED).length
   for (const note of active) {
-    const text = readFileSync(join(root, note.file), 'utf8')
-    problems.push(...noteFormatProblems({ file: note.file, text, date: note.date, lifecycle: note.lifecycle }))
+    if (note.lifecycle !== 'implemented' || note.date < FORMAT_ADOPTED) continue
+    const { edges } = parseNoteEdges(texts.get(note.file) ?? '')
+    if (edges.Owns === undefined) continue
+    const owns = edgeValue(edges.Owns)
+    const owners = ownsOwners.get(owns) ?? []
+    owners.push(note.file)
+    ownsOwners.set(owns, owners)
   }
-  return { problems, checked: active.length }
+  for (const note of active) {
+    problems.push(...noteFormatProblems({
+      file: note.file,
+      text: texts.get(note.file) ?? '',
+      date: note.date,
+      lifecycle: note.lifecycle,
+      root,
+      ownsOwners,
+    }))
+  }
+  return { problems, checked: active.length, edgeChecked }
 }
 
 export function run({ root, ok, fail }) {
-  const { problems, checked } = formatProblems(root)
+  const { problems, checked, edgeChecked } = formatProblems(root)
   if (checked === 0) {
     fail('notes-format', '活跃 Note 0 篇——路径改名后门禁 ×0 静默通过是本门要防的假绿')
     return
@@ -132,5 +170,6 @@ export function run({ root, ok, fail }) {
     fail('notes-format', `${head}${problems.length > 6 ? ` …共 ${String(problems.length)} 处` : ''}`)
     return
   }
-  ok(`notes-format ×${String(checked)}（头部语法 / 问题开头 / 必需节 / 备选必载）`)
+  const edges = edgeChecked === 0 ? '三边 ×0（本期无新写 Note）' : `三边 ×${String(edgeChecked)}`
+  ok(`notes-format ×${String(checked)}（头部语法 / ${edges} / 问题开头 / 必需节 / 备选必载）`)
 }

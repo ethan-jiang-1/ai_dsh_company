@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/fix-evidence.mjs#opened`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-14 落地）
 
 ## 问题
@@ -45,16 +49,6 @@ Status: implemented
 - **要求 PR / CI artifact**：本仓没有 PR 门禁；证据必须落在仓内、可离线复算。
 - **用 `留痕：commit <sha>` 替代 `- 提交：`**：`留痕` 是“决定留痕”的裁决（Note/commit/none），语义不同；
   且多数卡用 Note。证据提交必须独立成字段，才能与改动面对账。
-
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | 缺陷“修了”= 系统面改动 + 红→绿 + 可对账提交；翻状态/搬卡不是修复 |
-| 唯一入口（判据） | `checks/gates/fix-evidence.mjs`（四行形状 + 提交交集；前向生效 `opened` ≥ 2026-11-14） |
-| 规则原文 | [_backlog 章程](../../../_backlog/README.md)「缺陷的通道」的「修复证据」小节 |
-| 入口提示 | 根 `AGENTS.md` 的“落地”句、`_backlog/AGENTS.md`「落地与走流程」与五道门表 |
-| 卡模板 | [_backlog/bugs/README.md](../../../_backlog/bugs/README.md) 的 `## 修复证据` 段 |
 
 ## 验证
 

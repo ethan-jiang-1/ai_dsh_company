@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/shared/bounded.ts#Bounded`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-23）；批准：用户 2026-11-23「那种事最合理的, 长期是正确的, 我就选择哪个, 如何? 推进吧」。
 
 ## 问题
@@ -30,14 +34,6 @@ Status: implemented
 
 - **引入 `fast-check` 或 `StrykerJS` 到本次提交**：仓内 [`markdown-shape.property.spec.ts`](../../../tests/lib/docs/markdown-shape.property.spec.ts) 已证明零依赖确定性 seeded 生成器在 Vitest 下可跑出高稳定度差分且无构建/升级税；先保持零新依赖路线，按 Tier 2 触发条件再行评估。
 - **`settingsFieldProblem` 立刻拒绝数字标量**：实仓 [`startup-load.spec.ts`](../../../tests/client/startup/startup-handlers.spec.ts) 已明确写有「`deliveryMode` 是数字 ⇒ 不报（数字是合法标量）」的 BUG-314 契约用例；保留数字标量兼容、严格阻断布尔/数组/对象，避免打破既有测试契约。
-
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 / 写载体 |
-|---|---|---|
-| 统一有界容器原语 | [`Bounded`](../../../packages/company-pack/src/lib/shared/bounded.ts) | `takeBounded` 构造；[`company-static-audit.mjs`](../../../checks/lib/company-static-audit.mjs) R1 强制消费 `.capped`/`.truncated` |
-| 问询与审批共享安全提取 | [`questionsFromPayload`](../../../packages/company-pack/src/lib/presence/attention.ts) / [`approvalFromPayload`](../../../packages/company-pack/src/lib/presence/attention.ts) | [`attention.ts`](../../../packages/company-pack/src/lib/presence/attention.ts) 与 [`attention-observers.ts`](../../../packages/company-pack/src/client/wiring/attention-observers.ts) 共用 |
-| 动态流与背景候选截断提示 | `presence.activityCapped` / `contextSessionsCapped` / `contextDeliverablesCapped` | [`locales.ts`](../../../packages/company-pack/src/client/locales.ts) 与 [`cultivation-actions.ts`](../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts) 持 zh/en |
 
 ## 落地证据
 

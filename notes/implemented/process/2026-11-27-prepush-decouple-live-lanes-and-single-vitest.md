@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/asset-lanes.mjs#planVitestRun`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-27 落地；用户批准方案 1）
 
 > **部分取代**：[2026-11-13-test-asset-loop](../testing/2026-11-13-test-asset-loop.md) 与 [2026-11-27-prepush-fast-path-and-test-budget](2026-11-27-prepush-fast-path-and-test-budget.md) 第 3 项中「`git push` 热路径阻塞执行 `client-load`/`preset`/`replay` 真入口面，且 `vitest related` 与 `targeted` 拆成两次独立冷启」由本决定取代。
@@ -31,15 +35,6 @@ Status: implemented
 - **方案 2（保留 `client-load`/`preset`/`replay` 在 `git push` 内，仅靠共享 Web 与并发硬压耗时）**：仍让每次 `git push` 强耦合本地 `DSH_HOME`、前端构建产物与 Chromium，迫使开发者/agent 少推攒大包，且开发收口刚跑完真浏览器、推代码时又重复冷启，边际价值为零。
 - **方案 3（`pre-push` 彻底去掉 `vitest`，只留 `verify` + `typecheck`/`lint`/`dup`）**：当前 `.github/workflows/ci.yml` 仅跑 `pnpm verify`、不跑 `pnpm test`（全量测试只在每周一 `fresh-clone.yml` 的 macOS runner 跑），在 CI 补齐每次 push 跑单测前放掉窄单测会让 AI agent 偶发遗漏单测的逻辑回归直入 `master`。
 - **Wave 1 轻量步骤外层并发（实测否决）**：实测同机 23 提交大推下并发 3 把 `typecheck` 3s→28s、`lint` 3.5s→29.5s、`smoke:fast` 2.2s→19.5s（总计 36.3s vs 串行 14.7s），实证证伪后当场撤回。
-
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | `pre-push` 免浏览器/免 `DSH_HOME` 边界、单次 Vitest 合并与全量回退阈值、`pnpm smoke:surface` 收口入口及 `release --verify` 全三项 surface lane 兜底 |
-| 唯一入口 | `tools/lib/core/asset-lanes.mjs`（`planVitestRun`、`SURFACE_LANE_ASSETS`）、`checks/pre-push-surfaces.mjs`（`--exec-plan` / `--lanes-only`）、`.githooks/pre-push`、`package.json`（`smoke:surface`）、`tools/release/release.mjs`、`checks/gates/security-scan.mjs`、`checks/lanes/preset.entry.mjs` |
-| 读载体 | `docs/testing.md` §5、`docs/guides/dev-loop.md` §5、`docs/reference/commands.md`、`tests/tools/lane-match.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs` |
-| 一致性判据 | `command-refs` 核对 `package.json` `smoke:surface` ↔ `docs/reference/commands.md` 双向对齐；`asset-lanes.spec.ts` 核对 `release.mjs` 覆盖全部 3 条 surface lane；`lane-match.spec.ts` 核对 `planVitestRun` 全分支；`pre-push-surfaces.test.mjs` 核对 `--exec-plan` / `--lanes-only` |
 
 ## 验证
 

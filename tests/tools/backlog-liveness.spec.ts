@@ -306,6 +306,25 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(problems).not.toContain('2026-11-02-old-self-link')
   })
 
+  // 2026-11-30（issue→note 边界）：新卡（opened ≥ 2026-12-01）把 note 当落款时，目标 Note 必须有 Owns/Pin。
+  // 反证：无三边 → 红；有三边 → 绿；旧卡（opened < 2026-12-01）→ 祖父豁免。
+  it('requires the target Note to carry Owns/Pin for cards opened from 2026-12-01', () => {
+    const archived = (date: string, dest: string) =>
+      `---\nstatus: 已结\nopened: ${date}\n---\n\n# Issue\n\n> 立卡：${date} ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是\n\n> **结论/去向**：${dest}\n> 审查：agent — 语义审过\n`
+    putNote('notes/implemented/2026-12-01-no-edges.md', '# Agent Note: no edges\n\nStatus: implemented\n\n## 问题\n\nx\n')
+    putNote('notes/README.md', '# notes\n')
+    putNote('notes/implemented/2026-12-01-with-edges.md', '# Agent Note: with edges\n\nStatus: implemented\n\n> Owns: `notes/README.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n')
+    putNote('notes/implemented/2026-11-20-old-note.md', '# Agent Note: old\n\nStatus: implemented\n\n## 问题\n\nx\n')
+    put('_archive/settled_issues/2026-12-01-no-edges.md', archived('2026-12-01', 'note — [Note](../../../notes/implemented/2026-12-01-no-edges.md)'))
+    put('_archive/settled_issues/2026-12-01-with-edges.md', archived('2026-12-01', 'note — [Note](../../../notes/implemented/2026-12-01-with-edges.md)'))
+    put('_archive/settled_issues/2026-11-20-old.md', archived('2026-11-20', 'note — [Note](../../../notes/implemented/2026-11-20-old-note.md)'))
+    for (const name of ['2026-12-01-no-edges.md', '2026-12-01-with-edges.md', '2026-11-20-old.md']) index('_archive/settled_issues', name)
+    const problems = check(root).join('\n')
+    expect(problems).toContain('未满足三边')
+    expect(problems).not.toContain('2026-12-01-with-edges.md:10')
+    expect(problems).not.toContain('2026-11-20-old.md:10')
+  })
+
   // 2026-11-02（五道门）：待落地 = 已过定性门（结论=做 + 门票 + 去向）；其余结论不占落地门。
   it('gates the issue ready status on the ticket, the graduation head and the destination', () => {
     const ready = (id: string, graduation: string, dest: string, body = '\n- [ ] 可执行判据\n') =>

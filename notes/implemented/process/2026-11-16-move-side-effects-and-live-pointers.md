@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/asset-lanes.mjs#SURFACE_RULES`
+> Pin: `surface-coverage`
+> Supersedes: 无
+
 > （2026-11-16 落地）
 
 ## 问题

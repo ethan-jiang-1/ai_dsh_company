@@ -4,7 +4,7 @@ Status: implemented
 
 > （2026-11-29）
 
-> 关联：承接 [端到端探索挖矿 → DSH 原生快资产下沉与慢探针瘦身](2026-11-29-exploratory-mining-dsh-native-sinking.md) 与 [Wave 1 实施 Note](2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，完成测试资产 4 波次整备的 Wave 2 客户端测试全面现代化。
+> 关联：承接 [端到端探索挖矿 → DSH 原生快资产下沉与慢探针瘦身](2026-11-29-exploratory-mining-dsh-native-sinking.md) 与 [Wave 1 实施 Note](../../archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，完成测试资产 4 波次整备的 Wave 2 客户端测试全面现代化。
 
 ## 决定
 

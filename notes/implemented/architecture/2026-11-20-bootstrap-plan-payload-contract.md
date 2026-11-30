@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/run-bundle/bootstrap.ts#BootstrapEntry`
+> Pin: `tests/host/run-bundle/bootstrap.spec.ts`
+> Supersedes: 无
+
 > ；批准：用户在生产源头研究提交后于2026-11-20「继续」，会话明确承接研究推荐的bootstrap局部试点，用户随后再次要求继续。
 
 ## 问题
@@ -35,7 +39,7 @@ planBootstrap对既存文件产出无payload的skip；待创建种子和角色�
 | 编译期拒绝 | [bootstrap spec](../../../tests/host/run-bundle/bootstrap.spec.ts)的类型见证 | pnpm typecheck实际包含host spec；Vitest不检查ts-expect-error |
 | 文件行为 | [bootstrap spec](../../../tests/host/run-bundle/bootstrap.spec.ts)、[roster spec](../../../tests/host/run-bundle/roster-backfill.spec.ts) | 真实临时盘与tracked业务锚点；不从新类型生成expected |
 
-主题检索已核对[content试点](../testing/2026-11-20-quality-prevention-contract-pilot.md)、[产品类型单源](2026-11-11-product-type-single-source.md)与[状态根写门](../bug-fix/2026-11-13-state-root-write-gate-sweep.md)。本决定补充内部计划约束，不取代其内容保障、类型选择或文件系统保护；无旧决定被推翻。
+主题检索已核对[content试点](../testing/2026-11-20-quality-prevention-contract-pilot.md)、[产品类型单源](2026-11-11-product-type-single-source.md)与[状态根写门](../../archived/bug-fix/2026-11-13-state-root-write-gate-sweep.md)。本决定补充内部计划约束，不取代其内容保障、类型选择或文件系统保护；无旧决定被推翻。
 
 ## 验证
 
@@ -58,4 +62,4 @@ planBootstrap对既存文件产出无payload的skip；待创建种子和角色�
 - [covered] 内部构造的非法状态、来源执行与现有文件防护分别由类型检查和真实文件回归承担 → [bootstrap spec](../../../tests/host/run-bundle/bootstrap.spec.ts)。
 - [policy] 任意JS/any/cast、外部JSON验证不由TypeScript保证；不新增兼容Adapter或通用规则框架 → [生产源头研究](../../../_backlog/_archive/research/quality-prevention/2026-11-20-production-source-prevention.md)。
 - [policy] 本批无浏览器、真模型、安装、发布或跨文件事务；现有运行文件合同保持 → [质量预防卡](../../../_backlog/_archive/settled_issues/2026-11-20-quality-prevention-contract-pilot.md)。
-- [unprovable] 局部类型约束减少可构造状态，不证明长期总体缺陷率、真实产品需求完整性或消除文件系统竞态 → [原状态根写门](../bug-fix/2026-11-13-state-root-write-gate-sweep.md)。
+- [unprovable] 局部类型约束减少可构造状态，不证明长期总体缺陷率、真实产品需求完整性或消除文件系统竞态 → [原状态根写门](../../archived/bug-fix/2026-11-13-state-root-write-gate-sweep.md)。

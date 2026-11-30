@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/method-contract.mjs`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-11 落地；验证见下）
 
 上游 = [BUG-064](../../../_backlog/_archive/fixed_bugs/BUG-064-methods-not-product-type-aware.md) ·

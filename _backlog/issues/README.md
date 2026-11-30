@@ -4,7 +4,11 @@
 
 ## 活跃清单
 
-**当前活跃 issue 0 张**（Eval Wave 1–4 已结项并归档，见下摘要与[归档](../_archive/README.md)）。
+**当前活跃 issue 1 张**（notes 存量处置；三张机制卡已于 2026-11-30 结项归档）。
+
+- [notes 存量四分处置：159 篇 implemented 的删 / 合并 / 归档 / 留 + 锚点回填](2026-11-30-notes-corpus-disposition.md) — 当下的账：16 篇批次稿 + 36 merge + 3 delete + 1 split。
+
+（2026-11-30 notes 三边机制 / issue→note 边界 / 提示词面契约三卡已结归档：见[归档](../_archive/README.md)。）
 
 （2026-11-30 notes/ 全量对齐 DSH Agent Note 制度卡已结归档：去向 = [实现 Note](../../notes/implemented/process/2026-11-30-dsh-agent-note-alignment.md)，卡片见[归档](../_archive/settled_issues/2026-11-30-notes-dsh-agent-note-alignment.md)。）
 
@@ -24,7 +28,7 @@
 
 （2026-11-29 测试资产整备 Wave 2 卡「`tests/client/` 全面迁移 `SlotTestRuntime`、清零类名断言与补齐 HMR 守卫」已结归档：去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-test-assets-wave2-client-slot-runtime.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave2-client-slot-runtime.md)。）
 
-（2026-11-29 测试资产整备 Wave 1 卡「僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复」已结归档：去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。）
+（2026-11-29 测试资产整备 Wave 1 卡「僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复」已结归档：去向 = [实现 Note](../../notes/archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。）
 
 （2026-11-28 运行态原生可观测与多角色诊断卡「运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）」已结归档：去向 = [实现 Note](../../notes/implemented/process/2026-11-28-native-runtime-observability-and-diagnostics.md)，卡片见[归档](../_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)。）
 
@@ -48,9 +52,9 @@
 
 （2026-11-10 内容宪章卡已结归档：宪章正本 + 归位 skill + 入口门 + 卡/Note 字段；用户授权「commit 后若无问题即归档」；去向 = [content-charter Note](../../notes/implemented/process/2026-11-10-content-charter.md)，卡片见[归档](../_archive/settled_issues/2026-11-10-content-charter.md)。）
 
-（2026-11-10 docs/ 分层重整卡已结归档：用户“都提交”＝接受；去向 = [Note](../../notes/implemented/process/2026-11-10-docs-layer-restructure.md)，卡片见[归档](../_archive/settled_issues/2026-11-10-docs-layer-restructure.md)。）
+（2026-11-10 docs/ 分层重整卡已结归档：用户“都提交”＝接受；去向 = 无（Note 2026-11-30 删除，收据；理由见[处置卡](2026-11-30-notes-corpus-disposition.md)），卡片见[归档](../_archive/settled_issues/2026-11-10-docs-layer-restructure.md)。）
 
-（2026-11-10 docs/ DSH 对齐卡已结归档：用户“都做完了”＝接受；去向 = [Note](../../notes/implemented/process/2026-11-10-docs-dsh-alignment.md)，卡片见[归档](../_archive/settled_issues/2026-11-10-docs-dsh-alignment.md)。）
+（2026-11-10 docs/ DSH 对齐卡已结归档：用户“都做完了”＝接受；去向 = [Note](../../notes/archived/process/2026-11-10-docs-dsh-alignment.md)，卡片见[归档](../_archive/settled_issues/2026-11-10-docs-dsh-alignment.md)。）
 
 （2026-11-08 VP-Eng workflow 通道卡已结归档：去向 = [Note](../../notes/archived/feature/2026-11-08-vpeng-workflow-channel.md)；卡片见[归档](../_archive/settled_issues/2026-11-08-vpeng-workflow-channel.md)。）
 
@@ -79,7 +83,7 @@ v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajecto
 
 - 测试资产整备 Wave 2（`tests/client/` 全面迁移 `SlotTestRuntime`、清零类名断言与补齐 HMR 守卫）卡 2026-11-29 已结：新增 `tests/support/company-slot-runtime.ts` 与 `register-s2-ux.spec.ts`，全部 6 支假 `slots` 迁入真 `SlotTestRuntime` + HMR `dispose()`（清零假 `slots` 与 `company-client-composition` 全部 `90_000` 超时），合并退役 25 支碎片与 `i18n/` 影子 spec（`tests/client/` `91 → 67`，`i18n/` 仅留 3 支核心，6 支面板落点全接真 `LocaleRuntime`），清零组件行为 `.wk-*` 类名断言（精确正则 `92 → 0`），4 支升级 `TestRemote`/`RemoteError('gateway/internal', ...)`，清理 `register-s3-ux.ts` 死分支，全量验证与覆盖率棘轮全绿（3 文件覆盖提升）；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-test-assets-wave2-client-slot-runtime.md)；卡在[归档](../_archive/settled_issues/2026-11-29-test-assets-wave2-client-slot-runtime.md)。
 
-- 测试资产整备 Wave 1（僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复）卡 2026-11-29 已结：退役 55 支历史真模型与过时视觉/过程探针 + 7 个零消费者 `probes/lib` + 6 份死探针自测（`probes/` `63 → 8`，`MAX_PROBES = 8`，零 `BUG-nnn` 守卫丢失），在 `cdp-probe.mjs --audit-layout` 活跃会话吸收 `sidebar-role-mark` G0–G3 守卫，`company-static-audit.spec.ts` 由 13.6s 提速至 ~0.7–1.9s 且覆盖率反升至 `93.53/88.54`，修复 `revoke-recovery` v3 路径与 `channel-matrix` 错标；三轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)；卡在[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。
+- 测试资产整备 Wave 1（僵尸探针瘦身、`pnpm test` 提速与车道活 Bug 修复）卡 2026-11-29 已结：退役 55 支历史真模型与过时视觉/过程探针 + 7 个零消费者 `probes/lib` + 6 份死探针自测（`probes/` `63 → 8`，`MAX_PROBES = 8`，零 `BUG-nnn` 守卫丢失），在 `cdp-probe.mjs --audit-layout` 活跃会话吸收 `sidebar-role-mark` G0–G3 守卫，`company-static-audit.spec.ts` 由 13.6s 提速至 ~0.7–1.9s 且覆盖率反升至 `93.53/88.54`，修复 `revoke-recovery` v3 路径与 `channel-matrix` 错标；三轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)；卡在[归档](../_archive/settled_issues/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)。
 
 - 运行态结构化留痕补齐与多角色动议诊断探针体系（DSH 原生优先）卡 2026-11-28 已结：零改 `vendor/dsh/` 下落地 Host 原生三层留痕（复用原生 `command/*`、`appendPluginRecord('plugin:company/...')` 接入 4 处控制面、唯一常驻 Cordis exporter `levels:{default:2}` 根治 `WARN` 丢失并双写 200 条内存环 + 256 KiB 脱敏轮转 `company-host.log`、掉锁停定时器 + `/company-diagnostics status` 实时输出）、dev-only `tools/dev/overlays/debug.overlay.yml` 与 `company.mjs --patch` 透传 + 三档排障文档、以及 `pnpm diagnose --tree` 同 bucket 多角色总账 + 4 类纯事后反模式体检 + 日志时间窗关联；三轮独立只读盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/process/2026-11-28-native-runtime-observability-and-diagnostics.md)；卡在[归档](../_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)。
 
@@ -125,7 +129,7 @@ v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajecto
 
 - 生命周期发布卡 2026-11-02 已结：0.7.0 发布就绪 + 本地 registry 按名安装演练 + market index 校验；公有 publish/托管 = [handoff](../../docs/guides/publish-handoff.md)；卡在 [归档](../_archive/settled_issues/2026-11-01-plugin-lifecycle-publish.md)。
 - v3 产品化卡 2026-11-02 已结：0.7.0 复核通过（入口/workspace/内容/账本；原生 picker、不自动迁移写实）；去向 = [v3 Note](../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md)；卡在 [归档](../_archive/settled_issues/2026-11-01-plugin-as-product-v3.md)。
-- 发布与文档卡 2026-11-01 已结：`_dist` 手册/README/docs/CI 验收落地；去向 = [v2 manifest Note](../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md)；卡在 [归档](../_archive/settled_issues/2026-11-01-release-and-docs.md)。
+- 发布与文档卡 2026-11-01 已结：`_dist` 手册/README/docs/CI 验收落地；去向 = [v2 manifest Note](../../notes/archived/architecture/2026-11-01-plugin-as-product-v2-manifest.md)；卡在 [归档](../_archive/settled_issues/2026-11-01-release-and-docs.md)。
 - 培养工作优先单入口卡 2026-10-30 已结：work 字段 + 单表单 + 实时预览落地；实施 = [case-entry Note](../../notes/archived/feature/2026-10-30-cultivation-case-entry.md)；卡在 [归档](../_archive/settled_issues/2026-10-30-cultivation-case-entry.md)。
 - 培养入口收口卡 2026-10-30 已结：目标角色显式选择、入口文案、自纠正状态、验证历史逐条、对话失败保留草稿；实施 = [entry-followup Note](../../notes/archived/feature/2026-10-30-cultivation-entry-followup.md)；卡在 [归档](../_archive/settled_issues/2026-10-30-cultivation-entry-followup.md)。
 - 培养 UX 卡 2026-10-29 已结：结论 = 做；案例工坊 A 主线、来源/决定/验证历史落地；实施 = [traceability Note](../../notes/archived/feature/2026-10-30-cultivation-work-improvement-traceability.md)；卡在 [归档](../_archive/settled_issues/2026-10-29-cultivation-experience.md)。

@@ -1,28 +1,31 @@
 // 状态：常驻
-// notes/ 一致性审计（2026-10-30 立）——只读工作表，不是门禁。
+// notes/ 一致性审计（2026-10-30 立；2026-11-30 加三边/点查/漂移）——只读工作表，不是门禁。
 //
-// 何时跑：notes 分诊轮；机制改口后；发布前（release runbook §0）想看一眼记忆层有没有新漂移。
-// 为什么：硬矛盾（旧文与现行合同相反）靠语义审；但死路径、取代缺回链、收据特征、
-// 零 Note 入链这些**可机械判**的部分不该每次靠人记得。这里把它们一次列出来。
-// 成本：<1s，无模型、无浏览器、不写盘。
+// 何时跑：notes 分诊轮；机制改口后；发布前（release runbook §0）想看一眼记忆层有没有新漂移；
+//   改一个交付面之前想知道「这个面被哪几篇 Note 约束」。
+// 为什么：硬矛盾（旧文与现行合同相反）靠语义审；但死路径、取代缺回链、收据特征、零 Note 入链、
+//   三边缺口、owner 面晚于 Note 最后编辑这些**可机械判**的部分不该每次靠人记得。
+// 成本：完整审计 <1s；`--drift` 走 git，约 3–8s（159 篇 × 2 次 git log）。
 //
-// 边界：输出是**候选**，不是判决。收据候选可能是有否决价值的短记录；零入链不等于该删。
-// 语义分诊 = `.agents/skills/notes-consistency-audit/SKILL.md`。
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { auditNotes, collectCurrentDocs } from '../../tools/lib/session/notes-audit.mjs'
+// 边界：输出是**候选**，不是判决。收据候选可能是有否决价值的短记录；零入链不等于该删；
+//   drift 只说明 owner 面变过，不说明 Note 错了。语义分诊 = `.agents/skills/notes-consistency-audit/SKILL.md`。
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join, normalize } from 'node:path'
+import { edgeValue, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
+import { auditNotes, collectCurrentDocs, noteLinks, noteTitle } from '../../tools/lib/session/notes-audit.mjs'
 
 const argv = process.argv.slice(2)
-const KNOWN = new Set(['--json', '--strict', '--root'])
+const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--drift'])
 for (let i = 0; i < argv.length; i++) {
   if (!argv[i].startsWith('--')) continue
   if (!KNOWN.has(argv[i])) {
-    console.error(`未知旗标 ${argv[i]}——认识：--root <仓库根> / --json / --strict`)
+    console.error(`未知旗标 ${argv[i]}——认识：--root <仓库根> / --json / --strict / --for <path> / --drift`)
     process.exit(2)
   }
-  if (argv[i] === '--root') {
+  if (argv[i] === '--root' || argv[i] === '--for') {
     if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) {
-      console.error('用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict]')
+      console.error(`用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict] [--for <path>] [--drift]`)
       process.exit(2)
     }
     i++
@@ -32,6 +35,9 @@ const rootAt = argv.indexOf('--root')
 const root = rootAt === -1 ? process.cwd() : argv[rootAt + 1]
 const asJson = argv.includes('--json')
 const strict = argv.includes('--strict')
+const forAt = argv.indexOf('--for')
+const forPath = forAt === -1 ? undefined : argv[forAt + 1]
+const drift = argv.includes('--drift')
 
 /** 递归收集某 lifecycle 下的 Note（class 目录深度 = 2）。 */
 function readNotes(dir, { required = false } = {}) {
@@ -58,6 +64,29 @@ function readReceipts() {
   return readdirSync(full).filter(file => file.endsWith('.md') && file !== 'README.md').length
 }
 
+/** 某路径最后一次提交的 Unix 秒；git 不可用/无历史 = undefined。 */
+function gitCommitTime(path) {
+  try {
+    const out = execFileSync('git', ['-C', root, 'log', '-1', '--format=%ct', '--', path], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    return out === '' ? undefined : Number(out)
+  } catch {
+    return undefined
+  }
+}
+
+/** 解析一篇 Note 的三边（只取展示需要的值）。 */
+function edgesOf(text) {
+  const { edges } = parseNoteEdges(text)
+  return {
+    owns: edges.Owns === undefined ? undefined : edgeValue(edges.Owns),
+    pin: edges.Pin === undefined ? undefined : edgeValue(edges.Pin),
+    supersedes: edges.Supersedes === undefined ? undefined : edgeValue(edges.Supersedes),
+  }
+}
+
 let receipts
 let notes
 try {
@@ -69,8 +98,90 @@ try {
   console.error(`notes-audit: ${error.message}`)
   process.exit(2)
 }
+
+/** 正文引用的仓库路径：`.md` 链接 + 任意扩展名链接（相对路径解析到仓库根）。 */
+function refsOf(note) {
+  const refs = new Set(noteLinks(note.file, note.text))
+  for (const m of note.text.matchAll(/\]\(([^)\s]+?)\)/g)) {
+    const href = m[1]
+    if (/^(https?:|#|\/)/.test(href)) continue
+    refs.add(normalize(join(dirname(note.file), href.replace(/#.*$/, ''))))
+  }
+  return refs
+}
+
+/** 代码 span 里的路径：精确或目录前缀，不做裸子串。 */
+function codeSpanHit(text, wanted) {
+  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+    const span = m[1].replace(/#.*$/, '').replace(/[),.;]+$/, '')
+    if (span === wanted || span.startsWith(`${wanted}/`) || wanted.startsWith(`${span}/`)) return true
+  }
+  return false
+}
+
+/** mtime 秒；文件不在 = undefined。 */
+function mtimeSeconds(path) {
+  try { return Math.floor(statSync(path).mtimeMs / 1000) } catch { return undefined }
+}
+
+// 点查：改这个面之前该看哪几篇。按 Owns 精确/前缀匹配 + 正文链接兜底。
+if (forPath !== undefined) {
+  const wanted = forPath.replace(/^\.\//, '')
+  const hits = notes.filter(note => {
+    if (note.file === wanted) return false
+    const { owns } = edgesOf(note.text)
+    const ownsPath = owns === undefined ? '' : owns.split('#')[0]
+    const ownHit = ownsPath !== '' && (ownsPath === wanted || wanted.startsWith(`${ownsPath}/`) || ownsPath.startsWith(`${wanted}/`))
+    return ownHit || refsOf(note).has(wanted) || codeSpanHit(note.text, wanted)
+  })
+  if (asJson) {
+    process.stdout.write(`${JSON.stringify(hits.map(note => ({ file: note.file, title: noteTitle(note.text), ...edgesOf(note.text) })), null, 2)}\n`)
+  } else {
+    process.stdout.write(`notes:for ${wanted} — ${String(hits.length)} 篇\n`)
+    for (const note of hits.slice(0, 12)) {
+      const { owns, pin } = edgesOf(note.text)
+      process.stdout.write(`  · ${note.file}\n      ${noteTitle(note.text) ?? '（无标题）'}\n      Owns: ${owns ?? '—'} · Pin: ${pin ?? '—'}\n`)
+    }
+    if (hits.length > 12) process.stdout.write(`  … 另有 ${String(hits.length - 12)} 条\n`)
+  }
+  process.exit(0)
+}
+
 const result = auditNotes(notes, { root, externalDocs: collectCurrentDocs(root) })
 result.summary.receiptsArchived = receipts
+
+// 漂移：owner 面在 Note 最后一次编辑之后又变过 —— 待读队列，不是判决。
+if (drift) {
+  const rows = []
+  let skipped = 0
+  for (const note of notes) {
+    if (!note.file.includes('/implemented/')) continue
+    const { owns } = edgesOf(note.text)
+    if (owns === undefined) continue
+    const ownsPath = owns.split('#')[0]
+    const noteGit = gitCommitTime(note.file)
+    const ownsGit = gitCommitTime(ownsPath)
+    const noteTime = noteGit ?? mtimeSeconds(join(root, note.file))
+    const ownsTime = ownsGit ?? mtimeSeconds(join(root, ownsPath))
+    if (noteTime === undefined || ownsTime === undefined) { skipped += 1; continue }
+    if (ownsTime > noteTime) {
+      rows.push({ file: note.file, owns, days: Math.max(1, Math.round((ownsTime - noteTime) / 86_400)), source: ownsGit === undefined ? 'mtime' : 'git' })
+    }
+  }
+  rows.sort((left, right) => right.days - left.days)
+  const withOwns = notes.filter(note => note.file.includes('/implemented/') && edgesOf(note.text).owns !== undefined).length
+  if (asJson) {
+    process.stdout.write(`${JSON.stringify({ withOwns, skipped, rows }, null, 2)}\n`)
+  } else {
+    process.stdout.write(`notes:drift — ${String(rows.length)} 篇 owner 面晚于 Note 最后编辑（有 Owns 的 ${String(withOwns)} 篇；跳过 ${String(skipped)} 篇时间不可得；按天数排序）\n`)
+    if (withOwns === 0) process.stdout.write('  先回填三边；没有 Owns 就没有漂移可算。\n')
+    for (const row of rows.slice(0, 30)) {
+      process.stdout.write(`  · ${String(row.days)}d ${row.source === 'mtime' ? '[mtime] ' : ''}${row.file}\n      → ${row.owns}\n`)
+    }
+    if (rows.length > 30) process.stdout.write(`  … 另有 ${String(rows.length - 30)} 条\n`)
+  }
+  process.exit(0)
+}
 
 if (asJson) {
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
@@ -88,7 +199,15 @@ if (asJson) {
     }
     if (rows.length > 20) process.stdout.write(`  … 另有 ${String(rows.length - 20)} 条\n`)
   }
-  process.stdout.write(`notes-audit · implemented ${String(summary.implemented)} / archived ${String(summary.archived)} / receipts ${String(summary.receiptsArchived)}（只读工作表）\n`)
+  const total = summary.implemented
+  process.stdout.write(`notes-audit · implemented ${String(total)} / archived ${String(summary.archived)} / receipts ${String(summary.receiptsArchived)}（只读工作表）\n`)
+  process.stdout.write(`三边 · Owns ${String(total - summary.unowned.length)}/${String(total)} · Pin ${String(total - summary.unpinned.length)}/${String(total)} · Supersedes ${String(total - summary.noSupersedes.length)}/${String(total)}（存量回填工作表；新写日期强制）\n`)
+  if (summary.duplicateOwns.length > 0) {
+    process.stdout.write(`重复 owner ${String(summary.duplicateOwns.length)} 组（全活跃树；门禁只判新写）\n`)
+    for (const group of summary.duplicateOwns.slice(0, 5)) {
+      process.stdout.write(`  · ${group.owns}\n      ${group.files.join('\n      ')}\n`)
+    }
+  }
   list('收据候选', summary.receipts)
   list('无决定节', summary.noDecision)
   list('死路径', summary.deadPaths, true)

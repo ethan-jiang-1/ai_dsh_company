@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/client/wiring/error-ring.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-13 落地）
 
 ## 问题
@@ -46,15 +50,6 @@ Status: implemented
 | 零挂载 | `node checks/lanes/client-load.entry.mjs` | ALL PASS（无 banner / 零 loader 错误 / 品牌槽在场） |
 | 结构 | `pnpm verify` | ALL PASS |
 | 回归 | `pnpm test` | 246 files / 2021 tests passed |
-
-## 状态事实与载体
-
-- 事实：浏览器「用户可见错误」集合 = 真异常 + unhandled rejection + `console.error`，**不含** ResizeObserver 循环通知。
-- 唯一入口（过滤与取文）：[error-ring.ts](../../../packages/company-pack/src/client/wiring/error-ring.ts) 的 `textOf` / `onError`。
-- 写载体：页面环 `window.__DSH_COMPANY_ERRORS__` → host 诊断命令 → `$DSH_HOME/logs/company-client-errors.log`
-  （见 [budget-and-ops §3](../../../docs/guides/run-ops.md)）；
-- 读载体：`cdp-probe` verdict 的 `clientErrors`、`ui-scene-smoke`、`pnpm diagnose`。
-- 测试：[error-ring.spec.ts](../../../tests/client/wiring/error-ring.spec.ts)。
 
 ## 未覆盖轴
 

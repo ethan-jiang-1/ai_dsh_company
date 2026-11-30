@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/kb-seeds.mjs`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-11 落地；验证见下）
 
 > **后续（2026-11-11）**：`project-services` 已从“未来产品类型”改为**交付模式**，

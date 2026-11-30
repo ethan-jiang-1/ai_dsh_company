@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/bare-path.mjs`
+> Pin: `bare-path`
+> Supersedes: 无
+
 > （2026-10-09；用户令「能修的就修，能补的就补」——本条 = 第二遍深挖 gap N5，🔴 项）。
 
 ## 问题

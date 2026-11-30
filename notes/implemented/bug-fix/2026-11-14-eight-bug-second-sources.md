@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/docs/markdown-shape.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-14 落地）
 
 ## 问题
@@ -56,16 +60,6 @@ hook 没有第二套范围语义，错误环没有第二套取文顺序**。
 - **158**：新分支对 tip 做 `diff-tree --root`（加 `--root` 但仍是单提交）——根提交之外的多提交分支仍漏。
 - **159**：只把 `'{}'` 特判成空串——跨 realm Error 的真实 message 仍丢。
 - **159**：让 `event.message` 永远优先——会丢掉 `Error` 的 `name: message` 形状，环里少一层可读信息。
-
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | headings PRD 的结构只由「归一化后的非围栏行」决定；present 闸门与命令/工具同源；push 范围三形状；错误文本先字段后 JSON |
-| 唯一入口 | `lib/markdown-shape.ts`（扫描层）、`lib/prd-check.ts`（PRD 判据）/ `lib/requirements-check.ts` 的 `numberingMarker` / `host/commands/prd-gate.ts` / `checks/pre-push-surfaces.mjs` / `client/wiring/error-ring.ts` |
-| 读载体 | `/prd check`、present 闸门、`/req check`；push hook；错误环与 cdp-probe |
-| 写载体 | 新增 PRD 解析、闸门判据、push 范围或错误取文时先改上述唯一入口，再改 spec |
-| 契约测试 | `tests/lib/docs/prd-check.spec.ts`、`tests/lib/docs/requirements-check.spec.ts`、`tests/host/commands/prd-gate.spec.ts`、`tests/host/contract/file-shape-agreement.spec.ts`、`tests/client/wiring/error-ring.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs` |
 
 ## 验证
 

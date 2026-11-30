@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `docs/guides/dev-loop.md`
+> Pin: `backlog-liveness`
+> Supersedes: 无
+
 > 批准：用户 2026-11-13「按照我们的流程，把这个落地吧」
 > 上游：[问题卡](../../../_backlog/_archive/settled_issues/2026-11-13-workflow-entry-and-fact-checkpoint.md)（已结）
 

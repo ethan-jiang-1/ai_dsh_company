@@ -16,7 +16,7 @@
 
 **材料性** → 立缺陷卡 + 请示（同一份请示里报留痕）；**非材料性** → 当场修，commit 写根因与影响面，不建卡。判据唯一家 = [docs/policy.md §P1-B](../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)。
 流程 = [诊断与修复缺陷](methods/bug-fix.md)：先判 DSH 面（host / lib / client / preset / content / composition / tooling / release / vendor / environment），再建红循环、确认根因、拿同一条命令红→绿。**没红不修；根因未证不翻 `修复就绪`。**
-多卡同轮先按根因聚类（组 / 卡 / 共同根因 / 顺序 / 证据），**批次 ≠ 所有活跃卡**；共享机制决定一篇 Note，独立机械修复用 commit。
+多卡同轮先按根因聚类（组 / 卡 / 共同根因 / 顺序 / 证据），**批次 ≠ 所有活跃卡**；**bug 默认不产 Note**：修复 = 缺陷卡 + `## 修复证据` + commit，只有长出可复用规则才写 Note，且写规则、不写 bug 清单。判据 = [issue→note](methods/issue-to-note.md)（三问 + 五路分流）。
 
 ## 五道门：`status` 就是你的位置
 

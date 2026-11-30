@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/surface-coverage.mjs#SURFACE_RULES`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-16 落地）
 
 ## 问题
@@ -31,15 +35,6 @@ Status: implemented
 - **扫描面写成整仓**（含 `_backlog`/`notes`）：推敲卡与 decision Note 里的负例/历史引用会假红；按 live 载体面枚举并写清排除理由。
 - **证据标签用人读描述 + 打印 node 路径**：标签不可直接复跑；改成与 pnpm script 同名，spec 判可执行。
 - **阈值 spec 解析 `coverage.include` 全集**：目前 threshold 只给 pack 源码（`tools/lib` 无阈值档）；判据写明 pack 面并在注释里留「加 tools/lib 阈值时同 diff 放宽」。
-
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | 面规则对全 tracked 路径完备；未分类改动面 fail-closed；守卫的「命中」= 普通文件；活指针/构建字面量/计数面 = live 载体全集；证据标签 = 可直接复跑的 pnpm 脚本 |
-| 唯一入口 | `checks/gates/surface-coverage.mjs`（全 tracked 完备性）、`tools/lib/core/asset-lanes.mjs`（`SURFACE_RULES` / `UNCONDITIONAL_STEPS`）、`checks/pre-push-surfaces.mjs`（阻断 + 归一）、四个守卫 spec |
-| 读载体 | `pnpm verify`（新门禁）、`.githooks/pre-push`（unseen 阻断）、`pnpm test`（守卫 spec） |
-| 契约测试 | `tests/repo/budget/asset-lanes.spec.ts`、`tests/repo/budget/vitest-coverage-thresholds.spec.ts`、`tests/repo/docs/live-pointer-paths.spec.ts`、`tests/repo/docs/typecheck-coverage-claim.spec.ts`、`tests/repo/structure/built-path-literals.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs` |
 
 ## 验证
 

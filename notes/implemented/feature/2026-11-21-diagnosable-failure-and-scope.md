@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/client/cultivation/cultivation-data.ts#DirListing`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-21）
 > 上游 = [BUG-291](../../../_backlog/_archive/fixed_bugs/BUG-291-cultivation-records-unreadable-in-panel.md)、[BUG-292](../../../_backlog/_archive/fixed_bugs/BUG-292-cross-session-pending-approvals-not-aggregated.md)、[BUG-288](../../../_backlog/_archive/fixed_bugs/BUG-288-attention-panel-list-missing.md)、[BUG-290](../../../_backlog/_archive/fixed_bugs/BUG-290-text-command-silent-no-op-without-session.md)
 
@@ -42,15 +46,6 @@ Status: implemented
   `company-workspace` → 标题 `培养对象 = company-workspace × CEO`，列出盘上 2 条记录；
   `runtime/rehearsal-workspace` → 标题点名，正文「这个工作区（rehearsal-workspace）下还没有培养记录。」
 - `node checks/lanes/attention-e2e.entry.mjs`：**红**，原因不在面板——见「未覆盖轴」第一条。
-
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 | 写载体 |
-|---|---|---|---|
-| 读面失败带原因 | `packages/company-pack/src/client/cultivation/cultivation-data.ts`（`DirListing`） | 面板数据面 `recordsProblem` | 远端 `workspaceFiles.list` 的结果态 |
-| 面板作用域点名 | `workspaceLabelOf(cwd)`（同文件） | `CultivationBoard` / `CultivationInbox` | 会话 cwd（`sessions.byId[id].cwd`） |
-| 三态文案（zh/en） | `packages/company-pack/src/client/cultivation/cultivation-actions.ts` | 同文件 `CULTIVATION_COPY` | 缺省 zh，en 同 key |
-| session-store 键派生单一家 | `tools/lib/session/session-store-key.mjs`（门禁 = `checks/gates/company-root-carriers.mjs` 规则⑤） | 审计入口 + 两条 snapshot-motion | 工作区绝对路径 |
 
 ## 未覆盖轴
 

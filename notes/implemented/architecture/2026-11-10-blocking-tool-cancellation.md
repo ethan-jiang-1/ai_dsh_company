@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/shared/abortable.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-10 交付；上游 = [BUG-053](../../../_backlog/_archive/fixed_bugs/BUG-053-cancel-does-not-abort-subagent-retry.md)）
 > 相关：[retry 声明面/深度单源](2026-11-09-delegation-surface-single-source.md)（同一原语的上一条约束）。
 

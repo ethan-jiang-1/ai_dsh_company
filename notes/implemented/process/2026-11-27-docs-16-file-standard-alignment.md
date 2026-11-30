@@ -2,7 +2,11 @@
 
 Status: implemented
 
-> （2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；决定号 = [D71](../../../docs/decisions.md#d71)；取代 [2026-11-16-retire-claude-md-symlink.md](../simplification/2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](2026-11-10-docs-dsh-alignment.md)；另其中仓根 `CLAUDE.md` 与 `.claude/` 软链部分已被 [2026-11-29-retire-claude-compat-symlinks.md](../simplification/2026-11-29-retire-claude-compat-symlinks.md) 取代退役）
+> Owns: `docs/AGENTS.md`
+> Pin: `doc-taxonomy`
+> Supersedes: 无
+
+> （2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；决定号 = [D71](../../../docs/decisions.md#d71)；取代 [2026-11-16-retire-claude-md-symlink.md](../../archived/simplification/2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](../../archived/process/2026-11-10-docs-dsh-alignment.md)；另其中仓根 `CLAUDE.md` 与 `.claude/` 软链部分已被 [2026-11-29-retire-claude-compat-symlinks.md](../simplification/2026-11-29-retire-claude-compat-symlinks.md) 取代退役）
 
 ## 决定
 

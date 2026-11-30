@@ -40,6 +40,8 @@
 
 改哪一列 → 哪个文件：persona/工具/skills → `presets/<role>/`（owner 表 = [pack README](../../packages/company-pack/README.md)）；手册/模板/默认章程 → `packages/company-pack/content/`（只读；默认章程与状态首启只补缺到 `.dsh-company/`，实例才在 workspace）；生效边界按面见 [cultivation.md](./cultivation.md)。
 
+- **决策指针**：persona / skills 的**行为不变量**由 `notes/` 的 Note 拥有；Note 用 `Owns: presets/<role>/agent.cordis.yml#persona` 或 `content/<...>.md#<heading>` 指向本面，**不抄文案**。维护指针只写 `agent.cordis.yml` 的 `# 注释`（不进模型）；persona `prefix` 等**字符串值**是模型可见面，禁止。
+  `content/**`（含 JSON/YAML 文本）、`SKILL.md` 与 persona 字符串禁止出现 `notes/` 路径或 `Agent Note`（`content-single-home` 门禁强守）。
 - **skill/工具实际生效的证据 = 会话日志**（`request/header.tools` 列实际工具名）——多帧 zstd 用 `zstd -d -c` 读（手段唯一家 = [run-ops.md §2](../guides/run-ops.md#2-调试阶梯组合层--会话层不跳层)，不复述）；`--dump-config` 只证组合层，不证会话实际全貌。
 - **agent loop 是 vendor 运行机制**：本仓负责四个面——preset 声明（`presets/`）、bundle 装配（`cordis.patch.yml`）、host+client 注册（`src/`）、workspace 约束（手册与模板）；**公司手册是给 DSH 会话里的公司角色的，不是 Coding Agent 指令**（两类主体的分界 = 根 [AGENTS.md](../../AGENTS.md) 入口）。
 

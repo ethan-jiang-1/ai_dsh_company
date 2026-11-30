@@ -2,11 +2,15 @@
 
 Status: implemented
 
+> Owns: `docs/contracts/profile.md#安装形状`
+> Pin: `company-skeleton`
+> Supersedes: 无
+
 > （2026-11-01；用户授权「需要我review的, 授权给你 记得 做对最重要, 不需要兼容考虑, 安装需要尊重dsh」）
 
 > 上游 = [插件即产品 v3 卡](../../../_backlog/_archive/settled_issues/2026-11-01-plugin-as-product-v3.md)（已结，0.7.0 复核）、
 > 研究题 [plugin-as-product-v3](../../../_backlog/_archive/research/plugin-as-product-v3/README.md)（边界稿 + 失败复盘）。
-> 取代 = [v2 manifest Note](2026-11-01-plugin-as-product-v2-manifest.md) 的入口/workspace/内容边界三条、
+> 取代 = [v2 manifest Note](../../archived/architecture/2026-11-01-plugin-as-product-v2-manifest.md) 的入口/workspace/内容边界三条、
 > [run-bundle-install-unit](../../archived/architecture/2026-10-24-run-bundle-install-unit.md) 的 run bundle 物理单元位置（v3 收进 `.dsh-company/`）、
 > [standalone-deployment](../../archived/process/2026-10-25-standalone-deployment.md) 的独立启动器形状。
 > 不改 = 方法层/账本留 host（D25/M2）、五角色内容、vendor pin。

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/presets/ceo/agent.cordis.yml#persona`
+> Pin: `tests/presets/presets.spec.ts`
+> Supersedes: 无
+
 > （2026-11-10 由原 design/role-content-plan 稿转为 Note；现行角色语义 = `contracts/presets.md`）
 > 上游 = [docs-dsh-alignment](../../../_backlog/_archive/settled_issues/2026-11-10-docs-dsh-alignment.md)（步 3：design/ → notes/ + architecture.md）
 

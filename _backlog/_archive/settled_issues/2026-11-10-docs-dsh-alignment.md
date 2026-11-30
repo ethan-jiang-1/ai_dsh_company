@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [2026-11-10-docs-dsh-alignment.md](../../../notes/implemented/process/2026-11-10-docs-dsh-alignment.md)
+> **结论/去向**：note — [2026-11-10-docs-dsh-alignment.md](../../../notes/archived/process/2026-11-10-docs-dsh-alignment.md)
 > ｜ 审查：agent — 五步自审 + verify/test/typecheck + 收口审查；用户 — 2026-11-10“都做完了”＝接受
 >
 > 背景：结构收敛已落（commit `35ffbb05` + `59fc0162`）；DSH 对齐只到骨架。**本卡是实施总卡**：五步按序落地，每步一个 commit + 证据；不另拆卡（步骤共享同一验收）。

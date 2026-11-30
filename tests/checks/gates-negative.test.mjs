@@ -103,6 +103,76 @@ const mutateOrFail = (label, path, transform) => {
 {
   const root = makeRoot()
   try {
+    const path = join(root, 'packages/company-pack/content/zz-note-leak.md')
+    writeFileSync(path, '# leak\n\nnotes/implemented/process/2026-11-30-x.md\n')
+    report('content-single-home：content 写 notes/ 指针 → 红', run(contentSingleHome, root), '维护指针出现在模型可见面')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}
+
+{
+  const root = makeRoot()
+  try {
+    const path = join(root, 'packages/company-pack/presets/cfo/skills/project-economics/SKILL.md')
+    writeFileSync(path, `${readFileSync(path, 'utf8')}\nAgent Note: x\n`)
+    report('content-single-home：SKILL.md 写 Agent Note → 红', run(contentSingleHome, root), '维护指针出现在模型可见面')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}
+
+{
+  const root = makeRoot()
+  try {
+    const dir = join(root, 'packages/company-pack/presets/zz-test')
+    mkdirSync(dir, { recursive: true })
+    const path = join(dir, 'agent.cordis.yml')
+    writeFileSync(path, [
+      '- insert:',
+      '    - id: preset-zz',
+      "      name: '@deepseek-ai/dsh-agent-preset'",
+      '      config:',
+      '        id: zz',
+      '        name: ZZ',
+      '        plugins:',
+      '          - id: persona',
+      "            name: '@deepseek-ai/dsh-persona'",
+      '            config:',
+      '              prefix: |-',
+      '                notes/implemented/process/2026-11-30-x.md',
+      '',
+    ].join('\n'))
+    report('content-single-home：persona prefix 写 notes/ → 红', run(contentSingleHome, root), '维护指针出现在模型可见面')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}
+
+{
+  const root = makeRoot()
+  try {
+    const dir = join(root, 'packages/company-pack/presets/zz-test')
+    mkdirSync(dir, { recursive: true })
+    const path = join(dir, 'agent.cordis.yml')
+    writeFileSync(path, [
+      '- insert:',
+      '    - id: preset-zz',
+      "      name: '@deepseek-ai/dsh-agent-preset'",
+      '      config:',
+      '        id: zz',
+      '        name: ZZ',
+      '        plugins:',
+      '          - id: persona',
+      "            name: '@deepseek-ai/dsh-persona'",
+      '            config:',
+      '              prefix: |-',
+      '                You are a hand.',
+      '        # 历史决策 Note = notes/implemented/process/2026-11-30-x.md',
+      '',
+    ].join('\n'))
+    const out = run(contentSingleHome, root)
+    if (out.includes('维护指针出现在模型可见面')) throw new Error('YAML 注释被误判为泄漏')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+}
+
+{
+  const root = makeRoot()
+  try {
     writeFileSync(join(root, 'packages/company-pack/content/company/zz-unlisted.md'), '# 未登记\n')
     report('content-manifest：未登记文件 → 红', run(contentManifest, root), '未登记的 content 文件')
   } finally { rmSync(root, { recursive: true, force: true }) }

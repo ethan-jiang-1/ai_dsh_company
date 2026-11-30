@@ -7,7 +7,7 @@ opened: 2026-11-09
 
 > 立卡：2026-11-09 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 用户要求零残留；三条均有决定/证据
 >
-> **结论/去向**：note — [残差收口 Note](../../../notes/implemented/bug-fix/2026-11-09-delegation-residuals-closeout.md)。
+> **结论/去向**：note — [残差收口 Note](../../../notes/archived/bug-fix/2026-11-09-delegation-residuals-closeout.md)。
 
 **问题：** P-H/P-I 真失败注入、worker-workflow planned、host interrupted/lost 终态三条残差。
 

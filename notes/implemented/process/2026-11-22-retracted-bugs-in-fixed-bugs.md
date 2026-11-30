@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/lib/backlog-liveness.mjs`
+> Pin: `backlog-liveness`
+> Supersedes: 无
+
 > （2026-11-22）
 > 上游 = [BUG-140](../../../_backlog/_archive/fixed_bugs/BUG-140-tasks-tab-still-empty-with-selected-team-task-session.md)、[BUG-150](../../../_backlog/_archive/fixed_bugs/BUG-150-company-root-safety-spec-wrong-api-root.md)、[BUG-288](../../../_backlog/_archive/fixed_bugs/BUG-288-attention-panel-list-missing.md)
 > 部分取代 = [2026-11-15-defect-fix-method](2026-11-15-defect-fix-method.md) 的「非缺陷改判按问题轨归档」一条

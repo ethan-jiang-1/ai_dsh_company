@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/presence/attention.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-23）
 > 上游 = [BUG-325](../../../_backlog/_archive/fixed_bugs/BUG-325-attention-question-live-history-id-mismatch.md)、[BUG-326](../../../_backlog/_archive/fixed_bugs/BUG-326-cultivation-command-description-inner-errors-chinese.md)、[BUG-327](../../../_backlog/_archive/fixed_bugs/BUG-327-attention-current-approval-cap-still-silent.md)、[BUG-328](../../../_backlog/_archive/fixed_bugs/BUG-328-attention-empty-state-ignores-boundaries.md)、[BUG-329](../../../_backlog/_archive/fixed_bugs/BUG-329-cultivation-en-list-delimiters-chinese.md)、[BUG-330](../../../_backlog/_archive/fixed_bugs/BUG-330-attention-question-copy-and-cap-still-approval-only.md)、[BUG-331](../../../_backlog/_archive/fixed_bugs/BUG-331-attention-multi-question-request-only-first.md)、[BUG-332](../../../_backlog/_archive/fixed_bugs/BUG-332-attention-exact-800-window-false-positive.md)
 
@@ -36,17 +40,6 @@ Status: implemented
 - **问询按内容全局去重**：会让 312 的「同文两条不同 id」再次塌成一条；只能限在 live↔history 之间。
 - **`hasMore` 缺失时继续用 `>= limit`**：本仓的 `SessionPage.hasMore` 是**必填**字段，退化路径不存在；若将来出现再补「多取一条」。
 - **把 `CompanyWriteBlockedError.message` 整体翻译**：那是运行前提的原话，翻译等于编造；只给「停写」这句英文，原文保留。
-
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 | 写载体 |
-|---|---|---|---|
-| 注意力读取的全部边界 | `AttentionBoundaries` + `hasBoundary()` | 待办面板提示与空态 | `eventsSeen` / `historyCandidates` / `pendingAsks` |
-| 问询的跨源身份 | `mergeAttention`（跨源按内容、源内按 id） | 待办列表 | 观察者合成 id / `callId` |
-| 窗口是否被截 | `readSessionEvents` 的 `windowTruncated`（只看 `hasMore`） | 「只扫描了最近 N 条」行 | `remote.session.page` |
-| 一次问询有几个问题 | `questionListOf` + `questionCopy` | 待办行摘要与 `detail` | `ask_user_question` 的 `arguments` |
-| 列表分隔符 | `listSeparator(t)` / `joinList` | 任务成员 / 依赖 / 看板 / 培养坏记录 | `ui.listSeparator`（zh「、」/ en `", "`） |
-| 命令元数据与错误语言 | `registerCultivation(…, t)` + 两类错误的 `messageEn` | 命令面板 / 错误行 | `locale.preference` |
 
 ## 验证
 

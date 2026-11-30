@@ -26,6 +26,11 @@ import { backlogLivenessProblems } from '../lib/backlog-liveness.mjs'
 //   负例留证 2026-11-10（真树植入 zz-probe 卡 + 索引行，实跑原话）：
 //     `_backlog/_archive/settled_issues/zz-probe-note-selflink.md:10 归档「去向=note」的落点未解析到 notes/ 下的真实文件——写 Markdown 链接到 Note（链到卡自己/inline code/散文都顺不上理由）`；
 //     删卡与索引行 → `verify: ALL PASS`。spec 正负例 = tests/tools/backlog-liveness.spec.ts。
+// 2026-11-30（issue→note 边界）：归档 `去向=note` 且 `opened ≥ 2026-12-01` 时，目标 Note 必须有 `Owns`/`Pin`。
+//   为什么：note 不是材料性的默认落款；三问准入（反事实/单一 owner/重开）的机械面 = 目标 Note 的三边。
+//   负例留证 2026-11-30（真树植入 `_archive/settled_issues/2026-12-01-zz-edge-red.md`，实跑原话）：
+//     `_backlog/_archive/settled_issues/2026-12-01-zz-edge-red.md:10 归档「去向=note」的目标 Note 缺三边（Owns/Pin）……`；
+//     删卡 → `verify: ALL PASS`。spec = tests/tools/backlog-liveness.spec.ts。
 // 留在本文件的是调用与上面这段「为什么」——判据正文只有一份实现，spec 改为直接 import 该模块
 // （原先 spec 靠切本文件源码 + vm 求值，改这里的注释就会假红，已实测证伪后拆除）。
 // 2026-11-15（缺陷修复方法显性化）：`修复就绪`/`修复已落地` 除 `## 已修判定` 外，还要求

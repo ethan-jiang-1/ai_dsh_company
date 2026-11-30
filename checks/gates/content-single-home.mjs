@@ -13,8 +13,13 @@
 // 边界：只抓政策行里的数字 token；不算公式里的普通常数。`<待填>` 等占位没有数字，不参与。
 // 负例留证 2026-11-11（实地造红→还原→绿）：把「毛利 < 30%」写回 charters/vp-eng.md → 红；
 //   把 `10%` 写回 charters/cfo.md → 红；从 policy-lines 删「并行交付上限」→ 正向红；还原 → 绿。
+// 2026-11-30（提示词面）：`content/**` 与 `presets/*/skills/**/SKILL.md` 禁 `notes/` 路径与 `Agent Note`——
+//   它们逐字进 system prompt / 加载时进上下文，维护指针会污染模型可见面；`agent.cordis.yml` 的 YAML 注释
+//   不进模型，放行。负例留证 2026-11-30（真树植入 `content/zz-note-leak.md` 写 `notes/implemented/...`）→
+//   `FAIL content-single-home: …维护指针出现在模型可见面…`；删除 → `verify: ALL PASS`。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
 
 const CONTENT = 'packages/company-pack/content'
 const ALLOWED = 'company/policy-lines.md'
@@ -126,16 +131,51 @@ export function run({ root, ok, fail }) {
     }
   }
 
+  // 提示词面（2026-11-30 加）：content/** 与 presets/*/skills/**/SKILL.md 是模型可见面，
+  // 不得出现维护指针（notes/ 路径或 Agent Note）。为什么：`readHandbook()` 把 content/AGENTS.md
+  // 原样拼进 system prompt，SKILL.md 正文加载时进上下文；维护元数据会污染模型可见面。
+  // 指针只许进 YAML 注释（不进字符串）或维护面（docs/、notes/、_backlog/）。
+  const leak = /notes\/|Agent Note/
+  const scanLeak = (display, text) => {
+    for (const [index, line] of text.split('\n').entries()) {
+      if (leak.test(line)) {
+        problems.push(`${display}:${String(index + 1)} 维护指针出现在模型可见面（content/ 或 persona/skill）——Note 写不变量、不写文案；指针只进 YAML 注释/维护面`)
+      }
+    }
+  }
+  const collectStrings = value => {
+    if (typeof value === 'string') return [value]
+    if (Array.isArray(value)) return value.flatMap(collectStrings)
+    if (value !== null && typeof value === 'object') return Object.values(value).flatMap(collectStrings)
+    return []
+  }
+
   const files = markdownFiles(content)
   for (const rel of files) {
     if (rel === ALLOWED) continue
-    scan(`${CONTENT}/${rel}`, readFileSync(join(content, rel), 'utf8'))
+    const text = readFileSync(join(content, rel), 'utf8')
+    scan(`${CONTENT}/${rel}`, text)
+    scanLeak(`${CONTENT}/${rel}`, text)
+  }
+  // content 的 JSON/YAML 文本也要扫泄漏（seed / delivery-rules）；政策数字仍只扫 Markdown。
+  for (const rel of textFiles(content, /\.(?:json|ya?ml|txt)$/)) {
+    scanLeak(`${CONTENT}/${rel}`, readFileSync(join(content, rel), 'utf8'))
   }
   for (const dir of CODE_ROOTS) {
     const abs = join(root, dir)
     if (!existsSync(abs)) continue
     for (const rel of textFiles(abs, CODE_EXTS)) {
-      scan(`${dir}/${rel}`, readFileSync(join(abs, rel), 'utf8'))
+      const text = readFileSync(join(abs, rel), 'utf8')
+      scan(`${dir}/${rel}`, text)
+      if (dir.endsWith('presets') && rel.includes('/skills/') && rel.endsWith('.md')) scanLeak(`${dir}/${rel}`, text)
+      // persona `prefix:` 是 YAML **字符串值**，逐字进 prompt；解析后只扫字符串，YAML 注释不在值里。
+      if (dir.endsWith('presets') && /\.(?:yml|yaml)$/.test(rel)) {
+        try {
+          for (const value of collectStrings(loadCordisYaml(text))) scanLeak(`${dir}/${rel}`, value)
+        } catch (error) {
+          problems.push(`${dir}/${rel} YAML 不可解析（无法检查模型可见字符串）：${String(error).split('\n')[0]}`)
+        }
+      }
     }
   }
   problems.length === 0

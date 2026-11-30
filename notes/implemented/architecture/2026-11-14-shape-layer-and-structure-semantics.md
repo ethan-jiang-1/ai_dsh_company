@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/docs/markdown-shape.ts#scanDocument`
+> Pin: `tests/lib/docs/markdown-shape.property.spec.ts`
+> Supersedes: 无
+
 > （2026-11-14 落地）
 
 ## 问题

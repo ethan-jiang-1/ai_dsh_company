@@ -10,10 +10,14 @@ description: Use when writing or updating a file under notes/ and before claimin
 
 ## 步骤
 
-1. **先判“要不要写”，再判类，再搜。** 三个问题：这是**决定**还是**收据**？它**取代了谁**？**谁还会读**？
-   - 只有代码、测试与现行文档说不清的**持久理由**才写 Note；局部 UI、纯机械修正、轮次流水**不写**——
-     证据留在 commit/PR 与门禁红绿里。
-   - 收据（轮次收尾、探针首跑、发布记录、状态快照）→ `snapshots/receipts/` 或 `snapshots/`，**不进 `notes/`**。
+1. **先判“要不要写”，再判类，再搜。** 三个测试（全过才写）：
+   - **反事实**：删掉它，下一个 agent 会不会在同一交付面做一个更差的决定？不会 → 不写。
+   - **单一 owner**：它能指到一个现在就能打开的交付面吗？指不到 → 不是决定。
+   - **重开**：它挡住哪一个具体的、可能被重新提出的错误？说不出 → 是收据。
+   - 分流：决定 → `notes/`；收据/证据 → commit 或 `snapshots/receipts/`；现在时事实 → `docs/` 或代码；
+     没想清楚的思考 → `_backlog/issues/`；prompt 一句文案调优/局部 UI → 不写。
+   - **bug 修复默认不产 Note**：只有修复长出可复用规则（守卫 / 所有权边界 / 负向保证 / 重引入条件）才写，
+     且写规则、不写 bug 清单。判据 = [issue→note 材料](../../../_backlog/research/notes-governance/2026-11-30-note-routing.md)。
    - 是决定，再在活跃树（`notes/`、`docs/`、`_backlog/`）搜同一决定、同一机制或被否备选。
      完整取代 → 吸收独有理由后**同 diff 删旧文**并修入链；部分取代 → 双方互链、旧文加「被…取代」。
      都没搜就写 = 第二本账（D34/D36 两次实地案例）。
@@ -23,8 +27,10 @@ description: Use when writing or updating a file under notes/ and before claimin
    class 六选一：feature / bug-fix / simplification / architecture / process / testing（判据 = README §二）。
 3. **一篇一决定。** 标题 = 决定句（`# Agent Note: <决定>`，不带日期）。一轮里有多条互不相干的决定 → 多篇；
    一轮只有证据、没有持久理由 → 不写。
-4. **写骨架。** implemented = `## 问题` → `## 决定` → 技术节 → `## 备选方案` → `## 后果`；
-   proposed 再加 `## 提案` / `## 验收标准` / `## 风险`。备选只记录真实考虑过的，不编造；后果写**付出与买到**。
+4. **写骨架 + 三边。** implemented = `## 问题` → `## 决定` → 技术节 → `## 备选方案` → `## 后果`；
+   正文之前写 `> Owns:`（一个交付面，活跃树唯一）、`> Pin:`（具体门禁/spec 路径，或 `无 — 代价`）、
+   `> Supersedes:`（旧 Note 路径 / `部分 …` / `无`）。proposed 再加 `## 提案` / `## 验收标准` / `## 风险`。
+   备选只记录真实考虑过的，不编造；后果写**付出与买到**。提示词面写**行为不变量**，不抄文案。
 5. **证据只留指针。** `## 验证` 最多写「哪条检查钉住它 + 红长什么样」；命令输出、提交号、文件清单、
    覆盖率数字**不进 Note**——它们会腐烂，且属于 commit/CI/收据。未验的如实写未验，不写成绿。
 6. **事实落点保持现行。** 决定正文冻结（翻案 = 新 Note + 互链），但路径/符号/默认值随改动就地改新；
@@ -40,6 +46,9 @@ description: Use when writing or updating a file under notes/ and before claimin
 - [ ] 头部三行逐字合法（`# Agent Note:` / 空行 / `Status:`），状态与目录同轴。
 - [ ] 新写（日期 ≥ 2026-12-01）满足完整骨架：`## 问题` 开头 + `## 决定` + `## 备选方案` + `## 后果`。
 - [ ] 「备选方案」非空，且每条是真考虑过的（不是凑数的稻草人）。
+- [ ] 三边齐全：`Owns` 在活跃树唯一、`Pin` 是可解析的具体检查（或 `无 — 代价`）、`Supersedes` 有裁决。
+- [ ] 没把 prompt 文案抄进 `## 决定`；没在 `content/` 或 `SKILL.md` 写维护指针。
+- [ ] bug 修复：先答“长出了哪条可复用规则”，答不出就不写。
 - [ ] 验证节是**指针**：点名实跑的检查与红形态，没有粘贴输出/SHA/清单。
 - [ ] 若取代了旧 Note：旧文有回链（或已归档封存）；archived 未被回写。
 - [ ] `pnpm verify` 全绿（`notes-tree` / `notes-format` / `notes-supersession` / `notes-archive-seal`）。

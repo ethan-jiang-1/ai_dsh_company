@@ -48,6 +48,27 @@ Record the submission date, recipient or destination, and requested handling on 
 
 Do not describe the Note decision as "the receiver decides"; it is rule-bound, not discretionary.
 
+**What may become a Note — three tests.** `note` is not the default for material work; apply these before choosing it:
+
+1. **Counterfactual** — delete it: would the next agent make a worse decision on the same surface?
+2. **Single owner** — can it name one surface you can open now (code symbol / preset row / content section / gate / contract)?
+3. **Re-litigation** — which specific, plausible mistake does it prevent?
+
+All three pass → `note`. One fails → `implementation` (commit/contract) or `none`. The Note's `## 备选方案` must name the tempting wrong choice from test 3; if it cannot, test 3 is empty.
+
+**Bug track — default is no Note.** A fix is a defect card + `## 修复证据` (surface / red / green / commit) + the commit. Write a Note only when the fix yields a **reusable rule**: a new guard/gate, an ownership boundary, a negative guarantee, durable/wire semantics, a security rule, or a reintroduction condition. The Note owns the rule, not the bug list; its title is the rule sentence, and the bug card is only an upstream link. A "batch of N fixes" is a work log, not a decision.
+
+**Five-way routing:**
+
+| What you have | Home |
+|---|---|
+| one decision + losing alternatives + cost + one owner + one pin | `notes/implemented/` |
+| approved, not implemented | `notes/proposed/` |
+| unconfirmed thinking | `_backlog/issues/` or `research/` |
+| present-tense facts / contracts / usage | `docs/` or code |
+| this round's evidence / commands / SHAs / coverage | commit / PR / `snapshots/receipts/` |
+| prompt wording tweak / local UI | no Note; commit message |
+
 **Landing after the decision:**
 
 - conclusion confirmed, downstream request still with the user → `request: pending`; record `destination = user (YYYY-MM-DD)`; the card may close, but the user owns the pending request;

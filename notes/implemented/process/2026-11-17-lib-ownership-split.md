@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/README.md`
+> Pin: `tests/repo/structure/layering.spec.ts`
+> Supersedes: 无
+
 > （2026-11-17 落地；任务源 = 用户「长期做正确的做法，不要短视」「有些文件可能是应该移到别处去」「确保挪动之后没有引入任何副作用」）
 
 > 上游 = [D63](../../../docs/decisions.md#d63) 的分类法（管道件非面、跟消费者住）+ [D64](../../../docs/decisions.md#d64) 的根名统一；本轮把「跟消费者住」从**面**贯彻到**库**。

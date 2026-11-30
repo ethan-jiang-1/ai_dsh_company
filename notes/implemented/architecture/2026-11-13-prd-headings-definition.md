@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/content/templates/prd.md`
+> Pin: `tests/content/requirements-templates.spec.ts`
+> Supersedes: 无
+
 > （2026-11-13 落地）
 
 ## 问题

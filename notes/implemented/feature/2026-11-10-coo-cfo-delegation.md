@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/presets/ceo/agent.cordis.yml`
+> Pin: `tests/presets/presets.spec.ts`
+> Supersedes: 无
+
 > （2026-11-10 落地；验证见下）
 
 上游 = [COO/CFO 通道卡](../../../_backlog/_archive/settled_issues/2026-11-10-coo-cfo-delegation.md)；

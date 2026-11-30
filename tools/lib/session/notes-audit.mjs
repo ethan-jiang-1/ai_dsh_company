@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, normalize } from 'node:path'
 import { headingSections, noteStatusLines, structuralLines } from '../core/repo-markdown.mjs'
+import { edgeValue, parseNoteEdges } from '../core/agent-note-edges.mjs'
 
 const NOTE_DATE = /^(\d{4}-\d{2}-\d{2})-/
 const NOTE_LINK = /\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g
@@ -215,6 +216,7 @@ export function auditNotes(notes, options = {}) {
     const missingBacklinks = inboundMissing
       .filter(item => item.file === file)
       .map(item => ({ line: item.line, target: item.target }))
+    const edges = parseNoteEdges(note.text).edges
     return {
       file,
       date: noteDate(file),
@@ -227,12 +229,26 @@ export function auditNotes(notes, options = {}) {
       outbound: links.length,
       receipt,
       hasDecision: hasDecisionSection(note.text),
-      deadPaths: deadPaths(root, note.text, exists),      missingBacklinks,
+      deadPaths: deadPaths(root, note.text, exists),
+      missingBacklinks,
       statusMismatch: file.includes('/implemented/') && statusKind(status) !== 'implemented',
+      owns: edges.Owns === undefined ? undefined : edgeValue(edges.Owns),
+      pin: edges.Pin === undefined ? undefined : edgeValue(edges.Pin),
+      supersedes: edges.Supersedes === undefined ? undefined : edgeValue(edges.Supersedes),
     }
   })
 
   const pick = predicate => rows.filter(predicate).map(row => row.file)
+  const ownsCount = new Map()
+  for (const row of rows) {
+    if (row.lifecycle !== 'implemented' || row.owns === undefined) continue
+    const list = ownsCount.get(row.owns) ?? []
+    list.push(row.file)
+    ownsCount.set(row.owns, list)
+  }
+  const duplicateOwns = [...ownsCount.entries()]
+    .filter(([, files]) => files.length > 1)
+    .map(([owns, files]) => ({ owns, files }))
   return {
     rows,
     summary: {
@@ -249,6 +265,10 @@ export function auditNotes(notes, options = {}) {
       orphans: pick(row => row.lifecycle === 'implemented' && row.inbound === 0),
       orphansAnyDoc: pick(row => row.lifecycle === 'implemented' && row.inboundAny === 0),
       statusMismatch: pick(row => row.statusMismatch),
+      unowned: pick(row => row.lifecycle === 'implemented' && row.owns === undefined),
+      unpinned: pick(row => row.lifecycle === 'implemented' && row.pin === undefined),
+      noSupersedes: pick(row => row.lifecycle === 'implemented' && row.supersedes === undefined),
+      duplicateOwns,
     },
   }
 }

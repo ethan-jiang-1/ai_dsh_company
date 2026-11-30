@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `docs/architecture.md`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-10 由原 design/architecture 稿转为 Note；现行语义以 `contracts/` 与 `docs/architecture.md` 为准，本 Note 只留决定与理由）
 > 上游 = [docs-dsh-alignment](../../../_backlog/_archive/settled_issues/2026-11-10-docs-dsh-alignment.md)（步 3：design/ → notes/ + architecture.md）
 

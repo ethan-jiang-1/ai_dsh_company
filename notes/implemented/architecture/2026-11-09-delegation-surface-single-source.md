@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/delegation/retry-policy.ts#SUBAGENT_RETRY_SURFACE`
+> Pin: `tests/presets/delegation-retry.spec.ts`
+> Supersedes: 无
+
 > 部分取代 [2026-11-09-presets-delegation-model](2026-11-09-presets-delegation-model.md) 的 retry 注册面/深度与合同载体状态（2026-11-09，BUG-049/045）。
 
 > （2026-11-09 交付；上游 = [BUG-049](../../../_backlog/_archive/fixed_bugs/BUG-049-model-contract-retry-drift.md) + [BUG-045](../../../_backlog/_archive/fixed_bugs/BUG-045-subagent-retry-depth-budget-bypass.md)；模型重构的同一根因：期望源不覆盖后加能力面）

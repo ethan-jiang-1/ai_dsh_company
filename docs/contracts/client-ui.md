@@ -32,6 +32,5 @@
 
 - **读写分离与投影去轮询**：读盘经 `remote.workspaceFiles`（强制消费 `eof`/`skipped`/`headerOk`/`badRows`），写动作经 `remote.commands.execute`。Host 只读投影 `companySessionPulse`（`src/host/delegation/company-session-pulse.ts`）随 `sessions.list` 推送修订号驱动失效重读，配合 `document.visibilityState` 门控消除后台盲轮询；跨会话待办重建见 [D67](../decisions.md#d67)。
 - **双层双语表达**：主视图克制人话零黑话，审计与边界详情留 `Tooltip` 或折叠块；文案 `zh`/`en` 对称（默认 `zh`）住 `src/client/locales.ts`，角色表达走 `src/client/roles.ts`（[i18n-pilot](../../notes/implemented/feature/2026-11-12-i18n-expression-role-pilot.md)，流程 = `company-ui-change-definition` skill）。
-  - 响应与本地化历史收口见 [r1](../../notes/implemented/bug-fix/2026-11-27-ux-ui-audit-batch-fixes.md) · [r2](../../notes/implemented/bug-fix/2026-11-27-ux-ui-round2-batch-fixes.md) · [r3](../../notes/implemented/bug-fix/2026-11-27-ux-ui-round3-batch-fixes.md)。
 - **错误环回传**：异常进 `window.__DSH_COMPANY_ERRORS__`（过滤策略见 [benign-notices](../../notes/implemented/bug-fix/2026-11-13-client-error-ring-benign-notices.md)），节流经 `/company-diagnostics` 写 `$DSH_HOME/logs/company-client-errors.log`。
 - **多视口几何与开发者导览**：`cdp-probe.mjs --audit-layout` 守卫 `1440×900` / `1280×800` / `960×720` × `Light / Dark` 零溢出与主对话高度 ≥ 65%；完整 12 项「体验 ↔ DSH API ↔ 源码入口」对照表见 [src/README](../../packages/company-pack/src/README.md#dream-team--dsh-客户端能力对照导览12-项示范矩阵)。

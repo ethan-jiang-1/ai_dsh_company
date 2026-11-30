@@ -119,6 +119,9 @@ const scanBarePaths = (files, hit) => {
   for (const rel of files) {
     const lines = readFileSync(join(root, rel), 'utf8').split('\n')
     lines.forEach((line, i) => {
+      // 三边是机器字段（`notes-format` 负责路径存在 + 锚点可见 + 唯一性），不是散文指针：
+      // 这里跳过整行，避免 `#anchor` 与 `Pin: 无 — 代价` 被当成裸路径；负例留证 2026-11-30 见 notes-format 注释。
+      if (/^\s*>\s*(?:Owns|Pin|Supersedes):/.test(line)) return
       for (const m of line.matchAll(/`([^`\n]+)`/g)) {
         let raw = m[1].replace(/^\.\//, '').replace(/\/+$/, '')
         if (!TOP_DIRS.some(d => `${raw}/`.startsWith(d))) continue

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/delegation/seat.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-11；上游 = BUG-076/077/078；host 模型可见行为 + content + 文档）
 > 上游 = [BUG-076](../../../_backlog/_archive/fixed_bugs/BUG-076-support-root-still-has-team-tools-policy.md) · [BUG-077](../../../_backlog/_archive/fixed_bugs/BUG-077-teammate-header-omits-team-collaboration.md) · [BUG-078](../../../_backlog/_archive/fixed_bugs/BUG-078-teammate-dead-subagent-control-tools.md)
 

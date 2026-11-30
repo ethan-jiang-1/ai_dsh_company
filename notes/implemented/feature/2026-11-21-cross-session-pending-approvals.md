@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/client/presence/attention-history.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-21）
 > 上游 = [BUG-292](../../../_backlog/_archive/fixed_bugs/BUG-292-cross-session-pending-approvals-not-aggregated.md)
 
@@ -27,14 +31,6 @@ Status: implemented
   用 `session/page` 已经能读，不必新增面。暂不做（若将来 page 的 N 次往返成为瓶颈，再立项）。
 - **只把文案写成「本会话」（上一版 C）**：跨会话其实可做，文案缩水是错的方向；本轮把 C 的文案改回
   「本会话与同工作区其它会话里挂着的审批都会出现在这里」。否。
-
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 | 写载体 |
-|---|---|---|---|
-| 跨会话重建（探游标 + 取一页 + asked/decided 配对） | `packages/company-pack/src/client/presence/attention-history.ts` | 待办页签的 `pageHistory` 注入面 | `remote.session.page` |
-| 候选范围与 cap 20 / 15s 重读 | `packages/company-pack/src/client/tabs/AttentionTab.tsx` | 同上 | 会话列表快照（`sessions.byId`） |
-| 接线（page 面下沉） | `packages/company-pack/src/client/index.ts` + `tabs/company-tab-registration.ts` | 页签注入 | 注册处闭包 |
 
 ## 验证
 

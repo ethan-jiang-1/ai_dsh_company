@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10（补记）｜状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [docs-layer-restructure Note](../../../notes/implemented/process/2026-11-10-docs-layer-restructure.md)
+> **结论/去向**：none — 2026-11-30 Note 删除（收据；理由见 [notes 处置卡](../../issues/2026-11-30-notes-corpus-disposition.md)）
 > ｜ 审查：用户 — 2026-11-10 答复“都提交”＝接受本次形状（14 处内容值修正与 design/index 两个大偏离另卡）。
 >
 > ⚠ **本卡是补记**：改动已直接落在工作树（2026-11-10），未先立卡、未先给 dry-run、未等用户点头。用户当场指出“应该显性化、落 issue backlog”。裁决权在用户：接受 → commit + Note + 归档；不接受 → 还原。流程问题见「流程问题」。

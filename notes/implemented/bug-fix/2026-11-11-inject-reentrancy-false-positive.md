@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/prompt/delegation-contracts.ts`
+> Pin: `tests/host/index/inject-reentrancy.spec.ts`
+> Supersedes: 无
+
 > （2026-11-11；上游 = BUG-074；负知识 + 守卫钉子，无产品行为变化）
 > 上游 = [BUG-074](../../../_backlog/_archive/fixed_bugs/BUG-074-per-agent-inject-not-reinstalled-on-service-change.md)
 

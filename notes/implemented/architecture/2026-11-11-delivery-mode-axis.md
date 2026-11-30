@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/delivery-mode-sources.mjs`
+> Pin: `tests/checks/two-axis-gates.test.mjs`
+> Supersedes: 无
+
 > （2026-11-11 落地；验证见下）
 
 > **后续（2026-11-11 v2）**：新增 `/delivery check` 与硬件能力前置；本 Note 的“v1 不做 /delivery check”

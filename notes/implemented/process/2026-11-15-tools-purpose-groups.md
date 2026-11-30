@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/checks-index.mjs#TOOL_GROUPS`
+> Pin: `script-index`
+> Supersedes: 无
+
 > （2026-11-15 落地；任务源 = 用户点名「工具也应当有目录结构」）
 
 > **被 [2026-11-16-maintenance-surface-declaration-and-migration](2026-11-16-maintenance-surface-declaration-and-migration.md) 部分取代（2026-11-16）：** `observe/` 组解散（7 件迁 `probes/analyze/`），工具面四组 → 三组；其余决定（保留 `tools/` 名、按用途分组、lib/drivers/archive 实现层、默认 dry-run）仍现行。

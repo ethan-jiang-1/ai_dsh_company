@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/markdown-links.mjs#validateMarkdownLinks`
+> Pin: `md-links`
+> Supersedes: 无
+
 > （2026-11-25）
 > 动机 = 源码 handoff 接手评估 L2：CI run 45421906380 连红 22 次、本机 `verify ALL PASS`
 

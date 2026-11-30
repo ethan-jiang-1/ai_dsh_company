@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/content/manifest.json`
+> Pin: `content-manifest`
+> Supersedes: 无
+
 > （2026-11-09；卡已归档；真模型 preset smoke 未跑，边界见「未验」）
 > 上游 = [问题卡](../../../_backlog/_archive/settled_issues/2026-11-09-company-specificity-externalization.md)
 > （研究题 = [company-specificity-externalization](../../../_backlog/_archive/research/company-specificity-externalization/README.md)）

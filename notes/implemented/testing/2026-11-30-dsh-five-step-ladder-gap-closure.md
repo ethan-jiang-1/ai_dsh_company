@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tests/failure-classes.md`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-30）
 > 决策号：D78（[decisions.md](../../../docs/decisions.md#d78)）
 

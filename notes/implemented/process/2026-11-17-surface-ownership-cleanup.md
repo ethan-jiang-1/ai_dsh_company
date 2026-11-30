@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `docs/policy.md#P6`
+> Pin: `tests/repo/structure/face-boundaries.spec.ts`
+> Supersedes: 无
+
 > （2026-11-17；任务源 = 用户「把文件整理到最合适的位置，确保声明和真正一致；移动不要副作用，长期正确」）
 
 > 上游 = [D65](../../../docs/decisions.md#d65) 的库归属分层。本轮把「声明 ↔ 实盘」的剩余漂移收口，并把归属变成 import 边级守卫。

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/company/delegation-model.mjs#CHANNELS`
+> Pin: `tests/contract/delegation-channel-parity.spec.ts`
+> Supersedes: 无
+
 > （2026-11-11；上游 = 委派合同事实纠偏卡；只改模型/合同/文档/测试，不改运行时行为）
 > 上游 = [委派合同事实纠偏](../../../_backlog/_archive/settled_issues/2026-11-11-delegation-contract-truth.md)
 

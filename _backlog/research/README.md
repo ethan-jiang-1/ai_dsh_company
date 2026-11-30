@@ -58,7 +58,9 @@ opened: YYYY-MM-DD
 
 ## 索引
 
-**当前活跃研究题 0 项**。
+**当前活跃研究题 1 项**。
+
+- [notes-governance](notes-governance/README.md) — notes 三类病的实测与根因、issue/bug→Note 转化边界、提示词面契约；消费者 = 2026-11-30 四张治理卡。
 
 （2026-11-29 agent-eval-and-harness-evolution 随 Eval Wave 4 末张问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 

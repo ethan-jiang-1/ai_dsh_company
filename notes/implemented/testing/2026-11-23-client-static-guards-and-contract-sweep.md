@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/presence/attention.ts#AttentionWhatToken`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-23）；批准：用户 2026-11-23「同意按这个落地，记着需要高质量的落地」「……那我们就 set up goal 推动落地吧」（R1/R2/R3 直接设为阻断防线、R4 保留只读基线）。
 
 ## 问题
@@ -33,15 +37,6 @@ Status: implemented
 - **基于 `oxlint` `jsPlugins` 编写 R1**：`oxlint 1.81.0` 的 `jsPlugins` 尚处 alpha 且无 TypeChecker，无法追踪 `Promise<WorkspaceTextRead>` / `Result` 等跨调用结构字段消费；改为零新依赖的 TS Compiler API。
 - **一次性启用 `oxlint` 全量 React Compiler 规则与全仓清理 R4**：`react/set-state-in-effect` 对已有受控同步/异步效应存在误报，一次性改造 57 处静默 `catch` 与 `failOpenUndefined` 范围过大且易改坏语义；保留 R4 只读计数，分阶段增量收口。
 - **把 `src/lib/**` 一刀切禁绝所有 CJK**：`src/lib/docs/prd-check.ts`、`cultivation-context.ts` 等非 UI 解析器含合法中文章节正则与面向命令行的诊断提示，硬归零会造成大量假阳或无收益重写；改为按文件严格棘轮 + 新文件 0 容忍 + `lib/presence/attention.ts` 归零。
-
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 / 写载体 |
-|---|---|---|
-| hooks 与通用 correctness 规则 | [`.oxlintrc.json`](../../../.oxlintrc.json) | `pnpm lint`（oxlint）读；无运行态写入 |
-| R1–R4 领域静态规则与 lib 棘轮 | [`checks/lib/company-static-audit.mjs`](../../../checks/lib/company-static-audit.mjs) | [`company-static-audit.mjs`](../../../checks/audit/company-static-audit.mjs) 与 `pnpm lint` 读；扫描 `packages/company-pack/src/**` |
-| 待办跨语言条目摘要 token | [`AttentionWhatToken`](../../../packages/company-pack/src/lib/presence/attention.ts) | [`AttentionTab.tsx`](../../../packages/company-pack/src/client/tabs/AttentionTab.tsx) `formatAttentionWhat` 按 `t` 渲染；[`locales.ts`](../../../packages/company-pack/src/client/locales.ts) 持 zh/en |
-| 全 Slot 真实注入首帧守卫 | [`company-client-composition.spec.ts`](../../../tests/client/company-client-composition.spec.ts) | 读取实包导出的 slot registry，在 `happy-dom` 执行 `inject()` + `createRoot` |
 
 ## 落地证据
 

@@ -96,6 +96,24 @@ Status: <状态>
 状态行不带日期、不带括号：文件名载日期，git 载其余；「以修订稿通过」是正文内容。原因只属于 `rejected`——
 读者来看的就是这个裁决。
 
+### 三边（2026-12-01 起的新 implemented Note）
+
+`Status:` 之后、正文之前写三行：
+
+```markdown
+> Owns: `packages/.../handbook.ts#registerHandbook`
+> Pin: `tests/.../handbook.spec.ts`
+> Supersedes: 无
+```
+
+`Owns` = 这篇 Note 约束的**那一个**交付面（仓库根相对路径；`vendor/`/`runtime/` 除外；`#anchor` 可选，要按词边界/标题找得到；新写 implemented 内唯一）。
+`Pin` = 违反时哪条检查会红（具体门禁 id，或 `checks/ tests/ snapshots/` 下的**文件**；目录/越界/聚合命令都不算；写不出就 `无 — 代价`）。
+`Supersedes` = 写之前搜到的旧 owner（`notes/.../file.md` / `部分 <path>` / `无`）。
+
+只对文件名日期 ≥ 2026-12-01 的 implemented Note 强制；存量由处置轮回填（`notes:audit` 打缺边计数，不红）。
+提示词面写**行为不变量**，不抄文案；`content/**`（含 JSON/YAML）、`SKILL.md` 与 persona 字符串不写维护指针，
+`presets/*/agent.cordis.yml` 的 YAML 注释可以。完整判据 = [agent-note-definition](../.agents/skills/agent-note-definition/SKILL.md)。
+
 ### 正文骨架
 
 正文第一节是 `## 问题`：动机要能脱离方案独立成立（**新写**如此；迁移前的存量见下方「生效日与存量」）。
@@ -165,7 +183,7 @@ Status: <状态>
 | 门禁 | 判据 |
 |---|---|
 | `notes-tree` | 顶层 lifecycle 闭集、二级 class 闭集、深度 3、文件名 `yyyy-mm-dd-slug.md`、根文件白名单、`INDEX.md` 红。 |
-| `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载。 |
+| `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载、**三边（`Owns` 存在/唯一/锚点可见、`Pin` 可解析、`Supersedes` 可解析）**。 |
 | `notes-archive-seal` | `archived/` 只许 class 目录 + `AGENTS.md` + `manifest.json`；每件 sha256 与 manifest 一致；**append-only**（相对 HEAD 不许改/删已封存项）。 |
 | `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 目标豁免：冻结层不回写）。 |
 | `proposal-scheduled` | `proposed/` 只收已批 RFC：头部 12 个结构行内有「批准：」、`## 验收标准` 非空、状态仍是 `Status: proposed`。 |
@@ -175,32 +193,30 @@ Status: <状态>
 
 ## 八、与借源仓的对齐与偏离（2026-11-30）
 
-**全量借**（此前只借了分类与证据门槛，见 [_backlog 研究归档](../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)；
-那一轮判「孙目录不借」，本轮由用户裁定推翻并整体对齐）：`{lifecycle}/{class}/` 闭集路径、统一头部与状态语法、
-三套 lifecycle 骨架、`## 备选方案` 必载、禁提案期标题、归档哈希封存与 append-only、取代检查与合并删除、
-「先删后档」的语义判据与成对样例、按目录自动注入的 `AGENTS.md` 门牌。
+**全量借**：`{lifecycle}/{class}/` 闭集路径、统一头部与状态语法、三套骨架、`## 备选方案` 必载、禁提案期标题、
+归档哈希封存与 append-only、取代检查与合并删除、「先删后档」判据与样例、按目录注入的 `AGENTS.md` 门牌。
+来源与研究归档 = [_backlog 研究归档](../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)。
 
-**本地偏离**（每条都有理由，不是惯性）：
+**本地偏离**（每条都有理由）：
 
-1. **中文单语**：借源仓的 `.zh.md` + sidecar 三件套是为公开文档；本仓读者只有中文维护者（§六）。
-2. **`notes/` 留在仓根**：不搬 `.agents/notes/`；位置不影响制度（2026-11-13 用户已两次确认）。
-3. **保留决策台账** [`docs/decisions.md`](../docs/decisions.md)：借源仓用「no index + 全文检索」；
-   本仓的 D 号是跨仓引用的稳定身份（38 处外部引用），且只做路由、正文仍归 Note。台账不扩张成第二个索引：
-   只有跨切面、会被反复引用的决定才领 D 号。
-4. **收据层移出 notes**：借源仓没有任何收据目录，证据归 commit/PR/门禁。本仓 2026-11-30 把 36 篇收据
-   迁到 [`snapshots/receipts/`](../snapshots/receipts/README.md)（只读证据，不是决定），`notes/` 里不再有第二种「已结流水」。
-5. **`rejected/` 语义**：本仓历史上还收「结论错误的研究稿」；迁移后统一为「被否的提案快照」，
-   研究稿归 `_backlog/_archive/research/`。
-6. **迁移期一次性归一（不是日常许可）**：2026-11-30 首次迁移时，全部存量（含归档）在封存**之前**统一改写了：
-   头部三行、`## 输掉的方案`→`## 备选方案`、`## 验证（…）`→`## 验证`、`## 后果与边界`→`## 后果`；旧状态行里的
-   批准/授权/语义审/上游/取代逐字提为引用块；frontmatter 行加 `迁移前 frontmatter：` 前缀后同样保留（不丢内容）。封存后正文零改动，日常归档只做 §三 四件事。
-7. **`.json` 伴生件**：升 pin 人审证据（`notes/archived/process/<日期>-pin-review-*.json`）与 Note 同目录、
-   同日期前缀；manifest 只封哈希，**不要求** Markdown 头（它被 `sync-dsh.mjs` 当 JSON 解析）。
-8. **骨架祖父（2026-12-01 前）**：迁移前写成的 Note 中，88/157 没有 `## 问题` 开头、102/157 没有 `## 后果`；
-   这些不追补（§五「生效日与存量」），新写的一律完整骨架。
+1. **中文单语**：借源仓的 `.zh.md` + sidecar 是为公开文档；本仓读者只有中文维护者（§六）。
+2. **`notes/` 留在仓根**：不搬 `.agents/notes/`；位置不影响制度（2026-11-13 用户两次确认）。
+3. **保留决策台账** [`docs/decisions.md`](../docs/decisions.md)：D 号是跨仓引用的稳定身份，只做路由、正文归 Note；
+   只有跨切面、会被反复引用的决定才领 D 号，不扩张成第二索引。
+4. **收据层移出 notes**：证据归 commit/PR/门禁；36 篇收据迁 [`snapshots/receipts/`](../snapshots/receipts/README.md)，
+   `notes/` 里不再有第二种「已结流水」。
+5. **`rejected/` 语义**：统一为「被否的提案快照」；结论错误的研究稿归 `_backlog/_archive/research/`。
+6. **迁移期一次性归一（不是日常许可）**：2026-11-30 首次迁移在封存前统一改写了头部、章节名与旧状态行；
+   封存后正文零改动，日常归档只做 §三 四件事。
+7. **`.json` 伴生件**：升 pin 人审证据与 Note 同目录；manifest 只封哈希，不要求 Markdown 头。
+8. **三边（`Owns` / `Pin` / `Supersedes`）**：vendor 没有这三行；本仓产品是代码 + 提示词组成的智能体，
+   提示词没有编译器兜底，所以把「约束哪个面、哪条检查会红、取代了谁」做成机器可读；只对 2026-12-01 起的
+   implemented Note 强制，存量由处置轮回填。语义对错仍归人读。
 
 ## 九、长期维护
 
+- **点查与漂移**：`pnpm notes:for <path>` 按 `Owns` + 正文链接出候选（含 archived）；`pnpm notes:drift` 看 owner 面是否在 Note 最后一次编辑后变过（git；未跟踪回退 mtime）；pin 没了/零入链由 `notes:audit` 单独报。两者都是待读队列，不是门禁。
+- **触碰即采用**：改到哪篇 Note，哪篇补三边；不搞一次性 159 篇大迁移，存量由处置批补。
 - **写侧防复发**：新 Note 说「取代/部分取代」时，同 diff 做三件事——① 旧 implemented Note 文首加「被…取代」指针
   （旧文已无现行内容则 `git mv` 到 `archived/{class}/` 并封存）；② 新 Note 的 `## 备选方案` 载明旧决定；
   ③ archived 不回写，由新 Note 单侧承载指针。**没有回链的取代 = 未收口。**
@@ -213,5 +229,3 @@ Status: <状态>
   不设日历、不建第二套决定清单（台账只路由，目录树 + 全文检索仍是清单）。
 - **删除授权**：收据/流水不再进 `notes/`；删除现行 rationale owner、或整篇删除仍有引用的 Note 需用户点头；
   其余按 §三 判据执行，git 保留历史。
-- **主动卫生（不等日历）**：写之前先问三句——这是**决定**还是**收据**？它**取代了谁**？**谁还会读**它？
-  答不上第一篇就说明该写 commit，不是 Note。

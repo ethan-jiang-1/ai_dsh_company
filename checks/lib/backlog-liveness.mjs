@@ -15,16 +15,21 @@
 //   「双轨状态生命周期」「缺陷的通道」；负例留证见新增块注释。
 // 2026-11-10（卡 _backlog/issues/2026-11-10-materiality-and-trace-decision.md 落地）：归档卡 `去向=note` 的落点
 //   必须解析到 notes/ 下真实文件（见下方 settled_issues 分支的检查块；负例留证 = checks/gates/backlog-liveness.mjs 头注）。
+// 2026-11-30（issue→note 边界）：归档 `去向=note` 且 `opened ≥ 2026-12-01` 时，目标 Note 必须有 `Owns`/`Pin`。
+//   为什么：note 不是材料性的默认落款；三问准入的机械面 = 目标 Note 的三边。老卡祖父豁免。
+//   负例留证 2026-11-30：临时卡 `2026-12-01-zz-edge-red`（opened 2026-12-01，去向链到无三边 Note）→ 红；删 → 绿。
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { markdownLinkTargets } from '../../tools/lib/core/markdown-links.mjs'
 import { parseFrontmatter, sectionBody as readSectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
+import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.mjs'
 
 export function backlogLivenessProblems(backlogRoot) {
   const problems = []
   const effectiveDate = '2026-10-09'
   // 归档卡的 `去向` 落点以 notes/ 为基准（本仓布局 = <repo>/_backlog + <repo>/notes）。
   const notesRoot = resolve(backlogRoot, '..', 'notes')
+  const repoRoot = resolve(backlogRoot, '..')
   const pools = ['issues', 'bugs', 'research', 'methods', '_archive/settled_issues',
     '_archive/suspended_issues', '_archive/fixed_bugs', '_archive/suspended_bugs',
     '_archive/research', '_archive/legacy']
@@ -294,12 +299,32 @@ export function backlogLivenessProblems(backlogRoot) {
           //   生效日 = 2026-11-03（与去向封闭集同一生效日），旧卡祖父豁免、不回填正文。
           if (dest === 'note') {
             const destLine = headText(text).split('\n').find(line => /去向\s*[:：=＝]/.test(line)) ?? ''
-            const resolved = [...markdownLinkTargets(full, destLine)].some((target) => {
+            const noteTargets = [...markdownLinkTargets(full, destLine)].filter((target) => {
               const inside = relative(notesRoot, target)
               return inside !== '' && !inside.startsWith('..') && !isAbsolute(inside) && isFile(target)
             })
-            if (!resolved)
+            if (noteTargets.length === 0)
               problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=note」的落点未解析到 notes/ 下的真实文件——写 Markdown 链接到 Note（链到卡自己/inline code/散文都顺不上理由）`)
+            // 2026-11-30（issue→note 边界）：归档卡把 `note` 当默认落款时，目标 Note 必须有交付面与检查。
+            //   为什么：三问准入（反事实/单一 owner/重开）在卡上只有散文，落点是唯一机械面；目标 Note 没有
+            //   `Owns`/`Pin` 就说明它不是决定，是流水。只对新卡（opened ≥ 2026-12-01）生效；老卡祖父豁免。
+            //   负例留证 = checks/lib/backlog-liveness.mjs 头注与 issues/2026-11-30-backlog-note-handoff-boundary.md。
+            if (noteTargets.length > 0) {
+              // 唯一解析 = agent-note-edges；日期轴 = **Note 文件名日期**（不是卡的 opened）。
+              // 老 Note（< 2026-12-01）由 noteEdgeProblems 自己豁免，避免新卡落到旧 Note 时误红。
+              const target = noteTargets[0]
+              const targetDate = /^(\d{4}-\d{2}-\d{2})-/.exec(basename(target))?.[1] ?? ''
+              const missing = noteEdgeProblems({
+                root: repoRoot,
+                file: relative(repoRoot, target),
+                text: readFileSync(target, 'utf8'),
+                date: targetDate,
+                lifecycle: 'implemented',
+              }).filter(problem => problem.includes('Owns') || problem.includes('Pin'))
+              if (missing.length > 0) {
+                problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=note」的目标 Note 未满足三边：${missing.join('；')}`)
+              }
+            }
           }
         }
       }

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/logging/host-observability.ts`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （2026-11-28）
 > 取代：无（与既定 Note 共存）
 > 上游卡：[运行态结构化留痕补齐与多角色动议诊断探针体系](../../../_backlog/_archive/settled_issues/2026-11-28-runtime-logging-and-diagnostic-probes.md)
@@ -30,16 +34,6 @@ Status: implemented
 - **自建独立 `company-host-events.jsonl` 与专有写入 API**：命令审计和会话决策在 DSH 里已有原生载体（`command/*`、`appendPluginRecord`），自建文件会引入第二事实源、时间戳对齐脆弱且无法随 `/export` 与 Session Inspector 流转。
 - **进程级日志只放内存环、不落盘**：产品态 `dsh --profile company` 无外部 stdout 重定向，进程崩溃或重启后 `write-gate`/`lease` 现场即失；用单一常驻 Cordis exporter 复用既有 256 KiB 轮转日志低成本闭环。
 - **单开 `pnpm probe:motion` 脚本并向模型 `additionalContexts` 注入运行期反模式软提醒**：复用 `pnpm diagnose --tree` 避免脚本面膨胀；反模式先做纯事后只读体检收集多场数据，不贸然污染模型上下文与 KV cache。
-
-## 状态事实与载体
-
-| 面 | 载体 | 边界 |
-|---|---|---|
-| Host 原生留痕与常驻 exporter | [host-observability.ts](../../../packages/company-pack/src/host/logging/host-observability.ts) / [index.ts](../../../packages/company-pack/src/index.ts) | `levels: { default: 2 }` 仅收 `company:*`；`ignorable: true` 只写诊断留痕不存业务状态；全量 `try/catch` fail-safe |
-| 控制面埋点与掉锁写闸 | [prd-gate.ts](../../../packages/company-pack/src/host/commands/prd-gate.ts) / [team-seat-guard.ts](../../../packages/company-pack/src/host/delegation/team-seat-guard.ts) / [subagent-retry.ts](../../../packages/company-pack/src/host/delegation/subagent-retry.ts) / [delegation-control.ts](../../../packages/company-pack/src/host/delegation/delegation-control.ts) / [lease.ts](../../../packages/company-pack/src/host/run-bundle/lease.ts) / [write-gate.ts](../../../packages/company-pack/src/host/run-bundle/write-gate.ts) / [runtime-guard.ts](../../../packages/company-pack/src/host/run-bundle/runtime-guard.ts) | 掉锁即停心跳定时器与实时停写；`subagent-retry` 五条出口统一走 `emitRetryTrace` |
-| 现场自检命令 | [client-diagnostics.ts](../../../packages/company-pack/src/host/commands/client-diagnostics.ts) | 实时读 `companyWriteBlockReason()` 与 `readCompanyLeaseStatus()`；en 输出零 CJK 与零裸 ISO 戳 |
-| Dev 调试 overlay 与排障文档 | [debug.overlay.yml](../../../tools/dev/overlays/debug.overlay.yml) / [dev-install.mjs](../../../tools/lib/core/dev-install.mjs) / [company.mjs](../../../tools/dev/company.mjs) / [dev-product-parity.mjs](../../../checks/gates/dev-product-parity.mjs) / [run-ops.md](../../../docs/guides/run-ops.md) | dev-only，不改变产品包 `cordis.patch.yml`；`--patch` 路径按 caller cwd 归一至 `--` 前 |
-| 多角色离线诊断探针 | [session-diagnose.mjs](../../../tools/lib/session/session-diagnose.mjs) / [diagnose-probe.mjs](../../../probes/analyze/diagnose-probe.mjs) | 严格单 workspace bucket 寻址；`fork` 跳过继承前缀；纯事后只读体检，不改会话与模型上下文 |
 
 ## 验证
 

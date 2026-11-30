@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/notes-tree.mjs`
+> Pin: `tests/checks/notes-tree.test.mjs`
+> Supersedes: 无
+
 > （2026-11-14；批准：用户 2026-11-14「严格按照我们 repo 的流程准备推动落地」；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-14-notes-tree-and-carrier-gates.md)；研究 = [dsh-notes-flow-borrow](../../../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)）
 
 ## 决定
