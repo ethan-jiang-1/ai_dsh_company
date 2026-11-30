@@ -45,6 +45,7 @@ source tools/dev/env.sh && node runtime/tmp/ux-explore/explore.mjs r1-status
 
 1. **工具面**：角色手上有 shell，模型的习惯动作是用 `ls`/`tail` 看盘；而 `workspace-write` 下 shell 不在沙箱内 ⇒ 必然升级。会话事件序列（`session.v4.jsonl`）：`tool/call bash` → `tool/result Error: sandbox mode "workspace-write" is requested but no sandbox backend is usable on this host …` → 模型补 `justification` 重试 `bash` → `approval/asked {toolName:bash, reason:"escalate sandbox to danger-full-access: …"}`。
 2. **文案面**：那条错误串直接写「otherwise switch the consumer to danger-full-access」——**升级申请是文案教出来的**，不是模型乱来。
+   `tool-bash` 的入参还接受 `sandbox_permissions`：模型可以**在一次调用里直接声明要 danger-full-access**（r4 实见），不需要任何额外脚手架。
 3. **内容面自相矛盾**：角色 skill 明写不许跑 shell——`mrd-playbook:40`「roles never run them or write check scripts in bash」、`prd-playbook:39`、`eng-workflow:16` 同义——却仍挂着 bash 工具；`assembling-the-team:91` 还留着「or let CMO use web/bash first」这句邀请。
 4. **历史规模**：`company-workspace` 405 场会话里 **173 场**出现 bash 调用（单场最高 151 次）——本机每一条都是一张全权审批卡。
 
