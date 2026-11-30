@@ -91,3 +91,7 @@ Status: implemented
 `notes-supersession ×158` / `proposal-scheduled ×1`）；`pnpm notes:audit` 可跑（implemented 159 / archived 197 / receipts 35）；`pnpm test:checks` 14/14；
 `pnpm typecheck` 与 `pnpm lint` 对改动面 0 错误；`pnpm test tests/repo/` 48 files / 314 tests 全绿。判据的回归负例 = `tests/checks/notes-tree.test.mjs`、
 `notes-format.test.mjs`、`notes-archive-seal.test.mjs` 与 `gate-mutation.test.mjs` 的新分支。
+
+真入口收口：`client-load` / `preset` / `replay` 三条车道 ALL PASS。其中 `foundation-workspace` 与
+`company-vp-eng-prd-gate` 两个 authored 回放的 user/message 内嵌了 `agent-note-definition` 的 skill 目录文案，
+description 重写后必须同批 `--refresh`（`d036c29a`）——否则 replay 判据首差在 @865。这是「模型可见 ⟺ 有金样」的又一次实证。
