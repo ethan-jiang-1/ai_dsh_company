@@ -13,7 +13,7 @@
  *   ③ 取证手册的第一通道是 `web_search` + `web_fetch`，且八个通道里没有以 bash/curl 命名的通道；
  *   ④ 出厂手册（`content/` 的 system prompt 注入面）不把 bash 写成「可用取证通道」——同一决定的两个 owner
  *      必须同口径（BUG-427：手册说「可用 bash 通道」，技能说「不许」⇒ 角色取靠前的 system prompt，老行为复燃）；
- *   ⑤ 录制的 skills catalog（`snapshots/replay/<scene>/replay/session.v4.jsonl`）里，每个技能的描述与现行
+ *   ⑤ 录制的 skills catalog（`snapshots/replay/<scene>/replay/session.v4.jsonl`）里，presets 每个技能的描述与现行
  *      `SKILL.md` frontmatter 逐字同源（BUG-426：改了 description 不重录，回放判据对着旧组合报红）。
  *
  * 不证明什么：模型是否真的不再选 bash（行为面——唯一可观察物是会话日志里的审批事件，不在门禁内；见

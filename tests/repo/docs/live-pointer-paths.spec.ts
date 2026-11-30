@@ -38,7 +38,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
-const TEST_PATH = /tests\/[A-Za-z0-9_./-]+\.spec\.ts/g
+// 只认仓库相对字面量：`tests/` 前面是路径分隔符或标识符字符时，它是别的树里的 `…/tests/x.spec.ts`
+// （BUG-425 收口时实测：Note 里指 vendor 的 `…/plugin-manager/tests/tools.spec.ts` 曾被截成 `tests/tools.spec.ts` 判死不存）。
+const TEST_PATH = /(?<![/\w.])tests\/[A-Za-z0-9_./-]+\.spec\.ts/g
 
 /** 源码面后缀：`.js` 是包内手写运行时源码（markdown-shape-core），不是构建产物。 */
 const SOURCE_SUFFIXES = ['.ts', '.tsx', '.js', '.mjs']

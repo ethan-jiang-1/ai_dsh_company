@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/contracts/profile.md`
-> Pin: 无 — 代价：绕过规则的失败只出现在 agent 选工具的那一刻（DSH 运行时），仓库里没有可观测「用了哪个工具」的检查面；能钉的只有 `plugin_manager` 的审批行为本身，它由上游 [`vendor/dsh/packages/boot/plugin-manager/`](../../../vendor/dsh/packages/boot/plugin-manager/) 的 `tools.spec.ts` 持有，不在本仓门禁内。
+> Pin: 无 — 代价：绕过规则的失败只出现在 agent 选工具的那一刻（DSH 运行时），仓库里没有可观测「用了哪个工具」的检查面；能钉的只有 `plugin_manager` 的审批行为本身，它由上游 [tools.spec.ts](../../../vendor/dsh/packages/boot/plugin-manager/tests/tools.spec.ts) 持有，不在本仓门禁内。
 > Supersedes: 无
 
 > （2026-11-30）
