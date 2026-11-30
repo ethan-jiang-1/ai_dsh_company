@@ -17,7 +17,7 @@ description: Use when writing or updating a file under notes/ and before claimin
    - 分流：决定 → `notes/`；收据/证据 → commit 或 `snapshots/receipts/`；现在时事实 → `docs/` 或代码；
      没想清楚的思考 → `_backlog/issues/`；prompt 一句文案调优/局部 UI → 不写。
    - **bug 修复默认不产 Note**：只有修复长出可复用规则（守卫 / 所有权边界 / 负向保证 / 重引入条件）才写，
-     且写规则、不写 bug 清单。判据 = [issue→note 材料](../../../_backlog/research/notes-governance/2026-11-30-note-routing.md)。
+     且写规则、不写 bug 清单。判据 = [issue→note 材料](../../../_backlog/_archive/research/notes-governance/2026-11-30-note-routing.md)。
    - 是决定，再在活跃树（`notes/`、`docs/`、`_backlog/`）搜同一决定、同一机制或被否备选。
      完整取代 → 吸收独有理由后**同 diff 删旧文**并修入链；部分取代 → 双方互链、旧文加「被…取代」。
      都没搜就写 = 第二本账（D34/D36 两次实地案例）。

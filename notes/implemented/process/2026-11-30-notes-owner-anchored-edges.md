@@ -9,7 +9,7 @@ Status: implemented
 ## 问题
 
 `notes/` 借到了 DSH 的路径、头部与封存，但 Note 与交付面之间没有边。2026-11-30 实测（逐篇数字见
-[研究材料](../../../_backlog/research/notes-governance/2026-11-30-notes-diagnosis.md)）：多数 Note 还带旧
+[研究材料](../../../_backlog/_archive/research/notes-governance/2026-11-30-notes-diagnosis.md)）：多数 Note 还带旧
 `## 状态事实与载体`（事实副本），成片贴 `## 验证` 流水，相当一部分引用的代码路径在 Note 最后一次编辑后变过；
 而 `dead path` 检查只证明“文件还在”，不证明“语义还是那个”。产品是代码 + 提示词组成的智能体，提示词没有编译器兜底，
 所以“事实随改动更新”只是一句义务，没有触发点。

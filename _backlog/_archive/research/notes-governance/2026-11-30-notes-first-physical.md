@@ -5,7 +5,7 @@ intent: "在 108/108 三边回填完成的当天，对活跃语料做一次只�
 
 # notes 首次全量体检 — 处置轮收口后（2026-11-30）
 
-> 位置：`notes/` 存量处置卡（[2026-11-30-notes-corpus-disposition](../../_archive/settled_issues/2026-11-30-notes-corpus-disposition.md)）
+> 位置：`notes/` 存量处置卡（[2026-11-30-notes-corpus-disposition](../../settled_issues/2026-11-30-notes-corpus-disposition.md)）
 > 在同一日收口（108/108 三边、旧载体表清零）之后的第一遍体检。方法借自兄弟仓 `ai_dsh_assitant` 的
 > 「notes 信噪比整改」卡（标准一致性审计 → 逐段核对 → 机械代理指标 → 首次体检），**结论不借**。
 > 只读：`notes/`、`docs/`、`vendor/` 零改动；脚本一次性，不提交。

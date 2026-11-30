@@ -12,19 +12,19 @@ intent: 证明“上线的是投影不是源码”，据此定 Note 在提示词
 ## 1. 投影链的证据
 
 - DSH digest `tools-prompt-llm/00-map.md`：模型每一步看见的东西由 `ctx.systemPrompt` / `ctx.tools` / history 当场组装；system prompt sections 按 scope 过滤、按顺序拼装。
-- [handbook.ts](../../../packages/company-pack/src/host/prompt/handbook.ts)：`readHandbook()` 读 `content/AGENTS.md`（或 workspace override），把 `raw` **原样拼进** section 文本；`registerHandbook()` 把它注册成 agent 作用域 section。没有 strip、没有注释过滤。
-- [presets/cfo/agent.cordis.yml](../../../packages/company-pack/presets/cfo/agent.cordis.yml)：persona 的 `prefix` 是 YAML 字符串，**YAML 注释不进字符串**；所以 preset 文件头的 `# 历史决策 Note = ...` 是安全的维护指针，模型看不到。
+- [handbook.ts](../../../../packages/company-pack/src/host/prompt/handbook.ts)：`readHandbook()` 读 `content/AGENTS.md`（或 workspace override），把 `raw` **原样拼进** section 文本；`registerHandbook()` 把它注册成 agent 作用域 section。没有 strip、没有注释过滤。
+- [presets/cfo/agent.cordis.yml](../../../../packages/company-pack/presets/cfo/agent.cordis.yml)：persona 的 `prefix` 是 YAML 字符串，**YAML 注释不进字符串**；所以 preset 文件头的 `# 历史决策 Note = ...` 是安全的维护指针，模型看不到。
 - `presets/*/skills/*/SKILL.md`：skill 正文在模型加载时进上下文；它的 frontmatter description 还会进 skill 目录。**这里写维护注释 = 进模型。**
 
 ## 2. 两个真实例子
 
-**好例子**：[handbook-worker-family Note](../../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)
+**好例子**：[handbook-worker-family Note](../../../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)
 
 - 决定 = “按是否公司角色派生，不按 ID 白名单”——这是行为不变量；
 - pin = `tests/host/prompt/handbook.spec.ts` + `tests/presets/delegation-model.spec.ts`；
 - persona 文案只是实现，Note 不抄它。
 
-**坏例子**：[round3 batch note](../../../notes/archived/bug-fix/2026-11-27-ux-ui-round3-batch-fixes.md)
+**坏例子**：[round3 batch note](../../../../notes/archived/bug-fix/2026-11-27-ux-ui-round3-batch-fixes.md)
 
 - `## 决定` 是 5 批 7 张 bug 卡的逐文件施工日志；
 - 文案、类名、提交 SHA 都在里面；下一次改 persona 或样式，这些事实立刻过期；

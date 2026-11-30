@@ -6,9 +6,10 @@ opened: 2026-11-30
 # notes 治理：从「决定日志」到「owner-anchored 决定语料」
 
 > 问题：`notes/` 在长期迭代后同时出现三类病——与代码/提示词漂移、不同 Coding Agent 写出的批次流水堆积、废弃件不退役。DSH 的 Agent Note 制度能借到哪一层？缺的那一层该补在写侧、门禁还是流程？bug/issue 往 Note 上转的口子该怎么收？
-> 消费者：[三边机制卡](../../_archive/settled_issues/2026-11-30-notes-owner-anchored-edges.md)、[存量处置卡](../../_archive/settled_issues/2026-11-30-notes-corpus-disposition.md)、[issue→note 边界卡](../../_archive/settled_issues/2026-11-30-backlog-note-handoff-boundary.md)、[提示词面契约卡](../../_archive/settled_issues/2026-11-30-prompt-surface-note-contract.md)
-> 产出的卡：上述四张
+> 消费者：[三边机制卡](../../settled_issues/2026-11-30-notes-owner-anchored-edges.md)、[存量处置卡](../../settled_issues/2026-11-30-notes-corpus-disposition.md)、[issue→note 边界卡](../../settled_issues/2026-11-30-backlog-note-handoff-boundary.md)、[提示词面契约卡](../../settled_issues/2026-11-30-prompt-surface-note-contract.md)、[体检三口径卡](../../settled_issues/2026-11-30-notes-steady-state.md)
+> 产出的卡：上述五张
 > 结论：DSH 制度把「形状」做硬、把「判断」留给人；本仓的产品是代码 + 提示词组成的智能体，提示词没有编译器兜底，所以必须在 Note 与交付面之间补一条 owner 边（`Owns`）、在 Note 与检查之间补一条 pin 边（`Pin`）、在写侧补一条取代裁决（`Supersedes`）。退役不再靠日历，靠 owner 变更 / pin 消失触发的派生视图；存量按四分法处置；bug 修复默认不产 Note，只有长出可复用规则时才产，且 Note 拥有规则、不拥有 bug 卡。
+> 归档：2026-12-01
 
 ## 结论摘要
 
@@ -30,5 +31,5 @@ opened: 2026-11-30
 ## 边界
 
 - 本课题不重写 DSH 的 Agent Note 制度；只解释本仓为什么需要在它之上补一条 owner 边。
-- 本课题不判单篇 Note 的去留；四分处置的逐篇工作表在[存量处置卡](../../_archive/settled_issues/2026-11-30-notes-corpus-disposition.md)。
-- 本课题不替代 [design/](../../../notes/README.md) 的现在时合同；结论落地形态以四张卡与最终 implemented Note 为准。
+- 本课题不判单篇 Note 的去留；四分处置的逐篇工作表在[存量处置卡](../../settled_issues/2026-11-30-notes-corpus-disposition.md)。
+- 本课题不替代 [design/](../../../../notes/README.md) 的现在时合同；结论落地形态以五张卡与最终 implemented Note 为准。
