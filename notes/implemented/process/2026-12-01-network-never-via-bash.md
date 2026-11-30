@@ -2,8 +2,8 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/presets/ceo/skills/fact-finding-playbook/SKILL.md`
-> Pin: `tests/presets/network-channel.spec.ts`（内容面三条断言：不算 bash 触网不受限、探针不教 bash/curl、首通道是工具通道）；模型选路本身仍无 keyless 判据（见「未覆盖轴」）。
+> Owns: `packages/company-pack/presets/ceo/skills/fact-finding-playbook/SKILL.md` · `packages/company-pack/content/AGENTS.md`
+> Pin: tests/presets/network-channel.spec.ts
 > Supersedes: 无
 
 > （2026-12-01）
@@ -48,7 +48,8 @@ Status: implemented
 
 ## 验证
 
-- 内容面（Pin）：`pnpm test tests/presets` 的 `network-channel.spec.ts` 三条断言——不算 bash 触网不受限、能力探针不教 bash/curl、取证手册首通道是 `web_search` + `web_fetch`；红样 = 还原 `8668655b^` 的 preset 正文（命中 8 处断言 + 首通道标题 = `bash curl direct (preferred)`）。
+- 内容面（Pin）：`pnpm test tests/presets` 的 `network-channel.spec.ts`（断言清单与红配方见 spec 头注）；红样 = 把旧文案放回真树后的 `AssertionError … to deeply equal []`，报出命中的文件与原文片段。
+- 注入面：`pnpm verify` 的 `replay-fixture-freshness`——手册一改它就报「注入手册第 N 行与现行不一致」（逐场景点名），刷新录制后绿；`replay-smoke` 的 full 档零 diff 是最终判据。
 - 挂载面：`node checks/lanes/preset.entry.mjs`，红样 = `preset-smoke: … FAIL`（任一 preset 行或 skills 组合坏掉）；它只证明挂得上，不证明模型换路。
 - 结构面：`pnpm verify` 的 `content-contract` / `doc-taxonomy` 在 skill 文件缺 frontmatter 或被误链时红。
 - 行为面：没有 keyless 判据（Pin 只到内容面）——可观察的失败是会话日志里再次出现 bash 网络审批，只能人工复核。

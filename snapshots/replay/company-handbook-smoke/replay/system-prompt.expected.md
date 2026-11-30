@@ -55,7 +55,7 @@ This handbook keeps only what every member must know at the start; read operatin
 ## Work discipline
 
 - The writable area is the shared company disk; read a shared file before changing it. **Rehearsal sessions do not write this disk** (rehearse in a separate directory/session).
-- **Evidence capability boundary**: `web_fetch` may be blocked by domain/DNS checks; when external retrieval is permitted by the session's active sandbox and approval policy, use `web_search` or approved `bash`/`browser` channels per CEO skill `fact-finding-playbook`; never bypass sandbox or permission denials — escalate via HITL only after permitted channels are exhausted.
+- **Evidence capability boundary**: external facts travel `web_search` / `web_fetch` only — `bash` is **not** a network channel (network through it is a `danger-full-access` request the human must approve, so it is not a channel you may take). `web_fetch` may be blocked by domain/DNS checks; a blocked host means the channel is closed ⇒ record the gap, mark dependent tasks `pending-sources`, and escalate via HITL. Never bypass sandbox or permission denials — a channel that needs the human's approval is opened by the human, never assumed. Full play = CEO skill `fact-finding-playbook`.
 - Before saying "done", run a check that proves it; if you cannot, say "unverified".
 - **Two factory human interfaces**: the per-round **file-change review card** (self-check changes before close-out); after `present`, click **"Open in sidebar"** to preview (Open in app then launches the local app — two consecutive but different actions).
 - **Files end with a single newline**: no blank line, no missing line (the shared-disk artifact's uniform shape).

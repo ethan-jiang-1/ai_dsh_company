@@ -7,10 +7,12 @@
  * 它是**一条 `danger-full-access` 申请**：角色越照手册办事，用户的审批卡被弹得越多（卡面写着「允许本次操作使用
  * danger-full-access 权限：能力探针：确认本机 shell 出网是否可用」）。手册教一次，每个回合都可能再来一张。
  *
- * 证明什么（三条断言，只读文本，不走模型）：
+ * 证明什么（四条断言，只读文本，不走模型）：
  *   ① `presets/**` 的 skill 正文与 preset 声明注释都不再断言 bash/curl 出网「不受限 / 不被拦」；
  *   ② 模型可见的 skill 正文里，凡出现能力探针指令（`capability probe`）的行，均不得同时出现 `bash` / `curl`；
- *   ③ 取证手册的第一通道是 `web_search` + `web_fetch`，且八个通道里没有以 bash/curl 命名的通道。
+ *   ③ 取证手册的第一通道是 `web_search` + `web_fetch`，且八个通道里没有以 bash/curl 命名的通道；
+ *   ④ 出厂手册（`content/` 的 system prompt 注入面）不把 bash 写成「可用取证通道」——同一决定的两个 owner
+ *      必须同口径（BUG-427：手册说「可用 bash 通道」，技能说「不许」⇒ 角色取靠前的 system prompt，老行为复燃）。
  *
  * 不证明什么：模型是否真的不再选 bash（行为面——唯一可观察物是会话日志里的审批事件，不在门禁内；见
  * [Note](../../notes/implemented/process/2026-12-01-network-never-via-bash.md)「未覆盖轴」）。
@@ -61,6 +63,16 @@ const SHELL_NETWORK = /`?bash`?|\bcurl\b/i
 /** 断言 ③：取证手册的编号通道行（`1. **…**` 起头），通道名 = 行首到第一个冒号。 */
 const NUMBERED = /^\d+\.\s/
 
+/** 出厂手册的注入面：`content/AGENTS.md` + 其按需细则 `content/generic/*.md`（都进 system prompt）。 */
+const HANDBOOK = join(ROOT, 'packages/company-pack/content/AGENTS.md')
+const CONTENT_GENERIC = join(ROOT, 'packages/company-pack/content/generic')
+
+/**
+ * 断言 ④：把 bash 写成「可用取证通道」的原文形态。2026-12-01 前手册原句 = `use \`web_search\` or approved
+ * \`bash\`/\`browser\` channels`；两种写法同属「把需审批的通道当可用通道」。
+ */
+const BASH_CHANNEL_PERMISSION = /approved\s+`?bash`?|`bash`\/`browser`\s+channels|可用\s*`?bash`?\s*通道/i
+
 describe('preset 网络通道不变量（BUG-425）', () => {
   const skillFiles = collect(PRESETS, SKILL)
   const presetYmls = collect(PRESETS, PRESET_YML)
@@ -106,5 +118,22 @@ describe('preset 网络通道不变量（BUG-425）', () => {
     expect(named).toEqual([])
     // frontmatter 的通道顺序同样从 web_search 起（description 是模型选通道时先看到的序）。
     expect(text).toMatch(/^description: '.*web_search/m)
+  })
+
+  it('出厂手册不把 bash 写成可用的取证通道（BUG-427）', () => {
+    const files = [HANDBOOK]
+    for (const entry of readdirSync(CONTENT_GENERIC)) {
+      if (entry.endsWith('.md')) files.push(join(CONTENT_GENERIC, entry))
+    }
+    // fail-closed：手册 + 六份 generic 细则是注入面的骨架，目录搬走后不能静默假绿。
+    expect(files.length).toBeGreaterThan(1)
+    const offenders: string[] = []
+    for (const file of files) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        const hit = BASH_CHANNEL_PERMISSION.exec(line)
+        if (hit !== null) offenders.push(`${relative(ROOT, file)} → ${hit[0]}`)
+      }
+    }
+    expect(offenders).toEqual([])
   })
 })
