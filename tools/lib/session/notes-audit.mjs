@@ -14,7 +14,7 @@ const NOTE_DATE = /^(\d{4}-\d{2}-\d{2})-/
 const NOTE_LINK = /\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g
 const CODE_PATH = /`([^`\s]+?\.(?:mjs|js|ts|tsx|md|json|ya?ml|sh))`/g
 const REPO_ROOTS = new Set([
-  'packages', 'docs', 'checks', 'tools', 'tests', 'probes', 'run', '_backlog',
+  'packages', 'docs', 'checks', 'tools', 'tests', 'probes', '_backlog',
   'notes', 'snapshots', 'runtime', 'company-workspace', '.agents', '.github', '_dist',
 ])
 

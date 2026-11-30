@@ -46,6 +46,6 @@
 
 ## 未覆盖轴
 
-- [environment-gap] 造「挂起审批」需要 `DSH_PERMISSION_MODE=workspace-write`（本机 `sandbox-exec` 被禁，默认 `never` 会同毫秒自动拒），所以本机复现必须显式设它 → `run/env.sh`
+- [environment-gap] 造「挂起审批」需要 `DSH_PERMISSION_MODE=workspace-write`（本机 `sandbox-exec` 被禁，默认 `never` 会同毫秒自动拒），所以本机复现必须显式设它 → `tools/dev/env.sh`
 - [policy] 候选只取同工作区 root 会话、cap 20、15s 重读——更大会更全也更贵，属取舍，不是覆盖 → `packages/company-pack/src/client/tabs/AttentionTab.tsx`
 - [covered] 探游标两种形态 / asked-decided 配对 / 单会话失败降级 → `tests/client/presence/attention-history.spec.ts`

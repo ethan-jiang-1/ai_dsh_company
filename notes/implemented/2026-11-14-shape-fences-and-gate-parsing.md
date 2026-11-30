@@ -25,7 +25,7 @@
      `node [--import <mod> …] <path>`，`npx [--yes] <bin> …`，`vitest …`，`sh <path>`——选项的值不参与
      script/entry 选择；
    - 拒绝空操作形态：`sh -c`（内联脚本）、`git <sub>`（不产生红→绿）、`node` 任意非脚本文件；
-     `node`/`sh` 目标限定在 `tests/`、`checks/`、`tools/`、`run/` 面。
+     `node`/`sh` 目标限定在 `tests/`、`checks/`、`tools/` 面。
 
 ## 输掉的方案
 

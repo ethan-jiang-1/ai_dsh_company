@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻
 // 无 key 会话重放（R5a/R5b + W4 多角色/工具/prd-gate keyless 组装矩阵）——
-// 前置：**先 source run/env.sh 再跑**（或显式给同样的 DSH_PERMISSION_MODE）。
+// 前置：**先 source tools/dev/env.sh 再跑**（或显式给同样的 DSH_PERMISSION_MODE）。
 // 何时跑：录制行为、组合、preset/手册注入面、工具表或 workspace replay 改动时（第三档，无 key；默认跑全部 runnable 合成场景）。
 //   --prepare     原始录制（replay/raw/，lead.jsonl + 任意名 child）→ 归一化 fixture + sidecar
 //   --refresh     authored 场景无 key 刷新会话/sidecar（若有独立 workspace oracle 则必须先通过且永不重写）

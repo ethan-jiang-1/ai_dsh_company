@@ -36,7 +36,7 @@ pnpm verify && pnpm test && pnpm typecheck
 启动隔离观察窗并做最小真挂载验收：
 
 ```sh
-source run/env.sh
+source tools/dev/env.sh
 pnpm company --no-open                  # dev-only：构建 + npm pack + plugin add file: + exec dsh --profile company
 node checks/lanes/preset.entry.mjs      # preset 真挂载（零 broken + 逐个 session/create）
 node checks/lanes/client-load.entry.mjs # client 真页面加载（需先 pnpm dlx playwright install chromium）
@@ -126,9 +126,9 @@ node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + 
 
 | 装法 | 命令 | 用途 |
 |---|---|---|
-| workspace 直跑 | `source run/env.sh && pnpm dsh --profile headless "…"` | 源码组合调试，改配置即刻生效（不验打包面） |
-| patch overlay | `pnpm dsh --profile <p> --patch ./run/try-x.patch.yml` | 一次性实验某插件行，不落盘 |
-| **公司 overlay（headless 动议）** | `pnpm dsh --profile headless --patch ./run/company.overlay.yml "…"` | 无 web-app 行的组合里补公司行（insert 语法） |
+| workspace 直跑 | `source tools/dev/env.sh && pnpm dsh --profile headless "…"` | 源码组合调试，改配置即刻生效（不验打包面） |
+| patch overlay | `pnpm dsh --profile <p> --patch ./try-x.patch.yml` | 一次性实验某插件行，不落盘 |
+| **公司 overlay（headless 动议）** | `pnpm dsh --profile headless --patch ./tools/dev/overlays/company.overlay.yml "…"` | 无 web-app 行的组合里补公司行（insert 语法） |
 | profile 内持久（dev 默认，tarball） | `pnpm company`（包装器：构建 + `npm pack` + `plugin add file:<tgz>`；首启 stderr 透传见 [init-stderr Note](../../notes/implemented/2026-11-17-fresh-checkout-pointer-and-init-stderr.md)） | **日常开发**：与用户侧同形；store/cache 由 `pnpm_config_*` 钉在 repo 内 |
 | profile 内持久（link 快速通道） | `pnpm company --link`（或 `pnpm dsh plugin --profile company add link:./packages/company-pack`） | 改 `presets/**` 即刻生效；**不验打包面**，只做快速迭代 |
 | profile 内持久（真实形状） | `pnpm dsh plugin --profile <p> add file:./packages/company-pack` | 仅验证真实安装形状——归 `release-smoke`（干净 profile；`plugin` 子命令把参数转发给 profile 目录里的 pnpm） |

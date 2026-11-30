@@ -9,9 +9,9 @@
 // 两者都看不到 config 校验；**UI 还会把错误吞掉**（"新建会话点了没反应"）。
 // 所以唯一能上线前抓住它的手段是：走真入口路径（web RPC session/create）挂一次。
 //
-// 前置：DSH_HOME 指向已装本 pack 的 company profile（`source run/env.sh` 后 `pnpm company` 默认装这里），
+// 前置：DSH_HOME 指向已装本 pack 的 company profile（`source tools/dev/env.sh` 后 `pnpm company` 默认装这里），
 //       client 面与前端 dist 已构建（guides/bootstrap）。
-// 用法：source run/env.sh && node checks/lanes/preset.entry.mjs [--port 0] [--profile company]
+// 用法：source tools/dev/env.sh && node checks/lanes/preset.entry.mjs [--port 0] [--profile company]
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'

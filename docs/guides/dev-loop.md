@@ -31,7 +31,7 @@
 3. **恢复未完成项**：读原工作记录，核对相关合同、未提交 diff 与必要现场，从已证实缺口继续。若恢复的是 `_backlog/` 问题推敲，先读该区章程、问题卡和内部作业手册（`_backlog/README.md`、`_backlog/issues/README.md`、`_backlog/methods/README.md`）；卡片状态或结论不扩大用户授权。
 
 - **四类常设规则**（只读 Notes 边界、先澄清再 RFC、Plan Mode、长程 goal 写法）= [policy.md §P1](../policy.md)。
-- **10 分钟样例（改一行 → 有证据）**：改 `presets/ceo/agent.cordis.yml` 的 persona 一句 → `pnpm test tests/presets` → `source run/env.sh && node checks/lanes/preset.entry.mjs` → `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `pnpm verify`。纯文案改动也要跑 preset-smoke（挂载失败只有它抓得住）。
+- **10 分钟样例（改一行 → 有证据）**：改 `presets/ceo/agent.cordis.yml` 的 persona 一句 → `pnpm test tests/presets` → `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `pnpm verify`。纯文案改动也要跑 preset-smoke（挂载失败只有它抓得住）。
 
 ## 2. 执行链：从授权到有证据交接
 
@@ -83,7 +83,7 @@
 - **人审反馈与清扫**：反馈成立就修并补证，不成立用技术事实反驳；条目收尾后可派独立只读子代理清扫，扫与修分家。文档卫生按指导价值取舍，不以净减行数为目标（D26）。
 - **授权链与时间轴（D34）**：授权线索记在对应 Note 状态行；时间轴 = `notes/implemented/` 文件名日期 + `git log`。
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
-- **pre-push 强制校验**（`source run/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 最多一次合并去重 `vitest`；未分类 fail-closed）。
-  真入口面（`client-load`/`preset`/`replay`）不阻塞 `git push`，改由开发收口 `source run/env.sh && pnpm smoke:surface` 与发版前 `release:verify` 强制兜底（每周 CI 另覆盖 `replay` 与 `coverage:ratchet`，`client-load`/`preset` 在 `--ci` 显式跳过）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。
+- **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 最多一次合并去重 `vitest`；未分类 fail-closed）。
+  真入口面（`client-load`/`preset`/`replay`）不阻塞 `git push`，改由开发收口 `source tools/dev/env.sh && pnpm smoke:surface` 与发版前 `release:verify` 强制兜底（每周 CI 另覆盖 `replay` 与 `coverage:ratchet`，`client-load`/`preset` 在 `--ci` 显式跳过）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。
 - **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参 = 计划模式），有可收敛 slug 逐个 `--slug` 收敛并 `--charter-backfill`；证据家 = `deliverables-archive/<目录>/journal/`（依据 = [converge-evidence-home](../../notes/implemented/2026-10-30-converge-evidence-home.md)）。
 - **复盘未成文规则**：若发现 agent 遵守了未写明的隐性规则，三选一收口：升格 verify 门禁 / 写进 owner Note / 显式作废。

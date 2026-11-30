@@ -1,7 +1,7 @@
 # runtime/ —— 运行残留家（gitignored，不是版本控制面、不是证据权威）
 
 > 2026-10-06 条目 A拆分（RFC driver-surface-package）：跑过留下的状态全部住这里，「怎么启动」的
-> tracked 配置住 [run/](../run/README.md)。本文件是 runtime/ 树逐件的分类 owner。
+> tracked 配置住 [tools/dev/](../tools/dev/env.sh) 与 [overlay](../tools/dev/overlays/)。本文件是 runtime/ 树逐件的分类 owner。
 > ⚠ **默认整树忽略**（`.gitignore` 的 `runtime/*`，2026-10-25 起）：`runtime/README.md`、
 > `harness-home/README.md` 是**唯一 tracked 白名单**（fresh clone 后两件在场：本文件 + 它）；
 > 其余目录/文件默认 ignored。`web-logs/` 是 **ignored** 的观察窗启动日志（横幅含 token，绝不入库；BUG-029）。

@@ -7,7 +7,7 @@
 #         docs-only 快速路径只跑 verify；代码/测试/工具/门禁/探针跑受影响的增量 typecheck / lint / dup / smoke:fast / test:checks，
 #         再跑最多一次合并去重 Vitest（超阈值自动回退单次全测）；未分类改动面 fail-closed 阻断（BUG-199）。
 #       - 需要真 DSH 服务器/真 Chromium 的真入口车道（`client-load` / `preset` / `replay`）不阻塞 `git push`：
-#         改由开发收口 `source run/env.sh && pnpm smoke:surface` 与发版前 `pnpm release --verify` 强制兜底（每周 CI 另覆盖 `replay`、`coverage:ratchet` 与 `channel-matrix`）。
+#         改由开发收口 `source tools/env.sh && pnpm smoke:surface` 与发版前 `pnpm release --verify` 强制兜底（每周 CI 另覆盖 `replay`、`coverage:ratchet` 与 `channel-matrix`）。
 # 负例留证（2026-09-27）：AGENTS.md 临时加死链 → push 被 verify 拦下（未触网络层）；还原 → 放行到网络层。
 #        （2026-11-13）：改 client 文件不跑 client-load-smoke 直接 push → surface lane 拦下并点名；还原后按面检查 PASS → 绿。
 #        （2026-11-27 BUG-406）：docs-only `--exec-plan --dry-run` 仅跑 verify（跳过 tsc/vitest）；改 probes 精准带出 entry-import-graph.spec.ts；改 src/client 精准带出 typecheck/lint/dup/vitest related/client-load。

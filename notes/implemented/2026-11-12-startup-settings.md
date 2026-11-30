@@ -77,7 +77,7 @@
 - `node checks/lanes/ui-scene.entry.mjs --isolated --refresh-expected` → 金样更新为 10 页签；
   随后 `--expected` 复核 `金样一致（10 个页签）`、`ALL PASS（自起实例 + 全部公司页签 + 浏览器错误环零命中）`；
   证据 = `runtime/harness-home/diagnosis/ui-scene-smoke-*`（含 composer「策略：自动」按钮与右栏面板截图）。
-- `source run/env.sh && node checks/lanes/client-load.entry.mjs`：`ALL PASS（真浏览器加载，client 面健康）`——
+- `source tools/dev/env.sh && node checks/lanes/client-load.entry.mjs`：`ALL PASS（真浏览器加载，client 面健康）`——
   新增槽注册零挂载失败。
 - `pnpm lint`：0 warnings / 0 errors。
 - 红→绿实录：① 探针首跑 `策略(body)`——面板标题写成「项目策略」而探针按页签名「策略」找锚点；

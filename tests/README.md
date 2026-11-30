@@ -41,13 +41,13 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义；D28——清单随�
 | 检查与工具入口（`checks/**`、`probes/**`、`tools/**`） | 消费它的 keyless spec + `pnpm verify`（头注/结构门禁） | 真实入口冒烟按脚本头注「何时跑」 | — |
 | 文档 / 指针 | `pnpm verify`（md-links / bare-path / doc-budget） | [entry-probe-smoke](../checks/lanes/entry-probe.entry.mjs)（入口链文档改动后） | — |
 
-**按面触发（2026-11-13 起；2026-11-16 扩 coveredBy / fail-closed；2026-11-27 BUG-406/407 职责归位）**：pre-push 定位为免浏览器/免 `DSH_HOME` 的确定性安全网——无条件跑 `verify`，其余按出站改动面由 `planPrePush` 精准分派（docs-only 只跑 `verify`；代码/测试/探针跑受影响面检查 + 最多一次合并去重 vitest）。真入口面（`client-load`/`preset`/`replay`）解耦至开发收口 `source run/env.sh && pnpm smoke:surface` 与 `release:verify` 强制兜底；全量 `coverage:ratchet` 下沉至 `release:verify` / 每周 CI（`fresh-clone.yml` 另覆盖 `replay` 与 `channel-matrix`）/ 手动。**面成员与 `coveredBy` 唯一家 = [`tools/lib/core/asset-lanes.mjs`](../tools/lib/core/asset-lanes.mjs)，本文件不复述面表**。没有额外 lane 的面须用 `coveredBy` 申报由哪条无条件或按面步骤覆盖，且该步骤须真实加载/解析该面（`probes/**` = 按面 `test:spec` 跑入口图 spec）；未分类路径退出非零，另由 verify 的 `surface-coverage` 判红。`pnpm smoke:all` = 本地全量 keyless，每周 CI 跑 `--ci`；新增冒烟不登记 = `pnpm verify` 红。失败类→层决策表 = [failure-classes.md](failure-classes.md)；资产盘子 = [CENSUS.generated.md](CENSUS.generated.md)（生成物）。
+**按面触发（2026-11-13 起；2026-11-16 扩 coveredBy / fail-closed；2026-11-27 BUG-406/407 职责归位）**：pre-push 定位为免浏览器/免 `DSH_HOME` 的确定性安全网——无条件跑 `verify`，其余按出站改动面由 `planPrePush` 精准分派（docs-only 只跑 `verify`；代码/测试/探针跑受影响面检查 + 最多一次合并去重 vitest）。真入口面（`client-load`/`preset`/`replay`）解耦至开发收口 `source tools/dev/env.sh && pnpm smoke:surface` 与 `release:verify` 强制兜底；全量 `coverage:ratchet` 下沉至 `release:verify` / 每周 CI（`fresh-clone.yml` 另覆盖 `replay` 与 `channel-matrix`）/ 手动。**面成员与 `coveredBy` 唯一家 = [`tools/lib/core/asset-lanes.mjs`](../tools/lib/core/asset-lanes.mjs)，本文件不复述面表**。没有额外 lane 的面须用 `coveredBy` 申报由哪条无条件或按面步骤覆盖，且该步骤须真实加载/解析该面（`probes/**` = 按面 `test:spec` 跑入口图 spec）；未分类路径退出非零，另由 verify 的 `surface-coverage` 判红。`pnpm smoke:all` = 本地全量 keyless，每周 CI 跑 `--ci`；新增冒烟不登记 = `pnpm verify` 红。失败类→层决策表 = [failure-classes.md](failure-classes.md)；资产盘子 = [CENSUS.generated.md](CENSUS.generated.md)（生成物）。
 
 换档原则与每层证明边界唯一家 = [testing.md §1](../docs/testing.md)；同 diff 义务列的政策（含「不替代组装转录」）= [testing.md §2](../docs/testing.md)；命令与预算速查 = 本文件「验证分层与预算」。
 
 ## 新 Agent 首跑验收（推荐，非强制）
 
-- **有 `DEEPSEEK_API_KEY`**：`source run/env.sh && node checks/lanes/entry-probe.entry.mjs`——真模型认证档，
+- **有 `DEEPSEEK_API_KEY`**：`source tools/dev/env.sh && node checks/lanes/entry-probe.entry.mjs`——真模型认证档，
   逐题验证入口链路由与证据（机器分 + 来源哈希；成本与触发见头注）；不进 `pnpm test`、**不作门禁**。
 - **无 key**：`pnpm verify` + `pnpm test` + `node checks/lanes/client-load.entry.mjs`——结构门禁 + keyless 回归 + client 真挂载三件套（前置：`pnpm run setup` 已跑完——pack 已装、client/前端 dist 已构建，否则末件报 client bundles not found；另需 chromium，`pnpm dlx playwright install chromium`，setup 不装）。
 

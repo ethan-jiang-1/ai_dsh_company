@@ -1,7 +1,7 @@
 # 开发环境兜底：coding agent 不会自己想起双 home / 双 DSH 的区别（docs/guides/dev-loop.md §6）。
-# 用法：source run/env.sh（兼容 bash 与 macOS 默认 zsh）
+# 用法：source tools/dev/env.sh（兼容 bash 与 macOS 默认 zsh）
 _env_file="${BASH_SOURCE[0]:-${(%):-%x}}"
-_repo_root_dev="$(cd "$(dirname "$_env_file")/.." && pwd)"
+_repo_root_dev="$(cd "$(dirname "$_env_file")/../.." && pwd)"
 unset _env_file
 export DSH_HOME="$_repo_root_dev/runtime/harness-home"
 mkdir -p "$DSH_HOME"
@@ -45,7 +45,7 @@ elif [ "${DSH_ALLOW_UNCONFINED_DEV:-}" = "1" ]; then
   echo "沙箱：⚠ 本机 sandbox-exec 不可用且已显式指定 DSH_ALLOW_UNCONFINED_DEV=1 ⇒ 已导出 DSH_PERMISSION_MODE=danger-full-access（无围栏）。" >&2
 else
   echo "沙箱：⚠ 本机 sandbox-exec 不可用（Seatbelt 被禁）⇒ 默认保持 fail-closed（workspace-write，不静默升权）。" >&2
-  echo "      若确认当前开发环境需无围栏运行，请显式执行：DSH_ALLOW_UNCONFINED_DEV=1 source run/env.sh" >&2
+  echo "      若确认当前开发环境需无围栏运行，请显式执行：DSH_ALLOW_UNCONFINED_DEV=1 source tools/dev/env.sh" >&2
 fi
 
 # pre-push 门禁接线（enforcement 通道，2026-09-27）：push 前强制跑全量结构门禁（.githooks/pre-push）。
@@ -53,7 +53,7 @@ fi
 # `pnpm install` 的 prepare 也会调用它（2026-11-11），这里只保留复用，不再各写一份 git config。
 # bypass = git push --no-verify（用后留 Note 说明）。
 _env_file="${BASH_SOURCE[0]:-${(%):-%x}}"
-_repo_root="$(cd "$(dirname "$_env_file")/.." && pwd)"
+_repo_root="$(cd "$(dirname "$_env_file")/../.." && pwd)"
 unset _env_file
 node "$_repo_root/tools/dev/hooks-install.mjs" \
   || echo "warn: pre-push hook 接线失败（enforcement 通道未生效）" >&2

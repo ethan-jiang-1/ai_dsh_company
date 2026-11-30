@@ -55,7 +55,7 @@
 
 ## 未覆盖轴
 
-- [environment-gap] 造真实挂起审批仍要 `DSH_PERMISSION_MODE=workspace-write`（本机默认 `never` 自动拒）→ `run/env.sh`
+- [environment-gap] 造真实挂起审批仍要 `DSH_PERMISSION_MODE=workspace-write`（本机默认 `never` 自动拒）→ `tools/dev/env.sh`
 - [policy] 读面上限是行数、且每个消费方各自决定「截断怎么显示」；未来新读面必须自己声明策略 → `packages/company-pack/src/client/data/read-limits.ts`
 - [covered] 三个上限的边界（limit±1）与四种状态提示 → `tests/client/data/workspace-text.spec.ts`
 - [covered] 策略文件三态与「缺失不报错」→ `tests/client/startup/startup-handlers.spec.ts`

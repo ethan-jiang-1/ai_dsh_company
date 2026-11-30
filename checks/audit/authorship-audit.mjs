@@ -22,7 +22,7 @@
 //     队友写入按成员名归属；depth=0 的根会话（人开第二扇门 preset 没改的真代笔）不受影响。
 //   ✓ **版本一致**（R0-3，2026-10-03 加）—— final 依据所引稿版号 == 稿面署名行当前版号；
 //   ✗ **版本过期** —— 引用 vN ≠ 稿面当前 vM（quote-z-2026 失败模式仪器化：双签锚 v2、盘面已 v3）。
-// 用法：source run/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>] [--sessions <dir|id1,id2>] [--only <slug|YYYY-MM-DD-slug>]
+// 用法：source tools/dev/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>] [--sessions <dir|id1,id2>] [--only <slug|YYYY-MM-DD-slug>]
 // 退出码：0 = 无"署名不实"且命中作用域；1 = 有署名不实 / 版本过期 / --only 0 命中；2 = 参数或环境错误。
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
@@ -39,7 +39,7 @@ const CLI = parseAuditCliArgs(process.argv.slice(2), {
   valueFlags: ['--workspace', '--sessions', '--only'],
 })
 if (CLI.help) {
-  console.log('用法：source run/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>] [--sessions <dir|id1,id2>] [--only <slug|YYYY-MM-DD-slug>]')
+  console.log('用法：source tools/dev/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>] [--sessions <dir|id1,id2>] [--only <slug|YYYY-MM-DD-slug>]')
   process.exit(0)
 }
 if (!CLI.ok) {

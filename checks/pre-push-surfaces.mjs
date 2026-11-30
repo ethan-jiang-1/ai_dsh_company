@@ -3,7 +3,7 @@
 // 何时跑：
 //   - pre-push 自动：`.githooks/pre-push` 传 `--stdin <file> --exec-plan`（100% 免浏览器/免 DSH_HOME，
 //     遇红即停跑受影响的快门禁 + 单次去重 Vitest；命中真入口面时只打印非阻塞提醒，不拖慢 push）；
-//   - 收口验收手动：`source run/env.sh && pnpm smoke:surface`（即 `--lanes-only`，支持 `--all` 或 `--paths`），
+//   - 收口验收手动：`source tools/dev/env.sh && pnpm smoke:surface`（即 `--lanes-only`，支持 `--all` 或 `--paths`），
 //     只跑命中改动面的真入口车道（client-load / preset / replay）；发版前由 `pnpm release --verify` 强制执行。
 //   - 预检试跑：`node checks/pre-push-surfaces.mjs --dry-run --paths <p1,p2>`。
 //
@@ -309,9 +309,9 @@ if (plan !== null) {
   }
 
   // BUG-407（方案 1）：真浏览器/真服务器 surface lane（client-load / preset / replay）移出 push 热路径；
-  // 改由开发收口 `source run/env.sh && pnpm smoke:surface` 与发版门 `pnpm release --verify` 强制兜底（每周 CI 另覆盖 replay 与 coverage:ratchet）。
+  // 改由开发收口 `source tools/dev/env.sh && pnpm smoke:surface` 与发版门 `pnpm release --verify` 强制兜底（每周 CI 另覆盖 replay 与 coverage:ratchet）。
   if (assets.length > 0) {
-    console.log(`pre-push surfaces: 提示——本次改动命中真入口面（${assets.join('、')}），已移出 push 阻塞热路径；收口请跑 \`source run/env.sh && pnpm smoke:surface\`（发版前由 \`pnpm release --verify\` 强制执行）`)
+    console.log(`pre-push surfaces: 提示——本次改动命中真入口面（${assets.join('、')}），已移出 push 阻塞热路径；收口请跑 \`source tools/dev/env.sh && pnpm smoke:surface\`（发版前由 \`pnpm release --verify\` 强制执行）`)
   }
 }
 

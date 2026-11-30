@@ -11,7 +11,7 @@
 // ——不考内容对错或行为合规（真模型行为评估归 DSH-SDK 行为评估底座）。
 //
 // 前置：DSH_HOME + 已装 pack + 模型凭据（真模型；6 次极短 ping 调用）。
-// 用法：source run/env.sh && node checks/lanes/probe.entry.mjs [--port 0] [--concurrency 5] [--cwd <dir>] [--timeout 90000]
+// 用法：source tools/dev/env.sh && node checks/lanes/probe.entry.mjs [--port 0] [--concurrency 5] [--cwd <dir>] [--timeout 90000]
 //
 // 分层门禁的设计要点：
 //   · **"通"不需要考内容**：挂载 + 轮次跑完 + 回话 + 人格进 prompt 已覆盖全部挂载失败类
@@ -43,7 +43,7 @@ for (let i = 0; i < args.length; i += 1) {
     continue
   }
   if (token === '--help' || token === '-h') {
-    console.log('用法：source run/env.sh && node checks/lanes/probe.entry.mjs [--port 0] [--concurrency 5] [--cwd <dir>] [--timeout 90000]')
+    console.log('用法：source tools/dev/env.sh && node checks/lanes/probe.entry.mjs [--port 0] [--concurrency 5] [--cwd <dir>] [--timeout 90000]')
     process.exit(0)
   }
   unknownFlags.push(token)

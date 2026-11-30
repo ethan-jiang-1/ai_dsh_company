@@ -48,7 +48,7 @@
 - `node tools/dev/build-client.mjs`（`477478c6`）→ 构建 ESM `481.48 kB`、CJS `776.70 kB`（指纹 `22da890b14d2…`）。
 - `node tools/repo/bug-coverage.mjs --write && pnpm typecheck && pnpm lint && pnpm dup`（`7aff3476` 全仓无并行未提交改动时）→ `BUG-COVERAGE.generated.md` 写入 436 行；5 套 tsconfig 0 错误；`477478c6` 下 `oxlint` 0 警告 0 错误（506 文件）、[company-static-audit.mjs](../../checks/audit/company-static-audit.mjs) `--strict` `scanned=178 violations=0`、`jscpd` 0 克隆（169 文件）。
 - `pnpm -s exec vitest run --maxWorkers=2 --testTimeout=60000 --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=runtime/coverage-ratchet && node checks/audit/coverage-ratchet.mjs --from-existing`（`7aff3476`）→ **Test Files 311 passed (311)**，**Tests 3001 passed (3001)**；`coverage-ratchet: PASS（248 文件；基线 2026-11-26；豁免 4 条）`；`477478c6` 针对性 6 组回归（`cultivation-context` / `company-hq` / `session-chrome` / `req-command` / `strategy-panel` / `strategy-panel-input`）→ **6 passed (6)**，**79 passed (79)**。
-- 6 条无密钥检查链（`source run/env.sh`，在 `7aff3476` 实跑退出 0）：
+- 6 条无密钥检查链（`source tools/dev/env.sh`，在 `7aff3476` 实跑退出 0）：
   - `node checks/lanes/preset.entry.mjs` → `ALL PASS`（6 个角色 + 5 个非角色 preset 全部可挂载）。
   - `node checks/lanes/client-load.entry.mjs` → `ALL PASS`。
   - `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `ALL PASS`（金样一致 2 个页签：作战室/档案室）。

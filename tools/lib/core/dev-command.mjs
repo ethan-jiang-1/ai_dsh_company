@@ -3,7 +3,7 @@
  *
  * 为什么有本文件（2026-11-19，BUG-271/272）：shipped 文本不许教仓库内的 dev 命令（收件人装的是包，
  * 不是仓库）。此前判据是一条手写正则白名单——只认 `pnpm <script>` / `node tools|checks|tests/` /
- * `run/env.sh`，于是 `pnpm -s test`、`pnpm exec …`、`npm run …`、`npx …`、`node probes/…` 全都漏。
+ * `tools/dev/env.sh`，于是 `pnpm -s test`、`pnpm exec …`、`npm run …`、`npx …`、`node probes/…` 全都漏。
  * 白名单漏项的根因不是"少写两个分支"，是**判据不理解命令的形状**：包管理器 + 旗标 + 子命令/脚本名。
  *
  * 判据 = 首词 + 包管理器子命令：
@@ -12,7 +12,7 @@
  *   - 裸脚本名只有在 root `package.json` 的 scripts 里才认——这就是"脚本名从唯一源派生"，
  *     新增脚本不需要改本文件；
  *   - `node|tsx|ts-node <dir>/…` 认 `tools|checks|tests|probes/`（probes 是仓内 dev 入口，BUG-272）；
- *   - `run/env.sh`（可带 `bash`/`source`/`./`）算 dev 命令。
+ *   - `tools/dev/env.sh`（可带 `bash`/`source`/`./`）算 dev 命令。
  *
  * 不认（防假阳）：`pnpm must be on PATH` 这类散文（`must` 不是脚本名）、`dsh plugin add`（安装器命令）。
  */
@@ -53,7 +53,7 @@ export function devCommandInText(line, { scripts = [] } = {}) {
       if (DEV_DIRS.includes(head) && next.includes('/')) return `${token} ${next}`
       continue
     }
-    if (token === './run/env.sh' || token === 'run/env.sh') return token
+    if (token === './tools/dev/env.sh' || token === 'tools/dev/env.sh') return token
   }
   return undefined
 }

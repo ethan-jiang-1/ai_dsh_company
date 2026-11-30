@@ -12,7 +12,7 @@
 
 ## 二问：怎么跑起来？
 
-白话三步：进开发环境（`source run/env.sh`）→ 起公司（`pnpm company …`）→ 浏览器开门（token URL 在启动横幅里读）。**headless 只证明 CLI 能跑，不是公司运行。**
+白话三步：进开发环境（`source tools/dev/env.sh`）→ 起公司（`pnpm company …`）→ 浏览器开门（token URL 在启动横幅里读）。**headless 只证明 CLI 能跑，不是公司运行。**
 
 → 唯一步步骤：[演示 runbook](./demo-scenes.md#前置本机)
 
@@ -38,7 +38,7 @@
 
 - **loop 本体不在本仓库**——它在 [vendor/dsh](../../vendor/dsh/)（钉版本、只读）；本仓只拥有喂给 loop 的输入（preset、skills、patch）和接住 loop 的输出（会话日志、workspace、证据）。
 - **skills**：`packages/company-pack/presets/<角色>/skills/`——盘上可见，一角色一目录。
-- **运行态**：[runtime/](../../runtime/README.md)（gitignored）；一条命令看全景：`source run/env.sh && pnpm orient`（不 source 会读日用 home）。
+- **运行态**：[runtime/](../../runtime/README.md)（gitignored）；一条命令看全景：`source tools/dev/env.sh && pnpm orient`（不 source 会读日用 home）。
 - **公司状态（workspace 单元）**：用户 workspace + `<workspace>/.dsh-company/`（v3；`bundle.json` 为 legacy 文件名），不进 git；home 只留 DSH 运行时与 host 治理。
 - **run trace（四件套）**：代码与组合 / DSH 运行状态 / 会话 cwd / 证据——`pnpm orient` 默认全景直接展示，`pnpm orient --scenario replay/foundation-workspace` 按需算视图。
 
@@ -54,4 +54,4 @@
 
 ## 现在就想看点什么？
 
-`source run/env.sh && pnpm orient`——keyless、秒级、只读：当前 home、在场 profiles、最近会话、公司盘概览、run trace 四件套、待核工作候选与便宜检查清单。不用为了「看看现在什么状态」拉起整个公司。
+`source tools/dev/env.sh && pnpm orient`——keyless、秒级、只读：当前 home、在场 profiles、最近会话、公司盘概览、run trace 四件套、待核工作候选与便宜检查清单。不用为了「看看现在什么状态」拉起整个公司。

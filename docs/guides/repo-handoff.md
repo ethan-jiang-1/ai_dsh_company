@@ -36,7 +36,7 @@ pnpm typecheck
 ## 2 第一次真挂载 / 首屏
 
 ```sh
-source run/env.sh
+source tools/dev/env.sh
 pnpm company --no-open           # 缺 company profile 时用 web 模板初始化；构建 + file: 安装 + exec
 node checks/lanes/preset.entry.mjs
 pnpm dlx playwright install chromium   # 只有 client-load 需要；pnpm run setup 不装浏览器

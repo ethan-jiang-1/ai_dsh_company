@@ -14,7 +14,7 @@
 - **任务源**：用户点名或已批 RFC（`notes/proposed/` 含「批准：」）；`待落地` 卡不是任务源；唯一例外 = 缺陷卡 `修复就绪` 自授权（[policy §P1-B](docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）。
 - **落地/修复判据**：系统面可验证变更 + 实跑红→绿证据 + 可对账提交；只写 RFC/翻状态/`git mv` 不算（门禁 = `fix-evidence`；细则 = [_backlog 章程](_backlog/README.md)）。
 - **按需扩展**：[开发环](docs/guides/dev-loop.md) · [环境排障](docs/guides/run-ops.md) · [测试宪法](docs/testing.md) · [脚本索引](checks/README.md) · [orient](docs/guides/orient.md) · [notes 规范](notes/README.md)。
-- **五条高频命令**：`pnpm run setup`（[setup.mjs](tools/dev/setup.mjs)；须带 `run` 避 pnpm 内建遮蔽）、`source run/env.sh && pnpm window`（起观察窗，尾行 `READY <url>`；dev-only，产品入口 = `dsh --profile company`）、`pnpm verify`、`pnpm test`、`pnpm typecheck`。
+- **五条高频命令**：`pnpm run setup`（[setup.mjs](tools/dev/setup.mjs)；须带 `run` 避 pnpm 内建遮蔽）、`source tools/dev/env.sh && pnpm window`（起观察窗，尾行 `READY <url>`；dev-only，产品入口 = `dsh --profile company`）、`pnpm verify`、`pnpm test`、`pnpm typecheck`。
 - **首跑与验收**：fresh clone 唯一序 = [bootstrap](docs/guides/bootstrap.md)（全量构建当前仅认证 macOS；仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`）；首跑验收 = [tests/README.md](tests/README.md)。
 
 ## 布局
@@ -31,9 +31,8 @@
 | [`checks/`](checks/) | judge：会拦人的判断（`gates/`、`lanes/`、`audit/`、`lib/`） | [checks/AGENTS.md](checks/AGENTS.md) · [checks/README.md](checks/README.md) |
 | [`tests/`](tests/) | keyless 回归（真模型/浏览器不进；layering 守卫） | [tests/README.md](tests/README.md) |
 | [`probes/`](probes/) | show：给人看的证据（`analyze/`、`browser-visual/`、`lib/`） | [checks/README.md](checks/README.md) |
-| [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`lib/`、`drivers/`） | [checks/README.md](checks/README.md) |
+| [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`lib/`、`drivers/`）；日常入口 `source tools/dev/env.sh`，启动 overlay 住 `dev/overlays/` | [checks/README.md](checks/README.md) |
 | [`_dist/`](_dist/) | 发布导出：tarball（gitignored）+ 生成式《安装手册》（唯一 tracked） | [release.md](docs/contracts/release.md) |
-| [`run/`](run/) | tracked 启动配置：`env.sh`（双 home + 裸 `dsh` 拦截）+ overlay | [run/README.md](run/README.md) |
 | [`runtime/`](runtime/) | 运行残留（默认 gitignored）：`harness-home`、`pw-browsers`、`web-logs` | [runtime/README.md](runtime/README.md) |
 | [`snapshots/`](snapshots/) | 回归证据资产与场景元数据 | [snapshots/README.md](snapshots/README.md) |
 
@@ -42,27 +41,27 @@
 ```sh
 git submodule update --init            # 拉下 vendor/dsh（已钉 tag）
 corepack enable pnpm && pnpm install   # workspace 解析；全配方见 docs/guides/bootstrap.md
-source run/env.sh                      # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线
+source tools/dev/env.sh                # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线
 pnpm bundle:init                       # fresh clone 建 dev .dsh-company/（已有盘不动）
 pnpm run setup                         # 全量构建 vendor + company-pack（须带 run）
-source run/env.sh && pnpm window         # 起观察窗并自检；READY 即 URL
+source tools/dev/env.sh && pnpm window # 起观察窗并自检；READY 即 URL
 pnpm verify                            # 结构门禁（唯一源 = checks/gates/）
 pnpm test                              # keyless 回归（不进真模型/浏览器）
 pnpm typecheck                         # pack 两面 + tests/{client,host,lib,content,repo,contract,tools,session,evidence,ui,presets}
 pnpm release --check                   # 发布就绪（dist 与源码指纹）
-source run/env.sh && pnpm orient       # 运行态全景（keyless 只读）
+source tools/dev/env.sh && pnpm orient # 运行态全景（keyless 只读）
 pnpm diagnose --session <slug>/<id>    # 会话失败摘要（只读）
 pnpm dsh --profile headless "hi"       # 源码起会话（需 DEEPSEEK_API_KEY）
-source run/env.sh && node checks/lanes/preset.entry.mjs  # preset 真挂载检查
+source tools/dev/env.sh && node checks/lanes/preset.entry.mjs  # preset 真挂载检查
 ```
 
 - 全部脚本见 [命令参考](docs/reference/commands.md)，触发/成本/状态见 [checks/README.md](checks/README.md)——勿在本文件复述清单。
-- Web 观察窗与现场运维见 [演示 runbook](./docs/guides/demo-scenes.md#前置本机) 与 [run-ops](docs/guides/run-ops.md)（先 `source run/env.sh`，端口从横幅读）；**push 走 `ssh.github.com:443`**。
+- Web 观察窗与现场运维见 [演示 runbook](./docs/guides/demo-scenes.md#前置本机) 与 [run-ops](docs/guides/run-ops.md)（先 `source tools/dev/env.sh`，端口从横幅读）；**push 走 `ssh.github.com:443`**。
 
 ## 密钥与 DSH 三实体
 
-- **密钥**：住凭据库 `<home>/.credentials.yaml`（非环境变量），自检 = `source run/env.sh && pnpm orient`；按 home 隔离，永不提交。
-- **① 唯一权威 = `vendor/dsh/`**（钉 SHA 只读，机制核对一律 `pnpm dsh`）；**② 裸 `dsh`** = 日用全局安装（已被 `run/env.sh` 拦截，日用跑 `command dsh`）；**③ 外部研究树** = 只读宿主（[external](./docs/reference/external.md)）。术语直达 = [glossary](./docs/reference/glossary.md)。
+- **密钥**：住凭据库 `<home>/.credentials.yaml`（非环境变量），自检 = `source tools/dev/env.sh && pnpm orient`；按 home 隔离，永不提交。
+- **① 唯一权威 = `vendor/dsh/`**（钉 SHA 只读，机制核对一律 `pnpm dsh`）；**② 裸 `dsh`** = 日用全局安装（已被 `tools/dev/env.sh` 拦截，日用跑 `command dsh`）；**③ 外部研究树** = 只读宿主（[external](./docs/reference/external.md)）。术语直达 = [glossary](./docs/reference/glossary.md)。
 
 ## 纪律与 vendor 铁律
 

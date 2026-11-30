@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 // The date channel injects the current time into durable user/message content, so recordings and replays cannot
 // compare until both the sampled ISO timestamp and rhythm-dependent elapsed duration use stable tokens.
-// Sandbox/mode, approval/policy, and permission/preset values are machine policy (run/env.sh's Seatbelt result),
+// Sandbox/mode, approval/policy, and permission/preset values are machine policy (tools/dev/env.sh's Seatbelt result),
 // not scenario semantics. Preserve each event's type, position, and `source`, so permission-sequence drift remains red.
 // Same doctrine for the runtime-context snapshot's harness:source / app:web-surface sections: which checkout is
 // installed and which port the web surface booted on differ per machine and per launch (0.2.1 重录实测：录制机带

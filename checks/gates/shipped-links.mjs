@@ -15,9 +15,9 @@ import { checkSourceShape } from '../../tools/lib/release/shipped-shape.mjs'
 //   还原 → `OK shipped-links（content 17 份 + skill 14 份 + persona 6 份）`；root 缺失 → 报「不在盘上」不崩。
 const CONTENT = 'packages/company-pack/content'
 const PRESETS = 'packages/company-pack/presets'
-const REPO_PATH = /(^|[\s"'`(])(?:\.\.\/)?(docs|notes|_backlog|checks|tests|probes|tools|run|runtime|snapshots|vendor|packages|company-workspace)\//
+const REPO_PATH = /(^|[\s"'`(])(?:\.\.\/)?(docs|notes|_backlog|checks|tests|probes|tools|runtime|snapshots|vendor|packages|company-workspace)\//
 const REPO_TOP = new Set(['docs', 'notes', '_backlog', 'checks', 'tests', 'probes', 'tools',
-  'run', 'runtime', 'snapshots', 'vendor', 'packages', 'company-workspace'])
+  'runtime', 'snapshots', 'vendor', 'packages', 'company-workspace'])
 
 const mdFiles = (root, rel = '') => {
   const dir = join(root, rel)
@@ -93,7 +93,7 @@ export function run({ root, ok, fail }) {
       if (isFence(line)) { fenced = !fenced; return }
       const at = `${rel}:${String(index + 1)}`
       if (fenced) {
-        // 代码块也是指令面：`node tools/...` / `source run/...` 在安装后的盘上同样不存在。
+        // 代码块也是指令面：(`node tools/...` / `source <repo>/env.sh`) 在安装后的盘上同样不存在。
         // 负例：在任一 SKILL.md 加一行 fenced `node tools/x.mjs` → 红。
         const trimmed = line.trim()
         if (trimmed !== '' && !/https?:\/\//.test(trimmed)

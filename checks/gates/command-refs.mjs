@@ -38,7 +38,7 @@ const UPSTREAM_SCRIPTS = new Set(['gen-client-catalog', 'build'])
 function activeDocs(root) {
   const files = ['AGENTS.md', 'README.md', 'tests/README.md', 'checks/README.md', 'checks/AGENTS.md',
     'probes/README.md', 'tools/README.md',
-    'run/README.md', 'runtime/README.md', 'packages/company-pack/README.md', 'packages/company-pack/AGENTS.md',
+    'runtime/README.md', 'packages/company-pack/README.md', 'packages/company-pack/AGENTS.md',
     'packages/company-pack/src/README.md']
   const walk = (rel) => {
     const dir = join(root, rel)

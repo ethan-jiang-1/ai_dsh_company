@@ -31,7 +31,7 @@ describe('退役路径的 git 历史推导（BUG-207）', () => {
   it('只把已消失的两段目录作为退役前缀，单段目录与仍存在的目录不登记', () => {
     const retired = new Map([
       ['tools/observe/a.mjs', 'probes/analyze/a-probe.mjs'],
-      ['dev/env.sh', 'run/env.sh'],
+      ['dev/env.sh', 'tools/dev/env.sh'],
       ['tools/lib/x.mjs', 'checks/lib/x.mjs'],
     ])
     const dirs = retiredDirectoryPrefixes(retired, dir => dir === 'tools/lib/')

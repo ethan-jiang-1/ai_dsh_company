@@ -216,7 +216,7 @@
 
 **次序 = 327+328+330 → 325 → 332 → 331 → 326 → 329**：前四张同文件同状态，一次收；326/329 是独立的表达层收口。
 
-**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**验收标准升级**：注意力卡必须跑**边界组合矩阵**（6 个边界 × 空/有项），断言提示行出现且空态被压住；字段名必须与内容一致（并入 question 后不许再叫 `approvals*`）；启发式不许猜「还有更多」。真页面证据过构建指纹；`coverage:ratchet` 只升不降（双语别复制分支）；**只 `git add <paths>`**；`push` 前先 `source run/env.sh`。
+**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**验收标准升级**：注意力卡必须跑**边界组合矩阵**（6 个边界 × 空/有项），断言提示行出现且空态被压住；字段名必须与内容一致（并入 question 后不许再叫 `approvals*`）；启发式不许猜「还有更多」。真页面证据过构建指纹；`coverage:ratchet` 只升不降（双语别复制分支）；**只 `git add <paths>`**；`push` 前先 `source tools/dev/env.sh`。
 
 **终点** = 8 张全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡四行证据与 `审查：` 齐；五连 + `coverage:ratchet` 绿；`client-load`/`ui-scene --isolated` 真绿（带指纹）；一篇批次 Note 记 S/I/B/E 与元层（上轮把「报出边界」当目标，真正目标是「所有边界进同一个状态、名字与内容一致」）。
 
@@ -241,7 +241,7 @@
 
 **次序 = 323 → 317+318+320 → 319 → 321+322 → 324 → 316**：323 是唯一越界方向先止血；三个注意力上限同管线一次改完；319 紧接同文件；321/322 同文件；324 单文件；316 跨面最贵。
 
-**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**修类不修卡**：每卡多跑同类组合（317/318/320 的边界 / 边界+1；321 的 59/60/61 行；322 的 239/240/241 字）。真页面证据过构建指纹。`coverage:ratchet` 只升不降。**只 `git add <paths>`**。`push` 前先 `source run/env.sh`。
+**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**修类不修卡**：每卡多跑同类组合（317/318/320 的边界 / 边界+1；321 的 59/60/61 行；322 的 239/240/241 字）。真页面证据过构建指纹。`coverage:ratchet` 只升不降。**只 `git add <paths>`**。`push` 前先 `source tools/dev/env.sh`。
 
 **终点** = 9 张全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡四行证据与 `审查：` 齐；五连 + `coverage:ratchet` 绿；`client-load`/`ui-scene --isolated` 真绿（带指纹）；一篇批次 Note 记 D‴/F‴/O/H″ 与元层（边界一旦在某一层被丢掉，下游就只能靠猜），并落地三条判据：边界汇总类型、fail-closed 过滤器、问询重建。
 
@@ -267,7 +267,7 @@
 
 **次序 = 307+309 → 310+311 → 313+314 → 308 → 312 → 315**：同一块的先一起改（307+309 同组件）；解析层与配置层各是同族两卡；i18n 必须在 301/306 那类文案改动之后；312 是 299 的 refinement；315 要真浏览器测量，独立收尾。
 
-**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**修类不修卡**：每卡验收必须多跑同类组合（307 的 4+4 / 5+0 / 6+1；312 的同文两条 / 不同文两条；313/314 的数组/对象/数字）。真页面证据必须过构建指纹（`node tools/dev/build-client.mjs`）。`coverage:ratchet` 只升不降。**只 `git add <paths>`**。`push` 前先 `source run/env.sh`。
+**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**修类不修卡**：每卡验收必须多跑同类组合（307 的 4+4 / 5+0 / 6+1；312 的同文两条 / 不同文两条；313/314 的数组/对象/数字）。真页面证据必须过构建指纹（`node tools/dev/build-client.mjs`）。`coverage:ratchet` 只升不降。**只 `git add <paths>`**。`push` 前先 `source tools/dev/env.sh`。
 
 **终点** = 9 张全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡四行证据与 `审查：` 齐；五连 + `coverage:ratchet` 绿；`client-load`/`ui-scene --isolated` 真绿（带指纹）；一篇批次 Note 记 D″/I′/F″/H′/E′ 与元层（七张是「取了子集/声明了东西/兜了个底但没人说出来或执行」），并落地三条判据：解析器必须报 `skipped`、布局下限三档测量、en 渲染无 CJK 扩到对话面板。
 
@@ -292,7 +292,7 @@
 
 **次序 = 304+305 → 303 → 302 → 301 → 306**：304/305 同文件同契约一次改完（危害最高：审批被藏）；303 同族解析层紧随；302 宽而浅且必须在 301/306 之前（否则 en 真页面要重复核对）；301 会写回错误数据（高于 306 的排版）；306 纯渲染接线最后收。
 
-**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。真页面证据必须过构建指纹（`node tools/dev/build-client.mjs`）。`coverage:ratchet` 只升不降（新分支同 diff 带断言，别用 `??` 造死分支）。**只 `git add <paths>`，永不 `git add -A`**。`push` 前先 `source run/env.sh`。
+**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。真页面证据必须过构建指纹（`node tools/dev/build-client.mjs`）。`coverage:ratchet` 只升不降（新分支同 diff 带断言，别用 `??` 造死分支）。**只 `git add <paths>`，永不 `git add -A`**。`push` 前先 `source tools/dev/env.sh`。
 
 **终点** = 6 张全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡四行证据与 `审查：` 齐；五连 + `coverage:ratchet` 绿；`client-load`/`ui-scene --isolated` 真绿（带指纹）；一篇批次 Note 记 D′/H/I/J 与元层（4/6 是「取子集或声明了东西但没人把它说出来」），并落地两条判据：en 渲染无 CJK、`LIST_CAPS` 每个键必须被渲染路径引用。
 
@@ -317,7 +317,7 @@
 
 **次序 = 298 → 297 → 299 → 300**：298 定义读面契约，297 直接吃它（否则读失败判定要写两遍）；299 独立但属「静默丢事实」，且是上轮回归，单独一提交补身份键；300 纯文案收尾。
 
-**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。真页面证据必须过构建指纹（`node tools/dev/build-client.mjs`，车道会自拦 stale）。`coverage:ratchet` 只升不降（新分支同 diff 带断言，别用 `??` 造死分支）。**只 `git add <paths>`，永不 `git add -A`**（共享工作区有并行 agent）。`push` 前先 `source run/env.sh`。
+**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。真页面证据必须过构建指纹（`node tools/dev/build-client.mjs`，车道会自拦 stale）。`coverage:ratchet` 只升不降（新分支同 diff 带断言，别用 `??` 造死分支）。**只 `git add <paths>`，永不 `git add -A`**（共享工作区有并行 agent）。`push` 前先 `source tools/dev/env.sh`。
 
 **终点** = 4 张全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡四行证据与 `审查：` 齐；五连 + `coverage:ratchet` 绿；`client-load`/`ui-scene --isolated` 真绿（带指纹）；一篇批次 Note 记 D/E/F/G 与元层教训（读面必须自带状态：291 空≠不可达 → 294 四态 → 298 截断≠完整）。
 
@@ -341,7 +341,7 @@
 
 **次序 = 296 → 293 → 294 → 295**：296 是「判据的判据」，不先修它，其余三张的「已修」都可能再跑在旧字节上；293 是用户可见崩溃、也是 BUG-290 那半条交付的前提；294 是「说假话」（重于 295 的可读性）；295 要动去重键，单独收。
 
-**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**真页面证据必须带产物新鲜度**：296 落地前贴 `stat packages/company-pack/lib/client.js` 与 `git log -1 -- packages/company-pack/src/client`，落地后由指纹自动拦。`coverage:ratchet` 只升不降（新增面必须带判据）；`push` 前先 `source run/env.sh`（pre-push 的 client-load 依赖 `DSH_HOME`）。
+**证据口径**：每卡红→绿同一条可执行命令；先落代码提交拿 sha → 翻 `修复已落地` / 写 `## 修复证据` / 归档。**真页面证据必须带产物新鲜度**：296 落地前贴 `stat packages/company-pack/lib/client.js` 与 `git log -1 -- packages/company-pack/src/client`，落地后由指纹自动拦。`coverage:ratchet` 只升不降（新增面必须带判据）；`push` 前先 `source tools/dev/env.sh`（pre-push 的 client-load 依赖 `DSH_HOME`）。
 
 **终点** = 4 张全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡 `审查：` 与四行证据齐；`typecheck`/`test`/`verify`/`lint`/`dup` + `coverage:ratchet` 绿；`client-load` 与 `ui-scene --isolated` 真绿且产物新鲜；一篇批次 Note 记 A/B/C 三族与元层教训（「绿的证据形状」）。
 
@@ -390,7 +390,7 @@
 **终点** = 4 张全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡 `审查：` + 四行证据齐；`pnpm verify`/`test`/`typecheck`/`lint`/`dup` 绿；`deliverables-check` 真盘 assessed；一条隔离实例上「培养页说得清 records 归属 / 空白页命令有明确反馈 / 待办页刷新后仍显示已挂起审批」。两族合同（F2 可诊断失败、F4 投影完整）各落 spec + 批次 Note。
 
 **2026-11-21 中途修订（D 组）**：BUG-288 的 lane 红已定性为**环境缺口**——本机 `sandbox-exec` 被禁，
-`run/env.sh` 因此导出 `danger-full-access`，而该模式把审批策略推成 `never`，于是 `request_signoff` 的
+`tools/dev/env.sh` 因此导出 `danger-full-access`，而该模式把审批策略推成 `never`，于是 `request_signoff` 的
 `approval/asked` 与 `approval/decided(rejected)` 落在**同一毫秒**（会话日志原话见卡），**不存在「等人批」的挂起项**。
 lane 的「批准之前断言待批」在本机不可满足；卡的处置 = 留 `调查中` + 触发句（换有围栏的机器或显式 `ask`）。
 另：跨会话历史重建**不能**走 `session/follow`（未打开的会话零 history 帧，两轮实跑取证），要换 `session/page` 或宿主查询——需立项。
@@ -464,7 +464,7 @@ A 管线指纹（243）；B 关键件/JSON/YAML（244-250）；C dev 命令（25
 |---|---|---|
 | A 管线指纹 | 243 | release manifest 增 `pipelineFingerprint`（sanitizer/export-dist/pack-source），`release:shape` 与 sourceFingerprint 一起比 |
 | B 关键件/schema | 244-250 | 从 `content/manifest.json` 新增 `inventory` 派生全部 content 件；JSON 按 delivery-rules/seed/check-rules 最小 schema；preset YAML 用 js-yaml parse |
-| C dev 命令 | 251/252 | vp-eng persona 改成运行时「安装方法包」；`checkSourceShape` 扫非注释行的 `pnpm <script>`/`node tools|checks|tests`/`run/env.sh`（安装器/`pnpm plugin` 白名单） |
+| C dev 命令 | 251/252 | vp-eng persona 改成运行时「安装方法包」；`checkSourceShape` 扫非注释行的 `pnpm <script>`/`node tools|checks|tests`/`tools/dev/env.sh`（安装器/`pnpm plugin` 白名单） |
 | D 降级 | 253 | `--allow-stale=<sha>:<reason>` 结构化，裸/任意词红，CI 禁 |
 | E lease/bundle | 254-256 | lease 读失败 fail-closed；bundle createdAt ISO 往返；pack name/version 与当前 pack 对账 |
 | F presence | 257/258 | 未知 status 不静默丢（保留/标 unknown）；deleted 只在无更高证据时终态，允许显式 recreate |

@@ -67,7 +67,7 @@ upgrade log 轮转、全量 `company/` namespace、T4/T7 视觉/回放证据、c
 3. **数据卡缺维度**：现表没有「谁拥有/关于谁、谁必须看见、谁可以写、走哪条通道、硬还是软、
    版本/迁移/测试」。账本问题在表里看不见；方法层的隔离强度也没有「沙箱模式」这一列。
 4. **软约束被写成硬边界**：方法层「分身写不了」只在 `workspace-write`/`read-only` 成立；
-   `danger-full-access` 无围栏（[run/env.sh](../../run/env.sh#L47) 在本机 Seatbelt 不可用时正是
+   `danger-full-access` 无围栏（[run/env.sh](../../tools/dev/env.sh#L47) 在本机 Seatbelt 不可用时正是
    该处方）；角色私有目录是约定，不是数据隔离；签字线是 prompt + approval，只有工具被调用时硬。
 5. **测试/发布耦合**：`preset-smoke` 断言 `skills/list` **恰好等于**包内技能，dev home 一旦有
    adopt 过的方法就假红；`tests/presets` 把「未注入指令面」说成「没有模型可见路径」，但索引在

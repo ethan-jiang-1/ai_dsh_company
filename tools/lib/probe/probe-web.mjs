@@ -34,7 +34,7 @@ const COOKIE_TIMEOUT_MS = 15_000
  * @param {Function} options.spawn - 进程启动器（调用方从 `node:child_process` 拿真件）。
  * @param {string} options.root - 仓库根（cwd + `vendor/dsh` 相对路径的基准）。
  * @param {string} [options.home] - 开发 DSH home；给出时在现有环境上**只加** `DSH_HOME`
- *   （不动权限档——那归 run/env.sh 的探测）。
+ *   （不动权限档——那归 tools/dev/env.sh 的探测）。
  * @param {object} [options.env] - 基础环境（默认 `process.env`）。要加额外键（如 team-concurrency 的
  *   `DSH_PROBE_BARRIER_*`）就传展开后的基础环境，`home` 会再叠加 `DSH_HOME`。
  * @param {string|string[]} [options.patch] - Cordis patch overlay；给出时在启动目标后逐个插

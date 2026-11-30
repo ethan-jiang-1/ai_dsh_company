@@ -41,4 +41,4 @@ for (const dir of [
 const seeded = seedKbFiles(CONTENT, WORKSPACE, { onlyMissing: true })
 
 console.log(`bundle:init 完成——${relative(repoRoot, WORKSPACE)}/.dsh-company（seed kb 文件 ×${seeded.length}；手册/模板不复制）`)
-console.log('下一步：source run/env.sh；`pnpm company --no-open` 或 `cd company-workspace && pnpm dsh --profile company`。')
+console.log('下一步：source tools/dev/env.sh；`pnpm company --no-open` 或 `cd company-workspace && pnpm dsh --profile company`。')

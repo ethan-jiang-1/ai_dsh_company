@@ -11,7 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 
-const ROOTS = ['tests', 'checks', 'tools', 'probes', 'run']
+const ROOTS = ['tests', 'checks', 'tools', 'probes']
 const EXTS = /\.(?:mjs|js|ts|tsx|md)$/
 const DOC_EXTS = /\.md$/
 const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', '_dist', 'runtime', 'snapshots'])

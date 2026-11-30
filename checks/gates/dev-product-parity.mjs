@@ -102,12 +102,13 @@ export function run({ root, ok, fail }) {
   }
 
   // ⑤ 分发/安装/初始化 current docs 退役词：防旧说法回潮（2026-11-02；2026-11-27 改为缺失即 fail-closed 禁静默跳过）。
-  // 负例留证：在 run/README.md 写回「一 home 一 workspace」→ 本门禁红；删 docs/guides/orient.md → 报缺失不静默跳过；还原即绿。
+  // 负例留证：在 docs/guides/run-ops.md 写回「一 home 一 workspace」→ 本门禁红；删 docs/guides/orient.md → 报缺失不静默跳过；还原即绿。
+  // 2026-11-30：原顶层启动配置目录的 README 并入 run-ops.md 后，home/workspace 身份说法的主场随迁到 run-ops（同一族退役词）。
   const retired = [
     ['README.md', /插件即产品|产品形状|产品安装|产品入口|产品 home|产品文件|产品承诺/],
     ['packages/company-pack/README.md', /产品形状|产品安装|产品入口|产品 home|产品文件|产品承诺|run bundle/],
     ['_dist/安装手册.md', /产品形状|产品安装|产品入口|产品 home|产品文件|产品承诺|run bundle/],
-    ['run/README.md', /一 home 一 workspace|启动器强制|第二个 CEO 新开 home|v2/],
+    ['docs/guides/run-ops.md', /一 home 一 workspace|启动器强制|第二个 CEO 新开 home|v2/],
     ['docs/guides/orient.md', /一次安装一个|第二个 CEO 新开 home|run bundle 四件套/],
     ['docs/reference/external.md', /26_plugin-data-model|26_plugin-as-product/],
   ]

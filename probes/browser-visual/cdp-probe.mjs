@@ -4,8 +4,8 @@
 // 何时跑：①「启动给我看」类请求的自检（呈现即验证，dev-loop §2 + demo-scenes.md §前置的机器实现：
 //   先对已起实例断言真实渲染，全绿才把 URL 交给人）；②插件 client 面改动后；
 //   ③升 pin / 收割后 UI 回归。成本：默认档零模型（真实渲染断言面）；`--ask` 加一次真实模型调用。
-// 前置：GUI URL（demo.md §前置：source run/env.sh → pnpm dsh web -- --port 0 --no-open → 横幅 URL）；
-//   Chrome 二进制：DSH_PROBE_CHROME 环境变量或系统 Chrome（run/env.sh 已指 Chrome for Testing）。
+// 前置：GUI URL（demo.md §前置：source tools/dev/env.sh → pnpm dsh web -- --port 0 --no-open → 横幅 URL）；
+//   Chrome 二进制：DSH_PROBE_CHROME 环境变量或系统 Chrome（tools/dev/env.sh 已指 Chrome for Testing）。
 // 用法：node probes/browser-visual/cdp-probe.mjs '<gui-url>' [--ask '问题'] [--keep-browser] [--evidence] [--texts] [--audit-layout] [--evidence-shots <dir>] [--watch-tab <页签标题> --watch-expect <文本>] [--json-out <path>] [--steps <file>] [--body-out <path>] [--html-out <path>]
 //       node probes/browser-visual/cdp-probe.mjs --attach <devtools-port> [--attach-url <substring>] [--evidence]
 //   --attach：附着到用户已开的 Chrome（需 --remote-debugging-port=9222），只做当前页只读快照

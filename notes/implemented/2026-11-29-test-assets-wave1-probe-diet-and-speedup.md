@@ -40,7 +40,7 @@
 | 层 | 失败类 | 命令与负控（见过红） |
 |---|---|---|
 | 静态审计单测 + 全仓门 | 静态不变量 / 覆盖率 | `pnpm exec vitest run tests/tools/company-static-audit.spec.ts`：初版删除全仓扫描后实见 `coverage-ratchet` 真红（`90.52/87.11 → 86.85/80.91`）；补全分支快用例后 18/18 绿（0.72s–1.96s，原 13.60s），`company-static-audit.mjs` 覆盖率升至 `93.53/88.54`；`pnpm lint` 全仓 `scanned=178 violations=0` |
-| 隔离真浏览器（含吸收的 G0–G3） | client UI | `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout`：初版放 Hero 阶段实见 `sidebar-role-mark` `checked=0`（空转缺陷）；迁至活跃会话阶段并改 `[data-row-key] .wk-role-badge` + G0 非空断言后实测 `checked=1, issues=[]`，全项 ALL PASS |
+| 隔离真浏览器（含吸收的 G0–G3） | client UI | `source tools/dev/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout`：初版放 Hero 阶段实见 `sidebar-role-mark` `checked=0`（空转缺陷）；迁至活跃会话阶段并改 `[data-row-key] .wk-role-badge` + G0 非空断言后实测 `checked=1, issues=[]`，全项 ALL PASS |
 | 全量结构与回归链 | 全部 | `set -o pipefail && pnpm verify`（75/75 PASS，`link-debt` 4/0/0 未上调，`guard-red-record` 411 条全绿，`vendor-pin`/`vendor-clean` 0 字节改动）、`pnpm typecheck`（5 套 tsconfig 0 errors）、`pnpm lint`（0/0）、`pnpm dup`（0 clones）、`pnpm test:checks`（12/12 PASS）、`pnpm notes:audit`（全 0）、`pnpm test`（309/309 文件，2,975/2,975 用例全绿）、`pnpm coverage:ratchet`（242 文件 PASS） |
 
 ## 语义审阅

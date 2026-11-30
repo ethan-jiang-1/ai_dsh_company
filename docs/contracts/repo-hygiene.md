@@ -2,12 +2,13 @@
 
 > **读法**：决定什么文件进 git、跨环境搬运或清理运行残留时读；可执行边界 = [.gitignore](../../.gitignore) + [.gitattributes](../../.gitattributes)。
 > 一句话：**tracked = 可复现的配方；ignored = 机器本地的状态**。
+> 启动配置（双 home 入口与启动 overlay）住 `tools/`、不在仓库顶层：取舍见 [Note](../../notes/implemented/2026-11-30-run-surface-into-tools.md)。
 
 ## 一、两棵树
 
 | 树 | 住哪 | 进 git？ |
 |---|---|---|
-| 主仓树 | `packages/`、`docs/`、`notes/`、`_backlog/`、`checks/`、`tests/`、`probes/`、`tools/`、`run/`、`snapshots/`、根 manifest/lock、`vendor/dsh` submodule pin | **是**（仅该进的子集） |
+| 主仓树 | `packages/`、`docs/`、`notes/`、`_backlog/`、`checks/`、`tests/`、`probes/`、`tools/`（含启动配置 `dev/env.sh` 与 `dev/overlays/`）、`snapshots/`、根 manifest/lock、`vendor/dsh` submodule pin | **是**（仅该进的子集） |
 | 运行树 | `runtime/*`、`company-workspace/`、`.pi/`、`node_modules/`、`.pnpm-store/`、构建产物、导出 tgz | **否**（默认拒绝） |
 
 ## 二、必须进 git（fresh clone 的配方）
@@ -16,7 +17,7 @@
 - `package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`tsconfig*`、`vitest.config.ts`、`.gitmodules`、submodule pin。
 - tests、gates、probes、tools、可复跑的 smoke/探针入口，以及它们的小型合成 fixture。
 - 当前合同文档、决策 Note、归档卡（它们是项目记忆，不是运行残留）。
-- 启动配置（`run/env.sh`、overlay）与安装/发布合同。
+- 启动配置（`tools/dev/env.sh`、overlay）与安装/发布合同。
 - **判定**：换一台同支持矩阵的机器 clone 后，缺了它就无法安装、构建、验证或继续开发 ⇒ 必须 tracked。
 
 ## 三、不进 git（机器状态）

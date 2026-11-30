@@ -40,7 +40,7 @@
 - `node tools/repo/bug-coverage.mjs --write && pnpm typecheck && pnpm lint && pnpm dup` → `bug-coverage` 写 418 行；包与 3 个 test tsconfig 0 错误；`oxlint` 0 警告 0 错误（490 文件）；[company-static-audit.mjs](../../checks/audit/company-static-audit.mjs) `--strict` `scanned=165 violations=0`；`jscpd` 0 克隆（164 文件）。
 - `pnpm -s exec vitest run --maxWorkers=2 --testTimeout=60000 --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=runtime/coverage-ratchet && node checks/audit/coverage-ratchet.mjs --from-existing` → **Test Files 304 passed (304)**，**Tests 2897 passed (2897)**；`coverage-ratchet: PASS`（241 文件；基线 2026-11-26；豁免 4 条）。
 - `pnpm smoke:fast && pnpm test:checks && pnpm verify` → 在 `9c7d3e12` 后全部 `ALL PASS`（含 4 项 `smoke:fast`、`test:checks`、及 `verify` 全部门禁，2 项预期 `SKIP` 仅因私有库 replay 资产不在本仓）。
-- 5 条无密钥真实浏览器车道（`source run/env.sh`，在 `fd01f37e` 提交后实跑）：
+- 5 条无密钥真实浏览器车道（`source tools/dev/env.sh`，在 `fd01f37e` 提交后实跑）：
   - `node checks/lanes/client-load.entry.mjs` → `ALL PASS`（挂载零失败、console 零 loader 错误、品牌槽在场）。
   - `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `ALL PASS`（金样一致 3 个页签：作战板/团队/档案；浏览器错误环零命中）。
   - `node checks/lanes/ui-scene.entry.mjs --isolated --lang en` → `ALL PASS`（en 页面无中文残留 3 个页签：Ops Hub/Team/Archive）。

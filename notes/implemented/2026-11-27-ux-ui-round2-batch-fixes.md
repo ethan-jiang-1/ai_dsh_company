@@ -43,7 +43,7 @@
 - `pnpm verify`（`checks/run-gates.mjs`）→ **ALL PASS**（含 `vendor-pin`、`vendor-clean`、`notes-link`、`fix-evidence`、`guard-red-record` 等全部门禁 0 失败）。
 - `pnpm -s exec vitest run --maxWorkers=4 --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=runtime/coverage-ratchet && node checks/audit/coverage-ratchet.mjs --from-existing` → `Test Files 303 passed (303)`、`Tests 2868 passed (2868)`、`coverage-ratchet: PASS（240 文件；基线 2026-11-26；豁免 4 条）`（`packages/company-pack/src/client/index.ts` 由 `86.58/63.63` 升至 `90.75/66.66`，`CultivationCompose.tsx` 由 `91.91/85.21` 升至 `94.28/85.71`）。
 - `pnpm smoke:fast && pnpm test:checks` → `smoke:fast: ALL PASS（4 条，1.94s）`；`test:checks` 全绿（含 `company-root-carriers.test.mjs` 8/8 等）。
-- 5 条无密钥真实浏览器车道（`source run/env.sh`）：
+- 5 条无密钥真实浏览器车道（`source tools/dev/env.sh`）：
   - `node checks/lanes/client-load.entry.mjs` → `ALL PASS`（挂载零失败、console 零 loader 错误、品牌槽在场）
   - `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `ALL PASS`（金样一致 3 个页签，浏览器错误环零命中）
   - `node checks/lanes/ui-scene.entry.mjs --isolated --lang en` → `ALL PASS`（en 页面无中文残留 3 个页签）

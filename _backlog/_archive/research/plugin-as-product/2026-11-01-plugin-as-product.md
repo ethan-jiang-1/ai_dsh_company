@@ -806,7 +806,7 @@ TTY 询问；无 TTY 且无值 → 非零退出 + 两条命令。**Host 只认 `
   [profile 合同](../../../../docs/contracts/profile.md)、[发布合同](../../../../docs/contracts/release.md)
 - [公司包 README](../../../../packages/company-pack/README.md)、
   [公司盘 README](../../../../packages/company-pack/content/README.md)
-- [run/README](../../../../run/README.md)、[runtime/README](../../../../runtime/README.md)
+- [run/README](../../../../tools/README.md)、[runtime/README](../../../../runtime/README.md)
 - [安装手册（生成物）](../../../../_dist/安装手册.md)
 
 **源码直达（vendor 内，只读）**

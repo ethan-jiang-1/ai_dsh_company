@@ -5,7 +5,7 @@
 //
 // 何时跑：要改六角色 preset 的 `tool-ask-user.timeout`、或复核该窗口是否仍合适时；升 pin 触碰
 //   tool-ask-user / user-questions 后复核（事件形状变了本器要跟着改）。
-// 成本：纯只读 + zstd 解日志，秒级，无模型无浏览器。用法：source run/env.sh && node probes/analyze/ask-latency-probe.mjs [--json]
+// 成本：纯只读 + zstd 解日志，秒级，无模型无浏览器。用法：source tools/dev/env.sh && node probes/analyze/ask-latency-probe.mjs [--json]
 //
 // 分类（按**载荷**分，不按时间猜——首轮就把"会话恢复补的合成结果"误当人答了，案子 2026-10-18）：
 //   · 真人作答 = 工具结果的正文里带 `answers`/`selected`；
@@ -27,7 +27,7 @@ const home = (() => {
 })()
 
 if (home === null || !existsSync(join(home, 'sessions'))) {
-  console.error('ask-latency: 需要一个有 sessions/ 的 DSH home（先 source run/env.sh，或用 --home <dir>）')
+  console.error('ask-latency: 需要一个有 sessions/ 的 DSH home（先 source tools/dev/env.sh，或用 --home <dir>）')
   process.exit(2)
 }
 

@@ -11,7 +11,7 @@
 //   声明对账 = `checks/lib/deliverables-audit.mjs`（2026-10-16 第三轮结构收敛按域拆出）。
 //
 // 用法：
-//   source run/env.sh && node checks/audit/deliverables-check.mjs
+//   source tools/dev/env.sh && node checks/audit/deliverables-check.mjs
 //   node checks/audit/deliverables-check.mjs --workspace snapshots/replay/r1-motion/workspace.expected \
 //        --sessions snapshots/replay/r1-motion --legacy-flat      # 审已归档快照（平铺旧形状）
 //   node checks/audit/deliverables-check.mjs --workspace snapshots/replay/r4-motion/workspace.expected \

@@ -4,7 +4,7 @@
 // 何时跑：入口链/执行链文档（AGENTS.md / docs/README.md / dev-loop / _backlog）改动后；真模型认证档
 // Machine checks validate per-question routing/evidence, not semantic correctness.
 // No keyless regression claim: true-model certification, 不进 pnpm test.
-// Usage: source run/env.sh && node checks/lanes/entry-probe.entry.mjs [--port 0] [--timeout 240000]
+// Usage: source tools/dev/env.sh && node checks/lanes/entry-probe.entry.mjs [--port 0] [--timeout 240000]
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 import { spawn } from 'node:child_process'
@@ -95,7 +95,7 @@ async function boot() {
   try {
     const { port, token } = await startWeb({
       spawn: (...args) => (child = spawn(...args)), root: ROOT, home,
-      patch: join(ROOT, 'run/entry-probe.patch.yml'), port: PORT,
+      patch: join(ROOT, 'tools/dev/overlays/entry-probe.patch.yml'), port: PORT,
       env: { ...process.env, DSH_PERMISSION_MODE: 'read-only' },
     })
     return { child, port, token }

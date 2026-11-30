@@ -8,7 +8,7 @@ import { parseNameStatus, retiredDirectoryPrefixes } from '../lib/retired-paths.
 // ── 2d-ter. 退役路径门禁（retired-path，2026-10-10 立；2026-11-17 加自动推导）─────────────
 // 为什么：目录改名后，旧前缀会在 bare-path 三个盲区里全绿存活——① TOP_DIRS 曾漏 `_backlog/`（同轮补）；
 // ② glob/占位内容被 `[*<>…{}]` 过滤跳过（`BUG-nnn-*.md` 类）；③ `.agents/skills/`、checks/README、
-// run/README 不在 NOW_FILES 扫描面。实测 2026-10-10 一轮清出五处改名残留（agent-note-definition skill 的
+// `tools/README` 与 checks/README 不在 NOW_FILES 扫描面（本门禁另行列名）。实测 2026-10-10 一轮清出五处改名残留（agent-note-definition skill 的
 // 旧 plans 池、guard-red-record 与 pack README 的旧 _done 池、runtime README 的 dev/ 字面量、
 // currency Note 表行旧池名），门禁全绿通过——错误类复发过（2026-10-09 backlog 大改名一轮即产）、
 // 可机械判定，符合门禁升格判据（dev-loop §9）。
@@ -50,6 +50,10 @@ const RETIRED_PATH_PREFIXES = [
   ['tests/support/coverage-baseline.json', 'checks/lib/coverage-baseline.json'],
   ['tools/lib/coverage-baseline.mjs', 'checks/lib/coverage-baseline.mjs'],
   ['tools/lib/coverage-baseline.json', 'checks/lib/coverage-baseline.json'],
+  // 2026-11-30（run-surface-into-tools）：顶层 run/ 并入 tools/——env.sh 上收为 tools/dev/env.sh，
+  // 三个启动 overlay 迁 tools/dev/overlays/，run/README 的独有内容并入 run-ops.md。旧前缀入表后，
+  // 活跃文档反引号与脚本注释再写 run/ 即红（bare-path 的 TOP_DIRS 已不含该前缀，否则是盲区）。
+  ['run/', 'tools/'],
 ]
 
 // 自动推导面的显式豁免：历史引文/事故原话，不是活指针。键 = `${脚本相对路径}\0${旧路径 token}`。
@@ -106,7 +110,7 @@ export function run({ root, ok, fail }) {
   //   `FAIL retired-path: docs/orient.md:79 → … 用了退役路径——改指现行家 packages/company-pack/content`；
   //   还原 → `OK ×177 文件 + 352 脚本注释面`。
   const retiredScanFiles = [...new Set([
-    ...NOW_FILES, ...walkMd3(join(root, '.agents/skills')), 'checks/README.md', 'run/README.md',
+    ...NOW_FILES, ...walkMd3(join(root, '.agents/skills')), 'checks/README.md', 'tools/README.md',
   ])].filter(f => existsSync(join(root, f)) && !FROZEN_MD.test(f))
   const problems = []
   let retiredBad = false

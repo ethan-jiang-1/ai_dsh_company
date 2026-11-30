@@ -120,11 +120,11 @@ describe('dev 初始化工具与角色唯一事实家', () => {
 
   it('B2 回归：company.mjs 把 --patch 转绝对路径并拼在 -- 之前（launcher 旗标不落入 web-app）', () => {
     const split = splitLauncherPatchArgs(
-      ['--no-open', '--patch', 'run/debug.overlay.yml', '--patch=run/extra.yml', '--port', '4123'],
+      ['--no-open', '--patch', 'tools/dev/overlays/debug.overlay.yml', '--patch=overlays/extra.yml', '--port', '4123'],
       '/repo',
     )
     expect(split).toEqual({
-      launcherArgs: ['--patch', '/repo/run/debug.overlay.yml', '--patch', '/repo/run/extra.yml'],
+      launcherArgs: ['--patch', '/repo/tools/dev/overlays/debug.overlay.yml', '--patch', '/repo/overlays/extra.yml'],
       passthrough: ['--no-open', '--port', '4123'],
     })
     const launcher = readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')

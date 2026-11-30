@@ -38,7 +38,7 @@ check-rules 的 `files` 形状覆盖 `layers`）。
 
 `DEV_COMMAND` 正则白名单换成 `tools/lib/core/dev-command.mjs`：首词 + 包管理器子命令解析
 （`pnpm|npm|yarn|npx|bunx` × 旗标 × `run|exec|dlx|<package.json scripts 名>`；`npx/bunx` 默认 exec），
-`node|tsx|ts-node` 认 `tools|checks|tests|probes/`，`run/env.sh` 三种写法。脚本名从仓库根
+`node|tsx|ts-node` 认 `tools|checks|tests|probes/`，`tools/dev/env.sh` 三种写法。脚本名从仓库根
 `package.json` 派生——新增脚本不改判据；散文里的 `pnpm must be…` 不误伤（判据理解形状，不是关键词）。
 
 ### G release docs-only 边界与就绪判据（BUG-280/281/282）

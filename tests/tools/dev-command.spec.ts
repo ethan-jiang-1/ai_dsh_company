@@ -44,10 +44,10 @@ describe('仓内 dev 入口（BUG-272）', () => {
     expect(devCommandInText('npx tsx checks/lanes/client-load.entry.mjs', { scripts: [] })).toBe('npx tsx')
   })
 
-  it('run/env.sh 三种写法都命中', () => {
-    expect(devCommandInText('run/env.sh', { scripts: [] })).toBe('run/env.sh')
-    expect(devCommandInText('bash run/env.sh && pnpm orient', { scripts: [] })).toBe('run/env.sh')
-    expect(devCommandInText('```sh\n./run/env.sh', { scripts: [] })).toBe('./run/env.sh')
+  it('tools/dev/env.sh 三种写法都命中', () => {
+    expect(devCommandInText('tools/dev/env.sh', { scripts: [] })).toBe('tools/dev/env.sh')
+    expect(devCommandInText('bash tools/dev/env.sh && pnpm orient', { scripts: [] })).toBe('tools/dev/env.sh')
+    expect(devCommandInText('```sh\n./tools/dev/env.sh', { scripts: [] })).toBe('./tools/dev/env.sh')
   })
 
   it('非 dev 路径不误伤', () => {

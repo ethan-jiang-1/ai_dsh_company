@@ -314,7 +314,7 @@ function verify() {
   for (const [name, [command, argv, needsEnv]] of commands) {
     console.log(`\n── ${name} ──`)
     try {
-      if (needsEnv) run('bash', ['-c', 'source run/env.sh && exec "$@"', '--', command, ...argv])
+      if (needsEnv) run('bash', ['-c', 'source tools/dev/env.sh && exec "$@"', '--', command, ...argv])
       else run(command, argv)
       checks[name] = 'pass'
     } catch (error) {

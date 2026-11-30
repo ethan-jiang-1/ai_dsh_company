@@ -25,7 +25,7 @@ const args = process.argv.slice(2)
 const USAGE = `用法：
   node checks/audit/verifier-calibration-audit.mjs --self-test [--json]
   node checks/audit/verifier-calibration-audit.mjs --predictions <verdicts.json> [--baseline <base-verdicts.json>] [--min-j 0.6] [--min-tpr 0.7] [--min-tnr 0.7] [--json]
-  source run/env.sh && node checks/audit/verifier-calibration-audit.mjs --live [--model deepseek-chat] [--wall 240] [--concurrency 3] [--limit 18] [--out runtime/eval-reports/wave3-verifier-live.json] [--json]`
+  source tools/dev/env.sh && node checks/audit/verifier-calibration-audit.mjs --live [--model deepseek-chat] [--wall 240] [--concurrency 3] [--limit 18] [--out runtime/eval-reports/wave3-verifier-live.json] [--json]`
 
 if (args.includes('--help') || args.includes('-h')) {
   console.log(USAGE)

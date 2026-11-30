@@ -59,7 +59,7 @@
   `handbook-budget` / `doc-budget` / `bare-path` 改读 pack 骨架；`ledger-participation` 在无 dev bundle 时
   如实跳过；`security-scan` 扫描面改 pack 出厂骨架；`dist-manual` 扩内容断言。
 - **dev 入口**：[`tools/bundle-init.mjs`](../../tools/dev/bundle-init.mjs)（`pnpm bundle:init`；已有盘一个字节不动；
-  制度件 3 处符号链接指回 pack（`AGENTS.md` / `templates` / `kb/org.md`），5 份 CHARTER 是基部实文件）；[`run/env.sh`](../../run/env.sh) 导出 `DSH_COMPANY_HOME` 并在缺盘时提示。
+  制度件 3 处符号链接指回 pack（`AGENTS.md` / `templates` / `kb/org.md`），5 份 CHARTER 是基部实文件）；[`run/env.sh`](../../tools/dev/env.sh) 导出 `DSH_COMPANY_HOME` 并在缺盘时提示。
 - **分发**：[`tools/export-dist.mjs`](../../tools/release/export-dist.mjs) 手册重写 + 清单加
   `workspace/AGENTS.md`/`kb/org.md`/`kb/owners.md` 与禁项（不允许 `company-workspace|sessions|deliverables|cultivation|profiles|credentials`）。
 - **安装冒烟**：[`checks/lanes/release.entry.mjs`](../../checks/lanes/release.entry.mjs) ⑥ 新增
@@ -67,7 +67,7 @@
   workspace 记成 dev bundle 身份”的隔离 bug（现在 `DSH_HOME` 用 `runtime/harness-home/tmp/release-smoke-home`）。
 - **文档**：[运行态地图 §二·五](../../docs/architecture.md)（定义 + base/grown 表）、[项目地图](../../docs/README.md)、
   [release](../../docs/contracts/release.md)、[demo](../../docs/contracts/demo.md)、[bootstrap](../../docs/guides/bootstrap.md)、
-  [orient](../../docs/guides/orient.md)、[run/README](../../run/README.md)、[runtime/README](../../runtime/README.md)、
+  [orient](../../docs/guides/orient.md)、[run/README](../../tools/README.md)、[runtime/README](../../runtime/README.md)、
   [pack README](../../packages/company-pack/README.md)、[workspace README](../../packages/company-pack/content/README.md)；
   决策台账 D45。
 

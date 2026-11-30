@@ -16,7 +16,7 @@
 3. **owner 文档按现行家重校。** `src/README` 的 host 路径改成 2026-11-09 分组后的真实文件，
    inject 清单补 `workspaceRegistry`；`docs/contracts/presets.md` / `docs/architecture.md` 把
    “手册经 agent-instructions 注入”改成“T0 由 host `systemPrompt.section` 注入，T2 按需读”；
-   `orient` 的角色计数从 `delegation-model` 派生；`run/env.sh` 用 `${VAR}` 防止 macOS bash 3.2
+   `orient` 的角色计数从 `delegation-model` 派生；`tools/dev/env.sh` 用 `${VAR}` 防止 macOS bash 3.2
    吞掉全角括号前的值。
 4. **`dsh.client.inject` 只留一个完整定义。** 准确语义 = 不排 Cordis 激活，但排浏览器模块
    factory arrival（vendor `client/modules` 的 `arriveGraphRow`）；其余文档只留指针，不再写
@@ -67,13 +67,13 @@
 - `pnpm release --verify` → 全绿：`release-smoke: ALL PASS`、`company-entry-smoke: ALL PASS`、
   `client-load-smoke: ALL PASS`、`preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset）`、
   `present-catalog-smoke: ALL PASS`。
-- 真首屏：`source run/env.sh && pnpm company --workspace "$PWD/company-workspace" --no-open`
+- 真首屏：`source tools/dev/env.sh && pnpm company --workspace "$PWD/company-workspace" --no-open`
   → 横幅 `http://127.0.0.1:65218/?token=…`，日志无 `EADDRINUSE`；`cdp-probe --evidence`
   → `booted: true`、`composerReady: true`、`brandPresent: true`、9 个公司页签全部
   `tabsOpened`、`tabFailures: []`、`consoleProblems: []`、`exceptions: []`；证据目录 =
   `runtime/harness-home/diagnosis/cdp-probe-2026-11-11T00-02-38-219Z/`。
-- `run/env.sh` 修复的复现：`/bin/bash -c 'X=/tmp/foo; echo "X=$X（bar）"'` 在 bash 3.2.57
-  输出 `X=..bar`；改为 `${X}` 后输出完整路径；`source run/env.sh` 实跑显示
+- `tools/dev/env.sh` 修复的复现：`/bin/bash -c 'X=/tmp/foo; echo "X=$X（bar）"'` 在 bash 3.2.57
+  输出 `X=..bar`；改为 `${X}` 后输出完整路径；`source tools/dev/env.sh` 实跑显示
   `DSH_HOME=<repo>/runtime/harness-home`。
 - 未造红的项：`attention-observers` 的 disposer 测试是新增守卫，修前未单独跑旧实现；
   行为依据 = vendor `typert` 的 `$on: () => void` 合同 + 新测试 green。

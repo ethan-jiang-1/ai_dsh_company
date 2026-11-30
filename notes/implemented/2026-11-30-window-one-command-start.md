@@ -55,7 +55,7 @@
 | 交付行 `READY <url>` 与启动横幅解析 | [window-contract.mjs](../../tools/lib/core/window-contract.mjs) | 只认 `127.0.0.1` + `?token=`；认不出即 fail，不交付打不开的地址 |
 | 编排：boot → roster → 真页面 → 停写扫描 → READY | [window.mjs](../../tools/dev/window.mjs) | 同形安装入口仍是 company.mjs；不建会话、不写公司数据 |
 | 幂等复用 / 停窗 / 重起 | `$DSH_HOME/tmp/window/last.json`（0600） | 含 token，gitignored runtime；`--stop` 只认这个文件 |
-| 指令入口 | [AGENTS.md](../../AGENTS.md) 命令表 · [skill](../../.agents/skills/web-window-ops/SKILL.md) · [demo-scenes §前置](../../docs/guides/demo-scenes.md#前置本机) · [commands.md](../../docs/reference/commands.md) · [run/README](../../run/README.md) | 事实只写一遍，其余处只留命令与指针 |
+| 指令入口 | [AGENTS.md](../../AGENTS.md) 命令表 · [skill](../../.agents/skills/web-window-ops/SKILL.md) · [demo-scenes §前置](../../docs/guides/demo-scenes.md#前置本机) · [commands.md](../../docs/reference/commands.md) · [tools/README](../../tools/README.md) | 事实只写一遍，其余处只留命令与指针 |
 | 预算 | `WINDOW_BUDGETS`（boot/探针 240s、roster 15s） | 到限即停并报证据（policy §P3 轻任务） |
 
 ## 未覆盖轴

@@ -62,8 +62,8 @@
 | keyless 回归 | `pnpm test` | 回归 / 全 12 类 / 见上 | `Test Files 253 passed (253)`；`Tests 2157 passed (2157)` |
 | 门禁自测 | `pnpm test:checks` | 回归 / 注册生命周期 / 无（本轮未改门禁自测面） | `test:checks: 10 PASS / 0 FAIL` |
 | 覆盖率 | `pnpm coverage:ratchet` | 回归 / 纯逻辑 / 无 | `coverage-ratchet: PASS（197 文件；基线 2026-11-14；豁免 5 条）` |
-| 行为面（读） | `source run/env.sh && pnpm orient` | 行为 / 会话持久化 / 红→绿 | 首跑 `ERR_MODULE_NOT_FOUND … probes/lib/repository-layout.mjs`（exit 1）；修 import 后 exit 0，输出开发环境/会话/公司盘/待核节 |
-| 行为面（读） | `source run/env.sh && pnpm diagnose` | 行为 / 会话持久化 / 无 | `EVENTS total=4 turns=0 interrupted=0 … FAILURES none`，exit 0 |
-| 行为面（读） | `source run/env.sh && pnpm notes:audit` | 行为 / 文档指针 / 无 | 输出候选表，`死路径 0`，exit 0 |
+| 行为面（读） | `source tools/dev/env.sh && pnpm orient` | 行为 / 会话持久化 / 红→绿 | 首跑 `ERR_MODULE_NOT_FOUND … probes/lib/repository-layout.mjs`（exit 1）；修 import 后 exit 0，输出开发环境/会话/公司盘/待核节 |
+| 行为面（读） | `source tools/dev/env.sh && pnpm diagnose` | 行为 / 会话持久化 / 无 | `EVENTS total=4 turns=0 interrupted=0 … FAILURES none`，exit 0 |
+| 行为面（读） | `source tools/dev/env.sh && pnpm notes:audit` | 行为 / 文档指针 / 无 | 输出候选表，`死路径 0`，exit 0 |
 | 生成物新鲜度 | `node tools/repo/checks-index.mjs --check`；`node tools/repo/test-census.mjs` | 结构 / 文档指针 / 红（搬完未生成时 script-index 红） | 两处 `与目录/盘上一致`（census spec 首条同时守） |
 | 类型面 | `pnpm typecheck` | 类型 / 工具定义 / 无 | 四面 tsc 全绿（含 tests/repo 注释改动） |

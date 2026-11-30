@@ -4,7 +4,7 @@
 // 作用：扫描 `company-workspace/.dsh-company/deliverables/` 与 `deliverables-archive/` 的 final.md + meta.md，
 //   生成 `company-workspace/.dsh-company/kb/deliverables-index.json`；公司页签「成品」只读这份索引。
 // 口径：成品 = 有 final.md；present 状态**复用** checks/audit/deliverables-check.mjs --json 的判据（不另写一套）；
-//   审计不可得（未 source run/env.sh 等）时 presented=null，面板显示「未核」，不冒充已 present。
+//   审计不可得（未 source tools/dev/env.sh 等）时 presented=null，面板显示「未核」，不冒充已 present。
 // 用法：node tools/repo/deliverables-index.mjs
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -28,7 +28,7 @@ function presentedSlugs() {
   const r = spawnSync(process.execPath, [join(ROOT, 'checks', 'audit', 'deliverables-check.mjs'), '--json'], { cwd: ROOT, encoding: 'utf8' })
   const payload = parseAuditVerdict(r.stdout ?? '')
   if (payload === null || payload.assessed === false) {
-    console.warn('⚠ 成品 present 未核：deliverables-check --json 无可用判词（先 source run/env.sh）；索引继续生成，presented=null')
+    console.warn('⚠ 成品 present 未核：deliverables-check --json 无可用判词（先 source tools/dev/env.sh）；索引继续生成，presented=null')
     return null
   }
   return new Set(Array.isArray(payload.presented) ? payload.presented : [])

@@ -10,7 +10,7 @@
 
 1. **`.githooks/pre-push` 定位于「100% 免浏览器 / 免 `DSH_HOME` 的秒级确定性安全网」**：
    - 将需要启动真实 `dsh` Web 服务器与 headless Chromium 的三条 surface lane（`client-load` / `preset` / `replay`）从 `git push` 阻塞热路径解耦；
-   - `checks/pre-push-surfaces.mjs --exec-plan` 仍保留 `SURFACE_RULES` 全集分类与 `unseen` fail-closed（BUG-199），命中真入口面时输出清晰的非阻塞收口提醒（`source run/env.sh && pnpm smoke:surface`），不再因本地环境或浏览器冷启卡死小步提交推送。
+   - `checks/pre-push-surfaces.mjs --exec-plan` 仍保留 `SURFACE_RULES` 全集分类与 `unseen` fail-closed（BUG-199），命中真入口面时输出清晰的非阻塞收口提醒（`source tools/dev/env.sh && pnpm smoke:surface`），不再因本地环境或浏览器冷启卡死小步提交推送。
 2. **真入口面归位「开发收口一键命令 + 发版前强制门」（并如实界定每周 CI 射程）**：
    - 根 `package.json` 新增 `pnpm smoke:surface`（`node checks/pre-push-surfaces.mjs --lanes-only`，支持 `--all`、`--paths` 及自动嗅探工作树 + 未推送提交 + 单提交仓安全退化），与 `docs/reference/commands.md`（已由 `50e64d4c` 同步登记）双向对齐；
    - `tools/release/release.mjs` `--verify` 补齐 `replay-smoke`（与已有 `client-load-smoke`、`preset-smoke` 构成全三项 `SURFACE_LANE_ASSETS` 强制兜底，由 `asset-lanes.spec.ts` 动态派生机械守卫）；
@@ -51,7 +51,7 @@
 | keyless 单测 | 纯逻辑 / 配置组合 | `pnpm test tests/tools/lane-match.spec.ts tests/repo/budget/asset-lanes.spec.ts tests/tools/repo-markdown.spec.ts` | 核对 `planVitestRun` 全 5 种模式（`none`/`targeted`/`related`/`merged`/`full`）、`SURFACE_LANE_ASSETS`、`release.mjs` 三项 surface lane 兜底全绿 |
 | 门禁自测 | 文档指针 / 纯逻辑 | `pnpm test:checks` | `pre-push-surfaces.test.mjs` 9/9 PASS：覆盖 `--exec-plan` 提示解耦、`merged`/`full` 规划、`--lanes-only --all`、单 commit 干净仓、无 upstream 多提交分支与 `unseen` fail-closed |
 | 静态门 + 覆盖率棘轮 | 文档指针 / 性能 | `pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm notes:audit && node checks/audit/coverage-ratchet.mjs --force` | 75 门全绿（含 `security-scan` 原生 SHA-1 漂移负控红→绿验证与 `command-refs` 双向对齐）；`bug-coverage` / `test-census` 生成物同步；`coverage-ratchet` 305/305 文件 PASS 零退步 |
-| 真挂载真入口 | 配置组合 | `source run/env.sh && node checks/lanes/preset.entry.mjs` | 6 角色 + 5 support 并发建会话 + `并发两会话创建不串` + skills 隔离 + 模块闭包全部 PASS（5.45s） |
+| 真挂载真入口 | 配置组合 | `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` | 6 角色 + 5 support 并发建会话 + `并发两会话创建不串` + skills 隔离 + 模块闭包全部 PASS（5.45s） |
 
 **盲审记录**（独立只读 `research` 子代理，输入集 = `docs/policy.md §P5`）：
 1. 第 1 轮：BLOCKER 3（每周 CI 覆盖度口径夸大——`fresh-clone.yml --ci` 仅跑 `replay`、`client-load`/`preset` 显式跳过；`tests/README.md:44` 与 `checks/README.md:13` 等活文档未同步；`localSurfacePaths()` 单 commit 仓 `HEAD~1` 崩溃且无 upstream 多提交分支漏父提交面）+ SUGGESTION 5 → 全部逐项修复并补自测。

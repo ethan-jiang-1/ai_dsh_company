@@ -16,6 +16,8 @@
 
 `dev/`、`repo/`、`release/` 都会留下东西（环境 / 仓库文件 / `_dist`）；`archive/` 只保留已耗仪器。拿不准时先看工具头注的「何时跑」，再决定进哪个门；只读视图（运行态、诊断、notes 审计、证据导出）不在这里，走 `probes/analyze/`（例外：纯查询 `repo/snapshot-path.mjs` 已在例外表登记）。
 
+**启动配置也在本面**：日常入口 = `source tools/dev/env.sh`（双 home + 裸 `dsh` 拦截 + pre-push 接线，见 [run-ops §1](../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）；启动 overlay 住 [`dev/overlays/`](./dev/overlays/)，用 `--patch` 一次性叠加。跑过留下的状态不在这里，一律住顶层 [`runtime/`](../runtime/README.md)。
+
 ## 实现层（不是入口）
 
 - [`lib/`](./lib/) —— **共享地基**（三个面都 import；自包含，不反向 import 面专属库）：`core/` 路径/仓库根/home/会话日志/注册表/pin/兼容台账、`probe/` 探针运行管道（web 启动/CDP/页签目录，跨面共用）、`session/` 会话投影、`company/` 公司域（含 candidate-scan / delegation-model 等共享模型）、`repo/` 生成器、`release/` 发布与安装。**不直接 import/调用进程与网络；需要真进程/真网络的管道以参数注入（`probe/` 的 web 启动就是这一类），仍算 lib**——注入式启动没有机械判据，靠评审；「纯逻辑」不等于「不碰盘」：辅助函数会显式读写盘，副作用只发生在被调用时。

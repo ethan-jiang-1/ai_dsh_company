@@ -12,7 +12,7 @@
  * 分数与未接个数都随测试树搬移必漂；写「公式 + 未接类别」才不会专业地过期。
  *
  * 扫描面 = `docs/**` + 根 `AGENTS.md` / `README.md` / `tests/README.md` / 包 README +
- * `checks/README.md` / `run/README.md` / `runtime/README.md` + `.agents/skills/**`（模型指令）。
+ * `checks/README.md` / `tools/README.md` / `runtime/README.md` + `.agents/skills/**`（模型指令）。
  * `notes/` 与归档不扫：历史收据里的旧值是当时事实，判红等于逼篡改。
  *
  * 证明不了：公式与 tsconfig 的实际 include/exclude 一致——那由 `pnpm typecheck` 与配置本身证明。
@@ -26,7 +26,7 @@ import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 const CLAIM = /(?:\b\d+\s*\/\s*\d+\s*个?\s*spec\b|未接\s*\d+)/
-const FILES = ['AGENTS.md', 'README.md', 'tests/README.md', 'packages/company-pack/README.md', 'checks/README.md', 'run/README.md', 'runtime/README.md']
+const FILES = ['AGENTS.md', 'README.md', 'tests/README.md', 'packages/company-pack/README.md', 'checks/README.md', 'tools/README.md', 'runtime/README.md']
 
 /** 递归收集 Markdown（跳过隐藏目录；起始目录本身可以是隐藏目录）。 */
 function docsUnder(rel: string): string[] {
@@ -65,7 +65,7 @@ describe('live 文档不写死类型面覆盖分数', () => {
   it('导航面覆盖 checks / run / runtime README 与 .agents/skills（2026-11-16 二轮，BUG-196）', () => {
     const files = navFiles()
     expect(files).toContain('checks/README.md')
-    expect(files).toContain('run/README.md')
+    expect(files).toContain('tools/README.md')
     expect(files).toContain('runtime/README.md')
     expect(files.some(file => file.startsWith('.agents/skills/')), 'skills 是模型指令，会教出「覆盖 x/y」的写法').toBe(true)
   })

@@ -8,7 +8,7 @@ import { seedMethods } from '../lib/core/methods-init.mjs'
 
 const dshHome = process.env.DSH_HOME
 if (dshHome === undefined || dshHome === '') {
-  console.error('methods:init 需要 DSH_HOME；先 `source run/env.sh`（dev）或按部署设置 DSH_HOME')
+  console.error('methods:init 需要 DSH_HOME；先 `source tools/dev/env.sh`（dev）或按部署设置 DSH_HOME')
   process.exit(1)
 }
 

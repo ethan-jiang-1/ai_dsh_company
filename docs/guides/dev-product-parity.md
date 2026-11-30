@@ -37,7 +37,7 @@
 ## 怎么验
 
 ```sh
-source run/env.sh
+source tools/dev/env.sh
 pnpm company --no-open            # 默认：pack + file: 安装 + 启动
 pnpm company --link --no-open     # 快速通道（改 presets 即刻生效）
 node checks/lanes/preset.entry.mjs    # 真挂载（boot dev 默认 company profile）

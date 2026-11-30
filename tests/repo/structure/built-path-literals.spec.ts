@@ -14,7 +14,7 @@
  *   ③ 二者都要求「普通文件」，目录不算命中。
  *
  * 扫 live 文本面（`.md/.ts/.tsx/.mjs/.js/.sh/.yml`）：`checks/`、`tools/`、`probes/`、`docs/`、
- * `run/`、`tests/`、包 `src/presets/content`、`.agents/`，以及根/包 README。不扫 `_backlog/`、
+ * 启动配置面、`tests/`、包 `src/presets/content`、`.agents/`，以及根/包 README。不扫 `_backlog/`、
  * `notes/`、`snapshots/`、`vendor/`：推敲卡与决策记忆会**故意引用**旧字面量做负例。
  * 不判 `lib/client.js`：那是 tsdown 打包入口，构建前本来就不在盘上。
  *
@@ -31,7 +31,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const LITERAL = /packages\/company-pack\/lib\/types\/[A-Za-z0-9_./-]+\.js/g
 const BUILT_ROOT = join(ROOT, 'packages/company-pack/lib/types')
 /** live 文本面（根 README 由 SCAN_FILES 补）。 */
-const SCAN_ROOTS = ['checks', 'tools', 'probes', 'docs', 'run', 'tests', 'packages/company-pack/src', 'packages/company-pack/presets', 'packages/company-pack/content', '.agents']
+const SCAN_ROOTS = ['checks', 'tools', 'probes', 'docs', 'tests', 'packages/company-pack/src', 'packages/company-pack/presets', 'packages/company-pack/content', '.agents']
 const SCAN_SUFFIXES = ['.mjs', '.js', '.ts', '.tsx', '.md', '.sh', '.yml']
 const SCAN_FILES = ['AGENTS.md', 'README.md', 'packages/company-pack/README.md']
 /** `lib/types/<p>.js` 对应的源码后缀候选（tsc 会把同布局的 .js 源码原样输出）。 */

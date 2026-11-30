@@ -84,7 +84,7 @@
   body 五要素 / 六 preset 都挂共享根 / 角色目录下无副本）。另扩 `tests/lib/startup/startup-settings.spec.ts`（wiki 三态）、
   `tests/host/startup/startup-store.spec.ts`（检查三档 + 位置 + refresh 落盘）、`tests/host/startup/startup-prompt.spec.ts`（A4 三档 + 失效三因）。
 - `pnpm verify`：ALL PASS（含 `shipped-links`：content 73 份 + skill 27 份 + persona 11 份）。
-- `source run/env.sh && node checks/lanes/preset.entry.mjs`：**ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）**，
+- `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`：**ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）**，
   含六角色 `只看见自己的 skills`。
 - **红→绿 ①（门禁排除面）**：模板首次进 `shipped-links` → 8 条
   `链接指向仓库/穿出 workspace`（`../index.md`、`path.md` 示例行）；排除 `wiki-template/` 后

@@ -15,7 +15,7 @@
 | `_faq_on_digested/13_expert-plugin-repo-organization/answer.md` | 五决策框架（入口形态/包粒度/DSH 源码位置/UI 层/spec 流程） | D1–D3、D6；[architecture Note](../../notes/implemented/2026-11-10-architecture-rationale.md) §0–§2、§9 |
 | `…/option-a-standalone-with-pinned-dsh.md` | **本 repo 形态依据（Option A）**：目录树、装法、取舍、升级阶梯 | [architecture Note](../../notes/implemented/2026-11-10-architecture-rationale.md) §6、§8–§9；AGENTS.md 布局表 + [docs/README.md](../README.md)（现行导航） |
 | `…/dev-loop.md` | 开发过程生命周期（六步闭环/调试阶梯/设计四问/插拔速查） | guides/dev-loop（全文吸收）；AGENTS.md 纪律 |
-| `…/dual-home-isolation.md` | 双 home 机制、崩溃半径、迁移方向 | run/env.sh；[运行环境](../guides/run-ops.md) |
+| `…/dual-home-isolation.md` | 双 home 机制、崩溃半径、迁移方向 | tools/dev/env.sh；[运行环境](../guides/run-ops.md) |
 | `…/research.md` | 第三方生态证据（peers/兼容矩阵/自包含/真实安装形状） | release.md（依赖姿态/兼容矩阵/发布冒烟）；[architecture Note](../../notes/implemented/2026-11-10-architecture-rationale.md) §8 |
 | `_digested/test-strategy/`（15 篇，审计基线同 pin） | DSH 测试策略全貌：七层分层与「后缀即层」、宽底窄塔尖分布、六面防漏、决策流（失败类→层→证据）、会话快照三模式与独立 `workspace.expected/`、插件五台阶与五类插件组合形状、probe 三产物 | [failure-classes.md](../../tests/failure-classes.md)（失败类→层、武器梯队、**插件五台阶对表**、可靠性/性能归因）；[test-asset-definition](../../.agents/skills/test-asset-definition/SKILL.md)（执行次序）；证明边界 = [testing.md](../testing.md) |
 | `_digested/`（源码消化笔记） | DSH 源码机制笔记（含 `development-flow/` 的 notes 制度八篇；审计基线，版本唯一见 `AGENTS.md` §vendor 簿记——**基线可能落后当前钉住一代**，升 pin 未重审时以簿记注记为准） | notes/implemented/ 2026-11-10 四篇 Note（architecture / roles-isolation / ui-demo / role-content）的机制核对引文；**权威仍在 `vendor/dsh/` 本体**；notes 制度现行落点 = [notes/README.md](../../notes/README.md) |

@@ -303,7 +303,7 @@ const mutateOrFail = (label, path, transform) => {
     mkdirSync(join(root, 'tools/lib/core'), { recursive: true })
     mkdirSync(join(root, 'packages/company-pack'), { recursive: true })
     mkdirSync(join(root, '_dist'), { recursive: true })
-    mkdirSync(join(root, 'run'), { recursive: true })
+    cpSync(join(ROOT, 'docs/guides/run-ops.md'), join(root, 'docs/guides/run-ops.md'))
     cpSync(join(ROOT, 'tools/dev/company.mjs'), join(root, 'tools/dev/company.mjs'))
     cpSync(join(ROOT, 'tools/lib/core/dev-install.mjs'), join(root, 'tools/lib/core/dev-install.mjs'))
     cpSync(join(ROOT, 'docs/guides/dev-product-parity.md'), join(root, 'docs/guides/dev-product-parity.md'))
@@ -311,7 +311,6 @@ const mutateOrFail = (label, path, transform) => {
     cpSync(join(ROOT, 'README.md'), join(root, 'README.md'))
     cpSync(join(ROOT, 'packages/company-pack/README.md'), join(root, 'packages/company-pack/README.md'))
     cpSync(join(ROOT, '_dist/安装手册.md'), join(root, '_dist/安装手册.md'))
-    cpSync(join(ROOT, 'run/README.md'), join(root, 'run/README.md'))
     cpSync(join(ROOT, 'docs/reference/external.md'), join(root, 'docs/reference/external.md'))
     // 故意缺失 docs/guides/orient.md
     report('dev-product-parity：退役词目标 docs/guides/orient.md 缺失 → fail-closed 红', run(devProductParity, root), '退役词校验目标缺失：docs/guides/orient.md')
@@ -390,7 +389,7 @@ const mutateOrFail = (label, path, transform) => {
 }
 
 {
-  // Wave 4：prepack-check --publish 无 DSH_SANITIZED_PUBLISH=1 硬拒；run/env.sh 在 bash 与 zsh 下均落仓内 runtime/harness-home。
+  // Wave 4：prepack-check --publish 无 DSH_SANITIZED_PUBLISH=1 硬拒；tools/dev/env.sh 在 bash 与 zsh 下均落仓内 runtime/harness-home。
   const pubBlocked = spawnSync(process.execPath, [join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs'), '--publish'], {
     cwd: ROOT,
     env: { ...process.env, DSH_SANITIZED_PUBLISH: '' },
@@ -402,19 +401,19 @@ const mutateOrFail = (label, path, transform) => {
 
     const expectedHome = `${ROOT.replace(/\/$/, '')}/runtime/harness-home`
     for (const shell of ['bash', 'zsh']) {
-      const res = spawnSync(shell, ['-c', 'source run/env.sh >/dev/null 2>&1 && printf "%s" "$DSH_HOME"'], {
+      const res = spawnSync(shell, ['-c', 'source tools/dev/env.sh >/dev/null 2>&1 && printf "%s" "$DSH_HOME"'], {
         cwd: ROOT,
         env: { ...process.env, DSH_HOME: '', DSH_SKIP_SANDBOX_PROBE: '1' },
         encoding: 'utf8',
       })
       const shellOk = res.status === 0 && res.stdout === expectedHome
       if (!shellOk) failures += 1
-      console.log(`${shellOk ? 'PASS' : 'FAIL'} run/env.sh（${shell}）→ DSH_HOME=${res.stdout}`)
+      console.log(`${shellOk ? 'PASS' : 'FAIL'} tools/dev/env.sh（${shell}）→ DSH_HOME=${res.stdout}`)
     }
   }
 
 {
-  // Wave 5：handbook-budget 角色合成总常驻字节棘轮 + 合同缺失报错；run/env.sh Seatbelt 失败时默认不导出 danger-full-access。
+  // Wave 5：handbook-budget 角色合成总常驻字节棘轮 + 合同缺失报错；tools/dev/env.sh Seatbelt 失败时默认不导出 danger-full-access。
   const root = mkdtempSync(join(tmpdir(), 'gates-handbook-resident-'))
   try {
     mkdirSync(join(root, 'packages/company-pack'), { recursive: true })
@@ -430,7 +429,7 @@ const mutateOrFail = (label, path, transform) => {
     writeFileSync(wfPath, origWf)
   } finally { rmSync(root, { recursive: true, force: true }) }
 
-  const fakeEnv = readFileSync(join(ROOT, 'run/env.sh'), 'utf8')
+  const fakeEnv = readFileSync(join(ROOT, 'tools/dev/env.sh'), 'utf8')
     .replace('/usr/bin/sandbox-exec -p \'(version 1)(allow default)\' /usr/bin/true', 'false')
   const tmpEnvDir = mkdtempSync(join(tmpdir(), 'env-sandbox-fail-'))
   try {
@@ -448,7 +447,7 @@ const mutateOrFail = (label, path, transform) => {
     })
     const sandboxOk = defaultClosed.stdout === 'unset' && optInOpen.stdout === 'danger-full-access'
     if (!sandboxOk) failures += 1
-    console.log(`${sandboxOk ? 'PASS' : 'FAIL'} run/env.sh Seatbelt 失败默认保持 fail-closed（opt-in 才切 danger-full-access）`)
+    console.log(`${sandboxOk ? 'PASS' : 'FAIL'} tools/dev/env.sh Seatbelt 失败默认保持 fail-closed（opt-in 才切 danger-full-access）`)
   } finally { rmSync(tmpEnvDir, { recursive: true, force: true }) }
 }
 

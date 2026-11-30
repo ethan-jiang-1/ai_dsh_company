@@ -22,7 +22,7 @@ import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.mjs'
 //        命令本身要能解析，且不能是空操作（BUG-175/177/182）：
 //        - `pnpm [run] <script>` / `pnpm --filter <pkg> [run] <script>` / `pnpm exec <bin>`：
 //          选项的值不参与选择，脚本须在根 package.json scripts、exec 的 bin 须在本地 `.bin`；
-//        - `node [--import <mod> …] <path>`：目标须存在、是脚本文件、且在 tests/checks/tools/run 面
+//        - `node [--import <mod> …] <path>`：目标须存在、是脚本文件、且在 tests/checks/tools 面
 //          （`node package.json` 这类「能跑但什么都不验」的目标不算）；
 //        - `npx [--yes] <bin> …` / `vitest …`：bin 须在本地 `.bin`，参数里的仓库路径须存在；
 //        - `sh <path>`：脚本须存在且在测试/工具面；`sh -c` 是内联脚本，不算可复跑证据；
@@ -114,7 +114,7 @@ const VALUE_FLAGS = {
   vitest: new Set(['--config', '-c', '--root', '--dir']),
 }
 /** 证据命令允许的入口面：测试/门禁/工具/运行脚本；任意配置文件不算证据。 */
-const EVIDENCE_SURFACE = /^(?:tests|checks|tools|run)\//
+const EVIDENCE_SURFACE = /^(?:tests|checks|tools)\//
 const SCRIPT_FILE = /\.(?:mjs|js|ts|sh)$/
 
 /** 取出位置参数（跳过选项；带值选项连同值一起跳过）。 */
@@ -165,7 +165,7 @@ function commandProblem(root, command, scriptsCache) {
     if (target === undefined) return 'node 缺入口文件'
     if (!existsSync(join(root, target))) return `node 目标不存在：${target}`
     if (!SCRIPT_FILE.test(target)) return `node 目标须是脚本文件：${target}`
-    if (!EVIDENCE_SURFACE.test(target)) return `node 目标须在 tests/checks/tools/run 面：${target}（任意文件不算证据）`
+    if (!EVIDENCE_SURFACE.test(target)) return `node 目标须在 tests/checks/tools 面：${target}（任意文件不算证据）`
     return undefined
   }
   if (bin === 'npx' || bin === 'vitest') {
@@ -174,7 +174,7 @@ function commandProblem(root, command, scriptsCache) {
     if (name === undefined) return '缺可执行名'
     if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
     for (const token of bin === 'npx' ? args.slice(1) : args) {
-      if (/^(?:tests|checks|tools|packages|probes|run|docs|snapshots)\//.test(token) && !existsSync(join(root, token))) {
+      if (/^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(token) && !existsSync(join(root, token))) {
         return `命令引用的路径不存在：${token}`
       }
     }
@@ -186,7 +186,7 @@ function commandProblem(root, command, scriptsCache) {
     if (target === undefined) return 'sh 缺脚本'
     if (!existsSync(join(root, target))) return `sh 脚本不存在：${target}`
     if (!SCRIPT_FILE.test(target)) return `sh 脚本须是脚本文件：${target}`
-    if (!EVIDENCE_SURFACE.test(target)) return `sh 脚本须在 tests/checks/tools/run 面：${target}`
+    if (!EVIDENCE_SURFACE.test(target)) return `sh 脚本须在 tests/checks/tools 面：${target}`
     return undefined
   }
   if (bin === 'git') return 'git 子命令不产生红→绿（改用测试命令）'

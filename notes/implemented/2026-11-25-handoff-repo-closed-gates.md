@@ -52,7 +52,7 @@
 | 静态门（裸路径） | 12 | 在构建输出目录真造一个探针文件（存在）+ `docs/README.md` 加一行 → `FAIL bare-path docs/README.md:46 → … 是构建产物（gitignored：本机有、干净 clone 无…）`；还原 → `OK` |
 | 静态门（计数） | 12 | `node tests/checks/gates-negative.test.mjs` → `PASS nav-count-claims：preset 计数（6 个 preset）→ 红`（`preset 计数声明「六公司角色」`）；真盘改完 → `OK nav-count-claims ×121` |
 | 全量 | 3 导出/入口 + 12 | `npm_config_verify_deps_before_run=false pnpm verify` → `verify: ALL PASS；2 门无对象`（134 PASS）；`validateMarkdownLinks(process.cwd()).violations` = `0`（8150 链接 / 951 文件） |
-| 真挂载 | 10 配置/组合 | `source run/env.sh && node checks/lanes/preset.entry.mjs` → `preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）`，25s；含 11 次 `session/create`、session-search 隔离组、skills 隔离 |
+| 真挂载 | 10 配置/组合 | `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → `preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）`，25s；含 11 次 `session/create`、session-search 隔离组、skills 隔离 |
 | CI（真干净 checkout） | 3/12 | run `45525084419` **红**：`link-debt: archived 5 > 基线 4`（`company-workspace` 目录本身没被当证据面；两处前缀表分叉）→ 同源后 run `45525775125` 绿（`Run pnpm verify` 通过）；doc-sync 复跑 `45526285813`、最终树 `45527186543` 三连绿 |
 | 干净 clone（CI fresh-clone） | 4/7 | run `45527467681`（HEAD `2234f632`）四 job 全绿：`install-verify` ubuntu+macos（干净 checkout → install → bundle:init → verify）、`setup-macos`（全量 `pnpm setup` 构建 + verify + test + keyless lane + coverage）、`install-channel`（真实 npm 发布版 DSH 通道） |
 | 干净路径 | 12 | `/tmp/dsh-diag`（rsync 副本、`git add -A` 后；父目录无 `../deepseek-harness`）`pnpm verify` → `ALL PASS`；修复前同一路径 `26 FAILURE(S)`（25 link + 1 link-debt） |

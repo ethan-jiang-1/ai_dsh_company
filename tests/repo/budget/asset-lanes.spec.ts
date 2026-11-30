@@ -52,7 +52,7 @@ const SURFACE_SAMPLES = [
   'packages/company-pack/src/index.ts',
   'packages/company-pack/src/lib/presence/presence.ts',
   'probes/browser-visual/cdp-probe.mjs',
-  'run/env.sh',
+  'tools/dev/env.sh',
   'snapshots/README.md',
   'tests/checks/fix-evidence.test.mjs',
   'tests/fixtures/companies/acme-hardware-software/identity.md',

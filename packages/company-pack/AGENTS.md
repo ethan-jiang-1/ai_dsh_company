@@ -37,7 +37,7 @@
 | 改动面 | 必跑命令 |
 |---|---|
 | `src/host/**` 或 `src/lib/**` | `pnpm typecheck && pnpm test`（对应 spec）+ `pnpm verify` |
-| `src/client/**` 或 `locale/**` | `pnpm typecheck && pnpm test tests/client/` + `source run/env.sh && node checks/lanes/client-load.entry.mjs` |
-| `presets/**` 或 `cordis.patch.yml` | `pnpm gen:catalog -- --write && pnpm verify && pnpm test tests/presets/` + `source run/env.sh && node checks/lanes/preset.entry.mjs`（见 [preset-change-definition](../../.agents/skills/preset-change-definition/SKILL.md)） |
+| `src/client/**` 或 `locale/**` | `pnpm typecheck && pnpm test tests/client/` + `source tools/dev/env.sh && node checks/lanes/client-load.entry.mjs` |
+| `presets/**` 或 `cordis.patch.yml` | `pnpm gen:catalog -- --write && pnpm verify && pnpm test tests/presets/` + `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`（见 [preset-change-definition](../../.agents/skills/preset-change-definition/SKILL.md)） |
 | `content/**` | `pnpm verify && pnpm test tests/content/` |
 | 构建与发布打包 | 先 `tsc -b packages/company-pack` 再 `tsdown`（见 [bootstrap.md](../../docs/guides/bootstrap.md)）；发布前跑 `pnpm release:check` |

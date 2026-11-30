@@ -15,7 +15,7 @@
 //     🟡 已知历史缺口 = 已被角色 CHARTER / Note 承认、且早于对应纪律强制面落地的历史缺席——
 //       每次照报提醒、**不进退出码**（deliverables-check「观察项」同款档，2026-10-05 立）
 // 输入 = `$DSH_HOME/sessions/` 里的**真盘**会话（排练场默认排除——排练产物本就不写公司盘）。
-// 用法：source run/env.sh && node checks/audit/journal-audit.mjs [--cwd <公司盘路径> | --workspace <公司盘路径>] [--limit N]
+// 用法：source tools/dev/env.sh && node checks/audit/journal-audit.mjs [--cwd <公司盘路径> | --workspace <公司盘路径>] [--limit N]
 // 退出码：0 = 无违规；1 = 有违规（红）；2 = 环境或参数错误。
 import { execFileSync, execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -34,7 +34,7 @@ const CLI = parseAuditCliArgs(process.argv.slice(2), {
   valueFlags: ['--cwd', '--workspace', '--limit', '--since'],
 })
 if (CLI.help) {
-  console.log('用法：source run/env.sh && node checks/audit/journal-audit.mjs [--cwd <dir> | --workspace <dir>] [--limit N] [--since ISO]')
+  console.log('用法：source tools/dev/env.sh && node checks/audit/journal-audit.mjs [--cwd <dir> | --workspace <dir>] [--limit N] [--since ISO]')
   process.exit(0)
 }
 if (!CLI.ok) {

@@ -44,7 +44,7 @@ SA/SQA 退役后，VP-Eng 只剩质量环骨架：没有默认方法包，verifi
 
 - 已跑：`pnpm vitest run tests/tools/methods-init.spec.ts` → **4 tests passed**
   （两包两侧同 method/version + check-id 同批；seed 复制/幂等/不覆盖/源缺失）。
-- 已跑：`source run/env.sh && pnpm methods:init` → **copied 4 / skipped 0**（dev home；
+- 已跑：`source tools/dev/env.sh && pnpm methods:init` → **copied 4 / skipped 0**（dev home；
   已安装 `system-architecture` / `vv-plan` 两侧）。
 - 已跑：`pnpm verify` → **ALL PASS**（含 doc-budget / script-index / content-manifest / backlog-liveness）。
 - 已跑：`pnpm test` → **170 files / 1409 tests passed**；`pnpm typecheck` → 绿；

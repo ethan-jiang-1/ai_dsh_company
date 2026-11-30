@@ -12,8 +12,8 @@ description: Use when starting the web observation window, doing live operations
 
 ## 步骤
 
-1. `source run/env.sh`——新 shell 必须；不 source = **静默**落日用 home。自检代替警告：`pnpm dsh --profile company --dump-config | grep -c company-pack` ≥ 1。
-2. **一条命令交付**：在**后台任务**里跑 `source run/env.sh && pnpm window`（常驻进程不会自己退出；缺省 `--port 0`，workspace = `company-workspace`）。它内部按原生次序：company 同形安装 → 同一实例自检（roster 6 角色 + 5 support 零 broken、真浏览器品牌/composer/公司页签/console/error-ring）→ 尾部输出 `READY <token URL>`。
+1. `source tools/dev/env.sh`——新 shell 必须；不 source = **静默**落日用 home。自检代替警告：`pnpm dsh --profile company --dump-config | grep -c company-pack` ≥ 1。
+2. **一条命令交付**：在**后台任务**里跑 `source tools/dev/env.sh && pnpm window`（常驻进程不会自己退出；缺省 `--port 0`，workspace = `company-workspace`）。它内部按原生次序：company 同形安装 → 同一实例自检（roster 6 角色 + 5 support 零 broken、真浏览器品牌/composer/公司页签/console/error-ring）→ 尾部输出 `READY <token URL>`。
 3. 读到 `READY ` 行即完成：**只把这一行的 URL 交给用户**。不要再手工跑 `client-load` / `preset` / `cdp-probe`——两条车道各自 boot 一个实例（合计多等约一分钟），且它们的定位是改动面门禁，不是开门动作。
 4. 停窗 = `pnpm window --stop`（或结束那个后台任务）；已在跑的健康窗口会被复用（同一 URL，秒回）；`--restart` 重起，`--link` 是改 `presets/**` 的快速通道，`--no-probe` 仅调试用（跳过浏览器探针）。
 5. 红了（exit 1，打印证据目录/尾注）→ 按 [run-ops §4](../../../docs/guides/run-ops.md#4-现场排障-runbook症状--动作) 症状表修，再重跑同一条命令。

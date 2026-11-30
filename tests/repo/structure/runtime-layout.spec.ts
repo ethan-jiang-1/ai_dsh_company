@@ -3,15 +3,21 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
 
-// 条目 A 布局守卫（RFC driver-surface-package，2026-10-06；2026-10-07 S1 起 run/）：run/ 只收 tracked 启动配置，
-// 运行残留家 = 顶层 runtime/。断言全部落在 tracked 文件上——fresh clone 与开发机同判。
-const LAUNCH_CONFIG = ['README.md', 'company.overlay.yml', 'debug.overlay.yml', 'entry-probe.patch.yml', 'env.sh']
+// 条目 A 布局守卫（RFC driver-surface-package，2026-10-06；2026-10-07 S1 起独立的启动配置目录；2026-11-30 并入 tools/）：
+// 启动配置只收 tracked 件（入口 tools/dev/env.sh + overlay tools/dev/overlays/），运行残留家 = 顶层 runtime/。
+// 断言全部落在 tracked 文件上——fresh clone 与开发机同判。
+const LAUNCH_OVERLAYS = ['company.overlay.yml', 'debug.overlay.yml', 'entry-probe.patch.yml']
 const RESIDUE_HOMES = ['harness-home', 'harness-home-b', 'pw-browsers', 'rehearsal-workspace']
 
 describe('launch config and runtime residue separation (item A)', () => {
-  it('run/ holds only tracked launch config — residue reappearing there is a regression', () => {
-    const entries = readdirSync(join(repositoryRoot, 'run')).sort()
-    expect(entries).toEqual([...LAUNCH_CONFIG].sort())
+  it('tools/dev/overlays/ holds only tracked launch overlays — residue reappearing there is a regression', () => {
+    const entries = readdirSync(join(repositoryRoot, 'tools/dev/overlays')).sort()
+    expect(entries).toEqual([...LAUNCH_OVERLAYS].sort())
+  })
+
+  it('the launch entry is tools/dev/env.sh (no second launch-config directory in the repo tree)', () => {
+    expect(existsSync(join(repositoryRoot, 'tools/dev/env.sh'))).toBe(true)
+    expect(existsSync(join(repositoryRoot, 'run'))).toBe(false)
   })
 
   it('runtime/README.md exists and names every residue home', () => {
@@ -25,8 +31,8 @@ describe('launch config and runtime residue separation (item A)', () => {
     expect(existsSync(join(repositoryRoot, 'runtime/harness-home/README.md'))).toBe(true)
   })
 
-  it('run/env.sh pairs with runtime/harness-home — the two homes stay disjoint', () => {
-    const env = readFileSync(join(repositoryRoot, 'run/env.sh'), 'utf8')
+  it('tools/dev/env.sh pairs with runtime/harness-home — the two homes stay disjoint', () => {
+    const env = readFileSync(join(repositoryRoot, 'tools/dev/env.sh'), 'utf8')
     expect(env).toContain('/runtime/harness-home')
     expect(env).toContain('DSH_COMPANY_HOME=')
     expect(env).not.toContain("'harness-home'")

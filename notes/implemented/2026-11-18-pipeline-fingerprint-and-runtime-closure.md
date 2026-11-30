@@ -9,7 +9,7 @@
 1. **管线指纹**（243）：release manifest 增 `pipelineFingerprint`（sanitizer/export-dist/release-build/pack-source/CLI）；`release:shape` 同时比对 `sourceFingerprint` 与 pipeline，只改 sanitizer 也要求 `--prepare`。
 2. **content inventory 是 shipped 关键件的单一源**（244-247/261/262）：`content/manifest.json` 增 `inventory`（content/** 84 件）；checker 要求每件在 tarball、非空、JSON 可解析；tiers 引用安全/存在/在 inventory；`content-manifest` gate 与盘面双向对账。
 3. **关键件 JSON/YAML 的最小 schema**（248-250）：delivery-rules 要 deliveryMode/kind/documents；seed 要非空 seeds/source/target；check-rules 要 productType/layers/files；preset YAML 用 js-yaml（含 `!!js` scalar tag）parse，空/坏 YAML 红。
-4. **dev 命令是 source shape 的一部分**（251/252）：vp-eng persona 的 `pnpm methods:init` 改成运行时「安装方法包」；`checkSourceShape` 扫非注释行的 `pnpm <script>`/`node tools|checks|tests`/`run/env.sh`，安装器命令白名单。
+4. **dev 命令是 source shape 的一部分**（251/252）：vp-eng persona 的 `pnpm methods:init` 改成运行时「安装方法包」；`checkSourceShape` 扫非注释行的 `pnpm <script>`/`node tools|checks|tests`/`tools/dev/env.sh`，安装器命令白名单。
 5. **降级理由绑定提交**（253）：`--allow-stale=<sha>:<reason>`；裸旗标/任意词红，CI 禁。
 6. **lease 读失败 fail-closed**（254）：EACCES/EPERM 不删除、不抢占；ENOENT 重试；空/坏 JSON 才是 stale。
 7. **bundle 身份对账**（255/256）：createdAt 必须 ISO 往返（v2 升级坏日期归一 now）；read 只把 pack **name** 不符判 corrupt，同 name 的 **version** 变化走 upgrade（保留 id/createdAt，重写 pack.version），boot 用 `currentPackMetadata()` 且不 block。

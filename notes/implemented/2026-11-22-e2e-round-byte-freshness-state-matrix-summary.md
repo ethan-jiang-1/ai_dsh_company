@@ -53,7 +53,7 @@
 
 ## 未覆盖轴
 
-- [environment-gap] 造「挂起审批」仍要 `DSH_PERMISSION_MODE=workspace-write`（本机 `sandbox-exec` 被禁，默认 `never` 自动拒）→ `run/env.sh`
+- [environment-gap] 造「挂起审批」仍要 `DSH_PERMISSION_MODE=workspace-write`（本机 `sandbox-exec` 被禁，默认 `never` 自动拒）→ `tools/dev/env.sh`
 - [policy] client 指纹的输入集是目录级（client + lib + 构建配置）；若将来 client 引入这两目录之外的源，需扩清单 → `tools/lib/core/client-bundle.mjs`
 - [covered] 四格空态与摘要边界 → `tests/client/cultivation/cultivation-board.spec.ts`
 - [covered] 新鲜度三态（缺失/无指纹/过期）→ `tests/tools/client-bundle.spec.ts`

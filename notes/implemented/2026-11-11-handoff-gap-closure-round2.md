@@ -11,8 +11,8 @@
    `lib/index.js`/`lib/client.js`；缺则退出 1 并提示 `pnpm setup`。发布路径（`tools/release/export-dist.mjs`）
    本来先 build，本守护只堵手工打包：`lib/` 是 gitignored，clean clone 直接 pack 会静默打出空壳。
 2. **pre-push 接线前移到 `pnpm install` 的 prepare。** 唯一实现 = `tools/dev/hooks-install.mjs`；
-   根 `package.json` 的 `prepare` 与 `run/env.sh` 都调用它，不再各写一份 `git config core.hooksPath`。
-   原因：core.hooksPath 不随 clone 走，只在 `source run/env.sh` 里接线会让忘 source 的 agent 静默跳过 verify/test。
+   根 `package.json` 的 `prepare` 与 `tools/dev/env.sh` 都调用它，不再各写一份 `git config core.hooksPath`。
+   原因：core.hooksPath 不随 clone 走，只在 `source tools/dev/env.sh` 里接线会让忘 source 的 agent 静默跳过 verify/test。
 3. **卸载残留清单两处对账，不删 README 的可执行清单。** pack README 补齐 lease/日志/检索索引 3 条，
    与《安装手册》§八 的 6 条 rm 路径一致；判据 = `tests/repo/release/uninstall-parity.spec.ts`。
    手册仍是生成物（唯一模板 = `tools/lib/release/install-manual.mjs`），README 不指向不可离线取得的清单。

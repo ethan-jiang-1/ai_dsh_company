@@ -6,7 +6,7 @@
 //   `--tree` 展开同 workspace bucket 下的整棵 Lead→teammate/subagent 树，输出分角色与整场 token/缓存/耗时总账、
 //   原生 `command/*` 与 `plugin:company/*` 留痕、4 类已知反模式体检，以及同时间窗 `company-host.log` / `company-client-errors.log` 关联。
 //   只读、无模型、无浏览器；`--strict` = 有失败或非零 bash 即 exit 1（默认 0）；child 目录也可 `--session`。
-// 用法：source run/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
+// 用法：source tools/dev/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
 //   不给 --session = 选最近更新的会话；日志优先走 pickSessionLog（zstd 多帧用 CLI 解）。
 // 前置：dev home 有 sessions/；离开 dev home 时 fail-closed（requireDevHome）。
 // `--home <路径>`（2026-10-23）：显式读一个**非 dev home**（如日用 `~/.dsh`——Web GUI 会话就住那儿）的会话日志。
@@ -20,7 +20,7 @@ import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '.
 import { evaluateMotionTrajectory } from '../../tools/lib/session/motion-trajectory-oracle.mjs'
 
 const args = process.argv.slice(2)
-const USAGE = `用法：source run/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
+const USAGE = `用法：source tools/dev/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
 
   （无参数）        最近更新的会话
   --session <s>    指定会话（slug 路径；child 目录也可，无 session- 前缀）

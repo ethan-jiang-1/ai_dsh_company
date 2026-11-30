@@ -5,8 +5,8 @@
 
 ## 1. 运行环境：双 home 与双 DSH 隔离
 
-1. **环境兜底优先**：一切开发/验证会话先 `source run/env.sh`（`DSH_HOME=<repo>/runtime/harness-home`），靠环境不靠提醒。
-2. **dev home 配一次 key**：凭据按 home 隔离，`runtime/harness-home/.credentials.yaml` 单独配置 `DEEPSEEK_API_KEY`（否则真模型测试 self-skip）；自检用 `source run/env.sh && pnpm orient`。
+1. **环境兜底优先**：一切开发/验证会话先 `source tools/dev/env.sh`（`DSH_HOME=<repo>/runtime/harness-home`），靠环境不靠提醒。
+2. **dev home 配一次 key**：凭据按 home 隔离，`runtime/harness-home/.credentials.yaml` 单独配置 `DEEPSEEK_API_KEY`（否则真模型测试跳过）；自检用 `source tools/dev/env.sh && pnpm orient`。
 3. **双 DSH（代码层）**：`pnpm dsh` 走钉 SHA 的 `vendor/dsh/` 源码；PATH 里的裸 `dsh` 是全局安装（版本随全局漂移，`env.sh` 已拦截提醒，确需日用跑 `command dsh`）。注意 `DSH_HOME` 只护数据层，不护代码层。
 4. **coding 会话继承陷阱**：coding 会话常继承日用 `DSH_HOME=~/.dsh`，“未设即报错”不会触发。因此判据/审计脚本统一接入 `tools/lib/core/runtime-home.mjs`（拒绝日用 home、重叠路径与符号链接；接入清单由 `rg -l runtime-home checks tools -g '*.mjs'` 现算）。
 5. **端口与交付形态**：headless 形态无端口，日志落 `$DSH_HOME/sessions/`；Web 形态起本地 HTTP 端口（以启动横幅为准），与日用实例完全独立。一个安装可顺序服务多个 workspace，公司状态落 `<workspace>/.dsh-company/`；dev 用 `pnpm company --no-open`。
@@ -38,7 +38,7 @@
 ### 通用诊断与临时实验
 
 - **栈采样先于二分**：`sample <pid> 3` 看主线程——kevent 空转表示等未到达事件，CPU 满载表示死循环。
-- **一次性实验不落盘**：`pnpm dsh --profile <p> --patch ./run/try-x.patch.yml` 风险限单次进程；指令层临时叠加可用 `AGENTS.local.md` / `CLAUDE.local.md`（不进 git）。
+- **一次性实验不落盘**：`pnpm dsh --profile <p> --patch try-x.patch.yml` 风险限单次进程；指令层叠加可用 `AGENTS.local.md` / `CLAUDE.local.md`（不进 git）。
 - **进程内自省**：会话内 `cordis_inspect_list` / `cordis_inspect_query` 与 `dsh --dump-config-schema` 查看实际装配（仅可见性，不构成权限边界）。
 
 ## 3. 限流旋钮与成本结构
@@ -61,7 +61,7 @@
 |---|---|---|
 | **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `node checks/lanes/ui-scene.entry.mjs`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
 | **用户报「页面报错了」或查预设/数据闸门/租约/宿主事件** | 浏览器错误落 `$DSH_HOME/logs/company-client-errors.log`；宿主运行期 `company:*` 事件经唯一常驻 Cordis exporter（`levels:{default:2}`）落内存环与 `$DSH_HOME/logs/company-host.log` | 会话内敲 `/company-diagnostics`（看 workspace、数据闸门、写锁租约、broken preset、检索缓存、客户端错误环与最近宿主事件）；查实际装配行开原生 **Settings → Plugins → Plugin Inventory**；整链回归 = `node checks/lanes/ui-scene.entry.mjs --isolated` |
-| **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认关闭 `ui-trajectory`；DSH 原生自带 Trajectory、Session Inspector 与 NodeJS Inspector | 开发态启动附 `--patch run/debug.overlay.yml`（或 Web Plugins 页勾选官方 **Developer Tools**）：切 **Trajectory** 看 TTFT/Decode/Tool 泳道，侧栏开 **Session Log** 过滤 `plugin:company` / `command/` / `tool/result`，按 `Ctrl/Cmd+Shift+.` 开内嵌 **NodeJS Inspector** |
+| **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认关闭 `ui-trajectory`；DSH 原生自带 Trajectory、Session Inspector 与 NodeJS Inspector | 开发态启动附 `--patch tools/dev/overlays/debug.overlay.yml`（或 Web Plugins 页勾官方 **Developer Tools**）：切 **Trajectory** 看 TTFT/Decode/Tool 泳道，侧栏开 **Session Log** 过滤 `plugin:company` / `command/` / `tool/result`，按 `Ctrl/Cmd+Shift+.` 开内嵌 **NodeJS Inspector** |
 | **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答或审批，非进程死；多角色分布在 Lead + 同 bucket 子会话 | 单会话快查：`pnpm diagnose --session <slug>/<id>`；整场多角色总账、命令/闸门留痕与反模式体检：`pnpm diagnose --tree --session <slug>/<id>`；整棵会话树明文打包带走：Lead 会话敲原生 `/export` |
 | **重启时仍有 subagent 在跑** | 宿主退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等 child 终态或 cancel；重启后父会话用 `list_subagents` 查，要结果则 `send_to_subagent` 冷恢复 |
 | **改了手册/CHARTER，进行中会话看不到** | 指令注入是触达驱动（无 watcher） | 让成员碰一次工作区文件（read/edit）或重开会话 |

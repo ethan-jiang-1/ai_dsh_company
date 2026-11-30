@@ -16,7 +16,7 @@
 //   node tools/repo/converge.mjs --rebuild-index    # 只重建成品索引（等价于收敛末尾那一步；生成器跑完后重读）
 // 成本：秒级~十秒级、无模型；交付物走 fs rename（不再 git add）；journal 已跟踪的走 git rm、**未跟踪的走 rmSync**
 //   （角色刚写、尚未入库的 journal 是常态；2026-10-16 实测 git rm 会以 pathspec 不匹配中断收敛）。
-// ⚠ 环境：需 **`source run/env.sh`**（DSH_HOME 指向开发 home）——「无未结审计发现」这道前置要调
+// ⚠ 环境：需 **`source tools/dev/env.sh`**（DSH_HOME 指向开发 home）——「无未结审计发现」这道前置要调
 //   `checks/audit/deliverables-check.mjs --only <slug>`（判据单一来源 = 那个审计档，收敛器不重写）。
 //   环境不可用时 fail-closed（报一条不可评估的发现），不放行。
 // 退出码：0 = 成功（计划或执行）；1 = 前置不满足/用法错误。

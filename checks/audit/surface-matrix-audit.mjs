@@ -2,7 +2,7 @@
 // 状态：常驻
 // 何时跑：改 preset / 组合 / handbook / workflow 合同 / skill 目录后；或跑完一轮真模型会话要出「运行时面」
 //   基线时。成本：keyless（只读盘 + zstd 解压），round-8 的 47 条观察秒级；不调模型。
-// 用法：source run/env.sh && node checks/audit/surface-matrix-audit.mjs
+// 用法：source tools/dev/env.sh && node checks/audit/surface-matrix-audit.mjs
 //       [--home <DSH_HOME>] [--session <rootId>] [--since <ISO|epoch>] [--json-out <path>] [--md-out <path>]
 // 判据（实现 = checks/lib/surface-matrix.mjs，spec 钉同源）：
 //   model/YAML 声明 → 运行时 request/header + system/message + skill-catalog：

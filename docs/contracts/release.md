@@ -101,7 +101,7 @@ cwd 会自动迁移。
 **触发政策**：升 pin = **用户策动制**——agent 不主动盯上游 tag、不评估、不建议、不记录候选；只有用户
 明确指示升 pin 才进本节程序。渠道只认 RC 与正式版；alpha/beta 及其他预发布 tag 通通不管（改政策须新 Note，见 D42）。
 
-默认只读核对四处簿记，不做流程语义审计。升级使用 `source run/env.sh && node tools/repo/sync-dsh.mjs --pin <tag>
+默认只读核对四处簿记，不做流程语义审计。升级使用 `source tools/dev/env.sh && node tools/repo/sync-dsh.mjs --pin <tag>
 --process-review <repo-relative.json>`；证据文件先经人审提交，两个工作树须干净。
 
 **证据文件** = `notes/archived/<YYYY-MM-DD>-pin-review-<目标 tag>.json`；人审 JSON 必含 `fromSha`、
