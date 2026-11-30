@@ -1,4 +1,4 @@
-// Agent Note 的「三条边」：Owns / Pin / Supersedes（2026-12-01 生效）。
+// Agent Note 的「三条边」：Owns / Pin / Supersedes（2026-11-30 立，同日回填收口后全量生效）。
 //
 // 为什么住这里：`notes-format` 门禁与 `probes/analyze/notes-audit-probe.mjs` 都要读同一套语法。
 // 一份解析两份消费；门禁只查可机械判的部分（存在性 / 唯一性 / 语法），语义对错仍归人读。
@@ -14,13 +14,16 @@
 //   > Pin: `tests/host/prompt/handbook.spec.ts`
 //   > Supersedes: 无
 //
-// 只对文件名日期 ≥ 2026-12-01 的 implemented Note 强制；更早的存量按迁移日形态保留，
-// 由处置轮回填（`notes:audit` 会把缺边数打出来）。
+// **对全部 implemented Note 强制**（2026-11-30 用户裁决：退日期切片）。切片的唯一存在理由「存量还没回填」
+// 已随 108/108 回填完成而消失；留着它等于让存量写一次就再也不查。`archived/` 是冻结层（封存件正文零改动，
+// 判不了也改不了），不出边。骨架的 `## 问题` / `## 后果` 仍按日期豁免——那两节事后补写会造假。
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { headingSections, structuralLines } from './repo-markdown.mjs'
 
-/** 三条边对新建 implemented Note 生效的日期（与 notes-format 的骨架生效日同轴）。 */
+/**
+ * 日期豁免的历史坐标——**三边已不按它判**（2026-11-30 退切片），只留给骨架的 `## 问题` / `## 后果`。
+ */
 export const NOTE_EDGES_ADOPTED = '2026-12-01'
 /** 头部三边的字段名（顺序即阅读顺序）。 */
 export const NOTE_EDGE_KEYS = ['Owns', 'Pin', 'Supersedes']
@@ -77,14 +80,26 @@ export function parseNoteEdges(text) {
 }
 
 /**
- * 判断一个 Pin 值是否是可接受的形态：`无 — 代价`，或具体门禁 id / 存在的路径。
+ * `无 — 代价` 里的占位词：说的是「还没做」，不是「为什么做不到」。
+ * 为什么禁：2026-11-30 体检实测 31/108 篇写 `无 — 存量未钉住`，其中 24 篇本可钉住（门禁 id / spec 都在）。
+ *   门禁对 `无 — <任意非空>` 放行，等于让占位词过门；收紧后代价串必须回答「这条决定为什么没有可观察的失败」。
+ */
+const PLACEHOLDER_COST = /存量|未钉|待回填|回填|TODO|待补|暂未|尚未|后续/
+
+/**
+ * 判断一个 Pin 值是否可接受：`无 — 代价`（代价不许是占位词），或具体门禁 id / 存在的路径。
  * @param {string} value Pin 原值。
  * @param {string} root 仓库根。
  * @returns {string | undefined} 问题串；`undefined` = 可接受。
  */
 function pinProblem(value, root) {
   const pin = edgeValue(value)
-  if (NONE_WITH_REASON.test(pin)) return undefined
+  if (NONE_WITH_REASON.test(pin)) {
+    const cost = pin.replace(/^无\s*[—–-]\s*/, '').trim()
+    return PLACEHOLDER_COST.test(cost)
+      ? `\`> Pin:\` 的代价是占位词不是理由（「${cost}」）——写「这条决定为什么没有可观察的失败」，或给出真实门禁/spec`
+      : undefined
+  }
   if (pin === '无' || pin === 'none') {
     return '\`> Pin:\` 写 `无` 时必须带代价（`无 — 为什么这条决定无法被机械钉住`）'
   }
@@ -129,7 +144,22 @@ function supersedesProblem(value, root) {
 }
 
 /**
- * 锚点是否真的在目标里：ASCII 标识符用词边界（防 `#e` 命中任意 e），中文标题用整行相等或长度 ≥ 2 的子串。
+ * 标题的链接锚点写法（GitHub slugger 口径）：小写、去标点、空格换连字符。
+ * 为什么需要：`Owns` 不许含空白，所以带空格的中文标题只能用 slug 引用（2026-11-30 用户裁决：判据认 slug，
+ *   与全仓 6 处同款 Markdown 链接对齐；不认等于宣告「带空格的标题不能被 Own」）。
+ * @param {string} title 标题原文。
+ * @returns {string} slug。
+ */
+export function headingSlug(title) {
+  return String(title)
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\-_ ]/gu, '')
+    .replace(/ /g, '-')
+}
+
+/**
+ * 锚点是否真的在目标里。三种写法都认：ASCII 标识符（词边界，防 `#e` 命中任意 e）、标题原文、标题 slug。
  * @param {string} text 目标全文。
  * @param {string} anchor 锚点。
  * @returns {boolean} 是否命中。
@@ -140,17 +170,24 @@ function anchorMatches(text, anchor) {
     const escaped = anchor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return new RegExp(`(^|[^A-Za-z0-9_$])${escaped}([^A-Za-z0-9_$]|$)`).test(text)
   }
-  const headingHit = headingSections(text).some(section => section.rawTitle === anchor || section.title === anchor)
+  const slug = headingSlug(anchor)
+  const headingHit = headingSections(text).some(section =>
+    section.rawTitle === anchor ||
+    section.title === anchor ||
+    headingSlug(section.rawTitle) === slug ||
+    headingSlug(section.title) === slug)
   return headingHit || text.includes(anchor)
 }
 
 /**
- * 判一篇 Note 的三条边（仅 implemented 且日期 ≥ 生效日）。
+ * 判一篇 Note 的三条边——**对全部 implemented Note 强制**（2026-11-30 用户裁决：退日期切片）。
+ * `archived/` 是冻结层（封存件正文零改动），判不了也改不了 → 不出边。
  * @param {{ root: string, file: string, text: string, date: string, lifecycle: string, ownsOwners?: Map<string, string[]> }} note Note 记录。
  * @returns {string[]} 问题串（空 = 合规）。
  */
 export function noteEdgeProblems(note) {
-  if (note.lifecycle !== 'implemented' || note.date < NOTE_EDGES_ADOPTED) return []
+  if (note.lifecycle !== 'implemented') return []
+  if (String(note.file).startsWith('notes/archived/')) return []
   const { edges, problems } = parseNoteEdges(note.text)
   const out = [...problems]
   if (edges.Owns === undefined) {

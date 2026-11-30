@@ -20,7 +20,7 @@ Status: implemented
 
 ## 决定
 
-**每篇文件名日期 ≥ 2026-12-01 的 implemented Note，在 `Status:` 之后、正文之前声明三行：**
+**每篇 implemented Note，在 `Status:` 之后、正文之前声明三行**（2026-11-30 回填收口后退日期切片；`archived/` 不出边）：
 
 ```markdown
 > Owns: `packages/.../handbook.ts#registerHandbook`
@@ -29,15 +29,16 @@ Status: implemented
 ```
 
 - **`Owns`**：这篇 Note 约束的那**一个**交付面。仓库根相对路径（`packages/ presets/ docs/ checks/ tests/ tools/ probes/ _backlog/ .agents/ snapshots/`）；
-  `#anchor` 可选，写了就必须按符号词边界/标题找到，`#` 后不能为空。活跃树内同一 `Owns` 只能在**新写 implemented** 中有一个 owner。
+  `#anchor` 可选，写了就必须按符号词边界/标题找到，`#` 后不能为空。活跃 implemented 内同一 `Owns` 只能有一个 owner。
   代码面写符号，提示词面写 `presets/<role>/agent.cordis.yml#persona` 或 `content/<...>.md#<heading>`，流程面写门禁/合同。
 - **`Pin`**：违反这个决定时哪条检查会红。具体门禁 id（`notes-format`），或 `checks/ tests/ snapshots/` 下的**文件**；
-  目录、`..`、`vendor/`、聚合命令（`pnpm verify`）都不算。写不出就写 `无 — <为什么无法机械钉住>`，并在 `## 后果` 写出代价。
+  目录、`..`、`vendor/`、聚合命令（`pnpm verify`）都不算。真钉不住才写 `无 — <为什么无法机械钉住>`——代价要回答
+  「这条决定为什么没有可观察的失败」；「存量/未钉/待回填」是占位词，红（2026-11-30 实测 31/108 篇这样写，其中 24 篇本可钉住）。
 - **`Supersedes`**：写之前搜到的旧 owner。`notes/<lifecycle>/<class>/<file>.md`、`部分 <path>`（允许反引号与括号理由），或 `无`；
   `notes-supersession` 仍查回链，三边只是把“搜过了”留成纸面证据。
 
-只对 implemented 强制；proposed 用验收标准当 pin，rejected 冻结。更早的存量按迁移日形态保留，由处置轮回填；
-`pnpm notes:audit` 打出缺边计数，不红。
+只对 implemented 强制；proposed 用验收标准当 pin，rejected 冻结；`archived/` 冻结层不出边。
+日期切片已于 2026-11-30 退掉（回填 108/108 后无存在理由）；`Owns` 锚点同日认标题 slug（带空格的中文标题只能这样写）。
 
 **派生视图不建索引，算出来：** `pnpm notes:for <path>` 回答“改这个面之前该看哪几篇”（按 `Owns` + 正文链接，含 archived；
 是候选，不保证 0–3 篇）；`pnpm notes:drift` 回答“哪些 Note 的 owner 面在它最后一次编辑后变过”（git；未跟踪回退 mtime），
@@ -50,9 +51,9 @@ persona `prefix` 字符串是模型可见面，不写维护指针或 `notes/` �
 ## 三边怎么被检查
 
 `tools/lib/core/agent-note-edges.mjs` 是唯一解析与判据：只读 `Status:` 之后、第一个二级标题之前的结构 blockquote
-（正文/代码块示例不算）；`Owns` 查路径存在、锚点按词边界/标题可见、新写 implemented 内唯一；`Pin` 查门禁 id 或
-`checks/ tests/ snapshots/` 下的文件；`Supersedes` 查目标 Note 文件名合法且存在。`checks/gates/notes-format.mjs`
-只在 `implemented && date >= 2026-12-01` 时调用它，并通过语打出实际判了几篇（`三边 ×N`）。
+（正文/代码块示例不算）；`Owns` 查路径存在、锚点三种写法（ASCII 词边界 / 标题原文 / 标题 slug）、活跃 implemented 内唯一；
+`Pin` 查门禁 id 或 `checks/ tests/ snapshots/` 下的文件，`无 — 代价` 拒占位词；`Supersedes` 查目标 Note 文件名合法且存在。
+`checks/gates/notes-format.mjs` 对**全部** implemented 调用它，并通过语打出实际判了几篇（`三边 ×N`，×0 即红）。
 
 ## 备选方案
 
@@ -80,7 +81,7 @@ persona `prefix` 字符串是模型可见面，不写维护指针或 `notes/` �
 
 ## 验证
 
-- `tests/checks/notes-format.test.mjs`：覆盖缺/重/坏 anchor/坏 Pin/坏 Supersedes/旧日期豁免/重复 owner/头部边界/部分取代写法。
+- `tests/checks/notes-format.test.mjs`：覆盖缺/重/坏 anchor/坏 Pin/坏 Supersedes/旧日期缺边**仍红**/`archived/` 豁免/标题 slug 锚点/`无 — 代价` 占位词红/重复 owner/头部边界/部分取代写法。
 - 真树红→绿（2026-11-30）：临时放一篇 2026-12-01 的 implemented Note 无三边 → `FAIL notes-format: 缺 > Owns / Pin / Supersedes`；
   删除后 `PASS`、`verify: ALL PASS`（当轮）。
 - `pnpm notes:audit` 打印三边覆盖数（存量回填工作表）；`pnpm notes:for <path>` 出候选；`pnpm notes:drift` 对未跟踪文件回退 mtime。

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/method-contract.mjs`
-> Pin: 无 — 存量未钉住
+> Pin: `method-contract`
 > Supersedes: 无
 
 > （2026-11-11 落地；验证见下）

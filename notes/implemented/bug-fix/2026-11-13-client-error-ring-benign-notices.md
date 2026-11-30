@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/client/wiring/error-ring.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/client/wiring/error-ring.spec.ts`
 > Supersedes: 无
 
 > （2026-11-13 落地）

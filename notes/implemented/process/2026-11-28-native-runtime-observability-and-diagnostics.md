@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/host/logging/host-observability.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/host/logging/host-observability.spec.ts`
 > Supersedes: 无
 
 > （2026-11-28）

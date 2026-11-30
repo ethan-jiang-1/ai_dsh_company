@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/surface-coverage.mjs#SURFACE_RULES`
-> Pin: 无 — 存量未钉住
+> Pin: `surface-coverage`
 > Supersedes: 无
 
 > （2026-11-16 落地）

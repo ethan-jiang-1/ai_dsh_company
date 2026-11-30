@@ -2,8 +2,8 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/src/lib/presence/attention.ts#AttentionWhatToken`
-> Pin: 无 — 存量未钉住
+> Owns: `packages/company-pack/src/lib/presence/attention.ts#buildApprovalCopy`
+> Pin: `tests/client/tabs/attention-tab.spec.ts`
 > Supersedes: 无
 
 > （2026-11-23）；批准：用户 2026-11-23「同意按这个落地，记着需要高质量的落地」「……那我们就 set up goal 推动落地吧」（R1/R2/R3 直接设为阻断防线、R4 保留只读基线）。

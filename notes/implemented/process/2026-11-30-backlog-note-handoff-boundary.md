@@ -33,9 +33,10 @@ Status: implemented
 **可复用规则**才写 Note：新守卫/门禁、所有权边界、负向保证、durable/wire 语义、安全规则、重引入条件。
 Note 拥有规则，不拥有 bug 清单：标题写规则句，`## 决定` 写规则，bug 卡只作上游链接。
 
-**机械落点：** 归档 `去向=note` 的卡，落点必须解析到 `notes/` 下真实文件；且 `opened ≥ 2026-12-01` 时，目标
-Note 必须有 `Owns` / `Pin`（`Pin: 无 — 代价` 也可）。没有三边 = 它不是决定，是流水；卡应回
-`implementation` / `none`。老卡祖父豁免。
+**机械落点：** 归档 `去向=note` 的卡，落点必须解析到 `notes/` 下真实文件；且卡 `opened ≥ 2026-11-03`
+（去向封闭集生效日）时，目标 Note 必须有 `Owns` / `Pin`（`Pin: 无 — 代价` 也可，代价不许是占位词）。没有三边 =
+它不是决定，是流水；卡应回 `implementation` / `none`。三边自 2026-11-30 收口后不按 Note 日期豁免；`notes/archived/`
+冻结件不作落点。
 
 ## 备选方案
 
@@ -62,6 +63,6 @@ Note 必须有 `Owns` / `Pin`（`Pin: 无 — 代价` 也可）。没有三边 =
 ## 验证
 
 - `tests/tools/backlog-liveness.spec.ts` 覆盖新卡/旧卡/有三边/无三边四向；红形态 = 目标 Note 未满足三边
-  （`Owns`/`Pin` 缺失），绿 = 有三边或旧日期 Note 豁免。
+  （`Owns`/`Pin` 缺失）；绿 = 有三边，或目标在 `notes/archived/` 冻结层。
 - 真树红→绿（2026-11-30）：临时卡 + 无三边目标 Note → `FAIL backlog-liveness: …未满足三边…`；删卡后 `verify: ALL PASS`（当轮）。
 - `pnpm test:checks` 16/16 绿（`gate-mutation` 的 mutation 锚点已同步）。

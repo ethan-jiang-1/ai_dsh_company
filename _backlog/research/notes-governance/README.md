@@ -25,6 +25,7 @@ opened: 2026-11-30
 | [2026-11-30-notes-diagnosis.md](2026-11-30-notes-diagnosis.md) | 三类病的实测证据、DSH 插件四根与 notes 三不变的映射、三边设计与否决备选 | 2026-11-30 |
 | [2026-11-30-note-routing.md](2026-11-30-note-routing.md) | issue/bug → Note 的现行规则、失败形状、三问准入与五路分流、bug 规则 | 2026-11-30 |
 | [2026-11-30-prompt-surface.md](2026-11-30-prompt-surface.md) | 模型可见面的投影链、`content/` 逐字注入的证据、Note 写不变量不写文案的边界 | 2026-11-30 |
+| [2026-11-30-notes-first-physical.md](2026-11-30-notes-first-physical.md) | 处置轮收口后的首次全量体检：285 个符号引用真腐化 2 个、三边全量生效只红 1 篇、`## 验证` 20.9% 收据密度、三个口径问题 | 2026-11-30 |
 
 ## 边界
 

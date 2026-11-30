@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tests/failure-classes.md`
-> Pin: 无 — 存量未钉住
+> Pin: 无 — 对表是导航资产，完整性由 `escape-rate-audit` 统计但不判红
 > Supersedes: 无
 
 > （2026-11-30）

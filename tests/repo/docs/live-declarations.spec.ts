@@ -32,7 +32,8 @@ describe('live 声明只有一个事实源', () => {
   it('lib-ownership Note 不手写会随搬移漂的件数（BUG-209）', () => {
     expect(ownershipNote).not.toMatch(/16 件 \+ 冻结 CI 套件/)
     expect(ownershipNote).not.toMatch(/测试专属 1 件/)
-    expect(ownershipNote).toContain('测试专属支撑 = `tests/support/`')
+    // 2026-11-30：Note 文案已改为「**测试专属 → `tests/support/`**」；断言钉的是「家 = tests/support/」这个事实，不是旧句子。
+    expect(ownershipNote).toMatch(/测试专属[^\n]*→ `tests\/support\/`|测试专属支撑 = `tests\/support\/`/)
   })
 
   it('tools/README 的 lib 纯度句与实盘一致（注入式进程仍算 lib，靠评审）（BUG-211）', () => {

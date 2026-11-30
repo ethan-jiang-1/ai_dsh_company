@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/client/cultivation/cultivation-data.ts#DirListing`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/client/cultivation/cultivation-data.spec.ts`
 > Supersedes: 无
 
 > （2026-11-21）

@@ -271,7 +271,8 @@ describe('backlog institution, migrated headers and recursive membership', () =>
       `---\nstatus: 已结\nopened: ${date}\n---\n\n# Issue\n\n> 立卡：${date} ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是\n${extra}\n`
     put('_archive/settled_issues/2026-11-03-no-destination.md', archived('2026-11-03'))
     put('_archive/settled_issues/2026-11-03-prose.md', archived('2026-11-03', '\n> **结论/去向**：用户已拍板「就这么办」'))
-    putNote('notes/implemented/2026-11-03-demo.md', '# Note\n')
+    putNote('notes/README.md', '# notes\n')
+    putNote('notes/implemented/2026-11-03-demo.md', '# Agent Note: demo\n\nStatus: implemented\n\n> Owns: `notes/README.md`\n> Pin: 无 — 测试夹具\n> Supersedes: 无\n\n## 问题\n\nx\n')
     put('_archive/settled_issues/2026-11-03-with-destination.md', archived('2026-11-03', '\n> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-03-demo.md)\n> 审查：agent — 语义审过'))
     put('_archive/settled_issues/2026-11-03-no-review.md', archived('2026-11-03', '\n> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-03-demo.md)'))
     put('_archive/settled_issues/2026-11-02-old.md', archived('2026-11-02'))
@@ -291,7 +292,8 @@ describe('backlog institution, migrated headers and recursive membership', () =>
   it('resolves an archived note destination to a real file under notes/ instead of the card itself', () => {
     const archived = (date: string, dest: string) =>
       `---\nstatus: 已结\nopened: ${date}\n---\n\n# Issue\n\n> 立卡：${date} ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是\n\n> **结论/去向**：${dest}\n> 审查：agent — 语义审过\n`
-    putNote('notes/implemented/2026-11-10-real-note.md', '# Note\n')
+    putNote('notes/README.md', '# notes\n')
+    putNote('notes/implemented/2026-11-10-real-note.md', '# Agent Note: demo\n\nStatus: implemented\n\n> Owns: `notes/README.md`\n> Pin: 无 — 测试夹具\n> Supersedes: 无\n\n## 问题\n\nx\n')
     put('_archive/settled_issues/2026-11-10-self-link.md', archived('2026-11-10', 'note — [Note](./2026-11-10-self-link.md)'))
     put('_archive/settled_issues/2026-11-10-inline-code.md', archived('2026-11-10', 'note — `notes/implemented/2026-11-10-real-note.md`'))
     put('_archive/settled_issues/2026-11-10-absent.md', archived('2026-11-10', 'note — [Note](../../../notes/implemented/2026-11-10-absent.md)'))
@@ -306,9 +308,10 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(problems).not.toContain('2026-11-02-old-self-link')
   })
 
-  // 2026-11-30（issue→note 边界）：新卡（opened ≥ 2026-12-01）把 note 当落款时，目标 Note 必须有 Owns/Pin。
-  // 反证：无三边 → 红；有三边 → 绿；旧卡（opened < 2026-12-01）→ 祖父豁免。
-  it('requires the target Note to carry Owns/Pin for cards opened from 2026-12-01', () => {
+  // 2026-11-30（issue→note 边界）：归档卡把 note 当落款时，目标 Note 必须有 Owns/Pin。
+  // 反证：无三边 → 红；有三边 → 绿；卡 opened < 2026-11-03 → 卡级祖父豁免。
+  // 2026-11-30 收口：三边不再按 Note 日期豁免（旧日期 Note 同样红）；`notes/archived/` 冻结件豁免。
+  it('requires the target Note to carry Owns/Pin; pre-gate cards and frozen archived targets are exempt', () => {
     const archived = (date: string, dest: string) =>
       `---\nstatus: 已结\nopened: ${date}\n---\n\n# Issue\n\n> 立卡：${date} ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是\n\n> **结论/去向**：${dest}\n> 审查：agent — 语义审过\n`
     putNote('notes/implemented/2026-12-01-no-edges.md', '# Agent Note: no edges\n\nStatus: implemented\n\n## 问题\n\nx\n')
@@ -317,12 +320,19 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     putNote('notes/implemented/2026-11-20-old-note.md', '# Agent Note: old\n\nStatus: implemented\n\n## 问题\n\nx\n')
     put('_archive/settled_issues/2026-12-01-no-edges.md', archived('2026-12-01', 'note — [Note](../../../notes/implemented/2026-12-01-no-edges.md)'))
     put('_archive/settled_issues/2026-12-01-with-edges.md', archived('2026-12-01', 'note — [Note](../../../notes/implemented/2026-12-01-with-edges.md)'))
+    putNote('notes/archived/process/2026-11-20-frozen.md', '# Agent Note: frozen\n\nStatus: implemented\n\n## 问题\n\nx\n')
     put('_archive/settled_issues/2026-11-20-old.md', archived('2026-11-20', 'note — [Note](../../../notes/implemented/2026-11-20-old-note.md)'))
-    for (const name of ['2026-12-01-no-edges.md', '2026-12-01-with-edges.md', '2026-11-20-old.md']) index('_archive/settled_issues', name)
+    put('_archive/settled_issues/2026-11-20-frozen.md', archived('2026-11-20', 'note — [Note](../../../notes/archived/process/2026-11-20-frozen.md)'))
+    put('_archive/settled_issues/2026-11-02-pre-gate.md', archived('2026-11-02', 'note — [Note](../../../notes/implemented/2026-11-20-old-note.md)'))
+    for (const name of ['2026-12-01-no-edges.md', '2026-12-01-with-edges.md', '2026-11-20-old.md', '2026-11-20-frozen.md', '2026-11-02-pre-gate.md']) index('_archive/settled_issues', name)
     const problems = check(root).join('\n')
-    expect(problems).toContain('未满足三边')
+    expect(problems).toContain('2026-12-01-no-edges.md:10 归档「去向=note」的目标 Note 未满足三边')
     expect(problems).not.toContain('2026-12-01-with-edges.md:10')
-    expect(problems).not.toContain('2026-11-20-old.md:10')
+    // Note 日期不再豁免：卡在门内、目标 Note 无三边 → 红。
+    expect(problems).toContain('2026-11-20-old.md:10 归档「去向=note」的目标 Note 未满足三边')
+    // 冻结层豁免；卡本身早于去向封闭集生效日 → 不判。
+    expect(problems).not.toContain('2026-11-20-frozen.md:10')
+    expect(problems).not.toContain('2026-11-02-pre-gate.md:10')
   })
 
   // 2026-11-02（五道门）：待落地 = 已过定性门（结论=做 + 门票 + 去向）；其余结论不占落地门。

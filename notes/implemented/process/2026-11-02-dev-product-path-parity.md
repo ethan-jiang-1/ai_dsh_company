@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/guides/dev-product-parity.md`
-> Pin: 无 — 存量未钉住
+> Pin: `dev-product-parity`
 > Supersedes: 无
 
 > （2026-11-02；用户点名「严格遵循流程推进落地」）

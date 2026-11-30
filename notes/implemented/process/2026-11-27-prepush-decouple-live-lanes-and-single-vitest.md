@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/lib/core/asset-lanes.mjs#planVitestRun`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/tools/lane-match.spec.ts`
 > Supersedes: 无
 
 > （2026-11-27 落地；用户批准方案 1）

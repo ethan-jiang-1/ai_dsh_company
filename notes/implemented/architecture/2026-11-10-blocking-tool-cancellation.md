@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/lib/shared/abortable.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/lib/shared/abortable.spec.ts`
 > Supersedes: 无
 
 > （2026-11-10 交付；上游 = [BUG-053](../../../_backlog/_archive/fixed_bugs/BUG-053-cancel-does-not-abort-subagent-retry.md)）

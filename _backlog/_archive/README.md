@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [2026-11-30-notes-steady-state.md](settled_issues/2026-11-30-notes-steady-state.md) — notes 首次全量体检后的三个口径裁决：三边退日期切片（全量 implemented 强制、`archived/` 豁免）、`Owns` 锚认标题 slug、`## 验证` 指针节（收据信号唯一定义 `verifyReceiptLines`，新写红 / 存量候选）；退切片前先把 31 篇 `Pin: 无 — 存量未钉住` 钉成真 Pin 24 / 真代价 7 并禁占位词；三轮盲审（两轮 FAIL：假 Pin / 按建议修出新错）→ PASS；README §八理由迁入对齐 Note；去向 = implementation。
 - [2026-11-30-notes-corpus-disposition.md](settled_issues/2026-11-30-notes-corpus-disposition.md) — notes 存量四分处置收口：108/108 三边齐全、旧载体表 0；36 merge 候选 34 归档 + 2 回填保留、3 delete、v2/guard 归档；去向 = implementation + 伞卡。
 - [2026-11-30-notes-owner-anchored-edges.md](settled_issues/2026-11-30-notes-owner-anchored-edges.md) — Agent Note 三边（`Owns`/`Pin`/`Supersedes`）+ `notes:for`/`notes:drift`；`notes-format` 扩展、真树红→绿、25 单测；独立盲审 5 blocker 全修；去向 = [实现 Note](../../notes/implemented/process/2026-11-30-notes-owner-anchored-edges.md)。
 - [2026-11-30-backlog-note-handoff-boundary.md](settled_issues/2026-11-30-backlog-note-handoff-boundary.md) — issue/bug→Note 三问 + 五路分流 + bug 默认不产 Note；`backlog-liveness` 归档收口；38 spec + 真树红证；去向 = [实现 Note](../../notes/implemented/process/2026-11-30-backlog-note-handoff-boundary.md)。

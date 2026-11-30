@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/host/delegation/seat.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/host/delegation/seat.spec.ts`
 > Supersedes: 无
 
 > （2026-11-11；上游 = BUG-076/077/078；host 模型可见行为 + content + 文档）

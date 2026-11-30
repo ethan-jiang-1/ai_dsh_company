@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `_backlog/methods/bug-fix.md`
-> Pin: 无 — 存量未钉住
+> Pin: 无 — 方法文档规定的是工作程序，由卡形状（`backlog-liveness`）间接守，不直接红
 > Supersedes: 无
 
 > （2026-11-15 落地；决定号 = D62）

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/architecture.md`
-> Pin: 无 — 存量未钉住
+> Pin: 无 — repo 形态是取舍不是行为；`docs/architecture.md` 是它的现在时家，没有可观察的失败
 > Supersedes: 无
 
 > （2026-11-10 由原 design/architecture 稿转为 Note；现行语义以 `contracts/` 与 `docs/architecture.md` 为准，本 Note 只留决定与理由）

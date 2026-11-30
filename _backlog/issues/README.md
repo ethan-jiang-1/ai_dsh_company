@@ -4,7 +4,11 @@
 
 ## 活跃清单
 
-**当前活跃 issue 0 张**（notes 治理四卡已于 2026-11-30 全部结项归档；Eval Wave 1–4 已结项并归档，见下摘要与[归档](../_archive/README.md)）。
+**当前活跃 issue 0 张**（notes 体检三口径裁决卡已于 2026-11-30 结项归档，去向 = implementation；见下摘要与[归档](../_archive/README.md)）。
+
+（2026-11-30 notes 体检三口径裁决卡已结归档：退三边日期切片 + 认锚点 slug + `## 验证` 指针节；31 篇占位 Pin 钉成真 Pin 24 / 真代价 7；三轮盲审后 PASS；去向 = implementation，卡见[归档](../_archive/settled_issues/2026-11-30-notes-steady-state.md)。）
+
+（notes 治理四卡已于 2026-11-30 全部结项归档；Eval Wave 1–4 已结项并归档，见下摘要与[归档](../_archive/README.md)。）
 
 （2026-11-30 notes 治理四卡：三边机制 / 存量处置 / issue→note 边界 / 提示词面契约，均已结归档。）
 

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/nav-count-claims.mjs`
-> Pin: 无 — 存量未钉住
+> Pin: `nav-count-claims`
 > Supersedes: 无
 
 > （2026-11-16；触发 = 用户点名「接手成本评估」remediation，目标全绿；非 _backlog 卡毕业）

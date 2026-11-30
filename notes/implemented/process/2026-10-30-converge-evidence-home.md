@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/repo/converge.mjs`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/tools/converge-rules.spec.ts`
 > Supersedes: 无
 
 > （2026-10-30；起因 = notes/ 分诊时发现「下一次真收敛会让 `snapshot-index` 变红」；

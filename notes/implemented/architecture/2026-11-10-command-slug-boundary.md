@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/host/commands/deliverable-path.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/host/commands/prd-command.spec.ts`
 > Supersedes: 无
 
 > （2026-11-10 交付；上游 = [BUG-057](../../../_backlog/_archive/fixed_bugs/BUG-057-command-slug-path-traversal.md)）

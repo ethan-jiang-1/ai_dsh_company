@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/lib/core/kb-seeds.mjs`
-> Pin: 无 — 存量未钉住
+> Pin: `product-type-sources`
 > Supersedes: 无
 
 > （2026-11-11 落地；验证见下）

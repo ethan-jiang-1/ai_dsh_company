@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/lib/presence/attention.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/client/wiring/attention.spec.ts`
 > Supersedes: 无
 
 > （2026-11-23）
@@ -26,7 +26,7 @@ Status: implemented
 3. **B 保守启发式要可证伪（332）**
    「拿满一页」≠「还有更早」。窗口截断只看 vendor 的 `hasMore`；恰好 800 条的完整历史不再误报。
 4. **多问题请求（331）**
-   一次 `ask_user_question` 可带 N 个问题，过去只读 `questions[0]`。新增 `questionListOf` + `questionCopy`：
+   一次 `ask_user_question` 可带 N 个问题，过去只读 `questions[0]`。新增 `questionListOf` + `buildQuestionCopy`：
    摘要 = 第一个问题 +「共 N 个问题」，`detail` 列出全部；活体与历史两处同源。
 5. **E 表达层包括元数据与标点（326 / 329）**
    命令 `description`/`input.hint`、停写回执（`blockedCompanyTextPair`）、

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/dev/company.mjs`
-> Pin: 无 — 存量未钉住
+> Pin: 无 — stderr 回放只在 init 真失败时才可观察，本地没有能复现该失败的 fixture；`dev-entry-guards` 守的是 spawn 失败路径（BUG-283），不是 init 失败
 > Supersedes: 无
 
 > 2026-11-17 CI 修理轮的连带发现。前序 Note = [2026-11-17-ci-fresh-tree-vendor-install-and-heap](../process/2026-11-17-ci-fresh-tree-vendor-install-and-heap.md)（vendor install + heap）；本篇是它揭开后的第二层「本地绿≠CI绿」。搜过 notes/：无既有 owner 拥有「构建产物不做导航指针」与「dev 启动器 init 失败现场」两处决定；bug-fix.md 指针属事实落点随改动就地改新（N5），不需翻案。

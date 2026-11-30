@@ -84,6 +84,27 @@ Status: implemented
   36 篇 merge 候选与 3 篇 delete 候选属于语义处置，工作表已存
   [_backlog/_archive/research/notes-consistency](../../../_backlog/_archive/research/notes-consistency/2026-11-30-disposition-worklist.md)，按 skill 校准另起一轮。
 
+### 与借源仓的对齐与偏离（2026-11-30 立；自 README §八 迁入）
+
+**全量借**：`{lifecycle}/{class}/` 闭集路径、统一头部与状态语法、三套骨架、`## 备选方案` 必载、禁提案期标题、
+归档哈希封存与 append-only、取代检查与合并删除、「先删后档」判据与样例、按目录注入的 `AGENTS.md` 门牌。
+来源与研究归档 = [_backlog 研究归档](../../../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)。
+
+**本地偏离**（每条 = 一个输掉的备选「照搬上游」+ 为什么；判据正文住 README，这里只留理由）：
+
+1. **中文单语**：借源仓的 `.zh.md` + sidecar 是为公开文档；本仓读者只有中文维护者（README §六）。
+2. **`notes/` 留在仓根**：不搬 `.agents/notes/`；位置不影响制度（2026-11-13 用户两次确认）。
+3. **保留决策台账** [`docs/decisions.md`](../../../docs/decisions.md)：D 号是跨仓引用的稳定身份，只做路由、正文归 Note；
+   只有跨切面、会被反复引用的决定才领 D 号，不扩张成第二索引。
+4. **收据层移出 notes**：证据归 commit/PR/门禁；36 篇收据迁 [`snapshots/receipts/`](../../../snapshots/receipts/README.md)，
+   `notes/` 里不再有第二种「已结流水」。
+5. **`rejected/` 语义**：统一为「被否的提案快照」；结论错误的研究稿归 `_backlog/_archive/research/`。
+6. **迁移期一次性归一（不是日常许可）**：2026-11-30 首次迁移在封存前统一改写了头部、章节名与旧状态行；
+   封存后正文零改动，日常归档只做 README §三 四件事。
+7. **`.json` 伴生件**：升 pin 人审证据与 Note 同目录；manifest 只封哈希，不要求 Markdown 头。
+8. **三边（`Owns` / `Pin` / `Supersedes`）与 `## 验证` 指针节**：vendor 没有这些；提示词没有编译器兜底，
+   所以把「约束哪个面、哪条检查会红、取代了谁」做成机器可读，把会腐烂的证据挡在 Note 外。判据 = README §五。
+
 ## 验证
 
 三条真红在真树上实跑（原话见上游卡 §进度，命令与红形态如下）：

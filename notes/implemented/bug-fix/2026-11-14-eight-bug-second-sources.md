@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/lib/docs/markdown-shape.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/tools/markdown-lines-parity.spec.ts`
 > Supersedes: 无
 
 > （2026-11-14 落地）

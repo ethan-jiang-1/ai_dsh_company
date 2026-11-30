@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/lib/shared/bounded.ts#Bounded`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/lib/shared/parsers-fuzz.property.spec.ts`
 > Supersedes: 无
 
 > （2026-11-23）；批准：用户 2026-11-23「那种事最合理的, 长期是正确的, 我就选择哪个, 如何? 推进吧」。

@@ -113,6 +113,38 @@ test('rejected 保留提案期标题不红，但缺 提案/备选 红', () => {
   assert.deepEqual(problemsOf(note), ['notes/rejected/process/2026-12-01-test-note.md — 缺 `## 备选方案`（迁移前的存量确实无法复盘时，用精确注释代替）'])
 })
 
+test('`## 验证` 指针节：新写带收据红，存量豁免', () => {
+  const pointer = '## 验证\n\n`pnpm verify` 的 `notes-format` 会红：缺 `> Owns:`。\n'
+  const receipt = '## 验证\n\n- 修前 **3 failed / 3 passed**，修后 **6 passed**；`pnpm test` 194 files / 1561 tests；commit 85e6fec9。\n'
+  assert.deepEqual(problemsOf(makeNote({ body: `${FULL_IMPLEMENTED}${pointer}` })), [])
+  for (const [needle, text] of [
+    ['`N/M` 比值', '## 验证\n\n6/6 通过。\n'],
+    ['`N passed/tests/files`', '## 验证\n\n21 passed。\n'],
+    ['`×N` 计数', '## 验证\n\n`fix-evidence ×24` 张卡。\n'],
+    ['`ALL PASS`/`N PASS`', '## 验证\n\n`pnpm verify` ALL PASS。\n'],
+    ['commit SHA', '## 验证\n\n提交 85e6fec9。\n'],
+  ]) {
+    assert.ok(hasProblem(makeNote({ body: `${FULL_IMPLEMENTED}${text}` }), `收据不是指针（${needle}`), needle)
+  }
+  // 计数按**行**不按信号：同一行命中多类信号只报一次（去噪），所以这行收据报「共 1 处」
+  assert.ok(hasProblem(makeNote({ body: `${FULL_IMPLEMENTED}${receipt}` }), '共 1 处'))
+  const twoLines = '## 验证\n\n修前 3 failed / 3 passed。\n\n提交 85e6fec9。\n'
+  assert.ok(hasProblem(makeNote({ body: `${FULL_IMPLEMENTED}${twoLines}` }), '共 2 处'))
+  // 存量豁免：旧日期带收据不红（触碰即收窄，不批量重写）
+  assert.deepEqual(problemsOf(makeNote({ date: '2026-11-20', body: `${FULL_IMPLEMENTED}${receipt}` })), [])
+  // 围栏里的示例不算
+  const fenced = '## 验证\n\n```text\n314 passed\n```\n'
+  assert.deepEqual(problemsOf(makeNote({ body: `${FULL_IMPLEMENTED}${fenced}` })), [])
+})
+
+test('`## 验证` 收据在节的最后一行也抓（盲审 B2 的 off-by-one）', () => {
+  // endLine = 末行正文本身；用 `>=` 会把这一行排掉。两种绕法：下一标题前无空行 / 文件末行无尾换行。
+  const noBlank = '## 验证\n\n指针行\ncommit 85e6fec9\n## 相关\n\nx\n'
+  assert.ok(hasProblem(makeNote({ body: `${FULL_IMPLEMENTED}${noBlank}` }), 'commit SHA'))
+  const eofNoNewline = `${FULL_IMPLEMENTED}## 验证\n\n指针行\ncommit 85e6fec9`
+  assert.ok(hasProblem(makeNote({ body: eofNoNewline }), 'commit SHA'))
+})
+
 test('三边齐全（含 无 — 代价）→ 绿', () => {
   const edges = '> Owns: `notes/README.md`\n> Pin: 无 — 负向保证靠 review\n> Supersedes: 无'
   assert.deepEqual(problemsOf(makeNote({ body: FULL_IMPLEMENTED, edges })), [])
@@ -161,8 +193,35 @@ test('Supersedes 必须指向存在的 Note、部分 <path> 或 无', () => {
   assert.deepEqual(problemsOf(makeNote({ body: FULL_IMPLEMENTED, edges: partial })), [])
 })
 
-test('迁移前存量缺三边 → 豁免', () => {
-  assert.deepEqual(problemsOf(makeNote({ date: '2026-11-20', body: FULL_IMPLEMENTED, edges: '' })), [])
+test('迁移前存量缺三边 → 仍红（2026-11-30 退切片：日期不再豁免）', () => {
+  const note = makeNote({ date: '2026-11-20', body: FULL_IMPLEMENTED, edges: '' })
+  assert.ok(hasProblem(note, '缺 `> Owns:`'))
+  assert.ok(hasProblem(note, '缺 `> Pin:`'))
+  assert.ok(hasProblem(note, '缺 `> Supersedes:`'))
+})
+
+test('archived/ 冻结件不出边（判不了也改不了）', () => {
+  // 只证「三边不判」：骨架其它节照常，所以 body 要带齐 决定 + 备选方案。
+  const note = makeNote({ date: '2026-11-20', body: '## 决定\n\n已交付的事实。\n\n## 备选方案\n\n另一个：为什么输。\n\n', edges: '' })
+  const archived = { ...note, file: 'notes/archived/process/2026-11-20-test-note.md' }
+  assert.ok(hasProblem(note, '缺 `> Owns:`'), '同篇在活跃树必须红，否则豁免没被证明')
+  assert.deepEqual(noteFormatProblems(archived), [])
+})
+
+test('`无 — 代价` 里的占位词红；真代价绿', () => {
+  for (const cost of ['存量未钉住', '待回填', 'TODO', '尚未钉']) {
+    const edges = VALID_EDGES.replace('`notes-format`', `无 — ${cost}`)
+    assert.ok(hasProblem(makeNote({ body: FULL_IMPLEMENTED, edges }), '占位词不是理由'), cost)
+  }
+  const real = VALID_EDGES.replace('`notes-format`', '无 — 这条决定是取舍不是行为，没有可观察的失败')
+  assert.deepEqual(problemsOf(makeNote({ body: FULL_IMPLEMENTED, edges: real })), [])
+})
+
+test('Owns 锚点认标题 slug（带空格的中文标题只能这样引用）', () => {
+  const owns = 'docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家'
+  assert.deepEqual(problemsOf(makeNote({ body: FULL_IMPLEMENTED, edges: VALID_EDGES.replace('notes/README.md', owns) })), [])
+  const wrong = VALID_EDGES.replace('notes/README.md', 'docs/policy.md#p9-不存在的标题')
+  assert.ok(hasProblem(makeNote({ body: FULL_IMPLEMENTED, edges: wrong }), '锚点'))
 })
 
 test('三边只在头部：放进 `## 决定` 之后 → 缺边红', () => {

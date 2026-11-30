@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/client/presence/attention-history.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/client/presence/attention-history.spec.ts`
 > Supersedes: 无
 
 > （2026-11-21）

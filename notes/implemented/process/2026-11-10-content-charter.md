@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/content/README.md`
-> Pin: 无 — 存量未钉住
+> Pin: `charter-entry`
 > Supersedes: 无
 
 > — 宪章正本 + 归位 skill + 入口门 + 卡/Note 字段，2026-11-10 同 diff 落地

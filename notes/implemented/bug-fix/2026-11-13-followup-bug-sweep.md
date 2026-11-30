@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/host/fs/safe-file.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/host/fs/safe-file.spec.ts`
 > Supersedes: 无
 
 > （2026-11-13 落地；验证见下）

@@ -201,9 +201,9 @@ if (asJson) {
   }
   const total = summary.implemented
   process.stdout.write(`notes-audit · implemented ${String(total)} / archived ${String(summary.archived)} / receipts ${String(summary.receiptsArchived)}（只读工作表）\n`)
-  process.stdout.write(`三边 · Owns ${String(total - summary.unowned.length)}/${String(total)} · Pin ${String(total - summary.unpinned.length)}/${String(total)} · Supersedes ${String(total - summary.noSupersedes.length)}/${String(total)}（存量回填工作表；新写日期强制）\n`)
+  process.stdout.write(`三边 · Owns ${String(total - summary.unowned.length)}/${String(total)} · Pin ${String(total - summary.unpinned.length)}/${String(total)} · Supersedes ${String(total - summary.noSupersedes.length)}/${String(total)}（全部 implemented 强制，不按日期；缺边由 notes-format 直接红）\n`)
   if (summary.duplicateOwns.length > 0) {
-    process.stdout.write(`重复 owner ${String(summary.duplicateOwns.length)} 组（全活跃树；门禁只判新写）\n`)
+    process.stdout.write(`重复 owner ${String(summary.duplicateOwns.length)} 组（全活跃树；门禁同判）\n`)
     for (const group of summary.duplicateOwns.slice(0, 5)) {
       process.stdout.write(`  · ${group.owns}\n      ${group.files.join('\n      ')}\n`)
     }
@@ -211,6 +211,7 @@ if (asJson) {
   list('收据候选', summary.receipts)
   list('无决定节', summary.noDecision)
   list('死路径', summary.deadPaths, true)
+  list('`## 验证` 收据候选（新写红；存量触碰即收窄）', summary.verifyReceipts.map(row => ({ file: row.file, paths: row.signals.map(sig => `${row.lines}× ${sig}`) })), true)
   list('取代缺回链', summary.missingBacklinks, true)
   list('零 Note 入链（仅 note→note）', summary.orphans)
   list('零任何当前文档入链（notes + docs + _backlog 活区）', summary.orphansAnyDoc)

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/content/AGENTS.md`
-> Pin: 无 — 存量未钉住
+> Pin: 无 — 英文单份是写作纪律，没有「违规即红」的单一检查点；`delivery-mode-sources` 只守交付模式词表
 > Supersedes: 无
 
 > （产品层英文 canonical：persona / methods / templates / state 均已落英文单份并由英文守卫测试锁定；I2 注释/日志与 I3 开发者文档经用户 2026-11-12 明确排除；2026-11-30 从 `notes/proposed/` 毕业）

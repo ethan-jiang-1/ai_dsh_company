@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/host/commands/delivery-command.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/host/commands/delivery-command.spec.ts`
 > Supersedes: 无
 
 > （2026-11-11 落地；验证见下）

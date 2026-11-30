@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `packages/company-pack/src/host/run-bundle/company-root.ts`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/host/contract/file-shape-agreement.spec.ts`
 > Supersedes: 无
 
 > （2026-11-20 落地；验证见下）

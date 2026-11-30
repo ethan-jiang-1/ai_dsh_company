@@ -223,7 +223,7 @@
 | 208 | 2026-11-17 | tests/repo/structure/face-boundaries.spec.ts:93 |
 | 209 | 2026-11-17 | tests/repo/docs/live-declarations.spec.ts:27；tests/repo/docs/live-declarations.spec.ts:32 |
 | 210 | 2026-11-17 | tests/repo/pack/shipped-comments.spec.ts:65 |
-| 211 | 2026-11-17 | tests/repo/docs/live-declarations.spec.ts:38 |
+| 211 | 2026-11-17 | tests/repo/docs/live-declarations.spec.ts:39 |
 | 213 | 2026-11-17 | tests/repo/release/shipped-shape.spec.ts:181；tests/repo/release/shipped-shape.spec.ts:657 |
 | 214 | 2026-11-17 | tests/repo/release/shipped-shape.spec.ts:191 |
 | 215 | 2026-11-17 | tests/repo/release/shipped-shape.spec.ts:196 |

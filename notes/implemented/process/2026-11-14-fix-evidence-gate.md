@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/fix-evidence.mjs#opened`
-> Pin: 无 — 存量未钉住
+> Pin: `fix-evidence`
 > Supersedes: 无
 
 > （2026-11-14 落地）

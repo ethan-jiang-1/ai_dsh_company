@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `docs/guides/publish-handoff.md`
-> Pin: 无 — 存量未钉住
+> Pin: 无 — 「默认安装路径必须绿」是发布时人工冒烟，不是机械检查
 > Supersedes: 无
 
 > （2026-11-02；P0–P5 落地，0.7.0 发布字节与验收证据在下方）

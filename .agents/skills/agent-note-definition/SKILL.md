@@ -46,10 +46,10 @@ description: Use when writing or updating a file under notes/ and before claimin
 - [ ] 头部三行逐字合法（`# Agent Note:` / 空行 / `Status:`），状态与目录同轴。
 - [ ] 新写（日期 ≥ 2026-12-01）满足完整骨架：`## 问题` 开头 + `## 决定` + `## 备选方案` + `## 后果`。
 - [ ] 「备选方案」非空，且每条是真考虑过的（不是凑数的稻草人）。
-- [ ] 三边齐全：`Owns` 在活跃树唯一、`Pin` 是可解析的具体检查（或 `无 — 代价`）、`Supersedes` 有裁决。
+- [ ] 三边齐全（所有 implemented，不按日期）：`Owns` 在活跃树唯一（锚点：ASCII 符号 / 标题原文 / 标题 slug）、`Pin` 是可解析的具体检查——真钉不住才写 `无 — 代价`，且代价答「为什么没有可观察的失败」而非「存量/未钉」、`Supersedes` 有裁决。
 - [ ] 没把 prompt 文案抄进 `## 决定`；没在 `content/` 或 `SKILL.md` 写维护指针。
 - [ ] bug 修复：先答“长出了哪条可复用规则”，答不出就不写。
-- [ ] 验证节是**指针**：点名实跑的检查与红形态，没有粘贴输出/SHA/清单。
+- [ ] 验证节是**指针**（新写带 commit SHA / `N passed` / `N/M` / `×N` / `ALL PASS` 即红）：点名会红的检查与红形态；输出归 commit，收据归 `snapshots/receipts/`。
 - [ ] 若取代了旧 Note：旧文有回链（或已归档封存）；archived 未被回写。
 - [ ] `pnpm verify` 全绿（`notes-tree` / `notes-format` / `notes-supersession` / `notes-archive-seal`）。
 

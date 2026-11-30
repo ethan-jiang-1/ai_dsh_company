@@ -130,6 +130,39 @@ export function receiptReasons(text) {
   return reasons
 }
 
+// `## 验证` 里的「收据」= 会腐烂的事实（2026-11-30 用户裁决：`## 验证` 是指针节，不是证据居所）。
+//   指针永真（「`pnpm verify` 的 `notes-format` 会红」），收据会过期（「314 passed」「fix-evidence ×24」）。
+//   边界是**机械可判**的，而且只此一处定义：`notes-format` 对新写 Note 判红，`notes:audit` 对存量出候选。
+//   四类信号都锚在「数字 + 验证词」的结构上，不锚裸数字——「6 支假 slots」「11 处 hooks」是在说事实，不是在报成绩。
+const RECEIPT_IN_VERIFY = [
+  [/\b[0-9a-f]{7,40}\b/, 'commit SHA'],
+  [/\b\d+\s*(?:passed|failed|skipped|tests?|files?)\b/i, '`N passed/tests/files`'],
+  [/\b\d+\s*\/\s*\d+\b/, '`N/M` 比值'],
+  [/×\s*\d+/i, '`×N` 计数'],
+  [/\bALL PASS\b|\b\d+ PASS\b/, '`ALL PASS`/`N PASS`'],
+]
+
+/**
+ * `## 验证` 节里的收据行（行号 + 命中信号）；空数组 = 指针节干净。只看该节正文，不看示例围栏。
+ * @param {string} text Note 全文。
+ * @returns {{ line: number, signal: string, text: string }[]} 收据行。
+ */
+export function verifyReceiptLines(text) {
+  const sections = headingSections(String(text), { depth: 2 })
+  const verify = sections.find(sec => sec.rawTitle === '验证')
+  if (verify === undefined) return []
+  const lines = structuralLines(String(text))
+  const out = []
+  for (const item of lines) {
+    // endLine = 末行正文本身（repo-markdown：nextStartLine - 1），所以是 `>` 不是 `>=`——盲审 B2 抓的 off-by-one。
+    if (!item.structural || item.lineNumber <= verify.startLine || item.lineNumber > verify.endLine) continue
+    for (const [re, signal] of RECEIPT_IN_VERIFY) {
+      if (re.test(item.text)) { out.push({ line: item.lineNumber, signal, text: item.text.trim().slice(0, 120) }); break }
+    }
+  }
+  return out
+}
+
 /** 是否有「## 决定 / ## 决策」节（容许 `## ② 决定（机制栈）` 这类编号前缀；经 `repo-markdown` GFM AST 排除围栏示例）。 */
 export function hasDecisionSection(text) {
   return headingSections(String(text), { depth: 2 }).some(sec => /(决定|决策)/.test(sec.rawTitle))
@@ -230,6 +263,7 @@ export function auditNotes(notes, options = {}) {
       receipt,
       hasDecision: hasDecisionSection(note.text),
       deadPaths: deadPaths(root, note.text, exists),
+      verifyReceipts: verifyReceiptLines(note.text),
       missingBacklinks,
       statusMismatch: file.includes('/implemented/') && statusKind(status) !== 'implemented',
       owns: edges.Owns === undefined ? undefined : edgeValue(edges.Owns),
@@ -265,6 +299,10 @@ export function auditNotes(notes, options = {}) {
       orphans: pick(row => row.lifecycle === 'implemented' && row.inbound === 0),
       orphansAnyDoc: pick(row => row.lifecycle === 'implemented' && row.inboundAny === 0),
       statusMismatch: pick(row => row.statusMismatch),
+      // `## 验证` 收据候选（存量工作表；新写由 notes-format 判红）
+      verifyReceipts: rows
+        .filter(row => row.lifecycle === 'implemented' && row.verifyReceipts.length > 0)
+        .map(row => ({ file: row.file, lines: row.verifyReceipts.length, signals: [...new Set(row.verifyReceipts.map(r => r.signal))] })),
       unowned: pick(row => row.lifecycle === 'implemented' && row.owns === undefined),
       unpinned: pick(row => row.lifecycle === 'implemented' && row.pin === undefined),
       noSupersedes: pick(row => row.lifecycle === 'implemented' && row.supersedes === undefined),

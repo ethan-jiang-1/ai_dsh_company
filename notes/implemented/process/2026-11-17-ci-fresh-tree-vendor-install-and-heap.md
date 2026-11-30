@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/dev/setup.mjs`
-> Pin: 无 — 存量未钉住
+> Pin: 无 — 守的是 `.github/workflows/*.yml` 里的 install 步，只有 CI 冷树本身能观察；本地没有读 workflow 文件该行的 spec
 > Supersedes: 无
 
 > 2026-11-17 只读 L1 评估后的修理轮。红态全部来自 GitHub Actions 真实 run 的 log（本机暖树不可复现）；

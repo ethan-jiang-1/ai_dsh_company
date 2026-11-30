@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/lib/session/notes-audit.mjs`
-> Pin: 无 — 存量未钉住
+> Pin: `tests/checks/notes-audit-cli.test.mjs`
 > Supersedes: 无
 
 > （2026-10-30；授权 = 用户「能长远做，把它做对，别太短视，因为这是个长项目」——
