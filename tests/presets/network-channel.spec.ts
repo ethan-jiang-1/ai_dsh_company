@@ -7,24 +7,30 @@
  * 它是**一条 `danger-full-access` 申请**：角色越照手册办事，用户的审批卡被弹得越多（卡面写着「允许本次操作使用
  * danger-full-access 权限：能力探针：确认本机 shell 出网是否可用」）。手册教一次，每个回合都可能再来一张。
  *
- * 证明什么（四条断言，只读文本，不走模型）：
+ * 证明什么（五条断言，只读文本，不走模型）：
  *   ① `presets/**` 的 skill 正文与 preset 声明注释都不再断言 bash/curl 出网「不受限 / 不被拦」；
  *   ② 模型可见的 skill 正文里，凡出现能力探针指令（`capability probe`）的行，均不得同时出现 `bash` / `curl`；
  *   ③ 取证手册的第一通道是 `web_search` + `web_fetch`，且八个通道里没有以 bash/curl 命名的通道；
  *   ④ 出厂手册（`content/` 的 system prompt 注入面）不把 bash 写成「可用取证通道」——同一决定的两个 owner
- *      必须同口径（BUG-427：手册说「可用 bash 通道」，技能说「不许」⇒ 角色取靠前的 system prompt，老行为复燃）。
+ *      必须同口径（BUG-427：手册说「可用 bash 通道」，技能说「不许」⇒ 角色取靠前的 system prompt，老行为复燃）；
+ *   ⑤ 录制的 skills catalog（`snapshots/replay/<scene>/replay/session.v4.jsonl`）里，每个技能的描述与现行
+ *      `SKILL.md` frontmatter 逐字同源（BUG-426：改了 description 不重录，回放判据对着旧组合报红）。
  *
  * 不证明什么：模型是否真的不再选 bash（行为面——唯一可观察物是会话日志里的审批事件，不在门禁内；见
  * [Note](../../notes/implemented/process/2026-12-01-network-never-via-bash.md)「未覆盖轴」）。
  * 也不判语义：它挡的是 2026-12-01 那批具体断言复发，不是「任何提到 bash 的句子」——否定式说明
  * （「a `curl` probe is not a capability check」）正是这条决定想要的写法。
- *
- * 负例留证 2026-12-01：`git checkout 8668655b^ -- packages/company-pack/presets` 把修前正文放回真树，
- * 跑 `pnpm test tests/presets` 三条断言全红（① 命中 `shell egress is not restricted` 与
- * `不挡 shell 出网`；② 命中 `one \`web_search\` + one \`bash curl\``；③ 首通道标题 = `bash curl direct (preferred)`）
- * → `git checkout HEAD -- packages/company-pack/presets` 接回 → 全绿。BUG-425。
  */
-import { readFileSync, readdirSync } from 'node:fs'
+// 负例留证 2026-12-01：`git checkout 8668655b^ -- packages/company-pack/presets` 把 9 份修前正文放回真树 →
+//   ① 命中 `shell egress is not restricted` / `does not block shell egress` / `不挡 shell 出网` 共 8 处；
+//   ② 命中 `one web_search + one bash curl`；③ 首通道标题 = `bash curl direct (preferred)` ⇒ 三条断言全红。
+//   `git checkout HEAD -- packages/company-pack/presets` 接回 → 全绿。BUG-425
+// 负例留证 2026-12-01：断言先加、`content/AGENTS.md` 仍是旧句 → `pnpm test tests/presets` 红
+//   （`content/AGENTS.md → approved \`bash\``）；把手册那句话改成工具通道口径 → 同一条命令绿。BUG-427
+// 负例留证 2026-12-01：`git show 5b26cbbc:snapshots/replay/company-handbook-smoke/replay/session.v4.jsonl`
+//   覆盖到真树（= 刷新前的旧 catalog）→ 第五条断言红（`fact-finding-playbook` 描述首差 `bash direct / …`）；
+//   `git checkout HEAD --` 接回 → 绿。BUG-426
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
@@ -34,15 +40,18 @@ const PLAYBOOK = join(PRESETS, 'ceo/skills/fact-finding-playbook/SKILL.md')
 
 /** 模型可见的指令面：角色与 support preset 的 `SKILL.md`。 */
 const SKILL = 'SKILL.md'
+/** 同一指令面里按需加载的细则（`references/`、`templates/` 等都是模型会读到的 md）。 */
+const MD = '.md'
 /** preset 声明文件：YAML 注释不进模型上下文（维护者面），但与 skill 同属内容面，同一批断言一起扫。 */
 const PRESET_YML = 'agent.cordis.yml'
 
-/** 递归收集 `presets/` 下某文件名的全部路径（绝对路径）。 */
+/** 递归收集 `presets/` 下某文件名的全部路径（绝对路径）；`name` 以 `.` 开头时按后缀匹配。 */
 function collect(dir: string, name: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
-    if (entry.isDirectory()) collect(full, name, out)
-    else if (entry.name === name) out.push(full)
+    if (entry.isDirectory()) { collect(full, name, out); continue }
+    const matched = name.startsWith('.') ? entry.name.endsWith(name) : entry.name === name
+    if (matched) out.push(full)
   }
   return out
 }
@@ -73,6 +82,29 @@ const CONTENT_GENERIC = join(ROOT, 'packages/company-pack/content/generic')
  */
 const BASH_CHANNEL_PERMISSION = /approved\s+`?bash`?|`bash`\/`browser`\s+channels|可用\s*`?bash`?\s*通道/i
 
+/**
+ * 断言 ⑤：录制的会话轨迹（`replayJudges: full` 的场景逐字回放注入面）。
+ * 范围 = **presets 的 skills catalog**；`.agents/skills`（测试资产定义面）按 500 字截断注入，
+ * 不在本守卫的可判范围（那一边由回放车道兜底）。
+ */
+const REPLAY_ROOT = join(ROOT, 'snapshots/replay')
+const RECORDED = 'session.v4.jsonl'
+
+/** catalog 注入前会做 HTML 转义（`<company-content>` → `&lt;company-content&gt;`），比对前统一到同一形态。 */
+function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+/** 取 SKILL.md frontmatter 的 `name` 与单引号标量 `description`（本仓 skill 均为单行单引号）。 */
+function skillIdentity(text: string): { name: string; description: string } | undefined {
+  const name = /^name:\s*(\S+)/m.exec(text)?.[1]
+  const description = /^description:\s*'(.*)'\s*$/m.exec(text)?.[1]
+  if (name === undefined || description === undefined) return undefined
+  // 反斜杠在 JSON 里是 `\\` 转义，逐字比对会假红——那种情况交给回放车道兜底（头注已声明边界）。
+  if (/\\/.test(description)) return undefined
+  return { name, description: escapeHtml(description.replaceAll("''", "'")) }
+}
+
 describe('preset 网络通道不变量（BUG-425）', () => {
   const skillFiles = collect(PRESETS, SKILL)
   const presetYmls = collect(PRESETS, PRESET_YML)
@@ -92,9 +124,11 @@ describe('preset 网络通道不变量（BUG-425）', () => {
   })
 
   it('能力探针指令不教 bash/curl 取网（BUG-425）', () => {
-    expect(skillFiles.length).toBeGreaterThan(0)
+    // 按需加载的细则同样是模型可见面（references/templates 都随 skill 读入），一并扫。
+    const instructionFiles = collect(PRESETS, MD)
+    expect(instructionFiles.length).toBeGreaterThan(skillFiles.length)
     const offenders: string[] = []
-    for (const file of skillFiles) {
+    for (const file of instructionFiles) {
       for (const line of readFileSync(file, 'utf8').split('\n')) {
         if (!PROBE_INSTRUCTION.test(line)) continue
         const hit = SHELL_NETWORK.exec(line)
@@ -134,6 +168,36 @@ describe('preset 网络通道不变量（BUG-425）', () => {
         if (hit !== null) offenders.push(`${relative(ROOT, file)} → ${hit[0]}`)
       }
     }
+    expect(offenders).toEqual([])
+  })
+
+  it('录制的 skills catalog 与现行 SKILL.md 描述同源（BUG-426）', () => {
+    const skills = collect(PRESETS, SKILL)
+      .map(file => skillIdentity(readFileSync(file, 'utf8')))
+      .filter((identity): identity is { name: string; description: string } => identity !== undefined)
+    const scenes = readdirSync(REPLAY_ROOT, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => join(REPLAY_ROOT, entry.name, 'replay', RECORDED))
+      .filter(file => existsSync(file))
+    expect(skills.length).toBeGreaterThan(0)
+    expect(scenes.length).toBeGreaterThan(0)
+    const offenders: string[] = []
+    let matched = 0
+    for (const scene of scenes) {
+      const text = readFileSync(scene, 'utf8')
+      for (const { name, description } of skills) {
+        const marker = `- \`${name}\`: `
+        for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
+          matched += 1
+          if (!text.startsWith(description, at + marker.length)) {
+            const seen = text.slice(at + marker.length, at + marker.length + 60)
+            offenders.push(`${relative(ROOT, scene)} → ${name}: ${seen}…`)
+          }
+        }
+      }
+    }
+    // fail-closed：一条 catalog 都没扫到 = 录制被搬走或格式变了，不能静默假绿。
+    expect(matched).toBeGreaterThan(0)
     expect(offenders).toEqual([])
   })
 })

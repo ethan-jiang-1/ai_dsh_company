@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/presets/ceo/skills/fact-finding-playbook/SKILL.md` · `packages/company-pack/content/AGENTS.md`
+> Owns: `packages/company-pack/presets/ceo/skills/fact-finding-playbook/SKILL.md`
 > Pin: tests/presets/network-channel.spec.ts
 > Supersedes: 无
 

@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 414 |
-| 有具名守卫 | 312 |
+| 已修卡 | 417 |
+| 有具名守卫 | 315 |
 | 无具名守卫 | 102 |
-| 覆盖率 | 75.4% |
+| 覆盖率 | 75.5% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -435,3 +435,6 @@
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.mjs:33；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:641 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |
 | 424 | 2026-11-28 | tests/repo/release/dev-install.spec.ts:136 |
+| 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:108；tests/presets/network-channel.spec.ts:112；tests/presets/network-channel.spec.ts:126；tests/presets/network-channel.spec.ts:141 |
+| 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:174 |
+| 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:157 |
