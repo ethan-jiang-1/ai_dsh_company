@@ -372,7 +372,7 @@ test('notes-format：删「备选必载」判据 → 无备选 Note 漏过', asy
   const root = fixture({
     ...NOTES_CARRIER_FILES,
     'notes/implemented/process/2026-12-01-no-alternatives.md':
-      '# Agent Note: x\n\nStatus: implemented\n\n> Owns: \`notes/README.md\`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n\n## 决定\n\nx\n\n## 后果\n\nx\n',
+      '# Agent Note: x\n\nStatus: implemented\n\n> Owns: `notes/README.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n\n## 决定\n\nx\n\n## 后果\n\nx\n',
   })
   const mutated = await mutant('notes-format',
     'if (!hasAlternatives && !hasGrandfather) push(',
