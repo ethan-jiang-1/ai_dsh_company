@@ -31,7 +31,10 @@ const { gfm } = await import(pathToFileURL(resolveParser('micromark-extension-gf
 
 // These are not source corpora. Active implemented/postmortem Notes ARE sources (no rejected/ dir).
 const EXCLUDED = new Set(['node_modules', 'vendor', 'lib', 'dist', 'build', 'generated', 'dev',
-  'snapshots', 'journal', 'deliverables', 'deliverables-archive', 'archived', 'archive', 'historical'])
+  'snapshots', 'journal', 'deliverables', 'deliverables-archive', 'archived', 'archive', 'historical',
+  // `_backlog/_archive/` 是离开活跃区的冻结卡：正文与结论按章程不回写，出链允许腐烂
+  // （与 `notes/archived/`、`link-debt` 的冻结层口径一致）。下划线前缀曾绕过 `archive` 排除。
+  '_archive'])
 
 /**
  * 随包分发的只读内容（2026-11-03 自 workspace 迁入 `content/`）：它是**要发布到任意磁盘的运行语料**，

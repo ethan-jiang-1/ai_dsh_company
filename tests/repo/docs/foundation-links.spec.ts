@@ -29,7 +29,7 @@ describe('bounded source discovery', () => {
       'docs/guides/new.md', 'checks/README.md', 'checks/guides/README.md', 'snapshots/README.md', 'notes/proposed/new.md',
       'notes/implemented/new.md', 'notes/rejected/new.md', 'notes/postmortem/new.md',
       '_backlog/new.md', '_backlog/issues/new.md', '_backlog/bugs/new.md', '_backlog/research/new.md',
-      '_backlog/methods/new.md', '_backlog/_archive/README.md', '_backlog/_archive/fixed_bugs/old.md', 'packages/company-pack/README.md',
+      '_backlog/methods/new.md', 'packages/company-pack/README.md',
       'packages/company-pack/src/README.md', 'packages/company-pack/presets/ceo/skills/new/SKILL.md',
       'company-workspace/AGENTS.md', 'company-workspace/kb/org.md',
       'company-workspace/kb/new-role/CHARTER.md', 'company-workspace/templates/nested/new.md']
@@ -41,7 +41,8 @@ describe('bounded source discovery', () => {
   })
 
   it('excludes generated, vendor, runtime, journal, deliverable and explicitly historical sources', () => {
-    const excluded = ['vendor/dsh/README.md', 'snapshots/expected.md',
+    // 2026-11-30：冻结层（notes/archived、_backlog/_archive）不再作出链检查源——归档出链允许腐烂。
+    const excluded = ['vendor/dsh/README.md', 'snapshots/expected.md', '_backlog/_archive/README.md', '_backlog/_archive/fixed_bugs/old.md',
       'docs/generated/catalog.md', 'notes/archived/old.md', 'notes/archive/old.md',
       'notes/historical/old.md', 'notes/node_modules/README.md', 'notes/.cache/README.md',
       'packages/company-pack/lib/README.md', 'packages/company-pack/dist/README.md',

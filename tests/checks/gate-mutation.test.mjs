@@ -383,6 +383,21 @@ test('notes-format：删「备选必载」判据 → 无备选 Note 漏过', asy
   } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
 })
 
+test('notes-format：删「Status 与目录同轴」判据 → 状态错位漏过', async () => {
+  const root = fixture({
+    ...NOTES_CARRIER_FILES,
+    'notes/implemented/process/2026-12-01-wrong-status.md':
+      '# Agent Note: x\n\nStatus: proposed\n\n## 问题\n\nx\n\n## 决定\n\nx\n\n## 备选方案\n\nx\n\n## 后果\n\nx\n',
+  })
+  const mutated = await mutant('notes-format',
+    "if (grammar !== undefined && !grammar.test(lines[2] ?? '')) {",
+    'if (false) {')
+  try {
+    assert.match(invoke(notesFormat, root).problems.join(), /第 3 行必须匹配 implemented/)
+    assert.ok(!invoke(mutated.mod, root).problems.join().includes('第 3 行必须匹配 implemented'))
+  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+})
+
 // ── 5. notes-archive-seal（1 分支：状态行与目录同轴漏过）─────────────────────────
 
 test('notes-archive-seal：删「Status 必须是 implemented」→ 状态错位归档件漏过', async () => {

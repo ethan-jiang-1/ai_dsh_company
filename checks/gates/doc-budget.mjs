@@ -58,7 +58,7 @@ export const DOC_BYTE_BUDGETS = [
   ['docs/guides/repo-handoff.md', 4608],
   ['docs/guides/run-ops.md', 13184],
   ['docs/guides/web-rpc.md', 3328],
-  ['docs/reference/commands.md', 4992],
+  ['docs/reference/commands.md', 5376],
   ['docs/reference/external.md', 9472],
   ['docs/reference/glossary.md', 3712],
   ['docs/reference/surface-exceptions.md', 960],

@@ -4,7 +4,7 @@
 //
 // 为什么：真树红证在门禁头注，但那只证明「今天会红一次」。本文件用临时树把每条判据钉成可回归形状——
 // 判据被改动时这里先红。2026-11-30 迁移到 DSH 双轴（lifecycle × class）后重写。
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -150,4 +150,12 @@ test('notes/ 缺失时报「不在盘上」不崩', () => {
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('class 目录里的符号链接红（链接内容绕不过形状门）', () => {
+  withTree(root => {
+    writeFileSync(join(root, 'outside.md'), '# note\n')
+    symlinkSync(join(root, 'outside.md'), join(root, 'notes/implemented/process/2026-11-30-link.md'))
+    assert.ok(has(root, 'class 目录下只允许普通文件'))
+  })
 })

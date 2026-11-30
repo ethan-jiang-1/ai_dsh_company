@@ -169,7 +169,7 @@ Status: <状态>
 | `notes-archive-seal` | `archived/` 只许 class 目录 + `AGENTS.md` + `manifest.json`；每件 sha256 与 manifest 一致；**append-only**（相对 HEAD 不许改/删已封存项）。 |
 | `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 目标豁免：冻结层不回写）。 |
 | `proposal-scheduled` | `proposed/` 只收已批 RFC：头部 12 个结构行内有「批准：」、`## 验收标准` 非空、状态仍是 `Status: proposed`。 |
-| `md-links` / `bare-path` | 活跃 Note 的相对链接可解析；路径不写裸仓库路径（`archived/` 不扫）。 |
+| `md-links` / `bare-path` | 活跃 Note 的相对链接可解析；路径不写裸仓库路径。扫描范围 = 活跃树 + `docs/` + `_backlog` 活区；`notes/archived/`、`_backlog/_archive/` 是冻结层，出链允许腐烂（`backlog-liveness` 仍单独查归档卡的 `去向=note` 落点）。 |
 
 升级触发（不预铺）：同一类漂移第二次复发 → 升成门禁并同 diff 带负例；`Status:` 词表新增 → 词表与门禁同 diff 更新。
 
