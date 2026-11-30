@@ -30,8 +30,10 @@ is a real model call; do not invite any function that would only be along for th
    the correction channel dies); pushback means the assembly was wrong, and the member is helping you, not offending you. This skill is guidance and has execution
    variance — assembly discipline is backed by the member's right to push back; prevention and correction are both required.
 3. **Capability inventory (before splitting work)**: does the motion contain "read an external web page / obtain external facts" tasks? If yes ⇒ fire a **capability probe**
-   (one `web_search` + one `bash curl`): in this deployment `web_fetch` is blocked by the tool-layer DNS check; **shell egress is not restricted** —
-   prefer **bash direct fetch + mirror/UA changes**; full play = `fact-finding-playbook` skill (eight channels; only exhaust them before HITL);
+   (one `web_search` + one `web_fetch`); **never through `bash`**: `curl` is not a probe, it is a sandbox-escape request that puts a
+   danger-full-access approval in front of the user, and repeated prompts destroy the interaction. `web_fetch` may be blocked by the tool-layer DNS check —
+   when it is, the motion carries a **fact gap** (record it, mark the dependent tasks `pending-sources`, the human decides); full play = `fact-finding-playbook`
+   skill (permitted channels only; exhaust them before HITL);
    if still unavailable ⇒ mark tasks that depend on external facts **`pending-sources`**, never mark them done, and **do not decompose ASSIGN lines while carrying "unverified"** (handbook "fact-blocking gate").
 4. **Write down whom you are not calling**: one sentence "this time I am not calling X because…" — the same honesty as "preserve disagreement";
    it prevents "why wasn't finance asked?" afterwards.

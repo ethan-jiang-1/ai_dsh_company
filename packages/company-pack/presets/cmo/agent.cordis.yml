@@ -136,8 +136,9 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          # ── 取证之手（2026-10-10 HITL 改判）：web_fetch 的域名拦截是工具层 DNS 检查，
-          #    不挡 shell 出网（curl+UA 直取 sohu/163 200 实证）。tool-bash 服务面由 base
+          # ── 取证之手：网络只走 web_search / web_fetch。bash 不是网络通道——沙箱外触网
+          #    要 danger-full-access 审批（2026-12-01 实测：curl「能力探针」= 一张审批卡，
+          #    用户明确拒绝这种形态）。tool-bash 服务面由 base
           #    bundle 挂载（bash-sandbox executor + shell-env），preset 只声明工具行——
           #    自包含原则下 bundle 工具到不了会话（R1 教训），重复声明 executor = 双注册挂载失败（实测）。
           - id: tool-bash

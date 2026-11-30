@@ -9,8 +9,10 @@ Six steps from entry to exit (assembly is done — who is in the room and which 
 1. **Clarify**: restate the motion in your own words; make three things explicit — goal, constraints (time/budget/people), acceptance criteria.
    If you cannot write them down, do not start.
 2. **Decompose and dispatch (DAG)**: split into "single owner + acceptable" tasks; create them on the team task board, and **write the acceptance criteria into the task**.
-   **Run the capability probe first** (one `web_search` + one `bash curl`) before splitting — if a task's factual premise needs an external web page,
+   **Run the capability probe first** (one `web_search` + one `web_fetch`) before splitting — if a task's factual premise needs an external web page,
    confirm the channel opens first (playbook = fact-finding-playbook; "not found" usually means "did not change posture").
+   **Network never goes through `bash`**: a `curl` "probe" is not a capability check but a sandbox-escape request — the user sees a
+   danger-full-access approval, and repeated prompts destroy the interaction. If `web_fetch` is blocked, record the gap and hand it to the human.
    **Task-board placement**: one task per deliverable; put the path prefix to write in `writeScopes`; when two tasks overlap, the task view carries
    `writeScopeWarnings`; coordinate locally (coordination relies on warnings, not locks — task ownership is not a lock; fake mutual exclusion is more dangerous than an explicit warning);
    **keep one DSH process writing the shared disk** (the guard handles freshness, not cross-process exclusivity; multiple instances stepping on each other is a recorded case).
