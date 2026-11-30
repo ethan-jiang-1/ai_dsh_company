@@ -7,7 +7,7 @@ opened: 2026-11-29
 
 > 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Eval Wave 4 实现 Note](../../../notes/implemented/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)
+> **结论/去向**：note — [Eval Wave 4 实现 Note](../../../notes/archived/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)
 >
 > **审查**：agent（独立只读盲审）— `99fe9436-abdb-4a39-b0a3-459e1811a32b`（首轮 3 Blocker + 2 Nit 全清零；二轮 `VERDICT: PASS (0 Blocker)`）
 

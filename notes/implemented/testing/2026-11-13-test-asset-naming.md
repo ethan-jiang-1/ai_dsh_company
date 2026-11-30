@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/naming-contract.mjs`
+> Pin: `tests/checks/naming-contract.test.mjs`
+> Supersedes: 无
+
 > （Phase 1 + Phase 2 2026-11-13 落地）
 
 ## 问题
@@ -69,14 +73,6 @@ Status: implemented
 | 注册表/census | `node tools/repo/test-census.mjs --write` | 冒烟 31 / 探针 67（工具移出、审计移出、fixture 摘出） |
 | 执行下限 | `node checks/audit/coverage-ratchet.mjs --update` | 191 文件、5 豁免；新路径进入基线，PASS |
 | 全链 | test / typecheck / lint / dup / verify | 2017 passed；0；0；0 clones；ALL PASS |
-
-## 状态事实与载体
-
-- 事实：测试树按**被测面**分区（product 五面 + 仓库六面 + support/fixtures）；不再有 meta 桶 tests/harness。
-- 唯一入口：`tests/README.md` 的「分区」表（导航）+ 各目录本身（无集中清单）。
-- 类型面：`tsconfig.test-harness.json` 的 include = 六个面 + `tests/support/temp-env.ts`；exclude = `tests/repo/pack/pack-exports.spec.ts`、`tests/contract/**`。
-- 门禁：`nav-enumeration` 的锚改为 `## 分区`；`navigation-assets.spec` 点名的领域列表同步为新六面。
-- 环境坏法：相对导入按"少一层"机械改，嵌套目录同样成立；`import.meta.url` 深度根不在导入语法内，靠 test 红抓。
 
 ## 未覆盖轴
 

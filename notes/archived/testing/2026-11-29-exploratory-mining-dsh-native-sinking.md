@@ -1,6 +1,7 @@
 # Agent Note: 端到端探索挖矿 → DSH 原生快资产下沉与慢探针瘦身
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-29）
 

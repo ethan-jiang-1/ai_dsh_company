@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `doc-taxonomy`
 > Supersedes: 无
 
-> （2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；决定号 = [D71](../../../docs/decisions.md#d71)；取代 [2026-11-16-retire-claude-md-symlink.md](../../archived/simplification/2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](../../archived/process/2026-11-10-docs-dsh-alignment.md)；另其中仓根 `CLAUDE.md` 与 `.claude/` 软链部分已被 [2026-11-29-retire-claude-compat-symlinks.md](../simplification/2026-11-29-retire-claude-compat-symlinks.md) 取代退役）
+> （2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；决定号 = [D71](../../../docs/decisions.md#d71)；取代 [2026-11-16-retire-claude-md-symlink.md](../../archived/simplification/2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](../../archived/process/2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](../../archived/process/2026-11-10-docs-dsh-alignment.md)；另其中仓根 `CLAUDE.md` 与 `.claude/` 软链部分已被 [2026-11-29-retire-claude-compat-symlinks.md](../simplification/2026-11-29-retire-claude-compat-symlinks.md) 取代退役）
 
 ## 决定
 
@@ -33,17 +33,6 @@ Status: implemented
 - **保留原 reference 决策台账 + 顶层 8 行门牌及旧四分区结构**：虽能省去冻结归档链接路径替换，但导致顶层滞留 11 份散件、双路径台账与冗余架构子目录，偏离三仓统一 16 文件骨架目标。采用确定性脚本仅替换相对链接目标并逐文件核验 0 正文改动，兼顾结构收口与归档保真。
 - **继续保留物理行数预算**：实测物理行数逼出多篇文档 400–800 字单行压缩正文墙；切换为 UTF-8 字节预算 + 350 字单行正文墙检查才贴合中文文档信息密度与 DSH 词数预算原意。
 - **手工维护 `package-catalog` 清单**：违背 D28/D34（枚举型事实的家 = 实现自己），由 `gen-catalog.mjs` 从 `package.json`、`cordis.patch.yml` 与 `presets/*/agent.cordis.yml` 派生并受 `script-index` 守卫可根除清单漂移。
-
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 / 写载体 |
-|---|---|---|
-| 根布局表校验（原含 Claude 软链） | [`AGENTS.md`](../../../AGENTS.md) · [`checks/gates/layout-block.mjs`](../../../checks/gates/layout-block.mjs) | `pnpm verify`（仓根双软链已于 2026-11-29 退役，见 [retire-claude-compat-symlinks](../simplification/2026-11-29-retire-claude-compat-symlinks.md)） |
-| 文档字节预算与反单行正文墙 | [`docs/AGENTS.md`](../../../docs/AGENTS.md) · [`checks/gates/doc-budget.mjs`](../../../checks/gates/doc-budget.mjs) | `DOC_BYTE_BUDGETS` + `proseWallHits`（≤350 字符） |
-| 顶层 6 文件 + 三分区拓扑 | [`docs/README.md`](../../../docs/README.md) · [`checks/gates/doc-taxonomy.mjs`](../../../checks/gates/doc-taxonomy.mjs) | 三分区（`contracts`/`guides`/`reference`）、最大深度 2、禁子 README、禁链 `_backlog/` |
-| 决策台账真身（D1–D71） | [`docs/decisions.md`](../../../docs/decisions.md) · [`checks/gates/ledger-routing.mjs`](../../../checks/gates/ledger-routing.mjs) | `ledger-routing` 守双表锚点、连续性与单格 ≤100 字 |
-| 包与能力自动目录 | [`docs/reference/package-catalog.generated.md`](../../../docs/reference/package-catalog.generated.md) | 写 = `pnpm gen:catalog -- --write`；校验 = `checks/gates/script-index.mjs` |
-| 全量脚本命令参考 | [`docs/reference/commands.md`](../../../docs/reference/commands.md) | 双向校验 = `checks/gates/command-refs.mjs` ↔ 根 `package.json` |
 
 ## 验证
 

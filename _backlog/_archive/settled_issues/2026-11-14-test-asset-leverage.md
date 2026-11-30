@@ -7,7 +7,7 @@ opened: 2026-11-14
 
 > 立卡：2026-11-14 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 见下方审查块
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/testing/2026-11-14-test-asset-leverage.md)；P0/P1/P2 已落，余项写进 Note 的 `## 未覆盖轴`。
+> **结论/去向**：note — [Note](../../../notes/archived/testing/2026-11-14-test-asset-leverage.md)；P0/P1/P2 已落，余项写进 Note 的 `## 未覆盖轴`。
 >
 > **授权更新**：用户 2026-11-14「推动这个落地」= 本卡 P0/P1/P2 实施授权；原“只深挖”边界作废，实施记录见 `## 进展` 与 Note。
 >

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tests/support/mutation.mjs`
+> Pin: `tests/checks/gates-negative.test.mjs`
+> Supersedes: 无
+
 > （2026-11-13 落地；验证见下）
 
 ## 问题
@@ -23,14 +27,6 @@ Status: implemented
 - **用 `--record` 重录 replay**：真模型认证档，成本高；`--refresh` 是 headless authored 的内置无 key 路径。
 - **现在抽 `export-dist` plan / 扩 gate 负例**：发布工具低频，核心 swap 已有快 spec；负例扩面按风险另卡（研究 A2/A4）。
 - **给 32 个 smoke 都手写「最后实跑」**：lane 自动覆盖 6 条；只对手动/发布/认证档按需记日期，避免新簿记。
-
-## 状态事实与载体
-
-- 事实：测试资产的**新鲜度回路**——mutation 必须真改字节、replay fixture 有刷新/归档路径、惰性资产有状态、便宜资产有 lane。
-- 唯一入口：`checks/lanes/fast-lane.mjs`（lane 清单）+ `tests/support/mutation.mjs`（mutation 守卫）+ 问题卡。
-- 读载体 / 写载体：`checks/lanes/*`、`checks/lanes/lib/`、`snapshots/replay/`、`checks/audit/`、`package.json`、`.githooks/pre-push`、`tests/README.md`、`checks/README.md`。
-- 一致性判据：lane 清单与 pre-push 命令同源（都走 `pnpm smoke:fast`）；两个负例 smoke 共用 `mutateFile`；`snapshot.yml` 的资格日期 = 最近一次实跑刷新日。
-- 环境坏法：内容（canonical/i18n 改名让 mutation 空转）、生命周期（fixture 资格过期）、来源（CI 干净环境不构建 vendor，cheap smoke 跑不动 → lane 留 pre-push）。
 
 ## 未覆盖轴
 

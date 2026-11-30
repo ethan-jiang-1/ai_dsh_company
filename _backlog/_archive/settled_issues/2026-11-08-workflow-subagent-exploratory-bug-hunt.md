@@ -7,7 +7,7 @@ opened: 2026-11-08
 
 > 立卡：2026-11-08 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 收口证据见 §9–§9.11 与各 Note，未跑面已列
 >
-> **结论/去向**：note — 八轮探索 + 资产先行（A/B）；BUG-045–060 全部修复归档；决策记忆 = [探索测试的资产策略](../../../notes/implemented/testing/2026-11-10-exploration-asset-strategy.md)；研究材料随题归档（[题名页](../research/workflow-subagent-exploration/README.md)）。
+> **结论/去向**：note — 八轮探索 + 资产先行（A/B）；BUG-045–060 全部修复归档；决策记忆 = [探索测试的资产策略](../../../notes/archived/testing/2026-11-10-exploration-asset-strategy.md)；研究材料随题归档（[题名页](../research/workflow-subagent-exploration/README.md)）。
 >
 > 用户 2026-11-09 晚答复：**继续探索**（此前「是否扩面」的 🔒 已解除）；本卡回 `推敲中`，
 > 修复后验证轮已执行，见下方「修复后验证」。
@@ -216,7 +216,7 @@ A3 验收：负控 label 不命中；`COO（运营与交付）` / `CFO（财务�
 
 ### 9.7 A 批执行结果（2026-11-10 晚）
 
-> 决策记忆 = [探索测试的资产策略](../../../notes/implemented/testing/2026-11-10-exploration-asset-strategy.md)
+> 决策记忆 = [探索测试的资产策略](../../../notes/archived/testing/2026-11-10-exploration-asset-strategy.md)
 > （ROI 六条、入口语义、输掉的方案与验证/未验面）。
 
 - **A1**：`checks/lib/surface-matrix.mjs` + `checks/audit/surface-matrix-audit.mjs` + spec（14 tests）。

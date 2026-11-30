@@ -30,7 +30,7 @@ blocker 怎么升级」，让硬软动议能按需跑系统架构/V&V；不恢�
   `git show bf04ab1c:packages/company-pack/presets/system-architect/skills/systems-architecture/SKILL.md`
   与 `.../system-qa/skills/vv-playbook/SKILL.md` 取（不链历史 blob，避免当前树无文件）。
 - 旧 SA = 架构作者（SyRS/IRS/architecture）；旧 SQA = V&V 计划作者 + 独立评审，否决直达 CEO
-  （[退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)）。
+  （[退役 Note](../../../notes/archived/simplification/2026-11-09-retire-sa-sqa.md)）。
 - 质量环：verifier `write:false` / `edit:false` / 无 bash
   （[`quality-loop-verifier/agent.cordis.yml:44-51`](../../../packages/company-pack/presets/quality-loop-verifier/agent.cordis.yml)）；
   方法必须点名 `<pack>@<version>`，没有默认包

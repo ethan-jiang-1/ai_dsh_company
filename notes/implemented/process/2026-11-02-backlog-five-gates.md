@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `_backlog/README.md`
+> Pin: `checks/gates/backlog-liveness.mjs`
+> Supersedes: 无
+
 > （2026-11-02；用户授权「set up goal 推进落地」；`pnpm verify` ALL PASS；红/绿原话见验证节）
 
 上游 = 用户本轮请求 + 外部决定草案 `/tmp/D001-agent-work-item-lifecycle.md`（参考实现 = `ai_dsh_deep_research`，机器本地路径，刻意不链接）。本改动不立 `_backlog` 卡：它改的就是卡的生命周期，立卡会用上它自己定义的门。

@@ -1,6 +1,7 @@
 # Agent Note: Eval Wave 3 — DSH Feedback Trace 脱敏回流、18 题行为题集与 `quality-loop-verifier` 校准
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-29）
 > 上游卡：[Eval Wave 3 问题卡（已结归档）](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)

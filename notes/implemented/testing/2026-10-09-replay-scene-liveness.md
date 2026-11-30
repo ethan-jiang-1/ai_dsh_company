@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/replay-scene-liveness.mjs`
+> Pin: `replay-scene-liveness`
+> Supersedes: 无
+
 > （2026-10-09 实施完成；来源 = 用户令「按照你的推荐来做吧，Set up 一个 ongoing 的 goal 然后就把它推动落地」；N5 同轮发现的静默堆积问题的同族处置——N5 治 `notes/`，本条治 `snapshots/replay/`）
 
 > **2026-10-25 后读数（部分事实过期）**：r2/r3 真实录制已移出产品仓，盘上只剩 `foundation-workspace`

@@ -41,15 +41,6 @@ Status: implemented
 - **仅停在 22 条冒烟（只合 `profile-row` 入 `multi-install`、`interrupted+upgrade` 合为 `install-lifecycle`）**：会超出卡内 `≤ 21` 验收线；四合一合并进 [install-lifecycle.entry.mjs](../../../checks/lanes/install-lifecycle.entry.mjs) 后既保留每一项多 home、profile patch、坏 add 保数据与运行中升级断言，又把总冒烟车道精准压到 `21` 条并钉入 `MAX_SMOKES = 21`。
 - **强行迁完剩余 6 支主要/混合假 `ctx`（`delivery-command`、`delivery-mode-scenarios`、`product-type-scenarios`、`settings-command`、`startup-prompt`、`host-observability`）及 3 支孤立防御性 stub**：当前 72 支中已有 40 支走真 Cordis `Context`、26 支为纯 FS/store、主要/混合假 `ctx` 仅余 6 支（即使含防御兜底子用例也仅 9 支，低于 ≤ 12 验收目标）；剩余几支仅测命令串拼装、分段历史或非 Cordis 缺省防御分支，无需为凑 0 过度重构。
 
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| DSH Host Testkit / Mock Server / Loader / BUG-030 对账 | [host-loader-and-testkit.spec.ts](../../../tests/host/index/host-loader-and-testkit.spec.ts) | 纳入 [tsconfig.test-vendor-bridge.json](../../../tsconfig.test-vendor-bridge.json) 并从 `tsconfig.test-company.json` 排除 |
-| Host 真 Cordis 辅助底座 | [cultivation-harness.ts](../../../tests/support/cultivation-harness.ts)、[cordis-agent-harness.ts](../../../tests/support/cordis-agent-harness.ts) | 统一 `new Context()` + `ctx.fiber.dispose()`，核心控制面与全部 7 支培养 spec 走真 Context |
-| 四条下沉后的 `ciSafe: true` 快资产 | [instance-guard.spec.ts](../../../tests/client/wiring/instance-guard.spec.ts)、[revoke-journal.spec.ts](../../../tests/host/cultivation/revoke-journal.spec.ts)、[bootstrap.spec.ts](../../../tests/host/run-bundle/bootstrap.spec.ts)、[company-root-process.e2e.mjs](../../../checks/lanes/company-root-process.e2e.mjs) | 多进程租约竞争留在 `fast` lane（遵守 `layering.spec.ts`） |
-| 安装与浏览器合并重车道 | [install-lifecycle.entry.mjs](../../../checks/lanes/install-lifecycle.entry.mjs)、[ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs)、[isolation-matrix.entry.mjs](../../../checks/lanes/isolation-matrix.entry.mjs) | 注册总量由 `MAX_SMOKES = 21` 在 [test-census.spec.ts](../../../tests/repo/budget/test-census.spec.ts) 棘轮封顶 |
-
 ## 验证
 
 | 层 | 失败类 | 命令与负控（见过红） |

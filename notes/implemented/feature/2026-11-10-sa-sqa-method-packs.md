@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/methods-init.mjs#STARTER_METHODS`
+> Pin: `tests/tools/methods-init.spec.ts`
+> Supersedes: 无
+
 > （2026-11-10 落地；验证见下）
 
 上游 = [SA/SQA 方法包卡](../../../_backlog/_archive/settled_issues/2026-11-10-sa-sqa-method-packs.md)；

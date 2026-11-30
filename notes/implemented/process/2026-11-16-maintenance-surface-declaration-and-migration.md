@@ -32,13 +32,6 @@ Status: implemented
 - **三仓统一改名 / 给三面开子目录**：前者盲审已撤回（gate 输入、hooksPath、数千引用），后者 handoff §6 明令不做——面是顶层目录，不是目录里的目录。
 - **研究材料整体归档**：本仓 handoff 已消费，但另两仓 handoff 仍是待用交付物；整题目录迁档会埋掉它们。改为「旧家纯文本 + banner」。
 
-## 状态事实与载体
-
-- **事实**：维护面 = 两层 × 三面 × 两轴；目录默认面 = `checks/` judge · `probes/` show · `tools/` operate；例外只在 [surface-exceptions](../../../docs/reference/surface-exceptions.md) 登记一次（现 6 条非面：1 已耗 / 2 冒烟 runner / 1 测试 runner / 1 纯查询 / 1 fixture）。
-- **唯一入口**：[surface-contract](../../../docs/policy.md)（规则）；[surface-exceptions](../../../docs/reference/surface-exceptions.md)（例外）；目录首屏 README 只做指针。
-- **读载体 / 写载体**：读 = fresh agent 的 `ls checks probes tools` + 根布局三行；写 = 新入口落目录、例外同 diff 登记、`tools/` 顶层只许三组 + `lib` / `drivers` / `archive`（[script-index](../../../checks/gates/script-index.mjs) 守）。
-- **环境坏法**：来源 = 新入口按旧目录名落家（合同 + README 挡）；内容 = 例外表漏登（无门禁，靠同 diff 纪律）；生命周期 = 搬家后 import 深度错（本轮实证，行为面 `pnpm orient` 挡）；扫描面 = 注册表未同 diff（`test-census.spec` 双向对齐挡）。
-
 ## 未覆盖轴
 
 - [covered] 结构门禁 + 生成物：`pnpm verify` 全绿（含 link / bare-path / script-index / script-triggers / doc-budget） → `checks/run-gates.mjs`

@@ -52,16 +52,6 @@ Status: implemented
   公式没有数字可漂。
 - **把 191 同步成 231/249**：本批新增 spec 后立刻变 235/253，证明「同步分数」是错误方向。
 
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | 配置键 / 构建产物字面量 / live 指针 / 文档计数四类载体必须命中真实文件；面规则必须有可执行的证据映射（asset 或 `coveredBy`），未命中不静默 |
-| 唯一入口 | `vitest.config.ts`（阈值键）；`tools/lib/core/asset-lanes.mjs`（`SURFACE_RULES` / `UNCONDITIONAL_STEPS` / `selectSurfaces`）；`checks/pre-push-surfaces.mjs`（打印与 `--paths`）；`checks/lanes/replay.e2e.mjs`（动态 import） |
-| 读载体 | `.githooks/pre-push`、`pnpm test`、`pnpm typecheck`、`pnpm verify`（bare-path / command-refs / script-index） |
-| 契约测试 | `tests/repo/budget/vitest-coverage-thresholds.spec.ts`、`tests/repo/structure/built-path-literals.spec.ts`、`tests/repo/docs/live-pointer-paths.spec.ts`、`tests/repo/docs/typecheck-coverage-claim.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/tools/lane-match.spec.ts` |
-| 活载体修订 | 5 条源码注释 + 2 篇 implemented Note + 1 条 audit 注释 + 2 份 live 文档（`docs/testing.md` / `docs/guides/dev-loop.md` / `tests/README.md`） |
-
 ## 验证
 
 | 层 | 失败类 | 负控（见过红） |

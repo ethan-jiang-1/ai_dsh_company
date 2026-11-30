@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/gates/layout-block.mjs`
+> Pin: `tests/checks/gates-negative.test.mjs`
+> Supersedes: 无
+
 > （2026-11-29；部分取代 [2026-11-27-docs-16-file-standard-alignment.md](../process/2026-11-27-docs-16-file-standard-alignment.md) 中仓根双软链条款）
 
 ## 决定
@@ -13,13 +17,6 @@ Status: implemented
 ## 备选方案
 
 - **仅在文档声明不使用 Claude Code 但保留软链与 `REQUIRED_SYMLINKS` 门禁**：维持零收益历史兼容壳并误导读者以为本仓支持 Claude Code 研发环境。
-
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| 仓根唯一入口指令与技能目录 | [`AGENTS.md`](../../../AGENTS.md) · [`.agents/skills/`](../../../.agents/skills) | 仓根无 `CLAUDE.md` 与 `.claude/` |
-| 入口布局存在性门禁 | [`checks/gates/layout-block.mjs`](../../../checks/gates/layout-block.mjs) | 仅检 `AGENTS.md` `## 布局` 路径与 `×0` 防空转 |
 
 ## 验证
 

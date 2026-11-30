@@ -1,6 +1,7 @@
 # Agent Note: Eval Wave 4 — 保依赖工具瘦身、`ctx.tools.guard()` 规则下沉与逃逸率闭环
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-29）
 > 上游卡：[Eval Wave 4 问题卡（已结归档）](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)

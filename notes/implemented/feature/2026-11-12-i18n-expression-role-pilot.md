@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/lib/shared/role-copy.ts#ROLE_COPY`
+> Pin: `tests/client/i18n/role-copy.spec.ts`
+> Supersedes: 无
+
 > （2026-11-12；切片交付，不代表 I1/I2/I3 完成）
 > 上游 = [表达层 Note](2026-11-12-bilingual-company.md) · [内部全英文 Note](../architecture/2026-11-12-internal-english-canonical.md)
 

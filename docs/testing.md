@@ -54,7 +54,7 @@
 8. **红/场景先行**：机制面改动 = 实现前那个测试已存在且红（红→绿）；行为/UX 面 = 场景先立（Given/When/Then + 判据点名）；口头担忧第二次提起 → 立卡或明确否决，不留复发性话题。
 9. **判据读什么，写死**：探针/审计的判据只读类型化字段（agent 正文只认 `content[].type==='text'`、路径只认 `file_path`、行为只认事件 `type`），不对整段 `data`/`arguments` 做正则；结论必须有收口凭据（`turn/end`），超时 = 无结论、不得判绿；判据要能拿同一份事件流离线复判（`--log`/`--evidence`）。
 10. **DSH 底座优先与插件双红线**：按 [failure-classes.md](../tests/failure-classes.md) 武器梯队选最低真底座，不手写假壳或留慢 E2E；组件测可见行为、不锁类名/内部 hook；凡注册必证 `dispose()` 与局部重载零残留（HMR-safety）；执行单 = [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。
-11. **探索→下沉与薄浏览器确定性**：端到端探索仅作发现雷达（一次性脚本放 `runtime/tmp/` 用完即删），真问题向下沉淀并同步退役被替代的旧慢探针；真浏览器检查必拦 `pageerror` 与 SSE 断连/重同步告警，禁 `networkidle`/裸 sleep，配宿主磁盘/日志权威态双证（[2026-11-29 Note](../notes/implemented/testing/2026-11-29-exploratory-mining-dsh-native-sinking.md)）。
+11. **探索→下沉与薄浏览器确定性**：端到端探索仅作发现雷达（一次性脚本放 `runtime/tmp/` 用完即删），真问题向下沉淀并同步退役被替代的旧慢探针；真浏览器检查必拦 `pageerror` 与 SSE 断连/重同步告警，禁 `networkidle`/裸 sleep，配宿主磁盘/日志权威态双证（[2026-11-29 Note](../notes/archived/testing/2026-11-29-exploratory-mining-dsh-native-sinking.md)）。
 12. **产品 Agent 行为评估铁律**：真模型行为评估 ≠ `n=1` 冒烟——评测器先过空操作自检；每 trial 独立只读快照拆算正向 `Rc` 与旁文件 `Mb = 0`；过程红线走 Minefield 一票清零，禁喂答案与隐藏重试（并报 `first-attempt`/`pass@k`/`pass^k`/条件 NFR）；LLM Judge 惩罚外置代码并拆报 TPR/TNR/Youden J；执行单 = [agent-eval-definition](../.agents/skills/agent-eval-definition/SKILL.md)。
 
 ## 4. 资产所有权

@@ -47,15 +47,6 @@ Status: implemented
 - **166/167 只做形状正则**：`2026-13-99`、`2026-00-10`、`2026-02-29` 都能过 `\d{4}-\d{2}-\d{2}`。
 - **167 解析失败就静默跳过**：非法日期的 Note 会从受查集合消失，等于门禁自己制造不可见。
 
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | 文档结构 = 归一化后围栏/注释之外的行；push 的 merge 变更 = 合并结果 vs 第一父；一个 REQ 只能属一个 slice；表格 `\|` 是字面竖线；Note 文件名日期必须是真实日历 |
-| 唯一入口 | `lib/markdown-shape.ts` / `lib/prd-check.ts` / `lib/requirements-check.ts` / `checks/pre-push-surfaces.mjs` / `checks/gates/notes-tree.mjs` |
-| 读载体 | `/prd check`、`/req check`、present 交付闸门、pre-push hook、`pnpm verify` |
-| 契约测试 | `tests/lib/docs/prd-check.spec.ts`、`tests/lib/docs/requirements-check.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs`、`tests/checks/notes-tree.test.mjs` |
-
 ## 验证
 
 | 层 | 失败类 | 负控（见过红） |

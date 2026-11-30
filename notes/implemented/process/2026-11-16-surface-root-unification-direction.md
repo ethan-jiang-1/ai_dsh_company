@@ -47,13 +47,6 @@ Status: implemented
 - **给三面开子目录（checks/judge/ 等）**。仍否决：面是顶层目录，不是目录里的目录（D63 handoff §6）；与根名统一无关。
 - **共识只留在对话/宿主仓，handoff 不带每目录定位**。否决：实施 agent 在另两仓只读自包含 handoff、不回看本对话；定位含糊或缺失 → 各仓按目录名猜 → 共识跨仓蒸发（用户点名的风险）。
 
-## 状态事实与载体
-
-- **事实**：维护面分类法 = 两层×三面×两轴（D63 现行）；根目录目标名 checks/probes/tools 三仓统一 = 承诺方向（D64）。company 侧已达标；另两仓的落地归各自目标仓（维护者实施，本仓不代管），本仓只保「方向 + 自包含 handoff + 对账」。
-- **唯一入口**：规则 = [surface-contract](../../../docs/policy.md)；方向 = 本 Note + D64；施工 = 三份 reorg handoff（[company](../../../_backlog/_archive/research/maintenance-surface-taxonomy/2026-11-16-reorg-company.md) / [bsimulation](../../../_backlog/_archive/research/maintenance-surface-taxonomy/2026-11-16-reorg-bsimulation.md) / [deep-research](../../../_backlog/_archive/research/maintenance-surface-taxonomy/2026-11-16-reorg-deep-research.md)）。
-- **读载体 / 写载体**：读 = 人跨仓指挥 + 跨仓 fresh agent（根名）、每仓 fresh agent（面声明 + 例外表）；写 = 另两仓迁移项目同 diff 改 gate 输入 / hooksPath / 引用 / redirect ledger + 重生成库存。
-- **环境坏法**：来源 = 先改名后拆组（假保证）；生命周期 = 老 clone hooksPath 静默丢 hooks（迁移须带重装步骤）；内容 = 冻结归档被 sed 改写（须走 redirect ledger）；扫描面 = gate 硬编码路径漏改（红→绿兜底）；便携 = 共识蒸发（handoff 未携带每目录定位 → 各仓含糊落地；banner + 该仓 surface-contract/README 首屏写清挡）。
-
 ## 未覆盖轴
 
 - [covered] 结构 / 文档指针门禁：`pnpm verify` 全绿（notes-liveness / notes-tree / notes-supersession / notes-axes / bare-path / md-links / ledger-routing） → `checks/run-gates.mjs`

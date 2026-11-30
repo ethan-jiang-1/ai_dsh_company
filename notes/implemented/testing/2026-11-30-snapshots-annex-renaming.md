@@ -47,14 +47,6 @@ Status: implemented
   三态 + 带日期理由、静态新鲜度门。vendor 不需要它们是因为 vendor 的 snapshot lane 在 CI 跑；本仓的 replay 是手动第三档。
 - **只修指针、README 不动**：标签错位正是用户最初困惑的根源，不修等于没回答。
 
-## 状态事实与载体
-
-- 定位、四类、vendor 分叉表：唯一家 = [snapshots/README](../../../snapshots/README.md)；[docs/testing.md](../../../docs/testing.md) §4 只指向它。
-- run trace 四件套：定义 = [docs/guides/orient.md](../../../docs/guides/orient.md)；[docs/architecture.md](../../../docs/architecture.md) §2
-  与 [runtime/README.md](../../../runtime/README.md) §四 都指 orient.md。
-- `SNAPSHOT_KINDS`：唯一家 = [repository-layout.mjs](../../../tools/lib/core/repository-layout.mjs)；[snapshot-index.mjs](../../../checks/lib/snapshot-index.mjs) re-export。
-- 不动：目录结构、任何场景内容、门禁判据、`SNAPSHOT_KINDS` 的值（含 `archive`，留给 `convergenceSlices` 记账）。
-
 ## 未覆盖轴
 
 - [policy] `visual/` 按 vendor 该 owner-local；本仓无 `apps/web` 且需真浏览器 + 真 web app，没有比这里更好的 tracked 家，留此并在 README 标 ⚠ 而非 ✅ → `snapshots/README.md`

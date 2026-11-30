@@ -1,6 +1,7 @@
 # Agent Note: 十三维接手就绪全绿收口与 0.11.11 发布认证（All-Green 13D Readiness Closure）
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-28 落地；批准：用户 `/goal` 授权按 13 维全绿推进蓝图执行 Wave 0 → Wave 6；决定号 = [D72](../../../docs/decisions.md#d72)；取代已归档前序接手轮次收据 [2026-11-15-handoff-drift-repair](../../../snapshots/receipts/2026-11-15-handoff-drift-repair.md)、[2026-11-15-source-handoff-green](../../../snapshots/receipts/2026-11-15-source-handoff-green.md) 与 [2026-11-16-handoff-audit-gap-closure](../../../snapshots/receipts/2026-11-16-handoff-audit-gap-closure.md)）
 

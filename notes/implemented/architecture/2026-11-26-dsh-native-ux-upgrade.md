@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/client/ux/register-s1-ux.ts#S1_CLIENT_SURFACE_IDS`
+> Pin: `tests/client/ux/contextual-actions.spec.ts`
+> Supersedes: 无
+
 > （2026-11-26）；批准：用户 2026-11-26「研究透彻后，立一个 issue 出来，可以被 `/goal` 完整全部跑完」「严格按照本实施卡硬性红线，按 S1 → S2 → S3 → S4 顺序逐波落地」；部分被 [2026-11-28-flagship-ux-ui-dsh-showcase](../feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) 取代（右栏 3→2 收敛、撤回 Guide 整页 chain 覆写回归原生 `GuideBody`、撤除 `SidebarFooterCompanyAction` 与原生 `<select>`）。
 
 ## 问题
@@ -39,19 +43,9 @@ Status: implemented
 - **继续在 `PanelFrame` 伪造 `useTabInfo().floating` 切换「收回」按钮**：经独立盲审核对 `vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-info.ts` 证实 `SidebarRightTabInfo` 不暴露 `.floating`（该契约无效会导致「收回」按钮与 `pointerup` 永远不可达）；保留合法的 `floatTab` 入口，浮窗收回/拖拽由 DSH 原生 `<DockLayout>` 接管。
 - **继续修补自写 `CultivationChatPanel` + CSS 隐藏原生输入框 / `Guide` 传 `replaceTab: true`**：前者阻碍 DSH 会话/Markdown/工具卡能力继承，后者会在真机多页签走查中顶掉 `Start` 回切入口；分别改为原生 `main` 内嵌会话与 `tab.actions.openTab(kind)`。
 
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 / 写载体 |
-|---|---|---|
-| Wave S1–S4 装配与服务注入边界 | [`client/index.ts`](../../../packages/company-pack/src/client/index.ts) + `register-s[1-4]-ux.ts` | [`package.json`](../../../packages/company-pack/package.json) `dsh.client.inject`；各自 `ctx.inject([...])` 独立装配 |
-| 签字双语展示与结构化回读 | [`signoff.ts`](../../../packages/company-pack/src/lib/accounting/signoff.ts) + [`signoff-tool.ts`](../../../packages/company-pack/src/host/commands/signoff-tool.ts) | Host `displayReason: { en, zh }`；Client `SignoffToolView` / `SignoffComposerCard` |
-| 右栏三合一集成页签目录与子视图态 | [`company-tab-registration.ts`](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts) + [`hub-subview-store.ts`](../../../packages/company-pack/src/client/tabs/hub-subview-store.ts) | `tabs` / `slots` 注册 + [`ui.expected.json`](../../../snapshots/visual/company-shell/ui.expected.json) 3 页签金样 |
-| 全局 HQ 与内嵌培养会话 | [`company-hq.tsx`](../../../packages/company-pack/src/client/ux/company-hq.tsx) | `sidebar.panellist` / `main` / `company.hq.cultivation.conversation`；会话 id 按 lead 缓存于 `localStorage` |
-| `web-styling` 与零脆债守卫 | [`client-css.spec.ts`](../../../tests/client/ui/client-css.spec.ts) | 扫描 [`styles.ts`](../../../packages/company-pack/src/client/ui/styles.ts) 与 `src/client/` 禁用 token |
-
 ## 落地证据
 
-- **主要改动面**：[`packages/company-pack/package.json`](../../../packages/company-pack/package.json)、[`pnpm-lock.yaml`](../../../pnpm-lock.yaml)、[`packages/company-pack/src/host/commands/signoff-tool.ts`](../../../packages/company-pack/src/host/commands/signoff-tool.ts)、[`packages/company-pack/src/lib/accounting/signoff.ts`](../../../packages/company-pack/src/lib/accounting/signoff.ts)、[`packages/company-pack/src/client/`](../../../packages/company-pack/src/client/index.ts)（含 `ux/` 12 个模块、`tabs/company-hub-tabs.tsx`、`tabs/hub-subview-store.ts`、`startup/startup-handlers.ts`）、[`packages/company-pack/src/README.md`](../../../packages/company-pack/src/README.md)、[`checks/lib/ui-expected.mjs`](../../../checks/lib/ui-expected.mjs)、[`probes/lib/probe-window.mjs`](../../../probes/lib/probe-window.mjs)、`attention-panel-probe.mjs`（后于 2026-11-29 退役，见 [exploratory-mining Note](../testing/2026-11-29-exploratory-mining-dsh-native-sinking.md)）、[`snapshots/visual/company-shell/ui.expected.json`](../../../snapshots/visual/company-shell/ui.expected.json)、[`checks/lib/coverage-baseline.json`](../../../checks/lib/coverage-baseline.json)、[`tests/client/`](../../../tests/client/company-client-composition.spec.ts)、[`tests/host/index/signoff-tool.spec.ts`](../../../tests/host/index/signoff-tool.spec.ts)、[`tests/ui/ui-expected.spec.ts`](../../../tests/ui/ui-expected.spec.ts) 等。
+- **主要改动面**：[`packages/company-pack/package.json`](../../../packages/company-pack/package.json)、[`pnpm-lock.yaml`](../../../pnpm-lock.yaml)、[`packages/company-pack/src/host/commands/signoff-tool.ts`](../../../packages/company-pack/src/host/commands/signoff-tool.ts)、[`packages/company-pack/src/lib/accounting/signoff.ts`](../../../packages/company-pack/src/lib/accounting/signoff.ts)、[`packages/company-pack/src/client/`](../../../packages/company-pack/src/client/index.ts)（含 `ux/` 12 个模块、`tabs/company-hub-tabs.tsx`、`tabs/hub-subview-store.ts`、`startup/startup-handlers.ts`）、[`packages/company-pack/src/README.md`](../../../packages/company-pack/src/README.md)、[`checks/lib/ui-expected.mjs`](../../../checks/lib/ui-expected.mjs)、[`probes/lib/probe-window.mjs`](../../../probes/lib/probe-window.mjs)、`attention-panel-probe.mjs`（后于 2026-11-29 退役，见 [exploratory-mining Note](../../archived/testing/2026-11-29-exploratory-mining-dsh-native-sinking.md)）、[`snapshots/visual/company-shell/ui.expected.json`](../../../snapshots/visual/company-shell/ui.expected.json)、[`checks/lib/coverage-baseline.json`](../../../checks/lib/coverage-baseline.json)、[`tests/client/`](../../../tests/client/company-client-composition.spec.ts)、[`tests/host/index/signoff-tool.spec.ts`](../../../tests/host/index/signoff-tool.spec.ts)、[`tests/ui/ui-expected.spec.ts`](../../../tests/ui/ui-expected.spec.ts) 等。
 - **反回归机械断言**：`rg` 验证 `data-composer-seat|data-dsh-cultivation-view|dockkit-float|#16111f` 在 `src/client/` 0 命中，`useSyncExternalStore` 在 `cultivation/` 与 `startup/` 0 命中，L2/L3 禁用槽名在 `src/` 0 命中，`git diff --name-only vendor/dsh` 为空。
 
 ## 验证

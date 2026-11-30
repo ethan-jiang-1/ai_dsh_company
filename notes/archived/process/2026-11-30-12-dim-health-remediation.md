@@ -1,6 +1,7 @@
 # Agent Note: 12 维健康度全绿收口（M1–M5 · 0.11.12）
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-30）
 

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `checks/gates/replay-scene-liveness.mjs`
+> Owns: `checks/lanes/replay.e2e.mjs`
 > Pin: `replay-scene-liveness`
 > Supersedes: 无
 
@@ -34,15 +34,6 @@ Status: implemented
 - **在 `replay.e2e.mjs` 顶部直接导入 `@deepseek-ai/dsh-session-snapshot` 根入口**：上游 `index.ts` 重导出依赖 `vitest` 的 `./suite.ts`，脱离 Vitest 在纯 Node/tsx 车道运行会立即报错；改用清晰的 `dsh-session-snapshot/src/{normalize,identity,launcher,session-files}.ts` 原语子入口 + 本仓 [replay-logic.mjs](../../../checks/lib/replay-logic.mjs) 纯 Node 辅助函数。
 - **为 11 个 preset 各建一条回放场景**：4 类原型（`ceo` 52 工具、`vp-eng` 54 工具 + `prd-gate` + `workspace.expected/`、`cfo` 49 工具、`worker-researcher` 26 个受限工具 schema + 零手册隔离）已覆盖全部 4 条不同的注入、门禁与隔离分支，兼顾 [snapshots-budget.mjs](../../../checks/gates/snapshots-budget.mjs) 与全套 `≤ 30s` 预算。
 - **把 `web` 场景临时目录放到 `runtime/` 仓库目录树内解决 macOS `/var` 符号链接**：放在仓库树内会让 `dsh-agent-instructions` 沿目录向上捡到开发仓自身的 `.agents/skills/`；继续使用 `realpathSync(tmpdir())` 隔离临时目录即可既消 `/var` 符号链接又保目录隔离。
-
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| 规范 `.v4.jsonl` 解析/版本校验/时间归一化 | [replay-logic.mjs](../../../checks/lib/replay-logic.mjs)、[replay-logic.spec.ts](../../../tests/session/replay-logic.spec.ts) | `durationMs` 仅对 `plugin:company/*` 事件归一化为 `0`，不吞其他字段 |
-| 世代一致与 support 零泄漏静态门禁 | [replay-scene-liveness.mjs](../../../checks/gates/replay-scene-liveness.mjs)、[replay-fixture-freshness.mjs](../../../checks/gates/replay-fixture-freshness.mjs) | 覆盖 `runnable` + `full` 场景；`baseline`/`presence`/`headless` 按原合同跳过或分派 |
-| 5 场景 keyless 组装回放与 4 角色矩阵 | [replay.e2e.mjs](../../../checks/lanes/replay.e2e.mjs)、[snapshots/README.md](../../../snapshots/README.md) | 墙钟总计 ~14.6s（512 行 < 600 行），全程无 API key |
-| 失败类 #5 闭环账本 | [tests/failure-classes.md](../../../tests/failure-classes.md) | 状态翻「有」，覆盖第 4、5 行与第 6 档 Keyless 组装回放工具台 |
 
 ## 验证
 

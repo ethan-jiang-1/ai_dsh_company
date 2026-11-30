@@ -5,9 +5,9 @@ opened: 2026-11-14
 
 # 推敲：测试治理制度棘轮——从“加脚本贴膏药”升级为宪章 × 流程 × 元门禁
 
-> 立卡：2026-11-14 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 8 轮独立只读子代理盲审，末轮（第 8 轮）BLOCKER 0 / SUGGESTION 0；每轮发现与处置的唯一家 = [落地 Note §验证「盲审记录」](../../../notes/implemented/testing/2026-11-14-institutional-test-ratchet.md)
+> 立卡：2026-11-14 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 8 轮独立只读子代理盲审，末轮（第 8 轮）BLOCKER 0 / SUGGESTION 0；每轮发现与处置的唯一家 = [落地 Note §验证「盲审记录」](../../../notes/archived/testing/2026-11-14-institutional-test-ratchet.md)
 >
-> **结论/去向**：note — [2026-11-14-institutional-test-ratchet](../../../notes/implemented/testing/2026-11-14-institutional-test-ratchet.md)
+> **结论/去向**：note — [2026-11-14-institutional-test-ratchet](../../../notes/archived/testing/2026-11-14-institutional-test-ratchet.md)
 
 **问题与期望结果：** 首轮归档卡 [2026-11-14-test-asset-leverage](./2026-11-14-test-asset-leverage.md)（按章程已结卡不重开，立本卡承接）虽然准确指出了“上一轮只改了 legibility 没改 leverage、新门禁自己成了 bug 面”，但在落地的 9 个提交里又滑回了“加几个外围脚本 + 搭象征性骨架 + 自查打勾结案”的老路。本卡要从**宪章条款、收尾权力分立、源头元门禁**三层建立不可绕过的制度棘轮，并一次性清掉首轮遗留的 4 个实测活漏洞与探针未分类负债，让后续探索轮在已收口三域（Markdown 形状、门禁读卡/命令解析、公司盘路径与交付闸门）复发率为 **0**，且门禁总数与活跃探针总数进入**只降不升**轨道。
 
@@ -101,7 +101,7 @@ opened: 2026-11-14
 - 改了哪些系统面（路径）：`docs/{testing,policy}.md`、`_backlog/README.md`、`notes/README.md`、`.agents/skills/{close-out,gate-change,agent-note}-definition/SKILL.md`；`packages/company-pack/src/lib/{markdown-shape-core.js,prd-check.ts,requirements-check.ts}`、`packages/company-pack/src/host/commands/prd-gate.ts`；`tools/lib/{repo-markdown,backlog-liveness,notes-audit,bug-coverage,asset-consumers,candidate-scan,collaboration-oracle-verdict,team-concurrency-verdict}.mjs`；`checks/gates/{company-root-carriers,notes-axes,base-clean}.mjs`、`checks/lanes/generative.e2e.mjs`；`tests/support/doc-grammar.ts`、`tests/lib/markdown-shape.property.spec.ts`、`tests/host/contract/`、`tests/checks/{gate-mutation,company-root-carriers,notes-axes}.test.mjs`、`tests/repo/test-census.spec.ts`、`probes/`（67→59）。
 - 提交：`dc7ddb05`（立卡）→ `8bbfb0c5`（W1）→ `a4b6a7db`（W2）→ `4b463116`（W3）→ `789b39fb`（W4）→ `ee93d85f`（首轮盲审整改）→ `817340db`（次轮盲审整改）→ `a1dc14a6`（三轮建议收口）→ `a5ab852f`（归档前覆盖棘轮回补）→ `82831fc1`（归档前盲审整改：工具盘路径登记门 + 注释对齐）→ `10b29105`（末轮复审建议：host/工具盘统一 AST 写调用 + 路径实参判据）。
 - 实跑命令与结果：`pnpm verify` ALL PASS（`company-root-carriers ×52`：写面文件 7 / knownGap 0 / 禁裸解析 ×137 / 工具盘入口 2；`gate-wiring ×75`）；`pnpm test` 244 files / 2093 tests；`pnpm test:checks` 10 PASS / 0 FAIL；`node checks/lanes/generative.e2e.mjs` 14/14 PASS；`pnpm smoke:fast` ALL PASS（4 条）；`pnpm typecheck` / `lint` / `dup` 绿（0 clones）；`pnpm coverage:ratchet` PASS（197 文件；`notes-audit` 分支 86.79% → 88.46% 并 `--update` 落基线）；`pnpm notes:audit` 状态行不符 0。
-- 负控：每切片 prove-it-red 记录见 [落地 Note §验证](../../../notes/implemented/testing/2026-11-14-institutional-test-ratchet.md)。
+- 负控：每切片 prove-it-red 记录见 [落地 Note §验证](../../../notes/archived/testing/2026-11-14-institutional-test-ratchet.md)。
 - 盲审：8 轮独立只读子代理；每轮 BLOCKER/建议数见 Note §验证「盲审记录」；第 8 轮（末轮）BLOCKER 0 / SUGGESTION 0。
 
 ## 抽象度

@@ -4,19 +4,17 @@
 
 ## 活跃清单
 
-**当前活跃 issue 1 张**（notes 存量处置；三张机制卡已于 2026-11-30 结项归档）。
+**当前活跃 issue 0 张**（notes 治理四卡已于 2026-11-30 全部结项归档；Eval Wave 1–4 已结项并归档，见下摘要与[归档](../_archive/README.md)）。
 
-- [notes 存量四分处置：159 篇 implemented 的删 / 合并 / 归档 / 留 + 锚点回填](2026-11-30-notes-corpus-disposition.md) — 当下的账：16 篇批次稿 + 36 merge + 3 delete + 1 split。
-
-（2026-11-30 notes 三边机制 / issue→note 边界 / 提示词面契约三卡已结归档：见[归档](../_archive/README.md)。）
+（2026-11-30 notes 治理四卡：三边机制 / 存量处置 / issue→note 边界 / 提示词面契约，均已结归档。）
 
 （2026-11-30 notes/ 全量对齐 DSH Agent Note 制度卡已结归档：去向 = [实现 Note](../../notes/implemented/process/2026-11-30-dsh-agent-note-alignment.md)，卡片见[归档](../_archive/settled_issues/2026-11-30-notes-dsh-agent-note-alignment.md)。）
 
 （2026-11-30 DSH 插件五台阶 gap 收口卡已结归档：去向 = [实现 Note](../../notes/implemented/testing/2026-11-30-dsh-five-step-ladder-gap-closure.md)，卡片见[归档](../_archive/settled_issues/2026-11-30-dsh-five-step-ladder-gap-closure.md)。）
 
-（2026-11-29 Eval Wave 4 卡「50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环」已结归档：去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)。）
+（2026-11-29 Eval Wave 4 卡「50+ 工具面保依赖瘦身、规则代谢与逃逸率闭环」已结归档：去向 = [实现 Note](../../notes/archived/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)。）
 
-（2026-11-29 Eval Wave 3 卡「DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准」已结归档：去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。）
+（2026-11-29 Eval Wave 3 卡「DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准」已结归档：去向 = [实现 Note](../../notes/archived/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。）
 
 （2026-11-29 Eval Wave 2 卡「基于 DSH-SDK 与只读快照的薄多跑行为评估底座（`Rc/Mb` + `pass^k` + 条件 NFR）」已结归档：去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)，卡片见[归档](../_archive/settled_issues/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)。）
 
@@ -52,7 +50,7 @@
 
 （2026-11-10 内容宪章卡已结归档：宪章正本 + 归位 skill + 入口门 + 卡/Note 字段；用户授权「commit 后若无问题即归档」；去向 = [content-charter Note](../../notes/implemented/process/2026-11-10-content-charter.md)，卡片见[归档](../_archive/settled_issues/2026-11-10-content-charter.md)。）
 
-（2026-11-10 docs/ 分层重整卡已结归档：用户“都提交”＝接受；去向 = 无（Note 2026-11-30 删除，收据；理由见[处置卡](2026-11-30-notes-corpus-disposition.md)），卡片见[归档](../_archive/settled_issues/2026-11-10-docs-layer-restructure.md)。）
+（2026-11-10 docs/ 分层重整卡已结归档：用户“都提交”＝接受；去向 = 无（Note 2026-11-30 删除，收据；理由见[处置卡](../_archive/settled_issues/2026-11-30-notes-corpus-disposition.md)），卡片见[归档](../_archive/settled_issues/2026-11-10-docs-layer-restructure.md)。）
 
 （2026-11-10 docs/ DSH 对齐卡已结归档：用户“都做完了”＝接受；去向 = [Note](../../notes/archived/process/2026-11-10-docs-dsh-alignment.md)，卡片见[归档](../_archive/settled_issues/2026-11-10-docs-dsh-alignment.md)。）
 
@@ -77,7 +75,7 @@ v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajecto
 
 ## 近期归档
 
-- Eval Wave 3（DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准）卡 2026-11-29 已结：新增 `tools/lib/eval/feedback-trace.mjs` 与默认 `--dry-run` `feedback-trace-export.mjs`（按 `ownSessionId` 隔离分叉反馈、`!srcKind || srcKind === 'user'` 过滤 v4 注入上下文，并 fail-closed 脱敏 URL token/`Bearer`/`sk-`/JSON 引号键值/裸 `token=`/家目录/邮箱）；在 `snapshots/corpora/company-behavior-cases/` 落成 **18 题**不喂答案行为集与盘上 `before/`（13 Regression / 5 Capability / 4 组 1998 蜕变对）并接入 `behavior-eval.entry.mjs --preflight-only`/`--mock`（全 18 题 No-op FAIL / Gold PASS）；在 `snapshots/corpora/quality-loop-verifier-calibration/` 落成 **18 份**合成金标交付物（9 good + 9 bad 覆盖 5 类缺陷）、Audit 验证 `quality-loop-verifier` + 2 套方法 skill 零惩罚倍数词、在 `tools/lib/eval/verifier-calibration.mjs` 与 `verifier-calibration-audit.mjs` 落 Agresti-Coull CI / `Youden J` / `ΔTPR·ΔTNR` 防反向抵消门禁并完成一轮 `--live` 实测 **18/18 命中（`PASS_QUALIFIED`，`TPR=1.0000`、`TNR=1.0000`、`YoudenJ=1.0000`）**；迁 `sdk-eval-{driver,preset-bridge}.mjs` 至 `tools/drivers/`，更新 `tests/failure-classes.md` 第 13 行为「有（已接 Wave 1–3）」与 [D75](../../docs/decisions.md#d75)；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。
+- Eval Wave 3（DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准）卡 2026-11-29 已结：新增 `tools/lib/eval/feedback-trace.mjs` 与默认 `--dry-run` `feedback-trace-export.mjs`（按 `ownSessionId` 隔离分叉反馈、`!srcKind || srcKind === 'user'` 过滤 v4 注入上下文，并 fail-closed 脱敏 URL token/`Bearer`/`sk-`/JSON 引号键值/裸 `token=`/家目录/邮箱）；在 `snapshots/corpora/company-behavior-cases/` 落成 **18 题**不喂答案行为集与盘上 `before/`（13 Regression / 5 Capability / 4 组 1998 蜕变对）并接入 `behavior-eval.entry.mjs --preflight-only`/`--mock`（全 18 题 No-op FAIL / Gold PASS）；在 `snapshots/corpora/quality-loop-verifier-calibration/` 落成 **18 份**合成金标交付物（9 good + 9 bad 覆盖 5 类缺陷）、Audit 验证 `quality-loop-verifier` + 2 套方法 skill 零惩罚倍数词、在 `tools/lib/eval/verifier-calibration.mjs` 与 `verifier-calibration-audit.mjs` 落 Agresti-Coull CI / `Youden J` / `ΔTPR·ΔTNR` 防反向抵消门禁并完成一轮 `--live` 实测 **18/18 命中（`PASS_QUALIFIED`，`TPR=1.0000`、`TNR=1.0000`、`YoudenJ=1.0000`）**；迁 `sdk-eval-{driver,preset-bridge}.mjs` 至 `tools/drivers/`，更新 `tests/failure-classes.md` 第 13 行为「有（已接 Wave 1–3）」与 [D75](../../docs/decisions.md#d75)；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/archived/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。
 
 - Eval Wave 1（坏 Eval 减法清零与 DSH 原生离线 Minefield 判分器）卡 2026-11-29 已结：彻底移除 `probe.entry.mjs --full` 写死数字/空壳正则与静默重试（仅保留连通 `ping` 并补 `--concurrency` 等校验），退役 3 支游离资产收紧 `MAX_SMOKES=20`/`MAX_PROBES=6` 并补齐 `entry-probe`/`ask-latency-probe` 等 5 支消费链（`无消费者资产: 0`）；复用 `session-diagnose.mjs` 单遍抽出 `attempts`/`toolCallsByName`/`memberName`/类型化 `trajectory.actions` 并在 `motion-trajectory-oracle.mjs` 落成 6 红线一票清零 + 逐次消耗签核 + 并行 DAG + `firstAttempt` 穿透判分库且接入 `diagnose-probe.mjs --tree`；补全 keyless（含 sabotage 红→绿与 named subagent/同 `callId` 去重）及真 DSH v4 zstd / `registerPrdGate` / `dsh-llm-mock-server` 对账；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)。
 
@@ -114,7 +112,7 @@ v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajecto
 - 插件中英文双语卡 2026-11-12 已结：默认中文 + typed `company` 字典 + host `CompanyLanguage` + 纪律三件套（合同/门禁/skill）方案；去向 = [Note](../../notes/implemented/feature/2026-11-12-bilingual-company.md)；卡在[归档](../_archive/settled_issues/2026-11-12-bilingual-company.md)。
 - 两轴交付模式 v2 卡 2026-11-11 已结：`/delivery check`（独立命令，查 documents.file + requiredSections）+ 硬软能力前置 `capabilities.md`；productized 方法“以后做”、默认交付模式保留 `productized`；去向 = [Note](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md)；卡在[归档](../_archive/settled_issues/2026-11-11-delivery-mode-v2.md)。
 - 两轴交付模式卡 2026-11-11 已结：`project-services` + `managed-service` 落成 content 一等能力；meta 交付模式 / 经营方法 / workflow 分派 / awareness / sources 门禁 / 两轴测试矩阵；去向 = [Note](../../notes/implemented/architecture/2026-11-11-delivery-mode-axis.md)；卡在[归档](../_archive/settled_issues/2026-11-11-delivery-mode-axis.md)。
-- workflow + subagent 探索测试 bug hunt 2026-11-08 已结：八轮探索 + 资产先行（A/B），BUG-045–060 全部修复归档；决策记忆 = [资产策略 Note](../../notes/implemented/testing/2026-11-10-exploration-asset-strategy.md)；卡在[归档](../_archive/settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)。
+- workflow + subagent 探索测试 bug hunt 2026-11-08 已结：八轮探索 + 资产先行（A/B），BUG-045–060 全部修复归档；决策记忆 = [资产策略 Note](../../notes/archived/testing/2026-11-10-exploration-asset-strategy.md)；卡在[归档](../_archive/settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)。
 - 问题与缺陷的留痕决定点卡 2026-11-10 已结：材料性 = 授权与留痕共用判据（章程一处定义）+ 缺陷轨 `留痕：` 裁决 + 归档卡去向落点解析门（self-link 红→绿）；2 卡 + 6 索引行落点修复；`verify` ALL PASS、167 files/1348 tests；去向 = [Note](../../notes/implemented/process/2026-11-10-materiality-and-trace-decision.md)；卡在[归档](../_archive/settled_issues/2026-11-10-materiality-and-trace-decision.md)。
 - README/手册使用者面向卡 2026-11-08 已结：七问冷读 README 5.0→7.0/7、手册 5.0→7/7 + `readme-manual-commands` 门 + 2 张真实例截图；去向 = [Note](../../notes/archived/process/2026-11-08-user-facing-readme-and-first-use.md)；卡在[归档](../_archive/settled_issues/2026-11-08-user-facing-readme-and-first-use.md)。
 

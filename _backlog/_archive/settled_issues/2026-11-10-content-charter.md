@@ -42,7 +42,7 @@ opened: 2026-11-10
 ## 当前情况（事实与依据）
 
 - 三层内容模型、方法层、独立性口径都已现行：内容分层见 [2026-11-09-generic-specific-separation.md](../../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)；方法层见 [cultivation.md](../../../docs/contracts/cultivation.md)；复核独立性见 [review-protocol.md](../../../packages/company-pack/content/company/review-protocol.md)。
-- 旧 SA/SQA 的教训：E/V 分家的结构对，但方法写进 persona/skill，换公司要改包，2026-11-09 退役。历史见 [原问题卡](./2026-11-06-system-architect-sqa.md) 与 [退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)。
+- 旧 SA/SQA 的教训：E/V 分家的结构对，但方法写进 persona/skill，换公司要改包，2026-11-09 退役。历史见 [原问题卡](./2026-11-06-system-architect-sqa.md) 与 [退役 Note](../../../notes/archived/simplification/2026-11-09-retire-sa-sqa.md)。
 - 本轮全过程与宪章草案见研究题：[README](../research/capability-placement-and-quality-loop/README.md)、[推演材料](../research/capability-placement-and-quality-loop/2026-11-10-deliberation.md)、[宪章草案](../research/capability-placement-and-quality-loop/2026-11-10-charter-draft.md)。
 - 用户 2026-11-10 约束：本轮只改 `_backlog/`，落地时才动仓库其他部分。
 

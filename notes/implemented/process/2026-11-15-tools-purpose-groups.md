@@ -29,13 +29,6 @@ Status: implemented
 - **只搬 generator 类**：9 个生成器搬走、其余 18 个留根，根仍然是一屏，还是没解决 fresh agent 的问题。
 - **删掉 `tools/archive/` 并入四组**：已耗仪器与常驻工具的退役状态不同，混在一起会让「还能不能跑」这个判据消失。
 
-## 状态事实与载体
-
-- **事实**：工具面四组 = 你处在哪一步；`dev/` 与 `release/` 会留东西、`observe/` 安全、`repo/` 会改仓库；实现层 = `lib/` / `drivers/` / `archive/`。
-- **唯一入口**：[tools/README.md](../../../tools/README.md)（目录规则 + 四问）；逐工具链接 = [checks/INDEX.generated.md](../../../checks/INDEX.generated.md) 的「维护工具」一节（生成物）。
-- **读载体 / 写载体**：读 = fresh agent 的 `ls tools/` 与 README；写 = 新工具落组、生成器扫描面、`script-status`/`script-triggers` 头注（递归扫描自动覆盖新组）。
-- **环境坏法**：来源（顶层散件会逃出库存——已由 spec 封）、内容（README 抄清单会漂——不抄）、生命周期（组变空）。
-
 ## 未覆盖轴
 
 - [covered] 路径、import、生成物、入口行为都验过（见 §验证）；目录规则与四问 → [tools/README.md](../../../tools/README.md)

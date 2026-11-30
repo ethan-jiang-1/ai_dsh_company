@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/content/AGENTS.md`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > （产品层英文 canonical：persona / methods / templates / state 均已落英文单份并由英文守卫测试锁定；I2 注释/日志与 I3 开发者文档经用户 2026-11-12 明确排除；2026-11-30 从 `notes/proposed/` 毕业）
 > 批准：用户 2026-11-12「同意你的想法……要么就全英文」
 > 上游：[问题卡](../../../_backlog/_archive/settled_issues/2026-11-12-internal-english-canonical.md)

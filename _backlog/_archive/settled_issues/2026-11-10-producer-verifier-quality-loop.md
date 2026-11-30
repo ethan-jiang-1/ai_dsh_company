@@ -25,7 +25,7 @@ opened: 2026-11-10
 
 **后来怎么长（2026-11-07/08）。** 需求链落地：SA 产 SyRS（`REQ-###`）+ IRS（`IF-###`）+ 架构稿；SQA 产 `TC-###`（`covers` 回 REQ/IF）+ V&V 的 L1–L4 分层；再往后加学科域路由（五学科先判域、VP-Eng 任务书声明、SQA 逐行域审计）。方法越来越具体，也越来越绑"系统工程 V 模型 + 硬软一体"这个产品类型。见 [2026-11-07-requirements-teaming-program.md](../../../notes/archived/feature/2026-11-07-requirements-teaming-program.md) 与 [2026-11-08-sa-sqa-capability-routing.md](../../../notes/archived/feature/2026-11-08-sa-sqa-capability-routing.md)。
 
-**为什么退役（2026-11-09）。** 用户要求清理这两个旧 preset：它们是"旧思路的专职 V 模型子人格"，方法写在 persona 与 skill 里——换一家公司（比如纯 SaaS）就要改包；保留 `specialist` 会让模型/文档继续维护一套不再需要的身份与 veto 语义。退役拆掉了 preset、委托行、`specialist` 字段、support/patch、文档/测试/探针，见 [2026-11-09-retire-sa-sqa.md](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)。
+**为什么退役（2026-11-09）。** 用户要求清理这两个旧 preset：它们是"旧思路的专职 V 模型子人格"，方法写在 persona 与 skill 里——换一家公司（比如纯 SaaS）就要改包；保留 `specialist` 会让模型/文档继续维护一套不再需要的身份与 veto 语义。退役拆掉了 preset、委托行、`specialist` 字段、support/patch、文档/测试/探针，见 [2026-11-09-retire-sa-sqa.md](../../../notes/archived/simplification/2026-11-09-retire-sa-sqa.md)。
 
 **教训不是"E/V 分家错了"，是"放错层"。** 结构（独立上下文 + 一个做 + 一个验 + 裁决独立）是对的；错的是把"怎么做"（V 模型、TC 编号、五学科）放进了"我是谁"（persona/skill）。所以这次把四样拆开：身份/工具面进 preset（极短，不含方法）；流程进共享 skill（交接、轮次、裁决）；方法进角色方法层（公司/项目自己装，换方法不换 preset）；政策进公司层（是否强制、升级线、对外签字）。
 

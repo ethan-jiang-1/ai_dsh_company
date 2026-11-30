@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/commands/req-command.ts#resolveProductType`
+> Pin: `tests/host/commands/req-command.spec.ts`
+> Supersedes: 无
+
 > （2026-11-10 落地；验证见下）
 
 上游 = [动议级产品类型卡](../../../_backlog/_archive/settled_issues/2026-11-10-motion-product-type.md)；

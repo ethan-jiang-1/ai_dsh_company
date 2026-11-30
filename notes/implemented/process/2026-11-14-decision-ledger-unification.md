@@ -24,15 +24,6 @@ Status: implemented
 - **效仿兄弟仓把单格放宽到 `≤800` 字写胖台账**：兄弟仓实测在 ~60 条时即逼近 `29.4KB / 32KB` 读取截断线并引发三处同步税；`≤100` 字路由表 + Note 正文才是抗百条增长的收敛态。
 - **保留 `doc-budget` 对 `docs/decisions.md` 的固定总行预算并预留大余量**：预留 >20% 会触发 `SLACK_FLOOR` 反向棘轮报红，贴着写又重演每增 1 条 D 号必改门禁常量的反向激励；按「表外散文上限 + 单格字数上限 + 禁非结构块」控形状更贴合追加型路由表。
 
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | 决策台账双表结构（`## 现行决定` / `## 已退役`）、`<a id="dN"></a>DN` 行锚点、`docs/decisions.md` 顶层门牌与表外散文控长规则 |
-| 唯一入口 | 路由事实 = [docs/decisions.md](../../../docs/decisions.md)（D71 已将原 reference 台账真身升格合并，原 8 行顶层门牌退役）；形状门禁 = `checks/gates/ledger-routing.mjs` |
-| 读载体 | 人与跨会话 agent（[docs/decisions.md](../../../docs/decisions.md) 的 `#dN` 锚点）；机械门 `pnpm verify`（`ledger-routing` / `doc-taxonomy` / `doc-budget` / `md-links`）与 `pnpm notes:audit` |
-| 写载体 | 新增或退役 D 号的会话（直接编辑 `docs/decisions.md` 对应表，无需手改 `doc-budget.mjs`） |
-
 ## 未覆盖轴
 
 - [covered] **`ledger-routing` 十组单测与五分支变异查杀**：双表缺失、表外散文超 10 行、混入代码块/H3+、漏行尾竖线四列行、漏锚点/前导零、现行表残留删除线/`已退役`、跨表重号与断档、内部 `#d99`/`#nonexistent` 悬空均单测与变异锁定 → `tests/checks/ledger-routing.test.mjs`、`tests/checks/gate-mutation.test.mjs`

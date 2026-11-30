@@ -1,6 +1,7 @@
 # Agent Note: 探索测试的资产策略：运行时面矩阵、证据包与生命周期注入
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-10 交付；上游 = [bug-hunt 卡 §9](../../../_backlog/_archive/settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md) + [资产审计](../../../_backlog/_archive/research/workflow-subagent-exploration/2026-11-10-asset-first-round.md)）
 > 同机制的上游决定：[presets 委派面的模型化重构](../architecture/2026-11-09-presets-delegation-model.md)（model 是期望源）、

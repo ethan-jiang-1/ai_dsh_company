@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tests/repo/structure/mirror.spec.ts`
+> Pin: `tests/repo/structure/mirror.spec.ts`
+> Supersedes: 无
+
 > （2026-11-15 落地；卡 = [tests-tree-axis](../../../_backlog/_archive/settled_issues/2026-11-15-tests-tree-axis.md)，研究 = [tests-src-correspondence](../../../_backlog/_archive/research/tests-src-correspondence/README.md)）
 
 > 上游 = 用户 2026-11-15「测试底下要拆分出的子目录，最好是跟源码能对应起来」+ 研究题实测：244 个 spec 里 100 个（41%）没有源码对象；`tests/host` 9/11、`tests/client` 6/6、`src/lib` 与 `tests/lib` 同为平铺。本轮只动测试树与四份文档，不动源码面。
@@ -21,13 +25,6 @@ Status: implemented
 - **为 fs/ 与 logging/ 各建一个测试目录**：一目录一 spec 对 7 行模块，信息量低于例外表一行；而且这两个模块的真实证据在调用方 spec 里，搬过去会造出「目录有了、覆盖没变」的假镜像。
 - **删掉 host 组表，只留目录**：保住「每组管什么」的一句话速览，只去掉计数与文件清单式枚举；表随目录更新（本轮已补两行）。
 - **沿用 2026-11-13 已否决的「产品面 / meta 面」二分**：本卡不新建大类，只要求现存同级目录名对齐 + 例外表。
-
-## 状态事实与载体
-
-- **事实**：测试树有两根轴——镜像轴（有源组的区，目录名相等）与 owner 轴（无源对象的区，按「谁的事实」分）；属性区（i18n / presets 的一次扫全量）暂不命名。
-- **唯一入口**：[tests/README.md](../../../tests/README.md)「分区」与「新 spec 落点」两节；例外表唯一家 = [mirror.spec.ts](../../../tests/repo/structure/mirror.spec.ts) 的 `EXCEPTIONS`。
-- **读载体 / 写载体**：读 = 维护 agent 的目录检索（改了 X → 去 tests/X 找证据）；写 = 新 spec 放哪、新源组要配哪个测试家。宿主半与 client 半的运行时不进本层。
-- **环境坏法**：来源（镜像规则此前无门禁）、内容（组数计数四处漂）、生命周期（harness 空壳残留）——本轮封了来源与内容，空壳已由 `51a1c61b` 删除。
 
 ## 未覆盖轴
 

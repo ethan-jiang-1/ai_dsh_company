@@ -7,7 +7,7 @@ opened: 2026-11-13
 
 > 立卡：2026-11-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/process/2026-11-13-landing-semantics.md)；“落地 = 系统可验证变更 + 实跑证据”已写进入口/门禁；`待落地` 状态重命名另卡评估。
+> **结论/去向**：note — [Note](../../../notes/archived/process/2026-11-13-landing-semantics.md)；“落地 = 系统可验证变更 + 实跑证据”已写进入口/门禁；`待落地` 状态重命名另卡评估。
 >
 > **审查**：agent — 定义四处入口同句；三条门禁红→绿；`pnpm verify` ALL PASS；`pnpm test` 242 files / 1997 tests；用户验收后归档。
 

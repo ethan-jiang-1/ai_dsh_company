@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/dev/company.mjs`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > 2026-11-17 CI 修理轮的连带发现。前序 Note = [2026-11-17-ci-fresh-tree-vendor-install-and-heap](../process/2026-11-17-ci-fresh-tree-vendor-install-and-heap.md)（vendor install + heap）；本篇是它揭开后的第二层「本地绿≠CI绿」。搜过 notes/：无既有 owner 拥有「构建产物不做导航指针」与「dev 启动器 init 失败现场」两处决定；bug-fix.md 指针属事实落点随改动就地改新（N5），不需翻案。
 
 ## 决定
@@ -22,12 +26,6 @@ Status: implemented
 - **把 `lib/**` 收进 git**：违反「源码/产物面不混」纪律（AGENTS 纪律表），且 pack `files` 门禁（pack-files）
   本来就禁止中间产物进包。
 - **init 失败后自动重试一次**：把诊断变成抽签——失败该停在该停的地方让人看见，不是碰运气过。
-
-## 状态事实与载体
-
-- **现状事实**：bug-fix.md 的 client 重建指引指构建入口；`pnpm company` 的 init 失败回放 stderr（成功安静）。
-- **载体**：照 bug-fix.md 做 client 改动的 agent（指针现状）；fresh clone 首跑撞 init 失败的人（stderr 现场）。
-- **形状一致性**：本 Note 与上述两文件同 diff；门禁判据原文以 [checks/gates/bare-path.mjs](../../../checks/gates/bare-path.mjs) 为家。
 
 ## 验证
 

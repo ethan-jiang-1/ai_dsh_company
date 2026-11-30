@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `checks/lib/carrier-registry.mjs`
+> Pin: `company-root-carriers`
+> Supersedes: 无
+
 > （2026-11-13 落地；验证见下）
 
 上游 = 用户 2026-11-13：「开成一个 issue」「我们的流程推动落地吧」「没做的都应该做掉」；卡 = [对抗性边界矩阵 P0](../../../_backlog/_archive/settled_issues/2026-11-13-adversarial-shape-matrix-p0.md)（已结）。

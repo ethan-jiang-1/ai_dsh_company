@@ -1,6 +1,7 @@
 # Agent Note: 声明↔载体门禁：pack 路径 / tier / 政策数字 / 委派真值
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-11 落地；验证见下）
 

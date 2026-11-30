@@ -66,18 +66,6 @@ Status: implemented
 | 发布字节 | 3 导出 / 13 数据 | `pnpm release --verify` → 7 项 pass（154s）：`release-smoke` ALL PASS（真 tarball→干净 profile→boot→`plugin remove` 后 bundles 摘净、`.dsh-company` 数据不变→重装恢复）；`preset-smoke` 11/11；`client-load` 真页面。`pnpm release --check --allow-pre-publish-index` → `READY 0.11.10 @ 378113aa`（tgz 137 条目） |
 | 单元（健康面） | 2 服务/注册表 | `npx vitest run tests/host/startup/preset-health.spec.ts` → 4 passed（broken 清单、ready:false、启动告警文案） |
 
-## 状态事实与载体
-
-| 事实 | 唯一入口 |
-|---|---|
-| 链接判据（outside/ignored） | `tools/lib/core/markdown-links.mjs`；git 查询住 `checks/gates/md-links.mjs` |
-| 构建产物不作裸指针 | `checks/gates/bare-path.mjs` 的 `BUILD_OUTPUT_PREFIXES` |
-| preset 计数禁写 | `checks/gates/nav-count-claims.mjs` 的 `PRESET_COUNT_PHRASE` |
-| preset 挂载健康 | `packages/company-pack/src/host/startup/preset-health.ts`（启动日志点名 broken） |
-| 负例 | `tests/checks/gates-negative.test.mjs`、`tests/host/startup/preset-health.spec.ts` |
-
-发布字节已重打并点态 READY（暖树口径，`--check` 自述）；CI 证据 = push 后的 run，未绿前不写“发布就绪”。
-
 ## 未覆盖轴
 
 - [covered] tools/lib 不得出现运行时调用（`node:child_process` 等）→ `tests/repo/structure/layering.spec.ts`

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/client/locales.ts`
+> Pin: `tests/client/i18n/locales.spec.ts`
+> Supersedes: 无
+
 > （2026-11-12 批准并完成表达层双语落地；2026-11-30 从 `notes/proposed/` 毕业）
 > 批准：用户 2026-11-12「按流程推动落地」
 > 上游：[问题卡](../../../_backlog/_archive/settled_issues/2026-11-12-bilingual-company.md) · [研究题](../../../_backlog/_archive/research/bilingual-company/README.md)

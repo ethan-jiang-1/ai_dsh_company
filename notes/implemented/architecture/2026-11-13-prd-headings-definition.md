@@ -45,23 +45,6 @@ Status: implemented
 - **限制 REQ 数量/提示词写短**：硬件动议真实需要 20–32 条需求；治标不治本。
 - **只做交付前提示（advisory）**：失败模式就是「没人跑 `/prd check`」；提示重复同一个失败模式。选 deny 才是闸门。
 
-## 状态事实与载体
-
-- 事实：新 PRD 的定义点 = `### REQ-###` 小节 + 行首字段；JSON 账本只有旧动议可读，不再新写。
-- 唯一入口：模板 [prd.md](../../../packages/company-pack/content/templates/prd.md)；解析/校验
-  [prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts)；层↔形态合同
-  [requirements-model.md](../../../packages/company-pack/content/product-types/hardware-software/requirements-model.md)
-  （business-software 同改）；闸门 [prd-gate.ts](../../../packages/company-pack/src/host/commands/prd-gate.ts)，注册在
-  [index.ts](../../../packages/company-pack/src/index.ts)。
-- 读载体：[product-definition 指南](../../../docs/guides/product-definition.md)、VP-Eng `prd-playbook`、
-  共享 `product-definition` 技能、[D61](../../../docs/decisions.md)。
-- 写载体：模板（模型写 PRD 时注入）、`/prd check` 命令、`present` 闸门。
-- 测试：[prd-check.spec](../../../tests/lib/docs/prd-check.spec.ts)、
-  [prd-gate.spec](../../../tests/host/commands/prd-gate.spec.ts)、
-  [requirements-check.spec](../../../tests/lib/docs/requirements-check.spec.ts)、
-  [requirements-templates.spec](../../../tests/content/requirements-templates.spec.ts)、
-  prd/req/scenario 命令 spec、[presets.spec](../../../tests/presets/presets.spec.ts)。
-
 ## 验证
 
 | 层 | 命令 | 红 / 绿形态 |

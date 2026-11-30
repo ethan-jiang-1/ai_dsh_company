@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/asset-lanes.mjs#SUFFIX_BY_NAME`
+> Pin: `naming-contract`
+> Supersedes: 无
+
 > （2026-11-13 落地）
 
 ## 问题
@@ -38,13 +42,6 @@ Status: implemented
 | 单条实跑 | `keyless-lane --ci --suffix e2e --filter company-root-process` | `1 PASS / 0 FAIL / 28 SKIP（0.44s）` |
 | 门禁自测 | `pnpm test:checks` | `2 PASS / 0 FAIL` |
 | 结构 | `pnpm verify` | ALL PASS（含 naming-contract、script-index、md-links） |
-
-## 状态事实与载体
-
-- 唯一入口：`tools/lib/core/asset-lanes.mjs`（资产 + `SUFFIX_BY_NAME`）、`checks/lanes/`（e2e/entry + runner）、
-  `tests/checks/`（门禁自测）、`package.json` 四条命令。
-- 门禁：`naming-contract` 改为 lanes/test.mjs 规则；`script-index`/`script-triggers` 识别新后缀。
-- 读载体：tests/README（分层与命令）、checks/README、AGENTS 命令表。
 
 ## 未覆盖轴
 

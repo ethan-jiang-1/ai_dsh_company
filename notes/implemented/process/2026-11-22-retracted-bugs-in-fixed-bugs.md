@@ -52,16 +52,6 @@ Status: implemented
 | `node --test tests/checks/gate-mutation.test.mjs` | 新拒绝分支是死代码 | 14/14 pass；阉割 `if (pool === '_archive/fixed_bugs' && … !/撤回\|非缺陷/.test(headText(text)))` → 夹具不再报「必须在卡头写明…」 |
 | `pnpm verify` | 位置变了而索引/链接没跟 | 索引未改时 `backlog-liveness` 报「未被 `_archive/README.md` 索引链接点名」、`md-links`/`link-debt` 报 12 处死链；改完 ALL PASS |
 
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 | 写载体 |
-|---|---|---|---|
-| 已修区桶的状态集合（`已修` + `已结`） | `checks/lib/backlog-liveness.mjs`（`statuses['_archive/fixed_bugs']`） | `pnpm verify` 的 `backlog-liveness` 行 | 本文件与门禁注释头 |
-| 撤回卡的结论词锁 | 同文件（`pool === '_archive/fixed_bugs' && data.status === '已结'` 分支） | 卡头 `状态：已结（撤回…）` 行 | 卡文件正文 |
-| 修复证据只认 `已修` | `checks/gates/fix-evidence.mjs`（`meta.status !== '已修' → continue`） | `pnpm verify` 的 `fix-evidence ×N` 行 | 归档卡的 `## 修复证据` 节 |
-| 归档索引里的撤回卡段 | `_backlog/_archive/README.md`「已修区里的撤回卡」 | 索引表 | 同文件 |
-| 门牌（迁卡动作的上下文） | `_backlog/_archive/fixed_bugs/AGENTS.md` | 平台按目录注入 | 同文件 |
-
 ## 未覆盖轴
 
 - [policy] **「撤回」是判断，不是机器结论**：门只查卡头有没有这个词，不证明反证真的做过——证据强度仍靠卡内的复现/取证节与 `审查：` 行 → `_backlog/_archive/fixed_bugs/AGENTS.md`

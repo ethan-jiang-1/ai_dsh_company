@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/client/index.ts`
+> Pin: `tests/client/company-client-composition.spec.ts`
+> Supersedes: 无
+
 > （2026-11-28）；批准：用户 2026-11-28 启动 `/goal` 按实施卡执行 W0–W5 并授权全部收尾；部分取代：[2026-11-26-dsh-native-ux-upgrade](../architecture/2026-11-26-dsh-native-ux-upgrade.md)（右栏 3→2 收敛、撤回 Guide 整页 chain 覆写回归原生 `GuideBody`、撤除 `SidebarFooterCompanyAction` 与原生 `<select>`）。
 
 ## 问题
@@ -42,16 +46,6 @@ Status: implemented
 - **在 `makeMotionCheckRunner` 用文本正则猜测 `/req`/`/prd`/`/delivery` 是否通过**：会误杀英文态 `kind: 'success'` 但带 `missing sow.md` 交付提醒的合法回执，并在未匹配命令（`value: undefined`）时 fail-open 报绿；改用严格 fail-closed + 直接消费 Host 权威 `result.kind === 'success'`。
 - **为多视口几何检查平白新增独立门禁或探针文件**：违背 `policy §P2` 资产封顶；原地扩展既有的 `cdp-probe.mjs`、`ui-scene.entry.mjs` 与 `client-css.spec.ts`，实现 0 新增门禁/探针文件。
 - **用原生 `<details>` 折叠 `CultivationJournal` 或复用 `actions === undefined` 承担跨角色只读隐藏**：前者会撞上 `cultivation-board-actions.spec.ts` 对 `boardHow` 首个 `<details>` 的既有查询且难在异步 `unreachable` 到达时自动展开；后者会破坏独立降级态的斜杠回退契约。改用可访问 `<Button data-journal-toggle aria-expanded>` 与显式 `readOnlyRole?: boolean`，既满足 fail-loud 展开又零破坏既有降级测试。
-
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 / 写载体 |
-|---|---|---|
-| 4 幕客户端槽位与资源协议装配 | [`client/index.ts`](../../../packages/company-pack/src/client/index.ts) + `ux/register-s[1-4]-ux.ts` | [`package.json`](../../../packages/company-pack/package.json) `dsh.client.inject`；零 `vendor/dsh/` 改动 |
-| 语义芯片与自定义资源协议 | [`company-user-text.tsx`](../../../packages/company-pack/src/client/ux/company-user-text.tsx) · [`company-resources.tsx`](../../../packages/company-pack/src/client/ux/company-resources.tsx) | `uiConversation.userText` / `ctx.resources` / `sidebarRightTabs`（`keepMounted`）；读目录/台账/草稿，检核走 `remote.commands.execute` |
-| 右栏双页签目录与金样 | [`company-tab-registration.ts`](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts) · [`company-tab-catalog.mjs`](../../../tools/lib/probe/company-tab-catalog.mjs) | 2 常驻页签（作战室 / 档案室）+ [`ui.expected.json`](../../../snapshots/visual/company-shell/ui.expected.json) |
-| Host 只读态势投影 | [`company-session-pulse.ts`](../../../packages/company-pack/src/host/delegation/company-session-pulse.ts) | Host `sessionProjections` → `sessions.list` `projectionValues.companySessionPulse` → [`workspace-text.ts`](../../../packages/company-pack/src/client/data/workspace-text.ts) / [`attention-source.ts`](../../../packages/company-pack/src/client/wiring/attention-source.ts) / [`company-hq.tsx`](../../../packages/company-pack/src/client/ux/company-hq.tsx) |
-| 多视口几何与视觉守卫 | [`cdp-probe.mjs`](../../../probes/browser-visual/cdp-probe.mjs) · [`client-css.spec.ts`](../../../tests/client/ui/client-css.spec.ts) | `ui-scene.entry.mjs --isolated --audit-layout`（`zh`/`en` × 3 视口 × Light/Dark）+ `styles.ts` CSS 静态守卫 |
 
 ## 落地证据
 

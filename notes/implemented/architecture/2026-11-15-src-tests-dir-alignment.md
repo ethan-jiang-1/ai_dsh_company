@@ -26,13 +26,6 @@ Status: implemented
 - **为 `tests/lib` 33 个模块各补一条 spec**：目录对齐 ≠ 覆盖补齐；本轮只补两条目录存在性需要的。
 - **给 host 两个叶子单开新组**：group 已存在（fs/、logging/ 就是它们的组），缺的是测试家。
 
-## 状态事实与载体
-
-- **事实**：源码侧八组按域；测试侧同名镜像；镜像 = 目录名集合相等（host/client/lib 三处）；例外 = 另一种单位的三条。
-- **唯一入口**：[src/README.md](../../../packages/company-pack/src/README.md) 的 lib 段（组职责）+ [mirror.spec.ts](../../../tests/repo/structure/mirror.spec.ts) 的 `EXCEPTIONS`。
-- **读载体 / 写载体**：读 = agent「改 `src/lib/<组>/x.ts` → 去 `tests/lib/<组>/`」的检索反射；写 = 新增 lib 模块时选组、新组要配测试家。
-- **环境坏法**：来源（镜像此前只覆盖 host/client）、内容（组名/成员散写）、生命周期（组变空后目录消失）。
-
 ## 未覆盖轴
 
 - [covered] host/client/lib 三处目录名集合相等 + 例外防腐化 → [mirror.spec.ts](../../../tests/repo/structure/mirror.spec.ts)

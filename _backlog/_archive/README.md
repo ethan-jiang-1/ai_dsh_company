@@ -1,4 +1,5 @@
 # _archive/ · 离开活跃区
+- [2026-11-30-notes-corpus-disposition.md](settled_issues/2026-11-30-notes-corpus-disposition.md) — notes 存量四分处置收口：108/108 三边齐全、旧载体表 0；36 merge 候选 34 归档 + 2 回填保留、3 delete、v2/guard 归档；去向 = implementation + 伞卡。
 - [2026-11-30-notes-owner-anchored-edges.md](settled_issues/2026-11-30-notes-owner-anchored-edges.md) — Agent Note 三边（`Owns`/`Pin`/`Supersedes`）+ `notes:for`/`notes:drift`；`notes-format` 扩展、真树红→绿、25 单测；独立盲审 5 blocker 全修；去向 = [实现 Note](../../notes/implemented/process/2026-11-30-notes-owner-anchored-edges.md)。
 - [2026-11-30-backlog-note-handoff-boundary.md](settled_issues/2026-11-30-backlog-note-handoff-boundary.md) — issue/bug→Note 三问 + 五路分流 + bug 默认不产 Note；`backlog-liveness` 归档收口；38 spec + 真树红证；去向 = [实现 Note](../../notes/implemented/process/2026-11-30-backlog-note-handoff-boundary.md)。
 - [2026-11-30-prompt-surface-note-contract.md](settled_issues/2026-11-30-prompt-surface-note-contract.md) — 提示词面写不变量不写文案；`content-single-home` 扫 content JSON/YAML + persona 字符串；2 负例 + 真树红证；去向 = [实现 Note](../../notes/implemented/architecture/2026-11-30-prompt-surface-note-contract.md)。

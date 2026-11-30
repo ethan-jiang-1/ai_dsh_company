@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/window-contract.mjs`
+> Pin: `tests/tools/window-contract.spec.ts`
+> Supersedes: 无
+
 > （2026-11-30）
 
 > 关联：启动判据 owner = [demo-scenes §前置](../../../docs/guides/demo-scenes.md#前置本机)；触发面 = [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md)；命令登记 = [commands.md](../../../docs/reference/commands.md)；编排入口 = [window.mjs](../../../tools/dev/window.mjs)。
@@ -49,16 +53,6 @@ Status: implemented
   幂等复用解决重复启动，`--stop` 解决收摊。
 - **复用 `client-load` + `preset` 作为开门自检**：两者各自 boot 一个实例（+~55s），且 owner 是 client/preset 改动面的
   完成定义；开门只需要「这个实例渲染对 + roster 齐」，同一实例的 cdp-probe + roster RPC 已覆盖。
-
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| 交付行 `READY <url>` 与启动横幅解析 | [window-contract.mjs](../../../tools/lib/core/window-contract.mjs) | 只认 `127.0.0.1` + `?token=`；认不出即 fail，不交付打不开的地址 |
-| 编排：boot → roster → 真页面 → 停写扫描 → READY | [window.mjs](../../../tools/dev/window.mjs) | 同形安装入口仍是 company.mjs；不建会话、不写公司数据 |
-| 幂等复用 / 停窗 / 重起 | `$DSH_HOME/tmp/window/last.json`（0600） | 含 token，gitignored runtime；`--stop` 只认这个文件 |
-| 指令入口 | [AGENTS.md](../../../AGENTS.md) 命令表 · [skill](../../../.agents/skills/web-window-ops/SKILL.md) · [demo-scenes §前置](../../../docs/guides/demo-scenes.md#前置本机) · [commands.md](../../../docs/reference/commands.md) · [tools/README](../../../tools/README.md) | 事实只写一遍，其余处只留命令与指针 |
-| 预算 | `WINDOW_BUDGETS`（boot/探针 240s、roster 15s） | 到限即停并报证据（policy §P3 轻任务） |
 
 ## 未覆盖轴
 

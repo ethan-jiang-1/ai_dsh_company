@@ -45,15 +45,6 @@ Status: implemented
 - **新增 D 号路由行**：`decisions.md` 67/67 顶格，本变更是机制增补而非重立（同类 gate 增补如 `naming-contract`
   也未进台账）；机制入口已在 [notes/README](../AGENTS.md) §三。
 
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | `notes/` 的合法形状（目录闭集/深度/文件名/INDEX 禁令）与状态行纪律（唯一/位置/目录同轴） |
-| 唯一入口 | `checks/gates/notes-tree.mjs`（判据 + 负例）；规则原文 = [notes/README](../AGENTS.md) §一「形状」段与 §三 |
-| 读载体 | agent：`notes/implemented/AGENTS.md` / `notes/archived/AGENTS.md`（按目录自动注入）+ 门禁红；人：`notes/README.md` §一 表 |
-| 写载体 | 新增或搬动 Note 的人；新增目录/改状态行前跑 `pnpm verify` |
-
 ## 未覆盖轴
 
 - [unprovable] **目录门牌注入后的上下文 token 占比**：两份 8 行门牌只进动该层的会话，`doc-budget` 管行数不管 token → `notes/implemented/AGENTS.md`、`notes/archived/AGENTS.md`

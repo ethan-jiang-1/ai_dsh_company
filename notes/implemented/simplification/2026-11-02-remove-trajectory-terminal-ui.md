@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/cordis.patch.yml`
+> Pin: `tests/ui/ui-surface.spec.ts`
+> Supersedes: 无
+
 > （2026-11-02；2026-11-03 用户真页面走查通过、卡已归档到 settled_issues）
 
 > 上游 = [去掉 Trajectory 页签与 New Terminal 入口卡](../../../_backlog/_archive/settled_issues/2026-11-02-remove-trajectory-terminal-ui.md)。

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/company/content-contract.mjs`
+> Pin: `tests/tools/content-contract.spec.ts`
+> Supersedes: 无
+
 > ；批准：用户 2026-11-20「好的，整理整理变成计划之后 setup goal准备落地了……质量最重要……有证据……静默自主执行……直到最终结果」；content首批已交付，原定验证与独立审阅完成。整体exploratory缺陷数或缺陷率改善未证明。
 
 ## 问题
@@ -30,21 +34,11 @@ Status: implemented
 - 更窄指纹切片：本轮content的跨轮链、双消费者与变异证据更完整；指纹仅作维护方法的第二应用域。
 - 一律依赖两个消费者相等：共享错误也会相等，必须对照变换独立规则和业务字面锚点。
 
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 / 写载体 |
-|---|---|---|
-| content合同 | [content-contract](../../../tools/lib/company/content-contract.mjs) | 两Adapter读；生产判据本轮未改 |
-| 测试域/预期关系 | [content-worlds](../../../tests/support/content-worlds.mjs) | pure spec与Adapter自测读；克隆世界经真实函数返回问题 |
-| 业务必须性 | 真实bootstrap与delivery使用需求 | 对应spec独立字面锚点；不复抄完整REQUIRED清单 |
-| 自动执行 | 现有Vitest / [checks发现](../../../tools/repo/run-check-tests.mjs) | test与test:checks；不另加调度 |
-| 开发证据选择 | validation-design / bug-fix / close-out | 作者与审阅者；实际走查结果见验证 |
-
 ## 归位
 
 维护方法随做法变，留backlog methods；收尾只检查原承诺是否获得证据，留开发skill；产品实例只在测试，不进角色/preset。换公司/产品类型不改共同步骤；换方法可替换矩阵/变异做法，仍保留独立期望与消费者骨架。卡中四问、两测与第二应用域已先行，最终草案删除测试另见验证。搬家成本高的生产Interface复用，低成本方法文本只更新现有owner；未来若方法不再适用，换方法层，不造通用框架。更低层的单一测试无法承担跨任务证据选择，故只把这部分保留在维护方法/skill。
 
-本决定补充[共享合同收口](../process/2026-11-19-guard-residuals-closure.md)的常驻保护，不推翻其生产设计，也不取代原证据政策；无完整取代Note。
+本决定补充[共享合同收口](../../archived/process/2026-11-19-guard-residuals-closure.md)的常驻保护，不推翻其生产设计，也不取代原证据政策；无完整取代Note。
 
 ## 验证
 

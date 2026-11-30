@@ -37,17 +37,6 @@ Status: implemented
 - **靠 `await loader.await()` 判定 boot 成功**：实测 vendor 对 import 被拒的 entry **静默留空且无 fiber**，根部 await 照常 resolve。改为逐 entry 断言 ACTIVE——否则「patch 合并成功」会冒充「组合激活」，这正是本 Note 要堵的那类假绿。
 - **非 oracle 场景沿用 `compareWorkspace`（对两棵树）**：它按目录比，而同一目录的前后快照需要 Map 对 Map；且 `workspaceTree` 遇软链即拒绝，必须先剪枝再走。
 
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| 五台阶对表与状态 | [tests/failure-classes.md](../../../tests/failure-classes.md) `## 插件五台阶对表` | 状态列只写 有/部分/缺；补齐时同 diff 翻 |
-| 执行次序与完成判据 | [test-asset-definition](../../../.agents/skills/test-asset-definition/SKILL.md) | 只管次序，不复述对表与红线 |
-| 台阶四 level 1 证据 | [host-loader-composition.spec.ts](../../../tests/host/index/host-loader-composition.spec.ts) | 不证明 preset 级组合（level 2）、真模型、浏览器 |
-| Config 两脸判据 | 同上 | 两脸 = 注册面 + 渲染面；`DEFAULT_*` 常量或直调 `apply` 不算可配置性证据 |
-| 非写入场景「未变化」判据 | [replay-logic.mjs](../../../checks/lib/replay-logic.mjs) + [replay.e2e.mjs](../../../checks/lanes/replay.e2e.mjs) | 宿主态按前缀豁免；oracle 场景仍走完整树比较 |
-| coverage 双产出 | [.github/workflows/ci.yml](../../../.github/workflows/ci.yml) | 不进 pre-push（BUG-406） |
-
 ## 验证
 
 | 层 | 失败类 | 命令与负控（见过红） |

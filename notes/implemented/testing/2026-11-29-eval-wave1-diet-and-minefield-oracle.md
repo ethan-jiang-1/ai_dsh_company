@@ -2,10 +2,14 @@
 
 Status: implemented
 
+> Owns: `tools/lib/session/motion-trajectory-oracle.mjs#evaluateMotionTrajectory`
+> Pin: `tests/session/motion-trajectory-oracle.spec.ts`
+> Supersedes: 无
+
 > （2026-11-29）
 > 上游卡：[Eval Wave 1 问题卡](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)
 
-> 关联：延续 [Eval Wave 0 Note](2026-11-29-agent-eval-constitution-and-dsh-native-roadmap.md) 与 [native-runtime-observability](../process/2026-11-28-native-runtime-observability-and-diagnostics.md)，落地 Eval Wave 1。
+> 关联：延续 [Eval Wave 0 Note](../../archived/testing/2026-11-29-agent-eval-constitution-and-dsh-native-roadmap.md) 与 [native-runtime-observability](../process/2026-11-28-native-runtime-observability-and-diagnostics.md)，落地 Eval Wave 1。
 
 ## 决定
 
@@ -14,7 +18,7 @@ Status: implemented
 1. **Slice 1A（坏 Eval 减法与 8 项零消费者资产清账）**：
    - 清理 [probe.entry.mjs](../../../checks/lanes/probe.entry.mjs)：删去 `--full` 档内写死的旧模拟公司数字与正反皆过空壳正则及“失败静默换会话重试一次”遮蔽逻辑，未知参数统一 exit 2 并校严 `--port/--timeout/--concurrency`（且校验 `passCount === total`），明确聚焦轻量连通 `ping` 档（挂载 + `turn/end` + 回话 + persona 进 `system/message`）；同步清理 [docs/testing.md](../../../docs/testing.md)、[tests/README.md](../../../tests/README.md)、[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md) 与 [docs/contracts/cultivation.md](../../../docs/contracts/cultivation.md) 中 `--full` 过期声明；
    - 补齐 [asset-consumers.mjs](../../../tools/lib/repo/asset-consumers.mjs) 对真实消费链的识别（纳入 `package.json#scripts` 与 `docs/` 显式 `.mjs` 脚本路径，并修复 `basename.startsWith(\`${name}.\`)` 误把 `tests/**/<name>.spec.ts` 当成资产自身跳过导致漏算的缺陷），并对 `tests/CENSUS.generated.md` 原 8 项无消费者资产逐件处置，使 `无消费者资产: 0`：
-     - **直接退役（3 件，`git rm`）**：`presence-e2e`（能力已被 [presence-board.spec.ts](../../../tests/lib/presence/presence-board.spec.ts) 与 `product-team-e2e` 覆盖）、`propose-sampler-probe`（探索采样已由 `diagnose --tree` 取代）、`session-log-export-probe`（批量导日志探针已退役），同步收紧 [test-census.spec.ts](../../../tests/repo/budget/test-census.spec.ts) 硬顶 `MAX_SMOKES: 21 → 20`、`MAX_PROBES: 8 → 6` 并更新 [zstd.mjs](../../../tools/drivers/zstd.mjs)、[checks/README.md](../../../checks/README.md)、[behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs)（Wave 2 已吸收 `product-team-e2e`）与 `notes/implemented/testing/2026-11-29-exploratory-mining-dsh-native-sinking.md` 中失效脚本指针；
+     - **直接退役（3 件，`git rm`）**：`presence-e2e`（能力已被 [presence-board.spec.ts](../../../tests/lib/presence/presence-board.spec.ts) 与 `product-team-e2e` 覆盖）、`propose-sampler-probe`（探索采样已由 `diagnose --tree` 取代）、`session-log-export-probe`（批量导日志探针已退役），同步收紧 [test-census.spec.ts](../../../tests/repo/budget/test-census.spec.ts) 硬顶 `MAX_SMOKES: 21 → 20`、`MAX_PROBES: 8 → 6` 并更新 [zstd.mjs](../../../tools/drivers/zstd.mjs)、[checks/README.md](../../../checks/README.md)、[behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs)（Wave 2 已吸收 `product-team-e2e`）与 `notes/archived/testing/2026-11-29-exploratory-mining-dsh-native-sinking.md` 中失效脚本指针；
      - **保留并接入显式消费链（5 件）**：`diagnose-probe`（`package.json` `diagnose` 脚本 + 文档 + 本波 `evaluateMotionTrajectory` 集成）、`notes-audit-probe`（`package.json` `notes:audit` + [docs/testing.md](../../../docs/testing.md)）、`product-team-e2e`（[docs/contracts/delegation.md](../../../docs/contracts/delegation.md)；已于 Wave 2 升级吸收进 [behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs)）、`entry-probe`（[entry-probe.spec.ts](../../../tests/session/entry-probe.spec.ts) 补齐只读静态合同断言消费 `checks/lanes/entry-probe.entry.mjs`）、`ask-latency-probe`（[docs/guides/web-rpc.md](../../../docs/guides/web-rpc.md) 在 `ask_user_question` 窗口调参处显式指向 `probes/analyze/ask-latency-probe.mjs`）。
 2. **Slice 1B（离线轨迹 Minefield + `first-attempt` 穿透判分库 + `pnpm diagnose --tree` 接入）**：
    - 在 [session-diagnose.mjs](../../../tools/lib/session/session-diagnose.mjs) 的单遍规范事件解析 `summarizeSessionEvents` / `summarizeSessionTree` 内（严禁第二套 JSONL 扫描器）抽出三项结构化产出：`attempts`（统计 `assistant/attempt`、`llm/retry`、`assistant/message`、`toolErrors`、`toolNonZeroExits`、`teamFailures`、首末 `turn/end` 结果，算得 `firstAttemptSucceeded` / `finalSuccess` / `retryMasked`）、`totals.toolCallsByName`（分工具调用计数，支撑 `--tree` 频次诊断），与 `trajectory.actions`（仅读类型化字段且只对 `tool/call` 建 `callId` 错位防覆盖索引：`skill-invoke`、`file-read/write/edit`、`spawn-teammate`、`team-task-create`、`team-task`、`team-member`、`named-delegate`、`signoff-call`、`approval-asked/decided`、`present-call`、`present-gate`、`presented`）；`summarizeSessionTree` 明确分置 `memberName`（仅 `team/member.name`）与展示 `role`，避免 `subagent/catalog.label` 自由文本覆盖子代理真实 `preset`；
@@ -29,16 +33,6 @@ Status: implemented
 - **用新开关保留 `probe --full` 或跳过失败重试**：坏正则本身是正反皆过假绿，保留开关或加 `--no-retry` 只是留着会误报的工具债，改为明确只保留连通 `ping` 档并把语义/行为检验归口 Eval Wave 2/3。
 - **靠手工豁免表掩盖 8 个无消费者资产**：修复 `.spec.ts` 被误当自身文件跳过的缺陷并接通 `package.json#scripts` 与 `docs/` 显式脚本引用后，再同步淘汰 3 个僵尸资产，`tests/CENSUS.generated.md` 自然清零为 `0`。
 - **用全事件 `JSON.stringify` 正则或全局布尔标志实现 Minefield**：`docs/testing.md §3.9` 已证伪裸串扫描会被正文/提示词误伤；全局布尔 `hasSignoff` 放行二次超线写盘，必须用 `trajectory.actions` 类型化事件与节点时序状态机。
-
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| 轻量模型连通档 `ping` | [probe.entry.mjs](../../../checks/lanes/probe.entry.mjs) | 仅验挂载、`turn/end`、回话与 persona 进 `system/message`，不作行为断言 |
-| 资产消费者计算（CLI/docs/spec/lane） | [asset-consumers.mjs](../../../tools/lib/repo/asset-consumers.mjs) · [asset-lanes.mjs](../../../tools/lib/core/asset-lanes.mjs) | `MAX_SMOKES = 20`、`MAX_PROBES = 6`；`无消费者资产: 0` |
-| 规范轨迹/尝试次数提取与树归并 | [session-diagnose.mjs](../../../tools/lib/session/session-diagnose.mjs) · [diagnose-probe.mjs](../../../probes/analyze/diagnose-probe.mjs) | 只读事后分析，不向运行期模型注入任何上下文 |
-| 离线 Minefield 判分原语（6 红线 + DAG + `firstAttempt`） | [motion-trajectory-oracle.mjs](../../../tools/lib/session/motion-trajectory-oracle.mjs) | 纯函数 keyless；供 `diagnose --tree`、Tests 与 Eval Wave 2 共用 |
-| Keyless 单测与 DSH v4 zstd / mock 桥接验证 | [motion-trajectory-oracle.spec.ts](../../../tests/session/motion-trajectory-oracle.spec.ts) · [motion-trajectory-vendor-bridge.spec.ts](../../../tests/session/motion-trajectory-vendor-bridge.spec.ts) | 后者归 `tsconfig.test-vendor-bridge.json` |
 
 ## 验证
 

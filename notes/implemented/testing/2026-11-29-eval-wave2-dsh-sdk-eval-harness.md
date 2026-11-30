@@ -2,10 +2,14 @@
 
 Status: implemented
 
+> Owns: `tools/lib/eval/behavior-eval.mjs`
+> Pin: `tests/tools/behavior-eval.spec.ts`
+> Supersedes: 无
+
 > （2026-11-29）
 > 上游卡：[Eval Wave 2 问题卡](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)
 
-> 关联：延续 [Eval Wave 0 Note](2026-11-29-agent-eval-constitution-and-dsh-native-roadmap.md) 与 [Eval Wave 1 Note](2026-11-29-eval-wave1-diet-and-minefield-oracle.md)，落地 Eval Wave 2。
+> 关联：延续 [Eval Wave 0 Note](../../archived/testing/2026-11-29-agent-eval-constitution-and-dsh-native-roadmap.md) 与 [Eval Wave 1 Note](2026-11-29-eval-wave1-diet-and-minefield-oracle.md)，落地 Eval Wave 2。
 
 ## 决定
 
@@ -31,16 +35,6 @@ Status: implemented
 - **在生产 `company-pack` 或 `vendor/dsh/` 内硬改 `dsh-sdk-jsonrpc-server` 以注入默认 preset**：违反 `vendor/dsh` 只读铁律，且会把评估专用行为污染到普通用户部署；改为在测试专用 `tools/drivers/sdk-eval-preset-bridge.mjs` 用 `--patch` 只对评估子进程挂接，生产与上游零入侵。
 - **使用共享排练场 `runtime/rehearsal-workspace` 或在 `harness.start()` 前抓 `before` 快照**：共享目录会在多 trial 间串染文件状态；而在 `harness.start()` 前快照会把 `company-pack` 宿主的首次 bootstrap（24 个 `.dsh-company/` 初始化文件）误算为模型旁改动 `Mb`，实测改在 `harness.start()` 结算后采 `before` 并严格列举 7 个宿主 runtime 账本路径后，非账本 KB/业务文件篡改均精确计入 `Mb`。
 - **继续保留旧 `product-team-e2e.entry.mjs` 与新 `behavior-eval.entry.mjs` 并存**：既会突破 `MAX_SMOKES = 20` 硬顶，又会让含 `spawn_teammate` 手把手喂答案的旧脚本继续误导维护者；改为由 `behavior-eval` 升级吸收并同步退役旧入口。
-
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| `Rc/Mb` 差分、前置自检、无偏 `pass@k`/`pass^k` 与条件 NFR | [behavior-eval.mjs](../../../tools/lib/eval/behavior-eval.mjs) | 纯逻辑 keyless，`tools/lib/eval/` 无 `child_process`/网络；`T=0` 不除零、`M_old=1` 核心负翻转一票否决 |
-| 非喂答案场景定义、Trial 联合判分与 CLI 参数解析 | [behavior-eval-cases.mjs](../../../tools/lib/eval/behavior-eval-cases.mjs) | 含 `ceo-product-def-two-piece`；单测强制校验 prompt 零工具名泄漏 |
-| DSH-SDK 隔离多跑驱动与 `--mock` 故障注入 SSE 服务 | [behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs) · [sdk-eval-driver.mjs](../../../tools/drivers/sdk-eval-driver.mjs) · [sdk-eval-preset-bridge.mjs](../../../tools/drivers/sdk-eval-preset-bridge.mjs) | `kind: 'model'`，不进 `pnpm test` / `pre-push`；每次 trial 独立 `mkdtempSync` + `DSH_HOME` + `workspace-write` |
-| 资产注册、第 13 失败类台账与决策索引 | [asset-lanes.mjs](../../../tools/lib/core/asset-lanes.mjs) · [tests/failure-classes.md](../../../tests/failure-classes.md) · [decisions.md#d74](../../../docs/decisions.md#d74) | `ASSETS = 20 <= MAX_SMOKES(20)`；`product-team-e2e` 已退役 |
-| Keyless 单测与边界反例回归 | [behavior-eval.spec.ts](../../../tests/tools/behavior-eval.spec.ts) · [behavior-eval-cases.spec.ts](../../../tests/tools/behavior-eval-cases.spec.ts) | 16 用例毫秒级全覆盖，已纳入 `tsconfig.test-harness.json` |
 
 ## 验证
 

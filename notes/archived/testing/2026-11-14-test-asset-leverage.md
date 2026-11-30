@@ -1,6 +1,7 @@
 # Agent Note: 测试资产杠杆：从 legibility 到 leverage
 
 Status: implemented
+Archived: 2026-11-30
 
 > **2026-11-30 部分取代**：`notes-axes` 门禁随 notes/ 对齐 DSH 退役（D79）。本文第 5 条与 §验证 里的 notes-axes 行是**当时判据**；
 > 现行格式面 = `checks/gates/notes-format.mjs`，未覆盖缺口改写进 `## 后果` 并由收尾盲审点名。

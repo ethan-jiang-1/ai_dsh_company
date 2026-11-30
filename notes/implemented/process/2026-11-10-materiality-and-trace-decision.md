@@ -2,7 +2,11 @@
 
 Status: implemented
 
-> （2026-11-10 交付；材料性定义唯一家于 2026-11-27 迁至 `docs/policy.md §P1-B`，部分被 [2026-11-27-docs-architecture-and-dependency-alignment.md](2026-11-27-docs-architecture-and-dependency-alignment.md) 演进；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-10-materiality-and-trace-decision.md)）
+> Owns: `docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家`
+> Pin: `checks/gates/backlog-liveness.mjs`
+> Supersedes: 无
+
+> （2026-11-10 交付；材料性定义唯一家于 2026-11-27 迁至 `docs/policy.md §P1-B`，部分被 [2026-11-27-docs-architecture-and-dependency-alignment.md](../../archived/process/2026-11-27-docs-architecture-and-dependency-alignment.md) 演进；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-10-materiality-and-trace-decision.md)）
 > 研究依据 = [issue-bug-traceability](../../../_backlog/_archive/research/issue-bug-traceability/README.md)（实测盘点 + 判断与取舍）。
 > 前决定 = [五道门](2026-11-02-backlog-five-gates.md)（去向封闭集、审查记录；本篇在它上面补「落点解析」与缺陷轨的留痕裁决）。
 

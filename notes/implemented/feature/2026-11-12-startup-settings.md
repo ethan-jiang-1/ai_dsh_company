@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/src/host/startup/startup-store.ts`
+> Pin: `tests/host/startup/startup-store.spec.ts`
+> Supersedes: 无
+
 > （2026-11-12 落地；验证见下）
 
 > 部分取代：workspace 权威（会话 cwd 优先）、`wikiCheck` 新鲜度、选项读上限、模板安装路径见

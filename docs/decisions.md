@@ -68,14 +68,14 @@
 | <a id="d67"></a>D67 | 跨会话挂起审批走 `session/page` 投影重建，不新增宿主 API；读面失败须点名盘与原因 | [cross-session Note](../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md) · [diagnosable Note](../notes/implemented/feature/2026-11-21-diagnosable-failure-and-scope.md) |
 | <a id="d68"></a>D68 | 源码接手面 repo-closed 判据与 preset 挂载健康面：链接禁出仓，启动日志点名 broken | [handoff Note](../notes/implemented/process/2026-11-25-handoff-repo-closed-gates.md) |
 | <a id="d69"></a>D69 | DSH 原生 UX/UI 扩展（S1–S4）：零 vendor 改动与 L2/L3 禁区，聚合页签+全局总部 | [ux-upgrade Note](../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md) · [client-ui](./contracts/client-ui.md) |
-| <a id="d70"></a>D70 | `docs/` 架构主干与单向依赖：禁链 `_backlog/`；材料性与自授权收回政策层；子架构合入 `contracts/` | [docs-alignment Note](../notes/implemented/process/2026-11-27-docs-architecture-and-dependency-alignment.md) |
+| <a id="d70"></a>D70 | `docs/` 架构主干与单向依赖：禁链 `_backlog/`；材料性与自授权收回政策层；子架构合入 `contracts/` | [docs-alignment Note](../notes/archived/process/2026-11-27-docs-architecture-and-dependency-alignment.md) |
 | <a id="d71"></a>D71 | `root → docs/` 16 文件骨架（顶层 6 + 三分区）、UTF-8 字节预算、自动包目录与双向命令表 | [16-file alignment Note](../notes/implemented/process/2026-11-27-docs-16-file-standard-alignment.md) |
-| <a id="d72"></a>D72 | 13 维接手全绿护栏：双 owner 注入原语、全量 spec 进 tsc、137 单源包+三向依赖、总常驻预算与诊断自检 | [13d-readiness Note](../notes/implemented/process/2026-11-28-all-green-13d-readiness-closure.md) |
+| <a id="d72"></a>D72 | 13 维接手全绿护栏：双 owner 注入原语、全量 spec 进 tsc、137 单源包+三向依赖、总常驻预算与诊断自检 | [13d-readiness Note](../notes/archived/process/2026-11-28-all-green-13d-readiness-closure.md) |
 | <a id="d73"></a>D73 | Eval Wave 1：清理 probe 坏正则/8 项游离资产；离线 6 红线 Minefield+DAG+first-attempt 接入 `diagnose --tree` | [Wave 1 Note](../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md) |
 | <a id="d74"></a>D74 | Eval Wave 2：DSH-SDK 隔离多跑（`Rc/Mb=0` + 自检 + `pass^k` + `M_old=1` NFR + 三元组锁，吸收 `product-team-e2e`） | [Wave 2 Note](../notes/implemented/testing/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md) |
-| <a id="d75"></a>D75 | Eval Wave 3：DSH Feedback 脱敏回流、18 题行为集（4 对蜕变）与 Verifier Agresti-Coull Youden J 校准 | [Wave 3 Note](../notes/implemented/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) |
-| <a id="d76"></a>D76 | Eval Wave 4：按会话统计保依赖瘦身工具、硬红线下沉 `tools.guard()`、规则代谢与逃逸率/变异 | [Wave 4 Note](../notes/implemented/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) |
-| <a id="d77"></a>D77 | 12 维健康度收口（0.11.12）：强制 `pnpm run setup`、去客户端/宿主单例、封顶 74 门禁、瘦身常驻上下文与 R4 棘轮 | [12-dim remediation Note](../notes/implemented/process/2026-11-30-12-dim-health-remediation.md) |
+| <a id="d75"></a>D75 | Eval Wave 3：DSH Feedback 脱敏回流、18 题行为集（4 对蜕变）与 Verifier Agresti-Coull Youden J 校准 | [Wave 3 Note](../notes/archived/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) |
+| <a id="d76"></a>D76 | Eval Wave 4：按会话统计保依赖瘦身工具、硬红线下沉 `tools.guard()`、规则代谢与逃逸率/变异 | [Wave 4 Note](../notes/archived/testing/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md) |
+| <a id="d77"></a>D77 | 12 维健康度收口（0.11.12）：强制 `pnpm run setup`、去客户端/宿主单例、封顶 74 门禁、瘦身常驻上下文与 R4 棘轮 | [12-dim remediation Note](../notes/archived/process/2026-11-30-12-dim-health-remediation.md) |
 | <a id="d78"></a>D78 | DSH 插件五台阶内化：对表（`tests/failure-classes.md`）= 唯一家，执行单 `test-asset-definition` 步骤 2 + 包层指针 = 触发点 | [五台阶 Note](../notes/implemented/testing/2026-11-30-dsh-five-step-ladder-gap-closure.md) |
 | <a id="d79"></a>D79 | notes/ 全量对齐 DSH：`{lifecycle}/{class}` 闭集 + 统一格式 + 归档哈希封存 + 四分处置 | [对齐 Note](../notes/implemented/process/2026-11-30-dsh-agent-note-alignment.md) |
 
@@ -88,4 +88,4 @@
 | <a id="d35"></a>D35 | notes 分类 owner 文件 + `notes-liveness` 门禁（2026-11-30 退役；树/格式/封存由 D79 承接） | [notes/README](../notes/README.md) · [D79](#d79) |
 | <a id="d45"></a>D45 | run bundle 物理单元 v1（home 持身份；身份与入口已由 D51/D52 取代） | [RFC run-bundle-install-unit](../notes/archived/architecture/2026-10-24-run-bundle-install-unit.md) · [D52](#d52) |
 | <a id="d48"></a>D48 | 目录独立启动 = 隔离 home + web profile + copy 骨架（产品入口已由 D52 取代） | [standalone-deployment](../notes/archived/process/2026-10-25-standalone-deployment.md) · [D52](#d52) |
-| <a id="d59"></a>D59 | SA/SQA 专职委派子人格与域审计制（2026-11-09 退役；SyRS/IRS/V&V 按需指派，质量环归 D60） | [退役 Note](../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md) · [D60](#d60) |
+| <a id="d59"></a>D59 | SA/SQA 专职委派子人格与域审计制（2026-11-09 退役；SyRS/IRS/V&V 按需指派，质量环归 D60） | [退役 Note](../notes/archived/simplification/2026-11-09-retire-sa-sqa.md) · [D60](#d60) |

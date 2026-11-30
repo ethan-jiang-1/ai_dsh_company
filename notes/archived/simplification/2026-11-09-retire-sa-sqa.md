@@ -1,6 +1,7 @@
 # Agent Note: 退役 system-architect / system-qa presets
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-09 交付；SA/SQA preset、父级委托行、模型 specialist、support/patch、文档/测试/探针同步删除；worker family 保留）
 

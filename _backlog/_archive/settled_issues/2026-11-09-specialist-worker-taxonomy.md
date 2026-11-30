@@ -9,7 +9,7 @@ opened: 2026-11-09
 >
 > 后续：SA/SQA 已退役，见 [退役卡](2026-11-09-retire-sa-sqa.md)。
 >
-> **结论/去向**：note — [退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)。
+> **结论/去向**：note — [退役 Note](../../../notes/archived/simplification/2026-11-09-retire-sa-sqa.md)。
 >
 > 审查：agent — 用户批准方案 A；P-L 真探针 + 全门禁绿；去向 = Note。
 >

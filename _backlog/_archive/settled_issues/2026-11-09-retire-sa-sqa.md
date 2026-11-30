@@ -9,7 +9,7 @@ opened: 2026-11-09
 >
 > 审查：agent — 用户明确要求清理两个旧 preset；删除后 worker family 保留；全门禁绿。
 >
-> **结论/去向**：note — [退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)。
+> **结论/去向**：note — [退役 Note](../../../notes/archived/simplification/2026-11-09-retire-sa-sqa.md)。
 
 **问题与期望结果：** 前一轮把 `system-architect` / `system-qa` 升成 specialist，但用户要求清理这两个旧思路 preset。需要删除目录与所有接线，让 worker family 成为唯一执行面，并同步测试资产/文档，避免死引用。
 
@@ -23,4 +23,4 @@ opened: 2026-11-09
 - `pnpm test tests/presets` 73、`preset-smoke` 6+3、`pnpm test` 1297、`typecheck`、`verify`、`lint`、`dup` 全绿。
 - 红配方：把 `system_architect` 行临时加回 CEO → `delegation-composition` 的 namedProfiles 红；还原绿。
 
-**关闭条件：** 以上全绿，且新 [退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md) 已写入；当前文档不再声称 SA/SQA 存在。历史 SA/SQA Notes 已归档，证据保留。
+**关闭条件：** 以上全绿，且新 [退役 Note](../../../notes/archived/simplification/2026-11-09-retire-sa-sqa.md) 已写入；当前文档不再声称 SA/SQA 存在。历史 SA/SQA Notes 已归档，证据保留。

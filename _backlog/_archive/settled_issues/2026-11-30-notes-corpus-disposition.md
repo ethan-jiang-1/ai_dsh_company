@@ -1,15 +1,15 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-30
 ---
 
 # notes 存量四分处置：159 篇 implemented 的删 / 合并 / 归档 / 留 + 锚点回填
 
-> 立卡：2026-11-30（用户点名：「都到这么一个节骨眼儿，有一个清理打扫卫生的机会，就好好打扫」）｜ 状态：待落地 ｜ 毕业：做 ｜ 类型：Task ｜ 可关闭：否 ｜ 审查：agent（实现后交独立只读盲审）｜
+> 立卡：2026-11-30（用户点名：「都到这么一个节骨眼儿，有一个清理打扫卫生的机会，就好好打扫」）｜ 状态：已结 ｜ 毕业：做 ｜ 类型：Task ｜ 可关闭：是 ｜ 审查：agent（语义回填 + 独立子代理判定；108/108）｜
 >
-> **结论/去向**：implementation — 提交 + [伞卡](../../notes/implemented/process/2026-11-30-notes-owner-anchored-edges.md)（伞卡；清理本身不另立决定 Note，规则住伞卡与 notes/README.md）
+> **结论/去向**：implementation — 提交 + [伞卡](../../../notes/implemented/process/2026-11-30-notes-owner-anchored-edges.md)（伞卡；清理本身不另立决定 Note，规则住伞卡与 notes/README.md）
 
-**问题与期望结果：** 2026-11-30 的迁移把 159 篇 implemented 按新骨架排好了，但没有做语义代谢：99 篇没有 `## 后果`、87 篇还带旧 `## 状态事实与载体` 表、30 个文件名带 round/wave/batch/e2e、67 篇只有 note→note 入链。现有[处置工作表](../_archive/research/notes-consistency/2026-11-30-disposition-worklist.md)给出 keep 117 / merge 36 / delete 3 / split 1，批次稿 16 篇单列；这一轮按三边判据逐篇执行，并把 keep 的锚点补上。
+**问题与期望结果：** 2026-11-30 的迁移把 159 篇 implemented 按新骨架排好了，但没有做语义代谢：99 篇没有 `## 后果`、87 篇还带旧 `## 状态事实与载体` 表、30 个文件名带 round/wave/batch/e2e、67 篇只有 note→note 入链。现有[处置工作表](../research/notes-consistency/2026-11-30-disposition-worklist.md)给出 keep 117 / merge 36 / delete 3 / split 1，批次稿 16 篇单列；这一轮按三边判据逐篇执行，并把 keep 的锚点补上。
 
 **当前情况：** 工作表是按迁移前坐标生成的逐篇判断（读标题、节集、`## 决定`、`## 输掉的方案`，并对 delete/merge 做过全仓 ripgrep 入链分类）。它不是判决，本轮要逐篇复核；删除清单在 §删除清单 点名。旧载体表是 `Owns` 的天然迁移源（71 篇表里点名了 pack 路径），回填后删表。
 
@@ -52,10 +52,10 @@ opened: 2026-11-30
 
 ## 进度
 
-- **2026-11-30 · 立卡**：读[处置工作表](../_archive/research/notes-consistency/2026-11-30-disposition-worklist.md)、
-  [workspace 卡](../_archive/settled_issues/2026-11-30-notes-dsh-agent-note-alignment.md)、三份研究材料；
+- **2026-11-30 · 立卡**：读[处置工作表](../research/notes-consistency/2026-11-30-disposition-worklist.md)、
+  [workspace 卡](2026-11-30-notes-dsh-agent-note-alignment.md)、三份研究材料；
   确认 keep 117 / merge 36 / delete 3 / split 1、批次稿 16。
-- **2026-11-30 · 机制依赖**：[三边机制卡](../_archive/settled_issues/2026-11-30-notes-owner-anchored-edges.md) 首片已落（`notes-format`
+- **2026-11-30 · 机制依赖**：[三边机制卡](2026-11-30-notes-owner-anchored-edges.md) 首片已落（`notes-format`
   三边 + 真树红证）；本卡等机制收口后开工。
 - **2026-11-30 · 第一波**：归档 `docs-dsh-alignment` / `handoff-gap-closure-round2` / `handoff-gap-closure-round3` /
   `second-layer-gates`（封存 4 件，manifest 199→203）；删除 3 篇收据（`docs-layer-restructure` / `handoff-gap-closure` /
@@ -75,7 +75,10 @@ opened: 2026-11-30
 - **2026-11-30 · 三张机制卡结项**：三边 / issue→note 边界 / 提示词面契约已过独立盲审并归档到 `_backlog/_archive/settled_issues/`；活跃 backlog 只剩本卡。
 
 - **2026-11-30 · 语义回填 A/B/C**：独立只读子代理三批 45 篇，落 39 篇 owner（A 14 / B 12 / C 13）+ 4 篇手工（wave3/4、five-step、snapshots）；SKIP 5（v2 manifest 已归档、internal-english/ux-upgrade/fresh-checkout/ci-fresh/guard-residuals 无单一面）；三边 **76/123**。
+- **2026-11-30 · 语义回填 D + 尾巴**：D 批 14 篇；`internal-english` → `content/AGENTS.md`、`ci-fresh` → `tools/dev/setup.mjs` 手工补 owner；`guard-residuals` 作为 C17 批次稿归档；三边 **92/122**；旧载体表累计删 40（15+25），剩 23 篇待 E/F 后删。
 - **2026-11-30 · 撞 owner 清零**：`delegation-control.ts#registerDelegationControl` 拆 `#subagentRows`；`src/README.md` 让给 src-tests 对齐、UI demo 改 `docs/contracts/client-ui.md`；`docs/policy.md` 拆 `#P6`。`notes:audit` 重复 owner 0 组。
+
+- **2026-11-30 · 收口**：E/F 两批 32 篇 + 手工尾巴落完；14 篇多决定轮次/收据稿归档；108/108 三边齐全；旧 `## 状态事实与载体` 表清零；Card 2 归档。
 
 ## 落地证据
 

@@ -2,9 +2,13 @@
 
 Status: implemented
 
+> Owns: `tests/support/company-slot-runtime.ts`
+> Pin: `tests/client/ux/register-s2-ux.spec.ts`
+> Supersedes: 无
+
 > （2026-11-29）
 
-> 关联：承接 [端到端探索挖矿 → DSH 原生快资产下沉与慢探针瘦身](2026-11-29-exploratory-mining-dsh-native-sinking.md) 与 [Wave 1 实施 Note](../../archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，完成测试资产 4 波次整备的 Wave 2 客户端测试全面现代化。
+> 关联：承接 [端到端探索挖矿 → DSH 原生快资产下沉与慢探针瘦身](../../archived/testing/2026-11-29-exploratory-mining-dsh-native-sinking.md) 与 [Wave 1 实施 Note](../../archived/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)，完成测试资产 4 波次整备的 Wave 2 客户端测试全面现代化。
 
 ## 决定
 
@@ -29,15 +33,6 @@ Status: implemented
 - **保留 `register-s3-ux.ts` 中的手写假 `ctx` 兜底 `else` 分支**：所有调用方均已迁移至真 Cordis `Context` / `SlotTestRuntime`，保留只为假测试服务的死分支既拉低分支覆盖又掩盖生命周期语义；删除该分支后 `register-s3-ux.ts` 回到 100%/100%。
 - **上调 `link-debt.json` 基线绕过合并 25 支 spec 产生的旧路径链接**：按硬红线逐一重定向活文档与归档缺陷卡中的指针至合并后目标 spec，保持 `link-debt` `4/0/0` 零放松且所有归档缺陷卡的红/绿复跑命令均可直接执行。
 - **将 `company-hq.spec.ts` 拆分为两支文件**：保留与 `src/client/ux/company-hq.tsx` 一一镜像的单文件结构以收敛 `tests/client/` 文件数（`91 → 67`），同时在文件内完成 `SlotTestRuntime`、HMR `dispose()` 与零 `.wk-*` 全量迁移。
-
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| 客户端 `SlotTestRuntime` + `LocaleRuntime` 共享底座 | [tests/support/company-slot-runtime.ts](../../../tests/support/company-slot-runtime.ts) | 仅客户端测试面（`tsconfig.test-client.json`）；零假 `SlotRegistry` |
-| 全客户端注册模块 HMR `dispose()` 覆核 | [company-client-lifecycle-and-surface.spec.ts](../../../tests/client/company-client-lifecycle-and-surface.spec.ts) + `tests/client/ux/*.spec.ts` + [command-scope-hint.spec.ts](../../../tests/client/startup/command-scope-hint.spec.ts) | 含 `register-s1..s4-ux`、`company-resources`、`company-turn-tail`、`contextual-actions`、`command-scope-hint`、`attention-observers` |
-| `tests/client/` 收口基数与零 `.wk-*` / 零假 `slots` | `tests/client/**/*.spec.ts`（67 支，其中 `i18n/` 3 支） | CSS 源码合同仍归 `client-css.spec.ts` / `motion-css.spec.ts` / `client-face.spec.ts` |
-| 历史缺陷与测试清单生成物 | [tests/BUG-COVERAGE.generated.md](../../../tests/BUG-COVERAGE.generated.md) / [tests/CENSUS.generated.md](../../../tests/CENSUS.generated.md) | 零 `BUG-nnn` 守卫丢失；285 支 spec 全数由 4 套 `tsconfig.test-*.json` 100% 覆盖 |
 
 ## 验证
 

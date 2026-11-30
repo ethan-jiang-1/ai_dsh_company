@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `packages/company-pack/README.md#交付形态`
+> Pin: `checks/gates/dev-product-parity.mjs`
+> Supersedes: 无
+
 > （2026-11-02；0.7.1 发布字节与验证证据见下）
 > 上游：[FAQ 26 Harness 发行版对齐卡](../../../_backlog/_archive/settled_issues/2026-11-02-harness-release-alignment.md)
 > 外部规范：`_faq_on_digested/26_harness-release`（研究材料，不是 DSH 合同；DSH 合同仍以 `vendor/dsh` 钉住 tag 为准）

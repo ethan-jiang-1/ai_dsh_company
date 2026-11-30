@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/lib/core/asset-lanes.mjs`
+> Pin: `tests/repo/budget/asset-lanes.spec.ts`
+> Supersedes: 无
+
 > （B/C/A 三件 2026-11-13 落地）
 
 > **部分取代**：第 6 项「`coverage:ratchet` 进 pre-push 无条件全量执行」已于 2026-11-27 被 [2026-11-27-prepush-fast-path-and-test-budget](../process/2026-11-27-prepush-fast-path-and-test-budget.md) 取代；同日 [2026-11-27-prepush-decouple-live-lanes-and-single-vitest](../process/2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md) 将真入口面（`client-load`/`preset`/`replay`）从 `git push` 阻塞链解耦至开发收口 `pnpm smoke:surface` 与 `release:verify` 强制兜底（每周 CI 另覆盖 `replay`、`coverage:ratchet` 与 `channel-matrix`）。
@@ -103,17 +107,6 @@ Status: implemented
 | census 漂移（红） | 手改 `tests/CENSUS.generated.md` 的「冒烟 32 → 99」后跑 spec | `AssertionError: census 是生成物：运行 node tools/repo/test-census.mjs --write`；重新生成 → `Tests 3 passed` |
 | census 一致性（绿） | `node tools/repo/test-census.mjs --write` | `已写 144 行（冒烟 32 / 探针 69 / 门禁 71 / spec 246；未分类 69 = 全部探针）` |
 | 探针登记 | `pnpm vitest run tests/repo/budget/test-census.spec.ts` | 3 passed（探针双向一致、失败类词表、冒烟 0 未分类） |
-
-## 状态事实与载体
-
-- 事实：**资产 lane 的唯一家 = lane 注册表**；pre-push 按面补跑；每周全量 keyless。
-- 唯一入口：`tools/lib/core/asset-lanes.mjs`（lane 成员 + 规则 + 纯匹配）、`checks/pre-push-surfaces.mjs`（取范围 + 跑）、
-  `checks/lanes/keyless-lane.mjs`（全量）、`tests/repo/budget/asset-lanes.spec.ts`（空间完备门）；
-  执行下限的唯一入口 = `checks/audit/coverage-ratchet.mjs` + `checks/lib/coverage-baseline.mjs` + `checks/lib/coverage-baseline.json`；
-  失败类决策表 = `tests/failure-classes.md`；账本三列 = `close-out-definition` / `agent-note-definition` skill；盘子 = `tools/repo/test-census.mjs` → `tests/CENSUS.generated.md`（生成物），一致性 = `tests/repo/budget/test-census.spec.ts`。
-- 读载体：`tests/README.md`「按面触发」一段、`checks/README.md` quick-select、`.githooks/pre-push` 头注、
-  `checks/INDEX.generated.md`（生成物）。
-- 一致性判据：`fast-lane.mjs` 从注册表派生；spec 双向校验；weekly 成员 = `laneOf('weekly')` 的 classic 子集。
 
 ## 未覆盖轴
 

@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `_backlog/research/README.md#一个研究题长什么样`
+> Pin: `checks/gates/backlog-liveness.mjs`
+> Supersedes: 无
+
 > （2026-10-30；用户当轮授权——「借鉴 ai_dsh_deep_research 的思路安排 research 与归档 research」，
 > 取舍由用户拍板：全套落地 + 归档索引保留消费者/产出摘要列）
 

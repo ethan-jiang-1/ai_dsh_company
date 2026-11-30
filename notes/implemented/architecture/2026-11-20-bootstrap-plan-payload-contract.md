@@ -29,18 +29,6 @@ planBootstrap对既存文件产出无payload的skip；待创建种子和角色�
 - skip要求携带来源：执行者本就先跳过，不读取来源；独立skip分支表达真实行为，避免携带无用信息。
 - 为旧双来源形状增加宽松Adapter，或顺手集中delivery规则解码：前者保留旧维护义务，后者需要另一组信任与失败政策，不属本切片。
 
-## 状态事实与载体
-
-| 事实 | 唯一入口 | 读载体 / 写载体 |
-|---|---|---|
-| 合法计划形状 | BootstrapEntry | 两计划生产者写；applyBootstrap读；不持久化该计划 |
-| 内容来源选择 | payload.kind | source相对pack，content内联；执行者只消费已选来源 |
-| 执行结果 | BootstrapResult | 原created/skipped/warnings；文件系统检查仍归原执行者 |
-| 编译期拒绝 | [bootstrap spec](../../../tests/host/run-bundle/bootstrap.spec.ts)的类型见证 | pnpm typecheck实际包含host spec；Vitest不检查ts-expect-error |
-| 文件行为 | [bootstrap spec](../../../tests/host/run-bundle/bootstrap.spec.ts)、[roster spec](../../../tests/host/run-bundle/roster-backfill.spec.ts) | 真实临时盘与tracked业务锚点；不从新类型生成expected |
-
-主题检索已核对[content试点](../testing/2026-11-20-quality-prevention-contract-pilot.md)、[产品类型单源](2026-11-11-product-type-single-source.md)与[状态根写门](../../archived/bug-fix/2026-11-13-state-root-write-gate-sweep.md)。本决定补充内部计划约束，不取代其内容保障、类型选择或文件系统保护；无旧决定被推翻。
-
 ## 验证
 
 | 层 | 失败类 | 实跑与负控（见过红） |

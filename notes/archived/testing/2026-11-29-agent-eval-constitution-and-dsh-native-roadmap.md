@@ -1,6 +1,7 @@
 # Agent Note: 产品 Agent 行为评估宪章内化与 DSH 原生四波次路线（Eval Wave 0）
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-29）
 > 取代：无（与既定 Note 共存）

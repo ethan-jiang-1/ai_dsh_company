@@ -1,6 +1,7 @@
 # Agent Note: 测试治理制度棘轮：宪章 × 流程 × 元门禁
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-14 落地）
 

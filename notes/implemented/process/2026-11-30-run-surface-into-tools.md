@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/dev/env.sh`
+> Pin: `tests/repo/structure/runtime-layout.spec.ts`
+> Supersedes: 无
+
 > （2026-11-30）
 > 取代：部分取代 [2026-10-07 四用途顶层化](../../archived/process/2026-10-07-driver-purpose-top-level.md) 的 S1（`dev/` → 顶层 run/）
 
@@ -30,17 +34,6 @@ Status: implemented
 - **照抄姊妹仓的 tools/ 顶层入口**：`script-index` 判 `tools/` 顶层散件 → `FAIL script-index: tools/ 顶层有散件（入口必须进三个用途组之一）：tools/env.sh`（本轮真跑红）。要把名字放在 tools 顶就得放宽该门禁，等于为方便削弱「入口必进三组」规则。
 - **旧 README 留成 stub 指向新家**：旧目录仍在根，用户诉求（不在根目录）没有解决，且多一份会腐烂的第二指针。
 - **overlay 放 tools/overlays/**：多开一个非三组的顶层子目录，与上一条同病；放 `tools/dev/` 与「把仓库跑起来」同组，语义与门禁都对。
-
-## 状态事实与载体
-
-| 事实 | 唯一载体 | 边界 |
-|---|---|---|
-| 启动入口（双 home / 裸 `dsh` 拦截 / pre-push） | [tools/dev/env.sh](../../../tools/dev/env.sh) | 位于根下两层，仓库根由 `dirname/../..` 反推；只做环境兜底，不做构建 |
-| 三个启动 overlay 及其用途 | [tools/dev/overlays/](../../../tools/dev/overlays) 各文件头注 | dev-only，不进 tarball；用 `--patch` 一次性叠加 |
-| 启动配置 vs 运行残留的分离 | [runtime-layout.spec.ts](../../../tests/repo/structure/runtime-layout.spec.ts) | 断言 `tools/dev/overlays/` 只有三个 tracked 件、旧目录不存在 |
-| 旧前缀复发防线 | [retired-path.mjs](../../../checks/gates/retired-path.mjs) 手工表（旧前缀 → `tools/`） | 活跃 Markdown 反引号 + 脚本注释命中即红；`_backlog/**`、`notes/archived/**`、`snapshots/**` 不扫 |
-| 运行环境现在时语义 | [run-ops §1](../../../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离) · [tools/README](../../../tools/README.md) | 一处事实一个家：run-ops 管机制与排障，tools/README 管「启动配置住哪」 |
-| 顶层布局面 | [AGENTS.md](../../../AGENTS.md)「布局」表 | 旧行删除，`tools/` 行写入日常入口与 overlay 位置 |
 
 ## 未覆盖轴
 

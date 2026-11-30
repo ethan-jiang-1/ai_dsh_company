@@ -52,20 +52,6 @@ Status: implemented
 - **把 pnpm 从 README 完全删掉**：DSH CLI 的 plugin 子命令确实转发给 pnpm；删掉会让缺失诊断
   更不可发现。保留为安装器依赖 + 诊断。
 
-## 状态事实与载体
-
-- **事实**：tarball 0.11.9 = 137 entries（原 268）；`lib/types` 3（两个 exports 入口 + 被引用的 cultivation 声明）；无 `.map`/`sourceMappingURL`；
-  manifest 无 scripts/devDeps/workspace；client inject = 9 条组合边 + primitives；shipped README
-  = README.shipped.md；shipped 文本的未限定 dev 路径 = 0（cordis 的 3 处带「不随包」）。
-- **唯一入口**：`pnpm release --prepare`（`export-dist` 内 sanitize + check）；
-  `pnpm release:shape`（对现有 `_dist` 复跑判据）；`pnpm company` / `company-entry` /
-  `client-load`（真安装/真页面）。
-- **读载体 / 写载体**：读 = `packages/company-pack/README.shipped.md` + `tools/lib/release/shipped-shape.mjs`
-  + `tests/repo/release/shipped-shape.spec.ts`；写 = 新增/改 shipped 字节先改 sanitizer/checker，
-  再改 source，最后 `pnpm release --prepare` 重打。
-- **环境坏法**：README 链接在仓库内和包内是两套判定；bundle 注释可能在字符串/模板里；`inject`
-  两种语义（factory arrival / 组合排序）；`PLATFORM_MODULES` 是 vendor 钉树的只读事实。
-
 ## 验证
 
 - `pnpm release --prepare --force`：ALL PASS（shipped-shape 137 entries；tarball inventory 137；

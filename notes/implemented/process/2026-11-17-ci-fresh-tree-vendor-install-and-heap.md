@@ -2,6 +2,10 @@
 
 Status: implemented
 
+> Owns: `tools/dev/setup.mjs`
+> Pin: 无 — 存量未钉住
+> Supersedes: 无
+
 > 2026-11-17 只读 L1 评估后的修理轮。红态全部来自 GitHub Actions 真实 run 的 log（本机暖树不可复现）；
 > 搜过 notes/：archived [2026-09-27-enforcement-channel-and-boundaries](../../archived/process/2026-09-27-enforcement-channel-and-boundaries.md)
 > 已登记「mdast 三件套经 `vendor/dsh/package.json` 解析，裸 checkout 无 store 即 MODULE_NOT_FOUND」的解析锚决定——
@@ -49,16 +53,6 @@ Status: implemented
   解析不到就该炸且点名，缺的是把前提装上，不是把炸藏起来。
 - **为 attachment WARN 建门禁或改 lane 静默它**：低频低爆不配门禁；静默会吞掉上游真改动
   （上游若新增悬空 inject，这条通道是唯一会响的哨）。
-
-## 状态事实与载体
-
-- **现状事实**：verify 在新鲜 checkout 上的依赖面 = 「根 install + vendor install」两步（CI 三个 job 已装上）；
-  `setup` 全量构建在 2GB 默认 heap 下会 OOM，runner 上需显式放宽；attachment→trajectory WARN 是**预期信号**
-  （它的家 = [cordis.patch.yml](../../../packages/company-pack/cordis.patch.yml) 注释，不在本 Note 复述第二份）。
-- **载体（谁读）**：下次改 CI/workflow 或升 pnpm 的人（本 Note）；看到 preset-smoke 这条 WARN 的新 agent
-  （patch 注释就地解答）；CI 排障者（红态 run id + 本 Note 验证表）。
-- **形状一致性**：本 Note 与 [.github/workflows/ci.yml](../../../.github/workflows/ci.yml)、
-  [.github/workflows/fresh-clone.yml](../../../.github/workflows/fresh-clone.yml) 同 diff；路径/命令以 workflow 文件为现行家，本 Note 不逐字复述。
 
 ## 后果
 

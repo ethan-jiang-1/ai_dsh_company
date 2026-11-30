@@ -1,6 +1,7 @@
 # Agent Note: 落地语义修正：AGENTS.md 把“落地/走流程”说清楚
 
 Status: implemented
+Archived: 2026-11-30
 
 > （2026-11-13 落地；验证见下）
 

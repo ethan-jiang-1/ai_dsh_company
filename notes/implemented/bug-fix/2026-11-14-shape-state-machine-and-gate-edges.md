@@ -53,15 +53,6 @@ Status: implemented
 - **175 让门禁真跑命令**：`verify` 会从秒级变分钟级，且有副作用；执行归 `pnpm test` / pre-push。
 - **174 跟随 symlink 再判内容**：链接目标仍可能在仓外、且 Notes 是冻结决策记忆；直接禁链接形状更简单。
 
-## 状态事实与载体
-
-| 项 | 内容 |
-|---|---|
-| 事实 | 结构 = 归一化后「围栏/注释/行内代码」之外的行；未闭合注释是根因错误；company 路径的 `..` 一律 unsafe；门禁证据要能被提交/命令真实解析 |
-| 唯一入口 | `lib/markdown-shape.ts`（三种容器）、`host/run-bundle/company-root.ts`（段校验）、`checks/gates/fix-evidence.mjs`、`checks/gates/notes-tree.mjs` |
-| 读载体 | `/prd check`、`/req check`、present 闸门、`pnpm verify` |
-| 契约测试 | `tests/lib/docs/prd-check.spec.ts`、`tests/lib/docs/requirements-check.spec.ts`、`tests/host/contract/file-shape-agreement.spec.ts`、`tests/checks/fix-evidence.test.mjs`、`tests/checks/notes-tree.test.mjs` |
-
 ## 验证
 
 | 层 | 失败类 | 负控（见过红） |
