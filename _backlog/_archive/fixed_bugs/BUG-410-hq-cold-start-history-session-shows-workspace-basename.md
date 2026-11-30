@@ -6,7 +6,7 @@ opened: 2026-11-28
 
 # BUG-410：冷启动未打开的历史会话在 HQ 总览显示工作区目录名，与左侧栏「未命名」口径不一致
 
-> 严重级别：P2（展示不一致：冷启动打开总部总览时，尚未水合标题的非空白历史会话在左侧栏显示「未命名」，在 HQ「公司会话」列表却回退显示工作区目录名 `company-workspace`）｜发现：2026-11-28｜状态：已修（`acbeb827` / `a586b619`）｜审查：独立只读盲审两轮通过（`cb8cce44-b1f2-40a6-84de-e920b6427d70`，0 阻断）｜留痕：Note [2026-11-28-flagship-ux-ui-dsh-showcase.md](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
+> 严重级别：P2（展示不一致：冷启动打开总部总览时，尚未水合标题的非空白历史会话在左侧栏显示「未命名」，在 HQ「公司会话」列表却回退显示工作区目录名 `company-workspace`）｜发现：2026-11-28｜状态：已修（`acbeb827` / `a586b619`）｜审查：独立只读盲审两轮通过（`cb8cce44-b1f2-40a6-84de-e920b6427d70`，0 阻断）｜留痕：Note [2026-11-28-flagship-ux-ui-dsh-showcase.md](../../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md)
 
 ## 症状
 

@@ -9,9 +9,9 @@
 |---|---|
 | 冒烟 | 20 |
 | 探针 | 6 |
-| 结构门禁 | 74 |
+| 结构门禁 | 73 |
 | keyless spec 文件 | 298 |
-| 门禁自测（tests/checks） | 13 |
+| 门禁自测（tests/checks） | 15 |
 | fast lane | 4 |
 | surface lane | 6 |
 | weekly lane | 12 |
@@ -68,6 +68,6 @@
 | ask-latency-probe | analyze | 会话持久化 | example | 1 |
 | diagnose-probe | analyze | 会话持久化 | example | 2 |
 | explore-evidence-probe | analyze | 会话持久化 | example | 1 |
-| notes-audit-probe | analyze | 文档指针 | example | 2 |
+| notes-audit-probe | analyze | 文档指针 | example | 3 |
 | orient-probe | analyze | 会话持久化 | example | 5 |
 | cdp-probe | browser-visual | client UI | example | 14 |

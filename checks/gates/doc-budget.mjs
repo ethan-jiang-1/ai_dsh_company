@@ -20,9 +20,9 @@ export const HEADROOM_FLOOR = 0.05
 export const MAX_PROSE_LINE_CHARS = 350
 
 export const DOC_BYTE_BUDGETS = [
-  ['notes/AGENTS.md', 1152],
-  ['notes/implemented/AGENTS.md', 704],
-  ['notes/archived/AGENTS.md', 640],
+  ['notes/AGENTS.md', 1024],
+  ['notes/implemented/AGENTS.md', 512],
+  ['notes/archived/AGENTS.md', 544],
   ['_backlog/bugs/AGENTS.md', 1216],
   ['_backlog/_archive/fixed_bugs/AGENTS.md', 1152],
   ['tests/AGENTS.md', 960],
@@ -69,7 +69,7 @@ export const DOC_BYTE_BUDGETS = [
   ['tests/README.md', 20864],
   ['README.md', 7680],
   ['_backlog/README.md', 22016],
-  ['notes/README.md', 17536],
+  ['notes/README.md', 16896],
   ['packages/company-pack/README.md', 21760],
 ]
 

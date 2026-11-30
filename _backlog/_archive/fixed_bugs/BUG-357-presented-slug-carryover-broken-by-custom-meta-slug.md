@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（审计背书静默丢失：`presented=true` 的对外承诺是「归档/搬迁后按 slug 延续」，但写入方一律用**目录名剥日期**当 slug，读取方 `scanCatalogEntries` 用 **`meta.md` 里的 `slug:`**（`BUG-232` 判据）查询；两者不等时，成品一进 `deliverables-archive/` 就从「已交付」掉成「未核」）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（自定义 slug 归档仍 presented、旧账本回退生效）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：成品身份单一派生）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：成品身份单一派生）
 
 ## 症状
 

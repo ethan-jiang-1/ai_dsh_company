@@ -14,7 +14,7 @@
 | **改角色、配置、UI、宿主、委派、数据或发布** | [contracts/](./contracts/)（按主题选合同） | [src/README](../packages/company-pack/src/README.md) · [content-charter.md](./contracts/content-charter.md) |
 | **跑开发环、环境隔离、调试阶梯、demo 或发布** | [guides/](./guides/)（[dev-loop](./guides/dev-loop.md) · [run-ops](./guides/run-ops.md)） | [demo-scenes.md](./guides/demo-scenes.md) · [release-runbook.md](./guides/release-runbook.md) |
 | **判授权、红线、维护面与测试证据门槛** | [policy.md](./policy.md) · [testing.md](./testing.md) | [checks/README.md](../checks/README.md) · [snapshots/README.md](../snapshots/README.md) |
-| **查架构决策（D 号）与为什么选 A 不选 B** | [decisions.md](./decisions.md) | 对应 [notes/implemented/](../notes/implemented/README.md) |
+| **查架构决策（D 号）与为什么选 A 不选 B** | [decisions.md](./decisions.md) | 对应 [notes/implemented/](../notes/implemented/AGENTS.md) |
 | **查术语映射、包自动目录、命令表或面例外** | [reference/](./reference/) | [package-catalog.generated.md](./reference/package-catalog.generated.md) · [commands.md](./reference/commands.md) · [glossary.md](./reference/glossary.md) |
 
 ## 推荐阅读顺序

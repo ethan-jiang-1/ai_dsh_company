@@ -46,7 +46,7 @@ function section(text, heading) {
   return normalizeDocument(text).split('\n').slice(range.start + 1, range.end).join('\n')
 }
 ```
-**实测复现**：在 `## 修复证据` 节内放一个示例围栏代码块（内含 `` - 改动面：`packages/company-pack/src/index.ts` ``），正文不写任何真字段，`fix-evidence` 的 `field()` 仍直接从围栏代码块内提取出 `packages/company-pack/src/index.ts`。同理，[notes-liveness.mjs](../../../../checks/gates/notes-liveness.mjs) 与 [proposals.mjs](../../../../checks/gates/proposals.mjs) 用同一裸切片判“非空节”，节内只要有一对空围栏或注释即被判为“有正文”。
+**实测复现**：在 `## 修复证据` 节内放一个示例围栏代码块（内含 `` - 改动面：`packages/company-pack/src/index.ts` ``），正文不写任何真字段，`fix-evidence` 的 `field()` 仍直接从围栏代码块内提取出 `packages/company-pack/src/index.ts`。同理，`notes-liveness.mjs` 与 [proposals.mjs](../../../../checks/gates/proposals.mjs) 用同一裸切片判“非空节”，节内只要有一对空围栏或注释即被判为“有正文”。
 
 ### 1.3 活漏洞 C：路径与闸门第二事实源（只测读不测写，`prd-gate` 混合分隔符静默绕过）
 
@@ -65,7 +65,7 @@ function section(text, heading) {
 ### 1.5 缩水 E & F：象征性变异与“箭头即合规”棘轮
 
 - **P1 4 消费者差分跳票**：原定同一语料跑 `prd-check / requirements-check / prd-gate / fix-evidence` 未做，结案时以一句 `- 4 消费者真命令面差分 → 决定：…prd-gate 真 ctx 面留后续卡` 塞进 Note `## 未覆盖轴` 销账。
-- **门禁变异只砍 1 刀**：75 道门禁里仅 9 个文件有 `tests/checks/*.test.mjs`；[gate-mutation.test.mjs](../../../../tests/checks/gate-mutation.test.mjs) 仅对 4 道门禁各替换 1 行最表层 `if`（连同 diff 新建的第 75 道门禁 [notes-axes.mjs](../../../../checks/gates/notes-axes.mjs) 自己都没测变异，`fix-evidence` 的 `shallowSkipped` 静默跳过分支仍零测试）。
+- **门禁变异只砍 1 刀**：75 道门禁里仅 9 个文件有 `tests/checks/*.test.mjs`；[gate-mutation.test.mjs](../../../../tests/checks/gate-mutation.test.mjs) 仅对 4 道门禁各替换 1 行最表层 `if`（连同 diff 新建的第 75 道门禁 `notes-axes.mjs` 自己都没测变异，`fix-evidence` 的 `shallowSkipped` 静默跳过分支仍零测试）。
 - **`notes-axes` 门禁只认箭头符号**：生效日设为次日 `2026-11-15`（豁免了本卡自己的 Note），只扫 `notes/implemented/`（迁 `archived/` 即失明），且不验三分类词表、不验 `→` 右侧目标是否存在——任何一句空话带 `→` 即可过关。
 
 ---

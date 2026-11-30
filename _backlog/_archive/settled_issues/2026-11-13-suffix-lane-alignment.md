@@ -9,7 +9,7 @@ opened: 2026-11-13
 >
 > 审查：agent — 四条命令实跑、naming-contract/verify 全绿；`.spec.ts` 偏差已登记理由
 >
-> **结论/去向**：note — [2026-11-13-suffix-lane-alignment.md](../../../notes/implemented/2026-11-13-suffix-lane-alignment.md)
+> **结论/去向**：note — [2026-11-13-suffix-lane-alignment.md](../../../notes/implemented/testing/2026-11-13-suffix-lane-alignment.md)
 >
 > **授权边界**：用户 2026-11-13 给出四行对齐表并明确「一次做对」。卡上方案不额外授权，按用户点名实施。
 

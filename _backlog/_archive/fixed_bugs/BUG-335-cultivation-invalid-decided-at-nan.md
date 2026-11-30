@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（UI 读模型健壮性：非标准或手改培养记录的 `decidedAt` 在面板直接显示 `NaN-NaN-NaN NaN:NaN`）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（非法 ISO 回退原串、`timeParts` 有 invalid 档）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 3 时间片段防线；机械修复）。
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 3 时间片段防线；机械修复）。
 
 ## 症状
 

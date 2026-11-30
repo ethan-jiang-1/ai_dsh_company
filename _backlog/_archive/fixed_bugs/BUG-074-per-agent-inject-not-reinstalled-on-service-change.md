@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P2（次要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note [`notes/implemented/2026-11-11-inject-reentrancy-false-positive.md`](../../../notes/implemented/2026-11-11-inject-reentrancy-false-positive.md)
+> **留痕**：Note [`notes/implemented/bug-fix/2026-11-11-inject-reentrancy-false-positive.md`](../../../notes/implemented/bug-fix/2026-11-11-inject-reentrancy-false-positive.md)
 > **审查**：agent — 根因证伪（误报）；inject-reentrancy spec 六项；红证 = 把 WeakSet 挪进 callback 1 failed
 
 ## 症状

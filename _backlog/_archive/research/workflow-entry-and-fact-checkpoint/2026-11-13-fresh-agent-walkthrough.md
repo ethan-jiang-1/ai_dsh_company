@@ -19,7 +19,7 @@ intent: 记录一个 fresh-context agent 按仓库文档走完加工环路的实
 | 4 | `_backlog/issues/README.md:5-7` | 活跃清单 | 只有一张 1490 行探索卡 |
 | 5 | 该卡 `:6-9`、`:1473-1489` | 一个可落地的改动 | `待落地` + `去向=implementation`，但正文「不改产品代码」；验收是「每面跑一轮」 |
 | 6 | `docs/guides/dev-loop.md:32-41`、`docs/policy.md:7-17` | 任务源与 Plan Mode | 问题卡（含 `待落地`）不是任务源；无 RFC/点名则报告后停 |
-| 7 | `notes/README.md:16`、`notes/proposed/README.md:3-31`、wiki Note `:118` | RFC/Note 载体与触发 | FTS 有形状无卡；触发写在研究材料（>100–200 页） |
+| 7 | `notes/README.md:16`、`notes/proposed/AGENTS.md:3-31`、wiki Note `:118` | RFC/Note 载体与触发 | FTS 有形状无卡；触发写在研究材料（>100–200 页） |
 | 8 | `tests/README.md:27-41`（尤其 `:35`）、`src/README.md:10-16`、`docs/contracts/data-model.md:7-12` | 新持久化路径的登记义务 | 只能从 tests README 看到 carrier-registry；data-model 没有 readers 列 |
 | 9 | `src/index.ts:155-159`、`checks/lib/carrier-registry.mjs`、`checks/gates/company-root-carriers.mjs:81-83` | 命令注册与写入口 | 实际注册 5 个命令；未登记写入口 verify 红 |
 | 10 | `close-out-definition/SKILL.md:19-51`、`notes/README.md:61-66` | 收尾次序与门禁 | 六行回执；notes 门只查状态行与 `## 决定` |

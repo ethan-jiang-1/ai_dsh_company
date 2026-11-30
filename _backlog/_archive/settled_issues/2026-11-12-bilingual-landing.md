@@ -7,7 +7,7 @@ opened: 2026-11-12
 
 > 立卡：2026-11-12 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：用户 — 2026-11-12「只要界面上呈现部分有支持中英文的问题，就是 TAB、Label、button 这些」；agent — en/zh 真页面 + 1669 tests
 >
-> **结论/去向**：note — [表达层双语实施 Note](../../../notes/implemented/2026-11-12-i18n-expression-role-pilot.md)（范围 = 界面可见文案；I2/I3 不做）
+> **结论/去向**：note — [表达层双语实施 Note](../../../notes/implemented/feature/2026-11-12-i18n-expression-role-pilot.md)（范围 = 界面可见文案；I2/I3 不做）
 
 ## 原始意图（用户原话）
 

@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（状态错乱 + 资源泄漏：切换会话或关闭面板过程中若旧存储的 `open(stored)` 拒绝，异步回调无视 `cancelled` 标志继续删 key、调 `sessions.create` 新建无人认领会话并覆写 `localStorage`）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（卸载后 reject 不删 key、`sessions.create` 0 次）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 3 效应恢复点守卫；机械修复）。
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 3 效应恢复点守卫；机械修复）。
 
 ## 症状
 

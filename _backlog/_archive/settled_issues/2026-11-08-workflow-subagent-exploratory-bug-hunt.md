@@ -7,7 +7,7 @@ opened: 2026-11-08
 
 > 立卡：2026-11-08 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 收口证据见 §9–§9.11 与各 Note，未跑面已列
 >
-> **结论/去向**：note — 八轮探索 + 资产先行（A/B）；BUG-045–060 全部修复归档；决策记忆 = [探索测试的资产策略](../../../notes/implemented/2026-11-10-exploration-asset-strategy.md)；研究材料随题归档（[题名页](../research/workflow-subagent-exploration/README.md)）。
+> **结论/去向**：note — 八轮探索 + 资产先行（A/B）；BUG-045–060 全部修复归档；决策记忆 = [探索测试的资产策略](../../../notes/implemented/testing/2026-11-10-exploration-asset-strategy.md)；研究材料随题归档（[题名页](../research/workflow-subagent-exploration/README.md)）。
 >
 > 用户 2026-11-09 晚答复：**继续探索**（此前「是否扩面」的 🔒 已解除）；本卡回 `推敲中`，
 > 修复后验证轮已执行，见下方「修复后验证」。
@@ -123,14 +123,14 @@ dev profile 旧安装副本导致的假阳性**，已迁 `fixed_bugs`。继续�
 
 | 卡 | 根因组 | 去向 |
 |---|---|---|
-| [BUG-045](../fixed_bugs/BUG-045-subagent-retry-depth-budget-bypass.md)（P1） | A 声明↔运行时双源 | [single-source Note](../../../notes/implemented/2026-11-09-delegation-surface-single-source.md) |
+| [BUG-045](../fixed_bugs/BUG-045-subagent-retry-depth-budget-bypass.md)（P1） | A 声明↔运行时双源 | [single-source Note](../../../notes/implemented/architecture/2026-11-09-delegation-surface-single-source.md) |
 | [BUG-049](../fixed_bugs/BUG-049-model-contract-retry-drift.md) | A | 同上 |
-| [BUG-047](../fixed_bugs/BUG-047-worker-family-handbook-scope.md) | B family 边界按 ID 白名单 | [handbook Note](../../../notes/implemented/2026-11-09-handbook-worker-family.md) |
-| [BUG-046](../fixed_bugs/BUG-046-parent-cannot-verify-child-preset-depth.md) | C 可见面窄于引擎语义 | [identity Note](../../../notes/implemented/2026-11-09-subagent-identity-observable.md) |
+| [BUG-047](../fixed_bugs/BUG-047-worker-family-handbook-scope.md) | B family 边界按 ID 白名单 | [handbook Note](../../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md) |
+| [BUG-046](../fixed_bugs/BUG-046-parent-cannot-verify-child-preset-depth.md) | C 可见面窄于引擎语义 | [identity Note](../../../notes/implemented/feature/2026-11-09-subagent-identity-observable.md) |
 | [BUG-048](../fixed_bugs/BUG-048-ui-golden-brand-name-drift.md) | D 验收资产未同 diff 刷新 | 卡内 + `tests/README.md` 映射 |
-| [BUG-051](../fixed_bugs/BUG-051-worker-orchestrator-leaf-cap-contract.md)（P2） | E 声明面/执行面分裂（过度承诺） | [capability surface Note](../../../notes/implemented/2026-11-10-capability-surface-enforcement.md) |
+| [BUG-051](../fixed_bugs/BUG-051-worker-orchestrator-leaf-cap-contract.md)（P2） | E 声明面/执行面分裂（过度承诺） | [capability surface Note](../../../notes/implemented/architecture/2026-11-10-capability-surface-enforcement.md) |
 | [BUG-052](../fixed_bugs/BUG-052-worker-leaf-control-surface.md)（P2） | E 声明面/执行面分裂（漏声明） | 同上 |
-| [BUG-053](../fixed_bugs/BUG-053-cancel-does-not-abort-subagent-retry.md)（P1） | F 阻塞原语没有取消语义 | [cancellation Note](../../../notes/implemented/2026-11-10-blocking-tool-cancellation.md) |
+| [BUG-053](../fixed_bugs/BUG-053-cancel-does-not-abort-subagent-retry.md)（P1） | F 阻塞原语没有取消语义 | [cancellation Note](../../../notes/implemented/architecture/2026-11-10-blocking-tool-cancellation.md) |
 
 **2026-11-10 修复收口（E/F）**：第五/六/七轮新发现的 051/052/053 已按根因分两组修复归档——
 E = control 工具 per-agent 安装（worker family 不装）+ fan-out 改成父代理 brief 预算（preset 去掉
@@ -216,7 +216,7 @@ A3 验收：负控 label 不命中；`COO（运营与交付）` / `CFO（财务�
 
 ### 9.7 A 批执行结果（2026-11-10 晚）
 
-> 决策记忆 = [探索测试的资产策略](../../../notes/implemented/2026-11-10-exploration-asset-strategy.md)
+> 决策记忆 = [探索测试的资产策略](../../../notes/implemented/testing/2026-11-10-exploration-asset-strategy.md)
 > （ROI 六条、入口语义、输掉的方案与验证/未验面）。
 
 - **A1**：`checks/lib/surface-matrix.mjs` + `checks/audit/surface-matrix-audit.mjs` + spec（14 tests）。

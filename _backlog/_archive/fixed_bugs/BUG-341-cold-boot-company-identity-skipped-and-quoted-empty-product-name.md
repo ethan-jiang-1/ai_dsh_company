@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P1（重要：两个缺陷互相掩护——冷启动 `sessions.list` 尚在 `pending` 导致 `loadIdentity` 直接退出、永不重试；一旦真实读到出厂 `company.md`，`parseCompanyIdentity` 未解引号又会把侧栏品牌 `DreamTeamBrandName` 渲染成字面量 `''`）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（冷启动 `sessions.list` 到位自动读取、`productName: ''` 渲染 `brand.name`）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（P1 client 冷启动与品牌解析；材料性）。
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（P1 client 冷启动与品牌解析；材料性）。
 
 ## 症状
 

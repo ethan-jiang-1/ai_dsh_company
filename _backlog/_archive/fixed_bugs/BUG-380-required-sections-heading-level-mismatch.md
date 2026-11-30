@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（开关与实现不符：BUG-373 的修复把 `/delivery check` 的必填小节改成结构判据，代码用 `/^#{1,6}\s+(.*)$/` 接受任意级标题，再交给 `sectionStructuralText`——而后者只匹配二级标题（`^[ ]{0,3}##\s+…`）。交付规则是**内容**（`content/delivery-modes/<id>/delivery-rules.json`，可随部署/内容包演进）：一旦有人把 needle 写成 `### 3.1 Response`，即使文档里真有这一节，也会永远报「缺 section」并把交付闸门挡死）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（标题层级透传）
 >
-> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：标题层级透传）
+> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/bug-fix/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：标题层级透传）
 
 ## 症状
 

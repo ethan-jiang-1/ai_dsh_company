@@ -8,10 +8,10 @@ settled: 2026-11-28
 
 > 立卡：2026-11-28 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立只读子代理三轮盲审：首轮 3 blocker + 二轮 2 blocker 全清，三轮 PASS 0 blocker）
 >
-> **结论/去向**：note — [DSH 原生优先运行态可观测与多角色诊断探针体系实现 Note](../../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)
+> **结论/去向**：note — [DSH 原生优先运行态可观测与多角色诊断探针体系实现 Note](../../../notes/implemented/process/2026-11-28-native-runtime-observability-and-diagnostics.md)
 
 **问题与期望结果：** 2026-11-28 复盘一场 25 分钟、3 角色（CEO + CMO + VP-Eng）、189 步、248 次工具调用的真实立项跑测（`smart-power-monitoring`）时发现：整场跑测期间 Web 日志仅有 1 条启动告警 + 4 条模型列表拉取，**company-pack host 运行期留痕几乎为零**；事后排查必须手写一次性解压脚本、人工追子会话 UUID、人工算 token/耗时/重试浪费。期望在**充分继承 DSH 原生能力、不造第二事实源**的前提下，补齐运行态「该留的痕迹都留」（命令、会话决策、进程跃迁三层留痕），并建立「现场自检 + 实时原生观察 + 一键离线多角色体检」的三档可观测闭环，让任何真实跑测在出问题或结束后 10 秒内定位卡点、成本浪费、闸门决策与越界行为。
-**当前情况：** 已于 2026-11-28 按三切片全部实施落地并通过全量门禁、真实 3 角色长会话验证与独立只读子代理三轮盲审（0 blocker），实现 rationale 与红→绿证据已落 [实现 Note](../../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)。关联的 4 项基础代码缺陷 [BUG-420](../fixed_bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)–[BUG-423](../fixed_bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md) 已先期修复归档。
+**当前情况：** 已于 2026-11-28 按三切片全部实施落地并通过全量门禁、真实 3 角色长会话验证与独立只读子代理三轮盲审（0 blocker），实现 rationale 与红→绿证据已落 [实现 Note](../../../notes/implemented/process/2026-11-28-native-runtime-observability-and-diagnostics.md)。关联的 4 项基础代码缺陷 [BUG-420](../fixed_bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)–[BUG-423](../fixed_bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md) 已先期修复归档。
 **未决问题：** 无。
 **下一步：** 已结归档；后续若在连续 3–5 场真实立项跑测中发现高频可量化反模式，另立新卡评估是否需要运行期干预。
 
@@ -134,4 +134,4 @@ settled: 2026-11-28
   - `source run/env.sh && pnpm diagnose --tree --session --Users-bowhead-ai_dsh_company-runtime-rehearsal-workspace--/8c9a7da7` → `0.65s` 完成（`ROLES=3`、`steps=189`、`tools=248`、`cacheHit=98.2%`、3 项反模式 0 误报）
   - `pnpm verify && pnpm notes:audit && pnpm typecheck && pnpm lint && pnpm dup && pnpm test` → 全绿；`git -C vendor/dsh status --porcelain` 为空
   - 独立只读子代理三轮盲审（首轮 3 blocker + 二轮 2 blocker 全清，三轮 `PASS (0 blockers)`）
-- **实现 Note**：[2026-11-28-native-runtime-observability-and-diagnostics.md](../../../notes/implemented/2026-11-28-native-runtime-observability-and-diagnostics.md)
+- **实现 Note**：[2026-11-28-native-runtime-observability-and-diagnostics.md](../../../notes/implemented/process/2026-11-28-native-runtime-observability-and-diagnostics.md)

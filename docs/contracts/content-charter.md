@@ -1,6 +1,6 @@
 # 内容宪章：按寿命分层，按成本抽象
 
-> **读法**：新增或修改角色、能力、方法、模板、流程、政策前先答第 5 节四问；本文件是归位与抽象层次的唯一合同（理由 = [落地 Note](../../notes/implemented/2026-11-10-content-charter.md)）。
+> **读法**：新增或修改角色、能力、方法、模板、流程、政策前先答第 5 节四问；本文件是归位与抽象层次的唯一合同（理由 = [落地 Note](../../notes/implemented/process/2026-11-10-content-charter.md)）。
 > 执行步骤住 [capability-addition-definition](../../.agents/skills/capability-addition-definition/SKILL.md)，机械不变量住 [checks/gates/](../../checks/gates/)，层内清点住 [content/README](../../packages/company-pack/content/README.md) 与 [manifest.json](../../packages/company-pack/content/manifest.json)。
 
 ## 1. 一句话

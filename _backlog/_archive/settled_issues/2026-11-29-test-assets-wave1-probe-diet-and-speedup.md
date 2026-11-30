@@ -7,7 +7,7 @@ opened: 2026-11-29
 
 > 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（0c6eaad6-c8b1-430c-8a92-54f3fa0366cc，三轮独立只读盲审 0 Blocker PASS）
 >
-> **结论/去向**：note — [Wave 1 实施 Note](../../../notes/implemented/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)
+> **结论/去向**：note — [Wave 1 实施 Note](../../../notes/implemented/testing/2026-11-29-test-assets-wave1-probe-diet-and-speedup.md)
 
 **问题与期望结果：** 2026-11-29 全仓测试资产只读审计显示：`probes/` 积压 **63 支探针（10,031 LOC）**，全部标 `状态：常驻`，其中 **40 支（5,528 LOC）为 9–11 月一次性真模型探索僵尸**（零消费者、需 `DEEPSEEK_API_KEY`）、另有 **11–15 支过期视觉/节点探针**（对应 `snapshots/visual/<panel>/` 早已删除）；同时 `tests/tools/company-static-audit.spec.ts` 在 Vitest 内重复跑全仓 TS TypeChecker 扫描，独占 `pnpm test` 耗时 **13.6s（21%）**；`checks/lanes/revoke-recovery.entry.mjs:46` 仍轮询已删 v2 路径 `kb/deliverables-index.json` 每次白烧 60s 超时，`channel-matrix` 被误标 `kind: 'browser'`。期望以零产品行为风险完成第一波大减法与止血，显著降低维护面并提速秒级回归环。
 **当前情况：** 前置宪章与底座（Wave 0，提交 `12de1183`：`docs/testing.md §3.10–11`、`tests/failure-classes.md` 武器梯队、`.agents/skills/test-asset-definition/SKILL.md`、`SlotTestRuntime` 源码面接入）已合入 `master`。本卡是测试资产整备 4 波次（Wave 1→4）的首波独立可执行工作包。

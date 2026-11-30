@@ -6,7 +6,7 @@ intent: 说明梦之队旗舰 UX/UI 单文件交互 HTML 原型的设计意图�
 # 梦之队旗舰 UX/UI 完整交互原型与设计意图说明
 
 > **直接打开原型**：双击或浏览器打开同目录 [`dream-team-flagship-prototype.html`](dream-team-flagship-prototype.html)（零外部 CDN/字体依赖，100% 离线可运行）。
-> **对应真实现**：[`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md`](../../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md) · [`docs/contracts/client-ui.md`](../../../../docs/contracts/client-ui.md) · [`packages/company-pack/src/README.md`](../../../../packages/company-pack/src/README.md)。
+> **对应真实现**：[`notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md`](../../../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) · [`docs/contracts/client-ui.md`](../../../../docs/contracts/client-ui.md) · [`packages/company-pack/src/README.md`](../../../../packages/company-pack/src/README.md)。
 
 ## 1. 为什么单独沉淀一份完整 HTML 原型
 

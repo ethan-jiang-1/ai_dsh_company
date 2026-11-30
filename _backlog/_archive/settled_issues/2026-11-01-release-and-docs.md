@@ -11,7 +11,7 @@ opened: 2026-11-01
 > README/pack/workspace README、profile/runtime-map/data-model/release/project-map/guides、
 > CHANGELOG、`dist-manual`/`doc-budget`/`md-links` 门禁；验收 = `release --verify` 全绿 + `pnpm verify`/
 > `pnpm test`。registry 不启用、Windows/容器不承诺（明确登记，不是漏做）。去向 = 实施记录
-> [v2 manifest Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2-manifest.md)。
+> [v2 manifest Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md)。
 
 ## 问题与期望结果
 

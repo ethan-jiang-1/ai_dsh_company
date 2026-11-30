@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（同一实体两副脸：`rowsFromTeamView`（live）里 CEO 的 `status` 是 `idle`、`currentTasks` 是 `["CEO work"]`；`presenceFromEvents`（从 `team/*` 事件回放/重建）里同一个 CEO 恒为 `status: 'inactive'`、`currentTasks: null`。判定「CEO 现在在做什么」的在场页，在页面刷新/回放场景下会显示 CEO **没有任何进行中任务**，而 live 视图说他在做 task-1）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（身份/任务与 live 一致）
 >
-> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：live/replay 行构造同源）
+> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/bug-fix/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：live/replay 行构造同源）
 
 ## 症状
 

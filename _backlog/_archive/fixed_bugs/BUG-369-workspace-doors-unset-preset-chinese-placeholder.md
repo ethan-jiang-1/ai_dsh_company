@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2·低影响（机器可见面口径：`doorsFromSessions` 用**展示用中文串**当 preset 值，直接进 `workspace_doors` 工具的 JSON 输出——模型在英文任务里读到中文字段值；同时该值把「未设置」编码成一个合法字符串，无法与真的名叫 `(未选 preset)` 的 preset 区分）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（缺失用 null，不用展示串）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369）
 
 ## 症状
 

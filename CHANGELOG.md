@@ -188,7 +188,7 @@
 
 - 无用户可见行为变化：基座升 pin `dsh-v0.2.1-rc.5`（兼容台账加列，`release-smoke` 全链重验）；
   README 兼容段改为 rc.5 为当前基线、rc.2 转历史。证据见
-  `notes/archived/2026-11-05-pin-upgrade-0.2.1-rc.5.md`。
+  `notes/archived/process/2026-11-05-pin-upgrade-0.2.1-rc.5.md`。
 
 ## 0.8.7 — 2026-11-03
 

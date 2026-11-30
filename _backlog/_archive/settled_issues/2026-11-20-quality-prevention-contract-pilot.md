@@ -7,7 +7,7 @@ opened: 2026-11-20
 
 > 立卡：2026-11-20 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 2026-11-20 独立只读子代理归档复核：8 条验收逐条有承接、Note「未覆盖轴」无验收销账、去向 note 与两条 Note 成立、迁档/索引/链接闭合，0 BLOCKER；实施期独立审 `6c46964c` / `c20e19ec` / `a8b73d33` 见实施 Note
 >
-> **结论/去向**：note — [实施Note](../../../notes/implemented/2026-11-20-quality-prevention-contract-pilot.md) + [bootstrap 局部试点 Note](../../../notes/implemented/2026-11-20-bootstrap-plan-payload-contract.md)。用户 2026-11-20接受content首批、形成计划并授权自主实施。动态矩阵、独立业务锚点、3共享分支与2接线负控及原开发入口修订已落地；证据与维护边界归Note。
+> **结论/去向**：note — [实施Note](../../../notes/implemented/testing/2026-11-20-quality-prevention-contract-pilot.md) + [bootstrap 局部试点 Note](../../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)。用户 2026-11-20接受content首批、形成计划并授权自主实施。动态矩阵、独立业务锚点、3共享分支与2接线负控及原开发入口修订已落地；证据与维护边界归Note。
 >
 > 来源：用户 2026-11-20「这个研究要结合本 REPO……再挖挖看本着现状如何改善，想明白后/研究清楚后，我们需要思考如何落地」；研究题 = [quality-prevention](../research/quality-prevention/README.md)。
 >
@@ -32,7 +32,7 @@ opened: 2026-11-20
 
 **追加研究结论：** 首批content试点提交为 `d8b07b5c`；随后按用户指令形成[生产源头研究](../research/quality-prevention/2026-11-20-production-source-prevention.md)。当前生产已有不少集中owner与边界保护；可行手段是原始规则转已验证领域值、用联合类型排除非法计划组合、减少降级证据复制。源码审阅与compiler可行性负控支持局部收益，不证明已有产品bug或总体缺陷率改善。
 
-**源码试点：** 研究提交为 `b0d88f4b` 后用户「继续」，会话明确承接bootstrap局部类型试点，用户随后再次要求继续。当前两个计划生产者与执行者均改用显式payload联合，删除创建文件缺来源兜底与双来源优先级，skip不读取载荷；内部计划形状收窄，原落盘与文件系统检查保持。决定与实跑证据归[源码试点Note](../../../notes/implemented/2026-11-20-bootstrap-plan-payload-contract.md)。
+**源码试点：** 研究提交为 `b0d88f4b` 后用户「继续」，会话明确承接bootstrap局部类型试点，用户随后再次要求继续。当前两个计划生产者与执行者均改用显式payload联合，删除创建文件缺来源兜底与双来源优先级，skip不读取载荷；内部计划形状收窄，原落盘与文件系统检查保持。决定与实跑证据归[源码试点Note](../../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)。
 
 **生产源头深化结论：** 用户重申「改完了提交之后……research一下，在生产源头是不是有手段……更容易防范」；bootstrap试点 `a542d799` 仅覆盖局部内部构造，不能替代该问题。[深化研究](../research/quality-prevention/2026-11-20-production-source-design.md)按历史A/B/C/D链核对：集合派生、catalog一次可用性判断、presence降级传播已在生产起作用；新增规则领域解码最值得评估，但不是已证实故障或自动实施项。
 
@@ -41,7 +41,7 @@ opened: 2026-11-20
 ## 用户确认与下游申请
 
 - 申请日期 / 接收方：2026-11-20 / 用户。
-- 受理与授权：用户明确接受content首批、整理计划并自主落地直至产出，实施记录为[已交付Note](../../../notes/implemented/2026-11-20-quality-prevention-contract-pilot.md)。
+- 受理与授权：用户明确接受content首批、整理计划并自主落地直至产出，实施记录为[已交付Note](../../../notes/implemented/testing/2026-11-20-quality-prevention-contract-pilot.md)。
 - 已确认：研究结合本仓、以本卡承接、范围为content合同族及相关维护入口，质量以实跑证据为准；不另开指纹/presence/catalog实施队列。
 - 当前追加：生产源头研究已独立提交；用户「继续」后承接研究推荐的bootstrap局部试点。仅排除非法内部计划组合，不扩到delivery/presence/catalog重构；本卡保留研究与两批实施的真实去向。
 - 关闭（2026-11-20）：不另提交申请——剩余候选按触发再开新卡引用本卡与归档研究；本卡去向 = note（两条实施 Note），不再等待下游受理。
@@ -130,7 +130,7 @@ opened: 2026-11-20
 ## 落地证据
 
 - 改动面：`tests/checks/content-family.test.mjs`、`tests/support/content-worlds.mjs`、`tests/tools/content-contract.spec.ts`、`tests/host/run-bundle/bootstrap.spec.ts`、`tests/host/commands/delivery-command.spec.ts`、`tests/tools/kb-seeds.spec.ts`、`packages/company-pack/src/host/run-bundle/bootstrap.ts`、`_backlog/methods/validation-design.md`、`_backlog/methods/bug-fix.md`、`.agents/skills/close-out-definition/SKILL.md`。
-- 实跑：`pnpm test tests/tools/content-contract.spec.ts`（11 tests）；`node tests/checks/content-family.test.mjs`（5/5）；`pnpm test:checks`（11 PASS / 0 FAIL）；`pnpm test`（265 files / 2346 tests）；`pnpm verify`、`pnpm typecheck`、`pnpm lint`、`pnpm dup` 通过——证据与未覆盖轴见[实施 Note](../../../notes/implemented/2026-11-20-quality-prevention-contract-pilot.md)。
+- 实跑：`pnpm test tests/tools/content-contract.spec.ts`（11 tests）；`node tests/checks/content-family.test.mjs`（5/5）；`pnpm test:checks`（11 PASS / 0 FAIL）；`pnpm test`（265 files / 2346 tests）；`pnpm verify`、`pnpm typecheck`、`pnpm lint`、`pnpm dup` 通过——证据与未覆盖轴见[实施 Note](../../../notes/implemented/testing/2026-11-20-quality-prevention-contract-pilot.md)。
 
 ## 事实与读者
 

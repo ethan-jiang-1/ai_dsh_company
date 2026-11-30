@@ -7,8 +7,8 @@ opened: 2026-11-09
 # BUG-052：worker leaf 的工具面仍可见 `list_subagents` / `send_to_subagent`，与“无 control”声明不一致
 
 > 严重级别：P2（次要）｜发现：2026-11-09｜状态：已修（2026-11-10：修复就绪 → 修复已落地 → 已修）
-> 来源：2026-11-09 修复后第六轮（W6-A）。关联：[worker family 设计 Note](../../../notes/implemented/2026-11-09-presets-delegation-model.md)、
-> [worker/researcher 边界 Note](../../../notes/archived/2026-11-09-specialist-worker-taxonomy.md)。
+> 来源：2026-11-09 修复后第六轮（W6-A）。关联：[worker family 设计 Note](../../../notes/implemented/architecture/2026-11-09-presets-delegation-model.md)、
+> [worker/researcher 边界 Note](../../../notes/archived/architecture/2026-11-09-specialist-worker-taxonomy.md)。
 > 审查：agent — 对照「已修判定」逐条核过；真红→绿与真装配工具目录见「修复落地」。
 
 ## 症状
@@ -84,4 +84,4 @@ beta 的 user message 数 2 → 2，**没有注入**。运行时防住了跨 par
 - **环境事实**：第一次 wave6 在只跑 `tsc -b` 后仍看到 control（`lib/index.js` 是旧 bundle）；
   `tsdown` 重建 bundle 后复跑才得到上面的目录（BUG-050 同型教训）。
 - **全量**：`pnpm verify` / `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm dup` 绿（同提交）。
-- 决定与输掉的方案 = [capability surface Note](../../../notes/implemented/2026-11-10-capability-surface-enforcement.md)。
+- 决定与输掉的方案 = [capability surface Note](../../../notes/implemented/architecture/2026-11-10-capability-surface-enforcement.md)。

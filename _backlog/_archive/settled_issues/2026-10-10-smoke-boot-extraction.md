@@ -10,7 +10,7 @@ opened: 2026-10-10
 > ba38ca2；第二批 7 个 + 模块扩展 = 本轮提交）。模块扩 `patch: string[]` / `onEmptyCookie` /
 > `dumpBodyOnError` + 三处 boot 健壮性；两处铁律钉值（entry-probe read-only、replay workspace-write
 > 死代码）逐字节未动；entry-probe 的 token 交换留 3 行本地块（报文不在批准统一清单）。
-> 判据与红绿证据 = [2026-10-10-smoke-boot-extraction](../../../notes/archived/2026-10-10-smoke-boot-extraction.md)。
+> 判据与红绿证据 = [2026-10-10-smoke-boot-extraction](../../../notes/archived/simplification/2026-10-10-smoke-boot-extraction.md)。
 > **授权**：用户单选「下游卡：checks/smoke 启动块同款收成」（2026-10-10）。上游卡 =
 > [2026-10-10-extract-without-behavior-change](2026-10-10-extract-without-behavior-change.md)
 > （已结，交付 0a7977f），其关闭条件明说「下游申请另记日期和去向」——本卡即该下游申请。
@@ -34,7 +34,7 @@ preset、probe、replay。
 | 差异 | 涉及文件 | 处置 |
 |---|---|---|
 | 固定 `--port String(PORT)`（非 0） | client-load、delegation、entry-probe、handbook、preset、probe | `startWeb` 的 `port` 参数（已支持） |
-| `--patch run/entry-probe.patch.yml` + env 钉 `DSH_PERMISSION_MODE: 'read-only'` | entry-probe | `patch` 参数（已支持）+ `env` 基础环境传入。⚠ **read-only 是有意的 fail-closed 档，一个字节不许动**（见 [sandbox-backend-probe Note](../../../notes/archived/2026-10-10-sandbox-backend-probe.md) 的核查记录） |
+| `--patch run/entry-probe.patch.yml` + env 钉 `DSH_PERMISSION_MODE: 'read-only'` | entry-probe | `patch` 参数（已支持）+ `env` 基础环境传入。⚠ **read-only 是有意的 fail-closed 档，一个字节不许动**（见 [sandbox-backend-probe Note](../../../notes/archived/process/2026-10-10-sandbox-backend-probe.md) 的核查记录） |
 | 多重 `--patch`（patch + PRESET_PATCHES 展开） | replay | **本卡给 `startWeb` 扩**：`patch` 接受 `string \| string[]` |
 | token 交换**无** AbortSignal | delegation、handbook、preset、probe、presence-e2e、replay | **统一到 15s**（本卡接受的唯一行为统一；失败路径的挂起时机，非请求形状）——与上游卡统一 boot 错误文案同类 |
 | 空 cookie 时 **throw**（`token 交换没有拿到 cookie`） | delegation、handbook、preset、probe | **本卡给 `companyCookie` 扩**：`onEmptyCookie: 'throw'`（默认 `'join'` = 探针面现状，25 个已迁探针零扰动） |

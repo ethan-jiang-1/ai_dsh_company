@@ -42,7 +42,7 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.mjs)
 
-## 维护工具（tools/，24 = 22 tools + 1 runner + 1 query）
+## 维护工具（tools/，25 = 23 tools + 1 runner + 1 query）
 
 ### dev/（8）
 
@@ -56,16 +56,16 @@
 [export-dist](../tools/release/export-dist.mjs) · [market-index](../tools/release/market-index.mjs)
 [release](../tools/release/release.mjs) · [shipped-shape](../tools/release/shipped-shape.mjs)
 
-### repo/（12）
+### repo/（13）
 
 [bug-coverage](../tools/repo/bug-coverage.mjs) · [checks-index](../tools/repo/checks-index.mjs)
 [converge](../tools/repo/converge.mjs) · [deliverables-index](../tools/repo/deliverables-index.mjs)
 [feedback-trace-export](../tools/repo/feedback-trace-export.mjs)
-[gen-catalog](../tools/repo/gen-catalog.mjs) · [prune-runtime](../tools/repo/prune-runtime.mjs)
-[run-check-tests](../tools/repo/run-check-tests.mjs) · [snapshot-motion](../tools/repo/snapshot-motion.mjs)
-[snapshot-path](../tools/repo/snapshot-path.mjs) · [sync-dsh](../tools/repo/sync-dsh.mjs)
-[test-census](../tools/repo/test-census.mjs)
+[gen-catalog](../tools/repo/gen-catalog.mjs) · [notes-seal](../tools/repo/notes-seal.mjs)
+[prune-runtime](../tools/repo/prune-runtime.mjs) · [run-check-tests](../tools/repo/run-check-tests.mjs)
+[snapshot-motion](../tools/repo/snapshot-motion.mjs) · [snapshot-path](../tools/repo/snapshot-path.mjs)
+[sync-dsh](../tools/repo/sync-dsh.mjs) · [test-census](../tools/repo/test-census.mjs)
 
-## 结构门禁（checks/gates/，74 个模块）
+## 结构门禁（checks/gates/，73 个模块）
 
 清单唯一源 = 目录本身；装配 = [run-gates](run-gates.mjs)，接线一致性由 `gate-wiring` 门禁强制。

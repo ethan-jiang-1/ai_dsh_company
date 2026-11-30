@@ -66,11 +66,10 @@ import * as presetRowDeps from './gates/preset-row-deps.mjs'
 import * as clientHalves from './gates/client-halves.mjs'
 import * as srcLayering from './gates/src-layering.mjs'
 import * as proposals from './gates/proposals.mjs'
-import * as notesLiveness from './gates/notes-liveness.mjs'
-import * as notesAxes from './gates/notes-axes.mjs'
 import * as notesSupersession from './gates/notes-supersession.mjs'
-import * as notesArchivedLinks from './gates/notes-archived-links.mjs'
 import * as notesTree from './gates/notes-tree.mjs'
+import * as notesFormat from './gates/notes-format.mjs'
+import * as notesArchiveSeal from './gates/notes-archive-seal.mjs'
 import * as backlogLiveness from './gates/backlog-liveness.mjs'
 import * as replaySceneLiveness from './gates/replay-scene-liveness.mjs'
 import * as snapshotIndex from './gates/snapshot-index.mjs'
@@ -157,11 +156,10 @@ presetRowDeps.run(ctx)
 clientHalves.run(ctx)
 srcLayering.run(ctx)
 proposals.run(ctx)
-notesLiveness.run(ctx)
-notesAxes.run(ctx)
 notesSupersession.run(ctx)
-notesArchivedLinks.run(ctx)
 notesTree.run(ctx)
+notesFormat.run(ctx)
+notesArchiveSeal.run(ctx)
 backlogLiveness.run(ctx)
 replaySceneLiveness.run(ctx)
 snapshotIndex.run(ctx)

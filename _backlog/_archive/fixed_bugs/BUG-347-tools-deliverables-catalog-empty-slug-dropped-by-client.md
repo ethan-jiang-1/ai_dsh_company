@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（静默丢数据：同一成品在 host 目录里正常可见，但 `pnpm deliverables:index` 生成的目录 JSON 输出空 `slug: ""` 且误标 `ledgered: false`，导致客户端 `parseCatalog` 直接 `skipped += 1` 整条扔掉）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（空/空白 slug 回落、`parseCatalog.skipped === 0`）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 5 TS/JS 同判据；机械修复）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 5 TS/JS 同判据；机械修复）
 
 ## 症状
 

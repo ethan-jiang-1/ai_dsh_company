@@ -26,7 +26,7 @@ GOLDEN FAIL 页签「在场」第 14 字符起不同：
 ## 根因（假设）
 
 2026-11-09 的内容三层分离提交（`763abc29`，Note =
-[generic-specific-separation](../../../notes/implemented/2026-11-09-generic-specific-separation.md)）按 D14
+[generic-specific-separation](../../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)）按 D14
 把品牌显示名收窄为角色名，但没有同 diff 刷新
 `snapshots/visual/company-shell/ui.expected.json`。`pnpm verify` 的 `ui-expected-freshness` 只检查
 九页签注册面与金样存在，不检查文本内容；真正的内容守卫是 `ui-scene-smoke --isolated --golden`，
@@ -70,7 +70,7 @@ node checks/lanes/ui-scene.entry.mjs --isolated --golden
 ## 修复落地（2026-11-09）
 
 - **意图确认**：显示名收窄为角色名是 D14 的有意行为（`763abc29` +
-  [generic-specific-separation Note](../../../notes/implemented/2026-11-09-generic-specific-separation.md)），不是页面回归。
+  [generic-specific-separation Note](../../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)），不是页面回归。
 - **红→绿**：`node checks/lanes/ui-scene.entry.mjs --isolated --golden` 红（「在场」第 14 字符起
   `梦之队 CEO` vs `CEO`）；`--refresh-golden` 后 `git diff` 只有「在场」这一行、`梦之队 CEO` → `CEO`；
   `--golden` 复核 **9 个页签一致 / ALL PASS**。

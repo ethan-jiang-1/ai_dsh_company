@@ -125,7 +125,7 @@
 
 **材料性与修复授权边界（唯一家 = [docs/policy.md §P1-B](../docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）**：`修复就绪` 的翻转即门票**且**授权，限 P1/P2 非材料性修复型；**材料性修复不自授权**，需用户明确指示和/或走问题 RFC（通道问题本身把卡翻到 `等人拍板`）。严重级定义见 [bugs](bugs/README.md)——这是 severity 的消费者。
 
-**修复证据（机械门 = `fix-evidence`，2026-11-14 立；前向生效 = `opened` ≥ 2026-11-14）**：归档 `已修` 卡必须有非空 `## 修复证据`，四行缺一即 `pnpm verify` 红——`- 改动面：`（≥1 个不落 `_backlog/`/`notes/`/`vendor/` 的路径；存在，或在证据提交里被删除/重命名）、`- 红：`/`- 绿：`（各自点名**同一条**可执行、可解析、非空操作的命令——`pnpm` 脚本在 `package.json`、`npx` bin 在本地、路径存在，`sh -c`/`git`/任意 `node` 文件不算；还原什么 → 红；接回 → 绿）、`- 提交：commit <sha>`（存在、是 HEAD 祖先、提交日期 ≥ `opened`、且真改到改动面）。`## 已修判定` 只定义「修成什么算修好」，不证明修发生了（2026-11-14 事故：只翻状态 + `git mv`）；理由与实跑反证 = [修复证据 Note](../notes/implemented/2026-11-14-fix-evidence-gate.md)。
+**修复证据（机械门 = `fix-evidence`，2026-11-14 立；前向生效 = `opened` ≥ 2026-11-14）**：归档 `已修` 卡必须有非空 `## 修复证据`，四行缺一即 `pnpm verify` 红——`- 改动面：`（≥1 个不落 `_backlog/`/`notes/`/`vendor/` 的路径；存在，或在证据提交里被删除/重命名）、`- 红：`/`- 绿：`（各自点名**同一条**可执行、可解析、非空操作的命令——`pnpm` 脚本在 `package.json`、`npx` bin 在本地、路径存在，`sh -c`/`git`/任意 `node` 文件不算；还原什么 → 红；接回 → 绿）、`- 提交：commit <sha>`（存在、是 HEAD 祖先、提交日期 ≥ `opened`、且真改到改动面）。`## 已修判定` 只定义「修成什么算修好」，不证明修发生了（2026-11-14 事故：只翻状态 + `git mv`）；理由与实跑反证 = [修复证据 Note](../notes/implemented/process/2026-11-14-fix-evidence-gate.md)。
 
 **留痕规则（同一判据，两条轨）**：缺陷轨——材料性修复在翻 `等人拍板` 的授权请示里**同时给出留痕建议**（`Note` / `commit` / `none — 理由`），归档时卡顶写 `留痕：` 行；非材料性修复不建卡、不请示，commit message 写根因与影响面。问题轨——见去向表的 `implementation` / `none` 行。一句话：**材料性工作一定留下一次留痕裁决，非材料性工作由 commit 承载。**
 
@@ -135,4 +135,4 @@
 
 清单与目录保持一致，机械形状由 `pnpm verify` 检查（状态行↔frontmatter 镜像、`毕业：` 封闭头、门票非空、`去向` 封闭集、`审查：` 在场、题名页状态）；检查通过不证明问题结论正确或方法有效。章程只写制度，现值和条目进各目录清单。状态行带 🔒 的卡仅用户可判定触发，agent 只报告与建议。本区门牌 = [AGENTS.md](AGENTS.md)（薄：定位、五道门、状态→下一步、门票与枚举，随第一方文件操作自动注入；规则唯一家仍是本章程与各 README，门牌不复述事实）。
 
-本制度整体借自 `ai_dsh_assitant/_backlog` 工作树；取舍、适配与验证见 [落地 Note](../notes/archived/2026-10-09-backlog-issue-lifecycle.md)。2026-10-12 制度显性化（缺陷通道、双轨状态生命周期、agent 门牌）借自 `ai_dsh_loop_advisor/_backlog` 同日同名评审卡（机器本地路径，刻意不链接），落地记录见 [显性化 Note](../notes/archived/2026-10-12-backlog-process-made-explicit.md)。2026-11-02 五道门（`待落地`、题名页状态、去向封闭集、审查记录）见 [五道门 Note](../notes/implemented/2026-11-02-backlog-five-gates.md)。[退役历史池](_archive/legacy/README.md) 保持历史性质，不收新件，也不是任务源。
+本制度整体借自 `ai_dsh_assitant/_backlog` 工作树；取舍、适配与验证见 [落地 Note](../notes/archived/process/2026-10-09-backlog-issue-lifecycle.md)。2026-10-12 制度显性化（缺陷通道、双轨状态生命周期、agent 门牌）借自 `ai_dsh_loop_advisor/_backlog` 同日同名评审卡（机器本地路径，刻意不链接），落地记录见 [显性化 Note](../notes/archived/process/2026-10-12-backlog-process-made-explicit.md)。2026-11-02 五道门（`待落地`、题名页状态、去向封闭集、审查记录）见 [五道门 Note](../notes/implemented/process/2026-11-02-backlog-five-gates.md)。[退役历史池](_archive/legacy/README.md) 保持历史性质，不收新件，也不是任务源。

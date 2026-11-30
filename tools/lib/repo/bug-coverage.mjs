@@ -16,7 +16,7 @@ import { headingSections, parseFrontmatter } from '../core/repo-markdown.mjs'
  * 读**真已修**卡：id/opened/slug/title。
  *
  * 2026-11-22：`fixed_bugs/` 也住「撤回/非缺陷」卡（`status: 已结`，见该目录 AGENTS 与
- * notes/implemented/2026-11-22-retracted-bugs-in-fixed-bugs.md）——它们没有、也不该有修复守卫，
+ * notes/implemented/process/2026-11-22-retracted-bugs-in-fixed-bugs.md）——它们没有、也不该有修复守卫，
  * 所以这里按 `status === '已修'` 过滤：目录位置不再等于「需要具名守卫」（否则 BUG-288/140/150
  * 这类反证卡会凭空要求一份不存在的守卫）。
  * @param root - 仓库根。

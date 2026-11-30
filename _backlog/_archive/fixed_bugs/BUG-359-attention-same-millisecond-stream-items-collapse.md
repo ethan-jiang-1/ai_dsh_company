@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（静默丢条目：升级（`ESCALATION_MARK` 消息）与交付完成（`present` 调用）在事件流里**没有稳定 id**，去重键退化成 `time`（毫秒）——同一毫秒产生的两条不同条目会在 `mergeAttention` 里被判成同一条，面板少一行；`AttentionTab` 又用同一个键做 React key，重复键还会让列表行错位）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（同毫秒两条保留、跨源仍去重）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：事件身份用 seq，不用毫秒）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：事件身份用 seq，不用毫秒）
 
 ## 症状
 

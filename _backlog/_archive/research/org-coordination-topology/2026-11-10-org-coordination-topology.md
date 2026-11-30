@@ -140,7 +140,7 @@ git 历史把因果说得很清楚：
 - 2026-11-06 的两件套 Note 已经承认这个边界：
   「team member 的人格仍是 lead 继承……不保证成员是 CMO/VP-Eng 的 preset 人格——那是另一条（上游
   per-member preset）」，
-  [`notes/archived/2026-11-06-ceo-two-artifact-team-rule.md`](../../../../notes/archived/2026-11-06-ceo-two-artifact-team-rule.md)。
+  [`notes/archived/feature/2026-11-06-ceo-two-artifact-team-rule.md`](../../../../notes/archived/feature/2026-11-06-ceo-two-artifact-team-rule.md)。
 
 **后果**：CEO 可以用 team 起一个叫 `coo` 的成员，也可以用命名行起一个真的 `vp-eng` child；但
 **不能**用 team 起一个「真的 COO preset」。在**单操作者 / CEO 会话**里，COO/CFO 只有软角色这一条路；
@@ -269,7 +269,7 @@ VP-Eng 的 `delegation` 组（[`vp-eng/agent.cordis.yml:170-253`](../../../../pa
 
 ### 4.2 SA/SQA 原来是什么
 
-2026-11-06 落地的两个 support 子人格（[`notes/archived/2026-11-06-sa-sqa-subpersonas.md`](../../../../notes/archived/2026-11-06-sa-sqa-subpersonas.md)）：
+2026-11-06 落地的两个 support 子人格（[`notes/archived/feature/2026-11-06-sa-sqa-subpersonas.md`](../../../../notes/archived/feature/2026-11-06-sa-sqa-subpersonas.md)）：
 
 - **system-architect（SA）**：V 模型左侧，先判五学科域（软件/固件/电气/机械/系统测试，固定五行 + 依据），
   再写 PRD → SyRS → IRS → 硬软一体架构；产出 `drafts/syrs.md` / `drafts/irs.md` / `allocation.md` /
@@ -289,9 +289,9 @@ git show bf04ab1c:packages/company-pack/presets/system-qa/skills/vv-playbook/SKI
 
 ### 4.3 为什么退役
 
-退役动作见 [`notes/implemented/2026-11-09-retire-sa-sqa.md`](../../../../notes/implemented/2026-11-09-retire-sa-sqa.md)；
+退役动作见 [`notes/implemented/simplification/2026-11-09-retire-sa-sqa.md`](../../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)；
 对「方法写死在人格里」的复盘，质量环 Note 写得更准确
-（[`2026-11-10-producer-verifier-quality-loop.md:13`](../../../../notes/implemented/2026-11-10-producer-verifier-quality-loop.md)）：
+（[`2026-11-10-producer-verifier-quality-loop.md:13`](../../../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md)）：
 
 - 用户明确要求清理这两个旧 preset（旧思路的专职 V 模型子人格）；
 - 质量环 Note 的复盘：历史 SA/SQA 用两个子人格解决了 **E/V 分家的结构**，但把方法（V 模型层级、TC 编号、
@@ -306,7 +306,7 @@ git show bf04ab1c:packages/company-pack/presets/system-qa/skills/vv-playbook/SKI
 
 ### 4.4 质量链接过了结构，但没接过方法
 
-2026-11-10 的质量环（[`notes/implemented/2026-11-10-producer-verifier-quality-loop.md`](../../../../notes/implemented/2026-11-10-producer-verifier-quality-loop.md)）
+2026-11-10 的质量环（[`notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md`](../../../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md)）
 用两个 support preset 接过 E/V 分家：
 
 - `quality-loop-producer`：有手（read/write/edit/bash/web/todo/skill/compaction），按任务书点名的方法产出。

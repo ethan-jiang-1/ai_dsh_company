@@ -7,7 +7,7 @@ opened: 2026-11-26
 
 > 立卡：2026-11-26 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 授权：用户 2026-11-26 点名“研究透彻后立一个可被 `/goal` 完整跑完的 issue” ｜ 可关闭：是 ｜ 审查：agent（独立只读盲审 [`acae8b6a-0228-4a6e-858a-99dcec14bd87`](conversation://acae8b6a-0228-4a6e-858a-99dcec14bd87) 首轮 4 阻断全清 + 二轮确认 0 架构阻断并清零 3 处 `oxlint` 测试告警）
 > **来源调研**：[dsh-native-ux-feasibility](../research/dsh-native-ux-feasibility/README.md) · [可行性与 L0–L3 安全矩阵](../research/dsh-native-ux-feasibility/2026-11-26-dsh-extension-surface-feasibility.md) · [E1–E3 真机/无头实证](../research/dsh-native-ux-feasibility/2026-11-26-live-experiments-e1-e3.md) · [E4 门禁与迁移图谱](../research/dsh-native-ux-feasibility/2026-11-26-gates-and-migration-map-e4.md)
-> **结论/去向**：`note` — [实施Note](../../../notes/implemented/2026-11-26-dsh-native-ux-upgrade.md)
+> **结论/去向**：`note` — [实施Note](../../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md)
 
 ---
 
@@ -135,7 +135,7 @@ opened: 2026-11-26
 
 ## 落地证据
 
-- **实现 Note（决定、淘汰方案与完整红→绿验证总帐）**：[实施Note](../../../notes/implemented/2026-11-26-dsh-native-ux-upgrade.md)
+- **实现 Note（决定、淘汰方案与完整红→绿验证总帐）**：[实施Note](../../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md)
 - **主要变更文件**：
   - 依赖与声明：[package.json](../../../packages/company-pack/package.json)、[pnpm-lock.yaml](../../../pnpm-lock.yaml)、[src/README.md](../../../packages/company-pack/src/README.md)
   - Host / Shared：[signoff-tool.ts](../../../packages/company-pack/src/host/commands/signoff-tool.ts)（新增 `displayReason: { en, zh }`）、[signoff.ts](../../../packages/company-pack/src/lib/accounting/signoff.ts)（`parseSignoffReason`）

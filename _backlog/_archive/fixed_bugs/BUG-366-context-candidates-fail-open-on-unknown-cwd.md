@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（越界读：`projectContextSessions` 的过滤是 `cwd === undefined || row.cwd === undefined || row.cwd === cwd`——当前会话 cwd 未解析、或候选行没有 cwd 时**一律放行**。用户在 A 项目的会话里挑「参考背景」，可选到 B 项目的会话；选中的 `ref` 会随培养记录写进公司盘并被 host 读回正文）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（未知 ≠ 匹配；继承与归一）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：作用域 fail-closed）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：作用域 fail-closed）
 
 ## 症状
 

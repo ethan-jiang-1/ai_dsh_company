@@ -24,7 +24,7 @@
 
 - 收场跑 `node checks/audit/deliverables-check.mjs` 必须 **0 违规**——即 `deliverables/` 下每个
   `<slug>/final.md` 都能回溯到**一次 CEO 的 `present`**；`drafts/` 里的稿子不算成品；
-  `kb/**` 不在判据射程内。判据语义与三个设计决定见 `notes/archived/2026-09-22-r4-workshop-flow.md`。
+  `kb/**` 不在判据射程内。判据语义与三个设计决定见 `notes/archived/process/2026-09-22-r4-workshop-flow.md`。
   「CEO 的 present」按**会话形状**核 = Lead 根会话（`agentPreset=ceo` 且 `delegationDepth=0`）的
   present；本句 = 角色措辞与会话判据的**单点映射家**——公司手册「只有 CEO」的角色措辞与此同指
   （单操作者与多人模式成品都只从 CEO 门出），手册侧的「映射单家」即指此处。
@@ -34,9 +34,9 @@
 
 ## 已知边界
 
-- 动议必须在 **Web 面**跑（preset 只在 Web 面挂载，[architecture Note](../../notes/implemented/2026-11-10-architecture-rationale.md) §6 要点 6）。
+- 动议必须在 **Web 面**跑（preset 只在 Web 面挂载，[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6 要点 6）。
 - 团队里的 VP 是 **软隔离**（名册身份 + `team:policy` + KB 约定），不是 preset 级硬隔离；
-  硬隔离在独立 preset 会话里成立（[roles-isolation Note](../../notes/implemented/2026-11-10-roles-isolation-rationale.md) §4 分水岭）。
+  硬隔离在独立 preset 会话里成立（[roles-isolation Note](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) §4 分水岭）。
   要让团队内成员拿到完整 preset 面，走命名委托（`spawn`）或上游 seam（[D9](../decisions.md#d9)）。
 - 五人同时在线时模型调用量上升；预算口径见 `kb/org.md`（AI 试点每案 $200/月硬顶）。
 - **交付物三态是硬约定，不是习惯**：`packages/company-pack/content/AGENTS.md` 的「交付物三态」一节随每个成员

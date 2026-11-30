@@ -99,7 +99,7 @@ node checks/run-gates.mjs
 ```
 
 机理：`notes-liveness` / `notes-supersession` 平铺读目录 + 按文件名日期过滤
-（[notes-liveness.mjs:31-46](../../../../checks/gates/notes-liveness.mjs)），**过滤掉的东西没有人补一句**；
+（`notes-liveness.mjs:31-46`），**过滤掉的东西没有人补一句**；
 `notes-archived-links` 递归走，但只判链接存在性、不判形状（它把 `zz-unknown-kind` 里的文件也扫了，
 只是那文件没链接）。还原后基线 `notes-archived-links ×230`、`ALL PASS`。
 
@@ -121,13 +121,13 @@ These instructions apply to work under `notes/rejected`. …
 ```
 
 删掉探针后立刻收到 `Instructions removed: …/AGENTS.md`。**对照跑**（同工具、同深度、同读法）：
-用 read 工具读 `notes/implemented/README.md`（该目录没有 `AGENTS.md`）→ **零注入**；紧接着读
-`notes/rejected/README.md`（目录里有刚建的 `AGENTS.md`）→ 注入。唯一变量就是那份 `AGENTS.md`。
+用 read 工具读 `notes/implemented/AGENTS.md`（该目录没有 `AGENTS.md`）→ **零注入**；紧接着读
+`notes/rejected/AGENTS.md`（目录里有刚建的 `AGENTS.md`）→ 注入。唯一变量就是那份 `AGENTS.md`。
 唯一被注入的根文件是 `notes/AGENTS.md`（祖先目录）。机制侧同证：候选文件名默认集 =
 `AGENTS.md` / `CLAUDE.md`（vendor `packages/context/agent-instructions/src/config.ts`），
 `README.md` 不在其中。
 
-**可证伪**：若平台开始注入 `README.md`，或 `notes/implemented/README.md` 在某次编辑时被注入，本节作废。
+**可证伪**：若平台开始注入 `README.md`，或 `notes/implemented/AGENTS.md` 在某次编辑时被注入，本节作废。
 
 ### E3 · 冻结层的出站链接：两套容忍度、一批定时炸弹
 
@@ -143,11 +143,11 @@ pnpm verify → PASS link-debt（archived 4 / moved 0 / live 0；基线 4/0/0）
 ```
 
 那 4 条全部是 `notes/archived/` 指向**已删文件**的非 `.md` 链接——出处 =
-[2026-10-25-standalone-deployment](../../../../notes/archived/2026-10-25-standalone-deployment.md)（三条）与
-[2026-10-25-distribution-lifecycle](../../../../notes/archived/2026-10-25-distribution-lifecycle.md)（一条），
+[2026-10-25-standalone-deployment](../../../../notes/archived/process/2026-10-25-standalone-deployment.md)（三条）与
+[2026-10-25-distribution-lifecycle](../../../../notes/archived/process/2026-10-25-distribution-lifecycle.md)（一条），
 目标是两个已退役的 lane 脚本、一个已退役的 standalone 工具、一个旧版 client 视图组件。也就是说
 「冻结层的链接必须永远有效」这句**今天已经不成立**，只是不成立的部分恰好不被
-`notes-archived-links` 扫（它只扫 `.md`，[gate:37-40](../../../../checks/gates/notes-archived-links.mjs)）。
+`notes-archived-links` 扫（它只扫 `.md`，`gate:37-40`）。
 
 同时 0 条指向 `_backlog/issues` 与 `_backlog/bugs`（移动池）——说明「归档只链归档卡」是事实上的
 好习惯，但没人写下来。

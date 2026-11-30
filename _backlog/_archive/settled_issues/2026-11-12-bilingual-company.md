@@ -7,7 +7,7 @@ opened: 2026-11-12
 
 > 立卡：2026-11-12 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：用户 — 2026-11-12「按流程推动落地」批准 Phase A 范围；agent — 结构门禁 + 语义审（授权逐条对照）
 >
-> **结论/去向**：rfc — [RFC/Note](../../../notes/implemented/2026-11-12-bilingual-company.md)（已批并毕业；Phase 0/A1–A4 由该文档承载）
+> **结论/去向**：rfc — [RFC/Note](../../../notes/implemented/feature/2026-11-12-bilingual-company.md)（已批并毕业；Phase 0/A1–A4 由该文档承载）
 >
 > 上游研究：[bilingual-company](../research/bilingual-company/README.md)（已定性：盘面 = [代码审计](../research/bilingual-company/2026-11-12-code-audit.md)，方案 = [架构取舍](../research/bilingual-company/2026-11-12-design-options.md)）。
 
@@ -155,6 +155,6 @@ opened: 2026-11-12
 
 ## 下一步（归档时点后的交接）
 
-1. 按 [RFC/Note](../../../notes/implemented/2026-11-12-bilingual-company.md) 的 Phase 0 / A1–A4 实施；红绿环与验收命令见 RFC。
+1. 按 [RFC/Note](../../../notes/implemented/feature/2026-11-12-bilingual-company.md) 的 Phase 0 / A1–A4 实施；红绿环与验收命令见 RFC。
 2. Phase 0 = skill + 两处指针；A1 = 缺省中文 + 字典地基；A2 = client/lib 文案迁移；A3 = host 语言桥/policy/copy；A4 = 合同/门禁/文档/全量收口。
 3. Phase B（content/persona/skill 英文）与 Phase C（docs/手册全量英文）另卡，不在本 RFC 内。

@@ -11,7 +11,7 @@ opened: 2026-11-10
 > 来源：第八轮 exploratory test（[问题卡](../settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)）；
 > 证据 = `runtime/rehearsal-workspace/.dsh-company/deliverables/2026-11-10-probe-qloop/quality-loop/verdict-r1.md`
 > 与 `quality-loop-audit --deliverable ...` 的 FAIL。
-> 留痕：Note [2026-11-10-quality-loop-verdict-hash](../../../notes/implemented/2026-11-10-quality-loop-verdict-hash.md)。
+> 留痕：Note [2026-11-10-quality-loop-verdict-hash](../../../notes/implemented/feature/2026-11-10-quality-loop-verdict-hash.md)。
 > 修复 = pack 内 `verdict-hash.mjs`（`--fix`/`--check`/`--body`）+ skill/guide 只教工具 + audit 对
 > `未复验` 给 `post-verdict-unverified` warning。
 > 审查：agent — 对照「已修判定」逐条核过；红→绿、真盘 audit 与 self-test 见「修复落地」。

@@ -2,11 +2,11 @@
 
 > **定位（2026-11-30 正名）**：本目录是 tracked、有预算、有索引的**冻结附件区**，不是 vendor/dsh 意义上的
 > `snapshots/`——[那边](../vendor/dsh/snapshots/AGENTS.md)只收「会话 JSONL 既是回放输入又是期望输出」的场景，
-> 非会话驱动的期望输出归 owner-local（vendor 自己放 `apps/web/tests/expected/`），证据归档不进树。本仓把四类**合成、无客户数据**的冻结资产
+> 非会话驱动的期望输出归 owner-local（vendor 自己放 `apps/web/tests/expected/`），证据归档不进树。本仓把五类**合成、无客户数据**的冻结资产
 > 集中到一棵树下，为的是让 `snapshots-budget`（2M）/ `snapshot-index`（目录→表行）/ 各自新鲜度门有唯一的守卫对象。
 > 2026-10-25 起真实部署证据不进产品仓、不进 git 历史；场景不含任何客户、动议、会话或交付物数据。
 
-## 四类资产（目录名 = 证据性质）
+## 五类资产（目录名 = 证据性质）
 
 | 类 | 是什么 | 与 vendor `snapshots/` 的关系 | 守卫 |
 |---|---|---|---|
@@ -14,6 +14,7 @@
 | `visual/` | **UI 金样**：隔离空壳的归一化可见文本，无会话、零模型 | ⚠ vendor 归 owner-local `apps/web/tests/expected/`；本仓无 `apps/web` 且需真浏览器 + 真 web app，故留此 | `ui-expected-freshness`（静态）+ `ui-scene-smoke --isolated --expected`（真页面） |
 | `probes/` | **证据归档**：真模型跑合成任务后的答卷 / 截图，按日期追加、不改写 | ❌ vendor 明确不放（证据进 Note / PR）；本仓 Note 有字节预算放不下全文，故留此作 tracked 附件 | `snapshot-index` + `snapshots-budget` |
 | `corpora/` | **评估语料**：eval lane 的合成输入 fixture（行为题集 / verifier 金标集） | ❌ vendor 无此概念（归 `tests/fixtures/`）；因与 `replay/` 隔离且同受 `snapshots-budget` 而落此 | 各自 loader 的 shape spec（题量 / 分层 / 零喂答案） |
+| `receipts/` | **收尾收据**：轮次/发布/演练的叙事证据（2026-11-30 从 notes 归档层迁来） | ❌ vendor 无收据层（证据归 commit/PR）；本仓留作可复核附件，只读不改写 | `snapshots-budget`；**不进 `notes/`**（Note 只收决定） |
 
 - `archive/` 已退役（2026-10-30）：收敛证据改随 `deliverables-archive/<目录>/journal/`；仅在 `SNAPSHOT_KINDS` 留名给
   `convergenceSlices` 记账，不再新建。

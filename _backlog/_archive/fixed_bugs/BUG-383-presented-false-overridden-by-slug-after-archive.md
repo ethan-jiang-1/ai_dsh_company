@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（审计结论被反转为假：`setPresentedAudit(true)` 会写 `paths[rel]=true` 与 `slugs[slug]=true`；随后同一条 `setPresentedAudit(false)` 只写 `paths[rel]=false`，**不清理** `slugs[slug]`。同一路径上 false 优先（正确），但成品归档是高动议生命周期的正常动作——路径一变，查询落到 `slugs[slug]===true`，于是操作员刚做的「未 present」判定被归档前的旧 true 覆盖，面板显示「已交付」）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（true→false→归档仍 false，同 slug 新件不继承）
 >
-> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：false 随目录延续）
+> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/bug-fix/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：false 随目录延续）
 
 ## 症状
 

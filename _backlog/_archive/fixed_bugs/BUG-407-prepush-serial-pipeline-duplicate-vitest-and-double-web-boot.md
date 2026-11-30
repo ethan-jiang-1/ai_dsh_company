@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-407：`pre-push` 多面提交仍耗时 3m21s：`vitest related` 与 `targeted` 双次冷启重复跑、`client-load`/`preset` 双次冷启 Web、11 步全串行
 
-> 严重级别：P1（研发效能缺陷：[BUG-406](./BUG-406-regression-coverage-prepush-cpu-saturation-and-timeouts.md) 解决了 CPU 过载与超时假红，但 2026-11-27 真实 `git push origin master` 实测仍耗时 **3m21s（201.2s）**，10 核机器平均利用率仅 ~1.2 核；核心瓶颈从「高并发打满超时」转变为「重复冷启 + 同一批测试跑两到三遍 + 全流程单路串行」）｜发现：2026-11-27｜状态：已修（`a01238c1`）｜审查：agent（3 轮独立只读盲审，末轮 BLOCKER: 0）；去向 = [Note](../../../notes/implemented/2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md)
+> 严重级别：P1（研发效能缺陷：[BUG-406](./BUG-406-regression-coverage-prepush-cpu-saturation-and-timeouts.md) 解决了 CPU 过载与超时假红，但 2026-11-27 真实 `git push origin master` 实测仍耗时 **3m21s（201.2s）**，10 核机器平均利用率仅 ~1.2 核；核心瓶颈从「高并发打满超时」转变为「重复冷启 + 同一批测试跑两到三遍 + 全流程单路串行」）｜发现：2026-11-27｜状态：已修（`a01238c1`）｜审查：agent（3 轮独立只读盲审，末轮 BLOCKER: 0）；去向 = [Note](../../../notes/implemented/process/2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md)
 
 ## 症状
 

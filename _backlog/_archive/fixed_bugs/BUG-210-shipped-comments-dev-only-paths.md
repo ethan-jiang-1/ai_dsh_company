@@ -9,7 +9,7 @@ opened: 2026-11-17
 > 严重级别：P2（次要）｜发现：2026-11-17｜状态：已修｜修复：2026-11-17｜审查：agent（独立盲审）— 3 blocker 已修（归档同批 / Note 一致 / 红证配方），S1–S4 已处置
 >
 > **关联**：[C12 归属波次探索卡](../settled_issues/2026-11-17-ownership-wave-exploratory.md)（C12-8 / N5）。
-> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
+> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/bug-fix/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
 
 ## 症状
 
@@ -44,7 +44,7 @@ pnpm test tests/repo/pack/shipped-comments.spec.ts
   后重新进入 shipped 字节。`docs/contracts/release.md` 的触发线要求「重建 `_dist` 时同批核对
   shipped 注释里的路径指针」，但没有判据区分「同源说明（dev-only）」与「安装面可用的路径」。
 - 证据：上命令；[release.md](../../../docs/contracts/release.md) 的 shipped 注释行；
-  [ac147a0c 的边界记录](../../../notes/implemented/2026-11-17-surface-ownership-cleanup.md)。
+  [ac147a0c 的边界记录](../../../notes/implemented/process/2026-11-17-surface-ownership-cleanup.md)。
 - 影响：安装形态的读者（人或 agent）拿到一个不存在的路径；不阻塞运行，但属于 shipped 面的
   「声明 > 可用面」。
 

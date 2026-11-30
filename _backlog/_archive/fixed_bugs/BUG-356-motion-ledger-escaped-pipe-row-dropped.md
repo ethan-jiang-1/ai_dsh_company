@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（读模型拒绝合法输入：台账单元格里写 `\|` 是 markdown 表格表达「文本含竖线」的正确写法，但台账解析把这行当成 8 列坏行丢弃，面板只剩「跳过 1 行（格式不符）」而**看不到这场动议**；同一张表在 `/req check` / `/prd check` 里却被正确解析成 7 列）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（TS/JS 同方言、转义竖线留列内）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：表格方言单一解析）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：表格方言单一解析）
 
 ## 症状
 

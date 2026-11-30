@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（质量防线本身存在可绕过缝隙，导致同族回归仍可 0 违规滑过 `pnpm lint`）｜发现：2026-11-23｜状态：已修｜审查：agent + 独立只读盲审 — 六条负控可复现，盲审见批次伞形 Note
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（材料性：审计判据 + 字典拆分）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（材料性：审计判据 + 字典拆分）
 
 ## 症状
 

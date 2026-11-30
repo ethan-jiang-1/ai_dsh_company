@@ -15,7 +15,7 @@
 拿到 READY 即可交付，**不要**再手工串 `client-load` / `preset` / `cdp-probe`（那是改动面门禁，各自 boot 一个实例）。
 停窗 = `pnpm window --stop`；重跑会复用已在跑的健康窗口（同一 URL；`--restart` 重起）。
 下面的手排序列用于 window 红或要逐步观察时——两条路径判据相同。
-取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/2026-11-30-window-one-command-start.md)。
+取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md)。
 
 **手排序列**：
 

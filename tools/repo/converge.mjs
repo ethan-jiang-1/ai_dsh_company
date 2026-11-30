@@ -3,7 +3,7 @@
 // 收敛执行器：把归档动作的五步手工流程机械化——
 //   journal 副本入交付物 `journal/`（随交付物进归档家）→ 清 live journal（留 .gitkeep）→ 台账行自动追加（逐字取 meta，查重跳过）→ 成品索引重建 → 打印 CHARTER 补登指引（--charter-backfill）。
 // 证据家 = 归档件的 `journal/`（2026-10-30 起）；**不再写 `snapshots/archive`**——产品仓只留合成场景，
-// 真实部署证据归部署盘/归档件。政策 = notes/implemented/2026-10-30-converge-evidence-home.md。
+// 真实部署证据归部署盘/归档件。政策 = notes/implemented/process/2026-10-30-converge-evidence-home.md。
 // 何时跑：用户说「收敛/清理工作区」时；或轮末维护者收敛已闭合动议时（维护者专用——分身不自行删改，见手册「轮末收敛」）。
 // 用法（参数唯一源 = 本头注；未知旗标 = 退出 1——`--plan` 不是旗标，无参即计划模式）：
 //   node tools/repo/converge.mjs                     # 计划模式：列出可收敛/未闭合 slug + journal 收割预览（放行旗标此档也生效）

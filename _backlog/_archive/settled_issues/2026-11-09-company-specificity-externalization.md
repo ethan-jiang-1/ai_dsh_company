@@ -7,7 +7,7 @@ opened: 2026-11-09
 
 > 立卡：2026-11-09 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 矩阵逐项 + 红绿留证 + release-smoke；用户按 2026-11-09 授权执行
 >
-> **结论/去向**：note — [2026-11-09-generic-specific-separation.md](../../../notes/implemented/2026-11-09-generic-specific-separation.md)
+> **结论/去向**：note — [2026-11-09-generic-specific-separation.md](../../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)
 >
 > 上游研究：[公司/领域特殊性外置：盘点与分离契约](../research/company-specificity-externalization/README.md)；
 > 逐条证据、原型实跑与归位表见[盘点材料](../research/company-specificity-externalization/2026-11-09-specificity-inventory.md)。

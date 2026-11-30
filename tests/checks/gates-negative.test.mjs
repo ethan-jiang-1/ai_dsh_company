@@ -14,7 +14,7 @@
 //   content-manifest      删 content/templates/ 整目录                        → 必需目录缺内容
 //   content-manifest      inventory 里塞重复项                                → inventory 重复
 //   base-clean            charter 加“公司财务 agent 案（date-pending）”           → 含部署个案语言
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -503,8 +503,16 @@ const mutateOrFail = (label, path, transform) => {
     writeFileSync(join(root, 'checks/gates/zz-extra-gate.mjs'), 'export function run() {}\n')
     report('gate-wiring：孤儿门禁 → 红', run(gateWiring, root), '未在 run-gates.mjs 接线')
     const runnerPath = join(root, 'checks/run-gates.mjs')
-    writeFileSync(runnerPath, `${readFileSync(runnerPath, 'utf8')}\nimport * as zzExtraGate from './gates/zz-extra-gate.mjs'\n`)
-    report('gate-wiring：门禁总数超 MAX_GATES=74 → 红', run(gateWiring, root), '超过封顶 74')
+    let runner = `${readFileSync(runnerPath, 'utf8')}\nimport * as zzExtraGate from './gates/zz-extra-gate.mjs'\n`
+    // 封顶棘轮按当前门数推：够到 MAX_GATES 之上再判红，加/退役门都不必改本用例。
+    const gateFiles = readdirSync(join(root, 'checks/gates')).filter(name => name.endsWith('.mjs')).length
+    for (let extra = 2; extra <= gateWiring.MAX_GATES - gateFiles + 2; extra += 1) {
+      const name = `zz-extra-gate-${String(extra)}`
+      writeFileSync(join(root, 'checks/gates', `${name}.mjs`), 'export function run() {}\n')
+      runner += `import * as ${name.replaceAll('-', '_')} from './gates/${name}.mjs'\n`
+    }
+    writeFileSync(runnerPath, runner)
+    report(`gate-wiring：门禁总数超 MAX_GATES=${String(gateWiring.MAX_GATES)} → 红`, run(gateWiring, root), `超过封顶 ${String(gateWiring.MAX_GATES)}`)
   } finally { rmSync(root, { recursive: true, force: true }) }
 }
 

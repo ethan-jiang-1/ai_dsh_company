@@ -23,7 +23,7 @@ persona 把方法写回去。
 
 ## 1. 旧 SA/SQA 到底是什么
 
-2026-11-06 落地、2026-11-09 退役（[退役 Note](../../../../notes/implemented/2026-11-09-retire-sa-sqa.md)）。
+2026-11-06 落地、2026-11-09 退役（[退役 Note](../../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)）。
 旧文件仍在 git：`bf04ab1c`。
 
 ### 1.1 system-architect（SA）
@@ -50,7 +50,7 @@ persona 把方法写回去。
 ### 1.3 为什么退役
 
 - 方法（V 模型层级、TC 编号、五学科清单）写进了 persona/skill，换公司要改包
-  （[质量环 Note:13](../../../../notes/implemented/2026-11-10-producer-verifier-quality-loop.md)）。
+  （[质量环 Note:13](../../../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md)）。
 - 用户明确要求清理旧 preset；退役删除 preset、父级委托行、specialist 模型、support/patch、文档/测试/探针。
 - SyRS/IRS/V&V 改为可选文档；默认链缩到 MRD→StRS→PRD；不再有 SQA veto 直达 CEO 的运行时路径。
 

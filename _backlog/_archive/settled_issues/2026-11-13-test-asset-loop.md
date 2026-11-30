@@ -9,7 +9,7 @@ opened: 2026-11-13
 >
 > 审查：agent — 三件各自按卡上负例验收并实跑；语义审对授权原文（「按卡落地、静默自主、长期正确」）逐条核过；未做用户验收（用户已在 2026-11-13 定性时接受方向）
 >
-> **结论/去向**：note — [2026-11-13-test-asset-loop.md](../../../notes/implemented/2026-11-13-test-asset-loop.md)（B/C/A 三件已交付）
+> **结论/去向**：note — [2026-11-13-test-asset-loop.md](../../../notes/implemented/testing/2026-11-13-test-asset-loop.md)（B/C/A 三件已交付）
 >
 > **授权边界**：本卡由用户 2026-11-13「做正确的事情，只要是长期正确的、不短视」转化而来。
 > **卡上的方案不授予实施权限**：对 repo 的修改是下一阶段，须用户在本卡点名开工或另有已批 RFC。
@@ -74,7 +74,7 @@ opened: 2026-11-13
   ④ 拿最近 3 个真实 commit 回测失败类表，每个能落到 1–2 行。
 - **风险**：基线把坏值冻结 → 只升不降 + 每季度用 A 的盘子复核 top-10 低覆盖文件；`docs/testing.md` 现 70/75 行，只够 5 行，超出先迁去 `tests/README.md`。
 - **不做**：不设 per-file 100% 一步到位（借棘轮，不借数字）；不做"检查 Note 里有没有某节"的重门禁（已被
-  [rfc-tdd-loop Note](../../../notes/archived/2026-10-05-rfc-tdd-loop.md) 证伪为仪式性合规）。
+  [rfc-tdd-loop Note](../../../notes/archived/process/2026-10-05-rfc-tdd-loop.md) 证伪为仪式性合规）。
 
 ### A 资产盘子与出生登记（约 1.5 天）
 
@@ -134,7 +134,7 @@ opened: 2026-11-13
 
 | 件 | 状态 | 证据 |
 |---|---|---|
-| B 环外必跑回路 | **已交付 2026-11-13** | [Note 验证表](../../../notes/implemented/2026-11-13-test-asset-loop.md)：空间完备负例红→绿、按面选面 dry-run、fast 6 条、全量 18 条、244 files/2008 tests |
+| B 环外必跑回路 | **已交付 2026-11-13** | [Note 验证表](../../../notes/implemented/testing/2026-11-13-test-asset-loop.md)：空间完备负例红→绿、按面选面 dry-run、fast 6 条、全量 18 条、244 files/2008 tests |
 | C 执行下限与决策账本 | **已交付 2026-11-13** | 同 Note：覆盖率棘轮进 pre-push（24s）、5 条显式空洞、回归/新文件/过期豁免三组红证、失败类表、账本三列进 skill |
 | A 资产盘子与出生登记 | **已交付 2026-11-13** | 同 Note：census 生成物（32 冒烟/69 探针/71 门禁/246 spec）、探针登记、失败类判定（冒烟 0 未分类）、census 漂移红→绿 |
 

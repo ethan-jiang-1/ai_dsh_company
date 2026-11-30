@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（容错边界：`loadRecords` 的返回值里专门有 `broken` 计数，注释与命令回执都说「另有 N 条坏记录未计入」；但每个文件只有 `parseRecord` 失败才算 broken，`readFileSync` 抛错（权限/IO）会**穿透**整个函数。命令 handler 只捕获 `UnsafeCultivationPathError`/`CompanyWriteBlockedError`，其余原样重抛 ⇒ 一个 chmod 000 的记录文件就让 `/cultivation check`、`/cultivation archive` 直接失败，而不是报「1 条坏记录」）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（单文件降级）
 >
-> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：单文件读取降级）
+> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/bug-fix/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：单文件读取降级）
 
 ## 症状
 

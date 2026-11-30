@@ -7,7 +7,7 @@ opened: 2026-11-29
 
 > 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Eval Wave 2 实现 Note](../../../notes/implemented/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)
+> **结论/去向**：note — [Eval Wave 2 实现 Note](../../../notes/implemented/testing/2026-11-29-eval-wave2-dsh-sdk-eval-harness.md)
 >
 > **审查**：agent（独立只读盲审）— `fb8c6cac-0012-4f55-8f17-9a45454907c7`（首轮 4 Blocker + 6 Suggestion 全清零；二轮 PASS / 0 Blocker）
 

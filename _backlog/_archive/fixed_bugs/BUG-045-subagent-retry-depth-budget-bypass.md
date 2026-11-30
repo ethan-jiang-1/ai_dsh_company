@@ -101,4 +101,4 @@ opened: 2026-11-09
 - **真红→绿**：`SUBAGENT_RETRY_SURFACE.presets.cmo` 2→3 ⇒ host spec **2 failed**
   （CMO depth 2 起了 child、subagentDepth 取大失效）；还原 ⇒ 两文件 **22 passed**。
 - **全量**：`pnpm verify`、`pnpm test`（166 files / **1331 tests**）、`pnpm typecheck` 全绿（同提交）。
-- 决定与输掉的方案 = [single-source Note](../../../notes/implemented/2026-11-09-delegation-surface-single-source.md)。
+- 决定与输掉的方案 = [single-source Note](../../../notes/implemented/architecture/2026-11-09-delegation-surface-single-source.md)。

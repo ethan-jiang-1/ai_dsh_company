@@ -11,7 +11,7 @@ opened: 2026-11-01
 > boot 登记、seed consent、手册碰撞、方法/账本留 host + 导出；验收 = `company-entry`/`release`/`lifecycle`/
 > `client-load`/`external`/`isolation`/`multi`/`standalone` + `handbook-smoke` + 真实旧 home 迁移 + `pnpm verify`/
 > `pnpm test`/`release --verify`。v1 明确边界：Web onboarding、Windows/容器、registry 不做；不可信项目
-> 只做边界/形状测试，不承诺消除 prompt injection。去向 = [v2 manifest Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2-manifest.md)。
+> 只做边界/形状测试，不承诺消除 prompt injection。去向 = [v2 manifest Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md)。
 
 ## 原始意图（用户原话，按时间顺序）
 
@@ -487,4 +487,4 @@ profile，启动时指向我的项目；我的项目拥有公司身份与产物�
 workspace）；**`COMPANY.md` 注入 T**（`handbook-smoke --cwd` 全过，不混开发仓库 AGENTS）；
 **workspace 搬迁 T**（isolation-matrix 新 case，v2 id 不变）。剩余（Web onboarding、Windows/registry、
 威胁注入、逐门禁红证）= [落地顺序 §实施回执](2026-11-01-landing-plan.md#实施回执2026-11-01静默自主执行)
-与 [v2 manifest Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2-manifest.md)。
+与 [v2 manifest Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md)。

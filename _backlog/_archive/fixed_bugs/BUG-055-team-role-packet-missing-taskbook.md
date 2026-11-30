@@ -11,7 +11,7 @@ opened: 2026-11-10
 > 来源：第八轮 exploratory test（[问题卡](../settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)）；
 > 证据 = 团队探针输出
 > `runtime/rehearsal-workspace/.dsh-company/deliverables/2026-11-10-probe-team-role-packet/drafts/coo.md`。
-> 留痕：Note [2026-11-10-team-role-packet-taskbook](../../../notes/implemented/2026-11-10-team-role-packet-taskbook.md)。
+> 留痕：Note [2026-11-10-team-role-packet-taskbook](../../../notes/implemented/feature/2026-11-10-team-role-packet-taskbook.md)。
 > 修复 = 角色包补 `任务书` 字段 + CEO 先落任务书再 spawn + 署名行只抄真实路径（无文件时显式标注）。
 > 审查：agent — 对照「已修判定」逐条核过；keyless 与真模型探针见「修复落地」。
 
@@ -74,7 +74,7 @@ node runtime/team-role-packet-exploratory-2026-11-10.mjs
   `出稿：COO｜版本 v1｜任务书 = .dsh-company/deliverables/2026-11-10-taskbook-probe/drafts/ceo.md`，
   指向真实文件。第一次跑（probe 自身 60s 早退）曾误报「成员稿没出」——把等待改成「CEO 收口后
   再给成员 180s」后复跑绿；这是 probe 的时序 bug，不是产品红。
-- 同 diff 记录：见 [BUG-055 Note](../../../notes/implemented/2026-11-10-team-role-packet-taskbook.md)。
+- 同 diff 记录：见 [BUG-055 Note](../../../notes/implemented/feature/2026-11-10-team-role-packet-taskbook.md)。
 
 ## 已修判定
 

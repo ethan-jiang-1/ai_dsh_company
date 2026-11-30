@@ -7,7 +7,7 @@ opened: 2026-11-17
 
 > 立卡：2026-11-17 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 2026-11-20 独立只读子代理复核：十假设全部有判决、10 张 BUG-213..222 已修且证据齐、去向 Note 成立，无假交付；汇总表编号偏 1 已用订正行中和，机械出口物同变更补齐
 >
-> **结论/去向**：implementation — 本卡执行 C13 的探索与证据（缺陷另开 `_backlog/bugs/` 卡；编号唯一源 = [bugs/README](../../bugs/README.md) 的 Next；本组分配 BUG-213..222，Next = 223）；本卡不改产品代码。决策记忆 = [C13 修复批次 Note](../../../notes/implemented/2026-11-17-shipped-package-boundary.md)；产出 10 张 BUG-213..222 全部已修并迁 [fixed_bugs](../fixed_bugs/)。
+> **结论/去向**：implementation — 本卡执行 C13 的探索与证据（缺陷另开 `_backlog/bugs/` 卡；编号唯一源 = [bugs/README](../../bugs/README.md) 的 Next；本组分配 BUG-213..222，Next = 223）；本卡不改产品代码。决策记忆 = [C13 修复批次 Note](../../../notes/implemented/process/2026-11-17-shipped-package-boundary.md)；产出 10 张 BUG-213..222 全部已修并迁 [fixed_bugs](../fixed_bugs/)。
 >
 > **收口（2026-11-20）**：Round 97–99 三面齐跑，C13-1..C13-10 全部判决（C13-6 refuted）；10 张 P2 卡由 2026-11-17 修复轮修复（`f1629047`）并迁 [fixed_bugs](../fixed_bugs/)。遗留面 = 无 pnpm 安装环境实跑、clean clone（修复批次已补 `company-entry`/`client-load` 两 lane，见批次 Note）；本卡不把「仓库内全绿」当「安装面干净」。
 >

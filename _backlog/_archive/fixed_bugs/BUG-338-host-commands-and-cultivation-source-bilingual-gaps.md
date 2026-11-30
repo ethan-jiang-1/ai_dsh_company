@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（表达层：`BUG-316/326` 仅收口 `/cultivation` 与部分 `/company-settings`，`en` 实例执行其余命令或阻塞态仍返回整段中文）｜发现：2026-11-23｜状态：调查中
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)
 
 
 ## 症状

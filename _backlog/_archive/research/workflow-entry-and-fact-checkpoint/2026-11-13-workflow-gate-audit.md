@@ -18,9 +18,9 @@ intent: 把 backlog/notes/实现/收尾的规则逐条对到机械执行，找�
 | 3 | 缺陷门票 = 非空 `## 已修判定` | `_backlog/README.md` | `checks/lib/backlog-liveness.mjs:235-238` | 太弱：同上 |
 | 4 | 材料性判据 + 自授权边界 + 留痕 | `_backlog/README.md:124-128` | 无（`severity` 只查语法） | 无执行：最高杠杆的散文 |
 | 5 | 任务源 = 已批 RFC + 用户点名；卡不是任务源 | `docs/guides/dev-loop.md:34-38` | 部分（`proposals.mjs:22-25` 识别「已批」） | 无执行：无「实施须引用授权」检查 |
-| 6 | RFC 只收已批；验收必须可执行 | `notes/proposed/README.md` | `checks/gates/proposals.mjs:22-30` | 太弱：`## 验收` 标题在场即过；「批准」任意位置字样 |
-| 7 | RFC 该毕业的毕业 | `notes/proposed/README.md` | `checks/gates/proposals.mjs:36-56`（3 个终态词） | 矛盾：`已实现` 非终态词 → 半实施 RFC 合法滞留（实证 bilingual RFC） |
-| 8 | 红绿环：先红→绿→不绿不收口 | `notes/proposed/README.md:25-30`、`docs/testing.md:54` | `checks/gates/guard-red-record.mjs:50-67`（仅标题带 BUG-nnn 的 spec） | 太弱：普通 feature 的红是自述 |
+| 6 | RFC 只收已批；验收必须可执行 | `notes/proposed/AGENTS.md` | `checks/gates/proposals.mjs:22-30` | 太弱：`## 验收` 标题在场即过；「批准」任意位置字样 |
+| 7 | RFC 该毕业的毕业 | `notes/proposed/AGENTS.md` | `checks/gates/proposals.mjs:36-56`（3 个终态词） | 矛盾：`已实现` 非终态词 → 半实施 RFC 合法滞留（实证 bilingual RFC） |
+| 8 | 红绿环：先红→绿→不绿不收口 | `notes/proposed/AGENTS.md:25-30`、`docs/testing.md:54` | `checks/gates/guard-red-record.mjs:50-67`（仅标题带 BUG-nnn 的 spec） | 太弱：普通 feature 的红是自述 |
 | 9 | Note 四件套 + 真证据 | `notes/README.md:51-56`、`agent-note-definition` | `checks/gates/notes-liveness.mjs:33-38`（只查 `## 决定` 标题） | 太弱：空节过；备选/验证无门 |
 | 10 | 收尾九步 + 六行回执 + 语义审四输入 | `close-out-definition/SKILL.md:21-51`、`docs/policy.md:79-84` | 无 | 无执行：回执只住对话 |
 | 11 | 门禁自身纪律（负例留证/失败点名） | `gate-change-definition`、`docs/policy.md:21` | 无（`guard-red-record` 不管 gates；审计实测 4/71 门无留证行） | 无执行 |

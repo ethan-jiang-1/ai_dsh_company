@@ -15,7 +15,7 @@ opened: 2026-11-11
 
 **当前情况（2026-11-11 落地后）：**
 
-- 两张卡已落地归档：[委派合同事实纠偏](./2026-11-11-delegation-contract-truth.md) → [Note](../../../notes/implemented/2026-11-11-delegation-contract-truth.md)；[委派政策能力域化](./2026-11-11-delegation-policy-capability-scoped.md) → [Note](../../../notes/implemented/2026-11-11-delegation-policy-capability-scoped.md)。
+- 两张卡已落地归档：[委派合同事实纠偏](./2026-11-11-delegation-contract-truth.md) → [Note](../../../notes/implemented/architecture/2026-11-11-delegation-contract-truth.md)；[委派政策能力域化](./2026-11-11-delegation-policy-capability-scoped.md) → [Note](../../../notes/implemented/architecture/2026-11-11-delegation-policy-capability-scoped.md)。
 - 已跑过的绿：`pnpm test` 196 files/1571 tests、`typecheck`/`lint`/`dup`/`verify`、`preset-smoke` 6+5、`product-team-e2e-smoke` ALL PASS（295s）、`vp-eng-workflow-probe` ALL PASS；CMO/COO 各 1 场 pilot（CMO 4×subagent、无 workflow、结束本轮；COO 自己做）。
 - Round 1 真挂载从 6 个座位扩到：6 root + VP-Sales/CFO/CMO/quality-loop/worker-orchestrator root + vp-eng teammate + workflow 分支 + quality-loop/generic worker 命名 child + cold resume（root vp-eng/CEO/COO、vp-eng 命名 child）；未判 = teammate cold resume（成员没有 request/header，send_message 未形成 turn）。
 - 研究题已归档：[dsh-native-orchestration-fit](../research/dsh-native-orchestration-fit/README.md)；GAP 登记与实验证据在题内。

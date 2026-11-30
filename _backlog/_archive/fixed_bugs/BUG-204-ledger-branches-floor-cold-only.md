@@ -9,7 +9,7 @@ opened: 2026-11-17
 > 严重级别：P2（次要）｜发现：2026-11-17｜状态：已修｜修复：2026-11-17｜审查：agent（独立盲审）— 3 blocker 已修（归档同批 / Note 一致 / 红证配方），S1–S4 已处置
 >
 > **关联**：[C12 归属波次探索卡](../settled_issues/2026-11-17-ownership-wave-exploratory.md)（C12-5 / N3）。
-> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
+> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/bug-fix/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
 
 ## 症状
 
@@ -49,7 +49,7 @@ pnpm coverage:ratchet
 - 根因：同一个 `coverage-baseline.json` 同时服务暖 dev 树与冷 CI；`e56a637a` 用「冷环境实测值」
   覆盖了暖树地板，而没有把 dev-only 的 3 个用例从冷环境的 ledger 分支统计里排除，也没有双基线。
 - 证据：基线 94 vs 暖树 100（`coverage-ratchet` 原文）；Note
-  [ci-fresh-tree-vendor-install-and-heap](../../../notes/implemented/2026-11-17-ci-fresh-tree-vendor-install-and-heap.md)
+  [ci-fresh-tree-vendor-install-and-heap](../../../notes/implemented/process/2026-11-17-ci-fresh-tree-vendor-install-and-heap.md)
   决定 ⑤ 明确写了「修基线不修 spec」。
 - 影响：`coverage:ratchet` 是 pre-push 的强制门；它的绿灯现在对 ledger 的分支回归有 6 点盲区。
   这是「修绿了」而不是「修对了」：冷环境的 skip 是设计，不应改变暖树的棘轮。

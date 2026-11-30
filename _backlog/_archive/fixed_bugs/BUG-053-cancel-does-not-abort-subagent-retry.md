@@ -94,4 +94,4 @@ parent turn 后：
   `accepted: true` 后 **35ms**：root `turn/end aborted(user)`、child `turn/end aborted(parent)`、
   retry tool result `Error: tool call aborted`、`pgrep -fl 'sleep 117'` 为空。
 - **全量**：`pnpm verify` / `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm dup` 绿（同提交）。
-- 决定与输掉的方案 = [blocking tool cancellation Note](../../../notes/implemented/2026-11-10-blocking-tool-cancellation.md)。
+- 决定与输掉的方案 = [blocking tool cancellation Note](../../../notes/implemented/architecture/2026-11-10-blocking-tool-cancellation.md)。

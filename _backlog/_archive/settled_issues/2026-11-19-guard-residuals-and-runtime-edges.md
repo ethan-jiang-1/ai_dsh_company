@@ -9,7 +9,7 @@ opened: 2026-11-19
 >
 > **结论/去向**：implementation — 本卡执行 C17 的探索与证据（缺陷另开 `_backlog/bugs/` 卡；编号唯一源 = [bugs/README](../../bugs/README.md) 的 Next，2026-11-19 = 263）；本卡不改产品代码。
 >
-> **收口（2026-11-19）**：I1–I7 七轴各至少一轮，产出 20 张 P2 卡（BUG-263..282），全部由同日修复轮修复并迁 [fixed_bugs](../fixed_bugs/)；C17-1..C17-20 全部判决（见 Round 108/109）。共享机制决定 = [批次 Note](../../../notes/implemented/2026-11-19-guard-residuals-closure.md)。
+> **收口（2026-11-19）**：I1–I7 七轴各至少一轮，产出 20 张 P2 卡（BUG-263..282），全部由同日修复轮修复并迁 [fixed_bugs](../fixed_bugs/)；C17-1..C17-20 全部判决（见 Round 108/109）。共享机制决定 = [批次 Note](../../../notes/implemented/process/2026-11-19-guard-residuals-closure.md)。
 >
 > **授权边界**：静态 / tarball / 合成包 / 纯函数 / 临时 home 可自主；不修产品代码；不改 vendor；`_dist` 只读。
 >

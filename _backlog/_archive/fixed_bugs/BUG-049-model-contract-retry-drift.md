@@ -87,4 +87,4 @@ spec，没有进“唯一期望源”的模型字段；`src/index.ts` 的注册�
   （`expected 'planned' to be 'delivered'`）；还原 ⇒ **10 passed**。
   `SUBAGENT_RETRY_SURFACE.presets.cmo` 2→3 ⇒ retry parity spec **2 failed**；还原 ⇒ **9 passed**。
 - **全量**：`pnpm verify`、`pnpm test`（166 files / **1331 tests**）、`pnpm typecheck` 全绿（同提交）。
-- 决定与输掉的方案 = [single-source Note](../../../notes/implemented/2026-11-09-delegation-surface-single-source.md)。
+- 决定与输掉的方案 = [single-source Note](../../../notes/implemented/architecture/2026-11-09-delegation-surface-single-source.md)。

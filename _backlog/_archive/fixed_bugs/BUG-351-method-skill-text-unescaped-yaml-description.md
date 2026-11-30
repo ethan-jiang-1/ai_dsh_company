@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P1（核心回路静默失效：`/cultivation adopt` 返回成功并将记录标为 `adopted`，但写出的 `<cultivationRoot>/<role>/<slug>/SKILL.md` YAML frontmatter 不可解析，DSH `skill-filesystem` 运行时静默忽略该技能）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（六类恶意期望句均解析且逐字还原）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：用户文本入 YAML 必须编码 + 落盘自检）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：用户文本入 YAML 必须编码 + 落盘自检）
 
 ## 症状
 

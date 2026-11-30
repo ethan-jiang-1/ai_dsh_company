@@ -7,7 +7,7 @@ opened: 2026-11-28
 
 > 立卡：2026-11-28 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（三轮独立只读盲审 `4bf397b5-014b-4cbb-88ad-0956a0cd1232`，0 blocker）
 >
-> **结论/去向**：note — [实现 Note](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
+> **结论/去向**：note — [实现 Note](../../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md)
 > **来源调研**：[ux-ui-rethink](../research/ux-ui-rethink/README.md) · [现状结构性评估与 DSH 深度能力盘点](../research/ux-ui-rethink/2026-11-28-ux-ui-baseline-and-dsh-leverage.md)
 
 **问题与期望结果：** Wave S1–S4 与三轮缺陷清理（`BUG-384..405`）已消除了早期 DOM/CSS 脆债，但整体仍停留在“按槽位补齐 + 缺陷清零”的工程迁移态，存在 Hero 胶囊溢框与斜杠提示自相矛盾、活跃会话顶底六层挤压、同一业务散落 3–6 处入口、团队轮询刷屏淹没决策、右栏三层叠壳与工程黑话裸露、交互只读死胡同、以及 Day-0 空盘冰冷等 6 类结构性问题。本卡目标是在**不改动 `vendor/dsh/` 一字节**的前提下，同时达成双重北极星——**① 交付旗舰级呼吸感与高信噪比的虚拟公司驾驶舱体验；② 成为 DSH 客户端+Host 双半插件能力上限的官方级标杆示范项目**（以「4 幕渐进式高光示范」取代「全槽铺满」）。
@@ -230,7 +230,7 @@ opened: 2026-11-28
   - `packages/company-pack/src/client/`（4 幕原生槽位、`ux/company-user-text.tsx`、`ux/company-resources.tsx`、`ux/session-chrome.tsx`、`ux/company-hq.tsx`、`ux/company-turn-tail.tsx`、`tabs/company-hub-tabs.tsx`、`tabs/company-tab-registration.ts`、`tabs/DeliverablesTab.tsx`、`tabs/DelegationFlowPanel.tsx`、`tabs/company-panels.tsx`、`ui/styles.ts`、`ui/TeamToolCard.tsx`、`ui/Brand.tsx`、`cultivation/`、`startup/StrategyPanel.tsx`、`locales.ts`、`data/deliverables-index.ts`、`data/workspace-text.ts`）
   - `packages/company-pack/src/host/delegation/company-session-pulse.ts` 与 `packages/company-pack/src/index.ts`
   - `probes/browser-visual/cdp-probe.mjs`、`tools/drivers/cdp-driver.mjs`、`checks/lanes/ui-scene.entry.mjs`、`snapshots/visual/company-shell/ui.expected.json`
-  - `docs/contracts/client-ui.md`、`packages/company-pack/src/README.md`、`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md` 及对应 `tests/`
+  - `docs/contracts/client-ui.md`、`packages/company-pack/src/README.md`、`notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md` 及对应 `tests/`
 - **实跑命令与结果**：
   - `git diff --name-only vendor/dsh` → 空（零改动）；5 组反回归 `rg` 全 0 命中；
   - `pnpm typecheck && pnpm lint && pnpm dup && pnpm test && pnpm coverage:ratchet && pnpm verify && pnpm notes:audit` → 全部退出码 `0`（311 文件 / 2,960 用例、75/75 门禁、`coverage:ratchet` 0 回归、oxlint 0/0、static-audit 176/0、dup 0 clones）；

@@ -17,7 +17,7 @@ opened: 2026-11-27
 
 期望通过本卡制定并执行一套**分层、全覆盖、可复跑、严格只报不擅改**的 UX/UI 验证计划：把全仓用户可见交互与视觉表面从头到尾过一遍，**每发现一处真实缺陷立即按规则立卡入 `_backlog/bugs/`（从 BUG-384 起编）**，最终交出一份可对账的 UX/UI 全量体检结论与缺陷清单。
 
-**当前情况：** 立卡时 `master`（`00b00427`）工作树干净，`_backlog/issues/` 与 `_backlog/bugs/` 活跃均为 0 张；S1–S4 决策与验证基线记录在 [实施 Note](../../../notes/implemented/2026-11-26-dsh-native-ux-upgrade.md)。本轮走查与立卡收尾后，`_backlog/bugs/` 新增并活跃 8 张缺陷卡（`BUG-384..BUG-391`），本推敲卡结项归档。
+**当前情况：** 立卡时 `master`（`00b00427`）工作树干净，`_backlog/issues/` 与 `_backlog/bugs/` 活跃均为 0 张；S1–S4 决策与验证基线记录在 [实施 Note](../../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md)。本轮走查与立卡收尾后，`_backlog/bugs/` 新增并活跃 8 张缺陷卡（`BUG-384..BUG-391`），本推敲卡结项归档。
 
 **未决问题：** 见卡末「待人确认」节（执行顺序、过时 probe 处理口径、真模型 E2E 额度授权）。
 

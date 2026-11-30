@@ -59,7 +59,7 @@
 | 公司共享手册 | `content/AGENTS.md`（T0）+ `content/generic/*`（T2） | host `systemPrompt.section` 注入 T0；T2 按需读 |
 | 活数据 | workspace `.dsh-company/` 文件 + fs 工具 | 共享 checkout；最终产物用 `present` 标记 |
 
-- 隔离与继承分水岭 = [roles-isolation Note](../notes/implemented/2026-11-10-roles-isolation-rationale.md)；数据落点 = [contracts/data-model.md](./contracts/data-model.md)。
+- 隔离与继承分水岭 = [roles-isolation Note](../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md)；数据落点 = [contracts/data-model.md](./contracts/data-model.md)。
 
 ## 4. 本包代码架构（Host / Lib / Client）与改动入口
 
@@ -67,7 +67,8 @@
 - **浏览器端与 DSH 原生扩展**：[contracts/client-ui.md](./contracts/client-ui.md) —— `src/client/index.ts` 经 L0/L1 原生槽位装配右栏聚合页签、左侧全局总部（HQ）、内嵌培养会话、签字 composer 拦截与双语字典，以及 L2/L3 与 CSS 安全红线。
 - **角色 / 组合 / 委派 / 发布**：[presets.md](./contracts/presets.md) · [profile.md](./contracts/profile.md) · [delegation.md](./contracts/delegation.md) · [release.md](./contracts/release.md)。
 - **验证与文档规范**：[testing.md](./testing.md) · [tests/README](../tests/README.md) · [docs/AGENTS.md](./AGENTS.md) · [docs/README.md](./README.md)。
-- **设计理由（为什么）**：[architecture](../notes/implemented/2026-11-10-architecture-rationale.md) · [roles-isolation](../notes/implemented/2026-11-10-roles-isolation-rationale.md) · [ui-demo](../notes/implemented/2026-11-10-ui-demo-rationale.md) · [role-content](../notes/implemented/2026-11-10-role-content-rationale.md)。
+- **设计理由（为什么）**：[architecture](../notes/implemented/architecture/2026-11-10-architecture-rationale.md) ·
+  [roles-isolation](../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) · [ui-demo](../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) · [role-content](../notes/implemented/architecture/2026-11-10-role-content-rationale.md)。
 
 ## 5. 升级触发
 

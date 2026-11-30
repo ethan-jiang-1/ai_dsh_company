@@ -8,7 +8,7 @@ opened: 2026-11-02
 > 立卡：2026-11-02 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
 > **结论/去向**：做——日常 dev 通道默认产品同形安装（tarball + `--link` 显式快速通道），
-> parity 指南/门禁与市场 staged 标记落地；实施 = [parity Note](../../../notes/implemented/2026-11-02-dev-product-path-parity.md)；
+> parity 指南/门禁与市场 staged 标记落地；实施 = [parity Note](../../../notes/implemented/process/2026-11-02-dev-product-path-parity.md)；
 > 用户 2026-11-02 验收，已按关闭法归档。
 >
 > **原始意图（用户原话）**：
@@ -202,8 +202,8 @@ README/checks 索引仍写「只 exec / 不装包」；run/README 把 `pnpm comp
 - 借鉴（外部、只读）：deep-research 仓的 dev/product parity 卡（用户 2026-11-02 点名；路径不落本机绝对路径）。
 - 前序卡（已结归档）：[生命周期与发布卡](2026-11-01-plugin-lifecycle-publish.md)
   （发布/安装形已收口；本卡补的是**日常 dev 回路**与产品回路的同形）。
-- 证据：[生命周期 Note](../../../notes/implemented/2026-11-01-plugin-lifecycle-publish.md) 的
-  「发布字节与验收」；[v3 Note](../../../notes/implemented/2026-11-01-plugin-as-product-v3-native-entry.md)。
+- 证据：[生命周期 Note](../../../notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md) 的
+  「发布字节与验收」；[v3 Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md)。
 - 现行合同：[profile](../../../docs/contracts/profile.md)、[policy](../../../docs/policy.md)、[demo](../../../docs/contracts/demo.md)、
   [bootstrap](../../../docs/guides/bootstrap.md)、[release](../../../docs/contracts/release.md)。
 - 补偿面：`release-smoke` / `company-entry-smoke` / `export-dist`。

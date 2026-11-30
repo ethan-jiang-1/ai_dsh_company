@@ -7,12 +7,12 @@ opened: 2026-11-14
 
 > 立卡：2026-11-14 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 独立只读 research 子代理两轮盲审通过（首轮抓出 2 条 Blocker〔漏行尾竖线四列逃逸、表外非结构块与 H3+ 漏算〕与 4 条建议，全部修毕后二轮复审 Blockers = 0）
 >
-> **结论/去向**：note — [decision-ledger-unification Note](../../../notes/implemented/2026-11-14-decision-ledger-unification.md)
+> **结论/去向**：note — [decision-ledger-unification Note](../../../notes/implemented/process/2026-11-14-decision-ledger-unification.md)
 
 **问题与期望结果：** 横向对比兄弟项目（`ai_dsh_bsimulation` 与 `ai_dsh_deep_research`）的决策治理体系后确认：本仓确立的**三层职责切分**——① `docs/contracts/` 管现在时语义（What）、② [decisions.md](../../../docs/decisions.md) 管 `≤100` 字纯路由（Where）、③ `notes/implemented/` 与 `notes/archived/` 管理由、输掉的方案与验证证据（Why）——在防腐烂与 Agent 上下文渐进披露（61 条仅 ~6KB，零截断）上明显优于“胖台账”。但本仓仍存在三处影响人机查阅与持续增长的结构摩擦，需一次收口并与兄弟仓统一心智模型：
 1. **现行与废止混排**：单表从 D1 排到 D61，夹杂多条已废止决定（如 D11、D19+D21、D23+D24 的 `历史：…已退役` 及 D59 的 `~~删除线~~`），随 D 号破百后扫读噪音递增；且缺少 `#dN` 行级锚点，外部引用只能跳文件头、不能跳具体行。
 2. **入口层级偏深**：兄弟仓均在 `docs/` 顶层一眼可见，本仓收在二级目录 [decisions.md](../../../docs/decisions.md)，人类维护者直觉翻找 `docs/` 时易误判缺失。
-3. **逐行预算制造反向激励**：`checks/gates/doc-budget.mjs` 将追加型路由表锁死在 `67/67` 行，近两周内 6 次因新增 1 条 D 号被迫手工给门禁 `+1`，甚至在 [2026-11-14 Note](../../../notes/implemented/2026-11-14-notes-tree-and-carrier-gates.md) 中出现“因 `67/67` 顶格故不登记新 D 号”的扭曲信号。
+3. **逐行预算制造反向激励**：`checks/gates/doc-budget.mjs` 将追加型路由表锁死在 `67/67` 行，近两周内 6 次因新增 1 条 D 号被迫手工给门禁 `+1`，甚至在 [2026-11-14 Note](../../../notes/implemented/process/2026-11-14-notes-tree-and-carrier-gates.md) 中出现“因 `67/67` 顶格故不登记新 D 号”的扭曲信号。
 
 **当前情况：**
 - [decisions.md](../../../docs/decisions.md) 原共 67 行（含 D1–D61，其中合并行 `D19+D21`、`D23+D24`），由 `checks/gates/ledger-routing.mjs` 把守三列形状、`一句话 ≤ 100 字符`、家链接可解析及编号非降序。
@@ -88,7 +88,7 @@ opened: 2026-11-14
 
 ## 落地证据
 
-- **改了哪些系统面（路径）**：`docs/reference/decisions.md`（拆为 `## 现行决定` 54 行 + `## 已退役` 5 行、补齐 D1–D61 `<a id="dN"></a>` 行锚点、清理失效节号）、`docs/decisions.md`（新建 8 行零事实门牌）、`docs/index.md`、`docs/AGENTS.md`、`checks/gates/ledger-routing.mjs`（双表+闭合三列+行锚点+禁代码块/H3++表外散文 ≤10 行+跨表连续唯一）、`checks/gates/doc-budget.mjs`（移出台账死卡、补 `docs/decisions.md` 9 行棘轮）、`tests/checks/ledger-routing.test.mjs`（新建 10 组回归单测）、`tests/checks/gate-mutation.test.mjs`（新增第 8 节 5 分支定向变异查杀）、[承载 Note](../../../notes/implemented/2026-11-14-decision-ledger-unification.md)。
+- **改了哪些系统面（路径）**：`docs/reference/decisions.md`（拆为 `## 现行决定` 54 行 + `## 已退役` 5 行、补齐 D1–D61 `<a id="dN"></a>` 行锚点、清理失效节号）、`docs/decisions.md`（新建 8 行零事实门牌）、`docs/index.md`、`docs/AGENTS.md`、`checks/gates/ledger-routing.mjs`（双表+闭合三列+行锚点+禁代码块/H3++表外散文 ≤10 行+跨表连续唯一）、`checks/gates/doc-budget.mjs`（移出台账死卡、补 `docs/decisions.md` 9 行棘轮）、`tests/checks/ledger-routing.test.mjs`（新建 10 组回归单测）、`tests/checks/gate-mutation.test.mjs`（新增第 8 节 5 分支定向变异查杀）、[承载 Note](../../../notes/implemented/process/2026-11-14-decision-ledger-unification.md)。
 - **实跑命令与结果**：
   - `node tests/checks/ledger-routing.test.mjs` → `10 pass / 0 fail`；
   - 真树四组植入负控 + 追加合法 `D62` 免改门禁全量正证（逐字原话见承载 Note `## 验证` 表）→ 全部先红后字节级还原转绿；

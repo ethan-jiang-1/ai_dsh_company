@@ -7,7 +7,7 @@ opened: 2026-11-15
 
 > 立卡：2026-11-15 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 见 §落地证据末条
 >
-> **结论/去向**：note — [2026-11-15-src-tests-dir-alignment Note](../../../notes/implemented/2026-11-15-src-tests-dir-alignment.md)
+> **结论/去向**：note — [2026-11-15-src-tests-dir-alignment Note](../../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md)
 
 **问题与期望结果：** 用户 2026-11-15 点名：`packages/company-pack/src` 有和 `tests/repo` 同型的平铺问题；**最理想是源码目录名与测试目录名一一对齐**，agent 找测试资产时不用猜。上一轮已把 host/client 的镜像做成断言（[mirror.spec.ts](../../../tests/repo/structure/mirror.spec.ts)），但还差两块：host 有两个单文件组没有测试家（靠例外表登记），`src/lib` 33 个模块平铺、`tests/lib` 只有 15 个 spec 且只有 12 个同名——**没有目录名可对**。期望结果 = 三处（host / client / lib）都由「目录名集合相等」这条断言守住，例外只剩「另一种单位」的三条。
 
@@ -71,7 +71,7 @@ opened: 2026-11-15
 - **连带面**：127 个 importer 的相对 import、6 个 `checks/**` 直接 import（proposals / notes-axes / notes-liveness / fix-evidence / roster-consistency / present-catalog）、40 张 archived bug 卡的 `npx vitest run tests/lib/...` 命令（`fix-evidence` 门禁要求可执行）、三份 README、census 重生成。
 - **实跑（全绿面）**：`pnpm test` → 249 files / 2120 tests passed；`pnpm lint` / `pnpm test:checks` 10/10 / `pnpm smoke:fast` 4/4 / `pnpm dup` 0 clones；真入口 `client-load` / `preset` / `company-entry` / `release` / `replay` 全 ALL PASS；**clean clone**（/tmp 真 clone + setup）→ verify ALL PASS / test 249 files 2117 passed + 3 skipped / typecheck 绿。`pnpm release --check` 红属设计内（源码变、`_dist` 未重打）。
 - **旧读数**：`pnpm test` → 249 files / 2118 tests passed（补两条轮转断言后为 2120）；`pnpm verify` → ALL PASS（2 门无对象）；`pnpm typecheck` → 四面 tsc 全绿；`pnpm exec vitest run tests/lib` → 17 files / 208 passed。
-- **决定承载**：[Note](../../../notes/implemented/2026-11-15-src-tests-dir-alignment.md)。
+- **决定承载**：[Note](../../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md)。
 - **审查**：agent（独立盲审）— 只读子代理复核工作树 diff（模块搬丢/搬错、夹具字符串误改、新 spec 假绿、mirror 守不守得住、冻结层改写是否越界、门禁是否被放宽）。结论：**blocker 2**（README 仍写五条例外且新 spec 落点漏 lib；冻结层 36 个文件白改）**+ suggestion 6**，全部收口：README 改「只剩三条」并把 `tests/lib/` 写进落点；冻结层按「md 链接必改 / fixed_bugs 近期命令必改 / 散文与历史链接还原」重做；mirror 补顶层散件断言；rotating-log 去掉常量断言并加轮转失败注入；safe-file 去装饰断言；spec-duplicates 注释改成可复现配方；src/README 去成员枚举；delegation-tree 补 label/mode。
 
 ## 事实与读者

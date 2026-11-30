@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（表达层：`BUG-329` 在 `TeamToolCard` 的修法未闭合，`en` 对话流工具卡直接显示中文与中文顿号 `、`）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 4 表达层；机械修复）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 4 表达层；机械修复）
 
 ## 症状
 

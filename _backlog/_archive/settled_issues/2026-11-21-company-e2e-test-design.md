@@ -7,7 +7,7 @@ opened: 2026-11-21
 
 > 立卡：2026-11-21 ｜ 状态：已结 ｜ 类型：Design ｜ 毕业：消化 ｜ 可关闭：是 ｜ 审查：用户（2026-11-23「这个可以淘汰了是吧？算是结束了? 如果是的话，就归档了」确认收口）
 >
-> **结论/去向**：`none` — 已消化并完成历史使命：6 轮实战产出的 `BUG-293`–`BUG-332`（49 修 + 1 撤回）已全部迁入 [fixed_bugs](../fixed_bugs/README.md)；`BUG-296` 构建指纹已内置 `ui-scene`/`client-load` 车道；「从 E2E 卸载常见缺陷」的系统防线已由 [质量预防首批 Note](../../../notes/implemented/2026-11-23-client-static-guards-and-contract-sweep.md) 与 [二期 Note](../../../notes/implemented/2026-11-23-fuzz-bounded-differential-guards.md) 承接；原 `runtime/tmp/e2e/company-e2e.mjs` 单体原型不再作为独立 lane 收编，按需再另行立卡。
+> **结论/去向**：`none` — 已消化并完成历史使命：6 轮实战产出的 `BUG-293`–`BUG-332`（49 修 + 1 撤回）已全部迁入 [fixed_bugs](../fixed_bugs/README.md)；`BUG-296` 构建指纹已内置 `ui-scene`/`client-load` 车道；「从 E2E 卸载常见缺陷」的系统防线已由 [质量预防首批 Note](../../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md) 与 [二期 Note](../../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md) 承接；原 `runtime/tmp/e2e/company-e2e.mjs` 单体原型不再作为独立 lane 收编，按需再另行立卡。
 >
 > **授权边界**：用户 2026-11-21 指令 = 「改向端到端来测试……设计设计端到端……发现问题直接报 bug，别急着修」；2026-11-23 用户确认本卡使命完成并归档。
 

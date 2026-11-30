@@ -105,4 +105,4 @@ header；读不到时 `unavailable`），或提供等价的只读 `subagent_info
 - **真红→绿**：把 header 读取临时改成 `undefined` ⇒ **3 failed**（`readChildTurnState ... header identity`、
   `list_subagents exposes ...（BUG-046）`、`depth 0 is a real value`）；还原 ⇒ **20 passed**。
 - **全量**：`pnpm verify`、`pnpm test`、`pnpm typecheck` 全绿（同提交）。
-- 决定与输掉的方案 = [subagent identity Note](../../../notes/implemented/2026-11-09-subagent-identity-observable.md)。
+- 决定与输掉的方案 = [subagent identity Note](../../../notes/implemented/feature/2026-11-09-subagent-identity-observable.md)。

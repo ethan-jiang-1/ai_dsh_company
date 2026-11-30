@@ -7,7 +7,7 @@ opened: 2026-11-29
 
 > 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Eval Wave 3 实现 Note](../../../notes/implemented/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)
+> **结论/去向**：note — [Eval Wave 3 实现 Note](../../../notes/implemented/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)
 >
 > **审查**：agent（独立只读盲审）— `af820f43-4c50-400b-9c60-71d62b47dd47`（首轮 2 Blocker + 关键建议全清零；二轮 `VERDICT: PASS (0 Blocker)`）
 

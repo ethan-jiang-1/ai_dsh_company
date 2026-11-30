@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（误报且不可自愈：判据只有 `now - ts < STALE_MS`，时间戳在未来时差值为负、恒小于阈值，于是某个已关闭的标签页留下的心跳（写它时时钟比现在快）永远不会过期，横幅一直说「另有 1 个观察窗」，用户无法通过关闭窗口消除）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（未来 null/真新鲜告警/过期 null + 写时清理）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：时间双边窗口）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：时间双边窗口）
 
 ## 症状
 

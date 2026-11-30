@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2·低影响（解析口径：`yamlScalar` 是 `company.md` / `meta.md` / `startup` 等字段的共用标量解析器。引号没闭合时它退化成「去注释」，把起始引号留在值里（品牌名变成 `'Acme AI`）；引号闭合但有尾巴时（`'a' trailing`）又把尾巴静默丢掉——两种都是「坏 YAML 被当成好值」）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（坏引号不折成好值）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369）
 
 ## 症状
 

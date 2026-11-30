@@ -7,7 +7,7 @@ opened: 2026-11-15
 
 > 立卡：2026-11-15 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 见 §落地证据末条
 >
-> **结论/去向**：note — [2026-11-15-tests-tree-axis Note](../../../notes/implemented/2026-11-15-tests-tree-axis.md)
+> **结论/去向**：note — [2026-11-15-tests-tree-axis Note](../../../notes/implemented/testing/2026-11-15-tests-tree-axis.md)
 
 **问题与期望结果：** 用户要「测试底下拆分出的子目录能跟源码对应起来，今后找东西容易」。实测（[研究材料](../research/tests-src-correspondence/2026-11-15-tests-src-correspondence.md)）显示：能对应的区已经对应了，但对应关系只写在散文里、已经漂了 5 处；真正平铺的大区 `tests/repo` 没有源码对象可对应。**期望结果** = 两条轴都变成可验证的东西：有一个源组的区，目录名相等是断言；没有源组的区，按 owner 分并在 README 写清「本区不是镜像区」。本轮推敲完成 = 方案、范围、验收标准、排除项都能被独立读者判对错。
 
@@ -74,7 +74,7 @@ opened: 2026-11-15
 - **新增断言**：`tests/repo/structure/mirror.spec.ts`（镜像两侧目录名 + 例外表防腐化 + lib 平铺）。红证：临时清空例外表 → 3 failed，报 `[ 'fs', 'logging' ]`、`[ 'contract', 'index' ]`、`{ srcOnly: [], testsOnly: [ 'i18n' ] }`；还原 → 5 passed。
 - **改动面**：`tests/repo/{structure,pack,release,docs,budget,security}/`（35 个 spec 只改相对 import 一层）、`tests/README.md`、`packages/company-pack/src/README.md`、`packages/company-pack/src/host/README.md`、`tsconfig.test-harness.json`、`checks/gates/tests-literals.mjs`、`checks/README.md`、`docs/project-map.md`、`tests/CENSUS.generated.md`、`tests/BUG-COVERAGE.generated.md`、`tools/lib/{bug-coverage,test-census}.mjs`、旧路径引用（`notes/implemented`、`notes/archived`、`_backlog/_archive` 的链接路径修复）。
 - **实跑**：`pnpm test` → 245 files / 2099 tests passed；`pnpm exec vitest run tests/repo` → 36 files / 176 tests passed；`pnpm verify` → ALL PASS（2 门无对象）；`pnpm typecheck` → 四面 tsc 全绿；`rg -n "九组|五组|五个 /命令" …` → 零命中。
-- **决定承载**：[Note](../../../notes/implemented/2026-11-15-tests-tree-axis.md)（决定 / 输掉的方案 / 未覆盖轴 / 验证原话）。
+- **决定承载**：[Note](../../../notes/implemented/testing/2026-11-15-tests-tree-axis.md)（决定 / 输掉的方案 / 未覆盖轴 / 验证原话）。
 - **审查**：agent（独立盲审）— 无历史上下文的只读子代理逐条复核工作树 diff（搬动语义等价性、新 spec 假绿路径、旧路径残留、文档与盘一致性、门禁是否被放宽）。结论：**blocker 0**，8 条建议全收——类型面计数 `226/244 → 227/245`（四处）、「35 个里零 src import」改成 34/35（`pack-exports` 钉导出面）、`dirs()` 补软链目录判据、`tests/README` 的「两条例外」改成五条、`skip-budget` 自指路径写进 Note。
 
 ## 事实与读者

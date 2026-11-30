@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（表达层与读模型一致性：损坏的验证历史在英文面板输出中文告警；损坏的 `contexts` 字段则被静默丢弃、界面零提示）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（en 零中文；`contextProblem` 三处渲染）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 4 表达层；材料性：读模型诊断字段改代号）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 4 表达层；材料性：读模型诊断字段改代号）
 
 ## 症状
 

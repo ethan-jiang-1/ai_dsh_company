@@ -7,8 +7,8 @@ opened: 2026-11-09
 # BUG-051：worker-orchestrator 的“1–2 个 leaf”只是 persona——4 件 brief 下实际起 4 个 leaf
 
 > 严重级别：P2（次要）｜发现：2026-11-09｜状态：已修（2026-11-10：修复就绪 → 修复已落地 → 已修）
-> 来源：2026-11-09 修复后第五轮（W5-E）。关联：[worker family 设计 Note](../../../notes/implemented/2026-11-09-presets-delegation-model.md)、
-> [worker-workflow no-go](../../../notes/archived/2026-11-09-worker-workflow-no-go.md)。
+> 来源：2026-11-09 修复后第五轮（W5-E）。关联：[worker family 设计 Note](../../../notes/implemented/architecture/2026-11-09-presets-delegation-model.md)、
+> [worker-workflow no-go](../../../notes/archived/simplification/2026-11-09-worker-workflow-no-go.md)。
 > 审查：agent — 对照「已修判定」逐条核过；真红→绿与真装配 4-task 观察见「修复落地」。
 
 ## 症状
@@ -107,4 +107,4 @@ persona/description 里，模型按 brief 的 4 件任务直接 spawn 4 次，�
   `2f0ca87e-…`）仍起 **4 个 leaf**（depth 2 / worker），符合“父代理 brief 决定”的诚实声明；
   不再把 4 当故障。
 - **全量**：`pnpm verify` / `pnpm test` / `pnpm typecheck` / `pnpm lint` / `pnpm dup` 绿（同提交）。
-- 决定与输掉的方案 = [capability surface Note](../../../notes/implemented/2026-11-10-capability-surface-enforcement.md)。
+- 决定与输掉的方案 = [capability surface Note](../../../notes/implemented/architecture/2026-11-10-capability-surface-enforcement.md)。

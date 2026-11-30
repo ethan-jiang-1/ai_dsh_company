@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2·低影响（显示口径：用量面板把接近一百万的令牌数写成 `1000k`，与同函数「`1.2k`/`3.4M`」的量纲约定冲突，读者会以为还在千级）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（舍入后判档）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：格式档位进位）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：格式档位进位）
 
 ## 症状
 

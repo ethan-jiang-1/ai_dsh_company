@@ -6,7 +6,7 @@ opened: 2026-11-27
 
 # BUG-406：`pre-push` 无并发上限重跑全量 Vitest 覆盖率触发 CPU 过载，导致多项 1–5s 测试膨胀超时与本机卡顿
 
-> 严重级别：P1（研发效能与稳定性缺陷：单次 `git push` 经 `.githooks/pre-push` 链式执行全部门禁/构建检查后无 `maxWorkers` 上限重跑 304 份 spec 的 V8 覆盖率，单轮累计消耗 >1500s CPU 时间并抢占同机其他进程；高并发下原本 1–5s 通过的测试耗时膨胀 10–30 倍并频发 30s/90s 超时假红）｜发现：2026-11-27｜状态：已修（`b76e9d37`）｜审查：agent（3 轮独立只读盲审，末轮 BLOCKER: 0）；去向 = [Note](../../../notes/implemented/2026-11-27-prepush-fast-path-and-test-budget.md)
+> 严重级别：P1（研发效能与稳定性缺陷：单次 `git push` 经 `.githooks/pre-push` 链式执行全部门禁/构建检查后无 `maxWorkers` 上限重跑 304 份 spec 的 V8 覆盖率，单轮累计消耗 >1500s CPU 时间并抢占同机其他进程；高并发下原本 1–5s 通过的测试耗时膨胀 10–30 倍并频发 30s/90s 超时假红）｜发现：2026-11-27｜状态：已修（`b76e9d37`）｜审查：agent（3 轮独立只读盲审，末轮 BLOCKER: 0）；去向 = [Note](../../../notes/implemented/process/2026-11-27-prepush-fast-path-and-test-budget.md)
 
 ## 症状
 

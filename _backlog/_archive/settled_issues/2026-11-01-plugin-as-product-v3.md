@@ -7,7 +7,7 @@ opened: 2026-11-01
 
 > 立卡：2026-11-01 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：2026-11-02 用户验收「两卡不冲突，推动落地」；结论 = v3 产品形状落地并经 0.7.0 复核；去向 = [v3 Note](../../../notes/implemented/2026-11-01-plugin-as-product-v3-native-entry.md) + [生命周期卡](2026-11-01-plugin-lifecycle-publish.md)。两处按 v3 Note 收窄：首屏 = DSH 原生 Workspace picker（不自建 onboarding）、0.5 根目录不自动迁移。
+> **结论/去向**：2026-11-02 用户验收「两卡不冲突，推动落地」；结论 = v3 产品形状落地并经 0.7.0 复核；去向 = [v3 Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) + [生命周期卡](2026-11-01-plugin-lifecycle-publish.md)。两处按 v3 Note 收窄：首屏 = DSH 原生 Workspace picker（不自建 onboarding）、0.5 根目录不自动迁移。
 >
 > **2026-11-01 用户授权原文**：
 > 「需要我review的, 授权给你 记得 做对最重要, 不需要兼容考虑, 安装需要尊重dsh」
@@ -313,7 +313,7 @@ run： <workspace>/.dsh-company/{kb,deliverables,deliverables-archive,cultivatio
 
 验证：`pnpm verify` ALL PASS；`pnpm test` 1022 pass/3 skipped；`company-entry-smoke`、`release-smoke`、
 `client-load-smoke`、`preset-smoke`、`present-catalog-smoke`、`release --verify` 全绿。细节 = 
-[v3 Note](../../../notes/implemented/2026-11-01-plugin-as-product-v3-native-entry.md)。
+[v3 Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md)。
 
 ## 0.7.0 复核（2026-11-02）
 
@@ -367,6 +367,6 @@ run： <workspace>/.dsh-company/{kb,deliverables,deliverables-archive,cultivatio
 ## 关联
 
 - 本轮研究：[插件即产品 v3 研究稿](../research/plugin-as-product-v3/2026-11-01-entry-and-run-bundle-boundary.md)。
-- 上一轮：[伞卡](../../_archive/settled_issues/2026-11-01-plugin-as-product.md)、[落地卡](../../_archive/settled_issues/2026-11-01-landing-plan.md)、[主研究稿](../../_archive/research/plugin-as-product/2026-11-01-plugin-as-product.md)、[v2 manifest Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2-manifest.md)。
+- 上一轮：[伞卡](../../_archive/settled_issues/2026-11-01-plugin-as-product.md)、[落地卡](../../_archive/settled_issues/2026-11-01-landing-plan.md)、[主研究稿](../../_archive/research/plugin-as-product/2026-11-01-plugin-as-product.md)、[v2 manifest Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md)。
 - 当前合同：[README](../../../README.md)、[profile](../../../docs/contracts/profile.md)、[runtime map](../../../docs/architecture.md)、[data model](../../../docs/contracts/data-model.md)、[release](../../../docs/contracts/release.md)、[`_dist` 手册](../../../_dist/安装手册.md)。
 - 外部 FAQ 26（只读）：`_faq_on_digested/26_plugin-as-product`（2026-11-01 更新：37 生命周期、40 启动/安装、18 安装三成功、17 home 不能供货、16 首启令牌门）。

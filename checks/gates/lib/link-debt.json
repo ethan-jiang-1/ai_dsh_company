@@ -1,7 +1,6 @@
 {
-  "recordedAt": "2026-11-11",
-  "note": "豁免区死链天花板：archived = 冻结层历史记录（不回写），moved = 证据已移出产品仓的引用，live = 活层死链（必须 0）。只许降；口径 = checks/gates/link-debt.mjs。2026-11-11 clean clone 复核：冻结层 runtime/workspace/snapshots 目标豁免后 warm/clean 同为 4，基线由 20 下调到 4。",
-  "archived": 4,
+  "recordedAt": "2026-11-30",
+  "note": "豁免区死链天花板：moved = 证据已移出产品仓的引用，live = 活层死链（必须 0）。只许降；口径 = checks/gates/link-debt.mjs。2026-11-30 notes 全量对齐 DSH 后，冻结层（notes/archived、_backlog/_archive）源头退出计数：归档件封存后正文零改动、出链允许腐烂，不再设天花板。",
   "moved": 0,
   "live": 0
 }

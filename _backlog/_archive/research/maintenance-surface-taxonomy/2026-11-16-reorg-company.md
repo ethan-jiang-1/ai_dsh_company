@@ -8,11 +8,11 @@ intent: 本仓维护面整理单（自包含 handoff，含完整决策上下文�
 > **状态：已落地（2026-11-16）。** 本仓 P0 + P1 已实施并提交：P1 取文档建议的 A（MAX_PROBES 59→66，口径 = 分类变更、非能力增长），B（退役 7 支同族探针）未取；7 件迁 `probes/analyze/`、`refactor-drift` 迁 `checks/audit/`。下文保留执行前的时点文本，旧家路径一律以纯文本书写（反引号只留给现行家）；现行事实 = [surface-contract](../../../../docs/policy.md) + [例外登记](../../../../docs/reference/surface-exceptions.md)。
 > **给实施 agent**：本文自包含——规则、为什么是这套规则、本仓现状的逐条证据、P0 的精确插入文本、P1 的成本与撞墙点、验收命令，全在这里。你不需要读研究过程的其他材料；需要反例来源时再看 [盲审记录](2026-11-16-blind-review.md)。
 > **授权边界**：P0（§3）是声明层改动，用户已点名要做；P1（§4）涉及搬家与预算裁决，**动手前必须拿到用户对 A/B 选项的明确答复**。本文不是 P1 的授权。
-> **方向更新（2026-11-16，D64）**：三仓根目录统一为 checks/probes/tools 已由「可选远期」升为**承诺方向**（用户裁决：人仍驾驭 AI，根名不一致会漂移；先满足人 + 极度满足 fresh agent 可并存）。本仓已达标（零成本）；另两仓先纯化后统一、走独立迁移项目。决策家 = [surface-root-unification-direction](../../../../notes/implemented/2026-11-16-surface-root-unification-direction.md)。本文 P0/P1 范围不变。**落地纪律（用户追加）**：调整时每个根目录的定位（面 = judge/show/operate + 装什么/不装什么 + 例外）必须写进该仓自己的 surface-contract 与 README 首屏，一眼可判、不含糊；共识随本自包含 handoff 携带，实施 agent 不回看宿主仓对话——含糊定位 = 共识跨仓蒸发。
+> **方向更新（2026-11-16，D64）**：三仓根目录统一为 checks/probes/tools 已由「可选远期」升为**承诺方向**（用户裁决：人仍驾驭 AI，根名不一致会漂移；先满足人 + 极度满足 fresh agent 可并存）。本仓已达标（零成本）；另两仓先纯化后统一、走独立迁移项目。决策家 = [surface-root-unification-direction](../../../../notes/implemented/process/2026-11-16-surface-root-unification-direction.md)。本文 P0/P1 范围不变。**落地纪律（用户追加）**：调整时每个根目录的定位（面 = judge/show/operate + 装什么/不装什么 + 例外）必须写进该仓自己的 surface-contract 与 README 首屏，一眼可判、不含糊；共识随本自包含 handoff 携带，实施 agent 不回看宿主仓对话——含糊定位 = 共识跨仓蒸发。
 
 ## 目标根布局（统一后，实施对照）
 
-> D64 承诺方向的**推荐终态**，显式画出以免实施时乱发挥。本仓已达标（P0+P1 已落地），此节是另两仓的对照基准。决策家 = [surface-root-unification-direction](../../../../notes/implemented/2026-11-16-surface-root-unification-direction.md)。
+> D64 承诺方向的**推荐终态**，显式画出以免实施时乱发挥。本仓已达标（P0+P1 已落地），此节是另两仓的对照基准。决策家 = [surface-root-unification-direction](../../../../notes/implemented/process/2026-11-16-surface-root-unification-direction.md)。
 
 三仓同一 skeleton（**只统一维护面**）：
 
@@ -161,7 +161,7 @@ pnpm verify          # 预期 ALL PASS（doc-taxonomy / doc-budget / md-links / 
 | **script-index 扫描面** | `tools/lib/core/checks-index.mjs:14` `TOOL_GROUPS = ['dev','observe','repo','release']`；observe 删掉后顶层散件检查会红 | 同 diff 改 TOOL_GROUPS 为三组 + 重生成 INDEX |
 | **注册表** | `tools/lib/core/asset-lanes.mjs` PROBES 需 +7 条（domain: 'analyze'）+ FAILURE_CLASS_BY_NAME +7 条 | 候选失败类：orient/ask-latency/diagnose/explore-evidence/session-log-export = 会话持久化；notes-audit = 文档指针；propose-sampler = 模型可见文本 |
 | **refactor-drift 命名** | `checks/audit/` 只许 `-(audit\|check\|eval\|ratchet).mjs` | 改名 `refactor-drift-audit.mjs`；头注已有 状态+何时跑，合规 |
-| **冻结层链接** | `notes/archived/2026-10-16-deliverables-audit-seam.md:35` 有一条 `.md` 链接指向 refactor-drift；`notes-archived-links` 门禁会红 | 按 `notes/archived/AGENTS.md` 的唯一例外：**只修链接路径那一行，正文不动** |
+| **冻结层链接** | `notes/archived/architecture/2026-10-16-deliverables-audit-seam.md:35` 有一条 `.md` 链接指向 refactor-drift；`notes-archived-links` 门禁会红 | 按 `notes/archived/AGENTS.md` 的唯一例外：**只修链接路径那一行，正文不动** |
 | **覆盖率基线** | `checks/lib/coverage-baseline.json:801` 豁免 reason 提到 diagnose 路径（键 `tools/lib/probe/diagnosis.mjs` 不动）；入口脚本本身不在 coverage include（只含 `tools/lib/**`） | 只改 reason 文字；`pnpm coverage:ratchet` 应不受影响 |
 
 ### 4.3 引用替换清单（live 面，8 个文件 18 处；已排除归档与本题材料）
@@ -170,8 +170,8 @@ pnpm verify          # 预期 ALL PASS（doc-taxonomy / doc-budget / md-links / 
 |---|---|---|
 | `package.json` | 3 | orient / notes:audit / diagnose 三条脚本路径 |
 | `checks/README.md` | 4 | 第 13、14、56、58 行的链接与命令 |
-| `notes/implemented/2026-10-30-notes-consistency-governance.md` | 1 | 第 21 行 notes-audit 链接 |
-| `notes/implemented/2026-11-10-exploration-asset-strategy.md` | 3 | 第 31、59、72 行 explore-evidence 路径 |
+| `notes/implemented/process/2026-10-30-notes-consistency-governance.md` | 1 | 第 21 行 notes-audit 链接 |
+| `notes/implemented/testing/2026-11-10-exploration-asset-strategy.md` | 3 | 第 31、59、72 行 explore-evidence 路径 |
 | `checks/lib/coverage-baseline.json` | 1 | 第 801 行 reason 文字 |
 | `probes/lib/orient.mjs` | 1 | 第 3 行注释 |
 | `tools/lib/session/session-evidence.mjs` | 1 | 第 5 行注释 |

@@ -1,24 +1,13 @@
-# notes/ · 写 RFC/Note 的门（薄；规则唯一家 = README）
+# AGENTS.md —— Agent Notes 门牌
 
-> 你为什么看到本文件：正在写 `notes/` 下的文件。看完即可干活；规则原文按指针走，本页不复述事实。
+Agent Note 是 agent 写的 RFC：它保留理由、备选、后果与必需验证。规则唯一家 = [README](README.md)；
+文档规范 = [docs/AGENTS](../docs/AGENTS.md)。
 
-## 先判类
+**每新增一篇 Note，同 diff 做取代检查。** 在活跃树搜同一决定、同一机制或被否备选的既有 owner：
+完整取代 = 吸收独有理由后删旧文并修入链；部分取代 = 双方保留互链；该归档的按
+[archived 走法](archived/AGENTS.md) 同 diff 封存。动笔前先答三句：这是决定还是收据？取代了谁？谁还会读？
 
-决定 → `implemented/`；收据 → `archived/receipts/`；未成熟 → `_backlog/issues/`。
+`archived/` 是冻结快照：永不编辑，也不当现行权威。
 
-## 写之前答四问
-
-1. 这次的事实是什么？唯一入口是谁？
-2. 谁会读它（载体）？他们必须对同一形状说同一句话吗？
-3. 环境会怎么坏（根 / 叶 / 内容 / 生命周期 / 来源）？哪条轴与这次有关？
-4. 失败是 typed 还是静默？外部字节变了吗？
-
-## 必须有的节
-
-- RFC：`## 状态事实与载体` + `## 环境轴与红证` + `## 验收`
-- Note：`## 决定` + `## 输掉的方案` + `## 状态事实与载体` + `## 未覆盖轴` + `## 验证`
-
-## 规则/门禁
-
-- 规则：README.md / proposed/README.md / agent-note-definition
-- 门禁：proposal-scheduled / notes-liveness / bare-path
+判类 = README §二；格式 = §五；删除 / 合并 / 归档的判据与成对样例 =
+[notes-consistency-audit](../.agents/skills/notes-consistency-audit/SKILL.md)。

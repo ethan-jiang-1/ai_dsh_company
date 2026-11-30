@@ -6,14 +6,14 @@ intent: "notes/ 分诊的收据索引：22 篇无持久决定的演练/批次/�
 # notes 收据 digest · 2026-10-30
 
 > 性质：**证据索引**，不是决定。按 [notes/README §五](../../../../notes/README.md) 的 `receipt` 处置：
-> 22 篇的索引：15 篇原文在 `notes/archived/receipts/`；7 篇零入站 markdown 链接的原文已于 2026-11-04
+> 22 篇的索引：15 篇原文在 `snapshots/receipts/`；7 篇零入站 markdown 链接的原文已于 2026-11-04
 > 删除（用户批准；git 历史保留）。本文件是唯一证据索引（覆盖核验 22/22）。
 > 机械面基线：`pnpm notes:audit` 报 9 篇收据候选；语义面另判 R3/R4 批次 10 篇、证据簇 2 篇，
 > 并排除 2 篇误报（见末节）。
 
 ## 一、真实入口/演练证据（11 篇）
 
-| 原文（现 `notes/archived/receipts/`） | 证明了什么 | 现行 owner / 可复核处 |
+| 原文（现 `snapshots/receipts/`） | 证明了什么 | 现行 owner / 可复核处 |
 |---|---|---|
 | `2026-10-16-closeout-quality-check` | 真 CEO 会话补收口，撞出 BUG-020（converge 崩在半态） | BUG-020 卡 + `2026-10-16-converge-resume` |
 | `2026-10-16-real-motion-verification` | 首次真模型五角色完整动议（role-boundary-diagnosis-2026）自洽 | demo 合同 + `deliverables-check`/`journal-audit` |
@@ -31,7 +31,7 @@ intent: "notes/ 分诊的收据索引：22 篇无持久决定的演练/批次/�
 
 这 10 篇的“决定”都已落进代码/门禁/docs；留下的是进度、行数与一次性的红绿收据。
 
-| 原文（现 `notes/archived/receipts/`） | 批次做了什么 | 现行 owner |
+| 原文（现 `snapshots/receipts/`） | 批次做了什么 | 现行 owner |
 |---|---|---|
 | `2026-10-27-r3-batch-a-truth` | 回放/文档/页签计数等真实性止血 | docs + `nav-count-claims`/`pin` 门禁 |
 | `2026-10-27-r3-c-first-half-regression` | 回归网与模块抽取 | tests + `src/README` |
@@ -60,6 +60,6 @@ intent: "notes/ 分诊的收据索引：22 篇无持久决定的演练/批次/�
 
 ## 五、2026-11-03 增补
 
-| 原文（现 `notes/archived/receipts/`） | 证明了什么 | 现行 owner / 可复核处 |
+| 原文（现 `snapshots/receipts/`） | 证明了什么 | 现行 owner / 可复核处 |
 |---|---|---|
 | `2026-11-03-a-minus-closeout` | 0.8.2 上曾自评七维全 A-；盘点行数/门禁/预算 | 已被 `_backlog/_archive/research/repo-hygiene-round5/2026-11-03-fresh-recheck.md` 推翻（当前 D1 A- / D2 A- / D3 B+ / D4 B+ / D5 A- / D6 A- / D7 B+） |

@@ -3,7 +3,7 @@
 > 什么时候读：要给一个复杂产出配"一个做、一个验"，或审计一次已经跑过的质量环时。
 > 流程的**唯一家** = pack skill `quality-loop`（`packages/company-pack/presets/_shared/skills/quality-loop/SKILL.md`，
 > 运行时由角色加载）；本页只写**维护者与 VP-Eng 的操作**：方法包装哪儿、发工怎么发、红怎么读。
-> 理由与备选 = [质量环 Note](../../notes/implemented/2026-11-10-producer-verifier-quality-loop.md)；
+> 理由与备选 = [质量环 Note](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md)；
 > 合同（preset 名册 / 委派行）= [presets.md](../contracts/presets.md) / [delegation.md §1](../contracts/delegation.md#1-命名委托工具通道-a)。
 
 ## 0. 一句话（次序是硬的）
@@ -17,7 +17,7 @@ VP-Eng 有两条命名行：`quality_loop_produce`（`quality-loop-producer`，�
 
 ## 1. 装方法包（starter 或人做）
 
-pack 自带 starter `system-architecture@1.0.0` / `vv-plan@1.0.0`（依据见 [sa-sqa-method-packs](../../notes/implemented/2026-11-10-sa-sqa-method-packs.md)）：`pnpm methods:init` 复制到方法层（已存在跳过、不覆盖人的版本；先 `source tools/dev/env.sh` 给 `DSH_HOME`）。
+pack 自带 starter `system-architecture@1.0.0` / `vv-plan@1.0.0`（依据见 [sa-sqa-method-packs](../../notes/implemented/feature/2026-11-10-sa-sqa-method-packs.md)）：`pnpm methods:init` 复制到方法层（已存在跳过、不覆盖人的版本；先 `source tools/dev/env.sh` 给 `DSH_HOME`）。
 
 自定义包：两侧各一份 `SKILL.md`（同 `method`/`version`，`side` 不同；正文有 check-id 表）：
 

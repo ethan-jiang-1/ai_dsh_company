@@ -1,10 +1,10 @@
 // 状态：常驻
-// 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-axes / backlog-liveness / ledger-routing）的判据后；
+// 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format / backlog-liveness / ledger-routing）的判据后；
 //         `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`。
 // 这是**分支级定向 mutation**：逐条阉割门禁的核心拒绝分支（或浅克隆跳过分支），坏夹具必须当场漏过（或浅克隆分支翻转）；
 // 证明夹具真正踩在该条规则上，而不是靠别的分支顺带变红。
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -14,7 +14,8 @@ import * as naming from '../../checks/gates/naming-contract.mjs'
 import * as carrier from '../../checks/gates/company-root-carriers.mjs'
 import * as fixEvidence from '../../checks/gates/fix-evidence.mjs'
 import * as notesTree from '../../checks/gates/notes-tree.mjs'
-import * as notesAxes from '../../checks/gates/notes-axes.mjs'
+import * as notesFormat from '../../checks/gates/notes-format.mjs'
+import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.mjs'
 import * as ledgerRouting from '../../checks/gates/ledger-routing.mjs'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.mjs'
 
@@ -341,108 +342,64 @@ test('fix-evidence：删「提交改动面交集对账」与「浅克隆跳过�
   } finally { mutShallow.cleanup(); rmSync(rootShallow, { recursive: true, force: true }) }
 })
 
-// ── 4. notes-tree（4 分支：未知生命周期 / symlink / 非闰年假日期 / 状态词错位）────────
+// ── 4. notes-tree / notes-format（各 1 分支：闭集漏过 / 备选必载漏过）─────────────
 
-test('notes-tree：删「未知生命周期目录」→ zz 目录漏过', async () => {
-  const root = fixture({ 'notes/README.md': '# notes\n' }, ['notes/zz-lifecycle'])
+/** 一棵满足 notes-tree 门牌要求的最小树。 */
+const NOTES_CARRIER_FILES = {
+  'notes/README.md': '# notes\n',
+  'notes/AGENTS.md': '# gate\n',
+  'notes/proposed/AGENTS.md': '# gate\n',
+  'notes/implemented/AGENTS.md': '# gate\n',
+  'notes/rejected/AGENTS.md': '# gate\n',
+  'notes/archived/AGENTS.md': '# gate\n',
+}
+
+test('notes-tree：删「未知 lifecycle 目录」判据 → zz 目录漏过', async () => {
+  const root = fixture({
+    ...NOTES_CARRIER_FILES,
+    'notes/implemented/process/2026-11-30-x.md': '# Agent Note: x\n\nStatus: implemented\n\n## 问题\n\nx\n',
+  }, ['notes/zz-lifecycle'])
   const mutated = await mutant('notes-tree',
-    "if (!LIFECYCLES.includes(entry.name)) {\n      problems.push(`notes/${entry.name}/ — 未知生命周期目录（允许：${LIFECYCLES.join('、')}）`)\n      continue\n    }",
-    'if (false) {\n      continue\n    }')
+    'problems.push(...errors)',
+    '/* mutated: structure errors dropped */')
   try {
-    assert.match(invoke(notesTree, root).problems.join(), /未知生命周期目录/)
+    assert.match(invoke(notesTree, root).problems.join(), /未知 lifecycle 目录/)
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
   } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
 })
 
-test('notes-tree：删「软链拒绝」「真实日历日期」「状态词前缀」→ 各自坏夹具漏过', async () => {
-  // 软链
-  const rootSym = fixture({
-    'notes/README.md': '# notes\n',
-    'outside.md': '状态：implemented\n',
-  }, ['notes/implemented'])
-  symlinkSync(join(rootSym, 'outside.md'), join(rootSym, 'notes/implemented/2026-11-14-sym.md'))
-  const mutSym = await mutant('notes-tree',
-    "if (child.isSymbolicLink()) {\n        problems.push(`${rel} — 符号链接（Notes 只许普通文件/目录；链接内容绕不过状态与形状门）`)\n        continue\n      }",
-    'if (child.isSymbolicLink()) {\n        continue\n      }')
-  try {
-    assert.match(invoke(notesTree, rootSym).problems.join(), /符号链接/)
-    assert.deepEqual(invoke(mutSym.mod, rootSym).problems, [])
-  } finally { mutSym.cleanup(); rmSync(rootSym, { recursive: true, force: true }) }
-
-  // 非闰年假日期 2026-02-29
-  const rootDate = fixture({
-    'notes/README.md': '# notes\n',
-    'notes/implemented/2026-02-29-bad-leap.md': '状态：implemented\n',
+test('notes-format：删「备选必载」判据 → 无备选 Note 漏过', async () => {
+  const root = fixture({
+    ...NOTES_CARRIER_FILES,
+    'notes/implemented/process/2026-12-01-no-alternatives.md':
+      '# Agent Note: x\n\nStatus: implemented\n\n## 问题\n\nx\n\n## 决定\n\nx\n\n## 后果\n\nx\n',
   })
-  const mutDate = await mutant('notes-tree',
-    'if (date !== undefined && !isCalendarDate(date)) {',
-    'if (false) {')
+  const mutated = await mutant('notes-format',
+    'if (!hasAlternatives && !hasGrandfather) push(',
+    'if (false) push(')
   try {
-    assert.match(invoke(notesTree, rootDate).problems.join(), /不是真实日历日期/)
-    assert.deepEqual(invoke(mutDate.mod, rootDate).problems, [])
-  } finally { mutDate.cleanup(); rmSync(rootDate, { recursive: true, force: true }) }
-
-  // implemented 误写 proposed 状态词
-  const rootStatus = fixture({
-    'notes/README.md': '# notes\n',
-    'notes/implemented/2026-11-14-wrong-status.md': '状态：proposed\n',
-  })
-  const mutStatus = await mutant('notes-tree',
-    'if (!/^状态[:：]\\s*\\**\\s*(implemented|已交付|已消化)/.test(statusText)) {',
-    'if (false) {')
-  try {
-    assert.match(invoke(notesTree, rootStatus).problems.join(), /状态词须以 implemented/)
-    assert.deepEqual(invoke(mutStatus.mod, rootStatus).problems, [])
-  } finally { mutStatus.cleanup(); rmSync(rootStatus, { recursive: true, force: true }) }
+    assert.match(invoke(notesFormat, root).problems.join(), /缺 `## 备选方案`/)
+    assert.deepEqual(invoke(mutated.mod, root).problems, [])
+  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
 })
 
-// ── 5. notes-axes（2 分支：四分类前缀 / 右侧实盘锚点）──────────────────────────
+// ── 5. notes-archive-seal（1 分支：状态行与目录同轴漏过）─────────────────────────
 
-test('notes-axes：删「四分类前缀」与「右侧实盘文件锚点」→ 裸条目与空头支票漏过', async () => {
-  const rootNoCat = fixture({
-    'docs/policy.md': '# policy\n',
-    'notes/implemented/2026-11-14-nocat.md': '状态：implemented\n\n## 未覆盖轴\n- 某轴 → `docs/policy.md`\n',
+test('notes-archive-seal：删「Status 必须是 implemented」→ 状态错位归档件漏过', async () => {
+  const root = fixture({
+    ...NOTES_CARRIER_FILES,
+    'notes/archived/process/2026-11-30-x.md':
+      '# Agent Note: x\n\nStatus: archived\nArchived: 2026-11-30\n\n## 问题\n\nx\n',
   })
-  const mutNoCat = await mutant('notes-axes',
-    'if (!CATEGORY_PREFIX.test(trimmed)) {',
+  const sealed = invoke(notesArchiveSeal, root).problems.join()
+  assert.match(sealed, /第 3 行必须是/)
+  const mutated = await mutant('notes-archive-seal',
+    "if (lines[2] !== 'Status: implemented') {",
     'if (false) {')
   try {
-    assert.match(invoke(notesAxes, rootNoCat).problems.join(), /四分类前缀/)
-    assert.deepEqual(invoke(mutNoCat.mod, rootNoCat).problems, [])
-  } finally { mutNoCat.cleanup(); rmSync(rootNoCat, { recursive: true, force: true }) }
-
-  const rootHollow = fixture({
-    'notes/implemented/2026-11-14-hollow.md': '状态：implemented\n\n## 未覆盖轴\n- [policy] 4 消费者差分 → 决定：留后续卡\n',
-  })
-  const mutHollow = await mutant('notes-axes',
-    'if (!hasRealTargetFile(target, rootDir, noteDir, selfAbsPath)) {',
-    'if (false) {')
-  try {
-    assert.match(invoke(notesAxes, rootHollow).problems.join(), /右侧缺盘上真实文件锚点/)
-    assert.deepEqual(invoke(mutHollow.mod, rootHollow).problems, [])
-  } finally { mutHollow.cleanup(); rmSync(rootHollow, { recursive: true, force: true }) }
-
-  const rootSelfLink = fixture({
-    'notes/implemented/2026-11-14-self.md': '状态：implemented\n\n## 未覆盖轴\n- [policy] 自链逃逸 → [自己](./2026-11-14-self.md)\n',
-  })
-  const mutSelfLink = await mutant('notes-axes',
-    'if (resolved !== selfAbsPath && isExistingRepoFile(rootDir, resolved)) return true',
-    'if (isExistingRepoFile(rootDir, resolved)) return true')
-  try {
-    assert.match(invoke(notesAxes, rootSelfLink).problems.join(), /右侧缺盘上真实文件锚点/)
-    assert.deepEqual(invoke(mutSelfLink.mod, rootSelfLink).problems, [])
-  } finally { mutSelfLink.cleanup(); rmSync(rootSelfLink, { recursive: true, force: true }) }
-
-  const rootArchived = fixture({
-    'notes/archived/2026-11-14-escaped.md': '状态：implemented\n\n## 未覆盖轴\n- [policy] 迁入归档逃逸 → 决定：留后续卡\n',
-  })
-  const mutArchived = await mutant('notes-axes',
-    "const LIFECYCLE_DIRS = ['notes/implemented', 'notes/archived']",
-    "const LIFECYCLE_DIRS = ['notes/implemented']")
-  try {
-    assert.match(invoke(notesAxes, rootArchived).problems.join(), /四分类前缀|右侧缺盘上真实文件锚点/)
-    assert.deepEqual(invoke(mutArchived.mod, rootArchived).problems, [])
-  } finally { mutArchived.cleanup(); rmSync(rootArchived, { recursive: true, force: true }) }
+    const after = invoke(mutated.mod, root).problems.join()
+    assert.ok(!after.includes('第 3 行必须是'), after)
+  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
 })
 
 // ── 6. backlog-liveness（2 分支：验收标准可执行标记 / 归档 note 去向真实文件锚点）──

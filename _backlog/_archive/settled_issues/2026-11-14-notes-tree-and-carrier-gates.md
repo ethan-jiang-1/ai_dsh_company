@@ -7,7 +7,7 @@ opened: 2026-11-14
 
 > 立卡：2026-11-14 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 机械面全绿（verify/test/test:checks）+ 语义审对照授权原文（见「收口」节）
 >
-> **结论/去向**：note — [notes/ 树形与载体执行面](../../../notes/implemented/2026-11-14-notes-tree-and-carrier-gates.md)（落地证据见下；四件交付同 diff）
+> **结论/去向**：note — [notes/ 树形与载体执行面](../../../notes/implemented/process/2026-11-14-notes-tree-and-carrier-gates.md)（落地证据见下；四件交付同 diff）
 >
 > **研究来源**：[DSH notes 流程的剩余借鉴点](../research/dsh-notes-flow-borrow/README.md)（已定性；
 > 八章逐节对照与 E1–E4 原话在题名目录内；研究已收结，本卡是它长出的第一张卡）。
@@ -32,7 +32,7 @@ opened: 2026-11-14
   仍是 ×77。机理：两个 notes 门禁平铺读目录 + 按文件名日期过滤；`notes-archived-links` 虽递归，
   但只判链接存在性、不判形状。
 - **E2 载体**：建一份 `AGENTS.md`（临时探针，已删）后，读同目录任一文件立刻收到平台注入；删掉立刻
-  收到 `Instructions removed`。同工具读 `notes/implemented/README.md`（该目录无 AGENTS.md）零注入。
+  收到 `Instructions removed`。同工具读 `notes/implemented/AGENTS.md`（该目录无 AGENTS.md）零注入。
   机制侧默认候选只有 `AGENTS.md` / `CLAUDE.md`。
 - **现树预检**：把候选规则（目录闭集 + 深度 + 文件名 + 根 allowlist）在 2026-11-14 的 `notes/` 上跑
   原型，**0 违规**。预检本身抓到两个必须写进判据的边角：版本号点号
@@ -47,7 +47,7 @@ opened: 2026-11-14
 2. **非 `.md` 证据件的归属**：建议形状门只管目录与 `.md`；那 2 个 pin-review `.json` 是证据、不是
    Note，不纳入形状判（纳入就得给规则，收益为零）。
 3. **README 的义务句是否迁出**：建议把「事实落点随改动就地更新 / 决定正文冻结」从
-   `notes/implemented/README.md` 迁进新 `AGENTS.md`，README 留一行指针——否则同一义务两个家。
+   `notes/implemented/AGENTS.md` 迁进新 `AGENTS.md`，README 留一行指针——否则同一义务两个家。
 4. **状态行唯一性是否并入同一门**：建议并入（零增量成本），只查「全文件唯一 + 与目录一致」，
    存量按文件名日期豁免。
 5. **用户裁定**：做 / 以后做 / 不做。裁定「做」才翻 `待落地`。
@@ -87,7 +87,7 @@ opened: 2026-11-14
 - **B 只做门**：收益 = 形状锁；代价 = 纪律仍在 README 里睡觉（E2 的病还在）。若用户认为载体该独立
   评估，选 B。
 - **C 只做载体**：零门禁、改动最小；代价 = 形状继续不可见（E1 的病还在）。
-- **输掉的方案**：把 `notes/implemented/README.md` 直接改名成 `AGENTS.md`（一步到位、不必两份）——
+- **输掉的方案**：把 `notes/implemented/AGENTS.md` 直接改名成 `AGENTS.md`（一步到位、不必两份）——
   否决，因为该文件被全仓大量 Markdown 链接，改名会让 `md-links` 成片红；且 README（给人浏览的宪章）
   与 AGENTS.md（给 agent 注入的义务）语气不同，各留其位更清楚。
 
@@ -128,7 +128,7 @@ opened: 2026-11-14
 - **改了哪些系统面**：新增 `checks/gates/notes-tree.mjs`（形状 + 状态行）、`tests/checks/notes-tree.test.mjs`
   （19 项回归）、`notes/implemented/AGENTS.md`、`notes/archived/AGENTS.md`；改 `checks/run-gates.mjs`（接线）、
   `checks/INDEX.generated.md`（生成物）、`checks/gates/doc-budget.mjs`（两条预算）、`notes/README.md`
-  （§一 形状段 + §三 门禁行）、`notes/implemented/README.md`（义务句指向门牌）、承载 Note。
+  （§一 形状段 + §三 门禁行）、`notes/implemented/AGENTS.md`（义务句指向门牌）、承载 Note。
 - **实跑命令与结果**：
   - `node tests/checks/notes-tree.test.mjs` → `notes-tree-checks: ALL PASS`（19 项）。
   - 真树七组植入 → `FAIL notes-tree: …`（逐条原话见承载 Note 验证表）；还原 → `verify: ALL PASS`。

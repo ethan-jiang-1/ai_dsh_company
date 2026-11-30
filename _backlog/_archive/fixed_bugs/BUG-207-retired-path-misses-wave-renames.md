@@ -9,7 +9,7 @@ opened: 2026-11-17
 > 严重级别：P2（次要）｜发现：2026-11-17｜状态：已修｜修复：2026-11-17｜审查：agent（独立盲审）— 3 blocker 已修（归档同批 / Note 一致 / 红证配方），S1–S4 已处置
 >
 > **关联**：[C12 归属波次探索卡](../settled_issues/2026-11-17-ownership-wave-exploratory.md)（C12-1 / N1）。
-> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
+> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/bug-fix/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
 
 ## 症状
 
@@ -44,8 +44,8 @@ git checkout -- tools/lib/core/asset-lanes.mjs
 
 - 根因：`RETIRED_PATH_PREFIXES` 是手写数组；[retired-path.mjs](../../../checks/gates/retired-path.mjs)
   没有从搬移提交/git 历史生成，也没有「本波 renames 必须登记」的检查。归属波次的 Note
-  （[lib-ownership-split](../../../notes/implemented/2026-11-17-lib-ownership-split.md) /
-  [surface-ownership-cleanup](../../../notes/implemented/2026-11-17-surface-ownership-cleanup.md)）
+  （[lib-ownership-split](../../../notes/implemented/process/2026-11-17-lib-ownership-split.md) /
+  [surface-ownership-cleanup](../../../notes/implemented/process/2026-11-17-surface-ownership-cleanup.md)）
   没有提退役前缀。
 - 证据：上负控实跑；`RETIRED_PATH_PREFIXES` 原文只有 _backlog/_done、_backlog/plans/、
   packages/company-pack/workspace、tools/standalone.mjs。

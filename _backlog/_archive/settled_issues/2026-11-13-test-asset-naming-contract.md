@@ -9,7 +9,7 @@ opened: 2026-11-13
 >
 > 审查：agent — 两阶段各自实跑（test/typecheck/lint/dup/ratchet/verify + 门禁三条负例）；语义审对授权原文（「命名长期受益」「做对最重要」）逐条核过
 >
-> **结论/去向**：note — [2026-11-13-test-asset-naming.md](../../../notes/implemented/2026-11-13-test-asset-naming.md)
+> **结论/去向**：note — [2026-11-13-test-asset-naming.md](../../../notes/implemented/testing/2026-11-13-test-asset-naming.md)
 >
 > **授权边界**：用户 2026-11-13 点出原则「命名是长期受益的事：人和 agent 只看文件名就知道是什么测试资产、不费劲」，
 > 并明确「策略调整期，把事情做对、长期做对比快更重要」。**卡上的方案不授予实施权限**：对 repo 的修改须用户在本卡点名开工。
@@ -103,8 +103,8 @@ tests/
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| Phase 1 目标树（harness 拆分） | **已交付 2026-11-13** | [Note 验证表](../../../notes/implemented/2026-11-13-test-asset-naming.md)：77 文件迁移、2017 tests、verify 全绿、nav 改名红→绿 |
-| Phase 2 改名 + 门禁 | **已交付 2026-11-13** | [Note 验证表](../../../notes/implemented/2026-11-13-test-asset-naming.md)：9 组改名、naming-contract 三条负例红→绿、census 31/67、基线更新 |
+| Phase 1 目标树（harness 拆分） | **已交付 2026-11-13** | [Note 验证表](../../../notes/implemented/testing/2026-11-13-test-asset-naming.md)：77 文件迁移、2017 tests、verify 全绿、nav 改名红→绿 |
+| Phase 2 改名 + 门禁 | **已交付 2026-11-13** | [Note 验证表](../../../notes/implemented/testing/2026-11-13-test-asset-naming.md)：9 组改名、naming-contract 三条负例红→绿、census 31/67、基线更新 |
 
 ## 验收标准
 

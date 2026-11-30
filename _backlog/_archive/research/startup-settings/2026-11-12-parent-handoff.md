@@ -22,7 +22,7 @@ intent: 父会话一手核实的机制锚点 + 合同层指针 + 跨题交接，
 ## 合同层事实（落地设计必读）
 
 - workspace 解析链：`DSH_COMPANY_HOME` → 启动 cwd → `<DSH_HOME>/company/settings.json` 最近选择 → DSH picker（[profile 合同](../../../../docs/contracts/profile.md)）。⚠ **命名撞车**：home 级 `company/settings.json` 已是 workspace 最近选择登记（`src/host/workspace/workspace-resolution.ts:53`）；拟议 workspace 级 `.dsh-company/settings.json` 是另一作用域另一文件，落地须显式区分（或另起名）。
-- 两轴解析链的决策记忆（硬强制插层不得破坏其不变量）：[delivery-mode-axis](../../../../notes/implemented/2026-11-11-delivery-mode-axis.md)、[product-type-single-source](../../../../notes/implemented/2026-11-11-product-type-single-source.md)、[motion-product-type](../../../../notes/implemented/2026-11-10-motion-product-type.md)——「meta > company > 默认」与 fail-closed（未知类型报错不静默）必须保留。
+- 两轴解析链的决策记忆（硬强制插层不得破坏其不变量）：[delivery-mode-axis](../../../../notes/implemented/architecture/2026-11-11-delivery-mode-axis.md)、[product-type-single-source](../../../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)、[motion-product-type](../../../../notes/implemented/feature/2026-11-10-motion-product-type.md)——「meta > company > 默认」与 fail-closed（未知类型报错不静默）必须保留。
 - host 读 DSH settings 先例 = `src/host/language/company-language.ts`（`settings.describe()` 读 `locale.preference`，`settings/document-updated` 实时跟随）；DSH settings = profile 全局。语言已是活设置（B 类），startup-settings 不应重复造语言旋钮，而是复用同款活管道。
 - 实现期约束：company-ui-change-definition（zh+en typed company 字典首 commit 起）；[presets 合同](../../../../docs/contracts/presets.md) 四形态矩阵决定强制 section 的可见面（worker family / quality-loop 不注入手册，同款跳过）。
 

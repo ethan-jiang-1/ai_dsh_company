@@ -10,7 +10,7 @@ opened: 2026-11-01
 > **结论/去向**：已结（2026-11-01）。workspace 选/切/搬/备/删、lease、登记、v2 身份、seed consent、
 > 方法/账本留 host + 导出均有实现与证据；不可信项目边界（恶意 AGENTS、symlink、伪造 consent、危险落点）
 > 有 `untrusted-project.spec`。v1 边界：不承诺消除 prompt injection/恶意脚本；`danger-full-access` 下降级约定。
-> 去向 = [v2 manifest Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2-manifest.md) + [data-model](../../../docs/contracts/data-model.md)。
+> 去向 = [v2 manifest Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md) + [data-model](../../../docs/contracts/data-model.md)。
 
 ## 问题与期望结果
 

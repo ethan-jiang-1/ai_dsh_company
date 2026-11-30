@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（资源：`setEvents(prev => [...prev, frame.event])` 永不裁剪；`activityFromEvents(events, …)` 与 `teamWithEventTasks(team, events)` 在**每次事件**上重跑整段历史 ⇒ 内存 O(n)、累计 CPU O(n²)。同族事故已有 `BUG-146`（OOM）与 `BUG-355`（并发/代次）先例）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（窗口 + capped 语义）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：数据层有界窗口）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：数据层有界窗口）
 
 ## 症状
 

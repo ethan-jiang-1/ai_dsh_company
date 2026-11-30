@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（诊断盲区：DSH 真实的 `team/member` v2 事件把 `phase` 与 `error` 嵌在 `data.member` 下，`pnpm diagnose` 读顶层 `data.phase`，导致真实队友启动/运行失败在诊断摘要里永远为空）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（真实 v2 事件产出 teamFailures，扁平旧形状兼容）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：诊断按上游真实 schema）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：诊断按上游真实 schema）
 
 ## 症状
 

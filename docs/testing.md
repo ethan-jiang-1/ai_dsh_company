@@ -36,7 +36,7 @@
 ## 2. 改动面 → 最小证据（同 diff 交付）
 
 **行级映射**（哪个改动面跑哪个检查、何时升档、回放/视觉夹具的义务）唯一家 =
-[tests/README「改动面 → 最窄检查」](../tests/README.md)（取舍见 [minimal-evidence-mapping-home](../notes/archived/2026-10-10-minimal-evidence-mapping-home.md)）。本节只留政策：
+[tests/README「改动面 → 最窄检查」](../tests/README.md)（取舍见 [minimal-evidence-mapping-home](../notes/archived/process/2026-10-10-minimal-evidence-mapping-home.md)）。本节只留政策：
 
 - **同 diff 交付**：最小证据与被证明的改动同一 diff 出现，不欠账到"以后补"；
 - 单测、smoke、rationale **不替代组装转录**——会话级行为的固化证据只有回放场景（公司行为回放已移部署仓；本仓只保留合成管线场景）。
@@ -54,12 +54,12 @@
 8. **红/场景先行**：机制面改动 = 实现前那个测试已存在且红（红→绿）；行为/UX 面 = 场景先立（Given/When/Then + 判据点名）；口头担忧第二次提起 → 立卡或明确否决，不留复发性话题。
 9. **判据读什么，写死**：探针/审计的判据只读类型化字段（agent 正文只认 `content[].type==='text'`、路径只认 `file_path`、行为只认事件 `type`），不对整段 `data`/`arguments` 做正则；结论必须有收口凭据（`turn/end`），超时 = 无结论、不得判绿；判据要能拿同一份事件流离线复判（`--log`/`--evidence`）。
 10. **DSH 底座优先与插件双红线**：按 [failure-classes.md](../tests/failure-classes.md) 武器梯队选最低真底座，不手写假壳或留慢 E2E；组件测可见行为、不锁类名/内部 hook；凡注册必证 `dispose()` 与局部重载零残留（HMR-safety）；执行单 = [test-asset-definition](../.agents/skills/test-asset-definition/SKILL.md)。
-11. **探索→下沉与薄浏览器确定性**：端到端探索仅作发现雷达（一次性脚本放 `runtime/tmp/` 用完即删），真问题向下沉淀并同步退役被替代的旧慢探针；真浏览器检查必拦 `pageerror` 与 SSE 断连/重同步告警，禁 `networkidle`/裸 sleep，配宿主磁盘/日志权威态双证（[2026-11-29 Note](../notes/implemented/2026-11-29-exploratory-mining-dsh-native-sinking.md)）。
+11. **探索→下沉与薄浏览器确定性**：端到端探索仅作发现雷达（一次性脚本放 `runtime/tmp/` 用完即删），真问题向下沉淀并同步退役被替代的旧慢探针；真浏览器检查必拦 `pageerror` 与 SSE 断连/重同步告警，禁 `networkidle`/裸 sleep，配宿主磁盘/日志权威态双证（[2026-11-29 Note](../notes/implemented/testing/2026-11-29-exploratory-mining-dsh-native-sinking.md)）。
 12. **产品 Agent 行为评估铁律**：真模型行为评估 ≠ `n=1` 冒烟——评测器先过空操作自检；每 trial 独立只读快照拆算正向 `Rc` 与旁文件 `Mb = 0`；过程红线走 Minefield 一票清零，禁喂答案与隐藏重试（并报 `first-attempt`/`pass@k`/`pass^k`/条件 NFR）；LLM Judge 惩罚外置代码并拆报 TPR/TNR/Youden J；执行单 = [agent-eval-definition](../.agents/skills/agent-eval-definition/SKILL.md)。
 
 ## 4. 资产所有权
 
-- 证据分类与各类归属——定义、与 vendor `snapshots/` 的关系、树的规则唯一家 = [snapshots/README.md](../snapshots/README.md)（正名取舍 = [Note](../notes/implemented/2026-11-30-snapshots-annex-renaming.md)）。
+- 证据分类与各类归属——定义、与 vendor `snapshots/` 的关系、树的规则唯一家 = [snapshots/README.md](../snapshots/README.md)（正名取舍 = [Note](../notes/implemented/testing/2026-11-30-snapshots-annex-renaming.md)）。
 - `workspace.expected/` **独立编写**（与录制解耦）——防"同一录制既当回放输入又当期望的一致作弊"。
 - `candidate-scan-corpus` 已随真实证据移出产品仓，恢复语料时以 `labels.md` 为判据家。
 
@@ -70,4 +70,4 @@
 - **执行下限** = 关键模块阈值（[`vitest.config.ts`](../vitest.config.ts) `coverage.thresholds`）+ **全量棘轮** `checks/lib/coverage-baseline.json`（只升不降；新文件 80/70 下限；<50% 已知空洞须豁免并写移除条件）；`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与阶段收口执行。失败类决策表 = [tests/failure-classes.md](../tests/failure-classes.md)。
 - **tests 的类型面（全量覆盖）**：由四套 `tsconfig.test-*.json` 并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（不写分数计数：随测试树增删必漂，零漏网由 `typecheck-coverage-claim.spec` 用真实 TS 配置解析器机械守卫）。
 - **自测轮**（全门禁 sweep + UX 走查 + entry-probe 语义探针）：agent 阶段收口时提案、用户批后跑（2026-10-04 定）；预算按 [policy §P3](./policy.md) 轻任务纪律。
-- **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面（历史真模型协作探针已于 Wave 1 退役，判据见 [collaboration-probe-evidence](../notes/archived/2026-10-09-collaboration-probe-evidence.md)，并发写隔离由 `company-root-process.e2e` 承接）。
+- **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面（历史真模型协作探针已于 Wave 1 退役，判据见 [collaboration-probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写隔离由 `company-root-process.e2e` 承接）。

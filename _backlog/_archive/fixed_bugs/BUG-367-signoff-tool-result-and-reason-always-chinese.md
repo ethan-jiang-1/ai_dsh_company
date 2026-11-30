@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（语言口径：签核工具的结果提示语走 [`signoffDecisionNote`](../../../packages/company-pack/src/lib/accounting/signoff.ts#L30-L36) 的四个中文字面量，审批请求 `reason` 也由 [`signoffReason`](../../../packages/company-pack/src/lib/accounting/signoff.ts#L23-L27) 拼成全角 `：`/`（）`——英文公司的模型会拿到中文工具结果、审批面板里也会显示中文标点的理由。`BUG-338` 扫的是**命令面**，工具面漏在清单外）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（en 工具回执/理由/诊断命令零中文；zh 不变）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：工具面语言注入）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：工具面语言注入）
 
 ## 症状
 

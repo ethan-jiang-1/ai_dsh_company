@@ -8,7 +8,7 @@ opened: 2026-11-27
 
 > 严重级别：P0（阻断性功能缺陷：点击全球总部「启动培养对话」后，界面永久停留在「正在准备独立培养会话…」，同时在后台以每秒数个的速度无限创建空白 `company-workspace` 会话——实测 5 秒内膨胀出 29–41 条垃圾会话，`composers=0`）｜发现：2026-11-27｜状态：已修｜审查：agent（`7ad5c423` 独立只读盲审通过，0 阻断）
 >
-> **留痕**：Note [2026-11-27-ux-ui-audit-batch-fixes](../../../notes/implemented/2026-11-27-ux-ui-audit-batch-fixes.md)（批次 384..391：HQ 主会话锁定与培养会话排除）
+> **留痕**：Note [2026-11-27-ux-ui-audit-batch-fixes](../../../notes/implemented/bug-fix/2026-11-27-ux-ui-audit-batch-fixes.md)（批次 384..391：HQ 主会话锁定与培养会话排除）
 
 ## 症状
 

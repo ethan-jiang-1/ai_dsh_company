@@ -74,7 +74,7 @@ CEO 门、人应答 → final + present）。证据快照已随真实部署证�
    任务板**认领失败就让位**——不写该任务 owner-bound 产物，回报 lead 后转干别的（2026-10-10 协作安全卡裁决补）。
    三态判据盯着"成品有没有 present 背书"，但**盯不住"是谁写的"** ⇒ 靠手册纪律 + 互审。
 3. **同盘并发**——**"一个文件同一时刻一个写者"是本仓的流程政策，不是文件系统的保证**。
-   机制实况（**E1/E2 实测结论**，详见 [redis-r0-native-collab](../../notes/archived/2026-10-03-redis-r0-native-collab.md) 与 [collaboration-probe-evidence](../../notes/archived/2026-10-09-collaboration-probe-evidence.md)）：
+   机制实况（**E1/E2 实测结论**，详见 [redis-r0-native-collab](../../notes/archived/architecture/2026-10-03-redis-r0-native-collab.md) 与 [collaboration-probe-evidence](../../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)）：
    - **有**：`fs-local` 的**实例内** per-target 排队锁 + 版本守卫（读过再写时版本变了报 `FS_STALE_VERSION`，
      "一胜一 stale"有官方测试）。**E1 实测（真角色会话 ×4 轮全绿，原 `fs-guard-probe.mjs` 已退役）**：
      守卫在角色会话真实生效——盲写既有文件被拒（`FS_NOT_OBSERVED`，模型被拒后重读重写）、stale 拒 4/4；

@@ -8,7 +8,7 @@ opened: 2026-11-10
 
 > 严重级别：P2（次要）｜发现：2026-11-10｜状态：已修
 >
-> **留痕**：Note [notes/implemented/2026-11-10-command-slug-boundary.md](../../../notes/implemented/2026-11-10-command-slug-boundary.md)
+> **留痕**：Note [notes/implemented/architecture/2026-11-10-command-slug-boundary.md](../../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md)
 >
 > **审查**：agent — 重读 diff + 两条命令 spec 红→绿 + 真入口复跑（REQ-TRAV 红、合法 slug 绿）；见「修复证据」。
 

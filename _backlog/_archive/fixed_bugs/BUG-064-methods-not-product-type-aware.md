@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P1（重要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note — [经营侧方法契约](../../../notes/implemented/2026-11-11-method-contract-type-facts.md)
+> **留痕**：Note — [经营侧方法契约](../../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)
 >
 > **审查**：agent — 已修判定逐条对照 + `pnpm verify` / `pnpm test` / `pnpm typecheck` / `preset-smoke` 实跑；证据见「修复与验证」
 >
@@ -86,4 +86,4 @@ node _backlog/_archive/research/two-product-structure-audit/experiments/e6-metho
 - `tests/presets/presets.spec.ts` 新增 3 条契约钉；`pnpm test` 174 files / 1458 tests；
   `preset-smoke` ALL PASS（含 pricing）。
 - E6 复跑：business-software 命中只出现在“不适用 / fail-closed”句。
-- 证据 = [Note](../../../notes/implemented/2026-11-11-method-contract-type-facts.md)「验证」节。
+- 证据 = [Note](../../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)「验证」节。

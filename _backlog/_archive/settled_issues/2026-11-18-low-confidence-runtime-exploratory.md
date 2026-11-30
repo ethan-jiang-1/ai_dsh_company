@@ -7,7 +7,7 @@ opened: 2026-11-18
 
 > 立卡：2026-11-18 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 2026-11-20 独立只读子代理复核：十假设全部 confirmed、10 张 BUG-223..232 已修且证据齐、去向 Note 成立，无假交付；G5/G6 未跑已按卡内验收口径逐项写明原因与 owner（不写成已覆盖）
 >
-> **结论/去向**：implementation — 本卡执行 C14 的探索与证据（缺陷另开 `_backlog/bugs/` 卡；编号唯一源 = [bugs/README](../../bugs/README.md) 的 Next，2026-11-18 = 223）；本卡不改产品代码。决策记忆 = [C14 修复批次 Note](../../../notes/implemented/2026-11-18-shipped-shape-closure-and-low-confidence-runtime.md)；产出 10 张 BUG-223..232 全部已修并迁 [fixed_bugs](../fixed_bugs/)。
+> **结论/去向**：implementation — 本卡执行 C14 的探索与证据（缺陷另开 `_backlog/bugs/` 卡；编号唯一源 = [bugs/README](../../bugs/README.md) 的 Next，2026-11-18 = 223）；本卡不改产品代码。决策记忆 = [C14 修复批次 Note](../../../notes/implemented/process/2026-11-18-shipped-shape-closure-and-low-confidence-runtime.md)；产出 10 张 BUG-223..232 全部已修并迁 [fixed_bugs](../fixed_bugs/)。
 >
 > **收口（2026-11-20）**：Round 100–101 跑完，C14-1..C14-10 全部 confirmed；10 张 P2 卡由 2026-11-18 修复轮修复（`87d8b15d` / `910b77d1`）并迁 [fixed_bugs](../fixed_bugs/)。未跑轴 = G5（event 折算）/ G6（修复回归）与 Round 102 真入口（原因 = 10 张停止规则先到、Round 102 未开；`company-entry`/`client-load` 两 lane 由修复批次补跑，修复批次记载见 Note）：owner = 下一轮探索卡或用户点名，触发 = `presenceFromEvents` 事件序或 sanitizer/`README.shipped` 再改时；本卡不把未跑写成已覆盖。
 >

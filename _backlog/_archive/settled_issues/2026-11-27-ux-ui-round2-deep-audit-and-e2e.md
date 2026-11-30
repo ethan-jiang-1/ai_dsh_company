@@ -9,7 +9,7 @@ opened: 2026-11-27
 >
 > **结论/去向**：none — 已完成 Round 2 全量 Blind-Spot 实测与三路复现（Phase 0–4），证伪 5 处疑点后实证立案 `BUG-392..BUG-398`（7 张活跃 Bug 卡），未改任何产品源码或 `vendor/dsh/`。
 
-**问题与期望结果：** [Round 1 全表面走查卡](2026-11-27-ux-ui-full-verification-and-e2e.md)立出 `BUG-384..BUG-391`，且已在 [2026-11-27 修复批次 Note](../../../notes/implemented/2026-11-27-ux-ui-audit-batch-fixes.md) 中全部修复归档。结合最新代码（`b99d1ca5`）与 Round 1 台账复盘，当前仍存在三大未顾及层面：
+**问题与期望结果：** [Round 1 全表面走查卡](2026-11-27-ux-ui-full-verification-and-e2e.md)立出 `BUG-384..BUG-391`，且已在 [2026-11-27 修复批次 Note](../../../notes/implemented/bug-fix/2026-11-27-ux-ui-audit-batch-fixes.md) 中全部修复归档。结合最新代码（`b99d1ca5`）与 Round 1 台账复盘，当前仍存在三大未顾及层面：
 1. **Round 1 显式遗留与近期修复的次生脆点**：包括真模型下 `bash` 非公司审批透传、`request_signoff` **拒绝 + Esc/Enter 键 trap**、`/prd check` 与 `/delivery check` 真命令回执、自定义 `productName` 真渲染、热切 `zh ↔ en`（不刷新）、`768px` 右栏自动全屏临界宽度与全子视图窄屏适配、以及 `BUG-384..391` 修复边缘与 sibling 泄漏；
 2. **源码契约深水区与交互竞态盲区**：预查代码与 `vendor/dsh` 契约已捕获多项高疑点——如 `SignoffComposerCard` 焦点在子按钮/`<summary>` 按 `Enter` 误批准、`openContext` 与全局页脚在 HQ 打开时漏调 `selectPanel(null)` 触发英文原始 `sidebarRight: no session surface is mounted`、`DagPanel` 初始空图永远不挂 `ResizeObserver` + 全局 SVG marker ID 冲突、`loadStartup` 吞并 `AbortError` 覆盖全局策略仓、`useWorkspaceText` 切会话滞留旧盘路径、HQ `started` 跨会话粘连及 `error` 态死重试按钮等；
 3. **重交互生命周期与无测试保护区**：包括培养 GUI 全闭环（采纳 / 拒绝 / 验证>3条 / 两段式撤回 / 折叠上限 / `CultivationContextPicker` 搜索与键盘）、交付目录 5 档筛选与隐藏状态卡死、侧栏 `0 direct tests` 接线模块（`register-s2-ux.ts`、`register-s4-ux.ts`、`company-toast.tsx`）、以及 Round 1 已登记的 `6+2` 支陈旧探针/E2E 车道。

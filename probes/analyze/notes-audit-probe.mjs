@@ -33,31 +33,44 @@ const root = rootAt === -1 ? process.cwd() : argv[rootAt + 1]
 const asJson = argv.includes('--json')
 const strict = argv.includes('--strict')
 
-function readDir(dir, { required = false } = {}) {
+/** 递归收集某 lifecycle 下的 Note（class 目录深度 = 2）。 */
+function readNotes(dir, { required = false } = {}) {
   const full = join(root, dir)
   if (!existsSync(full)) {
     if (required) throw new Error(`${dir} 不存在（用 --root 指到仓库根）`)
     return []
   }
-  return readdirSync(full)
-    .filter(file => file.endsWith('.md') && file !== 'README.md' && file !== 'AGENTS.md')
-    .sort()
-    .map(file => ({ file: `${dir}/${file}`, text: readFileSync(join(full, file), 'utf8') }))
+  const out = []
+  for (const entry of readdirSync(full, { withFileTypes: true })) {
+    const abs = join(full, entry.name)
+    if (entry.isDirectory()) out.push(...readNotes(`${dir}/${entry.name}`))
+    else if (entry.name.endsWith('.md') && entry.name !== 'README.md' && entry.name !== 'AGENTS.md') {
+      out.push({ file: `${dir}/${entry.name}`, text: readFileSync(abs, 'utf8') })
+    }
+  }
+  return out.sort((left, right) => left.file.localeCompare(right.file))
+}
+
+/** 收据已移出 notes（2026-11-30）⇒ 计数改读证据区，只做路标。 */
+function readReceipts() {
+  const full = join(root, 'snapshots/receipts')
+  if (!existsSync(full)) return 0
+  return readdirSync(full).filter(file => file.endsWith('.md') && file !== 'README.md').length
 }
 
 let receipts
 let notes
 try {
-  receipts = readDir('notes/archived/receipts')
-  const implemented = readDir('notes/implemented', { required: true })
+  receipts = readReceipts()
+  const implemented = readNotes('notes/implemented', { required: true })
   if (implemented.length === 0) throw new Error('notes/implemented 无 Note（检查 --root）')
-  notes = [...implemented, ...readDir('notes/archived'), ...readDir('notes/postmortem')]
+  notes = [...implemented, ...readNotes('notes/archived')]
 } catch (error) {
   console.error(`notes-audit: ${error.message}`)
   process.exit(2)
 }
 const result = auditNotes(notes, { root, externalDocs: collectCurrentDocs(root) })
-result.summary.receiptsArchived = receipts.length
+result.summary.receiptsArchived = receipts
 
 if (asJson) {
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)

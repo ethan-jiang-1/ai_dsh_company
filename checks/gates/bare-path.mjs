@@ -69,7 +69,7 @@ export const NOW_FILES = (() => {
     // ⚠ `notes/implemented/` 分**生效日两档**（2026-10-09 N5）——不能整棵拉进硬档：
     //   DSH 规矩是**前瞻性**的（"in the same change that alters them"），只管**改动发生的那一刻起**。
     //   生效日之前的存量是历史负债，一次性全判红会逼出一场 122 处的大清理，而不是建立一条会自己维持的规矩。
-    //   （与 notes-liveness 同款口径：存量祖父豁免、新写从严。存量清理是独立一轮的事，见 N5 Note「未做」。）
+    //   （与 notes-format 同款口径：存量祖父豁免、新写从严。存量清理是独立一轮的事，见 N5 Note「未做」。）
     ...walkMd(join(root, 'notes/implemented')).filter(p => {
       const m = /\/(\d{4}-\d{2}-\d{2})-/.exec(p)
       return m !== null && m[1] >= NOTES_CURRENCY_EFFECTIVE_DATE

@@ -8,7 +8,7 @@ opened: 2026-11-10
 
 > 严重级别：P2（次要）｜发现：2026-11-10｜状态：已修
 >
-> **留痕**：Note [notes/implemented/2026-11-10-readonly-command-session-workspace.md](../../../notes/implemented/2026-11-10-readonly-command-session-workspace.md)
+> **留痕**：Note [notes/implemented/bug-fix/2026-11-10-readonly-command-session-workspace.md](../../../notes/implemented/bug-fix/2026-11-10-readonly-command-session-workspace.md)
 >
 > **审查**：agent — 重读 diff + 两命令 spec 红→绿 + 真入口「无 workspace 启动 + 会话 cwd 有效」复跑；见「修复证据」。
 

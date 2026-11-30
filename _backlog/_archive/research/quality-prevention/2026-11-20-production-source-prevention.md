@@ -5,13 +5,13 @@ intent: 核查当前生产源码仍需人工维持的输入、计划与降级合
 
 # 生产源码能否减少未来补洞义务
 
-本文记录 `b0d88f4b` 时点的研究与交接，当时不改生产源码。用户随后「继续」承接的小型bootstrap试点与现行类型事实见[实施Note](../../../../notes/implemented/2026-11-20-bootstrap-plan-payload-contract.md)；下文宽类型与可行性探针是研究基线证据，不是当前类型声明。
+本文记录 `b0d88f4b` 时点的研究与交接，当时不改生产源码。用户随后「继续」承接的小型bootstrap试点与现行类型事实见[实施Note](../../../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)；下文宽类型与可行性探针是研究基线证据，不是当前类型声明。
 
 ## 判断
 
 **能，但应按“删除了哪项决策或同步义务”选择切片。** 当前源码已经拥有不少深 Module，不能把已有保护包装成待建方案。最有领域价值的机会是把规则文件从原始 JSON 转为已验证领域值；最容易用小变更评估的机会是收窄 bootstrap 的计划形状。原子写和降级传播则已有实质实现，当前证据不足以支持重做。
 
-[跨轮链研究](2026-11-20-recurrence-chains.md)解释历史逃逸；[实施研究](2026-11-20-repository-implementation.md)提出测试资产方案；[已完成试点 Note](../../../../notes/implemented/2026-11-20-quality-prevention-contract-pilot.md)明确生产实现未变。本次直接读取当前源码，不把历史材料的提议当成当前缺陷，也不把新测试通过当成已经深化生产 Interface。
+[跨轮链研究](2026-11-20-recurrence-chains.md)解释历史逃逸；[实施研究](2026-11-20-repository-implementation.md)提出测试资产方案；[已完成试点 Note](../../../../notes/implemented/testing/2026-11-20-quality-prevention-contract-pilot.md)明确生产实现未变。本次直接读取当前源码，不把历史材料的提议当成当前缺陷，也不把新测试通过当成已经深化生产 Interface。
 
 | 候选 | 当前需要人保证的事实 | 可删除的义务 | 当前判断 |
 |---|---|---|---|

@@ -8,7 +8,7 @@
 
 ## 活跃清单
 
-**活跃缺陷 0 张**（`BUG-412..423` 共 12 张已全部修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md)）。
+**活跃缺陷 0 张**（`BUG-412..423` 共 12 张已全部修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/implemented/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)）。
 
 **既有活跃 0 张**（UX/UI 二期批已全清；剩余仅新增 4 张运行态/审计/诊断缺陷）。
 
@@ -32,7 +32,7 @@
 | **5 需求规则互通、交付闸门与角色技能** | [420](../_archive/fixed_bugs/BUG-420-req-prd-nogo-deadlock-chinese-separator-and-defer-rule.md)（已修 `96ff6f45`） + [421](../_archive/fixed_bugs/BUG-421-prd-gate-omits-req-delivery-checks-silent-skip-and-agent-check-gap.md)（已修 `96ff6f45`） | `requirements-check` 无视 MRD `no-go` 豁免导致与 `prd-check` 互锁、`.split(',')` 不认中文 `、` / `，`、`defer` 未对齐 `status`/`P1`；`present` 闸门漏检 `/req check` 与 `/delivery check` 且吞错、4 份 skill 要角色跑操作员命令诱导越界 | `no-go` 豁免下游必覆盖并记报告、`prd-check` 统一兼容 `,`/`，`/`、`、`defer` 统一为 `P2 \| status=deferred`；抽共享 `delivery-check` 接入 `prd-gate` 并同检 `req`/`delivery`/错位或缺失 `meta.md`+打日志，4 份 skill 与 `delivery-rules.json` 对齐单一事实 | 5 |
 | **6 v3 审计脚本与真实事件诊断** | [422](../_archive/fixed_bugs/BUG-422-audit-scripts-v3-blind-unbounded-scan-and-silent-false-green.md)（已修 `5ba430dd`） + [423](../_archive/fixed_bugs/BUG-423-session-diagnose-shadow-question-event-and-teammate-identity-blind.md)（已修 `5ba430dd`） | `authorship-audit` 写死平铺路径/全盘解压/漏 `bash` 写盘、`deliverables-check --only` 0 命中 exit 0、`journal-audit` 写死 `company-workspace`；`session-diagnose` 听影子事件 `user-questions/request` 且丢 `parentSession`/`children` | 三支审计脚本接 v3 双根 + 目标 workspace bucket + 日期前缀 `--only` + 0 命中/未知参数 fail-loud + `bash` 写盘告警；`session-diagnose` 改按 `tool/call(ask_user_question)` ↔ `tool/result`/`user-question-reply` 配对并透出 `parentSession`/`delegationDepth`/`children` | 6 |
 
-**终点**：12 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇[批次伞形 Note](../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md) + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道 + `preset.entry.mjs` 全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
+**终点**：12 张卡全部带实跑红→真绿证据迁入 `fixed_bugs/` + 1 篇[批次伞形 Note](../../notes/implemented/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md) + 全套门禁/`coverage-ratchet`/5 条 keyless 浏览器车道 + `preset.entry.mjs` 全绿 + 独立只读 `research` 子代理盲审 0 阻断并 `push`。
 
 ## 2026-11-28 修复交接（UX 实图复核深扫批次：BUG-408..411）
 
@@ -44,7 +44,7 @@
 | **2 总部投影与冷态会话契约** | [409](../_archive/fixed_bugs/BUG-409-hq-ledger-and-deliverables-missing-use-projection-pulse.md)（已修 `acbeb827` / `a586b619`） + [410](../_archive/fixed_bugs/BUG-410-hq-cold-start-history-session-shows-workspace-basename.md)（已修 `acbeb827` / `a586b619`） | `CompanyHqPage` 强转漏传 `useProjection` 致 `companySessionPulse` 失效；会话标题优先消费 `displayTitle` 目录名兜底且漏覆盖 `blank=false` | 从 `projectionsBySession[primaryId]`（按 key 回退 `projectionValues` 并支持二参 `selector`）透传 `useProjection` 至 `DeliverablesTab`/`LedgerTab`；严格对齐上游 `SessionSummary.title` 与 `tree.ts` 契约 | 2 |
 | **3 资源页签交互视觉与满数据实拍** | [411](../_archive/fixed_bugs/BUG-411-resource-tabs-draft-affordance-and-recent-motions-layout.md)（已修 `acbeb827` / `a586b619`） | 草稿按钮用无框 `ghost`、高管档案近期动议复用定宽 flex `.wk-row-name(11rem)`、`.wk-hq-row` 长文案把「进入会话」压折两行，此前实拍未覆盖满数据作战室与运行态双签 | 草稿切 `outline` + 文档图标；近期动议改 `.wk-role-motions` 两行堆叠并锁日期不换行；`.wk-hq-row > :not(.wk-hq-row-label)` 锁 `flex: none; white-space: nowrap`；升级隔离 Chromium 实拍覆盖无遮挡 Hero 与满数据多成员/待办/看板/DAG/待拍板双签/委派轨迹 | 3 |
 
-**终点**：4 张全部带真红→真绿证据与独立只读盲审迁入 `fixed_bugs/`，回链 [旗舰 UX/UI Note](../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)，全套门禁 + 双语多视口 + 满数据 Chromium 实拍全绿，并重启干净可写的 Web 观察窗实例。
+**终点**：4 张全部带真红→真绿证据与独立只读盲审迁入 `fixed_bugs/`，回链 [旗舰 UX/UI Note](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md)，全套门禁 + 双语多视口 + 满数据 Chromium 实拍全绿，并重启干净可写的 Web 观察窗实例。
 
 **按根因聚类摘要（供下轮修复排期）**：
 - **组 1 · 交互安全与宿主生命周期**（[392](../_archive/fixed_bugs/BUG-392-signoff-composer-enter-focus-trap-and-answerable-guard-gaps.md)、[393](../_archive/fixed_bugs/BUG-393-hq-rightbar-no-surface-crash-and-embedded-workshop-lifecycle.md)、[396](../_archive/fixed_bugs/BUG-396-context-picker-arrow-trap-modal-shortcuts-and-stacked-drag.md) 快捷键部分）：容器级键盘未豁免可聚焦控件/`modal`/`terminal`，HQ 全局面板呼唤右栏漏切回会话，内嵌工坊未清理会话 Hero/Chrome；
@@ -202,7 +202,7 @@
 
 ## 2026-11-23 修复交接（E2E 第六轮：BUG-325..332）
 
-**用户指令（2026-11-23）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：八张都改 client 读面/呈现面/公开文案，326 触及 host 元数据；留痕 = 批次 Note [2026-11-23-e2e-round6-one-boundary-object](../../notes/implemented/2026-11-23-e2e-round6-one-boundary-object.md)）。
+**用户指令（2026-11-23）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：八张都改 client 读面/呈现面/公开文案，326 触及 host 元数据；留痕 = 批次 Note [2026-11-23-e2e-round6-one-boundary-object](../../notes/implemented/bug-fix/2026-11-23-e2e-round6-one-boundary-object.md)）。
 
 **起点事实（已核）**：327 = 面板只读 `history.approvalsCapped`，当前会话 `pendingAsks(...).capped` 被丢；328 = 空态压制只认三个边界，漏 `candidates.capped`/`window`/`workspaceUnknown`；330 = question 已并入 waiting，字段仍叫 `approvalsCapped`、四条文案仍只写「审批」；325 = 问询活体 id 是 `question:<ms>:<seq>`（312）、历史是 `callId`（319），`mergeAttention` 按 id 去重 → 同一条两行；332 = `records.length >= 800` 当截断，恰好一页误报；331 = 多问题只读 `questions[0]`；326 = 命令 description/hint、`writeBlocked` 文案、`UnsafeCultivationPathError`/`CompanyWriteBlockedError` 的 message 仍中文；329 = en 面板四处列表用中文顿号「、」。
 
@@ -228,7 +228,7 @@
 
 ## 2026-11-22 修复交接（E2E 第五轮：BUG-316..324）
 
-**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：九张都改 client 读面/呈现面/公开文案，316 触及 host 结果面；留痕 = 批次 Note [2026-11-23-e2e-round5-boundary-pipeline-asks](../../notes/implemented/2026-11-23-e2e-round5-boundary-pipeline-asks.md)）。
+**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：九张都改 client 读面/呈现面/公开文案，316 触及 host 结果面；留痕 = 批次 Note [2026-11-23-e2e-round5-boundary-pipeline-asks](../../notes/implemented/bug-fix/2026-11-23-e2e-round5-boundary-pipeline-asks.md)）。
 
 **起点事实（已核）**：317 = `AttentionTab` 只留最近 `MAX_EVENTS=1000` 条当前会话事件，旧 `approval/asked` 被截、空态仍说「没有等你的事」；318 = 候选 `slice(0, HISTORY_SCAN_CAP=20)` 无边界提示；320 = `STREAM_ITEM_CAP=5` 把第 6 条挂起审批静默截掉；319 = `pendingApprovals` 只重建审批，question 只靠活体登记，刷新即丢；323 = `currentCwd === undefined` 时 filter 把「未知」当匹配，跨工作区会话全部被扫；321 = `readRecordHead` 只读 60 行，合法长 frontmatter 记录被判坏；322 = journal `readHead` 240 字窗口吞掉标题；324 = catalog 的 `root`/`ledgered`/`presented` 形状坏被静默归一；316 = `/cultivation` 回执/错误串全中文。
 
@@ -253,7 +253,7 @@
 
 ## 2026-11-22 修复交接（E2E 第四轮：BUG-307..315）
 
-**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：九张都改 client 读面/呈现面/公开文案/布局；留痕 = 批次 Note [2026-11-22-e2e-round4-parse-boundary-declaration-identity](../../notes/implemented/2026-11-22-e2e-round4-parse-boundary-declaration-identity.md)）。
+**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：九张都改 client 读面/呈现面/公开文案/布局；留痕 = 批次 Note [2026-11-22-e2e-round4-parse-boundary-declaration-identity](../../notes/implemented/bug-fix/2026-11-22-e2e-round4-parse-boundary-declaration-identity.md)）。
 
 **起点事实（已核）**：307 = 我 306 的回归（两个子列表各折 5 条、`capControl` 的 total 用两者之和：4+4 全显示还挂「显示全部（共 8 条）」）；309 = self-rejected 记录同时进 `processedForViewer` 与 `mine`；310 = 成品索引坏 entry 静默丢；311 = 台账表头 typo 走「零行」不报错；312 = question 活体无 id、`attentionItemKey` 回落摘要（299 的兜底缺陷）；313 = options 字段类型坏被说成「没有可选项」；314 = startup.json 字段类型坏折成「全自动」（诊断器只查 `v`）；315 = 768px 下 board 210.16 < `BOARD_MIN` 380、chat 176.84 < `CHAT_MIN` 280；308 = 对话面板 en 出整段中文、zh 出裸 `session:`。
 
@@ -279,7 +279,7 @@
 
 ## 2026-11-22 修复交接（E2E 第三轮：BUG-301..306）
 
-**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：六张都改 client 读面/呈现面/公开文案；留痕 = 批次 Note [2026-11-22-e2e-round3-boundary-language-declaration](../../notes/implemented/2026-11-22-e2e-round3-boundary-language-declaration.md)）。
+**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：六张都改 client 读面/呈现面/公开文案；留痕 = 批次 Note [2026-11-22-e2e-round3-boundary-language-declaration](../../notes/implemented/bug-fix/2026-11-22-e2e-round3-boundary-language-declaration.md)）。
 
 **起点事实（已核）**：303 = `parseMotionLedger` 在 `cells.length !== HEADER.length` 时静默 `continue`（`lib/accounting/ledger.ts:46`）；304 = `readSessionEvents` 只取游标处一页 `maxMessages=800`，更早的挂起审批看不见；305 = `readPendingAcrossSessions` 把每个会话失败 `catch` 成 `[]`，全部失败仍返回空数组；306 = `LIST_CAPS.mine=5` 声明了、`capList`/`capControl` 支持，但 `CultivationMine` 从不调用；301 = 策略 wiki 输入非受控，重置后仍显示旧值、blur 会把旧值写回；302 = `timeLabel` 与 `listDir` 只写中文，en 界面出现「刚刚 / 7 小时前 / 列目录被拒（…）」。
 
@@ -304,7 +304,7 @@
 
 ## 2026-11-22 修复交接（E2E 第二轮：BUG-297/298/299/300）
 
-**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：四张都改 client 读面/呈现面与公开文案；留痕 = 批次 Note [2026-11-22-e2e-round2-read-state-identity](../../notes/implemented/2026-11-22-e2e-round2-read-state-identity.md)）。
+**用户指令（2026-11-22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：四张都改 client 读面/呈现面与公开文案；留痕 = 批次 Note [2026-11-22-e2e-round2-read-state-identity](../../notes/implemented/bug-fix/2026-11-22-e2e-round2-read-state-identity.md)）。
 
 **起点事实（已核）**：298 = `readWorkspaceText` 丢弃 vendor 的 `eof`、返回裸 string/null，三处消费方各自猜「读完没」→ 300 行台账显示 236 场、2050 行记录显示 1989 行且 `bodyTruncated` 被写 false、2087 行合法索引报「形状不符」；297 = `loadStartup` 用宽松解析丢弃诊断（`parseStartupSettingsState` 带 `problem` 却全仓 client 未调用），坏 JSON/目录都静默回显 auto；299 = `AttentionItem` 无 id、`mergeAttention` 按 `kind+jumpTo+what`（160 字摘要）去重会吞掉同摘要的不同审批，且 `live.map` 丢了 `detail`（**上一轮 295 引入/放大的回归**）；300 = 培养采纳/拒绝时间直出 ISO。
 
@@ -329,7 +329,7 @@
 
 ## 2026-11-22 修复交接（E2E 设计轮遗留：BUG-293/294/295/296）
 
-**用户指令（2026-11-21/22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……是个漫长的计划，所以先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：293/294/295 改 client 公开行为与文案、296 改真页面车道判据；留痕 = 批次 Note [2026-11-22-e2e-round-byte-freshness-state-matrix-summary](../../notes/implemented/2026-11-22-e2e-round-byte-freshness-state-matrix-summary.md)）。
+**用户指令（2026-11-21/22）**：「我们有新发现的bug……第一是修的次序。二是保障我们沿着我们自己定义的流程能修复，第三是不是可以系统视角看……是个漫长的计划，所以先出一个计划 回头要靠 setup goal 来修。」——本句即本轮授权（材料性：293/294/295 改 client 公开行为与文案、296 改真页面车道判据；留痕 = 批次 Note [2026-11-22-e2e-round-byte-freshness-state-matrix-summary](../../notes/implemented/bug-fix/2026-11-22-e2e-round-byte-freshness-state-matrix-summary.md)）。
 
 **起点事实（已核，勿再猜）**：293 = `28b19a52` 把 `CommandScopeHint` 注册体的 `list` 写成 `undefined as never`（`CommandScopeHint.tsx:72`）——单测 4/4 绿、真页面每次加载 `slot entry crashed`；296 = 真页面车道只查 `lib/client.js` 存在、不查新鲜，昨日那两条「真绿」跑在 22:05 的旧产物上（重建后 `ui-scene --isolated` EXIT=1）；294 = BUG-291 的三态漏了「有记录但无待办」；295 = 待办把整段 `reason` 当摘要（既有面，被跨会话聚合放大）。
 
@@ -397,13 +397,13 @@ lane 的「批准之前断言待批」在本机不可满足；卡的处置 = 留
 
 **2026-11-21 补（跨会话聚合落地）**：BUG-292 的 A 路线当晚落地——用 `remote.session.page`（网关按
 `gateway` source 读未打开会话）重建同工作区 root 会话的挂起项，cap 20、15s 慢周期；真页面证据 =
-在会话「连通性检查问候」的待办里看到另一条会话的待批项。留痕 = `notes/implemented/2026-11-21-cross-session-pending-approvals.md`。
+在会话「连通性检查问候」的待办里看到另一条会话的待批项。留痕 = `notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md`。
 
 **本节是立项与交接，不是落地**：只记批次计划，未改任何系统面。
 
 ## 2026-11-17 修复交接（根因组 A–C：BUG-202..211）
 
-**用户指令（2026-11-17）**：「_backlog/bugs 里面有最近 exploratory test 发现的 bugs，你琢磨一下，看看是否能系统性修起来。计划有了后 setup goal 逐步按 REPO 的流程来推进。」——本句即本轮授权（材料性：新增/改判据门禁、覆盖率棘轮语义、pre-push 面规则、docs 合同与 shipped 字节；留痕 = 批次 Note `notes/implemented/2026-11-17-c12-ownership-wave-repairs.md`）。
+**用户指令（2026-11-17）**：「_backlog/bugs 里面有最近 exploratory test 发现的 bugs，你琢磨一下，看看是否能系统性修起来。计划有了后 setup goal 逐步按 REPO 的流程来推进。」——本句即本轮授权（材料性：新增/改判据门禁、覆盖率棘轮语义、pre-push 面规则、docs 合同与 shipped 字节；留痕 = 批次 Note `notes/implemented/bug-fix/2026-11-17-c12-ownership-wave-repairs.md`）。
 终点 = 活跃清单清零、10 张卡全部迁 [fixed_bugs](../_archive/fixed_bugs/)、每卡 `审查：agent（独立盲审）` 与 `## 修复证据`（改动面/红/绿/提交）齐。
 
 十张不是十个补丁，是 **三个「绿」的制造者没随搬移一起改**：oracle 的判别面、守卫的扫描面、live/shipped 声明。
@@ -420,7 +420,7 @@ C 文档/发布面最后落，`_dist` 同批重建。证据口径 = 先落代码
 
 **收口（2026-11-17）**：10 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent（独立盲审）` + `## 修复证据`（改动面/红/绿/提交）齐，证据提交 = `eccd5f16`。
 `pnpm test` 260 files / 2200 tests、`verify` ALL PASS（retired-path 自动面 ×259 文件 + 558 脚本注释）、`typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` 全绿、`coverage:ratchet` PASS（198 文件）、`release --prepare` 重打 0.11.9。
-共享机制决定与输掉的方案 = [批次 Note](../../notes/implemented/2026-11-17-c12-ownership-wave-repairs.md)。
+共享机制决定与输掉的方案 = [批次 Note](../../notes/implemented/bug-fix/2026-11-17-c12-ownership-wave-repairs.md)。
 
 ## 2026-11-17 收尾验证链成本（BUG-212，调查中）
 
@@ -432,7 +432,7 @@ C 文档/发布面最后落，`_dist` 同批重建。证据口径 = 先落代码
 
 ## 2026-11-17 修复交接（C13 运行时/发布面：BUG-213..222）
 
-**用户指令（2026-11-17）**：「_backlog/bugs 里面有最近 exploratory test 发现的 bugs，你琢磨一下，看看是否能系统性修起来。计划有了后 setup goal 逐步按 REPO 的流程来推进。」——本句即本轮授权（材料性：发布形状/manifest、shipped 文本、client 注入声明、release 管线与 docs 合同；留痕 = 批次 Note `notes/implemented/2026-11-17-shipped-package-boundary.md`）。BUG-212 已挂起（见 suspended_bugs）。
+**用户指令（2026-11-17）**：「_backlog/bugs 里面有最近 exploratory test 发现的 bugs，你琢磨一下，看看是否能系统性修起来。计划有了后 setup goal 逐步按 REPO 的流程来推进。」——本句即本轮授权（材料性：发布形状/manifest、shipped 文本、client 注入声明、release 管线与 docs 合同；留痕 = 批次 Note `notes/implemented/process/2026-11-17-shipped-package-boundary.md`）。BUG-212 已挂起（见 suspended_bugs）。
 
 这十张不是十个补丁，是**发布面没有自己的构建产物**：tarball 是仓库树的子集，`files`/manifest/README/注释/client 声明各自手写，于是同一道边界在五个载体上漏水。
 
@@ -451,11 +451,11 @@ C 文档/发布面最后落，`_dist` 同批重建。证据口径 = 先落代码
 
 **收口（2026-11-17）**：10 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent（独立盲审）` + `## 修复证据`（改动面/红/绿/提交）齐，证据提交 = `f1629047`。
 `pnpm release --prepare` ALL PASS（shipped-shape 137 entries）；`release:shape` PASS；`company-entry`/`client-load` ALL PASS；`pnpm test` 262 files / 2218 tests；`verify`/`typecheck`/`lint`/`coverage:ratchet`（200 文件）绿。
-共享机制决定 = [shipped package boundary Note](../../notes/implemented/2026-11-17-shipped-package-boundary.md)。
+共享机制决定 = [shipped package boundary Note](../../notes/implemented/process/2026-11-17-shipped-package-boundary.md)。
 
 ## 2026-11-18 修复交接（C16 管线指纹 + 关键件闭包 + 低置信运行态：BUG-243..262）
 
-**用户指令（2026-11-18）**：「继续新的bug……看看是否能系统性修起来。计划有了后 setup goal 逐步按REPO的流程来推进。」——本句即本轮授权（材料性：发布管线指纹、shipped 关键件/schema/YAML、dev 命令、lease/bundle/catalog/presence、content manifest；留痕 = 批次 Note `notes/implemented/2026-11-18-pipeline-fingerprint-and-runtime-closure.md`）。BUG-212 已挂起（见 suspended_bugs）。
+**用户指令（2026-11-18）**：「继续新的bug……看看是否能系统性修起来。计划有了后 setup goal 逐步按REPO的流程来推进。」——本句即本轮授权（材料性：发布管线指纹、shipped 关键件/schema/YAML、dev 命令、lease/bundle/catalog/presence、content manifest；留痕 = 批次 Note `notes/implemented/process/2026-11-18-pipeline-fingerprint-and-runtime-closure.md`）。BUG-212 已挂起（见 suspended_bugs）。
 
 20 张分八组：
 A 管线指纹（243）；B 关键件/JSON/YAML（244-250）；C dev 命令（251/252）；D allow-stale 结构化（253）；E lease/bundle（254-256）；F presence 未知/删除（257/258）；G catalog 空 final/symlink（259/260）；H content manifest 对账/引用（261/262）。
@@ -478,7 +478,7 @@ A 管线指纹（243）；B 关键件/JSON/YAML（244-250）；C dev 命令（25
 **收口（2026-11-18）**：20 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent（独立盲审）` + `## 修复证据`（改动面/红/绿/提交）齐，证据提交 = `21ff3ee7`。
 `pnpm release --prepare` ALL PASS（137 entries）；`release:shape` PASS（source+pipeline）；`company-entry`/`client-load` ALL PASS；`pnpm test` 262 files / 2277 tests；`verify`/`typecheck`/`lint`/`coverage:ratchet`（200 文件）绿。
 盲审 blocker（v3 pack version 变化被误判 corrupt）已修：同 name 版本变化走 upgrade 保留 id/createdAt；S1–S5 记录/处置。
-共享机制决定 = [pipeline fingerprint + runtime closure Note](../../notes/implemented/2026-11-18-pipeline-fingerprint-and-runtime-closure.md)。
+共享机制决定 = [pipeline fingerprint + runtime closure Note](../../notes/implemented/process/2026-11-18-pipeline-fingerprint-and-runtime-closure.md)。
 
 
 ## 2026-11-19 C17 门禁残余面 + 运行态边界
@@ -511,7 +511,7 @@ A 管线指纹（243）；B 关键件/JSON/YAML（244-250）；C dev 命令（25
 
 ## 2026-11-18 修复交接（C15 门禁闭环 + 不可读/部分输入：BUG-233..242）
 
-**用户指令（2026-11-18）**：「下一波bug来了，你也一块儿去改吧 继续下一波……看看是否能系统性修起来。计划有了后 setup goal 逐步按REPO的流程来推进。」——本句即本轮授权（材料性：shipped 关键件/组合集合、源码指纹、降级门禁、catalog 坏形状、presence 部分 wire；留痕 = 批次 Note `notes/implemented/2026-11-18-shipped-key-closure-and-unreadable-inputs.md`）。BUG-212 已挂起（见 suspended_bugs）。
+**用户指令（2026-11-18）**：「下一波bug来了，你也一块儿去改吧 继续下一波……看看是否能系统性修起来。计划有了后 setup goal 逐步按REPO的流程来推进。」——本句即本轮授权（材料性：shipped 关键件/组合集合、源码指纹、降级门禁、catalog 坏形状、presence 部分 wire；留痕 = 批次 Note `notes/implemented/process/2026-11-18-shipped-key-closure-and-unreadable-inputs.md`）。BUG-212 已挂起（见 suspended_bugs）。
 
 C15 十张是 C14 新判据的「再闭包」+ 三类坏输入：
 A 组是 checker 只到「关键件在不在/glob 非空」；B 组是源码指纹与降级理由；C/D 是 catalog 不可读、presence 部分 wire。
@@ -531,7 +531,7 @@ A 组是 checker 只到「关键件在不在/glob 非空」；B 组是源码指�
 **收口（2026-11-18）**：10 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent（独立盲审）` + `## 修复证据`（改动面/红/绿/提交）齐，证据提交 = `56e4f986`。
 `pnpm release --prepare` ALL PASS（shipped-shape 137 entries）；`release:shape` PASS；`company-entry`/`client-load` ALL PASS；`pnpm test` 262 files / 2252 tests；`verify`/`typecheck`/`lint`/`coverage:ratchet`（200 文件）绿。
 盲审 B1（seed 源漏收）/B2（组合目标空文件）已修；S1–S5 已记录/处置。
-共享机制决定 = [shipped key closure Note](../../notes/implemented/2026-11-18-shipped-key-closure-and-unreadable-inputs.md)。
+共享机制决定 = [shipped key closure Note](../../notes/implemented/process/2026-11-18-shipped-key-closure-and-unreadable-inputs.md)。
 
 ## 2026-11-18 C15 修复后门禁的新面 + 不可读/部分输入
 
@@ -548,7 +548,7 @@ A 组是 checker 只到「关键件在不在/glob 非空」；B 组是源码指�
 
 ## 2026-11-18 修复交接（C14 守卫面 + 低置信运行态：BUG-223..232）
 
-**用户指令（2026-11-18）**：「再来一波 _backlog/bugs 里面有最近 exploratory test 发现的 bugs，你琢磨一下，看看是否能系统性修起来。计划有了后 setup goal 逐步按 REPO 的流程来推进。」——本句即本轮授权（材料性：发布门禁/source shape、presence/catalog 运行态、docs 合同；留痕 = 批次 Note `notes/implemented/2026-11-18-shipped-shape-closure-and-low-confidence-runtime.md`）。BUG-212 已挂起（见 suspended_bugs）。
+**用户指令（2026-11-18）**：「再来一波 _backlog/bugs 里面有最近 exploratory test 发现的 bugs，你琢磨一下，看看是否能系统性修起来。计划有了后 setup goal 逐步按 REPO 的流程来推进。」——本句即本轮授权（材料性：发布门禁/source shape、presence/catalog 运行态、docs 合同；留痕 = 批次 Note `notes/implemented/process/2026-11-18-shipped-shape-closure-and-low-confidence-runtime.md`）。BUG-212 已挂起（见 suspended_bugs）。
 
 十张不是十个症状，是**上一轮修复造出的新判据面** + **四个低置信运行态**：
 A 组是 `shipped-shape` 只拒 C13 见过的形状（glob/content/无扩展名目录/patch 目标）；B 组是真实 tarball 检查只在 release 且不比对源码；C/D 是 presence/catalog 对「缺字段、缺 revision、坏形状」的静默。
@@ -568,7 +568,7 @@ A 组是 `shipped-shape` 只拒 C13 见过的形状（glob/content/无扩展名�
 **收口（2026-11-18）**：10 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent（独立盲审）` + `## 修复证据`（改动面/红/绿/提交）齐，证据提交 = `87d8b15d`。
 `pnpm release --prepare` ALL PASS（shipped-shape 137 entries）；`release:shape` PASS；`company-entry`/`client-load` ALL PASS；`pnpm test` 262 files / 2236 tests；`verify`/`typecheck`/`lint`/`coverage:ratchet`（200 文件）绿。
 盲审 B1（README.shipped 不在 sourceFingerprint）已修：`PACKAGE_SOURCE_FILES` 纳入它，重打后 fingerprint 变化；S1–S5 已处置。
-共享机制决定 = [shipped shape closure Note](../../notes/implemented/2026-11-18-shipped-shape-closure-and-low-confidence-runtime.md)。
+共享机制决定 = [shipped shape closure Note](../../notes/implemented/process/2026-11-18-shipped-shape-closure-and-low-confidence-runtime.md)。
 
 ## 2026-11-18 C14 修复后的守卫面 + 低置信运行态
 
@@ -635,7 +635,7 @@ A 组是 `shipped-shape` 只拒 C13 见过的形状（glob/content/无扩展名�
 
 **收口（2026-11-16）**：10 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent（独立盲审）` + `## 修复证据`（改动面/红/绿/提交）齐，证据提交 = `34f84fd2`。
 `pnpm test` 253 files / 2153 tests、`verify` ALL PASS（新门禁 surface-coverage ×1900+、gate 总数 75）、`typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` 全绿、`coverage:ratchet` PASS（asset-lanes 98.33 / backlog-liveness 93.89 分支覆盖，均高于基线）。
-共享机制决定与输掉的方案 = [守卫判据面 Note](../../notes/implemented/2026-11-16-guard-surfaces-not-samples.md)。
+共享机制决定与输掉的方案 = [守卫判据面 Note](../../notes/implemented/process/2026-11-16-guard-surfaces-not-samples.md)。
 
 ## 2026-11-16 C11 二轮探索（修复后的守卫面）
 
@@ -669,7 +669,7 @@ A 组是 `shipped-shape` 只拒 C13 见过的形状（glob/content/无扩展名�
 
 **收口（2026-11-16）**：8 张全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent（独立盲审）` + `## 修复证据`（改动面/红/绿/提交）齐，证据提交 = `713acc60`。
 `pnpm test` 253 files / 2145 tests、`verify` ALL PASS、`typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` 全绿、`coverage:ratchet` PASS（asset-lanes 98.33 / backlog-liveness 93.89 分支覆盖，均高于基线）、`node checks/lanes/replay.e2e.mjs` ALL PASS。
-共享机制决定与输掉的方案 = [搬移副作用 Note](../../notes/implemented/2026-11-16-move-side-effects-and-live-pointers.md)。
+共享机制决定与输掉的方案 = [搬移副作用 Note](../../notes/implemented/process/2026-11-16-move-side-effects-and-live-pointers.md)。
 
 ## 2026-11-15 C11 搬移副作用探索（focus v6）
 
@@ -713,7 +713,7 @@ D 独立。**证据口径**：先落代码提交拿 sha → 再归档补 `## 修
 
 **收口（2026-11-14）**：8 张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent` + `## 修复证据`（改动面/红/绿/提交）齐，
 证据提交 = `8a95fc51`。`pnpm test` 247 files / 2074 tests、`test:checks` 5 PASS、`typecheck`/`lint`/`dup`/`verify` 全绿。
-证据与未覆盖轴 = [Note](../../notes/implemented/2026-11-14-shape-fences-and-gate-parsing.md)。
+证据与未覆盖轴 = [Note](../../notes/implemented/process/2026-11-14-shape-fences-and-gate-parsing.md)。
 
 ## 2026-11-14 focus v4 探索（post-fix 2）
 
@@ -744,7 +744,7 @@ D 独立。**证据口径**：先落代码提交拿 sha → 再归档补 `## 修
 
 **收口（2026-11-14）**：8 张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent` + `## 修复证据`（改动面/红/绿/提交）齐，
 证据提交 = `d6aa860d`。`pnpm test` 247 files / 2072 tests、`test:checks` 5 PASS、`typecheck`/`lint`/`dup`/`verify` 全绿。
-证据与未覆盖轴 = [Note](../../notes/implemented/2026-11-14-shape-state-machine-and-gate-edges.md)。
+证据与未覆盖轴 = [Note](../../notes/implemented/bug-fix/2026-11-14-shape-state-machine-and-gate-edges.md)。
 
 ## 2026-11-14 focus v3 探索（post-fix 回归）
 
@@ -777,7 +777,7 @@ D 是独立门禁面。
 
 **收口（2026-11-14）**：8 张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent` + 红→绿证据齐、
 `## 已修判定` 落卡。`pnpm test` 247 files / 2057 tests、`pnpm test:checks` 4 PASS、
-`typecheck`/`lint`/`dup`/`verify` 全绿。证据与未覆盖轴 = [Note](../../notes/implemented/2026-11-14-shape-layer-and-structure-semantics.md)。
+`typecheck`/`lint`/`dup`/`verify` 全绿。证据与未覆盖轴 = [Note](../../notes/implemented/architecture/2026-11-14-shape-layer-and-structure-semantics.md)。
 
 
 **上一轮收口**（2026-11-13 第四轮）：BUG-147..149 已迁 [fixed_bugs](../_archive/fixed_bugs/README.md)；
@@ -818,7 +818,7 @@ A 是同一解析层三张 P2，一次改完；D 独立。
 
 **收口（2026-11-14）**：8 张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；每卡 `审查：agent` + 红→绿证据齐，
 `## 已修判定` 落卡。`pnpm test` 247 files / 2046 tests、`pnpm test:checks` 4 PASS、
-`typecheck`/`lint`/`dup`/`verify` 全绿。证据与未覆盖轴 = [Note](../../notes/implemented/2026-11-14-eight-bug-second-sources.md)。
+`typecheck`/`lint`/`dup`/`verify` 全绿。证据与未覆盖轴 = [Note](../../notes/implemented/bug-fix/2026-11-14-eight-bug-second-sources.md)。
 
 **2026-11-13 第三轮收口**：BUG-114..139、141..145 已迁 [fixed_bugs](../_archive/fixed_bugs/README.md)；BUG-140 撤回 settled。
 
@@ -833,7 +833,7 @@ upgrade log 仍直接拼 `.dsh-company`，根 symlink 时写到 workspace 外。
 `readLedgerExport`）同步安全读。留痕 = Note。
 
 **收口**：3 张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；BUG-150 复核不成立（spec 已传 workspace，55 passed）迁 settled。`pnpm test` 240 files / 1896 tests、
-`typecheck`/`lint`/`dup`/`verify` 全绿。证据 = [Note](../../notes/implemented/2026-11-13-last-direct-writers.md)。
+`typecheck`/`lint`/`dup`/`verify` 全绿。证据 = [Note](../../notes/implemented/bug-fix/2026-11-13-last-direct-writers.md)。
 
 ## 2026-11-13 修复交接（第三轮，根因组 A–F：BUG-114..145）
 
@@ -851,7 +851,7 @@ upgrade log 仍直接拼 `.dsh-company`，根 symlink 时写到 workspace 外。
 | **F 发布/导出** | 114/116 | 整目录替换删旧件；发布清单漏模板/共享 skill | staging 带旧件；must + release-smoke 断言 |
 
 **收口**：`pnpm test` 238 files / 1827 tests、`typecheck`/`lint`/`dup`/`verify` 全绿。
-证据与未验面 = [Note](../../notes/implemented/2026-11-13-state-root-write-gate-sweep.md)。
+证据与未验面 = [Note](../../notes/implemented/bug-fix/2026-11-13-state-root-write-gate-sweep.md)。
 
 ## 2026-11-13 修复交接（第二轮，根因组 S1–S6：BUG-104..113）
 
@@ -869,7 +869,7 @@ upgrade log 仍直接拼 `.dsh-company`，根 symlink 时写到 workspace 外。
 | **S6 lease PID 复用** | [106](../_archive/fixed_bugs/BUG-106-lease-pid-reuse-blocks-writer.md) | 只用 PID 存活判 stale | heartbeat mtime + 过期接管 + warning |
 
 **收口**：10 张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；`pnpm test` 238 files / 1827 tests、
-`typecheck`/`lint`/`dup`/`verify` 全绿。证据与未验面 = [Note](../../notes/implemented/2026-11-13-followup-bug-sweep.md)。
+`typecheck`/`lint`/`dup`/`verify` 全绿。证据与未验面 = [Note](../../notes/implemented/bug-fix/2026-11-13-followup-bug-sweep.md)。
 
 ## 2026-11-13 修复交接（根因组 G1–G7：BUG-090..103）
 
@@ -891,7 +891,7 @@ upgrade log 仍直接拼 `.dsh-company`，根 symlink 时写到 workspace 外。
 **次序 = G1 → G3 → G2 → G4 → G5 → G6 → G7**（P1 先收口；同组先扫同类载体）。
 **收口（2026-11-13）**：14 张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；`pnpm test` 236 files / 1788 tests、
 `typecheck`/`lint`/`dup`/`verify` 全绿；`concurrent-home-smoke` 与 `release-smoke` ALL PASS。
-证据与未验面 = [Note](../../notes/implemented/2026-11-13-deep-surface-bug-sweep.md)。
+证据与未验面 = [Note](../../notes/implemented/bug-fix/2026-11-13-deep-surface-bug-sweep.md)。
 
 ## 2026-11-12 修复交接（根因组 W/L/F/V：BUG-080..089）
 
@@ -926,20 +926,20 @@ host→client 读面，且会话在别的项目时会显示另一个项目的策
 **收口（2026-11-12）**：十张卡全部修复并迁 [fixed_bugs](../_archive/fixed_bugs/)，两张索引同步；
 `pnpm test` 236 files / 1761 tests、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm verify` 全绿；
 `ui-scene-smoke --isolated --lang en` 10/10 无中文、`release-smoke` ALL PASS。
-决定、红→绿证据与未验面 = [Note](../../notes/implemented/2026-11-12-startup-strategy-wiki-bug-sweep.md)。
+决定、红→绿证据与未验面 = [Note](../../notes/implemented/bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md)。
 
 **2026-11-11 根因组 A（产品类型轴三处各自为政）——已收口**：允许值、默认值、播种各有一份事实。
 三张卡已修并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)；次序 = 先定单一来源 → 再校准默认 →
-再让播种消费；证据 = [Note](../../notes/implemented/2026-11-11-product-type-single-source.md)。
+再让播种消费；证据 = [Note](../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)。
 
 | 卡 | 一句话 | 严重级 |
 |---|---|---|
-| —（本轮） | BUG-079 已修并迁 [fixed_bugs](../_archive/fixed_bugs/BUG-079-ceo-teammate-spawn-header-no-child-channel.md)：spawn/fork/retry 按 `childDepth > depth` 门控，control 消费同一座位；见 [Note](../../notes/implemented/2026-11-11-seat-spawn-depth.md) | — |
-| —（本轮） | BUG-076 / 077 / 078 已修并迁 [fixed_bugs](../_archive/fixed_bugs/)：座位矩阵第二层（team 拆协作/spawn、九件套 guard + seat note、control 按 child 能力）；见 [Note](../../notes/implemented/2026-11-11-seat-matrix-team-collaboration.md) | — |
-| —（本轮） | BUG-071 / 072 / 073 / 075 已修并迁 [fixed_bugs](../_archive/fixed_bugs/)：能力事实四载体（安装 / 座位 / header / 文档+内容）对齐；见 [Note](../../notes/implemented/2026-11-11-capability-seat-single-source.md) | — |
-| —（本轮） | BUG-074 复核为**误报**（WeakSet 不挡 re-provide；`ctx.set` 不是 re-provide），已迁 [fixed_bugs](../_archive/fixed_bugs/BUG-074-per-agent-inject-not-reinstalled-on-service-change.md)：保留 guard + 注释 + 真 Cordis spec；见 [Note](../../notes/implemented/2026-11-11-inject-reentrancy-false-positive.md) | — |
-| —（历史） | BUG-067 / BUG-068 / BUG-069 / BUG-070 已修并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)：pack 路径 / tier / 政策数字 / 委派真值四类声明↔载体对账；见 [Note](../../notes/implemented/2026-11-11-declaration-carrier-gates.md) | — |
-| —（历史） | BUG-064 / BUG-065 / BUG-066 已修并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)：方法契约（类型适用性 + 事实载体 + fail-closed）+ `method-contract` 门禁；见 [Note](../../notes/implemented/2026-11-11-method-contract-type-facts.md) | — |
+| —（本轮） | BUG-079 已修并迁 [fixed_bugs](../_archive/fixed_bugs/BUG-079-ceo-teammate-spawn-header-no-child-channel.md)：spawn/fork/retry 按 `childDepth > depth` 门控，control 消费同一座位；见 [Note](../../notes/implemented/architecture/2026-11-11-seat-spawn-depth.md) | — |
+| —（本轮） | BUG-076 / 077 / 078 已修并迁 [fixed_bugs](../_archive/fixed_bugs/)：座位矩阵第二层（team 拆协作/spawn、九件套 guard + seat note、control 按 child 能力）；见 [Note](../../notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md) | — |
+| —（本轮） | BUG-071 / 072 / 073 / 075 已修并迁 [fixed_bugs](../_archive/fixed_bugs/)：能力事实四载体（安装 / 座位 / header / 文档+内容）对齐；见 [Note](../../notes/implemented/architecture/2026-11-11-capability-seat-single-source.md) | — |
+| —（本轮） | BUG-074 复核为**误报**（WeakSet 不挡 re-provide；`ctx.set` 不是 re-provide），已迁 [fixed_bugs](../_archive/fixed_bugs/BUG-074-per-agent-inject-not-reinstalled-on-service-change.md)：保留 guard + 注释 + 真 Cordis spec；见 [Note](../../notes/implemented/bug-fix/2026-11-11-inject-reentrancy-false-positive.md) | — |
+| —（历史） | BUG-067 / BUG-068 / BUG-069 / BUG-070 已修并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)：pack 路径 / tier / 政策数字 / 委派真值四类声明↔载体对账；见 [Note](../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md) | — |
+| —（历史） | BUG-064 / BUG-065 / BUG-066 已修并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)：方法契约（类型适用性 + 事实载体 + fail-closed）+ `method-contract` 门禁；见 [Note](../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md) | — |
 | —（历史） | BUG-056 已修并迁 [fixed_bugs](../_archive/fixed_bugs/BUG-056-quality-loop-verdict-hash-trailing-newline.md)：质量环裁决头哈希改由 pack 内 `verdict-hash.mjs` 回填；`未复验` 成为 audit warning | — |
 | —（历史） | BUG-054 / BUG-055 已修并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)：dev/rehearsal kb 改由 seed.json 派生；team 角色包补任务书路径 + 署名行只抄真实文件 | — |
 | —（历史） | BUG-051 / BUG-052 / BUG-053 已修并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)：worker family 的 control 过滤 + fan-out 诚实声明；`subagent_retry` 取消收敛 | — |
@@ -965,7 +965,7 @@ guard 从 spawn 扩到九件套；control 按“这个座位能不能拥有 chil
 
 **收口（2026-11-11）**：三张卡已修并迁 [fixed_bugs](../_archive/fixed_bugs/)，两张索引同步；
 `pnpm test` 199 files / 1594 tests、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm verify`、`preset-smoke` 全绿。
-证据 = [座位矩阵 Note](../../notes/implemented/2026-11-11-seat-matrix-team-collaboration.md)。
+证据 = [座位矩阵 Note](../../notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md)。
 
 ## 2026-11-11 修复交接（根因组 F/G/H：BUG-071..075）
 
@@ -983,13 +983,13 @@ guard 从 spawn 扩到九件套；control 按“这个座位能不能拥有 chil
 **次序 = G → F → H**：G 先做（独立；结论 = 误报，保留 guard + 补真 Cordis spec）；F 再动 header/guard/文档；H 最后收内容。
 **收口（2026-11-11）**：五张卡已修/已证伪并迁 [fixed_bugs](../_archive/fixed_bugs/)，两张索引同步；
 `pnpm test` 198 files / 1581 tests、`pnpm typecheck`、`pnpm lint`、`pnpm verify`、`preset-smoke` 全绿。
-证据 = [座位 Note](../../notes/implemented/2026-11-11-capability-seat-single-source.md) ·
-[注入生命周期 Note](../../notes/implemented/2026-11-11-inject-reentrancy-false-positive.md)。
+证据 = [座位 Note](../../notes/implemented/architecture/2026-11-11-capability-seat-single-source.md) ·
+[注入生命周期 Note](../../notes/implemented/bug-fix/2026-11-11-inject-reentrancy-false-positive.md)。
 
 **2026-11-11 后续（E5–E11，根因组 B/C/D/E）——已全部收口**：经营组 B/E（064–066）与
 内容/门禁组 C（067–069）+ 委派语义（070）均已修复并迁 [fixed_bugs](../_archive/fixed_bugs/README.md)；
-证据 = [经营组 Note](../../notes/implemented/2026-11-11-method-contract-type-facts.md) ·
-[声明↔载体 Note](../../notes/implemented/2026-11-11-declaration-carrier-gates.md)。
+证据 = [经营组 Note](../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md) ·
+[声明↔载体 Note](../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md)。
 
 ## 2026-11-11 修复交接（内容/门禁组 C + D：BUG-067 / 068 / 069 / 070）
 
@@ -1006,7 +1006,7 @@ guard 从 spawn 扩到九件套；control 按“这个座位能不能拥有 chil
 | [BUG-070](../_archive/fixed_bugs/BUG-070-delegation-maxdepth-example-wrong.md) | 文档例子违背绝对语义 | `delegation.md` 真值；vendor `resolveChildDepth` keyless spec | Note |
 
 **收口（2026-11-11）**：四张卡已修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；`pnpm verify` / `pnpm test` /
-`pnpm typecheck` / `pnpm lint` 绿；决定与红→绿证据 = [Note](../../notes/implemented/2026-11-11-declaration-carrier-gates.md)。
+`pnpm typecheck` / `pnpm lint` 绿；决定与红→绿证据 = [Note](../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md)。
 
 ## 2026-11-11 修复交接（经营组 B/E：BUG-064 / 065 / 066）
 
@@ -1021,7 +1021,7 @@ guard 从 spawn 扩到九件套；control 按“这个座位能不能拥有 chil
 | [BUG-066](../_archive/fixed_bugs/BUG-066-coo-person-level-staffing-without-roster.md) | 证据粒度错位 | 新增 `content/state/roster.md` → seed `kb/roster.md`；COO 三态区分配置缺口 / 真没人 | Note |
 
 **收口（2026-11-11）**：三张卡已修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；`pnpm verify` / `pnpm test` /
-`pnpm typecheck` 绿、`preset-smoke` ALL PASS；决定与红→绿证据 = [Note](../../notes/implemented/2026-11-11-method-contract-type-facts.md)。
+`pnpm typecheck` 绿、`preset-smoke` ALL PASS；决定与红→绿证据 = [Note](../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)。
 
 ## 2026-11-11 修复交接（根因组 A：BUG-061 / 062 / 063）
 
@@ -1039,7 +1039,7 @@ guard 从 spawn 扩到九件套；control 按“这个座位能不能拥有 chil
 
 **收口（2026-11-11）**：三张卡已按上述次序修复并迁 [fixed_bugs](../_archive/fixed_bugs/)；
 `pnpm verify` / `pnpm test` / `pnpm typecheck` 绿、`preset-smoke` ALL PASS；决定与红→绿证据 =
-[Note](../../notes/implemented/2026-11-11-product-type-single-source.md)。
+[Note](../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)。
 
 **收口要求**：每卡按「已修判定」留真红→绿证据与 `审查：` 记录，再 `git mv` 到
 [fixed_bugs](../_archive/fixed_bugs/) 并同步两张索引；`pnpm verify` + `pnpm test` 全绿
@@ -1052,10 +1052,10 @@ guard 从 spawn 扩到九件套；control 按“这个座位能不能拥有 chil
 
 | 根因 | 卡 | 留痕 | 收口方式 |
 |---|---|---|---|
-| 操作员 slug 直接 `join` 进 deliverables 路径 | [BUG-057](../_archive/fixed_bugs/BUG-057-command-slug-path-traversal.md) | [Note](../../notes/implemented/2026-11-10-command-slug-boundary.md) | 共享 host-only `resolveDeliverablePath`（单段正则 + `relative` 纵深）；两条命令 spec 红→绿 + 真入口复跑 |
-| dataBlocked 压成布尔、回执说「无 … 问题」 | [BUG-058](../_archive/fixed_bugs/BUG-058-command-datablocked-reason.md) | [Note](../../notes/implemented/2026-11-10-command-blocked-reason.md) | `CompanyRuntime.blockedReason` + `blockedCompanyText` 四处共用；guard/命令 spec 红→绿 + 无 workspace 真入口复跑 |
+| 操作员 slug 直接 `join` 进 deliverables 路径 | [BUG-057](../_archive/fixed_bugs/BUG-057-command-slug-path-traversal.md) | [Note](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) | 共享 host-only `resolveDeliverablePath`（单段正则 + `relative` 纵深）；两条命令 spec 红→绿 + 真入口复跑 |
+| dataBlocked 压成布尔、回执说「无 … 问题」 | [BUG-058](../_archive/fixed_bugs/BUG-058-command-datablocked-reason.md) | [Note](../../notes/implemented/bug-fix/2026-11-10-command-blocked-reason.md) | `CompanyRuntime.blockedReason` + `blockedCompanyText` 四处共用；guard/命令 spec 红→绿 + 无 workspace 真入口复跑 |
 | 质量环 audit 的原文索引跨轮全局 | [BUG-059](../_archive/fixed_bugs/BUG-059-quality-loop-audit-r2-session-index.md) | commit 86410729 | `Map<sessionId,index>`；R2 新 verifier session 合成红→绿 + 真盘 R2 audit ALL PASS |
-| 只读命令被启动态 dataBlocked 挡住 | [BUG-060](../_archive/fixed_bugs/BUG-060-readonly-command-session-workspace.md) | [Note](../../notes/implemented/2026-11-10-readonly-command-session-workspace.md) | `commandWorkspace` 用会话 cwd；`/req`/`/prd` 红→绿 + 无 workspace 启动真入口 success；写命令不改 |
+| 只读命令被启动态 dataBlocked 挡住 | [BUG-060](../_archive/fixed_bugs/BUG-060-readonly-command-session-workspace.md) | [Note](../../notes/implemented/bug-fix/2026-11-10-readonly-command-session-workspace.md) | `commandWorkspace` 用会话 cwd；`/req`/`/prd` 红→绿 + 无 workspace 启动真入口 success；写命令不改 |
 
 ## 2026-11-10 修复交接（第二轮：BUG-054 / BUG-055）
 
@@ -1068,7 +1068,7 @@ BUG-055 触碰 `presets/` + `content/generic/`（company-pack 公开行为 = 材
 | 根因 | 卡 | 留痕 | 收口方式 |
 |---|---|---|---|
 | 旁路 fixture 与生产 seed 三份清单漂移（mirror 10 件 vs seed 14 件） | [BUG-054](../_archive/fixed_bugs/BUG-054-dev-rehearsal-kb-policy-lines-missing.md) | commit 684d09db | 新增 `tools/lib/core/kb-seeds.mjs`；mirror / `bundle-init` 只从 seed.json 派生；parity spec 钉同清单/同字节/only-fill |
-| 角色包缺任务书字段、署名行写死默认路径 | [BUG-055](../_archive/fixed_bugs/BUG-055-team-role-packet-missing-taskbook.md) | [Note](../../notes/implemented/2026-11-10-team-role-packet-taskbook.md) | 角色包加 `任务书` + `署名行`；spawn 前先落 `drafts/ceo.md`；署名行只抄真实路径；presets spec + 真模型探针 |
+| 角色包缺任务书字段、署名行写死默认路径 | [BUG-055](../_archive/fixed_bugs/BUG-055-team-role-packet-missing-taskbook.md) | [Note](../../notes/implemented/feature/2026-11-10-team-role-packet-taskbook.md) | 角色包加 `任务书` + `署名行`；spawn 前先落 `drafts/ceo.md`；署名行只抄真实路径；presets spec + 真模型探针 |
 
 ## 2026-11-10 修复交接（第三轮：BUG-056）
 
@@ -1078,7 +1078,7 @@ pack 内新脚本（company-pack 公开行为 = 材料性），用户点名即�
 
 | 根因 | 卡 | 留痕 | 收口方式 |
 |---|---|---|---|
-| 裁决头 hash 靠手算（`tail \| shasum` 含尾随换行）；裁决后改产物无可见标记 | [BUG-056](../_archive/fixed_bugs/BUG-056-quality-loop-verdict-hash-trailing-newline.md) | [Note](../../notes/implemented/2026-11-10-quality-loop-verdict-hash.md) | pack 内 `verdict-hash.mjs`（`--fix`/`--check`/`--body`）+ skill/guide 只教工具 + audit `post-verdict-unverified` warning；keyless + self-test + 真盘 evidence |
+| 裁决头 hash 靠手算（`tail \| shasum` 含尾随换行）；裁决后改产物无可见标记 | [BUG-056](../_archive/fixed_bugs/BUG-056-quality-loop-verdict-hash-trailing-newline.md) | [Note](../../notes/implemented/feature/2026-11-10-quality-loop-verdict-hash.md) | pack 内 `verdict-hash.mjs`（`--fix`/`--check`/`--body`）+ skill/guide 只教工具 + audit `post-verdict-unverified` warning；keyless + self-test + 真盘 evidence |
 
 **2026-11-10 修复交接（第一轮：BUG-051/052/053，已收口）**：
 
@@ -1100,7 +1100,7 @@ CMO depth 2 正常返回 `depth-exceeded`。教训：真模型/真入口探针�
 [exploratory bug hunt](../_archive/settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)）。发现方向 =
 R2 强制 workflow + 缺失/坏源（036）、R3 委派深度链（037）、R5 W 分支内再委派（038）、
 R7 原样返回全量 rows 的溢出压力（039）、R10 后台 W 中模型自选文本回答（040）、RS1 宿主重启（041）；同轮当场修掉的两条（命名 child 双重回执、CEO sleep 轮询）
-记在 [探索 Note](../../notes/implemented/2026-11-08-workflow-subagent-exploration-fixes.md) 与
+记在 [探索 Note](../../notes/implemented/testing/2026-11-08-workflow-subagent-exploration-fixes.md) 与
 [研究材料结果节](../_archive/research/workflow-subagent-exploration/2026-11-08-exploration-plan.md)。
 
 **2026-11-07 BUG-034/035 收口**：两张 P1 同源——「属性没人测 = 属性不存在」。修法 = 两侧 skill 各加两条条件必查
@@ -1167,7 +1167,7 @@ BUG-001..022 已修迁、BUG-023 误报 [fixed_bugs](../_archive/fixed_bugs/BUG-
 
 ## 2026-11-19 修复交接（根因组 A–G：BUG-263..282）
 
-**用户指令（2026-11-19）**：「继续新的bug, _backlog/bugs 里面有最近exploratory test 发现的bugs, 你琢磨一下, 看看是否能系统性修起来. 计划有了后 setup goal 逐步按REPO的流程来推进。」——本句即本轮授权（材料性：门禁判据、发布管线与 docs-only 边界、content 合同、client 用户可见面；留痕 = 批次 Note `notes/implemented/2026-11-19-guard-residuals-closure.md`）。BUG-212 仍挂起（见 suspended_bugs）。
+**用户指令（2026-11-19）**：「继续新的bug, _backlog/bugs 里面有最近exploratory test 发现的bugs, 你琢磨一下, 看看是否能系统性修起来. 计划有了后 setup goal 逐步按REPO的流程来推进。」——本句即本轮授权（材料性：门禁判据、发布管线与 docs-only 边界、content 合同、client 用户可见面；留痕 = 批次 Note `notes/implemented/process/2026-11-19-guard-residuals-closure.md`）。BUG-212 仍挂起（见 suspended_bugs）。
 
 20 张不是 20 个补丁。C17 的七条轴收成 **七个「判据的输入集靠人写」的根因**：每个守卫/降级面都只闭了上一轮被想到的形状，没闭「谁来决定输入集」。修法一律是**把输入集变成派生量或单一纯函数**，不是再补两条路径/两个 if。
 
@@ -1192,7 +1192,7 @@ BUG-001..022 已修迁、BUG-023 误报 [fixed_bugs](../_archive/fixed_bugs/BUG-
 `pnpm release --prepare --force` 重打 0.11.9（137 entries，shipped-shape PASS）；`pnpm release --verify` 7 项真入口全绿（verify/test/release-smoke/company-entry/client-load/preset/present-catalog）；`pnpm release --check --allow-pre-publish-index` READY（`market-index.staged.json` 是仓库既有发布态，门禁默认要求显式确认）。
 `pnpm test` 265 files / 2324 tests；`pnpm verify` ALL PASS；`typecheck`/`lint`/`dup`/`coverage:ratchet`（204 文件）绿；`ui-scene-smoke --isolated --expected` 金样一致（10 页签）。
 独立盲审 = 两份互不知情的只读子代理，结论均 approve-with-notes（无产品 blocker；notes 已在 `4bc09e0c` 收口：seed 等价矩阵、delivery 单一判据、verify 前置、不可读索引 rename 兜底）。
-共享机制决定、输掉的方案与未覆盖轴 = [批次 Note](../../notes/implemented/2026-11-19-guard-residuals-closure.md)。
+共享机制决定、输掉的方案与未覆盖轴 = [批次 Note](../../notes/implemented/process/2026-11-19-guard-residuals-closure.md)。
 
 ## frontmatter 与模板
 

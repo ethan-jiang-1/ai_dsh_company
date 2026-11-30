@@ -7,7 +7,7 @@ opened: 2026-11-18
 
 > 立卡：2026-11-18 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 2026-11-20 独立只读子代理复核：20 张 BUG-243..262 已修且证据齐（`21ff3ee7`）、去向 Note 成立，无假交付；判决账按同日订正节改为「6 条直接判决/覆盖、4 条部分覆盖、10 条未跑」，不把未跑写成已覆盖；差额复核 approve-with-notes（0 阻断，文字 note 已处置）
 >
-> **结论/去向**：implementation — 本卡执行 C16 的探索与证据（缺陷另开 `_backlog/bugs/` 卡；编号唯一源 = [bugs/README](../../bugs/README.md) 的 Next，2026-11-18 = 243）；本卡不改产品代码。决策记忆 = [C16 修复批次 Note](../../../notes/implemented/2026-11-18-pipeline-fingerprint-and-runtime-closure.md)；产出 20 张 BUG-243..262 全部已修并迁 [fixed_bugs](../fixed_bugs/)。
+> **结论/去向**：implementation — 本卡执行 C16 的探索与证据（缺陷另开 `_backlog/bugs/` 卡；编号唯一源 = [bugs/README](../../bugs/README.md) 的 Next，2026-11-18 = 243）；本卡不改产品代码。决策记忆 = [C16 修复批次 Note](../../../notes/implemented/process/2026-11-18-pipeline-fingerprint-and-runtime-closure.md)；产出 20 张 BUG-243..262 全部已修并迁 [fixed_bugs](../fixed_bugs/)。
 >
 > **收口（2026-11-20）**：Round 105–107 跑完，20 张 P2 卡由 2026-11-18 修复轮修复（`21ff3ee7`）并迁 [fixed_bugs](../fixed_bugs/)（`29783733`）；`release:shape` PASS、`pnpm verify` ALL PASS、`pnpm test` 262/2281（修复批次实测）。判决账与未跑面见下方「判决账订正」：首轮 20 条假设中 6 条有直接判决/覆盖（1/2/3/5/13/19）、4 条部分覆盖（4/14/15/17）、10 条未跑（6..12/16/18/20；G5 cultivation、G6 命令层整轴未跑），owner = 下一轮探索卡/用户点名。Round 102 式真入口重跑未做，两 lane 由修复批次补跑（见 Note）。
 >

@@ -20,7 +20,7 @@ intent: 在真实规则与原始输入接缝上评估生产源码预防设计、
 |---|---|---|
 | 原始值→已验证领域值 | delivery 两个运行时读者各自解释；静态合同与领域 gate 另有判据，详见下文 | 先评估，可删除真实重复解释义务；不是 must-fix |
 | 从权威集合派生 | [pipeline](../../../../tools/lib/core/pack-source.mjs#L68)已从允许目录顶层派生，跨目录仍显式；[历史 B](2026-11-20-recurrence-chains.md) | 新目录/后缀出现时重审范围；当前无全依赖图重写依据 |
-| 用类型排除非法内部状态 | bootstrap payload union 已由 `a542d799` 完成；[实施 Note](../../../../notes/implemented/2026-11-20-bootstrap-plan-payload-contract.md) | 局部收益成立，不能替代规则/消费者研究 |
+| 用类型排除非法内部状态 | bootstrap payload union 已由 `a542d799` 完成；[实施 Note](../../../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md) | 局部收益成立，不能替代规则/消费者研究 |
 | 让证据随值 | [presence](../../../../packages/company-pack/src/lib/presence/presence.ts#L124)已有 revisionGap，board/UI 已消费；[历史 C](2026-11-20-recurrence-chains.md) | 新原因/消费者出现时评估统一 evidence 值；类型不能强制 UI 呈现，也不能创造 revision |
 | 在副作用 owner 判可用性 | [catalog](../../../../packages/company-pack/src/host/ledger/catalog.ts#L69)已一次 read+trim 取代 access/size 叠补；[历史 D](2026-11-20-recurrence-chains.md) | 第二个同语义消费者出现才考虑复用；空值并非所有领域都非法 |
 

@@ -7,7 +7,7 @@ opened: 2026-11-13
 
 > 立卡：2026-11-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：implementation — 修 `two-axis-gates-smoke` / `replay` 新鲜度 / `candidate-scan-eval` 状态；新增 `smoke:fast`（6 条稳定 keyless）；Note = [2026-11-13-test-asset-fence](../../../notes/implemented/2026-11-13-test-asset-fence.md)。
+> **结论/去向**：implementation — 修 `two-axis-gates-smoke` / `replay` 新鲜度 / `candidate-scan-eval` 状态；新增 `smoke:fast`（6 条稳定 keyless）；Note = [2026-11-13-test-asset-fence](../../../notes/implemented/testing/2026-11-13-test-asset-fence.md)。
 >
 > **审查**：agent — 语义审通过；pre-push 全链 exit 0（verify ALL PASS、smoke:fast 6 条 2.78s、test 242/1997）；落地证据齐。
 >
@@ -63,7 +63,7 @@ P0 的 `## 验收标准` 全绿；`## 落地证据` 用实跑结果替换「实�
 
 ## 落地证据（`去向=note|implementation` 必填）
 
-- 改了哪些系统面（路径）：`tests/checks/two-axis-gates.test.mjs`、`tests/checks/gates-negative.test.mjs`、`checks/lanes/lib/mutation.mjs`、`checks/lanes/fast-lane.mjs`、`snapshots/replay/foundation-workspace/`（raw/session/snapshot.yml）、`checks/audit/candidate-scan-eval.mjs`、`package.json`、`.githooks/pre-push`、`.github/workflows/ci.yml`、`tests/README.md`、`checks/README.md`、`docs/testing.md`、`notes/implemented/2026-11-13-test-asset-fence.md`。
+- 改了哪些系统面（路径）：`tests/checks/two-axis-gates.test.mjs`、`tests/checks/gates-negative.test.mjs`、`checks/lanes/lib/mutation.mjs`、`checks/lanes/fast-lane.mjs`、`snapshots/replay/foundation-workspace/`（raw/session/snapshot.yml）、`checks/audit/candidate-scan-eval.mjs`、`package.json`、`.githooks/pre-push`、`.github/workflows/ci.yml`、`tests/README.md`、`checks/README.md`、`docs/testing.md`、`notes/implemented/testing/2026-11-13-test-asset-fence.md`。
 - 实跑命令与结果：`node tests/checks/two-axis-gates.test.mjs` ALL PASS（5/5）；`node tests/checks/gates-negative.test.mjs` ALL PASS（5/5）；`node checks/lanes/replay.e2e.mjs --refresh` exit 0，复跑 ALL PASS（2s）；`pnpm smoke:fast` ALL PASS（6 条，1.92s 单跑 / 2.2–2.8s pre-push）；`pnpm verify` ALL PASS；`sh .githooks/pre-push </dev/null` exit 0（test 242 files / 1997 tests，29–35s，两次）。
 
 ## 抽象度

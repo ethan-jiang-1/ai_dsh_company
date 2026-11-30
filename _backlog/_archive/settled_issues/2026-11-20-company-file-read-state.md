@@ -7,7 +7,7 @@ opened: 2026-11-20
 
 > 立卡：2026-11-20 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立盲审）— 初轮3位审阅者发现白名单/样本/互链/状态缺口；修正后由d10b9aed无历史上下文复审HEAD^到工作树，blocker=0；2条建议（单次故障标记、负控计数）均修正
 >
-> **结论/去向**：note — [workspace文件读取结果决定](../../../notes/implemented/2026-11-20-company-file-read-state.md)；代码/测试实施已在HEAD `5ac0446b`（非本会话作者提交，本会话保留历史并未提交）；startup settings同一结果修正、策略登记、负控和本卡归档为本轮未提交交付。
+> **结论/去向**：note — [workspace文件读取结果决定](../../../notes/implemented/architecture/2026-11-20-company-file-read-state.md)；代码/测试实施已在HEAD `5ac0446b`（非本会话作者提交，本会话保留历史并未提交）；startup settings同一结果修正、策略登记、负控和本卡归档为本轮未提交交付。
 >
 > **收口**：按用户授权自主实施。Issue立项时的“未授权/未实施”仅为历史原文，已由本轮实际授权和验证替代。研究结论缩限为：删除五消费者的重复payload读取与调用顺序协议，不声称总体预防优先级、安全漏洞修复、原子快照或性能提升。
 >
@@ -119,7 +119,7 @@ opened: 2026-11-20
 ### 授权与交接
 
 - **日期/接收方/类型**：2026-11-20；本开发会话；实施及验证。研究、立卡后，用户追加「setup goal 静默，自主执行，遇到困难，自我克服。记着，我需要有质量的调整，你要自己验证，一定要说出证据，好吗」，本卡限定范围成为后续goal；用户随后要求继续。Git提交仍未授权。
-- **具体落点**：company-root公开workspace完整结果，两个便捷视图委托；五个既有状态函数消费一次结果；真实文件合同验收和有限node:fs call-through观察例外；持久接口取舍落[决定Note](../../../notes/implemented/2026-11-20-company-file-read-state.md)。
+- **具体落点**：company-root公开workspace完整结果，两个便捷视图委托；五个既有状态函数消费一次结果；真实文件合同验收和有限node:fs call-through观察例外；持久接口取舍落[决定Note](../../../notes/implemented/architecture/2026-11-20-company-file-read-state.md)。
 - **共享历史**：外部HEAD `5ac0446b` 声称五处，实际只迁移四处；本轮工作树补齐readStartupSettingsState。没有改写或创建提交。
 
 ## 实施结论与收口证据

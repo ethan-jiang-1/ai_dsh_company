@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（数据销毁：`recordStampOf` 只做形状正则，随后 `new Date(y, mo-1, d, h, mi, s)` 会把 `20260000-…`（月 00 日 00）、`20261361-…`（月 13 日 61）这类**不存在的日期**自动进位成合法时间。`purgeArchiveFiles` 与 `commandArchive` 用它决定「是否早于 cutoff」：进位到过去的坏文件名会被**直接删除**（purge）或被归档（archive），而两条命令的回执都写着「时间戳不识别的记录保持原样」）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（往返校验 + purge 真入口）
 >
-> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：时间戳往返校验）
+> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/bug-fix/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：时间戳往返校验）
 
 ## 症状
 

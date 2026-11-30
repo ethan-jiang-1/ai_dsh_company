@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（诊断证据失真：模块头注明确承诺「幂等：同一 target 重复安装只保留最后一份全局引用」，但 `console.error` 包装是**累加**的；页面重挂载后每条控制台错误在错误环里出现两次，卸载后残留的包装继续写进已经没人读的旧环）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（双层安装只栈顶收，逐层卸载恢复原始）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：全局安装可逆）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：全局安装可逆）
 
 ## 症状
 

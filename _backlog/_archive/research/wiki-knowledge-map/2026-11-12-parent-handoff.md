@@ -13,8 +13,8 @@ intent: 父会话一手锚点、合同层事实与跨题交接，供深度研究
 - 注入先例：`packages/company-pack/src/host/prompt/handbook.ts` 全文实读——`agent/created` 时注册 agent 作用域 `systemPrompt.section`（order 500），跳过 `NON_ROLE_PRESETS`（worker family/质量环不注入手册）。**wiki 指针段若注入，须同款跳过非角色 preset**。
 - override 两档：手册 override 是文件系统级选源（readHandbook 换文件）；模板/章程 override 是提示级（前言声明）。wiki 落位可参照前者或后者，需定性时选。
 - 配置先例：`src/host/run-bundle/config.ts` 实读——HostConfigLike 仅 `cultivationRoot`/`handbookSkipPresets` 两键，未知键 fail-loud；加 wiki 配置键 = 同款扩一字段。
-- 公司自持 home 级 settings 先例：`<DSH_HOME>/company/settings.json`（workspace 最近选择），见 [profile 合同](../../../../docs/contracts/profile.md) 与 [workspace-choice Note](../../../../notes/archived/2026-11-03-workspace-choice-and-lease-order.md)。
-- host 读 DSH settings 先例：[bilingual Note](../../../../notes/implemented/2026-11-12-bilingual-company.md) 用 `settings.describe()` 读 `locale.preference`——若 wiki 选择要走 DSH settings 读侧，这是先例；但主存储推荐 workspace 级（姊妹题结论）。
+- 公司自持 home 级 settings 先例：`<DSH_HOME>/company/settings.json`（workspace 最近选择），见 [profile 合同](../../../../docs/contracts/profile.md) 与 [workspace-choice Note](../../../../notes/archived/bug-fix/2026-11-03-workspace-choice-and-lease-order.md)。
+- host 读 DSH settings 先例：[bilingual Note](../../../../notes/implemented/feature/2026-11-12-bilingual-company.md) 用 `settings.describe()` 读 `locale.preference`——若 wiki 选择要走 DSH settings 读侧，这是先例；但主存储推荐 workspace 级（姊妹题结论）。
 
 ## 合同层约束（续作必读）
 

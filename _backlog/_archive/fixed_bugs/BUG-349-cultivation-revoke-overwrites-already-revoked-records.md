@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（审计历史破坏：同一角色的方法 slug 曾被采纳并撤回后，若后续再次采纳该 slug 并再次执行 `/cultivation revoke`，旧记录的 `revokedAt` 会被连带覆盖成新时间戳）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（历史记录 `revokedAt` 原封不动、新记录正常写入）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 2 host 共享谓词；机械修复）。
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 2 host 共享谓词；机械修复）。
 
 ## 症状
 

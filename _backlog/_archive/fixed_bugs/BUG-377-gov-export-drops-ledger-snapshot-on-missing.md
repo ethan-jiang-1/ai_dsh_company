@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（快照静默丢失：导出目录整体替换，只有在 `status === 'ok'` 或 `corrupt/unsupported` 时才写/复制 `ledger.json`；`missing` 分支什么都不做 ⇒ 新 staging 里没有这个文件 ⇒ 替换后**上一份可用快照被删**，且 `warnings` 为空、调用方无从得知）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（五态组合）
 >
-> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：导出快照保留）
+> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/bug-fix/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：导出快照保留）
 
 ## 症状
 

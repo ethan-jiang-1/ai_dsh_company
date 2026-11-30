@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（i18n 漏词：`en` 模式下「在场」协作动态出现未认领任务的进行中/完成迁移时，页面渲染出 `"未分配 claimed T1"` / `"未分配 completed T1"`）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（en 两条迁移输出 Unassigned、zh 不变）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：lib 不产展示文案；无负责人 token 化）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：lib 不产展示文案；无负责人 token 化）
 
 ## 症状
 

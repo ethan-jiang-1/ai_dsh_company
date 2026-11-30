@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P1（重要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note — [声明↔载体门禁](../../../notes/implemented/2026-11-11-declaration-carrier-gates.md)
+> **留痕**：Note — [声明↔载体门禁](../../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md)
 >
 > **审查**：agent — 已修判定逐条对照 + `pnpm verify` / `pnpm test` / `pnpm typecheck` / `preset-smoke` 实跑；证据见「修复与验证」
 >
@@ -91,4 +91,4 @@ grep -rn "content/state/process-docs.md" packages/company-pack docs --include='*
   （`死指针 ...（.../content/state/process-docs.md 不存在）`）；还原 → `PASS pack-content-paths ×9`。
 - `grep -rn "content/state/process-docs.md" packages/company-pack docs --include='*.md'` → 空。
 - `pnpm verify` ALL PASS。
-- 证据 = [Note](../../../notes/implemented/2026-11-11-declaration-carrier-gates.md)「验证」节。
+- 证据 = [Note](../../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md)「验证」节。

@@ -7,10 +7,10 @@ opened: 2026-11-11
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 语义审（交付命令 + D-01 判据 + 以后做/保留决策）+ verify/test/typecheck/preset-smoke/two-axis-gates-smoke 实跑
 >
-> **结论/去向**：note — [交付检查 v2 Note](../../../notes/implemented/2026-11-11-delivery-check-v2.md)。
+> **结论/去向**：note — [交付检查 v2 Note](../../../notes/implemented/feature/2026-11-11-delivery-check-v2.md)。
 >
 > 上游：[两轴交付模式 v1 已结卡](2026-11-11-delivery-mode-axis.md)；
-> 决定记忆 = [v1 Note](../../../notes/implemented/2026-11-11-delivery-mode-axis.md)；
+> 决定记忆 = [v1 Note](../../../notes/implemented/architecture/2026-11-11-delivery-mode-axis.md)；
 > 证据 = [两产品结构审计](../research/two-product-structure-audit/README.md) E14 / D-01 / D-02。
 
 **问题与期望结果：** v1 已把 `project-services` / `managed-service` 落成 content 一等能力：
@@ -88,7 +88,7 @@ productized 方法等真实动议再开，避免为不存在的业务写一套�
   [hardware-capabilities.spec.ts](../../../tests/content/hardware-capabilities.spec.ts)（2 例）。
 - `pnpm verify` **ALL PASS**；`pnpm test` **185 files / 1537 tests**；`pnpm typecheck` 0；
   `preset-smoke` **ALL PASS**；`gates-negative-smoke` / `two-axis-gates-smoke` **ALL PASS**。
-- 决定与证据 = [Note](../../../notes/implemented/2026-11-11-delivery-check-v2.md)。
+- 决定与证据 = [Note](../../../notes/implemented/feature/2026-11-11-delivery-check-v2.md)。
 
 ## 关闭条件
 

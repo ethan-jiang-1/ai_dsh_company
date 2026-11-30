@@ -9,13 +9,13 @@ opened: 2026-11-09
 >
 > 后续：SA/SQA 已退役，见 [退役卡](2026-11-09-retire-sa-sqa.md)。
 >
-> **结论/去向**：note — [退役 Note](../../../notes/implemented/2026-11-09-retire-sa-sqa.md)。
+> **结论/去向**：note — [退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)。
 >
 > 审查：agent — 用户批准方案 A；P-L 真探针 + 全门禁绿；去向 = Note。
 >
-> 批准：用户 2026-11-09 同意推荐方案 A；按本卡迁移。去向：note — [specialist/worker 边界 Note](../../../notes/archived/2026-11-09-specialist-worker-taxonomy.md)。
+> 批准：用户 2026-11-09 同意推荐方案 A；按本卡迁移。去向：note — [specialist/worker 边界 Note](../../../notes/archived/architecture/2026-11-09-specialist-worker-taxonomy.md)。
 >
-> 上游设计卡：[presets 委派面的模型化重构](./2026-11-09-presets-delegation-architecture.md)；已交付决定：[presets 委派面的模型化重构](../../../notes/implemented/2026-11-09-presets-delegation-model.md)。
+> 上游设计卡：[presets 委派面的模型化重构](./2026-11-09-presets-delegation-architecture.md)；已交付决定：[presets 委派面的模型化重构](../../../notes/implemented/architecture/2026-11-09-presets-delegation-model.md)。
 >
 > 本卡方案 A 已获用户批准；本次变更按切片迁移，Note 记录决定与证据。
 

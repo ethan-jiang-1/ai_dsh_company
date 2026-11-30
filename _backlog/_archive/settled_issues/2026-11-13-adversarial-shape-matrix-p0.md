@@ -7,7 +7,7 @@ opened: 2026-11-13
 
 > 立卡：2026-11-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-13-adversarial-shape-matrix.md)；P0 已落（shape 库 + 两个矩阵 spec + 载体登记 + 门禁），P1/P2 见研究稿。
+> **结论/去向**：note — [Note](../../../notes/implemented/testing/2026-11-13-adversarial-shape-matrix.md)；P0 已落（shape 库 + 两个矩阵 spec + 载体登记 + 门禁），P1/P2 见研究稿。
 >
 > **审查**：agent — P0 + P1/P2 收口全绿（`pnpm verify` ALL PASS；`pnpm test` 242 files / 1997 tests；typecheck/lint/dup 绿；4 条红证 + 进程 smoke ALL PASS）；TOCTOU 已收窄（recheck + 红证），残余窗口见 Note；用户 2026-11-13 指令「推动落地」「没做的都应该做掉」。
 >
@@ -74,7 +74,7 @@ opened: 2026-11-13
 - [x] BUG-151（矩阵首跑）：`appendUpgradeLog` 叶子目标 symlink/目录 → 预检 unsafe 跳过；KNOWN_GAP 清零。
 - [x] P2 进程矩阵：`company-root-process.e2e.mjs`（同文件并发写 / 残留 temp / 根 symlink / 重启读回 / lease stale 接管 / 新鲜锁拒绝）。
 - [x] `tests/README.md`「改动面 → 最窄检查」host 逻辑行加「跨载体不变量 → `pnpm test tests/host/contract`」；「目录镜像」登记 `contract/` 例外。
-- [x] Note 落 `新建:notes/implemented/2026-11-13-adversarial-shape-matrix.md`，含红证原话与未验面。
+- [x] Note 落 `新建:notes/implemented/testing/2026-11-13-adversarial-shape-matrix.md`，含红证原话与未验面。
 - [x] **TOCTOU 收窄**：`CompanyAtomicWriteDeps` 注入缝 + temp 后 / rename 前 recheck；测试确定性复现；完全关闭受 Node 无 `renameat` 限制，残余窗口见 Note。
 
 ## 关闭条件

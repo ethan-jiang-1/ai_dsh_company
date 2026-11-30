@@ -50,7 +50,7 @@ archived 是冻结层、不是当前 rationale owner）。所以在 77 这个数
 （digest `06` 缺口一）。我们连那份副本都还没有。
 
 两条否决记录仍然成立，且都被登记过：
-[2026-10-05-notes-taxonomy-owner](../../../../notes/archived/2026-10-05-notes-taxonomy-owner.md)
+[2026-10-05-notes-taxonomy-owner](../../../../notes/archived/process/2026-10-05-notes-taxonomy-owner.md)
 「生命周期轴已够用，class 正交」、
 [notes/README.md:92-93](../../../../notes/README.md) §四 ③「不借 `{lifecycle}/{class}/` 两级路径」。
 
@@ -63,18 +63,18 @@ digest 给三条 `structure:` 报错的理由是同一句：不认识的目录�
 「invisible to the walk below」。**这句在本仓可以逐字复现**：见材料二 E1——未登记目录（两种）、
 `implemented/` 下的子目录、无日期文件名，四种形状下 `pnpm verify` 全绿，因为
 `notes-liveness` / `notes-supersession` 平铺读目录 + 按文件名日期过滤
-（[notes-liveness.mjs:31-46](../../../../checks/gates/notes-liveness.mjs)），过滤掉的东西没有任何人补一句；
+（`notes-liveness.mjs:31-46`），过滤掉的东西没有任何人补一句；
 `notes-archived-links` 虽然递归，但只查链接、不查形状。
 
 推论：**问题不是「我们只有两层」，是「两层的合法形状没人守」。** 第二层我们其实已经有孙目录了
-（`archived/receipts/`），它今天是单例、靠 README 说明（[receipts/README](../../../../notes/archived/receipts/README.md)），
+（`archived/receipts/`），它今天是单例、靠 README 说明（[receipts/README](../../../../snapshots/receipts/README.md)），
 门禁只知道它存在（`notes-archived-links` 递归走）。这是**开放集**——DSH 的整套结构就是为了消灭
 开放集：深度用等号判、目录名用闭集判。所以正确答案是给现有两层上锁（B1），而不是加第三层。
 
 ### `02` 三道门禁对得上的部分，与对不上的三样
 
 对得上的：状态行按生命周期分档（我们是「状态：」词表 + 日期分档，见
-[notes-liveness.mjs:38](../../../../checks/gates/notes-liveness.mjs)）、`proposed/` 侧两道硬门禁
+`notes-liveness.mjs:38`）、`proposed/` 侧两道硬门禁
 （批准标记 + `## 验收`，[proposals.mjs](../../../../checks/gates/proposals.mjs)）、档案层的链接兜底
 （`notes-archived-links`）、事实落点时效（D38 分档）。
 
@@ -144,7 +144,7 @@ DSH 的纪律分三份，各有语气：`notes/README.md`（规范，125 行）�
 那一层是 `README.md`**（`proposed/`、`implemented/`、`archived/`、`rejected/`、`receipts/` 各一份
 宪章）。问题在于：**`README.md` 不会被按目录自动加载，`AGENTS.md` 会**——本轮实测见材料二 E2。
 也就是说，agent 编辑一篇 implemented Note 时，读得到 `notes/AGENTS.md`（父目录），读不到
-`notes/implemented/README.md`（本目录）。DSH 的 `implemented/AGENTS.md` 恰好在那个位置。
+`notes/implemented/AGENTS.md`（本目录）。DSH 的 `implemented/AGENTS.md` 恰好在那个位置。
 
 这是**载体锁**：纪律写得再好，只要放错文件类型，它在「动手那一刻」就是不存在。
 
@@ -156,7 +156,7 @@ DSH 的纪律分三份，各有语气：`notes/README.md`（规范，125 行）�
 
 真正的问题是「同一层、两种容忍度」：
 
-- `notes-archived-links`：`archived/**` 的 `.md` 链接**必须全部在场**（[gate:39](../../../../checks/gates/notes-archived-links.mjs)；
+- `notes-archived-links`：`archived/**` 的 `.md` 链接**必须全部在场**（`gate:39`；
   只跳过 runtime/company-workspace/snapshots 三棵证据树）。
 - `link-debt`：冻结层死链**只设天花板**，现基线 `archived 4 / moved 0 / live 0`
   （[link-debt.json](../../../../checks/gates/lib/link-debt.json)），且实测那 4 条就是 `notes/archived/` 里指向
@@ -182,7 +182,7 @@ implemented 的**活着的**归档出站链接（E3；22 条由 18 篇 note 发�
 - **`archived/receipts/`**：DSH 没有收据层。本仓加这一层是因为「收据 vs 决定」的分流在 2026-10-30
   真实发生过（66 条断链那轮）。**这是本仓比借源更细的一处**，不是偏差。
 - **`rejected/` 语义不同**：DSH = 被否提案快照；本仓 = 结论错的研究稿。
-  [rejected/README](../../../../notes/rejected/README.md) 已写清，且今天为空目录（0 篇）。
+  [rejected/README](../../../../notes/rejected/AGENTS.md) 已写清，且今天为空目录（0 篇）。
 
 ## 偏差登记：§四 列了五条，实际有十条
 

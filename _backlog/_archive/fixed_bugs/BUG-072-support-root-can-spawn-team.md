@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P2（次要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note [`notes/implemented/2026-11-11-capability-seat-single-source.md`](../../../notes/implemented/2026-11-11-capability-seat-single-source.md)
+> **留痕**：Note [`notes/implemented/architecture/2026-11-11-capability-seat-single-source.md`](../../../notes/implemented/architecture/2026-11-11-capability-seat-single-source.md)
 > **审查**：agent — 座位/guard spec 红→绿（worker root 红、guard 红）；preset-smoke ALL PASS
 
 ## 症状
@@ -72,5 +72,5 @@ A2 worker root `session-19bae5e2-c733-45b9-8e5b-6636eb69c5a8`（实际调用）�
 ## 修复关联
 
 已修（2026-11-11）。发现于 [委派能力域化回归 + 探索卡](../settled_issues/2026-11-11-delegation-capability-scoping-regression-exploration.md)
-A2 座位矩阵；产品/UX 处理在 [政策能力域化 Note](../../../notes/implemented/2026-11-11-delegation-policy-capability-scoped.md)
+A2 座位矩阵；产品/UX 处理在 [政策能力域化 Note](../../../notes/implemented/architecture/2026-11-11-delegation-policy-capability-scoped.md)
 「后果」节已记为残余，本卡给它一个可追踪的缺陷入口。

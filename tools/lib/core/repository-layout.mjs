@@ -64,7 +64,7 @@ export function inspectScripts(root) {
 }
 
 /** Stable evidence types; a scene's sessions, sidecars and workspaces remain together. */
-export const SNAPSHOT_KINDS = ['replay', 'visual', 'probes', 'archive', 'corpora']
+export const SNAPSHOT_KINDS = ['replay', 'visual', 'probes', 'archive', 'corpora', 'receipts']
 
 /**
  * Discover canonical scenes under the five typed roots.

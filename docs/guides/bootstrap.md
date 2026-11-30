@@ -66,7 +66,7 @@ node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + 
 > [release.md §版本纪律](../contracts/release.md#版本纪律)，本页不复述；**干净 clone 上重放 `_dist`
 > 发布不在 CI 内**。全量构建只有 macOS runner 的 CI 证据，Linux 缺口（vendor 双 lock、全 host 构建
 > OOM、client aggregate 测试类型、musl-gcc）仍登记在
-> [repo-hygiene Note](../../notes/archived/2026-10-25-repo-hygiene-contract.md)。
+> [repo-hygiene Note](../../notes/archived/process/2026-10-25-repo-hygiene-contract.md)。
 
 实证过的坑与解法：
 
@@ -129,7 +129,7 @@ node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + 
 | workspace 直跑 | `source tools/dev/env.sh && pnpm dsh --profile headless "…"` | 源码组合调试，改配置即刻生效（不验打包面） |
 | patch overlay | `pnpm dsh --profile <p> --patch ./try-x.patch.yml` | 一次性实验某插件行，不落盘 |
 | **公司 overlay（headless 动议）** | `pnpm dsh --profile headless --patch ./tools/dev/overlays/company.overlay.yml "…"` | 无 web-app 行的组合里补公司行（insert 语法） |
-| profile 内持久（dev 默认，tarball） | `pnpm company`（包装器：构建 + `npm pack` + `plugin add file:<tgz>`；首启 stderr 透传见 [init-stderr Note](../../notes/implemented/2026-11-17-fresh-checkout-pointer-and-init-stderr.md)） | **日常开发**：与用户侧同形；store/cache 由 `pnpm_config_*` 钉在 repo 内 |
+| profile 内持久（dev 默认，tarball） | `pnpm company`（包装器：构建 + `npm pack` + `plugin add file:<tgz>`；首启 stderr 透传见 [init-stderr Note](../../notes/implemented/bug-fix/2026-11-17-fresh-checkout-pointer-and-init-stderr.md)） | **日常开发**：与用户侧同形；store/cache 由 `pnpm_config_*` 钉在 repo 内 |
 | profile 内持久（link 快速通道） | `pnpm company --link`（或 `pnpm dsh plugin --profile company add link:./packages/company-pack`） | 改 `presets/**` 即刻生效；**不验打包面**，只做快速迭代 |
 | profile 内持久（真实形状） | `pnpm dsh plugin --profile <p> add file:./packages/company-pack` | 仅验证真实安装形状——归 `release-smoke`（干净 profile；`plugin` 子命令把参数转发给 profile 目录里的 pnpm） |
 | 正式分发 | `pnpm dsh plugin --profile <p> add <npm-name>` | 用户视角；CI 测兼容矩阵 |

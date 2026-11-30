@@ -10,7 +10,7 @@ opened: 2026-11-11
 > 结论：机制层是 DSH 原生形状；合同/能力面层有 6 个已确认 GAP（G1 政策泛化、G2 maxDepth 文案、G3 team 上下文、G4 通道双轨、G5 引擎事实混政策、G6 workflow_runs 全局）+ 新 G13（support root 是 Lead 却无 team 政策）。B1/B2/B3/B5 四场行为样本（B5 partial）没有复现“模型误调不存在的通道”：COO 自己做、CEO 用 fresh+任务书、CEO 未自开 goal、CMO 用 4 个 subagent 替代缺失的 workflow；B4 未跑，A 的行为效果以落地后的单场 pilot 观察为准。两张卡已落地归档；G7/G8 仍留作产品决策。
 > 产出的卡：[2026-11-11 委派合同事实纠偏](../../settled_issues/2026-11-11-delegation-contract-truth.md)、[2026-11-11 委派政策能力域化](../../settled_issues/2026-11-11-delegation-policy-capability-scoped.md)（2026-11-11 立卡；同日落地并归档）
 > 归档：2026-11-11（随两张 issue 卡归档；材料冻结，不回填）
-> 落地：[委派合同事实纠偏 Note](../../../../notes/implemented/2026-11-11-delegation-contract-truth.md)、[委派政策能力域化 Note](../../../../notes/implemented/2026-11-11-delegation-policy-capability-scoped.md)
+> 落地：[委派合同事实纠偏 Note](../../../../notes/implemented/architecture/2026-11-11-delegation-contract-truth.md)、[委派政策能力域化 Note](../../../../notes/implemented/architecture/2026-11-11-delegation-policy-capability-scoped.md)
 
 ## 材料
 

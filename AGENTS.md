@@ -26,7 +26,7 @@
 | `company-workspace/` | dev 公司盘（gitignored）：仅 `.dsh-company/`，由 `pnpm bundle:init` 建 | [bootstrap](docs/guides/bootstrap.md) |
 | `vendor/dsh/` | DSH 源码 submodule（钉 SHA，受控内容只读零改动） | 见「vendor 铁律」 |
 | [`docs/`](docs/) | 现行架构、合同、指南与查表（只写 now，随代码同 diff 更新） | [docs/README.md](docs/README.md) · [docs/AGENTS.md](docs/AGENTS.md) |
-| [`notes/`](notes/) | 开发记忆：`proposed/`（RFC）→ `implemented/`（活跃决策） | [notes/README.md](notes/README.md) |
+| [`notes/`](notes/) | Agent Notes：`{lifecycle}/{class}/` 决定+备选+后果；归档封存 | [notes/README.md](notes/README.md) · [AGENTS](notes/AGENTS.md) |
 | [`_backlog/`](_backlog/) | 上游推敲层：`issues/`、`bugs/`、`research/`、`methods/`、`_archive/` + `triggers.md` | [_backlog/README.md](_backlog/README.md) · [_backlog/AGENTS.md](_backlog/AGENTS.md) |
 | [`checks/`](checks/) | judge：会拦人的判断（`gates/`、`lanes/`、`audit/`、`lib/`） | [checks/AGENTS.md](checks/AGENTS.md) · [checks/README.md](checks/README.md) |
 | [`tests/`](tests/) | keyless 回归（真模型/浏览器不进；layering 守卫） | [tests/README.md](tests/README.md) |

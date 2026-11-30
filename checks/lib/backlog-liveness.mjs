@@ -58,7 +58,7 @@ export function backlogLivenessProblems(backlogRoot) {
     // 2026-11-22（用户决定：BUG-* 卡统一住已修区）：`已结` 也允许住 `_archive/fixed_bugs/`——
     //   「撤回/非缺陷」卡（反证、测试选址、spec 误用）按缺陷编号命名、按缺陷轨归档，但**不声称 `已修`**
     //   （`fix-evidence` 只认 `已修`，翻 `已修` 就得凭空补 `## 修复证据`，实测红）。
-    //   规则正文 = `_backlog/_archive/fixed_bugs/AGENTS.md`（迁卡门牌）+ `notes/implemented/2026-11-22-retracted-bugs-in-fixed-bugs.md`（理由与备选）；本处只证形状。
+    //   规则正文 = `_backlog/_archive/fixed_bugs/AGENTS.md`（迁卡门牌）+ `notes/implemented/process/2026-11-22-retracted-bugs-in-fixed-bugs.md`（理由与备选）；本处只证形状。
     '_archive/fixed_bugs': ['已修', '已结'], '_archive/suspended_bugs': ['待修'],
   }
   const topicByDir = { positioning: '定位', upstream: '上游', 'tech-exploration': '技术' }

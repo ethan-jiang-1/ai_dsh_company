@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P1（维护与审计面失效：v3 run-bundle 把数据搬进 `.dsh-company/` 后，`converge.mjs` 看不到任何活跃/归档交付物也无法清 live journal，`journal-audit.mjs` 找不到 live journal 并把所有未归档场次错报为「缺席」）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（v3 计划/索引/审计三路 e2e）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：双根单一解析；机械修复）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：双根单一解析；机械修复）
 
 ## 症状
 

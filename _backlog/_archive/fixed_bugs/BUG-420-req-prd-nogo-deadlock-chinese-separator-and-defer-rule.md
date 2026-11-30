@@ -6,7 +6,7 @@ opened: 2026-11-28
 
 # BUG-420：`/req check` 与 `/prd check` 对 `no-go` 机会互锁死局，且 `prd-check` 不认中文分隔符并漏检 `defer` 的 `status`/`P1` 口径
 
-> 严重级别：P1（需求机械校验核心链路缺陷：真实多角色立项跑测中，`no-go` MR 被两套校验器反向夹死迫使角色把结构化 `no-go` 决策踢出 MRD JSON 账本降级为散文；中文顿号/全角逗号触发 30+ 级联误报；`defer` 规则文字要求 `P2/deferred`，代码却只拦 `P0` 既误拦 `P0+deferred` 又放行 `P1+draft`）｜发现：2026-11-28｜状态：已修（`96ff6f45`）｜审查：独立只读盲审两轮通过（`2c769f73-2aa5-4eab-b8f0-6e1e4f2ddab0`，0 阻断）｜留痕：[批次 Note](../../../notes/implemented/2026-11-28-round4-ux-and-runtime-bugfixes.md)
+> 严重级别：P1（需求机械校验核心链路缺陷：真实多角色立项跑测中，`no-go` MR 被两套校验器反向夹死迫使角色把结构化 `no-go` 决策踢出 MRD JSON 账本降级为散文；中文顿号/全角逗号触发 30+ 级联误报；`defer` 规则文字要求 `P2/deferred`，代码却只拦 `P0` 既误拦 `P0+deferred` 又放行 `P1+draft`）｜发现：2026-11-28｜状态：已修（`96ff6f45`）｜审查：独立只读盲审两轮通过（`2c769f73-2aa5-4eab-b8f0-6e1e4f2ddab0`，0 阻断）｜留痕：[批次 Note](../../../notes/implemented/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)
 
 ## 症状
 

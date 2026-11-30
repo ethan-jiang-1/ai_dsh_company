@@ -9,7 +9,7 @@ opened: 2026-11-17
 > 严重级别：P2（次要）｜发现：2026-11-17｜状态：已修｜修复：2026-11-17｜审查：agent（独立盲审）— 3 blocker 已修（归档同批 / Note 一致 / 红证配方），S1–S4 已处置
 >
 > **关联**：[C12 归属波次探索卡](../settled_issues/2026-11-17-ownership-wave-exploratory.md)（C12-6 / N4）。
-> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
+> **留痕**：批次 Note [2026-11-17-c12-ownership-wave-repairs](../../../notes/implemented/bug-fix/2026-11-17-c12-ownership-wave-repairs.md)（本批共用）。
 
 ## 症状
 
@@ -20,7 +20,7 @@ opened: 2026-11-17
    `packages/company-pack/src/lib/**` → replay；`2450d0ef` 之后新出现的 `tools/lib/**` 走的是
    `coveredBy: test:checks / coverage:ratchet / verify`，**不会**触发 replay。读者把 `tools/lib`
    当「lib」会预期错的证据。
-2. [lib-ownership-split Note](../../../notes/implemented/2026-11-17-lib-ownership-split.md) 第 31 行
+2. [lib-ownership-split Note](../../../notes/implemented/process/2026-11-17-lib-ownership-split.md) 第 31 行
    「`checks/lib/` 16 件 + 冻结 CI 套件；…测试专属 1 件」。实盘：
    - `checks/lib` 顶层 = 14 个 `.mjs` + 1 个 `.json` + `ci-security-gates/` 目录 = **16 个条目**，
      「16 件 + 冻结套件」把冻结套件算了两次；

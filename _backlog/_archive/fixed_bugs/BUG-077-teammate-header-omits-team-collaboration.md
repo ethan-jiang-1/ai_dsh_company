@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P2（次要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note [`notes/implemented/2026-11-11-seat-matrix-team-collaboration.md`](../../../notes/implemented/2026-11-11-seat-matrix-team-collaboration.md)
+> **留痕**：Note [`notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md`](../../../notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md)
 > **审查**：agent — teammate header/section spec 红→绿；pnpm test/typecheck/verify/preset-smoke 绿（真模型复跑未跑）
 
 ## 症状
@@ -60,4 +60,4 @@ opened: 2026-11-11
 
 ## 修复关联
 
-已修（2026-11-11）。发现于修复后复验（BUG-071 的 header 语义残余）；相关 Note = [2026-11-11-capability-seat-single-source.md](../../../notes/implemented/2026-11-11-capability-seat-single-source.md)；前置 BUG = [BUG-071](./BUG-071-capability-header-not-installed-wording.md)。
+已修（2026-11-11）。发现于修复后复验（BUG-071 的 header 语义残余）；相关 Note = [2026-11-11-capability-seat-single-source.md](../../../notes/implemented/architecture/2026-11-11-capability-seat-single-source.md)；前置 BUG = [BUG-071](./BUG-071-capability-header-not-installed-wording.md)。

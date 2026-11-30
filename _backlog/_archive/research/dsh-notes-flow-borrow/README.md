@@ -20,7 +20,7 @@ opened: 2026-11-13
 > 散件 / 错误深度 / 无日期文件名）下 `pnpm verify` 全绿，与 DSH 用三条 `structure:` 报错专门防的
 > 「文件对走查不可见」是同一病；② **纪律载体没有锁**——子目录的军规写在 `README.md` 里，
 > 而按目录自动注入的只有 `AGENTS.md`（本轮实测：注入 `notes/AGENTS.md`，从不注入
-> `notes/implemented/README.md`）；③ **忘记的判据没校准**——本仓只有一句「剩余否决仍能
+> `notes/implemented/AGENTS.md`）；③ **忘记的判据没校准**——本仓只有一句「剩余否决仍能
 > 阻止重开」，DSH 那套「字数与判定方向相反」的成对样例没借，六条 keep 理由只写了一条。
 > 另有一处两门打架：`notes-archived-links`（冻结层 `.md` 链接必须全在）与 `link-debt`
 > （冻结层死链只设天花板 4）对同一层两种容忍度，冻结层一旦因目标移动被要求改文，

@@ -7,7 +7,7 @@ opened: 2026-11-13
 
 > 立卡：2026-11-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-13-landing-semantics.md)；“落地 = 系统可验证变更 + 实跑证据”已写进入口/门禁；`待落地` 状态重命名另卡评估。
+> **结论/去向**：note — [Note](../../../notes/implemented/process/2026-11-13-landing-semantics.md)；“落地 = 系统可验证变更 + 实跑证据”已写进入口/门禁；`待落地` 状态重命名另卡评估。
 >
 > **审查**：agent — 定义四处入口同句；三条门禁红→绿；`pnpm verify` ALL PASS；`pnpm test` 242 files / 1997 tests；用户验收后归档。
 
@@ -61,7 +61,7 @@ opened: 2026-11-13
 - [x] `_backlog/README.md` 落地门与 `去向` 表明确 `rfc` 不在落地门；`implementation` 不再要求 Note 回链。
 - [x] `dev-loop §1` 有“用户说落地 = 实施到系统面；只写 RFC/搬卡不算”。
 - [x] `_backlog/issues/README.md` 卡模板有 `## 事实与读者` + `## 落地证据` + 验收三列。
-- [x] `notes/proposed/README.md` / `notes/README.md` 有 RFC/Note 的事实与载体节。
+- [x] `notes/proposed/AGENTS.md` / `notes/README.md` 有 RFC/Note 的事实与载体节。
 - [x] `notes/AGENTS.md` / `tests/AGENTS.md` 两扇薄门在场。
 - [x] 三条门禁红→绿（RFC 缺节 / Note 缺节 / 卡缺可执行标记 + 落地证据）。
 - [x] `pnpm verify` ALL PASS；`pnpm test` 242 files / 1997 tests。
@@ -69,7 +69,7 @@ opened: 2026-11-13
 ## 落地证据
 
 - 入口：`AGENTS.md`、`_backlog/AGENTS.md`、`_backlog/README.md`、`docs/guides/dev-loop.md`。
-- 模板：`_backlog/issues/README.md`、`notes/README.md`、`notes/proposed/README.md`、`notes/AGENTS.md`、`tests/AGENTS.md`。
+- 模板：`_backlog/issues/README.md`、`notes/README.md`、`notes/proposed/AGENTS.md`、`notes/AGENTS.md`、`tests/AGENTS.md`。
 - 门禁：`checks/gates/proposals.mjs`、`checks/gates/notes-liveness.mjs`、`checks/lib/backlog-liveness.mjs`、`checks/gates/doc-budget.mjs`。
 - 一致性：`docs/contracts/data-model.md`、`packages/company-pack/src/README.md`、`_backlog/triggers.md`。
 - 命令：`pnpm verify` ALL PASS；`pnpm test` 242 files / 1997 tests；三条 zz 红证删除后复绿。

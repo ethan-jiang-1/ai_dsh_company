@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（双向都错：**误拒**——`numbering: "identity"` / `numbering: identity # 旧动议` 被当成「不在词表」，`/req check` 报错、present 闸门拒绝交付；**误放**——`numbering : identity`（冒号前有空格，YAML 合法）在该解析器里「未声明」，于是被当成旧动议，整道编号/追溯检查被静默跳过）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（declared/valid 三态）
 >
-> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：meta 标量单一来源）
+> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/bug-fix/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：meta 标量单一来源）
 
 ## 症状
 

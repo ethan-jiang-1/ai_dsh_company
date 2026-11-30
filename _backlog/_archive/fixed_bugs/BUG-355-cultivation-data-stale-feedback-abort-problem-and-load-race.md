@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（异步状态错乱：切换 `sessionId` 后仍展示上一个会话的赞踩或在目录被中止时误写「列目录被拒」，且同会话多次触发 `load()` 时慢请求会用旧数据覆写新数据）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（三场景 happy-dom 红→绿）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：效应恢复点守卫 + 代次）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：效应恢复点守卫 + 代次）
 
 ## 症状
 

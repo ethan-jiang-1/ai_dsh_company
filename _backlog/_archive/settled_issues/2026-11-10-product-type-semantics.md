@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 语义审（对照验收 6 条）+ keyless/verify/typecheck/full test/preset-smoke 实跑，证据见 Note
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-10-business-software-product-type.md)。
+> **结论/去向**：note — [Note](../../../notes/implemented/feature/2026-11-10-business-software-product-type.md)。
 >
 > 上游研究：[产品类型模型](../../_archive/research/org-coordination-topology/2026-11-10-product-type-model.md)（组织拓扑研究题的一份材料）。
 > 本卡只决定「产品类型是什么、文档链是什么、要不要 `project-services`」；动议级路由另卡
@@ -95,7 +95,7 @@ playbook 与命名；决定 `project-services` 是否同期补。本轮推敲完
   `tests/host/run-bundle/company-fixture.spec.ts` 绿；`business-software` 走五层 checker，
   `custom` 的 custom-layers 分支仍有覆盖。
 - `pnpm verify`、`pnpm test`、`pnpm typecheck` 绿；改 `product-definition` skill 后跑 `preset-smoke`。
-- Note 落 `notes/implemented/2026-11-10-business-software-product-type.md`；卡归档。
+- Note 落 `notes/implemented/feature/2026-11-10-business-software-product-type.md`；卡归档。
 
 ## 关闭条件
 

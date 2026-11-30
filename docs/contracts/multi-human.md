@@ -4,7 +4,7 @@
 > 合同：**多个物理人**在同一家公司共享盘上协作的**形态、边界与验收**；开门/交接/前提/迁移 = [guides/multi-human-runbook.md](../guides/multi-human-runbook.md)。
 > 人侧归属与授权面的事实家 = [`kb/owners.md`（dev bundle workspace；pack 单源）](../../packages/company-pack/content/state/owners.md)；
 > 成员侧的协作规矩 = [`AGENTS.md`（pack 单源）](../../packages/company-pack/content/AGENTS.md)。
-> 来源与取舍（含输掉的方案）= [multi-human-role-routing（已归档）](../../notes/archived/2026-09-26-multi-human-role-routing.md)。
+> 来源与取舍（含输掉的方案）= [multi-human-role-routing（已归档）](../../notes/archived/feature/2026-09-26-multi-human-role-routing.md)。
 > **不许复杂化**（用户定的）：不搞 client/server、不搞账号体系、**不在 DSH 里造"人"这一层**。
 
 ## 0. 先读这条：机制边界（决定一切怎么摆）
@@ -39,7 +39,7 @@
 实测依据：历史正例（`budget-signoff-probe.mjs`，已退役）与 `tests/host/index/signoff-tool.spec.ts`——CFO 根会话确实会发 `request_signoff`。
 
 （手册「问人两条路」与「审批三档」均已含这条根会话 vs 被委派成员的区分——见两节的 ⚠ 段；
-[RFC](../../notes/archived/2026-09-26-multi-human-role-routing.md) 进度表 f 行随之闭合。）
+[RFC](../../notes/archived/feature/2026-09-26-multi-human-role-routing.md) 进度表 f 行随之闭合。）
 
 ## 1. 形态（已定，可逆）
 

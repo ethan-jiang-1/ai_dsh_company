@@ -21,7 +21,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
  */
 const testsReadme = readFileSync(join(ROOT, 'tests/README.md'), 'utf8')
 const toolsReadme = readFileSync(join(ROOT, 'tools/README.md'), 'utf8')
-const ownershipNote = readFileSync(join(ROOT, 'notes/implemented/2026-11-17-lib-ownership-split.md'), 'utf8')
+const ownershipNote = readFileSync(join(ROOT, 'notes/implemented/process/2026-11-17-lib-ownership-split.md'), 'utf8')
 
 describe('live 声明只有一个事实源', () => {
   it('tests/README 不手抄 pre-push 面表（只留 SURFACE_RULES 指针）（BUG-209）', () => {

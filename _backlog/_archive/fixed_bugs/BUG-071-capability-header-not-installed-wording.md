@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P2（次要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note [`notes/implemented/2026-11-11-capability-seat-single-source.md`](../../../notes/implemented/2026-11-11-capability-seat-single-source.md)
+> **留痕**：Note [`notes/implemented/architecture/2026-11-11-capability-seat-single-source.md`](../../../notes/implemented/architecture/2026-11-11-capability-seat-single-source.md)
 > **审查**：agent — 文案 keyless 断言红→绿（改回旧句 1 failed）；pnpm test/typecheck/verify/preset-smoke 绿
 
 ## 症状

@@ -8,7 +8,7 @@ opened: 2026-11-01
 > 立卡：2026-11-01 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
 > **结论/去向**：已结（2026-11-01）。P0–P6 按序执行；P3/P4/P5 的 v1 边界（Web onboarding、Windows/registry、
-> 完整威胁注入、旧 design 文档逐篇改写）明确不阻塞关闭。证据 = [v2 manifest Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2-manifest.md)
+> 完整威胁注入、旧 design 文档逐篇改写）明确不阻塞关闭。证据 = [v2 manifest Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md)
 > + `release --verify` 全绿 + 本卡「实施回执」。
 >
 > **2026-11-01 用户授权**：按伞卡 Q1–Q7 推荐推进；setup goal；静默自主执行；不询问；补测试计划。

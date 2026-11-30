@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（解析器边界静默吞错：二期 Fuzz 矩阵未覆盖的字段组合仍可静默折成正常值或吞行）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（四类畸形均显式诊断/拒绝）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 5 读模型边界；机械修复）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 5 读模型边界；机械修复）
 
 ## 症状
 

@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P2（次要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note — [声明↔载体门禁](../../../notes/implemented/2026-11-11-declaration-carrier-gates.md)
+> **留痕**：Note — [声明↔载体门禁](../../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md)
 >
 > **审查**：agent — 已修判定逐条对照 + `pnpm verify` / `pnpm test` / `pnpm typecheck` / `preset-smoke` 实跑；证据见「修复与验证」
 >
@@ -80,4 +80,4 @@ node _backlog/_archive/research/two-product-structure-audit/experiments/e9-base-
 - 红→绿：往 CFO 章程正文加“客户 X 的财务 agent 案：日期待核；公司内部动议” → 红（三条）；
   还原 → `PASS base-clean`。
 - `pnpm verify` ALL PASS；`content-single-home` 的 10% 只剩 policy-lines 一处。
-- 证据 = [Note](../../../notes/implemented/2026-11-11-declaration-carrier-gates.md)「验证」节。
+- 证据 = [Note](../../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md)「验证」节。

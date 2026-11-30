@@ -7,7 +7,7 @@ opened: 2026-11-13
 
 > 立卡：2026-11-13 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：rfc — [RFC](../../../notes/proposed/2026-11-13-workflow-entry-and-fact-checkpoint.md)；本卡关闭 = RFC 成立，实施判据由 RFC 的 `## 验收` 承接。
+> **结论/去向**：rfc — [RFC](../../../notes/proposed/process/2026-11-13-workflow-entry-and-fact-checkpoint.md)；本卡关闭 = RFC 成立，实施判据由 RFC 的 `## 验收` 承接。
 >
 > **审查**：agent — RFC 成立（`批准：` + `## 验收` + P0/P1/P2 分档 + 预算/回滚齐）；`pnpm verify` ALL PASS；`pnpm test` 242 files / 1997 tests；实施不在本卡关闭条件内。
 >
@@ -78,7 +78,7 @@ opened: 2026-11-13
 
 ## 验收标准
 
-- [x] RFC 落 `新建:notes/proposed/2026-11-13-workflow-entry-and-fact-checkpoint.md`，状态行带「批准：」，含 `## 验收`。
+- [x] RFC 落 `新建:notes/proposed/process/2026-11-13-workflow-entry-and-fact-checkpoint.md`，状态行带「批准：」，含 `## 验收`。
 - [x] RFC 把 P0/P1/P2 分档，每档写：判据、落点（文件:节）、机械面、生效日、祖父豁免、回滚、红证计划。
 - [x] P0 清单逐条对上 6 处矛盾，并给出「改哪一句/哪张表」的现行家。
 - [x] P1 清单覆盖 `dev-loop §1/§3`、卡模板、RFC/Note 节、两条门禁、两扇 AGENTS.md 门；行预算先搬后加。

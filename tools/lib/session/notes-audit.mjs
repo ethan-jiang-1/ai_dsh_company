@@ -48,15 +48,14 @@ export function noteTitle(text) {
   return first ? first : null
 }
 
-/** 首部（前 12 行）结构态「状态：」行；围栏/注释里的示例不算；没有 = null。 */
+/** 首部（前 12 行）结构态状态行（`Status:` 或旧 `状态：`）；围栏/注释里的示例不算；没有 = null。 */
 export function noteStatus(text) {
   const direct = noteStatusLines(String(text)).find(item => item.lineNumber <= 12)?.text.trim()
   if (direct) return direct
-  const trimmed = structuralLines(String(text))
+  return structuralLines(String(text))
     .filter(item => item.lineNumber <= 12 && item.structural)
     .map(item => item.text.trim())
-    .find(row => /^状态[:：]/.test(row))
-  return trimmed ?? null
+    .find(row => /^(?:状态[:：]|Status:)/.test(row)) ?? null
 }
 
 /** 生命周期词：目录优先（implemented/archived），其余看状态行。 */
@@ -69,7 +68,7 @@ export function lifecycleOf(file, status) {
 /** 状态行正文是否是生命周期词（去掉「状态：」与可能的加粗）。 */
 function statusKind(status) {
   const body = String(status ?? '')
-    .replace(/^状态[:：]\s*/, '')
+    .replace(/^(?:状态[:：]|Status:)\s*/, '')
     .replace(/^\*\*/, '')
   return /^(implemented|已交付|已消化)/i.test(body) ? 'implemented' : 'other'
 }

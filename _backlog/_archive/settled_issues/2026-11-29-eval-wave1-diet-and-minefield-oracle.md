@@ -7,7 +7,7 @@ opened: 2026-11-29
 
 > 立卡：2026-11-29 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Eval Wave 1 实现 Note](../../../notes/implemented/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)
+> **结论/去向**：note — [Eval Wave 1 实现 Note](../../../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)
 >
 > **审查**：agent（独立只读盲审）— `a82185f5-c4c9-49e0-9dfe-bc10a65fd0ea`（首轮 5 Blocker + 4 Suggestion 全清零；二轮 PASS / 0 Blocker）
 

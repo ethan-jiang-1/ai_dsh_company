@@ -9,7 +9,7 @@ opened: 2026-11-13
 > 严重级别：P1（重要）｜发现：2026-11-13｜状态：已修｜审查：agent — 红→绿（Safety 矩阵 134 passed）
 >
 > **关联**：[对抗性边界矩阵 P0](../settled_issues/2026-11-13-adversarial-shape-matrix-p0.md)（矩阵首跑）；BUG-149 的 upgrade log 只修了父目录，漏了叶子目标。
-> **留痕**：Note [adversarial-shape-matrix](../../../notes/implemented/2026-11-13-adversarial-shape-matrix.md)
+> **留痕**：Note [adversarial-shape-matrix](../../../notes/implemented/testing/2026-11-13-adversarial-shape-matrix.md)
 
 ## 症状
 

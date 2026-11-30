@@ -209,7 +209,7 @@ pnpm typecheck                 # 类型面（改 TS/src 时）
 - 本工作相关：五个职能 preset 的 `maxDepth: 2`、vp-eng 的 workflow 两行、`eng-teaming`/`eng-workflow`、
   CEO `assembling-the-team`/persona、`docs/{delegation,presets,terminology,index}.md`、
   `docs/architecture.md`、`docs/guides/budget-and-ops.md`、
-  [vpeng workflow 频道](../../../../notes/archived/2026-11-08-vpeng-workflow-channel.md)、`probes/team/vp-eng-workflow-probe.mjs`、
+  [vpeng workflow 频道](../../../../notes/archived/feature/2026-11-08-vpeng-workflow-channel.md)、`probes/team/vp-eng-workflow-probe.mjs`、
   `checks/gates/retired-claims.mjs`、`checks/INDEX.generated.md`、`pnpm-lock.yaml`（两行 peer）、
   本轮新增的 research 题。
 - 环境：cwd = 仓库根；dev home `runtime/harness-home`（`source run/env.sh` 后的 `DSH_HOME`）；排练场 `runtime/rehearsal-workspace`。
@@ -448,7 +448,7 @@ N1 的 teammate 在 danger-full-access 下读了 `vendor/dsh` 源码与 `~/.dsh`
 - 六张缺陷卡（036–041）留作后续修复/上游提案的载体；
 - keyless retry 脚本暂不进 `pnpm test`（vendor 已有同语义测试；本仓加门禁需 P2 判据，先留证据）；
   **2026-11-08 修复轮已取代**：升格为 `checks/lanes/workflow-contract.e2e.mjs`（keyless 机制档，仍不进
-  `pnpm test`），理由与新增钉子见[收口 Note](../../../../notes/implemented/2026-11-08-delegation-contract-repair.md)；
+  `pnpm test`），理由与新增钉子见[收口 Note](../../../../notes/implemented/bug-fix/2026-11-08-delegation-contract-repair.md)；
 - 常驻 probe 不改：本轮是探索，稳定判据（root 控制面、schema 子集）若再次复现再升级为 probe/spec。
 
 ## 17. 2026-11-08 第三轮（修复轮之后，未覆盖面）

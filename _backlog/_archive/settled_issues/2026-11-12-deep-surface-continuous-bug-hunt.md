@@ -9,7 +9,7 @@ opened: 2026-11-12
 >
 > **结论/去向**：none — focus v6 于 2026-11-16 收口；BUG-184..201 已全部修复并迁 [fixed_bugs](../fixed_bugs/README.md)；C12 归属波次另立 [新卡](2026-11-17-ownership-wave-exploratory.md)。本卡只作历史与参考，不再承接轮次。
 >
-> 审查：跳过 — 用户 2026-11-17 直接转场（focus v6 收口；C12 另立新卡）。v6 两轮的判据与盲审记录 = [守卫判据面 Note](../../../notes/implemented/2026-11-16-guard-surfaces-not-samples.md)、[搬移副作用 Note](../../../notes/implemented/2026-11-16-move-side-effects-and-live-pointers.md)。
+> 审查：跳过 — 用户 2026-11-17 直接转场（focus v6 收口；C12 另立新卡）。v6 两轮的判据与盲审记录 = [守卫判据面 Note](../../../notes/implemented/process/2026-11-16-guard-surfaces-not-samples.md)、[搬移副作用 Note](../../../notes/implemented/process/2026-11-16-move-side-effects-and-live-pointers.md)。
 >
 > **授权边界**：静态 / keyless / 真挂载 / 真页面可自主；live 模型轮按每轮小预算、隔离 workspace 跑（入口与预算写在 Round 头）。不修产品代码；不改 vendor。
 >
@@ -30,10 +30,10 @@ opened: 2026-11-12
 **当前情况（2026-11-15 focus v6 基线）：**
 
 - **当前基线（2026-11-16 09:50，收口工作树实测）**：`pnpm test` 253 files / 2153 tests；`pnpm verify` ALL PASS（2 门无对象）；`pnpm typecheck` exit 0；活跃缺陷 = **0**（BUG-192..201 已全部修复并迁 [fixed_bugs](../fixed_bugs/README.md)）；Next BUG = 202；`packages/company-pack` version 0.11.8；census = 30 冒烟 / 59 探针 / 75 门禁 / 253 spec；对抗矩阵 `KNOWN_GAP = 0`。
-- **当前主面 = C11 搬移副作用**（focus v6，2026-11-15）：三批纯搬移 = `29ae8c94`（tests 分轴）→ `1eb14f46`（src↔tests 对齐）→ `57d34a34`（tools 四组；原 `5c2c0796` amend）；C1–C10 冻结。首轮（Round 92）8 张已修；二轮（Round 93，2026-11-16）转到**修复后的守卫面**，10 张 2026-11-16 全部修复（见 [bugs/README「C11 二轮」](../../bugs/README.md) 与 [守卫判据面 Note](../../../notes/implemented/2026-11-16-guard-surfaces-not-samples.md)）。
+- **当前主面 = C11 搬移副作用**（focus v6，2026-11-15）：三批纯搬移 = `29ae8c94`（tests 分轴）→ `1eb14f46`（src↔tests 对齐）→ `57d34a34`（tools 四组；原 `5c2c0796` amend）；C1–C10 冻结。首轮（Round 92）8 张已修；二轮（Round 93，2026-11-16）转到**修复后的守卫面**，10 张 2026-11-16 全部修复（见 [bugs/README「C11 二轮」](../../bugs/README.md) 与 [守卫判据面 Note](../../../notes/implemented/process/2026-11-16-guard-surfaces-not-samples.md)）。
 - **上一轮基线（2026-11-14 11:01）**：`pnpm test` 247 files / 2072 tests；活跃缺陷 8（BUG-176..183，focus v5；该批已修复并迁 [fixed_bugs](../fixed_bugs/README.md)）；version 0.11.6。
 - **更早四轮基线（2026-11-13 19:26 – 2026-11-14 10:17）**：247 files / 2034–2066 tests；每轮 8 张 BUG 均已修复归档（BUG-152..175）。
-- **历史起点（2026-11-12）**：`50878cd6`（BUG-080..089 修复）｜Note = [startup/wiki bug sweep](../../../notes/implemented/2026-11-12-startup-strategy-wiki-bug-sweep.md)｜十张卡已迁 [fixed_bugs](../fixed_bugs/README.md)｜当时基线 236 files / 1761 tests。该基线只作历史，不再当当前事实。
+- **历史起点（2026-11-12）**：`50878cd6`（BUG-080..089 修复）｜Note = [startup/wiki bug sweep](../../../notes/implemented/bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md)｜十张卡已迁 [fixed_bugs](../fixed_bugs/README.md)｜当时基线 236 files / 1761 tests。该基线只作历史，不再当当前事实。
 - **后续已收口**：Round 15–85 找到 BUG-104..151（BUG-140 撤回、BUG-150 复核不成立）；focus v2–v5 开 BUG-152..183，全部修复并迁 [fixed_bugs](../fixed_bugs/README.md)。
 - **已知开放点（历史 Note「剩余风险」）**：`fs.watch` 平台降级；内容包新增类型仍需重启；其它 host 命令仍中文；`/req` `/prd` 的 workspace 仍 boot 优先——保留为观察，不在 C11 首轮抢修。另：C8-H10 真模型 present deny、Windows 实机、C11 后的 clean clone / Linux 全量仍 `unverified`；Round 93 已实跑 company-entry / release / client-load / ui-scene / preset / replay，均 PASS。
 - **宪章的「低置信」判据**：代码体量大 / 状态跨 home+workspace / 派生文件无新鲜度契约 / 有多进程或并发 / 测试只固定夹具 / 只在真页面或真 team 才暴露。**focus v6 追加搬移判据**：位置是唯一变量 / 引用住注释、技能、头注、生成物 / 门禁扫描面靠 glob 与登记表 / `pnpm test` 全绿不等于零漂移。
@@ -46,7 +46,7 @@ opened: 2026-11-12
 
 1. **形状轴由对抗矩阵接管**：`company-root-safety.spec.ts`（10 写入口 × 13 shape = 134 例）、`file-shape-agreement.spec.ts`、`startup-state-agreement.spec.ts`、`ledger-state-agreement.spec.ts`、`company-root-process.e2e.mjs`（16 项）、`checks/lib/carrier-registry.mjs`（15 载体 / `KNOWN_GAP = 0`）+ `company-root-carriers` 门禁；BUG-151 就是矩阵首跑抓的。剩余缺口只列四个：TOCTOU 窗口（recheck 后/rename 前）、真崩溃/fsync、读载体未进矩阵、内容解析器语义（startup/ledger 之外）。
 2. **测试资产改了证据规则**：`tests/` 六面 + 四后缀 lane（`*.spec.ts` / `*.e2e.mjs` / `*.entry.mjs` / `tests/checks/*.test.mjs`）；[asset-lanes.mjs](../../../tools/lib/core/asset-lanes.mjs) 是唯一注册表；census = 29 冒烟 / 67 探针 / 72 门禁 / 247 spec；pre-push 按面 + 覆盖率棘轮。旧的 `*-smoke` / `golden` 名只作历史；新探索脚本留 `runtime/tmp/`，升常驻必须登记。
-3. **新产品面：PRD headings + present 闸门**：[prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts) 新 parser；[prd-gate.ts](../../../packages/company-pack/src/host/commands/prd-gate.ts) 在 `present` 前 deny；[prd-gate.spec.ts](../../../tests/host/commands/prd-gate.spec.ts) 只有 5 个用例；[PRD headings Note](../../../notes/implemented/2026-11-13-prd-headings-definition.md) 明确「真模型 present deny 端到端未跑」。这是 C1–C7 没覆盖的交付阻断面。
+3. **新产品面：PRD headings + present 闸门**：[prd-check.ts](../../../packages/company-pack/src/lib/docs/prd-check.ts) 新 parser；[prd-gate.ts](../../../packages/company-pack/src/host/commands/prd-gate.ts) 在 `present` 前 deny；[prd-gate.spec.ts](../../../tests/host/commands/prd-gate.spec.ts) 只有 5 个用例；[PRD headings Note](../../../notes/implemented/architecture/2026-11-13-prd-headings-definition.md) 明确「真模型 present deny 端到端未跑」。这是 C1–C7 没覆盖的交付阻断面。
 4. **新验证/客户端面**：client 错误环（[error-ring.ts](../../../packages/company-pack/src/client/wiring/error-ring.ts)）刚改；lane/pre-push/census 是新系统。错误环可能滤掉真错误；验证系统可能假绿——后者是「元 bug」，仍在本卡射程。
 
 **执行规则：**
@@ -73,7 +73,7 @@ opened: 2026-11-12
 
 **为什么「我说过不许破坏」不够——最近这一轮腾挪已经出现过副作用（有据）：**
 
-- `57d34a34`（原 `5c2c0796`）迁移中抓到并修掉 4 个真回归：`market-index` 的动态 import 未被静态扫描覆盖、`converge-rules` 分段拼路径、`pack-source.spec` 的 import 字面量、`runtime/README.md` 的 tracked 链接（见 [tools 四组 Note](../../../notes/implemented/2026-11-15-tools-purpose-groups.md)）。
+- `57d34a34`（原 `5c2c0796`）迁移中抓到并修掉 4 个真回归：`market-index` 的动态 import 未被静态扫描覆盖、`converge-rules` 分段拼路径、`pack-source.spec` 的 import 字面量、`runtime/README.md` 的 tracked 链接（见 [tools 四组 Note](../../../notes/implemented/process/2026-11-15-tools-purpose-groups.md)）。
 - `0ec98374` 刚修好的模块注释（ledger / signoff / presence-status 指向的 spec），在 `1eb14f46` 再次搬测试后**又指回旧家**——见下方预检表第 1–3 行。
 - 测试树分轴前的 clean clone：`pnpm verify` 首跑 5 FAIL，全是已退役 tests/harness 的死指针；暖树因本地留空目录而全绿（`51a1c61b`）。
 - `tests/presets` 未进类型面：补进后首跑 24 个类型错误（`0fb6256c`）。
@@ -142,7 +142,7 @@ opened: 2026-11-12
 
 **范围（轮转宪章 v3，2026-11-15；主面 = C11 搬移副作用，C1–C10 冻结）：**
 
-> C1–C4 只打矩阵未覆盖的命名缺口或行为/生命周期；C5–C7 保留残余行为/真入口；C8–C10 是 focus v2 新增；C11 是 focus v6 新增。形状矩阵 = [Note](../../../notes/implemented/2026-11-13-adversarial-shape-matrix.md)。
+> C1–C4 只打矩阵未覆盖的命名缺口或行为/生命周期；C5–C7 保留残余行为/真入口；C8–C10 是 focus v2 新增；C11 是 focus v6 新增。形状矩阵 = [Note](../../../notes/implemented/testing/2026-11-13-adversarial-shape-matrix.md)。
 >
 > **focus v6 的冻结规则：** C1–C10 暂停常规轮转；只有「与三批搬移相交」的假设可以开（例如 C9 的假绿判据被搬移利用、C5 的真页面路径被搬移影响）。C11 不重跑 C1–C10 已闭合的形状枚举，也不把旧结论当新面已证。
 
@@ -1441,7 +1441,7 @@ TypeError: Cannot read properties of undefined (reading 'map')
 - BUG-147/148/149 已由 A 修好并迁 `fixed_bugs`；`exportGovernance` 根 symlink 返回 unsafe warning、bundle plan skip、cultivation 仍写外（149 修复后？本轮证据：A 已归档 149，需复验）。
 - `tests/host/contract/company-root-safety.spec.ts` 已修；`pnpm test` **240 files / 1874 tests passed**。
 - `BUG-150`（safety spec 假红）代码已修，但卡文件仍在 `_backlog/bugs/` 且未被 README 索引；A 的第四轮归档处于中间态。
-- `pnpm verify` 红：backlog-liveness（BUG-150 未索引）、guard-red-record（147/148/149 spec 已引用但卡在 fixed_bugs？）、link-debt（A 的 fixed README 指向 `notes/implemented/2026-11-13-last-direct-writers.md` 等未落文件）。
+- `pnpm verify` 红：backlog-liveness（BUG-150 未索引）、guard-red-record（147/148/149 spec 已引用但卡在 fixed_bugs？）、link-debt（A 的 fixed README 指向 `notes/implemented/bug-fix/2026-11-13-last-direct-writers.md` 等未落文件）。
 
 **判定：** 不是产品行为红；A 的归档/索引未收口。BUG-150 的测试假红已修；root 组 149 需看 A 的修复。
 
@@ -1798,7 +1798,7 @@ TypeError: Cannot read properties of undefined (reading 'map')
 
 **状态：** keyless + 真入口已跑；Windows / clean clone / live 未跑。
 
-**背景：** BUG-184..191 于 `713acc60` 修复、`da746267` 收口（Note = [搬移副作用的非静态消费者](../../../notes/implemented/2026-11-16-move-side-effects-and-live-pointers.md)）后，本轮不再找「旧搬移残留」，而是打**修复自身造出的守卫面**：阈值键判据、面规则完备性、活指针/构建字面量/文档计数的扫描边界、以及 pre-push `--paths` 新入口。
+**背景：** BUG-184..191 于 `713acc60` 修复、`da746267` 收口（Note = [搬移副作用的非静态消费者](../../../notes/implemented/process/2026-11-16-move-side-effects-and-live-pointers.md)）后，本轮不再找「旧搬移残留」，而是打**修复自身造出的守卫面**：阈值键判据、面规则完备性、活指针/构建字面量/文档计数的扫描边界、以及 pre-push `--paths` 新入口。
 
 **真入口基线（本轮实跑）：**
 
@@ -1844,7 +1844,7 @@ TypeError: Cannot read properties of undefined (reading 'map')
 
 **判定：** 10 张卡全部是**修复后的守卫面**缺陷（5 类载体覆盖 + 阈值键类型 + 选择器边界 + 证据标签），不是旧搬移残留复现；真入口全绿，没有发现产品行为回归。没有「守卫已完备」结论。
 
-**收口（2026-11-16）：** 10 张已全部修复并迁 [fixed_bugs](../fixed_bugs/README.md)；证据提交 = `34f84fd2`；`pnpm test` 253 files / 2153 tests、`verify` ALL PASS（新门禁 `surface-coverage` ×1900+ / 门禁 75）、`typecheck`/`lint`/`dup`/`coverage:ratchet` 全绿。共享决定与输掉的方案 = [守卫判据面 Note](../../../notes/implemented/2026-11-16-guard-surfaces-not-samples.md)。
+**收口（2026-11-16）：** 10 张已全部修复并迁 [fixed_bugs](../fixed_bugs/README.md)；证据提交 = `34f84fd2`；`pnpm test` 253 files / 2153 tests、`verify` ALL PASS（新门禁 `surface-coverage` ×1900+ / 门禁 75）、`typecheck`/`lint`/`dup`/`coverage:ratchet` 全绿。共享决定与输掉的方案 = [守卫判据面 Note](../../../notes/implemented/process/2026-11-16-guard-surfaces-not-samples.md)。
 
 ## 证据、判据与处置
 

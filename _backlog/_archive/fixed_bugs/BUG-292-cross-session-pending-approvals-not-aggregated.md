@@ -8,7 +8,7 @@ opened: 2026-11-21
 
 > 严重级别：P2（次要偏重：多人形态下「等你处理」会漏掉本该你批的事）｜发现：2026-11-21（BUG-288 反证时分离出来的残留）｜状态：已修｜审查：agent — 逐条核对已修判定（spec 6/6 + 真页面空态原文）
 >
-> **留痕**：Note [2026-11-21-diagnosable-failure-and-scope.md](../../../notes/implemented/2026-11-21-diagnosable-failure-and-scope.md)（材料性：client 公开文案，已在该 Note 的 F4 节记录）。
+> **留痕**：Note [2026-11-21-diagnosable-failure-and-scope.md](../../../notes/implemented/feature/2026-11-21-diagnosable-failure-and-scope.md)（材料性：client 公开文案，已在该 Note 的 F4 节记录）。
 
 ## 症状
 

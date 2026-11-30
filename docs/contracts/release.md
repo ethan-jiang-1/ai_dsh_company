@@ -104,7 +104,7 @@ cwd 会自动迁移。
 默认只读核对四处簿记，不做流程语义审计。升级使用 `source tools/dev/env.sh && node tools/repo/sync-dsh.mjs --pin <tag>
 --process-review <repo-relative.json>`；证据文件先经人审提交，两个工作树须干净。
 
-**证据文件** = `notes/archived/<YYYY-MM-DD>-pin-review-<目标 tag>.json`；人审 JSON 必含 `fromSha`、
+**证据文件** = `notes/archived/process/<YYYY-MM-DD>-pin-review-<目标 tag>.json`（与 Note 同目录的机器证据伴生件；入 `archived/manifest.json` 封存）；人审 JSON 必含 `fromSha`、
 `toSha`、`reviewedBy`、`reviewedAt`、`processContractReview`。脚本核对文件受版本控制、字段非空及 SHA
 对应；这是人审声明，不是自动语义审计，也不认证签名者身份。
 
@@ -141,7 +141,7 @@ reset/clean，不覆盖并发修改。安装限 180 秒、vendor build 与 relea
   `install-verify`（Ubuntu+macOS：install + bundle:init + verify）、`setup-macos`（macOS 全量
   `pnpm run setup` + `setup --check` + verify + test + keyless lane + coverage ratchet + `preset.entry` / `client-load.entry` / `company-entry.entry` 真挂载）、
   `install-channel`（真实 npm DSH 通道）；
-  **不跑 `release --verify` 全集**（`release --verify` 的 tsx 加载器与 staged 索引契约见 [0.11.6 Note](../../notes/implemented/2026-11-13-release-0.11.6-refresh.md)）。干净 clone 上重放完整 release 仍是已知缺口，不冒充 READY 的承诺。
+  **不跑 `release --verify` 全集**（`release --verify` 的 tsx 加载器与 staged 索引契约见 [0.11.6 Note](../../notes/implemented/process/2026-11-13-release-0.11.6-refresh.md)）。干净 clone 上重放完整 release 仍是已知缺口，不冒充 READY 的承诺。
 - **升级既有 workspace**：新增的状态默认值（如 `.dsh-company/kb/process-docs.md`）只在缺失时补种，用户改过的版本一个字节不覆盖；旧动议无 `编号体系:` 标记 = `/req check` 只读豁免（`skipped`），不回溯改历史。
 
 ## 手动分发（`node tools/release/export-dist.mjs`）

@@ -1,6 +1,6 @@
 /**
  * 侧栏会话行首的角色标记（角色身份 UX · B 段，2026-09-26 立；2026-10-13 收进座位）。
- * 提案：notes/archived/2026-09-26-role-identity-ux.md §五 B。
+ * 提案：notes/archived/feature/2026-09-26-role-identity-ux.md §五 B。
  *
  * 挂载点 = 官方 ambient 行装饰位 `sidebar.session.row.leading`（vendor
  * `ui-workspace/contract/slots.ts:129`；仅 idle 行渲染，archived/blank 行留空）。

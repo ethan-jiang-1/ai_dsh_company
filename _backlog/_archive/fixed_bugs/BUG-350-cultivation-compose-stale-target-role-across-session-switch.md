@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（交互/语义错乱：主会话从角色 A 切到角色 B 时，已打开的养成表单不重置也不带 `key`，`targetRole` 仍停留在 A，导致 UI 与提交动作把「记录自己的纠正」悄悄变成「给 A 的跨角色建议」）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（切换视角后表单重建、不再出现旧目标的建议文案）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 3 会话维度隔离；机械修复）。
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 3 会话维度隔离；机械修复）。
 
 ## 症状
 

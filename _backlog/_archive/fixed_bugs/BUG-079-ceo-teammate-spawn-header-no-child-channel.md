@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P2（次要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note [`notes/implemented/2026-11-11-seat-spawn-depth.md`](../../../notes/implemented/2026-11-11-seat-spawn-depth.md)
+> **留痕**：Note [`notes/implemented/architecture/2026-11-11-seat-spawn-depth.md`](../../../notes/implemented/architecture/2026-11-11-seat-spawn-depth.md)
 > **审查**：agent — 座位/能力/contracts/control spec 红→绿；CEO/VP-Eng teammate 真座位复验；pnpm test 199 files/1596 tests；typecheck/lint/verify/preset-smoke 绿
 
 ## 已修判定
@@ -73,4 +73,4 @@ spawn: caps?.spawn === true,
 
 ## 修复关联
 
-已修（2026-11-11）。发现于第二次修复后复验；相关 Note = [seat-matrix-team-collaboration](../../../notes/implemented/2026-11-11-seat-matrix-team-collaboration.md)；前置 = [BUG-077](BUG-077-teammate-header-omits-team-collaboration.md)（team 拆开了，spawn 还没拆）。
+已修（2026-11-11）。发现于第二次修复后复验；相关 Note = [seat-matrix-team-collaboration](../../../notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md)；前置 = [BUG-077](BUG-077-teammate-header-omits-team-collaboration.md)（team 拆开了，spawn 还没拆）。

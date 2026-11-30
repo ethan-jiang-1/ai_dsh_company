@@ -146,7 +146,7 @@ GOLDEN FAIL 页签「成品」… 金样「读取团队状态…」/ 现在「�
 | R4-18 | P2 | D6 | `checks/lanes/ui-scene.entry.mjs` 第 128-139、162-177 行；另见第 81-82 行 | golden 失败时 `scene.json` 仍 `probeExit:0`、无 golden 结果；`--keep` 只打 base，不打带 token 的 URL；证据无 URL/home。 |
 | R4-19 | P3 | D4 | `docs/reference/decisions.md:51-53`；`docs/contracts/data-model.md:15`（另见第 67 行）；`AGENTS.md:40`；`docs/project-map.md:90` | D46 排在 D45 前；D44 指两个 Note 家；data-model 同一规则写 2 次；AGENTS 说“environments §6”而该文件只有 1 个标题；project-map 仍说“行为质量语料有独立标注”。 |
 | R4-20 | P3 | D1 | `docs/orient.md:42`；`checks/README.md:5`（另见第 16 行） | `orient` 说“不复制门名”后立刻复制四条，第四条写“批得下”（owner = “已获批”）；checks/README 把分层指向 dev-loop §9.1，而 §9.1 是三行转指 tests/README 的桩。 |
-| R4-21 | P3 | D4 | `docs/contracts/profile.md:12`；`notes/implemented/2026-11-10-ui-demo-rationale.md:132`；`packages/company-pack/README.md:23` | profile 把 `headless` 写成“源码直跑 ✅ R0 已验收”，而 README/AGENTS 都说 headless 不是公司运行；ui-demo v3 仍写四面板“用量”（现第四 = 培养）；包 README 的“关注”同上。 |
+| R4-21 | P3 | D4 | `docs/contracts/profile.md:12`；`notes/implemented/architecture/2026-11-10-ui-demo-rationale.md:132`；`packages/company-pack/README.md:23` | profile 把 `headless` 写成“源码直跑 ✅ R0 已验收”，而 README/AGENTS 都说 headless 不是公司运行；ui-demo v3 仍写四面板“用量”（现第四 = 培养）；包 README 的“关注”同上。 |
 | R4-22 | P3 | D1 | `docs/index.md:34`（另见第 39-43 行）、`docs/AGENTS.md:12`（另见第 12-19 行） | 索引出现“规范”“导航”两个层表未定义的标签；“导航/常驻入口”两套叫法，层词汇不封闭。 |
 
 ## 5. 健康面（别动）
@@ -217,7 +217,7 @@ GOLDEN FAIL 页签「成品」… 金样「读取团队状态…」/ 现在「�
 
 ## 9. 落地后复评（2026-10-28 收口）
 
-> 口径：只认实际落地与实跑读数；P3 四项已由 [follow-up Note](../../../../notes/archived/receipts/2026-10-28-r4-p3-followup.md) 清零。
+> 口径：只认实际落地与实跑读数；P3 四项已由 [follow-up Note](../../../../snapshots/receipts/2026-10-28-r4-p3-followup.md) 清零。
 
 | 维 | 初评 | 复评 | 关键证据 |
 |---|---|---|---|

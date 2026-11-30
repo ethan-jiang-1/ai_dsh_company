@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（同一份 `meta.md` 的字段解析有三种结构敏感度：`numbering` 走结构行（围栏里的假字段不算），`productType`/`deliveryMode` 用 `/^productType\s*[:：]\s*(.+)$/m` 直接全文首匹配（围栏里的样例行**算**）。动议 `meta.md` 里粘过模板（或把字段示例放进代码块）时，解析出的类型/交付模式是示例值 → `/req check`、`/delivery check` 报「未知产品类型/交付模式」并拒绝，或按错误类型跑规则）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（结构行过滤）
 >
-> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：字段解析结构感知）
+> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/bug-fix/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：字段解析结构感知）
 
 ## 症状
 

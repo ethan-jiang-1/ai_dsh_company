@@ -90,4 +90,4 @@ researcher `9e7b0406-…`（preset `worker-researcher`）的 system prompt 含 `
 - **真红→绿**：把 `WORKER_FAMILY_PRESETS` 收窄成 `['worker']` ⇒ **2 failed**（模型 parity +
   handbook family 用例 `worker-researcher: ... got 1`）；还原 ⇒ **17 passed**（两文件）。
 - **全量**：`pnpm verify`、`pnpm test`、`pnpm typecheck` 全绿（同提交）。
-- 决定与输掉的方案 = [handbook worker family Note](../../../notes/implemented/2026-11-09-handbook-worker-family.md)。
+- 决定与输掉的方案 = [handbook worker family Note](../../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)。

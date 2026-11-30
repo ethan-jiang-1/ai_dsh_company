@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（维护面误判：`lib`/`host` 侧的 `meta.md` 解析刚在 BUG-370/374/375 收成「结构行 + `yamlScalar`」，但 `tools/` 侧还有两份**独立的**行解析——`converge.mjs` 的 `metaField`（`/^${field}:\s*(.*)$/m`）与 `deliverables.mjs` 的 `parseMeta`（按行取首现）。两份都不跳过代码围栏：`meta.md` 里粘过模板片段时，围栏里的 `closed: 2020-01-01` 会被当真实收口日期，`assess()` 于是不再报 `closed-missing` ⇒ 收敛器把未收口动议推进归档；`result:` 同理，审计会用样例值判形状）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（tools meta 结构解析）
 >
-> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：tools meta 结构解析）
+> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/bug-fix/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：tools meta 结构解析）
 
 ## 症状
 

@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：用户 — 2026-11-10 授权「commit 后若无问题即归档」；偏离项（skill 以指回宪章 §8/§9 代替复述成本表/红牌表）已报备，未获异议
 >
-> **结论/去向**：note — 已落 [content-charter Note](../../../notes/implemented/2026-11-10-content-charter.md)（2026-11-10 同变更）
+> **结论/去向**：note — 已落 [content-charter Note](../../../notes/implemented/process/2026-11-10-content-charter.md)（2026-11-10 同变更）
 >
 > **基座同步（2026-11-10）**：`docs-dsh-alignment` 五步已落地（`69706354`…`abb02d1e` + 收尾）：
 > 原 docs 的 design 层（已移除）已并回 `notes/`；`docs/index.md` 改为 **tier 书架**（树即 inventory，顶层门/宪法才逐项列出）；
@@ -41,8 +41,8 @@ opened: 2026-11-10
 
 ## 当前情况（事实与依据）
 
-- 三层内容模型、方法层、独立性口径都已现行：内容分层见 [2026-11-09-generic-specific-separation.md](../../../notes/implemented/2026-11-09-generic-specific-separation.md)；方法层见 [cultivation.md](../../../docs/contracts/cultivation.md)；复核独立性见 [review-protocol.md](../../../packages/company-pack/content/company/review-protocol.md)。
-- 旧 SA/SQA 的教训：E/V 分家的结构对，但方法写进 persona/skill，换公司要改包，2026-11-09 退役。历史见 [原问题卡](./2026-11-06-system-architect-sqa.md) 与 [退役 Note](../../../notes/implemented/2026-11-09-retire-sa-sqa.md)。
+- 三层内容模型、方法层、独立性口径都已现行：内容分层见 [2026-11-09-generic-specific-separation.md](../../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)；方法层见 [cultivation.md](../../../docs/contracts/cultivation.md)；复核独立性见 [review-protocol.md](../../../packages/company-pack/content/company/review-protocol.md)。
+- 旧 SA/SQA 的教训：E/V 分家的结构对，但方法写进 persona/skill，换公司要改包，2026-11-09 退役。历史见 [原问题卡](./2026-11-06-system-architect-sqa.md) 与 [退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)。
 - 本轮全过程与宪章草案见研究题：[README](../research/capability-placement-and-quality-loop/README.md)、[推演材料](../research/capability-placement-and-quality-loop/2026-11-10-deliberation.md)、[宪章草案](../research/capability-placement-and-quality-loop/2026-11-10-charter-draft.md)。
 - 用户 2026-11-10 约束：本轮只改 `_backlog/`，落地时才动仓库其他部分。
 
@@ -58,7 +58,7 @@ opened: 2026-11-10
 
 ## 交付证据（2026-11-10）
 
-- 落点与理由、造红原文、冷读会话 id 与摘录 = [落地 Note](../../../notes/implemented/2026-11-10-content-charter.md)（本卡不复制证据）。
+- 落点与理由、造红原文、冷读会话 id 与摘录 = [落地 Note](../../../notes/implemented/process/2026-11-10-content-charter.md)（本卡不复制证据）。
 - 机械面：`pnpm verify` ALL PASS（含新门 `charter-entry` PASS 行）、`pnpm test` 167 files / 1347 tests 绿。
 - 遗留：`## 抽象度` 的机械强制仍为 v1「模板 + 语义审」；第二消费者证据待第二张卡。
 

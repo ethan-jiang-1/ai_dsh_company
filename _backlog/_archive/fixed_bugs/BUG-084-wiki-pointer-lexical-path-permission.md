@@ -9,7 +9,7 @@ opened: 2026-11-12
 > 严重级别：P2（次要）｜发现：2026-11-12｜状态：已修｜审查：agent — 见 Note
 >
 > **关联**：[启动策略 + wiki 回归/探索卡](../settled_issues/2026-11-12-startup-strategy-wiki-regression-exploration.md)（A3 / H9）
-> **留痕**：Note [2026-11-12-startup-strategy-wiki-bug-sweep](../../../notes/implemented/2026-11-12-startup-strategy-wiki-bug-sweep.md)
+> **留痕**：Note [2026-11-12-startup-strategy-wiki-bug-sweep](../../../notes/implemented/bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md)
 
 ## 症状
 
@@ -53,7 +53,7 @@ index.md is dir: {"value":"dirindex","ok":true,"problem":null,"location":"inside
 parse set wiki multi-space: {"value":"/a b"}
 ```
 
-- 前两条的「真沙箱写不进」由 [wiki Note](../../../notes/implemented/2026-11-12-wiki-knowledge-map-landing.md) 的外部只读实测支撑；本卡只证分类错误。
+- 前两条的「真沙箱写不进」由 [wiki Note](../../../notes/implemented/feature/2026-11-12-wiki-knowledge-map-landing.md) 的外部只读实测支撑；本卡只证分类错误。
 - 证据脚本在 `runtime/tmp/`（gitignored）；如需长期复判，应转成 keyless spec。
 
 ## 修复方向（授权：2026-11-12 用户指令；见[修复交接](../../bugs/README.md#2026-11-12-修复交接根因组-wlfvbug-080089)）

@@ -10,7 +10,7 @@ opened: 2026-11-11
 >
 > **用户指令（2026-11-11）**：「_backlog/bugs 也发现了几个bug，你看一看，判断一下修的次序，我们把它都修好吧」——本句即本轮授权（材料性：presets/content/docs）。
 >
-> **留痕**：Note — [产品类型轴单一来源](../../../notes/implemented/2026-11-11-product-type-single-source.md)
+> **留痕**：Note — [产品类型轴单一来源](../../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)
 >
 > **审查**：agent — 已修判定逐条对照 + `pnpm verify` / `pnpm test` / `pnpm typecheck` / `preset-smoke` 实跑；证据见「修复与验证」
 >
@@ -91,4 +91,4 @@ node _backlog/_archive/research/two-product-structure-audit/experiments/e1-allow
   还原 → PASS。
 - E3 复跑：`productType: business-software` + `出厂 = business-software` + org「软件 / 服务 / 系统集成」
   + CMO「新机会」不再互斥。
-- 证据 = [Note](../../../notes/implemented/2026-11-11-product-type-single-source.md)「验证」节。
+- 证据 = [Note](../../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)「验证」节。

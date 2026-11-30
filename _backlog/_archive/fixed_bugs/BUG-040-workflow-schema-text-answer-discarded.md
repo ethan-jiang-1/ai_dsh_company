@@ -85,7 +85,7 @@ R10 后台 workflow 4 分支（m01–m04），父脚本每个 `agent()` 都带 o
      在结果文本追加 `Diagnostics: m01 shape-mismatch — final text: …`（按 `maxResultChars` 截断）。
   更小但**改契约**的备选：schema 分支缺 `structured` 时把 final text 原样返回（父拿到字符串而非 null）；
   上游若要兼容现存脚本，推荐 diagnostics 方案。
-- 上游批与退役口径 = [收口 Note](../../../notes/implemented/2026-11-08-delegation-contract-repair.md)。
+- 上游批与退役口径 = [收口 Note](../../../notes/implemented/bug-fix/2026-11-08-delegation-contract-repair.md)。
 - **未做（本仓做不到）**：父代理拿不到“答对但形状不对”的诊断——任何本仓层都改不了 `agent()` 的返回值；
   造一个 workflow 包装工具 = 平行实现（质量上不可接受），故不做。
 

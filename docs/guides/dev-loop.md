@@ -51,13 +51,13 @@
 
 ## 3. 设计四问（写第一行代码前必答）
 
-**前置问题**：这次改动的事实是什么？唯一入口是谁？谁读它？哪条环境轴会坏？答案落在 RFC/Note 的 `## 状态事实与载体`；载体登记 = [carrier-registry](../../checks/lib/carrier-registry.mjs)。
+**前置问题**：这次改动的事实是什么？唯一入口是谁？谁读它？哪条环境轴会坏？答案落在 RFC 的 `## 事实与载体` 或 Note 的 `## 决定`/`## 后果` 正文（点名唯一入口与读/写载体）；载体登记 = [carrier-registry](../../checks/lib/carrier-registry.mjs)。
 
 | 问 | 判据 | 本 repo 落点 |
 |---|---|---|
 | ① 占哪个 ctx 键 / 发哪些事件 | 每个新能力一个自己的键，`inject` 声明依赖，不劫持别人的 | company-pack `src/` 的设计节 |
-| ② 模型会看见什么新状态 | **日志税**：每个新的模型可见输入配 `SessionEventMap` 成员（并定 `ignorable`），否则 JSONL 回放不出来 | [architecture Note](../../notes/implemented/2026-11-10-architecture-rationale.md) §8 |
-| ③ UI 走哪层 | presenter 纯函数 → `tool.call.toolview` 槽 → `dsh.client.inject`，不一步到顶 | [ui-demo Note](../../notes/implemented/2026-11-10-ui-demo-rationale.md) 分层（D6） |
+| ② 模型会看见什么新状态 | **日志税**：每个新的模型可见输入配 `SessionEventMap` 成员（并定 `ignorable`），否则 JSONL 回放不出来 | [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8 |
+| ③ UI 走哪层 | presenter 纯函数 → `tool.call.toolview` 槽 → `dsh.client.inject`，不一步到顶 | [ui-demo Note](../../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) 分层（D6） |
 | ④ 证据是什么 | **红/场景先行**：机制面先写会红测试；行为/UX 面先立 Given/When/Then 场景；口头担忧第二次提起 → 立卡或明确否决 | 该变更 Note 的验证表或探针头注 |
 
 ## 4. 门禁分层：连通档（秒级）与行为评估分治
@@ -85,5 +85,5 @@
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
 - **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 最多一次合并去重 `vitest`；未分类 fail-closed）。
   真入口面（`client-load`/`preset`/`replay`）不阻塞 `git push`，改由开发收口 `source tools/dev/env.sh && pnpm smoke:surface` 与发版前 `release:verify` 强制兜底（每周 CI 另覆盖 `replay` 与 `coverage:ratchet`，`client-load`/`preset` 在 `--ci` 显式跳过）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。
-- **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参 = 计划模式），有可收敛 slug 逐个 `--slug` 收敛并 `--charter-backfill`；证据家 = `deliverables-archive/<目录>/journal/`（依据 = [converge-evidence-home](../../notes/implemented/2026-10-30-converge-evidence-home.md)）。
+- **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参 = 计划模式），有可收敛 slug 逐个 `--slug` 收敛并 `--charter-backfill`；证据家 = `deliverables-archive/<目录>/journal/`（依据 = [converge-evidence-home](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
 - **复盘未成文规则**：若发现 agent 遵守了未写明的隐性规则，三选一收口：升格 verify 门禁 / 写进 owner Note / 显式作废。

@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（假红挡住交付：`checkRequirements` 的退役词与区间计数断言遍历 `normalizeDocument(doc.text).split('\n')` 的**每一行**，不看 `structural`。需求文档里记录「旧编号 `STR-12` 已退役」「覆盖 REQ-001 ~ REQ-004」是正常的迁移说明/样例，写在代码围栏里也会被判违规 ⇒ `/req check` 返回 error，present 闸门随之拒绝交付；而同一函数的其它判据（定义点、表头、小节）全部走 `scanDocumentDetailed` 的结构行）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（退役词结构扫描）
 >
-> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：退役词结构扫描）
+> **留痕**：Note [2026-11-24-degrade-and-structure-batch](../../../notes/implemented/bug-fix/2026-11-24-degrade-and-structure-batch.md)（批次 377..383：退役词结构扫描）
 
 ## 症状
 

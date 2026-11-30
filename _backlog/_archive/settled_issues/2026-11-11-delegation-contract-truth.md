@@ -7,7 +7,7 @@ opened: 2026-11-11
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [2026-11-11 委派合同事实纠偏 Note](../../../notes/implemented/2026-11-11-delegation-contract-truth.md)。
+> **结论/去向**：note — [2026-11-11 委派合同事实纠偏 Note](../../../notes/implemented/architecture/2026-11-11-delegation-contract-truth.md)。
 >
 > **审查**：agent — 对照授权与验收逐条；parity spec 红→绿、presets/full test/typecheck/preset-smoke/verify 全绿。
 >

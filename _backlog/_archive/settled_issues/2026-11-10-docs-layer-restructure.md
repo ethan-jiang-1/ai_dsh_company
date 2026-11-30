@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10（补记）｜状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [docs-layer-restructure Note](../../../notes/implemented/2026-11-10-docs-layer-restructure.md)
+> **结论/去向**：note — [docs-layer-restructure Note](../../../notes/implemented/process/2026-11-10-docs-layer-restructure.md)
 > ｜ 审查：用户 — 2026-11-10 答复“都提交”＝接受本次形状（14 处内容值修正与 design/index 两个大偏离另卡）。
 >
 > ⚠ **本卡是补记**：改动已直接落在工作树（2026-11-10），未先立卡、未先给 dry-run、未等用户点头。用户当场指出“应该显性化、落 issue backlog”。裁决权在用户：接受 → commit + Note + 归档；不接受 → 还原。流程问题见「流程问题」。
@@ -51,7 +51,7 @@ opened: 2026-11-10
 
 ## 下一步
 
-已收口（2026-11-10）：用户答复“都提交”＝接受；一次 commit 收敛（纯路径 + 预算 + 层表/index + 代码引用）；Note = [docs-layer-restructure](../../../notes/implemented/2026-11-10-docs-layer-restructure.md)；本卡 `git mv` 到 `_archive/settled_issues/` 并同步两处索引。
+已收口（2026-11-10）：用户答复“都提交”＝接受；一次 commit 收敛（纯路径 + 预算 + 层表/index + 代码引用）；Note = [docs-layer-restructure](../../../notes/implemented/process/2026-11-10-docs-layer-restructure.md)；本卡 `git mv` 到 `_archive/settled_issues/` 并同步两处索引。
 
 ## 范围与排除项
 

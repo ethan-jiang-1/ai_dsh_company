@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（内容口径：Windows/粘贴来源的消息正文是 CRLF，`firstText` 取「首行」时把行尾的 `\r` 一起返回；该字符串进在场动态、注意力摘要与工具卡预览，界面上表现为不可见控制字符，日志/复制里是可见的 `^M`）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（换行归一后再切行）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：首行文本归一）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369：首行文本归一）
 
 ## 症状
 

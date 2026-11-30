@@ -8,7 +8,7 @@ opened: 2026-11-20
 
 > 严重级别：P2（次要偏重：核心操作员命令在首屏静默失效，用户会以为「按了没反应」）｜发现：2026-11-20（端到端验收第二轮）｜状态：已修｜审查：agent — 逐条核对已修判定（spec 3/3 + 真页面两态）；材料性（client 公开文案），按批次授权执行
 >
-> **留痕**：Note [2026-11-21-diagnosable-failure-and-scope.md](../../../notes/implemented/2026-11-21-diagnosable-failure-and-scope.md)（材料性：client 公开文案；批次 Note 覆盖）。
+> **留痕**：Note [2026-11-21-diagnosable-failure-and-scope.md](../../../notes/implemented/feature/2026-11-21-diagnosable-failure-and-scope.md)（材料性：client 公开文案；批次 Note 覆盖）。
 
 ## 症状
 

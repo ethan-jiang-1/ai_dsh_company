@@ -7,13 +7,13 @@ opened: 2026-11-07
 
 > 立卡：2026-11-07 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 2026-11-07
 >
-> **结论/去向**：implementation — 提交即载体；程序 Note 由伞卡落 [2026-11-07-requirements-teaming-program.md](../../../notes/archived/2026-11-07-requirements-teaming-program.md)；本卡负责 docs/decisions/归档，不另写 Note。
+> **结论/去向**：implementation — 提交即载体；程序 Note 由伞卡落 [2026-11-07-requirements-teaming-program.md](../../../notes/archived/feature/2026-11-07-requirements-teaming-program.md)；本卡负责 docs/decisions/归档，不另写 Note。
 >
 > 上游：[程序伞卡](2026-11-07-requirements-teaming-landing.md)（D1–D8）；[三门材料](../research/vp-eng-teaming/2026-11-07-three-doors.md)；[探针规格](../research/requirements-identification-numbering/2026-11-07-probe-specs.md)。
 
 **问题与期望结果：** 真模型 VP-Eng 包 E2E；teammate/命名 child 的 preset/depth 证据；CEO `product-team-e2e-smoke` 绿；程序 Note/D57/D58/docs/归档。
 
-**范围：** 新 `vp-eng-teaming-probe.mjs`（待建，落 probes/team/）；`checks/lanes/product-team-e2e.entry.mjs`；`checks/lanes/delegation.entry.mjs`；程序 Note + `docs/index.md`、`docs/reference/decisions.md`（D57/D58）、`notes/implemented/2026-11-10-role-content-rationale.md`（按需）；A1/B1 的合同页（`docs/guides/product-definition.md`、`docs/contracts/presets.md`、`docs/contracts/delegation.md`）只核对、不改正文；归档。
+**范围：** 新 `vp-eng-teaming-probe.mjs`（待建，落 probes/team/）；`checks/lanes/product-team-e2e.entry.mjs`；`checks/lanes/delegation.entry.mjs`；程序 Note + `docs/index.md`、`docs/reference/decisions.md`（D57/D58）、`notes/implemented/architecture/2026-11-10-role-content-rationale.md`（按需）；A1/B1 的合同页（`docs/guides/product-definition.md`、`docs/contracts/presets.md`、`docs/contracts/delegation.md`）只核对、不改正文；归档。
 
 **依赖：** B1/A8。
 

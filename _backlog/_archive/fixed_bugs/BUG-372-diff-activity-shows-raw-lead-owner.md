@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（同一实体两副脸：vendor 的 `projectTaskView` 对 lead 拥有的任务把 `ownerName` 解析成**字面量 `'lead'`**（`vendor/dsh/packages/experimental/agent-team/src/task-view.ts:38-41`）。看板读模型 [`tasksFromTeamView`](../../../packages/company-pack/src/lib/presence/board.ts#L204-L225) 有 `owner === 'lead' ? 'lead' : 'teammate'` 的特判所以显示 CEO；而在场动态的差分 [`diffActivity`](../../../packages/company-pack/src/lib/presence/presence.ts#L291) 把角色硬编码成 `'teammate'`，于是英文界面出现 `lead claimed task-1`、中文出现 `lead 认领 task-1`）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（身份/任务与 live 一致）
 >
-> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：CEO 身份单一映射）
+> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/bug-fix/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：CEO 身份单一映射）
 
 ## 症状
 

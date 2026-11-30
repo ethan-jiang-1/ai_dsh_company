@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（i18n 漏词：`en` 模式下打开「任务看板」页签，任何未认领任务的负责人标签渲染成 `未分配`，而同屏列头/状态/空态全是英文）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（en 看板零汉字、尚未指派为 Unassigned、roleLabel 生效）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：lib 不产展示文案；看板 ownerLabel 改 null）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（批次 351..359：lib 不产展示文案；看板 ownerLabel 改 null）
 
 ## 症状
 

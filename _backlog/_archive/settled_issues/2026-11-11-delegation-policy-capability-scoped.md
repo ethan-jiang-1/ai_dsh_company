@@ -7,7 +7,7 @@ opened: 2026-11-11
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [2026-11-11 委派政策能力域化 Note](../../../notes/implemented/2026-11-11-delegation-policy-capability-scoped.md)。
+> **结论/去向**：note — [2026-11-11 委派政策能力域化 Note](../../../notes/implemented/architecture/2026-11-11-delegation-policy-capability-scoped.md)。
 >
 > **审查**：agent — 对照授权与验收逐条；team/workflow_runs 红→绿、真挂载 6 座位、CMO/COO/VP-Eng pilot、verify/test/typecheck/lint/dup/preset-smoke 全绿。
 >

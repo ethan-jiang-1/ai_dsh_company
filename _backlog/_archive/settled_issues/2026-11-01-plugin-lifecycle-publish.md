@@ -259,7 +259,7 @@ v3 卡 0.7.0 复核见其「0.7.0 复核」节；两卡边界一致，没有互�
 
 ## 下一步
 
-1. 用户验收 0.7.0 的发布字节与 [实现 Note](../../../notes/implemented/2026-11-01-plugin-lifecycle-publish.md)。
+1. 用户验收 0.7.0 的发布字节与 [实现 Note](../../../notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md)。
 2. 要真发时按 [publish-handoff](../../../docs/guides/publish-handoff.md)：`npm publish` → vendor generator
    生成 index → https 托管 → Discover 验证；回来后补版本页/index URL 回执。
 3. 本卡保持 `推敲中`；真实 publish 与用户验收是关闭前置，不由 agent 代判。
@@ -270,7 +270,7 @@ v3 卡 0.7.0 复核见其「0.7.0 复核」节；两卡边界一致，没有互�
   - [安装/升级/卸载实验](../research/plugin-lifecycle-publish/2026-11-01-install-apply-and-data.md)
   - [发布面事实](../research/plugin-lifecycle-publish/2026-11-01-publish-surface.md)
 - 前序：[v3 卡](2026-11-01-plugin-as-product-v3.md)、[v3 研究题](../research/plugin-as-product-v3/README.md)、
-  [v3 实现 Note](../../../notes/implemented/2026-11-01-plugin-as-product-v3-native-entry.md)
+  [v3 实现 Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md)
 - 现行合同：[README](../../../README.md)、[release](../../../docs/contracts/release.md)、
   [安装手册](../../../_dist/安装手册.md)、[包 README](../../../packages/company-pack/README.md)、
   [release-smoke](../../../checks/lanes/release.entry.mjs)

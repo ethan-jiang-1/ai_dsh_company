@@ -7,7 +7,7 @@ intent: 从当前生产读取者和事实拥有者判断哪项局部设计能减
 
 > 独立问题：在现有保护之后，哪个生产 owner 的接口变化能减少事实同步、重复解释或失败信息重建，且收益超过包、构建和政策负担？
 > 先前 content、bootstrap、类型检查试点只是已有基础，不是本题范围、验收或生产实施授权；本题先研究，再由结论形成新 Issue。
-> 本文保留实施前的研究快照；其中“当前”指研究时源码。该研究阶段未修改产品、测试、配置或提交Git；后续授权实施与证据由[状态读取卡](../../settled_issues/2026-11-20-company-file-read-state.md)及[读取决定](../../../../notes/implemented/2026-11-20-company-file-read-state.md)承载。
+> 本文保留实施前的研究快照；其中“当前”指研究时源码。该研究阶段未修改产品、测试、配置或提交Git；后续授权实施与证据由[状态读取卡](../../settled_issues/2026-11-20-company-file-read-state.md)及[读取决定](../../../../notes/implemented/architecture/2026-11-20-company-file-read-state.md)承载。
 
 ## 研究口径
 

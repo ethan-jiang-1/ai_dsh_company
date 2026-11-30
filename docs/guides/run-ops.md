@@ -11,7 +11,7 @@
 4. **coding 会话继承陷阱**：coding 会话常继承日用 `DSH_HOME=~/.dsh`，“未设即报错”不会触发。因此判据/审计脚本统一接入 `tools/lib/core/runtime-home.mjs`（拒绝日用 home、重叠路径与符号链接；接入清单由 `rg -l runtime-home checks tools -g '*.mjs'` 现算）。
 5. **端口与交付形态**：headless 形态无端口，日志落 `$DSH_HOME/sessions/`；Web 形态起本地 HTTP 端口（以启动横幅为准），与日用实例完全独立。一个安装可顺序服务多个 workspace，公司状态落 `<workspace>/.dsh-company/`；dev 用 `pnpm company --no-open`。
 6. **排练场 ≠ 运行场**：排练/探针默认 cwd = `runtime/rehearsal-workspace/`（`node tools/dev/rehearsal-init.mjs` 幂等成型，刷新 `kb/` 事实与章程、不镜像 journal）；真盘 `company-workspace/` 只收真实动议产物。
-7. **沙箱后端探测**：`env.sh` 启动时探测 `sandbox-exec`，不可用时默认保持 fail-closed（`workspace-write`，向 stderr 打明示告警），仅在显式指定 `DSH_ALLOW_UNCONFINED_DEV=1` 时导出 `DSH_PERMISSION_MODE=danger-full-access`；逃生阀 = `DSH_SKIP_SANDBOX_PROBE=1` 或显式设 `DSH_PERMISSION_MODE`（依据见 [sandbox-backend-probe](../../notes/archived/2026-10-10-sandbox-backend-probe.md)）。
+7. **沙箱后端探测**：`env.sh` 启动时探测 `sandbox-exec`，不可用时默认保持 fail-closed（`workspace-write`，向 stderr 打明示告警），仅在显式指定 `DSH_ALLOW_UNCONFINED_DEV=1` 时导出 `DSH_PERMISSION_MODE=danger-full-access`；逃生阀 = `DSH_SKIP_SANDBOX_PROBE=1` 或显式设 `DSH_PERMISSION_MODE`（依据见 [sandbox-backend-probe](../../notes/archived/process/2026-10-10-sandbox-backend-probe.md)）。
 
 ## 2. 调试阶梯（组合层 → 会话层，不跳层）
 
@@ -53,14 +53,14 @@
 
 - **常驻成本**：CEO + 已 spawn 的 resident VP 各自独立计费与 KV cache（稳定 persona prefix 利于 cache 复用）。
 - **脉冲成本**：one-shot workers 与 `vp-eng` workflow 并发冲刺。
-- **省钱杠杆**：① 默认 fresh + 任务书（`context: 'fork'` 仅带已完成轮）；② 稳定事实放 KB 文件按需读，不进 persona（[role-content Note](../../notes/implemented/2026-11-10-role-content-rationale.md)）；③ 长稿交割走 workspace 文件 + 路径；④ 彩排可临时在委托 `agentOptions` 收紧，正式场不动。
+- **省钱杠杆**：① 默认 fresh + 任务书（`context: 'fork'` 仅带已完成轮）；② 稳定事实放 KB 文件按需读，不进 persona（[role-content Note](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md)）；③ 长稿交割走 workspace 文件 + 路径；④ 彩排可临时在委托 `agentOptions` 收紧，正式场不动。
 
 ## 4. 现场排障 runbook（症状 → 动作）
 
 | 症状 | 判断 | 动作 |
 |---|---|---|
 | **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `node checks/lanes/ui-scene.entry.mjs`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
-| **用户报「页面报错了」或查预设/数据闸门/租约/宿主事件** | 浏览器错误落 `$DSH_HOME/logs/company-client-errors.log`；宿主运行期 `company:*` 事件经唯一常驻 Cordis exporter（`levels:{default:2}`）落内存环与 `$DSH_HOME/logs/company-host.log` | 会话内敲 `/company-diagnostics`（看 workspace、数据闸门、写锁租约、broken preset、检索缓存、客户端错误环与最近宿主事件）；查实际装配行开原生 **Settings → Plugins → Plugin Inventory**；整链回归 = `node checks/lanes/ui-scene.entry.mjs --isolated` |
+| **用户报「页面报错了」或查预设/数据闸门/租约/宿主事件** | 浏览器错误落 `$DSH_HOME/logs/company-client-errors.log`；宿主运行期 `company:*` 事件经唯一常驻 Cordis exporter（`levels:{default:2}`）落内存环与 `$DSH_HOME/logs/company-host.log` | 会话内敲 `/company-diagnostics`（看 workspace、闸门、租约、preset、缓存、错误环与宿主事件）；查实际装配行开原生 **Settings → Plugins → Plugin Inventory**；整链回归 = `node checks/lanes/ui-scene.entry.mjs --isolated` |
 | **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认关闭 `ui-trajectory`；DSH 原生自带 Trajectory、Session Inspector 与 NodeJS Inspector | 开发态启动附 `--patch tools/dev/overlays/debug.overlay.yml`（或 Web Plugins 页勾官方 **Developer Tools**）：切 **Trajectory** 看 TTFT/Decode/Tool 泳道，侧栏开 **Session Log** 过滤 `plugin:company` / `command/` / `tool/result`，按 `Ctrl/Cmd+Shift+.` 开内嵌 **NodeJS Inspector** |
 | **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答或审批，非进程死；多角色分布在 Lead + 同 bucket 子会话 | 单会话快查：`pnpm diagnose --session <slug>/<id>`；整场多角色总账、命令/闸门留痕与反模式体检：`pnpm diagnose --tree --session <slug>/<id>`；整棵会话树明文打包带走：Lead 会话敲原生 `/export` |
 | **重启时仍有 subagent 在跑** | 宿主退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等 child 终态或 cancel；重启后父会话用 `list_subagents` 查，要结果则 `send_to_subagent` 冷恢复 |
@@ -84,5 +84,5 @@
 ## 5. 回放复盘与开工前检查单
 
 - **一切皆日志**：roster/task/mailbox 事件 log-only 存 Lead JSONL，`agentTeam` 投影可重放整场（`foldSubagentDescriptor`）。每场收尾由 CEO `present` 交付物，人将值得保留的教训追加进对应角色 journal。
-- 升级纪律（experimental 漂移与 `sync-dsh.mjs` 升级环）见 [architecture Note](../../notes/implemented/2026-11-10-architecture-rationale.md) §8。
+- 升级纪律（experimental 漂移与 `sync-dsh.mjs` 升级环）见 [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8。
 - **开工前检查单**：① 按 demo 规模过一遍 §3 旋钮（冲刺类动议显式压 workflow 总量）；② 通读 §4 症状表，现场按表行动不临场发明。

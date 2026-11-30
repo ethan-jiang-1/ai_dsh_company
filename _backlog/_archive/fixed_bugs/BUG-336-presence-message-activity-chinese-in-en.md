@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（表达层：`team/message/queued` 事件未生成结构化 `token`，导致 `en` 在场面板直接出现 `：` 与 `（空）`）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（全类事件 en 零 CJK；`currentTasks` 分隔符随语言）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 4 表达层；材料性：读模型字段改 `currentTasks` 列表）
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 4 表达层；材料性：读模型字段改 `currentTasks` 列表）
 
 ## 症状
 

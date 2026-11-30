@@ -9,7 +9,7 @@ opened: 2026-11-13
 > 严重级别：P2（次要）｜发现：2026-11-13｜状态：已修｜审查：agent — 见 Note
 >
 > **关联**：[高复杂度面持续探索卡](../settled_issues/2026-11-12-deep-surface-continuous-bug-hunt.md)（C7 / 发布安装）
-> **留痕**：Note [2026-11-13-deep-surface-bug-sweep](../../../notes/implemented/2026-11-13-deep-surface-bug-sweep.md)
+> **留痕**：Note [2026-11-13-deep-surface-bug-sweep](../../../notes/implemented/bug-fix/2026-11-13-deep-surface-bug-sweep.md)
 
 ## 症状
 
@@ -28,7 +28,7 @@ concurrent-home-smoke: Error: ENOENT: no such file or directory,
 
 两个失败都是**检查器陈旧/时序**，不是产品：
 
-1. **v3 不再在 home 根写 `bundle.json`**（[修复 Note](../../../notes/implemented/2026-11-12-startup-strategy-wiki-bug-sweep.md) / v3 数据模型：身份在 `<workspace>/.dsh-company/bundle.json`）；脚本仍 `readFileSync(join(HOME,'bundle.json'))`，所以必然 ENOENT。
+1. **v3 不再在 home 根写 `bundle.json`**（[修复 Note](../../../notes/implemented/bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md) / v3 数据模型：身份在 `<workspace>/.dsh-company/bundle.json`）；脚本仍 `readFileSync(join(HOME,'bundle.json'))`，所以必然 ENOENT。
 2. **lease 告警晚于启动 banner**：脚本在 `Promise.allSettled([boot(), boot()])` 返回后**立即**用 `item.output().includes('另一个 writer')` 判 `blocked`。手工复跑同一 base/profile，两个 writer 都起来后**等 3 秒**再看输出，第二个进程确实打印：
 
 ```

@@ -7,13 +7,13 @@ opened: 2026-11-12
 
 > 立卡：2026-11-12 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — A1/A3/A4/A6/A7 有其名实跑证据；A2 = 六角色 catalog 可见（preset-smoke）+ 形状 spec（`skill()` 真调用未单独跑，该路径是 vendor 既有机制）；A5 = 真会话两段实测（外部读穿透 + 写拒绝）。总账：typecheck / 233 files·1723 tests / verify / preset-smoke 全绿；逐条见 Note「验证」节
 >
-> **结论/去向**：implementation — 本卡即落地载体；实现与证据 = [Note](../../../notes/implemented/2026-11-12-wiki-knowledge-map-landing.md)
+> **结论/去向**：implementation — 本卡即落地载体；实现与证据 = [Note](../../../notes/implemented/feature/2026-11-12-wiki-knowledge-map-landing.md)
 > **授权**：用户 2026-11-12 点名「按照我们repo的研发流程，准备推动，把它落地吧」。
 
 **问题与期望结果：** `content/` 与 workspace `kb/` 是"随包发布 / 公司自身状态"两层，装不下团队真正要查的外部领域知识，而且**永远加不完**。启动设置卡已把「依赖哪份 wiki」的指针落地（`.dsh-company/startup.json` 的 `wiki` 字段 + `company:startup-settings` 注入段），但**指针指向的东西还不存在**：没有目录形状、没有维护协议、没有失效校验，模型拿到一个路径也不知道该怎么用。期望：给虚拟团队一张**可浏览、可增长、零运行时依赖**的外部知识目录——目录里有 `index.md` 能一眼看全貌，agent「index 先行、按需钻页」，人（或 workspace 内的 agent）按协议 ingest/lint 维护；指针失效时不静默。
 
 **当前情况（证据）：**
-- **指针已落地**：[启动设置卡](2026-11-12-startup-settings-landing.md) + [Note](../../../notes/implemented/2026-11-12-startup-settings.md)（`wiki` = 本地目录路径，可绝对、可在 workspace 外；注入段已写「外部目录只读、不要尝试写入」）+ 合同 [profile.md §项目启动策略](../../../docs/contracts/profile.md)。
+- **指针已落地**：[启动设置卡](2026-11-12-startup-settings-landing.md) + [Note](../../../notes/implemented/feature/2026-11-12-startup-settings.md)（`wiki` = 本地目录路径，可绝对、可在 workspace 外；注入段已写「外部目录只读、不要尝试写入」）+ 合同 [profile.md §项目启动策略](../../../docs/contracts/profile.md)。
 - **AK 模式一手考证**：三层（不可变 `raw/` + LLM 维护的 wiki + schema）、index.md/log.md、ingest/query（好答案回写）/lint 三操作；~100 来源规模 index+unix 工具足够（[主材料 §1.1](../research/wiki-knowledge-map/2026-11-12-wiki-knowledge-map.md)）。
 - **OKF 规范**：Google Cloud Open Knowledge Format v0.2，官方自述"formalizes the LLM-wiki pattern"；唯一必需键 `type`，`description` 推荐，信任族（`sources`/`generated`/`verified`/`status`/`stale_after`）全 opt-in；每层目录 `index.md`、`log.md` ISO 日期、断链容忍（[OKF 材料 §1.4](../research/wiki-knowledge-map/2026-11-12-okf-and-llm-knowledge-standards.md)）。
 - **只读边界已实测**：沙箱「read-only host root + 可写 workspace bind」，读不限、写限 workspace（[收口件 §4.1](../research/wiki-knowledge-map/2026-11-12-wiki-in-dsh-possibility-space.md)）。→ wiki 在 workspace 外时 agent 天然只读，不需要额外机制。

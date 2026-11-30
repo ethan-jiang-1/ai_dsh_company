@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（同一份数据两种结论：成品面板（client 目录）与仓库审计（`deliverables-check` / `deliverables-audit`）会对同一个 `meta.md` 给出一红一绿；其中「空 `result:`」一处还与模板生命周期矛盾——模板明说可留空到收口，面板却把每个在途动议标成形状坏）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（三处逐字相等；result 留空合法）
 >
-> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：meta 形状单一判据）
+> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/bug-fix/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：meta 形状单一判据）
 
 ## 症状
 

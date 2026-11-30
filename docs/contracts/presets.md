@@ -2,7 +2,7 @@
 
 > **读法**：改 persona、skills 或角色语义时读；路线 = 六角色表 → 验证方式节；培养回路/方法层 = [cultivation.md](./cultivation.md)。
 > 合同：公司角色与 support preset 的"现在时"语义（清单 = `presets/` 目录；persona 定稿、skills 清单、验证方式）。
-> 内容来源 [role-content Note](../../notes/implemented/2026-11-10-role-content-rationale.md)；命名约定见台账 D14（显示名 = 角色名；公司名只在品牌/身份面；preset id 保持 kebab）。
+> 内容来源 [role-content Note](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md)；命名约定见台账 D14（显示名 = 角色名；公司名只在品牌/身份面；preset id 保持 kebab）。
 > **编制唯一事实家 = `company-workspace/.dsh-company/kb/org.md`**（细到岗位）；各角色 CHARTER 只留本条线事实
 > 并引用它（Q3：公司事实活数据留 workspace，pack 不含公司事实——D17）。
 > **工作流惯例**：每个角色至少 1 个自己的端到端工作流 skill（`<role>-workflow`，1 号）；
@@ -25,7 +25,7 @@
 实测方式：Web 观察窗 `agentPresets/list` RPC（DSH 出厂预设 + 本 pack 全部预设，零 broken）。
 
 - **`worker-researcher` 定位**：属于 worker family 的只读调研档（对应 CEO 的 `subagent_research`），不是公司角色；SyRS/IRS/V&V 由 CEO 按需指派 owner。
-- **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/2026-11-09-handbook-worker-family.md)），也不装 `list_subagents`/`send_to_subagent`。
+- **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)），也不装 `list_subagents`/`send_to_subagent`。
 
 ## 四形态矩阵：身份、工具与 skills 从哪来（RFC preset-skill-matrix 2026-10-05 立）
 

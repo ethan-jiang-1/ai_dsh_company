@@ -9,7 +9,7 @@ opened: 2026-11-01
 >
 > **结论/去向**：已结（2026-11-01）。install/first-run/upgrade/downgrade/rollback/backup/restore/move/uninstall/
 > repair 均有实现与证据；运行中升级/坏安装/坏 profile 由 `upgrade-while-running-smoke`/`interrupted-install-smoke`
-> 覆盖；`doctor` 只读检查。v1 边界：Web onboarding 另案。去向 = [v2 manifest Note](../../../notes/implemented/2026-11-01-plugin-as-product-v2-manifest.md)
+> 覆盖；`doctor` 只读检查。v1 边界：Web onboarding 另案。去向 = [v2 manifest Note](../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v2-manifest.md)
 > + `lifecycle-smoke`/`isolation-matrix-smoke`。
 
 ## 问题与期望结果

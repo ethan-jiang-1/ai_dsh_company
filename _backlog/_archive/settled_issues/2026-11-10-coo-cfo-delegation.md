@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 语义审（对照验收 4 条）+ keyless/verify/typecheck/full test/preset-smoke 实跑，证据见 Note
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-10-coo-cfo-delegation.md)。
+> **结论/去向**：note — [Note](../../../notes/implemented/feature/2026-11-10-coo-cfo-delegation.md)。
 >
 > 上游研究：[组织协同拓扑 §2/§7.1](../../_archive/research/org-coordination-topology/2026-11-10-org-coordination-topology.md)；
 > 研究题 [README](../../_archive/research/org-coordination-topology/README.md)。
@@ -109,7 +109,7 @@ KB：.dsh-company/kb/coo/、kb/org.md、kb/policy-lines.md
 - team 角色包写进 `assembling-the-team` 与 `generic/collaboration.md`（角色 / CHARTER / 角色 skill /
   KB / 产出 / 边界；`<company-content>/../presets/...` 路径），presets spec 有 keyless 断言。
 - `pnpm verify`、`pnpm test`、`pnpm typecheck`、`preset-smoke` 绿；Note 落
-  `notes/implemented/2026-11-10-coo-cfo-delegation.md`；卡归档。
+  `notes/implemented/feature/2026-11-10-coo-cfo-delegation.md`；卡归档。
 
 ## 关闭条件
 

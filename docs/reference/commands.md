@@ -13,7 +13,7 @@
 | `pnpm methods:init` | 初始化或同步公司方法层目录 | `tools/dev/methods-init.mjs` |
 | `pnpm company` | repo dev-only：打包 + `plugin add file:` + 启动 Web 观察窗（支持 `--no-open` / `--link` / `--install-only`） | `tools/dev/company.mjs` |
 | `pnpm window` | 起观察窗 + 自检，尾行 `READY <token URL>`（后台跑）；`--no-probe` 跳过浏览器探针 | `tools/dev/window.mjs` |
-| `pnpm dev:pack` | 监听 `packages/company-pack/src` 增量重编类型、双半产物并刷新 `.build-fingerprint`（配合 `pnpm company --link` 迭代） | `tsc -b --watch` / `tsdown --watch` |
+| `pnpm dev:pack` | 监听 pack 源码增量重编类型、双半产物并刷新 `.build-fingerprint` | `tsc -b --watch` / `tsdown --watch` |
 | `pnpm dsh` | 从钉 SHA 的 `vendor/dsh` 源码运行 DSH CLI（先 `source tools/dev/env.sh`） | `vendor/dsh/apps/cli/src/bin.ts` |
 
 ## 2. 门禁、静态检查与测试回归
@@ -41,7 +41,8 @@
 |---|---|---|
 | `pnpm orient` | keyless 只读运行态全景（home、凭据、profiles、run trace） | `probes/analyze/orient-probe.mjs` |
 | `pnpm diagnose` | 读取会话日志输出失败摘要（支持 `--session <slug>/<id>`） | `probes/analyze/diagnose-probe.mjs` |
-| `pnpm notes:audit` | 审计 `notes/` 活跃度、死路径、取代回链与收据候选（支持 `--strict`） | `probes/analyze/notes-audit-probe.mjs` |
+| `pnpm notes:audit` | `notes/` 审计：死路径、取代回链、收据候选 | `probes/analyze/notes-audit-probe.mjs` |
+| `pnpm notes:seal` | 归档封条校验/追加（只追加） | `tools/repo/notes-seal.mjs` |
 | `pnpm gen:catalog` | 校验或生成 `docs/reference/package-catalog.generated.md`（`-- --write` 写入） | `tools/repo/gen-catalog.mjs` |
 
 ## 4. 发布与分发

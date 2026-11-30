@@ -6,7 +6,7 @@ opened: 2026-11-28
 
 # BUG-409：HQ「台账与成品」页漏传 `useProjection`，导致 Host `companySessionPulse` 实时失效刷新在总部失效
 
-> 严重级别：P1（功能断接：总部「台账与成品」通过 `as unknown as` 绕过 TS 类型检查漏传 `useProjection`，新成品 `present` 或动议台账更新推送 `companySessionPulse` 后总部不会自动失效重读，台账悄然退回 30s 轮询）｜发现：2026-11-28｜状态：已修（`acbeb827` / `a586b619`）｜审查：独立只读盲审两轮通过（`cb8cce44-b1f2-40a6-84de-e920b6427d70`，0 阻断）｜留痕：Note [2026-11-28-flagship-ux-ui-dsh-showcase.md](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
+> 严重级别：P1（功能断接：总部「台账与成品」通过 `as unknown as` 绕过 TS 类型检查漏传 `useProjection`，新成品 `present` 或动议台账更新推送 `companySessionPulse` 后总部不会自动失效重读，台账悄然退回 30s 轮询）｜发现：2026-11-28｜状态：已修（`acbeb827` / `a586b619`）｜审查：独立只读盲审两轮通过（`cb8cce44-b1f2-40a6-84de-e920b6427d70`，0 阻断）｜留痕：Note [2026-11-28-flagship-ux-ui-dsh-showcase.md](../../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md)
 
 ## 症状
 

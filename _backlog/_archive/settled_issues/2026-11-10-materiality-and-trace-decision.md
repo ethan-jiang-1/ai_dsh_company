@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-10-materiality-and-trace-decision.md)（交付同变更）
+> **结论/去向**：note — [Note](../../../notes/implemented/process/2026-11-10-materiality-and-trace-decision.md)（交付同变更）
 >
 > 审查：agent — 语义审（授权原文 + 该面合同 + 证据选层 + Note 四输入，七条验收逐条对照）；用户 — 跳过（本轮用户点名直接落地，制度面改动，未逐条人审）
 >

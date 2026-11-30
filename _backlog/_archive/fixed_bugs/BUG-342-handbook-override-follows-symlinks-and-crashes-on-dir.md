@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P1（重要：`.dsh-company/` 是模型可写面，但 `readHandbook` 直接调 `existsSync` + `readFileSync`，既会跟随 symlink 把工作区外文件注入全局 system prompt，遇到目录还会抛 `EISDIR` 打崩 `apply`）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（`readCompanyFile` 拒绝外部/中间段 symlink 与目录并告警回退）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（P1 host 安全边界；材料性）。
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（P1 host 安全边界；材料性）。
 
 ## 症状
 

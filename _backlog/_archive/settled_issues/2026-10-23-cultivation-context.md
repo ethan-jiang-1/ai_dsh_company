@@ -8,7 +8,7 @@ opened: 2026-10-23
 > 立卡：2026-10-23 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是
 >
 > **结论（2026-10-23）：** 做；D1=A（命令只带引用、host 读后写 `contexts`）、D2=A（teammate 只做背景源、按 Lead 身份记账）。
-> 申请已提交并实施 → [实施 Note](../../../notes/archived/2026-10-23-cultivation-context.md)；本卡归档，终验归 Note。
+> 申请已提交并实施 → [实施 Note](../../../notes/archived/feature/2026-10-23-cultivation-context.md)；本卡归档，终验归 Note。
 
 > **给 review 的人：** 这份卡是自包含的研究 + 方案，不需要读对话上下文。建议按 §1 原话 → §2 现状 → §3 目标 → §4 UX → §5 技术 → §7 验收 → §9 未决 读；只有 10 分钟就先读 §1、§4.2、§4.5、§5.2、§5.3、§9。§10 是可直接照着问的 review 清单。所有文件链接都指向仓库现行代码/合同；证据等级单独标在 §2.4，代码读到的和真跑过的分开写。
 >
@@ -22,7 +22,7 @@ opened: 2026-10-23
 >
 > **二轮复核（2026-10-23 20:15，agent）：** 见 §13——**落地 = 0**（零产品代码；卡与索引均未入库）。§12 的 P0-1/P0-4 修正仍不完整（teammate 是 ceo-preset、方法层按 preset 装载；Q10 与 §5.2 两套方案并存），并新增一个实现级缺口（共享 codec 引 `Buffer` 会炸浏览器半）。另有 5 处 DSH 支持面可用未用、2 处口径修正。
 >
-> **拍板（2026-10-23 21:15，用户）：** D1 = **A（命令只带引用，host 读后写 `contexts`）**；D2 = **A（teammate 只做背景源，按 Lead/CEO 身份记账，界面明说）**。规范正文见 [RFC](../../../notes/archived/2026-10-23-cultivation-context.md)；本卡 §5.1/§5.2/§5.5/§7 的客户端快照写法按 §14 作废。
+> **拍板（2026-10-23 21:15，用户）：** D1 = **A（命令只带引用，host 读后写 `contexts`）**；D2 = **A（teammate 只做背景源，按 Lead/CEO 身份记账，界面明说）**。规范正文见 [RFC](../../../notes/archived/feature/2026-10-23-cultivation-context.md)；本卡 §5.1/§5.2/§5.5/§7 的客户端快照写法按 §14 作废。
 
 ## 1. 用户原话与截图现场
 
@@ -89,7 +89,7 @@ sequenceDiagram
 | 记录 | frontmatter 扁平字段：`kind / targetRole / proposerRole / proposerKind / source / expectation / status`；正文在 `---` 之后；`source` 是单行字符串；无结构化背景字段 | [cultivation-record.ts](../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts) |
 | 审批行 | 显示「期望句」Tag、时间、`source`（非默认值才显示「出处：…」）、正文（默认折 4 行）；采纳/拒绝按钮 | [CultivationBoard.tsx](../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx) |
 | 数据面 | 面板读 `cultivation/records/*.md` 与 `kb/<role>/journal/*.md`；经 `remote.workspaceFiles`，只读；动作经 `remote.commands` | [cultivation-data.ts](../../../packages/company-pack/src/client/cultivation/cultivation-data.ts) |
-| 注入面 | 侧栏页签与公司整页各自注入 `cultivationFiles` / `cultivationActions` / `roleSource`；公司页与页签共用 `CultivationBoard` | [company-tab-registration.ts](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts)、[已删：CompanyView.tsx](../../../notes/archived/2026-11-03-d2-companyview-removal.md)、[client/index.ts](../../../packages/company-pack/src/client/index.ts) |
+| 注入面 | 侧栏页签与公司整页各自注入 `cultivationFiles` / `cultivationActions` / `roleSource`；公司页与页签共用 `CultivationBoard` | [company-tab-registration.ts](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts)、[已删：CompanyView.tsx](../../../notes/archived/simplification/2026-11-03-d2-companyview-removal.md)、[client/index.ts](../../../packages/company-pack/src/client/index.ts) |
 | 分身提案 | `cultivation_propose` 工具接受 `source` 字符串（文件/会话坐标），但人侧表单没有这个入口 | [host/cultivation.ts](../../../packages/company-pack/src/host/cultivation/cultivation.ts) |
 
 ### 2.3 平台已经提供的能力（本轮读码/读合同确认）
@@ -906,7 +906,7 @@ contexts: {"v":1,"items":[{"kind":"deliverable","ref":"<workspace-relative-path>
 | [CultivationBoard.tsx](../../../packages/company-pack/src/client/cultivation/CultivationBoard.tsx) | `recordKindLabel`、`verificationTag`、`run`、待办行/正文折叠/按钮 |
 | [cultivation-data.ts](../../../packages/company-pack/src/client/cultivation/cultivation-data.ts) | `CultivationFiles`、`makeCultivationFiles`、`useCultivationPanelData`、刷新/广播 |
 | [company-tab-registration.ts](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts) | cultivation 页签的注入面；侧栏/公司页两个注册块 |
-| [已删：CompanyView.tsx](../../../notes/archived/2026-11-03-d2-companyview-removal.md) | 原公司整页培养子页（2026-11-03 删除；培养页与右栏共用 Board） |
+| [已删：CompanyView.tsx](../../../notes/archived/simplification/2026-11-03-d2-companyview-removal.md) | 原公司整页培养子页（2026-11-03 删除；培养页与右栏共用 Board） |
 | [client/index.ts](../../../packages/company-pack/src/client/index.ts) | `createCompanyDataPlane` 与两个 inject 块 |
 | [company-session-adapters.ts](../../../packages/company-pack/src/client/wiring/company-session-adapters.ts) | `follow` 目前把子会话归到 Lead；背景预览需要另走 raw follow |
 | [session-controller README](../../../vendor/dsh/packages/api/session-controller/README.md) | `session/list` / `search` / `follow` / `page` 的合同 |
@@ -915,8 +915,8 @@ contexts: {"v":1,"items":[{"kind":"deliverable","ref":"<workspace-relative-path>
 | [workspace-files README](../../../vendor/dsh/packages/api/workspace-files/README.md) | 只读、list/read/stat/changes、无 mutation |
 | [auto-review](../../../vendor/dsh/packages/experimental/auto-review/src/index.ts) | `ctx.llm.stream` 单次模型调用先例 |
 | [培养 GUI 行动面 Note](./2026-10-17-cultivation-gui-actions.md) | S1–S6 的决定、失败面、未验残留 |
-| [第一人称走查 Note](../../../notes/archived/2026-10-18-cultivation-firsttimer-audit.md) | 已有 UX 缺陷与判据；本卡应避免重犯 |
-| [场景轮 Note](../../../notes/archived/2026-10-18-cultivation-scenario-audit.md) | 长文本/窄栏/浮窗/键盘/失败态的真实教训 |
+| [第一人称走查 Note](../../../notes/archived/bug-fix/2026-10-18-cultivation-firsttimer-audit.md) | 已有 UX 缺陷与判据；本卡应避免重犯 |
+| [场景轮 Note](../../../notes/archived/bug-fix/2026-10-18-cultivation-scenario-audit.md) | 长文本/窄栏/浮窗/键盘/失败态的真实教训 |
 | [培养设计研究](../research/agent-cultivation/2026-10-13-cultivation-design.md) | “显示来源和一句证据，展开再看上下文”的早期设计依据 |
 
 ## 附录 C：参考资料与先例
@@ -1081,7 +1081,7 @@ contexts: {"v":1,"items":[{"kind":"deliverable","ref":"<workspace-relative-path>
 | D4 | v1 源 | 会话（本次 + 最近）+ 成品 | 沿用 §9 Q1；journal 放 v1.1。 |
 | D5 | AI 起草 | v2 | 沿用 §9 Q3。 |
 
-**规范正文**：[RFC](../../../notes/archived/2026-10-23-cultivation-context.md) 是 D1=A/D2=A 后的实施合同；本卡 §5.1/§5.2/§5.5/§7 中与它冲突的客户端快照段作废（保留为讨论记录，不再作为验收依据）。
+**规范正文**：[RFC](../../../notes/archived/feature/2026-10-23-cultivation-context.md) 是 D1=A/D2=A 后的实施合同；本卡 §5.1/§5.2/§5.5/§7 中与它冲突的客户端快照段作废（保留为讨论记录，不再作为验收依据）。
 
 **探针门（实施前）**：冷会话 host 读耗时（`observeSession`）、`follow` 首帧 + break 不 promote、ref-only 命令往返与日志大小、8KB `contexts` 记录经 2000 行读取、冷 `agentTeam` 投影可用性。结果回填 RFC 的验证节与本卡 §5.14。
 

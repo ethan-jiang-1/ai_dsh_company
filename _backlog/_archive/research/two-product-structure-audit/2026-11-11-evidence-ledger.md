@@ -257,7 +257,7 @@ intent: 记录 E0–E4 的假设、命令、原始输出与结论；每条结论
   hardware `7502db26…`。
 - E16 复跑：C2/C3（引号 / 行尾注释）由 RED 转 GREEN——按 YAML 标量解析并加回归；C0 因真树已修
   而 GREEN；C4/C5/C6 是已定边界（不抓裸散文 / 未来类型不进表 / 指针面不判完整性）。
-- 决定与红→绿原话 = [Note](../../../../notes/implemented/2026-11-11-product-type-single-source.md)。
+- 决定与红→绿原话 = [Note](../../../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)。
 
 
 ## 2026-11-11 经营组 B/E 修复后复跑
@@ -267,7 +267,7 @@ intent: 记录 E0–E4 的假设、命令、原始输出与结论；每条结论
 - E7：`cfo-workflow` / `project-economics` 的“费率基准见 org.md/CHARTER” claim 消失
   （`claim: (no match)`）；`ops-feasibility` 的“写不出人名 = 没人”已删除；`owners <待填>=8` 保留为部署状态，
   但 COO 现在报“配置缺口”。
-- 决定与红→绿原话 = [Note](../../../../notes/implemented/2026-11-11-method-contract-type-facts.md)。
+- 决定与红→绿原话 = [Note](../../../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)。
 
 ## 2026-11-11 内容/门禁组 C + D 修复后复跑
 
@@ -277,7 +277,7 @@ intent: 记录 E0–E4 的假设、命令、原始输出与结论；每条结论
   9 个政策数字，content / presets / src 零复述；反证 tier / 30% / 删核心线 → 红。
 - 070：`delegation-depth-truth-table.spec.ts` 5 passed；1/1→THROW、1/2→ALLOW 由 vendor
   `resolveChildDepth` 钉住；`doc-budget` 114/120。
-- 决定与红→绿原话 = [Note](../../../../notes/implemented/2026-11-11-declaration-carrier-gates.md)。
+- 决定与红→绿原话 = [Note](../../../../notes/implemented/process/2026-11-11-declaration-carrier-gates.md)。
 
 ## 2026-11-11 研究侧独立复核（10/10）
 
@@ -303,7 +303,7 @@ intent: 记录 E0–E4 的假设、命令、原始输出与结论；每条结论
 
 ## 2026-11-11 两轴 v1：project-services + managed-service
 
-决定与实现 = [Note](../../../../notes/implemented/2026-11-11-delivery-mode-axis.md)。
+决定与实现 = [Note](../../../../notes/implemented/architecture/2026-11-11-delivery-mode-axis.md)。
 
 ### 测试资产矩阵（“有这一侧，另一侧呢？”）
 
@@ -360,7 +360,7 @@ intent: 记录 E0–E4 的假设、命令、原始输出与结论；每条结论
 
 ## 2026-11-11 交付检查 v2（E40–E45）
 
-- 决定 = [交付检查 v2 Note](../../../../notes/implemented/2026-11-11-delivery-check-v2.md)；
+- 决定 = [交付检查 v2 Note](../../../../notes/implemented/feature/2026-11-11-delivery-check-v2.md)；
   已结卡 = [2026-11-11-delivery-mode-v2](../../settled_issues/2026-11-11-delivery-mode-v2.md)。
 - `/delivery check` 独立命令：`productized` 无要求；`project-services` / `managed-service` 按
   `delivery-rules.json` 查 `documents.file` + `requiredSections`；未知模式 error；productized + SOW/SLA 提醒。

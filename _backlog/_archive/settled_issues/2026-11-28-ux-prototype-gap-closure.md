@@ -7,7 +7,7 @@ opened: 2026-11-28
 
 > 立卡：2026-11-28 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（`fa018a3e-38f8-473e-8ed7-c3bce5d2b572` 两轮盲审 APPROVE，0 Blocker）
 >
-> **结论/去向**：note — [W0–W5 与 P1–P2 旗舰 UX/UI 实现 Note](../../../notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md)
+> **结论/去向**：note — [W0–W5 与 P1–P2 旗舰 UX/UI 实现 Note](../../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md)
 > **来源调研**：[flagship-ux-prototype](../research/flagship-ux-prototype/README.md) · [完整交互 HTML 原型](../research/flagship-ux-prototype/dream-team-flagship-prototype.html) · [设计意图说明](../research/flagship-ux-prototype/2026-11-28-design-intent-and-prototype-guide.md)
 
 **问题与期望结果：** 经真实无头 Chromium 对全部 11 个实盘页面逐页截屏并与完整交互 HTML 原型比对，确认 DSH 12 项机制骨架已接通，但在品牌统一、角色视觉识别、搜索框/看板/在场/策略表单几何布局、对话芯片与卡片层次、以及培养工坊首屏信噪比方面仍存在 10 项高感知视觉与交互落差（综合还原度 ~70%）。本卡目标是在**绝对不修改 `vendor/dsh/` 一字节**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）的前提下，通过 P1–P2 两个短波精修将实盘 11 页整体体验拉齐至原型水准（~92%），并经独立只读盲审与逐页真浏览器实拍验收收口。
@@ -59,7 +59,7 @@ opened: 2026-11-28
 
 ## 落地证据
 
-- **改了哪些系统面（路径）**：`packages/company-pack/src/client/{index.ts,locales.ts}`、`packages/company-pack/src/client/ui/{Brand.tsx,DelegationCard.tsx,styles.ts}`、`packages/company-pack/src/client/tabs/{company-tabs.tsx,DeliverablesTab.tsx,LedgerTab.tsx}`、`packages/company-pack/src/client/startup/StrategyPanel.tsx`、`packages/company-pack/src/client/cultivation/{CultivationBoard.tsx,CultivationBoardSections.tsx,CultivationInbox.tsx,cultivation-copy.ts}`、`packages/company-pack/src/client/ux/{company-hq.tsx,company-resources.tsx,company-user-text.tsx,register-s3-ux.ts,session-chrome.tsx}`、`snapshots/visual/company-shell/ui.expected.json`、`tests/client/`（13 份回归 spec + `tests/BUG-COVERAGE.generated.md`）、`docs/contracts/client-ui.md`、`packages/company-pack/src/README.md`、`notes/implemented/2026-11-28-flagship-ux-ui-dsh-showcase.md`。`vendor/dsh/` 严格零字节改动。
+- **改了哪些系统面（路径）**：`packages/company-pack/src/client/{index.ts,locales.ts}`、`packages/company-pack/src/client/ui/{Brand.tsx,DelegationCard.tsx,styles.ts}`、`packages/company-pack/src/client/tabs/{company-tabs.tsx,DeliverablesTab.tsx,LedgerTab.tsx}`、`packages/company-pack/src/client/startup/StrategyPanel.tsx`、`packages/company-pack/src/client/cultivation/{CultivationBoard.tsx,CultivationBoardSections.tsx,CultivationInbox.tsx,cultivation-copy.ts}`、`packages/company-pack/src/client/ux/{company-hq.tsx,company-resources.tsx,company-user-text.tsx,register-s3-ux.ts,session-chrome.tsx}`、`snapshots/visual/company-shell/ui.expected.json`、`tests/client/`（13 份回归 spec + `tests/BUG-COVERAGE.generated.md`）、`docs/contracts/client-ui.md`、`packages/company-pack/src/README.md`、`notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md`。`vendor/dsh/` 严格零字节改动。
 - **提交链**：立卡 `fe8abd3e` → P1 视觉与几何精修 `e724238d` → P2 培养工坊降噪与卷宗/角色闭环 `b3686aac` → 真机 16 页实拍像素修正 `1e44d7a0` → 首轮盲审 B1–B5 + N1/N4 清零 `33612923` → 文档/Note 同步与归档收口提交。
 - **实跑命令与结果**：
   - `git diff --name-only vendor/dsh && git -C vendor/dsh status --porcelain` → 均为空（HEAD 钉 `b830ec95`）；

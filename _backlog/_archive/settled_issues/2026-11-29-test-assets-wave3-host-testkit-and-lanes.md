@@ -7,7 +7,7 @@ opened: 2026-11-29
 
 > 立卡：2026-11-29 ｜ 状态：已结（2026-11-29） ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent（独立只读盲审 `ef2ce3a1-dbb2-41c7-b961-ee131cf82e8c` 首轮 1 Blocker 4 Suggestion 回修后，`4ada1607-c99f-4839-a13d-ec366fd9e0b6` 二轮复核 PASS 0 Blocker）
 >
-> **结论/去向**：note — [Wave 3 实施 Note](../../../notes/implemented/2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)
+> **结论/去向**：note — [Wave 3 实施 Note](../../../notes/implemented/testing/2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)
 
 **问题与期望结果：** 2026-11-29 审计显示 Host 侧与车道侧存在两处高危失衡：① `tests/host/` 71 支中 **33 支（46.5%）手搓假 `ctx`**、**18 支手造假 `session`**，`tests/session/session-evidence.spec.ts` 与剩余事件判定单测 **零真实 DSH 事件流**，而 `vendor/dsh/packages/test-support/` 现成的 `dsh-agent-loop-testkit`、`dsh-loader-smoke`、`dsh-llm-mock-server` 在 `tests/` 使用率全为 **0%**；② `checks/lanes/` 中 **10 条重安装周跑车道全标 `ciSafe: false`（每周 CI 跳过 100%）**，本地跑一遍需 14–20 分钟且重复跑 9 次 `pnpm install`，另有 `client-error-chain`（40s）与 `multi-window-banner`（30s）重复起浏览器。期望把 Host 测试底座升级到 DSH 原生套件，消灭核心手写假 `ctx`/影子事件流，并把可下沉的 4 条 `ciSafe: false` 重车道下沉为 <200ms `ciSafe: true` 秒级 Vitest/`fast` 资产，其余重车道合并瘦身至 30→≤21 条。
 **当前情况：** Wave 0（`12de1183`）已立好宪章与武器梯队表；`host-observability-real-persistence.spec.ts` 已跑通真 `SessionStore` + `JsonlSessionPersistence`（zstd v4）+ `scanZstdFrames`（60–164ms），为 Host 侧原生迁移验证了源码面路径可行性。建议在 Wave 1 之后执行本卡。
@@ -88,7 +88,7 @@ opened: 2026-11-29
   - `vitest.config.ts` & `tsconfig.test-vendor-bridge.json`（并在 `tsconfig.test-company.json` exclude）接通 `@deepseek-ai/dsh-agent-loop-testkit`、`@deepseek-ai/dsh-llm-mock-server`、`@deepseek-ai/dsh-loader-smoke`、`@deepseek-ai/cordis-plugin-include`、`@deepseek-ai/dsh-tools`；新增 `tests/host/index/host-loader-and-testkit.spec.ts`（含 `BUG-030` v4 zstd 生产者↔消费者对账，含负例实红→绿）；
   - `tests/host/` 72 支中真 `Context` 10 → **40**（34 全真 + 6 含防御隔离孤立子用例），主要/混合手写假 `ctx` 33 → **6**（≤ 12 目标）；`pnpm vitest run tests/host/ tests/session/` **83/83 文件、944/944 用例 PASS**；
   - 4 条 `ciSafe: false` 重车道（`multi-window-banner` / `revoke-recovery` / `permissions-recovery` / `concurrent-home`）下沉为 `ciSafe: true` 秒级资产；`client-error-chain`、`external-workspace`、`multi-install`+`profile-row`+`interrupted-install`+`upgrade-while-running` 合并收敛，注册冒烟总数 **30 → 21**（`MAX_SMOKES = 21`）；
-  - `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout`（含 `client-error-chain` 负控实红→全绿 + 42 项布局审计 + `company-host.log` 核验）**ALL PASS**；`vendor/dsh/` 0 字节改动；详细验证链与独立盲审结论见 [Wave 3 实施 Note](../../../notes/implemented/2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)。
+  - `source run/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout`（含 `client-error-chain` 负控实红→全绿 + 42 项布局审计 + `company-host.log` 核验）**ALL PASS**；`vendor/dsh/` 0 字节改动；详细验证链与独立盲审结论见 [Wave 3 实施 Note](../../../notes/implemented/testing/2026-11-29-test-assets-wave3-host-testkit-and-lanes.md)。
 
 ## 关闭条件
 

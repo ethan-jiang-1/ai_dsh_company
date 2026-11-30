@@ -7,7 +7,7 @@ opened: 2026-11-10
 
 > 立卡：2026-11-10 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 语义审（对照验收 5 条）+ keyless/verify/typecheck/full test/preset-smoke 实跑，证据见 Note
 >
-> **结论/去向**：note — [Note](../../../notes/implemented/2026-11-10-sa-sqa-method-packs.md)。
+> **结论/去向**：note — [Note](../../../notes/implemented/feature/2026-11-10-sa-sqa-method-packs.md)。
 >
 > 上游研究：[SA/SQA 方法包](../../_archive/research/org-coordination-topology/2026-11-10-sa-sqa-method-packs.md)；
 > 组织拓扑 [README](../../_archive/research/org-coordination-topology/README.md)。
@@ -30,7 +30,7 @@ blocker 怎么升级」，让硬软动议能按需跑系统架构/V&V；不恢�
   `git show bf04ab1c:packages/company-pack/presets/system-architect/skills/systems-architecture/SKILL.md`
   与 `.../system-qa/skills/vv-playbook/SKILL.md` 取（不链历史 blob，避免当前树无文件）。
 - 旧 SA = 架构作者（SyRS/IRS/architecture）；旧 SQA = V&V 计划作者 + 独立评审，否决直达 CEO
-  （[退役 Note](../../../notes/implemented/2026-11-09-retire-sa-sqa.md)）。
+  （[退役 Note](../../../notes/implemented/simplification/2026-11-09-retire-sa-sqa.md)）。
 - 质量环：verifier `write:false` / `edit:false` / 无 bash
   （[`quality-loop-verifier/agent.cordis.yml:44-51`](../../../packages/company-pack/presets/quality-loop-verifier/agent.cordis.yml)）；
   方法必须点名 `<pack>@<version>`，没有默认包
@@ -91,7 +91,7 @@ starter 安装 + keyless method fixture + 一次真模型质量环；不恢复�
   `content/manifest.json` 列四份；`pnpm verify` 全绿。
 - blocker 升级合同写进两侧方法包与 quality-loop skill/VP-Eng persona；不恢复旧 SA/SQA persona。
 - `pnpm test`、`pnpm typecheck`、`preset-smoke` 绿；Note 落
-  `notes/implemented/2026-11-10-sa-sqa-method-packs.md`；卡归档。
+  `notes/implemented/feature/2026-11-10-sa-sqa-method-packs.md`；卡归档。
 
 ## 关闭条件
 

@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（提醒静默失效：`/req check` 有一处专门比对「动议声明的层」与「产品类型支持的层」，但声明是用一条**独立**的正则拆分器读的——写成 YAML 序列 `[MRD, SyRS]` 或加引号时，拆分结果里带 `[`/`"`，`isLayer` 全部过滤掉，于是「不支持层」既不提醒也不报错；而同一份 `meta.md` 的层范围在 `checkRequirements` 里用的是 `parseList`（认方括号），两处对同一个 `layers:` 行得出不同集合）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（与 parseList 同集合）
 >
-> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：layers 列表同口径）
+> **留痕**：Note [2026-11-24-meta-single-source-and-presence-parity](../../../notes/implemented/bug-fix/2026-11-24-meta-single-source-and-presence-parity.md)（批次 370..376：layers 列表同口径）
 
 ## 症状
 

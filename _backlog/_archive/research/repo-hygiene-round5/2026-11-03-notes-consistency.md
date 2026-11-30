@@ -16,9 +16,9 @@ intent: "D4 高腐化面的 notes 分诊（2026-11-03）：A- 收口/客户端�
 | 机制 | 现行 owner |
 |---|---|
 | 七维评分 | [round5 卡](../../settled_issues/2026-11-03-repo-hygiene-round5.md) 的 fresh 复评（D4 B-，不是全 A-） |
-| 页面错误→host 日志 | [D6 断链修复](../../../../notes/archived/2026-11-03-d6-client-error-chain-fix.md) + `checks/lanes/client-error-chain.entry.mjs` |
-| v3 公司盘 / 内容 | [v3 native entry](../../../../notes/implemented/2026-11-01-plugin-as-product-v3-native-entry.md)、`packages/company-pack/content/README.md` |
-| CompanyView | 已删；[D2 removal Note](../../../../notes/archived/2026-11-03-d2-companyview-removal.md) |
+| 页面错误→host 日志 | [D6 断链修复](../../../../notes/archived/bug-fix/2026-11-03-d6-client-error-chain-fix.md) + `checks/lanes/client-error-chain.entry.mjs` |
+| v3 公司盘 / 内容 | [v3 native entry](../../../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md)、`packages/company-pack/content/README.md` |
+| CompanyView | 已删；[D2 removal Note](../../../../notes/archived/simplification/2026-11-03-d2-companyview-removal.md) |
 | 发布 READY | [release.md](../../../../docs/contracts/release.md) §版本纪律（点态） |
 
 ## 分类与执行
@@ -35,7 +35,7 @@ intent: "D4 高腐化面的 notes 分诊（2026-11-03）：A- 收口/客户端�
 
 ## 硬矛盾（已消解）
 
-- 旧：`notes/archived/receipts/2026-11-03-a-minus-closeout.md:1` “七维全部达到 A-”。
+- 旧：`snapshots/receipts/2026-11-03-a-minus-closeout.md:1` “七维全部达到 A-”。
   新：`_backlog/_archive/settled_issues/2026-11-03-repo-hygiene-round5.md:14` fresh 复评 D1 B+ / D2 B+ / D3 B+ / D4 B- / D5 B+ / D6 A- / D7 B。
   判：**fresh 复评赢**；A- 文只作历史收口，已 banner。
 
@@ -52,7 +52,7 @@ orphans: 70（未分类；见下）
 
 - **70 篇零入链**：含大量 release 收据（0.7.x/0.8.x）、批次流水、单点实现记录。按 notes/README，
   “目录树 + 全文检索就是清单”，零入链本身不是删除判据；全量分诊需逐篇抽 claim，独立轮做。
-- **release 收据**（0.8.0–0.8.4 等）：是否迁 `notes/archived/receipts/` 需用户点头后才能批量移动；
+- **release 收据**（0.8.0–0.8.4 等）：是否迁 `snapshots/receipts/` 需用户点头后才能批量移动；
   本轮只固定“发布 Note 保留 READY 行 + tag”的事实落点。
 - **v3 之前的机制长文**：决定正文冻结，不改写；只改路径/符号这类事实落点（D38）。
 

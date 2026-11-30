@@ -8,7 +8,7 @@ opened: 2026-11-11
 
 > 严重级别：P2（次要）｜发现：2026-11-11｜状态：已修
 >
-> **留痕**：Note — [经营侧方法契约](../../../notes/implemented/2026-11-11-method-contract-type-facts.md)
+> **留痕**：Note — [经营侧方法契约](../../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)
 >
 > **审查**：agent — 已修判定逐条对照 + `pnpm verify` / `pnpm test` / `pnpm typecheck` / `preset-smoke` 实跑；证据见「修复与验证」
 >
@@ -83,4 +83,4 @@ node _backlog/_archive/research/two-product-structure-audit/experiments/e7-evide
 - `tests/presets` 钉住“配置缺口”与 roster.md，删除旧的“写不出人名 = 没人”断言。
 - E7 复跑：`owners <待填>=8` 仍是部署状态；但 skill 不再把它判成“没人”，改为配置缺口。
 - `pnpm verify` ALL PASS；`preset-smoke` ALL PASS。
-- 证据 = [Note](../../../notes/implemented/2026-11-11-method-contract-type-facts.md)「验证」节。
+- 证据 = [Note](../../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)「验证」节。

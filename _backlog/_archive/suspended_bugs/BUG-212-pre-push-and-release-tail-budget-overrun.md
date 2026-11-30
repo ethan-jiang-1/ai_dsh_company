@@ -9,7 +9,7 @@ opened: 2026-11-17
 > 严重级别：P2（次要；但每次 push 都走）｜发现：2026-11-17｜状态：待修（挂起）｜docs-only 快速路径已修；pre-push 46s 预算成本-only，触发器见卡尾｜审查：—
 >
 > **关联**：用户本轮收尾指令（「尾巴上验证的 CI/过程是不是比较长……毕竟经常用」）。
-> **留痕**：[release docs-only Note](../../../notes/implemented/2026-11-18-release-docs-only-and-pre-push-budget.md)。
+> **留痕**：[release docs-only Note](../../../notes/implemented/process/2026-11-18-release-docs-only-and-pre-push-budget.md)。
 
 ## 症状
 

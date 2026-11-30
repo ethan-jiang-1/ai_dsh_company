@@ -8,7 +8,7 @@ opened: 2026-11-23
 
 > 严重级别：P2（边界契约绕过：与 `/delivery check` 和同文件的 `resolveProductType` 口径不一致，`meta.md` 写 `deliveryMode: ..` 或 `../product-types/business-software` 会被 `/req check` 当成有效交付模式放行）｜发现：2026-11-23｜状态：已修｜审查：agent — 逐条核对已修判定（与 `/delivery check` 同口径，构造值全部回 error）
 >
-> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 2 host 校验口径；机械修复）。
+> **留痕**：Note [2026-11-23-quality-defenses-bugfix-batch](../../../notes/implemented/bug-fix/2026-11-23-quality-defenses-bugfix-batch.md)（顺位 2 host 校验口径；机械修复）。
 
 ## 症状
 

@@ -33,7 +33,7 @@ intent: 盘点问题/缺陷从发现到留痕的实际覆盖——卡、Note、�
 
 ### 2. 数字：留痕率与落点
 
-- 53 张已修缺陷卡中，**20 张**卡上链到 `notes/`。P1 的 [BUG-041](../../fixed_bugs/BUG-041-host-restart-orphans-inflight-child.md) 正文提到「收口 Note」，但没有链接；真正的理由在 [探索 Note](../../../../notes/implemented/2026-11-08-workflow-subagent-exploration-fixes.md)。
+- 53 张已修缺陷卡中，**20 张**卡上链到 `notes/`。P1 的 [BUG-041](../../fixed_bugs/BUG-041-host-restart-orphans-inflight-child.md) 正文提到「收口 Note」，但没有链接；真正的理由在 [探索 Note](../../../../notes/implemented/testing/2026-11-08-workflow-subagent-exploration-fixes.md)。
 - 96 张已结问题卡中，**79 张**链到 `notes/`；**13 张** `去向=note`，其中 **2 张**的落点是同目录同名卡：
   - [2026-11-08-vpeng-workflow-channel.md](../../settled_issues/2026-11-08-vpeng-workflow-channel.md) 第 10 行；
   - [2026-11-08-user-facing-readme-and-first-use.md](../../settled_issues/2026-11-08-user-facing-readme-and-first-use.md) 第 10 行。

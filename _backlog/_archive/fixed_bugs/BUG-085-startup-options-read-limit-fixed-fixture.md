@@ -9,7 +9,7 @@ opened: 2026-11-12
 > 严重级别：P2（次要）｜发现：2026-11-12｜状态：已修｜审查：agent — 见 Note
 >
 > **关联**：[启动策略 + wiki 回归/探索卡](../settled_issues/2026-11-12-startup-strategy-wiki-regression-exploration.md)（A3 / H10）
-> **留痕**：Note [2026-11-12-startup-strategy-wiki-bug-sweep](../../../notes/implemented/2026-11-12-startup-strategy-wiki-bug-sweep.md)
+> **留痕**：Note [2026-11-12-startup-strategy-wiki-bug-sweep](../../../notes/implemented/bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md)
 
 ## 症状
 
@@ -61,7 +61,7 @@ node --import tsx/esm runtime/tmp/explore-startup-a3.mts
 ## 修复关联
 
 - 发现于 A3；与 H10 一致。
-- 同族教训：Note [`2026-11-12-startup-settings`](../../../notes/implemented/2026-11-12-startup-settings.md) 的「13→19 行截断」实修；本卡是同一根因在内容增长面的复发。
+- 同族教训：Note [`2026-11-12-startup-settings`](../../../notes/implemented/feature/2026-11-12-startup-settings.md) 的「13→19 行截断」实修；本卡是同一根因在内容增长面的复发。
 - 2026-11-12 实跑：读上限改回 64 → 最坏形状 1 failed；解析折空 → 截断用例 1 failed；复原 → 24 passed + 真实 content 预算 spec。
 
 ## 已修判定

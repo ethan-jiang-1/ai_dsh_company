@@ -2,7 +2,7 @@
 # 设计依据：docs/architecture.md「组合层」；**R1 实证修正**：preset 是自包含组合（仓库内，不随包）
 #   （DSH 无 patch 继承，shipped standard 自己声明全部工具行）——**工具行必须随 preset 声明**，
 #   否则会话只拿到全局 bundle 的少数行（R1 首跑：CEO 只有 10 个团队工具，读不了文件、写不出交付物）。
-# 文案定稿：notes/implemented/2026-11-10-role-content-rationale.md §1（R1：CEO 个体，非职能模板）。（仓库内，不随包）
+# 文案定稿：notes/implemented/architecture/2026-11-10-role-content-rationale.md §1（R1：CEO 个体，非职能模板）。（仓库内，不随包）
 
 # ① 身份：persona row，shadow 掉部署默认人格，只对本 preset 的会话生效
 - insert:

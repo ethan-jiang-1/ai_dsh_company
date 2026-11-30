@@ -7,7 +7,7 @@ opened: 2026-11-11
 
 > 立卡：2026-11-11 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 语义审（两轴/模式边界 + 测试矩阵）+ verify/test/typecheck/preset-smoke/two-axis-gates-smoke 实跑，证据见 Note
 >
-> **结论/去向**：note — [交付模式轴 Note](../../../notes/implemented/2026-11-11-delivery-mode-axis.md)。
+> **结论/去向**：note — [交付模式轴 Note](../../../notes/implemented/architecture/2026-11-11-delivery-mode-axis.md)。
 >
 > 上游研究：[两产品结构审计](../research/two-product-structure-audit/README.md)（D-02 / E14）；
 > 用户 2026-11-11 指令：project-services 很常见，应做成 content 一等能力；managed-service 补第二个模式；

@@ -42,7 +42,7 @@
 [lib](./lib/) 保存 judge-wide 判据（作者/交付物核对、覆盖基线、分层与面判据、回放与快照判据、密钥与 token 扫描）；[gates/lib](gates/lib/) / [lanes/lib](lanes/lib/) 是 gate-local / lane-local 支撑（只许各自子树 import）；跨面共享地基住 [tools/lib](../tools/lib/)（core/ 路径与会话、probe/ 探针骨架、注册表等）；真实驱动住 [tools/drivers](../tools/drivers/)。
 驱动不进入 keyless spec，准入由 [分层守卫](../tests/repo/structure/layering.spec.ts) 检查。
 
-目录取舍见 [driver-purpose-top-level](../notes/archived/2026-10-07-driver-purpose-top-level.md)；顶层导航 = [项目地图](../docs/README.md)。
+目录取舍见 [driver-purpose-top-level](../notes/archived/process/2026-10-07-driver-purpose-top-level.md)；顶层导航 = [项目地图](../docs/README.md)。
 
 ## 待触发复查（触发条件 → 该做什么）
 
@@ -50,8 +50,8 @@
 
 | 触发条件 | 该做什么 |
 |---|---|
-| 真实盘**待处理 > 30 条**（或已采纳 > 5 个） | 折叠开始挡东西 ⇒ 先决定上**筛选**（优先于分页）。量法 `ls company-workspace/.dsh-company/cultivation/records \| wc -l`；依据 = [场景轮 Note](../notes/archived/2026-10-18-cultivation-scenario-audit.md) 追加十四 |
-| 再攒 **~20 场真实收口仍 0 次自发提案** | 考虑在 persona/技能加一句引导（先查是不是被别的机制压住）。先跑 `pnpm diagnose --tree` 统计 `cultivation_propose` 工具频次；依据 = [cultivation-scenario-audit](../notes/archived/2026-10-18-cultivation-scenario-audit.md) 追加十六 |
+| 真实盘**待处理 > 30 条**（或已采纳 > 5 个） | 折叠开始挡东西 ⇒ 先决定上**筛选**（优先于分页）。量法 `ls company-workspace/.dsh-company/cultivation/records \| wc -l`；依据 = [场景轮 Note](../notes/archived/bug-fix/2026-10-18-cultivation-scenario-audit.md) 追加十四 |
+| 再攒 **~20 场真实收口仍 0 次自发提案** | 考虑在 persona/技能加一句引导（先查是不是被别的机制压住）。先跑 `pnpm diagnose --tree` 统计 `cultivation_propose` 工具频次；依据 = [cultivation-scenario-audit](../notes/archived/bug-fix/2026-10-18-cultivation-scenario-audit.md) 追加十六 |
 | **升 pin** 或动培养面（面板 / host / preset 工具行） | 复跑真入口：[ui-scene-smoke](lanes/ui-scene.entry.mjs) `--isolated --audit-layout`（`--steps` 复现点击）；培养与交互/切语/归档由 `tests/client/cultivation/`、`tests/host/cultivation/` 与 [company-slot-interactions.spec](../tests/client/company-slot-interactions.spec.ts) 秒级兜底；动 preset 另跑 [preset-smoke](lanes/preset.entry.mjs) |
-| 想复核**问询窗口 120s** 还要不要改 | `node probes/analyze/ask-latency-probe.mjs`（只读报数，不改配置）；依据 = [BUG-021 Note](../notes/archived/2026-10-18-bug021-timed-user-question.md) |
-| 命令面行为 / 事件形状要变 | 先看 S12（故障注入恢复）与 `probes/lib/question-stop.mjs` 的形状漂移判据——它们会先红；依据 = [BUG-022 Note](../notes/archived/2026-10-18-bug022-question-stop-guard.md) |
+| 想复核**问询窗口 120s** 还要不要改 | `node probes/analyze/ask-latency-probe.mjs`（只读报数，不改配置）；依据 = [BUG-021 Note](../notes/archived/bug-fix/2026-10-18-bug021-timed-user-question.md) |
+| 命令面行为 / 事件形状要变 | 先看 S12（故障注入恢复）与 `probes/lib/question-stop.mjs` 的形状漂移判据——它们会先红；依据 = [BUG-022 Note](../notes/archived/bug-fix/2026-10-18-bug022-question-stop-guard.md) |

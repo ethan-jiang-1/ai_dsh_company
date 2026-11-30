@@ -13,8 +13,8 @@
 | worker（角色底下干活的一次性代理） | one-shot subagent（`dsh-tool-subagent`，spawn provider） | `packages/subagent/tool-subagent/README.md` |
 | 派活/汇报线 | 命名委托工具（通道 A / M2） | 同上（per-instance persona 教义在其 README） |
 | 会议/任务板/邮箱 | Agent Teams（`ctx.agentTeams`，experimental） | `packages/experimental/agent-team` + `packages/experimental/tool-agent-team` + `vendor/dsh/docs/subsystems/agent-team.md` |
-| 原生四通道 / 组织别名 A/B/D | `spawn`（A 命名委托）/ `fork` / `workflow`（D，只在 vp-eng 同身份扇出）/ `team`（B Agent Teams）；C（dsh-sdk）未启用 | [architecture.md](../architecture.md) 协作通道表 + [architecture Note](../../notes/implemented/2026-11-10-architecture-rationale.md) §3 |
-| M1–M4（用法/编排） | 人中继 / 隔离委托 / SDK 编排器 / 团队（roles-isolation §3） | [roles-isolation.md](../../notes/implemented/2026-11-10-roles-isolation-rationale.md) §3 选型速查 |
+| 原生四通道 / 组织别名 A/B/D | `spawn`（A 命名委托）/ `fork` / `workflow`（D，只在 vp-eng 同身份扇出）/ `team`（B Agent Teams）；C（dsh-sdk）未启用 | [architecture.md](../architecture.md) 协作通道表 + [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §3 |
+| M1–M4（用法/编排） | 人中继 / 隔离委托 / SDK 编排器 / 团队（roles-isolation §3） | [roles-isolation.md](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) §3 选型速查 |
 | 公司页签 / 总部（HQ） | 右栏聚合页签（作战板/团队/档案，浮窗交由原生 `<DockLayout>`）+ 左侧全局「梦之队总部」（`sidebar.panellist` + `main`）+ 培养入口（[client-ui.md](../contracts/client-ui.md)） | `packages/client/ui-sidebar-right` + `packages/client/ui-layout` + `packages/client/ui-dockkit` |
 | 交付物 / 成品 | `present` 工具的 explicit deliveries（**成品 = present 过的 final**；三态合同 = demo.md） | `packages/client/ui-deliverables` |
 | 观察窗 / 驾驶舱 / 驾驶座 | 人侧 Web 窗口三别名（「驾驶舱」为早期历史称呼，统一称观察窗） | `apps/web`；词表 = [orient.md](../guides/orient.md) |

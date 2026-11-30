@@ -9,7 +9,7 @@ opened: 2026-11-12
 > 严重级别：P2（次要）｜发现：2026-11-12｜状态：已修｜审查：agent — 见 Note
 >
 > **关联**：[启动策略 + wiki 回归/探索卡](../settled_issues/2026-11-12-startup-strategy-wiki-regression-exploration.md)（A5 / H12）
-> **留痕**：Note [2026-11-12-startup-strategy-wiki-bug-sweep](../../../notes/implemented/2026-11-12-startup-strategy-wiki-bug-sweep.md)
+> **留痕**：Note [2026-11-12-startup-strategy-wiki-bug-sweep](../../../notes/implemented/bug-fix/2026-11-12-startup-strategy-wiki-bug-sweep.md)
 
 ## 症状
 

@@ -8,7 +8,7 @@ opened: 2026-11-24
 
 > 严重级别：P2（跨消费者同一份数据两种结论：台账面板把列数不符的行报成坏行并说「共 N 场」少报，同一行的首列却进了「已入账」集合，让成品目录把一条**台账里根本不存在的行**标成 `ledgered: true`）｜发现：2026-11-24｜状态：已修｜审查：agent — 逐条核对已修判定（行有效性单一判据）
 >
-> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369）
+> **留痕**：Note [2026-11-24-boundary-window-and-bad-shape-batch](../../../notes/implemented/bug-fix/2026-11-24-boundary-window-and-bad-shape-batch.md)（批次 360..369）
 
 ## 症状
 

@@ -7,7 +7,7 @@ opened: 2026-11-23
 
 > 立卡：2026-11-23 ｜ 状态：已结 ｜ 类型：Task ｜ 毕业：做 ｜ 批准：用户 2026-11-23「同意按这个落地，记着需要高质量的落地」「先提交一下git, 好的，没问题，我看你都已经搞得很清楚了，那我们就set up goal 推动落地吧」（R1/R2/R3 直接设为阻断防线、R4 保留只读基线） ｜ 可关闭：是 ｜ 审查：agent（独立只读盲审 `817492aa-e94a-4732-8f2a-3ea225b30465` 发现 2 阻断 + 4 非阻断，已全部修复并复验通过）
 >
-> **结论/去向**：`note` — [实施Note](../../../notes/implemented/2026-11-23-client-static-guards-and-contract-sweep.md)
+> **结论/去向**：`note` — [实施Note](../../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md)
 >
 > 来源：[缺陷预防与非 E2E 发现手段研究](../research/bug-prevention-and-discovery/README.md)（特别是 [实盘可行性核验与自研定制工具方案](../research/bug-prevention-and-discovery/2026-11-23-custom-linters-and-feasibility-audit.md)）。
 
@@ -95,5 +95,5 @@ opened: 2026-11-23
 
 ## 落地证据
 
-- **系统改动面**：[`.oxlintrc.json`](../../../.oxlintrc.json)、[`package.json`](../../../package.json)、[`checks/lib/company-static-audit.mjs`](../../../checks/lib/company-static-audit.mjs)、[`checks/audit/company-static-audit.mjs`](../../../checks/audit/company-static-audit.mjs)、[`packages/company-pack/src/client/`](../../../packages/company-pack/src/client/index.ts)、[`packages/company-pack/src/lib/presence/attention.ts`](../../../packages/company-pack/src/lib/presence/attention.ts)、[`tests/tools/company-static-audit.spec.ts`](../../../tests/tools/company-static-audit.spec.ts)、[`tests/client/i18n/`](../../../tests/client/tabs/company-panels.spec.ts)、[`tests/client/company-client-composition.spec.ts`](../../../tests/client/company-client-composition.spec.ts)、[`notes/implemented/2026-11-23-client-static-guards-and-contract-sweep.md`](../../../notes/implemented/2026-11-23-client-static-guards-and-contract-sweep.md)。
+- **系统改动面**：[`.oxlintrc.json`](../../../.oxlintrc.json)、[`package.json`](../../../package.json)、[`checks/lib/company-static-audit.mjs`](../../../checks/lib/company-static-audit.mjs)、[`checks/audit/company-static-audit.mjs`](../../../checks/audit/company-static-audit.mjs)、[`packages/company-pack/src/client/`](../../../packages/company-pack/src/client/index.ts)、[`packages/company-pack/src/lib/presence/attention.ts`](../../../packages/company-pack/src/lib/presence/attention.ts)、[`tests/tools/company-static-audit.spec.ts`](../../../tests/tools/company-static-audit.spec.ts)、[`tests/client/i18n/`](../../../tests/client/tabs/company-panels.spec.ts)、[`tests/client/company-client-composition.spec.ts`](../../../tests/client/company-client-composition.spec.ts)、[`notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md`](../../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md)。
 - **实跑命令**：`pnpm lint`（0 errors/warnings + static-audit 0 violations）、`pnpm typecheck`、`pnpm coverage:ratchet`（283/283 files, 2629 tests PASS, 212 文件覆盖率棘轮 PASS）、`pnpm verify`、`pnpm dup`（0 clones）、`pnpm test:checks`（11 PASS / 0 FAIL）、`ui-scene.entry.mjs --isolated --expected` & `--isolated --lang en`（ALL PASS）。

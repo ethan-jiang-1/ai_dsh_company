@@ -99,14 +99,14 @@ describe('live 指针：tests/*.spec.ts 字面量必须现行', () => {
   })
 
   it('ui-trajectory Note 的验证命令指到现行 spec（BUG-188）', () => {
-    const note = readFileSync(join(ROOT, 'notes/implemented/2026-11-02-remove-trajectory-terminal-ui.md'), 'utf8')
+    const note = readFileSync(join(ROOT, 'notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md'), 'utf8')
     expect(note).toContain('tests/ui/ui-surface.spec.ts')
     expect(note).not.toContain('tests/host/ui-surface.spec.ts')
     expect(isRepoFile('tests/ui/ui-surface.spec.ts')).toBe(true)
   })
 
   it('i18n Note 的 generic-english 落点指到现行 spec（BUG-189）', () => {
-    const note = readFileSync(join(ROOT, 'notes/implemented/2026-11-12-i18n-expression-role-pilot.md'), 'utf8')
+    const note = readFileSync(join(ROOT, 'notes/implemented/feature/2026-11-12-i18n-expression-role-pilot.md'), 'utf8')
     expect(note).toContain('tests/content/content-english.spec.ts')
     expect(note).not.toContain('tests/content/generic-english.spec.ts')
     expect(isRepoFile('tests/content/content-english.spec.ts')).toBe(true)
