@@ -59,7 +59,7 @@
 
 ## 4. 资产所有权
 
-- 证据三分法：**回放场景**（会话录制 + 期望，`snapshot.yml`）/ **归档证据**（日期目录，追加不改写）/ **视觉夹具**（合成输入，零模型）——树的规则唯一家 = [snapshots/README.md](../snapshots/README.md)。
+- 证据分类与各类归属——定义、与 vendor `snapshots/` 的关系、树的规则唯一家 = [snapshots/README.md](../snapshots/README.md)（正名取舍 = [Note](../notes/implemented/2026-11-30-snapshots-annex-renaming.md)）。
 - `workspace.expected/` **独立编写**（与录制解耦）——防"同一录制既当回放输入又当期望的一致作弊"。
 - `candidate-scan-corpus` 已随真实证据移出产品仓，恢复语料时以 `labels.md` 为判据家。
 

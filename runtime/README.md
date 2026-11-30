@@ -48,8 +48,8 @@
 `harness-home/`，workspace 是仓库根 `company-workspace/`（整树 gitignored；制度件符号链接指回 pack）。
 定义、升级口径与 base/grown 分层唯一家 = [运行态地图 §二·五](../docs/architecture.md)。
 
-**run trace** = 一次运行的四件套**追溯视图（引用不复制）**：字段与引用规则唯一家 =
-[snapshots/README](../snapshots/README.md)「Run trace 引用合同」节；live 权威 = DSH session + workspace。
+**run trace** = 一次运行的四件套**追溯视图（引用不复制）**：四件套定义与 `pnpm orient --scenario` 用法唯一家 =
+[orient](../docs/guides/orient.md)；可算场景清单 = [snapshots/README](../snapshots/README.md)；live 权威 = DSH session + workspace。
 别把 run trace 复制成目录（那是否决过的第二权威）。
 
 ## 五、保留与清扫（2026-10-23 立）

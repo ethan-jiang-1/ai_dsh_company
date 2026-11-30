@@ -42,7 +42,7 @@
 
 - **公司状态与 home 边界**：`<workspace>/.dsh-company/` 存业务状态（`kb/`、`deliverables/`、`cultivation/`、`logs/`、`exports/`、`overrides/`、`bundle.json` v3），升级只补缺不覆盖；home 只留 DSH 运行时与治理（sessions、凭据、workspace 登记、lease、方法层、身份备份）。一个安装可顺序服务多个 workspace；不同公司新开 `DSH_HOME`。
 - **首跑常见误区**：headless 通用 CLI 不会自动挂载公司 preset；进程 cwd ≠ 会话 cwd；启动成功 ≠ preset 全部挂载（挂载证据 = `checks/lanes/preset.entry.mjs`）；排练盘 `runtime/rehearsal-workspace/` 不混真盘（详见 [run-ops.md](./guides/run-ops.md)）。
-- **run trace**：一次运行的四件套追溯视图（引用不复制），契约见 [snapshots/README](../snapshots/README.md)。
+- **run trace**：上表四轴在一次运行里的追溯视图（引用不复制），由 `pnpm orient --scenario <kind>/<场景>` 按场景算（用法 = [orient](./guides/orient.md)）；可算场景清单 = [snapshots/README](../snapshots/README.md)。
 
 ## 3. 协作四通道与 KB 三载体
 
