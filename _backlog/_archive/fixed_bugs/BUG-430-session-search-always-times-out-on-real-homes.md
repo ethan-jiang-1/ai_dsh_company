@@ -22,10 +22,18 @@ Error: tool call timed out after 30000ms
 
 ## 实测矩阵（2026-12-01，真模型 + 真 web 实例，`explore-evidence --drive`）
 
-| home | 语料 | 尝试次数 | 结果 |
+| 阶段 | 语料 | 尝试 | 结果 |
 |---|---|---|---|
-| dev home（`runtime/harness-home`） | 4497 场会话 / 247MB，索引里 1,836 场 | **12/12** | 全部 `timed out`（默认 30s ×7、`searchTimeoutMs=120000` ×3、`openAt:startup` + 60s ×2） |
-| 隔离 fresh home（`--isolated`） | 2 场 | 1/1 | **成功返回**（`isError: false`） |
+| 阶段 A：索引停在 1,836（盘上 4,453） | 247MB | 12 | 全部 `timed out`（30s ×7、120s ×3、`openAt:startup`+60s ×2） |
+| 阶段 B：一次 300s 调用把索引推到 **4,509**（盘上 4,453） | 343MB | 1 | **仍然 `timed out after 300000ms`**（同一次调用还顺带把索引写大了） |
+| 阶段 C：索引已到 4,509 后再跑 | 343MB | 3 | 30s ✗、300s ✗（**收敛之后也超时**） |
+| 隔离 fresh home 对照 | 2 场 | 1 | **成功返回**（`isError: false`） |
+
+**两阶段的读法（别混成一句「永远 1,836」）**：reconcile **会给索引增量**（阶段 A→B 涨了 2,673 行），
+说明它不是死锁；但**每次调用仍在 deadline 内跑不完**——阶段 C 是「索引已大于盘面、仍有 56 行待删」的状态，
+行数相等也不等于 reconcile 无事可做（vendor 按 revision/fingerprint 决定重读，`session-query-sqlite/src/index.ts:407-418`）。
+所以本文能下的结论只有一条：**在我们试过的任何 deadline 内，这个调用都回不来**；
+「是不是积压」没有被我证明——阶段 B 的增长恰恰说明它可能只是「太慢」。
 
 ## 已排除
 
@@ -39,7 +47,7 @@ Error: tool call timed out after 30000ms
 
 索引库 `persisted_sessions = 1,836`，盘上 `4,497` 场会话目录 —— **索引始终追不平**。而
 `session-query-sqlite` 的 reconcile 在**每次搜索的 deadline 内**跑（`_serialized` → `_reconcile`）：
-中途 abort ⇒ 事务不落盘 ⇒ 下次还要从头追 ⇒ 永远超时、永远 1,836。
+中途 abort ⇒ 这次调用的工作不计入返回结果，下一次仍要重跑同一批 ⇒ 观察到的是「每次调用都超时」。（阶段 B 说明增量并非不落盘，只是慢到任何试过的 deadline 都装不下。）
 
 三个已验证的旋钮都救不了：
 
@@ -96,8 +104,8 @@ node probes/analyze/explore-evidence-probe.mjs --drive --preset ceo \
 
 | 事实 | 数值 |
 |---|---|
-| 盘上会话 / 索引内会话（收敛后） | 4,453 / 4,509（索引已追平，甚至多 56 场） |
-| 三档 deadline 实测 | 30s ✗、120s ✗、**300s ✗（收敛后仍然超时）** |
+| 盘上会话 / 索引内会话（阶段 C） | 4,453 / 4,509（索引多于盘面 56 行 = 有 deletes 待写，不能叫「追平」） |
+| 三档 deadline 实测 | 30s ✗、120s ✗、**300s ✗（索引涨到 4,509 之后仍然超时）** |
 | 直接对索引跑 FTS5 | 0.07s / 592 命中（查询本身不是瓶颈） |
 | 语料全量读+解压（4,453 场） | ≈3.3s（也不是 IO 瓶颈） |
 | vendor 侧结构 | `searchSessions` → `_serialized` → **`_reconcile` 每次调用都跑**；`openAt: startup` 只挪开库不挪 reconcile |

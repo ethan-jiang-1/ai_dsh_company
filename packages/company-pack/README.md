@@ -22,7 +22,7 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 
 ## Verify
 
-- `dsh --profile company --dump-config`：能看到 `company-client` 与 `company-session-search` 行；
+- `dsh --profile company --dump-config`：能看到 `company-client` 行（会话检索组已于 2026-12-01 摘除，见 [Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)）；
 - 真启动一次：stderr 没有 `did not activate` / `skipping profile bundle`；
 - 安装当下（重启前）Plugins 页可见 bundle 已装；重启进入公司组合后本包禁用 `ui-plugin-manager` 精简左侧栏，改以侧栏品牌、默认 CEO 角色、右栏公司页签及启动日志零 broken preset（十一条 preset 均正常）为准；
 - 应用内安装的结果是 `application: applied`，或 `restart-required`（按提示重启后再验）；`failed` 才是失败。
@@ -69,8 +69,6 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
   `/prd check <目录名>` 校验 MRD/PRD 结构，`/req check <目录名>` 校验编号/层/追溯/退役词/计数（操作员命令，角色不自证）；
 - host 行：签字、工作区门、团队、present、日期/节律、公司 client 面、公司状态初始化、
   workspace 登记、handbook `systemPrompt.section`、成品目录/账本；
-- `company-session-search`（insert + isolate 组）：角色 `session_search` 工具 + 独立
-  `sessionQuery` provider；不替换 host 行，所以默认应用内安装能 live 应用；
 - `content/`：公司手册、模板、默认章程、状态默认值（只读插件内容，不 seed 到手写路径）；
 - 公司视图与一套公司页签（成品、台账、待办、培养等；清单 = 客户端注册面，不在文档枚举）。
 
@@ -98,7 +96,6 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 | 包 `C` | 无用户数据 | 安装包目录 | 升级整体替换；**绝不在包目录写 data/cache/日志** |
 | 公司状态 `W` | `.dsh-company/`：kb（公司/org/owners/台账/章程/journal）、deliverables、cultivation、logs、exports、overrides、`bundle.json`（v3，legacy 文件名） | 用户 workspace | 用户备份；状态只补缺，不覆盖 |
 | 宿主状态 `H` | `company/identity/<id>.json`（身份备份）、`company-pack.lock`、`logs/company-client-errors.log`、`company/ledger/<hash>.json`（presented 账本）、`company/methods/<role>/` | `<DSH_HOME>` | 不动；方法层/账本同 home |
-| 派生 `K` | 会话检索索引（SQLite FTS5）；单进程 owner、per profile | `<DSH_HOME>/cache/company/session-search-<profile>.db` | 可删可重建；不进备份；不跨 profile 共享 |
 | 会话 `S` | 会话日志由宿主拥有；header.cwd 含 workspace 绝对路径 | `<DSH_HOME>/sessions/` | 不动 |
 | 凭据 `X` | 不写入包；走 `<DSH_HOME>/.credentials.yaml` / 环境变量 | home | 用户管理；0600 |
 
@@ -140,7 +137,7 @@ rm -rf <DSH_HOME>/cache/company                        # 派生检索索引（�
 - **只支持 web 组合**：`company-client` 的 `inject` 声明 `workspaceRegistry`（由 web-app 组合提供）；base-only / headless profile 不加载本包。这不是缺陷，是本包的 app surface = Web（[release.md](../../docs/contracts/release.md) 六轴）。
 - **`dsh.client.inject` 的依赖边**（条数以 `package.json` 为准）= 本包 client 模块 factory 的依赖边：Cordis 激活顺序仍由服务 inject 决定；但浏览器模块 factory 会沿这些边在 consumer 前到达（vendor `packages/client/modules/src/client/system.ts` 的 `arriveGraphRow`）。删除需上游合同/证据，故保留。
 - **品牌只替换 name 槽**：client 面只占 `sidebar.brand.name`，保留官方 mark 与 `conversation.hero.brand.mark`；这是与 `ui-brand-official` 的 `single` 槽共存的最小侵入，不是“完整皮肤”。
-- **侧栏内容搜索保持 DSH 出厂行为**：本包不再替换 host 的 `session-query-sqlite`——改值替换会让默认的应用内安装（Plugins 页/`plugin_manager`）在 live recomposition 时报 `file-upload: Agent resolver is already registered`。`company-session-search` 隔离组只给角色 `session_search` 工具用；DSH 侧栏 `session/search` 保持出厂 `openAt: never`（有会话时搜索会报禁用），不是本包承诺。
+- **侧栏内容搜索保持 DSH 出厂行为**：本包不替换 host 的 `session-query-sqlite`——改值替换会让默认的应用内安装（Plugins 页/`plugin_manager`）在 live recomposition 时报 `file-upload: Agent resolver is already registered`。**本包也不再挂会话检索组**（2026-12-01：[BUG-430](../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md) 实测工具在真实 home 上三档 deadline 全超时）；DSH 侧栏 `session/search` 仍是出厂 `openAt: never`。
 - **侧栏角色色调只借平台令牌**：CEO 用 adaptive 的 `--dsw-alias-*` 品牌对（浅/深主题自动反转），其余五色用 **static 色相**（blue/green/amber/red/deepseek，固定值、两主题同观感）+ 按底色选的黑/白字（对比度实测见探针 G6）——**不是**上游策展的分类色板（那份仍缺，见角色身份 UX 提案开放问题 2），换主题观感不一致处即此债。
 - **侧栏角色标记受 16px 座位约束**：行首座位是**可共存的 list 格**（同格还有计划任务时钟，16px 跨度），故标记按 12px 设计、单字母（C/F/O/E/S/M）。与时钟同格时两者合计 28px > 座位 16px，靠"座位居中溢出 + 标题前 4px 间隙"恰好不撞标题盒（几何判据 = [cdp-probe](../../probes/browser-visual/cdp-probe.mjs) `--audit-layout` 与 `tests/client/ui/client-css.spec.ts`）；**再加第三个同格占用者、或把标记改宽，这条就破**。
 - **VP-Eng 组队的三道门**：根门 = Team Lead（可 `spawn_teammate` 带研发小队，成员继承 VP-Eng 组合、不是别的角色）；命名 child（`vp_eng`）不是 team member、不能 spawn，但能请 `vp_cmo`（depth 2）；CEO 团队里的 `vp-eng` teammate 受 CEO 的 `vp_cmo maxDepth 1` 限制——要整包就开 VP-Eng 根门。

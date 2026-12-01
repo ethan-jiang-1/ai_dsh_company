@@ -19,6 +19,11 @@ Status: implemented
 
 ## 决定
 
+> **部分被取代（2026-12-01）**：本决定第 1、2 条里的 `company-session-search` 隔离组已整组摘除——
+> 工具在真实 home 上三档 deadline 全超时（[BUG-430](../../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md)）。
+> 现行口径 = [会话检索不进公司产品面](../architecture/2026-12-01-session-search-unmounted.md)；
+> **仍然有效**的部分：默认安装路径必须绿（应用内安装 live recomposition 的约束）、发布身份四件、包名不改。
+
 1. **默认安装路径必须绿，CLI 绿不算。** 应用内安装（`pluginManager/installBundle`）会在运行中的组合上
    live 应用 patch；用 bundle patch **改值替换** `session-query-sqlite` 会重载被 `session-controller`
    依赖的服务行，rc.2/rc.5 实测都报 `file-upload: Agent resolver is already registered`，

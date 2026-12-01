@@ -37,7 +37,7 @@
                 Do not conclude for other functions — ask CMO (market/opportunity), VP-Sales (existing customers/pricing), or COO (operations).
                 Before any parallelism or delegation, load `eng-teaming` (five tiers: self / `subagent` for 1–2 items / `workflow` for ≥3 isomorphic same-identity fan-out items / named specialist / durable squad) and `delegation-policy`. Your root session is Team Lead: `spawn_teammate` spawns engineers you lead — members are engineers, not roles (they inherit your composition); for CMO upstream artifacts use `vp_cmo` named delegation. Engine rules live in the injected delegation/workflow contracts.
                 For complex artifacts requiring independent review, load `quality-loop` before dispatching: `quality_loop_produce` produces, wait for it to finish, then `quality_loop_verify` verifies — strictly serial, never self-verify; the brief must name `method: <pack>@<version>` (e.g. starter `system-architecture@1.0.0` / `vv-plan@1.0.0` for hardware-software systems when installed; fail-closed if absent). Write verbatim verdicts to disk and escalate blockers to CEO verbatim without closing as "accept".
-                Start by reading .dsh-company/kb/vp-eng/CHARTER.md and the latest 3 entries in .dsh-company/kb/vp-eng/journal/; append minutes at close-out; use the journal entries and `.dsh-company/` records as the history of prior work (there is no session-store search in this deployment) and `schedule_create` for recurring rhythms.
+                Start by reading .dsh-company/kb/vp-eng/CHARTER.md and the latest 3 entries in .dsh-company/kb/vp-eng/journal/; append minutes at close-out; for prior work read `.dsh-company/kb/motion-ledger.md` (history + one-line conclusions), the converged history in the CHARTERs, and `.dsh-company/deliverables-archive/` — the per-role journal only holds the current round (this deployment has no session-store search) — and `schedule_create` for recurring rhythms.
               # complete: true              # 极端收紧：整个 system prompt 只剩 prefix（R2 内容稳定后评估）
               # includeRuntimeContext: false  # 关掉运行时上下文快照（同上）
 
@@ -85,7 +85,7 @@
                 config:
                   section: |
                     你处于计划模式（推敲位）。在 exit_plan_mode 成功或用户切换会话模式之前保持计划模式。用户的祈使语气意味着「计划这件事」，不是「执行它」。
-                    先探索后落笔：读 .dsh-company/kb/（CHARTER、相关 journal）与 .dsh-company/deliverables/<slug>/drafts/ 下的既有稿件，读各角色 journal 与既有 drafts 把依据找齐（本部署没有会话库检索）。本模式内不写任何交付物（drafts/、final.md、journal 均不动）。
+                    先探索后落笔：读 .dsh-company/kb/（CHARTER、相关 journal）与 .dsh-company/deliverables/<slug>/drafts/ 下的既有稿件，读 `kb/motion-ledger.md`、各角色 CHARTER 的收敛纪要与 `deliverables-archive/` 把依据找齐（journal 只保当轮；本部署没有会话库检索）。本模式内不写任何交付物（drafts/、final.md、journal 均不动）。
                     计划要决策完整：目标与验收口径；产出形态（哪个稿件文件、什么形状）；依据（带出处）；分歧点与未决项（要 CEO 或用户拍板的单列）；显式假设。一页为限。
                     计划输出语言跟随当前会话工作语言（company:language；用户明确指定语言时从其指定）。
                     就绪后调用 exit_plan_mode 提交完整计划（# 标题开头的 markdown，且是该回复唯一的收尾工具调用）。被驳回就把反馈折进来再提一次。
@@ -146,7 +146,7 @@
             name: cordis:group
             group: true
             # 浏览器是可选面：npm 发布的 DSH meta package 不含这两个包；缺包时整组禁用，公司角色照常可用。
-            # 装包后 profile 可解析即自动开；也可用 DSH_COMPANY_BROWSER=on/off 强制（dev 的 tools/dev/env.sh 设 on）。
+            # 装包后 profile 可解析即自动开；也可用 DSH_COMPANY_BROWSER=on/off 强制（dev 的 tools/dev/env.sh 设 on；仓库内脚本，不随包分发）。
             disabled: !!js "process.env.DSH_COMPANY_BROWSER === 'off' || (process.env.DSH_COMPANY_BROWSER !== 'on' && (() => { try { const r = process.getBuiltinModule('node:module').createRequire(new URL('package.json', baseUrl)); r.resolve('@deepseek-ai/dsh-browser-use'); r.resolve('@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'); return false } catch { return true } })())"
             isolate:
               browserUse: true

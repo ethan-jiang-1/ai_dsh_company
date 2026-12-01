@@ -528,9 +528,9 @@ describe('会话检索：本部署不挂（BUG-430）', () => {
       .not.toMatch(/^- id: session-query-sqlite$/m)
   })
 
-  it('六个 preset 不再各持 tool-session-query 行（工具面收敛到 bundle 组）', () => {
+  it('六个 preset 都不持 tool-session-query 行（本部署根本不挂它）', () => {
     for (const role of [...ROLES, 'worker-researcher']) {
-      expect(roleYml(role), `${role} 仍有 tool-session-query 行；组内工具会与它重复注册`)
+      expect(roleYml(role), `${role} 持有 tool-session-query 行——本部署已不挂这支工具（BUG-430）`)
         .not.toMatch(/tool-session-query/)
     }
   })

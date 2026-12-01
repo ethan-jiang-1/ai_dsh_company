@@ -70,7 +70,7 @@ async function setupRealToolHost() {
   for (const name of [
     'read', 'write', 'edit', 'spawn_teammate', 'present',
     'request_signoff', 'cultivation_propose', 'workspace_doors',
-    'session_search', 'session_event_read', 'session_event_search',
+    'session_search' /* 历史夹具：该工具已于 2026-12-01 摘除（BUG-430），本用例只证明 guard 形状 */, 'session_event_read', 'session_event_search',
     'session_event_trace', 'session_trace',
     'create_goal', 'get_goal', 'update_goal',
     'cordis_inspect_list', 'cordis_inspect_query',

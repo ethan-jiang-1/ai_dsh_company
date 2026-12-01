@@ -52,7 +52,7 @@
 | <a id="d50"></a>D50 | 研究按研究题组织：题目录 + 题名页（问题/消费者/产出的卡/材料）；双索引一题一行；`backlog-liveness` 两级校验 | [research-topics Note](../notes/implemented/process/2026-10-30-backlog-research-topics.md) |
 | <a id="d51"></a>D51 | 插件即产品：`company` profile + workspace 自持 run bundle（v2 入口形状升为 D52；方法层/账本留 host 沿用） | [v2 manifest Note](../notes/archived/architecture/2026-11-01-plugin-as-product-v2-manifest.md) |
 | <a id="d52"></a>D52 | 插件即产品 v3：DSH-native 入口；无 launcher；内容在包；run bundle 与账本按 workspace 分区 | [v3 Note](../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) |
-| <a id="d53"></a>D53 | 会话检索 = bundle 内 insert + isolate 独立 provider 组；不替换 host 行（默认 in-app 安装约束） | [lifecycle Note](../notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md) |
+| <a id="d53"></a>D53 | 会话检索**不进公司产品面**（2026-12-01 起：工具在真实 home 三档 deadline 全超时，整组摘除）；不替换 host 行的安装约束仍然有效 | [session-search Note](../notes/implemented/architecture/2026-12-01-session-search-unmounted.md) |
 | <a id="d54"></a>D54 | 发布姿态 = MIT + npm 身份 + 市场 index 交接；npm publish 仍人工（[publish-handoff](./guides/publish-handoff.md)） | [lifecycle Note](../notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md) |
 | <a id="d55"></a>D55 | 发行版六轴与术语对齐：公司状态/run trace；发布字节装 `_dist`、sourceFingerprint；docs-first legacy 名 | [distribution-alignment Note](../notes/implemented/process/2026-11-02-distribution-alignment.md) |
 | <a id="d56"></a>D56 | backlog 五道门：issue `待落地`、研究题名页 `调研中/已定性`、去向封闭集与审查记录、门票由门禁钉住；不加 `落地中/待审` | [five-gates Note](../notes/implemented/process/2026-11-02-backlog-five-gates.md) |

@@ -438,6 +438,6 @@
 | 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:117；tests/presets/network-channel.spec.ts:121；tests/presets/network-channel.spec.ts:135；tests/presets/network-channel.spec.ts:150 |
 | 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:183 |
 | 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:166 |
-| 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:213；tests/presets/network-channel.spec.ts:246；tests/presets/quality-loop.spec.ts:85 |
+| 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:213；tests/presets/network-channel.spec.ts:259；tests/presets/quality-loop.spec.ts:85 |
 | 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts:82 |
 | 430 | 2026-12-01 | tests/presets/presets.spec.ts:510 |

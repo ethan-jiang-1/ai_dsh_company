@@ -208,12 +208,15 @@ try {
   //    host 的 `session/search` 保持出厂行为（`openAt: never`，可能空/禁用），不是本包承诺，
   //    所以本检查不调用它——本包承诺只有角色 `session_search` 工具（其索引在首次搜索时懒开）。
   // 会话检索组：2026-12-01 起**本部署不挂**（BUG-430：工具在真实 home 上 30s/120s/300s 全超时，
-  //   见 cordis.patch.yml 的说明块）。这条真挂载检查跟着反转：证明组/工具**都不在**组合里。
-  //   恢复条件 = 上游让 reconcile 可续跑或移出工具 deadline；届时把这里改回正向断言。
-  await check('session-search 组不挂（本部署，BUG-430）', async () => {
+  //   根因是 vendor `searchSessions` 每次调用都先跑 `_reconcile`；`openAt` 只挪开库不挪它）。
+  //   这条真挂载检查跟着反转：证明组/工具**都不在**组合里。恢复条件 = 上游让 reconcile 可续跑或
+  //   移出工具 deadline；届时把这里改回正向断言，并同步 tests/presets 的两条与六份 persona。
+  await check('session-search 组不挂（本部署；组合里零条目）', async () => {
     const inventory = await rpc(base, cookie, 'pluginInventory/list', {})
     const entries = inventory.entries ?? []
-    for (const idPart of ['company-session-query-sqlite', 'company-tool-session-query']) {
+    // fail-closed：空 inventory 下「找不到 = 通过」是真空绿，必须先证明清单本身读到了东西。
+    if (entries.length === 0) throw new Error('pluginInventory/list 返回空清单——无法判断组是否被挂回，按失败处理')
+    for (const idPart of ['company-session-query-sqlite', 'company-tool-session-query', 'company-session-search']) {
       const rows = entries.filter(entry => String(entry.entryId).includes(idPart))
       if (rows.length !== 0) throw new Error(`${idPart} 又被挂回（${String(rows.length)} 行）：先解决 BUG-430 的根因`)
     }

@@ -127,7 +127,6 @@ ${q('<workspace>/.dsh-company/')} 下。平时在界面里选 workspace 即可�
 | 包内内容 | 运行时代码、角色定义、${q('content/')}（手册/模板/默认章程/状态默认值）、语言包、图标、组合声明 | 维护者；只读 |
 | 用户 workspace | ${q('.dsh-company/')}：kb / deliverables / cultivation / logs / exports / overrides / ${q('bundle.json')}（v3，legacy 文件名） | 用户；可携带的公司状态 |
 | DSH home | ${q('profiles/company')}、sessions、凭据、workspace 登记、lease、${q('company/methods/')}、${q('company/ledger/')}、${q('company/identity/')} | DSH + host 治理 |
-| 派生索引 | ${q('<DSH_HOME>/cache/company/')} 下的会话检索索引（SQLite FTS5；单进程 owner） | 可删可重建；不进备份 |
 
 **报告在哪**：${q('deliverables/<日期>-<slug>/final.md')} 是定稿；过程稿在 ${q('drafts/')}；
 ${q('kb/deliverables-index.json')} 是生成索引（首启 / 交付后生成，未核的字段为 ${q('null')}，不冒充 false）。

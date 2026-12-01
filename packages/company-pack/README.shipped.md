@@ -39,7 +39,7 @@ Restart the profile you installed into, then start with the same entry point.
 
 ## Verify
 
-- `dsh --profile company --dump-config` lists the `company-client` and `company-session-search` rows.
+- `dsh --profile company --dump-config` lists the `company-client` row (the session-search group was removed on 2026-12-01, see the Note).
 - Starting the profile produces no `did not activate` / `skipping profile bundle` diagnostics.
 - Before restarting, the Plugins page shows `Dream Team Company Pack` installed; after restarting into the
   company profile, `cordis.patch.yml` disables `ui-plugin-manager` to streamline the sidebar, so verify via

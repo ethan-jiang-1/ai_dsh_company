@@ -229,18 +229,31 @@ describe('preset 网络通道不变量（BUG-425）', () => {
   it('公司内容面不再承诺会话库检索（session_search 已从本部署摘除）', () => {
     // BUG-430：那个工具在真实 home 上一次也回不来（30s/120s/300s 全超时），已从 cordis.patch.yml 摘除。
     // 承诺还在 = 角色每次查历史白烧一轮并挂 5 分钟（与 bash 那条同一失败类：内容承诺了机制做不到的事）。
-    const offenders: string[] = []
-    for (const file of [...collect(PRESETS, SKILL), ...collect(PRESETS, PRESET_YML), ...collect(CONTENT, SKILL), ...collect(CONTENT, PRESET_YML)]) {
-      for (const line of readFileSync(file, 'utf8').split('\n')) {
-        if (line.includes('session_search')) offenders.push(`${relative(ROOT, file)} → ${line.trim().slice(0, 100)}`)
+    // 覆盖 = **全部模型可见面**：presets 的 SKILL/yml + content 下的每一份 .md（手册、generic、模板、合同）。
+    const contentMd: string[] = []
+    const walkMd = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name)
+        if (entry.isDirectory()) { walkMd(full); continue }
+        if (entry.name.endsWith('.md')) contentMd.push(full)
       }
     }
-    expect(offenders).toEqual([])
-    // 补丁里也不许再挂那两条行（挂了就该有内容面承诺，反之亦然）
+    walkMd(CONTENT)
+    // fail-closed：一层都没扫到 = 路径写错，不能静默假绿。
+    expect(contentMd.length, 'content/**/*.md 一份都没扫到——扫描路径或目录结构变了').toBeGreaterThan(40)
+    const offenses: string[] = []
+    for (const file of [...collect(PRESETS, SKILL), ...collect(PRESETS, PRESET_YML), ...contentMd]) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (line.includes('session_search')) offenses.push(`${relative(ROOT, file)} → ${line.trim().slice(0, 100)}`)
+      }
+    }
+    expect(offenses).toEqual([])
+    // 补丁里也不许再挂那三行（只看声明行，注释里的来龙去脉不算）
     const patch = readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8')
     const declared = patch.split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
-    expect(declared.includes('company-tool-session-query'), 'patch 仍在声明那支工具').toBe(false)
-    expect(declared.includes('company-session-query-sqlite'), 'patch 仍在声明索引 provider').toBe(false)
+    for (const id of ['company-session-search', 'company-session-query-sqlite', 'company-tool-session-query']) {
+      expect(declared.includes(id), `patch 仍在声明 ${id}`).toBe(false)
+    }
   })
 
   it('模型可见正文不邀请角色用 shell（BUG-428）', () => {

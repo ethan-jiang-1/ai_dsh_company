@@ -124,7 +124,7 @@
 
 工具行逐 preset 声明（自包含；DSH 无 patch 继承）；行清单唯一源 = `presets/<role>/agent.cordis.yml`
 与 [cordis.patch.yml](../../packages/company-pack/cordis.patch.yml)；本文件不复刻枚举（D28）。
-四条不变式：⓪ **host 另装一道不属于任何 preset 行的闸**——公司会话的 fs 读围栏（`tools.pre-execute`，越出工作区即 `deny`；白名单 = pack 根 / 方法层 / 附件 / 工作区声明且有效的 wiki），见 [host-and-lib §4](./host-and-lib.md)；① 工具行必须写在 preset 里（会话检索是唯一例外，必须与 isolated provider 同组）；
+四条不变式：⓪ **host 另装一道不属于任何 preset 行的闸**——公司会话的 fs 读围栏（`tools.pre-execute`，越出工作区即 `deny`；白名单 = pack 根 / 方法层 / 附件 / 工作区声明且有效的 wiki），见 [host-and-lib §4](./host-and-lib.md)；① 工具行必须写在 preset 里（无例外；曾经的「会话检索组」已于 2026-12-01 摘除，见 [Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)）；
 ② `tool-web` 天生不继承，漏写 = 静默无联网；③ `maxDepth` / `agentPreset` / `subagent_fork` 的行级语义 =
 [delegation.md](./delegation.md) §1/§4；通道政策由 host 按能力面 + 座位注入的 capability header/section 给，header 没列的通道不可用（安装 ≠ 这个座位可用；support 不列 team，team 分 collaboration/spawn），不在 preset 行里复制。
 

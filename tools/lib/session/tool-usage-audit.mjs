@@ -24,7 +24,7 @@ export const DEPENDENCY_PROTECTED_TOOLS = new Set([
   'request_signoff',
   'ask_user_question',
   'todo_write',
-  'session_search',
+  'session_search',   // 2026-12-01 起本部署已不挂（BUG-430）；保留在名单只为读历史会话时不误报
   'schedule_create',
   'schedule_list',
   'schedule_update',

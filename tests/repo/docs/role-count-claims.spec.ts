@@ -6,7 +6,7 @@
  * 判据 = 六个公司角色都声明 `preset-clock`，且随包补丁注释不再出现“五个角色”。
  *
  * 证明不了：运行时真的挂上了六条 preset-clock——真挂载归 preset-smoke；
- * `session_search` 是 bundle 组工具，不在 preset 行里逐个声明，故本 spec 不数它。
+ * `session_search`（及其隔离组）已于 2026-12-01 从本部署摘除（BUG-430）；历史会话里的计数不含它。
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'

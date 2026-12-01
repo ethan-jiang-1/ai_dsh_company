@@ -4,11 +4,11 @@ Status: implemented
 
 > Owns: `checks/lanes/preset.entry.mjs`
 > Pin: tests/presets/presets.spec.ts
-> Supersedes: 无
+> Supersedes: 部分 notes/implemented/process/2026-11-01-plugin-lifecycle-publish.md
 
 > （2026-12-01）
 
-> 关联：[BUG-430](../../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 上游结构 = `vendor/dsh/packages/session-query/session-query-sqlite/src/index.ts`（`searchSessions` → `_serialize` → `_reconcile`）
+> 关联：[lifecycle Note](../process/2026-11-01-plugin-lifecycle-publish.md) · [BUG-430](../../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 上游结构 = `vendor/dsh/packages/session-query/session-query-sqlite/src/index.ts`（`searchSessions` → `_serialize` → `_reconcile`）
 
 ## 问题
 
@@ -23,6 +23,8 @@ Status: implemented
 
 结构上的原因在 vendor：`searchSessions` 每次调用都先 `_reconcile`（对账 live 会话与索引），
 `openAt` 只决定「什么时候打开库」，不决定 reconcile 在哪跑；reconcile 跑不完 ⇒ 调用超时。
+两次实验的读法要分开：索引从 1,836 涨到 4,509 说明**增量会落盘**（不是死锁），但涨完仍然超时 ⇒
+「太慢到任何试过的 deadline 都装不下」是可证的结论，「积压」不是（我没有证明它）。
 
 ## 决定
 

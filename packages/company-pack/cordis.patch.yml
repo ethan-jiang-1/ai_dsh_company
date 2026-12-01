@@ -3,7 +3,7 @@
 #   `- id: X` 只能替换 base/bundle 已有行；**新增行必须 `- insert:` 子列表**。
 #   ⚠ roster 行用**替换**语法：web-app bundle 已 insert `agent-preset-registry`（default: standard），
 #   我们的替换行把 default 改成 ceo；在无此行的组合（纯 headless）会 not found 警告丢弃
-#   ——那种场景用 tools/dev/overlays/company.overlay.yml 的 insert 补。
+#   ——那种场景用 tools/dev/overlays/company.overlay.yml 的 insert 补（仓库内脚本，不随包分发）。
 # 依赖纪律（R5a 起）：runtime 依赖声明为 peerDependencies（不精确钉死；pre-stable API），
 # 已认证 tag 台账在 tools/lib/core/compat-tags.json（不随包分发）—— 合同见 docs/contracts/release.md。
 
@@ -61,7 +61,8 @@
 #   · 4,453 场会话 / 343MB 索引，工具调用在 30s、120s、300s 三档全部 `timed out`；
 #   · 索引 reconcile 在**每次搜索的 deadline 内**跑（vendor `session-query-sqlite` 的
 #     `searchSessions` → `_reconcile`），`openAt: startup` 只挪开库不挪 reconcile；
-#   · 索引一度追到 4,509 场（>盘上），**收敛后仍然超时** ⇒ 不是积压问题，是每次调用都跑不完。
+#   · 一次 300s 调用把索引推到 4,509 场（>盘上 4,453），**之后仍然超时** ⇒ 增量能给，但任何试过的
+#     deadline 都装不下这次调用；「是不是积压」没有被证明，只能说「跑不完」。
 # 结论：与其挂一支必然超时的工具（每个角色每次查历史都烧一轮 + 5 分钟挂起），不如不承诺。
 # 六份 persona 已同 diff 改成「读 journal / drafts 找回历史」。恢复条件 = 上游让 reconcile
 # 可断点续跑或移出工具 deadline（见 BUG-430 卡）。
