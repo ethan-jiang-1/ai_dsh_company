@@ -143,7 +143,9 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 - 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`, `tests/session/session-evidence.spec.ts`（同批修的可选链类型错误，与本修复同一次提交） · `packages/company-pack/src/host/fs/workspace-fence.ts` · `packages/company-pack/src/index.ts` · `tests/host/fs/workspace-fence-rules.spec.ts` · `tests/host/fs/workspace-fence.spec.ts`
 - 红：把接线面里的 deny 分支换成 `return next()`（负例）⇒ `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `3 failed | 5 passed`（越界读 deny / 非公司会话边界 / support 档三组红）。
 - 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `8 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 22 passed）。其余面：`npx vitest run tests/host` 854 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
-- 提交：commit 1fa8bff0（初版围栏）+ commit ea888e46（盲审四阻断修复：pack 根白名单、wiki 收紧、物理路径解析、文档同 diff）
+- 提交：commit ea888e46
+
+> 初版围栏在 `1fa8bff0`；盲审四阻断的修复（pack 根白名单 / wiki 收紧 / 物理路径解析 / 文档同 diff）全在 `ea888e46`。
 
 ### 决议与形状
 
