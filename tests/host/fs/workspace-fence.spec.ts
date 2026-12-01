@@ -1,7 +1,7 @@
 /**
  * 工作区读围栏的接线面（`tools/pre-execute`）：哪种会话被拦、cwd 从哪来、deny 长什么样、什么时候放行。
  *
- * 负例留证 2026-12-01：把接线面里的 deny 分支换成 `return next()` ⇒ 「公司会话越界读 → deny」用例红（3 failed）；
+ * 负例留证 2026-12-01：把接线面里的 deny 分支换成 `return next()` ⇒ 「公司会话越界读 → deny」用例红（4 failed | 5 passed）；
  *   把 `isCompanyPreset` 改回「永远 true」⇒「非公司会话放行」用例红；
  * 把 cwd 解析从 `workingDirectory.ensure` 改回 `header.cwd` ⇒「cd 之后按新 cwd 判」用例红；
  * 把 deny 分支删成 `return next()` ⇒「越界读被拒」用例红。接回即绿。

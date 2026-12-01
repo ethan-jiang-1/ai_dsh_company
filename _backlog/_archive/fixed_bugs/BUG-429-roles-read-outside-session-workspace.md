@@ -141,8 +141,8 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 ## 修复证据
 
 - 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`, `tests/session/session-evidence.spec.ts`（同批修的可选链类型错误，与本修复同一次提交） · `packages/company-pack/src/host/fs/workspace-fence.ts` · `packages/company-pack/src/index.ts` · `tests/host/fs/workspace-fence-rules.spec.ts` · `tests/host/fs/workspace-fence.spec.ts`
-- 红：把接线面里的 deny 分支换成 `return next()`（负例）⇒ `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `3 failed | 5 passed`（越界读 deny / 非公司会话边界 / support 档三组红）。
-- 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `8 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 24 passed）。其余面：`npx vitest run tests/host` 854 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
+- 红：把接线面里的 deny 分支换成 `return next()`（负例）⇒ `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `4 failed | 5 passed`（越界读 deny / 白名单根 / pack 技能 / support 档四组红）。
+- 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `9 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 24 passed）。其余面：`npx vitest run tests/host` 856 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
 - 提交：commit ea888e46
 
 > 初版围栏 `1fa8bff0` → 第一轮盲审四阻断修在 `ea888e46` → 第二轮盲审五阻断修在 `deae7fcd`（`..`+symlink 真堵住、wiki 四道门、计数与台账对齐）。

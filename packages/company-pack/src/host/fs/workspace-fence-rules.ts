@@ -8,13 +8,13 @@
  *
  * 本模块只做判据（纯函数，可 keyless 直测）；接线（`tools/pre-execute`）在 `workspace-fence.ts` 的
  * `registerWorkspaceFence` 里。白名单只收「角色本来就该读的盘外区」：
- * - pack 自己的 `content/`（system prompt 明示的 read-only 内容区）；
+ * - **pack 根**（`content/` 只读内容区 + `presets/` 角色技能——成员 `read` 技能正文的唯一通路）；
  * - `<DSH_HOME>/company/methods/`（公司级方法层，由 skill 工具按需加载，模型也会直接 read）。
  *
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读**
  * （模型伸手去翻别的公司盘），失败时给可读原因而不是静默。
  */
-import { dirname, isAbsolute, join, parse } from 'node:path'
+import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { isInside } from './safe-file.ts'
 
@@ -77,7 +77,8 @@ function physicalOf(path: string, base: string): string {
   // ⚠ 不能先 `resolve()`：那会把 `..` **词法**折叠掉，`<ws>/link/../x`（link 指向界外）就被
   //   误判成 `<ws>/x`——vendor 的 read 对含 `..` 的原始拼写保留物理语义，围栏必须同口径。
   //   所以这里按**原始段**走：普通段 realpath 后前进，`..` 回退**物理**父目录。
-  const joined = isAbsolute(path) ? path : `${base}/${path}`
+  const absoluteBase = isAbsolute(base) ? base : resolve(base)
+  const joined = isAbsolute(path) ? path : `${absoluteBase}/${path}`
   const volumeRoot = parse(joined).root
   const segments = joined.slice(volumeRoot.length).split(/[\\/]/).filter(segment => segment !== '' && segment !== '.')
   let current = volumeRoot
@@ -90,7 +91,7 @@ function physicalOf(path: string, base: string): string {
 }
 
 /** 真实路径里有没有 `.dsh-company` 段（用来挡住「wiki 指向公司盘」）。 */
-function hasCompanySegment(physical: string): boolean {
+export function hasCompanySegment(physical: string): boolean {
   return physical.split(/[\\/]/).includes('.dsh-company')
 }
 

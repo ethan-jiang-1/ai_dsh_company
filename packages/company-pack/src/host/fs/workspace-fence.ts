@@ -5,7 +5,7 @@
  * ① 认出「这是不是公司会话」；② 把 cwd 解析成和 `present` 闸门同源的那一个（`workingDirectory.ensure`，
  * 会话 `cd` 后 header.cwd 会过期——BUG-154 的教训）；③ 把越界判决翻成 `deny`。
  *
- * 白名单根只收角色本来就该读的盘外区：pack 的 `content/`（system prompt 明示的只读内容区）、
+ * 白名单根只收角色本来就该读的盘外区：**pack 根**（`content/` 与 `presets/`）、
  * `<DSH_HOME>/company/methods/`（公司级方法层）与 `<DSH_HOME>/attachments/`（用户亲手递给这场会话的
  * 附件；`read_image` 要读它，拦了就是把「看这张图」变成不可用）。**会话库 `sessions/` 不在白名单**——
  * 那正是跨 workspace 泄漏面。
@@ -22,7 +22,7 @@ import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
 import { checkWikiPointer, readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
-import { acceptableWhitelistRoot, fenceVerdict } from './workspace-fence-rules.ts'
+import { acceptableWhitelistRoot, fenceVerdict, hasCompanySegment } from './workspace-fence-rules.ts'
 import { isInside } from './safe-file.ts'
 
 /** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
@@ -92,7 +92,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         // ③ 多段路径（拒绝 `/`、`/opt` 这类根级）；④ **不能是工作区的祖先**——`~`、`..`、
         //    「工作区父目录」都会被这条挡掉（一个包含公司盘的目录不可能是「工作区外的只读知识」）。
         const usable = checkWikiPointer(cwd, value).ok
-          && !resolved.includes('.dsh-company')
+          && !hasCompanySegment(resolved)
           && !isInside(resolved, cwd)
         root = usable ? acceptableWhitelistRoot(resolved) : undefined
       }
