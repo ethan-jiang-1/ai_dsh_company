@@ -3,6 +3,7 @@
 - [BUG-427](fixed_bugs/BUG-427-handbook-permits-bash-channel-conflict.md) — 已修（`81df7612`）：出厂手册 `content/AGENTS.md` 的取证边界改成与 `fact-finding-playbook` 同口径（`web_search`/`web_fetch` 是唯一通道，`bash` 触网 = 要人批的 `danger-full-access` 申请），守卫扩到 content 注入面；留痕 = 同一 [Note](../../notes/implemented/process/2026-12-01-network-never-via-bash.md)。
 - [BUG-428](fixed_bugs/BUG-428-company-roles-mount-bash-approval-storm.md)（无 shell 产品面根修：9 个 preset 摘掉 `tool-bash` + 两条不变量守卫，普通提问不再弹 danger-full-access 卡）
 - [BUG-429](fixed_bugs/BUG-429-roles-read-outside-session-workspace.md)（工作区读围栏：公司会话的 fs 读写不再越出工作区与白名单根——pack 根 / 方法层 / 附件 / 工作区声明的有效外置 wiki）
+- [BUG-431](fixed_bugs/BUG-431-empty-startup-json-silently-resets-config.md)（空 startup.json 不再冒充「没配置」：坏文件报 corrupt，配置失效可见）
 - [BUG-426](fixed_bugs/BUG-426-replay-fixture-stale-skill-catalog.md) — 已修（`81df7612`）：三份 `snapshots/replay/*/replay/` 录制按现行注入面 `--refresh` 刷新，清掉 `8668655b` 遗留的旧 skills catalog；`replay-smoke` 三场景 ALL PASS、`replay-fixture-freshness` 转绿；留痕 = commit `22320a47`。
 - [2026-11-30-notes-steady-state.md](settled_issues/2026-11-30-notes-steady-state.md) — notes 首次全量体检后的三个口径裁决：三边退日期切片（全量 implemented 强制、`archived/` 豁免）、`Owns` 锚认标题 slug、`## 验证` 指针节（收据信号唯一定义 `verifyReceiptLines`，新写红 / 存量候选）；退切片前先把 31 篇 `Pin: 无 — 存量未钉住` 钉成真 Pin 24 / 真代价 7 并禁占位词；三轮盲审（两轮 FAIL：假 Pin / 按建议修出新错）→ PASS；README §八理由迁入对齐 Note；去向 = implementation。
 - [2026-11-30-notes-corpus-disposition.md](settled_issues/2026-11-30-notes-corpus-disposition.md) — notes 存量四分处置收口：108/108 三边齐全、旧载体表 0；36 merge 候选 34 归档 + 2 回填保留、3 delete、v2/guard 归档；去向 = implementation + 伞卡。

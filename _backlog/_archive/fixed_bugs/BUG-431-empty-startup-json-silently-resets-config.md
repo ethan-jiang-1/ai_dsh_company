@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-01
 ---
@@ -8,7 +8,7 @@ opened: 2026-12-01
 
 > 严重级别：P2（不崩、不报错，但用户的配置无声消失，面板还显示「自动」）｜发现：2026-12-01｜状态：调查中
 >
-> **留痕**：（归档时补）
+> **留痕**：commit bb51eded（非材料性：只改坏文件分支）
 
 ## 症状
 
@@ -62,8 +62,15 @@ if (typeof text !== 'string' || text.trim() === '') return { settings: EMPTY_STA
 `typeof text !== 'string'`（缺失）保持 `problem: null`；`text.trim() === ''`（存在但空）改判 `corrupt`。
 一处两行，患者是「用户配置静默失效」，代价是空文件首次会被面板标成坏（正确行为：让他重设或删文件）。
 
-## 已修判定（草案）
+## 已修判定
 
 1. `parseStartupSettingsState('')` 与 `'   \n\t '` 都返回 `problem: 'corrupt'`，`settings` 仍是全默认（面板不炸）；
 2. `parseStartupSettingsState(undefined | null)` 仍是 `problem: null`（缺失 ≠ 坏）；
 3. 同 spec 既有 31 条全绿 + `pnpm verify` 绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/startup/startup-settings.ts` · `tests/lib/startup/startup-settings.spec.ts`
+- 红：先加 3 条断言、解析器未改时 `npx vitest run tests/lib/startup/startup-settings.spec.ts` → `2 failed | 29 passed`（空串与纯空白两条：`expected null to be 'corrupt'`）。
+- 绿：同一条命令 `npx vitest run tests/lib/startup/startup-settings.spec.ts` → `31 passed`；其余面 `pnpm verify` ALL PASS。
+- 提交：commit bb51eded

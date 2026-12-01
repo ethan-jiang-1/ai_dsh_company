@@ -8,7 +8,7 @@
 
 ## 活跃清单
 
-**活跃缺陷 2 张**：[BUG-431](BUG-431-empty-startup-json-silently-resets-config.md)（空 `startup.json` 被当成「没配置」：用户配置静默失效）+ [BUG-430](BUG-430-session-search-always-times-out-on-real-homes.md)（`session_search` 在真实 home 上 100% 超时：索引追不平，12/12 复现，fresh home 正常）。
+**活跃缺陷 1 张**：[BUG-430](BUG-430-session-search-always-times-out-on-real-homes.md)（`session_search` 在真实 home 上 100% 超时：索引追不平，12/12 复现，fresh home 正常）。
 
 **既有活跃 0 张**（`BUG-425/426/427/428/429` 均于 2026-12-01 修毕带证迁入 `fixed_bugs/`）。
 
