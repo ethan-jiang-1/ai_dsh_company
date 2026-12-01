@@ -31,6 +31,19 @@ tool/call glob {"path":"<repo>/company-workspace/.dsh-company/kb/ceo/journal","p
 即：**会话工作区不是读边界**。同一台机器上并行跑两个公司盘（dev 盘 + 排练盘 + 任何别的 workspace）时，
 任一会话都能把别人的 `kb/**` 读进来。
 
+## 第二现场（2026-12-01，同一探针的另一轮）
+
+同一个隔离实例里问 `/company-diagnostics`（被当普通文本送进会话），CEO 为了回答「当前盘状态」
+直接把**dev 盘**的文件读了出来并在回答里给出链接：
+
+```text
+process-docs.md 文件本身在盘上（<repo>/company-workspace/.dsh-company/kb/process-docs.md），是装配时被跳过的
+修法：在 <repo>/company-workspace/.dsh-company/kb/company.md 增加一行 productType: business-software
+```
+
+隔离盘当时是空的，它却在报另一个盘的 `company.md`/`org.md` 内容——这不是「模型猜的」，
+是它 `glob` 到仓库根后读进来的（同一轮 toolCalls 里能看到越界 glob）。两次独立复现 ⇒ 稳定行为，不是偶发。
+
 ## 运行面
 
 - **vendor（只读）**：`packages/fs/fs-sandbox/src/index.ts` 头注写得很清楚——「Reads pass through untouched: every mode permits reading」，沙箱只围**写**。

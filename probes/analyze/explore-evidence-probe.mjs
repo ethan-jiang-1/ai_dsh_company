@@ -8,6 +8,9 @@
 //            [--preset ceo] [--isolated] [--max-ms 240000] [--expect no-approvals|no-tool:<name>|turn-end] [--json-out <path>]
 //   `--drive`：**先跑真会话再收证据**（真模型；`--isolated` 起临时 home + 临时公司盘，并行探索不抢 writer lease）。
 //   这是「一句话会不会把用户卡在审批上 / 工具面被诱导到哪」的唯一可观察面；`--expect` 任一条不满足 → exit 1。
+//   ⚠ **斜杠命令不在这条腿上**：`/company-diagnostics` 一类命令由 client 走独立 RPC（`commands.execute`），
+//   本模式把文本塞进 `session/prompt`，宿主会当成普通提问——2026-12-01 实测 CEO 因此回答「这条走的不是命令面」
+//   （那是探针的边界，不是产品缺陷）。要验命令面，走 ui-scene-smoke --steps 或真人在 Web 输入框里敲。
 // 判据：首帧 session（preset/depth）、request/header（工具面）、system/message（handbook/workflow 标记）、
 //   skill-catalog、turn/end（终态）、tool/call+tool/result、子代链接、显式 write/edit。
 //   缺首帧显式 `unavailable`，不默认 worker/0；`session/page` 读不到的 team member 直接读盘。
