@@ -90,7 +90,7 @@ node probes/analyze/explore-evidence-probe.mjs --drive --preset ceo \
 - 改动面：`packages/company-pack/cordis.patch.yml`（删组）· `packages/company-pack/presets/*/agent.cordis.yml`（6 份 persona 改历史口径）· `tests/presets/network-channel.spec.ts`（新增内容面守卫）· `tests/presets/presets.spec.ts`（patch 形态判据反转）· `checks/lanes/preset.entry.mjs`（真挂载检查反转）· `snapshots/replay/*`（5 场景 `--refresh`）· `docs/reference/package-catalog.generated.md`
 - 红：把 `cordis.patch.yml` 里那三行声明加回真树 ⇒ `npx vitest run tests/presets` 的「patch 里没有 sessionQuery 组/provider/tool 的声明行」与「公司内容面不再承诺会话库检索」双双红；`node checks/lanes/preset.entry.mjs` 也红（`company-session-query-sqlite 又被挂回（1 行）`）。
 - 绿：同两条命令在删回后绿；`npx vitest run tests/presets` 147 passed；`preset.entry.mjs` ALL PASS（11 preset 真挂载）；`replay.e2e.mjs` 5/5 ALL PASS（刷新后）；`pnpm verify` ALL PASS。
-- 提交：commit 见本卡所在批次（`git log --oneline -1 -- _backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md`）
+- 提交：commit a471834f
 
 ### 根因定量（写在这里，防止有人一句「调大超时」就挂回去）
 
