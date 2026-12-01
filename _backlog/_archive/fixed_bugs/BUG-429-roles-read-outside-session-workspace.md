@@ -129,7 +129,7 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 - 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts` · `packages/company-pack/src/host/fs/workspace-fence.ts` · `packages/company-pack/src/index.ts` · `tests/host/fs/workspace-fence-rules.spec.ts` · `tests/host/fs/workspace-fence.spec.ts`
 - 红：把接线面里的 deny 分支换成 `return next()`（负例）⇒ `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `3 failed | 5 passed`（越界读 deny / 非公司会话边界 / support 档三组红）。
 - 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `8 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 22 passed）。其余面：`npx vitest run tests/host` 854 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
-- 提交：commit 本批次提交（见 `git log --oneline -1 -- _backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md`）
+- 提交：commit 1fa8bff0
 
 ### 决议与形状
 
