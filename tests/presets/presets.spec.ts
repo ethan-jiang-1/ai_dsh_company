@@ -502,20 +502,25 @@ describe('BUG-021：问询必须能自行收口（timed 形态）', () => {
 // 不能用 bundle patch 改值替换 base 的 `session-query-sqlite`——后者会让默认的
 // 应用内安装（Plugins 页/plugin_manager）在 live recomposition 时报
 // `session-controller … file-upload: Agent resolver is already registered`（rc.2/rc.5 实测）。
-// 形态判据：组 + isolate + 组内 provider + 组内工具；六个 preset 不再各持一份 tool 行。
-describe('会话检索：isolated provider 组（P0 安装路径守卫）', () => {
+// 形态判据（2026-12-01 起方向反转）：会话检索组**不再挂**——工具在真实 home 上必然超时（BUG-430）。
+// 这里钉住的不是「组怎么摆」，而是「别再把组加回来而不解决根因」。
+// 负例留证 2026-12-01：把 cordis.patch.yml 里那三行（组/provider/tool）加回真树 ⇒ 本 describe 第一条红
+//   （`别再挂 company-session-search 组`）；删回 ⇒ 绿。同一提交里六份 persona 的「用 session_search 查历史」
+//   若不加回内容面守卫（network-channel 的「不再承诺会话库检索」）也会红。BUG-430
+describe('会话检索：本部署不挂（BUG-430）', () => {
   const patch = readFileSync(join(PACK, 'cordis.patch.yml'), 'utf8')
+  /** 只看 YAML 行，忽略注释——决定性的不是注释里提到什么，而是有没有真的声明行。 */
+  const codeLines = patch.split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
 
-  it('bundle patch 声明 isolated sessionQuery 组，provider 与 tool 都在组内', () => {
-    expect(patch, '缺 company-session-search 组').toMatch(/^\s+- id: company-session-search$/m)
-    expect(patch, '组必须 isolate sessionQuery').toMatch(/^\s+isolate:\n\s+sessionQuery: true$/m)
-    expect(patch, '组内缺 sqlite provider').toMatch(/^\s+- id: company-session-query-sqlite$/m)
-    expect(patch, '组内缺 tool-session-query').toMatch(/^\s+- id: company-tool-session-query$/m)
-    // 组内顺序：provider 在 tool 之前（tool 依赖 sessionQuery）
-    const provider = patch.indexOf('- id: company-session-query-sqlite')
-    const tool = patch.indexOf('- id: company-tool-session-query')
-    expect(provider, 'provider 行缺席').toBeGreaterThan(-1)
-    expect(tool, 'tool 行缺席').toBeGreaterThan(provider)
+  it('patch 里没有 sessionQuery 组/provider/tool 的声明行', () => {
+    expect(codeLines, '别再挂 company-session-search 组').not.toMatch(/^\s+- id: company-session-search$/m)
+    expect(codeLines, '别再挂组内 sqlite provider').not.toMatch(/^\s+- id: company-session-query-sqlite$/m)
+    expect(codeLines, '别再挂组内 tool-session-query').not.toMatch(/^\s+- id: company-tool-session-query$/m)
+  })
+
+  it('恢复条件写在注释里（上游让 reconcile 可续跑/移出 deadline 才谈挂回）', () => {
+    expect(patch).toContain('BUG-430')
+    expect(patch).toMatch(/reconcile/)
   })
 
   it('不再用 bundle patch 替换 base 的 session-query-sqlite（默认安装路径会红）', () => {

@@ -82,6 +82,7 @@ const NUMBERED = /^\d+\.\s/
 
 /** 出厂手册的注入面：`content/AGENTS.md` + 其按需细则 `content/generic/*.md`（都进 system prompt）。 */
 const HANDBOOK = join(ROOT, 'packages/company-pack/content/AGENTS.md')
+const CONTENT = join(ROOT, 'packages/company-pack/content')
 const CONTENT_GENERIC = join(ROOT, 'packages/company-pack/content/generic')
 
 /**
@@ -223,6 +224,23 @@ describe('preset 网络通道不变量（BUG-425）', () => {
     }
     expect(presetYmls.length).toBeGreaterThan(0)
     expect(offenders).toEqual([])
+  })
+
+  it('公司内容面不再承诺会话库检索（session_search 已从本部署摘除）', () => {
+    // BUG-430：那个工具在真实 home 上一次也回不来（30s/120s/300s 全超时），已从 cordis.patch.yml 摘除。
+    // 承诺还在 = 角色每次查历史白烧一轮并挂 5 分钟（与 bash 那条同一失败类：内容承诺了机制做不到的事）。
+    const offenders: string[] = []
+    for (const file of [...collect(PRESETS, SKILL), ...collect(PRESETS, PRESET_YML), ...collect(CONTENT, SKILL), ...collect(CONTENT, PRESET_YML)]) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (line.includes('session_search')) offenders.push(`${relative(ROOT, file)} → ${line.trim().slice(0, 100)}`)
+      }
+    }
+    expect(offenders).toEqual([])
+    // 补丁里也不许再挂那两条行（挂了就该有内容面承诺，反之亦然）
+    const patch = readFileSync(join(ROOT, 'packages/company-pack/cordis.patch.yml'), 'utf8')
+    const declared = patch.split('\n').filter(line => !/^\s*#/.test(line)).join('\n')
+    expect(declared.includes('company-tool-session-query'), 'patch 仍在声明那支工具').toBe(false)
+    expect(declared.includes('company-session-query-sqlite'), 'patch 仍在声明索引 provider').toBe(false)
   })
 
   it('模型可见正文不邀请角色用 shell（BUG-428）', () => {

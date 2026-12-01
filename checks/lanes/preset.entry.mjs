@@ -207,16 +207,18 @@ try {
   //    这里证两件事：组内 provider/tool 真挂载（active），且全组合只有一条 tool 行。
   //    host 的 `session/search` 保持出厂行为（`openAt: never`，可能空/禁用），不是本包承诺，
   //    所以本检查不调用它——本包承诺只有角色 `session_search` 工具（其索引在首次搜索时懒开）。
-  await check('session-search 隔离组挂载（provider + tool active，且无重复行）', async () => {
+  // 会话检索组：2026-12-01 起**本部署不挂**（BUG-430：工具在真实 home 上 30s/120s/300s 全超时，
+  //   见 cordis.patch.yml 的说明块）。这条真挂载检查跟着反转：证明组/工具**都不在**组合里。
+  //   恢复条件 = 上游让 reconcile 可续跑或移出工具 deadline；届时把这里改回正向断言。
+  await check('session-search 组不挂（本部署，BUG-430）', async () => {
     const inventory = await rpc(base, cookie, 'pluginInventory/list', {})
     const entries = inventory.entries ?? []
     for (const idPart of ['company-session-query-sqlite', 'company-tool-session-query']) {
       const rows = entries.filter(entry => String(entry.entryId).includes(idPart))
-      if (rows.length !== 1) throw new Error(`${idPart} 行数 ${String(rows.length)}（期望 1）`)
-      if (rows[0].fiberPhase !== 'active') throw new Error(`${idPart} 未 active：${String(rows[0].fiberPhase)}`)
+      if (rows.length !== 0) throw new Error(`${idPart} 又被挂回（${String(rows.length)} 行）：先解决 BUG-430 的根因`)
     }
     const toolRows = entries.filter(entry => entry.moduleName === '@deepseek-ai/dsh-tool-session-query')
-    if (toolRows.length !== 1) throw new Error(`tool-session-query 行数 ${String(toolRows.length)}（期望 1；preset 行应已收敛到组内）`)
+    if (toolRows.length !== 0) throw new Error(`tool-session-query 仍在组合里（${String(toolRows.length)} 行）`)
     const old = join(home, 'profiles', PROFILE, 'session-search.db')
     if (existsSync(old)) throw new Error(`旧 profile 索引仍在：${old}`)
   })

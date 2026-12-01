@@ -27,9 +27,6 @@
 | replace | `entry-customization` | `@deepseek-ai/dsh-client-ui-entry-customization` | disabled |
 | replace | `locale` | `@deepseek-ai/dsh-client-locale` | override |
 | replace | `agent-preset-registry` | `@deepseek-ai/dsh-agent-preset-registry` | override |
-| insert | `company-session-search` | `cordis:group` | cordis:group |
-| insert | `company-session-query-sqlite` | `@deepseek-ai/dsh-session-query-sqlite` | active |
-| insert | `company-tool-session-query` | `@deepseek-ai/dsh-tool-session-query` | active |
 | insert | `tool-present` | `@deepseek-ai/dsh-tool-present` | active |
 | insert | `agent-team` | `@deepseek-ai/dsh-experimental-agent-team` | active |
 | insert | `tool-agent-team` | `@deepseek-ai/dsh-experimental-tool-agent-team` | active |

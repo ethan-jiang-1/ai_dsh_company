@@ -8,9 +8,7 @@
 
 ## 活跃清单
 
-**活跃缺陷 1 张**：[BUG-430](BUG-430-session-search-always-times-out-on-real-homes.md)（`session_search` 在真实 home 上 100% 超时：索引追不平，12/12 复现，fresh home 正常）。
-
-**既有活跃 0 张**（`BUG-425/426/427/428/429` 均于 2026-12-01 修毕带证迁入 `fixed_bugs/`）。
+**活跃缺陷 0 张**（`BUG-425..430` 均已修毕带证迁入 `fixed_bugs/`；`BUG-431` 为误报已结）。
 
 **既有活跃 0 张**（`BUG-412..423` 共 12 张已修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)；UX/UI 二期批已全清）。
 

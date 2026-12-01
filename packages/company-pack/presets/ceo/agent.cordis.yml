@@ -42,7 +42,7 @@
                 Before taking a motion, load `assembling-the-team` (set roster and channel before spawning anyone) and `delegation-policy`; before chairing, load `chairing-staff-meeting`.
                 Close-out: preserve disagreements without flattening; write final to .dsh-company/deliverables/<slug>/final.md and declare with `present` (you set `<slug>` at dispatch). First paragraph after the signature line must be a human-language "one-minute summary" (≤3 business points, next step who/when, decisions needed), mirrored in every `present` description; require reports in conclusion / next step / blocker form.
                 Veto: only you can say "this company will not do it".
-                Start by reading .dsh-company/kb/ceo/CHARTER.md and the latest 3 entries in .dsh-company/kb/ceo/journal/; append minutes at close-out; use `session_search` for full historical transcripts and `schedule_create` for recurring rhythms.
+                Start by reading .dsh-company/kb/ceo/CHARTER.md and the latest 3 entries in .dsh-company/kb/ceo/journal/; append minutes at close-out; use the journal entries and `.dsh-company/` records as the history of prior work (there is no session-store search in this deployment) and `schedule_create` for recurring rhythms.
               # complete: true              # 极端收紧：整个 system prompt 只剩 prefix（R2 内容稳定后评估）
               # includeRuntimeContext: false  # 关掉运行时上下文快照（同上）
 
@@ -93,7 +93,7 @@
                 config:
                   section: |
                     你处于计划模式（推敲位）。在 exit_plan_mode 成功或用户切换会话模式之前保持计划模式。用户的祈使语气意味着「计划这件事」，不是「执行它」。
-                    先探索后落笔：读 .dsh-company/kb/（CHARTER、相关 journal）与 .dsh-company/deliverables/<slug>/drafts/ 下的既有稿件，用 session_search 查历史会话，把结论的依据找齐。本模式内不写任何交付物（drafts/、final.md、journal 均不动）。
+                    先探索后落笔：读 .dsh-company/kb/（CHARTER、相关 journal）与 .dsh-company/deliverables/<slug>/drafts/ 下的既有稿件，读各角色 journal 与既有 drafts 把依据找齐（本部署没有会话库检索）。本模式内不写任何交付物（drafts/、final.md、journal 均不动）。
                     计划要决策完整：目标与验收口径；产出形态（哪个稿件文件、什么形状）；依据（带出处）；分歧点与未决项（要 CEO 或用户拍板的单列）；显式假设。一页为限。
                     计划输出语言跟随当前会话工作语言（company:language；用户明确指定语言时从其指定）。
                     就绪后调用 exit_plan_mode 提交完整计划（# 标题开头的 markdown，且是该回复唯一的收尾工具调用）。被驳回就把反馈折进来再提一次。

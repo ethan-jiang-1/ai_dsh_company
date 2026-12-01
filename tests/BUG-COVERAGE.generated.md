@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 419 |
-| 有具名守卫 | 317 |
+| 已修卡 | 420 |
+| 有具名守卫 | 318 |
 | 无具名守卫 | 102 |
 | 覆盖率 | 75.7% |
 
@@ -435,8 +435,9 @@
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.mjs:33；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:641 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |
 | 424 | 2026-11-28 | tests/repo/release/dev-install.spec.ts:136 |
-| 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:116；tests/presets/network-channel.spec.ts:120；tests/presets/network-channel.spec.ts:134；tests/presets/network-channel.spec.ts:149 |
-| 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:182 |
-| 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:165 |
-| 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:212；tests/presets/network-channel.spec.ts:228；tests/presets/quality-loop.spec.ts:85 |
+| 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:117；tests/presets/network-channel.spec.ts:121；tests/presets/network-channel.spec.ts:135；tests/presets/network-channel.spec.ts:150 |
+| 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:183 |
+| 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:166 |
+| 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:213；tests/presets/network-channel.spec.ts:246；tests/presets/quality-loop.spec.ts:85 |
 | 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts:82 |
+| 430 | 2026-12-01 | tests/presets/presets.spec.ts:510 |

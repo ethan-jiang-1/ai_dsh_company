@@ -55,31 +55,16 @@
   config:
     default: ceo
 
-# ── 会话全文检索（0.7.0）：insert + isolate 的独立 provider 组（官方 `session-search` 同款）──
-# 为什么**不再**替换 base 的 `session-query-sqlite`：改值替换会在应用内安装（Plugins 页 /
-#   `plugin_manager`）的 live recomposition 里重载被 `session-controller` 依赖的服务行；
-#   rc.2 与 rc.5 实测都触发 `session-controller … file-upload: Agent resolver is already registered`，
-#   `installBundle` 报 `application: failed`（CLI 安装 + 重启是绿的，但那不是默认路径）。
-#   只新增行、不触碰既有行，两条安装路径都绿——官方 @deepseek-ai/dsh-experimental-session-search
-#   就是这个形状（`isolate: { sessionQuery: true }` + 组内 provider + 组内工具）。
-# 代价（显式，别当没发生）：隔离组只服务组内消费者，所以 DSH 侧栏的 `session/search` 保持出厂行为
-#   （base 行仍是 `openAt: never`，有会话时搜索会报禁用），durable 索引只给六个公司角色的 `session_search` 工具用；
-#   索引仍按 profile 落 `<DSH_HOME>/cache/company/`，仍单进程 owner、不跨 profile 共享。
-# 工具行必须在组内：组外消费者看的是 root 的 host provider（未打开）。
-- insert:
-    - id: company-session-search
-      name: cordis:group
-      group: true
-      isolate:
-        sessionQuery: true
-      config:
-        - id: company-session-query-sqlite
-          name: '@deepseek-ai/dsh-session-query-sqlite'
-          config:
-            path: !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('../../cache/company/session-search-' + process.getBuiltinModule('node:path').basename(process.getBuiltinModule('node:url').fileURLToPath(baseUrl)) + '.db', baseUrl))"
-            openAt: first-search
-        - id: company-tool-session-query
-          name: '@deepseek-ai/dsh-tool-session-query'
+# ── 会话全文检索：**本部署不挂**（2026-12-01，BUG-430）──────────────────────────────
+# 曾经这里 insert 一个 isolate 组（`company-session-query-sqlite` + `company-tool-session-query`），
+# 给六个角色的 `session_search` 用。实测在真实 home 上它**一次也回不来**：
+#   · 4,453 场会话 / 343MB 索引，工具调用在 30s、120s、300s 三档全部 `timed out`；
+#   · 索引 reconcile 在**每次搜索的 deadline 内**跑（vendor `session-query-sqlite` 的
+#     `searchSessions` → `_reconcile`），`openAt: startup` 只挪开库不挪 reconcile；
+#   · 索引一度追到 4,509 场（>盘上），**收敛后仍然超时** ⇒ 不是积压问题，是每次调用都跑不完。
+# 结论：与其挂一支必然超时的工具（每个角色每次查历史都烧一轮 + 5 分钟挂起），不如不承诺。
+# 六份 persona 已同 diff 改成「读 journal / drafts 找回历史」。恢复条件 = 上游让 reconcile
+# 可断点续跑或移出工具 deadline（见 BUG-430 卡）。
 
 - insert:
     # ── 日期通道 + 自主节律（0.2.0 harvest 批3；**0.2.1 改址**）──
