@@ -29,7 +29,7 @@ Status: implemented
 ## 决定
 
 **本部署不挂这组工具**：`cordis.patch.yml` 删掉 `company-session-search` 组（provider + tool 两条），
-六份 persona 的「查历史」改成「读各角色 journal 与既有 drafts」。
+六份 persona 的「查历史」改成「读 `kb/motion-ledger.md` + 各角色 CHARTER 的收敛纪要 + `deliverables-archive/`」（journal 只保当轮，不能当历史全文）。
 
 配套三条判据（都在 keyless 面，谁挂回去谁红）：
 1. `tests/presets/presets.spec.ts`：patch 的非注释行不得出现那三行声明；
@@ -46,7 +46,7 @@ Status: implemented
 
 ## 后果
 
-- **付出**：小 home（几百场会话以内）上本来可用的历史检索也没了；公司角色的历史只能靠 journal / drafts / KB。
+- **付出**：小 home（几百场会话以内）上本来可用的历史检索也没了；公司角色的历史只能靠 `kb/motion-ledger.md` / CHARTER 收敛纪要 / `deliverables-archive/`。
 - **买到**：不再有「每次查历史白烧一轮、最长挂 5 分钟」的确定性坑；内容面与机制面一致（同族纪律：不承诺做不到的事）。
 - **未覆盖**：① vendor 侧的 `session/search` 侧栏能力是另一条线（`openAt: never`，出厂即关），本次不动；
   ② 恢复时需要同时改回三处守卫与六份 persona（卡与 Note 都写了恢复条件）；

@@ -64,7 +64,7 @@
 #   · 一次 300s 调用把索引推到 4,509 场（>盘上 4,453），**之后仍然超时** ⇒ 增量能给，但任何试过的
 #     deadline 都装不下这次调用；「是不是积压」没有被证明，只能说「跑不完」。
 # 结论：与其挂一支必然超时的工具（每个角色每次查历史都烧一轮 + 5 分钟挂起），不如不承诺。
-# 六份 persona 已同 diff 改成「读 journal / drafts 找回历史」。恢复条件 = 上游让 reconcile
+# 六份 persona 已同 diff 改成「读 kb/motion-ledger.md + CHARTER 收敛纪要 + deliverables-archive/」。恢复条件 = 上游让 reconcile
 # 可断点续跑或移出工具 deadline（见 BUG-430 卡）。
 
 - insert:

@@ -122,11 +122,10 @@ rm -rf <DSH_HOME>/company                             # identity / methods / led
 rm -f  <DSH_HOME>/company-pack.lock                    # 并发写者锁（home 根）
 rm -f  <DSH_HOME>/logs/company-client-errors.log       # 已脱敏的客户端错误日志
 rm -rf <DSH_HOME>/storages/company_run_bundle_ledger.json
-rm -rf <DSH_HOME>/cache/company                        # 派生检索索引（含 .db / .db-wal / .db-shm），可删可重建
 # 会话、凭据、其他 profile 依赖 HOME 里的共享状态，不要整删 DSH_HOME
 ```
 
-`<DSH_HOME>/cache/company/`（含 SQLite `.db`/`.db-wal`/`.db-shm`）是派生索引，可删可重建；浏览器侧按 origin 隔离的本地状态键（`dsh-company-pack/*`、`dsh-company-hq-cultivation:*`、`dsh-company-cultivation-chat-width`）可在浏览器站点数据中按需清理。不要为了清插件删整个
+会话检索索引自 2026-12-01 摘除后不再产生（遗留的 `<DSH_HOME>/cache/company/*.db` 可安全删除）；浏览器侧按 origin 隔离的本地状态键（`dsh-company-pack/*`、`dsh-company-hq-cultivation:*`、`dsh-company-cultivation-chat-width`）可在浏览器站点数据中按需清理。不要为了清插件删整个
 `DSH_HOME`（会话/凭据/workspace 登记都在那里）。完整清单以《安装手册》§八为准；本块与手册由
 `tests/repo/release/uninstall-parity.spec.ts` 对账。
 

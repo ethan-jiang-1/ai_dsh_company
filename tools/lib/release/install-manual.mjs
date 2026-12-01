@@ -188,7 +188,6 @@ rm -rf <DSH_HOME>/company
 rm -f  <DSH_HOME>/company-pack.lock
 rm -f  <DSH_HOME>/logs/company-client-errors.log
 rm -rf <DSH_HOME>/storages/company_run_bundle_ledger.json
-rm -rf <DSH_HOME>/cache/company                          # 派生索引（含 .db / .db-wal / .db-shm），可删可重建
 ${b}${b}${b}
 
 **不要**为了清插件删除整个 ${q('DSH_HOME')}——会话、凭据、其他 profile 的依赖都在那里。本包不代删用户项目。

@@ -45,7 +45,7 @@ Error: tool call timed out after 30000ms
 
 ## 根因（当前证据指向）
 
-索引库 `persisted_sessions = 1,836`，盘上 `4,497` 场会话目录 —— **索引始终追不平**。而
+索引库 `persisted_sessions = 1,836`，盘上 4,453 场会话目录（早先快照 4,497）—— **索引落后约 2,600 场**。而
 `session-query-sqlite` 的 reconcile 在**每次搜索的 deadline 内**跑（`_serialized` → `_reconcile`）：
 中途 abort ⇒ 这次调用的工作不计入返回结果，下一次仍要重跑同一批 ⇒ 观察到的是「每次调用都超时」。（阶段 B 说明增量并非不落盘，只是慢到任何试过的 deadline 都装不下。）
 
@@ -88,7 +88,7 @@ node probes/analyze/explore-evidence-probe.mjs --drive --preset ceo \
 
 1. 组合里不再有 `company-session-search` 组、`company-session-query-sqlite` provider 与 `company-tool-session-query` 工具
    （`preset.entry.mjs` 的真挂载检查反向钉住：`entries` 里这两行必须是 0）；
-2. 六份 persona 不再把「查历史会话」指向它——改读 journal / drafts（内容面守卫 `tests/presets/network-channel.spec.ts`
+2. 六份 persona 不再把「查历史会话」指向它——改读 motion-ledger / CHARTER 收敛纪要 / deliverables-archive（内容面守卫 `tests/presets/network-channel.spec.ts`
    的「公司内容面不再承诺会话库检索」钉住：presets + content 里 `session_search` 出现次数 = 0，且 patch 的非注释行不含那三行）；
 3. 同一轮真会话不再为「查历史」烧一轮 + 挂 5 分钟（工具已不在模型可见工具面）；
 4. `npx vitest run tests/presets` / `node checks/lanes/preset.entry.mjs` / `node checks/lanes/replay.e2e.mjs`（5 场景）/ `pnpm verify` 全绿。

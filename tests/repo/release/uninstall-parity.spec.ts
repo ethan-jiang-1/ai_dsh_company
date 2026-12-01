@@ -30,9 +30,11 @@ describe('卸载清单 parity（pack README ↔ 安装手册 §八）', () => {
     const readme = rmPaths(read(readmePath))
     const manual = rmPaths(read(manualPath))
     expect(readme).toEqual(manual)
-    expect(readme).toHaveLength(6)
-    for (const suffix of ['company-pack.lock', 'company-client-errors.log', 'cache/company']) {
+    expect(readme).toHaveLength(5)
+    // 会话检索索引已随 BUG-430 摘除：卸载清单不再要求 cache/company（遗留 .db 可手删，不属「本包产物」）
+    for (const suffix of ['company-pack.lock', 'company-client-errors.log']) {
       expect(readme.some(path => path.includes(suffix)), suffix).toBe(true)
     }
+    expect(readme.some(path => path.includes('cache/company'))).toBe(false)
   })
 })

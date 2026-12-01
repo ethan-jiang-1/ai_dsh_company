@@ -53,8 +53,8 @@ Restart the profile you installed into, then start with the same entry point.
   temporarily re-enable `ui-plugin-manager` in a profile patch), then restart the profile and hard-refresh
   the browser. There is no separate Update button for external plugins.
 - Remove the plugin from the same profile (`dsh plugin --profile company remove dsh-company-pack`). Company
-  state under `<workspace>/.dsh-company/` is user data and is not removed by the package; derived search
-  caches live under `<DSH_HOME>/cache/company/` (including `.db-wal`/`.db-shm`) and browser UI state uses
+  state under `<workspace>/.dsh-company/` is user data and is not removed by the package; session-search was
+  removed on 2026-12-01, so any leftover `<DSH_HOME>/cache/company/*.db` is safe to delete, and browser UI state uses
   `localStorage` keys `dsh-company-pack/*`, `dsh-company-hq-cultivation:*`, and
   `dsh-company-cultivation-chat-width`.
 - Roll back by installing the previous tarball version.

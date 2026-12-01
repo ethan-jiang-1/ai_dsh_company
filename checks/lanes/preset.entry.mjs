@@ -200,13 +200,6 @@ try {
     if (typeof aid !== 'string' || typeof bid !== 'string' || aid === bid) throw new Error(`会话 id 异常：${String(aid)} / ${String(bid)}`)
   })
 
-  // ②c 会话检索隔离组（0.7.0）：bundle 用 insert + isolate 的独立 provider 组提供角色
-  //    `session_search`，**不再替换** base 的 `session-query-sqlite`——改值替换会让默认的
-  //    应用内安装（Plugins 页/plugin_manager）在 live recomposition 时报
-  //    `session-controller … file-upload: Agent resolver is already registered`（rc.2/rc.5 实测）。
-  //    这里证两件事：组内 provider/tool 真挂载（active），且全组合只有一条 tool 行。
-  //    host 的 `session/search` 保持出厂行为（`openAt: never`，可能空/禁用），不是本包承诺，
-  //    所以本检查不调用它——本包承诺只有角色 `session_search` 工具（其索引在首次搜索时懒开）。
   // 会话检索组：2026-12-01 起**本部署不挂**（BUG-430：工具在真实 home 上 30s/120s/300s 全超时，
   //   根因是 vendor `searchSessions` 每次调用都先跑 `_reconcile`；`openAt` 只挪开库不挪它）。
   //   这条真挂载检查跟着反转：证明组/工具**都不在**组合里。恢复条件 = 上游让 reconcile 可续跑或

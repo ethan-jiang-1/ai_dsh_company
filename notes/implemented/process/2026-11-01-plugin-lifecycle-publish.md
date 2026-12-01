@@ -19,7 +19,7 @@ Status: implemented
 
 ## 决定
 
-> **部分被取代（2026-12-01）**：本决定第 1、2 条里的 `company-session-search` 隔离组已整组摘除——
+> **部分被取代（2026-12-01）**：本决定第 1、2 条里的 `company-session-search` 隔离组已整组摘除，第 5 条的 `preset-smoke`「组内 active」断言也随之反转——
 > 工具在真实 home 上三档 deadline 全超时（[BUG-430](../../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md)）。
 > 现行口径 = [会话检索不进公司产品面](../architecture/2026-12-01-session-search-unmounted.md)；
 > **仍然有效**的部分：默认安装路径必须绿（应用内安装 live recomposition 的约束）、发布身份四件、包名不改。
