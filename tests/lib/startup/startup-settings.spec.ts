@@ -236,6 +236,26 @@ describe('parseStartupOptionsState：字段类型诊断（BUG-313）', () => {
   })
 })
 
+// 空文件 ≠ 没配置：写盘中断（磁盘满 / 崩溃 / `> file` 截断）会留下 0 字节的 startup.json，
+// 过去它被折成「全自动」且 problem=null ⇒ 用户设的产品类型/交付模式/wiki 静默失效，面板显示「自动」。
+// 与 BUG-314 同一失败形状（坏字段被折成 null），判据也同一句：**存在但内容不合法 = corrupt**。
+describe('空/纯空白 startup.json 不是「没配置」', () => {
+  it('空字符串 ⇒ corrupt（不是 null），设置回默认但仍报问题', () => {
+    const state = parseStartupSettingsState('')
+    expect(state.problem).toBe('corrupt')
+    expect(state.settings).toEqual(EMPTY_STARTUP_SETTINGS)
+  })
+
+  it('纯空白 ⇒ corrupt', () => {
+    expect(parseStartupSettingsState('   \n\t ').problem).toBe('corrupt')
+  })
+
+  it('缺失（undefined / null）仍然是「没配置」，不算坏', () => {
+    expect(parseStartupSettingsState(undefined).problem).toBeNull()
+    expect(parseStartupSettingsState(null).problem).toBeNull()
+  })
+})
+
 // 三个字段各自的类型分支（BUG-314）：漏一个字段就等于「下次改坏它没人发现」。
 describe('parseStartupSettingsState：三个字段的类型分支', () => {
   it('deliveryMode 是对象 ⇒ corrupt + deliveryMode', () => {

@@ -206,7 +206,10 @@ function settingsFieldProblem(record: Record<string, unknown>): 'productType' | 
 
 /** 解析并诊断 `startup.json`：损坏单独报，不伪装成用户选择（BUG-123/136）。 */
 export function parseStartupSettingsState(text: string | null | undefined): StartupSettingsState {
-  if (typeof text !== 'string' || text.trim() === '') return { settings: EMPTY_STARTUP_SETTINGS, problem: null }
+  // 缺失（调用方说「没有这个文件」）= 没配置；**存在但空/纯空白** = 坏（写盘中断的典型形状），
+  // 过去它被折成 problem:null ⇒ 用户设的产品类型/交付模式/wiki 静默失效（BUG-314 同一失败形状）。
+  if (typeof text !== 'string') return { settings: EMPTY_STARTUP_SETTINGS, problem: null }
+  if (text.trim() === '') return { settings: EMPTY_STARTUP_SETTINGS, problem: 'corrupt' }
   let raw: unknown
   try {
     raw = JSON.parse(text)
