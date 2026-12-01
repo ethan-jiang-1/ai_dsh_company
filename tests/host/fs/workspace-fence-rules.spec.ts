@@ -1,0 +1,81 @@
+/**
+ * 工作区读围栏判据（纯逻辑，keyless 直测）。
+ *
+ * 负例留证 2026-12-01：把 `fencedPathsOf` 的 `glob`/`grep` 键删掉（只围文件工具）⇒ 本文件
+ * 「glob 的 path 越界也 deny」用例外红；把 `isInside` 换成 `startsWith` 前缀比较 ⇒
+ * 「兄弟目录不算界内」用例红（`/ws` 与 `/ws-other` 前缀相同）。接回即绿。
+ */
+import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fenceVerdict, fencedPathsOf } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
+
+const root = mkdtempSync(join(tmpdir(), 'workspace-fence-'))
+const ws = join(root, 'company-workspace')
+const other = join(root, 'other-company')
+const content = join(root, 'pack-content')
+for (const dir of [join(ws, '.dsh-company/kb'), other, content]) mkdirSync(dir, { recursive: true })
+writeFileSync(join(ws, '.dsh-company/kb/company.md'), '# mine\n')
+writeFileSync(join(other, 'motion-ledger.md'), '# theirs\n')
+writeFileSync(join(content, 'handbook.md'), '# handbook\n')
+symlinkSync(other, join(ws, 'sneaky'))
+
+const base = { cwd: ws, allowedRoots: [content], isCompanySession: true } as const
+
+describe('公司角色的工作区读围栏（判据）', () => {
+  it('工作区内的相对/绝对路径放行', () => {
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: '.dsh-company/kb/company.md' } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, '.dsh-company/kb/company.md') } })).toEqual({ kind: 'allow' })
+    // 没有 path 参数 = 默认工作区（glob/grep 的缺省语义），放行
+    expect(fenceVerdict({ ...base, tool: 'glob', args: { pattern: '**/*.md' } })).toEqual({ kind: 'allow' })
+  })
+
+  it('越界读 deny，且 reason 里点名工作区（模型能自我纠正）', () => {
+    const verdict = fenceVerdict({ ...base, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })
+    expect(verdict.kind).toBe('deny')
+    if (verdict.kind !== 'deny') return
+    expect(verdict.reason).toContain(ws)
+    expect(verdict.reason).toContain('outside')
+  })
+
+  it('glob / grep 的 path 越界也 deny（探针实测的越界入口就是 glob）', () => {
+    expect(fenceVerdict({ ...base, tool: 'glob', args: { pattern: '**/.dsh-company/kb/motion-ledger.md', path: root } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...base, tool: 'grep', args: { pattern: 'motion', path: other } }).kind).toBe('deny')
+  })
+
+  it('白名单根（pack content / 方法层）放行——那是角色本来就该读的盘外区', () => {
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(content, 'handbook.md') } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, allowedRoots: [content, join(root, 'methods')], tool: 'glob', args: { pattern: '*', path: join(root, 'methods') } }).kind).toBe('allow')
+  })
+
+  it('前缀相同的兄弟目录不算界内（/ws vs /ws-other）', () => {
+    const sibling = `${ws}-other`
+    mkdirSync(sibling, { recursive: true })
+    writeFileSync(join(sibling, 'x.md'), 'x\n')
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(sibling, 'x.md') } }).kind).toBe('deny')
+  })
+
+  it('symlink 指向界外 → deny（realpath 判据，不跟 symlink 表面路径）', () => {
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, 'sneaky/motion-ledger.md') } }).kind).toBe('deny')
+  })
+
+  it('fail-open：非公司会话 / cwd 解析不到 / 未围栏的工具一律放行', () => {
+    expect(fenceVerdict({ ...base, isCompanySession: false, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, cwd: undefined, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'web_fetch', args: { url: 'https://example.com', path: other } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: '   ' } })).toEqual({ kind: 'allow' })
+  })
+
+  it('fencedPathsOf 只认各工具的路径键（shape 漂移不静默）', () => {
+    expect(fencedPathsOf('read', { file_path: '/a' })).toEqual(['/a'])
+    expect(fencedPathsOf('glob', { pattern: '*', path: '/b' })).toEqual(['/b'])
+    expect(fencedPathsOf('grep', { pattern: '*', include: '*.ts' })).toEqual([])
+    expect(fencedPathsOf('read', { filePath: '/a' })).toEqual([])
+  })
+
+  it('清理临时树', () => {
+    rmSync(root, { recursive: true, force: true })
+    expect(true).toBe(true)
+  })
+})
