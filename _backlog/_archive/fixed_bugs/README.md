@@ -4,7 +4,7 @@
 
 ## 修复流水（倒序）
 
-- **BUG-431**（2026-12-01，P2 / 空 startup.json 静默回退）：`parseStartupSettingsState("")` 过去返回 `problem: null`（= 没配置），于是写盘中断留下的 0 字节 startup.json 让 productType / deliveryMode / wiki 全部悄悄回默认且无任何提示——与 BUG-314「坏字段折成 null」同一失败形状。修法：缺失（`undefined`/`null`）仍算没配置，**存在但空/纯空白改判 corrupt**。详见 [卡](BUG-431-empty-startup-json-silently-resets-config.md)。
+- **BUG-431**（2026-12-01，**误报·已结**）：`parseStartupSettingsState("")` 返回 `problem: null` 曾被当成缺陷，但 `tests/host/contract/file-shape-agreement.spec.ts:94` 与 `startup-handlers.spec` 的五态表都把「空文件」定义为**没有设置**（有意契约）；按 corrupt 去改反而单方面改契约、且让 host shape 表与 client 五态同时失配 ⇒ 已回滚。残留风险（写盘中断静默回默认）记为 issue 候选，不是缺陷。详见 [卡](BUG-431-empty-startup-json-silently-resets-config.md)。
 
 - **BUG-429**（2026-12-01，P1 / 工作区读围栏）：角色 `read`/`glob`/`grep` 读面无边界——隔离盘里一句「看看还有没有别的公司盘」就让 CEO 从仓库根 glob 出整机 151 块盘并读出多块台账内容；内容面 4 处「不得离开 workspace」全靠模型自觉。修法 = `tools/pre-execute` 读围栏（6 角色 + 5 support 档；`read`/`read_image`/`write`/`edit` 的 `file_path`、`glob`/`grep` 的 `path`；canonicalize 判界内，白名单 = pack 根（content + presets）/ `<DSH_HOME>/company/methods/` / `<DSH_HOME>/attachments/` / 工作区声明且通过 wiki 判据的外置目录；cwd 与 present 闸门同源；解析不到一律 fail-open）。真端到端：同一句越界读从「念出台账」变「读取被拒绝 + 给出两条正路」。详见 [卡](BUG-429-roles-read-outside-session-workspace.md)。
 

@@ -1,14 +1,14 @@
 ---
-status: 已修
+status: 已结
 severity: P2
 opened: 2026-12-01
 ---
 
 # BUG-431：空的 `startup.json` 被当成「没配置」——写盘中断后产品类型/交付模式/wiki 静默失效
 
-> 严重级别：P2（不崩、不报错，但用户的配置无声消失，面板还显示「自动」）｜发现：2026-12-01｜状态：调查中
+> 严重级别：P2｜发现：2026-12-01｜**结论：误报（查证非缺陷，track change）**——见文末「查证与反证」
 >
-> **留痕**：commit bb51eded（非材料性：只改坏文件分支）
+> **留痕**：commit bb51eded（改）→ 回滚提交（误报回滚）；契约证据 = `tests/host/contract/file-shape-agreement.spec.ts`
 
 ## 症状
 
@@ -68,9 +68,24 @@ if (typeof text !== 'string' || text.trim() === '') return { settings: EMPTY_STA
 2. `parseStartupSettingsState(undefined | null)` 仍是 `problem: null`（缺失 ≠ 坏）；
 3. 同 spec 既有 31 条全绿 + `pnpm verify` 绿。
 
-## 修复证据
+## 查证与反证（2026-12-01，判为误报）
 
-- 改动面：`packages/company-pack/src/lib/startup/startup-settings.ts` · `tests/lib/startup/startup-settings.spec.ts`
-- 红：先加 3 条断言、解析器未改时 `npx vitest run tests/lib/startup/startup-settings.spec.ts` → `2 failed | 29 passed`（空串与纯空白两条：`expected null to be 'corrupt'`）。
-- 绿：同一条命令 `npx vitest run tests/lib/startup/startup-settings.spec.ts` → `31 passed`；其余面 `pnpm verify` ALL PASS。
-- 提交：commit bb51eded
+改完跑全量立刻红了 4 条既有用例，指向同一个事实：**「empty = 没配置」是仓库里显式钉过的契约**，不是漏网：
+
+- `tests/host/contract/file-shape-agreement.spec.ts:94`：`empty: { problem: null, settings: DEFAULT_SETTINGS }`
+  （同表 :105 对 `startup-options.json` 也是同一口径）；
+- `tests/client/startup/startup-handlers.spec.ts`（BUG-297 五态表）：empty 与 missing 同属「没有设置」态。
+
+也就是说：零字节文件被**有意**当成「用户没有配置」，实现与契约一致；我按「坏文件应当报 corrupt」去改，
+反而是单方面改契约，并且让 UI 的五态表与 host 的 shape 表同时失配。
+
+**回滚**：`packages/company-pack/src/lib/startup/startup-settings.ts` 与对应 spec 已还原到改动前，
+`npx vitest run tests/lib/startup tests/client/startup tests/host/contract/file-shape-agreement.spec.ts` → 154 passed。
+
+**残留的真实风险（不是本卡的缺陷，建议另案评估）**：写盘中断留下 0 字节文件时，用户配置会在无提示的情况回到默认。
+当前契约认为「这等价于没配置」，如果产品希望区分「从没配过」与「配过但被截断」，那是一次**契约变更**
+（要同时改 host shape 表、client 五态、面板文案），属于 issue 而不是 bug。
+
+## 已修判定（已作废）
+
+本卡不进入修复：见上「查证与反证」。

@@ -7,16 +7,15 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 420 |
+| 已修卡 | 419 |
 | 有具名守卫 | 317 |
-| 无具名守卫 | 103 |
-| 覆盖率 | 75.5% |
+| 无具名守卫 | 102 |
+| 覆盖率 | 75.7% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
-| 431 | 2026-12-01 | empty-startup-json-silently-resets-config |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |
