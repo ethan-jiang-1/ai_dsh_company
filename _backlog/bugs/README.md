@@ -8,7 +8,9 @@
 
 ## 活跃清单
 
-**活跃缺陷 0 张**（`BUG-425/426/427/428` 均于 2026-12-01 修毕带证迁入 `fixed_bugs/`，见下方 2026-12-01 修复交接）。
+**活跃缺陷 1 张**：[BUG-429](BUG-429-roles-read-outside-session-workspace.md)（角色 `read`/`glob` 可读会话工作区之外：一个公司会话念出了同机另一个公司盘的台账；材料性，待裁修复方向）。
+
+**既有活跃 0 张**（`BUG-425/426/427/428` 均于 2026-12-01 修毕带证迁入 `fixed_bugs/`）。
 
 **既有活跃 0 张**（`BUG-412..423` 共 12 张已修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)；UX/UI 二期批已全清）。
 

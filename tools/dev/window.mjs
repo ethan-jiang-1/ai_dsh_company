@@ -27,7 +27,15 @@ import { companyCookie, companyRpc } from '../lib/probe/probe-web.mjs'
 import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const DSH_HOME = resolve(process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
+// `--home <dir>`：并行探索要另起一个 home（同一个 home 上的第二个进程只会静默停写公司数据——
+// writer lease）。显式给 home 时同步喂给子进程与探针，别让两边各用各的。
+const homeFlagIndex = args.indexOf('--home')
+const homeFlag = homeFlagIndex === -1 ? undefined : args[homeFlagIndex + 1]
+if (homeFlagIndex !== -1 && (homeFlag === undefined || homeFlag.startsWith('--'))) {
+  console.error('window: --home 需要一个目录路径')
+  process.exit(2)
+}
+const DSH_HOME = resolve(homeFlag ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
 const STATE = join(DSH_HOME, 'tmp/window/last.json')
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
@@ -41,7 +49,8 @@ READY <http://127.0.0.1:<port>/?token=…>。之后常驻（后台任务里跑�
 --restart  = 先停再起（等价于 --stop 后重跑）。
 --no-probe = 跳过浏览器探针（仅调试用；roster 仍跑）。
 --link     = company 的符号链接快速通道（改 presets/** 即刻生效）。
---port     = 指定端口（缺省 0，交系统分配）。`)
+--port     = 指定端口（缺省 0，交系统分配）。
+--home     = 用哪个 DSH_HOME（并行探索各用各的；缺省 runtime/harness-home）。`)
   process.exit(0)
 }
 const noProbe = args.includes('--no-probe')
@@ -105,7 +114,7 @@ const forward = chunk => {
 }
 const child = spawn(process.execPath, [join(ROOT, 'tools/dev/company.mjs'), ...companyArgs], {
   cwd: ROOT,
-  env: process.env,
+  env: { ...process.env, DSH_HOME },
   stdio: ['ignore', 'pipe', 'pipe'],
 })
 child.stdout.on('data', forward)

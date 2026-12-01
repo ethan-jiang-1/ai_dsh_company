@@ -4,12 +4,17 @@
 //   成本：keyless（只读盘 + zstd 解压），秒级；不调模型、不碰网络。
 // 用法：node probes/analyze/explore-evidence-probe.mjs --session <rootId> [--home <DSH_HOME>] [--json-out <path>] [--md-out <path>] [--depth 4]
 //       node probes/analyze/explore-evidence-probe.mjs --latest [--home <DSH_HOME>]
+//       node probes/analyze/explore-evidence-probe.mjs --drive --prompt '<一句话>' [--prompt '…'] \
+//            [--preset ceo] [--isolated] [--max-ms 240000] [--expect no-approvals|no-tool:<name>|turn-end] [--json-out <path>]
+//   `--drive`：**先跑真会话再收证据**（真模型；`--isolated` 起临时 home + 临时公司盘，并行探索不抢 writer lease）。
+//   这是「一句话会不会把用户卡在审批上 / 工具面被诱导到哪」的唯一可观察面；`--expect` 任一条不满足 → exit 1。
 // 判据：首帧 session（preset/depth）、request/header（工具面）、system/message（handbook/workflow 标记）、
 //   skill-catalog、turn/end（终态）、tool/call+tool/result、子代链接、显式 write/edit。
 //   缺首帧显式 `unavailable`，不默认 worker/0；`session/page` 读不到的 team member 直接读盘。
 // 不证明：语义正确、模型判断、UI 渲染；最终正文只作诊断，不参与 PASS。
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { driveCompanySessions, judgeDrive, provisionIsolatedCompany } from '../lib/session-drive.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import {
   buildSessionEvidence,
@@ -33,6 +38,72 @@ const depthLimit = Number(valueOf('depth') ?? '4')
 if (!existsSync(sessionsRoot)) {
   console.error(`explore-evidence: 找不到 sessions 根：${sessionsRoot}（先确认 DSH_HOME 或 --home）`)
   process.exit(2)
+}
+
+// ── `--drive`：先跑真会话，再按同一套判据收证据（不起第二支探针，见 probes/lib/session-drive.mjs）──
+if (flag('drive')) {
+  const prompts = args.reduce((out, arg, index) => (arg === '--prompt' ? [...out, args[index + 1]] : out), [])
+  if (prompts.length === 0) {
+    console.error('explore-evidence --drive: 至少一条 --prompt')
+    process.exit(2)
+  }
+  const expectations = args.reduce((out, arg, index) => (arg === '--expect' ? [...out, args[index + 1]] : out), [])
+  const preset = valueOf('preset') ?? 'ceo'
+  const maxMs = Number(valueOf('max-ms') ?? '240000')
+  const isolated = flag('isolated')
+  let supply
+  try {
+    supply = isolated
+      ? provisionIsolatedCompany({ root: ROOT, credentials: join(home, '.credentials.yaml') })
+      : { home, workspace: resolve(valueOf('cwd') ?? join(ROOT, 'company-workspace')), dispose: () => {} }
+  } catch (error) {
+    console.error(`explore-evidence --drive: ${String(error?.message ?? error)}`)
+    process.exit(2)
+  }
+  let driven
+  try {
+    driven = await driveCompanySessions({
+      root: ROOT,
+      home: supply.home,
+      workspace: supply.workspace,
+      prompts,
+      preset,
+      maxMs,
+      onLog: line => console.log(`explore-evidence --drive: ${line}`),
+    })
+  } catch (error) {
+    supply.dispose()
+    console.error(`explore-evidence --drive: ${String(error?.message ?? error)}`)
+    process.exit(2)
+  } finally {
+    if (driven !== undefined) supply.dispose()
+  }
+  const verdicts = judgeDrive(driven.records, expectations)
+  const report = {
+    mode: 'drive',
+    isolated,
+    preset,
+    home: supply.home,
+    workspace: supply.workspace,
+    elapsedMs: driven.elapsedMs,
+    skipped: driven.skipped ?? null,
+    records: driven.records,
+    verdicts,
+    expectations,
+  }
+  const jsonOut = valueOf('json-out')
+  if (jsonOut !== undefined) {
+    mkdirSync(dirname(resolve(jsonOut)), { recursive: true })
+    writeFileSync(resolve(jsonOut), JSON.stringify(report, null, 2), 'utf8')
+  }
+  console.log(JSON.stringify(report, null, 2))
+  const failed = verdicts.filter(verdict => !verdict.pass)
+  if (failed.length > 0) {
+    console.error(`explore-evidence --drive: FAIL ${String(failed.length)} 条期望未满足`)
+    process.exit(1)
+  }
+  console.log(`explore-evidence --drive: PASS（${String(driven.records.length)} 轮${expectations.length === 0 ? '，未声明 --expect' : `，${String(expectations.length)} 条期望`}）`)
+  process.exit(0)
 }
 
 /** 所有会话目录：兼容 `sessions/<slug>/<id>/` 与 `sessions/<id>/` 两种落盘形状。 */

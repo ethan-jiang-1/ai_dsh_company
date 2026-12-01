@@ -150,6 +150,42 @@ export function toolCalls(records) {
     })
 }
 
+/**
+ * 审批申请：`approval/asked` 是「用户被要求为技术权限做裁决」的唯一可观察事实
+ * （审批卡面 = toolName + reason），与 `tool/call` 分开计数——一次 bash 调用失败后
+ * 补 justification 重试才产生审批，两者数量本来就不等（BUG-428 现场）。
+ */
+export function approvalRequests(records) {
+  return eventRecords(records)
+    .filter(event => event?.type === 'approval/asked')
+    .map(event => ({
+      turn: event.data?.turn ?? event.turn,
+      toolName: typeof event.data?.toolName === 'string' ? event.data.toolName : '(unavailable)',
+      reason: String(event.data?.reason ?? event.data?.displayReason ?? ''),
+      callId: typeof event.data?.callId === 'string' ? event.data.callId : undefined,
+    }))
+}
+
+/**
+ * 一次「真会话」跑完的可读账：调了什么、弹没弹审批、收没收口、回了什么。
+ * 探索式验证（`probes/session/session-drive-probe.mjs`）与事后诊断共用这一份，避免第二份口径。
+ */
+export function sessionRunSummary(records) {
+  const calls = toolCalls(records)
+  const approvals = approvalRequests(records)
+  // 用一个问询收口是**正常终态**（人在场才答），不是「卡住」：把它与「还在跑」分开报，
+  // 否则探索探针会把正常等答误判成红（2026-12-01 实测：CEO 汇报完直接 ask_user_question）。
+  const last = calls.at(-1)
+  return {
+    tools: calls.map(call => ({ name: call.name, arguments: call.arguments, isError: call.isError })),
+    approvals,
+    waitingForHuman: last !== undefined && last.name === 'ask_user_question' && !last.completed,
+    turnEnded: turns(records).some(turn => turn.reason !== 'unavailable'),
+    eventTypes: [...new Set(eventRecords(records).map(event => String(event?.type ?? '?')))],
+    replyTail: finalAssistantText(records).slice(-800),
+  }
+}
+
 /** 子代链接：catalog / team member / workflow branch 三种事件都收；同一 child 取更具体的一类。 */
 export function childLinks(records) {
   const links = new Map()

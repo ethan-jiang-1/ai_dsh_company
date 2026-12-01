@@ -3,6 +3,7 @@
 // 「读不到」伪装成「读到了」，父代理与审计都会据此判错。
 import { describe, expect, it } from 'vitest'
 import {
+  approvalRequests,
   buildSessionEvidence,
   buildSessionTree,
   childLinks,
@@ -12,6 +13,7 @@ import {
   promptMarkers,
   renderSessionTreeMarkdown,
   sessionHeader,
+  sessionRunSummary,
   skillCatalog,
   systemText,
   toolCatalog,
@@ -102,3 +104,42 @@ describe('session-evidence：日志 → 可复判证据', () => {
     expect(markdown).toContain('completed')
   })
 })
+
+// 审批与「一次跑完的账」两个纯选择器：探索式验证（session-drive-probe）与事后诊断共用这一份口径，
+// 探针里不再手写第二份事件过滤。事实形状来自 2026-12-01 的真实会话日志（bash 失败 → 重试 →
+// approval/asked 的现场）。
+const APPROVAL_FIXTURE = [
+  '{"type":"session","version":4,"id":"s1","createdAt":1,"cwd":"/tmp","agentPreset":"ceo"}',
+  '{"type":"tool/call","seq":10,"time":5,"data":{"turn":1,"step":7,"callId":"c1","name":"bash","arguments":"{\\"command\\":\\"ls -la\\"}"}}',
+  '{"type":"tool/result","seq":11,"time":6,"data":{"turn":1,"step":7,"message":{"role":"tool","toolCallId":"c1","isError":true,"content":[{"type":"text","text":"Error: sandbox mode \\"workspace-write\\" is requested"}]}}}',
+  '{"type":"approval/asked","seq":12,"time":7,"data":{"turn":1,"toolName":"bash","callId":"c2","reason":"escalate sandbox to danger-full-access: 确认本机 shell 出网是否可用"}}',
+  '{"type":"turn/end","seq":13,"time":8,"data":{"turn":1,"reason":{"kind":"completed"}}}',
+]
+
+describe('审批与一次跑完的账（sessionRunSummary）', () => {
+  const records = parseSessionRecords(APPROVAL_FIXTURE.join('\n'))
+
+  it('approval/asked 单列成事实：toolName + 卡面理由，不与 tool/call 混算', () => {
+    const approvals = approvalRequests(records)
+    expect(approvals).toHaveLength(1)
+    expect(approvals[0].toolName).toBe('bash')
+    expect(approvals[0].reason).toContain('danger-full-access')
+    // 一次调用一次审批的假设是错的（失败→重试才弹卡）：两个计数各自独立
+    expect(toolCalls(records)).toHaveLength(1)
+  })
+
+  it('sessionRunSummary 汇总工具、审批、收口与回复尾，事件类型可枚举', () => {
+    const summary = sessionRunSummary(records)
+    expect(summary.tools.map(call => call.name)).toEqual(['bash'])
+    expect(summary.tools[0].isError).toBe(true)
+    expect(summary.approvals.map(approval => approval.toolName)).toEqual(['bash'])
+    expect(summary.turnEnded).toBe(true)
+    expect(summary.eventTypes).toContain('approval/asked')
+  })
+
+  it('没有 turn/end 的会话不算收口（缺事实不默认成功）', () => {
+    const unfinished = parseSessionRecords(APPROVAL_FIXTURE.slice(0, 4).join('\n'))
+    expect(sessionRunSummary(unfinished).turnEnded).toBe(false)
+  })
+})
+
