@@ -50,7 +50,12 @@ function mount({ preset = 'ceo', ensuredCwd = ws }: { preset?: string | undefine
       ensure: async () => { ensureCalls += 1; return ensuredCwd },
     } as never)
   }
-  registerWorkspaceFence(ctx, { contentDir: content, methodsRoot: join(root, 'methods'), attachmentsRoot: join(root, 'attachments') })
+  registerWorkspaceFence(ctx, {
+    contentDir: content,
+    methodsRoot: join(root, 'methods'),
+    attachmentsRoot: join(root, 'attachments'),
+    wikiRootFor: () => join(root, 'external-wiki'),
+  })
   const listener: Listener = (exec, next) =>
     (ctx as unknown as {
       waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
@@ -90,6 +95,10 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     // 用户递进来的附件（<DSH_HOME>/attachments）必须可读：那是「看这张图」的唯一通路
     const attachment = await fence.listener(execFor(agentCtx, 'read_image', { file_path: join(root, 'attachments', 'shot.png') }), next)
     expect(attachment.kind).toBe('allow')
+
+    // 外置 wiki（workspace 外、只读可查）必须可读——startup.json 的 wiki 指针指向它
+    const wiki = await fence.listener(execFor(agentCtx, 'read', { file_path: join(root, 'external-wiki', 'index.md') }), next)
+    expect(wiki.kind).toBe('allow')
 
     // 会话库不是白名单：别的 workspace 的会话文本仍要拦（与 sessions/ 不入白名单同源）
     const sessions = await fence.listener(execFor(agentCtx, 'read', { file_path: join(root, 'sessions', 'other', 'log.jsonl') }), next)

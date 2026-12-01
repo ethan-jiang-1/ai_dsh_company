@@ -20,6 +20,7 @@ import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
+import { readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
 import { fenceVerdict } from './workspace-fence-rules.ts'
 
 /** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
@@ -46,6 +47,8 @@ export interface WorkspaceFenceDeps {
   readonly contentDir?: string
   readonly methodsRoot?: string
   readonly attachmentsRoot?: string
+  /** 该会话工作区声明的外置 wiki 根（只读知识区）；缺省从 `startup.json` 的 `wiki` 指针解析。 */
+  readonly wikiRootFor?: (cwd: string) => string | undefined
   readonly logger?: { readonly warn?: (message: string, ...args: unknown[]) => void }
 }
 
@@ -64,6 +67,19 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
   const contentDir = overrides.contentDir ?? resolveContentDir(import.meta.url)
   const methodsRoot = overrides.methodsRoot ?? join(resolveDshHome(), 'company', 'methods')
   const attachmentsRoot = overrides.attachmentsRoot ?? join(resolveDshHome(), 'attachments')
+  // 产品允许**外置 wiki**（workspace 外、只读可查，startup-prompt 的三档语义）。它不是别的公司盘，
+  // 拦了就把「按 wiki 指引查」变成不可用 ⇒ 按会话工作区声明的指针放行（结果按 cwd 缓存，别每个调用读盘）。
+  const wikiCache = new Map<string, string | undefined>()
+  const wikiRootFor = overrides.wikiRootFor ?? ((cwd: string): string | undefined => {
+    if (wikiCache.has(cwd)) return wikiCache.get(cwd)
+    let root: string | undefined
+    try {
+      const value = readStartupSettings(cwd).wiki
+      if (typeof value === 'string' && value.trim() !== '') root = resolveWikiDir(cwd, value)
+    } catch { /* intentional-fallback: 读不到设置 = 没有外置 wiki，按界内处理 */ }
+    wikiCache.set(cwd, root)
+    return root
+  })
   const fenceLog = overrides.logger ?? companyLogger(ctx, 'workspace-fence')
   const lookup = (ctx as { get?: (name: string) => unknown }).get
 
@@ -85,11 +101,12 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         try { cwd = await service.ensure(raw.agent, raw.signal) } catch { cwd = headerCwd }
       }
 
+      const wikiRoot = cwd === undefined ? undefined : wikiRootFor(cwd)
       const verdict = fenceVerdict({
         tool: typeof raw.name === 'string' ? raw.name : '',
         args: raw.arguments,
         cwd,
-        allowedRoots: [contentDir, methodsRoot, attachmentsRoot],
+        allowedRoots: [contentDir, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
         isCompanySession: true,
       })
       if (verdict.kind === 'deny') {

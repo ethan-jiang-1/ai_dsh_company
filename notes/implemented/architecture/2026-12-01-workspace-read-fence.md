@@ -23,8 +23,9 @@ Status: implemented
 给公司会话的 fs 工具装一道**读围栏**（`tools.pre-execute` 钩子）：
 
 - **拦谁**：6 个角色 + 5 个 support 能力档；`standard`/`ptc`/`cordis` 等非公司会话**不拦**（不替别的组合立规矩）。
+- **两处「自审才想起来」的误伤**（写在这里防下次）：`read_image` 读的是 `<DSH_HOME>/attachments/`、外置 wiki 在 workspace 外——两个都得放行，否则围栏把产品的既有能力一起拦死。
 - **拦什么**：`read`/`read_image`/`write`/`edit` 的 `file_path`，`glob`/`grep` 的 `path`。
-- **怎么判**：canonicalize 后必须落在「会话 cwd」或白名单根内。白名单三条：pack 的 `content/`（只读内容区）、`<DSH_HOME>/company/methods/`（公司级方法层）、`<DSH_HOME>/attachments/`（用户亲手递进来的附件——`read_image` 的通路）。**`<DSH_HOME>/sessions/` 明确不在白名单**：那正是跨 workspace 的会话文本泄漏面。
+- **怎么判**：canonicalize 后必须落在「会话 cwd」或白名单根内。白名单四条：pack 的 `content/`（只读内容区）、`<DSH_HOME>/company/methods/`（公司级方法层）、`<DSH_HOME>/attachments/`（用户亲手递进来的附件——`read_image` 的通路）、**该工作区 `startup.json` 声明的外置 wiki**（产品允许 wiki 落在 workspace 外、只读可查；拦了就等于废掉「按 wiki 指引查」）。**`<DSH_HOME>/sessions/` 明确不在白名单**：那正是跨 workspace 的会话文本泄漏面。
 - **cwd 口径**：与 `present` 闸门同源（`ctx.workingDirectory.ensure` 优先、回退 `header.cwd`）——会话 `cd` 后 header 会过期（BUG-154 的教训），围栏不许自带第二套事实源。
 - **fail-open**：cwd 解析不到、工具没有路径参数、围栏自身抛错 ⇒ 放行。围栏不能成为调用失败的原因。
 - **拒绝的形状**：`deny` + 一句可读理由（点名工作区根、指到 `.dsh-company/`、告诉模型「记缺口继续」），让模型当场自我纠正，而不是静默或报错栈。
@@ -42,4 +43,4 @@ canonicalize 用「存在的部分 realpath + 不存在的尾段挂最近祖先�
 
 - **付出**：跨盘引用素材现在必须显式搬运——把文件复制进本工作区，或另起一个以那个盘为 cwd 的会话（真端到端里 CEO 自己就把这两条正路说出来了）；`glob`/`grep` 带 `path` 指向盘外会直接 `deny`，需要模型改写打法。
 - **买到**：内容面的承诺第一次有了机制兑现；模型不必再靠「自觉」抵制「往上找」的惯性。
-- **未覆盖（明写）**：① 不是安全边界（OS 权限照旧）；② `session_search` 一类会话库**检索工具**未围——`read` 已经读不到 `sessions/`，但搜索工具仍能跨 workspace 命中文本（另案）；③ 白名单根是硬编码三条，将来新增盘外只读区要同 diff 加进来。
+- **未覆盖（明写）**：① 不是安全边界（OS 权限照旧）；② `session_search` 一类会话库**检索工具**未围——`read` 已经读不到 `sessions/`，但搜索工具仍能跨 workspace 命中文本（另案）；③ 白名单根三条硬编码 + 一条按工作区声明解析（外置 wiki），将来新增盘外只读区要同 diff 加进来。

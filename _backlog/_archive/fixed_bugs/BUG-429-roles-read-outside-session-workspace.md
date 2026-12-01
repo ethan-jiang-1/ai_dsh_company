@@ -138,7 +138,7 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 | 项 | 内容 |
 |---|---|
 | 判据 | 拦 `read`/`read_image`/`write`/`edit` 的 `file_path` 与 `glob`/`grep` 的 `path`；realpath 判界内（兄弟目录前缀陷阱、symlink 指向界外、不存在的尾段挂最近祖先的真实路径） |
-| 白名单 | pack 的 `content/`（只读内容区）+ `<DSH_HOME>/company/methods/`（方法层）+ `<DSH_HOME>/attachments/`（用户递进的附件，`read_image` 通路）；`sessions/` 明确不入白名单 |
+| 白名单 | pack 的 `content/`（只读内容区）+ `<DSH_HOME>/company/methods/`（方法层）+ `<DSH_HOME>/attachments/`（`read_image` 通路）+ 工作区 `startup.json` 声明的**外置 wiki**（只读知识区）；`sessions/` 明确不入白名单 |
 | fail-open | 非公司会话 / cwd 解析不到 / 工具无路径参数 / 围栏自身异常 ⇒ 放行 |
 | cwd 口径 | 与 `present` 闸门同源：`ctx.workingDirectory.ensure` 优先、回退 `header.cwd`（会话 `cd` 后 header 会过期） |
 
