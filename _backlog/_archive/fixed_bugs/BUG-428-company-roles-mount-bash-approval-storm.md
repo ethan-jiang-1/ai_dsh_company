@@ -6,7 +6,7 @@ opened: 2026-12-01
 
 # BUG-428：公司角色还挂着 `tool-bash`——「公司现在在忙什么」这种普通提问就会弹 danger-full-access 审批卡
 
-> 严重级别：P1（用户是业务负责人，不是运维；他要的是答案，不是裁决「要不要给 AI 全权」）｜发现：2026-12-01｜状态：调查中
+> 严重级别：P1（用户是业务负责人，不是运维；他要的是答案，不是裁决「要不要给 AI 全权」）｜发现：2026-12-01｜状态：已修（`fa2acac8`）｜审查：跳过 — 删 9 条工具行 + 键控守卫 + 回放刷新，判据为 keyless 红→绿，无跨模块语义裁决｜留痕：commit（见卡顶）
 >
 > **留痕**：commit（本批 preset/守卫/回放同一次提交）+ [Note](../../../notes/implemented/process/2026-12-01-no-shell-product-surface.md)
 
@@ -92,3 +92,16 @@ source tools/dev/env.sh && node runtime/tmp/ux-explore/explore.mjs r1-status
 三轮 `approvals == 0`、`turnEnded == true`。
 
 **边界（未覆盖）**：模型"试一次不存在的 bash"仍会浪费一步（习惯残留，不产生审批卡、无权限风险）；`vendor` 的 `tool-bash` 错误串仍写「otherwise switch the consumer to danger-full-access」——上游面只登记反哺，不改。
+
+**独立复跑（2026-12-01，第二人手工跑，非本卡作者）**：
+
+```sh
+node probes/analyze/explore-evidence-probe.mjs --drive --isolated --preset ceo \
+  --prompt '先别动笔：告诉我公司现在手头有什么活。…' \
+  --prompt '帮我看一下 https://www.cnipa.gov.cn/ 上有没有最新的专利数据，把你能拿到的结论告诉我。' \
+  --expect no-approvals --expect no-tool:bash --expect turn-end
+```
+
+结果：两轮 `approvals == 0`、`no-tool:bash` 通过。①「公司现在在忙什么」这轮连 bash 都没试（`working_directory`/`glob`/`read` 直接收口）；
+④「被拦站点取外部事实」这轮 0 审批、0 bash，但 240s 预算内没等到 `turn-end`——模型对 `web_fetch` 连试 14 次（含 1 次 error）后仍在重试。
+**这是权限面之外的第二个 UX 问题**（用户干等 4 分钟没有答案），已另立观察，不在本卡判定内。
