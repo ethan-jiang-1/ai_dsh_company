@@ -143,6 +143,19 @@ function sessionDirs() {
 const dirs = sessionDirs()
 const dirById = new Map(dirs.map(item => [item.id, item.dir]))
 
+/**
+ * 最近的一批会话目录（按 mtime 倒序）。
+ *
+ * 为什么必须截断：`sessionDirs()` 会把 home 里**全部**会话目录列出来（2026-12-01 本机单 slug
+ * 就有 3,535 场），而无参列表与 `--latest` 只为了显示/挑最近 10 个根会话。此前对全部目录逐个
+ * `recordsOf()`（= 每个 zstd 全量解压 + 解析），实测直接 4GB OOM（`Mark-Compact ... allocation failure`）。
+ * 列表与挑选只看最近的一批；要看更老的会话，用 `--session <id>` 点名。
+ */
+const RECENT_CANDIDATES = 50
+function recentDirs(limit = RECENT_CANDIDATES) {
+  return [...dirs].sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, limit)
+}
+
 function recordsOf(id) {
   const dir = dirById.get(id)
   if (dir === undefined) return undefined
@@ -159,7 +172,7 @@ function evidenceOf(id) {
 
 function latestRoot() {
   const roots = []
-  for (const item of dirs) {
+  for (const item of recentDirs()) {
     const loaded = recordsOf(item.id)
     if (loaded === undefined) continue
     const evidence = buildSessionEvidence(loaded.records, { id: item.id })
@@ -173,7 +186,8 @@ function latestRoot() {
 const rootId = valueOf('session') ?? (flag('latest') ? latestRoot() : undefined)
 if (rootId === undefined) {
   console.error('explore-evidence: 需要 --session <rootId> 或 --latest（不给就列出最近 10 个根会话）')
-  const roots = dirs
+  // 只解压最近的一批（见 recentDirs 注释：全量解压会 OOM）。
+  const roots = recentDirs()
     .map(item => ({ item, loaded: recordsOf(item.id) }))
     .filter(({ loaded }) => loaded !== undefined)
     .map(({ item, loaded }) => ({ id: item.id, header: buildSessionEvidence(loaded.records, { id: item.id }).header }))
