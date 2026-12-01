@@ -145,7 +145,7 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 - 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `9 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 24 passed）。其余面：`npx vitest run tests/host` 856 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
 - 提交：commit ea888e46
 
-> 初版围栏 `1fa8bff0` → 第一轮盲审四阻断修在 `ea888e46` → 第二轮盲审五阻断修在 `deae7fcd`（`..`+symlink 真堵住、wiki 四道门、计数与台账对齐）。
+> 初版围栏 `1fa8bff0` → 第一轮盲审四阻断修在 `ea888e46` → 第二轮盲审五阻断修在 `deae7fcd`（`..`+symlink 真堵住、wiki 四道门、计数与台账对齐）→ 第三轮 1 阻断（计数）修在 `219f1ba0`。
 
 ### 决议与形状
 
