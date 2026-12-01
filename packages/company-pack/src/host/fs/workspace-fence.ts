@@ -23,6 +23,7 @@ import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
 import { checkWikiPointer, readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
 import { acceptableWhitelistRoot, fenceVerdict } from './workspace-fence-rules.ts'
+import { isInside } from './safe-file.ts'
 
 /** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
 const COMPANY_ROLE_PRESETS: readonly string[] = ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales']
@@ -87,7 +88,12 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         // （目录存在 + 有 index.md，见 checkWikiPointer），再加两条硬限制：
         // ① 不要根目录/单段路径（`/`、`/opt`）；② 路径里不许出现 `.dsh-company`（那是公司盘，永远不是 wiki）。
         const resolved = resolveWikiDir(cwd, value)
-        const usable = checkWikiPointer(cwd, value).ok && !resolved.includes('.dsh-company')
+        // 四道门：① 产品自己的 wiki 判据（目录 + index.md）；② 字面不含 `.dsh-company`；
+        // ③ 多段路径（拒绝 `/`、`/opt` 这类根级）；④ **不能是工作区的祖先**——`~`、`..`、
+        //    「工作区父目录」都会被这条挡掉（一个包含公司盘的目录不可能是「工作区外的只读知识」）。
+        const usable = checkWikiPointer(cwd, value).ok
+          && !resolved.includes('.dsh-company')
+          && !isInside(resolved, cwd)
         root = usable ? acceptableWhitelistRoot(resolved) : undefined
       }
     } catch { /* intentional-fallback: 读不到设置 = 没有外置 wiki，按界内处理 */ }

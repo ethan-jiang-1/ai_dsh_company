@@ -14,7 +14,7 @@
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读**
  * （模型伸手去翻别的公司盘），失败时给可读原因而不是静默。
  */
-import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
+import { dirname, isAbsolute, join, parse } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { isInside } from './safe-file.ts'
 
@@ -73,18 +73,25 @@ export function acceptableWhitelistRoot(resolved: string): string | undefined {
  * （vendor 的 read 对含 `..` 的路径保留物理拼写，见 `fs/tool-fs` 的 physicalSpelling）。
  * 本函数按内核语义走，越界即判界外。
  */
-function physicalOf(path: string): string {
-  const absolute = resolve(path)
-  const volumeRoot = parse(absolute).root
-  const segments = absolute.slice(volumeRoot.length).split(/[\\/]/).filter(Boolean)
+function physicalOf(path: string, base: string): string {
+  // ⚠ 不能先 `resolve()`：那会把 `..` **词法**折叠掉，`<ws>/link/../x`（link 指向界外）就被
+  //   误判成 `<ws>/x`——vendor 的 read 对含 `..` 的原始拼写保留物理语义，围栏必须同口径。
+  //   所以这里按**原始段**走：普通段 realpath 后前进，`..` 回退**物理**父目录。
+  const joined = isAbsolute(path) ? path : `${base}/${path}`
+  const volumeRoot = parse(joined).root
+  const segments = joined.slice(volumeRoot.length).split(/[\\/]/).filter(segment => segment !== '' && segment !== '.')
   let current = volumeRoot
   for (const segment of segments) {
-    if (segment === '.') continue
     if (segment === '..') { current = dirname(current); continue }
     const next = join(current, segment)
     try { current = realpathSync(next) } catch { current = next }   // 不存在的尾段原样前进
   }
   return current
+}
+
+/** 真实路径里有没有 `.dsh-company` 段（用来挡住「wiki 指向公司盘」）。 */
+function hasCompanySegment(physical: string): boolean {
+  return physical.split(/[\\/]/).includes('.dsh-company')
 }
 
 /** 该工具这次调用要碰的路径（相对 = 相对 cwd；缺省不产生条目）。 */
@@ -109,11 +116,14 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   if (!input.cwd) return { kind: 'allow' }
   const paths = fencedPathsOf(input.tool, input.args)
   if (paths.length === 0) return { kind: 'allow' }
-  const cwd = physicalOf(input.cwd)
-  const roots = [cwd, ...input.allowedRoots.map(root => physicalOf(root))]
+  const cwd = physicalOf(input.cwd, input.cwd)
+  const roots = [cwd, ...input.allowedRoots.map(root => physicalOf(root, cwd))]
+  // 白名单根（尤其是按工作区配置解析出来的外置 wiki）不许落在公司盘里：物理判，不信字面。
+  // 坏根**丢掉**而不是 deny——否则一个投毒的 wiki 指针会让整个会话寸步难行（宁可漏放不可误杀）。
+  const usableRoots = roots.filter((root, index) => index === 0 || !hasCompanySegment(root))
   for (const path of paths) {
-    const target = physicalOf(isAbsolute(path) ? path : resolve(cwd, path))
-    if (roots.some(root => isInside(root, target))) continue
+    const target = physicalOf(path, cwd)
+    if (usableRoots.some(root => isInside(root, target))) continue
     // 只回显模型自己给的那个路径（它已经知道），不打印 realpath 后的绝对目标——
     // 解析结果可能把「符号链接指向哪」这类它本来不知道的信息带出去。
     return {

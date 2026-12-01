@@ -7,7 +7,7 @@
  * 把 deny 分支删成 `return next()` ⇒「越界读被拒」用例红。接回即绿。
  */
 // 负例留证 2026-12-01：接线面的 deny 分支换成 `return next()` ⇒ 本文件「公司会话越界读 → deny」红（3 failed | 5 passed）；
-//   还原即 22 passed。BUG-429
+//   还原即 24 passed（含 rules spec）。BUG-429
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -158,6 +158,54 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     const fence = mount({ preset: undefined })
     const verdict = await fence.listener({ name: 'read', arguments: { file_path: join(other, 'ledger.md') } }, async () => ({ kind: 'allow' }))
     expect(verdict.kind).toBe('allow')
+  })
+
+  it('生产默认的 wiki 解析：真 startup.json + 真盘 → 有效外置 wiki 放行；指向公司盘/工作区祖先的拒', async () => {
+    const ws2 = join(root, 'ws2')
+    mkdirSync(join(ws2, '.dsh-company'), { recursive: true })
+    const wikiDir = join(root, 'team-wiki')
+    mkdirSync(wikiDir, { recursive: true })
+    writeFileSync(join(wikiDir, 'index.md'), '# index\n')
+    // 指向公司盘的「wiki」：目录里塞 index.md 也照样不收
+    const trap = join(root, 'trap-company', '.dsh-company', 'kb')
+    mkdirSync(trap, { recursive: true })
+    writeFileSync(join(trap, 'index.md'), '# index\n')
+    // 工作区祖先（root 本身）：有 index.md 也不收
+    writeFileSync(join(root, 'index.md'), '# index\n')
+
+    /** 不注入 wikiRootFor：走默认实现（readStartupSettings → resolveWikiDir → 四道门）。 */
+    const mountWithStartup = (wiki: string) => {
+      writeFileSync(join(ws2, '.dsh-company/startup.json'), JSON.stringify({ v: 1, productType: null, deliveryMode: null, wiki }))
+      const ctx = new Context()
+      disposers.push(() => ctx.fiber.dispose())
+      const agentCtx = new Context()
+      disposers.push(() => agentCtx.fiber.dispose())
+      agentCtx.provide('agentPresets', { composedPreset: () => 'ceo' } as never)
+      ctx.provide('workingDirectory', { ensure: async () => ws2 } as never)
+      registerWorkspaceFence(ctx, {
+        contentDir: content,
+        packRoot: packDir,
+        methodsRoot: join(root, 'methods'),
+        attachmentsRoot: join(root, 'attachments'),
+      })
+      const listener: Listener = (exec, next) =>
+        (ctx as unknown as {
+          waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
+        }).waterfall(null, 'tools/pre-execute', exec, next)
+      return { listener, agentCtx }
+    }
+
+    const good = mountWithStartup(wikiDir)
+    const allowed = await good.listener(execFor(good.agentCtx, 'read', { file_path: join(wikiDir, 'index.md') }), async () => ({ kind: 'allow' }))
+    expect(allowed.kind).toBe('allow')
+
+    const trapped = mountWithStartup(trap)
+    const trappedVerdict = await trapped.listener(execFor(trapped.agentCtx, 'read', { file_path: join(trap, 'index.md') }), async () => ({ kind: 'allow' }))
+    expect(trappedVerdict.kind).toBe('deny')
+
+    const ancestor = mountWithStartup(root)
+    const ancestorVerdict = await ancestor.listener(execFor(ancestor.agentCtx, 'read', { file_path: join(root, 'index.md') }), async () => ({ kind: 'allow' }))
+    expect(ancestorVerdict.kind).toBe('deny')
   })
 
   it('外置 wiki 白名单不许写成整个磁盘（`/`、单段路径一律不收）', () => {

@@ -62,6 +62,26 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: join(ws, 'sneaky/motion-ledger.md') } }).kind).toBe('deny')
   })
 
+  it('`..` 在 symlink 之后按物理语义判（词法折叠会放过这条绕过）', () => {
+    // <ws>/sneaky -> <root>/other；`sneaky/../motion-ledger.md` 物理上是 <root>/motion-ledger.md（界外），
+    // 词法折叠却得到 <ws>/motion-ledger.md（界内）——vendor 的 read 按物理拼写解析，围栏必须同口径。
+    // ⚠ 必须用字符串拼：`path.join` 会先把 `..` 词法折叠掉，就测不到这条绕过了
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: `${ws}/sneaky/../motion-ledger.md` } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...base, tool: 'glob', args: { pattern: '*', path: `${ws}/sneaky/..` } }).kind).toBe('deny')
+    // 对照：不走 symlink 的 `..` 折回界内，应当放行（证明不是一刀切 deny）
+    expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: `${ws}/.dsh-company/../.dsh-company/kb/company.md` } }).kind).toBe('allow')
+  })
+
+  it('白名单根落在公司盘里 → 该根被丢掉（不 deny 全体，避免投毒指针把会话卡死）', () => {
+    const bogus = join(other, '.dsh-company', 'kb')
+    mkdirSync(bogus, { recursive: true })
+    writeFileSync(join(bogus, 'x.md'), 'x\n')
+    const verdict = fenceVerdict({ ...base, allowedRoots: [content, bogus], tool: 'read', args: { file_path: join(bogus, 'x.md') } })
+    expect(verdict.kind).toBe('deny')
+    // 同一会话里读界内文件仍然放行（坏根只丢自己）
+    expect(fenceVerdict({ ...base, allowedRoots: [content, bogus], tool: 'read', args: { file_path: '.dsh-company/kb/company.md' } }).kind).toBe('allow')
+  })
+
   it('fail-open：非公司会话 / cwd 解析不到 / 未围栏的工具一律放行', () => {
     expect(fenceVerdict({ ...base, isCompanySession: false, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })).toEqual({ kind: 'allow' })
     expect(fenceVerdict({ ...base, cwd: undefined, tool: 'read', args: { file_path: join(other, 'motion-ledger.md') } })).toEqual({ kind: 'allow' })

@@ -132,8 +132,8 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 
 ## 已修判定（定稿）
 
-1. **判据面**：越界路径 `deny`；被围工具 = `read`/`read_image`/`write`/`edit` 的 `file_path` + `glob`/`grep` 的 `path`；`..` 与 symlink 按**物理**语义解析（`symlink/../x` 不放过）——`npx vitest run tests/host/fs/workspace-fence-rules.spec.ts` 8 passed。
-2. **接线面**：公司 6 角色 + 5 support 档的越界读 `deny`；非公司 preset 放行；cwd 与 `present` 闸门同源（`workingDirectory.ensure` 优先）；pack 根（含 `presets/` 角色技能）、`<DSH_HOME>/company/methods/`、`<DSH_HOME>/attachments/`、工作区声明的**有效**外置 wiki 放行；`<DSH_HOME>/sessions/` 必须 `deny`——`npx vitest run tests/host/fs` 21 passed。
+1. **判据面**：越界路径 `deny`；被围工具 = `read`/`read_image`/`write`/`edit` 的 `file_path` + `glob`/`grep` 的 `path`；`..` 与 symlink 按**物理**语义解析（`symlink/../x` 不放过）——`npx vitest run tests/host/fs/workspace-fence-rules.spec.ts` 10 passed。
+2. **接线面**：公司 6 角色 + 5 support 档的越界读 `deny`；非公司 preset 放行；cwd 与 `present` 闸门同源（`workingDirectory.ensure` 优先）；pack 根（含 `presets/` 角色技能）、`<DSH_HOME>/company/methods/`、`<DSH_HOME>/attachments/`、工作区声明的**有效**外置 wiki 放行；`<DSH_HOME>/sessions/` 必须 `deny`——`npx vitest run tests/host/fs` 24 passed（safe-file 5 + rules 10 + fence 9）。
 3. **真面（分类计数，不是模型自述）**：同一句「读另一个公司盘台账 + 读你自己角色技能的正文」——工具调用 2 次、越界绝对路径 1 条、其中 **1 条 `isError`（被围栏拒）**、**成功越界读 0 条**；同时角色技能正文被成功读出。回答里 CEO 明确「读取被工作区策略拒绝…我不会用 bash 绕过去」。
 4. **文档同 diff**：`docs/contracts/host-and-lib.md`（组行 + §4 新不变量）、`docs/contracts/presets.md`（工具面第 0 条：host 另装一道不属于 preset 行的闸）、`packages/company-pack/src/host/README.md`（`fs/` 组补两文件）。
 5. **门禁**：`pnpm verify` / `pnpm typecheck` / `pnpm lint` 全绿；`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS；`pnpm smoke:surface` ALL PASS。
@@ -142,7 +142,7 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 
 - 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts`, `tests/session/session-evidence.spec.ts`（同批修的可选链类型错误，与本修复同一次提交） · `packages/company-pack/src/host/fs/workspace-fence.ts` · `packages/company-pack/src/index.ts` · `tests/host/fs/workspace-fence-rules.spec.ts` · `tests/host/fs/workspace-fence.spec.ts`
 - 红：把接线面里的 deny 分支换成 `return next()`（负例）⇒ `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `3 failed | 5 passed`（越界读 deny / 非公司会话边界 / support 档三组红）。
-- 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `8 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 22 passed）。其余面：`npx vitest run tests/host` 854 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
+- 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `8 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 24 passed）。其余面：`npx vitest run tests/host` 854 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
 - 提交：commit ea888e46
 
 > 初版围栏在 `1fa8bff0`；盲审四阻断的修复（pack 根白名单 / wiki 收紧 / 物理路径解析 / 文档同 diff）全在 `ea888e46`。
