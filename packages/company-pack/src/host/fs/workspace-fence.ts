@@ -5,8 +5,10 @@
  * ① 认出「这是不是公司会话」；② 把 cwd 解析成和 `present` 闸门同源的那一个（`workingDirectory.ensure`，
  * 会话 `cd` 后 header.cwd 会过期——BUG-154 的教训）；③ 把越界判决翻成 `deny`。
  *
- * 白名单根只收角色本来就该读的盘外区：pack 的 `content/`（system prompt 明示的只读内容区）与
- * `<DSH_HOME>/company/methods/`（公司级方法层）。
+ * 白名单根只收角色本来就该读的盘外区：pack 的 `content/`（system prompt 明示的只读内容区）、
+ * `<DSH_HOME>/company/methods/`（公司级方法层）与 `<DSH_HOME>/attachments/`（用户亲手递给这场会话的
+ * 附件；`read_image` 要读它，拦了就是把「看这张图」变成不可用）。**会话库 `sessions/` 不在白名单**——
+ * 那正是跨 workspace 泄漏面。
  *
  * fail-open（不能把正常工作卡死）：非公司会话、cwd 解析不到、工具没有路径参数、内部异常一律放行。
  */
@@ -43,6 +45,7 @@ interface WorkingDirectoryLike {
 export interface WorkspaceFenceDeps {
   readonly contentDir?: string
   readonly methodsRoot?: string
+  readonly attachmentsRoot?: string
   readonly logger?: { readonly warn?: (message: string, ...args: unknown[]) => void }
 }
 
@@ -60,6 +63,7 @@ export function isCompanyPreset(preset: string | undefined): boolean {
 export function registerWorkspaceFence(ctx: Context, overrides: Partial<WorkspaceFenceDeps> = {}): void {
   const contentDir = overrides.contentDir ?? resolveContentDir(import.meta.url)
   const methodsRoot = overrides.methodsRoot ?? join(resolveDshHome(), 'company', 'methods')
+  const attachmentsRoot = overrides.attachmentsRoot ?? join(resolveDshHome(), 'attachments')
   const fenceLog = overrides.logger ?? companyLogger(ctx, 'workspace-fence')
   const lookup = (ctx as { get?: (name: string) => unknown }).get
 
@@ -85,7 +89,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         tool: typeof raw.name === 'string' ? raw.name : '',
         args: raw.arguments,
         cwd,
-        allowedRoots: [contentDir, methodsRoot],
+        allowedRoots: [contentDir, methodsRoot, attachmentsRoot],
         isCompanySession: true,
       })
       if (verdict.kind === 'deny') {

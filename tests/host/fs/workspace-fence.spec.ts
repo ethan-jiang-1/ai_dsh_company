@@ -50,7 +50,7 @@ function mount({ preset = 'ceo', ensuredCwd = ws }: { preset?: string | undefine
       ensure: async () => { ensureCalls += 1; return ensuredCwd },
     } as never)
   }
-  registerWorkspaceFence(ctx, { contentDir: content, methodsRoot: join(root, 'methods') })
+  registerWorkspaceFence(ctx, { contentDir: content, methodsRoot: join(root, 'methods'), attachmentsRoot: join(root, 'attachments') })
   const listener: Listener = (exec, next) =>
     (ctx as unknown as {
       waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
@@ -86,6 +86,14 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
 
     const allowed = await fence.listener(execFor(agentCtx, 'read', { file_path: join(content, 'handbook.md') }), next)
     expect(allowed.kind).toBe('allow')
+
+    // 用户递进来的附件（<DSH_HOME>/attachments）必须可读：那是「看这张图」的唯一通路
+    const attachment = await fence.listener(execFor(agentCtx, 'read_image', { file_path: join(root, 'attachments', 'shot.png') }), next)
+    expect(attachment.kind).toBe('allow')
+
+    // 会话库不是白名单：别的 workspace 的会话文本仍要拦（与 sessions/ 不入白名单同源）
+    const sessions = await fence.listener(execFor(agentCtx, 'read', { file_path: join(root, 'sessions', 'other', 'log.jsonl') }), next)
+    expect(sessions.kind).toBe('deny')
   })
 
   it('cwd 走 workingDirectory.ensure（会话 cd 后 header.cwd 过期——与 present 闸门同源口径）', async () => {
