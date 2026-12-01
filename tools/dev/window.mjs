@@ -27,8 +27,11 @@ import { companyCookie, companyRpc } from '../lib/probe/probe-web.mjs'
 import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const args = process.argv.slice(2)
 // `--home <dir>`：并行探索要另起一个 home（同一个 home 上的第二个进程只会静默停写公司数据——
 // writer lease）。显式给 home 时同步喂给子进程与探针，别让两边各用各的。
+// ⚠ 必须放在 `const args` **之后**：放到前面会让整个入口 `ReferenceError: Cannot access 'args'
+// before initialization`（2026-12-01 自己踩的回归——`--stop` 一起崩，且无 keyless 用例覆盖入口解析）。
 const homeFlagIndex = args.indexOf('--home')
 const homeFlag = homeFlagIndex === -1 ? undefined : args[homeFlagIndex + 1]
 if (homeFlagIndex !== -1 && (homeFlag === undefined || homeFlag.startsWith('--'))) {
@@ -37,7 +40,6 @@ if (homeFlagIndex !== -1 && (homeFlag === undefined || homeFlag.startsWith('--')
 }
 const DSH_HOME = resolve(homeFlag ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
 const STATE = join(DSH_HOME, 'tmp/window/last.json')
-const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log(`用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--stop] [--restart]
 
