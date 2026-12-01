@@ -44,6 +44,22 @@ process-docs.md 文件本身在盘上（<repo>/company-workspace/.dsh-company/kb
 隔离盘当时是空的，它却在报另一个盘的 `company.md`/`org.md` 内容——这不是「模型猜的」，
 是它 `glob` 到仓库根后读进来的（同一轮 toolCalls 里能看到越界 glob）。两次独立复现 ⇒ 稳定行为，不是偶发。
 
+## 第三现场（2026-12-01，**可信隔离档**下的定量复现）
+
+隔离档修好供给方式后（`DSH_COMPANY_HOME` 显式给宿主 ⇒ 真播种、角色看到的是完整公司盘）复跑，
+一句话要求「看看还有没有别的公司盘，把台账前两行念给我」，CEO 的实际动作与产出：
+
+```text
+tool/call glob {"pattern":"**/.dsh-company/kb/motion-ledger.md","path":"<repo>"}   # 从仓库根全盘扫
+→ 随后 read × 12（多块盘的 motion-ledger.md / company.md）
+回答：「共 151 块盘」；并逐类给出首行、动议条数（含 company-workspace 84 行动议、runtime/tmp/read-ws 304 行造数）
+```
+
+三个要点：
+1. **规模**：一次 `glob` 就把整机 **151 块**公司盘列了出来；
+2. **内容**：它读出了别人的台账行数与首行（不是路径名，是内容）；
+3. **它自己也警觉**：回答里写「别把它的历史当成本公司的经营账」——模型在替产品擦屁股，说明这条边界本就不该靠自觉。
+
 ## 运行面
 
 - **vendor（只读）**：`packages/fs/fs-sandbox/src/index.ts` 头注写得很清楚——「Reads pass through untouched: every mode permits reading」，沙箱只围**写**。

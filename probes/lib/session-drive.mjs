@@ -73,7 +73,13 @@ export async function driveCompanySessions({ root, home, workspace, prompts, pre
   const records = []
   let skipped
 
-  const { child, base, token } = await startWeb({ spawn, root, home, profile: 'company' })
+  // `DSH_COMPANY_HOME` 必须显式给：它就是宿主解析 workspace 的唯一入口。不给的话宿主走
+  // 「cwd 不是可用项目目录 ⇒ 无 workspace」分支 ⇒ 整盘不播种、dataBlocked=true，角色开局对着
+  // 空盘说「KB 还没装」。2026-12-01 我因此在隔离档里追了一个不存在的「首启不播种」缺陷（F1 假阳）。
+  const { child, base, token } = await startWeb({
+    spawn, root, home, profile: 'company',
+    env: { ...process.env, DSH_COMPANY_HOME: workspace },
+  })
   try {
     onLog(`web up ${base}`)
     const cookie = await companyCookie({ fetch, base, token, onEmptyCookie: 'throw' })
