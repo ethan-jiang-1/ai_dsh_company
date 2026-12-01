@@ -77,7 +77,7 @@ source tools/dev/env.sh && node runtime/tmp/ux-explore/explore.mjs r1-status
 - 改动面：`packages/company-pack/presets/*/agent.cordis.yml`（9 份）· `packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md` · `packages/company-pack/presets/ceo/skills/fact-finding-playbook/SKILL.md` · `packages/company-pack/presets/cmo/agent.cordis.yml` · `tests/presets/network-channel.spec.ts` · `tests/presets/delegation-composition.spec.ts` · `tests/presets/quality-loop.spec.ts` · `snapshots/replay/*/replay/*`（5 场景 `--refresh`）· `docs/reference/package-catalog.generated.md` · `tests/BUG-COVERAGE.generated.md`
 - 红：修前真树跑 `npx vitest run tests/presets/network-channel.spec.ts` 失败 2 条——`公司 preset 一律不挂 shell（BUG-428）` 报 9 条 `- id: tool-bash`；`模型可见正文不邀请角色用 shell（BUG-428）` 报 `assembling-the-team/SKILL.md:91 → or let CMO use web/bash first` 与 `fact-finding-playbook/SKILL.md:25 → it runs through bash, so it needs the human to open a network channel`。
 - 绿：同一命令 `npx vitest run tests/presets/network-channel.spec.ts` → `7 passed`；其余面 `npx vitest run tests/presets`（14 files / 145 passed）、`node checks/lanes/replay.e2e.mjs`（5/5 ALL PASS）、`node checks/lanes/preset.entry.mjs`（11 preset 真挂载 ALL PASS）、`pnpm verify` ALL PASS。
-- 提交：commit 370a5587
+- 提交：commit fa2acac8
 
 ### 真端到端（真模型 + 真 web 实例 + 隔离 home）
 
