@@ -8,22 +8,26 @@
  */
 // 负例留证 2026-12-01：接线面的 deny 分支换成 `return next()` ⇒ 本文件「公司会话越界读 → deny」红（3 failed | 5 passed）；
 //   还原即 22 passed。BUG-429
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { isCompanyPreset, registerWorkspaceFence } from '../../../packages/company-pack/src/host/fs/workspace-fence.ts'
+import { acceptableWhitelistRoot } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
 
 type Exec = { name: string; arguments: unknown; agent?: unknown; signal?: AbortSignal }
 type Listener = (exec: Exec, next: () => Promise<PreToolDecision>) => Promise<PreToolDecision>
 
 const root = mkdtempSync(join(tmpdir(), 'workspace-fence-wire-'))
+// 与 host 侧同源：DSH_HOME（env.sh 设）缺省回仓内 runtime/harness-home
+const dshHome = process.env.DSH_HOME ?? join(process.cwd(), 'runtime/harness-home')
 const ws = join(root, 'ws')
 const other = join(root, 'other')
-const content = join(root, 'content')
-for (const dir of [ws, other, content]) mkdirSync(dir, { recursive: true })
+const packDir = join(root, 'pack')
+const content = join(packDir, 'content')
+for (const dir of [ws, other, content, join(packDir, 'presets/ceo/skills')]) mkdirSync(dir, { recursive: true })
 writeFileSync(join(other, 'ledger.md'), '# theirs\n')
 writeFileSync(join(content, 'handbook.md'), '# handbook\n')
 
@@ -31,6 +35,7 @@ const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {
   while (disposers.length > 0) await disposers.pop()!()
 })
+afterAll(() => { rmSync(root, { recursive: true, force: true }) })
 
 /**
  * 挂一份围栏（真 `Context` + 真 `waterfall` 事件）。
@@ -52,6 +57,7 @@ function mount({ preset = 'ceo', ensuredCwd = ws }: { preset?: string | undefine
   }
   registerWorkspaceFence(ctx, {
     contentDir: content,
+    packRoot: packDir,
     methodsRoot: join(root, 'methods'),
     attachmentsRoot: join(root, 'attachments'),
     wikiRootFor: () => join(root, 'external-wiki'),
@@ -96,12 +102,17 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     const attachment = await fence.listener(execFor(agentCtx, 'read_image', { file_path: join(root, 'attachments', 'shot.png') }), next)
     expect(attachment.kind).toBe('allow')
 
+    // 角色技能按路径读（内容面明令：成员 skill 工具载不到角色技能，read SKILL.md 是唯一补偿通路）
+    const packSkill = await fence.listener(execFor(agentCtx, 'read', { file_path: join(packDir, 'presets/ceo/skills/assembling-the-team/SKILL.md') }), next)
+    expect(packSkill.kind).toBe('allow')
+
     // 外置 wiki（workspace 外、只读可查）必须可读——startup.json 的 wiki 指针指向它
     const wiki = await fence.listener(execFor(agentCtx, 'read', { file_path: join(root, 'external-wiki', 'index.md') }), next)
     expect(wiki.kind).toBe('allow')
 
     // 会话库不是白名单：别的 workspace 的会话文本仍要拦（与 sessions/ 不入白名单同源）
-    const sessions = await fence.listener(execFor(agentCtx, 'read', { file_path: join(root, 'sessions', 'other', 'log.jsonl') }), next)
+    // 用真实 <DSH_HOME>/sessions 形状钉住「会话库不入白名单」（临时 root/sessions 钉不住这条承诺）
+    const sessions = await fence.listener(execFor(agentCtx, 'read', { file_path: join(dshHome, 'sessions', 'other-workspace', 'session-1', 'session.v4.jsonl.zstd') }), next)
     expect(sessions.kind).toBe('deny')
   })
 
@@ -149,6 +160,13 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     expect(verdict.kind).toBe('allow')
   })
 
+  it('外置 wiki 白名单不许写成整个磁盘（`/`、单段路径一律不收）', () => {
+    // 纯判据直测：配置是用户自己写的，一个手滑的 `wiki: /` 不该让围栏静默失效
+    expect(acceptableWhitelistRoot('/')).toBeUndefined()
+    expect(acceptableWhitelistRoot('/opt')).toBeUndefined()
+    expect(acceptableWhitelistRoot('/opt/knowledge/wiki')).toBe('/opt/knowledge/wiki')
+  })
+
   it('isCompanyPreset 覆盖六个角色 + 五个 support 档，其余 false', () => {
     for (const preset of ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales', 'worker', 'worker-researcher', 'worker-orchestrator', 'quality-loop-producer', 'quality-loop-verifier']) {
       expect(isCompanyPreset(preset), preset).toBe(true)
@@ -156,8 +174,4 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     for (const preset of ['standard', 'ptc', 'cordis', 'hb', undefined]) expect(isCompanyPreset(preset)).toBe(false)
   })
 
-  it('清理临时树', () => {
-    rmSync(root, { recursive: true, force: true })
-    expect(true).toBe(true)
-  })
 })

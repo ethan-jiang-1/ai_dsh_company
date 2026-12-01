@@ -10,18 +10,19 @@
  * 附件；`read_image` 要读它，拦了就是把「看这张图」变成不可用）。**会话库 `sessions/` 不在白名单**——
  * 那正是跨 workspace 泄漏面。
  *
- * fail-open（不能把正常工作卡死）：非公司会话、cwd 解析不到、工具没有路径参数、内部异常一律放行。
+ * fail-open（不能把正常工作卡死）：非公司会话、cwd 解析不到、工具没有路径参数、args 形状不对、
+ * 围栏自身抛错一律放行。口径与判据面（`workspace-fence-rules.ts` 头注）同一条。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
-import { readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
-import { fenceVerdict } from './workspace-fence-rules.ts'
+import { checkWikiPointer, readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
+import { acceptableWhitelistRoot, fenceVerdict } from './workspace-fence-rules.ts'
 
 /** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
 const COMPANY_ROLE_PRESETS: readonly string[] = ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales']
@@ -45,6 +46,7 @@ interface WorkingDirectoryLike {
 /** 注入面（keyless 可测）。 */
 export interface WorkspaceFenceDeps {
   readonly contentDir?: string
+  readonly packRoot?: string
   readonly methodsRoot?: string
   readonly attachmentsRoot?: string
   /** 该会话工作区声明的外置 wiki 根（只读知识区）；缺省从 `startup.json` 的 `wiki` 指针解析。 */
@@ -59,25 +61,38 @@ export function isCompanyPreset(preset: string | undefined): boolean {
 }
 
 /**
- * 注册读围栏。返回 disposer 供测试/HMR 收口（Cordis 的 `ctx.on` 由 scope 管，这里只是便利）。
+ * 注册读围栏（`ctx.on` 由 Cordis scope 管生命周期，不另外返回 disposer）。
  * @param ctx - host 上下文。
- * @param overrides - 测试注入（内容区/方法层根、logger）。
+ * @param overrides - 测试注入（pack 根、方法层/附件根、wiki 解析器、logger）。
  */
 export function registerWorkspaceFence(ctx: Context, overrides: Partial<WorkspaceFenceDeps> = {}): void {
   const contentDir = overrides.contentDir ?? resolveContentDir(import.meta.url)
+  // 白名单收 **pack 根**而不是 `content/`：内容面明令成员用 `read` 读角色技能
+  // （`content/generic/collaboration.md`：成员 skill 工具载不到角色技能，读 SKILL.md 是唯一补偿通路），
+  // 而 `presets/` 是 `content/` 的兄弟目录。只放 content/ 会把 CEO 组队与成员读技能一起拦死。
+  const packRoot = overrides.packRoot ?? dirname(contentDir)
   const methodsRoot = overrides.methodsRoot ?? join(resolveDshHome(), 'company', 'methods')
   const attachmentsRoot = overrides.attachmentsRoot ?? join(resolveDshHome(), 'attachments')
   // 产品允许**外置 wiki**（workspace 外、只读可查，startup-prompt 的三档语义）。它不是别的公司盘，
   // 拦了就把「按 wiki 指引查」变成不可用 ⇒ 按会话工作区声明的指针放行（结果按 cwd 缓存，别每个调用读盘）。
   const wikiCache = new Map<string, string | undefined>()
   const wikiRootFor = overrides.wikiRootFor ?? ((cwd: string): string | undefined => {
-    if (wikiCache.has(cwd)) return wikiCache.get(cwd)
+    const cached = wikiCache.get(cwd)
+    if (cached !== undefined) return cached
     let root: string | undefined
     try {
       const value = readStartupSettings(cwd).wiki
-      if (typeof value === 'string' && value.trim() !== '') root = resolveWikiDir(cwd, value)
+      if (typeof value === 'string' && value.trim() !== '') {
+        // 防「把白名单放宽到整个磁盘 / 整个 home / 别的公司盘」：只认**产品自己的 wiki 判据**
+        // （目录存在 + 有 index.md，见 checkWikiPointer），再加两条硬限制：
+        // ① 不要根目录/单段路径（`/`、`/opt`）；② 路径里不许出现 `.dsh-company`（那是公司盘，永远不是 wiki）。
+        const resolved = resolveWikiDir(cwd, value)
+        const usable = checkWikiPointer(cwd, value).ok && !resolved.includes('.dsh-company')
+        root = usable ? acceptableWhitelistRoot(resolved) : undefined
+      }
     } catch { /* intentional-fallback: 读不到设置 = 没有外置 wiki，按界内处理 */ }
-    wikiCache.set(cwd, root)
+    // 只缓存**成功解析**的结果：读失败/未配置不进缓存，用户补上 wiki 本进程即可生效（避免假阴性）。
+    if (root !== undefined) wikiCache.set(cwd, root)
     return root
   })
   const fenceLog = overrides.logger ?? companyLogger(ctx, 'workspace-fence')
@@ -106,7 +121,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         tool: typeof raw.name === 'string' ? raw.name : '',
         args: raw.arguments,
         cwd,
-        allowedRoots: [contentDir, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
+        allowedRoots: [packRoot, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
         isCompanySession: true,
       })
       if (verdict.kind === 'deny') {

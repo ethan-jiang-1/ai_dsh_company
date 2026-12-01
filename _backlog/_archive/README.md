@@ -640,4 +640,4 @@
 |---|---|---|
 | [suspended.md](legacy/suspended.md) | 退役的旧搁置池 | 2026-09-28 |
 | [polish.md](legacy/polish.md) | 退役的旧磨清单 | 2026-09-28 |
-- [BUG-429](fixed_bugs/BUG-429-roles-read-outside-session-workspace.md)（工作区读围栏：公司会话的 fs 读不再越出工作区与两条白名单根）
+- [BUG-429](fixed_bugs/BUG-429-roles-read-outside-session-workspace.md)（工作区读围栏：公司会话的 fs 读写不再越出工作区与白名单根——pack 根 / 方法层 / 附件 / 工作区声明的有效外置 wiki）

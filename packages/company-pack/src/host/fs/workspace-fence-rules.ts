@@ -14,7 +14,7 @@
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读**
  * （模型伸手去翻别的公司盘），失败时给可读原因而不是静默。
  */
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { isInside } from './safe-file.ts'
 
@@ -52,20 +52,39 @@ export interface FenceInput {
  * `/var → /private/var`、`/tmp → /private/tmp` 是符号链接——回退成未解析路径会和已解析的根对不上，
  * 把**界内**的新文件误判成越界（2026-12-01 本 spec 实测：临时目录里读一个不存在的文件被判 deny）。
  */
-function realOf(path: string): string {
+/**
+ * 白名单根的可接受性：拒绝「整个磁盘」级别的根（`/`、`/Users` 这种单段路径）。
+ *
+ * 为什么：外置 wiki 的根来自工作区 `startup.json`，是用户自己写的配置；一个手滑的 `wiki: /`
+ * 不该让整道围栏静默失效。多段路径（例如 `<home>/team/wiki`）照常收。
+ */
+export function acceptableWhitelistRoot(resolved: string): string | undefined {
+  const volumeRoot = parse(resolved).root
+  if (resolved === volumeRoot) return undefined
+  const segments = resolved.slice(volumeRoot.length).split(/[\\/]/).filter(Boolean)
+  return segments.length < 2 ? undefined : resolved
+}
+
+/**
+ * 逐段物理解析：每一步都先 realpath 当前段，再处理下一段；`..` 回退的是**物理**父目录。
+ *
+ * 为什么不能只 `resolve()` 词法折叠：`<ws>/link/../secret` 里 `link` 是符号链接时，内核解析出的
+ * 是 `link` 目标的父目录（围栏外），而词法折叠得到 `<ws>/secret`（围栏内）——那是一条真绕过
+ * （vendor 的 read 对含 `..` 的路径保留物理拼写，见 `fs/tool-fs` 的 physicalSpelling）。
+ * 本函数按内核语义走，越界即判界外。
+ */
+function physicalOf(path: string): string {
   const absolute = resolve(path)
-  let current = absolute
-  const tail: string[] = []
-  for (;;) {
-    try {
-      const real = realpathSync(current)
-      return tail.length === 0 ? real : join(real, ...tail.slice().reverse())
-    } catch { /* intentional-fallback: 这一层不存在 ⇒ 退到父目录继续解析 */ }
-    const parent = dirname(current)
-    if (parent === current) return absolute
-    tail.push(basename(current))
-    current = parent
+  const volumeRoot = parse(absolute).root
+  const segments = absolute.slice(volumeRoot.length).split(/[\\/]/).filter(Boolean)
+  let current = volumeRoot
+  for (const segment of segments) {
+    if (segment === '.') continue
+    if (segment === '..') { current = dirname(current); continue }
+    const next = join(current, segment)
+    try { current = realpathSync(next) } catch { current = next }   // 不存在的尾段原样前进
   }
+  return current
 }
 
 /** 该工具这次调用要碰的路径（相对 = 相对 cwd；缺省不产生条目）。 */
@@ -81,7 +100,8 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
 /**
  * 判决一次调用。
  *
- * fail-open 的三种情形（都不能把正常工作卡死）：非公司会话、cwd 解析不到、工具不在围栏清单。
+ * fail-open 的情形（都不能把正常工作卡死）：① 非公司会话；② cwd 解析不到；③ 工具不在围栏清单；
+ * ④ args 不是对象；⑤ 路径参数不是非空字符串。后两类是静默放行——工具自己会按缺参报错。
  * 越界 → deny 并把「工作区根 + 该走的路」写进 reason（模型看得到，能自我纠正）。
  */
 export function fenceVerdict(input: FenceInput): FenceVerdict {
@@ -89,18 +109,18 @@ export function fenceVerdict(input: FenceInput): FenceVerdict {
   if (!input.cwd) return { kind: 'allow' }
   const paths = fencedPathsOf(input.tool, input.args)
   if (paths.length === 0) return { kind: 'allow' }
-  const cwd = realOf(input.cwd)
-  const roots = [cwd, ...input.allowedRoots.map(root => realOf(root))]
+  const cwd = physicalOf(input.cwd)
+  const roots = [cwd, ...input.allowedRoots.map(root => physicalOf(root))]
   for (const path of paths) {
-    const target = realOf(isAbsolute(path) ? path : resolve(cwd, path))
+    const target = physicalOf(isAbsolute(path) ? path : resolve(cwd, path))
     if (roots.some(root => isInside(root, target))) continue
-    const shown = relative(cwd, target)
+    // 只回显模型自己给的那个路径（它已经知道），不打印 realpath 后的绝对目标——
+    // 解析结果可能把「符号链接指向哪」这类它本来不知道的信息带出去。
     return {
       kind: 'deny',
       reason:
-        `Path is outside this session's company workspace: ${shown === '' ? target : (shown.startsWith('..') ? target : shown)}. `
-        + `Company roles work inside the workspace (${cwd}); `
-        + 'the company files you need live under `.dsh-company/` there. '
+        `Path is outside this session's company workspace: ${path}. `
+        + `Company roles work inside the workspace (${cwd}); the company files you need live under \`.dsh-company/\` there. `
         + 'Do not search other workspace disks; if a fact is missing, record the gap and continue.',
     }
   }

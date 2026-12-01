@@ -5,7 +5,7 @@
  * 「glob 的 path 越界也 deny」用例外红；把 `isInside` 换成 `startsWith` 前缀比较 ⇒
  * 「兄弟目录不算界内」用例红（`/ws` 与 `/ws-other` 前缀相同）。接回即绿。
  */
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,6 +20,8 @@ writeFileSync(join(ws, '.dsh-company/kb/company.md'), '# mine\n')
 writeFileSync(join(other, 'motion-ledger.md'), '# theirs\n')
 writeFileSync(join(content, 'handbook.md'), '# handbook\n')
 symlinkSync(other, join(ws, 'sneaky'))
+
+afterAll(() => { rmSync(root, { recursive: true, force: true }) })
 
 const base = { cwd: ws, allowedRoots: [content], isCompanySession: true } as const
 
@@ -67,15 +69,11 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fenceVerdict({ ...base, tool: 'read', args: { file_path: '   ' } })).toEqual({ kind: 'allow' })
   })
 
-  it('fencedPathsOf 只认各工具的路径键（shape 漂移不静默）', () => {
+  it('fencedPathsOf 按工具取路径键（键名漂移 ⇒ 取不到 ⇒ 静默放行，属于已知弱面）', () => {
     expect(fencedPathsOf('read', { file_path: '/a' })).toEqual(['/a'])
     expect(fencedPathsOf('glob', { pattern: '*', path: '/b' })).toEqual(['/b'])
     expect(fencedPathsOf('grep', { pattern: '*', include: '*.ts' })).toEqual([])
     expect(fencedPathsOf('read', { filePath: '/a' })).toEqual([])
   })
 
-  it('清理临时树', () => {
-    rmSync(root, { recursive: true, force: true })
-    expect(true).toBe(true)
-  })
 })

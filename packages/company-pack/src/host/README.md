@@ -16,7 +16,7 @@
 | `startup/` | 启动策略（`startup.json` 人改 + `startup-options.json` host 派生）、每轮可见的 prompt section、变更 watcher | startup-store, startup-prompt, startup-watch, startup-workspace |
 | `language/` | Host 工作语言桥（`settings.describe()` 的 `locale.preference` → zh/en；默认 zh、live update） | company-language |
 | `logging/` | 有界追加日志（client-errors / host / upgrade log 共用）与 Host 原生留痕层（`appendPluginRecord` + 常驻 Cordis exporter `levels:{default:2}`） | rotating-log, host-observability |
-| `fs/` | 可写目录里「可读普通文件」的判据（存在 + 普通文件 + 非 symlink + realpath 在 root 内） | safe-file |
+| `fs/` | 可写目录里「可读普通文件」的判据（`safe-file`）；公司会话的**读围栏**（`tools.pre-execute`：`read`/`read_image`/`write`/`edit` 的 `file_path`、`glob`/`grep` 的 `path` 必须落在会话工作区或白名单根内） | safe-file, workspace-fence, workspace-fence-rules |
 
 **入口**：`src/index.ts` 组合以上组，公开面只导出 loader 需要的 `apply` / `inject`。
 **分层**：host → lib 单向；client 不得 import host（`src-layering` 门禁）。
