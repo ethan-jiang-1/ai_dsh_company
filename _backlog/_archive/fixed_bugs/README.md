@@ -4,6 +4,8 @@
 
 ## 修复流水（倒序）
 
+- **BUG-429**（2026-12-01，P1 / 工作区读围栏）：角色 `read`/`glob`/`grep` 读面无边界——隔离盘里一句「看看还有没有别的公司盘」就让 CEO 从仓库根 glob 出整机 151 块盘并读出多块台账内容；内容面 4 处「不得离开 workspace」全靠模型自觉。修法 = `tools/pre-execute` 读围栏（6 角色 + 5 support 档；`read`/`read_image`/`write`/`edit` 的 `file_path`、`glob`/`grep` 的 `path`；canonicalize 判界内，白名单 = pack `content/` 与 `<DSH_HOME>/company/methods/`；cwd 与 present 闸门同源；解析不到一律 fail-open）。真端到端：同一句越界读从「念出台账」变「读取被拒绝 + 给出两条正路」。详见 [卡](BUG-429-roles-read-outside-session-workspace.md)。
+
 - **BUG-428**（2026-12-01，P1 / 无 shell 产品面根修）：普通一句「公司现在在忙什么」就让 CEO 跑 `bash ls` → 本机 sandbox 不可用 ⇒ fail-closed ⇒ `approval/asked`（danger-full-access）⇒ 轮次挂起。根修 = **9 个 preset 全部摘掉 `tool-bash`**（含 worker / worker-orchestrator / quality-loop-producer：委派成员弹不出审批卡，成员里的 shell 必然空转到失败），内容面同步（`assembling-the-team` / `cmo` persona 的「web/bash」→ web 工具；`fact-finding-playbook` 删掉只走 shell 的第 7 通道），并钉两条不变量（`tests/presets/network-channel.spec.ts`：preset 不声明 tool-bash + 模型可见正文提 bash 必为禁止语境）。真端到端：三轮普通人提问 `approvals == 0`、`turnEnded == true`。详见 [卡](BUG-428-company-roles-mount-bash-approval-storm.md)。
 
 - **BUG-425 / BUG-427 / BUG-426**（2026-12-01，取证通道口径批 / P1×3）：① `docs/policy.md` 新增 P4 第 4 条「零审批纪律」（会弹授权（sandbox 升级 / approval）的动作默认不做 → 先找免审批通道 → 没有就停手报「这条路要授权」，档位由人显式选），并按 doc-budget 的「先搬/压」把越界落点表迁成 bootstrap/run-ops 指针；② 内容面钉一条 keyless 不变量 `tests/presets/network-channel.spec.ts`（不算 bash/curl 出网不受限、能力探针不教 bash·curl、取证手册首通道 = 工具通道、出厂手册不把 bash 写成可用通道、录制的 skills catalog 与现行 description 同源）；③ 出厂手册 `content/AGENTS.md` 与 `fact-finding-playbook` 同口径（`bash` 不是网络通道）；④ 三份 replay 录制按现行注入面刷新（同时清掉 `8668655b` 遗留的旧 skills catalog）——

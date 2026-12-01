@@ -122,8 +122,8 @@ describe('审批与一次跑完的账（sessionRunSummary）', () => {
   it('approval/asked 单列成事实：toolName + 卡面理由，不与 tool/call 混算', () => {
     const approvals = approvalRequests(records)
     expect(approvals).toHaveLength(1)
-    expect(approvals[0].toolName).toBe('bash')
-    expect(approvals[0].reason).toContain('danger-full-access')
+    expect(approvals[0]?.toolName).toBe('bash')
+    expect(approvals[0]?.reason).toContain('danger-full-access')
     // 一次调用一次审批的假设是错的（失败→重试才弹卡）：两个计数各自独立
     expect(toolCalls(records)).toHaveLength(1)
   })
@@ -131,7 +131,7 @@ describe('审批与一次跑完的账（sessionRunSummary）', () => {
   it('sessionRunSummary 汇总工具、审批、收口与回复尾，事件类型可枚举', () => {
     const summary = sessionRunSummary(records)
     expect(summary.tools.map(call => call.name)).toEqual(['bash'])
-    expect(summary.tools[0].isError).toBe(true)
+    expect(summary.tools[0]?.isError).toBe(true)
     expect(summary.approvals.map(approval => approval.toolName)).toEqual(['bash'])
     expect(summary.turnEnded).toBe(true)
     expect(summary.eventTypes).toContain('approval/asked')

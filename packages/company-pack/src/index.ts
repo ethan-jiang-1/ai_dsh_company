@@ -30,6 +30,7 @@ import { regenerateCatalog } from './host/ledger/catalog.ts'
 import { registerDeliverablesCommand } from './host/commands/deliverables-command.ts'
 import { registerPrdCommand } from './host/commands/prd-command.ts'
 import { registerPrdGate } from './host/commands/prd-gate.ts'
+import { registerWorkspaceFence } from './host/fs/workspace-fence.ts'
 import { registerReqCommand } from './host/commands/req-command.ts'
 import { registerDeliveryCommand } from './host/commands/delivery-command.ts'
 import { registerSettingsCommand } from './host/commands/settings-command.ts'
@@ -200,6 +201,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   registerPrdCommand(ctx, { dataBlocked, ...blockedFields, workspace, language })
   // 交付闸门：present 前串联 `/prd check` + `/req check` + `/delivery check`（BUG-421；旧动议按 numbering 标记豁免）。
   registerPrdGate(ctx, { contentDir })
+  // 工作区读围栏（BUG-429）：DSH 的 fs 沙箱只围写，公司角色的「不出工作区」得有人兑现。
+  registerWorkspaceFence(ctx, { contentDir })
   registerReqCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerDeliveryCommand(ctx, { dataBlocked, ...blockedFields, workspace, contentDir, language })
   registerSettingsCommand(ctx, {

@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 418 |
-| 有具名守卫 | 316 |
+| 已修卡 | 419 |
+| 有具名守卫 | 317 |
 | 无具名守卫 | 102 |
-| 覆盖率 | 75.6% |
+| 覆盖率 | 75.7% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -439,3 +439,4 @@
 | 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:182 |
 | 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:165 |
 | 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:212；tests/presets/network-channel.spec.ts:228；tests/presets/quality-loop.spec.ts:85 |
+| 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts:69 |

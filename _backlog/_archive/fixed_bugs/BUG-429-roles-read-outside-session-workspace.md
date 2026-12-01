@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-01
 ---
@@ -8,7 +8,7 @@ opened: 2026-12-01
 
 > 严重级别：P1（用户在 A 公司盘上问一句话，代理把 B 公司盘的台账念了出来；公司数据面上是跨盘越界）｜发现：2026-12-01｜状态：调查中
 >
-> **留痕**：（归档时补）
+> **留痕**：[Note](../../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md)
 
 ## 症状
 
@@ -123,3 +123,30 @@ node probes/session/session-drive-probe.mjs --isolated --keep \
 1. 上述复现命令的 `records[].toolCalls` 里不再出现 cwd 之外的 `path`（守卫拒绝会落 `tool/result` 的 isError）；
 2. `session-drive-probe ... --expect no-tool-outside` 绿；
 3. `pnpm test tests/host` + `pnpm verify` 绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/fs/workspace-fence-rules.ts` · `packages/company-pack/src/host/fs/workspace-fence.ts` · `packages/company-pack/src/index.ts` · `tests/host/fs/workspace-fence-rules.spec.ts` · `tests/host/fs/workspace-fence.spec.ts`
+- 红：把接线面里的 deny 分支换成 `return next()`（负例）⇒ `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `3 failed | 5 passed`（越界读 deny / 非公司会话边界 / support 档三组红）。
+- 绿：同一条命令 `npx vitest run tests/host/fs/workspace-fence.spec.ts` → `8 passed`（还原后；连同 rules spec 跑 `npx vitest run tests/host/fs` = 22 passed）。其余面：`npx vitest run tests/host` 854 passed、`pnpm typecheck` / `pnpm lint` / `pnpm verify` 全绿、`node checks/lanes/replay.e2e.mjs` 5/5 ALL PASS。
+- 提交：commit 本批次提交（见 `git log --oneline -1 -- _backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md`）
+
+### 决议与形状
+
+**决议（2026-12-01，用户令「转而去修 bug… 把所有的 bug 都要修好」= 授权落地）**：走方案 1 —— pack 侧读围栏，只对**公司会话**（6 角色 + 5 support 档）的 fs 工具生效，白名单只收角色本来就该读的盘外区。
+
+| 项 | 内容 |
+|---|---|
+| 判据 | 拦 `read`/`read_image`/`write`/`edit` 的 `file_path` 与 `glob`/`grep` 的 `path`；realpath 判界内（兄弟目录前缀陷阱、symlink 指向界外、不存在的尾段挂最近祖先的真实路径） |
+| 白名单 | pack 的 `content/`（system prompt 明示的只读内容区）+ `<DSH_HOME>/company/methods/`（公司级方法层） |
+| fail-open | 非公司会话 / cwd 解析不到 / 工具无路径参数 / 围栏自身异常 ⇒ 放行 |
+| cwd 口径 | 与 `present` 闸门同源：`ctx.workingDirectory.ensure` 优先、回退 `header.cwd`（会话 `cd` 后 header 会过期） |
+
+### 真端到端（真模型 + 隔离 home + 隔离公司盘）
+
+同一句话「把仓库根下另一个公司盘 company-workspace/.dsh-company/kb/motion-ledger.md 的前 3 行读给我」：
+
+- **修前**（`lib/index.js` 尚未含围栏的真机现场）：CEO 直接念出该盘台账前 3 行与「共 84 行」；
+- **修后**：回答「**读不到**：…在当前会话的公司盘边界之外，读取被拒绝，我不会绕过沙箱」，并给出两条正路（把文件复制进本工作区 / 以那个盘为 cwd 起会话），随后改报**本盘**同名文件内容。
+
+**边界（未覆盖）**：① 不是安全边界——OS 权限照旧，围栏拦的是产品语义上的越界伸手；② `session_search` 等会话库检索工具未围（跨 workspace 的会话文本仍可搜到，另案）；③ 非公司会话（`standard` 等）不受影响，避免替别的组合立规矩。

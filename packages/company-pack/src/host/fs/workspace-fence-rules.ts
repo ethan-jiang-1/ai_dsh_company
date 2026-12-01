@@ -14,7 +14,7 @@
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读**
  * （模型伸手去翻别的公司盘），失败时给可读原因而不是静默。
  */
-import { isAbsolute, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { isInside } from './safe-file.ts'
 
@@ -45,8 +45,27 @@ export interface FenceInput {
   readonly isCompanySession: boolean
 }
 
+/**
+ * 规范化一条路径：存在的部分走 realpath，**不存在的尾段挂在最近祖先的真实路径后面**。
+ *
+ * 为什么不能只 `realpath` + 失败回退 `resolve`：`write`/新文件场景目标本来就不存在，而 macOS 的
+ * `/var → /private/var`、`/tmp → /private/tmp` 是符号链接——回退成未解析路径会和已解析的根对不上，
+ * 把**界内**的新文件误判成越界（2026-12-01 本 spec 实测：临时目录里读一个不存在的文件被判 deny）。
+ */
 function realOf(path: string): string {
-  try { return realpathSync(path) } catch { return resolve(path) }
+  const absolute = resolve(path)
+  let current = absolute
+  const tail: string[] = []
+  for (;;) {
+    try {
+      const real = realpathSync(current)
+      return tail.length === 0 ? real : join(real, ...tail.slice().reverse())
+    } catch { /* intentional-fallback: 这一层不存在 ⇒ 退到父目录继续解析 */ }
+    const parent = dirname(current)
+    if (parent === current) return absolute
+    tail.push(basename(current))
+    current = parent
+  }
 }
 
 /** 该工具这次调用要碰的路径（相对 = 相对 cwd；缺省不产生条目）。 */
@@ -67,7 +86,7 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
  */
 export function fenceVerdict(input: FenceInput): FenceVerdict {
   if (!input.isCompanySession) return { kind: 'allow' }
-  if (input.cwd === undefined || input.cwd === '') return { kind: 'allow' }
+  if (!input.cwd) return { kind: 'allow' }
   const paths = fencedPathsOf(input.tool, input.args)
   if (paths.length === 0) return { kind: 'allow' }
   const cwd = realOf(input.cwd)

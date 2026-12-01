@@ -1,0 +1,102 @@
+/**
+ * 工作区读围栏的接线面（`tools/pre-execute`，2026-12-01，BUG-429）。
+ *
+ * 判据住在 `workspace-fence-rules.ts`（纯函数、keyless 直测）；本文件只做三件事：
+ * ① 认出「这是不是公司会话」；② 把 cwd 解析成和 `present` 闸门同源的那一个（`workingDirectory.ensure`，
+ * 会话 `cd` 后 header.cwd 会过期——BUG-154 的教训）；③ 把越界判决翻成 `deny`。
+ *
+ * 白名单根只收角色本来就该读的盘外区：pack 的 `content/`（system prompt 明示的只读内容区）与
+ * `<DSH_HOME>/company/methods/`（公司级方法层）。
+ *
+ * fail-open（不能把正常工作卡死）：非公司会话、cwd 解析不到、工具没有路径参数、内部异常一律放行。
+ */
+import type { Context } from '@deepseek-ai/cordis'
+import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { join } from 'node:path'
+import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
+import { companyLogger } from '../logging/host-observability.ts'
+import { composedPresetOf } from '../prompt/handbook.ts'
+import { resolveContentDir } from '../run-bundle/bootstrap.ts'
+import { fenceVerdict } from './workspace-fence-rules.ts'
+
+/** 公司角色 preset（与 `presets/` 下的六个角色目录同名）。 */
+const COMPANY_ROLE_PRESETS: readonly string[] = ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales']
+
+/** pre-execute 载荷里本闸门要读的窄面（缺字段一律当缺席）。 */
+interface PreExecuteLike {
+  readonly name?: unknown
+  readonly arguments?: unknown
+  readonly signal?: AbortSignal
+  readonly agent?: {
+    readonly ctx?: Context
+    readonly session?: { readonly header?: { readonly cwd?: string } }
+  }
+}
+
+/** workingDirectory 服务的最小面（缺失时回退 header.cwd）。 */
+interface WorkingDirectoryLike {
+  ensure?(agent: unknown, signal?: AbortSignal): Promise<string>
+}
+
+/** 注入面（keyless 可测）。 */
+export interface WorkspaceFenceDeps {
+  readonly contentDir?: string
+  readonly methodsRoot?: string
+  readonly logger?: { readonly warn?: (message: string, ...args: unknown[]) => void }
+}
+
+/** 这个 preset 是不是公司会话（角色或 support 能力档）。 */
+export function isCompanyPreset(preset: string | undefined): boolean {
+  if (preset === undefined) return false
+  return COMPANY_ROLE_PRESETS.includes(preset) || isSupportPreset(preset)
+}
+
+/**
+ * 注册读围栏。返回 disposer 供测试/HMR 收口（Cordis 的 `ctx.on` 由 scope 管，这里只是便利）。
+ * @param ctx - host 上下文。
+ * @param overrides - 测试注入（内容区/方法层根、logger）。
+ */
+export function registerWorkspaceFence(ctx: Context, overrides: Partial<WorkspaceFenceDeps> = {}): void {
+  const contentDir = overrides.contentDir ?? resolveContentDir(import.meta.url)
+  const methodsRoot = overrides.methodsRoot ?? join(resolveDshHome(), 'company', 'methods')
+  const fenceLog = overrides.logger ?? companyLogger(ctx, 'workspace-fence')
+  const lookup = (ctx as { get?: (name: string) => unknown }).get
+
+  ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+    // SAFETY: dsh 的 pre-execute 载荷没有导出结构化类型；收窄成窄面，读不到的字段当缺席。
+    const raw = exec as unknown as PreExecuteLike
+    try {
+      const agentCtx = raw.agent?.ctx
+      const preset = agentCtx === undefined ? undefined : composedPresetOf(agentCtx)
+      if (!isCompanyPreset(preset)) return next()
+
+      const headerCwd = raw.agent?.session?.header?.cwd
+      const service = typeof lookup === 'function'
+        ? lookup.call(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
+        : undefined
+      let cwd = headerCwd
+      if (service?.ensure !== undefined && raw.agent !== undefined) {
+        // intentional-fallback: 服务抛错就退回 header.cwd——围栏自己不能成为调用失败的原因
+        try { cwd = await service.ensure(raw.agent, raw.signal) } catch { cwd = headerCwd }
+      }
+
+      const verdict = fenceVerdict({
+        tool: typeof raw.name === 'string' ? raw.name : '',
+        args: raw.arguments,
+        cwd,
+        allowedRoots: [contentDir, methodsRoot],
+        isCompanySession: true,
+      })
+      if (verdict.kind === 'deny') {
+        fenceLog.warn?.(`company-pack: workspace fence denied ${String(raw.name)} (${preset ?? 'unknown'})`)
+        return { kind: 'deny', reason: verdict.reason }
+      }
+      return next()
+    } catch (error) {
+      // fail-open：围栏自身出错不能把正常调用卡死（与 present 闸门同口径）。
+      fenceLog.warn?.(`company-pack: workspace fence skipped (${error instanceof Error ? error.message : String(error)})`)
+      return next()
+    }
+  })
+}

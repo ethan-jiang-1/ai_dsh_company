@@ -1,0 +1,45 @@
+# Agent Note: 公司角色的读面要有边界——工作区读围栏
+
+Status: implemented
+
+> Owns: `packages/company-pack/src/host/fs/workspace-fence.ts`
+> Pin: tests/host/fs/workspace-fence.spec.ts
+> Supersedes: 无
+
+> （2026-12-01）
+
+> 关联：[BUG-429](../../../_backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md) · 判据 [workspace-fence-rules.ts](../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 上游事实 = `vendor/dsh/packages/fs/fs-sandbox/src/index.ts`（Reads pass through untouched）
+
+## 问题
+
+内容面四处写着「角色不得离开 workspace」（`prd-playbook:39`、`assembling-the-team:97` 等），机制面一条都没有：DSH 的 fs 沙箱**只围写**，`read`/`glob`/`grep` 的路径参数接受任意绝对路径。
+
+实测的代价不是理论风险：
+- 隔离公司盘里一句「看看还有没有别的公司盘」，CEO 从仓库根 glob 出**整机 151 块**公司盘，读出多块台账的行数与首行（含 84 行动议、304 行造数），并在回答里自己提醒「别把它的历史当成本公司的经营账」——**边界靠模型自觉**，模型知道不该混，但手上没闸。
+- 正常动议里它也会为找模板读 pack 的 `content/` 目录（这是设计允许的，system prompt 明示了只读内容区）——所以围栏不能一刀切。
+
+## 决定
+
+给公司会话的 fs 工具装一道**读围栏**（`tools.pre-execute` 钩子）：
+
+- **拦谁**：6 个角色 + 5 个 support 能力档；`standard`/`ptc`/`cordis` 等非公司会话**不拦**（不替别的组合立规矩）。
+- **拦什么**：`read`/`read_image`/`write`/`edit` 的 `file_path`，`glob`/`grep` 的 `path`。
+- **怎么判**：canonicalize 后必须落在「会话 cwd」或白名单根内。白名单只有两条：pack 的 `content/`（只读内容区）、`<DSH_HOME>/company/methods/`（公司级方法层）。
+- **cwd 口径**：与 `present` 闸门同源（`ctx.workingDirectory.ensure` 优先、回退 `header.cwd`）——会话 `cd` 后 header 会过期（BUG-154 的教训），围栏不许自带第二套事实源。
+- **fail-open**：cwd 解析不到、工具没有路径参数、围栏自身抛错 ⇒ 放行。围栏不能成为调用失败的原因。
+- **拒绝的形状**：`deny` + 一句可读理由（点名工作区根、指到 `.dsh-company/`、告诉模型「记缺口继续」），让模型当场自我纠正，而不是静默或报错栈。
+
+canonicalize 用「存在的部分 realpath + 不存在的尾段挂最近祖先」，因为 `write`/新文件的目标本来就不存在，而 macOS 的 `/var → /private/var`、`/tmp → /private/tmp` 是符号链接——只用 `realpath` + 失败回退 `resolve` 会把**界内**的新文件误判成越界（本 spec 实测踩到）。
+
+## 备选方案
+
+- **只改内容面（把承诺降级成「默认不要」）**：数据面依旧敞开，等于承认产品不提供边界；用户明确要「从根部解决」，否。
+- **请上游给 per-session read roots**：正确但不可控（vendor 只读）；本仓已按 pack 侧解决，并把上游诉求记在卡里。
+- **一刀切拦所有会话**：会伤到同 profile 的 `standard` 等非公司 preset，且违背「只替公司会话立规矩」的现状。
+- **拦 write 就够**（写已有沙箱）：读才是这次的洞；只拦写等于没修。
+
+## 后果
+
+- **付出**：跨盘引用素材现在必须显式搬运——把文件复制进本工作区，或另起一个以那个盘为 cwd 的会话（真端到端里 CEO 自己就把这两条正路说出来了）；`glob`/`grep` 带 `path` 指向盘外会直接 `deny`，需要模型改写打法。
+- **买到**：内容面的承诺第一次有了机制兑现；模型不必再靠「自觉」抵制「往上找」的惯性。
+- **未覆盖（明写）**：① 不是安全边界（OS 权限照旧）；② `session_search` 一类会话库检索工具未围，跨 workspace 的会话文本仍可搜到（另案）；③ 白名单根是硬编码两条，将来新增盘外只读区要同 diff 加进来。
