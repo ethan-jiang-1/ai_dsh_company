@@ -143,3 +143,45 @@ describe('审批与一次跑完的账（sessionRunSummary）', () => {
   })
 })
 
+describe('审批与跑完账的边角（分支覆盖）', () => {
+  it('approval/asked 缺字段时给 unavailable，不静默空值', () => {
+    const records = parseSessionRecords([
+      '{"type":"session","version":4,"id":"s2","createdAt":1,"cwd":"/tmp"}',
+      '{"type":"approval/asked","seq":1,"time":1,"data":{}}',
+      '{"type":"approval/asked","seq":2,"time":2,"data":{"toolName":"bash","displayReason":"只有 displayReason"}}',
+    ].join('\n'))
+    const approvals = approvalRequests(records)
+    expect(approvals[0]?.toolName).toBe('(unavailable)')
+    expect(approvals[0]?.reason).toBe('')
+    expect(approvals[1]?.reason).toContain('displayReason')
+    expect(approvals[1]?.callId).toBeUndefined()
+  })
+
+  it('没有工具调用 / 最后一步不是问询时，waitingForHuman 为 false', () => {
+    const empty = parseSessionRecords(['{"type":"session","version":4,"id":"s3","createdAt":1,"cwd":"/tmp"}'].join('\n'))
+    const summary = sessionRunSummary(empty)
+    expect(summary.tools).toEqual([])
+    expect(summary.waitingForHuman).toBe(false)
+    expect(summary.turnEnded).toBe(false)
+
+    const answered = parseSessionRecords([
+      '{"type":"session","version":4,"id":"s4","createdAt":1,"cwd":"/tmp"}',
+      '{"type":"tool/call","seq":1,"time":1,"data":{"turn":1,"step":1,"callId":"c1","name":"ask_user_question","arguments":"{}"}}',
+      '{"type":"tool/result","seq":2,"time":2,"data":{"turn":1,"step":1,"message":{"role":"tool","toolCallId":"c1","content":[{"type":"text","text":"ok"}]}}}',
+      '{"type":"turn/end","seq":3,"time":3,"data":{"turn":1,"reason":{"kind":"unavailable"}}}',
+    ].join('\n'))
+    const done = sessionRunSummary(answered)
+    expect(done.waitingForHuman).toBe(false)
+    // reason=unavailable 不算收口（缺事实不默认成功）
+    expect(done.turnEnded).toBe(false)
+  })
+
+  it('params 非对象的 tool/call 不炸（fencedPathsOf 同款防御）', () => {
+    const records = parseSessionRecords([
+      '{"type":"session","version":4,"id":"s5","createdAt":1,"cwd":"/tmp"}',
+      '{"type":"tool/call","seq":1,"time":1,"data":{"turn":1,"step":1,"callId":"c9","name":"read","arguments":{}}}',
+    ].join('\n'))
+    expect(toolCalls(records)).toHaveLength(1)
+    expect(sessionRunSummary(records).tools[0]?.arguments).toBe('')
+  })
+})

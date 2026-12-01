@@ -1034,6 +1034,11 @@
       "path": "tools/lib/core/pin.mjs",
       "reason": "无 keyless spec 直接 import：只被门禁装配、release、sync-dsh 在入口层消费，vitest 覆盖统计面加载不到；常量模块无可测分支",
       "removeWhen": "补直接 spec，或 pin 出现可执行逻辑时删除豁免"
+    },
+    {
+      "path": "probes/lib/session-drive.mjs",
+      "reason": "真模型驱动库：只有真 web 实例 + 真模型才跑得动，keyless 单测覆盖不到接线（同 probe-window 的先例）",
+      "removeWhen": "出现 fake provider 可在 keyless 面驱动完整 searchSessions 等价链路时"
     }
   ]
 }
