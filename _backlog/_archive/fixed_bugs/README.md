@@ -4,7 +4,7 @@
 
 ## 修复流水（倒序）
 
-- **BUG-430**（2026-12-01，P1 / 会话检索在真实 home 上必然超时）：`session_search` 在 4,453 场会话、343MB 索引的 home 上 30s / 120s / **300s（索引已追平后）** 三档全超时，而 FTS 直查 0.07s、语料全量读 3.3s——瓶颈是 vendor `searchSessions` 每次调用都跑的 `_reconcile`，`openAt: startup` 只挪开库不挪它。修法 = **本部署不再挂这组工具**（`cordis.patch.yml` 删组 + 六份 persona 的历史口径改读 journal/drafts），并把「patch 不得再挂 / 内容面不得再承诺 / 真挂载必须为 0」三条判据钉成守卫；恢复条件写进 Note 与卡。详见 [卡](BUG-430-session-search-always-times-out-on-real-homes.md)。
+- **BUG-430**（2026-12-01，P1 / 会话检索在真实 home 上必然超时）：`session_search` 在 4,453 场会话、343MB 索引的 home 上 30s / 120s / **300s（索引涨到 4,509 之后）** 三档全超时，而 FTS 直查 0.07s、语料全量读 3.3s——瓶颈是 vendor `searchSessions` 每次调用都跑的 `_reconcile`，`openAt: startup` 只挪开库不挪它。修法 = **本部署不再挂这组工具**（`cordis.patch.yml` 删组 + 六份 persona 的历史口径改读 motion-ledger / CHARTER 收敛纪要 / deliverables-archive），并把「patch 不得再挂 / 内容面不得再承诺 / 真挂载必须为 0」三条判据钉成守卫；恢复条件写进 Note 与卡。详见 [卡](BUG-430-session-search-always-times-out-on-real-homes.md)。
 
 - **BUG-431**（2026-12-01，**误报·已结**）：`parseStartupSettingsState("")` 返回 `problem: null` 曾被当成缺陷，但 `tests/host/contract/file-shape-agreement.spec.ts:94` 与 `startup-handlers.spec` 的五态表都把「空文件」定义为**没有设置**（有意契约）；按 corrupt 去改反而单方面改契约、且让 host shape 表与 client 五态同时失配 ⇒ 已回滚。残留风险（写盘中断静默回默认）记为 issue 候选，不是缺陷。详见 [卡](BUG-431-empty-startup-json-silently-resets-config.md)。
 

@@ -1,4 +1,4 @@
-{"type":"session","version":4,"id":"{{session:1}}","createdAt":1796143510562,"cwd":"{{cwd}}","isSeeded":false,"delegationDepth":0,"agentPreset":"cfo"}
+{"type":"session","version":4,"id":"{{session:1}}","createdAt":1796144335645,"cwd":"{{cwd}}","isSeeded":false,"delegationDepth":0,"agentPreset":"cfo"}
 {"type":"plugin:company/tool-diet","data":{"preset":"cfo","denied":["workspace_doors"]},"ignorable":true}
 {"type":"agent/inbox/spliced","data":{"target":"next-turn","start":0,"inserted":[{"content":[{"type":"text","text":"Confirm your CFO surface and reply CFO_READY."}],"source":{"kind":"user","rpcId":"{{rpc:1}}","clientTimeZone":"Asia/Shanghai"},"role":"user","id":"{{message:1}}"}]}}
 {"type":"turn/start","data":{"turn":1}}
@@ -12,6 +12,6 @@
 {"type":"request/header","data":{"header":{"config":{"provider":"company-replay","model":"authored-cfo-surface"},"tools":"{{tools}}"},"reason":"initial"}}
 {"type":"request/context","data":{"provider":"company-replay","model":"authored-cfo-surface"}}
 {"type":"session/title","data":{"title":"Confirm your CFO surface and","messageSeqs":[6],"source":{"kind":"fallback"}}}
-{"type":"assistant/message","data":{"turn":1,"step":1,"message":{"role":"assistant","content":[{"type":"text","text":"CFO_READY"}],"source":{"kind":"model","provider":"company-replay","model":"authored-cfo-surface"},"id":"{{message:6}}"},"stream":[{"type":"chunk","time":1796143510650,"chunk":{"type":"block-start","index":0,"blockType":"text"}},{"type":"text-chunks","time0":1796143510650,"index":0,"dt":[],"texts":["CFO_READY"]},{"type":"chunk","time":1796143510650,"chunk":{"type":"block-end","index":0,"block":{"type":"text","text":"CFO_READY"}}},{"type":"chunk","time":1796143510650,"chunk":{"type":"finish","reason":{"kind":"stop"}}}]},"surfaceOp":"append"}
+{"type":"assistant/message","data":{"turn":1,"step":1,"message":{"role":"assistant","content":[{"type":"text","text":"CFO_READY"}],"source":{"kind":"model","provider":"company-replay","model":"authored-cfo-surface"},"id":"{{message:6}}"},"stream":[{"type":"chunk","time":1796144335727,"chunk":{"type":"block-start","index":0,"blockType":"text"}},{"type":"text-chunks","time0":1796144335727,"index":0,"dt":[],"texts":["CFO_READY"]},{"type":"chunk","time":1796144335727,"chunk":{"type":"block-end","index":0,"block":{"type":"text","text":"CFO_READY"}}},{"type":"chunk","time":1796144335727,"chunk":{"type":"finish","reason":{"kind":"stop"}}}]},"surfaceOp":"append"}
 {"type":"step/end","data":{"turn":1,"step":1}}
 {"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}

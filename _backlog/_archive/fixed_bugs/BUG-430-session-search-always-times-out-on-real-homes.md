@@ -79,7 +79,7 @@ node probes/analyze/explore-evidence-probe.mjs --drive --preset ceo \
 
 1. **上游提案（推荐）**：reconcile 必须能**断点续跑**（已索引到哪落盘），或移出工具 deadline（后台任务 + 进度可观察）。
    这是根因，pack 侧没有真正的修法。
-2. **pack 侧止血**：把 `session_search` 从公司角色工具面摘掉，同时改六份 persona 的「查历史」指向 journal/KB，
+2. **pack 侧止血**：把 `session_search` 从公司角色工具面摘掉，同时改六份 persona 的「查历史」指向 `kb/motion-ledger.md` + CHARTER 收敛纪要 + `deliverables-archive/`（journal 只保当轮），
    由「必然失败」变「不承诺」；代价 = 丢失小 home 上确实可用的历史检索。
 3. **运维兜底**：文档写清「大 home 上该索引会停摆，可删除 `cache/company/session-search-*.db` 重建」——
    但重建同样会撞 deadline，除非语料变小，故只能算治标。

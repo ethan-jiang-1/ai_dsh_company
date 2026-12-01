@@ -247,8 +247,8 @@ export function renderOrient(state) {
     : '凭据       （无 .credentials.yaml——真模型跑不了；配法见 docs/guides/run-ops.md §1）')
   if (state.cache?.present) {
     const warn = state.cache.overThreshold
-      ? ' ⚠ 超过 100 MiB 告警线（派生索引可安全重建：rm -rf "$DSH_HOME/cache/company"）'
-      : '（派生索引，可删可重建）'
+      ? ' ⚠ 超过 100 MiB 告警线（遗留索引可安全删除（2026-12-01 起不再产生）：rm -rf "$DSH_HOME/cache/company"）'
+      : '（遗留索引，可安全删除）'
     lines.push(`派生缓存   ${formatCacheSize(state.cache.bytes)} · ${String(state.cache.files)} 个文件${warn}`)
   }
   lines.push('', '== 会话（按工作区 slug 汇总）==')
