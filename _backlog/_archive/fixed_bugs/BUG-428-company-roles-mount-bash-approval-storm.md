@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-01
 ---
@@ -8,7 +8,7 @@ opened: 2026-12-01
 
 > 严重级别：P1（用户是业务负责人，不是运维；他要的是答案，不是裁决「要不要给 AI 全权」）｜发现：2026-12-01｜状态：调查中
 >
-> **留痕**：（归档时补）
+> **留痕**：commit（本批 preset/守卫/回放同一次提交）+ [Note](../../../notes/implemented/process/2026-12-01-no-shell-product-surface.md)
 
 ## 症状
 
@@ -71,3 +71,24 @@ source tools/dev/env.sh && node runtime/tmp/ux-explore/explore.mjs r1-status
 3. `pnpm test tests/presets` + `node checks/lanes/preset.entry.mjs` 绿；三份 replay 场景 ALL PASS；
 4. `pnpm verify` 绿；
 5. `assembling-the-team` 不再出现「bash」邀请句（守卫可判）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/presets/*/agent.cordis.yml`（9 份）· `packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md` · `packages/company-pack/presets/ceo/skills/fact-finding-playbook/SKILL.md` · `packages/company-pack/presets/cmo/agent.cordis.yml` · `tests/presets/network-channel.spec.ts` · `tests/presets/delegation-composition.spec.ts` · `tests/presets/quality-loop.spec.ts` · `snapshots/replay/*/replay/*`（5 场景 `--refresh`）· `docs/reference/package-catalog.generated.md` · `tests/BUG-COVERAGE.generated.md`
+- 红：修前真树跑 `npx vitest run tests/presets/network-channel.spec.ts` 失败 2 条——`公司 preset 一律不挂 shell（BUG-428）` 报 9 条 `- id: tool-bash`；`模型可见正文不邀请角色用 shell（BUG-428）` 报 `assembling-the-team/SKILL.md:91 → or let CMO use web/bash first` 与 `fact-finding-playbook/SKILL.md:25 → it runs through bash, so it needs the human to open a network channel`。
+- 绿：同一命令 `npx vitest run tests/presets/network-channel.spec.ts` → `7 passed`；其余面 `npx vitest run tests/presets`（14 files / 145 passed）、`node checks/lanes/replay.e2e.mjs`（5/5 ALL PASS）、`node checks/lanes/preset.entry.mjs`（11 preset 真挂载 ALL PASS）、`pnpm verify` ALL PASS。
+- 提交：commit 370a5587
+
+### 真端到端（真模型 + 真 web 实例 + 隔离 home）
+
+同一组三轮普通人提问（「公司现在在忙什么」/「journal 有多少 .md、多少行」/「这个网址能不能开」）：
+
+| 轮 | 修前（探针现场） | 修后（本卡） |
+|---|---|---|
+| ① 公司现在在忙什么 | bash ×3 → 1 张 `danger-full-access` 卡 → **轮次挂起** | `glob`/`read`/`working_directory` 收口，0 审批 |
+| ② 数文件与行数 | bash ×1（失败后回退） | 模型习惯性仍试 1 次 `bash` → **`Error: unknown tool "bash"`**（工具面已无此工具，不产生审批），随即回退 `glob` 收口 |
+| ③ 网址能否打开 | 0（走 `web_fetch`） | `web_fetch` 收口，0 审批 |
+
+三轮 `approvals == 0`、`turnEnded == true`。
+
+**边界（未覆盖）**：模型"试一次不存在的 bash"仍会浪费一步（习惯残留，不产生审批卡、无权限风险）；`vendor` 的 `tool-bash` 错误串仍写「otherwise switch the consumer to danger-full-access」——上游面只登记反哺，不改。

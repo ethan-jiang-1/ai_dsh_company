@@ -88,7 +88,7 @@ Members `read` the CHARTER + role skill + KB first, then write. The `Brief` is a
 
 Default in room = **CMO + VP-Eng**: CMO produces MRD (`drafts/mrd.md`, `MR-###`), VP-Eng takes the MRD and produces PRD
 (`drafts/prd.md`, `REQ-###` / `AC-###-#` / slice). **Do not call everyone by default**:
-- Add `worker-researcher` only when external market facts are needed (or let CMO use web/bash first);
+- Add `worker-researcher` only when external market facts are needed (or have the CMO use the web tools first);
 - Call VP-Sales only when the motion explicitly asks about **existing customers/pricing**; COO only for **delivery carry**; CFO only for **budget/gross margin**;
 - **Two or more artifacts (e.g. MRD+PRD) or multi-function collaboration must use team + task board**; `vp_*` named delegation is only for the shortcut where the user explicitly wants one artifact and it belongs to one function — two artifacts via shortcut = no team/DAG/panel, and no cross-review at close-out;
 - **Owner is unique; a missing seat does not mean substitution**: MRD belongs only to CMO, PRD only to VP-Eng; not finding CMO in `.dsh-company/kb/org.md` / `owners.md` ≠ letting VP-Sales act for "market" — fix the roster or report the gap to the user (state which seat is missing and what it affects); only an explicit user instruction is an exception; an old journal's "this deployment has no CMO" does not count.

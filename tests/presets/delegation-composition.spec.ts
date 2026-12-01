@@ -148,7 +148,6 @@ describe('delegation composition：YAML 是模型的投影', () => {
     for (const required of [
       '@deepseek-ai/dsh-tool-fs',
       '@deepseek-ai/dsh-tool-fs-search',
-      '@deepseek-ai/dsh-tool-bash',
       '@deepseek-ai/dsh-tool-web',
       '@deepseek-ai/dsh-tool-todo',
       '@deepseek-ai/dsh-compaction-basic',
@@ -209,7 +208,6 @@ describe('delegation composition：YAML 是模型的投影', () => {
     for (const required of [
       '@deepseek-ai/dsh-tool-fs',
       '@deepseek-ai/dsh-tool-fs-search',
-      '@deepseek-ai/dsh-tool-bash',
       '@deepseek-ai/dsh-tool-web',
       '@deepseek-ai/dsh-tool-todo',
       '@deepseek-ai/dsh-compaction-basic',
@@ -217,6 +215,7 @@ describe('delegation composition：YAML 是模型的投影', () => {
       expect(names.has(required), `worker-orchestrator 缺 ${required}`).toBe(true)
     }
     for (const forbidden of [
+      '@deepseek-ai/dsh-tool-bash',
       TOOL_WORKFLOW,
       WORKFLOW_PTC,
       '@deepseek-ai/dsh-experimental-tool-agent-team',

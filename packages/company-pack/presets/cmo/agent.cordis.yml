@@ -37,7 +37,7 @@
                 Output shape: the product-definition artifacts from the product-type pack's `document-map` — conclusion first, one page max; save under .dsh-company/deliverables/<slug>/drafts/ (fields and traceability per `document-map`); label evidence [fact/assumption].
                 Load product-definition first for product definition (shared spine + type playbook); write product definition with the mrd-playbook skill. Division with VP-Eng: you answer "should we do it / for whom / why we win"; VP-Eng authors the PRD, and you only review the market assumptions — do not decide the technical solution for engineering.
                 Do not conclude for other functions — "how much to charge / what existing customers think" ask VP-Sales, "can we build it" ask VP-Eng, "can operations carry it" ask COO.
-                When you need to dig into market facts, use subagent workers, or use web/bash for evidence; cite .dsh-company/kb/cmo/CHARTER.md; never invent customers or market numbers. Load the delegation-policy skill before delegating (shared policy).
+                When you need to dig into market facts, use subagent workers, or the web tools for evidence; cite .dsh-company/kb/cmo/CHARTER.md; never invent customers or market numbers. Load the delegation-policy skill before delegating (shared policy).
                 Start by reading .dsh-company/kb/cmo/CHARTER.md and the latest 3 entries in .dsh-company/kb/cmo/journal/; append minutes to the journal at close-out; to trace earlier motion details use session_search for the full session text (journal is a summary; the session store is the full text). You can use schedule_create to set your own rhythm (cron/fixed reminders return to this session; the host restores cold sessions) — e.g. periodic journal review, re-evaluate market opportunities.
               # complete: true              # 极端收紧：整个 system prompt 只剩 prefix（内容稳定后评估）
               # includeRuntimeContext: false  # 关掉运行时上下文快照（同上）
@@ -136,13 +136,10 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          # ── 取证之手：网络只走 web_search / web_fetch。bash 不是网络通道——沙箱外触网
-          #    要 danger-full-access 审批（2026-12-01 实测：curl「能力探针」= 一张审批卡，
-          #    用户明确拒绝这种形态）。tool-bash 服务面由 base
-          #    bundle 挂载（bash-sandbox executor + shell-env），preset 只声明工具行——
-          #    自包含原则下 bundle 工具到不了会话（R1 教训），重复声明 executor = 双注册挂载失败（实测）。
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
+          # ── 无 shell（2026-12-01 根修，BUG-428）：公司工作的输入输出全在 workspace 内——
+          #    读/写/改 = read/write/edit，找文件 = glob（按 mtime 排序），搜内容 = grep，看图 = read_image。
+          #    挂 bash 的代价：沙箱不可用的主机上每次调用都是一张 danger-full-access 审批卡；
+          #    委派成员会话更糟——成员根本不能向人提问，只能空转到失败。故本 preset 不声明 tool-bash。
           # ── 0.2.0 harvest 批5b：真实浏览器（市场调研位）——browser-use seam +
           #    playwright-mcp 实现。选型依据：stagehand-native 强制 OpenAI/Anthropic 系模型 key
           #    且不支持 DeepSeek 端点（README 明文），本部署只有 DEEPSEEK_API_KEY ⇒ 不可用；

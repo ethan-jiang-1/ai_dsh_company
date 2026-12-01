@@ -14,7 +14,12 @@
  *   ④ 出厂手册（`content/` 的 system prompt 注入面）不把 bash 写成「可用取证通道」——同一决定的两个 owner
  *      必须同口径（BUG-427：手册说「可用 bash 通道」，技能说「不许」⇒ 角色取靠前的 system prompt，老行为复燃）；
  *   ⑤ 录制的 skills catalog（`snapshots/replay/<scene>/replay/session.v4.jsonl`）里，presets 每个技能的描述与现行
- *      `SKILL.md` frontmatter 逐字同源（BUG-426：改了 description 不重录，回放判据对着旧组合报红）。
+ *      `SKILL.md` frontmatter 逐字同源（BUG-426：改了 description 不重录，回放判据对着旧组合报红）；
+ *   ⑥ **公司产品面不许挂 shell**（BUG-428 根修）：9 个 preset 一律不声明 `tool-bash`——公司工作的输入输出全在
+ *      workspace 内，`read`/`write`/`edit`/`glob`/`grep`/`read_image` 够用；而在 sandbox 后端不可用的主机上，
+ *      每一次 bash 调用都是一张 `danger-full-access` 审批卡（委派成员连卡都弹不出来，只能空转到失败）。
+ *   ⑦ 模型可见正文里凡提到 bash/shell 的行，必须是**禁止/否定**语境（本行或上一行带 never/not/do not 一类），
+ *      不许出现「use web/bash」「let CMO use bash」这种邀请式句子。
  *
  * 不证明什么：模型是否真的不再选 bash（行为面——唯一可观察物是会话日志里的审批事件，不在门禁内；见
  * [Note](../../notes/implemented/process/2026-12-01-network-never-via-bash.md)「未覆盖轴」）。
@@ -27,6 +32,9 @@
 //   `git checkout HEAD -- packages/company-pack/presets` 接回 → 全绿。BUG-425
 // 负例留证 2026-12-01：断言先加、`content/AGENTS.md` 仍是旧句 → `pnpm test tests/presets` 红
 //   （`content/AGENTS.md → approved \`bash\``）；把手册那句话改成工具通道口径 → 同一条命令绿。BUG-427
+// 负例留证 2026-12-01：先加断言、`git checkout HEAD -- packages/company-pack/presets` 把 9 份修前 preset 放回真树 →
+//   ⑥ 命中 9 条 `- id: tool-bash`（ceo/cfo/cmo/coo/vp-eng/vp-sales/worker/worker-orchestrator/quality-loop-producer），
+//   ⑦ 命中 `assembling-the-team:91 → or let CMO use web/bash first`；两条同红。把 preset 改回无 shell 版 → 同命令绿。BUG-428
 // 负例留证 2026-12-01：`git show 5b26cbbc:snapshots/replay/company-handbook-smoke/replay/session.v4.jsonl`
 //   覆盖到真树（= 刷新前的旧 catalog）→ 第五条断言红（`fact-finding-playbook` 描述首差 `bash direct / …`）；
 //   `git checkout HEAD --` 接回 → 绿。BUG-426
@@ -198,6 +206,40 @@ describe('preset 网络通道不变量（BUG-425）', () => {
     }
     // fail-closed：一条 catalog 都没扫到 = 录制被搬走或格式变了，不能静默假绿。
     expect(matched).toBeGreaterThan(0)
+    expect(offenders).toEqual([])
+  })
+
+  it('公司 preset 一律不挂 shell（BUG-428）', () => {
+    // 根修判据：不是「少用 bash」，是**产品面没有 bash 这条通道**。声明面只认 YAML 行，
+    // 注释（`# … 故本 preset 不声明 tool-bash`）不算声明。
+    const offenders: string[] = []
+    for (const file of presetYmls) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (/^\s*#/.test(line)) continue
+        if (/^\s*-\s*id:\s*tool-bash\s*$/.test(line) || /^\s*name:\s*'@deepseek-ai\/dsh-tool-bash'/.test(line)) {
+          offenders.push(`${relative(ROOT, file)} → ${line.trim()}`)
+        }
+      }
+    }
+    expect(presetYmls.length).toBeGreaterThan(0)
+    expect(offenders).toEqual([])
+  })
+
+  it('模型可见正文不邀请角色用 shell（BUG-428）', () => {
+    // 判据：凡是提到 bash/shell 的行，必须是禁止语境。允许的写法 = 本行或上一行带否定词
+    // （never / not / don't / do not / without / avoid / 不 / 禁止）。邀请式句子（「use web/bash」）红。
+    const NEGATION = /\b(never|not|don't|do not|does not|without|avoid|no longer)\b|不要|禁止|不许|绝不/
+    const SHELL_WORD = /\bbash\b|\bshell\b/i
+    const offenders: string[] = []
+    for (const file of collect(PRESETS, MD)) {
+      const lines = readFileSync(file, 'utf8').split('\n')
+      lines.forEach((line, index) => {
+        if (!SHELL_WORD.test(line)) return
+        const previous = lines[index - 1] ?? ''
+        if (NEGATION.test(line) || NEGATION.test(previous)) return
+        offenders.push(`${relative(ROOT, file)}:${String(index + 1)} → ${line.trim().slice(0, 120)}`)
+      })
+    }
     expect(offenders).toEqual([])
   })
 })

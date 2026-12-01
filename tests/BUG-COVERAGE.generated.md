@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 417 |
-| 有具名守卫 | 315 |
+| 已修卡 | 418 |
+| 有具名守卫 | 316 |
 | 无具名守卫 | 102 |
-| 覆盖率 | 75.5% |
+| 覆盖率 | 75.6% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -142,7 +142,7 @@
 | 046 | 2026-11-09 | tests/host/delegation/delegation-control.spec.ts:383 |
 | 047 | 2026-11-09 | tests/host/prompt/handbook.spec.ts:163；tests/presets/delegation-model.spec.ts:86 |
 | 049 | 2026-11-09 | tests/presets/delegation-model.spec.ts:130；tests/presets/delegation-retry.spec.ts:19 |
-| 051 | 2026-11-09 | tests/presets/delegation-composition.spec.ts:191；tests/presets/delegation-model.spec.ts:93 |
+| 051 | 2026-11-09 | tests/presets/delegation-composition.spec.ts:190；tests/presets/delegation-model.spec.ts:93 |
 | 052 | 2026-11-09 | tests/evidence/surface-matrix.spec.ts:89；tests/host/delegation/delegation-control.spec.ts:110 |
 | 053 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts:204 |
 | 054 | 2026-11-10 | tests/tools/kb-seeds.spec.ts:54 |
@@ -435,6 +435,7 @@
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.mjs:33；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:641 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |
 | 424 | 2026-11-28 | tests/repo/release/dev-install.spec.ts:136 |
-| 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:108；tests/presets/network-channel.spec.ts:112；tests/presets/network-channel.spec.ts:126；tests/presets/network-channel.spec.ts:141 |
-| 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:174 |
-| 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:157 |
+| 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:116；tests/presets/network-channel.spec.ts:120；tests/presets/network-channel.spec.ts:134；tests/presets/network-channel.spec.ts:149 |
+| 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:182 |
+| 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:165 |
+| 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:212；tests/presets/network-channel.spec.ts:228；tests/presets/quality-loop.spec.ts:85 |

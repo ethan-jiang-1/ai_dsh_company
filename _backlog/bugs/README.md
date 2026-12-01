@@ -8,9 +8,7 @@
 
 ## 活跃清单
 
-**活跃缺陷 1 张**：[BUG-428](BUG-428-company-roles-mount-bash-approval-storm.md)（六个公司角色仍挂 `tool-bash`：本机沙箱后端不可用 ⇒ 一句「公司现在在忙什么」就弹 danger-full-access 审批卡；材料性，待授权）。
-
-**既有活跃 0 张**（`BUG-425/426/427` 已于 2026-12-01 修毕带证迁入 `fixed_bugs/`，见下方 2026-12-01 修复交接）。
+**活跃缺陷 0 张**（`BUG-425/426/427/428` 均于 2026-12-01 修毕带证迁入 `fixed_bugs/`，见下方 2026-12-01 修复交接）。
 
 **既有活跃 0 张**（`BUG-412..423` 共 12 张已修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)；UX/UI 二期批已全清）。
 

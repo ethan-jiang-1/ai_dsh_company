@@ -53,8 +53,10 @@
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
               sampleOverCapGlobResults: false
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
+          # ── 无 shell（2026-12-01 根修，BUG-428）：公司工作的输入输出全在 workspace 内——
+          #    读/写/改 = read/write/edit，找文件 = glob（按 mtime 排序），搜内容 = grep，看图 = read_image。
+          #    挂 bash 的代价：沙箱不可用的主机上每次调用都是一张 danger-full-access 审批卡；
+          #    委派成员会话更糟——成员根本不能向人提问，只能空转到失败。故本 preset 不声明 tool-bash。
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:

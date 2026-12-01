@@ -5,6 +5,9 @@
 // 质量环的两个能力档（`quality-loop-producer` / `quality-loop-verifier`）与流程 skill 的**声明面**守卫。
 // 行为面（两个独立会话、验证者真不写盘、裁决原文）不在这里——那是 preset-smoke（挂载）与
 // 一次真模型 E2E（证据进落地 Note，不进回归，见卡 2026-11-10-producer-verifier-quality-loop 验收 7）。
+// 负例留证 2026-12-01：`git checkout HEAD -- packages/company-pack/presets/quality-loop-producer/agent.cordis.yml`
+//   把 `- id: tool-bash` 放回真树 → 本 spec 的 `producer 不挂 bash` 断言红（`producer 不挂 bash: expected true to be false`）；
+//   `git checkout HEAD -- packages/company-pack/presets` 接回 → 同命令绿。BUG-428
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -79,12 +82,11 @@ describe('质量环能力档：roster 与声明面', () => {
 })
 
 describe('产出者（quality-loop-producer）：有手、有方法槽、没有委派面', () => {
-  it('工具面 = 读/写/跑/查 + 技能 + 压缩', () => {
+  it('工具面 = 读/写/查 + 技能 + 压缩（无 shell，BUG-428 根修）', () => {
     const names = namesOf('quality-loop-producer')
     for (const required of [
       '@deepseek-ai/dsh-tool-fs',
       '@deepseek-ai/dsh-tool-fs-search',
-      '@deepseek-ai/dsh-tool-bash',
       '@deepseek-ai/dsh-tool-web',
       '@deepseek-ai/dsh-tool-todo',
       '@deepseek-ai/dsh-tool-skill',
@@ -97,6 +99,9 @@ describe('产出者（quality-loop-producer）：有手、有方法槽、没有�
     const fs = pluginConfig(rowById(loadPresetDoc('quality-loop-producer'), 'tool-fs'))
     expect(fs.write, 'producer 要能写产物').not.toBe(false)
     expect(fs.edit, 'producer 要能改产物').not.toBe(false)
+    // 无 shell：producer 与 verifier 都在委派会话里跑，成员弹不出审批卡（只能空转到失败），
+    // 且公司工作的读写面全在 workspace 内 ⇒ 产品面不挂 bash（BUG-428）。
+    expect(names.has('@deepseek-ai/dsh-tool-bash'), 'producer 不挂 bash').toBe(false)
   })
 
   it('没有 subagent/team/workflow/control/ask-user/present/手册', () => {
