@@ -37,15 +37,21 @@ const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-tool-fs-search': ['glob', 'grep'],
   '@deepseek-ai/dsh-tool-web': ['web_search', 'web_fetch'],
   '@deepseek-ai/dsh-tool-bash': ['bash'],
-  '@deepseek-ai/dsh-tool-session-query': ['session_search'],
+  '@deepseek-ai/dsh-tool-session-query': [
+    'session_search',
+    'session_event_read',
+    'session_event_search',
+    'session_event_trace',
+    'session_trace',
+  ],
   '@deepseek-ai/dsh-tool-schedule': ['schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete'],
   '@deepseek-ai/dsh-tool-present': ['present'],
   '@deepseek-ai/dsh-tool-ask-user': ['ask_user_question'],
   '@deepseek-ai/dsh-tool-skill': ['skill'],
-  '@deepseek-ai/dsh-tool-todo': ['todo_write', 'todo_read'],
+  '@deepseek-ai/dsh-tool-todo': ['todo_write'],
+  '@deepseek-ai/dsh-tool-jobs': ['job_output', 'job_list', 'job_kill'],
   '@deepseek-ai/dsh-tool-goal': ['create_goal', 'get_goal', 'update_goal'],
   '@deepseek-ai/dsh-tool-cordis': ['cordis_inspect_list', 'cordis_inspect_query'],
-  '@deepseek-ai/dsh-tool-workflow': ['run_workflow'],
   '@deepseek-ai/dsh-tool-subagent-control': ['send_message', 'interrupt_agent'],
   '@deepseek-ai/dsh-tool-subagent-control/list-agents': ['list_agents'],
   '@deepseek-ai/dsh-experimental-tool-agent-team': [...TEAM_SURFACE_TOOLS],
@@ -55,15 +61,7 @@ const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
 /** Company-pack seat-scoped delegation tools (non-support roles with child control). */
 const ROLE_DELEGATION_TOOLS: readonly string[] = ['send_to_subagent', 'list_subagents']
 
-/** Built-in session debugger tools (present globally unless denied by tool-diet). */
-const GLOBAL_DEBUG_TOOLS: readonly string[] = [
-  'session_event_read',
-  'session_event_search',
-  'session_event_trace',
-  'session_trace',
-]
-
-/** All known tool names across the universe (including removed ones like `bash` / `session_search`). */
+/** Known tool names across the universe (including removed/non-existent ones like `bash` / `todo_read`). */
 const ALL_KNOWN_TOOLS = new Set<string>([
   ...Object.values(PACKAGE_TOOLS).flat(),
   'read',
@@ -71,9 +69,11 @@ const ALL_KNOWN_TOOLS = new Set<string>([
   'edit',
   'read_image',
   ...ROLE_DELEGATION_TOOLS,
+  'workflow',
   'workflow_runs',
-  ...GLOBAL_DEBUG_TOOLS,
+  'todo_read',
   'subagent',
+  'subagent_fork',
   'vp_eng',
   'vp_sales',
   'vp_cmo',
@@ -98,15 +98,8 @@ const RIGHT_PREDICATIVE_NEGATION_RE = /^\s*(?:is\s+\*{0,2}(?:not|never|disabled|
  * tool choice in a brief; never used for globally removed tools).
  */
 const DELEGATOR_BRIEF_ALLOWLIST: Readonly<Record<string, ReadonlySet<string>>> = {
-  'packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md': new Set(['subagent']),
+  'packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md': new Set(['subagent', 'workflow']),
 }
-
-/** Shared skill roots recognized by `preset.entry.mjs` (token in `agent.cordis.yml` → directory). */
-const SHARED_SKILL_ROOTS: ReadonlyArray<readonly [string, string]> = [
-  ['presets/_shared/skills/', join(PRESETS_DIR, '_shared/skills')],
-  ['presets/_shared/delegation/skills/', join(PRESETS_DIR, '_shared/delegation/skills')],
-  ['presets/_shared/wiki/skills/', join(PRESETS_DIR, '_shared/wiki/skills')],
-]
 
 interface CordisPluginRow {
   readonly id?: string
@@ -135,7 +128,7 @@ function flattenPluginRows(nodes: unknown, out: CordisPluginRow[] = []): CordisP
 function bundleMountedTools(): Set<string> {
   const doc = loadCordisYaml(readFileSync(PATCH_FILE, 'utf8'))
   const rows = flattenPluginRows(doc)
-  const tools = new Set<string>(GLOBAL_DEBUG_TOOLS)
+  const tools = new Set<string>()
   for (const row of rows) {
     if (typeof row.name !== 'string') continue
     for (const tool of PACKAGE_TOOLS[row.name] ?? []) tools.add(tool)
@@ -148,7 +141,6 @@ interface PresetSurface {
   readonly dir: string
   readonly ymlPath: string
   readonly persona: string
-  readonly sharedSkillDirs: readonly string[]
   readonly mountedTools: ReadonlySet<string>
   readonly deniedTools: ReadonlySet<string>
 }
@@ -195,7 +187,9 @@ function discoverPresets(bundleTools: ReadonlySet<string>): readonly PresetSurfa
       if (typeof row.name !== 'string') continue
       if (row.name === '@deepseek-ai/dsh-tool-subagent') {
         const subCfg = (row.config ?? {}) as { toolName?: string }
-        mounted.add(typeof subCfg.toolName === 'string' && subCfg.toolName !== '' ? subCfg.toolName : 'subagent')
+        const toolName = typeof subCfg.toolName === 'string' && subCfg.toolName !== '' ? subCfg.toolName : 'subagent'
+        mounted.add(toolName)
+        ALL_KNOWN_TOOLS.add(toolName)
         continue
       }
       if (row.name === '@deepseek-ai/dsh-tool-fs') {
@@ -203,18 +197,19 @@ function discoverPresets(bundleTools: ReadonlySet<string>): readonly PresetSurfa
         continue
       }
       if (row.name === '@deepseek-ai/dsh-tool-workflow') {
+        const wfCfg = (row.config ?? {}) as { toolName?: string }
+        const toolName = typeof wfCfg.toolName === 'string' && wfCfg.toolName !== '' ? wfCfg.toolName : 'workflow'
+        mounted.add(toolName)
+        ALL_KNOWN_TOOLS.add(toolName)
         mounted.add('workflow_runs')
+        continue
       }
       for (const tool of PACKAGE_TOOLS[row.name] ?? []) mounted.add(tool)
     }
     const denied = new Set(restrictedToolsForPreset(id))
     for (const d of denied) mounted.delete(d)
 
-    const sharedSkillDirs = SHARED_SKILL_ROOTS
-      .filter(([token]) => rawYml.includes(token))
-      .map(([, sharedDir]) => sharedDir)
-
-    out.push({ id, dir, ymlPath, persona, sharedSkillDirs, mountedTools: mounted, deniedTools: denied })
+    out.push({ id, dir, ymlPath, persona, mountedTools: mounted, deniedTools: denied })
   }
   return out
 }
@@ -280,12 +275,24 @@ describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () =
     for (const preset of presets) {
       expect(preset.mountedTools.size, `${preset.id} must have mounted tools`).toBeGreaterThan(0)
     }
-    // Globally removed tools must NOT be present in any preset
-    for (const removed of ['bash', 'session_search']) {
+    // Globally removed or non-existent tools must NOT be present in any preset
+    for (const removed of ['bash', 'session_search', 'session_event_read', 'session_trace', 'todo_read']) {
       for (const preset of presets) {
-        expect(preset.mountedTools.has(removed), `${preset.id} must not mount removed tool ${removed}`).toBe(false)
+        expect(preset.mountedTools.has(removed), `${preset.id} must not mount unmounted/removed tool ${removed}`).toBe(false)
       }
     }
+    // Role-specific mounts aligned with real vendor/dsh toolName defaults:
+    // `@deepseek-ai/dsh-tool-workflow` → `workflow` (vp-eng only); `subagent_fork` (VPs/COO/CFO, not CEO/support)
+    const byId = new Map(presets.map(p => [p.id, p]))
+    expect(byId.get('vp-eng')?.mountedTools.has('workflow')).toBe(true)
+    expect(byId.get('cfo')?.mountedTools.has('workflow')).toBe(false)
+    expect(byId.get('worker')?.mountedTools.has('workflow')).toBe(false)
+    expect(byId.get('cfo')?.mountedTools.has('subagent_fork')).toBe(true)
+    expect(byId.get('ceo')?.mountedTools.has('subagent_fork')).toBe(false)
+    expect(byId.get('worker')?.mountedTools.has('subagent_fork')).toBe(false)
+    expect(
+      findPromisedTools('Call `workflow`, `subagent_fork`, `todo_read`, `session_event_read`.').map(h => h.tool),
+    ).toEqual(['workflow', 'subagent_fork', 'todo_read', 'session_event_read'])
     // Real tool-fs `write: false` / `edit: false` isolation on read-only presets
     for (const roId of ['worker-researcher', 'quality-loop-verifier']) {
       const ro = presets.find(p => p.id === roId)

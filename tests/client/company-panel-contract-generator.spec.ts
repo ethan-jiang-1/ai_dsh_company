@@ -678,6 +678,15 @@ describe('company panel contract generator (all registered panels × universal U
         })))
       })
       await flushMicrotasks()
+      expect(
+        motionHost.querySelector('[data-motion-archived-checks]'),
+        `archived motion dossier must show archived checks note (${lang})`,
+      ).not.toBeNull()
+      const checkButtons = [...motionHost.querySelectorAll<HTMLButtonElement>('[data-motion-check]')]
+      expect(checkButtons.length, `archived motion dossier must render check buttons (${lang})`).toBeGreaterThan(0)
+      for (const btn of checkButtons) {
+        expect(btn.disabled, `archived motion check button must be disabled (${lang})`).toBe(true)
+      }
       if (lang === 'en') assertEnglishUiClean(motionHost.textContent ?? '', 'archived motion dossier en')
       assertNoRawI18nKeys(motionHost.textContent ?? '', `archived motion dossier ${lang}`)
     }
