@@ -18,7 +18,7 @@
 | 8 | 子进程 / 沙箱 / 并发写 | 真进程 + 独立 home | `company-root-process.e2e`、`two-homes` | 有资产；**按面 pre-push 已接，进程级矩阵在 weekly** |
 | 9 | client UI / 浏览器 / 布局 | DSH 原生 slot/whole-client 装配 + 面板通用契约 generator + 薄真页面几何 | `SlotTestRuntime`、`tests/client/company-panel-contract-generator.spec.ts`（`shape: generator` 动态遍历全量公司面板/子区）、`tests/client/company-slot-interactions.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts` + `ui-scene --audit-layout` | 有（全量面板切语/切会话竞态/空态归档/HMR 通用生成器已落毫秒–秒级 DSH 底座；真几何含 390 窄屏、SSE 绊线与宿主日志校验） |
 | 10 | 配置 / profile / 组合（`cordis.yml`） | 静态门 + 真 bundle roster + 真挂载 | `company-client-lifecycle-and-surface.spec.ts` + `preset-smoke` / `client-load-smoke` + manifest specs | 有；bundle 级禁用态已进秒级单测 |
-| 11 | 性能敏感路径（时间 / 内存 / 吞吐） | benchmark + 预算 | 无 | **缺**：本仓无性能层（显式未覆盖） |
+| 11 | 性能敏感路径（时间 / 内存 / 吞吐） | 合成规模基线 + 预算常量自测 + 有界扫描守卫 | [scale-budget.spec](repo/budget/scale-budget.spec.ts)（1,000 条台账/成品目录/培养记录/会话事件 + 300 篇 notes 交叉审计预算 + 探针有界扫描上限） | 有（合成规模与有界扫描基线已落毫秒级；真实多 GB 盘 I/O 与浏览器渲染 FPS 仍属显式未覆盖） |
 | 12 | 文档 / 生成物 / 指针 | 静态门 | `md-links` / `bare-path` / `doc-budget` / `dist-freshness` | 有（本仓最强的一类） |
 | 13 | 产品 Agent 行为决策与副作用合规（路由 / 组队 / 签核 / 旁文件 `Mb` / Judge 校准） | 离线 Minefield 判分 + `ctx.tools.guard()` 硬拦截 + DSH-SDK 多跑评估 + Verifier 校准 | [compliance-guards](../packages/company-pack/src/host/delegation/compliance-guards.ts) + [behavior-eval.mjs](../tools/lib/eval/behavior-eval.mjs) + [behavior-eval-corpus.mjs](../tools/lib/eval/behavior-eval-corpus.mjs) + [verifier-calibration.mjs](../tools/lib/eval/verifier-calibration.mjs) + [behavior-eval.entry.mjs](../checks/lanes/behavior-eval.entry.mjs) + [verifier-calibration-audit.mjs](../checks/audit/verifier-calibration-audit.mjs) | **有（已接 Wave 1–4）**（跨角色代笔/缺 MRD 写 PRD/越编拉人已下沉确定性 `tools.guard()`；离线 6 红线+DSH-SDK 隔离多跑+18 题行为集+Verifier 18 份金标集实测 `PASS_QUALIFIED` [`J=1.0`]；有密钥漂移模板 = `.github/workflows/drift-eval.yml` opt-in） |
 
@@ -57,7 +57,7 @@
 ## 可靠性与性能
 
 - **归因阶梯**（flake 出现时按序问；加超时 / 重试 / sleep 是 [testing.md §3.5](../docs/testing.md) 的掩盖黑名单，不是台阶）：① 单跑绿、并跑红 = **spec 自身缺陷**，先查自己持有的进程级资源（fake timers / `process.env` / 端口 / 临时目录）是否在 `afterEach` 恢复到原状；② 再查每个获取的资源是否有明确 owner 负责到静默（teardown 等到子进程退出、端口释放，不是发出 kill 就算）；③ 一次绿的重跑不证明是基础设施问题，保留首次失败现场（日志 / 临时目录）再归因。依据 = DSH 08「共享执行环境 + 资源归属 + quiescence」。
-- **性能层：本仓无**（上表 #11，显式未覆盖）。触发条件 = 出现用户可感慢（公司页签 / 长会话渲染 / 培养面板大数据量）或升 pin 改了渲染路径时，先立 DSH 式 benchmark + **预算常量（预算数字自己也要有测试）**，再谈优化；手动 perf lane 永不进 required。
+- **性能与规模层**（上表 #11）：由 [scale-budget.spec](repo/budget/scale-budget.spec.ts) 提供 1,000 条合成记录预算基线（预算常量自身带单测）+ 探针有界扫描上限守卫，防止随使用时间增长路径出现 O(N²) 退化或全量解压 OOM；真实多 GB 盘/浏览器帧率压测仍按需手动跑，不进 required。
 
 ## DSH 原生测试武器梯队（选型优先级：从上到下，能低不升）
 

@@ -1,0 +1,234 @@
+/**
+ * Synthetic scale-budget baseline for Failure Class #11 (time-growth / scale-sensitive paths).
+ *
+ * Why: Paths whose input grows linearly with company or home lifetime (motion ledger, deliverables
+ * catalog, cultivation records, session JSONL evidence, notes audit, and probe session scanning)
+ * previously had zero performance/scale tests, allowing O(N^2) regressions and unbounded full-home
+ * decompression OOMs (`c911b715`, BUG-430) to escape unit tests.
+ *
+ * Proves (keyless, deterministic, <1s total):
+ * 1. Explicit budget constants (`SCALE_BUDGETS`) are self-tested (positive, finite, sensible caps).
+ * 2. 1,000-row motion ledger parsing + stats stays within budget with 0 bad rows.
+ * 3. 1,000-entry deliverables catalog parsing + all 5 filter passes stay within budget with 0 skipped.
+ * 4. 1,000 cultivation records round-trip (`recordText` → `parseRecord`) stays within budget.
+ * 5. 1,000-event session log (500 tool call/result pairs) evidence & summary extraction stays within budget.
+ * 6. 300-note cross-linked `auditNotes` graph traversal stays within budget.
+ * 7. `probes/analyze/explore-evidence-probe.mjs` maintains an explicit bounded `RECENT_CANDIDATES` cap
+ *    (preventing unbounded full-home zstd decompression OOM regressions).
+ *
+ * Does NOT prove: real Chromium layout/render FPS or real SQLite disk I/O throughput on multi-GB homes.
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { performance } from 'node:perf_hooks'
+import { describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { ledgerStats, parseMotionLedger } from '../../../packages/company-pack/src/lib/accounting/ledger.ts'
+import { filterCatalog, parseCatalog } from '../../../packages/company-pack/src/client/data/deliverables-index.ts'
+import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
+import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
+import {
+  buildSessionEvidence,
+  parseSessionRecords,
+  sessionRunSummary,
+} from '../../../tools/lib/session/session-evidence.mjs'
+import { auditNotes } from '../../../tools/lib/session/notes-audit.mjs'
+
+/**
+ * Explicit scale budget constants (tested below per `tests/failure-classes.md` #11).
+ * Generous enough to avoid noisy CI flake, tight enough to catch O(N^2) blowups or unbounded scans.
+ */
+export const SCALE_BUDGETS = {
+  recordCount: 1_000,
+  notesCount: 300,
+  ledger1000Ms: 1_500,
+  catalog1000Ms: 1_500,
+  cultivation1000Ms: 1_500,
+  session1000Ms: 1_500,
+  notesAudit300Ms: 2_500,
+  maxRecentSessionCandidates: 100,
+} as const
+
+describe('Failure Class #11: synthetic scale-budget baseline', () => {
+  it('budget constants themselves are positive, finite, and bounded (no vacuous Infinity caps)', () => {
+    for (const [key, value] of Object.entries(SCALE_BUDGETS)) {
+      expect(Number.isInteger(value), `${key} must be an integer`).toBe(true)
+      expect(value, `${key} must be positive`).toBeGreaterThan(0)
+      expect(value, `${key} must be bounded <= 10000`).toBeLessThanOrEqual(10_000)
+    }
+    expect(SCALE_BUDGETS.recordCount).toBeGreaterThanOrEqual(1_000)
+    expect(SCALE_BUDGETS.maxRecentSessionCandidates).toBeLessThanOrEqual(100)
+  })
+
+  it('motion ledger: parses & summarizes 1,000 rows within budget', () => {
+    const header = [
+      '# Motion Ledger',
+      '',
+      '| slug | date | type | participants | wallClock | deliverable | summary |',
+      '|---|---|---|---|---|---|---|',
+    ]
+    const rows = Array.from({ length: SCALE_BUDGETS.recordCount }, (_, i) => {
+      const slug = `motion-${String(i).padStart(4, '0')}`
+      return `| ${slug} | 2026-12-01 | decision | CEO, VP-Eng | 3m | ✅ | Synthetic motion conclusion #${String(i)} |`
+    })
+    const md = [...header, ...rows, ''].join('\n')
+
+    const t0 = performance.now()
+    const parsed = parseMotionLedger(md)
+    const stats = ledgerStats(parsed.rows)
+    const elapsedMs = performance.now() - t0
+
+    expect(parsed.headerOk).toBe(true)
+    expect(parsed.badRows).toEqual([])
+    expect(parsed.rows).toHaveLength(SCALE_BUDGETS.recordCount)
+    expect(stats.total).toBe(SCALE_BUDGETS.recordCount)
+    expect(elapsedMs, `parseMotionLedger(1000) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.ledger1000Ms)
+  })
+
+  it('deliverables catalog: parses & runs all 5 filters on 1,000 entries within budget', () => {
+    const entries = Array.from({ length: SCALE_BUDGETS.recordCount }, (_, i) => {
+      const slug = `deliv-${String(i).padStart(4, '0')}`
+      const isArchive = i % 3 === 0
+      const root = isArchive ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
+      return {
+        dir: `${root}/${slug}`,
+        path: `${root}/${slug}/final.md`,
+        root,
+        slug,
+        kickoff: '2026-12-01',
+        type: 'decision',
+        result: 'go',
+        summary: `Deliverable summary #${String(i)}`,
+        ledgered: i % 5 !== 0,
+        presented: i % 4 === 0 ? false : true,
+        metaProblem: null,
+      }
+    })
+    const rawJson = JSON.stringify({ schema: 1, generatedAt: '2026-12-01T10:00:00Z', entries })
+
+    const t0 = performance.now()
+    const catalog = parseCatalog(rawJson)
+    expect(catalog).not.toBeNull()
+    const all = filterCatalog(catalog!.entries, 'all')
+    const active = filterCatalog(catalog!.entries, 'active')
+    const archive = filterCatalog(catalog!.entries, 'archive')
+    const unledgered = filterCatalog(catalog!.entries, 'unledgered')
+    const unpresented = filterCatalog(catalog!.entries, 'unpresented')
+    const elapsedMs = performance.now() - t0
+
+    expect(catalog!.skipped).toBe(0)
+    expect(all).toHaveLength(SCALE_BUDGETS.recordCount)
+    expect(active.length + archive.length).toBe(SCALE_BUDGETS.recordCount)
+    expect(unledgered.length).toBeGreaterThan(0)
+    expect(unpresented.length).toBeGreaterThan(0)
+    expect(elapsedMs, `parseCatalog+filter(1000) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.catalog1000Ms)
+  })
+
+  it('cultivation records: parses 1,000 synthetic records within budget', () => {
+    const fixtures = Array.from({ length: SCALE_BUDGETS.recordCount }, (_, i) => ({
+      id: `2026-12-01-rec-${String(i).padStart(4, '0')}`,
+      text: recordText({
+        kind: i % 2 === 0 ? 'correction' : 'suggestion',
+        targetRole: 'vp-eng',
+        proposerRole: 'ceo',
+        proposerKind: 'human',
+        source: `deliverables/m-${String(i)}/final.md`,
+        work: `Work item #${String(i)}`,
+        expectation: `Expected behavior #${String(i)}`,
+        body: `Detailed rationale paragraph for record #${String(i)}.`,
+      }),
+    }))
+
+    const t0 = performance.now()
+    let validCount = 0
+    for (const item of fixtures) {
+      const parsed = parseRecord(item.id, item.text)
+      if (parsed !== null) validCount += 1
+    }
+    const elapsedMs = performance.now() - t0
+
+    expect(validCount).toBe(SCALE_BUDGETS.recordCount)
+    expect(elapsedMs, `parseRecord(1000) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.cultivation1000Ms)
+  })
+
+  it('session evidence & summary: parses 1,000 events (500 tool calls) within budget', () => {
+    const lines: string[] = [
+      JSON.stringify({ type: 'session', version: 4, id: 'sess-scale-1000', createdAt: 1700000000000, cwd: '/tmp/ws', delegationDepth: 0, agentPreset: 'ceo' }),
+      JSON.stringify({ type: 'request/header', seq: 1, data: { header: { tools: [{ name: 'read' }, { name: 'glob' }, { name: 'grep' }] } } }),
+    ]
+    const pairs = SCALE_BUDGETS.recordCount / 2
+    for (let i = 0; i < pairs; i += 1) {
+      const callId = `call_${String(i)}`
+      lines.push(JSON.stringify({
+        type: 'tool/call',
+        seq: i * 2 + 2,
+        data: { turn: 1, step: i + 1, callId, name: 'read', arguments: JSON.stringify({ file_path: `/tmp/ws/file-${String(i)}.md` }) },
+      }))
+      lines.push(JSON.stringify({
+        type: 'tool/result',
+        seq: i * 2 + 3,
+        data: { turn: 1, step: i + 1, message: { role: 'tool', toolCallId: callId, isError: false, content: [{ type: 'text', text: `ok ${String(i)}` }] } },
+      }))
+    }
+    lines.push(JSON.stringify({ type: 'turn/end', seq: pairs * 2 + 4, data: { turn: 1, reason: { kind: 'completed' } } }))
+    const jsonl = `${lines.join('\n')}\n`
+
+    const t0 = performance.now()
+    const records = parseSessionRecords(jsonl)
+    const evidence = buildSessionEvidence(records, { id: 'sess-scale-1000' })
+    const summary = sessionRunSummary(records)
+    const elapsedMs = performance.now() - t0
+
+    expect(evidence.calls).toHaveLength(pairs)
+    expect(summary.tools).toHaveLength(pairs)
+    expect(summary.turnEnded).toBe(true)
+    expect(elapsedMs, `sessionEvidence(1000 events) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.session1000Ms)
+  })
+
+  it('notes audit: audits 300 cross-linked notes within budget', () => {
+    const notes = Array.from({ length: SCALE_BUDGETS.notesCount }, (_, i) => {
+      const id = String(i).padStart(3, '0')
+      const prev = i > 0 ? `../testing/2026-12-01-note-${String(i - 1).padStart(3, '0')}.md` : ''
+      return {
+        file: `notes/implemented/testing/2026-12-01-note-${id}.md`,
+        text: [
+          `# Agent Note: Synthetic decision ${id}`,
+          '',
+          'Status: implemented',
+          '',
+          `> Owns: tests/repo/budget/scale-budget.spec.ts#note-${id}`,
+          '> Pin: tests/repo/budget/scale-budget.spec.ts',
+          '> Supersedes: 无',
+          '',
+          '## 问题',
+          prev === '' ? 'Root note.' : `Links to [prev](${prev}).`,
+          '',
+          '## 决定',
+          'Keep linear complexity.',
+          '',
+          '## 备选方案',
+          'Quadratic scan rejected.',
+          '',
+          '## 后果',
+          'Fast audit.',
+        ].join('\n'),
+      }
+    })
+
+    const t0 = performance.now()
+    const report = auditNotes(notes, { exists: () => true })
+    const elapsedMs = performance.now() - t0
+
+    expect(report.rows).toHaveLength(SCALE_BUDGETS.notesCount)
+    expect(elapsedMs, `auditNotes(300) took ${elapsedMs.toFixed(1)}ms`).toBeLessThanOrEqual(SCALE_BUDGETS.notesAudit300Ms)
+  })
+
+  it('explore-evidence-probe enforces a bounded recent-session scan cap (prevents full-home OOM)', () => {
+    const probeText = readFileSync(join(ROOT, 'probes/analyze/explore-evidence-probe.mjs'), 'utf8')
+    const m = /const\s+RECENT_CANDIDATES\s*=\s*(\d+)/.exec(probeText)
+    expect(m, 'explore-evidence-probe.mjs must declare bounded RECENT_CANDIDATES').not.toBeNull()
+    const cap = Number(m![1])
+    expect(cap).toBeGreaterThan(0)
+    expect(cap).toBeLessThanOrEqual(SCALE_BUDGETS.maxRecentSessionCandidates)
+  })
+})
