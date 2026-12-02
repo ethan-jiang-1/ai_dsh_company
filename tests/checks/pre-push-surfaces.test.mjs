@@ -168,11 +168,13 @@ test('--exec-plan --dry-run：docs-only 走快速路径，代码/探针改动按
   assert.match(client.stdout, /assets=\[client-load\]/, client.stdout)
   assert.match(client.stdout, /移出 push 阻塞链，收口用 pnpm smoke:surface/, client.stdout)
   assert.match(client.stdout, /vitest = related/, client.stdout)
+  assert.match(client.stdout, /incrementalCoverage = packages\/company-pack\/src\/client\/wiring\/error-ring\.ts/, client.stdout)
 
   const probe = runPlan('probes/analyze/orient-probe.mjs')
   assert.equal(probe.status, 0, probe.stdout + probe.stderr)
   assert.match(probe.stdout, /entry-import-graph\.spec\.ts/, probe.stdout)
   assert.match(probe.stdout, /vitest = targeted/, probe.stdout)
+  assert.doesNotMatch(probe.stdout, /incrementalCoverage/, probe.stdout)
 
   // 盲审 S-2：未分类路径退出非零且不得误印 docs-only 快速路径；已删除源码路径须带出兜底 targetedSpecs。
   const unseen = runPlan('zz-unseen/file.txt')

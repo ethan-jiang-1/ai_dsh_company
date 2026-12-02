@@ -21,6 +21,65 @@
 export const NEW_FILE_FLOOR = { statements: 80, branches: 70 }
 export const HOLE_FLOOR = 50
 
+/** 与 `vitest.config.ts` `coverage.include` 对齐的插桩源码路径判定（排除 `.d.ts` 声明文件）。 */
+export function isInstrumentedSource(relPath) {
+  if (typeof relPath !== 'string' || relPath === '' || relPath.endsWith('.d.ts')) return false
+  if (/^packages\/company-pack\/src\/.+\.(?:ts|tsx)$/.test(relPath)) return true
+  if (/^tools\/lib\/.+\.mjs$/.test(relPath)) return true
+  if (/^checks\/lib\/[^/]+\.mjs$/.test(relPath)) return true
+  if (/^probes\/lib\/[^/]+\.mjs$/.test(relPath)) return true
+  return false
+}
+
+/**
+ * pre-push 增量覆盖率判据（只判本次改动/新增的插桩源码文件，复用基线与新文件下限单一真相源）：
+ * - 新增文件（基线无记录且未豁免）：必须达到 `NEW_FILE_FLOOR`（80/70）；若未进本次统计按 0/0 判红（fail-closed）；
+ * - 既有文件（基线有记录且未豁免）：不得低于基线 statements / branches；
+ * - 显式豁免文件（`baseline.exemptions`）：放行（与全量棘轮同口径）。
+ * @param {Record<string,{statements:number,branches:number}>} current
+ * @param {{files?:Record<string,{statements:number,branches:number}>,exemptions?:{path:string,reason:string,removeWhen:string}[]}} baseline
+ * @param {readonly string[]} touchedFiles
+ * @returns {{checked:string[], violations:{kind:string,path:string,detail:string}[]}}
+ */
+export function checkIncrementalCoverage(current, baseline = {}, touchedFiles = []) {
+  const baseFiles = baseline.files ?? {}
+  const exemptPaths = new Set((baseline.exemptions ?? []).map(entry => entry.path))
+  const targets = [...new Set(touchedFiles.filter(isInstrumentedSource))]
+  const checked = []
+  const violations = []
+  for (const path of targets) {
+    if (exemptPaths.has(path)) continue
+    checked.push(path)
+    const measured = current[path] ?? { statements: 0, branches: 0 }
+    const base = baseFiles[path]
+    if (base) {
+      if (measured.statements < base.statements) {
+        violations.push({
+          kind: 'regressed',
+          path,
+          detail: `增量覆盖回退：statements ${measured.statements}% < 基线 ${base.statements}%`,
+        })
+      }
+      if (measured.branches < base.branches) {
+        violations.push({
+          kind: 'regressed',
+          path,
+          detail: `增量覆盖回退：branches ${measured.branches}% < 基线 ${base.branches}%`,
+        })
+      }
+      continue
+    }
+    if (measured.statements < NEW_FILE_FLOOR.statements || measured.branches < NEW_FILE_FLOOR.branches) {
+      violations.push({
+        kind: 'new-below-floor',
+        path,
+        detail: `新文件 statements ${measured.statements}% / branches ${measured.branches}%（下限 ${NEW_FILE_FLOOR.statements}/${NEW_FILE_FLOOR.branches}）`,
+      })
+    }
+  }
+  return { checked, violations }
+}
+
 /**
  * 计算 Vitest 覆盖率运行的安全并发上限（BUG-406）：
  * - 显式传入合法正整数（命令行 `--maxWorkers` 或环境变量 `VITEST_MAX_WORKERS`）时直接采用；

@@ -15,7 +15,7 @@
 //   并将 `--exec-plan` 重构为「快门禁遇红即停 + 单次去重 Vitest（超阈值回退单次全测）」。
 // `--root <dir>` 只用于自测（`tests/checks/pre-push-surfaces.test.mjs` 在临时仓库里跑真脚本）。
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, posix, relative, resolve, sep } from 'node:path'
 import {
@@ -26,6 +26,11 @@ import {
   selectSurfaces,
   suffixOf,
 } from '../tools/lib/core/asset-lanes.mjs'
+import {
+  checkIncrementalCoverage,
+  indexCoverage,
+  isInstrumentedSource,
+} from './lib/coverage-baseline.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -249,7 +254,8 @@ function resolveVitestTargets(plan) {
     if (!existingTargeted.has(fallback)) existingTargetedList.push(fallback)
   }
   const vitestPlan = planVitestRun({ existingRelated, expandedTargeted })
-  return { existingRelated, deletedRelated, existingTargeted: existingTargetedList, expandedTargeted, vitestPlan }
+  const incrementalCoverageTargets = targetPaths.filter(rel => isInstrumentedSource(rel) && existsSync(join(root, rel)))
+  return { existingRelated, deletedRelated, existingTargeted: existingTargetedList, expandedTargeted, vitestPlan, incrementalCoverageTargets }
 }
 
 if (dryRun) {
@@ -264,6 +270,9 @@ if (dryRun) {
     if (resolved.existingRelated.length > 0) console.log(`pre-push plan: --dry-run relatedFiles = ${resolved.existingRelated.join('、')}`)
     if (resolved.deletedRelated.length > 0) console.log(`pre-push plan: --dry-run deletedFallback = ${resolved.deletedRelated.join('、')}`)
     if (resolved.vitestPlan.mode !== 'none') console.log(`pre-push plan: --dry-run vitest = ${resolved.vitestPlan.mode} (${String(resolved.vitestPlan.args.length)} args)`)
+    if (resolved.incrementalCoverageTargets.length > 0) {
+      console.log(`pre-push plan: --dry-run incrementalCoverage = ${resolved.incrementalCoverageTargets.join('、')}`)
+    }
   }
   process.exit(unseen.length > 0 ? 1 : 0)
 }
@@ -297,14 +306,39 @@ if (plan !== null) {
     if (!runStepSync(spec.label, spec.command, spec.args)) break
   }
 
-  // Wave 2（BUG-407）：最多一次 Vitest 调用（合并去重或超阈值回退单次全测，彻底消灭双次冷启倒挂）。
+  // Wave 2（BUG-407 + 增量覆盖前移）：最多一次 Vitest 调用（合并去重或超阈值回退单次全测）；
+  // 若出站 diff 含新增/改动插桩源码文件，同一次调用附带 scoped `--coverage.include=<file>` 拦截 0% 裸奔新模块与覆盖率回退。
   if (failures.length === 0 && plan.steps.includes('test:spec')) {
-    const { vitestPlan } = resolveVitestTargets(plan)
+    const { vitestPlan, incrementalCoverageTargets } = resolveVitestTargets(plan)
     if (vitestPlan.mode !== 'none') {
+      const covDir = join(root, 'runtime/pre-push-coverage')
+      const covSummaryPath = join(covDir, 'coverage-summary.json')
+      const withCov = incrementalCoverageTargets.length > 0
+      if (withCov) rmSync(covSummaryPath, { force: true })
+      const covArgs = withCov
+        ? [
+            '--coverage',
+            '--coverage.reporter=json-summary',
+            `--coverage.reportsDirectory=${covDir}`,
+            ...incrementalCoverageTargets.map(rel => `--coverage.include=${rel}`),
+          ]
+        : []
       const label = vitestPlan.mode === 'full'
-        ? 'vitest full (fallback)'
-        : `vitest ${vitestPlan.mode} (${String(vitestPlan.args.filter(a => !a.startsWith('-') && a !== 'run' && a !== 'related').length)} targets)`
-      runStepSync(label, 'pnpm', ['-s', 'exec', 'vitest', ...vitestPlan.args])
+        ? `vitest full (fallback${withCov ? ' + inc-cov' : ''})`
+        : `vitest ${vitestPlan.mode} (${String(vitestPlan.args.filter(a => !a.startsWith('-') && a !== 'run' && a !== 'related').length)} targets${withCov ? ` + inc-cov ×${String(incrementalCoverageTargets.length)}` : ''})`
+      const vitestOk = runStepSync(label, 'pnpm', ['-s', 'exec', 'vitest', ...vitestPlan.args, ...covArgs])
+      if (vitestOk && withCov) {
+        const baselinePath = join(root, 'checks/lib/coverage-baseline.json')
+        const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, 'utf8')) : { files: {}, exemptions: [] }
+        const current = existsSync(covSummaryPath) ? indexCoverage(JSON.parse(readFileSync(covSummaryPath, 'utf8')), root) : {}
+        const { checked, violations } = checkIncrementalCoverage(current, baseline, incrementalCoverageTargets)
+        for (const v of violations) console.log(`pre-push FAIL [incremental-coverage:${v.kind}] ${v.path} — ${v.detail}`)
+        if (violations.length > 0) {
+          failures.push(`incremental-coverage（${String(violations.length)} 项低于基线/新文件下限）`)
+        } else if (checked.length > 0) {
+          console.log(`pre-push PASS incremental-coverage（${String(checked.length)} 个改动源码文件）`)
+        }
+      }
     }
   }
 

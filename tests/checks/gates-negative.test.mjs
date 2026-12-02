@@ -451,7 +451,7 @@ const mutateOrFail = (label, path, transform) => {
     const rootManifestPath = join(root, 'package.json')
     const origRootManifest = readFileSync(rootManifestPath, 'utf8')
     const badRoot = JSON.parse(origRootManifest)
-    delete badRoot.devDependencies['@deepseek-ai/dsh-tool-bash']
+    delete badRoot.devDependencies['@deepseek-ai/dsh-tool-fs']
     writeFileSync(rootManifestPath, JSON.stringify(badRoot, null, 2))
     report('preset-row-deps：根 devDependencies 缺组合行插件 → 红', run(presetRowDeps, root), '根 package.json devDependencies 缺 workspace 链接')
     writeFileSync(rootManifestPath, origRootManifest)
