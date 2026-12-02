@@ -4,26 +4,11 @@
 // 一串交互。这里只做**受控的最小动作集**：按可见文本点击、等待/断言文本、向选择器输入文本。
 // 不开放任意 JS（evaluate 仍由 cdp-probe 自己拼），避免把探针变成脚本执行器。
 
-const ACTIONS = new Set(['clickText', 'clickSelector', 'waitText', 'expectText', 'typeText', 'pressKey'])
+import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.mjs'
 
-/** 高频斜杠命令真入口走查单（经真 composer 输入 + Enter 触发 client `commands.execute` RPC，供 `ui-scene --slash-check` 复用）。 */
-export const SLASH_COMMAND_CHECKLIST_STEPS = [
-  { typeText: ['[data-composer-input][contenteditable="true"]', '/company-settings'] },
-  { pressKey: 'Enter' },
-  { waitText: 'company-settings', timeoutMs: 8_000 },
-  { typeText: ['[data-composer-input][contenteditable="true"]', '/company-diagnostics'] },
-  { pressKey: 'Enter' },
-  { waitText: 'company-diagnostics', timeoutMs: 8_000 },
-  { typeText: ['[data-composer-input][contenteditable="true"]', '/delivery'] },
-  { pressKey: 'Enter' },
-  { waitText: 'delivery', timeoutMs: 8_000 },
-  { typeText: ['[data-composer-input][contenteditable="true"]', '/prd'] },
-  { pressKey: 'Enter' },
-  { waitText: 'prd', timeoutMs: 8_000 },
-  { typeText: ['[data-composer-input][contenteditable="true"]', '/req'] },
-  { pressKey: 'Enter' },
-  { waitText: 'req', timeoutMs: 8_000 },
-]
+export { SLASH_COMMAND_CHECKLIST_STEPS }
+
+const ACTIONS = new Set(['clickText', 'clickSelector', 'waitText', 'expectText', 'typeText', 'pressKey'])
 
 /** 动作的人类可读名（错误/verdict 用）。 */
 export function stepLabel(step) {

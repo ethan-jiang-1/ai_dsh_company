@@ -32,7 +32,7 @@ import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.mjs'
-import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../probes/lib/probe-steps.mjs'
+import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.mjs'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {

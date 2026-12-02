@@ -1,0 +1,77 @@
+// 状态：常驻
+// 何时跑：改 probes/、tools/dev/ 或 ui-scene.entry.mjs CLI 入口后（`pnpm test:checks`，pre-push 也跑）；keyless，秒级。
+//
+// 为什么在 tests/checks/：真进程执行 `--help` 需 `spawnSync`（`tests/**/*.spec.ts` 分层守卫禁起子进程）；
+// 与 pre-push-surfaces.test.mjs / notes-audit-cli.test.mjs 同住 tests/checks/。
+//
+// 证明什么：
+//   1. `probes/analyze/`、`probes/browser-visual/`、`tools/dev/` 与 `checks/lanes/ui-scene.entry.mjs`
+//      全量入口支持无副作用 `--help`（exit 0、输出含用法、stderr 零 ReferenceError/SyntaxError/TypeError）。
+//   2. 解压会话日志的探针（explore-evidence-probe / ask-latency-probe）声明有界扫描上限（防老 home OOM）。
+// 不证明什么：各工具的端到端网络/浏览器/真模型运行态行为。
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { test } from 'node:test'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+
+function collectMjs(dir) {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith('.mjs'))
+    .map(entry => join(dir, entry.name))
+    .sort()
+}
+
+const CLI_ENTRIES = [
+  ...collectMjs(join(ROOT, 'probes/analyze')),
+  ...collectMjs(join(ROOT, 'probes/browser-visual')),
+  ...collectMjs(join(ROOT, 'tools/dev')),
+  join(ROOT, 'checks/lanes/ui-scene.entry.mjs'),
+]
+
+test('自动发现全量 probe 与 dev CLI 入口（fail-closed >= 15）', () => {
+  assert.ok(CLI_ENTRIES.length >= 15, `expected >= 15 CLI entries, got ${String(CLI_ENTRIES.length)}`)
+})
+
+test('全量 probe 与 dev CLI 入口无副作用通过 --help（exit 0 + 用法输出 + 零顶层崩溃）', () => {
+  const failures = []
+  for (const file of CLI_ENTRIES) {
+    const rel = relative(ROOT, file)
+    const res = spawnSync(process.execPath, [file, '--help'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    const stdout = (res.stdout ?? '').trim()
+    const stderr = (res.stderr ?? '').trim()
+    if (res.status !== 0) {
+      failures.push(`${rel}: exit=${String(res.status)} stderr=${stderr.slice(0, 180)}`)
+      continue
+    }
+    if (stdout === '') {
+      failures.push(`${rel}: --help produced empty stdout`)
+    } else if (!/用法|usage|options|--[a-z]/i.test(stdout)) {
+      failures.push(`${rel}: --help output does not look like usage text: ${stdout.slice(0, 120)}`)
+    }
+    if (/ReferenceError|SyntaxError|TypeError|Cannot find module/.test(stderr)) {
+      failures.push(`${rel}: stderr error=${stderr.slice(0, 180)}`)
+    }
+  }
+  assert.deepEqual(failures, [])
+})
+
+test('解压会话日志的探针均声明有界扫描上限（防老 home 全量解压 OOM）', () => {
+  const scanners = [
+    { file: 'probes/analyze/explore-evidence-probe.mjs', pattern: /const\s+RECENT_CANDIDATES\s*=\s*(\d+)/, maxCap: 100 },
+    { file: 'probes/analyze/ask-latency-probe.mjs', pattern: /const\s+DEFAULT_MAX_LOGS\s*=\s*(\d+)/, maxCap: 500 },
+  ]
+  assert.ok(scanners.length >= 2)
+  for (const item of scanners) {
+    const text = readFileSync(join(ROOT, item.file), 'utf8')
+    const match = item.pattern.exec(text)
+    assert.ok(match !== null, `${item.file} missing bounded scan constant`)
+    const cap = Number(match[1])
+    assert.ok(cap > 0 && cap <= item.maxCap, `${item.file} cap ${String(cap)} out of (0, ${String(item.maxCap)}]`)
+  }
+})

@@ -26,3 +26,22 @@ export const makeFailingCheck = failures => {
   }
   return check
 }
+
+/** 高频斜杠命令真入口走查单（共享地基：同时供 judge `ui-scene --slash-check` 与 show `probe-steps` 消费）。 */
+export const SLASH_COMMAND_CHECKLIST_STEPS = [
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/company-settings'] },
+  { pressKey: 'Enter' },
+  { waitText: 'company-settings', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/company-diagnostics'] },
+  { pressKey: 'Enter' },
+  { waitText: 'company-diagnostics', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/delivery'] },
+  { pressKey: 'Enter' },
+  { waitText: 'delivery', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/prd'] },
+  { pressKey: 'Enter' },
+  { waitText: 'prd', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/req'] },
+  { pressKey: 'Enter' },
+  { waitText: 'req', timeoutMs: 8_000 },
+]

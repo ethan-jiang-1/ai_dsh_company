@@ -215,7 +215,7 @@
 | 200 | 2026-11-16 | tests/repo/budget/asset-lanes.spec.ts:212 |
 | 201 | 2026-11-16 | tests/checks/pre-push-surfaces.test.mjs:129 |
 | 202 | 2026-11-17 | tests/tools/refactor-drift.spec.ts:48 |
-| 203 | 2026-11-17 | tests/tools/coverage-baseline.spec.ts:77 |
+| 203 | 2026-11-17 | tests/tools/coverage-baseline.spec.ts:79 |
 | 204 | 2026-11-17 | tests/lib/accounting/ledger.spec.ts:28 |
 | 205 | 2026-11-17 | tests/repo/docs/live-pointer-paths.spec.ts:133 |
 | 206 | 2026-11-17 | tests/repo/structure/entry-import-graph.spec.ts:55 |
@@ -417,7 +417,7 @@
 | 404 | 2026-11-27 | tests/client/cultivation/cultivation-board-actions.spec.ts:721；tests/client/ux/ambient-chrome.spec.ts:316；tests/client/wiring/attention-source.spec.ts:35 |
 | 405 | 2026-11-27 | tests/client/cultivation/cultivation-context.spec.ts:323；tests/client/cultivation/cultivation-copy.spec.ts:117；tests/host/cultivation/cultivation-command.spec.ts:535；tests/host/cultivation/cultivation-command.spec.ts:561；tests/host/cultivation/cultivation-context.spec.ts:198；tests/host/run-bundle/write-gate.spec.ts:105 |
 | 406 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:155 |
-| 407 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:200 |
+| 407 | 2026-11-27 | tests/checks/pre-push-surfaces.test.mjs:202 |
 | 408 | 2026-11-28 | tests/client/cultivation/cultivation-board.spec.ts:393 |
 | 409 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1298 |
 | 410 | 2026-11-28 | tests/client/ux/company-hq.spec.ts:1424 |
@@ -439,5 +439,5 @@
 | 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:183 |
 | 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:166 |
 | 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:213；tests/presets/network-channel.spec.ts:259；tests/presets/quality-loop.spec.ts:85 |
-| 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts:82 |
+| 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts:83 |
 | 430 | 2026-12-01 | tests/presets/presets.spec.ts:510 |

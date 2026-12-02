@@ -26,7 +26,7 @@ Status: implemented
    - 新增 [scale-budget.spec.ts](../../../tests/repo/budget/scale-budget.spec.ts) 填补 [failure-classes.md](../../../tests/failure-classes.md) #11（预算常量自测 + 1,000 条台账/目录/培养记录/会话事件与 300 篇 notes 审计预算 + 探针有界上限守卫）。
 4. **探针脏环境夹具、默认 UX 红线、斜杠命令走查单与劳动纪律收紧**：
    - [session-evidence.mjs](../../../tools/lib/session/session-evidence.mjs) 与 [session-drive.mjs](../../../probes/lib/session-drive.mjs) 提供统一 `DEFAULT_UX_REDLINES`（零审批、零超时、零越界读成功、零连续重试死循环、正常收口）与隔离态默认脏环境夹具（邻居公司盘哨兵 + 合成老会话抽样）；[explore-evidence-probe.mjs](../../../probes/analyze/explore-evidence-probe.mjs) `--drive` 默认挂起该红线包；
-   - [probe-steps.mjs](../../../probes/lib/probe-steps.mjs) 与 [ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs) 新增 5 条高频斜杠命令固定走查单（`--slash-check`）；[ask-latency-probe.mjs](../../../probes/analyze/ask-latency-probe.mjs) 补齐 `DEFAULT_MAX_LOGS` 有界扫描上限；全量 `probes/` 与 `tools/dev/` 入口补齐无副作用 `--help` 并由 [cli-entry-smoke.spec.ts](../../../tests/tools/cli-entry-smoke.spec.ts) 守卫；
+   - [probe-kit.mjs](../../../tools/lib/probe/probe-kit.mjs)、[probe-steps.mjs](../../../probes/lib/probe-steps.mjs) 与 [ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs) 新增 5 条高频斜杠命令固定走查单（`--slash-check`）；[ask-latency-probe.mjs](../../../probes/analyze/ask-latency-probe.mjs) 补齐 `DEFAULT_MAX_LOGS` 有界扫描上限；全量 `probes/` 与 `tools/dev/` 入口补齐无副作用 `--help` 并由 [cli-entry-smoke.test.mjs](../../../tests/checks/cli-entry-smoke.test.mjs) 守卫；
    - [dev-loop.md](../../../docs/guides/dev-loop.md)、[testing.md](../../../docs/testing.md) 与 [close-out-definition](../../../.agents/skills/close-out-definition/SKILL.md) 固化动手前契约核对与全仓 `git grep` 清单、反向断言 fail-closed、安全围栏默认路径、提审前五项自查、先盲审后归档及收口门禁口径。
 
 ## 备选方案
@@ -38,7 +38,7 @@ Status: implemented
 ## 后果
 
 - **买到**：Client UI 共性逃逸、0% 覆盖新模块裸奔、内容承诺与在挂工具脱节、安全围栏默认解析路径退化、CLI 顶层崩溃与无界扫描 OOM、以及 `--drive` 干净空盘盲区全部前移到开发与 `pre-push` 阶段机械拦截。
-- **付出**：`pre-push` 在触碰插桩源码时会为对应文件开启 scoped V8 覆盖率（秒级额外开销）；所有 `probes/` 与 `tools/dev/` 新增入口必须支持无副作用 `--help` 否则 `cli-entry-smoke.spec.ts` 报红。
+- **付出**：`pre-push` 在触碰插桩源码时会为对应文件开启 scoped V8 覆盖率（秒级额外开销）；所有 `probes/` 与 `tools/dev/` 新增入口必须支持无副作用 `--help` 否则 `cli-entry-smoke.test.mjs` 报红。
 - **显式未覆盖缺口**：真实 Chromium CSS 窄屏几何/对比度溢出仍由 `ui-scene.entry.mjs --audit-layout` 承担；真实多 GB 磁盘 I/O 吞吐与浏览器渲染帧率不在 `scale-budget.spec.ts` 合成基线内；真实模型在脏环境下的自主决策行为仍需人工按需执行 `explore-evidence-probe.mjs --drive --isolated`。
 
 ## 验证
@@ -46,5 +46,5 @@ Status: implemented
 - 面板通用契约：`tests/client/company-panel-contract-generator.spec.ts`（移除 `workspace-text.ts` 的 `controller.abort()` 清理会触发延迟响应串盘红灯）。
 - 工具面与默认根围栏：`tests/presets/tool-surface-consistency.spec.ts`（向 `content/AGENTS.md` 写入未挂载工具承诺即红）与 `tests/host/fs/workspace-fence.spec.ts`（源码态 `defaultContentDir()` 未回退包根即红）。
 - 增量覆盖前移：`tests/tools/coverage-baseline.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs` 与 `checks/pre-push-surfaces.mjs --exec-plan`（新增零覆盖插桩模块触发 `incremental-coverage:new-below-floor` 红灯）。
-- 规模基线与探针/CLI 守卫：`tests/repo/budget/scale-budget.spec.ts`（调大 `RECENT_CANDIDATES` 超上限即红）、`tests/session/session-evidence.spec.ts`、`tests/session/probe-steps.spec.ts` 与 `tests/tools/cli-entry-smoke.spec.ts`（破坏脚本顶层语法或忽略 `--help` 即红）。
+- 规模基线与探针/CLI 守卫：`tests/repo/budget/scale-budget.spec.ts`（调大 `RECENT_CANDIDATES` 超上限即红）、`tests/session/session-evidence.spec.ts`、`tests/session/probe-steps.spec.ts` 与 `tests/checks/cli-entry-smoke.test.mjs`（破坏脚本顶层语法或忽略 `--help` 即红）。
 - 全仓结构与覆盖率基线：`pnpm verify`、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm test:checks` 与 `pnpm coverage:ratchet`。
