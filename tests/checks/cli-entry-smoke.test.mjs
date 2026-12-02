@@ -11,7 +11,8 @@
 // 不证明什么：各工具的端到端网络/浏览器/真模型运行态行为。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
@@ -73,5 +74,29 @@ test('解压会话日志的探针均声明有界扫描上限（防老 home 全�
     assert.ok(match !== null, `${item.file} missing bounded scan constant`)
     const cap = Number(match[1])
     assert.ok(cap > 0 && cap <= item.maxCap, `${item.file} cap ${String(cap)} out of (0, ${String(item.maxCap)}]`)
+  }
+})
+
+test('ask-latency-probe --limit 行为截断真实生效（5 份日志传 --limit 2 仅扫 2 份并标记 truncated）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ask-latency-bound-'))
+  try {
+    for (let i = 0; i < 5; i += 1) {
+      const sdir = join(dir, 'sessions', '--sample--', `sess-${String(i)}`)
+      mkdirSync(sdir, { recursive: true })
+      writeFileSync(join(sdir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', version: 4, id: `sess-${String(i)}` })}\n`, 'utf8')
+    }
+    const res = spawnSync(
+      process.execPath,
+      [join(ROOT, 'probes/analyze/ask-latency-probe.mjs'), '--home', dir, '--limit', '2', '--json'],
+      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+    )
+    assert.equal(res.status, 0, res.stderr)
+    const parsed = JSON.parse(res.stdout)
+    assert.equal(parsed.scannedLogs, 2)
+    assert.equal(parsed.totalLogs, 5)
+    assert.equal(parsed.truncated, true)
+    assert.equal(parsed.limit, 2)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

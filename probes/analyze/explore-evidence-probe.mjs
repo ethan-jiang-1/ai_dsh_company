@@ -46,12 +46,9 @@ const flag = (name) => args.includes(`--${name}`)
 const home = resolve(valueOf('home') ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
 const sessionsRoot = join(home, 'sessions')
 const depthLimit = Number(valueOf('depth') ?? '4')
-if (!existsSync(sessionsRoot)) {
-  console.error(`explore-evidence: 找不到 sessions 根：${sessionsRoot}（先确认 DSH_HOME 或 --home）`)
-  process.exit(2)
-}
 
 // ── `--drive`：先跑真会话，再按同一套判据收证据（不起第二支探针，见 probes/lib/session-drive.mjs）──
+// 注意：`--drive --isolated` 自建隔离 home/sessions，不得要求 dev home 事先存在 sessions/（盲审 S3）。
 if (flag('drive')) {
   const prompts = args.reduce((out, arg, index) => (arg === '--prompt' ? [...out, args[index + 1]] : out), [])
   if (prompts.length === 0) {
@@ -120,12 +117,21 @@ if (flag('drive')) {
   }
   console.log(JSON.stringify(report, null, 2))
   const failed = verdicts.filter(verdict => !verdict.pass)
+  if (driven.records.length === 0) {
+    console.error('explore-evidence --drive: FAIL 0 轮会话产出（fail-closed：预算耗尽或未执行不判绿）')
+    process.exit(1)
+  }
   if (failed.length > 0) {
     console.error(`explore-evidence --drive: FAIL ${String(failed.length)} 条期望未满足`)
     process.exit(1)
   }
   console.log(`explore-evidence --drive: PASS（${String(driven.records.length)} 轮${expectations.length === 0 ? '，未声明 --expect' : `，${String(expectations.length)} 条期望`}）`)
   process.exit(0)
+}
+
+if (!existsSync(sessionsRoot)) {
+  console.error(`explore-evidence: 找不到 sessions 根：${sessionsRoot}（先确认 DSH_HOME 或 --home）`)
+  process.exit(2)
 }
 
 /** 所有会话目录：兼容 `sessions/<slug>/<id>/` 与 `sessions/<id>/` 两种落盘形状。 */

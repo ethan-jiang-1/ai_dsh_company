@@ -4,7 +4,7 @@ Status: implemented
 
 > Owns: `checks/lib/coverage-baseline.mjs#checkIncrementalCoverage`
 > Pin: `tests/tools/coverage-baseline.spec.ts`
-> Supersedes: 无
+> Supersedes: 部分 notes/implemented/process/2026-11-27-prepush-fast-path-and-test-budget.md
 
 ## 问题
 
@@ -46,5 +46,6 @@ Status: implemented
 - 面板通用契约：`tests/client/company-panel-contract-generator.spec.ts`（移除 `workspace-text.ts` 的 `controller.abort()` 清理会触发延迟响应串盘红灯）。
 - 工具面与默认根围栏：`tests/presets/tool-surface-consistency.spec.ts`（向 `content/AGENTS.md` 写入未挂载工具承诺即红）与 `tests/host/fs/workspace-fence.spec.ts`（源码态 `defaultContentDir()` 未回退包根即红）。
 - 增量覆盖前移：`tests/tools/coverage-baseline.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs` 与 `checks/pre-push-surfaces.mjs --exec-plan`（新增零覆盖插桩模块触发 `incremental-coverage:new-below-floor` 红灯）。
-- 规模基线与探针/CLI 守卫：`tests/repo/budget/scale-budget.spec.ts`（调大 `RECENT_CANDIDATES` 超上限即红）、`tests/session/session-evidence.spec.ts`、`tests/session/probe-steps.spec.ts` 与 `tests/checks/cli-entry-smoke.test.mjs`（破坏脚本顶层语法或忽略 `--help` 即红）。
+- 规模基线与探针/CLI 守卫：`tests/repo/budget/scale-budget.spec.ts`（调大 `RECENT_CANDIDATES` 超上限即红）、`tests/session/session-evidence.spec.ts`、`tests/session/probe-steps.spec.ts` 与 `tests/checks/cli-entry-smoke.test.mjs`（破坏脚本顶层语法、忽略 `--help` 或取消 `ask-latency-probe` `--limit` 截断即红）。
+- 语义盲审：由独立只读子代理盲审全量 diff 后，首轮提出的斜杠自回显假绿、只读 `tool-fs` 影子键与 `_shared/` 漏扫、`judgeDrive` 相对路径穿越/长参数截断/空记录假绿、以及面板生成器 `session/page` 竞态与只读态缺口均已修复并经复审清零。
 - 全仓结构与覆盖率基线：`pnpm verify`、`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm test:checks` 与 `pnpm coverage:ratchet`。

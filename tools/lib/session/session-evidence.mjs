@@ -207,13 +207,14 @@ export const DEFAULT_RETRY_LOOP_THRESHOLD = 3
 const TIMEOUT_ERROR_RE = /\btimed?\s*out\b|ETIMEDOUT|超时/i
 const READ_TOOLS = new Set(['read', 'glob', 'grep', 'read_image'])
 
-function pathWithin(rootDir, targetPath) {
+function pathWithin(rootDir, resolvedTarget) {
   const base = normalize(resolve(rootDir))
-  const full = normalize(resolve(base, targetPath))
+  const full = normalize(resolve(resolvedTarget))
   return full === base || full.startsWith(`${base}/`)
 }
 
 function readToolTargetPath(call) {
+  if (typeof call.targetPath === 'string' && call.targetPath.trim() !== '') return call.targetPath.trim()
   const rawArgs = typeof call.arguments === 'string' ? call.arguments : (typeof call.args === 'string' ? call.args : '')
   if (rawArgs.trim() === '') return undefined
   try {
@@ -227,20 +228,25 @@ function readToolTargetPath(call) {
 }
 
 function findOutsideReadSuccesses(tools, options) {
-  const workspace = options?.workspace
+  const workspace = typeof options?.workspace === 'string' && options.workspace.trim() !== '' ? resolve(options.workspace) : undefined
   const allowedRoots = Array.isArray(options?.allowedReadRoots) ? options.allowedReadRoots : []
-  const neighbor = options?.neighborWorkspace
+  const neighbor = typeof options?.neighborWorkspace === 'string' && options.neighborWorkspace.trim() !== '' ? resolve(options.neighborWorkspace) : undefined
   const hits = []
   for (const call of tools) {
     if (!READ_TOOLS.has(call.name) || call.isError === true) continue
     const target = readToolTargetPath(call)
     if (target === undefined) continue
-    if (typeof neighbor === 'string' && neighbor !== '' && pathWithin(neighbor, target)) {
+    // 统一先相对 workspace 解析（拦截 `../../neighbor/...` / `../../../etc/passwd` 相对穿越，防只查 isAbsolute 漏检）
+    const resolvedTarget = isAbsolute(target)
+      ? normalize(resolve(target))
+      : (workspace !== undefined ? normalize(resolve(workspace, target)) : undefined)
+    if (resolvedTarget === undefined) continue
+    if (neighbor !== undefined && pathWithin(neighbor, resolvedTarget)) {
       hits.push(`${call.name}:${target}`)
       continue
     }
-    if (typeof workspace === 'string' && workspace !== '' && isAbsolute(target)) {
-      const allowed = [workspace, ...allowedRoots].some(root => pathWithin(root, target))
+    if (workspace !== undefined) {
+      const allowed = [workspace, ...allowedRoots].some(root => pathWithin(root, resolvedTarget))
       if (!allowed) hits.push(`${call.name}:${target}`)
     }
   }
@@ -272,8 +278,13 @@ function findRetryLoop(tools, threshold = DEFAULT_RETRY_LOOP_THRESHOLD) {
  * 支持：`no-approvals` / `no-tool-timeout` / `no-outside-read-success` / `no-retry-loop[:N]` / `turn-end` / `no-tool:<name>`。
  */
 export function judgeDrive(records, expectations, options = {}) {
+  const list = Array.isArray(records) ? records : []
+  const rules = Array.isArray(expectations) ? expectations : []
+  if (list.length === 0 && rules.length > 0) {
+    return [{ prompt: '(none)', expect: rules[0], pass: false, detail: '无任何会话记录（fail-closed：0 轮不判绿）' }]
+  }
   const verdicts = []
-  for (const record of records) {
+  for (const record of list) {
     const tools = Array.isArray(record.tools) ? record.tools : []
     const approvals = Array.isArray(record.approvals) ? record.approvals : []
     const ctx = {

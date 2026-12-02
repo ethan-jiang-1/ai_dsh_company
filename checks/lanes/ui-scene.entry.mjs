@@ -83,6 +83,10 @@ if (LANG === 'en' && (EXPECTED || REFRESH_EXPECTED)) {
   console.error('ui-scene-smoke: 金样是 zh；--lang en 走独立「无中文残留」检查，不跑 --expected')
   process.exit(2)
 }
+if (SLASH_CHECK && STEPS !== undefined) {
+  console.error('ui-scene-smoke: --slash-check 与 --steps 不能同时使用（避免静默忽略固定斜杠走查单）')
+  process.exit(2)
+}
 
 const redact = text => String(text ?? '').replace(/([?&]token=)[^\s&"'<>]+/g, '$1<redacted>')
 
@@ -137,9 +141,9 @@ if (ISOLATED) {
   const workspaceId = randomUUID()
   const now = new Date().toISOString()
   const seededSessionIds = []
-  if (AUDIT_LAYOUT) {
-    // 为 --audit-layout 预置 1 条合规的 v4 活跃示范会话（含 @vp-eng / @cfo / REQ-001、轮询+委派工具与回合终态），
-    // 让多视口几何防线在零 LLM 成本下真测活跃会话聊天流高度（>=65%）、顶栏标题、真实底栏胶囊与 10s 示范视觉。
+  if (AUDIT_LAYOUT || SLASH_CHECK) {
+    // 为 --audit-layout / --slash-check 预置 1 条合规的 v4 活跃示范会话（含 @vp-eng / @cfo / REQ-001、轮询+委派工具与回合终态），
+    // 让多视口几何防线与斜杠命令真入口走查单在零 LLM 成本下命中真实活跃会话。
     const seededId = randomUUID()
     const nowMs = Date.now()
     const bucket = (() => {

@@ -180,7 +180,8 @@ export async function driveCompanySessions({ root, home, workspace, prompts, pre
         tools: summary.tools.map(call => ({
           name: call.name,
           args: String(call.arguments).slice(0, 200),
-          arguments: String(call.arguments).slice(0, 400),
+          // 完整保留原始 arguments（禁止截断导致长 JSON 无法解析而绕过 no-outside-read-success）
+          arguments: String(call.arguments ?? ''),
           isError: call.isError,
           resultText: String(call.resultText ?? '').slice(0, 300),
         })),

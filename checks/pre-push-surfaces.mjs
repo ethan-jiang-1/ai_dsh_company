@@ -254,7 +254,19 @@ function resolveVitestTargets(plan) {
     if (!existingTargeted.has(fallback)) existingTargetedList.push(fallback)
   }
   const vitestPlan = planVitestRun({ existingRelated, expandedTargeted })
-  const incrementalCoverageTargets = targetPaths.filter(rel => isInstrumentedSource(rel) && existsSync(join(root, rel)))
+  const baselinePath = join(root, 'checks/lib/coverage-baseline.json')
+  const exemptPaths = (() => {
+    if (!existsSync(baselinePath)) return new Set()
+    try {
+      const parsed = JSON.parse(readFileSync(baselinePath, 'utf8'))
+      return new Set((parsed.exemptions ?? []).map(entry => entry.path))
+    } catch {
+      return new Set()
+    }
+  })()
+  const incrementalCoverageTargets = targetPaths.filter(
+    rel => isInstrumentedSource(rel) && existsSync(join(root, rel)) && !exemptPaths.has(rel),
+  )
   return { existingRelated, deletedRelated, existingTargeted: existingTargetedList, expandedTargeted, vitestPlan, incrementalCoverageTargets }
 }
 
@@ -329,14 +341,19 @@ if (plan !== null) {
       const vitestOk = runStepSync(label, 'pnpm', ['-s', 'exec', 'vitest', ...vitestPlan.args, ...covArgs])
       if (vitestOk && withCov) {
         const baselinePath = join(root, 'checks/lib/coverage-baseline.json')
-        const baseline = existsSync(baselinePath) ? JSON.parse(readFileSync(baselinePath, 'utf8')) : { files: {}, exemptions: [] }
-        const current = existsSync(covSummaryPath) ? indexCoverage(JSON.parse(readFileSync(covSummaryPath, 'utf8')), root) : {}
-        const { checked, violations } = checkIncrementalCoverage(current, baseline, incrementalCoverageTargets)
-        for (const v of violations) console.log(`pre-push FAIL [incremental-coverage:${v.kind}] ${v.path} — ${v.detail}`)
-        if (violations.length > 0) {
-          failures.push(`incremental-coverage（${String(violations.length)} 项低于基线/新文件下限）`)
-        } else if (checked.length > 0) {
-          console.log(`pre-push PASS incremental-coverage（${String(checked.length)} 个改动源码文件）`)
+        if (!existsSync(baselinePath)) {
+          console.log(`pre-push FAIL [incremental-coverage:missing-baseline] 找不到 ${baselinePath}（fail-closed）`)
+          failures.push('incremental-coverage（缺少 coverage-baseline.json）')
+        } else {
+          const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
+          const current = existsSync(covSummaryPath) ? indexCoverage(JSON.parse(readFileSync(covSummaryPath, 'utf8')), root) : {}
+          const { checked, violations } = checkIncrementalCoverage(current, baseline, incrementalCoverageTargets)
+          for (const v of violations) console.log(`pre-push FAIL [incremental-coverage:${v.kind}] ${v.path} — ${v.detail}`)
+          if (violations.length > 0) {
+            failures.push(`incremental-coverage（${String(violations.length)} 项低于基线/新文件下限）`)
+          } else if (checked.length > 0) {
+            console.log(`pre-push PASS incremental-coverage（${String(checked.length)} 个改动源码文件）`)
+          }
         }
       }
     }

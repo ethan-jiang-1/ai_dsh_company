@@ -31,7 +31,12 @@ import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
 import { COMPANY_NS, zh as companyZh, type CompanyT } from '../../packages/company-pack/src/client/locales.ts'
-import type { CompanyMotionResourceData, CompanyRoleResourceData } from '../../packages/company-pack/src/client/ux/company-resources.tsx'
+import {
+  companyMotionAddress,
+  companyRoleAddress,
+  type CompanyMotionResourceData,
+  type CompanyRoleResourceData,
+} from '../../packages/company-pack/src/client/ux/company-resources.tsx'
 import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { assertEnglishUiClean } from '../support/i18n-assertions.ts'
 
@@ -208,6 +213,7 @@ function buildPanelProps(options: {
   readonly sessionsState: { byId: Record<string, unknown>; projectionsBySession: Record<string, { values: Record<string, unknown> }> }
   readonly workspacesState: { archivedSessionIds: readonly SessionId[] }
   readonly empty?: boolean | undefined
+  readonly motionArchived?: boolean | undefined
 }): Record<string, unknown> {
   const injected = options.panel.entry.inject?.(options.sessionId) ?? {}
   const hookProps = materializeHooks(injected)
@@ -216,10 +222,11 @@ function buildPanelProps(options: {
   const useProjection = <S,>(_key: string, sel?: (v: unknown) => S): unknown => (sel === undefined ? undefined : sel(undefined))
   const isMotion = options.panel.key.includes('motion')
   const isRole = options.panel.key.includes('role')
+  // Use real address builders from company-resources.tsx (zero shadow URI format)
   const contentId = isMotion
-    ? `company-motion://${encodeURIComponent(String(options.sessionId))}/demo-motion`
+    ? companyMotionAddress(options.sessionId, 'demo-motion')
     : isRole
-      ? `company-role://${encodeURIComponent(String(options.sessionId))}/ceo`
+      ? companyRoleAddress('ceo', options.sessionId)
       : options.panel.key
   const useTabInfo = () => ({
     tab: { id: `tab-${options.panel.key}`, contentId },
@@ -232,7 +239,7 @@ function buildPanelProps(options: {
         ? { status: 'ready', value: { roleId: 'ceo', recentMotions: [], partialWarnings: [] } }
         : { status: 'failed' }
     }
-    if (address.startsWith('company-motion://')) {
+    if (address.startsWith('dsh-resource://company-motion/')) {
       const value: CompanyMotionResourceData = {
         slug: 'demo-motion',
         sessionId: options.sessionId,
@@ -248,7 +255,7 @@ function buildPanelProps(options: {
         summary: 'Executive kickoff completed cleanly',
         ledgered: true,
         presented: true,
-        archived: false,
+        archived: options.motionArchived === true,
         partialWarnings: [],
       }
       return { status: 'ready', value }
@@ -486,6 +493,214 @@ describe('company panel contract generator (all registered panels × universal U
     const afterRaceCatalog = host.textContent ?? ''
     expect(afterRaceCatalog).toContain(freshMarker)
     expect(afterRaceCatalog, 'late session-A catalog response leaked into session B').not.toContain(staleMarker)
+  })
+
+  clientTest('out-of-order delayed session/page response from session A never contaminates Ops AttentionTab on session B', async ({ mock, start }) => {
+    const sessA = 'sess-ops-A' as SessionId
+    const sibA = 'sess-ops-A-sib' as SessionId
+    const sessB = 'sess-ops-B' as SessionId
+    const sibB = 'sess-ops-B-sib' as SessionId
+    const staleApproval = 'STALE_OPS_APPROVAL_FROM_A'
+    const freshApproval = 'FRESH_OPS_APPROVAL_FROM_B'
+
+    const deferredPageA: Array<Deferred<unknown>> = []
+    const makeApprovalRecord = (id: string, reason: string) => ({
+      seq: 1,
+      event: {
+        type: 'approval/asked',
+        seq: 1,
+        time: Date.now() - 5_000,
+        data: { id, callId: id, toolName: 'request_signoff', reason },
+      },
+    })
+
+    mock.load({
+      unary: {
+        'workspaceFiles/read': ok({ text: '', eof: true }),
+        'session/page': (req: { address?: { sessionId?: string } }) => {
+          const sid = String(req?.address?.sessionId ?? '')
+          if (sid === String(sibA)) {
+            const d = createDeferred<unknown>()
+            deferredPageA.push(d)
+            return d.promise
+          }
+          if (sid === String(sibB)) {
+            return ok({ records: [makeApprovalRecord('apr-b', freshApproval)], hasMore: false })
+          }
+          return ok({ records: [], hasMore: false })
+        },
+        'settings/mutate': ok({
+          autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'en' },
+          applies: 'live', secrets: [], revision: 1,
+        }),
+      },
+      stream: {
+        'session/follow': frames([]),
+      },
+    })
+
+    const client = await start()
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    const locale = client.ctx.get('locale') as { bind(ns: string): CompanyT; setLocale(id: 'zh' | 'en'): void }
+    locale.setLocale('en')
+
+    const opsPanel = discoverCompanyPanels(slots).find(p => p.key === 'dsh-company-pack/ops')
+    expect(opsPanel, 'dsh-company-pack/ops must be registered').toBeDefined()
+
+    const stateA = {
+      sessionsState: {
+        byId: {
+          [sessA]: { id: sessA, title: 'A Main', displayTitle: 'A Main', cwd: '/tmp/ws-a', updatedAt: 1000, retainedBy: { mainView: 1 } },
+          [sibA]: { id: sibA, title: 'A Sibling', displayTitle: 'A Sibling', cwd: '/tmp/ws-a', updatedAt: 999 },
+        },
+        projectionsBySession: { [sessA]: { values: { agentPreset: 'ceo' } }, [sibA]: { values: { agentPreset: 'cfo' } } },
+      },
+      workspacesState: { archivedSessionIds: [] as readonly SessionId[] },
+    }
+    const stateB = {
+      sessionsState: {
+        byId: {
+          [sessB]: { id: sessB, title: 'B Main', displayTitle: 'B Main', cwd: '/tmp/ws-b', updatedAt: 2000, retainedBy: { mainView: 1 } },
+          [sibB]: { id: sibB, title: 'B Sibling', displayTitle: 'B Sibling', cwd: '/tmp/ws-b', updatedAt: 1999 },
+        },
+        projectionsBySession: { [sessB]: { values: { agentPreset: 'ceo' } }, [sibB]: { values: { agentPreset: 'cfo' } } },
+      },
+      workspacesState: { archivedSessionIds: [] as readonly SessionId[] },
+    }
+
+    const { host, root } = mountHost()
+    const renderOps = async (sid: SessionId, state: typeof stateA) => {
+      await act(async () => {
+        root.render(createElement(opsPanel!.entry.component, buildPanelProps({
+          panel: opsPanel!,
+          sessionId: sid,
+          t: locale.bind(COMPANY_NS),
+          sessionsState: state.sessionsState,
+          workspacesState: state.workspacesState,
+        })))
+      })
+      await flushMicrotasks()
+    }
+
+    // 1) Render Ops on session A and switch to Attention sub-section (triggers slow session/page for sibA)
+    await renderOps(sessA, stateA)
+    const opsTabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    expect(opsTabs.length).toBeGreaterThanOrEqual(4)
+    await act(async () => { opsTabs[1]!.click() })
+    await renderOps(sessA, stateA)
+    expect(deferredPageA.length, 'slow session/page for session A sibling must be in-flight').toBeGreaterThanOrEqual(1)
+
+    // 2) Switch rapidly to session B (different workspace, immediate response with FRESH_OPS_APPROVAL_FROM_B)
+    await renderOps(sessB, stateB)
+    await flushMicrotasks(6)
+    expect(host.textContent ?? '').toContain(freshApproval)
+
+    // 3) Resolve session A's delayed session/page AFTER session B is active
+    for (const d of deferredPageA) {
+      d.resolve(ok({ records: [makeApprovalRecord('apr-a', staleApproval)], hasMore: false }))
+    }
+    await flushMicrotasks(6)
+
+    const afterText = host.textContent ?? ''
+    expect(afterText).toContain(freshApproval)
+    expect(afterText, 'late session-A session/page response leaked into session B AttentionTab').not.toContain(staleApproval)
+  })
+
+  clientTest('read-only & unreadable-data safety across HQ cultivation role inspection, archived motion dossier, and failed workspace reads', async ({ mock, start }) => {
+    mock.load({
+      unary: {
+        'workspaceFiles/read': { ok: false, error: 'permission denied' },
+        'workspaceFiles/list': { ok: false, error: 'permission denied' },
+        'session/page': ok({ records: [], hasMore: false }),
+        'settings/mutate': ok({
+          autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'en' },
+          applies: 'live', secrets: [], revision: 1,
+        }),
+      },
+      stream: {
+        'session/follow': frames([]),
+      },
+    })
+
+    const client = await start()
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    const locale = client.ctx.get('locale') as { bind(ns: string): CompanyT; setLocale(id: 'zh' | 'en'): void }
+    const panels = discoverCompanyPanels(slots)
+    const activeId = 'sess-ro-active' as SessionId
+    const state = makeSessionState({ activeId })
+
+    // 1) HQ cultivation read-only cross-role inspection: switching from CEO viewer to CFO shows read-only banner cleanly in zh & en
+    const hqPanel = panels.find(p => p.key === 'dsh-company-pack/hq')
+    expect(hqPanel).toBeDefined()
+    const { host: hqHost, root: hqRoot } = mountHost()
+    const renderHq = async (lang: 'zh' | 'en') => {
+      locale.setLocale(lang)
+      await act(async () => {
+        hqRoot.render(createElement(hqPanel!.entry.component, buildPanelProps({
+          panel: hqPanel!,
+          sessionId: activeId,
+          t: locale.bind(COMPANY_NS),
+          sessionsState: state.sessionsState,
+          workspacesState: state.workspacesState,
+        })))
+      })
+      await flushMicrotasks()
+    }
+    await renderHq('zh')
+    const hqTabs = [...hqHost.querySelectorAll<HTMLElement>('[role="tab"]')]
+    expect(hqTabs.length).toBeGreaterThanOrEqual(4)
+    await act(async () => { hqTabs[3]!.click() }) // cultivation section
+    await renderHq('zh')
+    const cfoPill = hqHost.querySelector<HTMLElement>('[data-hq-cultivation-role="cfo"]')
+    expect(cfoPill, 'HQ cultivation role switcher must expose non-viewer CFO pill').not.toBeNull()
+    await act(async () => { cfoPill!.click() })
+    await renderHq('zh')
+    expect(hqHost.querySelector('[data-hq-cultivation-readonly]'), 'inspecting another role must show read-only banner').not.toBeNull()
+    assertNoRawI18nKeys(hqHost.textContent ?? '', 'HQ read-only cultivation zh')
+    await renderHq('en')
+    assertEnglishUiClean(hqHost.textContent ?? '', 'HQ read-only cultivation en')
+    assertNoRawI18nKeys(hqHost.textContent ?? '', 'HQ read-only cultivation en')
+
+    // 2) Archived motion dossier renders in read-only mode cleanly in zh & en (check buttons disabled/absent)
+    const motionPanel = panels.find(p => p.key.includes('motion'))
+    expect(motionPanel).toBeDefined()
+    const { host: motionHost, root: motionRoot } = mountHost()
+    for (const lang of ['zh', 'en'] as const) {
+      locale.setLocale(lang)
+      await act(async () => {
+        motionRoot.render(createElement(motionPanel!.entry.component, buildPanelProps({
+          panel: motionPanel!,
+          sessionId: activeId,
+          t: locale.bind(COMPANY_NS),
+          sessionsState: state.sessionsState,
+          workspacesState: state.workspacesState,
+          motionArchived: true,
+        })))
+      })
+      await flushMicrotasks()
+      if (lang === 'en') assertEnglishUiClean(motionHost.textContent ?? '', 'archived motion dossier en')
+      assertNoRawI18nKeys(motionHost.textContent ?? '', `archived motion dossier ${lang}`)
+    }
+
+    // 3) Unreadable workspace files across Archive tab fail loudly without crashes or raw keys
+    const archivePanel = panels.find(p => p.key === 'dsh-company-pack/archive')
+    expect(archivePanel).toBeDefined()
+    const { host: archHost, root: archRoot } = mountHost()
+    for (const lang of ['zh', 'en'] as const) {
+      locale.setLocale(lang)
+      await act(async () => {
+        archRoot.render(createElement(archivePanel!.entry.component, buildPanelProps({
+          panel: archivePanel!,
+          sessionId: activeId,
+          t: locale.bind(COMPANY_NS),
+          sessionsState: state.sessionsState,
+          workspacesState: state.workspacesState,
+        })))
+      })
+      await flushMicrotasks()
+      if (lang === 'en') assertEnglishUiClean(archHost.textContent ?? '', 'unreadable archive en')
+      assertNoRawI18nKeys(archHost.textContent ?? '', `unreadable archive ${lang}`)
+    }
   })
 
   clientTest('HMR dispose two-halves: all company panels disappear AND neighbor built-in slots remain intact', async ({ mock, start }) => {

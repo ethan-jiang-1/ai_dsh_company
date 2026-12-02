@@ -109,7 +109,8 @@ const report = { home, scannedLogs: scanned, totalLogs, truncated: totalLogs > s
 
 if (JSON_OUT) console.log(JSON.stringify(report, null, 2))
 else {
-  console.log(`ask-latency · home = ${home}（扫 ${String(scanned)} 份会话日志）`)
+  const capHint = report.truncated ? `（共 ${String(totalLogs)} 份，已截断至最新 ${String(MAX_LOGS)} 份）` : ''
+  console.log(`ask-latency · home = ${home}（扫 ${String(scanned)} 份会话日志${capHint}）`)
   for (const [key, value] of Object.entries(buckets)) {
     console.log(`  ${key.padEnd(16, ' ')} ${Array.isArray(value) ? `${String(value.length)} 条` : `${String(value)} 条`}`)
   }

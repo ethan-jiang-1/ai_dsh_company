@@ -45,7 +45,7 @@
 | company-root-process | classic | fast + surface + weekly | 子进程并发 | example | 4 |
 | snapshot-motion | classic | fast + weekly | 会话持久化 | example | 3 |
 | client-load | browser | surface + weekly | client UI | example | 12 |
-| preset | classic | surface + weekly | 配置组合 | example | 17 |
+| preset | classic | surface + weekly | 配置组合 | example | 18 |
 | replay | classic | surface + weekly | 会话持久化 | example | 16 |
 | company-entry | classic | weekly | 配置组合 | example | 2 |
 | install-lifecycle | classic | weekly | 配置组合 | example | 2 |

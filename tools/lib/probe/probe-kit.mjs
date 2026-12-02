@@ -27,21 +27,31 @@ export const makeFailingCheck = failures => {
   return check
 }
 
-/** 高频斜杠命令真入口走查单（共享地基：同时供 judge `ui-scene --slash-check` 与 show `probe-steps` 消费）。 */
+/**
+ * 高频斜杠命令真入口走查单（共享地基：供 judge `ui-scene --slash-check` 与 show `probe-steps` 消费）。
+ * 先点进预置活跃会话（`REQ-001`），再逐条输入命令 → `Escape` 关补全菜单 → `Enter` 提交 →
+ * 等待**仅出现在命令回执正文中、绝不在输入字符串里出现**的语言无关特征串（防输入框回显真空假绿）。
+ */
 export const SLASH_COMMAND_CHECKLIST_STEPS = [
+  { clickText: 'REQ-001' },
   { typeText: ['[data-composer-input][contenteditable="true"]', '/company-settings'] },
+  { pressKey: 'Escape' },
   { pressKey: 'Enter' },
-  { waitText: 'company-settings', timeoutMs: 8_000 },
+  { waitText: 'wiki=', timeoutMs: 8_000 },
   { typeText: ['[data-composer-input][contenteditable="true"]', '/company-diagnostics'] },
+  { pressKey: 'Escape' },
   { pressKey: 'Enter' },
-  { waitText: 'company-diagnostics', timeoutMs: 8_000 },
+  { waitText: 'writer lease:', timeoutMs: 8_000 },
   { typeText: ['[data-composer-input][contenteditable="true"]', '/delivery'] },
+  { pressKey: 'Escape' },
   { pressKey: 'Enter' },
-  { waitText: 'delivery', timeoutMs: 8_000 },
+  { waitText: 'delivery-rules.json', timeoutMs: 8_000 },
   { typeText: ['[data-composer-input][contenteditable="true"]', '/prd'] },
+  { pressKey: 'Escape' },
   { pressKey: 'Enter' },
-  { waitText: 'prd', timeoutMs: 8_000 },
+  { waitText: 'drafts/{mrd,prd}.md', timeoutMs: 8_000 },
   { typeText: ['[data-composer-input][contenteditable="true"]', '/req'] },
+  { pressKey: 'Escape' },
   { pressKey: 'Enter' },
-  { waitText: 'req', timeoutMs: 8_000 },
+  { waitText: 'vv-plan', timeoutMs: 8_000 },
 ]
