@@ -16,7 +16,7 @@
 | 6 | 会话 / 持久化 / 迁移 | unit + 真持久化世界断言 | `tests/host/ledger`、`tests/host/logging/host-observability-real-persistence.spec.ts`、`run-bundle`、`presented-*` | 有（含 DSH 真 v4 zstd 持久化↔诊断三方对账） |
 | 7 | provider / adapter / 模型路由 | unit + with-key e2e | 本仓无 provider 插件 | 不适用 |
 | 8 | 子进程 / 沙箱 / 并发写 | 真进程 + 独立 home | `company-root-process.e2e`、`two-homes` | 有资产；**按面 pre-push 已接，进程级矩阵在 weekly** |
-| 9 | client UI / 浏览器 / 布局 | DSH 原生 slot/whole-client 装配 + 薄真页面几何 | `SlotTestRuntime`、`tests/client/company-slot-interactions.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts` + `ui-scene --audit-layout` | 有（Slot/交互/归档/切语下沉至毫秒–秒级 DSH 底座；真几何含 390 窄屏、SSE 绊线与宿主日志校验） |
+| 9 | client UI / 浏览器 / 布局 | DSH 原生 slot/whole-client 装配 + 面板通用契约 generator + 薄真页面几何 | `SlotTestRuntime`、`tests/client/company-panel-contract-generator.spec.ts`（`shape: generator` 动态遍历全量公司面板/子区）、`tests/client/company-slot-interactions.spec.ts`、`tests/client/company-client-lifecycle-and-surface.spec.ts` + `ui-scene --audit-layout` | 有（全量面板切语/切会话竞态/空态归档/HMR 通用生成器已落毫秒–秒级 DSH 底座；真几何含 390 窄屏、SSE 绊线与宿主日志校验） |
 | 10 | 配置 / profile / 组合（`cordis.yml`） | 静态门 + 真 bundle roster + 真挂载 | `company-client-lifecycle-and-surface.spec.ts` + `preset-smoke` / `client-load-smoke` + manifest specs | 有；bundle 级禁用态已进秒级单测 |
 | 11 | 性能敏感路径（时间 / 内存 / 吞吐） | benchmark + 预算 | 无 | **缺**：本仓无性能层（显式未覆盖） |
 | 12 | 文档 / 生成物 / 指针 | 静态门 | `md-links` / `bare-path` / `doc-budget` / `dist-freshness` | 有（本仓最强的一类） |
