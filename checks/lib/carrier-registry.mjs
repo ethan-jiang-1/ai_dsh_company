@@ -208,5 +208,10 @@ export const WORKSPACE_TOOLING = [
     symbol: 'RUN_BUNDLE_DIR',
     reason: 'kb 种子派生：bundle:init 与排练场按 seed.json 在建盘期写 .dsh-company 初始盘；bootstrap 工具，不是运行时写入口',
   },
+  {
+    module: 'probes/lib/session-drive.mjs',
+    symbol: 'seedDirtyFixtures',
+    reason: '隔离探索脏环境夹具：只写 runtime/tmp/explore-drive-*（gitignored）旁的邻居公司盘哨兵文件，跑完即删，不触达用户 workspace',
+  },
 ]
 
