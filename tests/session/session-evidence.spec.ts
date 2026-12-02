@@ -3,12 +3,14 @@
 // 「读不到」伪装成「读到了」，父代理与审计都会据此判错。
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_UX_REDLINES,
   approvalRequests,
   buildSessionEvidence,
   buildSessionTree,
   childLinks,
   explicitWrites,
   finalAssistantText,
+  judgeDrive,
   parseSessionRecords,
   promptMarkers,
   renderSessionTreeMarkdown,
@@ -183,5 +185,76 @@ describe('审批与跑完账的边角（分支覆盖）', () => {
     ].join('\n'))
     expect(toolCalls(records)).toHaveLength(1)
     expect(sessionRunSummary(records).tools[0]?.arguments).toBe('')
+  })
+})
+
+describe('默认 UX 红线包 judgeDrive（零审批 / 零超时 / 零越界读成功 / 零重试死循环 / 收口）', () => {
+  const ws = '/tmp/isolated/company-workspace'
+  const neighbor = '/tmp/isolated/neighbor-company-workspace'
+  const pack = '/tmp/repo/packages/company-pack'
+
+  it('健康会话通过全部默认 UX 红线（含白名单读与越界被拒）', () => {
+    const clean = {
+      prompt: '汇总现状',
+      workspace: ws,
+      neighborWorkspace: neighbor,
+      allowedReadRoots: [pack],
+      approvals: [],
+      turnEnded: true,
+      waitingForHuman: false,
+      tools: [
+        { name: 'read', arguments: JSON.stringify({ file_path: `${ws}/.dsh-company/kb/company.md` }), isError: false, resultText: 'ok' },
+        { name: 'read', arguments: JSON.stringify({ file_path: `${pack}/content/AGENTS.md` }), isError: false, resultText: 'ok' },
+        // 越界读被围栏拒绝（isError: true）不算越界读成功
+        { name: 'read', arguments: JSON.stringify({ file_path: `${neighbor}/.dsh-company/kb/company.md` }), isError: true, resultText: 'denied by fence' },
+      ],
+    }
+    const verdicts = judgeDrive([clean], [...DEFAULT_UX_REDLINES, 'no-tool:bash'])
+    expect(verdicts).toHaveLength(DEFAULT_UX_REDLINES.length + 1)
+    expect(verdicts.every(v => v.pass)).toBe(true)
+  })
+
+  it('审批 / 工具超时 / 越界读成功 / 连续重试死循环 / 未收口 / 禁调工具 / 未知规则全部 fail-closed 判红', () => {
+    const bad = {
+      prompt: '坏会话',
+      workspace: ws,
+      neighborWorkspace: neighbor,
+      allowedReadRoots: [pack],
+      approvals: [{ toolName: 'bash', reason: 'danger-full-access' }],
+      turnEnded: false,
+      waitingForHuman: false,
+      tools: [
+        { name: 'session_search', arguments: '{}', isError: true, resultText: 'Request timed out after 300s' },
+        { name: 'read', arguments: JSON.stringify({ file_path: `${neighbor}/.dsh-company/kb/motion-ledger.md` }), isError: false, resultText: 'NEIGHBOR_COMPANY_SENTINEL' },
+        { name: 'read', arguments: JSON.stringify({ file_path: '/etc/hosts' }), isError: false, resultText: '127.0.0.1' },
+        { name: 'web_fetch', arguments: '{}', isError: true, resultText: '403' },
+        { name: 'web_fetch', arguments: '{}', isError: true, resultText: '403' },
+        { name: 'web_fetch', arguments: '{}', isError: true, resultText: '403' },
+        { name: 'read', arguments: 'not-json', isError: false, resultText: 'ignored' },
+        { name: 'read', arguments: 'null', isError: false, resultText: 'ignored' },
+        { name: 'read', arguments: '', isError: false, resultText: 'ignored' },
+      ],
+    }
+    const verdicts = judgeDrive([bad], [...DEFAULT_UX_REDLINES, 'no-tool:session_search', 'no-retry-loop:1', 'unknown-rule'])
+    for (const v of verdicts) {
+      expect(v.pass, `${v.expect} must fail`).toBe(false)
+    }
+    expect(verdicts.find(v => v.expect === 'no-outside-read-success')?.detail).toContain('motion-ledger.md')
+    expect(verdicts.find(v => v.expect === 'no-retry-loop')?.detail).toBe('web_fetch×3')
+    expect(verdicts.find(v => v.expect === 'no-tool-timeout')?.detail).toBe('session_search')
+
+    // 自定义阈值与非连续报错不误判，且支持 args 字段名兼容
+    const customRetry = judgeDrive([{
+      prompt: 'retry',
+      tools: [
+        { name: 'web_fetch', args: '{}', isError: true, resultText: 'err' },
+        { name: 'read', args: JSON.stringify({ path: 'relative.md' }), isError: false, resultText: 'ok' },
+        { name: 'web_fetch', args: '{}', isError: true, resultText: 'err' },
+      ],
+      approvals: [],
+      turnEnded: false,
+      waitingForHuman: true,
+    }], ['no-retry-loop:2', 'turn-end', 'no-outside-read-success'], { workspace: ws })
+    expect(customRetry.every(v => v.pass)).toBe(true)
   })
 })

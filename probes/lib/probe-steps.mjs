@@ -6,6 +6,25 @@
 
 const ACTIONS = new Set(['clickText', 'clickSelector', 'waitText', 'expectText', 'typeText', 'pressKey'])
 
+/** 高频斜杠命令真入口走查单（经真 composer 输入 + Enter 触发 client `commands.execute` RPC，供 `ui-scene --slash-check` 复用）。 */
+export const SLASH_COMMAND_CHECKLIST_STEPS = [
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/company-settings'] },
+  { pressKey: 'Enter' },
+  { waitText: 'company-settings', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/company-diagnostics'] },
+  { pressKey: 'Enter' },
+  { waitText: 'company-diagnostics', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/delivery'] },
+  { pressKey: 'Enter' },
+  { waitText: 'delivery', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/prd'] },
+  { pressKey: 'Enter' },
+  { waitText: 'prd', timeoutMs: 8_000 },
+  { typeText: ['[data-composer-input][contenteditable="true"]', '/req'] },
+  { pressKey: 'Enter' },
+  { waitText: 'req', timeoutMs: 8_000 },
+]
+
 /** 动作的人类可读名（错误/verdict 用）。 */
 export function stepLabel(step) {
   return step.action === 'typeText' ? `typeText ${step.value[0]}` : `${step.action} ${step.value}`

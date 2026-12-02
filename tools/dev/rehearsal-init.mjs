@@ -12,5 +12,9 @@
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
 import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../lib/core/rehearsal.mjs'
 
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('用法：node tools/dev/rehearsal-init.mjs（幂等刷新 runtime/rehearsal-workspace/ 参考镜像，真盘零写入）')
+  process.exit(0)
+}
 ensureRehearsalWorkspace(ROOT)
 console.log(`rehearsal-init: 排练场就绪 ${REHEARSAL_REL}（参考镜像已刷新；排练产物未动；真盘零写入）`)

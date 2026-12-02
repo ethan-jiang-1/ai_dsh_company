@@ -15,11 +15,24 @@
 // 判读：本器只报数，**不改任何配置**；改窗口 = 改 preset 行（属于 pack 公开行为）。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 
+/** 有界扫描铁律：禁止在老 home 上无界全量解压全部会话日志导致 OOM（与 explore-evidence 同口径）。 */
+const DEFAULT_MAX_LOGS = 200
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(`用法：node probes/analyze/ask-latency-probe.mjs [--home <DSH_HOME>] [--limit ${String(DEFAULT_MAX_LOGS)}] [--json]`)
+  process.exit(0)
+}
+
 const JSON_OUT = process.argv.includes('--json')
+const MAX_LOGS = (() => {
+  const at = process.argv.indexOf('--limit')
+  if (at === -1) return DEFAULT_MAX_LOGS
+  const parsed = Number(process.argv[at + 1])
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_LOGS
+})()
 const home = (() => {
   const at = process.argv.indexOf('--home')
   if (at !== -1) return process.argv[at + 1]
@@ -43,7 +56,7 @@ function linesOf(file) {
 }
 
 const buckets = { 真人作答: [], 'pending(窗口到点)': [], resume修复: [], 其他: [], never: 0 }
-let scanned = 0
+const candidateLogs = []
 for (const slug of readdirSync(join(home, 'sessions'))) {
   const slugDir = join(home, 'sessions', slug)
   if (!statSync(slugDir).isDirectory()) continue
@@ -51,28 +64,35 @@ for (const slug of readdirSync(join(home, 'sessions'))) {
     const sessionDir = join(slugDir, session)
     if (!statSync(sessionDir).isDirectory()) continue
     for (const file of logsOf(sessionDir)) {
-      scanned++
-      const events = []
-      for (const line of linesOf(file)) {
-        if (!line.trim()) continue
-        try { events.push(JSON.parse(line)) } catch { /* 坏行不计 */ }
-      }
-      for (const call of events.filter(e => e?.type === 'tool/call' && e?.data?.name === 'ask_user_question')) {
-        const callId = call?.data?.callId
-        const askedAt = call?.time
-        const settled = events.find(e => e?.type === 'tool/result' && e?.data?.message?.toolCallId === callId)
-        if (settled === undefined) { buckets.never++; continue }
-        const message = settled?.data?.message ?? {}
-        const inner = (message.content ?? []).filter(p => p?.type === 'text').map(p => p.text ?? '').join('')
-        const seconds = typeof askedAt === 'number' ? (settled.time - askedAt) / 1000 : null
-        const key = String(message.id ?? '').startsWith('interrupted') || inner.includes('TOOL_OUTCOME_UNKNOWN')
-          ? 'resume修复'
-          : inner.includes('"pending":true') || inner.includes('"pending": true')
-            ? 'pending(窗口到点)'
-            : inner.includes('answers') || inner.includes('selected') ? '真人作答' : '其他'
-        buckets[key].push(seconds)
-      }
+      candidateLogs.push({ file, mtimeMs: statSync(file).mtimeMs })
     }
+  }
+}
+candidateLogs.sort((a, b) => b.mtimeMs - a.mtimeMs)
+const totalLogs = candidateLogs.length
+const selectedLogs = candidateLogs.slice(0, MAX_LOGS)
+let scanned = 0
+for (const { file } of selectedLogs) {
+  scanned++
+  const events = []
+  for (const line of linesOf(file)) {
+    if (!line.trim()) continue
+    try { events.push(JSON.parse(line)) } catch { /* 坏行不计 */ }
+  }
+  for (const call of events.filter(e => e?.type === 'tool/call' && e?.data?.name === 'ask_user_question')) {
+    const callId = call?.data?.callId
+    const askedAt = call?.time
+    const settled = events.find(e => e?.type === 'tool/result' && e?.data?.message?.toolCallId === callId)
+    if (settled === undefined) { buckets.never++; continue }
+    const message = settled?.data?.message ?? {}
+    const inner = (message.content ?? []).filter(p => p?.type === 'text').map(p => p.text ?? '').join('')
+    const seconds = typeof askedAt === 'number' ? (settled.time - askedAt) / 1000 : null
+    const key = String(message.id ?? '').startsWith('interrupted') || inner.includes('TOOL_OUTCOME_UNKNOWN')
+      ? 'resume修复'
+      : inner.includes('"pending":true') || inner.includes('"pending": true')
+        ? 'pending(窗口到点)'
+        : inner.includes('answers') || inner.includes('selected') ? '真人作答' : '其他'
+    buckets[key].push(seconds)
   }
 }
 
@@ -83,7 +103,7 @@ const caps = [120, 180, 300, 600, 1800]
 const coverage = caps.map(cap => ({ cap, covered: answers.filter(x => x <= cap).length, total: answers.length,
   pct: answers.length === 0 ? null : Math.round(100 * answers.filter(x => x <= cap).length / answers.length) }))
 
-const report = { home, scannedLogs: scanned, buckets: { ...buckets, never: buckets.never },
+const report = { home, scannedLogs: scanned, totalLogs, truncated: totalLogs > scanned, limit: MAX_LOGS, buckets: { ...buckets, never: buckets.never },
   answerStats: answers.length === 0 ? null : { n: answers.length, min: answers[0], p50: quantile(answers, 50), p75: quantile(answers, 75), p90: quantile(answers, 90), max: answers.at(-1) },
   coverage }
 

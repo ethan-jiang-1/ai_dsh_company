@@ -17,6 +17,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const vendor = join(root, 'vendor/dsh')
 const pack = join(root, 'packages/company-pack')
 const args = process.argv.slice(2)
+if (args.includes('--help') || args.includes('-h')) {
+  console.log('用法：node tools/dev/setup.mjs [--check|--types|--step <install|types|vendor-runtime|native|web|pack>] [--skip-install]')
+  process.exit(0)
+}
 const checkOnly = args.includes('--check')
 const typesOnly = args.includes('--types')
 const skipInstall = args.includes('--skip-install')

@@ -38,6 +38,10 @@ import { sleep } from '../../tools/lib/probe/probe-kit.mjs'
 import { parseProbeSteps } from '../lib/probe-steps.mjs'
 
 const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) {
+  console.log('用法：node probes/browser-visual/cdp-probe.mjs <gui-url> [--ask <prompt>] [--steps <file>] [--audit-layout] [--evidence] [--texts] [--lang zh|en] [--json-out <path>] [--keep-browser]\n      node probes/browser-visual/cdp-probe.mjs --attach <devtools-port> [--attach-url <substring>] [--evidence]');
+  process.exit(0);
+}
 const attachIndex = args.indexOf('--attach');
 const attachPort = attachIndex === -1 ? undefined : Number(args[attachIndex + 1]);
 const attachUrlIndex = args.indexOf('--attach-url');

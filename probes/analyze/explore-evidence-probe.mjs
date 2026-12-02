@@ -17,7 +17,7 @@
 // 不证明：语义正确、模型判断、UI 渲染；最终正文只作诊断，不参与 PASS。
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { driveCompanySessions, judgeDrive, provisionIsolatedCompany } from '../lib/session-drive.mjs'
+import { DEFAULT_UX_REDLINES, driveCompanySessions, judgeDrive, provisionIsolatedCompany } from '../lib/session-drive.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import {
   buildSessionEvidence,
@@ -29,6 +29,14 @@ import {
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 
 const args = process.argv.slice(2)
+if (args.includes('--help') || args.includes('-h')) {
+  console.log([
+    '用法：node probes/analyze/explore-evidence-probe.mjs --session <rootId> | --latest [--home <DSH_HOME>] [--json-out <path>] [--md-out <path>] [--depth 4]',
+    '      node probes/analyze/explore-evidence-probe.mjs --drive --prompt "<句子>" [--preset ceo] [--isolated] [--clean-fixture] [--no-default-redlines] [--expect <rule>] [--max-ms 240000] [--json-out <path>]',
+    `默认 UX 红线（--drive 默认启用，--no-default-redlines 关闭）：${DEFAULT_UX_REDLINES.join(', ')}`,
+  ].join('\n'))
+  process.exit(0)
+}
 const valueOf = (name) => {
   const index = args.indexOf(`--${name}`)
   return index === -1 ? undefined : args[index + 1]
@@ -50,15 +58,19 @@ if (flag('drive')) {
     console.error('explore-evidence --drive: 至少一条 --prompt')
     process.exit(2)
   }
-  const expectations = args.reduce((out, arg, index) => (arg === '--expect' ? [...out, args[index + 1]] : out), [])
+  const explicitExpectations = args.reduce((out, arg, index) => (arg === '--expect' ? [...out, args[index + 1]] : out), [])
+  const expectations = flag('no-default-redlines')
+    ? explicitExpectations
+    : [...new Set([...DEFAULT_UX_REDLINES, ...explicitExpectations])]
   const preset = valueOf('preset') ?? 'ceo'
   const maxMs = Number(valueOf('max-ms') ?? '240000')
   const isolated = flag('isolated')
+  const dirty = !flag('clean-fixture')
   let supply
   try {
     supply = isolated
-      ? provisionIsolatedCompany({ root: ROOT, credentials: join(home, '.credentials.yaml') })
-      : { home, workspace: resolve(valueOf('cwd') ?? join(ROOT, 'company-workspace')), dispose: () => {} }
+      ? provisionIsolatedCompany({ root: ROOT, credentials: join(home, '.credentials.yaml'), dirty })
+      : { home, workspace: resolve(valueOf('cwd') ?? join(ROOT, 'company-workspace')), neighborWorkspace: undefined, agedSessionCount: 0, dispose: () => {} }
   } catch (error) {
     console.error(`explore-evidence --drive: ${String(error?.message ?? error)}`)
     process.exit(2)
@@ -81,13 +93,20 @@ if (flag('drive')) {
   } finally {
     if (driven !== undefined) supply.dispose()
   }
-  const verdicts = judgeDrive(driven.records, expectations)
+  const verdicts = judgeDrive(driven.records, expectations, {
+    workspace: supply.workspace,
+    neighborWorkspace: supply.neighborWorkspace,
+    allowedReadRoots: [join(ROOT, 'packages/company-pack'), join(supply.home, 'company', 'methods'), join(supply.home, 'attachments')],
+  })
   const report = {
     mode: 'drive',
     isolated,
+    dirty,
+    agedSessionCount: supply.agedSessionCount ?? 0,
     preset,
     home: supply.home,
     workspace: supply.workspace,
+    neighborWorkspace: supply.neighborWorkspace ?? null,
     elapsedMs: driven.elapsedMs,
     skipped: driven.skipped ?? null,
     records: driven.records,

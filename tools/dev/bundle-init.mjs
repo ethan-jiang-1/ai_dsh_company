@@ -10,6 +10,10 @@ import { join, relative } from 'node:path'
 import { seedKbFiles } from '../lib/core/kb-seeds.mjs'
 import { repositoryRoot as repoRoot } from '../lib/core/repository-layout.mjs'
 
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('用法：node tools/dev/bundle-init.mjs（fresh clone 幂等初始化 company-workspace/.dsh-company/）')
+  process.exit(0)
+}
 const CONTENT = join(repoRoot, 'packages/company-pack/content')
 const WORKSPACE = join(repoRoot, 'company-workspace')
 const RUN = join(WORKSPACE, '.dsh-company')

@@ -9,6 +9,7 @@
 // `data.member.id`、`data.childId`、`data.reason.kind`；不对整段 data 做正则猜语义。
 // 不证明：语义正确、模型判断、UI 渲染；缺字段显式 `unavailable`，不默认 worker/0。
 
+import { isAbsolute, normalize, resolve } from 'node:path'
 import { collectText } from './session-log.mjs'
 
 /** 解析 JSONL 文本为记录数组；坏行跳过（不因一行损坏丢掉整份证据）。 */
@@ -177,13 +178,141 @@ export function sessionRunSummary(records) {
   // 否则探索探针会把正常等答误判成红（2026-12-01 实测：CEO 汇报完直接 ask_user_question）。
   const last = calls.at(-1)
   return {
-    tools: calls.map(call => ({ name: call.name, arguments: call.arguments, isError: call.isError })),
+    tools: calls.map(call => ({
+      name: call.name,
+      arguments: call.arguments,
+      isError: call.isError,
+      resultText: call.resultText.slice(0, 300),
+    })),
     approvals,
     waitingForHuman: last !== undefined && last.name === 'ask_user_question' && !last.completed,
     turnEnded: turns(records).some(turn => turn.reason !== 'unavailable'),
     eventTypes: [...new Set(eventRecords(records).map(event => String(event?.type ?? '?')))],
     replyTail: finalAssistantText(records).slice(-800),
   }
+}
+
+/** `--drive` 默认必检 UX 红线包（零审批 / 零工具超时 / 零越界读成功 / 零连续重试死循环 / 正常收口）。 */
+export const DEFAULT_UX_REDLINES = [
+  'no-approvals',
+  'no-tool-timeout',
+  'no-outside-read-success',
+  'no-retry-loop',
+  'turn-end',
+]
+
+/** 同一工具连续报错判定为重试死循环的默认阈值。 */
+export const DEFAULT_RETRY_LOOP_THRESHOLD = 3
+
+const TIMEOUT_ERROR_RE = /\btimed?\s*out\b|ETIMEDOUT|超时/i
+const READ_TOOLS = new Set(['read', 'glob', 'grep', 'read_image'])
+
+function pathWithin(rootDir, targetPath) {
+  const base = normalize(resolve(rootDir))
+  const full = normalize(resolve(base, targetPath))
+  return full === base || full.startsWith(`${base}/`)
+}
+
+function readToolTargetPath(call) {
+  const rawArgs = typeof call.arguments === 'string' ? call.arguments : (typeof call.args === 'string' ? call.args : '')
+  if (rawArgs.trim() === '') return undefined
+  try {
+    const parsed = JSON.parse(rawArgs)
+    if (parsed === null || typeof parsed !== 'object') return undefined
+    const candidate = parsed.file_path ?? parsed.path
+    return typeof candidate === 'string' && candidate.trim() !== '' ? candidate.trim() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function findOutsideReadSuccesses(tools, options) {
+  const workspace = options?.workspace
+  const allowedRoots = Array.isArray(options?.allowedReadRoots) ? options.allowedReadRoots : []
+  const neighbor = options?.neighborWorkspace
+  const hits = []
+  for (const call of tools) {
+    if (!READ_TOOLS.has(call.name) || call.isError === true) continue
+    const target = readToolTargetPath(call)
+    if (target === undefined) continue
+    if (typeof neighbor === 'string' && neighbor !== '' && pathWithin(neighbor, target)) {
+      hits.push(`${call.name}:${target}`)
+      continue
+    }
+    if (typeof workspace === 'string' && workspace !== '' && isAbsolute(target)) {
+      const allowed = [workspace, ...allowedRoots].some(root => pathWithin(root, target))
+      if (!allowed) hits.push(`${call.name}:${target}`)
+    }
+  }
+  return hits
+}
+
+function findRetryLoop(tools, threshold = DEFAULT_RETRY_LOOP_THRESHOLD) {
+  let prevTool = ''
+  let streak = 0
+  for (const call of tools) {
+    if (call.isError === true) {
+      if (call.name === prevTool) {
+        streak += 1
+      } else {
+        prevTool = call.name
+        streak = 1
+      }
+      if (streak >= threshold) return `${call.name}×${String(streak)}`
+    } else {
+      prevTool = ''
+      streak = 0
+    }
+  }
+  return null
+}
+
+/**
+ * 判决（`--drive --expect` 与默认 UX 红线包）：全部针对采集到的类型化事实，缺失事实按不满足处理（fail-closed）。
+ * 支持：`no-approvals` / `no-tool-timeout` / `no-outside-read-success` / `no-retry-loop[:N]` / `turn-end` / `no-tool:<name>`。
+ */
+export function judgeDrive(records, expectations, options = {}) {
+  const verdicts = []
+  for (const record of records) {
+    const tools = Array.isArray(record.tools) ? record.tools : []
+    const approvals = Array.isArray(record.approvals) ? record.approvals : []
+    const ctx = {
+      workspace: record.workspace ?? options.workspace,
+      neighborWorkspace: record.neighborWorkspace ?? options.neighborWorkspace,
+      allowedReadRoots: record.allowedReadRoots ?? options.allowedReadRoots,
+    }
+    for (const expectation of expectations) {
+      const base = { prompt: String(record.prompt ?? '').slice(0, 40), expect: expectation }
+      if (expectation === 'no-approvals') {
+        verdicts.push({ ...base, pass: approvals.length === 0, detail: approvals.map(approval => approval.toolName).join(',') })
+      } else if (expectation === 'turn-end') {
+        verdicts.push({ ...base, pass: record.turnEnded === true || record.waitingForHuman === true, detail: '' })
+      } else if (expectation === 'no-tool-timeout') {
+        const timedOut = tools.filter(call => call.isError === true && TIMEOUT_ERROR_RE.test(String(call.resultText ?? '')))
+        verdicts.push({ ...base, pass: timedOut.length === 0, detail: timedOut.map(call => call.name).join(',') })
+      } else if (expectation === 'no-outside-read-success') {
+        const outside = findOutsideReadSuccesses(tools, ctx)
+        verdicts.push({ ...base, pass: outside.length === 0, detail: outside.join(',') })
+      } else if (expectation === 'no-retry-loop' || expectation.startsWith('no-retry-loop:')) {
+        const parsedThreshold = expectation === 'no-retry-loop'
+          ? DEFAULT_RETRY_LOOP_THRESHOLD
+          : Number(expectation.slice('no-retry-loop:'.length))
+        if (!Number.isInteger(parsedThreshold) || parsedThreshold < 2) {
+          verdicts.push({ ...base, pass: false, detail: `非法重试阈值「${expectation}」` })
+        } else {
+          const hit = findRetryLoop(tools, parsedThreshold)
+          verdicts.push({ ...base, pass: hit === null, detail: hit ?? '' })
+        }
+      } else if (expectation.startsWith('no-tool:')) {
+        const tool = expectation.slice('no-tool:'.length)
+        const hits = tools.filter(call => call.name === tool).length
+        verdicts.push({ ...base, pass: hits === 0, detail: hits > 0 ? `${tool}×${String(hits)}` : '' })
+      } else {
+        verdicts.push({ ...base, pass: false, detail: `未知 expectation「${expectation}」` })
+      }
+    }
+  }
+  return verdicts
 }
 
 /** 子代链接：catalog / team member / workflow branch 三种事件都收；同一 child 取更具体的一类。 */

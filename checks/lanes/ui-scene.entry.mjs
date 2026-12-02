@@ -32,13 +32,19 @@ import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.mjs'
+import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../probes/lib/probe-steps.mjs'
 
 const args = process.argv.slice(2)
+if (args.includes('--help') || args.includes('-h')) {
+  console.log('用法：node checks/lanes/ui-scene.entry.mjs [--isolated] [--expected|--refresh-expected] [--audit-layout] [--slash-check] [--steps <file>] [--lang zh|en] [--ask <prompt>] [--keep] [--evidence-shots <dir>]')
+  process.exit(0)
+}
 const KEEP = args.includes('--keep')
 const ISOLATED = args.includes('--isolated')
 const EXPECTED = args.includes('--expected')
 const REFRESH_EXPECTED = args.includes('--refresh-expected')
 const AUDIT_LAYOUT = args.includes('--audit-layout')
+const SLASH_CHECK = args.includes('--slash-check')
 const evidenceShotsIndex = args.indexOf('--evidence-shots')
 const EVIDENCE_SHOTS = evidenceShotsIndex === -1 ? undefined : args[evidenceShotsIndex + 1]
 if (evidenceShotsIndex !== -1 && (EVIDENCE_SHOTS === undefined || EVIDENCE_SHOTS.startsWith('--'))) {
@@ -279,6 +285,13 @@ console.log(`ui-scene-smoke: 实例 ${web.base}（home = ${home}）`)
 if (KEEP) console.log(`ui-scene-smoke: --keep 实例 ${url}（token 在 URL 中；勿入 git）`)
 
 const receiptDir = diagnosisDir(ROOT, 'ui-scene-smoke')
+const effectiveStepsPath = (() => {
+  if (STEPS !== undefined) return STEPS
+  if (!SLASH_CHECK) return undefined
+  const generated = join(receiptDir, 'slash-checklist.steps.json')
+  writeFileSync(generated, `${JSON.stringify(SLASH_COMMAND_CHECKLIST_STEPS, null, 2)}\n`, 'utf8')
+  return generated
+})()
 
 /** 跑 cdp-probe 子进程，逐行转发输出，返回 {code, output}。 */
 function runProbe(jsonOut) {
@@ -287,7 +300,7 @@ function runProbe(jsonOut) {
       join(ROOT, 'probes/browser-visual/cdp-probe.mjs'), url, '--evidence',
       ...(jsonOut === undefined ? [] : ['--texts', '--json-out', jsonOut]),
       ...(ASK === undefined ? [] : ['--ask', ASK]),
-      ...(STEPS === undefined ? [] : ['--steps', STEPS]),
+      ...(effectiveStepsPath === undefined ? [] : ['--steps', effectiveStepsPath]),
       ...(AUDIT_LAYOUT ? ['--audit-layout'] : []),
       ...(EVIDENCE_SHOTS === undefined ? [] : ['--evidence-shots', EVIDENCE_SHOTS]),
       ...(LANG === 'zh' ? [] : ['--lang', LANG]),

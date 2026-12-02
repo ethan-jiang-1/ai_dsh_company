@@ -16,7 +16,11 @@ import { edgeValue, parseNoteEdges } from '../../tools/lib/core/agent-note-edges
 import { auditNotes, collectCurrentDocs, noteLinks, noteTitle } from '../../tools/lib/session/notes-audit.mjs'
 
 const argv = process.argv.slice(2)
-const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--drift'])
+if (argv.includes('--help') || argv.includes('-h')) {
+  console.log('用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict] [--for <path>] [--drift]')
+  process.exit(0)
+}
+const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--drift', '--help'])
 for (let i = 0; i < argv.length; i++) {
   if (!argv[i].startsWith('--')) continue
   if (!KNOWN.has(argv[i])) {

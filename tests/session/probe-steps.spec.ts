@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseProbeSteps, stepLabel } from '../../probes/lib/probe-steps.mjs'
+import { SLASH_COMMAND_CHECKLIST_STEPS, parseProbeSteps, stepLabel } from '../../probes/lib/probe-steps.mjs'
 
 describe('probe-steps：--steps 的受控动作集', () => {
   it('解析 clickText / waitText / expectText / typeText 与 timeoutMs', () => {
@@ -46,5 +46,16 @@ describe('probe-steps：--steps 的受控动作集', () => {
 
   it('坏 JSON 给出可读错误，而不是栈', () => {
     expect(() => parseProbeSteps('{')).toThrow(/JSON 解析失败/)
+  })
+
+  it('高频斜杠命令固定走查单覆盖 5 条核心命令且可被 parseProbeSteps 原样解析', () => {
+    const parsed = parseProbeSteps(JSON.stringify(SLASH_COMMAND_CHECKLIST_STEPS))
+    expect(parsed.length).toBe(SLASH_COMMAND_CHECKLIST_STEPS.length)
+    const typed = parsed
+      .filter(step => step.action === 'typeText')
+      .map(step => (step.value as readonly [string, string])[1])
+    for (const cmd of ['/delivery', '/prd', '/req', '/company-settings', '/company-diagnostics']) {
+      expect(typed, `固定走查单必须覆盖 ${cmd}`).toContain(cmd)
+    }
   })
 })

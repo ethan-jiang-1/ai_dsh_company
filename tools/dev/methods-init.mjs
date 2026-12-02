@@ -6,6 +6,10 @@ import { join } from 'node:path'
 import { repositoryRoot } from '../lib/core/repository-layout.mjs'
 import { seedMethods } from '../lib/core/methods-init.mjs'
 
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('用法：source tools/dev/env.sh && node tools/dev/methods-init.mjs（幂等播种质量环 starter 方法到 $DSH_HOME/company/methods）')
+  process.exit(0)
+}
 const dshHome = process.env.DSH_HOME
 if (dshHome === undefined || dshHome === '') {
   console.error('methods:init 需要 DSH_HOME；先 `source tools/dev/env.sh`（dev）或按部署设置 DSH_HOME')

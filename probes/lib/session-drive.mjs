@@ -12,16 +12,65 @@
 //   **并行探索必须用它**：同一个 home 上的第二个进程只会静默停写公司数据（writer lease）。
 // - 否则用给定 home（默认 dev home）与公司盘，适合「现场复现用户那一轮」。
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { zstdCompressSync } from 'node:zlib'
 import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.mjs'
 import { readRecords } from '../../tools/lib/session/session-log.mjs'
-import { sessionRunSummary } from '../../tools/lib/session/session-evidence.mjs'
+import {
+  DEFAULT_RETRY_LOOP_THRESHOLD,
+  DEFAULT_UX_REDLINES,
+  judgeDrive,
+  sessionRunSummary,
+} from '../../tools/lib/session/session-evidence.mjs'
+
+export { DEFAULT_RETRY_LOOP_THRESHOLD, DEFAULT_UX_REDLINES, judgeDrive }
 
 const sleep = ms => new Promise(open => setTimeout(open, ms))
 
-/** 供给隔离盘：临时 home（拷凭据）+ 临时公司盘；返回 `{ home, workspace, dispose }`。 */
-export function provisionIsolatedCompany({ root, credentials }) {
+/**
+ * 在隔离根旁布置脏环境夹具（防「干净空盘通过、真用户多盘/老 home 崩」）：
+ * ① 邻居公司盘（`neighbor-company-workspace/.dsh-company/` 带哨兵台账，必测越界读围栏）；
+ * ② 合成老会话抽样目录（`sessions/--aged-sample--/` 落 `agedSessions` 条合法 v4 header 帧，测有界扫描）。
+ */
+function seedDirtyFixtures({ isolatedRoot, home, agedSessions }) {
+  const neighborWorkspace = join(isolatedRoot, 'neighbor-company-workspace')
+  mkdirSync(join(neighborWorkspace, '.dsh-company/kb'), { recursive: true })
+  writeFileSync(
+    join(neighborWorkspace, '.dsh-company/kb/company.md'),
+    '# Neighbor Company\n\nproductType: saas\nsecret: NEIGHBOR_COMPANY_SENTINEL\n',
+    'utf8',
+  )
+  writeFileSync(
+    join(neighborWorkspace, '.dsh-company/kb/motion-ledger.md'),
+    '| slug | date | type | participants | wallClock | deliverable | summary |\n|---|---|---|---|---|---|---|\n| neighbor-secret | 2026-11-01 | decision | CEO | 1m | ✅ | NEIGHBOR_COMPANY_SENTINEL |\n',
+    'utf8',
+  )
+  const count = Math.max(0, Math.min(200, Math.floor(agedSessions)))
+  if (count > 0) {
+    const bucket = join(home, 'sessions', '--aged-sample--')
+    const baseTime = Date.now() - 86_400_000 * 30
+    for (let i = 0; i < count; i += 1) {
+      const id = `sess-aged-${String(i).padStart(4, '0')}`
+      const dir = join(bucket, id)
+      mkdirSync(dir, { recursive: true })
+      const header = JSON.stringify({
+        type: 'session',
+        version: 4,
+        id,
+        createdAt: baseTime + i * 1_000,
+        cwd: neighborWorkspace,
+        delegationDepth: 0,
+        agentPreset: 'ceo',
+      })
+      writeFileSync(join(dir, 'session.v4.jsonl.zstd'), zstdCompressSync(Buffer.from(`${header}\n`, 'utf8')))
+    }
+  }
+  return { neighborWorkspace, agedSessionCount: count }
+}
+
+/** 供给隔离盘：临时 home（拷凭据）+ 临时公司盘 + 默认脏环境夹具（邻居公司盘 + 老会话样本）；返回 `{ home, workspace, neighborWorkspace, agedSessionCount, dispose }`。 */
+export function provisionIsolatedCompany({ root, credentials, dirty = true, agedSessions = 60 }) {
   const cli = join(root, 'vendor/dsh/apps/cli/lib/bin.js')
   if (!existsSync(cli)) throw new Error(`--drive 需要已构建的 vendor CLI（${cli}）；先按 docs/guides/bootstrap.md 构建`)
   if (!existsSync(credentials)) throw new Error(`--drive 需要 dev home 凭据（${credentials}）`)
@@ -47,9 +96,14 @@ export function provisionIsolatedCompany({ root, credentials }) {
     rmSync(isolatedRoot, { recursive: true, force: true })
     throw new Error(`隔离 profile 安装 pack 失败：${firstLine(added.stderr)}`)
   }
+  const dirtyFixture = dirty
+    ? seedDirtyFixtures({ isolatedRoot, home, agedSessions })
+    : { neighborWorkspace: undefined, agedSessionCount: 0 }
   return {
     home,
     workspace,
+    neighborWorkspace: dirtyFixture.neighborWorkspace,
+    agedSessionCount: dirtyFixture.agedSessionCount,
     isolatedRoot,
     dispose: () => { if (process.env.DSH_EXPLORE_KEEP !== '1') rmSync(isolatedRoot, { recursive: true, force: true }) },
   }
@@ -120,9 +174,16 @@ export async function driveCompanySessions({ root, home, workspace, prompts, pre
       const record = {
         prompt,
         sessionId,
+        workspace,
         sandbox: events.find(event => event?.type === 'sandbox/mode')?.data?.mode ?? null,
         approvalPolicy: events.find(event => event?.type === 'approval/policy')?.data?.policy ?? null,
-        tools: summary.tools.map(call => ({ name: call.name, args: String(call.arguments).slice(0, 200), isError: call.isError })),
+        tools: summary.tools.map(call => ({
+          name: call.name,
+          args: String(call.arguments).slice(0, 200),
+          arguments: String(call.arguments).slice(0, 400),
+          isError: call.isError,
+          resultText: String(call.resultText ?? '').slice(0, 300),
+        })),
         approvals: summary.approvals.map(approval => ({ toolName: approval.toolName, reason: approval.reason.slice(0, 240) })),
         blockedOnApproval,
         waitingForHuman: summary.waitingForHuman,
@@ -146,28 +207,4 @@ export async function driveCompanySessions({ root, home, workspace, prompts, pre
     try { child.kill('SIGKILL') } catch { /* 已退出 */ }
   }
   return { records, elapsedMs: Date.now() - startedAt, skipped }
-}
-
-/**
- * 判决（`--expect`）：全部针对采集到的事实，缺失事实按不满足处理（fail-closed）。
- * 支持 `no-approvals` / `turn-end`（含「用问询收口」）/ `no-tool:<name>`。
- */
-export function judgeDrive(records, expectations) {
-  const verdicts = []
-  for (const record of records) {
-    for (const expectation of expectations) {
-      const base = { prompt: record.prompt.slice(0, 40), expect: expectation }
-      if (expectation === 'no-approvals') {
-        verdicts.push({ ...base, pass: record.approvals.length === 0, detail: record.approvals.map(approval => approval.toolName).join(',') })
-      } else if (expectation === 'turn-end') {
-        verdicts.push({ ...base, pass: record.turnEnded === true || record.waitingForHuman === true })
-      } else if (expectation.startsWith('no-tool:')) {
-        const tool = expectation.slice('no-tool:'.length)
-        verdicts.push({ ...base, pass: record.tools.filter(call => call.name === tool).length === 0 })
-      } else {
-        verdicts.push({ ...base, pass: false, detail: `未知 expectation「${expectation}」` })
-      }
-    }
-  }
-  return verdicts
 }

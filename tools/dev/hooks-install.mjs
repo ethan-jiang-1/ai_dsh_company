@@ -10,6 +10,10 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { repositoryRoot } from '../lib/core/repository-layout.mjs'
 
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('用法：node tools/dev/hooks-install.mjs（将 git core.hooksPath 接线到 .githooks）')
+  process.exit(0)
+}
 const hooks = join(repositoryRoot, '.githooks')
 const prePush = join(hooks, 'pre-push')
 
