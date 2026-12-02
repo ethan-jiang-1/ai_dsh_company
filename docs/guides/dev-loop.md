@@ -37,11 +37,11 @@
 
 §1 负责选任务、授权和解决事实冲突；这里从目标、owner 与验收明确后开始：
 
-1. **定切片**：点明本次改动、非目标与验收，以及**状态事实 / 唯一入口 / 读载体 / 环境轴**；写不出载体名单 = 切片没定清。多步任务用 `todo_write` 跟踪并随用户反馈调整；机械单步可省。
-2. **最窄实施（证据先行）**：机制面先写会红的测试、行为面先立场景（Given/When/Then + 判据点名），再改拥有该事实的合同/实现；不顺手扩范围。`vendor/dsh/` 只读（见根 `AGENTS.md`）。
-3. **选证据**：运行能因本次回归失败的最窄检查，再按受影响面补真实入口；触发条件见 [tests/README](../../tests/README.md)。静态结构检查不证明运行行为。
-4. **同步事实**：docs 只写当前合同；仅在出现新决定、约束或关键验证时新增/更新 Note。既有事实变化时更新其 owner，不复制全文到多处。
-5. **交接**：逐项报告已完成、未验证、未完成及其证据/下一步。任务只有完成验收后才算收口；`_backlog/` 卡的关闭与离场按其区章程自身条件（结论 + 交接去向已记录即可，不等实施验收）。只报告实际执行过的命令。
+1. **定切片（先核契约 + 全仓 grep）**：立卡或修边界前先查 `docs/contracts/` 与 `tests/**/contract/` 区分「违约」与「契约本如此」；改删工具、配置键或默认路径前先跑全仓 `git grep`，将命中项拆成「必改（代码/活文档/`README.shipped`/`decisions.md`/preset/注释）vs 保留（归档/CHANGELOG）」逐项清零。点明本次改动、非目标、验收与**状态事实 / 唯一入口 / 读载体 / 环境轴**。
+2. **最窄实施（证据先行）**：机制面先写红测、行为面先立场景（Given/When/Then + 判据），再改 owner 合同/实现；每条声称修好的边界/盲审阻断须同提交配独立实跑红→绿用例（禁口头修好）；卡片与 Note 里的命令/路径/计数一律核对自真实输出，禁手抄。`vendor/dsh/` 只读。
+3. **选证据**：跑能因回归变红的最窄检查，再按受影响面补真实入口（见 [tests/README](../../tests/README.md)）；静态检查不证运行行为。
+4. **同步事实**：docs 只写现行合同；有新决定/约束/关键验证才写 Note；既有事实变化只改 owner。
+5. **交接**：逐项报已完成、未验证、未完成与下一步；仅报实跑命令。先过盲审再 `git mv` 归档（禁先归档再打修补 commit）。
 
 - **完成定义**：该面的最小真实检查通过（D15）；未跑的关键验收明确标缺口，细则见 [tests/README](../../tests/README.md)。
 - **证据不许假绿**：命令链一律 `set -o pipefail` + `&&`——裸 `pnpm verify | tail` 取的是 `tail` 退出码，必假绿。
@@ -83,7 +83,7 @@
 - **人审反馈与清扫**：反馈成立就修并补证，不成立用技术事实反驳；条目收尾后可派独立只读子代理清扫，扫与修分家。文档卫生按指导价值取舍，不以净减行数为目标（D26）。
 - **授权链与时间轴（D34）**：授权线索记在对应 Note 状态行；时间轴 = `notes/implemented/` 文件名日期 + `git log`。
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
-- **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 最多一次合并去重 `vitest`；未分类 fail-closed）。
-  真入口面（`client-load`/`preset`/`replay`）不阻塞 `git push`，改由开发收口 `source tools/dev/env.sh && pnpm smoke:surface` 与发版前 `release:verify` 强制兜底（每周 CI 另覆盖 `replay` 与 `coverage:ratchet`，`client-load`/`preset` 在 `--ci` 显式跳过）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。
+- **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 单次去重 `vitest` 与改动源码增量覆盖底线；未分类 fail-closed）。
+  真入口面（`client-load`/`preset`/`replay`）移出 `git push` 热路径，收口必跑 `source tools/dev/env.sh && pnpm smoke:surface`（发版前由 `release:verify` 强制兜底）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。
 - **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参 = 计划模式），有可收敛 slug 逐个 `--slug` 收敛并 `--charter-backfill`；证据家 = `deliverables-archive/<目录>/journal/`（依据 = [converge-evidence-home](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
 - **复盘未成文规则**：若发现 agent 遵守了未写明的隐性规则，三选一收口：升格 verify 门禁 / 写进 owner Note / 显式作废。

@@ -26,7 +26,14 @@ description: Use when finishing any non-trivial change before reporting it done,
    **发布类声明另加**：声称 READY/已发布，必须贴 `node tools/release/release.mjs --check` 的原始 READY 行 + commit SHA；
    没有输出行的 READY 不算证据（2026-11-03 0.8.2 A- 收口的实况：Note 写了 READY，`--check` 实际红）。
 3. **语义审（验收权分立，四输入 = [policy.md §P5](../../../docs/policy.md)）**：
+   - **提审前 60 秒 5 项硬自查**（先把低级遗漏清零，把盲审算力留给逻辑盲区）：
+     ① 全仓 `git grep` 影响面清单清零（代码/活文档/`README.shipped`/`decisions.md`/preset/守卫注释）；
+     ② 所有反向/零计数断言均有非空前置（`> 0`，fail-closed）；
+     ③ 每条新修边界或盲审阻断均有实跑红→绿用例，命令/路径/计数均核对自真实输出；
+     ④ 新写/变更 Note 含 `## 验证` 指针与旧决定 `Supersedes` 双向链接；
+     ⑤ 改动的 CLI/脚本至少实跑过一次 `--help` 或真入口。
    - **谁来审**：仅机械单步修正允许作者自查；凡**问题卡归档、门禁增改、跨模块或共享原语收口**，严禁同上下文作者自查顶替 `审查：agent`，必须拉起一个**无历史上下文的只读独立子代理（`research`）盲审**。
+   - **先盲审后归档**：**必须先过盲审且 blocker = 0 再执行 `git mv` 归档**（杜绝先归档再连续打修补 commit）。
    - **输入集 = [policy §P5](../../../docs/policy.md)**（当前 diff + 四样判据）；本 skill 只链接，不复述清单。
    - **盲审必答三问**：① 验收项有否缩水成玩具骨架（如拿固定模板冒充语法生成器、只测读不测写）？② 代码注释承诺的过滤/判据在实现里真做了吗？③ 有否把未完成的原定验收改写成 `## 后果` 的「已完成」措辞卸责？
    - 输出 finding 带「缺陷/位置/影响/证据」，blocker 与建议分开；**blocker 未清零一律回修重审，严禁带病归档**。审过什么、由谁盲审、发现 N 条及处置，写进收尾 Note 与归档卡头。
@@ -43,9 +50,9 @@ description: Use when finishing any non-trivial change before reporting it done,
    （规则 = notes/README §五）。机械面 = `pnpm notes:audit`（只读；硬项 = 取代缺回链 / 状态行）。
 7. **反向检查**：被证伪的已落地切片**整片 revert**（实现+测试+docs+Note 同退），修正另起新条目。
    不做半 revert 的外科修补——半退留「文档说 A、代码是 B」的漂移态，结构门禁查 HEAD 不查语义一致，抓不住。
-8. **跑门禁**：`pnpm verify` + `pnpm test`（`set -o pipefail` 链；裸 `cmd | tail` 取的是 tail 的
+8. **跑门禁（`push` 绿 ≠ 收口绿）**：`pnpm verify` + `pnpm test`（`set -o pipefail` 链；裸 `cmd | tail` 取的是 tail 的
    退出码 = 假绿）。改动面涉类型/导入签名时加 `pnpm typecheck`；涉 `src` / 各面 `lib/`（`tools/lib`、`checks/lib`、`probes/lib`）/ `drivers` 时加
-   `pnpm lint` + `pnpm dup`（pre-push 也强制）。提交体写 why / what / 验证行——本仓代码 commit 的现行形状，别只写标题。
+   `pnpm lint` + `pnpm dup`（pre-push 也强制）。非 docs-only 改动宣布完成前，**必须实跑并贴出受影响面的 `source tools/dev/env.sh && pnpm smoke:surface`（命中真入口面时）与改动面增量覆盖**（不把验证/覆盖率欠账推给发版前 `release --verify`）。提交体写 why / what / 验证行——本仓代码 commit 的现行形状，别只写标题。
 9. **发轮次回执**（非平凡收尾必发——交接的标准形状，驾驶座可见面）。固定六行：
    ① 外部行为与影响面（含改动 owner）；
    ② 四链证据（挂得上 / 行为对 / 装得上〔适用时〕 / 批准：各点名**实跑**的检查，未跑如实标「未执行」）；
@@ -59,12 +66,12 @@ description: Use when finishing any non-trivial change before reporting it done,
 - [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（`git diff --name-only vendor/dsh` 与 `git -C vendor/dsh status --porcelain` 均为空，`vendor-pin`/`vendor-clean` 与 `.githooks/pre-commit` 全绿）。
 - [ ] 授权原文逐条对照过，**范围外的多做也点出来了**。
 - [ ] 四链证据每条点名实跑检查；未跑的显式标「未执行」（不写成绿）。
-- [ ] 语义审**按分级真跑过**（问题卡归档/门禁增改/跨模块收口已由**独立只读子代理盲审**且 blocker=0），写出了审了什么、发现 N 条与处置——不是作者自签"已阅"。
+- [ ] 语义审**按分级真跑过**（提审前已过 5 项硬自查；问题卡归档/门禁增改/跨模块收口已由**独立只读子代理盲审**且 blocker=0；先盲审再 `git mv` 归档），写出了审了什么、发现 N 条与处置——不是作者自签"已阅"。
 - [ ] 原定验收标准全部实质完成，**没有任何未完成验收项被改写进 Note `## 后果` 销账**；未覆盖缺口必须点名。
 - [ ] 收割三问逐问有答案（「无」也是答案，但必须回答）。
 - [ ] 改口检查过：若推翻/收窄旧决定，旧文有回链或已归档；`pnpm notes:audit` 无「取代缺回链」。
 - [ ] 被证伪的切片整片 revert（或明确说明为何不 revert）。
-- [ ] `pnpm verify` + `pnpm test` 全绿，且命令链用了 `set -o pipefail`（涉类型面时 `typecheck`、涉源码面时 `lint` + `dup` 也跑过）。
+- [ ] `pnpm verify` + `pnpm test` 全绿，且命令链用了 `set -o pipefail`（非 docs-only 已跑 `typecheck`/`lint`/`dup` + 受影响面 `pnpm smoke:surface` + 改动面增量覆盖，不留欠账）。
 - [ ] 发布类声明贴了 `release --check` 原始 READY 行 + commit SHA；没有就标「未发布/未执行」。
 - [ ] 六行回执已发，且每行都有内容（「未执行」「无」也是内容）。
 - [ ] 若本轮归档缺陷卡：`## 修复证据` 四行齐、红/绿同一条命令、证据提交在 HEAD 历史且改到改动面——
