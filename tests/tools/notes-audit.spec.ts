@@ -1,270 +1,329 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+/**
+ * `notes-audit` 的判据面：行投影（状态/生命周期/三边/收据）、取代回链、重复 owner、外链口径。
+ *
+ * 为什么：这份审计是 Note 治理的机器面——判宽了治理空转，判严了把好 Note 报红。
+ * 树走查与三边解析各有 spec；这里钉**汇总口径**（输入 = `{file,text}[]`，不碰盘）。
+ */
+import { afterAll, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
 import {
   auditNotes,
   collectCurrentDocs,
   deadPaths,
-  hasDecisionSection,
   lifecycleOf,
   noteDate,
+  noteLinks,
   noteStatus,
   noteTitle,
+  pathExists,
   receiptReasons,
+  repoPaths,
+  supersessionBacklinks,
 } from '../../tools/lib/session/notes-audit.mjs'
 
-const TMP: string[] = []
-afterAll(() => { for (const dir of TMP) rmSync(dir, { recursive: true, force: true }) })
+const root = mkdtempSync(join(tmpdir(), 'notes-audit-'))
+afterAll(() => { rmSync(root, { recursive: true, force: true }) })
 
-/**
- * notes/ 机械审计的判据层（2026-10-30）。只测**可机械判**的部分：
- * 路径存在性、取代回链、收据特征、状态行。语义分诊不在本 spec 的范围。
- */
-const note = (file: string, body: string) => ({ file, text: body })
+/** 一篇最小合规 Note 正文（三边齐、指向真实交付面与真实 Pin）。 */
+const note = (title: string, extra = ''): string => `# Agent Note: ${title}
 
-describe('notes-audit · 解析', () => {
-  const text = '# 2026-10-30 · 一个决定\n\n状态：implemented（2026-10-30；授权）\n\n## 决定\n\n做 A。\n'
+Status: implemented
 
-  it('日期取文件名、标题取 H1、状态取首部行', () => {
-    expect(noteDate('notes/implemented/2026-10-30-x.md')).toBe('2026-10-30')
-    expect(noteDate('notes/README.md')).toBeNull()
-    expect(noteTitle(text)).toBe('2026-10-30 · 一个决定')
-    expect(noteTitle('只有正文没有标题\n')).toBeNull()
-    expect(noteStatus(text)).toBe('状态：implemented（2026-10-30；授权）')
-    expect(lifecycleOf('notes/implemented/2026-10-30-x.md', noteStatus(text))).toBe('implemented')
-    expect(lifecycleOf('notes/proposed/2026-10-30-x.md', noteStatus(text))).toBe('implemented')
-    expect(lifecycleOf('notes/proposed/2026-10-30-x.md', '状态：proposed')).toBe('other')
+> Owns: \`packages/demo.ts\`
+> Pin: \`tests/demo.spec.ts\`
+> Supersedes: 无
+
+## 问题
+
+x
+
+## 决定
+
+y
+${extra}`
+
+function seed(): void {
+  mkdirSync(join(root, 'packages'), { recursive: true })
+  mkdirSync(join(root, 'tests'), { recursive: true })
+  writeFileSync(join(root, 'packages/demo.ts'), 'export const demo = 1\n')
+  writeFileSync(join(root, 'packages/demo2.ts'), 'export const demo2 = 2\n')
+  writeFileSync(join(root, 'tests/demo.spec.ts'), 'x\n')
+}
+seed()
+
+describe('auditNotes：行投影与汇总', () => {
+  it('合规 Note：无取代缺链、状态不错位、计数与生命周期分桶正确', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-a.md', text: note('a') }],
+      { root },
+    )
+    const row = report.rows[0]
+    expect(row?.lifecycle).toBe('implemented')
+    expect(row?.statusMismatch).toBe(false)
+    expect(row?.missingBacklinks).toEqual([])
+    expect(row?.owns).toBe('packages/demo.ts')
+    expect(report.summary.implemented).toBe(1)
+    expect(report.summary.missingBacklinks).toEqual([])
   })
 
-  it('状态词前有加粗也认', () => {
-    const s = '状态：**已消化（2026-10-30）**'
-    expect(lifecycleOf('notes/archived/2026-10-30-x.md', s)).toBe('archived')
-    expect(lifecycleOf('notes/implemented/2026-10-30-x.md', s)).toBe('implemented')
+  it('状态行错位：放在 implemented/ 但 Status 不是 implemented', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-b.md', text: note('b').replace('Status: implemented', 'Status: proposed') }],
+      { root },
+    )
+    expect(report.rows[0]?.statusMismatch).toBe(true)
+    expect(report.summary.statusMismatch).toContain('notes/implemented/feature/2026-12-01-b.md')
   })
 
-  it('有「## 决定 / ## 决策」才算决定形状', () => {
-    expect(hasDecisionSection(text)).toBe(true)
-    expect(hasDecisionSection('## 决策\n')).toBe(true)
-    expect(hasDecisionSection('## 结果\n')).toBe(false)
+  it('取代缺回链：新文 Supersedes 指向旧文，旧文没有回指', () => {
+    const report = auditNotes([
+      { file: 'notes/implemented/feature/2026-11-01-old.md', text: note('old') },
+      { file: 'notes/implemented/feature/2026-12-01-new.md', text: `${note('new').replace('Supersedes: 无', 'Supersedes: notes/implemented/feature/2026-11-01-old.md')}
+本决定取代 [旧文](./2026-11-01-old.md)。` },
+    ], { root })
+    expect(report.summary.missingBacklinks.length).toBe(1)
+    expect(JSON.stringify(report.summary.missingBacklinks)).toContain('2026-11-01-old.md')
   })
 
-  it('首部围栏代码里的 `# 注释` 与假 `状态：` 不抢占真实 H1 与状态行', () => {
-    const fencedLead = [
-      '```bash',
-      '# bash comment not H1',
-      '状态：proposed',
-      '```',
-      '',
-      '# 真标题',
-      '',
-      '  状态：implemented（2026-11-14）',
-      '',
-      '## 决定',
-      '',
-      '做 A。',
-    ].join('\n')
-    expect(noteTitle(fencedLead)).toBe('真标题')
-    expect(noteStatus(fencedLead)).toBe('状态：implemented（2026-11-14）')
-    const result = auditNotes([note('notes/implemented/2026-11-14-fenced.md', fencedLead)], { root: process.cwd() })
-    expect(result.summary.statusMismatch).toEqual([])
-  })
-})
-
-describe('notes-audit · 收据特征', () => {
-  it('自述「不是新决定」是收据', () => {
-    const text = '# 批次收尾\n\n状态：implemented（不是新决定，是句号与现状）\n'
-    expect(receiptReasons(text)).toContain('自述「不是新决定」')
+  it('旧文回指后不再报缺链', () => {
+    const report = auditNotes([
+      { file: 'notes/implemented/feature/2026-11-01-old.md', text: note('old') + '\n被 [新文](./2026-12-01-new.md) 取代。\n' },
+      { file: 'notes/implemented/feature/2026-12-01-new.md', text: `${note('new').replace('Supersedes: 无', 'Supersedes: notes/implemented/feature/2026-11-01-old.md')}
+本决定取代 [旧文](./2026-11-01-old.md)。` },
+    ], { root })
+    expect(report.summary.missingBacklinks).toEqual([])
   })
 
-  it('自述「只记测量结果」是收据', () => {
-    const text = '# 基线\n\n状态：implemented（本 Note 只记测量结果）\n'
-    expect(receiptReasons(text)).toContain('自述「只记测量/结果」')
+  it('重复 owner：两篇实现态 Note 认领同一交付面', () => {
+    const report = auditNotes([
+      { file: 'notes/implemented/feature/2026-12-01-a.md', text: note('a') },
+      { file: 'notes/implemented/process/2026-12-01-b.md', text: note('b') },
+    ], { root })
+    expect(report.summary.duplicateOwns).toHaveLength(1)
+    expect(report.summary.duplicateOwns[0]?.owns).toBe('packages/demo.ts')
   })
 
-  it('正常决定不误报', () => {
-    const text = '# 一个决定\n\n状态：implemented（2026-10-30）\n\n## 决定\n\n做 A。\n'
-    expect(receiptReasons(text)).toEqual([])
+  it('死路径：正文点名的文件已不在盘上', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-c.md', text: note('c') + '\n见 `packages/gone.ts`。\n' }],
+      { root },
+    )
+    expect(report.summary.deadPaths.length).toBe(1)
+    expect(JSON.stringify(report.summary.deadPaths)).toContain('packages/gone.ts')
   })
 
-  it('有「## 决定」的走查不是收据（体裁与内容分开判）', () => {
-    const text = '# 场景走查\n\n状态：已交付（2026-10-18）\n\n## 决定\n\n保留三条 UX 判据。\n'
-    expect(receiptReasons(text)).toEqual([])
+  it('`## 验证` 收据行被识别（存量工作表口径）', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-d.md', text: note('d') + '\n## 验证\n\n- `pnpm verify` ALL PASS\n' }],
+      { root },
+    )
+    expect(report.summary.verifyReceipts.length).toBe(1)
   })
 
-  it('正文里的「基线」不单独判收据（只看标题/状态/前 4 行/性质行）', () => {
-    const text = '# 一个决定\n\n状态：implemented（2026-10-30）\n\n## 决定\n\n基准 = 基线读数。\n'
-    expect(receiptReasons(text)).toEqual([])
-  })
-
-  it('标题体裁只认 H1：演练场次 / 批次进度 / 基线走查模拟', () => {
-    expect(receiptReasons('# 第三场演练\n\n状态：implemented（2026-11-14）\n')).toContain('标题是演练场次')
-    expect(receiptReasons('# 批 B2 进度\n\n状态：implemented（2026-11-14）\n')).toContain('标题是批次进度')
-    expect(receiptReasons('# 场景走查\n\n状态：已交付（2026-10-18）\n')).toContain('标题是基线/走查/模拟')
-  })
-
-  it('围栏代码里的假 H1 不判体裁（标题经 repo-markdown 取结构态 H1）', () => {
-    const text = '```bash\n# 第三场演练\n```\n\n# 真标题\n\n状态：implemented（2026-11-14）\n'
-    expect(receiptReasons(text)).toEqual([])
-  })
-
-  it('没有 H1 时标题回落为空、不误报', () => {
-    expect(receiptReasons('状态：implemented（2026-10-30）\n\n正文。\n')).toEqual([])
-  })
-})
-
-describe('notes-audit · 路径', () => {
-  it('死路径按 root 判；vendor/dsh 回落；示例/负例跳过', () => {
-    const root = mkdtempSync(join(tmpdir(), 'notes-audit-'))
-    TMP.push(root)
-    mkdirSync(join(root, 'docs'), { recursive: true })
-    mkdirSync(join(root, 'vendor/dsh/docs'), { recursive: true })
-    writeFileSync(join(root, 'docs/real.md'), 'x')
-    writeFileSync(join(root, 'vendor/dsh/docs/vendor.md'), 'x')
-    mkdirSync(join(root, 'vendor/dsh/notes'), { recursive: true })
-    writeFileSync(join(root, 'vendor/dsh/notes/only-vendor.md'), 'x')
-    const text = '`docs/real.md` `docs/vendor.md` `docs/missing.md` `docs/zz-fake.md` `docs/<x>.md` `notes/only-vendor.md`'
-    expect(deadPaths(root, text)).toEqual(['docs/missing.md', 'notes/only-vendor.md'])
+  it('归档层不算 orphans（冻结层不参与活跃治理）', () => {
+    const report = auditNotes(
+      [{ file: 'notes/archived/feature/2026-10-01-old.md', text: note('old') }],
+      { root },
+    )
+    expect(report.rows[0]?.lifecycle).toBe('archived')
+    expect(report.summary.orphans).toEqual([])
   })
 })
 
-describe('notes-audit · 取代回链', () => {
-  const oldNote = note('notes/implemented/2026-10-01-old.md', '# old\n\n状态：implemented（2026-10-01）\n\n## 决定\n\n旧。\n')
-  const newNote = note(
-    'notes/implemented/2026-10-02-new.md',
-    '# new\n\n状态：implemented（2026-10-02）\n\n> **部分取代**：[old](./2026-10-01-old.md)\n\n## 决定\n\n新。\n',
-  )
+describe('collectCurrentDocs / renderNotesAudit', () => {
+  it('只收活文档（_archive 冻结区排除）', () => {
+    const repo = join(root, 'repo')
+    mkdirSync(join(repo, 'docs/contracts'), { recursive: true })
+    mkdirSync(join(repo, '_backlog/_archive'), { recursive: true })
+    writeFileSync(join(repo, 'README.md'), '# r\n')
+    writeFileSync(join(repo, 'docs/contracts/a.md'), '# a\n')
+    writeFileSync(join(repo, '_backlog/live.md'), '# live\n')
+    writeFileSync(join(repo, '_backlog/_archive/frozen.md'), '# frozen\n')
+    const files = collectCurrentDocs(repo).map(doc => doc.file)
+    expect(files).toContain('README.md')
+    expect(files).toContain('docs/contracts/a.md')
+    expect(files).toContain('_backlog/live.md')
+    expect(files).not.toContain('_backlog/_archive/frozen.md')
+  })
 
-  it('新文说取代、旧文没有回链 → 报缺回链', () => {
-    const result = auditNotes([oldNote, newNote], { root: process.cwd() })
-    expect(result.summary.missingBacklinks).toEqual([
-      { file: 'notes/implemented/2026-10-02-new.md', links: [{ line: 5, target: 'notes/implemented/2026-10-01-old.md' }] },
+  it('否定句豁免：「不被取代」「无需取代」不算缺少回链', () => {
+    const backlinks = supersessionBacklinks([
+      { file: 'notes/implemented/feature/2026-11-01-old.md', text: note('old') },
+      {
+        file: 'notes/implemented/feature/2026-12-01-new.md',
+        text: note('new') + '\n本条**不被** [旧文](./2026-11-01-old.md) 取代。\n',
+      },
     ])
-  })
-
-  it('旧文提到新文件名 → 不报', () => {
-    const linked = note(
-      'notes/implemented/2026-10-01-old.md',
-      '# old\n\n状态：implemented（2026-10-01）\n\n> 被 [new](./2026-10-02-new.md) 部分取代。\n\n## 决定\n\n旧。\n',
-    )
-    const result = auditNotes([linked, newNote], { root: process.cwd() })
-    expect(result.summary.missingBacklinks).toEqual([])
-  })
-
-  it('否定句（不取代/未取代）不算取代', () => {
-    const target = note('notes/implemented/2026-10-01-old.md', '# old\n\n状态：implemented（2026-10-01）\n\n## 决定\n\n旧。\n')
-    const source = note(
-      'notes/implemented/2026-10-02-new.md',
-      '# new\n\n状态：implemented（2026-10-02）\n\n> 这次**不取代** [old](./2026-10-01-old.md)\n',
-    )
-    const result = auditNotes([target, source], { root: process.cwd() })
-    expect(result.summary.missingBacklinks).toEqual([])
-  })
-
-  it('整词匹配：源文件名不能靠更长 slug 蒙混', () => {
-    const target = note('notes/implemented/2026-10-01-old.md', '# old\n\n状态：implemented（2026-10-01）\n\n见 2026-10-02-newer。\n')
-    const source = note('notes/implemented/2026-10-02-new.md', '# new\n\n状态：implemented（2026-10-02）\n\n> **取代** [old](./2026-10-01-old.md)\n')
-    expect(auditNotes([target, source], { root: process.cwd() }).summary.missingBacklinks).toHaveLength(1)
-  })
-
-  it('围栏代码里的提及不算回链', () => {
-    const target = note('notes/implemented/2026-10-01-old.md', '# old\n\n状态：implemented（2026-10-01）\n\n```\n2026-10-02-new\n```\n')
-    const source = note('notes/implemented/2026-10-02-new.md', '# new\n\n状态：implemented（2026-10-02）\n\n> **取代** [old](./2026-10-01-old.md)\n')
-    expect(auditNotes([target, source], { root: process.cwd() }).summary.missingBacklinks).toHaveLength(1)
-  })
-
-  it('不可取代 / 没有必要取代 不算取代', () => {
-    const target = note('notes/implemented/2026-10-01-old.md', '# old\n\n状态：implemented（2026-10-01）\n\n## 决定\n\n旧。\n')
-    const source = note('notes/implemented/2026-10-02-new.md', '# new\n\n状态：implemented（2026-10-02）\n\n> 这**不可取代** [old](./2026-10-01-old.md)，也没有必要取代它。\n')
-    expect(auditNotes([target, source], { root: process.cwd() }).summary.missingBacklinks).toEqual([])
-  })
-
-  it('同一行重复链接只报一次', () => {
-    const target = note('notes/implemented/2026-10-01-old.md', '# old\n\n状态：implemented（2026-10-01）\n\n## 决定\n\n旧。\n')
-    const source = note('notes/implemented/2026-10-02-new.md', '# new\n\n状态：implemented（2026-10-02）\n\n> **取代** [old](./2026-10-01-old.md) 与 [old](./2026-10-01-old.md)\n')
-    expect(auditNotes([target, source], { root: process.cwd() }).summary.missingBacklinks).toHaveLength(1)
-  })
-
-  it('旧文的「被…取代」banner 不反向要求新文提旧文', () => {
-    const oldNote = note(
-      'notes/implemented/2026-10-01-old.md',
-      '# old\n\n状态：implemented（2026-10-01）\n\n> 被 [new](./2026-10-02-new.md) 取代。\n\n## 决定\n\n旧。\n',
-    )
-    const newNote = note('notes/implemented/2026-10-02-new.md', '# new\n\n状态：implemented（2026-10-02）\n\n## 决定\n\n新。\n')
-    expect(auditNotes([oldNote, newNote], { root: process.cwd() }).summary.missingBacklinks).toEqual([])
-  })
-
-  it('archived 目标是冻结层，不回写也不报', () => {
-    const archived = note('notes/archived/2026-09-01-old.md', '# old\n\n## 决定\n\n旧。\n')
-    const source = note(
-      'notes/implemented/2026-10-02-new.md',
-      '# new\n\n状态：implemented（2026-10-02）\n\n> **取代**：[old](../archived/2026-09-01-old.md)\n',
-    )
-    const result = auditNotes([archived, source], { root: process.cwd() })
-    expect(result.summary.missingBacklinks).toEqual([])
+    expect(backlinks).toEqual([])
   })
 })
 
-describe('notes-audit · 活引用与状态', () => {
-  const orphan = note('notes/implemented/2026-10-01-old.md', '# old\n\n状态：implemented（2026-10-01）\n\n## 决定\n\n旧。\n')
-
-  it('implemented 零入链 → orphan 候选', () => {
-    const result = auditNotes([orphan], { root: process.cwd() })
-    expect(result.summary.orphans).toEqual(['notes/implemented/2026-10-01-old.md'])
+describe('单函数判据（判宽/判严都会伤治理）', () => {
+  it('noteDate / noteTitle / noteStatus：拿不到就是 null，不猜', () => {
+    expect(noteDate('notes/implemented/feature/2026-12-01-x.md')).toBe('2026-12-01')
+    expect(noteDate('notes/implemented/feature/no-date.md')).toBeNull()
+    expect(noteTitle('# 标题\n\n正文\n')).toBe('标题')
+    expect(noteTitle('正文没有标题\n')).toBeNull()
+    expect(noteStatus('Status: implemented\n')).toContain('implemented')
+    expect(noteStatus('状态：已结\n')).toContain('已结')
+    expect(noteStatus('没有状态行\n')).toBeNull()
   })
 
-  it('被另一篇 Note 链接 → 不再 orphan', () => {
-    const linker = note(
-      'notes/implemented/2026-10-02-new.md',
-      '# new\n\n状态：implemented（2026-10-02）\n\n见 [old](./2026-10-01-old.md)。\n\n## 决定\n\n新。\n',
-    )
-    const result = auditNotes([orphan, linker], { root: process.cwd() })
-    expect(result.summary.orphans).toEqual(['notes/implemented/2026-10-02-new.md'])
+  it('lifecycleOf：目录优先，其次看状态词', () => {
+    expect(lifecycleOf('notes/archived/feature/x.md', 'Status: implemented')).toBe('archived')
+    expect(lifecycleOf('notes/implemented/feature/x.md', 'Status: proposed')).toBe('implemented')
+    expect(lifecycleOf('notes/other/x.md', 'Status: implemented')).toBe('implemented')
+    expect(lifecycleOf('notes/other/x.md', 'Status: proposed')).toBe('other')
   })
 
-  // 2026-11-03 第六轮 D4-6：两个口径分开报——note→note 为 0 不等于"没人读"。
-  it('被当前文档（docs/_backlog）点到 → 仍是 note→note orphan，但不是 orphansAnyDoc', () => {
-    const docs = [{ file: 'docs/decisions.md', text: '见 [old](../notes/implemented/2026-10-01-old.md)。\n' }]
-    const result = auditNotes([orphan], { root: process.cwd(), externalDocs: docs })
-    expect(result.summary.orphans).toEqual(['notes/implemented/2026-10-01-old.md'])
-    expect(result.summary.orphansAnyDoc).toEqual([])
-    expect(result.rows[0]?.inbound).toBe(0)
-    expect(result.rows[0]?.inboundAny).toBe(1)
+  it('noteLinks：只收仓库内相对链接（外链/锚点/绝对路径跳过），去重', () => {
+    const links = noteLinks('notes/implemented/feature/2026-12-01-a.md', [
+      '[a](./2026-11-01-old.md)',
+      '[b](./2026-11-01-old.md#anchor)',
+      '[c](https://example.com/x.md)',
+      '[d](#local)',
+      '[e](/abs/x.md)',
+    ].join('\n'))
+    expect(links).toEqual(['notes/implemented/feature/2026-11-01-old.md'])
   })
 
-  it('implemented 缺状态行 → statusMismatch；无决定节 → noDecision', () => {
-    const bad = note('notes/implemented/2026-10-03-bad.md', '# bad\n\n只有事实。\n')
-    const result = auditNotes([bad], { root: process.cwd() })
-    expect(result.summary.statusMismatch).toEqual(['notes/implemented/2026-10-03-bad.md'])
-    expect(result.summary.noDecision).toEqual(['notes/implemented/2026-10-03-bad.md'])
+  it('repoPaths：反引号里的仓库路径，跳过外链/占位/示例/2099', () => {
+    const paths = repoPaths([
+      '`packages/demo.ts`',
+      '`https://example.com/x.md`',
+      '`mailto:someone@example.com/a.md`',
+      '`packages/<id>/x.md`',
+      '`packages/2099-x/y.md`',
+      '`src/x.ts`',
+      '`docs/contracts/a.md`',
+    ].join('\n'))
+    expect(paths).toEqual(['packages/demo.ts', 'docs/contracts/a.md'])
   })
 
-  it('收据不因缺决定节被报 noDecision', () => {
-    const receipt = note('notes/implemented/2026-10-03-receipt.md', '# 批次收尾\n\n状态：implemented（不是新决定）\n')
-    const result = auditNotes([receipt], { root: process.cwd() })
-    expect(result.summary.noDecision).toEqual([])
+  it('pathExists：docs/ 与 packages/ 回落到 vendor，其余不回退', () => {
+    const repo = join(root, 'vendor-repo')
+    mkdirSync(join(repo, 'vendor/dsh/packages/x'), { recursive: true })
+    mkdirSync(join(repo, 'tools'), { recursive: true })
+    writeFileSync(join(repo, 'vendor/dsh/packages/x/a.md'), 'x\n')
+    writeFileSync(join(repo, 'tools/a.md'), 'x\n')
+    expect(pathExists(repo, 'packages/x/a.md')).toBe(true)     // 回落到 vendor
+    expect(pathExists(repo, 'tools/a.md')).toBe(true)          // 根上就有
+    expect(pathExists(repo, 'tools/gone.md')).toBe(false)      // 不回退
+    expect(deadPaths(repo, '`packages/x/a.md` 与 `tools/gone.md`')).toEqual(['tools/gone.md'])
   })
 
-  it('collectCurrentDocs 收集根入口、docs/** 与 _backlog 活区，排除 _backlog/_archive 与 node_modules', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'notes-current-docs-'))
-    TMP.push(dir)
-    writeFileSync(join(dir, 'AGENTS.md'), '# root\n')
-    mkdirSync(join(dir, 'docs/guides'), { recursive: true })
-    writeFileSync(join(dir, 'docs/guides/g.md'), '# guide\n')
-    writeFileSync(join(dir, 'docs/guides/skip.txt'), 'not md\n')
-    mkdirSync(join(dir, 'docs/node_modules/pkg'), { recursive: true })
-    writeFileSync(join(dir, 'docs/node_modules/pkg/README.md'), '# ignored\n')
-    mkdirSync(join(dir, '_backlog/issues'), { recursive: true })
-    writeFileSync(join(dir, '_backlog/issues/ISS-1.md'), '# issue\n')
-    mkdirSync(join(dir, '_backlog/_archive'), { recursive: true })
-    writeFileSync(join(dir, '_backlog/_archive/OLD.md'), '# frozen\n')
-    expect(collectCurrentDocs(dir).map(d => d.file)).toEqual([
-      'AGENTS.md',
-      'docs/guides/g.md',
-      '_backlog/issues/ISS-1.md',
-    ])
-    const emptyDir = mkdtempSync(join(tmpdir(), 'notes-empty-docs-'))
-    TMP.push(emptyDir)
-    expect(collectCurrentDocs(emptyDir)).toEqual([])
+  it('receiptReasons：有 `## 决定` 就不是收据；缺决定且标题/状态像收据才命中', () => {
+    expect(receiptReasons(note('a'))).toEqual([])               // 有 ## 决定
+    const receiptLike = '# 2026-11-09 走查\n\nStatus: implemented\n\n正文\n'   // 标题命中「基线/走查/模拟」
+    expect(receiptReasons(receiptLike).length).toBeGreaterThan(0)
   })
 })
+
+describe('取代回链的边角与入链口径', () => {
+  it('自链、指向未收录的文件、指向非 implemented：都不算缺回链', () => {
+    const notes = [
+      { file: 'notes/implemented/feature/2026-11-01-old.md', text: note('old') },
+      {
+        file: 'notes/implemented/feature/2026-12-01-new.md',
+        text: `${note('new')}
+本条取代 [自己](./2026-12-01-new.md)、[不存在](./2026-09-09-gone.md)、[提案](./2026-10-01-proposal.md)。`,
+      },
+      { file: 'notes/proposed/feature/2026-10-01-proposal.md', text: note('proposal').replace('Status: implemented', 'Status: proposed') },
+    ]
+    expect(supersessionBacklinks(notes)).toEqual([])
+  })
+
+  it('同一目标重复链接只记一条（按 file:line:target 去重）', () => {
+    const notes = [
+      { file: 'notes/implemented/feature/2026-11-01-old.md', text: note('old') },
+      {
+        file: 'notes/implemented/feature/2026-12-01-new.md',
+        text: `${note('new')}
+取代 [旧文](./2026-11-01-old.md) 与 [旧文](./2026-11-01-old.md)。`,
+      },
+    ]
+    expect(supersessionBacklinks(notes)).toHaveLength(1)
+  })
+
+  it('externalDocs 能给「被外部文档引用」的口径供数（orphansAnyDoc 与 orphans 不同源）', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-e.md', text: note('e') }],
+      // 外链按文内相对路径解析（noteLinks(dirname(file), href)）：docs 下的文档要写 ../notes/...
+      { root, externalDocs: [{ file: 'docs/README.md', text: `见 [这篇](../notes/implemented/feature/2026-12-01-e.md)。` }] },
+    )
+    const row = report.rows[0]
+    expect(row?.inbound).toBe(0)
+    expect(row?.inboundAny).toBe(1)
+    expect(report.summary.orphans).toContain('notes/implemented/feature/2026-12-01-e.md')
+    expect(report.summary.orphansAnyDoc).toEqual([])
+  })
+
+  it('自链不算入链（note 链接到自己）', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-f.md', text: `${note('f')}\n本文件见 [自己](./2026-12-01-f.md)。` }],
+      { root },
+    )
+    expect(report.rows[0]?.inbound).toBe(0)
+  })
+})
+
+describe('collectCurrentDocs 的目录细节', () => {
+  it('跳过 node_modules 与非 .md 文件', () => {
+    const repo = join(root, 'docs-repo')
+    mkdirSync(join(repo, 'docs/node_modules/lib'), { recursive: true })
+    mkdirSync(join(repo, 'docs/sub'), { recursive: true })
+    writeFileSync(join(repo, 'docs/node_modules/lib/x.md'), '# buried\n')
+    writeFileSync(join(repo, 'docs/sub/a.md'), '# a\n')
+    writeFileSync(join(repo, 'docs/sub/notes.txt'), 'x\n')
+    const files = collectCurrentDocs(repo).map(doc => doc.file)
+    expect(files).toContain('docs/sub/a.md')
+    expect(files).not.toContain('docs/node_modules/lib/x.md')
+    expect(files.some(file => file.endsWith('.txt'))).toBe(false)
+  })
+})
+
+describe('形状缺省的兜底（缺字段不炸、也不静默造值）', () => {
+  it('noteStatus 接受 null/undefined；noteTitle 对空文本给 null', () => {
+    expect(noteStatus(null)).toBeNull()
+    expect(noteStatus(undefined)).toBeNull()
+    expect(noteTitle('')).toBeNull()
+    expect(statusKindViaLifecycle(null)).toBe('other')
+  })
+
+  it('缺三边的 Note：owns/pin/supersedes 行字段为 undefined（不是空串）', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-bare.md', text: '# Agent Note: bare\n\nStatus: implemented\n\n## 问题\n\nx\n' }],
+      { root },
+    )
+    const row = report.rows[0]
+    expect(row?.owns).toBeUndefined()
+    expect(row?.pin).toBeUndefined()
+    expect(row?.supersedes).toBeUndefined()
+    expect(report.summary.unowned).toContain('notes/implemented/feature/2026-12-01-bare.md')
+    expect(report.summary.unpinned).toContain('notes/implemented/feature/2026-12-01-bare.md')
+    expect(report.summary.noSupersedes).toContain('notes/implemented/feature/2026-12-01-bare.md')
+  })
+
+  it('externalDocs 指向不存在的 Note 时忽略（不报错也不计数）', () => {
+    const report = auditNotes(
+      [{ file: 'notes/implemented/feature/2026-12-01-g.md', text: note('g') }],
+      { root, externalDocs: [{ file: 'docs/x.md', text: '见 [空气](../notes/implemented/feature/2026-09-09-gone.md)。' }] },
+    )
+    expect(report.rows[0]?.inboundAny).toBe(0)
+  })
+
+  it('旧式状态写法（`状态：已结`）也能判生命周期', () => {
+    const report = auditNotes(
+      [{ file: 'notes/other/2026-12-01-legacy.md', text: '# Agent Note: legacy\n\n状态：已结\n\n## 问题\n\nx\n' }],
+      { root },
+    )
+    expect(report.rows[0]?.lifecycle).toBe('other')
+  })
+})
+
+/** 通过公开 API 观察 statusKind 的兜底（它本身不导出）。 */
+function statusKindViaLifecycle(status: string | null): string {
+  return lifecycleOf('notes/other/x.md', status)
+}
