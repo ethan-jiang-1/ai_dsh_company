@@ -226,6 +226,7 @@ try {
   //    角色会话会额外看见项目根/用户级技能集（`~/.agents/skills` 等），本条仍抓这个泄漏。
   // support preset 目前没有 skills 目录；worker-researcher 只读由 spec 守，smoke 只证明能挂载。
   const skillBearing = [...ROLES, ...SUPPORT_PRESETS.filter(preset => existsSync(join(ROOT, 'packages/company-pack/presets', preset, 'skills')))]
+  if (skillBearing.length === 0) throw new Error('preset-smoke: skillBearing 为空——无法校验角色 skills 隔离（fail-closed）')
   const skillResults = await Promise.all(skillBearing.map(async (role) => {
     try {
       const sessionId = sessionIds.get(role)
@@ -273,6 +274,7 @@ try {
   })
   const unexpectedForeign = foreign.filter(item => !expectedDisabledForeign.includes(item))
   await check(`client 模块闭包 lint（${String(closure.count)} 个模块，本包缺失 ${String(ours.length)}）`, async () => {
+    if (closure.count === 0) throw new Error('__DSH_BOOT__.entries 为空——无法校验 client 模块闭包（fail-closed）')
     if (ours.length > 0) throw new Error(`本包模块引用未知包名：${ours.join(', ')}`)
   })
   if (expectedDisabledForeign.length > 0) {

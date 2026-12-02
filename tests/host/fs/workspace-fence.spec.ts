@@ -16,6 +16,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { isCompanyPreset, registerWorkspaceFence } from '../../../packages/company-pack/src/host/fs/workspace-fence.ts'
 import { acceptableWhitelistRoot } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
+import { repositoryRoot as REPO_ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 type Exec = { name: string; arguments: unknown; agent?: unknown; signal?: AbortSignal }
 type Listener = (exec: Exec, next: () => Promise<PreToolDecision>) => Promise<PreToolDecision>
@@ -213,6 +214,54 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     expect(acceptableWhitelistRoot('/')).toBeUndefined()
     expect(acceptableWhitelistRoot('/opt')).toBeUndefined()
     expect(acceptableWhitelistRoot('/opt/knowledge/wiki')).toBe('/opt/knowledge/wiki')
+  })
+
+  it('零覆盖默认生产路径集成：不传任何 overrides，真默认 content/pack/methods/attachments/wiki 解析全部生效', async () => {
+    // 遵循 testing.md §3.7：围栏 spec 禁全量替换默认根——本用例以 `{}` 挂真默认实现。
+    const prodWs = join(root, 'prod-ws')
+    const prodWiki = join(root, 'prod-wiki')
+    const neighborWs = join(root, 'neighbor-ws')
+    const prodHome = join(root, 'prod-dsh-home')
+    for (const dir of [join(prodWs, '.dsh-company'), prodWiki, neighborWs, join(prodHome, 'attachments'), join(prodHome, 'company/methods/ceo/m'), join(prodHome, 'sessions/other-ws/s1')]) {
+      mkdirSync(dir, { recursive: true })
+    }
+    writeFileSync(join(prodWiki, 'index.md'), '# prod wiki\n')
+    writeFileSync(join(neighborWs, 'secret.md'), '# neighbor secret\n')
+    writeFileSync(join(prodWs, '.dsh-company/startup.json'), JSON.stringify({ v: 1, productType: null, deliveryMode: null, wiki: prodWiki }))
+
+    const prevDshHome = process.env.DSH_HOME
+    process.env.DSH_HOME = prodHome
+    try {
+      const ctx = new Context()
+      disposers.push(() => ctx.fiber.dispose())
+      const agentCtx = new Context()
+      disposers.push(() => agentCtx.fiber.dispose())
+      agentCtx.provide('agentPresets', { composedPreset: () => 'ceo' } as never)
+      ctx.provide('workingDirectory', { ensure: async () => prodWs } as never)
+      // 零 overrides：走真实 resolveContentDir / dirname(contentDir) / resolveDshHome / readStartupSettings
+      registerWorkspaceFence(ctx)
+
+      const listener: Listener = (exec, next) =>
+        (ctx as unknown as {
+          waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
+        }).waterfall(null, 'tools/pre-execute', exec, next)
+      const allowNext = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
+
+      // 真实 pack 内手册与角色技能放行
+      expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/content/AGENTS.md') }, prodWs), allowNext)).kind).toBe('allow')
+      expect((await listener(execFor(agentCtx, 'read', { file_path: join(REPO_ROOT, 'packages/company-pack/presets/ceo/skills/assembling-the-team/SKILL.md') }, prodWs), allowNext)).kind).toBe('allow')
+      // 真实 DSH_HOME 下的 attachments 与 company/methods 放行
+      expect((await listener(execFor(agentCtx, 'read_image', { file_path: join(prodHome, 'attachments/demo.png') }, prodWs), allowNext)).kind).toBe('allow')
+      expect((await listener(execFor(agentCtx, 'read', { file_path: join(prodHome, 'company/methods/ceo/m/SKILL.md') }, prodWs), allowNext)).kind).toBe('allow')
+      // 真实 startup.json 指向的外置 wiki 放行
+      expect((await listener(execFor(agentCtx, 'read', { file_path: join(prodWiki, 'index.md') }, prodWs), allowNext)).kind).toBe('allow')
+      // 真实 <DSH_HOME>/sessions 与邻居公司盘必须 deny
+      expect((await listener(execFor(agentCtx, 'read', { file_path: join(prodHome, 'sessions/other-ws/s1/session.v4.jsonl.zstd') }, prodWs), allowNext)).kind).toBe('deny')
+      expect((await listener(execFor(agentCtx, 'read', { file_path: join(neighborWs, 'secret.md') }, prodWs), allowNext)).kind).toBe('deny')
+    } finally {
+      if (prevDshHome === undefined) delete process.env.DSH_HOME
+      else process.env.DSH_HOME = prevDshHome
+    }
   })
 
   it('isCompanyPreset 覆盖六个角色 + 五个 support 档，其余 false', () => {

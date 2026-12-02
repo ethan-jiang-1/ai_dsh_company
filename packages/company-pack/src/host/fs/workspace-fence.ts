@@ -16,7 +16,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -66,8 +68,14 @@ export function isCompanyPreset(preset: string | undefined): boolean {
  * @param ctx - host 上下文。
  * @param overrides - 测试注入（pack 根、方法层/附件根、wiki 解析器、logger）。
  */
+/** 缺省解析 pack `content/`：打包态 `lib/index.js` 走 `../content/`，源码态 `src/host/fs/workspace-fence.ts` 回退三级到包根 `content/`。 */
+function defaultContentDir(): string {
+  const fromBundled = resolveContentDir(import.meta.url)
+  return existsSync(fromBundled) ? fromBundled : fileURLToPath(new URL('../../../content/', import.meta.url))
+}
+
 export function registerWorkspaceFence(ctx: Context, overrides: Partial<WorkspaceFenceDeps> = {}): void {
-  const contentDir = overrides.contentDir ?? resolveContentDir(import.meta.url)
+  const contentDir = overrides.contentDir ?? defaultContentDir()
   // 白名单收 **pack 根**而不是 `content/`：内容面明令成员用 `read` 读角色技能
   // （`content/generic/collaboration.md`：成员 skill 工具载不到角色技能，读 SKILL.md 是唯一补偿通路），
   // 而 `presets/` 是 `content/` 的兄弟目录。只放 content/ 会把 CEO 组队与成员读技能一起拦死。
