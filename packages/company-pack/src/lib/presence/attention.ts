@@ -15,6 +15,12 @@
 import { takeBounded } from '../shared/bounded.ts'
 import { isRecord } from '../shared/guards.ts'
 import { firstText } from '../shared/text.ts'
+import {
+  isPendingQuestionResult,
+  questionReplyCallId,
+  toolResultCallId,
+  type SessionEventDataLike,
+} from './session-events.ts'
 
 /** 注意力条目类别。 */
 export type AttentionKind = 'question' | 'approval' | 'escalation' | 'completion'
@@ -231,6 +237,11 @@ export function approvalFromPayload(
 export function pendingApprovals(events: readonly AttentionEventLike[], sessionId: string): PendingApprovals {
   const asked = new Map<string, AttentionItem>()
   for (const event of events) {
+    // DSH 审批严格限定在单轮 turn 内；崩溃/中断恢复只会补 turn/end，不会再有 approval/decided（BUG-436）。
+    if (event.type === 'turn/end') {
+      asked.clear()
+      continue
+    }
     const data = approvalFromPayload(event.data)
     if (data === null || data.id === undefined) continue
     if (event.type === 'approval/asked') {
@@ -441,7 +452,7 @@ export function buildQuestionCopy(
 export function pendingQuestions(events: readonly AttentionEventLike[], sessionId: string): readonly AttentionItem[] {
   const open = new Map<string, AttentionItem>()
   for (const event of events) {
-    const data = event.data as { callId?: unknown; name?: unknown; arguments?: unknown; id?: unknown } | null
+    const data = event.data as (SessionEventDataLike & { arguments?: unknown }) | null
     if (typeof data !== 'object' || data === null) continue
     if (event.type === 'tool/call' && data.name === ASK_TOOL_NAME && typeof data.callId === 'string' && data.callId !== '') {
       const copy = buildQuestionCopy(questionListOf(typeof data.arguments === 'string' ? data.arguments : undefined))
@@ -457,10 +468,17 @@ export function pendingQuestions(events: readonly AttentionEventLike[], sessionI
       })
       continue
     }
-    // 答案的两条落盘口径都认：tool/result（同 callId）与 user-questions/answered（同 id，或无匹配时按 FIFO 销最早未答问询）。
-    if (event.type === 'tool/result' && typeof data.callId === 'string') { open.delete(data.callId); continue }
-    if (event.type === 'user-questions/answered' && typeof data.id === 'string') {
-      if (!open.delete(data.id) && open.size > 0) open.delete(open.keys().next().value as string)
+    // 严格按 DSH v4 真实事件契约结算（BUG-432）：
+    // ① 非 pending / 非 TOOL_OUTCOME_UNKNOWN 的 `tool/result`（读 `data.message.toolCallId`）；
+    // ② 定时超时后的延迟回答：`user/message`（`source.kind === 'user-question-reply'` + `source.callId`）。
+    if (event.type === 'tool/result') {
+      const callId = toolResultCallId(data)
+      if (callId !== '' && !isPendingQuestionResult(data)) open.delete(callId)
+      continue
+    }
+    if (event.type === 'user/message') {
+      const replyId = questionReplyCallId(data)
+      if (replyId !== '') open.delete(replyId)
       continue
     }
   }

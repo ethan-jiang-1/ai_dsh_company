@@ -195,7 +195,7 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
           )
           events.push({ type: 'tool/call', time, data: { callId, name: ASK_TOOL_NAME, arguments: qPayload.argsJson } })
           if (settle) {
-            events.push({ type: 'tool/result', time: time + 1, data: { callId } })
+            events.push({ type: 'tool/result', time: time + 1, data: { turn: 1, step: 1, message: { toolCallId: callId, content: [{ type: 'text', text: 'ok' }] } } })
             await p
           } else {
             liveOpenCount += 1

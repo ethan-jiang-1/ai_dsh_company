@@ -24,6 +24,7 @@ export interface CompanySessionPulseSnapshot {
   readonly pendingSignoffs?: number
   readonly activeDelegations?: number
   readonly delegationCount?: number
+  readonly signoffCount?: number
   readonly presentedCount?: number
   readonly lastTurnEnd?: string
 }
@@ -49,8 +50,8 @@ export function countLiveTeamTasks(agentTeam: unknown): { readonly active: numbe
 /**
  * 推导会话的客观公司阶段（单一事实源，供侧栏微标 / 悬停卡 / 输入框按需控件 / HQ 工作台同源消费）：
  * - `delivered`：已有正式交付物落定（`presentedCount > 0`）；
- * - `initiative`：曾发起高管委派或团队协同（`delegationCount > 0` / `activeDelegations > 0` / `pendingSignoffs > 0` / 团队任务 > 0）；
- * - `normal`：普通纯对话（静默常态，无额外流程噪音）。
+ * - `initiative`：曾发起高管委派、团队协同或正式签批（`delegationCount > 0` / `activeDelegations > 0` / `signoffCount > 0` / 团队任务 > 0）；
+ * - `normal`：普通纯对话（静默常态，无额外流程噪音，普通 `ask_user_question` 不触发闪烁）。
  */
 export function deriveCompanySessionStage(values: Readonly<Record<string, unknown>> | undefined): CompanySessionStage {
   if (values === undefined) return 'normal'
@@ -59,7 +60,7 @@ export function deriveCompanySessionStage(values: Readonly<Record<string, unknow
   if (
     (pulse?.delegationCount ?? 0) > 0
     || (pulse?.activeDelegations ?? 0) > 0
-    || (pulse?.pendingSignoffs ?? 0) > 0
+    || (pulse?.signoffCount ?? 0) > 0
     || countLiveTeamTasks(values.agentTeam).total > 0
   ) {
     return 'initiative'
@@ -78,6 +79,7 @@ export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | 
   return typeof record.revision === 'number'
     || typeof record.presentedCount === 'number'
     || typeof record.delegationCount === 'number'
+    || typeof record.signoffCount === 'number'
     || typeof record.activeDelegations === 'number'
     || typeof record.pendingSignoffs === 'number'
     ? record as CompanySessionPulseSnapshot

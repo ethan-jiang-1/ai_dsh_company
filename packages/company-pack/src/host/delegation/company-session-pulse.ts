@@ -1,20 +1,31 @@
 /**
  * Host session projection: lightweight company session pulse (`companySessionPulse`).
  *
- * 将会话内高价值公司态势（待审批/问询、活跃委派、已交付 present 计数、最近回合终态、单调修订号）
- * 折成只读 wire 投影，自动通过 DSH `sessions.list` 的 `projectionValues` 推送到全部客户端视图，
- * 供待办/档案室/悬停脉搏卡/HQ 做事件驱动失效刷新，消除无差别后台盲轮询（W4）。
+ * 将会话内高价值公司态势（待审批/问询、活跃委派、累计委派、正式签批、已交付 present 计数、
+ * 最近回合终态、单调修订号）折成只读 wire 投影，自动通过 DSH `sessions.list` 的
+ * `projectionValues` 推送到全部客户端视图，供待办/档案室/悬停脉搏卡/HQ 做事件驱动失效刷新。
  *
  * 严格只消费 `vendor/dsh` `KNOWN_SESSION_EVENT_TYPES` 中的真实事件（零影子事件名）：
- * - `approval/asked` ↔ `approval/decided`（含 `request_signoff` 与其他需批工具，不与 `tool/call` 重复计数）
- * - `tool/call`(`ask_user_question`) ↔ `user/message`(`source.kind === 'user-question-reply'`) / `tool/result`
- * - `tool/call`（团队/子代理及 5 个命名高管委派工具）↔ `tool/result`
+ * - `approval/asked` ↔ `approval/decided`（并于 `turn/end` 清算当轮未决审批）
+ * - `tool/call`(`ask_user_question`) ↔ `tool/result`（排除 `pending: true` / `TOOL_OUTCOME_UNKNOWN`）/ `user/message`(`user-question-reply`)
+ * - 真实委派工具 `tool/call` ↔ `tool/result`（拦截/失败不计入 `delegationCount`；异步激活追至 `subagent-settled`）
+ * - 原生派发事件 `subagent/catalog`、`team/member`、`tool-workflow/run-start`/`run-end`
  * - `deliverables/presented` 与 `turn/end`
  *
  * 注册是可选贡献：没有 `sessionProjections` 的最小测试桩不挂，客户端按 absent 安全降级。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
+import {
+  COMPANY_DELEGATION_SPAWN_TOOLS,
+  isPendingQuestionResult,
+  questionReplyCallId,
+  subagentActivationChildId,
+  subagentSettledChildId,
+  toolResultCallId,
+  toolResultIsError,
+  type SessionEventDataLike,
+} from '../../lib/presence/session-events.ts'
 
 export const COMPANY_SESSION_PULSE_KEY = 'companySessionPulse'
 
@@ -25,29 +36,27 @@ export const COMPANY_SESSION_PULSE_EVENTS = [
   'approval/asked',
   'approval/decided',
   'user/message',
+  'subagent/catalog',
+  'team/member',
+  'tool-workflow/run-start',
+  'tool-workflow/run-end',
   'deliverables/presented',
   'turn/end',
 ] as const
 
 const MAX_TRACKED_IDS = 64
 const ASK_USER_QUESTION_TOOL = 'ask_user_question'
-const DELEGATION_SPAWN_TOOLS: ReadonlySet<string> = new Set([
-  'spawn_teammate',
-  'invoke_subagent',
-  'Agent',
-  'agent',
-  'vp_eng',
-  'vp_sales',
-  'vp_cmo',
-  'coo',
-  'cfo',
-])
+const REQUEST_SIGNOFF_TOOL = 'request_signoff'
+
+/** 全部真实挂载的委派派发工具（与 presets/* 及 subagent-retry 对账，零幽灵工具名）。 */
+export const DELEGATION_SPAWN_TOOLS = COMPANY_DELEGATION_SPAWN_TOOLS
 
 interface PulseState {
   readonly revision: number
   readonly pendingSignoffIds: readonly string[]
   readonly activeDelegationIds: readonly string[]
   readonly delegationCount: number
+  readonly signoffCount: number
   readonly presentedCount: number
   readonly lastTurnEnd?: string
 }
@@ -57,32 +66,14 @@ export interface CompanySessionPulseView {
   readonly pendingSignoffs: number
   readonly activeDelegations: number
   readonly delegationCount: number
+  readonly signoffCount: number
   readonly presentedCount: number
   readonly lastTurnEnd?: string
 }
 
-interface QuestionReplySourceLike {
-  readonly kind?: unknown
-  readonly callId?: unknown
-  readonly outcome?: unknown
-}
-
 interface PulseEventLike {
   readonly type: string
-  readonly data?: {
-    readonly id?: unknown
-    readonly callId?: unknown
-    readonly name?: unknown
-    readonly toolName?: unknown
-    readonly outcome?: unknown
-    readonly source?: QuestionReplySourceLike
-    readonly message?: {
-      readonly toolCallId?: unknown
-      readonly isError?: unknown
-      readonly source?: QuestionReplySourceLike
-    }
-    readonly reason?: { readonly kind?: unknown }
-  }
+  readonly data?: SessionEventDataLike
 }
 
 const stateSchema = z.object({
@@ -90,6 +81,7 @@ const stateSchema = z.object({
   pendingSignoffIds: z.array(z.string()),
   activeDelegationIds: z.array(z.string()),
   delegationCount: z.number().int().nonnegative(),
+  signoffCount: z.number().int().nonnegative(),
   presentedCount: z.number().int().nonnegative(),
   lastTurnEnd: z.string().optional(),
 }).strict()
@@ -99,6 +91,7 @@ const viewSchema = z.object({
   pendingSignoffs: z.number().int().nonnegative(),
   activeDelegations: z.number().int().nonnegative(),
   delegationCount: z.number().int().nonnegative(),
+  signoffCount: z.number().int().nonnegative(),
   presentedCount: z.number().int().nonnegative(),
   lastTurnEnd: z.string().optional(),
 }).strict()
@@ -114,10 +107,8 @@ function removeId(list: readonly string[], id: string): readonly string[] {
   return list.filter(entry => entry !== id)
 }
 
-function questionReplyCallId(data: PulseEventLike['data']): string {
-  const source = data?.source ?? data?.message?.source
-  if (source?.kind !== 'user-question-reply') return ''
-  return typeof source.callId === 'string' ? source.callId : ''
+function hasPendingCall(activeDelegationIds: readonly string[]): boolean {
+  return activeDelegationIds.some(entry => entry.startsWith('call:'))
 }
 
 export const companySessionPulseDefinition = {
@@ -128,6 +119,7 @@ export const companySessionPulseDefinition = {
     pendingSignoffIds: [],
     activeDelegationIds: [],
     delegationCount: 0,
+    signoffCount: 0,
     presentedCount: 0,
   }),
   apply: (state: PulseState, event: PulseEventLike): PulseState => {
@@ -145,28 +137,92 @@ export const companySessionPulseDefinition = {
           }
         }
         if (DELEGATION_SPAWN_TOOLS.has(name)) {
-          const alreadyActive = state.activeDelegationIds.includes(callId)
+          // BUG-435：DSH 先写 tool/call 再做 compliance-guards / pre-execute；只登记在途 call，
+          // 等 tool/result(isError !== true) 或原生派发事件确认生效后再递增 delegationCount。
           return {
             ...state,
             revision: state.revision + 1,
-            activeDelegationIds: appendBounded(state.activeDelegationIds, callId),
-            delegationCount: alreadyActive ? state.delegationCount : state.delegationCount + 1,
+            activeDelegationIds: appendBounded(state.activeDelegationIds, `call:${callId}`),
           }
         }
         return state
       }
       case 'tool/result': {
-        const callId = typeof event.data?.message?.toolCallId === 'string'
-          ? event.data.message.toolCallId
-          : (typeof event.data?.callId === 'string' ? event.data.callId : '')
+        const callId = toolResultCallId(event.data)
         if (callId === '') return state
-        const nextSignoffs = removeId(state.pendingSignoffIds, `q:${callId}`)
-        const nextDelegations = removeId(state.activeDelegationIds, callId)
-        if (nextSignoffs === state.pendingSignoffIds && nextDelegations === state.activeDelegationIds) return state
+        const nextSignoffs = isPendingQuestionResult(event.data)
+          ? state.pendingSignoffIds
+          : removeId(state.pendingSignoffIds, `q:${callId}`)
+        const callKey = `call:${callId}`
+        const hadPendingDelegation = state.activeDelegationIds.includes(callKey)
+        let nextDelegations = removeId(state.activeDelegationIds, callKey)
+        let nextDelegationCount = state.delegationCount
+        if (hadPendingDelegation && !toolResultIsError(event.data)) {
+          nextDelegationCount += 1
+          const childId = subagentActivationChildId(event.data)
+          if (childId !== '') {
+            // BUG-446：异步 subagent activation 返回后子会话仍在后台跑，转为跟踪 child:<id> 直至 subagent-settled。
+            nextDelegations = appendBounded(nextDelegations, `child:${childId}`)
+          }
+        }
+        if (
+          nextSignoffs === state.pendingSignoffIds
+          && nextDelegations === state.activeDelegationIds
+          && nextDelegationCount === state.delegationCount
+        ) {
+          return state
+        }
         return {
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs,
+          activeDelegationIds: nextDelegations,
+          delegationCount: nextDelegationCount,
+        }
+      }
+      case 'subagent/catalog': {
+        const childId = typeof event.data?.childId === 'string' ? event.data.childId : ''
+        if (childId === '' || hasPendingCall(state.activeDelegationIds)) return state
+        const childKey = `child:${childId}`
+        if (state.activeDelegationIds.includes(childKey)) return state
+        return {
+          ...state,
+          revision: state.revision + 1,
+          activeDelegationIds: appendBounded(state.activeDelegationIds, childKey),
+          delegationCount: state.delegationCount + 1,
+        }
+      }
+      case 'team/member': {
+        if (event.data?.member?.phase !== 'active' || hasPendingCall(state.activeDelegationIds)) return state
+        return {
+          ...state,
+          revision: state.revision + 1,
+          delegationCount: state.delegationCount + 1,
+        }
+      }
+      case 'tool-workflow/run-start': {
+        const runId = typeof event.data?.runId === 'string' ? event.data.runId : ''
+        if (runId === '') return state
+        const wfKey = `wf:${runId}`
+        const alreadyActive = state.activeDelegationIds.includes(wfKey)
+        if (alreadyActive) return state
+        return {
+          ...state,
+          revision: state.revision + 1,
+          activeDelegationIds: appendBounded(state.activeDelegationIds, wfKey),
+          delegationCount: hasPendingCall(state.activeDelegationIds)
+            ? state.delegationCount
+            : state.delegationCount + 1,
+        }
+      }
+      case 'tool-workflow/run-end': {
+        const runId = typeof event.data?.runId === 'string' ? event.data.runId : ''
+        if (runId === '') return state
+        const nextDelegations = removeId(state.activeDelegationIds, `wf:${runId}`)
+        if (nextDelegations === state.activeDelegationIds) return state
+        return {
+          ...state,
+          revision: state.revision + 1,
           activeDelegationIds: nextDelegations,
         }
       }
@@ -174,10 +230,12 @@ export const companySessionPulseDefinition = {
         const id = typeof event.data?.id === 'string' && event.data.id !== ''
           ? `apr:${event.data.id}`
           : `apr:${String(state.revision + 1)}`
+        const isFormalSignoff = event.data?.toolName === REQUEST_SIGNOFF_TOOL
         return {
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: appendBounded(state.pendingSignoffIds, id),
+          signoffCount: isFormalSignoff ? state.signoffCount + 1 : state.signoffCount,
         }
       }
       case 'approval/decided': {
@@ -191,13 +249,19 @@ export const companySessionPulseDefinition = {
       }
       case 'user/message': {
         const replyCallId = questionReplyCallId(event.data)
-        if (replyCallId === '') return state
-        const nextSignoffs = removeId(state.pendingSignoffIds, `q:${replyCallId}`)
-        if (nextSignoffs === state.pendingSignoffIds) return state
+        const settledChildId = subagentSettledChildId(event.data)
+        const nextSignoffs = replyCallId === ''
+          ? state.pendingSignoffIds
+          : removeId(state.pendingSignoffIds, `q:${replyCallId}`)
+        const nextDelegations = settledChildId === ''
+          ? state.activeDelegationIds
+          : removeId(state.activeDelegationIds, `child:${settledChildId}`)
+        if (nextSignoffs === state.pendingSignoffIds && nextDelegations === state.activeDelegationIds) return state
         return {
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs,
+          activeDelegationIds: nextDelegations,
         }
       }
       case 'deliverables/presented':
@@ -208,9 +272,14 @@ export const companySessionPulseDefinition = {
         }
       case 'turn/end': {
         const kind = typeof event.data?.reason?.kind === 'string' ? event.data.reason.kind : undefined
+        // BUG-436：turn/end 清算当轮 apr:* 未决审批与卡住的同步 call:*，但保留可跨 turn 存活的定时 q:* 与后台 child:*/wf:*。
+        const nextSignoffs = state.pendingSignoffIds.filter(entry => !entry.startsWith('apr:'))
+        const nextDelegations = state.activeDelegationIds.filter(entry => !entry.startsWith('call:'))
         return {
           ...state,
           revision: state.revision + 1,
+          pendingSignoffIds: nextSignoffs.length === state.pendingSignoffIds.length ? state.pendingSignoffIds : nextSignoffs,
+          activeDelegationIds: nextDelegations.length === state.activeDelegationIds.length ? state.activeDelegationIds : nextDelegations,
           ...(kind === undefined ? {} : { lastTurnEnd: kind }),
         }
       }
@@ -225,11 +294,12 @@ export const companySessionPulseDefinition = {
       pendingSignoffs: state.pendingSignoffIds.length,
       activeDelegations: state.activeDelegationIds.length,
       delegationCount: state.delegationCount,
+      signoffCount: state.signoffCount,
       presentedCount: state.presentedCount,
       ...(state.lastTurnEnd === undefined ? {} : { lastTurnEnd: state.lastTurnEnd }),
     }),
   },
-  stateVersion: 2,
+  stateVersion: 3,
 } as const
 
 /**

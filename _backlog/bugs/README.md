@@ -27,11 +27,20 @@
 - [BUG-446](BUG-446-hq-leaks-standard-sessions-and-active-delegations-zero-immediately.md)（`P2` · `调查中` · 2026-12-04）— HQ 未过滤非公司 `standard` 会话（污染计数且可启动非公司培养会话）及 `activeDelegations` 异步派发后毫秒归零。
 - [BUG-447](BUG-447-manager-copy-pluralization-scope-and-a11y-gaps.md)（`P2` · `调查中` · 2026-12-04）— 管理者文案与双语细节残留（英文单复数错、策略空态作用域写错、中文夹杂 `veto`/旧黑话、按钮无障碍名缺失）。
 
-**按根因聚类（2026-12-04 新界面探索批，供后续授权排期）**：
+**按根因聚类（2026-12-04 新界面探索批，已由用户授权整批按根因聚类自主修复）**：
 - **组 1 · 会话事件契约与待办/脉搏投影**（`BUG-432` + `BUG-433` + `BUG-434` + `BUG-435` + `BUG-436` + `BUG-437` + `BUG-446`）：`attention.ts` 与 `company-session-pulse.ts` 对真实 DSH v4 事件形状、timed 问询、异步委派工具集、失败拦截与 `turn/end` 结算未对齐；
 - **组 2 · 跨会话隔离、归档过滤与多工作区一致性**（`BUG-438` + `BUG-439` + `BUG-444` + `BUG-445`）：归档会话漏入跨会话待办、非公司 `standard` 会话穿透策略按钮与 HQ、非启动工作区缺成品索引、非 CEO 跨面谓词/身份错位；
 - **组 3 · 视觉对比度、窄屏几何、无障碍与双语文案**（`BUG-440` + `BUG-441` + `BUG-447`）：浅/深色信号与固定深底 HoverCard 对比度、`390px` 输入框左槽溢出、WAI-ARIA 标注与管理者术语/单复数收口；
 - **组 4 · 全员高管轻重分流与真模型评估语料对齐**（`BUG-442` + `BUG-443`）：其余 5 位高管直聊轻重分流同步，以及 Eval 语料与生产委派/草稿规则对齐。
+
+## 修复交接 · 2026-12-04 新界面探索批
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| 1 | BUG-432 / BUG-433 / BUG-434 / BUG-435 / BUG-436 / BUG-437 / BUG-446 | `attention.ts`、`company-session-pulse.ts` 与 `workspace-text.ts` 对 DSH v4 `tool/result`/`user-question-reply`/`subagent-settled`、`mode: timed`、`activation`/异步委派生命周期、`turn/end` 审批清算及 `signoffCount` 未对齐 | 抽共享 DSH v4 事件解析原语 `src/lib/presence/session-events.ts`，统一 `pendingQuestions`/`pendingApprovals`/`companySessionPulse` 与 `deriveCompanySessionStage` | 1 | `tests/client/wiring/attention.spec.ts` + `tests/host/delegation/company-session-pulse.spec.ts`（见各卡修复证据） |
+| 2 | BUG-438 / BUG-439 / BUG-444 / BUG-445 / BUG-446(part1) | 跨会话历史扫描漏 `archivedSessionIds`、`StrategyButton`/HQ 漏 `isRoleId` 守卫、非启动工作区冷启漏 `deliverables-index.json`、非 CEO 阶段徽标覆盖角色标且菜单与 HQ 谓词分叉 | `historyCandidates` 增加 `excludeIds` 并全链路接入、`StrategyButton`/HQ 严守 `isRoleId`、Host 补建多工作区成品索引、`RoleBadge` 保留角色身份且 `SessionRowHqMenuItem` 对齐 HQ | 2 | `tests/client/ux/company-hq.spec.ts` + `session-chrome.spec.ts` + `strategy-panel.spec.ts` + `tests/host/index/` |
+| 3 | BUG-440 / BUG-441 / BUG-447 | 侧栏信号与固定深底 HoverCard `Tag[tone=info]` 对比度不足、窄屏左槽缺 `min-width: 0` 与 `28px` 齐高、`RoleBadge`/`CommandScopeHint`/HQ 缺 ARIA、双语文案与死键未收口 | `styles.ts` 用自适应高对比令牌与弹性截断、`RoleBadge`/`CommandScopeHint`/`ambient-chrome`/`company-hq` 补 ARIA、`locales.ts` 补单复数并清理 14 个死键与旧黑话 | 3 | `tests/client/ui/client-css.spec.ts` + `role-badge.spec.ts` + `command-scope-hint.spec.ts` + `ui-scene.entry.mjs` |
+| 4 | BUG-442 / BUG-443 | 除 CEO 外 5 位高管仍强制每轮读 `CHARTER`+3 篇日记并写纪要；行为评估语料 `ceo-no-ghostwriting-cmo*`/`ceo-product-def-two-piece*` 与现行单职能 `vp_cmo` 及合法过程稿规则冲突 | 5 位高管 persona 同步轻重自适应分流并刷新 replay sidecars；对齐语料单职能委派里程碑与过程稿/`playwright-mcp` 白名单（严守 `kb/`/`org.md` `Mb>=1`） | 4 | `tests/presets/presets.spec.ts` + `preset.entry.mjs` + `replay.e2e.mjs` + `tests/tools/behavior-eval-corpus.spec.ts` |
 
 （历史已结：`BUG-425..430` 均已修毕带证迁入 `fixed_bugs/`，`BUG-431` 误报已结；`BUG-412..423` 共 12 张已修毕迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)。）
 

@@ -1,0 +1,121 @@
+/**
+ * DSH v4 会话事件纯解析原语（host `companySessionPulse` 与 client/lib `attention` 唯一事实源）。
+ *
+ * 严格对齐 `vendor/dsh` 真实事件载荷：
+ * - `tool/result`: `data.message.toolCallId`（回落 `data.message.source.callId`），禁止读取不存在的 `data.callId`；
+ * - `ask_user_question` 定时超时中间态：`error.code === 'TOOL_OUTCOME_UNKNOWN'` 或 `message.content` 首段 JSON `{ pending: true }`；
+ * - 问询晚答：`user/message` 的 `source.kind === 'user-question-reply'` + `source.callId`；
+ * - 子代理异步激活与终态回执：`{ kind: 'activation', subagentId }` 与 `user/message` 的 `source.kind === 'subagent-settled'` + `source.senderSessionId`。
+ */
+
+/**
+ * 全部真实挂载的委派派发工具（`companySessionPulse` 与 `companyTurnSummary` 唯一事实源，零幽灵工具名）。
+ */
+export const COMPANY_DELEGATION_SPAWN_TOOLS: ReadonlySet<string> = new Set([
+  'vp_eng',
+  'vp_sales',
+  'vp_cmo',
+  'coo',
+  'cfo',
+  'subagent_research',
+  'subagent',
+  'subagent_fork',
+  'subagent_retry',
+  'quality_loop_produce',
+  'quality_loop_verify',
+  'workflow',
+  'spawn_teammate',
+])
+
+export interface EventSourceLike {
+  readonly kind?: unknown
+  readonly callId?: unknown
+  readonly outcome?: unknown
+  readonly senderSessionId?: unknown
+}
+
+export interface EventContentBlockLike {
+  readonly type?: unknown
+  readonly text?: unknown
+}
+
+export interface SessionEventDataLike {
+  readonly id?: unknown
+  readonly callId?: unknown
+  readonly childId?: unknown
+  readonly runId?: unknown
+  readonly name?: unknown
+  readonly toolName?: unknown
+  readonly outcome?: unknown
+  readonly source?: EventSourceLike
+  readonly error?: { readonly code?: unknown }
+  readonly message?: {
+    readonly toolCallId?: unknown
+    readonly isError?: unknown
+    readonly source?: EventSourceLike
+    readonly content?: readonly EventContentBlockLike[]
+  }
+  readonly member?: {
+    readonly id?: unknown
+    readonly phase?: unknown
+  }
+  readonly reason?: { readonly kind?: unknown }
+}
+
+function firstTextJsonRecord(content: readonly EventContentBlockLike[] | undefined): Record<string, unknown> | null {
+  if (!Array.isArray(content)) return null
+  const textBlock = content.find(block => block?.type === 'text' && typeof block.text === 'string')
+  if (typeof textBlock?.text !== 'string') return null
+  try {
+    const parsed: unknown = JSON.parse(textBlock.text)
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+/** 从真实 DSH v4 `tool/result` 载荷提取 `callId`（只读 `message.toolCallId` / `message.source.callId`）。 */
+export function toolResultCallId(data: SessionEventDataLike | null | undefined): string {
+  const toolCallId = data?.message?.toolCallId
+  if (typeof toolCallId === 'string' && toolCallId !== '') return toolCallId
+  const sourceCallId = data?.message?.source?.callId
+  return typeof sourceCallId === 'string' && sourceCallId !== '' ? sourceCallId : ''
+}
+
+/** 判断 `tool/result` 是否失败或被中断/拦截。 */
+export function toolResultIsError(data: SessionEventDataLike | null | undefined): boolean {
+  return data?.message?.isError === true || data?.error !== undefined
+}
+
+/**
+ * 判断 `ask_user_question` 的 `tool/result` 是否仍处于定时挂起中间态（`continued`）：
+ * 对齐 `vendor/dsh/packages/interaction/user-questions/src/projection.ts` (`isPendingResult || TOOL_OUTCOME_UNKNOWN`)。
+ */
+export function isPendingQuestionResult(data: SessionEventDataLike | null | undefined): boolean {
+  if (data?.error?.code === 'TOOL_OUTCOME_UNKNOWN') return true
+  const payload = firstTextJsonRecord(data?.message?.content)
+  return payload?.pending === true
+}
+
+/** 从 `user/message` 提取定时问询延迟回答的 `callId`（`source.kind === 'user-question-reply'`）。 */
+export function questionReplyCallId(data: SessionEventDataLike | null | undefined): string {
+  const source = data?.source ?? data?.message?.source
+  if (source?.kind !== 'user-question-reply') return ''
+  return typeof source.callId === 'string' && source.callId !== '' ? source.callId : ''
+}
+
+/** 从 `dsh-tool-subagent` 的 `tool/result` 内容提取异步子代理会话 ID（`{ kind: 'activation', subagentId }`）。 */
+export function subagentActivationChildId(data: SessionEventDataLike | null | undefined): string {
+  const payload = firstTextJsonRecord(data?.message?.content)
+  if (payload?.kind !== 'activation') return ''
+  return typeof payload.subagentId === 'string' && payload.subagentId !== '' ? payload.subagentId : ''
+}
+
+/** 从 `user/message` 提取子代理终态通知的 `senderSessionId`（`source.kind === 'subagent-settled'`）。 */
+export function subagentSettledChildId(data: SessionEventDataLike | null | undefined): string {
+  const source = data?.source ?? data?.message?.source
+  if (source?.kind !== 'subagent-settled') return ''
+  return typeof source.senderSessionId === 'string' && source.senderSessionId !== '' ? source.senderSessionId : ''
+}

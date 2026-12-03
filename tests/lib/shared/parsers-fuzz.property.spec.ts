@@ -392,7 +392,7 @@ describe('6. attention 解析与有界重建畸形 Fuzz', () => {
           expectedOpenQuestions.add(callId)
         } else if (kind === 'q-result') {
           const callId = `q-${String(step % 9)}`
-          events.push({ type: 'tool/result', time: step + 100, data: { callId } })
+          events.push({ type: 'tool/result', time: step + 100, data: { turn: 1, step: 1, message: { toolCallId: callId, content: [{ type: 'text', text: 'ok' }] } } })
           expectedOpenQuestions.delete(callId)
         } else {
           events.push({ type: 'turn/start', time: step, data: {} })

@@ -90,7 +90,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
         's-idle': { values: { agentPreset: 'cfo' } },
         's-ceo-plain': { values: { agentPreset: 'ceo' } },
         's-delegated-only': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } },
-        's-signoff-only': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 0, pendingSignoffs: 1, presentedCount: 0 } } },
+        's-signoff-only': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 0, signoffCount: 1, pendingSignoffs: 1, presentedCount: 0 } } },
         's-delivered': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 1 } } },
       },
     })

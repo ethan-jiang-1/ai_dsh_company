@@ -334,14 +334,19 @@ describe('pendingApprovals：上限与计数（BUG-320）', () => {
   })
 })
 
-// 问询也要能从历史重建（BUG-319）：日志里问询是 ask_user_question 的 tool/call，
-// 答案以同 callId 的 tool/result 落回；没有配对结果的就是「问了没答」。
+// 答案以真实 DSH v4 事件落盘（BUG-319 / BUG-432）：tool/result.data.message.toolCallId（排除 pending: true / TOOL_OUTCOME_UNKNOWN）
+// 与 user/message(source.kind === 'user-question-reply')。
 // 负例留证 2026-11-23：`pendingAsks` 只返回审批后 `vitest run tests/client/wiring/attention.spec.ts` 4 failed（未答问询不出现）。BUG-319
-describe('pendingAsk/重建问询（BUG-319）', () => {
+// 负例留证 2026-12-04：pendingQuestions 若读不存在的 data.callId 或影子事件 user-questions/answered ⇒ 真实 DSH v4 已答问询永久滞留待办（BUG-432）；pendingApprovals 若不在 turn/end 清算 ⇒ 崩溃恢复后永久卡死（BUG-436）。BUG-432 BUG-436
+describe('pendingAsk/重建问询（BUG-319 / BUG-432 / BUG-436）', () => {
   const call = (callId: string, question: string, time: number) => ({
     type: 'tool/call' as const, time, data: { callId, name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question }] }) },
   })
-  const result = (callId: string, time: number) => ({ type: 'tool/result' as const, time, data: { callId } })
+  const result = (callId: string, time: number, text = '已确认') => ({
+    type: 'tool/result' as const,
+    time,
+    data: { turn: 1, step: 1, message: { role: 'tool', toolCallId: callId, source: { kind: 'tool', callId }, content: [{ type: 'text', text }] } },
+  })
 
   it('未答问询 ⇒ 进「等你处理」（刷新后仍在）', () => {
     const items = pendingAsks([call('c1', '要不要并行两条线？', 1000)], 's-1').items
@@ -350,8 +355,36 @@ describe('pendingAsk/重建问询（BUG-319）', () => {
     expect(items[0]?.what).toContain('并行')
   })
 
-  it('有配对的 result ⇒ 不出现（答过的不算）', () => {
+  it('BUG-432：真实 DSH v4 tool/result(data.message.toolCallId) 结算已答问询；timed pending:true 保持挂起直至 user-question-reply', () => {
     expect(pendingAsks([call('c1', '要不要并行？', 1000), result('c1', 2000)], 's-1').items).toHaveLength(0)
+
+    // 定时问询 120s 超时返回 pending: true，必须保持挂起；收到 user/message(user-question-reply) 后消账
+    const timedEvents = [
+      call('q-timed', '确认发布口径？', 1000),
+      result('q-timed', 2000, JSON.stringify({ pending: true, callId: 'q-timed' })),
+    ]
+    expect(pendingAsks(timedEvents, 's-1').items).toHaveLength(1)
+    expect(pendingAsks([
+      ...timedEvents,
+      { type: 'user/message', time: 3000, data: { source: { kind: 'user-question-reply', callId: 'q-timed', outcome: 'answered' } } },
+    ], 's-1').items).toHaveLength(0)
+
+    // TOOL_OUTCOME_UNKNOWN 同样保持定时问询挂起
+    expect(pendingAsks([
+      call('q-unk', '等待恢复回答？', 1000),
+      { type: 'tool/result', time: 2000, data: { turn: 1, step: 1, message: { toolCallId: 'q-unk' }, error: { name: 'ToolError', code: 'TOOL_OUTCOME_UNKNOWN' } } },
+    ], 's-1').items).toHaveLength(1)
+  })
+
+  it('BUG-436：turn/end 清算当轮未决 approval/asked，不误清跨回合定时 ask_user_question', () => {
+    const items = pendingAsks([
+      { type: 'approval/asked' as const, time: 1000, data: { id: 'apr-1', toolName: 'request_signoff', reason: 'budget' } },
+      call('q-timed', '跨回合继续等回答？', 1100),
+      result('q-timed', 1200, JSON.stringify({ pending: true, callId: 'q-timed' })),
+      { type: 'turn/end' as const, time: 1300, data: { reason: { kind: 'interrupted' } } },
+    ], 's-1').items
+    expect(items.map(i => i.kind)).toEqual(['question'])
+    expect(items[0]?.id).toBe('q-timed')
   })
 
   it('arguments 坏 / 缺问题 ⇒ question-missing token，仍算挂起（不静默丢）', () => {
@@ -397,10 +430,10 @@ describe('pendingAsks · 形状边角（重建问询）', () => {
     expect(items[0]?.detail).toBe('全文在这里')
   })
 
-  it('user-questions/answered 口径同样算「答过」', () => {
+  it('user/message(user-question-reply) 延迟回答同样算「答过」（不认影子事件 user-questions/answered）', () => {
     const items = pendingAsks([
       { type: 'tool/call', time: 1, data: { callId: 'c1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: 'q' }] }) } },
-      { type: 'user-questions/answered', time: 2, data: { id: 'c1' } },
+      { type: 'user/message', time: 2, data: { source: { kind: 'user-question-reply', callId: 'c1', outcome: 'answered' } } },
     ] as never, 's-1').items
     expect(items).toHaveLength(0)
   })
@@ -449,7 +482,6 @@ describe('mergeAttention · 跨源问询去重（BUG-325）', () => {
 
 // 多问题（BUG-331）：一次 ask_user_question 带 N 个问题 ⇒ 一条条目 + 「共 N 个问题」，detail 放全部。
 // 负例留证 2026-11-23：只读第一个问题后 `vitest run tests/client/wiring/attention.spec.ts` 1 failed（缺「共 N 个问题」）。BUG-331
-// 负例留证 2026-11-27：pendingQuestions 遇到 data.id !== callId 的 user-questions/answered 时不销最早未答问询 ⇒ 已答问询永挂待办（BUG-401）；按 FIFO 兜底消除后绿。BUG-401
 describe('pendingQuestions · 多问题请求（BUG-331）', () => {
   const call = (argumentsText: string) => ({ type: 'tool/call' as const, time: 1000, data: { callId: 'c1', name: 'ask_user_question', arguments: argumentsText } })
 
@@ -467,11 +499,11 @@ describe('pendingQuestions · 多问题请求（BUG-331）', () => {
     expect(item?.what).toBe('只有一个')
   })
 
-  it('BUG-401：user-questions/answered 仅带问答实例 id 且无 tool/result 时按 FIFO 消除未答问询（空池安全忽略）', () => {
+  it('无匹配 callId 的 user-question-reply 不会误消其它未答问询（精确 callId 对账）', () => {
     const items = pendingQuestions([
-      { type: 'user-questions/answered', time: 900, data: { id: 'orphan-answer' } },
+      { type: 'user/message', time: 900, data: { source: { kind: 'user-question-reply', callId: 'orphan-answer' } } },
       { type: 'tool/call', time: 1000, data: { callId: 'call-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: 'Q1?' }] }) } },
-      { type: 'user-questions/answered', time: 1050, data: { id: 'q-instance-99' } },
+      { type: 'user/message', time: 1050, data: { source: { kind: 'user-question-reply', callId: 'call-1' } } },
     ], 's-1')
     expect(items).toEqual([])
   })

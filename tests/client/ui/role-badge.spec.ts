@@ -113,9 +113,13 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
     expect(readCompanyPulse({ delegationCount: 1 })).toEqual({ delegationCount: 1 })
     expect(readCompanyPulse({ activeDelegations: 1 })).toEqual({ activeDelegations: 1 })
     expect(readCompanyPulse({ pendingSignoffs: 1 })).toEqual({ pendingSignoffs: 1 })
+    expect(readCompanyPulse({ signoffCount: 1 })).toEqual({ signoffCount: 1 })
     expect(deriveCompanySessionStage({ companySessionPulse: { delegationCount: 1 } })).toBe('initiative')
+    expect(deriveCompanySessionStage({ companySessionPulse: { signoffCount: 1 } })).toBe('initiative')
     expect(deriveCompanySessionStage({ companySessionPulse: { presentedCount: 1 } })).toBe('delivered')
     expect(deriveCompanySessionStage({ agentPreset: 'ceo' })).toBe('normal')
+    // 负例留证 2026-12-04：deriveCompanySessionStage 把任意 pendingSignoffs > 0 升格为 initiative ⇒ 普通轻聊问询闪烁错态；只认 signoffCount > 0 后绿。BUG-437
+    expect(deriveCompanySessionStage({ companySessionPulse: { delegationCount: 0, activeDelegations: 0, pendingSignoffs: 1, presentedCount: 0 } })).toBe('normal')
 
     const emit = (process.env as Record<string, string | undefined>).SIDEBAR_ROLE_MARK_EMIT
     if (emit !== undefined && emit !== '') {

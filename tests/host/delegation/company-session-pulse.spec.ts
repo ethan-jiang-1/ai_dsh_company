@@ -1,12 +1,13 @@
 /** Host `companySessionPulse` projection: read-only session pulse aligned to real DSH SessionEventMap (W4/W5). */
 import { Context } from '@deepseek-ai/cordis'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import {
   COMPANY_SESSION_PULSE_KEY,
   COMPANY_SESSION_PULSE_EVENTS,
+  DELEGATION_SPAWN_TOOLS,
   companySessionPulseDefinition,
   registerCompanySessionPulse,
 } from '../../../packages/company-pack/src/host/delegation/company-session-pulse.ts'
@@ -21,6 +22,28 @@ function readVendorKnownSessionEvents(): ReadonlySet<string> {
   return new Set([...block.matchAll(/'([^']+)'/g)].map(m => m[1]!))
 }
 
+function readRealPresetDelegationTools(): ReadonlySet<string> {
+  const found = new Set<string>(['subagent_retry', 'workflow', 'spawn_teammate'])
+  const presetsDir = join(ROOT, 'packages', 'company-pack', 'presets')
+  for (const entry of readdirSync(presetsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('_')) continue
+    const ymlPath = join(presetsDir, entry.name, 'agent.cordis.yml')
+    const raw = readFileSync(ymlPath, 'utf8')
+    for (const match of raw.matchAll(/toolName:\s*([a-z0-9_]+)/gi)) {
+      found.add(match[1]!)
+    }
+  }
+  return found
+}
+
+// 负例留证 2026-12-04：
+// - BUG-433：case 'tool/result' 无条件 removeId('q:' + callId) ⇒ pending:true 时 pendingSignoffs 归 0 且晚答不递增 revision；
+// - BUG-434：DELEGATION_SPAWN_TOOLS 漏掉 subagent_research/subagent/subagent_fork/subagent_retry/workflow/quality_loop_* ⇒ delegationCount 恒为 0；
+// - BUG-435：在 tool/call 提前递增 delegationCount 且忽略 tool/result.message.isError ⇒ 被拦截或取消的委派仍计 1；
+// - BUG-436：turn/end 不清理 apr:* ⇒ 崩溃恢复后 pendingSignoffs 永久 > 0；
+// - BUG-437：approval/asked 不区分 request_signoff ⇒ 普通工具审批触发 stage 误判；
+// - BUG-446：tool/result({ kind: 'activation', subagentId }) 直接清空 activeDelegationIds ⇒ 异步子代理执行期间 activeDelegations 恒为 0。
+//   BUG-433 BUG-434 BUG-435 BUG-436 BUG-437 BUG-446
 describe('companySessionPulse projection (W4)', () => {
   it('only listens to real DSH SessionEventMap event types (zero shadow event names)', () => {
     const known = readVendorKnownSessionEvents()
@@ -37,6 +60,7 @@ describe('companySessionPulse projection (W4)', () => {
       pendingSignoffs: 0,
       activeDelegations: 0,
       delegationCount: 0,
+      signoffCount: 0,
       presentedCount: 0,
     })
 
@@ -55,6 +79,7 @@ describe('companySessionPulse projection (W4)', () => {
     })
     // Must be 1 (NOT double-counted as 2!)
     expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(1)
     const revOnAsked = companySessionPulseDefinition.wire.view(state).revision
 
     // Real DSH decision event is 'approval/decided' (NOT 'approval/answered')
@@ -63,6 +88,7 @@ describe('companySessionPulse projection (W4)', () => {
       data: { id: 'apr-1', outcome: 'allowed-once' },
     })
     expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(1)
     expect(companySessionPulseDefinition.wire.view(state).revision).toBeGreaterThan(revOnAsked)
 
     state = companySessionPulseDefinition.apply(state, {
@@ -72,7 +98,7 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(0)
   })
 
-  it('tracks real ask_user_question tool calls settled by user-question-reply or tool/result', () => {
+  it('BUG-433：tracks real ask_user_question timed pending:true and TOOL_OUTCOME_UNKNOWN until user-question-reply', () => {
     let state = companySessionPulseDefinition.init()
     state = companySessionPulseDefinition.apply(state, {
       type: 'tool/call',
@@ -84,64 +110,172 @@ describe('companySessionPulse projection (W4)', () => {
     })
     expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(2)
 
-    // Settled via user/message with source.kind === 'user-question-reply'
+    // Timed 120s intermediate pending:true must NOT clear pendingSignoffs
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: 'q-1', content: [{ type: 'text', text: JSON.stringify({ pending: true, callId: 'q-1' }) }] } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(2)
+    const revBeforeReply = companySessionPulseDefinition.wire.view(state).revision
+
+    // Settled via late user/message(user-question-reply) and bumps revision
     state = companySessionPulseDefinition.apply(state, {
       type: 'user/message',
       data: { source: { kind: 'user-question-reply', callId: 'q-1', outcome: 'answered' } },
     })
     expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).revision).toBeGreaterThan(revBeforeReply)
 
-    // Settled via tool/result
+    // TOOL_OUTCOME_UNKNOWN keeps timed question pending until user-question-reply
     state = companySessionPulseDefinition.apply(state, {
       type: 'tool/result',
-      data: { message: { toolCallId: 'q-2', isError: false } },
+      data: { message: { toolCallId: 'q-2' }, error: { code: 'TOOL_OUTCOME_UNKNOWN' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(1)
+
+    // Settled via immediate non-pending tool/result
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: 'q-2', isError: false, content: [{ type: 'text', text: '{"answers":[]}' }] } },
     })
     expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(0)
   })
 
-  it('tracks all named executive delegation tools (DELEGATION_TOOL_KEYS), spawn_teammate, presented, and turn/end', () => {
+  it('BUG-434：tracks all real preset delegation tools and native events with zero ghost tool names', () => {
+    const presetTools = readRealPresetDelegationTools()
+    for (const toolName of presetTools) {
+      expect(DELEGATION_SPAWN_TOOLS.has(toolName), `missing real delegation tool: ${toolName}`).toBe(true)
+    }
+    for (const ghost of ['invoke_subagent', 'Agent', 'agent']) {
+      expect(DELEGATION_SPAWN_TOOLS.has(ghost), `ghost tool name still present: ${ghost}`).toBe(false)
+    }
+
     let state = companySessionPulseDefinition.init()
-    for (const [idx, toolName] of DELEGATION_TOOL_KEYS.entries()) {
+    const allReal = [
+      ...DELEGATION_TOOL_KEYS,
+      'spawn_teammate',
+      'subagent_research',
+      'subagent',
+      'subagent_fork',
+      'subagent_retry',
+      'quality_loop_produce',
+      'quality_loop_verify',
+      'workflow',
+    ]
+    for (const [idx, toolName] of allReal.entries()) {
       state = companySessionPulseDefinition.apply(state, {
         type: 'tool/call',
         data: { callId: `c-role-${String(idx)}`, name: toolName },
       })
     }
-    state = companySessionPulseDefinition.apply(state, {
-      type: 'tool/call',
-      data: { callId: 'c-team-1', name: 'spawn_teammate' },
-    })
-    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(DELEGATION_TOOL_KEYS.length + 1)
-    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(DELEGATION_TOOL_KEYS.length + 1)
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(allReal.length)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(0)
 
-    for (let idx = 0; idx < DELEGATION_TOOL_KEYS.length; idx++) {
+    for (let idx = 0; idx < allReal.length; idx++) {
       state = companySessionPulseDefinition.apply(state, {
         type: 'tool/result',
         data: { message: { toolCallId: `c-role-${String(idx)}`, isError: false } },
       })
     }
-    state = companySessionPulseDefinition.apply(state, {
-      type: 'tool/result',
-      data: { message: { toolCallId: 'c-team-1', isError: false } },
-    })
-    // Subtasks finished: activeDelegations drops to 0, while monotonic delegationCount stays > 0
     expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
-    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(DELEGATION_TOOL_KEYS.length + 1)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(allReal.length)
+
+    // Standalone native dispatch events also count cleanly without tool/call
+    let nativeState = companySessionPulseDefinition.init()
+    nativeState = companySessionPulseDefinition.apply(nativeState, {
+      type: 'subagent/catalog',
+      data: { childId: 'child-native-1' },
+    })
+    nativeState = companySessionPulseDefinition.apply(nativeState, {
+      type: 'tool-workflow/run-start',
+      data: { runId: 'wf-1' },
+    })
+    expect(companySessionPulseDefinition.wire.view(nativeState).activeDelegations).toBe(2)
+    expect(companySessionPulseDefinition.wire.view(nativeState).delegationCount).toBe(2)
+    nativeState = companySessionPulseDefinition.apply(nativeState, {
+      type: 'tool-workflow/run-end',
+      data: { runId: 'wf-1' },
+    })
+    nativeState = companySessionPulseDefinition.apply(nativeState, {
+      type: 'user/message',
+      data: { source: { kind: 'subagent-settled', senderSessionId: 'child-native-1' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(nativeState).activeDelegations).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(nativeState).delegationCount).toBe(2)
+
     state = companySessionPulseDefinition.apply(state, { type: 'deliverables/presented', data: {} })
     state = companySessionPulseDefinition.apply(state, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
 
     const view = companySessionPulseDefinition.wire.view(state)
     expect(view).toEqual({
-      revision: (DELEGATION_TOOL_KEYS.length + 1) * 2 + 2,
+      revision: allReal.length * 2 + 2,
       pendingSignoffs: 0,
       activeDelegations: 0,
-      delegationCount: DELEGATION_TOOL_KEYS.length + 1,
+      delegationCount: allReal.length,
+      signoffCount: 0,
       presentedCount: 1,
       lastTurnEnd: 'completed',
     })
-    expect(companySessionPulseDefinition.stateVersion).toBe(2)
+    expect(companySessionPulseDefinition.stateVersion).toBe(3)
     expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(view)).not.toThrow()
+  })
+
+  it('BUG-435：blocked or aborted delegation tool/call (isError: true or TOOL_ABORTED_BEFORE_DISPATCH) does not increment delegationCount', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'd-blocked', name: 'spawn_teammate' } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/result', data: { message: { toolCallId: 'd-blocked', isError: true } } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'd-abort', name: 'vp_cmo' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: 'd-abort' }, error: { code: 'TOOL_ABORTED_BEFORE_DISPATCH' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+  })
+
+  it('BUG-436 & BUG-437：turn/end clears apr:* approvals while preserving timed q:* questions, and generic approvals do not bump signoffCount', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, { type: 'approval/asked', data: { id: 'apr-bash', toolName: 'bash' } })
+    expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).signoffCount).toBe(0)
+
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'q-live', name: 'ask_user_question' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: { message: { toolCallId: 'q-live', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] } },
+    })
+    state = companySessionPulseDefinition.apply(state, { type: 'turn/end', data: { reason: { kind: 'interrupted' } } })
+    expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(1)
+  })
+
+  it('BUG-446：tracks async subagent activation through subagent-settled rather than zeroing on tool/result', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'c-sub', name: 'vp_eng' } })
+    state = companySessionPulseDefinition.apply(state, { type: 'subagent/catalog', data: { childId: 'child-eng-1' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-sub',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ kind: 'activation', subagentId: 'child-eng-1' }) }],
+        },
+      },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+
+    // Turn ends while subagent runs in background; activeDelegations must persist until subagent-settled
+    state = companySessionPulseDefinition.apply(state, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'user/message',
+      data: { source: { kind: 'subagent-settled', senderSessionId: 'child-eng-1' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
   })
 
   it('registers through optional sessionProjections seam and safely no-ops when absent', async () => {
@@ -172,7 +306,8 @@ describe('companySessionPulse projection (W4)', () => {
 
     state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'd-dup', name: 'spawn_teammate' } })
     state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'd-dup', name: 'spawn_teammate' } })
-    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/result', data: { message: { toolCallId: 'd-dup', isError: false } } })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
     expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
 
     expect(companySessionPulseDefinition.apply(state, { type: 'tool/result', data: {} })).toBe(state)

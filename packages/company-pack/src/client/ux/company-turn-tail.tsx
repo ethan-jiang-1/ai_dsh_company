@@ -14,7 +14,7 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
-import { DELEGATION_TOOL_KEYS } from '../wiring/delegation-keys.ts'
+import { COMPANY_DELEGATION_SPAWN_TOOLS } from '../../lib/presence/session-events.ts'
 import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../ui/TeamToolCard.tsx'
 import { COMPANY_NS } from '../locales.ts'
 
@@ -45,7 +45,6 @@ interface CompanyTurnState {
   readonly hasDeliverable: boolean
 }
 
-const DELEGATION_SET = new Set<string>(DELEGATION_TOOL_KEYS)
 const TEAM_SET = new Set<string>(TEAM_TOOL_KEYS)
 
 /** 判别一条工具名是否属于梦之队**实质**公司协同动作（过滤纯轮询噪声，保持普通回合安静）。 */
@@ -53,7 +52,7 @@ export function isCompanyTurnTool(name: string): boolean {
   if (QUIET_TEAM_TOOL_KEYS.has(name)) return false
   if (name === 'request_signoff' || name === 'present') return true
   if (name.startsWith('company_')) return true
-  return DELEGATION_SET.has(name) || TEAM_SET.has(name)
+  return COMPANY_DELEGATION_SPAWN_TOOLS.has(name) || TEAM_SET.has(name)
 }
 
 /** 回合级累积定义：`ctx.uiConversation.events.register`（严禁二次注册 `groups` `'chat'`）。 */
@@ -112,7 +111,7 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
       completedCallIds,
       completedTools,
       hasSignoff: state.hasSignoff || toolName === 'request_signoff',
-      hasDelegation: state.hasDelegation || DELEGATION_SET.has(toolName) || toolName === 'spawn_teammate',
+      hasDelegation: state.hasDelegation || COMPANY_DELEGATION_SPAWN_TOOLS.has(toolName),
       hasDeliverable: state.hasDeliverable || toolName === 'present',
     }
   },
