@@ -394,7 +394,7 @@ function HqCultivationWorkshop({
           await open(stored as SessionId)
           return
         } catch {
-          try { reference?.release() } catch { /* already released */ }
+          try { reference?.release() } catch { /* intentional-fallback: already released */ }
           reference = undefined
           // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
           if (cancelled) return
@@ -419,7 +419,7 @@ function HqCultivationWorkshop({
     return () => {
       cancelled = true
       releaseEmbedded?.()
-      try { reference?.release() } catch { /* already released */ }
+      try { reference?.release() } catch { /* intentional-fallback: already released */ }
     }
   }, [sessions, mainSessionId, hasCwd, cwd, viewerRole, shouldConnect, retryNonce, isKnownCultivationSession, onCultivationSessionCreated])
 

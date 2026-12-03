@@ -31,9 +31,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
 
-/** R4 可观测性/静默吞错棘轮上限（只降不升；2026-11-30 M4 从只读基线升级为阻断棘轮）。 */
+/** R4 可观测性/静默吞错棘轮上限（只降不升；2026-11-30 M4 从只读基线升级为阻断棘轮，2026-12-03 silentCatch 收零）。 */
 export const R4_RATCHET_CAPS = Object.freeze({
-  silentCatch: 44,
+  silentCatch: 0,
   failOpenUndefined: 52,
 })
 

@@ -54,14 +54,14 @@ Status: implemented
 ## 验证
 
 - 红：先给两条命令 spec 加 `../zz-outside` / `.` / `..` / `a/b` 用例（fixture 在
-  `.dsh-company/zz-outside/drafts`，checker 注入 spy）——修前 **2 failed**，实际读到根外并调用了 checker。
+  `.dsh-company/zz-outside/drafts`，checker 注入 spy）——修前 **失败**，实际读到根外并调用了 checker。
 - 绿：加 `resolveDeliverablePath` 后 `pnpm vitest run tests/host/commands/req-command.spec.ts
-  tests/host/commands/prd-command.spec.ts` = **20 passed**；`resolveDeliverablePath` 的越界分支
+  tests/host/commands/prd-command.spec.ts` = **通过**；`resolveDeliverablePath` 的越界分支
   在两个 spec 中各被四条 slug 覆盖。
 - 真入口：重建 pack（`tsc -b` + `tsdown`）并 `plugin add link:` 到 dev profile 后，
   `/req check ../zz-outside` → 非法目录名错误；`..%2Fzz-outside` / `.` / `..` 同样拒绝；
   `/req check 2026-11-10-probe-cmd-business-software` 仍 success（层 MRD/StRS/PRD、动议类型 business-software）。
-- 门禁：`pnpm verify` ALL PASS；`pnpm test` 173 files / 1440 tests（修复前）；`pnpm typecheck` 绿。
+- 门禁：`pnpm verify` 全绿；`pnpm test` 全量通过（修复前）；`pnpm typecheck` 绿。
   修复后的全量以收尾提交为准。
 
 ## 未验 / 未覆盖

@@ -40,15 +40,15 @@ Status: implemented
 ## 验证
 
 **红→绿（座位）**：把 `team: lead && !isSupportPreset(preset)` 恢复成 `team: lead`（并保留旧文案）→
-`tests/host/prompt/delegation-contracts.spec.ts` **2 failed / 5 passed**（CEO 文案 + worker root）；
-还原 → **7 passed**。
+`tests/host/prompt/delegation-contracts.spec.ts` **部分用例红后修绿**（CEO 文案 + worker root）；
+还原 → **通过**。
 
 **红→绿（文案）**：把 header 改回 `Channels not listed are not installed…` → CEO 用例红；还原绿。
 
-**新增守卫**：`tests/host/delegation/team-seat-guard.spec.ts` **4 passed**（worker 拒、ceo 不装、无 preset 不猜、纯理由函数）。
+**新增守卫**：`tests/host/delegation/team-seat-guard.spec.ts` **通过**（worker 拒、ceo 不装、无 preset 不猜、纯理由函数）。
 
-**全量**：`pnpm test` → **198 files / 1581 tests passed**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/0 errors；
-`pnpm verify` ALL PASS；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **ALL PASS（6 角色 + 5 非角色）**。
+**全量**：`pnpm test` → **全量通过**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/0 errors；
+`pnpm verify` 全绿；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **全绿（6 角色 + 5 非角色）**。
 
 **未跑/未证**：真模型会话里 support root 仍可能先尝试一次 `spawn_teammate` 再被 guard 拒（执行面成立；
 “模型不尝试”是行为面，单场不证）。`delegation-smoke --delegate` 未重跑（child 组合未改）。

@@ -14,7 +14,7 @@
 | 区 | 测什么 | 不证明什么 |
 |---|---|---|
 | [tests/host](./host/) | `src/host/` 的 keyless 逻辑与真文件集成；**目录名镜像 `src/host` 的组名**（同名对应；未对应的两侧目录在 [tests/repo/structure](./repo/structure/) 的镜像断言里带理由登记——目前跨 host/client 只剩三条：`contract/`、`index/`、`i18n/`） | Cordis 真装配、profile 挂载、会话级行为 |
-| [tests/lib](./lib/) · [tests/content](./content/) | `src/lib/` 纯逻辑（**目录名镜像 `src/lib` 的八组**：presence、cultivation、docs、deliverables、delegation、startup、accounting、shared）+ `content/` 形状与合同（模板头、产品类型包、交付模式包、编号合同、两轴 scenario） | Host 注册/装配、运行时注入行为 |
+| [tests/lib](./lib/) · [tests/content](./content/) | `src/lib/` 纯逻辑（**目录名镜像 `src/lib` 的八组**：presence、cultivation、docs、deliverables、delegation、startup、accounting、shared）+ `content/` 形状与合同（模板头、产品类型包、交付模式包、编号合同、两轴 scenario；[试点 Note](../notes/implemented/testing/2026-11-20-quality-prevention-contract-pilot.md)） | Host 注册/装配、运行时注入行为 |
 | [tests/client](./client/) | client 面板视图模型 + 静态渲染 + CSS 守卫；Lead/follow 适配器与 tab 注册目录（真实 Cordis `Context`/`SlotRegistry`）；多实例探活 disposer 契约；whole-client 档（真 `bootClient` × web profile bundle roster）覆盖 `apply` 组合与 fiber 卸载/重载。**目录名镜像 `src/client` 的组名**（同名对应；根只留 whole-client 组合 spec）；另有 `i18n/` 快速回归（字典/页签壳/缺省 locale），属性区，不镜像源码组 | 真浏览器渲染交互（→ client-load-smoke；真页面页签/错误环 → ui-scene-smoke） |
 | [tests/presets](./presets/) | persona / skills 声明内容；两轴 coverage（product-type 五件齐 + playbook + fixture / delivery-mode 经营侧方法 + workflow 分派 + awareness） | 组合装配与工具行实际生效（→ preset-smoke + 会话日志证据） |
 | [tests/repo](./repo/) · [tests/contract](./contract/) · [tests/tools](./tools/) · [tests/session](./session/) · [tests/evidence](./evidence/) · [tests/ui](./ui/) | 仓库合同（**按 owner 分六个子目录**：structure、pack、release、docs、budget、security——钉的是 `docs/`、`package.json`、`checks/` 与生成物，**没有单一的源码对象，所以不按源码分**；清单 = 目录本身）· 引擎合同与真值表 · 维护面纯逻辑（`tools/lib` 为主，兼 `checks`/`probes` 的纯函数） · 会话日志/诊断/探针驱动 · 协作与证据判据 · 页签目录（金样 = expected） | 运行时或 CLI 端到端行为 |
@@ -22,6 +22,7 @@
 | [tests/support](./support/) · [tests/fixtures](./fixtures/) | 共享夹具/合成输入与 provenance（不是 spec；`fixture-provenance` spec 守卫，pnpm test） | 产品行为或运行时行为 |
 
 spec 清单 = 各区**目录本身**（DSH no-index 教义；D28——清单随仓库增长，写进文档必过期）；导航到区，不到件。
+全集覆盖判据 = [guard-surfaces Note](../notes/implemented/process/2026-11-16-guard-surfaces-not-samples.md) 与 [live-pointers Note](../notes/implemented/process/2026-11-16-move-side-effects-and-live-pointers.md)；待办边界对象 = [attention Note](../notes/implemented/bug-fix/2026-11-23-e2e-round6-one-boundary-object.md)。
 
 ## 改动面 → 最窄检查
 
@@ -89,7 +90,7 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义；D28——清单随�
    （R5a replay harness）。**重跑只在升 pin 或行为确实要改时做**；R3 的委派卡端到端（模型→工具→卡片）
    就留给 R5a 的 replay harness（试过的慢 e2e 已否决，原因见 [delegation.md §6](../docs/contracts/delegation.md)）。
 
-**回归层预算**：`pnpm test` 的 **tests 阶段秒级**（vitest 输出 Tests 行；进程全程含 transform/imports，视缓存冷温与用例数波动——2026-10-20 实测 Tests 4–14s、全程热 5–24s / 冷 55s，不算超）。tests 阶段自身明显变大才先怀疑"有人把模型/浏览器塞进来了"，拆层而不是加超时。
+**回归层预算**：`pnpm test` 保持 keyless 纯进程内运行（真模型/真浏览器进 `checks/lanes/`，不进本树）；改动单个模块时按上表跑最窄 spec（秒级），全量回归覆盖含 whole-client 装配在内的全套 spec。禁止在 `it()` 内做阻塞性动态 `import()` 拖慢并发 transform；tests 阶段明显变大或出现超时先排查重型上下文重复引导与阻塞解析，拆层/复用意图而非盲目加超时。
 
 ## 新 spec 落点
 

@@ -93,25 +93,25 @@ Status: implemented
 - `pnpm verify`：修前新门 `product-type-sources` 红，原话含
   `品类表指向 project-services，但 .../project-services/ 不存在`、`孤儿 playbook 会被当成可选类型`、
   `CMO 章程:10 类型 id「project-services」解析不到`、`docs/guides/product-definition.md:52 ...`；
-  修后 `PASS product-type-sources ×2（...；未来类型 1 个已标注）`、`verify: ALL PASS`。
+  修后 `PASS product-type-sources（...；未来类型 1 个已标注）`、`verify: 全绿`。
 - 门禁反证（改真文件 → 跑 → 还原）：① 把 project-services 行放回品类表 → 红
   （`SKILL.md:36 ... 不存在`）；② `company.md` 默认改 `nope` → 红（`productType「nope」解析不到`）；
   ③ 删未来类型标记 → 红（`孤儿 playbook ...`）；还原 → PASS。`seed-integrity` 反证：
   process-docs 写死 hardware-software → 红（`类型包 source 必须用 {productType} 占位；
   process-docs.md 的 source 必须含 {productType}`）；删 business-software 的 requirements-model → 红
   （`类型包 business-software 解析不到 ...`）；默认改 `nope` → 红；还原 → PASS。
-- `pnpm test`：**174 files / 1455 tests passed**（含 `tests/host/run-bundle/bootstrap.spec.ts`
+- `pnpm test`：**全量通过**（含 `tests/host/run-bundle/bootstrap.spec.ts`
   13 项、`tests/tools/kb-seeds.spec.ts` 8 项、`tests/presets/presets.spec.ts` 43 项、
   `tests/host/commands/req-command.spec.ts` 17 项、`tests/lib/docs/yaml-scalar.spec.ts` 2 项）。
 - `pnpm typecheck`：绿（pack + tests/client + tests/company + tests/harness；当轮旧分区名）。
 - `pnpm lint`：0 warnings / 0 errors；`pnpm dup`：0 clones。
 - `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`：
-  `preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）`。
+  `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）`。
 - E1/E2/E4 复跑：
   - E1：`project-services` 在 skill / CMO / meta / mrd / CEO / docs 全是 `—`；类型目录 = 2。
   - E2：`business-software` → `kind: success`；`project-services` → `kind: error`，可用类型 2 类。
   - E4：`business == hardware: false`（修前 `true`）；process-docs sha 不同
-    （business `fbbb32d3…` / hardware `7502db26…`）。
+    （business `<sha>` / hardware `<sha>`）。
   - E16 red-team 复跑：C2/C3（引号 / 行尾注释）由 RED 转 GREEN；C0 因真树已修而 GREEN；
     C4/C5/C6 是已定边界（不抓裸散文 / 未来类型不进表 / 指针面不判完整性）。
 - bootstrap spec 覆盖：business 默认 → 三层合同；workspace 指定 hardware → 五层合同；

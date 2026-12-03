@@ -51,14 +51,14 @@ Status: implemented
 
 | # | 命令 | 结果 |
 |---|---|---|
-| 1 | `node tools/release/release.mjs --prepare --force` | `export-dist: ALL PASS`；0.7.1 tarball sha256 `bd77facf6ea1b86fbccb348ac4fffe8f5e83ec4c2ef9891d80947284079cd2de`；manifest 写 `sourceFingerprint` |
+| 1 | `node tools/release/release.mjs --prepare --force` | `export-dist: 全绿`；0.7.1 tarball sha256 `bd77facf6ea1b86fbccb348ac4fffe8f5e83ec4c2ef9891d80947284079cd2de`；manifest 写 `sourceFingerprint` |
 | 2 | 临时在 `packages/company-pack/cordis.patch.yml` 追加注释 → `node tools/release/release.mjs --check --allow-dirty` → 还原 | 红原话：`release: pack 源码面已变但 _dist 没重打；先重跑 --prepare`；还原后 fingerprint 通过（脏树检查按预期） |
-| 3 | `source tools/dev/env.sh && node checks/lanes/release.entry.mjs --tarball _dist/dsh-company-pack-0.7.1.tgz --expect-sha bd77facf…` | `release-smoke: ALL PASS`；装的是 `_dist` 同一份，未重打 |
-| 4 | `source tools/dev/env.sh && node checks/lanes/company-entry.entry.mjs` | `company-entry-smoke: ALL PASS`（含同 home 第二个 workspace） |
-| 5 | `source tools/dev/env.sh && node checks/lanes/multi-install.entry.mjs` | `multi-install-smoke: ALL PASS`（官方 `--from-default-profile web` 重建、无手写 roster） |
-| 6 | `source tools/dev/env.sh && node checks/lanes/revoke-recovery.entry.mjs` | `revoke-recovery-smoke: ALL PASS`（v3 `.dsh-company/cultivation/` 路径） |
-| 7 | `pnpm verify` | `verify: ALL PASS；2 门无对象（replay-fixture-freshness / replay-ui-freshness）`；新退役词门禁、dist-manual 前置、optional peer、doc-budget 均绿 |
-| 8 | `pnpm test` | `124 passed / 3 skipped`（1042 tests；release --verify 日志） |
+| 3 | `source tools/dev/env.sh && node checks/lanes/release.entry.mjs --tarball _dist/dsh-company-pack-0.7.1.tgz --expect-sha <sha>` | `release-smoke: 全绿`；装的是 `_dist` 同一份，未重打 |
+| 4 | `source tools/dev/env.sh && node checks/lanes/company-entry.entry.mjs` | `company-entry-smoke: 全绿`（含同 home 第二个 workspace） |
+| 5 | `source tools/dev/env.sh && node checks/lanes/multi-install.entry.mjs` | `multi-install-smoke: 全绿`（官方 `--from-default-profile web` 重建、无手写 roster） |
+| 6 | `source tools/dev/env.sh && node checks/lanes/revoke-recovery.entry.mjs` | `revoke-recovery-smoke: 全绿`（v3 `.dsh-company/cultivation/` 路径） |
+| 7 | `pnpm verify` | `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）`；新退役词门禁、dist-manual 前置、optional peer、doc-budget 均绿 |
+| 8 | `pnpm test` | `回归通过（含环境跳过）`（多条；release --verify 日志） |
 | 9 | `pnpm release --verify` | 最终全绿（verify/test/release-smoke/company-entry/client-load/preset/present-catalog） |
 | 10 | `node tools/release/release.mjs --check` | 0.7.1 READY（commit + `--stamp` 后；见发布回执） |
 
@@ -67,7 +67,7 @@ Status: implemented
 - 在 `README.md` 写回 `产品形状` → `dev-product-parity` 红（`current docs 仍有退役说法`）；还原即绿。
 - 从 `package.json` 删 `peerDependenciesMeta` → `pack-files` 红（两个 browser peer 必须 optional）；还原即绿。
 - 从 `_dist/安装手册.md` 删除 `pnpm` → `dist-manual` 红（`手册缺安装形状/契约关键句：pnpm`）；还原/重导即绿。
-- **修复前实证**：`_dist/0.7.0.tgz` sha `abef80f4…`，当前树重打 `5fe5f189…`；`_dist` 的 `cordis.patch.yml`
+- **修复前实证**：`_dist/0.7.0.tgz` sha `<sha>`，当前树重打 `<sha>`；`_dist` 的 `cordis.patch.yml`
   缺 HEAD 的 `ui-trajectory`/`ui-sidebar-terminal` 两行，而 `release --check` 仍 READY。该假绿由
   `sourceFingerprint` + 认证档装 `_dist` 关闭。
 

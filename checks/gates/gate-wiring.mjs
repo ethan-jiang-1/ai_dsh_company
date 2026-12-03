@@ -23,7 +23,7 @@ export const MAX_GATES = 74
 export function run({ root, ok, fail }) {
   const gatesDir = join(root, 'checks/gates')
   const runner = readFileSync(join(root, 'checks/run-gates.mjs'), 'utf8')
-  const wired = new Set([...runner.matchAll(/from '\.\/gates\/([\w.-]+)\.mjs'/g)].map(m => m[1]))
+  const wired = new Set([...runner.matchAll(/(?:from\s+|import\()\s*'\.\/gates\/([\w.-]+)\.mjs'/g)].map(m => m[1]))
   const files = readdirSync(gatesDir, { withFileTypes: true })
     .filter(e => e.isFile() && e.name.endsWith('.mjs'))
     .map(e => e.name.replace(/\.mjs$/, ''))

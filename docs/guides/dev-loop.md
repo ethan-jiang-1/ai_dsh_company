@@ -85,5 +85,5 @@
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
 - **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 单次去重 `vitest` 与改动源码增量覆盖底线；未分类 fail-closed）。
   真入口面（`client-load`/`preset`/`replay`）移出 `git push` 热路径，收口必跑 `source tools/dev/env.sh && pnpm smoke:surface`（发版前由 `release:verify` 强制兜底）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。
-- **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参 = 计划模式），有可收敛 slug 逐个 `--slug` 收敛并 `--charter-backfill`；证据家 = `deliverables-archive/<目录>/journal/`（依据 = [converge-evidence-home](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
-- **复盘未成文规则**：若发现 agent 遵守了未写明的隐性规则，三选一收口：升格 verify 门禁 / 写进 owner Note / 显式作废。
+- **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参计划 / `--slug` 收敛 + `--charter-backfill`）；证据 = `deliverables-archive/<dir>/journal/`（[依据](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
+- **防复发与防漂移**：未明文隐性规则三选一（升门禁 / 写 Note / 作废）；并发预算与防绿转黄红纪律 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)。

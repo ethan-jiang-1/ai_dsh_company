@@ -28,7 +28,7 @@ CEO 有两条派活路，**按"要不要协作面"分，不按"熟不熟"分**�
 | `quality_loop_produce` | 产出者（质量环"做"的一侧；**只在 vp-eng preset**） | `provider: spawn` · `agentPreset: quality-loop-producer` |
 | `quality_loop_verify` | 验证者（质量环"验"的一侧，只读手；**只在 vp-eng preset**） | `provider: spawn` · `agentPreset: quality-loop-verifier` |
 
-- **CEO 五个直接汇报各有命名行**（`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`；深度见各自 preset 行）；child 拿自己的 preset/skills，但一次性、无任务板；多职能仍走 team，team 成员是软角色，要角色方法用命名行或任务书角色包。
+- **CEO 五个直接汇报各有命名行**（`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`；深度见各自 preset 行）；child 拿自己的 preset/skills，但一次性、无任务板；多职能仍走 team，team 成员是软角色，要角色方法用命名行或[任务书角色包](../../notes/implemented/feature/2026-11-10-team-role-packet-taskbook.md)。
 - **质量环两条行**：`quality_loop_produce` → 收工 → `quality_loop_verify`，两个独立 activation、严格串行；流程住 `_shared/skills/quality-loop`，方法住 `<DSH_HOME>/company/methods/<preset id>/`（任务书名 `<pack>@<version>`，缺了 fail-closed）；行只管独立上下文与工具面（[presets.md](./presets.md)「质量环能力档」）。
 
 - **activation 语义**：调用立刻返回回执 `{ kind: 'activation', subagentId }`（线上文本形如

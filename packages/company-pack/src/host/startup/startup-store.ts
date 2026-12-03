@@ -135,7 +135,7 @@ function realOrNearest(path: string): string {
   for (;;) {
     try {
       return join(realpathSync(current), ...suffix.reverse())
-    } catch { /* 继续向上找存在的祖先 */ }
+    } catch { /* intentional-fallback: 继续向上找存在的祖先 */ }
     const parent = dirname(current)
     if (parent === current) return absolute
     suffix.push(basename(current))
@@ -173,7 +173,7 @@ export function checkWikiPointer(workspace: string, value: string | null, checke
   let indexIsFile = false
   try {
     indexIsFile = statSync(join(path, 'index.md')).isFile()
-  } catch { /* 缺 / 坏链接 = 没有 index */ }
+  } catch { /* intentional-fallback: 缺或坏链接即没有 index */ }
   if (!indexIsFile) return { value, ok: false, problem: 'no-index', location, checkedAt }
   return { value, ok: true, problem: null, location, checkedAt }
 }

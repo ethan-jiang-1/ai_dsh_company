@@ -64,5 +64,5 @@ Note 拥有规则，不拥有 bug 清单：标题写规则句，`## 决定` 写�
 
 - `tests/tools/backlog-liveness.spec.ts` 覆盖新卡/旧卡/有三边/无三边四向；红形态 = 目标 Note 未满足三边
   （`Owns`/`Pin` 缺失）；绿 = 有三边，或目标在 `notes/archived/` 冻结层。
-- 真树红→绿（2026-11-30）：临时卡 + 无三边目标 Note → `FAIL backlog-liveness: …未满足三边…`；删卡后 `verify: ALL PASS`（当轮）。
-- `pnpm test:checks` 16/16 绿（`gate-mutation` 的 mutation 锚点已同步）。
+- 真树红→绿（2026-11-30）：临时卡 + 无三边目标 Note → `FAIL backlog-liveness: …未满足三边…`；删卡后 `verify: 全绿`（当轮）。
+- `pnpm test:checks` 全数绿（`gate-mutation` 的 mutation 锚点已同步）。

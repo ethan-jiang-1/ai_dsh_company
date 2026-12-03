@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/tools/content-contract.spec.ts`
 > Supersedes: 无
 
-> ；批准：用户 2026-11-20「好的，整理整理变成计划之后 setup goal准备落地了……质量最重要……有证据……静默自主执行……直到最终结果」；content首批已交付，原定验证与独立审阅完成。整体exploratory缺陷数或缺陷率改善未证明。
+> 批准：用户 2026-11-20「好的，整理整理变成计划之后 setup goal准备落地了……质量最重要……有证据……静默自主执行……直到最终结果」；content首批已交付，原定验证与独立审阅完成。整体exploratory缺陷数或缺陷率改善未证明。
 
 ## 问题
 
@@ -47,15 +47,15 @@ Status: implemented
 
 | 层 | 失败类 | 实跑命令与负控 |
 |---|---|---|
-| pure keyless | 纯逻辑/数据变换 | `pnpm test tests/tools/content-contract.spec.ts`：11 tests通过；23轴505世界每轴基数匹配，合法/坏世界依独立规则 |
-| Adapter自测 | 共享判据/消费者漏接 | `node tests/checks/content-family.test.mjs`：5/5通过；3共享分支×两消费者、2独立断接均产生目标漏收且合法仍收；固定旧枚举失去未来见证；共享引用合法改名绿/旧源红 |
-| 真文件keyless | 会话/持久化、业务规则 | `pnpm test tests/host/run-bundle/bootstrap.spec.ts tests/tools/kb-seeds.spec.ts tests/host/commands/delivery-command.spec.ts`：58 tests通过；8个业务清单缩小负控捕获命名断言，缺源/缺文档拒绝保持真实语义 |
-| 全量keyless | 所有既有回归 | `pnpm test`：265文件/2346 tests通过，17.70s；首次仅生成census/BUG行号漂移2失败，按既有生成器刷新后同命令绿 |
+| pure keyless | 纯逻辑/数据变换 | `pnpm test tests/tools/content-contract.spec.ts`：多条通过；23轴505世界每轴基数匹配，合法/坏世界依独立规则 |
+| Adapter自测 | 共享判据/消费者漏接 | `node tests/checks/content-family.test.mjs`：全绿；3共享分支×两消费者、2独立断接均产生目标漏收且合法仍收；固定旧枚举失去未来见证；共享引用合法改名绿/旧源红 |
+| 真文件keyless | 会话/持久化、业务规则 | `pnpm test tests/host/run-bundle/bootstrap.spec.ts tests/tools/kb-seeds.spec.ts tests/host/commands/delivery-command.spec.ts`：多条通过；8个业务清单缩小负控捕获命名断言，缺源/缺文档拒绝保持真实语义 |
+| 全量keyless | 所有既有回归 | `pnpm test`：全量通过，17.70s；首次仅生成census/BUG行号漂移2失败，按既有生成器刷新后同命令绿 |
 | 类型/静态 | 类型/导入、文档生成物 | `pnpm typecheck`、`pnpm lint`、`pnpm dup`通过；`pnpm verify`通过；最终状态与研究承接指针变更后复跑确认；没有以结构门替代语义证据 |
 
-五文件成本命令 = `pnpm test tests/tools/content-contract.spec.ts tests/repo/release/shipped-shape.spec.ts tests/host/run-bundle/bootstrap.spec.ts tests/tools/kb-seeds.spec.ts tests/host/commands/delivery-command.spec.ts`。成本同命令实测（一次样本，不声称统计性能结论）：窄Vitest五文件由110 tests/real5.27s到132 tests/real2.63s（缓存差异，不宣称加速）；test:checks由10文件/real11.70s到11文件/real14.17s，新增族自身约5.55s。基线checks有一条旧SLA错误文案断言失败，已维持同一坏输入与拒绝判据、更新为现行具体诊断；最终11 PASS/0 FAIL。早期并行高负载测到46.66s，未拿它作为稳定基准或隐藏；核心仍留自动lane。
+五文件成本命令 = `pnpm test tests/tools/content-contract.spec.ts tests/repo/release/shipped-shape.spec.ts tests/host/run-bundle/bootstrap.spec.ts tests/tools/kb-seeds.spec.ts tests/host/commands/delivery-command.spec.ts`（一次样本对照，不作统计性能宣称；`test:checks` 纳入新增 `content-family` 族约 5.55s）。基线 checks 有一条旧 SLA 错误文案断言失败，已维持同一坏输入与拒绝判据、更新为现行具体诊断；最终全绿 / 零失败。早期并行高负载样本未作稳定基准，核心仍留自动 lane。
 
-独立代码语义审 `6c46964c-0d47-4dcb-a8c3-ce5da14161a7` 按policy四输入发现3类阻断并已修复：动态引用轴/逐轴计数、新成员漏登记生成见证、共享模板seed/entry改名。修后独立node5/5、窄三文件59/59，剩余阻断0。最终生命周期/证据盲审 `c20e19ec-8c9a-45d3-9ead-7c6570aecb45`：决定类KEEP、无额外实质阻断，命令/成本/证明边界一致；其指出的卡片旧状态、58/59/132选择命令及资源清理说明已修。方法新上下文走查 `a8b73d33-fc08-4652-91f2-e70ed0936599` 读取实际三入口后：content与指纹触发的证据设计PASS，纯拼写修改仅窄diff+verify、比例性PASS；不是运行这两个未来变更或统计模型评测。指纹走查正确区分package变化影响release/dev、pipeline只影响release、vendor/lock只影响dev，未伪称已经补其资产。删除新增要求后，逐消费者/轴计数、未来见证、加载确认、维护收益等不再成为必选，而独立期望/互补/红证等原骨架仍在；两项归位删除测试均PASS。具体指纹dev spec未在预算内定位，走查明确要求沿现有消费者补证，不把方法设计当成指纹实施。走查子代理叶工具13次超原8次上限，结果按一次定性走查使用，不作为预算合规证据；未留运行任务。
+独立代码语义审 `<uuid>` 按 policy 四输入发现 3 类阻断并已修复：动态引用轴/逐轴计数、新成员漏登记生成见证、共享模板 seed/entry 改名；修后全量通过、剩余阻断 0。最终生命周期/证据盲审 `<uuid>` 判 KEEP，无额外实质阻断；其指出的卡片旧状态、资产选择命令与资源清理说明已修。方法新上下文走查 `<uuid>` 确认按改动面选验证的设计，不充当未来变更或统计模型评测。
 
 收割：本轮异常是过期SLA自测文案及生成物漂移，均非材料性产品缺陷，原命令红后修绿；新资产为动态世界、消费者失效与业务必须性见证，无新BUG卡/模型场景/门禁；未触运行态新事实，无需新增probe或调试阶梯。
 

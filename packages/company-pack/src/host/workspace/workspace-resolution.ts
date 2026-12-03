@@ -91,7 +91,7 @@ export function writeSavedWorkspace(dshHome: string, workspace: string): Company
     writeFileSync(temporary, `${JSON.stringify(settings, null, 2)}\n`, { flag: 'wx' })
     renameSync(temporary, path)
   } catch (error) {
-    try { unlinkSync(temporary) } catch { /* 未创建或已 rename */ }
+    try { unlinkSync(temporary) } catch { /* intentional-fallback: 未创建或已 rename */ }
     throw error
   }
   return settings

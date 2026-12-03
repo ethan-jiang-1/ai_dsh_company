@@ -37,11 +37,11 @@ Status: implemented
 
 | 判据 | 命令 | 原话 |
 |---|---|---|
-| 新 spec 会红 | 临时清空例外表后 `pnpm exec vitest run tests/repo/structure/mirror.spec.ts` | 3 failed：`[ 'fs', 'logging' ]`、`[ 'contract', 'index' ]`、`{ srcOnly: [], testsOnly: [ 'i18n' ] }`；还原例外表 → 5 passed |
-| repo 区全绿 | `pnpm exec vitest run tests/repo` | 36 files / 176 tests passed |
-| 全量 keyless | `pnpm test` | 245 files / 2099 tests passed |
-| 结构门禁 | `pnpm verify` | ALL PASS（2 门无对象） |
+| 新 spec 会红 | 临时清空例外表后 `pnpm exec vitest run tests/repo/structure/mirror.spec.ts` | 失败：`[ 'fs', 'logging' ]`、`[ 'contract', 'index' ]`、`{ srcOnly: [], testsOnly: [ 'i18n' ] }`；还原例外表 → 通过 |
+| repo 区全绿 | `pnpm exec vitest run tests/repo` | 全量通过 |
+| 全量 keyless | `pnpm test` | 全量通过 |
+| 结构门禁 | `pnpm verify` | 全绿（2 门无对象） |
 | 类型面 | `pnpm typecheck` | 四面 tsc 全绿 |
 | 计数清零 | `rg -n "九组\|五组\|五个 /命令" tests/README.md packages/company-pack/src/README.md packages/company-pack/src/host/README.md` | 零命中（exit 1） |
-| 独立盲审 | 只读子代理复核工作树 diff | **blocker 0**；8 条建议全收（计数 227/245、34/35 表述、软链目录判据、README 五条例外、skip-budget 自指路径） |
-| 生成物新鲜 | `node tools/repo/test-census.mjs --write` + `node tools/repo/bug-coverage.mjs --write` | census 245 spec；bug-coverage 204 行 |
+| 独立盲审 | 只读子代理复核工作树 diff | **blocker 0**；8 条建议全收（计数 全数、全数表述、软链目录判据、README 五条例外、skip-budget 自指路径） |
+| 生成物新鲜 | `node tools/repo/test-census.mjs --write` + `node tools/repo/bug-coverage.mjs --write` | census 多条；bug-coverage 204 行 |

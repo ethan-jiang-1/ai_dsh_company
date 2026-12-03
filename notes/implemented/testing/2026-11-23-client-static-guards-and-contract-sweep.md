@@ -45,12 +45,12 @@ Status: implemented
 
 ## 验证
 
-- **负控 1（hooks 依赖 + locale 切换 reactivity）**：临时删去 `DeliverablesTab.tsx:155` `useMemo` 依赖中的 `t` → `pnpm lint` 报错 `react-hooks(exhaustive-deps): missing dependency: 't'` 且 `pnpm vitest run tests/client/tabs/company-panels.spec.ts` 失败（`expected '日期未记 · 1' to contain 'Date missing'`）；还原 `[filtered, t]` 后两项均绿（5/5）。
-- **负控 2（R1/R2/R3/R4 领域静态规则）**：`tests/tools/company-static-audit.spec.ts` 9/9 通过（包含实仓 140 文件 0 违规、`parseCatalog` 丢 `.skipped` / 解构与透传边界 / `src/client` CJK 与 `.join('；')` / `src/lib` 新泄漏 / `undefined/null as never` 阻断 / R4 计数与无效 tsconfig fail-loud）。
-- **负控 3（双语满态与全角标点）**：`pnpm vitest run tests/client/i18n/` 9 文件 30/30 通过（覆盖空态、填充态、多问题、审批、drift、坏行、截断、wiki 外部路径、`CultivationTab` 会话来源与 `en` 无汉字/全角标点/裸 ISO 检查）。
-- **负控 4（全 Slot 真 `inject` + `happy-dom` 挂载）**：临时把 `CommandScopeHint.tsx:75` 改为 `list: undefined as never`（复现 `BUG-293`）→ `company-static-audit --strict` 报 `FAIL [R3:no-type-escape]` 且 `company-client-composition.spec.ts` 报 `TypeError: Cannot read properties of undefined (reading 'subscribe')`；还原后 4/4 通过，零抛错与零 `console.error`。
-- **全量回归与真浏览器 UI 冒烟**：`pnpm coverage:ratchet`（283/283 文件、2629/2629 用例、212 文件覆盖率棘轮）全绿；`pnpm dup` 0 clones；`node checks/lanes/ui-scene.entry.mjs --isolated --expected` 10 页签金样一致、`--isolated --lang en` 10 页签无中文残留且浏览器错误环 0 命中；`pnpm test:checks` 11/11 PASS；`pnpm verify` 全绿（仅 2 个 replay 门禁无对象按预期跳过）。
-- **独立盲审与修复闭环**：`research` 子代理 `817492aa-e94a-4732-8f2a-3ea225b30465` 按 P5 四输入盲审指出 2 项阻断与 4 项非阻断（`instance-guard.ts` / `title-state.ts` 生产未接运行时 `t`、`checks/lib/company-static-audit.mjs` R1 跳过三元/`useMemo`/嵌套解构与 `console.log` 假透传、`CultivationContextPicker` 切源未清 `skipped`、`.join('；')` 提示优先级、`CHINESE_PUNCT_RE` 扩展、`use-company-data` 卸载流断言非同义反复），已全部修复并在 `client/index.ts` 接通 `locale/change` 实时订阅，修后重跑客户端重构编包、全量 `coverage-ratchet`、`verify`、`lint`、`typecheck`、`dup`、`test:checks` 与双语真浏览器冒烟全部通过。
+- **负控 1（hooks 依赖 + locale 切换 reactivity）**：临时删去 `DeliverablesTab.tsx:155` `useMemo` 依赖中的 `t` → `pnpm lint` 报错 `react-hooks(exhaustive-deps): missing dependency: 't'` 且 `pnpm vitest run tests/client/tabs/company-panels.spec.ts` 失败（`expected '日期未记 · 1' to contain 'Date missing'`）；还原 `[filtered, t]` 后两项均绿（通过）。
+- **负控 2（R1/R2/R3/R4 领域静态规则）**：`tests/tools/company-static-audit.spec.ts` 全绿（包含实仓 140 文件 0 违规、`parseCatalog` 丢 `.skipped` / 解构与透传边界 / `src/client` CJK 与 `.join('；')` / `src/lib` 新泄漏 / `undefined/null as never` 阻断 / R4 计数与无效 tsconfig fail-loud）。
+- **负控 3（双语满态与全角标点）**：`pnpm vitest run tests/client/i18n/` 9 文件 全绿（覆盖空态、填充态、多问题、审批、drift、坏行、截断、wiki 外部路径、`CultivationTab` 会话来源与 `en` 无汉字/全角标点/裸 ISO 检查）。
+- **负控 4（全 Slot 真 `inject` + `happy-dom` 挂载）**：临时把 `CommandScopeHint.tsx:75` 改为 `list: undefined as never`（复现 `BUG-293`）→ `company-static-audit --strict` 报 `FAIL [R3:no-type-escape]` 且 `company-client-composition.spec.ts` 报 `TypeError: Cannot read properties of undefined (reading 'subscribe')`；还原后 全绿，零抛错与零 `console.error`。
+- **全量回归与真浏览器 UI 冒烟**：`pnpm coverage:ratchet`（全量通过、212 文件覆盖率棘轮）全绿；`pnpm dup` 0 clones；`node checks/lanes/ui-scene.entry.mjs --isolated --expected` 10 页签金样一致、`--isolated --lang en` 10 页签无中文残留且浏览器错误环 0 命中；`pnpm test:checks` 11/全绿；`pnpm verify` 全绿（仅 2 个 replay 门禁无对象按预期跳过）。
+- **独立盲审与修复闭环**：`research` 子代理 `<uuid>` 按 P5 四输入盲审指出 2 项阻断与 4 项非阻断（`instance-guard.ts` / `title-state.ts` 生产未接运行时 `t`、`checks/lib/company-static-audit.mjs` R1 跳过三元/`useMemo`/嵌套解构与 `console.log` 假透传、`CultivationContextPicker` 切源未清 `skipped`、`.join('；')` 提示优先级、`CHINESE_PUNCT_RE` 扩展、`use-company-data` 卸载流断言非同义反复），已全部修复并在 `client/index.ts` 接通 `locale/change` 实时订阅，修后重跑客户端重构编包、全量 `coverage-ratchet`、`verify`、`lint`、`typecheck`、`dup`、`test:checks` 与双语真浏览器冒烟全部通过。
 
 ## 未覆盖轴
 

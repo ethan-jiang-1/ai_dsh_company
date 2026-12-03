@@ -86,17 +86,17 @@ Status: implemented
 
 实测 2026-11-11；全部在本轮工作树跑过。
 
-- `pnpm verify`：`PASS method-contract ×10（三个经营角色；类型解析 + 事实已播种 + workflow 分派）`；
+- `pnpm verify`：`PASS method-contract（三个经营角色；类型解析 + 事实已播种 + workflow 分派）`；
   `PASS seed-integrity（17 条 seed；...）`；`PASS content-manifest（30 份；T0 1 / T1 2 / T2 23）`；
-  `verify: ALL PASS`。
+  `verify: 全绿`。
 - 门禁反证（改真文件 → 跑 → 还原）：删 `project-economics` 的契约块 → 红（`缺 **方法契约** 块`）；
   `适用产品类型 = nope` → 红（`没有类型包`）；`需要事实 = kb/nope.md` → 红（`不在 seed.json`）；
   删 `cfo-workflow` 的 `fail-closed` → 红（`缺 fail-closed`）；还原 → PASS。
-- `pnpm test`：**174 files / 1458 tests passed**（`tests/presets` 46 项，含新契约钉；bootstrap /
+- `pnpm test`：**全量通过**（`tests/presets` 46 项，含新契约钉；bootstrap /
   kb-seeds / product-types 全绿）。
 - `pnpm typecheck`：绿。
 - `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`：
-  `preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）`（含新 `pricing` skill）。
+  `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）`（含新 `pricing` skill）。
 - E6 复跑：`business-software` 列不再是全 0——命中都在明确“不适用 / fail-closed”的句子里
   （project-economics / ops-feasibility / pricing / sales-workflow）。
 - E7 复跑：`cfo-workflow` / `project-economics` 的“费率基准见 org.md/CHARTER” claim 已消失

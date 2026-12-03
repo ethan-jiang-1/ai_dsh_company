@@ -113,7 +113,7 @@ test('rejected 保留提案期标题不红，但缺 提案/备选 红', () => {
   assert.deepEqual(problemsOf(note), ['notes/rejected/process/2026-12-01-test-note.md — 缺 `## 备选方案`（迁移前的存量确实无法复盘时，用精确注释代替）'])
 })
 
-test('`## 验证` 指针节：新写带收据红，存量豁免', () => {
+test('`## 验证` 指针节：全部 implemented 带收据即红（退日期切片）', () => {
   const pointer = '## 验证\n\n`pnpm verify` 的 `notes-format` 会红：缺 `> Owns:`。\n'
   const receipt = '## 验证\n\n- 修前 **3 failed / 3 passed**，修后 **6 passed**；`pnpm test` 194 files / 1561 tests；commit 85e6fec9。\n'
   assert.deepEqual(problemsOf(makeNote({ body: `${FULL_IMPLEMENTED}${pointer}` })), [])
@@ -130,8 +130,8 @@ test('`## 验证` 指针节：新写带收据红，存量豁免', () => {
   assert.ok(hasProblem(makeNote({ body: `${FULL_IMPLEMENTED}${receipt}` }), '共 1 处'))
   const twoLines = '## 验证\n\n修前 3 failed / 3 passed。\n\n提交 85e6fec9。\n'
   assert.ok(hasProblem(makeNote({ body: `${FULL_IMPLEMENTED}${twoLines}` }), '共 2 处'))
-  // 存量豁免：旧日期带收据不红（触碰即收窄，不批量重写）
-  assert.deepEqual(problemsOf(makeNote({ date: '2026-11-20', body: `${FULL_IMPLEMENTED}${receipt}` })), [])
+  // 2026-12-03 全量清洗收口后，旧日期 implemented Note 带收据同样判红
+  assert.ok(hasProblem(makeNote({ date: '2026-11-20', body: `${FULL_IMPLEMENTED}${receipt}` }), '收据不是指针'))
   // 围栏里的示例不算
   const fenced = '## 验证\n\n```text\n314 passed\n```\n'
   assert.deepEqual(problemsOf(makeNote({ body: `${FULL_IMPLEMENTED}${fenced}` })), [])

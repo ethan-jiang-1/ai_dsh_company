@@ -28,7 +28,7 @@ export function appendRotatingLine(path: string, line: string, maxBytes: number 
     try {
       renameSync(path, `${path}.1`)
     } catch {
-      // 轮转失败不挡本次写入；下一轮再试。
+      // intentional-fallback: 轮转失败不挡本次写入；下一轮再试。
     }
   }
   appendFileSync(path, line, 'utf8')

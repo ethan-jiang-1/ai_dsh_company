@@ -53,6 +53,6 @@ export function resolveDeliverablePath(
     if (info.isSymbolicLink()) return { ok: false, text: text(`交付物目录是 symlink，拒绝读取：${root}`, `The deliverable directory is a symlink; refusing to read: ${root}`) }
     if (!info.isDirectory()) return { ok: false, text: text(`交付物目录不是目录：${root}`, `The deliverable path is not a directory: ${root}`) }
     if (!isInside(companyRoot, root)) return { ok: false, text: text(`交付物目录真实路径越出 company root：${root}`, `The deliverable directory resolves outside the company root: ${root}`) }
-  } catch { /* 目录缺失：交给命令报缺文档 */ }
+  } catch { /* intentional-fallback: 目录缺失交给命令报缺文档 */ }
   return { ok: true, root, dir }
 }

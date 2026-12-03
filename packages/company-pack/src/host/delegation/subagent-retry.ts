@@ -288,7 +288,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                   // 取消 parent turn：先中断 child（官方 interrupt，ancestor 授权），再返回可见 aborted。
                   try {
                     subagents.interrupt?.(activation.childId, { kind: 'ancestor', agent: exec.agent })
-                  } catch { /* child 已结束/服务未提供：仍返回 aborted，不把取消变成错误 */ }
+                  } catch { /* intentional-fallback: child 已结束/服务未提供，仍返回 aborted */ }
                   const diag = 'parent turn cancelled；child 已 interrupt，等 durable turn/end aborted(parent)。'
                   emitRetryTrace(caller.session, {
                     attempts: attempt,

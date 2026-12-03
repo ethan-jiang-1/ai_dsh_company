@@ -52,12 +52,12 @@ T2（按需，单文件 ≤6KB）/ legacy；T0 手册从 19.6KB 降到 2.9KB，�
 
 ## 验证
 
-- `pnpm verify` → **ALL PASS**（含新增 `content-single-home` / `generic-clean` / `content-manifest` /
+- `pnpm verify` → **全绿**（含新增 `content-single-home` / `generic-clean` / `content-manifest` /
   `roster-consistency` / `tests-literals`，以及扩展后的 `base-clean`、`handbook-budget` T0 判据）。
-- `pnpm test` → **166 files / 1319 tests passed**。
+- `pnpm test` → **全量通过**。
 - `pnpm typecheck` → exit 0。
-- `pnpm release --prepare --force` → export-dist ALL PASS；`release-smoke`（干净 profile 真安装）→
-  **ALL PASS**（tarball sha256 `eaf7dade…`）。
+- `pnpm release --prepare --force` → export-dist 全绿；`release-smoke`（干净 profile 真安装）→
+  **全绿**（tarball sha256 `<sha>`）。
 - 门禁红→绿各一条（全部实跑，原文在卡与研究材料）：
   - `content-single-home`：把「毛利 < 30%」写回章程或代码注释 → 红；还原 → 绿（扫描面 = content + src + presets）。
   - `generic-clean`：把「梦之队」/「SyRS」写回 generic → 红；还原 → 绿。

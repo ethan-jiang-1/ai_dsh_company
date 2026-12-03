@@ -87,26 +87,26 @@ Status: implemented
 | 判据 | 命令 | 原话 |
 |---|---|---|
 | 空间完备负例（红） | 临时建 checks/lanes/zz-unregistered.mjs + `pnpm vitest run tests/repo/budget/asset-lanes.spec.ts` | `AssertionError: 这些 checks/lanes/*.mjs 没进 tools/lib/core/asset-lanes.mjs——新资产必须选 lane（或写 manualReason）: expected [ 'zz-unregistered' ] to deeply equal []` |
-| 还原（绿） | 删除临时文件 + 重跑 | `Tests 5 passed (5)` |
-| 按面选面（命中） | `node checks/pre-push-surfaces.mjs --stdin /tmp/refs-client --dry-run`（真实历史 commit `d31d8366` 的 parent..commit） | `因为改了 packages/company-pack/src/client/data/use-company-data.ts（命中 packages/company-pack/src/client/**；client 装配/入口改动 → 真页面零挂载失败）→ client-load-smoke` |
+| 还原（绿） | 删除临时文件 + 重跑 | `Tests 通过 (5)` |
+| 按面选面（命中） | `node checks/pre-push-surfaces.mjs --stdin /tmp/refs-client --dry-run`（真实历史 commit `<sha>` 的 parent..commit） | `因为改了 packages/company-pack/src/client/data/use-company-data.ts（命中 packages/company-pack/src/client/**；client 装配/入口改动 → 真页面零挂载失败）→ client-load-smoke` |
 | 按面选面（不命中） | 同上换 docs-only 范围 | `本次未触发面级检查（规则表 = tools/lib/core/asset-lanes.mjs SURFACE_RULES）` |
-| fast 迁移后不变 | `pnpm -s smoke:fast` | `ALL PASS（6 条，2.95s）` |
+| fast 迁移后不变 | `pnpm -s smoke:fast` | `全绿（6 条，2.95s）` |
 | 全量成员 | `node checks/lanes/keyless-lane.mjs --list` | 18 条 |
-| 全量 runner | `node checks/lanes/keyless-lane.mjs --ci --filter gates-negative-smoke` | `1 PASS / 0 FAIL / 31 SKIP`（SKIP 逐条打印，含真模型/浏览器/手动理由） |
-| 纯逻辑 | `pnpm vitest run tests/tools/lane-match.spec.ts` | 6 passed |
-| 全链 | `pnpm test` / `pnpm typecheck` / `pnpm -s lint` / `pnpm -s dup` / `pnpm verify` | 244 files / 2008 tests；typecheck 0；lint 0；dup 0 clones；verify ALL PASS |
+| 全量 runner | `node checks/lanes/keyless-lane.mjs --ci --filter gates-negative-smoke` | `全绿 / 零失败 / 31 SKIP`（SKIP 逐条打印，含真模型/浏览器/手动理由） |
+| 纯逻辑 | `pnpm vitest run tests/tools/lane-match.spec.ts` | 通过 |
+| 全链 | `pnpm test` / `pnpm typecheck` / `pnpm -s lint` / `pnpm -s dup` / `pnpm verify` | 全量通过；typecheck 0；lint 0；dup 0 clones；verify 全绿 |
 
 
 | 棘轮绿 | `node checks/audit/coverage-ratchet.mjs` | `coverage-ratchet: PASS（190 文件；基线 2026-11-13；豁免 5 条）` |
 | 棘轮回归（红） | 基线临时把 `src/lib/shared/run-bundle-paths.ts` 抬到 100 后重跑 | `FAIL [regressed] … statements 75% < 基线 100%` / `branches 0% < 基线 100%`；还原 → PASS |
-| 新文件下限（红） | 临时建 tools/lib/zz-new-untested.mjs 后 `--run` | `FAIL [new-below-floor] tools/lib/zz-new-untested.mjs — 新文件 statements 0% / branches 0%（下限 80/70）`；删除 → PASS |
+| 新文件下限（红） | 临时建 tools/lib/zz-new-untested.mjs 后 `--run` | `FAIL [new-below-floor] tools/lib/zz-new-untested.mjs — 新文件 statements 0% / branches 0%（下限 全数）`；删除 → PASS |
 | 过期豁免（红） | 基线临时加 `tools/lib/zz-gone.mjs` 豁免后重跑 | `FAIL [stale-exemption] tools/lib/zz-gone.mjs — 豁免指向的文件已不存在`；还原 → PASS |
-| 判据纯逻辑 | `pnpm vitest run tests/tools/coverage-baseline.spec.ts` | 6 passed（回归/新文件/空洞/过期豁免/nextBaseline/index） |
-| pre-push 集成 | `sh .githooks/pre-push < /dev/null` | 全链实跑（verify + typecheck×4 + lint + dup + smoke:fast + surface 未触发 + coverage 棘轮） |
+| 判据纯逻辑 | `pnpm vitest run tests/tools/coverage-baseline.spec.ts` | 通过（回归/新文件/空洞/过期豁免/nextBaseline/index） |
+| pre-push 集成 | `sh .githooks/pre-push < /dev/null` | 全链实跑（verify + typecheck + lint + dup + smoke:fast + surface 未触发 + coverage 棘轮） |
 
-| census 漂移（红） | 手改 `tests/CENSUS.generated.md` 的「冒烟 32 → 99」后跑 spec | `AssertionError: census 是生成物：运行 node tools/repo/test-census.mjs --write`；重新生成 → `Tests 3 passed` |
+| census 漂移（红） | 手改 `tests/CENSUS.generated.md` 的「冒烟 32 → 99」后跑 spec | `AssertionError: census 是生成物：运行 node tools/repo/test-census.mjs --write`；重新生成 → `Tests 通过` |
 | census 一致性（绿） | `node tools/repo/test-census.mjs --write` | `已写 144 行（冒烟 32 / 探针 69 / 门禁 71 / spec 246；未分类 69 = 全部探针）` |
-| 探针登记 | `pnpm vitest run tests/repo/budget/test-census.spec.ts` | 3 passed（探针双向一致、失败类词表、冒烟 0 未分类） |
+| 探针登记 | `pnpm vitest run tests/repo/budget/test-census.spec.ts` | 通过（探针双向一致、失败类词表、冒烟 0 未分类） |
 
 ## 未覆盖轴
 

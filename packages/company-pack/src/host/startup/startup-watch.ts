@@ -60,7 +60,7 @@ const nodeWatchPort: WatchPort = {
     const watcher = fsWatch(path, { persistent: false }, (_event, filename) => { listener(filename ?? null) })
     // 目标被删/改名后 watcher 可能报错；下一次 sync 会重布，不在这里重试轰炸。
     watcher.on('error', () => {})
-    return { close: () => { try { watcher.close() } catch { /* 已关闭 */ } } }
+    return { close: () => { try { watcher.close() } catch { /* intentional-fallback: watcher already closed */ } } }
   },
 }
 
@@ -70,7 +70,7 @@ function nearestExistingDir(path: string): string | null {
   for (;;) {
     try {
       if (statSync(current).isDirectory()) return current
-    } catch { /* 继续向上 */ }
+    } catch { /* intentional-fallback: 继续向上查找存在祖先 */ }
     const parent = dirname(current)
     if (parent === current) return null
     current = parent
@@ -159,7 +159,7 @@ export class StartupOptionsWatch {
     let dir: WatchHandle | null = null
     try {
       if (statSync(target).isDirectory()) dir = this.arm(target, () => { this.schedule(workspace) })
-    } catch { /* 目标不存在 = 只靠父哨等它出现 */ }
+    } catch { /* intentional-fallback: 目标不存在则只靠父哨等它出现 */ }
     this.armed.set(workspace, { target, parent, dir, timer: null })
   }
 

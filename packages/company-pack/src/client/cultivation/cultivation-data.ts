@@ -411,7 +411,7 @@ export function useCultivationFeedback(
           setFeedback([...feedbackItems(events)])
         }
       } catch {
-        // 流断开：已收到过帧则保持最后已知态；一帧未收（首连失败）保持 null——块内降级。
+        // intentional-fallback: 流断开：已收到过帧则保持最后已知态；一帧未收（首连失败）保持 null——块内降级。
       }
     }
     void consume()

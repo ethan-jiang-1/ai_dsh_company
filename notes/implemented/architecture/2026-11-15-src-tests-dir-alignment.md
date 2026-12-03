@@ -38,23 +38,23 @@ Status: implemented
 
 | 判据 | 命令 | 原话 |
 |---|---|---|
-| 例外补了没删 = 红 | 建 `tests/host/fs/` 后先跑 `pnpm exec vitest run tests/repo/structure/mirror.spec.ts` | 1 failed：`src/host/fs：两边都已存在——例外该删了`；删例外 → 5 passed |
-| 新源组没测试家 = 红 | 临时建 `src/lib/zz-temp/` 再跑 mirror | 1 failed：`expected [...(6)] to deeply equal [...(7)]`；删除 → 5 passed |
-| host 两条新 spec | `pnpm exec vitest run tests/host/fs tests/host/logging` | 11 passed（含轮转失败注入与默认上限行为） |
-| lib 区全绿 | `pnpm exec vitest run tests/lib` | 17 files / 202 passed |
-| 全量 keyless | `pnpm test` | 249 files / 2120 tests passed |
+| 例外补了没删 = 红 | 建 `tests/host/fs/` 后先跑 `pnpm exec vitest run tests/repo/structure/mirror.spec.ts` | 失败：`src/host/fs：两边都已存在——例外该删了`；删例外 → 通过 |
+| 新源组没测试家 = 红 | 临时建 `src/lib/zz-temp/` 再跑 mirror | 失败：`expected [...(6)] to deeply equal [...(7)]`；删除 → 通过 |
+| host 两条新 spec | `pnpm exec vitest run tests/host/fs tests/host/logging` | 通过（含轮转失败注入与默认上限行为） |
+| lib 区全绿 | `pnpm exec vitest run tests/lib` | 多条 / 通过 |
+| 全量 keyless | `pnpm test` | 全量通过 |
 | 类型面 | `pnpm typecheck` | 四面 tsc 全绿（127 处 import 全解析） |
-| 结构门禁 | `pnpm verify` | ALL PASS（2 门无对象） |
-| 生成物 | `node tools/repo/test-census.mjs --write` + `node tools/repo/bug-coverage.mjs --write` | census 249 spec |
+| 结构门禁 | `pnpm verify` | 全绿（2 门无对象） |
+| 生成物 | `node tools/repo/test-census.mjs --write` + `node tools/repo/bug-coverage.mjs --write` | census 多条 |
 | lint | `pnpm lint` | 干净（盲审后补跑抓到 `mirror.spec.ts` 一个未用 helper，已删） |
-| 门禁自测 | `pnpm test:checks` | 10 PASS / 0 FAIL |
-| 快车道 | `pnpm smoke:fast` | 4/4 ALL PASS（5.86s） |
+| 门禁自测 | `pnpm test:checks` | 全绿 / 零失败 |
+| 快车道 | `pnpm smoke:fast` | 全绿（5.86s） |
 | 重复度 | `pnpm dup` | 0 clones |
-| 真挂载（client） | 重打产物后 `node checks/lanes/client-load.entry.mjs` | ALL PASS：零挂载失败、零 loader 错误、品牌槽在场 |
-| preset 挂载 | `node checks/lanes/preset.entry.mjs` | ALL PASS（6 角色 + 5 非角色） |
-| 真安装/启动 | `node checks/lanes/company-entry.entry.mjs` | ALL PASS（tarball 安装 + 两次 boot + 第二 workspace） |
-| 安装形状 | `node checks/lanes/release.entry.mjs` | ALL PASS（首次跑在应用内安装步因 registry 超时中断；重跑全绿——环境性） |
-| 重放 | `node checks/lanes/replay.e2e.mjs` | ALL PASS（5s，归一化零 diff） |
-| **clean clone** | `/tmp` 真 clone + submodule + `pnpm install` + `bundle:init` + `setup` | `verify` ALL PASS（3 门无对象）/ `test` 249 files · 2117 passed + 3 skipped / `typecheck` 绿 → CLEAN-ALL-GREEN |
+| 真挂载（client） | 重打产物后 `node checks/lanes/client-load.entry.mjs` | 全绿：零挂载失败、零 loader 错误、品牌槽在场 |
+| preset 挂载 | `node checks/lanes/preset.entry.mjs` | 全绿（6 角色 + 5 非角色） |
+| 真安装/启动 | `node checks/lanes/company-entry.entry.mjs` | 全绿（tarball 安装 + 两次 boot + 第二 workspace） |
+| 安装形状 | `node checks/lanes/release.entry.mjs` | 全绿（首次跑在应用内安装步因 registry 超时中断；重跑全绿——环境性） |
+| 重放 | `node checks/lanes/replay.e2e.mjs` | 全绿（5s，归一化零 diff） |
+| **clean clone** | `/tmp` 真 clone + submodule + `pnpm install` + `bundle:init` + `setup` | `verify` 全绿（3 门无对象）/ `test` 多条 · 通过 + 跳过 / `typecheck` 绿 → CLEAN-ALL-GREEN |
 | 发布就绪 | `pnpm release --bump patch`（0.11.8）→ `--prepare` → `--verify` → `--stamp` → `--check --allow-pre-publish-index` | **READY 0.11.8**（tgz 268 条目；7 项检查 pass）；`market-index.staged.json` 仍在场 = 未发布哨兵，publish 是人手动 |
 | 独立盲审 | 只读子代理复核工作树 diff | **blocker 2**：`tests/README.md` 仍写五条例外、新 spec 落点漏 lib；冻结层 36 个文件白改。两条全收：README 改「只剩三条」并把 `tests/lib/` 写进落点；冻结层按「md 链接必改、fixed_bugs 近期命令必改、散文与历史链接还原」重做。建议全收：mirror 补顶层散件断言、rotating-log 去掉常量断言并加失败注入、safe-file 去装饰断言、spec-duplicates 注释改为可复现配方、src/README 去成员枚举、fixture 路径还原、delegation-tree 补 label/mode |

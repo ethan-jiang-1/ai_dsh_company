@@ -344,7 +344,7 @@ export function registerDelegationControl(ctx: Context): void {
                   if (member.role === 'teammate') teammateByName.set(String(member.id), member.name)
                 }
               }
-            } catch { /* no team context; every child is a plain subagent */ }
+            } catch { /* intentional-fallback: no team context; every child is a plain subagent */ }
             const roleOf = (id: string): ChildIdentity => teammateByName.has(id)
               ? { role: 'teammate', address: teammateByName.get(id) as string }
               : { role: 'subagent', address: id }

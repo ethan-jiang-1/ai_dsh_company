@@ -2,6 +2,7 @@
 
 > **读法**：新增或修改角色、能力、方法、模板、流程、政策前先答第 5 节四问；本文件是归位与抽象层次的唯一合同（理由 = [落地 Note](../../notes/implemented/process/2026-11-10-content-charter.md)）。
 > 执行步骤住 [capability-addition-definition](../../.agents/skills/capability-addition-definition/SKILL.md)，机械不变量住 [checks/gates/](../../checks/gates/)，层内清点住 [content/README](../../packages/company-pack/content/README.md) 与 [manifest.json](../../packages/company-pack/content/manifest.json)。
+> 类型单一源 = [product-type Note](../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)；方法契约 = [method Note](../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)。
 
 ## 1. 一句话
 

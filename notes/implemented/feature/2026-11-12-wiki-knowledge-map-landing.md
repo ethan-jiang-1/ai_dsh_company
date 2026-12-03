@@ -84,21 +84,21 @@ Status: implemented
 实测 2026-11-12（全部本轮跑过）：
 
 - `pnpm typecheck`：绿（pack 两面 + tests/client/company/harness）。
-- `pnpm test`：**233 files / 1723 tests passed**。新增 2 个 spec：
+- `pnpm test`：**全量通过**。新增 2 个 spec：
   `tests/content/wiki-template.spec.ts`（6 条：五件齐全 / 示例页 `type`+`description` / index 链接目标在盘 / log 有 ISO 日期 /
   协议含 index·log·ingest·query·lint / 无绝对 home 路径）、`tests/presets/wiki-skill.spec.ts`（4 条：frontmatter 形状 /
   body 五要素 / 六 preset 都挂共享根 / 角色目录下无副本）。另扩 `tests/lib/startup/startup-settings.spec.ts`（wiki 三态）、
   `tests/host/startup/startup-store.spec.ts`（检查三档 + 位置 + refresh 落盘）、`tests/host/startup/startup-prompt.spec.ts`（A4 三档 + 失效三因）。
-- `pnpm verify`：ALL PASS（含 `shipped-links`：content 73 份 + skill 27 份 + persona 11 份）。
-- `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`：**ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）**，
+- `pnpm verify`：全绿（含 `shipped-links`：content 73 份 + skill 27 份 + persona 11 份）。
+- `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs`：**全绿（6 个角色 + 5 个非角色 preset 全部可挂载）**，
   含六角色 `只看见自己的 skills`。
 - **红→绿 ①（门禁排除面）**：模板首次进 `shipped-links` → 8 条
   `链接指向仓库/穿出 workspace`（`../index.md`、`path.md` 示例行）；排除 `wiki-template/` 后
   `PASS shipped-links（content 73 份…）`。
 - **红→绿 ②（保护转移到 spec）**：把 `index.md` 的 `(./concepts/example-concept.md)` 改成 `(./concepts/missing-page.md)`
-  → `tests/content/wiki-template.spec.ts` 红（`index 指到示例页，且链接目标在盘上`）；还原即绿（6 passed）。
+  → `tests/content/wiki-template.spec.ts` 红（`index 指到示例页，且链接目标在盘上`）；还原即绿（通过）。
 - **红→绿 ③（共享 skill 根）**：只挂 preset 未登记共享根 → `preset-smoke` 六条
-  `只看见自己的 skills: 看见了非本角色的 skill：consulting-the-knowledge-map`；在 `sharedRoots` 登记后 ALL PASS。
+  `只看见自己的 skills: 看见了非本角色的 skill：consulting-the-knowledge-map`；在 `sharedRoots` 登记后 全绿。
 - **红→绿 ④（内容英文棘轮）**：模板 README 里写了中文按钮名 → `content-english` 红
   （`仍有中文: wiki-template/README.md`）；改成英文后绿。
 - **红→绿 ⑤（语义审抓获：读上限漂移）**：`wikiCheck` 进派生文件后 `startup-options.json` 从 13 行变 19 行，

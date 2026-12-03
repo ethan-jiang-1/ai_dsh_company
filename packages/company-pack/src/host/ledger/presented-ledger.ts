@@ -361,7 +361,7 @@ export async function presentedFromSessions(
     } catch {
       failed += 1
     } finally {
-      try { observation?.[Symbol.dispose]?.() } catch { /* 观察租约释放失败不影响已收集结果 */ }
+      try { observation?.[Symbol.dispose]?.() } catch { /* intentional-fallback: 观察租约释放失败不影响已收集结果 */ }
     }
   }
   return { paths, slugs, scanned, failed }

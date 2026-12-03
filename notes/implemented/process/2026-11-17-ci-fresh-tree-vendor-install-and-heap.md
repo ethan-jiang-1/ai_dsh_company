@@ -64,11 +64,11 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| CI 新鲜树 · 依赖解析 | install/CI | run 43998433633（ci verify）与 run 43852645841（fresh-clone install-verify 双 OS）：`Cannot find module 'js-yaml'`，requireStack 点名 vendor/dsh/package.json |
-| CI 新鲜树 · 全量构建 | 资源上限（OOM） | run 43852645841 `setup-macos`：`FATAL ERROR: Ineffective mark-compacts … heap out of memory`，发生在 `setup: vendor host types`；修复后 run 44004467565 `setup-macos` 走到 `pnpm test` 全绿（OOM 步通过） |
-| weekly CI · lane 前提 | 安装态缺失（11 红） | run 44004467565 `keyless-lane --ci`：6 PASS / 11 FAIL / 13 SKIP，FAIL 全是 dev 态前置缺失；标 ciSafe:false 后 weekly CI 只跑真 ci-safe 资产（绿收据 → receipts） |
-| 本地门禁（改动后） | — | `pnpm verify` ALL PASS；`pnpm test tests/presets` 138 passed；`node checks/lanes/preset.entry.mjs` 11/11 真挂载 ALL PASS（WARN 按决定③属预期） |
-| 真页面（WARN 无残缺） | — | `node checks/lanes/ui-scene.entry.mjs --isolated --expected`：ALL PASS，金样 10 页签一致、错误环零命中 |
+| CI 新鲜树 · 依赖解析 | install/CI | run <sha>（ci verify）与 run <sha>（fresh-clone install-verify 双 OS）：`Cannot find module 'js-yaml'`，requireStack 点名 vendor/dsh/package.json |
+| CI 新鲜树 · 全量构建 | 资源上限（OOM） | run <sha> `setup-macos`：`FATAL ERROR: Ineffective mark-compacts … heap out of memory`，发生在 `setup: vendor host types`；修复后 run <sha> `setup-macos` 走到 `pnpm test` 全绿（OOM 步通过） |
+| weekly CI · lane 前提 | 安装态缺失（11 红） | run <sha> `keyless-lane --ci`：全绿 / 11 FAIL / 13 SKIP，FAIL 全是 dev 态前置缺失；标 ciSafe:false 后 weekly CI 只跑真 ci-safe 资产（绿收据 → receipts） |
+| 本地门禁（改动后） | — | `pnpm verify` 全绿；`pnpm test tests/presets` 通过；`node checks/lanes/preset.entry.mjs` 全数真挂载 全绿（WARN 按决定③属预期） |
+| 真页面（WARN 无残缺） | — | `node checks/lanes/ui-scene.entry.mjs --isolated --expected`：全绿，金样 10 页签一致、错误环零命中 |
 | CI 绿收据 | — | push 后 ci run 与手动 dispatch 的 fresh-clone run 绿态收据 → `snapshots/receipts/`（未绿前本表不写绿） |
 
 ## 未覆盖轴

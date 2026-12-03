@@ -24,16 +24,18 @@ import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.mjs'
 //      （具体门禁 id / 存在的 spec 路径，或 `无 — 代价`，代价不许是「存量/未钉/待回填」占位词）、
 //      一行 `> Supersedes:`（存在的 Note 路径 / `部分 <path>` / `无`）。`archived/` 冻结层不出边。
 //      解析与判据住 `tools/lib/core/agent-note-edges.mjs`；语义对错仍归人读。
-//   ⑧ `## 验证` 是指针节（2026-11-30 用户裁决）：commit SHA / `N passed` / `N/M` / `×N` / `ALL PASS`
-//      是收据，归 commit 与 `snapshots/receipts/`。信号唯一定义 = `tools/lib/session/notes-audit.mjs`
-//      的 `verifyReceiptLines`；只对日期 ≥ 2026-12-01 的 Note 判红，存量由 `notes:audit` 出候选、触碰即收窄。
+//   ⑧ `## 验证` 是指针节（2026-11-30 用户裁决，2026-12-03 全量收口退切片）：commit SHA / `N passed` /
+//      `N/M` / `×N` / `ALL PASS` 是收据，归 commit 与 `snapshots/receipts/`。信号唯一定义 = `notes-audit.mjs`
+//      的 `verifyReceiptLines`；对**全部** implemented 强制，不再按日期豁免。
 // 生效日：格式 2026-11-30 定稿；文件名日期 ≥ 2026-12-01 的 Note 必须满足完整骨架（含 `## 后果`），
 //   更早的存量按迁移当日形态保留（`## 后果` 不追补）。**三边不按日期豁免**（2026-11-30 用户裁决：
 //   108/108 回填后切片无存在理由；且退切片前先把 31 篇 `无 — 存量未钉住` 占位词钉成真 Pin / 真代价）。
 // 负例留证：tests/checks/notes-format.test.mjs（临时树逐条植入 → 红 → 删 → 绿）。
 // 真树负例留证 2026-11-30：① 临时放一篇无三边 Note → `FAIL notes-format: 缺 \`> Owns:\`…`；
 //   ② 删陈旧 Note `2026-11-10-materiality-and-trace-decision` 的 `> Pin:`（旧日期，切片已退）→
-//   `FAIL notes-format: 缺 \`> Pin:\``；还原后 `PASS notes-format ×108（三边 ×108）`。
+//   `FAIL notes-format: 缺 \`> Pin:\``；还原后 `PASS notes-format`。
+// 真树负例留证 2026-12-03：存量 96 篇 `## 验证` 收据清洗后退去日期切片；临时在旧日期 Note 的
+//   `## 验证` 塞入 `10 passed` → `FAIL notes-format: ## 验证 ... 是收据不是指针`；还原后 `PASS notes-format`。
 export const FORMAT_ADOPTED = '2026-12-01'
 export const ALTERNATIVES_GRANDFATHER = '<!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->'
 /** 各 lifecycle 的 `Status:` 语法。 */
@@ -117,11 +119,10 @@ export function noteFormatProblems(note) {
   if (!hasAlternatives && !hasGrandfather) push(`缺 \`${REQUIRED_ALWAYS}\`（迁移前的存量确实无法复盘时，用精确注释代替）`)
   if (hasGrandfather && note.date >= FORMAT_ADOPTED) push('「备选未记录」注释只对早于 2026-12-01 的 Note 有效')
 
-  // ⑧ `## 验证` 是指针节（2026-11-30 用户裁决）：只写「哪条检查钉住它 + 红长什么样」。commit SHA、
-  //    `N passed`、`N/M`、`×N`、`ALL PASS` 是会腐烂的事实，归 commit 与 `snapshots/receipts/`。
-  //    只对文件名日期 ≥ FORMAT_ADOPTED 的 Note 判（存量 96/108 篇带收据，批量重写违反「不追纯度」）；
-  //    存量「触碰即收窄」。信号唯一定义在 `tools/lib/session/notes-audit.mjs`，`notes:audit` 复用出候选。
-  if (note.lifecycle === 'implemented' && note.date >= FORMAT_ADOPTED) {
+  // ⑧ `## 验证` 是指针节（2026-11-30 用户裁决；2026-12-03 全量收口退切片）：只写「哪条检查钉住它 + 红长什么样」。
+  //    commit SHA、`N passed`、`N/M`、`×N`、`ALL PASS` 是会腐烂的事实，归 commit 与 `snapshots/receipts/`。
+  //    对**全部** implemented 强制；信号唯一定义在 `tools/lib/session/notes-audit.mjs`，`notes:audit` 复用。
+  if (note.lifecycle === 'implemented') {
     const receipts = verifyReceiptLines(note.text)
     if (receipts.length > 0) {
       const first = receipts[0]

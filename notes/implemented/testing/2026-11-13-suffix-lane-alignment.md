@@ -36,12 +36,12 @@ Status: implemented
 | 判据 | 命令 | 原话 |
 |---|---|---|
 | 四层文件 | `ls checks/lanes` / `ls tests/checks` | 29 资产 + 2 runner；2 个 `.test.mjs` |
-| spec | `pnpm test` | 246 files / 2018 tests passed |
+| spec | `pnpm test` | 全量通过 |
 | e2e 分派 | `keyless-lane --suffix e2e --list` | 5 条 |
 | entry 分派 | `keyless-lane --suffix entry --list` | 11 条 weekly classic（browser/model 按 kind 不进） |
-| 单条实跑 | `keyless-lane --ci --suffix e2e --filter company-root-process` | `1 PASS / 0 FAIL / 28 SKIP（0.44s）` |
-| 门禁自测 | `pnpm test:checks` | `2 PASS / 0 FAIL` |
-| 结构 | `pnpm verify` | ALL PASS（含 naming-contract、script-index、md-links） |
+| 单条实跑 | `keyless-lane --ci --suffix e2e --filter company-root-process` | `全绿 / 零失败 / 28 SKIP（0.44s）` |
+| 门禁自测 | `pnpm test:checks` | `全绿 / 零失败` |
+| 结构 | `pnpm verify` | 全绿（含 naming-contract、script-index、md-links） |
 
 ## 未覆盖轴
 

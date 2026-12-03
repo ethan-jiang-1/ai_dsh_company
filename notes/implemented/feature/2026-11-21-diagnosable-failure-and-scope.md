@@ -40,7 +40,7 @@ Status: implemented
 
 ## 验证
 
-- `vitest run tests/client/cultivation/cultivation-board.spec.ts`：**4/24 红 → 24/24 绿**（新增四条分别钉
+- `vitest run tests/client/cultivation/cultivation-board.spec.ts`：**红 → 绿**（新增四条分别钉
   「标题点名 workspace」「空态点名 + 不冒充读不到」「不可达点名目录与原因」「首读未完成说读取中」）。
 - 真页面两盘对照（同一份代码，只换 `--workspace`，隔离 home）：
   `company-workspace` → 标题 `培养对象 = company-workspace × CEO`，列出盘上 2 条记录；

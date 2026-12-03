@@ -39,9 +39,9 @@ planBootstrap对既存文件产出无payload的skip；待创建种子和角色�
 
 新对照首次仅expected文字写成“公司”而fixture是“公司身份”失败，核对原fixture后修正expected并重跑同命令通过；未改生产语义迁就测试。类型XOR中间版的生产者/测试读取窄化错误均按新联合迁移，未cast绕过；未使用的类型见证函数用void引用保留编译检查，避免伪装为Vitest行为测试。
 
-全量`pnpm test`通过265文件/2347 tests；`pnpm verify` ALL PASS（两项replay新鲜度门无对象）；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm notes:audit`及`git diff --check`通过。BUG覆盖生成表因spec行号变化用既有生成器刷新；census重生成无diff。未执行安装、模型、浏览器或发布检查。
+全量`pnpm test`通过全量通过；`pnpm verify` 全绿（两项replay新鲜度门无对象）；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm notes:audit`及`git diff --check`通过。BUG覆盖生成表因spec行号变化用既有生成器刷新；census重生成无diff。未执行安装、模型、浏览器或发布检查。
 
-独立规范审`1c7e5735-097b-43b0-ab8a-55fbd735b1f8`对照当前diff、仓规、测试合同与Note：0 findings/0 blockers；确认测试在实际typecheck范围，strict及exactOptionalPropertyTypes开启，变量混入也被拒绝；原文件系统保护分支保持。独立需求语义审`09b558fc-8df8-4357-bc91-48c052e0378f`按policy四输入核对：0 blockers；验收未缩成玩具、注释与实现一致、无未完成验收藏入未覆盖轴。可选增加反向混合来源与skip-mode负控未采纳：当前实现已拒绝，现有5项负控足以覆盖本次承诺，不再扩张试点。
+独立规范审`<uuid>`对照当前diff、仓规、测试合同与Note：0 findings/0 blockers；确认测试在实际typecheck范围，strict及exactOptionalPropertyTypes开启，变量混入也被拒绝；原文件系统保护分支保持。独立需求语义审`<uuid>`按policy四输入核对：0 blockers；验收未缩成玩具、注释与实现一致、无未完成验收藏入未覆盖轴。可选增加反向混合来源与skip-mode负控未采纳：当前实现已拒绝，现有5项负控足以覆盖本次承诺，不再扩张试点。
 
 收割三问：未发现材料性产品缺陷，不建BUG卡；新增5项编译期负控、4种合法形状对照及1项skip/源消失真实文件对照，未加门禁；无新增运行态事实或部署操作。类型变异在虚拟文件中执行，无生产树临时替换或遗留任务。
 

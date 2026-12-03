@@ -48,6 +48,7 @@ export function readHandbook(contentDir: string, workspace?: string): HandbookIn
   const warning = overrideRead?.kind === 'unsafe'
     ? `company-pack：忽略不安全的公司手册覆盖 ${overrideRel}（${overrideRead.reason}），回退默认手册`
     : undefined
+  // contentDir 随单次 bundle 安装路径固定，会话多轮间保持稳定（保 KV 前缀缓存）；头部位置同步受 replay 录制锚定。
   const text = [
     `Company content (read-only): ${contentDir}`,
     `When a role or skill says \`<company-content>/...\`, read that absolute path.`,

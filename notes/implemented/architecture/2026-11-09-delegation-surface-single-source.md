@@ -83,15 +83,15 @@ pnpm exec vitest run tests/presets/delegation-model.spec.ts \
 ```
 
 **红形态 A（预算分裂回归）**：把 `SUBAGENT_RETRY_SURFACE.presets.cmo` 从 `2` 改回 `3`，跑
-`tests/presets/delegation-retry.spec.ts` + `tests/host/delegation/subagent-retry.spec.ts` → **4 failed**：
+`tests/presets/delegation-retry.spec.ts` + `tests/host/delegation/subagent-retry.spec.ts` → **失败**：
 parity 两条（`expected ... to deeply equal ...`、`cmo: expected 2 to be 3`）+ host 两条
 （“CMO 在 depth 2 拒绝”与“运行时 subagentDepth 取大”各 `expected [...] to have a length of 0 but got 1`）。
-还原后同命令 **22 passed**。
+还原后同命令 **通过**。
 
 **红形态 B（载体状态漂移）**：把 `policy.delegation.status` 从 `delivered` 改回 `planned`，跑
-`tests/presets/delegation-model.spec.ts` → **1 failed**：
+`tests/presets/delegation-model.spec.ts` → **失败**：
 `合同载体状态与真实载体一致：已落载体不得再标 planned（BUG-049）`（`expected 'planned' to be 'delivered'`）。
-还原后 **10 passed**。
+还原后 **通过**。
 
 结构门禁与全量回归在同提交的收口阶段跑（结果见提交与卡）：`pnpm verify`、`pnpm test`、
 `pnpm typecheck`；`vendor/dsh` 零改动。

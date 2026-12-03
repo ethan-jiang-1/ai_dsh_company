@@ -50,12 +50,12 @@ Status: implemented
 | 判据 | 命令 | 层 / 失败类 / 负控（见过红） | 原话 |
 |---|---|---|---|
 | 依赖方向（共享地基自包含） | `pnpm test tests/repo/structure/layering.spec.ts` | 结构 / 服务装配 / 红 | 首轮红：`tools/lib 只能保持 keyless 纯逻辑…: ["checks/lib/repo-markdown.mjs → local dependency leaves tools/lib [tools/lib/bug-coverage.mjs → checks/lib/repo-markdown.mjs]"]` → 回滚 `repo-markdown`/`markdown-links` 到共享地基 → 绿 |
-| 仓库根与深度解耦 | `pnpm verify` | 结构 / 纯逻辑 / 红 | 红 1：`ERR_MODULE_NOT_FOUND … tools/lib/session/repo-markdown.mjs`；红 2：`Error: mdast-util-from-markdown 在 vendor 根包与 ui-primitives 成员处都解析不到` → 改 `findRepositoryRoot` 向上找根 → ALL PASS |
+| 仓库根与深度解耦 | `pnpm verify` | 结构 / 纯逻辑 / 红 | 红 1：`ERR_MODULE_NOT_FOUND … tools/lib/session/repo-markdown.mjs`；红 2：`Error: mdast-util-from-markdown 在 vendor 根包与 ui-primitives 成员处都解析不到` → 改 `findRepositoryRoot` 向上找根 → 全绿 |
 | 消费者统计口径 | `node tools/repo/test-census.mjs --write` | 结构 / 注册生命周期 / 红 | 红：`无消费者资产 57 → 53`（`probes/lib` 未被跳过，库文件被误算成探针消费者）→ `isSupportDir` 通用规则 → 回到 57 |
 | 覆盖率面 | `pnpm coverage:ratchet` | 回归 / 纯逻辑 / 红 | 红：`coverage-ratchet: 20 FAILURE(S)`（`checks/lib/ci-security-gates/*` 0% + `keyless-imports` 回退 + 两模块新增分支）→ 收窄 include / 移测试专属 / 抽纯函数补 spec → `PASS（196 文件）` |
 | 不变量测试不锁深度 | `pnpm test tests/repo/structure/pack-source.spec.ts` | 回归 / 工具定义 / 红 | 红：`expected … to contain "from '../lib/pack-source.mjs'"` → 改正则 → 绿 |
-| 全量结构 | `pnpm verify` | 结构 / 全类 / 红已见 | `verify: ALL PASS；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
-| 全量回归 | `pnpm test` | 回归 / 全类 / 见上 | `Test Files 253 passed (253)`；`Tests 2159 passed (2159)` |
+| 全量结构 | `pnpm verify` | 结构 / 全类 / 红已见 | `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
+| 全量回归 | `pnpm test` | 回归 / 全类 / 见上 | `Test Files 通过 (253)`；`Tests 通过 (2159)` |
 | 类型面 | `pnpm typecheck` | 类型 / 工具定义 / 无 | 四个 tsc 全绿（exit 0） |
-| 真挂载 | `node checks/lanes/preset.entry.mjs` | 组合 / 配置组合 / 无 | `preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）` |
-| 零挂载失败 | `node checks/lanes/client-load.entry.mjs` | 行为 / client UI / 无 | `client-load-smoke: ALL PASS（真浏览器加载，client 面健康）` |
+| 真挂载 | `node checks/lanes/preset.entry.mjs` | 组合 / 配置组合 / 无 | `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）` |
+| 零挂载失败 | `node checks/lanes/client-load.entry.mjs` | 行为 / client UI / 无 | `client-load-smoke: 全绿（真浏览器加载，client 面健康）` |

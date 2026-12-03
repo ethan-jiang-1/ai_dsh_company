@@ -83,6 +83,6 @@ persona `prefix` 字符串是模型可见面，不写维护指针或 `notes/` �
 
 - `tests/checks/notes-format.test.mjs`：覆盖缺/重/坏 anchor/坏 Pin/坏 Supersedes/旧日期缺边**仍红**/`archived/` 豁免/标题 slug 锚点/`无 — 代价` 占位词红/重复 owner/头部边界/部分取代写法。
 - 真树红→绿（2026-11-30）：临时放一篇 2026-12-01 的 implemented Note 无三边 → `FAIL notes-format: 缺 > Owns / Pin / Supersedes`；
-  删除后 `PASS`、`verify: ALL PASS`（当轮）。
+  删除后 `PASS`、`verify: 全绿`（当轮）。
 - `pnpm notes:audit` 打印三边覆盖数（存量回填工作表）；`pnpm notes:for <path>` 出候选；`pnpm notes:drift` 对未跟踪文件回退 mtime。
-- `pnpm test:checks` / `pnpm typecheck` 全绿；`pnpm verify` ALL PASS（收口轮）。
+- `pnpm test:checks` / `pnpm typecheck` 全绿；`pnpm verify` 全绿（收口轮）。

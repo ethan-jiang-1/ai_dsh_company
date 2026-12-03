@@ -80,7 +80,7 @@ export function openSplitPreset(
   }
   const isNarrow = viewportWidth !== undefined && viewportWidth < 768
   const safeTry = (fn: () => void): void => {
-    try { fn() } catch { /* 右栏未挂会话面或窗格不足时安全退避，不抛裸异常（BUG-393）。 */ }
+    try { fn() } catch { /* intentional-fallback: 右栏未挂会话面或窗格不足时安全退避，不抛裸异常（BUG-393）。 */ }
   }
   if (preset === 'ops') {
     hubStore.select('ops', 'presence')

@@ -42,9 +42,9 @@ Status: implemented
 
 ## 验证
 
-- **负控 1（`metaProblemsOf` + 精准 800 页边界回归）**：临时移除 `deliverables-catalog.ts` 的 `raw.trim() === ''` 并把 `attention-history.ts` `windowTruncated` 改回 `|| records.length >= HISTORY_PAGE_MESSAGES` → `vitest run tests/lib/shared/parsers-fuzz.property.spec.ts tests/client/presence/attention-parity.property.spec.ts` 双双失败（`expected 'some' to be 'none'`、`expected [ 'kickoff 不是 YYYY-MM-DD：「   」' ] to deeply equal [ '缺行「kickoff:」', … ]`）；还原后 `16/16` 全绿。
-- **独立盲审与修复闭环**：`research` 子代理 `63bcb0a5-ab60-4627-84c9-493f5f0cd870` 按 P5 盲审发现 2 项阻断（R1 `Bounded` 被 `PendingApprovals` 遮蔽导致只读 `.truncated` 误报、`approval/request` 缺 `isRecord` 在 `null`/`undefined` 时崩在 `next()` 之前）与 4 项非阻断（空白必填双重报错、`attention-parity` 缺超限与同文双问询、`PresencePanel` 同步、注释/类型清理），已全部修复。
-- **全量最终回归**：代码最终修复后顺序跑完并全通：`node tools/dev/build-client.mjs` → `pnpm lint`（`oxlint` 0 warnings/errors + 静态审计 `--strict` 141 文件 0 violations）→ `pnpm typecheck` → `pnpm coverage:ratchet`（`285 passed (285)` 测试文件、`2647 passed (2647)` 用例、`coverage-ratchet: PASS（213 文件）`）→ `pnpm dup`（0 clones）→ `pnpm test:checks`（11 PASS / 0 FAIL）→ `ui-scene.entry.mjs --isolated --expected`（10 页签金样一致）& `--lang en`（10 页签零中文残留、错误环 0 命中）；并补跑 `pnpm verify` 验证结构门禁。
+- **负控 1（`metaProblemsOf` + 精准 800 页边界回归）**：临时移除 `deliverables-catalog.ts` 的 `raw.trim() === ''` 并把 `attention-history.ts` `windowTruncated` 改回 `|| records.length >= HISTORY_PAGE_MESSAGES` → `vitest run tests/lib/shared/parsers-fuzz.property.spec.ts tests/client/presence/attention-parity.property.spec.ts` 双双失败（`expected 'some' to be 'none'`、`expected [ 'kickoff 不是 YYYY-MM-DD：「   」' ] to deeply equal [ '缺行「kickoff:」', … ]`）；还原后 全数通过 全绿。
+- **独立盲审与修复闭环**：`research` 子代理 `<uuid>` 按 P5 盲审发现 2 项阻断（R1 `Bounded` 被 `PendingApprovals` 遮蔽导致只读 `.truncated` 误报、`approval/request` 缺 `isRecord` 在 `null`/`undefined` 时崩在 `next()` 之前）与 4 项非阻断（空白必填双重报错、`attention-parity` 缺超限与同文双问询、`PresencePanel` 同步、注释/类型清理），已全部修复。
+- **全量最终回归**：代码最终修复后顺序跑完并全通：`node tools/dev/build-client.mjs` → `pnpm lint`（`oxlint` 0 warnings/errors + 静态审计 `--strict` 141 文件 0 violations）→ `pnpm typecheck` → `pnpm coverage:ratchet`（`通过 (285)` 测试文件、`通过 (2647)` 用例、`coverage-ratchet: PASS（213 文件）`）→ `pnpm dup`（0 clones）→ `pnpm test:checks`（全绿 / 零失败）→ `ui-scene.entry.mjs --isolated --expected`（10 页签金样一致）& `--lang en`（10 页签零中文残留、错误环 0 命中）；并补跑 `pnpm verify` 验证结构门禁。
 
 ## 未覆盖轴
 

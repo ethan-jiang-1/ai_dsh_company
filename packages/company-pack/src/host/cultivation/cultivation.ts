@@ -557,11 +557,11 @@ function commandAdopt(command: CultivationCommandContext, tokens: readonly strin
       if (!installed) return { kind: 'error' as const, text: t(`方法 ${slug} 已存在，未覆盖任何文件或记录。`, `Method ${slug} already exists; no file or record was overwritten.`) }
       try {
         if (!storage.updateRecord(recordsDir, id, { status: 'adopted', methodSlug: slug, decidedAt: new Date().toISOString() }, text)) {
-          try { storage.removeMethod(config.cultivationRoot, record.targetRole, slug) } catch { /* Preserve the conflict note. */ }
+          try { storage.removeMethod(config.cultivationRoot, record.targetRole, slug) } catch { /* intentional-fallback: preserve the conflict note */ }
           return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，采纳已取消并撤回方法 ${slug}；请重试。`, `Record ${id} changed after it was read; the adoption was cancelled and method ${slug} was rolled back. Retry.`) }
         }
       } catch (error) {
-        try { storage.removeMethod(config.cultivationRoot, record.targetRole, slug) } catch { /* Preserve the original record-update failure. */ }
+        try { storage.removeMethod(config.cultivationRoot, record.targetRole, slug) } catch { /* intentional-fallback: preserve original record-update failure */ }
         throw error
       }
       return {

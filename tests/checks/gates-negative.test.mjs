@@ -15,6 +15,7 @@
 //   content-manifest      inventory 里塞重复项                                → inventory 重复
 //   base-clean            charter 加“公司财务 agent 案（date-pending）”           → 含部署个案语言
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -36,6 +37,9 @@ import * as presetRowDeps from '../../checks/gates/preset-row-deps.mjs'
 import * as handbookBudget from '../../checks/gates/handbook-budget.mjs'
 import * as releaseReady from '../../checks/gates/release-ready.mjs'
 import * as gateWiring from '../../checks/gates/gate-wiring.mjs'
+import * as distFreshness from '../../checks/gates/dist-freshness.mjs'
+import { verifyPreflightProblems } from '../../checks/run-gates.mjs'
+import { sourceFingerprint } from '../../tools/lib/core/pack-source.mjs'
 import { mutateFile } from '../support/mutation.mjs'
 
 const ROOT = new URL('../../', import.meta.url).pathname
@@ -584,6 +588,52 @@ const mutateOrFail = (label, path, transform) => {
     writeFileSync(runnerPath, runner)
     report(`gate-wiring：门禁总数超 MAX_GATES=${String(gateWiring.MAX_GATES)} → 红`, run(gateWiring, root), `超过封顶 ${String(gateWiring.MAX_GATES)}`)
   } finally { rmSync(root, { recursive: true, force: true }) }
+}
+
+{
+  // 2026-12-03：冷启动前置检查 + dist-freshness stale sourceFingerprint 警示。
+  const emptyRoot = mkdtempSync(join(tmpdir(), 'gates-preflight-empty-'))
+  try {
+    const problems = verifyPreflightProblems(emptyRoot).map(msg => `FAIL preflight: ${msg}`)
+    report('verify-preflight：缺 vendor/dsh → 红且指引导', problems, 'git submodule update --init')
+  } finally { rmSync(emptyRoot, { recursive: true, force: true }) }
+
+  const unlinkedRoot = mkdtempSync(join(tmpdir(), 'gates-preflight-deps-'))
+  try {
+    mkdirSync(join(unlinkedRoot, 'vendor/dsh'), { recursive: true })
+    writeFileSync(join(unlinkedRoot, 'vendor/dsh/package.json'), '{"name":"dsh"}\n')
+    const problems = verifyPreflightProblems(unlinkedRoot).map(msg => `FAIL preflight: ${msg}`)
+    report('verify-preflight：缺解析器依赖 → 红且提示 install', problems, 'pnpm -C vendor/dsh install')
+  } finally { rmSync(unlinkedRoot, { recursive: true, force: true }) }
+
+  const staleRoot = mkdtempSync(join(tmpdir(), 'gates-dist-stale-'))
+  try {
+    mkdirSync(join(staleRoot, 'packages/company-pack'), { recursive: true })
+    mkdirSync(join(staleRoot, '_dist'), { recursive: true })
+    mkdirSync(join(staleRoot, 'tmp/package'), { recursive: true })
+    const fakePack = JSON.stringify({ name: 'dsh-company-pack', version: '0.1.0', dsh: { bundle: { patch: [] } } }, null, 2) + '\n'
+    writeFileSync(join(staleRoot, 'packages/company-pack/package.json'), fakePack)
+    writeFileSync(join(staleRoot, 'tmp/package/package.json'), fakePack)
+    const tgzPath = join(staleRoot, '_dist/dsh-company-pack-0.1.0.tgz')
+    const tarRes = spawnSync('tar', ['-czf', tgzPath, '-C', join(staleRoot, 'tmp'), 'package'], { encoding: 'utf8' })
+    if (tarRes.status !== 0) throw new Error(`tar 建夹具失败：${tarRes.stderr}`)
+    const tgzSha = createHash('sha256').update(readFileSync(tgzPath)).digest('hex')
+    const realFp = sourceFingerprint(join(staleRoot, 'packages/company-pack'))
+    const baseManifest = { schema: 1, version: '0.1.0', sourceFingerprint: realFp, artifact: { file: 'dsh-company-pack-0.1.0.tgz', sha256: tgzSha } }
+    writeFileSync(join(staleRoot, '_dist/release-manifest.json'), `${JSON.stringify(baseManifest, null, 2)}\n`)
+    const cleanMsgs = run(distFreshness, staleRoot)
+    const cleanOk = cleanMsgs.some(msg => msg.startsWith('OK ') && !msg.includes('⚠ sourceFingerprint'))
+    if (!cleanOk) failures += 1
+    console.log(`${cleanOk ? 'PASS' : 'FAIL'} dist-freshness：源码指纹匹配时不报 ⚠`)
+
+    const staleManifest = { ...baseManifest, sourceFingerprint: '0000000000000000000000000000000000000000000000000000000000000000' }
+    writeFileSync(join(staleRoot, '_dist/release-manifest.json'), `${JSON.stringify(staleManifest, null, 2)}\n`)
+    const staleMsgs = run(distFreshness, staleRoot)
+    const staleOk = staleMsgs.some(msg => msg.startsWith('OK ') && msg.includes('⚠ sourceFingerprint'))
+    if (!staleOk) failures += 1
+    console.log(`${staleOk ? 'PASS' : 'FAIL'} dist-freshness：源码指纹落后时在 PASS 行标 ⚠ sourceFingerprint`)
+    for (const m of staleMsgs.slice(0, 2)) console.log(`  ${m}`)
+  } finally { rmSync(staleRoot, { recursive: true, force: true }) }
 }
 
 console.log(failures === 0 ? 'gates-negative-smoke: ALL PASS' : `gates-negative-smoke: ${failures} FAILURE(S)`)

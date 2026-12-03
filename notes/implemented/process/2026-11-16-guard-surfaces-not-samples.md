@@ -40,10 +40,10 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| 结构门禁 `surface-coverage` | 配置组合 | 登记前 19 条 unseen → `FAIL surface-coverage`；登记后 ×1900+ PASS；删 `locale/**` 规则 → 红（点名 3 条 locale 路径）→ 还原 → 绿 |
+| 结构门禁 `surface-coverage` | 配置组合 | 登记前 19 条 unseen → `FAIL surface-coverage`；登记后+ PASS；删 `locale/**` 规则 → 红（点名 3 条 locale 路径）→ 还原 → 绿 |
 | keyless unit（6 份守卫 spec） | 配置组合 / 文档指针 / 导出形态 | 目录阈值键 → 阈值 spec 红；`.js` 注释注入 → 活指针 spec 红；preset/skill 注入 → 红；checks 的 README 写旧分数 → 计数 spec 红；`docs/testing.md` 注入 ghost 字面量 → 构建字面量 spec 红；合法 `.js` 产物字面量 → 修复前假红、补后缀后绿；`coverage-ratchet` 标签 → 可执行性断言红 |
 | 选择器自测 `pnpm test:checks` | 配置组合 | `--paths zz-unregistered/file.txt` 修复前 exit 0、修复后 exit 1；`./` 路径修复前未分类、修复后 `→ replay`（反斜杠同判） |
-| 全量 `pnpm test` | — | 253 files / 2153 tests 全绿；`pnpm verify` ALL PASS；`pnpm typecheck` exit 0；`pnpm lint` / `pnpm dup` / `pnpm smoke:fast` / `pnpm test:checks` 全绿；`pnpm coverage:ratchet` PASS（asset-lanes 100/98.33、backlog-liveness 98.29/93.89，均高于基线） |
+| 全量 `pnpm test` | — | 全量通过；`pnpm verify` 全绿；`pnpm typecheck` exit 0；`pnpm lint` / `pnpm dup` / `pnpm smoke:fast` / `pnpm test:checks` 全绿；`pnpm coverage:ratchet` PASS（asset-lanes 覆盖率提升、backlog-liveness 覆盖率提升，均高于基线） |
 
 ## 未覆盖轴
 

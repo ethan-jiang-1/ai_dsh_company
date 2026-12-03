@@ -68,7 +68,7 @@ export function saveFloatRect(storage: Pick<Storage, 'setItem'>, tabId: string, 
   try {
     storage.setItem(storageKey(tabId), JSON.stringify(rect))
   } catch {
-    /* 静默降级：隐私模式 / 配额超限 ⇒ 不记忆，回平台默认位 */
+    /* intentional-fallback: 隐私模式 / 配额超限 ⇒ 不记忆，回平台默认位 */
   }
 }
 

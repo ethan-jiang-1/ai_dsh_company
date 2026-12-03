@@ -39,9 +39,9 @@ Status: implemented
 
 | 层 | 失败类 | 命令与负控（见过红） |
 |---|---|---|
-| 5 场景 keyless 全量回放 | 模型可见文本 / 工具定义 / `prd-gate` | `source tools/dev/env.sh && node --import tsx/esm checks/lanes/replay.e2e.mjs` → `company-cfo-signoff-surface` (3s)、`company-handbook-smoke` (3s)、`company-support-isolation` (3s)、`company-vp-eng-prd-gate` (3s，含独立 `workspace.expected/` 与真实 `plugin:company/present-gate` deny `MR-999`)、`foundation-workspace` (1s) **5/5 ALL PASS**（总墙钟 `14.578s ≤ 30s`） |
+| 5 场景 keyless 全量回放 | 模型可见文本 / 工具定义 / `prd-gate` | `source tools/dev/env.sh && node --import tsx/esm checks/lanes/replay.e2e.mjs` → `company-cfo-signoff-surface` (3s)、`company-handbook-smoke` (3s)、`company-support-isolation` (3s)、`company-vp-eng-prd-gate` (3s，含独立 `workspace.expected/` 与真实 `plugin:company/present-gate` deny `MR-999`)、`foundation-workspace` (1s) **全绿**（总墙钟 `14.578s ≤ 30s`） |
 | 三组 Wave 4 真红反证 | sidecar / 手册与 support 隔离 / 世代错配 | ① 篡改 `company-vp-eng-prd-gate/replay/system-prompt.expected.md` 末尾 → `replay.e2e.mjs` 实红（`FAIL sidecar system-prompt#0 零 diff（第 208 行…）`）→ 还原绿；② 向 `company-support-isolation/replay/system-prompt.expected.md` 注入 `prefer the override for templates/charters/handbook.` → `replay-fixture-freshness` 实红（`support 预设 worker-researcher 禁止注入公司手册`），并篡改 [packages/company-pack/content/AGENTS.md](../../../packages/company-pack/content/AGENTS.md) 末尾 → 3 角色场景同时实红 → 还原绿；③ 把 `foundation-workspace` 首行改为 `"version":3` → `replay-scene-liveness` 实红（`世代名与内容错配`）→ 还原绿 |
-| 全量结构与回归链 | 全部 | `set -o pipefail && pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm test:checks && pnpm notes:audit && pnpm test && pnpm coverage:ratchet` → ALL PASS（`pnpm test` 286/286 文件、2,905/2,905 用例 62.66s，`checks/lib/replay-logic.mjs` 覆率由 `96.42/93.93 → 100/96.09`，`vendor/dsh/` 0 字节改动，`link-debt` `4/0/0`） |
+| 全量结构与回归链 | 全部 | `set -o pipefail && pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm test:checks && pnpm notes:audit && pnpm test && pnpm coverage:ratchet` → 全绿（`pnpm test` 全量通过，`checks/lib/replay-logic.mjs` 覆盖率较基线提升，`vendor/dsh/` 0 字节改动，`link-debt` `moved=0/live=0`） |
 
 ## 语义审阅
 

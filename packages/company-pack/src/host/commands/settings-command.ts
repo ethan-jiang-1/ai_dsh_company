@@ -171,7 +171,7 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
         } catch (error) {
           return { kind: 'error' as const, text: text(`恢复自动失败：${(error as Error).message}`, `Reset to auto failed: ${(error as Error).message}`) }
         }
-        try { refresh(workspace) } catch { /* 派生失败不回滚设置 */ }
+        try { refresh(workspace) } catch { /* intentional-fallback: 派生刷新失败不回滚已落盘设置 */ }
         return {
           kind: 'success' as const,
           text: text('已恢复自动（三项全部不约束）；下一轮生效。', 'Reset to auto (no constraints); effective next turn.'),
@@ -205,7 +205,7 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
       } catch (error) {
         return { kind: 'error' as const, text: text(`写入 startup.json 失败：${(error as Error).message}`, `Writing startup.json failed: ${(error as Error).message}`) }
       }
-      try { refresh(workspace) } catch { /* 派生失败不回滚设置 */ }
+      try { refresh(workspace) } catch { /* intentional-fallback: 派生刷新失败不回滚已落盘设置 */ }
       // A3：wiki 指针写进去就查一次——失效要说出来，不能等模型去 read 一个空气目录。
       const wikiWarning = parsed.field === 'wiki' && parsed.value !== null
         ? (() => {

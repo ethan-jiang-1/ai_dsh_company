@@ -59,8 +59,8 @@ Status: implemented
 
 | 层 | 命令 | 断言/结果 |
 |---|---|---|
-| 门禁回归 | `node tests/checks/notes-tree.test.mjs` | **19 项 ALL PASS**（合法树零问题、七条形状红、四条状态红/绿、缺失不崩、ok 行） |
-| 真树红证① | 植入 `notes/zz-lifecycle/` → `node checks/run-gates.mjs` | `FAIL notes-tree: notes/zz-lifecycle/ — 未知生命周期目录（允许：proposed、implemented、rejected、archived）`；删除 → `ALL PASS` |
+| 门禁回归 | `node tests/checks/notes-tree.test.mjs` | **19 项 全绿**（合法树零问题、七条形状红、四条状态红/绿、缺失不崩、ok 行） |
+| 真树红证① | 植入 `notes/zz-lifecycle/` → `node checks/run-gates.mjs` | `FAIL notes-tree: notes/zz-lifecycle/ — 未知生命周期目录（允许：proposed、implemented、rejected、archived）`；删除 → `全绿` |
 | 真树红证② | 植入 `notes/implemented/zz-no-date.md` | `文件名须为 yyyy-mm-dd-<slug>.md（slug 全小写，点号只用于版本号；日期前缀是地址的一部分）` |
 | 真树红证③ | 在 notes 根植入一篇散件（日期命名的 .md） | `根目录只允许 README.md / AGENTS.md（Note 必须住生命周期目录）` |
 | 真树红证④ | 植入 `INDEX.md` | `集中索引禁止（D34：目录树即清单；…）` |
@@ -68,10 +68,10 @@ Status: implemented
 | 真树红证⑥ | 日期 ≥ 生效日的 Note 复制第二行「状态：」 | `状态行必须恰好 1 行（实际 2 行）` |
 | 真树红证⑦ | 同篇状态词改 `proposed` | `状态词须以 implemented/已交付/已消化 开头（archived/ 保留实现状态，不改写成 archived）` |
 | 真树红证⑧ | `archived/receipts/` 下再建目录 / 放无日期文件 | `只许文件（不允许深度 4 目录）` / 文件名红 |
-| 组合红 | 同时植入①②③ → `node checks/run-gates.mjs` | `EXIT=1`，一条 `FAIL notes-tree:` 点名三处；还原 → `verify: ALL PASS` |
-| 反向豁免 | 合法新 Note（日期 ≥ 生效日、状态行 ×1） | `PASS notes-tree（…；状态行 ×1 篇新写）`——不是一律红 |
+| 组合红 | 同时植入①②③ → `node checks/run-gates.mjs` | `EXIT=1`，一条 `FAIL notes-tree:` 点名三处；还原 → `verify: 全绿` |
+| 反向豁免 | 合法新 Note（日期 ≥ 生效日、状态行） | `PASS notes-tree（…；状态行 篇新写）`——不是一律红 |
 | 载体注入 | 本会话写 `notes/implemented/AGENTS.md` 后 | 平台注入原文 `Additional instructions from: notes/implemented/AGENTS.md`（`notes/archived/AGENTS.md` 同）；删探针的对照见研究 E2 |
-| 全量 | `pnpm verify` / `pnpm test` / `pnpm test:checks` / `pnpm lint` / `pnpm dup` | **ALL PASS** / 247 files · 2034 tests 全绿 / 3 PASS 0 FAIL / 0 / 0 clones |
+| 全量 | `pnpm verify` / `pnpm test` / `pnpm test:checks` / `pnpm lint` / `pnpm dup` | **全绿** / 全量通过 / `test:checks` 全绿 / 0 clones |
 
 **首版抓到自己的假守卫**：`④` 第一版是绿的——根文件走了通用命名规则，`2026-11-14-root-stray.md` 因为名字本身
 合规被放行。这正是「先造红再相信绿」要抓的形态（`ledger-routing` 同款）；改为根文件只认 allowlist 后转红。

@@ -81,7 +81,7 @@ fresh-context 走查暴露的不是一处缺口，而是四层：
 ## 验证
 
 - 可执行验收的负例（真树实跑）：临时建一篇 `zz-prose` RFC（`## 验收标准` 写「测试通过即可。」）
-  → `FAIL proposal-scheduled: … 的「## 验收标准」没有可执行标记 …`；删文件 → `OK proposal-scheduled ×1`。
+  → `FAIL proposal-scheduled: … 的「## 验收标准」没有可执行标记 …`；删文件 → `OK proposal-scheduled`。
 - 判据回归：`tests/checks/proposals.test.mjs`（5 例：prose 红 / 命令绿 / 缺批准红 / 状态错位红 / 空目录绿）。
 - 卡的验收可执行判据回归 = `checks/lib/backlog-liveness.mjs` 的 `EXECUTABLE` 与负例（见该门禁头注）。
-- `pnpm verify` ALL PASS；`pnpm test:checks` 16/16。
+- `pnpm verify` 全绿；`pnpm test:checks` 全数。

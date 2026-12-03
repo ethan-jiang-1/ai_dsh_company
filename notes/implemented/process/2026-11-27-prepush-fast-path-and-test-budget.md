@@ -41,21 +41,21 @@ Status: implemented
 ## 验证
 
 实测前后对比（同一台 10 核 Mac）：
-- 全量覆盖率棘轮 `node checks/audit/coverage-ratchet.mjs --force`：198.68s–357.23s（累计 CPU >1500s，多项超时假红）→ **35.03s**（累计 CPU ~105s，305/305 文件、2906+ 用例零超时，PASS）；
-- 全量 keyless `pnpm test`：→ **29.56s**（305/305 文件 PASS）；
+- 全量覆盖率棘轮 `node checks/audit/coverage-ratchet.mjs --force`：198.68s–357.23s（累计 CPU >1500s，多项超时假红）→ **35.03s**（累计 CPU ~105s，全数、2906+ 用例零超时，PASS）；
+- 全量 keyless `pnpm test`：→ **29.56s**（全绿）；
 - `checks/run-gates.mjs`：28.95s → **10.31s**（其中 `fix-evidence` ~15s→0.24s、`backlog-liveness` 12.8s→0.70s、`link-debt` 15.9s→0.70s）；
 - `pnpm typecheck`（热增量）：11.13s → **3.34s**；
-- `pnpm test:checks`：21.45s → **5.75s**（11/11 PASS）；
+- `pnpm test:checks`：21.45s → **5.75s**（11/全绿）；
 - 前 6 大慢 spec（实测优化前 → 优化后）：`company-static-audit` 38.4s → <4s、`company-client-composition` 31.4s → 4.76s、`bug-coverage` 18.1s → 0.99s（覆盖率档 4.18s）、`test-census` 12.4s → 0.18s（覆盖率档 0.27s）、`structure-agreement` 6.0s → 0.25s、`markdown-shape.property` 1.2s（高并发 32.5s）→ 0.35s；六件合并墙钟 27.03s → 5.33s；
 - 浏览器车道（真 Chromium 实跑）：`client-load` PASS、`multi-window-banner` ~30s → **7s** PASS、`client-error-chain` ~40s → **26s** PASS、`ui-scene --isolated --expected`（含 `cdp-probe`）~40s → **27s** PASS。
 
 | 层 | 失败类 | 实跑命令 | 负控（见过红）与结果 |
 |---|---|---|---|
 | keyless 单测 | 性能 / 配置组合 | `pnpm test tests/tools/coverage-baseline.spec.ts tests/tools/lane-match.spec.ts tests/repo/budget/asset-lanes.spec.ts tests/tools/repo-markdown.spec.ts tests/tools/company-static-audit.spec.ts` | 负例：① 覆盖率棘轮初跑即报 `markdown-links.mjs` 96.98% < 97.43% 红，补缓存命中/禁写/清零测试后绿；② `coverage-baseline.spec.ts` 覆盖 dirty/force/HEAD 不匹配与 `summarySha256` 篡改全拒绝分支；③ `asset-lanes.spec.ts` 与 `lane-match.spec.ts` 核对 hook、`planPrePush`、fixtures、lib 与 README 规则全绿 |
-| 门禁自测 + 分支变异 | 文档指针 | `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs` | `fix-evidence.test.mjs` 增补 7 位短 SHA 与 merge 提交空 log 回落对账用例全绿；`gate-mutation.test.mjs` 对 `fix-evidence` 5 分支定向变异全杀；`pre-push-surfaces.test.mjs` 8/8 PASS；`generative.e2e.mjs` 1000 例 + 90 组 + 14 项变异 2s 全绿 |
-| 覆盖率棘轮 | 纯逻辑 / 性能 | `node checks/audit/coverage-ratchet.mjs --force` | 305/305 文件全绿，0 FAILURE，`coverage-ratchet: PASS（242 文件）` |
-| 静态门 / 类型 / lint / dup / fast | 文档指针 / 纯逻辑 | `pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm smoke:fast && pnpm notes:audit` | `verify: ALL PASS`（75 门全绿，`fix-evidence ×244`、`surface-coverage ×2332`、`notes-supersession ×138`）；负例：`surface-coverage` 去掉 `src/**/README.md` 窄规则实跑红（`packages/company-pack/src/host/README.md（缺 smoke:fast/test:spec/typecheck）`），补回转绿；`notes-audit` 死路径 0 / 取代缺回链 0 / 状态行不符 0 |
-| 真浏览器装配与场景冒烟 | client UI / 性能 | `source tools/dev/env.sh && node checks/lanes/{client-load,multi-window-banner,client-error-chain,ui-scene}.entry.mjs`（`ui-scene` 带 `--isolated --expected`） | 4 条真 Chromium 车道全部 PASS：`client-load` 3/3、`multi-window-banner` 7s、`client-error-chain` 26s（5/5）、`ui-scene --isolated --expected` 27s（`cdp-probe` 3 聚合页签 + 金样一致 + 0 错误环） |
+| 门禁自测 + 分支变异 | 文档指针 | `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs` | `fix-evidence.test.mjs` 增补 7 位短 SHA 与 merge 提交空 log 回落对账用例全绿；`gate-mutation.test.mjs` 对 `fix-evidence` 5 分支定向变异全杀；`pre-push-surfaces.test.mjs` 8/全绿；`generative.e2e.mjs` 1000 例 + 90 组 + 14 项变异 2s 全绿 |
+| 覆盖率棘轮 | 纯逻辑 / 性能 | `node checks/audit/coverage-ratchet.mjs --force` | 全绿，0 FAILURE，`coverage-ratchet: PASS（242 文件）` |
+| 静态门 / 类型 / lint / dup / fast | 文档指针 / 纯逻辑 | `pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm smoke:fast && pnpm notes:audit` | `verify: 全绿`（75 门全绿，`fix-evidence`、`surface-coverage`、`notes-supersession`）；负例：`surface-coverage` 去掉 `src/**/README.md` 窄规则实跑红（`packages/company-pack/src/host/README.md（缺 smoke:fast/test:spec/typecheck）`），补回转绿；`notes-audit` 死路径 0 / 取代缺回链 0 / 状态行不符 0 |
+| 真浏览器装配与场景冒烟 | client UI / 性能 | `source tools/dev/env.sh && node checks/lanes/{client-load,multi-window-banner,client-error-chain,ui-scene}.entry.mjs`（`ui-scene` 带 `--isolated --expected`） | 4 条真 Chromium 车道全部 PASS：`client-load` 全数、`multi-window-banner` 7s、`client-error-chain` 26s（通过）、`ui-scene --isolated --expected` 27s（`cdp-probe` 3 聚合页签 + 金样一致 + 0 错误环） |
 
 **盲审记录**（独立只读 `research` 子代理，输入集 = `docs/policy.md §P5`）：
 1. 第 1 轮：BLOCKER 5（`coverage-ratchet` 脏树覆写投毒缓存、`planPrePush` 漏 `tests/fixtures/**/*.md`/数据 JSON/`tools/lib` 入口图与删文件零测、`company-static-audit` `String(lang)` 常量键碰撞、`docs/guides/dev-loop.md` 活文档漂移、3 条浏览器车道未实跑且 `cdp-probe` 后台子树可见性判据缺失）+ SUGGESTION 7 → 逐项修复并补测/真浏览器实跑。

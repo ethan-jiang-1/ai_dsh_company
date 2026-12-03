@@ -19,7 +19,7 @@
 | 生命周期 | 应用内 Plugins 页默认；CLI 仅 `dsh web` 自动化；装完重启；无命令级回滚；卸载不删数据 | 安装三态 + 真启动 |
 
 **发布物 ≠ 发行版**：tgz（及安装手册）是发布物；发行版还要有 profile 归属、patch 层默认值、app surface、
-home/数据策略和生命周期承诺。六轴任一格写“默认应该有”，这份发行版就不完整。
+home/数据策略和生命周期承诺。六轴任一格写“默认应该有”，这份发行版就不完整（运行时与发布面分离见 [边界 Note](../../notes/implemented/process/2026-11-17-shipped-package-boundary.md)）。
 
 ## 依赖姿态
 

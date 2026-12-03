@@ -123,7 +123,7 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
           writeFileSync(temporary, `${JSON.stringify({ workspace, ...ledger }, null, 2)}\n`, { flag: 'wx' })
           renameSync(temporary, path)
         } catch (error) {
-          try { rmSync(temporary, { force: true }) } catch { /* preserve original error */ }
+          try { rmSync(temporary, { force: true }) } catch { /* intentional-fallback: preserve original write error */ }
           throw error
         }
         return { ledger }

@@ -46,7 +46,7 @@ export function parseArgsObject(argsRaw: string): Record<string, unknown> | null
     const parsed = JSON.parse(argsRaw) as unknown
     if (isRecord(parsed)) return parsed
   } catch {
-    // 截断的 JSON：交给调用方回退。
+    // intentional-fallback: 截断的 JSON 交给调用方回退。
   }
   return null
 }

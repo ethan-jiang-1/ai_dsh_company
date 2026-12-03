@@ -285,12 +285,12 @@ function buildPanelProps(options: {
   }
 }
 
-async function flushMicrotasks(rounds = 4): Promise<void> {
-  for (let i = 0; i < rounds; i += 1) {
-    await act(async () => {
+async function flushMicrotasks(rounds = 3): Promise<void> {
+  await act(async () => {
+    for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve()
-    })
-  }
+    }
+  })
 }
 
 function assertNoRawI18nKeys(text: string, context: string): void {
@@ -368,7 +368,7 @@ describe('company panel contract generator (all registered panels × universal U
           const tabBtnsZh = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
           if (tabBtnsZh[idx] !== undefined) {
             await act(async () => { tabBtnsZh[idx]!.click() })
-            await renderPanel('zh', populated)
+            await flushMicrotasks(2)
           }
         }
         const zhText = host.textContent ?? ''
@@ -383,7 +383,7 @@ describe('company panel contract generator (all registered panels × universal U
         assertNoRawI18nKeys(enText, `${panel.key}[section ${String(idx)}] en`)
         expect(enText, `${panel.key}[section ${String(idx)}] en must not leak archived session`).not.toContain(archivedGhost)
 
-        // Live switch back to Chinese
+        // Live switch back to Chinese (keeps active section ready for next tab click)
         await renderPanel('zh', populated)
         assertNoRawI18nKeys(host.textContent ?? '', `${panel.key}[section ${String(idx)}] zh restore`)
         totalViewsChecked += 1

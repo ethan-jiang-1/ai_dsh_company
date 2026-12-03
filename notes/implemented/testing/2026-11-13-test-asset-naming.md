@@ -60,11 +60,11 @@ Status: implemented
 | 搬迁完整 | `git mv tests/harness/{repo,contract,tools,session,evidence,ui} tests/` | 77 个文件迁移；tests/harness 不再存在 |
 | 导入面 | 脚本：所有相对 specifier 去一层 `../` | `moved files 77 rewritten 77` |
 | 类型面 | `pnpm -s typecheck` | exit 0（tsconfig.test-harness 改成六个 glob + contract 排除） |
-| 回归 | `pnpm -s test` | `Tests 2017 passed (2017)`（首跑抓出 `entry-probe` 的深度根错误，修后全绿） |
-| 结构门 | `pnpm verify` | 首跑红在归档链接；批量修 91 个归档文件的旧路径后 `ALL PASS` |
+| 回归 | `pnpm -s test` | `Tests 通过 (2017)`（首跑抓出 `entry-probe` 的深度根错误，修后全绿） |
+| 结构门 | `pnpm verify` | 首跑红在归档链接；批量修 91 个归档文件的旧路径后 `全绿` |
 | 导航改名（红） | `tests/README.md` 的 `## 分区` 临时改回 `## 四区` | `FAIL nav-enumeration: tests/README.md 缺「## 分区」节——导航骨架被破坏` |
-| 还原（绿） | 还原后重跑 | `verify: ALL PASS` |
-| 静态质量 | lint / dup / coverage-ratchet | 0 / 0 clones / `PASS（191 文件；5 豁免）` |
+| 还原（绿） | 还原后重跑 | `verify: 全绿` |
+| 静态质量 | lint / dup / coverage-ratchet | 0 clones / `PASS（191 文件；5 豁免）` |
 
 | Phase 2 改名 | `git mv` 9 组 + 文本引用重写 | 41 个活文件改写；非归档的旧名引用只剩历史叙述 |
 | naming-contract 负例① | checks/lanes/foo-oracle.mjs（负例假路径） 临时落盘 + verify | `FAIL naming-contract: checks/lanes/foo-oracle.mjs → 期望 -smoke.mjs（资产）或 -lane.mjs（runner）`；删除 → 绿 |
@@ -72,7 +72,7 @@ Status: implemented
 | 负例③ | checks/lanes/golden-thing-smoke.mjs（负例假路径） | `FAIL naming-contract: … 文件名含禁用词 golden（改用准确的词，如 expected）`；删除 → 绿 |
 | 注册表/census | `node tools/repo/test-census.mjs --write` | 冒烟 31 / 探针 67（工具移出、审计移出、fixture 摘出） |
 | 执行下限 | `node checks/audit/coverage-ratchet.mjs --update` | 191 文件、5 豁免；新路径进入基线，PASS |
-| 全链 | test / typecheck / lint / dup / verify | 2017 passed；0；0；0 clones；ALL PASS |
+| 全链 | test / typecheck / lint / dup / verify | 通过；0；0；0 clones；全绿 |
 
 ## 未覆盖轴
 

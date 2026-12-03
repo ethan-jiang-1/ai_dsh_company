@@ -65,13 +65,13 @@ hook 没有第二套范围语义，错误环没有第二套取文顺序**。
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| keyless unit `tests/lib/docs/prd-check.spec.ts`（21 passed） | 1 / 6 | 拆 `normalizeDocument` → CRLF/BOM 用例红；拆 fence 状态 → 围栏 3 条红；拆 AC/slice `seen` → 重号 2 条红 |
-| keyless unit `tests/host/commands/prd-gate.spec.ts`（9 passed） | 2 / 6 | 闸门改回 `header.cwd` → 「cd 后」红；改回 `/^numbering:\s*\S/m` → 空值形状红；`unsafe` 改 `continue` → 三种 symlink 形状红 |
-| keyless unit `tests/lib/docs/requirements-check.spec.ts`（22 passed） | 2 | `numberingMarker` 四形状同源断言（missing/empty/invalid/identity） |
-| contract 矩阵 `tests/host/contract/file-shape-agreement.spec.ts` + `company-root-safety`（147 passed） | 6 / 8 | 新读载体 `company.readFileAt` 入 READERS；`carrier-registry` 登记后 `company-root-carriers` 绿 |
-| keyless unit `tests/client/wiring/error-ring.spec.ts`（8 passed） | 9 | 拆 `textOf` 对象字段分支 → `{}` 用例的 message 变 `"{}"` |
-| checks 自测 `tests/checks/pre-push-surfaces.test.mjs`（3 passed） | 8 / 12 | 还原旧范围分支 → 新分支与删除 ref 两条红（`not ok 1/2`） |
-| 全量 | — | `pnpm test` 247 files / 2046 tests；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm verify` 全绿 |
+| keyless unit `tests/lib/docs/prd-check.spec.ts`（通过） | 失败类 #1·#6 | 拆 `normalizeDocument` → CRLF/BOM 用例红；拆 fence 状态 → 围栏 3 条红；拆 AC/slice `seen` → 重号 2 条红 |
+| keyless unit `tests/host/commands/prd-gate.spec.ts`（通过） | 失败类 #2·#6 | 闸门改回 `header.cwd` → 「cd 后」红；改回 `/^numbering:\s*\S/m` → 空值形状红；`unsafe` 改 `continue` → 三种 symlink 形状红 |
+| keyless unit `tests/lib/docs/requirements-check.spec.ts`（通过） | 2 | `numberingMarker` 四形状同源断言（missing/empty/invalid/identity） |
+| contract 矩阵 `tests/host/contract/file-shape-agreement.spec.ts` + `company-root-safety`（通过） | 失败类 #6·#8 | 新读载体 `company.readFileAt` 入 READERS；`carrier-registry` 登记后 `company-root-carriers` 绿 |
+| keyless unit `tests/client/wiring/error-ring.spec.ts`（通过） | 9 | 拆 `textOf` 对象字段分支 → `{}` 用例的 message 变 `"{}"` |
+| checks 自测 `tests/checks/pre-push-surfaces.test.mjs`（通过） | 失败类 #8·#12 | 还原旧范围分支 → 新分支与删除 ref 两条红（`not ok`） |
+| 全量 | — | `pnpm test` 全量通过；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm verify` 全绿 |
 
 ## 未覆盖轴
 

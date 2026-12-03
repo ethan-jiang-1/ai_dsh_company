@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { sourceFingerprint } from '../../tools/lib/core/pack-source.mjs'
 
 // ── 3b. 交付产物新鲜度（dist-freshness，2026-10-27 立，六维提分 D4）───────────────
 // 为什么：2026-10-27 收口时 `_dist` 三处不一致——tarball 0.3.14（20:30 生成）、
@@ -12,7 +13,7 @@ import { join } from 'node:path'
 //   manual sha 一致）；**不在场 → SKIP**（`_dist` 整树 gitignored，CI/fresh clone 常态）。
 // 边界：证明「记录与产物自洽」+「产物包含源码声明的全部 patch」（2026-11-10 补：stale tarball
 //   自身 10 条 patch 全在，但比源码少 quality-loop 两档——只看产物内部会假绿，必须 source→artifact）；
-//   不证明产物由最新源码重打（全量源码指纹归 `release --check`）。
+//   当 sourceFingerprint 落后当前源码时在 PASS 行输出 ⚠ 警示（防 WIP 误阻），发版硬阻断仍归 `release --check`。
 // 负例留证 2026-10-27：把 manifest 的 version 临时改回 0.3.10 → 红（见下方 fail 文案）；删 manifest → SKIP。
 // 负例留证 2026-11-10：`_dist/0.9.0.tgz` 与源码 12 条 patch 对照 → 红（缺 quality-loop-producer/verifier）。
 export function run({ root, ok, fail, skip }) {
@@ -70,7 +71,15 @@ export function run({ root, ok, fail, skip }) {
       if (artifact.manualSha256 !== actual) problems.push(`${manualName} 的 sha256 与 manifest 不一致——手册与 tarball 不同代`)
     }
   }
-  problems.length === 0
-    ? ok(`dist-freshness（${packVersion}；tarball/manual sha 与 manifest 一致；可发布性看 release --check）`)
-    : fail('dist-freshness', problems.join('；'))
+  if (problems.length > 0) {
+    fail('dist-freshness', problems.join('；'))
+    return
+  }
+  const headFp = typeof manifest.sourceFingerprint === 'string'
+    ? sourceFingerprint(join(root, 'packages/company-pack'))
+    : undefined
+  const fpNote = headFp !== undefined && headFp !== manifest.sourceFingerprint
+    ? `；⚠ sourceFingerprint ${manifest.sourceFingerprint.slice(0, 8)}≠当前源码 ${headFp.slice(0, 8)}（发版前需重打 --prepare）`
+    : ''
+  ok(`dist-freshness（${packVersion}；tarball/manual sha 与 manifest 一致${fpNote}；可发布性看 release --check）`)
 }

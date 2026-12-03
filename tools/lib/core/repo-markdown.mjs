@@ -152,8 +152,17 @@ function stripInlineHtmlComments(rawLines, tree) {
   return out
 }
 
-/** 内部共享解析视图（BUG-406）：一次 mdast 解析同时产出 structuralLines 与 AST，消除 headingSections 双解析。 */
+const STRUCTURAL_VIEW_CACHE = new Map()
+const STRUCTURAL_VIEW_CACHE_CAP = 512
+const STRUCTURAL_VIEW_MAX_CHARS = 128_000
+
+/** 内部共享解析视图（BUG-406）：一次 mdast 解析同时产出 structuralLines 与 allHeadings，并按文串轻量缓存消除同文重复解析。 */
 function parseStructuralView(text) {
+  const canCache = typeof text === 'string' && text.length <= STRUCTURAL_VIEW_MAX_CHARS
+  if (canCache) {
+    const cached = STRUCTURAL_VIEW_CACHE.get(text)
+    if (cached !== undefined) return cached
+  }
   const normalized = normalizeMarkdown(text)
   const rawLines = normalized.split('\n')
   const fm = parseFrontmatter(normalized)
@@ -162,26 +171,11 @@ function parseStructuralView(text) {
   const tree = parseMarkdownAst(maskedSource)
   markNonStructuralBlocks(tree, null, mask)
   const cleanedLines = stripInlineHtmlComments(rawLines, tree)
-  const lines = rawLines.map((line, idx) => ({
+  const lines = rawLines.map((line, idx) => Object.freeze({
     text: mask[idx] ? cleanedLines[idx] : line,
     lineNumber: idx + 1,
     structural: Boolean(mask[idx]),
   }))
-  return { lines, tree }
-}
-
-/** 逐行返回结构视图（frontmatter、围栏/缩进代码块、块级 HTML 注释均为 `structural: false`）。 */
-export function structuralLines(text) {
-  return parseStructuralView(text).lines
-}
-
-/**
- * 提取顶层 ATX 标题节列表（排除代码块/注释/引用块内标题，亦排除 Setext 下划线误判）。
- * 每个节在遇到下一个 `depth <= 当前节 depth` 的顶层 ATX 标题处截断。
- */
-export function headingSections(text, options = {}) {
-  const { depth } = options
-  const { lines, tree } = parseStructuralView(text)
   const allHeadings = []
   for (const node of tree.children ?? []) {
     if (node.type !== 'heading' || !node.position) continue
@@ -190,14 +184,37 @@ export function headingSections(text, options = {}) {
     const atx = ATX_HEADING_PREFIX.exec(rawLine)
     if (atx === null) continue
     const rawTitle = (atx[2] ?? '').replace(/\s+#+\s*$/, '').trim()
-    allHeadings.push({
+    allHeadings.push(Object.freeze({
       depth: node.depth,
       title: renderedNodeText(node).trim(),
       rawTitle,
       startLine,
       endHeadingLine: node.position.end.line,
-    })
+    }))
   }
+  const view = Object.freeze({ lines: Object.freeze(lines), allHeadings: Object.freeze(allHeadings) })
+  if (canCache) {
+    if (STRUCTURAL_VIEW_CACHE.size >= STRUCTURAL_VIEW_CACHE_CAP) {
+      const oldest = STRUCTURAL_VIEW_CACHE.keys().next().value
+      if (oldest !== undefined) STRUCTURAL_VIEW_CACHE.delete(oldest)
+    }
+    STRUCTURAL_VIEW_CACHE.set(text, view)
+  }
+  return view
+}
+
+/** 逐行返回结构视图（frontmatter、围栏/缩进代码块、块级 HTML 注释均为 `structural: false`）。 */
+export function structuralLines(text) {
+  return [...parseStructuralView(text).lines]
+}
+
+/**
+ * 提取顶层 ATX 标题节列表（排除代码块/注释/引用块内标题，亦排除 Setext 下划线误判）。
+ * 每个节在遇到下一个 `depth <= 当前节 depth` 的顶层 ATX 标题处截断。
+ */
+export function headingSections(text, options = {}) {
+  const { depth } = options
+  const { lines, allHeadings } = parseStructuralView(text)
   const sections = []
   for (let index = 0; index < allHeadings.length; index += 1) {
     const current = allHeadings[index]

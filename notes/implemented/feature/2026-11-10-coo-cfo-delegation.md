@@ -48,10 +48,10 @@ generic `subagent` / `fork`。注释「每个直接汇报对象一个命名委�
 ## 验证
 
 - 已跑：`pnpm vitest run tests/presets tests/client/wiring tests/client/ui/delegation-card.spec.ts` →
-  **17 files / 159 tests passed**（含五条命名行、client key 对齐、角色包断言）。
+  **全量通过**（含五条命名行、client key 对齐、角色包断言）。
 - 已跑：`node ./node_modules/typescript/bin/tsc -b packages/company-pack` → 无输出（绿）。
-- 已跑：`pnpm verify` → **ALL PASS**（含 doc-budget 压缩、generic-clean、backlog-liveness）。
-- 已跑：`pnpm test` → **170 files / 1409 tests passed**；`pnpm typecheck` → 绿；
-  `preset-smoke` → **ALL PASS**（6 角色 + 5 support）。
+- 已跑：`pnpm verify` → **全绿**（含 doc-budget 压缩、generic-clean、backlog-liveness）。
+- 已跑：`pnpm test` → **全量通过**；`pnpm typecheck` → 绿；
+  `preset-smoke` → **全绿**（6 角色 + 5 support）。
 - 红形态：删 `tool-coo` → `tests/presets` 五条循环/`client-face` key 对齐红；删 `coo`/`cfo` 的
   `agentPreset` → presets spec 红；删角色包段落 → presets spec 红。

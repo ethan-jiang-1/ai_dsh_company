@@ -61,9 +61,9 @@ pnpm exec vitest run tests/presets/delegation-model.spec.ts tests/host/prompt/ha
 ```
 
 **红形态**：把 `NON_ROLE_PRESETS` 收窄成 `['worker']`（模拟“只跳 leaf”的旧行为）⇒
-**2 failed**：模型 parity 用例（`expected [ 'worker' ] to deeply equal [ 'worker', 'worker-researcher', … ]`）
+**失败**：模型 parity 用例（`expected [ 'worker' ] to deeply equal [ 'worker', 'worker-researcher', … ]`）
 与 handbook family 用例（`worker-researcher: expected [ { name: 'company:handbook', … } ] to have a length of 0 but got 1`）。
-还原后 17 passed。
+还原后 通过。
 
 全量 `pnpm verify` / `pnpm test` / `pnpm typecheck` 在同提交收口阶段跑；`vendor/dsh` 零改动。
 

@@ -56,11 +56,11 @@ v1 把 `project-services` / `managed-service` 做成 content 一等能力，但�
 
 ## 验证
 
-- `pnpm verify` **ALL PASS**
-- `pnpm test` **185 files / 1537 tests**（delivery-command 9 例 + hardware-capabilities 2 例在内）
+- `pnpm verify` **全绿**
+- `pnpm test` **全量通过**（delivery-command 9 例 + hardware-capabilities 2 例在内）
 - `pnpm typecheck` 0
-- `preset-smoke` **ALL PASS**
-- `gates-negative-smoke` / `two-axis-gates-smoke` **ALL PASS**
+- `preset-smoke` **全绿**
+- `gates-negative-smoke` / `two-axis-gates-smoke` **全绿**
 
 ## 未决 / 边界
 

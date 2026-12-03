@@ -16,175 +16,227 @@
 // 且违反上游 no-index 教义（vendor notes README："Do not add a centralized INDEX.md"）——两道规矩
 // （行预算 + 窗口冻结）都是在给派生索引续命。退役 = 删掉活表；授权链线索住 Note 状态行。
 // 2026-10-09 清扫再删掉月度冻结表（账本身）。依据 = cleanup-round Note 决定 ④。
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import * as mdUtf8 from './gates/md-utf8.mjs'
-import * as mdLinks from './gates/md-links.mjs'
-import * as docBudget from './gates/doc-budget.mjs'
-import * as handbookBudget from './gates/handbook-budget.mjs'
-import * as runBundleClean from './gates/run-bundle-clean.mjs'
-import * as noTrackedIgnored from './gates/no-tracked-ignored.mjs'
-import * as trackedFileSize from './gates/tracked-file-size.mjs'
-import * as gitignoreShape from './gates/gitignore-shape.mjs'
-import * as companySkeleton from './gates/company-skeleton.mjs'
-import * as shippedLinks from './gates/shipped-links.mjs'
-import * as baseClean from './gates/base-clean.mjs'
-import * as contentSingleHome from './gates/content-single-home.mjs'
-import * as genericClean from './gates/generic-clean.mjs'
-import * as contentManifest from './gates/content-manifest.mjs'
-import * as productTypeSources from './gates/product-type-sources.mjs'
-import * as deliveryModeSources from './gates/delivery-mode-sources.mjs'
-import * as methodContract from './gates/method-contract.mjs'
-import * as packContentPaths from './gates/pack-content-paths.mjs'
-import * as rosterConsistency from './gates/roster-consistency.mjs'
-import * as testsLiterals from './gates/tests-literals.mjs'
-import * as seedIntegrity from './gates/seed-integrity.mjs'
-import * as ledgerRouting from './gates/ledger-routing.mjs'
-import * as ledgerParticipation from './gates/ledger-participation.mjs'
-import * as docTaxonomy from './gates/doc-taxonomy.mjs'
-import * as snapshotsBudget from './gates/snapshots-budget.mjs'
-import * as barePath from './gates/bare-path.mjs'
-import * as layoutBlock from './gates/layout-block.mjs'
-import * as retiredPath from './gates/retired-path.mjs'
-import * as navEnumeration from './gates/nav-enumeration.mjs'
-import * as namingContract from './gates/naming-contract.mjs'
-import * as navCountClaims from './gates/nav-count-claims.mjs'
-import * as pinCurrency from './gates/pin-currency.mjs'
-import * as scriptTriggers from './gates/script-triggers.mjs'
-import * as scriptStatus from './gates/script-status.mjs'
-import * as distManual from './gates/dist-manual.mjs'
-import * as scriptPort from './gates/script-port.mjs'
-import * as presets from './gates/presets.mjs'
-import * as presetRequiredConfig from './gates/preset-required-config.mjs'
-import * as vendorPin from './gates/vendor-pin.mjs'
-import * as packageManagerParity from './gates/package-manager-parity.mjs'
-import * as packShape from './gates/pack-shape.mjs'
-import * as releaseReady from './gates/release-ready.mjs'
-import * as distFreshness from './gates/dist-freshness.mjs'
-import * as uiGoldenFreshness from './gates/ui-expected-freshness.mjs'
-import * as presetRowDeps from './gates/preset-row-deps.mjs'
-import * as clientHalves from './gates/client-halves.mjs'
-import * as srcLayering from './gates/src-layering.mjs'
-import * as proposals from './gates/proposals.mjs'
-import * as notesSupersession from './gates/notes-supersession.mjs'
-import * as notesTree from './gates/notes-tree.mjs'
-import * as notesFormat from './gates/notes-format.mjs'
-import * as notesArchiveSeal from './gates/notes-archive-seal.mjs'
-import * as backlogLiveness from './gates/backlog-liveness.mjs'
-import * as replaySceneLiveness from './gates/replay-scene-liveness.mjs'
-import * as snapshotIndex from './gates/snapshot-index.mjs'
-import * as guardRedRecord from './gates/guard-red-record.mjs'
-import * as fixEvidence from './gates/fix-evidence.mjs'
-import * as specDuplicates from './gates/spec-duplicates.mjs'
-import * as linkDebt from './gates/link-debt.mjs'
-import * as retiredClaims from './gates/retired-claims.mjs'
-import * as commandRefs from './gates/command-refs.mjs'
-import * as readmeManualCommands from './gates/readme-manual-commands.mjs'
-import * as securityScan from './gates/security-scan.mjs'
-import * as trackedToken from './gates/tracked-token.mjs'
-import * as trackedSecrets from './gates/tracked-secrets.mjs'
-import * as trackedPortability from './gates/tracked-portability.mjs'
-import * as scriptIndex from './gates/script-index.mjs'
-import * as devProductParity from './gates/dev-product-parity.mjs'
-import * as surfaceCoverage from './gates/surface-coverage.mjs'
-import * as replayFixtureFreshness from './gates/replay-fixture-freshness.mjs'
-import * as gateWiring from './gates/gate-wiring.mjs'
-import * as companyRootCarriers from './gates/company-root-carriers.mjs'
-import * as charterEntry from './gates/charter-entry.mjs'
+import { existsSync, realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const failures = []
-const ok = (name) => console.log(`  PASS ${name}`)
-const fail = (name, detail) => { failures.push(`${name}: ${detail}`); console.log(`  FAIL ${name}: ${detail}`) }
-// ── 无对象 ≠ 通过（2026-10-27 R3-06）──────────────────────────────────────────────
-// 为什么：回放场景/UI 金样撤出产品仓后，`replay-fixture-freshness` 报「×0 场景 0 处一致」、
-//   `replay-ui-freshness` 在 0 个金样上 PASS——门禁把「没有对象」印成「检查通过」，读者无法区分。
-// 语义：`skip(name, reason)` = 该门禁**本该有对象**但盘上没有；输出独立一行，最终汇总单列，
-//   不混进 PASS。skip 清单必须与 `EXPECTED_SKIPS` 精确一致（新增一个 = 显式改这里），
-//   防止「静默全跳」变成新的假绿（testing.md §3.6 的零 skip 规矩由此适配）。
-const skips = []
-const skip = (name, reason) => { skips.push({ name, reason }); console.log(`  SKIP ${name}: ${reason}`) }
-const EXPECTED_SKIPS = new Set(['dist-freshness'])
 
-const ctx = { root, ok, fail, skip }
-mdUtf8.run(ctx)
-mdLinks.run(ctx)
-docBudget.run(ctx)
-handbookBudget.run(ctx)
-runBundleClean.run(ctx)
-noTrackedIgnored.run(ctx)
-trackedFileSize.run(ctx)
-gitignoreShape.run(ctx)
-companySkeleton.run(ctx)
-shippedLinks.run(ctx)
-baseClean.run(ctx)
-contentSingleHome.run(ctx)
-genericClean.run(ctx)
-contentManifest.run(ctx)
-productTypeSources.run(ctx)
-deliveryModeSources.run(ctx)
-methodContract.run(ctx)
-packContentPaths.run(ctx)
-rosterConsistency.run(ctx)
-testsLiterals.run(ctx)
-seedIntegrity.run(ctx)
-ledgerRouting.run(ctx)
-ledgerParticipation.run(ctx)
-docTaxonomy.run(ctx)
-charterEntry.run(ctx)
-snapshotsBudget.run(ctx)
-barePath.run(ctx)
-layoutBlock.run(ctx)
-retiredPath.run(ctx)
-navEnumeration.run(ctx)
-namingContract.run(ctx)
-navCountClaims.run(ctx)
-pinCurrency.run(ctx)
-scriptTriggers.run(ctx)
-scriptStatus.run(ctx)
-distManual.run(ctx)
-scriptPort.run(ctx)
-presets.run(ctx)
-presetRequiredConfig.run(ctx)
-vendorPin.run(ctx)
-packageManagerParity.run(ctx)
-packShape.run(ctx)
-releaseReady.run(ctx)
-distFreshness.run(ctx)
-uiGoldenFreshness.run(ctx)
-presetRowDeps.run(ctx)
-clientHalves.run(ctx)
-srcLayering.run(ctx)
-proposals.run(ctx)
-notesSupersession.run(ctx)
-notesTree.run(ctx)
-notesFormat.run(ctx)
-notesArchiveSeal.run(ctx)
-backlogLiveness.run(ctx)
-replaySceneLiveness.run(ctx)
-snapshotIndex.run(ctx)
-guardRedRecord.run(ctx)
-fixEvidence.run(ctx)
-specDuplicates.run(ctx)
-linkDebt.run(ctx)
-retiredClaims.run(ctx)
-commandRefs.run(ctx)
-readmeManualCommands.run(ctx)
-await securityScan.run(ctx)
-trackedToken.run(ctx)
-trackedSecrets.run(ctx)
-trackedPortability.run(ctx)
-scriptIndex.run(ctx)
-devProductParity.run(ctx)
-surfaceCoverage.run(ctx)
-replayFixtureFreshness.run(ctx)
-companyRootCarriers.run(ctx)
-gateWiring.run(ctx)
+/** 冷启动前置：在加载依赖 vendor/dsh 解析器的门禁前给出可执行引导，避免裸 MODULE_NOT_FOUND。 */
+export function verifyPreflightProblems(targetRoot) {
+  const vendorPkg = join(targetRoot, 'vendor/dsh/package.json')
+  if (!existsSync(vendorPkg)) {
+    return ['缺少 vendor/dsh/package.json（子模块未初始化）：请先运行 git submodule update --init（详见 docs/guides/bootstrap.md）']
+  }
+  const hasPkg = (pkgPath, dep) => {
+    if (!existsSync(pkgPath)) return false
+    try { createRequire(pathToFileURL(pkgPath)).resolve(dep); return true } catch { return false }
+  }
+  const uiPkg = join(targetRoot, 'vendor/dsh/packages/client/ui-primitives/package.json')
+  const parserDeps = ['mdast-util-from-markdown', 'mdast-util-gfm', 'micromark-extension-gfm']
+  const hasParsers = parserDeps.every(dep => hasPkg(vendorPkg, dep) || hasPkg(uiPkg, dep))
+  if (!hasPkg(vendorPkg, 'js-yaml') || !hasParsers) {
+    return ['依赖未就绪（缺少 js-yaml / mdast 解析器）：请先运行 pnpm install && pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts（详见 docs/guides/bootstrap.md）']
+  }
+  return []
+}
 
-const unexpected = skips.filter(entry => !EXPECTED_SKIPS.has(entry.name))
-for (const entry of unexpected) failures.push(`skip ${entry.name}: ${entry.reason}（不在 EXPECTED_SKIPS——新增跳过必须显式登记）`)
-const skippedNote = skips.length === 0 ? '' : `；${String(skips.length)} 门无对象（${skips.map(entry => entry.name).join(' / ')}）`
-console.log(failures.length === 0
-  ? `\nverify: ALL PASS${skippedNote}`
-  : `\nverify: ${String(failures.length)} FAILURE(S)`)
-process.exit(failures.length === 0 ? 0 : 1)
+async function main() {
+  const preflight = verifyPreflightProblems(root)
+  if (preflight.length > 0) {
+    for (const msg of preflight) console.error(`  FAIL verify-preflight: ${msg}`)
+    console.error('\nverify: PREFLIGHT FAILED')
+    process.exit(1)
+  }
+
+  const [
+    mdUtf8, mdLinks, docBudget, handbookBudget, runBundleClean, noTrackedIgnored, trackedFileSize,
+    gitignoreShape, companySkeleton, shippedLinks, baseClean, contentSingleHome, genericClean,
+    contentManifest, productTypeSources, deliveryModeSources, methodContract, packContentPaths,
+    rosterConsistency, testsLiterals, seedIntegrity, ledgerRouting, ledgerParticipation, docTaxonomy,
+    snapshotsBudget, barePath, layoutBlock, retiredPath, navEnumeration, namingContract, navCountClaims,
+    pinCurrency, scriptTriggers, scriptStatus, distManual, scriptPort, presets, presetRequiredConfig,
+    vendorPin, packageManagerParity, packShape, releaseReady, distFreshness, uiGoldenFreshness,
+    presetRowDeps, clientHalves, srcLayering, proposals, notesSupersession, notesTree, notesFormat,
+    notesArchiveSeal, backlogLiveness, replaySceneLiveness, snapshotIndex, guardRedRecord, fixEvidence,
+    specDuplicates, linkDebt, retiredClaims, commandRefs, readmeManualCommands, securityScan,
+    trackedToken, trackedSecrets, trackedPortability, scriptIndex, devProductParity, surfaceCoverage,
+    replayFixtureFreshness, gateWiring, companyRootCarriers, charterEntry,
+  ] = await Promise.all([
+    import('./gates/md-utf8.mjs'),
+    import('./gates/md-links.mjs'),
+    import('./gates/doc-budget.mjs'),
+    import('./gates/handbook-budget.mjs'),
+    import('./gates/run-bundle-clean.mjs'),
+    import('./gates/no-tracked-ignored.mjs'),
+    import('./gates/tracked-file-size.mjs'),
+    import('./gates/gitignore-shape.mjs'),
+    import('./gates/company-skeleton.mjs'),
+    import('./gates/shipped-links.mjs'),
+    import('./gates/base-clean.mjs'),
+    import('./gates/content-single-home.mjs'),
+    import('./gates/generic-clean.mjs'),
+    import('./gates/content-manifest.mjs'),
+    import('./gates/product-type-sources.mjs'),
+    import('./gates/delivery-mode-sources.mjs'),
+    import('./gates/method-contract.mjs'),
+    import('./gates/pack-content-paths.mjs'),
+    import('./gates/roster-consistency.mjs'),
+    import('./gates/tests-literals.mjs'),
+    import('./gates/seed-integrity.mjs'),
+    import('./gates/ledger-routing.mjs'),
+    import('./gates/ledger-participation.mjs'),
+    import('./gates/doc-taxonomy.mjs'),
+    import('./gates/snapshots-budget.mjs'),
+    import('./gates/bare-path.mjs'),
+    import('./gates/layout-block.mjs'),
+    import('./gates/retired-path.mjs'),
+    import('./gates/nav-enumeration.mjs'),
+    import('./gates/naming-contract.mjs'),
+    import('./gates/nav-count-claims.mjs'),
+    import('./gates/pin-currency.mjs'),
+    import('./gates/script-triggers.mjs'),
+    import('./gates/script-status.mjs'),
+    import('./gates/dist-manual.mjs'),
+    import('./gates/script-port.mjs'),
+    import('./gates/presets.mjs'),
+    import('./gates/preset-required-config.mjs'),
+    import('./gates/vendor-pin.mjs'),
+    import('./gates/package-manager-parity.mjs'),
+    import('./gates/pack-shape.mjs'),
+    import('./gates/release-ready.mjs'),
+    import('./gates/dist-freshness.mjs'),
+    import('./gates/ui-expected-freshness.mjs'),
+    import('./gates/preset-row-deps.mjs'),
+    import('./gates/client-halves.mjs'),
+    import('./gates/src-layering.mjs'),
+    import('./gates/proposals.mjs'),
+    import('./gates/notes-supersession.mjs'),
+    import('./gates/notes-tree.mjs'),
+    import('./gates/notes-format.mjs'),
+    import('./gates/notes-archive-seal.mjs'),
+    import('./gates/backlog-liveness.mjs'),
+    import('./gates/replay-scene-liveness.mjs'),
+    import('./gates/snapshot-index.mjs'),
+    import('./gates/guard-red-record.mjs'),
+    import('./gates/fix-evidence.mjs'),
+    import('./gates/spec-duplicates.mjs'),
+    import('./gates/link-debt.mjs'),
+    import('./gates/retired-claims.mjs'),
+    import('./gates/command-refs.mjs'),
+    import('./gates/readme-manual-commands.mjs'),
+    import('./gates/security-scan.mjs'),
+    import('./gates/tracked-token.mjs'),
+    import('./gates/tracked-secrets.mjs'),
+    import('./gates/tracked-portability.mjs'),
+    import('./gates/script-index.mjs'),
+    import('./gates/dev-product-parity.mjs'),
+    import('./gates/surface-coverage.mjs'),
+    import('./gates/replay-fixture-freshness.mjs'),
+    import('./gates/gate-wiring.mjs'),
+    import('./gates/company-root-carriers.mjs'),
+    import('./gates/charter-entry.mjs'),
+  ])
+
+  const failures = []
+  const ok = (name) => console.log(`  PASS ${name}`)
+  const fail = (name, detail) => { failures.push(`${name}: ${detail}`); console.log(`  FAIL ${name}: ${detail}`) }
+  // ── 无对象 ≠ 通过（2026-10-27 R3-06）──────────────────────────────────────────────
+  // 为什么：回放场景/UI 金样撤出产品仓后，`replay-fixture-freshness` 报「×0 场景 0 处一致」、
+  //   `replay-ui-freshness` 在 0 个金样上 PASS——门禁把「没有对象」印成「检查通过」，读者无法区分。
+  // 语义：`skip(name, reason)` = 该门禁**本该有对象**但盘上没有；输出独立一行，最终汇总单列，
+  //   不混进 PASS。skip 清单必须与 `EXPECTED_SKIPS` 精确一致（新增一个 = 显式改这里），
+  //   防止「静默全跳」变成新的假绿（testing.md §3.6 的零 skip 规矩由此适配）。
+  const skips = []
+  const skip = (name, reason) => { skips.push({ name, reason }); console.log(`  SKIP ${name}: ${reason}`) }
+  const EXPECTED_SKIPS = new Set(['dist-freshness'])
+
+  const ctx = { root, ok, fail, skip }
+  mdUtf8.run(ctx)
+  mdLinks.run(ctx)
+  docBudget.run(ctx)
+  handbookBudget.run(ctx)
+  runBundleClean.run(ctx)
+  noTrackedIgnored.run(ctx)
+  trackedFileSize.run(ctx)
+  gitignoreShape.run(ctx)
+  companySkeleton.run(ctx)
+  shippedLinks.run(ctx)
+  baseClean.run(ctx)
+  contentSingleHome.run(ctx)
+  genericClean.run(ctx)
+  contentManifest.run(ctx)
+  productTypeSources.run(ctx)
+  deliveryModeSources.run(ctx)
+  methodContract.run(ctx)
+  packContentPaths.run(ctx)
+  rosterConsistency.run(ctx)
+  testsLiterals.run(ctx)
+  seedIntegrity.run(ctx)
+  ledgerRouting.run(ctx)
+  ledgerParticipation.run(ctx)
+  docTaxonomy.run(ctx)
+  charterEntry.run(ctx)
+  snapshotsBudget.run(ctx)
+  barePath.run(ctx)
+  layoutBlock.run(ctx)
+  retiredPath.run(ctx)
+  navEnumeration.run(ctx)
+  namingContract.run(ctx)
+  navCountClaims.run(ctx)
+  pinCurrency.run(ctx)
+  scriptTriggers.run(ctx)
+  scriptStatus.run(ctx)
+  distManual.run(ctx)
+  scriptPort.run(ctx)
+  presets.run(ctx)
+  presetRequiredConfig.run(ctx)
+  vendorPin.run(ctx)
+  packageManagerParity.run(ctx)
+  packShape.run(ctx)
+  releaseReady.run(ctx)
+  distFreshness.run(ctx)
+  uiGoldenFreshness.run(ctx)
+  presetRowDeps.run(ctx)
+  clientHalves.run(ctx)
+  srcLayering.run(ctx)
+  proposals.run(ctx)
+  notesSupersession.run(ctx)
+  notesTree.run(ctx)
+  notesFormat.run(ctx)
+  notesArchiveSeal.run(ctx)
+  backlogLiveness.run(ctx)
+  replaySceneLiveness.run(ctx)
+  snapshotIndex.run(ctx)
+  guardRedRecord.run(ctx)
+  fixEvidence.run(ctx)
+  specDuplicates.run(ctx)
+  linkDebt.run(ctx)
+  retiredClaims.run(ctx)
+  commandRefs.run(ctx)
+  readmeManualCommands.run(ctx)
+  await securityScan.run(ctx)
+  trackedToken.run(ctx)
+  trackedSecrets.run(ctx)
+  trackedPortability.run(ctx)
+  scriptIndex.run(ctx)
+  devProductParity.run(ctx)
+  surfaceCoverage.run(ctx)
+  replayFixtureFreshness.run(ctx)
+  companyRootCarriers.run(ctx)
+  gateWiring.run(ctx)
+
+  const unexpected = skips.filter(entry => !EXPECTED_SKIPS.has(entry.name))
+  for (const entry of unexpected) failures.push(`skip ${entry.name}: ${entry.reason}（不在 EXPECTED_SKIPS——新增跳过必须显式登记）`)
+  const skippedNote = skips.length === 0 ? '' : `；${String(skips.length)} 门无对象（${skips.map(entry => entry.name).join(' / ')}）`
+  console.log(failures.length === 0
+    ? `\nverify: ALL PASS${skippedNote}`
+    : `\nverify: ${String(failures.length)} FAILURE(S)`)
+  process.exit(failures.length === 0 ? 0 : 1)
+}
+
+const entryArg = process.argv[1]
+if (entryArg !== undefined && realpathSync(entryArg) === realpathSync(fileURLToPath(import.meta.url))) {
+  await main()
+}

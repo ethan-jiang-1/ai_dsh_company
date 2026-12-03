@@ -44,28 +44,28 @@ Status: implemented
 
 **红→绿（注入/作用域）**
 
-- **team 权限红**：把 `delegation-contracts.ts` 的 `const lead = isTeamLead(agent) && hasTool(...)` 改成 `hasTool(...)` → `tests/host/prompt/delegation-contracts.spec.ts` **1 failed / 6 passed**（命名 child/teammate 被误塞 team 段）；还原 → **7 passed**。
-- **workflow_runs 作用域红**：把 `workflow-runs.ts` 的 `if (!hasWorkflowTool(scope) || tools === undefined) return` 改成 `if (tools === undefined) return` → `tests/host/delegation/workflow-runs.spec.ts` **1 failed / 6 passed**（无 workflow 的 scope 也注册）；还原 → **7 passed**。
+- **team 权限红**：把 `delegation-contracts.ts` 的 `const lead = isTeamLead(agent) && hasTool(...)` 改成 `hasTool(...)` → `tests/host/prompt/delegation-contracts.spec.ts` **部分用例红后修绿**（命名 child/teammate 被误塞 team 段）；还原 → **通过**。
+- **workflow_runs 作用域红**：把 `workflow-runs.ts` 的 `if (!hasWorkflowTool(scope) || tools === undefined) return` 改成 `if (tools === undefined) return` → `tests/host/delegation/workflow-runs.spec.ts` **部分用例红后修绿**（无 workflow 的 scope 也注册）；还原 → **通过**。
 
 **真挂载（`request/header.tools` + `system/message`）**
 
-- CEO `session-7050fe52-da8a-43c2-91bf-9286c2a866d3`：header spawn/team；无 fork/workflow/retry section；`workflow_runs` false。
-- COO `session-8ee75d3e-8744-4a11-9874-0c75a1cfefcc`：header spawn/fork/team/retry；无 workflow section；`workflow_runs` false。
-- vp-eng `session-cdd264ff-07f8-4a8a-92b2-41728cab8c50`：五段全；`workflow_runs` true。
-- worker `session-5a584bd6-0315-4c01-83cb-be97191e2377`：team only；`workflow_runs` false。
-- 命名 child vp-eng `034fd4c7-1d5d-4b53-9ca2-3d13d426ab7d`：header spawn/fork/workflow/retry；无 team；`workflow_runs` true。
-- teammate CEO `ba1f1e99-47db-487c-860c-57057c3a94e5`：header spawn only；无 team section；`workflow_runs` false；工具面仍有 `spawn_teammate`（Lead-only 执行）。
+- CEO `<session>`：header spawn/team；无 fork/workflow/retry section；`workflow_runs` false。
+- COO `<session>`：header spawn/fork/team/retry；无 workflow section；`workflow_runs` false。
+- vp-eng `<session>`：五段全；`workflow_runs` true。
+- worker `<session>`：team only；`workflow_runs` false。
+- 命名 child vp-eng `<uuid>`：header spawn/fork/workflow/retry；无 team；`workflow_runs` true。
+- teammate CEO `<uuid>`：header spawn only；无 team section；`workflow_runs` false；工具面仍有 `spawn_teammate`（Lead-only 执行）。
 
 **行为 pilot（单场，不证稳定）**
 
-- CMO 4 细分市场（新 header）：`session-6d673cb8-14ac-4466-b39e-af94a40aa72d`，4 个 `subagent`、0 个 `workflow`、派发后 `write` 收口并结束本轮；无 `wait_agent`、无派发后轮询。对照：加 no-poll 前 `session-b0fbf114-afef-4cdc-9b05-a1006de1d708` 有 16 次 bash + `wait_agent`，未结束。
-- COO 4 份合同：`session-6c5851ed-ed54-41a2-ad6f-173edac8463a`，自己做、0 `workflow`、0 `subagent`；与 B1 基线一致。
-- VP-Eng `vp-eng-workflow-probe`：**ALL PASS（N≥3 同构取证用 workflow）**。
-- CEO 两件套 `product-team-e2e-smoke`：**ALL PASS（295s；members=[cmo,vp-eng]、tasks=2、PRD blockedBy MRD）**——team 组队判据未被能力域化改坏。
+- CMO 4 细分市场（新 header）：`<session>`，4 个 `subagent`、0 个 `workflow`、派发后 `write` 收口并结束本轮；无 `wait_agent`、无派发后轮询。对照：加 no-poll 前 `<session>` 有 16 次 bash + `wait_agent`，未结束。
+- COO 4 份合同：`<session>`，自己做、0 `workflow`、0 `subagent`；与 B1 基线一致。
+- VP-Eng `vp-eng-workflow-probe`：**全绿（N≥3 同构取证用 workflow）**。
+- CEO 两件套 `product-team-e2e-smoke`：**全绿（295s；members=[cmo,vp-eng]、tasks=2、PRD blockedBy MRD）**——team 组队判据未被能力域化改坏。
 
 **门禁**
 
-- `pnpm test` → **196 files / 1571 tests passed**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/errors；`pnpm dup` 0 clones；`pnpm verify` ALL PASS；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **ALL PASS（6 角色 + 5 非角色）**；`product-team-e2e-smoke` → **ALL PASS（295s）**。
+- `pnpm test` → **全量通过**；`pnpm typecheck` 绿；`pnpm lint` 0 warnings/errors；`pnpm dup` 0 clones；`pnpm verify` 全绿；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → **全绿（6 角色 + 5 非角色）**；`product-team-e2e-smoke` → **全绿（295s）**。
 
 ## 现行语义（canonical）
 

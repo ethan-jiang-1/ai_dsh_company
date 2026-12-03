@@ -65,9 +65,9 @@ Status: implemented
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 首跑（暖树） | `pnpm window` | `boot 4.6s`；`PASS roster 11/11`；`PASS 真页面（品牌 · composer · 2 公司页签 · console 0 · error-ring 已装）`；`ready 11.5s`；`READY http://127.0.0.1:56165/?token=…` |
+| 首跑（暖树） | `pnpm window` | `boot 4.6s`；`PASS roster 全数`；`PASS 真页面（品牌 · composer · 2 公司页签 · console 0 · error-ring 已装）`；`ready 11.5s`；`READY http://127.0.0.1:56165/?token=…` |
 | 幂等复用 | 再次 `pnpm window` | `复用已在跑的窗口（pid 23328）`，0.4s 交同一 URL，不新起进程 |
 | 停窗 | `pnpm window --stop` | `已停（状态文件已清）`；`lsof -nP -iTCP:55860` 无监听；状态文件消失 |
 | 红：遗留 writer | 另一个窗口占着 home 时跑 `pnpm window` | exit 1：`FAIL 启动输出含 workspace 停写信号`，点名 `pid 57348` 并给停窗指令；停掉旧窗后同一条命令绿 |
-| 单测红→绿 | 放宽横幅正则（去掉 `?token=`） | `vitest run tests/tools/window-contract.spec.ts` → 2 failed；还原 → 5 passed |
-| 结构门禁 | `pnpm verify` | 见提交点：ALL PASS（此前同一命令先红 4 项：spec 硬编码 token、生成索引未更新、skill frontmatter 冒号、commands.md 超 4B——逐项修后绿） |
+| 单测红→绿 | 放宽横幅正则（去掉 `?token=`） | `vitest run tests/tools/window-contract.spec.ts` → 失败；还原 → 通过 |
+| 结构门禁 | `pnpm verify` | 见提交点：全绿（此前同一命令先红 4 项：spec 硬编码 token、生成索引未更新、skill frontmatter 冒号、commands.md 超 4B——逐项修后绿） |

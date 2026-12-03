@@ -36,16 +36,16 @@ Status: implemented
 
 - 角色名：`role-copy.spec` 6 角色 zh/en/未知/委派映射；RoleBadge / DelegationCard /
   Presence / Tasks / Board / Cultivation 子块 / context picker / host `/cultivation` 回执
-  静态/纯函数断言；`ui-scene-smoke --isolated --expected` ALL PASS。
+  静态/纯函数断言；`ui-scene-smoke --isolated --expected` 全绿。
 - I1 pilot + 第二/三批：`customer-voice`、`tech-feasibility-review`、`pricing`、
   `managed-service-pricing`、`market-sizing`、`managed-service-ops`、`budget-check`、
   `finance-compliance`、`ops-workflow`、`cfo-workflow`、`managed-service-economics`、
   `eng-workflow`、`sales-workflow`、`delegation-policy`、`ops-feasibility`、`project-economics`、`mrd-playbook`、`prd-playbook`、`eng-teaming` 英文单份；
-  `tests/presets` 132 passed；`preset-smoke` ALL PASS（11 preset 可挂载）。
+  `tests/presets` 通过；`preset-smoke` 全绿（11 preset 可挂载）。
 - 棘轮红→绿：给 pilot 追加中文 → 2 条红；还原 → 绿。
 - 门禁红→绿：pilot 的 `applicable product types` 改成 `nope` → 红（点名文件 + 无类型包 +
   未覆盖默认类型）；还原 → 绿。中文契约块仍绿。
-- 全量：`pnpm test` 207 files / 1630 tests passed；`typecheck` 0；`lint` 0；`dup` 0。
+- 全量：`pnpm test` 全量通过；`typecheck` 0；`lint` 0；`dup` 0。
 - 外部红（非本切片）：工作树另有两个并行研究材料正在写，`pnpm verify` 有
   md-newline / md-links / bare-path / pin-currency / tracked-portability 红；未触碰、未纳入 commit。
 

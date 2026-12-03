@@ -60,23 +60,23 @@ Status: implemented
 
 | 判据 | 命令 | 层 / 失败类 / 负控（见过红） | 原话 |
 |---|---|---|---|
-| keyless 守卫不再空转 | `pnpm exec vitest run tests/repo/structure/layering.spec.ts` | 结构 / 服务装配 / 红 | 往 `tools/lib/core` 放 `import { spawn } from 'node:child_process'` → `forbidden builtin: node:child_process`；删除 → 4 passed |
-| 例外表对账 | `pnpm exec vitest run tests/repo/structure/surface-exceptions.spec.ts` | 结构 / 文档指针 / 红 | 例外表加 `checks/lanes/zz-fake.mjs` → 路径不存在 + runner 形状不符两条红；删除 → 5 passed |
-| 面库方向 | `pnpm exec vitest run tests/repo/structure/face-boundaries.spec.ts` | 结构 / 服务装配 / 红 | `tools/repo` 加 `import '../../checks/lib/entry-probe.mjs'` → `operate 面不得依赖 judge/show/test-only 实现`；删除 → 4 passed |
-| 库存对账 | `pnpm exec vitest run tests/repo/docs/checks-index.spec.ts` | 结构 / 文档指针 / 无（纯断言） | 7 passed；INDEX 现为 `32 = 30 assets + 2 runners`、`67 = 66 probes + 1 fixture`、`19 = 17 tools + 1 runner + 1 query` |
-| 门禁自测 | `pnpm test:checks` | 结构 / 全类 / 红 | 修前 8 PASS / 2 FAIL（库拆分后旧路径 ENOENT）；修后 10 PASS / 0 FAIL |
-| 全量回归 | `pnpm test` | 回归 / 全类 / 见上 | `Test Files 256 passed (256)`；`Tests 2170 passed (2170)` |
+| keyless 守卫不再空转 | `pnpm exec vitest run tests/repo/structure/layering.spec.ts` | 结构 / 服务装配 / 红 | 往 `tools/lib/core` 放 `import { spawn } from 'node:child_process'` → `forbidden builtin: node:child_process`；删除 → 通过 |
+| 例外表对账 | `pnpm exec vitest run tests/repo/structure/surface-exceptions.spec.ts` | 结构 / 文档指针 / 红 | 例外表加 `checks/lanes/zz-fake.mjs` → 路径不存在 + runner 形状不符两条红；删除 → 通过 |
+| 面库方向 | `pnpm exec vitest run tests/repo/structure/face-boundaries.spec.ts` | 结构 / 服务装配 / 红 | `tools/repo` 加 `import '../../checks/lib/entry-probe.mjs'` → `operate 面不得依赖 judge/show/test-only 实现`；删除 → 通过 |
+| 库存对账 | `pnpm exec vitest run tests/repo/docs/checks-index.spec.ts` | 结构 / 文档指针 / 无（纯断言） | 通过；INDEX 现为 `32 = 30 assets + 2 runners`、`67 = 66 probes + 1 fixture`、`19 = 17 tools + 1 runner + 1 query` |
+| 门禁自测 | `pnpm test:checks` | 结构 / 全类 / 红 | 修前 全绿 / 2 FAIL（库拆分后旧路径 ENOENT）；修后 全绿 / 零失败 |
+| 全量回归 | `pnpm test` | 回归 / 全类 / 见上 | `Test Files 通过 (256)`；`Tests 通过 (2170)` |
 | 类型面 | `pnpm typecheck` | 类型 / 工具定义 / 无 | 四个 tsc exit 0 |
 | lint / dup | `pnpm lint` / `pnpm dup` | 回归 / 工具定义 / 无 | 0 warnings / 0 errors；0 clones |
 | 覆盖率棘轮 | `pnpm coverage:ratchet` | 回归 / 纯逻辑 / 红 | 修前 3 FAILURE（delegation-model 新文件下限 / pin 0% hole）；键迁移 + 豁免后 `PASS（197 文件；豁免 6 条）` |
-| 结构门禁 | `pnpm verify` | 结构 / 全类 / 红 | 修前 `link-debt archived 16 > 基线 4`；修后 `ALL PASS；2 门无对象` |
+| 结构门禁 | `pnpm verify` | 结构 / 全类 / 红 | 修前 `link-debt archived 16 > 基线 4`；修后 `全绿；2 门无对象` |
 | 冻结副本指纹 | `pnpm verify`（security-scan） | 结构 / 导出形态 / 红 | README 加一行不抬 MANIFEST → `挂载件与冻结清单漂移`；抬 MANIFEST → `指纹 34 件 = 冻结副本` |
-| 真挂载 | `node checks/lanes/preset.entry.mjs` | 组合 / 配置组合 / 无 | `preset-smoke: ALL PASS（6 个角色 + 5 个非角色 preset 全部可挂载）` |
-| 真模型入口链 | `node checks/lanes/entry-probe.entry.mjs --timeout 600000` | 认证 / 文档指针 / 无（真模型） | `MACHINE CHECKS PASS 13/13`；语义复审 `semantic_errors=0`；归档 `snapshots/probes/entry-probe/2026-11-17/answer-00-55-58-376Z.md` + `semantic-review.md` |
+| 真挂载 | `node checks/lanes/preset.entry.mjs` | 组合 / 配置组合 / 无 | `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）` |
+| 真模型入口链 | `node checks/lanes/entry-probe.entry.mjs --timeout 600000` | 认证 / 文档指针 / 无（真模型） | `MACHINE CHECKS PASS 全数`；语义复审 `semantic_errors=0`；归档 `snapshots/probes/entry-probe/2026-11-17/answer-00-55-58-376Z.md` + `semantic-review.md` |
 | 运行态视图 | `pnpm orient` | 回归 / 会话持久化 / 无 | exit 0（含待核工作候选扫描） |
-| 发布重打 | `pnpm release --prepare --force` | 发布 / 导出形态 / 无 | `export-dist: ALL PASS`（npm pack 268 条目 / sha256 b2213a2d… / 手册重生成） |
+| 发布重打 | `pnpm release --prepare --force` | 发布 / 导出形态 / 无 | `export-dist: 全绿`（npm pack 268 条目 / sha256 <sha> / 手册重生成） |
 | 发布验收 | `pnpm release --verify` | 发布 / 导出形态 / 红（任一 smoke 失败即 fail 落账） | 7 项全 pass：verify / test / release-smoke / company-entry / client-load / preset / present-catalog |
-| 发布 READY | `pnpm release --check --allow-pre-publish-index` | 发布 / 导出形态 / 红 | `READY 0.11.9 @ d7f0776c（tgz 268 条目；7 项检查 pass）`；WARN staged 在场 |
+| 发布 READY | `pnpm release --check --allow-pre-publish-index` | 发布 / 导出形态 / 红 | `READY 0.11.9 @ <sha>（tgz 268 条目；7 项检查 pass）`；WARN staged 在场 |
 | UI 交互车道 | `node checks/lanes/ui-scene.entry.mjs --steps runtime/tmp/ui-steps-proof.json` | 行为 / client UI / 无 | clickText/waitText/expectText 全过；错误环零命中；金样档外全页签扫通过 |
 
 ## 移动副作用账

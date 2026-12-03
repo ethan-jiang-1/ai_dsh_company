@@ -42,19 +42,19 @@ Status: implemented
 - 23 提交全命中大推 `checks/pre-push-surfaces.mjs --exec-plan`：181.91s → **53.52s**（降幅 **70.6%**；其中 Wave 1 五项 14.67s + 单次 `vitest full` 38.84s，彻底消灭 84.75s 双轮 Vitest 与 80.82s 真入口阻塞）；
 - 日常单模块代码 push（`src/client/wiring/error-ring.ts`）：**14.17s**（`typecheck` 3.07s + `lint` 3.00s + `dup` 0.38s + `smoke:fast` 2.23s + 单次 `vitest related` 5.48s，零浏览器、零 `DSH_HOME` 依赖）；
 - `checks/run-gates.mjs`（75 门）：10.31s → **9.20s**（`security-scan` 6 路异步 + 原生 SHA-1 全部 8+3 自测与 34 件冻结指纹 PASS）；
-- `checks/lanes/preset.entry.mjs`（11 preset 真挂载）：10.80s（push 下 47.63s）→ **5.45s**（ALL PASS）。
+- `checks/lanes/preset.entry.mjs`（11 preset 真挂载）：10.80s（push 下 47.63s）→ **5.45s**（全绿）。
 
 | 层 | 失败类 | 实跑命令 | 负控（见过红）与结果 |
 |---|---|---|---|
 | keyless 单测 | 纯逻辑 / 配置组合 | `pnpm test tests/tools/lane-match.spec.ts tests/repo/budget/asset-lanes.spec.ts tests/tools/repo-markdown.spec.ts` | 核对 `planVitestRun` 全 5 种模式（`none`/`targeted`/`related`/`merged`/`full`）、`SURFACE_LANE_ASSETS`、`release.mjs` 三项 surface lane 兜底全绿 |
-| 门禁自测 | 文档指针 / 纯逻辑 | `pnpm test:checks` | `pre-push-surfaces.test.mjs` 9/9 PASS：覆盖 `--exec-plan` 提示解耦、`merged`/`full` 规划、`--lanes-only --all`、单 commit 干净仓、无 upstream 多提交分支与 `unseen` fail-closed |
-| 静态门 + 覆盖率棘轮 | 文档指针 / 性能 | `pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm notes:audit && node checks/audit/coverage-ratchet.mjs --force` | 75 门全绿（含 `security-scan` 原生 SHA-1 漂移负控红→绿验证与 `command-refs` 双向对齐）；`bug-coverage` / `test-census` 生成物同步；`coverage-ratchet` 305/305 文件 PASS 零退步 |
+| 门禁自测 | 文档指针 / 纯逻辑 | `pnpm test:checks` | `pre-push-surfaces.test.mjs` 9/全绿：覆盖 `--exec-plan` 提示解耦、`merged`/`full` 规划、`--lanes-only --all`、单 commit 干净仓、无 upstream 多提交分支与 `unseen` fail-closed |
+| 静态门 + 覆盖率棘轮 | 文档指针 / 性能 | `pnpm verify && pnpm typecheck && pnpm lint && pnpm dup && pnpm notes:audit && node checks/audit/coverage-ratchet.mjs --force` | 75 门全绿（含 `security-scan` 原生 SHA-1 漂移负控红→绿验证与 `command-refs` 双向对齐）；`bug-coverage` / `test-census` 生成物同步；`coverage-ratchet` 全绿 零退步 |
 | 真挂载真入口 | 配置组合 | `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` | 6 角色 + 5 support 并发建会话 + `并发两会话创建不串` + skills 隔离 + 模块闭包全部 PASS（5.45s） |
 
 **盲审记录**（独立只读 `research` 子代理，输入集 = `docs/policy.md §P5`）：
 1. 第 1 轮：BLOCKER 3（每周 CI 覆盖度口径夸大——`fresh-clone.yml --ci` 仅跑 `replay`、`client-load`/`preset` 显式跳过；`tests/README.md:44` 与 `checks/README.md:13` 等活文档未同步；`localSurfacePaths()` 单 commit 仓 `HEAD~1` 崩溃且无 upstream 多提交分支漏父提交面）+ SUGGESTION 5 → 全部逐项修复并补自测。
 2. 第 2 轮：一轮 3 BLOCKER + 5 SUGGESTION 全部闭合；仅因 S-1 改写 `asset-lanes.spec.ts` 后未重刷两份生成物触发 BLOCKER 1（`bug-coverage.spec.ts` / `test-census.spec.ts` 漂移）+ 2 条旧注释建议 → 立即重刷 `tests/BUG-COVERAGE.generated.md` 与 `tests/CENSUS.generated.md` 并同步旧注释。
-3. 第 3 轮：**BLOCKER: 0**（`bug-coverage`/`test-census`/`asset-lanes`/`lane-match` 39/39 PASS，75 门 `verify` 全绿）。
+3. 第 3 轮：**BLOCKER: 0**（`bug-coverage`/`test-census`/`asset-lanes`/`lane-match` 39/全绿，75 门 `verify` 全绿）。
 
 ## 未覆盖轴
 

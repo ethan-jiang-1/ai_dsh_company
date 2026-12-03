@@ -199,7 +199,7 @@ export function AttentionTab(props: AttentionTabProps) {
         const rebuilt = await readPendingAcrossSessions(pageHistory, ids, controller.signal)
         if (!controller.signal.aborted) setHistory(rebuilt)
       } catch {
-        // 整体失败（罕见）：保留上一轮结果，不让面板闪成空。
+        // intentional-fallback: 整体失败（罕见）：保留上一轮结果，不让面板闪成空。
       }
     }
     void read()

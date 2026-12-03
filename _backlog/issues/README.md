@@ -4,7 +4,9 @@
 
 ## 活跃清单
 
-**当前活跃 issue 0 张**（notes 体检三口径裁决卡已于 2026-11-30 结项归档，去向 = implementation；见下摘要与[归档](../_archive/README.md)）。
+当前活跃问题 **0** 张。
+
+（2026-12-03 12 维健康度全绿恢复与防漂移卡已结归档：`pnpm test` 并发退化/超时清零至 `32.64s`、96 篇 Note 验证收据清零并退 `FORMAT_ADOPTED` 收据豁免、`bugs/README.md` 流水归档、44 处 `silentCatch` 标净压零、`run-gates` 冷启动前置检查与 `dist-freshness` 指纹落后警示落地，三轮独立盲审 PASS；去向 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)，卡片见[归档](../_archive/settled_issues/2026-12-03-twelve-dim-green-recovery-and-drift-guard.md)。）
 
 （2026-11-30 notes 体检三口径裁决卡已结归档：退三边日期切片 + 认锚点 slug + `## 验证` 指针节；31 篇占位 Pin 钉成真 Pin 24 / 真代价 7；三轮盲审后 PASS；去向 = implementation，卡见[归档](../_archive/settled_issues/2026-11-30-notes-steady-state.md)。）
 

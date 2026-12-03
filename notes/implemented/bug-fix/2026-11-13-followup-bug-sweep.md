@@ -65,18 +65,18 @@ Status: implemented
 
 | 卡 | 红证 | 绿证 |
 |---|---|---|
-| 104/112 | HEAD 版 `teamWithEventTasks` → 1 failed（revision/null/owner 用例） | 复原：presence 用例全绿 |
-| 105 | `StreamErrorNotice` 返回 null → 1 failed | 复原：company-panels 6 passed |
-| 106 | HEAD 版 lease → 2 failed（stale 接管/heartbeat） | 复原：lease 4 passed |
-| 107 | HEAD 版 parser → 2 failed（连续空格/回执） | 复原：deliverables-command 6 passed |
-| 108 | HEAD 版 catalog → 1 failed（symlink 成品） | 复原：catalog 全绿 |
-| 109 | 去掉回执计数 → 1 failed | 复原：deliverables-command 6 passed |
-| 110 | 先删后 rename → 1 failed（旧导出丢失） | 复原：governance-export 3 passed |
-| 111 | HEAD 版 workspace-resolution → 2 failed（corrupt/原子写） | 复原：19 passed |
-| 113 | HEAD 版 prd/deliverable-path → 2 failed（symlink 文档/目录） | 复原：prd + catalog 全绿 |
+| 失败类 #104·#112 | HEAD 版 `teamWithEventTasks` → 失败（revision/null/owner 用例） | 复原：presence 用例全绿 |
+| 105 | `StreamErrorNotice` 返回 null → 失败 | 复原：company-panels 通过 |
+| 106 | HEAD 版 lease → 失败（stale 接管/heartbeat） | 复原：lease 通过 |
+| 107 | HEAD 版 parser → 失败（连续空格/回执） | 复原：deliverables-command 通过 |
+| 108 | HEAD 版 catalog → 失败（symlink 成品） | 复原：catalog 全绿 |
+| 109 | 去掉回执计数 → 失败 | 复原：deliverables-command 通过 |
+| 110 | 先删后 rename → 失败（旧导出丢失） | 复原：governance-export 通过 |
+| 111 | HEAD 版 workspace-resolution → 失败（corrupt/原子写） | 复原：通过 |
+| 113 | HEAD 版 prd/deliverable-path → 失败（symlink 文档/目录） | 复原：prd + catalog 全绿 |
 
-全量：`pnpm typecheck` 绿；`pnpm test` **236 files / 1799 tests passed**；`pnpm lint` 0 warning；
-`pnpm dup` 0 clones；`pnpm verify` ALL PASS。未跑：真浏览器断流 steps、真多进程 lease 竞争、symlink 安装盘真机；
+全量：`pnpm typecheck` 绿；`pnpm test` **全量通过**；`pnpm lint` 0 warning；
+`pnpm dup` 0 clones；`pnpm verify` 全绿。未跑：真浏览器断流 steps、真多进程 lease 竞争、symlink 安装盘真机；
 均以 keyless 真文件/纯函数覆盖。
 
 ## 剩余风险 / 未做

@@ -8,7 +8,7 @@ Status: implemented
 
 > （2026-12-01）
 
-> 关联：[BUG-429](../../../_backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md) · 判据 [workspace-fence-rules.ts](../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 上游事实 = `vendor/dsh/packages/fs/fs-sandbox/src/index.ts`（Reads pass through untouched）
+> 关联：[BUG-429](../../../_backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md) · 判据 [workspace-fence-rules.ts](../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 前置安全读原语 [安全文件读取](../bug-fix/2026-11-13-followup-bug-sweep.md) · 上游事实 = `vendor/dsh/packages/fs/fs-sandbox/src/index.ts`（Reads pass through untouched）
 
 ## 问题
 

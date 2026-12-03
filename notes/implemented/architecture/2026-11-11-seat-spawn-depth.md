@@ -51,23 +51,23 @@ Status: implemented
 - 先加测试：`seat.spec` 的 CEO/vp-eng teammate depth 用例、`delegation-contracts.spec` 的 CEO
   teammate no-spawn 用例、`delegation-capabilities.spec` 的 childDepth parity。
 - 红：`pnpm exec vitest run seat.spec delegation-contracts.spec delegation-capabilities.spec
-  delegation-control.spec` → **8 failed / 37 passed**（seat 缺字段、contracts 多 spawn、capabilities
+  delegation-control.spec` → **部分用例红后修绿**（seat 缺字段、contracts 多 spawn、capabilities
   缺 childDepth）。
-- 绿：实现后同命令 → **45 passed**。
+- 绿：实现后同命令 → **通过**。
 
 **真座位复验**：
 
-- CEO teammate `session 8780865f-82a4-4d01-b313-5df129c72bcc`：header
+- CEO teammate `session <uuid>`：header
   `Available channels: team collaboration.`；`subagent/fork/workflow=false`、
   `list_subagents/send_to_subagent=false`。
-- VP-Eng teammate `session e1f749d2-6269-4f26-920a-fac837fccc88`：header
+- VP-Eng teammate `session <uuid>`：header
   `spawn, fork, workflow, team collaboration, retry`；`subagent/fork/workflow=true`、
   `list_subagents/send_to_subagent=true`。
 - 修复前同探针：CEO teammate header 为 `spawn, team collaboration`，控件为 false（BUG-079 症状）。
 
-**全量**：`pnpm test` → **199 files / 1596 tests passed**；`pnpm typecheck` 绿；
+**全量**：`pnpm test` → **全量通过**；`pnpm typecheck` 绿；
 `pnpm lint` 0 warnings / 0 errors；`source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` →
-**ALL PASS（6 角色 + 5 非角色）**；`pnpm verify` ALL PASS。
+**全绿（6 角色 + 5 非角色）**；`pnpm verify` 全绿。
 
 ## 现行语义（canonical）
 

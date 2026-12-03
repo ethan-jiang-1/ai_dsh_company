@@ -61,6 +61,6 @@ Status: implemented
 |---|---|---|---|
 | 取代缺回链 | `node checks/run-gates.mjs` | 结构 / 文档指针 / 红 | 临时删旧 Note 文首回链行 → `FAIL notes-supersession: notes/implemented/process/2026-11-16-surface-root-unification-direction.md:6 → notes/implemented/process/2026-11-16-maintenance-surface-declaration-and-migration.md 缺 \`2026-11-16-surface-root-unification-direction\` 指针`；还原 → 绿 |
 | 未覆盖轴前缀 / 锚点 | `node checks/run-gates.mjs` | 结构 / 文档指针 / 红 | 临时把一条前缀改成 `[todo]` → `FAIL notes-axes: notes/implemented/process/2026-11-16-surface-root-unification-direction.md:34 「未覆盖轴」条目必须带四分类前缀 [covered\|policy\|environment-gap\|unprovable]：- [todo] 结构 / 文档指针门禁…`；还原 → 绿 |
-| 结构门禁 | `pnpm verify` | 结构 / 文档指针 / 红已见 | `verify: ALL PASS；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
+| 结构门禁 | `pnpm verify` | 结构 / 文档指针 / 红已见 | `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
 
 > 失败类 = #12 文档 / 生成物 / 指针（静态门）；本轮零行为变更，不触 preset / host / client 面，故未跑真模型 / 浏览器 / 回归（与 D63 Note 同口径）。

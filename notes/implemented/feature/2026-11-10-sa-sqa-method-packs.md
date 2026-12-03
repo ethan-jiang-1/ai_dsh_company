@@ -48,12 +48,12 @@ SA/SQA 退役后，VP-Eng 只剩质量环骨架：没有默认方法包，verifi
 
 ## 验证
 
-- 已跑：`pnpm vitest run tests/tools/methods-init.spec.ts` → **4 tests passed**
+- 已跑：`pnpm vitest run tests/tools/methods-init.spec.ts` → **多条 passed**
   （两包两侧同 method/version + check-id 同批；seed 复制/幂等/不覆盖/源缺失）。
 - 已跑：`source tools/dev/env.sh && pnpm methods:init` → **copied 4 / skipped 0**（dev home；
   已安装 `system-architecture` / `vv-plan` 两侧）。
-- 已跑：`pnpm verify` → **ALL PASS**（含 doc-budget / script-index / content-manifest / backlog-liveness）。
-- 已跑：`pnpm test` → **170 files / 1409 tests passed**；`pnpm typecheck` → 绿；
-  `preset-smoke` → **ALL PASS**（6 角色 + 5 support）。
+- 已跑：`pnpm verify` → **全绿**（含 doc-budget / script-index / content-manifest / backlog-liveness）。
+- 已跑：`pnpm test` → **全量通过**；`pnpm typecheck` → 绿；
+  `preset-smoke` → **全绿**（6 角色 + 5 support）。
 - 红形态：把 verifier 的 `version` 改成 `1.2.0` → 配对 spec 红；预置目标文件再 seed →
   内容不变（覆盖即红）；删一侧 `SKILL.md` → seed 报 `source-missing`。

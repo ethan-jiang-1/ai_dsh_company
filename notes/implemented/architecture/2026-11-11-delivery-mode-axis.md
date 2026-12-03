@@ -78,12 +78,12 @@ Status: implemented
 
 实测 2026-11-11：
 
-- `pnpm verify`：**ALL PASS**（含 `delivery-mode-sources`、`method-contract`、`content-manifest`、
+- `pnpm verify`：**全绿**（含 `delivery-mode-sources`、`method-contract`、`content-manifest`、
   `doc-budget`、`generic-clean`、`content-single-home`）。
-- `pnpm test`：**180 files / 1514 tests passed**。
+- `pnpm test`：**全量通过**。
 - `pnpm typecheck`：退出 0。
-- `preset-smoke`：**ALL PASS（6 角色 + 5 非角色）**，含新 `managed-service-*` skills。
-- `node tests/checks/two-axis-gates.test.mjs`：**ALL PASS**（真副本 + 品类表多行 / 删 SLA 模板 / 删 meta 字段三类负例）。
+- `preset-smoke`：**全绿（6 角色 + 5 非角色）**，含新 `managed-service-*` skills。
+- `node tests/checks/two-axis-gates.test.mjs`：**全绿**（真副本 + 品类表多行 / 删 SLA 模板 / 删 meta 字段三类负例）。
 - 场景矩阵：`product-type-scenarios` 7、`delivery-mode-scenarios` 15、coverage 8+8、package 7 全绿。
 
 ## 未决 / 边界

@@ -96,7 +96,7 @@ async function readSessionContext(
         title = first.value.title.trim()
       }
     } catch {
-      // Title is presentation-only; the turn text is the evidence.
+      // intentional-fallback: title is presentation-only; the turn text is the evidence.
     }
   }
   const turnLabel = t(`第 ${String(picked.turn)} 轮`, `Turn ${String(picked.turn)}`)

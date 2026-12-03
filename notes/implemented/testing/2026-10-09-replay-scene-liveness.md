@@ -131,9 +131,9 @@ tool-schemas/system-prompt 快照**必然**漂 ⇒ 升 pin 流程里应含"full 
   （「缺 snapshot.yml」）—— **这条最要紧：④ 就是本门禁要防的真实失败模式**
   （收割一轮、丢个目录进来、没人知道它能不能跑）；
   ⑤ 抹掉 `r2-motion` 资格理由行的**日期** → **红**（资格会过期，日期让它可回溯）。
-- 还原后 `PASS replay-scene-liveness ×9`；`pnpm verify` ALL PASS（**38 道**门禁）；
-  `pnpm test` 36 files / 355 tests 绿。
-- 改完 9 个 `snapshot.yml` 后 `replay-smoke --scenario r3-delegation` **仍 ALL PASS**
+- 还原后 `PASS replay-scene-liveness`；`pnpm verify` 全绿（**38 道**门禁）；
+  `pnpm test` 全量通过绿。
+- 改完 9 个 `snapshot.yml` 后 `replay-smoke --scenario r3-delegation` **仍 全绿**
   （证明加字段没破坏 `js-yaml` 解析）。
 
 ## 后果

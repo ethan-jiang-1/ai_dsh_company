@@ -54,6 +54,7 @@ try {
   if (problems.length) throw new Error(`簿记漂移：\n  ${problems.join('\n  ')}`)
   if (pin === undefined) {
     console.log(`sync-dsh: 簿记一致（${v.tag} @ ${head.slice(0, 8)}；矩阵 ${matrix.length} 列；未做流程语义审计）`)
+    console.log('sync-dsh: 升 pin 对齐复核清单 = vendor/dsh/packages/client/tsdown.client.ts（externals/CSS）与 snapshots/ 契约')
   } else {
     const dirtyVendor = await gitVendor(['status', '--porcelain'])
     if (dirtyVendor) throw new Error(`vendor/dsh 工作树不干净：\n${dirtyVendor}`)
@@ -117,6 +118,7 @@ try {
       },
     })
     console.log(`sync-dsh: 升 pin 验证完成 ${pin} @ ${newSha}；提交 vendor 指针、两处簿记、矩阵、lockfile；人审证据 ${reviewRel}`)
+    console.log('sync-dsh: 请人工复核 vendor/dsh/packages/client/tsdown.client.ts 与 snapshots/ 对齐情况（见 docs/contracts/release.md）')
   }
 } catch (error) {
   console.error(`sync-dsh: ${error.message}`)

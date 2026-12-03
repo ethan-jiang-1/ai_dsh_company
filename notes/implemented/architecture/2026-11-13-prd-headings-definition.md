@@ -49,17 +49,17 @@ Status: implemented
 
 | 层 | 命令 | 红 / 绿形态 |
 |---|---|---|
-| 修前红（真现场） | 用 pack 校验器跑现场那对 MRD/PRD | `ok=false`、**33 条错**；旧 PRD `reqCount=18/32`、`acCount=35/62` |
+| 修前红（真现场） | 用 pack 校验器跑现场那对 MRD/PRD | `ok=false`、**33 条错**；旧 PRD `reqCount` 与 `acCount` 显著低于实际条款 |
 | 新模板自洽 | `validateProductDocs(content/templates/{mrd,prd}.md)` | `ok=true`、0 错、1 需求 / 1 AC |
-| keyless 新形状 | `npx vitest run tests/lib/docs/prd-check.spec.ts` | 15 passed（缺 userStory / 非法 type / 缺 then / 重号 / 无 changeLog / 悬空 / 环 / 区间 / 缺表 均红；legacy 兼容绿） |
-| keyless 闸门 | `npx vitest run tests/host/commands/prd-gate.spec.ts` | 5 passed（present 坏 PRD → deny；旧动议 / 缺文件 / 内部异常 → 放行） |
+| keyless 新形状 | `npx vitest run tests/lib/docs/prd-check.spec.ts` | 通过（缺 userStory / 非法 type / 缺 then / 重号 / 无 changeLog / 悬空 / 环 / 区间 / 缺表 均红；legacy 兼容绿） |
+| keyless 闸门 | `npx vitest run tests/host/commands/prd-gate.spec.ts` | 通过（present 坏 PRD → deny；旧动议 / 缺文件 / 内部异常 → 放行） |
 | 旧形状兼容 | legacy PRD 样例 + 现场 PRD 重跑 | 旧样例绿；现场仍 33 条（只读兼容，不静默改判） |
-| 全量回归 | `pnpm test` | 247 files / 2034 tests passed |
+| 全量回归 | `pnpm test` | 全量通过 |
 | 类型/静态 | `pnpm typecheck`；`pnpm lint`；`pnpm dup` | 全绿；0 clones |
-| 结构 | `pnpm verify` | ALL PASS（product-definition 58/62；decisions 67/67） |
-| 覆盖率 | `node checks/audit/coverage-ratchet.mjs` | PASS（192 文件；`prd-check.ts` 82.56/68.38 ↑） |
-| 真实例 | `pnpm company` 重启 → `cdp-probe` + `client-load` | 新 URL 起服务、10/10 页签、`clientErrors=[]`；client-load ALL PASS |
-| 真实规模迁移演练 | 把现场 JSON 账本机械转成 headings（只写 `/tmp`，不动交付物）再跑同一校验器 | **74.5KB → 40.8KB**；32/32 REQ、62/62 AC 全部可解析；33 红 → **2 红**（MRD `confidence: medium-low` 取值非法、REQ-031↔032 真实依赖环）——旧枚举/级联噪声消失，剩下的才是真内容缺陷 |
+| 结构 | `pnpm verify` | 全绿（product-definition 与 decisions 门禁通过） |
+| 覆盖率 | `node checks/audit/coverage-ratchet.mjs` | PASS（192 文件；`prd-check.ts` 覆盖率提升 ↑） |
+| 真实例 | `pnpm company` 重启 → `cdp-probe` + `client-load` | 新 URL 起服务、全部页签正常、`clientErrors=[]`；client-load 全绿 |
+| 真实规模迁移演练 | 把现场 JSON 账本机械转成 headings（只写 `/tmp`，不动交付物）再跑同一校验器 | **74.5KB → 40.8KB**；全部 REQ/AC 可解析；33 红 → **2 红**（MRD `confidence: medium-low` 取值非法、REQ-031↔032 真实依赖环）——旧枚举/级联噪声消失，剩下的才是真内容缺陷 |
 
 ## 未覆盖轴
 

@@ -84,7 +84,7 @@ export function teamRoleOf(agent: AgentLike): TeamRole | undefined {
     const membership = teams?.tryMembership?.(agent)
     if (membership?.role === 'lead') return 'lead'
     if (membership?.role === 'teammate') return 'teammate'
-  } catch { /* fall through to parentSession */ }
+  } catch { /* intentional-fallback: no active team service; fall through to parentSession */ }
   const header = (agent.session as { readonly header?: { readonly parentSession?: string } } | undefined)?.header
   return header?.parentSession === undefined ? 'lead' : undefined
 }

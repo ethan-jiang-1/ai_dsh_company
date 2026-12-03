@@ -54,14 +54,14 @@ team 角色包告诉成员角色 / CHARTER / skill / KB / 产出 / 边界，却�
 
 ## 验证
 
-- 红：`pnpm exec vitest run tests/presets/presets.spec.ts` → 1 failed（新断言「角色包必须带
+- 红：`pnpm exec vitest run tests/presets/presets.spec.ts` → 失败（新断言「角色包必须带
   任务书路径字段」；修前角色包只有角色/CHARTER/skill/KB/产出/边界）。
-- 绿：同一命令 → 43 passed。
-- 真模型：`node probes/session-context/team-taskbook-probe.mjs --wall 300` → **ALL PASS（294s）**：
+- 绿：同一命令 → 通过。
+- 真模型：`node probes/session-context/team-taskbook-probe.mjs --wall 300` → **全绿（294s）**：
   `drafts/ceo.md` 存在；`drafts/coo.md` 首行
   `出稿：COO｜版本 v1｜任务书 = .dsh-company/deliverables/2026-11-10-taskbook-probe/drafts/ceo.md`，
   该路径指向盘上真实文件。
-- `pnpm verify` → **ALL PASS**（2 门无对象：replay-fixture-freshness / replay-ui-freshness）。
-- `pnpm test` → **171 files / 1415 tests passed**。
+- `pnpm verify` → **全绿**（2 门无对象：replay-fixture-freshness / replay-ui-freshness）。
+- `pnpm test` → **全量通过**。
 - `pnpm typecheck` → 绿（无输出）。
-- `preset-smoke` → **ALL PASS**（6 个角色 + 5 个非角色 preset 全部可挂载）。
+- `preset-smoke` → **全绿**（6 个角色 + 5 个非角色 preset 全部可挂载）。

@@ -27,7 +27,7 @@
 - **home 治理**：sessions/凭据/workspace 登记/lease/`company/methods|ledger|identity/`；方法层与 presented 账本不入模型可写区（D25/M2）。
 - **profile 不是隔离单位**：数据隔离靠独立 `DSH_HOME`；同 home 多 profile 共享 sessions/凭据/方法层/账本/workspace 登记。
 - **安装三成功**：pnpm exit 0 → dependency 写入 → `dsh.profile.bundles`；只有第三个让功能存在。装完重启，真启动无 `did not activate`/`skipping profile bundle` 才算挂上。
-- **核对安装走免审批读**：`--dump-config` 里数 `company-pack`、读该 profile 的 `package.json` / `cordis.patch.yml`，或 `cordis_inspect_query`（host `Config.listConfigs`）。`plugin_manager` 对每个 action（含 `list_*`）都按变更要 `danger-full-access` 审批，只作变更入口——读清单别拿它当只读工具。
+- **核对安装走免审批读**（[read-path Note](../../notes/implemented/process/2026-11-30-plugin-inventory-read-path.md)）：`--dump-config` 里数 `company-pack`、读该 profile 的 `package.json` / `cordis.patch.yml`，或 `cordis_inspect_query`（host `Config.listConfigs`）。`plugin_manager` 对每个 action（含 `list_*`）都按变更要 `danger-full-access` 审批，只作变更入口——读清单别拿它当只读工具。
 
 ## host 行清单（bundle 层）
 

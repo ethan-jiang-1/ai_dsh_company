@@ -19,6 +19,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerCompanyTabs } from '../../../packages/company-pack/src/client/tabs/company-tab-registration.ts'
 import { TAB_COPY_KEYS, tabCopyFor, type FaceKey } from '../../../packages/company-pack/src/client/tabs/tab-copy.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
+import { translateWithLocaleRuntime } from '../../support/company-slot-runtime.ts'
 
 const EXPECTED_TYPES = [
   { id: 'dsh-company-pack/ops', kind: 'company-ops', title: zh['tabs.ops.label'], order: 20, description: zh['tabs.ops.description'] },
@@ -277,8 +278,7 @@ describe('company tab registration', () => {
     await guideFiber.dispose()
   })
 
-  it('全部 13 项页签/分段壳的 zh/en copy 与 Title/GuideEntry 组件均无中文泄漏且映射正确（真 LocaleRuntime）', async () => {
-    const { translateWithLocaleRuntime } = await import('../../support/company-slot-runtime.ts')
+  it('全部 13 项页签/分段壳的 zh/en copy 与 Title/GuideEntry 组件均无中文泄漏且映射正确（真 LocaleRuntime）', () => {
     const CJK = /[\u3400-\u9fff]/u
     const zhT = translateWithLocaleRuntime(zh)
     const enT = translateWithLocaleRuntime(en)

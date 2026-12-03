@@ -42,10 +42,10 @@ Status: implemented
 
 ## 验证
 
-- 已跑：`pnpm vitest run tests/host/commands/req-command.spec.ts tests/presets` → **7 files / 113 tests passed**
+- 已跑：`pnpm vitest run tests/host/commands/req-command.spec.ts tests/presets` → **全量通过**
   （含 meta 优先、company 回落、未知类型、占位 `<...>`、business-software 三层、custom custom-layers）。
 - 已跑：`node ./node_modules/typescript/bin/tsc -b packages/company-pack` → 无输出（绿）。
-- 已跑：`pnpm verify` → **ALL PASS**；`pnpm test` → **170 files / 1409 tests passed**；
-  `pnpm typecheck` → 绿；`preset-smoke` → **ALL PASS**（6 角色 + 5 support）。
+- 已跑：`pnpm verify` → **全绿**；`pnpm test` → **全量通过**；
+  `pnpm typecheck` → 绿；`preset-smoke` → **全绿**（6 角色 + 5 support）。
 - 红形态：把 `meta.md` 的 `产品类型` 写成 `nope` → `/req check` 报「未知产品类型」；删 meta 的类型 →
   回落 `company.md`；把 `company.md` 的类型删掉 → 五层默认。

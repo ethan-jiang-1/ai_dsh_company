@@ -50,9 +50,9 @@ Status: implemented
 ## 验证
 
 - 红：两条命令 spec 各加「`dataBlocked` + 会话 cwd 有效 → 只读仍可跑」用例；临时把
-  `if (options.dataBlocked) return blocked` 放回 handler → 两例 **2 failed**（`kind=error`）。
+  `if (options.dataBlocked) return blocked` 放回 handler → 两例 **失败**（`kind=error`）。
 - 绿：移除早退后 `pnpm vitest run tests/host/commands/req-command.spec.ts
-  tests/host/commands/prd-command.spec.ts` = **22 passed**。
+  tests/host/commands/prd-command.spec.ts` = **通过**。
 - 真入口：`DSH_COMPANY_HOME=/tmp/definitely-not-a-company-workspace` 起 web（dataBlocked）+ 建
   cwd=`company-workspace` 的会话 → `/req check 2026-11-10-probe-cmd-business-software` **success**
   （层 MRD/StRS/PRD、动议类型 business-software）；同一 web 的合法 env 重启也 success。

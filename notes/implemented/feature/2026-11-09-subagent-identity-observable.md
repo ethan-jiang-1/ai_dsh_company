@@ -63,9 +63,9 @@ pnpm exec vitest run tests/host/delegation/delegation-control.spec.ts
 ```
 
 **红形态**：把 `readChildTurnState` 的 header 读取临时改成 `undefined`（模拟只读终态、不读身份）⇒
-**3 failed**：`readChildTurnState ... returns header identity`（`expected {...} to deeply equal {...}`）、
+**失败**：`readChildTurnState ... returns header identity`（`expected {...} to deeply equal {...}`）、
 `list_subagents exposes the engine-applied preset/depth ...（BUG-046）`、`depth 0 is a real value ...`。
-还原后 **20 passed**。
+还原后 **通过**。
 
 全量 `pnpm verify` / `pnpm test` / `pnpm typecheck` 在同提交收口阶段跑；`vendor/dsh` 零改动。
 

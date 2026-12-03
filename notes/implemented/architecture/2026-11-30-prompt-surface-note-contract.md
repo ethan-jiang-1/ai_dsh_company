@@ -63,5 +63,5 @@ Status: implemented
 
 - `tests/checks/gates-negative.test.mjs` 新增两例：`content/zz-note-leak.md` 写 `notes/` → 红；
   `SKILL.md` 写 `Agent Note` → 红。
-- 真树红→绿（2026-11-30）：临时放 `content/zz-note-leak.md` → `FAIL content-single-home: …维护指针出现在模型可见面…`；删除后 `verify: ALL PASS`（当轮）。
+- 真树红→绿（2026-11-30）：临时放 `content/zz-note-leak.md` → `FAIL content-single-home: …维护指针出现在模型可见面…`；删除后 `verify: 全绿`（当轮）。
 - 现有 6 个 `agent.cordis.yml` 的 `# 文案定稿：notes/...` 注释保持绿（不进模型）。

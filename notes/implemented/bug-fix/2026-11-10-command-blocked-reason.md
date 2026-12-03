@@ -9,7 +9,7 @@ Status: implemented
 > （2026-11-10 交付；上游 = [BUG-058](../../../_backlog/_archive/fixed_bugs/BUG-058-command-datablocked-reason.md)）
 > 同机制的上游决定：[runtime guard](../../../_backlog/_archive/settled_issues/2026-11-07-requirements-e2e.md) 的停写守卫
 > （C6 已判「期望语义，不是产品红」）；[命令 slug 边界](../architecture/2026-11-10-command-slug-boundary.md)（同一命令面的
-> 输入边界；本 Note 不覆盖它）。
+> 输入边界；本 Note 不覆盖它）；只读扩展见 [只读命令用会话 workspace](2026-11-10-readonly-command-session-workspace.md)。
 
 ## 问题
 
@@ -64,7 +64,7 @@ Status: implemented
 - 真入口：`DSH_COMPANY_HOME=/tmp/definitely-not-a-company-workspace` 起 web →
   `/req check` 回执 = `公司数据已停写（原因：DSH_COMPANY_HOME 指向的目录不存在：…）；先处理该原因再校验。…`；
   同一 web 内有效 cwd 会话仍停写；`DSH_COMPANY_HOME=company-workspace` 重启 → 正常回执。
-- `pnpm test` 173 files / 1442 tests；`pnpm typecheck` 绿；`pnpm lint` 0 warnings；
+- `pnpm test` 全量通过；`pnpm typecheck` 绿；`pnpm lint` 0 warnings；
   pack 重建（`tsc -b` + `tsdown`）后真入口复跑。
 
 ## 未验 / 未覆盖

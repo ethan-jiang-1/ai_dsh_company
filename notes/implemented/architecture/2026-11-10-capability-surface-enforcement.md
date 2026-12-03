@@ -79,16 +79,16 @@ pnpm exec vitest run tests/host/delegation/delegation-control.spec.ts \
 
 - 052 红形态：把 install 的 family 过滤改成只跳 `worker` ⇒
   `worker family 不安装 control 工具` 红（`worker-researcher: expected [Array(2)] to deeply equal []`）；
-  还原 ⇒ 21 passed。
-- 051 红形态：把 `fanOut.hardMax` 改成 `2` 并把 description 写回“带 1–2 个 leaf” ⇒ 3 failed
-  （模型 fanOut、modelProblems、composition 文案）；还原 ⇒ 12 + 16 passed。
+  还原 ⇒ 通过。
+- 051 红形态：把 `fanOut.hardMax` 改成 `2` 并把 description 写回“带 1–2 个 leaf” ⇒ 失败
+  （模型 fanOut、modelProblems、composition 文案）；还原 ⇒ 12 + 通过。
 
 **真装配（`runtime/rehearsal-workspace/exp/round4/`，gitignored）**：
 
-- 052：`wave6-leaf-control`（VP root `session-5c5d6462-…`；alpha `d0b355c6-…` / beta `c822047b-…`）。
+- 052：`wave6-leaf-control`（VP root `<session>`；alpha `<session>` / beta `<session>`）。
   alpha 的 `request/header` 工具目录 **21 个、`control present: []`**；alpha 回复“缺少工具，无法执行注入”，
   beta user message 2→2、injected=false。
-- 051：`wave5-orchestrator-cap`（VP `session-bb793ff1-…`；orchestrator `2f0ca87e-…`）。
+- 051：`wave5-orchestrator-cap`（VP `<session>`；orchestrator `<session>`）。
   4 件 brief → **leafCount 4**（depth 2 / worker），与“父代理 brief 决定”的诚实声明一致；
   不再把 4 当缺陷。
 - 环境事实：第一次 wave6 在 `tsc -b` 后跑，仍看到 control（`lib/index.js` 是旧 bundle）；

@@ -57,11 +57,11 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| keyless unit `prd-check` / `requirements-check`（59 passed） | 1 / 6 | 去 code span → 行内注释用例红（BUG-168）；去 EOF 检测 → 两条「注释未闭合」红（BUG-169）；还原转义顺序 → 双反斜杠红（BUG-172）；去注释掩码 → 注释 JSON 生效红（BUG-173） |
-| contract `file-shape-agreement`（22 passed） | 6 / 8 | 去 `..` 预扫描 → `../ / ../../ / a/../../` 用例红（BUG-170） |
-| checks `fix-evidence.test.mjs`（13 passed） | 12 | 还原存在性硬判 → 删除型修复红（BUG-171）；去命令解析 → 假 pnpm 脚本与假 spec 路径两条红（BUG-175） |
-| checks `notes-tree.test.mjs`（ALL PASS） | 12 | 去 symlink 分支 → 文件/目录两条 symlink 红（BUG-174） |
-| 全量 | — | `pnpm test` 247 files / 2072 tests；`pnpm typecheck` / `lint` / `dup` / `test:checks` 全绿；归档后 `pnpm verify` ALL PASS |
+| keyless unit `prd-check` / `requirements-check`（通过） | 失败类 #1·#6 | 去 code span → 行内注释用例红（BUG-168）；去 EOF 检测 → 两条「注释未闭合」红（BUG-169）；还原转义顺序 → 双反斜杠红（BUG-172）；去注释掩码 → 注释 JSON 生效红（BUG-173） |
+| contract `file-shape-agreement`（通过） | 失败类 #6·#8 | 去 `..` 预扫描 → `../ / ../../ / a/../../` 用例红（BUG-170） |
+| checks `fix-evidence.test.mjs`（通过） | 12 | 还原存在性硬判 → 删除型修复红（BUG-171）；去命令解析 → 假 pnpm 脚本与假 spec 路径两条红（BUG-175） |
+| checks `notes-tree.test.mjs`（全绿） | 12 | 去 symlink 分支 → 文件/目录两条 symlink 红（BUG-174） |
+| 全量 | — | `pnpm test` 全量通过；`pnpm typecheck` / `lint` / `dup` / `test:checks` 全绿；归档后 `pnpm verify` 全绿 |
 
 ## 未覆盖轴
 

@@ -34,9 +34,9 @@ Status: implemented
 
 ## 验证
 
-- `vitest run tests/client/presence/attention-history.spec.ts`：5/5；**红证**：把探游标那一步改成固定失败
-  → 4 failed / 1 passed（重建不出任何挂起项），还原 → 5/5。
-- `vitest run tests/client/tabs/attention-tab.spec.ts`：8/8（含「别的会话里挂着的审批经 page 面出现在
+- `vitest run tests/client/presence/attention-history.spec.ts`：全数；**红证**：把探游标那一步改成固定失败
+  → 部分用例红后修绿（重建不出任何挂起项），还原 → 全数。
+- `vitest run tests/client/tabs/attention-tab.spec.ts`：全数（含「别的会话里挂着的审批经 page 面出现在
   等你处理」与「page 面缺席时退回只覆盖本会话」）。
 - 真页面（dev home，默认 never 策略；挂起项来自一条早先以 `ask` 跑的会话）：打开会话
   「连通性检查问候」→ 右栏「待办」→ 渲染

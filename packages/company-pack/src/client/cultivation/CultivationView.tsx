@@ -143,7 +143,7 @@ export function createCultivationView(injected: CultivationViewInjected) {
       try {
         if (typeof localStorage !== 'undefined') localStorage.setItem(CHAT_WIDTH_KEY, String(chatWidth))
       } catch {
-        // 私有模式/配额失败：本次会话仍可拖，不阻断。
+        // intentional-fallback: 私有模式/配额失败：本次会话仍可拖，不阻断。
       }
     }, [chatWidth])
 

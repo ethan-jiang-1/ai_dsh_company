@@ -48,11 +48,11 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| 结构门禁 | 旧路径复发 / 工具面散件 / 冻结层死链 | `pnpm verify` 首跑 **11 FAILURE(S)**：`FAIL retired-path: runtime/harness-home/README.md:4 → run/env.sh 用了退役路径——改指现行家 tools/`、`FAIL script-index: tools/ 顶层有散件（入口必须进三个用途组之一）：tools/env.sh`、`FAIL link-debt: archived 5 > 基线 4`、`FAIL doc-budget: docs/reference/commands.md 4996B 超上限 4992B` 等；逐项修后 **`verify: ALL PASS`** |
+| 结构门禁 | 旧路径复发 / 工具面散件 / 冻结层死链 | `pnpm verify` 首跑 **11 FAILURE(S)**：`FAIL retired-path: runtime/harness-home/README.md:4 → run/env.sh 用了退役路径——改指现行家 tools/`、`FAIL script-index: tools/ 顶层有散件（入口必须进三个用途组之一）：tools/env.sh`、`FAIL link-debt: archived 5 > 基线 4`、`FAIL doc-budget: docs/reference/commands.md 4996B 超上限 4992B` 等；逐项修后 **`verify: 全绿`** |
 | 退役前缀定向红 | 退役路径 | 临时向 `AGENTS.md` 追加 `FAIL ` 之外的裸路径 run/env.sh → `FAIL retired-path: AGENTS.md:75 → run/env.sh 用了退役路径——改指现行家 tools/`；还原 → 绿 |
 | 退役词换宿主 | 旧说法回潮 | 向 `docs/guides/run-ops.md` 追加「一 home 一 workspace」→ `FAIL dev-product-parity: current docs 仍有退役说法（docs/guides/run-ops.md / …）`；还原 → `OK dev-product-parity（…退役词）` |
-| 布局 spec 红→绿 | 残留混入启动配置 | 往 `tools/dev/overlays/` 写一个 zz-residue.yml → `runtime-layout.spec.ts` `Tests 1 failed \| 5 passed`（entries 不等）；删文件 → `6 passed` |
-| 门禁自测 | 门禁自身回归 | `pnpm test:checks` → **13 PASS / 0 FAIL**（含 `gates-negative`、`gate-mutation`） |
-| keyless 回归 | 结构/契约漂移 | `pnpm test tests/repo/` → **48 files / 314 tests passed**；`pnpm test` → **298 files / 2981 tests passed**（127.8s） |
+| 布局 spec 红→绿 | 残留混入启动配置 | 往 `tools/dev/overlays/` 写一个 zz-residue.yml → `runtime-layout.spec.ts` `Tests 失败 \| 通过`（entries 不等）；删文件 → `通过` |
+| 门禁自测 | 门禁自身回归 | `pnpm test:checks` → **全绿 / 零失败**（含 `gates-negative`、`gate-mutation`） |
+| keyless 回归 | 结构/契约漂移 | `pnpm test tests/repo/` → **全量通过**；`pnpm test` → **全量通过**（127.8s） |
 | 脚本语法 | env.sh 破坏 | `bash -n tools/dev/env.sh` → 通过（改 `dirname` 深度后） |
 | 入口真源两次 | 仓库根解析错层 | `bash -c 'source tools/dev/env.sh; echo $DSH_HOME'` → `<repo>/runtime/harness-home`；`zsh -c 'source tools/dev/env.sh; echo $DSH_HOME'` → 同一路径（`dirname/../..` 在两种 shell 下都对） |

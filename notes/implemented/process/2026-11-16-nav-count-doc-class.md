@@ -42,15 +42,15 @@ Status: implemented
 
 | 层 | 失败类（[词表](../../../tests/failure-classes.md)） | 负控（见过红） |
 |---|---|---|
-| 静态门 nav-count-claims | #12 文档/生成物/指针 | 真实病灶 handoff:66 → `FAIL nav-count-claims: docs/guides/repo-handoff.md:66 → 文档篇数计数声明「notes/`（332 篇」…`；删死数改公式 → `OK nav-count-claims ×119` |
-| gates-negative conformance | #12 | 临时夹具「（332 篇）（597 篇）」→ `FAIL … 文档篇数计数声明`；豁免形（本篇/一篇/四篇/历史 46 篇）→ `OK ×80`；`gates-negative-smoke: ALL PASS`；`pnpm test:checks` 10 PASS / 0 FAIL |
-| navigation-assets 序列锚点 | #12 | 改坏 handoff `pnpm bundle:init`→`pnpm bundle-init` → `AssertionError: 缺命令或乱序：pnpm bundle:init: expected -1 to be greater than 600`（1 failed）；还原 → 10 passed |
-| 真挂载 preset-smoke | #10 配置/profile/组合 | `release --verify` 内：11/11 roster + 11/11 session/create 真挂 + 并发不串 + session-search 隔离 + skills 隔离 + client 闭包 70 模块 0 缺 → ALL PASS（修前评估 U2：stamp 5c2c0796 后 5 src 文件未重验） |
-| 真页面 client-load-smoke | #9 client UI/浏览器 | 真浏览器零挂载失败 + 零 loader 错 + 品牌槽在场 → ALL PASS |
-| 真装 release-smoke / company-entry | #10 / #8 子进程/独立 home | 干净 profile 真 tarball 装 + boot；干净 home 双 workspace bundle.json v3 → ALL PASS |
-| 结构/回归全量 | #12 / #1 | `pnpm verify` ALL PASS（2 门无对象 SKIP）；`pnpm test` pass；`release --verify` 七项 checks 全 pass |
+| 静态门 nav-count-claims | #12 文档/生成物/指针 | 真实病灶 handoff:66 → `FAIL nav-count-claims: docs/guides/repo-handoff.md:66 → 文档篇数计数声明「notes/`（332 篇」…`；删死数改公式 → `OK nav-count-claims` |
+| gates-negative conformance | #12 | 临时夹具「（332 篇）（597 篇）」→ `FAIL … 文档篇数计数声明`；豁免形（本篇/一篇/四篇/历史 46 篇）→ `OK`；`gates-negative-smoke: 全绿`；`pnpm test:checks` 全绿 / 零失败 |
+| navigation-assets 序列锚点 | #12 | 改坏 handoff `pnpm bundle:init`→`pnpm bundle-init` → `AssertionError: 缺命令或乱序：pnpm bundle:init: expected -1 to be greater than 600`（失败）；还原 → 通过 |
+| 真挂载 preset-smoke | #10 配置/profile/组合 | `release --verify` 内：全员 roster + 全角色 session/create 真挂 + 并发不串 + session-search 隔离 + skills 隔离 + client 闭包 70 模块 0 缺 → 全绿（修前评估 U2：stamp <sha> 后 5 src 文件未重验） |
+| 真页面 client-load-smoke | #9 client UI/浏览器 | 真浏览器零挂载失败 + 零 loader 错 + 品牌槽在场 → 全绿 |
+| 真装 release-smoke / company-entry | #10 / #8 子进程/独立 home | 干净 profile 真 tarball 装 + boot；干净 home 双 workspace bundle.json v3 → 全绿 |
+| 结构/回归全量 | #12 / #1 | `pnpm verify` 全绿（2 门无对象 SKIP）；`pnpm test` pass；`release --verify` 七项 checks 全 pass |
 
-运行态观察（非材料，不立卡）：preset-smoke 一条 WARN「非本包模块 inject 引用未知包名：`@deepseek-ai/dsh-client-ui-attachment` → `@deepseek-ai/dsh-client-ui-trajectory`」——上游 ui-attachment 的 inject 指向本包按产品决定 disabled 的 ui-trajectory 行；非本包配置、非失败，preset-smoke 仍 ALL PASS。留作上游升 pin 时核对。
+运行态观察（非材料，不立卡）：preset-smoke 一条 WARN「非本包模块 inject 引用未知包名：`@deepseek-ai/dsh-client-ui-attachment` → `@deepseek-ai/dsh-client-ui-trajectory`」——上游 ui-attachment 的 inject 指向本包按产品决定 disabled 的 ui-trajectory 行；非本包配置、非失败，preset-smoke 仍 全绿。留作上游升 pin 时核对。
 
 ## 审查（P5 盲审）
 

@@ -55,11 +55,11 @@ Status: implemented
 |---|---|---|---|
 | 搬完只改实现、不补引用 | `pnpm verify` | 结构 / 文档指针 / 红 | `FAIL link: checks/INDEX.generated.md:121 → ../tools/observe/ask-latency.mjs (target)`；`FAIL bare-path: _backlog/research/…/2026-11-16-reorg-company.md:20 → tools/observe 不存在` |
 | orient 头注触发条件位置 | `node checks/run-gates.mjs` | 结构 / 文档指针 / 红 | 临时去掉 `// 何时跑：` 前缀 → `FAIL script-triggers: … probes/analyze/orient-probe.mjs`；还原 → 绿 |
-| 新合同行预算 | `node checks/run-gates.mjs` | 结构 / 文档指针 / 红 | 上限临时 23 → `FAIL doc-budget: docs/policy.md 24 行超上限 23`；还原 28 → `PASS doc-budget docs/policy.md (24/28)` |
-| 探针棘轮 | `npx vitest run tests/repo/budget/test-census.spec.ts` | 回归 / 注册生命周期 / 红 | `MAX_PROBES` 临时 59 → `AssertionError: 活跃探针总数不得超过 59…: expected 66 to be less than or equal to 59`；还原 66 → 5 passed |
-| 结构门禁 | `pnpm verify` | 结构 / 全 12 类 / 红已见 | `verify: ALL PASS；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
-| keyless 回归 | `pnpm test` | 回归 / 全 12 类 / 见上 | `Test Files 253 passed (253)`；`Tests 2157 passed (2157)` |
-| 门禁自测 | `pnpm test:checks` | 回归 / 注册生命周期 / 无（本轮未改门禁自测面） | `test:checks: 10 PASS / 0 FAIL` |
+| 新合同行预算 | `node checks/run-gates.mjs` | 结构 / 文档指针 / 红 | 上限临时 23 → `FAIL doc-budget: docs/policy.md 24 行超上限 23`；还原 28 → `PASS doc-budget docs/policy.md (全数)` |
+| 探针棘轮 | `npx vitest run tests/repo/budget/test-census.spec.ts` | 回归 / 注册生命周期 / 红 | `MAX_PROBES` 临时 59 → `AssertionError: 活跃探针总数不得超过 59…: expected 66 to be less than or equal to 59`；还原 66 → 通过 |
+| 结构门禁 | `pnpm verify` | 结构 / 全 12 类 / 红已见 | `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）` |
+| keyless 回归 | `pnpm test` | 回归 / 全 12 类 / 见上 | `Test Files 通过 (253)`；`Tests 通过 (2157)` |
+| 门禁自测 | `pnpm test:checks` | 回归 / 注册生命周期 / 无（本轮未改门禁自测面） | `test:checks: 全绿 / 零失败` |
 | 覆盖率 | `pnpm coverage:ratchet` | 回归 / 纯逻辑 / 无 | `coverage-ratchet: PASS（197 文件；基线 2026-11-14；豁免 5 条）` |
 | 行为面（读） | `source tools/dev/env.sh && pnpm orient` | 行为 / 会话持久化 / 红→绿 | 首跑 `ERR_MODULE_NOT_FOUND … probes/lib/repository-layout.mjs`（exit 1）；修 import 后 exit 0，输出开发环境/会话/公司盘/待核节 |
 | 行为面（读） | `source tools/dev/env.sh && pnpm diagnose` | 行为 / 会话持久化 / 无 | `EVENTS total=4 turns=0 interrupted=0 … FAILURES none`，exit 0 |

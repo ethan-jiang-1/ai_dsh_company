@@ -83,23 +83,23 @@ Status: implemented
 
 ## 验证
 
-- `pnpm verify` → ALL PASS（2 门无对象）。
-- `pnpm test` → **1236 passed / 153 files**（新增 10 条：schema 钉子 4、渲染钉子 3、控制工具 6，含替换）。
+- `pnpm verify` → 全绿（2 门无对象）。
+- `pnpm test` → **通过 / 多条**（新增 10 条：schema 钉子 4、渲染钉子 3、控制工具 6，含替换）。
 - `pnpm typecheck` → 绿（pack 两面 + 三个 tests 面）。
-- `pnpm vitest run tests/presets` → 54 passed；`node checks/lanes/preset.entry.mjs` → **ALL PASS**
+- `pnpm vitest run tests/presets` → 通过；`node checks/lanes/preset.entry.mjs` → **全绿**
   （6 角色 + 3 子人格可挂载；含改过 config 的 vp-eng）。
-- `node --import tsx/esm checks/lanes/workflow-contract.e2e.mjs` → **7/7 PASS**（含 040 规避的 JSON-line 用例）。
-- **BUG-040 探针**（`runtime/tmp/explore/fix1/S040/`，会话 `session-6a01fa71-…`）：自然任务下 4 次 workflow /
+- `node --import tsx/esm checks/lanes/workflow-contract.e2e.mjs` → **7/全绿**（含 040 规避的 JSON-line 用例）。
+- **BUG-040 探针**（`runtime/tmp/explore/fix1/S040/`，会话 `<session>`）：自然任务下 4 次 workflow /
   8 agents，4 个脚本全部**无 schema / 无 structured_output**，按新规则 `JSON.parse` + 保留原文；
   一次 run error 是模型脚本把 `raw` 写成 `undefined`（引擎拒绝正确，模型自修）。
-- **BUG-041 durable 读实测**（standalone，RS1 的真实重启会话）：`sessionQuery.readSession('48eb730a-…')`
+- **BUG-041 durable 读实测**（standalone，RS1 的真实重启会话）：`sessionQuery.readSession('<session>')`
   → 23 events，最后 `turn/end {"reason":{"kind":"interrupted"}}`（`openAt: never` 下可用）。
-  守卫红配方：关掉 `list_subagents` 的终态增强 → 该用例 1 failed / 8 passed；还原 → 9 passed。
-- **BUG-039 真模型探针**（`runtime/tmp/explore/fix1/S039/`，会话 `session-88afce0d-…`）：4 分支 × 500 行；
+  守卫红配方：关掉 `list_subagents` 的终态增强 → 该用例 部分用例红后修绿；还原 → 通过。
+- **BUG-039 真模型探针**（`runtime/tmp/explore/fix1/S039/`，会话 `<session>`）：4 分支 行；
   工具结果 49,931 字符 + `(Omitted 21993 bytes … stored at: …)`、**无 `[truncated:`**；spill 文件
   **71,677 字符**，含 `m01-line-1` 与 `m04-line-500`、无截断标记；模型 read/grep 核对。对照原症状
   （49,929 + `[truncated: 35806]`、spill 50,102 含同一标记）。
-- **BUG-038 真模型探针**（`runtime/tmp/explore/fix1/S038/`，会话 `session-03fe693d-…`）：3 次 workflow /
+- **BUG-038 真模型探针**（`runtime/tmp/explore/fix1/S038/`，会话 `<session>`）：3 次 workflow /
   8 agents；首轮嵌套后模型自读混合回执并重构为父层扇出；同轮修正 skill 的“必 null”说法（3 次复现无 null）。
 - **红配方（负例留证）**：删 preset 的 `maxResultChars` → 渲染钉子第三条红；临时 import
   `tools/drivers/playwright.mjs` → layering 守卫 2 条红；还原即绿。

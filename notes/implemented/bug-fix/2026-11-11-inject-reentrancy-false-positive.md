@@ -42,18 +42,18 @@ Status: implemented
 ## 验证
 
 **红→绿（证伪的形状）**：把 `delegation-contracts.ts` 的 WeakSet 从 `agent/created` 外层挪进 inject
-callback → `tests/host/index/inject-reentrancy.spec.ts` **1 failed / 5 passed**（新 `systemPrompt`
-收不到重装）；还原 → **6 passed**。
+callback → `tests/host/index/inject-reentrancy.spec.ts` **部分用例红后修绿**（新 `systemPrompt`
+收不到重装）；还原 → **通过**。
 
 **原样（原假设）**：WeakSet 在位时，真 re-provide `systemPrompt` / `tools` → 新服务里仍有
 header/五段 section/`workflow_runs`；`delegation-control` 的 `list_subagents` / `send_to_subagent`
-同样重装 → **6 passed**。
+同样重装 → **通过**。
 
 **`ctx.set` 读数**：`ctx.set('tools', 新服务)` 后，新 tools 的 `registered.size === 0`、旧 tools
 仍有 `workflow_runs`——这是 vendor `set` 语义，不是本包安装丢失。
 
-**全量**：`pnpm test` → **198 files / 1581 tests passed**；`pnpm typecheck` 绿；`pnpm lint` 0/0；
-`pnpm verify` ALL PASS。
+**全量**：`pnpm test` → **全量通过**；`pnpm typecheck` 绿；`pnpm lint` 零告警；
+`pnpm verify` 全绿。
 
 ## 现行语义（canonical）
 

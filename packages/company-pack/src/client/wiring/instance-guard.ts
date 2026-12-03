@@ -45,7 +45,7 @@ function writeBeat(selfId: string): void {
       if (typeof ts !== 'number' || !Number.isFinite(ts) || ts > now + SKEW_MS || now - ts >= STALE_MS) delete beats[id]
     }
     win.localStorage.setItem(KEY, JSON.stringify(beats))
-  } catch { /* localStorage 不可用（隐私模式等）＝探活静默退场 */ }
+  } catch { /* intentional-fallback: localStorage 不可用（隐私模式等）探活退场 */ }
 }
 
 function upsertBanner(doc: Document, message: string): void {
@@ -89,7 +89,7 @@ export function startInstanceGuard(
       const beats = JSON.parse(win.localStorage.getItem(KEY) ?? '{}') as Record<string, number>
       delete beats[selfId]
       win.localStorage.setItem(KEY, JSON.stringify(beats))
-    } catch { /* 同上，静默退场 */ }
+    } catch { /* intentional-fallback: localStorage 不可用卸载清理退场 */ }
   }
   win()?.addEventListener('beforeunload', onUnload)
   return () => {

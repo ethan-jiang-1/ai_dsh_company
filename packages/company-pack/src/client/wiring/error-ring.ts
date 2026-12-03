@@ -45,7 +45,7 @@ export function redactTokenUrls(text: string): string {
 export function createErrorRing(limit = ERROR_RING_LIMIT, onEntry?: ClientErrorReporter, onChange?: (entries: readonly ClientErrorEntry[]) => void): ErrorRing {
   const entries: ClientErrorEntry[] = []
   const changed = (): void => {
-    try { onChange?.(entries) } catch { /* 持久化失败不改变环 */ }
+    try { onChange?.(entries) } catch { /* intentional-fallback: 持久化失败不改变环 */ }
   }
   return {
     push(entry) {
@@ -56,7 +56,7 @@ export function createErrorRing(limit = ERROR_RING_LIMIT, onEntry?: ClientErrorR
       entries.push(entry)
       while (entries.length > limit) entries.shift()
       // reporter 是旁路：它抛错不能让页面错误捕获本身炸掉。
-      try { onEntry?.(entry) } catch { /* reporter 自己的失败不改变环 */ }
+      try { onEntry?.(entry) } catch { /* intentional-fallback: reporter 自己的失败不改变环 */ }
       changed()
     },
     list: () => [...entries],
@@ -152,7 +152,7 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
   const storage = target.sessionStorage
   const persist = (entries: readonly ClientErrorEntry[]): void => {
     if (storage === undefined) return
-    try { storage.setItem(ERROR_RING_PERSIST_KEY, JSON.stringify(entries)) } catch { /* 配额/隐私模式：跳过 */ }
+    try { storage.setItem(ERROR_RING_PERSIST_KEY, JSON.stringify(entries)) } catch { /* intentional-fallback: 配额/隐私模式跳过 */ }
   }
   const capture = ring ?? createErrorRing(ERROR_RING_LIMIT, onEntry, persist)
   if (storage !== undefined) {
@@ -165,7 +165,7 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
           && typeof (entry as ClientErrorEntry).kind === 'string'
           && typeof (entry as ClientErrorEntry).message === 'string'))
       }
-    } catch { /* 坏存档：按空处理 */ }
+    } catch { /* intentional-fallback: 坏存档按空处理 */ }
   }
   const global = target as unknown as Record<string, unknown>
   const captureKey = target as object

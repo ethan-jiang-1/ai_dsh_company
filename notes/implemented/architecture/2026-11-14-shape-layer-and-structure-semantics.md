@@ -51,10 +51,10 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| keyless unit `tests/lib/docs/prd-check.spec.ts` + `tests/lib/docs/requirements-check.spec.ts`（54 passed） | 1 / 6 | 拆 `normalizeDocument` → BOM 两条红；注释状态置空 → 注释用例红；`headingDefinitions` 回退 `split('\n')` → 围栏/注释幽灵 REQ 红；去掉 `reqOwner` → 跨 slice 两条红；还原 `split('|')` → 转义竖线红；去掉 changeLog 校验 → 假日期红（合计 8 红） |
-| checks 自测 `tests/checks/pre-push-surfaces.test.mjs`（4 passed） | 8 / 12 | 删 `commitPaths` 的 merge 分支 → merge 用例 `not ok 4`（其余 3 条仍绿，证明只打中 merge 形状） |
-| checks 自测 `tests/checks/notes-tree.test.mjs`（ALL PASS） | 12 | `rejected` 移出 lifecycle 循环 + 日期回退形状正则 → 5 FAIL（缺状态/计数/错词/越界月/非闰年） |
-| 全量 | — | `pnpm test` 247 files / 2057 tests；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm test:checks` 全绿；归档后 `pnpm verify` ALL PASS |
+| keyless unit `tests/lib/docs/prd-check.spec.ts` + `tests/lib/docs/requirements-check.spec.ts`（通过） | 失败类 #1·#6 | 拆 `normalizeDocument` → BOM 两条红；注释状态置空 → 注释用例红；`headingDefinitions` 回退 `split('\n')` → 围栏/注释幽灵 REQ 红；去掉 `reqOwner` → 跨 slice 两条红；还原 `split('|')` → 转义竖线红；去掉 changeLog 校验 → 假日期红（合计 8 红） |
+| checks 自测 `tests/checks/pre-push-surfaces.test.mjs`（通过） | 失败类 #8·#12 | 删 `commitPaths` 的 merge 分支 → merge 用例 `not ok 4`（其余 3 条仍绿，证明只打中 merge 形状） |
+| checks 自测 `tests/checks/notes-tree.test.mjs`（全绿） | 12 | `rejected` 移出 lifecycle 循环 + 日期回退形状正则 → 5 FAIL（缺状态/计数/错词/越界月/非闰年） |
+| 全量 | — | `pnpm test` 全量通过；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm test:checks` 全绿；归档后 `pnpm verify` 全绿 |
 
 ## 未覆盖轴
 

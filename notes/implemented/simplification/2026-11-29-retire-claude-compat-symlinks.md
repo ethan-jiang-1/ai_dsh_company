@@ -22,7 +22,7 @@ Status: implemented
 
 | 检查 | 失败类 / 层 | 实跑结果 |
 |---|---|---|
-| `pnpm test:checks` | 文档指针 / 门禁负控 | `gates-negative.test.mjs` 与全部 12 支门禁自测 `PASS`（验证 `layout-block` 表布局绿、死路径红、无布局节 ×0 红） |
+| `pnpm test:checks` | 文档指针 / 门禁负控 | `gates-negative.test.mjs` 与全部 12 支门禁自测 `PASS`（验证 `layout-block` 表布局绿、死路径红、无布局节 红） |
 | `pnpm verify` + `pnpm notes:audit --strict` | 文档指针 / 结构门禁 | `layout-block`、`bare-path`、`retired-path`、`surface-coverage`、`notes-liveness`、`notes-supersession`、`vendor-clean` 全部绿灯 |
 
 ## 未覆盖轴

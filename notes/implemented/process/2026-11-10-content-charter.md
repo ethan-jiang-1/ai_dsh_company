@@ -58,10 +58,10 @@ Status: implemented
 
 2026-11-10 实跑原话：
 
-- `pnpm verify` → `verify: ALL PASS；2 门无对象（replay-fixture-freshness / replay-ui-freshness）`；
+- `pnpm verify` → `verify: 全绿；2 门无对象（replay-fixture-freshness / replay-ui-freshness）`；
   新门 PASS 行 = `charter-entry（宪章在场 + 四处入口：文档链 3 + 归位 skill 1）`。首跑红在 `script-index`
   （生成库存未随新门更新），`node tools/repo/checks-index.mjs --write` 后绿。
-- `pnpm test` → `Test Files 167 passed (167)` / `Tests 1347 passed (1347)`。
+- `pnpm test` → `Test Files 通过 (167)` / `Tests 通过 (1347)`。
 - **造红（逐条破坏真东西 → 红 → 还原 → 绿）**：
   - 删 `AGENTS.md` 的宪章链接 → `FAIL charter-entry: AGENTS.md 未以 Markdown 链接指向 content-charter.md（开工最小路径；纯文本提及不算入口）`
   - 删归位 skill 的链回 → `FAIL charter-entry: .agents/skills/capability-addition-definition/SKILL.md 未以 Markdown 链接指向 content-charter.md（归位 skill；纯文本提及不算入口）`

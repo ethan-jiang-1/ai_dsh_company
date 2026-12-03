@@ -49,10 +49,10 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| 结构门禁 `pnpm verify` | 2 | ① 真树植入临时卡 BUG-999（`修复就绪` 只有 `## 已修判定`，验证后删除）→ `FAIL backlog-liveness: <临时卡>:1 「修复就绪」卡缺非空 ## 复现——翻门票前先把红色复现写在卡上；…缺非空 ## 根因与证据——…；…缺非空 ## 失败类与同类排查——…`；② 临时卡 BUG-997（`## 复现` 只有散文）→ `FAIL backlog-liveness: <临时卡>:11 「修复就绪」卡 ## 复现 没有可执行的命令/脚本——命令放进围栏或行内 code；纯散文 / 只贴输出不算`；两次删卡 + 索引行 → `verify: ALL PASS；2 门无对象` |
-| 单测 `pnpm test tests/tools/backlog-liveness.spec.ts` | 3 | 正例 35 passed；缺 `已修判定` / `复现` / `根因与证据` / `失败类与同类排查` 各自红；复现只有散文、只贴输出（`node:` 堆栈）、裸行红；围栏命令、行内命令、`cd … && …`、`./node_modules/.bin/tsdown` 绿；`调查中` 不误红 |
-| 全量 | — | `pnpm test` 249 files / 2120 tests；`pnpm test:checks` 10 PASS / 0 FAIL；`pnpm typecheck`、`pnpm lint`、`pnpm dup`（0 clones）全过 |
-| 文档面 | — | `pnpm verify` ALL PASS（md-links / doc-budget / method 形状 / notes-*；批次模板链接） |
+| 结构门禁 `pnpm verify` | 2 | ① 真树植入临时卡 BUG-999（`修复就绪` 只有 `## 已修判定`，验证后删除）→ `FAIL backlog-liveness: <临时卡>:1 「修复就绪」卡缺非空 ## 复现——翻门票前先把红色复现写在卡上；…缺非空 ## 根因与证据——…；…缺非空 ## 失败类与同类排查——…`；② 临时卡 BUG-997（`## 复现` 只有散文）→ `FAIL backlog-liveness: <临时卡>:11 「修复就绪」卡 ## 复现 没有可执行的命令/脚本——命令放进围栏或行内 code；纯散文 / 只贴输出不算`；两次删卡 + 索引行 → `verify: 全绿；2 门无对象` |
+| 单测 `pnpm test tests/tools/backlog-liveness.spec.ts` | 3 | 正例 通过；缺 `已修判定` / `复现` / `根因与证据` / `失败类与同类排查` 各自红；复现只有散文、只贴输出（`node:` 堆栈）、裸行红；围栏命令、行内命令、`cd … && …`、`./node_modules/.bin/tsdown` 绿；`调查中` 不误红 |
+| 全量 | — | `pnpm test` 全量通过；`pnpm test:checks` 全绿 / 零失败；`pnpm typecheck`、`pnpm lint`、`pnpm dup`（0 clones）全过 |
+| 文档面 | — | `pnpm verify` 全绿（md-links / doc-budget / method 形状 / notes-*；批次模板链接） |
 
 ## 未覆盖轴
 

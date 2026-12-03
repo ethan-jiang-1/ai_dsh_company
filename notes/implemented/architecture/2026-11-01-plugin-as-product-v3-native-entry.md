@@ -56,23 +56,23 @@ Status: implemented
 ## 验证
 
 - `pnpm typecheck`：通过（pack 两面 tsc -b）。
-- `pnpm test`：121 个 spec、1022 pass / 3 skipped（domain 可选档）。
-- `pnpm verify`：ALL PASS（含 dist-manual 0.6.0 + content + 无 bin/workspace、base-clean v3、
+- `pnpm test`：121 个 spec、回归通过（含环境跳过）（domain 可选档）。
+- `pnpm verify`：全绿（含 dist-manual 0.6.0 + content + 无 bin/workspace、base-clean v3、
   company-skeleton v3、handbook-budget content）。
-- `node checks/lanes/company-entry.entry.mjs`：ALL PASS（干净 home + 真 tarball → roster → 直接
+- `node checks/lanes/company-entry.entry.mjs`：全绿（干净 home + 真 tarball → roster → 直接
   `dsh --profile company` → v3 身份/`.dsh-company/kb`/根零产品文件/登记 → 同 home 第二 workspace 可起）。
-- `node checks/lanes/release.entry.mjs`：ALL PASS（plain Node built CLI → npm pack → 干净 profile 真安装 →
+- `node checks/lanes/release.entry.mjs`：全绿（plain Node built CLI → npm pack → 干净 profile 真安装 →
   RPC → 首启落盘/二启零变更）。
-- `node checks/lanes/client-load.entry.mjs`：ALL PASS（真浏览器零挂载失败 + 品牌槽）。
-- `node checks/lanes/preset.entry.mjs`：ALL PASS（五角色 + researcher 可挂载；排练场 v3 镜像）。
-- `node checks/lanes/present-catalog.e2e.mjs`：ALL PASS（present 事件 → `.dsh-company/kb` catalog +
+- `node checks/lanes/client-load.entry.mjs`：全绿（真浏览器零挂载失败 + 品牌槽）。
+- `node checks/lanes/preset.entry.mjs`：全绿（五角色 + researcher 可挂载；排练场 v3 镜像）。
+- `node checks/lanes/present-catalog.e2e.mjs`：全绿（present 事件 → `.dsh-company/kb` catalog +
   host-only 账本；workspace 不写旧 W 账本）。
 - `node tools/release/release.mjs --verify`：全绿（verify/test/release-smoke/client-load/preset/present-catalog）。
 - `_dist/dsh-company-pack-0.6.0.tgz` + 安装手册：`node tools/release/export-dist.mjs` 生成；sha256 与 manifest 一致。
 
 **红→绿证据（改造现场）**：
 - `company-entry-smoke` 首版 workspace 登记偶发失败（banner 已出、登记未完成）→ 把 `apply` 改 async 并
-  await `workspaceRegistry.create`，static `inject` 等待服务；重跑 ALL PASS。
+  await `workspaceRegistry.create`，static `inject` 等待服务；重跑 全绿。
 - `foundation-safety` 的排练场旧断言（`kb/`、`workspace/AGENTS.md`）在 `.dsh-company/` 改造后红；重写
   mirror 为 v3 状态镜像 → 绿。
 - `catalog`/`presented-domain`/`preset` 等 28 个 spec 在路径切换后红；按 `.dsh-company/`/新 store 更新 → 绿。

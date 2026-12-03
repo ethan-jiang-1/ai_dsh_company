@@ -30,13 +30,13 @@ Startup settings/options、bundle manifest、catalog state、presented ledger �
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| `pnpm test tests/host/contract/file-shape-agreement.spec.ts` — 94/94通过，Vitest 0.109s（命令总时长约0.41s）；五消费者各有parseable坏形状输入。实现前基线45项中五处全因2次/1次读计数失败；后续恢复startup settings旧配对时9个场景失败。临时workspace前缀剥离关闭：94项中52失败，明确包含新合法子路径的前缀断言和五消费者。临时unsafe→missing：startup settings子集10项中3失败（directory、symlink、open-failure）、7通过；其余84项因名称筛选跳过 | deterministic read contract | 三项变异均由现有runner加载；原文件真实读写，断言观察具体类别/字面文本/次数。每次变异已恢复后重跑green |
-| `pnpm test tests/host/startup/startup-store.spec.ts tests/host/contract/startup-state-agreement.spec.ts tests/host/run-bundle/bundle-manifest.spec.ts tests/host/ledger/catalog.spec.ts tests/host/contract/ledger-state-agreement.spec.ts` — 5 files / 85 tests passed | deterministic state classification | startup/manifest/catalog/ledger既有missing/unsafe/bad/version矩阵通过 |
+| `pnpm test tests/host/contract/file-shape-agreement.spec.ts` — 全绿，Vitest 0.109s（命令总时长约0.41s）；五消费者各有parseable坏形状输入。实现前基线45项中五处全因2次/1次读计数失败；后续恢复startup settings旧配对时9个场景失败。临时workspace前缀剥离关闭：94项中52失败，明确包含新合法子路径的前缀断言和五消费者。临时unsafe→missing：startup settings子集10项中3失败（directory、symlink、open-failure）、7通过；其余84项因名称筛选跳过 | deterministic read contract | 三项变异均由现有runner加载；原文件真实读写，断言观察具体类别/字面文本/次数。每次变异已恢复后重跑green |
+| `pnpm test tests/host/startup/startup-store.spec.ts tests/host/contract/startup-state-agreement.spec.ts tests/host/run-bundle/bundle-manifest.spec.ts tests/host/ledger/catalog.spec.ts tests/host/contract/ledger-state-agreement.spec.ts` — 全量通过 | deterministic state classification | startup/manifest/catalog/ledger既有missing/unsafe/bad/version矩阵通过 |
 | `pnpm typecheck` — 最终通过（含单次故障观察器修正） | type/import | 首次fixture path tuple的两个 `string | undefined`及临时unused import已修复 |
-| `pnpm lint && pnpm dup` — 最终0 warnings/errors（420 files），0 clones（141 files） | source conventions | 临时unused import被lint抓红；删除后全绿 |
-| `pnpm verify && pnpm notes:audit` — 最终ALL PASS；2个无对象replay freshness门skip；audit死路径/取代缺回链/状态行不符均0 | structural/ownership | 归档中间态曾因未搬路径/已结仍活跃及pack README超1行失败；完成迁移、链接修复、原文合行后全绿 |
-| `pnpm test --reporter=dot` — 最终265 files / 2401 tests passed，24.74s | keyless regression | 前一次2400通过、1失败为BUG覆盖生成表的两处行号过期；用 `node tools/repo/bug-coverage.mjs --write` 刷新后同命令全绿 |
-| 当前工作树的 `git diff --check` | worktree integrity | trailing whitespace检查通过；保留既有外部HEAD 5ac0446b，不创建/改写提交 |
+| `pnpm lint && pnpm dup` — 最终0 warnings/errors（多条），0 clones（多条） | source conventions | 临时unused import被lint抓红；删除后全绿 |
+| `pnpm verify && pnpm notes:audit` — 最终全绿；2个无对象replay freshness门skip；audit死路径/取代缺回链/状态行不符均0 | structural/ownership | 归档中间态曾因未搬路径/已结仍活跃及pack README超1行失败；完成迁移、链接修复、原文合行后全绿 |
+| `pnpm test --reporter=dot` — 最终全量通过，24.74s | keyless regression | 前一次2400通过、1失败为BUG覆盖生成表的两处行号过期；用 `node tools/repo/bug-coverage.mjs --write` 刷新后同命令全绿 |
+| 当前工作树的 `git diff --check` | worktree integrity | trailing whitespace检查通过；保留既有外部HEAD <sha>，不创建/改写提交 |
 
 ## 独立语义审与后果
 

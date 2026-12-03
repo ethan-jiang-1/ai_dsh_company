@@ -48,7 +48,7 @@ Record the submission date, recipient or destination, and requested handling on 
 
 Do not describe the Note decision as "the receiver decides"; it is rule-bound, not discretionary.
 
-**What may become a Note — three tests.** `note` is not the default for material work; apply these before choosing it:
+**What may become a Note — three tests** ([backlog→note boundary](../../notes/implemented/process/2026-11-30-backlog-note-handoff-boundary.md))**.** `note` is not the default for material work; apply these before choosing it:
 
 1. **Counterfactual** — delete it: would the next agent make a worse decision on the same surface?
 2. **Single owner** — can it name one surface you can open now (code symbol / preset row / content section / gate / contract)?
@@ -62,7 +62,7 @@ All three pass → `note`. One fails → `implementation` (commit/contract) or `
 
 | What you have | Home |
 |---|---|
-| one decision + losing alternatives + cost + one owner + one pin | `notes/implemented/` |
+| one decision + losing alternatives + cost + one owner + one pin | `notes/implemented/`（[三边规则](../../notes/implemented/process/2026-11-30-notes-owner-anchored-edges.md)） |
 | approved, not implemented | `notes/proposed/` |
 | unconfirmed thinking | `_backlog/issues/` or `research/` |
 | present-tense facts / contracts / usage | `docs/` or code |

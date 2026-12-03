@@ -70,14 +70,14 @@ pnpm exec vitest run tests/lib/shared/abortable.spec.ts tests/host/delegation/su
 - `abortable`：透传值、永不 resolve + abort 立即 reject、已 abort 直接 reject、两种路径都摘监听。
 - retry abort 用例：`neverResolve` 的 activation + 1000ms 守卫；把
   `abortable(activation.result, exec.signal)` 改回裸 `await activation.result` ⇒ 用例 **hung**（红）；
-  还原 ⇒ 15 passed；`interrupt` 以 `child-1` / `{kind:'ancestor'}` 被调用。
+  还原 ⇒ 通过；`interrupt` 以 `child-1` / `{kind:'ancestor'}` 被调用。
 - 已 abort 的 signal：不启动 child、`attempts: 0`。
 
 **真装配（`wave8-cancel-retry`，gitignored）**：
 
-- VP root `session-d6c8161b-…`；child `31dbd01f-…`（depth 1 / worker）已发
+- VP root `<session>`；child `<session>`（depth 1 / worker）已发
   `bash -c 'sleep 117; echo done'`；`session/cancel` 返回 `accepted: true`。
 - **35ms** 后：root `turn/end {"kind":"aborted","reason":{"kind":"user"}}`；
   child `turn/end {"kind":"aborted","reason":{"kind":"parent"}}`；
   retry tool result = `Error: tool call aborted`；`pgrep -fl 'sleep 117'` 为空。
-- 与旧 W7-A 对照：旧轮 30/45/90s 都无终态、sleep 仍在；本轮 35ms 收敛、无残留。
+- 与旧 W7-A 对照：旧轮 30s·45s·90s 都无终态、sleep 仍在；本轮 35ms 收敛、无残留。

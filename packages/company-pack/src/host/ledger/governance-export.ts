@@ -61,13 +61,13 @@ export function swapDirWithBackup(
     rename(staging, target)
   } catch (error) {
     if (hadTarget) {
-      try { rename(backup, target) } catch { /* 回滚失败也要把原错误抛出去 */ }
+      try { rename(backup, target) } catch { /* intentional-fallback: 回滚失败也要保留并抛出原错误 */ }
     }
-    try { rm(staging, { recursive: true, force: true }) } catch { /* 清理失败不掩原错误 */ }
+    try { rm(staging, { recursive: true, force: true }) } catch { /* intentional-fallback: 清理失败不掩原错误 */ }
     throw error
   }
   if (hadTarget) {
-    try { rm(backup, { recursive: true, force: true }) } catch { /* 备份清理失败只留垃圾目录 */ }
+    try { rm(backup, { recursive: true, force: true }) } catch { /* intentional-fallback: 备份清理失败只留垃圾目录 */ }
   }
 }
 
@@ -131,7 +131,7 @@ export function exportGovernance(options: {
           const existing = JSON.parse(readFileSync(join(exportRoot, 'ledger.json'), 'utf8')) as { ledger?: unknown; source?: unknown }
           unchanged = existing.source === options.ledger.kind
             && JSON.stringify(existing.ledger) === JSON.stringify(state.ledger)
-        } catch { /* 不存在/坏文件则重写 */ }
+        } catch { /* intentional-fallback: 不存在或坏文件则重写 */ }
         if (!unchanged) {
           writeFileSync(join(staging, 'ledger.json'), `${JSON.stringify({
             schema: 1,
@@ -141,7 +141,7 @@ export function exportGovernance(options: {
           }, null, 2)}\n`)
         } else {
           // 内容不变：把旧 ledger 复制进新快照，保持字节一致。
-          try { cpSync(join(exportRoot, 'ledger.json'), join(staging, 'ledger.json')) } catch { /* 旧件不可读则跳过 */ }
+          try { cpSync(join(exportRoot, 'ledger.json'), join(staging, 'ledger.json')) } catch { /* intentional-fallback: 旧件不可读则跳过 */ }
         }
         ledger = true
       } else if (state.status === 'corrupt' || state.status === 'unsupported') {
@@ -161,7 +161,7 @@ export function exportGovernance(options: {
     swapDirWithBackup(staging, exportRoot)
   } catch (error) {
     warnings.push(`exports 导出失败（旧快照保留）：${(error as Error).message}`)
-    try { rmSync(staging, { recursive: true, force: true }) } catch { /* 清理失败不掩原错误 */ }
+    try { rmSync(staging, { recursive: true, force: true }) } catch { /* intentional-fallback: 清理失败不掩原错误 */ }
     return { methods: false, ledger: false, warnings }
   }
   return { methods, ledger, warnings }

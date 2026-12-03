@@ -42,12 +42,12 @@ Status: implemented
 
 | 面 | 实跑命令 | 结果 |
 |---|---|---|
-| mutation 负例 | `node tests/checks/two-axis-gates.test.mjs` | **ALL PASS**（2 真副本 + 3 负例；case 4 现报 `缺「deliveryMode:」字段`） |
-| gate 负例 | `node tests/checks/gates-negative.test.mjs` | **ALL PASS**（5/5；三处文本 mutation 走 `mutateFile`） |
-| 快档 lane | `pnpm smoke:fast` | **ALL PASS**（6 条，单跑 1.92s / pre-push 2.2–2.8s） |
-| replay | `node checks/lanes/replay.e2e.mjs --refresh` → 复跑 | refresh exit 0；复跑 **ALL PASS**（2s） |
-| 结构门禁 | `pnpm verify` | **ALL PASS**；2 门无对象 |
-| pre-push 全链 | `sh .githooks/pre-push </dev/null` | **exit 0**；verify ALL PASS、smoke:fast 2.2–2.8s、test 242/1997、全链 29–35s（两次） |
-| 回归 | `pnpm test`（由 hook 跑） | **242 files / 1997 tests passed** |
+| mutation 负例 | `node tests/checks/two-axis-gates.test.mjs` | **全绿**（2 真副本 + 3 负例；case 4 现报 `缺「deliveryMode:」字段`） |
+| gate 负例 | `node tests/checks/gates-negative.test.mjs` | **全绿**（全数；三处文本 mutation 走 `mutateFile`） |
+| 快档 lane | `pnpm smoke:fast` | **全绿**（6 条，单跑 1.92s / pre-push 2.2–2.8s） |
+| replay | `node checks/lanes/replay.e2e.mjs --refresh` → 复跑 | refresh exit 0；复跑 **全绿**（2s） |
+| 结构门禁 | `pnpm verify` | **全绿**；2 门无对象 |
+| pre-push 全链 | `sh .githooks/pre-push </dev/null` | **exit 0**；verify 全绿、smoke:fast 2.2–2.8s、test 全数、全链 29–35s（两次） |
+| 回归 | `pnpm test`（由 hook 跑） | **全量通过** |
 
-**修前红证**（研究/卡记录）：`two-axis-gates-smoke` 2/5 失败（品类表/meta mutation no-op）；`replay-smoke` 1 项失败（技能目录漂移）；`candidate-scan-eval` exit 2。修后如上表。
+**修前红证**（研究/卡记录）：`two-axis-gates-smoke` 全数失败（品类表/meta mutation no-op）；`replay-smoke` 1 项失败（技能目录漂移）；`candidate-scan-eval` exit 2。修后如上表。

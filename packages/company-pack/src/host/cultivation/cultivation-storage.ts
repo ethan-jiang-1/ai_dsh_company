@@ -146,7 +146,7 @@ export function migrateLegacyMethodLayers(
   let profiles: Dirent[] = []
   try {
     profiles = readdirSync(profilesDir, { withFileTypes: true })
-  } catch { /* 没有 profiles：没有旧方法 */ }
+  } catch { /* intentional-fallback: 没有 profiles 目录即无旧方法 */ }
   for (const profile of profiles.filter(entry => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     const legacyRoot = join(profilesDir, profile.name, 'company-cultivation')
     let roles: Dirent[] = []
@@ -227,10 +227,10 @@ function writeNewFile(path: string, text: string): void {
     writeFileSync(temporary, text, { flag: 'wx' })
     linkSync(temporary, path)
   } catch (error) {
-    try { unlinkSync(temporary) } catch { /* Temporary was not created or the link already moved. */ }
+    try { unlinkSync(temporary) } catch { /* intentional-fallback: temporary not created or link already moved */ }
     throw error
   }
-  try { unlinkSync(temporary) } catch { /* The new hard link is already published; a stale temporary is harmless. */ }
+  try { unlinkSync(temporary) } catch { /* intentional-fallback: new hard link published; stale temporary is harmless */ }
 }
 
 function recordPath(recordsDir: string, id: string): string | null {
@@ -326,7 +326,7 @@ function updateRecordFile(recordsDir: string, id: string, updates: Readonly<Reco
     writeFileSync(temporary, next, { flag: 'wx' })
     renameSync(temporary, path)
   } catch (error) {
-    try { unlinkSync(temporary) } catch { /* Not created, already renamed, or cleanup denied. */ }
+    try { unlinkSync(temporary) } catch { /* intentional-fallback: not created, already renamed, or cleanup denied */ }
     throw error
   }
   return true
@@ -345,7 +345,7 @@ function restoreRecordFile(recordsDir: string, id: string, text: string): boolea
     renameSync(temporary, path)
     return true
   } catch {
-    try { unlinkSync(temporary) } catch { /* ignore */ }
+    try { unlinkSync(temporary) } catch { /* intentional-fallback: temporary cleanup failure */ }
     return false
   }
 }
@@ -544,7 +544,7 @@ export const nodeCultivationStorage: CultivationStorage = {
       writeNewFile(join(methodDir, 'SKILL.md'), text)
       return true
     } catch (error) {
-      try { rmdirSync(methodDir) } catch { /* Remove only the empty directory created above. */ }
+      try { rmdirSync(methodDir) } catch { /* intentional-fallback: remove only empty directory created above */ }
       throw error
     }
   },
