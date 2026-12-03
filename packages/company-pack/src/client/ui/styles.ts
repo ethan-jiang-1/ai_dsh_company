@@ -396,6 +396,25 @@ const CSS = `
   justify-content: center;
   flex: none;
 }
+/* 零改 vendor/dsh/ 替换 EmptyHero 原生标语：利用 [data-slot='conversation.hero.brand.mark'] 官方样式缝与
+   .headline 下 fishHitbox + titleGroup 兄弟结构，仅锚定自有 [data-company-hero-brand]，卸载时随 <style> 移除自动退回原生标语。 */
+span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 10px;
+  row-gap: 12px;
+}
+span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span {
+  display: none;
+}
+.wk-hero-title-group {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 .wk-deps { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; }
 .wk-dep { display: inline-flex; align-items: baseline; gap: 3px; min-width: 0; }
 .wk-dep-owner { flex: none; }

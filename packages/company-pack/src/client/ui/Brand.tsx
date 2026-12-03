@@ -1,9 +1,16 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { FALLBACK_IDENTITY, type CompanyIdentityStore } from '../data/company-identity.ts'
-import type { CompanyT } from '../locales.ts'
+import { zh, type CompanyT } from '../locales.ts'
 
 const NOOP_SUBSCRIBE = (): (() => void) => () => {}
 const GET_FALLBACK_IDENTITY = () => FALLBACK_IDENTITY
+
+function useBrandLabel(t?: CompanyT, identityStore?: CompanyIdentityStore): string {
+  const subscribe = identityStore === undefined ? NOOP_SUBSCRIBE : identityStore.subscribe
+  const getSnapshot = identityStore === undefined ? GET_FALLBACK_IDENTITY : identityStore.get
+  const identity = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  return identity.productName || (t === undefined ? zh['brand.name'] : t('brand.name'))
+}
 
 /** Sidebar & Hero brand occupants for the Dream Team deployment. */
 
@@ -18,10 +25,7 @@ export function DreamTeamBrandName({ t, identityStore }: {
   readonly t: CompanyT
   readonly identityStore?: CompanyIdentityStore | undefined
 }): ReactNode {
-  const subscribe = identityStore === undefined ? NOOP_SUBSCRIBE : identityStore.subscribe
-  const getSnapshot = identityStore === undefined ? GET_FALLBACK_IDENTITY : identityStore.get
-  const identity = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  return <span>{identity.productName || t('brand.name')}</span>
+  return <span>{useBrandLabel(t, identityStore)}</span>
 }
 
 function DreamTeamEmblemSvg({ size }: { readonly size: number }): ReactNode {
@@ -46,22 +50,32 @@ function DreamTeamEmblemSvg({ size }: { readonly size: number }): ReactNode {
 }
 
 /**
- * Render the Dream Team geometric emblem in `conversation.hero.brand.mark`.
- * Uses pure `--dsw-alias-*` tokens so Light and Dark themes invert cleanly.
+ * Render the Dream Team geometric emblem and localized company title in `conversation.hero.brand.mark`.
+ * Uses pure `--dsw-alias-*` tokens so Light and Dark themes invert cleanly, while pairing with
+ * `styles.ts` (`span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none }`) to hide the
+ * unslotted upstream Hero headline without touching `vendor/dsh/`.
  */
-export function DreamTeamHeroMark({ size = 34, className }: {
+export function DreamTeamHeroMark({ size = 34, className, t, identityStore }: {
   readonly size?: number | undefined
   readonly className?: string | undefined
+  readonly t?: CompanyT | undefined
+  readonly identityStore?: CompanyIdentityStore | undefined
 }): ReactNode {
+  const label = useBrandLabel(t, identityStore)
   return (
-    <span
-      className={className === undefined ? 'wk-hero-brand-mark' : `wk-hero-brand-mark ${className}`}
-      data-company-hero-brand=""
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      <DreamTeamEmblemSvg size={size} />
-    </span>
+    <>
+      <span
+        className={className === undefined ? 'wk-hero-brand-mark' : `wk-hero-brand-mark ${className}`}
+        data-company-hero-brand=""
+        style={{ width: size, height: size }}
+        aria-hidden="true"
+      >
+        <DreamTeamEmblemSvg size={size} />
+      </span>
+      <span className="wk-hero-title-group" data-company-hero-title="">
+        {label}
+      </span>
+    </>
   )
 }
 

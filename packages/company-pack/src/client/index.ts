@@ -409,7 +409,11 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
       }, DreamTeamBrandName))
 
     scoped.slots.inject('conversation.hero.brand.mark', () =>
-      scoped.slots.register({ name: 'conversation.hero.brand.mark', locale: COMPANY_NS }, DreamTeamHeroMark))
+      scoped.slots.register({
+        name: 'conversation.hero.brand.mark',
+        locale: COMPANY_NS,
+        inject: () => ({ identityStore }),
+      }, DreamTeamHeroMark))
 
     // 角色身份 UX · B 段：侧栏会话行首的角色徽标（官方 ambient 行装饰位，仅 idle 行渲染）。
     scoped.slots.inject('sidebar.session.row.leading', () =>

@@ -87,6 +87,7 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     hqNav: countByIds('sidebar.panellist', [COMPANY_HQ_PANEL_ID]),
     hqMain: countByKeys('main', [COMPANY_HQ_PANEL_ID]),
     turnTail: countByIds('conversation.chat.turnTail', [COMPANY_TURN_TAIL_ID]),
+    heroBrandMark: slots.entries('conversation.hero.brand.mark').filter(e => e.locale === COMPANY_NS).length,
     toastOverlay: countByIds('shell.overlay', [S1_CLIENT_SURFACE_IDS.toastOverlay]),
     headerAttention: countByIds('conversation.session.header.utilities', [S1_CLIENT_SURFACE_IDS.headerAttention]),
     // Upstream details-toolview also registers TEAM_TOOL_KEYS at priority 0 without locale:'company';
@@ -126,6 +127,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(beforeCounts.sessionMenu).toBe(2)
     expect(beforeCounts.hqNav).toBe(1)
     expect(beforeCounts.hqMain).toBe(1)
+    expect(beforeCounts.heroBrandMark).toBe(1)
     expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
     expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()
 

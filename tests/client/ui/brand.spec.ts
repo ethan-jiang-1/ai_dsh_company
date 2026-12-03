@@ -33,11 +33,29 @@ beforeEach(() => { identityStore = createCompanyIdentityStore() })
 
 describe('Brand', () => {
   it('DreamTeamHeroMark 渲染梦之队 Hero 徽标并纯用 --dsw-alias-* 令牌（W1）', () => {
-    const html = renderToStaticMarkup(createElement(DreamTeamHeroMark, { size: 36, className: 'custom' }))
+    const html = renderToStaticMarkup(createElement(DreamTeamHeroMark, { size: 36, className: 'custom', t }))
     expect(html).toContain('data-company-hero-brand')
+    expect(html).toContain('data-company-hero-title')
     expect(html).toMatch(/class="[^"]*\bcustom\b[^"]*"/)
     expect(html).toContain('--dsw-alias-brand-primary')
     expect(html).toContain('<svg')
+    expect(html).toContain(zh['brand.name'])
+    expect(html).not.toContain('探索未至之境')
+    expect(html).not.toContain('预览版')
+  })
+
+  it('DreamTeamHeroMark 跟随部署身份与中英文切换，且缺省身份/缺省 t 时回退安全', () => {
+    const htmlEn = renderToStaticMarkup(createElement(DreamTeamHeroMark, { t: tEn, identityStore }))
+    expect(htmlEn).toContain(en['brand.name'])
+    expect(htmlEn).not.toContain('Into the Unknown')
+    expect(htmlEn).not.toContain('Preview')
+
+    const htmlDefaultT = renderToStaticMarkup(createElement(DreamTeamHeroMark, { size: 34 }))
+    expect(htmlDefaultT).toContain(zh['brand.name'])
+
+    identityStore.set({ company: 'Acme Corp', productName: 'Acme Hero', productType: '', timeZone: '' })
+    const htmlCustom = renderToStaticMarkup(createElement(DreamTeamHeroMark, { t, identityStore }))
+    expect(htmlCustom).toContain('Acme Hero')
   })
 
   it('DreamTeamSidebarMark 渲染侧栏统一六边形品牌徽标且不复用 hero 探针标记（P1.1）', () => {
@@ -119,5 +137,10 @@ describe.each(ids)('品牌跟随部署身份：%s', (id) => {
     expect(parsed?.company).toBe(fixture.identity['company'])
     identityStore.set(parsed!)
     expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))).toContain(fixture.identity['productName'] as string)
+    const heroHtml = renderToStaticMarkup(createElement(DreamTeamHeroMark, { t, identityStore }))
+    expect(heroHtml).toContain('data-company-hero-title')
+    expect(heroHtml).toContain(fixture.identity['productName'] as string)
+    expect(heroHtml).not.toContain('探索未至之境')
+    expect(heroHtml).not.toContain('预览版')
   })
 })

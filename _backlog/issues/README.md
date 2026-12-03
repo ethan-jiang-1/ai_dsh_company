@@ -4,6 +4,8 @@
 
 ## 活跃清单
 
+（2026-12-03 零改 `vendor/dsh/` 定制空白新会话 Hero 标题卡已结归档：`DreamTeamHeroMark` Fragment + `styles.ts` `span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none }` 隐藏上游「探索未至之境 预览版」并同源消费 `companyIdentityStore` / `brand.name`；补齐 `brand.spec.ts`/`client-css.spec.ts`/`company-client-composition.spec.ts`/`company-client-lifecycle-and-surface.spec.ts`/`cdp-probe.mjs` 守卫与 `client-ui.md`/`src/README.md`；两轮独立只读盲审 APPROVE（0 blocker）；去向 = [Hero 标题定制 Note](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md)，卡片见[归档](../_archive/settled_issues/2026-12-03-hero-headline-brand-customization.md)。）
+
 （2026-12-03 防绿转黄红三道前置护栏卡已结归档：`checks/gates/notes-supersession.mjs` 合入 `orphansAnyDoc` 活区零入链门禁 + `tests/checks/notes-supersession.test.mjs`、`tools/release/release.mjs` `--bump`/`--prepare` 自动联动 `market-index.staged.json`/`gen-catalog.mjs`/`writeClientBuildFingerprint`、`tests/repo/structure/layering.spec.ts` 扩扫 `tests/checks/*.test.mjs` 并封堵读取仓库根 gitignored `_dist/` 温床产物，同步 `notes/README.md` 与 `tests/README.md`；两轮 P5 独立盲审 PASS（0 blocker）；去向 = [三道护栏 Note](../../notes/implemented/process/2026-12-03-preventive-drift-rails.md)，卡片见[归档](../_archive/settled_issues/2026-12-03-preventive-drift-rail-hardening.md)。）
 
 （2026-12-03 12 维健康度全绿恢复与防漂移卡已结归档：`pnpm test` 并发退化/超时清零至 `32.64s`、96 篇 Note 验证收据清零并退 `FORMAT_ADOPTED` 收据豁免、`bugs/README.md` 流水归档、44 处 `silentCatch` 标净压零、`run-gates` 冷启动前置检查与 `dist-freshness` 指纹落后警示落地，三轮独立盲审 PASS；去向 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)，卡片见[归档](../_archive/settled_issues/2026-12-03-twelve-dim-green-recovery-and-drift-guard.md)。）

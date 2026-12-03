@@ -142,7 +142,9 @@ describe('company client apply through the whole-client tier', () => {
     expect((slots as SlotsRegistry).entries('conversation.chat.assistant-actions').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.assistantCultivate)
     expect((slots as SlotsRegistry).entries('sidebar.right.tab.document.actions').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.docFinalActions)
     expect((slots as SlotsRegistry).entries('sidebar.right.tab.menu.item').map(s => s.options.id)).toContain('dsh-company-pack/tab-actions')
-    expect((slots as SlotsRegistry).entries('conversation.hero.brand.mark').some(s => s.locale === 'company')).toBe(true)
+    const heroMarkEntries = (slots as SlotsRegistry).entries('conversation.hero.brand.mark').filter(s => s.locale === 'company')
+    expect(heroMarkEntries).toHaveLength(1)
+    expect((heroMarkEntries[0]?.inject?.({}) as { identityStore?: unknown } | undefined)?.identityStore).toBeDefined()
     expect((slots as SlotsRegistry).entries('tool.call.toolview').map(s => s.options.key)).toContain(S1_TOOL_KEYS.signoff)
     for (const cmd of S1_TOOL_KEYS.commands) {
       expect((slots as SlotsRegistry).entries('conversation.chat.commandview').map(s => s.options.key)).toContain(cmd)
@@ -192,6 +194,7 @@ describe('company client apply through the whole-client tier', () => {
     expect(slots.entries('sidebar.panellist').map(s => s.options.id)).not.toContain(COMPANY_HQ_PANEL_ID)
     expect(slots.entries('main').map(s => s.options.key)).not.toContain(COMPANY_HQ_PANEL_ID)
     expect(slots.entries('conversation.chat.turnTail').map(s => s.options.id)).not.toContain(COMPANY_TURN_TAIL_ID)
+    expect(slots.entries('conversation.hero.brand.mark').filter(s => s.locale === 'company')).toEqual([])
     // The guard's disposer is fiber-owned (ctx.effect): unload removes its heartbeat.
     const beats = JSON.parse(localStorage.getItem(HEARTBEATS) ?? '{}') as Record<string, number>
     expect(Object.keys(beats).filter(id => id.startsWith('tab-'))).toEqual([])
@@ -578,13 +581,14 @@ describe('company client apply through the whole-client tier', () => {
         })
         act(() => { root.unmount() })
         host.remove()
-        if (target.slot === 'sidebar.brand.name') {
+        if (target.slot === 'sidebar.brand.name' || target.slot === 'conversation.hero.brand.mark') {
           const fallbackHost = document.createElement('div')
           document.body.append(fallbackHost)
           const fallbackRoot = createRoot(fallbackHost)
           act(() => {
             fallbackRoot.render(createElement(target.entry.component, { t: tCompany }))
           })
+          expect(fallbackHost.textContent).toContain(tCompany('brand.name'))
           act(() => { fallbackRoot.unmount() })
           fallbackHost.remove()
         }

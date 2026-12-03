@@ -49,7 +49,7 @@
 
 | # | 示范舞台 | 界面体验 | DSH 官方 API / 扩展槽 | 本仓源码入口 |
 |---|---|---|---|---|
-| 1 | 0s · Hero 与侧栏品牌 | 全站统一梦之队徽标 + 单枚不溢框动议模板菜单 | `sidebar.brand.mark` + `conversation.hero.brand.mark` + `conversation.hero.options` + `Menu` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ux/ambient-chrome.tsx`](./client/ux/ambient-chrome.tsx) |
+| 1 | 0s · Hero 与侧栏品牌 | 全站统一梦之队徽标与公司定制主标题（隐藏上游默认标语）+ 单枚不溢框动议模板菜单 | `sidebar.brand.mark` + `sidebar.brand.name` + `conversation.hero.brand.mark` + `conversation.hero.options` + `Menu` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ui/styles.ts`](./client/ui/styles.ts) · [`client/ux/ambient-chrome.tsx`](./client/ux/ambient-chrome.tsx) |
 | 2 | 10s · 主对话流 | `@ceo`/`@vp-eng`/`REQ-###`/`MR-###` 可点语义芯片，与 `@file`/`/cmd` 共存 | `uiConversation.userText.register` + `conversation.user.text.node` + `ReferenceChip` | [`client/ux/company-user-text.tsx`](./client/ux/company-user-text.tsx) |
 | 3 | 10s · 主对话流 | 轮询工具退 24px 流光轻行；委派与沟通升聚焦卡 | `tool.call.toolview` (`priority: -1`) + `DisclosureRow` + `TextShimmer` | [`client/ui/TeamToolCard.tsx`](./client/ui/TeamToolCard.tsx) · [`client/ui/DelegationCard.tsx`](./client/ui/DelegationCard.tsx) |
 | 4 | 10s · 主对话流 | 高管红线双签审批卡（`bash` 等其他审批 100% 透传） | `conversation.composer` chain (`priority: 0`) + `displayReason` | [`client/ux/signoff-card.tsx`](./client/ux/signoff-card.tsx) · [`host/commands/signoff-tool.ts`](./host/commands/signoff-tool.ts) |

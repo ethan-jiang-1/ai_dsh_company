@@ -12,7 +12,9 @@
 
 ## 2. 4 幕渐进式原生扩展面（现行架构）
 
-- **0s · Hero 与品牌**：`sidebar.brand.mark` / `conversation.hero.brand.mark` 统一梦之队徽标（`ui/Brand.tsx`），`conversation.hero.options` 收敛为单枚「动议模板」`Menu` 触发器，960/1280/1440px 零溢框。
+- **0s · Hero 与品牌**：
+  - `sidebar.brand.mark` / `sidebar.brand.name` / `conversation.hero.brand.mark` 统一梦之队徽标与公司定制主标题（`ui/Brand.tsx`，消费 `companyIdentityStore` 与 `brand.name` 双语词典）。
+  - 零改 `vendor/dsh/` 下以 `styles.ts` `span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none }` 隐藏上游默认标语；`conversation.hero.options` 收敛为单枚「动议模板」`Menu` 触发器，960/1280/1440px 零溢框。
 - **10s · 主对话流与签字拦截**：
   - `ux/company-user-text.tsx` 注册 `uiConversation.userText`（`order: 20/25`）+ `conversation.user.text.node` 将 `@role` 与 `REQ-###`/`MR-###` 渲染为可点 `ReferenceChip`，与 `@file`/`/cmd` 共存。
   - `ui/TeamToolCard.tsx`（`priority: -1`）将轮询类工具退为 24px `DisclosureRow`/`TextShimmer` 轻行，委派与沟通保留聚焦卡；`ux/signoff-card.tsx` 精确拦截 `request_signoff` 双签，其余审批返回 `null` 透传上游。

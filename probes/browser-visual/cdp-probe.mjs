@@ -628,6 +628,31 @@ try {
       const isHero = phase === 'hero'
         || heroMenu !== null
         || document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') !== null;
+      const heroBrandEl = document.querySelector('[data-company-hero-brand]');
+      const heroTitleEl = document.querySelector('[data-company-hero-title]');
+      const heroTitleRect = heroTitleEl ? heroTitleEl.getBoundingClientRect() : null;
+      const heroTitleText = (heroTitleEl?.textContent ?? '').trim();
+      const heroTitleBroken = phase === 'hero' && (
+        heroTitleEl === null
+        || heroTitleText === ''
+        || heroTitleText === 'brand.name'
+        || heroTitleRect === null
+        || heroTitleRect.width <= 0
+        || heroTitleRect.height <= 0
+        || heroTitleRect.right > vw + 1
+        || heroTitleRect.left < -1
+      );
+      const heroHitbox = heroBrandEl?.closest('[data-slot="conversation.hero.brand.mark"]')?.parentElement ?? null;
+      const heroSibling = heroHitbox?.nextElementSibling ?? null;
+      const heroSiblingVisible = heroSibling !== null && getComputedStyle(heroSibling).display !== 'none';
+      const heroHeadlineText = heroHitbox?.parentElement?.innerText ?? '';
+      const heroChatText = chatRegion?.innerText ?? '';
+      const upstreamHeroLeaked = phase === 'hero' && (
+        heroHitbox === null
+        || heroSiblingVisible
+        || /探索未至之境|Into the Unknown|预览版|\bPreview\b/.test(heroHeadlineText)
+        || /探索未至之境|Into the Unknown/.test(heroChatText)
+      );
       const chatHeight = chatRegion ? chatRegion.getBoundingClientRect().height : 0;
       const seatHeight = seat ? seat.getBoundingClientRect().height : 0;
       const visibleChatHeight = Math.max(0, chatHeight - seatHeight);
@@ -646,7 +671,7 @@ try {
       const reqChipCount = document.querySelectorAll('.wk-req-chip-wrap').length;
       const turnTailCount = document.querySelectorAll('.wk-turn-tail, [data-company-turn-tail]').length;
       return {
-        vw, vh, docOverflow, heroClipped, pillPresent: pill !== null, pillWrapped,
+        vw, vh, docOverflow, heroClipped, heroTitleBroken, upstreamHeroLeaked, pillPresent: pill !== null, pillWrapped,
         chatHeightRatio, isHero, phase, headerTitlePresent: headerNav !== null, headerTitleWidth, headerTitleCrushed,
         roleChipCount, reqChipCount, turnTailCount,
       };
@@ -725,7 +750,10 @@ try {
     await handle.setViewport(1440, 900);
     await applyTheme('light');
     await setRightSidebar(false);
-    await enterHeroSession();
+    const enteredHero = await enterHeroSession();
+    if (!enteredHero) {
+      layoutFailures.push('hero: failed to enter hero phase');
+    }
     await sleep(200);
     const leakedDisabledUi = await evaluate(`(() => {
       const forbidden = /^(Plugins|插件|Automations|Schedules|计划任务|自动化任务|More tools|更多工具)$/i;
@@ -750,16 +778,22 @@ try {
         await applyTheme(theme);
         const shell = await measureShell();
         layoutChecks.push({ surface: 'hero', viewport: vp.label, theme, rightSidebar: false, ...shell });
+        if (shell?.phase !== 'hero') layoutFailures.push(`hero ${vp.label} ${theme}: phase=${String(shell?.phase)} !== hero`);
         if (shell?.docOverflow === true) layoutFailures.push(`hero ${vp.label} ${theme}: docOverflow`);
         if (shell?.heroClipped === true) layoutFailures.push(`hero ${vp.label} ${theme}: heroClipped`);
+        if (shell?.heroTitleBroken === true) layoutFailures.push(`hero ${vp.label} ${theme}: heroTitleBroken`);
+        if (shell?.upstreamHeroLeaked === true) layoutFailures.push(`hero ${vp.label} ${theme}: upstreamHeroLeaked`);
         if (shell?.pillWrapped === true) layoutFailures.push(`hero ${vp.label} ${theme}: pillWrapped`);
 
         if (vp.width >= 1280 && theme === 'light') {
           await setRightSidebar(true);
           const shellWithRight = await measureShell();
           layoutChecks.push({ surface: 'hero-rightbar', viewport: vp.label, theme, rightSidebar: true, ...shellWithRight });
+          if (shellWithRight?.phase !== 'hero') layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: phase=${String(shellWithRight?.phase)} !== hero`);
           if (shellWithRight?.docOverflow === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: docOverflow`);
           if (shellWithRight?.heroClipped === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: heroClipped`);
+          if (shellWithRight?.heroTitleBroken === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: heroTitleBroken`);
+          if (shellWithRight?.upstreamHeroLeaked === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: upstreamHeroLeaked`);
           if (shellWithRight?.pillWrapped === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: pillWrapped`);
           await setRightSidebar(false);
         }

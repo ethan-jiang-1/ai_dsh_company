@@ -404,4 +404,19 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const signoffFocus = parsed.find(r => r.full.includes('.wk-signoff-composer:focus-visible'))
     expect(signoffFocus?.body).toContain('outline:')
   })
+
+  it('Hero 标题邻接隐藏守卫：用自有 [data-company-hero-brand] 隐藏上游探索未至之境兄弟节点并支持换行', () => {
+    const parsed = rules(STYLES)
+    const hideUpstream = parsed.find(r => r.selector === "span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span")
+    expect(hideUpstream, '找不到隐藏上游 Hero 标题兄弟节点的规则').toBeDefined()
+    expect(hideUpstream!.body).toMatch(/\bdisplay:\s*none\b/)
+
+    const hitboxWrap = parsed.find(r => r.selector === "span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand])")
+    expect(hitboxWrap, '找不到 Hero 徽标+标题容器换行规则').toBeDefined()
+    expect(hitboxWrap!.body).toContain('flex-wrap: wrap')
+
+    const heroTitle = parsed.find(r => r.selector === '.wk-hero-title-group')
+    expect(heroTitle, '找不到 .wk-hero-title-group 规则').toBeDefined()
+    expect(heroTitle!.body).toContain('min-width: 0')
+  })
 })
