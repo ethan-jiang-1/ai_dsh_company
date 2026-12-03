@@ -11,6 +11,7 @@
 // 负例留证 2026-11-27：CompanyHqPage 的 SegmentedControl 缺配对 id="company-hq-segments-<sec>-panel" role="tabpanel" ⇒ 4 个分段标签全产悬空 aria-controls（BUG-403）；接入 SegmentedTabPanels 后绿。BUG-403
 // 负例留证 2026-11-28：CompanyHqPage 渲染 DeliverablesTab / LedgerTab 时漏传 useProjection ⇒ companySessionPulse 递增后 readCatalog / readLedger 均停留在 1 次不重读（BUG-409）；透传 primarySession 投影后绿。BUG-409
 // 负例留证 2026-11-28：CompanyHqPage 会话列表直接消费 displayTitle 且仅对 blank=true 滤目录名 ⇒ 冷启动非空白未命名会话露出 company-workspace 目录名（BUG-410）；改按上游 title 口径过滤目录名/ID 兜底后绿。BUG-410
+// 负例留证 2026-12-04：CompanyHqPage sessionSummaryList 未过滤 standard 非公司预设且 HqCultivationWorkshop 把 standard 当可创建目标 ⇒ 普通会话混入 HQ 正式事项或拿 standard 建培养会话，BUG-446 用例红；加 isRoleId 守卫后绿。BUG-446
 import { act, createElement, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1792,6 +1793,98 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await renderPage()
     expect(host.querySelector('[data-hq-initiatives]')?.textContent).toContain('客户方案推进')
     expect(host.querySelector('[data-hq-starter-motions] details')).not.toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('BUG-446：standard 非公司会话不进入总部事项/闲聊统计，也不作为培养工坊角色建立会话', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    const startupStore = createStartupStore()
+    const createSession = vi.fn(async () => ({ ok: true as const, value: { id: 'created' as SessionId } }))
+    const sessionState = {
+      byId: {
+        's-standard': {
+          id: 's-standard' as SessionId,
+          origin: 'human',
+          cwd: '/tmp/ws',
+          updatedAt: 500,
+          running: true,
+          title: '普通标准会话',
+          retainedBy: { mainView: 1 },
+          projectionValues: { agentPreset: 'standard', companySessionPulse: { delegationCount: 2, presentedCount: 0 } },
+        },
+      },
+      projectionsBySession: {
+        's-standard': { values: { agentPreset: 'standard', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } },
+      },
+    }
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, {
+        t: makeT(zh),
+        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+        useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+        selectSection: (next: HqSection) => { hqStore.select(next) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
+        useProjection: () => undefined,
+        sessions: { retain: vi.fn(), create: createSession },
+        cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+        cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+        followEvents: async function* () {},
+        readLedger: async () => ({ ok: true as const, text: '' }),
+        readCatalog: async () => ({ ok: true as const, text: '' }),
+        contextSources: () => ({ entries: [] }),
+        openContext: async () => ({ ok: true as const }),
+        openFinal: vi.fn(),
+        startupStore,
+        loadStartup: async () => {},
+        saveStartup: async () => ({ ok: true as const }),
+        resetStartup: async () => ({ ok: true as const }),
+        SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+        renderSlot: () => null,
+      } as unknown as ComponentProps<typeof CompanyHqPage>))
+    })
+
+    expect(host.textContent).not.toContain('普通标准会话')
+    expect(createSession).not.toHaveBeenCalled()
+
+    hqStore.select('overview')
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, {
+        t: makeT(zh),
+        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+        useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+        selectSection: (next: HqSection) => { hqStore.select(next) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
+        useProjection: () => undefined,
+        sessions: { retain: vi.fn(), create: createSession },
+        cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+        cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+        followEvents: async function* () {},
+        readLedger: async () => ({ ok: true as const, text: '' }),
+        readCatalog: async () => ({ ok: true as const, text: '' }),
+        contextSources: () => ({ entries: [] }),
+        openContext: async () => ({ ok: true as const }),
+        openFinal: vi.fn(),
+        startupStore,
+        loadStartup: async () => {},
+        saveStartup: async () => ({ ok: true as const }),
+        resetStartup: async () => ({ ok: true as const }),
+        SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+        renderSlot: () => null,
+      } as unknown as ComponentProps<typeof CompanyHqPage>))
+    })
+    expect(host.textContent).not.toContain('普通标准会话')
+    expect(host.querySelector('[data-hq-starter-motions]')).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()

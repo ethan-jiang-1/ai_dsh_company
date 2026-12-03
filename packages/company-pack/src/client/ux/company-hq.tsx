@@ -49,7 +49,7 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
-import { deriveCompanySessionStage, readCompanyPulse } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -231,6 +231,10 @@ function readKnownCultivationIds(inMemory: ReadonlySet<string>): Set<string> {
   return ids
 }
 
+function isNonCompanyPreset(preset: unknown): boolean {
+  return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
+}
+
 function sessionSummaryList(
   state: {
     readonly byId: Readonly<Record<string, {
@@ -245,15 +249,16 @@ function sessionSummaryList(
       readonly projectionValues?: Readonly<Record<string, unknown>>
       readonly retainedBy?: { readonly mainView?: number }
     } | undefined>>
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values: Readonly<Record<string, unknown>> } | undefined>>
   },
   archivedIds: ReadonlySet<string>,
 ) {
   return Object.values(state.byId)
-    .filter((entry): entry is NonNullable<typeof entry> => (
-      entry !== undefined
-      && entry.origin !== 'subagent'
-      && !archivedIds.has(String(entry.id))
-    ))
+    .filter((entry): entry is NonNullable<typeof entry> => {
+      if (!entry || entry.origin === 'subagent' || archivedIds.has(String(entry.id))) return false
+      const preset = state.projectionsBySession?.[entry.id]?.values.agentPreset ?? entry.projectionValues?.agentPreset
+      return !isNonCompanyPreset(preset)
+    })
     .toSorted((left, right) => {
       const blankOrder = (left.blank === true ? 1 : 0) - (right.blank === true ? 1 : 0)
       return blankOrder !== 0 ? blankOrder : (right.updatedAt ?? 0) - (left.updatedAt ?? 0)
@@ -343,10 +348,10 @@ function HqCultivationWorkshop({
   }
 
   const hasCwd = cwd !== undefined && cwd.trim() !== ''
-  const started = mainSessionId !== undefined && hasCwd && startedSession === mainSessionId
+  const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === mainSessionId
   const key = mainSessionId === undefined ? null : `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}`
   const existingStoredId = key === null ? null : safeStorageGet(key)
-  const shouldConnect = started || (hasCwd && existingStoredId !== null && existingStoredId !== '')
+  const shouldConnect = workshopRoleId !== null && (started || (hasCwd && existingStoredId !== null && existingStoredId !== ''))
 
   const prevMainSessionRef = useRef<SessionId | undefined>(mainSessionId)
   useEffect(() => {
@@ -503,6 +508,10 @@ function HqCultivationWorkshop({
           <div className="wk-hq-cultivation-empty">
             <p className="wk-hq-subtitle">{t('hq.cultivationMissingCwd')}</p>
           </div>
+        ) : workshopRoleId === null ? (
+          <div className="wk-hq-cultivation-empty">
+            <p className="wk-hq-subtitle">{t('hq.cultivationWaiting')}</p>
+          </div>
         ) : workshop.status === 'ready' ? (
           <SessionProvider session={workshop.reference}>
             {renderSlot(COMPANY_HQ_CULTIVATION_SLOT, {})}
@@ -550,12 +559,6 @@ function noopUseCultivationRole<S>(sel: (value: RoleId | null) => S): S {
   return sel(null)
 }
 
-const EMPTY_HQ_ARCHIVED: readonly SessionId[] = []
-
-function noopHqUseWorkspaces<S>(sel: (value: { readonly archivedSessionIds: readonly SessionId[] }) => S): S {
-  return sel({ archivedSessionIds: EMPTY_HQ_ARCHIVED })
-}
-
 /** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
@@ -596,16 +599,21 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const section = useHqSection(value => value)
   const requestedCultivationRole = useCultivationRole(value => value)
   const livePendingItems = useAttentionItems(value => value)
-  const archivedIds = (typeof useWorkspaces === 'function' ? useWorkspaces : noopHqUseWorkspaces)(
-    s => (s as { readonly archivedSessionIds?: readonly SessionId[] }).archivedSessionIds ?? EMPTY_HQ_ARCHIVED,
-  )
-  const archivedSet = useMemo(() => new Set(archivedIds.map(String)), [archivedIds])
+  const archivedSet = useArchivedSessionSet(useWorkspaces)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
-  const knownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current)
-  const rawSummaryList = useMemo(() => sessionSummaryList({ byId }, archivedSet), [byId, archivedSet])
+  const rawKnownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current)
+  const knownCultivationIdsKey = [...rawKnownCultivationIds].sort().join('\n')
+  const knownCultivationIds = useMemo(
+    () => new Set(knownCultivationIdsKey === '' ? [] : knownCultivationIdsKey.split('\n')),
+    [knownCultivationIdsKey],
+  )
+  const rawSummaryList = useMemo(
+    () => sessionSummaryList({ byId, projectionsBySession }, archivedSet),
+    [byId, projectionsBySession, archivedSet],
+  )
   const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current)
   if (primarySession !== undefined && !knownCultivationIds.has(String(primarySession.id))) {
     pinnedSessionIdRef.current = primarySession.id
@@ -665,8 +673,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   )
   const historyScan = useMemo(() => {
     if (primaryId === undefined) return { idsKey: '', pulseKey: '', total: 0, capped: 0 }
-    const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20)
+    const excludeIds = new Set<string>([...archivedSet, ...knownCultivationIds])
+    const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20, excludeIds)
     const ids = [...new Set(candidates.ok ? [String(primaryId), ...candidates.ids] : [String(primaryId)])]
+      .filter(id => !archivedSet.has(id) && !knownCultivationIds.has(id))
     const pulseSig = ids.map(id => {
       const pulse = readCompanyPulse(projectionsBySession?.[id as SessionId]?.values)
       return `${id}:${String(pulse?.revision ?? 0)}`
@@ -677,7 +687,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       total: candidates.ok ? candidates.total : 0,
       capped: candidates.ok ? candidates.capped : 0,
     }
-  }, [byId, primaryId, projectionsBySession])
+  }, [byId, primaryId, projectionsBySession, archivedSet, knownCultivationIds])
 
   const lastIdsKeyRef = useRef<string>('')
   useEffect(() => {
@@ -705,8 +715,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [historyScan.idsKey, historyScan.pulseKey, pageHistory])
 
   const pendingItems = useMemo(
-    () => mergeAttention(livePendingItems, historyState.items).filter(item => item.kind !== 'completion'),
-    [livePendingItems, historyState.items],
+    () => mergeAttention(livePendingItems, historyState.items).filter(
+      item => item.kind !== 'completion'
+        && !archivedSet.has(String(item.jumpTo))
+        && !knownCultivationIds.has(String(item.jumpTo)),
+    ),
+    [livePendingItems, historyState.items, archivedSet, knownCultivationIds],
   )
   const hqPendingBounded = (historyScan.capped > 0 && historyScan.total > 0)
     || historyState.asksCapped > 0
@@ -720,11 +734,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     (id: SessionId) => readKnownCultivationIds(createdCultivationIdsRef.current).has(String(id)),
     [],
   )
-  const viewerRole = useSessions(state => (
-    primarySession === undefined
-      ? null
-      : readPresetFromSnapshot(state as unknown as Parameters<typeof readPresetFromSnapshot>[0], primarySession.id)
-  ))
+  const viewerRole = useSessions((state) => {
+    if (primarySession === undefined) return null
+    const raw = readPresetFromSnapshot(state as unknown as Parameters<typeof readPresetFromSnapshot>[0], primarySession.id)
+      ?? (typeof primarySession.projectionValues?.agentPreset === 'string' ? primarySession.projectionValues.agentPreset : null)
+    return typeof raw === 'string' && isRoleId(raw) ? raw : null
+  })
   const formalSessionEntries = useMemo(() => {
     const entries: Array<{
       readonly item: (typeof sessionList)[number]

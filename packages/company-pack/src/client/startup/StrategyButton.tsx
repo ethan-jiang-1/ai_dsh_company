@@ -9,6 +9,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { overriddenEntries, startupRows } from '../../lib/startup/startup-settings.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { deriveCompanySessionStage } from '../data/workspace-text.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
@@ -54,6 +55,8 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
     ? useSessions
     : (emptyStrategySessions as unknown as NonNullable<StrategyButtonProps['useSessions']>)
   const values = readSessions(s => s.projectionsBySession[sessionId]?.values)
+  const preset = values?.agentPreset
+  const isCompanyRole = typeof preset === 'string' && isRoleId(preset)
   const stage = deriveCompanySessionStage(values)
 
   useEffect(() => {
@@ -69,13 +72,13 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
   }, [props.store])
 
   useEffect(() => {
-    if (embedded) return
+    if (embedded || !isCompanyRole) return
     const controller = new AbortController()
     void load(sessionId, controller.signal)
     return () => { controller.abort() }
-  }, [embedded, load, sessionId])
+  }, [embedded, isCompanyRole, load, sessionId])
 
-  if (embedded) return null
+  if (embedded || !isCompanyRole) return null
 
   const rows = startupRows(face.settings, face.options)
   const valuesText = rows.filter(row => !row.isAuto).map(row => row.value ?? '')

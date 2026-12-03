@@ -221,7 +221,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   ctx.on('api-session/added', (summary) => {
     if (summary.origin === 'subagent') return
-    if (!hasWorkspace) return
     if (typeof summary.cwd !== 'string' || summary.cwd === '') return
     const cwd = canonicalPath(summary.cwd)
     // 非默认公司盘也可能带 .dsh-company（历史 workspace / 排练盘）。它在被公司会话使用前补一次
@@ -236,7 +235,9 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       } catch (error) {
         ctx.logger?.warn?.(`company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
       }
+      ensureSecondaryWorkspaceCatalog(ctx, cwd, workspace)
     }
+    if (!hasWorkspace) return
     const rel = relative(workspace, cwd)
     if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
       ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
@@ -303,7 +304,14 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       if (typeof inject === 'function') {
         inject.call(ctx, ['workspaceRegistry'], (scoped) => {
           const registry = (scoped as { readonly workspaceRegistry?: WorkspaceRegistryLike }).workspaceRegistry
-          if (registry !== undefined) report(staleWorkspacePathsFromRegistry(registry, existsSync))
+          if (registry !== undefined) {
+            report(staleWorkspacePathsFromRegistry(registry, existsSync))
+            for (const entry of registry.list()) {
+              if (typeof entry?.path === 'string' && entry.path !== '' && existsSync(entry.path)) {
+                ensureSecondaryWorkspaceCatalog(ctx, entry.path, workspace)
+              }
+            }
+          }
         })
       } else {
         const registryPath = join(runtime.dshHome, 'storages/workspace.json')
@@ -312,6 +320,25 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     }
   } catch (error) {
     ctx.logger?.warn?.(`company-pack workspace 登记体检跳过（不影响运行）：${(error as Error).message}`)
+  }
+}
+
+/** 为已初始化公司盘的非启动工作区按需补建缺失的 `kb/deliverables-index.json`（BUG-444）。 */
+export function ensureSecondaryWorkspaceCatalog(
+  ctx: Context,
+  targetWorkspace: string,
+  primaryWorkspace: string,
+): void {
+  const normalized = canonicalPath(targetWorkspace)
+  if (normalized === '' || normalized === primaryWorkspace) return
+  if (!existsSync(join(normalized, '.dsh-company', 'kb'))) return
+  if (readCatalogState(normalized).status !== 'missing') return
+  try {
+    const result = regenerateCatalog(normalized)
+    for (const warning of result.warnings) ctx.logger?.warn?.(`company-pack: catalog skipped malformed entry: ${warning}`)
+    if (result.written) ctx.logger?.info?.(`company-pack: secondary catalog generated (${result.path})`)
+  } catch (error) {
+    ctx.logger?.warn?.(`company-pack: secondary catalog skipped (${(error as Error).message})`)
   }
 }
 

@@ -137,45 +137,61 @@ export function RoleBadge({ sessionId, roleSource, t }: RoleBadgeProps) {
   const mark = ROLE_MARK[preset]
   if (mark === undefined) return null
 
-  if (stage === 'delivered') {
-    const label = t('sessionStage.delivered')
-    return (
-      <span
-        className="wk-role-badge wk-session-signal"
-        data-company-signal="delivered"
-        aria-label={label}
-        title={label}
-      >
-        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-          <circle cx="7" cy="7" r="5.2" stroke="currentColor" strokeWidth="1.35" />
-          <path d="M4.7 7.1l1.6 1.6 3.1-3.2" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-    )
+  // 普通 CEO 纯对话留白；推进/成品阶段亮组织信号（含 role="img" 供读屏识别）。
+  if (preset === 'ceo') {
+    if (stage === 'delivered') {
+      const label = t('sessionStage.delivered')
+      return (
+        <span
+          className="wk-role-badge wk-session-signal"
+          data-company-signal="delivered"
+          role="img"
+          aria-label={label}
+          title={label}
+        >
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="5.2" stroke="currentColor" strokeWidth="1.35" />
+            <path d="M4.7 7.1l1.6 1.6 3.1-3.2" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      )
+    }
+    if (stage === 'initiative') {
+      const label = t('sessionStage.initiative')
+      return (
+        <span
+          className="wk-role-badge wk-session-signal"
+          data-company-signal="initiative"
+          role="img"
+          aria-label={label}
+          title={label}
+        >
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <rect x="2.2" y="2.2" width="9.6" height="9.6" rx="2.6" stroke="currentColor" strokeWidth="1.35" />
+            <circle cx="7" cy="7" r="2" fill="currentColor" />
+          </svg>
+        </span>
+      )
+    }
+    return null
   }
 
-  if (stage === 'initiative') {
-    const label = t('sessionStage.initiative')
-    return (
-      <span
-        className="wk-role-badge wk-session-signal"
-        data-company-signal="initiative"
-        aria-label={label}
-        title={label}
-      >
-        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-          <rect x="2.2" y="2.2" width="9.6" height="9.6" rx="2.6" stroke="currentColor" strokeWidth="1.35" />
-          <circle cx="7" cy="7" r="2" fill="currentColor" />
-        </svg>
-      </span>
-    )
-  }
-
-  // 普通 CEO 纯对话留白；仅非 CEO 职能单聊保留清晰角色色标。
-  if (preset === 'ceo') return null
+  // 非 CEO 职能单聊在所有阶段均保留角色身份，推进/成品阶段附加阶段属性与合并无障碍名（BUG-440 / BUG-445）。
+  const roleLabel = roleText(preset, 'label', t, ROLE_SHORT[preset] ?? preset)
+  const signalAttr = stage === 'normal' ? {} : { 'data-company-signal': stage }
+  const combinedLabel = stage === 'normal'
+    ? roleLabel
+    : `${roleLabel} · ${t(stage === 'delivered' ? 'sessionStage.delivered' : 'sessionStage.initiative')}`
 
   return (
-    <span className="wk-role-badge" data-wk-role={preset} title={roleText(preset, 'label', t, ROLE_SHORT[preset] ?? preset)}>
+    <span
+      className="wk-role-badge"
+      data-wk-role={preset}
+      {...signalAttr}
+      role="img"
+      aria-label={combinedLabel}
+      title={combinedLabel}
+    >
       {mark}
     </span>
   )

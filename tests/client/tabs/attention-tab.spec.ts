@@ -8,6 +8,7 @@
  * 「去处理」真的跳到发起会话。**不主张**真浏览器渲染（那层归 client-load-smoke / cdp-probe）。
  */
 // 负例留证 2026-11-27：AttentionTab 去掉 shortSessionId / request_signoff 本地化 / zh-CN 24h formatWhen ⇒ 露出 session-、request_signoff: 与 AM/PM（BUG-390）；还原后绿。BUG-390
+// 负例留证 2026-12-04：AttentionTab 不过滤 useWorkspaces archivedSessionIds ⇒ 已归档会话的待批审批仍显示在收件箱，BUG-438 用例红；过滤后绿。BUG-438
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -529,5 +530,29 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(textZh).toContain('bash：Deploy scripts check')
     expect(textZh).toContain('First question（共 2 个问题）')
     expect(textZh).toContain('（问询内容缺失）')
+  })
+
+  it('BUG-438：useWorkspaces 标记已归档的会话条目从待办列表中排除且不扫描历史', async () => {
+    const live: LivePending[] = [
+      { kind: 'approval', sessionId: 's-arch', id: 'apr-arch', what: '归档遗留审批', since: 1_000 },
+      { kind: 'question', sessionId: 's-live', id: 'q-live', what: '活跃问询', since: 2_000 },
+    ]
+    const useSessions = (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({
+      byId: {
+        'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 10 },
+        's-arch': { id: 's-arch', cwd: '/ws', updatedAt: 9 },
+        's-live': { id: 's-live', cwd: '/ws', updatedAt: 8 },
+      },
+    })
+    const useWorkspaces = (selector: (s: { readonly archivedSessionIds: readonly string[] }) => unknown) =>
+      selector({ archivedSessionIds: ['s-arch'] })
+    const host = await mount(createElement(AttentionTab, props({
+      t: tZh,
+      getPending: () => live,
+      useSessions,
+      useWorkspaces,
+    })))
+    expect(host.textContent).toContain('活跃问询')
+    expect(host.textContent).not.toContain('归档遗留审批')
   })
 })

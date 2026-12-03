@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { AttentionBadgeItem } from '../wiring/attention-source.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
-import { countLiveTeamTasks, deriveCompanySessionStage, readCompanyPulse } from '../data/workspace-text.ts'
+import { countLiveTeamTasks, deriveCompanySessionStage, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../ui/RoleBadge.tsx'
@@ -38,20 +38,6 @@ export type SessionRowPulseHoverProps =
   PropsRuntime<'sidebar.session.row.hover'>
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<SessionPulseInjected>
-
-const EMPTY_ARCHIVED_SESSIONS: readonly SessionId[] = []
-
-function noopWorkspaces<S>(sel: (state: { readonly archivedSessionIds?: readonly SessionId[] }) => S): S {
-  return sel({ archivedSessionIds: EMPTY_ARCHIVED_SESSIONS })
-}
-
-function useArchivedSessionSet(useWorkspaces: unknown): ReadonlySet<string> {
-  const hook = typeof useWorkspaces === 'function'
-    ? (useWorkspaces as typeof noopWorkspaces)
-    : noopWorkspaces
-  const archivedIds = hook(s => s.archivedSessionIds ?? EMPTY_ARCHIVED_SESSIONS)
-  return new Set(archivedIds.map(String))
-}
 
 function collectSessionSubtree(
   sessionId: SessionId,
@@ -159,7 +145,7 @@ export type SessionRowCultivateMenuItemProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<SessionCultivateMenuInjected>
 
-/** 会话 `...` 菜单项（order 350）：在总部查看进展 / 查看成品（仅正式推进、已出成品或职能单聊可见）。 */
+/** 会话 `...` 菜单项（order 350）：在总部查看进展 / 查看成品（与 HQ 重点列表同谓词：`stage !== 'normal' || running`，消除空闲非 CEO 空跳死胡同；BUG-445）。 */
 export function SessionRowHqMenuItem({
   sessionId,
   useSessions,
@@ -171,9 +157,12 @@ export function SessionRowHqMenuItem({
   const [, setOpen] = useMenuOpenState()
   const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
   const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const isRunning = useSessions(s => (s as unknown as {
+    readonly byId?: Readonly<Record<string, { readonly running?: boolean } | undefined>>
+  }).byId?.[sessionId]?.running === true)
   const roleId = asRoleId(values?.agentPreset)
   const stage = deriveCompanySessionStage(values)
-  if (isArchived || roleId === null || (roleId === 'ceo' && stage === 'normal')) return null
+  if (isArchived || roleId === null || (stage === 'normal' && !isRunning)) return null
   return (
     <MenuItemButton
       separatorBefore

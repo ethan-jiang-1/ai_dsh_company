@@ -1,4 +1,5 @@
 /** 角色标记（角色身份 UX · B 段，keyless：纯读函数 + 静态渲染形状 + 座位标记形状）。 */
+// 负例留证 2026-12-04：RoleBadge 在 initiative/delivered 阶段早于非 CEO 分支返回 ⇒ 非 CEO 会话退回通用图标丢掉 F/O/E/S/M 色标，BUG-445 用例红；合并阶段属性与色标后绿。BUG-445
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createElement } from 'react'
@@ -125,5 +126,27 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
     if (emit !== undefined && emit !== '') {
       writeFileSync(emit, JSON.stringify({ css, html: [...rendered, initiativeHtml, deliveredHtml].join('\n'), roles }, null, 2), 'utf8')
     }
+  })
+
+  it('BUG-445：非 CEO 职能单聊进入推进/成品阶段时仍保留角色色标与角色字母，并叠加阶段信号属性与无障碍合标', () => {
+    const cfoInitiative = renderToStaticMarkup(createElement(RoleBadge, {
+      sessionId: SID,
+      roleSource: sourceOf({ agentPreset: 'cfo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } }),
+      t,
+    }))
+    expect(cfoInitiative).toContain('data-wk-role="cfo"')
+    expect(cfoInitiative).toContain('data-company-signal="initiative"')
+    expect(cfoInitiative).toContain(`>${ROLE_MARK.cfo}</span>`)
+    expect(cfoInitiative).toContain(`aria-label="CFO · 首席财务官 · ${zh['sessionStage.initiative']}"`)
+
+    const vpEngDelivered = renderToStaticMarkup(createElement(RoleBadge, {
+      sessionId: SID,
+      roleSource: sourceOf({ agentPreset: 'vp-eng', companySessionPulse: { delegationCount: 1, presentedCount: 1 } }),
+      t: tEn,
+    }))
+    expect(vpEngDelivered).toContain('data-wk-role="vp-eng"')
+    expect(vpEngDelivered).toContain('data-company-signal="delivered"')
+    expect(vpEngDelivered).toContain(`>${ROLE_MARK['vp-eng']}</span>`)
+    expect(vpEngDelivered).toContain(`aria-label="VP-Eng · ${en['sessionStage.delivered']}"`)
   })
 })

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-11-27：若 registerWaveS1Ux 仍只打包活体 attention.snapshot() 而不接入 createMergedAttentionObservable 跨会话历史重建 ⇒ 刷新页面且 attentionRegistry 为空时待办角标计数=0，本 spec 红；接入后绿。BUG-404
+// 负例留证 2026-12-04：createMergedAttentionObservable 不接入 workspacesList archivedSessionIds ⇒ 已归档会话的挂起审批/问询仍污染合并流，BUG-438 用例红；排除后绿。BUG-438
 /** `attention-source` 单测：合并活体 + 跨会话历史重建待办源（BUG-404）。 */
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionPage } from '@deepseek-ai/dsh-api-session-controller/types'
@@ -201,6 +202,55 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       else delete (document as unknown as { visibilityState?: unknown }).visibilityState
       vi.useRealTimers()
     }
+  })
+
+  it('BUG-438：workspacesList 报告已归档会话时，从活体与跨会话历史扫描中一并排除', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 } },
+        cfoArch: { id: 'cfoArch', cwd: '/ws/company', updatedAt: 15 },
+      },
+    })
+    let archivedSnapshot: { readonly archivedSessionIds: readonly string[] } = { archivedSessionIds: ['cfoArch'] }
+    const wsListeners = new Set<() => void>()
+    const workspacesList = {
+      getSnapshot: () => archivedSnapshot,
+      subscribe: (fn: () => void) => {
+        wsListeners.add(fn)
+        return () => { wsListeners.delete(fn) }
+      },
+    }
+    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+      const sid = (req.address as { sessionId: string }).sessionId
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 10 } }])
+      if (sid === 'cfoArch') {
+        return okPage([{ event: { seq: 1, type: 'approval/asked', time: 10, data: { id: 'apr-arch', toolName: 'request_signoff', reason: 'stale' } } }])
+      }
+      return okPage([])
+    })
+    const releaseLive = attention.begin({ kind: 'question', sessionId: 'cfoArch', id: 'q-arch', what: 'should be filtered', since: 11 })
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      workspacesList,
+      pageHistory,
+      refreshMs: 0,
+    })
+    const off = handle.observable.subscribe(() => {})
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(handle.observable.getSnapshot()).toEqual([])
+    const scannedSids = (pageHistory as ReturnType<typeof vi.fn>).mock.calls.map(c => (c[0] as { address: { sessionId: string } }).address.sessionId)
+    expect(scannedSids).not.toContain('cfoArch')
+
+    archivedSnapshot = { archivedSessionIds: [] }
+    for (const fn of Array.from(wsListeners)) fn()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['q-arch', 'apr-arch'])
+
+    off()
+    releaseLive()
+    handle.dispose()
   })
 })
 

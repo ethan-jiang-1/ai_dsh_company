@@ -169,12 +169,14 @@ export function historyCandidates(
   byId: Readonly<Record<string, CandidateSession>>,
   currentSessionId: string,
   cap: number,
+  excludeIds?: ReadonlySet<string>,
 ): HistoryCandidates {
   const currentCwd = byId[currentSessionId]?.cwd
   // cwd 未解析（会话刚建/清单还没加载）⇒ 不扫：宁可少扫，不可越界。
   if (currentCwd === undefined || currentCwd === '') return { ok: false, reason: 'workspace-unknown' }
   const sameWorkspace = Object.values(byId)
     .filter(summary => summary.id !== currentSessionId
+      && !excludeIds?.has(summary.id)
       && summary.origin !== 'subagent'
       && summary.cwd === currentCwd)
     .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))

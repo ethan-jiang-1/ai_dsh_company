@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-11-27：去掉 StrategyPanel 按 sessionId 重置 error 与 StrategyRow key ⇒ 切会话保留上一会话保存报错与未提交 wiki 草稿（BUG-394）；还原后绿。BUG-394
+// 负例留证 2026-12-04：StrategyButton 未守卫非公司 preset（standard）⇒ 普通 standard 会话触发 load() 且显示「策略」按钮，BUG-439 用例红；加 isRoleId 守卫后绿。BUG-439
 /**
  * 策略面板与策略按钮的完整 keyless 渲染/受控输入/双语判据。
  *
@@ -433,6 +434,14 @@ describe('StrategyButton', () => {
     },
   })
 
+  const normalCeoSessions = (sel: (s: {
+    projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
+  }) => unknown) => sel({
+    projectionsBySession: {
+      'session-1': { values: { agentPreset: 'ceo' } },
+    },
+  })
+
   const renderBtn = (
     settings: StartupSettings,
     loaded: boolean,
@@ -445,8 +454,8 @@ describe('StrategyButton', () => {
       store,
       load: async () => {},
       open: () => {},
+      useSessions: formal ? initiativeSessions : normalCeoSessions,
       t: translator(dict),
-      ...(formal ? { useSessions: initiativeSessions } : {}),
     } as never))
   }
 
@@ -510,5 +519,31 @@ describe('StrategyButton', () => {
     expect(host.querySelector('button')).toBeNull()
     act(() => { release() })
     expect(host.querySelector('button')).not.toBeNull()
+  })
+
+  it('BUG-439：非公司预设（如 standard）会话不显示策略按钮且不触发 load()', () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software' },
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const load = vi.fn(async () => {})
+    const useStandardSession = (sel: (s: {
+      projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
+    }) => unknown) => sel({
+      projectionsBySession: {
+        'session-std': { values: { agentPreset: 'standard', companySessionPulse: { delegationCount: 3 } } },
+      },
+    })
+    const html = renderToStaticMarkup(createElement(StrategyButton, {
+      sessionId: 'session-std',
+      store,
+      load,
+      open: () => {},
+      useSessions: useStandardSession,
+      t: translator(zh),
+    } as never))
+    expect(html).toBe('')
+    expect(load).not.toHaveBeenCalled()
   })
 })

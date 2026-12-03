@@ -29,9 +29,19 @@ export interface SessionsListObservableLike {
   readonly subscribe: (listener: () => void) => () => void
 }
 
+export interface WorkspacesSnapshotLike {
+  readonly archivedSessionIds?: readonly string[]
+}
+
+export interface WorkspacesListObservableLike {
+  readonly getSnapshot: () => WorkspacesSnapshotLike
+  readonly subscribe: (listener: () => void) => () => void
+}
+
 export interface MergedAttentionSourceOptions {
   readonly attention: AttentionRegistry
   readonly sessionsList: SessionsListObservableLike
+  readonly workspacesList?: WorkspacesListObservableLike | undefined
   readonly pageHistory?: SessionPageFace | undefined
   readonly cap?: number
   readonly refreshMs?: number
@@ -52,9 +62,12 @@ export interface MergedAttentionHandle {
   readonly dispose: () => void
 }
 
-/** 从会话快照选出用于定位当前工作区的基准会话（优先 mainView，其次非 subagent 会话）。 */
-function pickBaseSessionId(byId: SessionsSnapshotLike['byId']): string | undefined {
-  const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => s !== undefined)
+/** 从会话快照选出用于定位当前工作区的基准会话（优先 mainView 且未归档，其次非 subagent 会话）。 */
+function pickBaseSessionId(
+  byId: SessionsSnapshotLike['byId'],
+  archivedIds: ReadonlySet<string>,
+): string | undefined {
+  const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => s !== undefined && !archivedIds.has(s.id))
   const main = entries.find(s => (s.retainedBy?.mainView ?? 0) > 0)
   if (main !== undefined) return main.id
   return entries.find(s => s.origin !== 'subagent')?.id ?? entries[0]?.id
@@ -63,21 +76,23 @@ function pickBaseSessionId(byId: SessionsSnapshotLike['byId']): string | undefin
 function scanPlanFromSnapshot(
   snapshot: SessionsSnapshotLike,
   cap: number,
+  archivedIds: ReadonlySet<string>,
 ): {
   readonly ids: readonly string[]
   readonly key: string
   readonly candidatesCapped: number
   readonly candidatesTotal: number
 } {
-  const baseId = pickBaseSessionId(snapshot.byId)
+  const baseId = pickBaseSessionId(snapshot.byId, archivedIds)
   if (baseId === undefined) return { ids: [], key: '', candidatesCapped: 0, candidatesTotal: 0 }
-  const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap)
+  const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, archivedIds)
   const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
-  // 将每个候选会话的 Host `companySessionPulse.revision` 编入失效键（W4）：
-  // 兄弟会话产生新审批/委派/交付时随 `sessions.list` 推送立刻重扫，不等低频保鲜。
-  const key = ids
+  // 将每个候选会话的 Host `companySessionPulse.revision` 与归档集签名编入失效键（W4 / BUG-438）：
+  // 兄弟会话产生新审批/委派/交付或被归档时随推送立刻重扫。
+  const archiveSig = [...archivedIds].sort().join(',')
+  const key = `${ids
     .map(id => `${id}@${String(readCompanyPulse(snapshot.byId[id]?.projectionValues)?.revision ?? 0)}`)
-    .join('\n')
+    .join('\n')}\n#arch:${archiveSig}`
   if (!candidates.ok) {
     return { ids, key, candidatesCapped: 0, candidatesTotal: 0 }
   }
@@ -143,7 +158,7 @@ export function createSwitchableAttentionObservable(
 
 /** 创建合并活体与跨会话历史重建的注意力可观察对象。 */
 export function createMergedAttentionObservable(options: MergedAttentionSourceOptions): MergedAttentionHandle {
-  const { attention, sessionsList, pageHistory } = options
+  const { attention, sessionsList, workspacesList, pageHistory } = options
   const cap = options.cap ?? DEFAULT_HISTORY_CAP
   const refreshMs = options.refreshMs ?? DEFAULT_REFRESH_MS
   const listeners = new Set<() => void>()
@@ -155,14 +170,21 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     failed: 0,
     window: 'none',
   }
-  let cached: readonly AttentionItem[] = mergeAttention(attention.snapshot(), historical).filter(item => item.kind !== 'completion')
+  const readArchivedSet = (): ReadonlySet<string> => {
+    const raw = workspacesList?.getSnapshot().archivedSessionIds
+    return Array.isArray(raw) && raw.length > 0 ? new Set(raw.map(String)) : new Set()
+  }
+  const computeMerged = (archivedIds: ReadonlySet<string>): readonly AttentionItem[] =>
+    mergeAttention(attention.snapshot(), historical).filter(
+      item => item.kind !== 'completion' && !archivedIds.has(String(item.jumpTo)),
+    )
+  let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())
   let lastScanKey = ''
   let disposed = false
   let controller: AbortController | null = null
 
   const recompute = (): void => {
-    const next = mergeAttention(attention.snapshot(), historical).filter(item => item.kind !== 'completion')
-    cached = next
+    cached = computeMerged(readArchivedSet())
     for (const listener of Array.from(listeners)) listener()
   }
 
@@ -198,7 +220,8 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
 
   const syncFromSessions = (force: boolean): void => {
     if (disposed) return
-    const plan = scanPlanFromSnapshot(sessionsList.getSnapshot(), cap)
+    const archivedIds = readArchivedSet()
+    const plan = scanPlanFromSnapshot(sessionsList.getSnapshot(), cap, archivedIds)
     if (!force && plan.key === lastScanKey) return
     lastScanKey = plan.key
     runScan(plan)
@@ -206,22 +229,27 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
 
   const offAttention = attention.subscribe(() => { recompute() })
   let offSessions: (() => void) | null = null
+  let offWorkspaces: (() => void) | null = null
   let timer: ReturnType<typeof setInterval> | null = null
   let onVisibilityChange: (() => void) | null = null
 
   const startRemoteObserving = (): void => {
     if (disposed || offSessions !== null) return
     offSessions = sessionsList.subscribe(() => { syncFromSessions(false) })
+    offWorkspaces = workspacesList?.subscribe(() => {
+      syncFromSessions(false)
+      recompute()
+    }) ?? null
     timer = refreshMs > 0
       ? setInterval(() => {
           if (disposed || !isPageVisible()) return
-          runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap))
+          runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap, readArchivedSet()))
         }, refreshMs)
       : null
     if (refreshMs > 0 && typeof document !== 'undefined') {
       onVisibilityChange = () => {
         if (!disposed && isPageVisible()) {
-          runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap))
+          runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap, readArchivedSet()))
         }
       }
       document.addEventListener('visibilitychange', onVisibilityChange)
@@ -242,6 +270,8 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     }
     offSessions?.()
     offSessions = null
+    offWorkspaces?.()
+    offWorkspaces = null
   }
 
   return {

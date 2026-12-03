@@ -3,7 +3,7 @@
 // 此前 LedgerTab 与 DeliverablesTab 各自手写同一套：AbortController、null → 错误文案、catch → 错误文案，
 // 再加各自的刷新方式（30s 轮询 / 手动 tick）。两台机器只在「文案」和「刷新节奏」上不同，其余逐字同义。
 // 这里收成一台：状态机三种（loading / unreadable / ready），刷新交给 refreshMs + reload。
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 
@@ -162,4 +162,19 @@ export function useWorkspaceText(
   }, [load, sessionId, refreshMs, invalidationKey, tick])
   const reload = useCallback(() => { setTick(value => value + 1) }, [])
   return { state: syncedSessionId !== sessionId ? { status: 'loading' } : state, reload }
+}
+
+const EMPTY_ARCHIVED_SESSION_IDS: readonly SessionId[] = []
+
+function noopWorkspacesHook<S>(sel: (state: { readonly archivedSessionIds?: readonly SessionId[] }) => S): S {
+  return sel({ archivedSessionIds: EMPTY_ARCHIVED_SESSION_IDS })
+}
+
+/** 统一从平台 `useWorkspaces` 钩子读取已归档会话 ID 集合（无该注入时退回空集，避免各面板重复兜底）。 */
+export function useArchivedSessionSet(useWorkspaces: unknown): ReadonlySet<string> {
+  const hook = typeof useWorkspaces === 'function'
+    ? (useWorkspaces as typeof noopWorkspacesHook)
+    : noopWorkspacesHook
+  const archivedIds = hook(s => s.archivedSessionIds ?? EMPTY_ARCHIVED_SESSION_IDS)
+  return useMemo(() => new Set(archivedIds.map(String)), [archivedIds])
 }

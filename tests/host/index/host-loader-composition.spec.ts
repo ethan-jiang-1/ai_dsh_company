@@ -21,7 +21,8 @@
  */
 // 负例留证 2026-11-30：① 把 registerHandbook 的 skip 改成忽略 options.skipPresets 的常量 ⇒ 「两脸同随」用例红；还原 ⇒ 绿。
 //   ② 把白名单删掉 '@deepseek-ai/dsh-commands' ⇒ 「白名单外 import 拒绝」与「boot 激活」同时红；还原 ⇒ 绿。
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// 负例留证 2026-12-04：撤掉 host index.ts api-session/added 的 ensureSecondaryWorkspaceCatalog 调用 ⇒ BUG-444 用例中次工作区 deliverables-index.json 仍缺失，红；接回后绿。BUG-444
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -256,4 +257,32 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
     expect(c.names).toContain(HANDBOOK_SECTION)
     expect(c.text).toContain(handbookText)
   }, 60_000)
+
+  it('BUG-444：次工作区已有 .dsh-company/kb 但缺 deliverables-index.json 时按需补建，纯非公司盘保持零写入', async () => {
+    const ctx = await boot()
+    const secondaryCompany = mkdtempSync(join(tmpdir(), 'company-secondary-'))
+    const plainWorkspace = mkdtempSync(join(tmpdir(), 'plain-non-company-'))
+    try {
+      mkdirSync(join(secondaryCompany, '.dsh-company', 'kb'), { recursive: true })
+      const catalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
+      expect(existsSync(catalogPath)).toBe(false)
+
+      await ctx.parallel('api-session/added', {
+        sessionId: 'sess-secondary' as never,
+        origin: 'human',
+        cwd: secondaryCompany,
+      } as never)
+      expect(existsSync(catalogPath)).toBe(true)
+
+      await ctx.parallel('api-session/added', {
+        sessionId: 'sess-plain' as never,
+        origin: 'human',
+        cwd: plainWorkspace,
+      } as never)
+      expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
+    } finally {
+      rmSync(secondaryCompany, { recursive: true, force: true })
+      rmSync(plainWorkspace, { recursive: true, force: true })
+    }
+  }, 30_000)
 })

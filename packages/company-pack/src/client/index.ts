@@ -19,7 +19,7 @@ import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './u
 import { COMPANY_NS, en, zh } from './locales.ts'
 import { startInstanceGuard } from './wiring/instance-guard.ts'
 import { createAttentionRegistry } from './wiring/attention-registry.ts'
-import { createMergedAttentionObservable, createSwitchableAttentionObservable } from './wiring/attention-source.ts'
+import { createMergedAttentionObservable, createSwitchableAttentionObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './wiring/attention-source.ts'
 import { asSessionPageFace } from './presence/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
@@ -150,10 +150,56 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => { s3.openHq('strategy') })
 
-  // BUG-404：顶栏/侧栏角标与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源。
+  // BUG-404 + BUG-438：顶栏/侧栏角标与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源（同步过滤归档会话）。
   const switchableAttention = createSwitchableAttentionObservable({
     getSnapshot: () => attention.snapshot(),
     subscribe: listener => attention.subscribe(listener),
+  })
+  const emptyWorkspacesList: WorkspacesListObservableLike = {
+    getSnapshot: () => ({ archivedSessionIds: [] }),
+    subscribe: () => () => {},
+  }
+  const switchableWorkspaces = (() => {
+    let active: WorkspacesListObservableLike = emptyWorkspacesList
+    let offActive: (() => void) | null = null
+    const listeners = new Set<() => void>()
+    const notify = (): void => {
+      for (const listener of Array.from(listeners)) listener()
+    }
+    const bindActive = (): void => {
+      offActive?.()
+      offActive = active.subscribe(notify)
+    }
+    return {
+      getSnapshot: (): WorkspacesSnapshotLike => active.getSnapshot(),
+      subscribe(listener: () => void): () => void {
+        if (listeners.size === 0) bindActive()
+        listeners.add(listener)
+        return () => {
+          listeners.delete(listener)
+          if (listeners.size === 0) {
+            offActive?.()
+            offActive = null
+          }
+        }
+      },
+      attach(source: WorkspacesListObservableLike): () => void {
+        active = source
+        if (listeners.size > 0) bindActive()
+        notify()
+        return () => {
+          if (active !== source) return
+          active = emptyWorkspacesList
+          if (listeners.size > 0) bindActive()
+          notify()
+        }
+      },
+    }
+  })()
+  ctx.inject(['workspaces'], (scoped) => {
+    const ws = (scoped as unknown as { readonly workspaces?: { readonly list?: WorkspacesListObservableLike } }).workspaces
+    if (ws?.list === undefined) return
+    scoped.effect(() => switchableWorkspaces.attach(ws.list!))
   })
   ctx.inject(['sessions', 'remote.session'], (scoped) => {
     const page = scoped.remote.session.page
@@ -162,6 +208,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
       const merged = createMergedAttentionObservable({
         attention,
         sessionsList: scoped.sessions.list,
+        workspacesList: switchableWorkspaces,
         pageHistory: asSessionPageFace(page),
       })
       const detach = switchableAttention.attach(merged.observable)

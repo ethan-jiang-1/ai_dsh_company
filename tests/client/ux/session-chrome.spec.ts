@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 /** Wave W2 左侧会话行零占地悬停组织脉搏（sidebar.session.row.hover）与右键/三点菜单项单测。 */
+// 负例留证 2026-12-04：SessionRowHqMenuItem 仅认 stage !== 'normal' 而漏掉 isRunning === true ⇒ CEO 运行中会话点右上打开报错但菜单漏项，BUG-445 用例红；对齐 HQ 判据后绿。BUG-445
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
@@ -242,7 +243,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     })
     expect(host.textContent).toContain(zh['sessionMenu.openHqDelivered'])
 
-    // 非 CEO 职能单聊（即便 stage === 'normal'）仍露出总部入口
+    // 空闲且 normal 的非 CEO 直聊在 HQ 会被收起（BUG-445），菜单与 HQ 同口径隐藏；进入正式推进态则露出
     await act(async () => {
       root.render(createElement(SessionRowHqMenuItem, {
         sessionId: 's-cfo-plain' as SessionId,
@@ -253,7 +254,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
         t: makeT(zh),
       } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
     })
-    expect(host.textContent).toContain(zh['sessionMenu.openHq'])
+    expect(host.innerHTML).toBe('')
 
     await act(async () => {
       root.render(createElement(SessionRowCultivateMenuItem, {
@@ -287,6 +288,51 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       })
       expect(host.innerHTML).toBe('')
     }
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('BUG-445：SessionRowHqMenuItem 与总部正式事项同口——normal 且运行中 CEO 露出菜单，普通空闲 CEO 隐身', async () => {
+    const setOpen = vi.fn()
+    const openHq = vi.fn()
+    const useSessions = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        's-running': { id: 's-running', running: true },
+        's-idle': { id: 's-idle', running: false },
+      },
+      projectionsBySession: {
+        's-running': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 0, presentedCount: 0 } } },
+        's-idle': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 0, presentedCount: 0 } } },
+      },
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    await act(async () => {
+      root.render(createElement(SessionRowHqMenuItem, {
+        sessionId: 's-idle' as SessionId,
+        displayTitle: 'Idle Casual',
+        useMenuOpenState: () => [true, setOpen] as const,
+        useSessions,
+        openHq,
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
+    })
+    expect(host.innerHTML).toBe('')
+
+    await act(async () => {
+      root.render(createElement(SessionRowHqMenuItem, {
+        sessionId: 's-running' as SessionId,
+        displayTitle: 'Active Work',
+        useMenuOpenState: () => [true, setOpen] as const,
+        useSessions,
+        openHq,
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
+    })
+    expect(host.textContent).toContain(zh['sessionMenu.openHq'])
 
     act(() => { root.unmount() })
     host.remove()

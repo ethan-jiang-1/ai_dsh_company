@@ -73,6 +73,12 @@ const CSS = `
   background: var(--dsw-static-deepseek-600);
   color: var(--dsw-static-neutral-00);
 }
+.wk-role-badge[data-wk-role][data-company-signal='initiative'] {
+  box-shadow: 0 0 0 1.5px var(--dsw-alias-state-business-primary);
+}
+.wk-role-badge[data-wk-role][data-company-signal='delivered'] {
+  box-shadow: 0 0 0 1.5px var(--dsw-alias-state-success-primary);
+}
 /* 侧栏行首组织进展信号（12px 严格落入 16px 座位，纯平台令牌） */
 .wk-session-signal {
   background: transparent;
