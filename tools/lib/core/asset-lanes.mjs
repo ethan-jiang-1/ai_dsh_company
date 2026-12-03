@@ -317,9 +317,10 @@ export const SURFACE_RULES = [
     why: 'lint / dup 配置文件改动 → 触发 lint + dup + 结构门禁',
   },
   {
+    // 2026-12-03：旧 runtime README 已退役并整树忽略，保留此处仅用于删档 diff 分类（同下方退役目录规则）。
     globs: ['market-index*.json', '_dist/**', 'runtime/harness-home/README.md', '.*'],
     coveredBy: ['verify'],
-    why: '市场索引暂存/生成手册/runtime 白名单/根 dotfile：结构与发布面门禁 verify 覆盖',
+    why: '市场索引暂存/生成手册/退役 runtime README 删档分类/根 dotfile：结构与发布面门禁 verify 覆盖',
   },
   {
     // 2026-11-17 BUG-206：`coveredBy` 不是口头豁免——它必须点名一条**真执行/解析该面**的步骤。

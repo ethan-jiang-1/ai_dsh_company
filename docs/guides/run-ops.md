@@ -10,7 +10,7 @@
 3. **双 DSH（代码层）**：`pnpm dsh` 走钉 SHA 的 `vendor/dsh/` 源码；PATH 里的裸 `dsh` 是全局安装（版本随全局漂移，`env.sh` 已拦截提醒，确需日用跑 `command dsh`）。注意 `DSH_HOME` 只护数据层，不护代码层。
 4. **coding 会话继承陷阱**：coding 会话常继承日用 `DSH_HOME=~/.dsh`，“未设即报错”不会触发。因此判据/审计脚本统一接入 `tools/lib/core/runtime-home.mjs`（拒绝日用 home、重叠路径与符号链接；接入清单由 `rg -l runtime-home checks tools -g '*.mjs'` 现算）。
 5. **端口与交付形态**：headless 形态无端口，日志落 `$DSH_HOME/sessions/`；Web 形态起本地 HTTP 端口（以启动横幅为准），与日用实例完全独立。一个安装可顺序服务多个 workspace，公司状态落 `<workspace>/.dsh-company/`；dev 用 `pnpm company --no-open`。
-6. **排练场 ≠ 运行场**：排练/探针默认 cwd = `runtime/rehearsal-workspace/`（`node tools/dev/rehearsal-init.mjs` 幂等成型，刷新 `kb/` 事实与章程、不镜像 journal）；真盘 `company-workspace/` 只收真实动议产物。
+6. **排练场 ≠ 运行场**：排练默认 cwd = `runtime/rehearsal-workspace/`（`node tools/dev/rehearsal-init.mjs` 刷新参考镜像）；真盘 `company-workspace/` 只收真实动议产物。槽位与清扫见 [runtime.md](../contracts/runtime.md)。
 7. **沙箱后端探测**：`env.sh` 启动时探测 `sandbox-exec`，不可用时默认保持 fail-closed（`workspace-write`，向 stderr 打明示告警），仅在显式指定 `DSH_ALLOW_UNCONFINED_DEV=1` 时导出 `DSH_PERMISSION_MODE=danger-full-access`；逃生阀 = `DSH_SKIP_SANDBOX_PROBE=1` 或显式设 `DSH_PERMISSION_MODE`（依据见 [sandbox-backend-probe](../../notes/archived/process/2026-10-10-sandbox-backend-probe.md)）。
 
 ## 2. 调试阶梯（组合层 → 会话层，不跳层）

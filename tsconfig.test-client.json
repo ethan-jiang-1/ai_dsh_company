@@ -5,7 +5,7 @@
     "noEmit": true,
     "composite": false,
     "incremental": true,
-    "tsBuildInfoFile": "./runtime/tsc-cache/test-client.tsbuildinfo",
+    "tsBuildInfoFile": "./runtime/cache/tsc/test-client.tsbuildinfo",
     "skipLibCheck": true,
     "allowJs": true,
     "checkJs": false,

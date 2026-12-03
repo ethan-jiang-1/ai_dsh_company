@@ -7,7 +7,7 @@ import { captureWorkspace, compareWorkspace, seedWorkspace, workspaceOracle, wor
 let root: string
 const capture = (options: Record<string, unknown>) => captureWorkspace(options as never)
 beforeEach(() => {
-  const parent = join(ROOT, 'runtime/harness-home/oracle-tests')
+  const parent = join(ROOT, 'runtime/tmp/oracle-tests')
   mkdirSync(parent, { recursive: true })
   root = mkdtempSync(join(parent, 'case-'))
 })

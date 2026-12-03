@@ -54,6 +54,9 @@ const RETIRED_PATH_PREFIXES = [
   // 三个启动 overlay 迁 tools/dev/overlays/，run/README 的独有内容并入 run-ops.md。旧前缀入表后，
   // 活跃文档反引号与脚本注释再写 run/ 即红（bare-path 的 TOP_DIRS 已不含该前缀，否则是盲区）。
   ['run/', 'tools/'],
+  // 2026-12-03（runtime 合同上收 docs/contracts/runtime.md）：runtime/ 整树完全忽略、零 tracked 文件。
+  ['runtime/README.md', 'docs/contracts/runtime.md'],
+  ['runtime/harness-home/README.md', 'docs/contracts/runtime.md'],
 ]
 
 // 自动推导面的显式豁免：历史引文/事故原话，不是活指针。键 = `${脚本相对路径}\0${旧路径 token}`。

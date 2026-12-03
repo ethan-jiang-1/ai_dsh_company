@@ -159,3 +159,56 @@ export function snapshotReference(root, reference) {
   const scene = snapshotScene(root, selection)
   return join(scene, ...parts)
 }
+
+/**
+ * Closed top-level slot registry under `runtime/` (100% gitignored; zero tracked files).
+ * Every runtime directory written by code, config, or CI must live under one of these slots.
+ */
+export const RUNTIME_SLOTS = Object.freeze({
+  'harness-home': Object.freeze({
+    kind: 'home',
+    owner: 'tools/dev/env.sh',
+    retention: 'core-persistent; sessions/outputs/tmp pruned internally',
+  }),
+  'rehearsal-workspace': Object.freeze({
+    kind: 'workspace',
+    owner: 'tools/dev/rehearsal-init.mjs',
+    retention: 'controlled reference workspace; resettable via rehearsal-init',
+  }),
+  'pw-browsers': Object.freeze({
+    kind: 'browsers',
+    owner: 'PLAYWRIGHT_BROWSERS_PATH (.github/workflows/ci.yml & fresh-clone.yml)',
+    retention: 'tool binary cache; pruned only with --include-browsers',
+  }),
+  tmp: Object.freeze({
+    kind: 'tmp',
+    owner: 'checks/lanes/* & probes/* & tests/*',
+    retention: 'ephemeral sandbox / smoke / exploration; TTL 1d',
+  }),
+  cache: Object.freeze({
+    kind: 'cache',
+    owner: 'tsconfig.test-*.json & checks/audit/coverage-ratchet.mjs',
+    retention: 'regenerable build/coverage cache; pruned with --include-cache',
+  }),
+  'web-logs': Object.freeze({
+    kind: 'output',
+    owner: 'tools/dev/company.mjs',
+    retention: 'redacted startup logs; TTL 7d',
+  }),
+  reports: Object.freeze({
+    kind: 'output',
+    owner: 'checks/lanes/behavior-eval & checks/audit/verifier-calibration & tools/repo/feedback-trace-export',
+    retention: 'eval reports & sanitized feedback drafts; TTL 7d + ref guard',
+  }),
+})
+
+/** Allowed top-level directory names under `runtime/`. */
+export const RUNTIME_TOP_DIRS = Object.freeze(Object.keys(RUNTIME_SLOTS))
+
+/** Resolve a repository path inside a registered `runtime/` slot, failing closed on unknown slots. */
+export function runtimePath(root, slot, ...segments) {
+  if (!Object.hasOwn(RUNTIME_SLOTS, slot)) {
+    throw new Error(`未登记的 runtime 槽位：${String(slot)}（合法槽位 = ${RUNTIME_TOP_DIRS.join(', ')}）`)
+  }
+  return join(root, 'runtime', slot, ...segments)
+}

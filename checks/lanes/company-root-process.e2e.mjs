@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, 
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 
-const BASE = join(ROOT, 'runtime/company-root-process-smoke')
+const BASE = join(ROOT, 'runtime/tmp/company-root-process-smoke')
 const PROBE = join(ROOT, 'checks/lanes/lib/company-root-probe.mjs')
 const LEASE_PROBE = join(ROOT, 'checks/lanes/lib/lease-probe.mjs')
 const failures = []

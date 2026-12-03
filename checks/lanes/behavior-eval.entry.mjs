@@ -7,7 +7,7 @@
 //   与 (model_snapshot_id, pack_git_sha, eval_dataset_sha) 三元组版本锁。
 // 何时跑：Agent 行为判据、preset 职责分工、delegation 委派或 Minefield oracle 改动后；
 //   --mock = 无 key 全链路自证（~15–20s）；默认真模型档（~$1–3 / repeat=3，需 source tools/dev/env.sh）。
-// 用法：node checks/lanes/behavior-eval.entry.mjs [--mock] [--case <id>] [--repeat 3] [--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/...json>] [--wall 300]
+// 用法：node checks/lanes/behavior-eval.entry.mjs [--mock] [--case <id>] [--repeat 3] [--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/reports/eval/...json>] [--wall 300]
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -27,7 +27,7 @@ import { runIsolatedSdkTrial, startMockEvalServer } from '../../tools/drivers/sd
 const USAGE = `用法：
   node checks/lanes/behavior-eval.entry.mjs --preflight-only
   node checks/lanes/behavior-eval.entry.mjs --mock [--case <id>] [--all] [--repeat 3]
-  source tools/dev/env.sh && node checks/lanes/behavior-eval.entry.mjs [--case <id>] [--all] [--repeat 3] [--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/...json>] [--wall 300]`
+  source tools/dev/env.sh && node checks/lanes/behavior-eval.entry.mjs [--case <id>] [--all] [--repeat 3] [--model deepseek-chat] [--reasoning-effort <level>] [--baseline <report.json>] [--out <runtime/reports/eval/...json>] [--wall 300]`
 
 const opts = parseBehaviorEvalArgs(process.argv.slice(2))
 if (opts.help) {
@@ -181,7 +181,7 @@ const report = buildBehaviorEvalReport({
 
 const outPath = opts.out
   ? resolve(opts.out)
-  : join(ROOT, 'runtime/eval-reports', `${new Date().toISOString().replaceAll(':', '-')}-${opts.mock ? 'mock' : 'live'}.json`)
+  : join(ROOT, 'runtime/reports/eval', `${new Date().toISOString().replaceAll(':', '-')}-${opts.mock ? 'mock' : 'live'}.json`)
 mkdirSync(dirname(outPath), { recursive: true })
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
 

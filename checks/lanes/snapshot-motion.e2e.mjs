@@ -12,7 +12,8 @@ import { spawnSync } from 'node:child_process'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
 
 const { load } = createRequire(join(ROOT, 'vendor/dsh/package.json'))('js-yaml')
-const temp = mkdtempSync(join(ROOT, 'runtime/harness-home/snapshot-motion-smoke-'))
+mkdirSync(join(ROOT, 'runtime/tmp'), { recursive: true })
+const temp = mkdtempSync(join(ROOT, 'runtime/tmp/snapshot-motion-smoke-'))
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: 'utf8', ...options })

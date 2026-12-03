@@ -25,7 +25,7 @@ const NOTES_CURRENCY_EFFECTIVE_DATE = '2026-10-09'
 export const NOW_FILES = (() => {
   const out = ['AGENTS.md', 'README.md', 'ROADMAP.md', 'packages/company-pack/content/AGENTS.md',
     'packages/company-pack/AGENTS.md', 'checks/AGENTS.md',
-    'snapshots/README.md', 'runtime/README.md', 'runtime/harness-home/README.md', 'packages/company-pack/README.md',
+    'snapshots/README.md', 'packages/company-pack/README.md',
     'packages/company-pack/src/README.md'].filter(f => existsSync(join(root, f)))
   const walkMd = (dir) => !existsSync(dir) || !lstatSync(dir).isDirectory() ? [] : readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name)

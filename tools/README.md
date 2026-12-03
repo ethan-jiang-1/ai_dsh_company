@@ -16,7 +16,7 @@
 
 `dev/`、`repo/`、`release/` 都会留下东西（环境 / 仓库文件 / `_dist`）；`archive/` 只保留已耗仪器。拿不准时先看工具头注的「何时跑」，再决定进哪个门；只读视图（运行态、诊断、notes 审计、证据导出）不在这里，走 `probes/analyze/`（例外：纯查询 `repo/snapshot-path.mjs` 已在例外表登记）。
 
-**启动配置也在本面**：日常入口 = `source tools/dev/env.sh`（双 home + 裸 `dsh` 拦截 + pre-push 接线，见 [run-ops §1](../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）；启动 overlay 住 [`dev/overlays/`](./dev/overlays/)，用 `--patch` 一次性叠加。跑过留下的状态不在这里，一律住顶层 [`runtime/`](../runtime/README.md)。
+**启动配置也在本面**：日常入口 = `source tools/dev/env.sh`（双 home + 裸 `dsh` 拦截 + pre-push 接线，见 [run-ops §1](../docs/guides/run-ops.md#1-运行环境双-home-与双-dsh-隔离)）；启动 overlay 住 [`dev/overlays/`](./dev/overlays/)，用 `--patch` 一次性叠加。跑过留下的状态不在这里，一律住顶层 `runtime/`（合同见 [runtime.md](../docs/contracts/runtime.md)）。
 
 ## 实现层（不是入口）
 

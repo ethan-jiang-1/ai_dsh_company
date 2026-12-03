@@ -46,7 +46,7 @@
 | snapshot-motion | classic | fast + weekly | 会话持久化 | example | 3 |
 | client-load | browser | surface + weekly | client UI | example | 12 |
 | preset | classic | surface + weekly | 配置组合 | example | 17 |
-| replay | classic | surface + weekly | 会话持久化 | example | 16 |
+| replay | classic | surface + weekly | 会话持久化 | example | 17 |
 | company-entry | classic | weekly | 配置组合 | example | 2 |
 | install-lifecycle | classic | weekly | 配置组合 | example | 2 |
 | isolation-matrix | classic | weekly | 配置组合 | example | 1 |
@@ -55,7 +55,7 @@
 | release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 13 |
 | probe | model | 手动（真模型连通档（~6s；仅验挂载/回话/人格），按角色/preset 改动触发） | 模型可见文本 | example | 6 |
 | delegation | model | 手动（真模型 1 条 prompt（升 pin 或委托边界改动时）） | 工具定义 | example | 5 |
-| behavior-eval | model | 手动（真模型 ~$1–3/repeat=3（--mock 支持无 key 闭环）；按行为判据/preset 职责/delegation 改动验收触发） | Agent行为合规 | model | 5 |
+| behavior-eval | model | 手动（真模型 ~$1–3/repeat=3（--mock 支持无 key 闭环）；按行为判据/preset 职责/delegation 改动验收触发） | Agent行为合规 | model | 6 |
 | attention-e2e | model | 手动（真模型 + 多用户并发 lane，人工在场时跑） | 模型可见文本 | example | 1 |
 | human-loop-e2e | model | 手动（真模型 + 真浏览器 ~$1–2，人工在场时跑） | 模型可见文本 | example | 1 |
 | entry-probe | model | 手动（真模型认证档；入口链文档改动后手动跑） | 文档指针 | example | 1 |

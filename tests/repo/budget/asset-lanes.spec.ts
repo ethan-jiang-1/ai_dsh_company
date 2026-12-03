@@ -146,7 +146,7 @@ describe('资产 lane 注册表（空间完备）', () => {
       'packages/company-pack/LICENSE', 'packages/company-pack/icon.svg', 'packages/company-pack/package.json',
       'packages/company-pack/locale/en.json', 'packages/company-pack/locale/zh.json',
       'packages/company-pack/scripts/prepack-check.mjs', 'packages/company-pack/tsconfig.json',
-      'packages/company-pack/tsdown.config.ts', 'runtime/harness-home/README.md',
+      'packages/company-pack/tsdown.config.ts', 'docs/contracts/runtime.md',
     ]
     const unclassified = trackedSamples.filter(sample => {
       const { assets, covered } = selectSurfaces([sample])

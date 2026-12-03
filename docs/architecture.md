@@ -36,7 +36,7 @@
 | 状态轴 | 权威位置 | 生命周期 | 不能从这里推断什么 |
 |---|---|---|---|
 | 代码与构建 | `vendor/dsh`（只读）、company-pack `src/` → `lib/`、`content/`（只读） | 源码长期；`lib/` 为构建产物 | 改 src ≠ 浏览器已重建；改 content ≠ workspace 已更新 |
-| DSH 运行状态 | `runtime/harness-home/`（dev home；逐件见 [runtime/README](../runtime/README.md)） | gitignored、按 profile/session 生成 | 不是公司业务事实，不是证据快照 |
+| DSH 运行状态 | `runtime/harness-home/`（dev home；逐槽见 [runtime.md](./contracts/runtime.md)） | gitignored、按 profile/session 生成 | 不是公司业务事实，不是证据快照 |
 | 会话事实与产物 | `company-workspace/.dsh-company/`（dev 盘，gitignored）；用户侧 = 用户项目目录 | live 共享盘持续演进 | 不是排练盘，不是历史证据，不是本仓源码 |
 | 验证与历史证据 | `snapshots/<类型>/<场景>/` | 按场景冻结或追加 | 场景在场 ≠ 可执行 replay；`workspace.expected` ≠ 独立 oracle |
 

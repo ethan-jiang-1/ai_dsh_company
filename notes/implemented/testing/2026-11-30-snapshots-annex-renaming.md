@@ -19,7 +19,7 @@ Status: implemented
 本仓四桶里只有 `replay/` 符合；`visual/`（UI 金样）、`probes/`（真模型证据归档）、`corpora/`（评估语料）都是 vendor
 明确不放的东西。实质上本仓把 `snapshots/` 当成了「有预算、有索引的冻结附件区」——本地定义自洽，但没说出来。
 
-另三处实锤缺陷：① [docs/architecture.md](../../../docs/architecture.md) 与 [runtime/README.md](../../../runtime/README.md)
+另三处实锤缺陷：① [docs/architecture.md](../../../docs/architecture.md) 与 [runtime 合同](../../../docs/contracts/runtime.md)（原 runtime README）
 指向 README 里已不存在的「Run trace 引用合同」节（`orient --scenario` 只把 README 当场景清单用）；② `SNAPSHOT_KINDS` 在
 [repository-layout.mjs](../../../tools/lib/core/repository-layout.mjs) 与 [snapshot-index.mjs](../../../checks/lib/snapshot-index.mjs) 各手抄一份；
 ③ `snapshots/probes/`（探针产物）与顶层 `probes/`（探针脚本）同名异义。
@@ -32,7 +32,7 @@ Status: implemented
    schema（`exactKeys` 拒未知字段），本仓加的 `agentPreset` / `replayEligible` 等会被拒；本仓自解析 + 自算 sidecar，
    永远不能直接套 `defineXxxSnapshotSuite`——写出来，下次想「直接用 vendor 的 suite」的人不至于撞墙。
 3. **悬空指针改指真家**：run trace 四件套的定义与用法唯一家 = [docs/guides/orient.md](../../../docs/guides/orient.md)；
-   architecture / runtime README 两处改指它，并把 `snapshots/README` 降为「可算场景清单」。
+   architecture 与 runtime 合同两处改指它，并把 `snapshots/README` 降为「可算场景清单」。
 4. **`SNAPSHOT_KINDS` 收单源**：唯一家 = [repository-layout.mjs](../../../tools/lib/core/repository-layout.mjs)，
    [snapshot-index.mjs](../../../checks/lib/snapshot-index.mjs) 只 re-export（场景发现与索引覆盖读同一张表）。
 5. **[docs/testing.md](../../../docs/testing.md) §4「证据三分法」改为只指向 README**——不枚举、不写死计数（D28），不留第二本账。

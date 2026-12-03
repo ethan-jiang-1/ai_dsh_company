@@ -55,7 +55,7 @@ for (const spec of valuesOf('--rename')) {
 const drops = valuesOf('--drop')
 
 const baselinePath = join(root, 'checks/lib/coverage-baseline.json')
-const reportsDir = join(root, 'runtime/coverage-ratchet')
+const reportsDir = join(root, 'runtime/cache/coverage-ratchet')
 const defaultSummary = join(reportsDir, 'coverage-summary.json')
 const cacheMetaPath = join(reportsDir, 'cache-meta.json')
 const summaryPath = valueOf('--summary') ?? defaultSummary

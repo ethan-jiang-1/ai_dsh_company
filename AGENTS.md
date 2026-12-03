@@ -33,7 +33,7 @@
 | [`probes/`](probes/) | show：给人看的证据（`analyze/`、`browser-visual/`、`lib/`） | [checks/README.md](checks/README.md) |
 | [`tools/`](tools/) | operate：改世界的操作（`dev/`、`repo/`、`release/`、`lib/`、`drivers/`）；日常入口 `source tools/dev/env.sh`，启动 overlay 住 `dev/overlays/` | [checks/README.md](checks/README.md) |
 | [`_dist/`](_dist/) | 发布导出：tarball（gitignored）+ 生成式《安装手册》（唯一 tracked） | [release.md](docs/contracts/release.md) |
-| [`runtime/`](runtime/) | 运行残留（默认 gitignored）：`harness-home`、`pw-browsers`、`web-logs` | [runtime/README.md](runtime/README.md) |
+| `runtime/` | 运行残留（整树 gitignored，零 tracked） | [runtime.md](docs/contracts/runtime.md) |
 | [`snapshots/`](snapshots/) | 回归证据资产与场景元数据 | [snapshots/README.md](snapshots/README.md) |
 
 ## 命令表

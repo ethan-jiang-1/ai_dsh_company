@@ -8,14 +8,12 @@ import { join } from 'node:path'
 // 培养记录/交付物），不是产品源码；`runtime/harness-home/` 是同一个 bundle 的 DSH home
 // （sessions/profiles/凭据/storages）。用户令：run bundle 不进 git，否则“每次安装清爽”不成立。
 // 规则写在 .gitignore（整树），但 `git add -f` 能绕过 ⇒ 这里做**索引级**核查：
-// index 里出现任何 bundle 路径即红，并点名具体文件。README 例外 = runtime/harness-home/README.md
-// （fresh clone 也要有的 owner 说明，历史上就 tracked）。
+// index 里出现任何 bundle / runtime 路径即红，并点名具体文件（2026-12-03 起 runtime 零 tracked 例外）。
 // 负例留证（实跑，红→还原→绿）：`git add -f company-workspace/AGENTS.md`
 // ⇒ `FAIL run-bundle-clean: index 里有 1 件 bundle 数据…`；`git rm --cached -- <路径>` ⇒ 绿。
 export function run({ root, ok, fail }) {
-  const tracked = execFileSync('git', ['-C', root, 'ls-files', '--', 'company-workspace', 'runtime/harness-home'], { encoding: 'utf8' })
+  const offenders = execFileSync('git', ['-C', root, 'ls-files', '--', 'company-workspace', 'runtime'], { encoding: 'utf8' })
     .split('\n').filter(Boolean)
-  const offenders = tracked.filter(path => path !== 'runtime/harness-home/README.md')
   const gitignore = readFileSync(join(root, '.gitignore'), 'utf8')
   const rule = /^company-workspace\/$/m.test(gitignore)
   const problems = []

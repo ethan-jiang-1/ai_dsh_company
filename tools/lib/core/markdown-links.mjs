@@ -207,7 +207,7 @@ export function validateMarkdownLinks(root, options = {}) {
     // 相对链接必须留在仓库内：逃出根的目标只在作者机器上与相邻研究树重合，clone 必断。
     if (targetRel === '..' || targetRel.startsWith('../')) { report('outside'); continue }
     if (!existsSync(entry.target)) {
-      // runtime/ 与 company-workspace/ 不是产品仓的保证：runtime 证据按政策可清（runtime/README §五），
+      // runtime/ 与 company-workspace/ 不是产品仓的保证：runtime 证据按政策可清（docs/contracts/runtime.md），
       // company-workspace 是 run bundle 的 workspace（整树 gitignored），snapshots 的真实证据已移产品仓外。三类按“本地证据引用”观察，
       // 不判死链；产品源码/文档的硬链接不受影响。bare-path 的 RUNTIME_PREFIXES 同口径。
       const sourceRel = relative(root, entry.file).split(sep).join('/')

@@ -6,7 +6,7 @@
     "rewriteRelativeImportExtensions": false,
     "composite": false,
     "incremental": true,
-    "tsBuildInfoFile": "./runtime/tsc-cache/test-harness.tsbuildinfo",
+    "tsBuildInfoFile": "./runtime/cache/tsc/test-harness.tsbuildinfo",
     "skipLibCheck": true,
     "allowJs": true,
     "checkJs": false,

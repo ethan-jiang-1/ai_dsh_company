@@ -323,7 +323,7 @@ if (plan !== null) {
   if (failures.length === 0 && plan.steps.includes('test:spec')) {
     const { vitestPlan, incrementalCoverageTargets } = resolveVitestTargets(plan)
     if (vitestPlan.mode !== 'none') {
-      const covDir = join(root, 'runtime/pre-push-coverage')
+      const covDir = join(root, 'runtime/cache/pre-push-coverage')
       const covSummaryPath = join(covDir, 'coverage-summary.json')
       const withCov = incrementalCoverageTargets.length > 0
       if (withCov) rmSync(covSummaryPath, { force: true })

@@ -5,7 +5,7 @@
     "noEmit": true,
     "composite": false,
     "incremental": true,
-    "tsBuildInfoFile": "./runtime/tsc-cache/test-vendor-bridge.tsbuildinfo",
+    "tsBuildInfoFile": "./runtime/cache/tsc/test-vendor-bridge.tsbuildinfo",
     "rewriteRelativeImportExtensions": false,
     "allowJs": true,
     "checkJs": false,

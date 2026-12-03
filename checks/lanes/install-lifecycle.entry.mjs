@@ -18,7 +18,7 @@ import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 
 const KEEP = process.argv.includes('--keep')
-const BASE = join(ROOT, 'runtime/install-lifecycle-smoke')
+const BASE = join(ROOT, 'runtime/tmp/install-lifecycle-smoke')
 const CLI = join(ROOT, 'vendor/dsh/apps/cli/lib/bin.js')
 const PACK = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8'))
 const TARBALL = join(ROOT, '_dist', `dsh-company-pack-${PACK.version}.tgz`)

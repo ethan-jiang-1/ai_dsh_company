@@ -9,7 +9,7 @@
 | 树 | 住哪 | 进 git？ |
 |---|---|---|
 | 主仓树 | `packages/`、`docs/`、`notes/`、`_backlog/`、`checks/`、`tests/`、`probes/`、`tools/`（含启动配置 `dev/env.sh` 与 `dev/overlays/`）、`snapshots/`、根 manifest/lock、`vendor/dsh` submodule pin | **是**（仅该进的子集） |
-| 运行树 | `runtime/*`、`company-workspace/`、`.pi/`、`node_modules/`、`.pnpm-store/`、构建产物、导出 tgz | **否**（默认拒绝） |
+| 运行树 | `runtime/`、`company-workspace/`、`.pi/`、`node_modules/`、`.pnpm-store/`、构建产物、导出 tgz | **否**（整树拒绝） |
 
 ## 二、必须进 git（fresh clone 的配方）
 
@@ -27,7 +27,7 @@
 - 导出 tarball、备份、排练盘、外部工具任务态。
 - OS/编辑器残渣（`.DS_Store`、`Thumbs.db`、`._*`、`*.swp`、`*.bak`、`*.orig`、`*.rej`、`.claude/settings.local.json`）。
 - **判定**：可由命令重建、只对这台机器有意义、或可能含真实数据/凭据 ⇒ 不 tracked。
-- 例外只有一种：**fresh clone 也需要有的 owner 说明**（如两份 runtime README），以 `.gitignore` 的 `!` 白名单逐件放行。
+- `runtime/` 与 `company-workspace/` 整树保持零 tracked 例外（`runtime/` 槽位与清扫策略见 [runtime.md](./runtime.md)）。
 
 ## 四、跨环境规则（不假定大家环境一致）
 
@@ -53,20 +53,20 @@ CI 证明 install + `bundle:init` + `verify`；vendor 全量构建/测试的干�
   不是当前环境要求；**新写活动文档不得照抄**。
 - **合成 fixture**：`snapshots/` 与 `tests/` 的合成会话可以含 authoring-time 占位路径，
   它们只用于回放/断言，不参与构建；真实部署证据仍不得进产品仓。
-- 例外不是“默认放行”：新例外必须在 `.gitignore` 有明确 `!` 规则、在 `runtime/README.md`（若属 runtime）登记 owner，
+- 例外不是“默认放行”：新例外必须在 `.gitignore` 有明确 `!` 规则（不得加回 `runtime/` 白名单），
   并在 `tracked-portability` 门禁的 allowlist 里写理由。
 
 ## 六、新增文件/目录 checklist
 
 1. 问：fresh clone 缺它还能开发吗？能 ⇒ ignored；不能 ⇒ 进主仓树。
 2. 进主仓树 ⇒ 检查 LF、相对路径、无用户名/主机名、无凭据、大小写唯一。
-3. 运行残留 ⇒ 默认 ignore（`runtime/*`）即可；要 tracked ⇒ 改 `.gitignore` 白名单 + `runtime/README.md` + 门禁期望。
+3. 运行残留 ⇒ 落入 `runtime/` 既有槽位（[runtime.md](./runtime.md)），整树忽略不加 tracked 例外。
 4. 大件（>2MB）⇒ 先问该不该在产品仓；多数应去私有归档/生成物。
 5. 跑 `pnpm verify`；涉及行为再跑 `pnpm test`；跨环境改动加跑 `fresh-clone`（Ubuntu/macOS）。
 
 ## 七、执行面
 
-- 边界：`.gitignore`（默认拒绝 + 白名单）、`.gitattributes`（LF/二进制）。
+- 边界：`.gitignore`（`runtime/` 与 `company-workspace/` 整树忽略）、`.gitattributes`（LF/二进制）。
 - 门禁：`no-tracked-ignored`、`tracked-file-size`、`gitignore-shape`、`tracked-secrets`、`tracked-portability`。
 - CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（Ubuntu + macOS，install/bundle:init/verify）；
   全量 vendor 构建/测试的缺口登记在 repo-hygiene Note，不用假绿掩盖。

@@ -73,8 +73,8 @@ export function run({ root, ok, fail }) {
   }
   for (const sourceRel of trackedMarkdown(root)) {
     if (sourceRel.startsWith('packages/company-pack/content/') || sourceRel.endsWith('.expected.md')) continue
-    // 冻结层（notes/archived、_backlog/_archive）源头不计数：封存件正文零改动，出链允许腐烂。
-    if (sourceRel.startsWith('notes/archived/') || sourceRel.startsWith('_backlog/_archive/')) continue
+    // 冻结层（notes/archived、_backlog/_archive、snapshots/receipts）源头不计数：只读归档件正文零改动，出链允许腐烂。
+    if (sourceRel.startsWith('notes/archived/') || sourceRel.startsWith('_backlog/_archive/') || sourceRel.startsWith('snapshots/receipts/')) continue
     const absolute = join(root, sourceRel)
     if (!pathExists(absolute)) continue
     let targets

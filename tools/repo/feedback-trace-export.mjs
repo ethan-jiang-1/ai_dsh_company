@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻
 // 从 DSH 会话持久层（message-feedback 与 /feedback 命令）提取负向 Trace 并做 fail-closed 脱敏导出。
-// 默认 dry-run；传入 --write 后写入脱敏草稿目录（默认 runtime/feedback-drafts，不进产品仓真实客户数据）。
+// 默认 dry-run；传入 --write 后写入脱敏草稿目录（默认 runtime/reports/feedback-drafts，不进产品仓真实客户数据）。
 // 何时跑：人工试用公司角色点踩或留 /feedback 后需沉淀脱敏回归题时。
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -34,7 +34,7 @@ const dshHome = explicitHome
   ? resolve(explicitHome)
   : (process.env.DSH_HOME ? requireDevHome('feedback-trace-export') : join(ROOT, 'runtime/harness-home'))
 const sessionFilter = readArg('--session')
-const outDir = resolve(readArg('--out') ?? join(ROOT, 'runtime/feedback-drafts'))
+const outDir = resolve(readArg('--out') ?? join(ROOT, 'runtime/reports/feedback-drafts'))
 const includePositive = args.includes('--include-positive')
 const write = args.includes('--write')
 const jsonOut = args.includes('--json')

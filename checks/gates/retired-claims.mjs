@@ -24,7 +24,7 @@ const CLAIMS = [
 
 /** 活跃的面（与 docs/AGENTS.md 的"当前合同"同范围；归档/笔记不扫——记录当时事实）。 */
 function activeDocs(root) {
-  const files = ['AGENTS.md', 'README.md', 'tests/README.md', 'checks/README.md', 'runtime/README.md',
+  const files = ['AGENTS.md', 'README.md', 'tests/README.md', 'checks/README.md',
     'packages/company-pack/README.md']
   const walk = (rel) => {
     const dir = join(root, rel)

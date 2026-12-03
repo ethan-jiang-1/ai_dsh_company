@@ -22,7 +22,7 @@ Status: implemented
    `LICENSE`/`icon.svg` → verify、根 dotfile / `_dist` 手册 / market 暂存 / runtime 白名单 → lint + dup + verify。`pre-push-surfaces.mjs` 对 `unseen` 一律退出非零（含 `--dry-run`），`--paths` 先做反斜杠/`./`/`a//b` 归一。
 2. **「命中」必须是普通文件**（193）。阈值键、活指针、构建产物三处判据都从 `existsSync` 换成 `statSync().isFile()`——目录键在 vitest 里同样静默失效，目录名伪装成 spec 文件也不是可跑的 spec。
 3. **活指针的载体面**（194/195）。源码面补 `.js/.mjs`（`markdown-shape-core.js` 是产品源码）；新增 `packages/company-pack/presets/**` 与 `.agents/skills/**` 两个面（随包分发、模型可读的 SKILL 是活指令）；`FACES` 成为单一表，面内一起判。
-4. **文档与构建字面量的面**（196/197/198）。计数面补 `checks/README.md`、`tools/README.md`、`runtime/README.md`、`.agents/skills/**`；构建产物字面量面从「checks/tools/probes 的 .mjs」扩到 live 文本（`.md/.ts/.tsx/.mjs/.js/.sh/.yml`，根/包 README + 包 src/presets/content + `.agents`）；源码候选补 `.js/.mjs`（合法 `.js` 产物不再假红）。`_backlog/`、`notes/`、`snapshots/`、`vendor/` 显式不扫：推敲卡与决策记忆会故意引用旧字面量做负例。
+4. **文档与构建字面量的面**（196/197/198）。计数面补 `checks/README.md`、`tools/README.md`、[runtime 合同](../../../docs/contracts/runtime.md)、`.agents/skills/**`；构建产物字面量面从「checks/tools/probes 的 .mjs」扩到 live 文本（`.md/.ts/.tsx/.mjs/.js/.sh/.yml`，根/包 README + 包 src/presets/content + `.agents`）；源码候选补 `.js/.mjs`（合法 `.js` 产物不再假红）。`_backlog/`、`notes/`、`snapshots/`、`vendor/` 显式不扫：推敲卡与决策记忆会故意引用旧字面量做负例。
 5. **证据标签必须可执行**（200）。`UNCONDITIONAL_STEPS` 的 `coverage-ratchet` 改成与 pnpm script 同名的 `coverage:ratchet`；spec 断言每条标签都在 `package.json.scripts` 里——pre-push 打印的「证据」逐个能直接复跑。
 
 共同不变量：**判据的面 = 载体的全集，不是上次出事的样本；选择器对「未分类」必须 fail-closed，豁免也必须可执行。**
