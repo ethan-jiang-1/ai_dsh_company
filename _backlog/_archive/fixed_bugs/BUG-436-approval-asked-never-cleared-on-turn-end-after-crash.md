@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-436：`companySessionPulse` 与 `pendingApprovals` 未在 `turn/end` 清算 `approval/asked`，中断后永久卡死
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -59,3 +59,10 @@ console.log('pendingApprovals:', pendingApprovals(evs, 's1').length)
 
 - 上述复现命令输出 `pulse.pendingSignoffs: 0` 与 `pendingApprovals: 0`；
 - 定时 `ask_user_question` 跨 `turn/end` 不受误清。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/attention.ts`
+- 红：若 `pendingApprovals`（及 `companySessionPulse`）在 `turn/end` 不清算未决 `apr:*` 审批，运行 `npx vitest run tests/client/wiring/attention.spec.ts` 中 `BUG-436` 用例红
+- 绿：`turn/end` 清算当轮未决审批并保留跨回合 `q:*` 后，同一命令 `npx vitest run tests/client/wiring/attention.spec.ts` 全绿
+- 提交：commit 690ef1c1

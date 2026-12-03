@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-437：`deriveCompanySessionStage` 把任意 `pendingSignoffs > 0` 升格为 `initiative`，导致日常轻聊问询时界面闪烁错态
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -54,3 +54,10 @@ console.log('after reply:', deriveCompanySessionStage({ companySessionPulse: { d
 ## 已修判定
 
 - 普通 CEO 会话仅含 `ask_user_question` 时 `deriveCompanySessionStage` 保持 `'normal'`，不闪现「交付前检查」或 HQ「正式推进中」，同时待办仍由原生 `SessionStatusDots` 与 HQ「需要你拍板」正常展示。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/data/workspace-text.ts`
+- 红：若 `deriveCompanySessionStage` 仍因 `pendingSignoffs > 0`（含普通 `ask_user_question`）将日常对话升格为 `initiative`，运行 `npx vitest run tests/client/ui/role-badge.spec.ts` 中 `BUG-437` 断言红
+- 绿：改为严格识别高管双签 `signoffCount > 0` 后，同一命令 `npx vitest run tests/client/ui/role-badge.spec.ts` 全绿
+- 提交：commit 690ef1c1

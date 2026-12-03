@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-433：`companySessionPulse` 在 120s 定时 `ask_user_question` 超时 `tool/result(pending: true)` 时提前清零 `pendingSignoffs`
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -56,4 +56,11 @@ console.log('revision bumped on late reply:', companySessionPulseDefinition.wire
 ## 已修判定
 
 - 上述复现命令在 `pending: true` 后保持 `pendingSignoffs === 1`，收到 `user-question-reply` 后 `pendingSignoffs === 0` 且 `revision` 递增；
-- `pnpm vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿。
+- `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/delegation/company-session-pulse.ts`
+- 红：若 `tool/result` 无视 `isPendingQuestionResult` 清掉 `q:*` 且 `turn/end` 不递增 `revision`，运行 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 中 `BUG-433` 用例红
+- 绿：识别 `pending: true` / `TOOL_OUTCOME_UNKNOWN` 保留 `q:*` 并对状态变更递增 `revision` 后，同一命令 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿
+- 提交：commit 690ef1c1

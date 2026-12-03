@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-442：除 CEO 外其余 5 位高管 persona 仍强制每场直聊起手读 `CHARTER` + 3 篇日记并收尾写日记
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -46,3 +46,10 @@ git grep -n "Start by reading .dsh-company/kb/" packages/company-pack/presets/
 
 - 6 位角色均满足轻聊直答不强读全套档案、正式工作按流程读档落纪要；
 - `pnpm verify`（`persona-budget` / `role-resident-budget`）、`preset.entry.mjs` 与 `replay.e2e.mjs` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/presets/cfo/agent.cordis.yml`
+- 红：若 5 位职能 VP persona 去掉轻重分流指示并保留无条件 `Start by reading .dsh-company/kb/`，运行 `npx vitest run tests/presets/presets.spec.ts` 中 `BUG-442` 用例红
+- 绿：全员 6 角色同步 `Match weight to intent:` 轻重分流并刷新 replay sidecar 后，同一命令 `npx vitest run tests/presets/presets.spec.ts` 全绿
+- 提交：commit f2d673e4

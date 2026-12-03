@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-04
 ---
 
 # BUG-445：非 CEO 直聊进入推进/成品态后侧栏 `RoleBadge` 丢失角色身份，且空闲非 CEO 菜单「在总部查看进展」跳往 HQ 却被隐藏
 
-> 严重级别：P2（次要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P2（次要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：commit 45b3d56c
 
 ## 症状
 
@@ -48,3 +48,10 @@ git grep -n "if (stage === 'delivered')\|roleId === 'ceo' && stage === 'normal'\
 
 - 非 CEO 直聊在 `initiative`/`delivered` 态可辨识所属高管；
 - 凡侧栏 `...` 菜单提供「在总部查看进展/查看成品」的会话，点击后在 HQ 总览必可见且不再被归入「已自动收起」。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/RoleBadge.tsx`
+- 红：若 `RoleBadge` 在 `initiative`/`delivered` 提前吞掉非 CEO 角色分支或 `SessionRowHqMenuItem` 放行空闲 `normal` 职能直聊，运行 `npx vitest run tests/client/ui/role-badge.spec.ts` 中 `BUG-445` 用例红
+- 绿：非 CEO 全阶段保留色标并叠加信号属性，且菜单与 HQ 统一 `stage !== 'normal' || isRunning` 谓词后，同一命令 `npx vitest run tests/client/ui/role-badge.spec.ts` 全绿
+- 提交：commit 45b3d56c

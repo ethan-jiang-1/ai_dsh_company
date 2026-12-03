@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-04
 ---
 
 # BUG-432：`pendingQuestions()` 读不存在的 `tool/result.data.callId` 与影子事件 `user-questions/answered`，所有已答问询永久滞留待办
 
-> 严重级别：P0（阻断）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P0（阻断）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -62,3 +62,10 @@ console.log(out)
 - 上述复现命令返回 `[]`；
 - 定时超时 `tool/result({ pending: true })` 后问询保持挂起，直至 `user/message(user-question-reply)` 到达才消账；
 - 真机观察窗加载已完成历史会话后，已答问询不再出现在 HQ「需要你拍板」、顶栏 `待办` 或侧栏悬停卡。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/attention.ts`
+- 红：若 `pendingQuestions` 回退读取 `data.callId` 或影子事件 `user-questions/answered`，运行 `npx vitest run tests/client/wiring/attention.spec.ts` 中 `BUG-432` 用例红（已答问询滞留待办）
+- 绿：复用 `session-events.ts` 解析 `message.toolCallId`（排除 `pending: true`/`TOOL_OUTCOME_UNKNOWN`）与 `user-question-reply` 后，同一命令 `npx vitest run tests/client/wiring/attention.spec.ts` 全绿
+- 提交：commit 690ef1c1

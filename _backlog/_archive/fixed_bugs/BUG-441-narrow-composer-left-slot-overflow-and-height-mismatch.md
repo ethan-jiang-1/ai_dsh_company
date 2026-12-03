@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-441：`390px` 窄屏与窄分栏下输入框左槽 `.tools` 在敲 `/` 或推进态双控件时水平溢出卡片
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：commit d7d225e7
 
 ## 症状
 
@@ -52,3 +52,10 @@ git grep -n "wk-command-scope-hint\|wk-strategy-button\|wk-motion-trigger" packa
 
 - `390×844` 中英文下，空白页敲 `/` 与推进态带策略覆盖时，输入框内所有元素 `right <= card.right`，无水平溢出且高度对齐；
 - `CommandScopeHint` 具 `role="status"`。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/startup/CommandScopeHint.tsx`
+- 红：若 `CommandScopeHint` 缺失 `role="status"` 或 `.wk-command-scope-hint` 保留 `flex-shrink: 0`，运行 `npx vitest run tests/client/startup/command-scope-hint.spec.ts` 中 `BUG-441` 断言红
+- 绿：补齐 `role="status"`、弹性缩略样式并对齐 `28px` 高度后，同一命令 `npx vitest run tests/client/startup/command-scope-hint.spec.ts` 全绿
+- 提交：commit d7d225e7

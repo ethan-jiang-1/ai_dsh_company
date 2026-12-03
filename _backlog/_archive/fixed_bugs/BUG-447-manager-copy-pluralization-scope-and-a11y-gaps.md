@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-04
 ---
 
 # BUG-447：管理者文案与双语细节残留（英文单复数错、策略空态作用域写错、中文夹杂 `veto`/旧黑话、按钮无障碍名缺失）
 
-> 严重级别：P2（次要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P2（次要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：commit d7d225e7
 
 ## 症状
 
@@ -56,3 +56,10 @@ git grep -n "casual chats hidden\|调整该会话的协作偏好\|行使 veto\|�
 
 - `en` 下 `count=1` 渲染 `"1 casual chat hidden"`；`hq.strategyEmpty` 明确说明为项目/工作区级策略；
 - `locales.ts` 零未译 `veto`、零「点『开始』」错指、零无消费死键；`MotionCommandDock` 与 HQ 列表按钮具备准确无障碍名。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/locales.ts`
+- 红：若保留 14 个废键、`veto` 混用、点「开始」误指或英文 `1 deliverables` / `1 casual chats` 错语法，运行 `npx vitest run tests/client/i18n/locales.spec.ts` 中 `BUG-447` 用例红
+- 绿：补齐 `*One` 单数键、清除废键/旧黑话并补全按钮无障碍标签后，同一命令 `npx vitest run tests/client/i18n/locales.spec.ts` 全绿
+- 提交：commit d7d225e7

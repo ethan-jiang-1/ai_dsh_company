@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-439：`StrategyButton` 缺少公司角色（`agentPreset`）守卫，向非公司 `standard` 会话泄漏策略按钮
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：commit 45b3d56c
 
 ## 症状
 
@@ -48,3 +48,10 @@ git grep -n "ROLE_COPY\|agentPreset" packages/company-pack/src/client/startup/St
 ## 已修判定
 
 - `agentPreset` 为 `'standard'` 或缺席时，无论存在策略覆盖还是 `companySessionPulse` 推进/交付计数，`StrategyButton` 均不触发 `load()` 且稳定返回 `null`。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/startup/StrategyButton.tsx`
+- 红：若移除 `StrategyButton` 的 `isRoleId(preset)` 守卫，运行 `npx vitest run tests/client/startup/strategy-panel.spec.ts` 中 `BUG-439` 用例红（`standard` 会话触发 `load()` 且露出按钮）
+- 绿：加上 `isRoleId` 守卫早退后，同一命令 `npx vitest run tests/client/startup/strategy-panel.spec.ts` 全绿
+- 提交：commit 45b3d56c

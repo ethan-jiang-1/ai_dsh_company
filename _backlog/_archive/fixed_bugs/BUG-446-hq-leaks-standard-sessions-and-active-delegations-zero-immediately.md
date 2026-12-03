@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-04
 ---
 
 # BUG-446：HQ 未过滤非公司 `standard` 会话（污染计数且可启动非公司培养会话）及 `activeDelegations` 异步派发后毫秒归零
 
-> 严重级别：P2（次要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P2（次要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -48,3 +48,10 @@ git grep -n "readPresetFromSnapshot\|activeDelegationIds" packages/company-pack/
 
 - 工作区混入 `standard` 会话时，HQ 重点事项列表、`hiddenCasual` 计数与培养工坊均不受污染；
 - `activeDelegations` 语义与实际运行态一致（或干净收口）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/session-events.ts`
+- 红：若 `subagentActivationChildId` 未解析真实 `started subagent <subagentId>` 文本或 `CompanyHqPage` 漏滤 `standard` 非公司会话，运行 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 中 `BUG-446` 用例红
+- 绿：解析真实异步启动文本持续跟踪至 `subagent-settled` 且 HQ 全链路隔离 `standard` 会话后，同一命令 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿
+- 提交：commit d07067bd

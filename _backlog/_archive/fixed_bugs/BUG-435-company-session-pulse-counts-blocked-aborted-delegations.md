@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-435：被合规守卫拦截或取消的委派 `tool/call` 仍永久递增 `delegationCount`
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -51,3 +51,10 @@ console.log(companySessionPulseDefinition.wire.view(s))
 ## 已修判定
 
 - 上述复现命令输出 `delegationCount: 0`；成功委派（`isError: false`）仍正常单调累计且结束后不归零。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/delegation/company-session-pulse.ts`
+- 红：若在 `tool/call` 阶段直接递增 `delegationCount`（不校验 `tool/result` `isError`），运行 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 中 `BUG-435` 用例红
+- 绿：改为延迟至 `isError !== true` 的 `tool/result` 或原生派发事件后再递增，同一命令 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿
+- 提交：commit 690ef1c1

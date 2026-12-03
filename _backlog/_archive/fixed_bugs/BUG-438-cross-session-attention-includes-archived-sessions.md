@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-438：跨会话待办历史扫描 `historyCandidates` 未过滤已归档会话，点击「进入会话」触发 `clearArchivedCurrent` 踢出空白屏
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -47,3 +47,10 @@ git grep -n "historyCandidates(" packages/company-pack/src/client/
 ## 已修判定
 
 - 归档含未决问询/审批的会话后，HQ「需要你拍板」、顶栏 `待办`、底部 `待批` 与 `AttentionTab` 均不再展示该归档会话项。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/wiring/attention-source.ts`
+- 红：若 `attention-source` / `AttentionTab` 未接 `workspacesList.archivedSessionIds` 排除已归档会话，运行 `npx vitest run tests/client/wiring/attention-source.spec.ts` 中 `BUG-438` 用例红
+- 绿：全链路排除 `archivedSessionIds` 后，同一命令 `npx vitest run tests/client/wiring/attention-source.spec.ts` 全绿
+- 提交：commit 45b3d56c

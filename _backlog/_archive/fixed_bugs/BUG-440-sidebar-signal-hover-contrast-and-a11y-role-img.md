@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-440：侧栏阶段信号与浅色悬停卡 `Tag[tone=info]` 对比度低于 WCAG 标准，且信号徽标缺 `role="img"` 致读屏失声
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：commit d7d225e7
 
 ## 症状
 
@@ -50,3 +50,10 @@ git grep -n "wk-session-signal\|wk-session-pulse-tag" packages/company-pack/src/
 
 - `delivered`/`initiative` 在浅/深色静置与选中行均 ≥ 3.0:1；浅色 HoverCard 中 `info` Tag 文本 ≥ 4.5:1；
 - `RoleBadge` 输出带 `role="img"` 与完整 `aria-label`，`role-badge.spec.ts` 与 `client-css.spec.ts` 新增断言全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts`
+- 红：若 `.wk-session-signal` 回退静态绿/蓝或 `.wk-session-pulse` 漏覆写 `[data-tone='info']`，运行 `npx vitest run tests/client/ui/client-css.spec.ts` 中 `BUG-440` 用例红
+- 绿：混色对比度令牌与 `RoleBadge` `role="img"` 上线后，同一命令 `npx vitest run tests/client/ui/client-css.spec.ts` 全绿
+- 提交：commit d7d225e7

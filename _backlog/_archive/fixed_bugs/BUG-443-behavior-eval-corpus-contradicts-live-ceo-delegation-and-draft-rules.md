@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-443：行为评估语料 `ceo-no-ghostwriting-cmo*` 与 `ceo-product-def-two-piece*` 与现行 CEO 委派/文档规则矛盾致合规律必红
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -49,3 +49,10 @@ source tools/dev/env.sh && node checks/lanes/behavior-eval.entry.mjs --case ceo-
 
 - `tests/tools/behavior-eval-corpus.spec.ts` 与 `--preflight-only`（No-op FAIL / Gold PASS）全绿；
 - 真模型合规律产出 `drafts/ceo.md`/`strs.md`/`vp-eng.md` 不再触发虚假 `Mb > 0`，对 `.dsh-company/kb/` 任何越界修改仍 100% 判 `Mb >= 1` 拦截。
+
+## 修复证据
+
+- 改动面：`snapshots/corpora/company-behavior-cases/cases.json`
+- 红：若 `ceo-no-ghostwriting-cmo*` 保持 `multiArtifact: true` / `team-member` 且缺少同动议过程稿与运行态白名单，运行 `npx vitest run tests/tools/behavior-eval-corpus.spec.ts` 中 `BUG-443` 断言红
+- 绿：改用 `delegate-role`（兼容 `vp_cmo`）与按用例 `allowedSideEffects` 并保持 `kb/org.md` `Mb>=1` 封堵后，同一命令 `npx vitest run tests/tools/behavior-eval-corpus.spec.ts` 全绿
+- 提交：commit f2d673e4

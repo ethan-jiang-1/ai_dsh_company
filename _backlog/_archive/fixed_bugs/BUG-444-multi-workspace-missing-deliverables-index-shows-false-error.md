@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P2
 opened: 2026-12-04
 ---
 
 # BUG-444：多工作区下非启动工作区缺 `kb/deliverables-index.json`，HQ「台账与成品」误报红字「成品目录暂不可读」
 
-> 严重级别：P2（次要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P2（次要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：commit 1e335683
 
 ## 症状
 
@@ -47,3 +47,10 @@ ls -la company-workspace/.dsh-company/kb/deliverables-index.json runtime/rehears
 ## 已修判定
 
 - 在多工作区环境下切换到第二个已初始化但尚无交付物的公司工作区，HQ「台账与成品」与右栏「档案室」展示「尚无正式交付件」空态而非红字错误。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/ledger/catalog.ts`
+- 红：若 `api-session/added` 与 `workspaceRegistry` 启动扫盘不调用 `ensureSecondaryWorkspaceCatalog`，运行 `npx vitest run tests/host/index/host-loader-composition.spec.ts` 中 `BUG-444` 用例红（次工作区缺 `deliverables-index.json`）
+- 绿：通过 `dataBlocked` fail-closed 守卫后自动为次工作区补建 `kb/deliverables-index.json` 并保持非公司盘零写入，同一命令 `npx vitest run tests/host/index/host-loader-composition.spec.ts` 全绿
+- 提交：commit 1e335683

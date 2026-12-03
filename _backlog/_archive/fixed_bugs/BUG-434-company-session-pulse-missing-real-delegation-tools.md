@@ -1,14 +1,14 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-04
 ---
 
 # BUG-434：`companySessionPulse` 委派工具白名单漏掉 7 个真实委派工具并混入 3 个幽灵名
 
-> 严重级别：P1（重要）｜发现：2026-12-04｜状态：调查中
->
-> **留痕**：（待修复归档时填写）
+> 严重级别：P1（重要）｜发现：2026-12-04｜状态：已修｜审查：agent — 0 阻断
+
+> **留痕**：Note notes/implemented/bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md
 
 ## 症状
 
@@ -56,4 +56,11 @@ for (const name of ['subagent_research', 'subagent', 'subagent_fork', 'subagent_
 ## 已修判定
 
 - 上述 7 个真实委派工具/事件全部使 `delegationCount >= 1` 且无幽灵名残留；
-- `pnpm vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿。
+- `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/session-events.ts`
+- 红：若 `COMPANY_DELEGATION_SPAWN_TOOLS` 回退旧版漏掉 `vp_eng`/`coo` 等 7 个真实工具并保留 3 个幽灵名，运行 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 中 `BUG-434` 用例红
+- 绿：对齐 11 类真实委派工具与 `company-turn-tail` 同源集合后，同一命令 `npx vitest run tests/host/delegation/company-session-pulse.spec.ts` 全绿
+- 提交：commit 690ef1c1
