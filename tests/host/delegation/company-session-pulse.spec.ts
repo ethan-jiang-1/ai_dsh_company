@@ -259,7 +259,7 @@ describe('companySessionPulse projection (W4)', () => {
         message: {
           toolCallId: 'c-sub',
           isError: false,
-          content: [{ type: 'text', text: JSON.stringify({ kind: 'activation', subagentId: 'child-eng-1' }) }],
+          content: [{ type: 'text', text: 'started subagent child-eng-1' }],
         },
       },
     })

@@ -62,12 +62,17 @@ export interface SessionEventDataLike {
   readonly reason?: { readonly kind?: unknown }
 }
 
-function firstTextJsonRecord(content: readonly EventContentBlockLike[] | undefined): Record<string, unknown> | null {
+function firstTextString(content: readonly EventContentBlockLike[] | undefined): string | null {
   if (!Array.isArray(content)) return null
   const textBlock = content.find(block => block?.type === 'text' && typeof block.text === 'string')
-  if (typeof textBlock?.text !== 'string') return null
+  return typeof textBlock?.text === 'string' ? textBlock.text : null
+}
+
+function firstTextJsonRecord(content: readonly EventContentBlockLike[] | undefined): Record<string, unknown> | null {
+  const text = firstTextString(content)
+  if (text === null) return null
   try {
-    const parsed: unknown = JSON.parse(textBlock.text)
+    const parsed: unknown = JSON.parse(text)
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null
@@ -106,8 +111,17 @@ export function questionReplyCallId(data: SessionEventDataLike | null | undefine
   return typeof source.callId === 'string' && source.callId !== '' ? source.callId : ''
 }
 
-/** 从 `dsh-tool-subagent` 的 `tool/result` 内容提取异步子代理会话 ID（`{ kind: 'activation', subagentId }`）。 */
+/**
+ * 从 `dsh-tool-subagent` 的 `tool/result` 内容提取异步子代理会话 ID：
+ * 上游 `output.render` 序列化为 `started subagent <subagentId>`（见 vendor `tool-subagent/src/index.ts`），
+ * 亦兼容结构化 `{ kind: 'activation', subagentId }` JSON 载荷。
+ */
 export function subagentActivationChildId(data: SessionEventDataLike | null | undefined): string {
+  const text = firstTextString(data?.message?.content)
+  if (text !== null) {
+    const match = /^started subagent\s+(\S+)/i.exec(text.trim())
+    if (match?.[1] !== undefined && match[1] !== '') return match[1]
+  }
   const payload = firstTextJsonRecord(data?.message?.content)
   if (payload?.kind !== 'activation') return ''
   return typeof payload.subagentId === 'string' && payload.subagentId !== '' ? payload.subagentId : ''

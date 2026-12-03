@@ -14,7 +14,12 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
-import { COMPANY_DELEGATION_SPAWN_TOOLS } from '../../lib/presence/session-events.ts'
+import {
+  COMPANY_DELEGATION_SPAWN_TOOLS,
+  toolResultCallId,
+  toolResultIsError,
+  type SessionEventDataLike,
+} from '../../lib/presence/session-events.ts'
 import { QUIET_TEAM_TOOL_KEYS, TEAM_TOOL_KEYS } from '../ui/TeamToolCard.tsx'
 import { COMPANY_NS } from '../locales.ts'
 
@@ -95,12 +100,9 @@ export const companyTurnSummaryDefinition: ConversationNodeDefinition<CompanyTur
       return { ...state, calls }
     }
     if (match.event.type !== 'tool/result') return state
-    const message = match.event.data.message as {
-      readonly isError?: unknown
-      readonly source?: { readonly callId?: unknown }
-    } | undefined
-    if (message?.isError === true) return state
-    const callId = String(message?.source?.callId ?? '')
+    const eventData = match.event.data as SessionEventDataLike | undefined
+    if (toolResultIsError(eventData)) return state
+    const callId = toolResultCallId(eventData)
     const toolName = state.calls.get(callId)
     if (toolName === undefined || state.completedCallIds.has(callId)) return state
     const completedCallIds = new Set(state.completedCallIds)

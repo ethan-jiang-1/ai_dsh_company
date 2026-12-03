@@ -210,6 +210,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       byId: {
         ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 } },
         cfoArch: { id: 'cfoArch', cwd: '/ws/company', updatedAt: 15 },
+        stdSibling: { id: 'stdSibling', cwd: '/ws/company', updatedAt: 18, projectionValues: { agentPreset: 'standard' } },
       },
     })
     let archivedSnapshot: { readonly archivedSessionIds: readonly string[] } = { archivedSessionIds: ['cfoArch'] }
@@ -230,6 +231,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       return okPage([])
     })
     const releaseLive = attention.begin({ kind: 'question', sessionId: 'cfoArch', id: 'q-arch', what: 'should be filtered', since: 11 })
+    const releaseStdLive = attention.begin({ kind: 'approval', sessionId: 'stdSibling', id: 'apr-std', what: 'std leak', since: 12 })
     const handle = createMergedAttentionObservable({
       attention,
       sessionsList,
@@ -242,6 +244,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     expect(handle.observable.getSnapshot()).toEqual([])
     const scannedSids = (pageHistory as ReturnType<typeof vi.fn>).mock.calls.map(c => (c[0] as { address: { sessionId: string } }).address.sessionId)
     expect(scannedSids).not.toContain('cfoArch')
+    expect(scannedSids).not.toContain('stdSibling')
 
     archivedSnapshot = { archivedSessionIds: [] }
     for (const fn of Array.from(wsListeners)) fn()
@@ -249,6 +252,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['q-arch', 'apr-arch'])
 
     off()
+    releaseStdLive()
     releaseLive()
     handle.dispose()
   })

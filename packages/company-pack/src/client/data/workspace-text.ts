@@ -5,6 +5,7 @@
 // 这里收成一台：状态机三种（loading / unreadable / ready），刷新交给 refreshMs + reload。
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 
 /**
@@ -177,4 +178,9 @@ export function useArchivedSessionSet(useWorkspaces: unknown): ReadonlySet<strin
     : noopWorkspacesHook
   const archivedIds = hook(s => s.archivedSessionIds ?? EMPTY_ARCHIVED_SESSION_IDS)
   return useMemo(() => new Set(archivedIds.map(String)), [archivedIds])
+}
+
+/** 非空且不属于公司 6 角色的 preset（如 `standard`），用于把非公司对话隔离在公司视图之外。 */
+export function isNonCompanyPreset(preset: unknown): boolean {
+  return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
 }

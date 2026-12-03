@@ -49,7 +49,7 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
-import { deriveCompanySessionStage, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, isNonCompanyPreset, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -229,10 +229,6 @@ function readKnownCultivationIds(inMemory: ReadonlySet<string>): Set<string> {
     // intentional-fallback: localStorage 不可读时仅使用内存已知培养会话集合。
   }
   return ids
-}
-
-function isNonCompanyPreset(preset: unknown): boolean {
-  return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
 }
 
 function sessionSummaryList(
@@ -634,7 +630,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       if (primaryCwd !== undefined && item.cwd !== undefined && item.cwd !== primaryCwd) continue
       const isSubagent = item.origin === 'subagent'
       if (isSubagent && item.running !== true) continue
-      const preset = projectionsBySession[item.id]?.values.agentPreset ?? (item as { readonly projectionValues?: Readonly<Record<string, unknown>> }).projectionValues?.agentPreset
+      const preset = projectionsBySession?.[item.id]?.values.agentPreset ?? (item as { readonly projectionValues?: Readonly<Record<string, unknown>> }).projectionValues?.agentPreset
       if (typeof preset === 'string' && status.has(preset as RoleId)) {
         const current = status.get(preset as RoleId)!
         if (item.running) status.set(preset as RoleId, 'running')
@@ -671,12 +667,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     },
     [primaryLiveProjection, primarySummaryProjection],
   )
+  const excludedSessionIds = useMemo(() => {
+    const ids = new Set<string>([...archivedSet, ...knownCultivationIds])
+    for (const [id, entry] of Object.entries(byId)) {
+      if (entry === undefined) continue
+      const preset = projectionsBySession?.[entry.id]?.values.agentPreset ?? entry.projectionValues?.agentPreset
+      if (isNonCompanyPreset(preset)) ids.add(id)
+    }
+    return ids
+  }, [byId, projectionsBySession, archivedSet, knownCultivationIds])
   const historyScan = useMemo(() => {
     if (primaryId === undefined) return { idsKey: '', pulseKey: '', total: 0, capped: 0 }
-    const excludeIds = new Set<string>([...archivedSet, ...knownCultivationIds])
-    const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20, excludeIds)
+    const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20, excludedSessionIds)
     const ids = [...new Set(candidates.ok ? [String(primaryId), ...candidates.ids] : [String(primaryId)])]
-      .filter(id => !archivedSet.has(id) && !knownCultivationIds.has(id))
+      .filter(id => !excludedSessionIds.has(id))
     const pulseSig = ids.map(id => {
       const pulse = readCompanyPulse(projectionsBySession?.[id as SessionId]?.values)
       return `${id}:${String(pulse?.revision ?? 0)}`
@@ -687,7 +691,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       total: candidates.ok ? candidates.total : 0,
       capped: candidates.ok ? candidates.capped : 0,
     }
-  }, [byId, primaryId, projectionsBySession, archivedSet, knownCultivationIds])
+  }, [byId, primaryId, projectionsBySession, excludedSessionIds])
 
   const lastIdsKeyRef = useRef<string>('')
   useEffect(() => {
@@ -716,11 +720,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const pendingItems = useMemo(
     () => mergeAttention(livePendingItems, historyState.items).filter(
-      item => item.kind !== 'completion'
-        && !archivedSet.has(String(item.jumpTo))
-        && !knownCultivationIds.has(String(item.jumpTo)),
+      item => item.kind !== 'completion' && !excludedSessionIds.has(String(item.jumpTo)),
     ),
-    [livePendingItems, historyState.items, archivedSet, knownCultivationIds],
+    [livePendingItems, historyState.items, excludedSessionIds],
   )
   const hqPendingBounded = (historyScan.capped > 0 && historyScan.total > 0)
     || historyState.asksCapped > 0
@@ -748,7 +750,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     let hiddenCasual = 0
     for (const item of sessionList) {
       if (item.blank === true) continue
-      const liveValues = projectionsBySession[item.id]?.values as Readonly<Record<string, unknown>> | undefined
+      const liveValues = projectionsBySession?.[item.id]?.values as Readonly<Record<string, unknown>> | undefined
       const summaryValues = item.projectionValues
       const values = summaryValues === undefined
         ? liveValues
@@ -886,7 +888,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       ) : (
                         <div className="wk-hq-list">
                           {formalSessionEntries.entries.map(({ item, stage }) => {
-                            const presetRaw = projectionsBySession[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
+                            const presetRaw = projectionsBySession?.[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
                             const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
                             // BUG-410：严格对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId）与 tree.ts
                             const wsLabel = workspaceLabelOf(item.cwd)

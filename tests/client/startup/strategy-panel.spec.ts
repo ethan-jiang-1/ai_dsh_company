@@ -521,7 +521,7 @@ describe('StrategyButton', () => {
     expect(host.querySelector('button')).not.toBeNull()
   })
 
-  it('BUG-439：非公司预设（如 standard）会话不显示策略按钮且不触发 load()', () => {
+  it('BUG-439：非公司预设（如 standard）会话在真挂载下不显示策略按钮且不触发 load() effect', () => {
     const store = createStartupStore({
       loaded: true,
       settings: { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software' },
@@ -535,15 +535,20 @@ describe('StrategyButton', () => {
         'session-std': { values: { agentPreset: 'standard', companySessionPulse: { delegationCount: 3 } } },
       },
     })
-    const html = renderToStaticMarkup(createElement(StrategyButton, {
-      sessionId: 'session-std',
-      store,
-      load,
-      open: () => {},
-      useSessions: useStandardSession,
-      t: translator(zh),
-    } as never))
-    expect(html).toBe('')
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    mounted = createRoot(host)
+    act(() => {
+      mounted?.render(createElement(StrategyButton, {
+        sessionId: 'session-std',
+        store,
+        load,
+        open: () => {},
+        useSessions: useStandardSession,
+        t: translator(zh),
+      } as never))
+    })
+    expect(host.innerHTML).toBe('')
     expect(load).not.toHaveBeenCalled()
   })
 })

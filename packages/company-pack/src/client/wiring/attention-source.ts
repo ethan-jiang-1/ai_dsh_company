@@ -7,7 +7,7 @@
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { mergeAttention, type AttentionItem } from '../../lib/presence/attention.ts'
 import { historyCandidates, readPendingAcrossSessions, type CandidateSession, type SessionPageFace } from '../presence/attention-history.ts'
-import { readCompanyPulse } from '../data/workspace-text.ts'
+import { isNonCompanyPreset, readCompanyPulse } from '../data/workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */
@@ -62,12 +62,26 @@ export interface MergedAttentionHandle {
   readonly dispose: () => void
 }
 
-/** 从会话快照选出用于定位当前工作区的基准会话（优先 mainView 且未归档，其次非 subagent 会话）。 */
-function pickBaseSessionId(
+/** 合并已归档会话 ID 与显式非公司 preset（如 `standard`）会话 ID，供基准选型、历史扫描与结果过滤共用。 */
+function collectExcludedSessionIds(
   byId: SessionsSnapshotLike['byId'],
   archivedIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const excluded = new Set<string>(archivedIds)
+  for (const [id, entry] of Object.entries(byId)) {
+    if (entry !== undefined && isNonCompanyPreset(entry.projectionValues?.agentPreset)) {
+      excluded.add(id)
+    }
+  }
+  return excluded
+}
+
+/** 从会话快照选出用于定位当前工作区的基准会话（优先 mainView 且未归档/非 standard，其次非 subagent 会话）。 */
+function pickBaseSessionId(
+  byId: SessionsSnapshotLike['byId'],
+  excludedIds: ReadonlySet<string>,
 ): string | undefined {
-  const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => s !== undefined && !archivedIds.has(s.id))
+  const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => s !== undefined && !excludedIds.has(s.id))
   const main = entries.find(s => (s.retainedBy?.mainView ?? 0) > 0)
   if (main !== undefined) return main.id
   return entries.find(s => s.origin !== 'subagent')?.id ?? entries[0]?.id
@@ -83,16 +97,17 @@ function scanPlanFromSnapshot(
   readonly candidatesCapped: number
   readonly candidatesTotal: number
 } {
-  const baseId = pickBaseSessionId(snapshot.byId, archivedIds)
+  const excludedIds = collectExcludedSessionIds(snapshot.byId, archivedIds)
+  const baseId = pickBaseSessionId(snapshot.byId, excludedIds)
   if (baseId === undefined) return { ids: [], key: '', candidatesCapped: 0, candidatesTotal: 0 }
-  const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, archivedIds)
+  const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
-  // 将每个候选会话的 Host `companySessionPulse.revision` 与归档集签名编入失效键（W4 / BUG-438）：
-  // 兄弟会话产生新审批/委派/交付或被归档时随推送立刻重扫。
-  const archiveSig = [...archivedIds].sort().join(',')
+  // 将每个候选会话的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438）：
+  // 兄弟会话产生新审批/委派/交付或被归档/切为非公司 preset 时随推送立刻重扫。
+  const excludedSig = [...excludedIds].sort().join(',')
   const key = `${ids
     .map(id => `${id}@${String(readCompanyPulse(snapshot.byId[id]?.projectionValues)?.revision ?? 0)}`)
-    .join('\n')}\n#arch:${archiveSig}`
+    .join('\n')}\n#excl:${excludedSig}`
   if (!candidates.ok) {
     return { ids, key, candidatesCapped: 0, candidatesTotal: 0 }
   }
@@ -174,10 +189,12 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     const raw = workspacesList?.getSnapshot().archivedSessionIds
     return Array.isArray(raw) && raw.length > 0 ? new Set(raw.map(String)) : new Set()
   }
-  const computeMerged = (archivedIds: ReadonlySet<string>): readonly AttentionItem[] =>
-    mergeAttention(attention.snapshot(), historical).filter(
-      item => item.kind !== 'completion' && !archivedIds.has(String(item.jumpTo)),
+  const computeMerged = (archivedIds: ReadonlySet<string>): readonly AttentionItem[] => {
+    const excludedIds = collectExcludedSessionIds(sessionsList.getSnapshot().byId, archivedIds)
+    return mergeAttention(attention.snapshot(), historical).filter(
+      item => item.kind !== 'completion' && !excludedIds.has(String(item.jumpTo)),
     )
+  }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())
   let lastScanKey = ''
   let disposed = false
