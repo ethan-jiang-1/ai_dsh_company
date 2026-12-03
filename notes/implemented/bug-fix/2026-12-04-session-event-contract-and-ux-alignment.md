@@ -2,8 +2,8 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/src/lib/presence/session-events.ts`, `packages/company-pack/src/host/delegation/company-session-pulse.ts`, `packages/company-pack/src/client/data/workspace-text.ts`, `packages/company-pack/src/client/wiring/attention-source.ts`, `tools/lib/eval/behavior-eval-corpus.mjs`
-> Pin: `tests/host/delegation/company-session-pulse.spec.ts`, `tests/client/wiring/attention.spec.ts`, `tests/client/wiring/attention-source.spec.ts`, `tests/client/ux/session-chrome.spec.ts`, `tests/client/ui/role-badge.spec.ts`, `tests/tools/behavior-eval-corpus.spec.ts`
+> Owns: `packages/company-pack/src/lib/presence/session-events.ts`
+> Pin: `tests/host/delegation/company-session-pulse.spec.ts`
 > Supersedes: 无
 
 > （2026-12-04）

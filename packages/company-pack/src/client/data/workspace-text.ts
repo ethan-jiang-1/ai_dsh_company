@@ -184,3 +184,17 @@ export function useArchivedSessionSet(useWorkspaces: unknown): ReadonlySet<strin
 export function isNonCompanyPreset(preset: unknown): boolean {
   return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
 }
+
+/** 从会话索引与实时投影快照中收集所有非公司 preset 会话 ID。 */
+export function collectNonCompanySessionIds(
+  byId: Readonly<Record<string, { readonly id?: unknown; readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>,
+  projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+): ReadonlySet<string> {
+  const excluded = new Set<string>()
+  for (const [id, entry] of Object.entries(byId)) {
+    if (entry === undefined) continue
+    const preset = projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
+    if (isNonCompanyPreset(preset)) excluded.add(id)
+  }
+  return excluded
+}

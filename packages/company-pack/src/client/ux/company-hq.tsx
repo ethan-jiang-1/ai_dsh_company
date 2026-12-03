@@ -49,7 +49,7 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
-import { deriveCompanySessionStage, isNonCompanyPreset, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, isNonCompanyPreset, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -669,11 +669,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   )
   const excludedSessionIds = useMemo(() => {
     const ids = new Set<string>([...archivedSet, ...knownCultivationIds])
-    for (const [id, entry] of Object.entries(byId)) {
-      if (entry === undefined) continue
-      const preset = projectionsBySession?.[entry.id]?.values.agentPreset ?? entry.projectionValues?.agentPreset
-      if (isNonCompanyPreset(preset)) ids.add(id)
-    }
+    for (const id of collectNonCompanySessionIds(byId, projectionsBySession)) ids.add(id)
     return ids
   }, [byId, projectionsBySession, archivedSet, knownCultivationIds])
   const historyScan = useMemo(() => {

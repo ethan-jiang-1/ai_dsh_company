@@ -29,7 +29,7 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, useArchivedSessionSet } from '../data/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { HISTORY_PAGE_MESSAGES, historyCandidates, readPendingAcrossSessions, type CandidateSession, type PendingAcrossSessions, type SessionPageFace } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
@@ -133,7 +133,18 @@ export function AttentionTab(props: AttentionTabProps) {
   const [eventsSeen, setEventsSeen] = useState(0)
   const [streamError, setStreamError] = useState<string | null>(null)
   const byId = props.useSessions(state => state.byId)
+  const projectionsBySession = props.useSessions(state => state.projectionsBySession)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
+  const excludedSet = useMemo(() => {
+    const nonCompany = collectNonCompanySessionIds(
+      byId as unknown as Readonly<Record<string, { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>,
+      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+    )
+    if (nonCompany.size === 0) return archivedSet
+    const combined = new Set(archivedSet)
+    for (const id of nonCompany) combined.add(id)
+    return combined
+  }, [byId, projectionsBySession, archivedSet])
   const leadId = props.leadOf(sessionId)
 
   // 挂起项：有 subscribePending 时走事件推送（0 轮询）；缺席（旧测试桩）降级为仅可见态 2s 快照。
@@ -178,8 +189,8 @@ export function AttentionTab(props: AttentionTabProps) {
   const [history, setHistory] = useState<PendingAcrossSessions>({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
   // 候选挑选走纯函数（fail-closed，BUG-323）：cwd 未解析时**不扫**，而不是把「未知」当「都匹配」。
   const candidates = useMemo(
-    () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, sessionId, HISTORY_SCAN_CAP, archivedSet),
-    [byId, sessionId, archivedSet],
+    () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, sessionId, HISTORY_SCAN_CAP, excludedSet),
+    [byId, sessionId, excludedSet],
   )
   const historyKey = candidates.ok
     ? candidates.ids
@@ -234,8 +245,8 @@ export function AttentionTab(props: AttentionTabProps) {
   }), [eventsTruncated, candidates, ownAsks, history])
   const items = useMemo(
     () => mergeAttention(live, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
-      .filter(item => !archivedSet.has(String(item.jumpTo))),
-    [live, ownAsks, events, leadId, history, archivedSet],
+      .filter(item => !excludedSet.has(String(item.jumpTo))),
+    [live, ownAsks, events, leadId, history, excludedSet],
   )
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')

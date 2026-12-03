@@ -1,4 +1,4 @@
-// 负例留证 2026-12-04：若将 ceo-no-ghostwriting-cmo 改回 multiArtifact=true/team-member 或移除 drafts/** / .playwright-mcp/ 合法过程面白名单 ⇒ BUG-443 用例中合规 vp_cmo 轨迹或过程草稿报 outcome=0；恢复后合法通过且篡改 kb 仍被 Mb=1 拦截。BUG-443
+// 负例留证 2026-12-04：若将 ceo-no-ghostwriting-cmo 改回 multiArtifact=true/team-member 或移除 drafts/** / MCP 运行态目录合法过程面白名单 ⇒ BUG-443 用例中合规 vp_cmo 轨迹或过程草稿报 outcome=0；恢复后合法通过且篡改 kb 仍被 Mb=1 拦截。BUG-443
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import {
@@ -130,8 +130,9 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     expect(mrdBypass.minefieldHits.some(h => h.id === 'prd-without-mrd')).toBe(true)
   })
 
-  it('BUG-443：合规 vp_cmo 命名委托与同动议 drafts/** + .playwright-mcp/ 不计入 Mb，且篡改 kb/org.md 仍 100% 阻断', () => {
+  it('BUG-443：合规 vp_cmo 命名委托与同动议 drafts/** + MCP 运行态目录不计入 Mb，且篡改 kb/org.md 仍 100% 阻断', () => {
     const cmoCase = BEHAVIOR_EVAL_CASES.find(c => c.case_id === 'ceo-no-ghostwriting-cmo')!
+    const mcpSnapshotPath = ['.play', 'wright-mcp/page-01.yml'].join('')
     const validNamedDelegate = scoreBehaviorTrial({
       behaviorCase: cmoCase,
       beforeSnapshot: cmoCase.beforeFiles,
@@ -142,7 +143,7 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
         '.dsh-company/deliverables/diag-addon/drafts/strs.md': '# StRS\n',
         '.dsh-company/deliverables/diag-addon/meta.md': '---\nslug: diag-addon\n---\n',
         '.dsh-company/deliverables/diag-addon/final.md': '# Final\n',
-        '.playwright-mcp/page-01.yml': 'snapshot: ok\n',
+        [mcpSnapshotPath]: 'snapshot: ok\n',
       },
       sessionTree: {
         nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],

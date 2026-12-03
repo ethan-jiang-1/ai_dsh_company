@@ -482,6 +482,7 @@ describe('mergeAttention · 跨源问询去重（BUG-325）', () => {
 
 // 多问题（BUG-331）：一次 ask_user_question 带 N 个问题 ⇒ 一条条目 + 「共 N 个问题」，detail 放全部。
 // 负例留证 2026-11-23：只读第一个问题后 `vitest run tests/client/wiring/attention.spec.ts` 1 failed（缺「共 N 个问题」）。BUG-331
+// 负例留证 2026-11-27：pendingQuestions 遇到不匹配的 user-question-reply 时若不按精确 callId 对账会错消它条问询（原 BUG-401 的 user-questions/answered 已被 BUG-432 对齐真实 DSH v4 事件替换）；精确对账后绿。BUG-401
 describe('pendingQuestions · 多问题请求（BUG-331）', () => {
   const call = (argumentsText: string) => ({ type: 'tool/call' as const, time: 1000, data: { callId: 'c1', name: 'ask_user_question', arguments: argumentsText } })
 
@@ -499,7 +500,7 @@ describe('pendingQuestions · 多问题请求（BUG-331）', () => {
     expect(item?.what).toBe('只有一个')
   })
 
-  it('无匹配 callId 的 user-question-reply 不会误消其它未答问询（精确 callId 对账）', () => {
+  it('BUG-401 / BUG-432：无匹配 callId 的 user-question-reply 不会误消其它未答问询（精确 callId 对账）', () => {
     const items = pendingQuestions([
       { type: 'user/message', time: 900, data: { source: { kind: 'user-question-reply', callId: 'orphan-answer' } } },
       { type: 'tool/call', time: 1000, data: { callId: 'call-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: 'Q1?' }] }) } },

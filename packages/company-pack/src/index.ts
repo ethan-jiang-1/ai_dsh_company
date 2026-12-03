@@ -26,7 +26,7 @@ import {
   type PresentedSessionQuery,
 } from './host/ledger/presented-ledger.ts'
 import { readCatalogState } from './host/ledger/catalog-state.ts'
-import { regenerateCatalog } from './host/ledger/catalog.ts'
+import { ensureSecondaryWorkspaceCatalog, regenerateCatalog } from './host/ledger/catalog.ts'
 import { registerDeliverablesCommand } from './host/commands/deliverables-command.ts'
 import { registerPrdCommand } from './host/commands/prd-command.ts'
 import { registerPrdGate } from './host/commands/prd-gate.ts'
@@ -236,7 +236,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       } catch (error) {
         ctx.logger?.warn?.(`company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
       }
-      ensureSecondaryWorkspaceCatalog(ctx, cwd, workspace)
+      ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace)
     }
     const rel = relative(workspace, cwd)
     if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
@@ -308,7 +308,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
             report(staleWorkspacePathsFromRegistry(registry, existsSync))
             for (const entry of registry.list()) {
               if (typeof entry?.path === 'string' && entry.path !== '' && existsSync(entry.path)) {
-                ensureSecondaryWorkspaceCatalog(ctx, entry.path, workspace)
+                ensureSecondaryWorkspaceCatalog(ctx.logger, entry.path, workspace)
               }
             }
           }
@@ -320,25 +320,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     }
   } catch (error) {
     ctx.logger?.warn?.(`company-pack workspace 登记体检跳过（不影响运行）：${(error as Error).message}`)
-  }
-}
-
-/** 为已初始化公司盘的非启动工作区按需补建缺失的 `kb/deliverables-index.json`（BUG-444）。 */
-export function ensureSecondaryWorkspaceCatalog(
-  ctx: Context,
-  targetWorkspace: string,
-  primaryWorkspace: string,
-): void {
-  const normalized = canonicalPath(targetWorkspace)
-  if (normalized === '' || normalized === primaryWorkspace) return
-  if (!existsSync(join(normalized, '.dsh-company', 'kb'))) return
-  if (readCatalogState(normalized).status !== 'missing') return
-  try {
-    const result = regenerateCatalog(normalized)
-    for (const warning of result.warnings) ctx.logger?.warn?.(`company-pack: catalog skipped malformed entry: ${warning}`)
-    if (result.written) ctx.logger?.info?.(`company-pack: secondary catalog generated (${result.path})`)
-  } catch (error) {
-    ctx.logger?.warn?.(`company-pack: secondary catalog skipped (${(error as Error).message})`)
   }
 }
 

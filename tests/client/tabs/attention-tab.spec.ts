@@ -532,16 +532,24 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(textZh).toContain('（问询内容缺失）')
   })
 
-  it('BUG-438：useWorkspaces 标记已归档的会话条目从待办列表中排除且不扫描历史', async () => {
+  it('BUG-438：useWorkspaces 标记已归档的会话条目与非公司 preset（standard）会话一并从待办列表中排除', async () => {
     const live: LivePending[] = [
       { kind: 'approval', sessionId: 's-arch', id: 'apr-arch', what: '归档遗留审批', since: 1_000 },
+      { kind: 'approval', sessionId: 's-std', id: 'apr-std', what: '标准会话遗留审批', since: 1_500 },
       { kind: 'question', sessionId: 's-live', id: 'q-live', what: '活跃问询', since: 2_000 },
     ]
-    const useSessions = (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({
+    const useSessions = (selector: (state: {
+      byId: Record<string, unknown>
+      projectionsBySession?: Record<string, { values: Record<string, unknown> } | undefined>
+    }) => unknown) => selector({
       byId: {
         'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 10 },
         's-arch': { id: 's-arch', cwd: '/ws', updatedAt: 9 },
+        's-std': { id: 's-std', cwd: '/ws', updatedAt: 9 },
         's-live': { id: 's-live', cwd: '/ws', updatedAt: 8 },
+      },
+      projectionsBySession: {
+        's-std': { values: { agentPreset: 'standard' } },
       },
     })
     const useWorkspaces = (selector: (s: { readonly archivedSessionIds: readonly string[] }) => unknown) =>
@@ -554,5 +562,6 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     })))
     expect(host.textContent).toContain('活跃问询')
     expect(host.textContent).not.toContain('归档遗留审批')
+    expect(host.textContent).not.toContain('标准会话遗留审批')
   })
 })

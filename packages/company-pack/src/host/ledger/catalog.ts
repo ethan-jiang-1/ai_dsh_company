@@ -21,6 +21,7 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { catalogPath, readCatalogState } from './catalog-state.ts'
 import { plainFileProblem } from '../fs/safe-file.ts'
 import { ensureCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { canonicalPath } from '../run-bundle/paths.ts'
 import { emptyPresentedLedger, presentedOf, readPresentedLedger, type PresentedLedger } from './presented-ledger.ts'
 
 export { CATALOG_REL, catalogPath, readCatalog, readCatalogState, type CatalogReadState } from './catalog-state.ts'
@@ -220,4 +221,23 @@ export function regenerateCatalog(companyHome: string, presented?: PresentedLedg
     return { written: false, catalog: previous, path, warnings }
   }
   return { written: true, catalog, path, warnings }
+}
+
+/** 为已初始化公司盘的非启动工作区按需补建缺失的 `kb/deliverables-index.json`（BUG-444）。 */
+export function ensureSecondaryWorkspaceCatalog(
+  logger: { readonly info?: (msg: string) => void; readonly warn?: (msg: string) => void } | undefined,
+  targetWorkspace: string,
+  primaryWorkspace: string,
+): void {
+  const normalized = canonicalPath(targetWorkspace)
+  if (normalized === '' || normalized === primaryWorkspace) return
+  if (!existsSync(join(normalized, '.dsh-company', 'kb'))) return
+  if (readCatalogState(normalized).status !== 'missing') return
+  try {
+    const result = regenerateCatalog(normalized)
+    for (const warning of result.warnings) logger?.warn?.(`company-pack: catalog skipped malformed entry: ${warning}`)
+    if (result.written) logger?.info?.(`company-pack: secondary catalog generated (${result.path})`)
+  } catch (error) {
+    logger?.warn?.(`company-pack: secondary catalog skipped (${(error as Error).message})`)
+  }
 }
