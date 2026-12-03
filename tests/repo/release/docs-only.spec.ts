@@ -101,3 +101,13 @@ describe('手册同源判据（BUG-280）', () => {
     expect(manualProductProblem({ manual: '# 手写手册\n', version: cells.version, expectedTag: 'dsh-v0.2.1-rc.5' })).toContain('表头')
   })
 })
+
+describe('bump/prepare 自动联动契约', () => {
+  it('release.mjs 的 bump/build 接线了 staged index、gen-catalog 与 client 指纹', () => {
+    const code = readFileSync(join(ROOT, 'tools/release/release.mjs'), 'utf8')
+      .split('\n').filter(line => !line.trim().startsWith('//')).join('\n')
+    expect(code).toContain('updateStagedMarketIndex(')
+    expect(code).toContain("gen-catalog.mjs', '--write'")
+    expect(code).toContain('writeClientBuildFingerprint(ROOT)')
+  })
+})

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildMarketIndex, repositoryWebUrl, stablePublishTimestamp, unpublishedVersionInIndex } from '../../../tools/lib/release/market-index.mjs'
+import { buildMarketIndex, repositoryWebUrl, stablePublishTimestamp, unpublishedVersionInIndex, updateStagedMarketIndex } from '../../../tools/lib/release/market-index.mjs'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 const PACK = join(ROOT, 'packages/company-pack')
@@ -56,6 +56,31 @@ describe('插件市场 index（format 1）', () => {
     expect(unpublishedVersionInIndex({ index, staged: { version: manifest.version, requiresPublish: false } })).toBeUndefined()
     expect(unpublishedVersionInIndex({ index, staged: undefined as never })).toBeUndefined()
     expect(unpublishedVersionInIndex({ index, staged: { version: '9.9.9', requiresPublish: true } })).toBeUndefined()
+  })
+
+  it('bump 联动更新 staged 哨兵：同步 version/since/reason，非法输入闭门拒绝', () => {
+    const updated = updateStagedMarketIndex(
+      {
+        version: '0.11.12',
+        requiresPublish: true,
+        since: '2026-12-01',
+        reason: '索引声明的 0.11.12 尚未发布到 npm registry',
+      },
+      { version: '0.11.13', since: '2026-12-03' },
+    )
+    expect(updated).toEqual({
+      version: '0.11.13',
+      requiresPublish: true,
+      since: '2026-12-03',
+      reason: '索引声明的 0.11.13 尚未发布到 npm registry',
+    })
+    const untouchedReason = updateStagedMarketIndex(
+      { version: '0.11.12', requiresPublish: false, reason: 'keep 0.11.12 note' },
+      { version: '0.11.13' },
+    )
+    expect(untouchedReason.reason).toBe('keep 0.11.12 note')
+    expect(() => updateStagedMarketIndex(null as never, { version: '0.11.13' })).toThrow(TypeError)
+    expect(() => updateStagedMarketIndex({ version: '0.11.12' }, { version: 'bad' })).toThrow(TypeError)
   })
 })
 

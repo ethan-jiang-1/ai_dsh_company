@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-当前活跃问题 **0** 张。
+（2026-12-03 防绿转黄红三道前置护栏卡已结归档：`checks/gates/notes-supersession.mjs` 合入 `orphansAnyDoc` 活区零入链门禁 + `tests/checks/notes-supersession.test.mjs`、`tools/release/release.mjs` `--bump`/`--prepare` 自动联动 `market-index.staged.json`/`gen-catalog.mjs`/`writeClientBuildFingerprint`、`tests/repo/structure/layering.spec.ts` 扩扫 `tests/checks/*.test.mjs` 并封堵读取仓库根 gitignored `_dist/` 温床产物，同步 `notes/README.md` 与 `tests/README.md`；两轮 P5 独立盲审 PASS（0 blocker）；去向 = [三道护栏 Note](../../notes/implemented/process/2026-12-03-preventive-drift-rails.md)，卡片见[归档](../_archive/settled_issues/2026-12-03-preventive-drift-rail-hardening.md)。）
 
 （2026-12-03 12 维健康度全绿恢复与防漂移卡已结归档：`pnpm test` 并发退化/超时清零至 `32.64s`、96 篇 Note 验证收据清零并退 `FORMAT_ADOPTED` 收据豁免、`bugs/README.md` 流水归档、44 处 `silentCatch` 标净压零、`run-gates` 冷启动前置检查与 `dist-freshness` 指纹落后警示落地，三轮独立盲审 PASS；去向 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)，卡片见[归档](../_archive/settled_issues/2026-12-03-twelve-dim-green-recovery-and-drift-guard.md)。）
 

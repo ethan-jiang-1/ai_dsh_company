@@ -12,7 +12,7 @@
 ## 1. 五步
 
 ```sh
-# ① 选版本；改 package.json + CHANGELOG；market-index.json 自动重生成
+# ① 选版本；改 package.json + CHANGELOG；同步 market-index(.staged) 与 package-catalog
 pnpm release --bump patch        # 或 minor / major
 
 # ② 填 CHANGELOG 的“本版变化”（用户可见；删掉 TODO）
@@ -60,6 +60,7 @@ READY 是点态（只对 `--stamp` 的 commit 成立，之后提交再红是设�
 | 运行时兼容只看 `engines.dsh` | `pack-engines` 门禁 + release-smoke 真装 |
 | 版本/变化/手册/sha 必须同步 | `release-ready` 门禁 + `release --check` |
 | 每次交付有可追溯回执 | `_dist/release-manifest.json` |
+| 三道防漂前置护栏（孤儿/联动/温床） | `notes-supersession` + `layering` + [护栏 Note](../../notes/implemented/process/2026-12-03-preventive-drift-rails.md) |
 
 ## 5. 供应链（T8）
 

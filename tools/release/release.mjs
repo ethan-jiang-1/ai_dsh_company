@@ -19,9 +19,11 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
+import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
 import { releasePipelineFingerprint, sourceFingerprint } from '../lib/core/pack-source.mjs'
 import { expectedTag } from '../lib/core/pin.mjs'
 import { docsOnlyOutputProblem } from '../lib/release/docs-only.mjs'
+import { updateStagedMarketIndex } from '../lib/release/market-index.mjs'
 import { artifactAlignmentProblems, manualProductProblem, readinessProblems } from '../lib/release/readiness.mjs'
 
 const PACK = join(ROOT, 'packages/company-pack')
@@ -212,8 +214,14 @@ function bump(kind) {
     writeFileSync(changelogPath, index === -1 ? `${changelog.trimEnd()}\n\n${entry}` : `${changelog.slice(0, index)}${entry}${changelog.slice(index)}`)
   }
   // 版本唯一家 = package.json + CHANGELOG；release.md 不再复制版本号。
-  // 仓库根 market-index.json 是发布/托管物，版本必须与 package 同一步更新。
+  // 仓库根 market-index.json 与 staged 哨兵、package-catalog 生成物同一步联动，避免 bump 后漏更新。
   run(process.execPath, ['tools/release/market-index.mjs', '--prepare'])
+  const stagedPath = join(ROOT, 'market-index.staged.json')
+  if (existsSync(stagedPath)) {
+    const currentStaged = JSON.parse(readFileSync(stagedPath, 'utf8'))
+    writeFileSync(stagedPath, `${JSON.stringify(updateStagedMarketIndex(currentStaged, { version: next, since: today }), null, 2)}\n`)
+  }
+  run(process.execPath, ['tools/repo/gen-catalog.mjs', '--write'])
   console.log(`release: ${manifest.version} 就位；填 CHANGELOG.md 的 ${next} 条目后跑 --prepare`)
 }
 
@@ -221,6 +229,8 @@ function build() {
   run(process.execPath, ['./node_modules/typescript/bin/tsc', '-b', 'packages/company-pack'])
   run(join(ROOT, 'node_modules/.bin/tsdown'), [], { cwd: PACK })
   run(process.execPath, ['tools/release/export-dist.mjs'])
+  // 与 tools/dev/build-client.mjs 对齐：prepare 产出的 lib/ 同步刷新客户端指纹，避免后续 --verify 卡在 client-load-smoke。
+  writeClientBuildFingerprint(ROOT)
 }
 
 /**

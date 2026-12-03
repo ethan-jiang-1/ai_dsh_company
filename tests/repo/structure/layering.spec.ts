@@ -42,6 +42,31 @@ function specFiles(dir: string): string[] {
   return found
 }
 
+/** 收集 tests/checks/*.test.mjs（与 spec 一并受仓库根 _dist 禁读约束）。 */
+function checkTestFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith('.test.mjs'))
+    .map(entry => join(dir, entry.name))
+}
+
+const ROOT_DIST_PATTERNS: readonly RegExp[] = [
+  // 禁止测试读取仓库根 gitignored _dist/（tarball/manifest）；唯一允许例外是 tracked 的 `_dist/安装手册.md`。
+  /(?:join|resolve)\(\s*(?:ROOT|repoRoot|repositoryRoot|REPO_ROOT)\s*,\s*['"]_dist(?:['"]\s*(?!,\s*['"]安装手册\.md['"])|\/(?!安装手册\.md['"])[^'"]*['"])/,
+  /\$\{(?:ROOT|repoRoot|repositoryRoot|REPO_ROOT)\}\/_dist\/(?!安装手册\.md)/,
+  /(?:\.\.\/)+_dist\/(?!安装手册\.md)/,
+]
+
+export function gitignoredDistReadProblems(entries: readonly { readonly file: string; readonly text: string }[]): string[] {
+  const offenders: string[] = []
+  for (const { file, text } of entries) {
+    const code = text.split('\n').filter(line => !/^\s*\/\//.test(line)).join('\n')
+    if (ROOT_DIST_PATTERNS.some(pattern => pattern.test(code))) {
+      offenders.push(`${file} → 禁止读取仓库根 gitignored _dist/ 产物（请用 mkdtempSync 自建夹具，或仅读 tracked _dist/安装手册.md）`)
+    }
+  }
+  return offenders
+}
+
 describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
   it('回归层不许出现子进程 / 浏览器 / 网络 / 密钥', () => {
     const offenders: string[] = []
@@ -132,5 +157,26 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
     const guide = readFileSync(join(ROOT, 'docs/guides/dev-loop.md'), 'utf8')
     expect(guide, 'dev-loop 应指到 tests/README 的预算节').toContain('tests/README §验证分层与预算')
     expect(guide, 'dev-loop 不再保留 §9.1 空壳节').not.toContain('9.1 测试分层与预算')
+  })
+
+  it('回归与门禁自测一律不得读取仓库根 gitignored _dist/ 温床产物', () => {
+    const targets = [...specFiles(TESTS), ...checkTestFiles(join(TESTS, 'checks'))]
+      .filter(file => file !== SELF)
+      .map(file => ({ file: relative(ROOT, file), text: readFileSync(file, 'utf8') }))
+    expect(gitignoredDistReadProblems(targets)).toEqual([])
+
+    // 正负自证：temp 夹具与 tracked _dist/安装手册.md 允许；读仓库根 manifest / tgz / _dist 目录红。
+    expect(gitignoredDistReadProblems([
+      { file: 'ok-temp.ts', text: "readFileSync(join(staleRoot, '_dist/release-manifest.json'), 'utf8')" },
+      { file: 'ok-manual.ts', text: "cpSync(join(ROOT, '_dist/安装手册.md'), join(tmp, '_dist/安装手册.md'))" },
+      { file: 'ok-manual-3arg.ts', text: "readFileSync(join(ROOT, '_dist', '安装手册.md'), 'utf8')" },
+    ])).toEqual([])
+    expect(gitignoredDistReadProblems([
+      { file: 'bad-manifest.ts', text: "readFileSync(join(ROOT, '_dist/release-manifest.json'), 'utf8')" },
+      { file: 'bad-dir.ts', text: "readdirSync(join(repoRoot, '_dist'))" },
+      { file: 'bad-root-alias.ts', text: "readFileSync(join(repositoryRoot, '_dist/release-manifest.json'), 'utf8')" },
+      { file: 'bad-tmpl.mjs', text: 'readFileSync(`${ROOT}/_dist/foo.tgz`)' },
+      { file: 'bad-rel.mjs', text: "readFileSync('../../_dist/release-manifest.json', 'utf8')" },
+    ])).toHaveLength(5)
   })
 })

@@ -64,6 +64,33 @@ export function unpublishedVersionInIndex({ index, staged }) {
 }
 
 /**
+ * 随 `--bump` 同步更新 `market-index.staged.json`，避免包版本升了而 staged 哨兵仍指着旧版本。
+ * 纯函数，不碰磁盘；仅在 `staged.requiresPublish === true` 时顺带刷新 reason 里的旧版本号。
+ * @param {Record<string, unknown>} staged
+ * @param {{ version: string, since?: string }} next
+ */
+export function updateStagedMarketIndex(staged, { version, since }) {
+  if (!staged || typeof staged !== 'object' || Array.isArray(staged)) {
+    throw new TypeError('updateStagedMarketIndex: staged 必须是对象')
+  }
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new TypeError(`updateStagedMarketIndex: 非法版本号 ${JSON.stringify(version)}`)
+  }
+  const previous = typeof staged.version === 'string' ? staged.version : ''
+  const nextSince = typeof since === 'string' && since !== '' ? since : staged.since
+  let reason = staged.reason
+  if (staged.requiresPublish === true && typeof reason === 'string' && previous !== '') {
+    reason = reason.replaceAll(previous, version)
+  }
+  return {
+    ...staged,
+    version,
+    ...(nextSince === undefined ? {} : { since: nextSince }),
+    ...(reason === undefined ? {} : { reason }),
+  }
+}
+
+/**
  * 构造本包的 market index（一个插件、一个版本）。
  * @param {object} input
  * @param {object} input.manifest packages/company-pack/package.json

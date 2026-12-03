@@ -185,7 +185,7 @@ Status: <状态>
 | `notes-tree` | 顶层 lifecycle 闭集、二级 class 闭集、深度 3、文件名 `yyyy-mm-dd-slug.md`、根文件白名单、`INDEX.md` 红。 |
 | `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载、**三边（判据 = §五；全部 implemented，不按日期）**、新写 `## 验证` 无收据。 |
 | `notes-archive-seal` | `archived/` 只许 class 目录 + `AGENTS.md` + `manifest.json`；每件 sha256 与 manifest 一致；**append-only**（相对 HEAD 不许改/删已封存项）。 |
-| `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 目标豁免：冻结层不回写）。 |
+| `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 目标豁免：冻结层不回写）；且全部 `implemented` Note 至少有一条活区文档或其它 `implemented` Note 入链（`orphansAnyDoc === 0`；archived 不计数）。 |
 | `proposal-scheduled` | `proposed/` 只收已批 RFC：头部 12 个结构行内有「批准：」、`## 验收标准` 非空、状态仍是 `Status: proposed`。 |
 | `md-links` / `bare-path` | 活跃 Note 的相对链接可解析；路径不写裸仓库路径。扫描范围 = 活跃树 + `docs/` + `_backlog` 活区；`notes/archived/`、`_backlog/_archive/` 是冻结层，出链允许腐烂（`backlog-liveness` 仍单独查归档卡的 `去向=note` 落点）。 |
 
@@ -198,12 +198,12 @@ Status: <状态>
 
 ## 九、长期维护
 
-- **点查与漂移**：`pnpm notes:for <path>` 按 `Owns` + 正文链接出候选（含 archived）；`pnpm notes:drift` 看 owner 面是否在 Note 最后一次编辑后变过（git；未跟踪回退 mtime）；pin 没了/零入链/`## 验证` 收据候选由 `notes:audit` 单独报。三者都是待读队列，不是门禁。
+- **点查与漂移**：`pnpm notes:for <path>` 按 `Owns` + 正文链接出候选（含 archived）；`pnpm notes:drift` 看 owner 面是否在 Note 最后一次编辑后变过（git；未跟踪回退 mtime）；活区零入链（`orphansAnyDoc`）已进 `notes-supersession` 硬门禁，仅「note→note 零入链（`orphans`）」与 `pin` 缺席候选由 `notes:audit` 单独报。
 - **触碰即采用**：三边已全量强制；改到哪篇 Note，哪篇顺手把 `无 — 代价` 升成真 Pin、把 `## 验证` 收据收窄——不批量重写。
 - **写侧防复发**：新 Note 说「取代/部分取代」时，同 diff 做三件事——① 旧 implemented Note 文首加「被…取代」指针
   （旧文已无现行内容则 `git mv` 到 `archived/{class}/` 并封存）；② 新 Note 的 `## 备选方案` 载明旧决定；
   ③ archived 不回写，由新 Note 单侧承载指针。**没有回链的取代 = 未收口。**
-- **机械面**：`pnpm notes:audit`（只读工作表）枚举死路径、取代缺回链、零入链、状态行异常；归档的 `Archived:` 行与封条由 `notes-archive-seal` 硬查；
+- **机械面**：`pnpm notes:audit`（只读工作表）枚举死路径、取代缺回链、仅 note→note 零入链与活区零入链、状态行异常；归档的 `Archived:` 行与封条由 `notes-archive-seal` 硬查；
   它只出候选，不判语义、不删任何东西。
 - **语义面**：机制改口、大版本前、或机械面成片报红时，走
   [notes-consistency-audit](../.agents/skills/notes-consistency-audit/SKILL.md)，按「删 / 合并 / 归档 / 留」四分处置。

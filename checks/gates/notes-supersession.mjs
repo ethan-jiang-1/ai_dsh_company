@@ -3,31 +3,45 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
-import { supersessionBacklinks } from '../../tools/lib/session/notes-audit.mjs'
+import { auditNotes, collectCurrentDocs } from '../../tools/lib/session/notes-audit.mjs'
 
-// ── 取代回链门禁（notes-supersession，2026-10-30 立；2026-11-30 适配 class 双轴路径）──
-// 为什么：2026-10-30 notes 分诊发现「新文说取代、旧文没有回链」是反复出现的漂移形状——
-//   旧文仍以现行口吻留在 implemented，读者会照旧行动。写侧规则住 notes/README §九；
-//   本门只守一条可机械判的硬项：**implemented 旧文必须出现取代者的文件名**。
-//   archived 目标豁免（冻结层不回写，由新 Note 单侧承载）。
-// 判据：扫活跃树 implemented/**/*.md 中含「取代」的行；若该行链接另一篇 implemented Note，
-//   目标全文必须出现源文件名（`YYYY-MM-DD-<slug>`）；否则红并点名 file:line → target。
-// 负例留证（tests/checks/notes-supersession.test.mjs，临时树）：新文链旧文、旧文不提新文件名 → 红；
-//   旧文补一行文件名 → 绿；目标在 archived → 豁免。
-export function run({ root, ok, fail }) {
+// ── 取代回链与活区入链门禁（notes-supersession，2026-10-30 立；2026-11-30 适配 class 双轴；2026-12-03 并入零活文档入链拦截）──
+// 为什么：
+//   ① 2026-10-30 notes 分诊发现「新文说取代、旧文没有回链」是反复出现的漂移形状——
+//      旧文仍以现行口吻留在 implemented，读者会照旧行动；archived 目标豁免（冻结层不回写）。
+//   ② 2026-12-03 归档 _backlog/bugs/README.md 历史流水后，10 篇 implemented Note 悄然沦为零活文档入链孤儿，
+//      而 notes:audit 只作只读探针不拦 pnpm verify；把 orphansAnyDoc 并入本门禁（不新开第 75 门），防文档/归档删改静默产孤儿。
+// 判据：
+//   ① 扫活跃树 implemented/**/*.md 中含「取代」的行；若链接另一篇 implemented Note，目标全文必须出现源文件名（`YYYY-MM-DD-<slug>`）。
+//   ② 全部 implemented Note 至少有一条来自其它 implemented Note 或活区文档（collectCurrentDocs：AGENTS/README/docs/活跃 _backlog）的入链；archived 不计数。
+// 负例留证（tests/checks/notes-supersession.test.mjs，临时树）：① 新文链旧文、旧文不提新文件名 → 红；
+//   ② 孤儿 implemented Note 无任何活区文档/Note 入链 → 红；补入 docs/ 或另一篇 Note 入链 → 绿；archived 豁免。
+// 真树负例留证 2026-12-03：把一篇 implemented Note 唯一活区入链临时删去 → `FAIL notes-supersession: … 孤儿 implemented Note`；还原 → `PASS notes-supersession`。
+export function notesSupersessionProblems(root) {
   const { notes } = walkAgentNoteTree(root)
   const implemented = notes.filter(note => note.lifecycle === 'implemented')
   if (implemented.length === 0) {
-    fail('notes-supersession', 'notes/implemented 下 0 篇——取代回链门禁跑空就是假绿')
-    return
+    return { checked: 0, problems: ['notes/implemented 下 0 篇——取代回链与入链门禁跑空就是假绿'] }
   }
   const payload = implemented.map(note => ({ file: note.file, text: readFileSync(join(root, note.file), 'utf8') }))
-  const missing = supersessionBacklinks(payload)
-  if (missing.length === 0) {
-    ok(`notes-supersession ×${String(implemented.length)} 篇（取代均有回链）`)
+  const externalDocs = collectCurrentDocs(root)
+  const { rows, summary } = auditNotes(payload, { root, externalDocs })
+  const problems = [
+    ...rows.flatMap(row => {
+      const slug = (row.file.split('/').pop() ?? '').replace(/\.md$/, '')
+      return row.missingBacklinks.map(item => `${row.file}:${String(item.line)} → ${item.target} 缺 \`${slug}\` 指针`)
+    }),
+    ...summary.orphansAnyDoc.map(orphan => `${orphan} 孤儿 implemented Note（零任何当前文档/Note 入链——补入 docs/ 或相关 Note，或评估归档）`),
+  ]
+  return { checked: implemented.length, problems }
+}
+
+export function run({ root, ok, fail }) {
+  const { checked, problems } = notesSupersessionProblems(root)
+  if (problems.length === 0) {
+    ok(`notes-supersession ×${String(checked)} 篇（取代回链 + 活区入链齐全）`)
     return
   }
-  fail('notes-supersession', missing
-    .map(item => `${item.file}:${String(item.line)} → ${item.target} 缺 \`${(item.file.split('/').pop() ?? '').replace(/\.md$/, '')}\` 指针`)
-    .join('；'))
+  const head = problems.slice(0, 8).join('；')
+  fail('notes-supersession', `${head}${problems.length > 8 ? ` …共 ${String(problems.length)} 处` : ''}`)
 }
