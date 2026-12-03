@@ -2,22 +2,38 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 432；已分配 BUG-001..431。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 448；已分配 BUG-001..447。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-**活跃缺陷 0 张**（`BUG-425..430` 均已修毕带证迁入 `fixed_bugs/`；`BUG-431` 为误报已结）。
+**活跃缺陷 16 张**（2026-12-04 `679701f5` 管理者友好新界面多视角探索测试立案：`BUG-432..447`，只报不修，含 1 P0 / 11 P1 / 4 P2）：
 
-**既有活跃 0 张**（`BUG-412..423` 共 12 张已修毕带证迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)；UX/UI 二期批已全清）。
+- [BUG-432](BUG-432-pending-questions-shadow-settlement-leaks-answered-asks.md)（`P0` · `调查中` · 2026-12-04）— `pendingQuestions()` 读不存在的 `tool/result.data.callId` 与影子事件 `user-questions/answered`，导致所有已答问询永久滞留待办（真机观察窗已复现）。
+- [BUG-433](BUG-433-company-session-pulse-clears-timed-question-on-pending-result.md)（`P1` · `调查中` · 2026-12-04）— `companySessionPulse` 在 120s 定时 `ask_user_question` 超时 `tool/result(pending: true)` 时提前清零 `pendingSignoffs` 且漏增 `revision`。
+- [BUG-434](BUG-434-company-session-pulse-missing-real-delegation-tools.md)（`P1` · `调查中` · 2026-12-04）— `companySessionPulse` `DELEGATION_SPAWN_TOOLS` 漏掉 7 个真实委派工具并混入 3 个幽灵名。
+- [BUG-435](BUG-435-company-session-pulse-counts-blocked-aborted-delegations.md)（`P1` · `调查中` · 2026-12-04）— 被合规守卫拦截或中途取消的委派 `tool/call` 仍永久递增 `delegationCount`。
+- [BUG-436](BUG-436-approval-asked-never-cleared-on-turn-end-after-crash.md)（`P1` · `调查中` · 2026-12-04）— `companySessionPulse` 与 `pendingApprovals` 未在 `turn/end` 清算 `approval/asked`，中断恢复后永久卡死。
+- [BUG-437](BUG-437-stage-derivation-flickers-casual-chat-on-pending-question.md)（`P1` · `调查中` · 2026-12-04）— `deriveCompanySessionStage` 把任意 `pendingSignoffs > 0` 升格为 `initiative`，轻聊问询时界面闪现错态。
+- [BUG-438](BUG-438-cross-session-attention-includes-archived-sessions.md)（`P1` · `调查中` · 2026-12-04）— 跨会话待办历史扫描 `historyCandidates` 未排除已归档会话，点击「进入会话」触发 `clearArchivedCurrent` 踢出空白屏。
+- [BUG-439](BUG-439-strategy-button-leaks-into-non-company-sessions.md)（`P1` · `调查中` · 2026-12-04）— `StrategyButton` 缺公司角色守卫，向非公司 `standard` 会话泄漏策略按钮。
+- [BUG-440](BUG-440-sidebar-signal-hover-contrast-and-a11y-role-img.md)（`P1` · `调查中` · 2026-12-04）— 侧栏阶段信号与浅色悬停卡 `Tag[tone=info]` 未达 WCAG 对比度，且信号徽标缺 `role="img"` 致读屏失声。
+- [BUG-441](BUG-441-narrow-composer-left-slot-overflow-and-height-mismatch.md)（`P1` · `调查中` · 2026-12-04）— `390px` 窄屏与窄分栏下输入框左槽 `.tools` 在敲 `/` 或推进态双控件时水平溢出卡片。
+- [BUG-442](BUG-442-five-vp-presets-still-force-heavy-charter-journal-on-light-chat.md)（`P1` · `调查中` · 2026-12-04）— 除 CEO 外其余 5 位高管 persona 仍强制每场直聊起手读 `CHARTER` + 3 篇日记并收尾写日记。
+- [BUG-443](BUG-443-behavior-eval-corpus-contradicts-live-ceo-delegation-and-draft-rules.md)（`P1` · `调查中` · 2026-12-04）— 行为评估语料 `ceo-no-ghostwriting-cmo*` 与 `ceo-product-def-two-piece*` 与现行 CEO 委派/文档规则矛盾致合规律必红。
+- [BUG-444](BUG-444-multi-workspace-missing-deliverables-index-shows-false-error.md)（`P2` · `调查中` · 2026-12-04）— 多工作区下非启动工作区缺 `kb/deliverables-index.json`，HQ「台账与成品」误报红字「成品目录暂不可读」（真机观察窗已复现）。
+- [BUG-445](BUG-445-non-ceo-role-identity-lost-on-stage-and-hq-menu-dead-end.md)（`P2` · `调查中` · 2026-12-04）— 非 CEO 直聊进入推进/成品态后侧栏丢失角色身份，且空闲非 CEO 菜单「在总部查看进展」跳往 HQ 却被隐藏。
+- [BUG-446](BUG-446-hq-leaks-standard-sessions-and-active-delegations-zero-immediately.md)（`P2` · `调查中` · 2026-12-04）— HQ 未过滤非公司 `standard` 会话（污染计数且可启动非公司培养会话）及 `activeDelegations` 异步派发后毫秒归零。
+- [BUG-447](BUG-447-manager-copy-pluralization-scope-and-a11y-gaps.md)（`P2` · `调查中` · 2026-12-04）— 管理者文案与双语细节残留（英文单复数错、策略空态作用域写错、中文夹杂 `veto`/旧黑话、按钮无障碍名缺失）。
 
-**按根因聚类（供后续授权修复排期）**：
-- **组 A · 原语样式与窄屏/主题几何**（`BUG-412` + `BUG-413` + `BUG-414`）：上游 `HoverCard` / `Modal` / `SegmentedControl` / `Tag` 几何与主题契约错配；
-- **组 B · 跨会话/归档生命周期与资源协议**（`BUG-415` + `BUG-416`）：归档过滤、受控状态复位、资源 URI 作用域、台账口径与共享 `lib` 双语摘录；
-- **组 C · 对话流、右栏与高频表单/双签闭环**（`BUG-417` + `BUG-418` + `BUG-419`）：词法边界与 `surfaceOp`、保活搜索/空态与键盘无障碍、失焦竞态与审批焦点隔离；
-- **组 D · 需求规则互通、交付闸门与角色技能口径**（`BUG-420` + `BUG-421`）：`no-go` 互锁/中文分隔符/`defer` 语义漂移、`present` 闸门漏检与角色无检查工具诱导越界；
-- **组 E · v3 审计脚本与真实事件诊断**（`BUG-422` + `BUG-423`）：v3 `.dsh-company/` 与自定义 workspace 审计盲区/0 命中假绿、影子事件 `user-questions/request` 与队友/父子会话拓扑缺失。
+**按根因聚类（2026-12-04 新界面探索批，供后续授权排期）**：
+- **组 1 · 会话事件契约与待办/脉搏投影**（`BUG-432` + `BUG-433` + `BUG-434` + `BUG-435` + `BUG-436` + `BUG-437` + `BUG-446`）：`attention.ts` 与 `company-session-pulse.ts` 对真实 DSH v4 事件形状、timed 问询、异步委派工具集、失败拦截与 `turn/end` 结算未对齐；
+- **组 2 · 跨会话隔离、归档过滤与多工作区一致性**（`BUG-438` + `BUG-439` + `BUG-444` + `BUG-445`）：归档会话漏入跨会话待办、非公司 `standard` 会话穿透策略按钮与 HQ、非启动工作区缺成品索引、非 CEO 跨面谓词/身份错位；
+- **组 3 · 视觉对比度、窄屏几何、无障碍与双语文案**（`BUG-440` + `BUG-441` + `BUG-447`）：浅/深色信号与固定深底 HoverCard 对比度、`390px` 输入框左槽溢出、WAI-ARIA 标注与管理者术语/单复数收口；
+- **组 4 · 全员高管轻重分流与真模型评估语料对齐**（`BUG-442` + `BUG-443`）：其余 5 位高管直聊轻重分流同步，以及 Eval 语料与生产委派/草稿规则对齐。
+
+（历史已结：`BUG-425..430` 均已修毕带证迁入 `fixed_bugs/`，`BUG-431` 误报已结；`BUG-412..423` 共 12 张已修毕迁入 `fixed_bugs/`，去向 = [批次 Note](../../notes/archived/bug-fix/2026-11-28-round4-ux-and-runtime-bugfixes.md)。）
 
 
 历史已结批次交接日志（2026-11-12 至 2026-12-01）已归档至 [`_archive/fixed_bugs/README.md §历史修复交接批`](../_archive/fixed_bugs/README.md#历史修复交接批)。
