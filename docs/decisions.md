@@ -78,6 +78,7 @@
 | <a id="d77"></a>D77 | 12 维健康度收口（0.11.12）：强制 `pnpm run setup`、去客户端/宿主单例、封顶 74 门禁、瘦身常驻上下文与 R4 棘轮 | [12-dim remediation Note](../notes/archived/process/2026-11-30-12-dim-health-remediation.md) |
 | <a id="d78"></a>D78 | DSH 插件五台阶内化：对表（`tests/failure-classes.md`）= 唯一家，执行单 `test-asset-definition` 步骤 2 + 包层指针 = 触发点 | [五台阶 Note](../notes/implemented/testing/2026-11-30-dsh-five-step-ladder-gap-closure.md) |
 | <a id="d79"></a>D79 | notes/ 全量对齐 DSH：`{lifecycle}/{class}` 闭集 + 统一格式 + 归档哈希封存 + 四分处置 | [对齐 Note](../notes/implemented/process/2026-11-30-dsh-agent-note-alignment.md) |
+| <a id="d80"></a>D80 | 前道防逃逸四防线：全量面板 generator、pre-push 增量覆盖、工具面一致与规模基线 #11、探针脏环境默认红线与 `/slash` 走查 | [pre-push 覆盖](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md) · [前道守卫](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md) |
 
 ## 已退役
 
