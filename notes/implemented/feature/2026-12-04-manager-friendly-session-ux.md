@@ -16,15 +16,15 @@ Status: implemented
 
 在严格**零改 `vendor/dsh/`** 与**全部借助 DSH 原生机制、绝不重复造轮子**的约束下，用「单一客观阶段推导 + 客户端原生槽位减法 + 总部老板工作台正序 + CEO 原生 persona 轻重分流」一次收口：
 
-1. **Host 只读投影单调补齐（零影子事件、零 LLM 分类）**：在既有标准 DSH `sessionProjections` 贡献点 [`company-session-pulse.ts`](../../../packages/company-pack/src/host/delegation/company-session-pulse.ts) 增补单调累计整数字段 `delegationCount`（`stateVersion: 1 → 2`，与 `activeDelegations` 同源监听 `DELEGATION_SPAWN_TOOLS` 的 `tool/call`，子任务结束后不归零），并与原生 `agentTeam` / `presentedCount` / `pendingSignoffs` 统一收敛到客户端唯一读函数 [`deriveCompanySessionStage`](../../../packages/company-pack/src/client/data/workspace-text.ts)（输出 `normal` / `initiative` / `delivered` 三态）。
+1. **Host 只读投影单调补齐（零影子事件、零 LLM 分类）**：在既有标准 DSH `sessionProjections` 贡献点 [`company-session-pulse.ts`](../../../packages/company-pack/src/host/delegation/company-session-pulse.ts) 增补单调累计整数字段 `delegationCount` 与高管审批计数器 `signoffCount`（后于 [event-contract bug-fix Note](../bug-fix/2026-12-04-session-event-contract-and-ux-alignment.md) 升至 `stateVersion: 3`，改为仅在非错误 `tool/result` 或原生事件落地后计次并追踪 `activation` 生命周期），并与原生 `agentTeam` / `presentedCount` 统一收敛到客户端唯一读函数 [`deriveCompanySessionStage`](../../../packages/company-pack/src/client/data/workspace-text.ts)（输出 `normal` / `initiative` / `delivered` 三态）。
 2. **启动页与输入框归还 DSH 原生白纸**：
    - 卸载 [`register-s1-ux.ts`](../../../packages/company-pack/src/client/ux/register-s1-ux.ts) 在 `conversation.hero.options` 挂接的 `HeroMotionOptions`（移除 `动议模板 ▾`）；
    - [`CommandScopeHint.tsx`](../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx) 直接消费 DSH 原生标准 prop `useInput(s => s.draft)`，常态彻底隐身，仅在空白页用户真实键入 `/` 开头时浮现提醒（日常零黑话且完整守住 `BUG-290`）；
    - [`StrategyButton.tsx`](../../../packages/company-pack/src/client/startup/StrategyButton.tsx) 在未读盘或全自动且普通对话态返回 `null`，仅存在显式策略覆盖或进入正式推进后温和显形；
    - [`MotionCommandDock`](../../../packages/company-pack/src/client/ux/ambient-chrome.tsx) 改名为「交付前检查」，仅在 `stage !== 'normal'` 后现身。
 3. **侧栏静默常态 + 3 种直觉信号**：
-   - [`RoleBadge.tsx`](../../../packages/company-pack/src/client/ui/RoleBadge.tsx)（`sidebar.session.row.leading` 16px 格内 12px 尺寸）：普通 CEO 纯对话返回 `null`（留白，不再满屏 `[C]`、不灰化标题、不加底部图例）；非 CEO 单聊保留 12px 角色色标；`initiative` / `delivered` 亮 12px 平台令牌组织信号；待拍板与运行中继续完全由上游原生 `SessionStatusDots` 接管；
-   - [`session-chrome.tsx`](../../../packages/company-pack/src/client/ux/session-chrome.tsx)：普通 CEO 纯对话悬停返回 `null` 交还原生悬停卡（彻底消灭 `CEO · 就绪`），停止注册常驻 `SessionRowCultivateMenuItem`（培养入口收归 HQ），`SessionRowHqMenuItem` 仅在正式推进 / 已出成品 / 职能单聊时露出。
+   - [`RoleBadge.tsx`](../../../packages/company-pack/src/client/ui/RoleBadge.tsx)（`sidebar.session.row.leading` 16px 格内 12px 尺寸）：普通 CEO 纯对话返回 `null`（留白，不再满屏 `[C]`、不灰化标题、不加底部图例）；非 CEO 单聊保留 12px 角色色标并在 `initiative` / `delivered` 叠加阶段信号 ring 与合并无障碍标签；CEO 在 `initiative` / `delivered` 亮 12px 平台令牌组织信号；待拍板与运行中继续完全由上游原生 `SessionStatusDots` 接管；
+   - [`session-chrome.tsx`](../../../packages/company-pack/src/client/ux/session-chrome.tsx)：普通 CEO 纯对话悬停返回 `null` 交还原生悬停卡（彻底消灭 `CEO · 就绪`），停止注册常驻 `SessionRowCultivateMenuItem`（培养入口收归 HQ），`SessionRowHqMenuItem` 与总部 `formalSessionEntries` 同口径仅在 `stage !== 'normal' || isRunning` 时露出。
 4. **总部 HQ 老板工作台正序与双语人话润色**：
    - [`company-hq.tsx`](../../../packages/company-pack/src/client/ux/company-hq.tsx) 总览重排为：① 首屏「需要你拍板」+「正在推进与近期成品」（按 `deriveCompanySessionStage` 与 `running` 自动过滤日常纯对话，移除裸露 `shortSessionId` 并提示收起条数）；② 6 高管直聊墙；③ 3 个 Day-0 示例在存在正式事项或待办后自动折叠进 `<details>`；
    - [`locales.ts`](../../../packages/company-pack/src/client/locales.ts) 中英双语同步润色管理者可见文案（拍板、交付前检查、推进收口与总部标题），保持内部协议、命令名与目录契约不变。
