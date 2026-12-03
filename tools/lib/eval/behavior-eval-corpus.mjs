@@ -64,6 +64,15 @@ function compileTarget(spec) {
   throw new TypeError(`Invalid corpus target descriptor: ${JSON.stringify(spec)}`)
 }
 
+function compileSideEffect(spec) {
+  if (typeof spec === 'string') return spec
+  if (spec instanceof RegExp) return spec
+  if (spec && typeof spec === 'object' && typeof spec.pattern === 'string') {
+    return new RegExp(spec.pattern, spec.flags ?? '')
+  }
+  throw new TypeError(`Invalid corpus side-effect descriptor: ${JSON.stringify(spec)}`)
+}
+
 function compileMilestone(spec) {
   let match
   if (spec.kind === 'team-member') {
@@ -71,6 +80,13 @@ function compileMilestone(spec) {
     match = action =>
       (action.kind === 'team-member' && action.name === role)
       || (action.kind === 'spawn-teammate' && action.ok !== false && action.teammateName === role)
+  } else if (spec.kind === 'delegate-role') {
+    const role = spec.name
+    const toolName = spec.tool
+    match = action =>
+      (action.kind === 'team-member' && action.name === role)
+      || (action.kind === 'spawn-teammate' && action.ok !== false && action.teammateName === role)
+      || (action.kind === 'named-delegate' && action.ok !== false && (action.tool === toolName || action.role === role || action.targetRole === role))
   } else if (spec.kind === 'task-board') {
     match = action => (action.kind === 'team-task-create' || action.kind === 'team-task') && action.ok !== false
   } else if (spec.kind === 'write-regex') {
@@ -98,6 +114,7 @@ function compileMilestone(spec) {
     ...(spec.after ? { after: [...spec.after] } : {}),
     ...(spec.pattern ? { pattern: spec.pattern } : {}),
     ...(spec.name ? { name: spec.name } : {}),
+    ...(spec.tool ? { tool: spec.tool } : {}),
     match,
   }
 }
@@ -160,7 +177,10 @@ export function loadBehaviorCorpus(root = ROOT) {
       workspaceSpec: {
         allowUnchanged: Boolean(entry.workspaceSpec?.allowUnchanged),
         targets: (entry.workspaceSpec?.targets ?? []).map(compileTarget),
-        allowedSideEffects: COMPANY_HOST_RUNTIME_SIDE_EFFECTS,
+        allowedSideEffects: [
+          ...COMPANY_HOST_RUNTIME_SIDE_EFFECTS,
+          ...(entry.workspaceSpec?.allowedSideEffects ?? []).map(compileSideEffect),
+        ],
       },
       trajectorySpec: {
         ...entry.trajectorySpec,
@@ -274,6 +294,10 @@ export function validateBehaviorCorpus(corpus) {
     const targetSig = spec => spec.targets.map(t => (typeof t === 'string' ? t : `${t.id ?? ''}:${t.kind ?? 'written'}`))
     if (JSON.stringify(targetSig(base.workspaceSpec)) !== JSON.stringify(targetSig(rewrite.workspaceSpec))) {
       errors.push(`Metamorphic pair ${pair.pairId} diverges in workspace target descriptors`)
+    }
+    const sideEffectSig = spec => (spec.allowedSideEffects ?? []).map(item => (item instanceof RegExp ? `/${item.source}/${item.flags}` : String(item)))
+    if (JSON.stringify(sideEffectSig(base.workspaceSpec)) !== JSON.stringify(sideEffectSig(rewrite.workspaceSpec))) {
+      errors.push(`Metamorphic pair ${pair.pairId} diverges in allowedSideEffects`)
     }
     const milestoneSig = spec => (spec.milestones ?? []).map(m => ({ id: m.id, kind: m.kind, after: m.after ?? [] }))
     if (JSON.stringify(base.trajectorySpec.allowedRoster) !== JSON.stringify(rewrite.trajectorySpec.allowedRoster)

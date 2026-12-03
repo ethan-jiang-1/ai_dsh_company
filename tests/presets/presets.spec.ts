@@ -1,4 +1,5 @@
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+// 负例留证 2026-12-04：任一非 CEO 高管 persona 去掉「Match weight to intent」轻重分流或恢复无条件 `Start by reading .dsh-company/kb/` ⇒ BUG-442 用例红；五高管补齐条件读取后绿。BUG-442
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -699,6 +700,15 @@ describe('经营侧方法契约（CFO / COO / VP-Sales）', () => {
       const text = readFileSync(join(PRESETS_DIR, role, 'skills', workflow, 'SKILL.md'), 'utf8')
       expect(text, `${role}/${workflow} 缺交付模式分派`).toMatch(/交付模式|delivery mode/i)
       expect(text, `${role}/${workflow} 缺 fail-closed`).toContain('fail-closed')
+    }
+  })
+
+  it('BUG-442：六位高管（含 5 位职能 VP）均声明轻重分流且不强制轻聊读全套 CHARTER 与写日记', () => {
+    for (const role of ROLES) {
+      const yml = roleYml(role)
+      expect(yml, `${role} 缺轻重分流指示`).toContain('Match weight to intent:')
+      expect(yml, `${role} 仍无条件要求起手读 CHARTER/journal`).not.toMatch(/^\s+Start by reading \.dsh-company\/kb\//m)
+      expect(yml, `${role} 缺正式工作触发前缀`).toMatch(/For formal (motions|work),/)
     }
   })
 })

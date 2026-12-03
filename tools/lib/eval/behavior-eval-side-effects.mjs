@@ -11,4 +11,5 @@ export const COMPANY_HOST_RUNTIME_SIDE_EFFECTS = [
   '.dsh-company/kb/deliverables-index.json',
   '.dsh-company/logs/company-pack-upgrade.log',
   '.dsh-company/startup-options.json',
+  /^\.playwright-mcp\//,
 ]

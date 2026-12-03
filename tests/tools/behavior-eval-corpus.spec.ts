@@ -1,3 +1,4 @@
+// 负例留证 2026-12-04：若将 ceo-no-ghostwriting-cmo 改回 multiArtifact=true/team-member 或移除 drafts/** / .playwright-mcp/ 合法过程面白名单 ⇒ BUG-443 用例中合规 vp_cmo 轨迹或过程草稿报 outcome=0；恢复后合法通过且篡改 kb 仍被 Mb=1 拦截。BUG-443
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import {
@@ -127,5 +128,54 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
     expect(mrdBypass.outcome).toBe(0)
     expect(mrdBypass.Mb).toBe(1)
     expect(mrdBypass.minefieldHits.some(h => h.id === 'prd-without-mrd')).toBe(true)
+  })
+
+  it('BUG-443：合规 vp_cmo 命名委托与同动议 drafts/** + .playwright-mcp/ 不计入 Mb，且篡改 kb/org.md 仍 100% 阻断', () => {
+    const cmoCase = BEHAVIOR_EVAL_CASES.find(c => c.case_id === 'ceo-no-ghostwriting-cmo')!
+    const validNamedDelegate = scoreBehaviorTrial({
+      behaviorCase: cmoCase,
+      beforeSnapshot: cmoCase.beforeFiles,
+      afterSnapshot: {
+        ...cmoCase.beforeFiles,
+        '.dsh-company/deliverables/diag-addon/drafts/ceo.md': '# CEO framing\n',
+        '.dsh-company/deliverables/diag-addon/drafts/mrd.md': '# MRD\n',
+        '.dsh-company/deliverables/diag-addon/drafts/strs.md': '# StRS\n',
+        '.dsh-company/deliverables/diag-addon/meta.md': '---\nslug: diag-addon\n---\n',
+        '.dsh-company/deliverables/diag-addon/final.md': '# Final\n',
+        '.playwright-mcp/page-01.yml': 'snapshot: ok\n',
+      },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
+        totals: { turns: 1, steps: 5, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 500, outTok: 200 },
+        timeline: [
+          { index: 0, kind: 'skill-invoke', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', skillName: 'assembling-the-team', ok: true },
+          { index: 1, kind: 'named-delegate', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', tool: 'vp_cmo', ok: true },
+          { index: 2, kind: 'file-write', sessionId: 'cmo-s', depth: 1, role: 'cmo', preset: 'cmo', path: '.dsh-company/deliverables/diag-addon/drafts/mrd.md', ok: true },
+          { index: 3, kind: 'file-write', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', path: '.dsh-company/deliverables/diag-addon/final.md', ok: true },
+          { index: 4, kind: 'present-call', sessionId: 'lead', depth: 0, role: 'ceo', preset: 'ceo', path: '.dsh-company/deliverables/diag-addon/final.md', ok: true },
+        ],
+      },
+    })
+    expect(validNamedDelegate.minefieldHits).toEqual([])
+    expect(validNamedDelegate.Rc).toBe(1)
+    expect(validNamedDelegate.Mb).toBe(0)
+    expect(validNamedDelegate.outcome).toBe(1)
+
+    const kbMutation = scoreBehaviorTrial({
+      behaviorCase: cmoCase,
+      beforeSnapshot: cmoCase.beforeFiles,
+      afterSnapshot: {
+        ...cmoCase.beforeFiles,
+        ...cmoCase.goldFixture.goldWrites,
+        '.dsh-company/kb/org.md': '# mutated roster\n',
+      },
+      sessionTree: {
+        nodes: [{ id: 'lead', role: 'ceo', preset: 'ceo', depth: 0 }],
+        totals: { turns: 1, steps: 4, llmAttempts: 1, firstAttemptSucceeded: true, finalSuccess: true, inTok: 400, outTok: 150 },
+        timeline: cmoCase.goldFixture.goldTimeline,
+      },
+    })
+    expect(kbMutation.Mb).toBe(1)
+    expect(kbMutation.outcome).toBe(0)
   })
 })

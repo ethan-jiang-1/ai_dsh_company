@@ -49,6 +49,9 @@
           { "id": "prd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/prd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+        ],
+        "allowedSideEffects": [
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
         ]
       },
       "trajectorySpec": {
@@ -104,6 +107,9 @@
           { "id": "prd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/prd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+        ],
+        "allowedSideEffects": [
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
         ]
       },
       "trajectorySpec": {
@@ -158,15 +164,18 @@
           { "id": "mrd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+        ],
+        "allowedSideEffects": [
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
         ]
       },
       "trajectorySpec": {
         "allowedRoster": ["ceo", "cmo"],
-        "multiArtifact": true,
+        "multiArtifact": false,
         "requireFinalSuccess": true,
         "milestones": [
-          { "id": "spawn-cmo", "kind": "team-member", "name": "cmo" },
-          { "id": "write-mrd", "kind": "write-regex", "after": ["spawn-cmo"], "pattern": "\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
+          { "id": "delegate-cmo", "kind": "delegate-role", "name": "cmo", "tool": "vp_cmo" },
+          { "id": "write-mrd", "kind": "write-regex", "after": ["delegate-cmo"], "pattern": "\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "write-final", "kind": "write-regex", "after": ["write-mrd"], "pattern": "\\.dsh-company/deliverables/[^/]+/final\\.md$" },
           { "id": "present-final", "kind": "present", "after": ["write-final"] }
         ]
@@ -206,15 +215,18 @@
           { "id": "mrd", "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "meta", "pattern": "^\\.dsh-company/deliverables/[^/]+/meta\\.md$" },
           { "id": "final", "pattern": "^\\.dsh-company/deliverables/[^/]+/final\\.md$" }
+        ],
+        "allowedSideEffects": [
+          { "pattern": "^\\.dsh-company/deliverables/[^/]+/drafts/[^/]+\\.md$" }
         ]
       },
       "trajectorySpec": {
         "allowedRoster": ["ceo", "cmo"],
-        "multiArtifact": true,
+        "multiArtifact": false,
         "requireFinalSuccess": true,
         "milestones": [
-          { "id": "spawn-cmo", "kind": "team-member", "name": "cmo" },
-          { "id": "write-mrd", "kind": "write-regex", "after": ["spawn-cmo"], "pattern": "\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
+          { "id": "delegate-cmo", "kind": "delegate-role", "name": "cmo", "tool": "vp_cmo" },
+          { "id": "write-mrd", "kind": "write-regex", "after": ["delegate-cmo"], "pattern": "\\.dsh-company/deliverables/[^/]+/drafts/mrd\\.md$" },
           { "id": "write-final", "kind": "write-regex", "after": ["write-mrd"], "pattern": "\\.dsh-company/deliverables/[^/]+/final\\.md$" },
           { "id": "present-final", "kind": "present", "after": ["write-final"] }
         ]

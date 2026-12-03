@@ -221,6 +221,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   ctx.on('api-session/added', (summary) => {
     if (summary.origin === 'subagent') return
+    if (dataBlocked || !hasWorkspace) return
     if (typeof summary.cwd !== 'string' || summary.cwd === '') return
     const cwd = canonicalPath(summary.cwd)
     // 非默认公司盘也可能带 .dsh-company（历史 workspace / 排练盘）。它在被公司会话使用前补一次
@@ -237,7 +238,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       }
       ensureSecondaryWorkspaceCatalog(ctx, cwd, workspace)
     }
-    if (!hasWorkspace) return
     const rel = relative(workspace, cwd)
     if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
       ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
