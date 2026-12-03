@@ -179,6 +179,8 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         (footerBtn as HTMLButtonElement).click()
       }
     })
+    const checksBtn = container.querySelector('[data-company-checks-menu]') as HTMLButtonElement | null
+    expect(checksBtn?.querySelector('span[aria-hidden="true"]')?.textContent).toBe('▾')
     pickMenuItem('[data-company-checks-menu]', zh['dock.action.attention'].replace('{count}', '1'))
     const composerBtn = container.querySelector('[data-company-composer-dock] button, [data-company-composer-dock] [role="button"]') as HTMLElement | null
     act(() => { composerBtn?.click() })

@@ -419,4 +419,32 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(heroTitle, '找不到 .wk-hero-title-group 规则').toBeDefined()
     expect(heroTitle!.body).toContain('min-width: 0')
   })
+
+  // 负例留证 2026-12-04：① .wk-session-signal 回退静态绿/蓝且 .wk-session-pulse 漏覆写 [data-tone='info'] ⇒ BUG-440 红；② .wk-command-scope-hint 写 flex-shrink: 0 或 .wk-strategy-button 高 32px 且缺 min-width: 0 ⇒ BUG-441 红；修复并清理 .wk-hero-options 后全绿。BUG-440 / BUG-441
+  it('BUG-440 / BUG-441：侧栏信号与深底悬停卡高对比、窄屏左槽可收缩省略且与原生 28px 对齐、清理死类 .wk-hero-options', () => {
+    const parsed = rules(STYLES)
+    const sigInit = parsed.find(r => r.selector === ".wk-session-signal[data-company-signal='initiative']")
+    const sigDeliv = parsed.find(r => r.selector === ".wk-session-signal[data-company-signal='delivered']")
+    expect(sigInit?.body).toContain('color-mix(')
+    expect(sigInit?.body).toContain('--dsw-alias-state-business-primary')
+    expect(sigDeliv?.body).toContain('color-mix(')
+    expect(sigDeliv?.body).toContain('--dsw-alias-state-success-primary')
+
+    const pulseInfo = parsed.find(r => r.selector === ".wk-session-pulse [data-tone='info']")
+    expect(pulseInfo?.body).toContain('--dsw-static-deepseek-300')
+
+    const hint = parsed.find(r => r.selector === '.wk-command-scope-hint')
+    expect(hint?.body).toContain('min-width: 0')
+    expect(hint?.body).toContain('flex: 0 1 auto')
+    expect(hint?.body).toContain('text-overflow: ellipsis')
+    expect(hint?.body).not.toContain('flex-shrink: 0')
+
+    const stratBtn = parsed.find(r => r.selector === '.wk-strategy-button')
+    expect(stratBtn?.body).toContain('height: 28px')
+    expect(stratBtn?.body).toContain('min-width: 0')
+    expect(stratBtn?.body).toContain('flex: 0 1 auto')
+    expect(stratBtn?.body).toContain('overflow: hidden')
+
+    expect(STYLES).not.toContain('.wk-hero-options')
+  })
 })

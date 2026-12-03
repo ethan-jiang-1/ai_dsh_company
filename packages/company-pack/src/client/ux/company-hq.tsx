@@ -856,7 +856,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 {t(ATTENTION_KEYS[item.kind])}
                               </Tag>
                               <span className="wk-hq-row-label" title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
-                              <Button size="sm" variant="ghost" onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`${t('hq.openSession')}: ${formatAttentionWhat(item, t)}`}
+                                onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}
+                              >
                                 {t('hq.openSession')}
                               </Button>
                             </div>
@@ -869,7 +874,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       <div className="wk-hq-card-head">
                         <div className="wk-hq-card-title">{t('hq.sessionsHeading')}</div>
                         {formalSessionEntries.hiddenCasual > 0 ? (
-                          <span className="wk-meta">{t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })}</span>
+                          <span className="wk-meta">
+                            {formalSessionEntries.hiddenCasual === 1
+                              ? t('hq.sessionsHiddenCasualOne')
+                              : t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })}
+                          </span>
                         ) : null}
                       </div>
                       {formalSessionEntries.entries.length === 0 ? (
@@ -908,7 +917,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 ) : null}
                                 <span className="wk-hq-row-label" title={displayLabel}>{displayLabel}</span>
                                 <Tag tone={statusTone}>{statusLabel}</Tag>
-                                <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`${t('hq.openSession')}: ${displayLabel}`}
+                                  onClick={() => { openSession(item.id) }}
+                                >
                                   {t('hq.openSession')}
                                 </Button>
                               </div>

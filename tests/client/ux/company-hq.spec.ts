@@ -12,6 +12,7 @@
 // 负例留证 2026-11-28：CompanyHqPage 渲染 DeliverablesTab / LedgerTab 时漏传 useProjection ⇒ companySessionPulse 递增后 readCatalog / readLedger 均停留在 1 次不重读（BUG-409）；透传 primarySession 投影后绿。BUG-409
 // 负例留证 2026-11-28：CompanyHqPage 会话列表直接消费 displayTitle 且仅对 blank=true 滤目录名 ⇒ 冷启动非空白未命名会话露出 company-workspace 目录名（BUG-410）；改按上游 title 口径过滤目录名/ID 兜底后绿。BUG-410
 // 负例留证 2026-12-04：CompanyHqPage sessionSummaryList 未过滤 standard 非公司预设且 HqCultivationWorkshop 把 standard 当可创建目标 ⇒ 普通会话混入 HQ 正式事项或拿 standard 建培养会话，BUG-446 用例红；加 isRoleId 守卫后绿。BUG-446
+// 负例留证 2026-12-04：HQ 行内「进入会话」按钮缺区分 aria-label 且 hiddenCasual=1 用复数 ⇒ BUG-447 用例红；补齐单数键与 aria-label 后绿。BUG-447
 import { act, createElement, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1143,7 +1144,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(labels).not.toContain('随口问个概念')
     expect(labels).not.toContain('CFO 新会话')
     expect(labels).not.toContain(zh['hq.sessionUntitled'])
-    expect(host.textContent).toContain(zh['hq.sessionsHiddenCasual'].replace('{count}', '1'))
+    expect(host.textContent).toContain(zh['hq.sessionsHiddenCasualOne'])
+    expect(host.querySelector(`button[aria-label="${zh['hq.openSession']}: 8.8 折审批"]`)).not.toBeNull()
     expect(host.querySelector('[data-wk-role="ceo"]')).not.toBeNull()
     expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
 

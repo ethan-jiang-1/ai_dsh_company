@@ -2,6 +2,7 @@
 // 负例留证 2026-11-27：DeliverablesView 直接使用未回正的 filter state ⇒ 台账外/未 present 归零隐藏按钮后画面卡死在空态（BUG-395）；还原后绿。BUG-395
 // 负例留证 2026-11-27：DeliverablesView 未订阅 deliverablesFocusStore ⇒ 从 final.md 点核对草稿跳转成品面板时无对应动议高亮且隐藏筛选不复位（BUG-398）；还原后绿。BUG-398
 // 负例留证 2026-11-27：formatGeneratedAt 无视中文语言硬编码 'UTC' ⇒ 中文界面头部仍印 'UTC'（BUG-397）；按 locale 格式化后绿。BUG-397
+// 负例留证 2026-12-04：DeliverablesView 英文单数成品数仍用 deliverables.totalSuffix ⇒ 显示 "Total 1 deliverables"，BUG-447 用例红；切 deliverables.totalSuffixOne 后绿。BUG-447
 /**
  * 成品页签与目录解析的完整 keyless 判据（错误态、筛选、焦目标、契约与 zh/en 实时切语）。
  */
@@ -658,5 +659,18 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: stableCatalog, sessionId: 's1' as never, openFinal: () => {}, t: tEn })) })
     expect(viewHost.textContent).toContain('Date missing')
     expect(viewHost.textContent).not.toContain('日期未记')
+  })
+
+  it('BUG-447：英文单数条目（1 份）渲染 "Total 1 deliverable" 而非复数 deliverables', () => {
+    const singleCatalog = parseCatalog(JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-04T01:00:00Z',
+      entries: [
+        { slug: 'single-brief', kickoff: '2026-12-04', type: 'production', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: 'deliverables/single-brief/final.md', summary: 'One item', ledgered: true, presented: true, metaProblem: null },
+      ],
+    }))!
+    const html = renderToStaticMarkup(createElement(DeliverablesView, { catalog: singleCatalog, sessionId: 's1' as never, openFinal: () => {}, t: tEn }))
+    expect(html).toContain('Total <strong>1</strong> deliverable')
+    expect(html).not.toContain('<strong>1</strong> deliverables')
   })
 })

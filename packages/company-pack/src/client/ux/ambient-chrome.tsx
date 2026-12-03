@@ -201,7 +201,7 @@ export function MotionCommandDock({
             data-company-checks-menu=""
             onClick={() => { setOpen(prev => !prev) }}
           >
-            {t('dock.checksButton')} ▾
+            {t('dock.checksButton')} <span aria-hidden="true">▾</span>
           </Button>
         )}
       />

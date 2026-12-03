@@ -79,15 +79,17 @@ const CSS = `
 .wk-role-badge[data-wk-role][data-company-signal='delivered'] {
   box-shadow: 0 0 0 1.5px var(--dsw-alias-state-success-primary);
 }
-/* 侧栏行首组织进展信号（12px 严格落入 16px 座位，纯平台令牌） */
+/* 侧栏行首组织进展信号（12px 严格落入 16px 座位，纯平台令牌；双主题混向主文本墨色保 >=3.0:1 对比，BUG-440） */
 .wk-session-signal {
   background: transparent;
 }
 .wk-session-signal[data-company-signal='initiative'] {
-  color: var(--dsw-static-blue-600);
+  color: var(--dsw-alias-state-business-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 72%, var(--dsw-alias-label-primary));
 }
 .wk-session-signal[data-company-signal='delivered'] {
-  color: var(--dsw-static-green-500);
+  color: var(--dsw-alias-state-success-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 65%, var(--dsw-alias-label-primary));
 }
 
 /* 整窗角色色条（角色身份 UX · C 段）：当前会话有角色时，窗口最顶出现一条品牌色细带
@@ -741,17 +743,20 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
    口诀更新：琥珀喊你和记账（三档橙），三蓝干活分深浅，绿色是人。
    ⚠ 深底注意：blue-800 rgb(30,64,175) 饱和蓝暗底可见；deepseek-800 以下禁用（暗底隐身）。 */
 
-/* guide 条目旧声明已整合到 L960+ 卡片规则；此处补充命令范围提示样式（BUG-398）。 */
+/* guide 条目旧声明已整合到 L960+ 卡片规则；此处补充命令范围提示样式（BUG-398 / BUG-441 窄视口防溢）。 */
 .wk-command-scope-hint {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 4px;
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 28px;
   white-space: nowrap;
-  flex-shrink: 0;
 }
 .wk-deliverable-row[data-highlighted='true'] {
   background: var(--dsw-alias-interactive-bg-active);
@@ -876,7 +881,7 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 32px;
+  height: 28px;
   padding: 0 10px;
   border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-lg);
@@ -885,6 +890,9 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
   max-width: 220px;
 }
 .wk-strategy-button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
@@ -893,7 +901,7 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   color: var(--dsw-alias-label-primary);
 }
 .wk-strategy-button-glyph { display: inline-flex; flex: none; }
-.wk-strategy-button-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-strategy-button-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .wk-strategy-panel { max-width: 560px; display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 12px; }
 .wk-strategy-heading { margin: 0 0 2px; font-size: 14px; font-weight: 500; color: var(--dsw-alias-label-primary); }
@@ -948,7 +956,6 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 .wk-strategy-reset:disabled { opacity: .5; cursor: default; }
 
 /* ── Wave S1 原生扩展槽样式（web-styling：0.5px 边框，字重 <= 500，纯 --dsw-alias-*） ── */
-.wk-hero-options,
 .wk-motion-trigger {
   display: inline-flex;
   align-items: center;
@@ -1697,6 +1704,10 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 .wk-session-pulse-tag-outline {
   color: var(--dsw-static-neutral-bluish-300);
   border-color: var(--dsw-static-neutral-bluish-600);
+}
+.wk-session-pulse [data-tone='info'] {
+  color: var(--dsw-static-deepseek-300);
+  background: color-mix(in srgb, var(--dsw-static-deepseek-400) 16%, transparent);
 }
 .wk-session-pulse-id {
   display: inline-flex;

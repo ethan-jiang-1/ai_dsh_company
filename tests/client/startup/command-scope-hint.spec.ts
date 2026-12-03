@@ -134,6 +134,7 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
   // BUG-293 的教训：注册体用例此前只断言 id/order/sessionId，于是「组件本身能用」与「真实注入的面」
   // 两半各自绿、拼起来崩。判据必须**渲染 inject 的真实产物**。
   // 负例留证 2026-11-22：把 inject 恢复成 list: undefined as never 后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 1 failed / 3 passed；接回真实 list 后 4/4 绿。BUG-293
+// 负例留证 2026-12-04：CommandScopeHint 去掉 role="status" ⇒ 空白页键入 `/` 时读屏失去状态播报，BUG-441 用例红；还原后绿。BUG-441
   it('真实 SlotTestRuntime inject 产物经 SlotRenderer 渲染（BUG-293）：blank=true 出提示，blank=false 不出，且 dispose 零残留', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
@@ -179,9 +180,10 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
       // 空白态默认草稿为空：常态彻底隐身，不渲染任何黑话
       expect(view.container.textContent?.trim()).toBe('')
 
-      // 用户在空白页真的键入 `/` 开头时才浮现提醒（BUG-290）
+      // 用户在空白页真的键入 `/` 开头时才浮现提醒（BUG-290 + BUG-441 status role）
       await setDraftAndRerender('/req check')
       expect(view.container.textContent).toContain(zh['command.scopeHint'])
+      expect(view.container.querySelector('.wk-command-scope-hint')?.getAttribute('role')).toBe('status')
 
       await act(async () => {
         harness.sessions.list.update((draft) => {

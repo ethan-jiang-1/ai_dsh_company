@@ -208,7 +208,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
       {counts.total > 0 ? (
         <>
           <div className="wk-catalog-summary" aria-label={t('deliverables.statsAria')}>
-            <span>{t('deliverables.totalPrefix')} <strong>{counts.total}</strong> {t('deliverables.totalSuffix')}</span>
+            <span>{t('deliverables.totalPrefix')} <strong>{counts.total}</strong> {counts.total === 1 ? t('deliverables.totalSuffixOne') : t('deliverables.totalSuffix')}</span>
             {counts.presented > 0 && <Tag tone="success">{t('deliverables.presented', { count: counts.presented })}</Tag>}
             {counts.notPresented > 0 && <Tag tone="warning">{t('deliverables.notPresented', { count: counts.notPresented })}</Tag>}
             {counts.unledgered > 0 && <Tag tone="warning">{t('deliverables.unledgered', { count: counts.unledgered })}</Tag>}

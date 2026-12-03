@@ -823,8 +823,46 @@ try {
       }
     }
 
-    // Mobile 390x844 HQ geometry guard (light + dark): closes BUG-387/402/414 narrow overflow blindspot
+    // Mobile 390x844 HQ + narrow slash-hint composer geometry guard (light + dark): closes BUG-387/402/414/441 narrow overflow blindspots
     await handle.setViewport(390, 844);
+    await applyTheme('light');
+    const narrowSlashCheck = await evaluate(`(() => {
+      const editable = document.querySelector('[data-composer-input][contenteditable="true"]');
+      if (editable === null) return { skipped: true };
+      editable.focus();
+      document.execCommand('selectAll', false);
+      document.execCommand('insertText', false, '/req');
+      return { skipped: false };
+    })()`);
+    if (narrowSlashCheck?.skipped === false) {
+      await waitForCondition(`document.querySelector('.wk-command-scope-hint') !== null`, 1500, 60);
+      const slashGeom = await evaluate(`(() => {
+        const hint = document.querySelector('.wk-command-scope-hint');
+        const card = hint?.closest('form') ?? hint?.closest('[class*="card"]') ?? document.querySelector('[data-conversation-region="composer"]');
+        const hintRect = hint ? hint.getBoundingClientRect() : null;
+        const cardRect = card ? card.getBoundingClientRect() : null;
+        const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+        return {
+          present: hint !== null,
+          docOverflow,
+          overflowedCard: hintRect !== null && cardRect !== null && hintRect.right > cardRect.right + 1,
+          hintRight: hintRect ? Math.round(hintRect.right) : 0,
+          cardRight: cardRect ? Math.round(cardRect.right) : 0,
+        };
+      })()`);
+      layoutChecks.push({ surface: 'composer-slash-390', viewport: '390x844', theme: 'light', ...slashGeom });
+      if (slashGeom?.present !== true) layoutFailures.push('composer-slash-390: .wk-command-scope-hint did not render');
+      if (slashGeom?.docOverflow === true) layoutFailures.push('composer-slash-390: docOverflow');
+      if (slashGeom?.overflowedCard === true) layoutFailures.push(`composer-slash-390: overflowedCard (${String(slashGeom?.hintRight)} > ${String(slashGeom?.cardRight)})`);
+      await evaluate(`(() => {
+        const editable = document.querySelector('[data-composer-input][contenteditable="true"]');
+        if (editable !== null) {
+          editable.focus();
+          document.execCommand('selectAll', false);
+          document.execCommand('delete', false);
+        }
+      })()`);
+    }
     for (const theme of themes) {
       await applyTheme(theme);
       const openedMobileHq = await openHq();

@@ -116,7 +116,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       } as unknown as ComponentProps<typeof SessionRowPulseHover>))
     })
     expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
-    expect(host.textContent).not.toContain(zh['sessionPulse.ready'])
+    expect(host.textContent).not.toContain('就绪')
 
     // 已出成品展示人话「已出成品」
     await act(async () => {

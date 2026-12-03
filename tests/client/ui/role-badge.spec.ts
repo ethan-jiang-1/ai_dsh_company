@@ -1,5 +1,5 @@
 /** 角色标记（角色身份 UX · B 段，keyless：纯读函数 + 静态渲染形状 + 座位标记形状）。 */
-// 负例留证 2026-12-04：RoleBadge 在 initiative/delivered 阶段早于非 CEO 分支返回 ⇒ 非 CEO 会话退回通用图标丢掉 F/O/E/S/M 色标，BUG-445 用例红；合并阶段属性与色标后绿。BUG-445
+// 负例留证 2026-12-04：RoleBadge 在 initiative/delivered 阶段早于非 CEO 分支返回或缺少 role="img" ⇒ BUG-440 / BUG-445 用例红；合并阶段属性并全分支补齐 role="img" 后绿。BUG-440 / BUG-445
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createElement } from 'react'
@@ -91,6 +91,7 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
       t,
     }))
     expect(initiativeHtml).toContain('data-company-signal="initiative"')
+    expect(initiativeHtml).toContain('role="img"')
     expect(initiativeHtml).toContain(`title="${zh['sessionStage.initiative']}"`)
 
     const deliveredHtml = renderToStaticMarkup(createElement(RoleBadge, {
@@ -99,6 +100,7 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
       t,
     }))
     expect(deliveredHtml).toContain('data-company-signal="delivered"')
+    expect(deliveredHtml).toContain('role="img"')
     expect(deliveredHtml).toContain(`title="${zh['sessionStage.delivered']}"`)
 
     const roles = ['cfo', 'coo', 'vp-eng', 'vp-sales', 'cmo'] as const

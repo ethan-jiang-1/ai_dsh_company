@@ -5,6 +5,7 @@
  * 空值这类漂移仍会漏到页面。这里用 keyless 断言把两语言成对与占位符一致钉住。
  */
 // 负例留证 2026-11-27：deliverables.footer 恢复裸 `**派生显示**` ⇒ BUG-391 用例红；清除后绿。BUG-391
+// 负例留证 2026-12-04：locales 保留 veto / 点「开始」 / 14 个废键或复数缺失 ⇒ BUG-447 用例红；全量清理后绿。BUG-447
 import { describe, expect, it } from 'vitest'
 import { COMPANY_NS, en, zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 
@@ -43,5 +44,40 @@ describe('company locale 字典', () => {
   it('成品页脚不含裸 Markdown ** 星号（BUG-391）', () => {
     expect(zh['deliverables.footer']).not.toContain('**')
     expect(en['deliverables.footer']).not.toContain('**')
+  })
+
+  it('BUG-447：清除 14 个废键、中文 veto/旧黑话、不存在的「开始」按钮与单复数缺口，对齐检查术语', () => {
+    const dict = zh as Record<string, string>
+    const enDict = en as Record<string, string>
+    const removedKeys = [
+      'hero.quickLabel',
+      'hero.templatesButton',
+      'hero.template.prd',
+      'hero.template.prdPrompt',
+      'hero.template.roleAssess',
+      'hero.template.roleAssessPrompt',
+      'hero.template.review',
+      'hero.template.reviewPrompt',
+      'hero.template.brief',
+      'hero.template.briefPrompt',
+      'hero.template.roleDraft',
+      'hero.template.roleDraftPrompt',
+      'toast.templateApplied',
+      'sessionPulse.ready',
+    ]
+    for (const key of removedKeys) {
+      expect(key in dict, `${key} 应已从 zh 移除`).toBe(false)
+      expect(key in enDict, `${key} 应已从 en 移除`).toBe(false)
+    }
+    expect(zh['signoff.hint']).not.toContain('veto')
+    expect(zh['signoff.decision.allowed']).toBe('已同意推进')
+    expect(zh['command.scopeHint.tooltip']).not.toContain('开始')
+    expect(en['command.scopeHint.tooltip']).not.toMatch(/\bpress Start\b/i)
+    expect(zh['hq.strategyEmpty']).toContain('项目工作区')
+    expect(en['hq.sessionsHiddenCasualOne']).toBe('1 casual chat hidden')
+    expect(en['deliverables.totalSuffixOne']).toBe('deliverable')
+    expect(zh['resource.motion.checksHeading']).toBe(zh['dock.checksButton'])
+    expect(zh['resource.motion.checkReq']).toBe(zh['dock.action.req'])
+    expect(zh['resource.motion.checkDelivery']).toBe(zh['dock.action.delivery'])
   })
 })

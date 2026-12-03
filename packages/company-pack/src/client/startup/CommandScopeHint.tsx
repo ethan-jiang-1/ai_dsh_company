@@ -62,7 +62,7 @@ export function CommandScopeHint(props: CommandScopeHintProps): ReactNode {
   }, [sessionId])
   if (embedded || !blank || !draft.trimStart().startsWith('/')) return null
   return (
-    <span className="wk-command-scope-hint" title={props.t('command.scopeHint.tooltip')}>
+    <span className="wk-command-scope-hint" role="status" title={props.t('command.scopeHint.tooltip')}>
       {props.t('command.scopeHint')}
     </span>
   )
