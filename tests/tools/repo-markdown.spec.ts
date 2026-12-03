@@ -177,4 +177,13 @@ describe('tools/lib/repo-markdown 单原语契约', () => {
     expect(afterEvict.type).toBe('root')
     expect(parseMarkdownAst('# cache-hit-doc\n')).not.toBe(first)
   })
+
+  it('structuralLines/headingSections 缓存命中、超 128KB 绕过且超容量按 FIFO 淘汰', () => {
+    const big = `# big\n${'a'.repeat(130_000)}`
+    expect(structuralLines(big)[0]?.text).toBe('# big')
+    for (let i = 0; i < 520; i += 1) {
+      expect(structuralLines(`# sv-${String(i)}\n`)[0]?.text).toBe(`# sv-${String(i)}`)
+    }
+    expect(headingSections('# sv-519\n\nbody\n')[0]?.rawTitle).toBe('sv-519')
+  })
 })

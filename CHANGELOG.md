@@ -2,6 +2,12 @@
 
 本文件只记用户/收件人可见的变化；维护者过程证据在 `notes/implemented/` 与 `_dist/release-manifest.json`。
 
+## 0.11.13 — 2026-12-03
+
+### Changed
+
+- 显式兜底可观测性标记与构建产物对齐：为 host/client/lib 共 23 处文件中的 44 处最佳努力兜底与清理 `catch` 补齐 `intentional-fallback:` 语义标注并归零静默异常基线；重打并同步 `0.11.13` 安装包与《安装手册》。
+
 ## 0.11.12 — 2026-11-30
 
 ### Fixed
