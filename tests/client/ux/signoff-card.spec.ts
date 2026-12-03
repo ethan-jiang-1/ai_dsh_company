@@ -106,7 +106,7 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
       sessionId: 's-1' as SessionId,
       t: makeT(en),
     } as unknown as ComponentProps<typeof SignoffComposerCard>))
-    expect(container.textContent).toContain('Executive Sign-Off Request')
+    expect(container.textContent).toContain('Decision Needed')
     expect(container.textContent).not.toMatch(/[\u3400-\u9fff]/u)
     await act(async () => {
       container.querySelector('[role="group"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))

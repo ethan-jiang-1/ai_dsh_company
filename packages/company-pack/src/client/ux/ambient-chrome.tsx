@@ -1,9 +1,9 @@
 /**
- * 轻量化环境扩展槽组件（W1 收敛与去挤压）：
+ * 轻量化环境扩展槽组件（W1 收敛 + 管理者减重收口）：
  * - `HeaderAttentionUtility` (`conversation.session.header.utilities`, order: 20)：仅 `pendingCount > 0` 才现身，0 态隐身；
- * - `HeroMotionOptions` (`conversation.hero.options`, order: 20)：收敛为 1 枚紧凑 `Menu` 按钮，在 960/1280/1440px 永不溢框；
- * - `MotionCommandDock` (`conversation.input.left`, order: 12)：仅非空白公司会话显示 1 枚紧凑 `Menu`（消除空白态与斜杠提示矛盾，省下 40px 垂直空间）；
+ * - `MotionCommandDock` (`conversation.input.left`, order: 12)：仅正式推进 / 已出成品态显示「交付前检查」紧凑 `Menu`，空白态与普通纯对话静默隐身；
  * - `ComposerStatusPill` (`conversation.composer.dock`, order: 20)：紧凑角色标识（有待办才附加警示 Tag，不挤压原生 Token 统计或竖折）。
+ * （Hero `conversation.hero.options` 模板按钮已卸载，归还 DSH 原生白纸起手。）
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
@@ -15,6 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
+import { deriveCompanySessionStage } from '../data/workspace-text.ts'
 import type { COMPANY_NS, CompanyKey } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
@@ -83,32 +84,11 @@ export function SidebarFooterCompanyAction({ wide, useAttentionItems, openTab, t
   )
 }
 
-export interface DraftNotifyInjected {
-  readonly notifyDraft: (label: string) => void
-}
-
-const HERO_TEMPLATES_CEO: ReadonlyArray<{ readonly id: string; readonly labelKey: CompanyKey; readonly promptKey: CompanyKey }> = [
-  { id: 'prd', labelKey: 'hero.template.prd', promptKey: 'hero.template.prdPrompt' },
-  { id: 'review', labelKey: 'hero.template.review', promptKey: 'hero.template.reviewPrompt' },
-  { id: 'brief', labelKey: 'hero.template.brief', promptKey: 'hero.template.briefPrompt' },
-]
-
-const HERO_TEMPLATES_FUNC: ReadonlyArray<{ readonly id: string; readonly labelKey: CompanyKey; readonly promptKey: CompanyKey }> = [
-  { id: 'assess', labelKey: 'hero.template.roleAssess', promptKey: 'hero.template.roleAssessPrompt' },
-  { id: 'draft', labelKey: 'hero.template.roleDraft', promptKey: 'hero.template.roleDraftPrompt' },
-  { id: 'review', labelKey: 'hero.template.review', promptKey: 'hero.template.reviewPrompt' },
-]
-
-export type HeroMotionOptionsProps =
-  PropsRuntime<'conversation.hero.options'>
-  & PropsLocale<typeof COMPANY_NS>
-  & InjectFace<DraftNotifyInjected>
-
 function emptyDraftHook(sel: (s: { readonly draft: string }) => string): string {
   return sel({ draft: '' })
 }
 
-type HeroUseSessions = NonNullable<HeroMotionOptionsProps['useSessions']>
+type HeroUseSessions = NonNullable<HeaderAttentionUtilityProps['useSessions']>
 
 function emptySessionsHook<S>(sel: (state: {
   readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }>
@@ -132,58 +112,6 @@ function readCompanyRole(raw: unknown): RoleId | null {
   return typeof raw === 'string' && raw in ROLE_COPY ? (raw as RoleId) : null
 }
 
-/** 新会话 Hero 态的紧凑单钮「动议模板」下拉菜单（永不在 `.heroWorkspaceRow` 单行布局中裁断）。 */
-export function HeroMotionOptions({ sessionId, useSessions, useInput, inputActions, notifyDraft, t }: HeroMotionOptionsProps): ReactNode {
-  const [open, setOpen] = useState(false)
-  const embedded = useIsEmbeddedWorkshop(sessionId)
-  const useSessionState: HeroUseSessions = typeof useSessions === 'function' ? useSessions : (emptySessionsHook as unknown as HeroUseSessions)
-  const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset)
-  const roleId = readCompanyRole(presetRaw)
-  const useDraftInput = typeof useInput === 'function' ? useInput : emptyDraftHook
-  const currentDraft = useDraftInput(s => s.draft)
-  if (embedded || roleId === null) return null
-
-  const templates = roleId === 'ceo' ? HERO_TEMPLATES_CEO : HERO_TEMPLATES_FUNC
-  const roleDisplay = roleText(roleId, 'label', t)
-  const items: readonly MenuEntry[] = templates.map(item => ({
-    id: item.id,
-    label: t(item.labelKey),
-  }))
-
-  return (
-    <span className="wk-hero-options" data-company-hero-options="">
-      <Menu
-        open={open}
-        onClose={() => { setOpen(false) }}
-        items={items}
-        align="end"
-        portal
-        onSelect={(pickedId) => {
-          setOpen(false)
-          const item = templates.find(candidate => candidate.id === pickedId) ?? templates[0]!
-          const label = t(item.labelKey)
-          const prompt = t(item.promptKey, { role: roleDisplay })
-          const next = currentDraft.trim() === '' ? prompt : `${currentDraft.trimEnd()}\n\n${prompt}`
-          inputActions.setDraft(next)
-          notifyDraft(label)
-        }}
-        anchor={(
-          <Button
-            size="sm"
-            variant="outline"
-            aria-haspopup="menu"
-            aria-expanded={open}
-            data-company-hero-menu=""
-            onClick={() => { setOpen(prev => !prev) }}
-          >
-            {t('hero.templatesButton')} ▾
-          </Button>
-        )}
-      />
-    </span>
-  )
-}
-
 export interface MotionDockInjected extends AttentionObservableInjected, TabOpenerInjected {
   readonly onDraftCommand: (cmd: string) => void
 }
@@ -199,7 +127,7 @@ const DOCK_COMMANDS: ReadonlyArray<{ readonly id: string; readonly cmd: string; 
   { id: 'delivery', cmd: '/delivery check ', labelKey: 'dock.action.delivery' },
 ]
 
-/** 输入工具栏紧凑「检核命令」菜单（仅非空白公司会话展示，消除空白态矛盾并省下 40px 对话高度）。 */
+/** 输入工具栏紧凑「交付前检查」菜单（仅正式推进 / 已出成品态展示，空白态与普通纯对话静默隐身）。 */
 export function MotionCommandDock({
   sessionId,
   useInput,
@@ -212,13 +140,15 @@ export function MotionCommandDock({
 }: MotionCommandDockProps): ReactNode {
   const [open, setOpen] = useState(false)
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
+  const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const presetRaw = values?.agentPreset
   const isBlank = useSessions(s => (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
   const useDraftInput = typeof useInput === 'function' ? useInput : emptyDraftHook
   const currentDraft = useDraftInput(s => s.draft)
   const roleId = readCompanyRole(presetRaw)
+  const stage = deriveCompanySessionStage(values)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
-  if (embedded || roleId === null || isBlank) return null
+  if (embedded || roleId === null || isBlank || stage === 'normal') return null
 
   const draftCommand = (cmd: string): void => {
     const trimmed = currentDraft.trimStart()

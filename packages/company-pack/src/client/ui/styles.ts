@@ -73,6 +73,16 @@ const CSS = `
   background: var(--dsw-static-deepseek-600);
   color: var(--dsw-static-neutral-00);
 }
+/* 侧栏行首组织进展信号（12px 严格落入 16px 座位，纯平台令牌） */
+.wk-session-signal {
+  background: transparent;
+}
+.wk-session-signal[data-company-signal='initiative'] {
+  color: var(--dsw-static-blue-600);
+}
+.wk-session-signal[data-company-signal='delivered'] {
+  color: var(--dsw-static-green-500);
+}
 
 /* 整窗角色色条（角色身份 UX · C 段）：当前会话有角色时，窗口最顶出现一条品牌色细带
    ——并排多窗时"哪扇是公司门"一眼可辨（角色区分靠窗口标题的【角色】前缀；
@@ -1282,6 +1292,13 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-1);
 }
+.wk-hq-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .wk-hq-card-title {
   font-size: 13px;
   font-weight: 500;
@@ -1892,6 +1909,17 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+.wk-hq-starters-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wk-hq-starters-summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
 }
 .wk-hq-starter-grid {
   display: grid;

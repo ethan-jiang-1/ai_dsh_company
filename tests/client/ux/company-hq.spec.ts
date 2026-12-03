@@ -107,9 +107,18 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           running: false,
           displayTitle: 'Lead Session',
         },
+        'casual-1': {
+          id: 'casual-1' as SessionId,
+          origin: 'human',
+          cwd: '/tmp/ws',
+          updatedAt: 90,
+          running: false,
+          displayTitle: '润色一句微信',
+        },
       },
       projectionsBySession: {
-        'lead-1': { values: { agentPreset: 'ceo' } },
+        'lead-1': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } },
+        'casual-1': { values: { agentPreset: 'ceo' } },
       },
     }
 
@@ -196,8 +205,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const strategyFloatBtns = [...host.querySelectorAll('button')].filter(b => b.textContent?.trim() === zh['panel.float'])
     expect(strategyFloatBtns).toHaveLength(0)
     await renderPage({ byId: {} })
+    expect(host.textContent).toContain(zh['hq.strategyEmpty'])
+    expect(host.textContent).not.toContain(zh['hq.sessionsEmpty'])
     hqStore.select('ledger')
     await renderPage({ byId: {} })
+    expect(host.textContent).toContain(zh['hq.ledgerEmpty'])
 
     // Switch to Cultivation Workshop & start embedded session
     hqStore.select('cultivation')
@@ -616,7 +628,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const startupStore = createStartupStore()
     const sessionState = {
       byId: { 'session-abc12345def': { id: 'session-abc12345def' as SessionId, title: 'Main CEO Session', origin: 'human', cwd: '/tmp/ws', updatedAt: 100 } },
-      projectionsBySession: { 'session-abc12345def': { values: { agentPreset: 'ceo' } } },
+      projectionsBySession: { 'session-abc12345def': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } } },
     }
     const pendingItems = [{
       kind: 'approval' as const,
@@ -657,13 +669,20 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     })
 
     const overviewText = host.textContent ?? ''
-    expect(overviewText).toContain('abc12345')
+    expect(overviewText).toContain('Main CEO Session')
+    expect(overviewText).toContain(zh['sessionStage.initiative'])
+    expect(overviewText).not.toContain('abc12345')
     expect(overviewText).not.toContain('session- ')
     expect(overviewText).not.toContain('session-abc')
     expect(overviewText).toContain(zh['attention.kind.approval'])
     expect(overviewText).toContain(zh['attention.tool.requestSignoff'])
     expect(overviewText).not.toContain('approvalrequest_signoff:')
     expect(overviewText).not.toContain('request_signoff:')
+    // 顺序守卫：待拍板 + 重要事项在首屏（高管墙之前），且已有正式事项时示例区折叠进 <details>
+    const pendingEl = host.querySelector('[data-hq-pending]')!
+    const execEl = host.querySelector('[data-hq-executives]')!
+    expect(pendingEl.compareDocumentPosition(execEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(host.querySelector('[data-hq-starter-motions] details')).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()
@@ -1070,11 +1089,15 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       byId: {
         's-blank': { id: 's-blank' as SessionId, origin: 'human', blank: true, cwd: '/tmp/company-workspace', title: 'company-workspace', updatedAt: 200 },
         's-active': { id: 's-active' as SessionId, origin: 'human', blank: false, cwd: '/tmp/company-workspace', displayTitle: '8.8 折审批', updatedAt: 100 },
+        's-delivered': { id: 's-delivered' as SessionId, origin: 'human', blank: false, cwd: '/tmp/company-workspace', displayTitle: '季度经营复盘', updatedAt: 80 },
+        's-casual': { id: 's-casual' as SessionId, origin: 'human', blank: false, cwd: '/tmp/company-workspace', displayTitle: '随口问个概念', updatedAt: 60 },
         's-plain-blank': { id: 's-plain-blank' as SessionId, origin: 'human', blank: true, cwd: '/tmp/company-workspace', updatedAt: 50 },
       },
       projectionsBySession: {
         's-blank': { values: { agentPreset: 'cfo' } },
-        's-active': { values: { agentPreset: 'ceo' } },
+        's-active': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } },
+        's-delivered': { values: { agentPreset: 'cfo', companySessionPulse: { delegationCount: 1, presentedCount: 1 } } },
+        's-casual': { values: { agentPreset: 'ceo' } },
         's-plain-blank': { values: {} },
       },
     }
@@ -1114,8 +1137,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await renderCurrent()
     const labels = [...host.querySelectorAll('span[title]')].map(el => el.textContent?.trim())
     expect(labels).toContain('8.8 折审批')
-    expect(labels).toContain('CFO 新会话')
-    expect(labels).toContain(zh['hq.sessionUntitled'])
+    expect(labels).toContain('季度经营复盘')
+    // 空白会话与普通纯对话自动过滤，不污染总部重点工作列表
+    expect(labels).not.toContain('随口问个概念')
+    expect(labels).not.toContain('CFO 新会话')
+    expect(labels).not.toContain(zh['hq.sessionUntitled'])
+    expect(host.textContent).toContain(zh['hq.sessionsHiddenCasual'].replace('{count}', '1'))
     expect(host.querySelector('[data-wk-role="ceo"]')).not.toBeNull()
     expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
 
@@ -1441,7 +1468,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           blank: false,
           cwd: '/tmp/company-workspace',
           displayTitle: 'cold-hist-2',
-          projectionValues: { agentPreset: 'cfo' },
+          projectionValues: { agentPreset: 'cfo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } },
           updatedAt: 200,
         },
         'named-hist-3': {
@@ -1473,8 +1500,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         },
       },
       projectionsBySession: {
-        'cold-hist-1': { values: {} },
-        'named-hist-3': { values: { agentPreset: 'ceo' } },
+        'cold-hist-1': { values: { companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
+        'named-hist-3': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } },
+        'explicit-same-as-ws': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 1 } } },
       },
     }
     const host = document.createElement('div')
@@ -1517,7 +1545,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(zhLabels).toContain('CFO 未命名会话')
     expect(zhLabels).toContain('8.8 折大客户签约评审')
     expect(zhLabels).toContain('company-workspace')
-    expect(zhLabels).toContain('新会话')
+    expect(zhLabels).not.toContain('新会话')
     expect(zhLabels).not.toContain('cold-hist-2')
     expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
 
@@ -1526,7 +1554,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(enLabels).toContain('Untitled session')
     expect(enLabels).toContain('CFO untitled session')
     expect(enLabels).toContain('company-workspace')
-    expect(enLabels).toContain('New session')
+    expect(enLabels).not.toContain('New session')
 
     act(() => { root.unmount() })
     host.remove()
@@ -1687,5 +1715,85 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     } finally {
       await harness.dispose()
     }
+  })
+
+  it('Day-0 空总部展开 3 个示例场景；且 partial liveValues 不遮蔽 summaryValues.companySessionPulse', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    let sessionState: {
+      byId: Record<string, { id: SessionId; origin: string; cwd: string; updatedAt: number; title?: string; projectionValues?: Record<string, unknown> }>
+      projectionsBySession: Record<string, { values: Record<string, unknown> }>
+    } = {
+      byId: {
+        's-casual': { id: 's-casual' as SessionId, origin: 'human', cwd: '/tmp/ws', updatedAt: 100, title: '随便聊聊' },
+      },
+      projectionsBySession: {
+        's-casual': { values: { agentPreset: 'ceo' } },
+      },
+    }
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderPage = async () => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, {
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
+          useProjection: () => undefined,
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          contextSources: () => ({ entries: [] }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+          renderSlot: () => null,
+        } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })
+    }
+
+    // Day-0（0 正式事项 + 0 待拍板）：示例场景直接展开，不折叠在 <details> 里
+    await renderPage()
+    const starterSection = host.querySelector('[data-hq-starter-motions]')
+    expect(starterSection).not.toBeNull()
+    expect(starterSection?.querySelector('details')).toBeNull()
+    expect(starterSection?.textContent).toContain(zh['hq.startersHeading'])
+    expect(starterSection?.querySelectorAll('[data-hq-starter-card]')).toHaveLength(3)
+
+    // partial liveValues（仅有 agentPreset）不得遮蔽 summaryValues.companySessionPulse.delegationCount
+    sessionState = {
+      byId: {
+        's-formal-partial': {
+          id: 's-formal-partial' as SessionId,
+          origin: 'human',
+          cwd: '/tmp/ws',
+          updatedAt: 200,
+          title: '客户方案推进',
+          projectionValues: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } },
+        },
+      },
+      projectionsBySession: {
+        's-formal-partial': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    await renderPage()
+    expect(host.querySelector('[data-hq-initiatives]')?.textContent).toContain('客户方案推进')
+    expect(host.querySelector('[data-hq-starter-motions] details')).not.toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })

@@ -36,6 +36,7 @@ describe('companySessionPulse projection (W4)', () => {
       revision: 0,
       pendingSignoffs: 0,
       activeDelegations: 0,
+      delegationCount: 0,
       presentedCount: 0,
     })
 
@@ -111,6 +112,7 @@ describe('companySessionPulse projection (W4)', () => {
       data: { callId: 'c-team-1', name: 'spawn_teammate' },
     })
     expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(DELEGATION_TOOL_KEYS.length + 1)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(DELEGATION_TOOL_KEYS.length + 1)
 
     for (let idx = 0; idx < DELEGATION_TOOL_KEYS.length; idx++) {
       state = companySessionPulseDefinition.apply(state, {
@@ -122,6 +124,9 @@ describe('companySessionPulse projection (W4)', () => {
       type: 'tool/result',
       data: { message: { toolCallId: 'c-team-1', isError: false } },
     })
+    // Subtasks finished: activeDelegations drops to 0, while monotonic delegationCount stays > 0
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(DELEGATION_TOOL_KEYS.length + 1)
     state = companySessionPulseDefinition.apply(state, { type: 'deliverables/presented', data: {} })
     state = companySessionPulseDefinition.apply(state, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
 
@@ -130,9 +135,11 @@ describe('companySessionPulse projection (W4)', () => {
       revision: (DELEGATION_TOOL_KEYS.length + 1) * 2 + 2,
       pendingSignoffs: 0,
       activeDelegations: 0,
+      delegationCount: DELEGATION_TOOL_KEYS.length + 1,
       presentedCount: 1,
       lastTurnEnd: 'completed',
     })
+    expect(companySessionPulseDefinition.stateVersion).toBe(2)
     expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(view)).not.toThrow()
   })
@@ -157,11 +164,17 @@ describe('companySessionPulse projection (W4)', () => {
     await emptyCtx.fiber.dispose()
   })
 
-  it('deduplicates repeated pending ids and ignores empty or unknown settlement events', () => {
+  it('deduplicates repeated pending ids and in-flight delegation callIds, and ignores empty or unknown settlement events', () => {
     let state = companySessionPulseDefinition.init()
     state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'q-dup', name: 'ask_user_question' } })
     state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'q-dup', name: 'ask_user_question' } })
     expect(companySessionPulseDefinition.wire.view(state).pendingSignoffs).toBe(1)
+
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'd-dup', name: 'spawn_teammate' } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'd-dup', name: 'spawn_teammate' } })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+
     expect(companySessionPulseDefinition.apply(state, { type: 'tool/result', data: {} })).toBe(state)
     expect(companySessionPulseDefinition.apply(state, { type: 'user/message', data: { source: { kind: 'other' } } })).toBe(state)
     expect(companySessionPulseDefinition.apply(state, { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'q-missing' } } })).toBe(state)

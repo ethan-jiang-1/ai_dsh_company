@@ -124,7 +124,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     const beforeTabs = tabs.entries().map(t => t.id).filter(id => id.startsWith('dsh-company-pack/'))
     expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', MOTION_TAB_ID, ROLE_TAB_ID])
     expect(beforeCounts.userTextNode).toBe(2)
-    expect(beforeCounts.sessionMenu).toBe(2)
+    expect(beforeCounts.sessionMenu).toBe(1)
     expect(beforeCounts.hqNav).toBe(1)
     expect(beforeCounts.hqMain).toBe(1)
     expect(beforeCounts.heroBrandMark).toBe(1)
@@ -292,7 +292,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(userTextRules.size).toBe(2)
     expect(resourceProtocols.size).toBe(2)
     expect(realSlots.entries('sidebar.session.row.hover').length).toBe(1)
-    expect(realSlots.entries('sidebar.workspaces.session.menu.item').length).toBe(2)
+    expect(realSlots.entries('sidebar.workspaces.session.menu.item').length).toBe(1)
 
     // 2) Dispose sessions ONLY while companyClient stays active:
     //    both errorRelay (client/index.ts) AND WaveS3 main-watcher (register-s3-ux.ts) MUST unsubscribe,

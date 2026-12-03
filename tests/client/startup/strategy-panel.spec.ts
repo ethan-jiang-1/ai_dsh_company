@@ -424,7 +424,21 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
 })
 
 describe('StrategyButton', () => {
-  const renderBtn = (settings: StartupSettings, loaded: boolean, dict: Record<CompanyKey, string>): string => {
+  const initiativeSessions = (sel: (s: {
+    projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
+  }) => unknown) => sel({
+    projectionsBySession: {
+      'session-1': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
+      'session-dom': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
+    },
+  })
+
+  const renderBtn = (
+    settings: StartupSettings,
+    loaded: boolean,
+    dict: Record<CompanyKey, string>,
+    formal = false,
+  ): string => {
     const store = createStartupStore({ loaded, settings, options: EMPTY_STARTUP_OPTIONS })
     return renderToStaticMarkup(createElement(StrategyButton, {
       sessionId: 'session-1',
@@ -432,17 +446,24 @@ describe('StrategyButton', () => {
       load: async () => {},
       open: () => {},
       t: translator(dict),
+      ...(formal ? { useSessions: initiativeSessions } : {}),
     } as never))
   }
 
-  it('未读盘/全自动/有覆盖/英文/tooltip 与内嵌培养工坊隐藏', () => {
-    expect(renderBtn(EMPTY_STARTUP_SETTINGS, false, zh)).toContain('策略')
-    expect(renderBtn(EMPTY_STARTUP_SETTINGS, false, zh)).not.toContain('策略：自动')
-    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh)).toContain('data-overridden="false"')
+  it('未读盘/普通对话全自动静默隐身；有覆盖或正式推进态显形，含英文/tooltip 与内嵌培养工坊隐藏', () => {
+    // 未读盘、普通/空白全自动态均静默隐身（零噪音）
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, false, zh)).toBe('')
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh, false)).toBe('')
+
+    // 正式推进态下全自动温和显形
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh, true)).toContain('data-overridden="false"')
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, en, true)).toContain('Strategy: auto')
+    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh, true)).toContain('现在是全自动')
+
+    // 显式覆盖策略时无论阶段均温和显形并带完整字段 tooltip
     const overridden = renderBtn({ ...EMPTY_STARTUP_SETTINGS, productType: 'business-software' }, true, zh)
     expect(overridden).toContain('策略：business-software')
     expect(overridden).toContain('data-overridden="true"')
-    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, en)).toContain('Strategy: auto')
     expect(renderBtn({ ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'project-services' }, true, en)).toContain('Strategy: project-services')
     const tip = renderBtn({
       ...EMPTY_STARTUP_SETTINGS,
@@ -453,10 +474,10 @@ describe('StrategyButton', () => {
     expect(tip).toContain('做什么: business-software')
     expect(tip).toContain('怎么交付: project-services')
     expect(tip).toContain('参考资料（wiki）: /very/long/path/to/a/wiki/directory')
-    expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh)).toContain('现在是全自动')
+
     const release = registerEmbeddedWorkshopSession('session-1' as never)
     try {
-      expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh)).toBe('')
+      expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh, true)).toBe('')
     } finally {
       release()
     }
@@ -475,6 +496,7 @@ describe('StrategyButton', () => {
         store,
         load,
         open,
+        useSessions: initiativeSessions,
         t: translator(zh),
       } as never))
     })

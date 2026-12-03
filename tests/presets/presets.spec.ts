@@ -254,6 +254,8 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     expect(ceo, '单职能快捷委派必须含五职能').toMatch(/vp_eng \/ vp_sales \/ vp_cmo \/ coo \/ cfo/)
     expect(ceo, '两件及以上必须组队（否则 task board/DAG 空）').toMatch(/two or more artifacts[\s\S]*spawn_teammate/i)
     expect(ceo, 'vp_* 快捷路径只能用于单份单职能').toMatch(/only when the user explicitly wants one artifact[\s\S]*vp_eng/i)
+    // 2026-12-04 管理者轻重自适应：轻沟通直答不读 CHARTER/journal/不拉高管，正式交办再走闭环。
+    expect(ceo, 'CEO persona 必须保留轻重自适应分流（避免轻问答硬走重流程）').toMatch(/Match weight to intent[\s\S]*without reading CHARTER\/journals[\s\S]*formal motion flow/i)
   })
 
   it('team spawn 角色包：CHARTER + 角色 skill + KB + 产出 + 边界', () => {

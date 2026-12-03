@@ -7,7 +7,7 @@
  * 触发错了要么是噪声（每个会话都挂一句废话），要么等于没做（该出现时不在）。判据面 = 纯渲染；
  * 真页面复核 = 隔离 home 起实例看 composer 行。
  */
-import { act, createElement } from 'react'
+import { act, createElement, useSyncExternalStore } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CommandScopeHint, registerCommandScopeHint } from '../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx'
@@ -23,16 +23,24 @@ const listFace = (blank: boolean | undefined) => ({
 
 const t = ((key: keyof typeof zh) => String(zh[key])) as never
 
-const render = (blank: boolean | undefined): string => renderToStaticMarkup(createElement(CommandScopeHint, {
+const inputFace = (draft: string) => (sel: (s: { readonly draft: string }) => unknown) => sel({ draft })
+
+const render = (blank: boolean | undefined, draft = '/req'): string => renderToStaticMarkup(createElement(CommandScopeHint, {
   sessionId: 'session-1' as never,
   list: listFace(blank),
+  useInput: inputFace(draft) as never,
   t,
 }))
 
 // 负例留证 2026-11-21：撤掉 CommandScopeHint 与槽注册后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 无法导入（组件不存在），真页面同期无该提示文本；接回后 3/3 绿、两态复核通过。BUG-290
-describe('composer 命令作用域提示（BUG-290）', () => {
-  it('会话还没开始（blank=true）⇒ 提示出现，并说清「命令是会话级的」', () => {
-    const markup = render(true)
+describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身）', () => {
+  it('会话还没开始（blank=true）且草稿为空或普通自然语言 ⇒ 常态静默不渲染（零黑话打扰）', () => {
+    expect(render(true, '')).toBe('')
+    expect(render(true, '帮我润色一句给客户的微信')).toBe('')
+  })
+
+  it('会话还没开始（blank=true）且用户键入 / 开头 ⇒ 提示出现，并说清「命令是会话级的」', () => {
+    const markup = render(true, '/req check')
     expect(markup).toContain('斜杠命令要等会话开始后才回话')
     expect(markup).toContain('会话级')
   })
@@ -69,7 +77,7 @@ describe('composer 命令作用域提示（BUG-290）', () => {
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(createElement(CommandScopeHint, { sessionId: 'session-1' as never, list: reactiveList, t }))
+        root.render(createElement(CommandScopeHint, { sessionId: 'session-1' as never, list: reactiveList, useInput: inputFace('/prd') as never, t }))
       })
       expect(host.textContent).toContain('斜杠命令要等会话开始后才回话')
       blank = false
@@ -94,7 +102,7 @@ describe('composer 命令作用域提示（BUG-290）', () => {
     const root = createRoot(host)
     try {
       await act(async () => {
-        root.render(createElement(CommandScopeHint, { sessionId: 'session-1' as never, list: listFace(true), t }))
+        root.render(createElement(CommandScopeHint, { sessionId: 'session-1' as never, list: listFace(true), useInput: inputFace('/req') as never, t }))
       })
       expect(host.textContent).toContain('斜杠命令要等会话开始后才回话')
 
@@ -150,7 +158,29 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
       expect(entries[0]?.options.id).toBe('company-command-scope')
       expect(entries[0]?.options.order).toBe(11)
 
-      const view = harness.runtime.renderSlot('conversation.input.left', {} as never, { session: ref })
+      let draftValue = ''
+      const draftListeners = new Set<() => void>()
+      const subscribeDraft = (fn: () => void) => {
+        draftListeners.add(fn)
+        return () => { draftListeners.delete(fn) }
+      }
+      const useInputReactive = <S,>(sel: (s: { readonly draft: string }) => S): S => {
+        const current = useSyncExternalStore(subscribeDraft, () => draftValue, () => draftValue)
+        return sel({ draft: current })
+      }
+      const setDraftAndRerender = async (nextDraft: string) => {
+        draftValue = nextDraft
+        await act(async () => {
+          for (const fn of draftListeners) fn()
+        })
+      }
+
+      const view = harness.runtime.renderSlot('conversation.input.left', { useInput: useInputReactive } as never, { session: ref })
+      // 空白态默认草稿为空：常态彻底隐身，不渲染任何黑话
+      expect(view.container.textContent?.trim()).toBe('')
+
+      // 用户在空白页真的键入 `/` 开头时才浮现提醒（BUG-290）
+      await setDraftAndRerender('/req check')
       expect(view.container.textContent).toContain(zh['command.scopeHint'])
 
       await act(async () => {

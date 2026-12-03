@@ -60,6 +60,8 @@ opened: YYYY-MM-DD
 
 **当前活跃研究题 0 项**。
 
+（2026-12-04 session-shape-ux 随管理者友好对话体验与 DSH 原生减重卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
+
 （2026-12-01 notes-governance 随五张治理卡结项整目录迁入[研究归档](../_archive/research/README.md)；结论已成为 notes/ 三边机制、issue→note 边界与提示词面契约的现行规则。）
 
 （2026-11-29 agent-eval-and-harness-evolution 随 Eval Wave 4 末张问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）

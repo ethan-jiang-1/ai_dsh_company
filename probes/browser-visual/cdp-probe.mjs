@@ -670,8 +670,9 @@ try {
       const roleChipCount = document.querySelectorAll('.wk-role-chip-wrap').length;
       const reqChipCount = document.querySelectorAll('.wk-req-chip-wrap').length;
       const turnTailCount = document.querySelectorAll('.wk-turn-tail, [data-company-turn-tail]').length;
+      const heroOptionsLeaked = phase === 'hero' && heroMenu !== null;
       return {
-        vw, vh, docOverflow, heroClipped, heroTitleBroken, upstreamHeroLeaked, pillPresent: pill !== null, pillWrapped,
+        vw, vh, docOverflow, heroClipped, heroOptionsLeaked, heroTitleBroken, upstreamHeroLeaked, pillPresent: pill !== null, pillWrapped,
         chatHeightRatio, isHero, phase, headerTitlePresent: headerNav !== null, headerTitleWidth, headerTitleCrushed,
         roleChipCount, reqChipCount, turnTailCount,
       };
@@ -781,6 +782,7 @@ try {
         if (shell?.phase !== 'hero') layoutFailures.push(`hero ${vp.label} ${theme}: phase=${String(shell?.phase)} !== hero`);
         if (shell?.docOverflow === true) layoutFailures.push(`hero ${vp.label} ${theme}: docOverflow`);
         if (shell?.heroClipped === true) layoutFailures.push(`hero ${vp.label} ${theme}: heroClipped`);
+        if (shell?.heroOptionsLeaked === true) layoutFailures.push(`hero ${vp.label} ${theme}: heroOptionsLeaked`);
         if (shell?.heroTitleBroken === true) layoutFailures.push(`hero ${vp.label} ${theme}: heroTitleBroken`);
         if (shell?.upstreamHeroLeaked === true) layoutFailures.push(`hero ${vp.label} ${theme}: upstreamHeroLeaked`);
         if (shell?.pillWrapped === true) layoutFailures.push(`hero ${vp.label} ${theme}: pillWrapped`);
@@ -792,6 +794,7 @@ try {
           if (shellWithRight?.phase !== 'hero') layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: phase=${String(shellWithRight?.phase)} !== hero`);
           if (shellWithRight?.docOverflow === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: docOverflow`);
           if (shellWithRight?.heroClipped === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: heroClipped`);
+          if (shellWithRight?.heroOptionsLeaked === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: heroOptionsLeaked`);
           if (shellWithRight?.heroTitleBroken === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: heroTitleBroken`);
           if (shellWithRight?.upstreamHeroLeaked === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: upstreamHeroLeaked`);
           if (shellWithRight?.pillWrapped === true) layoutFailures.push(`hero-rightbar ${vp.label} ${theme}: pillWrapped`);

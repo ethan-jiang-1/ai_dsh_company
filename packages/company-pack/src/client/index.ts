@@ -24,7 +24,7 @@ import { asSessionPageFace } from './presence/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
 import { createCompanyIdentityStore, type CompanyIdentityStore } from './data/company-identity.ts'
-import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
+import type { RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { titleUpdateFor } from './wiring/title-state.ts'
@@ -262,11 +262,6 @@ function registerWaveW2Showcase(
       openHqOverview: (sessionId) => {
         scoped.uiWorkspace.openSession(sessionId)
         deps.openHq('overview')
-      },
-      openHqCultivation: (sessionId) => {
-        scoped.uiWorkspace.openSession(sessionId)
-        const preset = readPresetOf(scoped.sessions.list, sessionId)
-        deps.openHq('cultivation', preset !== null && isRoleId(preset) ? { cultivationRole: preset } : undefined)
       },
     })
   })

@@ -1,13 +1,15 @@
 /**
  * composer 工具栏上的「项目策略」入口（槽 `conversation.input.left`，排在 auto-continue 之后）。
  *
- * 为什么不是齿轮图标：齿轮暗示「系统设置、别乱动」；这里显示的是**当前状态**
- * （「策略：自动」/「策略：业务软件 · 按项目做」），让人随时知道这次按什么跑，跑歪了再点。
+ * 管理者减重（2026-12-04）：未读盘、或全自动且处于普通/空白对话时静默隐身（常规配置常驻 HQ「项目策略」）；
+ * 一旦用户显式覆盖了策略，或会话进入正式推进/已出成品态，再温和露出当前生效策略，点击直达 HQ 策略区。
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { overriddenEntries, startupRows } from '../../lib/startup/startup-settings.ts'
+import { deriveCompanySessionStage } from '../data/workspace-text.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
 import type { StartupStore } from './startup-store.ts'
@@ -21,8 +23,16 @@ export interface StrategyButtonFace {
   readonly t: CompanyT
 }
 
-/** 槽注入的 `t` 会与自带的同名 prop 冲突，故本组件不声明 `locale`，`t` 由 inject 给。 */
-export type StrategyButtonProps = InjectFace<StrategyButtonFace>
+/** 槽注入的 `t` 会与自带同名 prop 冲突，故本组件不声明 `locale`，`t` 由 inject 给；`useSessions` 由 DSH 原生槽位注入。 */
+export type StrategyButtonProps =
+  InjectFace<StrategyButtonFace>
+  & Partial<Pick<PropsRuntime<'conversation.input.left'>, 'useSessions'>>
+
+function emptyStrategySessions<S>(sel: (state: {
+  readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> } | undefined>
+}) => S): S {
+  return sel({ projectionsBySession: {} })
+}
 
 /** 字段 → 文案 key（tooltip 列出生效值时用字段名，不只给裸值）。 */
 const FIELD_KEY: Readonly<Record<'productType' | 'deliveryMode' | 'wiki', CompanyKey>> = {
@@ -38,8 +48,13 @@ export function strategySummary(values: readonly string[]): string {
 
 export function StrategyButton(props: StrategyButtonProps): ReactNode {
   const [face, setFace] = useState(() => props.store.get())
-  const { sessionId, load } = props
+  const { sessionId, load, useSessions } = props
   const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  const readSessions = typeof useSessions === 'function'
+    ? useSessions
+    : (emptyStrategySessions as unknown as NonNullable<StrategyButtonProps['useSessions']>)
+  const values = readSessions(s => s.projectionsBySession[sessionId]?.values)
+  const stage = deriveCompanySessionStage(values)
 
   useEffect(() => {
     setEmbedded(isEmbeddedWorkshopSession(sessionId))
@@ -63,23 +78,20 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
   if (embedded) return null
 
   const rows = startupRows(face.settings, face.options)
-  const values = rows.filter(row => !row.isAuto).map(row => row.value ?? '')
+  const valuesText = rows.filter(row => !row.isAuto).map(row => row.value ?? '')
   const overrides = overriddenEntries(face.settings)
-  // 未读盘时显示中性文案，不冒充「自动」。
-  const label = !face.loaded
-    ? props.t('strategy.button.loading')
-    : overrides.length === 0
-      ? props.t('strategy.button.auto')
-      : props.t('strategy.button.value', { value: strategySummary(values) })
+  if (!face.loaded || (overrides.length === 0 && stage === 'normal')) return null
+
+  const label = overrides.length === 0
+    ? props.t('strategy.button.auto')
+    : props.t('strategy.button.value', { value: strategySummary(valuesText) })
   // tooltip 必须能补全被 ellipsis 截断的 label：有覆盖时逐字段列「字段名: 值」（BUG-086）。
   const valueLines = overrides
     .map(([field, value]) => `${props.t(FIELD_KEY[field])}: ${value}`)
     .join('\n')
-  const tooltip = !face.loaded
-    ? props.t('strategy.button.tooltip')
-    : overrides.length === 0
-      ? props.t('strategy.button.tooltip.auto')
-      : `${valueLines}\n${props.t('strategy.button.tooltip')}`
+  const tooltip = overrides.length === 0
+    ? props.t('strategy.button.tooltip.auto')
+    : `${valueLines}\n${props.t('strategy.button.tooltip')}`
 
   return (
     <button

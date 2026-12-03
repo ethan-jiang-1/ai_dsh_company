@@ -178,7 +178,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
         t: makeT(en),
       } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
     })
-    expect(host.textContent).toContain('Turn summary: 3')
+    expect(host.textContent).toContain('Progress: 3 team actions completed')
     expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
 
     act(() => { root.unmount() })

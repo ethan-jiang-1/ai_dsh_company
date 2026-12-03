@@ -1,13 +1,12 @@
 /**
- * Wave S1 + W1 增量扩展槽装配：
+ * Wave S1 + W1 增量扩展槽装配（管理者减重收口）：
  * - `shell.overlay` 全局 Toast
- * - `tool.call.toolview` (`request_signoff`) + `conversation.composer` 双签审批条
+ * - `tool.call.toolview` (`request_signoff`) + `conversation.composer` 拍板审批条
  * - `conversation.session.header.utilities` 顶栏待办角标（仅 pending > 0 出现）
- * - `conversation.hero.options` 紧凑单钮「动议模板」菜单
- * - `conversation.input.left` 活跃会话「检核命令」紧凑菜单（替代空白态矛盾的常驻 40px 指挥带）
+ * - `conversation.input.left` 正式推进态「交付前检查」紧凑菜单（空白与普通对话静默隐身）
  * - `conversation.composer.dock` 极简角色状态胶囊
  * - `conversation.chat.commandview` + `conversation.chat.assistant-actions` + `sidebar.right.tab.document.actions`
- * （W1 已撤掉无图标的 `sidebar.footer.action` 漂浮项）
+ * （Hero `conversation.hero.options` 已卸载归还 DSH 原生白纸；`sidebar.footer.action` 已在 W1 撤掉）
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
@@ -27,7 +26,6 @@ import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts
 import {
   ComposerStatusPill,
   HeaderAttentionUtility,
-  HeroMotionOptions,
   MotionCommandDock,
 } from './ambient-chrome.tsx'
 import { COMPANY_COMMAND_VIEW_KEYS, CompanyCommandView } from './command-views.tsx'
@@ -46,7 +44,6 @@ import type { HqSection } from './company-hq.tsx'
 export const S1_CLIENT_SURFACE_IDS = {
   toastOverlay: 'company-toast',
   headerAttention: 'company-attention',
-  heroMotions: 'company-hero-motions',
   motionDock: 'company-motion-dock',
   composerDock: 'company-status-pill',
   assistantCultivate: 'company-cultivate',
@@ -196,20 +193,6 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
           openTab: (tabId: 'company-attention' | 'company-board') => { safeOpenTab(tabId) },
         }),
       }, HeaderAttentionUtility),
-    )
-
-    scoped.slots.inject('conversation.hero.options', () =>
-      scoped.slots.register({
-        name: 'conversation.hero.options',
-        id: S1_CLIENT_SURFACE_IDS.heroMotions,
-        order: 20,
-        locale: COMPANY_NS,
-        inject: () => ({
-          notifyDraft: (label: string) => {
-            toastSource.notify(t('toast.templateApplied', { label }), 'success')
-          },
-        }),
-      }, HeroMotionOptions),
     )
 
     scoped.slots.inject('conversation.input.left', () =>

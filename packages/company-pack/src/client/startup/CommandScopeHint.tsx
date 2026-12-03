@@ -3,15 +3,15 @@
  *
  * 为什么存在（BUG-290）：会话还没开始时（落地页），斜杠命令的**结果无处可落**——host 侧 handler
  * 实测被调用并返回了文案，但 client 只把它渲染进已打开会话的 transcript，于是「敲了没反应、草稿却被
- * 清空」。丢点在 vendor 的 composer/transcript 面（已记上游提案），我方能在自己这一层做的、也是
- * 用户政策 B 要的：**在会话开始前把「命令要等会话开始」说在明处**，而不是让人以为按坏了。
+ * 清空」。丢点在 vendor 的 composer/transcript 面（已记上游提案）。
  *
- * 判据（keyless）：`blank === true` 时渲染该提示；会话已有轮次（`blank === false`）时不渲染；
- * 会话行缺席（未加载）时也不渲染——**不猜**，宁可不出现，也不在正常会话里插一句废话。
+ * 管理者减重判据（2026-12-04）：消费 DSH 原生标准 `useInput(s => s.draft)`，**常态彻底隐身**，
+ * 仅当 `blank === true` 且用户在输入框真的键入 `/` 开头时轻声浮现提醒（日常白纸零黑话 + 完整守住 BUG-290）。
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
 
@@ -28,18 +28,26 @@ export interface CommandScopeHintFace {
   readonly t: CompanyT
 }
 
-/** 槽注入的 `t` 会与自带同名 prop 冲突，故本组件不声明 `locale`，`t` 由 inject 给。 */
-export type CommandScopeHintProps = InjectFace<CommandScopeHintFace>
+/** 槽注入的 `t` 会与自带同名 prop 冲突，故本组件不声明 `locale`，`t` 由 inject 给；`useInput` 由 DSH 原生槽位注入。 */
+export type CommandScopeHintProps =
+  InjectFace<CommandScopeHintFace>
+  & Partial<Pick<PropsRuntime<'conversation.input.left'>, 'useInput'>>
+
+function emptyDraftHook(sel: (s: { readonly draft: string }) => string): string {
+  return sel({ draft: '' })
+}
 
 /**
- * 会话还没开始时提示「斜杠命令要等会话开始才回话」。
- * @param props - 会话 id、会话列表快照面与人话表。
- * @returns 提示元素；会话已开始或状态未知时 null。
+ * 会话还没开始且用户真的敲下 `/` 开头时，才提示「斜杠命令要等会话开始才回话」。
+ * @param props - 会话 id、会话列表快照面、DSH 原生 `useInput` 与人话表。
+ * @returns 提示元素；非空白、未敲 `/` 或内嵌工坊时返回 null。
  */
 export function CommandScopeHint(props: CommandScopeHintProps): ReactNode {
-  const { sessionId, list } = props
+  const { sessionId, list, useInput } = props
   const [blank, setBlank] = useState(() => list.getSnapshot().byId[sessionId]?.blank === true)
   const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  const readInput = typeof useInput === 'function' ? useInput : emptyDraftHook
+  const draft = readInput(s => s.draft)
   useEffect(() => {
     setBlank(list.getSnapshot().byId[sessionId]?.blank === true)
     return list.subscribe(() => {
@@ -52,7 +60,7 @@ export function CommandScopeHint(props: CommandScopeHintProps): ReactNode {
       setEmbedded(isEmbeddedWorkshopSession(sessionId))
     })
   }, [sessionId])
-  if (embedded || !blank) return null
+  if (embedded || !blank || !draft.trimStart().startsWith('/')) return null
   return (
     <span className="wk-command-scope-hint" title={props.t('command.scopeHint.tooltip')}>
       {props.t('command.scopeHint')}

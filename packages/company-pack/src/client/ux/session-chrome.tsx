@@ -1,7 +1,9 @@
 /**
- * Wave W2 左侧会话行零占地组织脉搏与菜单扩展：
- * - `sidebar.session.row.hover`（order 20）：悬停公司会话时在原生悬停卡中展示角色全称、活跃任务进度与待拍板计数；
- * - `sidebar.workspaces.session.menu.item`（order 350/360）：在会话 `...` 菜单挂载「在总部查看」「培养此角色」。
+ * Wave W2 + 管理者减重 · 左侧会话行零占地组织脉搏与菜单扩展：
+ * - `sidebar.session.row.hover`（order 20）：普通 CEO 纯对话静默返回 null（交还 DSH 原生悬停卡），
+ *   仅在正式推进 / 已出成品 / 待拍板 / 职能高管单聊时展示清晰人话进展；
+ * - `sidebar.workspaces.session.menu.item`（order 350）：仅对正式推进 / 已出成品 / 职能单聊露出「在总部查看」，
+ *   撤下每条会话常驻的「培养此角色」（培养入口收归总部 HQ）。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
@@ -13,6 +15,7 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { AttentionBadgeItem } from '../wiring/attention-source.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
+import { countLiveTeamTasks, deriveCompanySessionStage, readCompanyPulse } from '../data/workspace-text.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../ui/RoleBadge.tsx'
@@ -20,10 +23,6 @@ import { ROLE_MARK } from '../ui/RoleBadge.tsx'
 export const SESSION_PULSE_HOVER_ID = 'dsh-company-pack/session-pulse' as const
 export const SESSION_HQ_MENU_ID = 'dsh-company-pack/session-hq' as const
 export const SESSION_CULTIVATE_MENU_ID = 'dsh-company-pack/session-cultivate' as const
-
-interface TeamProjectionLike {
-  readonly tasks?: ReadonlyArray<{ readonly status?: string }> | undefined
-}
 
 function asRoleId(raw: unknown): RoleId | null {
   return typeof raw === 'string' && raw in ROLE_COPY ? (raw as RoleId) : null
@@ -74,7 +73,7 @@ function collectSessionSubtree(
   return family
 }
 
-/** 左侧会话悬停卡中的组织脉搏段（非公司会话与已归档会话静默返回 null）。 */
+/** 左侧会话悬停卡中的组织脉搏段（非公司、已归档与普通 CEO 纯对话静默返回 null，交还原生悬停卡）。 */
 export function SessionRowPulseHover({
   sessionId,
   useSessions,
@@ -84,8 +83,8 @@ export function SessionRowPulseHover({
 }: SessionRowPulseHoverProps): ReactNode {
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const isArchived = archivedSet.has(String(sessionId))
-  const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
-  const teamRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentTeam) as TeamProjectionLike | undefined
+  const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const presetRaw = values?.agentPreset
   const byId = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>>
   }).byId)
@@ -97,16 +96,16 @@ export function SessionRowPulseHover({
   const roleId = asRoleId(presetRaw)
   if (isArchived || roleId === null) return null
 
-  const tasks = Array.isArray(teamRaw?.tasks)
-    ? teamRaw.tasks.filter(task => task.status !== 'deleted')
-    : []
-  const activeCount = tasks.filter(task => task.status === 'in_progress').length
-  const totalCount = tasks.length
+  const stage = deriveCompanySessionStage(values)
+  if (roleId === 'ceo' && stage === 'normal' && pendingForSession === 0) return null
 
+  const { active: activeCount, total: totalCount } = countLiveTeamTasks(values?.agentTeam)
+  const pulse = readCompanyPulse(values)
+  const delegationCount = pulse?.delegationCount ?? pulse?.activeDelegations ?? 0
   const badgeMark = ROLE_MARK[roleId]
 
   return (
-    <div className="wk-session-pulse" data-company-session-pulse="" data-role={roleId}>
+    <div className="wk-session-pulse" data-company-session-pulse="" data-role={roleId} data-stage={stage}>
       <span className="wk-session-pulse-id">
         {badgeMark !== undefined ? (
           <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
@@ -114,6 +113,16 @@ export function SessionRowPulseHover({
         <span className="wk-session-pulse-role">{roleText(roleId, 'label', t)}</span>
       </span>
       <span className="wk-session-pulse-tags">
+        {stage === 'delivered' ? (
+          <Tag tone="success">{t('sessionStage.delivered')}</Tag>
+        ) : null}
+        {stage === 'initiative' && totalCount === 0 && pendingForSession === 0 ? (
+          <Tag tone="info">
+            {delegationCount > 0
+              ? t('sessionPulse.delegated', { count: delegationCount })
+              : t('sessionStage.initiative')}
+          </Tag>
+        ) : null}
         {totalCount > 0 ? (
           <Tag
             tone={activeCount > 0 ? 'info' : 'outline'}
@@ -126,9 +135,6 @@ export function SessionRowPulseHover({
           <Tag tone="warning">
             {t('sessionPulse.pending', { count: pendingForSession })}
           </Tag>
-        ) : null}
-        {totalCount === 0 && pendingForSession === 0 ? (
-          <Tag tone="outline" className="wk-session-pulse-tag-outline">{t('sessionPulse.ready')}</Tag>
         ) : null}
       </span>
     </div>
@@ -153,7 +159,7 @@ export type SessionRowCultivateMenuItemProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<SessionCultivateMenuInjected>
 
-/** 会话 `...` 菜单项（order 350）：在总部查看（仅活跃公司会话可见）。 */
+/** 会话 `...` 菜单项（order 350）：在总部查看进展 / 查看成品（仅正式推进、已出成品或职能单聊可见）。 */
 export function SessionRowHqMenuItem({
   sessionId,
   useSessions,
@@ -164,8 +170,10 @@ export function SessionRowHqMenuItem({
 }: SessionRowHqMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
   const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
-  const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
-  if (isArchived || asRoleId(presetRaw) === null) return null
+  const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const roleId = asRoleId(values?.agentPreset)
+  const stage = deriveCompanySessionStage(values)
+  if (isArchived || roleId === null || (roleId === 'ceo' && stage === 'normal')) return null
   return (
     <MenuItemButton
       separatorBefore
@@ -174,12 +182,14 @@ export function SessionRowHqMenuItem({
         openHq(sessionId)
       }}
     >
-      {t('sessionMenu.openHq')}
+      {stage === 'delivered' ? t('sessionMenu.openHqDelivered') : t('sessionMenu.openHq')}
     </MenuItemButton>
   )
 }
 
-/** 会话 `...` 菜单项（order 360）：培养此角色（仅活跃公司会话可见）。 */
+/**
+ * 历史兼容导出（2026-12-04 管理者减重已停止注册到每条会话的 `...` 菜单；培养入口收归 HQ 培养工坊）。
+ */
 export function SessionRowCultivateMenuItem({
   sessionId,
   useSessions,
@@ -207,10 +217,10 @@ export function SessionRowCultivateMenuItem({
 export interface SessionChromeDeps {
   readonly attentionObservable: ObservableSnapshot<readonly AttentionBadgeItem[]>
   readonly openHqOverview: (sessionId: SessionId) => void
-  readonly openHqCultivation: (sessionId: SessionId) => void
+  readonly openHqCultivation?: ((sessionId: SessionId) => void) | undefined
 }
 
-/** 注册左侧会话行悬停脉搏与会话 `...` 菜单项。 */
+/** 注册左侧会话行悬停脉搏与会话 `...` 菜单项（不常驻挂接「培养此角色」）。 */
 export function registerSessionChrome(ctx: ClientContext, deps: SessionChromeDeps): void {
   ctx.inject(['slots'], (scoped) => {
     scoped.slots.inject('sidebar.session.row.hover', () =>
@@ -225,7 +235,7 @@ export function registerSessionChrome(ctx: ClientContext, deps: SessionChromeDep
       }, SessionRowPulseHover),
     )
 
-    scoped.slots.inject('sidebar.workspaces.session.menu.item', () => [
+    scoped.slots.inject('sidebar.workspaces.session.menu.item', () =>
       scoped.slots.register({
         name: 'sidebar.workspaces.session.menu.item',
         id: SESSION_HQ_MENU_ID,
@@ -235,15 +245,6 @@ export function registerSessionChrome(ctx: ClientContext, deps: SessionChromeDep
           openHq: deps.openHqOverview,
         }),
       }, SessionRowHqMenuItem),
-      scoped.slots.register({
-        name: 'sidebar.workspaces.session.menu.item',
-        id: SESSION_CULTIVATE_MENU_ID,
-        order: 360,
-        locale: COMPANY_NS,
-        inject: (): SessionCultivateMenuInjected => ({
-          openCultivation: deps.openHqCultivation,
-        }),
-      }, SessionRowCultivateMenuItem),
-    ])
+    )
   })
 }

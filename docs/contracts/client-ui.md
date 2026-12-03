@@ -1,7 +1,9 @@
 # Client UI 与 DSH 原生扩展架构（`src/client/`）
 
 > **读法**：理解或修改浏览器端（client）扩展架构、DSH 槽位注册、界面布局或文案/样式约束时读。
-> 上游总纲 = [architecture.md](../architecture.md)；完整 12 项能力对照导览与模块地图 = [src/README](../../packages/company-pack/src/README.md)；实施决策 = [2026-11-28-flagship-ux-ui-dsh-showcase](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) ·
+> 上游总纲 = [architecture.md](../architecture.md)；完整 12 项能力对照导览与模块地图 = [src/README](../../packages/company-pack/src/README.md)；
+> 实施决策 = [2026-12-04-manager-friendly-session-ux](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md) ·
+> [2026-11-28-flagship-ux-ui-dsh-showcase](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) ·
 > [2026-11-26-dsh-native-ux-upgrade](../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md)。
 
 ## 1. 总体装配与隔离边界
@@ -12,18 +14,14 @@
 
 ## 2. 4 幕渐进式原生扩展面（现行架构）
 
-- **0s · Hero 与品牌**：
-  - `sidebar.brand.mark` / `sidebar.brand.name` / `conversation.hero.brand.mark` 统一梦之队徽标与公司定制主标题（`ui/Brand.tsx`，消费 `companyIdentityStore` 与 `brand.name` 双语词典）。
-  - 零改 `vendor/dsh/` 下以 `styles.ts` `span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none }` 隐藏上游默认标语；`conversation.hero.options` 收敛为单枚「动议模板」`Menu` 触发器，960/1280/1440px 零溢框。
-- **10s · 主对话流与签字拦截**：
-  - `ux/company-user-text.tsx` 注册 `uiConversation.userText`（`order: 20/25`）+ `conversation.user.text.node` 将 `@role` 与 `REQ-###`/`MR-###` 渲染为可点 `ReferenceChip`，与 `@file`/`/cmd` 共存。
-  - `ui/TeamToolCard.tsx`（`priority: -1`）将轮询类工具退为 24px `DisclosureRow`/`TextShimmer` 轻行，委派与沟通保留聚焦卡；`ux/signoff-card.tsx` 精确拦截 `request_signoff` 双签，其余审批返回 `null` 透传上游。
-  - `ux/company-turn-tail.tsx` 仅对含委派/双签/终稿产出的回合渲染 R16 + 40px 瓦片里程碑卡；`conversation.input.left` 挂接策略按钮与活跃态紧凑检核菜单。
-- **30s · 右栏双页签、自定义协议与左栏悬停**：
-  - `tabs/company-tab-registration.ts` 注册 **2 个常驻聚合页签**——**作战室**（`dsh-company-pack/ops`：在场/待办/看板/依赖图）与**档案室**（`dsh-company-pack/archive`：成品/台账）；回归原生 `GuideBody`（`sidebar.right.tab.guide.entry`），分屏/收起迁入 `sidebar.right.tab.menu.item`。
-  - `ux/company-resources.tsx` 注册 `company-motion://`（草稿优先 `drafts/`，空时回退根目录 `.md` 排除 `final/meta.md`）与 `company-role://`（透传 `roleId` 至 HQ 培养）；作战室节点直开 `subagentchat://` 子会话。
-  - `ux/session-chrome.tsx` 注册 `sidebar.session.row.hover` 组织脉搏卡与 `sidebar.workspaces.session.menu.item`（`order: 350/360`）；`sidebar.right.tab.document.actions` 仅守卫 `deliverables/**/final.md`。
-- **60s · 梦之队总部 HQ（960px 居中流）**：`ux/company-hq.tsx` 注册 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），承载 6 色高管墙、3 项 Day-0 样板动议、通栏档案室、等宽原生 `Menu` 策略区与轻量化培养工坊（6 角色只读切换、默认折叠 `journal`、`PathLabel`、`<Modal>` 撤回确认与 `embedded` 会话）。
+- **0s · Hero 与品牌**：`sidebar.brand.mark` / `sidebar.brand.name` / `conversation.hero.brand.mark` 统一梦之队徽标与公司标题（`ui/Brand.tsx`）；零改 `vendor/dsh/` 下以 `styles.ts` `:has()` 隐藏上游默认标语；`conversation.hero.options` 留空归还 DSH 原生白纸起手。
+- **10s · 主对话流与按需控件**：
+  - `ux/company-user-text.tsx` 将 `@role` / `REQ-###` 渲染为可点 `ReferenceChip`；`ui/TeamToolCard.tsx`（`priority: -1`）将轮询类降噪为 24px 轻行；`ux/signoff-card.tsx` 拦截 `request_signoff` 拍板，其余透传。
+  - `ux/company-turn-tail.tsx` 仅对含委派/双签/终稿回合渲染 R16 里程碑卡；`conversation.input.left` 按需静音（`CommandScopeHint` 仅空白态敲 `/` 现身、`StrategyButton` 仅覆盖/推进态现身、`MotionCommandDock` 仅推进/成品态显示「交付前检查」）。
+- **30s · 右栏双页签、协议与左栏信号**：
+  - `tabs/company-tab-registration.ts` 注册 **2 常驻页签**（作战室 `ops` / 档案室 `archive`），回归原生 `GuideBody`，分屏/收起进 Tab `...` 菜单；`ux/company-resources.tsx` 注册 `company-motion://` 与 `company-role://`，作战室直开 `subagentchat://`。
+  - `ui/RoleBadge.tsx`（16px 格）与 `ux/session-chrome.tsx`（`row.hover` / `menu.item` `order: 350`）：普通 CEO 纯对话留白且悬停静默，非 CEO 单聊保留角色标，推进/成品亮 12px 信号并露总部入口（培养收归 HQ）；`document.actions` 仅守卫 `deliverables/**/final.md`。
+- **60s · 梦之队总部 HQ（960px 居中流）**：`ux/company-hq.tsx` 注册 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），总览首屏置顶「需要你拍板」与「正在推进与近期成品」（自动滤日常纯对话）→ 6 高管直聊墙 → 示例场景有业务后自动折叠；内嵌档案室、原生 `Menu` 策略区与培养工坊。
 
 ## 3. 安全红线与设计语言守卫
 

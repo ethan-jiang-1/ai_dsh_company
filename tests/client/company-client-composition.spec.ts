@@ -129,14 +129,13 @@ describe('company client apply through the whole-client tier', () => {
       expect.arrayContaining([COMPANY_ROLE_RULE_ID, COMPANY_REQ_RULE_ID]),
     )
     expect((slots as SlotsRegistry).entries('sidebar.session.row.hover').map(s => s.options.id)).toContain(SESSION_PULSE_HOVER_ID)
-    expect((slots as SlotsRegistry).entries('sidebar.workspaces.session.menu.item').map(s => s.options.id)).toEqual(
-      expect.arrayContaining([SESSION_HQ_MENU_ID, SESSION_CULTIVATE_MENU_ID]),
-    )
+    expect((slots as SlotsRegistry).entries('sidebar.workspaces.session.menu.item').map(s => s.options.id)).toContain(SESSION_HQ_MENU_ID)
+    expect((slots as SlotsRegistry).entries('sidebar.workspaces.session.menu.item').map(s => s.options.id)).not.toContain(SESSION_CULTIVATE_MENU_ID)
 
-    // S1 / W1 原生扩展槽均成功注册（撤掉 footerStatus、conversation.input.dock、CompanyGuideHub 与冗余顶栏槽）
+    // S1 / W1 原生扩展槽均成功注册（Hero 模板已卸载归还 DSH 原生白纸；撤掉 footerStatus / conversation.input.dock / CompanyGuideHub）
     expect((slots as SlotsRegistry).entries('shell.overlay').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.toastOverlay)
     expect((slots as SlotsRegistry).entries('conversation.session.header.utilities').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.headerAttention)
-    expect((slots as SlotsRegistry).entries('conversation.hero.options').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.heroMotions)
+    expect((slots as SlotsRegistry).entries('conversation.hero.options').filter(s => s.locale === 'company')).toHaveLength(0)
     expect((slots as SlotsRegistry).entries('conversation.input.left').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.motionDock)
     expect((slots as SlotsRegistry).entries('conversation.composer.dock').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.composerDock)
     expect((slots as SlotsRegistry).entries('conversation.chat.assistant-actions').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.assistantCultivate)
@@ -409,10 +408,9 @@ describe('company client apply through the whole-client tier', () => {
       targets.push({ slot: `tool.call.toolview:${key}`, entry: tool!, owner: { sessionId, toolName: key, block: { name: key, argsRaw: '{}' } } })
     }
 
-    // S1–S4 + W1 扩展槽真 inject() + 挂载守卫（含 chain selector & injected callbacks）
+    // S1–S4 + W1 扩展槽真 inject() + 挂载守卫（含 chain selector & injected callbacks；Hero 模板已卸载）
     const s1Toast = slots.entries('shell.overlay').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)
     const s1Header = slots.entries('conversation.session.header.utilities').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.headerAttention)
-    const s1Hero = slots.entries('conversation.hero.options').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.heroMotions)
     const s1CompDock = slots.entries('conversation.composer.dock').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.composerDock)
     const s1Assist = slots.entries('conversation.chat.assistant-actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.assistantCultivate)
     const s1DocAct = slots.entries('sidebar.right.tab.document.actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.docFinalActions)
@@ -421,7 +419,7 @@ describe('company client apply through the whole-client tier', () => {
     const s3Main = slots.entries('main').find(e => e.options.key === COMPANY_HQ_PANEL_ID)
     const s4TurnTail = slots.entries('conversation.chat.turnTail').find(e => e.options.id === COMPANY_TURN_TAIL_ID)
 
-    expect(s1Toast && s1Header && s1Hero && s1CompDock && s1Assist && s1DocAct).toBeDefined()
+    expect(s1Toast && s1Header && s1CompDock && s1Assist && s1DocAct).toBeDefined()
     expect(s1Composer && s3Icon && s3Main && s4TurnTail).toBeDefined()
 
     for (const cmd of S1_TOOL_KEYS.commands) {
@@ -432,7 +430,6 @@ describe('company client apply through the whole-client tier', () => {
     targets.push(
       { slot: 'shell.overlay:toast', entry: s1Toast!, owner: {} },
       { slot: 'header.utilities:attention', entry: s1Header!, owner: { sessionId } },
-      { slot: 'conversation.hero.options', entry: s1Hero!, owner: { sessionId, inputActions: { setDraft: () => {} } } },
       { slot: 'conversation.composer.dock', entry: s1CompDock!, owner: { sessionId, useSessions } },
       { slot: 'assistant-actions', entry: s1Assist!, owner: { sessionId, message: { id: 'm1', content: [] } } },
       { slot: 'document.actions', entry: s1DocAct!, owner: { absolutePath: '.dsh-company/deliverables/m1/final.md' } },

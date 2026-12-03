@@ -35,9 +35,9 @@
     （右栏 2 合一聚合页签 `OpsHubTab` 作战室 / `ArchiveHubTab` 档案室 + `CompanyTabMenuItems`）、`hub-subview-store`、
     `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`tab-copy`、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `TasksPanel`。
   - `ux/` —— DSH 原生 L0/L1 高阶扩展：
-    - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`ambient-chrome`（Hero 单触发器 / 活跃态检核菜单 / 顶栏按需待办角标 / 超紧凑底栏胶囊）；
+    - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`ambient-chrome`（推进态「交付前检查」菜单 / 顶栏按需待办角标 / 超紧凑底栏胶囊；Hero 模板已卸载归还原生白纸）；
     - `company-user-text`（`@role`/`REQ-###`/`MR-###` 语义芯片）、`company-resources`（`company-motion://` 与 `company-role://` 自定义协议及文档检核）；
-    - `session-chrome`（左侧会话悬停组织脉搏 + `...` 菜单）、`company-hq`（960px 总部 + 6 高管墙 + Day-0 样板动议 + 内嵌培养会话）；
+    - `session-chrome`（左侧会话按组织信号显形的悬停卡 + 总部入口菜单；培养已收归 HQ）、`company-hq`（960px 总部老板工作台：待拍板/重要事项置顶自动滤碎聊 + 6 高管墙 + 按需折叠示例 + 内嵌培养会话）；
     - `company-turn-tail`（R16 里程碑卡）、`signoff-card`、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
   - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`cultivation-actions|data|context-data`、`use-cultivation-board`。
   - `startup/` —— 启动策略面：`StrategyPanel`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-store` 与选项数据（preset 挂载健康面住 `host/startup/preset-health.ts`）。
@@ -49,7 +49,7 @@
 
 | # | 示范舞台 | 界面体验 | DSH 官方 API / 扩展槽 | 本仓源码入口 |
 |---|---|---|---|---|
-| 1 | 0s · Hero 与侧栏品牌 | 全站统一梦之队徽标与公司定制主标题（隐藏上游默认标语）+ 单枚不溢框动议模板菜单 | `sidebar.brand.mark` + `sidebar.brand.name` + `conversation.hero.brand.mark` + `conversation.hero.options` + `Menu` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ui/styles.ts`](./client/ui/styles.ts) · [`client/ux/ambient-chrome.tsx`](./client/ux/ambient-chrome.tsx) |
+| 1 | 0s · Hero 与侧栏品牌 | 全站统一梦之队徽标与公司定制主标题（隐藏上游默认标语；`hero.options` 留白归还原生白纸起手） | `sidebar.brand.mark` + `sidebar.brand.name` + `conversation.hero.brand.mark` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ui/styles.ts`](./client/ui/styles.ts) |
 | 2 | 10s · 主对话流 | `@ceo`/`@vp-eng`/`REQ-###`/`MR-###` 可点语义芯片，与 `@file`/`/cmd` 共存 | `uiConversation.userText.register` + `conversation.user.text.node` + `ReferenceChip` | [`client/ux/company-user-text.tsx`](./client/ux/company-user-text.tsx) |
 | 3 | 10s · 主对话流 | 轮询工具退 24px 流光轻行；委派与沟通升聚焦卡 | `tool.call.toolview` (`priority: -1`) + `DisclosureRow` + `TextShimmer` | [`client/ui/TeamToolCard.tsx`](./client/ui/TeamToolCard.tsx) · [`client/ui/DelegationCard.tsx`](./client/ui/DelegationCard.tsx) |
 | 4 | 10s · 主对话流 | 高管红线双签审批卡（`bash` 等其他审批 100% 透传） | `conversation.composer` chain (`priority: 0`) + `displayReason` | [`client/ux/signoff-card.tsx`](./client/ux/signoff-card.tsx) · [`host/commands/signoff-tool.ts`](./host/commands/signoff-tool.ts) |
@@ -58,8 +58,8 @@
 | 7 | 30s · 右栏双页签 | 作战室 / 档案室双页签，次要分屏与收起动作进 Tab `...` 菜单 | `sidebarRightTabs.register` + `sidebar.right.tab.menu.item` + `SegmentedControl` | [`client/tabs/company-tab-registration.ts`](./client/tabs/company-tab-registration.ts) · [`client/tabs/company-hub-tabs.tsx`](./client/tabs/company-hub-tabs.tsx) |
 | 8 | 30s · 右栏引导态 | 融入原生居中 R20 胶囊与快捷键提示，全量透传上游工具 | `sidebar.right.tab.guide.entry`（回归原生 `GuideBody`） | [`client/ui/tab-icons.tsx`](./client/ui/tab-icons.tsx) · [`client/tabs/company-tab-registration.ts`](./client/tabs/company-tab-registration.ts) |
 | 9 | 30s · 作战室下钻 | 点击委派树 / DAG 节点高亮依赖链并侧滑打开高管子会话现场 | `sidebarRight.openResource('dsh-resource://subagentchat/...')` | [`client/tabs/DelegationFlowPanel.tsx`](./client/tabs/DelegationFlowPanel.tsx) · [`client/tabs/company-panels.tsx`](./client/tabs/company-panels.tsx) · [`client/ux/company-triggers-shortcuts.ts`](./client/ux/company-triggers-shortcuts.ts) |
-| 10 | 30s · 左侧会话栏 | 悬停会话行零占地弹出组织脉搏卡；`...` 菜单直达总部/培养 | `sidebar.session.row.hover` + `sidebar.workspaces.session.menu.item` (`order: 350/360`) | [`client/ux/session-chrome.tsx`](./client/ux/session-chrome.tsx) |
-| 11 | 60s · 梦之队总部 HQ | 960px 居中流、6 色高管墙、3 项 Day-0 样板动议、6 角色只读切换轻量化培养工坊 | `sidebar.panellist` + `main` + `uiWorkspace.startSession` + `embedded` 会话 | [`client/ux/company-hq.tsx`](./client/ux/company-hq.tsx) · [`client/ux/register-s3-ux.ts`](./client/ux/register-s3-ux.ts) |
+| 10 | 30s · 左侧会话栏 | 普通 CEO 对话留白，推进/成品亮 12px 信号与人话悬停；`...` 菜单按需直达总部 | `sidebar.session.row.leading` + `sidebar.session.row.hover` + `sidebar.workspaces.session.menu.item` (`order: 350`) | [`client/ui/RoleBadge.tsx`](./client/ui/RoleBadge.tsx) · [`client/ux/session-chrome.tsx`](./client/ux/session-chrome.tsx) |
+| 11 | 60s · 梦之队总部 HQ | 960px 老板工作台：待拍板与推进/成品置顶自动滤碎聊、6 色高管墙、按需折叠示例与培养工坊 | `sidebar.panellist` + `main` + `uiWorkspace.startSession` + `embedded` 会话 | [`client/ux/company-hq.tsx`](./client/ux/company-hq.tsx) · [`client/ux/register-s3-ux.ts`](./client/ux/register-s3-ux.ts) |
 | 12 | 全站底层协同 | Host 只读态势投影驱动事件失效刷新 + 高级原生 UI 原语全覆盖 | Host `sessionProjections` (`companySessionPulse`) + `HoverCardGroup`/`MarkdownText`/`PathLabel`/`Modal` | [`host/delegation/company-session-pulse.ts`](./host/delegation/company-session-pulse.ts) · [`client/data/workspace-text.ts`](./client/data/workspace-text.ts) · [`client/tabs/DeliverablesTab.tsx`](./client/tabs/DeliverablesTab.tsx) · [`client/cultivation/CultivationBoardSections.tsx`](./client/cultivation/CultivationBoardSections.tsx) |
 
 **UI 文案纪律（Phase 0 起）**：任何 company Web UI 文案从第一个 commit 就必须 zh+en；改 UI 前加载 `company-ui-change-definition` skill；文案只住 typed `company` 字典，纯 view model 返回 token 而不是中文。A4 未落地，勿引用；当前由 skill + review 守。

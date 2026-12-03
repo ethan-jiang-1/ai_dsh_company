@@ -23,8 +23,48 @@ export interface CompanySessionPulseSnapshot {
   readonly revision?: number
   readonly pendingSignoffs?: number
   readonly activeDelegations?: number
+  readonly delegationCount?: number
   readonly presentedCount?: number
   readonly lastTurnEnd?: string
+}
+
+/** 管理者可见的客观三态（零 LLM 猜测，单一事实源：由 DSH 原生投影推导）。 */
+export type CompanySessionStage = 'normal' | 'initiative' | 'delivered'
+
+interface TeamProjectionTasksLike {
+  readonly tasks?: ReadonlyArray<{ readonly status?: string }> | undefined
+}
+
+/** 从会话投影值中提取非删除团队任务计数。 */
+export function countLiveTeamTasks(agentTeam: unknown): { readonly active: number; readonly total: number } {
+  const raw = agentTeam as TeamProjectionTasksLike | undefined
+  if (!Array.isArray(raw?.tasks)) return { active: 0, total: 0 }
+  const live = raw.tasks.filter(task => task.status !== 'deleted')
+  return {
+    active: live.filter(task => task.status === 'in_progress').length,
+    total: live.length,
+  }
+}
+
+/**
+ * 推导会话的客观公司阶段（单一事实源，供侧栏微标 / 悬停卡 / 输入框按需控件 / HQ 工作台同源消费）：
+ * - `delivered`：已有正式交付物落定（`presentedCount > 0`）；
+ * - `initiative`：曾发起高管委派或团队协同（`delegationCount > 0` / `activeDelegations > 0` / `pendingSignoffs > 0` / 团队任务 > 0）；
+ * - `normal`：普通纯对话（静默常态，无额外流程噪音）。
+ */
+export function deriveCompanySessionStage(values: Readonly<Record<string, unknown>> | undefined): CompanySessionStage {
+  if (values === undefined) return 'normal'
+  const pulse = readCompanyPulse(values)
+  if ((pulse?.presentedCount ?? 0) > 0) return 'delivered'
+  if (
+    (pulse?.delegationCount ?? 0) > 0
+    || (pulse?.activeDelegations ?? 0) > 0
+    || (pulse?.pendingSignoffs ?? 0) > 0
+    || countLiveTeamTasks(values.agentTeam).total > 0
+  ) {
+    return 'initiative'
+  }
+  return 'normal'
 }
 
 /** 从 `SessionSummary.projectionValues` 或单投影值中安全提取 `companySessionPulse` 只读视图。 */
@@ -35,7 +75,11 @@ export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | 
     const nested = record.companySessionPulse
     return nested !== null && typeof nested === 'object' ? nested as CompanySessionPulseSnapshot : undefined
   }
-  return typeof record.revision === 'number' || typeof record.presentedCount === 'number'
+  return typeof record.revision === 'number'
+    || typeof record.presentedCount === 'number'
+    || typeof record.delegationCount === 'number'
+    || typeof record.activeDelegations === 'number'
+    || typeof record.pendingSignoffs === 'number'
     ? record as CompanySessionPulseSnapshot
     : undefined
 }

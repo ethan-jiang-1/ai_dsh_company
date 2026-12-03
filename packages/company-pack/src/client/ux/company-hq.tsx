@@ -28,7 +28,6 @@ import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import { ASKS_CAP, attentionItemKey, mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
-import { shortSessionId } from '../../lib/shared/text.ts'
 import type { CompanyKey } from '../locales.ts'
 import {
   HISTORY_PAGE_MESSAGES,
@@ -50,7 +49,7 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
-import { readCompanyPulse } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, readCompanyPulse } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -726,6 +725,30 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       ? null
       : readPresetFromSnapshot(state as unknown as Parameters<typeof readPresetFromSnapshot>[0], primarySession.id)
   ))
+  const formalSessionEntries = useMemo(() => {
+    const entries: Array<{
+      readonly item: (typeof sessionList)[number]
+      readonly stage: ReturnType<typeof deriveCompanySessionStage>
+    }> = []
+    let hiddenCasual = 0
+    for (const item of sessionList) {
+      if (item.blank === true) continue
+      const liveValues = projectionsBySession[item.id]?.values as Readonly<Record<string, unknown>> | undefined
+      const summaryValues = item.projectionValues
+      const values = summaryValues === undefined
+        ? liveValues
+        : liveValues === undefined
+          ? summaryValues
+          : { ...summaryValues, ...liveValues }
+      const stage = deriveCompanySessionStage(values)
+      if (stage !== 'normal' || item.running === true) {
+        entries.push({ item, stage })
+      } else {
+        hiddenCasual += 1
+      }
+    }
+    return { entries, hiddenCasual }
+  }, [sessionList, projectionsBySession])
 
   return (
     <div className="wk-hq-page" data-company-hq="">
@@ -763,8 +786,124 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           panels={[
             {
               id: 'overview',
-              render: () => (
+              render: () => {
+                const collapseStarters = formalSessionEntries.entries.length > 0 || pendingItems.length > 0
+                const starterGrid = (
+                  <div className="wk-hq-starter-grid">
+                    {STARTER_MOTIONS.map(item => (
+                      <article key={item.id} className="wk-hq-starter-card" data-hq-starter-card={item.id}>
+                        <div className="wk-hq-starter-title">{t(item.titleKey)}</div>
+                        <p className="wk-hq-starter-desc">{t(item.descKey)}</p>
+                        <div className="wk-hq-starter-foot">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            data-hq-starter-launch={item.id}
+                            onClick={() => { startStarterMotion?.('ceo', t(item.promptKey)) }}
+                          >
+                            {t('hq.startersLaunch')}
+                          </Button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )
+                return (
                 <div className="wk-hq-overview-stack">
+                  <div className="wk-hq-grid">
+                    <section className="wk-hq-card" data-hq-pending="">
+                      <div className="wk-hq-card-title">{t('hq.pendingHeading')}</div>
+                      {historyScan.capped > 0 && historyScan.total > 0 && (
+                        <div className="wk-meta">{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
+                      )}
+                      {historyState.asksCapped > 0 && (
+                        <div className="wk-meta">{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
+                      )}
+                      {historyState.failed > 0 && (
+                        <div className="wk-error">
+                          {historyState.failed === 1
+                            ? t('attention.historyFailedOne')
+                            : t('attention.historyFailed', { count: historyState.failed })}
+                        </div>
+                      )}
+                      {historyState.window === 'some' && (
+                        <div className="wk-meta">{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
+                      )}
+                      {pendingItems.length === 0 ? (
+                        <div className="wk-hq-empty">
+                          {hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
+                        </div>
+                      ) : (
+                        <div className="wk-hq-list">
+                          {pendingItems.map(item => (
+                            <div key={attentionItemKey(item)} className="wk-hq-row">
+                              <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
+                                {t(ATTENTION_KEYS[item.kind])}
+                              </Tag>
+                              <span className="wk-hq-row-label" title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
+                              <Button size="sm" variant="ghost" onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}>
+                                {t('hq.openSession')}
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+
+                    <section className="wk-hq-card" data-hq-initiatives="">
+                      <div className="wk-hq-card-head">
+                        <div className="wk-hq-card-title">{t('hq.sessionsHeading')}</div>
+                        {formalSessionEntries.hiddenCasual > 0 ? (
+                          <span className="wk-meta">{t('hq.sessionsHiddenCasual', { count: formalSessionEntries.hiddenCasual })}</span>
+                        ) : null}
+                      </div>
+                      {formalSessionEntries.entries.length === 0 ? (
+                        <div className="wk-hq-empty">{t('hq.sessionsEmpty')}</div>
+                      ) : (
+                        <div className="wk-hq-list">
+                          {formalSessionEntries.entries.map(({ item, stage }) => {
+                            const presetRaw = projectionsBySession[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
+                            const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
+                            // BUG-410：严格对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId）与 tree.ts
+                            const wsLabel = workspaceLabelOf(item.cwd)
+                            const isPlaceholderDisplay = (candidate: string | undefined): boolean =>
+                              candidate === undefined
+                              || candidate === ''
+                              || candidate === String(item.id)
+                              || (wsLabel !== null && candidate === wsLabel)
+                            const storedTitle = typeof item.title === 'string' ? item.title.trim() : undefined
+                            const displayFallback = typeof item.displayTitle === 'string' ? item.displayTitle.trim() : undefined
+                            const durableTitle = storedTitle !== undefined && storedTitle !== ''
+                              ? storedTitle
+                              : (!isPlaceholderDisplay(displayFallback) ? displayFallback : undefined)
+                            const roleShort = rolePreset === null ? null : roleText(rolePreset, 'short', t, rolePreset)
+                            const displayLabel = durableTitle !== undefined
+                              ? durableTitle
+                              : (roleShort !== null ? t('hq.sessionUnnamedRole', { role: roleShort }) : t('hq.sessionUnnamed'))
+                            const statusTone = stage === 'delivered' ? 'success' : item.running === true ? 'warning' : 'info'
+                            const statusLabel = stage === 'delivered'
+                              ? t('sessionStage.delivered')
+                              : item.running === true
+                                ? t('hq.execStatusRunning')
+                                : t('sessionStage.initiative')
+                            return (
+                              <div key={item.id} className="wk-hq-row" data-hq-initiative-stage={stage}>
+                                {rolePreset !== null ? (
+                                  <span className="wk-role-badge" data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
+                                ) : null}
+                                <span className="wk-hq-row-label" title={displayLabel}>{displayLabel}</span>
+                                <Tag tone={statusTone}>{statusLabel}</Tag>
+                                <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
+                                  {t('hq.openSession')}
+                                </Button>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+
                   <section className="wk-hq-section" data-hq-executives="">
                     <div className="wk-hq-section-head">
                       <h2 className="wk-hq-section-title">{t('hq.execWallHeading')}</h2>
@@ -814,117 +953,26 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   </section>
 
                   <section className="wk-hq-section" data-hq-starter-motions="">
-                    <div className="wk-hq-section-head">
-                      <h2 className="wk-hq-section-title">{t('hq.startersHeading')}</h2>
-                      <p className="wk-hq-subtitle">{t('hq.startersSubtitle')}</p>
-                    </div>
-                    <div className="wk-hq-starter-grid">
-                      {STARTER_MOTIONS.map(item => (
-                        <article key={item.id} className="wk-hq-starter-card" data-hq-starter-card={item.id}>
-                          <div className="wk-hq-starter-title">{t(item.titleKey)}</div>
-                          <p className="wk-hq-starter-desc">{t(item.descKey)}</p>
-                          <div className="wk-hq-starter-foot">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              data-hq-starter-launch={item.id}
-                              onClick={() => { startStarterMotion?.('ceo', t(item.promptKey)) }}
-                            >
-                              {t('hq.startersLaunch')}
-                            </Button>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
+                    {collapseStarters ? (
+                      <details className="wk-hq-starters-details">
+                        <summary className="wk-hq-starters-summary">
+                          {t('hq.startersCollapseSummary', { count: STARTER_MOTIONS.length })}
+                        </summary>
+                        {starterGrid}
+                      </details>
+                    ) : (
+                      <>
+                        <div className="wk-hq-section-head">
+                          <h2 className="wk-hq-section-title">{t('hq.startersHeading')}</h2>
+                          <p className="wk-hq-subtitle">{t('hq.startersSubtitle')}</p>
+                        </div>
+                        {starterGrid}
+                      </>
+                    )}
                   </section>
-
-                  <div className="wk-hq-grid">
-                    <section className="wk-hq-card">
-                      <div className="wk-hq-card-title">{t('hq.sessionsHeading')}</div>
-                      {sessionList.length === 0 ? (
-                        <div className="wk-hq-empty">{t('hq.sessionsEmpty')}</div>
-                      ) : (
-                        <div className="wk-hq-list">
-                          {sessionList.map(item => {
-                            const presetRaw = projectionsBySession[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
-                            const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
-                            // BUG-410：严格对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId）与 tree.ts：
-                            // blank=true 恒显示新会话；blank=false 无条件信任非空持久化 title，仅对 displayTitle 兜底过滤目录名/sessionId。
-                            const wsLabel = workspaceLabelOf(item.cwd)
-                            const isPlaceholderDisplay = (candidate: string | undefined): boolean =>
-                              candidate === undefined
-                              || candidate === ''
-                              || candidate === String(item.id)
-                              || (wsLabel !== null && candidate === wsLabel)
-                            const storedTitle = typeof item.title === 'string' ? item.title.trim() : undefined
-                            const displayFallback = typeof item.displayTitle === 'string' ? item.displayTitle.trim() : undefined
-                            const durableTitle = storedTitle !== undefined && storedTitle !== ''
-                              ? storedTitle
-                              : (!isPlaceholderDisplay(displayFallback) ? displayFallback : undefined)
-                            const roleShort = rolePreset === null ? null : roleText(rolePreset, 'short', t, rolePreset)
-                            const displayLabel = item.blank === true
-                              ? (roleShort !== null ? t('hq.sessionUntitledRole', { role: roleShort }) : t('hq.sessionUntitled'))
-                              : durableTitle !== undefined
-                                ? durableTitle
-                                : (roleShort !== null ? t('hq.sessionUnnamedRole', { role: roleShort }) : t('hq.sessionUnnamed'))
-                            return (
-                              <div key={item.id} className="wk-hq-row">
-                                {rolePreset !== null ? (
-                                  <span className="wk-role-badge" data-wk-role={rolePreset} aria-hidden="true">{ROLE_MARK[rolePreset]}</span>
-                                ) : null}
-                                <span className="wk-hq-row-label" title={displayLabel}>{displayLabel}</span>
-                                <Tag tone={item.running ? 'warning' : 'neutral'}>{shortSessionId(item.id)}</Tag>
-                                <Button size="sm" variant="ghost" onClick={() => { openSession(item.id) }}>
-                                  {t('hq.openSession')}
-                                </Button>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </section>
-
-                    <section className="wk-hq-card">
-                      <div className="wk-hq-card-title">{t('hq.pendingHeading')}</div>
-                      {historyScan.capped > 0 && historyScan.total > 0 && (
-                        <div className="wk-meta">{t('attention.candidatesCapped', { count: historyScan.capped })}</div>
-                      )}
-                      {historyState.asksCapped > 0 && (
-                        <div className="wk-meta">{t('attention.asksCapped', { count: historyState.asksCapped, limit: ASKS_CAP })}</div>
-                      )}
-                      {historyState.failed > 0 && (
-                        <div className="wk-error">
-                          {historyState.failed === 1
-                            ? t('attention.historyFailedOne')
-                            : t('attention.historyFailed', { count: historyState.failed })}
-                        </div>
-                      )}
-                      {historyState.window === 'some' && (
-                        <div className="wk-meta">{t('attention.historyWindow', { count: HISTORY_PAGE_MESSAGES })}</div>
-                      )}
-                      {pendingItems.length === 0 ? (
-                        <div className="wk-hq-empty">
-                          {hqPendingBounded ? t('attention.emptyWaitingBounded') : t('hq.pendingEmpty')}
-                        </div>
-                      ) : (
-                        <div className="wk-hq-list">
-                          {pendingItems.map(item => (
-                            <div key={attentionItemKey(item)} className="wk-hq-row">
-                              <Tag tone={item.kind === 'approval' ? 'danger' : 'warning'}>
-                                {t(ATTENTION_KEYS[item.kind])}
-                              </Tag>
-                              <span className="wk-hq-row-label" title={formatAttentionWhat(item, t)}>{formatAttentionWhat(item, t)}</span>
-                              <Button size="sm" variant="ghost" onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}>
-                                {t('hq.openSession')}
-                              </Button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  </div>
                 </div>
-              ),
+                )
+              },
             },
             {
               id: 'ledger',
@@ -973,7 +1021,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               id: 'strategy',
               render: () => (
                 primarySession === undefined ? (
-                  <div className="wk-hq-empty">{t('hq.sessionsEmpty')}</div>
+                  <div className="wk-hq-empty">{t('hq.strategyEmpty')}</div>
                 ) : (
                   <section className="wk-hq-card">
                     <StrategyPanel

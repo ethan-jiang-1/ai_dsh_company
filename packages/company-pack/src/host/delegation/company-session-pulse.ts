@@ -47,6 +47,7 @@ interface PulseState {
   readonly revision: number
   readonly pendingSignoffIds: readonly string[]
   readonly activeDelegationIds: readonly string[]
+  readonly delegationCount: number
   readonly presentedCount: number
   readonly lastTurnEnd?: string
 }
@@ -55,6 +56,7 @@ export interface CompanySessionPulseView {
   readonly revision: number
   readonly pendingSignoffs: number
   readonly activeDelegations: number
+  readonly delegationCount: number
   readonly presentedCount: number
   readonly lastTurnEnd?: string
 }
@@ -87,6 +89,7 @@ const stateSchema = z.object({
   revision: z.number().int().nonnegative(),
   pendingSignoffIds: z.array(z.string()),
   activeDelegationIds: z.array(z.string()),
+  delegationCount: z.number().int().nonnegative(),
   presentedCount: z.number().int().nonnegative(),
   lastTurnEnd: z.string().optional(),
 }).strict()
@@ -95,6 +98,7 @@ const viewSchema = z.object({
   revision: z.number().int().nonnegative(),
   pendingSignoffs: z.number().int().nonnegative(),
   activeDelegations: z.number().int().nonnegative(),
+  delegationCount: z.number().int().nonnegative(),
   presentedCount: z.number().int().nonnegative(),
   lastTurnEnd: z.string().optional(),
 }).strict()
@@ -123,6 +127,7 @@ export const companySessionPulseDefinition = {
     revision: 0,
     pendingSignoffIds: [],
     activeDelegationIds: [],
+    delegationCount: 0,
     presentedCount: 0,
   }),
   apply: (state: PulseState, event: PulseEventLike): PulseState => {
@@ -140,10 +145,12 @@ export const companySessionPulseDefinition = {
           }
         }
         if (DELEGATION_SPAWN_TOOLS.has(name)) {
+          const alreadyActive = state.activeDelegationIds.includes(callId)
           return {
             ...state,
             revision: state.revision + 1,
             activeDelegationIds: appendBounded(state.activeDelegationIds, callId),
+            delegationCount: alreadyActive ? state.delegationCount : state.delegationCount + 1,
           }
         }
         return state
@@ -217,11 +224,12 @@ export const companySessionPulseDefinition = {
       revision: state.revision,
       pendingSignoffs: state.pendingSignoffIds.length,
       activeDelegations: state.activeDelegationIds.length,
+      delegationCount: state.delegationCount,
       presentedCount: state.presentedCount,
       ...(state.lastTurnEnd === undefined ? {} : { lastTurnEnd: state.lastTurnEnd }),
     }),
   },
-  stateVersion: 1,
+  stateVersion: 2,
 } as const
 
 /**

@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ROLE_MARK, ROLE_SHORT, RoleBadge, readPresetOf, sessionTitleOf } from '../../../packages/company-pack/src/client/ui/RoleBadge.tsx'
+import { deriveCompanySessionStage, readCompanyPulse } from '../../../packages/company-pack/src/client/data/workspace-text.ts'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 
 const ROOT = resolve('.')
@@ -80,8 +81,26 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
     expect(html).toContain('title="CFO"')
     expect(html).not.toContain('首席财务官')
   })
-  it('六角色各渲染一个 12px 座位标记，并可按 SIDEBAR_ROLE_MARK_EMIT 发射对照夹具', () => {
-    const roles = ['ceo', 'cfo', 'coo', 'vp-eng', 'vp-sales', 'cmo'] as const
+  it('普通 CEO 纯对话静默留白；非 CEO 职能单聊保留 12px 角色色标；正式推进与已出成品亮组织信号', () => {
+    expect(renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: sourceOf({ agentPreset: 'ceo' }), t }))).toBe('')
+
+    const initiativeHtml = renderToStaticMarkup(createElement(RoleBadge, {
+      sessionId: SID,
+      roleSource: sourceOf({ agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, activeDelegations: 0, presentedCount: 0 } }),
+      t,
+    }))
+    expect(initiativeHtml).toContain('data-company-signal="initiative"')
+    expect(initiativeHtml).toContain(`title="${zh['sessionStage.initiative']}"`)
+
+    const deliveredHtml = renderToStaticMarkup(createElement(RoleBadge, {
+      sessionId: SID,
+      roleSource: sourceOf({ agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 1 } }),
+      t,
+    }))
+    expect(deliveredHtml).toContain('data-company-signal="delivered"')
+    expect(deliveredHtml).toContain(`title="${zh['sessionStage.delivered']}"`)
+
+    const roles = ['cfo', 'coo', 'vp-eng', 'vp-sales', 'cmo'] as const
     const rendered = roles.map(role => renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: sourceOf({ agentPreset: role }), t })))
     for (const [idx, role] of roles.entries()) {
       expect(rendered[idx], `${role} 的标记没渲出来`).toContain(`data-wk-role="${role}"`)
@@ -91,9 +110,16 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
     const start = stylesSrc.indexOf('const CSS = `') + 'const CSS = `'.length
     const css = stylesSrc.slice(start, stylesSrc.indexOf('`', start))
     expect(css).toContain('width: 12px')
+    expect(readCompanyPulse({ delegationCount: 1 })).toEqual({ delegationCount: 1 })
+    expect(readCompanyPulse({ activeDelegations: 1 })).toEqual({ activeDelegations: 1 })
+    expect(readCompanyPulse({ pendingSignoffs: 1 })).toEqual({ pendingSignoffs: 1 })
+    expect(deriveCompanySessionStage({ companySessionPulse: { delegationCount: 1 } })).toBe('initiative')
+    expect(deriveCompanySessionStage({ companySessionPulse: { presentedCount: 1 } })).toBe('delivered')
+    expect(deriveCompanySessionStage({ agentPreset: 'ceo' })).toBe('normal')
+
     const emit = (process.env as Record<string, string | undefined>).SIDEBAR_ROLE_MARK_EMIT
     if (emit !== undefined && emit !== '') {
-      writeFileSync(emit, JSON.stringify({ css, html: rendered.join('\n'), roles }, null, 2), 'utf8')
+      writeFileSync(emit, JSON.stringify({ css, html: [...rendered, initiativeHtml, deliveredHtml].join('\n'), roles }, null, 2), 'utf8')
     }
   })
 })

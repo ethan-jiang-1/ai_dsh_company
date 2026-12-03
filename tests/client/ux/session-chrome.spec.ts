@@ -86,8 +86,26 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     expect(host.textContent).toContain('0/1')
 
     const idleSessions = (sel: (state: unknown) => unknown) => sel({
-      projectionsBySession: { 's-idle': { values: { agentPreset: 'cfo' } } },
+      projectionsBySession: {
+        's-idle': { values: { agentPreset: 'cfo' } },
+        's-ceo-plain': { values: { agentPreset: 'ceo' } },
+        's-delegated-only': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } },
+        's-signoff-only': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 0, pendingSignoffs: 1, presentedCount: 0 } } },
+        's-delivered': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 1 } } },
+      },
     })
+    // 普通 CEO 纯对话（零任务、零待拍板、零委派）静默返回空，不再强贴「CEO · 就绪」
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-ceo-plain' as SessionId,
+        useSessions: idleSessions,
+        useAttentionItems: (sel: (items: readonly unknown[]) => unknown) => sel([]),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.innerHTML).toBe('')
+
+    // 非 CEO 单聊保留高管身份，不贴无意义的「就绪」Tag
     await act(async () => {
       root.render(createElement(SessionRowPulseHover, {
         sessionId: 's-idle' as SessionId,
@@ -97,7 +115,39 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       } as unknown as ComponentProps<typeof SessionRowPulseHover>))
     })
     expect(host.querySelector('[data-wk-role="cfo"]')).not.toBeNull()
-    expect(host.textContent).toContain(zh['sessionPulse.ready'])
+    expect(host.textContent).not.toContain(zh['sessionPulse.ready'])
+
+    // 已出成品展示人话「已出成品」
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-delivered' as SessionId,
+        useSessions: idleSessions,
+        useAttentionItems: (sel: (items: readonly unknown[]) => unknown) => sel([]),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.textContent).toContain(zh['sessionStage.delivered'])
+
+    // 推进态且 0 任务 / 0 待拍板：有委派次数展示「已协作 N 次」，无委派次数展示「推进中」
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-delegated-only' as SessionId,
+        useSessions: idleSessions,
+        useAttentionItems: (sel: (items: readonly unknown[]) => unknown) => sel([]),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.textContent).toContain(zh['sessionPulse.delegated'].replace('{count}', '2'))
+
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-signoff-only' as SessionId,
+        useSessions: idleSessions,
+        useAttentionItems: (sel: (items: readonly unknown[]) => unknown) => sel([]),
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.textContent).toContain(zh['sessionStage.initiative'])
 
     await act(async () => {
       root.render(createElement(SessionRowPulseHover, {
@@ -133,29 +183,37 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     host.remove()
   })
 
-  it('SessionRowHqMenuItem 与 SessionRowCultivateMenuItem 经 useMenuOpenState 关闭菜单并触发跳转', async () => {
+  it('SessionRowHqMenuItem 仅对正式推进 / 已出成品 / 职能单聊显示，并经 useMenuOpenState 关闭菜单与跳转', async () => {
     const setOpen = vi.fn()
     const openHq = vi.fn()
     const openCultivation = vi.fn()
     const useSessions = (sel: (state: unknown) => unknown) => sel({
-      projectionsBySession: { 's-ceo': { values: { agentPreset: 'ceo' } } },
+      projectionsBySession: {
+        's-ceo-plain': { values: { agentPreset: 'ceo' } },
+        's-cfo-plain': { values: { agentPreset: 'cfo' } },
+        's-ceo': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
+        's-delivered': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 1 } } },
+      },
     })
 
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
 
-    await act(async () => {
-      root.render(createElement(SessionRowHqMenuItem, {
-        sessionId: 's-other' as SessionId,
-        displayTitle: 'Other',
-        useMenuOpenState: () => [true, setOpen] as const,
-        useSessions,
-        openHq,
-        t: makeT(zh),
-      } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
-    })
-    expect(host.innerHTML).toBe('')
+    // 非公司会话与普通 CEO 纯对话均保持纯净原生菜单（返回空）
+    for (const sid of ['s-other', 's-ceo-plain'] as SessionId[]) {
+      await act(async () => {
+        root.render(createElement(SessionRowHqMenuItem, {
+          sessionId: sid,
+          displayTitle: 'Plain',
+          useMenuOpenState: () => [true, setOpen] as const,
+          useSessions,
+          openHq,
+          t: makeT(zh),
+        } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
+      })
+      expect(host.innerHTML).toBe('')
+    }
 
     await act(async () => {
       root.render(createElement(SessionRowHqMenuItem, {
@@ -167,9 +225,35 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
         t: makeT(zh),
       } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
     })
+    expect(host.textContent).toContain(zh['sessionMenu.openHq'])
     await act(async () => { (host.querySelector('[role="menuitem"]') as HTMLButtonElement).click() })
     expect(setOpen).toHaveBeenCalledWith(false)
     expect(openHq).toHaveBeenCalledWith('s-ceo')
+
+    await act(async () => {
+      root.render(createElement(SessionRowHqMenuItem, {
+        sessionId: 's-delivered' as SessionId,
+        displayTitle: 'Final Report',
+        useMenuOpenState: () => [true, setOpen] as const,
+        useSessions,
+        openHq,
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
+    })
+    expect(host.textContent).toContain(zh['sessionMenu.openHqDelivered'])
+
+    // 非 CEO 职能单聊（即便 stage === 'normal'）仍露出总部入口
+    await act(async () => {
+      root.render(createElement(SessionRowHqMenuItem, {
+        sessionId: 's-cfo-plain' as SessionId,
+        displayTitle: 'CFO Direct',
+        useMenuOpenState: () => [true, setOpen] as const,
+        useSessions,
+        openHq,
+        t: makeT(zh),
+      } as unknown as ComponentProps<typeof SessionRowHqMenuItem>))
+    })
+    expect(host.textContent).toContain(zh['sessionMenu.openHq'])
 
     await act(async () => {
       root.render(createElement(SessionRowCultivateMenuItem, {

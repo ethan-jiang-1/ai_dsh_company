@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DSH 梦之队 · 管理者友好 UX/UI（Owner 收敛终版原型）</title>
+<style>
+/* ============================================================================
+ * 1. Authentic DSH Design Tokens (Dark & Light)
+ *    Zero external CDN / fonts / scripts — standalone single-file prototype.
+ * ============================================================================ */
+:root {
+  --dsh-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --ds-font-code: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, Menlo, monospace;
+  --ds-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --dsw-radius-xs: 4px;
+  --dsw-radius-sm: 8px;
+  --dsw-radius-md: 12px;
+  --dsw-radius-lg: 16px;
+}
+
+body[data-theme="dark"] {
+  --bg-studio: #0e0f11;
+  --bg-sidebar: rgb(24, 24, 26);
+  --bg-base: rgb(21, 21, 23);
+  --bg-layer-1: rgb(30, 30, 34);
+  --bg-layer-2: rgb(39, 39, 44);
+  --bg-elevated: rgb(46, 46, 52);
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active: rgba(255, 255, 255, 0.10);
+  --bg-input: rgb(33, 33, 37);
+
+  --border-l1: rgba(255, 255, 255, 0.07);
+  --border-l2: rgba(255, 255, 255, 0.13);
+  --border-l3: rgba(255, 255, 255, 0.22);
+
+  --ink-primary: rgb(244, 245, 247);
+  --ink-secondary: rgb(174, 178, 186);
+  --ink-tertiary: rgb(124, 129, 138);
+  --ink-muted: rgb(94, 99, 108);
+  --ink-inverted: rgb(21, 21, 23);
+
+  --brand-fill: rgb(244, 245, 247);
+  --accent-blue: rgb(110, 164, 255);
+  --accent-blue-bg: rgba(96, 165, 250, 0.14);
+  --accent-amber: rgb(247, 173, 49);
+  --accent-amber-bg: rgba(245, 158, 11, 0.14);
+  --accent-green: rgb(78, 209, 126);
+  --accent-green-bg: rgba(78, 209, 126, 0.14);
+
+  --role-cfo-bg: rgb(37, 99, 235);
+  --role-cfo-fg: rgb(255, 255, 255);
+  --role-eng-bg: rgb(245, 158, 11);
+  --role-eng-fg: rgb(15, 17, 21);
+  --role-sales-bg: rgb(220, 38, 38);
+  --role-sales-fg: rgb(255, 255, 255);
+  --role-coo-bg: rgb(34, 197, 94);
+  --role-coo-fg: rgb(15, 17, 21);
+  --role-cmo-bg: rgb(65, 118, 230);
+  --role-cmo-fg: rgb(255, 255, 255);
+
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-subtle: 0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+body[data-theme="light"] {
+  --bg-studio: #eef1f5;
+  --bg-sidebar: rgb(247, 248, 250);
+  --bg-base: rgb(255, 255, 255);
+  --bg-layer-1: rgb(250, 251, 252);
+  --bg-layer-2: rgb(243, 245, 248);
+  --bg-elevated: rgb(255, 255, 255);
+  --bg-hover: rgba(38, 49, 72, 0.055);
+  --bg-active: rgba(38, 49, 72, 0.095);
+  --bg-input: rgb(255, 255, 255);
+
+  --border-l1: rgba(0, 0, 0, 0.07);
+  --border-l2: rgba(0, 0, 0, 0.11);
+  --border-l3: rgba(0, 0, 0, 0.18);
+
+  --ink-primary: rgb(15, 17, 21);
+  --ink-secondary: rgb(88, 94, 102);
+  --ink-tertiary: rgb(129, 134, 142);
+  --ink-muted: rgb(164, 169, 177);
+  --ink-inverted: rgb(255, 255, 255);
+
+  --brand-fill: rgb(15, 17, 21);
+  --accent-blue: rgb(52, 106, 224);
+  --accent-blue-bg: rgba(65, 118, 230, 0.10);
+  --accent-amber: rgb(202, 120, 18);
+  --accent-amber-bg: rgba(245, 158, 11, 0.12);
+  --accent-green: rgb(22, 156, 74);
+  --accent-green-bg: rgba(34, 197, 94, 0.11);
+
+  --role-cfo-bg: rgb(37, 99, 235);
+  --role-cfo-fg: rgb(255, 255, 255);
+  --role-eng-bg: rgb(245, 158, 11);
+  --role-eng-fg: rgb(15, 17, 21);
+  --role-sales-bg: rgb(220, 38, 38);
+  --role-sales-fg: rgb(255, 255, 255);
+  --role-coo-bg: rgb(34, 197, 94);
+  --role-coo-fg: rgb(15, 17, 21);
+  --role-cmo-bg: rgb(65, 118, 230);
+  --role-cmo-fg: rgb(255, 255, 255);
+
+  --shadow-card: 0 12px 30px rgba(15, 17, 21, 0.14), 0 2px 6px rgba(15, 17, 21, 0.06);
+  --shadow-subtle: 0 2px 8px rgba(15, 17, 21, 0.06);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--dsh-font-family);
+  background: var(--bg-studio);
+  color: var(--ink-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: none; cursor: pointer; padding: 0; }
+
+/* ============================================================================
+ * 2. External Review Studio Bar (STRICTLY outside the product frame)
+ * ============================================================================ */
+.studio-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 10px 14px 14px;
+  gap: 10px;
+}
+
+.studio-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 7px 12px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--bg-layer-1);
+  border: 0.5px solid var(--border-l2);
+  box-shadow: var(--shadow-subtle);
+}
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio-pill {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-blue-bg);
+  color: var(--accent-blue);
+}
+.studio-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+.studio-hint {
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+}
+
+.studio-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--bg-layer-2);
+  border: 0.5px solid var(--border-l1);
+  gap: 2px;
+}
+.seg-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  transition: all 0.14s var(--ds-ease);
+  white-space: nowrap;
+}
+.seg-btn:hover { color: var(--ink-primary); }
+.seg-btn.active {
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+.seg-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.studio-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-l2);
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-layer-2);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  transition: all 0.14s var(--ds-ease);
+}
+.toggle-chip:hover { color: var(--ink-primary); border-color: var(--border-l3); }
+.toggle-chip.active {
+  background: var(--accent-blue-bg);
+  color: var(--accent-blue);
+  border-color: rgba(110, 164, 255, 0.35);
+  font-weight: 500;
+}
+
+/* ============================================================================
+ * 3. Authentic Product Shell (100% clean — zero review controls inside!)
+ * ============================================================================ */
+.app-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-radius: var(--dsw-radius-lg);
+  overflow: hidden;
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-base);
+  box-shadow: var(--shadow-card);
+  position: relative;
+}
+
+/* --- Left Sidebar --- */
+.sidebar {
+  width: 264px;
+  flex: none;
+  background: var(--bg-sidebar);
+  border-right: 0.5px solid var(--border-l1);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px 10px;
+  gap: 8px;
+  user-select: none;
+}
+
+.sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 4px;
+}
+.sb-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.sb-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+}
+.sb-icon-btn:hover { background: var(--bg-hover); color: var(--ink-primary); }
+
+.sb-primary-btn {
+  height: 36px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--bg-layer-2);
+  border: 0.5px solid var(--border-l2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  transition: background 0.14s var(--ds-ease);
+}
+.sb-primary-btn:hover { background: var(--bg-active); }
+
+.sb-nav-pill {
+  height: 34px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--border-l1);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  transition: all 0.14s var(--ds-ease);
+}
+.sb-nav-pill:hover { background: var(--bg-hover); color: var(--ink-primary); }
+.sb-nav-pill.active {
+  background: var(--bg-active);
+  color: var(--ink-primary);
+  font-weight: 500;
+  border-color: var(--border-l2);
+}
+.sb-nav-left { display: flex; align-items: center; gap: 8px; }
+.sb-nav-count {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-amber-bg);
+  color: var(--accent-amber);
+  font-weight: 500;
+}
+
+.sb-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 6px 2px;
+  font-size: 12px;
+  color: var(--ink-tertiary);
+}
+
+.sb-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 2px;
+}
+
+.ws-row {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: var(--dsw-radius-md);
+  color: var(--ink-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ws-row:hover { background: var(--bg-hover); }
+.ws-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Exact DSH Rows.module.css geometry: 32px height, 16px leading slot */
+.session-row {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 16px;
+  border-radius: var(--dsw-radius-md);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.14s var(--ds-ease);
+}
+.session-row:hover { background: var(--bg-hover); }
+.session-row.selected { background: var(--bg-active); }
+
+.session-leading {
+  flex: none;
+  width: 16px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Legacy [C] & Role color badges (12px inside 16px cell) */
+.role-badge {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--dsw-radius-xs);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-fill);
+  color: var(--ink-inverted);
+}
+.role-badge[data-role="cfo"] { background: var(--role-cfo-bg); color: var(--role-cfo-fg); }
+.role-badge[data-role="vp-eng"] { background: var(--role-eng-bg); color: var(--role-eng-fg); }
+.role-badge[data-role="vp-sales"] { background: var(--role-sales-bg); color: var(--role-sales-fg); }
+.role-badge[data-role="coo"] { background: var(--role-coo-bg); color: var(--role-coo-fg); }
+.role-badge[data-role="cmo"] { background: var(--role-cmo-bg); color: var(--role-cmo-fg); }
+
+/* Only 3 intuitive signals in leading slot (normal CEO chat stays quiet & blank) */
+.sig-mark {
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sig-mark.pending { color: var(--accent-amber); }
+.sig-mark.initiative { color: var(--accent-blue); }
+.sig-mark.delivered { color: var(--accent-green); }
+
+.session-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0 6px 0 4px;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-primary);
+}
+.session-row[data-blank="true"] .session-title { color: var(--ink-secondary); }
+
+.session-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-left: 4px;
+}
+.session-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+.session-row:hover .session-actions,
+.session-row.menu-open .session-actions { display: inline-flex; }
+.session-row:hover .session-time,
+.session-row.menu-open .session-time { display: none; }
+
+.row-act-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-tertiary);
+}
+.row-act-btn:hover { background: var(--bg-active); color: var(--ink-primary); }
+
+/* ============================================================================
+ * 4. HoverCard & Row Menu
+ * ============================================================================ */
+.hover-card {
+  position: fixed;
+  z-index: 60;
+  width: 244px;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--bg-elevated);
+  border: 0.5px solid var(--border-l2);
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.14s var(--ds-ease), transform 0.14s var(--ds-ease);
+}
+.hover-card.visible { opacity: 1; transform: translateX(0); }
+.hc-title { font-size: 12.5px; font-weight: 500; margin-bottom: 3px; word-break: break-word; }
+.hc-meta { font-size: 11px; color: var(--ink-tertiary); margin-bottom: 7px; }
+.hc-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.hc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-layer-2);
+  border: 0.5px solid var(--border-l2);
+  color: var(--ink-secondary);
+}
+.hc-pill.pending { background: var(--accent-amber-bg); color: var(--accent-amber); border-color: transparent; }
+.hc-pill.initiative { background: var(--accent-blue-bg); color: var(--accent-blue); border-color: transparent; }
+.hc-pill.delivered { background: var(--accent-green-bg); color: var(--accent-green); border-color: transparent; }
+.hc-note { font-size: 11.5px; color: var(--ink-secondary); line-height: 1.45; }
+
+.row-menu {
+  position: fixed;
+  z-index: 70;
+  min-width: 162px;
+  padding: 5px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--bg-elevated);
+  border: 0.5px solid var(--border-l2);
+  box-shadow: var(--shadow-card);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.row-menu.open { display: flex; }
+.menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--ink-primary);
+}
+.menu-item:hover { background: var(--bg-hover); }
+.menu-item.accent { color: var(--accent-blue); font-weight: 500; }
+.menu-item.muted { color: var(--ink-secondary); }
+.menu-sep { height: 0.5px; background: var(--border-l1); margin: 3px 4px; }
+
+/* ============================================================================
+ * 5. Main Stage (Header, Blank White-Paper Hero, Chat Flow, Composer)
+ * ============================================================================ */
+.main-stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+}
+
+.stage-header {
+  height: 48px;
+  flex: none;
+  padding: 0 18px;
+  border-bottom: 0.5px solid var(--border-l1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stage-header.blank-clean { border-bottom-color: transparent; }
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.header-title {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-pill {
+  flex: none;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 0.5px solid var(--border-l2);
+  color: var(--ink-secondary);
+}
+.status-pill.pending { background: var(--accent-amber-bg); color: var(--accent-amber); border-color: transparent; }
+.status-pill.initiative { background: var(--accent-blue-bg); color: var(--accent-blue); border-color: transparent; }
+.status-pill.delivered { background: var(--accent-green-bg); color: var(--accent-green); border-color: transparent; }
+
+.header-right { display: flex; align-items: center; gap: 8px; }
+.header-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-layer-1);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.header-btn:hover { background: var(--bg-hover); color: var(--ink-primary); }
+.header-btn.warn {
+  background: var(--accent-amber-bg);
+  color: var(--accent-amber);
+  border-color: rgba(245, 158, 11, 0.28);
+  font-weight: 500;
+}
+
+.stage-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- White-Paper Hero (Centered, Zero Choices!) --- */
+.hero-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px 64px;
+}
+
+.hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 24px;
+}
+.hero-title {
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.hero-context-row {
+  width: 100%;
+  max-width: 660px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+.hero-ctx-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+.legacy-chip {
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-layer-1);
+  color: var(--ink-secondary);
+}
+
+/* --- Chat Flow --- */
+.chat-stream {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.msg-user {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--bg-layer-2);
+  border: 0.5px solid var(--border-l1);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.msg-assistant {
+  align-self: flex-start;
+  width: 100%;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-primary);
+}
+.msg-assistant p { margin: 0 0 10px; }
+.msg-assistant p:last-child { margin-bottom: 0; }
+
+/* Signoff Card (ux/signoff-card.tsx) & TurnTail Card (conversation.chat.turnTail) */
+.exec-card {
+  padding: 14px 16px;
+  border-radius: var(--dsw-radius-lg);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-layer-1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.exec-card.amber { border-color: rgba(245, 158, 11, 0.36); background: var(--accent-amber-bg); }
+.exec-card.green { border-color: rgba(78, 209, 126, 0.30); }
+
+.exec-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.exec-card-title { font-size: 13.5px; font-weight: 500; }
+.exec-card-sub { font-size: 12.5px; color: var(--ink-secondary); line-height: 1.5; }
+.card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.turn-tail-card {
+  padding: 12px 14px;
+  border-radius: var(--dsw-radius-lg);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-layer-1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.turn-tail-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.turn-tail-tile {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.turn-tail-tile.blue { background: var(--accent-blue-bg); color: var(--accent-blue); }
+.turn-tail-tile.green { background: var(--accent-green-bg); color: var(--accent-green); }
+.turn-tail-title { font-size: 13px; font-weight: 500; }
+.turn-tail-sub { font-size: 12px; color: var(--ink-secondary); }
+
+.btn-primary-sm {
+  padding: 6px 12px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--brand-fill);
+  color: var(--ink-inverted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.btn-primary-sm:hover { opacity: 0.9; }
+.btn-ghost-sm {
+  padding: 6px 12px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-base);
+  color: var(--ink-secondary);
+  font-size: 12px;
+}
+.btn-ghost-sm:hover { color: var(--ink-primary); border-color: var(--border-l3); }
+
+/* --- Composer (Supports Real Typing!) --- */
+.composer-area {
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.composer-outer {
+  flex: none;
+  padding: 6px 24px 16px;
+}
+
+/* Real DSH slot: conversation.input.dock (compact progress bar above composer) */
+.input-dock-strip {
+  padding: 7px 12px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--bg-layer-1);
+  border: 0.5px solid var(--border-l1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.dock-members { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.member-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-layer-2);
+  font-size: 11.5px;
+}
+.dot-s { width: 6px; height: 6px; border-radius: 999px; }
+.dot-s.done { background: var(--accent-green); }
+.dot-s.busy { background: var(--accent-blue); }
+.dot-s.wait { background: var(--accent-amber); }
+
+.composer-box {
+  width: 100%;
+  border-radius: var(--dsw-radius-lg);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-input);
+  padding: 12px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.14s var(--ds-ease);
+}
+.composer-box:focus-within { border-color: var(--border-l3); }
+
+.composer-textarea {
+  width: 100%;
+  min-height: 24px;
+  max-height: 110px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-primary);
+}
+.composer-textarea::placeholder { color: var(--ink-tertiary); }
+
+.composer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.composer-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 26px;
+}
+.comp-chip {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 0.5px solid var(--border-l1);
+  background: var(--bg-layer-2);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.comp-chip:hover { color: var(--ink-primary); border-color: var(--border-l2); }
+.slash-hint {
+  font-size: 11.5px;
+  color: var(--accent-amber);
+  background: var(--accent-amber-bg);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.legacy-hint {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.send-btn {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--brand-fill);
+  color: var(--ink-inverted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.send-btn:hover { opacity: 0.88; }
+
+/* ============================================================================
+ * 6. HQ View (Owner Re-ordered Executive Workbench vs Before)
+ * ============================================================================ */
+.hq-wrap {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 26px 24px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.hq-h1 { font-size: 20px; font-weight: 500; margin: 0 0 4px; }
+.hq-desc { font-size: 13px; color: var(--ink-secondary); margin: 0; }
+.hq-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.hq-sec-title { font-size: 13px; font-weight: 500; color: var(--ink-primary); }
+.hq-sec-meta { font-size: 12px; color: var(--ink-tertiary); }
+
+.hq-pending-banner {
+  padding: 14px 16px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid rgba(245, 158, 11, 0.36);
+  background: var(--accent-amber-bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hq-calm-banner {
+  padding: 11px 14px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--border-l1);
+  background: var(--bg-layer-1);
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.hq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hq-card {
+  padding: 14px 15px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-layer-1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.14s var(--ds-ease), transform 0.14s var(--ds-ease);
+}
+.hq-card:hover { border-color: var(--border-l3); transform: translateY(-1px); }
+.hq-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hq-card-title { font-size: 13.5px; font-weight: 500; }
+.hq-card-meta { font-size: 12px; color: var(--ink-secondary); line-height: 1.45; }
+
+.hq-exec-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.exec-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--border-l2);
+  background: var(--bg-layer-1);
+  font-size: 12.5px;
+  color: var(--ink-primary);
+}
+.exec-pill-btn:hover { background: var(--bg-hover); border-color: var(--border-l3); }
+
+/* Legacy Before HQ layout */
+.hq-legacy-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.hq-legacy-card {
+  padding: 12px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--border-l1);
+  background: var(--bg-layer-1);
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.hq-legacy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 0.5px solid var(--border-l1);
+  font-size: 12.5px;
+}
+.tech-id {
+  font-family: var(--ds-font-code);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-layer-2);
+  color: var(--ink-tertiary);
+}
+
+/* ============================================================================
+ * 7. DSH Slot X-Ray Annotations (Off by default)
+ * ============================================================================ */
+.xray-tag {
+  display: none;
+  font-family: var(--ds-font-code);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(110, 164, 255, 0.16);
+  color: var(--accent-blue);
+  border: 0.5px dashed rgba(110, 164, 255, 0.5);
+  white-space: nowrap;
+}
+body[data-xray="on"] .xray-tag { display: inline-flex; }
+body[data-xray="on"] .xray-box {
+  outline: 1px dashed rgba(110, 164, 255, 0.45);
+  outline-offset: 2px;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.48);
+  z-index: 90;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-panel {
+  width: 100%;
+  max-width: 540px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--bg-elevated);
+  border: 0.5px solid var(--border-l2);
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 820px) {
+  .sidebar { width: 220px; }
+  .hq-grid, .hq-legacy-grid3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body data-theme="dark" data-xray="off">
+<div class="studio-wrap">
+  <!-- External Prototype Review Bar (NOT part of the product UI) -->
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <span class="studio-pill">Owner 终版原型</span>
+      <span class="studio-title">开口前像一张白纸，干起来像一家真公司</span>
+      <span class="studio-hint">（本灰条仅为评审切换器，软件内零演示控件；输入框可直接打字或输入 / 实测）</span>
+    </div>
+    <div class="studio-controls">
+      <div class="seg-group" role="group" aria-label="现状与终版切换">
+        <button class="seg-btn" id="btnModeBefore" type="button">现状对比</button>
+        <button class="seg-btn active" id="btnModeAfter" type="button">Owner 终版</button>
+      </div>
+
+      <span class="studio-divider"></span>
+
+      <div class="seg-group" id="stageSwitchGroup" role="group" aria-label="快速演练当前会话阶段">
+        <button class="seg-btn active" data-demo="blank" type="button">白纸起手</button>
+        <button class="seg-btn" data-demo="normal" type="button">自然对话</button>
+        <button class="seg-btn" data-demo="initiative" type="button">正式推进</button>
+        <button class="seg-btn" data-demo="delivered" type="button">已出成品</button>
+      </div>
+
+      <span class="studio-divider"></span>
+
+      <button class="toggle-chip" id="btnTheme" type="button">浅色</button>
+      <button class="toggle-chip" id="btnXray" type="button">DSH 槽位</button>
+    </div>
+  </header>
+
+  <!-- Authentic Product Window Frame -->
+  <main class="app-frame" id="appFrame">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-head">
+        <div class="sb-brand">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="currentColor" stroke-width="1.6" />
+            <circle cx="12" cy="12" r="3" fill="currentColor" />
+          </svg>
+          <span>DSH 梦之队</span>
+        </div>
+        <button class="sb-icon-btn" title="收起侧栏" type="button">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.2"/>
+            <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+        </button>
+      </div>
+
+      <button class="sb-primary-btn" id="btnNewSession" type="button">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M8 5.2v5.6M5.2 8h5.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        <span>新会话</span>
+      </button>
+
+      <button class="sb-nav-pill" id="btnHq" type="button">
+        <span class="sb-nav-left">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M4.5 6h7M4.5 8.5h5M4.5 11h3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          <span>梦之队总部</span>
+        </span>
+        <span class="sb-nav-count" id="hqBadgeCount">1 待拍板</span>
+      </button>
+
+      <div class="sb-section-head">
+        <span>工作区</span>
+        <span class="xray-tag">sidebar.session.row.leading</span>
+      </div>
+
+      <div class="sb-scroll" id="sidebarList"></div>
+      <!-- Notice: NO sidebar legend! Signals must be self-explanatory. -->
+    </aside>
+
+    <!-- Main Stage -->
+    <section class="main-stage" id="mainStage"></section>
+  </main>
+</div>
+
+<!-- Hover Card & Row Menu -->
+<div class="hover-card" id="hoverCard"></div>
+<div class="row-menu" id="rowMenu"></div>
+
+<!-- Deliverable Modal -->
+<div class="modal-backdrop" id="docModal">
+  <div class="modal-panel">
+    <div class="exec-card-head">
+      <div class="exec-card-title" id="docModalTitle">正式终稿速览</div>
+      <button class="btn-ghost-sm" id="btnCloseModal" type="button">关闭</button>
+    </div>
+    <div class="exec-card-sub" id="docModalBody"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const ROLE_META = {
+    ceo: { mark: 'C', label: 'CEO' },
+    cfo: { mark: 'F', label: 'CFO · 财务风控' },
+    coo: { mark: 'O', label: 'COO · 运营交付' },
+    cmo: { mark: 'M', label: 'CMO · 市场产品' },
+    'vp-eng': { mark: 'E', label: 'VP-Eng · 研发技术' },
+    'vp-sales': { mark: 'S', label: 'VP-Sales · 销售报价' },
+  };
+
+  const state = {
+    mode: 'after',         // 'before' | 'after'
+    theme: 'dark',
+    xray: false,
+    view: 'session',       // 'session' | 'hq'
+    activeId: 'new-live',
+    draft: '',
+    menuForId: null,
+    workspacesOpen: { company: true, ungrouped: true },
+    sessions: [
+      {
+        id: 'schneider',
+        shortId: '8a4f2c',
+        ws: 'company',
+        title: '施耐德工业配电客户方案',
+        time: '2小时',
+        blank: false,
+        role: 'ceo',
+        stage: 'initiative', // 'normal' | 'initiative' | 'delivered'
+        pendingSignoff: true,
+        delegationCount: 3,
+        presentedCount: 0,
+        hoverSummary: '3 位高管协同推进报价与实施节奏，当前有 1 项预算口径等你拍板。',
+        messages: [
+          { from: 'user', text: '我正在跟施耐德谈一个工业配电监控方案，帮我拉团队对齐技术边界、报价口径和交付节奏。' },
+          { from: 'assistant', text: '已安排研发技术、销售报价与交付运营并行起草。技术接口方案已对齐，目前报价组需要你确认是否打包驻场实施。' }
+        ],
+        team: [
+          { who: '研发技术', status: 'done', label: '技术框架完成' },
+          { who: '销售报价', status: 'wait', label: '等预算边界拍板' },
+          { who: '交付运营', status: 'busy', label: '排期核算中' }
+        ],
+        signoff: {
+          title: '关键拍板：报价走标准远程版，还是定制驻场版？',
+          desc: '远程实施毛利高出 14 个百分点；驻场版客户接受度更高，但需额外锁 2 周交付人天。'
+        },
+        turnSummary: '3 位高管已协同产出初稿，1 项关键口径待你确认'
+      },
+      {
+        id: 'shengdian',
+        shortId: 'c19e0b',
+        ws: 'company',
+        title: '收购省电电力技术公司评估',
+        time: '昨天',
+        blank: false,
+        role: 'ceo',
+        stage: 'initiative',
+        pendingSignoff: false,
+        delegationCount: 2,
+        presentedCount: 0,
+        hoverSummary: '市场与财务尽调推进中，暂无需你立即出手。',
+        messages: [
+          { from: 'user', text: '评估一下收购省电电力技术公司的可行性，重点看客户重叠度和应收账款健康度。' },
+          { from: 'assistant', text: '已让市场和财务分头核查客户重合率与近两年回款周期，汇总结论出来后第一时间同步你。' }
+        ],
+        team: [
+          { who: '市场产品', status: 'done', label: '客户重叠度分析完成' },
+          { who: '财务风控', status: 'busy', label: '应收账款核对中' }
+        ],
+        turnSummary: '已分派市场与财务并行尽调'
+      },
+      {
+        id: 'smart-power',
+        shortId: '5d02a1',
+        ws: 'company',
+        title: '智能电力监控产品立项方案',
+        time: '3天',
+        blank: false,
+        role: 'ceo',
+        stage: 'delivered',
+        pendingSignoff: false,
+        delegationCount: 3,
+        presentedCount: 1,
+        hoverSummary: '终稿已交付归档，随时可查看或导出。',
+        messages: [
+          { from: 'user', text: '把智能电力监控新产品的市场定位和首期研发边界收敛成正式立项稿。' },
+          { from: 'assistant', text: '已完成市场、研发与财务三方口径收敛，正式立项终稿已归档。' }
+        ],
+        deliverable: {
+          name: '《智能电力监控产品立项方案 · 终稿》',
+          summary: '涵盖目标客群、首期 6 项核心能力清单、硬件接入边界、8 周研发里程碑与首年毛利测算。'
+        }
+      },
+      {
+        id: 'cfo-margin',
+        shortId: 'f4b810',
+        ws: 'company',
+        title: '大客户 8.8 折毛利底线核算',
+        time: '昨天',
+        blank: false,
+        role: 'cfo',
+        stage: 'normal',
+        pendingSignoff: false,
+        delegationCount: 0,
+        presentedCount: 0,
+        hoverSummary: '与 CFO 单独沟通毛利与回款测算。',
+        messages: [
+          { from: 'user', text: '帮我快速算一下，年度合同给 8.8 折但要求预付 60%，现金流和净毛利划算吗？' },
+          { from: 'assistant', text: '按现有交付成本算，8.8 折后毛利率从 54% 降到 47.7%，但 60% 预付能省下约 4 个月的垫资利息；只要不赠送定制开发，这笔单子底线安全。' }
+        ]
+      },
+      {
+        id: 'org-think',
+        shortId: '9e31d2',
+        ws: 'company',
+        title: '下半年销售与交付分工怎么调',
+        time: '2天',
+        blank: false,
+        role: 'ceo',
+        stage: 'normal',
+        pendingSignoff: false,
+        delegationCount: 0,
+        presentedCount: 0,
+        hoverSummary: '与 CEO 讨论组织分工思路。',
+        messages: [
+          { from: 'user', text: '下半年单子变大后，售前方案老是卡在销售和交付之间扯皮，你怎么看？' },
+          { from: 'assistant', text: '根因通常是「签单前交付没签字权，签单后销售不背实施毛利」。建议只加一条硬规矩：超过 50 万的非标单，报价发出前交付必须签一页实施边界确认，先把扯皮前移到签单前。' }
+        ]
+      },
+      {
+        id: 'wechat-polish',
+        shortId: '1c77f0',
+        ws: 'company',
+        title: '帮我润色一段给客户的微信',
+        time: '4小时',
+        blank: false,
+        role: 'ceo',
+        stage: 'normal',
+        pendingSignoff: false,
+        delegationCount: 0,
+        presentedCount: 0,
+        hoverSummary: '与 CEO 日常交流。',
+        messages: [
+          { from: 'user', text: '帮我把这句话改得客气又不失原则：下周三前必须签合同，不然折扣作废。' },
+          { from: 'assistant', text: '可以这样发：「张总您好，这批季度政策名额下周三晚系统自动截止，为了帮您锁住当前的专属折扣，咱们看周二前方便把合同流程走完吗？」' }
+        ]
+      },
+      {
+        id: 'new-live',
+        shortId: 'new000',
+        ws: 'ungrouped',
+        title: '新会话',
+        time: '',
+        blank: true,
+        role: 'ceo',
+        stage: 'normal',
+        pendingSignoff: false,
+        delegationCount: 0,
+        presentedCount: 0,
+        hoverSummary: '',
+        messages: []
+      }
+    ]
+  };
+
+  // ── Icons (strictly 12px inside 16px DSH leading cell) ─────────────────────
+  function leadingIndicatorHtml(s) {
+    if (s.blank) return '';
+    if (state.mode === 'before') {
+      const m = ROLE_META[s.role] || ROLE_META.ceo;
+      return `<span class="role-badge" data-role="${s.role}" title="${m.label}">${m.mark}</span>`;
+    }
+    // Owner Final:
+    // 1) Pending signoff -> upstream amber dot
+    if (s.pendingSignoff) {
+      return '<span class="sig-mark pending" title="等你拍板"><svg width="9" height="9" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg></span>';
+    }
+    // 2) Delivered -> calm green check
+    if (s.stage === 'delivered' || s.presentedCount > 0) {
+      return '<span class="sig-mark delivered" title="已出成品"><svg width="12" height="12" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.2" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.25"/><path d="M4.8 7.1l1.5 1.5 3-3.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    }
+    // 3) Active initiative (delegated) -> clean blue structured mark
+    if (s.stage === 'initiative' || s.delegationCount > 0) {
+      return '<span class="sig-mark initiative" title="正式推进中"><svg width="12" height="12" viewBox="0 0 14 14" fill="none"><rect x="2.2" y="2.2" width="9.6" height="9.6" rx="2.6" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="7" r="1.8" fill="currentColor"/></svg></span>';
+    }
+    // 4) Non-CEO direct role chat -> keep distinct role badge (F/E/S/O/M)
+    if (s.role !== 'ceo') {
+      const m = ROLE_META[s.role];
+      return `<span class="role-badge" data-role="${s.role}" title="${m.label}">${m.mark}</span>`;
+    }
+    // 5) Normal CEO chat -> QUIET & CLEAN (blank leading cell, normal title color!)
+    return '';
+  }
+
+  function folderSvg(blue) {
+    const color = blue ? 'var(--accent-blue)' : 'currentColor';
+    return `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="color:${color};flex:none"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.5h5.3A1.2 1.2 0 0 1 14 5.7v6.1a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z" stroke="currentColor" stroke-width="1.2"/></svg>`;
+  }
+
+  function stageBadgeInfo(s) {
+    if (s.pendingSignoff) return { cls: 'pending', text: '推进中 · 等你拍板' };
+    if (s.stage === 'delivered' || s.presentedCount > 0) return { cls: 'delivered', text: '已出成品' };
+    if (s.stage === 'initiative' || s.delegationCount > 0) return { cls: 'initiative', text: '正式推进中' };
+    if (s.role !== 'ceo') return { cls: '', text: ROLE_META[s.role].label };
+    return null;
+  }
+
+  // ── Live Demo State Switcher (External Studio Bar only) ────────────────────
+  function setLiveDemoStage(stage) {
+    const s = state.sessions.find(x => x.id === 'new-live');
+    if (!s) return;
+    state.draft = '';
+    if (stage === 'blank') {
+      s.title = '新会话';
+      s.time = '';
+      s.blank = true;
+      s.stage = 'normal';
+      s.pendingSignoff = false;
+      s.delegationCount = 0;
+      s.presentedCount = 0;
+      s.hoverSummary = '';
+      s.messages = [];
+      delete s.team;
+      delete s.signoff;
+      delete s.deliverable;
+      delete s.turnSummary;
+    } else if (stage === 'normal') {
+      s.title = '明天见华东电网客户怎么破冰';
+      s.time = '刚刚';
+      s.blank = false;
+      s.stage = 'normal';
+      s.pendingSignoff = false;
+      s.delegationCount = 0;
+      s.presentedCount = 0;
+      s.hoverSummary = '与 CEO 日常交流。';
+      s.messages = [
+        { from: 'user', text: '明天去见华东电网一个新客户，帮我想两句自然不生硬的破冰开场白。' },
+        { from: 'assistant', text: '建议从他们最近头疼的实际问题切入，而不是介绍自家公司：\n\n「李总您好，听说华东这半年工商业峰谷价差拉大后，好几个园区都在头疼配电防逆流改造，咱们这边最近刚帮两家类似园区踩平了坑，今天正好来听听您这边的实际难点。」' }
+      ];
+      delete s.team;
+      delete s.signoff;
+      delete s.deliverable;
+      delete s.turnSummary;
+    } else if (stage === 'initiative') {
+      s.title = '华东园区光储监控专项方案';
+      s.time = '刚刚';
+      s.blank = false;
+      s.stage = 'initiative';
+      s.pendingSignoff = true;
+      s.delegationCount = 2;
+      s.presentedCount = 0;
+      s.hoverSummary = '2 位高管正在协同起草方案与报价，1 项范围口径等你拍板。';
+      s.messages = [
+        { from: 'user', text: '方向挺清楚的，针对华东园区的防逆流痛点，拉团队出份样板方案和阶梯报价。' },
+        { from: 'assistant', text: '已为你拉起研发技术与销售报价协同推进。技术兼容方案已定，报价前需要你拍板首期是否打包硬件网关。' }
+      ];
+      s.team = [
+        { who: '研发技术', status: 'done', label: '接口兼容方案完成' },
+        { who: '销售报价', status: 'wait', label: '等硬件供货口径拍板' }
+      ];
+      s.signoff = {
+        title: '关键拍板：首期方案是否打包现场硬件网关？',
+        desc: '纯软件授权交付快、毛利高；打包网关总价更高，但需供应链协调 3 周备货周期。'
+      };
+      s.turnSummary = '已由研发技术与销售报价协同起草，1 项待你拍板';
+      delete s.deliverable;
+    } else if (stage === 'delivered') {
+      s.title = '华东园区光储监控专项方案';
+      s.time = '刚刚';
+      s.blank = false;
+      s.stage = 'delivered';
+      s.pendingSignoff = false;
+      s.delegationCount = 2;
+      s.presentedCount = 1;
+      s.hoverSummary = '终稿已交付归档，随时可查看或发给客户团队。';
+      s.messages = [
+        { from: 'user', text: '按纯软件 + 生态合作网关定稿，把完整方案和对外一页纸给我。' },
+        { from: 'assistant', text: '终稿已按你的口径收敛完成并归档，你可以直接查看终稿或发给客户。' }
+      ];
+      s.deliverable = {
+        name: '《华东园区光储监控专项方案 · 终稿》',
+        summary: '含防逆流控制策略、主流设备协议清单、纯软件阶梯报价与生态硬件推荐表。'
+      };
+      delete s.team;
+      delete s.signoff;
+      delete s.turnSummary;
+    }
+    state.view = 'session';
+    state.activeId = 'new-live';
+    render();
+  }
+
+  // Real interactive send from composer!
+  function handleSendMessage() {
+    const text = state.draft.trim();
+    if (!text) return;
+    const s = state.sessions.find(x => x.id === state.activeId);
+    if (!s) return;
+
+    const looksHeavy = /方案|立项|报价|评估|拉团队|推进|调研|合同|排期|出稿|做成/.test(text);
+    if (s.blank) {
+      s.blank = false;
+      s.title = text.length > 16 ? text.slice(0, 16) + '…' : text;
+      s.time = '刚刚';
+    }
+    s.messages.push({ from: 'user', text });
+
+    if (looksHeavy || s.stage === 'initiative') {
+      s.stage = 'initiative';
+      if (s.delegationCount === 0) s.delegationCount = 2;
+      s.hoverSummary = `${s.delegationCount} 位高管协同推进中。`;
+      s.team = s.team || [
+        { who: '研发技术', status: 'busy', label: '方案边界评估中' },
+        { who: '销售报价', status: 'busy', label: '商务测算中' }
+      ];
+      s.turnSummary = 'CEO 已识别为正式交办，自动拉起相关高管协同推进';
+      s.messages.push({
+        from: 'assistant',
+        text: '明白，这件事已经按正式事项接手：我已同步拉起相关高管分头出初稿，关键取舍出来后会直接端到你面前拍板。'
+      });
+    } else {
+      s.hoverSummary = '与 CEO 日常交流。';
+      s.messages.push({
+        from: 'assistant',
+        text: '直接说结论：这个问题不需要走重型流程——按你的目标先抓住最核心的 1–2 个抓手即可。如果你后面觉得值得立项或拉团队出正式方案，直接说一声就行。'
+      });
+    }
+    state.draft = '';
+    render();
+  }
+
+  // ── Render Sidebar ─────────────────────────────────────────────────────────
+  function renderSidebar() {
+    const pendingTotal = state.sessions.filter(s => s.pendingSignoff).length;
+    const hqCount = document.getElementById('hqBadgeCount');
+    hqCount.style.display = pendingTotal > 0 ? 'inline-flex' : 'none';
+    hqCount.textContent = state.mode === 'before' ? String(pendingTotal) : `${pendingTotal} 待拍板`;
+    document.getElementById('btnHq').classList.toggle('active', state.view === 'hq');
+
+    const groups = [
+      { key: 'company', label: state.mode === 'before' ? 'rehearsal-workspace' : '我的公司工作区', blue: false },
+      { key: 'ungrouped', label: '未分组', blue: true }
+    ];
+
+    const listEl = document.getElementById('sidebarList');
+    let html = '';
+    for (const g of groups) {
+      const open = state.workspacesOpen[g.key];
+      const items = state.sessions.filter(s => s.ws === g.key);
+      html += `
+        <div class="ws-row" data-ws-toggle="${g.key}">
+          ${folderSvg(g.blue)}
+          <span class="ws-row-name">${g.label}</span>
+        </div>
+      `;
+      if (open) {
+        for (const s of items) {
+          const isSelected = state.view === 'session' && state.activeId === s.id;
+          html += `
+            <div class="session-row ${isSelected ? 'selected' : ''}" data-sid="${s.id}" data-blank="${s.blank}">
+              <span class="session-leading">${leadingIndicatorHtml(s)}</span>
+              <span class="session-title">${s.title}</span>
+              ${!s.blank ? `<span class="session-time">${s.time}</span>` : ''}
+              ${!s.blank ? `
+                <span class="session-actions">
+                  <button class="row-act-btn" data-menu-sid="${s.id}" title="更多操作" type="button">
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                      <circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/>
+                    </svg>
+                  </button>
+                </span>
+              ` : ''}
+            </div>
+          `;
+        }
+      }
+    }
+    listEl.innerHTML = html;
+
+    listEl.querySelectorAll('[data-ws-toggle]').forEach(el => {
+      el.addEventListener('click', () => {
+        const k = el.getAttribute('data-ws-toggle');
+        state.workspacesOpen[k] = !state.workspacesOpen[k];
+        renderSidebar();
+      });
+    });
+
+    listEl.querySelectorAll('[data-sid]').forEach(el => {
+      const sid = el.getAttribute('data-sid');
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-menu-sid]')) return;
+        closeMenu();
+        state.view = 'session';
+        state.activeId = sid;
+        state.draft = '';
+        render();
+      });
+      el.addEventListener('mouseenter', () => showHoverCard(sid, el));
+      el.addEventListener('mouseleave', hideHoverCard);
+    });
+
+    listEl.querySelectorAll('[data-menu-sid]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideHoverCard();
+        openRowMenu(btn.getAttribute('data-menu-sid'), btn);
+      });
+    });
+  }
+
+  // ── HoverCard & Context Menu ───────────────────────────────────────────────
+  const hoverEl = document.getElementById('hoverCard');
+  function showHoverCard(sid, rowEl) {
+    if (state.menuForId !== null) return;
+    const s = state.sessions.find(x => x.id === sid);
+    if (!s || (state.mode === 'after' && s.blank)) return;
+
+    const rect = rowEl.getBoundingClientRect();
+    hoverEl.style.left = `${rect.right + 10}px`;
+    hoverEl.style.top = `${Math.min(window.innerHeight - 150, Math.max(60, rect.top - 6))}px`;
+
+    if (state.mode === 'before') {
+      const m = ROLE_META[s.role] || ROLE_META.ceo;
+      hoverEl.innerHTML = `
+        <div class="hc-title">${s.title}</div>
+        <div class="hc-meta">${s.time ? s.time + '前' : '新会话'} <span class="xray-tag">sidebar.session.row.hover</span></div>
+        <div class="hc-pills">
+          <span class="hc-pill">[${m.mark}] ${m.label}</span>
+          <span class="hc-pill">就绪</span>
+        </div>
+        <div class="hc-note">现状：无论轻聊还是正式推进，统一显示「就绪」。</div>
+      `;
+    } else {
+      const badge = stageBadgeInfo(s);
+      hoverEl.innerHTML = `
+        <div class="hc-title">${s.title}</div>
+        <div class="hc-meta">${s.time}前更新 <span class="xray-tag">sidebar.session.row.hover</span></div>
+        ${badge ? `<div class="hc-pills"><span class="hc-pill ${badge.cls}">${badge.text}</span>${s.delegationCount > 0 ? `<span class="hc-pill">${s.delegationCount} 位高管参与</span>` : ''}</div>` : ''}
+        <div class="hc-note">${s.hoverSummary}</div>
+      `;
+    }
+    hoverEl.classList.add('visible');
+  }
+  function hideHoverCard() { hoverEl.classList.remove('visible'); }
+
+  const menuEl = document.getElementById('rowMenu');
+  function openRowMenu(sid, anchor) {
+    const s = state.sessions.find(x => x.id === sid);
+    if (!s) return;
+    state.menuForId = sid;
+    const rect = anchor.getBoundingClientRect();
+    menuEl.style.left = `${Math.min(window.innerWidth - 180, rect.right + 4)}px`;
+    menuEl.style.top = `${Math.min(window.innerHeight - 210, rect.bottom + 4)}px`;
+
+    let html = `
+      <button class="menu-item" data-act="noop" type="button">重命名</button>
+      <button class="menu-item" data-act="noop" type="button">置顶</button>
+    `;
+    if (state.mode === 'before') {
+      html += `
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="hq" type="button">在总部查看</button>
+        <button class="menu-item" data-act="noop" type="button">培养此角色</button>
+        <div class="menu-sep"></div>
+        <button class="menu-item muted" data-act="archive" type="button">归档会话</button>
+      `;
+    } else {
+      const isFormal = s.stage === 'initiative' || s.stage === 'delivered' || s.delegationCount > 0 || s.presentedCount > 0;
+      if (isFormal || s.role !== 'ceo') {
+        html += `
+          <div class="menu-sep"></div>
+          <button class="menu-item accent" data-act="hq" type="button">${s.stage === 'delivered' ? '在总部查看成品' : '在总部查看进展'}</button>
+        `;
+      }
+      html += `
+        <div class="menu-sep"></div>
+        <button class="menu-item muted" data-act="archive" type="button">归档会话</button>
+      `;
+    }
+    menuEl.innerHTML = html;
+    menuEl.classList.add('open');
+
+    menuEl.querySelectorAll('[data-act]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const act = btn.getAttribute('data-act');
+        closeMenu();
+        if (act === 'hq') { state.view = 'hq'; render(); }
+        else if (act === 'archive' && sid !== 'new-live') {
+          state.sessions = state.sessions.filter(x => x.id !== sid);
+          if (state.activeId === sid) state.activeId = 'new-live';
+          render();
+        }
+      });
+    });
+  }
+  function closeMenu() { state.menuForId = null; menuEl.classList.remove('open'); }
+  document.addEventListener('click', () => closeMenu());
+
+  // ── Main Stage ─────────────────────────────────────────────────────────────
+  function renderMainStage() {
+    const main = document.getElementById('mainStage');
+    if (state.view === 'hq') {
+      renderHqView(main);
+      return;
+    }
+    const s = state.sessions.find(x => x.id === state.activeId) || state.sessions[0];
+    const isBefore = state.mode === 'before';
+    const isFormal = s.stage === 'initiative' || s.stage === 'delivered' || s.delegationCount > 0 || s.presentedCount > 0;
+    const badge = stageBadgeInfo(s);
+
+    // Header (Clean on blank hero)
+    let headerRight = '';
+    if (isBefore && !s.blank) {
+      headerRight = `
+        ${s.pendingSignoff ? `<button class="header-btn warn" id="btnHeaderHq" type="button">待办 1</button>` : ''}
+        <button class="header-btn" id="btnHeaderOps" type="button">作战室 / 档案室</button>
+      `;
+    } else if (!isBefore && isFormal) {
+      headerRight = `
+        ${s.pendingSignoff ? `<button class="header-btn warn" id="btnHeaderHq" type="button">1 项等你拍板</button>` : ''}
+        <button class="header-btn" id="btnHeaderOps" type="button">${s.stage === 'delivered' ? '查看成品' : '在总部看全局'}</button>
+      `;
+    }
+
+    if (s.blank) {
+      // Blank White-Paper Hero (Centered composer, ZERO extra choices!)
+      main.innerHTML = `
+        <div class="stage-header blank-clean">
+          <div class="header-left"><span class="xray-tag">conversation.session.header (blank)</span></div>
+          <div class="header-right"></div>
+        </div>
+        <div class="stage-body">
+          <div class="hero-stage">
+            <div class="hero-brand xray-box">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+                <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="currentColor" stroke-width="1.6"/>
+                <circle cx="12" cy="12" r="3" fill="currentColor"/>
+              </svg>
+              <div class="hero-title">DSH 梦之队</div>
+              <span class="xray-tag">conversation.hero.brand.mark</span>
+            </div>
+
+            <div class="hero-context-row xray-box">
+              <div class="hero-ctx-left">
+                ${folderSvg(false)}
+                <span>${isBefore ? 'rehearsal-workspace' : '我的公司工作区'}</span>
+                ${isBefore ? `<span class="legacy-chip">CEO</span>` : ''}
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                ${isBefore ? `<span class="legacy-chip">动议模板 ▾</span>` : ''}
+                <span class="xray-tag">${isBefore ? 'conversation.hero.options (动议模板)' : 'conversation.hero.options（彻底留空）'}</span>
+              </div>
+            </div>
+
+            <div class="composer-area">
+              ${renderComposerBox(s, isBefore, false)}
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      // Active Conversation
+      main.innerHTML = `
+        <div class="stage-header">
+          <div class="header-left">
+            <span class="header-title">${s.title}</span>
+            ${isBefore ? `<span class="status-pill">${ROLE_META[s.role].label}</span>` : (badge ? `<span class="status-pill ${badge.cls}">${badge.text}</span>` : '')}
+            <span class="xray-tag">conversation.session.header.actions</span>
+          </div>
+          <div class="header-right">${headerRight}</div>
+        </div>
+        <div class="stage-body">
+          ${renderChatStream(s, isBefore)}
+        </div>
+        <div class="composer-outer">
+          <div class="composer-area">
+            ${!isBefore && s.stage === 'initiative' && s.team ? renderInputDockStrip(s) : ''}
+            ${renderComposerBox(s, isBefore, isFormal)}
+          </div>
+        </div>
+      `;
+    }
+
+    bindStageEvents(s);
+  }
+
+  function renderInputDockStrip(s) {
+    return `
+      <div class="input-dock-strip xray-box">
+        <div class="dock-members">
+          <span style="font-weight:500;color:var(--ink-primary)">团队进展</span>
+          ${s.team.map(m => `<span class="member-pill"><span class="dot-s ${m.status}"></span>${m.who} · ${m.label}</span>`).join('')}
+        </div>
+        <span class="xray-tag">conversation.input.dock</span>
+      </div>
+    `;
+  }
+
+  function renderChatStream(s, isBefore) {
+    let html = `<div class="chat-stream">`;
+    for (const m of s.messages) {
+      if (m.from === 'user') {
+        html += `<div class="msg-user">${escapeHtml(m.text)}</div>`;
+      } else {
+        const paras = m.text.split('\n\n').map(p => `<p>${escapeHtml(p)}</p>`).join('');
+        html += `<div class="msg-assistant">${paras}</div>`;
+      }
+    }
+
+    if (!isBefore) {
+      if (s.pendingSignoff && s.signoff) {
+        html += `
+          <div class="exec-card amber xray-box">
+            <div class="exec-card-head">
+              <div class="exec-card-title">${s.signoff.title}</div>
+              <span class="status-pill pending">等你拍板</span>
+            </div>
+            <div class="exec-card-sub">${s.signoff.desc}</div>
+            <div class="card-actions">
+              <button class="btn-primary-sm" id="btnApproveSignoff" type="button">同意，按此推进</button>
+              <button class="btn-ghost-sm" type="button">我补充下条件</button>
+              <span class="xray-tag">ux/signoff-card.tsx</span>
+            </div>
+          </div>
+        `;
+      }
+      if (s.stage === 'initiative' && s.turnSummary) {
+        html += `
+          <div class="turn-tail-card xray-box">
+            <div class="turn-tail-left">
+              <span class="turn-tail-tile blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="7" r="3" stroke="currentColor" stroke-width="1.7"/>
+                  <circle cx="6" cy="17" r="2.4" stroke="currentColor" stroke-width="1.7"/>
+                  <circle cx="18" cy="17" r="2.4" stroke="currentColor" stroke-width="1.7"/>
+                  <path d="M9.8 9.8 7.5 14.5M14.2 9.8l2.3 4.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <div>
+                <div class="turn-tail-title">${s.turnSummary}</div>
+                <div class="turn-tail-sub">有最终结果会自动呈报，不必守在屏幕前等</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button class="btn-ghost-sm" id="btnTurnTailHq" type="button">总部总览</button>
+              <span class="xray-tag">conversation.chat.turnTail</span>
+            </div>
+          </div>
+        `;
+      } else if (s.stage === 'delivered' && s.deliverable) {
+        html += `
+          <div class="turn-tail-card xray-box" style="border-color:rgba(78,209,126,0.32)">
+            <div class="turn-tail-left">
+              <span class="turn-tail-tile green">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M6 3h8l4 4v14H6V3Z" stroke="currentColor" stroke-width="1.7"/>
+                  <path d="m9.5 13 2 2 3.8-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <div>
+                <div class="turn-tail-title">${s.deliverable.name}</div>
+                <div class="turn-tail-sub">${s.deliverable.summary}</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <button class="btn-primary-sm" id="btnViewDeliverable" type="button">查看终稿</button>
+              <span class="xray-tag">conversation.chat.turnTail</span>
+            </div>
+          </div>
+        `;
+      }
+      // Notice: Normal chat has ZERO archive nudge banner!
+    }
+    html += `</div>`;
+    return html;
+  }
+
+  function renderComposerBox(s, isBefore, isFormal) {
+    const typingSlash = s.blank && state.draft.trimStart().startsWith('/');
+    let leftHtml = '';
+
+    if (isBefore) {
+      leftHtml = `
+        <span class="comp-chip">工作区内修改</span>
+        <span class="comp-chip">策略：自动</span>
+        ${!s.blank ? `<span class="comp-chip">检核 ▾</span>` : `<span class="legacy-hint">斜杠命令要等会话开始后才回话</span>`}
+        <span class="xray-tag">conversation.input.left</span>
+      `;
+    } else {
+      if (isFormal) {
+        leftHtml = `
+          <span class="comp-chip">交付前检查 ▾</span>
+          <span class="xray-tag">conversation.input.left（仅推进态露出）</span>
+        `;
+      } else if (typingSlash) {
+        leftHtml = `
+          <span class="slash-hint">斜杠命令需先发出第一句话后再用（直接说人话也可以）</span>
+          <span class="xray-tag">CommandScopeHint（仅敲 / 现身）</span>
+        `;
+      } else {
+        leftHtml = `<span class="xray-tag">conversation.input.left（日常静默留白）</span>`;
+      }
+    }
+
+    const placeholder = s.blank
+      ? '有什么事，直接说…（试着问句日常小事，或说「帮我出份某某方案」体验智能体自动分流）'
+      : '继续说…';
+
+    return `
+      <div class="composer-box xray-box">
+        <textarea class="composer-textarea" id="composerInput" rows="1" placeholder="${placeholder}">${escapeHtml(state.draft)}</textarea>
+        <div class="composer-bottom">
+          <div class="composer-left" id="composerLeft">${leftHtml}</div>
+          <button class="send-btn" id="btnSend" title="发送" type="button">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+              <path d="M8 12.5V3.5M8 3.5L4 7.5M8 3.5L12 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindStageEvents(s) {
+    const input = document.getElementById('composerInput');
+    if (input) {
+      input.addEventListener('input', () => {
+        const prevSlash = s.blank && state.draft.trimStart().startsWith('/');
+        state.draft = input.value;
+        const nowSlash = s.blank && state.draft.trimStart().startsWith('/');
+        if (prevSlash !== nowSlash && state.mode === 'after') {
+          const left = document.getElementById('composerLeft');
+          if (left) {
+            left.innerHTML = nowSlash
+              ? `<span class="slash-hint">斜杠命令需先发出第一句话后再用（直接说人话也可以）</span><span class="xray-tag">CommandScopeHint（仅敲 / 现身）</span>`
+              : `<span class="xray-tag">conversation.input.left（日常静默留白）</span>`;
+          }
+        }
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleSendMessage();
+        }
+      });
+    }
+    const sendBtn = document.getElementById('btnSend');
+    if (sendBtn) sendBtn.addEventListener('click', handleSendMessage);
+
+    const approveBtn = document.getElementById('btnApproveSignoff');
+    if (approveBtn) {
+      approveBtn.addEventListener('click', () => {
+        s.pendingSignoff = false;
+        delete s.signoff;
+        s.hoverSummary = '你已拍板确认，高管团队正按口径收敛终稿。';
+        if (s.team) s.team = s.team.map(m => m.status === 'wait' ? { ...m, status: 'busy', label: '已按拍板口径推进中' } : m);
+        s.turnSummary = '拍板已生效，团队正在收敛终稿';
+        s.messages.push({ from: 'user', text: '同意，按这个口径推进并出终稿。' });
+        s.messages.push({ from: 'assistant', text: '收到拍板，相关高管已按确认口径继续推进，终稿完成后第一时间呈报给你。' });
+        render();
+      });
+    }
+
+    const viewDoc = document.getElementById('btnViewDeliverable');
+    if (viewDoc && s.deliverable) {
+      viewDoc.addEventListener('click', () => openDocModal(s.deliverable));
+    }
+
+    ['btnHeaderHq', 'btnHeaderOps', 'btnTurnTailHq'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => { state.view = 'hq'; render(); });
+    });
+  }
+
+  // ── HQ View (Before inverted layout vs Owner Executive Workbench) ──────────
+  function renderHqView(main) {
+    const isBefore = state.mode === 'before';
+    const pendingSessions = state.sessions.filter(s => s.pendingSignoff);
+    const formalSessions = state.sessions.filter(s => !s.blank && (s.stage === 'initiative' || s.stage === 'delivered' || s.delegationCount > 0 || s.presentedCount > 0));
+    const hiddenNormalCount = state.sessions.filter(s => !s.blank && !formalSessions.includes(s)).length;
+
+    if (isBefore) {
+      main.innerHTML = `
+        <div class="stage-header">
+          <div class="header-left"><span class="header-title">梦之队总部（现状倒置布局）</span></div>
+          <div class="header-right"><button class="header-btn" id="btnBackChat" type="button">返回对话</button></div>
+        </div>
+        <div class="stage-body">
+          <div class="hq-wrap">
+            <div>
+              <h1 class="hq-h1">梦之队总部</h1>
+              <p class="hq-desc">现状问题：首屏被 6 张高管职责简介墙 + 3 个示范动议占满，真正关心的待拍板与大事压在最底，且会话表混入全部碎聊并裸露技术 ID。</p>
+            </div>
+            <div>
+              <div class="hq-sec-head"><span class="hq-sec-title">核心高管团队（6 张大介绍卡占满首屏）</span></div>
+              <div class="hq-legacy-grid3">
+                ${Object.entries(ROLE_META).map(([k, v]) => `<div class="hq-legacy-card"><strong>${v.label}</strong><div style="margin-top:4px">负责职责定位说明与签字权介绍文字…</div></div>`).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="hq-sec-head"><span class="hq-sec-title">快速发起示范动议（每天点进总部都要再看一遍）</span></div>
+              <div class="hq-legacy-grid3">
+                <div class="hq-legacy-card"><strong>新产品立项（MRD → PRD）</strong></div>
+                <div class="hq-legacy-card"><strong>周五硬期限三角色拍板</strong></div>
+                <div class="hq-legacy-card"><strong>8.8 折红线双签测验</strong></div>
+              </div>
+            </div>
+            <div>
+              <div class="hq-sec-head"><span class="hq-sec-title">公司会话（全量混排 + 技术 ID）</span></div>
+              <div>
+                ${state.sessions.filter(s => !s.blank).map(s => `
+                  <div class="hq-legacy-row">
+                    <span>${s.title}</span>
+                    <span class="tech-id">${s.shortId}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      main.innerHTML = `
+        <div class="stage-header">
+          <div class="header-left">
+            <span class="header-title">梦之队总部</span>
+            <span class="xray-tag">main (dsh-company-pack/hq)</span>
+          </div>
+          <div class="header-right"><button class="header-btn" id="btnBackChat" type="button">返回对话</button></div>
+        </div>
+        <div class="stage-body">
+          <div class="hq-wrap">
+            <div>
+              <h1 class="hq-h1">今日需要你关注的事</h1>
+              <p class="hq-desc">侧栏保留全部自然对话；这里只汇总真正需要你拍板、正在推进与已出成品的公司事项。</p>
+            </div>
+
+            <!-- 1. Top Priority: Needs Your Decision -->
+            <div>
+              <div class="hq-sec-head">
+                <span class="hq-sec-title">需要你拍板（${pendingSessions.length}）</span>
+              </div>
+              ${pendingSessions.length > 0 ? pendingSessions.map(item => `
+                <div class="hq-pending-banner">
+                  <div>
+                    <div style="font-size:13.5px;font-weight:500;color:var(--ink-primary)">${item.title} · ${item.signoff ? item.signoff.title : '待确认'}</div>
+                    <div style="font-size:12px;color:var(--ink-secondary);margin-top:2px">${item.hoverSummary}</div>
+                  </div>
+                  <button class="btn-primary-sm" data-jump-sid="${item.id}" type="button">去拍板</button>
+                </div>
+              `).join('') : `
+                <div class="hq-calm-banner">当前没有卡在你手里的拍板事项，团队都在按既定口径推进。</div>
+              `}
+            </div>
+
+            <!-- 2. Core: Active Initiatives & Delivered Outcomes (Auto-filters casual chats) -->
+            <div>
+              <div class="hq-sec-head">
+                <span class="hq-sec-title">正在推进与近期成品（${formalSessions.length}）</span>
+                <span class="hq-sec-meta">已自动收起 ${hiddenNormalCount} 条日常对话，不占视野</span>
+              </div>
+              <div class="hq-grid">
+                ${formalSessions.map(item => {
+                  const b = stageBadgeInfo(item);
+                  return `
+                    <div class="hq-card" data-jump-sid="${item.id}">
+                      <div class="hq-card-top">
+                        <span class="hq-card-title">${item.title}</span>
+                        ${b ? `<span class="status-pill ${b.cls}">${b.text}</span>` : ''}
+                      </div>
+                      <div class="hq-card-meta">${item.hoverSummary}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- 3. Secondary: Compact Direct Role Entry (No full-screen wall!) -->
+            <div>
+              <div class="hq-sec-head">
+                <span class="hq-sec-title">想单独找某位高管？</span>
+                <span class="hq-sec-meta">平时直接跟 CEO 说即可，也可点名单聊</span>
+              </div>
+              <div class="hq-exec-strip">
+                ${Object.entries(ROLE_META).filter(([k]) => k !== 'ceo').map(([k, v]) => `
+                  <button class="exec-pill-btn" data-start-role="${k}" type="button">
+                    <span class="role-badge" data-role="${k}">${v.mark}</span>
+                    <span>${v.label}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById('btnBackChat').addEventListener('click', () => {
+      state.view = 'session';
+      render();
+    });
+    main.querySelectorAll('[data-jump-sid]').forEach(el => {
+      el.addEventListener('click', () => {
+        state.activeId = el.getAttribute('data-jump-sid');
+        state.view = 'session';
+        render();
+      });
+    });
+    main.querySelectorAll('[data-start-role]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const r = btn.getAttribute('data-start-role');
+        if (r === 'cfo') { state.activeId = 'cfo-margin'; state.view = 'session'; render(); }
+        else { state.activeId = 'new-live'; state.view = 'session'; render(); }
+      });
+    });
+  }
+
+  // ── Utilities & Studio Bar Bindings ────────────────────────────────────────
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function openDocModal(doc) {
+    document.getElementById('docModalTitle').textContent = doc.name;
+    document.getElementById('docModalBody').textContent = doc.summary;
+    document.getElementById('docModal').classList.add('open');
+  }
+  document.getElementById('btnCloseModal').addEventListener('click', () => {
+    document.getElementById('docModal').classList.remove('open');
+  });
+
+  function syncStudio() {
+    document.getElementById('btnModeBefore').classList.toggle('active', state.mode === 'before');
+    document.getElementById('btnModeAfter').classList.toggle('active', state.mode === 'after');
+    document.body.setAttribute('data-theme', state.theme);
+    document.getElementById('btnTheme').textContent = state.theme === 'dark' ? '浅色' : '深色';
+    document.body.setAttribute('data-xray', state.xray ? 'on' : 'off');
+    document.getElementById('btnXray').classList.toggle('active', state.xray);
+
+    const live = state.sessions.find(x => x.id === 'new-live');
+    const curDemo = live.blank ? 'blank' : live.stage;
+    document.querySelectorAll('[data-demo]').forEach(btn => {
+      btn.classList.toggle('active', state.view === 'session' && state.activeId === 'new-live' && btn.getAttribute('data-demo') === curDemo);
+    });
+  }
+
+  document.getElementById('btnModeBefore').addEventListener('click', () => { state.mode = 'before'; render(); });
+  document.getElementById('btnModeAfter').addEventListener('click', () => { state.mode = 'after'; render(); });
+  document.getElementById('btnTheme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; syncStudio(); });
+  document.getElementById('btnXray').addEventListener('click', () => { state.xray = !state.xray; syncStudio(); });
+  document.querySelectorAll('[data-demo]').forEach(btn => {
+    btn.addEventListener('click', () => setLiveDemoStage(btn.getAttribute('data-demo')));
+  });
+  document.getElementById('btnNewSession').addEventListener('click', () => setLiveDemoStage('blank'));
+  document.getElementById('btnHq').addEventListener('click', () => {
+    state.view = state.view === 'hq' ? 'session' : 'hq';
+    render();
+  });
+
+  function render() {
+    syncStudio();
+    renderSidebar();
+    renderMainStage();
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

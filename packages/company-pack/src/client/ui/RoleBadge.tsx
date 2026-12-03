@@ -27,6 +27,7 @@
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { deriveCompanySessionStage, type CompanySessionStage } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
@@ -109,17 +110,72 @@ export function sessionTitleOf(session: unknown): string | undefined {
   return undefined
 }
 
+function readLeadingStateKey(source: SnapshotLike<RoleBadgeSourceFace>, sessionId: SessionId): string {
+  const values = source.getSnapshot().projectionsBySession[sessionId]?.values
+  const preset = readPresetFromSnapshot(source.getSnapshot(), sessionId)
+  if (preset === null) return ''
+  const stage: CompanySessionStage = deriveCompanySessionStage(values)
+  return `${preset}:${stage}`
+}
+
+/**
+ * 侧栏行首 16px 格的静默常态信号（2026-12-04 管理者减重）：
+ * - 普通 CEO 对话返回 null（留白，告别满屏 [C]）；
+ * - 非 CEO 职能单聊保留 12px 角色色标（F/O/M/E/S）；
+ * - 正式推进中 / 已出成品显示 12px 组织进展微标；待拍板与运行中由上游原生 SessionStatusDots 优先接管。
+ */
 export function RoleBadge({ sessionId, roleSource, t }: RoleBadgeProps) {
   // subscribe 必须跨渲染稳定（每次 bind 会生成新引用 ⇒ 每渲染重订阅）。
   const subscribe = useMemo(() => roleSource.subscribe.bind(roleSource), [roleSource])
-  // getServerSnapshot 同 getSnapshot：本组件只跑在浏览器（SPA 无 SSR），传它只为
-  // useSyncExternalStore 的完整性（缺了在静态渲染/测试里直接抛错）。
-  const getPreset = useCallback(() => readPresetOf(roleSource, sessionId), [roleSource, sessionId])
-  const preset = useSyncExternalStore(subscribe, getPreset, getPreset)
-  const mark = preset === null ? undefined : ROLE_MARK[preset]
+  // getServerSnapshot 同 getSnapshot：返回原始 string 以满足 useSyncExternalStore Object.is 稳定快照约束。
+  const getStateKey = useCallback(() => readLeadingStateKey(roleSource, sessionId), [roleSource, sessionId])
+  const stateKey = useSyncExternalStore(subscribe, getStateKey, getStateKey)
+  if (stateKey === '') return null
+  const sep = stateKey.indexOf(':')
+  const preset = sep === -1 ? stateKey : stateKey.slice(0, sep)
+  const stage = (sep === -1 ? 'normal' : stateKey.slice(sep + 1)) as CompanySessionStage
+  const mark = ROLE_MARK[preset]
   if (mark === undefined) return null
+
+  if (stage === 'delivered') {
+    const label = t('sessionStage.delivered')
+    return (
+      <span
+        className="wk-role-badge wk-session-signal"
+        data-company-signal="delivered"
+        aria-label={label}
+        title={label}
+      >
+        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="5.2" stroke="currentColor" strokeWidth="1.35" />
+          <path d="M4.7 7.1l1.6 1.6 3.1-3.2" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    )
+  }
+
+  if (stage === 'initiative') {
+    const label = t('sessionStage.initiative')
+    return (
+      <span
+        className="wk-role-badge wk-session-signal"
+        data-company-signal="initiative"
+        aria-label={label}
+        title={label}
+      >
+        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <rect x="2.2" y="2.2" width="9.6" height="9.6" rx="2.6" stroke="currentColor" strokeWidth="1.35" />
+          <circle cx="7" cy="7" r="2" fill="currentColor" />
+        </svg>
+      </span>
+    )
+  }
+
+  // 普通 CEO 纯对话留白；仅非 CEO 职能单聊保留清晰角色色标。
+  if (preset === 'ceo') return null
+
   return (
-    <span className="wk-role-badge" data-wk-role={preset} title={preset === null ? undefined : roleText(preset, 'label', t, ROLE_SHORT[preset] ?? preset)}>
+    <span className="wk-role-badge" data-wk-role={preset} title={roleText(preset, 'label', t, ROLE_SHORT[preset] ?? preset)}>
       {mark}
     </span>
   )

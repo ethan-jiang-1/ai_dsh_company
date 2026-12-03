@@ -1,8 +1,8 @@
 /**
  * 总部内嵌培养工坊会话登记簿（BUG-393）：
  * 用于识别正在 HQ 右半侧内嵌 `conversation.content` 运行的培养会话，
- * 使外围会话 Chrome（`HeroMotionOptions` / `MotionCommandDock` / `CommandScopeHint`）
- * 自动让位，不把顶层动议指挥带与 Hero 模板胶囊挤进窄内嵌框。
+ * 使外围会话 Chrome（`MotionCommandDock` / `CommandScopeHint` / `StrategyButton`）
+ * 自动让位，不把顶层推进检查与策略控件挤进窄内嵌框。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 

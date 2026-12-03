@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/client/company-client-composition.spec.ts`
 > Supersedes: 无
 
-> （2026-11-28）；批准：用户 2026-11-28 启动 `/goal` 按实施卡执行 W0–W5 并授权全部收尾；部分取代：[2026-11-26-dsh-native-ux-upgrade](../architecture/2026-11-26-dsh-native-ux-upgrade.md)（右栏 3→2 收敛、撤回 Guide 整页 chain 覆写回归原生 `GuideBody`、撤除 `SidebarFooterCompanyAction` 与原生 `<select>`）。
+> （2026-11-28）；批准：用户 2026-11-28 启动 `/goal` 按实施卡执行 W0–W5 并授权全部收尾；部分取代：[2026-11-26-dsh-native-ux-upgrade](../architecture/2026-11-26-dsh-native-ux-upgrade.md)（右栏 3→2 收敛、撤回 Guide 整页 chain 覆写回归原生 `GuideBody`、撤除 `SidebarFooterCompanyAction` 与原生 `<select>`）；**部分被 [2026-12-04-manager-friendly-session-ux](2026-12-04-manager-friendly-session-ux.md) 取代**（卸载 `HeroMotionOptions` 回归白纸起手、静默常态侧栏信号、撤下常驻 `SessionRowCultivateMenuItem` 及 HQ 总览正序过滤碎聊）。
 
 ## 问题
 
