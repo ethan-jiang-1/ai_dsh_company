@@ -155,7 +155,7 @@ function coerceMrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: MrdDoc; re
   const raw = asArray(mrd.opportunities)
   if (raw.length === 0) errors.push(tr('MRD opportunities 不能为空', 'MRD opportunities must not be empty'))
   for (const [index, item] of raw.entries()) {
-    if (!isRecord(item)) { errors.push(`opportunities[${index}] 不是对象`); continue }
+    if (!isRecord(item)) { errors.push(tr(`opportunities[${index}] 不是对象`, `opportunities[${index}] is not an object`)); continue }
     const where = `opportunities[${index}]`
     const id = asString(item.id)
     if (id === undefined || !/^MR-\d{3}$/.test(id)) errors.push(tr(`${where}.id 必须是 MR-###（如 MR-001）`, `${where}.id must be MR-### (e.g. MR-001)`))
@@ -227,7 +227,7 @@ function coerceLegacyPrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: PrdD
     const priority = asString(item.priority)
     const statusValue = asString(item.status)
     const verification = asString(item.verification)
-    if (title === undefined) errors.push(`${where}.title 缺失`)
+    if (title === undefined) errors.push(tr(`${where}.title 缺失`, `${where}.title is missing`))
     if (userStory === undefined) errors.push(tr(`${where}.userStory 缺失`, `${where}.userStory is missing`))
     if (slice === undefined) errors.push(tr(`${where}.slice 缺失`, `${where}.slice is missing`))
     if (type !== 'functional' && type !== 'non-functional' && type !== 'constraint') errors.push(tr(`${where}.type 必须是 functional|non-functional|constraint`, `${where}.type must be functional|non-functional|constraint`))
@@ -357,7 +357,8 @@ export function parsePrdSlices(text: string, errors: string[], tr: Tr = ZH_ONLY)
     if (!line.trim().startsWith('|')) continue
     const cells = splitTableRow(line)
     const id = cells[0] ?? ''
-    if (id === '' || /^slice$/i.test(id) || /^-+$/.test(id)) continue
+    if (cells.every(cell => /^:?-+:?$/.test(cell) || cell === '')) continue
+    if (id === '' || /^slice$/i.test(id)) continue
     if (!/^S\d+$/.test(id)) {
       errors.push(tr(`Slices 表首列必须是 slice id（S1…），实际：${id}`, `The first Slices column must be a slice id (S1…), got: ${id}`))
       continue
@@ -414,7 +415,7 @@ export function prdRequirementBlocks(text: string): RequirementBlock[] {
       current = { id: heading[1] ?? '', title: (heading[2] ?? '').trim(), line: index + 1, body: [] }
       continue
     }
-    if (current !== undefined && /^[ ]{0,3}#{2,3}\s+/.test(line)) { flush(); continue }
+    if (current !== undefined && /^[ ]{0,3}#{1,3}\s+/.test(line)) { flush(); continue }
     if (current !== undefined) current.body.push(line)
   }
   flush()
@@ -438,6 +439,11 @@ function readRequirementFields(id: string, body: readonly string[], errors: stri
   const changeLog: { at: string; by: string; change: string }[] = []
   const seen = new Set<string>()
   const acSeen = new Set<string>()
+  const skipBlank = (pos: number): number => {
+    let next = pos
+    while (next < body.length && (body[next] ?? '').trim() === '') next += 1
+    return next
+  }
   for (let index = 0; index < body.length; index += 1) {
     const field = /^-\s+([A-Za-z][\w]*):\s*(.*)$/.exec(body[index] ?? '')
     if (field === null) continue
@@ -449,17 +455,19 @@ function readRequirementFields(id: string, body: readonly string[], errors: stri
       if (value !== '') { errors.push(tr(`${id}.acceptance 必须用「  - AC-…」子项书写（不在字段行内联）`, `${id}.acceptance must use "  - AC-…" child items (not an inline field)`)); continue }
       let cursor = index + 1
       while (cursor < body.length) {
-        const acHead = /^\s{2}-\s+(AC-\d{3}-\d+)\s*$/.exec(body[cursor] ?? '')
+        const nextAc = skipBlank(cursor)
+        const acHead = /^\s{2}-\s+(AC-\d{3}-\d+)\s*$/.exec(body[nextAc] ?? '')
         if (acHead === null) break
         // oxlint-disable-next-line unicorn/no-thenable -- `then` 是 AC 的给定字段名（Given/When/Then），不是 thenable
         const ac = { id: acHead[1] ?? '', given: '', when: '', then: '' }
-        let inner = cursor + 1
+        let inner = nextAc + 1
         while (inner < body.length) {
-          const part = /^\s{4}-\s+(given|when|then):\s*(.*)$/.exec(body[inner] ?? '')
+          const nextPart = skipBlank(inner)
+          const part = /^\s{4}-\s+(given|when|then):\s*(.*)$/.exec(body[nextPart] ?? '')
           if (part === null) break
           const key = part[1] as 'given' | 'when' | 'then'
           ac[key] = (part[2] ?? '').trim()
-          inner += 1
+          inner = nextPart + 1
         }
         acceptance.push(ac)
         if (acSeen.has(ac.id)) errors.push(tr(`${id}.acceptance 的 ${ac.id} 重号（一个判据号只能有一个定义）`, `${id}.acceptance repeats ${ac.id} (one criterion id may have exactly one definition)`))
@@ -472,10 +480,11 @@ function readRequirementFields(id: string, body: readonly string[], errors: stri
       if (value !== '' && value !== '[]') items.push(...parseBracketList(value))
       let cursor = index + 1
       while (cursor < body.length) {
-        const item = /^\s{2}-\s+(.*)$/.exec(body[cursor] ?? '')
+        const nextItem = skipBlank(cursor)
+        const item = /^\s{2}-\s+(.*)$/.exec(body[nextItem] ?? '')
         if (item === null) break
         items.push((item[1] ?? '').trim())
-        cursor += 1
+        cursor = nextItem + 1
       }
       if (name === 'openquestions') openQuestions.push(...items)
       else {
@@ -577,17 +586,27 @@ export function parsePrdDocument(text: string, tr: Tr = ZH_ONLY): { readonly doc
   const normalized = normalizeDocument(text)
   const scan = scanDocumentDetailed(normalized)
   if (scan.unclosedCommentLine !== undefined) {
-    return { errors: [`PRD：HTML 注释未闭合（第 ${scan.unclosedCommentLine} 行起）——后文会被当成注释内容；补上 \`-->\` 后重跑 /prd check（BUG-169）`] }
+    return {
+      errors: [tr(
+        `PRD：HTML 注释未闭合（第 ${scan.unclosedCommentLine} 行起）——后文会被当成注释内容；补上 \`-->\` 后重跑 /prd check（BUG-169）`,
+        `PRD: unclosed HTML comment starting on line ${String(scan.unclosedCommentLine)} — later text is treated as comment content; add \`-->\` and re-run /prd check (BUG-169)`,
+      )],
+    }
   }
   const header = parsePrdHeader(normalized)
   const form = header?.definition ?? ''
   if (form === 'headings') return { ...parsePrdHeadings(normalized, tr), form }
   if (form === 'json-ledger') {
-    const block = extractJsonBlock(normalized)
-    if (!block.ok) return { errors: [`PRD：${block.error}`], form }
+    const block = extractJsonBlock(normalized, tr)
+    if (!block.ok) return { errors: [tr(`PRD：${block.error}`, `PRD: ${block.error}`)], form }
     return { ...coerceLegacyPrd(block.value, tr), form }
   }
-  return { errors: [`PRD：缺 definition 头或非法（新 PRD 应为 headings；旧动议可保持 json-ledger；实际 ${form === '' ? '（缺失）' : form}）`] }
+  return {
+    errors: [tr(
+      `PRD：缺 definition 头或非法（新 PRD 应为 headings；旧动议可保持 json-ledger；实际 ${form === '' ? '（缺失）' : form}）`,
+      `PRD: missing or invalid definition header (new PRDs must use headings; legacy motions may keep json-ledger; got ${form === '' ? '(missing)' : form})`,
+    )],
+  }
 }
 
 /** 错误明细的双语选择（host 命令按当前 locale 传；缺省 zh，BUG-338）。 */

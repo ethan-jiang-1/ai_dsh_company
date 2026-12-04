@@ -221,10 +221,10 @@ describe('定义形态按头声明解析', () => {
 })
 
 describe('覆盖与计数', () => {
-  it('V&V 在范围内时每条 REQ/IF 必须被 TC covers，否则未覆盖红', () => {
+  it('V&V 在范围内时每条末端或未传递覆盖的 REQ/IF 必须被 TC 覆盖，否则未覆盖红（BUG-491）', () => {
     const partial = yaml('V&V', 'table-rows', `| TC | covers |\n|---|---|\n| TC-001 | REQ-003 |\n`)
     const result = checkRequirements({ docs: docs(['mrd.md', MRD], ['strs.md', STRS], ['prd.md', PRD], ['syrs.md', SYRS], ['irs.md', IRS], ['vv-plan.md', partial]) }, { layers: ALL_LAYERS })
-    expect(result.errors.join()).toContain('未覆盖 REQ-001')
+    expect(result.errors.join()).not.toContain('未覆盖 REQ-001')
     expect(result.errors.join()).toContain('未覆盖 IF-001')
   })
 
@@ -432,6 +432,7 @@ describe('退役词/区间断言的结构敏感（BUG-382）', () => {
 })
 
 // 负例留证 2026-11-28：去掉 requirements-check.ts 对 recommendation === 'no-go' 的覆盖豁免 ⇒ 本用例红；豁免并记录 exemptedNoGo 后绿。BUG-420
+// 负例留证 2026-12-04：BUG-491/492/504/505 —— 回退 tcScope 直接成员判定、去掉非需求标题截断、恢复全行扫 ID_PATTERN 或 metaListField 吞错回落 ⇒ 新增四组用例红；修复后绿。
 describe('no-go MR 覆盖豁免（BUG-420）', () => {
   it('MRD 含 no-go 机会且未进下游 StRS/PRD 时同时过检并在 exemptedNoGo 记录', () => {
     const scope = meta(['numbering: identity', 'layers: MRD, StRS, PRD'])
@@ -454,5 +455,85 @@ describe('no-go MR 覆盖豁免（BUG-420）', () => {
     expect(res.ok, res.errors.join('\n')).toBe(true)
     expect(res.index.uncovered).toEqual([])
     expect(res.index.exemptedNoGo).toEqual(['MR-002'])
+  })
+})
+
+describe('多层传递覆盖与切片/表解析边界（BUG-491/492/504/505）', () => {
+  it('五层链中 TC 覆盖末端 SyRS IF-001 时传递覆盖 StRS/PRD REQ，且 TC 直指 PRD 跳过 SyRS 仍判未覆盖（BUG-491）', () => {
+    const mrdOk = yaml('MRD', 'json-ledger', `\`\`\`json\n${JSON.stringify({
+      version: '1.0',
+      status: 'accepted',
+      mrd: {
+        opportunities: [{ id: 'MR-001', title: 'o1', segment: 's', pain: 'p', evidence: [{ kind: 'fact', source: 'x' }], recommendation: 'go' }],
+      },
+    })}\n\`\`\``)
+    const syrsIf = yaml('SyRS', 'headings', '### IF-001\n- status: draft\n- traces: [REQ-002]\n')
+    const vvIf = yaml('V&V', 'table-rows', '| id | covers | title |\n|---|---|---|\n| TC-001 | IF-001 | verify |\n')
+    const transitive = checkRequirements({
+      meta: meta(['slug: m1a', 'layers: [MRD, StRS, PRD, SyRS, V&V]', 'numbering: identity']),
+      docs: docs(['mrd.md', mrdOk], ['strs.md', STRS], ['prd.md', PRD], ['syrs.md', syrsIf], ['vv-plan.md', vvIf]),
+    })
+    expect(transitive.ok, transitive.errors.join('\n')).toBe(true)
+    expect(transitive.index.uncovered).toEqual([])
+
+    const skippedSyrs = checkRequirements({
+      meta: meta(['slug: m1b', 'layers: [MRD, StRS, PRD, SyRS, V&V]', 'numbering: identity']),
+      docs: [
+        ...docs(['mrd.md', mrdOk], ['strs.md', STRS], ['prd.md', PRD]),
+        { rel: 'drafts/syrs.md', text: yaml('SyRS', 'headings', '### REQ-003\n- status: draft\n- traces: [REQ-001]\n') },
+        { rel: 'drafts/vv-plan.md', text: yaml('V&V', 'table-rows', '| id | covers |\n|---|---|\n| TC-001 | REQ-002, REQ-003 |\n') },
+      ],
+    })
+    expect(skippedSyrs.ok).toBe(false)
+    expect(skippedSyrs.index.uncovered).toContain('REQ-002')
+  })
+
+  it('末尾非需求小节（如 ## Open items）不覆盖最后一条 REQ 的字段（BUG-492）', () => {
+    const trailing = `${STRS}\n## Open items\n- status: blocked\n- traces: [MR-999]\n`
+    const res = checkRequirements({
+      meta: meta(['slug: m2', 'layers: [MRD, StRS]', 'numbering: identity']),
+      docs: docs(['mrd.md', MRD], ['strs.md', trailing]),
+    })
+    expect(res.ok, res.errors.join('\n')).toBe(true)
+    const req1 = res.index.definitions.find(d => d.id === 'REQ-001')
+    expect(req1?.status).toBe('草案')
+    expect(req1?.traces).toEqual(['MR-001'])
+  })
+
+  it('V&V 追溯矩阵表首列上游 REQ 不注册为重复定义（BUG-504）', () => {
+    const vvWithMatrix = yaml('V&V', 'table-rows', [
+      '| req | cases | covers |',
+      '|---|---|---|',
+      '| REQ-002 | 1 | TC-001 |',
+      '',
+      '| id | covers | title |',
+      '|---|---|---|',
+      '| TC-001 | REQ-002 | ok |',
+    ].join('\n'))
+    const res = checkRequirements({
+      meta: meta(['slug: m3', 'layers: [MRD, StRS, PRD, V&V]', 'numbering: identity']),
+      docs: docs(['mrd.md', MRD], ['strs.md', STRS], ['prd.md', PRD], ['vv-plan.md', vvWithMatrix]),
+    })
+    expect(res.errors.join('\n')).not.toContain('重复定义 REQ-002')
+    expect(res.ok, res.errors.join('\n')).toBe(true)
+  })
+
+  it('坏语法或空 layers: 显式报错且不回退 DEFAULT_LAYERS（BUG-505）', () => {
+    const badQuote = checkRequirements({
+      meta: meta(['slug: m4', 'layers: "PRD, SyRS', 'numbering: identity']),
+      docs: [],
+    })
+    expect(badQuote.ok).toBe(false)
+    expect(badQuote.layers).toEqual([])
+    expect(badQuote.errors.some(e => e.includes('layers'))).toBe(true)
+    expect(badQuote.errors.join('\n')).not.toContain('缺层 MRD')
+
+    const emptyList = checkRequirements({
+      meta: meta(['slug: m5', 'layers: []', 'numbering: identity']),
+      docs: [],
+    })
+    expect(emptyList.ok).toBe(false)
+    expect(emptyList.layers).toEqual([])
+    expect(emptyList.errors.some(e => e.includes('layers'))).toBe(true)
   })
 })

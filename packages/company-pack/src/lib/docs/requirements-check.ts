@@ -201,16 +201,26 @@ function parseBlockFields(lines: readonly string[]): { status: string; source: s
 
 function headingDefinitions(rel: string, text: string, layer: Layer): Definition[] {
   const lines = scanDocument(text)
-  const headings: { index: number; id: string }[] = []
+  const headings: { index: number; id: string; level: number }[] = []
   for (const [index, scanned] of lines.entries()) {
     if (!scanned.structural) continue
     const match = /^[ ]{0,3}(#{2,4})\s+((?:MR|REQ|IF|TC)-\d{3})\b/.exec(scanned.text.trimEnd())
     if (match === null) continue
-    headings.push({ index, id: match[2] ?? '' })
+    headings.push({ index, id: match[2] ?? '', level: (match[1] ?? '').length })
   }
   const definitions: Definition[] = []
   for (const [position, heading] of headings.entries()) {
-    const end = headings[position + 1]?.index ?? lines.length
+    const nextTarget = headings[position + 1]?.index ?? lines.length
+    let end = nextTarget
+    for (let offset = heading.index + 1; offset < nextTarget; offset += 1) {
+      const scanned = lines[offset]
+      if (scanned === undefined || !scanned.structural) continue
+      const anyHeading = /^[ ]{0,3}(#{1,6})\s+/.exec(scanned.text)
+      if (anyHeading !== null && (anyHeading[1] ?? '').length <= heading.level) {
+        end = offset
+        break
+      }
+    }
     const fields = parseBlockFields(lines.slice(heading.index + 1, end).filter(scanned => scanned.structural).map(scanned => scanned.text))
     definitions.push({
       id: heading.id,
@@ -357,6 +367,8 @@ function tableRowDefinitions(rel: string, text: string, layer: Layer): Definitio
     if (!headerLine.trim().startsWith('|') || !/^\s*\|[\s:|-]+\|\s*$/.test(separator)) continue
     const cells = splitTableRow
     const headers = cells(headerLine).map(cell => cell.toLowerCase())
+    const idColumn = headers.findIndex(header => /^(?:id|tc|用例|用例编号|编号)$/i.test(header.replace(/\*/g, '').trim()))
+    const targetColumn = idColumn === -1 ? 0 : idColumn
     const coversColumn = headers.findIndex(header => /covers|覆盖/.test(header))
     let cursor = index + 2
     let lineNo = cursor + 1
@@ -365,8 +377,10 @@ function tableRowDefinitions(rel: string, text: string, layer: Layer): Definitio
       if (!structural(cursor)) continue
       if (!row.trim().startsWith('|')) break
       const values = cells(row)
-      const id = values.find(value => ID_PATTERN.test(value.replace(/\*/g, '')))?.replace(/\*/g, '') ?? ''
-      if (id === '') continue
+      const rawId = (values[targetColumn] ?? '').replace(/[*`]/g, '').trim()
+      if (!ID_PATTERN.test(rawId)) continue
+      if (layer === 'V&V' && idKind(rawId) !== 'TC') continue
+      const id = rawId
       const covers = coversColumn === -1 ? [] : parseList(values[coversColumn] ?? '')
       definitions.push({
         id,
@@ -483,7 +497,11 @@ export function numberingVocabularyError(
   )
 }
 
-function metaLayers(meta: string | undefined, errors: string[], text: (zh: string, en: string) => string): { layers: readonly Layer[] | undefined; skipped: boolean; reason: string } {
+function metaLayers(
+  meta: string | undefined,
+  errors: string[],
+  text: (zh: string, en: string) => string,
+): { layers: readonly Layer[] | undefined; skipped: boolean; reason: string; invalidLayers?: boolean } {
   if (meta === undefined) return { layers: undefined, skipped: false, reason: '' }
   const marker = numberingMarker(meta)
   if (!marker.declared) {
@@ -493,16 +511,29 @@ function metaLayers(meta: string | undefined, errors: string[], text: (zh: strin
     errors.push(numberingVocabularyError(marker.value, text))
     return { layers: undefined, skipped: false, reason: '' }
   }
-  if (!metaScalarField(meta, 'layers').declared) return { layers: undefined, skipped: false, reason: '' }
+  const layersField = metaScalarField(meta, 'layers')
+  if (!layersField.declared) return { layers: undefined, skipped: false, reason: '' }
+  if (layersField.problem !== null) {
+    errors.push(text(
+      `meta 的 \`layers\` 标量语法错误（${layersField.problem}）：${layersField.raw}`,
+      `meta \`layers\` scalar syntax error (${layersField.problem}): ${layersField.raw}`,
+    ))
+    return { layers: undefined, skipped: false, reason: '', invalidLayers: true }
+  }
+  const parsedItems = parseList(layersField.value)
+  if (parsedItems.length === 0) {
+    errors.push(text('meta 的 `layers` 不能为空', 'meta `layers` must not be empty'))
+    return { layers: undefined, skipped: false, reason: '', invalidLayers: true }
+  }
   const layers: Layer[] = []
-  for (const item of metaListField(meta, 'layers')) {
+  for (const item of parsedItems) {
     if (!isLayer(item)) {
       errors.push(text(`meta 的 \`需求层\` 含未知层：${item}`, `meta \`需求层\` contains an unknown layer: ${item}`))
       continue
     }
     if (!layers.includes(item)) layers.push(item)
   }
-  return { layers: layers.length === 0 ? undefined : layers, skipped: false, reason: '' }
+  return { layers: layers.length === 0 ? undefined : layers, skipped: false, reason: '', ...(layers.length === 0 ? { invalidLayers: true } : {}) }
 }
 
 /** 纯逻辑入口：给一组文档（+ 可选 meta），返回判红/索引/计数。 */
@@ -514,7 +545,7 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
   if (scope.skipped) {
     return { ok: true, skipped: true, reason: scope.reason, errors: [], warnings: [], layers: [], index: emptyIndex() }
   }
-  const declared = options.layers ?? scope.layers ?? options.defaultLayers ?? DEFAULT_LAYERS
+  const declared = options.layers ?? (scope.invalidLayers ? [] : (scope.layers ?? options.defaultLayers ?? DEFAULT_LAYERS))
   const retired = retiredPattern(options.retiredPrefixes ?? DEFAULT_RETIRED_PREFIXES)
   const layers = LAYERS.filter(layer => declared.includes(layer))
 
@@ -643,12 +674,25 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
     IRS: null,
     'V&V': null,
   }
-  // TC 覆盖：V&V 在范围内时，每条 REQ/IF 至少一条 TC（A8 断言 5）。
+  // TC 覆盖：V&V 在范围内时，每条 REQ/IF 须直接或经已覆盖的下游 REQ/IF 传递被 TC 覆盖；
+  // 同时保持相邻层覆盖正交校验（不得因命中 tcCovered 跳过 downstreamLayer 检查，BUG-491）。
   const tcScope = layers.includes('V&V')
   const tcCovered = new Set<string>()
   for (const edge of edges) {
     if (edge.type !== 'covers') continue
     if (byId.get(edge.from)?.[0]?.kind === 'TC') tcCovered.add(edge.to)
+  }
+  const tcCoveredTransitive = new Set<string>(tcCovered)
+  let propagated = true
+  while (propagated) {
+    propagated = false
+    for (const edge of edges) {
+      if (edge.type !== 'traces' && edge.type !== 'source') continue
+      if (tcCoveredTransitive.has(edge.from) && !tcCoveredTransitive.has(edge.to)) {
+        tcCoveredTransitive.add(edge.to)
+        propagated = true
+      }
+    }
   }
   const uncovered: string[] = []
   const exemptedNoGo: string[] = []
@@ -658,14 +702,14 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
       exemptedNoGo.push(definition.id)
       continue
     }
-    if (tcScope && (definition.kind === 'REQ' || definition.kind === 'IF')) {
-      if (!tcCovered.has(definition.id)) uncovered.push(definition.id)
-      continue
-    }
     const next = definition.layer === null ? null : downstreamLayer[definition.layer] ?? null
-    if (next === null || !layers.includes(next)) continue
-    const downstream = referencedBy.get(definition.id)
-    if (downstream === undefined || downstream.size === 0) uncovered.push(definition.id)
+    let coveredAdjacent = true
+    if (next !== null && layers.includes(next)) {
+      const downstream = referencedBy.get(definition.id)
+      coveredAdjacent = downstream !== undefined && [...downstream].some(fromId => byId.get(fromId)?.[0]?.layer === next)
+    }
+    const coveredByTc = !tcScope || (definition.kind !== 'REQ' && definition.kind !== 'IF') || tcCoveredTransitive.has(definition.id)
+    if (!coveredAdjacent || !coveredByTc) uncovered.push(definition.id)
   }
   for (const id of uncovered) errors.push(text(`未覆盖 ${id}：没有下游条目引用它（覆盖缺口）`, `Uncovered ${id}: no downstream item references it (coverage gap)`))
 

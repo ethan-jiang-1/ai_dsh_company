@@ -248,92 +248,102 @@ export function scanDocumentDetailed(text) {
       }
       continue
     }
+    let resumeCol = 0
+    let resumedFromMultilineComment = false
     if (inlineCommentUntil !== undefined) {
-      lines.push({ text: '', structural: false })
-      if (offset >= inlineCommentUntil.endOffset) {
-        inlineCommentUntil = undefined
-        inParagraph = true
+      if (offset < inlineCommentUntil.endOffset) {
+        lines.push({ text: '', structural: false })
+        continue
       }
-      continue
+      resumeCol = inlineCommentUntil.endCol
+      inlineCommentUntil = undefined
+      if (raw.slice(resumeCol).trim() === '') {
+        lines.push({ text: '', structural: false })
+        inParagraph = true
+        continue
+      }
+      resumedFromMultilineComment = true
     }
 
     const leadCols = leadingColumns(raw)
-    const requiredIndent = listIndent > 0 ? listIndent + 4 : 4
-    if (inIndentedCode) {
-      if (raw.trim() === '') {
-        let nextNonBlank = offset + 1
-        while (nextNonBlank < source.length && (source[nextNonBlank] ?? '').trim() === '') nextNonBlank += 1
-        const nextCols = nextNonBlank < source.length ? leadingColumns(source[nextNonBlank] ?? '') : 0
-        if (nextNonBlank < source.length && nextCols >= requiredIndent) {
+    if (!resumedFromMultilineComment) {
+      const requiredIndent = listIndent > 0 ? listIndent + 4 : 4
+      if (inIndentedCode) {
+        if (raw.trim() === '') {
+          let nextNonBlank = offset + 1
+          while (nextNonBlank < source.length && (source[nextNonBlank] ?? '').trim() === '') nextNonBlank += 1
+          const nextCols = nextNonBlank < source.length ? leadingColumns(source[nextNonBlank] ?? '') : 0
+          if (nextNonBlank < source.length && nextCols >= requiredIndent) {
+            lines.push({ text: raw, structural: false })
+            continue
+          }
+          inIndentedCode = false
+        } else if (leadCols >= requiredIndent) {
           lines.push({ text: raw, structural: false })
           continue
-        }
-        inIndentedCode = false
-      } else if (leadCols >= requiredIndent) {
-        lines.push({ text: raw, structural: false })
-        continue
-      } else {
-        inIndentedCode = false
-      }
-    }
-
-    if (raw.trim() === '') {
-      inParagraph = false
-      inTable = false
-      if (listIndent > 0) {
-        let nextNonBlank = offset + 1
-        while (nextNonBlank < source.length && (source[nextNonBlank] ?? '').trim() === '') nextNonBlank += 1
-        const nextLine = source[nextNonBlank] ?? ''
-        if (nextNonBlank >= source.length || (leadingColumns(nextLine) < listIndent && topListContentIndent(nextLine) === 0)) {
-          listIndent = 0
+        } else {
+          inIndentedCode = false
         }
       }
-      lines.push({ text: raw, structural: true })
-      continue
-    }
 
-    if (listIndent > 0 && leadCols < listIndent) {
-      listIndent = topListContentIndent(raw)
-      inParagraph = false
-      inTable = false
-    } else if (listIndent === 0) {
-      const openedList = topListContentIndent(raw)
-      if (openedList > 0) {
-        listIndent = openedList
+      if (raw.trim() === '') {
         inParagraph = false
         inTable = false
+        if (listIndent > 0) {
+          let nextNonBlank = offset + 1
+          while (nextNonBlank < source.length && (source[nextNonBlank] ?? '').trim() === '') nextNonBlank += 1
+          const nextLine = source[nextNonBlank] ?? ''
+          if (nextNonBlank >= source.length || (leadingColumns(nextLine) < listIndent && topListContentIndent(nextLine) === 0)) {
+            listIndent = 0
+          }
+        }
+        lines.push({ text: raw, structural: true })
+        continue
+      }
+
+      if (listIndent > 0 && leadCols < listIndent) {
+        listIndent = topListContentIndent(raw)
+        inParagraph = false
+        inTable = false
+      } else if (listIndent === 0) {
+        const openedList = topListContentIndent(raw)
+        if (openedList > 0) {
+          listIndent = openedList
+          inParagraph = false
+          inTable = false
+        }
+      }
+
+      const effectiveRequiredIndent = listIndent > 0 ? listIndent + 4 : 4
+      const isNestedListMarker = listIndent > 0 && /^\s*(?:[-+*]|\d{1,9}[.)])(?:\s|$)/.test(raw)
+      if (!inParagraph && leadCols >= effectiveRequiredIndent && !isNestedListMarker) {
+        inIndentedCode = true
+        inTable = false
+        lines.push({ text: raw, structural: false })
+        continue
+      }
+
+      const open = openFenceAt(raw)
+      if (open !== undefined) {
+        fence = { char: open.char, length: open.length, indent: open.indent, info: open.rest.trim(), content: [], startLine: lineNumber }
+        inParagraph = false
+        inTable = false
+        lines.push({ text: raw, structural: false })
+        continue
+      }
+      if (/^[ ]{0,3}<!--/.test(raw)) {
+        lines.push({ text: '', structural: false })
+        const startCol = raw.indexOf('<!--') + 4
+        if (raw.indexOf('-->', startCol) === -1) {
+          inBlockComment = true
+          commentStart = lineNumber
+        }
+        inParagraph = false
+        inTable = false
+        continue
       }
     }
-
-    const effectiveRequiredIndent = listIndent > 0 ? listIndent + 4 : 4
-    const isNestedListMarker = listIndent > 0 && /^\s*(?:[-+*]|\d{1,9}[.)])(?:\s|$)/.test(raw)
-    if (!inParagraph && leadCols >= effectiveRequiredIndent && !isNestedListMarker) {
-      inIndentedCode = true
-      inTable = false
-      lines.push({ text: raw, structural: false })
-      continue
-    }
-
-    const open = openFenceAt(raw)
-    if (open !== undefined) {
-      fence = { char: open.char, length: open.length, indent: open.indent, info: open.rest.trim(), content: [], startLine: lineNumber }
-      inParagraph = false
-      inTable = false
-      lines.push({ text: raw, structural: false })
-      continue
-    }
-    if (/^[ ]{0,3}<!--/.test(raw)) {
-      lines.push({ text: '', structural: false })
-      const startCol = raw.indexOf('<!--') + 4
-      if (raw.indexOf('-->', startCol) === -1) {
-        inBlockComment = true
-        commentStart = lineNumber
-      }
-      inParagraph = false
-      inTable = false
-      continue
-    }
-    let index = 0
+    let index = resumeCol
 
     let visible = ''
     while (index < raw.length) {
@@ -373,15 +383,20 @@ export function scanDocumentDetailed(text) {
       visible += ch
       index += 1
     }
-    lines.push({ text: visible, structural: true })
-    if (/^[ ]{0,3}#{1,6}(?:\s|$)/.test(raw) || isThematicBreak(raw)) {
+    const rawVisible = visible
+    const emittedText = resumedFromMultilineComment
+      ? `${' '.repeat(/^[ ]{0,3}#{1,6}(?:\s|$)/.test(rawVisible) ? Math.max(resumeCol, 4) : resumeCol)}${rawVisible}`
+      : rawVisible
+    lines.push({ text: emittedText, structural: true })
+    const effectiveLine = resumedFromMultilineComment ? emittedText : raw
+    if (/^[ ]{0,3}#{1,6}(?:\s|$)/.test(effectiveLine) || isThematicBreak(effectiveLine)) {
       inParagraph = false
       inTable = false
-    } else if (inTable && raw.includes('|')) {
+    } else if (inTable && effectiveLine.includes('|')) {
       inParagraph = false
     } else if (
       offset + 1 < source.length
-      && raw.includes('|')
+      && effectiveLine.includes('|')
       && /^[ ]{0,3}\|?[\s:|-]+\|[\s:|-]*$/.test(source[offset + 1] ?? '')
     ) {
       inTable = true

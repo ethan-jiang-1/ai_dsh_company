@@ -7,6 +7,7 @@
  * 不能靠 `.gitkeep` 占位，得有一条真断言。
  * 不证明：生成器 `tools/repo/deliverables-index.mjs` 的产物形状（那在 tests/tools）。
  */
+// 负例留证 2026-12-04：BUG-502 —— parseMeta 改回 bare split('\n') 时，HTML 注释与围栏内的示例字段污染 real slug/result 令本用例红；改用 scanDocumentDetailed 后绿。
 import { describe, expect, it } from 'vitest'
 import { parseMeta, slugFromDirName, normalizeRel } from '../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
 import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts'
@@ -38,5 +39,28 @@ describe('成品目录：meta 解析与路径归一', () => {
   it('文件地址段级 encode，保留盘符冒号', () => {
     expect(sessionFileAddress('s1', 'drafts/a b#c.md')).toBe('dsh-resource://file/session/s1/drafts/a%20b%23c.md')
     expect(sessionFileAddress('s1', 'C:\\work\\x.md')).toBe('dsh-resource://file/session/s1/C:/work/x.md')
+  })
+
+  it('忽略 HTML 注释与代码围栏里的示例字段（BUG-502）', () => {
+    const text = [
+      '<!--',
+      'slug: old',
+      'result: deferred',
+      'events: fake',
+      '-->',
+      '```yaml',
+      'slug: fenced',
+      'type: diagnostic',
+      '```',
+      'slug: real',
+      'type: production',
+      'result: accepted',
+      'events: real-event',
+    ].join('\n')
+    const meta = parseMeta(text)
+    expect(meta.fields.get('slug')).toBe('real')
+    expect(meta.fields.get('type')).toBe('production')
+    expect(meta.fields.get('result')).toBe('accepted')
+    expect(meta.events).toEqual(['real-event'])
   })
 })

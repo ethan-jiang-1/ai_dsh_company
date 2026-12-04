@@ -11,11 +11,12 @@
 // 负例留证 2026-11-14：去掉注释掩码 → 注释 JSON 用例红（BUG-173）
 // 负例留证 2026-11-14：还原整篇 json 正则 → 示例围栏被当账本例红（BUG-176）
 // 负例留证 2026-11-14：去掉跨行 code span 状态 → 跨行标题用例红（BUG-181）
+// 负例留证 2026-12-04：BUG-495/506 —— parsePrdSlices 改回 `/^-+$/`、readRequirementFields 遇空行 break、或 parsePrdDocument 漏传 tr ⇒ 对齐分隔行/空行 AC/英文双语用例红；修复后绿。
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
-import { extractJsonBlock, parsePrdSlices, validateProductDocs } from '../../../packages/company-pack/src/lib/docs/prd-check.ts'
+import { extractJsonBlock, parsePrdDocument, parsePrdSlices, validateProductDocs } from '../../../packages/company-pack/src/lib/docs/prd-check.ts'
 import { splitTableRow } from '../../../packages/company-pack/src/lib/docs/markdown-shape.ts'
 
 const mrd = (overrides = {}) => JSON.stringify({
@@ -497,5 +498,34 @@ describe('中文分隔符兼容与 defer 规则对齐（BUG-420）', () => {
     )
     expect(badLegacy.ok).toBe(false)
     expect(badLegacy.errors.join()).toContain('prd.status')
+  })
+
+  it('Slices 表接受标准 GFM 对齐冒号分隔行（BUG-495）', () => {
+    const errors: string[] = []
+    const parsed = parsePrdSlices('## Slices\n| Slice | Goal | Requirements |\n|:---|:---:|---:|\n| S1 | Go | REQ-001 |\n', errors)
+    expect(errors).toEqual([])
+    expect(parsed).toEqual([{ id: 'S1', goal: 'Go', requirements: ['REQ-001'] }])
+  })
+
+  it('en 模式下 parsePrdDocument / coerceMrd / coerceLegacyPrd 零中文报错且 acceptance 容忍空行（BUG-506）', () => {
+    const en = (_zh: string, enStr: string) => enStr
+    const unclosed = parsePrdDocument('<!-- unclosed', en)
+    const badDef = parsePrdDocument('---\nlayer: PRD\ndefinition: bogus\n---\n', en)
+    const badJson = parsePrdDocument('---\nlayer: PRD\ndefinition: json-ledger\n---\nno block\n', en)
+    const badOpp = validateProductDocs('---\nlayer: MRD\ndefinition: json-ledger\n---\n```json\n{"mrd":{"opportunities":["bad"]}}\n```\n', prd(), { text: en })
+    const badTitle = validateProductDocs(mrdDoc(mrd()), '---\nlayer: PRD\ndefinition: json-ledger\n---\n```json\n{"prd":{"slices":[{"id":"S1","goal":"g","requirements":["REQ-001"]}],"requirements":[{"id":"REQ-001","userStory":"u","slice":"S1","type":"functional","priority":"P0","status":"draft","verification":"test","source":["MR-001"],"dependsOn":[],"acceptance":[{"id":"AC-001-1","given":"g","when":"w","then":"t"}],"changeLog":[],"openQuestions":[]}]}}\n```\n', { text: en })
+    for (const errs of [unclosed.errors, badDef.errors, badJson.errors, badOpp.errors, badTitle.errors]) {
+      expect(errs.length).toBeGreaterThan(0)
+      for (const e of errs) expect(e, e).not.toMatch(/[\u3400-\u9fff]/u)
+    }
+
+    const withBlankLines = prd({
+      sections: requirementSection({
+        acceptance: '\n  - AC-001-1\n    - given: 有流水\n    - when: 导入\n    - then: 生成草稿\n\n  - AC-001-2\n    - given: 空流水\n    - when: 导入\n    - then: 报错\n',
+      }),
+    })
+    const res = parsePrdDocument(withBlankLines, en)
+    expect(res.errors, res.errors.join('\n')).toEqual([])
+    expect(res.doc?.requirements[0]?.acceptance).toHaveLength(2)
   })
 })

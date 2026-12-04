@@ -7,6 +7,7 @@
  * - `ledgered` = slug 能在 kb/motion-ledger.md 找到。
  */
 import { parseMotionLedger } from '../accounting/ledger.ts'
+import { scanDocumentDetailed } from '../docs/markdown-shape.ts'
 import { RUN_BUNDLE_PATHS } from '../shared/run-bundle-paths.ts'
 
 export const CATALOG_ROOTS = [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive] as const
@@ -22,12 +23,15 @@ export interface MetaFields {
   readonly events: readonly string[]
 }
 
-/** 解析 meta.md 的 `字段: 值` 行；首现优先，不认形状的行忽略。 */
+/** 解析 meta.md 的 `字段: 值` 行；首现优先，忽略围栏与 HTML 注释中的示例字段（BUG-502）。 */
 export function parseMeta(body: string): MetaFields {
   const fields = new Map<string, string>()
   const events: string[] = []
-  for (const line of body.split('\n')) {
-    const match = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(line.trim())
+  const scan = scanDocumentDetailed(body)
+  for (const [index, entry] of scan.lines.entries()) {
+    const isFrontmatter = scan.frontmatterEndOffset !== undefined && index > 0 && index < scan.frontmatterEndOffset
+    if (!entry.structural && !isFrontmatter) continue
+    const match = /^([\w一-鿿]+)\s*[:：]\s*(.*)$/.exec(entry.text.trim())
     if (match === null) continue
     // 两个捕获组在 `match !== null` 时必然存在（正则 `(.*)`）；String 避免不可达的 `??` 分支/断言空洞。
     const key = String(match[1])

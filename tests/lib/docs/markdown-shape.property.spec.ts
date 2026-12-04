@@ -175,6 +175,22 @@ describe(`markdown-shape × mdast 独立真值差分（seeded，${String(CASES)}
   })
 })
 
+// 负例留证 2026-12-04：BUG-503 —— inlineCommentUntil 闭合行直接丢弃整行时，`-->` 后的结构内容失踪转红；保留缩进并送回行内扫描后绿。
+describe('跨行内联 HTML 注释闭合行尾部结构保留（BUG-503）', () => {
+  it('保留跨行内联注释闭合 `-->` 后的结构内容、剥离同行后续注释且保持 mdast 标题一致性', () => {
+    const doc = 'foo <!-- multi\nline --> ## Slices <!-- tail -->\nbar <!-- a\nb --> - status: ready\n'
+    const lines = scanDocumentDetailed(doc).lines
+    expect(lines[0]).toEqual({ text: 'foo ', structural: true })
+    expect(lines[1]?.structural).toBe(true)
+    expect(lines[1]?.text.trim()).toBe('## Slices')
+    expect(lines[2]).toEqual({ text: 'bar ', structural: true })
+    expect(lines[3]?.structural).toBe(true)
+    expect(lines[3]?.text.trim()).toBe('- status: ready')
+    // CommonMark/mdast 契约：段落内跨行内联注释闭合行后的 `##` 不是 ATX 标题
+    expect(sectionRange(doc, 'Slices')).toBeUndefined()
+  })
+})
+
 // 负例留证 2026-11-24：sectionRange 写死 `##` ⇒ 三级/一级 needle 永远找不到（BUG-380）。加 level 透传即绿。
 describe('sectionStructuralText 的标题层级（BUG-380）', () => {
   it('按 needle 的层级定位（# / ## / ### 各自生效）', () => {
