@@ -8,10 +8,12 @@
 // 负例留证 2026-11-23：去掉 presented-domain.ts 的 store 串行队列或 fileStore 临时文件 randomUUID() ⇒ BUG-346 并发写入丢更与 EEXIST 用例红；还原即绿。BUG-346
 // 负例留证 2026-12-04：若每次 createPresentedLedgerStore 重复 open(presentedDomain) 而不使用单次打开的 createPresentedLedgerOpener ⇒ 第二 workspace 抛 already-open，BUG-466 红；共享句柄按 workspace 分仓后绿。BUG-466
 // 负例留证 2026-12-04：若 presented-domain 的 ledgerRecordSchema/stateFromRecord/auditLedger/mergePresented 丢弃 dirVeto/dirSlugs/meta 自定义 slug ⇒ 人工审计 false 归档翻案与 mergePresented 抹除旧否决，BUG-457 红；统一透传后绿。BUG-457
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
+import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
 import {
   auditLedger,
   createPresentedLedgerOpener,
@@ -26,10 +28,12 @@ import {
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
+// 负例留证 2026-12-04：BUG-477/478/479 —— write-gate blocked 下 domain/fileStore 仍写盘、applyAuditToLedger(true) 不清 dirVeto 导致归档翻案、openPresentedDomainHandle 异步挂 effect 抛 INACTIVE_EFFECT 且漏关 handle ⇒ 以下三组用例红；修复后绿。
 let env: TempEnv
 const disposers: Array<() => Promise<void>> = []
-beforeEach(() => { env = createTempEnv('presented-domain-') })
+beforeEach(() => { unblockCompanyWrites(); env = createTempEnv('presented-domain-') })
 afterEach(async () => {
+  unblockCompanyWrites()
   while (disposers.length > 0) await disposers.pop()!()
   env.cleanup()
 })
@@ -251,5 +255,80 @@ describe('presented domain v3', () => {
       expect(persisted.ledger.dirVeto?.[dir]).toBe(false)
       expect(persisted.ledger.dirSlugs?.alpha).toBe(true)
     }
+  })
+
+  it('BUG-478：audit false 后经返工再次 audit true 必须清除 dirVeto，归档后仍保持 presented=true', async () => {
+    const domain = fakeDomain()
+    const store = await domainStoreWith({ open: async () => domain.handle })
+    await ensureLedger(store)
+    const dir = '2026-12-04-gamma'
+    const liveFinal = `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, dir), { recursive: true })
+    writeFileSync(join(env.workspace, liveFinal), '# gamma\n')
+    writeFileSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, dir, 'meta.md'), 'slug: gamma\nkickoff: 2026-12-04\ntype: decision\nresult: accepted\n')
+
+    await auditLedger(env.workspace, store, liveFinal, false)
+    const reAudited = await auditLedger(env.workspace, store, liveFinal, true)
+    expect(reAudited.ledger?.dirVeto?.[dir]).toBeUndefined()
+
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.archive), { recursive: true })
+    renameSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, dir), join(env.workspace, RUN_BUNDLE_PATHS.archive, dir))
+    const catalogRes = regenerateCatalog(env.workspace, reAudited.ledger)
+    expect(catalogRes.catalog?.entries.find(entry => entry.slug === 'gamma')?.presented).toBe(true)
+  })
+
+  it('BUG-477：write-gate 被封锁时 domainStore 与 fileStore 均拒绝写账本', async () => {
+    const domain = fakeDomain()
+    const dStore = await domainStoreWith({ open: async () => domain.handle })
+    const fStore = await domainStoreWith(undefined)
+    blockCompanyWrites('writer lease lost', 'Writer lease lost')
+    const empty = { schema: 1 as const, updatedAt: '2026-12-04T00:00:00.000Z', paths: {}, slugs: {} }
+    const dWrite = await dStore.write(empty)
+    const fWrite = await fStore.write(empty)
+    expect(dWrite.warning).toBeDefined()
+    expect(dWrite.ledger).toBeUndefined()
+    expect(fWrite.warning).toBeDefined()
+    expect(fWrite.ledger).toBeUndefined()
+    expect(domain.records.size).toBe(0)
+    expect(existsSync(ledgerFilePath(env.home, env.workspace))).toBe(false)
+  })
+
+  it('BUG-479：facility.open 尚未 resolve 时卸载 fiber，resolve 后立即 close handle 不泄漏也不触发 already-open', async () => {
+    let openCount = 0
+    let closed = false
+    let releaseOpen!: () => void
+    const openedBarrier = new Promise<void>((resolve) => { releaseOpen = resolve })
+    const close = vi.fn(async () => { closed = true })
+    const facility = {
+      open: vi.fn(async () => {
+        if (openCount > 0 && !closed) throw new Error('already-open')
+        openCount += 1
+        await openedBarrier
+        return {
+          name: presentedDomain.name,
+          table: () => ({ get: () => undefined, put: async () => {} }),
+          close,
+        }
+      }),
+    }
+    const { ctx } = ctxWith(facility)
+    const pendingStore = createPresentedLedgerStore(ctx, env.home, env.workspace)
+    const disposeTask = ctx.fiber.dispose()
+    releaseOpen()
+    const [store] = await Promise.all([pendingStore, disposeTask])
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(store.kind).toBe('file')
+
+    closed = true
+    openCount = 1
+    // 若上一步真关了 handle，新上下文再 open 不应遇到 already-open
+    const nextCtx = ctxWith({
+      open: vi.fn(async () => {
+        if (!closed) throw new Error('already-open')
+        return { name: presentedDomain.name, table: () => ({ get: () => undefined, put: async () => {} }), close: async () => {} }
+      }),
+    })
+    const reopen = await createPresentedLedgerStore(nextCtx.ctx, env.home, env.workspace)
+    expect(reopen.kind).toBe('domain')
   })
 })

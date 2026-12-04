@@ -126,7 +126,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       : undefined
 
   const exportNow = (ledger?: ExportLedgerSource, targetWorkspace: string = workspace): void => {
-    if (runtime.dataBlocked || targetWorkspace === '') return
+    if (runtime.dataBlocked || companyWriteBlockReason() !== null || targetWorkspace === '') return
     try {
       const result = exportGovernance({
         dshHome: runtime.dshHome,
@@ -346,18 +346,20 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   ctx.on('session/event', (session, event) => {
     if ((event as { type?: unknown }).type !== 'deliverables/presented') return
-    if (runtime.dataBlocked || ledgerForWorkspace === undefined) return
+    if (runtime.dataBlocked || companyWriteBlockReason() !== null || ledgerForWorkspace === undefined) return
     const targetWorkspace = resolveEventWorkspace(session)
     if (targetWorkspace === '') return
     try {
       const observed = presentedFromEvent(event, targetWorkspace)
       if (observed.paths.size === 0 && observed.slugs.size === 0) return
       void ledgerForWorkspace(targetWorkspace).then(async store => {
+        if (companyWriteBlockReason() !== null) return
         const recorded = await recordLedger(store, observed)
         if (recorded.ledger === undefined) {
           ctx.logger?.warn?.(`company-pack 成品目录 present 投影未写账本（${recorded.warning ?? '未知原因'}）`)
           return
         }
+        if (companyWriteBlockReason() !== null) return
         const regenerated = regenerateCatalog(targetWorkspace, recorded.ledger)
         for (const warning of regenerated.warnings) ctx.logger?.warn?.(`company-pack：present 投影跳过坏形状：${warning}`)
         exportNow(store, targetWorkspace)

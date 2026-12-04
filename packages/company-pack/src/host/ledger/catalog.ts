@@ -154,6 +154,8 @@ export interface CatalogResult {
   readonly path: string
   /** 扫描时跳过的坏形状（目录冒充文件等）；调用方负责 warn，不静默。 */
   readonly warnings: readonly string[]
+  /** 需要写盘时实际发生的写盘/安全错误（BUG-477：与「内容未变跳过」区分）。 */
+  readonly writeError?: string
 }
 
 /**
@@ -200,25 +202,29 @@ export function regenerateCatalog(companyHome: string, presented?: PresentedLedg
   try {
     ensureCompanyDir(companyHome, 'kb', { create: true })
   } catch (error) {
-    warnings.push(`catalog 输出目录不安全：${(error as Error).message}`)
-    return { written: false, catalog: previous, path, warnings }
+    const message = `catalog 输出目录不安全：${(error as Error).message}`
+    warnings.push(message)
+    return { written: false, catalog: previous, path, warnings, writeError: message }
   }
   let targetInfo
   try { targetInfo = lstatSync(path) } catch { targetInfo = null }
   if (targetInfo !== null && targetInfo.isSymbolicLink()) {
     // BUG-260：不静默替换 catalog 链接（不跟随写外/丢用户链接）。
-    warnings.push(`${path} 是 symlink，拒绝写 catalog`)
-    return { written: false, catalog: previous, path, warnings }
+    const message = `${path} 是 symlink，拒绝写 catalog`
+    warnings.push(message)
+    return { written: false, catalog: previous, path, warnings, writeError: message }
   }
   if (targetInfo !== null && targetInfo.isDirectory()) {
-    warnings.push(`${path} 被目录占用，未写 catalog`)
-    return { written: false, catalog: previous, path, warnings }
+    const message = `${path} 被目录占用，未写 catalog`
+    warnings.push(message)
+    return { written: false, catalog: previous, path, warnings, writeError: message }
   }
   try {
     writeCompanyAtomic(companyHome, RUN_BUNDLE_PATHS.catalog, `${JSON.stringify(catalog, null, 2)}\n`)
   } catch (error) {
-    warnings.push(`catalog 写入失败：${(error as Error).message}`)
-    return { written: false, catalog: previous, path, warnings }
+    const message = `catalog 写入失败：${(error as Error).message}`
+    warnings.push(message)
+    return { written: false, catalog: previous, path, warnings, writeError: message }
   }
   return { written: true, catalog, path, warnings }
 }

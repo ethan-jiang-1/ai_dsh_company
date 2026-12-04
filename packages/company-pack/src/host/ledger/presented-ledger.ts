@@ -284,6 +284,13 @@ export function applyAuditToLedger(
         ...(dirSlug === '' ? {} : { dirSlugs: Object.assign({}, next.dirSlugs, { [dirSlug]: true }) }),
       }
     }
+    if (dirName !== '' && next.dirVeto !== undefined && dirName in next.dirVeto) {
+      // BUG-478：返工复审通过（audit true）必须清掉该目录遗留的 dirVeto，避免归档后旧 false 翻案。
+      const remaining = { ...next.dirVeto }
+      delete remaining[dirName]
+      const { dirVeto: _dropped, ...withoutVeto } = next
+      next = Object.keys(remaining).length > 0 ? { ...withoutVeto, dirVeto: remaining } : withoutVeto
+    }
   } else if (dirName !== '') {
     next = { ...next, dirVeto: Object.assign({}, next.dirVeto, { [dirName]: false }) }
   }

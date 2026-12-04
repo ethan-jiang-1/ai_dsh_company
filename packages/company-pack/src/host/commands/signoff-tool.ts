@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { signoffDecisionNote, signoffReason } from '../../lib/accounting/signoff.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
+import { registerLocalizedRegistration } from './localized-command.ts'
 
 /** 注册签字工具；无 agent 会话时回 unavailable（不抛错、不发审批）。 */
 export function registerSignoffTool(ctx: Context, options: { readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'> } = {}): void {
@@ -65,10 +66,6 @@ export function registerSignoffTool(ctx: Context, options: { readonly language?:
     },
   })
 
-  // 工具描述/参数是注册期字符串：语言切换时重注册（BUG-367，同命令面 `registerLocalizedCommand` 手法）。
-  let dispose = ctx.tools.register(definition())
-  if (options.language === undefined) return
-  const unsubscribe = options.language.subscribe(() => { dispose(); dispose = ctx.tools.register(definition()) })
-  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-  if (typeof effect === 'function') effect.call(ctx, () => () => { unsubscribe(); dispose() })
+  // 工具描述/参数是注册期字符串：语言切换时重注册（BUG-367/BUG-514，复用 registerLocalizedRegistration 活性守卫）。
+  registerLocalizedRegistration(ctx, () => ctx.tools.register(definition()), options.language)
 }

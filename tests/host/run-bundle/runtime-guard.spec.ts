@@ -11,13 +11,15 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { prepareCompanyRuntime } from '../../../packages/company-pack/src/host/run-bundle/runtime-guard.ts'
-import { assertCompanyWritesAllowed, blockCompanyWrites, CompanyWriteBlockedError } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
+import { assertCompanyWritesAllowed, blockCompanyWrites, CompanyWriteBlockedError, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
 let env: TempEnv
 let disposers: Array<() => Promise<void>> = []
 
+// 负例留证 2026-12-04：BUG-477 —— !lease.acquired 分支 cleanup 无条件 unblockCompanyWrites() 抹除已有的 writer 丢锁告警 ⇒ 新用例红；加 ownership token 后绿。
 beforeEach(() => {
+  unblockCompanyWrites()
   env = createTempEnv('runtime-guard-')
   mkdirSync(env.home, { recursive: true })
   mkdirSync(env.company, { recursive: true })
@@ -128,5 +130,16 @@ describe('运行前提守卫：写盘决策（R5-07）', () => {
     expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
     await acquired.value.fiber.dispose()
     expect(() => assertCompanyWritesAllowed()).not.toThrow()
+  })
+
+  it('BUG-477：进程内已有写锁时，!lease.acquired fiber 卸载不得清除他人建立的全局停写锁', async () => {
+    blockCompanyWrites('active writer lost lease', 'Active writer lost lease')
+    lockWith(process.ppid)
+    const lateFollower = ctx()
+    const runtime = prepareCompanyRuntime(lateFollower.value)
+    expect(runtime.dataBlocked).toBe(true)
+    await lateFollower.value.fiber.dispose()
+    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    unblockCompanyWrites()
   })
 })

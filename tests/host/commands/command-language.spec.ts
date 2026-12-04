@@ -12,6 +12,7 @@ import { registerReqCommand } from '../../../packages/company-pack/src/host/comm
 import { registerDeliveryCommand } from '../../../packages/company-pack/src/host/commands/delivery-command.ts'
 import { registerSettingsCommand } from '../../../packages/company-pack/src/host/commands/settings-command.ts'
 import { registerClientDiagnostics } from '../../../packages/company-pack/src/host/commands/client-diagnostics.ts'
+import { registerLocalizedCommand } from '../../../packages/company-pack/src/host/commands/localized-command.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
 interface Definition {
@@ -81,5 +82,34 @@ describe('host 命令面语言合同（BUG-338）', () => {
     const result = await definition.handler({ rawInput: 'show' })
     expect(result.kind).toBe('error')
     assertEnglishUiClean(result.text, '/company-settings en blocked receipt')
+  })
+
+  // 负例留证 2026-12-04：BUG-514 —— fiber.dispose() 进入 UNLOADING 期触发 language.set() ⇒ 旧 dispose() 先撤除且重注册调 ctx.effect 抛 INACTIVE_EFFECT，红；活性守卫后绿。
+  it('BUG-514：fiber.dispose() UNLOADING 微任务窗口触发 language.set 不撤旧命令且不抛 INACTIVE_EFFECT', async () => {
+    const language = createCompanyLanguageState('zh')
+    const ctx = new Context()
+    let disposeCount = 0
+    let registerCount = 0
+    ctx.provide('commands', {
+      register: () => {
+        registerCount += 1
+        // 模拟真实 CommandRuntime 调 ctx.effect 的行为：UNLOADING 期必抛 INACTIVE_EFFECT
+        ctx.effect(() => () => { disposeCount += 1 })
+        return () => { disposeCount += 1 }
+      },
+    } as never)
+    registerLocalizedCommand(ctx, () => ({
+      name: 'probe-cmd',
+      description: language.text('中文', 'English'),
+      input: { hint: 'h' },
+      handler: async () => ({ kind: 'success' as const }),
+    }), language)
+    expect(registerCount).toBe(1)
+
+    const disposePromise = ctx.fiber.dispose()
+    expect(() => language.set('en')).not.toThrow()
+    expect(registerCount).toBe(1)
+    expect(disposeCount).toBe(0)
+    await disposePromise
   })
 })

@@ -24,6 +24,7 @@ import { z } from 'zod'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { canonicalOf } from '../workspace/dangerous-roots.ts'
+import { assertCompanyWritesAllowed } from '../run-bundle/write-gate.ts'
 import {
   applyAuditToLedger,
   auditRelPath,
@@ -128,6 +129,7 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
     },
     async write(ledger) {
       try {
+        assertCompanyWritesAllowed()
         mkdirSync(dirname(path), { recursive: true })
         const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`
         try {
@@ -168,6 +170,7 @@ function domainStore(
     },
     async write(ledger) {
       try {
+        assertCompanyWritesAllowed()
         await table.put(key, { workspace, ...ledger })
         return { ledger }
       } catch (error) {
@@ -188,6 +191,11 @@ export function storageDomainOf(ctx: Context): DomainFacility | undefined {
   }
 }
 
+function isFiberDisposingOrDead(ctx: Context): boolean {
+  const fiber = (ctx as unknown as { readonly fiber?: { readonly uid?: unknown; readonly inertia?: unknown } }).fiber
+  return fiber !== undefined && (fiber.uid === null || fiber.inertia !== undefined)
+}
+
 function openPresentedDomainHandle(
   ctx: Context,
 ): Promise<Domain<typeof presentedDomain> | undefined> {
@@ -196,10 +204,29 @@ function openPresentedDomainHandle(
     ctx.logger?.warn?.('company-pack：storageDomain 未就绪；presented 账本回退 host-only 文件（仍不在 workspace）')
     return Promise.resolve(undefined)
   }
+  // BUG-479：cleanup 必须在同步期用 ctx.effect 建档，否则 open() 期间卸载会抛 INACTIVE_EFFECT 且漏关 handle。
+  let disposed = false
+  let handleRef: Domain<typeof presentedDomain> | undefined
+  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
+  if (typeof effect === 'function') {
+    try {
+      effect.call(ctx, () => () => {
+        disposed = true
+        const opened = handleRef
+        handleRef = undefined
+        if (opened !== undefined) void opened.close().catch(() => {})
+      })
+    } catch {
+      return Promise.resolve(undefined)
+    }
+  }
   return facility.open(presentedDomain)
-    .then((handle) => {
-      const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-      if (typeof effect === 'function') effect.call(ctx, () => () => { void handle.close().catch(() => {}) })
+    .then(async (handle) => {
+      if (disposed || isFiberDisposingOrDead(ctx)) {
+        await handle.close().catch(() => {})
+        return undefined
+      }
+      handleRef = handle
       return handle
     })
     .catch((error: unknown) => {

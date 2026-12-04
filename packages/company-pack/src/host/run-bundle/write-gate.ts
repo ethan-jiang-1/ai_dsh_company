@@ -7,6 +7,7 @@
  */
 let blockedReason: string | null = null
 let blockedReasonEn: string | null = null
+let blockedOwner: symbol | null = null
 
 /** 公司盘写被拒绝的 typed error。 */
 export class CompanyWriteBlockedError extends Error {
@@ -22,18 +23,23 @@ export class CompanyWriteBlockedError extends Error {
   }
 }
 
-/** 关闭公司盘写（重复调用保留第一条原因）。 */
-export function blockCompanyWrites(reason: string, reasonEn?: string): void {
+/** 关闭公司盘写（重复调用保留第一条原因；带 `owner` 时仅在本次实际抢锁成功才返回 true，BUG-477）。 */
+export function blockCompanyWrites(reason: string, reasonEn?: string, owner?: symbol): boolean {
   if (blockedReason === null) {
     blockedReason = reason
     blockedReasonEn = reasonEn ?? null
+    blockedOwner = owner ?? null
+    return true
   }
+  return false
 }
 
-/** 恢复公司盘写（拿到 lease 时）。 */
-export function unblockCompanyWrites(): void {
+/** 恢复公司盘写（拿到 lease 时；带 `owner` 时仅清理自己持有的那把停写锁，BUG-477）。 */
+export function unblockCompanyWrites(owner?: symbol): void {
+  if (owner !== undefined && blockedOwner !== owner) return
   blockedReason = null
   blockedReasonEn = null
+  blockedOwner = null
 }
 
 /** 当前被 block 的原因；null = 可写。 */

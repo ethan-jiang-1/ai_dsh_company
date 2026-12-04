@@ -8,9 +8,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { parseDeliverablesAudit, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
 import { commandWorkspace } from '../../../packages/company-pack/src/host/commands/command-workspace.ts'
+import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
 
 const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {
+  unblockCompanyWrites()
   while (disposers.length > 0) await disposers.pop()!()
 })
 
@@ -112,5 +114,31 @@ describe('registerDeliverablesCommand', () => {
     expect(audit).toHaveBeenCalledWith('/ws-secondary', secondaryStore, '.dsh-company/deliverables/m1/final.md', true)
     expect(regenerate).toHaveBeenCalledWith('/ws-secondary', expect.anything())
     expect(exportNow).toHaveBeenCalledWith(secondaryStore, '/ws-secondary')
+  })
+
+  // 负例留证 2026-12-04：BUG-477 —— 运行期丢锁 blockCompanyWrites 后 /deliverables 仅读启动 dataBlocked 仍写盘、catalog 写败仍回 success ⇒ 以下两用例红；修复后绿。
+  it('BUG-477：运行期失去 lease 后，/deliverables 实时拒绝写盘并返回 error', async () => {
+    const { definition, audit, regenerate } = mount({ dataBlocked: false })
+    blockCompanyWrites('writer lease 已被接管', 'Writer lease was taken over')
+    const result = await definition.handler({ rawInput: 'audit .dsh-company/deliverables/m1/final.md true' })
+    expect(result.kind).toBe('error')
+    expect(result.text).toContain('writer lease 已被接管')
+    expect(audit).not.toHaveBeenCalled()
+    expect(regenerate).not.toHaveBeenCalled()
+  })
+
+  it('BUG-477：regenerateCatalog 写入失败（written=false 且含写败 warning）时返回 kind=error 而非假成功', async () => {
+    const { definition } = mount({
+      regenerate: vi.fn(() => ({
+        written: false,
+        catalog: null,
+        path: '/w/.dsh-company/kb/deliverables-index.json',
+        warnings: ['catalog 写入失败：EACCES'],
+        writeError: 'catalog 写入失败：EACCES',
+      })),
+    })
+    const result = await definition.handler({ rawInput: 'audit .dsh-company/deliverables/m1/final.md true' })
+    expect(result.kind).toBe('error')
+    expect(result.text).toContain('EACCES')
   })
 })

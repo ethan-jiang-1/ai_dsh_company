@@ -100,9 +100,12 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
   if (!lease.acquired) {
     warn(ctx, `company-pack：${lease.reason}；公司数据已停写（DSH 会话仍可用），先关掉另一个 writer`)
     block(`writer lease 被占用：${lease.reason}`, `Writer lease is held: ${lease.reasonEn}`)
-    blockCompanyWrites(lease.reason, lease.reasonEn)
+    const lockOwner = Symbol('runtime-guard-unacquired')
+    const ownsBlock = blockCompanyWrites(lease.reason, lease.reasonEn, lockOwner)
     writeGateLog.warn(`company-pack: write-gate blocked (${lease.reasonEn})`)
-    cleanup = () => { unblockCompanyWrites() }
+    cleanup = () => {
+      if (ownsBlock) unblockCompanyWrites(lockOwner)
+    }
   } else {
     unblockCompanyWrites()
     leaseLog.info(`company-pack: writer lease acquired (pid=${String(process.pid)}, path=${lease.path})`)

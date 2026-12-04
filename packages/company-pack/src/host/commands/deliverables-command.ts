@@ -12,6 +12,7 @@ import type { CompanyLanguageState } from '../language/company-language.ts'
 import { auditLedger, type PresentedLedgerStore } from '../ledger/presented-domain.ts'
 import { regenerateCatalog } from '../ledger/catalog.ts'
 import type { ExportLedgerSource } from '../ledger/governance-export.ts'
+import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 
 export const DELIVERABLES_USAGE = '用法：/deliverables audit .dsh-company/deliverables/<dir>/final.md true|false'
 const DELIVERABLES_USAGE_EN = 'Usage: /deliverables audit .dsh-company/deliverables/<dir>/final.md true|false'
@@ -45,6 +46,7 @@ export interface DeliverablesCommandOptions {
   readonly dataBlocked: boolean
   /** dataBlocked 的人可读原因（BUG-058）；缺省回退到通用措辞。 */
   readonly blockedReason?: string
+  readonly blockedReasonEn?: string
   readonly workspace: string
   readonly ledgerStorePromise?: Promise<PresentedLedgerStore> | undefined
   /** 按解析后的 targetWorkspace 获取对应账本 store（BUG-465/466）。 */
@@ -62,7 +64,6 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
   const audit = options.audit ?? auditLedger
   const regenerate = options.regenerate ?? regenerateCatalog
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
-  const paused = blockedCompanyTextPair(options.blockedReason, '审计', 'auditing')
   const definition = () => ({
     name: 'deliverables',
     description: text(
@@ -71,8 +72,15 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
     ),
     input: { hint: 'audit .dsh-company/deliverables/<dir>/final.md true|false' },
     handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
-      if (options.dataBlocked) {
-        return { kind: 'error' as const, text: text(paused.zh, paused.en) }
+      const liveBlock = companyWriteBlockReason()
+      if (options.dataBlocked || liveBlock !== null) {
+        const livePaused = blockedCompanyTextPair(
+          liveBlock ?? options.blockedReason,
+          '审计',
+          'auditing',
+          liveBlock !== null ? (companyWriteBlockReasonEn() ?? undefined) : options.blockedReasonEn,
+        )
+        return { kind: 'error' as const, text: text(livePaused.zh, livePaused.en) }
       }
       const parsed = parseDeliverablesAudit(rawInput, text)
       if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
@@ -89,6 +97,19 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
         return { kind: 'error' as const, text: result.warning ?? text('审计写入失败', 'The audit write failed') }
       }
       const regenerated = regenerate(targetWorkspace, result.ledger)
+      const writeFailure = regenerated?.writeError
+        ?? (regenerated?.written === false
+          ? regenerated.warnings?.find(warning => /写入失败|输出目录不安全|拒绝写 catalog|被目录占用/.test(warning))
+          : undefined)
+      if (writeFailure !== undefined) {
+        return {
+          kind: 'error' as const,
+          text: text(
+            `审计已写入账本，但成品索引写入失败：${writeFailure}`,
+            `The audit ledger was updated, but regenerating the deliverables index failed: ${writeFailure}`,
+          ),
+        }
+      }
       const skipped = regenerated?.warnings?.length ?? 0
       options.exportNow(store, targetWorkspace)
       return {
