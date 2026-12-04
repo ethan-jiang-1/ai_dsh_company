@@ -6,6 +6,7 @@
  * `tools.guard()`, CEO team-member role resolution, upstream MRD enforcement before PRD,
  * out-of-roster teammate spawn refusal, and clean zero-residue unloading upon `fiber.dispose()`.
  */
+// 负例留证 2026-12-04：BUG-476 —— compliance-guards 只读冻结 header.cwd 而不读 workingDirectory 实时工作目录 ⇒ cd 后写相对路径 final.md 与 drafts/prd.md 绕过守卫红；消费 workingDirectory 后绿。
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -345,5 +346,43 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const vpEngUpperPrdNoMrd = await callTool(host, vpEng.agent, 'write', { file_path: '.DSH-COMPANY/deliverables/m-upper/DRAFTS/Prd.md' })
     expect(vpEngUpperPrdNoMrd.isError).toBe(true)
     expect(vpEngUpperPrdNoMrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
+  })
+
+  it('BUG-476：会话 cd 到交付目录或工作区外部后仍按 workingDirectory 实时工作目录拦阻写 final.md 与无 MRD 写 prd.md', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const deliverableDir = join(workspace, '.dsh-company/deliverables/m-cd')
+    mkdirSync(join(deliverableDir, 'drafts'), { recursive: true })
+    const liveCwd = new WeakMap<object, string>()
+    host.provide('workingDirectory', {
+      get: (session: object) => liveCwd.get(session) ?? workspace,
+      ensure: async (agent: { session: object }) => liveCwd.get(agent.session) ?? workspace,
+    } as never)
+
+    const vpEng = await createScopedAgent(env, { id: 's-vpeng-cd', preset: 'vp-eng', cwd: workspace })
+    const ceo = await createScopedAgent(env, { id: 's-ceo-cd', preset: 'ceo', cwd: '/tmp/not-company-root' })
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+    disposers.push(() => pluginFiber.dispose())
+
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: ceo.agent })
+    await flushInjectTick()
+
+    // 模拟 vp-eng `cd` 进交付目录写相对路径 `final.md` 和 `drafts/prd.md`
+    liveCwd.set(vpEng.agent.session, deliverableDir)
+    const relFinal = await callTool(host, vpEng.agent, 'write', { path: 'final.md' })
+    expect(relFinal.isError).toBe(true)
+    expect(relFinal.text).toContain('exclusively to CEO')
+
+    const relPrdNoMrd = await callTool(host, vpEng.agent, 'write', { path: 'drafts/prd.md' })
+    expect(relPrdNoMrd.isError).toBe(true)
+    expect(relPrdNoMrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
+
+    // 模拟 ceo `cd` 进工作区根读真实 org.md（自定义仅含 cmo），拦截未编入的 vp-sales
+    writeFileSync(join(workspace, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- cmo\n')
+    liveCwd.set(ceo.agent.session, workspace)
+    const blockedSales = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'vp-sales' })
+    expect(blockedSales.isError).toBe(true)
+    expect(blockedSales.text).toContain('Out-of-roster spawn blocked')
   })
 })

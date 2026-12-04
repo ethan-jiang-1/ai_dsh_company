@@ -17,6 +17,12 @@ interface DoorFact {
   running: boolean
 }
 
+interface SessionObservationLike {
+  readonly projections?: { readonly values?: { readonly agentPreset?: unknown } }
+  readonly events?: readonly { readonly type?: unknown; readonly data?: { readonly agentPreset?: unknown } }[]
+  readonly [Symbol.dispose]?: () => void
+}
+
 interface SessionQueryListLike {
   listSessions?: () => Promise<readonly {
     readonly header?: {
@@ -27,6 +33,11 @@ interface SessionQueryListLike {
     }
     readonly live?: boolean
   }[]>
+  observeSession?: (sessionId: string, options?: { readonly projectionMode?: 'all' | 'none' }) => Promise<SessionObservationLike>
+}
+
+interface WorkspaceRegistryArchivedLike {
+  readonly archivedSessionIds?: readonly unknown[]
 }
 
 function normDoorCwd(raw: unknown): string {
@@ -90,9 +101,32 @@ export function registerWorkspaceDoors(ctx: Context): void {
           if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
           const cwd = normDoorCwd(header?.cwd)
           if (cwd === '') continue
+          let preset: string | undefined = typeof header?.agentPreset === 'string' && header.agentPreset !== ''
+            ? header.agentPreset
+            : undefined
+          if (typeof query?.observeSession === 'function') {
+            let observation: SessionObservationLike | undefined
+            try {
+              observation = await query.observeSession(sid, { projectionMode: 'all' })
+              const projected = observation.projections?.values?.agentPreset
+              if (typeof projected === 'string') {
+                preset = projected !== '' ? projected : undefined
+              } else if (Array.isArray(observation.events)) {
+                for (let idx = observation.events.length - 1; idx >= 0; idx -= 1) {
+                  const ev = observation.events[idx]
+                  if (ev?.type === 'agent-preset/selected' && typeof ev.data?.agentPreset === 'string') {
+                    preset = ev.data.agentPreset !== '' ? ev.data.agentPreset : undefined
+                    break
+                  }
+                }
+              }
+            } catch { /* intentional-fallback: 单会话观察失败时退回 header.agentPreset */ } finally {
+              observation?.[Symbol.dispose]?.()
+            }
+          }
           doorFacts.set(sid, {
             cwd,
-            agentPreset: typeof header?.agentPreset === 'string' && header.agentPreset !== '' ? header.agentPreset : undefined,
+            agentPreset: preset,
             running: false,
           })
         }
@@ -138,10 +172,19 @@ export function registerWorkspaceDoors(ctx: Context): void {
         return { hasDuplicate: false, rows: [] }
       }
       await hydrateColdSessions()
-      // 用当前 agent 的规范化 cwd 过滤门投影（macOS symlink 别名同源匹配，BUG-462）
+      const getService = (ctx as { get?: (name: string) => unknown }).get
+      const registry = typeof getService === 'function'
+        ? getService.call(ctx, 'workspaceRegistry') as WorkspaceRegistryArchivedLike | undefined
+        : undefined
+      const archived = new Set<string>(
+        Array.isArray(registry?.archivedSessionIds)
+          ? registry.archivedSessionIds.filter((id): id is string => typeof id === 'string' && id !== '')
+          : [],
+      )
+      // 用当前 agent 的规范化 cwd 过滤门投影（macOS symlink 别名同源匹配，BUG-462），并排除已归档会话（BUG-475）
       const cwd = normDoorCwd(exec.agent.session?.header?.cwd)
       const facts = [...doorFacts.entries()]
-        .filter(([, fact]) => fact.cwd === cwd)
+        .filter(([sessionId, fact]) => fact.cwd === cwd && !archived.has(sessionId))
         .map(([sessionId, fact]) => ({ sessionId, cwd: fact.cwd, agentPreset: fact.agentPreset, running: fact.running }))
       const model = doorsFromSessions(facts)
       return {

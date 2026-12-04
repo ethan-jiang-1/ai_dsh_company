@@ -66,6 +66,7 @@ import {
 } from './cultivation-storage.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { CompanyWriteBlockedError } from '../run-bundle/write-gate.ts'
+import { composedPresetOf } from '../prompt/handbook.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
@@ -85,7 +86,42 @@ interface SessionFace {
 
 /** 命令/工具执行上下文里 Agent 的最小结构面（本地声明，不引 dsh-agent 类型图）。 */
 interface AgentLike {
+  readonly ctx?: Context
   readonly session?: { readonly header?: { readonly cwd?: string, readonly agentPreset?: string } } | undefined
+}
+
+interface WorkingDirectoryLike {
+  get?(session: unknown): string
+  ensure?(agent: unknown, signal?: AbortSignal): Promise<string>
+}
+
+async function resolveAgentCwd(ctx: Context, agent: AgentLike | undefined, signal?: AbortSignal): Promise<string | undefined> {
+  const headerCwd = agent?.session?.header?.cwd
+  const serviceOf = (target: Context | undefined): WorkingDirectoryLike | undefined => {
+    if (target === undefined) return undefined
+    try {
+      const get = (target as unknown as { get?: (name: string) => unknown }).get
+      return typeof get === 'function' ? get.call(target, 'workingDirectory') as WorkingDirectoryLike | undefined : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const service = serviceOf(agent?.ctx) ?? serviceOf(ctx)
+  if (service !== undefined && agent !== undefined) {
+    if (typeof service.ensure === 'function') {
+      try {
+        const ensured = await service.ensure(agent, signal)
+        if (typeof ensured === 'string' && ensured !== '') return ensured
+      } catch { /* intentional-fallback: ensure 失败时回退同步 get 或 header.cwd */ }
+    }
+    if (typeof service.get === 'function' && agent.session !== undefined) {
+      try {
+        const current = service.get(agent.session)
+        if (typeof current === 'string' && current !== '') return current
+      } catch { /* intentional-fallback */ }
+    }
+  }
+  return headerCwd
 }
 
 /** 取可选 `ctx.fs`（模型发起的写优先走它；缺席回退 node:fs）。 */
@@ -113,12 +149,13 @@ function sandboxPolicyOf(ctx: Context, agent: unknown): unknown {
   }
 }
 
-/** 从执行上下文取「所在会话的角色 + cwd」；任一缺席给 null（调用方报可操作错误）。 */
-function sessionFaceOf(agent: AgentLike | undefined): SessionFace | null {
+/** 从执行上下文取「所在会话的实时角色 + cwd」；任一缺席给 null（调用方报可操作错误，BUG-480）。 */
+async function resolveSessionFace(ctx: Context, agent: AgentLike | undefined, signal?: AbortSignal): Promise<SessionFace | null> {
   const header = agent?.session?.header
-  const role = header?.agentPreset
-  const cwd = header?.cwd
+  const liveRole = agent?.ctx !== undefined ? composedPresetOf(agent.ctx) : undefined
+  const role = liveRole ?? header?.agentPreset
   if (typeof role !== 'string' || role === '' || !ROSTER.has(role)) return null
+  const cwd = await resolveAgentCwd(ctx, agent, signal)
   if (typeof cwd !== 'string' || cwd === '') return null
   return { role, cwd }
 }
@@ -154,7 +191,7 @@ function splitBody(raw: string): { readonly head: string, readonly body: string 
 
 /** 一个培养子命令的共享上下文（handler 只做分派，子命令各自成函数）。 */
 interface CultivationCommandContext {
-  readonly face: NonNullable<ReturnType<typeof sessionFaceOf>>
+  readonly face: SessionFace
   readonly root: string
   readonly recordsDir: string
   readonly config: CultivationHostConfig
@@ -208,7 +245,7 @@ function cultivationCommandHandlerInner(
   blockedReasonEn?: string,
 ) {
   return async ({ agent, rawInput }: { readonly agent?: AgentLike, readonly rawInput: string }) => {
-    const face = sessionFaceOf(agent)
+    const face = await resolveSessionFace(ctx, agent)
     if (face === null) {
       return { kind: 'error' as const, text: t('培养命令需要公司角色会话（当前会话不是公司角色 preset，或 cwd 缺席）。', 'Cultivation commands need a company-role session (this session is not a company-role preset, or its cwd is missing).') }
     }
@@ -813,7 +850,7 @@ export function registerCultivation(
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      const face = sessionFaceOf(exec.agent)
+      const face = await resolveSessionFace(ctx, exec.agent, exec.signal)
       if (face === null) {
         return { id: '', recorded: false, note: '提案需要公司角色会话上下文（agent preset + cwd）。' }
       }

@@ -74,10 +74,35 @@ interface AgentLike {
   }
 }
 
+interface WorkingDirectoryReader {
+  get?(session: unknown): string
+}
+
 export interface ComplianceGuardDeps {
   readonly readText?: (absPath: string) => string | undefined
   readonly fileExists?: (absPath: string) => boolean
   readonly membership?: { readonly role?: string; readonly name?: string } | undefined
+  readonly cwd?: string
+}
+
+function resolveLiveAgentCwd(agent: AgentLike | undefined, hostCtx?: Context): string | undefined {
+  const session = agent?.session
+  if (session !== undefined) {
+    const readFrom = (targetCtx: Context | undefined): string | undefined => {
+      if (targetCtx === undefined) return undefined
+      try {
+        const get = (targetCtx as unknown as { get?: (name: string) => unknown }).get
+        const service = typeof get === 'function' ? get.call(targetCtx, 'workingDirectory') as WorkingDirectoryReader | undefined : undefined
+        const live = service?.get?.(session)
+        return typeof live === 'string' && live.trim() !== '' ? live : undefined
+      } catch {
+        return undefined
+      }
+    }
+    const live = readFrom(agent?.ctx) ?? readFrom(hostCtx)
+    if (live !== undefined) return live
+  }
+  return session?.header?.cwd
 }
 
 function defaultReadText(absPath: string): string | undefined {
@@ -177,7 +202,7 @@ export function evaluateCompanyComplianceGuard(
   const isTeammate = membership?.role === 'teammate'
   const teammateRole = isTeammate ? canonicalRoleName(membership?.name) : undefined
   const effectiveRole = teammateRole ?? preset
-  const cwd = exec.agent?.session?.header?.cwd
+  const cwd = deps.cwd ?? resolveLiveAgentCwd(exec.agent)
   const readText = deps.readText ?? defaultReadText
   const fileExists = deps.fileExists ?? existsSync
 
@@ -260,7 +285,11 @@ export function registerComplianceGuards(ctx: Context): void {
           `company-pack: compliance-guard membership read failed (${error instanceof Error ? error.message : String(error)})`,
         )
       }
-      const denial = evaluateCompanyComplianceGuard(preset, { ...exec, agent: targetAgent }, { membership })
+      const liveCwd = resolveLiveAgentCwd(targetAgent, ctx)
+      const denial = evaluateCompanyComplianceGuard(preset, { ...exec, agent: targetAgent }, {
+        ...(membership === undefined ? {} : { membership }),
+        ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
+      })
       if (denial !== undefined) {
         recordCompanySessionTrace(targetAgent.session, 'plugin:company/compliance-guard', {
           tool: exec.name,

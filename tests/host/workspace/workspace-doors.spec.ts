@@ -21,6 +21,7 @@ import { registerWorkspaceDoors } from '../../../packages/company-pack/src/host/
 // 负例留证 2026-11-03：删掉 workspace-doors.ts 的 `if (summary.origin === 'subagent') return`（BUG-002 只追根会话）
 // → 「subagent 会话不进门投影」用例红（委派 child 被当成第二扇 CEO 门）；还原 → 4 passed。
 // 负例留证 2026-12-04：若 registerWorkspaceDoors 不补扫冷持久会话、不监听 agent-preset/selected、也不规范化 cwd ⇒ 重启后漏冷双门、重选 preset 不刷新、symlink 路径失配，BUG-462 红；全补齐后绿。BUG-462
+// 负例留证 2026-12-04：BUG-475 —— 冷水合只读 record.header.agentPreset 而不查 observeSession 投影与 archivedSessionIds ⇒ 空白切预设后冷水合错判双 CEO、归档后误报重复门红；修复后绿。
 
 const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -149,5 +150,44 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it('BUG-475：冷水合读取 observeSession 最新 agentPreset 投影并排除 workspaceRegistry.archivedSessionIds', async () => {
+    const { ctx, tools } = fakeCtx()
+    let disposedCount = 0
+    const archived = new Set<string>(['old-ceo'])
+    ctx.provide('workspaceRegistry', {
+      get archivedSessionIds() {
+        return [...archived]
+      },
+    } as never)
+    ctx.provide('sessionQuery', {
+      listSessions: async () => [
+        { header: { id: 'old-ceo', cwd: '/ws/b', origin: 'human', agentPreset: 'ceo' }, live: false },
+        { header: { id: 'active-ceo', cwd: '/ws/b', origin: 'human', agentPreset: 'ceo' }, live: false },
+        { header: { id: 'switched-eng', cwd: '/ws/b', origin: 'human', agentPreset: 'ceo' }, live: false },
+      ],
+      observeSession: async (id: string) => ({
+        header: { id, cwd: '/ws/b', origin: 'human', agentPreset: 'ceo' },
+        events: id === 'switched-eng' ? [{ type: 'agent-preset/selected', data: { agentPreset: 'vp-eng' } }] : [],
+        projections: { values: { agentPreset: id === 'switched-eng' ? 'vp-eng' : 'ceo' } },
+        [Symbol.dispose]: () => { disposedCount += 1 },
+      }),
+    } as never)
+    registerWorkspaceDoors(ctx)
+
+    const res = await tools[0]!.execute({}, execFor('/ws/b')) as { hasDuplicate: boolean; rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }> }
+    expect(disposedCount).toBe(3)
+    expect(res.hasDuplicate).toBe(false)
+    expect(res.rows).toEqual([
+      { preset: 'ceo', sessionCount: 1, duplicateWarning: false },
+      { preset: 'vp-eng', sessionCount: 1, duplicateWarning: false },
+    ])
+
+    // 取消归档后即时反映，无需重启
+    archived.clear()
+    const unarchived = await tools[0]!.execute({}, execFor('/ws/b')) as { hasDuplicate: boolean; rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }> }
+    expect(unarchived.hasDuplicate).toBe(true)
+    expect(unarchived.rows).toContainEqual({ preset: 'ceo', sessionCount: 2, duplicateWarning: true })
   })
 })

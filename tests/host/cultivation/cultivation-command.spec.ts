@@ -531,6 +531,7 @@ describe('/cultivation 元数据与内部错误的语言（BUG-326）', () => {
 })
 
 // 负例留证 2026-11-27：/cultivation 用 ctx.commands.register 一次性注册，切 en 后 description/hint 仍残留中文（BUG-405）；接 registerLocalizedCommand 即绿。BUG-405
+// 负例留证 2026-12-04：BUG-480 —— sessionFaceOf 读冻结 header.agentPreset/header.cwd 而不读 composedPresetOf/workingDirectory ⇒ 空白切预设与 cd 后权限错乱用例红；修复后绿。
 // 停写回执也随语言（BUG-326）：dataBlocked 下 en 只出英文句子；传 blockedReasonEn 时英文原因也直出（BUG-405）。
 describe('/cultivation 停写回执与实时语言切换（BUG-326 / BUG-405）', () => {
   const cjk = /[\u4e00-\u9fff]/
@@ -585,6 +586,57 @@ describe('/cultivation 停写回执与实时语言切换（BUG-326 / BUG-405）'
 
       language.set('zh')
       expect(String(regs.latestDefinition()?.description ?? '')).toMatch(cjk)
+    })
+  })
+})
+
+describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（BUG-480）', () => {
+  it('空白切预设（ceo ↔ vp-eng / standard）与 cd 后按实时 preset/cwd 校验权限', async () => {
+    const { Context } = await import('@deepseek-ai/cordis')
+    const { registerCultivation } = await import('../../../packages/company-pack/src/host/cultivation/cultivation.ts')
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const ctx = new Context()
+      let activePreset = 'ceo'
+      let activeCwd = workspace
+      const commands: Array<{ handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }> = []
+      const tools: Array<{ execute: (args: unknown, exec: unknown) => Promise<unknown> }> = []
+      ctx.provide('tools', { register: (def: { execute: (args: unknown, exec: unknown) => Promise<unknown> }) => { tools.push(def); return () => {} } } as never)
+      ctx.provide('commands', { register: (def: { handler: (arg: { agent: unknown; rawInput: string }) => Promise<{ kind: string; text: string }> }) => { commands.push(def); return () => {} } } as never)
+      ctx.provide('agentPresets', { composedPreset: () => activePreset } as never)
+      ctx.provide('workingDirectory', {
+        get: () => activeCwd,
+        ensure: async () => activeCwd,
+      } as never)
+      registerCultivation(ctx, { cultivationRoot: methods }, workspace)
+
+      // 1) 以 standard 创建空白会话后切为 vp-eng → 应允许提案并署 vp-eng
+      activePreset = 'vp-eng'
+      const agent = { ctx, session: { header: { agentPreset: 'standard', cwd: '/tmp/stale' } } }
+      const prop = await tools[0]!.execute({
+        kind: 'correction',
+        targetRole: 'vp-eng',
+        expectation: '实时预设对齐',
+        body: '按实时 preset 落盘',
+      }, { agent, signal: new AbortController().signal }) as { recorded: boolean; id: string }
+      expect(prop.recorded).toBe(true)
+
+      const adopt = await commands[0]!.handler({ agent, rawInput: `adopt ${prop.id}` })
+      expect(adopt.kind).toBe('success')
+
+      // 2) 以 ceo 创建但当前已切为 standard → 拒绝公司培养命令
+      activePreset = 'standard'
+      const standardAgent = { ctx, session: { header: { agentPreset: 'ceo', cwd: workspace } } }
+      const deniedStd = await commands[0]!.handler({ agent: standardAgent, rawInput: 'list' })
+      expect(deniedStd.kind).toBe('error')
+
+      // 3) 切回 vp-eng 但 cd 到子目录 → 拒绝在子目录培养
+      activePreset = 'vp-eng'
+      activeCwd = join(workspace, '.dsh-company')
+      const deniedSub = await commands[0]!.handler({ agent: standardAgent, rawInput: 'list' })
+      expect(deniedSub.kind).toBe('error')
+      expect(deniedSub.text).toContain('公司盘根')
+
+      await ctx.fiber.dispose()
     })
   })
 })
