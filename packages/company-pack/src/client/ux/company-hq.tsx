@@ -415,17 +415,17 @@ function HqCultivationWorkshop({
     const storageKey = workshopStorageKey(mainSessionId, workshopRoleId)
     setWorkshop({ status: 'creating' })
 
-    const renameWorkshopSession = (targetId: SessionId, ref?: SessionReference): void => {
+    const renameWorkshopSession = async (targetId: SessionId, ref?: SessionReference): Promise<void> => {
       const translate = tRef.current
       const workshopTitle = translate('hq.cultivationSessionTitle', { role: roleText(workshopRoleId, 'short', translate) })
       const managerRename = (sessions as { rename?: (id: SessionId, title: string) => Promise<unknown> }).rename
       if (typeof managerRename === 'function') {
-        void Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
+        await Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
         return
       }
       const sessionRename = (ref as { readonly binding?: { readonly session?: { readonly rename?: (title: string) => Promise<unknown> } } } | undefined)?.binding?.session?.rename
       if (typeof sessionRename === 'function') {
-        void Promise.resolve(sessionRename(workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
+        await Promise.resolve(sessionRename(workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
       }
     }
 
@@ -439,7 +439,7 @@ function HqCultivationWorkshop({
       const readySessionId = reference.sessionId ?? targetId
       // 在写入 ready 前同步登记内嵌会话，避免子组件首帧短暂露出顶层指挥带。
       releaseEmbedded = registerEmbeddedWorkshopSession(readySessionId)
-      if (renameIfCreated) renameWorkshopSession(readySessionId, reference)
+      if (renameIfCreated) void renameWorkshopSession(readySessionId, reference)
       setWorkshop({ status: 'ready', sessionId: readySessionId, reference })
     }
 
@@ -455,6 +455,8 @@ function HqCultivationWorkshop({
           ?? byIdRef.current[stored as SessionId]?.projectionValues?.agentPreset
         const storedPresetOk = typeof storedPreset !== 'string' || storedPreset === '' || storedPreset === workshopRoleId
         if (storedArchived || !storedPresetOk) {
+          // 清理失效 key 会把 hasStoredKey 翻成 false，提前标记本轮已接管建会话以免 useEffect 自我取消（BUG-453/482）。
+          setStartedSession(storageKey)
           safeStorageRemove(storageKey)
         } else {
           try {
@@ -473,12 +475,35 @@ function HqCultivationWorkshop({
         cwd,
         agentPreset: workshopRoleId,
       })
+      const hasManagerRename = typeof (sessions as { rename?: unknown }).rename === 'function'
+      if (cancelled) {
+        // BUG-482 & BUG-484：创建期已取消时不写 localStorage 也不进当前登记表，但若 Host 无 manager.rename 则仍短持命名后释放，避免留下「未命名」根会话。
+        if (hasManagerRename) {
+          await renameWorkshopSession(created)
+          return
+        }
+        const orphanRef = sessions.retain(created, { source: 'companyCultivation' })
+        try {
+          await orphanRef.ready
+          await renameWorkshopSession(orphanRef.sessionId ?? created, orphanRef)
+        } catch {
+          /* intentional-fallback: 取消后清理重命名失败不阻断返回 */
+        } finally {
+          try { orphanRef.release() } catch { /* intentional-fallback: already released */ }
+        }
+        return
+      }
       safeStorageSet(storageKey, String(created))
       onCultivationSessionCreated(created)
-      const hasManagerRename = typeof (sessions as { rename?: unknown }).rename === 'function'
-      if (hasManagerRename) renameWorkshopSession(created)
-      if (cancelled) return
-      await open(created, !hasManagerRename)
+      if (hasManagerRename) void renameWorkshopSession(created)
+      try {
+        await open(created, !hasManagerRename)
+      } catch (error) {
+        try { reference?.release() } catch { /* intentional-fallback: already released */ }
+        reference = undefined
+        if (!cancelled) safeStorageRemove(storageKey)
+        throw error
+      }
     }
 
     run().catch((error: unknown) => {
@@ -1159,6 +1184,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
             },
             {
               id: 'cultivation',
+              keepAliveVisited: true,
               render: () => (
                 <HqCultivationWorkshop
                   mainSessionId={primarySession?.id}

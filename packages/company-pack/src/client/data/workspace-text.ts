@@ -319,7 +319,7 @@ export function hasActiveCompanySession(
     if (!entry || entry.origin === 'subagent' || archivedIds.has(id)) continue
     if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) continue
     const preset = snapshot.projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
-    if (isNonCompanyPreset(preset)) continue
+    if (typeof preset !== 'string' || !isRoleId(preset)) continue
     return true
   }
   return false

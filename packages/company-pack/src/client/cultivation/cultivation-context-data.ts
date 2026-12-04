@@ -23,6 +23,7 @@ import {
 } from '../../lib/cultivation/cultivation-context.ts'
 import { parseCatalog } from '../data/deliverables-index.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
+import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
 import { cultivationCopyFor, formatCultivationReadReason, type CultivationLanguage } from './cultivation-actions.ts'
 
 /** 客户端 sessions store 的行（`SessionListState.byId` 的读子集）。 */
@@ -185,6 +186,7 @@ export function projectContextSessions(
   currentSessionId: string,
   targetRole?: string,
   language: CultivationLanguage = 'zh',
+  archivedIds?: ReadonlySet<string>,
 ): Bounded<ContextSessionRow> & { readonly problem?: string } {
   const copy = cultivationCopyFor(language)
   const byId = new Map(rows.map(row => [row.sessionId, row]))
@@ -194,7 +196,14 @@ export function projectContextSessions(
     // 未知 ≠ 匹配（BUG-323 同口径）：这一轮不产候选，由面板说「还不知道这个会话属于哪个工作区」。
     return { items: [], total: 0, capped: 0, truncated: false, problem: copy.contextCwdUnknown }
   }
-  const scope = rows.filter(row => row.blank !== true && rowCwdOf(row, byId) === currentCwd)
+  const scope = rows.filter((row) => {
+    if (row.blank === true || rowCwdOf(row, byId) !== currentCwd) return false
+    if (row.sessionId === currentSessionId) return true
+    if (archivedIds?.has(row.sessionId) === true) return false
+    if (row.parentId !== undefined && archivedIds?.has(row.parentId) === true) return false
+    if (isWorkshopSessionTitle(row.title) || isWorkshopSessionTitle(row.displayTitle)) return false
+    return true
+  })
   const projected: ContextSessionRow[] = []
   for (const row of scope) {
     const isChild = row.origin === 'subagent' || row.parentId !== undefined
@@ -317,11 +326,18 @@ export function makeCultivationContextSources(options: {
   readonly readCatalog: (sessionId: string, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly timeoutMs?: number
   readonly language?: (() => CultivationLanguage) | undefined
+  readonly archivedIds?: (() => ReadonlySet<string>) | undefined
 }): CultivationContextSources {
   const currentLang = (): CultivationLanguage => options.language?.() ?? 'zh'
   return {
     listSessions: (currentSessionId, targetRole) => {
-      const projected = projectContextSessions(options.getSessions(), currentSessionId, targetRole, currentLang())
+      const projected = projectContextSessions(
+        options.getSessions(),
+        currentSessionId,
+        targetRole,
+        currentLang(),
+        options.archivedIds?.(),
+      )
       if (projected.problem !== undefined) return { ok: false, problem: projected.problem }
       return { ok: true, value: projected.items, ...(projected.capped > 0 ? { capped: projected.capped } : {}) }
     },

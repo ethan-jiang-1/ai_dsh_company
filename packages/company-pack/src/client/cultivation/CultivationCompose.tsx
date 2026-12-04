@@ -198,9 +198,20 @@ export function CultivationCompose(props: CultivationComposeProps) {
       setContextProblem(null)
       if (intent.messageId !== undefined && sources !== undefined && currentSessionId !== undefined && currentSessionId !== '') {
         const result = sources.listSessions(currentSessionId, props.viewerRole)
-        if (result.ok && (result.capped ?? 0) === 0) {
+        if (result.ok) {
           const current = result.value.find(row => row.current)
-          if (current !== undefined) void pickSession(current, true, intent.messageId)
+          if (current !== undefined) {
+            void pickSession(current, true, intent.messageId)
+          } else if ((result.capped ?? 0) > 0) {
+            void pickSession({
+              sessionId: currentSessionId,
+              title: '',
+              member: false,
+              at: 0,
+              current: true,
+              ref: { kind: 'session', ref: currentSessionId, role: props.viewerRole },
+            }, true, intent.messageId)
+          }
         }
       }
     }
@@ -394,7 +405,8 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 {contextProblem !== null && (
                   <div className="wk-meta wk-cultivation-problem">
                     {contextProblem}
-                    <Button size="sm" variant="ghost" onClick={() => { setPickerOpen(true) }}>{CULTIVATION_COPY.contextAdd}</Button>
+                    <Button size="sm" variant="ghost" aria-expanded={pickerOpen}
+                      onClick={event => { togglePicker(event.currentTarget) }}>{CULTIVATION_COPY.contextAdd}</Button>
                   </div>
                 )}
                 {context !== null && (() => {

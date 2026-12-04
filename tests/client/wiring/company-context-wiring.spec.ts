@@ -310,4 +310,26 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
       vi.useRealTimers()
     }
   })
+
+  // 负例留证 2026-12-04：BUG-482 —— openContext('session') 只调 openSession 未调 returnToMain，HQ 全屏面板不收起 ⇒ 本用例红；修复后绿。BUG-482
+  it('BUG-482：openContext(session) 成功打开会话后调用 returnToMain 收起 HQ', async () => {
+    const returnToMain = vi.fn()
+    const scoped = makeScoped({
+      sessions: {
+        list: { getSnapshot: () => ({ byId: { 'session-1': { id: 'session-1' } } }) },
+        subagentAddress: vi.fn(),
+      },
+    })
+    const wiring = makeContextWiring(
+      scoped as never,
+      leadOf as never,
+      rawFollow as never,
+      readCatalog as never,
+      returnToMain,
+      () => 'zh',
+    )
+    await expect(wiring.openContext('session-1' as never, sessionContext() as never)).resolves.toEqual({ ok: true })
+    expect(scoped.uiWorkspace.openSession).toHaveBeenCalledWith('session-1')
+    expect(returnToMain).toHaveBeenCalledTimes(1)
+  })
 })

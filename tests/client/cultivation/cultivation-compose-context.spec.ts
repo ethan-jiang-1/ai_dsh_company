@@ -409,4 +409,77 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     expect(readPreviewCalls).toContainEqual({ messageId: 'm-old-1' })
     expect(container.textContent).toContain('历史轮摘录')
   })
+
+  // 负例留证 2026-12-04：BUG-485 & BUG-490 —— listSessions 返回 capped > 0 时丢弃 intent.messageId 上下文（BUG-485）；contextProblem 重试按钮直接 setPickerOpen(true) 绕过 togglePicker 导致 Escape 不回焦（BUG-490）⇒ 本组用例红；修复后绿。BUG-485 BUG-490
+  it('BUG-485：同工作区超过 8 个会话（capped > 0）时，点击回复的 messageId intent 仍绑定当前会话与消息预览', async () => {
+    const intentStore = createComposeIntentStore()
+    const readPreviewCalls: Array<unknown> = []
+    const container = mount({
+      intentStore,
+      intentScope: 'hq',
+      currentSessionId: 'session-1',
+      actions: stubActions().actions,
+      sources: stubSources({
+        listSessions: () => ({
+          ok: true,
+          capped: 3,
+          value: [
+            { sessionId: 'session-1', title: '当前对话', member: false, at: 100, current: true, ref: { kind: 'session', ref: 'session-1', role: 'ceo' } },
+          ],
+        }),
+        readPreview: (async (_row: ContextSessionRow, _signal: AbortSignal, options?: { readonly messageId?: string }) => {
+          readPreviewCalls.push(options)
+          return { ok: true, turn: { turn: 2, text: '超限后的精准消息摘录' } }
+        }) as unknown as CultivationContextSources['readPreview'],
+      }),
+    })
+    await act(async () => {
+      intentStore.publish({ messageId: 'm-capped-1', target: 'hq' })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(readPreviewCalls).toContainEqual({ messageId: 'm-capped-1' })
+    expect(container.textContent).toContain('超限后的精准消息摘录')
+  })
+
+  it('BUG-490：预览报错行「添加上下文」重试按钮记录焦点锚点，Escape 关闭弹窗后焦点回到该重试按钮', async () => {
+    let callIdx = 0
+    const container = mount({
+      currentSessionId: 'session-1',
+      sources: stubSources({
+        readPreview: async () => {
+          callIdx += 1
+          return callIdx === 1
+            ? { ok: true as const, turn: { turn: 1, text: '首轮OK' } }
+            : { ok: false as const, problem: '预览拉取失败' }
+        },
+      }),
+    })
+    await openCorrection(container)
+    await flush()
+    await click(button(container, CULTIVATION_COPY.contextChange))
+    await flush()
+    await click(buttonContaining(container, '收口检查'))
+    await flush()
+
+    const retryBtn = container.querySelector('.wk-cultivation-problem button') as HTMLButtonElement | null
+    expect(retryBtn).not.toBeNull()
+    await act(async () => {
+      retryBtn!.focus()
+      retryBtn!.click()
+      await Promise.resolve()
+    })
+    await flush()
+    const pickerHost = container.querySelector(`[role="group"][aria-label="${CULTIVATION_COPY.contextPickTitle}"]`) as HTMLElement | null
+    const pickerInput = pickerHost?.querySelector('input') as HTMLInputElement | null
+    expect(pickerInput).not.toBeNull()
+    pickerInput!.focus()
+    expect(document.activeElement).toBe(pickerInput)
+    await act(async () => {
+      pickerInput!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await Promise.resolve()
+    })
+    await flush()
+    expect(document.activeElement).toBe(retryBtn)
+  })
 })

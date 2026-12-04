@@ -801,6 +801,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       harness.provideLayout(vi.fn())
       harness.provideSidebarRight({ initialMounted: 's1' as SessionId, onOpenTab: vi.fn() })
       await harness.sessions.add({ id: 's1' })
+      harness.sessions.list.update((draft) => {
+        draft.projectionsBySession = {
+          ...draft.projectionsBySession,
+          ['s1' as SessionId]: { revision: 1, values: { agentPreset: 'ceo' } },
+        }
+      })
       await harness.runtime.declare({
         'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
       } as never)
@@ -2013,5 +2019,100 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(afterCloseStyle).toContain('session:new-ceo-cult')
     clearHiddenWorkshopSidebarRows('title')
     expect(document.getElementById('wk-hidden-workshop-rows')).toBeNull()
+  })
+
+  // 负例留证 2026-12-04：BUG-482 & BUG-484 —— sessions.create 未归期间取消/卸载仍先写 localStorage（BUG-482），且缺少 ISessions.rename 时跳过 open(created) 的 rename 留下永久「未命名」会话，外加 SegmentedTabPanels 缺 keepAliveVisited（BUG-484）⇒ 本组用例红；修复后绿。BUG-482 BUG-484
+  it('BUG-482 & BUG-484：切走 HQ 子页签不卸载工坊，且 create 未归期间卸载时不写 localStorage 但仍完成重命名不留未命名会话', async () => {
+    localStorage.clear()
+    let resolveCreate!: (id: SessionId) => void
+    const create = vi.fn(() => new Promise<SessionId>(resolve => { resolveCreate = resolve }))
+    const sessionRename = vi.fn(async () => ({ ok: true as const }))
+    const releaseFn = vi.fn()
+    // 真实 DSH ISessions 无 sessions.rename 方法，只有 retain().binding.session.rename
+    const retain = vi.fn((id: SessionId) => ({
+      id,
+      sessionId: id,
+      ready: Promise.resolve(),
+      binding: { session: { rename: sessionRename } },
+      release: releaseFn,
+    }))
+    const fullState = {
+      byId: {
+        'lead-z': { id: 'lead-z' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        'lead-z': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    const startupStore = createStartupStore()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderProps = (): ComponentProps<typeof CompanyHqPage> => ({
+      t: makeT(zh),
+      useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+      useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+      selectSection: (next: HqSection) => { hqStore.select(next) },
+      returnToChat: vi.fn(),
+      openSession: vi.fn(),
+      useSessions: (sel: (v: typeof fullState) => unknown) => sel(fullState),
+      useProjection: () => undefined,
+      sessions: { retain, create },
+      cultivationFiles: {
+        listJournal: async () => [],
+        readHead: async () => null,
+        listRecords: async () => ({ ok: true as const, names: [] }),
+        readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }),
+      },
+      cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+      followEvents: (async function* () {}) as never,
+      readLedger: async () => ({ ok: true as const, text: '' }),
+      readCatalog: async () => ({ ok: true as const, text: '' }),
+      contextSources: () => ({
+        listSessions: () => ({ ok: true as const, value: [] }),
+        listDeliverables: async () => ({ ok: true as const, value: [] }),
+        readPreview: async () => ({ ok: true as const }),
+      }),
+      openContext: async () => ({ ok: true as const }),
+      openFinal: vi.fn(),
+      startupStore,
+      loadStartup: async () => {},
+      saveStartup: async () => ({ ok: true as const }),
+      resetStartup: async () => ({ ok: true as const }),
+      SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-workshop-mount': '' }, children),
+      renderSlot: () => null,
+    }) as unknown as ComponentProps<typeof CompanyHqPage>
+
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, renderProps()))
+      await Promise.resolve()
+    })
+    const startBtn = [...host.querySelectorAll('button')].find(btn => btn.textContent?.includes('启动培养对话'))
+    await act(async () => {
+      startBtn?.click()
+      await Promise.resolve()
+    })
+    expect(create).toHaveBeenCalledTimes(1)
+
+    // 1. 切到 HQ 总览子页签时，因为 keepAliveVisited，cultivation 面板中的工坊宿主仍在（未被卸载取消）
+    await act(async () => {
+      hqStore.select('overview')
+      root.render(createElement(CompanyHqPage, renderProps()))
+      await Promise.resolve()
+    })
+    expect(host.querySelector('#company-hq-segments-cultivation-panel .wk-hq-cultivation-split')).not.toBeNull()
+
+    // 2. 在 create 尚未返回时彻底卸载 HQ，再 resolveCreate：不写 localStorage，但仍通过 retain.binding.session.rename 命名并释放
+    await act(async () => {
+      root.unmount()
+      resolveCreate('ghost-workshop-1' as SessionId)
+      for (let i = 0; i < 6; i++) await Promise.resolve()
+    })
+    host.remove()
+    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-z:ceo')).toBeNull()
+    expect(sessionRename).toHaveBeenCalledWith(expect.stringContaining('[培养工坊]'))
+    expect(releaseFn).toHaveBeenCalled()
   })
 })

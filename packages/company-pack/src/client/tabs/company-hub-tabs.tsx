@@ -101,6 +101,7 @@ export function SegmentedTabPanels<T extends string>({
   readonly panels: ReadonlyArray<{
     readonly id: T
     readonly keepMounted?: boolean
+    readonly keepAliveVisited?: boolean
     readonly render: () => ReactNode
   }>
 }): ReactNode {
@@ -110,7 +111,9 @@ export function SegmentedTabPanels<T extends string>({
   }, [active])
   return panels.map((panel) => {
     const isActive = active === panel.id
-    const shouldMount = isActive || panel.keepMounted === true || (keepAliveVisited && visited.has(panel.id))
+    const shouldMount = isActive
+      || panel.keepMounted === true
+      || ((keepAliveVisited || panel.keepAliveVisited === true) && visited.has(panel.id))
     return (
       <div
         key={panel.id}

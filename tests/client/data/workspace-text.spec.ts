@@ -11,6 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   collectNonCompanySessionIds,
+  hasActiveCompanySession,
   pickCompanySessionTarget,
   useWorkspaceText,
   type WorkspaceTextLoader,
@@ -250,5 +251,22 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
       },
     )
     expect(target?.id).toBe('alpha-live')
+  })
+
+  // 负例留证 2026-12-04：BUG-490 —— hasActiveCompanySession 用 !isNonCompanyPreset 反向放行 agentPreset 为 undefined/空串 的未就绪会话 ⇒ 本用例红；改为要求 isRoleId(preset) 后绿。BUG-490
+  it('BUG-490：hasActiveCompanySession 拒绝无 agentPreset 或空预设的会话，仅承认有效公司角色会话', () => {
+    expect(hasActiveCompanySession({
+      byId: {
+        'no-preset': { id: 'no-preset', projectionValues: {} },
+        'empty-preset': { id: 'empty-preset', projectionValues: { agentPreset: '' } },
+        'std': { id: 'std', projectionValues: { agentPreset: 'standard' } },
+      },
+    })).toBe(false)
+    expect(hasActiveCompanySession({
+      byId: {
+        'no-preset': { id: 'no-preset', projectionValues: {} },
+        'ceo-live': { id: 'ceo-live', projectionValues: { agentPreset: 'ceo' } },
+      },
+    })).toBe(true)
   })
 })

@@ -23,6 +23,7 @@ import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace } from '../presence/attention-history.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { makeContextWiring, type ContextWiringScoped } from '../wiring/context-wiring.ts'
+import { archivedSessionIdsFromContext } from '../data/workspace-text.ts'
 import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
 import { companyMotionAddress, companyRoleAddress } from './company-resources.tsx'
 import { asAttentionObservable } from './register-s1-ux.ts'
@@ -85,7 +86,15 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
       const returnToChat = (): void => { scoped.layout.selectPanel(null) }
-      const contextWiring = makeContextWiring(scoped as unknown as ContextWiringScoped, leadOf, rawFollow, readCatalog, returnToChat, currentLanguage)
+      const contextWiring = makeContextWiring(
+        scoped as unknown as ContextWiringScoped,
+        leadOf,
+        rawFollow,
+        readCatalog,
+        returnToChat,
+        currentLanguage,
+        () => archivedSessionIdsFromContext(ctx),
+      )
       const { loadStartup, saveStartup, resetStartup } = createStartupHandlers({
         remote: scoped.remote,
         leadOf,

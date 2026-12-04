@@ -287,4 +287,18 @@ describe('readSessionPreview 按 messageId 精确选轮（BUG-468）', () => {
     expect(preview.turn?.text).not.toContain('最新答复')
     expect(seenRequests[0]?.maxMessages).toBeGreaterThanOrEqual(200)
   })
+
+  // 负例留证 2026-12-04：BUG-485 —— projectContextSessions 未排除已归档与工坊会话，导致无关历史挤占 CONTEXT_CANDIDATE_CAP=8 名额 ⇒ 本用例红；修复后绿。BUG-485
+  it('BUG-485：projectContextSessions 排除非当前的已归档与工坊会话，不挤占 8 条候选名额', () => {
+    const rows = [
+      row({ sessionId: 'current', cwd: '/ws', updatedAt: 100 }),
+      row({ sessionId: 'archived-1', cwd: '/ws', updatedAt: 999 }),
+      row({ sessionId: 'workshop-1', cwd: '/ws', title: '[培养工坊] CEO', updatedAt: 998 }),
+      row({ sessionId: 'workshop-2', cwd: '/ws', displayTitle: '[Workshop] CFO', updatedAt: 997 }),
+      row({ sessionId: 'live-1', cwd: '/ws', updatedAt: 200 }),
+    ]
+    const projected = projectContextSessions(rows, 'current', undefined, 'zh', new Set(['archived-1']))
+    expect(projected.items.map(item => item.sessionId)).toEqual(['current', 'live-1'])
+    expect(projected.capped).toBe(0)
+  })
 })

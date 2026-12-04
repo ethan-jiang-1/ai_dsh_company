@@ -122,7 +122,7 @@ async function resolveAgentCwd(ctx: Context, agent: AgentLike | undefined, signa
       try {
         const current = service.get(agent.session)
         if (typeof current === 'string' && current !== '') return current
-      } catch { /* intentional-fallback */ }
+      } catch { /* intentional-fallback: get 失败时回退 headerCwd */ }
     }
   }
   return headerCwd

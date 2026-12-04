@@ -48,6 +48,7 @@ export function makeContextWiring(
   readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>,
   returnToMain?: () => void,
   language?: () => CultivationLanguage,
+  archivedSessionIds?: () => ReadonlySet<string>,
 ): {
   readonly contextSources: (sessionId: SessionId) => CultivationContextSources
   readonly openContext: (sessionId: SessionId, context: CultivationContext) => Promise<
@@ -63,6 +64,7 @@ export function makeContextWiring(
       follow: rawFollow,
       readCatalog: (sessionId, signal) => readCatalog(sessionId as SessionId, signal),
       language,
+      archivedIds: archivedSessionIds,
     }),
     openContext: async (sessionId, context) => {
       const copy = copyOf()
@@ -77,6 +79,7 @@ export function makeContextWiring(
             ? context.ref
             : { parentSessionId: context.parentSessionId, childSessionId: context.ref, mode: context.mode ?? 'unknown' }
           scoped.uiWorkspace.openSession(target)
+          returnToMain?.()
           return { ok: true }
         }
         const lead = leadOf(sessionId)
