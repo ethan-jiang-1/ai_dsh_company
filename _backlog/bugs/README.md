@@ -2,13 +2,31 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 523；已分配 BUG-001..522。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 544；已分配 BUG-001..543。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-（当前无活跃缺陷卡；`BUG-473..522` 已于 2026-12-04 整批按 10 组根因修毕带证并归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，共 50 张；`BUG-448..472` 已于 2026-12-04 整批按 6 组根因修毕带证并归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，共 25 张；`BUG-432..447` 已归档，共 16 张。）
+| 卡号 | 严重级别 | 状态 | 摘要 |
+|---|---|---|---|
+
+（暂无未修缺陷卡；`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+
+## 修复交接 · 2026-12-05 全批（已结）
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| A | BUG-523 | `forEachAgentSession` 摘除 `'tools/change'` 监听导致 `agentPresets.recompose` 后守卫/工具与提示冻结在创建期预设 | `forEachAgentSession` 监听 `'tools/change'` 按目标预设变更重建 fiber，`compliance-guards` 与 `team-seat-guard` 实时读当前预设 | 1 | commit `46bc57a1` |
+| B | BUG-524 / BUG-525 / BUG-526 | `companySessionPulse` 错读 `member.id` 丢弃待决调用期 `team/member`、`turn/end` 误清后台 `wf:*`、两处投影未跳过 fork 继承前缀 `inheritedEventCount` | `teammateActivationMemberId` 映射 `member.target` 并预登记 `member:<id>`；区分 `bgwf:*` 与 `workflowChildren`；共享 `parseInheritedEventCount` 跳过 `seq < inheritedEventCount` | 2 | commit `46bc57a1` |
+| C | BUG-527 / BUG-528 / BUG-530 / BUG-536 | 围栏以可变 `workingDirectory` 为界且漏拦 `working_directory`、`prd-gate`/`compliance-guards` 词法判路径被 symlink 绕过、`deliverables` 对 macOS `/tmp` 别名误拒 | 锚定创建期 `header.cwd` 并纳管 `working_directory`；共享 `resolvePhysicalPath` / `findCompanyWorkspaceRoot` 解引用 symlink；`auditRelPath` 仅对齐物理盘根 | 3 | commit `46bc57a1` |
+| D | BUG-529 / BUG-542 / BUG-532 | `runtime-guard` 仅置 `dataBlocked` 未锁进程级 `write-gate`、`removeMethod`/`cultivation` 漏查运行时停写、`startup` 在非公司/子目录建 `.dsh-company` | 全部 `dataBlocked` 分支激活 `blockCompanyWrites()`；`verdict-hash` 与 `cultivation` 存储/命令接入实时写守卫；`hasSyncableCompanyRoot` 收紧 startup 作用域 | 4 | commit `46bc57a1` |
+| E | BUG-535 / BUG-540 / BUG-541 | subagent 主视图以 `cwd=undefined` 为基准致待办全灭、跨会话子代理待办传裸 ID 致 `unknown session`、培养意图丢上下文并提前弹成功 toast | 沿 `parentId` 归一根会话；保留 `targetSession` 并经 `resolveAttentionOpenTarget` 打开；补全 `sessionId`/`parentSessionId`/`mode`/`roleId` 并按加载 outcome 发 Toast | 5 | commit `46bc57a1` |
+| F | BUG-533 / BUG-534 | `HqCultivationWorkshop` 解构脱靶调用 `session.rename` 丢 `this`，失效 key 恢复清键未置 `setStartedSession` 重渲染中断新建 | `sessionRename.call(boundSession, ...)` 绑定实例；两处失效 key `catch` 分支均先 `setStartedSession(storageKey)` 再移除过期键 | 6 | commit `46bc57a1` |
+| G | BUG-537 / BUG-531 / BUG-538 / BUG-539 | `startWeb()` 缺省走 `web` profile 断 4 条公司车道、`cdp-probe` 缺轮询/未命名冷启兜底、`attention-e2e`/`human-loop-e2e` 选择器与第 4 轮断言/清理漂移 | `startWeb()` 默认对齐 `'company'`（`replay.e2e` 显式 `'web'`）；补 `cdp-probe` 轮询与冷启回落；更新 OpsHub tab、弹窗关闭、清 `JOURNAL_GAP` 与 `>= 4` 增量断言 | 7 | commit `46bc57a1` |
+| H | BUG-543 | `jsonLedgerDefinitions` 对 `null`/非对象层缺守卫致 `/req check` 崩，并穿透 `prd-gate` 外层 `catch` 放行不良交付 | 接入 `isRecord`/`Array.isArray` 与结构化 `ledgerError`，`prd-gate` 与 `req-command` 捕获内部异常转阻断/错误 | 8 | commit `46bc57a1` |
+
+**本批核验**：72/72 门禁与全部 keyless 测试绿；`ui-scene --isolated --expected` / `--slash-check` 21/21 步、`preset` 与 `client-load` 真挂载绿；独立只读盲审 0 阻断通过；`vendor/dsh/` 零改动。
 
 ## 修复交接 · 2026-12-04 新界面探索三批（已结）
 
