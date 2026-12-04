@@ -107,9 +107,8 @@ export function registerHandbook(
     {
       filter: (agent) => {
         const preset = composedPresetOf(agent.ctx)
-        if (explicitSkip !== undefined) return !explicitSkip.has(preset ?? '')
-        if (preset === undefined) return true
-        return isRoleId(preset)
+        if (preset !== undefined && !isRoleId(preset)) return false
+        return explicitSkip === undefined ? true : !explicitSkip.has(preset ?? '')
       },
     },
   )

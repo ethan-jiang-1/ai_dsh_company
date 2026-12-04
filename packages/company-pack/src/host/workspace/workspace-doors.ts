@@ -38,6 +38,7 @@ export function registerWorkspaceDoors(ctx: Context): void {
   const doorFacts = new Map<string, DoorFact>()
   const removedIds = new Set<string>()
   let coldHydrated = false
+  let hydrationInFlight: Promise<void> | null = null
 
   ctx.on('api-session/added', (summary) => {
     if (summary.origin === 'subagent') return // 只追根会话
@@ -71,26 +72,36 @@ export function registerWorkspaceDoors(ctx: Context): void {
 
   const hydrateColdSessions = async (): Promise<void> => {
     if (coldHydrated) return
+    if (hydrationInFlight !== null) {
+      await hydrationInFlight
+      return
+    }
     const getService = (ctx as { get?: (name: string) => unknown }).get
     const query = typeof getService === 'function' ? getService.call(ctx, 'sessionQuery') as SessionQueryListLike | undefined : undefined
-    if (typeof query?.listSessions !== 'function') return
-    coldHydrated = true
-    try {
-      const records = await query.listSessions()
-      for (const record of records) {
-        const header = record.header
-        if (header?.origin === 'subagent') continue
-        const sid = typeof header?.id === 'string' ? header.id : ''
-        if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
-        const cwd = normDoorCwd(header?.cwd)
-        if (cwd === '') continue
-        doorFacts.set(sid, {
-          cwd,
-          agentPreset: typeof header?.agentPreset === 'string' && header.agentPreset !== '' ? header.agentPreset : undefined,
-          running: false,
-        })
+    const listSessions = query?.listSessions
+    if (typeof listSessions !== 'function') return
+    hydrationInFlight = (async () => {
+      try {
+        const records = await listSessions.call(query)
+        for (const record of records) {
+          const header = record.header
+          if (header?.origin === 'subagent') continue
+          const sid = typeof header?.id === 'string' ? header.id : ''
+          if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
+          const cwd = normDoorCwd(header?.cwd)
+          if (cwd === '') continue
+          doorFacts.set(sid, {
+            cwd,
+            agentPreset: typeof header?.agentPreset === 'string' && header.agentPreset !== '' ? header.agentPreset : undefined,
+            running: false,
+          })
+        }
+        coldHydrated = true
+      } catch { /* intentional-fallback: sessionQuery 读失败保留现有实时门事实并在下次重试，不阻断工具 */ } finally {
+        hydrationInFlight = null
       }
-    } catch { /* intentional-fallback: sessionQuery 读失败保留现有实时门事实，不阻断工具 */ }
+    })()
+    await hydrationInFlight
   }
 
   ctx.tools.register(defineTool({

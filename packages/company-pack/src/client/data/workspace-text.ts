@@ -213,6 +213,15 @@ export function collectNonCompanySessionIds(
   return excluded
 }
 
+/** 从 Cordis `workspaces.list` 读取当前已归档 sessionId 集合（无服务时回退空集）。 */
+export function archivedSessionIdsFromContext(ctx: unknown): ReadonlySet<string> {
+  const workspacesSvc = (ctx as { get?: (name: string) => unknown } | undefined)?.get?.('workspaces') as {
+    readonly list?: { readonly getSnapshot?: () => { readonly archivedSessionIds?: readonly unknown[] } }
+  } | undefined
+  const archivedRaw = workspacesSvc?.list?.getSnapshot?.()?.archivedSessionIds
+  return Array.isArray(archivedRaw) ? new Set(archivedRaw.map(String)) : new Set<string>()
+}
+
 /** 判断客户端快照里是否存在活跃且未归档的非工坊公司主/角色会话（供培养上下文入口守卫，BUG-469）。 */
 export function hasActiveCompanySession(
   snapshot: {

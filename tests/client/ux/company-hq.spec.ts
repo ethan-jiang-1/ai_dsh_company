@@ -19,6 +19,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { createStartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
+import {
+  clearHiddenWorkshopSidebarRows,
+  syncHiddenWorkshopSidebarRows,
+} from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { EMPTY_STARTUP_OPTIONS, EMPTY_STARTUP_SETTINGS } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
 import {
   COMPANY_HQ_CULTIVATION_SLOT,
@@ -2000,7 +2004,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(hideStyle).toContain('session:reloaded-workshop')
     expect(hideStyle).toContain('session:new-ceo-cult')
 
+    // BUG-449（Blocker 复查）：模拟根生命期 registerTitle('title') 与 HQ 共存；关闭卸载 HQ 时不能把共享 #wk-hidden-workshop-rows 摘掉
+    syncHiddenWorkshopSidebarRows(['reloaded-workshop', 'new-ceo-cult'], 'title')
     act(() => { root2.unmount() })
     host2.remove()
+    const afterCloseStyle = document.getElementById('wk-hidden-workshop-rows')?.textContent ?? ''
+    expect(afterCloseStyle).toContain('session:reloaded-workshop')
+    expect(afterCloseStyle).toContain('session:new-ceo-cult')
+    clearHiddenWorkshopSidebarRows('title')
+    expect(document.getElementById('wk-hidden-workshop-rows')).toBeNull()
   })
 })

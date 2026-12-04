@@ -18,6 +18,7 @@ import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 // 源码面供本包 client 行（tier 的 provide 机制）：动态 import 走 exports 落到 tsdown 的 CJS
 // 构建产物会炸；provide 与根仓「vitest 一律走 src 源码面」纪律一致，模块本体仍是生产实现。
 // 负例留证 2026-11-23：把 registerSidebarIdentity 的 sessions.list 订阅去掉改回一次性 void loadIdentity() ⇒ BUG-341 冷启动用例红；还原 ⇒ 绿。BUG-341
+// 负例留证 2026-12-04：client/index.ts openCultivation 漏传 archivedSessionIdsFromContext(ctx) ⇒ 仅余已归档会话时仍发孤立意图，BUG-469 红；对齐后绿。BUG-469
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
 import type { CompanyIdentityStore } from '../../packages/company-pack/src/client/data/company-identity.ts'
 import { HEARTBEAT_KEY } from '../../packages/company-pack/src/client/wiring/instance-guard.ts'
@@ -616,6 +617,22 @@ describe('company client apply through the whole-client tier', () => {
         ;(resInj.openCultivation as ((c?: { filePath?: string }) => void) | undefined)?.({ filePath: '   ' })
         ;(resInj.openCultivation as ((c?: { filePath?: string }) => void) | undefined)?.()
         try { (resInj.startRoleSession as ((r: string) => void) | undefined)?.('cfo') } catch { /* ok */ }
+      }
+      // BUG-469：仅剩已归档会话时，经资源页签触发 openCultivation 须弹需要会话提示而非向 HQ 注入孤立意图
+      const wsService = (client.ctx as unknown as {
+        get?: (name: string) => { list?: { getSnapshot?: () => { archivedSessionIds?: readonly string[] } } }
+      }).get?.('workspaces')
+      const toastHooks = (s1Toast!.inject?.(sessionId) as { hooks?: { toastState?: { getSnapshot?: () => { text?: string } | null } } } | undefined)?.hooks?.toastState
+      if (wsService?.list?.getSnapshot !== undefined && resourceTabs[0] !== undefined) {
+        const allIds = Object.keys((client.ctx.get('sessions') as { list: { getSnapshot(): { byId: Record<string, unknown> } } }).list.getSnapshot().byId)
+        const snapSpy = vi.spyOn(wsService.list, 'getSnapshot').mockReturnValue({ archivedSessionIds: allIds })
+        try {
+          const resInj = resourceTabs[0].inject?.(sessionId) ?? {}
+          ;(resInj.openCultivation as ((c?: { filePath?: string }) => void) | undefined)?.({ filePath: '.dsh-company/deliverables/m1/final.md' })
+          expect(toastHooks?.getSnapshot?.()?.text).toBe(companyZh['toast.cultivationNeedSession'])
+        } finally {
+          snapSpy.mockRestore()
+        }
       }
       const resourcesSvc = client.ctx.get('resources') as {
         open?: (address: string, signal?: AbortSignal) => AsyncIterable<unknown>

@@ -53,10 +53,12 @@ import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './tab
 import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
 import { createComposeIntentStore, type ComposeIntentStore } from './cultivation/compose-intent-store.ts'
-import { hasActiveCompanySession } from './data/workspace-text.ts'
+import { archivedSessionIdsFromContext, hasActiveCompanySession } from './data/workspace-text.ts'
+import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
 import {
   clearHiddenWorkshopSidebarRows,
   isWorkshopSessionTitle,
+  readStoredWorkshopSessionIds,
   syncHiddenWorkshopSidebarRows,
 } from './ux/workshop-sessions.ts'
 
@@ -225,12 +227,14 @@ export async function apply(ctx: ClientContext): Promise<void> {
     })
   })
 
+  const s1ToastSource = createCompanyToastSource()
   registerWaveS1Ux(ctx, {
     attention,
     attentionObservable: switchableAttention,
     hubStore,
     composeIntentStore,
     deliverablesFocusStore,
+    toastSource: s1ToastSource,
     openHq: (section) => { s3.openHq(section) },
   })
 
@@ -242,6 +246,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
     hubStore,
     deliverablesFocusStore,
     composeIntentStore,
+    toastSource: s1ToastSource,
     attentionObservable: switchableAttention,
     openHq: (section, options) => { s3.openHq(section, options) },
   })
@@ -253,6 +258,7 @@ function registerWaveW2Showcase(
     readonly hubStore: HubSubViewStore
     readonly deliverablesFocusStore: DeliverablesFocusStore
     readonly composeIntentStore: ComposeIntentStore
+    readonly toastSource: CompanyToastSource
     readonly attentionObservable: ReturnType<typeof createSwitchableAttentionObservable>
     readonly openHq: (
       section?: 'overview' | 'ledger' | 'strategy' | 'cultivation',
@@ -299,9 +305,14 @@ function registerWaveW2Showcase(
         })
       },
       openCultivation: (context) => {
-        if (!hasActiveCompanySession(scoped.sessions.list.getSnapshot() as Parameters<typeof hasActiveCompanySession>[0])) {
+        const activeCompany = hasActiveCompanySession(
+          scoped.sessions.list.getSnapshot() as Parameters<typeof hasActiveCompanySession>[0],
+          archivedSessionIdsFromContext(ctx),
+        )
+        if (!activeCompany) {
           deps.composeIntentStore.clear()
           deps.openHq('cultivation', context?.roleId === undefined ? undefined : { cultivationRole: context.roleId })
+          deps.toastSource.notify(ctx.locale.bind(COMPANY_NS)('toast.cultivationNeedSession'))
           return
         }
         if (context?.filePath !== undefined && context.filePath.trim() !== '') {
@@ -420,18 +431,18 @@ function registerTitle(ctx: ClientContext): void {
         const root = document.documentElement
         if (result.role === undefined) delete root.dataset.wkRole
         else root.dataset.wkRole = result.role
-        const workshopIds: string[] = []
+        const workshopIds: string[] = [...readStoredWorkshopSessionIds()]
         for (const [id, entry] of Object.entries(state.byId)) {
           if (entry && (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle))) {
             workshopIds.push(id)
           }
         }
-        syncHiddenWorkshopSidebarRows(workshopIds)
+        syncHiddenWorkshopSidebarRows(workshopIds, 'title')
       }
       update()
       const offList = list.subscribe(update)
       const offLocale = ctx.on('locale/change', update)
-      return () => { offList(); offLocale(); clearHiddenWorkshopSidebarRows() }
+      return () => { offList(); offLocale(); clearHiddenWorkshopSidebarRows('title') }
     })
   })
 }

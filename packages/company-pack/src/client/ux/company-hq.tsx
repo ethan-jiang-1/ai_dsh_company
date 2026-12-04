@@ -475,9 +475,10 @@ function HqCultivationWorkshop({
       })
       safeStorageSet(storageKey, String(created))
       onCultivationSessionCreated(created)
-      renameWorkshopSession(created)
+      const hasManagerRename = typeof (sessions as { rename?: unknown }).rename === 'function'
+      if (hasManagerRename) renameWorkshopSession(created)
       if (cancelled) return
-      await open(created, false)
+      await open(created, !hasManagerRename)
     }
 
     run().catch((error: unknown) => {
@@ -678,8 +679,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     [knownCultivationIdsKey, createdCount],
   )
   useEffect(() => {
-    syncHiddenWorkshopSidebarRows(knownCultivationIds)
-    return () => { clearHiddenWorkshopSidebarRows() }
+    syncHiddenWorkshopSidebarRows(knownCultivationIds, 'hq')
+    return () => { clearHiddenWorkshopSidebarRows('hq') }
   }, [knownCultivationIds])
   const rawSummaryList = useMemo(
     () => sessionSummaryList({ byId, projectionsBySession }, archivedSet),
@@ -761,7 +762,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const targets: HistoryTarget[] = [...ids, ...subTargets]
     const targetIds = targets.map(target => (typeof target === 'string' ? target : target.id))
     const pulseSig = targetIds.map(id => {
-      const pulse = readCompanyPulse(projectionsBySession?.[id as SessionId]?.values)
+      const pulse = readCompanyPulse(projectionsBySession?.[id as SessionId]?.values ?? byId[id as SessionId]?.projectionValues)
       return `${id}:${String(pulse?.revision ?? 0)}`
     }).join('\n')
     return {

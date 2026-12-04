@@ -181,10 +181,11 @@ describe('worker family 的 handbook 边界（BUG-047）', () => {
   })
 
   // 负例留证 2026-12-04：若 registerHandbook 仍仅按 NON_ROLE_PRESETS 黑名单跳过而不按公司角色白名单过滤 ⇒ standard 也会被注入公司手册，BUG-470 红；白名单放行后绿。BUG-470
-  it('BUG-470：standard 等非公司 preset 默认不注入 handbook', async () => {
+  it('BUG-470：standard 等非公司 preset 默认不注入 handbook（即使配置自定义 skipPresets）', async () => {
     const dir = content()
     try {
       expect(await sectionsFor(dir, 'standard')).toHaveLength(0)
+      expect(await sectionsFor(dir, 'standard', { skipPresets: ['worker'] })).toHaveLength(0)
       expect(await sectionsFor(dir, 'custom-other')).toHaveLength(0)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })

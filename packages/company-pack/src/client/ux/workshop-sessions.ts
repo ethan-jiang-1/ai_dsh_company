@@ -30,12 +30,20 @@ function escapeAttrValue(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
 }
 
-/** 同步隐藏左侧栏中的培养工坊会话行（BUG-449），并在空集合/卸载时干净移除 style 节点。 */
-export function syncHiddenWorkshopSidebarRows(ids: Iterable<string>): void {
+const hiddenWorkshopOwners = new Map<string, readonly string[]>()
+
+function renderHiddenWorkshopStyle(): void {
   if (typeof document === 'undefined') return
   const head = document.head ?? document.documentElement
   if (!head) return
-  const unique = [...new Set([...ids].map(id => String(id).trim()).filter(id => id !== ''))].sort()
+  const merged = new Set<string>()
+  for (const ids of hiddenWorkshopOwners.values()) {
+    for (const id of ids) {
+      const normalized = id.trim()
+      if (normalized !== '') merged.add(normalized)
+    }
+  }
+  const unique = [...merged].sort()
   const existing = document.getElementById(WORKSHOP_HIDE_STYLE_ID)
   if (unique.length === 0) {
     existing?.remove()
@@ -54,10 +62,36 @@ export function syncHiddenWorkshopSidebarRows(ids: Iterable<string>): void {
   head.append(style)
 }
 
-/** 卸载时清理隐藏样式。 */
-export function clearHiddenWorkshopSidebarRows(): void {
-  if (typeof document === 'undefined') return
-  document.getElementById(WORKSHOP_HIDE_STYLE_ID)?.remove()
+/** 从 localStorage 读取已知 HQ 培养工坊 sessionId（供关闭 HQ 卸载后根生命周期样式继续隐藏，BUG-449）。 */
+export function readStoredWorkshopSessionIds(): readonly string[] {
+  if (typeof localStorage === 'undefined') return []
+  const out: string[] = []
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i)
+      if (key === null || !key.startsWith('dsh-company-hq-cultivation:')) continue
+      const val = localStorage.getItem(key)
+      if (val !== null && val.trim() !== '') out.push(val.trim())
+    }
+  } catch { /* intentional-fallback: sandboxed localStorage 不可读时仅依会话标题识别 */ }
+  return out
+}
+
+/** 按 owner 分片同步隐藏左侧栏中的培养工坊会话行（BUG-449），任一 owner 卸载不误删另一 owner 持有的样式。 */
+export function syncHiddenWorkshopSidebarRows(ids: Iterable<string>, owner = 'hq'): void {
+  const unique = [...new Set([...ids].map(id => String(id).trim()).filter(id => id !== ''))]
+  if (unique.length === 0) {
+    hiddenWorkshopOwners.delete(owner)
+  } else {
+    hiddenWorkshopOwners.set(owner, unique)
+  }
+  renderHiddenWorkshopStyle()
+}
+
+/** 卸载时清理指定 owner 的隐藏条目；仅所有 owner 都为空时移除 `<style>` 节点。 */
+export function clearHiddenWorkshopSidebarRows(owner = 'hq'): void {
+  hiddenWorkshopOwners.delete(owner)
+  renderHiddenWorkshopStyle()
 }
 
 /** 登记/注销某个 HQ 内嵌培养工坊正在挂载的 sessionId。 */

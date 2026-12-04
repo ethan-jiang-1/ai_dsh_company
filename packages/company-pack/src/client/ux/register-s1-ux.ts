@@ -29,7 +29,7 @@ import {
   MotionCommandDock,
 } from './ambient-chrome.tsx'
 import { COMPANY_COMMAND_VIEW_KEYS, CompanyCommandView } from './command-views.tsx'
-import { createCompanyToastSource, CompanyToastOverlay } from './company-toast.tsx'
+import { createCompanyToastSource, CompanyToastOverlay, type CompanyToastSource } from './company-toast.tsx'
 import { AssistantCultivateAction, DeliverableFinalDocActions } from './contextual-actions.tsx'
 import {
   isSignoffPendingInteraction,
@@ -40,7 +40,7 @@ import {
 } from './signoff-card.tsx'
 
 import type { HqSection } from './company-hq.tsx'
-import { hasActiveCompanySession } from '../data/workspace-text.ts'
+import { archivedSessionIdsFromContext, hasActiveCompanySession } from '../data/workspace-text.ts'
 
 export const S1_CLIENT_SURFACE_IDS = {
   toastOverlay: 'company-toast',
@@ -63,6 +63,7 @@ export interface WaveS1Deps {
   readonly openHq?: (section?: HqSection) => void
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly toastSource?: CompanyToastSource | undefined
 }
 
 /** 将 AttentionRegistry 包装为纯 ObservableSnapshot 供各槽 `hooks` 隔层消费。 */
@@ -76,7 +77,7 @@ export function asAttentionObservable(attention: AttentionRegistry): ObservableS
 /** 挂载原生增量体验槽贡献。 */
 export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
   const t = ctx.locale.bind(COMPANY_NS)
-  const toastSource = createCompanyToastSource()
+  const toastSource = deps.toastSource ?? createCompanyToastSource()
   const attentionObservable = deps.attentionObservable ?? asAttentionObservable(deps.attention)
 
   ctx.inject(['slots'], (scoped) => {
@@ -164,14 +165,9 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
     }
 
     const openCultivation = (context?: { readonly messageId?: string; readonly filePath?: string }): void => {
-      const workspacesSvc = (ctx as { get?: (name: string) => unknown }).get?.('workspaces') as {
-        readonly list?: { readonly getSnapshot: () => { readonly archivedSessionIds?: readonly SessionId[] } }
-      } | undefined
-      const archivedRaw = workspacesSvc?.list?.getSnapshot?.().archivedSessionIds
-      const archivedSet = Array.isArray(archivedRaw) ? new Set(archivedRaw.map(String)) : new Set<string>()
       const activeCompany = hasActiveCompanySession(
         scoped.sessions.list.getSnapshot() as Parameters<typeof hasActiveCompanySession>[0],
-        archivedSet,
+        archivedSessionIdsFromContext(ctx),
       )
       if (!activeCompany) {
         deps.composeIntentStore?.clear()
