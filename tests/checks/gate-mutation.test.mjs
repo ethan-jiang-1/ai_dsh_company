@@ -17,6 +17,7 @@ import * as notesTree from '../../checks/gates/notes-tree.mjs'
 import * as notesFormat from '../../checks/gates/notes-format.mjs'
 import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.mjs'
 import * as ledgerRouting from '../../checks/gates/ledger-routing.mjs'
+import * as notesSupersession from '../../checks/gates/notes-supersession.mjs'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.mjs'
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -480,6 +481,24 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     assert.match(backlogLivenessProblems(join(rootNoVerdict, '_backlog')).join(), /必须在卡头写明「撤回」或「非缺陷」/)
     assert.deepEqual(mutVerdict.mod.backlogLivenessProblems(join(rootNoVerdict, '_backlog')), [])
   } finally { mutVerdict.cleanup(); rmSync(rootNoVerdict, { recursive: true, force: true }) }
+
+  const cardBadRejected = [
+    '---', 'status: 已结', 'opened: 2026-12-04', '---', '',
+    '# 否决卡',
+    '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是 ｜ 审查：agent — ok',
+    '> **结论/去向**：rejected — `notes/rejected/architecture/2026-12-04-ghost.md`',
+  ].join('\n')
+  const rootBadRejected = fixture(minimalBacklogFiles({
+    '_backlog/_archive/README.md': '# archive\n- [r](settled_issues/2026-12-04-bad-rejected.md)\n',
+    '_backlog/_archive/settled_issues/2026-12-04-bad-rejected.md': cardBadRejected,
+  }), ['notes/rejected/architecture'])
+  const mutRejected = await libMutant('backlog-liveness',
+    'if (rejectedTargets.length === 0) {',
+    'if (false) {')
+  try {
+    assert.match(backlogLivenessProblems(join(rootBadRejected, '_backlog')).join(), /未解析到 notes\/rejected\/<class>\/YYYY-MM-DD-<slug>\.md 真实文件/)
+    assert.deepEqual(mutRejected.mod.backlogLivenessProblems(join(rootBadRejected, '_backlog')), [])
+  } finally { mutRejected.cleanup(); rmSync(rootBadRejected, { recursive: true, force: true }) }
 })
 
 // ── 7. keyless-lane 零命中防假绿（真实子进程退出码断言）────────────────────────
@@ -581,4 +600,35 @@ test('ledger-routing：删「现行表禁删除线」「表外散文上限」「
     assert.match(invoke(ledgerRouting, rootGap).problems.join(), /编号断档.*缺 D23/)
     assert.deepEqual(invoke(mutGap.mod, rootGap).problems, [])
   } finally { mutGap.cleanup(); rmSync(rootGap, { recursive: true, force: true }) }
+
+  const rootArchivedOnly = fixture({
+    'notes/implemented/n.md': '# n\n',
+    'notes/archived/o.md': '# o\n',
+    'docs/decisions.md': mkLedger().replace('| <a id="d2"></a>D2 | 现行决定 2 | [Note](../notes/implemented/n.md) |', '| <a id="d2"></a>D2 | 现行决定 2 | [旧](../notes/archived/o.md) |'),
+  })
+  const mutArchivedOnly = await mutant('ledger-routing',
+    "else if (sec.title === '现行决定' && resolvedPaths.every(isNonLiveLedgerTarget)) {",
+    'else if (false) {')
+  try {
+    assert.match(invoke(ledgerRouting, rootArchivedOnly).problems.join(), /必须至少含 1 条非冻结活载体链接.*D2/)
+    assert.deepEqual(invoke(mutArchivedOnly.mod, rootArchivedOnly).problems, [])
+  } finally { mutArchivedOnly.cleanup(); rmSync(rootArchivedOnly, { recursive: true, force: true }) }
+})
+
+// ── 9. notes-supersession（rejected 活 docs 入链拒绝分支）────────────────────────
+
+test('notes-supersession：删「rejectedOrphansDocs」判据 → 零活 docs 入链的 rejected 漏过', async () => {
+  const root = fixture({
+    ...NOTES_CARRIER_FILES,
+    'notes/implemented/process/2026-12-01-ok.md': '# Agent Note: ok\n\nStatus: implemented\n\n## 问题\n\nx\n',
+    'notes/rejected/architecture/2026-12-04-orphan.md': '# Agent Note: orphan\n\nStatus: rejected — nope\n\n## 问题\n\nx\n',
+    'docs/index.md': '[ok](../notes/implemented/process/2026-12-01-ok.md)\n',
+  })
+  const mutated = await mutant('notes-supersession',
+    '...summary.rejectedOrphansDocs.map(orphan => `${orphan} 孤儿 rejected Note（零活 docs/ 入链——请把该否决件挂回所属 docs/contracts/*.md 或顶层文档，或重启核销后删除）`),',
+    '/* mutated: rejected orphan check dropped */')
+  try {
+    assert.match(invoke(notesSupersession, root).problems.join(), /孤儿 rejected Note/)
+    assert.deepEqual(invoke(mutated.mod, root).problems, [])
+  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
 })

@@ -4,7 +4,8 @@
 > 合同：部署形状与 host 行清单语义。行清单源文件（bundle 层）：
 > [packages/company-pack/cordis.patch.yml](../../packages/company-pack/cordis.patch.yml)。
 > 插件只读内容 = [content/](../../packages/company-pack/content)；公司状态 = `<workspace>/.dsh-company/`。
-> 设计依据 [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6。
+> 设计依据 = [architecture](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6 · [v3 原生入口](../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) ·
+> [启动策略](../../notes/implemented/feature/2026-11-12-startup-settings.md) · [移除终端轨迹 UI](../../notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md)。
 
 ## 安装形状
 

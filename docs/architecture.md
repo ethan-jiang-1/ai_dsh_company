@@ -1,7 +1,7 @@
 # 架构总纲：系统分层、组合链、运行态时序与技术入口
 
 > 什么时候读：掌握公司插件的整体技术架构、代码分层、运行链时序、四条状态轴与扩展边界时。
-> 内部代码契约 = [host-and-lib.md](./contracts/host-and-lib.md) · [client-ui.md](./contracts/client-ui.md)；子系统语义 = [contracts/](./contracts/)；为什么选 A 不选 B = `notes/implemented/`；总入口 = [docs/README.md](./README.md)；决策台账 = [decisions.md](./decisions.md)。
+> 内部代码契约 = [host-and-lib.md](./contracts/host-and-lib.md) · [client-ui.md](./contracts/client-ui.md)；子系统语义 = [contracts/](./contracts/)；为什么选 A 不选 B = `notes/`（`implemented/` 与 `rejected/`）；总入口 = [docs/README.md](./README.md)；决策台账 = [decisions.md](./decisions.md)。
 
 ## 一句话
 
@@ -68,7 +68,8 @@
 - **角色 / 组合 / 委派 / 发布**：[presets.md](./contracts/presets.md) · [profile.md](./contracts/profile.md) · [delegation.md](./contracts/delegation.md) · [release.md](./contracts/release.md)。
 - **验证与文档规范**：[testing.md](./testing.md) · [tests/README](../tests/README.md) · [docs/AGENTS.md](./AGENTS.md) · [docs/README.md](./README.md)。
 - **设计理由（为什么）**：[architecture](../notes/implemented/architecture/2026-11-10-architecture-rationale.md) ·
-  [roles-isolation](../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) · [ui-demo](../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) · [role-content](../notes/implemented/architecture/2026-11-10-role-content-rationale.md)。
+  [roles-isolation](../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) · [ui-demo](../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) · [role-content](../notes/implemented/architecture/2026-11-10-role-content-rationale.md) ·
+  [v3 入口](../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) · [内部英文正本](../notes/implemented/architecture/2026-11-12-internal-english-canonical.md)。
 
 ## 5. 升级触发
 

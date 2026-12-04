@@ -1,17 +1,21 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
-// 何时跑：pnpm verify（每次）；改动 .gitignore 的 runtime/_dist 规则或白名单后。
-// 为什么：`no-tracked-ignored` 只看索引，证明不了「新目录默认被忽略」这条合同。本门禁同时断言
-// `.gitignore` 的整树忽略形状，并用 `git check-ignore --no-index` 验证真实匹配结果：
-// runtime/ 下一切（含旧 README 路径与 ops/web-logs/credentials）均必须 ignored，仅 `_dist/安装手册.md` 例外。
+// 何时跑：pnpm verify（每次）；改动 .gitignore 的 runtime/_dist 规则、白名单或 .rgignore 后。
+// 为什么：`no-tracked-ignored` 只看索引，证明不了「新目录默认被忽略」这条合同；同时 `notes/archived/`
+// 存有大量冻结历史快照，仓根 `.rgignore` 须默认屏蔽 `/notes/archived/` 以防常规 rg 检索被历史噪声淹没。
+// 本门禁同时断言 `.gitignore` 的整树忽略形状（并用 `git check-ignore --no-index` 验证真实匹配结果）
+// 与仓根 `.rgignore` 含 `/notes/archived/` 规则。
 // 负例留证 2026-10-25：删掉 `.gitignore` 的 `runtime/*` 行
 //   → `FAIL gitignore-shape: runtime/ops/shots/window-boot.png 应 ignored 实为 not-ignored；…`；
 //   还原 → 绿。删 `runtime/*` 之外的白名单行同理（2026-11-03 起一次性探针不再入仓：probe-drill.mjs 应 ignored）。
 // 2026-11-03：加 `coverage/`——vitest.config.ts 教 `npx vitest run --coverage`，此前生成物未忽略，
 //   跑一次覆盖率就让工作树变脏并让 `release --check` 报“工作树不干净”。负例 = 删该行 → 本门红。
 // 2026-12-03：runtime/ 合同上收至 docs/contracts/runtime.md 后，runtime/ 整树完全忽略（零白名单例外）。
+// 负例留证 2026-12-04：未建 `.rgignore` 或删除 `/notes/archived/` 行 → 本门报 `.rgignore` 缺失或缺 `/notes/archived/` 规则；补全 → 绿。
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+const RGIGNORE_RULE = /^\/notes\/archived\/$/m
 
 const REQUIRED_RULES = [
   /^runtime\/$/m,
@@ -71,7 +75,17 @@ export function run({ root, ok, fail }) {
     }
   }
 
+  const rgignoreFile = join(root, '.rgignore')
+  try {
+    const rgText = readFileSync(rgignoreFile, 'utf8')
+    if (!RGIGNORE_RULE.test(rgText)) {
+      problems.push(`.rgignore 缺规则 ${String(RGIGNORE_RULE)}（须默认屏蔽冻结 notes/archived/，历史考古显式查该目录）`)
+    }
+  } catch (error) {
+    problems.push(`.rgignore 不在盘上或不可读：${String(error?.message ?? error)}`)
+  }
+
   problems.length === 0
-    ? ok(`gitignore-shape（runtime 整树忽略 + _dist/coverage 形状；check-ignore ×${String(checked)}）`)
+    ? ok(`gitignore-shape（runtime 整树忽略 + _dist/coverage + .rgignore 屏蔽 /notes/archived/；check-ignore ×${String(checked)}）`)
     : fail('gitignore-shape', problems.join('；'))
 }

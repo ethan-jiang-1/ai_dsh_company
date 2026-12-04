@@ -29,7 +29,7 @@ const { fromMarkdown } = await import(pathToFileURL(resolveParser('mdast-util-fr
 const { gfmFromMarkdown } = await import(pathToFileURL(resolveParser('mdast-util-gfm')).href)
 const { gfm } = await import(pathToFileURL(resolveParser('micromark-extension-gfm')).href)
 
-// These are not source corpora. Active implemented/postmortem Notes ARE sources (no rejected/ dir).
+// These are not source corpora. Active proposed/implemented/rejected Notes ARE sources.
 const EXCLUDED = new Set(['node_modules', 'vendor', 'lib', 'dist', 'build', 'generated', 'dev',
   'snapshots', 'journal', 'deliverables', 'deliverables-archive', 'archived', 'archive', 'historical',
   // `_backlog/_archive/` 是离开活跃区的冻结卡：正文与结论按章程不回写，出链允许腐烂
@@ -107,13 +107,17 @@ export const renderedNodeText = (node) => {
 }
 const renderedText = renderedNodeText
 
+/** Pinned vendor verify-md-links.ts heading slug semantics (single source of truth). */
+export const headingAnchorSlug = (title) =>
+  String(title).toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-')
+
 /** Pinned vendor verify-md-links.ts semantics, not a claim of full Unicode GitHub renderer parity. */
 function documentAnchors(tree) {
   const anchors = new Set()
   const occurrences = new Map()
   visit(tree, (node) => {
     if (node.type !== 'heading') return
-    const base = renderedText(node).toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-')
+    const base = headingAnchorSlug(renderedText(node))
     let result = base
     let bump = occurrences.get(base) ?? 0
     while (anchors.has(result)) result = `${base}-${++bump}`

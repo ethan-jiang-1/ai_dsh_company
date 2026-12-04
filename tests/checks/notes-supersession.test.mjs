@@ -69,5 +69,47 @@ test('取代行缺反向引用判红，补回文件名转绿；archived 目标�
     gate.run({ root, ok: m => messages.push(`OK ${m}`), fail: (k, m) => messages.push(`FAIL ${k}: ${m}`) })
     assert.equal(messages.length, 1)
     assert.match(messages[0], /^OK notes-supersession ×3/)
+    assert.match(messages[0], /rejected ×0/)
+  })
+})
+
+test('活跃 rejected Note 必须有活 docs/ 入链（自身/其它 Note/_backlog/根文档均不算）', () => {
+  withTempRoot((root) => {
+    write(root, 'notes/implemented/process/2026-12-01-impl.md', '# Agent Note: impl\n\nStatus: implemented\n\n## 问题\n\nx\n')
+    write(root, 'docs/index.md', '# idx\n\n[impl](../notes/implemented/process/2026-12-01-impl.md)\n')
+
+    // 0 篇 rejected 不假红
+    const zero = gate.notesSupersessionProblems(root)
+    assert.deepEqual(zero.problems, [])
+    assert.equal(zero.rejectedChecked, 0)
+
+    // 放 1 篇 rejected，仅自链 + 另一篇 Note + _backlog + AGENTS.md 入链 → 仍红
+    const rej = 'notes/rejected/architecture/2026-12-04-bad-idea.md'
+    write(root, rej, '# Agent Note: bad\n\nStatus: rejected — nope\n\n[self](./2026-12-04-bad-idea.md)\n')
+    write(root, 'notes/implemented/process/2026-12-01-impl.md', '# Agent Note: impl\n\nStatus: implemented\n\n[bad](../../rejected/architecture/2026-12-04-bad-idea.md)\n')
+    write(root, '_backlog/issues/2026-12-04-card.md', '# card\n\n[bad](../../notes/rejected/architecture/2026-12-04-bad-idea.md)\n')
+    write(root, 'AGENTS.md', '# AGENTS\n\n[bad](./notes/rejected/architecture/2026-12-04-bad-idea.md)\n')
+    const red = gate.notesSupersessionProblems(root)
+    assert.equal(red.rejectedChecked, 1)
+    assert.ok(red.problems.some(p => p.includes('孤儿 rejected Note') && p.includes(rej)), JSON.stringify(red))
+
+    // 挂入活 docs/ 合同页 → 转绿，且印出 rejected ×1
+    write(root, 'docs/contracts/demo.md', '# demo\n\n[bad](../../notes/rejected/architecture/2026-12-04-bad-idea.md)\n')
+    const green = gate.notesSupersessionProblems(root)
+    assert.deepEqual(green.problems, [])
+    const messages = []
+    gate.run({ root, ok: m => messages.push(`OK ${m}`), fail: (k, m) => messages.push(`FAIL ${k}: ${m}`) })
+    assert.equal(messages.length, 1)
+    assert.match(messages[0], /rejected ×1/)
+  })
+})
+
+test('rejected Note 链接 implemented Note 不替 implemented 续命', () => {
+  withTempRoot((root) => {
+    write(root, 'notes/implemented/process/2026-12-01-lonely.md', '# Agent Note: lonely\n\nStatus: implemented\n\n## 问题\n\nx\n')
+    write(root, 'notes/rejected/process/2026-12-04-rej.md', '# Agent Note: rej\n\nStatus: rejected — nope\n\n[lonely](../../implemented/process/2026-12-01-lonely.md)\n')
+    write(root, 'docs/contracts/demo.md', '# demo\n\n[rej](../../notes/rejected/process/2026-12-04-rej.md)\n')
+    const red = gate.notesSupersessionProblems(root)
+    assert.ok(red.problems.some(p => p.includes('孤儿 implemented Note') && p.includes('2026-12-01-lonely.md')), JSON.stringify(red))
   })
 })

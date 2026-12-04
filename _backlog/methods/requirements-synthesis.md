@@ -20,7 +20,7 @@ Use `codebase-design` only when module interfaces or test seams need analysis. V
 
 ## 2. Compare approaches and necessary steps
 
-Compare genuine candidates against confirmed requirements, costs and evidence. Prefer behavior and contract descriptions over brittle line-by-line recipes. Keep source paths and assertion targets where they make facts or criteria checkable.
+Compare genuine candidates against confirmed requirements, costs, evidence, and prior rejections (`notes/rejected/` + domain contracts + `pnpm notes:for <path>`). If a candidate re-opens a rejected direction, check its `## 重启条件` explicitly before recommending it. Prefer behavior and contract descriptions over brittle line-by-line recipes. Keep source paths and assertion targets where they make facts or criteria checkable.
 
 For an authorized scope requiring multiple independently verifiable steps, read `to-tickets` for relevant breakdown principles. Keep candidate steps on the current card, not in new ticket files or an execution queue. Each step names delivered result, acceptance criteria and real prerequisites. A simple problem may be brief and needs no invented breakdown. A single result or unresolved question is one card. Consider splitting only where branches can be decided and closed independently and have distinct results or triggers.
 
@@ -39,7 +39,7 @@ Use [backlog closure criteria](../README.md). Answer whether to do it, when, in 
 
 If facts or human confirmation block the conclusion, keep the issue active and name the exact gap and next step. A card status or skill ready label never grants authority.
 
-Use [handoff method](issue-to-note.md) to request downstream handling when needed. Backlog prepares and submits materials; [notes](../../notes/README.md) decides whether they become a Note and how to handle them. Submission is not Note creation or downstream completion.
+Use [handoff method](issue-to-note.md) to run the negative-knowledge emission check across all four closure outcomes (`做` / `以后做` / `不做` / `消化`) and request downstream handling when needed. Backlog prepares and submits materials; [notes](../../notes/README.md) decides whether they become a Note and how to handle them. Submission is not Note creation or downstream completion.
 
 Persist confirmed answers, evidence and unresolved questions before a session boundary. On resume, reread the card and linked artifacts; ask the human only where reconstruction leaves a dependent choice uncertain.
 

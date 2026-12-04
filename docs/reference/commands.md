@@ -41,9 +41,9 @@
 |---|---|---|
 | `pnpm orient` | keyless 只读运行态全景（home、凭据、profiles、run trace） | `probes/analyze/orient-probe.mjs` |
 | `pnpm diagnose` | 读取会话日志输出失败摘要（支持 `--session <slug>/<id>`） | `probes/analyze/diagnose-probe.mjs` |
-| `pnpm notes:audit` | `notes/` 审计：死路径、取代回链、收据候选、三边缺口 | `probes/analyze/notes-audit-probe.mjs` |
-| `pnpm notes:for` | 点查（后接 `<path>`）：改这个面之前该看哪几篇 Note（`Owns` + 链接） | `probes/analyze/notes-audit-probe.mjs` |
-| `pnpm notes:drift` | 漂移候选：owner 面在 Note 最后编辑后变过（git 待读队列） | `probes/analyze/notes-audit-probe.mjs` |
+| `pnpm notes:audit` | `notes/` 审计：死路径、取代回链、孤儿 `rejected`、收据与三边 | `probes/analyze/notes-audit-probe.mjs` |
+| `pnpm notes:for` | 按 `<path>` 查活跃 Note（`Owns` 置顶 + `rejected` + 合同反查；考古 `--archived`） | `probes/analyze/notes-audit-probe.mjs` |
+| `pnpm notes:drift` | 漂移候选：owner 面晚于 Note 最后编辑（git 待读队列） | `probes/analyze/notes-audit-probe.mjs` |
 | `pnpm notes:seal` | 归档封条校验/追加（只追加） | `tools/repo/notes-seal.mjs` |
 | `pnpm gen:catalog` | 校验或生成 `docs/reference/package-catalog.generated.md`（`-- --write` 写入） | `tools/repo/gen-catalog.mjs` |
 

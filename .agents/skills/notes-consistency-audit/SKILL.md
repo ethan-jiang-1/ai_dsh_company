@@ -13,9 +13,9 @@ description: Use when notes/ feels noisy or self-contradictory, when a mechanism
 
 ## 步骤
 
-1. **机械基线。** `pnpm notes:audit`（只读工作表）+ `pnpm notes:seal`（封存完整性，不带 `--write` 只报不写）+
-   `pnpm notes:for <path>` / `pnpm notes:drift`（点查与漂移候选）。
-   *完成*：拿到每篇入链、死路径、取代缺回链、状态行异常、三边缺口，以及归档封条是否一致。
+1. **机械基线。** `pnpm notes:audit`（只读工作表，含 `rejected` 活 `docs/` 入链缺口）+ `pnpm notes:seal`（封存完整性，不带 `--write` 只报不写）+
+   `pnpm notes:for <path>`（默认仅查活跃树、`Owns` 置顶、含 `rejected/` 与合同反查；历史考古加 `--archived`）/ `pnpm notes:drift`。仓根 `.rgignore` 默认屏蔽 `/notes/archived/`。
+   *完成*：拿到每篇入链、死路径、取代缺回链、孤儿 `rejected`、状态行异常、三边缺口，以及归档封条是否一致。
 2. **定现行真值。** 画「机制 → 现行 owner」表：合同文档 / 代码符号 / 门禁 / **Note 的 `Owns` 面**。
    *完成*：每条被 Note 断言的行为都能指到一个**现在**的 owner；指不到就先别判旧文对错。
 3. **逐篇四分**（一篇只给一个结论，附一行证据）：
@@ -24,9 +24,9 @@ description: Use when notes/ feels noisy or self-contradictory, when a mechanism
    - **merge**：批次/轮次稿，其持久决定已被另一篇 Note、合同或门禁完整吸收 → 先补全旧文独有理由，
      再删/并，并修入链。部分被吸收 = 保留双方互链，不 merge。
    - **archive**：已交付、完整、理由不太可能再指导新工作，但仍有历史决定价值 → `archived/<class>/`，
-     插 `Archived:` 行、`pnpm notes:seal --write`、修或删**入链**。以下任一仍有用就**留**：
-     备选、所有权边界、负向保证、durable/wire 语义、安全规则、重引入条件。
-   - **keep**：仍是现行决定的 owner（决定 + 备选 + 后果），或仍能阻止一个可信的重开。
+     插 `Archived:` 行、`pnpm notes:seal --write`、修或删**入链**。**硬留活红线（对齐 `vendor/dsh`，不论年龄与字数）**：以下任一仍有效就**必须留在活跃树**——
+     备选、所有权边界、负向保证、durable/wire 语义、安全规则、重引入条件，或仍被活跃 `docs/decisions.md` 现行 D 号 / 活合同依赖（严禁归档后令现行 D 号沦为零活载体，`ledger-routing` 直接判红）。
+   - **keep**：仍是现行决定的 owner（决定 + 备选 + 后果），或仍能阻止一个可信的重开（活跃 `rejected/` 同受 `notes-supersession` 活 `docs/` 入链守护，过时才整篇删）。
    - **owner 面无主 / 两主**：`Owns` 缺 = 回填候选；同一面两篇 = 合并或换锚点；owner 面已不存在 = 先判死路径。
 4. **执行。** 删除需用户点头；归档只做四件事（移动 / `Archived:` 行 / 重记 manifest / 修入链），正文零改动。
    移动或删除后同 diff 修全部反链；`pnpm verify` 与 `pnpm notes:audit` 都要绿。keep 的 Note 同 diff 补三边；

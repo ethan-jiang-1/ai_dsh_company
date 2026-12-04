@@ -38,6 +38,7 @@ import * as handbookBudget from '../../checks/gates/handbook-budget.mjs'
 import * as releaseReady from '../../checks/gates/release-ready.mjs'
 import * as gateWiring from '../../checks/gates/gate-wiring.mjs'
 import * as distFreshness from '../../checks/gates/dist-freshness.mjs'
+import * as gitignoreShape from '../../checks/gates/gitignore-shape.mjs'
 import { verifyPreflightProblems } from '../../checks/run-gates.mjs'
 import { sourceFingerprint } from '../../tools/lib/core/pack-source.mjs'
 import { mutateFile } from '../support/mutation.mjs'
@@ -634,6 +635,23 @@ const mutateOrFail = (label, path, transform) => {
     console.log(`${staleOk ? 'PASS' : 'FAIL'} dist-freshness：源码指纹落后时在 PASS 行标 ⚠ sourceFingerprint`)
     for (const m of staleMsgs.slice(0, 2)) console.log(`  ${m}`)
   } finally { rmSync(staleRoot, { recursive: true, force: true }) }
+}
+
+{
+  // 2026-12-04：gitignore-shape 同步守卫仓根 `.rgignore` 屏蔽 `/notes/archived/`。
+  const rgRoot = mkdtempSync(join(tmpdir(), 'gates-rgignore-'))
+  try {
+    cpSync(join(ROOT, '.gitignore'), join(rgRoot, '.gitignore'))
+    spawnSync('git', ['init', '-q'], { cwd: rgRoot })
+    report('gitignore-shape：缺 .rgignore → 红', run(gitignoreShape, rgRoot), '.rgignore 不在盘上')
+    writeFileSync(join(rgRoot, '.rgignore'), '# empty\n')
+    report('gitignore-shape：.rgignore 缺 /notes/archived/ → 红', run(gitignoreShape, rgRoot), '.rgignore 缺规则')
+    writeFileSync(join(rgRoot, '.rgignore'), '# frozen\n/notes/archived/\n')
+    const okMsgs = run(gitignoreShape, rgRoot)
+    const okClean = okMsgs.some(m => m.startsWith('OK ')) && !okMsgs.some(m => m.startsWith('FAIL'))
+    if (!okClean) failures += 1
+    console.log(`${okClean ? 'PASS' : 'FAIL'} gitignore-shape：.gitignore + .rgignore 齐全 → 绿`)
+  } finally { rmSync(rgRoot, { recursive: true, force: true }) }
 }
 
 console.log(failures === 0 ? 'gates-negative-smoke: ALL PASS' : `gates-negative-smoke: ${failures} FAILURE(S)`)

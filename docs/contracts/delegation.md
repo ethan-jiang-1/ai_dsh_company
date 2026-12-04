@@ -1,10 +1,11 @@
 # delegation · 汇报线合同（0.2.1：activation 世界里的两条路）
 
-> **读法**：CEO 派活方式要改、或委派行为不符预期时读；路线 = 通道表（A/B）→ 边界节。
-> 合同：CEO 的"派活"现在时语义——哪条路走什么、边界在哪、被什么检查守住。
-> 机制依据 [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §3（通道 A/B）与
-> [roles-isolation Note](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) §2–§3；0.2.1 的激活模型见
-> vendor `docs/upgrade-guide/v0.2.1-alpha.1/subagent-activations/guide.md`。
+> **读法**：改 CEO 派活或排查委派行为时读；路线 = 通道表（A/B）→ 边界节。
+> 机制依据 = [architecture](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) · [roles-isolation](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) · [delegation-model](../../notes/implemented/architecture/2026-11-09-presets-delegation-model.md) ·
+> [surface-single-source](../../notes/implemented/architecture/2026-11-09-delegation-surface-single-source.md) · [capability-enforcement](../../notes/implemented/architecture/2026-11-10-capability-surface-enforcement.md) ·
+> [seat-single-source](../../notes/implemented/architecture/2026-11-11-capability-seat-single-source.md) · [contract-truth](../../notes/implemented/architecture/2026-11-11-delegation-contract-truth.md) ·
+> [policy-scoped](../../notes/implemented/architecture/2026-11-11-delegation-policy-capability-scoped.md) · [seat-matrix](../../notes/implemented/architecture/2026-11-11-seat-matrix-team-collaboration.md) · [spawn-depth](../../notes/implemented/architecture/2026-11-11-seat-spawn-depth.md)；
+> **否决** = [不发布 worker-workflow](../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)。
 
 ## 0. 一句话
 
@@ -31,18 +32,10 @@ CEO 有两条派活路，**按"要不要协作面"分，不按"熟不熟"分**�
 - **CEO 五个直接汇报各有命名行**（`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`；深度见各自 preset 行）；child 拿自己的 preset/skills，但一次性、无任务板；多职能仍走 team，team 成员是软角色，要角色方法用命名行或[任务书角色包](../../notes/implemented/feature/2026-11-10-team-role-packet-taskbook.md)。
 - **质量环两条行**：`quality_loop_produce` → 收工 → `quality_loop_verify`，两个独立 activation、严格串行；流程住 `_shared/skills/quality-loop`，方法住 `<DSH_HOME>/company/methods/<preset id>/`（任务书名 `<pack>@<version>`，缺了 fail-closed）；行只管独立上下文与工具面（[presets.md](./presets.md)「质量环能力档」）。
 
-- **activation 语义**：调用立刻返回回执 `{ kind: 'activation', subagentId }`（线上文本形如
-  `started subagent <id>`）；子代理的**最终正文**作为父会话的完成通知送达
-  （`source.kind='subagent-settled'`, `form:'notice'`），不再塞进工具结果。
-- **人格只能由 `agentPreset` 给**：0.2.1 删除了 per-instance `persona` / `toolFilter` /
-  `backgroundMode` / `enableRunInBackground`（Config 硬拒）。每个工具行钉一个角色 preset，
-  于是 child 拿到的是**该角色的 skills 与工具面**，而不是 CEO 的继承面。
-- **深度**：`maxDepth` 是 **child 的绝对 depth 上限**（`0` 禁止、`1` 只允许直接子代）；`parent+1 > maxDepth` 即抛 `SubagentDepthError`。真值：`0/1→1 ALLOW`、`1/1→2 THROW`、`1/2→2 ALLOW`、`2/3→3 ALLOW`、`2/2→3 THROW`。
-  各命名委托行与通用 `subagent` 行的 maxDepth **值见 `presets/<role>/agent.cordis.yml`**（行清单唯一源；本节不复制数字）。语义：`vp_eng`/`vp_sales` 只允许 depth 0（根/Lead）调用，depth 1 的成员调用会抛；`vp_cmo` 允许 depth 1 的 VP-Eng 调用、child 落 2；CEO 行只钉**直接 child**——child 再派看它自己 preset 的通用 `subagent` 行。`spawn_teammate` 仅 Lead 可调。
-- **改稿方式**：优先 `send_to_subagent` 续同一个 named child（root/命名 child 都可用；带上一稿原文）；
-  不可续或需要新上下文才再委派一次。CEO 团队的反复追加/互审仍归 team（`send_message` 按名）。
-- **工具行归属**：写在 `presets/ceo/agent.cordis.yml` 的 `delegation` 组内（preset 自包含，
-  DSH 无 patch 继承——见 [presets.md](./presets.md) §工具面）。
+- **activation 语义**：调用即返回 `{ kind: 'activation', subagentId }`，终稿以完成通知送达父会话（`source.kind='subagent-settled'`, `form:'notice'`），不塞工具结果（0.2.1 模型见 vendor `subagent-activations/guide.md`）。
+- **人格只能由 `agentPreset` 给**：0.2.1 删 per-instance `persona`/`toolFilter`/`backgroundMode`/`enableRunInBackground`（Config 硬拒）；child 拿所钉角色 preset 的 skills 与工具面。
+- **深度**：`maxDepth` = child 绝对 depth 上限（`0` 禁、`1` 仅直子；`parent+1 > maxDepth` 抛 `SubagentDepthError`）。各行值唯一源 = `presets/<role>/agent.cordis.yml`（本节不复制数字）：`vp_eng`/`vp_sales` 限 depth 0 调，`vp_cmo` 允 depth 1 调、`spawn_teammate` 仅 Lead 可调。
+- **改稿与归属**：优先 `send_to_subagent` 续同一 named child；CEO 团队互审仍归 team（`send_message`）。工具行归 `presets/ceo/agent.cordis.yml` `delegation` 组（自包含无继承，见 [presets.md](./presets.md)）。
 
 ## 2. 为什么 CEO 不放续驶控制行
 
@@ -88,12 +81,8 @@ subagent child 不在团队名册上 ⇒ 在 CEO 会话里**既发不了消息�
 
 ## 4. 能力边界（诚实记账，别假装没有）
 
-1. **委托 child 按 `agentPreset` 组合**（0.2.1 的收益）：`vp_eng` 的 child 有自己的角色 skills，不再继承 CEO 的。
-   `delegation-smoke --delegate` [3] 钉住 child 首帧 `agentPreset = vp-eng` 且工具目录**没有** Team 工具
-   （组合按 preset 解析，旧的"one-shot child 误见 Team 工具"不再复现；若回归先看 vendor Known Limitations）。
-2. **要自定义组合/多角色编排** ⇒ 四个职能角色的 `subagent_fork`（可续跑的自身分叉）+ 命名委托；`workflow` 是
-   vp-eng 的**同身份并行扇出**（不能带 `agentPreset`、不能替代独立结论）；CEO 的编排面仍是 team + 命名委托。
-3. **并行快捷派活**：同一轮可并行发起多个调用，每个都是独立 activation；共享任务板/互审仍走 team。
+1. **委托 child 按 `agentPreset` 组合**：`delegation-smoke --delegate` 钉住 `vp_eng` child 首帧 `agentPreset = vp-eng` 且无 Team 工具。
+2. **多角色与并行**：职能角色用 `subagent_fork`（续跑自身分叉）+ 命名委托；`workflow` 为 vp-eng 同身份并行扇出；CEO 编排归 team + 命名委托。同轮可并行发起多个 activation。
 4. **控制面现状**：
    - **根门控制面**：根会话是 Lead，`send_message` / `list_agents` / `wait_agent` / `interrupt_agent` 归团队版，够不到根起的 `subagent` child；根门用不被 shadow 的 `list_subagents`（父会话 durable catalog，重启后可查）与 `send_to_subagent`（官方 `ctx.subagents`，续驶/催稿；五条直接汇报命名行与团队角色包见 [coo-cfo-delegation](../../notes/implemented/feature/2026-11-10-coo-cfo-delegation.md)）。
    - **引擎身份**：`list_subagents` 每行带 `agentPreset` 与 `delegationDepth`（读 child durable header，读不到显式返回 `unavailable`，不默认 `worker/0`；见 [subagent-identity](../../notes/implemented/feature/2026-11-09-subagent-identity-observable.md)）。

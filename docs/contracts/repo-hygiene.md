@@ -2,7 +2,7 @@
 
 > **读法**：决定什么文件进 git、跨环境搬运或清理运行残留时读；可执行边界 = [.gitignore](../../.gitignore) + [.gitattributes](../../.gitattributes)。
 > 一句话：**tracked = 可复现的配方；ignored = 机器本地的状态**。
-> 启动配置（双 home 入口与启动 overlay）住 `tools/`、不在仓库顶层：取舍见 [Note](../../notes/implemented/process/2026-11-30-run-surface-into-tools.md)。
+> 启动配置（双 home 入口与启动 overlay）住 `tools/`、不在仓库顶层：取舍见 [run-surface](../../notes/implemented/process/2026-11-30-run-surface-into-tools.md)；仓根不留 Claude 兼容软链见 [retire-claude-symlinks](../../notes/implemented/simplification/2026-11-29-retire-claude-compat-symlinks.md)。
 
 ## 一、两棵树
 
@@ -66,7 +66,7 @@ CI 证明 install + `bundle:init` + `verify`；vendor 全量构建/测试的干�
 
 ## 七、执行面
 
-- 边界：`.gitignore`（`runtime/` 与 `company-workspace/` 整树忽略）、`.gitattributes`（LF/二进制）。
+- 边界：`.gitignore`（`runtime/` 与 `company-workspace/` 整树忽略）、`.rgignore`（默认屏蔽冻结 `/notes/archived/`，历史考古显式查该目录）、`.gitattributes`（LF/二进制）。
 - 门禁：`no-tracked-ignored`、`tracked-file-size`、`gitignore-shape`、`tracked-secrets`、`tracked-portability`。
 - CI：[fresh-clone](../../.github/workflows/fresh-clone.yml)（Ubuntu + macOS，install/bundle:init/verify）；
   全量 vendor 构建/测试的缺口登记在 repo-hygiene Note，不用假绿掩盖。

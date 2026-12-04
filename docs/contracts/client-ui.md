@@ -2,9 +2,14 @@
 
 > **读法**：理解或修改浏览器端（client）扩展架构、DSH 槽位注册、界面布局或文案/样式约束时读。
 > 上游总纲 = [architecture.md](../architecture.md)；完整 12 项能力对照导览与模块地图 = [src/README](../../packages/company-pack/src/README.md)；
-> 实施决策 = [2026-12-04-manager-friendly-session-ux](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md) ·
-> [2026-11-28-flagship-ux-ui-dsh-showcase](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) ·
-> [2026-11-26-dsh-native-ux-upgrade](../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md)。
+> 实施决策 = [manager-friendly-ux](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md) ·
+> [hero-headline](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
+> [flagship-ux](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) ·
+> [dsh-native-ux](../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md) ·
+> [bilingual](../../notes/implemented/feature/2026-11-12-bilingual-company.md) ·
+> [cross-session-approvals](../../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md) ·
+> [remove-trajectory-ui](../../notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md) ·
+> [client-static-guards](../../notes/implemented/testing/2026-11-23-client-static-guards-and-contract-sweep.md)。
 
 ## 1. 总体装配与隔离边界
 

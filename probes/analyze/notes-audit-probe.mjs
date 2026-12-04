@@ -1,11 +1,11 @@
 // 状态：常驻
-// notes/ 一致性审计（2026-10-30 立；2026-11-30 加三边/点查/漂移）——只读工作表，不是门禁。
+// notes/ 一致性审计（2026-10-30 立；2026-11-30 加三边/点查/漂移；2026-12-04 纳入 rejected/proposed 与 notes:for 活跃优先排序）——只读工作表，不是门禁。
 //
 // 何时跑：notes 分诊轮；机制改口后；发布前（release runbook §0）想看一眼记忆层有没有新漂移；
-//   改一个交付面之前想知道「这个面被哪几篇 Note 约束」。
-// 为什么：硬矛盾（旧文与现行合同相反）靠语义审；但死路径、取代缺回链、收据特征、零 Note 入链、
-//   三边缺口、owner 面晚于 Note 最后编辑这些**可机械判**的部分不该每次靠人记得。
-// 成本：完整审计 <1s；`--drift` 走 git，约 3–8s（159 篇 × 2 次 git log）。
+//   改一个交付面之前想知道「这个面被哪几篇活跃 Note 与 rejected 护栏约束」。
+// 为什么：硬矛盾（旧文与现行合同相反）靠语义审；但死路径、取代缺回链、收据特征、零入链、
+//   零活 docs 入链 rejected、三边缺口、owner 面晚于 Note 最后编辑这些**可机械判**的部分不该每次靠人记得。
+// 成本：完整审计 <1s；`--drift` 走 git，约 3–8s。
 //
 // 边界：输出是**候选**，不是判决。收据候选可能是有否决价值的短记录；零入链不等于该删；
 //   drift 只说明 owner 面变过，不说明 Note 错了。语义分诊 = `.agents/skills/notes-consistency-audit/SKILL.md`。
@@ -13,23 +13,24 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { edgeValue, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
-import { auditNotes, collectCurrentDocs, noteLinks, noteTitle } from '../../tools/lib/session/notes-audit.mjs'
+import { auditNotes, collectCurrentDocs, lifecycleOf, noteLinks, noteStatus, noteTitle } from '../../tools/lib/session/notes-audit.mjs'
 
+const USAGE = '用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict] [--for <path>] [--archived] [--drift]'
 const argv = process.argv.slice(2)
 if (argv.includes('--help') || argv.includes('-h')) {
-  console.log('用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict] [--for <path>] [--drift]')
+  console.log(USAGE)
   process.exit(0)
 }
-const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--drift', '--help'])
+const KNOWN = new Set(['--json', '--strict', '--root', '--for', '--archived', '--drift', '--help'])
 for (let i = 0; i < argv.length; i++) {
   if (!argv[i].startsWith('--')) continue
   if (!KNOWN.has(argv[i])) {
-    console.error(`未知旗标 ${argv[i]}——认识：--root <仓库根> / --json / --strict / --for <path> / --drift`)
+    console.error(`未知旗标 ${argv[i]}——认识：--root <仓库根> / --json / --strict / --for <path> / --archived / --drift`)
     process.exit(2)
   }
   if (argv[i] === '--root' || argv[i] === '--for') {
     if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) {
-      console.error(`用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict] [--for <path>] [--drift]`)
+      console.error(USAGE)
       process.exit(2)
     }
     i++
@@ -41,6 +42,7 @@ const asJson = argv.includes('--json')
 const strict = argv.includes('--strict')
 const forAt = argv.indexOf('--for')
 const forPath = forAt === -1 ? undefined : argv[forAt + 1]
+const includeArchived = argv.includes('--archived')
 const drift = argv.includes('--drift')
 
 /** 递归收集某 lifecycle 下的 Note（class 目录深度 = 2）。 */
@@ -92,33 +94,47 @@ function edgesOf(text) {
 }
 
 let receipts
+let activeNotes
+let archivedNotes
 let notes
 try {
   receipts = readReceipts()
   const implemented = readNotes('notes/implemented', { required: true })
   if (implemented.length === 0) throw new Error('notes/implemented 无 Note（检查 --root）')
-  notes = [...implemented, ...readNotes('notes/archived')]
+  const rejected = readNotes('notes/rejected')
+  const proposed = readNotes('notes/proposed')
+  archivedNotes = readNotes('notes/archived')
+  activeNotes = [...implemented, ...rejected, ...proposed]
+  notes = [...activeNotes, ...archivedNotes]
 } catch (error) {
   console.error(`notes-audit: ${error.message}`)
   process.exit(2)
 }
 
+/** 仓库相对 POSIX 路径归一：去前导 `./`、统一 `/`、剥尾随 `/`（防目录尾斜杠破坏前缀匹配）。 */
+function normalizeRepoPath(p) {
+  return normalize(String(p).replace(/^\.\//, '')).replaceAll('\\', '/').replace(/\/+$/, '')
+}
+
 /** 正文引用的仓库路径：`.md` 链接 + 任意扩展名链接（相对路径解析到仓库根）。 */
 function refsOf(note) {
-  const refs = new Set(noteLinks(note.file, note.text))
+  const refs = new Set(noteLinks(note.file, note.text).map(normalizeRepoPath))
   for (const m of note.text.matchAll(/\]\(([^)\s]+?)\)/g)) {
     const href = m[1]
     if (/^(https?:|#|\/)/.test(href)) continue
-    refs.add(normalize(join(dirname(note.file), href.replace(/#.*$/, ''))))
+    refs.add(normalizeRepoPath(join(dirname(note.file), href.replace(/#.*$/, ''))))
   }
   return refs
 }
 
-/** 代码 span 里的路径：精确或目录前缀，不做裸子串。 */
+/** 代码 span 里的路径：精确匹配或查询目录向下匹配，不做广域目录反推单文件（防 `docs/` 误命中全树）。 */
 function codeSpanHit(text, wanted) {
   for (const m of text.matchAll(/`([^`\n]+)`/g)) {
-    const span = m[1].replace(/#.*$/, '').replace(/[),.;]+$/, '')
-    if (span === wanted || span.startsWith(`${wanted}/`) || wanted.startsWith(`${span}/`)) return true
+    const raw = m[1].replace(/#.*$/, '').replace(/[),.;]+$/, '').trim()
+    if (raw === '' || raw === '.') continue
+    const span = normalizeRepoPath(raw)
+    if (span === '' || span === '.') continue
+    if (span === wanted || span.startsWith(`${wanted}/`)) return true
   }
   return false
 }
@@ -128,25 +144,75 @@ function mtimeSeconds(path) {
   try { return Math.floor(statSync(path).mtimeMs / 1000) } catch { return undefined }
 }
 
-// 点查：改这个面之前该看哪几篇。按 Owns 精确/前缀匹配 + 正文链接兜底。
+// 点查：改这个面之前该看哪几篇。默认仅查活跃树（implemented/rejected/proposed；历史考古加 --archived），
+// 按 Owns 精确/前缀 → rejected 护栏 → 合同出链反查 → 活跃引用 →（仅 --archived）冻结归档分层排序，
+// 当 <path> 为盘上 .md 合同/文档时自动反查其出链指向的活跃 Note。
 if (forPath !== undefined) {
-  const wanted = forPath.replace(/^\.\//, '')
-  const hits = notes.filter(note => {
-    if (note.file === wanted) return false
-    const { owns } = edgesOf(note.text)
-    const ownsPath = owns === undefined ? '' : owns.split('#')[0]
-    const ownHit = ownsPath !== '' && (ownsPath === wanted || wanted.startsWith(`${ownsPath}/`) || ownsPath.startsWith(`${wanted}/`))
-    return ownHit || refsOf(note).has(wanted) || codeSpanHit(note.text, wanted)
-  })
+  const wanted = normalizeRepoPath(forPath.split('#')[0])
+  const wantedAbs = join(root, wanted)
+  const contractLinked = wanted.endsWith('.md') && existsSync(wantedAbs) && statSync(wantedAbs).isFile()
+    ? new Set(noteLinks(wanted, readFileSync(wantedAbs, 'utf8')).map(normalizeRepoPath))
+    : new Set()
+
+  const classify = (note) => {
+    const file = normalizeRepoPath(note.file)
+    if (file === wanted) return null
+    const edges = edgesOf(note.text)
+    const ownsPath = edges.owns === undefined ? '' : normalizeRepoPath(edges.owns.split('#')[0])
+    const ownsExact = ownsPath !== '' && ownsPath === wanted
+    const ownsPrefix = !ownsExact && ownsPath !== '' && (wanted.startsWith(`${ownsPath}/`) || ownsPath.startsWith(`${wanted}/`))
+    const viaContract = contractLinked.has(file)
+    const viaRef = refsOf(note).has(wanted) || codeSpanHit(note.text, wanted)
+    if (!ownsExact && !ownsPrefix && !viaContract && !viaRef) return null
+    const status = noteStatus(note.text)
+    const lifecycle = lifecycleOf(file, status)
+    const tier = lifecycle === 'archived'
+      ? 5
+      : ownsExact
+        ? 0
+        : ownsPrefix
+          ? 1
+          : lifecycle === 'rejected'
+            ? 2
+            : viaContract
+              ? 3
+              : 4
+    const match = ownsExact ? 'owns-exact' : ownsPrefix ? 'owns-prefix' : viaContract ? 'contract-link' : 'ref'
+    return { note, file, lifecycle, status, edges, tier, match }
+  }
+
+  const scope = includeArchived ? notes : activeNotes
+  const hits = scope
+    .map(classify)
+    .filter(item => item !== null)
+    .sort((left, right) => left.tier - right.tier || left.file.localeCompare(right.file))
+  const hiddenArchivedCount = includeArchived
+    ? 0
+    : archivedNotes.map(classify).filter(item => item !== null).length
+
   if (asJson) {
-    process.stdout.write(`${JSON.stringify(hits.map(note => ({ file: note.file, title: noteTitle(note.text), ...edgesOf(note.text) })), null, 2)}\n`)
+    process.stdout.write(`${JSON.stringify(hits.map(({ note, lifecycle, status, match, edges }) => ({
+      file: note.file,
+      lifecycle,
+      match,
+      title: noteTitle(note.text),
+      status,
+      ...edges,
+    })), null, 2)}\n`)
   } else {
-    process.stdout.write(`notes:for ${wanted} — ${String(hits.length)} 篇\n`)
-    for (const note of hits.slice(0, 12)) {
-      const { owns, pin } = edgesOf(note.text)
-      process.stdout.write(`  · ${note.file}\n      ${noteTitle(note.text) ?? '（无标题）'}\n      Owns: ${owns ?? '—'} · Pin: ${pin ?? '—'}\n`)
+    process.stdout.write(`notes:for ${wanted} — ${String(hits.length)} 篇（${includeArchived ? '含 notes/archived/' : '仅活跃树；历史考古加 --archived'}）\n`)
+    for (const { note, lifecycle, status, match, edges } of hits.slice(0, 12)) {
+      process.stdout.write(`  · [${lifecycle}/${match}] ${note.file}\n      ${noteTitle(note.text) ?? '（无标题）'}\n`)
+      if (lifecycle === 'rejected') {
+        process.stdout.write(`      ${status ?? 'Status: rejected'}\n`)
+      } else {
+        process.stdout.write(`      Owns: ${edges.owns ?? '—'} · Pin: ${edges.pin ?? '—'}\n`)
+      }
     }
     if (hits.length > 12) process.stdout.write(`  … 另有 ${String(hits.length - 12)} 条\n`)
+    if (!includeArchived && hiddenArchivedCount > 0) {
+      process.stdout.write(`  （另有 ${String(hiddenArchivedCount)} 篇冻结 notes/archived/ 历史记录已默认屏蔽；需历史考古请加 --archived）\n`)
+    }
   }
   process.exit(0)
 }
@@ -204,7 +270,7 @@ if (asJson) {
     if (rows.length > 20) process.stdout.write(`  … 另有 ${String(rows.length - 20)} 条\n`)
   }
   const total = summary.implemented
-  process.stdout.write(`notes-audit · implemented ${String(total)} / archived ${String(summary.archived)} / receipts ${String(summary.receiptsArchived)}（只读工作表）\n`)
+  process.stdout.write(`notes-audit · implemented ${String(total)} / rejected ${String(summary.rejected)} / proposed ${String(summary.proposed)} / archived ${String(summary.archived)} / receipts ${String(summary.receiptsArchived)}（只读工作表）\n`)
   process.stdout.write(`三边 · Owns ${String(total - summary.unowned.length)}/${String(total)} · Pin ${String(total - summary.unpinned.length)}/${String(total)} · Supersedes ${String(total - summary.noSupersedes.length)}/${String(total)}（全部 implemented 强制，不按日期；缺边由 notes-format 直接红）\n`)
   if (summary.duplicateOwns.length > 0) {
     process.stdout.write(`重复 owner ${String(summary.duplicateOwns.length)} 组（全活跃树；门禁同判）\n`)
@@ -219,6 +285,7 @@ if (asJson) {
   list('取代缺回链', summary.missingBacklinks, true)
   list('零 Note 入链（仅 note→note）', summary.orphans)
   list('零任何当前文档入链（notes + docs + _backlog 活区）', summary.orphansAnyDoc)
+  list('零活 docs/ 入链 rejected（门禁同判）', summary.rejectedOrphansDocs)
   list('状态行不符', summary.statusMismatch)
   process.stdout.write('提示：机械面只出候选；语义分诊 = .agents/skills/notes-consistency-audit/SKILL.md\n')
 }
@@ -227,6 +294,7 @@ if (strict && (
   result.summary.missingBacklinks.length > 0
   || result.summary.statusMismatch.length > 0
   || result.summary.orphansAnyDoc.length > 0
+  || result.summary.rejectedOrphansDocs.length > 0
 )) {
   process.exitCode = 1
 }

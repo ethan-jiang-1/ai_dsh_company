@@ -82,19 +82,116 @@ test('文件缺失：报「不在盘上」且不抛异常', () => {
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('表外散文超过 10 行、混入代码块/frontmatter/HTML 块或出现 H3+ 标题 → 红', () => {
+test('表外散文超过 10 行、混入代码块/frontmatter/HTML 块、表外 H3 或 H4+ 标题 → 红', () => {
   const introLines = Array.from({ length: 11 }, (_, idx) => `第 ${String(idx + 1)} 行表外散文。`)
   const rootProse = makeTree(buildLedger({ introLines }))
   const rootCode = makeTree(buildLedger({ introLines: ['```md', '膨胀代码块', '```'] }))
-  const rootH3 = makeTree(buildLedger({ introLines: ['### 非法三级标题'] }))
+  const rootH3Outside = makeTree(buildLedger({ introLines: ['### 非法三级标题'] }))
+  const rootH4 = makeTree(buildLedger({ introLines: ['#### 非法四级标题'] }))
   try {
     assert.match(ledgerRoutingProblems(rootProse).problems.join('；'), /表外散文 11 行超上限 10 行/)
     assert.match(ledgerRoutingProblems(rootCode).problems.join('；'), /不许出现代码块、块级 HTML 或 frontmatter/)
-    assert.match(ledgerRoutingProblems(rootH3).problems.join('；'), /不许出现三级及以下标题/)
+    assert.match(ledgerRoutingProblems(rootH3Outside).problems.join('；'), /只允许在「## 现行决定」内使用三级领域标题/)
+    assert.match(ledgerRoutingProblems(rootH4).problems.join('；'), /不许出现四级及以下标题/)
   } finally {
     rmSync(rootProse, { recursive: true, force: true })
     rmSync(rootCode, { recursive: true, force: true })
-    rmSync(rootH3, { recursive: true, force: true })
+    rmSync(rootH3Outside, { recursive: true, force: true })
+    rmSync(rootH4, { recursive: true, force: true })
+  }
+})
+
+test('现行决定按 ### <领域> 分表合法；空域节、首 H3 前游离表、现行仅链 archived → 红', () => {
+  const mkGrouped = ({ emptyDomain = false, archivedOnly = false, strayBeforeH3 = false } = {}) => {
+    const domainA = [
+      '| <a id="d1"></a>D1 | 域 A 决定一 | [Note](../notes/implemented/note.md) |',
+      `| <a id="d3"></a>D3 | 域 A 决定三 | ${archivedOnly ? '[旧](../notes/archived/old.md)' : '[Note](../notes/implemented/note.md) · [旧](../notes/archived/old.md)'} |`,
+    ]
+    for (let n = 4; n <= 12; n += 1) {
+      domainA.push(`| <a id="d${String(n)}"></a>D${String(n)} | 域 A 决定 ${String(n)} | [Note](../notes/implemented/note.md) |`)
+    }
+    const domainB = [
+      '| <a id="d2"></a>D2 | 域 B 决定二 | [Note](../notes/implemented/note.md) |',
+    ]
+    for (let n = 13; n <= 20; n += 1) {
+      domainB.push(`| <a id="d${String(n)}"></a>D${String(n)} | 域 B 决定 ${String(n)} | [Note](../notes/implemented/note.md) |`)
+    }
+    const lines = [
+      '# 决策台账（路由表）', '', '> 说明。', '',
+      '## 现行决定', '',
+      ...(strayBeforeH3 ? ['| # | 一句话 | 决定的家 |', '|---|---|---|', ''] : []),
+      '### 域 A', '', '| # | 一句话 | 决定的家 |', '|---|---|---|', ...domainA, '',
+      '### 域 B', '', '| # | 一句话 | 决定的家 |', '|---|---|---|', ...domainB, '',
+      ...(emptyDomain ? ['### 空域 C', '', '| # | 一句话 | 决定的家 |', '|---|---|---|', ''] : []),
+      '## 已退役', '', '| # | 一句话 | 决定的家 |', '|---|---|---|',
+      '| <a id="d21"></a>D21 | 退役 21 | [旧](../notes/archived/old.md) |',
+      '| <a id="d22"></a>D22 | 退役 22 | [旧](../notes/archived/old.md) |',
+      '| <a id="d23"></a>D23 | 退役 23 | [旧](../notes/archived/old.md) |', '',
+    ]
+    return lines.join('\n')
+  }
+
+  const rOk = makeTree(mkGrouped())
+  const rEmpty = makeTree(mkGrouped({ emptyDomain: true }))
+  const rArch = makeTree(mkGrouped({ archivedOnly: true }))
+  const rStray = makeTree(mkGrouped({ strayBeforeH3: true }))
+  try {
+    const okRes = ledgerRoutingProblems(rOk)
+    assert.deepEqual(okRes.problems, [])
+    assert.equal(okRes.activeCount, 20)
+    assert.equal(okRes.domainCount, 2)
+    assert.equal(okRes.totalIds, 23)
+    assert.match(ledgerRoutingProblems(rEmpty).problems.join('；'), /不能为空域节/)
+    assert.match(ledgerRoutingProblems(rArch).problems.join('；'), /必须至少含 1 条非冻结活载体链接.*D3/)
+    assert.match(ledgerRoutingProblems(rStray).problems.join('；'), /第一个 ### 标题之前不允许游离表格行/)
+  } finally {
+    rmSync(rOk, { recursive: true, force: true })
+    rmSync(rEmpty, { recursive: true, force: true })
+    rmSync(rArch, { recursive: true, force: true })
+    rmSync(rStray, { recursive: true, force: true })
+  }
+})
+
+test('含标点/空格的 ### 域锚点与 md-links GFM slug 同源；自链本表与畸形 URI 均判红不崩', () => {
+  const mkSlugLedger = (d1Home) => {
+    const activeA = [
+      `| <a id="d1"></a>D1 | 域锚点与活载体检查 | ${d1Home} |`,
+      ...Array.from({ length: 19 }, (_, idx) => {
+        const n = idx + 2
+        return `| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | [Note](../notes/implemented/note.md) |`
+      }),
+    ]
+    return [
+      '# 决策台账（路由表）', '', '> 说明。', '',
+      '## 现行决定', '',
+      '### 工程治理、文档与 Backlog/Notes', '',
+      '| # | 一句话 | 决定的家 |', '|---|---|---|',
+      ...activeA, '',
+      '## 已退役', '',
+      '| # | 一句话 | 决定的家 |', '|---|---|---|',
+      '| <a id="d21"></a>D21 | 退役 21 | [旧](../notes/archived/old.md) |',
+      '| <a id="d22"></a>D22 | 退役 22 | [旧](../notes/archived/old.md) |',
+      '| <a id="d23"></a>D23 | 退役 23 | [旧](../notes/archived/old.md) |', '',
+    ].join('\n')
+  }
+
+  const rSlugOk = makeTree(mkSlugLedger('[Note](../notes/implemented/note.md) · [同域](#工程治理文档与-backlognotes)'))
+  const rRawHeading = makeTree(mkSlugLedger('[Note](../notes/implemented/note.md) · [未转slug](#工程治理、文档与-Backlog/Notes)'))
+  const rSelfBypass = makeTree(mkSlugLedger('[自链](./decisions.md) · [旧](../notes/archived/old.md)'))
+  const rDirBypass = makeTree(mkSlugLedger('[归档目录](../notes/archived)'))
+  const rBadPercent = makeTree(mkSlugLedger('[坏编码](../notes/implemented/%E0%A4%A.md)'))
+  try {
+    assert.deepEqual(ledgerRoutingProblems(rSlugOk).problems, [])
+    assert.match(ledgerRoutingProblems(rRawHeading).problems.join('；'), /台账内部锚点引用不存在或格式非法/)
+    assert.match(ledgerRoutingProblems(rSelfBypass).problems.join('；'), /必须至少含 1 条非冻结活载体链接.*D1/)
+    assert.match(ledgerRoutingProblems(rDirBypass).problems.join('；'), /必须至少含 1 条非冻结活载体链接.*D1/)
+    assert.match(ledgerRoutingProblems(rBadPercent).problems.join('；'), /缺可解析文件链接或目标不存在/)
+  } finally {
+    rmSync(rSlugOk, { recursive: true, force: true })
+    rmSync(rRawHeading, { recursive: true, force: true })
+    rmSync(rSelfBypass, { recursive: true, force: true })
+    rmSync(rDirBypass, { recursive: true, force: true })
+    rmSync(rBadPercent, { recursive: true, force: true })
   }
 })
 
@@ -231,5 +328,44 @@ test('跨表重号、断档跳号或表内逆序 → 各自报红', () => {
     rmSync(rootDup, { recursive: true, force: true })
     rmSync(rootGap, { recursive: true, force: true })
     rmSync(rootDisorder, { recursive: true, force: true })
+  }
+})
+
+test('现行决定内出现重复的 ### 领域标题 → 红', () => {
+  const rowsA = []
+  const rowsB = []
+  for (let n = 1; n <= 10; n += 1) rowsA.push(`| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | [Note](../notes/implemented/note.md) |`)
+  for (let n = 11; n <= 20; n += 1) rowsB.push(`| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | [Note](../notes/implemented/note.md) |`)
+  const ledger = [
+    '# 决策台账（路由表）',
+    '',
+    '## 现行决定',
+    '',
+    '### 同域重复',
+    '',
+    '| # | 一句话 | 决定的家 |',
+    '|---|---|---|',
+    ...rowsA,
+    '',
+    '### 同域重复',
+    '',
+    '| # | 一句话 | 决定的家 |',
+    '|---|---|---|',
+    ...rowsB,
+    '',
+    '## 已退役',
+    '',
+    '| # | 一句话 | 决定的家 |',
+    '|---|---|---|',
+    '| <a id="d21"></a>D21 | 退役 21 | [旧 Note](../notes/archived/old.md) |',
+    '| <a id="d22"></a>D22 | 退役 22 | [旧 Note](../notes/archived/old.md) |',
+    '| <a id="d23"></a>D23 | 退役 23 | [旧 Note](../notes/archived/old.md) |',
+    '',
+  ].join('\n')
+  const root = makeTree(ledger)
+  try {
+    assert.match(ledgerRoutingProblems(root).problems.join('；'), /三级领域标题不得重复.*同域重复/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

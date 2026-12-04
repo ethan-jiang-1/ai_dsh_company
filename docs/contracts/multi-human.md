@@ -4,7 +4,7 @@
 > 合同：**多个物理人**在同一家公司共享盘上协作的**形态、边界与验收**；开门/交接/前提/迁移 = [guides/multi-human-runbook.md](../guides/multi-human-runbook.md)。
 > 人侧归属与授权面的事实家 = [`kb/owners.md`（dev bundle workspace；pack 单源）](../../packages/company-pack/content/state/owners.md)；
 > 成员侧的协作规矩 = [`AGENTS.md`（pack 单源）](../../packages/company-pack/content/AGENTS.md)。
-> 来源与取舍（含输掉的方案）= [multi-human-role-routing（已归档）](../../notes/archived/feature/2026-09-26-multi-human-role-routing.md)。
+> 来源与取舍（含输掉的方案）= [multi-human-role-routing（已归档）](../../notes/archived/feature/2026-09-26-multi-human-role-routing.md)；**明确否决的路线** = [不造账号/权限/多服务与身份过滤](../../notes/rejected/architecture/2026-09-26-dsh-user-account-and-permission-layer.md) · [不引 Redis 写作锁与 Streams](../../notes/rejected/architecture/2026-09-29-redis-writing-collab-locks.md)。
 > **不许复杂化**（用户定的）：不搞 client/server、不搞账号体系、**不在 DSH 里造"人"这一层**。
 
 ## 0. 先读这条：机制边界（决定一切怎么摆）

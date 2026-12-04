@@ -23,7 +23,12 @@ If a skill cannot be invoked but its complete source and referenced resources ar
 
 ## 1. Establish scope and the owning card
 
-Read the [backlog charter](../README.md), [issue rules](../issues/README.md), relevant decisions and owner docs. Search by domain concept for an existing card, implementation or rejection. Use the existing card or create one named `YYYY-MM-DD-<slug>.md`; record the trigger, observable outcome, completion condition, facts, assumptions and open questions.
+Read the [backlog charter](../README.md), [issue rules](../issues/README.md), and run the repo ADR lookup protocol before framing options:
+1. Open the affected domain's live contract under `docs/contracts/` (or top-level `docs/{architecture,policy,testing}.md`) to see its linked core `notes/implemented/` and all active `notes/rejected/` prohibitions; for specific source/gate paths run `pnpm notes:for <path>` (active-only by default, `Owns` first, includes `rejected/` and contract-linked Notes).
+2. Scan the matching domain section in [docs/decisions.md](../../docs/decisions.md) and browse the `notes/rejected/` directory tree so vocabulary drift cannot hide prior rejections.
+3. Search active `notes/` via default `rg` (root `.rgignore` excludes `/notes/archived/`; only inspect `notes/archived/` or pass `--archived` for historical archaeology).
+
+Search by domain concept for an existing card, implementation or rejection. Use the existing card or create one named `YYYY-MM-DD-<slug>.md`; record the trigger, observable outcome, completion condition, facts, assumptions and open questions.
 
 For an unverified external bug or feature report, use the raw-report branch in [supplement evidence](requirements-probes.md) before treating it as aligned requirements.
 

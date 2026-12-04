@@ -45,7 +45,7 @@
 - **归档（implemented）**：交付完整、理由不太可能再指导新工作，但仍有历史决定价值。
   以下任一项仍有用就**留在活跃树**：备选、所有权边界、负向保证、durable/wire 语义、安全规则、重引入条件。
 - **proposed 永不归档**：不再值得做的提案 → `rejected/`（写真实原因）或删除。
-- **rejected 只当护栏**：失败提案仍是可信的、有诱惑力的错误时保留；过时、被取代、不再可信 → 整篇删除。
+- **rejected 只当护栏**：失败提案仍是可信的、有诱惑力的错误时保留，且**必须挂回所属活 `docs/` 合同页**（`notes-supersession` 强制）；满足重启条件落地时执行**复活核销**——全量复活 = 吸收理由进新 `implemented/` Note 并删旧 `rejected/` 同步摘合同链（`md-links` 兜底），局部复活 = 收窄旧 `rejected/` 范围并互链；过时或不再可信 → 整篇删除，历史归 git。
 - 归档路径 = `archived/{class}/`（**没有** `archived/implemented/`）；归档变更只允许四件事：
   ① 移动完整文件；② 在 `Status: implemented` 下插同一行 `Archived: YYYY-MM-DD`；③ 用 `--write` 重记
   [manifest](archived/manifest.json)；④ 修或删**入链**（活跃散文里的引用）。**正文零改动**：不翻译、不重排、
@@ -138,8 +138,8 @@ Status: <状态>
 # rejected/
 ## 问题
 ## 提案
-…保留提案期的节…
-（`## 备选方案` 仍然必需）
+…保留提案期的节（建议附 `## 否决理由与证据`、`## 重启条件` 与 `## 历史出处`）…
+（`## 备选方案` 仍然必需，且必须挂回所属活 `docs/` 合同页）
 ```
 
 - `## 决定` 用现在时说已交付的事实，整篇随之保持现行。
@@ -170,7 +170,7 @@ Status: <状态>
 
 - `proposed/` → `implemented/`：`## 提案` 改写成现在时 `## 决定`；`## 验收标准` 与 `## 风险` 折进 `## 后果`
   （或现在时的 `## 验证`）——即删掉计划、只留已交付的。
-- `proposed/` → `rejected/`：只在 `Status:` 后加原因并冻结文件。
+- `proposed/` → `rejected/`：在 `Status:` 后加一行原因、补充否决理由与重启条件，并同 diff 挂回所属活 `docs/` 合同页（`rejected/` 属活跃负知识护栏层，非 `archived/` 冻结层；局部复活时可收窄范围）。
 
 ## 六、单语（与借源仓的偏离）
 
@@ -182,12 +182,12 @@ Status: <状态>
 
 | 门禁 | 判据 |
 |---|---|
-| `notes-tree` | 顶层 lifecycle 闭集、二级 class 闭集、深度 3、文件名 `yyyy-mm-dd-slug.md`、根文件白名单、`INDEX.md` 红。 |
-| `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载、**三边（判据 = §五；全部 implemented，不按日期）**、新写 `## 验证` 无收据。 |
+| `notes-tree` | 顶层 lifecycle 闭集、二级 class 闭集、深度 3、文件名 `yyyy-mm-dd-slug.md`、根文件白名单、`INDEX.md` 红（[载体门 Note](./implemented/process/2026-11-14-notes-tree-and-carrier-gates.md)）。 |
+| `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载、**三边（判据 = §五；全部 implemented，不按日期）**、全部 implemented `## 验证` 无收据。 |
 | `notes-archive-seal` | `archived/` 只许 class 目录 + `AGENTS.md` + `manifest.json`；每件 sha256 与 manifest 一致；**append-only**（相对 HEAD 不许改/删已封存项）。 |
-| `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 目标豁免：冻结层不回写）；且全部 `implemented` Note 至少有一条活区文档或其它 `implemented` Note 入链（`orphansAnyDoc === 0`；archived 不计数）。 |
+| `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 豁免）；全部 `implemented` Note 须有活区或其它 `implemented` Note 入链（`orphansAnyDoc === 0`）；全部活跃 `rejected` Note 须有活 `docs/**/*.md` 入链（`rejectedOrphansDocs === 0`）。 |
 | `proposal-scheduled` | `proposed/` 只收已批 RFC：头部 12 个结构行内有「批准：」、`## 验收标准` 非空、状态仍是 `Status: proposed`。 |
-| `md-links` / `bare-path` | 活跃 Note 的相对链接可解析；路径不写裸仓库路径。扫描范围 = 活跃树 + `docs/` + `_backlog` 活区；`notes/archived/`、`_backlog/_archive/` 是冻结层，出链允许腐烂（`backlog-liveness` 仍单独查归档卡的 `去向=note` 落点）。 |
+| `md-links` / `bare-path` | 活跃 Note 的相对链接可解析；路径不写裸仓库路径。扫描范围 = 活跃树 + `docs/` + `_backlog` 活区；`notes/archived/`、`_backlog/_archive/` 是冻结层，出链允许腐烂（`backlog-liveness` 仍单独查归档卡的 `去向=note/rejected` 落点）。 |
 
 升级触发（不预铺）：同一类漂移第二次复发 → 升成门禁并同 diff 带负例；`Status:` 词表新增 → 词表与门禁同 diff 更新。
 
@@ -198,12 +198,12 @@ Status: <状态>
 
 ## 九、长期维护
 
-- **点查与漂移**：`pnpm notes:for <path>` 按 `Owns` + 正文链接出候选（含 archived）；`pnpm notes:drift` 看 owner 面是否在 Note 最后一次编辑后变过（git；未跟踪回退 mtime）；活区零入链（`orphansAnyDoc`）已进 `notes-supersession` 硬门禁，仅「note→note 零入链（`orphans`）」与 `pin` 缺席候选由 `notes:audit` 单独报。
+- **点查、检索与漂移**：仓根 `.rgignore` 默认屏蔽 `/notes/archived/`（`gitignore-shape` 强守），常规 `rg` 直达活跃树；`pnpm notes:for <path>` 默认仅查活跃树（`Owns` 精确置顶 → `rejected/` 护栏 → 合同出链反查与活跃引用；需考古加 `--archived`）；`pnpm notes:drift` 看 owner 面是否在 Note 最后编辑后变过。活区零入链（`orphansAnyDoc`）与 `rejected` 零活 `docs/` 入链（`rejectedOrphansDocs`）已进 `notes-supersession` 硬门禁，仅 `orphans` 与 `pin` 缺席候选由 `notes:audit` 单独报。
 - **触碰即采用**：三边已全量强制；改到哪篇 Note，哪篇顺手把 `无 — 代价` 升成真 Pin、把 `## 验证` 收据收窄——不批量重写。
 - **写侧防复发**：新 Note 说「取代/部分取代」时，同 diff 做三件事——① 旧 implemented Note 文首加「被…取代」指针
   （旧文已无现行内容则 `git mv` 到 `archived/{class}/` 并封存）；② 新 Note 的 `## 备选方案` 载明旧决定；
   ③ archived 不回写，由新 Note 单侧承载指针。**没有回链的取代 = 未收口。**
-- **机械面**：`pnpm notes:audit`（只读工作表）枚举死路径、取代缺回链、仅 note→note 零入链与活区零入链、状态行异常；归档的 `Archived:` 行与封条由 `notes-archive-seal` 硬查；
+- **机械面**：`pnpm notes:audit`（只读工作表）枚举死路径、取代缺回链、仅 note→note 零入链、活区零入链、零活 `docs/` 入链 `rejected` 与状态行异常；归档的 `Archived:` 行与封条由 `notes-archive-seal` 硬查；
   它只出候选，不判语义、不删任何东西。
 - **语义面**：机制改口、大版本前、或机械面成片报红时，走
   [notes-consistency-audit](../.agents/skills/notes-consistency-audit/SKILL.md)，按「删 / 合并 / 归档 / 留」四分处置。

@@ -62,9 +62,8 @@ pnpm release --check --allow-pre-publish-index
 
 ## 4 先读 / 不要读
 
-- **start set**：本页 → [README](../../README.md) → [AGENTS](../../AGENTS.md) →
-  [bootstrap](./bootstrap.md) → [tests/README](../../tests/README.md)。
-- `notes/` 与 `_backlog/` 是决策记忆/推敲层，不是任务源；清单=目录本身（体量现算 `find notes -name '*.md' | wc -l` / `find _backlog -name '*.md' | wc -l`，别写死篇数），任务源 = 用户点名或已批 RFC。
+- **start set**：本页 → [README](../../README.md) → [AGENTS](../../AGENTS.md) → [bootstrap](./bootstrap.md) → [tests/README](../../tests/README.md)。
+- **查 ADR**：读域合同挂链 + `pnpm notes:for <path>` + 扫 `decisions.md` 与 `notes/rejected/`（`.rgignore` 屏蔽 `archived/`）；`notes/` 与 `_backlog/` 不是任务源，任务源 = 用户点名或已批 RFC。
 - `_dist/安装手册.md` 是生成物；`market-index.staged.json` 是发布哨兵；
   `checks/INDEX.generated.md`、`tests/CENSUS.generated.md`、`tests/BUG-COVERAGE.generated.md` 与 `docs/reference/package-catalog.generated.md` 是生成库存，不要手改。
 - `vendor/` 只读；`lib/` 是构建产物；不要用 `npm pack` 代替 `pnpm release --prepare`。

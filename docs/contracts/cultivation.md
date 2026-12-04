@@ -1,7 +1,7 @@
 # 培养回路与学习载体（方法层）
 
 > **读法**：改培养/方法层、journal 收敛或扩 `/cultivation` 时读。
-> 角色语义与名册 = [presets.md](./presets.md)；数据落点 = [data-model.md](./data-model.md)。
+> 角色语义与名册 = [presets.md](./presets.md)；数据落点 = [data-model.md](./data-model.md)；读面失败与作用域诚实 = [diagnosable-failure](../../notes/implemented/feature/2026-11-21-diagnosable-failure-and-scope.md)。
 
 ## 培养回路与学习载体
 
@@ -48,7 +48,7 @@ danger-full-access 处方会让围栏缺席，这是机器条件不是机制缺�
 提升回路 = **人读 journal → 提炼 → 写进 pack skills**：只采纳有证据的教训、不自动提升、
 单人维护者的 bus factor 写进风险（照 DSH `human-review-skill-maintenance` 提案取舍）；
 提升文本只写方法论、不含公司事实与出处（D17——出处留收尾 Note，pack 换公司可复用）。
-**分身运行时自改 skill 已否决**；写隔离实测口径（2026-10-13）：**workspace-write 部署下**
+**[分身运行时自改 skill 已否决](../../notes/rejected/feature/2026-09-24-runtime-self-modifying-skills.md)**；写隔离实测口径（2026-10-13）：**workspace-write 部署下**
 分身 fs 写方法层被沙箱拒（`[sandbox: file access denied]` 活体留证），danger-full-access
 部署无围栏——不宣称绝对隔离；采纳/拒绝/撤回/验证只走 `/cultivation` 人侧命令
 （不经模型、run 进会话日志），模型侧无这些动作的工具。

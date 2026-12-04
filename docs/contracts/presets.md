@@ -1,13 +1,10 @@
 # presets · 角色 preset 的语义合同
 
 > **读法**：改 persona、skills 或角色语义时读；路线 = 六角色表 → 验证方式节；培养回路/方法层 = [cultivation.md](./cultivation.md)。
-> 合同：公司角色与 support preset 的"现在时"语义（清单 = `presets/` 目录；persona 定稿、skills 清单、验证方式）。
-> 内容来源 [role-content Note](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md)；命名约定见台账 D14（显示名 = 角色名；公司名只在品牌/身份面；preset id 保持 kebab）。
-> **编制唯一事实家 = `company-workspace/.dsh-company/kb/org.md`**（细到岗位）；各角色 CHARTER 只留本条线事实
-> 并引用它（Q3：公司事实活数据留 workspace，pack 不含公司事实——D17）。
-> **工作流惯例**：每个角色至少 1 个自己的端到端工作流 skill（`<role>-workflow`，1 号）；
-> **方法契约惯例**：CFO/COO/VP-Sales 的每个 skill 顶部声明 `适用产品类型` 与 `需要事实`；类型/事实不适用 → fail-closed（门禁 `method-contract`）。
-> 后续按 `<role>-workflow-<主题>` 追加第 2、3 个——CEO 的工作流即 `chairing-staff-meeting`。
+> 合同：公司角色与 support preset 现行语义（清单 = `presets/` 目录）；命名见 [D14](../decisions.md#d14)。
+> 依据 = [role-content](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md) · [quality-loop](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md) · [sa-sqa-packs](../../notes/implemented/feature/2026-11-10-sa-sqa-method-packs.md) ·
+> [wiki-map](../../notes/implemented/feature/2026-11-12-wiki-knowledge-map-landing.md) · [no-shell](../../notes/implemented/process/2026-12-01-no-shell-product-surface.md) · [session-search-unmounted](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)。
+> **编制唯一源 = `company-workspace/.dsh-company/kb/org.md`**（D17：公司事实留 workspace）；每角色至少 1 个 `<role>-workflow`；CFO/COO/VP-Sales skill 声明 `适用产品类型` 与 `需要事实`（`method-contract` 强守）。
 
 ## 名册（运行时实测）
 
@@ -25,7 +22,7 @@
 实测方式：Web 观察窗 `agentPresets/list` RPC（DSH 出厂预设 + 本 pack 全部预设，零 broken）。
 
 - **`worker-researcher` 定位**：属于 worker family 的只读调研档（对应 CEO 的 `subagent_research`），不是公司角色；SyRS/IRS/V&V 由 CEO 按需指派 owner。
-- **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)），也不装 `list_subagents`/`send_to_subagent`。
+- **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)），不装 `list_subagents`/`send_to_subagent`，且**[否决发布 worker-workflow](../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)**。
 
 ## 四形态矩阵：身份、工具与 skills 从哪来（RFC preset-skill-matrix 2026-10-05 立）
 

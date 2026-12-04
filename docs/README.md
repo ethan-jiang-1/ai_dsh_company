@@ -14,7 +14,7 @@
 | **改角色、配置、UI、宿主、委派、数据或发布** | [contracts/](./contracts/)（按主题选合同） | [src/README](../packages/company-pack/src/README.md) · [content-charter.md](./contracts/content-charter.md) |
 | **跑开发环、环境隔离、调试阶梯、demo 或发布** | [guides/](./guides/)（[dev-loop](./guides/dev-loop.md) · [run-ops](./guides/run-ops.md)） | [demo-scenes.md](./guides/demo-scenes.md) · [release-runbook.md](./guides/release-runbook.md) |
 | **判授权、红线、维护面与测试证据门槛** | [policy.md](./policy.md) · [testing.md](./testing.md) | [checks/README.md](../checks/README.md) · [snapshots/README.md](../snapshots/README.md) |
-| **查架构决策（D 号）与为什么选 A 不选 B** | [decisions.md](./decisions.md) | 对应 [notes/implemented/](../notes/implemented/AGENTS.md) |
+| **查架构决策（ADR）与为什么选 A 不选 B** | 所属域 [contracts/](./contracts/) 合同挂链 + `pnpm notes:for <path>` | [decisions.md](./decisions.md)（6 域宪法）· [notes/rejected/](../notes/rejected/AGENTS.md) 目录树 · `rg` 默认搜活跃 `notes/`（`.rgignore` 屏蔽 `archived/`） |
 | **查术语映射、包自动目录、命令表或面例外** | [reference/](./reference/) | [package-catalog.generated.md](./reference/package-catalog.generated.md) · [commands.md](./reference/commands.md) · [glossary.md](./reference/glossary.md) |
 
 ## 推荐阅读顺序
@@ -50,4 +50,4 @@ _backlog/（上游探索、未定型推敲、活跃缺陷卡与内部作业手�
 ```
 
 - **`docs/` 只能依赖代码实现与 `notes/`**：`docs/` 禁止出现指向 `_backlog/` 的 Markdown 链接（`doc-taxonomy` 门禁强守）。`_backlog/` 中经推敲确立且长期有效的结论，必须先升格进 `notes/`，再由 `docs/` 引用 `notes/`。
-- **`notes/` 生命周期**：`notes/proposed/`（已批 RFC）→ `notes/implemented/`（活跃理由 owner，决定正文冻结、事实落点随代码改新）→ `notes/archived/`（冻结否决与 `receipts/` 历史收据）· `notes/rejected/`（负知识）。规则唯一家 = [notes/README](../notes/README.md)。
+- **`notes/` 生命周期**：`notes/proposed/`（已批 RFC）→ `notes/implemented/`（活跃理由 owner，决定正文冻结、事实落点随代码改新）→ `notes/archived/`（已交付历史的永久冻结快照，仓根 `.rgignore` 默认屏蔽；收据住 `snapshots/receipts/`）；`notes/rejected/`（活跃负知识护栏，须挂回活 `docs/`）。规则唯一家 = [notes/README](../notes/README.md)。

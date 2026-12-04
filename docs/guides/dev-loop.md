@@ -37,7 +37,7 @@
 
 §1 负责选任务、授权和解决事实冲突；这里从目标、owner 与验收明确后开始：
 
-1. **定切片（先核契约 + 全仓 grep）**：立卡或修边界前先查 `docs/contracts/` 与 `tests/**/contract/` 区分「违约」与「契约本如此」；改删工具、配置键或默认路径前先跑全仓 `git grep`，将命中项拆成「必改（代码/活文档/`README.shipped`/`decisions.md`/preset/注释）vs 保留（归档/CHANGELOG）」逐项清零。点明本次改动、非目标、验收与**状态事实 / 唯一入口 / 读载体 / 环境轴**。
+1. **定切片（先核契约、查 ADR + 全仓 grep）**：立卡或修边界前先查 `docs/contracts/`（顺看其挂出的核心 `implemented/` 与全部 `rejected/` 禁区）并跑 `pnpm notes:for <path>`，再扫 `decisions.md` 对应域节与 `notes/rejected/` 目录树；改删工具、配置键或默认路径前跑 `git grep`，拆「必改 vs 保留」逐项清零。点明改动、非目标、验收与**状态事实 / 唯一入口 / 读载体 / 环境轴**。
 2. **最窄实施（证据先行）**：机制面先写红测、行为面先立场景（Given/When/Then + 判据），再改 owner 合同/实现；每条声称修好的边界/盲审阻断须同提交配独立实跑红→绿用例（禁口头修好）；卡片与 Note 里的命令/路径/计数一律核对自真实输出，禁手抄。`vendor/dsh/` 只读。
 3. **选证据**：跑能因回归变红的最窄检查，再按受影响面补真实入口（见 [tests/README](../../tests/README.md)）；静态检查不证运行行为。
 4. **同步事实**：docs 只写现行合同；有新决定/约束/关键验证才写 Note；既有事实变化只改 owner。
@@ -73,11 +73,11 @@
 
 ## 5. 记录与收尾
 
-**收尾次序与六行回执形状唯一家 = [close-out-definition skill](../../.agents/skills/close-out-definition/SKILL.md)**（九步：对照授权 → 四链点名 → 语义审 → 收割三问 → 指针收口 → 改口检查 → 整片 revert → verify/test → 六行回执）。本节只留指南独有的去向与推送规则：
+**收尾次序与六行回执形状唯一家 = [close-out-definition skill](../../.agents/skills/close-out-definition/SKILL.md)**（九步：对照授权 → 四链点名 → 语义审 → 收割三问 → 指针收口 → 改口与复活核销 → 整片 revert → verify/test → 六行回执）。本节只留指南独有的去向与推送规则：
 
 - **对照授权原文**：语义审四输入 = [policy.md §P5](../policy.md)；机器绿灯只证机制面，结论一句话记进收尾 Note。
 - **被证伪切片整片 revert**：实现 + 测试 + docs + Note 同退，另起新条目；不做半 revert 的外科修补。
-- **完成离场**：验收通过后任务收口；`_backlog/` 卡按其区章程关闭条件离场，证据留 Note；未完成项写清阻塞与下一步。Note 分类与证据规则 = [notes/README.md](../../notes/README.md)（D35）。
+- **完成离场**：验收通过后任务收口；`_backlog/` 卡按其区章程关闭条件离场，证据留 Note；未完成项写清阻塞与下一步。Note 分类与证据规则 = [notes/README.md](../../notes/README.md)（D79）。
 - **流程纪律**：任务入口见 §1、Plan Mode 见 [policy §P1](../policy.md)、多步 todo 见 §2；默认遵循钉住的 DSH 纪律，升 pin 重校按 [release.md](../contracts/release.md)。
 - **新门禁反证口径**：只回滚实现、保留新测试，做红 → 还原 → 绿三步留证。
 - **人审反馈与清扫**：反馈成立就修并补证，不成立用技术事实反驳；条目收尾后可派独立只读子代理清扫，扫与修分家。文档卫生按指导价值取舍，不以净减行数为目标（D26）。

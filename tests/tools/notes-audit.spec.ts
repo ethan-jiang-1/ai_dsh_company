@@ -130,19 +130,61 @@ describe('auditNotes：行投影与汇总', () => {
     expect(report.rows[0]?.lifecycle).toBe('archived')
     expect(report.summary.orphans).toEqual([])
   })
+
+  it('rejected Note 独立分桶与 rejectedOrphansDocs（只认活 docs/ 入链）', () => {
+    const rejText = '# Agent Note: bad\n\nStatus: rejected — 重复造轮子\n\n## 问题\n\nx\n\n## 提案\n\ny\n\n## 备选方案\n\nz\n'
+    const unlinked = auditNotes(
+      [{ file: 'notes/rejected/architecture/2026-12-04-bad.md', text: rejText }],
+      { root, externalDocs: [{ file: '_backlog/issues/card.md', text: '[bad](../../notes/rejected/architecture/2026-12-04-bad.md)' }] },
+    )
+    expect(unlinked.rows[0]?.lifecycle).toBe('rejected')
+    expect(unlinked.rows[0]?.inboundDocs).toBe(0)
+    expect(unlinked.summary.rejected).toBe(1)
+    expect(unlinked.summary.rejectedOrphansDocs).toEqual(['notes/rejected/architecture/2026-12-04-bad.md'])
+
+    const linked = auditNotes(
+      [{ file: 'notes/rejected/architecture/2026-12-04-bad.md', text: rejText }],
+      { root, externalDocs: [{ file: 'docs/contracts/demo.md', text: '[bad](../../notes/rejected/architecture/2026-12-04-bad.md)' }] },
+    )
+    expect(linked.rows[0]?.inboundDocs).toBe(1)
+    expect(linked.summary.rejectedOrphansDocs).toEqual([])
+
+    // 围栏代码块里的示例链接不算活 docs/ 入链
+    const fencedOnly = auditNotes(
+      [{ file: 'notes/rejected/architecture/2026-12-04-bad.md', text: rejText }],
+      { root, externalDocs: [{ file: 'docs/contracts/demo.md', text: '```md\n[bad](../../notes/rejected/architecture/2026-12-04-bad.md)\n```\n' }] },
+    )
+    expect(fencedOnly.rows[0]?.inboundDocs).toBe(0)
+    expect(fencedOnly.summary.rejectedOrphansDocs).toEqual(['notes/rejected/architecture/2026-12-04-bad.md'])
+  })
+
+  it('proposed Note 引用 implemented Note 不替 implemented 续命（与 notes-supersession 同源口径）', () => {
+    const report = auditNotes([
+      { file: 'notes/implemented/feature/2026-12-01-lonely.md', text: note('lonely') },
+      {
+        file: 'notes/proposed/feature/2026-12-04-rfc.md',
+        text: '# Agent Note: rfc\n\nStatus: proposed\n\n## 问题\n\n参考 [lonely](../../implemented/feature/2026-12-01-lonely.md)\n',
+      },
+    ], { root })
+    expect(report.rows[0]?.inbound).toBe(0)
+    expect(report.summary.orphansAnyDoc).toEqual(['notes/implemented/feature/2026-12-01-lonely.md'])
+  })
 })
 
 describe('collectCurrentDocs / renderNotesAudit', () => {
-  it('只收活文档（_archive 冻结区排除）', () => {
+  it('只收活文档（含 notes/README.md，排除 _archive 冻结区）', () => {
     const repo = join(root, 'repo')
     mkdirSync(join(repo, 'docs/contracts'), { recursive: true })
+    mkdirSync(join(repo, 'notes'), { recursive: true })
     mkdirSync(join(repo, '_backlog/_archive'), { recursive: true })
     writeFileSync(join(repo, 'README.md'), '# r\n')
+    writeFileSync(join(repo, 'notes/README.md'), '# notes\n')
     writeFileSync(join(repo, 'docs/contracts/a.md'), '# a\n')
     writeFileSync(join(repo, '_backlog/live.md'), '# live\n')
     writeFileSync(join(repo, '_backlog/_archive/frozen.md'), '# frozen\n')
     const files = collectCurrentDocs(repo).map(doc => doc.file)
     expect(files).toContain('README.md')
+    expect(files).toContain('notes/README.md')
     expect(files).toContain('docs/contracts/a.md')
     expect(files).toContain('_backlog/live.md')
     expect(files).not.toContain('_backlog/_archive/frozen.md')
@@ -174,6 +216,8 @@ describe('单函数判据（判宽/判严都会伤治理）', () => {
   it('lifecycleOf：目录优先，其次看状态词', () => {
     expect(lifecycleOf('notes/archived/feature/x.md', 'Status: implemented')).toBe('archived')
     expect(lifecycleOf('notes/implemented/feature/x.md', 'Status: proposed')).toBe('implemented')
+    expect(lifecycleOf('notes/rejected/architecture/x.md', 'Status: rejected — reason')).toBe('rejected')
+    expect(lifecycleOf('notes/proposed/feature/x.md', 'Status: proposed')).toBe('proposed')
     expect(lifecycleOf('notes/other/x.md', 'Status: implemented')).toBe('implemented')
     expect(lifecycleOf('notes/other/x.md', 'Status: proposed')).toBe('other')
   })
@@ -314,12 +358,16 @@ describe('形状缺省的兜底（缺字段不炸、也不静默造值）', () =
     expect(report.rows[0]?.inboundAny).toBe(0)
   })
 
-  it('旧式状态写法（`状态：已结`）也能判生命周期', () => {
+  it('旧式状态写法（`状态：已结`）也能判生命周期；proposed 状态行不符亦标红', () => {
     const report = auditNotes(
-      [{ file: 'notes/other/2026-12-01-legacy.md', text: '# Agent Note: legacy\n\n状态：已结\n\n## 问题\n\nx\n' }],
+      [
+        { file: 'notes/other/2026-12-01-legacy.md', text: '# Agent Note: legacy\n\n状态：已结\n\n## 问题\n\nx\n' },
+        { file: 'notes/proposed/feature/2026-12-04-bad-prop.md', text: '# Agent Note: bad prop\n\nStatus: implemented\n\n## 问题\n\nx\n' },
+      ],
       { root },
     )
     expect(report.rows[0]?.lifecycle).toBe('other')
+    expect(report.summary.statusMismatch).toContain('notes/proposed/feature/2026-12-04-bad-prop.md')
   })
 })
 

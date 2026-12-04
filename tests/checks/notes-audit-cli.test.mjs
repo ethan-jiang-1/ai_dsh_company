@@ -18,19 +18,108 @@ const write = (root, rel, text) => {
   writeFileSync(join(root, rel), text)
 }
 
-test('notes:audit CLI 能读双轴树与迁移后的收据区', () => {
+test('notes:audit CLI 能读双轴树（含 rejected/proposed）、收据区并拦截孤儿 rejected', () => {
   const root = mkdtempSync(join(tmpdir(), 'notes-audit-cli-'))
   try {
     write(root, 'notes/implemented/process/2026-11-30-a.md', '# Agent Note: a\n\nStatus: implemented\n\n## 问题\n\nx\n\n## 决定\n\nx\n')
+    write(root, 'notes/rejected/architecture/2026-12-04-r.md', '# Agent Note: r\n\nStatus: rejected — bad idea\n\n## 问题\n\nx\n\n## 提案\n\ny\n\n## 备选方案\n\nz\n')
+    write(root, 'notes/proposed/feature/2026-12-04-p.md', '# Agent Note: p\n\nStatus: proposed\n\n## 问题\n\nx\n')
     write(root, 'notes/archived/process/2026-10-01-b.md', '# Agent Note: b\n\nStatus: implemented\nArchived: 2026-10-01\n\n## 问题\n\nx\n')
+    write(root, 'docs/index.md', '# idx\n\n[a](../notes/implemented/process/2026-11-30-a.md)\n')
     write(root, 'snapshots/receipts/2026-10-02-c.md', '# receipt\n')
+
     const result = spawnSync(process.execPath, [PROBE, '--root', root, '--json'], { cwd: root, encoding: 'utf8' })
     assert.equal(result.status, 0, result.stderr)
     const summary = JSON.parse(result.stdout).summary
     assert.equal(summary.implemented, 1)
+    assert.equal(summary.rejected, 1)
+    assert.equal(summary.proposed, 1)
     assert.equal(summary.archived, 1)
     assert.equal(summary.receiptsArchived, 1)
     assert.deepEqual(summary.statusMismatch, [])
+    assert.deepEqual(summary.rejectedOrphansDocs, ['notes/rejected/architecture/2026-12-04-r.md'])
+
+    // --strict 必须拦截零活 docs 入链的 rejected
+    const strictRed = spawnSync(process.execPath, [PROBE, '--root', root, '--strict'], { cwd: root, encoding: 'utf8' })
+    assert.equal(strictRed.status, 1)
+    assert.match(strictRed.stdout, /零活 docs\/ 入链 rejected/)
+
+    // 挂入 docs/ 后 --strict 转绿
+    write(root, 'docs/contracts/demo.md', '# demo\n\n[r](../../notes/rejected/architecture/2026-12-04-r.md)\n')
+    const strictGreen = spawnSync(process.execPath, [PROBE, '--root', root, '--strict'], { cwd: root, encoding: 'utf8' })
+    assert.equal(strictGreen.status, 0, strictGreen.stdout + strictGreen.stderr)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合同出链反查、--archived 可展开', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notes-for-cli-'))
+  try {
+    write(root, 'packages/app/index.ts', 'export const x = 1\n')
+    write(root, 'docs/contracts/demo.md', '# demo\n\n[rej](../../notes/rejected/architecture/2026-12-04-no-redis.md)\n')
+    // 按字母序排在后面但 Owns 精确命中，必须排第 1
+    write(root, 'notes/implemented/architecture/2026-12-04-z-owner.md', '# Agent Note: z owner\n\nStatus: implemented\n\n> Owns: `packages/app/index.ts`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n')
+    // 字母序靠前但仅正文 ref 命中，应排在 Owns 与 rejected 之后
+    write(root, 'notes/implemented/feature/2026-11-01-a-ref.md', '# Agent Note: a ref\n\nStatus: implemented\n\n> Owns: `docs/contracts/demo.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n提到 `packages/app/index.ts`\n')
+    // rejected 命中（既可通过 ref 命中 index.ts，又被 demo.md 出链挂靠）
+    write(root, 'notes/rejected/architecture/2026-12-04-no-redis.md', '# Agent Note: no redis\n\nStatus: rejected — 不要双源\n\n## 问题\n\n影响 `packages/app/index.ts`\n')
+    // archived 命中，默认不该出现
+    write(root, 'notes/archived/feature/2026-09-01-old-noise.md', '# Agent Note: old noise\n\nStatus: implemented\nArchived: 2026-10-01\n\n## 问题\n\n提到 `packages/app/index.ts` 与 `docs/contracts/demo.md`\n')
+
+    // 仅在正文提过广域目录 `docs/` 或 `packages/` 的无关 Note，不得误命中具体单文件
+    write(root, 'notes/implemented/process/2026-11-05-broad-dir-noise.md', '# Agent Note: broad dir noise\n\nStatus: implemented\n\n> Owns: `checks/gates/foo.mjs`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n顺口提及 `docs/`、`docs/contracts/` 与 `packages/` 目录。\n')
+    // 合同显式挂链的 implemented Note（非 Owns），排序必须高于普通 ref
+    write(root, 'docs/contracts/demo.md', '# demo\n\n[rej](../../notes/rejected/architecture/2026-12-04-no-redis.md) · [core](../../notes/implemented/feature/2026-11-10-z-contract-core.md)\n')
+    write(root, 'notes/implemented/feature/2026-11-10-z-contract-core.md', '# Agent Note: z contract core\n\nStatus: implemented\n\n> Owns: `packages/app/other.ts`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n')
+    write(root, 'notes/implemented/feature/2026-11-02-b-plain-ref.md', '# Agent Note: b plain ref\n\nStatus: implemented\n\n> Owns: `packages/app/third.ts`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n提到 `docs/contracts/demo.md`。\n')
+
+    // 1. 查代码路径：默认仅活跃，排序 = Owns 精确 → rejected → 活跃 ref（广域 `packages/` 噪音不得命中）
+    const codeRes = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'packages/app/index.ts#sym', '--json'], { cwd: root, encoding: 'utf8' })
+    assert.equal(codeRes.status, 0, codeRes.stderr)
+    const codeHits = JSON.parse(codeRes.stdout)
+    assert.deepEqual(codeHits.map(item => item.file), [
+      'notes/implemented/architecture/2026-12-04-z-owner.md',
+      'notes/rejected/architecture/2026-12-04-no-redis.md',
+      'notes/implemented/feature/2026-11-01-a-ref.md',
+    ])
+    assert.deepEqual(codeHits.map(item => item.match), ['owns-exact', 'ref', 'ref'])
+
+    // 2. 加 --archived 后应附带归档记录在末尾
+    const archRes = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'packages/app/index.ts', '--archived', '--json'], { cwd: root, encoding: 'utf8' })
+    assert.equal(archRes.status, 0, archRes.stderr)
+    const archHits = JSON.parse(archRes.stdout)
+    assert.equal(archHits.length, 4)
+    assert.equal(archHits[3].file, 'notes/archived/feature/2026-09-01-old-noise.md')
+    assert.equal(archHits[3].lifecycle, 'archived')
+
+    // 3. 查合同页：Owns 置顶 → rejected → contract-link → 普通 ref（广域 `docs/` 噪音不得命中）
+    const docRes = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'docs/contracts/demo.md', '--json'], { cwd: root, encoding: 'utf8' })
+    assert.equal(docRes.status, 0, docRes.stderr)
+    const docHits = JSON.parse(docRes.stdout)
+    assert.deepEqual(docHits.map(item => item.file), [
+      'notes/implemented/feature/2026-11-01-a-ref.md',
+      'notes/rejected/architecture/2026-12-04-no-redis.md',
+      'notes/implemented/feature/2026-11-10-z-contract-core.md',
+      'notes/implemented/feature/2026-11-02-b-plain-ref.md',
+    ])
+    assert.deepEqual(docHits.map(item => item.match), ['owns-exact', 'contract-link', 'contract-link', 'ref'])
+
+    // 4. 目录带尾斜杠查询与不带尾斜杠结果完全一致（不丢 owns-prefix）
+    const dirNoSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'packages/app', '--json'], { cwd: root, encoding: 'utf8' })
+    const dirWithSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'packages/app/', '--json'], { cwd: root, encoding: 'utf8' })
+    assert.equal(dirNoSlash.status, 0, dirNoSlash.stderr)
+    assert.equal(dirWithSlash.status, 0, dirWithSlash.stderr)
+    const dirHitsNoSlash = JSON.parse(dirNoSlash.stdout)
+    const dirHitsWithSlash = JSON.parse(dirWithSlash.stdout)
+    assert.deepEqual(dirHitsWithSlash, dirHitsNoSlash)
+    assert.equal(dirHitsWithSlash[0].file, 'notes/implemented/architecture/2026-12-04-z-owner.md')
+    assert.equal(dirHitsWithSlash[0].match, 'owns-prefix')
+
+    // 5. --help 正常退出 0 且包含 --archived
+    const helpRes = spawnSync(process.execPath, [PROBE, '--help'], { cwd: root, encoding: 'utf8' })
+    assert.equal(helpRes.status, 0)
+    assert.match(helpRes.stdout, /--archived/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

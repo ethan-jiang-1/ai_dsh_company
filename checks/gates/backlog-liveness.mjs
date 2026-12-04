@@ -46,9 +46,12 @@ import { backlogLivenessProblems } from '../lib/backlog-liveness.mjs'
 //     删卡 + 索引行 → `verify: ALL PASS`。围栏命令、行内命令、`cd … && …`、`./node_modules/.bin/tsdown` 在 spec 正例里绿；
 //     只贴输出（`node:` 堆栈）、裸行在 spec 负例里红。spec 正负例 = tests/tools/backlog-liveness.spec.ts。
 //   已知边界：`git version …` / `npm ERR! …` 这类命令词+空格的 output 行仍可能过——门只查形状，语义靠人/盲审。
+// 2026-12-04（ADR 负知识闭环）：opened ≥ 2026-12-04 的任意归档问题卡（不做/消化/以后做/做）声明 `去向=rejected` 时，
+//   该行必须含解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件的 Markdown 链接（无链/inline code/自链/错目录均红；旧卡豁免）。
+//   负例留证 2026-12-04：tests/tools/backlog-liveness.spec.ts 四态负例 + 生效日前豁免正例 + tests/checks/gate-mutation.test.mjs 变异查杀全绿。
 export function run({ root, ok, fail }) {
   const problems = backlogLivenessProblems(join(root, '_backlog'))
   problems.length === 0
-    ? ok('backlog-liveness（制度目录/README、卡头、关闭判断、method 形状、递归索引、研究题两级索引、归档做卡去向、五道门门票/去向/审查、修复就绪证据节）')
+    ? ok('backlog-liveness（制度目录/README、卡头、关闭判断、method 形状、递归索引、研究题两级索引、归档去向 note/rejected、五道门门票/去向/审查、修复就绪证据节）')
     : fail('backlog-liveness', problems.join('；'))
 }

@@ -45,9 +45,9 @@ description: Use when finishing any non-trivial change before reporting it done,
    ③撞到运行态事实没（→ 调试阶梯 / Note / 升级 probe）。**三问全「无」也是合法答案，如实记。**
 5. **指针收口。** 改过的路径/符号/默认值，在所有**活文档**里的引用是否都指到现行家
    （门禁 `bare-path` / `md-links` 查得到的部分交给门禁，查不到的——散文里的描述、表格里的行——自己过一遍）。
-6. **改口检查。** 本轮若推翻/收窄了既有决定：旧 Note 是否已加「被…取代」指针（或 `git mv` 到
-   archived）、新 Note 的「输掉的方案」是否载明旧决定？只有新文、没有旧文回链 = 未收口
-   （规则 = notes/README §五）。机械面 = `pnpm notes:audit`（只读；硬项 = 取代缺回链 / 状态行）。
+6. **改口与 `rejected/` 复活核销检查。** 本轮若推翻/收窄了既有决定：旧 Note 是否已加「被…取代」指针（或 `git mv` 到
+   archived）、新 Note 的「输掉的方案」是否载明旧决定？同时核对本轮是否打破了受影响合同页挂出的 `notes/rejected/` 禁区或满足其 `## 重启条件`——若全量复活，必须吸收独有理由进新 `implemented/` Note、删除旧 `rejected/` 并同 diff 摘掉合同链；若局部复活，须收窄旧 `rejected/` 范围并互链。只有新文、没有旧文回链或复活核销 = 未收口
+   （规则 = notes/README §三/§五）。机械面 = `pnpm notes:audit --strict`（硬项含取代缺回链 / 孤儿 implemented / 零活 docs 入链 rejected / 状态行）。
 7. **反向检查**：被证伪的已落地切片**整片 revert**（实现+测试+docs+Note 同退），修正另起新条目。
    不做半 revert 的外科修补——半退留「文档说 A、代码是 B」的漂移态，结构门禁查 HEAD 不查语义一致，抓不住。
 8. **跑门禁（`push` 绿 ≠ 收口绿）**：`pnpm verify` + `pnpm test`（`set -o pipefail` 链；裸 `cmd | tail` 取的是 tail 的
@@ -69,7 +69,7 @@ description: Use when finishing any non-trivial change before reporting it done,
 - [ ] 语义审**按分级真跑过**（提审前已过 5 项硬自查；问题卡归档/门禁增改/跨模块收口已由**独立只读子代理盲审**且 blocker=0；先盲审再 `git mv` 归档），写出了审了什么、发现 N 条与处置——不是作者自签"已阅"。
 - [ ] 原定验收标准全部实质完成，**没有任何未完成验收项被改写进 Note `## 后果` 销账**；未覆盖缺口必须点名。
 - [ ] 收割三问逐问有答案（「无」也是答案，但必须回答）。
-- [ ] 改口检查过：若推翻/收窄旧决定，旧文有回链或已归档；`pnpm notes:audit` 无「取代缺回链」。
+- [ ] 改口与 `rejected/` 复活核销检查过：若推翻/收窄旧决定或复活 `rejected/` 禁区，旧文有回链/复活核销或已归档；`pnpm notes:audit --strict` 硬项为 0。
 - [ ] 被证伪的切片整片 revert（或明确说明为何不 revert）。
 - [ ] `pnpm verify` + `pnpm test` 全绿，且命令链用了 `set -o pipefail`（非 docs-only 已跑 `typecheck`/`lint`/`dup` + 受影响面 `pnpm smoke:surface` + 改动面增量覆盖，不留欠账）。
 - [ ] 发布类声明贴了 `release --check` 原始 READY 行 + commit SHA；没有就标「未发布/未执行」。

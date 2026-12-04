@@ -30,9 +30,9 @@ Separate confirmed facts from recommendations. A pending human choice keeps the 
 - `implementation` — a small authorized change with no RFC/Note; record the commit or contract;
 - `pending` — conclusion confirmed, downstream request left with the user; record `destination = user (YYYY-MM-DD)`;
 - `none` — no downstream artifact is needed; the card closes with the existing conclusion and `destination = none`.
-- `rejected` — the conclusion is "do not do it" and the negative knowledge still prevents a credible repeat; lands in `notes/rejected/`.
+- `rejected` — a tempting wrong direction was explicitly rejected and its reasons still prevent a credible repeat; lands in `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` and MUST be linked from its live `docs/` contract (`notes-supersession` + `backlog-liveness` enforced).
 
-**Destination** must be durable: a repository path (`notes/proposed/<file>` or `notes/implemented/<file>`), or `user (YYYY-MM-DD)` when the request is left with the user. "This reply" alone is not a destination unless the user decided in the same turn. At `待落地` the artifact does not exist yet: write the planned path as **inline code**, never a Markdown link (a link to a missing file turns `md-links` red). At close, switch it to a live relative link.
+**Destination** must be durable: a repository path (`notes/proposed/<class>/<file>`, `notes/implemented/<class>/<file>`, or `notes/rejected/<class>/<file>`), or `user (YYYY-MM-DD)` when the request is left with the user. "This reply" alone is not a destination unless the user decided in the same turn. At `待落地` the artifact does not exist yet: write the planned path as **inline code**, never a Markdown link (a link to a missing file turns `md-links` red). At close, switch it to a live relative Markdown link.
 
 ## 2. Submit the request
 
@@ -62,12 +62,23 @@ All three pass → `note`. One fails → `implementation` (commit/contract) or `
 
 | What you have | Home |
 |---|---|
-| one decision + losing alternatives + cost + one owner + one pin | `notes/implemented/`（[三边规则](../../notes/implemented/process/2026-11-30-notes-owner-anchored-edges.md)） |
-| approved, not implemented | `notes/proposed/` |
+| one decision + losing alternatives + cost + one owner + one pin | `notes/implemented/<class>/`（[三边规则](../../notes/implemented/process/2026-11-30-notes-owner-anchored-edges.md)） |
+| approved, not implemented | `notes/proposed/<class>/` |
+| explicitly rejected tempting wrong direction + evidence + restart conditions | `notes/rejected/<class>/` + live `docs/` contract link（[rejected 门牌](../../notes/rejected/AGENTS.md)） |
 | unconfirmed thinking | `_backlog/issues/` or `research/` |
 | present-tense facts / contracts / usage | `docs/` or code |
 | this round's evidence / commands / SHAs / coverage | commit / PR / `snapshots/receipts/` |
 | prompt wording tweak / local UI | no Note; commit message |
+
+**Four-exit negative-knowledge emission check (run before closing any issue):**
+
+| Graduation | When deliberation ruled out a tempting mistake that future agents would likely re-propose | Required emission & sync |
+|---|---|---|
+| **`不做`** | Meets [notes/rejected/AGENTS.md](../../notes/rejected/AGENTS.md) bar (explicitly rejected + still credible/tempting) | **Emit** `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` (problem, proposal, evidence, alternatives, restart conditions), link it on `> **结论/去向**：rejected — [...]`, and link it from its live `docs/` contract in the same diff (`backlog-liveness` + `notes-supersession` enforced). |
+| **`消化` / `以后做`** | Evidence/archaeology eliminated a tempting wrong direction (e.g., keep native behavior instead of inventing a subsystem) | **Do not bury in `none`**: if an active owner Note exists for the same decision, add it to that owner's `## 备选方案`; if it is an independent tempting route with no active owner, emit `notes/rejected/<class>/YYYY-MM-DD-<slug>.md`, hang it on its live `docs/` contract, and set `去向=rejected`. |
+| **`做`（`implemented`/`proposed`）** | (a) Same-topic losing options; or (b) a standalone tempting rejection that will be re-proposed independently | (a) Record same-topic options in the main Note's `## 备选方案`; (b) standalone major rejections may emit a companion `notes/rejected/<class>/...` linked from the live `docs/` contract. |
+
+**Three non-admission boundary anti-examples (do NOT put in `notes/rejected/`):** (1) **Shipped removal/disablement decisions** that change code/config with live `Owns`/`Pin` (e.g., `session-search-unmounted`, `no-shell-product-surface`) stay in `notes/implemented/`; (2) **same-topic alternatives already owned by an active `implemented/` Note** stay in its `## 备选方案`; (3) **overturned/obsolete proposals or disproved research prose** are deleted or archived in `_backlog/_archive/research/`.
 
 **Landing after the decision:**
 
@@ -75,6 +86,7 @@ All three pass → `note`. One fails → `implementation` (commit/contract) or `
 - approved and not yet implemented → the agent writes the RFC to `notes/proposed/` under the user's instruction, with `批准：` and `## 验收`;
 - approved and delivered in the same turn → write the Note to `notes/implemented/`;
 - conclusion not confirmed → keep the card active in `等人拍板`; do not close it as `已结`;
+- tempting wrong direction explicitly rejected and worth guarding against → `去向=rejected`; write `notes/rejected/<class>/YYYY-MM-DD-<slug>.md`, link it on the card's `结论/去向` line, and link it from its live `docs/` contract in the same diff;
 - no downstream artifact needed → `request: none`; record `destination = none`.
 
 **Done:** the request is presented to the user or submitted to the designated receiver, and its type and destination are recorded. The card may close when the conclusion is confirmed; a pending downstream acceptance does not block closure. Waiting for downstream processing is separate from an unresolved backlog question. Submission grants no implementation authority.

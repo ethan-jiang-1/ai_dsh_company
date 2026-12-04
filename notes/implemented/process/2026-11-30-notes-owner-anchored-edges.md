@@ -37,12 +37,10 @@ Status: implemented
 - **`Supersedes`**：写之前搜到的旧 owner。`notes/<lifecycle>/<class>/<file>.md`、`部分 <path>`（允许反引号与括号理由），或 `无`；
   `notes-supersession` 仍查回链，三边只是把“搜过了”留成纸面证据。
 
-只对 implemented 强制；proposed 用验收标准当 pin，rejected 冻结；`archived/` 冻结层不出边。
+只对 implemented 强制；proposed 用验收标准当 pin，rejected 以活 `docs/` 合同挂链为入口（不出三边）；`archived/` 冻结层不出边。
 日期切片已于 2026-11-30 退掉（回填 108/108 后无存在理由）；`Owns` 锚点同日认标题 slug（带空格的中文标题只能这样写）。
 
-**派生视图不建索引，算出来：** `pnpm notes:for <path>` 回答“改这个面之前该看哪几篇”（按 `Owns` + 正文链接，含 archived；
-是候选，不保证 0–3 篇）；`pnpm notes:drift` 回答“哪些 Note 的 owner 面在它最后一次编辑后变过”（git；未跟踪回退 mtime），
-pin 没了 / 零入链由 `notes:audit` 单独报。两者都是待读队列，不是 gate。
+**派生视图不建索引，算出来：** `pnpm notes:for <path>` 回答“改这个面之前该看哪几篇”（2026-12-04 升级见 [ADR 原生 SSOT Note](2026-12-04-adr-lineage-dsh-native-ssot.md)：默认仅查活跃树，`Owns` 精确/前缀置顶 + `rejected/` 护栏 + 合同出链反查，历史考古加 `--archived`）；`pnpm notes:drift` 回答“哪些 Note 的 owner 面在它最后一次编辑后变过”（git；未跟踪回退 mtime），pin 没了 / 零入链由 `notes:audit` 单独报。两者都是待读队列，不是 gate。
 
 **提示词面：** Note 写行为不变量，不抄文案。`content/**`（含 JSON/YAML 文本）、`presets/*/skills/**/SKILL.md` 与
 persona `prefix` 字符串是模型可见面，不写维护指针或 `notes/` 引用；`presets/*/agent.cordis.yml` 的 `# 注释` 不进模型，

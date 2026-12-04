@@ -42,7 +42,7 @@
 | `implementation` | 提交/合同，不建 Note——**只用于非材料性结论**；材料性结论用 `note`，或 `implementation` + 指向承载决定 Note 的链接（伞卡） | 交付同变更 |
 | `pending` | 用户（YYYY-MM-DD）持有 | 结论确认即可 |
 | `none` | 无下游载体（**写理由**） | 结论确认即可 |
-| `rejected` | `notes/rejected/`（负知识有防复犯价值） | 关闭同变更 |
+| `rejected` | `notes/rejected/<class>/YYYY-MM-DD-<slug>.md`（负知识有防复犯价值；`opened ≥ 2026-12-04` 须写活 Markdown 链接并同 diff 挂活 `docs/` 合同） | 关闭同变更 |
 
 `待落地` 时 Note/RFC 还不存在：去向写**计划路径 + inline code**（反引号），关闭时改 live 链接——直接链未来文件会让 `md-links` 红。写入时机归 [notes 规则](../notes/README.md)：`待落地` 只选载体，**不写** implemented Note。
 

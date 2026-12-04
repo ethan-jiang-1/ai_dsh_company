@@ -1,8 +1,10 @@
 # 内容宪章：按寿命分层，按成本抽象
 
-> **读法**：新增或修改角色、能力、方法、模板、流程、政策前先答第 5 节四问；本文件是归位与抽象层次的唯一合同（理由 = [落地 Note](../../notes/implemented/process/2026-11-10-content-charter.md)）。
-> 执行步骤住 [capability-addition-definition](../../.agents/skills/capability-addition-definition/SKILL.md)，机械不变量住 [checks/gates/](../../checks/gates/)，层内清点住 [content/README](../../packages/company-pack/content/README.md) 与 [manifest.json](../../packages/company-pack/content/manifest.json)。
-> 类型单一源 = [product-type Note](../../notes/implemented/architecture/2026-11-11-product-type-single-source.md)；方法契约 = [method Note](../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md)。
+> **读法**：新增/改角色、能力、方法、模板、流程、政策前先答第 5 节四问；本文件是归位与抽象唯一合同（[落地 Note](../../notes/implemented/process/2026-11-10-content-charter.md)）。
+> 步骤 = [capability-addition](../../.agents/skills/capability-addition-definition/SKILL.md)；门禁 = [checks/gates/](../../checks/gates/)；清点 = [content/README](../../packages/company-pack/content/README.md) · [manifest](../../packages/company-pack/content/manifest.json)。
+> 依据 = [product-type](../../notes/implemented/architecture/2026-11-11-product-type-single-source.md) · [method-contract](../../notes/implemented/feature/2026-11-11-method-contract-type-facts.md) · [generic-specific](../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md) ·
+> [delivery-mode](../../notes/implemented/architecture/2026-11-11-delivery-mode-axis.md) · [prd-headings](../../notes/implemented/architecture/2026-11-13-prd-headings-definition.md) ·
+> [business-software](../../notes/implemented/feature/2026-11-10-business-software-product-type.md) · [motion-product-type](../../notes/implemented/feature/2026-11-10-motion-product-type.md)。
 
 ## 1. 一句话
 
@@ -94,8 +96,4 @@
 
 ## 12. 指针
 
-- 操作步骤 = [capability-addition-definition skill](../../.agents/skills/capability-addition-definition/SKILL.md)
-- 机械不变量 = [checks/gates/](../../checks/gates/)（每门一文件，装配 = `checks/run-gates.mjs`）
-- 决策记忆 = [notes/](../../notes/README.md)（Note 的「归位」一节）
-- 层内放什么 = [content/README](../../packages/company-pack/content/README.md) + [manifest.json](../../packages/company-pack/content/manifest.json)
-- 文档层规范 = [docs/AGENTS.md](../AGENTS.md)
+步骤、门禁与层内清点见文首；决策记忆 = [notes/](../../notes/README.md)；文档规范 = [docs/AGENTS.md](../AGENTS.md)。

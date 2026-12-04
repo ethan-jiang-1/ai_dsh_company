@@ -4,6 +4,8 @@
 
 ## 活跃清单
 
+（2026-12-04 ADR 脉络、全仓统一找法与防漂移闭环卡已结归档：零改 `vendor/dsh/` 与 `notes/archived/`、守住 `73/74` 门禁封顶，落地仓根 `.rgignore` + `gitignore-shape` 守卫、首批 5 篇历史 `notes/rejected/` 示范护栏 + `notes-supersession` `rejectedOrphansDocs` 硬门禁、`docs/decisions.md` 原位 6 域重排 + 25 条纯归档现行 D 号活载体清偿 + `ledger-routing` 活载体强制、34 篇核心 Note 合同挂链 + 4 处活面漂移清零 + `adr-lookup-consistency.test.mjs`、`pnpm notes:for` 默认仅活跃/`Owns` 置顶/合同出链反查/`--archived` 开关、以及 `backlog-liveness` `去向=rejected` 前向解析 + `_backlog/methods/` 与 3 份核心技能闭环；两轮独立只读盲审 APPROVE（0 blocker）；去向 = [ADR 原生 SSOT Note](../../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md)，卡片见[归档](../_archive/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md)。）
+
 （2026-12-04 管理者友好对话体验与 DSH 原生减重卡已结归档：零改 `vendor/dsh/`，复用 `companySessionPulse` 增补单调 `delegationCount`（`stateVersion: 2`）+ 唯一 `deriveCompanySessionStage`，卸载 `HeroMotionOptions`、`CommandScopeHint`/`StrategyButton`/`MotionCommandDock` 按需显形、侧栏普通 CEO 留白且静默悬停并撤常驻培养菜单、HQ 总览待拍板与重点事项置顶并过滤碎聊、CEO persona 轻重自适应并经隔离真模型对照验证；两轮独立只读盲审 APPROVE（0 blocker）；去向 = [管理者友好 UX Note](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md)，卡片见[归档](../_archive/settled_issues/2026-12-04-manager-friendly-session-ux.md)。）
 
 （2026-12-03 零改 `vendor/dsh/` 定制空白新会话 Hero 标题卡已结归档：`DreamTeamHeroMark` Fragment + `styles.ts` `span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) + span { display: none }` 隐藏上游「探索未至之境 预览版」并同源消费 `companyIdentityStore` / `brand.name`；补齐 `brand.spec.ts`/`client-css.spec.ts`/`company-client-composition.spec.ts`/`company-client-lifecycle-and-surface.spec.ts`/`cdp-probe.mjs` 守卫与 `client-ui.md`/`src/README.md`；两轮独立只读盲审 APPROVE（0 blocker）；去向 = [Hero 标题定制 Note](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md)，卡片见[归档](../_archive/settled_issues/2026-12-03-hero-headline-brand-customization.md)。）
@@ -192,6 +194,8 @@ opened: YYYY-MM-DD
 
 ## 已知与未决
 
+- 历史 ADR 与否决边界核对（所属域合同挂链 + `pnpm notes:for <path>` + `docs/decisions.md` + `notes/rejected/` 目录树）：
+
 ## 方案与取舍
 
 ## 事实与读者
@@ -203,7 +207,9 @@ opened: YYYY-MM-DD
 
 ## 关闭条件
 
-## 落地证据（`去向=note|implementation` 必填）
+## 落地证据
+
+（`去向=note|implementation` 必填；精确标题 `## 落地证据`）
 
 - 改了哪些系统面（路径）：
 - 实跑命令与结果：
@@ -226,7 +232,7 @@ opened: YYYY-MM-DD
 
 按 [关闭条件](../README.md#关闭条件) 检查；翻转的守卫、谁翻、记录什么 = [章程](../README.md)「双轨状态生命周期」翻转表。需要后续处理的提交申请并记录去向；授权由用户裁决，RFC/Note 形态按 notes 规则。满足条件后写 `可关闭：是`，在卡顶补 `> **结论/去向**：<封闭值> — <落点>` 块、状态行补 `审查：`，并同次归档，不留活跃清单。
 
-- 有结论：`git mv` 进 [settled_issues](../_archive/settled_issues/README.md)，frontmatter `status: 已结`，卡顶补 `结论/去向` 块、状态行补 `审查：agent｜用户｜跳过 — 理由`（状态行只做镜像）。
+- 有结论：`git mv` 进 [settled_issues](../_archive/settled_issues/README.md)，frontmatter `status: 已结`，卡顶补 `结论/去向` 块、状态行补 `审查：agent｜用户｜跳过 — 理由`（状态行只做镜像）。若 `去向=rejected`（不做/消化/以后做/做均适用），必须用 Markdown 链接指向 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件并同 diff 挂入所属活 `docs/` 合同页（`backlog-liveness` + `notes-supersession` 双门强制）。
 - 用户叫停且无结论：进 [suspended_issues](../_archive/suspended_issues/README.md)，`status: 叫停`；重启需用户明确新决定。
 
 搬迁保留文件名和讨论正文，修相对链接，更新两边清单。frontmatter 不复制正文长说明：`status` 活跃用 `推敲中`、`待落地` 或 `等人拍板`，`opened` 为立卡日；离开时只改 `status`。🔒 卡只由用户判定触发，agent 不自行删卡或实施。

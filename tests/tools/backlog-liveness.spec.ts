@@ -556,4 +556,63 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(problems).toContain('_backlog/research/commented-banner/README.md:1 「已定性」缺「> 结论：」行')
     expect(problems).not.toContain('commented-banner/README.md:1 缺 frontmatter')
   })
+
+  // 2026-12-04（ADR 负知识闭环）：opened ≥ 2026-12-04 的任意归档问题卡（覆盖 不做/消化/以后做/做）
+  // 声明 `去向=rejected` 时，必须解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件；旧卡豁免。
+  it('enforces real notes/rejected/<class>/ target for settled issues with 去向=rejected from 2026-12-04', () => {
+    putNote('notes/rejected/architecture/2026-12-04-no-redis.md', '# Agent Note: no redis\n\nStatus: rejected — nope\n')
+    putNote('notes/rejected/bogus/2026-12-04-bad-class.md', '# Agent Note: bad class\n\nStatus: rejected — nope\n')
+    putNote('notes/rejected/architecture/2026-02-30-bad-date.md', '# Agent Note: bad date\n\nStatus: rejected — nope\n')
+    putNote('notes/implemented/architecture/2026-12-04-impl.md', '# Agent Note: impl\n\nStatus: implemented\n')
+
+    const settled = (opened: string, grad: string, dest: string) => [
+      '---',
+      'status: 已结',
+      `opened: ${opened}`,
+      '---',
+      '',
+      '# 归档卡',
+      `> 立卡：${opened} ｜ 状态：已结 ｜ 毕业：${grad} ｜ 可关闭：是 ｜ 审查：agent — ok`,
+      `> **结论/去向**：rejected — ${dest}`,
+    ].join('\n')
+
+    // 六类坏落点（均 opened = 2026-12-04，覆盖 不做/消化/以后做 + 非法 class + 非法日历日期）
+    put('_archive/settled_issues/2026-12-04-no-link.md', settled('2026-12-04', '不做', '`notes/rejected/architecture/2026-12-04-no-redis.md`'))
+    put('_archive/settled_issues/2026-12-04-self.md', settled('2026-12-04', '消化', '[自链](2026-12-04-self.md)'))
+    put('_archive/settled_issues/2026-12-04-wrong-dir.md', settled('2026-12-04', '以后做', '[错目录](../../../notes/implemented/architecture/2026-12-04-impl.md)'))
+    put('_archive/settled_issues/2026-12-04-missing.md', settled('2026-12-04', '不做', '[不存在](../../../notes/rejected/architecture/2026-12-04-ghost.md)'))
+    put('_archive/settled_issues/2026-12-04-bad-class.md', settled('2026-12-04', '不做', '[非法类](../../../notes/rejected/bogus/2026-12-04-bad-class.md)'))
+    put('_archive/settled_issues/2026-12-04-bad-date.md', settled('2026-12-04', '不做', '[非法日期](../../../notes/rejected/architecture/2026-02-30-bad-date.md)'))
+    // 合法落点（不做 与 消化 均绿）
+    put('_archive/settled_issues/2026-12-04-ok-nogo.md', settled('2026-12-04', '不做', '[否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)'))
+    put('_archive/settled_issues/2026-12-04-ok-absorbed.md', settled('2026-12-04', '消化', '[否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)'))
+    // 生效日前历史归档卡（2026-12-03）豁免
+    put('_archive/settled_issues/2026-12-03-grandfathered.md', settled('2026-12-03', '不做', '历史纯散文无链接'))
+
+    for (const file of [
+      '2026-12-04-no-link.md',
+      '2026-12-04-self.md',
+      '2026-12-04-wrong-dir.md',
+      '2026-12-04-missing.md',
+      '2026-12-04-bad-class.md',
+      '2026-12-04-bad-date.md',
+      '2026-12-04-ok-nogo.md',
+      '2026-12-04-ok-absorbed.md',
+      '2026-12-03-grandfathered.md',
+    ]) {
+      index('_archive/settled_issues', file)
+    }
+
+    const problems = check(root).join('\n')
+    expect(problems).toContain('2026-12-04-no-link.md')
+    expect(problems).toContain('2026-12-04-self.md')
+    expect(problems).toContain('2026-12-04-wrong-dir.md')
+    expect(problems).toContain('2026-12-04-missing.md')
+    expect(problems).toContain('2026-12-04-bad-class.md')
+    expect(problems).toContain('2026-12-04-bad-date.md')
+    expect(problems).toContain('未解析到 notes/rejected/<class>/YYYY-MM-DD-<slug>.md 真实文件')
+    expect(problems).not.toContain('2026-12-04-ok-nogo.md')
+    expect(problems).not.toContain('2026-12-04-ok-absorbed.md')
+    expect(problems).not.toContain('2026-12-03-grandfathered.md')
+  })
 })

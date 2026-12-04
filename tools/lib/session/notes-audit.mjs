@@ -59,10 +59,16 @@ export function noteStatus(text) {
     .find(row => /^(?:状态[:：]|Status:)/.test(row)) ?? null
 }
 
-/** 生命周期词：目录优先（implemented/archived），其余看状态行。 */
+/** POSIX 路径归一（跨平台统一 `/` 分隔符，防 Windows 反斜杠破坏前缀/目录判定）。 */
+const posixPath = p => normalize(String(p)).replaceAll('\\', '/')
+
+/** 生命周期词：目录优先（archived/implemented/rejected/proposed），其余看状态行。 */
 export function lifecycleOf(file, status) {
-  if (file.includes('/archived/')) return 'archived'
-  if (file.includes('/implemented/')) return 'implemented'
+  const norm = posixPath(file)
+  if (norm.includes('/archived/')) return 'archived'
+  if (norm.includes('/implemented/')) return 'implemented'
+  if (norm.includes('/rejected/')) return 'rejected'
+  if (norm.includes('/proposed/')) return 'proposed'
   return statusKind(status) === 'implemented' ? 'implemented' : 'other'
 }
 
@@ -74,13 +80,14 @@ function statusKind(status) {
   return /^(implemented|已交付|已消化)/i.test(body) ? 'implemented' : 'other'
 }
 
-/** Markdown 里指向 `.md` 的相对链接，解析为相对仓库根的路径（去 `#anchor`）。 */
+/** Markdown 里指向 `.md` 的相对链接，解析为相对仓库根的 POSIX 路径（去 `#anchor`，跳过围栏代码块与 HTML 注释示例）。 */
 export function noteLinks(file, text) {
   const out = new Set()
-  for (const m of String(text).matchAll(NOTE_LINK)) {
+  const baseDir = dirname(posixPath(file))
+  for (const m of maskFences(text).matchAll(NOTE_LINK)) {
     const href = m[1]
     if (/^(https?:|#|\/)/.test(href)) continue
-    out.add(normalize(join(dirname(file), href.replace(/#.*$/, ''))))
+    out.add(posixPath(join(baseDir, href.replace(/#.*$/, ''))))
   }
   return [...out]
 }
@@ -186,11 +193,11 @@ function mentionsBasename(text, basenameText) {
  * 返回 `{file, line, target}`。
  */
 export function supersessionBacklinks(notes) {
-  const byFile = new Map(notes.map(n => [normalize(n.file), n]))
+  const byFile = new Map(notes.map(n => [posixPath(n.file), n]))
   const seen = new Set()
   const out = []
   for (const note of notes) {
-    const file = normalize(note.file)
+    const file = posixPath(note.file)
     if (!file.includes('/implemented/')) continue
     const sourceName = basename(file, '.md')
     const masked = maskFences(note.text)
@@ -199,7 +206,7 @@ export function supersessionBacklinks(notes) {
       if (/(不|未|无|没有|无需|不必|不会)[^，。；\n]{0,8}取代/.test(line)) continue
       if (/被[^，。；\n]{0,60}取代/.test(line)) continue
       for (const m of line.matchAll(NOTE_LINK)) {
-        const target = normalize(join(dirname(file), m[1].replace(/#.*$/, '')))
+        const target = posixPath(join(dirname(file), m[1].replace(/#.*$/, '')))
         if (target === file || !byFile.has(target)) continue
         if (!target.includes('/implemented/')) continue
         if (mentionsBasename(byFile.get(target).text, sourceName)) continue
@@ -221,27 +228,37 @@ export function supersessionBacklinks(notes) {
 export function auditNotes(notes, options = {}) {
   const root = options.root ?? process.cwd()
   const exists = options.exists ?? existsSync
-  const byFile = new Map(notes.map(n => [normalize(n.file), n]))
-  const inbound = new Map(notes.map(n => [normalize(n.file), 0]))
+  const byFile = new Map(notes.map(n => [posixPath(n.file), n]))
+  const inbound = new Map(notes.map(n => [posixPath(n.file), 0]))
   const inboundMissing = supersessionBacklinks(notes)
 
   for (const note of notes) {
-    for (const target of noteLinks(note.file, note.text)) {
-      if (target === normalize(note.file)) continue
+    const src = posixPath(note.file)
+    // 只有活跃 implemented Note 计入 note→note 活入链（archived / rejected / proposed 均不替 implemented 续命）。
+    if (!src.includes('/implemented/')) continue
+    for (const target of noteLinks(src, note.text)) {
+      if (target === src) continue
       if (byFile.has(target)) inbound.set(target, inbound.get(target) + 1)
     }
   }
   // 2026-11-03（第六轮 D4-6）：`orphans` 只数 note→note 链接，会被读成"N 篇孤立"。同一批 Note 从
   // docs/_backlog/README 被点到时其实有人读。第二个口径 = 任何**当前**文档（不含归档）的入链。
-  const inboundAny = new Map(notes.map(n => [normalize(n.file), inbound.get(normalize(n.file)) ?? 0]))
+  // 2026-12-04：第三口径 `inboundDocs` 专计活 `docs/**/*.md` 入链，用于守卫活跃 `notes/rejected/`
+  // 必须挂回所属活合同/文档（仅自身/其它 Note/_backlog 均不算）。
+  const inboundAny = new Map(notes.map(n => [posixPath(n.file), inbound.get(posixPath(n.file)) ?? 0]))
+  const inboundDocs = new Map(notes.map(n => [posixPath(n.file), 0]))
   for (const doc of options.externalDocs ?? []) {
-    for (const target of noteLinks(normalize(doc.file), doc.text)) {
-      if (byFile.has(target)) inboundAny.set(target, (inboundAny.get(target) ?? 0) + 1)
+    const docFile = posixPath(doc.file)
+    const isLiveDocs = docFile.startsWith('docs/')
+    for (const target of noteLinks(docFile, doc.text)) {
+      if (!byFile.has(target)) continue
+      inboundAny.set(target, (inboundAny.get(target) ?? 0) + 1)
+      if (isLiveDocs) inboundDocs.set(target, (inboundDocs.get(target) ?? 0) + 1)
     }
   }
 
   const rows = notes.map(note => {
-    const file = normalize(note.file)
+    const file = posixPath(note.file)
     const status = noteStatus(note.text)
     const lifecycle = lifecycleOf(file, status)
     const receipt = receiptReasons(note.text)
@@ -259,13 +276,16 @@ export function auditNotes(notes, options = {}) {
       lines: note.text.split('\n').length,
       inbound: inbound.get(file) ?? 0,
       inboundAny: inboundAny.get(file) ?? 0,
+      inboundDocs: inboundDocs.get(file) ?? 0,
       outbound: links.length,
       receipt,
       hasDecision: hasDecisionSection(note.text),
       deadPaths: deadPaths(root, note.text, exists),
       verifyReceipts: verifyReceiptLines(note.text),
       missingBacklinks,
-      statusMismatch: file.includes('/implemented/') && statusKind(status) !== 'implemented',
+      statusMismatch: (file.includes('/implemented/') && statusKind(status) !== 'implemented')
+        || (file.includes('/rejected/') && !/^Status:\s*rejected\s+—\s+\S/.test(status ?? ''))
+        || (file.includes('/proposed/') && !/^Status:\s*proposed$/.test(status ?? '')),
       owns: edges.Owns === undefined ? undefined : edgeValue(edges.Owns),
       pin: edges.Pin === undefined ? undefined : edgeValue(edges.Pin),
       supersedes: edges.Supersedes === undefined ? undefined : edgeValue(edges.Supersedes),
@@ -287,6 +307,8 @@ export function auditNotes(notes, options = {}) {
     rows,
     summary: {
       implemented: rows.filter(row => row.lifecycle === 'implemented').length,
+      rejected: rows.filter(row => row.lifecycle === 'rejected').length,
+      proposed: rows.filter(row => row.lifecycle === 'proposed').length,
       archived: rows.filter(row => row.lifecycle === 'archived').length,
       receipts: pick(row => row.receipt.length > 0),
       noDecision: pick(row => row.lifecycle === 'implemented' && row.receipt.length === 0 && !row.hasDecision),
@@ -298,6 +320,7 @@ export function auditNotes(notes, options = {}) {
         .map(row => ({ file: row.file, links: row.missingBacklinks })),
       orphans: pick(row => row.lifecycle === 'implemented' && row.inbound === 0),
       orphansAnyDoc: pick(row => row.lifecycle === 'implemented' && row.inboundAny === 0),
+      rejectedOrphansDocs: pick(row => row.lifecycle === 'rejected' && row.inboundDocs === 0),
       statusMismatch: pick(row => row.statusMismatch),
       // `## 验证` 收据候选（存量工作表；新写由 notes-format 判红）
       verifyReceipts: rows
@@ -311,9 +334,9 @@ export function auditNotes(notes, options = {}) {
   }
 }
 
-/** 当前活跃阅读文档（根/测试/检查/包入口 + docs/** + _backlog 活区，不含 _archive 冻结区）。 */
+/** 当前活跃阅读文档（根/notes/测试/检查/包入口 + docs/** + _backlog 活区，不含 _archive 冻结区）。 */
 export function collectCurrentDocs(root) {
-  const out = ['AGENTS.md', 'README.md', 'tests/README.md', 'checks/README.md', 'packages/company-pack/README.md']
+  const out = ['AGENTS.md', 'README.md', 'notes/README.md', 'tests/README.md', 'checks/README.md', 'packages/company-pack/README.md']
     .filter(file => existsSync(join(root, file)))
     .map(file => ({ file, text: readFileSync(join(root, file), 'utf8') }))
   for (const dir of ['docs', '_backlog']) {

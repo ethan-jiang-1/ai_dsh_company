@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `ledger-routing`
 > Supersedes: 无
 
-> （2026-11-14 交付；批准：用户 2026-11-14 点名按卡落地；上游 = [决策台账跨仓对齐卡](../../../_backlog/_archive/settled_issues/2026-11-14-decision-ledger-unification.md)；决定号 = [D36](../../../docs/decisions.md#d36)；扩展自冻结决定 [ledger-routing-table](../../archived/process/2026-10-09-ledger-routing-table.md)；部分被 [2026-11-27-docs-16-file-standard-alignment.md](2026-11-27-docs-16-file-standard-alignment.md) 取代：台账真身升格至 `docs/decisions.md`、退役 8 行门牌）
+> （2026-11-14 交付；批准：用户 2026-11-14 点名按卡落地；上游 = [决策台账跨仓对齐卡](../../../_backlog/_archive/settled_issues/2026-11-14-decision-ledger-unification.md)；决定号 = [D36](../../../docs/decisions.md#d36)；扩展自冻结决定 [ledger-routing-table](../../archived/process/2026-10-09-ledger-routing-table.md)；部分被 [2026-11-27-docs-16-file-standard-alignment.md](2026-11-27-docs-16-file-standard-alignment.md) 取代：台账真身升格至 `docs/decisions.md`、退役 8 行门牌；部分被 [2026-12-04-adr-lineage-dsh-native-ssot.md](2026-12-04-adr-lineage-dsh-native-ssot.md) 取代：`## 现行决定` 支持多域 `### <领域>` 子表、强制现行行含非冻结活载体并收紧新 D 号准入）
 
 ## 决定
 
