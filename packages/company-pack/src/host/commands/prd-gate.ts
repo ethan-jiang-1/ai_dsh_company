@@ -157,13 +157,12 @@ function inspectDeliverablePath(path: string, cwd: string | undefined): Delivera
   if (slug === undefined || slug === '') {
     return { kind: 'unsafe', slug: 'deliverables', reason: '交付物路径缺少 <slug> 目录或回退到了 deliverables 根' }
   }
-  const canonicalRelInsideCompany = ['deliverables', ...segments.slice(1)].join('/')
   return {
     kind: 'target',
     slug,
     dir: `${companyRoot}/deliverables/${slug}`,
     companyRoot,
-    relInsideCompany: canonicalRelInsideCompany,
+    relInsideCompany,
   }
 }
 
