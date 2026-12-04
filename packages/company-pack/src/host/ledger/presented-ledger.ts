@@ -97,18 +97,32 @@ export function mergePresented(
 ): PresentedLedger {
   const paths: Record<string, boolean> = { ...ledger.paths }
   const slugs: Record<string, boolean> = { ...ledger.slugs }
+  let dirSlugs: Record<string, boolean> | undefined = ledger.dirSlugs === undefined ? undefined : { ...ledger.dirSlugs }
   let changed = false
   for (const value of observation.paths ?? []) {
     const rel = normalizeRel(value)
     if (rel === '') continue
     if (paths[rel] !== true) { paths[rel] = true; changed = true }
+    const match = /^\.dsh-company\/deliverables(?:-archive)?\/([^/]+)\/final\.md$/.exec(rel)
+    const dirSlug = match === null ? '' : slugFromDirName(match[1] ?? '')
+    if (dirSlug !== '') {
+      dirSlugs ??= {}
+      if (dirSlugs[dirSlug] !== true) { dirSlugs[dirSlug] = true; changed = true }
+    }
   }
   for (const value of observation.slugs ?? []) {
     if (value === '') continue
     if (slugs[value] !== true) { slugs[value] = true; changed = true }
   }
   if (!changed) return ledger
-  return { schema: 1, updatedAt: now.toISOString(), paths, slugs }
+  return {
+    schema: 1,
+    updatedAt: now.toISOString(),
+    paths,
+    slugs,
+    ...(dirSlugs === undefined ? {} : { dirSlugs }),
+    ...(ledger.dirVeto === undefined ? {} : { dirVeto: ledger.dirVeto }),
+  }
 }
 
 /** 从旧索引迁移 `presented`（兼容 0.3.10 及以前：false 也在索引里）。 */
@@ -248,6 +262,34 @@ export function auditTargetProblem(companyHome: string, rel: string): string | u
   return `审计目标不是普通文件（symlink/目录/越界）：${rel}`
 }
 
+/** 统一把一次人工审计结论应用到账本，供文件账本与 storage-domain 账本共用（BUG-457）。 */
+export function applyAuditToLedger(
+  companyHome: string,
+  base: PresentedLedger,
+  rel: string,
+  presented: boolean,
+  now: Date = new Date(),
+): PresentedLedger {
+  const paths: Record<string, boolean> = { ...base.paths, [rel]: presented }
+  let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
+  const rootRel = rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`) ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
+  const dirName = rel.split('/').slice(-2)[0] ?? ''
+  const dirSlug = slugFromDirName(dirName)
+  if (presented) {
+    const slug = presentedSlugOf(companyHome, rootRel, dirName)
+    if (slug !== '') {
+      next = {
+        ...next,
+        slugs: { ...next.slugs, [slug]: true },
+        ...(dirSlug === '' ? {} : { dirSlugs: Object.assign({}, next.dirSlugs, { [dirSlug]: true }) }),
+      }
+    }
+  } else if (dirName !== '') {
+    next = { ...next, dirVeto: Object.assign({}, next.dirVeto, { [dirName]: false }) }
+  }
+  return next
+}
+
 /**
  * 人侧交付审计：把一条 final.md 的 presented 结论写进账本（true/false），再重生成索引。
  * 这是 `presented=false` 的第一入口；不再要求用户手改 JSON。
@@ -274,27 +316,7 @@ export function setPresentedAudit(
       : `presented 账本损坏（${state.error}），未写` }
   }
   const base = state.status === 'ok' ? state.ledger : ensurePresentedLedger(companyHome, now).ledger
-  const paths: Record<string, boolean> = { ...base.paths, [rel]: presented }
-  // 保留 base 的 dirVeto/dirSlugs/未知字段（BUG-383 复审）：每次重写不能丢历史否决。
-  let next: PresentedLedger = { ...base, schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
-  // true 写 slug（归档后延续背书）；false 写目录否决（BUG-383），避免同 slug 新成品继承旧 false。
-  {
-    const rootRel = rel.startsWith(`${RUN_BUNDLE_PATHS.archive}/`) ? RUN_BUNDLE_PATHS.archive : RUN_BUNDLE_PATHS.deliverables
-    const dirName = rel.split('/').slice(-2)[0] ?? ''
-    const dirSlug = slugFromDirName(dirName)
-    if (presented) {
-      const slug = presentedSlugOf(companyHome, rootRel, dirName)
-      if (slug !== '') {
-        next = {
-          ...next,
-          slugs: { ...next.slugs, [slug]: true },
-          ...(dirSlug === '' ? {} : { dirSlugs: Object.assign({}, next.dirSlugs, { [dirSlug]: true }) }),
-        }
-      }
-    } else if (dirName !== '') {
-      next = { ...next, dirVeto: Object.assign({}, next.dirVeto, { [dirName]: false }) }
-    }
-  }
+  const next = applyAuditToLedger(companyHome, base, rel, presented, now)
   try {
     writePresentedLedger(companyHome, next)
   } catch (error) {

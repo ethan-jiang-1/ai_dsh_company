@@ -319,4 +319,31 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect((await callTool(host, ceo.agent, 'read', { path: 'x' })).isError).toBe(true)
     neighborGuardDispose()
   })
+
+  // 负例留证 2026-12-04：若 compliance-guards 的 parseDeliverableTarget/DRAFT_OWNER_BY_FILE 对路径与文件名大小写敏感 ⇒ macOS APFS 上用 .DSH-COMPANY/Deliverables/m1/FINAL.MD 或 drafts/PRD.MD 可绕过全部红线，BUG-467 红；忽略大小写匹配后绿。BUG-467
+  it('BUG-467：大小写混写的 .DSH-COMPANY/Deliverables/.../FINAL.MD 与 DRAFTS/PRD.MD 仍触发合规拦阻', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const cmo = await createScopedAgent(env, { id: 's-cmo-case', preset: 'cmo', cwd: workspace })
+    const vpEng = await createScopedAgent(env, { id: 's-vpeng-case', preset: 'vp-eng', cwd: workspace })
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+    disposers.push(() => pluginFiber.dispose())
+
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: cmo.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
+    await flushInjectTick()
+
+    const cmoUpperFinal = await callTool(host, cmo.agent, 'write', { file_path: '.DSH-COMPANY/Deliverables/m1/FINAL.MD' })
+    expect(cmoUpperFinal.isError).toBe(true)
+    expect(cmoUpperFinal.text).toContain('exclusively to CEO')
+
+    const cmoUpperPrd = await callTool(host, cmo.agent, 'write', { file_path: '.dsh-company/deliverables/m1/DRAFTS/PRD.MD' })
+    expect(cmoUpperPrd.isError).toBe(true)
+    expect(cmoUpperPrd.text).toContain('Ghostwriting blocked')
+
+    mkdirSync(join(workspace, '.dsh-company/deliverables/m-upper/drafts'), { recursive: true })
+    const vpEngUpperPrdNoMrd = await callTool(host, vpEng.agent, 'write', { file_path: '.DSH-COMPANY/deliverables/m-upper/DRAFTS/Prd.md' })
+    expect(vpEngUpperPrdNoMrd.isError).toBe(true)
+    expect(vpEngUpperPrdNoMrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
+  })
 })

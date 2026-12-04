@@ -8,32 +8,90 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { doorsFromSessions } from '../../lib/presence/doors.ts'
+import { canonicalPath } from '../run-bundle/paths.ts'
 
-/** 门投影需要的会话事实（api-session/added|removed|status 维护）。 */
+/** 门投影需要的会话事实（api-session/added|removed|status + 冷会话回填 + agent-preset/selected 维护）。 */
 interface DoorFact {
   readonly cwd: string
-  readonly agentPreset: string | undefined
+  agentPreset: string | undefined
   running: boolean
+}
+
+interface SessionQueryListLike {
+  listSessions?: () => Promise<readonly {
+    readonly header?: {
+      readonly id?: unknown
+      readonly cwd?: unknown
+      readonly origin?: unknown
+      readonly agentPreset?: unknown
+    }
+    readonly live?: boolean
+  }[]>
+}
+
+function normDoorCwd(raw: unknown): string {
+  return typeof raw === 'string' && raw !== '' ? canonicalPath(raw) : ''
 }
 
 /** 注册门投影监听与 `workspace_doors` 工具。 */
 export function registerWorkspaceDoors(ctx: Context): void {
   const doorFacts = new Map<string, DoorFact>()
+  const removedIds = new Set<string>()
+  let coldHydrated = false
+
   ctx.on('api-session/added', (summary) => {
     if (summary.origin === 'subagent') return // 只追根会话
-    doorFacts.set(String(summary.sessionId), {
-      cwd: String(summary.cwd ?? ''),
+    const sid = String(summary.sessionId)
+    removedIds.delete(sid)
+    doorFacts.set(sid, {
+      cwd: normDoorCwd(summary.cwd),
       agentPreset: typeof summary.projections?.values?.agentPreset === 'string'
         ? summary.projections.values.agentPreset
         : undefined,
       running: summary.running,
     })
   })
-  ctx.on('api-session/removed', (sessionId) => { doorFacts.delete(String(sessionId)) })
+  ctx.on('api-session/removed', (sessionId) => {
+    const sid = String(sessionId)
+    doorFacts.delete(sid)
+    removedIds.add(sid)
+  })
   ctx.on('api-session/status', (sessionId, running) => {
     const fact = doorFacts.get(String(sessionId))
     if (fact !== undefined) fact.running = running
   })
+  ctx.on('session/event', (session, event) => {
+    if ((event as { readonly type?: unknown } | undefined)?.type !== 'agent-preset/selected') return
+    const sid = (session as { readonly id?: unknown } | undefined)?.id
+    const preset = (event as { readonly data?: { readonly agentPreset?: unknown } } | undefined)?.data?.agentPreset
+    if (typeof sid !== 'string' || typeof preset !== 'string' || preset === '') return
+    const fact = doorFacts.get(sid)
+    if (fact !== undefined) fact.agentPreset = preset
+  })
+
+  const hydrateColdSessions = async (): Promise<void> => {
+    if (coldHydrated) return
+    const getService = (ctx as { get?: (name: string) => unknown }).get
+    const query = typeof getService === 'function' ? getService.call(ctx, 'sessionQuery') as SessionQueryListLike | undefined : undefined
+    if (typeof query?.listSessions !== 'function') return
+    coldHydrated = true
+    try {
+      const records = await query.listSessions()
+      for (const record of records) {
+        const header = record.header
+        if (header?.origin === 'subagent') continue
+        const sid = typeof header?.id === 'string' ? header.id : ''
+        if (sid === '' || removedIds.has(sid) || doorFacts.has(sid)) continue
+        const cwd = normDoorCwd(header?.cwd)
+        if (cwd === '') continue
+        doorFacts.set(sid, {
+          cwd,
+          agentPreset: typeof header?.agentPreset === 'string' && header.agentPreset !== '' ? header.agentPreset : undefined,
+          running: false,
+        })
+      }
+    } catch { /* intentional-fallback: sessionQuery 读失败保留现有实时门事实，不阻断工具 */ }
+  }
 
   ctx.tools.register(defineTool({
     name: 'workspace_doors',
@@ -68,8 +126,9 @@ export function registerWorkspaceDoors(ctx: Context): void {
       if (exec.agent === undefined) {
         return { hasDuplicate: false, rows: [] }
       }
-      // 用当前 agent 的 cwd 过滤门投影
-      const cwd = exec.agent.session?.header?.cwd ?? ''
+      await hydrateColdSessions()
+      // 用当前 agent 的规范化 cwd 过滤门投影（macOS symlink 别名同源匹配，BUG-462）
+      const cwd = normDoorCwd(exec.agent.session?.header?.cwd)
       const facts = [...doorFacts.entries()]
         .filter(([, fact]) => fact.cwd === cwd)
         .map(([sessionId, fact]) => ({ sessionId, cwd: fact.cwd, agentPreset: fact.agentPreset, running: fact.running }))

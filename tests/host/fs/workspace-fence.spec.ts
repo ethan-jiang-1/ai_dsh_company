@@ -264,6 +264,52 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     }
   })
 
+  // 负例留证 2026-12-04：若 wikiCache 按 cwd 永久缓存而不在 startup.json 变更/清空/删除时失效 ⇒ 同进程修改或撤回外置 wiki 路径仍沿用旧缓存，BUG-459 红；按 startup.json 状态戳失效后绿。BUG-459
+  it('BUG-459：startup.json 修改或撤销 wiki 字段时，同进程围栏立刻切换到新根或撤回放行', async () => {
+    const ws = join(root, 'ws-cache-inv')
+    const wikiOne = join(root, 'wiki-one')
+    const wikiTwo = join(root, 'wiki-two')
+    mkdirSync(join(ws, '.dsh-company'), { recursive: true })
+    mkdirSync(wikiOne, { recursive: true })
+    mkdirSync(wikiTwo, { recursive: true })
+    writeFileSync(join(wikiOne, 'index.md'), '# one\n')
+    writeFileSync(join(wikiTwo, 'index.md'), '# two\n')
+    const settingsPath = join(ws, '.dsh-company/startup.json')
+    writeFileSync(settingsPath, JSON.stringify({ v: 1, productType: null, deliveryMode: null, wiki: wikiOne }))
+
+    const ctx = new Context()
+    disposers.push(() => ctx.fiber.dispose())
+    const agentCtx = new Context()
+    disposers.push(() => agentCtx.fiber.dispose())
+    agentCtx.provide('agentPresets', { composedPreset: () => 'ceo' } as never)
+    ctx.provide('workingDirectory', { ensure: async () => ws } as never)
+    registerWorkspaceFence(ctx, {
+      contentDir: content,
+      packRoot: packDir,
+      methodsRoot: join(root, 'methods'),
+      attachmentsRoot: join(root, 'attachments'),
+    })
+    const listener: Listener = (exec, next) =>
+      (ctx as unknown as {
+        waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
+      }).waterfall(null, 'tools/pre-execute', exec, next)
+    const allow = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
+
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiOne, 'index.md') }), allow)).kind).toBe('allow')
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }), allow)).kind).toBe('deny')
+
+    // 改写 startup.json 切换到 wikiTwo（确保 mtime 与 size 随真实盘更新）
+    await new Promise(resolve => setTimeout(resolve, 15))
+    writeFileSync(settingsPath, JSON.stringify({ v: 1, productType: 'software', deliveryMode: null, wiki: wikiTwo }))
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }), allow)).kind).toBe('allow')
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiOne, 'index.md') }), allow)).kind).toBe('deny')
+
+    // 清空 wiki 后必须撤回 wikiTwo 放行
+    await new Promise(resolve => setTimeout(resolve, 15))
+    writeFileSync(settingsPath, JSON.stringify({ v: 1, productType: null, deliveryMode: null, wiki: null }))
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }), allow)).kind).toBe('deny')
+  })
+
   it('isCompanyPreset 覆盖六个角色 + 五个 support 档，其余 false', () => {
     for (const preset of ['ceo', 'cfo', 'cmo', 'coo', 'vp-eng', 'vp-sales', 'worker', 'worker-researcher', 'worker-orchestrator', 'quality-loop-producer', 'quality-loop-verifier']) {
       expect(isCompanyPreset(preset), preset).toBe(true)

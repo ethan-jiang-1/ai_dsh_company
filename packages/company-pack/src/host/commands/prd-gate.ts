@@ -81,8 +81,8 @@ function inspectDeliverablePath(path: string, cwd: string | undefined): Delivera
   const normPath = path.replaceAll('\\', '/')
   const isAbs = normPath.startsWith('/') || /^[A-Za-z]:\//.test(normPath)
   const rawNonEmpty = normPath.split('/').filter(part => part !== '' && part !== '.')
-  const rawCompanyIndex = rawNonEmpty.indexOf('.dsh-company')
-  const mentionsDeliverables = rawCompanyIndex !== -1 && rawNonEmpty[rawCompanyIndex + 1] === 'deliverables'
+  const rawCompanyIndex = rawNonEmpty.findIndex(part => part.toLowerCase() === '.dsh-company')
+  const mentionsDeliverables = rawCompanyIndex !== -1 && (rawNonEmpty[rawCompanyIndex + 1] ?? '').toLowerCase() === 'deliverables'
   const rawSlugHint = mentionsDeliverables ? (rawNonEmpty[rawCompanyIndex + 2] ?? 'deliverables') : 'deliverables'
 
   if (!isAbs && cwd === undefined) {
@@ -95,13 +95,13 @@ function inspectDeliverablePath(path: string, cwd: string | undefined): Delivera
   }
   const rootPrefix = rootMatch[1] ?? ''
   const rawParts = combined.slice(rootPrefix.length).split('/')
-  const companyIndex = rawParts.indexOf('.dsh-company')
+  const companyIndex = rawParts.findIndex(part => part.toLowerCase() === '.dsh-company')
   if (companyIndex === -1) return { kind: 'non-deliverable' }
 
   const afterParts = rawParts.slice(companyIndex + 1)
   const afterNonEmpty = afterParts.filter(part => part !== '' && part !== '.')
-  const combinedMentionsDeliverables = mentionsDeliverables || afterNonEmpty[0] === 'deliverables'
-  const slugHint = afterNonEmpty[0] === 'deliverables' && afterNonEmpty[1] !== undefined && afterNonEmpty[1] !== '..'
+  const combinedMentionsDeliverables = mentionsDeliverables || (afterNonEmpty[0] ?? '').toLowerCase() === 'deliverables'
+  const slugHint = (afterNonEmpty[0] ?? '').toLowerCase() === 'deliverables' && afterNonEmpty[1] !== undefined && afterNonEmpty[1] !== '..'
     ? afterNonEmpty[1]
     : rawSlugHint
   const relInsideCompany = afterParts.join('/')
@@ -148,7 +148,7 @@ function inspectDeliverablePath(path: string, cwd: string | undefined): Delivera
       ? { kind: 'unsafe', slug: slugHint, reason: (error as Error).message }
       : { kind: 'non-deliverable' }
   }
-  if (segments[0] !== 'deliverables') {
+  if ((segments[0] ?? '').toLowerCase() !== 'deliverables') {
     return combinedMentionsDeliverables
       ? { kind: 'unsafe', slug: slugHint, reason: '交付物路径经由 `..` 回退出了 deliverables 目录' }
       : { kind: 'non-deliverable' }
@@ -157,12 +157,13 @@ function inspectDeliverablePath(path: string, cwd: string | undefined): Delivera
   if (slug === undefined || slug === '') {
     return { kind: 'unsafe', slug: 'deliverables', reason: '交付物路径缺少 <slug> 目录或回退到了 deliverables 根' }
   }
+  const canonicalRelInsideCompany = ['deliverables', ...segments.slice(1)].join('/')
   return {
     kind: 'target',
     slug,
     dir: `${companyRoot}/deliverables/${slug}`,
     companyRoot,
-    relInsideCompany,
+    relInsideCompany: canonicalRelInsideCompany,
   }
 }
 

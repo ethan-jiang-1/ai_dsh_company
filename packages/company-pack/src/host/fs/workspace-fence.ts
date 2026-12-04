@@ -16,10 +16,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { existsSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
@@ -84,10 +85,22 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
   const attachmentsRoot = overrides.attachmentsRoot ?? join(resolveDshHome(), 'attachments')
   // 产品允许**外置 wiki**（workspace 外、只读可查，startup-prompt 的三档语义）。它不是别的公司盘，
   // 拦了就把「按 wiki 指引查」变成不可用 ⇒ 按会话工作区声明的指针放行（结果按 cwd 缓存，别每个调用读盘）。
-  const wikiCache = new Map<string, string | undefined>()
+  const wikiCache = new Map<string, { readonly stamp: string; readonly root: string | undefined }>()
+  const startupSettingsStamp = (cwd: string): string => {
+    try {
+      const st = lstatSync(join(cwd, RUN_BUNDLE_PATHS.startup))
+      return `${String(st.mtimeMs)}:${String(st.size)}:${String(st.ino)}`
+    } catch {
+      return 'missing'
+    }
+  }
   const wikiRootFor = overrides.wikiRootFor ?? ((cwd: string): string | undefined => {
+    const stamp = startupSettingsStamp(cwd)
     const cached = wikiCache.get(cwd)
-    if (cached !== undefined) return cached
+    if (cached !== undefined && cached.stamp === stamp) {
+      if (cached.root === undefined) return undefined
+      if (existsSync(cached.root)) return cached.root
+    }
     let root: string | undefined
     try {
       const value = readStartupSettings(cwd).wiki
@@ -105,8 +118,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         root = usable ? acceptableWhitelistRoot(resolved) : undefined
       }
     } catch { /* intentional-fallback: 读不到设置 = 没有外置 wiki，按界内处理 */ }
-    // 只缓存**成功解析**的结果：读失败/未配置不进缓存，用户补上 wiki 本进程即可生效（避免假阴性）。
-    if (root !== undefined) wikiCache.set(cwd, root)
+    wikiCache.set(cwd, { stamp, root })
     return root
   })
   const fenceLog = overrides.logger ?? companyLogger(ctx, 'workspace-fence')

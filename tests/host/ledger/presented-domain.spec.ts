@@ -7,6 +7,7 @@
  */
 // 负例留证 2026-11-23：去掉 presented-domain.ts 的 store 串行队列或 fileStore 临时文件 randomUUID() ⇒ BUG-346 并发写入丢更与 EEXIST 用例红；还原即绿。BUG-346
 // 负例留证 2026-12-04：若每次 createPresentedLedgerStore 重复 open(presentedDomain) 而不使用单次打开的 createPresentedLedgerOpener ⇒ 第二 workspace 抛 already-open，BUG-466 红；共享句柄按 workspace 分仓后绿。BUG-466
+// 负例留证 2026-12-04：若 presented-domain 的 ledgerRecordSchema/stateFromRecord/auditLedger/mergePresented 丢弃 dirVeto/dirSlugs/meta 自定义 slug ⇒ 人工审计 false 归档翻案与 mergePresented 抹除旧否决，BUG-457 红；统一透传后绿。BUG-457
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -216,5 +217,39 @@ describe('presented domain v3', () => {
     await recordLedger(storeB, { paths: [rel] })
     expect(storeA.read().status).toBe('missing')
     expect((storeB.read() as { status: 'ok'; ledger: { paths: Record<string, boolean> } }).ledger.paths[rel]).toBe(true)
+  })
+
+  it('BUG-457：domain ledger 保留 dirVeto / dirSlugs / meta 自定义 slug，且 recordLedger 不抹除已有 dirVeto', async () => {
+    const domain = fakeDomain()
+    const store = await domainStoreWith({ open: async () => domain.handle })
+    await ensureLedger(store)
+    const dir = '2026-12-04-alpha'
+    const alphaFinal = `${RUN_BUNDLE_PATHS.deliverables}/${dir}/final.md`
+    const betaDir = '2026-12-04-beta'
+    const betaFinal = `${RUN_BUNDLE_PATHS.deliverables}/${betaDir}/final.md`
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, dir), { recursive: true })
+    mkdirSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, betaDir), { recursive: true })
+    writeFileSync(join(env.workspace, alphaFinal), '# alpha\n')
+    writeFileSync(join(env.workspace, betaFinal), '# beta\n')
+    writeFileSync(join(env.workspace, RUN_BUNDLE_PATHS.deliverables, dir, 'meta.md'), 'slug: custom-alpha\nkickoff: 2026-12-04\ntype: decision\nresult: accepted\n')
+
+    const t1 = await auditLedger(env.workspace, store, alphaFinal, true)
+    expect(t1.ledger?.slugs['custom-alpha']).toBe(true)
+    expect(t1.ledger?.dirSlugs?.alpha).toBe(true)
+
+    const f1 = await auditLedger(env.workspace, store, alphaFinal, false)
+    expect(f1.ledger?.dirVeto?.[dir]).toBe(false)
+
+    // 再触发另一个交付物 recordLedger，不得抹除 alpha 的 dirVeto 与 dirSlugs
+    const r2 = await recordLedger(store, { paths: [betaFinal], slugs: ['beta'] })
+    expect(r2.ledger?.dirVeto?.[dir]).toBe(false)
+    expect(r2.ledger?.dirSlugs?.alpha).toBe(true)
+
+    const persisted = store.read()
+    expect(persisted.status).toBe('ok')
+    if (persisted.status === 'ok') {
+      expect(persisted.ledger.dirVeto?.[dir]).toBe(false)
+      expect(persisted.ledger.dirSlugs?.alpha).toBe(true)
+    }
   })
 })

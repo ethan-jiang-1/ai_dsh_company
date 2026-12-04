@@ -25,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 import { canonicalOf } from '../workspace/dangerous-roots.ts'
 import {
+  applyAuditToLedger,
   auditRelPath,
   auditTargetProblem,
   emptyPresentedLedger,
@@ -45,6 +46,8 @@ const ledgerRecordSchema = z.object({
   updatedAt: z.string(),
   paths: z.record(z.string(), z.boolean()),
   slugs: z.record(z.string(), z.boolean()),
+  dirSlugs: z.record(z.string(), z.boolean()).optional(),
+  dirVeto: z.record(z.string(), z.boolean()).optional(),
 })
 
 export const presentedDomain = defineDomain({
@@ -74,6 +77,11 @@ export interface PresentedLedgerStore {
   close(): void
 }
 
+function isBoolMap(value: unknown): value is Record<string, boolean> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    && Object.values(value as Record<string, unknown>).every(entry => typeof entry === 'boolean')
+}
+
 function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
   if (record === null || typeof record !== 'object' || Array.isArray(record)) {
     return { status: 'corrupt', path, error: '记录不是对象' }
@@ -81,15 +89,15 @@ function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
   const value = record as Record<string, unknown>
   if (value.schema !== 1
     || typeof value.updatedAt !== 'string'
-    || typeof value.paths !== 'object' || value.paths === null || Array.isArray(value.paths)
-    || typeof value.slugs !== 'object' || value.slugs === null || Array.isArray(value.slugs)) {
+    || !isBoolMap(value.paths)
+    || !isBoolMap(value.slugs)) {
     return { status: 'corrupt', path, error: '记录形状不符（schema/paths/slugs）' }
   }
-  const paths = value.paths as Record<string, unknown>
-  const slugs = value.slugs as Record<string, unknown>
-  if (!Object.values(paths).every(entry => typeof entry === 'boolean')
-    || !Object.values(slugs).every(entry => typeof entry === 'boolean')) {
-    return { status: 'corrupt', path, error: 'paths/slugs 含非布尔值' }
+  if (value.dirSlugs !== undefined && !isBoolMap(value.dirSlugs)) {
+    return { status: 'corrupt', path, error: 'invalid dirSlugs map' }
+  }
+  if (value.dirVeto !== undefined && !isBoolMap(value.dirVeto)) {
+    return { status: 'corrupt', path, error: 'invalid dirVeto map' }
   }
   return {
     status: 'ok',
@@ -97,8 +105,10 @@ function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
     ledger: {
       schema: 1,
       updatedAt: value.updatedAt,
-      paths: paths as Record<string, boolean>,
-      slugs: slugs as Record<string, boolean>,
+      paths: value.paths,
+      slugs: value.slugs,
+      ...(value.dirSlugs === undefined ? {} : { dirSlugs: value.dirSlugs }),
+      ...(value.dirVeto === undefined ? {} : { dirVeto: value.dirVeto }),
     },
   }
 }
@@ -320,12 +330,7 @@ export async function auditLedger(
       return { warning: `presented 账本损坏（${'error' in state ? state.error : '未知'}），未写` }
     }
     const base = state.status === 'ok' ? state.ledger : (await ensureLedgerUnlocked(store, now)).ledger
-    const paths: Record<string, boolean> = { ...base.paths, [rel]: presented }
-    let next: PresentedLedger = { schema: 1, updatedAt: now.toISOString(), paths, slugs: base.slugs }
-    if (presented) {
-      const slug = rel.split('/')[2] ?? ''
-      if (slug !== '') next = { ...next, slugs: { ...next.slugs, [slug.replace(/^\d{4}-\d{2}-\d{2}-/, '')]: true } }
-    }
+    const next = applyAuditToLedger(workspace, base, rel, presented, now)
     const written = await store.write(next)
     return written.ledger === undefined ? { warning: written.warning ?? 'presented 账本写入失败' } : { ledger: next, path: rel }
   })

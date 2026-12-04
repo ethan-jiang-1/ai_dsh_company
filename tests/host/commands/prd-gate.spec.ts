@@ -345,4 +345,31 @@ describe('registerPrdGate', () => {
     expect(gateToolCall({ name: 'present', arguments: null, agent: undefined }, { ...goodCheck, readFile: texts({}) })).toBeUndefined()
     expect(gateToolCall({ name: 'present', arguments: { files: 'bad' }, agent: undefined }, { ...goodCheck, readFile: texts({}) })).toBeUndefined()
   })
+
+  // 负例留证 2026-12-04：若 prd-gate.ts inspectDeliverablePath 对 .dsh-company/deliverables 大小写敏感 ⇒ 大小写混写路径在 APFS 绕过 present 前置闸门，BUG-467 红；忽略大小写识别后绿。BUG-467
+  it('BUG-467：大小写混写 .DSH-COMPANY/Deliverables/demo/FINAL.MD 仍被 prd-gate 拦截并执行校验', () => {
+    const { workspace, cleanup } = fixture({
+      meta: 'slug: demo\nnumbering: identity\n',
+      prd: '# PRD\n\nno req ids\n',
+    })
+    try {
+      const { readFileSync: rfs } = process.getBuiltinModule('node:fs')
+      const verdict = gateToolCall(
+        {
+          name: 'present',
+          cwd: workspace,
+          arguments: { files: [{ path: '.DSH-COMPANY/Deliverables/2026-11-13-demo/FINAL.MD' }] },
+        },
+        {
+          check: validateProductDocs,
+          readFile: (root, rel) => {
+            try { return { kind: 'text', text: rfs(join(root, rel), 'utf8') } } catch { return { kind: 'missing' } }
+          },
+        },
+      )
+      expect(verdict?.kind).toBe('deny')
+    } finally {
+      cleanup()
+    }
+  })
 })

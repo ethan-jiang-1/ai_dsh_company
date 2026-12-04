@@ -126,15 +126,16 @@ function parseDeliverableTarget(rawPath: string, cwd: string | undefined): Parse
     ? absPath.replaceAll('\\', '/')
     : posix.normalize(rawPath.replaceAll('\\', '/'))
   ).replace(/\/+/g, '/')
-  const marker = `${RUN_BUNDLE_PATHS.deliverables}/`
-  const idx = norm.indexOf(marker)
+  const marker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
+  const idx = norm.toLowerCase().indexOf(marker)
   if (idx === -1) return undefined
   const rest = norm.slice(idx + marker.length)
   const parts = rest.split('/').filter(Boolean)
   if (parts.length < 2) return undefined
   const slug = parts[0] as string
-  const isFinal = parts.length === 2 && parts[1] === 'final.md'
-  const draftFile = parts.length === 3 && parts[1] === 'drafts' ? parts[2] : undefined
+  const leaf = (parts[1] ?? '').toLowerCase()
+  const isFinal = parts.length === 2 && leaf === 'final.md'
+  const draftFile = parts.length === 3 && leaf === 'drafts' ? (parts[2] as string).toLowerCase() : undefined
   return { slug, isFinal, draftFile, absPath }
 }
 

@@ -11,12 +11,16 @@
  * 负例留证 2026-11-03：删掉 `workspace-doors.ts` 的 `if (summary.origin === 'subagent') return`（只追根会话）
  *   → `× subagent 会话不进门投影（只追根会话）` 红（委派 child 被当成第二扇 CEO 门）；还原 → 4 passed。
  */
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { registerWorkspaceDoors } from '../../../packages/company-pack/src/host/workspace/workspace-doors.ts'
 
 // 负例留证 2026-11-03：删掉 workspace-doors.ts 的 `if (summary.origin === 'subagent') return`（BUG-002 只追根会话）
 // → 「subagent 会话不进门投影」用例红（委派 child 被当成第二扇 CEO 门）；还原 → 4 passed。
+// 负例留证 2026-12-04：若 registerWorkspaceDoors 不补扫冷持久会话、不监听 agent-preset/selected、也不规范化 cwd ⇒ 重启后漏冷双门、重选 preset 不刷新、symlink 路径失配，BUG-462 红；全补齐后绿。BUG-462
 
 const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -112,5 +116,38 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
     const value = await tools[0]!.execute({}, execFor('/ws/a')) as { rows: { preset?: string, sessionCount: number }[] }
     expect(value.rows).toContainEqual({ sessionCount: 1, duplicateWarning: false })
     expect(value.rows).toContainEqual({ preset: '(未选 preset)', sessionCount: 1, duplicateWarning: false })
+  })
+
+  it('BUG-462：补采冷持久化根会话、响应 agent-preset/selected 重选并规范化 symlink cwd', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'doors-sym-'))
+    try {
+      const realWs = join(dir, 'real-ws')
+      const linkWs = join(dir, 'link-ws')
+      mkdirSync(realWs, { recursive: true })
+      symlinkSync(realWs, linkWs)
+
+      const { ctx, emit, tools } = fakeCtx()
+      ctx.provide('sessionQuery', {
+        listSessions: async () => [
+          { header: { id: 'cold-ceo', cwd: linkWs, origin: 'human', agentPreset: 'ceo' }, live: false },
+          { header: { id: 'cold-sub', cwd: realWs, origin: 'subagent', agentPreset: 'ceo' }, live: false },
+        ],
+      } as never)
+      registerWorkspaceDoors(ctx)
+
+      // 活体另一扇通过 symlink cwd 启动为 vp-eng，随后在 session/event 中切选为 ceo
+      emit('api-session/added', added('live-s2', realWs, 'vp-eng'))
+      const before = await tools[0]!.execute({}, execFor(linkWs)) as { hasDuplicate: boolean; rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }> }
+      expect(before.hasDuplicate).toBe(false)
+      expect(before.rows).toContainEqual({ preset: 'ceo', sessionCount: 1, duplicateWarning: false })
+      expect(before.rows).toContainEqual({ preset: 'vp-eng', sessionCount: 1, duplicateWarning: false })
+
+      emit('session/event', { id: 'live-s2' }, { type: 'agent-preset/selected', data: { agentPreset: 'ceo' } })
+      const after = await tools[0]!.execute({}, execFor(linkWs)) as { hasDuplicate: boolean; rows: Array<{ preset?: string; sessionCount: number; duplicateWarning: boolean }> }
+      expect(after.hasDuplicate).toBe(true)
+      expect(after.rows).toEqual([{ preset: 'ceo', sessionCount: 2, duplicateWarning: true }])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
