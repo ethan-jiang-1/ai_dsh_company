@@ -53,6 +53,12 @@ import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './tab
 import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
 import { createComposeIntentStore, type ComposeIntentStore } from './cultivation/compose-intent-store.ts'
+import { hasActiveCompanySession } from './data/workspace-text.ts'
+import {
+  clearHiddenWorkshopSidebarRows,
+  isWorkshopSessionTitle,
+  syncHiddenWorkshopSidebarRows,
+} from './ux/workshop-sessions.ts'
 
 /** Required services: the slot registry plus the remote namespace we read. */
 export const inject = ['slots', 'remote', 'sessions', 'locale']
@@ -293,6 +299,11 @@ function registerWaveW2Showcase(
         })
       },
       openCultivation: (context) => {
+        if (!hasActiveCompanySession(scoped.sessions.list.getSnapshot() as Parameters<typeof hasActiveCompanySession>[0])) {
+          deps.composeIntentStore.clear()
+          deps.openHq('cultivation', context?.roleId === undefined ? undefined : { cultivationRole: context.roleId })
+          return
+        }
         if (context?.filePath !== undefined && context.filePath.trim() !== '') {
           deps.composeIntentStore.publish({ filePath: context.filePath, target: 'hq' })
         }
@@ -408,11 +419,18 @@ function registerTitle(ctx: ClientContext): void {
         const root = document.documentElement
         if (result.role === undefined) delete root.dataset.wkRole
         else root.dataset.wkRole = result.role
+        const workshopIds: string[] = []
+        for (const [id, entry] of Object.entries(state.byId)) {
+          if (entry && (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle))) {
+            workshopIds.push(id)
+          }
+        }
+        syncHiddenWorkshopSidebarRows(workshopIds)
       }
       update()
       const offList = list.subscribe(update)
       const offLocale = ctx.on('locale/change', update)
-      return () => { offList(); offLocale() }
+      return () => { offList(); offLocale(); clearHiddenWorkshopSidebarRows() }
     })
   })
 }

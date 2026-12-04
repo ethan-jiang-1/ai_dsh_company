@@ -15,6 +15,7 @@ import { takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
 import { CULTIVATION_ROLES, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import {
   pickSessionTurn,
+  pickSessionTurnByMessageId,
   type CultivationContextRef,
   type SessionEventLike,
   type SessionTurnPick,
@@ -90,7 +91,11 @@ export type FollowLike = (
 export interface CultivationContextSources {
   readonly listSessions: (currentSessionId: string, targetRole?: string) => ContextSourceResult<ContextSessionRow>
   readonly listDeliverables: (sessionId: string, signal: AbortSignal) => Promise<ContextSourceResult<ContextDeliverableRow>>
-  readonly readPreview: (row: ContextSessionRow, signal: AbortSignal) => Promise<SessionPreviewResult>
+  readonly readPreview: (
+    row: ContextSessionRow,
+    signal: AbortSignal,
+    options?: { readonly messageId?: string },
+  ) => Promise<SessionPreviewResult>
 }
 
 const isMode = (value: unknown): value is SubagentMode =>
@@ -260,7 +265,7 @@ export function projectContextDeliverables(
  */
 export async function readSessionPreview(
   follow: FollowLike,
-  ref: Pick<CultivationContextRef, 'ref' | 'parentSessionId' | 'mode' | 'turn'>,
+  ref: Pick<CultivationContextRef, 'ref' | 'parentSessionId' | 'mode' | 'turn'> & { readonly messageId?: string },
   signal: AbortSignal,
   timeoutMs = 8_000,
   language: CultivationLanguage = 'zh',
@@ -271,18 +276,21 @@ export async function readSessionPreview(
   const address = ref.parentSessionId === undefined
     ? { kind: 'session', sessionId: ref.ref }
     : { kind: 'subagent', parentSessionId: ref.parentSessionId, childSessionId: ref.ref, mode: ref.mode ?? 'unknown' }
+  const wantsMessage = ref.messageId !== undefined && ref.messageId !== ''
   try {
     for await (const frame of follow({
       address,
-      maxMessages: 40,
-      turnWindow: { minMessages: 8, minTurns: 3 },
+      maxMessages: wantsMessage ? 400 : 40,
+      turnWindow: wantsMessage ? { minMessages: 40, minTurns: 20 } : { minMessages: 8, minTurns: 3 },
       // 不传 assistantStream（schema 只接受 true/缺席；false 会被 wire boundary 拒）。
     }, combined)) {
       if (frame.type !== 'snapshot') continue
       const events = (frame.records ?? [])
         .map(record => record.event)
         .filter((event): event is SessionEventLike => event !== undefined)
-      const turn = pickSessionTurn(events, ref.turn, language)
+      const turn = wantsMessage
+        ? pickSessionTurnByMessageId(events, ref.messageId!, language)
+        : pickSessionTurn(events, ref.turn, language)
       return turn === null
         ? { ok: false, problem: copy.contextNoText }
         : { ok: true, turn }
@@ -330,7 +338,13 @@ export function makeCultivationContextSources(options: {
         return { ok: false, problem: copy.contextCatalogReadFailed(error instanceof Error ? error.message : String(error)) }
       }
     },
-    readPreview: async (row, signal) => readSessionPreview(options.follow, row.ref, signal, options.timeoutMs, currentLang()),
+    readPreview: async (row, signal, opts) => readSessionPreview(
+      options.follow,
+      opts?.messageId === undefined ? row.ref : { ...row.ref, messageId: opts.messageId },
+      signal,
+      options.timeoutMs,
+      currentLang(),
+    ),
   }
 }
 

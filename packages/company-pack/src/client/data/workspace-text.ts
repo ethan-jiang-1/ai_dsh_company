@@ -5,6 +5,7 @@
 // 这里收成一台：状态机三种（loading / unreadable / ready），刷新交给 refreshMs + reload。
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
@@ -210,4 +211,28 @@ export function collectNonCompanySessionIds(
     if (parentExcluded || explicitNonCompanyChild) excluded.add(id)
   }
   return excluded
+}
+
+/** 判断客户端快照里是否存在活跃且未归档的非工坊公司主/角色会话（供培养上下文入口守卫，BUG-469）。 */
+export function hasActiveCompanySession(
+  snapshot: {
+    readonly byId: Readonly<Record<string, {
+      readonly id?: unknown
+      readonly origin?: unknown
+      readonly title?: unknown
+      readonly displayTitle?: unknown
+      readonly projectionValues?: Readonly<Record<string, unknown>>
+    } | undefined>>
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
+  },
+  archivedIds: ReadonlySet<string> = new Set(),
+): boolean {
+  for (const [id, entry] of Object.entries(snapshot.byId)) {
+    if (!entry || entry.origin === 'subagent' || archivedIds.has(id)) continue
+    if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) continue
+    const preset = snapshot.projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
+    if (isNonCompanyPreset(preset)) continue
+    return true
+  }
+  return false
 }

@@ -249,3 +249,42 @@ describe('projectContextSessions 作用域 fail-closed（BUG-366）', () => {
     expect(ids).toEqual(['current', 'same'])
   })
 })
+
+// 负例留证 2026-12-04：若 readSessionPreview 忽略 messageId 直接调用 pickSessionTurn 取最后一轮 ⇒ 从历史回复点的培养永远附带成最后一轮，BUG-468 红；按 messageId 命中对应轮次后绿。BUG-468
+describe('readSessionPreview 按 messageId 精确选轮（BUG-468）', () => {
+  it('BUG-468：传入早期回复 messageId 时摘取该消息所在轮而非最后一轮', async () => {
+    const seenRequests: Array<{ maxMessages: number }> = []
+    const follow: FollowLike = async function* (req) {
+      seenRequests.push({ maxMessages: req.maxMessages })
+      yield {
+        type: 'snapshot',
+        records: [
+          { event: { type: 'turn/start', time: '2026-12-04T01:00:00Z', data: { turn: 1 } } },
+          { event: { type: 'user/message', time: '2026-12-04T01:00:01Z', data: { turn: 1, source: { kind: 'user' }, content: [{ type: 'text', text: '第一轮问题' }] } } },
+          { event: { type: 'assistant/message', time: '2026-12-04T01:00:02Z', data: { turn: 1, message: { id: 'msg-turn-1', content: [{ type: 'text', text: '第一轮答复' }] } } } },
+          { event: { type: 'turn/start', time: '2026-12-04T02:00:00Z', data: { turn: 2 } } },
+          { event: { type: 'user/message', time: '2026-12-04T02:00:01Z', data: { turn: 2, source: { kind: 'user' }, content: [{ type: 'text', text: '最新第二轮' }] } } },
+          { event: { type: 'assistant/message', time: '2026-12-04T02:00:02Z', data: { turn: 2, message: { id: 'msg-turn-2', content: [{ type: 'text', text: '最新答复' }] } } } },
+        ],
+      }
+    }
+    const sources = makeCultivationContextSources({
+      getSessions: () => [row({ sessionId: 'current', cwd: '/ws' })],
+      follow,
+      readCatalog: async () => ({ ok: false, reason: 'missing' }),
+    })
+    const sessions = sources.listSessions('current')
+    expect(sessions.ok).toBe(true)
+    if (!sessions.ok) return
+    const preview = await (sources.readPreview as (r: unknown, s: AbortSignal, o?: { readonly messageId?: string }) => Promise<{ ok: boolean; turn?: { turn: number; text: string } }>)(
+      sessions.value[0]!,
+      new AbortController().signal,
+      { messageId: 'msg-turn-1' },
+    )
+    expect(preview.ok).toBe(true)
+    expect(preview.turn?.turn).toBe(1)
+    expect(preview.turn?.text).toContain('第一轮答复')
+    expect(preview.turn?.text).not.toContain('最新答复')
+    expect(seenRequests[0]?.maxMessages).toBeGreaterThanOrEqual(200)
+  })
+})

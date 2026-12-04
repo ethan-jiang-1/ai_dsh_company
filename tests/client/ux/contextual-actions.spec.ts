@@ -13,6 +13,7 @@ import {
 } from '../../../packages/company-pack/src/client/ux/contextual-actions.tsx'
 import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { registerWaveS1Ux, S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
+import { createComposeIntentStore } from '../../../packages/company-pack/src/client/cultivation/compose-intent-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
@@ -246,6 +247,42 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
 
       await handle.dispose()
       expect(harness.slots.entries('conversation.session.header.utilities')).toHaveLength(0)
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-04：若 openCultivation 不校验工作区是否有活跃公司会话就直接写 composeIntentStore 并弹 success toast ⇒ 误导用户且残留孤儿意图，BUG-469 红；守卫后绿。BUG-469
+  it('BUG-469：工作区无活跃公司会话时 openCultivation 不写入孤儿 intent 也不弹误导性 success toast', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const composeIntentStore = createComposeIntentStore()
+      const openHq = vi.fn()
+      await harness.runtime.declare({
+        'shell.overlay': { kind: 'list', scope: 'root' },
+        'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
+      } as never)
+      harness.provideSidebarRight({ initialMounted: undefined, onOpenTab: vi.fn() })
+      // 无活跃公司会话（仅空列表）
+      const handle = await harness.mountPlugin((ctx) => {
+        registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), composeIntentStore, openHq })
+      })
+
+      const docEntry = harness.slots.entries('sidebar.right.tab.document.actions')[0]
+      const openCult = (docEntry?.inject?.() as { openCultivation?: (c?: { filePath?: string }) => void } | undefined)?.openCultivation
+      openCult?.({ filePath: '/ws/.dsh-company/deliverables/m1/final.md' })
+
+      expect(composeIntentStore.get()).toBeNull()
+      expect(openHq).toHaveBeenCalledWith('cultivation')
+
+      const toastEntry = harness.slots.entries('shell.overlay').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)
+      const toastInj = toastEntry?.inject?.() as {
+        hooks?: { toast?: { getSnapshot: () => { readonly tone: string; readonly message: string } | null } }
+      } | undefined
+      const currentToast = toastInj?.hooks?.toast?.getSnapshot()
+      expect(currentToast?.tone).not.toBe('success')
+
+      await handle.dispose()
     } finally {
       await harness.dispose()
     }

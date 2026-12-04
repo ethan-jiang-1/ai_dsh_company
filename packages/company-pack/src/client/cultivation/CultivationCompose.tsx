@@ -140,7 +140,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
   const currentSessionId = props.currentSessionId
   const canContext = sources !== undefined && currentSessionId !== undefined && currentSessionId !== ''
 
-  const pickSession = useCallback(async (row: ContextSessionRow, auto: boolean): Promise<void> => {
+  const pickSession = useCallback(async (row: ContextSessionRow, auto: boolean, messageId?: string): Promise<void> => {
     if (sources === undefined) return
     const id = ++seq.current
     inflight.current?.abort()
@@ -149,7 +149,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
     setContextStatus('loading')
     setContextProblem(null)
     setPickerOpen(false)
-    const result = await sources.readPreview(row, controller.signal)
+    const result = await sources.readPreview(row, controller.signal, messageId === undefined ? undefined : { messageId })
     if (id !== seq.current || !mountedRef.current) return
     setContextStatus('idle')
     inflight.current = null
@@ -200,7 +200,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
         const result = sources.listSessions(currentSessionId, props.viewerRole)
         if (result.ok && (result.capped ?? 0) === 0) {
           const current = result.value.find(row => row.current)
-          if (current !== undefined) void pickSession(current, true)
+          if (current !== undefined) void pickSession(current, true, intent.messageId)
         }
       }
     }

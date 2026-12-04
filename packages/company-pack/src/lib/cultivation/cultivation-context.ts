@@ -425,14 +425,12 @@ function textBlocks(value: unknown): string[] {
   return out
 }
 
-/**
- * 会话事件 → 一轮有界文字（v1 排除 checkpoint/tool/reasoning/图片）。
- * @param events - 时间序事件（host observation.events 或 follow snapshot records 的 event）。
- * @param wanted - 指定轮次；省略 = 最后一轮有文字的 turn。
- * @returns 该轮的 `用户：…` + `分身：…`；没有文字背景给 null。
- */
-export function pickSessionTurn(events: readonly SessionEventLike[], wanted?: number, lang: ContextLang = 'zh'): SessionTurnPick | null {
+function collectSessionTurns(events: readonly SessionEventLike[]): {
+  readonly turns: Map<number, { user: string[]; assistant: string[]; at?: string }>
+  readonly turnByMessageId: Map<string, number>
+} {
   const turns = new Map<number, { user: string[]; assistant: string[]; at?: string }>()
+  const turnByMessageId = new Map<string, number>()
   let current = 0
   for (const event of events) {
     if (event.type === 'turn/start' && isRecord(event.data) && Number.isSafeInteger(event.data.turn)) {
@@ -461,10 +459,19 @@ export function pickSessionTurn(events: readonly SessionEventLike[], wanted?: nu
       entry.assistant.push(text)
       if (typeof event.time === 'string') entry.at = event.time
       turns.set(turn, entry)
+      if (typeof message.id === 'string' && message.id !== '') {
+        turnByMessageId.set(message.id, turn)
+      }
     }
   }
-  const keys = [...turns.keys()]
-  const target = wanted !== undefined ? wanted : keys.sort((a, b) => b - a)[0]
+  return { turns, turnByMessageId }
+}
+
+function formatSessionTurn(
+  turns: Map<number, { user: string[]; assistant: string[]; at?: string }>,
+  target: number | undefined,
+  lang: ContextLang,
+): SessionTurnPick | null {
   if (target === undefined) return null
   const entry = turns.get(target)
   if (entry === undefined) return null
@@ -476,4 +483,30 @@ export function pickSessionTurn(events: readonly SessionEventLike[], wanted?: nu
   ].filter(part => part !== '').join('\n')
   if (text === '') return null
   return entry.at === undefined ? { turn: target, text } : { turn: target, text, at: entry.at }
+}
+
+/**
+ * 会话事件 → 一轮有界文字（v1 排除 checkpoint/tool/reasoning/图片）。
+ * @param events - 时间序事件（host observation.events 或 follow snapshot records 的 event）。
+ * @param wanted - 指定轮次；省略 = 最后一轮有文字的 turn。
+ * @returns 该轮的 `用户：…` + `分身：…`；没有文字背景给 null。
+ */
+export function pickSessionTurn(events: readonly SessionEventLike[], wanted?: number, lang: ContextLang = 'zh'): SessionTurnPick | null {
+  const { turns } = collectSessionTurns(events)
+  const keys = [...turns.keys()]
+  const target = wanted !== undefined ? wanted : keys.sort((a, b) => b - a)[0]
+  return formatSessionTurn(turns, target, lang)
+}
+
+/**
+ * 根据触发点 `assistant/message` 的 `message.id` 精确摘取对应轮次（BUG-468），找不到时不回退到最新轮。
+ */
+export function pickSessionTurnByMessageId(
+  events: readonly SessionEventLike[],
+  messageId: string,
+  lang: ContextLang = 'zh',
+): SessionTurnPick | null {
+  const { turns, turnByMessageId } = collectSessionTurns(events)
+  const target = turnByMessageId.get(messageId)
+  return formatSessionTurn(turns, target, lang)
 }

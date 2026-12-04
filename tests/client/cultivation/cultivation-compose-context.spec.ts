@@ -384,4 +384,29 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     })
     await flush()
   })
+
+  // 负例留证 2026-12-04：若 CultivationCompose 消费 intent 后不把 intent.messageId 透传给 sources.readPreview ⇒ 永远拉取最新轮，BUG-468 红；透传 messageId 后绿。BUG-468
+  it('BUG-468：CultivationCompose 消费 messageId intent 时向 sources.readPreview 传入 { messageId }', async () => {
+    const intentStore = createComposeIntentStore()
+    const readPreviewCalls: Array<unknown> = []
+    const container = mount({
+      intentStore,
+      intentScope: 'hq',
+      currentSessionId: 'session-1',
+      actions: stubActions().actions,
+      sources: stubSources({
+        readPreview: (async (_row: ContextSessionRow, _signal: AbortSignal, options?: { readonly messageId?: string }) => {
+          readPreviewCalls.push(options)
+          return { ok: true, turn: { turn: 1, text: options?.messageId === 'm-old-1' ? '历史轮摘录' : '最新轮摘录' } }
+        }) as unknown as CultivationContextSources['readPreview'],
+      }),
+    })
+    await act(async () => {
+      intentStore.publish({ messageId: 'm-old-1', target: 'hq' })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(readPreviewCalls).toContainEqual({ messageId: 'm-old-1' })
+    expect(container.textContent).toContain('历史轮摘录')
+  })
 })

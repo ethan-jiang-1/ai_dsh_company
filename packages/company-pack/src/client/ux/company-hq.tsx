@@ -39,7 +39,12 @@ import {
   type PendingAcrossSessions,
   type SessionPageFace,
 } from '../presence/attention-history.ts'
-import { registerEmbeddedWorkshopSession } from './workshop-sessions.ts'
+import {
+  clearHiddenWorkshopSidebarRows,
+  isWorkshopSessionTitle,
+  registerEmbeddedWorkshopSession,
+  syncHiddenWorkshopSidebarRows,
+} from './workshop-sessions.ts'
 import { CultivationBoard } from '../cultivation/CultivationBoard.tsx'
 import type { CultivationActionsFactory } from '../cultivation/cultivation-actions.ts'
 import type { CultivationContextSources } from '../cultivation/cultivation-context-data.ts'
@@ -216,8 +221,23 @@ function safeStorageRemove(storageKey: string): void {
   }
 }
 
-function readKnownCultivationIds(inMemory: ReadonlySet<string>): Set<string> {
+function workshopStorageKey(mainSessionId: SessionId, roleId: RoleId): string {
+  return `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}:${roleId}`
+}
+
+function readKnownCultivationIds(
+  inMemory: ReadonlySet<string>,
+  byId?: Readonly<Record<string, { readonly title?: unknown; readonly displayTitle?: unknown } | undefined>>,
+): Set<string> {
   const ids = new Set<string>(inMemory)
+  if (byId !== undefined) {
+    for (const [id, entry] of Object.entries(byId)) {
+      if (!entry) continue
+      if (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle)) {
+        ids.add(id)
+      }
+    }
+  }
   if (typeof localStorage === 'undefined') return ids
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -283,6 +303,9 @@ function HqCultivationWorkshop({
   mainSessionId,
   cwd,
   viewerRole,
+  byId,
+  projectionsBySession,
+  archivedSet,
   requestedRole,
   onSelectRole,
   startRoleSession,
@@ -302,6 +325,9 @@ function HqCultivationWorkshop({
   readonly mainSessionId: SessionId | undefined
   readonly cwd: string | undefined
   readonly viewerRole: string | null
+  readonly byId: Readonly<Record<string, { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values: Readonly<Record<string, unknown>> } | undefined>>
+  readonly archivedSet: ReadonlySet<string>
   readonly requestedRole?: RoleId | null | undefined
   readonly onSelectRole?: ((role: RoleId | null) => void) | undefined
   readonly startRoleSession?: ((roleId: RoleId) => void) | undefined
@@ -319,14 +345,16 @@ function HqCultivationWorkshop({
   readonly t: CompanyT
 }): ReactNode {
   const lang = t('meta.language') === 'en' ? 'en' : 'zh'
+  const hasMainSession = mainSessionId !== undefined
   const effectiveSessionId = (mainSessionId ?? 'hq-none') as SessionId
-  const panelData = useCultivationPanelData(cultivationFiles, effectiveSessionId)
-  const feedback = useCultivationFeedback(followEvents, effectiveSessionId)
+  // BUG-453：无公司主会话时不传假 'hq-none' ID 触发后端 read/follow RPC 与轮询。
+  const panelData = useCultivationPanelData(cultivationFiles, effectiveSessionId, { enabled: hasMainSession })
+  const feedback = useCultivationFeedback(followEvents, effectiveSessionId, hasMainSession)
   const actions = useMemo(() => cultivationActions(effectiveSessionId), [cultivationActions, effectiveSessionId])
   const scopedSources = useMemo(() => contextSources(effectiveSessionId), [contextSources, effectiveSessionId])
 
   const [localRole, setLocalRole] = useState<RoleId | null>(null)
-  const [startedSession, setStartedSession] = useState<SessionId | undefined>(undefined)
+  const [startedSession, setStartedSession] = useState<string | undefined>(undefined)
   const [retryNonce, setRetryNonce] = useState(0)
   const [workshop, setWorkshop] = useState<WorkshopState>({ status: 'waiting' })
 
@@ -346,10 +374,25 @@ function HqCultivationWorkshop({
   }
 
   const hasCwd = cwd !== undefined && cwd.trim() !== ''
-  const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === mainSessionId
-  const key = mainSessionId === undefined ? null : `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}`
-  const existingStoredId = key === null ? null : safeStorageGet(key)
-  const shouldConnect = workshopRoleId !== null && (started || (hasCwd && existingStoredId !== null && existingStoredId !== ''))
+  const key = mainSessionId !== undefined && workshopRoleId !== null
+    ? workshopStorageKey(mainSessionId, workshopRoleId)
+    : null
+  const startScopeKey = key ?? (mainSessionId === undefined ? undefined : String(mainSessionId))
+  const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === startScopeKey
+  const rawStoredId = key === null ? null : safeStorageGet(key)
+  const hasStoredKey = rawStoredId !== null && rawStoredId !== ''
+  const shouldConnect = workshopRoleId !== null && (started || (hasCwd && hasStoredKey && !archivedSet.has(rawStoredId)))
+
+  const archivedSetRef = useRef(archivedSet)
+  archivedSetRef.current = archivedSet
+  const byIdRef = useRef(byId)
+  byIdRef.current = byId
+  const projectionsRef = useRef(projectionsBySession)
+  projectionsRef.current = projectionsBySession
+  const tRef = useRef(t)
+  tRef.current = t
+  const isKnownCultivationRef = useRef(isKnownCultivationSession)
+  isKnownCultivationRef.current = isKnownCultivationSession
 
   const prevMainSessionRef = useRef<SessionId | undefined>(mainSessionId)
   useEffect(() => {
@@ -362,17 +405,31 @@ function HqCultivationWorkshop({
   }, [mainSessionId, onSelectRole])
 
   useEffect(() => {
-    if (mainSessionId === undefined || !hasCwd || cwd === undefined || !shouldConnect) {
+    if (mainSessionId === undefined || !hasCwd || cwd === undefined || workshopRoleId === null || !shouldConnect) {
       setWorkshop({ status: 'waiting' })
       return
     }
     let cancelled = false
     let reference: SessionReference | undefined
     let releaseEmbedded: (() => void) | undefined
-    const storageKey = `${CULTIVATION_STORAGE_PREFIX}${String(mainSessionId)}`
+    const storageKey = workshopStorageKey(mainSessionId, workshopRoleId)
     setWorkshop({ status: 'creating' })
 
-    const open = async (targetId: SessionId): Promise<void> => {
+    const renameWorkshopSession = (targetId: SessionId, ref?: SessionReference): void => {
+      const translate = tRef.current
+      const workshopTitle = translate('hq.cultivationSessionTitle', { role: roleText(workshopRoleId, 'short', translate) })
+      const managerRename = (sessions as { rename?: (id: SessionId, title: string) => Promise<unknown> }).rename
+      if (typeof managerRename === 'function') {
+        void Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
+        return
+      }
+      const sessionRename = (ref as { readonly binding?: { readonly session?: { readonly rename?: (title: string) => Promise<unknown> } } } | undefined)?.binding?.session?.rename
+      if (typeof sessionRename === 'function') {
+        void Promise.resolve(sessionRename(workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
+      }
+    }
+
+    const open = async (targetId: SessionId, renameIfCreated: boolean): Promise<void> => {
       reference = sessions.retain(targetId, { source: 'companyCultivation' })
       await reference.ready
       if (cancelled) {
@@ -382,35 +439,45 @@ function HqCultivationWorkshop({
       const readySessionId = reference.sessionId ?? targetId
       // 在写入 ready 前同步登记内嵌会话，避免子组件首帧短暂露出顶层指挥带。
       releaseEmbedded = registerEmbeddedWorkshopSession(readySessionId)
+      if (renameIfCreated) renameWorkshopSession(readySessionId, reference)
       setWorkshop({ status: 'ready', sessionId: readySessionId, reference })
     }
 
     const run = async (): Promise<void> => {
-      if (isKnownCultivationSession(mainSessionId)) {
-        await open(mainSessionId)
+      if (isKnownCultivationRef.current(mainSessionId)) {
+        await open(mainSessionId, false)
         return
       }
       const stored = safeStorageGet(storageKey)
       if (stored !== null && stored !== '') {
-        try {
-          await open(stored as SessionId)
-          return
-        } catch {
-          try { reference?.release() } catch { /* intentional-fallback: already released */ }
-          reference = undefined
-          // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
-          if (cancelled) return
+        const storedArchived = archivedSetRef.current.has(stored)
+        const storedPreset = projectionsRef.current?.[stored as SessionId]?.values.agentPreset
+          ?? byIdRef.current[stored as SessionId]?.projectionValues?.agentPreset
+        const storedPresetOk = typeof storedPreset !== 'string' || storedPreset === '' || storedPreset === workshopRoleId
+        if (storedArchived || !storedPresetOk) {
           safeStorageRemove(storageKey)
+        } else {
+          try {
+            await open(stored as SessionId, false)
+            return
+          } catch {
+            try { reference?.release() } catch { /* intentional-fallback: already released */ }
+            reference = undefined
+            // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
+            if (cancelled) return
+            safeStorageRemove(storageKey)
+          }
         }
       }
       const created = await sessions.create({
         cwd,
-        ...(viewerRole === null ? {} : { agentPreset: viewerRole }),
+        agentPreset: workshopRoleId,
       })
-      onCultivationSessionCreated(created)
       safeStorageSet(storageKey, String(created))
+      onCultivationSessionCreated(created)
+      renameWorkshopSession(created)
       if (cancelled) return
-      await open(created)
+      await open(created, false)
     }
 
     run().catch((error: unknown) => {
@@ -423,7 +490,7 @@ function HqCultivationWorkshop({
       releaseEmbedded?.()
       try { reference?.release() } catch { /* intentional-fallback: already released */ }
     }
-  }, [sessions, mainSessionId, hasCwd, cwd, viewerRole, shouldConnect, retryNonce, isKnownCultivationSession, onCultivationSessionCreated])
+  }, [sessions, mainSessionId, hasCwd, cwd, workshopRoleId, shouldConnect, retryNonce, onCultivationSessionCreated])
 
   return (
     <div className="wk-hq-cultivation-split">
@@ -532,7 +599,7 @@ function HqCultivationWorkshop({
             ) : null}
             <div className="wk-hq-card-title">{t('hq.cultivationWorkshopTitle')}</div>
             <p className="wk-hq-subtitle">{t('hq.cultivationWorkshopHint')}</p>
-            <Button size="sm" variant="primary" onClick={() => { setStartedSession(mainSessionId) }}>
+            <Button size="sm" variant="primary" onClick={() => { setStartedSession(startScopeKey) }}>
               {t('hq.cultivationStart')}
             </Button>
           </div>
@@ -600,14 +667,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
+  const [createdCount, setCreatedCount] = useState(0)
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
-  const rawKnownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current)
+  const rawKnownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current, byId)
   const knownCultivationIdsKey = [...rawKnownCultivationIds].sort().join('\n')
   const knownCultivationIds = useMemo(
     () => new Set(knownCultivationIdsKey === '' ? [] : knownCultivationIdsKey.split('\n')),
-    [knownCultivationIdsKey],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- createdCount triggers re-sync when a new workshop session ID is created in-session
+    [knownCultivationIdsKey, createdCount],
   )
+  useEffect(() => {
+    syncHiddenWorkshopSidebarRows(knownCultivationIds)
+    return () => { clearHiddenWorkshopSidebarRows() }
+  }, [knownCultivationIds])
   const rawSummaryList = useMemo(
     () => sessionSummaryList({ byId, projectionsBySession }, archivedSet),
     [byId, projectionsBySession, archivedSet],
@@ -737,12 +810,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     || historyState.failed > 0
     || historyState.window === 'some'
   const onCultivationSessionCreated = useCallback(
-    (createdId: SessionId) => { createdCultivationIdsRef.current.add(String(createdId)) },
+    (createdId: SessionId) => {
+      createdCultivationIdsRef.current.add(String(createdId))
+      setCreatedCount(c => c + 1)
+    },
     [],
   )
   const isKnownCultivationSession = useCallback(
-    (id: SessionId) => readKnownCultivationIds(createdCultivationIdsRef.current).has(String(id)),
-    [],
+    (id: SessionId) => readKnownCultivationIds(createdCultivationIdsRef.current, byId).has(String(id)),
+    [byId],
   )
   const viewerRole = useSessions((state) => {
     if (primarySession === undefined) return null
@@ -1087,6 +1163,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                   mainSessionId={primarySession?.id}
                   cwd={primarySession?.cwd}
                   viewerRole={viewerRole}
+                  byId={byId as never}
+                  projectionsBySession={projectionsBySession as never}
+                  archivedSet={archivedSet}
                   requestedRole={requestedCultivationRole}
                   onSelectRole={selectCultivationRole}
                   startRoleSession={startRoleSession}

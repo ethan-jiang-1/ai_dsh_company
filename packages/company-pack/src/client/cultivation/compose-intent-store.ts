@@ -17,6 +17,7 @@ export interface ComposeIntentStore {
   publish(context?: { readonly messageId?: string; readonly filePath?: string; readonly target?: ComposeIntentTarget }): ComposeIntent
   get(): ComposeIntent | null
   consume(id: number): void
+  clear(): void
   subscribe(listener: () => void): () => void
 }
 
@@ -44,6 +45,11 @@ export function createComposeIntentStore(): ComposeIntentStore {
     get: () => current,
     consume(id) {
       if (current?.id !== id) return
+      current = null
+      emit()
+    },
+    clear() {
+      if (current === null) return
       current = null
       emit()
     },

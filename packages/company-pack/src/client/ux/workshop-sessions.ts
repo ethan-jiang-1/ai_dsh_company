@@ -5,12 +5,59 @@
  * 自动让位，不把顶层推进检查与策略控件挤进窄内嵌框。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { en, zh } from '../locales.ts'
+
+const WORKSHOP_TITLE_PREFIXES: readonly string[] = [
+  zh['hq.cultivationSessionPrefix'],
+  en['hq.cultivationSessionPrefix'],
+]
+const WORKSHOP_HIDE_STYLE_ID = 'wk-hidden-workshop-rows'
 
 const embeddedWorkshopSessions = new Set<string>()
 const workshopListeners = new Set<() => void>()
 
 function notifyWorkshopListeners(): void {
   for (const listener of Array.from(workshopListeners)) listener()
+}
+
+/** 根据持久化标题识别 HQ 培养工坊会话（跨重载/清 localStorage 仍可靠，BUG-449）。 */
+export function isWorkshopSessionTitle(title: unknown): boolean {
+  if (typeof title !== 'string' || title === '') return false
+  return WORKSHOP_TITLE_PREFIXES.some(prefix => title.startsWith(prefix))
+}
+
+function escapeAttrValue(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+}
+
+/** 同步隐藏左侧栏中的培养工坊会话行（BUG-449），并在空集合/卸载时干净移除 style 节点。 */
+export function syncHiddenWorkshopSidebarRows(ids: Iterable<string>): void {
+  if (typeof document === 'undefined') return
+  const head = document.head ?? document.documentElement
+  if (!head) return
+  const unique = [...new Set([...ids].map(id => String(id).trim()).filter(id => id !== ''))].sort()
+  const existing = document.getElementById(WORKSHOP_HIDE_STYLE_ID)
+  if (unique.length === 0) {
+    existing?.remove()
+    return
+  }
+  const rules = unique
+    .map(id => `[data-row-key="session:${escapeAttrValue(id)}"] { display: none; }`)
+    .join('\n')
+  if (existing !== null) {
+    if (existing.textContent !== rules) existing.textContent = rules
+    return
+  }
+  const style = document.createElement('style')
+  style.id = WORKSHOP_HIDE_STYLE_ID
+  style.textContent = rules
+  head.append(style)
+}
+
+/** 卸载时清理隐藏样式。 */
+export function clearHiddenWorkshopSidebarRows(): void {
+  if (typeof document === 'undefined') return
+  document.getElementById(WORKSHOP_HIDE_STYLE_ID)?.remove()
 }
 
 /** 登记/注销某个 HQ 内嵌培养工坊正在挂载的 sessionId。 */

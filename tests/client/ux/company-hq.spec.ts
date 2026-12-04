@@ -234,7 +234,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   })
 
   it('BUG-348：unmount before stored retain rejects preserves storage key and avoids orphan create', async () => {
-    localStorage.setItem('dsh-company-hq-cultivation:lead-1', 'stale-cult')
+    localStorage.setItem('dsh-company-hq-cultivation:lead-1:ceo', 'stale-cult')
     let rejectReady!: (err: Error) => void
     const release = vi.fn()
     const retain = vi.fn(() => ({
@@ -288,7 +288,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await Promise.resolve()
 
     expect(release).toHaveBeenCalled()
-    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-1')).toBe('stale-cult')
+    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-1:ceo')).toBe('stale-cult')
     expect(create).not.toHaveBeenCalled()
     host.remove()
   })
@@ -542,7 +542,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(retain).toHaveBeenCalledWith('cult-new-1', { source: 'companyCultivation' })
     expect(host.querySelector('[data-rendered-slot="company.hq.cultivation.conversation"]')).not.toBeNull()
     expect(host.textContent).not.toContain(zh['hq.cultivationCreating'])
-    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-1')).toBe('cult-new-1')
+    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-1:ceo')).toBe('cult-new-1')
 
     act(() => { root.unmount() })
     host.remove()
@@ -796,6 +796,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     try {
       harness.provideLayout(vi.fn())
       harness.provideSidebarRight({ initialMounted: 's1' as SessionId, onOpenTab: vi.fn() })
+      await harness.sessions.add({ id: 's1' })
       await harness.runtime.declare({
         'sidebar.right.tab.document.actions': { kind: 'list', scope: 'root' },
       } as never)
@@ -1890,5 +1891,116 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     act(() => { root.unmount() })
     host.remove()
+  })
+
+  // 负例留证 2026-12-04：① 无 mainSessionId 时 HqCultivationWorkshop 对 'hq-none' 调 useCultivationPanelData/Feedback（BUG-453 红）；② storage key 未带 viewerRole 且不校 preset/archived（BUG-454 红）；③ 工坊会话未命名且清 localStorage 后重露侧栏/抢主会话（BUG-449 红）。BUG-453 BUG-454 BUG-449
+  it('BUG-453 & BUG-454 & BUG-449：无主会话零 hq-none 请求；key 按角色隔离并校验 preset；工坊会话改名持久化且隐藏侧栏行', async () => {
+    localStorage.clear()
+    const listJournal = vi.fn(async () => [])
+    const listRecords = vi.fn(async () => ({ ok: true as const, names: [] }))
+    const followEvents = vi.fn(async function* () {})
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    const startupStore = createStartupStore()
+
+    // 1. BUG-453：无主会话时零 'hq-none' 请求
+    const emptyState = { byId: {}, projectionsBySession: {} }
+    const host1 = document.createElement('div')
+    document.body.append(host1)
+    const root1 = createRoot(host1)
+    await act(async () => {
+      root1.render(createElement(CompanyHqPage, {
+        t: makeT(zh),
+        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+        useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+        selectSection: (next: HqSection) => { hqStore.select(next) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        useSessions: (sel: (v: typeof emptyState) => unknown) => sel(emptyState),
+        useProjection: () => undefined,
+        sessions: { retain: vi.fn(), create: vi.fn() },
+        cultivationFiles: { listJournal, readHead: async () => null, listRecords, readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+        cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+        followEvents,
+        readLedger: async () => ({ ok: true as const, text: '' }),
+        readCatalog: async () => ({ ok: true as const, text: '' }),
+        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        openContext: async () => ({ ok: true as const }),
+        openFinal: vi.fn(),
+        startupStore,
+        loadStartup: async () => {},
+        saveStartup: async () => ({ ok: true as const }),
+        resetStartup: async () => ({ ok: true as const }),
+        SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+        renderSlot: () => null,
+      } as unknown as ComponentProps<typeof CompanyHqPage>))
+    })
+    expect(listJournal).not.toHaveBeenCalled()
+    expect(listRecords).not.toHaveBeenCalled()
+    expect(followEvents).not.toHaveBeenCalled()
+    act(() => { root1.unmount() })
+    host1.remove()
+
+    // 2. BUG-454 & BUG-449：错配 preset 不复用；新建按 mainSessionId:viewerRole 存 key、调用 rename、隐藏侧栏行且跨重载靠 title 识别
+    localStorage.setItem('dsh-company-hq-cultivation:lead-x:ceo', 'old-vpeng-cult')
+    const rename = vi.fn(async () => ({ ok: true as const, value: { title: '[培养工坊] CEO', seq: 1 } }))
+    const create = vi.fn(async () => 'new-ceo-cult' as SessionId)
+    const retain = vi.fn((id: SessionId) => ({ id, sessionId: id, ready: Promise.resolve(), release: vi.fn() }))
+    const fullState = {
+      byId: {
+        'lead-x': { id: 'lead-x' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 100, retainedBy: { mainView: 1 } },
+        'old-vpeng-cult': { id: 'old-vpeng-cult' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 150, projectionValues: { agentPreset: 'vp-eng' } },
+        'reloaded-workshop': { id: 'reloaded-workshop' as SessionId, origin: 'human', cwd: '/ws', updatedAt: 999, title: '[培养工坊] CFO', running: true, projectionValues: { agentPreset: 'cfo' } },
+      },
+      projectionsBySession: {
+        'lead-x': { values: { agentPreset: 'ceo' } },
+        'old-vpeng-cult': { values: { agentPreset: 'vp-eng' } },
+        'reloaded-workshop': { values: { agentPreset: 'cfo' } },
+      },
+    }
+    const host2 = document.createElement('div')
+    document.body.append(host2)
+    const root2 = createRoot(host2)
+    await act(async () => {
+      root2.render(createElement(CompanyHqPage, {
+        t: makeT(zh),
+        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+        useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+        selectSection: (next: HqSection) => { hqStore.select(next) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        useSessions: (sel: (v: typeof fullState) => unknown) => sel(fullState),
+        useProjection: () => undefined,
+        sessions: { retain, create, rename },
+        cultivationFiles: { listJournal, readHead: async () => null, listRecords, readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+        cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+        followEvents,
+        readLedger: async () => ({ ok: true as const, text: '' }),
+        readCatalog: async () => ({ ok: true as const, text: '' }),
+        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        openContext: async () => ({ ok: true as const }),
+        openFinal: vi.fn(),
+        startupStore,
+        loadStartup: async () => {},
+        saveStartup: async () => ({ ok: true as const }),
+        resetStartup: async () => ({ ok: true as const }),
+        SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+        renderSlot: () => null,
+      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      for (let i = 0; i < 6; i++) await Promise.resolve()
+    })
+
+    // 错配 preset 的 old-vpeng-cult 不应被 retain；而应新建并 rename 且存入 :lead-x:ceo
+    expect(retain).not.toHaveBeenCalledWith('old-vpeng-cult', expect.anything())
+    expect(create).toHaveBeenCalledWith({ cwd: '/ws', agentPreset: 'ceo' })
+    expect(rename).toHaveBeenCalledWith('new-ceo-cult', expect.stringContaining('[培养工坊]'))
+    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-x:ceo')).toBe('new-ceo-cult')
+    // 含持久工坊标题的会话（即使不在 localStorage 中）也被隐藏出侧栏并排除在主会话之外
+    const hideStyle = document.getElementById('wk-hidden-workshop-rows')?.textContent ?? ''
+    expect(hideStyle).toContain('session:reloaded-workshop')
+    expect(hideStyle).toContain('session:new-ceo-cult')
+
+    act(() => { root2.unmount() })
+    host2.remove()
   })
 })
