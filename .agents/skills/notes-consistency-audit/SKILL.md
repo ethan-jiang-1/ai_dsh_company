@@ -25,7 +25,7 @@ description: Use when notes/ feels noisy or self-contradictory, when a mechanism
      再删/并，并修入链。部分被吸收 = 保留双方互链，不 merge。
    - **archive**：已交付、完整、理由不太可能再指导新工作，但仍有历史决定价值 → `archived/<class>/`，
      插 `Archived:` 行、`pnpm notes:seal --write`、修或删**入链**。**硬留活红线（对齐 `vendor/dsh`，不论年龄与字数）**：以下任一仍有效就**必须留在活跃树**——
-     备选、所有权边界、负向保证、durable/wire 语义、安全规则、重引入条件，或仍被活跃 `docs/decisions.md` 现行 D 号 / 活合同依赖（严禁归档后令现行 D 号沦为零活载体，`ledger-routing` 直接判红）。
+     备选、所有权边界、负向保证、durable/wire 语义、安全规则、重引入条件，或仍被活合同依赖（严禁归档仍为现行合同/架构提供直接理由的 Note）。
    - **keep**：仍是现行决定的 owner（决定 + 备选 + 后果），或仍能阻止一个可信的重开（活跃 `rejected/` 同受 `notes-supersession` 活 `docs/` 入链守护，过时才整篇删）。
    - **owner 面无主 / 两主**：`Owns` 缺 = 回填候选；同一面两篇 = 合并或换锚点；owner 面已不存在 = 先判死路径。
 4. **执行。** 删除需用户点头；归档只做四件事（移动 / `Archived:` 行 / 重记 manifest / 修入链），正文零改动。

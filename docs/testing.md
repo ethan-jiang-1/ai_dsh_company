@@ -68,7 +68,8 @@
 
 - 不默认全量：本地按 §2 选最小证据；CI = 结构门禁 + 干净环境差异；pre-push = 免浏览器/免 `DSH_HOME` 的秒级确定性安全网（无条件 `verify` + 按改动面分派，未分类 fail-closed；规则唯一家 = `tools/lib/core/asset-lanes.mjs`）。
 - **真入口面（`client-load` / `preset` / `replay`）**：不再阻塞 `git push`；改由开发收口 `source tools/dev/env.sh && pnpm smoke:surface`、触及插件或车道时的 macOS CI、每周 `fresh-clone.yml` 与发版前 `pnpm release --verify` 兜底。
-- **执行下限** = 关键模块阈值（[`vitest.config.ts`](../vitest.config.ts) `coverage.thresholds`）+ **增量前移**（`pre-push` 对改动/新增源码跑 scoped 覆盖底线）+ **全量棘轮** `checks/lib/coverage-baseline.json`（只升不降；新文件 80/70 下限；<50% 已知空洞须豁免）；`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与收口执行。失败类表 = [tests/failure-classes.md](../tests/failure-classes.md)。
-- **tests 的类型面（全量覆盖）**：由四套 `tsconfig.test-*.json` 并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（不写分数计数：随测试树增删必漂，零漏网由 `typecheck-coverage-claim.spec` 用真实 TS 配置解析器机械守卫）。
+- **执行下限** = 模块阈值（[`vitest.config.ts`](../vitest.config.ts) `coverage.thresholds`）+ `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ 全量棘轮 `checks/lib/coverage-baseline.json`（只升不降，新文件 80/70）。
+- **前道防线与收口**：[前道防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)；`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与收口执行；失败类表 = [tests/failure-classes.md](../tests/failure-classes.md)。
+- **tests 的类型面（全量覆盖）**：四套 `tsconfig.test-*.json` 并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（零漏网由 `typecheck-coverage-claim.spec` 用 TS 配置解析器守卫）。
 - **自测轮**（全门禁 sweep + UX 走查 + entry-probe 语义探针）：agent 阶段收口时提案、用户批后跑（2026-10-04 定）；预算按 [policy §P3](./policy.md) 轻任务纪律。
 - **已知未覆盖面（明说不覆盖）**：多人交互/协作 UX 面（历史真模型协作探针已于 Wave 1 退役，判据见 [collaboration-probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写隔离由 `company-root-process.e2e` 承接）。

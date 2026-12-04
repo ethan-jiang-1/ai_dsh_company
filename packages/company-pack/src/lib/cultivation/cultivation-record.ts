@@ -321,7 +321,7 @@ export function recordInbox(records: readonly CultivationRecord[], viewerRole: s
 
 /**
  * 造部署进方法层的 SKILL.md（host adopt 命令写入；skill-filesystem 发现必需
- * name/description frontmatter）。正文只写方法论（D17）——来源与验证留记录，不进方法文件。
+ * name/description frontmatter）。正文只写方法论（公司事实留 workspace）——来源与验证留记录，不进方法文件。
  */
 export function methodSkillText(input: { readonly slug: string; readonly expectation: string; readonly body: string }): string {
   // BUG-351：description 是任意用户文本，必须按 YAML 标量编码——JSON.stringify 产出合法的

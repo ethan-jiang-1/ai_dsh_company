@@ -37,7 +37,7 @@
 - 动议必须在 **Web 面**跑（preset 只在 Web 面挂载，[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6 要点 6）。
 - 团队里的 VP 是 **软隔离**（名册身份 + `team:policy` + KB 约定），不是 preset 级硬隔离；
   硬隔离在独立 preset 会话里成立（[roles-isolation Note](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md) §4 分水岭）。
-  要让团队内成员拿到完整 preset 面，走命名委托（`spawn`）或上游 seam（[D9](../decisions.md#d9)）。
+  要让团队内成员拿到完整 preset 面，走命名委托（`spawn`）或上游 seam（[roles-isolation Note](../../notes/implemented/architecture/2026-11-10-roles-isolation-rationale.md)）。
 - 五人同时在线时模型调用量上升；预算口径见 `kb/org.md`（AI 试点每案 $200/月硬顶）。
 - **交付物三态是硬约定，不是习惯**：`packages/company-pack/content/AGENTS.md` 的「交付物三态」一节随每个成员
   会话首帧注入，`node checks/audit/deliverables-check.mjs` 机器核对。写错位置（比如职能自己写 `final.md`、

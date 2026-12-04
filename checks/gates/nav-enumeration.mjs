@@ -28,6 +28,6 @@ export function run({ root, ok, fail }) {
     .map((line, i) => ({ line, no: section.startLine + 1 + i }))
     .filter(({ line }) => /(?:^|[\s|（(])[a-z0-9-]+(?: \/ [a-z0-9-]+){2,}/.test(line) || /[a-z0-9-]+\.spec\.ts/.test(line))
   bad.length === 0
-    ? ok('nav-enumeration（§分区 无枚举清单/spec 名——D28 复发门；清单的家 = 目录本身）')
-    : fail('nav-enumeration', `${navRel}:${bad[0].no} → 枚举清单/spec 名（清单的家 = 目录本身，D28）：${bad[0].line.trim().slice(0, 80)}`)
+    ? ok('nav-enumeration（§分区 无枚举清单/spec 名——清单的家 = 目录本身）')
+    : fail('nav-enumeration', `${navRel}:${bad[0].no} → 枚举清单/spec 名（清单的家 = 目录本身）：${bad[0].line.trim().slice(0, 80)}`)
 }

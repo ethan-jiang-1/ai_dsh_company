@@ -1,10 +1,10 @@
 # presets · 角色 preset 的语义合同
 
 > **读法**：改 persona、skills 或角色语义时读；路线 = 六角色表 → 验证方式节；培养回路/方法层 = [cultivation.md](./cultivation.md)。
-> 合同：公司角色与 support preset 现行语义（清单 = `presets/` 目录）；命名见 [D14](../decisions.md#d14)。
+> 合同：公司角色与 support preset 现行语义（清单 = `presets/` 目录）；命名 = [generic-specific](../../notes/implemented/architecture/2026-11-09-generic-specific-separation.md)。
 > 依据 = [role-content](../../notes/implemented/architecture/2026-11-10-role-content-rationale.md) · [quality-loop](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md) · [sa-sqa-packs](../../notes/implemented/feature/2026-11-10-sa-sqa-method-packs.md) ·
 > [wiki-map](../../notes/implemented/feature/2026-11-12-wiki-knowledge-map-landing.md) · [no-shell](../../notes/implemented/process/2026-12-01-no-shell-product-surface.md) · [session-search-unmounted](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)。
-> **编制唯一源 = `company-workspace/.dsh-company/kb/org.md`**（D17：公司事实留 workspace）；每角色至少 1 个 `<role>-workflow`；CFO/COO/VP-Sales skill 声明 `适用产品类型` 与 `需要事实`（`method-contract` 强守）。
+> **编制唯一源 = `company-workspace/.dsh-company/kb/org.md`**（公司事实留 workspace）；每角色至少 1 个 `<role>-workflow`；CFO/COO/VP-Sales skill 声明 `适用产品类型` 与 `需要事实`（`method-contract` 强守）。
 
 ## 名册（运行时实测）
 
@@ -120,7 +120,7 @@
 ## 工具面（owner = 实现）
 
 工具行逐 preset 声明（自包含；DSH 无 patch 继承）；行清单唯一源 = `presets/<role>/agent.cordis.yml`
-与 [cordis.patch.yml](../../packages/company-pack/cordis.patch.yml)；本文件不复刻枚举（D28）。
+与 [cordis.patch.yml](../../packages/company-pack/cordis.patch.yml)；本文件不复刻枚举。模型路由默认全员同模型（preset 不写 `agentOptions`，由 `tests/presets/presets.spec.ts` 守卫）。
 四条不变式：⓪ **host 另装一道不属于任何 preset 行的闸**——公司会话的 fs 读围栏（`tools.pre-execute`，越出工作区即 `deny`；白名单 = pack 根 / 方法层 / 附件 / 工作区声明且有效的 wiki），见 [host-and-lib §4](./host-and-lib.md)；① 工具行必须写在 preset 里（无例外；曾经的「会话检索组」已于 2026-12-01 摘除，见 [Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)）；
 ② `tool-web` 天生不继承，漏写 = 静默无联网；③ `maxDepth` / `agentPreset` / `subagent_fork` 的行级语义 =
 [delegation.md](./delegation.md) §1/§4；通道政策由 host 按能力面 + 座位注入的 capability header/section 给，header 没列的通道不可用（安装 ≠ 这个座位可用；support 不列 team，team 分 collaboration/spawn），不在 preset 行里复制。

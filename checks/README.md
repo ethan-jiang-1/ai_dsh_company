@@ -43,7 +43,7 @@
 [lib](./lib/) 保存 judge-wide 判据（作者/交付物核对、覆盖基线、分层与面判据、回放与快照判据、密钥与 token 扫描）；[gates/lib](gates/lib/) / [lanes/lib](lanes/lib/) 是 gate-local / lane-local 支撑（只许各自子树 import）；跨面共享地基住 [tools/lib](../tools/lib/)（core/ 路径与会话、probe/ 探针骨架、注册表等）；真实驱动住 [tools/drivers](../tools/drivers/)。
 驱动不进入 keyless spec，准入由 [分层守卫](../tests/repo/structure/layering.spec.ts) 检查。
 
-目录取舍见 [driver-purpose-top-level](../notes/archived/process/2026-10-07-driver-purpose-top-level.md)；顶层导航 = [项目地图](../docs/README.md)。
+目录取舍见 [driver-purpose-top-level](../notes/archived/process/2026-10-07-driver-purpose-top-level.md)；面契约与库分层依据 = [面声明](../notes/implemented/process/2026-11-16-maintenance-surface-declaration-and-migration.md) · [库归属](../notes/implemented/process/2026-11-17-lib-ownership-split.md) · [共享件清理](../notes/implemented/process/2026-11-17-surface-ownership-cleanup.md)；顶层导航 = [项目地图](../docs/README.md)。
 
 ## 待触发复查（触发条件 → 该做什么）
 

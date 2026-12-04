@@ -54,7 +54,7 @@ async function main() {
     mdUtf8, mdLinks, docBudget, handbookBudget, runBundleClean, noTrackedIgnored, trackedFileSize,
     gitignoreShape, companySkeleton, shippedLinks, baseClean, contentSingleHome, genericClean,
     contentManifest, productTypeSources, deliveryModeSources, methodContract, packContentPaths,
-    rosterConsistency, testsLiterals, seedIntegrity, ledgerRouting, ledgerParticipation, docTaxonomy,
+    rosterConsistency, testsLiterals, seedIntegrity, ledgerParticipation, docTaxonomy,
     snapshotsBudget, barePath, layoutBlock, retiredPath, navEnumeration, namingContract, navCountClaims,
     pinCurrency, scriptTriggers, scriptStatus, distManual, scriptPort, presets, presetRequiredConfig,
     vendorPin, packageManagerParity, packShape, releaseReady, distFreshness, uiGoldenFreshness,
@@ -85,7 +85,6 @@ async function main() {
     import('./gates/roster-consistency.mjs'),
     import('./gates/tests-literals.mjs'),
     import('./gates/seed-integrity.mjs'),
-    import('./gates/ledger-routing.mjs'),
     import('./gates/ledger-participation.mjs'),
     import('./gates/doc-taxonomy.mjs'),
     import('./gates/snapshots-budget.mjs'),
@@ -174,7 +173,6 @@ async function main() {
   rosterConsistency.run(ctx)
   testsLiterals.run(ctx)
   seedIntegrity.run(ctx)
-  ledgerRouting.run(ctx)
   ledgerParticipation.run(ctx)
   docTaxonomy.run(ctx)
   charterEntry.run(ctx)

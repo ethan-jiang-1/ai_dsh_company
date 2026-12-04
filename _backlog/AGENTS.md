@@ -46,7 +46,7 @@
 
 ## 入口铁律与 ADR 找法
 
-- **推敲前查 ADR（防重复造错路）**：① 读受影响域 `docs/contracts/*.md` 看核心 `implemented/` 与全部 `rejected/` 禁区，改具体路径跑 `pnpm notes:for <path>`；② 扫 `docs/decisions.md` 对应域节 + `notes/rejected/` 目录树；③ 默认 `rg` 搜活跃 `notes/`（仓根 `.rgignore` 屏蔽 `/notes/archived/`）。
+- **推敲前查 ADR（防重复造错路）**：① 读受影响域 `docs/contracts/*.md` 看核心 `implemented/` 与全部 `rejected/` 禁区，改具体路径跑 `pnpm notes:for <path>`；② 扫 `notes/rejected/` 目录树并用默认 `rg` 搜活跃 `notes/`（仓根 `.rgignore` 屏蔽 `/notes/archived/`）。
 - `待落地` = 等授权，不是任务源；用户让你「从卡里挑」= 先列候选 + 请示，不自行开工。任务源唯一家 = [dev-loop §1](../docs/guides/dev-loop.md#1-任务入口与交接)。
 
 ## 状态枚举（翻转表唯一家 = [章程](README.md)「双轨状态生命周期」）

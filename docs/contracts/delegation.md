@@ -12,7 +12,7 @@
 CEO 有两条派活路，**按"要不要协作面"分，不按"熟不熟"分**：
 
 - **要协作面**（任务板、互审、会议上下文、能反复追加意见）→ `spawn_teammate`（Agent Teams，
-  主通道 D4）。
+  主通道）。
 - **只要一份稿**（单职能快捷出稿）→ `vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo` / `subagent_research`
   （命名委托工具，通道 A；0.2.1 起每次调用都是一次 **activation**）。
 
@@ -68,7 +68,7 @@ subagent child 不在团队名册上 ⇒ 在 CEO 会话里**既发不了消息�
 = 继承 CEO 组合，受 CEO 侧 `vp_cmo` 行的深度上限限制。root=Lead 的探针证据 =
 `vp-eng-workflow-probe.mjs`（历史实测已于 Wave 1 退役，现行契约由 `checks/lanes/workflow-contract.e2e.mjs` 与 `checks/lanes/behavior-eval.entry.mjs` [`--case ceo-product-def-two-piece`] 守卫）。
 
-## 3. 团队（通道 B，主通道 D4）
+## 3. 团队（通道 B，主通道）
 
 - `spawn_teammate` 建具名成员；`send_message` 按成员名 Steer 投递；共享任务板（CAS 修订号 +
   `blockedBy` DAG + `writeScopes` 告警）；`context` 默认 `fresh`，要带 Lead **已完成轮**时显式 `context: 'fork'`（当前任务书在**当前轮**，不在 fork 种子里）。

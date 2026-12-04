@@ -2,7 +2,7 @@
 
 > **定位**：`docs/` 是全仓唯一长期维护的核心架构、现在时合同、操作指南与参考查表；**只写 now，随代码同 diff 更新**。
 > **读者**：优先服务维护本仓的 **Coding Agent**，同时提供人类 3 分钟通读入口（白话导览见 [orient.md](./guides/orient.md)）。
-> **组织原则**：**顶层 6 文件 + 三分区（`contracts/` · `guides/` · `reference/`），目录树即清单**（tier 内不逐份登记，防第二清单漂移；规矩唯一家 = [docs/AGENTS.md](./AGENTS.md)）。
+> **组织原则**：**顶层 5 文件 + 三分区（`contracts/` · `guides/` · `reference/`），目录树即清单**（tier 内不逐份登记，防第二清单漂移；规矩唯一家 = [docs/AGENTS.md](./AGENTS.md)）。
 
 ## 30 秒按问题找入口
 
@@ -14,7 +14,7 @@
 | **改角色、配置、UI、宿主、委派、数据或发布** | [contracts/](./contracts/)（按主题选合同） | [src/README](../packages/company-pack/src/README.md) · [content-charter.md](./contracts/content-charter.md) |
 | **跑开发环、环境隔离、调试阶梯、demo 或发布** | [guides/](./guides/)（[dev-loop](./guides/dev-loop.md) · [run-ops](./guides/run-ops.md)） | [demo-scenes.md](./guides/demo-scenes.md) · [release-runbook.md](./guides/release-runbook.md) |
 | **判授权、红线、维护面与测试证据门槛** | [policy.md](./policy.md) · [testing.md](./testing.md) | [checks/README.md](../checks/README.md) · [snapshots/README.md](../snapshots/README.md) |
-| **查架构决策（ADR）与为什么选 A 不选 B** | 所属域 [contracts/](./contracts/) 合同挂链 + `pnpm notes:for <path>` | [decisions.md](./decisions.md)（6 域宪法）· [notes/rejected/](../notes/rejected/AGENTS.md) 目录树 · `rg` 默认搜活跃 `notes/`（`.rgignore` 屏蔽 `archived/`） |
+| **查架构决策（ADR）与为什么选 A 不选 B** | 所属域 [contracts/](./contracts/) 合同挂链 + `pnpm notes:for <path>` | [notes/rejected/](../notes/rejected/AGENTS.md) 目录树 · `rg` 默认搜活跃 `notes/`（`.rgignore` 屏蔽 `archived/`） |
 | **查术语映射、包自动目录、命令表或面例外** | [reference/](./reference/) | [package-catalog.generated.md](./reference/package-catalog.generated.md) · [commands.md](./reference/commands.md) · [glossary.md](./reference/glossary.md) |
 
 ## 推荐阅读顺序
@@ -23,11 +23,11 @@
 - **人类维护者首次接手**：[orient.md](./guides/orient.md) → [architecture.md](./architecture.md) → [源码 handoff](./guides/repo-handoff.md) → [bootstrap.md](./guides/bootstrap.md)。
 - **文档与治理改动**：[docs/AGENTS.md](./AGENTS.md) → [policy.md](./policy.md) → [testing.md](./testing.md)。
 
-## 书架（顶层 6 文件 + 三分区）
+## 书架（顶层 5 文件 + 三分区）
 
 | 层 | 目录 / 文件 | 管什么（What / How） | 入口 |
 |---|---|---|---|
-| **顶层核心（6 文件）** | `docs/*.md` | 导航入口、文档层规范、架构与运行态总纲、D 号决策路由、治理与维护面政策、测试宪法 | [AGENTS.md](./AGENTS.md) · [architecture.md](./architecture.md) · [decisions.md](./decisions.md) · [policy.md](./policy.md) · [testing.md](./testing.md) |
+| **顶层核心（5 文件）** | `docs/*.md` | 导航入口、文档层规范、架构与运行态总纲、治理与维护面政策、测试宪法 | [AGENTS.md](./AGENTS.md) · [architecture.md](./architecture.md) · [policy.md](./policy.md) · [testing.md](./testing.md) |
 | **合同层** | [contracts/](./contracts/) | **子系统现在时语义与代码边界**：host-and-lib、client-ui、presets、delegation、profile、cultivation、data-model、demo、multi-human、release、repo-hygiene、[content-charter.md](./contracts/content-charter.md) | 进目录按主题文件名选 |
 | **指南层** | [guides/](./guides/) | **操作手册（How-to）**：① 环境与开发（[bootstrap](./guides/bootstrap.md) · [dev-loop](./guides/dev-loop.md) · [run-ops](./guides/run-ops.md) · [orient](./guides/orient.md) · [repo-handoff](./guides/repo-handoff.md) 等）；② 演示与运转（[demo-scenes](./guides/demo-scenes.md) · [multi-human-runbook](./guides/multi-human-runbook.md) 等）；③ 发布（[release-runbook](./guides/release-runbook.md) · [publish-handoff](./guides/publish-handoff.md)） | 进目录按任务选 |
 | **参考层** | [reference/](./reference/) | **纯查表与自动生成目录**：包目录（[package-catalog.generated.md](./reference/package-catalog.generated.md)）、全量命令表（[commands.md](./reference/commands.md)）、术语映射（[glossary.md](./reference/glossary.md)）、外部材料（[external.md](./reference/external.md)）、维护面例外（[surface-exceptions.md](./reference/surface-exceptions.md)） | 进目录按查表名选 |

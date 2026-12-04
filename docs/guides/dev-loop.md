@@ -24,7 +24,7 @@
 
 ## 1. 任务入口与交接
 
-**本仓交接（D23 / D32）**：条目默认由新对话上下文接手，按入口分支行动：
+**本仓交接（条目制，无队列层）**：条目默认由新对话上下文接手，按入口分支行动：
 
 1. **明确任务**：按用户目标与授权进入对应 owner，不从任务源另取任务。
 2. **继续下一条**：读任务源——`notes/proposed/` 中带「批准：」标记的 RFC，以及用户在本轮明确点名的工作。问题卡（含 `待落地`）与已归档材料不是任务源；无已批 RFC 或用户点名时报告后停止。**用户让你从卡里挑 = 先列候选 + 请示；不自行开工。**唯一例外 = 缺陷卡 `修复就绪` 自授权通道（材料性与自授权边界唯一家 = [policy.md §P1-B](../policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）。
@@ -37,13 +37,13 @@
 
 §1 负责选任务、授权和解决事实冲突；这里从目标、owner 与验收明确后开始：
 
-1. **定切片（先核契约、查 ADR + 全仓 grep）**：立卡或修边界前先查 `docs/contracts/`（顺看其挂出的核心 `implemented/` 与全部 `rejected/` 禁区）并跑 `pnpm notes:for <path>`，再扫 `decisions.md` 对应域节与 `notes/rejected/` 目录树；改删工具、配置键或默认路径前跑 `git grep`，拆「必改 vs 保留」逐项清零。点明改动、非目标、验收与**状态事实 / 唯一入口 / 读载体 / 环境轴**。
+1. **定切片（先核契约、查 ADR + 全仓 grep）**：立卡或修边界前先查 `docs/contracts/`（顺看其挂出的核心 `implemented/` 与全部 `rejected/` 禁区）并跑 `pnpm notes:for <path>`，再扫 `notes/rejected/` 目录树；改删工具、配置键或默认路径前跑 `git grep`，拆「必改 vs 保留」逐项清零。点明改动、非目标、验收与**状态事实 / 唯一入口 / 读载体 / 环境轴**。
 2. **最窄实施（证据先行）**：机制面先写红测、行为面先立场景（Given/When/Then + 判据），再改 owner 合同/实现；每条声称修好的边界/盲审阻断须同提交配独立实跑红→绿用例（禁口头修好）；卡片与 Note 里的命令/路径/计数一律核对自真实输出，禁手抄。`vendor/dsh/` 只读。
 3. **选证据**：跑能因回归变红的最窄检查，再按受影响面补真实入口（见 [tests/README](../../tests/README.md)）；静态检查不证运行行为。
 4. **同步事实**：docs 只写现行合同；有新决定/约束/关键验证才写 Note；既有事实变化只改 owner。
 5. **交接**：逐项报已完成、未验证、未完成与下一步；仅报实跑命令。先过盲审再 `git mv` 归档（禁先归档再打修补 commit）。
 
-- **完成定义**：该面的最小真实检查通过（D15）；未跑的关键验收明确标缺口，细则见 [tests/README](../../tests/README.md)。
+- **完成定义**：该面的最小真实检查通过；未跑的关键验收明确标缺口，细则见 [tests/README](../../tests/README.md)。
 - **证据不许假绿**：命令链一律 `set -o pipefail` + `&&`——裸 `pnpm verify | tail` 取的是 `tail` 退出码，必假绿。
 - **呈现即验证**：凡「启动给我看 / 呈现给我」类请求，先自己跑通、全绿才呈现（程序 = [web-window-ops skill](../../.agents/skills/web-window-ops/SKILL.md)，规则源 = [演示 runbook](./demo-scenes.md#前置本机)）；真模型面另加一轮真实会话。修不动时如实报告卡点与已排除项。
 - **交付记录**：feature 或非平凡变更同 diff 更新实现、当前合同、必要验证与 Note；机械单步只改事实 owner 并跑相关检查。**“落地”= 实施到系统面；只写 RFC/搬卡不算。**
@@ -57,7 +57,7 @@
 |---|---|---|
 | ① 占哪个 ctx 键 / 发哪些事件 | 每个新能力一个自己的键，`inject` 声明依赖，不劫持别人的 | company-pack `src/` 的设计节 |
 | ② 模型会看见什么新状态 | **日志税**：每个新的模型可见输入配 `SessionEventMap` 成员（并定 `ignorable`），否则 JSONL 回放不出来 | [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8 |
-| ③ UI 走哪层 | presenter 纯函数 → `tool.call.toolview` 槽 → `dsh.client.inject`，不一步到顶 | [ui-demo Note](../../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) 分层（D6） |
+| ③ UI 走哪层 | presenter 纯函数 → `tool.call.toolview` 槽 → `dsh.client.inject`，不一步到顶 | [ui-demo Note](../../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) 分层 |
 | ④ 证据是什么 | **红/场景先行**：机制面先写会红测试；行为/UX 面先立 Given/When/Then 场景；口头担忧第二次提起 → 立卡或明确否决 | 该变更 Note 的验证表或探针头注 |
 
 ## 4. 门禁分层：连通档（秒级）与行为评估分治
@@ -77,11 +77,11 @@
 
 - **对照授权原文**：语义审四输入 = [policy.md §P5](../policy.md)；机器绿灯只证机制面，结论一句话记进收尾 Note。
 - **被证伪切片整片 revert**：实现 + 测试 + docs + Note 同退，另起新条目；不做半 revert 的外科修补。
-- **完成离场**：验收通过后任务收口；`_backlog/` 卡按其区章程关闭条件离场，证据留 Note；未完成项写清阻塞与下一步。Note 分类与证据规则 = [notes/README.md](../../notes/README.md)（D79）。
+- **完成离场**：验收通过后任务收口；`_backlog/` 卡按其区章程关闭条件离场，证据留 Note；未完成项写清阻塞与下一步。Note 分类与证据规则 = [notes/README.md](../../notes/README.md)。
 - **流程纪律**：任务入口见 §1、Plan Mode 见 [policy §P1](../policy.md)、多步 todo 见 §2；默认遵循钉住的 DSH 纪律，升 pin 重校按 [release.md](../contracts/release.md)。
 - **新门禁反证口径**：只回滚实现、保留新测试，做红 → 还原 → 绿三步留证。
-- **人审反馈与清扫**：反馈成立就修并补证，不成立用技术事实反驳；条目收尾后可派独立只读子代理清扫，扫与修分家。文档卫生按指导价值取舍，不以净减行数为目标（D26）。
-- **授权链与时间轴（D34）**：授权线索记在对应 Note 状态行；时间轴 = `notes/implemented/` 文件名日期 + `git log`。
+- **人审反馈与清扫**：反馈成立就修并补证，不成立用技术事实反驳；条目收尾后可派独立只读子代理清扫，扫与修分家。文档卫生按指导价值取舍，不以净减行数为目标。
+- **授权链与时间轴**：授权线索记在对应 Note 状态行；时间轴 = `notes/implemented/` 文件名日期 + `git log`。
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
 - **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 单次去重 `vitest` 与改动源码增量覆盖底线；未分类 fail-closed）。
   真入口面（`client-load`/`preset`/`replay`）移出 `git push` 热路径，收口必跑 `source tools/dev/env.sh && pnpm smoke:surface`（发版前由 `release:verify` 强制兜底）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。

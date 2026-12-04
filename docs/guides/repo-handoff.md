@@ -30,7 +30,7 @@ pnpm typecheck
 - `pnpm run setup` 无参数（须带 `run` 避 pnpm 内建 `setup` 遮蔽）；`--check/--types` 用 `node tools/dev/setup.mjs ...`。仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`。
 - `lib/`、`_dist/*.tgz`、`runtime/` 都是 gitignored：clean clone 没有它们，`npm pack` 会被
   `prepack-check` 拒绝空包。
-- 链接/裸路径门禁是 **repo-closed**：只认仓库内可追踪目标，不依赖本机相邻目录（外部研究材料写成代码跨度或 URL）。
+- 链接/裸路径门禁是 **repo-closed**（[Note](../../notes/implemented/process/2026-11-25-handoff-repo-closed-gates.md)）：只认仓内可追踪目标，不依赖本机相邻目录（外部研究写代码跨度或 URL）。
 - 验收：`setup --check` 全产物、`verify` ALL PASS、`test` 全绿；这就是「源码 handoff 可跑」的证据。
 
 ## 2 第一次真挂载 / 首屏
@@ -63,7 +63,7 @@ pnpm release --check --allow-pre-publish-index
 ## 4 先读 / 不要读
 
 - **start set**：本页 → [README](../../README.md) → [AGENTS](../../AGENTS.md) → [bootstrap](./bootstrap.md) → [tests/README](../../tests/README.md)。
-- **查 ADR**：读域合同挂链 + `pnpm notes:for <path>` + 扫 `decisions.md` 与 `notes/rejected/`（`.rgignore` 屏蔽 `archived/`）；`notes/` 与 `_backlog/` 不是任务源，任务源 = 用户点名或已批 RFC。
+- **查 ADR**：读域合同挂链 + `pnpm notes:for <path>` + 扫 `notes/rejected/`（`.rgignore` 屏蔽 `archived/`）；`notes/` 与 `_backlog/` 不是任务源，任务源 = 用户点名或已批 RFC。
 - `_dist/安装手册.md` 是生成物；`market-index.staged.json` 是发布哨兵；
   `checks/INDEX.generated.md`、`tests/CENSUS.generated.md`、`tests/BUG-COVERAGE.generated.md` 与 `docs/reference/package-catalog.generated.md` 是生成库存，不要手改。
 - `vendor/` 只读；`lib/` 是构建产物；不要用 `npm pack` 代替 `pnpm release --prepare`。

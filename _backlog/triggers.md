@@ -15,4 +15,3 @@
 | snapshots 证据副本体积（`convergence-*/` 的 journal 留底，每 slug 收敛各拷一份） | 维持现行政策（不预外置）；外置冷存的家 = snapshots/README 冷存政策 | 下一次 `pnpm verify` 的 snapshots 体积门禁（≤64M）红 | 当轮收敛执行者（维护者） |
 | wiki 页数 >100–200（`company-workspace` 的 wiki 目录页数统计） | 升级为 L1 FTS 索引（`/wiki search`） | 当轮观察者（维护者） |
 | Windows CI/实机 runner 可用 | 把 `..\` / UNC / 大小写路径从字符串单测升到真 runner（BUG-180 的 P1 观察） | 首次 Windows runner 可用（一次 CI 配置或一次审计） | 维护者 |
-| `docs/decisions.md` 单页按 6 域承载跨切面宪法 D 号 | 维持单页 6 域路由（不建平行 `docs/decisions/<domain>.md` 与 `notes/` `INDEX.md`，见 [否决 Note](../notes/rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)） | 严格执行新 D 号跨切面准入后，`docs/decisions.md` 仍突破 32 KB（约 100 条活跃宪法 D 号）且一次冷启动扫读明显受阻 | 维护者 |

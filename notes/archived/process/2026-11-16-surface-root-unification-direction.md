@@ -1,6 +1,7 @@
 # Agent Note: 维护面根目录三仓统一：从可选远期升为承诺方向
 
 Status: implemented
+Archived: 2026-12-04
 
 > Owns: `docs/decisions.md#d64`
 > Pin: `notes-supersession`

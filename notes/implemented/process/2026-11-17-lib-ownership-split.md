@@ -8,8 +8,8 @@ Status: implemented
 
 > （2026-11-17 落地；任务源 = 用户「长期做正确的做法，不要短视」「有些文件可能是应该移到别处去」「确保挪动之后没有引入任何副作用」）
 
-> 上游 = [D63](../../../docs/decisions.md#d63) 的分类法（管道件非面、跟消费者住）+ [D64](../../../docs/decisions.md#d64) 的根名统一；本轮把「跟消费者住」从**面**贯彻到**库**。
-> 决策台账 = [D65](../../../docs/decisions.md#d65)。
+> 上游 = [maintenance-surface-declaration-and-migration](2026-11-16-maintenance-surface-declaration-and-migration.md) 的分类法（管道件非面、跟消费者住）+ [surface-root-unification-direction](../../archived/process/2026-11-16-surface-root-unification-direction.md) 的根名统一；本轮把「跟消费者住」从**面**贯彻到**库**。
+> 现行合同 = [docs/policy.md §P6](../../../docs/policy.md#p6-维护面契约两层--三面) · [checks/README.md](../../../checks/README.md)。
 
 ## 决定
 

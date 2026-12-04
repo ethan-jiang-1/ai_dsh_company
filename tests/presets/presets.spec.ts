@@ -97,6 +97,28 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     }
   })
 
+  it('模型路由默认全员同模型：所有角色与 support preset 均不声明 agentOptions 覆盖', () => {
+    const presetIds = readdirSync(PRESETS_DIR, { withFileTypes: true })
+      .filter(entry => entry.isDirectory() && existsSync(join(PRESETS_DIR, entry.name, 'agent.cordis.yml')))
+      .map(entry => entry.name)
+      .sort()
+    // 反向/缺席守卫前置非空（docs/testing.md §3.6 fail-closed）
+    expect(presetIds.length).toBeGreaterThanOrEqual(ROLES.length)
+
+    const hasAgentOptions = (node: unknown): boolean => {
+      if (!node || typeof node !== 'object') return false
+      if (Array.isArray(node)) return node.some(hasAgentOptions)
+      for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+        if (key === 'agentOptions') return true
+        if (hasAgentOptions(value)) return true
+      }
+      return false
+    }
+
+    const offenders = presetIds.filter(id => hasAgentOptions(yaml.load(roleYml(id), { schema: YAML_SCHEMA })))
+    expect(offenders, `以下 preset 写入了 agentOptions（合同要求默认全员同模型）：${offenders.join(', ')}`).toEqual([])
+  })
+
   it('catalog 未注入模型指令面（T4：workspace 文件仍可被 fs 读取，故不声称不可见）', () => {
     // 2026-10-28 数据设计硬化 M1：catalog 在 workspace 内，模型可经 fs 读到；这里只能断言
     // “没有把它写进指令面”，不能断言“模型不可见”（可见性见 docs/contracts/data-model.md 数据卡）。

@@ -131,7 +131,7 @@
 | 018 | 2026-10-16 | tests/tools/authorship.spec.ts:19；tests/tools/authorship.spec.ts:29 |
 | 019 | 2026-10-16 | tests/tools/deliverables-audit.spec.ts:517 |
 | 020 | 2026-10-16 | tests/tools/converge-rules.spec.ts:120 |
-| 021 | 2026-10-17 | tests/presets/presets.spec.ts:484 |
+| 021 | 2026-10-17 | tests/presets/presets.spec.ts:506 |
 | 022 | 2026-10-18 | tests/tools/question-stop.spec.ts:57 |
 | 027 | 2026-10-19 | tests/client/tabs/company-panels.spec.ts:232；tests/client/tabs/company-panels.spec.ts:261；tests/client/tabs/company-panels.spec.ts:370；tests/client/tabs/company-panels.spec.ts:395；tests/lib/presence/board.spec.ts:77 |
 | 028 | 2026-10-19 | tests/tools/deliverables-audit.spec.ts:248；tests/tools/deliverables-audit.spec.ts:276 |
@@ -146,7 +146,7 @@
 | 052 | 2026-11-09 | tests/evidence/surface-matrix.spec.ts:89；tests/host/delegation/delegation-control.spec.ts:110 |
 | 053 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts:204 |
 | 054 | 2026-11-10 | tests/tools/kb-seeds.spec.ts:54 |
-| 055 | 2026-11-10 | tests/presets/presets.spec.ts:273 |
+| 055 | 2026-11-10 | tests/presets/presets.spec.ts:295 |
 | 056 | 2026-11-10 | tests/tools/quality-loop.spec.ts:379 |
 | 057 | 2026-11-10 | tests/host/commands/prd-command.spec.ts:101；tests/host/commands/req-command.spec.ts:152 |
 | 058 | 2026-11-10 | tests/host/commands/deliverables-command.spec.ts:60；tests/host/commands/prd-command.spec.ts:92；tests/host/commands/req-command.spec.ts:127 |
@@ -440,7 +440,7 @@
 | 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:166 |
 | 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:213；tests/presets/network-channel.spec.ts:259；tests/presets/quality-loop.spec.ts:85 |
 | 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts:83 |
-| 430 | 2026-12-01 | tests/presets/presets.spec.ts:513 |
+| 430 | 2026-12-01 | tests/presets/presets.spec.ts:535 |
 | 432 | 2026-12-04 | tests/client/wiring/attention.spec.ts:341；tests/client/wiring/attention.spec.ts:358；tests/client/wiring/attention.spec.ts:503 |
 | 433 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:101 |
 | 434 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:144 |
@@ -451,7 +451,7 @@
 | 439 | 2026-12-04 | tests/client/startup/strategy-panel.spec.ts:524 |
 | 440 | 2026-12-04 | tests/client/ui/client-css.spec.ts:424 |
 | 441 | 2026-12-04 | tests/client/ui/client-css.spec.ts:424 |
-| 442 | 2026-12-04 | tests/presets/presets.spec.ts:706 |
+| 442 | 2026-12-04 | tests/presets/presets.spec.ts:728 |
 | 443 | 2026-12-04 | tests/tools/behavior-eval-corpus.spec.ts:133 |
 | 444 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:263 |
 | 445 | 2026-12-04 | tests/client/ui/role-badge.spec.ts:133；tests/client/ux/session-chrome.spec.ts:296 |
@@ -530,5 +530,5 @@
 | 518 | 2026-12-04 | tests/client/data/workspace-text.spec.ts:236；tests/client/wiring/title-state.spec.ts:49 |
 | 519 | 2026-12-04 | tests/presets/product-type-coverage.spec.ts:79 |
 | 520 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:391 |
-| 521 | 2026-12-04 | tests/presets/presets.spec.ts:716 |
+| 521 | 2026-12-04 | tests/presets/presets.spec.ts:738 |
 | 522 | 2026-12-04 | tests/client/ux/company-resources.spec.ts:912 |

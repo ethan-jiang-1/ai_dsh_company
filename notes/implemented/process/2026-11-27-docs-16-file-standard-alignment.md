@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `doc-taxonomy`
 > Supersedes: 无
 
-> （2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；决定号 = [D71](../../../docs/decisions.md#d71)；取代 [2026-11-16-retire-claude-md-symlink.md](../../archived/simplification/2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](../../archived/process/2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](../../archived/process/2026-11-10-docs-dsh-alignment.md)；另其中仓根 `CLAUDE.md` 与 `.claude/` 软链部分已被 [2026-11-29-retire-claude-compat-symlinks.md](../simplification/2026-11-29-retire-claude-compat-symlinks.md) 取代退役）
+> （2026-11-27 落地；批准：用户 `/goal` 明确按 `plan-a-ai-dsh-company.md` 与默认护栏方案执行；取代 [2026-11-16-retire-claude-md-symlink.md](../../archived/simplification/2026-11-16-retire-claude-md-symlink.md)，并部分取代 [2026-11-14-decision-ledger-unification.md](../../archived/process/2026-11-14-decision-ledger-unification.md)、[2026-11-27-docs-architecture-and-dependency-alignment.md](../../archived/process/2026-11-27-docs-architecture-and-dependency-alignment.md) 与 [2026-11-10-docs-dsh-alignment.md](../../archived/process/2026-11-10-docs-dsh-alignment.md)；另其中仓根 `CLAUDE.md` 与 `.claude/` 软链部分已被 [2026-11-29-retire-claude-compat-symlinks.md](../simplification/2026-11-29-retire-claude-compat-symlinks.md) 取代退役，原顶层决策台账已由 [2026-12-04-retire-decision-ledger-one-home.md](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役）
 
 ## 决定
 
@@ -18,10 +18,10 @@ Status: implemented
 2. **Phase 2 · 根入口首屏重构与 `docs/README.md` 入口化（`6fd7db80`）**：
    - 重构根 [`AGENTS.md`](../../../AGENTS.md) 首屏（定位 + 身份边界 + 3 步 1 跳最小路径 + 可点击 `## 布局` 表格 + 精简命令表与全量命令表指针，UTF-8 < 12 KiB）。
    - 将原文档地图入口更名为 [`docs/README.md`](../../../docs/README.md)，顶部增加「30 秒按问题找入口」与「推荐阅读顺序」，维持 D34/D37 无第二清单原则；冻结归档层仅以确定性脚本替换相对链接目标（零正文修改，`link-debt` 维持 `4/0/0`）。
-3. **Phase 3 · 16 文件核心骨架（顶层 6 文件 + 三分区，`1e0eae05`）**：
-   - 顶层 `docs/` 收敛为恰好 6 文件：`README.md`、`AGENTS.md`、`architecture.md`（吸收原运行态时序与四条状态轴）、`decisions.md`（升格为台账真身，取消旧 8 行门牌）、`policy.md`（吸收原维护面契约作为 `§P6`）、`testing.md`。
+3. **Phase 3 · 核心骨架（顶层核心 + 三分区，`1e0eae05`）**：
+   - 顶层 `docs/` 收敛为 `README.md`、`AGENTS.md`、`architecture.md`（吸收原运行态时序与四条状态轴）、`policy.md`（吸收原维护面契约作为 `§P6`）、`testing.md`（原一并升格的顶层决策台账已于 2026-12-04 随 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 退役，顶层收束为 5 文件）。
    - 合并为三分区：`docs/contracts/`（收容 `client-ui.md`、`host-and-lib.md`、`content-charter.md`、`repo-hygiene.md` 及既有合同，统一顶部 `> **读法**：`）、`docs/guides/`（合并环境/调试/现场运维为 `run-ops.md`，迁入 `orient.md`）、`docs/reference/`（统一命名为 `glossary.md`、`external.md`、`surface-exceptions.md`）。
-   - 升级 [`checks/gates/doc-taxonomy.mjs`](../../../checks/gates/doc-taxonomy.mjs) 强守三分区、最大目录深度 2、分区禁建子 README 与禁链 `_backlog/`；同步 `ledger-routing.mjs`、`charter-entry.mjs`、`dev-product-parity.mjs`（并将 `dev-product-parity` 缺失目标由静默跳过改为 fail-closed 报红）及全部测试与活跃 Note N5 路径。
+   - 升级 [`checks/gates/doc-taxonomy.mjs`](../../../checks/gates/doc-taxonomy.mjs) 强守三分区、最大目录深度 2、分区禁建子 README 与禁链 `_backlog/`；同步 `charter-entry.mjs`、`dev-product-parity.mjs`（并将 `dev-product-parity` 缺失目标由静默跳过改为 fail-closed 报红）及全部测试与活跃 Note N5 路径。
 4. **Phase 4 · 子树 `AGENTS.md` + 自动包目录 + 双向命令表（`5e684beb`）**：
    - 新增 [`packages/company-pack/AGENTS.md`](../../../packages/company-pack/AGENTS.md)（不随包分发，已登记 `SURFACE_RULES`）与 [`checks/AGENTS.md`](../../../checks/AGENTS.md)（均 < 5 KiB）。
    - 新增纯逻辑 [`tools/lib/repo/package-catalog.mjs`](../../../tools/lib/repo/package-catalog.mjs)、入口 [`tools/repo/gen-catalog.mjs`](../../../tools/repo/gen-catalog.mjs)（`pnpm gen:catalog`）与单测 [`tests/tools/package-catalog.spec.ts`](../../../tests/tools/package-catalog.spec.ts)，生成 [`docs/reference/package-catalog.generated.md`](../../../docs/reference/package-catalog.generated.md)，并将新鲜度校验并入既有 [`checks/gates/script-index.mjs`](../../../checks/gates/script-index.mjs)（门禁总数保持 `75/75` 不突破 `MAX_GATES`）。

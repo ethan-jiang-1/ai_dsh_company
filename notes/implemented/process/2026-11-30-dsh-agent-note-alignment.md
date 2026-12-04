@@ -80,7 +80,7 @@ Status: implemented
   按迁移当日形态保留（能补的已补），补不出的缺口交给四分处置，不写空壳充数。
 - **面隔离**：归档走查件抽到 `tools/lib/core/note-archive-store.mjs`（只做 fs，保持 tools/lib 的 keyless 纯逻辑）；
   「HEAD 基线」那两个面各自读 12 行 git——operate 不得 import judge（`face-boundaries`），tools/lib 不得 spawn（`layering`）。
-- **未做**：`docs/decisions.md` 的 D 号路由表保留为本地偏离（跨仓 38 处引用靠它），但只路由、不复制正文；
+- **未做**：原决策台账的 D 号路由表当时暂留为本地偏离（已于 2026-12-04 随 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役）；
   36 篇 merge 候选与 3 篇 delete 候选属于语义处置，工作表已存
   [_backlog/_archive/research/notes-consistency](../../../_backlog/_archive/research/notes-consistency/2026-11-30-disposition-worklist.md)，按 skill 校准另起一轮。
 
@@ -94,8 +94,7 @@ Status: implemented
 
 1. **中文单语**：借源仓的 `.zh.md` + sidecar 是为公开文档；本仓读者只有中文维护者（README §六）。
 2. **`notes/` 留在仓根**：不搬 `.agents/notes/`；位置不影响制度（2026-11-13 用户两次确认）。
-3. **保留决策台账** [`docs/decisions.md`](../../../docs/decisions.md)：D 号是跨仓引用的稳定身份，只做路由、正文归 Note；
-   只有跨切面、会被反复引用的决定才领 D 号，不扩张成第二索引。
+3. **（已于 2026-12-04 退役）原决策台账**：当时作为过渡保留，现已随 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底删除，回归上游 one home per fact。
 4. **收据层移出 notes**：证据归 commit/PR/门禁；36 篇收据迁 [`snapshots/receipts/`](../../../snapshots/receipts/README.md)，
    `notes/` 里不再有第二种「已结流水」。
 5. **`rejected/` 语义**：统一为「被否的提案快照」；结论错误的研究稿归 `_backlog/_archive/research/`。

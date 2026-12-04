@@ -48,7 +48,7 @@
 | team `maxMembers` | 8 | host 行 config（startup fail-loud） | 当前团队规模下 8 够用；扩编制再调 |
 | team `maxTasks` / `maxMessageBytes` | 256 / 64KiB | 同上 | 消息超 64KiB 会拒，长稿走文件 + 消息给路径 |
 | subagent `maxDepth` | **1** | `tool-subagent` 行（CEO 委托行 = 1；职能行 = 2；vp-eng = 3） | 默认仅一层（root→child），调大前评估失控半径 |
-| `maxTokens` | adapter/route 默认 | 会话 `agentOptions` / 委托工具行 | 防单角色长篇失控（默认全员同模型，见 [D16](../decisions.md#d16)） |
+| `maxTokens` | adapter/route 默认 | 会话 `agentOptions` / 委托行 | 防单角色长篇失控（全员同模型，[presets](../contracts/presets.md)） |
 | compaction 阈值 | preset 行配置 | 各角色 preset 的 compaction 行 | VP 长会话靠压缩保上下文，按角色差异化 |
 
 - **常驻成本**：CEO + 已 spawn 的 resident VP 各自独立计费与 KV cache（稳定 persona prefix 利于 cache 复用）。

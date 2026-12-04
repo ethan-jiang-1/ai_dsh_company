@@ -87,4 +87,4 @@ Status: implemented
 - 发布链：`tools/release/release.mjs`、`checks/lanes/release.entry.mjs`、`docs/guides/release-runbook.md`、
   `docs/guides/publish-handoff.md`、`checks/gates/dist-manual.mjs`、`checks/gates/pack-shape.mjs`。
 - 门禁：`checks/gates/dev-product-parity.mjs`（退役词 + 市场 staged + optional peer 邻接）。
-- 历史：D55 路由在 `docs/decisions.md`；本 Note 不取代 v3 Note 的入口/数据边界。
+- 历史：原台账曾登记为 D55（原决策台账已退役）；本 Note 不取代 v3 Note 的入口/数据边界。

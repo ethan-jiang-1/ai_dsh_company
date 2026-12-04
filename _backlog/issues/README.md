@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（2026-12-04 ADR 脉络、全仓统一找法与防漂移闭环卡已结归档：零改 `vendor/dsh/` 与 `notes/archived/`、守住 `73/74` 门禁封顶，落地仓根 `.rgignore` + `gitignore-shape` 守卫、首批 5 篇历史 `notes/rejected/` 示范护栏 + `notes-supersession` `rejectedOrphansDocs` 硬门禁、`docs/decisions.md` 原位 6 域重排 + 25 条纯归档现行 D 号活载体清偿 + `ledger-routing` 活载体强制、34 篇核心 Note 合同挂链 + 4 处活面漂移清零 + `adr-lookup-consistency.test.mjs`、`pnpm notes:for` 默认仅活跃/`Owns` 置顶/合同出链反查/`--archived` 开关、以及 `backlog-liveness` `去向=rejected` 前向解析 + `_backlog/methods/` 与 3 份核心技能闭环；两轮独立只读盲审 APPROVE（0 blocker）；去向 = [ADR 原生 SSOT Note](../../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md)，卡片见[归档](../_archive/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md)。）
+（2026-12-04 ADR 脉络、全仓统一找法与防漂移闭环卡已结归档：零改 `vendor/dsh/` 与 `notes/archived/`，落地仓根 `.rgignore` + `gitignore-shape` 守卫、首批 5 篇历史 `notes/rejected/` 示范护栏 + `notes-supersession` `rejectedOrphansDocs` 硬门禁、34 篇核心 Note 合同挂链 + 4 处活面漂移清零 + `adr-lookup-consistency.test.mjs`、`pnpm notes:for` 默认仅活跃/`Owns` 置顶/合同出链反查/`--archived` 开关、以及 `backlog-liveness` `去向=rejected` 前向解析 + `_backlog/methods/` 与 3 份核心技能闭环；原暂留的 6 域决策台账已于同日随 [退役 Note](../../notes/implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役；去向 = [ADR 原生 SSOT Note](../../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md)，卡片见[归档](../_archive/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md)。）
 
 （2026-12-04 管理者友好对话体验与 DSH 原生减重卡已结归档：零改 `vendor/dsh/`，复用 `companySessionPulse` 增补单调 `delegationCount`（`stateVersion: 2`）+ 唯一 `deriveCompanySessionStage`，卸载 `HeroMotionOptions`、`CommandScopeHint`/`StrategyButton`/`MotionCommandDock` 按需显形、侧栏普通 CEO 留白且静默悬停并撤常驻培养菜单、HQ 总览待拍板与重点事项置顶并过滤碎聊、CEO persona 轻重自适应并经隔离真模型对照验证；两轮独立只读盲审 APPROVE（0 blocker）；去向 = [管理者友好 UX Note](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md)，卡片见[归档](../_archive/settled_issues/2026-12-04-manager-friendly-session-ux.md)。）
 
@@ -87,7 +87,7 @@ v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajecto
 
 ## 近期归档
 
-- Eval Wave 3（DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准）卡 2026-11-29 已结：新增 `tools/lib/eval/feedback-trace.mjs` 与默认 `--dry-run` `feedback-trace-export.mjs`（按 `ownSessionId` 隔离分叉反馈、`!srcKind || srcKind === 'user'` 过滤 v4 注入上下文，并 fail-closed 脱敏 URL token/`Bearer`/`sk-`/JSON 引号键值/裸 `token=`/家目录/邮箱）；在 `snapshots/corpora/company-behavior-cases/` 落成 **18 题**不喂答案行为集与盘上 `before/`（13 Regression / 5 Capability / 4 组 1998 蜕变对）并接入 `behavior-eval.entry.mjs --preflight-only`/`--mock`（全 18 题 No-op FAIL / Gold PASS）；在 `snapshots/corpora/quality-loop-verifier-calibration/` 落成 **18 份**合成金标交付物（9 good + 9 bad 覆盖 5 类缺陷）、Audit 验证 `quality-loop-verifier` + 2 套方法 skill 零惩罚倍数词、在 `tools/lib/eval/verifier-calibration.mjs` 与 `verifier-calibration-audit.mjs` 落 Agresti-Coull CI / `Youden J` / `ΔTPR·ΔTNR` 防反向抵消门禁并完成一轮 `--live` 实测 **18/18 命中（`PASS_QUALIFIED`，`TPR=1.0000`、`TNR=1.0000`、`YoudenJ=1.0000`）**；迁 `sdk-eval-{driver,preset-bridge}.mjs` 至 `tools/drivers/`，更新 `tests/failure-classes.md` 第 13 行为「有（已接 Wave 1–3）」与 [D75](../../docs/decisions.md#d75)；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/archived/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。
+- Eval Wave 3（DSH Feedback Trace 回流、真实失败行为集与 `quality-loop-verifier` 校准）卡 2026-11-29 已结：新增 `tools/lib/eval/feedback-trace.mjs` 与默认 `--dry-run` `feedback-trace-export.mjs`（按 `ownSessionId` 隔离分叉反馈、`!srcKind || srcKind === 'user'` 过滤 v4 注入上下文，并 fail-closed 脱敏 URL token/`Bearer`/`sk-`/JSON 引号键值/裸 `token=`/家目录/邮箱）；在 `snapshots/corpora/company-behavior-cases/` 落成 **18 题**不喂答案行为集与盘上 `before/`（13 Regression / 5 Capability / 4 组 1998 蜕变对）并接入 `behavior-eval.entry.mjs --preflight-only`/`--mock`（全 18 题 No-op FAIL / Gold PASS）；在 `snapshots/corpora/quality-loop-verifier-calibration/` 落成 **18 份**合成金标交付物（9 good + 9 bad 覆盖 5 类缺陷）、Audit 验证 `quality-loop-verifier` + 2 套方法 skill 零惩罚倍数词、在 `tools/lib/eval/verifier-calibration.mjs` 与 `verifier-calibration-audit.mjs` 落 Agresti-Coull CI / `Youden J` / `ΔTPR·ΔTNR` 防反向抵消门禁并完成一轮 `--live` 实测 **18/18 命中（`PASS_QUALIFIED`，`TPR=1.0000`、`TNR=1.0000`、`YoudenJ=1.0000`）**；迁 `sdk-eval-{driver,preset-bridge}.mjs` 至 `tools/drivers/`，更新 `tests/failure-classes.md` 第 13 行为「有（已接 Wave 1–3）」；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/archived/testing/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md)。
 
 - Eval Wave 1（坏 Eval 减法清零与 DSH 原生离线 Minefield 判分器）卡 2026-11-29 已结：彻底移除 `probe.entry.mjs --full` 写死数字/空壳正则与静默重试（仅保留连通 `ping` 并补 `--concurrency` 等校验），退役 3 支游离资产收紧 `MAX_SMOKES=20`/`MAX_PROBES=6` 并补齐 `entry-probe`/`ask-latency-probe` 等 5 支消费链（`无消费者资产: 0`）；复用 `session-diagnose.mjs` 单遍抽出 `attempts`/`toolCallsByName`/`memberName`/类型化 `trajectory.actions` 并在 `motion-trajectory-oracle.mjs` 落成 6 红线一票清零 + 逐次消耗签核 + 并行 DAG + `firstAttempt` 穿透判分库且接入 `diagnose-probe.mjs --tree`；补全 keyless（含 sabotage 红→绿与 named subagent/同 `callId` 去重）及真 DSH v4 zstd / `registerPrdGate` / `dsh-llm-mock-server` 对账；两轮独立盲审 0 blocker；去向 = [实现 Note](../../notes/implemented/testing/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)；卡在[归档](../_archive/settled_issues/2026-11-29-eval-wave1-diet-and-minefield-oracle.md)。
 
@@ -105,7 +105,7 @@ v3、生命周期、dev/产品路径 parity、FAQ 26 发行版对齐与 Trajecto
 
 - UX/UI 全表面深度走查与端到端实测卡 2026-11-27 已结：Phase 0 全绿（`verify`/`typecheck`/`lint`/`test`/keyless 车道）+ Phase 1 14 探针（7 PASS / 6 过期 / 1 实证缺陷）+ Phase 2（zh/en × light/dark × 1440/1024/390 全 41 单元台账，`console=0`）+ Phase 3 真模型 E2E（`presence-e2e` 104s、`human-loop`、`request_signoff`→`批准双签`、`/req check`、子代理旁路查看）+ 独立 `research` 子代理盲审清零；共立 `BUG-384..BUG-391`（只报不修，0 产品源码改动）；去向 = none（只产实测台账与 BUG 卡）；卡在[归档](../_archive/settled_issues/2026-11-27-ux-ui-full-verification-and-e2e.md)。
 
-- 决策台账跨仓对齐卡 2026-11-14 已结：`docs/decisions.md` 拆出 `## 现行决定`（54 行）+ `## 已退役`（5 行）与 D1–D61 `<a id="dN"></a>` 行锚点 + `docs/decisions.md` 8 行顶层门牌 + `ledger-routing` 接管表外控长（禁代码块/H3+/漏尾竖线）+ 10 项单测与 5 分支变异 + 独立 `research` 子代理两轮盲审清零；去向 = [Note](../../notes/implemented/process/2026-11-14-decision-ledger-unification.md)；卡在[归档](../_archive/settled_issues/2026-11-14-decision-ledger-unification.md)。
+- 决策台账跨仓对齐卡 2026-11-14 已结（原台账与门禁已于 2026-12-04 随 [退役 Note](../../notes/implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役）；去向 = [Note](../../notes/archived/process/2026-11-14-decision-ledger-unification.md)；卡在[归档](../_archive/settled_issues/2026-11-14-decision-ledger-unification.md)。
 
 - notes/ 树形与载体执行面卡 2026-11-14 已结：`notes-tree` 门禁（目录闭集/深度/文件名/INDEX 禁令 + 状态行唯一与目录同轴）+ `notes/implemented/AGENTS.md` 与 `notes/archived/AGENTS.md` 两份注入载体；七组真树红证 + 19 项回归；去向 = [Note](../../notes/implemented/process/2026-11-14-notes-tree-and-carrier-gates.md)；卡在[归档](../_archive/settled_issues/2026-11-14-notes-tree-and-carrier-gates.md)。
 
@@ -194,7 +194,7 @@ opened: YYYY-MM-DD
 
 ## 已知与未决
 
-- 历史 ADR 与否决边界核对（所属域合同挂链 + `pnpm notes:for <path>` + `docs/decisions.md` + `notes/rejected/` 目录树）：
+- 历史 ADR 与否决边界核对（所属域合同挂链 + `pnpm notes:for <path>` + `notes/rejected/` 目录树）：
 
 ## 方案与取舍
 

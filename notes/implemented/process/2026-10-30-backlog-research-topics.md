@@ -54,7 +54,7 @@ Status: implemented
 - 归档：整目录迁移 + 归档行 + 索引一行；不再往 `_archive/README.md` 的卡表里塞研究行。
 - 历史例外如实留在题名页：`repo-hygiene/` 的 round3/round4 材料曾于 2026-10-27/28 直接写入归档目录；
   `multi-user-ux/` 原平铺在 shelf 根，2026-10-30 归题。旧材料 frontmatter 不回填（现行旧制不变）。
-- 台账登记 D50：`docs/decisions.md` 行数 60→61，`doc-budget` 上限同日 60→61（路由表按决定增长；
+- 原台账曾登记 D50（原决策台账已于 2026-12-04 随 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 退役；
   本轮不顺手压缩尾部历史段——那属另一轮，避免把两件事塞进同一变更）。
 - 无待办：门禁与 spec 同 diff 已接；后续写研究按
   [_backlog/research/README.md](../../../_backlog/research/README.md) 的模板走。唯一不回填项 = 历史消费者卡

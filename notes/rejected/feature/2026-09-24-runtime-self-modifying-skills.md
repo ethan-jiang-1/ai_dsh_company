@@ -13,7 +13,7 @@ Status: rejected — 禁止分身运行时直接改写 pack/方法层 skill 或�
 ## 否决理由与证据
 
 1. **安全与所有权越界**：pack 内的 `presets/<role>/skills/` 是跨公司复用的通用方法层，由维护者拥有；部署本地方法层 `<DSH_HOME>/company/methods/<role>/` 是角色驾驭者（人）确认后的长期行为约束。允许分身运行时自改会把未经人审的偶然幻觉、单次个案偏置或公司私有事实直接写进永久行为面，污染后续所有会话。
-2. **与隔离架构冲突**：方法层刻意存放在模型可写 workspace 之外的 `<DSH_HOME>` 下；在 `workspace-write` 模式下，分身用 fs 工具写方法层会被沙箱明确拒绝（2026-10-13 活体实测日志锚定 `[sandbox: file access denied under workspace-write mode]`），将方法层迁入 workspace 以迁就自改会彻底破坏写隔离边界（D25）。
+2. **与隔离架构冲突**：方法层刻意存放在模型可写 workspace 之外的 `<DSH_HOME>` 下；在 `workspace-write` 模式下，分身用 fs 工具写方法层会被沙箱明确拒绝（2026-10-13 活体实测日志锚定 `[sandbox: file access denied under workspace-write mode]`），将方法层迁入 workspace 以迁就自改会彻底破坏方法层写隔离边界（见 [cultivation.md](../../../docs/contracts/cultivation.md)）。
 3. **无可靠自动判准**：仅靠模型自评无法区分“跨任务有效的方法改进”与“迎合单次提示的过拟合指令”，验证失败也不应触发自动静默回滚或重写；同理，CEO 对他角也只拥有建议权而无直接改写权。
 
 ## 备选方案

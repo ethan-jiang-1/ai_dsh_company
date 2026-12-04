@@ -6,8 +6,8 @@
 > 关键决策 = [只读盘态读模型](../../notes/implemented/architecture/2026-11-20-company-file-read-state.md) · [启动策略设置](../../notes/implemented/feature/2026-11-12-startup-settings.md)；**否决路线** = [不引 Redis 锁/Streams](../../notes/rejected/architecture/2026-09-29-redis-writing-collab-locks.md)。
 
 **用户拥有的业务字节留在 workspace；host 治理留 home；插件只拥有身份/方法/账本/索引。**
-一个事实只有一个权威。workspace 是模型可写区（`workspace-write`）；方法层（D25）与 presented 账本
-（M2）刻意留 home，不搬进模型可写区；workspace 的 `exports/` 只是派生快照。
+一个事实只有一个权威。workspace 是模型可写区（`workspace-write`）；方法层与 presented 账本
+刻意留 home，不搬进模型可写区；workspace 的 `exports/` 只是派生快照。
 字段全集（owner/authority/source/mechanism-path/scope-key/readers/writers/rebuildability/retention）= FAQ 26 91 数据卡；本表只列本仓有差异的列（当前 = 写者）。读者/写者由 RFC 的 `## 事实与载体` 或 Note 的 `## 决定`/`## 后果` 正文点名，不在这张表里重复。
 
 | 事实 | Owner | Authority | 写者 | 位置 | 保留/迁移 |
@@ -22,7 +22,7 @@
 | 工作语言偏好 | 用户/DSH | DSH `settings` | DSH 设置面板（`locale.preference`）；host 只读桥接（默认 `zh`） | DSH 运行时设置（无独立本包配置文件） | 跟 DSH；live update |
 | 成品索引 | 公司/盘上 meta/final | 派生 | host catalog | `<workspace>/.dsh-company/kb/deliverables-index.json` | 可删可重建 |
 | 公司状态清单（身份） | 插件/这次安装 | manifest（host-owned 约定） | host apply；人只读 | `<workspace>/.dsh-company/bundle.json`（v3，legacy 文件名） | 只创建/原地升 v3；home 备份 |
-| 方法层 | 部署者/角色 | **home 记录**（D25） | 人 `/cultivation adopt`；preset skill loader | `<DSH_HOME>/company/methods/<role>/**` | 跟 home；workspace `exports/methods/` 是派生 |
+| 方法层 | 部署者/角色 | **home 记录**（禁运行时自改） | 人 `/cultivation adopt`；preset skill loader | `<DSH_HOME>/company/methods/<role>/**` | 跟 home；workspace `exports/methods/` 是派生 |
 | presented 账本 | 操作员/本次交付 | **home domain/文件**（M2） | host 事件 + 人命令；模型不可写 | `<DSH_HOME>/storages/company_run_bundle_ledger.json` 或 `company/ledger/<hash>.json`（按 workspace key） | 跟 home；workspace `exports/ledger.json` 是派生 |
 | 治理导出 | 插件 | 无（derived） | host | `<workspace>/.dsh-company/exports/**` | 可重建；不是第二权威 |
 | writer lease | 进程/这个 home | 进程 | host | `<DSH_HOME>/company-pack.lock` | 进程持有；stale 接管 |

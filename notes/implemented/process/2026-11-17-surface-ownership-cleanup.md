@@ -8,8 +8,8 @@ Status: implemented
 
 > （2026-11-17；任务源 = 用户「把文件整理到最合适的位置，确保声明和真正一致；移动不要副作用，长期正确」）
 
-> 上游 = [D65](../../../docs/decisions.md#d65) 的库归属分层。本轮把「声明 ↔ 实盘」的剩余漂移收口，并把归属变成 import 边级守卫。
-> 决定台账 = [D66](../../../docs/decisions.md#d66)。
+> 上游 = [lib-ownership-split](2026-11-17-lib-ownership-split.md) 的库归属分层。本轮把「声明 ↔ 实盘」的剩余漂移收口，并把归属变成 import 边级守卫。
+> 现行合同 = [docs/policy.md §P6](../../../docs/policy.md#p6-维护面契约两层--三面) · [checks/README.md](../../../checks/README.md)。
 
 ## 决定
 

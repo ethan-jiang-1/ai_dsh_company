@@ -25,7 +25,7 @@
 - **插件内容只读**：presets/persona/skills/host/client/`content/`；**不 seed** 手册/模板到 workspace。
 - **公司状态**：`<workspace>/.dsh-company/`（`kb/`、`deliverables/`、`cultivation/`、`logs/`、`exports/`、
   `overrides/`、`startup.json` + 派生的 `startup-options.json`、`bundle.json` v3）。workspace 根无本包写出的文件。
-- **home 治理**：sessions/凭据/workspace 登记/lease/`company/methods|ledger|identity/`；方法层与 presented 账本不入模型可写区（D25/M2）。
+- **home 治理**：sessions/凭据/workspace 登记/lease/`company/methods|ledger|identity/`；方法层与 presented 账本不入模型可写区（见 [data-model](./data-model.md)）。
 - **profile 不是隔离单位**：数据隔离靠独立 `DSH_HOME`；同 home 多 profile 共享 sessions/凭据/方法层/账本/workspace 登记。
 - **安装三成功**：pnpm exit 0 → dependency 写入 → `dsh.profile.bundles`；只有第三个让功能存在。装完重启，真启动无 `did not activate`/`skipping profile bundle` 才算挂上。
 - **核对安装走免审批读**（[read-path Note](../../notes/implemented/process/2026-11-30-plugin-inventory-read-path.md)）：`--dump-config` 里数 `company-pack`、读该 profile 的 `package.json` / `cordis.patch.yml`，或 `cordis_inspect_query`（host `Config.listConfigs`）。`plugin_manager` 对每个 action（含 `list_*`）都按变更要 `danger-full-access` 审批，只作变更入口——读清单别拿它当只读工具。
@@ -37,7 +37,7 @@
 | `agent-preset-registry`（替换出厂行；default: ceo） | 每个 preset（公司角色 + support）各一行 `agent-preset` 声明（`presets/<role>/agent.cordis.yml` 经 `dsh.bundle.patch` 数组并入） | ✅ dump 实测在列 |
 | `session-persistence-jsonl` | 会话持久化；team 激活前提 | ✅（base 已有） |
 | `tool-present`（insert） | 交付物声明（deliverables 卡片） | ✅ |
-| `agent-team` + `tool-agent-team`（insert） | 团队协作主通道（M4/D4） | ✅ |
+| `agent-team` + `tool-agent-team`（insert） | 团队协作主通道 | ✅ |
 | `ui-agent-team`（insert） | 团队 Web 可视面 | ✅ |
 | `company-client`（insert，`name: dsh-company-pack`） | 本包 host/client 入口：签字工具与 composer 拦截、工作区门、培养、公司状态初始化、workspace 登记、handbook/语言/策略 `systemPrompt.section`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings` `/company-diagnostics`、目录/账本、工作语言桥（`host/language`）、右栏聚合页签与左侧全局「梦之队总部」（HQ） | ✅ bundle 自带；应用内装即生效（架构 = [host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
 | `time-context`（preset 内声明） | 日期通道（Asia/Shanghai） | ✅ |

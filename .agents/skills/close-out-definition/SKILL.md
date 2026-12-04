@@ -27,7 +27,7 @@ description: Use when finishing any non-trivial change before reporting it done,
    没有输出行的 READY 不算证据（2026-11-03 0.8.2 A- 收口的实况：Note 写了 READY，`--check` 实际红）。
 3. **语义审（验收权分立，四输入 = [policy.md §P5](../../../docs/policy.md)）**：
    - **提审前 60 秒 5 项硬自查**（先把低级遗漏清零，把盲审算力留给逻辑盲区）：
-     ① 全仓 `git grep` 影响面清单清零（代码/活文档/`README.shipped`/`decisions.md`/preset/守卫注释）；
+     ① 全仓 `git grep` 影响面清单清零（代码/活文档/`README.shipped`/preset/守卫注释）；
      ② 所有反向/零计数断言均有非空前置（`> 0`，fail-closed）；
      ③ 每条新修边界或盲审阻断均有实跑红→绿用例，命令/路径/计数均核对自真实输出；
      ④ 新写/变更 Note 含 `## 验证` 指针与旧决定 `Supersedes` 双向链接；

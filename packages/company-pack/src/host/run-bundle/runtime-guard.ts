@@ -5,7 +5,7 @@
  * - 没有 workspace 时不写盘：应用照常起，等 Client picker 选目录后由可见的 session/onboarding
  *   路径再初始化（本模块只表达“当前没有”的停写态）；
  * - manifest 在 `<workspace>/.dsh-company/bundle.json`（v3）；v2 只警告待升级，不阻塞；
- * - 方法层/账本留 home（D25/M2）；workspace 只放 run bundle；
+ * - 方法层/账本留 home（模型不可写区）；workspace 只放 run bundle；
  * - 没有 workspace / manifest 坏 / lease 败时 dataBlocked = 停写公司数据（DSH 会话仍可用）。
  *
  * 边界：只做启动前提与 lease effect；不注册工具/命令、不写业务数据。

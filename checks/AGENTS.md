@@ -1,7 +1,7 @@
 # AGENTS.md — `checks/` 门禁、车道与审计开发规范
 
 > 什么时候读：新增、修改或合并 `checks/gates/`、`checks/lanes/`、`checks/audit/` 下的脚本时。
-> 上游入口：根 [AGENTS.md](../AGENTS.md) · 维护面契约 = [policy.md §P6](../docs/policy.md#p6-维护面契约两层--三面d63) · 公开脚本索引 = [checks/README.md](./README.md) · 完整完成定义 = [gate-change-definition](../.agents/skills/gate-change-definition/SKILL.md)。
+> 上游入口：根 [AGENTS.md](../AGENTS.md) · 维护面契约 = [policy.md §P6](../docs/policy.md#p6-维护面契约两层--三面) · 公开脚本索引 = [checks/README.md](./README.md) · 完整完成定义 = [gate-change-definition](../.agents/skills/gate-change-definition/SKILL.md)。
 
 ## 1. 面归属与门禁封顶（`policy §P2` / `§P6`）
 
@@ -25,4 +25,4 @@
 
 - 门禁与车道改动最低验证链：`pnpm verify && pnpm test:checks && pnpm test tests/repo/`。
 - 涉及 `git mv` 或删除路径时，**提交后必须复跑 `pnpm verify`**，确保 `retired-path` 对近期 git 历史与脚本注释行的回溯零命中。
-- 非平凡门禁变更须按 [policy.md §P5](../docs/policy.md#p5-自主优先协议d29) 拉起无历史上下文的只读独立子代理盲审，并落盘 `notes/implemented/` 决策 Note。
+- 非平凡门禁变更须按 [policy.md §P5](../docs/policy.md#p5-自主优先协议) 拉起无历史上下文的只读独立子代理盲审，并落盘 `notes/implemented/` 决策 Note。

@@ -9,12 +9,12 @@
   （接线在 `host/cultivation/cultivation.ts`）、公司盘首启自举（接线在 `host/run-bundle/bootstrap.ts`）与成品目录生成/present 投影
   （接线在 `host/ledger/catalog.ts`）；公开面只导出 loader 需要的 `apply`/`inject`（0.8.0 收窄，读模型走内部 import）。消费方向 = vendor runtime → 本入口。
 - `host/` —— **host-only 逻辑**（用 node 内建，浏览器面不许进），按关切分目录，**组清单 = `host/` 目录本身**
-  （D28：不抄计数——本行曾写「9 组」而盘上 11 个目录；组地图与每组职责 = [host/README](./host/README.md)）。
+  （不抄计数——本行曾写「9 组」而盘上 11 个目录；组地图与每组职责 = [host/README](./host/README.md)）。
   公开入口 = `index.ts`。
   **为什么单开一层**：`src/lib/` 同时被 client 叶编译（`tsconfig.client.json`），带 node 内建的模块住那儿
   会让 client 叶报 TS2591（2026-10-13 现场）——host-only 的东西住 `host/`。
 - `lib/` —— **host/client 共享读模型与纯逻辑**，按域分八组，**组清单 = `src/lib/` 目录本身**
-  （D28：不抄枚举——本行曾写「十一模块」漏 `deliverables-catalog`）：presence（在场/看板/依赖图/工卡/门投影）·
+  （不抄枚举——本行曾写「十一模块」漏 `deliverables-catalog`）：presence（在场/看板/依赖图/工卡/门投影）·
   cultivation（培养）· docs（PRD、需求、文档形状、YAML）· deliverables（成品目录与地址）· delegation（委派能力/面/树/重试）·
   startup（启动策略）· accounting（账本/预算/签署）· shared（跨域叶子：不随单一域而变的小件，准入 = 删除后复杂度散回 ≥2 个域）。
   `tests/lib/` 与这八组同名对应，镜像由 [mirror.spec.ts](../../../tests/repo/structure/mirror.spec.ts) 的断言守；
@@ -69,4 +69,4 @@
 `presets/**`、`content/**`、`locale/`、`icon.svg`、`cordis.patch.yml`、`LICENSE`，不发 `src/**`（v3 起也没有 `workspace/**`））
 ——发布面是 `lib/`（generated，owner 表 = [pack README](../README.md)）。
 
-**质量命令**：`pnpm lint`（oxlint）/ `pnpm dup`（jscpd）——范围与阈值住 [package.json](../../../package.json) scripts 与 [.jscpd.json](../../../.jscpd.json)（D28：文档不复述枚举），取舍 = [Note](../../../notes/archived/process/2026-11-04-lint-and-dup-upstream.md)。
+**质量命令**：`pnpm lint`（oxlint）/ `pnpm dup`（jscpd）——范围与阈值住 [package.json](../../../package.json) scripts 与 [.jscpd.json](../../../.jscpd.json)（文档不复述枚举），取舍 = [Note](../../../notes/archived/process/2026-11-04-lint-and-dup-upstream.md)。

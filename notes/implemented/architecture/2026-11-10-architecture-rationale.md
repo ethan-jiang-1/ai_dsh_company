@@ -34,7 +34,7 @@ Status: implemented
 
 - 完整原稿：`git show ab0fd622^:docs/design/architecture.md`（2026-11-10 迁移前）；本 Note 只留决定与理由，不复制现行表。
 - 机制核对：vendor/dsh 钉住 tag 的 `packages/preset/*`、`subagent/*`、`experimental/agent-team/*`、`workflow/*`；R1 首跑证据与 R3 判定见原稿/相关 Note。
-- 决策台账：[D1–D5/D7](../../../docs/decisions.md)。
+- 现行入口：[docs/architecture.md](../../../docs/architecture.md)（原决策台账已于 2026-12-04 随 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 退役）。
 
 ## 现行语义（canonical）
 

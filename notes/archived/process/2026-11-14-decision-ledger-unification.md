@@ -1,6 +1,7 @@
 # Agent Note: 决策台账跨仓对齐：现行/退役双表分离、行锚点、入口显眼化与按格控长
 
 Status: implemented
+Archived: 2026-12-04
 
 > Owns: `docs/decisions.md`
 > Pin: `ledger-routing`

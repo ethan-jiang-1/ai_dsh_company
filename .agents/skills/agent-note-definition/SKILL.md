@@ -18,11 +18,11 @@ description: Use when writing or updating a file under notes/ and before claimin
      没想清楚的思考 → `_backlog/issues/`；prompt 一句文案调优/局部 UI → 不写。
    - **bug 修复默认不产 Note**：只有修复长出可复用规则（守卫 / 所有权边界 / 负向保证 / 重引入条件）才写，
      且写规则、不写 bug 清单。判据 = [issue→note 材料](../../../_backlog/_archive/research/notes-governance/2026-11-30-note-routing.md)。
-   - 是决定，再在活跃树（`notes/`、`docs/`、`_backlog/`）、`docs/decisions.md` 与 `notes/rejected/` 目录树搜索同一决定、同一机制或被否路线（改具体文件先跑 `pnpm notes:for <path>`；`.rgignore` 默认屏蔽 `notes/archived/`）。
+   - 是决定，再在活跃树（`notes/`、`docs/`、`_backlog/`）与 `notes/rejected/` 目录树搜索同一决定、同一机制或被否路线（改具体文件先跑 `pnpm notes:for <path>`；`.rgignore` 默认屏蔽 `notes/archived/`）。
      完整取代 → 吸收独有理由后**同 diff 删旧文**并修入链；部分取代 → 双方互链、旧文加「被…取代」。
      若满足某篇 `notes/rejected/` 的重启条件并落地：**全量复活** = 吸收独有理由进新 `implemented/` Note 并删旧 `rejected/`、同 diff 摘掉活 `docs/` 合同链接；**局部复活** = 收窄旧 `rejected/` 适用范围并互链。
-     都没搜就写 = 第二本账（D34/D36 两次实地案例）。
-2. **定 lifecycle 与 class（都是闭集）。** 决定已随本次变更落地 → `implemented/<class>/`（**核心决定同 diff 挂回所属活 `docs/` 合同页**；新决策默认不再新开 D 号，仅跨切面宪法决定才进 `docs/decisions.md`）；
+     都没搜就写 = 第二本账（历史上因此多次返工）。
+2. **定 lifecycle 与 class（都是闭集）。** 决定已随本次变更落地 → `implemented/<class>/`（**核心决定同 diff 挂回所属活 `docs/` 合同页**，不建集中决策台账）；
    已批未实施 → `proposed/<class>/`（头部之后带 `> 批准：…`，且有非空 `## 验收标准`）；
    被否的提案 → `rejected/<class>/`（**必须同 diff 挂回所属活 `docs/` 合同页**，`notes-supersession` 强制；已落地的移除/禁用仍归 `implemented/`，不进 `rejected/`）；未成熟的思考住 `_backlog/issues/`，不进 `notes/`。
    class 六选一：feature / bug-fix / simplification / architecture / process / testing（判据 = README §二）。
@@ -52,7 +52,7 @@ description: Use when writing or updating a file under notes/ and before claimin
 - [ ] bug 修复：先答“长出了哪条可复用规则”，答不出就不写。
 - [ ] 验证节是**指针**（全部 implemented 带 commit SHA / `N passed` / `N/M` / `×N` / `ALL PASS` 即红）：点名会红的检查与红形态；输出归 commit，收据归 `snapshots/receipts/`。
 - [ ] 若取代了旧 Note 或复活了 `rejected/` 禁区：旧文有回链/复活核销（或已归档封存）；`rejected/` 均已挂回活 `docs/` 合同页；archived 未被回写。
-- [ ] `pnpm verify` 全绿（`notes-tree` / `notes-format` / `notes-supersession` / `notes-archive-seal` / `ledger-routing`）。
+- [ ] `pnpm verify` 全绿（`notes-tree` / `notes-format` / `notes-supersession` / `notes-archive-seal`）。
 
 ## 指针（别复述）
 

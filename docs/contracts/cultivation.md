@@ -30,7 +30,7 @@ truncated）写进记录 frontmatter；客户端只做预览。有背景或 `--w
 记账，成员继承 CEO 的方法层——指向成员名的 suggest 改不到该成员。机制判据 =
 `tests/host/cultivation/cultivation-context.spec.ts` 与 `tests/client/cultivation/`。
 
-**生效边界按面**（D25；依据 = vendor 源码 + [2026-09-24 活体探针](../../notes/archived/feature/2026-09-24-twin-cultivation.md)）：
+**生效边界按面**（依据 = vendor 源码 + [2026-09-24 活体探针](../../notes/archived/feature/2026-09-24-twin-cultivation.md)）：
 
 | 改动面 | 生效时点 | 依据 |
 |---|---|---|
@@ -44,10 +44,10 @@ truncated）写进记录 frontmatter；客户端只做预览。有背景或 `--w
 判写隔离前先钉 `DSH_PERMISSION_MODE=workspace-write`——本机 Seatbelt 禁用时 env.sh 的
 danger-full-access 处方会让围栏缺席，这是机器条件不是机制缺口）。
 
-**学习载体 = workspace journal 唯一**（D8：`kb/<role>/journal/`，经工具调用进日志）。
+**学习载体 = workspace journal 唯一**（`kb/<role>/journal/`，经工具调用进日志）。
 提升回路 = **人读 journal → 提炼 → 写进 pack skills**：只采纳有证据的教训、不自动提升、
 单人维护者的 bus factor 写进风险（照 DSH `human-review-skill-maintenance` 提案取舍）；
-提升文本只写方法论、不含公司事实与出处（D17——出处留收尾 Note，pack 换公司可复用）。
+提升文本只写方法论、不含公司事实与出处（出处留收尾 Note，pack 换公司可复用）。
 **[分身运行时自改 skill 已否决](../../notes/rejected/feature/2026-09-24-runtime-self-modifying-skills.md)**；写隔离实测口径（2026-10-13）：**workspace-write 部署下**
 分身 fs 写方法层被沙箱拒（`[sandbox: file access denied]` 活体留证），danger-full-access
 部署无围栏——不宣称绝对隔离；采纳/拒绝/撤回/验证只走 `/cultivation` 人侧命令

@@ -1,7 +1,7 @@
 /**
  * host 治理状态的可携带只读导出（2026-11-01 产品化 P4）。
  *
- * 为什么：方法层（D25 自改否决）与 presented 账本（M2 防篡改）必须留 home，不能让模型在
+ * 为什么：方法层（禁止运行时自改）与 presented 账本（防篡改）必须留 home，不能让模型在
  * workspace 里改权威；但用户需要一个可备份/可读的 workspace 内快照。这里只写**派生导出**：
  * - `<workspace>/.dsh-company/exports/methods/`：`<home>/company/methods` 的快照；
  * - `<workspace>/.dsh-company/exports/ledger.json`：presented 账本的快照。

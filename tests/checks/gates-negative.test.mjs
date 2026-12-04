@@ -569,7 +569,7 @@ const mutateOrFail = (label, path, transform) => {
 }
 
 {
-  // 2026-11-30 M4 负例：gate-wiring 门禁总数封顶棘轮（MAX_GATES=74）+ 孤儿门禁拦截。
+  // 2026-11-30 M4 负例：gate-wiring 门禁总数封顶棘轮（动态读 gateWiring.MAX_GATES）+ 孤儿门禁拦截。
   const root = mkdtempSync(join(tmpdir(), 'gates-m4-wiring-'))
   try {
     mkdirSync(join(root, 'checks'), { recursive: true })

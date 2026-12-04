@@ -15,10 +15,11 @@ import { join } from 'node:path'
 // 它就是给负例用的形状）。
 // ── 门禁总数封顶棘轮（policy §P2，2026-11-30 M4 立）───────────────────────────────
 // 为什么：无封顶的门禁会持续膨胀并掩盖空转/重复规则；退役长期无对象的 replay-ui-freshness 后降至 74，
-//   从此硬钉上限 MAX_GATES = 74（只降不升）：新规则优先并入既有 owner 门禁，确需新增先退役旧门。
-// 负例留证 2026-11-30：向临时根目录 checks/gates/ 注入第 75 门并接线 →
-//   `FAIL gate-wiring: checks/gates/ 门禁总数 75 超过封顶 74（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`；还原 → 绿。
-export const MAX_GATES = 74
+//   2026-11-30 DSH Note 对齐（e25bba1d）降至 73，2026-12-04 随决策台账退役删除 ledger-routing 后同步棘轮收紧至 MAX_GATES = 72（只降不升）：
+//   新规则优先并入既有 owner 门禁，确需新增先退役旧门。
+// 负例留证 2026-11-30：向临时根目录 checks/gates/ 注入超限门禁并接线 →
+//   `FAIL gate-wiring: checks/gates/ 门禁总数 … 超过封顶 …（policy §P2：新规则请并入既有 owner 门禁或先退役冗余门）`；还原 → 绿。
+export const MAX_GATES = 72
 
 export function run({ root, ok, fail }) {
   const gatesDir = join(root, 'checks/gates')

@@ -22,7 +22,7 @@ const RGIGNORE_PROBES = [
   ['notes/archived/process/2026-09-22-sample.md', true],
   ['notes/implemented/process/2026-12-04-sample.md', false],
   ['notes/rejected/process/2026-10-04-sample.md', false],
-  ['docs/decisions.md', false],
+  ['docs/AGENTS.md', false],
 ]
 
 const REQUIRED_RULES = [

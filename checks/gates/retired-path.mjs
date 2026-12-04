@@ -33,6 +33,9 @@ import { parseNameStatus, retiredDirectoryPrefixes } from '../lib/retired-paths.
 // 负例留证 2026-11-17（BUG-207）：向 `tools/lib/core/asset-lanes.mjs` 注释注入
 //   `// probe: 旧家 tools/observe/ask-latency.mjs 已迁 probes/analyze` → 自动推导红（手工表也覆盖）；
 //   删除 → 绿。另一方向：同上旧路径放进 `_backlog/research/` → 不红（历史材料）。
+// 负例留证 2026-12-04（退役决策台账回归 DSH one home per fact）：向 `docs/guides/orient.md` 注入 `` `docs/decisions.md` `` →
+//   `FAIL retired-path: 1 处（退役表自检 + 活跃 Markdown + 脚本注释自动面）：retired-path docs/guides/orient.md:59 → \`docs/decisions.md\` 用了退役路径——改指现行家 \`docs/contracts/（现行语义）与 notes/（唯一 ADR 正本，pnpm notes:for <path>）\``；
+//   还原 → `verify: ALL PASS`。
 const RETIRED_PATH_PREFIXES = [
   ['_backlog/_done', '_backlog/_archive'],
   ['_backlog/plans/', '_backlog/issues/'],
@@ -57,6 +60,9 @@ const RETIRED_PATH_PREFIXES = [
   // 2026-12-03（runtime 合同上收 docs/contracts/runtime.md）：runtime/ 整树完全忽略、零 tracked 文件。
   ['runtime/README.md', 'docs/contracts/runtime.md'],
   ['runtime/harness-home/README.md', 'docs/contracts/runtime.md'],
+  // 2026-12-04（回归 DSH one home per fact，彻底退役决策台账与 D# 编号制）：现在时语义归活合同/总纲，
+  // 唯一 ADR 正本归 notes/（pnpm notes:for <path> + notes/rejected/ 目录树），不再维护集中台账。
+  ['docs/decisions.md', 'docs/contracts/（现行语义）与 notes/（唯一 ADR 正本，pnpm notes:for <path>）'],
 ]
 
 // 自动推导面的显式豁免：历史引文/事故原话，不是活指针。键 = `${脚本相对路径}\0${旧路径 token}`。

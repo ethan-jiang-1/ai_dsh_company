@@ -55,7 +55,7 @@
                 - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/wiki/skills/', baseUrl))"
                 # 角色方法层（2026-10-13 培养卡 C 路径）：本人经 /cultivation adopt 部署的做法落
                 # 公司级 <DSH_HOME>/company/methods/<role>/，新开的本角色会话加载；目录在分身
-                # workspace 沙箱之外（D25 自改否决维持）；缺目录容忍（skill-filesystem ENOENT
+                # workspace 沙箱之外（禁止运行时自改 skill）；缺目录容忍（skill-filesystem ENOENT
                 # 按 absent 处理）。与 host config.cultivationRoot 同一 baseUrl 前缀，构造上对齐。
                 - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('../../company/methods/vp-eng/', baseUrl))"
                 - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-company-pack/presets/_shared/skills/', baseUrl))"
@@ -217,7 +217,7 @@
                 config:
                   maxResultChars: 200000
               # CMO 是命名专家（不是 teammate）：根门 / 命名 child 都能请。CEO 的 vp_cmo 仍 maxDepth 1
-              # （D7：CEO 团队边界不动）；要 CMO 的完整人格，走本行的命名委托。
+              # （保持 CEO 团队边界不动）；要 CMO 的完整人格，走本行的命名委托。
               - id: tool-vp-cmo
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -246,7 +246,7 @@
                   maxDepth: 2
                   agentPreset: quality-loop-verifier
 
-          # ⑤ 公司手册：把共享盘根的公司级 AGENTS.md 注入本会话（D7 的"公司手册 → project root"载体）
+          # ⑤ 公司手册：把共享盘根的公司级 AGENTS.md 注入本会话（"公司手册 → project root"载体）
           # projectRootMarkers: [] ⇒ 不向上认 .git，projectRoot = 会话 cwd（= workspace 根；run bundle 在 .dsh-company/）；
           #   否则会认到开发仓库根，把**本仓的开发 AGENTS.md**（vendor 铁律等）灌进角色会话。
           - id: agent-instructions

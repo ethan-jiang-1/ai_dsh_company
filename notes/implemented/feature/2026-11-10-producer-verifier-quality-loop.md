@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/tools/quality-loop.spec.ts`
 > Supersedes: 无
 
-> （2026-11-10 交付；上游 = [producer/verifier 质量环卡](../../../_backlog/_archive/settled_issues/2026-11-10-producer-verifier-quality-loop.md)；决定号 = [D60](../../../docs/decisions.md)）
+> （2026-11-10 交付；上游 = [producer/verifier 质量环卡](../../../_backlog/_archive/settled_issues/2026-11-10-producer-verifier-quality-loop.md)）
 
 > 研究依据 = [能力归位与质量环](../../../_backlog/_archive/research/capability-placement-and-quality-loop/README.md)（四槽：人/流程/方法/政策）。
 > 历史对照 = [退役 SA/SQA](../../archived/simplification/2026-11-09-retire-sa-sqa.md)：E/V 分家的**结构**对，把**方法**写进 persona/skill 才对错——本 Note 复用结构、不复用旧 preset。

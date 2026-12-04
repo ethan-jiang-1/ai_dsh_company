@@ -21,7 +21,7 @@
 | [tests/checks](./checks/) | 门禁自测（node:test，`pnpm test:checks`）：每个 guard 的拒绝分支/负例；不是 vitest spec | 产品行为（→ checks/lanes 或 probes） |
 | [tests/support](./support/) · [tests/fixtures](./fixtures/) | 共享夹具/合成输入与 provenance（不是 spec；`fixture-provenance` spec 守卫，pnpm test） | 产品行为或运行时行为 |
 
-spec 清单 = 各区**目录本身**（DSH no-index 教义；D28——清单随仓库增长，写进文档必过期）；导航到区，不到件。
+spec 清单 = 各区**目录本身**（DSH no-index 教义——清单随仓库增长，写进文档必过期）；导航到区，不到件。
 全集覆盖判据 = [guard-surfaces Note](../notes/implemented/process/2026-11-16-guard-surfaces-not-samples.md) 与 [live-pointers Note](../notes/implemented/process/2026-11-16-move-side-effects-and-live-pointers.md)；待办边界对象 = [attention Note](../notes/implemented/bug-fix/2026-11-23-e2e-round6-one-boundary-object.md)。
 
 ## 改动面 → 最窄检查

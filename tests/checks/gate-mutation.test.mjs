@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format / backlog-liveness / ledger-routing）的判据后；
+// 何时跑：改六个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format / backlog-liveness）及 notes-supersession 判据后；
 //         `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`。
 // 这是**分支级定向 mutation**：逐条阉割门禁的核心拒绝分支（或浅克隆跳过分支），坏夹具必须当场漏过（或浅克隆分支翻转）；
 // 证明夹具真正踩在该条规则上，而不是靠别的分支顺带变红。
@@ -16,7 +16,6 @@ import * as fixEvidence from '../../checks/gates/fix-evidence.mjs'
 import * as notesTree from '../../checks/gates/notes-tree.mjs'
 import * as notesFormat from '../../checks/gates/notes-format.mjs'
 import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.mjs'
-import * as ledgerRouting from '../../checks/gates/ledger-routing.mjs'
 import * as notesSupersession from '../../checks/gates/notes-supersession.mjs'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.mjs'
 
@@ -512,134 +511,7 @@ test('keyless-lane：--filter zz-none 选中 0 个资产必须非零退出（拒
   assert.match(res.stderr, /0 个资产命中过滤条件/)
 })
 
-// ── 8. ledger-routing（5 分支：现行表禁退役残留 / 表外散文上限 / 禁非结构块 / 行尾闭合竖线 / 编号连续不断档）──
-
-test('ledger-routing：删「现行表禁删除线」「表外散文上限」「禁代码块」「行尾闭合竖线」「断档检查」→ 各自坏台账漏过', async () => {
-  const mkLedger = ({ intro = ['> 路由表。'], dirty = false, skip24 = false, unclosed4th = false } = {}) => {
-    const active = Array.from({ length: 20 }, (_, i) => {
-      const n = i + 1
-      const txt = dirty && n === 3 ? '~~旧决定~~ 现已废止' : `现行决定 ${String(n)}`
-      const tail = unclosed4th && n === 2 ? ' 第四列逃逸正文' : ''
-      return `| <a id="d${String(n)}"></a>D${String(n)} | ${txt} | [Note](../notes/implemented/n.md) |${tail}`
-    })
-    const retired = [
-      '| <a id="d21"></a>D21 | 退役 21 | [旧](../notes/archived/o.md) |',
-      '| <a id="d22"></a>D22 | 退役 22 | [旧](../notes/archived/o.md) |',
-      skip24
-        ? '| <a id="d24"></a>D24 | 跳过 D23 | [旧](../notes/archived/o.md) |'
-        : '| <a id="d23"></a>D23 | 退役 23 | [旧](../notes/archived/o.md) |',
-    ]
-    return [
-      '# 决策台账', '', ...intro, '',
-      '## 现行决定', '', '| # | 一句话 | 决定的家 |', '|---|---|---|', ...active, '',
-      '## 已退役', '', '| # | 一句话 | 决定的家 |', '|---|---|---|', ...retired, '',
-    ].join('\n')
-  }
-
-  const rootDirty = fixture({
-    'notes/implemented/n.md': '# n\n',
-    'notes/archived/o.md': '# o\n',
-    'docs/decisions.md': mkLedger({ dirty: true }),
-  })
-  const mutDirty = await mutant('ledger-routing',
-    "if (sec.title === '现行决定' && ACTIVE_FORBIDDEN.test(summary)) {",
-    'if (false) {')
-  try {
-    assert.match(invoke(ledgerRouting, rootDirty).problems.join(), /含删除线或已退役/)
-    assert.deepEqual(invoke(mutDirty.mod, rootDirty).problems, [])
-  } finally { mutDirty.cleanup(); rmSync(rootDirty, { recursive: true, force: true }) }
-
-  const rootProse = fixture({
-    'notes/implemented/n.md': '# n\n',
-    'notes/archived/o.md': '# o\n',
-    'docs/decisions.md': mkLedger({ intro: Array.from({ length: 11 }, (_, i) => `散文 ${String(i + 1)}`) }),
-  })
-  const mutProse = await mutant('ledger-routing',
-    'if (proseLines.length > LEDGER_MAX_PROSE_LINES) {',
-    'if (false) {')
-  try {
-    assert.match(invoke(ledgerRouting, rootProse).problems.join(), /表外散文 11 行超上限 10 行/)
-    assert.deepEqual(invoke(mutProse.mod, rootProse).problems, [])
-  } finally { mutProse.cleanup(); rmSync(rootProse, { recursive: true, force: true }) }
-
-  const rootCode = fixture({
-    'notes/implemented/n.md': '# n\n',
-    'notes/archived/o.md': '# o\n',
-    'docs/decisions.md': mkLedger({ intro: ['```txt', '代码块膨胀', '```'] }),
-  })
-  const mutCode = await mutant('ledger-routing',
-    'if (nonStructural.length > 0) {',
-    'if (false) {')
-  try {
-    assert.match(invoke(ledgerRouting, rootCode).problems.join(), /不许出现代码块、块级 HTML 或 frontmatter/)
-    assert.deepEqual(invoke(mutCode.mod, rootCode).problems, [])
-  } finally { mutCode.cleanup(); rmSync(rootCode, { recursive: true, force: true }) }
-
-  const rootUnclosed = fixture({
-    'notes/implemented/n.md': '# n\n',
-    'notes/archived/o.md': '# o\n',
-    'docs/decisions.md': mkLedger({ unclosed4th: true }),
-  })
-  const mutUnclosed = await mutant('ledger-routing',
-    'if (cells.length !== 5 || !closedLeft || !closedRight) {',
-    'if (cells.length !== 5) {')
-  try {
-    assert.match(invoke(ledgerRouting, rootUnclosed).problems.join(), /行必须是闭合三列/)
-    assert.deepEqual(invoke(mutUnclosed.mod, rootUnclosed).problems, [])
-  } finally { mutUnclosed.cleanup(); rmSync(rootUnclosed, { recursive: true, force: true }) }
-
-  const rootGap = fixture({
-    'notes/implemented/n.md': '# n\n',
-    'notes/archived/o.md': '# o\n',
-    'docs/decisions.md': mkLedger({ skip24: true }),
-  })
-  const mutGap = await mutant('ledger-routing',
-    'if (missing.length) {',
-    'if (false) {')
-  try {
-    assert.match(invoke(ledgerRouting, rootGap).problems.join(), /编号断档.*缺 D23/)
-    assert.deepEqual(invoke(mutGap.mod, rootGap).problems, [])
-  } finally { mutGap.cleanup(); rmSync(rootGap, { recursive: true, force: true }) }
-
-  const rootArchivedOnly = fixture({
-    'notes/implemented/n.md': '# n\n',
-    'notes/archived/o.md': '# o\n',
-    'docs/decisions.md': mkLedger().replace('| <a id="d2"></a>D2 | 现行决定 2 | [Note](../notes/implemented/n.md) |', '| <a id="d2"></a>D2 | 现行决定 2 | [旧](../notes/archived/o.md) |'),
-  })
-  const mutArchivedOnly = await mutant('ledger-routing',
-    "else if (sec.title === '现行决定' && !resolvedTargets.some(t => t.isFile && !isNonLiveLedgerTarget(t.rel))) {",
-    'else if (false) {')
-  try {
-    assert.match(invoke(ledgerRouting, rootArchivedOnly).problems.join(), /必须至少含 1 条非冻结活载体链接.*D2/)
-    assert.deepEqual(invoke(mutArchivedOnly.mod, rootArchivedOnly).problems, [])
-  } finally { mutArchivedOnly.cleanup(); rmSync(rootArchivedOnly, { recursive: true, force: true }) }
-
-  const dupH3Ledger = [
-    '# 决策台账', '', '## 现行决定', '',
-    '### DSH 架构', '', '| # | 一句话 | 决定的家 |', '|---|---|---|',
-    ...Array.from({ length: 10 }, (_, i) => `| <a id="d${String(i + 1)}"></a>D${String(i + 1)} | 现行 ${String(i + 1)} | [Note](../notes/implemented/n.md) |`),
-    '', '### dsh-架构', '', '| # | 一句话 | 决定的家 |', '|---|---|---|',
-    ...Array.from({ length: 10 }, (_, i) => `| <a id="d${String(i + 11)}"></a>D${String(i + 11)} | 现行 ${String(i + 11)} | [Note](../notes/implemented/n.md) |`),
-    '', '## 已退役', '', '| # | 一句话 | 决定的家 |', '|---|---|---|',
-    '| <a id="d21"></a>D21 | 退役 21 | [旧](../notes/archived/o.md) |',
-    '| <a id="d22"></a>D22 | 退役 22 | [旧](../notes/archived/o.md) |',
-    '| <a id="d23"></a>D23 | 退役 23 | [旧](../notes/archived/o.md) |', '',
-  ].join('\n')
-  const rootDupH3 = fixture({
-    'notes/implemented/n.md': '# n\n',
-    'notes/archived/o.md': '# o\n',
-    'docs/decisions.md': dupH3Ledger,
-  })
-  const mutDupH3 = await mutant('ledger-routing',
-    'if (dupH3.length > 0) {',
-    'if (false) {')
-  try {
-    assert.match(invoke(ledgerRouting, rootDupH3).problems.join(), /三级领域标题不得重复/)
-    assert.deepEqual(invoke(mutDupH3.mod, rootDupH3).problems, [])
-  } finally { mutDupH3.cleanup(); rmSync(rootDupH3, { recursive: true, force: true }) }
-})
-
-// ── 9. notes-supersession（rejected 活 docs 入链拒绝分支）────────────────────────
+// ── 8. notes-supersession（rejected 活 docs 入链拒绝分支）────────────────────────
 
 test('notes-supersession：删「rejectedOrphansDocs」判据 → 零活 docs 入链的 rejected 漏过', async () => {
   const root = fixture({

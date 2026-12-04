@@ -47,7 +47,7 @@ Status: implemented
 ## 语义审阅
 
 - **Wave 2 独立只读盲审（`fb8c6cac-0012-4f55-8f17-9a45454907c7`）**：
-  - 首轮指出 4 项 Blocker + 6 项 Suggestion：① `docs/decisions.md:76` D74 行超 `ledger-routing` 100 字符上限（127 字）；② `behavior-eval.mjs:157` 漏读 DSH `WorkspaceBinaryFileSnapshot.base64` 字段致 binary 条目对比失效；③ `behavior-eval.mjs:587` 使用 `??` 导致基线 `coreRedline: false` 无法被候选题 `coreRedline: true` 触发一票否决；④ 预归档态 `verify` 尚未转绿；另建议同步 `tests/failure-classes.md:52` Tier 8 状态、全合约化 `computeCasesDatasetSha`、双向校验顶层 `report.triplet`、严校 CLI 缺值与 `--wall`、移除死导出 `COMPANY_HOST_BOOKKEEPING_PATHS` 并在 `sdk-eval-preset-bridge.mjs` 保留 Cordis `this` 调用上下文。
+  - 首轮指出 4 项 Blocker + 6 项 Suggestion：① 原决策台账 D74 行超 100 字符上限（127 字，原台账现已退役）；② `behavior-eval.mjs:157` 漏读 DSH `WorkspaceBinaryFileSnapshot.base64` 字段致 binary 条目对比失效；③ `behavior-eval.mjs:587` 使用 `??` 导致基线 `coreRedline: false` 无法被候选题 `coreRedline: true` 触发一票否决；④ 预归档态 `verify` 尚未转绿；另建议同步 `tests/failure-classes.md:52` Tier 8 状态、全合约化 `computeCasesDatasetSha`、双向校验顶层 `report.triplet`、严校 CLI 缺值与 `--wall`、移除死导出 `COMPANY_HOST_BOOKKEEPING_PATHS` 并在 `sdk-eval-preset-bridge.mjs` 保留 Cordis `this` 调用上下文。
   - 上述全部 4 项 Blocker 与 6 项 Suggestion 已逐项修复并补充单测，卡片归档至 `_backlog/_archive/settled_issues/` 后经二轮终局盲审确认 **PASS (0 Blocker / 0 Suggestion)**。
 
 ## 未覆盖轴

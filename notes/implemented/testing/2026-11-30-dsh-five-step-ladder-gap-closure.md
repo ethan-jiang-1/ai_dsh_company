@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-11-30）
-> 决策号：D78（[decisions.md](../../../docs/decisions.md#d78)）
+> 现行唯一家：[tests/failure-classes.md](../../../tests/failure-classes.md) · [test-asset-definition](../../../.agents/skills/test-asset-definition/SKILL.md)
 
 > 关联：承接 [2026-11-13 测试资产自校正系统](2026-11-13-test-asset-loop.md)（lane 回路 / 覆盖率棘轮 / 资产盘子）与 [测试资产整备 Wave 4](2026-11-29-test-assets-wave4-dsh-replay-snapshot.md)（台阶五回放矩阵）；上游对账 = [_backlog/_archive/research/dsh-test-strategy/](../../../_backlog/_archive/research/dsh-test-strategy/README.md)（D1–D7）与 2026-11-30 五台阶复测（卡 = [_backlog/_archive/settled_issues/2026-11-30-dsh-five-step-ladder-gap-closure.md](../../../_backlog/_archive/settled_issues/2026-11-30-dsh-five-step-ladder-gap-closure.md)）。材料源 = `_digested/test-strategy/`（登记 = [external.md](../../../docs/reference/external.md)）。
 

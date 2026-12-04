@@ -11,8 +11,7 @@
 
 - **lifecycle**（顶层目录）= 状态；状态变化 = 文件在目录间移动：
   - **`proposed/`** —— 已批、未建成或只部分建成；正文可以写未来时（方案、迁移步骤、未决问题）。
-  - **`implemented/`** —— 已交付。正文用现在时说已交付的事实，并**随实际交付就地改新**（路径/符号/默认值；
-    不是重写决定，见 [implemented/AGENTS.md](implemented/AGENTS.md)）。
+  - **`implemented/`** —— 已交付。正文用现在时说已交付事实，**随实际交付就地改新**（路径/符号/默认值；[implemented/AGENTS.md](implemented/AGENTS.md) · [currency](./implemented/process/2026-10-09-implemented-note-currency.md)）。
   - **`rejected/`** —— 考虑过并否掉。只在其理由还能阻止一个可信的、有诱惑力的错误时保留，否则整篇删除。
   - **`archived/`** —— 已冻结的历史决定。保留历史决定价值、但不太可能再指导新工作的**已交付** Note 移到这里；
     它是历史快照，不是现行权威（见 §三与 [archived/AGENTS.md](archived/AGENTS.md)）。
@@ -208,7 +207,5 @@ Status: <状态>
 - **语义面**：机制改口、大版本前、或机械面成片报红时，走
   [notes-consistency-audit](../.agents/skills/notes-consistency-audit/SKILL.md)，按「删 / 合并 / 归档 / 留」四分处置。
   报告落 `_backlog/_archive/research/notes-consistency/`（报告不是 Note）。
-- **节奏**：发布前按 [release runbook](../docs/guides/release-runbook.md) §0 跑一次机械审计；机制被重新决定的那一轮做语义分诊。
-  不设日历、不建第二套决定清单（台账只路由，目录树 + 全文检索仍是清单）。
-- **删除授权**：收据/流水不再进 `notes/`；删除现行 rationale owner、或整篇删除仍有引用的 Note 需用户点头；
-  其余按 §三 判据执行，git 保留历史。
+- **节奏**：发布前按 [release runbook](../docs/guides/release-runbook.md) §0 跑机械审计；机制改口那轮做语义分诊（[governance](./implemented/process/2026-10-30-notes-consistency-governance.md)）。不设日历、不建集中清单（目录树 + 合同挂链 + `pnpm notes:for` 即清单）。
+- **删除授权**：收据/流水不进 `notes/`；删现行 rationale owner 或仍有引用的 Note 需用户点头；其余按 §三 执行，git 留历史。
