@@ -347,6 +347,35 @@
       }
     },
     {
+      "name": "quality_loop_verdict_hash",
+      "description": "Compute, backfill (`fix`), or verify (`check`) the `body-sha256` header token of `quality-loop/verdict-r<N>.md` without shell execution.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`fix` updates `body-sha256` in a verdict file; `check` verifies header matches body; `hash` computes sha256 for raw body text.",
+            "enum": [
+              "fix",
+              "check",
+              "hash"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Workspace-relative or in-workspace path to the verdict file (required for fix/check)."
+          },
+          "body": {
+            "type": "string",
+            "description": "Raw verdict body text (for action=hash)."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
       "name": "quality_loop_verify",
       "description": "Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context. The subagent returns its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its id. The runtime notifies you when it finishes. The child reports results with `send_message`; use `send_message` to steer it while running or continue its conversation after it finishes.",
       "parameters": {

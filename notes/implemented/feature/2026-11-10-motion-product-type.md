@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `packages/company-pack/src/host/commands/req-command.ts#resolveProductType`
+> Owns: `packages/company-pack/src/host/commands/req-command.ts#resolveProductTypeFromTexts`
 > Pin: `tests/host/commands/req-command.spec.ts`
 > Supersedes: 无
 

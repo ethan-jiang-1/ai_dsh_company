@@ -441,6 +441,35 @@
       }
     },
     {
+      "name": "quality_loop_verdict_hash",
+      "description": "Compute, backfill (`fix`), or verify (`check`) the `body-sha256` header token of `quality-loop/verdict-r<N>.md` without shell execution.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`fix` updates `body-sha256` in a verdict file; `check` verifies header matches body; `hash` computes sha256 for raw body text.",
+            "enum": [
+              "fix",
+              "check",
+              "hash"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Workspace-relative or in-workspace path to the verdict file (required for fix/check)."
+          },
+          "body": {
+            "type": "string",
+            "description": "Raw verdict body text (for action=hash)."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
       "name": "read",
       "description": "Read a UTF-8 text file and return line-numbered content.",
       "parameters": {

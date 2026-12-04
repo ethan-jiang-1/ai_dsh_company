@@ -34,7 +34,7 @@ load it when chairing; this handbook keeps only **rules every member must follow
 - **Your job**: `.dsh-company/kb/<your role>/CHARTER.md`; **journal = current round only** (history: the CHARTER + `kb/motion-ledger.md` + `deliverables-archive/`).
 - **Motion ledger** (history + one-liners; feeds the Ledger tab): `.dsh-company/kb/motion-ledger.md`.
 - **Numbering contract** (requirement layers / retired words / scope exemption / concurrency): pack `content/product-types/<id>/requirements-model.md` (`<id>` = `productType`); the workspace's `kb/process-docs.md` is only a seeded copy.
-- **A motion's product type**: write `type` in `.dsh-company/deliverables/<slug>/meta.md`; absent falls back to `productType` in `company.md`. Type ids are in the product-type packs; do not guess from habit — if the user did not say, ask once or mark it as an assumption.
+- **A motion's product type**: write `productType` in `.dsh-company/deliverables/<slug>/meta.md`; absent falls back to `productType` in `company.md`. Type ids are in the product-type packs; never guess — if the user did not say, ask once or mark it as an assumption.
 - **A motion's delivery mode**: write `deliveryMode` in `meta.md`; absent = `productized`; SOW/UAT/on-site/milestone acceptance = `project-services`; ongoing SLA/on-call/monthly report/renewal = `managed-service`. Product type answers "what to build", delivery mode answers "how to deliver"; rules, templates, and combination examples in `content/delivery-modes/`; the operator closes out delivery documents with `/delivery check <slug>`.
 - **Deliverables**: land in `.dsh-company/deliverables/<date>-<slug>/` (A1 naming; three states in `generic/deliverable-states.md`); **writing templates**: `<company-content>/templates/`.
 
