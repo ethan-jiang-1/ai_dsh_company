@@ -2,13 +2,32 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 448；已分配 BUG-001..447。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 473；已分配 BUG-001..472。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-**活跃缺陷 0 张**（`BUG-432..447` 已于 2026-12-04 整批按 4 组根因修毕带证并归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，共 16 张）。
+**当前零活跃缺陷**（`BUG-448..472` 已于 2026-12-04 按 6 组根因整批修毕带证、通过独立盲审并归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)）。
+
+（新卡放下方表格；列名：`编号` / `级别` / `状态` / `发现` / `领域` / `标题与文件`。）
+
+| 编号 | 级别 | 状态 | 发现 | 领域 | 标题与文件 |
+|---|---|---|---|---|---|
+（空）
+
+（前期归档：`BUG-448..472` 已于 2026-12-04 整批按 6 组根因修毕带证并归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)，共 25 张；`BUG-432..447` 已归档，共 16 张。）
+
+## 修复交接 · 2026-12-04 新界面探索二批（已结）
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| A | BUG-470 / BUG-448 / BUG-455 | Host `handbook`/`startup-prompt`/`seat`、Client `company-user-text` 与 `createMergedAttentionObservable` 仅排除 support 黑名单或在预设实时切换 `standard` 时漏调 `recompute()` | 宿主与用户文本统一收口为 `isRoleId` 公司角色白名单（`handbook` 自定义 `skipPresets` 下亦拒 `standard`）；`attention-source` 在排除集变更或扫描清单归零时同步清空历史并调用 `recompute()` | 1 | commit `abe11223` / `a99be0ca` |
+| B | BUG-451 / BUG-452 / BUG-465 / BUG-466 / BUG-471 | `StartupStore` 与 `useCultivationPanelData` 缺会话/工作区隔离键，Host `/req`/`/prd`/`/delivery`/`/deliverables`、live `deliverables/presented` 事件与次盘 `startup-options.json` 仍假设单启动主盘 | `StartupStore` 按 `sessionId` 键控并异步清空、`useCultivationPanelData` 按 `syncedSessionId` 原子切换；`commandWorkspace` 优先安全会话 `cwd`，新增 `createPresentedLedgerOpener` 隔离多工作区单 Domain 句柄，并在次工作区冷启接入 `startupWatch.sync` | 2 | commit `f0c9d520` |
+| C | BUG-449 / BUG-453 / BUG-454 / BUG-468 / BUG-469 | `HqCultivationWorkshop` 对假 `'hq-none'` 调轮询 RPC、缓存键缺 `viewerRole`、工坊新建未命名暴露侧栏、消息培养忽略 `messageId` 且无活跃主会话仍发孤立意图并报 `success` | 门控 `enabled: mainSessionId !== undefined`、缓存键 `dsh-company-hq-cultivation:<mainSessionId>:<viewerRole>` 并校预设/归档；工坊命名持久化且分 owner 维护 `#wk-hidden-workshop-rows`；新增 `pickSessionTurnByMessageId`；双入口复用 `archivedSessionIdsFromContext` + `hasActiveCompanySession` 拦截孤立意图 | 3 | commit `98aad91d` / `a99be0ca` |
+| D | BUG-450 / BUG-456 / BUG-458 / BUG-463 | 跨会话待办扫查排除 `subagent`、把 0 事件空白根会话 `past cursor -1` 当 I/O 失败、`companySessionPulse` 对后台 `workflow` `subagent/catalog` 重复计次与泄漏 `child:*`、`teamWithEventTasks` 漏 `lead` 并复用前任名字 | 纳入 `subagentHistoryTargets`/`subagentCatalogLabels`（`pulseSig` 兼容summary 回退）；`cursor < 0` 视作合法空事件流并排除 `blank: true`；`subagent/catalog` 守卫 `!hasPendingCall && !hasActiveWorkflow`；`teamWithEventTasks` 映射 `teamId -> 'lead'` 且仅同 `ownerId` 复用名字 | 4 | commit `8e2a094c` / `a99be0ca` |
+| E | BUG-457 / BUG-459 / BUG-462 / BUG-467 | `presented-domain`/`mergePresented` 丢失 `dirVeto`/`dirSlugs`、`workspace-fence` 永久缓存 `wikiRoot`、`workspace_doors` 漏冷会话/`agent-preset/selected`/未规范 `cwd`、`compliance-guards`/`prd-gate` 大小写敏感 | 补齐 domain schema/`applyAuditToLedger`/`mergePresented` 的 `dirSlugs`/`dirVeto`；`wikiCache` 绑定 `startup.json` lstat 与目录存在性；`workspace_doors` 规范化 `cwd`、监听 preset 重选、去重合并冷会话；交付围栏统一大小写比对且保留 `prd-gate` symlinkTraversal 校验 | 5 | commit `96a1a2b1` / `c2b6ce6a` / `a99be0ca` |
+| F | BUG-460 / BUG-461 / BUG-464 / BUG-472 | `GuideEntry` 未用 `useTabInfo(..., { replaceTab: true })` 且无视 `> 4` 省略、`openOnSessionSurface` 异步返回 `void` 使 `openContext` 假报 `ok:true`、`company-ops`/`archive` 跳转不关 HQ 遮罩、`DreamTeamBrandName` 无单行省略 | `GuideEntryWithTabInfo` 消费原窗格动作且有 `entryId` 时遵守紧凑折叠；`openOnSessionSurface` 返回 Promise 传递异常与 1500ms 超时；`company-ops`/`archive` 及 `makeOpenMember` 统一接 `returnToMain`；`Brand.tsx` 与 `styles.ts` 补 `.wk-sidebar-brand-name` 单行省略与 `title` | 6 | commit `d9edecdc` |
 
 ## 修复交接 · 2026-12-04 新界面探索批（已结）
 
