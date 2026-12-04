@@ -8,15 +8,14 @@
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 511 |
-| 有具名守卫 | 408 |
-| 无具名守卫 | 103 |
-| 覆盖率 | 79.8% |
+| 有具名守卫 | 409 |
+| 无具名守卫 | 102 |
+| 覆盖率 | 80.0% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
-| 519 | 2026-12-04 | company-handbook-agents-md-instructs-writing-type-instead-of-product-type-in-meta |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |
@@ -529,6 +528,7 @@
 | 516 | 2026-12-04 | tests/client/ui/client-css.spec.ts:452；tests/client/ux/signoff-card.spec.ts:468 |
 | 517 | 2026-12-04 | tests/client/tabs/deliverables-tab-states.spec.ts:678 |
 | 518 | 2026-12-04 | tests/client/data/workspace-text.spec.ts:236；tests/client/wiring/title-state.spec.ts:49 |
+| 519 | 2026-12-04 | tests/presets/product-type-coverage.spec.ts:79 |
 | 520 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:391 |
 | 521 | 2026-12-04 | tests/presets/presets.spec.ts:716 |
 | 522 | 2026-12-04 | tests/client/ux/company-resources.spec.ts:912 |
