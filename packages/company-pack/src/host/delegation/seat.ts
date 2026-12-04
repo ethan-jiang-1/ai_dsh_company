@@ -16,6 +16,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { delegationCapabilitiesOf } from '../../lib/delegation/delegation-capabilities.ts'
 import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 
 /** Agent Teams 名册里的角色；undefined = 不在名册。 */
@@ -117,6 +118,8 @@ export function delegationSeatOf(
 ): DelegationSeat {
   const teamRole = teamRoleOf(agent)
   const support = isSupportPreset(preset)
+  // BUG-470：standard 等显式非公司 preset 不进入公司委派座位（undefined 仅保留未知测试兼容）。
+  const companySeat = preset === undefined ? true : isRoleId(preset)
   const depth = delegationDepthOf(agent)
   const childDepth = delegationCapabilitiesOf(preset)?.childDepth ?? 0
   const canStartChild = childDepth > depth
@@ -124,8 +127,8 @@ export function delegationSeatOf(
     preset,
     teamRole,
     support,
-    teamLead: teamRole === 'lead' && !support,
-    teamCollaborate: teamRole !== undefined && !support,
+    teamLead: teamRole === 'lead' && companySeat && !support,
+    teamCollaborate: teamRole !== undefined && companySeat && !support,
     depth,
     childDepth,
     canStartChild,

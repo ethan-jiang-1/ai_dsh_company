@@ -13,7 +13,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { NON_ROLE_PRESETS } from '../../lib/delegation/delegation-surface.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { readCompanyFile } from '../run-bundle/company-root.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
@@ -91,7 +91,8 @@ export function registerHandbook(
     ctx.logger?.warn?.(`company-pack：公司手册 ${String(handbook.bytes)}B 超过注入预算 ${String(HANDBOOK_MAX_BYTES)}B；`
       + 'handbook-budget 门禁会红；运行时仍注入全文，不静默截断')
   }
-  const skip = new Set(options.skipPresets ?? NON_ROLE_PRESETS)
+  // 默认按公司角色白名单过滤（BUG-470）：非角色 support 与 standard/第三方 preset 均不注入；显式 skipPresets 仍覆盖之。
+  const explicitSkip = options.skipPresets === undefined ? undefined : new Set(options.skipPresets)
   injectEachAgent<AgentLike>(
     ctx,
     ['systemPrompt'],
@@ -103,7 +104,14 @@ export function registerHandbook(
         interpolate: false,
       })
     },
-    { filter: agent => !skip.has(composedPresetOf(agent.ctx) ?? '') },
+    {
+      filter: (agent) => {
+        const preset = composedPresetOf(agent.ctx)
+        if (explicitSkip !== undefined) return !explicitSkip.has(preset ?? '')
+        if (preset === undefined) return true
+        return isRoleId(preset)
+      },
+    },
   )
 }
 

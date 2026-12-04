@@ -256,6 +256,71 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     releaseLive()
     handle.dispose()
   })
+
+  // 负例留证 2026-12-04：若 createMergedAttentionObservable 在仅含 live attention 或 ids 变空（historical 已空）且 preset 仅经 projectionsBySession 更新为 standard 时不立刻重算 ⇒ 角标保留脏条目且无订阅通知，BUG-455 红；同步重算后绿。BUG-455
+  it('BUG-455：实时经 projectionsBySession 切到 standard 且无历史待办时立刻清空合并流并通知订阅者', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        s1: { id: 's1', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        s1: { values: { agentPreset: 'ceo' } },
+      },
+    } as SessionsSnapshotLike)
+
+    const pageHistory: SessionPageFace = vi.fn(async () => okPage([]))
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      pageHistory,
+      refreshMs: 0,
+    })
+
+    const switchable = createSwitchableAttentionObservable({
+      getSnapshot: () => [],
+      subscribe: () => () => {},
+    })
+    const detach = switchable.attach({
+      getSnapshot: () => handle.observable.getSnapshot(),
+      subscribe: fn => handle.observable.subscribe(fn),
+    })
+
+    const observedLengths: number[] = []
+    const off = switchable.subscribe(() => {
+      observedLengths.push(switchable.getSnapshot().length)
+    })
+
+    const releaseLive = attention.begin({
+      kind: 'question',
+      sessionId: 's1',
+      id: 'q-live-std',
+      what: '等待决策',
+      since: 100,
+    })
+    await new Promise(resolve => setTimeout(resolve, 15))
+    expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['q-live-std'])
+    expect(switchable.getSnapshot()).toHaveLength(1)
+
+    // 切到 standard：projectionsBySession 变更为 standard，historical 本就为 []，ids 将清空为 []
+    sessionsList.setSnapshot({
+      byId: {
+        s1: { id: 's1', cwd: '/ws/company', updatedAt: 21, retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        s1: { values: { agentPreset: 'standard' } },
+      },
+    } as SessionsSnapshotLike)
+
+    // 必须同步立刻清零，无需等下一轮轮询或 async fetch
+    expect(switchable.getSnapshot()).toEqual([])
+    expect(observedLengths[observedLengths.length - 1]).toBe(0)
+
+    off()
+    detach()
+    releaseLive()
+    handle.dispose()
+  })
 })
 
 describe('createSwitchableAttentionObservable', () => {

@@ -7,12 +7,12 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
-import { ReferenceChip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { ReferenceChip, UserTextRun } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { UserTextNodeProps, UserTextRule } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { ROLE_CANONICAL, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, ROLE_CANONICAL, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 
@@ -121,8 +121,45 @@ export type CompanyReqReferenceProps =
   & InjectFace<CompanyReqRefInjected>
   & PropsLocale<typeof COMPANY_NS>
 
-/** 将 `@vp-eng` 等渲染为带角色色标的原生 `ReferenceChip`，点击打开高管档案。 */
-export function CompanyRoleReference({ node, raw, interactive, openRole, t }: CompanyRoleReferenceProps): ReactNode {
+interface UserTextSessionStateLike {
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
+  readonly byId?: Readonly<Record<string, { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>
+}
+
+function noopHook<S>(sel: (state: UserTextSessionStateLike) => S): S {
+  return sel({})
+}
+
+function noopProjectionHook(): undefined {
+  return undefined
+}
+
+/** 仅公司角色会话（@preset 白名单）激活 @角色 / REQ-### 芯片；standard 等非公司会话退化为纯文本（BUG-448）。 */
+function useCompanyUserTextAllowed(
+  sessionId: SessionId | undefined,
+  useSessions: UserTextNodeProps['useSessions'] | undefined,
+  useProjection: UserTextNodeProps['useProjection'] | undefined,
+): boolean {
+  const hasSessionsHook = typeof useSessions === 'function'
+  const hasProjectionHook = typeof useProjection === 'function'
+  const sessionsHook = hasSessionsHook ? (useSessions as typeof noopHook) : noopHook
+  const projectionHook = hasProjectionHook ? (useProjection as (key: string) => unknown) : noopProjectionHook
+  const fromSessions = sessionsHook((state) => {
+    if (sessionId === undefined) return undefined
+    return state.projectionsBySession?.[sessionId]?.values?.agentPreset
+      ?? state.byId?.[sessionId]?.projectionValues?.agentPreset
+  })
+  const fromProjection = projectionHook('agentPreset')
+  // 独立组件单元测试未注入会话 hook 时保留原预览能力；真实宿主会话始终提供两者。
+  if (!hasSessionsHook && !hasProjectionHook) return true
+  const preset = typeof fromSessions === 'string' && fromSessions !== '' ? fromSessions : fromProjection
+  return typeof preset === 'string' && isRoleId(preset)
+}
+
+/** 将 `@vp-eng` 等渲染为带角色色标的原生 `ReferenceChip`，点击打开高管档案；非公司会话退回纯文本。 */
+export function CompanyRoleReference({ node, raw, interactive, sessionId, useSessions, useProjection, openRole, t }: CompanyRoleReferenceProps): ReactNode {
+  const allowed = useCompanyUserTextAllowed(sessionId, useSessions, useProjection)
+  if (!allowed) return <UserTextRun text={raw} />
   const { roleId } = node.data
   const fullLabel = roleText(roleId, 'label', t)
   const chipLabel = ROLE_CANONICAL[roleId]
@@ -138,8 +175,10 @@ export function CompanyRoleReference({ node, raw, interactive, openRole, t }: Co
   )
 }
 
-/** 将 `REQ-###` / `MR-###` 渲染为原生 `ReferenceChip`，点击在档案室定位关联动议。 */
-export function CompanyReqReference({ node, raw, interactive, openReq, t }: CompanyReqReferenceProps): ReactNode {
+/** 将 `REQ-###` / `MR-###` 渲染为原生 `ReferenceChip`，点击在档案室定位关联动议；非公司会话退回纯文本。 */
+export function CompanyReqReference({ node, raw, interactive, sessionId, useSessions, useProjection, openReq, t }: CompanyReqReferenceProps): ReactNode {
+  const allowed = useCompanyUserTextAllowed(sessionId, useSessions, useProjection)
+  if (!allowed) return <UserTextRun text={raw} />
   const { refId, kind } = node.data
   return (
     <span className="wk-req-chip-wrap" data-req-kind={kind}>

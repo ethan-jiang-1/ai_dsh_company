@@ -29,7 +29,7 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { collectNonCompanySessionIds, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { HISTORY_PAGE_MESSAGES, historyCandidates, readPendingAcrossSessions, type CandidateSession, type PendingAcrossSessions, type SessionPageFace } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
@@ -195,9 +195,10 @@ export function AttentionTab(props: AttentionTabProps) {
   const historyKey = candidates.ok
     ? candidates.ids
       .map((id) => {
-        const pulse = (byId[id as SessionId] as {
-          readonly projectionValues?: { readonly companySessionPulse?: { readonly revision?: number } }
-        } | undefined)?.projectionValues?.companySessionPulse?.revision ?? 0
+        const entry = byId[id as SessionId] as { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined
+        const values = (projectionsBySession?.[id as SessionId] as { readonly values?: Readonly<Record<string, unknown>> } | undefined)?.values
+          ?? entry?.projectionValues
+        const pulse = readCompanyPulse(values)?.revision ?? 0
         return `${id}@${String(pulse)}`
       })
       .join('\n')

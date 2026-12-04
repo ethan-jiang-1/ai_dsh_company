@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** Wave W2 `userText` 语义芯片（@角色 / REQ-### / MR-###）与 keyed ReferenceChip 渲染单测。 */
-import { act, createElement, type ComponentProps } from 'react'
+import { act, createElement, useSyncExternalStore, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -153,5 +153,72 @@ describe('Wave W2 company userText rules', () => {
       return out
     }
     expect(collectReqs('See REQ-001. Ignore REQ-001.md and foo.REQ-002')).toEqual(['REQ-001'])
+  })
+
+  // 负例留证 2026-12-04：若 CompanyRoleReference/CompanyReqReference 不按 session agentPreset 白名单过滤 ⇒ standard 会话下 @ceo 与 REQ-001 仍渲染成公司交互芯片，BUG-448 红；退化为纯文本即绿。BUG-448
+  it('BUG-448：standard 非公司会话将 @角色 与 REQ-### 退化为纯文本，实时切回 ceo 后恢复芯片', async () => {
+    let snapshot: {
+      readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }>
+      readonly byId: Record<string, { readonly projectionValues?: Record<string, unknown> }>
+    } = {
+      projectionsBySession: { s1: { values: { agentPreset: 'standard' } } },
+      byId: { s1: { projectionValues: { agentPreset: 'standard' } } },
+    }
+    const listeners = new Set<() => void>()
+    const useSessions = <S,>(sel: (state: typeof snapshot) => S): S =>
+      useSyncExternalStore(
+        (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+        () => sel(snapshot),
+      )
+
+    const openRole = vi.fn()
+    const openReq = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    await act(async () => {
+      root.render(createElement('div', null,
+        createElement(CompanyRoleReference, {
+          sessionId: 's1',
+          useSessions,
+          useProjection: () => undefined,
+          node: { id: COMPANY_ROLE_RULE_ID, start: 0, end: 4, data: { roleId: 'ceo', raw: '@ceo' } },
+          raw: '@ceo',
+          interactive: true,
+          openRole,
+          t: makeT(zh),
+        } as unknown as ComponentProps<typeof CompanyRoleReference>),
+        createElement(CompanyReqReference, {
+          sessionId: 's1',
+          useSessions,
+          useProjection: () => undefined,
+          node: { id: COMPANY_REQ_RULE_ID, start: 0, end: 7, data: { refId: 'REQ-001', kind: 'REQ', raw: 'REQ-001' } },
+          raw: 'REQ-001',
+          interactive: true,
+          openReq,
+          t: makeT(zh),
+        } as unknown as ComponentProps<typeof CompanyReqReference>),
+      ))
+    })
+
+    expect(host.querySelector('.wk-role-chip-wrap')).toBeNull()
+    expect(host.querySelector('.wk-req-chip-wrap')).toBeNull()
+    expect(host.querySelector('[data-ref-chip]')).toBeNull()
+    expect(host.textContent).toBe('@ceoREQ-001')
+
+    await act(async () => {
+      snapshot = {
+        projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } },
+        byId: { s1: { projectionValues: { agentPreset: 'ceo' } } },
+      }
+      for (const fn of Array.from(listeners)) fn()
+    })
+
+    expect(host.querySelector('.wk-role-chip-wrap')).not.toBeNull()
+    expect(host.querySelector('.wk-req-chip-wrap')).not.toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })

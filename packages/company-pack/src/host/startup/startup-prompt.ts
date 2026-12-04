@@ -14,7 +14,7 @@
  * （否则模型会去 read 一个不存在的目录，再凭记忆编）。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { NON_ROLE_PRESETS } from '../../lib/delegation/delegation-surface.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import {
   overriddenEntries,
   type StartupAgentLike,
@@ -167,7 +167,8 @@ export function registerStartupSettings(
 ): void {
   injectEachAgent<AgentLike>(ctx, ['systemPrompt'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
-    if (preset !== undefined && (NON_ROLE_PRESETS as readonly string[]).includes(preset)) return
+    // BUG-470：按公司角色白名单放行（未配置 preset 服务的极简测试保留兼容）。
+    if (preset !== undefined && !isRoleId(preset)) return
     const workspace = resolveStartupWorkspace(bootWorkspace, agent)
     if (workspace === '') return
     // 首次安装时补一次派生：boot 无 workspace、会话 cwd 才有项目的场景也要有 options 文件。

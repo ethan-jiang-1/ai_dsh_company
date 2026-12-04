@@ -7,7 +7,7 @@
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { mergeAttention, type AttentionItem } from '../../lib/presence/attention.ts'
 import { historyCandidates, readPendingAcrossSessions, type CandidateSession, type SessionPageFace } from '../presence/attention-history.ts'
-import { isNonCompanyPreset, readCompanyPulse } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, readCompanyPulse } from '../data/workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */
@@ -22,6 +22,7 @@ export interface SessionsSnapshotLike {
     readonly retainedBy?: { readonly mainView?: number }
     readonly projectionValues?: Readonly<Record<string, unknown>>
   }) | undefined>>
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
 }
 
 export interface SessionsListObservableLike {
@@ -64,15 +65,13 @@ export interface MergedAttentionHandle {
 
 /** 合并已归档会话 ID 与显式非公司 preset（如 `standard`）会话 ID，供基准选型、历史扫描与结果过滤共用。 */
 function collectExcludedSessionIds(
-  byId: SessionsSnapshotLike['byId'],
+  snapshot: SessionsSnapshotLike,
   archivedIds: ReadonlySet<string>,
 ): ReadonlySet<string> {
+  const nonCompany = collectNonCompanySessionIds(snapshot.byId, snapshot.projectionsBySession)
+  if (nonCompany.size === 0) return archivedIds
   const excluded = new Set<string>(archivedIds)
-  for (const [id, entry] of Object.entries(byId)) {
-    if (entry !== undefined && isNonCompanyPreset(entry.projectionValues?.agentPreset)) {
-      excluded.add(id)
-    }
-  }
+  for (const id of nonCompany) excluded.add(id)
   return excluded
 }
 
@@ -94,26 +93,31 @@ function scanPlanFromSnapshot(
 ): {
   readonly ids: readonly string[]
   readonly key: string
+  readonly excludedSig: string
   readonly candidatesCapped: number
   readonly candidatesTotal: number
 } {
-  const excludedIds = collectExcludedSessionIds(snapshot.byId, archivedIds)
+  const excludedIds = collectExcludedSessionIds(snapshot, archivedIds)
+  const excludedSig = [...excludedIds].sort().join(',')
   const baseId = pickBaseSessionId(snapshot.byId, excludedIds)
-  if (baseId === undefined) return { ids: [], key: '', candidatesCapped: 0, candidatesTotal: 0 }
+  if (baseId === undefined) return { ids: [], key: `#excl:${excludedSig}`, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
-  // 将每个候选会话的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438）：
+  // 将每个候选会话的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438 / BUG-455）：
   // 兄弟会话产生新审批/委派/交付或被归档/切为非公司 preset 时随推送立刻重扫。
-  const excludedSig = [...excludedIds].sort().join(',')
   const key = `${ids
-    .map(id => `${id}@${String(readCompanyPulse(snapshot.byId[id]?.projectionValues)?.revision ?? 0)}`)
+    .map((id) => {
+      const values = snapshot.projectionsBySession?.[id]?.values ?? snapshot.byId[id]?.projectionValues
+      return `${id}@${String(readCompanyPulse(values)?.revision ?? 0)}`
+    })
     .join('\n')}\n#excl:${excludedSig}`
   if (!candidates.ok) {
-    return { ids, key, candidatesCapped: 0, candidatesTotal: 0 }
+    return { ids, key, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
   }
   return {
     ids,
     key,
+    excludedSig,
     candidatesCapped: candidates.capped,
     candidatesTotal: candidates.total,
   }
@@ -190,13 +194,14 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     return Array.isArray(raw) && raw.length > 0 ? new Set(raw.map(String)) : new Set()
   }
   const computeMerged = (archivedIds: ReadonlySet<string>): readonly AttentionItem[] => {
-    const excludedIds = collectExcludedSessionIds(sessionsList.getSnapshot().byId, archivedIds)
+    const excludedIds = collectExcludedSessionIds(sessionsList.getSnapshot(), archivedIds)
     return mergeAttention(attention.snapshot(), historical).filter(
       item => item.kind !== 'completion' && !excludedIds.has(String(item.jumpTo)),
     )
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())
   let lastScanKey = ''
+  let lastExcludedSig = ''
   let disposed = false
   let controller: AbortController | null = null
 
@@ -211,10 +216,8 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     const { ids, candidatesCapped, candidatesTotal } = plan
     if (disposed || pageHistory === undefined || ids.length === 0) {
       boundaryState = { candidatesCapped, candidatesTotal, asksCapped: 0, failed: 0, window: 'none' }
-      if (historical.length > 0) {
-        historical = []
-        recompute()
-      }
+      historical = []
+      recompute()
       return
     }
     const current = new AbortController()
@@ -237,11 +240,17 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
 
   const syncFromSessions = (force: boolean): void => {
     if (disposed) return
+    const prevExcludedSig = lastExcludedSig
     const archivedIds = readArchivedSet()
     const plan = scanPlanFromSnapshot(sessionsList.getSnapshot(), cap, archivedIds)
     if (!force && plan.key === lastScanKey) return
     lastScanKey = plan.key
+    lastExcludedSig = plan.excludedSig
     runScan(plan)
+    // BUG-455：若仍有其他公司候选会话待异步重扫而排除集变化（如本会话切为 standard），同步立刻逐出脏待办。
+    if (plan.ids.length > 0 && plan.excludedSig !== prevExcludedSig) {
+      recompute()
+    }
   }
 
   const offAttention = attention.subscribe(() => { recompute() })

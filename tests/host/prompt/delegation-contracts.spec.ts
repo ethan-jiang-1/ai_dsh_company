@@ -304,4 +304,19 @@ describe('registerDelegationContracts', () => {
       expect(sections).toContain(DELEGATION_HEADER_SECTION)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
+
+  // 负例留证 2026-12-04：若 delegationSeatOf 对 standard 放行 teamLead/teamCollaborate ⇒ standard 即使带 team 工具也会被注入公司委派头文件/team 段，BUG-470 红；限定公司角色后绿。BUG-470
+  it('BUG-470：standard 即使带 team 工具也不注入公司 delegation header 或 team section', async () => {
+    const dir = content()
+    try {
+      const h = harness({
+        preset: 'standard',
+        tools: ['spawn_teammate', 'team_task_list', 'workflow', 'subagent'],
+        role: 'lead',
+      })
+      registerDelegationContracts(h.ctx, dir)
+      await h.fire()
+      expect(h.sections).toHaveLength(0)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
 })

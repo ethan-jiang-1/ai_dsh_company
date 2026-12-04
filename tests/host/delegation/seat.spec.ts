@@ -109,6 +109,14 @@ describe('delegationSeatOf', () => {
       depth: 0, childDepth: 0, canStartChild: false, controlsChildren: true,
     })
   })
+
+  // 负例留证 2026-12-04：若 delegationSeatOf 对 standard 仅查 !support 而不要求公司角色白名单 ⇒ standard 拿到 teamLead/teamCollaborate=true 并注入公司委派协议，BUG-470 红；白名单限制后绿。BUG-470
+  it('BUG-470：standard 与非公司显式 preset 不得成为公司 teamLead / teamCollaborate', () => {
+    expect(delegationSeatOf(agentOf({ preset: 'standard', membership: { role: 'lead' } }))).toEqual({
+      preset: 'standard', teamRole: 'lead', support: false, teamLead: false, teamCollaborate: false,
+      depth: 0, childDepth: 0, canStartChild: false, controlsChildren: false,
+    })
+  })
 })
 
 describe('TEAM_SURFACE_TOOLS', () => {

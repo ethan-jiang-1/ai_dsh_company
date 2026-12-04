@@ -299,4 +299,36 @@ describe('registerStartupSettings', () => {
       expect(corruptEn).toContain('startup settings file is unusable')
     } finally { rmSync(ws, { recursive: true, force: true }) }
   })
+
+  // 负例留证 2026-12-04：若 registerStartupSettings 仍仅按 NON_ROLE_PRESETS 黑名单跳过而不按 isRoleId 白名单校验 ⇒ standard 会拿到启动设置段并触发 watch.sync，BUG-470 红；白名单校验后绿。BUG-470
+  it('BUG-470：standard 等非公司 preset 不注入启动设置 section 也不触发 watch.sync', () => {
+    const ws = workspaceWithSettings()
+    try {
+      const sections: Array<{ text: () => string }> = []
+      const syncCalls: string[] = []
+      const listeners = new Map<string, ((payload: unknown) => void)[]>()
+      const ctx = { logger: { warn: () => {} }, on: (name: string, listener: (payload: unknown) => void) => { listeners.set(name, [...(listeners.get(name) ?? []), listener]) } }
+      for (const preset of ['standard', 'custom-other']) {
+        const agent = {
+          session: { header: { cwd: ws } },
+          ctx: {
+            get: () => ({ composedPreset: () => preset }),
+            inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
+              cb({ systemPrompt: { section: (section: { text: () => string }) => { sections.push(section); return () => {} } } })
+              return { dispose: async () => {} }
+            },
+          },
+        }
+        registerStartupSettings(ctx as never, '', {
+          watch: {
+            sync: (cwd: string) => { syncCalls.push(cwd); return null as never },
+          } as never,
+        })
+        for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
+        listeners.clear()
+      }
+      expect(sections).toHaveLength(0)
+      expect(syncCalls).toEqual([])
+    } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
 })
