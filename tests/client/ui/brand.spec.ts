@@ -1,5 +1,6 @@
 // 负例留证 2026-11-24：让 parseCompanyIdentity 不检查 yamlScalarOrProblem ⇒ BUG-368 用例红（品牌带引号）。BUG-368
 // 负例留证 2026-11-27：applyCompanyIdentityRead 在 !ok / eof=false / 解析失败时不调 resetCompanyIdentity() ⇒ BUG-394 跨工作区切换仍保留旧品牌名称；还原后绿。BUG-394
+// 负例留证 2026-12-04：DreamTeamBrandName 无 className/title 且 styles.ts 无单行 ellipsis 规则 ⇒ BUG-472 长 productName 换行撑破侧栏顶栏红；加类与样式后绿。BUG-472
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -124,6 +125,19 @@ describe('Brand', () => {
       productType: '',
       timeZone: '',
     })
+  })
+
+  it('BUG-472：DreamTeamBrandName 带单行省略类名与完整 title，且 styles.ts 声明 ellipsis 约束', () => {
+    const longProduct = 'Beta Super Long Enterprise Workspace Platform Name 2026'
+    identityStore.set({ company: 'Beta Corp', productName: longProduct, productType: '', timeZone: '' })
+    const html = renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))
+    expect(html).toContain('class="wk-sidebar-brand-name"')
+    expect(html).toContain(`title="${longProduct}"`)
+    const css = readFileSync(new URL('../../../packages/company-pack/src/client/ui/styles.ts', import.meta.url), 'utf8')
+    expect(css).toContain('.wk-sidebar-brand-name')
+    expect(css).toMatch(/\.wk-sidebar-brand-name\s*\{[^}]*text-overflow:\s*ellipsis/s)
+    expect(css).toMatch(/\.wk-sidebar-brand-name\s*\{[^}]*white-space:\s*nowrap/s)
+    expect(css).toContain("[data-slot='sidebar.brand.name']")
   })
 })
 

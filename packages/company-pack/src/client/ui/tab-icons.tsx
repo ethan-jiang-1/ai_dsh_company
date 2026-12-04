@@ -180,26 +180,37 @@ function guideIcon(tone: string, GlyphComponent: (props: GlyphProps) => ReactNod
    全被折叠成纯标题 ⇒ 走 keyed 槽 sidebar.right.tab.guide.entry 接管胶囊，挂 vendor
    Tooltip；点击 = openTab（与 vendor EntryBox 同语义，kind 由槽 owner props 给）。 */
 
-/** guide 条目胶囊 props：槽 owner 面（entryId/kind/title/description）+ 注册处注入的 openTab。 */
+interface GuideTabInfoHookLike {
+  (): {
+    readonly tab?: {
+      readonly actions?: {
+        readonly openTab?: (kind: string, options?: { readonly replaceTab?: boolean }) => void
+      }
+    }
+  }
+}
+
+/** guide 条目胶囊 props：槽 owner 面（entryId/kind/title/description + useTabInfo）+ 注册处注入的 openTab。 */
 interface GuideEntryProps {
   readonly entryId?: string | undefined
   readonly kind: string
   readonly title?: string | undefined
   readonly description?: string | undefined
-  readonly openTab: (kind: string) => void
+  readonly useTabInfo?: GuideTabInfoHookLike | undefined
+  readonly openTab?: ((kind: string) => void) | undefined
 }
 
-/** guide 条目胶囊骨架：对齐原生 GuideBody R20 胶囊（icon + 标题 + 一句话描述），hover 带 Tooltip。 */
-function GuideEntry({ tone, glyph: GlyphComponent, label, description, tooltip, kind, openTab }: GuideEntryProps & {
+function GuideEntryButton({ tone, glyph: GlyphComponent, label, description, tooltip, onSelect }: {
   readonly tone: string
   readonly glyph: (props: GlyphProps) => ReactNode
   readonly label: string
   readonly description?: string | undefined
   readonly tooltip: string
+  readonly onSelect: () => void
 }): ReactNode {
   return (
     <Tooltip label={tooltip} side="bottom" delayMs={250}>
-      <button type="button" className="wk-guide-entry" onClick={() => { openTab(kind) }}>
+      <button type="button" className="wk-guide-entry" onClick={onSelect}>
         <span className={`wk-guide-entry-icon wk-tab-title wk-tone-${tone}`}>
           <GlyphComponent size={20} />
         </span>
@@ -211,6 +222,71 @@ function GuideEntry({ tone, glyph: GlyphComponent, label, description, tooltip, 
         </span>
       </button>
     </Tooltip>
+  )
+}
+
+function GuideEntryWithTabInfo({ useTabInfo, kind, fallbackOpenTab, tone, glyph, label, description, tooltip }: {
+  readonly useTabInfo: GuideTabInfoHookLike
+  readonly kind: string
+  readonly fallbackOpenTab?: ((kind: string) => void) | undefined
+  readonly tone: string
+  readonly glyph: (props: GlyphProps) => ReactNode
+  readonly label: string
+  readonly description?: string | undefined
+  readonly tooltip: string
+}): ReactNode {
+  const info = useTabInfo()
+  const paneOpenTab = info?.tab?.actions?.openTab
+  const onSelect = (): void => {
+    if (paneOpenTab !== undefined) {
+      paneOpenTab(kind, { replaceTab: true })
+      return
+    }
+    fallbackOpenTab?.(kind)
+  }
+  return (
+    <GuideEntryButton
+      tone={tone}
+      glyph={glyph}
+      label={label}
+      description={description}
+      tooltip={tooltip}
+      onSelect={onSelect}
+    />
+  )
+}
+
+/** guide 条目胶囊骨架：优先通过宿主 `useTabInfo` 在原窗格替换打开，遵循紧凑模式描述折叠。 */
+function GuideEntry({ tone, glyph, label, description, tooltip, kind, useTabInfo, openTab }: GuideEntryProps & {
+  readonly tone: string
+  readonly glyph: (props: GlyphProps) => ReactNode
+  readonly label: string
+  readonly description?: string | undefined
+  readonly tooltip: string
+}): ReactNode {
+  if (useTabInfo !== undefined) {
+    return (
+      <GuideEntryWithTabInfo
+        useTabInfo={useTabInfo}
+        kind={kind}
+        fallbackOpenTab={openTab}
+        tone={tone}
+        glyph={glyph}
+        label={label}
+        description={description}
+        tooltip={tooltip}
+      />
+    )
+  }
+  return (
+    <GuideEntryButton
+      tone={tone}
+      glyph={glyph}
+      label={label}
+      description={description}
+      tooltip={tooltip}
+      onSelect={() => { openTab?.(kind) }}
+    />
   )
 }
 
@@ -249,7 +325,9 @@ const titleOf = (face: TabFace, key: FaceKey) => function TabFaceTitle({ t }: { 
 }
 const entryOf = (face: TabFace, key: FaceKey) => function TabFaceEntry({ t, ...props }: GuideEntryProps & { readonly t: CompanyT }): ReactNode {
   const copy = tabCopyFor(key, t)
-  return <GuideEntry {...props} tone={face.tone} glyph={face.glyph} label={copy.label} description={props.description ?? copy.description} tooltip={copy.tooltip} />
+  // 当宿主 GuideBody 传 `entryId` 且条目 > 4 主动省略 `description` 时保持省略，不覆盖为回退描述（BUG-460）。
+  const description = props.entryId === undefined ? (props.description ?? copy.description) : props.description
+  return <GuideEntry {...props} tone={face.tone} glyph={face.glyph} label={copy.label} description={description} tooltip={copy.tooltip} />
 }
 const iconOf = (face: TabFace) => guideIcon(face.tone, face.glyph)
 

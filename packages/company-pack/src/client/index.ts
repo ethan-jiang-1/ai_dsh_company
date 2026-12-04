@@ -338,8 +338,8 @@ function registerCompanyTabsWiring(
     const { leadOf, follow, readWorkspaceText } = createCompanyDataPlane(scoped)
     const floatTab = (tabId: TabId, rect?: FloatRectLike): void => { scoped.sidebarRight.float(tabId, rect) }
     const unfloatTab = (paneId: string): void => { scoped.sidebarRight.dock(paneId as PaneId) }
-    const openMember = makeOpenMember({ sessions, uiWorkspace: scoped.uiWorkspace, leadOf })
     const returnToMainFn = trackReturnToMain(scoped)
+    const openMember = makeOpenMember({ sessions, uiWorkspace: scoped.uiWorkspace, leadOf, returnToMain: returnToMainFn })
     const openMemberAside = (sessionId: SessionId, memberId: string): void => {
       openSubagentAside(
         scoped.sidebarRight,
@@ -373,6 +373,7 @@ function registerCompanyTabsWiring(
       t: ctx.locale.bind(COMPANY_NS),
       hubStore,
       deliverablesFocusStore,
+      returnToMain: returnToMainFn,
       openSplit: (preset: 'ops' | 'review' | 'quiet') => { openSplitPreset(scoped.sidebarRight, hubStore, preset) },
     })
 

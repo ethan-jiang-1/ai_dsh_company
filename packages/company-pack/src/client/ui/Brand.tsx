@@ -25,7 +25,8 @@ export function DreamTeamBrandName({ t, identityStore }: {
   readonly t: CompanyT
   readonly identityStore?: CompanyIdentityStore | undefined
 }): ReactNode {
-  return <span>{useBrandLabel(t, identityStore)}</span>
+  const label = useBrandLabel(t, identityStore)
+  return <span className="wk-sidebar-brand-name" title={label}>{label}</span>
 }
 
 function DreamTeamEmblemSvg({ size }: { readonly size: number }): ReactNode {

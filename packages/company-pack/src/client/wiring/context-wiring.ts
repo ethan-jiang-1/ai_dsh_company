@@ -82,14 +82,12 @@ export function makeContextWiring(
         const lead = leadOf(sessionId)
         const stat = await scoped.remote.workspaceFiles.stat(lead, context.ref, new AbortController().signal)
         if (!stat.ok) return { ok: false, problem: copy.contextOpenFileMissing }
-        let openError: unknown = null
-        openOnSessionSurface(
+        const outcome = await openOnSessionSurface(
           scoped.sidebarRight,
           returnToMain,
           () => { scoped.sidebarRight.openResource(sessionFileAddress(lead, context.ref)) },
-          (error) => { openError = error },
         )
-        if (openError !== null) throw openError
+        if (!outcome.ok) throw outcome.error
         return { ok: true }
       } catch (error) {
         return { ok: false, problem: copy.contextOpenFileFailed(error instanceof Error ? error.message : String(error)) }

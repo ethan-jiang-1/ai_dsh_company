@@ -1,4 +1,8 @@
-import { createElement } from 'react'
+// @vitest-environment happy-dom
+// 负例留证 2026-12-04：OpsGuideEntry 未调 useTabInfo.tab.actions.openTab(kind, { replaceTab: true }) 且 entryId 存在时强制回退 copy.description ⇒ BUG-460 红；收紧后绿。BUG-460
+// 负例留证 2026-12-04：company-ops openSession 与 company-archive openFinal/openMotion 未调用 returnToMain / openOnSessionSurface ⇒ HQ 态不退遮罩且右栏抛错，BUG-464 红；收紧后绿。BUG-464
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -306,5 +310,73 @@ describe('company tab registration', () => {
     expect(tabCopyFor('attention', enT).label).toBe('Inbox')
     expect(tabCopyFor('catalog', enT).label).toBe('Deliverables')
     expect(tabCopyFor('cultivation', enT).label).toBe('Cultivation')
+  })
+
+  it('BUG-460：sidebar.right.tab.guide.entry 优先使用 useTabInfo.tab.actions.openTab(..., { replaceTab: true }) 且 entryId 传 undefined description 时不强制回退', async () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const tabOpen = vi.fn()
+    const fallbackOpen = vi.fn()
+    const useTabInfo = () => ({ tab: { actions: { openTab: tabOpen } } })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(OpsGuideEntry as never, {
+        entryId: 'dsh-company-pack/ops',
+        kind: 'company-ops',
+        title: zh['tabs.ops.label'],
+        description: undefined,
+        useTabInfo,
+        openTab: fallbackOpen,
+        t: ((key: keyof typeof zh) => zh[key]) as CompanyTabRegistrationData['t'],
+      } as never))
+    })
+    expect(host.querySelector('.wk-guide-entry-desc')).toBeNull()
+    expect(host.textContent).not.toContain(zh['tabs.ops.description'])
+    const btn = host.querySelector('button.wk-guide-entry') as HTMLButtonElement | null
+    expect(btn).not.toBeNull()
+    await act(async () => {
+      btn!.click()
+    })
+    expect(tabOpen).toHaveBeenCalledWith('company-ops', { replaceTab: true })
+    expect(fallbackOpen).not.toHaveBeenCalled()
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('BUG-464：company-ops openSession 与 company-archive openFinal/openMotion 均触发 returnToMain 关闭 HQ 面板', async () => {
+    const ctx = new Context()
+    const slots = new SlotRegistry(ctx)
+    const sidebarRightTabs = new SidebarRightTabRegistry(ctx)
+    const returnToMain = vi.fn()
+    const openResource = vi.fn()
+    const openSession = vi.fn()
+    const { data } = tabData()
+    const withReturn = { ...data, returnToMain }
+    ctx.provide('sidebarRightTabs', sidebarRightTabs)
+    ctx.provide('sidebarRight', { openTab: vi.fn(), openResource })
+    ctx.provide('uiWorkspace', { openSession })
+    onTestFinished(async () => { await ctx.fiber.dispose() })
+    const companyFiber = mountCompanyTabs(ctx, withReturn)
+    onTestFinished(async () => { await companyFiber.dispose() })
+    await companyFiber.await()
+    const rootFiber = mountRootDeclarations(ctx)
+    onTestFinished(async () => { await rootFiber.dispose() })
+    await rootFiber.await()
+    const bodyFiber = mountKeyedDeclaration(ctx, BODY_OWNER, BODY_SLOT)
+    onTestFinished(async () => { await bodyFiber.dispose() })
+    await bodyFiber.await()
+
+    const bodyEntries = slots.entries(BODY_SLOT)
+    const opsProps = bodyEntries[0]!.inject?.() ?? {}
+    const archiveProps = bodyEntries[1]!.inject?.() ?? {}
+    ;(opsProps.openSession as (sessionId: SessionId) => void)('s-hq' as SessionId)
+    expect(openSession).toHaveBeenCalledWith('s-hq')
+    expect(returnToMain).toHaveBeenCalledTimes(1)
+
+    ;(archiveProps.openFinal as (sid: SessionId, path: string) => void)('lead-1' as SessionId, 'final.md')
+    ;(archiveProps.openMotion as (sid: SessionId, slug: string) => void)('lead-1' as SessionId, 'slug-1')
+    expect(openResource).toHaveBeenCalledTimes(2)
+    expect(returnToMain).toHaveBeenCalledTimes(3)
   })
 })

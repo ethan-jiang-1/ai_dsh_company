@@ -15,6 +15,7 @@ import { TAB_IDENTITY, type FaceKey } from '../ui/tab-icons.tsx'
 import { tabCopyFor } from './tab-copy.ts'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import type { TeamStreamFrame } from '../../lib/presence/presence.ts'
+import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
 
 type CompanyTabContext = Pick<ClientContext, 'effect' | 'sidebarRightTabs' | 'slots' | 'sidebarRight' | 'uiWorkspace'>
 type Dispose = () => void
@@ -35,6 +36,7 @@ export interface CompanyTabRegistrationData {
   readonly hubStore?: HubSubViewStore
   readonly openSplit?: (preset: 'ops' | 'review' | 'quiet') => void
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly returnToMain?: (() => void) | undefined
 }
 
 interface TabRegistration {
@@ -74,7 +76,10 @@ const TAB_REGISTRATIONS = [
         attention: data.attention,
         pageHistory: data.pageHistory,
         leadOf: data.leadOf,
-        openSession: (sessionId: SessionId) => { scoped.uiWorkspace.openSession(sessionId) },
+        openSession: (sessionId: SessionId) => {
+          scoped.uiWorkspace.openSession(sessionId)
+          data.returnToMain?.()
+        },
         openMember: data.openMember,
         openMemberAside: data.openMemberAside,
       }),
@@ -90,10 +95,14 @@ const TAB_REGISTRATIONS = [
         readLedger: data.readLedger,
         readCatalog: data.readCatalog,
         openFinal: (sessionId: SessionId, path: string) => {
-          scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+          void openOnSessionSurface(scoped.sidebarRight, data.returnToMain, () => {
+            scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+          })
         },
         openMotion: (sessionId: SessionId, slug: string) => {
-          scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
+          void openOnSessionSurface(scoped.sidebarRight, data.returnToMain, () => {
+            scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
+          })
         },
         ...(data.deliverablesFocusStore === undefined ? {} : { deliverablesFocusStore: data.deliverablesFocusStore }),
       }),

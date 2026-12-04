@@ -414,6 +414,19 @@ const CSS = `
   justify-content: center;
   flex: none;
 }
+[data-slot='sidebar.brand.name'] {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.wk-sidebar-brand-name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* 零改 vendor/dsh/ 替换 EmptyHero 原生标语：利用 [data-slot='conversation.hero.brand.mark'] 官方样式缝与
    .headline 下 fishHitbox + titleGroup 兄弟结构，仅锚定自有 [data-company-hero-brand]，卸载时随 <style> 移除自动退回原生标语。 */
 span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand]) {

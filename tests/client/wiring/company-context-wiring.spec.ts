@@ -1,5 +1,6 @@
 // 负例留证 2026-11-24：让 listSessions 对未知 cwd 返回 ok:true 空列表 ⇒ 本用例红。BUG-366
 // 负例留证 2026-11-27：去掉 openContext 文件分支的 returnToMain / mounted 等待守卫 ⇒ HQ 态点击打开背景文件直弹 sidebarRight: no session surface is mounted（BUG-393）；还原后绿。BUG-393
+// 负例留证 2026-12-04：openOnSessionSurface 同步返回 void 且超时定时器不调 onError ⇒ BUG-461 openContext 假返回 { ok: true } 并吞掉异步错与超时；收紧后绿。BUG-461
 /**
  * 培养背景接线的直测（2026-11-03 D2/D5 抽出后）：会话/成品引用 → 背景源 + 「打开原文」。
  *
@@ -239,5 +240,74 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
     lang = 'zh'
     const zhResult = await wiring.openContext('session-1' as never, sessionContext({ ref: 'gone' }) as never)
     expect(zhResult).toEqual({ ok: false, problem: '这个会话现在打不开了（可能已删除）。' })
+  })
+
+  it('BUG-461：mounted 初始 undefined 时，后续 action 抛错或超时 1500ms 使 openContext 返回 { ok: false, problem } 而非假 ok:true', async () => {
+    vi.useFakeTimers()
+    try {
+      // 1. mounted 随后就绪，但 openResource 抛异步错误
+      let mounted: string | undefined = undefined
+      const listeners = new Set<() => void>()
+      const scopedThrow = makeScoped({
+        sidebarRight: {
+          mounted: {
+            getSnapshot: () => mounted,
+            subscribe: (fn: () => void) => {
+              listeners.add(fn)
+              return () => { listeners.delete(fn) }
+            },
+          },
+          openResource: vi.fn(() => { throw new Error('surface open failed') }),
+        },
+      })
+      const wiringThrow = makeContextWiring(
+        scopedThrow as never,
+        leadOf as never,
+        rawFollow as never,
+        readCatalog as never,
+        vi.fn(),
+        () => 'zh',
+      )
+      const throwPromise = wiringThrow.openContext('session-1' as never, fileContext() as never)
+      await Promise.resolve()
+      await Promise.resolve()
+      mounted = 's-ready'
+      for (const fn of listeners) fn()
+      const throwResult = await throwPromise
+      expect(throwResult.ok).toBe(false)
+      if (!throwResult.ok) expect(throwResult.problem).toContain('surface open failed')
+
+      // 2. mounted 超时 1500ms 仍未就绪 → onError 收到超时且 openContext 返回 { ok: false, problem }
+      const timeoutListeners = new Set<() => void>()
+      const scopedTimeout = makeScoped({
+        sidebarRight: {
+          mounted: {
+            getSnapshot: () => undefined,
+            subscribe: (fn: () => void) => {
+              timeoutListeners.add(fn)
+              return () => { timeoutListeners.delete(fn) }
+            },
+          },
+          openResource: vi.fn(),
+        },
+      })
+      const wiringTimeout = makeContextWiring(
+        scopedTimeout as never,
+        leadOf as never,
+        rawFollow as never,
+        readCatalog as never,
+        vi.fn(),
+        () => 'en',
+      )
+      const timeoutPromise = wiringTimeout.openContext('session-1' as never, fileContext() as never)
+      await Promise.resolve()
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(1_550)
+      const timeoutResult = await timeoutPromise
+      expect(timeoutResult.ok).toBe(false)
+      if (!timeoutResult.ok) expect(timeoutResult.problem.toLowerCase()).toContain('timeout')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

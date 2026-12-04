@@ -16,6 +16,7 @@ export interface OpenMemberDeps {
   readonly sessions: OpenMemberSessions
   readonly uiWorkspace: { openSession(target: unknown): void }
   readonly leadOf: (sessionId: SessionId) => SessionId
+  readonly returnToMain?: (() => void) | undefined
 }
 
 export interface OpenMemberTarget {
@@ -23,16 +24,18 @@ export interface OpenMemberTarget {
   readonly role: 'lead' | 'teammate'
 }
 
-/** 造 `openMember(sessionId, member)`；lead 直接开，teammate 需 mainView 仍 retain。 */
+/** 造 `openMember(sessionId, member)`；lead 直接开，teammate 需 mainView 仍 retain，跳转后统一退出全局面板遮罩。 */
 export function makeOpenMember(deps: OpenMemberDeps): (sessionId: SessionId, member: OpenMemberTarget) => Promise<void> {
   return async (sessionId, member) => {
     const lead = deps.leadOf(sessionId)
     if (member.role === 'lead') {
       deps.uiWorkspace.openSession(lead)
+      deps.returnToMain?.()
       return
     }
     if ((deps.sessions.retainInfo(sessionId).getSnapshot().retainedBy.mainView ?? 0) === 0) return
     await deps.sessions.refresh()
     deps.uiWorkspace.openSession({ parentSessionId: lead, childSessionId: member.id as SessionId, mode: 'continuable' })
+    deps.returnToMain?.()
   }
 }

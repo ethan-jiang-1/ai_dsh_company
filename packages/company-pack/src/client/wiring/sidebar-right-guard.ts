@@ -16,54 +16,64 @@ export interface SidebarRightSurfaceLike {
 
 const SURFACE_WAIT_TIMEOUT_MS = 1_500
 
-/** 先切回会话主区并在 `sidebarRight.mounted` 就绪后执行动作；异常走 `onError`，成功后才触发 `onSuccess`。 */
+export type SessionSurfaceOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: unknown }
+
+/** 先切回会话主区并在 `sidebarRight.mounted` 就绪后执行动作；异常与挂载超时走 `onError` 并通过返回 Promise 兑现。 */
 export function openOnSessionSurface(
   sidebarRight: SidebarRightSurfaceLike,
   returnToMain: (() => void) | undefined,
   action: () => void,
   onError?: (error: unknown) => void,
   onSuccess?: () => void,
-): void {
-  const run = (): void => {
+): Promise<SessionSurfaceOutcome> {
+  const run = (): SessionSurfaceOutcome => {
     try {
       action()
     } catch (error) {
       onError?.(error)
-      return
+      return { ok: false, error }
     }
     onSuccess?.()
+    return { ok: true }
   }
   const mounted = sidebarRight.mounted
   if (mounted === undefined || mounted.getSnapshot() !== undefined) {
     returnToMain?.()
-    run()
-    return
+    return Promise.resolve(run())
   }
   returnToMain?.()
   if (mounted.getSnapshot() !== undefined) {
-    run()
-    return
+    return Promise.resolve(run())
   }
-  let done = false
-  let unsubscribe = (): void => {}
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const cleanup = (): void => {
-    if (done) return
-    done = true
-    unsubscribe()
-    if (timer !== undefined) clearTimeout(timer)
-  }
-  unsubscribe = mounted.subscribe(() => {
-    if (mounted.getSnapshot() === undefined) return
-    cleanup()
-    run()
+  return new Promise<SessionSurfaceOutcome>((resolve) => {
+    let done = false
+    let unsubscribe = (): void => {}
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const cleanup = (): void => {
+      if (done) return
+      done = true
+      unsubscribe()
+      if (timer !== undefined) clearTimeout(timer)
+    }
+    unsubscribe = mounted.subscribe(() => {
+      if (mounted.getSnapshot() === undefined) return
+      cleanup()
+      resolve(run())
+    })
+    if (mounted.getSnapshot() !== undefined) {
+      cleanup()
+      resolve(run())
+      return
+    }
+    timer = setTimeout(() => {
+      cleanup()
+      const timeoutError = new Error('sidebarRight: session surface mount timeout')
+      onError?.(timeoutError)
+      resolve({ ok: false, error: timeoutError })
+    }, SURFACE_WAIT_TIMEOUT_MS)
   })
-  if (mounted.getSnapshot() !== undefined) {
-    cleanup()
-    run()
-    return
-  }
-  timer = setTimeout(cleanup, SURFACE_WAIT_TIMEOUT_MS)
 }
 
 /** 可选挂载 `layout.selectPanel(null)` 回调，供跨表面导航切回会话主区；缺失或卸载 `layout` 时安全降级。 */

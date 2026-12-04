@@ -4,6 +4,7 @@
  * 病类：lead / teammate 未 retain / refresh 失败三条现场只有 whole-client 间接覆盖；
  * 现在纯工厂 + 注入面，毫秒级断言。
  */
+// 负例留证 2026-12-04：makeOpenMember 导航后未调用 returnToMain ⇒ BUG-464 从 HQ 浮窗跳转成员未退 HQ 遮罩红；接入后绿。BUG-464
 import { describe, expect, it, vi } from 'vitest'
 import { makeOpenMember } from '../../../packages/company-pack/src/client/wiring/member-navigation.ts'
 
@@ -53,5 +54,22 @@ describe('makeOpenMember', () => {
     d.sessions.refresh.mockRejectedValueOnce(new Error('refresh boom'))
     await expect(open(d, 'session-1', { id: 'member-1', role: 'teammate' })).rejects.toThrow('refresh boom')
     expect(d.uiWorkspace.openSession).not.toHaveBeenCalled()
+  })
+
+  it('BUG-464：打开 lead 或已 retain 的 teammate 后调用 returnToMain 关闭全局覆盖层；未导航时不调用', async () => {
+    const returnToMainLead = vi.fn()
+    const leadDeps = { ...deps(), returnToMain: returnToMainLead }
+    await makeOpenMember(leadDeps as never)('session-1' as never, { id: 'lead-session', role: 'lead' })
+    expect(returnToMainLead).toHaveBeenCalledTimes(1)
+
+    const returnToMainTeam = vi.fn()
+    const teamDeps = { ...deps(1), returnToMain: returnToMainTeam }
+    await makeOpenMember(teamDeps as never)('session-1' as never, { id: 'member-1', role: 'teammate' })
+    expect(returnToMainTeam).toHaveBeenCalledTimes(1)
+
+    const returnToMainSkipped = vi.fn()
+    const skippedDeps = { ...deps(0), returnToMain: returnToMainSkipped }
+    await makeOpenMember(skippedDeps as never)('session-1' as never, { id: 'member-1', role: 'teammate' })
+    expect(returnToMainSkipped).not.toHaveBeenCalled()
   })
 })
