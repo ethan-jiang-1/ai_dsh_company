@@ -18,7 +18,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, ROLE_CANONICAL, ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
@@ -747,12 +747,28 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
               const parsed = parseMotionLedger(ledgerRead.text)
               if (!parsed.headerOk) warningTokens.push({ key: 'ledger.headerMismatch' })
               if (parsed.badRows.length > 0) warningTokens.push({ key: 'ledger.badRows', params: { count: parsed.badRows.length } })
-              const token = roleId.replace(/-/g, '').toLowerCase()
+              const copy = ROLE_COPY[roleId]
+              const aliases = new Set<string>()
+              const addToken = (raw: string): void => {
+                const compact = raw.replace(/[-_\s]/g, '').toLowerCase()
+                if (compact !== '') aliases.add(compact)
+              }
+              addToken(roleId)
+              addToken(ROLE_CANONICAL[roleId])
+              for (const loc of [copy.zh, copy.en]) {
+                addToken(loc.short)
+                addToken(loc.full)
+                for (const part of loc.label.split('·')) addToken(part)
+              }
               recentMotions = parsed.headerOk
                 ? parsed.rows
                     .filter((row) => {
                       const compact = row.roles.replace(/[-_\s]/g, '').toLowerCase()
-                      return compact.includes(token) || /全员|\ball\b/i.test(row.roles)
+                      if (/全员|\ball\b/i.test(row.roles)) return true
+                      for (const token of aliases) {
+                        if (compact.includes(token)) return true
+                      }
+                      return false
                     })
                     .slice(-8)
                     .reverse()

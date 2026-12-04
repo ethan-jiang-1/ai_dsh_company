@@ -192,4 +192,20 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
     expect(cultivationListSeparator('en')).toBe(', ')
     expect(cultivationListSeparator('zh')).toBe('、')
   })
+
+  // 负例留证 2026-12-04：BUG-515 —— interrupt_agent 误读 args.name 而非 schema 的 args.target；team_task_update 的 TASK_ACTION_KEYS 漏 release/edit/set_dependencies 退回英文原词 ⇒ 本用例红；修复后绿。BUG-515
+  it('BUG-515：interrupt_agent 读取 target 参数；team_task_update 本地化 release/edit/set_dependencies 与 edit 摘要', () => {
+    const interruptModel = teamCardModel('interrupt_agent', running('interrupt_agent', JSON.stringify({ target: 'vp-eng' })))
+    expect(interruptModel.title).toContain('VP-Eng')
+
+    for (const action of ['release', 'edit', 'set_dependencies'] as const) {
+      const m = teamCardModel('team_task_update', running('team_task_update', JSON.stringify({
+        task_id: 't9',
+        action,
+        ...(action === 'edit' ? { subject: '补充验收清单' } : {}),
+      })))
+      expect(m.title).not.toContain(action)
+      if (action === 'edit') expect(m.detail).toContain('补充验收清单')
+    }
+  })
 })

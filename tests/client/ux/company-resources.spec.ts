@@ -907,4 +907,39 @@ describe('Wave W2 company resource URIs & views', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 2026-12-04：BUG-522 —— RoleProfileTab 仅用 roleId.replace(/-/g, '') 匹配 participants 漏掉 VPE/VPS 缩写与中文名 ⇒ 本用例红；扩展 ROLE_COPY/ROLE_SHORT 别名集后绿。BUG-522
+  it('BUG-522：company-role 匹配账本中的 VPE/VPS 缩写与中文角色名（不限于 vp-eng 连写）', async () => {
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      '| m-abbr | 2026-12-04 | decision | ceo, VPE, 销售副总裁 | 2m | ✅ | 缩写与中文匹配 |',
+    ].join('\n')
+    const scopedMounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerMd }),
+      listDrafts: async () => [],
+      readFilePreview: async () => null,
+      currentSessionId: () => 's-ws-alias' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const roleOpen = scopedMounted.providers.get(COMPANY_ROLE_PROTOCOL)!.open
+      const vpeFrames: Array<{ ok: boolean; value: { recentMotions: Array<{ slug: string }> } }> = []
+      for await (const frame of roleOpen(companyRoleAddress('vp-eng'), { signal: new AbortController().signal })) {
+        vpeFrames.push(frame as typeof vpeFrames[number])
+      }
+      expect(vpeFrames[0]!.value.recentMotions.map(r => r.slug)).toEqual(['m-abbr'])
+
+      const vpsFrames: Array<{ ok: boolean; value: { recentMotions: Array<{ slug: string }> } }> = []
+      for await (const frame of roleOpen(companyRoleAddress('vp-sales'), { signal: new AbortController().signal })) {
+        vpsFrames.push(frame as typeof vpsFrames[number])
+      }
+      expect(vpsFrames[0]!.value.recentMotions.map(r => r.slug)).toEqual(['m-abbr'])
+    } finally {
+      await scopedMounted.harness.dispose()
+    }
+  })
 })

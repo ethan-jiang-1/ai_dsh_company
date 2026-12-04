@@ -1400,7 +1400,17 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 .wk-hq-cultivation-chat {
   position: sticky;
   top: 0;
-  max-height: calc(100vh - 140px);
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 140px);
+  min-height: 360px;
+  overflow: hidden;
+}
+.wk-hq-cultivation-chat > :last-child {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .wk-hq-role-switcher {
   display: flex;
@@ -1726,7 +1736,7 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   background: var(--dsw-static-neutral-00);
   color: var(--dsw-static-neutral-bluish-1000);
 }
-.wk-session-pulse-tag-outline {
+.wk-session-pulse .wk-session-pulse-tag-outline[data-tone='outline'] {
   color: var(--dsw-static-neutral-bluish-300);
   border-color: var(--dsw-static-neutral-bluish-600);
 }

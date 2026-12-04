@@ -458,4 +458,20 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(scrollBody?.body).toContain('--dsh-composer-text-max-height')
     expect(scrollBody?.body).toContain('overflow-y: auto')
   })
+
+  // 负例留证 2026-12-04：BUG-487 & BUG-488 —— .wk-hq-cultivation-chat 缺有限 height 与 flex 列盒模型致内嵌输入框掉出可视底部（BUG-487）；.wk-session-pulse-tag-outline 单类 (0,1,0) 优先级低于 .tag[data-tone='outline'] (0,2,0) 致浅色低对比（BUG-488）⇒ 本组用例红；修复后绿。BUG-487 BUG-488
+  it('BUG-487 & BUG-488：工坊右侧列提供有界 flex 高度链，且 pulse outline 标签选择器权重压过 .tag[data-tone="outline"]', () => {
+    const parsed = rules(STYLES)
+    const chatPane = parsed.find(r => r.selector === '.wk-hq-cultivation-chat')
+    expect(chatPane?.body).toContain('display: flex')
+    expect(chatPane?.body).toContain('flex-direction: column')
+    expect(chatPane?.body).toMatch(/\bheight:\s*calc\(100vh\s*-\s*140px\)/)
+    const chatSlotWrap = parsed.find(r => r.selector === '.wk-hq-cultivation-chat > :last-child')
+    expect(chatSlotWrap?.body).toContain('min-height: 0')
+    expect(chatSlotWrap?.body).toContain('flex: 1')
+
+    const outlineTag = parsed.find(r => r.selector === ".wk-session-pulse .wk-session-pulse-tag-outline[data-tone='outline']")
+    expect(outlineTag, '缺少高优先级选择器 .wk-session-pulse .wk-session-pulse-tag-outline[data-tone=\'outline\']').toBeDefined()
+    expect(outlineTag!.body).toContain('--dsw-static-neutral-bluish-300')
+  })
 })

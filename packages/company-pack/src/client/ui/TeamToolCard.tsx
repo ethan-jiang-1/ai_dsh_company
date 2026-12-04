@@ -91,6 +91,9 @@ export interface TeamCardModel {
 
 const TASK_ACTION_KEYS: Readonly<Record<string, CompanyKey>> = {
   claim: 'teamCard.taskAction.claim',
+  release: 'teamCard.taskAction.release',
+  edit: 'teamCard.taskAction.edit',
+  set_dependencies: 'teamCard.taskAction.setDependencies',
   complete: 'teamCard.taskAction.complete',
   reassign: 'teamCard.taskAction.reassign',
   reopen: 'teamCard.taskAction.reopen',
@@ -141,9 +144,13 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
     case 'wait_agent':
       titleToken = { key: 'teamCard.wait' }
       break
-    case 'interrupt_agent':
-      titleToken = name === '' ? { key: 'teamCard.interruptMember' } : { key: 'teamCard.interrupt', params: { name: memberRoleText(name, t) } }
+    case 'interrupt_agent': {
+      const interruptTarget = target || name
+      titleToken = interruptTarget === ''
+        ? { key: 'teamCard.interruptMember' }
+        : { key: 'teamCard.interrupt', params: { name: memberRoleText(interruptTarget, t) } }
       break
+    }
     case 'team_task_create':
       titleToken = subject === '' ? { key: 'teamCard.taskCreateNew' } : { key: 'teamCard.taskCreate', params: { subject } }
       if (blockers.length > 0) {
@@ -163,6 +170,7 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
         ? { key: 'teamCard.taskUpdatePending' }
         : { key: 'teamCard.taskUpdate', params: { id: taskId, action: action === '' ? '' : ` ${localizedTaskAction(action, t)}` } }
       if (owner !== '') detailToken = { key: 'teamCard.taskAssign', params: { owner: memberRoleText(owner, t) } }
+      else if (action.toLowerCase() === 'edit') detail = subject || textOf(args, 'description') || null
       break
     default:
       break
