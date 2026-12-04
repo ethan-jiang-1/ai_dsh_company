@@ -291,4 +291,68 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
       expect(created[0]!.contexts?.[0]?.excerpt).not.toMatch(cjk)
     })
   })
+
+  // 负例留证 2026-12-04：BUG-498 & BUG-499 —— readSessionContext 从未释放 observeSession 返回的 Symbol.dispose 租约，readDeliverableContext 在 slug 缺且 label 全空白时产出空 title "" 污染落盘 ⇒ 以下两用例红；finally 释放 + 空白回退后绿。
+  it('BUG-498：readSessionContext 在成功与各类提前返回路径均释放 observeSession 的 Symbol.dispose 租约', async () => {
+    await withCultivationWorkspace(async workspace => {
+      let activeLeases = 0
+      let totalDisposed = 0
+      const leasedQuery = (headerOver: Record<string, unknown> = {}, evOver = events) => ({
+        observeSession: async (sessionId: string) => {
+          activeLeases += 1
+          return {
+            header: { id: sessionId, agentPreset: 'cfo', origin: undefined, parentSession: undefined, ...headerOver },
+            events: evOver,
+            [Symbol.dispose]: () => {
+              activeLeases -= 1
+              totalDisposed += 1
+            },
+          }
+        },
+        readTitleSnapshots: async () => [{ status: 'fulfilled', value: { title: '收口检查' } }],
+      })
+
+      const okRes = await invokeCultivation(
+        cultivationRegistrations({}, leasedQuery()).command,
+        'ceo', workspace,
+        `correct --context=${tokenOf({ kind: 'session', ref: 's-ok', label: 'ok' })} 期望 ::`,
+      )
+      expect(okRes.kind).toBe('success')
+      expect(activeLeases).toBe(0)
+      expect(totalDisposed).toBe(1)
+
+      const badRes = await invokeCultivation(
+        cultivationRegistrations({}, leasedQuery({}, [])).command,
+        'ceo', workspace,
+        `correct --context=${tokenOf({ kind: 'session', ref: 's-empty', turn: 99 })} 期望 ::`,
+      )
+      expect(badRes.kind).toBe('error')
+      expect(activeLeases).toBe(0)
+      expect(totalDisposed).toBe(2)
+    })
+  })
+
+  it('BUG-499：deliverables-index 条目缺 slug 且 ref.label 为纯空白时，fallback 到非空默认标题而不污染记录', async () => {
+    await withCultivationWorkspace(async workspace => {
+      mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(
+        join(workspace, '.dsh-company/kb', 'deliverables-index.json'),
+        JSON.stringify({
+          schema: 1,
+          entries: [{ path: '.dsh-company/deliverables/unnamed/final.md', result: 'accepted', summary: '已交付摘要' }],
+        }),
+      )
+      const { command } = cultivationRegistrations({}, query())
+      const res = await invokeCultivation(
+        command,
+        'cfo',
+        workspace,
+        `correct --context=${tokenOf({ kind: 'deliverable', ref: '.dsh-company/deliverables/unnamed/final.md', label: '   ' })} 核对标题 ::`,
+      )
+      expect(res.kind).toBe('success')
+      const created = recordsOf(workspace)
+      expect(created[0]!.contexts?.[0]?.title).toBe('成品')
+      expect(created[0]!.contextProblem).toBeNull()
+    })
+  })
 })

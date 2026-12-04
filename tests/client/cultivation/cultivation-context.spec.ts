@@ -316,6 +316,16 @@ describe('会话轮次投影（host 读与客户端预览共用）', () => {
     const picked = pickSessionTurn([ev('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: 'x' }] }, '2026-10-23T14:00:00.000Z')])
     expect(picked?.at).toBe('2026-10-23T14:00:00.000Z')
   })
+
+  // 负例留证 2026-12-04：BUG-500 —— collectSessionTurns 只认 typeof event.time === 'string'，真实 DSH v4 数值时间戳丢失 at ⇒ 以下用例红；补兼容有限数值毫秒时间戳转 ISO 后绿。
+  it('BUG-500：真实 DSH v4 数值毫秒时间戳（number）同样解析并填充 ISO 格式的 at', () => {
+    const ts = 1_787_472_000_196
+    const picked = pickSessionTurn([
+      { type: 'turn/start', time: ts - 10, data: { turn: 1 } },
+      { type: 'user/message', time: ts, data: { turn: 1, source: { kind: 'user' }, content: [{ type: 'text', text: 'v4 numeric time' }] } },
+    ], 1, 'zh')
+    expect(picked?.at).toBe(new Date(ts).toISOString())
+  })
 })
 
 

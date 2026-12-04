@@ -31,6 +31,8 @@ interface SessionObservationLike {
     readonly agentPreset?: string
   }
   readonly events: readonly SessionEventLike[]
+  readonly [Symbol.dispose]?: () => void
+  readonly [Symbol.asyncDispose]?: () => Promise<void> | void
 }
 
 interface SessionQueryLike {
@@ -70,58 +72,64 @@ async function readSessionContext(
     projectionMode: 'none',
     signal: AbortSignal.timeout(5_000),
   })
-  if (ref.parentSessionId !== undefined) {
-    if (observation.header.parentSession !== ref.parentSessionId) {
-      return { problem: t('背景会话不是这个 parent 的子会话。', 'This context session is not a child of the current parent session.') }
-    }
-    if (observation.header.origin !== 'subagent') {
-      return { problem: t('背景会话不是子会话（origin 不是 subagent）。', 'This context session is not a subagent session (origin is not subagent).') }
-    }
-  }
-  const lang = t('zh', 'en') === 'en' ? 'en' : 'zh'
-  const picked = pickSessionTurn(observation.events, ref.turn, lang)
-  if (picked === null) {
-    return {
-      problem: ref.turn === undefined
-        ? t('这段会话没有可用的文字背景（可能只有工具调用）。', 'This session has no usable text context (it may contain only tool calls).')
-        : t(`第 ${String(ref.turn)} 轮没有可用的文字背景。`, `Turn ${String(ref.turn)} has no usable text context.`),
-    }
-  }
-  let title = ref.label?.trim() ?? ''
-  if (title === '' && typeof query.readTitleSnapshots === 'function') {
-    try {
-      const results = await query.readTitleSnapshots([ref.ref], AbortSignal.timeout(2_000))
-      const first = results[0]
-      if (isRecord(first) && first.status === 'fulfilled' && isRecord(first.value) && typeof first.value.title === 'string') {
-        title = first.value.title.trim()
+  try {
+    if (ref.parentSessionId !== undefined) {
+      if (observation.header.parentSession !== ref.parentSessionId) {
+        return { problem: t('背景会话不是这个 parent 的子会话。', 'This context session is not a child of the current parent session.') }
       }
-    } catch {
-      // intentional-fallback: title is presentation-only; the turn text is the evidence.
+      if (observation.header.origin !== 'subagent') {
+        return { problem: t('背景会话不是子会话（origin 不是 subagent）。', 'This context session is not a subagent session (origin is not subagent).') }
+      }
     }
+    const lang = t('zh', 'en') === 'en' ? 'en' : 'zh'
+    const picked = pickSessionTurn(observation.events, ref.turn, lang)
+    if (picked === null) {
+      return {
+        problem: ref.turn === undefined
+          ? t('这段会话没有可用的文字背景（可能只有工具调用）。', 'This session has no usable text context (it may contain only tool calls).')
+          : t(`第 ${String(ref.turn)} 轮没有可用的文字背景。`, `Turn ${String(ref.turn)} has no usable text context.`),
+      }
+    }
+    let title = ref.label?.trim() ?? ''
+    if (title === '' && typeof query.readTitleSnapshots === 'function') {
+      try {
+        const results = await query.readTitleSnapshots([ref.ref], AbortSignal.timeout(2_000))
+        const first = results[0]
+        if (isRecord(first) && first.status === 'fulfilled' && isRecord(first.value) && typeof first.value.title === 'string') {
+          title = first.value.title.trim()
+        }
+      } catch {
+        // intentional-fallback: title is presentation-only; the turn text is the evidence.
+      }
+    }
+    const turnLabel = t(`第 ${String(picked.turn)} 轮`, `Turn ${String(picked.turn)}`)
+    if (title === '') title = turnLabel
+    const preset = observation.header.agentPreset
+    const role = ref.role?.trim() !== undefined && ref.role?.trim() !== ''
+      ? ref.role.trim()
+      : preset !== undefined && ROSTER.has(preset) ? preset : undefined
+    const subtitle = [role === undefined ? '' : roleLabel(role), turnLabel]
+      .filter(part => part !== '').join(' · ')
+    const clipped = clipExcerpt(picked.text, 1_200)
+    const context: CultivationContext = {
+      kind: 'session',
+      ref: ref.ref,
+      title,
+      subtitle,
+      excerpt: clipped.text,
+      truncated: clipped.truncated,
+      turn: picked.turn,
+      ...(ref.parentSessionId === undefined ? {} : { parentSessionId: ref.parentSessionId }),
+      ...(ref.mode === undefined ? {} : { mode: ref.mode }),
+      ...(role === undefined ? {} : { role }),
+      ...(picked.at === undefined ? {} : { at: picked.at }),
+    }
+    return { context }
+  } finally {
+    // BUG-498：observeSession 返回带 Symbol.dispose 的会话观察租约，读完/提前返回必须释放以免钉死冷会话。
+    await observation?.[Symbol.asyncDispose]?.()
+    observation?.[Symbol.dispose]?.()
   }
-  const turnLabel = t(`第 ${String(picked.turn)} 轮`, `Turn ${String(picked.turn)}`)
-  if (title === '') title = turnLabel
-  const preset = observation.header.agentPreset
-  const role = ref.role?.trim() !== undefined && ref.role?.trim() !== ''
-    ? ref.role.trim()
-    : preset !== undefined && ROSTER.has(preset) ? preset : undefined
-  const subtitle = [role === undefined ? '' : roleLabel(role), turnLabel]
-    .filter(part => part !== '').join(' · ')
-  const clipped = clipExcerpt(picked.text, 1_200)
-  const context: CultivationContext = {
-    kind: 'session',
-    ref: ref.ref,
-    title,
-    subtitle,
-    excerpt: clipped.text,
-    truncated: clipped.truncated,
-    turn: picked.turn,
-    ...(ref.parentSessionId === undefined ? {} : { parentSessionId: ref.parentSessionId }),
-    ...(ref.mode === undefined ? {} : { mode: ref.mode }),
-    ...(role === undefined ? {} : { role }),
-    ...(picked.at === undefined ? {} : { at: picked.at }),
-  }
-  return { context }
 }
 
 /** 成品背景：只认 `RUN_BUNDLE_PATHS.catalog` 里的条目（不做任意文件读）。 */
@@ -149,7 +157,9 @@ function readDeliverableContext(
   if (entry === undefined || !isRecord(entry)) {
     return { problem: t('成品目录里没有这个成品（可能已归档/移动）。', 'This deliverable is not in the deliverables catalog (it may have been archived or moved).') }
   }
-  const slug = typeof entry.slug === 'string' && entry.slug !== '' ? entry.slug : ref.label?.trim() ?? t('成品', 'Deliverable')
+  const entrySlug = typeof entry.slug === 'string' ? entry.slug.trim() : ''
+  const labelTrimmed = ref.label?.trim() ?? ''
+  const slug = entrySlug !== '' ? entrySlug : (labelTrimmed !== '' ? labelTrimmed : t('成品', 'Deliverable'))
   const result = typeof entry.result === 'string' && entry.result !== '' ? entry.result : undefined
   const summary = typeof entry.summary === 'string' && entry.summary.trim() !== ''
     ? entry.summary.trim()

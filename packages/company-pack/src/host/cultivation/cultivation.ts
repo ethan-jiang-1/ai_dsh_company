@@ -66,6 +66,7 @@ import {
   type FsWriteLike,
 } from './cultivation-storage.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
+import { UnsafeCompanyPathError } from '../run-bundle/company-root.ts'
 import { currentPackMetadata, readBundleManifestState } from '../run-bundle/bundle-manifest.ts'
 import { CompanyWriteBlockedError } from '../run-bundle/write-gate.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
@@ -329,8 +330,24 @@ function cultivationCommandHandlerInner(
   }
 }
 
+function unsafeCultivationErrorText(error: unknown, t: CultivationText): string | undefined {
+  if (error instanceof UnsafeCultivationPathError) {
+    return t(
+      `培养记录目录不是安全目录（文件/symlink）：${error.message}；请修复后重试。`,
+      `The cultivation records directory is not a safe directory (file/symlink): ${error.message}; fix it and retry.`,
+    )
+  }
+  if (error instanceof UnsafeCompanyPathError) {
+    return t(
+      `公司盘培养路径不安全（symlink/非目录/越界）：${error.message}；请修复后重试。`,
+      `Company cultivation path is unsafe (symlink/non-directory/out-of-bounds): ${error.messageEn}; fix it and retry.`,
+    )
+  }
+  return undefined
+}
+
 /**
- * 命令边界统一收口存储 typed error（BUG-127/130/141）：坏形状/写 gate 变可读回执，不抛到命令面。
+ * 命令边界统一收口存储 typed error（BUG-127/130/141/497）：坏形状/写 gate 变可读回执，不抛到命令面。
  */
 function cultivationCommandHandler(
   config: CultivationHostConfig,
@@ -349,9 +366,8 @@ function cultivationCommandHandler(
     try {
       return await inner(input)
     } catch (error) {
-      if (error instanceof UnsafeCultivationPathError) {
-        return { kind: 'error', text: t(`培养记录目录不是安全目录（文件/symlink）：${error.message}；请修复后重试。`, `The cultivation records directory is not a safe directory (file/symlink): ${error.message}; fix it and retry.`) }
-      }
+      const unsafeText = unsafeCultivationErrorText(error, t)
+      if (unsafeText !== undefined) return { kind: 'error', text: unsafeText }
       if (error instanceof CompanyWriteBlockedError) {
         // en 下给「停写」这句的英文（reason 原文原样附上，不伪造翻译，BUG-326）。
         return { kind: 'error', text: t(error.message, error.messageEn) }
@@ -923,8 +939,9 @@ export function registerCultivation(
           ? storage.writeRecord(recordsDir, draft)
           : await writeRecordViaFs(fs, recordsDir, draft, exec.signal, sandboxPolicyOf(ctx, exec.agent))
       } catch (error) {
-        if (error instanceof UnsafeCultivationPathError) {
-          return { id: '', recorded: false, note: `培养记录目录不是安全目录（文件/symlink）：${error.message}；请修复后重试。` }
+        const unsafeNote = unsafeCultivationErrorText(error, zh => zh)
+        if (unsafeNote !== undefined) {
+          return { id: '', recorded: false, note: unsafeNote }
         }
         if (error instanceof CompanyWriteBlockedError) return { id: '', recorded: false, note: error.message }
         throw error

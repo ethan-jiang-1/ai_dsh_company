@@ -425,6 +425,12 @@ function textBlocks(value: unknown): string[] {
   return out
 }
 
+function eventTimeIso(time: unknown): string | undefined {
+  if (typeof time === 'string' && time !== '') return time
+  if (typeof time === 'number' && Number.isFinite(time)) return new Date(time).toISOString()
+  return undefined
+}
+
 function collectSessionTurns(events: readonly SessionEventLike[]): {
   readonly turns: Map<number, { user: string[]; assistant: string[]; at?: string }>
   readonly turnByMessageId: Map<string, number>
@@ -445,7 +451,8 @@ function collectSessionTurns(events: readonly SessionEventLike[]): {
       const turn = Number.isSafeInteger(event.data.turn) ? Number(event.data.turn) : current
       const entry = turns.get(turn) ?? { user: [], assistant: [] }
       entry.user.push(text)
-      if (typeof event.time === 'string') entry.at = event.time
+      const at = eventTimeIso(event.time)
+      if (at !== undefined) entry.at = at
       turns.set(turn, entry)
       continue
     }
@@ -457,7 +464,8 @@ function collectSessionTurns(events: readonly SessionEventLike[]): {
       const turn = Number.isSafeInteger(event.data.turn) ? Number(event.data.turn) : current
       const entry = turns.get(turn) ?? { user: [], assistant: [] }
       entry.assistant.push(text)
-      if (typeof event.time === 'string') entry.at = event.time
+      const at = eventTimeIso(event.time)
+      if (at !== undefined) entry.at = at
       turns.set(turn, entry)
       if (typeof message.id === 'string' && message.id !== '') {
         turnByMessageId.set(message.id, turn)

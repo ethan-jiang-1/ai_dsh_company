@@ -669,4 +669,32 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
       })
     })
   })
+
+  // 负例留证 2026-12-04：BUG-497 —— cultivationCommandHandler 只接住 UnsafeCultivationPathError 漏接 UnsafeCompanyPathError，且 recordsDirectoryState 不检 .dsh-company 是否 symlink ⇒ list/check 读取 symlink 外文件或 correct 抛未捕获异常，以下用例红；补全 .dsh-company residency 检查与 error 转译后绿。
+  it('BUG-497：.dsh-company 为 symlink 时 correct/list/check 均拦截且回传可读 error，不抛未捕获异常也不读取盘外记录', async () => {
+    await withCultivationWorkspace(async (_primary, methods) => {
+      const outside = join(methods, 'outside-dsh-company')
+      mkdirSync(join(outside, 'cultivation', 'records'), { recursive: true })
+      const externalId = '20261204-000001-ext'
+      writeFileSync(
+        join(outside, 'cultivation', 'records', `${externalId}.md`),
+        '---\nkind: correction\ntargetRole: ceo\nproposerRole: ceo\nproposerKind: human\nsource: ext\nexpectation: leak\nstatus: open\n---\n\nbody\n',
+      )
+      const wsSym = join(methods, 'sym-workspace')
+      mkdirSync(wsSym, { recursive: true })
+      symlinkSync(outside, join(wsSym, '.dsh-company'))
+
+      // 若以 sym-workspace 为启动 workspace 注册，correct 与 list/check 都不能抛异常或泄露外部记录
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, wsSym)
+      const listed = await invokeCultivation(command, 'ceo', wsSym, 'list')
+      expect(listed).toMatchObject({ kind: 'error' })
+      expect(String(listed.text)).not.toContain(externalId)
+
+      const checked = await invokeCultivation(command, 'ceo', wsSym, 'check')
+      expect(checked).toMatchObject({ kind: 'error' })
+
+      const created = await invokeCultivation(command, 'ceo', wsSym, 'correct 不得逃逸 :: 正文')
+      expect(created).toMatchObject({ kind: 'error' })
+    })
+  })
 })

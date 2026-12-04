@@ -83,13 +83,13 @@ function lstatOrNull(path: string): NonNullable<ReturnType<typeof lstatSync>> | 
 }
 
 /** Require a real directory at this app-owned path component; never accept a symlink. */
-/** 路径若在公司盘内，逐级证明 `.dsh-company` 根与父目录不是 symlink（BUG-149）。 */
-function assertCompanyResidency(path: string): void {
+/** 路径若在公司盘内，逐级证明 `.dsh-company` 根与父目录不是 symlink（BUG-149/BUG-497）。 */
+function assertCompanyResidency(path: string, create = true): void {
   const marker = `${sep}.dsh-company${sep}`
   const index = path.indexOf(marker)
   if (index < 0) return
   const workspace = path.slice(0, index)
-  ensureCompanyDir(workspace, relative(join(workspace, '.dsh-company'), dirname(path)), { create: true })
+  ensureCompanyDir(workspace, relative(join(workspace, '.dsh-company'), dirname(path)), { create })
 }
 
 function ensureDirectory(path: string): void {
@@ -239,6 +239,8 @@ function recordPath(recordsDir: string, id: string): string | null {
 }
 
 function recordsDirectoryState(recordsDir: string): 'missing' | 'ready' {
+  // BUG-497：读前先验 `.dsh-company` 与中间目录 residency，防止 `.dsh-company` 为 symlink 时读入盘外记录。
+  assertCompanyResidency(recordsDir, false)
   const workspaceCultivationDir = dirname(recordsDir)
   const parentInfo = lstatOrNull(workspaceCultivationDir)
   if (parentInfo === null) return 'missing'
