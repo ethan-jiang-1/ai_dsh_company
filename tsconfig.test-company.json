@@ -36,9 +36,11 @@
     "tests/presets/**/*.ts",
     "tests/support/temp-env.ts",
     "tests/support/cultivation-harness.ts",
-    "tests/support/cordis-agent-harness.ts"
+    "tests/support/cordis-agent-harness.ts",
+    "tests/support/dsh-contract-fixtures.ts"
   ],
   "exclude": [
+    "tests/host/contract/dsh-producer-consumer-contract.spec.ts",
     "tests/host/cultivation/fs-record-sandbox.spec.ts",
     "tests/host/cultivation/fs-record-write.spec.ts",
     "tests/host/delegation/compliance-guards.spec.ts",

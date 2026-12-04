@@ -75,6 +75,8 @@
     "tests/client/**/*.tsx",
     "tests/support/temp-env.ts",
     "tests/support/i18n-assertions.ts",
-    "tests/support/company-slot-runtime.ts"
+    "tests/support/company-slot-runtime.ts",
+    "tests/support/dsh-contract-fixtures.ts",
+    "tests/support/dsh-client-contract-fixtures.ts"
   ]
 }

@@ -16,6 +16,7 @@
     ]
   },
   "include": [
+    "tests/host/contract/dsh-producer-consumer-contract.spec.ts",
     "tests/host/cultivation/fs-record-sandbox.spec.ts",
     "tests/host/cultivation/fs-record-write.spec.ts",
     "tests/host/delegation/compliance-guards.spec.ts",
@@ -25,7 +26,8 @@
     "tests/host/logging/host-observability-real-persistence.spec.ts",
     "tests/session/motion-trajectory-vendor-bridge.spec.ts",
     "tests/contract/**/*.spec.ts",
-    "tests/support/temp-env.ts"
+    "tests/support/temp-env.ts",
+    "tests/support/dsh-contract-fixtures.ts"
   ],
   "references": [
     {

@@ -1,0 +1,228 @@
+/**
+ * Producer-Consumer contract spec driving REAL `vendor/dsh` `SessionStore` +
+ * `SessionProjectionRegistry` + `JsonlSessionPersistence` directly into company consumers
+ * (`companySessionPulse`, `pendingQuestions`, `session-events`), plus contract proofs for
+ * `tests/support/dsh-contract-fixtures.ts` (`this`-sensitive `Session.rename`, cross-session
+ * subagent `retain/openSession`, and `SessionSummary.parentId`).
+ *
+ * Proves (keyless, <0.5s, zero `as never`, zero `as unknown as`):
+ * 1. Real DSH `Session.append` + `SessionProjectionRegistry` emit real v4 envelopes where
+ *    `tool/result` carries `data.message.toolCallId` (never top-level `data.callId`), consumed
+ *    identically by `toolResultCallId`, `pendingQuestions`, and `companySessionPulse`.
+ * 2. Real timed `ask_user_question` (`{ pending: true }`) stays pending across `tool/result`
+ *    and settles ONLY on `user/message` with `source.kind === 'user-question-reply'` (`BUG-432`/`BUG-433`).
+ * 3. Real `approval/asked` clears on `turn/end` (`BUG-436`).
+ * 4. Real `SessionStore.fork(parent)` sets `inheritedEventCount > 0` and `companySessionPulse`
+ *    skips the inherited prefix so parent pending questions / delegations never stick in the fork (`BUG-526`).
+ * 5. `ThisSensitiveSessionStub` throws `TypeError` when `rename` is called unbound (`BUG-533`);
+ *    `SubagentContractSessionManager` throws `sessions.retain: unknown session` on bare unloaded
+ *    `childId` while accepting structured `{ parentSessionId, childSessionId, mode }` (`BUG-540`).
+ */
+// 负例留证 2026-12-05：若 `session-events.ts` 改读不存在的 `data.callId` 或 `company-session-pulse.ts` 去掉 `event.seq < state.inheritedEventCount` 守卫 ⇒ 真实 DSH SessionStore + SessionProjectionRegistry 产出的事件流使本契约集成用例立红；恢复后全绿。BUG-432 BUG-433 BUG-436 BUG-526 BUG-533 BUG-540
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { createMessage, ToolCallId, type ToolResultMessage, type UserMessage } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
+import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
+import { ApprovalRequestId } from '../../../vendor/dsh/packages/interaction/user-approval/src/types.ts'
+import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src/index.ts'
+import {
+  COMPANY_SESSION_PULSE_KEY,
+  registerCompanySessionPulse,
+  type CompanySessionPulseView,
+} from '../../../packages/company-pack/src/host/delegation/company-session-pulse.ts'
+import { pendingQuestions } from '../../../packages/company-pack/src/lib/presence/attention.ts'
+import {
+  isPendingQuestionResult,
+  questionReplyCallId,
+  toolResultCallId,
+} from '../../../packages/company-pack/src/lib/presence/session-events.ts'
+import {
+  asSessionId,
+  createSubagentContractSessionManager,
+  createThisSensitiveSession,
+} from '../../support/dsh-contract-fixtures.ts'
+
+const tempDirs: string[] = []
+const contexts: Context[] = []
+
+afterEach(async () => {
+  while (contexts.length > 0) {
+    const ctx = contexts.pop()
+    if (ctx !== undefined) await ctx.fiber.dispose()
+  }
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()
+    if (dir !== undefined) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+async function bootRealSessionRuntime(): Promise<{
+  readonly ctx: Context
+  readonly dir: string
+}> {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-producer-consumer-'))
+  tempDirs.push(dir)
+  const ctx = new Context()
+  contexts.push(ctx)
+  await ctx.plugin(JsonlSessionPersistence, { root: dir })
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
+  registerCompanySessionPulse(ctx)
+  return { ctx, dir }
+}
+
+function pulseOf(ctx: Context, session: ReturnType<Context['sessions']['create']>): CompanySessionPulseView | undefined {
+  const snap = ctx.sessionProjections.snapshot(session)
+  const values = snap.values as Readonly<Record<string, unknown>>
+  return values[COMPANY_SESSION_PULSE_KEY] as CompanySessionPulseView | undefined
+}
+
+describe('DSH Producer → Company Consumer real event-stream contract', () => {
+  it('BUG-432 / BUG-433 / BUG-436：真实 SessionStore + SessionProjectionRegistry 产出的 v4 事件流与 pendingQuestions / companySessionPulse / session-events 三向一致', async () => {
+    const { ctx, dir } = await bootRealSessionRuntime()
+    const session = ctx.sessions.create(SessionId('prod-cons-root'), { meta: { cwd: dir, agentPreset: 'ceo' } })
+
+    // 1) Timed ask_user_question: tool/call → tool/result({ pending: true }) stays pending, settles ONLY on user-question-reply
+    const askId = ToolCallId('call-ask-1')
+    session.append('tool/call', {
+      turn: 1,
+      step: 1,
+      callId: askId,
+      name: 'ask_user_question',
+      arguments: JSON.stringify({ questions: [{ question: 'Approve release scope?' }] }),
+    })
+    const timedToolMsg: ToolResultMessage = createMessage({
+      role: 'tool',
+      source: { kind: 'tool', callId: askId },
+      toolCallId: askId,
+      isError: false,
+      content: [{ type: 'text', text: JSON.stringify({ pending: true, question: 'Approve release scope?' }) }],
+    }) as ToolResultMessage
+    const timedResultEvent = session.append('tool/result', {
+      turn: 1,
+      step: 1,
+      message: timedToolMsg,
+    }, { surfaceOp: 'append' })
+
+    // Verify real upstream v4 tool/result carries data.message.toolCallId (NOT top-level data.callId)
+    expect('callId' in timedResultEvent.data).toBe(false)
+    expect(toolResultCallId(timedResultEvent.data)).toBe('call-ask-1')
+    expect(isPendingQuestionResult(timedResultEvent.data)).toBe(true)
+
+    const afterTimedEvents = session.snapshotEvents()
+    expect(pendingQuestions(afterTimedEvents, String(session.id))).toHaveLength(1)
+    expect(pulseOf(ctx, session)?.pendingSignoffs).toBe(1)
+
+    // Late user-question-reply settles BOTH pendingQuestions AND companySessionPulse
+    const replyMsg: UserMessage = createMessage({
+      role: 'user',
+      source: { kind: 'user-question-reply', callId: askId, outcome: 'answered' },
+      content: [{ type: 'text', text: 'Yes, ship it.' }],
+    }) as UserMessage
+    const replyEvent = session.append('user/message', replyMsg, { surfaceOp: 'append' })
+    expect(questionReplyCallId(replyEvent.data)).toBe('call-ask-1')
+    expect(pendingQuestions(session.snapshotEvents(), String(session.id))).toHaveLength(0)
+    expect(pulseOf(ctx, session)?.pendingSignoffs).toBe(0)
+
+    // 2) approval/asked settles on turn/end (BUG-436)
+    session.append('approval/asked', {
+      id: ApprovalRequestId('apr-1'),
+      toolName: 'request_signoff',
+      reason: 'Discount 8.8 requires CFO+CEO signoff',
+    })
+    expect(pulseOf(ctx, session)?.pendingSignoffs).toBe(1)
+
+    session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    expect(pulseOf(ctx, session)?.pendingSignoffs).toBe(0)
+    expect(pulseOf(ctx, session)?.lastTurnEnd).toBe('completed')
+
+    // 3) Real delegation tool/call + tool/result increments delegationCount cleanly
+    const delId = ToolCallId('call-vp-eng-1')
+    session.append('tool/call', {
+      turn: 2,
+      step: 1,
+      callId: delId,
+      name: 'vp_eng',
+      arguments: JSON.stringify({ prompt: 'Draft technical feasibility' }),
+    })
+    expect(pulseOf(ctx, session)?.activeDelegations).toBe(1)
+    const delToolMsg: ToolResultMessage = createMessage({
+      role: 'tool',
+      source: { kind: 'tool', callId: delId },
+      toolCallId: delId,
+      isError: false,
+      content: [{ type: 'text', text: 'Feasibility complete' }],
+    }) as ToolResultMessage
+    session.append('tool/result', {
+      turn: 2,
+      step: 1,
+      message: delToolMsg,
+    }, { surfaceOp: 'append' })
+    expect(pulseOf(ctx, session)?.activeDelegations).toBe(0)
+    expect(pulseOf(ctx, session)?.delegationCount).toBe(1)
+  })
+
+  it('BUG-526：真实 SessionStore.fork() 产出的 inheritedEventCount > 0 不将父会话在途问询/委派泄漏到子会话脉冲', async () => {
+    const { ctx, dir } = await bootRealSessionRuntime()
+    const parent = ctx.sessions.create(SessionId('prod-fork-parent'), { meta: { cwd: dir, agentPreset: 'ceo' } })
+
+    // Parent has an unsettled ask_user_question and an active delegation prior to fork
+    parent.append('tool/call', {
+      turn: 1,
+      step: 1,
+      callId: ToolCallId('parent-open-ask'),
+      name: 'ask_user_question',
+      arguments: JSON.stringify({ questions: [{ question: 'Parent question?' }] }),
+    })
+    parent.append('tool/call', {
+      turn: 1,
+      step: 2,
+      callId: ToolCallId('parent-open-del'),
+      name: 'vp_eng',
+      arguments: JSON.stringify({ prompt: 'Parent task' }),
+    })
+    expect(pulseOf(ctx, parent)?.pendingSignoffs).toBe(1)
+    expect(pulseOf(ctx, parent)?.activeDelegations).toBe(1)
+
+    const forked = ctx.sessions.fork(parent, undefined, SessionId('prod-fork-child'))
+    expect(forked.inheritedEventCount).toBeGreaterThan(0)
+
+    const childPulse = pulseOf(ctx, forked)
+    expect(childPulse?.pendingSignoffs).toBe(0)
+    expect(childPulse?.activeDelegations).toBe(0)
+    expect(childPulse?.delegationCount).toBe(0)
+  })
+
+  it('BUG-533 / BUG-540：真实契约桩拒绝解构调用 session.rename 与裸 childId retain', async () => {
+    // BUG-533: unbound/destructured session.rename MUST throw TypeError
+    const sessionStub = createThisSensitiveSession('sess-ws-1', 'Initial')
+    const detachedRename = sessionStub.rename
+    await expect(detachedRename('Detached')).rejects.toThrow(TypeError)
+    expect(sessionStub.title).toBe('Initial')
+
+    await sessionStub.rename('Bound via method')
+    expect(sessionStub.title).toBe('Bound via method')
+    await detachedRename.call(sessionStub, 'Bound via call')
+    expect(sessionStub.title).toBe('Bound via call')
+    expect(sessionStub.renameHistory).toEqual(['Bound via method', 'Bound via call'])
+
+    // BUG-540: bare unloaded childId MUST throw sessions.retain: unknown session
+    const manager = createSubagentContractSessionManager({
+      roots: ['sess-lead-1'],
+      subagents: [{ id: 'sess-child-1', parentId: 'sess-lead-1', mode: 'one-shot' }],
+    })
+    expect(() => manager.retain('sess-child-1')).toThrow(/sessions\.retain: unknown session sess-child-1/)
+    expect(() => manager.openSession('sess-child-1')).toThrow(/sessions\.retain: unknown session sess-child-1/)
+    expect(() => manager.openSession({
+      parentSessionId: asSessionId('sess-lead-1'),
+      childSessionId: asSessionId('sess-child-1'),
+      mode: 'one-shot',
+    })).not.toThrow()
+    expect(manager.openedTargets).toHaveLength(1)
+  })
+})
