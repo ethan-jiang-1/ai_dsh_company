@@ -257,6 +257,7 @@ describe('presented domain v3', () => {
     }
   })
 
+  // 负例留证 2026-12-04：在 applyAuditToLedger 移除 approved===true 时删除 next.dirVeto[dir] 后，归档后 regenerateCatalog 被旧 dirVeto=false 否决使 presented 不为 true 红（BUG-478）
   it('BUG-478：audit false 后经返工再次 audit true 必须清除 dirVeto，归档后仍保持 presented=true', async () => {
     const domain = fakeDomain()
     const store = await domainStoreWith({ open: async () => domain.handle })
@@ -293,6 +294,7 @@ describe('presented domain v3', () => {
     expect(existsSync(ledgerFilePath(env.home, env.workspace))).toBe(false)
   })
 
+  // 负例留证 2026-12-04：把 createPresentedLedgerStore 的释放回调改回 await open() 之后再调 ctx.effect 注册，fiber 卸载期间抛 INACTIVE_EFFECT 且 close 未被调用红（BUG-479）
   it('BUG-479：facility.open 尚未 resolve 时卸载 fiber，resolve 后立即 close handle 不泄漏也不触发 already-open', async () => {
     let openCount = 0
     let closed = false

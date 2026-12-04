@@ -507,6 +507,7 @@ describe('中文分隔符兼容与 defer 规则对齐（BUG-420）', () => {
     expect(parsed).toEqual([{ id: 'S1', goal: 'Go', requirements: ['REQ-001'] }])
   })
 
+  // 负例留证 2026-12-04：移除 coerceMrd/coerceLegacyPrd 的 tr 透传或恢复 acceptance 空行 break，en 报错出现中文且 acceptance 仅剩 1 条红（BUG-506）
   it('en 模式下 parsePrdDocument / coerceMrd / coerceLegacyPrd 零中文报错且 acceptance 容忍空行（BUG-506）', () => {
     const en = (_zh: string, enStr: string) => enStr
     const unclosed = parsePrdDocument('<!-- unclosed', en)

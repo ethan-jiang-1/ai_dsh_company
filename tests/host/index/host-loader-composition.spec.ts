@@ -386,6 +386,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
     }
   }, 30_000)
 
+  // 负例留证 2026-12-04：移除 syncSecondaryCompanyWorkspace 的 readBundleManifestState 守卫后，corrupt/unsupported 次盘被写入 backfill/catalog/startup-options 触发本条红（BUG-508）
   it('BUG-508：次工作区 bundle.json 为 corrupt 或高版本 unsupported 时跳过只读，不写 backfill/catalog/startup-options', async () => {
     const ctx = await boot()
     const corruptWs = mkdtempSync(join(tmpdir(), 'company-sec-corrupt-'))
@@ -411,6 +412,7 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
     }
   }, 30_000)
 
+  // 负例留证 2026-12-04：把 resolveEventWorkspace 改回仅精确匹配 cwd 而非向上定位 .dsh-company 祖先盘根，子目录 deliverables/presented 事件被静默丢弃使 secPresented 为 undefined 红（BUG-509）
   it('BUG-509：工作区子目录启动的会话触发 deliverables/presented 时归位到所属公司盘根落账', async () => {
     const ctx = await boot()
     const secondaryCompany = mkdtempSync(join(tmpdir(), 'company-sec-sub-'))

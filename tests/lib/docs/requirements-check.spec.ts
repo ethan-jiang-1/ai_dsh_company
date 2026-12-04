@@ -488,6 +488,7 @@ describe('多层传递覆盖与切片/表解析边界（BUG-491/492/504/505）',
     expect(skippedSyrs.index.uncovered).toContain('REQ-002')
   })
 
+  // 负例留证 2026-12-04：移除 headingDefinitions 遇同/高阶非编号标题的截断后，## Open items 的 status/traces 覆盖 REQ-001 导致断言红（BUG-492）
   it('末尾非需求小节（如 ## Open items）不覆盖最后一条 REQ 的字段（BUG-492）', () => {
     const trailing = `${STRS}\n## Open items\n- status: blocked\n- traces: [MR-999]\n`
     const res = checkRequirements({
@@ -500,6 +501,7 @@ describe('多层传递覆盖与切片/表解析边界（BUG-491/492/504/505）',
     expect(req1?.traces).toEqual(['MR-001'])
   })
 
+  // 负例留证 2026-12-04：让 tableRowDefinitions 对 V&V 表采信非首列上游 REQ-002 后，触发「重复定义 REQ-002」红（BUG-504）
   it('V&V 追溯矩阵表首列上游 REQ 不注册为重复定义（BUG-504）', () => {
     const vvWithMatrix = yaml('V&V', 'table-rows', [
       '| req | cases | covers |',
@@ -518,6 +520,7 @@ describe('多层传递覆盖与切片/表解析边界（BUG-491/492/504/505）',
     expect(res.ok, res.errors.join('\n')).toBe(true)
   })
 
+  // 负例留证 2026-12-04：让 metaLayers 对格式错误或空列表 layers: 回退 DEFAULT_LAYERS 后，res.layers 非空且缺失预期错误导致本条红（BUG-505）
   it('坏语法或空 layers: 显式报错且不回退 DEFAULT_LAYERS（BUG-505）', () => {
     const badQuote = checkRequirements({
       meta: meta(['slug: m4', 'layers: "PRD, SyRS', 'numbering: identity']),
