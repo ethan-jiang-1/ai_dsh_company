@@ -289,7 +289,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
         }
         recompute()
       })
-      .catch(() => { /* keep previous merged snapshot on transient history failure */ })
+      .catch(() => { /* intentional-fallback: keep previous merged snapshot on transient history failure */ })
   }
 
   const syncFromSessions = (force: boolean): void => {

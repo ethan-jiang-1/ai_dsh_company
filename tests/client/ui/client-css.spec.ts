@@ -20,6 +20,7 @@
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const CLIENT_SRC = join(ROOT, 'packages', 'company-pack', 'src', 'client')
@@ -473,5 +474,84 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const outlineTag = parsed.find(r => r.selector === ".wk-session-pulse .wk-session-pulse-tag-outline[data-tone='outline']")
     expect(outlineTag, '缺少高优先级选择器 .wk-session-pulse .wk-session-pulse-tag-outline[data-tone=\'outline\']').toBeDefined()
     expect(outlineTag!.body).toContain('--dsw-static-neutral-bluish-300')
+  })
+
+  // 负例留证 2026-12-05：从 src/client/**/*.tsx 动态收集所有传给 <Tag>/<Modal>/<HoverCard> 的 className，向 styles.ts 写入裸单类 `.wk-session-pulse-tag-outline { color: red; }` 企图覆写上游 Tag[data-tone]（复现 BUG-488）⇒ findBarePrimitiveOverrideViolations 必红；改写为含容器或 [data-tone] 的 (0,2,0)+ 规则后绿。BUG-488
+  it('BUG-488：全量 styles.ts 禁止用裸单类 (0,1,0) 覆写上游 ui-primitives（Tag[data-tone] / Modal / HoverCard）样式', () => {
+    const walkTsx = (dir: string, out: string[] = []): string[] => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name)
+        if (entry.isDirectory()) walkTsx(full, out)
+        else if (entry.name.endsWith('.tsx')) out.push(full)
+      }
+      return out
+    }
+    const tagClasses = new Set<string>()
+    const overlayClasses = new Set<string>()
+    const collectStringLiterals = (node: ts.Node, out: string[]): void => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+        out.push(node.text)
+      }
+      ts.forEachChild(node, child => { collectStringLiterals(child, out) })
+    }
+    for (const file of walkTsx(join(ROOT, 'packages/company-pack/src/client'))) {
+      const src = readFileSync(file, 'utf8')
+      const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX)
+      const visit = (node: ts.Node): void => {
+        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+          const tagName = ts.isIdentifier(node.tagName) ? node.tagName.text : ''
+          if (tagName === 'Tag' || tagName === 'Modal' || tagName === 'HoverCard') {
+            for (const attr of node.attributes.properties) {
+              if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || attr.name.text !== 'className' || attr.initializer === undefined) continue
+              const literals: string[] = []
+              collectStringLiterals(attr.initializer, literals)
+              for (const text of literals) {
+                for (const tok of text.matchAll(/\bwk-[a-z0-9-]+\b/g)) {
+                  if (tagName === 'Tag') tagClasses.add(`.${tok[0]}`)
+                  else overlayClasses.add(`.${tok[0]}`)
+                }
+              }
+            }
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      ts.forEachChild(sf, visit)
+    }
+    expect(tagClasses.has('.wk-session-pulse-tag-outline'), 'must dynamically discover .wk-session-pulse-tag-outline on <Tag>').toBe(true)
+
+    const TONE_PROPS = /\b(?:color|background(?:-color)?|border(?:-color)?)\s*:/i
+    const OVERLAY_PROPS = /\b(?:color|background(?:-color)?|border(?:-color)?|width|max-width)\s*:/i
+    const BARE_SINGLE_CLASS = /^\.[a-zA-Z_-][a-zA-Z0-9_-]*$/
+
+    const findBarePrimitiveOverrideViolations = (
+      css: string,
+      tags: ReadonlySet<string>,
+      overlays: ReadonlySet<string>,
+    ): string[] => {
+      const offenders: string[] = []
+      for (const rule of rules(css)) {
+        for (const rawSel of rule.selector.split(',')) {
+          const sel = rawSel.trim()
+          if (!BARE_SINGLE_CLASS.test(sel)) continue
+          if (tags.has(sel) && TONE_PROPS.test(rule.body)) {
+            offenders.push(`${sel} (0,1,0) overrides Tag[data-tone] color/background/border — add ancestor or [data-tone] for >= (0,2,0)`)
+          }
+          if (overlays.has(sel) && OVERLAY_PROPS.test(rule.body)) {
+            offenders.push(`${sel} (0,1,0) overrides Modal/HoverCard style — add ancestor or attribute qualifier for >= (0,2,0)`)
+          }
+        }
+      }
+      return offenders
+    }
+
+    // Negative-control proof: bare single-class Tag/Modal override MUST fail red; >= (0,2,0) passes
+    expect(findBarePrimitiveOverrideViolations('.wk-session-pulse-tag-outline { color: red; }', tagClasses, overlayClasses)).toHaveLength(1)
+    expect(findBarePrimitiveOverrideViolations('.wk-fake-modal { width: 100%; }', tagClasses, new Set(['.wk-fake-modal']))).toHaveLength(1)
+    expect(findBarePrimitiveOverrideViolations(".wk-session-pulse .wk-session-pulse-tag-outline[data-tone='outline'] { color: red; }", tagClasses, overlayClasses)).toEqual([])
+    expect(findBarePrimitiveOverrideViolations(".wk-turn-tail-meta [data-tone='info'] { color: blue; }", tagClasses, overlayClasses)).toEqual([])
+
+    // Real production STYLES must have 0 bare single-class primitive overrides
+    expect(findBarePrimitiveOverrideViolations(STYLES, tagClasses, overlayClasses)).toEqual([])
   })
 })

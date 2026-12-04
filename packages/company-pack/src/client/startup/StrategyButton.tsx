@@ -15,18 +15,18 @@ import type { CompanyKey, CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
 import type { StartupStore } from './startup-store.ts'
 
-/** 注入面：会话 id + 共享仓 + 读盘闭包。 */
+/** 注入面：会话 id + 共享仓 + 读盘闭包（`t` 由 `locale: COMPANY_NS` 响应式注入，禁静态覆盖）。 */
 export interface StrategyButtonFace {
   readonly sessionId: SessionId
   readonly store: StartupStore
   readonly load: (sessionId: SessionId, signal: AbortSignal) => Promise<void>
   readonly open: () => void
-  readonly t: CompanyT
 }
 
-/** 槽注入的 `t` 会与自带同名 prop 冲突，故本组件不声明 `locale`，`t` 由 inject 给；`useSessions` 由 DSH 原生槽位注入。 */
+/** `t` 由槽位 `locale: COMPANY_NS` 响应式注入；`useSessions` 由 DSH 原生槽位注入。 */
 export type StrategyButtonProps =
   InjectFace<StrategyButtonFace>
+  & { readonly t: CompanyT }
   & Partial<Pick<PropsRuntime<'conversation.input.left'>, 'useSessions'>>
 
 function emptyStrategySessions<S>(sel: (state: {

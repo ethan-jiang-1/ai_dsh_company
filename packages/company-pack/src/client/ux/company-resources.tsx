@@ -623,8 +623,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound')) }
           return
         }
-        const catalogRead = await deps.readCatalog(parsed.sessionId, signal).catch(() => null)
-        const ledgerRead = await deps.readLedger(parsed.sessionId, signal).catch(() => null)
+        const catalogRead = await deps.readCatalog(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via catalogFailed warning */ null)
+        const ledgerRead = await deps.readLedger(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via ledgerFailed warning */ null)
         if (signal.aborted) return
 
         const catalogFailed = catalogRead === null || !catalogRead.ok
@@ -690,7 +690,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         }
 
         const [finalPreview, drafts] = await Promise.all([
-          finalPath === null ? Promise.resolve(null) : deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => null),
+          finalPath === null ? Promise.resolve(null) : deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null),
           loadDrafts(),
         ])
         if (signal.aborted) return
@@ -738,7 +738,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         const warningTokens: ResourceWarningToken[] = []
         const activeSid = target.sessionId ?? deps.currentSessionId()
         if (activeSid !== undefined) {
-          const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => null)
+          const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => /* intentional-fallback: surfaced via ledger.unreadable warning */ null)
           if (!signal.aborted) {
             if (ledgerRead === null || !ledgerRead.ok) {
               warningTokens.push({ key: 'ledger.unreadable' })

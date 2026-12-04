@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CommandScopeHint, registerCommandScopeHint } from '../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx'
 import { isEmbeddedWorkshopSession, registerEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
-import { zh } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 
 /** 假会话列表快照面：`blank` 由用例指定。 */
@@ -150,7 +150,7 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
 
       const handle = await harness.mountPlugin((ctx) => {
         ctx.inject(['slots'], (scoped) => {
-          registerCommandScopeHint(scoped as never, harness.t(), harness.sessions.list as never)
+          registerCommandScopeHint(scoped as never, harness.sessions.list as never)
         })
       })
 
@@ -184,6 +184,12 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
       await setDraftAndRerender('/req check')
       expect(view.container.textContent).toContain(zh['command.scopeHint'])
       expect(view.container.querySelector('.wk-command-scope-hint')?.getAttribute('role')).toBe('status')
+
+      // 活体切语 zh → en（locale: COMPANY_NS 响应式 t，不依赖静态 inject）
+      await act(async () => { harness.setLocale('en') })
+      expect(view.container.textContent).toContain(en['command.scopeHint'])
+      await act(async () => { harness.setLocale('zh') })
+      expect(view.container.textContent).toContain(zh['command.scopeHint'])
 
       await act(async () => {
         harness.sessions.list.update((draft) => {

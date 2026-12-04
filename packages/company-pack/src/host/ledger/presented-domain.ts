@@ -177,7 +177,7 @@ function domainStore(
         return { warning: `presented 账本 domain 写入失败（${(error as Error).message}）` }
       }
     },
-    close: () => { if (closeHandle) void handle.close().catch(() => {}) },
+    close: () => { if (closeHandle) void handle.close().catch(() => { /* intentional-fallback: best-effort domain handle close */ }) },
   }
 }
 
@@ -214,7 +214,7 @@ function openPresentedDomainHandle(
         disposed = true
         const opened = handleRef
         handleRef = undefined
-        if (opened !== undefined) void opened.close().catch(() => {})
+        if (opened !== undefined) void opened.close().catch(() => { /* intentional-fallback: best-effort handle close on dispose */ })
       })
     } catch {
       return Promise.resolve(undefined)
@@ -223,7 +223,7 @@ function openPresentedDomainHandle(
   return facility.open(presentedDomain)
     .then(async (handle) => {
       if (disposed || isFiberDisposingOrDead(ctx)) {
-        await handle.close().catch(() => {})
+        await handle.close().catch(() => { /* intentional-fallback: best-effort handle close after late open */ })
         return undefined
       }
       handleRef = handle

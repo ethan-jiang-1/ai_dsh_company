@@ -425,12 +425,12 @@ function registerCompanyTabsWiring(
       name: 'conversation.input.left',
       id: 'company-strategy',
       order: 10,
+      locale: COMPANY_NS,
       inject: (sessionId: SessionId) => ({
         sessionId,
         store: startupStore,
         load: loadStartup,
         open: openHqStrategy,
-        t: ctx.locale.bind(COMPANY_NS),
       }),
     }, StrategyButton))
 
@@ -440,7 +440,7 @@ function registerCompanyTabsWiring(
         inject: (name, register) => { scoped.slots.inject(name, () => register()) },
         register: (definition, component) => scoped.slots.register(definition as never, component as never),
       },
-    }, ctx.locale.bind(COMPANY_NS), scoped.sessions.list)
+    }, scoped.sessions.list)
   })
 }
 

@@ -45,10 +45,10 @@ export function listContext(): ContextSourceResult { return { ok: true, value: [
 export function readPanel(): CultivationPanelData { return { journalRows: null, records: null, recordsProblem: null, brokenRecords: [], unexpandedRecords: 0, refresh: () => {} } }
 `
 
-function runVirtual(relPath: string, code: string) {
+function runVirtual(relPath: string, code: string, extraOptions?: Parameters<typeof runStaticAudit>[1]) {
   const abs = resolve(ROOT, relPath)
   const program = createVirtualProgram({ [V_TYPES]: BOUNDARY_DEFS, [abs]: code })
-  return runStaticAudit(ROOT, { programs: [program] })
+  return runStaticAudit(ROOT, { programs: [program], ...extraOptions })
 }
 
 describe('company-static-audit · 真实 tsconfig 加载、磁盘扫描与格式', () => {
@@ -492,5 +492,99 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     `)
     expect(advancedR1.violations.map(v => v.rule)).toContain('R1:must-use-boundary')
     expect(advancedR1.metrics.jsonParseAs).toBe(1)
+  })
+
+  // 负例留证 2026-12-05：Wave 2 R4/R3/R5 架构适应度负控 —— Promise 静默吞错（BUG-533）、src/tests 新增类型逃逸、槽位 inject 返回静态 t（BUG-483）、非白名单 host 裸 node:fs 与直读 .header.cwd/agentPreset 均立红；标注/走合法缝后全绿。BUG-533 BUG-483
+  it('R4:silent-promise-catch 与 R3/R5 架构适应度函数拦截未标注 Promise .catch、类型逃逸回涨、静态 t 注入、裸 node:fs 与冻结 header 直读', () => {
+    // 1) R4:silent-promise-catch
+    const badPromiseCatch = runVirtual(
+      'packages/company-pack/src/client/bad-promise-catch.ts',
+      `
+        export async function bad(p: Promise<string>) {
+          await p.catch(() => {})
+          await p.catch(() => null)
+          await p.catch(() => undefined)
+          await p.catch(() => false)
+          await p.catch(() => { return void 0 })
+        }
+      `,
+      { r4Caps: { silentCatch: 0, silentPromiseCatch: 0, failOpenUndefined: 0 } },
+    )
+    expect(badPromiseCatch.metrics.silentPromiseCatch).toBe(5)
+    expect(badPromiseCatch.violations.map(v => v.rule)).toContain('R4:silent-promise-catch')
+
+    const goodPromiseCatch = runVirtual(
+      'packages/company-pack/src/client/good-promise-catch.ts',
+      `
+        export async function good(p: Promise<string>, log: (e: unknown) => void) {
+          await p.catch(() => /* intentional-fallback: optional preview */ null)
+          await p.catch(() => { /* intentional-fallback: best-effort close */ })
+          await p.catch((err) => { log(err) })
+        }
+      `,
+      { r4Caps: { silentCatch: 0, silentPromiseCatch: 0, failOpenUndefined: 0 } },
+    )
+    expect(goodPromiseCatch.metrics.silentPromiseCatch).toBe(0)
+    expect(goodPromiseCatch.violations).toEqual([])
+
+    // 2) R3:src-type-escape-ratchet (unlisted new file defaults to 0)
+    const badSrcEscape = runVirtual(
+      'packages/company-pack/src/host/new-escape.ts',
+      `
+        export function leak(x: string): Record<string, unknown> {
+          return x as unknown as Record<string, unknown>
+        }
+      `,
+      { baselines: { srcAsUnknownAs: {}, srcRecordUnknown: {} } },
+    )
+    expect(badSrcEscape.metrics.asUnknownAs).toBe(1)
+    expect(badSrcEscape.metrics.recordUnknown).toBe(2)
+    expect(badSrcEscape.violations.filter(v => v.rule === 'R3:src-type-escape-ratchet')).toHaveLength(2)
+
+    // 3) R5:no-slot-inject-static-t (BUG-483)
+    const badStaticT = runVirtual(
+      'packages/company-pack/src/client/bad-static-t.ts',
+      `
+        export function baseHubInject(t: unknown) {
+          return { t, extra: 1 }
+        }
+        export function reg(slots: { register: (def: unknown, comp: unknown) => void }, t: unknown) {
+          slots.register({ name: 'sidebar.right.pane.tab', key: 'k', inject: () => ({ t }) }, () => null)
+        }
+      `,
+    )
+    expect(badStaticT.violations.filter(v => v.rule === 'R5:no-slot-inject-static-t')).toHaveLength(2)
+
+    // 4) R5:host-direct-fs & R5:frozen-header-read
+    const badHostSeams = runVirtual(
+      'packages/company-pack/src/host/new-feature.ts',
+      `
+        import { readFileSync } from 'node:fs'
+        export function read(session: { header: { cwd: string; agentPreset: string } }) {
+          return readFileSync(session.header.cwd, 'utf8') + session.header.agentPreset
+        }
+      `,
+      { baselines: { hostDirectFsAllowlist: ['packages/company-pack/src/host/fs/safe-file.ts'], frozenHeaderReadAllowlist: {} } },
+    )
+    expect(badHostSeams.violations.map(v => v.rule)).toEqual(['R5:host-direct-fs', 'R5:frozen-header-read'])
+
+    // 5) R3:test-type-escape-ratchet (fast ts.createSourceFile scan on temp test file)
+    const tmpDir = mkdtempSync(join(tmpdir(), 'static-audit-test-ratchet-'))
+    try {
+      const badTestPath = join(tmpDir, 'tests/new-bad.spec.ts')
+      mkdirSync(join(tmpDir, 'tests'), { recursive: true })
+      writeFileSync(badTestPath, 'export const x = ({} as never); export const y = (1 as unknown as string);\n')
+      const res = runStaticAudit(tmpDir, {
+        programs: [],
+        baselines: { testAsNever: {}, testAsUnknownAs: {} },
+        scanTests: true,
+        testFiles: [badTestPath],
+      })
+      expect(res.metrics.testAsNever).toBe(1)
+      expect(res.metrics.testAsUnknownAs).toBe(1)
+      expect(res.violations.filter(v => v.rule === 'R3:test-type-escape-ratchet')).toHaveLength(2)
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
   })
 })

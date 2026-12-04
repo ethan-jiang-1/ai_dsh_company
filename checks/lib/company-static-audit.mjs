@@ -28,12 +28,22 @@
 // 负例留证 2026-11-29：重构前 `packages/company-pack/src/client/index.ts` 在 `ctx.inject(..., (scoped) => ...)` 内调 `ctx.effect` 与 `registerCompanyUserText(ctx, ...)` →
 //   `FAIL [R5:scoped-inject-escape]`；改传 `scoped` 后 → violations=0。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
-/** R4 可观测性/静默吞错棘轮上限（只降不升；2026-11-30 M4 从只读基线升级为阻断棘轮，2026-12-03 silentCatch 收零）。 */
+const HERE_DIR = dirname(fileURLToPath(import.meta.url))
+const DEFAULT_BASELINES_PATH = join(HERE_DIR, 'static-audit-baselines.json')
+
+/** Load non-increasing static-audit fitness baselines (unlisted files default to 0). */
+export function loadStaticAuditBaselines(filePath = DEFAULT_BASELINES_PATH) {
+  return JSON.parse(readFileSync(filePath, 'utf8'))
+}
+
+/** R4 可观测性/静默吞错棘轮上限（只降不升；2026-11-30 M4 从只读基线升级为阻断棘轮，2026-12-03 silentCatch 收零，2026-12-05 silentPromiseCatch 收零）。 */
 export const R4_RATCHET_CAPS = Object.freeze({
   silentCatch: 0,
+  silentPromiseCatch: 0,
   failOpenUndefined: 52,
 })
 
@@ -721,11 +731,58 @@ function isJsonParseCall(expr) {
   )
 }
 
-function checkTypeEscapesAndSmells(sf, relFile, violations, metrics) {
+function isAsUnknownAsExpr(node) {
+  if (!ts.isAsExpression(node)) return false
+  let inner = node.expression
+  while (ts.isParenthesizedExpression(inner)) inner = inner.expression
+  return ts.isAsExpression(inner) && inner.type.kind === ts.SyntaxKind.UnknownKeyword
+}
+
+function isRecordUnknownType(node) {
+  return ts.isTypeReferenceNode(node)
+    && ts.isIdentifier(node.typeName)
+    && node.typeName.text === 'Record'
+    && node.typeArguments?.length === 2
+    && node.typeArguments[0].kind === ts.SyntaxKind.StringKeyword
+    && node.typeArguments[1].kind === ts.SyntaxKind.UnknownKeyword
+}
+
+function isTrivialFallbackReturnExpr(expr) {
+  if (expr === undefined) return true
+  let cur = expr
+  while (ts.isParenthesizedExpression(cur)) cur = cur.expression
+  if (cur.kind === ts.SyntaxKind.NullKeyword || cur.kind === ts.SyntaxKind.FalseKeyword) return true
+  if (ts.isIdentifier(cur) && cur.text === 'undefined') return true
+  if (ts.isVoidExpression(cur)) return true
+  return false
+}
+
+function isSilentPromiseCatchCall(node, sf, fullText) {
+  if (!ts.isCallExpression(node)) return false
+  const callee = node.expression
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'catch') return false
+  const handler = node.arguments[0]
+  if (handler === undefined || (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler))) return false
+  const rawHandler = fullText.slice(handler.getStart(sf), handler.getEnd())
+  if (rawHandler.includes('intentional-fallback:')) return false
+  if (ts.isBlock(handler.body)) {
+    const stmts = handler.body.statements
+    if (stmts.length === 0) return true
+    if (stmts.length === 1 && ts.isReturnStatement(stmts[0]) && isTrivialFallbackReturnExpr(stmts[0].expression)) {
+      return true
+    }
+    return false
+  }
+  return isTrivialFallbackReturnExpr(handler.body)
+}
+
+function checkTypeEscapesAndSmells(sf, relFile, violations, metrics, srcEscapeCounts) {
   const fullText = sf.getFullText()
+  let fileAsUnknownAs = 0
+  let fileRecordUnknown = 0
 
   function visit(node) {
-    // R3: `as never` & `JSON.parse(...) as T`
+    // R3: `as never`, `as unknown as`, `Record<string, unknown>`, & `JSON.parse(...) as T`
     if (ts.isAsExpression(node)) {
       if (node.type.kind === ts.SyntaxKind.NeverKeyword) {
         if (isUndefinedOrNullExpr(node.expression)) {
@@ -740,12 +797,19 @@ function checkTypeEscapesAndSmells(sf, relFile, violations, metrics) {
         } else {
           metrics.asNever += 1
         }
+      } else if (isAsUnknownAsExpr(node)) {
+        fileAsUnknownAs += 1
+        metrics.asUnknownAs += 1
       } else if (isJsonParseCall(node.expression)) {
         metrics.jsonParseAs += 1
       }
     }
+    if (isRecordUnknownType(node)) {
+      fileRecordUnknown += 1
+      metrics.recordUnknown += 1
+    }
 
-    // R4 read-only hygiene smells
+    // R4 hygiene smells (sync catch + Promise .catch silent swallows)
     if (ts.isCatchClause(node)) {
       const stmts = node.block.statements
       const rawBlock = fullText.slice(node.block.getStart(sf), node.block.getEnd())
@@ -753,6 +817,11 @@ function checkTypeEscapesAndSmells(sf, relFile, violations, metrics) {
       if (stmts.length === 0 && !hasFallbackTag) {
         metrics.silentCatch += 1
       }
+    }
+    if (isSilentPromiseCatchCall(node, sf, fullText)) {
+      metrics.silentPromiseCatch += 1
+      const { line, col } = lineOf(sf, node)
+      srcEscapeCounts.silentPromiseCatches.push({ file: relFile, line, col })
     }
     if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text === 'defaultValue') {
       metrics.jsxDefaultValue += 1
@@ -772,6 +841,8 @@ function checkTypeEscapesAndSmells(sf, relFile, violations, metrics) {
     ts.forEachChild(node, visit)
   }
   ts.forEachChild(sf, visit)
+  if (fileAsUnknownAs > 0) srcEscapeCounts.asUnknownAs.set(relFile, fileAsUnknownAs)
+  if (fileRecordUnknown > 0) srcEscapeCounts.recordUnknown.set(relFile, fileRecordUnknown)
 }
 
 const AGENT_INJECT_OWNER = 'packages/company-pack/src/host/run-bundle/for-each-agent.ts'
@@ -913,9 +984,44 @@ function checkClientModuleSingletons(sf, relFile, violations) {
   }
 }
 
-function checkCordisLifecycleRules(sf, relFile, violations) {
+function checkReturnedObjectStaticT(sf, relFile, body, violations) {
+  function checkExpr(expr) {
+    let cur = expr
+    while (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) {
+      cur = cur.expression
+    }
+    if (!ts.isObjectLiteralExpression(cur)) return
+    for (const prop of cur.properties) {
+      if ((ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) && ts.isIdentifier(prop.name) && prop.name.text === 't') {
+        const { line, col } = lineOf(sf, prop)
+        violations.push({
+          rule: 'R5:no-slot-inject-static-t',
+          file: relFile,
+          line,
+          col,
+          message: 'Slot `inject()` must NOT return static `t` (clobbers reactive `kit.t` on live locale switch, BUG-483) — declare `locale: COMPANY_NS` on the slot instead',
+        })
+      }
+    }
+  }
+  if (!ts.isBlock(body)) {
+    checkExpr(body)
+    return
+  }
+  function walkBody(node) {
+    if (ts.isReturnStatement(node) && node.expression !== undefined) checkExpr(node.expression)
+    if (ts.isFunctionLike(node) && node !== body) return
+    ts.forEachChild(node, walkBody)
+  }
+  ts.forEachChild(body, walkBody)
+}
+
+const DIRECT_FS_MODULES = new Set(['node:fs', 'node:fs/promises', 'fs', 'fs/promises'])
+
+function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
   const isHostNonOwner = (relFile.startsWith('packages/company-pack/src/host/') || relFile === 'packages/company-pack/src/index.ts')
     && relFile !== AGENT_INJECT_OWNER
+  const isHostDir = relFile.startsWith('packages/company-pack/src/host/')
   const isClientSrc = relFile.startsWith('packages/company-pack/src/client/')
   const isPackSrc = relFile.startsWith('packages/company-pack/src/')
   const isHostIndexSpec = relFile.startsWith('tests/host/index/')
@@ -925,9 +1031,51 @@ function checkCordisLifecycleRules(sf, relFile, violations) {
     checkClientModuleSingletons(sf, relFile, violations)
   }
 
+  let headerReadCount = 0
+  let headerReadFirstNode = null
+
   function visit(node) {
     if (isPackSrc) {
       checkScopedInjectEscapes(sf, relFile, node, violations)
+      if (ts.isPropertyAccessExpression(node) && (node.name.text === 'cwd' || node.name.text === 'agentPreset')) {
+        if (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'header') {
+          headerReadCount += 1
+          if (headerReadFirstNode === null) headerReadFirstNode = node
+        }
+      }
+    }
+    if (isHostDir && ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && DIRECT_FS_MODULES.has(node.moduleSpecifier.text)) {
+      const allowlist = seamState?.hostDirectFsAllowlist
+      if (allowlist !== undefined && !allowlist.has(relFile)) {
+        const { line, col } = lineOf(sf, node)
+        violations.push({
+          rule: 'R5:host-direct-fs',
+          file: relFile,
+          line,
+          col,
+          message: `New direct \`${node.moduleSpecifier.text}\` import in src/host/** is forbidden — route file I/O through host/fs/ safe primitives`,
+        })
+      }
+    }
+    if (isClientSrc) {
+      if (
+        ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'register'
+        && node.arguments.length >= 1
+        && ts.isObjectLiteralExpression(node.arguments[0])
+      ) {
+        for (const prop of node.arguments[0].properties) {
+          if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'inject' && (ts.isArrowFunction(prop.initializer) || ts.isFunctionExpression(prop.initializer))) {
+            checkReturnedObjectStaticT(sf, relFile, prop.initializer.body, violations)
+          } else if (ts.isMethodDeclaration(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'inject' && prop.body !== undefined) {
+            checkReturnedObjectStaticT(sf, relFile, prop.body, violations)
+          }
+        }
+      }
+      if (ts.isFunctionDeclaration(node) && node.name !== undefined && /Inject$/.test(node.name.text) && node.body !== undefined) {
+        checkReturnedObjectStaticT(sf, relFile, node.body, violations)
+      }
     }
     if (isHostNonOwner && ts.isCallExpression(node)) {
       const callee = node.expression
@@ -980,12 +1128,92 @@ function checkCordisLifecycleRules(sf, relFile, violations) {
     ts.forEachChild(node, visit)
   }
   ts.forEachChild(sf, visit)
+
+  if (isPackSrc && headerReadCount > 0 && seamState?.frozenHeaderReadAllowlist !== undefined) {
+    const cap = seamState.frozenHeaderReadAllowlist[relFile] ?? 0
+    if (headerReadCount > cap) {
+      const { line, col } = lineOf(sf, headerReadFirstNode)
+      violations.push({
+        rule: 'R5:frozen-header-read',
+        file: relFile,
+        line,
+        col,
+        message: `Frozen \`.header.cwd\` / \`.header.agentPreset\` reads (${String(headerReadCount)}) exceed allowlist cap (${String(cap)}) — read live runtime workingDirectory / composedPresetOf via canonical host seams`,
+      })
+    }
+  }
+}
+
+function walkTsFiles(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      walkTsFiles(full, out)
+    } else if (/\.(?:ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+      out.push(full)
+    }
+  }
+  return out
+}
+
+function scanTestsTypeEscapes(root, baselines, violations, metrics, testFiles) {
+  const files = testFiles ?? walkTsFiles(join(root, 'tests')).sort()
+  const capAsNever = baselines?.testAsNever ?? {}
+  const capAsUnknownAs = baselines?.testAsUnknownAs ?? {}
+  for (const absPath of files) {
+    const relFile = toPosix(relative(root, absPath))
+    const text = readFileSync(absPath, 'utf8')
+    if (!text.includes('as ')) continue
+    const sf = ts.createSourceFile(absPath, text, ts.ScriptTarget.Latest, false)
+    let fileAsNever = 0
+    let fileAsUnknownAs = 0
+    let firstAsNever = null
+    let firstAsUnknownAs = null
+    function visit(node) {
+      if (ts.isAsExpression(node)) {
+        if (node.type.kind === ts.SyntaxKind.NeverKeyword) {
+          fileAsNever += 1
+          if (firstAsNever === null) firstAsNever = node
+        } else if (isAsUnknownAsExpr(node)) {
+          fileAsUnknownAs += 1
+          if (firstAsUnknownAs === null) firstAsUnknownAs = node
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    ts.forEachChild(sf, visit)
+    metrics.testAsNever += fileAsNever
+    metrics.testAsUnknownAs += fileAsUnknownAs
+    const neverCap = capAsNever[relFile] ?? 0
+    if (fileAsNever > neverCap) {
+      const { line, col } = lineOf(sf, firstAsNever)
+      violations.push({
+        rule: 'R3:test-type-escape-ratchet',
+        file: relFile,
+        line,
+        col,
+        message: `Test \`as never\` count (${String(fileAsNever)}) exceeds ratchet cap (${String(neverCap)}; new test files must be 0) — use \`satisfies\` or typed DSH contract fixtures`,
+      })
+    }
+    const unknownCap = capAsUnknownAs[relFile] ?? 0
+    if (fileAsUnknownAs > unknownCap) {
+      const { line, col } = lineOf(sf, firstAsUnknownAs)
+      violations.push({
+        rule: 'R3:test-type-escape-ratchet',
+        file: relFile,
+        line,
+        col,
+        message: `Test \`as unknown as\` count (${String(fileAsUnknownAs)}) exceeds ratchet cap (${String(unknownCap)}; new test files must be 0) — use \`satisfies\` or typed DSH contract fixtures`,
+      })
+    }
+  }
 }
 
 /**
  * Run R1/R2/R3/R4/R5 static audit across one or more TypeScript programs.
  * @param {string} root - Repository root.
- * @param {{ tsconfigs?: readonly string[]; programs?: readonly ts.Program[]; r4Caps?: { readonly silentCatch?: number; readonly failOpenUndefined?: number } }} [options]
+ * @param {{ tsconfigs?: readonly string[]; programs?: readonly ts.Program[]; r4Caps?: { readonly silentCatch?: number; readonly silentPromiseCatch?: number; readonly failOpenUndefined?: number }; baselines?: Record<string, unknown>; scanTests?: boolean; testFiles?: readonly string[] }} [options]
  */
 export function runStaticAudit(root, options = {}) {
   const tsconfigRelPaths = options.tsconfigs ?? [
@@ -993,12 +1221,35 @@ export function runStaticAudit(root, options = {}) {
     'packages/company-pack/tsconfig.host.json',
   ]
   const programs = options.programs ?? tsconfigRelPaths.map((rel) => loadTsProgram(join(root, rel)))
+  const baselines = options.baselines ?? (options.programs === undefined && existsSync(DEFAULT_BASELINES_PATH)
+    ? loadStaticAuditBaselines(DEFAULT_BASELINES_PATH)
+    : undefined)
+  const seamState = baselines === undefined ? undefined : {
+    hostDirectFsAllowlist: Array.isArray(baselines.hostDirectFsAllowlist) ? new Set(baselines.hostDirectFsAllowlist) : undefined,
+    frozenHeaderReadAllowlist: baselines.frozenHeaderReadAllowlist,
+  }
 
   const seenR1 = new Set()
   const seenAstFiles = new Set()
   const violations = []
   const libCounts = new Map()
-  const metrics = { asNever: 0, jsonParseAs: 0, silentCatch: 0, jsxDefaultValue: 0, failOpenUndefined: 0 }
+  const metrics = {
+    asNever: 0,
+    asUnknownAs: 0,
+    recordUnknown: 0,
+    jsonParseAs: 0,
+    silentCatch: 0,
+    silentPromiseCatch: 0,
+    jsxDefaultValue: 0,
+    failOpenUndefined: 0,
+    testAsNever: 0,
+    testAsUnknownAs: 0,
+  }
+  const srcEscapeCounts = {
+    asUnknownAs: new Map(),
+    recordUnknown: new Map(),
+    silentPromiseCatches: [],
+  }
 
   for (const program of programs) {
     const checker = program.getTypeChecker()
@@ -1034,9 +1285,9 @@ export function runStaticAudit(root, options = {}) {
 
       if (isSrc) {
         checkCjkInFile(sf, relFile, violations, libCounts)
-        checkTypeEscapesAndSmells(sf, relFile, violations, metrics)
+        checkTypeEscapesAndSmells(sf, relFile, violations, metrics, srcEscapeCounts)
       }
-      checkCordisLifecycleRules(sf, relFile, violations)
+      checkCordisLifecycleRules(sf, relFile, violations, seamState)
     }
   }
 
@@ -1050,9 +1301,43 @@ export function runStaticAudit(root, options = {}) {
         seenAstFiles.add(relFile)
         const text = readFileSync(join(hostIndexDir, name), 'utf8')
         const sf = ts.createSourceFile(join(hostIndexDir, name), text, ts.ScriptTarget.Latest, true)
-        checkCordisLifecycleRules(sf, relFile, violations)
+        checkCordisLifecycleRules(sf, relFile, violations, seamState)
       }
     }
+  }
+
+  if (baselines !== undefined) {
+    const capAsUnknownAs = baselines.srcAsUnknownAs ?? {}
+    for (const [relFile, count] of srcEscapeCounts.asUnknownAs.entries()) {
+      const cap = capAsUnknownAs[relFile] ?? 0
+      if (count > cap) {
+        violations.push({
+          rule: 'R3:src-type-escape-ratchet',
+          file: relFile,
+          line: 1,
+          col: 1,
+          message: `Source \`as unknown as\` count (${String(count)}) exceeds ratchet cap (${String(cap)}; new files must be 0)`,
+        })
+      }
+    }
+    const capRecordUnknown = baselines.srcRecordUnknown ?? {}
+    for (const [relFile, count] of srcEscapeCounts.recordUnknown.entries()) {
+      const cap = capRecordUnknown[relFile] ?? 0
+      if (count > cap) {
+        violations.push({
+          rule: 'R3:src-type-escape-ratchet',
+          file: relFile,
+          line: 1,
+          col: 1,
+          message: `Source \`Record<string, unknown>\` count (${String(count)}) exceeds ratchet cap (${String(cap)}; new files must be 0)`,
+        })
+      }
+    }
+  }
+
+  const shouldScanTests = options.scanTests ?? (options.programs === undefined)
+  if (shouldScanTests) {
+    scanTestsTypeEscapes(root, baselines, violations, metrics, options.testFiles)
   }
 
   const r4Caps = options.r4Caps ?? (options.programs === undefined ? R4_RATCHET_CAPS : undefined)
@@ -1064,6 +1349,16 @@ export function runStaticAudit(root, options = {}) {
         line: 1,
         col: 1,
         message: `silentCatch count ${String(metrics.silentCatch)} exceeds ratchet cap ${String(r4Caps.silentCatch)} — log via ctx.logger or mark /* intentional-fallback: <reason> */`,
+      })
+    }
+    if (r4Caps.silentPromiseCatch !== undefined && metrics.silentPromiseCatch > r4Caps.silentPromiseCatch) {
+      const first = srcEscapeCounts.silentPromiseCatches[0]
+      violations.push({
+        rule: 'R4:silent-promise-catch',
+        file: first?.file ?? 'packages/company-pack/src',
+        line: first?.line ?? 1,
+        col: first?.col ?? 1,
+        message: `silentPromiseCatch count ${String(metrics.silentPromiseCatch)} exceeds ratchet cap ${String(r4Caps.silentPromiseCatch)} — handle error or annotate /* intentional-fallback: <reason> */`,
       })
     }
     if (r4Caps.failOpenUndefined !== undefined && metrics.failOpenUndefined > r4Caps.failOpenUndefined) {
@@ -1088,7 +1383,7 @@ export function runStaticAudit(root, options = {}) {
 export function formatStaticAuditReport(report) {
   const lines = [
     `company-static-audit: scanned=${report.scannedFiles} violations=${report.violations.length}`,
-    `  metrics(baseline): asNever=${report.metrics.asNever} jsonParseAs=${report.metrics.jsonParseAs} silentCatch=${report.metrics.silentCatch} jsxDefaultValue=${report.metrics.jsxDefaultValue} failOpenUndefined=${report.metrics.failOpenUndefined}`,
+    `  metrics(baseline): asNever=${report.metrics.asNever} asUnknownAs=${report.metrics.asUnknownAs} recordUnknown=${report.metrics.recordUnknown} jsonParseAs=${report.metrics.jsonParseAs} silentCatch=${report.metrics.silentCatch} silentPromiseCatch=${report.metrics.silentPromiseCatch} jsxDefaultValue=${report.metrics.jsxDefaultValue} failOpenUndefined=${report.metrics.failOpenUndefined} testAsNever=${report.metrics.testAsNever} testAsUnknownAs=${report.metrics.testAsUnknownAs}`,
   ]
   for (const v of report.violations) {
     lines.push(`  FAIL [${v.rule}] ${v.file}:${v.line}:${v.col} — ${v.message}`)

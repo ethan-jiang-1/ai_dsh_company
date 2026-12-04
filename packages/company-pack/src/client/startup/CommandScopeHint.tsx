@@ -12,7 +12,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { CompanyT } from '../locales.ts'
+import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
 
 /** 会话列表的快照面（与 RoleBadge 同款：`sessions.list` 的 subscribe/getSnapshot）。 */
@@ -21,16 +21,16 @@ export interface SessionListFace {
   readonly getSnapshot: () => { readonly byId: Record<string, { readonly blank?: boolean } | undefined> }
 }
 
-/** 注入面：会话 id + 会话列表快照 + 文案。 */
+/** 注入面：会话 id + 会话列表快照（`t` 由 `locale: COMPANY_NS` 响应式注入，禁静态覆盖）。 */
 export interface CommandScopeHintFace {
   readonly sessionId: SessionId
   readonly list: SessionListFace
-  readonly t: CompanyT
 }
 
-/** 槽注入的 `t` 会与自带同名 prop 冲突，故本组件不声明 `locale`，`t` 由 inject 给；`useInput` 由 DSH 原生槽位注入。 */
+/** `t` 由槽位 `locale: COMPANY_NS` 响应式注入；`useInput` 由 DSH 原生槽位注入。 */
 export type CommandScopeHintProps =
   InjectFace<CommandScopeHintFace>
+  & { readonly t: CompanyT }
   & Partial<Pick<PropsRuntime<'conversation.input.left'>, 'useInput'>>
 
 function emptyDraftHook(sel: (s: { readonly draft: string }) => string): string {
@@ -73,7 +73,7 @@ export function CommandScopeHint(props: CommandScopeHintProps): ReactNode {
 export interface CommandScopeHintScope {
   readonly slots: {
     inject: (name: 'conversation.input.left', register: () => () => void) => void
-    register: (definition: { name: 'conversation.input.left', id: string, order: number, inject: (sessionId: string) => unknown }, component: unknown) => () => void
+    register: (definition: { name: 'conversation.input.left', id: string, order: number, locale: typeof COMPANY_NS, inject: (sessionId: string) => unknown }, component: unknown) => () => void
   }
 }
 
@@ -82,16 +82,16 @@ export interface CommandScopeHintScope {
  * 为什么单独成函数：这段注册住在 `client/index.ts` 的注入闭包里，那条闭包在单测里不执行——
  * 搬到这里才有判据（`tests/client/startup/command-scope-hint.spec.ts` 直接调它）。
  * @param scope - 已注入 `slots` 的 scoped context。
- * @param t - 当前语言的 translator。
  * @param list - 会话列表快照面（`sessions.list`）——组件靠它判断会话是否 `blank`。
  */
-export function registerCommandScopeHint(scope: CommandScopeHintScope, t: CompanyT, list: SessionListFace): void {
+export function registerCommandScopeHint(scope: CommandScopeHintScope, list: SessionListFace): void {
   scope.slots.inject('conversation.input.left', () => scope.slots.register({
     name: 'conversation.input.left',
     id: 'company-command-scope',
     order: 11,
+    locale: COMPANY_NS,
     // `list` 必须是**真实**的会话列表快照面：写死 undefined 会让组件在渲染期崩（BUG-293），
     // 而只断言 id/order 的单测看不出来——判据要渲染这个 inject 的真实产物。
-    inject: (sessionId: string) => ({ sessionId, list, t }),
+    inject: (sessionId: string) => ({ sessionId, list }),
   }, CommandScopeHint))
 }
