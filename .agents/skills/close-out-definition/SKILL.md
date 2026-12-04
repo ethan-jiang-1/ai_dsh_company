@@ -63,7 +63,7 @@ description: Use when finishing any non-trivial change before reporting it done,
 
 ## 完成判据
 
-- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（`git diff --name-only vendor/dsh` 与 `git -C vendor/dsh status --porcelain` 均为空，`vendor-pin`/`vendor-clean` 与 `.githooks/pre-commit` 全绿）。
+- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：仅人类显性指令可经 `sync-dsh.mjs` 与上游同步；`git diff --name-only vendor/dsh` 与 `git -C vendor/dsh status --porcelain` 均为空，`vendor-pin`/`vendor-clean`/`vendor-charter` 与 `.githooks/pre-commit` 全绿）。
 - [ ] 授权原文逐条对照过，**范围外的多做也点出来了**。
 - [ ] 四链证据每条点名实跑检查；未跑的显式标「未执行」（不写成绿）。
 - [ ] 语义审**按分级真跑过**（提审前已过 5 项硬自查；问题卡归档/门禁增改/跨模块收口已由**独立只读子代理盲审**且 blocker=0；先盲审再 `git mv` 归档），写出了审了什么、发现 N 条与处置——不是作者自签"已阅"。

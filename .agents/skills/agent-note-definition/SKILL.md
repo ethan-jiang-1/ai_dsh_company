@@ -41,6 +41,7 @@ description: Use when writing or updating a file under notes/ and before claimin
 
 ## 完成判据
 
+- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：不得借 Note/RFC 擅改 `vendor/dsh/` 或主动提议升 pin，调整仅限人类显性指令经 `sync-dsh.mjs` 与上游同步）。
 - [ ] 第 1 步答过，且「为什么写 / 取代了谁 / 谁还会读」在 Note 里说得出。
 - [ ] 收据/流水没有写进 `implemented/`；一篇只装一个决定。
 - [ ] 路径 = `{lifecycle}/{class}/yyyy-mm-dd-<slug>.md`，class 合法，日期 = 首次提出日。

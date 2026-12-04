@@ -25,4 +25,5 @@
 
 - 门禁与车道改动最低验证链：`pnpm verify && pnpm test:checks && pnpm test tests/repo/`。
 - 涉及 `git mv` 或删除路径时，**提交后必须复跑 `pnpm verify`**，确保 `retired-path` 对近期 git 历史与脚本注释行的回溯零命中。
-- 非平凡门禁变更须按 [policy.md §P5](../docs/policy.md#p5-自主优先协议) 拉起无历史上下文的只读独立子代理盲审，并落盘 `notes/implemented/` 决策 Note。
+- **非平凡门禁变更**须按 [policy.md §P5](../docs/policy.md#p5-自主优先协议) 拉起无历史上下文的只读独立子代理盲审，并落盘 `notes/implemented/` 决策 Note。
+- **`vendor/dsh/` 绝对只读铁律**（[policy §P0](../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）：门禁与测试严禁改动 `vendor/dsh/` 或绕过 `vendor-pin`/`vendor-clean`/`vendor-charter`（任何调整仅限人类显性指令并经 `sync-dsh.mjs` 与上游同步）。

@@ -9,14 +9,14 @@
  * 证明不了：git 配置真的写入（行为证据 = 手动跑 `node tools/dev/hooks-install.mjs` 后
  * `git config --get core.hooksPath`）；只证明接线入口没有第二份实现。
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
-describe('pre-push hook 接线', () => {
+describe('pre-push 与 pre-commit hook 接线', () => {
   it('pnpm install 的 prepare 与 tools/dev/env.sh 都走 tools/dev/hooks-install.mjs', () => {
     const pkg = JSON.parse(read('package.json')) as { scripts?: Record<string, string> }
     expect(pkg.scripts?.prepare).toBe('node tools/dev/hooks-install.mjs')
@@ -28,5 +28,24 @@ describe('pre-push hook 接线', () => {
     const text = read('tools/dev/hooks-install.mjs')
     expect(text).toContain('core.hooksPath')
     expect(text).toContain("join(repositoryRoot, '.githooks')")
+  })
+
+  it('.githooks/pre-commit 具备可执行权限并强守 vendor/dsh 零改动与升 pin 对齐', () => {
+    const preCommitPath = join(ROOT, '.githooks/pre-commit')
+    const mode = statSync(preCommitPath).mode
+    expect(mode & 0o111, '.githooks/pre-commit 必须具备可执行权限').not.toBe(0)
+    const text = read('.githooks/pre-commit')
+    expect(text).toContain('git diff --cached --name-only -- vendor/dsh')
+    expect(text).toContain('DSH_ALLOW_VENDOR_PIN_BUMP')
+    expect(text).toContain('expectedSha')
+    expect(text).toContain('compat-tags.json')
+    expect(text).toContain('status --porcelain')
+  })
+
+  it('tools/repo/sync-dsh.mjs 强守 RC/正式版渠道正则与人审声明', () => {
+    const text = read('tools/repo/sync-dsh.mjs')
+    expect(text).toContain('PIN_CHANNEL_PATTERN')
+    expect(text).toContain('assertProcessReview')
+    expect(text).toContain('DSH_ALLOW_VENDOR_PIN_BUMP=1')
   })
 })

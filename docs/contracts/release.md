@@ -55,11 +55,9 @@ tag（升 pin 走 sync-dsh，冒烟过了才加列）；`sync-dsh` 检查模式�
 
 ## vendor 政策（钉住的上游）
 
-- **只读铁律**：`vendor/` 下受版本控制的内容一个字节都不许改——`pnpm verify` 双门禁强制
-  （vendor-pin：submodule HEAD == 簿记 SHA；vendor-clean：`git status --porcelain` 为空），均带反证。
-- **允许面**：① 只读（探索源码、`extends` tsconfig、import 包、跑构建脚本）；② 树内构建产物
-  （vendor 自己 `.gitignore` 覆盖的 `lib/`、`apps/web/dist/`、`node_modules/`）。⚠ 禁 `git clean -x`。
-- **想改 vendor 行为，三条正路**：
+- **只读铁律**：`vendor/dsh/` 受控内容**绝对零字节改动**——[policy §P0](../policy.md#p0-绝对铁律严禁改动-vendordsh) 最高宪章，由 `pre-commit` 与 `vendor-pin`/`vendor-clean`/`vendor-charter` 强制。
+- **允许面**：① 只读（探索源码、`extends` tsconfig、import、构建）；② `.gitignore` 覆盖的构建产物（`lib/`、`dist/` 等）。⚠ 禁 `git clean -x`。
+- **想改 vendor 行为，三条正路**（严禁非上游同步手段改动 submodule 指针）：
 
 | 想要 | 正路 |
 |---|---|

@@ -36,6 +36,7 @@ description: Use when adding or changing a gate in checks/gates/ (one gate per m
 
 ## 完成判据
 
+- [ ] **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：门禁修改与反证红绿测试均不得改动或绕过 `vendor/dsh/`，调整仅限人类显性指令经 `sync-dsh.mjs` 与上游同步）。
 - [ ] 见过这道门禁**真的红**，且红来自破坏真东西。
 - [ ] 失败信息点名具体文件/行号，实施者不看对话能复现。
 - [ ] 若分档：**两个方向都跑过**（该红的红 + 该豁免的绿）。

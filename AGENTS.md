@@ -55,7 +55,8 @@ source tools/dev/env.sh && node checks/lanes/preset.entry.mjs  # preset 真挂�
 ## 纪律与 vendor 铁律
 
 - **研发纪律**（沿 `vendor/dsh/AGENTS.md`）：执行链/语义审 = [dev-loop](docs/guides/dev-loop.md) + [policy](docs/policy.md)；非平凡变更同 diff 带 Note（[notes/README.md](notes/README.md)）；不自造轮子，不变量进 `checks/gates/`（封顶见 [policy §P2](docs/policy.md)）并带红→绿反证；文档字节预算 = [docs/AGENTS.md](docs/AGENTS.md)。
-- **vendor 铁律**（`pnpm verify` 双门禁强制）：**`vendor/` 下受控内容零字节改动**（HEAD == 簿记 SHA + 工作树干净）；正路见 [release.md §vendor 政策](./docs/contracts/release.md)；⚠ 禁 `git clean -x`。
+- **vendor 铁律**（[policy §P0](docs/policy.md#p0-绝对铁律严禁改动-vendordsh) 最高宪章）：**`vendor/dsh/` 受控内容绝对零字节改动**（严禁为图方便或绕限制修改、打补丁或自造提交）。
+  任何调整**只能由人类下达确定性、显性化指令触发**，且**唯一手段是经 `tools/repo/sync-dsh.mjs` 与上游 RC/正式版 tag 同步**（[release.md](./docs/contracts/release.md)；Agent 禁主动提议或发起升 pin）。由 `.githooks/pre-commit`、`pnpm verify`（`vendor-pin`/`vendor-clean`/`vendor-charter`）与 `.githooks/pre-push` 强制；⚠ 禁 `git clean -x`。
 
 ## vendor 簿记
 

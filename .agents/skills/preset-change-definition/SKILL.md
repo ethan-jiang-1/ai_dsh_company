@@ -17,5 +17,6 @@ description: Use when changing persona or skill copy under packages/company-pack
 
 ## 判据
 
+- **绝对铁律：`vendor/dsh/` 零字节改动**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：严禁改动上游 preset/插件源码，仅人类显性指令可经 `sync-dsh.mjs` 与上游同步）。
 - 挂载成功 ≠ 行为对 ≠ 已获批——四不等式各需独立观察，前一条绿不豁免后一条 = [dev-loop §2](../../../docs/guides/dev-loop.md#2-执行链从授权到有证据交接)。
 - 只报告实跑过的命令；证据纪律（假绿黑名单 / prove-it-red）唯一家 = [docs/testing.md §3](../../../docs/testing.md#3-证据纪律dsh-教义的本仓投影)。

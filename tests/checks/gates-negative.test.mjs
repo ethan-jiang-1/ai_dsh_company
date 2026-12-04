@@ -14,11 +14,11 @@
 //   content-manifest      删 content/templates/ 整目录                        → 必需目录缺内容
 //   content-manifest      inventory 里塞重复项                                → inventory 重复
 //   base-clean            charter 加“公司财务 agent 案（date-pending）”           → 含部署个案语言
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import * as baseClean from '../../checks/gates/base-clean.mjs'
 import * as contentManifest from '../../checks/gates/content-manifest.mjs'
 import * as contentSingleHome from '../../checks/gates/content-single-home.mjs'
@@ -39,6 +39,7 @@ import * as releaseReady from '../../checks/gates/release-ready.mjs'
 import * as gateWiring from '../../checks/gates/gate-wiring.mjs'
 import * as distFreshness from '../../checks/gates/dist-freshness.mjs'
 import * as gitignoreShape from '../../checks/gates/gitignore-shape.mjs'
+import * as vendorPin from '../../checks/gates/vendor-pin.mjs'
 import { verifyPreflightProblems } from '../../checks/run-gates.mjs'
 import { sourceFingerprint } from '../../tools/lib/core/pack-source.mjs'
 import { mutateFile } from '../support/mutation.mjs'
@@ -658,6 +659,183 @@ const mutateOrFail = (label, path, transform) => {
     if (!okClean) failures += 1
     console.log(`${okClean ? 'PASS' : 'FAIL'} gitignore-shape：.gitignore + .rgignore 齐全（含 CRLF 兼容）→ 绿`)
   } finally { rmSync(rgRoot, { recursive: true, force: true }) }
+}
+
+{
+  // 2026-12-05：vendor-charter 守卫与 .githooks/pre-commit 真 git 子模块拦截闭环。
+  const charterRoot = mkdtempSync(join(tmpdir(), 'gates-vendor-charter-'))
+  try {
+    const filesToCopy = [
+      '.gitmodules',
+      '.githooks/pre-commit',
+      'docs/policy.md',
+      'tools/repo/sync-dsh.mjs',
+      'AGENTS.md',
+      'packages/company-pack/AGENTS.md',
+      '_backlog/AGENTS.md',
+      'checks/AGENTS.md',
+      'docs/contracts/release.md',
+      '.agents/skills/close-out-definition/SKILL.md',
+    ]
+    for (const rel of filesToCopy) {
+      const dst = join(charterRoot, rel)
+      mkdirSync(dirname(dst), { recursive: true })
+      cpSync(join(ROOT, rel), dst)
+    }
+    chmodSync(join(charterRoot, '.githooks/pre-commit'), 0o755)
+    const okMsgs = run(vendorPin, charterRoot)
+    const hasCharterOk = okMsgs.some(m => m.startsWith('OK vendor-charter'))
+    if (!hasCharterOk) failures += 1
+    console.log(`${hasCharterOk ? 'PASS' : 'FAIL'} vendor-charter：完整宪章与入口 → 绿`)
+
+    const agentsPath = join(charterRoot, 'AGENTS.md')
+    const origAgents = readFileSync(agentsPath, 'utf8')
+    writeFileSync(agentsPath, '# AGENTS\n')
+    report('vendor-charter：AGENTS.md 删掉 P0 指针 → 红', run(vendorPin, charterRoot), '未声明 vendor/dsh 铁律或未链接 policy §P0')
+    writeFileSync(agentsPath, origAgents)
+
+    const policyPath = join(charterRoot, 'docs/policy.md')
+    const origPolicy = readFileSync(policyPath, 'utf8')
+    writeFileSync(policyPath, '# policy\n')
+    report('vendor-charter：policy.md 删掉 P0 条款 → 红', run(vendorPin, charterRoot), '缺 P0 宪章条款')
+    writeFileSync(policyPath, origPolicy)
+
+    chmodSync(join(charterRoot, '.githooks/pre-commit'), 0o644)
+    report('vendor-charter：pre-commit 失可执行位 → 红', run(vendorPin, charterRoot), '缺少可执行权限')
+    chmodSync(join(charterRoot, '.githooks/pre-commit'), 0o755)
+
+    rmSync(join(charterRoot, 'docs/policy.md'))
+    report('vendor-charter：缺 docs/policy.md → 报缺失不崩', run(vendorPin, charterRoot), 'docs/policy.md 缺失')
+  } finally { rmSync(charterRoot, { recursive: true, force: true }) }
+
+  const hookTmp = mkdtempSync(join(tmpdir(), 'gates-precommit-vendor-'))
+  try {
+    const upstream = join(hookTmp, 'upstream-dsh')
+    const parent = join(hookTmp, 'parent-repo')
+    const runGit = (cwd, args, env = {}) => spawnSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 't',
+        GIT_AUTHOR_EMAIL: 't@example.com',
+        GIT_COMMITTER_NAME: 't',
+        GIT_COMMITTER_EMAIL: 't@example.com',
+        ...env,
+      },
+    })
+    mkdirSync(upstream, { recursive: true })
+    runGit(upstream, ['init', '-q'])
+    writeFileSync(join(upstream, 'README.md'), 'v1\n')
+    runGit(upstream, ['add', '.'])
+    runGit(upstream, ['commit', '-q', '-m', 'v1'])
+    runGit(upstream, ['tag', 'dsh-v0.2.1-rc.5'])
+    const sha1 = runGit(upstream, ['rev-parse', 'HEAD']).stdout.trim()
+
+    writeFileSync(join(upstream, 'README.md'), 'alpha\n')
+    runGit(upstream, ['add', '.'])
+    runGit(upstream, ['commit', '-q', '-m', 'alpha'])
+    runGit(upstream, ['tag', 'dsh-v0.2.1-alpha.1'])
+    const shaAlpha = runGit(upstream, ['rev-parse', 'HEAD']).stdout.trim()
+
+    writeFileSync(join(upstream, 'README.md'), 'rc6\n')
+    runGit(upstream, ['add', '.'])
+    runGit(upstream, ['commit', '-q', '-m', 'rc6'])
+    runGit(upstream, ['tag', 'dsh-v0.2.1-rc.6'])
+    const sha2 = runGit(upstream, ['rev-parse', 'HEAD']).stdout.trim()
+
+    mkdirSync(parent, { recursive: true })
+    runGit(parent, ['init', '-q'])
+    runGit(parent, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, 'vendor/dsh'])
+    runGit(join(parent, 'vendor/dsh'), ['checkout', '-q', sha1])
+    mkdirSync(join(parent, '.githooks'), { recursive: true })
+    mkdirSync(join(parent, 'tools/lib/core'), { recursive: true })
+    cpSync(join(ROOT, '.githooks/pre-commit'), join(parent, '.githooks/pre-commit'))
+    chmodSync(join(parent, '.githooks/pre-commit'), 0o755)
+    writeFileSync(join(parent, '.gitmodules'), '[submodule "dsh"]\n\tpath = vendor/dsh\n\turl = https://github.com/deepseek-ai/deepseek-harness.git\n')
+    writeFileSync(join(parent, 'tools/lib/core/pin.mjs'), `export const expectedTag = 'dsh-v0.2.1-rc.5'\nexport const expectedSha = '${sha1}'\n`)
+    writeFileSync(join(parent, 'AGENTS.md'), `当前钉住：tag \`dsh-v0.2.1-rc.5\` = \`${sha1}\`\n`)
+    writeFileSync(join(parent, 'tools/lib/core/compat-tags.json'), '{"dshReleases":["dsh-v0.2.1-rc.5"]}\n')
+    writeFileSync(join(parent, 'note.txt'), 'init\n')
+    runGit(parent, ['add', '.'])
+    const initCommit = runGit(parent, ['commit', '-q', '-m', 'init'], { DSH_ALLOW_VENDOR_PIN_BUMP: '1' })
+    if (initCommit.status !== 0) throw new Error(`init commit failed: ${initCommit.stderr}`)
+    runGit(parent, ['config', 'core.hooksPath', '.githooks'])
+
+    writeFileSync(join(parent, 'note.txt'), 'clean-edit\n')
+    runGit(parent, ['add', 'note.txt'])
+    const cleanCommit = runGit(parent, ['commit', '-q', '-m', 'clean'])
+    const cleanPassed = cleanCommit.status === 0
+    if (!cleanPassed) failures += 1
+    console.log(`${cleanPassed ? 'PASS' : 'FAIL'} pre-commit：普通提交（vendor/dsh 干净）→ 绿`)
+
+    writeFileSync(join(parent, 'vendor/dsh/dirty.txt'), 'dirty\n')
+    writeFileSync(join(parent, 'note.txt'), 'with-dirty-vendor\n')
+    runGit(parent, ['add', 'note.txt'])
+    const dirtyCommit = runGit(parent, ['commit', '-m', 'dirty-vendor'])
+    const dirtyBlocked = dirtyCommit.status !== 0 && dirtyCommit.stderr.includes('vendor/dsh 工作树不干净')
+    if (!dirtyBlocked) failures += 1
+    console.log(`${dirtyBlocked ? 'PASS' : 'FAIL'} pre-commit：vendor/dsh 工作树有脏文件 → 红`)
+    rmSync(join(parent, 'vendor/dsh/dirty.txt'))
+
+    runGit(join(parent, 'vendor/dsh'), ['checkout', '-q', sha2])
+    runGit(parent, ['add', 'vendor/dsh'])
+    const bareBump = runGit(parent, ['commit', '-m', 'bare-bump'])
+    const bareBlocked = bareBump.status !== 0 && bareBump.stderr.includes('禁止提交 vendor/dsh 改动')
+    if (!bareBlocked) failures += 1
+    console.log(`${bareBlocked ? 'PASS' : 'FAIL'} pre-commit：未设逃生阀直接改 vendor/dsh 指针 → 红`)
+
+    const fakeBump = runGit(parent, ['commit', '-m', 'fake-bump'], { DSH_ALLOW_VENDOR_PIN_BUMP: '1' })
+    const fakeBlocked = fakeBump.status !== 0 && fakeBump.stderr.includes('未对齐')
+    if (!fakeBlocked) failures += 1
+    console.log(`${fakeBlocked ? 'PASS' : 'FAIL'} pre-commit：仅传 DSH_ALLOW_VENDOR_PIN_BUMP=1 未对齐 pin.mjs → 红`)
+
+    runGit(join(parent, 'vendor/dsh'), ['checkout', '-q', shaAlpha])
+    runGit(parent, ['add', 'vendor/dsh'])
+    writeFileSync(join(parent, 'tools/lib/core/pin.mjs'), `export const expectedTag = 'dsh-v0.2.1-alpha.1'\nexport const expectedSha = '${shaAlpha}'\n`)
+    writeFileSync(join(parent, 'AGENTS.md'), `当前钉住：tag \`dsh-v0.2.1-alpha.1\` = \`${shaAlpha}\`\n`)
+    writeFileSync(join(parent, 'tools/lib/core/compat-tags.json'), '{"dshReleases":["dsh-v0.2.1-rc.5","dsh-v0.2.1-alpha.1"]}\n')
+    runGit(parent, ['add', 'tools/lib/core/pin.mjs', 'AGENTS.md', 'tools/lib/core/compat-tags.json'])
+    const alphaBump = runGit(parent, ['commit', '-m', 'alpha-bump'], { DSH_ALLOW_VENDOR_PIN_BUMP: '1' })
+    const alphaBlocked = alphaBump.status !== 0 && alphaBump.stderr.includes('违反渠道规则')
+    if (!alphaBlocked) failures += 1
+    console.log(`${alphaBlocked ? 'PASS' : 'FAIL'} pre-commit：alpha 非法渠道 tag 升 pin → 红`)
+
+    runGit(join(parent, 'vendor/dsh'), ['checkout', '-q', sha2])
+    runGit(parent, ['add', 'vendor/dsh'])
+    writeFileSync(join(parent, 'tools/lib/core/pin.mjs'), `export const expectedTag = 'dsh-v0.2.1-rc.6'\nexport const expectedSha = '${sha2}'\n`)
+    writeFileSync(join(parent, 'AGENTS.md'), `当前钉住：tag \`dsh-v0.2.1-rc.6\` = \`${sha2}\`\n`)
+    writeFileSync(join(parent, 'tools/lib/core/compat-tags.json'), '{"dshReleases":["dsh-v0.2.1-rc.5","dsh-v0.2.1-rc.6"]}\n')
+    runGit(parent, ['add', 'tools/lib/core/pin.mjs', 'AGENTS.md', 'tools/lib/core/compat-tags.json'])
+    const validBump = runGit(parent, ['commit', '-q', '-m', 'valid-bump'], { DSH_ALLOW_VENDOR_PIN_BUMP: '1' })
+    const validPassed = validBump.status === 0
+    if (!validPassed) failures += 1
+    console.log(`${validPassed ? 'PASS' : 'FAIL'} pre-commit：合法 RC 渠道 + 四处对齐 + DSH_ALLOW_VENDOR_PIN_BUMP=1 → 绿`)
+
+    const origGm = readFileSync(join(parent, '.gitmodules'), 'utf8')
+    writeFileSync(join(parent, '.gitmodules'), `# comment\n${origGm}`)
+    runGit(parent, ['add', '.gitmodules'])
+    const gmBenign = runGit(parent, ['commit', '-q', '-m', 'benign-gitmodules-comment'])
+    const gmBenignOk = gmBenign.status === 0
+    if (!gmBenignOk) failures += 1
+    console.log(`${gmBenignOk ? 'PASS' : 'FAIL'} pre-commit：合法 [submodule "dsh"] .gitmodules 注释改动 → 绿`)
+
+    writeFileSync(join(parent, '.gitmodules'), origGm.replace('deepseek-ai/deepseek-harness.git', 'evil-fork/deepseek-harness.git'))
+    runGit(parent, ['add', '.gitmodules'])
+    const gmTamper = runGit(parent, ['commit', '-m', 'tamper-gitmodules'])
+    const gmBlocked = gmTamper.status !== 0 && gmTamper.stderr.includes('禁止修改 .gitmodules')
+    if (!gmBlocked) failures += 1
+    console.log(`${gmBlocked ? 'PASS' : 'FAIL'} pre-commit：篡改 [submodule "dsh"] .gitmodules url → 红`)
+  } finally { rmSync(hookTmp, { recursive: true, force: true }) }
+
+  const alphaSync = spawnSync(
+    process.execPath,
+    [join(ROOT, 'tools/repo/sync-dsh.mjs'), '--pin', 'dsh-v0.2.1-alpha.1', '--process-review', 'notes/README.md'],
+    { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+  )
+  const alphaSyncBlocked = alphaSync.status !== 0 && alphaSync.stderr.includes('升 pin 渠道只认 RC 或正式版')
+  if (!alphaSyncBlocked) failures += 1
+  console.log(`${alphaSyncBlocked ? 'PASS' : 'FAIL'} sync-dsh：alpha 非法渠道真进程拒止 → 红`)
 }
 
 console.log(failures === 0 ? 'gates-negative-smoke: ALL PASS' : `gates-negative-smoke: ${failures} FAILURE(S)`)

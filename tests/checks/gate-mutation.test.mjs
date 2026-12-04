@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改六个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format / backlog-liveness）及 notes-supersession 判据后；
+// 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format / backlog-liveness / vendor-pin）及 notes-supersession 判据后；
 //         `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`。
 // 这是**分支级定向 mutation**：逐条阉割门禁的核心拒绝分支（或浅克隆跳过分支），坏夹具必须当场漏过（或浅克隆分支翻转）；
 // 证明夹具真正踩在该条规则上，而不是靠别的分支顺带变红。
@@ -17,6 +17,7 @@ import * as notesTree from '../../checks/gates/notes-tree.mjs'
 import * as notesFormat from '../../checks/gates/notes-format.mjs'
 import * as notesArchiveSeal from '../../checks/gates/notes-archive-seal.mjs'
 import * as notesSupersession from '../../checks/gates/notes-supersession.mjs'
+import * as vendorPin from '../../checks/gates/vendor-pin.mjs'
 import { backlogLivenessProblems } from '../../checks/lib/backlog-liveness.mjs'
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -526,5 +527,30 @@ test('notes-supersession：删「rejectedOrphansDocs」判据 → 零活 docs �
   try {
     assert.match(invoke(notesSupersession, root).problems.join(), /孤儿 rejected Note/)
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
+  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+})
+
+// ── 9. vendor-pin（vendor-charter 入口链接拒绝分支）──────────────────────────────
+
+test('vendor-pin：删「未声明 vendor/dsh 铁律或未链接 policy §P0」判据 → 删掉 P0 入口链漏过', async () => {
+  const root = fixture({
+    '.gitmodules': '[submodule "vendor/dsh"]\n\turl = https://github.com/deepseek-ai/deepseek-harness\n',
+    '.githooks/pre-commit': '#!/bin/sh\nvendor/dsh\nDSH_ALLOW_VENDOR_PIN_BUMP\nexpectedSha\nstatus --porcelain\nunset GIT_DIR GIT_INDEX_FILE\n',
+    'docs/policy.md': '## P0 绝对铁律\nvendor/dsh 人类 sync-dsh.mjs\n',
+    'tools/repo/sync-dsh.mjs': 'PIN_CHANNEL_PATTERN.test(pin) assertProcessReview(review,\n',
+    'AGENTS.md': '# broken\n',
+    'packages/company-pack/AGENTS.md': 'vendor/dsh [p](../../docs/policy.md#p0-x)\n',
+    '_backlog/AGENTS.md': 'vendor/dsh [p](../docs/policy.md#p0-x)\n',
+    'checks/AGENTS.md': 'vendor/dsh [p](../docs/policy.md#p0-x)\n',
+    'docs/contracts/release.md': 'vendor/dsh [p](../policy.md#p0-x)\n',
+    '.agents/skills/close-out-definition/SKILL.md': 'vendor/dsh [p](../../../docs/policy.md#p0-x)\n',
+  })
+  spawnSync('chmod', ['+x', join(root, '.githooks/pre-commit')])
+  const mutated = await mutant('vendor-pin',
+    "if (!text.includes('vendor/dsh') || !P0_LINK.test(text)) {\n      problems.push(`${rel} 未声明 vendor/dsh 铁律或未链接 policy §P0`)\n    }",
+    '/* mutated: entry P0 link check dropped */')
+  try {
+    assert.match(invoke(vendorPin, root).problems.join(), /AGENTS\.md 未声明 vendor\/dsh 铁律或未链接 policy §P0/)
+    assert.ok(!invoke(mutated.mod, root).problems.some(p => p.includes('未链接 policy §P0')))
   } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
 })

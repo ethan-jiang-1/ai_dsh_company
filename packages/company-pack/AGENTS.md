@@ -14,7 +14,7 @@
 | `presets/` | 角色与 support preset（`agent.cordis.yml` 含内联 `@deepseek-ai/dsh-persona` + `skills/`） | 自包含声明工具行，无 patch 继承 |
 | `content/` | 只读出厂手册、模板、默认章程与状态默认值（由 `manifest.json` 登记） | 零仓库路径、零部署历史 |
 
-- **严禁反向导入**：`client ↛ host`、`lib ↛ {host, client}`（`src-layering` 门禁强守）；零 `vendor/dsh/` 改动；本文件不进 `package.json` 的 `files` 白名单。
+- **严禁反向导入**：`client ↛ host`、`lib ↛ {host, client}`（`src-layering` 门禁强守）；**`vendor/dsh/` 绝对零字节只读**（[policy §P0](../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)：仅人类显性指令可经 `sync-dsh.mjs` 与上游同步调整）；本文件不进 `package.json` 的 `files` 白名单。
 
 ## 2. Client UI 与内容硬红线
 

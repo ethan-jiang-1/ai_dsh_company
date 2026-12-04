@@ -12,6 +12,7 @@ import { pnpmIsolationEnv } from '../lib/core/dev-install.mjs'
 import { assertProcessReview, pinTransaction, replaceOne } from '../lib/release/pin-transaction.mjs'
 import { plainNodeEnv, releaseProcesses } from '../drivers/release-process.mjs'
 
+const PIN_CHANNEL_PATTERN = /^dsh-v\d+\.\d+\.\d+(?:-rc\.\d+)?$/
 const VENDOR = join(ROOT, 'vendor/dsh')
 const args = process.argv.slice(2)
 let processes
@@ -21,6 +22,9 @@ try {
   const pin = pinAt < 0 ? undefined : args[pinAt + 1]
   if (args.length && (pinAt !== 0 || reviewAt !== 2 || args.length !== 4 || !/^[\w][\w.-]*$/.test(pin ?? ''))) {
     throw new Error('用法：sync-dsh.mjs [--pin <tag> --process-review <repo-relative.json>]')
+  }
+  if (pin !== undefined && !PIN_CHANNEL_PATTERN.test(pin)) {
+    throw new Error(`升 pin 渠道只认 RC 或正式版（dsh-v<x.y.z>[-rc.<n>]）；alpha/beta 及非标准 tag 一律禁止：${pin}`)
   }
   const home = pin === undefined ? undefined : requireDevHome('sync-dsh')
   const env = plainNodeEnv({ ...process.env, ...(home ? {
@@ -117,7 +121,7 @@ try {
         } finally { await recovery.close() }
       },
     })
-    console.log(`sync-dsh: 升 pin 验证完成 ${pin} @ ${newSha}；提交 vendor 指针、两处簿记、矩阵、lockfile；人审证据 ${reviewRel}`)
+    console.log(`sync-dsh: 升 pin 验证完成 ${pin} @ ${newSha}；须以 DSH_ALLOW_VENDOR_PIN_BUMP=1 提交 vendor 指针、两处簿记、矩阵、lockfile 与人审证据 ${reviewRel}`)
     console.log('sync-dsh: 请人工复核 vendor/dsh/packages/client/tsdown.client.ts 与 snapshots/ 对齐情况（见 docs/contracts/release.md）')
   }
 } catch (error) {

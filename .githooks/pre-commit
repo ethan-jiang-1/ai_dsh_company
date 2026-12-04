@@ -2,27 +2,81 @@
 # pre-commit：绝对铁律硬拦截——严禁改动 vendor/dsh/ 一字节（提交前即时阻断）。
 # 为什么：vendor/dsh 是钉 SHA 只读上游子模块；仅靠 pre-push / verify 拦截太晚，
 #   把闸门前移到 pre-commit，让任何 agent/人连本地提交都无法把 vendor/dsh 改动带入历史。
+# 调整前提：只能由人类显性指令触发，且唯一合法手段是经 `tools/repo/sync-dsh.mjs` 与上游 RC/正式版 tag 同步。
 # 允许面：只读 + vendor 内被 .gitignore 覆盖的构建产物（lib/、dist/、node_modules/）。
-# 唯一合法升 pin 逃生阀：仅限官方 `tools/repo/sync-dsh.mjs` 升 pin 流程显式传 `DSH_ALLOW_VENDOR_PIN_BUMP=1`。
+# 唯一合法升 pin 逃生阀：仅限官方 `tools/repo/sync-dsh.mjs` 升 pin 流程显式传 `DSH_ALLOW_VENDOR_PIN_BUMP=1`，
+#   且必须同时满足 index 内 `tools/lib/core/pin.mjs`、`AGENTS.md`、`tools/lib/core/compat-tags.json` 与暂存 gitlink SHA 对齐。
 set -eu
 
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-# 1. 拦暂存区触碰 vendor/dsh 子模块指针或路径（升 pin 须显式 DSH_ALLOW_VENDOR_PIN_BUMP=1）
+# 1. 拦暂存区触碰 vendor/dsh 子模块指针或路径
 staged_vendor="$(git diff --cached --name-only -- vendor/dsh 2>/dev/null || true)"
-if [ -n "$staged_vendor" ] && [ "${DSH_ALLOW_VENDOR_PIN_BUMP:-0}" != "1" ]; then
-  echo "BLOCK pre-commit: 禁止提交 vendor/dsh 改动（绝对铁律：vendor/dsh 只读零改动）。" >&2
-  echo "  暂存命中：$staged_vendor" >&2
-  echo "  正路：本包扩展 / 登记上游反哺；仅官方 sync-dsh.mjs 升 pin 时可传 DSH_ALLOW_VENDOR_PIN_BUMP=1。" >&2
-  exit 1
+if [ -n "$staged_vendor" ]; then
+  if [ "${DSH_ALLOW_VENDOR_PIN_BUMP:-0}" != "1" ]; then
+    echo "BLOCK pre-commit: 禁止提交 vendor/dsh 改动（P0 绝对铁律：vendor/dsh 零字节只读）。" >&2
+    echo "  暂存命中：$staged_vendor" >&2
+    echo "  正路：本包扩展 / 登记反哺；仅人类显性指令下可经 tools/repo/sync-dsh.mjs 与上游同步，并在提交时传 DSH_ALLOW_VENDOR_PIN_BUMP=1。" >&2
+    exit 1
+  fi
+
+  # 即使显式传了 DSH_ALLOW_VENDOR_PIN_BUMP=1，也必须核验与 sync-dsh 产物（pin.mjs / AGENTS.md / compat-tags.json）完全对齐
+  staged_sha="$(git ls-files --stage -- vendor/dsh | awk 'NR==1 { print $2 }')"
+  if ! printf '%s\n' "$staged_sha" | grep -Eq '^[0-9a-f]{40}$'; then
+    echo "BLOCK pre-commit: vendor/dsh 暂存条目不是有效 40 位 gitlink SHA（got: '$staged_sha'）。" >&2
+    exit 1
+  fi
+
+  pin_index="$(git show :tools/lib/core/pin.mjs 2>/dev/null || true)"
+  pin_sha="$(printf '%s\n' "$pin_index" | sed -n "s/.*expectedSha = '\([0-9a-f]\{40\}\)'.*/\1/p" | head -n 1)"
+  pin_tag="$(printf '%s\n' "$pin_index" | sed -n "s/.*expectedTag = '\([^']*\)'.*/\1/p" | head -n 1)"
+  if [ "$pin_sha" != "$staged_sha" ] || [ -z "$pin_tag" ]; then
+    echo "BLOCK pre-commit: DSH_ALLOW_VENDOR_PIN_BUMP=1 仅限完整 sync-dsh 升 pin；暂存区 vendor/dsh ($staged_sha) 与 :tools/lib/core/pin.mjs ($pin_sha / $pin_tag) 未对齐。" >&2
+    exit 1
+  fi
+  if ! printf '%s\n' "$pin_tag" | grep -Eq '^dsh-v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then
+    echo "BLOCK pre-commit: 升 pin tag '$pin_tag' 违反渠道规则（只认 dsh-v<x.y.z>[-rc.<n>]）。" >&2
+    exit 1
+  fi
+  agents_index="$(git show :AGENTS.md 2>/dev/null || true)"
+  if ! printf '%s\n' "$agents_index" | grep -Fq "tag \`$pin_tag\` = \`$staged_sha\`"; then
+    echo "BLOCK pre-commit: 暂存区 AGENTS.md §vendor 簿记未同步为 tag \`$pin_tag\` = \`$staged_sha\`。" >&2
+    exit 1
+  fi
+  compat_index="$(git show :tools/lib/core/compat-tags.json 2>/dev/null || true)"
+  if ! printf '%s\n' "$compat_index" | grep -Fq "\"$pin_tag\""; then
+    echo "BLOCK pre-commit: 暂存区 tools/lib/core/compat-tags.json 缺当前 tag \"$pin_tag\"。" >&2
+    exit 1
+  fi
 fi
 
-# 2. 拦 vendor/dsh 工作树任何受版本控制修改或未忽略脏文件
+# 2. 拦暂存区擅改 .gitmodules 指向非官方上游（按 path=vendor/dsh 反查真实 submodule 节名，防注释/别节混过）
+staged_gm="$(git diff --cached --name-only -- .gitmodules 2>/dev/null || true)"
+if [ -n "$staged_gm" ]; then
+  gm_section="$(git config --blob :.gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '$2 == "vendor/dsh" { sub(/^submodule\./, "", $1); sub(/\.path$/, "", $1); print $1; exit }')"
+  gm_url=""
+  if [ -n "$gm_section" ]; then
+    gm_url="$(git config --blob :.gitmodules --get "submodule.${gm_section}.url" 2>/dev/null || true)"
+  fi
+  if [ -z "$gm_section" ] || ! printf '%s\n' "$gm_url" | grep -Fq 'deepseek-ai/deepseek-harness'; then
+    echo "BLOCK pre-commit: 禁止修改 .gitmodules 偏离官方 upstream (deepseek-ai/deepseek-harness)。" >&2
+    exit 1
+  fi
+fi
+
+# 3. 拦 vendor/dsh 工作树任何受版本控制修改或未忽略脏文件（必须清掉 git commit 注入的 GIT_INDEX_FILE 等环境，否则子模块 status 会失败）
 if [ -e "$repo_root/vendor/dsh/.git" ]; then
-  dirty_vendor="$(git -C "$repo_root/vendor/dsh" status --porcelain 2>/dev/null || true)"
+  if ! dirty_vendor="$(
+    unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+    git -C "$repo_root/vendor/dsh" status --porcelain 2>&1
+  )"; then
+    echo "BLOCK pre-commit: 检查 vendor/dsh 工作树状态失败（fail-closed）。" >&2
+    printf '%s\n' "$dirty_vendor" >&2
+    exit 1
+  fi
   if [ -n "$dirty_vendor" ]; then
-    echo "BLOCK pre-commit: vendor/dsh 工作树不干净（绝对铁律：严禁改动 vendor/dsh 一字节）。" >&2
+    echo "BLOCK pre-commit: vendor/dsh 工作树不干净（P0 绝对铁律：严禁改动 vendor/dsh 一字节）。" >&2
     printf '%s\n' "$dirty_vendor" | head -n 5 >&2
     echo "  先清理还原 vendor/dsh 工作树，再重新提交。" >&2
     exit 1
