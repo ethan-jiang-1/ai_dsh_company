@@ -283,6 +283,8 @@ const REMOVED_CAPABILITY_PATTERNS: ReadonlyArray<{
   { capability: 'session_search', label: 'search past sessions prose', pattern: /\b(?:search|query)\s+past\s+sessions\b/gi },
 ]
 
+const SHELL_FENCE_LANGS = new Set(['', 'sh', 'bash', 'shell', 'zsh'])
+
 /** Find unnegated natural-language / CLI prescriptions for capabilities absent from `mountedTools`. */
 export function findRemovedCapabilityPromises(
   text: string,
@@ -291,10 +293,22 @@ export function findRemovedCapabilityPromises(
   const hits: Array<{ line: number; capability: string; label: string; excerpt: string }> = []
   const lines = text.split('\n')
   let inFence = false
+  let skipFence = false
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!
-    if (/^\s*(?:```|~~~)/.test(line)) { inFence = !inFence; continue }
-    if (inFence) continue
+    const fenceMatch = /^\s*(?:```|~~~)\s*([a-zA-Z0-9_-]*)/.exec(line)
+    if (fenceMatch !== null) {
+      if (!inFence) {
+        inFence = true
+        const lang = (fenceMatch[1] ?? '').toLowerCase()
+        skipFence = !SHELL_FENCE_LANGS.has(lang)
+      } else {
+        inFence = false
+        skipFence = false
+      }
+      continue
+    }
+    if (inFence && skipFence) continue
     for (const rule of REMOVED_CAPABILITY_PATTERNS) {
       if (mountedTools.has(rule.capability)) continue
       for (const m of line.matchAll(rule.pattern)) {
@@ -447,9 +461,11 @@ describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () =
     expect(researcher).not.toMatch(/search past sessions/i)
     expect(researcher).not.toMatch(/\bsession id\b/i)
 
-    // Positive negative-control on scanner itself (proves non-backticked prescriptions are caught & local negation works)
+    // Positive negative-control on scanner itself (proves non-backticked & fenced shell prescriptions are caught & local negation works)
     const noBash = new Set(['read', 'write'])
     expect(findRemovedCapabilityPromises('Run `node scripts/verdict-hash.mjs` to sign.', noBash).map(h => h.capability)).toEqual(['bash'])
+    expect(findRemovedCapabilityPromises('```sh\nnode <company-content>/../presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs --fix\n```', noBash).map(h => h.capability)).toEqual(['bash'])
+    expect(findRemovedCapabilityPromises('```json\n{"example":"node foo.mjs"}\n```', noBash)).toEqual([])
     expect(findRemovedCapabilityPromises('Use curl -sS https://example.com to inspect.', noBash).map(h => h.capability)).toEqual(['bash'])
     expect(findRemovedCapabilityPromises('You can search past sessions for prior context.', noBash).map(h => h.capability)).toEqual(['session_search'])
     expect(findRemovedCapabilityPromises('Never run node scripts/verdict-hash.mjs; use the tool instead.', noBash)).toEqual([])

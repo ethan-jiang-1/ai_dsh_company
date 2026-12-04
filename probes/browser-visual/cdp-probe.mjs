@@ -1011,12 +1011,37 @@ try {
         layoutFailures.push('e2e-selector-heartbeat: clicked Attention role="tab" but tabpanel did not activate AttentionTab content');
       }
 
-      // Real Chromium computed WCAG AA contrast audit (>= 4.5:1) in both Light & Dark themes on key company UI text surfaces
+      // Real Chromium computed WCAG AA contrast audit (>= 4.5:1) in both Light & Dark themes on leaf company UI text/Tag/tab/panel/dock surfaces
       const measureContrast = (themeName) => evaluate(`(() => {
-        const parseRgba = (str) => {
-          const m = /rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)(?:\\s*,\\s*(\\d+(?:\\.\\d+)?))?\\s*\\)/.exec(str ?? '');
-          if (!m) return null;
-          return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+        const scratchCanvas = document.createElement('canvas');
+        scratchCanvas.width = 1;
+        scratchCanvas.height = 1;
+        const scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+        const parseColor = (str) => {
+          const raw = (str ?? '').trim();
+          if (raw === '' || raw === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+          const rgb = /^rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)(?:\\s*[,/]\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
+          if (rgb) {
+            const aRaw = rgb[4];
+            const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
+            return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a };
+          }
+          const srgb = /^color\\(\\s*srgb\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)(?:\\s*\\/\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
+          if (srgb) {
+            const clamp255 = (v) => Math.max(0, Math.min(255, Number(v) * 255));
+            const aRaw = srgb[4];
+            const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
+            return { r: clamp255(srgb[1]), g: clamp255(srgb[2]), b: clamp255(srgb[3]), a };
+          }
+          if (scratchCtx) {
+            scratchCtx.clearRect(0, 0, 1, 1);
+            scratchCtx.fillStyle = '#010203';
+            scratchCtx.fillStyle = raw;
+            scratchCtx.fillRect(0, 0, 1, 1);
+            const [r, g, b, aByte] = scratchCtx.getImageData(0, 0, 1, 1).data;
+            return { r, g, b, a: aByte / 255 };
+          }
+          return null;
         };
         const blend = (fg, bg) => {
           const a = fg.a;
@@ -1031,7 +1056,7 @@ try {
           const chain = [];
           let cur = el;
           while (cur) {
-            const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+            const bg = parseColor(getComputedStyle(cur).backgroundColor);
             if (bg && bg.a > 0) chain.push(bg);
             cur = cur.parentElement;
           }
@@ -1049,21 +1074,43 @@ try {
           return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
         };
         const selectors = [
-          '.wk-hub-bar [role="tab"][aria-selected="true"]',
-          '[data-company-composer-dock]',
+          '.wk-hub-bar [role="tab"]',
+          '.wk-hub-body [data-tone]',
+          '.wk-hub-body button',
+          '.wk-hub-body h1, .wk-hub-body h2, .wk-hub-body h3, .wk-hub-body p, .wk-hub-body span, .wk-hub-body a',
+          '.wk-panel-title, .wk-panel-refresh, .wk-empty, .wk-error, .wk-meta',
+          '[data-company-composer-dock] button, [data-company-composer-dock] span',
+          '[data-company-role-chip], [data-company-req-chip]',
+          '[data-company-turn-tail] span, [data-company-turn-tail] button',
           '.wk-composer-status',
           '.wk-brand-name',
         ];
+        const hasVisibleTextChild = (el) => {
+          for (const child of el.children) {
+            const cr = child.getBoundingClientRect();
+            if (cr.width > 0 && cr.height > 0 && (child.textContent ?? '').trim() !== '') return true;
+          }
+          return false;
+        };
+        const seen = new Set();
         const checked = [];
         const issues = [];
+        const unparsed = [];
         for (const sel of selectors) {
           for (const el of document.querySelectorAll(sel)) {
+            if (seen.has(el)) continue;
+            seen.add(el);
             const rect = el.getBoundingClientRect();
             const text = (el.textContent ?? '').trim();
             if (rect.width <= 0 || rect.height <= 0 || text === '') continue;
+            if (hasVisibleTextChild(el)) continue;
             const cs = getComputedStyle(el);
-            const rawFg = parseRgba(cs.color);
-            if (!rawFg) continue;
+            if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+            const rawFg = parseColor(cs.color);
+            if (!rawFg) {
+              unparsed.push({ selector: sel, color: cs.color, text: text.slice(0, 32) });
+              continue;
+            }
             const bg = effectiveBg(el);
             const fg = rawFg.a < 1 ? blend(rawFg, bg) : rawFg;
             const c = Number(ratio(fg, bg).toFixed(2));
@@ -1080,14 +1127,17 @@ try {
             }
           }
         }
-        return { checkedCount: checked.length, issues };
+        return { checkedCount: checked.length, issues, unparsed };
       })()`);
       for (const theme of themes) {
         await applyTheme(theme);
         const contrastAudit = await measureContrast(theme);
-        layoutChecks.push({ surface: 'wcag-contrast', theme, ...(contrastAudit ?? { checkedCount: 0, issues: [] }) });
-        if ((contrastAudit?.checkedCount ?? 0) === 0) {
-          layoutFailures.push(`wcag-contrast ${theme}: checkedCount=0 (no visible company surfaces audited)`);
+        layoutChecks.push({ surface: 'wcag-contrast', theme, ...(contrastAudit ?? { checkedCount: 0, issues: [], unparsed: [] }) });
+        if ((contrastAudit?.checkedCount ?? 0) < 8) {
+          layoutFailures.push(`wcag-contrast ${theme}: checkedCount=${String(contrastAudit?.checkedCount ?? 0)} < 8 (company leaf text surfaces under-audited)`);
+        }
+        if (Array.isArray(contrastAudit?.unparsed) && contrastAudit.unparsed.length > 0) {
+          layoutFailures.push(`wcag-contrast ${theme}: unparsed computed colors ${JSON.stringify(contrastAudit.unparsed)}`);
         }
         if (Array.isArray(contrastAudit?.issues) && contrastAudit.issues.length > 0) {
           layoutFailures.push(`wcag-contrast ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(contrastAudit.issues)}`);

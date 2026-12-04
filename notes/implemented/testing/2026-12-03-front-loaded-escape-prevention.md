@@ -6,6 +6,8 @@ Status: implemented
 > Pin: `tests/client/company-panel-contract-generator.spec.ts`
 > Supersedes: 无
 
+> 注：面板生成器渲染路径与非反引号工具守卫已由 [2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test](2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) 升级取代。
+
 ## 问题
 
 仓库已有大量单点 `example` spec，但高逃逸密度集中在三类重复结构漏口：

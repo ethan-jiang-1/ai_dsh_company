@@ -28,7 +28,8 @@
  * (covered by `checks/lanes/ui-scene.entry.mjs --audit-layout`).
  */
 // 负例留证 2026-12-05：向 `company-tab-registration.ts` `baseHubInject` 临时注入静态 `t: data.t`（复现 BUG-483）⇒ 真 `SlotRenderer` 按 `{ ...kit, ...injected }` 覆盖 `kit.t`，`observedT` 在 `zh → en` 热切语言前后引用恒等（`tEn === tZh`），本 generator 立即报红；撤回后全绿。BUG-483
-import { act, createElement, type ComponentType } from 'react'
+// 负例留证 2026-12-05：注释 `company-resources.tsx` `setCheckState(null)`（复现 BUG-489）⇒ `mountCounts === 1` 真 `keepMounted` 切动议残留 `CHECK_OK_MOTION_A` 必红；注释 `workspace-text.ts` `loading` 重置 + `DeliverablesTab.tsx` `useEffect([sessionId])`（复现 BUG-394/BUG-517）⇒ 切会话残留 `"motion-a"` 搜索与筛选必红；恢复后全绿。BUG-489 BUG-517
+import { act, createElement, useEffect, type ComponentType } from 'react'
 import { afterEach, describe, expect } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { LocaleFace } from '@deepseek-ai/dsh-client-ui-slots'
@@ -172,6 +173,7 @@ function makeCatalogJson(slug: string, summary: string): string {
 interface PanelMountContext {
   readonly rt: SlotTestRuntime
   readonly observedT: Map<string, unknown>
+  readonly mountCounts: Map<string, number>
   readonly registerPanels: (panels: readonly DiscoveredPanel[]) => void
   readonly seedSession: (opts: {
     readonly id: SessionId
@@ -202,14 +204,19 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
   } as never)
 
   const observedT = new Map<string, unknown>()
+  const mountCounts = new Map<string, number>()
   return {
     rt,
     observedT,
+    mountCounts,
     registerPanels: (panels) => {
       for (const panel of panels) {
         const OriginalComp = panel.entry.component
         const ObservedComp: ComponentType<Record<string, unknown>> = (props) => {
           observedT.set(panel.key, props.t)
+          useEffect(() => {
+            mountCounts.set(panel.key, (mountCounts.get(panel.key) ?? 0) + 1)
+          }, [])
           return createElement(OriginalComp, props)
         }
         rt.slots.register({
@@ -514,43 +521,70 @@ describe('company panel contract generator (all registered panels × real SlotRe
     locale.setLocale('en')
     const panels = discoverCompanyPanels(slots)
 
-    // 1) ArchiveHubTab / DeliverablesTab: changing filter & search on session A must reset on keepMounted switch to session B
+    // 1) ArchiveHubTab / DeliverablesTab: changing filter & search on session A must reset on true keepMounted
+    //    sessionId switch (A → B → A) with ZERO unmount (verified via mountCounts === 1; same SessionRef keeps
+    //    SlotErrorBoundary key stable while ownerProps updates sessionId, matching HqLedgerView / keepMounted tab).
     const archivePanel = panels.find(p => p.key === 'dsh-company-pack/archive')
     expect(archivePanel).toBeDefined()
     const archHarness = await createRealRendererHarness(locale)
     archHarness.registerPanels([archivePanel!])
     const refA = await archHarness.seedSession({ id: sessA, title: 'KM A', cwd: '/tmp/ws-km-a', preset: 'ceo', retainedMain: true })
-    const refB = await archHarness.seedSession({ id: sessB, title: 'KM B', cwd: '/tmp/ws-km-b', preset: 'ceo', retainedMain: true })
+    await archHarness.seedSession({ id: sessB, title: 'KM B', cwd: '/tmp/ws-km-b', preset: 'ceo', retainedMain: true })
 
     const archView = archHarness.rt.renderSlot(
       'sidebar.right.pane.tab' as never,
-      buildOwnerProps({ panel: archivePanel!, sessionId: sessA }) as never,
+      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessA }), sessionId: sessA } as never,
       { entryKey: archivePanel!.key, session: refA },
     )
     await flushMicrotasks()
+    expect(archHarness.mountCounts.get(archivePanel!.key), 'ArchiveHubTab mounted once initially').toBe(1)
     expect(archView.container.textContent ?? '').toContain(markerA)
 
-    // Activate a restrictive filter (e.g. non-'all' filter button) on session A
+    // Activate BOTH a restrictive filter AND a search query on session A
     const filterButtonsA = [...archView.container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
     const nonAllBtn = filterButtonsA.find(b => b.getAttribute('aria-pressed') === 'false')
     expect(nonAllBtn, 'DeliverablesTab must expose selectable filter buttons').toBeDefined()
     await act(async () => { nonAllBtn!.click() })
+    const searchInputA = archView.container.querySelector<HTMLInputElement>('input')
+    expect(searchInputA, 'DeliverablesTab must expose a search input').not.toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(searchInputA, 'motion-a')
+      searchInputA!.dispatchEvent(new Event('input', { bubbles: true }))
+      searchInputA!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
     await flushMicrotasks()
     expect(nonAllBtn!.getAttribute('aria-pressed')).toBe('true')
+    expect(searchInputA!.value).toBe('motion-a')
 
-    // Switch session A → B WITHOUT unmounting (`keepMounted: true` semantics)
+    // Switch session A → B WITHOUT unmounting (same refA binding → mountCounts MUST stay 1)
     archView.update(
-      buildOwnerProps({ panel: archivePanel!, sessionId: sessB }) as never,
-      { entryKey: archivePanel!.key, session: refB },
+      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessB }), sessionId: sessB } as never,
+      { entryKey: archivePanel!.key, session: refA },
     )
     await flushMicrotasks()
+    expect(archHarness.mountCounts.get(archivePanel!.key), 'ArchiveHubTab must NOT unmount across A → B switch').toBe(1)
     const afterSwitchText = archView.container.textContent ?? ''
     expect(afterSwitchText, 'session B deliverables must be visible after keepMounted switch').toContain(markerB)
     expect(afterSwitchText, 'session A deliverables must not bleed into session B').not.toContain(markerA)
     const filterButtonsB = [...archView.container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
     expect(filterButtonsB[0]?.getAttribute('aria-pressed'), 'DeliverablesTab filter must reset to first/all on session switch').toBe('true')
+    const searchInputB = archView.container.querySelector<HTMLInputElement>('input')
+    expect(searchInputB?.value, 'DeliverablesTab search query must reset on session switch').toBe('')
 
-    // 2) MotionDossierTab: running a check on motion-a must reset on keepMounted address switch to motion-b
+    // Round-trip B → A WITHOUT unmounting (mountCounts MUST still be 1 and filter/search stay clean)
+    archView.update(
+      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessA }), sessionId: sessA } as never,
+      { entryKey: archivePanel!.key, session: refA },
+    )
+    await flushMicrotasks()
+    expect(archHarness.mountCounts.get(archivePanel!.key), 'ArchiveHubTab must NOT unmount across B → A round-trip').toBe(1)
+    expect(archView.container.textContent ?? '').toContain(markerA)
+    const filterButtonsReturn = [...archView.container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+    expect(filterButtonsReturn[0]?.getAttribute('aria-pressed'), 'DeliverablesTab filter stays reset on B → A round-trip').toBe('true')
+    expect(archView.container.querySelector<HTMLInputElement>('input')?.value).toBe('')
+
+    // 2) MotionDossierTab: running a check on motion-a must reset on keepMounted address switch (motion-a → motion-b → motion-a)
     const motionPanel = panels.find(p => p.key.includes('motion'))
     expect(motionPanel).toBeDefined()
     const motionHarness = await createRealRendererHarness(locale)
@@ -562,6 +596,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
       { entryKey: motionPanel!.key, session: mRefA },
     )
     await flushMicrotasks()
+    expect(motionHarness.mountCounts.get(motionPanel!.key), 'MotionDossierTab mounted once initially').toBe(1)
     const checkBtn = motionView.container.querySelector<HTMLButtonElement>('[data-motion-check]')
     expect(checkBtn, 'MotionDossierTab must expose check buttons').not.toBeNull()
     await act(async () => { checkBtn!.click() })
@@ -574,9 +609,20 @@ describe('company panel contract generator (all registered panels × real SlotRe
       { entryKey: motionPanel!.key, session: mRefA },
     )
     await flushMicrotasks()
+    expect(motionHarness.mountCounts.get(motionPanel!.key), 'MotionDossierTab must NOT unmount across motion-a → motion-b').toBe(1)
     const motionBText = motionView.container.textContent ?? ''
     expect(motionBText).toContain('motion-b')
     expect(motionBText, 'motion-a check result must reset when address changes on keepMounted tab').not.toContain('CHECK_OK_MOTION_A')
+
+    // Round-trip motion-b → motion-a WITHOUT unmounting (`CHECK_OK_MOTION_A` must NOT reappear stale)
+    motionView.update(
+      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-a' }) as never,
+      { entryKey: motionPanel!.key, session: mRefA },
+    )
+    await flushMicrotasks()
+    expect(motionHarness.mountCounts.get(motionPanel!.key), 'MotionDossierTab must NOT unmount across motion-b → motion-a').toBe(1)
+    expect(motionView.container.textContent ?? '').toContain('motion-a')
+    expect(motionView.container.textContent ?? '', 'stale check result must not linger on motion-b → motion-a round-trip').not.toContain('CHECK_OK_MOTION_A')
   })
 
   clientTest('out-of-order delayed RPC response from session A never contaminates session B across data-loading tabs', async ({ mock, start }) => {

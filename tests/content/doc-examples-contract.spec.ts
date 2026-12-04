@@ -160,6 +160,13 @@ describe('Doc-as-Test: shipped content handbook, templates, and fenced examples 
     const mdFiles = walkMarkdown(CONTENT_DIR)
     expect(mdFiles.length, 'must scan full content/**/*.md tree').toBeGreaterThan(40)
 
+    const productTypeIds = new Set(
+      readdirSync(join(CONTENT_DIR, 'product-types'), { withFileTypes: true })
+        .filter(e => e.isDirectory())
+        .map(e => e.name.toLowerCase()),
+    )
+    expect(productTypeIds.size, 'must discover real shipped product-types from content/product-types/').toBeGreaterThanOrEqual(2)
+
     let validatedJsonBlocks = 0
     let validatedMetaBlocks = 0
     const failures: string[] = []
@@ -180,14 +187,17 @@ describe('Doc-as-Test: shipped content handbook, templates, and fenced examples 
           }
           continue
         }
-        if (/^(?:slug|productType|deliveryMode):/m.test(block.body) && !block.body.includes('<')) {
-          validatedMetaBlocks += 1
+        if (/^(?:slug|productType|deliveryMode|type):/m.test(block.body) && !block.body.includes('<')) {
           const parsed = parseMeta(block.body)
-          if (parsed.fields.size === 0) {
-            failures.push(`${rel}:${String(block.line)} meta-like fence parsed 0 fields`)
+          const rawType = (parsed.fields.get('type') ?? '').trim().toLowerCase()
+          if (parsed.fields.has('type') && productTypeIds.has(rawType)) {
+            failures.push(`${rel}:${String(block.line)} meta fence uses 'type: ${rawType}' for a productType id instead of 'productType:'`)
           }
-          if (parsed.fields.has('type') && /^(?:business-software|hardware|iot|saas)$/i.test(parsed.fields.get('type') ?? '')) {
-            failures.push(`${rel}:${String(block.line)} meta fence uses 'type:' for a productType id instead of 'productType:'`)
+          if (/^(?:slug|productType|deliveryMode):/m.test(block.body)) {
+            validatedMetaBlocks += 1
+            if (parsed.fields.size === 0) {
+              failures.push(`${rel}:${String(block.line)} meta-like fence parsed 0 fields`)
+            }
           }
         }
       }

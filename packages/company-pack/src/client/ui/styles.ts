@@ -155,7 +155,7 @@ const CSS = `
   font-weight: 500;
 }
 .wk-view-body { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
-.wk-meta { color: var(--dsw-alias-label-tertiary); font-size: 12px; }
+.wk-meta { color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .wk-error { color: var(--dsw-alias-state-error-primary); font-size: 13px; }
 .wk-section-title { font-size: 13px; font-weight: 500; margin: 14px 0 6px; }
 
@@ -1556,6 +1556,9 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   font-size: 11.5px;
   font-weight: 500;
   color: var(--dsw-alias-label-secondary);
+}
+.wk-turn-tail-meta [data-tone='info'] {
+  color: color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, var(--dsw-alias-label-primary));
 }
 .wk-turn-tail-actions {
   display: inline-flex;

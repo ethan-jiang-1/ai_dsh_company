@@ -505,7 +505,7 @@
 | 493 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:353；tests/host/delegation/company-session-pulse.spec.ts:375 |
 | 494 | 2026-12-04 | tests/host/commands/prd-gate.spec.ts:388 |
 | 495 | 2026-12-04 | tests/lib/docs/prd-check.spec.ts:503 |
-| 496 | 2026-12-04 | tests/presets/tool-surface-consistency.spec.ts:445 |
+| 496 | 2026-12-04 | tests/presets/tool-surface-consistency.spec.ts:459 |
 | 497 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:674 |
 | 498 | 2026-12-04 | tests/host/cultivation/cultivation-context.spec.ts:296 |
 | 499 | 2026-12-04 | tests/host/cultivation/cultivation-context.spec.ts:335 |
@@ -529,7 +529,7 @@
 | 517 | 2026-12-04 | tests/client/tabs/deliverables-tab-states.spec.ts:678 |
 | 518 | 2026-12-04 | tests/client/data/workspace-text.spec.ts:236；tests/client/wiring/title-state.spec.ts:49 |
 | 519 | 2026-12-04 | tests/content/doc-examples-contract.spec.ts:104；tests/presets/product-type-coverage.spec.ts:79 |
-| 520 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:405；tests/presets/tool-surface-consistency.spec.ts:445 |
+| 520 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:405；tests/presets/tool-surface-consistency.spec.ts:459 |
 | 521 | 2026-12-04 | tests/presets/presets.spec.ts:738 |
 | 522 | 2026-12-04 | tests/client/ux/company-resources.spec.ts:912 |
 | 523 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:455；tests/host/run-bundle/for-each-agent.spec.ts:162 |

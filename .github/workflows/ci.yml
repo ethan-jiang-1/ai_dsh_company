@@ -1,7 +1,7 @@
 # CI 穷举与增量质量档（enforcement 通道第二档，2026-09-27 立；2026-11-28 补齐类型/lint/测试与真挂载）：
 # - verify-and-typecheck（Ubuntu，每次 push/PR）：全量结构门禁 + 门禁自测 + vendor 类型构建 + pack 构建 + 全量 typecheck + lint + dup；
-# - macos-test-and-mount（macOS）：跑全量 setup + keyless 回归（pnpm test），且当改动触及 packages/company-pack/**、checks/lanes/** 或工作流自身时，
-#   安装 Chromium 并经 company --install-only 实跑 preset.entry.mjs + client-load.entry.mjs。
+# - macos-test-and-mount（macOS）：跑全量 setup + keyless 回归（pnpm test），且当改动触及 packages/company-pack/**、checks/lanes/**、probes/browser-visual/** 或工作流自身时，
+#   安装 Chromium 并经 company --install-only 实跑 preset.entry.mjs + client-load.entry.mjs + ui-scene.entry.mjs（--isolated --audit-layout --slash-check 与 --lang en）。
 name: ci
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
               CHANGED="$(git diff --name-only "$BEFORE" "${{ github.sha }}" 2>/dev/null || echo 'packages/company-pack/')"
             fi
           fi
-          if printf '%s\n' "$CHANGED" | grep -Eq '^(packages/company-pack/|checks/lanes/|\.github/workflows/)'; then
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(packages/company-pack/|checks/lanes/|probes/browser-visual/|\.github/workflows/)'; then
             echo "run_mount=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_mount=false" >> "$GITHUB_OUTPUT"
