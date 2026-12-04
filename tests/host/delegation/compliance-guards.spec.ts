@@ -136,6 +136,10 @@ async function flushInjectTick(): Promise<void> {
   await new Promise(resolve => setImmediate(resolve))
 }
 
+function emitAgentCreated(host: Context, agent: unknown): void {
+  ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent })
+}
+
 async function callTool(host: Context, agent: Agent, name: string, args: Record<string, unknown> = {}) {
   const result = await host.tools.execute({
     signal: new AbortController().signal,
@@ -165,11 +169,11 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const researcher = await createScopedAgent(env, { id: 'a-res', preset: 'worker-researcher', cwd: workspace })
     const ceo = await createScopedAgent(env, { id: 'a-ceo', preset: 'ceo', cwd: workspace })
 
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: cfo.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: standard.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: researcher.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: ceo.agent })
+    emitAgentCreated(host, cfo.agent)
+    emitAgentCreated(host, vpEng.agent)
+    emitAgentCreated(host, standard.agent)
+    emitAgentCreated(host, researcher.agent)
+    emitAgentCreated(host, ceo.agent)
     await flushInjectTick()
 
     const vpEngSchemas = host.tools.schemas(vpEng.agent).map(t => t.name)
@@ -222,9 +226,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
       const agentCtx = host.extend()
       const pluginFiber = await host.plugin(registerRoleToolDiet)
       agentCtx.provide('tools', toolsService as never)
-      ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', {
-        agent: { ctx: agentCtx },
-      })
+      emitAgentCreated(host, { ctx: agentCtx })
       await flushInjectTick()
       await pluginFiber.dispose()
       await host.fiber.dispose()
@@ -255,8 +257,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const vpEng = await createScopedAgent(env, { id: 's-eng', preset: 'vp-eng', cwd: workspace })
     const cmoTeammate = await createScopedAgent(env, { id: 's-tm-cmo', preset: 'ceo', cwd: workspace, teammateName: 'cmo' })
 
-    const emit = (agent: Agent) =>
-      (host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent })
+    const emit = (agent: Agent) => emitAgentCreated(host, agent)
     emit(ceo.agent)
     emit(cmo.agent)
     emit(vpEng.agent)
@@ -317,7 +318,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
 
     // Direct omitted cwd fails closed on drafts/prd.md while still blocking `drafts/../final.md`
     const noCwdAgent = await createScopedAgent(env, { id: 's-nocwd', preset: 'vp-eng', cwd: '' })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: noCwdAgent.agent })
+    emitAgentCreated(host, noCwdAgent.agent)
     await flushInjectTick()
     const noCwdFinal = await callTool(host, noCwdAgent.agent, 'write', { path: '.dsh-company/deliverables/m1/drafts/../final.md' })
     expect(noCwdFinal.isError).toBe(true)
@@ -379,8 +380,8 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const pluginFiber = await host.plugin(registerComplianceGuards)
     disposers.push(() => pluginFiber.dispose())
 
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: ceo.agent })
+    emitAgentCreated(host, vpEng.agent)
+    emitAgentCreated(host, ceo.agent)
     await flushInjectTick()
 
     // 模拟 vp-eng `cd` 进交付目录写相对路径 `final.md` 和 `drafts/prd.md`
@@ -428,9 +429,9 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const vpEng = await createScopedAgent(env, { id: 's-ql-eng', preset: 'vp-eng', cwd: workspace })
     const cfo = await createScopedAgent(env, { id: 's-ql-cfo', preset: 'cfo', cwd: workspace })
     const verifier = await createScopedAgent(env, { id: 's-ql-ver', preset: 'quality-loop-verifier', cwd: workspace })
-    ;(host as unknown as { emit(ev: string, p: unknown): void }).emit('agent/created', { agent: vpEng.agent })
-    ;(host as unknown as { emit(ev: string, p: unknown): void }).emit('agent/created', { agent: cfo.agent })
-    ;(host as unknown as { emit(ev: string, p: unknown): void }).emit('agent/created', { agent: verifier.agent })
+    emitAgentCreated(host, vpEng.agent)
+    emitAgentCreated(host, cfo.agent)
+    emitAgentCreated(host, verifier.agent)
     await flushInjectTick()
 
     expect(host.tools.schemas(vpEng.agent).map(s => s.name)).toContain('quality_loop_verdict_hash')
@@ -604,9 +605,9 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const pluginFiber = await host.plugin(registerComplianceGuards)
     disposers.push(() => pluginFiber.dispose())
 
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: ceo.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: cmo.agent })
-    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
+    emitAgentCreated(host, ceo.agent)
+    emitAgentCreated(host, cmo.agent)
+    emitAgentCreated(host, vpEng.agent)
     await flushInjectTick()
 
     // BUG-527：即使 workingDirectory 被切到没有 org.md 的 outsideWs，CEO 仍按 header.cwd 所属盘拦截未编入的 cmo

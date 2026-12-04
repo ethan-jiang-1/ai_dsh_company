@@ -15,20 +15,65 @@ import {
 import { registerWaveS4Ux } from '../../../packages/company-pack/src/client/ux/register-s4-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import { asSessionId, v4ToolCallEvent, v4ToolResultEvent } from '../../support/dsh-contract-fixtures.ts'
 
+type MatchInput = Parameters<typeof companyTurnSummaryDefinition.match>[0]
+type StartCtx = Parameters<typeof companyTurnSummaryDefinition.start>[0]
 type StartInput = Parameters<typeof companyTurnSummaryDefinition.start>[1]
+type StartMeta = Parameters<typeof companyTurnSummaryDefinition.start>[2]
+type UpdateStateWrap = Parameters<typeof companyTurnSummaryDefinition.update>[0]
 type UpdateInput = Parameters<typeof companyTurnSummaryDefinition.update>[1]
+type TurnSummaryState = ReturnType<typeof companyTurnSummaryDefinition.start>
 type TurnProp = ComponentProps<typeof CompanyTurnTailCard>['turn']
+type CardProps = ComponentProps<typeof CompanyTurnTailCard>
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<CompanyKey, string>) =>
+const makeT = (dict: Record<CompanyKey, string>): CompanyT =>
   ((key: CompanyKey, params?: Record<string, string | number>) => {
     const raw = dict[key]
     return params === undefined
       ? raw
       : raw.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
-  }) as unknown as CompanyT
+  }) as CompanyT
+
+function matchEvt(event: object) {
+  return companyTurnSummaryDefinition.match(event as MatchInput)
+}
+
+function startTurn(event: object): TurnSummaryState {
+  return companyTurnSummaryDefinition.start({} as StartCtx, { event } as StartInput, {} as StartMeta)
+}
+
+function updateTurn(state: TurnSummaryState, event: object): TurnSummaryState {
+  return companyTurnSummaryDefinition.update({ state } as UpdateStateWrap, { event } as UpdateInput)
+}
+
+function buildLoc(state: TurnSummaryState, location: 'turn' | 'message', prev: unknown) {
+  return companyTurnSummaryDefinition.buildLocationData?.(
+    { state } as UpdateStateWrap,
+    location as Parameters<NonNullable<typeof companyTurnSummaryDefinition.buildLocationData>>[1],
+    prev as Parameters<NonNullable<typeof companyTurnSummaryDefinition.buildLocationData>>[2],
+  )
+}
+
+function makeTurnProp(entries: ReadonlyArray<readonly [string, unknown]> = []): TurnProp {
+  return { data: new Map(entries) } as unknown as TurnProp
+}
+
+function makeCardProps(overrides: {
+  readonly turn: TurnProp
+  readonly openOps: () => void
+  readonly openArchive: () => void
+  readonly t: CompanyT
+  readonly sessionId?: string
+  readonly useSessions?: unknown
+}): CardProps {
+  return {
+    ...overrides,
+    ...(overrides.sessionId === undefined ? {} : { sessionId: asSessionId(overrides.sessionId) }),
+  } as unknown as CardProps
+}
 
 describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
   it('recognizes company tools and accumulates turn summary without touching uiConversation.groups', () => {
@@ -45,49 +90,37 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     expect(isCompanyTurnTool('team_task_get')).toBe(false)
 
     const startEvt = { type: 'turn/start', seq: 1, time: 100, data: { turn: 3 } }
-    const callEvt = { type: 'tool/call', seq: 2, time: 101, data: { turn: 3, callId: 'c1', name: 'request_signoff', arguments: '{}' } }
-    const delegEvt = { type: 'tool/call', seq: 3, time: 102, data: { turn: 3, callId: 'c2', name: 'vp_eng', arguments: '{}' } }
-    const teamEvt = { type: 'tool/call', seq: 31, time: 102, data: { turn: 3, callId: 'c2b', name: 'spawn_teammate', arguments: '{}' } }
-    const presentEvt = { type: 'tool/call', seq: 32, time: 102, data: { turn: 3, callId: 'c2c', name: 'present', arguments: '{}' } }
-    const bashEvt = { type: 'tool/call', seq: 4, time: 103, data: { turn: 3, callId: 'c3', name: 'bash', arguments: '{}' } }
+    const callEvt = v4ToolCallEvent({ seq: 2, time: 101, turn: 3, callId: 'c1', name: 'request_signoff' })
+    const delegEvt = v4ToolCallEvent({ seq: 3, time: 102, turn: 3, callId: 'c2', name: 'vp_eng' })
+    const teamEvt = v4ToolCallEvent({ seq: 31, time: 102, turn: 3, callId: 'c2b', name: 'spawn_teammate' })
+    const presentEvt = v4ToolCallEvent({ seq: 32, time: 102, turn: 3, callId: 'c2c', name: 'present' })
+    const bashEvt = v4ToolCallEvent({ seq: 4, time: 103, turn: 3, callId: 'c3', name: 'bash' })
 
-    expect(companyTurnSummaryDefinition.match(startEvt as never)).toEqual({ id: '3', role: 'start' })
-    expect(companyTurnSummaryDefinition.match(callEvt as never)).toEqual({ id: '3', role: 'update' })
-    expect(companyTurnSummaryDefinition.match(bashEvt as never)).toBeNull()
-    expect(companyTurnSummaryDefinition.match({ type: 'tool/result', seq: 9, time: 109, data: { turn: 3 } } as never)).toEqual({ id: '3', role: 'update' })
-    expect(companyTurnSummaryDefinition.match({ type: 'tool/result', surfaceOp: { op: 'replace', startSeq: 1, endSeq: 2 }, seq: 9, time: 109, data: { turn: 3 } } as never)).toBeNull()
-    expect(companyTurnSummaryDefinition.match({ type: 'assistant/text', seq: 10, time: 110, data: {} } as never)).toBeNull()
-    expect(() => companyTurnSummaryDefinition.start({} as never, { event: callEvt } as unknown as StartInput, {} as never)).toThrow()
+    expect(matchEvt(startEvt)).toEqual({ id: '3', role: 'start' })
+    expect(matchEvt(callEvt)).toEqual({ id: '3', role: 'update' })
+    expect(matchEvt(bashEvt)).toBeNull()
+    expect(matchEvt(v4ToolResultEvent({ seq: 9, time: 109, turn: 3, toolCallId: 'c1' }))).toEqual({ id: '3', role: 'update' })
+    expect(matchEvt({ type: 'tool/result', surfaceOp: { op: 'replace', startSeq: 1, endSeq: 2 }, seq: 9, time: 109, data: { turn: 3 } })).toBeNull()
+    expect(matchEvt({ type: 'assistant/text', seq: 10, time: 110, data: {} })).toBeNull()
+    expect(() => startTurn(callEvt)).toThrow()
 
-    let state = companyTurnSummaryDefinition.start({} as never, { event: startEvt } as unknown as StartInput, {} as never)
-    expect(companyTurnSummaryDefinition.buildLocationData?.({ state } as never, 'turn', null)).toBeNull()
-    expect(companyTurnSummaryDefinition.buildLocationData?.({ state } as never, 'message' as never, null)).toBeNull()
-    state = companyTurnSummaryDefinition.update({ state } as never, { event: bashEvt } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, { event: callEvt } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, { event: delegEvt } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, { event: teamEvt } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, { event: presentEvt } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, { event: { type: 'assistant/text', seq: 4, time: 103, data: {} } } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, {
-      event: { type: 'tool/result', seq: 5, time: 104, data: { turn: 3, message: { source: { callId: 'c1' } } } },
-    } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, {
-      event: { type: 'tool/result', seq: 51, time: 104, data: { turn: 3, message: { source: { callId: 'c1' } } } },
-    } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, {
-      event: { type: 'tool/result', seq: 52, time: 104, data: { turn: 3, message: { source: { callId: 'unknown-call' } } } },
-    } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, {
-      event: { type: 'tool/result', seq: 6, time: 105, data: { turn: 3, message: { source: { callId: 'c2' } } } },
-    } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, {
-      event: { type: 'tool/result', seq: 7, time: 106, data: { turn: 3, message: { source: { callId: 'c2b' } } } },
-    } as unknown as UpdateInput)
-    state = companyTurnSummaryDefinition.update({ state } as never, {
-      event: { type: 'tool/result', seq: 8, time: 107, data: { turn: 3, message: { source: { callId: 'c2c' } } } },
-    } as unknown as UpdateInput)
+    let state = startTurn(startEvt)
+    expect(buildLoc(state, 'turn', null)).toBeNull()
+    expect(buildLoc(state, 'message', null)).toBeNull()
+    state = updateTurn(state, bashEvt)
+    state = updateTurn(state, callEvt)
+    state = updateTurn(state, delegEvt)
+    state = updateTurn(state, teamEvt)
+    state = updateTurn(state, presentEvt)
+    state = updateTurn(state, { type: 'assistant/text', seq: 4, time: 103, data: {} })
+    state = updateTurn(state, v4ToolResultEvent({ seq: 5, time: 104, turn: 3, toolCallId: 'c1' }))
+    state = updateTurn(state, v4ToolResultEvent({ seq: 51, time: 104, turn: 3, toolCallId: 'c1' }))
+    state = updateTurn(state, v4ToolResultEvent({ seq: 52, time: 104, turn: 3, toolCallId: 'unknown-call' }))
+    state = updateTurn(state, v4ToolResultEvent({ seq: 6, time: 105, turn: 3, toolCallId: 'c2' }))
+    state = updateTurn(state, v4ToolResultEvent({ seq: 7, time: 106, turn: 3, toolCallId: 'c2b' }))
+    state = updateTurn(state, v4ToolResultEvent({ seq: 8, time: 107, turn: 3, toolCallId: 'c2c' }))
 
-    const loc = companyTurnSummaryDefinition.buildLocationData?.({ state } as never, 'turn', null)
+    const loc = buildLoc(state, 'turn', null)
     expect(loc).toEqual({
       kind: 'turn',
       turn: 3,
@@ -100,24 +133,22 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
         hasDeliverable: true,
       },
     })
-    expect(companyTurnSummaryDefinition.buildLocationData?.({ state } as never, 'turn', loc ?? null)).toBe(loc)
+    expect(buildLoc(state, 'turn', loc ?? null)).toBe(loc)
   })
 
   it('renders null for plain non-company turns and renders tags + navigation for company turns (zh/en clean)', async () => {
-    const emptyTurn = { data: new Map() } as unknown as TurnProp
+    const emptyTurn = makeTurnProp()
     expect(selectCompanyTurnSummary(emptyTurn)).toBeNull()
 
-    const companyTurn = {
-      data: new Map([
-        [COMPANY_TURN_SUMMARY_KIND, {
-          turn: 2,
-          completedTools: ['request_signoff', 'vp_eng', 'present'],
-          hasSignoff: true,
-          hasDelegation: true,
-          hasDeliverable: true,
-        }],
-      ]),
-    } as unknown as TurnProp
+    const companyTurn = makeTurnProp([
+      [COMPANY_TURN_SUMMARY_KIND, {
+        turn: 2,
+        completedTools: ['request_signoff', 'vp_eng', 'present'],
+        hasSignoff: true,
+        hasDelegation: true,
+        hasDeliverable: true,
+      }],
+    ])
 
     const openOps = vi.fn()
     const openArchive = vi.fn()
@@ -126,22 +157,22 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     const root = createRoot(host)
 
     await act(async () => {
-      root.render(createElement(CompanyTurnTailCard, {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
         turn: emptyTurn,
         openOps,
         openArchive,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
+      })))
     })
     expect(host.querySelector('[data-company-turn-tail]')).toBeNull()
 
     await act(async () => {
-      root.render(createElement(CompanyTurnTailCard, {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
         turn: companyTurn,
         openOps,
         openArchive,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
+      })))
     })
     expect(host.querySelector('[data-company-turn-tail]')).not.toBeNull()
     expect(host.textContent).toContain('3')
@@ -160,23 +191,21 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       ['deliverable', { hasSignoff: false, hasDelegation: false, hasDeliverable: true }],
       ['delegation', { hasSignoff: false, hasDelegation: true, hasDeliverable: false }],
     ] as const) {
-      const toneTurn = {
-        data: new Map([[COMPANY_TURN_SUMMARY_KIND, { turn: 4, completedTools: ['vp_eng'], ...flags }]]),
-      } as unknown as TurnProp
+      const toneTurn = makeTurnProp([[COMPANY_TURN_SUMMARY_KIND, { turn: 4, completedTools: ['vp_eng'], ...flags }]])
       await act(async () => {
-        root.render(createElement(CompanyTurnTailCard, { turn: toneTurn, openOps, openArchive, t: makeT(zh) } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
+        root.render(createElement(CompanyTurnTailCard, makeCardProps({ turn: toneTurn, openOps, openArchive, t: makeT(zh) })))
       })
       expect(host.querySelector(`[data-milestone-tone="${label}"]`)).not.toBeNull()
     }
 
     // English copy clean of CJK
     await act(async () => {
-      root.render(createElement(CompanyTurnTailCard, {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
         turn: companyTurn,
         openOps,
         openArchive,
         t: makeT(en),
-      } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
+      })))
     })
     expect(host.textContent).toContain('Progress: 3 team actions completed')
     expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
@@ -195,7 +224,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       })
       const sidebar = harness.provideSidebarRight({ initialMounted: undefined, onOpenTab: openTab })
       const selectPanel = vi.fn(() => {
-        sidebar.setMounted('s-restored' as never)
+        sidebar.setMounted(asSessionId('s-restored'))
       })
       harness.provideLayout(selectPanel)
 
@@ -237,9 +266,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
 
 // 负例留证 2026-11-28：TurnTail 误读 event.surface、计入 isError 失败、按 toolName 压扁并行数且普通会话调 present 误弹（BUG-417）；全修即绿。BUG-417
   it('BUG-417：跳过 isError=true、按 callId 累计并行次数、并对非公司会话隐藏', async () => {
-    let state = companyTurnSummaryDefinition.start({} as never, {
-      event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } },
-    } as unknown as StartInput, {} as never)
+    let state = startTurn({ type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } })
 
     const tools: Array<{ id: string; name: string; err: boolean }> = [
       { id: 'c1', name: 'spawn_teammate', err: false },
@@ -249,15 +276,11 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
       { id: 'c-fail', name: 'request_signoff', err: true },
     ]
     for (const item of tools) {
-      state = companyTurnSummaryDefinition.update({ state } as never, {
-        event: { type: 'tool/call', seq: 2, time: 2, data: { turn: 1, callId: item.id, name: item.name, arguments: '{}' } },
-      } as unknown as UpdateInput)
-      state = companyTurnSummaryDefinition.update({ state } as never, {
-        event: { type: 'tool/result', seq: 3, time: 3, data: { turn: 1, message: { isError: item.err, source: { callId: item.id } } } },
-      } as unknown as UpdateInput)
+      state = updateTurn(state, v4ToolCallEvent({ seq: 2, time: 2, turn: 1, callId: item.id, name: item.name }))
+      state = updateTurn(state, v4ToolResultEvent({ seq: 3, time: 3, turn: 1, toolCallId: item.id, isError: item.err }))
     }
 
-    const loc = companyTurnSummaryDefinition.buildLocationData?.({ state } as never, 'turn', null)
+    const loc = buildLoc(state, 'turn', null)
     expect(loc).toMatchObject({
       key: COMPANY_TURN_SUMMARY_KIND,
       value: {
@@ -272,19 +295,17 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     const root = createRoot(host)
     const plainSessions = <S,>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
       sel({ projectionsBySession: { 's-plain': { values: {} } } })
-    const presentTurn = {
-      data: new Map([[COMPANY_TURN_SUMMARY_KIND, { turn: 1, completedTools: ['present'], hasSignoff: false, hasDelegation: false, hasDeliverable: true }]]),
-    } as unknown as TurnProp
+    const presentTurn = makeTurnProp([[COMPANY_TURN_SUMMARY_KIND, { turn: 1, completedTools: ['present'], hasSignoff: false, hasDelegation: false, hasDeliverable: true }]])
 
     await act(async () => {
-      root.render(createElement(CompanyTurnTailCard, {
-        sessionId: 's-plain' as never,
-        useSessions: plainSessions as never,
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
+        sessionId: 's-plain',
+        useSessions: plainSessions,
         turn: presentTurn,
         openOps: vi.fn(),
         openArchive: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof CompanyTurnTailCard>))
+      })))
     })
     expect(host.querySelector('[data-company-turn-tail]')).toBeNull()
 

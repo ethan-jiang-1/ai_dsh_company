@@ -47,11 +47,33 @@ const CULTIVATION_COPY = cultivationCopyFor('zh')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<CompanyKey, string>) =>
+const makeT = (dict: Record<CompanyKey, string>): CompanyT =>
   ((key: CompanyKey, params?: Record<string, string | number>) => {
     const template = dict[key]
     return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, n: string) => String(params[n] ?? ''))
-  }) as unknown as CompanyT
+  }) as CompanyT
+
+type HqIconProps = ComponentProps<typeof CompanyHqIcon>
+type HqPageProps = ComponentProps<typeof CompanyHqPage>
+type HqSlotProps = ComponentProps<typeof HqCultivationConversationSlot>
+type HqLooseKeys =
+  | 'useSessions'
+  | 'useWorkspaces'
+  | 'useHqSection'
+  | 'useAttentionItems'
+  | 'useCultivationRole'
+  | 'sessions'
+  | 'cultivationFiles'
+  | 'readLedger'
+  | 'readCatalog'
+  | 'contextSources'
+  | 'renderSlot'
+  | 'pageHistory'
+type HqPageTestInput = { [K in keyof HqPageProps]?: K extends HqLooseKeys ? unknown : HqPageProps[K] }
+const hqIconProps = (p: Partial<HqIconProps>): HqIconProps => p as HqIconProps
+const hqPageProps = (p: HqPageTestInput): HqPageProps => p as HqPageProps
+const hqSlotProps = (p: { readonly sessionId?: string; readonly useSession?: unknown; readonly useSessions?: unknown; readonly useConversation?: unknown; readonly renderFactorySlot: unknown }): HqSlotProps => p as unknown as HqSlotProps
+const passthroughSessionProvider = (({ children }: { children?: ReactNode }) => children) as unknown as HqPageProps['SessionProvider']
 
 beforeEach(() => {
   localStorage.clear()
@@ -64,12 +86,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const root = createRoot(host)
 
     act(() => {
-      root.render(createElement(CompanyHqIcon, { size: 18, active: true } as unknown as ComponentProps<typeof CompanyHqIcon>))
+      root.render(createElement(CompanyHqIcon, hqIconProps({ size: 18, active: true })))
     })
     expect(host.querySelector('[data-company-hq-icon="active"]')).not.toBeNull()
 
     act(() => {
-      root.render(createElement(CompanyHqIcon, { size: 16, active: false } as unknown as ComponentProps<typeof CompanyHqIcon>))
+      root.render(createElement(CompanyHqIcon, hqIconProps({ size: 16, active: false })))
     })
     expect(host.querySelector('[data-company-hq-icon="idle"]')).not.toBeNull()
 
@@ -144,7 +166,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         : { byId: overrides.byId, projectionsBySession: {} }
       const pending = overrides?.attention ?? []
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel(pending),
@@ -153,7 +175,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           openSession,
           useSessions: (sel: (v: typeof sessionState) => unknown) => sel(currentState as typeof sessionState),
           ...(overrides?.pageHistory === undefined ? {} : { pageHistory: overrides.pageHistory }),
-          useProjection: () => undefined,
           sessions: { retain, create },
           cultivationFiles: {
             listJournal: async () => [],
@@ -174,7 +195,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           resetStartup: async () => ({ ok: true as const }),
           SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-session-provider': '1' }, children),
           renderSlot,
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        })))
       })
     }
 
@@ -259,7 +280,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(CompanyHqPage, {
+      root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -267,7 +288,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         returnToChat: vi.fn(),
         openSession: vi.fn(),
         useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
-        useProjection: () => undefined,
         sessions: { retain, create },
         cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
         cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -283,7 +303,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         resetStartup: async () => ({ ok: true as const }),
         SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
         renderSlot: () => null,
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })))
     })
 
     act(() => { root.unmount() })
@@ -308,14 +328,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host)
     const root = createRoot(host)
     act(() => {
-      root.render(createElement(HqCultivationConversationSlot, {
+      root.render(createElement(HqCultivationConversationSlot, hqSlotProps({
         sessionId: 'cult-1' as SessionId,
         useSession: (sel: (v: { blank: boolean; awaitingFirstTurn: boolean; running: boolean; promptAttempted: boolean; openState: string; subagent?: { address: { mode: string }; parentAvailable?: boolean } }) => unknown) =>
           sel({ blank: true, awaitingFirstTurn: false, running: false, promptAttempted: false, openState: 'open' }),
         useConversation: (sel: (v: { activeTargets: Set<string> }) => unknown) => sel({ activeTargets: new Set() }),
         useSessions: (sel: (v: { byId: Record<string, { blank: boolean }> }) => unknown) => sel({ byId: { 'cult-1': { blank: true } } }),
         renderFactorySlot,
-      } as unknown as ComponentProps<typeof HqCultivationConversationSlot>))
+      })))
     })
     expect(renderFactorySlot).toHaveBeenCalledWith(
       'conversation.content',
@@ -325,14 +345,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(host.querySelector('[data-inner-view*="conversation.session"]')).not.toBeNull()
 
     act(() => {
-      root.render(createElement(HqCultivationConversationSlot, {
+      root.render(createElement(HqCultivationConversationSlot, hqSlotProps({
         sessionId: 'cult-1' as SessionId,
         useSession: (sel: (v: { blank: boolean; awaitingFirstTurn: boolean; running: boolean; promptAttempted: boolean; openState: string }) => unknown) =>
           sel({ blank: true, awaitingFirstTurn: true, running: true, promptAttempted: true, openState: 'loading' }),
         useConversation: (sel: (v: { activeTargets: Set<string> }) => unknown) => sel({ activeTargets: new Set(['t1']) }),
         useSessions: (sel: (v: { byId: Record<string, { blank: boolean }> }) => unknown) => sel({ byId: { 'cult-1': { blank: false } } }),
         renderFactorySlot,
-      } as unknown as ComponentProps<typeof HqCultivationConversationSlot>))
+      })))
     })
     expect(renderFactorySlot).toHaveBeenLastCalledWith(
       'conversation.content',
@@ -415,7 +435,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       act(() => {
         harness.sessions.list.update((draft) => {
           const other = draft.byId[sOther]
-          if (other !== undefined) draft.byId[sOther] = { ...other, retainedBy: {} as never }
+          if (other !== undefined) draft.byId[sOther] = { ...other, retainedBy: {} }
           const item = draft.byId[sMain]
           if (item !== undefined) draft.byId[sMain] = { ...item, retainedBy: { mainView: 1 } }
         })
@@ -502,7 +522,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const renderCurrent = () => createElement(CompanyHqPage, {
+    const renderCurrent = () => createElement(CompanyHqPage, hqPageProps({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -510,7 +530,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       returnToChat: returnStub,
       openSession: openSessionStub,
       useSessions: useSessionsMock,
-      useProjection: () => undefined,
       sessions: sessionsStub,
       cultivationFiles: startupFiles,
       cultivationActions: actionsStub,
@@ -526,7 +545,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       resetStartup: resetStub,
       SessionProvider: SessionProviderStub,
       renderSlot,
-    } as unknown as ComponentProps<typeof CompanyHqPage>)
+    }))
 
     listeners.add(() => {
       root.render(renderCurrent())
@@ -573,7 +592,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const openContextSpy = vi.fn(async () => ({ ok: true as const }))
     const renderWithLang = async (dict: Record<CompanyKey, string>) => {
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(dict),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -581,7 +600,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           returnToChat: vi.fn(),
           openSession: vi.fn(),
           useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
-          useProjection: () => undefined,
           sessions: { retain: vi.fn(), create: vi.fn() },
           cultivationFiles: {
             listJournal: async () => [],
@@ -603,7 +621,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           resetStartup: async () => ({ ok: true as const }),
           SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
           renderSlot: () => null,
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        })))
       })
     }
 
@@ -647,7 +665,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(CompanyHqPage, {
+      root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel(pendingItems),
@@ -655,7 +673,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         returnToChat: vi.fn(),
         openSession: vi.fn(),
         useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
-        useProjection: () => undefined,
         sessions: { retain: vi.fn(), create: vi.fn() },
         cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
         cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -671,7 +688,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         resetStartup: async () => ({ ok: true as const }),
         SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
         renderSlot: () => null,
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })))
     })
 
     const overviewText = host.textContent ?? ''
@@ -729,7 +746,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const renderNode = () => createElement(CompanyHqPage, {
+    const renderNode = () => createElement(CompanyHqPage, hqPageProps({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -737,7 +754,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       returnToChat: vi.fn(),
       openSession: vi.fn(),
       useSessions: (sel: (v: typeof storeState) => unknown) => sel(storeState),
-      useProjection: () => undefined,
       sessions: { retain, create: createFn },
       cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
       cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -754,7 +770,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       resetStartup: async () => ({ ok: true as const }),
       SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-session-provider': '1' }, children),
       renderSlot: (name: string) => createElement('div', { 'data-rendered-slot': name }, 'Embedded Chat'),
-    } as unknown as ComponentProps<typeof CompanyHqPage>)
+    }))
 
     await act(async () => { root.render(renderNode()) })
     const startBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['hq.cultivationStart'])!
@@ -834,7 +850,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       document.body.append(host)
       const root = createRoot(host)
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -842,7 +858,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           returnToChat: vi.fn(),
           openSession: vi.fn(),
           useSessions: (sel: (v: typeof storeState) => unknown) => sel(storeState),
-          useProjection: () => undefined,
           sessions: { retain: vi.fn(), create: vi.fn() },
           cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
           cultivationActions: () => ({ run: async (line: string) => { submittedLines.push(line); return { ok: true as const, text: '已提交培养记录 r-398' } } }),
@@ -859,7 +874,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           resetStartup: async () => ({ ok: true as const }),
           SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-session-provider': '1' }, children),
           renderSlot: () => createElement('div', null),
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        })))
         await Promise.resolve()
       })
 
@@ -982,7 +997,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host)
     const root = createRoot(host)
     act(() => {
-      root.render(createElement(CompanyHqPage, {
+      root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
@@ -1005,8 +1020,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         saveStartup: vi.fn(async () => ({ ok: true as const })),
         resetStartup: vi.fn(async () => ({ ok: true as const })),
         renderSlot: () => null,
-        SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+        SessionProvider: passthroughSessionProvider,
+      })))
     })
 
     const tabs = [...host.querySelectorAll('[role="tab"]')]
@@ -1032,7 +1047,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     const renderWith = (tDict: Record<CompanyKey, string>) => {
       act(() => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(tDict),
           useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
@@ -1059,8 +1074,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           saveStartup: vi.fn(async () => ({ ok: true as const })),
           resetStartup: vi.fn(async () => ({ ok: true as const })),
           renderSlot: () => null,
-          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+          SessionProvider: passthroughSessionProvider,
+        })))
       })
     }
 
@@ -1119,7 +1134,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const root = createRoot(host)
     const renderCurrent = async () => {
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
@@ -1141,8 +1156,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           saveStartup: vi.fn(async () => ({ ok: true as const })),
           resetStartup: vi.fn(async () => ({ ok: true as const })),
           renderSlot: () => null,
-          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+          SessionProvider: passthroughSessionProvider,
+        })))
         await Promise.resolve()
       })
     }
@@ -1221,7 +1236,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const root = createRoot(host)
     const renderHq = async () => {
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useCultivationRole: <S,>(sel: (v: string | null) => S) => sel(hqStore.cultivationRole.getSnapshot()),
@@ -1259,8 +1274,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           saveStartup: vi.fn(async () => ({ ok: true as const })),
           resetStartup: vi.fn(async () => ({ ok: true as const })),
           renderSlot: () => null,
-          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+          SessionProvider: passthroughSessionProvider,
+        })))
         await new Promise(resolve => { setTimeout(resolve, 10) })
       })
     }
@@ -1300,7 +1315,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     // Uncontrolled mode (no selectCultivationRole callback): clicking pills switches locally cleanly
     await act(async () => {
-      root.render(createElement(CompanyHqPage, {
+      root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
         useCultivationRole: <S,>(sel: (v: string | null) => S) => sel('cfo'),
@@ -1324,8 +1339,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         saveStartup: vi.fn(async () => ({ ok: true as const })),
         resetStartup: vi.fn(async () => ({ ok: true as const })),
         renderSlot: () => null,
-        SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+        SessionProvider: passthroughSessionProvider,
+      })))
     })
     expect(host.querySelector('[data-hq-cultivation-readonly]')).not.toBeNull()
     const uncontrolledCeoPill = host.querySelector('[data-hq-cultivation-role="ceo"]') as HTMLButtonElement
@@ -1365,7 +1380,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         },
       }
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
@@ -1387,8 +1402,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           saveStartup: vi.fn(async () => ({ ok: true as const })),
           resetStartup: vi.fn(async () => ({ ok: true as const })),
           renderSlot: () => null,
-          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+          SessionProvider: passthroughSessionProvider,
+        })))
         await Promise.resolve()
       })
     }
@@ -1424,7 +1439,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         },
       }
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
@@ -1446,8 +1461,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           saveStartup: vi.fn(async () => ({ ok: true as const })),
           resetStartup: vi.fn(async () => ({ ok: true as const })),
           renderSlot: () => null,
-          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+          SessionProvider: passthroughSessionProvider,
+        })))
         await Promise.resolve()
       })
     }
@@ -1525,7 +1540,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     const renderOverview = async (dict: Record<CompanyKey, string>) => {
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(dict),
           useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
@@ -1547,8 +1562,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           saveStartup: vi.fn(async () => ({ ok: true as const })),
           resetStartup: vi.fn(async () => ({ ok: true as const })),
           renderSlot: () => null,
-          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+          SessionProvider: passthroughSessionProvider,
+        })))
       })
     }
 
@@ -1578,7 +1593,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   it('BUG-415：过滤已归档会话、计入运行中子代理、切会话复位受控角色、守护缺失 cwd 与无角色只读横幅', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
-    const selectCultivationRole = vi.fn((next: 'ceo' | 'cfo' | null) => {
+    const selectCultivationRole = vi.fn((next: Parameters<typeof hqStore.selectCultivationRole>[0]) => {
       hqStore.selectCultivationRole(next)
     })
     hqStore.selectCultivationRole('cfo')
@@ -1606,7 +1621,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const root = createRoot(host)
     const renderPage = async () => {
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
           useCultivationRole: <S,>(sel: (v: 'ceo' | 'cfo' | null) => S) => sel(hqStore.cultivationRole.getSnapshot() as 'ceo' | 'cfo' | null),
@@ -1632,8 +1647,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           saveStartup: async () => ({ ok: true as const }),
           resetStartup: async () => ({ ok: true as const }),
           renderSlot: () => null,
-          SessionProvider: (({ children }: { children?: ReactNode }) => children) as unknown as ComponentProps<typeof CompanyHqPage>['SessionProvider'],
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+          SessionProvider: passthroughSessionProvider,
+        })))
       })
     }
 
@@ -1751,7 +1766,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const root = createRoot(host)
     const renderPage = async () => {
       await act(async () => {
-        root.render(createElement(CompanyHqPage, {
+        root.render(createElement(CompanyHqPage, hqPageProps({
           t: makeT(zh),
           useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
           useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -1759,7 +1774,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           returnToChat: vi.fn(),
           openSession: vi.fn(),
           useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
-          useProjection: () => undefined,
           sessions: { retain: vi.fn(), create: vi.fn() },
           cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
           cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -1775,7 +1789,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           resetStartup: async () => ({ ok: true as const }),
           SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
           renderSlot: () => null,
-        } as unknown as ComponentProps<typeof CompanyHqPage>))
+        })))
       })
     }
 
@@ -1838,7 +1852,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host)
     const root = createRoot(host)
     await act(async () => {
-      root.render(createElement(CompanyHqPage, {
+      root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -1846,7 +1860,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         returnToChat: vi.fn(),
         openSession: vi.fn(),
         useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
-        useProjection: () => undefined,
         sessions: { retain: vi.fn(), create: createSession },
         cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
         cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -1862,7 +1875,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         resetStartup: async () => ({ ok: true as const }),
         SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
         renderSlot: () => null,
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })))
     })
 
     expect(host.textContent).not.toContain('普通标准会话')
@@ -1870,7 +1883,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     hqStore.select('overview')
     await act(async () => {
-      root.render(createElement(CompanyHqPage, {
+      root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -1878,7 +1891,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         returnToChat: vi.fn(),
         openSession: vi.fn(),
         useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
-        useProjection: () => undefined,
         sessions: { retain: vi.fn(), create: createSession },
         cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
         cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -1894,7 +1906,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         resetStartup: async () => ({ ok: true as const }),
         SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
         renderSlot: () => null,
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })))
     })
     expect(host.textContent).not.toContain('普通标准会话')
     expect(host.querySelector('[data-hq-starter-motions]')).not.toBeNull()
@@ -1919,7 +1931,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host1)
     const root1 = createRoot(host1)
     await act(async () => {
-      root1.render(createElement(CompanyHqPage, {
+      root1.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -1927,7 +1939,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         returnToChat: vi.fn(),
         openSession: vi.fn(),
         useSessions: (sel: (v: typeof emptyState) => unknown) => sel(emptyState),
-        useProjection: () => undefined,
         sessions: { retain: vi.fn(), create: vi.fn() },
         cultivationFiles: { listJournal, readHead: async () => null, listRecords, readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
         cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -1943,7 +1954,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         resetStartup: async () => ({ ok: true as const }),
         SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
         renderSlot: () => null,
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })))
     })
     expect(listJournal).not.toHaveBeenCalled()
     expect(listRecords).not.toHaveBeenCalled()
@@ -1972,7 +1983,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     document.body.append(host2)
     const root2 = createRoot(host2)
     await act(async () => {
-      root2.render(createElement(CompanyHqPage, {
+      root2.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -1980,7 +1991,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         returnToChat: vi.fn(),
         openSession: vi.fn(),
         useSessions: (sel: (v: typeof fullState) => unknown) => sel(fullState),
-        useProjection: () => undefined,
         sessions: { retain, create, rename },
         cultivationFiles: { listJournal, readHead: async () => null, listRecords, readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
         cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -1996,7 +2006,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         resetStartup: async () => ({ ok: true as const }),
         SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
         renderSlot: () => null,
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })))
       for (let i = 0; i < 6; i++) await Promise.resolve()
     })
 
@@ -2050,7 +2060,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const renderProps = (): ComponentProps<typeof CompanyHqPage> => ({
+    const renderProps = (): ComponentProps<typeof CompanyHqPage> => hqPageProps(({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -2058,7 +2068,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       returnToChat: vi.fn(),
       openSession: vi.fn(),
       useSessions: (sel: (v: typeof fullState) => unknown) => sel(fullState),
-      useProjection: () => undefined,
       sessions: { retain, create },
       cultivationFiles: {
         listJournal: async () => [],
@@ -2083,7 +2092,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       resetStartup: async () => ({ ok: true as const }),
       SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-workshop-mount': '' }, children),
       renderSlot: () => null,
-    }) as unknown as ComponentProps<typeof CompanyHqPage>
+    }))
 
     await act(async () => {
       root.render(createElement(CompanyHqPage, renderProps()))
@@ -2126,7 +2135,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const root = createRoot(host)
 
     await act(async () => {
-      root.render(createElement(CompanyHqPage, {
+      root.render(createElement(CompanyHqPage, hqPageProps({
         t: makeT(zh),
         useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
         useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -2154,7 +2163,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
             'lead-a': { values: { agentPreset: 'ceo' } },
           },
         }),
-        useProjection: () => undefined,
         sessions: { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => {} }, create: async () => 'x', retain: () => ({ release: () => {} }) } as never,
         cultivationFiles: {
           listJournal: async () => [],
@@ -2197,7 +2205,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         resetStartup: async () => ({ ok: true as const }),
         SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', {}, children),
         renderSlot: () => null,
-      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      })))
       for (let i = 0; i < 6; i++) await Promise.resolve()
     })
 
@@ -2254,7 +2262,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const renderProps = (): ComponentProps<typeof CompanyHqPage> => ({
+    const renderProps = (): ComponentProps<typeof CompanyHqPage> => (hqPageProps({
       t: makeT(zh),
       useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
       useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
@@ -2262,7 +2270,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       returnToChat: vi.fn(),
       openSession: vi.fn(),
       useSessions: (sel: (v: ReturnType<typeof buildState>) => unknown) => sel(buildState()),
-      useProjection: () => undefined,
       sessions: { retain, create },
       cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
       cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
@@ -2278,7 +2285,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       resetStartup: async () => ({ ok: true as const }),
       SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-workshop-mount': '' }, children),
       renderSlot: () => null,
-    } as unknown as ComponentProps<typeof CompanyHqPage>)
+    }))
 
     await act(async () => {
       root.render(createElement(CompanyHqPage, renderProps()))

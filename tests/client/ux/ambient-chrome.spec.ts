@@ -7,7 +7,8 @@
 import { act, createElement, Fragment, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { en, zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { asAttentionObservable } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import {
@@ -24,11 +25,23 @@ import {
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<string, string>) =>
+const makeT = (dict: Record<string, string>): CompanyT =>
   ((key: CompanyKey, params?: Record<string, unknown>) => {
     const template = dict[key] ?? String(key)
     return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
-  }) as unknown as ComponentProps<typeof HeaderAttentionUtility>['t']
+  }) as CompanyT
+
+type ToastProps = ComponentProps<typeof CompanyToastOverlay>
+type HeaderProps = ComponentProps<typeof HeaderAttentionUtility>
+type FooterProps = ComponentProps<typeof SidebarFooterCompanyAction>
+type DockProps = ComponentProps<typeof MotionCommandDock>
+type StatusPillProps = ComponentProps<typeof ComposerStatusPill>
+type HookInput<P> = { [K in keyof P]?: K extends 'sessionId' ? string : K extends 'useSessions' | 'useInput' | 'input' | 'inputActions' | 'session' ? unknown : P[K] }
+const toastProps = (p: Partial<ToastProps>): ToastProps => p as ToastProps
+const headerProps = (p: HookInput<HeaderProps>): HeaderProps => p as HeaderProps
+const footerProps = (p: Partial<FooterProps>): FooterProps => p as FooterProps
+const dockProps = (p: HookInput<DockProps>): DockProps => p as DockProps
+const statusPillProps = (p: HookInput<StatusPillProps>): StatusPillProps => p as StatusPillProps
 
 function useHookFrom<T>(obs: { getSnapshot(): T }) {
   return <S,>(sel: (v: T) => S) => sel(obs.getSnapshot())
@@ -67,19 +80,19 @@ describe('CompanyToastOverlay · .set() 状态源与全局通知', () => {
     source.notify('Hello Wave S1', 'success')
     expect(source.store.getSnapshot()?.text).toBe('Hello Wave S1')
 
-    const { rerender } = mountDom(createElement(CompanyToastOverlay, {
+    const { rerender } = mountDom(createElement(CompanyToastOverlay, toastProps({
       useToastState: useHookFrom(source.store),
       dismiss: source.dismiss,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof CompanyToastOverlay>))
+    })))
     expect(document.body.textContent).toContain('Hello Wave S1')
 
     act(() => { source.dismiss() })
-    rerender(createElement(CompanyToastOverlay, {
+    rerender(createElement(CompanyToastOverlay, toastProps({
       useToastState: useHookFrom(source.store),
       dismiss: source.dismiss,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof CompanyToastOverlay>))
+    })))
     expect(document.querySelector('[data-company-toast-host]')).toBeNull()
   })
 })
@@ -114,43 +127,41 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const { container, rerender } = mountDom(createElement(
       Fragment,
       null,
-      createElement(HeaderAttentionUtility, {
+      createElement(HeaderAttentionUtility, headerProps({
         sessionId: 's1',
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(obs),
         openTab,
         t: tZh,
-      } as unknown as ComponentProps<typeof HeaderAttentionUtility>),
-      createElement(SidebarFooterCompanyAction, {
+      })),
+      createElement(SidebarFooterCompanyAction, footerProps({
         wide: true,
         useAttentionItems: useHookFrom(obs),
         openTab,
         t: tZh,
-      } as unknown as ComponentProps<typeof SidebarFooterCompanyAction>),
-      createElement(SidebarFooterCompanyAction, {
+      })),
+      createElement(SidebarFooterCompanyAction, footerProps({
         wide: false,
         useAttentionItems: useHookFrom(obs),
         openTab,
         t: tEn,
-      } as unknown as ComponentProps<typeof SidebarFooterCompanyAction>),
-      createElement(MotionCommandDock, {
+      })),
+      createElement(MotionCommandDock, dockProps({
         sessionId: 's1',
-        session: { id: 's1' },
-        input: {},
         inputActions: { setDraft },
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(obs),
         openTab,
         onDraftCommand,
         t: tZh,
-      } as unknown as ComponentProps<typeof MotionCommandDock>),
-      createElement(ComposerStatusPill, {
+      })),
+      createElement(ComposerStatusPill, statusPillProps({
         sessionId: 's1',
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(obs),
         openTab,
         t: tEn,
-      } as unknown as ComponentProps<typeof ComposerStatusPill>),
+      })),
     ))
 
     const pickMenuItem = (triggerSelector: string, label: string): void => {
@@ -200,14 +211,14 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     rerender(createElement(
       Fragment,
       null,
-      createElement(HeaderAttentionUtility, { sessionId: 's2', useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof HeaderAttentionUtility>),
-      createElement(SidebarFooterCompanyAction, { wide: true, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof SidebarFooterCompanyAction>),
-      createElement(SidebarFooterCompanyAction, { wide: false, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof SidebarFooterCompanyAction>),
-      createElement(MotionCommandDock, { sessionId: 's2', session: { id: 's2' }, input: {}, inputActions: { setDraft }, useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn } as unknown as ComponentProps<typeof MotionCommandDock>),
-      createElement(MotionCommandDock, { sessionId: 's1', session: { id: 's1' }, input: {}, inputActions: { setDraft }, useSessions: useSessionsBlank, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn } as unknown as ComponentProps<typeof MotionCommandDock>),
-      createElement(MotionCommandDock, { sessionId: 's-casual', session: { id: 's-casual' }, input: {}, inputActions: { setDraft }, useSessions: useSessionsCasualCeo, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn } as unknown as ComponentProps<typeof MotionCommandDock>),
-      createElement(ComposerStatusPill, { sessionId: 's2', useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof ComposerStatusPill>),
-      createElement(ComposerStatusPill, { sessionId: 's1', useSessions: useSessionsCompany, useAttentionItems: useHookFrom(obs), openTab, t: tEn } as unknown as ComponentProps<typeof ComposerStatusPill>),
+      createElement(HeaderAttentionUtility, headerProps({ sessionId: 's2', useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
+      createElement(SidebarFooterCompanyAction, footerProps({ wide: true, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
+      createElement(SidebarFooterCompanyAction, footerProps({ wide: false, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
+      createElement(MotionCommandDock, dockProps({ sessionId: 's2', inputActions: { setDraft }, useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn })),
+      createElement(MotionCommandDock, dockProps({ sessionId: 's1', inputActions: { setDraft }, useSessions: useSessionsBlank, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn })),
+      createElement(MotionCommandDock, dockProps({ sessionId: 's-casual', inputActions: { setDraft }, useSessions: useSessionsCasualCeo, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn })),
+      createElement(ComposerStatusPill, statusPillProps({ sessionId: 's2', useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
+      createElement(ComposerStatusPill, statusPillProps({ sessionId: 's1', useSessions: useSessionsCompany, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
     ))
     expect(container.querySelector('[data-company-header-attention]')).toBeNull()
     expect(container.querySelector('[data-company-motion-dock]')).toBeNull()
@@ -217,15 +228,13 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     expect(openTab).toHaveBeenCalledWith('company-board')
 
     // BUG-393 + BUG-400：内嵌培养工坊会话隐藏顶层 MotionCommandDock 与 ComposerStatusPill
-    const releaseWorkshop = registerEmbeddedWorkshopSession('s-workshop' as never)
+    const releaseWorkshop = registerEmbeddedWorkshopSession(asSessionId('s-workshop'))
     try {
       const { container: wsBox } = mountDom(createElement(
         Fragment,
         null,
-        createElement(MotionCommandDock, {
+        createElement(MotionCommandDock, dockProps({
           sessionId: 's-workshop',
-          session: { id: 's-workshop' },
-          input: {},
           inputActions: { setDraft },
           useSessions: (sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => unknown) =>
             sel({ projectionsBySession: { 's-workshop': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } } }),
@@ -233,15 +242,15 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
           openTab,
           onDraftCommand,
           t: tZh,
-        } as unknown as ComponentProps<typeof MotionCommandDock>),
-        createElement(ComposerStatusPill, {
+        })),
+        createElement(ComposerStatusPill, statusPillProps({
           sessionId: 's-workshop',
           useSessions: (sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => unknown) =>
             sel({ projectionsBySession: { 's-workshop': { values: { agentPreset: 'ceo' } } } }),
           useAttentionItems: useHookFrom(obs),
           openTab,
           t: tZh,
-        } as unknown as ComponentProps<typeof ComposerStatusPill>),
+        })),
       ))
       expect(wsBox.querySelector('[data-company-motion-dock]')).toBeNull()
       expect(wsBox.querySelector('[data-company-composer-dock]')).toBeNull()
@@ -262,10 +271,8 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
 
     const { container } = mountDom(createElement(
       MotionCommandDock,
-      {
+      dockProps({
         sessionId: 's1',
-        session: { id: 's1' },
-        input: {},
         useInput: useInputStub,
         inputActions: { setDraft },
         useSessions: useSessionsCompany,
@@ -273,7 +280,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         openTab,
         onDraftCommand,
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionCommandDock>,
+      }),
     ))
 
     act(() => { (container.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
@@ -284,10 +291,10 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
 
   it('BUG-393：workshop-sessions 对 undefined 安全返回 false 并支持登记注销', () => {
     expect(isEmbeddedWorkshopSession(undefined)).toBe(false)
-    const release = registerEmbeddedWorkshopSession('s-ws-toggle' as never)
-    expect(isEmbeddedWorkshopSession('s-ws-toggle' as never)).toBe(true)
+    const release = registerEmbeddedWorkshopSession(asSessionId('s-ws-toggle'))
+    expect(isEmbeddedWorkshopSession(asSessionId('s-ws-toggle'))).toBe(true)
     release()
-    expect(isEmbeddedWorkshopSession('s-ws-toggle' as never)).toBe(false)
+    expect(isEmbeddedWorkshopSession(asSessionId('s-ws-toggle'))).toBe(false)
   })
 
   it('BUG-400 + BUG-404：动态登记工坊即时卸载胶囊、合并待办源显示历史计数、推进态指令切换保留目录参数', () => {
@@ -300,20 +307,20 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const { container } = mountDom(createElement(
       Fragment,
       null,
-      createElement(ComposerStatusPill, {
+      createElement(ComposerStatusPill, statusPillProps({
         sessionId: 's-dyn',
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(mergedObs),
         openTab: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof ComposerStatusPill>),
-      createElement(HeaderAttentionUtility, {
+      })),
+      createElement(HeaderAttentionUtility, headerProps({
         sessionId: 's-dyn',
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(mergedObs),
         openTab: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof HeaderAttentionUtility>),
+      })),
     ))
 
     expect(container.querySelector('[data-company-composer-dock]')).not.toBeNull()
@@ -324,7 +331,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
 
     let release: (() => void) | undefined
     act(() => {
-      release = registerEmbeddedWorkshopSession('s-dyn' as never)
+      release = registerEmbeddedWorkshopSession(asSessionId('s-dyn'))
     })
     expect(container.querySelector('[data-company-composer-dock]')).toBeNull()
     expect(container.querySelector('[data-company-header-attention]')).toBeNull()
@@ -346,7 +353,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const useInputExisting = <S,>(sel: (v: { draft: string }) => S) => sel({ draft: '/req check demo-motion' })
     const { container: cfoBox } = mountDom(createElement(
       MotionCommandDock,
-      {
+      dockProps({
         sessionId: 's-cfo',
         useSessions: useCfo,
         useInput: useInputExisting,
@@ -355,7 +362,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         openTab: vi.fn(),
         onDraftCommand: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionCommandDock>,
+      }),
     ))
     act(() => { (cfoBox.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
     const prdItem = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.prd'])) as HTMLElement
@@ -365,17 +372,15 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     // Fallback branch when non-company session passed to MotionCommandDock
     const { container: fallbackBox } = mountDom(createElement(
       MotionCommandDock,
-      {
+      dockProps({
         sessionId: 'plain-sess-2',
-        session: { id: 'plain-sess-2' },
-        input: {},
         useSessions: useSessionsOther,
         inputActions: { setDraft: vi.fn() },
         useAttentionItems: useHookFrom(mergedObs),
         openTab: vi.fn(),
         onDraftCommand: vi.fn(),
         t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionCommandDock>,
+      }),
     ))
     expect(fallbackBox.querySelector('[data-company-motion-dock]')).toBeNull()
   })

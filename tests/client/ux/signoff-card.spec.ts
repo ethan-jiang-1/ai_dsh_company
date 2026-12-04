@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SlotCore } from '../../../vendor/dsh/packages/client/ui-slots/src/index.ts'
-import { en, zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   isSignoffPendingInteraction,
   resolveSignoffReason,
@@ -16,11 +16,59 @@ import {
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const makeT = (dict: Record<string, string>) =>
+const makeT = (dict: Record<string, string>): CompanyT =>
   ((key: CompanyKey, params?: Record<string, unknown>) => {
     const template = dict[key] ?? String(key)
     return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
-  }) as unknown as ComponentProps<typeof SignoffComposerCard>['t']
+  }) as CompanyT
+
+type SignoffComposerCardProps = ComponentProps<typeof SignoffComposerCard>
+type SignoffToolViewProps = ComponentProps<typeof SignoffToolView>
+const signoffComposerProps = (p: Partial<SignoffComposerCardProps>): SignoffComposerCardProps => p as SignoffComposerCardProps
+const signoffToolProps = (p: Partial<SignoffToolViewProps>): SignoffToolViewProps => p as SignoffToolViewProps
+
+type SignoffStartBlock = Extract<SignoffToolViewProps, { readonly phase: 'start' }>['block']
+type SignoffResultBlock = Extract<SignoffToolViewProps, { readonly phase: 'result' }>['block']
+
+function startedSignoffBlock(callId: string, args: Record<string, unknown>): SignoffStartBlock {
+  const raw = JSON.stringify(args)
+  return {
+    phase: 'start',
+    seq: 1,
+    time: 1000,
+    turn: 1,
+    step: 1,
+    callId,
+    name: SIGNOFF_TOOL_KEY,
+    argsRaw: raw,
+    subCalls: [],
+  } as unknown as SignoffStartBlock
+}
+
+function settledSignoffBlock(
+  callId: string,
+  args: Record<string, unknown>,
+  opts: {
+    readonly content: readonly { readonly type: 'text'; readonly text: string }[]
+    readonly isError: boolean
+    readonly error?: { readonly name: string; readonly code: string; readonly reason?: string }
+  },
+): SignoffResultBlock {
+  const argsRaw = JSON.stringify(args)
+  return {
+    kind: 'tool-result',
+    seq: 2,
+    time: 2000,
+    callTime: 1000,
+    callId,
+    name: SIGNOFF_TOOL_KEY,
+    call: { name: SIGNOFF_TOOL_KEY, argsRaw },
+    content: [...opts.content],
+    isError: opts.isError,
+    subCalls: [],
+    ...(opts.error === undefined ? {} : { error: opts.error }),
+  } as unknown as SignoffResultBlock
+}
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
 
@@ -71,11 +119,11 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
       answerable: true,
       answer,
     }
-    const baseProps = {
+    const baseProps = signoffComposerProps({
       matched: pending,
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>
+    })
 
     const { container, rerender } = mountDom(createElement(SignoffComposerCard, baseProps))
 
@@ -101,11 +149,11 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
     // English locale has no CJK
     const answerEn = vi.fn().mockResolvedValue(undefined)
     const pendingEn = { ...pending, key: 'approval:2', reason: 'Margin line: quote check (opt B)', answer: answerEn }
-    rerender(createElement(SignoffComposerCard, {
+    rerender(createElement(SignoffComposerCard, signoffComposerProps({
       matched: pendingEn,
       sessionId: 's-1' as SessionId,
       t: makeT(en),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
     expect(container.textContent).toContain('Decision Needed')
     expect(container.textContent).not.toMatch(/[\u3400-\u9fff]/u)
     await act(async () => {
@@ -130,12 +178,12 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
     }
 
     // 1. 注入 resolveReason 时优先使用它，不回退陈旧 reason，且 detail 默认折叠
-    const { container, rerender } = mountDom(createElement(SignoffComposerCard, {
+    const { container, rerender } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
       matched: pendingWithDisplay,
       sessionId: 's-1' as SessionId,
       t: makeT(en),
-      resolveReason: (text: { readonly en: string; readonly zh?: string }) => text.en,
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+      resolveReason: (text) => (typeof text === 'string' ? text : text.en),
+    })))
 
     expect(container.textContent).toContain('Discount sign line')
     expect(container.textContent).toContain('25% discount override')
@@ -146,11 +194,11 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
     expect(details?.querySelector('summary')?.textContent).toContain(en['signoff.detailToggle'])
 
     // 2. 未注入 resolveReason 时按 t('meta.language') 消费 displayReason
-    rerender(createElement(SignoffComposerCard, {
+    rerender(createElement(SignoffComposerCard, signoffComposerProps({
       matched: pendingWithDisplay,
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
 
     expect(container.textContent).toContain('折扣线双签')
     expect(container.textContent).toContain('特批 75 折审批')
@@ -174,11 +222,11 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
       answerable: true,
       answer,
     }
-    const baseProps = {
+    const baseProps = signoffComposerProps({
       matched: pending,
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>
+    })
     const { container, rerender } = mountDom(createElement(SignoffComposerCard, baseProps))
     const group = container.querySelector('[role="group"]') as HTMLElement
     const summary = container.querySelector('summary') as HTMLElement
@@ -238,35 +286,26 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
 describe('SignoffToolView & SlotCore chain 透传整合', () => {
   it('渲染 running 与 settled 两态工具卡，且在 SlotCore chain 中 priority 0 仅拦 request_signoff', () => {
     const tZh = makeT(zh)
-    const { container, rerender } = mountDom(createElement(SignoffToolView, {
+    const { container, rerender } = mountDom(createElement(SignoffToolView, signoffToolProps({
+      phase: 'start',
       toolName: SIGNOFF_TOOL_KEY,
       callId: 'c-1',
-      block: {
-        callId: 'c-1',
-        toolName: SIGNOFF_TOOL_KEY,
-        argsRaw: JSON.stringify({ line: '折扣线双签', summary: '特批折扣申请', detail: '含维保' }),
-        status: 'running',
-      },
+      block: startedSignoffBlock('c-1', { line: '折扣线双签', summary: '特批折扣申请', detail: '含维保' }),
       t: tZh,
-    } as unknown as ComponentProps<typeof SignoffToolView>))
+    })))
     expect(container.textContent).toContain('折扣线双签')
     expect(container.textContent).toContain(zh['signoff.pendingTag'])
 
-    rerender(createElement(SignoffToolView, {
+    rerender(createElement(SignoffToolView, signoffToolProps({
+      phase: 'result',
       toolName: SIGNOFF_TOOL_KEY,
       callId: 'c-1',
-      block: {
-        kind: 'settled',
-        call: {
-          callId: 'c-1',
-          toolName: SIGNOFF_TOOL_KEY,
-          argsRaw: JSON.stringify({ line: '折扣线双签', summary: '特批折扣申请' }),
-        },
+      block: settledSignoffBlock('c-1', { line: '折扣线双签', summary: '特批折扣申请' }, {
         content: [{ type: 'text', text: JSON.stringify({ decision: 'allowed-once', note: '已批准本次' }) }],
         isError: false,
-      },
+      }),
       t: tZh,
-    } as unknown as ComponentProps<typeof SignoffToolView>))
+    })))
     expect(container.textContent).toContain(zh['signoff.decision.allowed'])
 
     const core = new SlotCore()
@@ -300,34 +339,32 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
 
   it('SignoffToolView 对非 JSON/缺字段回执安全退化；SignoffComposerCard 在 answer 拒收时展示重试错误并覆盖组合输入与拒绝按钮', async () => {
     const tZh = makeT(zh)
-    const { container, rerender } = mountDom(createElement(SignoffToolView, {
+    const { container, rerender } = mountDom(createElement(SignoffToolView, signoffToolProps({
+      phase: 'result',
       toolName: SIGNOFF_TOOL_KEY,
       callId: 'c-2',
-      block: {
-        kind: 'settled',
-        call: { callId: 'c-2', toolName: SIGNOFF_TOOL_KEY, argsRaw: JSON.stringify({ line: '线A' }) },
+      block: settledSignoffBlock('c-2', { line: '线A' }, {
         content: [{ type: 'text', text: 'plain non-json text' }],
         isError: false,
-      },
+      }),
       t: tZh,
-    } as unknown as ComponentProps<typeof SignoffToolView>))
+    })))
     expect(container.textContent).toContain('plain non-json text')
 
-    rerender(createElement(SignoffToolView, {
+    rerender(createElement(SignoffToolView, signoffToolProps({
+      phase: 'result',
       toolName: SIGNOFF_TOOL_KEY,
       callId: 'c-2',
-      block: {
-        kind: 'settled',
-        call: { callId: 'c-2', toolName: SIGNOFF_TOOL_KEY, argsRaw: JSON.stringify({ line: '线A' }) },
+      block: settledSignoffBlock('c-2', { line: '线A' }, {
         content: [{ type: 'text', text: JSON.stringify({ noteOnly: true }) }],
         isError: true,
-      },
+      }),
       t: tZh,
-    } as unknown as ComponentProps<typeof SignoffToolView>))
+    })))
     expect(container.textContent).toContain('noteOnly')
 
     const failingAnswer = vi.fn().mockRejectedValueOnce(new Error('network fail'))
-    const { container: cCard } = mountDom(createElement(SignoffComposerCard, {
+    const { container: cCard } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
       sessionId: 's1' as SessionId,
       matched: {
         kind: 'approval',
@@ -338,7 +375,7 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
         answer: failingAnswer,
       },
       t: tZh,
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
 
     const group = cCard.querySelector('[data-company-signoff-composer]') as HTMLElement
     act(() => {
@@ -356,33 +393,31 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
 
   it('BUG-401：SignoffToolView 对非决策 error/stopped 终态显示对应状态徽标而非「待拍板」', () => {
     const tZh = makeT(zh)
-    const { container, rerender } = mountDom(createElement(SignoffToolView, {
+    const { container, rerender } = mountDom(createElement(SignoffToolView, signoffToolProps({
+      phase: 'result',
       toolName: SIGNOFF_TOOL_KEY,
       callId: 'c-err',
-      block: {
-        kind: 'settled',
-        call: { callId: 'c-err', toolName: SIGNOFF_TOOL_KEY, argsRaw: JSON.stringify({ line: '线E' }) },
+      block: settledSignoffBlock('c-err', { line: '线E' }, {
         content: [{ type: 'text', text: 'Tool execution failed' }],
         isError: true,
-      },
+      }),
       t: tZh,
-    } as unknown as ComponentProps<typeof SignoffToolView>))
+    })))
     expect(container.querySelector('[data-company-signoff-tool]')?.getAttribute('data-state')).toBe('error')
     expect(container.textContent).toContain(zh['signoff.state.error'])
     expect(container.textContent).not.toContain(zh['signoff.pendingTag'])
 
-    rerender(createElement(SignoffToolView, {
+    rerender(createElement(SignoffToolView, signoffToolProps({
+      phase: 'result',
       toolName: SIGNOFF_TOOL_KEY,
       callId: 'c-stop',
-      block: {
-        kind: 'settled',
-        call: { callId: 'c-stop', toolName: SIGNOFF_TOOL_KEY, argsRaw: JSON.stringify({ line: '线S' }) },
+      block: settledSignoffBlock('c-stop', { line: '线S' }, {
         content: [],
         isError: true,
         error: { name: 'AbortError', code: 'interrupted' },
-      },
+      }),
       t: makeT(en),
-    } as unknown as ComponentProps<typeof SignoffToolView>))
+    })))
     expect(container.textContent).toContain(en['signoff.state.stopped'])
     expect(container.textContent).not.toContain(en['signoff.pendingTag'])
   })
@@ -403,11 +438,11 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
 
     // 1. 挂载且当前无焦点（activeElement === body）时自动聚焦卡片，不点卡片直接按 Esc 即可生效
     const escAnswer = vi.fn().mockResolvedValue(undefined)
-    const { container, rerender } = mountDom(createElement(SignoffComposerCard, {
+    const { container, rerender } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
       matched: makePending('approval:k1', firstAnswer),
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
     const card1 = container.querySelector('[data-company-signoff-composer]') as HTMLElement
     expect(document.activeElement).toBe(card1)
 
@@ -417,11 +452,11 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     const approve1 = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(zh['signoff.approve']))!
     await act(async () => { approve1.click() })
 
-    rerender(createElement(SignoffComposerCard, {
+    rerender(createElement(SignoffComposerCard, signoffComposerProps({
       matched: makePending('approval:k2', escAnswer),
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
     const details2 = container.querySelector('details[data-signoff-detail-toggle]') as HTMLDetailsElement
     expect(details2.open).toBe(false)
 
@@ -444,20 +479,20 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     const externalInput = document.createElement('input')
     document.body.appendChild(externalInput)
     externalInput.focus()
-    rerender(createElement(SignoffComposerCard, {
+    rerender(createElement(SignoffComposerCard, signoffComposerProps({
       matched: makePending('approval:k3', secondAnswer),
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
     expect(document.activeElement).toBe(externalInput)
     externalInput.remove()
 
     // 3. !answerable 只读态移除 (Enter)/(Esc) 后缀并展示只读说明
-    rerender(createElement(SignoffComposerCard, {
+    rerender(createElement(SignoffComposerCard, signoffComposerProps({
       matched: makePending('approval:ro', secondAnswer, false),
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
     const roText = container.textContent ?? ''
     expect(roText).not.toContain('(Enter)')
     expect(roText).not.toContain('(Esc)')
@@ -469,33 +504,33 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     let resolveAnswer!: () => void
     const answerCalls: Array<string> = []
     const makeMatched = (fn: (outcome: 'allowed-once' | 'rejected') => Promise<void>) => ({
-      kind: 'approval',
+      kind: 'approval' as const,
       key: 'approval:same-key',
-      toolName: 'request_signoff',
+      toolName: 'request_signoff' as const,
       reason: 'line=双签; summary=待定',
       answerable: true,
       answer: fn,
     })
 
-    const { container, rerender } = mountDom(createElement(SignoffComposerCard, {
+    const { container, rerender } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
       matched: makeMatched(async (o) => {
         answerCalls.push(o)
         return new Promise<void>(resolve => { resolveAnswer = resolve })
       }),
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
 
     const approveBtn1 = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(zh['signoff.approve'])) as HTMLButtonElement
     await act(async () => { approveBtn1.click() })
     expect(answerCalls).toHaveLength(1)
 
     // 父组件重渲染传入同 key 但新闭包的 matched.answer
-    rerender(createElement(SignoffComposerCard, {
+    rerender(createElement(SignoffComposerCard, signoffComposerProps({
       matched: makeMatched(async (o) => { answerCalls.push(o) }),
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
-    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+    })))
 
     const approveBtnAfterRerender = [...container.querySelectorAll('button')].find(b => b.disabled || b.textContent?.includes(zh['signoff.submitting']) || b.textContent?.includes(zh['signoff.approve'])) as HTMLButtonElement
     await act(async () => { approveBtnAfterRerender.click() })

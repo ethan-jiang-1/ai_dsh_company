@@ -9,15 +9,18 @@
  */
 // 负例留证 2026-11-27：AttentionTab 去掉 shortSessionId / request_signoff 本地化 / zh-CN 24h formatWhen ⇒ 露出 session-、request_signoff: 与 AM/PM（BUG-390）；还原后绿。BUG-390
 // 负例留证 2026-12-04：AttentionTab 不过滤 useWorkspaces archivedSessionIds ⇒ 已归档会话的待批审批仍显示在收件箱，BUG-438 用例红；过滤后绿。BUG-438
-import { act, createElement } from 'react'
+import { act, createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AttentionTab, formatAttentionWhat } from '../../../packages/company-pack/src/client/tabs/AttentionTab.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { buildApprovalCopy, buildQuestionCopy, type LivePending } from '../../../packages/company-pack/src/lib/presence/attention.ts'
+import type { TeamStreamFrame } from '../../../packages/company-pack/src/lib/presence/presence.ts'
+import type { SessionPageFace } from '../../../packages/company-pack/src/client/presence/attention-history.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
+import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -34,19 +37,22 @@ afterEach(() => {
 })
 
 /** 按组件真实注入面造 props；`useTabInfo`/`useSessions` 是平台 hook，测试用桩。 */
-function props(over: Record<string, unknown> = {}) {
-  return {
-    sessionId: 'session-lead',
+type AttentionTabProps = ComponentProps<typeof AttentionTab>
+
+function props(over: Record<string, unknown> = {}): AttentionTabProps {
+  const base = {
+    sessionId: asSessionId('session-lead'),
     useSessions: (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({ byId: {} }),
     useTabInfo: () => ({ tab: { id: 'tab-1', contentId: 'dsh-company-pack/attention' } }),
     floatTab: () => {},
     unfloatTab: () => {},
     openSession: vi.fn(),
-    leadOf: (id: string) => id,
-    follow: async function* () { /* 空流 */ },
+    leadOf: (id: string) => asSessionId(id),
+    follow: async function* (): AsyncIterable<TeamStreamFrame> { /* 空流 */ },
     getPending: () => [] as readonly LivePending[],
     ...over,
-  } as never
+  }
+  return base as unknown as AttentionTabProps
 }
 
 async function mount(element: ReturnType<typeof createElement>): Promise<HTMLElement> {
@@ -269,8 +275,8 @@ describe('AttentionTab · 注意力管线的边界', () => {
   })
 
   it('本会话事件超窗 ⇒ 「只保留最近 N 条事件」，且压住空态（BUG-317）', async () => {
-    const frames = Array.from({ length: 1001 }, (_, i) => ({ kind: 'history' as const, events: [{ type: 'turn/start', time: 1000 + i, data: { i } }] }))
-    const follow = async function* () { for (const frame of frames) yield frame as never }
+    const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'history' as const, events: [{ type: 'turn/start', time: 1000 + i, data: { i } }] }))
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> { for (const frame of frames) yield frame }
     const host = await mount(createElement(AttentionTab, props({ follow })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
     expect(host.textContent).toContain('只保留最近')
@@ -320,7 +326,7 @@ describe('AttentionTab · 本会话 capped（BUG-327）', () => {
 
   it('本会话 6 条挂起审批被截 ⇒ 提示「还有 N 条待你处理的事项未显示」且压住空态', async () => {
     const six = Array.from({ length: 6 }, (_, i) => ask(1000 + i))
-    const follow = async function* () { yield { kind: 'history' as const, events: six } as never }
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> { yield { kind: 'history' as const, events: six } }
     const host = await mount(createElement(AttentionTab, props({ follow, useSessions: stub(readyById) })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
     expect(host.textContent).toContain('条待你处理的事项未显示')
@@ -360,8 +366,8 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
   })
 
   it('⑥ 本会话事件超窗 ⇒ 提示「只保留最近 N 条」且压住空态', async () => {
-    const frames = Array.from({ length: 1001 }, (_, i) => ({ kind: 'history' as const, events: [{ type: 'turn/start', time: i, data: {} }] }))
-    const follow = async function* () { for (const frame of frames) yield frame as never }
+    const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'history' as const, events: [{ type: 'turn/start', time: i, data: {} }] }))
+    const follow = async function* (): AsyncIterable<TeamStreamFrame> { for (const frame of frames) yield frame }
     await expectBoundary(createElement(AttentionTab, props({ follow, useSessions: stub(readyById) })), '只保留最近')
   })
 
@@ -585,18 +591,25 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
         },
       },
     })
-    const pageHistory = vi.fn(async (req: { address: { kind: string; sessionId?: string; childSessionId?: string }; throughSeq: number }) => {
+    const pageHistory: SessionPageFace = vi.fn(async (req) => {
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
-        return { ok: true as const, value: { records: [{ event: { seq: 1, time: 100 } }], hasMore: false } }
+        return {
+          ok: true as const,
+          value: {
+            records: [{ type: 'event' as const, event: { seq: 1, type: 'turn/start' as const, time: 100, data: { turn: 1 } } }],
+            hasMore: false,
+          },
+        }
       }
       if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-b') {
         return {
           ok: true as const,
           value: {
             records: [{
+              type: 'event' as const,
               event: {
                 seq: 1,
-                type: 'approval/asked',
+                type: 'approval/asked' as const,
                 time: 200,
                 data: { id: 'apr-child-b', toolName: 'request_signoff', reason: '子代理待批' },
               },
@@ -606,7 +619,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
         }
       }
       return { ok: true as const, value: { records: [], hasMore: false } }
-    }) as never
+    }) as unknown as SessionPageFace
 
     const host = await mount(createElement(AttentionTab, props({
       sessionId: 'sub-a',
