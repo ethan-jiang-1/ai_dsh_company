@@ -964,7 +964,7 @@ try {
         }
       }
 
-      // Active chat + right sidebar open (War Room) geometry & golden shot
+      // Active chat + right sidebar open (War Room) geometry, E2E selector heartbeat, dual-theme WCAG contrast & golden shot
       await handle.setViewport(1440, 900);
       await applyTheme('light');
       await setRightSidebar(true);
@@ -978,6 +978,123 @@ try {
       if ((activeWithRight?.chatHeightRatio ?? 0) < 0.65) {
         layoutFailures.push(`active-chat-rightbar 1440x900 light: chatHeightRatio=${String(activeWithRight?.chatHeightRatio)} < 0.65`);
       }
+
+      // E2E selector heartbeat (prevents silent BUG-538 selector rot in attention-e2e / OpsHub -> Attention/Inbox tab)
+      const selectorHeartbeat = await evaluate(`(() => {
+        const todoTab = [...document.querySelectorAll('[role="tab"]')].find(el => /^(待办|Inbox|Attention)/i.test((el.textContent ?? '').trim()));
+        if (!todoTab) return { ok: false, stage: 'missing-attention-tab' };
+        todoTab.click();
+        return {
+          ok: true,
+          label: (todoTab.textContent ?? '').trim(),
+          controls: todoTab.getAttribute('aria-controls') ?? '',
+        };
+      })()`);
+      if (selectorHeartbeat?.ok === true) {
+        await waitForCondition(`(() => {
+          const tab = [...document.querySelectorAll('[role="tab"]')].find(el => /^(待办|Inbox|Attention)/i.test((el.textContent ?? '').trim()));
+          return tab?.getAttribute('aria-selected') === 'true' && document.querySelector('.wk-activity-block') !== null;
+        })()`, 2000, 80);
+      }
+      const attentionPanelReady = await evaluate(`(() => {
+        const tab = [...document.querySelectorAll('[role="tab"]')].find(el => /^(待办|Inbox|Attention)/i.test((el.textContent ?? '').trim()));
+        const selected = tab?.getAttribute('aria-selected') === 'true';
+        const controlsId = tab?.getAttribute('aria-controls') ?? '';
+        const panel = controlsId ? document.getElementById(controlsId) : document.querySelector('[data-company-hub="ops"]');
+        const hasActivity = panel !== null && panel.querySelector('.wk-activity-block, ul[aria-label*="待办"], ul[aria-label*="Waiting"]') !== null;
+        return selected && hasActivity;
+      })()`) === true;
+      layoutChecks.push({ surface: 'e2e-selector-heartbeat', ...(selectorHeartbeat ?? { ok: false }), attentionPanelReady });
+      if (selectorHeartbeat?.ok !== true) {
+        layoutFailures.push(`e2e-selector-heartbeat: missing OpsHub role="tab" Attention (${String(selectorHeartbeat?.stage ?? 'unknown')})`);
+      } else if (!attentionPanelReady) {
+        layoutFailures.push('e2e-selector-heartbeat: clicked Attention role="tab" but tabpanel did not activate AttentionTab content');
+      }
+
+      // Real Chromium computed WCAG AA contrast audit (>= 4.5:1) in both Light & Dark themes on key company UI text surfaces
+      const measureContrast = (themeName) => evaluate(`(() => {
+        const parseRgba = (str) => {
+          const m = /rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)\\s*,\\s*(\\d+(?:\\.\\d+)?)(?:\\s*,\\s*(\\d+(?:\\.\\d+)?))?\\s*\\)/.exec(str ?? '');
+          if (!m) return null;
+          return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+        };
+        const blend = (fg, bg) => {
+          const a = fg.a;
+          return {
+            r: fg.r * a + bg.r * (1 - a),
+            g: fg.g * a + bg.g * (1 - a),
+            b: fg.b * a + bg.b * (1 - a),
+            a: 1,
+          };
+        };
+        const effectiveBg = (el) => {
+          const chain = [];
+          let cur = el;
+          while (cur) {
+            const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+            if (bg && bg.a > 0) chain.push(bg);
+            cur = cur.parentElement;
+          }
+          let acc = ${JSON.stringify(themeName === 'dark')} ? { r: 24, g: 24, b: 27, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
+          for (let i = chain.length - 1; i >= 0; i -= 1) acc = blend(chain[i], acc);
+          return acc;
+        };
+        const lum = ({ r, g, b }) => {
+          const f = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+        const ratio = (c1, c2) => {
+          const l1 = lum(c1);
+          const l2 = lum(c2);
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        };
+        const selectors = [
+          '.wk-hub-bar [role="tab"][aria-selected="true"]',
+          '[data-company-composer-dock]',
+          '.wk-composer-status',
+          '.wk-brand-name',
+        ];
+        const checked = [];
+        const issues = [];
+        for (const sel of selectors) {
+          for (const el of document.querySelectorAll(sel)) {
+            const rect = el.getBoundingClientRect();
+            const text = (el.textContent ?? '').trim();
+            if (rect.width <= 0 || rect.height <= 0 || text === '') continue;
+            const cs = getComputedStyle(el);
+            const rawFg = parseRgba(cs.color);
+            if (!rawFg) continue;
+            const bg = effectiveBg(el);
+            const fg = rawFg.a < 1 ? blend(rawFg, bg) : rawFg;
+            const c = Number(ratio(fg, bg).toFixed(2));
+            checked.push({ selector: sel, contrast: c, text: text.slice(0, 32) });
+            if (c < 4.5) {
+              issues.push({
+                selector: sel,
+                theme: ${JSON.stringify(themeName)},
+                contrast: c,
+                fg: cs.color,
+                bg: \`rgb(\${Math.round(bg.r)}, \${Math.round(bg.g)}, \${Math.round(bg.b)})\`,
+                text: text.slice(0, 32),
+              });
+            }
+          }
+        }
+        return { checkedCount: checked.length, issues };
+      })()`);
+      for (const theme of themes) {
+        await applyTheme(theme);
+        const contrastAudit = await measureContrast(theme);
+        layoutChecks.push({ surface: 'wcag-contrast', theme, ...(contrastAudit ?? { checkedCount: 0, issues: [] }) });
+        if ((contrastAudit?.checkedCount ?? 0) === 0) {
+          layoutFailures.push(`wcag-contrast ${theme}: checkedCount=0 (no visible company surfaces audited)`);
+        }
+        if (Array.isArray(contrastAudit?.issues) && contrastAudit.issues.length > 0) {
+          layoutFailures.push(`wcag-contrast ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(contrastAudit.issues)}`);
+        }
+      }
+      await applyTheme('light');
+
       if (shotDir !== undefined) {
         const warroomShot = join(shotDir, '02-chat-warroom-1440.png');
         if (await handle.screenshot(warroomShot)) verdict.evidenceShots.push(warroomShot);
