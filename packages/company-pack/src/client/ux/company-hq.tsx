@@ -433,6 +433,7 @@ function HqCultivationWorkshop({
       reference = sessions.retain(targetId, { source: 'companyCultivation' })
       await reference.ready
       if (cancelled) {
+        if (renameIfCreated) await renameWorkshopSession(reference.sessionId ?? targetId, reference)
         reference.release()
         return
       }

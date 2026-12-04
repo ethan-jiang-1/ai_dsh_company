@@ -11,7 +11,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../lib/docs/verdict-hash.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { plainFileProblem } from '../fs/safe-file.ts'
-import { registerLocalizedRegistration } from './localized-command.ts'
+import { companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 
 export interface VerdictHashToolOptions {
   readonly workspace?: string | undefined
@@ -27,8 +27,18 @@ function sha256Normalized(normalizedBody: string): string {
   return createHash('sha256').update(normalizedBody, 'utf8').digest('hex')
 }
 
-function resolveWorkspaceRoot(exec: { readonly agent?: unknown }, configuredWorkspace?: string): string | undefined {
+function resolveWorkspaceRoot(ctx: Context, exec: { readonly agent?: unknown }, configuredWorkspace?: string): string | undefined {
   const agent = exec.agent as { readonly session?: { readonly header?: { readonly cwd?: unknown } } } | undefined
+  const getSvc = (ctx as { readonly get?: (name: string) => unknown }).get
+  const wd = typeof getSvc === 'function'
+    ? getSvc.call(ctx, 'workingDirectory') as { get?(session: unknown): unknown } | undefined
+    : undefined
+  if (typeof wd?.get === 'function' && agent?.session !== undefined) {
+    try {
+      const live = wd.get(agent.session)
+      if (typeof live === 'string' && live !== '') return live
+    } catch { /* intentional-fallback: fall back to frozen header cwd */ }
+  }
   const sessionCwd = agent?.session?.header?.cwd
   if (typeof sessionCwd === 'string' && sessionCwd !== '') return sessionCwd
   return configuredWorkspace !== undefined && configuredWorkspace !== '' ? configuredWorkspace : undefined
@@ -75,7 +85,7 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         const hash = verdictBodyHash(typeof args.body === 'string' ? args.body : '')
         return { ok: true, hash, note: `body-sha256=${hash}` }
       }
-      const workspace = resolveWorkspaceRoot(exec, options.workspace)
+      const workspace = resolveWorkspaceRoot(ctx, exec, options.workspace)
       if (workspace === undefined) {
         return {
           ok: false,
@@ -102,6 +112,10 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
       try {
         const current = readFileSync(target, 'utf8')
         if (action === 'fix') {
+          const blocked = companyWriteBlockReasonEn()
+          if (blocked !== null) {
+            return { ok: false, note: `Company data writes are paused (${blocked}).` }
+          }
           const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
           writeFileSync(target, updated, 'utf8')
           return { ok: true, hash, note: `body-sha256=${hash}` }
@@ -130,5 +144,5 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
     },
   })
 
-  registerLocalizedRegistration(ctx, () => ctx.tools.register(definition()), options.language)
+  ctx.tools.register(definition())
 }
