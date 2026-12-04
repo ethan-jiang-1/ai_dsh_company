@@ -33,7 +33,9 @@ import {
   HISTORY_PAGE_MESSAGES,
   historyCandidates,
   readPendingAcrossSessions,
+  subagentHistoryTargets,
   type CandidateSession,
+  type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
 } from '../presence/attention-history.ts'
@@ -673,16 +675,25 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return ids
   }, [byId, projectionsBySession, archivedSet, knownCultivationIds])
   const historyScan = useMemo(() => {
-    if (primaryId === undefined) return { idsKey: '', pulseKey: '', total: 0, capped: 0 }
+    if (primaryId === undefined) return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0 }
     const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20, excludedSessionIds)
     const ids = [...new Set(candidates.ok ? [String(primaryId), ...candidates.ids] : [String(primaryId)])]
       .filter(id => !excludedSessionIds.has(id))
-    const pulseSig = ids.map(id => {
+    const subTargets = subagentHistoryTargets(
+      byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
+      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+      ids,
+      excludedSessionIds,
+    )
+    const targets: HistoryTarget[] = [...ids, ...subTargets]
+    const targetIds = targets.map(target => (typeof target === 'string' ? target : target.id))
+    const pulseSig = targetIds.map(id => {
       const pulse = readCompanyPulse(projectionsBySession?.[id as SessionId]?.values)
       return `${id}:${String(pulse?.revision ?? 0)}`
     }).join('\n')
     return {
-      idsKey: ids.join('\n'),
+      targets,
+      idsKey: targetIds.join('\n'),
       pulseKey: pulseSig,
       total: candidates.ok ? candidates.total : 0,
       capped: candidates.ok ? candidates.capped : 0,
@@ -691,10 +702,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const lastIdsKeyRef = useRef<string>('')
   useEffect(() => {
-    const ids = historyScan.idsKey === '' ? [] : historyScan.idsKey.split('\n')
+    const targets = historyScan.targets
     const idsChanged = lastIdsKeyRef.current !== historyScan.idsKey
     lastIdsKeyRef.current = historyScan.idsKey
-    if (ids.length === 0 || pageHistory === undefined) {
+    if (targets.length === 0 || pageHistory === undefined) {
       setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
       return
     }
@@ -702,16 +713,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
     }
     const controller = new AbortController()
-    void readPendingAcrossSessions(pageHistory, ids, controller.signal)
+    void readPendingAcrossSessions(pageHistory, targets, controller.signal)
       .then((rebuilt) => {
         if (!controller.signal.aborted) setHistoryState(rebuilt)
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: ids.length, window: 'none' })
+          setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: targets.length, window: 'none' })
         }
       })
     return () => { controller.abort() }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- targets identity is encoded in historyScan.idsKey
   }, [historyScan.idsKey, historyScan.pulseKey, pageHistory])
 
   const pendingItems = useMemo(

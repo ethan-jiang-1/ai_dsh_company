@@ -507,4 +507,32 @@ describe('live/replay 的 CEO 身份与任务（BUG-372/376）', () => {
     expect(live?.currentTasks).toEqual(['CEO work'])
     expect(replay?.status).toBe(live?.status)
   })
+
+  // 负例留证 2026-12-04：① 若 teamWithEventTasks 只按 team/member 建 nameById ⇒ teamId 为 ownerId 时丢失 ownerName=lead；② 若对未知新 ownerId 无条件保留 previous?.ownerName ⇒ 转派后残留旧认领人，BUG-463 红；两处修正后皆绿。BUG-463
+  it('BUG-463：teamWithEventTasks 补齐 teamId->lead 且重派到未知 ownerId 时清除旧 ownerName', () => {
+    const view = teamWithEventTasks(null, [
+      {
+        type: 'team/member',
+        time: 1,
+        data: { teamId: 'team-root', member: { id: 'm-a', name: 'backend-eng', role: 'teammate', phase: 'active' } },
+      } as never,
+      {
+        type: 'team/task',
+        time: 2,
+        data: { teamId: 'team-root', task: { id: 't-lead', revision: 1, subject: 'CEO统筹', status: 'in_progress', ownerId: 'team-root' } },
+      } as never,
+      {
+        type: 'team/task',
+        time: 3,
+        data: { teamId: 'team-root', task: { id: 't-reassign', revision: 1, subject: '模块开发', status: 'in_progress', ownerId: 'm-a' } },
+      } as never,
+      {
+        type: 'team/task',
+        time: 4,
+        data: { teamId: 'team-root', task: { id: 't-reassign', revision: 2, subject: '模块开发', status: 'in_progress', ownerId: 'm-new-unknown' } },
+      } as never,
+    ])
+    expect(view?.tasks.find(t => t.id === 't-lead')?.ownerName).toBe('lead')
+    expect(view?.tasks.find(t => t.id === 't-reassign')?.ownerName).toBeUndefined()
+  })
 })

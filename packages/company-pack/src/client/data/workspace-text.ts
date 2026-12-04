@@ -5,6 +5,7 @@
 // 这里收成一台：状态机三种（loading / unreadable / ready），刷新交给 refreshMs + reload。
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 
@@ -185,16 +186,28 @@ export function isNonCompanyPreset(preset: unknown): boolean {
   return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
 }
 
-/** 从会话索引与实时投影快照中收集所有非公司 preset 会话 ID。 */
+/** 从会话索引与实时投影快照中收集所有非公司 preset 会话 ID（subagent 的公司归属看父会话与 support 白名单，不误逐 worker 子代理，BUG-450）。 */
 export function collectNonCompanySessionIds(
-  byId: Readonly<Record<string, { readonly id?: unknown; readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>,
+  byId: Readonly<Record<string, {
+    readonly id?: unknown
+    readonly origin?: unknown
+    readonly parentSessionId?: unknown
+    readonly projectionValues?: Readonly<Record<string, unknown>>
+  } | undefined>>,
   projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
 ): ReadonlySet<string> {
   const excluded = new Set<string>()
   for (const [id, entry] of Object.entries(byId)) {
-    if (entry === undefined) continue
+    if (!entry || entry.origin === 'subagent') continue
     const preset = projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
     if (isNonCompanyPreset(preset)) excluded.add(id)
+  }
+  for (const [id, entry] of Object.entries(byId)) {
+    if (!entry || entry.origin !== 'subagent') continue
+    const preset = projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
+    const parentExcluded = typeof entry.parentSessionId === 'string' && excluded.has(entry.parentSessionId)
+    const explicitNonCompanyChild = typeof preset === 'string' && preset !== '' && !isRoleId(preset) && !isSupportPreset(preset)
+    if (parentExcluded || explicitNonCompanyChild) excluded.add(id)
   }
   return excluded
 }

@@ -137,6 +137,14 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
     members.set(member.id, { id: member.id, name: member.name, role: member.role ?? (member.name === 'lead' ? 'lead' : 'teammate'), phase: member.phase })
   }
   const nameById = new Map([...members.values()].map(member => [member.id, member.name]))
+  // BUG-463：teamId 即 lead 会话身份，不进 team/member 时也要映射到 'lead'；并追踪每条任务的 ownerId，避免重派后沿用旧 ownerName。
+  for (const event of events) {
+    const teamId = (event.data as { readonly teamId?: unknown } | undefined)?.teamId
+    if (typeof teamId === 'string' && teamId !== '' && !nameById.has(teamId)) {
+      nameById.set(teamId, 'lead')
+    }
+  }
+  const ownerIdByTask = new Map<string, string | undefined>()
   for (const event of events) {
     if (event.type !== 'team/task') continue
     const task = (event.data as { task: { readonly id: string, readonly revision: number, readonly subject: string, readonly status: string, readonly ownerId?: string, readonly blockedBy?: readonly string[], readonly description?: string } }).task
@@ -157,11 +165,17 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
     }
     // 事件流的历史/实时顺序不等于投影新旧：旧 revision 不覆盖新投影（BUG-104）。
     if (previous !== undefined && typeof previous.revision === 'number' && task.revision < previous.revision) continue
-    if (task.status === 'deleted') { tasks.delete(task.id); continue }
+    if (task.status === 'deleted') {
+      tasks.delete(task.id)
+      ownerIdByTask.delete(task.id)
+      continue
+    }
     // 事件是完整的 task snapshot：ownerId 缺席 = 明确无人认领（取消认领），不能保留旧 owner（BUG-112）。
+    const previousOwnerId = ownerIdByTask.get(task.id)
     const ownerName = task.ownerId === undefined
       ? undefined
-      : nameById.get(task.ownerId) ?? previous?.ownerName
+      : nameById.get(task.ownerId) ?? (previousOwnerId === task.ownerId ? previous?.ownerName : undefined)
+    ownerIdByTask.set(task.id, task.ownerId)
     tasks.set(task.id, {
       id: task.id,
       subject: task.subject,

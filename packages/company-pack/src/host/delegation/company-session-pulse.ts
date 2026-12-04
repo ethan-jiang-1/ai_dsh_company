@@ -111,6 +111,10 @@ function hasPendingCall(activeDelegationIds: readonly string[]): boolean {
   return activeDelegationIds.some(entry => entry.startsWith('call:'))
 }
 
+function hasActiveWorkflow(activeDelegationIds: readonly string[]): boolean {
+  return activeDelegationIds.some(entry => entry.startsWith('wf:'))
+}
+
 export const companySessionPulseDefinition = {
   key: COMPANY_SESSION_PULSE_KEY,
   stateSchema,
@@ -182,7 +186,8 @@ export const companySessionPulseDefinition = {
       }
       case 'subagent/catalog': {
         const childId = typeof event.data?.childId === 'string' ? event.data.childId : ''
-        if (childId === '' || hasPendingCall(state.activeDelegationIds)) return state
+        // BUG-456：后台 workflow 已跟踪在 wf:<runId> 下，内部 subagent/catalog 不得重复计 delegationCount 或残留 child:*。
+        if (childId === '' || hasPendingCall(state.activeDelegationIds) || hasActiveWorkflow(state.activeDelegationIds)) return state
         const childKey = `child:${childId}`
         if (state.activeDelegationIds.includes(childKey)) return state
         return {

@@ -313,12 +313,67 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     } as SessionsSnapshotLike)
 
     // 必须同步立刻清零，无需等下一轮轮询或 async fetch
-    expect(switchable.getSnapshot()).toEqual([])
+    expect(handle.observable.getSnapshot()).toEqual([])
     expect(observedLengths[observedLengths.length - 1]).toBe(0)
 
     off()
     detach()
     releaseLive()
+    handle.dispose()
+  })
+
+  // 负例留证 2026-12-04：若 attention-source/workspace-text 把 worker 子代理当非公司会话排除且不随 subagentCatalog 扫 subagent 地址 ⇒ 子会话未决 ask_user_question 在角标流里完全隐身，BUG-450 红；打通子代理扫描与白名单归属后绿。BUG-450
+  it('BUG-450：worker 等公司子代理挂起 ask_user_question 进入合并流，不被当成非公司会话过滤', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        ceo: { id: 'ceo', cwd: '/ws/company', updatedAt: 20, retainedBy: { mainView: 1 } },
+        'child-worker': {
+          id: 'child-worker',
+          cwd: '/ws/company',
+          origin: 'subagent',
+          parentSessionId: 'ceo',
+          updatedAt: 21,
+          projectionValues: { agentPreset: 'worker-researcher' },
+        } as never,
+      },
+      projectionsBySession: {
+        ceo: {
+          values: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'child-worker', createdAt: 1, mode: 'continuable', label: '调研员' }],
+          },
+        },
+        'child-worker': { values: { agentPreset: 'worker-researcher' } },
+      },
+    } as SessionsSnapshotLike)
+
+    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+      if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-worker') {
+        if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
+          return okPage([{ event: { seq: 2, time: 100 } }])
+        }
+        return okPage([
+          { event: { seq: 1, type: 'tool/call', time: 100, data: { callId: 'q-sub-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ header: 'Q', question: '子代理等你确认方向？' }] }) } } },
+          { event: { seq: 2, type: 'tool/result', time: 101, data: { message: { toolCallId: 'q-sub-1', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] } } } },
+        ])
+      }
+      return okPage([])
+    })
+
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      pageHistory,
+      refreshMs: 0,
+    })
+
+    const off = handle.observable.subscribe(() => {})
+    await new Promise(resolve => setTimeout(resolve, 25))
+    expect(handle.observable.getSnapshot()).toMatchObject([
+      { kind: 'question', id: 'q-sub-1', jumpTo: 'child-worker', what: '子代理等你确认方向？' },
+    ])
+    off()
     handle.dispose()
   })
 })

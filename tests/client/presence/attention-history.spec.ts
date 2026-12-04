@@ -12,6 +12,7 @@ import {
   historyCandidates,
   readPendingAcrossSessions,
   readSessionEvents,
+  subagentHistoryTargets,
   type SessionPageFace,
 } from '../../../packages/company-pack/src/client/presence/attention-history.ts'
 
@@ -186,5 +187,98 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
   it('page 失败且无 message ⇒ undefined（读不到这条会话，不猜游标）', async () => {
     const events = await readSessionEvents(async () => ({ ok: false as const, error: {} }), 'session-x')
     expect(events).toBeUndefined()
+  })
+
+  // 负例留证 2026-12-04：① 若 cursorFromError 只认非负 \d+ 且 cursor < 0 直接返 undefined ⇒ 空会话 past cursor -1 计入 failed（BUG-458 红）；② 若不从 subagentCatalog 组装 SubagentAddress ⇒ subagent 挂起项在跨会话扫描中隐身（BUG-450 红）。BUG-458 BUG-450
+  it('BUG-458：0 事件空白会话返回 past cursor -1 按空历史收口（failed=0），historyCandidates 跳过 blank:true', async () => {
+    const blankPage: SessionPageFace = async () => ({
+      ok: false as const,
+      error: { message: 'session page through seq 9007199254740991 is past cursor -1' },
+    })
+    const read = await readSessionEvents(blankPage, 'blank-1')
+    expect(read).toEqual({ events: [], windowTruncated: false })
+    const summary = await readPendingAcrossSessions(blankPage, ['blank-1'])
+    expect(summary).toEqual({ items: [], asksCapped: 0, scanned: 1, failed: 0, window: 'none' })
+
+    const picked = historyCandidates({
+      current: { id: 'current', cwd: '/ws/a', updatedAt: 10 },
+      blankOne: { id: 'blankOne', cwd: '/ws/a', updatedAt: 9, blank: true },
+      warmOne: { id: 'warmOne', cwd: '/ws/a', updatedAt: 8, blank: false },
+    }, 'current', 20)
+    expect(picked).toEqual({ ok: true, ids: ['warmOne'], total: 1, capped: 0 })
+  })
+
+  it('BUG-450：subagentHistoryTargets 为子会话构造 { kind: "subagent" } 地址并可重建未决 ask_user_question', async () => {
+    const targets = subagentHistoryTargets(
+      {
+        ceo: { id: 'ceo', cwd: '/ws/a', updatedAt: 10 },
+        otherRoot: { id: 'otherRoot', cwd: '/ws/b', updatedAt: 10 },
+      },
+      {
+        ceo: {
+          values: {
+            subagentCatalog: [
+              { id: 'child-q-1', createdAt: 1, mode: 'continuable', label: 'Researcher A' },
+              { id: 'ext-1', createdAt: 2, mode: 'external', external: true, label: 'External' },
+            ],
+          },
+        },
+        otherRoot: {
+          values: {
+            subagentCatalog: [{ id: 'other-child', createdAt: 1, mode: 'one-shot', label: 'Other' }],
+          },
+        },
+      },
+      ['ceo'],
+    )
+    expect(targets).toEqual([
+      {
+        id: 'child-q-1',
+        label: 'Researcher A',
+        address: { kind: 'subagent', parentSessionId: 'ceo', childSessionId: 'child-q-1', mode: 'continuable' },
+      },
+    ])
+
+    const asksPage: SessionPageFace = async (req) => {
+      if (req.address.kind !== 'subagent') return { ok: false, error: { message: 'subagent Sessions require their durable parent address' } }
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
+        return { ok: true, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 2, time: 1, data: {} } }], hasMore: false } } as never
+      }
+      return {
+        ok: true,
+        value: {
+          records: [
+            {
+              type: 'event',
+              event: {
+                seq: 1,
+                type: 'tool/call',
+                time: 100,
+                data: {
+                  callId: 'sub-q-1',
+                  name: 'ask_user_question',
+                  arguments: JSON.stringify({ questions: [{ header: 'Scope', question: 'Confirm API?' }] }),
+                },
+              },
+            },
+            {
+              type: 'event',
+              event: {
+                seq: 2,
+                type: 'tool/result',
+                time: 101,
+                data: { message: { toolCallId: 'sub-q-1', content: [{ type: 'text', text: JSON.stringify({ pending: true }) }] } },
+              },
+            },
+          ],
+          hasMore: false,
+        },
+      } as never
+    }
+    const rebuilt = await readPendingAcrossSessions(asksPage, targets)
+    expect(rebuilt.failed).toBe(0)
+    expect(rebuilt.items).toMatchObject([
+      { kind: 'question', jumpTo: 'child-q-1', id: 'sub-q-1', what: 'Confirm API?' },
+    ])
   })
 })

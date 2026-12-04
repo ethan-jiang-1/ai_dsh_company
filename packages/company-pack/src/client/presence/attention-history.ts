@@ -36,11 +36,14 @@ export function asSessionPageFace(page: SessionPageFace): SessionPageFace {
   return (request, signal) => page(request, signal)
 }
 
-/** 从错误文案里读游标（vendor 原话：`session page through seq N is past cursor M`）。 */
+/** 从错误文案里读游标（vendor 原话：`session page through seq N is past cursor M`，空会话为 `-1`）。 */
 function cursorFromError(message: string | undefined): number | undefined {
-  const match = /past cursor (\d+)/.exec(message ?? '')
+  const match = /past cursor (-?\d+)/.exec(message ?? '')
   return match === null ? undefined : Number(match[1])
 }
+
+/** 一个历史扫描目标：普通根会话 ID 或显式 `{ id, address }`（如 subagent 需要持久父地址）。 */
+export type HistoryTarget = string | { readonly id: string; readonly address: SessionAddress; readonly label?: string }
 
 /** 一个会话的历史读取结果：事件 + 这一页是否被窗口截断（BUG-304 的边界）。 */
 export interface SessionEventsRead {
@@ -52,16 +55,18 @@ export interface SessionEventsRead {
 /**
  * 读一个会话的历史事件（探游标 → 取一页）。
  * @param page - 注入的 `remote.session.page`。
- * @param sessionId - 目标会话。
+ * @param target - 目标会话 ID 或 `{ id, address }`。
  * @param signal - 取消。
- * @returns 事件与窗口边界；探不到游标或这一页读失败时 undefined（调用方按「这条会话读不到」处理）。
+ * @returns 事件与窗口边界；探不到游标或这一页读失败时 undefined（0 事件空白会话 cursor=-1 视为空历史）。
  */
 export async function readSessionEvents(
   page: SessionPageFace,
-  sessionId: string,
+  target: HistoryTarget,
   signal?: AbortSignal,
 ): Promise<SessionEventsRead | undefined> {
-  const address: SessionAddress = { kind: 'session', sessionId: sessionId as SessionId }
+  const address: SessionAddress = typeof target === 'string'
+    ? { kind: 'session', sessionId: target as SessionId }
+    : target.address
   let cursor: number | undefined
   const probe = await page({ address, throughSeq: Number.MAX_SAFE_INTEGER, maxMessages: 1 }, signal)
   if (probe.ok) {
@@ -69,7 +74,9 @@ export async function readSessionEvents(
   } else {
     cursor = cursorFromError(probe.error?.message)
   }
-  if (cursor === undefined || cursor < 0) return undefined
+  if (cursor === undefined) return undefined
+  // BUG-458：0 事件空白会话的 sourceCursor === -1 是合法空历史，不是读失败。
+  if (cursor < 0) return { events: [], windowTruncated: false }
   const full = await page({ address, throughSeq: cursor, maxMessages: HISTORY_PAGE_MESSAGES }, signal)
   if (!full.ok) return undefined
   // 会话事件与 attention 的「兜底」形状相容（type/time/data）；这里只做一次显式转换。
@@ -114,14 +121,15 @@ export interface PendingAcrossSessions {
  */
 export async function readPendingAcrossSessions(
   page: SessionPageFace,
-  sessionIds: readonly string[],
+  targets: readonly HistoryTarget[],
   signal?: AbortSignal,
 ): Promise<PendingAcrossSessions> {
-  const results = await Promise.all(sessionIds.map(async (sessionId): Promise<
+  const results = await Promise.all(targets.map(async (target): Promise<
     { readonly ok: true, readonly items: readonly AttentionItem[], readonly capped: number, readonly truncated: boolean } | { readonly ok: false }
   > => {
+    const sessionId = typeof target === 'string' ? target : target.id
     try {
-      const read = await readSessionEvents(page, sessionId, signal)
+      const read = await readSessionEvents(page, target, signal)
       if (read === undefined) return { ok: false }
       // 审批 + 问询一起重建（BUG-319）：只重建审批会让「等你的事」在刷新后少一半。
       const asks = pendingAsks(read.events, sessionId)
@@ -151,6 +159,9 @@ export interface CandidateSession {
   readonly cwd?: string
   readonly origin?: string
   readonly updatedAt?: number
+  readonly blank?: boolean
+  readonly parentSessionId?: string
+  readonly projectionValues?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -177,6 +188,7 @@ export function historyCandidates(
   const sameWorkspace = Object.values(byId)
     .filter(summary => summary.id !== currentSessionId
       && !excludeIds?.has(summary.id)
+      && summary.blank !== true
       && summary.origin !== 'subagent'
       && summary.cwd === currentCwd)
     .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
@@ -187,4 +199,96 @@ export function historyCandidates(
     total: bounded.total,
     capped: bounded.capped,
   }
+}
+
+interface SubagentCatalogEntryLike {
+  readonly id?: unknown
+  readonly mode?: unknown
+  readonly external?: unknown
+  readonly label?: unknown
+}
+
+export interface SubagentHistoryTarget {
+  readonly id: string
+  readonly address: Extract<SessionAddress, { readonly kind: 'subagent' }>
+  readonly label?: string
+}
+
+/** 从同工作区公司父会话的 `subagentCatalog` 投影与 `byId` 构造 `{ kind: 'subagent' }` 扫描目标（BUG-450）。 */
+export function subagentHistoryTargets(
+  byId: Readonly<Record<string, CandidateSession | undefined>>,
+  projectionsBySession: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>> | undefined,
+  parentIds: readonly string[],
+  excludeIds?: ReadonlySet<string>,
+): readonly SubagentHistoryTarget[] {
+  const out: SubagentHistoryTarget[] = []
+  const seen = new Set<string>()
+  const parentSet = new Set(parentIds)
+
+  for (const parentId of parentIds) {
+    if (excludeIds?.has(parentId)) continue
+    const catalogRaw = projectionsBySession?.[parentId]?.values?.subagentCatalog
+      ?? byId[parentId]?.projectionValues?.subagentCatalog
+    if (!Array.isArray(catalogRaw)) continue
+    for (const rawEntry of catalogRaw) {
+      if (rawEntry === null || typeof rawEntry !== 'object') continue
+      const entry = rawEntry as SubagentCatalogEntryLike
+      const childId = typeof entry.id === 'string' ? entry.id : ''
+      if (childId === '' || seen.has(childId) || excludeIds?.has(childId)) continue
+      if (entry.external === true || entry.mode === 'external') continue
+      const mode = entry.mode === 'continuable' || entry.mode === 'one-shot' ? entry.mode : 'unknown'
+      const label = typeof entry.label === 'string' && entry.label.trim() !== '' ? entry.label.trim() : undefined
+      seen.add(childId)
+      out.push({
+        id: childId,
+        address: {
+          kind: 'subagent',
+          parentSessionId: parentId as SessionId,
+          childSessionId: childId as SessionId,
+          mode,
+        },
+        ...(label === undefined ? {} : { label }),
+      })
+    }
+  }
+
+  for (const summary of Object.values(byId)) {
+    if (!summary || summary.origin !== 'subagent' || summary.blank === true) continue
+    if (typeof summary.parentSessionId !== 'string' || !parentSet.has(summary.parentSessionId)) continue
+    if (excludeIds?.has(summary.parentSessionId) || excludeIds?.has(summary.id) || seen.has(summary.id)) continue
+    seen.add(summary.id)
+    out.push({
+      id: summary.id,
+      address: {
+        kind: 'subagent',
+        parentSessionId: summary.parentSessionId as SessionId,
+        childSessionId: summary.id as SessionId,
+        mode: 'unknown',
+      },
+    })
+  }
+  return out
+}
+
+/** 收集 `subagentCatalog` 中声明的 childId → 可读 label，供待办面板展示无 `byId` 行的子会话名称。 */
+export function subagentCatalogLabels(
+  byId: Readonly<Record<string, CandidateSession | undefined>>,
+  projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+): ReadonlyMap<string, string> {
+  const labels = new Map<string, string>()
+  const inspectCatalog = (catalogRaw: unknown): void => {
+    if (!Array.isArray(catalogRaw)) return
+    for (const rawEntry of catalogRaw) {
+      if (rawEntry === null || typeof rawEntry !== 'object') continue
+      const entry = rawEntry as SubagentCatalogEntryLike
+      const id = typeof entry.id === 'string' ? entry.id : ''
+      const label = typeof entry.label === 'string' ? entry.label.trim() : ''
+      if (id !== '' && label !== '' && !labels.has(id)) labels.set(id, label)
+    }
+  }
+  if (projectionsBySession !== undefined) {
+    for (const proj of Object.values(projectionsBySession)) inspectCatalog(proj?.values?.subagentCatalog)
+  }
+  for (const summary of Object.values(byId)) inspectCatalog(summary?.projectionValues?.subagentCatalog)
+  return labels
 }

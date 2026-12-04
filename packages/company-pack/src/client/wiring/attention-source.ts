@@ -6,7 +6,14 @@
  */
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { mergeAttention, type AttentionItem } from '../../lib/presence/attention.ts'
-import { historyCandidates, readPendingAcrossSessions, type CandidateSession, type SessionPageFace } from '../presence/attention-history.ts'
+import {
+  historyCandidates,
+  readPendingAcrossSessions,
+  subagentHistoryTargets,
+  type CandidateSession,
+  type HistoryTarget,
+  type SessionPageFace,
+} from '../presence/attention-history.ts'
 import { collectNonCompanySessionIds, readCompanyPulse } from '../data/workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
@@ -92,6 +99,7 @@ function scanPlanFromSnapshot(
   archivedIds: ReadonlySet<string>,
 ): {
   readonly ids: readonly string[]
+  readonly targets: readonly HistoryTarget[]
   readonly key: string
   readonly excludedSig: string
   readonly candidatesCapped: number
@@ -100,22 +108,30 @@ function scanPlanFromSnapshot(
   const excludedIds = collectExcludedSessionIds(snapshot, archivedIds)
   const excludedSig = [...excludedIds].sort().join(',')
   const baseId = pickBaseSessionId(snapshot.byId, excludedIds)
-  if (baseId === undefined) return { ids: [], key: `#excl:${excludedSig}`, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
+  if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
-  // 将每个候选会话的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438 / BUG-455）：
-  // 兄弟会话产生新审批/委派/交付或被归档/切为非公司 preset 时随推送立刻重扫。
-  const key = `${ids
-    .map((id) => {
+  const subTargets = subagentHistoryTargets(
+    snapshot.byId as Readonly<Record<string, CandidateSession | undefined>>,
+    snapshot.projectionsBySession,
+    ids,
+    excludedIds,
+  )
+  const targets: HistoryTarget[] = [...ids, ...subTargets]
+  // 将每个候选会话（含子代理）的 Host `companySessionPulse.revision` 与排除集签名编入失效键（W4 / BUG-438 / BUG-450 / BUG-455）。
+  const key = `${targets
+    .map((target) => {
+      const id = typeof target === 'string' ? target : target.id
       const values = snapshot.projectionsBySession?.[id]?.values ?? snapshot.byId[id]?.projectionValues
       return `${id}@${String(readCompanyPulse(values)?.revision ?? 0)}`
     })
     .join('\n')}\n#excl:${excludedSig}`
   if (!candidates.ok) {
-    return { ids, key, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
+    return { ids, targets, key, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
   }
   return {
     ids,
+    targets,
     key,
     excludedSig,
     candidatesCapped: candidates.capped,
@@ -210,11 +226,11 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     for (const listener of Array.from(listeners)) listener()
   }
 
-  const runScan = (plan: { readonly ids: readonly string[]; readonly candidatesCapped: number; readonly candidatesTotal: number }): void => {
+  const runScan = (plan: { readonly targets: readonly HistoryTarget[]; readonly candidatesCapped: number; readonly candidatesTotal: number }): void => {
     controller?.abort()
     controller = null
-    const { ids, candidatesCapped, candidatesTotal } = plan
-    if (disposed || pageHistory === undefined || ids.length === 0) {
+    const { targets, candidatesCapped, candidatesTotal } = plan
+    if (disposed || pageHistory === undefined || targets.length === 0) {
       boundaryState = { candidatesCapped, candidatesTotal, asksCapped: 0, failed: 0, window: 'none' }
       historical = []
       recompute()
@@ -222,7 +238,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     }
     const current = new AbortController()
     controller = current
-    void readPendingAcrossSessions(pageHistory, ids, current.signal)
+    void readPendingAcrossSessions(pageHistory, targets, current.signal)
       .then((rebuilt) => {
         if (disposed || current.signal.aborted) return
         historical = rebuilt.items

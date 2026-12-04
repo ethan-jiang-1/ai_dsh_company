@@ -314,4 +314,38 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.apply(state, { type: 'user/message', data: { source: { kind: 'other' } } })).toBe(state)
     expect(companySessionPulseDefinition.apply(state, { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'q-missing' } } })).toBe(state)
   })
+
+  // 负例留证 2026-12-04：若 company-session-pulse 对 subagent/catalog 只检查 hasPendingCall 而不检查 active wf:<runId> ⇒ 后台 workflow 生成子会话触发双重 delegationCount 且 child:* 永久泄漏在 activeDelegations 中，BUG-456 红；把 hasActiveWorkflow 纳入判据后绿。BUG-456
+  it('BUG-456：后台 workflow 派发的 subagent/catalog 不重复计入 delegationCount 也不在 run-end 后永久泄漏 activeDelegations', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'call-wf', name: 'workflow' } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool-workflow/run-start', data: { runId: 'run-1' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'call-wf',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ kind: 'background', jobId: 'job-1', runId: 'run-1' }) }],
+        },
+      },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+
+    // workflow 在 tool/result 清除 call-wf 之后创建子代理：不应再加一次 count 或挂留 child:*
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'subagent/catalog',
+      data: { childId: 'child-wf-1' },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-end',
+      data: { runId: 'run-1' },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+  })
 })

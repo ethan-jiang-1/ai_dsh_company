@@ -31,7 +31,17 @@ import {
 import { shortSessionId } from '../../lib/shared/text.ts'
 import { collectNonCompanySessionIds, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
-import { HISTORY_PAGE_MESSAGES, historyCandidates, readPendingAcrossSessions, type CandidateSession, type PendingAcrossSessions, type SessionPageFace } from '../presence/attention-history.ts'
+import {
+  HISTORY_PAGE_MESSAGES,
+  historyCandidates,
+  readPendingAcrossSessions,
+  subagentCatalogLabels,
+  subagentHistoryTargets,
+  type CandidateSession,
+  type HistoryTarget,
+  type PendingAcrossSessions,
+  type SessionPageFace,
+} from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import type { CompanyDataInjected } from '../data/use-company-data.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
@@ -187,30 +197,46 @@ export function AttentionTab(props: AttentionTabProps) {
   // 本会话事件窗口（BUG-317）：`events` 只留最近 MAX_EVENTS 条，所以必须另外记住「一共来过多少条」，
   // 否则更早的挂起审批被截掉后面板还会说「没有等你的事」。
   const [history, setHistory] = useState<PendingAcrossSessions>({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
-  // 候选挑选走纯函数（fail-closed，BUG-323）：cwd 未解析时**不扫**，而不是把「未知」当「都匹配」。
+  // 候选挑选走纯函数（fail-closed，BUG-323）；同时纳入同工作区公司根会话的子代理地址（BUG-450）。
   const candidates = useMemo(
     () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, sessionId, HISTORY_SCAN_CAP, excludedSet),
     [byId, sessionId, excludedSet],
   )
-  const historyKey = candidates.ok
-    ? candidates.ids
-      .map((id) => {
-        const entry = byId[id as SessionId] as { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined
-        const values = (projectionsBySession?.[id as SessionId] as { readonly values?: Readonly<Record<string, unknown>> } | undefined)?.values
-          ?? entry?.projectionValues
-        const pulse = readCompanyPulse(values)?.revision ?? 0
-        return `${id}@${String(pulse)}`
-      })
-      .join('\n')
-    : ''
+  const scanTargets = useMemo<readonly HistoryTarget[]>(() => {
+    if (!candidates.ok) return []
+    const rootParents = [...new Set([String(sessionId), ...candidates.ids])].filter(id => !excludedSet.has(id))
+    const subTargets = subagentHistoryTargets(
+      byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
+      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+      rootParents,
+      excludedSet,
+    )
+    return [...candidates.ids, ...subTargets]
+  }, [candidates, byId, projectionsBySession, sessionId, excludedSet])
+  const subagentLabels = useMemo(
+    () => subagentCatalogLabels(
+      byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
+      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+    ),
+    [byId, projectionsBySession],
+  )
+  const historyKey = scanTargets
+    .map((target) => {
+      const id = typeof target === 'string' ? target : target.id
+      const entry = byId[id as SessionId] as { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined
+      const values = (projectionsBySession?.[id as SessionId] as { readonly values?: Readonly<Record<string, unknown>> } | undefined)?.values
+        ?? entry?.projectionValues
+      const pulse = readCompanyPulse(values)?.revision ?? 0
+      return `${id}@${String(pulse)}`
+    })
+    .join('\n')
 
   useEffect(() => {
-    const ids = historyKey === '' ? [] : historyKey.split('\n').map(entry => entry.split('@')[0]!)
-    if (ids.length === 0 || pageHistory === undefined) { setHistory({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' }); return }
+    if (scanTargets.length === 0 || pageHistory === undefined) { setHistory({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' }); return }
     const controller = new AbortController()
     const read = async (): Promise<void> => {
       try {
-        const rebuilt = await readPendingAcrossSessions(pageHistory, ids, controller.signal)
+        const rebuilt = await readPendingAcrossSessions(pageHistory, scanTargets, controller.signal)
         if (!controller.signal.aborted) setHistory(rebuilt)
       } catch {
         // intentional-fallback: 整体失败（罕见）：保留上一轮结果，不让面板闪成空。
@@ -231,6 +257,7 @@ export function AttentionTab(props: AttentionTabProps) {
       clearInterval(timer)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange)
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- scanTargets identity is encoded in historyKey; re-scanning only on id/revision/catalog change avoids refetch loops
   }, [historyKey, pageHistory])
 
   const eventsTruncated = eventsSeen > MAX_EVENTS
@@ -252,13 +279,16 @@ export function AttentionTab(props: AttentionTabProps) {
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')
 
-  /** 问询/审批的 who 是 sessionId 占位 → displayTitle 解析；升级按角色本地化；完成自带 who。 */
+  /** 问询/审批的 who 是 sessionId 占位 → displayTitle / 子代理 label 解析；升级按角色本地化；完成自带 who。 */
   const whoOf = (item: AttentionItem): string => {
     if (item.kind === 'escalation') return memberRoleText(item.who, t)
     if (item.kind === 'completion') return item.who
     const summary = byId[item.jumpTo as SessionId]
     const title = typeof summary?.displayTitle === 'string' ? summary.displayTitle.trim() : ''
-    return title !== '' ? title : t('attention.session', { id: shortSessionId(item.jumpTo) })
+    if (title !== '') return title
+    const catalogLabel = subagentLabels.get(item.jumpTo)
+    if (catalogLabel !== undefined) return catalogLabel
+    return t('attention.session', { id: shortSessionId(item.jumpTo) })
   }
 
   return (
