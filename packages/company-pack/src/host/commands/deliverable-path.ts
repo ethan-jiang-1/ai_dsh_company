@@ -36,9 +36,11 @@ export function resolveDeliverablePath(
       text: text(`非法 deliverables 目录名「${slug}」：只允许单段目录名（字母/数字/._-；不能含 /、\\、. 或 ..）`, `Invalid deliverables directory "${slug}": a single path segment is required (letters/digits/._-; no /, \\, . or ..)`),
     }
   }
+  const lang: 'zh' | 'en' = text('zh', 'en') === 'en' ? 'en' : 'zh'
   let companyRoot: string
-  try { companyRoot = ensureCompanyRoot(workspace) } catch (error) {
-    return { ok: false, text: (error as Error).message }
+  try { companyRoot = ensureCompanyRoot(workspace, { lang }) } catch (error) {
+    const err = error as Error & { readonly messageEn?: string }
+    return { ok: false, text: lang === 'en' && typeof err.messageEn === 'string' ? err.messageEn : err.message }
   }
   const deliverablesRoot = join(companyRoot, 'deliverables')
   const root = join(deliverablesRoot, slug)

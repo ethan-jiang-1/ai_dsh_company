@@ -80,8 +80,8 @@ export function readStartupOptionsState(workspace: string): { readonly options: 
  * @param text - 完整内容。
  */
 /** 写项目策略（公司盘根/父目录安全 + 写 gate）。 */
-export function writeStartupSettings(workspace: string, settings: StartupSettings): void {
-  writeCompanyAtomic(workspace, RUN_BUNDLE_PATHS.startup, serializeStartupSettings(settings))
+export function writeStartupSettings(workspace: string, settings: StartupSettings, lang: 'zh' | 'en' = 'zh'): void {
+  writeCompanyAtomic(workspace, RUN_BUNDLE_PATHS.startup, serializeStartupSettings(settings), { lang })
 }
 
 /** 写派生可选项（公司盘根/父目录安全 + 写 gate）。 */

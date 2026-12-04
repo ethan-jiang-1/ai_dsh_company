@@ -156,6 +156,7 @@ export interface CompanyAtomicWriteDeps {
   readonly rename?: (from: string, to: string) => void
   readonly unlink?: (path: string) => void
   readonly realpath?: (path: string) => string
+  readonly lang?: CompanyRootLang
 }
 
 /** 写入 temp 后、rename 前再证明父目录真实路径没变；变了就拒绝（TOCTOU 收窄，非完全关闭）。 */
@@ -321,8 +322,9 @@ export function readCompanyText(workspace: string, rawRel: string): string | und
  * @throws UnsafeCompanyPathError | CompanyWriteBlockedError
  */
 export function writeCompanyAtomic(workspace: string, rawRel: string, text: string, deps: CompanyAtomicWriteDeps = {}): void {
-  assertCompanyWritesAllowed()
-  writeAtomicAtRoot(ensureCompanyRoot(workspace, { create: true }), rawRel, text, true, deps)
+  const lang = deps.lang ?? 'zh'
+  assertCompanyWritesAllowed(lang)
+  writeAtomicAtRoot(ensureCompanyRoot(workspace, { create: true, lang }), rawRel, text, true, deps, lang)
 }
 
 /** 安全创建公司盘内目录（目录条目被文件占用、越界、指向盘根或跨越 symlink 时抛 typed error）。 */

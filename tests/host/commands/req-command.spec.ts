@@ -16,9 +16,9 @@
 
 // 负例留证 2026-11-10：删掉 slug 校验 ⇒「越界 slug」用例红（读根外 + 调用 checker；BUG-057）；还原即绿。
 // 负例留证 2026-11-23：deliveryMode 校验改回 existsSync(join(..., deliveryMode)) ⇒ BUG-343（`..` 与 `../product-types/business-software` 绕过）红；还原即绿。BUG-343
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseReqCheck, registerReqCommand } from '../../../packages/company-pack/src/host/commands/req-command.ts'
@@ -533,6 +533,51 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
       expect(enRes.text).not.toMatch(/[\u4e00-\u9fff]/)
     } finally {
       cleanup()
+    }
+  })
+
+  // 负例留证 2026-12-04：BUG-513 —— /req check 用 readTextInside 静默忽略 symlink meta.md / drafts/*.md 且 ensureCompanyRoot 不传 lang ⇒ 以下两用例红；三态报错 + 透传 lang 后绿。
+  it('BUG-513：drafts/*.md 或 meta.md 是 symlink 时 fail-loud 拒绝而非静默跳过', async () => {
+    const { workspace, dir, cleanup } = fixture(['mrd.md', 'strs.md', 'prd.md'], META)
+    const outside = mkdtempSync(join(tmpdir(), 'req-outside-'))
+    try {
+      writeFileSync(join(outside, 'strs.md'), STRS)
+      rmSync(join(dir, 'strs.md'))
+      symlinkSync(join(outside, 'strs.md'), join(dir, 'strs.md'))
+      const draftRes = await mount(workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(draftRes.kind).toBe('error')
+      expect(draftRes.text).toMatch(/symlink|不安全/)
+
+      const metaWs = fixture(['mrd.md', 'strs.md', 'prd.md'], META)
+      try {
+        const metaRoot = dirname(metaWs.dir)
+        writeFileSync(join(outside, 'meta.md'), META)
+        rmSync(join(metaRoot, 'meta.md'))
+        symlinkSync(join(outside, 'meta.md'), join(metaRoot, 'meta.md'))
+        const metaRes = await mount(metaWs.workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
+        expect(metaRes.kind).toBe('error')
+        expect(metaRes.text).toMatch(/symlink|不安全/)
+      } finally {
+        metaWs.cleanup()
+      }
+    } finally {
+      cleanup()
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-513：en 模式下 .dsh-company 为 symlink 时错误零中文', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'req-sym-root-'))
+    const outside = mkdtempSync(join(tmpdir(), 'req-sym-target-'))
+    symlinkSync(outside, join(ws, '.dsh-company'))
+    const enLang = { current: () => 'en' as const, subscribe: () => () => {}, text: (_z: string, en: string) => en }
+    try {
+      const res = await mount(ws, { contentDir: CONTENT_DIR, language: enLang as never }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(res.kind).toBe('error')
+      expect(res.text).not.toMatch(/[\u4e00-\u9fff]/)
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
     }
   })
 })

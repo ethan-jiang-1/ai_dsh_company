@@ -27,6 +27,7 @@ import {
   type BootstrapEntry,
   listRunBundleFiles,
   planBootstrap,
+  planRoleBackfill,
   resolveContentDir,
   validateCompanyHome,
 } from '../../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
@@ -587,6 +588,55 @@ describe('host apply() 权限/缺骨架/坏索引恢复（下沉自 permissions-
     } finally {
       try { chmodTree(ws, 0o755) } catch { /* ignore */ }
       rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  // 负例留证 2026-12-04：BUG-507 —— planBootstrap 用 existsSync 把 symlink/文件占坑标为 skip 绕过 applyBootstrap lstatSync、readProductType 随 symlink 读出盘外、planRoleBackfill 遇 org.md/owners.md 为目录抛 EISDIR ⇒ 以下两用例红；改用 lstat 安全检查后绿。
+  it('BUG-507：planBootstrap 与 readProductType 不跟随 symlink 也不跳过占坑类型冲突', () => {
+    const pack = content()
+    const workspace = mkdtempSync(join(tmpdir(), 'bug507-plan-'))
+    const outside = mkdtempSync(join(tmpdir(), 'bug507-outside-'))
+    try {
+      mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
+      const outsideCompany = join(outside, 'company.md')
+      writeFileSync(outsideCompany, '---\nproductType: custom-outside\n---\n')
+      symlinkSync(outsideCompany, join(workspace, '.dsh-company/kb/company.md'))
+      symlinkSync(outside, join(workspace, '.dsh-company/deliverables'))
+
+      const plan = planBootstrap(pack, workspace)
+      const delivEntry = plan.entries.find(entry => entry.rel === '.dsh-company/deliverables')
+      const companyEntry = plan.entries.find(entry => entry.rel === '.dsh-company/kb/company.md')
+      expect(delivEntry?.action).not.toBe('skip')
+      expect(companyEntry?.action).not.toBe('skip')
+      expect(plan.warnings.some(warning => warning.includes('custom-outside'))).toBe(false)
+
+      const applied = applyBootstrap(plan)
+      expect(applied.warnings.some(warning => warning.includes('.dsh-company/deliverables'))).toBe(true)
+      expect(applied.warnings.some(warning => warning.includes('.dsh-company/kb/company.md'))).toBe(true)
+    } finally {
+      rmSync(pack, { recursive: true, force: true })
+      rmSync(workspace, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('BUG-507：planRoleBackfill 遇到 org.md / owners.md 被目录占用或 symlink 不抛 EISDIR 也不读入外部内容', () => {
+    const pack = content()
+    const workspace = mkdtempSync(join(tmpdir(), 'bug507-backfill-'))
+    const outside = mkdtempSync(join(tmpdir(), 'bug507-backfill-out-'))
+    try {
+      mkdirSync(join(workspace, '.dsh-company/kb/org.md'), { recursive: true })
+      writeFileSync(join(outside, 'owners.md'), '| x | y |\n')
+      symlinkSync(join(outside, 'owners.md'), join(workspace, '.dsh-company/kb/owners.md'))
+
+      const plan = planRoleBackfill(pack, workspace)
+      expect(plan.drift.missingOrg).toEqual([])
+      expect(plan.drift.missingOwners).toEqual([])
+      expect(plan.warnings.length).toBeGreaterThanOrEqual(2)
+    } finally {
+      rmSync(pack, { recursive: true, force: true })
+      rmSync(workspace, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
     }
   })
 })

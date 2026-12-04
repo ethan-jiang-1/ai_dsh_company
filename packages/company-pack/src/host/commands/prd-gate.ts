@@ -22,6 +22,7 @@ import { parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/deliver
 import { checkRequirements, numberingMarker, numberingVocabularyError, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
 import { formatDeliveryProblems, loadDeliveryRulesForMode } from './delivery-command.ts'
+import { buildReqCheckOptions, isCustomLayeredProductType, resolveProductTypeFromTexts, validateProductTypeLayers } from './req-command.ts'
 import { companyLogger, recordCompanySessionTrace, type PresentGateTrace } from '../logging/host-observability.ts'
 
 /** 闸门只读这次调用的几件事（结构最小面，测试可直接构造）。 */
@@ -316,9 +317,28 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
         if (read.kind === 'unsafe') return deny(denyShape(target.slug, rel, read.reason), { slug: target.slug, reason: 'unsafe-req-doc', errorsCount: 1 })
         if (read.kind === 'text') reqDocs.push({ rel, text: read.text })
       }
-      if (reqDocs.length > 0) {
-        const reqResult = deps.checkReq({ meta: { rel: 'meta.md', text: meta.text }, docs: reqDocs })
-        if (!reqResult.ok) reqErrors.push(...reqResult.errors)
+      const companyRead = deps.readFile(target.companyRoot, 'kb/company.md')
+      if (companyRead.kind === 'unsafe') {
+        return deny(denyShape(target.slug, 'kb/company.md', companyRead.reason), { slug: target.slug, reason: 'unsafe-company-md', errorsCount: 1 })
+      }
+      const typeResolution = resolveProductTypeFromTexts(
+        deps.contentDir,
+        meta.text,
+        companyRead.kind === 'text' ? companyRead.text : undefined,
+      )
+      if (typeResolution.error !== null) {
+        reqErrors.push(typeResolution.error)
+      } else {
+        const layerError = validateProductTypeLayers(typeResolution.rules, typeResolution.id, meta.text)
+        if (layerError !== null) {
+          reqErrors.push(layerError)
+        } else if (reqDocs.length > 0 && !isCustomLayeredProductType(typeResolution.rules)) {
+          const reqResult = deps.checkReq(
+            { meta: { rel: 'meta.md', text: meta.text }, docs: reqDocs },
+            buildReqCheckOptions(typeResolution.rules),
+          )
+          if (!reqResult.ok) reqErrors.push(...reqResult.errors)
+        }
       }
     }
 

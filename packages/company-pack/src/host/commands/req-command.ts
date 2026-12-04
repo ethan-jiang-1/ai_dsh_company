@@ -15,7 +15,7 @@ import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
-import { isPlainFileInside, readTextInside } from '../fs/safe-file.ts'
+import { isPlainFileInside, readFileInsideState } from '../fs/safe-file.ts'
 import { ensureCompanyRoot } from '../run-bundle/company-root.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
 import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
@@ -43,6 +43,7 @@ export interface ReqCommandOptions {
   readonly dataBlocked: boolean
   /** dataBlocked 的人可读原因（BUG-058）；缺省回退到通用措辞。 */
   readonly blockedReason?: string
+  readonly blockedReasonEn?: string
   readonly workspace: string
   /** pack 的 content 目录；给了才读产品类型包的 check-rules（缺省 = 五层默认）。 */
   readonly contentDir?: string
@@ -53,7 +54,7 @@ export interface ReqCommandOptions {
 }
 
 /** 产品类型包里的编号规则（与五层默认解耦）。 */
-interface ProductTypeRules {
+export interface ProductTypeRules {
   readonly productType?: string
   readonly layers?: readonly string[]
   readonly defaultLayers?: readonly string[]
@@ -61,7 +62,7 @@ interface ProductTypeRules {
 }
 
 /** 产品类型解析结果：来源 / 规则 / 错误（未知类型不静默回落）。 */
-interface ProductTypeResolution {
+export interface ProductTypeResolution {
   readonly rules: ProductTypeRules | null
   readonly id: string | null
   readonly source: 'motion' | 'company' | null
@@ -146,20 +147,16 @@ function availableDeliveryModes(contentDir: string): string[] {
   }
 }
 
-/**
- * 解析当前动议的产品类型规则：动议 `meta.md` 的 `产品类型` 优先，回落 `company.md` 的
- * `productType`；都没有 = 五层默认。声明了类型但 check-rules 不在 = 报错，不静默用错规则。
- */
-function resolveProductType(
+/** 从已知 `meta.md` 与 `company.md` 文本解析产品类型规则（`/req check` 与 `prd-gate` 共用，BUG-494）。 */
+export function resolveProductTypeFromTexts(
   contentDir: string | undefined,
-  workspace: string,
-  root: string,
-  text: (zh: string, en: string) => string,
+  motionMetaText: string | undefined,
+  companyMdText: string | undefined,
+  text: (zh: string, en: string) => string = zh => zh,
 ): ProductTypeResolution {
   if (contentDir === undefined) return { rules: null, id: null, source: null, error: null }
-  const companyRoot = join(workspace, '.dsh-company')
-  const motionType = parseProductType(readTextInside(companyRoot, join(root, 'meta.md')))
-  const companyType = parseProductType(readTextInside(companyRoot, join(workspace, RUN_BUNDLE_PATHS.company)))
+  const motionType = parseProductType(motionMetaText)
+  const companyType = parseProductType(companyMdText)
   const id = motionType ?? companyType
   const source = motionType !== null ? 'motion' : companyType !== null ? 'company' : null
   if (id === null) return { rules: null, id: null, source: null, error: null }
@@ -187,6 +184,45 @@ function resolveProductType(
   }
 }
 
+/** 校验 `meta.md` 声明的层是否在 `productType` 允许列表内（`/req check` 与 `prd-gate` 共用，BUG-494）。 */
+export function validateProductTypeLayers(
+  rules: ProductTypeRules | null,
+  productTypeId: string | null,
+  motionMetaText: string | undefined,
+  tr: (zh: string, en: string) => string = zh => zh,
+): string | null {
+  if (rules === null || rules.layers === undefined) return null
+  const allowed = new Set(rules.layers)
+  const unsupported = parseDeclaredLayers(motionMetaText).filter(isLayer).filter(layer => !allowed.has(layer))
+  if (unsupported.length === 0) return null
+  const unknownLabel = tr('未知', 'unknown')
+  return tr(
+    `产品类型「${rules.productType ?? productTypeId ?? unknownLabel}」不支持需求层 ${unsupported.join('/')}；可用层：${rules.layers.join('/')}`,
+    `Product type "${rules.productType ?? productTypeId ?? unknownLabel}" does not support requirement layer(s) ${unsupported.join('/')}; available layers: ${rules.layers.join('/')}`,
+  )
+}
+
+/** 该产品类型是否声明了五层之外的自定义文档层（不走 `checkRequirements`）。 */
+export function isCustomLayeredProductType(rules: ProductTypeRules | null): boolean {
+  return rules !== null && (rules.layers ?? []).some(layer => !isLayer(layer))
+}
+
+/** 把 `ProductTypeRules` 折算为 `checkRequirements` 的 options（`/req check` 与 `prd-gate` 共用，BUG-494）。 */
+export function buildReqCheckOptions(
+  rules: ProductTypeRules | null,
+  text?: (zh: string, en: string) => string,
+): NonNullable<Parameters<typeof checkRequirements>[1]> {
+  return {
+    ...(text === undefined ? {} : { text }),
+    ...(rules === null
+      ? {}
+      : {
+          ...(rules.defaultLayers === undefined ? {} : { defaultLayers: rules.defaultLayers.filter(isLayer) }),
+          ...(rules.retiredPrefixes === undefined ? {} : { retiredPrefixes: rules.retiredPrefixes }),
+        }),
+  }
+}
+
 const readIfExists = (path: string): string | undefined => {
   try {
     return statSync(path).isFile() ? readFileSync(path, 'utf8') : undefined
@@ -199,7 +235,7 @@ const readIfExists = (path: string): string | undefined => {
 export function registerReqCommand(ctx: Context, options: ReqCommandOptions): void {
   const check = options.check ?? checkRequirements
   const tr = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
-  const paused = blockedCompanyTextPair(options.blockedReason, '校验', 'validating')
+  const paused = blockedCompanyTextPair(options.blockedReason, '校验', 'validating', options.blockedReasonEn)
   const definition = () => ({
     name: 'req',
     description: tr(
@@ -208,6 +244,7 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
     ),
     input: { hint: tr('check <deliverables 目录名>', 'check <deliverables-directory>') },
     handler: async ({ rawInput, agent }: { readonly rawInput: string, readonly agent?: CommandAgent }) => {
+      const lang: 'zh' | 'en' = tr('zh', 'en') === 'en' ? 'en' : 'zh'
       const workspace = commandWorkspace(options.workspace, agent)
       if (workspace === '') {
         return {
@@ -218,8 +255,9 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
         }
       }
       let companyRoot: string
-      try { companyRoot = ensureCompanyRoot(workspace) } catch (error) {
-        return { kind: 'error' as const, text: (error as Error).message }
+      try { companyRoot = ensureCompanyRoot(workspace, { lang }) } catch (error) {
+        const err = error as Error & { readonly messageEn?: string }
+        return { kind: 'error' as const, text: lang === 'en' && typeof err.messageEn === 'string' ? err.messageEn : err.message }
       }
       const parsed = parseReqCheck(rawInput, tr)
       if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
@@ -228,13 +266,26 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
       const { root, dir } = resolved
       const docs: MotionDoc[] = []
       for (const name of REQ_DOCS) {
-        const text = readTextInside(companyRoot, join(dir, name))
-        if (text !== undefined) docs.push({ rel: `drafts/${name}`, text })
+        const read = readFileInsideState(companyRoot, join(dir, name))
+        if (read.kind === 'unsafe') {
+          return { kind: 'error' as const, text: tr(read.reasonZh, read.reasonEn) }
+        }
+        if (read.kind === 'text') docs.push({ rel: `drafts/${name}`, text: read.text })
       }
       if (docs.length === 0) {
         return { kind: 'error' as const, text: tr(`缺需求文档：${dir}（至少要有 mrd.md / strs.md / prd.md）`, `Missing requirement documents: ${dir} (at least mrd.md / strs.md / prd.md are required)`) }
       }
-      const resolution = resolveProductType(options.contentDir, workspace, root, tr)
+      const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
+      if (metaRead.kind === 'unsafe') {
+        return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }
+      }
+      const companyRead = readFileInsideState(companyRoot, join(workspace, RUN_BUNDLE_PATHS.company))
+      if (companyRead.kind === 'unsafe') {
+        return { kind: 'error' as const, text: tr(companyRead.reasonZh, companyRead.reasonEn) }
+      }
+      const metaText = metaRead.kind === 'text' ? metaRead.text : undefined
+      const companyText = companyRead.kind === 'text' ? companyRead.text : undefined
+      const resolution = resolveProductTypeFromTexts(options.contentDir, metaText, companyText, tr)
       if (resolution.error !== null) {
         return { kind: 'error' as const, text: resolution.error }
       }
@@ -250,7 +301,6 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
         : resolution.source === 'motion'
           ? `; motion type = ${resolution.id} (meta.md)`
           : `; motion type = ${resolution.id} (company.md default, not declared in meta)`
-      const metaText = readTextInside(companyRoot, join(root, 'meta.md'))
       const deliveryMode = parseDeliveryMode(metaText)
       if (options.contentDir !== undefined && deliveryMode !== 'productized') {
         const availableModes = availableDeliveryModes(options.contentDir)
@@ -274,18 +324,9 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
           ? '; delivery mode = managed-service (SLA/on-call/monthly reports belong to COO; renewal economics to CFO; docs in content/delivery-modes/managed-service/)'
           : `; delivery mode = ${deliveryMode}${deliveryDeclared ? '' : ' (default)'}`
       const unknownLabel = tr('未知', 'unknown')
-      if (rules !== null && rules.layers !== undefined) {
-        const allowed = new Set(rules.layers)
-        const unsupported = parseDeclaredLayers(metaText).filter(isLayer).filter(layer => !allowed.has(layer))
-        if (unsupported.length > 0) {
-          return {
-            kind: 'error' as const,
-            text: tr(
-              `产品类型「${rules.productType ?? resolution.id ?? unknownLabel}」不支持需求层 ${unsupported.join('/')}；可用层：${rules.layers.join('/')}`,
-              `Product type "${rules.productType ?? resolution.id ?? unknownLabel}" does not support requirement layer(s) ${unsupported.join('/')}; available layers: ${rules.layers.join('/')}`,
-            ),
-          }
-        }
+      const layerError = validateProductTypeLayers(rules, resolution.id, metaText, tr)
+      if (layerError !== null) {
+        return { kind: 'error' as const, text: layerError }
       }
       const hasDoc = (name: string): boolean => isPlainFileInside(companyRoot, join(dir, name))
       const deliveryWarningsZh: string[] = []
@@ -302,25 +343,16 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
       }
       const deliveryWarningNoteZh = deliveryWarningsZh.length === 0 ? '' : `；交付提醒：${deliveryWarningsZh.join('；')}`
       const deliveryWarningNoteEn = deliveryWarningsEn.length === 0 ? '' : `; delivery reminders: ${deliveryWarningsEn.join('; ')}`
-      const customLayers = (rules?.layers ?? []).filter(layer => !isLayer(layer))
-      if (rules !== null && customLayers.length > 0) {
+      if (isCustomLayeredProductType(rules)) {
         return {
           kind: 'success' as const,
           text: tr(
-            `本产品类型（${rules.productType ?? unknownLabel}）不走五层编号体系（层 = ${(rules.layers ?? []).join('/')}）；按 product-types/${rules.productType ?? ''}/overview.md 的文档链自查。`,
-            `This product type (${rules.productType ?? unknownLabel}) does not use the five-layer numbering system (layers = ${(rules.layers ?? []).join('/')}); self-check against the document chain in product-types/${rules.productType ?? ''}/overview.md.`,
+            `本产品类型（${rules?.productType ?? unknownLabel}）不走五层编号体系（层 = ${(rules?.layers ?? []).join('/')}）；按 product-types/${rules?.productType ?? ''}/overview.md 的文档链自查。`,
+            `This product type (${rules?.productType ?? unknownLabel}) does not use the five-layer numbering system (layers = ${(rules?.layers ?? []).join('/')}); self-check against the document chain in product-types/${rules?.productType ?? ''}/overview.md.`,
           ),
         }
       }
-      const checkOptions = {
-        text: tr,
-        ...(rules === null
-          ? {}
-          : {
-              ...(rules.defaultLayers === undefined ? {} : { defaultLayers: rules.defaultLayers.filter(isLayer) }),
-              ...(rules.retiredPrefixes === undefined ? {} : { retiredPrefixes: rules.retiredPrefixes }),
-            }),
-      }
+      const checkOptions = buildReqCheckOptions(rules, tr)
       const result = check({ docs, ...(metaText === undefined ? {} : { meta: { rel: 'meta.md', text: metaText } }) }, checkOptions)
       if (result.skipped) {
         return { kind: 'success' as const, text: tr(`编号校验跳过（${parsed.slug}）：旧动议只读豁免（skipped）——${result.reason}。`, `Numbering check skipped (${parsed.slug}): legacy motion read-only exemption (skipped) — ${result.reason}.`) }

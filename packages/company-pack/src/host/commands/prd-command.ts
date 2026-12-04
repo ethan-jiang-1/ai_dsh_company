@@ -35,6 +35,7 @@ export interface PrdCommandOptions {
   readonly dataBlocked: boolean
   /** dataBlocked 的人可读原因（BUG-058）；缺省回退到通用措辞。 */
   readonly blockedReason?: string
+  readonly blockedReasonEn?: string
   readonly workspace: string
   /** 当前公司语言（可选）：命令面描述/提示/回执随语言（BUG-338）。 */
   readonly language?: CompanyLanguageState
@@ -46,7 +47,7 @@ export interface PrdCommandOptions {
 export function registerPrdCommand(ctx: Context, options: PrdCommandOptions): void {
   const check = options.check ?? validateProductDocs
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
-  const paused = blockedCompanyTextPair(options.blockedReason, '校验', 'validating')
+  const paused = blockedCompanyTextPair(options.blockedReason, '校验', 'validating', options.blockedReasonEn)
   const definition = () => ({
     name: 'prd',
     description: text(

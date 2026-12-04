@@ -13,7 +13,7 @@ import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
-import { isPlainFileInside, readTextInside } from '../fs/safe-file.ts'
+import { isPlainFileInside, readFileInsideState } from '../fs/safe-file.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
 import {
   parseDeliveryMode,
@@ -44,6 +44,7 @@ export interface DeliveryCommandOptions {
   readonly dataBlocked: boolean
   /** dataBlocked 的人可读原因（BUG-058）；缺省回退到通用措辞。 */
   readonly blockedReason?: string
+  readonly blockedReasonEn?: string
   readonly workspace: string
   /** pack 的 content 目录；给了才读交付模式规则（缺省 = 只支持 productized）。 */
   readonly contentDir?: string
@@ -104,7 +105,10 @@ export function formatDeliveryProblems(
       return tr(`${problem.key}.file 不是 drafts/<name>.md：${problem.value}`, `${problem.key}.file is not drafts/<name>.md: ${problem.value}`)
     }
     if (problem.code === 'unsafe') {
-      return `Unsafe path for ${problem.key} (${problem.file}: ${problem.reason})`
+      return tr(
+        `${problem.key} 路径不安全（${problem.file}：${problem.reason}）`,
+        `Unsafe path for ${problem.key} (${problem.file}: ${problem.reason})`,
+      )
     }
     if (problem.code === 'missing') {
       return tr(`缺 ${problem.key}（${problem.file}）`, `Missing ${problem.key} (${problem.file})`)
@@ -116,7 +120,7 @@ export function formatDeliveryProblems(
 /** 注册 `/delivery` 命令。 */
 export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOptions): void {
   const tr = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
-  const paused = blockedCompanyTextPair(options.blockedReason, '交付检查', 'checking delivery documents')
+  const paused = blockedCompanyTextPair(options.blockedReason, '交付检查', 'checking delivery documents', options.blockedReasonEn)
   const definition = () => ({
     name: 'delivery',
     description: tr(
@@ -140,11 +144,14 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
       if (!resolved.ok) return { kind: 'error' as const, text: resolved.text }
       const { root } = resolved
       const companyRoot = join(workspace, '.dsh-company')
-      const metaText = readTextInside(companyRoot, join(root, 'meta.md'))
-      if (metaText === undefined) {
+      const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
+      if (metaRead.kind === 'unsafe') {
+        return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }
+      }
+      if (metaRead.kind === 'missing') {
         return { kind: 'error' as const, text: tr(`缺 meta.md：${root}（交付模式写在动议户口）`, `Missing meta.md: ${root} (the delivery mode lives with the motion)`) }
       }
-      const mode = parseDeliveryMode(metaText)
+      const mode = parseDeliveryMode(metaRead.text)
       if (mode === 'productized') {
         const extras = ['sow.md', 'sla.md'].filter(name => isPlainFileInside(companyRoot, join(root, 'drafts', name)))
         return {
@@ -163,8 +170,10 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
       const checked = validateDeliveryRules(
         loaded.rules,
         rel => {
-          const text = readTextInside(companyRoot, join(root, rel))
-          return text === undefined ? { kind: 'missing' } : { kind: 'text', text }
+          const read = readFileInsideState(companyRoot, join(root, rel))
+          if (read.kind === 'text') return { kind: 'text', text: read.text }
+          if (read.kind === 'unsafe') return { kind: 'unsafe', reason: tr(read.reasonZh, read.reasonEn) }
+          return { kind: 'missing' }
         },
       )
       if (!checked.ok) {

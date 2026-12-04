@@ -115,7 +115,10 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   const blockedReasonEn = runtime.blockedReasonEn
     ?? (hasWorkspace ? undefined : 'No workspace specified (DSH_COMPANY_HOME is empty, cwd is not a usable project directory, and no saved selection exists)')
   // exactOptionalPropertyTypes：可选属性不能显式传 undefined，只在有原因时展开。
-  const blockedFields = blockedReason === undefined ? {} : { blockedReason }
+  const blockedFields = {
+    ...(blockedReason === undefined ? {} : { blockedReason }),
+    ...(blockedReasonEn === undefined ? {} : { blockedReasonEn }),
+  }
 
   const ledgerForWorkspace = !runtime.dataBlocked
     ? createPresentedLedgerOpener(ctx, runtime.dshHome)
@@ -201,7 +204,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     hostLog,
     leaseStatus: () => readCompanyLeaseStatus(runtime.dshHome),
     ...blockedFields,
-    ...(blockedReasonEn === undefined ? {} : { blockedReasonEn }),
   })
 
   registerDeliverablesCommand(ctx, {

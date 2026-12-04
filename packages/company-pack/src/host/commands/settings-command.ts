@@ -66,6 +66,7 @@ export interface SettingsCommandOptions {
   readonly workspace: string
   readonly dataBlocked: boolean
   readonly blockedReason?: string
+  readonly blockedReasonEn?: string
   /** pack 的 `content/`（枚举可选项用）。 */
   readonly contentDir?: string
   /** 人可见文案按当前公司语言取（zh 缺省）。 */
@@ -104,9 +105,19 @@ function wikiProblemText(problem: WikiProblem, text: (zh: string, en: string) =>
   }
 }
 
+/** 底层错对象按语言取信息（优先 `messageEn`，避免英文模式漏出中文，BUG-511）。 */
+function localizedErrorDetail(error: unknown, lang: 'zh' | 'en'): string {
+  const err = error as Error & { readonly messageEn?: unknown }
+  if (lang === 'en' && typeof err?.messageEn === 'string' && err.messageEn.trim() !== '') {
+    return err.messageEn
+  }
+  return err?.message ?? String(error)
+}
+
 /** 注册 `/company-settings`。 */
 export function registerSettingsCommand(ctx: Context, options: SettingsCommandOptions): void {
   const text = options.text
+  const langOf = (): 'zh' | 'en' => options.language?.current() ?? (text('zh', 'en') === 'en' ? 'en' : 'zh')
   // 写后重派生：生产传 watcher（顺带布新鲜度哨），spec 缺省直接落派生文件。
   const refresh = options.refreshOptions
     ?? ((workspace: string): void => { refreshStartupOptions(workspace, options.contentDir) })
@@ -115,8 +126,9 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
     description: text(STARTUP_COMMAND_COPY.description.zh, STARTUP_COMMAND_COPY.description.en),
     input: { hint: text(STARTUP_COMMAND_COPY.hint.zh, STARTUP_COMMAND_COPY.hint.en) },
     handler: async ({ rawInput, agent }: { readonly rawInput: string, readonly agent?: StartupAgentLike }) => {
-      // 停写回执也随语言（BUG-338）：与 /cultivation 同用成对措辞。
-      const paused = blockedCompanyTextPair(options.blockedReason, '设置', 'changing settings')
+      const lang = langOf()
+      // 停写回执也随语言（BUG-338/BUG-510）：与 /cultivation 同用成对措辞。
+      const paused = blockedCompanyTextPair(options.blockedReason, '设置', 'changing settings', options.blockedReasonEn)
       const pausedText = (): string => text(paused.zh, paused.en)
       // 会话 cwd 优先：面板按 Lead 会话读，写必须落在同一份（BUG-081）。
       const workspace = resolveStartupWorkspace(options.workspace, agent)
@@ -144,10 +156,22 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
       if (parsed.kind === 'show') {
         const available = enumerateStartupOptions(options.contentDir)
         const wikiCheck = checkWikiPointer(workspace, current.wiki)
-        const problemNote = currentState.problem === null ? '' : text(
-          `⚠ startup.json ${currentState.problem === 'unsupported' ? 'schema 高于本包支持' : '损坏'}；当前按 auto 显示，重新 set 会覆盖。\n`,
-          `Warning: startup.json ${currentState.problem === 'unsupported' ? 'schema is newer than this pack supports' : 'is corrupt'}; showing auto for now, and a new set overwrites it.\n`,
-        )
+        const problemNote = currentState.problem === null
+          ? ''
+          : currentState.problem === 'unsupported'
+            ? text(
+                '⚠ startup.json schema 高于本包支持；当前按 auto 显示，重新 set 会覆盖。\n',
+                'Warning: startup.json schema is newer than this pack supports; showing auto for now, and a new set overwrites it.\n',
+              )
+            : currentState.problem === 'unsafe'
+              ? text(
+                  '⚠ startup.json 路径不安全（symlink / 目录占坑 / 非普通文件）；当前按 auto 显示，拒绝信任盘上内容。\n',
+                  'Warning: startup.json path is unsafe (symlink / directory / non-regular file); showing auto without trusting disk contents.\n',
+                )
+              : text(
+                  '⚠ startup.json 损坏；当前按 auto 显示，重新 set 会覆盖。\n',
+                  'Warning: startup.json is corrupt; showing auto for now, and a new set overwrites it.\n',
+                )
         const wikiLine = current.wiki === null
           ? text('wiki=auto', 'wiki=auto')
           : wikiCheck.ok
@@ -167,9 +191,10 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
       if (parsed.kind === 'reset') {
         const next = clearStartupSettings(new Date().toISOString())
         try {
-          writeStartupSettings(workspace, next)
+          writeStartupSettings(workspace, next, lang)
         } catch (error) {
-          return { kind: 'error' as const, text: text(`恢复自动失败：${(error as Error).message}`, `Reset to auto failed: ${(error as Error).message}`) }
+          const detail = localizedErrorDetail(error, lang)
+          return { kind: 'error' as const, text: text(`恢复自动失败：${detail}`, `Reset to auto failed: ${detail}`) }
         }
         try { refresh(workspace) } catch { /* intentional-fallback: 派生刷新失败不回滚已落盘设置 */ }
         return {
@@ -194,22 +219,33 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
           }
         }
       }
-      const next = {
+      const candidate = parseStartupSettings(JSON.stringify({
         ...current,
         [parsed.field]: parsed.value,
         v: 1 as const,
         updatedAt: new Date().toISOString(),
+      }))
+      if (parsed.field === 'wiki' && parsed.value !== null && candidate.wiki === null) {
+        return {
+          kind: 'error' as const,
+          text: text(
+            `无效 wiki 路径占位符「${parsed.value}」；请填真实目录路径（或用 auto 表示不约束）。`,
+            `Invalid wiki path placeholder "${parsed.value}"; provide an actual directory path (or use auto).`,
+          ),
+        }
       }
       try {
-        writeStartupSettings(workspace, parseStartupSettings(JSON.stringify(next)))
+        writeStartupSettings(workspace, candidate, lang)
       } catch (error) {
-        return { kind: 'error' as const, text: text(`写入 startup.json 失败：${(error as Error).message}`, `Writing startup.json failed: ${(error as Error).message}`) }
+        const detail = localizedErrorDetail(error, lang)
+        return { kind: 'error' as const, text: text(`写入 startup.json 失败：${detail}`, `Writing startup.json failed: ${detail}`) }
       }
       try { refresh(workspace) } catch { /* intentional-fallback: 派生刷新失败不回滚已落盘设置 */ }
+      const writtenValue = candidate[parsed.field]
       // A3：wiki 指针写进去就查一次——失效要说出来，不能等模型去 read 一个空气目录。
-      const wikiWarning = parsed.field === 'wiki' && parsed.value !== null
+      const wikiWarning = parsed.field === 'wiki' && writtenValue !== null
         ? (() => {
-            const check = checkWikiPointer(workspace, parsed.value)
+            const check = checkWikiPointer(workspace, writtenValue)
             if (check.ok) return ''
             const why = check.problem === null ? '' : `：${wikiProblemText(check.problem, text)}`
             return text(`\n⚠ 这个 wiki 指针暂时不可用${why}；修好目录或 index.md 前，角色会被告知「指针失效」。`,
@@ -219,8 +255,8 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
       return {
         kind: 'success' as const,
         text: text(
-          `已设置 ${parsed.field} = ${parsed.value ?? 'auto'}；下一轮生效。${wikiWarning}`,
-          `Set ${parsed.field} = ${parsed.value ?? 'auto'}; effective next turn.${wikiWarning}`,
+          `已设置 ${parsed.field} = ${writtenValue ?? 'auto'}；下一轮生效。${wikiWarning}`,
+          `Set ${parsed.field} = ${writtenValue ?? 'auto'}; effective next turn.${wikiWarning}`,
         ),
       }
     },

@@ -8,7 +8,7 @@
  * 把 project-services 的 rules 改成不存在的文件 → “缺 SOW”用例红。
  */
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -404,5 +404,30 @@ describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
     ], (_zh, en) => en)
     expect(formatted.some(line => line.includes('not drafts/<name>.md'))).toBe(true)
     expect(formatted.some(line => line.includes('Unsafe path'))).toBe(true)
+  })
+
+  // 负例留证 2026-12-04：BUG-512 —— /delivery check 用 readTextInside 将 symlink 折叠成 missing 且 formatDeliveryProblems unsafe 硬编码英文 ⇒ 以下用例红；改用三态读与 tr 后绿。
+  it('BUG-512：symlink 交付文档报告 unsafe 而非缺文档，且 zh 模式下 unsafe 提示不出英文 Unsafe path', async () => {
+    const zhUnsafe = formatDeliveryProblems([
+      { code: 'unsafe', key: 'SOW', file: 'drafts/sow.md', reason: 'symlink' },
+    ], zh => zh)
+    expect(zhUnsafe[0]).not.toContain('Unsafe path for')
+
+    const { workspace, root, cleanup } = fixture('project-services')
+    const outside = mkdtempSync(join(tmpdir(), 'delivery-outside-'))
+    try {
+      copyTemplates(root, 'project-services')
+      rmSync(join(root, 'drafts/sow.md'))
+      writeFileSync(join(outside, 'sow.md'), '# Outside\n')
+      symlinkSync(join(outside, 'sow.md'), join(root, 'drafts/sow.md'))
+      const result = await mount(workspace).handler({ rawInput: `check ${SLUG}` })
+      expect(result.kind).toBe('error')
+      expect(result.text).not.toContain('缺 SOW')
+      expect(result.text).not.toContain('Unsafe path for')
+      expect(result.text).toMatch(/symlink|不安全/)
+    } finally {
+      cleanup()
+      rmSync(outside, { recursive: true, force: true })
+    }
   })
 })

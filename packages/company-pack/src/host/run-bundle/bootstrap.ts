@@ -100,13 +100,83 @@ export interface CompanyProductType {
   readonly source: 'workspace' | 'pack' | null
 }
 
-/** 从 company.md 读 `productType:`（模板占位 `<...>` 视为未声明）。 */
-function readProductType(path: string): string | null {
-  if (!existsSync(path)) return null
+/** `lstatSync` 类型，永不跟随 symlink。 */
+type LstatKind = 'missing' | 'symlink' | 'dir' | 'file' | 'other'
+
+function lstatKind(path: string): LstatKind {
   try {
-    const match = /^productType\s*[:：]\s*(.+)$/m.exec(readFileSync(path, 'utf8'))
-    const value = yamlScalar(match?.[1] ?? '')
-    return value === '' || (value.startsWith('<') && value.endsWith('>')) ? null : value
+    const info = lstatSync(path)
+    if (info.isSymbolicLink()) return 'symlink'
+    if (info.isDirectory()) return 'dir'
+    if (info.isFile()) return 'file'
+    return 'other'
+  } catch {
+    return 'missing'
+  }
+}
+
+function isRealPathInside(root: string, target: string): boolean {
+  try {
+    const rel = relative(realpathSync(root), realpathSync(target))
+    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  } catch {
+    return false
+  }
+}
+
+/** 校验工作区内相对路径：中间段不能是 symlink/非目录；返回叶子 lstat 类型（BUG-507）。 */
+function inspectWorkspacePath(
+  workspace: string,
+  relPath: string,
+): { readonly safe: true; readonly leaf: LstatKind; readonly full: string } | { readonly safe: false; readonly reason: string; readonly full: string } {
+  const parts = relPath.split('/').filter(part => part !== '' && part !== '.')
+  let current = workspace
+  for (let i = 0; i < parts.length; i += 1) {
+    current = join(current, parts[i] as string)
+    const kind = lstatKind(current)
+    const isLast = i === parts.length - 1
+    if (kind === 'missing') {
+      return isLast ? { safe: true, leaf: 'missing', full: current } : { safe: true, leaf: 'missing', full: current }
+    }
+    if (kind === 'symlink') return { safe: false, reason: `${relPath} 经过或落到 symlink（${current}）`, full: current }
+    if (!isLast && kind !== 'dir') return { safe: false, reason: `${relPath} 的父路径不是目录（${current}）`, full: current }
+    if (isLast) {
+      if (!isRealPathInside(workspace, current)) {
+        return { safe: false, reason: `${relPath} 真实路径越出 workspace`, full: current }
+      }
+      return { safe: true, leaf: kind, full: current }
+    }
+  }
+  return { safe: true, leaf: 'dir', full: current }
+}
+
+function readSafePlainFile(
+  workspace: string,
+  relPath: string,
+): { readonly kind: 'text'; readonly text: string } | { readonly kind: 'missing' } | { readonly kind: 'unsafe'; readonly reason: string } {
+  const inspected = inspectWorkspacePath(workspace, relPath)
+  if (!inspected.safe) return { kind: 'unsafe', reason: inspected.reason }
+  if (inspected.leaf === 'missing') return { kind: 'missing' }
+  if (inspected.leaf !== 'file') return { kind: 'unsafe', reason: `${relPath} 不是普通文件（可能是目录占用）` }
+  try {
+    return { kind: 'text', text: readFileSync(inspected.full, 'utf8') }
+  } catch (error) {
+    return { kind: 'unsafe', reason: `${relPath} 不可读：${(error as Error).message}` }
+  }
+}
+
+/** 从文本解析 `productType:`（模板占位 `<...>` 视为未声明）。 */
+function parseProductTypeFromText(text: string): string | null {
+  const match = /^productType\s*[:：]\s*(.+)$/m.exec(text)
+  const value = yamlScalar(match?.[1] ?? '')
+  return value === '' || (value.startsWith('<') && value.endsWith('>')) ? null : value
+}
+
+/** 从 plain file 读 `productType:`（不跟随 symlink，BUG-507）。 */
+function readProductType(path: string): string | null {
+  if (lstatKind(path) !== 'file') return null
+  try {
+    return parseProductTypeFromText(readFileSync(path, 'utf8'))
   } catch {
     return null
   }
@@ -117,10 +187,15 @@ function readProductType(path: string): string | null {
  * 没有这份盘再读 pack 的 `state/company.md`（首启要播种的出厂值）。
  */
 export function resolveCompanyProductType(contentDir: string, workspace: string): CompanyProductType {
-  const workspaceCompany = join(workspace, RUN_BUNDLE_REL.kb, 'company.md')
-  if (existsSync(workspaceCompany)) return { type: readProductType(workspaceCompany), source: 'workspace' }
+  const safeWorkspaceCompany = readSafePlainFile(workspace, `${RUN_BUNDLE_REL.kb}/company.md`)
+  if (safeWorkspaceCompany.kind === 'text') {
+    return { type: parseProductTypeFromText(safeWorkspaceCompany.text), source: 'workspace' }
+  }
+  if (safeWorkspaceCompany.kind === 'unsafe') {
+    return { type: null, source: null }
+  }
   const packCompany = join(contentDir, COMPANY_SOURCE)
-  if (existsSync(packCompany)) return { type: readProductType(packCompany), source: 'pack' }
+  if (lstatKind(packCompany) === 'file') return { type: readProductType(packCompany), source: 'pack' }
   return { type: null, source: null }
 }
 
@@ -146,12 +221,16 @@ export function planBootstrap(contentDir: string, workspace: string): BootstrapP
     else skips += 1
   }
   for (const rel of DIRS) {
-    const exists = existsSync(join(workspace, rel))
-    add({ rel, kind: 'dir', action: exists ? 'skip' : 'create' })
+    // 只有真实、非 symlink、未穿过 symlink 的同名目录才可 skip；否则留给 applyBootstrap 做安全校验并报告（BUG-507）。
+    const inspected = inspectWorkspacePath(workspace, rel)
+    const cleanDir = inspected.safe && inspected.leaf === 'dir'
+    add({ rel, kind: 'dir', action: cleanDir ? 'skip' : 'create' })
   }
   for (const seed of seeds) {
     const rel = seed.target
-    if (existsSync(join(workspace, rel))) add({ rel, kind: 'file', action: 'skip' })
+    const inspected = inspectWorkspacePath(workspace, rel)
+    const cleanFile = inspected.safe && inspected.leaf === 'file'
+    if (cleanFile) add({ rel, kind: 'file', action: 'skip' })
     else add({ rel, payload: { kind: 'source', sourceRel: seed.source }, kind: 'file', action: 'create' })
   }
   return { ...base, entries, creates, skips, warnings }
@@ -474,22 +553,32 @@ export function planRoleBackfill(contentDir: string, workspace: string): RoleBac
   if (!existsSync(contentDir) || !lstatSync(contentDir).isDirectory()) {
     return { ...base, error: `content 目录不存在：${contentDir}` }
   }
-  const kb = join(workspace, RUN_BUNDLE_REL.kb)
-  if (!existsSync(kb) || !lstatSync(kb).isDirectory()) return base
+  const rootCheck = inspectWorkspacePath(workspace, RUN_BUNDLE_REL.root)
+  if (!rootCheck.safe || rootCheck.leaf !== 'dir') {
+    return rootCheck.safe ? base : { ...base, warnings: [rootCheck.reason] }
+  }
+  const kbCheck = inspectWorkspacePath(workspace, RUN_BUNDLE_REL.kb)
+  if (!kbCheck.safe || kbCheck.leaf !== 'dir') {
+    return kbCheck.safe ? base : { ...base, warnings: [kbCheck.reason] }
+  }
+  const warnings = [...base.warnings]
   const canonicalOrgPath = join(contentDir, ORG_SOURCE)
   const canonicalOwnersPath = join(contentDir, OWNERS_SOURCE)
-  const canonicalOrg = existsSync(canonicalOrgPath) ? readFileSync(canonicalOrgPath, 'utf8') : ''
-  const canonicalOwners = existsSync(canonicalOwnersPath) ? readFileSync(canonicalOwnersPath, 'utf8') : ''
-  const orgPath = join(kb, 'org.md')
-  const ownersPath = join(kb, 'owners.md')
-  let orgText = existsSync(orgPath) ? readFileSync(orgPath, 'utf8') : undefined
-  let ownersText = existsSync(ownersPath) ? readFileSync(ownersPath, 'utf8') : undefined
+  const canonicalOrg = lstatKind(canonicalOrgPath) === 'file' ? readFileSync(canonicalOrgPath, 'utf8') : ''
+  const canonicalOwners = lstatKind(canonicalOwnersPath) === 'file' ? readFileSync(canonicalOwnersPath, 'utf8') : ''
+  const orgRead = readSafePlainFile(workspace, `${RUN_BUNDLE_REL.kb}/org.md`)
+  const ownersRead = readSafePlainFile(workspace, `${RUN_BUNDLE_REL.kb}/owners.md`)
+  if (orgRead.kind === 'unsafe') warnings.push(orgRead.reason)
+  if (ownersRead.kind === 'unsafe') warnings.push(ownersRead.reason)
+  let orgText = orgRead.kind === 'text' ? orgRead.text : undefined
+  let ownersText = ownersRead.kind === 'text' ? ownersRead.text : undefined
   for (const role of COMPANY_ROLES) {
     const label = ROLE_LABEL[role] ?? role
     const charterRel = `${RUN_BUNDLE_REL.kb}/${role}/CHARTER.md`
-    if (!existsSync(join(workspace, charterRel))) {
+    const charterInspect = inspectWorkspacePath(workspace, charterRel)
+    if (!charterInspect.safe || charterInspect.leaf !== 'file') {
       const sourceRel = `${CHARTERS_SOURCE}/${role}.md`
-      if (existsSync(join(contentDir, sourceRel))) {
+      if (lstatKind(join(contentDir, sourceRel)) === 'file') {
         entries.push({ rel: charterRel, payload: { kind: 'source', sourceRel }, kind: 'file', action: 'create' })
         drift.missingCharter.push(role)
       }
@@ -519,7 +608,7 @@ export function planRoleBackfill(contentDir: string, workspace: string): RoleBac
   if (drift.missingOwners.length > 0 && ownersText !== undefined) {
     entries.push({ rel: `${RUN_BUNDLE_REL.kb}/owners.md`, kind: 'file', action: 'create', payload: { kind: 'content', text: ownersText }, mode: 'replace' })
   }
-  return { ...base, entries, creates: entries.length, skips: 0 }
+  return { ...base, warnings, entries, creates: entries.length, skips: 0 }
 }
 
 /** 执行编制补种（复用 {@link applyBootstrap}；只补缺）。 */

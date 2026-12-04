@@ -15,6 +15,7 @@ import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { deliverableOf, gateToolCall, registerPrdGate } from '../../../packages/company-pack/src/host/commands/prd-gate.ts'
 import { readCompanyFileAt } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
 import type { CompanyFileRead } from '../../../packages/company-pack/src/host/run-bundle/company-root.ts'
+import { checkRequirements } from '../../../packages/company-pack/src/lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../../packages/company-pack/src/lib/docs/prd-check.ts'
 
 const MRD = `---\nlayer: MRD\ndefinition: json-ledger\n---\n\n\`\`\`json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","segment":"细分","pain":"痛点","evidence":[{"kind":"fact","source":"访谈"}],"recommendation":"go"}]}}\n\`\`\`\n`
@@ -38,9 +39,19 @@ const present = (workspace: string, path: string, cwd?: string) => ({
 })
 
 /** 合成读取面：按文件名给 text；缺席 = missing。 */
-const texts = (files: { meta?: string; mrd?: string; prd?: string }) => (_root: string, rel: string): CompanyFileRead => {
+const texts = (files: { meta?: string; mrd?: string; strs?: string; prd?: string; company?: string }) => (_root: string, rel: string): CompanyFileRead => {
   const name = rel.slice(rel.lastIndexOf('/') + 1)
-  const text = name === 'meta.md' ? files.meta : name === 'mrd.md' ? files.mrd : name === 'prd.md' ? files.prd : undefined
+  const text = name === 'meta.md'
+    ? files.meta
+    : name === 'mrd.md'
+      ? files.mrd
+      : name === 'strs.md'
+        ? files.strs
+        : name === 'prd.md'
+          ? files.prd
+          : name === 'company.md'
+            ? files.company
+            : undefined
   return text === undefined ? { kind: 'missing' } : { kind: 'text', text }
 }
 
@@ -371,5 +382,43 @@ describe('registerPrdGate', () => {
     } finally {
       cleanup()
     }
+  })
+
+  // 负例留证 2026-12-04：BUG-494 —— prd-gate 调 checkReq 不传 productType/check-rules 的 defaultLayers/retiredPrefixes ⇒ business-software 用 PRD-001 退役前缀或缺 SyRS 时被误放/误拦，以下用例红；共享 req-command 产品类型解析后绿。
+  it('BUG-494：prd-gate 与 /req check 共用 productType rules，拦截退役前缀与不支持层并按包默认层收敛', () => {
+    const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
+    const p = '.dsh-company/deliverables/2026-11-13-demo/final.md'
+    const STRS = `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-001 诉求\n- traces: [MR-001]\n`
+    const PRD_OK = `---\nlayer: PRD\ndefinition: headings\n---\n\n## Slices\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | 闭环 | REQ-002 | ok |\n\n### REQ-002 功能\n- userStory: 作为用户我要它\n- acceptance:\n  - AC-002-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-001]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n`
+    const PRD_RETIRED = PRD_OK.replace('### REQ-002 功能', '### PRD-002 功能').replace('REQ-002 | ok', 'PRD-002 | ok')
+
+    // 1) business-software 声明 retiredPrefixes: ["PRD"]，若未透传 checkReq options 则退回默认 5 层不拦或漏拦
+    const verdict = gateToolCall(present('/w', p), {
+      check: validateProductDocs,
+      checkReq: checkRequirements,
+      contentDir: CONTENT_DIR,
+      readFile: texts({
+        meta: 'slug: demo\nnumbering: identity\nproductType: business-software\n',
+        mrd: MRD,
+        strs: STRS,
+        prd: PRD_RETIRED,
+      }),
+    })
+    expect(verdict?.kind).toBe('deny')
+    if (verdict?.kind === 'deny') expect(verdict.reason).toContain('PRD-002')
+
+    // 2) business-software 下 MRD/StRS/PRD 三层齐全即放行（未透传 defaultLayers 会误要求 SyRS/IRS）
+    const okVerdict = gateToolCall(present('/w', p), {
+      check: validateProductDocs,
+      checkReq: checkRequirements,
+      contentDir: CONTENT_DIR,
+      readFile: texts({
+        meta: 'slug: demo\nnumbering: identity\nproductType: business-software\n',
+        mrd: MRD,
+        strs: STRS,
+        prd: PRD_OK,
+      }),
+    })
+    expect(okVerdict).toBeUndefined()
   })
 })

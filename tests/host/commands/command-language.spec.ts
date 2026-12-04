@@ -112,4 +112,30 @@ describe('host 命令面语言合同（BUG-338）', () => {
     expect(disposeCount).toBe(0)
     await disposePromise
   })
+
+  // 负例留证 2026-12-04：BUG-510 —— 5 条命令仅接 blockedReason 而不接 blockedReasonEn ⇒ en 模式停写回执漏中文，红；blockedFields 补全 blockedReasonEn 后绿。
+  it('BUG-510：en 模式下五条命令收到中文 blockedReason + 英文 blockedReasonEn 时零中文输出', async () => {
+    const language = createCompanyLanguageState('en')
+    const shared = {
+      dataBlocked: true,
+      blockedReason: 'writer lease 被占用（pid 123）',
+      blockedReasonEn: 'writer lease held by pid 123',
+      workspace: '',
+      language,
+    }
+    const defs = [
+      register(registerDeliverablesCommand as never, shared),
+      register(registerPrdCommand as never, shared),
+      register(registerReqCommand as never, shared),
+      register(registerDeliveryCommand as never, shared),
+      register(registerSettingsCommand as never, { ...shared, contentDir: '/tmp/content', text: (zh: string, en: string) => language.text(zh, en) }),
+    ]
+    for (const def of defs) {
+      const cmdInput = def.name === 'company-settings' ? 'set productType x' : 'check demo'
+      const result = await def.handler({ rawInput: cmdInput })
+      expect(result.kind, def.name).toBe('error')
+      expect(result.text, def.name).toContain('writer lease held by pid 123')
+      assertEnglishUiClean(result.text, `${def.name} en blockedReasonEn`)
+    }
+  })
 })

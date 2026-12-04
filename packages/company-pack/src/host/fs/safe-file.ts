@@ -37,8 +37,44 @@ export function isPlainFileInside(root: string, path: string): boolean {
   return plainFileProblem(root, path) === null
 }
 
+export type CompanySafeRead =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'missing' }
+  | {
+    readonly kind: 'unsafe'
+    readonly problem: Exclude<PlainFileProblem, 'missing' | null>
+    readonly reasonZh: string
+    readonly reasonEn: string
+  }
+
+/** 读取普通文件并保留 missing 与 unsafe（symlink/非普通文件/越界）区分（BUG-512/BUG-513）。 */
+export function readFileInsideState(root: string, path: string): CompanySafeRead {
+  const problem = plainFileProblem(root, path)
+  if (problem === 'missing') return { kind: 'missing' }
+  if (problem !== null) {
+    const labelZh = problem === 'symlink' ? 'symlink' : problem === 'outside' ? '越出公司盘根' : '非普通文件'
+    const labelEn = problem === 'symlink' ? 'symlink' : problem === 'outside' ? 'resolves outside company root' : 'not a regular file'
+    return {
+      kind: 'unsafe',
+      problem,
+      reasonZh: `路径不安全（${labelZh}）：${path}`,
+      reasonEn: `Unsafe path (${labelEn}): ${path}`,
+    }
+  }
+  try {
+    return { kind: 'text', text: readFileSync(path, 'utf8') }
+  } catch (error) {
+    return {
+      kind: 'unsafe',
+      problem: 'not-file',
+      reasonZh: `文件不可读（${(error as Error).message}）：${path}`,
+      reasonEn: `Unreadable file (${(error as Error).message}): ${path}`,
+    }
+  }
+}
+
 /** 读可读普通文件；任何坏形状返回 undefined。 */
 export function readTextInside(root: string, path: string): string | undefined {
-  if (!isPlainFileInside(root, path)) return undefined
-  try { return readFileSync(path, 'utf8') } catch { return undefined }
+  const read = readFileInsideState(root, path)
+  return read.kind === 'text' ? read.text : undefined
 }
