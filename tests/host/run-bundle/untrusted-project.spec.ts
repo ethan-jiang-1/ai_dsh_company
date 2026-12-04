@@ -50,7 +50,7 @@ describe('不可信项目：只写 .dsh-company/，不覆盖用户文件', () =>
     expect(existsSync(join(ws, '.dsh-company/kb/company.md'))).toBe(true)
   })
 
-  it('run bundle 状态目标是符号链接：skip，不写穿', () => {
+  it('run bundle 状态目标是符号链接：plan 不标 skip、apply 告警跳过且不写穿', () => {
     const pack = content()
     const ws = temp('ws-')
     const outside = temp('outside-')
@@ -59,8 +59,10 @@ describe('不可信项目：只写 .dsh-company/，不覆盖用户文件', () =>
     symlinkSync(join(outside, 'org.md'), join(ws, '.dsh-company/kb/org.md'))
     const plan = planBootstrap(pack, ws)
     const entry = plan.entries.find(item => item.rel === '.dsh-company/kb/org.md')
-    expect(entry?.action).toBe('skip')
-    applyBootstrap(plan)
+    expect(entry?.action).not.toBe('skip')
+    const applied = applyBootstrap(plan)
+    expect(applied.skipped).toContain('.dsh-company/kb/org.md')
+    expect(applied.warnings.some(warning => warning.includes('.dsh-company/kb/org.md') && warning.includes('symlink'))).toBe(true)
     expect(readFileSync(join(outside, 'org.md'), 'utf8')).toBe('# outside org\n')
   })
 

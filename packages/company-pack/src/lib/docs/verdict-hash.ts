@@ -1,6 +1,6 @@
 /**
  * Pure runtime-agnostic quality-loop `verdict-r<N>.md` body normalization & header helpers.
- * Parity: identical trailing-whitespace normalization to `tools/lib/company/quality-loop.mjs`.
+ * Parity: strips trailing whitespace identically to audit verdict hashing.
  */
 
 const HEADER_RE = /^<!--\s*quality-loop:\s*(.+?)\s*-->\s*$/u
