@@ -223,18 +223,29 @@ export function regenerateCatalog(companyHome: string, presented?: PresentedLedg
   return { written: true, catalog, path, warnings }
 }
 
-/** 为已初始化公司盘的非启动工作区按需补建缺失的 `kb/deliverables-index.json`（BUG-444）。 */
+function isRealDirectory(dirPath: string): boolean {
+  try {
+    const info = lstatSync(dirPath)
+    return !info.isSymbolicLink() && info.isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** 为已初始化公司盘的非启动工作区按需补建缺失的 `kb/deliverables-index.json`（BUG-444/BUG-474）。 */
 export function ensureSecondaryWorkspaceCatalog(
   logger: { readonly info?: (msg: string) => void; readonly warn?: (msg: string) => void } | undefined,
   targetWorkspace: string,
   primaryWorkspace: string,
+  presented?: PresentedLedger,
 ): void {
   const normalized = canonicalPath(targetWorkspace)
   if (normalized === '' || normalized === primaryWorkspace) return
-  if (!existsSync(join(normalized, '.dsh-company', 'kb'))) return
+  if (!isRealDirectory(join(normalized, '.dsh-company'))) return
+  if (!isRealDirectory(join(normalized, '.dsh-company', 'kb'))) return
   if (readCatalogState(normalized).status !== 'missing') return
   try {
-    const result = regenerateCatalog(normalized)
+    const result = regenerateCatalog(normalized, presented)
     for (const warning of result.warnings) logger?.warn?.(`company-pack: catalog skipped malformed entry: ${warning}`)
     if (result.written) logger?.info?.(`company-pack: secondary catalog generated (${result.path})`)
   } catch (error) {

@@ -23,6 +23,7 @@
 //   ② 把白名单删掉 '@deepseek-ai/dsh-commands' ⇒ 「白名单外 import 拒绝」与「boot 激活」同时红；还原 ⇒ 绿。
 // 负例留证 2026-12-04：撤掉 host index.ts api-session/added 的 ensureSecondaryWorkspaceCatalog 调用 ⇒ BUG-444 用例中次工作区 deliverables-index.json 仍缺失，红；接回后绿。BUG-444
 // 负例留证 2026-12-04：① 若 index.ts 的 session/event 仍固定用 boot workspace 而忽略 session.header.cwd ⇒ 次工作区 deliverables/presented 事件被吞且 catalog 不写入，BUG-466 红；② 若 api-session/added 与 workspaceRegistry 不给次工作区调用 startupWatch.sync ⇒ startup-options.json 缺失，BUG-471 红；接通后皆绿。BUG-466 BUG-471
+// 负例留证 2026-12-04：BUG-474/508/509 —— 次盘补建 catalog 不读 v3 ledgerForWorkspace、syncSecondaryCompanyWorkspace 不校验 bundle.json 损坏/高版本或 symlink、resolveEventWorkspace 不向祖先查找公司盘根 ⇒ 新增三组用例红；修复后绿。
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -342,6 +343,108 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
     } finally {
       rmSync(secondaryCompany, { recursive: true, force: true })
       rmSync(plainWorkspace, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('BUG-474：次工作区缺失 deliverables-index.json 补建时保留 DSH_HOME v3 账本中的 presented 标记', async () => {
+    const ctx = await boot()
+    const secondaryCompany = mkdtempSync(join(tmpdir(), 'company-sec-v3-'))
+    try {
+      const delivDir = join(secondaryCompany, '.dsh-company', 'deliverables', '2026-12-04-sec-v3')
+      mkdirSync(join(secondaryCompany, '.dsh-company', 'kb'), { recursive: true })
+      mkdirSync(delivDir, { recursive: true })
+      const finalRel = '.dsh-company/deliverables/2026-12-04-sec-v3/final.md'
+      writeFileSync(join(secondaryCompany, finalRel), '# V3 Deliverable\n')
+      writeFileSync(join(delivDir, 'meta.md'), 'type: production\n')
+
+      // 先在 v3 ledger 写入 presented: true，然后删掉 deliverables-index.json 模拟冷盘缺索引
+      await ctx.parallel('session/event', { header: { cwd: secondaryCompany } } as never, {
+        type: 'deliverables/presented',
+        data: { files: [{ path: join(secondaryCompany, finalRel) }] },
+      } as never)
+      const secCatalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
+      const deadline = Date.now() + 3_000
+      while (Date.now() < deadline && !existsSync(secCatalogPath)) {
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      rmSync(secCatalogPath, { force: true })
+      expect(existsSync(secCatalogPath)).toBe(false)
+
+      // 触发次盘同步补建 catalog：必须从 v3 ledgerForWorkspace 恢复 presented === true
+      await ctx.parallel('api-session/added', {
+        sessionId: 'sess-sec-rehydrate' as never,
+        origin: 'human',
+        cwd: secondaryCompany,
+      } as never)
+      expect(existsSync(secCatalogPath)).toBe(true)
+      const rebuilt = JSON.parse(readFileSync(secCatalogPath, 'utf8')) as {
+        entries?: Array<{ path?: string; presented?: boolean | null }>
+      }
+      expect(rebuilt.entries?.find(e => e.path === finalRel)?.presented).toBe(true)
+    } finally {
+      rmSync(secondaryCompany, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('BUG-508：次工作区 bundle.json 为 corrupt 或高版本 unsupported 时跳过只读，不写 backfill/catalog/startup-options', async () => {
+    const ctx = await boot()
+    const corruptWs = mkdtempSync(join(tmpdir(), 'company-sec-corrupt-'))
+    const futureWs = mkdtempSync(join(tmpdir(), 'company-sec-future-'))
+    try {
+      mkdirSync(join(corruptWs, '.dsh-company', 'kb'), { recursive: true })
+      writeFileSync(join(corruptWs, '.dsh-company', 'bundle.json'), '{bad json')
+
+      mkdirSync(join(futureWs, '.dsh-company', 'kb'), { recursive: true })
+      writeFileSync(join(futureWs, '.dsh-company', 'bundle.json'), JSON.stringify({ v: 99, id: 'future' }))
+
+      await ctx.parallel('api-session/added', { sessionId: 's-corrupt' as never, origin: 'human', cwd: corruptWs } as never)
+      await ctx.parallel('api-session/added', { sessionId: 's-future' as never, origin: 'human', cwd: futureWs } as never)
+
+      for (const ws of [corruptWs, futureWs]) {
+        expect(existsSync(join(ws, '.dsh-company', 'kb', 'deliverables-index.json'))).toBe(false)
+        expect(existsSync(join(ws, '.dsh-company', 'startup-options.json'))).toBe(false)
+        expect(existsSync(join(ws, '.dsh-company', 'kb', 'org.md'))).toBe(false)
+      }
+    } finally {
+      rmSync(corruptWs, { recursive: true, force: true })
+      rmSync(futureWs, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('BUG-509：工作区子目录启动的会话触发 deliverables/presented 时归位到所属公司盘根落账', async () => {
+    const ctx = await boot()
+    const secondaryCompany = mkdtempSync(join(tmpdir(), 'company-sec-sub-'))
+    try {
+      const subCwd = join(secondaryCompany, 'packages', 'app')
+      const delivDir = join(secondaryCompany, '.dsh-company', 'deliverables', '2026-12-04-sub')
+      mkdirSync(subCwd, { recursive: true })
+      mkdirSync(join(secondaryCompany, '.dsh-company', 'kb'), { recursive: true })
+      mkdirSync(delivDir, { recursive: true })
+      const finalRel = '.dsh-company/deliverables/2026-12-04-sub/final.md'
+      writeFileSync(join(secondaryCompany, finalRel), '# Subdir Deliverable\n')
+      writeFileSync(join(delivDir, 'meta.md'), 'type: production\n')
+
+      await ctx.parallel('session/event', { header: { cwd: subCwd } } as never, {
+        type: 'deliverables/presented',
+        data: { files: [{ path: join(secondaryCompany, finalRel) }] },
+      } as never)
+
+      const secCatalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
+      const deadline = Date.now() + 3_000
+      let secPresented: boolean | null | undefined
+      while (Date.now() < deadline) {
+        if (existsSync(secCatalogPath)) {
+          const secCatalog = JSON.parse(readFileSync(secCatalogPath, 'utf8')) as {
+            entries?: Array<{ path?: string; presented?: boolean | null }>
+          }
+          secPresented = secCatalog.entries?.find(i => i.path === finalRel)?.presented
+          if (secPresented === true) break
+        }
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
+      expect(secPresented).toBe(true)
+    } finally {
+      rmSync(secondaryCompany, { recursive: true, force: true })
     }
   }, 30_000)
 })

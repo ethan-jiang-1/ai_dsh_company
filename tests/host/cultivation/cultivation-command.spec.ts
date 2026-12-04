@@ -532,6 +532,7 @@ describe('/cultivation 元数据与内部错误的语言（BUG-326）', () => {
 
 // 负例留证 2026-11-27：/cultivation 用 ctx.commands.register 一次性注册，切 en 后 description/hint 仍残留中文（BUG-405）；接 registerLocalizedCommand 即绿。BUG-405
 // 负例留证 2026-12-04：BUG-480 —— sessionFaceOf 读冻结 header.agentPreset/header.cwd 而不读 composedPresetOf/workingDirectory ⇒ 空白切预设与 cd 后权限错乱用例红；修复后绿。
+// 负例留证 2026-12-04：BUG-481 —— companyScopeOf 强绑 boot workspace 拒绝合法次公司工作区 ⇒ 次盘 cultivate_propose 与 adopt 用例红；放行已初始化次盘根后绿。
 // 停写回执也随语言（BUG-326）：dataBlocked 下 en 只出英文句子；传 blockedReasonEn 时英文原因也直出（BUG-405）。
 describe('/cultivation 停写回执与实时语言切换（BUG-326 / BUG-405）', () => {
   const cjk = /[\u4e00-\u9fff]/
@@ -637,6 +638,35 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
       expect(deniedSub.text).toContain('公司盘根')
 
       await ctx.fiber.dispose()
+    })
+  })
+
+  it('BUG-481：允许已初始化次工作区公司盘根执行培养提案与采纳，仍拒绝启动盘子目录与未初始化目录', async () => {
+    await withCultivationWorkspace(async (primaryWorkspace, methods) => {
+      await withCultivationWorkspace(async (secondaryWorkspace) => {
+        const { command, proposal } = cultivationRegistrations({ cultivationRoot: methods }, undefined, primaryWorkspace)
+        const prop = await proposal.execute({
+          kind: 'correction',
+          targetRole: 'vp-eng',
+          expectation: '次工作区也应可培养',
+          body: '记录应落到次工作区公司盘',
+        }, {
+          agent: { session: { header: { agentPreset: 'vp-eng', cwd: secondaryWorkspace } } },
+          signal: new AbortController().signal,
+        } as never) as { recorded: boolean; id: string }
+        expect(prop.recorded).toBe(true)
+        expect(existsSync(join(secondaryWorkspace, '.dsh-company', 'cultivation', 'records', `${prop.id}.md`))).toBe(true)
+        expect(existsSync(join(primaryWorkspace, '.dsh-company', 'cultivation', 'records', `${prop.id}.md`))).toBe(false)
+
+        const adopt = await invokeCultivation(command, 'vp-eng', secondaryWorkspace, `adopt ${prop.id}`)
+        expect(adopt).toMatchObject({ kind: 'success' })
+
+        // 未初始化的普通目录依然拒绝
+        const plainDir = join(secondaryWorkspace, 'plain-sub')
+        mkdirSync(plainDir, { recursive: true })
+        const deniedPlain = await invokeCultivation(command, 'vp-eng', plainDir, 'list')
+        expect(deniedPlain).toMatchObject({ kind: 'error' })
+      })
     })
   })
 })

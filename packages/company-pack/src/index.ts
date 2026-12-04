@@ -3,8 +3,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { existsSync, readFileSync } from 'node:fs'
-import { isAbsolute, join, relative } from 'node:path'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 import { registerSignoffTool } from './host/commands/signoff-tool.ts'
 import { registerWorkspaceDoors } from './host/workspace/workspace-doors.ts'
 import {
@@ -16,10 +16,13 @@ import {
 import {
   appendUpgradeLog,
   bundleManifestPath,
+  currentPackMetadata,
   planBundleManifest,
+  readBundleManifestState,
   resolvePackMetadata,
   writeBundleManifest,
 } from './host/run-bundle/bundle-manifest.ts'
+import { companyWriteBlockReason } from './host/run-bundle/write-gate.ts'
 import {
   presentedFromEvent,
   presentedFromSessions,
@@ -230,10 +233,33 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     },
   })
 
-  const syncSecondaryCompanyWorkspace = (targetPath: string): void => {
+  const isPlainDir = (target: string): boolean => {
+    try {
+      const info = lstatSync(target)
+      return !info.isSymbolicLink() && info.isDirectory()
+    } catch {
+      return false
+    }
+  }
+
+  const hasSafeCompanyRoot = (dir: string, requireKb: boolean): boolean => {
+    if (dir === '' || isDangerousRoot(dir)) return false
+    const companyDir = join(dir, '.dsh-company')
+    if (!isPlainDir(companyDir)) return false
+    if (requireKb) return isPlainDir(join(companyDir, 'kb'))
+    return isPlainDir(join(companyDir, 'kb')) || isPlainDir(join(companyDir, 'deliverables'))
+  }
+
+  const syncSecondaryCompanyWorkspace = async (targetPath: string): Promise<void> => {
+    if (runtime.dataBlocked || companyWriteBlockReason() !== null) return
     const cwd = canonicalPath(targetPath)
     if (cwd === '' || cwd === workspace || isDangerousRoot(cwd)) return
-    if (!existsSync(join(cwd, '.dsh-company', 'kb'))) return
+    if (!hasSafeCompanyRoot(cwd, true)) return
+    const secondaryBundleState = readBundleManifestState(cwd, currentPackMetadata(import.meta.url))
+    if (secondaryBundleState.status === 'corrupt' || secondaryBundleState.status === 'unsupported') {
+      ctx.logger?.warn?.(`company-pack：次工作区 ${cwd} bundle.json ${secondaryBundleState.status === 'corrupt' ? '损坏' : 'schema 高于本包支持'}（${secondaryBundleState.error}），跳过只读`)
+      return
+    }
     try {
       const backfill = backfillWorkspaceRoles(resolveContentDir(import.meta.url), cwd)
       if (backfill.result.created.length > 0) {
@@ -243,7 +269,20 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     } catch (error) {
       ctx.logger?.warn?.(`company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
     }
-    ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace)
+    if (readCatalogState(cwd).status === 'missing') {
+      if (ledgerForWorkspace !== undefined) {
+        try {
+          const store = await ledgerForWorkspace(cwd)
+          const boot = await ensureLedger(store)
+          if (boot.warning !== undefined) ctx.logger?.warn?.(`company-pack：${boot.warning}`)
+          ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace, boot.ledger)
+        } catch (error) {
+          ctx.logger?.warn?.(`company-pack: workspace ${cwd} secondary catalog skipped (${(error as Error).message})`)
+        }
+      } else {
+        ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace)
+      }
+    }
     try {
       startupWatch.sync(cwd)
     } catch (error) {
@@ -256,17 +295,18 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     if (runtime.dataBlocked) return
     if (typeof summary.cwd !== 'string' || summary.cwd === '') return
     const cwd = canonicalPath(summary.cwd)
-    // 非默认公司盘也可能带 .dsh-company（历史 workspace / 排练盘）。它在被公司会话使用前补齐编制、catalog 与 startup-options（BUG-471）。
-    syncSecondaryCompanyWorkspace(cwd)
-    if (!hasWorkspace) return
-    const rel = relative(workspace, cwd)
-    if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
-      ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
-        + '页签/身份会显示「非公司盘 / 身份未配置」，公司数据命令会拒绝写入')
-    } else if (rel !== '') {
-      ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 在 workspace 子目录，不是根 ${workspace}；`
-        + '公司数据（培养记录/方法层/成品目录）只在 workspace 根生效，请以 workspace 根开新会话')
+    if (hasWorkspace) {
+      const rel = relative(workspace, cwd)
+      if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
+        ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
+          + '页签/身份会显示「非公司盘 / 身份未配置」，公司数据命令会拒绝写入')
+      } else if (rel !== '') {
+        ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 在 workspace 子目录，不是根 ${workspace}；`
+          + '公司数据（培养记录/方法层/成品目录）只在 workspace 根生效，请以 workspace 根开新会话')
+      }
     }
+    // 非默认公司盘也可能带 .dsh-company（历史 workspace / 排练盘）。它在被公司会话使用前补齐编制、catalog 与 startup-options（BUG-471 / BUG-474 / BUG-508）。
+    return syncSecondaryCompanyWorkspace(cwd)
   })
 
   registerWorkspaceDoors(ctx)
@@ -291,10 +331,13 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   const resolveEventWorkspace = (session: unknown): string => {
     const rawCwd = (session as { readonly header?: { readonly cwd?: unknown } } | undefined)?.header?.cwd
     if (typeof rawCwd === 'string' && rawCwd !== '' && !isDangerousRoot(rawCwd)) {
-      const cwd = canonicalPath(rawCwd)
-      if (hasWorkspace && cwd === workspace) return workspace
-      if (existsSync(join(cwd, '.dsh-company', 'kb')) || existsSync(join(cwd, '.dsh-company', 'deliverables'))) {
-        return cwd
+      let cursor = canonicalPath(rawCwd)
+      while (cursor !== '' && !isDangerousRoot(cursor)) {
+        if (hasWorkspace && cursor === workspace) return workspace
+        if (hasSafeCompanyRoot(cursor, false)) return cursor
+        const parent = dirname(cursor)
+        if (parent === cursor) break
+        cursor = parent
       }
       return ''
     }
@@ -344,7 +387,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
             report(staleWorkspacePathsFromRegistry(registry, existsSync))
             for (const entry of registry.list()) {
               if (typeof entry?.path === 'string' && entry.path !== '' && existsSync(entry.path)) {
-                syncSecondaryCompanyWorkspace(entry.path)
+                void syncSecondaryCompanyWorkspace(entry.path)
               }
             }
           }

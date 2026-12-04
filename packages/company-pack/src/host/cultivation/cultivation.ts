@@ -27,7 +27,8 @@ import { registerLocalizedCommand } from '../commands/localized-command.ts'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 // 纯类型导入：ctx.commands 的 Context 增强（服务本体由 base bundle 挂载，vendor patch 钉行）。
 import type {} from '@deepseek-ai/dsh-commands'
-import { join } from 'node:path'
+import { lstatSync } from 'node:fs'
+import { isAbsolute, join, relative } from 'node:path'
 import {
   contextSummaryPair,
   decodeContextToken,
@@ -65,8 +66,10 @@ import {
   type FsWriteLike,
 } from './cultivation-storage.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
+import { currentPackMetadata, readBundleManifestState } from '../run-bundle/bundle-manifest.ts'
 import { CompanyWriteBlockedError } from '../run-bundle/write-gate.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
+import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 /** bundle patch 行注入的 host config（cordis.patch.yml `company-client` 行）。 */
@@ -160,15 +163,32 @@ async function resolveSessionFace(ctx: Context, agent: AgentLike | undefined, si
   return { role, cwd }
 }
 
+function isPlainDirNoSymlink(target: string): boolean {
+  try {
+    const info = lstatSync(target)
+    return !info.isSymbolicLink() && info.isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function isInitializedSecondaryCompanyRoot(cwd: string, primaryRoot: string): boolean {
+  if (cwd === '' || isDangerousRoot(cwd)) return false
+  const rel = relative(primaryRoot, cwd)
+  // 若 cwd 在 primaryRoot 内部（子目录），禁止分叉写第二份培养账本
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return false
+  const companyDir = join(cwd, '.dsh-company')
+  if (!isPlainDirNoSymlink(companyDir)) return false
+  const hasMarkers = isPlainDirNoSymlink(join(companyDir, 'kb')) || isPlainDirNoSymlink(join(companyDir, 'cultivation'))
+  if (!hasMarkers) return false
+  const bundleState = readBundleManifestState(cwd, currentPackMetadata())
+  return bundleState.status !== 'corrupt' && bundleState.status !== 'unsupported'
+}
+
 /**
- * 公司数据作用域：bundle 的公司盘根，不是 session cwd。
- *
- * FAQ 26 的“作用域先于存储”：公司是 home/bundle 级；session cwd 只是会话工作目录，用户完全
- * 可以把会话开在公司盘子目录。若按 cwd 写培养记录，一个公司会出现多份账本。这里只认盘根；
- * 盘外/子目录一律给出可操作错误，由调用方决定文案。`companyHome` 缺席 = 兼容 keyless 测试与
- * 非 bundle 组合，退回 cwd（生产 host 恒传盘根）。
+ * 公司数据作用域：允许启动盘根或合法已初始化的次工作区公司盘根；拒绝子目录与未初始化目录（BUG-481）。
  * @param face - 会话角色 + cwd。
- * @param companyHome - bundle 解析出的公司盘根（已 canonical）。
+ * @param companyHome - bundle 解析出的启动公司盘根（已 canonical）。
  * @returns 可写根；或一句给用户看的问题。
  */
 function companyScopeOf(face: SessionFace, companyHome: string | undefined): { readonly root: string; readonly problem?: string; readonly problemEn?: string } {
@@ -176,6 +196,7 @@ function companyScopeOf(face: SessionFace, companyHome: string | undefined): { r
   if (companyHome === undefined) return { root: cwd }
   const root = canonicalPath(companyHome)
   if (cwd === root) return { root }
+  if (isInitializedSecondaryCompanyRoot(cwd, root)) return { root: cwd }
   return {
     root,
     problem: `公司数据只写 bundle 的公司盘根（${root}）；当前会话 cwd 是 ${cwd}。请在侧栏以公司盘根开新会话，不要在子目录/盘外会话里培养。`,
