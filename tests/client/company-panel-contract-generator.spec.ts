@@ -1,36 +1,43 @@
 // @vitest-environment happy-dom
 /**
- * Company panel contract generator (`shape: generator`, keyless, DSH-native `createClientTest`).
+ * Company panel contract generator (`shape: generator`, keyless, DSH-native `createClientTest` + `SlotTestRuntime`).
  *
- * Addresses the recurring client UI failure classes (live locale switching, session-switch
- * out-of-order RPC races, empty/archived state leaks, and two-half HMR dispose safety) by
- * dynamically discovering ALL company panels registered in a real booted client (`sidebar.right.pane.tab`
- * and `main` slots) and walking every `role="tab"` sub-section in each panel — zero hardcoded
- * panel/section shadow list. Any future company tab or sub-section is automatically covered.
+ * Addresses the recurring client UI failure classes (live locale switching through real `SlotRenderer`
+ * `{ ...kit, ...injected }` precedence, `keepMounted` session/address-switch state reset, session-switch
+ * out-of-order RPC races, empty/archived state leaks, and two-half HMR dispose safety) by dynamically
+ * discovering ALL company panels registered in a real booted client (`sidebar.right.pane.tab` and `main`
+ * slots), mounting them through DSH's production `SlotRenderer` (`SlotTestRuntime`), and walking every
+ * `role="tab"` sub-section in each panel — zero hardcoded panel/section shadow list and zero hand-assembled
+ * `t` prop override.
  *
  * Proves (keyless, ~2s, zero browser):
- * 1. Live `zh ↔ en` switching across every discovered company panel & every sub-section:
- *    zero leaked CJK / Chinese punctuation / raw ISO timestamps in `en`, and zero raw i18n keys
- *    in both `zh` and `en`.
- * 2. Out-of-order session-switch RPC race: slow `workspaceFiles/read` and `session/page` responses
- *    from session A resolving after switching to session B never contaminate session B's DOM.
- * 3. Empty & archived states: every discovered panel & sub-section renders cleanly with empty data,
- *    never leaks archived sessions, and survives interactive sub-tab switching without throws.
- * 4. Two-half HMR `dispose()`: disposing `dsh-company-pack` removes 100% of company panel/tab
+ * 1. Live `zh ↔ en` switching through real `SlotRenderer` (ZERO manual re-render, ZERO `t` override in
+ *    ownerProps — so any `inject()` returning a stale `ctx.locale.bind()` immediately clobbers `kit.t`
+ *    and fails `useMemo(..., [t])` recomputation, e.g. `"日期未标"` → `"Undated"`): zero leaked CJK /
+ *    Chinese punctuation / raw ISO timestamps in `en`, and zero raw i18n keys in both `zh` and `en`.
+ * 2. `keepMounted` session/address switch reset: changing session or motion address without unmounting
+ *    resets transient UI state (Deliverables filter/search, MotionDossier check outcome) with zero bleed.
+ * 3. Out-of-order session-switch RPC race: slow `workspaceFiles/read` and `session/page` responses from
+ *    session A resolving after switching to session B never contaminate session B's DOM.
+ * 4. Empty, cross-role read-only, archived, and unreadable states: every discovered panel & sub-section
+ *    renders cleanly without throws, never leaks archived sessions, and disables archived check actions.
+ * 5. Two-half HMR `dispose()`: disposing `dsh-company-pack` removes 100% of company panel/tab
  *    contributions while preserving all neighbor built-in slot registrations.
  *
  * Does NOT prove: real Chromium CSS geometry, contrast, or narrow-viewport overflow
  * (covered by `checks/lanes/ui-scene.entry.mjs --audit-layout`).
  */
+// 负例留证 2026-12-05：向 `company-tab-registration.ts` `baseHubInject` 临时注入静态 `t: data.t`（复现 BUG-483）⇒ 真 `SlotRenderer` 按 `{ ...kit, ...injected }` 覆盖 `kit.t`，`observedT` 在 `zh → en` 热切语言前后引用恒等（`tEn === tZh`），本 generator 立即报红；撤回后全绿。BUG-483
 import { act, createElement, type ComponentType } from 'react'
-import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { LocaleFace } from '@deepseek-ai/dsh-client-ui-slots'
 import { frames, ok } from '@deepseek-ai/dsh-remote-mock'
+import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
-import { COMPANY_NS, zh as companyZh, type CompanyT } from '../../packages/company-pack/src/client/locales.ts'
+import { zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import {
   companyMotionAddress,
   companyRoleAddress,
@@ -84,21 +91,16 @@ function createDeferred<T>(): Deferred<T> {
   return { promise, resolve }
 }
 
-const mountedRoots: Array<{ unmount: () => void; host: HTMLElement }> = []
-
-function mountHost(): { host: HTMLElement; root: ReturnType<typeof createRoot> } {
-  const host = document.createElement('div')
-  document.body.append(host)
-  const root = createRoot(host)
-  mountedRoots.push({ unmount: () => root.unmount(), host })
-  return { host, root }
+interface LocaleController extends LocaleFace {
+  setLocale(id: 'zh' | 'en'): void
 }
 
-afterEach(() => {
-  while (mountedRoots.length > 0) {
-    const item = mountedRoots.pop()!
-    act(() => { item.unmount() })
-    item.host.remove()
+const activeRuntimes: SlotTestRuntime[] = []
+
+afterEach(async () => {
+  while (activeRuntimes.length > 0) {
+    const rt = activeRuntimes.pop()!
+    await rt.dispose()
   }
 })
 
@@ -116,18 +118,6 @@ function discoverCompanyPanels(slots: SlotsRegistry): readonly DiscoveredPanel[]
   return found
 }
 
-/** Materialize `hooks` injected by a slot entry into `use<Name>` selector hooks. */
-function materializeHooks(injected: Record<string, unknown>): Record<string, unknown> {
-  const hooks = (injected as { readonly hooks?: Record<string, { getSnapshot(): unknown; subscribe?: (fn: () => void) => () => void }> }).hooks
-  if (hooks === undefined) return {}
-  return Object.fromEntries(
-    Object.entries(hooks).map(([name, src]) => [
-      `use${name.charAt(0).toUpperCase()}${name.slice(1)}`,
-      (sel: (v: unknown) => unknown) => sel(src.getSnapshot()),
-    ]),
-  )
-}
-
 function makeLedgerMarkdown(slug: string, summary: string): string {
   return [
     '# Motion Ledger',
@@ -139,6 +129,11 @@ function makeLedgerMarkdown(slug: string, summary: string): string {
   ].join('\n')
 }
 
+/**
+ * Include both a dated entry and an undated entry (`kickoff: ''`) so `DeliverablesTab`'s
+ * `useMemo(..., [..., t])` grouping computes `"日期未标"` / `"Undated"` — catching stale `t`
+ * reference bugs (BUG-483) immediately on live `zh ↔ en` switching.
+ */
 function makeCatalogJson(slug: string, summary: string): string {
   return JSON.stringify({
     schema: 1,
@@ -157,77 +152,136 @@ function makeCatalogJson(slug: string, summary: string): string {
         presented: true,
         metaProblem: null,
       },
+      {
+        dir: `${RUN_BUNDLE_PATHS.deliverables}/${slug}-undated`,
+        path: `${RUN_BUNDLE_PATHS.deliverables}/${slug}-undated/final.md`,
+        root: RUN_BUNDLE_PATHS.deliverables,
+        slug: `${slug}-undated`,
+        kickoff: '',
+        type: 'decision',
+        result: 'go',
+        summary: `${summary} (undated)`,
+        ledgered: false,
+        presented: false,
+        metaProblem: null,
+      },
     ],
   })
 }
 
-function makeSessionState(options: {
-  readonly activeId: SessionId
-  readonly archivedId?: SessionId | undefined
-  readonly archivedTitle?: string | undefined
-  readonly empty?: boolean | undefined
-}) {
-  if (options.empty === true) {
-    return {
-      sessionsState: { byId: {}, projectionsBySession: {} },
-      workspacesState: { archivedSessionIds: [] as readonly SessionId[] },
-    }
-  }
-  const byId: Record<string, Record<string, unknown>> = {
-    [options.activeId]: {
-      id: options.activeId,
-      title: `Active Motion ${String(options.activeId)}`,
-      displayTitle: `Active Motion ${String(options.activeId)}`,
-      cwd: '/tmp/company-ws',
-      updatedAt: Date.parse('2026-12-01T10:00:00Z'),
-      retainedBy: { mainView: 1 },
-    },
-  }
-  const projectionsBySession: Record<string, { values: Record<string, unknown> }> = {
-    [options.activeId]: {
-      values: { agentPreset: 'ceo', agentTeam: { members: [], tasks: [] } },
-    },
-  }
-  const archivedSessionIds: SessionId[] = []
-  if (options.archivedId !== undefined) {
-    byId[options.archivedId] = {
-      id: options.archivedId,
-      title: options.archivedTitle ?? 'ARCHIVED_GHOST_SESSION',
-      displayTitle: options.archivedTitle ?? 'ARCHIVED_GHOST_SESSION',
-      cwd: '/tmp/company-ws',
-      updatedAt: Date.parse('2026-12-01T09:00:00Z'),
-    }
-    projectionsBySession[options.archivedId] = { values: { agentPreset: 'cfo' } }
-    archivedSessionIds.push(options.archivedId)
-  }
+interface PanelMountContext {
+  readonly rt: SlotTestRuntime
+  readonly observedT: Map<string, unknown>
+  readonly registerPanels: (panels: readonly DiscoveredPanel[]) => void
+  readonly seedSession: (opts: {
+    readonly id: SessionId
+    readonly title: string
+    readonly cwd: string
+    readonly preset: string
+    readonly retainedMain?: boolean | undefined
+  }) => Promise<ReturnType<SlotTestRuntime['sessions']['retain']>>
+  readonly setArchivedIds: (ids: readonly SessionId[]) => Promise<void>
+  readonly clearSessions: () => Promise<void>
+}
+
+/**
+ * Create a production-renderer `SlotTestRuntime` sharing the booted client's real `LocaleRuntime`.
+ * Every discovered company panel mounts through DSH's real `SlotRenderer` (`{ ...kit, ...injected }`),
+ * with ZERO hand-assembled `t` prop override. A transparent passthrough records the exact `t`
+ * function reference delivered by `SlotRenderer` so stale `inject()` overrides (`BUG-483`) fail
+ * deterministically on live `zh ↔ en` switching.
+ */
+async function createRealRendererHarness(locale: LocaleController): Promise<PanelMountContext> {
+  const rt = await SlotTestRuntime.create()
+  activeRuntimes.push(rt)
+  rt.ctx.provide('locale', locale as never)
+  rt.slots.installLocale(locale)
+  await rt.declare({
+    'sidebar.right.pane.tab': { kind: 'keyed', scope: 'session' },
+    'main': { kind: 'keyed', scope: 'root' },
+  } as never)
+
+  const observedT = new Map<string, unknown>()
   return {
-    sessionsState: { byId, projectionsBySession },
-    workspacesState: { archivedSessionIds },
+    rt,
+    observedT,
+    registerPanels: (panels) => {
+      for (const panel of panels) {
+        const OriginalComp = panel.entry.component
+        const ObservedComp: ComponentType<Record<string, unknown>> = (props) => {
+          observedT.set(panel.key, props.t)
+          return createElement(OriginalComp, props)
+        }
+        rt.slots.register({
+          name: panel.slot,
+          key: panel.key,
+          ...(panel.entry.locale === undefined ? {} : { locale: panel.entry.locale }),
+          ...(panel.entry.inject === undefined ? {} : { inject: panel.entry.inject }),
+        } as never, ObservedComp as never)
+      }
+    },
+    seedSession: async ({ id, title, cwd, preset, retainedMain }) => {
+      await rt.sessions.add({ id })
+      await act(async () => {
+        rt.sessions.list.update((draft) => {
+          const existing = draft.byId[id]
+          if (existing !== undefined) {
+            draft.byId[id] = {
+              ...existing,
+              title,
+              displayTitle: title,
+              cwd,
+              updatedAt: Date.parse('2026-12-01T10:00:00Z'),
+              ...(retainedMain === true ? { retainedBy: { mainView: 1 } } : {}),
+            } as typeof existing
+          }
+          draft.projectionsBySession = {
+            ...draft.projectionsBySession,
+            [id]: {
+              revision: 1,
+              values: { agentPreset: preset, agentTeam: { members: [], tasks: [] } },
+            },
+          } as typeof draft.projectionsBySession
+        })
+      })
+      return rt.sessions.retain(id, { source: 'testView' })
+    },
+    setArchivedIds: async (ids) => {
+      await rt.workspaces.update((draft) => {
+        draft.archivedSessionIds = [...ids] as typeof draft.archivedSessionIds
+      })
+    },
+    clearSessions: async () => {
+      await act(async () => {
+        rt.sessions.list.update((draft) => {
+          draft.byId = {} as typeof draft.byId
+          draft.projectionsBySession = {} as typeof draft.projectionsBySession
+        })
+      })
+    },
   }
 }
 
-function buildPanelProps(options: {
+/**
+ * Build ONLY host-provided panel owner hooks (`useTabInfo` / `useResource`) — NEVER passes `t`,
+ * `useSessions`, `useWorkspaces`, or `...injected`, all of which come from DSH's real `SlotRenderer`.
+ */
+function buildOwnerProps(options: {
   readonly panel: DiscoveredPanel
   readonly sessionId: SessionId
-  readonly t: CompanyT
-  readonly sessionsState: { byId: Record<string, unknown>; projectionsBySession: Record<string, { values: Record<string, unknown> }> }
-  readonly workspacesState: { archivedSessionIds: readonly SessionId[] }
+  readonly motionSlug?: string | undefined
   readonly empty?: boolean | undefined
   readonly motionArchived?: boolean | undefined
 }): Record<string, unknown> {
-  const injected = options.panel.entry.inject?.(options.sessionId) ?? {}
-  const hookProps = materializeHooks(injected)
-  const useSessions = <S,>(sel: (state: typeof options.sessionsState) => S): S => sel(options.sessionsState)
-  const useWorkspaces = <S,>(sel: (state: typeof options.workspacesState) => S): S => sel(options.workspacesState)
-  const useProjection = <S,>(_key: string, sel?: (v: unknown) => S): unknown => (sel === undefined ? undefined : sel(undefined))
   const isMotion = options.panel.key.includes('motion')
   const isRole = options.panel.key.includes('role')
-  // Use real address builders from company-resources.tsx (zero shadow URI format)
+  const slug = options.motionSlug ?? 'demo-motion'
   const contentId = isMotion
-    ? companyMotionAddress(options.sessionId, 'demo-motion')
+    ? companyMotionAddress(options.sessionId, slug)
     : isRole
       ? companyRoleAddress('ceo', options.sessionId)
       : options.panel.key
+
   const useTabInfo = () => ({
     tab: { id: `tab-${options.panel.key}`, contentId },
     panel: { id: 'sidebar-right' },
@@ -241,10 +295,10 @@ function buildPanelProps(options: {
     }
     if (address.startsWith('dsh-resource://company-motion/')) {
       const value: CompanyMotionResourceData = {
-        slug: 'demo-motion',
+        slug,
         sessionId: options.sessionId,
-        dir: `${RUN_BUNDLE_PATHS.deliverables}/demo-motion`,
-        finalPath: `${RUN_BUNDLE_PATHS.deliverables}/demo-motion/final.md`,
+        dir: `${RUN_BUNDLE_PATHS.deliverables}/${slug}`,
+        finalPath: `${RUN_BUNDLE_PATHS.deliverables}/${slug}/final.md`,
         finalPreview: '# Executive Summary\n\nAll gates verified.',
         drafts: [],
         kickoff: '2026-12-01',
@@ -252,7 +306,7 @@ function buildPanelProps(options: {
         result: 'go',
         participants: 'CEO, VP-Eng',
         wallClock: '3m',
-        summary: 'Executive kickoff completed cleanly',
+        summary: `Executive kickoff for ${slug} completed cleanly`,
         ledgered: true,
         presented: true,
         archived: options.motionArchived === true,
@@ -263,29 +317,16 @@ function buildPanelProps(options: {
     const roleValue: CompanyRoleResourceData = {
       roleId: 'ceo',
       recentMotions: [
-        { slug: 'demo-motion', date: '2026-12-01', summary: 'Executive kickoff completed cleanly' },
+        { slug, date: '2026-12-01', summary: `Executive kickoff for ${slug} completed cleanly` },
       ],
       partialWarnings: [],
     }
     return { status: 'ready', value: roleValue }
   }
-  return {
-    sessionId: options.sessionId,
-    renderSlot: () => null,
-    renderFactorySlot: () => null,
-    SessionProvider: ({ children }: { children?: unknown }) => children,
-    useSessions,
-    useWorkspaces,
-    useProjection,
-    useTabInfo,
-    useResource,
-    ...injected,
-    ...hookProps,
-    t: options.t,
-  }
+  return { useTabInfo, useResource }
 }
 
-async function flushMicrotasks(rounds = 3): Promise<void> {
+async function flushMicrotasks(rounds = 4): Promise<void> {
   await act(async () => {
     for (let i = 0; i < rounds; i += 1) {
       await Promise.resolve()
@@ -298,8 +339,8 @@ function assertNoRawI18nKeys(text: string, context: string): void {
   expect(leaked, `${context}: leaked raw i18n key "${leaked ?? ''}"`).toBeUndefined()
 }
 
-describe('company panel contract generator (all registered panels × universal UI invariants)', () => {
-  clientTest('every discovered panel & sub-section passes live zh↔en switching, empty/archived safety, and zero raw i18n keys', async ({ mock, start }) => {
+describe('company panel contract generator (all registered panels × real SlotRenderer × universal UI invariants)', () => {
+  clientTest('every discovered panel & sub-section passes live zh↔en switching through real SlotRenderer (zero manual re-render, BUG-483), empty/archived safety, and zero raw i18n keys', async ({ mock, start }) => {
     const ledgerText = makeLedgerMarkdown('demo-motion', 'Executive kickoff completed cleanly')
     const catalogText = makeCatalogJson('demo-motion', 'Executive kickoff completed cleanly')
     mock.load({
@@ -325,80 +366,217 @@ describe('company panel contract generator (all registered panels × universal U
 
     const client = await start()
     const slots = client.ctx.get('slots') as SlotsRegistry
-    const locale = client.ctx.get('locale') as {
-      bind(ns: string): CompanyT
-      setLocale(id: 'zh' | 'en'): void
-    }
-
+    const locale = client.ctx.get('locale') as LocaleController
     const panels = discoverCompanyPanels(slots)
     // fail-closed: discovering 0 panels would make the loop vacuously pass.
-    expect(panels.length, 'must discover all registered company panels (ops/archive/motion/role/hq)').toBeGreaterThanOrEqual(3)
+    expect(panels.length, 'must discover all registered company panels (ops/archive/motion/role/hq)').toBeGreaterThanOrEqual(5)
 
     const activeId = 'sess-gen-active' as SessionId
     const archivedId = 'sess-gen-archived' as SessionId
     const archivedGhost = 'ARCHIVED_GHOST_SHOULD_NEVER_RENDER'
-    const populated = makeSessionState({ activeId, archivedId, archivedTitle: archivedGhost })
-    const empty = makeSessionState({ activeId, empty: true })
 
     let totalViewsChecked = 0
     for (const panel of panels) {
-      const { host, root } = mountHost()
-      const renderPanel = async (lang: 'zh' | 'en', state: typeof populated, emptyMode = false) => {
-        locale.setLocale(lang)
-        await act(async () => {
-          root.render(createElement(panel.entry.component, buildPanelProps({
-            panel,
-            sessionId: activeId,
-            t: locale.bind(COMPANY_NS),
-            sessionsState: state.sessionsState,
-            workspacesState: state.workspacesState,
-            empty: emptyMode,
-          })))
-        })
-        await flushMicrotasks()
-      }
+      locale.setLocale('zh')
+      const harness = await createRealRendererHarness(locale)
+      harness.registerPanels([panel])
+      const activeRef = await harness.seedSession({
+        id: activeId,
+        title: `Active Motion ${String(activeId)}`,
+        cwd: '/tmp/company-ws',
+        preset: 'ceo',
+        retainedMain: true,
+      })
+      await harness.seedSession({
+        id: archivedId,
+        title: archivedGhost,
+        cwd: '/tmp/company-ws',
+        preset: 'cfo',
+      })
+      await harness.setArchivedIds([archivedId])
 
-      // 1) Populated state: zh → en → zh across every discovered role="tab" sub-section
-      await renderPanel('zh', populated)
-      const initialTabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+      const view = harness.rt.renderSlot(
+        panel.slot as never,
+        buildOwnerProps({ panel, sessionId: activeId }) as never,
+        panel.slot === 'sidebar.right.pane.tab'
+          ? { entryKey: panel.key, session: activeRef }
+          : { entryKey: panel.key },
+      )
+      await flushMicrotasks()
+
+      const initialTabs = [...view.container.querySelectorAll<HTMLElement>('[role="tab"]')]
       const sectionCount = Math.max(1, initialTabs.length)
 
       for (let idx = 0; idx < sectionCount; idx += 1) {
         if (initialTabs.length > 0) {
-          const tabBtnsZh = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+          const tabBtnsZh = [...view.container.querySelectorAll<HTMLElement>('[role="tab"]')]
           if (tabBtnsZh[idx] !== undefined) {
             await act(async () => { tabBtnsZh[idx]!.click() })
-            await flushMicrotasks(2)
+            await flushMicrotasks()
           }
         }
-        const zhText = host.textContent ?? ''
+        const zhText = view.container.textContent ?? ''
+        const zhT = harness.observedT.get(panel.key)
+        expect(typeof zhT, `${panel.key} must receive SlotRenderer kit.t in zh`).toBe('function')
         expect(zhText.trim(), `${panel.key}[section ${String(idx)}] zh must render non-empty`).not.toBe('')
         expect(zhText, `${panel.key}[section ${String(idx)}] zh must not leak archived session`).not.toContain(archivedGhost)
         assertNoRawI18nKeys(zhText, `${panel.key}[section ${String(idx)}] zh`)
 
-        // Live switch to English without unmounting
-        await renderPanel('en', populated)
-        const enText = host.textContent ?? ''
-        assertEnglishUiClean(enText, `${panel.key}[section ${String(idx)}] live en switch`)
+        // Real SlotRenderer live switch to English: ZERO manual re-render, ZERO `t` prop override!
+        await act(async () => { locale.setLocale('en') })
+        await flushMicrotasks()
+        const enT = harness.observedT.get(panel.key)
+        expect(
+          enT,
+          `${panel.key} received stale constant t reference across locale switch (inject() overwrote SlotRenderer kit.t — BUG-483)`,
+        ).not.toBe(zhT)
+        const enText = view.container.textContent ?? ''
+        assertEnglishUiClean(enText, `${panel.key}[section ${String(idx)}] real SlotRenderer live en switch`)
         assertNoRawI18nKeys(enText, `${panel.key}[section ${String(idx)}] en`)
         expect(enText, `${panel.key}[section ${String(idx)}] en must not leak archived session`).not.toContain(archivedGhost)
 
-        // Live switch back to Chinese (keeps active section ready for next tab click)
-        await renderPanel('zh', populated)
-        assertNoRawI18nKeys(host.textContent ?? '', `${panel.key}[section ${String(idx)}] zh restore`)
+        // Live restore to Chinese via real SlotRenderer
+        await act(async () => { locale.setLocale('zh') })
+        await flushMicrotasks()
+        assertNoRawI18nKeys(view.container.textContent ?? '', `${panel.key}[section ${String(idx)}] zh restore`)
         totalViewsChecked += 1
       }
 
-      // 2) Empty state resilience in both languages
-      await renderPanel('zh', empty, true)
-      assertNoRawI18nKeys(host.textContent ?? '', `${panel.key} empty zh`)
-      await renderPanel('en', empty, true)
-      assertEnglishUiClean(host.textContent ?? '', `${panel.key} empty en`)
-      assertNoRawI18nKeys(host.textContent ?? '', `${panel.key} empty en`)
+      // Empty state resilience in both languages through a fresh empty real SlotRenderer harness
+      await harness.rt.dispose()
+      activeRuntimes.pop()
+
+      locale.setLocale('zh')
+      const emptyHarness = await createRealRendererHarness(locale)
+      emptyHarness.registerPanels([panel])
+      const emptyRef = await emptyHarness.seedSession({
+        id: activeId,
+        title: '',
+        cwd: '/tmp/company-ws-empty',
+        preset: 'ceo',
+      })
+      const emptyView = emptyHarness.rt.renderSlot(
+        panel.slot as never,
+        buildOwnerProps({ panel, sessionId: activeId, empty: true }) as never,
+        panel.slot === 'sidebar.right.pane.tab'
+          ? { entryKey: panel.key, session: emptyRef }
+          : { entryKey: panel.key },
+      )
+      await flushMicrotasks()
+      assertNoRawI18nKeys(emptyView.container.textContent ?? '', `${panel.key} empty zh`)
+      await act(async () => { locale.setLocale('en') })
+      await flushMicrotasks()
+      assertEnglishUiClean(emptyView.container.textContent ?? '', `${panel.key} empty en`)
+      assertNoRawI18nKeys(emptyView.container.textContent ?? '', `${panel.key} empty en`)
+
+      await emptyHarness.rt.dispose()
+      activeRuntimes.pop()
     }
 
-    // fail-closed: ensure sub-sections were actually walked (ops 4 + archive 2 + hq 4 + resource tabs >= 10)
+    // fail-closed: ensure panels AND their sub-sections were actually walked
     expect(totalViewsChecked, 'generator must walk panels AND their sub-sections').toBeGreaterThanOrEqual(10)
+  })
+
+  clientTest('keepMounted session/address switch resets transient filter/check state without unmounting (BUG-489, BUG-517)', async ({ mock, start }) => {
+    const sessA = 'sess-km-A' as SessionId
+    const sessB = 'sess-km-B' as SessionId
+    const markerA = 'KEEP_MOUNTED_ONLY_A'
+    const markerB = 'KEEP_MOUNTED_ONLY_B'
+
+    mock.load({
+      unary: {
+        'workspaceFiles/read': (sessionId: unknown, path: unknown) => {
+          const sid = String(sessionId ?? '')
+          const p = String(path ?? '')
+          if (p.includes('deliverables-index.json')) {
+            return ok({ text: makeCatalogJson(sid === String(sessA) ? 'motion-a' : 'motion-b', sid === String(sessA) ? markerA : markerB), eof: true })
+          }
+          if (p.includes('motion-ledger.md')) {
+            return ok({ text: makeLedgerMarkdown(sid === String(sessA) ? 'motion-a' : 'motion-b', sid === String(sessA) ? markerA : markerB), eof: true })
+          }
+          return ok({ text: '', eof: true })
+        },
+        'session/page': ok({ records: [], hasMore: false }),
+        'commands/execute': ok({ result: { kind: 'success', text: 'CHECK_OK_MOTION_A' } }),
+        'settings/mutate': ok({
+          autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'en' },
+          applies: 'live', secrets: [], revision: 1,
+        }),
+      },
+      stream: {
+        'session/follow': frames([]),
+      },
+    })
+
+    const client = await start()
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    const locale = client.ctx.get('locale') as LocaleController
+    locale.setLocale('en')
+    const panels = discoverCompanyPanels(slots)
+
+    // 1) ArchiveHubTab / DeliverablesTab: changing filter & search on session A must reset on keepMounted switch to session B
+    const archivePanel = panels.find(p => p.key === 'dsh-company-pack/archive')
+    expect(archivePanel).toBeDefined()
+    const archHarness = await createRealRendererHarness(locale)
+    archHarness.registerPanels([archivePanel!])
+    const refA = await archHarness.seedSession({ id: sessA, title: 'KM A', cwd: '/tmp/ws-km-a', preset: 'ceo', retainedMain: true })
+    const refB = await archHarness.seedSession({ id: sessB, title: 'KM B', cwd: '/tmp/ws-km-b', preset: 'ceo', retainedMain: true })
+
+    const archView = archHarness.rt.renderSlot(
+      'sidebar.right.pane.tab' as never,
+      buildOwnerProps({ panel: archivePanel!, sessionId: sessA }) as never,
+      { entryKey: archivePanel!.key, session: refA },
+    )
+    await flushMicrotasks()
+    expect(archView.container.textContent ?? '').toContain(markerA)
+
+    // Activate a restrictive filter (e.g. non-'all' filter button) on session A
+    const filterButtonsA = [...archView.container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+    const nonAllBtn = filterButtonsA.find(b => b.getAttribute('aria-pressed') === 'false')
+    expect(nonAllBtn, 'DeliverablesTab must expose selectable filter buttons').toBeDefined()
+    await act(async () => { nonAllBtn!.click() })
+    await flushMicrotasks()
+    expect(nonAllBtn!.getAttribute('aria-pressed')).toBe('true')
+
+    // Switch session A → B WITHOUT unmounting (`keepMounted: true` semantics)
+    archView.update(
+      buildOwnerProps({ panel: archivePanel!, sessionId: sessB }) as never,
+      { entryKey: archivePanel!.key, session: refB },
+    )
+    await flushMicrotasks()
+    const afterSwitchText = archView.container.textContent ?? ''
+    expect(afterSwitchText, 'session B deliverables must be visible after keepMounted switch').toContain(markerB)
+    expect(afterSwitchText, 'session A deliverables must not bleed into session B').not.toContain(markerA)
+    const filterButtonsB = [...archView.container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+    expect(filterButtonsB[0]?.getAttribute('aria-pressed'), 'DeliverablesTab filter must reset to first/all on session switch').toBe('true')
+
+    // 2) MotionDossierTab: running a check on motion-a must reset on keepMounted address switch to motion-b
+    const motionPanel = panels.find(p => p.key.includes('motion'))
+    expect(motionPanel).toBeDefined()
+    const motionHarness = await createRealRendererHarness(locale)
+    motionHarness.registerPanels([motionPanel!])
+    const mRefA = await motionHarness.seedSession({ id: sessA, title: 'Motion A', cwd: '/tmp/ws-km-a', preset: 'ceo', retainedMain: true })
+    const motionView = motionHarness.rt.renderSlot(
+      'sidebar.right.pane.tab' as never,
+      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-a' }) as never,
+      { entryKey: motionPanel!.key, session: mRefA },
+    )
+    await flushMicrotasks()
+    const checkBtn = motionView.container.querySelector<HTMLButtonElement>('[data-motion-check]')
+    expect(checkBtn, 'MotionDossierTab must expose check buttons').not.toBeNull()
+    await act(async () => { checkBtn!.click() })
+    await flushMicrotasks()
+    expect(motionView.container.textContent ?? '').toContain('CHECK_OK_MOTION_A')
+
+    // Switch motion-a → motion-b WITHOUT unmounting (`keepMounted: true`)
+    motionView.update(
+      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-b' }) as never,
+      { entryKey: motionPanel!.key, session: mRefA },
+    )
+    await flushMicrotasks()
+    const motionBText = motionView.container.textContent ?? ''
+    expect(motionBText).toContain('motion-b')
+    expect(motionBText, 'motion-a check result must reset when address changes on keepMounted tab').not.toContain('CHECK_OK_MOTION_A')
   })
 
   clientTest('out-of-order delayed RPC response from session A never contaminates session B across data-loading tabs', async ({ mock, start }) => {
@@ -438,39 +616,37 @@ describe('company panel contract generator (all registered panels × universal U
 
     const client = await start()
     const slots = client.ctx.get('slots') as SlotsRegistry
-    const locale = client.ctx.get('locale') as { bind(ns: string): CompanyT; setLocale(id: 'zh' | 'en'): void }
+    const locale = client.ctx.get('locale') as LocaleController
     locale.setLocale('en')
 
     const archivePanel = discoverCompanyPanels(slots).find(p => p.key === 'dsh-company-pack/archive')
     expect(archivePanel, 'dsh-company-pack/archive must be registered').toBeDefined()
 
-    const { host, root } = mountHost()
-    const renderArchive = async (sid: SessionId) => {
-      const state = makeSessionState({ activeId: sid })
-      await act(async () => {
-        root.render(createElement(archivePanel!.entry.component, buildPanelProps({
-          panel: archivePanel!,
-          sessionId: sid,
-          t: locale.bind(COMPANY_NS),
-          sessionsState: state.sessionsState,
-          workspacesState: state.workspacesState,
-        })))
-      })
-      await flushMicrotasks()
-    }
+    const harness = await createRealRendererHarness(locale)
+    harness.registerPanels([archivePanel!])
+    const refA = await harness.seedSession({ id: sessA, title: 'Race A', cwd: '/tmp/ws-race', preset: 'ceo', retainedMain: true })
+    const refB = await harness.seedSession({ id: sessB, title: 'Race B', cwd: '/tmp/ws-race', preset: 'ceo', retainedMain: true })
 
     // 1) Mount on session A (in-flight slow catalog request queued in deferredA)
-    await renderArchive(sessA)
-    // Switch Archive sub-tab to Ledger as well so both DeliverablesTab & LedgerTab start slow requests for session A
-    const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const view = harness.rt.renderSlot(
+      'sidebar.right.pane.tab' as never,
+      buildOwnerProps({ panel: archivePanel!, sessionId: sessA }) as never,
+      { entryKey: archivePanel!.key, session: refA },
+    )
+    await flushMicrotasks()
+    const tabs = [...view.container.querySelectorAll<HTMLElement>('[role="tab"]')]
     expect(tabs.length, 'ArchiveHubTab must expose sub-section tabs').toBeGreaterThanOrEqual(2)
     await act(async () => { tabs[1]!.click() })
-    await renderArchive(sessA)
+    await flushMicrotasks()
     expect(deferredA.length, 'slow session-A requests must be in-flight before switch').toBeGreaterThanOrEqual(2)
 
     // 2) Switch rapidly to session B (resolves immediately with FRESH_SESSION_B_VISIBLE)
-    await renderArchive(sessB)
-    expect(host.textContent ?? '').toContain(freshMarker)
+    view.update(
+      buildOwnerProps({ panel: archivePanel!, sessionId: sessB }) as never,
+      { entryKey: archivePanel!.key, session: refB },
+    )
+    await flushMicrotasks()
+    expect(view.container.textContent ?? '').toContain(freshMarker)
 
     // 3) Now resolve session A's delayed stale responses AFTER session B is active
     for (const item of deferredA) {
@@ -481,16 +657,14 @@ describe('company panel contract generator (all registered panels × universal U
     }
     await flushMicrotasks(6)
 
-    // Session B's DOM must stay clean — zero contamination from late session A responses
-    const afterRaceLedger = host.textContent ?? ''
+    const afterRaceLedger = view.container.textContent ?? ''
     expect(afterRaceLedger).toContain(freshMarker)
     expect(afterRaceLedger, 'late session-A ledger response leaked into session B').not.toContain(staleMarker)
 
-    // Also switch back to Deliverables sub-tab on session B and verify zero stale contamination
-    const tabsAfter = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const tabsAfter = [...view.container.querySelectorAll<HTMLElement>('[role="tab"]')]
     await act(async () => { tabsAfter[0]!.click() })
-    await renderArchive(sessB)
-    const afterRaceCatalog = host.textContent ?? ''
+    await flushMicrotasks()
+    const afterRaceCatalog = view.container.textContent ?? ''
     expect(afterRaceCatalog).toContain(freshMarker)
     expect(afterRaceCatalog, 'late session-A catalog response leaked into session B').not.toContain(staleMarker)
   })
@@ -509,7 +683,7 @@ describe('company panel contract generator (all registered panels × universal U
       event: {
         type: 'approval/asked',
         seq: 1,
-        time: Date.now() - 5_000,
+        at: Date.now() - 5_000,
         data: { id, callId: id, toolName: 'request_signoff', reason },
       },
     })
@@ -541,67 +715,46 @@ describe('company panel contract generator (all registered panels × universal U
 
     const client = await start()
     const slots = client.ctx.get('slots') as SlotsRegistry
-    const locale = client.ctx.get('locale') as { bind(ns: string): CompanyT; setLocale(id: 'zh' | 'en'): void }
+    const locale = client.ctx.get('locale') as LocaleController
     locale.setLocale('en')
 
     const opsPanel = discoverCompanyPanels(slots).find(p => p.key === 'dsh-company-pack/ops')
     expect(opsPanel, 'dsh-company-pack/ops must be registered').toBeDefined()
 
-    const stateA = {
-      sessionsState: {
-        byId: {
-          [sessA]: { id: sessA, title: 'A Main', displayTitle: 'A Main', cwd: '/tmp/ws-a', updatedAt: 1000, retainedBy: { mainView: 1 } },
-          [sibA]: { id: sibA, title: 'A Sibling', displayTitle: 'A Sibling', cwd: '/tmp/ws-a', updatedAt: 999 },
-        },
-        projectionsBySession: { [sessA]: { values: { agentPreset: 'ceo' } }, [sibA]: { values: { agentPreset: 'cfo' } } },
-      },
-      workspacesState: { archivedSessionIds: [] as readonly SessionId[] },
-    }
-    const stateB = {
-      sessionsState: {
-        byId: {
-          [sessB]: { id: sessB, title: 'B Main', displayTitle: 'B Main', cwd: '/tmp/ws-b', updatedAt: 2000, retainedBy: { mainView: 1 } },
-          [sibB]: { id: sibB, title: 'B Sibling', displayTitle: 'B Sibling', cwd: '/tmp/ws-b', updatedAt: 1999 },
-        },
-        projectionsBySession: { [sessB]: { values: { agentPreset: 'ceo' } }, [sibB]: { values: { agentPreset: 'cfo' } } },
-      },
-      workspacesState: { archivedSessionIds: [] as readonly SessionId[] },
-    }
+    const harness = await createRealRendererHarness(locale)
+    harness.registerPanels([opsPanel!])
+    const refA = await harness.seedSession({ id: sessA, title: 'A Main', cwd: '/tmp/ws-a', preset: 'ceo', retainedMain: true })
+    await harness.seedSession({ id: sibA, title: 'A Sibling', cwd: '/tmp/ws-a', preset: 'cfo' })
+    const refB = await harness.seedSession({ id: sessB, title: 'B Main', cwd: '/tmp/ws-b', preset: 'ceo', retainedMain: true })
+    await harness.seedSession({ id: sibB, title: 'B Sibling', cwd: '/tmp/ws-b', preset: 'cfo' })
 
-    const { host, root } = mountHost()
-    const renderOps = async (sid: SessionId, state: typeof stateA) => {
-      await act(async () => {
-        root.render(createElement(opsPanel!.entry.component, buildPanelProps({
-          panel: opsPanel!,
-          sessionId: sid,
-          t: locale.bind(COMPANY_NS),
-          sessionsState: state.sessionsState,
-          workspacesState: state.workspacesState,
-        })))
-      })
-      await flushMicrotasks()
-    }
-
-    // 1) Render Ops on session A and switch to Attention sub-section (triggers slow session/page for sibA)
-    await renderOps(sessA, stateA)
-    const opsTabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const view = harness.rt.renderSlot(
+      'sidebar.right.pane.tab' as never,
+      buildOwnerProps({ panel: opsPanel!, sessionId: sessA }) as never,
+      { entryKey: opsPanel!.key, session: refA },
+    )
+    await flushMicrotasks()
+    const opsTabs = [...view.container.querySelectorAll<HTMLElement>('[role="tab"]')]
     expect(opsTabs.length).toBeGreaterThanOrEqual(4)
     await act(async () => { opsTabs[1]!.click() })
-    await renderOps(sessA, stateA)
+    await flushMicrotasks()
     expect(deferredPageA.length, 'slow session/page for session A sibling must be in-flight').toBeGreaterThanOrEqual(1)
 
-    // 2) Switch rapidly to session B (different workspace, immediate response with FRESH_OPS_APPROVAL_FROM_B)
-    await renderOps(sessB, stateB)
+    // Switch rapidly to session B (different workspace, immediate response with FRESH_OPS_APPROVAL_FROM_B)
+    view.update(
+      buildOwnerProps({ panel: opsPanel!, sessionId: sessB }) as never,
+      { entryKey: opsPanel!.key, session: refB },
+    )
     await flushMicrotasks(6)
-    expect(host.textContent ?? '').toContain(freshApproval)
+    expect(view.container.textContent ?? '').toContain(freshApproval)
 
-    // 3) Resolve session A's delayed session/page AFTER session B is active
+    // Resolve session A's delayed session/page AFTER session B is active
     for (const d of deferredPageA) {
       d.resolve(ok({ records: [makeApprovalRecord('apr-a', staleApproval)], hasMore: false }))
     }
     await flushMicrotasks(6)
 
-    const afterText = host.textContent ?? ''
+    const afterText = view.container.textContent ?? ''
     expect(afterText).toContain(freshApproval)
     expect(afterText, 'late session-A session/page response leaked into session B AttentionTab').not.toContain(staleApproval)
   })
@@ -624,91 +777,89 @@ describe('company panel contract generator (all registered panels × universal U
 
     const client = await start()
     const slots = client.ctx.get('slots') as SlotsRegistry
-    const locale = client.ctx.get('locale') as { bind(ns: string): CompanyT; setLocale(id: 'zh' | 'en'): void }
+    const locale = client.ctx.get('locale') as LocaleController
     const panels = discoverCompanyPanels(slots)
     const activeId = 'sess-ro-active' as SessionId
-    const state = makeSessionState({ activeId })
 
-    // 1) HQ cultivation read-only cross-role inspection: switching from CEO viewer to CFO shows read-only banner cleanly in zh & en
+    // 1) HQ cultivation read-only cross-role inspection
     const hqPanel = panels.find(p => p.key === 'dsh-company-pack/hq')
     expect(hqPanel).toBeDefined()
-    const { host: hqHost, root: hqRoot } = mountHost()
-    const renderHq = async (lang: 'zh' | 'en') => {
-      locale.setLocale(lang)
-      await act(async () => {
-        hqRoot.render(createElement(hqPanel!.entry.component, buildPanelProps({
-          panel: hqPanel!,
-          sessionId: activeId,
-          t: locale.bind(COMPANY_NS),
-          sessionsState: state.sessionsState,
-          workspacesState: state.workspacesState,
-        })))
-      })
-      await flushMicrotasks()
-    }
-    await renderHq('zh')
-    const hqTabs = [...hqHost.querySelectorAll<HTMLElement>('[role="tab"]')]
+    await act(async () => { locale.setLocale('zh') })
+    const hqHarness = await createRealRendererHarness(locale)
+    hqHarness.registerPanels([hqPanel!])
+    await hqHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
+    const hqView = hqHarness.rt.renderSlot(
+      'main' as never,
+      buildOwnerProps({ panel: hqPanel!, sessionId: activeId }) as never,
+      { entryKey: hqPanel!.key },
+    )
+    await flushMicrotasks()
+    const hqTabs = [...hqView.container.querySelectorAll<HTMLElement>('[role="tab"]')]
     expect(hqTabs.length).toBeGreaterThanOrEqual(4)
-    await act(async () => { hqTabs[3]!.click() }) // cultivation section
-    await renderHq('zh')
-    const cfoPill = hqHost.querySelector<HTMLElement>('[data-hq-cultivation-role="cfo"]')
+    await act(async () => { hqTabs[3]!.click() })
+    await flushMicrotasks()
+    const cfoPill = hqView.container.querySelector<HTMLElement>('[data-hq-cultivation-role="cfo"]')
     expect(cfoPill, 'HQ cultivation role switcher must expose non-viewer CFO pill').not.toBeNull()
     await act(async () => { cfoPill!.click() })
-    await renderHq('zh')
-    expect(hqHost.querySelector('[data-hq-cultivation-readonly]'), 'inspecting another role must show read-only banner').not.toBeNull()
-    assertNoRawI18nKeys(hqHost.textContent ?? '', 'HQ read-only cultivation zh')
-    await renderHq('en')
-    assertEnglishUiClean(hqHost.textContent ?? '', 'HQ read-only cultivation en')
-    assertNoRawI18nKeys(hqHost.textContent ?? '', 'HQ read-only cultivation en')
+    await flushMicrotasks()
+    expect(hqView.container.querySelector('[data-hq-cultivation-readonly]'), 'inspecting another role must show read-only banner').not.toBeNull()
+    assertNoRawI18nKeys(hqView.container.textContent ?? '', 'HQ read-only cultivation zh')
+    await act(async () => { locale.setLocale('en') })
+    await flushMicrotasks()
+    assertEnglishUiClean(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
+    assertNoRawI18nKeys(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
+    await hqHarness.rt.dispose()
+    activeRuntimes.pop()
 
-    // 2) Archived motion dossier renders in read-only mode cleanly in zh & en (check buttons disabled/absent)
+    // 2) Archived motion dossier renders in read-only mode cleanly in zh & en (check buttons disabled)
     const motionPanel = panels.find(p => p.key.includes('motion'))
     expect(motionPanel).toBeDefined()
-    const { host: motionHost, root: motionRoot } = mountHost()
+    await act(async () => { locale.setLocale('zh') })
+    const motionHarness = await createRealRendererHarness(locale)
+    motionHarness.registerPanels([motionPanel!])
+    const motionRef = await motionHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
+    const motionView = motionHarness.rt.renderSlot(
+      'sidebar.right.pane.tab' as never,
+      buildOwnerProps({ panel: motionPanel!, sessionId: activeId, motionArchived: true }) as never,
+      { entryKey: motionPanel!.key, session: motionRef },
+    )
+    await flushMicrotasks()
     for (const lang of ['zh', 'en'] as const) {
-      locale.setLocale(lang)
-      await act(async () => {
-        motionRoot.render(createElement(motionPanel!.entry.component, buildPanelProps({
-          panel: motionPanel!,
-          sessionId: activeId,
-          t: locale.bind(COMPANY_NS),
-          sessionsState: state.sessionsState,
-          workspacesState: state.workspacesState,
-          motionArchived: true,
-        })))
-      })
+      await act(async () => { locale.setLocale(lang) })
       await flushMicrotasks()
       expect(
-        motionHost.querySelector('[data-motion-archived-checks]'),
+        motionView.container.querySelector('[data-motion-archived-checks]'),
         `archived motion dossier must show archived checks note (${lang})`,
       ).not.toBeNull()
-      const checkButtons = [...motionHost.querySelectorAll<HTMLButtonElement>('[data-motion-check]')]
+      const checkButtons = [...motionView.container.querySelectorAll<HTMLButtonElement>('[data-motion-check]')]
       expect(checkButtons.length, `archived motion dossier must render check buttons (${lang})`).toBeGreaterThan(0)
       for (const btn of checkButtons) {
         expect(btn.disabled, `archived motion check button must be disabled (${lang})`).toBe(true)
       }
-      if (lang === 'en') assertEnglishUiClean(motionHost.textContent ?? '', 'archived motion dossier en')
-      assertNoRawI18nKeys(motionHost.textContent ?? '', `archived motion dossier ${lang}`)
+      if (lang === 'en') assertEnglishUiClean(motionView.container.textContent ?? '', 'archived motion dossier en')
+      assertNoRawI18nKeys(motionView.container.textContent ?? '', `archived motion dossier ${lang}`)
     }
+    await motionHarness.rt.dispose()
+    activeRuntimes.pop()
 
     // 3) Unreadable workspace files across Archive tab fail loudly without crashes or raw keys
     const archivePanel = panels.find(p => p.key === 'dsh-company-pack/archive')
     expect(archivePanel).toBeDefined()
-    const { host: archHost, root: archRoot } = mountHost()
+    await act(async () => { locale.setLocale('zh') })
+    const archHarness = await createRealRendererHarness(locale)
+    archHarness.registerPanels([archivePanel!])
+    const archRef = await archHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
+    const archView = archHarness.rt.renderSlot(
+      'sidebar.right.pane.tab' as never,
+      buildOwnerProps({ panel: archivePanel!, sessionId: activeId }) as never,
+      { entryKey: archivePanel!.key, session: archRef },
+    )
+    await flushMicrotasks()
     for (const lang of ['zh', 'en'] as const) {
-      locale.setLocale(lang)
-      await act(async () => {
-        archRoot.render(createElement(archivePanel!.entry.component, buildPanelProps({
-          panel: archivePanel!,
-          sessionId: activeId,
-          t: locale.bind(COMPANY_NS),
-          sessionsState: state.sessionsState,
-          workspacesState: state.workspacesState,
-        })))
-      })
+      await act(async () => { locale.setLocale(lang) })
       await flushMicrotasks()
-      if (lang === 'en') assertEnglishUiClean(archHost.textContent ?? '', 'unreadable archive en')
-      assertNoRawI18nKeys(archHost.textContent ?? '', `unreadable archive ${lang}`)
+      if (lang === 'en') assertEnglishUiClean(archView.container.textContent ?? '', 'unreadable archive en')
+      assertNoRawI18nKeys(archView.container.textContent ?? '', `unreadable archive ${lang}`)
     }
   })
 
@@ -724,7 +875,7 @@ describe('company panel contract generator (all registered panels × universal U
       .filter(e => !String(e.options.key ?? '').startsWith('dsh-company-pack/'))
 
     // fail-closed preconditions: both company and neighbor built-in sets must be non-empty
-    expect(companyPanelsBefore.length).toBeGreaterThanOrEqual(3)
+    expect(companyPanelsBefore.length).toBeGreaterThanOrEqual(5)
     expect(neighborRightTabsBefore.length + neighborMainBefore.length, 'must observe non-empty neighbor built-in slots').toBeGreaterThan(0)
 
     const companyEntry = [...client.ctx.loader.entries()].find(e => e.options.name === 'dsh-company-pack')
