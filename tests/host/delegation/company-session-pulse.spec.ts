@@ -348,4 +348,60 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
     expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
   })
+
+  // 负例留证 2026-12-04：BUG-493 —— turn/end 未核销孤儿 wf:* 且 team/member(active) 不入 activeDelegationIds ⇒ 孤儿锁死 subagent/catalog、teammate 活跃数归零，以下两用例红；修复后绿。
+  it('BUG-493：turn/end 清算未闭合的孤儿 wf:*，解锁后续独立 subagent/catalog', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-start',
+      data: { runId: 'orphan-run-1' },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'turn/end',
+      data: { reason: { kind: 'completed' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'subagent/catalog',
+      data: { childId: 'sub-after-crash' },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(2)
+  })
+
+  it('BUG-493：spawn_teammate 与 team/member 维护 member:<id> 活跃计数并在 failed 时清零', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'c-team', name: 'spawn_teammate' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-team',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ member: { id: 'tm-1', status: 'running' } }) }],
+        },
+      },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+
+    // 紧接着到达的 team/member active 事件去重，不重复计次
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'team/member',
+      data: { member: { id: 'tm-1', phase: 'active' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+
+    // 成员失败退出时移出 activeDelegationIds
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'team/member',
+      data: { member: { id: 'tm-1', phase: 'failed' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+  })
 })

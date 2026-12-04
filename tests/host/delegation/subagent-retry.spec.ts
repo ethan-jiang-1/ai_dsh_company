@@ -193,10 +193,10 @@ describe('subagent_retry：重试分类（既有语义不回归）', () => {
     expect(h.calls).toHaveLength(1)
   })
 
-  it('startActivation 抛错 → 不重试、带 diagnostic、不炸', async () => {
+  it('startActivation 抛错 → 不重试、带 diagnostic、不炸（未建 child 时 attempts = 0）', async () => {
     const h = await harness({ preset: 'vp-eng', results: [new Error('spawn unavailable')] })
     const result = await run(h, true)
-    expect(result).toMatchObject({ attempts: 1, stopReason: 'error', exhausted: false, diagnostic: 'spawn unavailable' })
+    expect(result).toMatchObject({ attempts: 0, childIds: [], stopReason: 'error', exhausted: false, output: '', diagnostic: 'spawn unavailable' })
     expect(h.calls).toHaveLength(1)
   })
 })
@@ -276,5 +276,25 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
     const crashRes = await run({ tool, calls: [], interrupts: [] }, true)
     expect(crashRes).toMatchObject({ attempts: 1, stopReason: 'error', exhausted: false, diagnostic: 'result crashed' })
     expect(tool.output?.render?.({}, crashRes)).toHaveLength(1)
+  })
+
+  // 负例留证 2026-12-04：BUG-501 —— subagent-retry 每轮未重置 last 且 startActivation 提前 attempt += 1 ⇒ 第 2 次抛错返回第 1 次 interrupted/stale output 且 attempts=2 > childIds.length=1，红；清零 last + 成功后计次后绿。
+  it('BUG-501：第 2 次重试抛非取消异常不泄漏第 1 次 output/stopReason，且未建 child 时不虚增 attempts', async () => {
+    const h = await harness({
+      preset: 'vp-eng',
+      results: [
+        { stopReason: 'interrupted', output: [{ type: 'text', text: 'stale attempt 1' }] },
+        new Error('provider unavailable'),
+      ],
+    })
+    const result = await run(h, true)
+    expect(result).toMatchObject({
+      attempts: 1,
+      childIds: ['child-1'],
+      stopReason: 'error',
+      exhausted: false,
+      output: '',
+      diagnostic: 'provider unavailable',
+    })
   })
 })

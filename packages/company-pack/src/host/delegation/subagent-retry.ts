@@ -243,7 +243,8 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
             let last: SubagentResultLike | undefined
             let diagnostic: string | undefined
             while (attempt < maxAttempts) {
-              attempt += 1
+              // BUG-501：每轮重试清空上一轮结果，避免第 2 次异常退出沿用第 1 次 stopReason/output；仅在 startActivation 建子会话成功后递增 attempts。
+              last = undefined
               let activation: ActivationLike
               try {
                 activation = await abortable(subagents.startActivation({
@@ -280,6 +281,7 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                 diagnostic = messageOf(error)
                 break
               }
+              attempt += 1
               childIds.push(activation.childId)
               try {
                 last = await abortable(activation.result, exec.signal, 'subagent result')

@@ -22,6 +22,7 @@ import {
   questionReplyCallId,
   subagentActivationChildId,
   subagentSettledChildId,
+  teammateActivationMemberId,
   toolResultCallId,
   toolResultIsError,
   type SessionEventDataLike,
@@ -168,6 +169,11 @@ export const companySessionPulseDefinition = {
             // BUG-446：异步 subagent activation 返回后子会话仍在后台跑，转为跟踪 child:<id> 直至 subagent-settled。
             nextDelegations = appendBounded(nextDelegations, `child:${childId}`)
           }
+          const memberId = teammateActivationMemberId(event.data)
+          if (memberId !== '') {
+            // BUG-493：spawn_teammate 返回 JSON `{member:{id}}`，需记入 member:<id> 防止活跃人数归零。
+            nextDelegations = appendBounded(nextDelegations, `member:${memberId}`)
+          }
         }
         if (
           nextSignoffs === state.pendingSignoffIds
@@ -198,7 +204,30 @@ export const companySessionPulseDefinition = {
         }
       }
       case 'team/member': {
-        if (event.data?.member?.phase !== 'active' || hasPendingCall(state.activeDelegationIds)) return state
+        const memberId = typeof event.data?.member?.id === 'string' ? event.data.member.id : ''
+        const phase = event.data?.member?.phase
+        if (phase === 'failed' || phase === 'idle' || phase === 'completed' || phase === 'stopped' || phase === 'removed') {
+          if (memberId === '') return state
+          const nextDelegations = removeId(state.activeDelegationIds, `member:${memberId}`)
+          if (nextDelegations === state.activeDelegationIds) return state
+          return {
+            ...state,
+            revision: state.revision + 1,
+            activeDelegationIds: nextDelegations,
+          }
+        }
+        if (phase !== 'active' && phase !== 'provisioning') return state
+        if (memberId !== '') {
+          const memberKey = `member:${memberId}`
+          if (state.activeDelegationIds.includes(memberKey) || hasPendingCall(state.activeDelegationIds)) return state
+          return {
+            ...state,
+            revision: state.revision + 1,
+            activeDelegationIds: appendBounded(state.activeDelegationIds, memberKey),
+            delegationCount: state.delegationCount + 1,
+          }
+        }
+        if (phase !== 'active' || hasPendingCall(state.activeDelegationIds)) return state
         return {
           ...state,
           revision: state.revision + 1,
@@ -260,7 +289,7 @@ export const companySessionPulseDefinition = {
           : removeId(state.pendingSignoffIds, `q:${replyCallId}`)
         const nextDelegations = settledChildId === ''
           ? state.activeDelegationIds
-          : removeId(state.activeDelegationIds, `child:${settledChildId}`)
+          : removeId(removeId(state.activeDelegationIds, `child:${settledChildId}`), `member:${settledChildId}`)
         if (nextSignoffs === state.pendingSignoffIds && nextDelegations === state.activeDelegationIds) return state
         return {
           ...state,
@@ -277,9 +306,9 @@ export const companySessionPulseDefinition = {
         }
       case 'turn/end': {
         const kind = typeof event.data?.reason?.kind === 'string' ? event.data.reason.kind : undefined
-        // BUG-436：turn/end 清算当轮 apr:* 未决审批与卡住的同步 call:*，但保留可跨 turn 存活的定时 q:* 与后台 child:*/wf:*。
+        // BUG-436/BUG-493：turn/end 清算当轮 apr:*、卡住的同步 call:* 及未闭合的孤儿 wf:*（防止崩/重启锁死 subagent/catalog），保留可跨 turn 存活的定时 q:* 与后台 child:*/member:*。
         const nextSignoffs = state.pendingSignoffIds.filter(entry => !entry.startsWith('apr:'))
-        const nextDelegations = state.activeDelegationIds.filter(entry => !entry.startsWith('call:'))
+        const nextDelegations = state.activeDelegationIds.filter(entry => !entry.startsWith('call:') && !entry.startsWith('wf:'))
         return {
           ...state,
           revision: state.revision + 1,

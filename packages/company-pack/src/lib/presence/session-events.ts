@@ -127,6 +127,17 @@ export function subagentActivationChildId(data: SessionEventDataLike | null | un
   return typeof payload.subagentId === 'string' && payload.subagentId !== '' ? payload.subagentId : ''
 }
 
+/**
+ * 从 `spawn_teammate` 的 `tool/result` JSON 载荷提取新创建成员 ID（`{"member":{"id":"..."}}`）。
+ */
+export function teammateActivationMemberId(data: SessionEventDataLike | null | undefined): string {
+  const payload = firstTextJsonRecord(data?.message?.content)
+  const member = payload?.member
+  if (typeof member !== 'object' || member === null || Array.isArray(member)) return ''
+  const id = (member as { readonly id?: unknown }).id
+  return typeof id === 'string' && id !== '' ? id : ''
+}
+
 /** 从 `user/message` 提取子代理终态通知的 `senderSessionId`（`source.kind === 'subagent-settled'`）。 */
 export function subagentSettledChildId(data: SessionEventDataLike | null | undefined): string {
   const source = data?.source ?? data?.message?.source
