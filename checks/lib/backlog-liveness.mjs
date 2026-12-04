@@ -100,6 +100,67 @@ export function backlogLivenessProblems(backlogRoot) {
   const findStatusLine = text => headStructuralLines(text)
     .find(line => line.trimStart().startsWith('>') && line.includes('状态：'))
   const destination = head => /去向\s*[:：=＝]\s*`?([a-z][a-z-]*)/.exec(head)?.[1] ?? ''
+  /** 卡头引用块行（前 12 结构行中以 `>` 开头的元数据行，排除第 12 行起的正文段落如 `**问题与期望结果：**`）。 */
+  const headQuoteLines = text => headStructuralLines(text)
+    .filter(line => line.trimStart().startsWith('>'))
+    .map(line => line.replaceAll('**', ''))
+  /** 仅移除含「去向」的成对反引号行内代码 span（严格自左向右配对，防止前后两个独立 span 的边界反引号跨段吃掉真实 `去向：` 字段）。 */
+  const stripInlineDestCode = line =>
+    line.replace(/(`+)([^\n]*?)\1/g, (match, _ticks, body) => (body.includes('去向') ? '' : match))
+  /** 提取卡头引用块中全部字段级 `去向：` 原始 token（用于 2026-12-04 起严查封闭集与多行一致）。 */
+  const destinationTokens = (text) => {
+    const out = []
+    for (const line of headQuoteLines(text)) {
+      const stripped = stripInlineDestCode(line)
+      for (const m of stripped.matchAll(/(?:^>|\s|[｜|]|结论\/)去向\s*[:：=＝]\s*`?([^\s—–|｜，。；`（(]+)/g)) {
+        out.push(m[1])
+      }
+    }
+    return out
+  }
+  /** 提取卡头引用块中全部 `去向` 行及其紧邻 `>` 折行续行，防多行 blockquote 链接被丢弃且不误抓正文段落。 */
+  const extractDestinationBlock = (text) => {
+    const lines = headStructuralLines(text).map(line => line.replaceAll('**', ''))
+    const out = []
+    for (let i = 0; i < lines.length; i += 1) {
+      const trimmed = lines[i].trimStart()
+      if (!trimmed.startsWith('>')) continue
+      const stripped = stripInlineDestCode(lines[i])
+      if (!/(?:^>|\s|[｜|]|结论\/)去向\s*[:：=＝]/.test(stripped)) continue
+      out.push(lines[i])
+      for (let j = i + 1; j < lines.length; j += 1) {
+        const next = lines[j].trimStart()
+        if (!next.startsWith('>')) break
+        const content = next.slice(1).trim()
+        if (content === '' || /^(?:立卡|状态|毕业|审查|结论\/去向|去向)\s*[:：=＝]/.test(content)) break
+        out.push(lines[j])
+      }
+    }
+    return out.join('\n')
+  }
+  /** 校验归档卡 `去向=note` 的落点存在且目标 Note 满足 `Owns`/`Pin` 三边。 */
+  const checkNoteDestination = (full, text, where) => {
+    const destBlock = extractDestinationBlock(text)
+    const noteTargets = [...markdownLinkTargets(full, destBlock)].filter((target) => {
+      const inside = relative(notesRoot, target)
+      return inside !== '' && !inside.startsWith('..') && !isAbsolute(inside) && isFile(target)
+    })
+    if (noteTargets.length === 0)
+      problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=note」的落点未解析到 notes/ 下的真实文件——写 Markdown 链接到 Note（链到卡自己/inline code/散文都顺不上理由）`)
+    if (noteTargets.length > 0) {
+      const target = noteTargets[0]
+      const missing = noteEdgeProblems({
+        root: repoRoot,
+        file: relative(repoRoot, target),
+        text: readFileSync(target, 'utf8'),
+        date: '',
+        lifecycle: 'implemented',
+      }).filter(problem => problem.includes('Owns') || problem.includes('Pin'))
+      if (missing.length > 0) {
+        problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=note」的目标 Note 未满足三边：${missing.join('；')}`)
+      }
+    }
+  }
   const lineOf = (text, needle) => {
     const lines = structuralLines(text)
     const hit = lines.find(item => item.structural && item.text.includes(needle))
@@ -288,59 +349,41 @@ export function backlogLivenessProblems(backlogRoot) {
       if (pool === '_archive/settled_issues' && String(data.opened) >= '2026-11-03') {
         const statusLine = findStatusLine(text) ?? ''
         const head = headText(text)
-        if (/毕业：\s*做/.test(statusLine.replaceAll('**', ''))) {
-          const dest = destination(head)
-          if (!dest) problems.push(`${where}:1 归档「毕业：做」卡缺去向值（> **结论/去向**：rfc|note|implementation|pending|none|rejected — <落点>）`)
-          else if (!DESTINATIONS.includes(dest)) problems.push(`${where}:1 去向「${dest}」不在封闭集（rfc|note|implementation|pending|none|rejected）`)
+        const isDoCard = /毕业：\s*做/.test(statusLine.replaceAll('**', ''))
+        const isModern = String(data.opened) >= '2026-12-04'
+        const tokens = isModern ? destinationTokens(text) : []
+        const uniqueTokens = [...new Set(tokens)]
+        const invalidTokens = uniqueTokens.filter(t => !DESTINATIONS.includes(t))
+        if (isDoCard) {
+          const dest = isModern ? (uniqueTokens[0] ?? '') : destination(head)
+          if (!dest && invalidTokens.length === 0) {
+            problems.push(`${where}:1 归档「毕业：做」卡缺去向值（> **结论/去向**：rfc|note|implementation|pending|none|rejected — <落点>）`)
+          } else if (dest && !DESTINATIONS.includes(dest)) {
+            problems.push(`${where}:1 去向「${dest}」不在封闭集（rfc|note|implementation|pending|none|rejected）`)
+          }
           if (!/审查\s*[:：]\s*(agent|用户|跳过)/.test(head))
             problems.push(`${where}:1 归档「毕业：做」卡缺审查记录（状态行写 审查：agent|用户|跳过 — …；跳过要写理由）`)
-          // 2026-11-10（材料性与留痕决定点）：`去向=note` 的落点必须解析到 notes/ 下的真实文件。
-          //   为什么：self-link 实证复发（两张 2026-11-08 卡把「Note」链回卡自己，归档索引另有 6 行同样），
-          //   `md-links` 也不会红——目标确实存在，就是卡自己。失败形态是「顺着卡找不到理由」，与没留等价；
-          //   门禁此前只查封闭集里的词。（制度唯一家 = _backlog/README.md「缺陷的通道」的材料性/留痕规则。）
-          //   判据：只认 `去向` 行上的 Markdown 链接；inline code / 散文 / 链到卡自己都不算。
-          //   生效日 = 2026-11-03（与去向封闭集同一生效日），旧卡祖父豁免、不回填正文。
-          if (dest === 'note') {
-            const destLines = headText(text).split('\n').filter(line => /去向\s*[:：=＝]/.test(line)).join('\n')
-            const noteTargets = [...markdownLinkTargets(full, destLines)].filter((target) => {
-              const inside = relative(notesRoot, target)
-              return inside !== '' && !inside.startsWith('..') && !isAbsolute(inside) && isFile(target)
-            })
-            if (noteTargets.length === 0)
-              problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=note」的落点未解析到 notes/ 下的真实文件——写 Markdown 链接到 Note（链到卡自己/inline code/散文都顺不上理由）`)
-            // 2026-11-30（issue→note 边界）：归档卡把 `note` 当默认落款时，目标 Note 必须有交付面与检查。
-            //   为什么：三问准入（反事实/单一 owner/重开）在卡上只有散文，落点是唯一机械面；目标 Note 没有
-            //   `Owns`/`Pin` 就说明它不是决定，是流水。卡级生效日 = 2026-11-03（去向封闭集同轴）；
-            //   目标 Note 不按日期豁免；`notes/archived/` 冻结件豁免。
-            //   负例留证 = checks/lib/backlog-liveness.mjs 头注与 issues/2026-11-30-backlog-note-handoff-boundary.md。
-            if (noteTargets.length > 0) {
-              // 唯一解析 = agent-note-edges；日期轴只给骨架节用，三边已不按日期判。
-              const target = noteTargets[0]
-              const missing = noteEdgeProblems({
-                root: repoRoot,
-                file: relative(repoRoot, target),
-                text: readFileSync(target, 'utf8'),
-                date: '',
-                lifecycle: 'implemented',
-              }).filter(problem => problem.includes('Owns') || problem.includes('Pin'))
-              if (missing.length > 0) {
-                problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=note」的目标 Note 未满足三边：${missing.join('；')}`)
-              }
-            }
-          }
+          // 2026-11-10（材料性与留痕决定点）+ 2026-11-30（三边检查）：`去向=note` 须解析到 notes/ 真实文件且带 Owns/Pin。
+          if (dest === 'note' || uniqueTokens.includes('note')) checkNoteDestination(full, text, where)
         }
         // 2026-12-04（ADR 负知识闭环）：opened ≥ 2026-12-04 的任意归档问题卡（不做/消化/以后做/做），
-        // 非空去向必须属于封闭集；声明 `去向=rejected` 时必须解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件（复用 agent-note-tree 唯一权威）。
-        if (String(data.opened) >= '2026-12-04') {
-          const anyDest = destination(head)
-          const isDoCard = /毕业：\s*做/.test(statusLine.replaceAll('**', ''))
-          if (!isDoCard && anyDest && !DESTINATIONS.includes(anyDest)) {
-            problems.push(`${where}:${lineOf(text, '去向')} 去向「${anyDest}」不在封闭集（${DESTINATIONS.join('|')}）`)
+        // 全部非空去向 token 须落封闭集且多行去向值不得互异；声明 `note`/`rejected` 时均校验真实目标文件。
+        if (isModern) {
+          const reportedDoDest = isDoCard ? (uniqueTokens[0] ?? '') : ''
+          for (const bad of invalidTokens) {
+            if (isDoCard && bad === reportedDoDest) continue
+            problems.push(`${where}:${lineOf(text, '去向')} 去向「${bad}」不在封闭集（${DESTINATIONS.join('|')}）`)
           }
-          if (anyDest === 'rejected') {
+          if (uniqueTokens.length > 1) {
+            problems.push(`${where}:${lineOf(text, '去向')} 卡头多个去向值不一致（${uniqueTokens.join(' / ')}）`)
+          }
+          if (!isDoCard && uniqueTokens.includes('note')) {
+            checkNoteDestination(full, text, where)
+          }
+          if (uniqueTokens.includes('rejected')) {
             const rejectedRoot = join(notesRoot, 'rejected')
-            const destLines = headText(text).split('\n').filter(line => /去向\s*[:：=＝]/.test(line)).join('\n')
-            const rejectedTargets = [...markdownLinkTargets(full, destLines)].filter((target) => {
+            const destBlock = extractDestinationBlock(text)
+            const rejectedTargets = [...markdownLinkTargets(full, destBlock)].filter((target) => {
               const inside = relative(rejectedRoot, target).replaceAll('\\', '/')
               if (inside === '' || inside.startsWith('..') || isAbsolute(inside) || !isFile(target)) return false
               const parts = inside.split('/')

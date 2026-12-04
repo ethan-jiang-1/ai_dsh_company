@@ -598,7 +598,7 @@ describe('backlog institution, migrated headers and recursive membership', () =>
       '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 去向：rejected ｜ 可关闭：是 ｜ 审查：agent — ok',
       '> **结论/去向**：rejected — [否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)',
     ].join('\n'))
-    // 非「做」卡拼错去向词（reject 不在封闭集）→ 红
+    // 非「做」卡拼错去向词（reject/大写/中文不在封闭集）、双行去向冲突、非做卡去向=note 无链均红；折行引用块绿
     put('_archive/settled_issues/2026-12-04-typo-dest.md', [
       '---',
       'status: 已结',
@@ -608,6 +608,105 @@ describe('backlog institution, migrated headers and recursive membership', () =>
       '# 拼写错误去向卡',
       '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是',
       '> **结论/去向**：reject — [否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)',
+    ].join('\n'))
+    put('_archive/settled_issues/2026-12-04-upper-dest.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 大写去向卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是',
+      '> **结论/去向**：REJECTED — 无链接',
+    ].join('\n'))
+    put('_archive/settled_issues/2026-12-04-cjk-dest.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 中文去向卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是',
+      '> **结论/去向**：待定中文 — 无链接',
+    ].join('\n'))
+    put('_archive/settled_issues/2026-12-04-conflict-dest.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 双行去向冲突卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 去向：none ｜ 可关闭：是',
+      '> **结论/去向**：rejected — 无链接',
+    ].join('\n'))
+    put('_archive/settled_issues/2026-12-04-nondo-note-nolink.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 消化卡声称去向 note 但无链',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：消化 ｜ 可关闭：是',
+      '> **结论/去向**：note — 无链接',
+    ].join('\n'))
+    put('_archive/settled_issues/2026-12-04-wrapped-ok.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 折行引用块合法卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是',
+      '> **结论/去向**：rejected —',
+      '> [否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)',
+      '',
+      '**问题与期望结果：** 正文首段在 12 行内提及 `去向=none` 不得被误判为双去向冲突。',
+    ].join('\n'))
+    // 同一引用行前后各带普通行内代码 span：既不得吃掉无链 rejected 造成假绿，也不得误杀合法 note 卡造成假红
+    putNote('notes/implemented/architecture/2026-12-04-impl-owned.md', [
+      '# Agent Note: impl owned',
+      '',
+      'Status: implemented',
+      '',
+      '> Owns: `notes/README.md`',
+      '> Pin: 无 — 架构取舍（测试夹具无独立门禁）',
+      '> Supersedes: 无',
+      '',
+      '## 问题',
+      '',
+      'x',
+    ].join('\n'))
+    putNote('notes/README.md', '# notes\n')
+    put('_archive/settled_issues/2026-12-04-backtick-bypass.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 反引号夹击去向绕过卡',
+      '> 状态：`已结` ｜ 毕业：不做 ｜ **结论/去向**：rejected — `notes/rejected/architecture/2026-12-04-ghost.md`',
+    ].join('\n'))
+    put('_archive/settled_issues/2026-12-04-backtick-note-ok.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 反引号前后合法 note 卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — ok',
+      '> 类型：`Task` ｜ **结论/去向**：note — [实现 Note](../../../notes/implemented/architecture/2026-12-04-impl-owned.md)（见 `notes/README.md`）',
+    ].join('\n'))
+    // 毕业：做 新卡用非引用块行写 `**结论/去向**：rejected — 无链接` 不得绕过检验
+    put('_archive/settled_issues/2026-12-04-nonquote-do-rejected.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 非引用块去向绕过卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — ok',
+      '',
+      '**结论/去向**：rejected — 无链接',
     ].join('\n'))
     // 生效日前历史归档卡（2026-12-03）豁免
     put('_archive/settled_issues/2026-12-03-grandfathered.md', settled('2026-12-03', '不做', '历史纯散文无链接'))
@@ -621,10 +720,18 @@ describe('backlog institution, migrated headers and recursive membership', () =>
       '2026-12-04-bad-date.md',
       '2026-12-04-bad-do.md',
       '2026-12-04-typo-dest.md',
+      '2026-12-04-upper-dest.md',
+      '2026-12-04-cjk-dest.md',
+      '2026-12-04-conflict-dest.md',
+      '2026-12-04-nondo-note-nolink.md',
+      '2026-12-04-backtick-bypass.md',
+      '2026-12-04-nonquote-do-rejected.md',
       '2026-12-04-ok-nogo.md',
       '2026-12-04-ok-absorbed.md',
       '2026-12-04-ok-do.md',
       '2026-12-04-two-lines-ok.md',
+      '2026-12-04-wrapped-ok.md',
+      '2026-12-04-backtick-note-ok.md',
       '2026-12-03-grandfathered.md',
     ]) {
       index('_archive/settled_issues', file)
@@ -639,12 +746,21 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(problems).toContain('2026-12-04-bad-date.md')
     expect(problems).toContain('2026-12-04-bad-do.md')
     expect(problems).toContain('2026-12-04-typo-dest.md')
+    expect(problems).toContain('2026-12-04-upper-dest.md')
+    expect(problems).toContain('2026-12-04-cjk-dest.md')
+    expect(problems).toContain('2026-12-04-conflict-dest.md')
+    expect(problems).toContain('多个去向值不一致')
+    expect(problems).toContain('2026-12-04-nondo-note-nolink.md')
+    expect(problems).toContain('2026-12-04-backtick-bypass.md')
+    expect(problems).toContain('2026-12-04-nonquote-do-rejected.md')
     expect(problems).toContain('不在封闭集')
     expect(problems).toContain('未解析到 notes/rejected/<class>/YYYY-MM-DD-<slug>.md 真实文件')
     expect(problems).not.toContain('2026-12-04-ok-nogo.md')
     expect(problems).not.toContain('2026-12-04-ok-absorbed.md')
     expect(problems).not.toContain('2026-12-04-ok-do.md')
     expect(problems).not.toContain('2026-12-04-two-lines-ok.md')
+    expect(problems).not.toContain('2026-12-04-wrapped-ok.md')
+    expect(problems).not.toContain('2026-12-04-backtick-note-ok.md')
     expect(problems).not.toContain('2026-12-03-grandfathered.md')
   })
 })

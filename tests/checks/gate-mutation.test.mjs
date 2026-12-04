@@ -607,7 +607,7 @@ test('ledger-routing：删「现行表禁删除线」「表外散文上限」「
     'docs/decisions.md': mkLedger().replace('| <a id="d2"></a>D2 | 现行决定 2 | [Note](../notes/implemented/n.md) |', '| <a id="d2"></a>D2 | 现行决定 2 | [旧](../notes/archived/o.md) |'),
   })
   const mutArchivedOnly = await mutant('ledger-routing',
-    "else if (sec.title === '现行决定' && resolvedPaths.every(isNonLiveLedgerTarget)) {",
+    "else if (sec.title === '现行决定' && !resolvedTargets.some(t => t.isFile && !isNonLiveLedgerTarget(t.rel))) {",
     'else if (false) {')
   try {
     assert.match(invoke(ledgerRouting, rootArchivedOnly).problems.join(), /必须至少含 1 条非冻结活载体链接.*D2/)

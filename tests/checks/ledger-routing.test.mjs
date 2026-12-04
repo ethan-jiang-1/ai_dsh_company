@@ -383,14 +383,19 @@ test('现行决定内出现重复的 ### 领域标题（含不同大小写/标�
   }
 })
 
-test('现行决定家链接防绕过：根绝对路径、裸目录、错基准相对路径与归档绕过均判红', () => {
+test('现行决定家链接防绕过：根绝对路径、裸目录、错基准、归档绕过与行内反引号伪链均判红；合法 title 与尖括号绿', () => {
   const cases = [
     { link: '[根绝对归档](/notes/archived/old.md)', expectRe: /缺可解析文件链接或目标不存在/ },
     { link: '[根绝对自链](/docs/decisions.md)', expectRe: /缺可解析文件链接或目标不存在/ },
     { link: '[错基准](notes/implemented/note.md)', expectRe: /缺可解析文件链接或目标不存在/ },
     { link: '[裸点](.)', expectRe: /非冻结活载体链接.*D2/ },
     { link: '[裸根](..)', expectRe: /非冻结活载体链接.*D2/ },
+    { link: '[裸目录](../notes)', expectRe: /非冻结活载体链接.*D2/ },
     { link: '[冻结卡](../_backlog/_archive/old.md)', expectRe: /非冻结活载体链接.*D2/ },
+    { link: '`[假活链](../notes/implemented/note.md)` [旧](../notes/archived/old.md)', expectRe: /非冻结活载体链接.*D2/ },
+    { link: '`[纯反引号伪链](../notes/implemented/note.md)`', expectRe: /缺可解析文件链接或目标不存在/ },
+    { link: '![图](../notes/implemented/note.md)', expectRe: /缺可解析文件链接或目标不存在/ },
+    { link: '[活](../notes/implemented/note.md) [带标题死链](../notes/implemented/ghost.md "missing")', expectRe: /缺可解析文件链接或目标不存在/ },
   ]
   for (const c of cases) {
     const rows = []
@@ -405,5 +410,20 @@ test('现行决定家链接防绕过：根绝对路径、裸目录、错基准�
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  }
+
+  // CommonMark 带 title 与尖括号合法链接必须绿
+  const validRows = []
+  for (let n = 1; n <= 20; n += 1) {
+    const home = n === 2
+      ? '[带标题](../notes/implemented/note.md "说明") · [尖括号](<../notes/implemented/note.md>)'
+      : '[Note](../notes/implemented/note.md)'
+    validRows.push(`| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | ${home} |`)
+  }
+  const rootValid = makeTree(buildLedger({ activeRows: validRows }))
+  try {
+    assert.deepEqual(ledgerRoutingProblems(rootValid).problems, [])
+  } finally {
+    rmSync(rootValid, { recursive: true, force: true })
   }
 })

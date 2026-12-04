@@ -10,7 +10,7 @@
 // 边界：输出是**候选**，不是判决。收据候选可能是有否决价值的短记录；零入链不等于该删；
 //   drift 只说明 owner 面变过，不说明 Note 错了。语义分诊 = `.agents/skills/notes-consistency-audit/SKILL.md`。
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { edgeValue, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
 import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.mjs'
@@ -58,7 +58,7 @@ function readNotes(dir, { required = false } = {}) {
   for (const entry of readdirSync(full, { withFileTypes: true })) {
     const abs = join(full, entry.name)
     if (entry.isDirectory()) out.push(...readNotes(`${dir}/${entry.name}`))
-    else if (entry.name.endsWith('.md') && entry.name !== 'README.md' && entry.name !== 'AGENTS.md') {
+    else if (entry.isFile() && entry.name.endsWith('.md') && entry.name !== 'README.md' && entry.name !== 'AGENTS.md') {
       out.push({ file: `${dir}/${entry.name}`, text: readFileSync(abs, 'utf8') })
     }
   }
@@ -144,27 +144,44 @@ function refsOf(note) {
   return refs
 }
 
-/** 递归收集目录下所有活 `.md` 文档出链指向的 Note（用于 `notes:for <dir>` 合同反查对称）。 */
+/** 递归收集目录下所有活 `.md` 文档出链指向的 Note（用于 `notes:for <dir>` 合同反查对称；不反查 `notes/` 内部防把 Note→Note 标为 `contract-link`，不跟随目录 symlink，防 EACCES 崩溃）。 */
 function collectContractLinkedNotes(rootDir, relTarget) {
+  if (relTarget === 'notes' || relTarget.startsWith('notes/')) return new Set()
   const abs = join(rootDir, relTarget)
-  if (!existsSync(abs)) return new Set()
-  const stat = statSync(abs)
+  let stat
+  try {
+    stat = lstatSync(abs)
+  } catch {
+    return new Set()
+  }
+  if (stat.isSymbolicLink()) return new Set()
   if (stat.isFile()) {
     if (!relTarget.endsWith('.md')) return new Set()
-    return new Set(noteLinks(relTarget, readFileSync(abs, 'utf8')).map(normalizeRepoPath))
+    try {
+      return new Set(noteLinks(relTarget, readFileSync(abs, 'utf8')).map(normalizeRepoPath))
+    } catch {
+      return new Set()
+    }
   }
   if (!stat.isDirectory()) return new Set()
   const linked = new Set()
   const walk = (dirRel) => {
-    const full = join(rootDir, dirRel)
-    for (const entry of readdirSync(full, { withFileTypes: true })) {
+    let entries
+    try {
+      entries = readdirSync(join(rootDir, dirRel), { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
       if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === '_archive' || entry.name === 'archived') continue
       const childRel = `${dirRel}/${entry.name}`
       if (entry.isDirectory()) walk(childRel)
       else if (entry.isFile() && entry.name.endsWith('.md')) {
-        for (const target of noteLinks(childRel, readFileSync(join(rootDir, childRel), 'utf8'))) {
-          linked.add(normalizeRepoPath(target))
-        }
+        try {
+          for (const target of noteLinks(childRel, readFileSync(join(rootDir, childRel), 'utf8'))) {
+            linked.add(normalizeRepoPath(target))
+          }
+        } catch { /* unreadable file skipped */ }
       }
     }
   }
@@ -236,7 +253,7 @@ if (forPath !== undefined) {
     .map(classify)
     .filter(item => item !== null)
     .sort((left, right) => left.tier - right.tier || left.file.localeCompare(right.file))
-  const hiddenArchivedCount = includeArchived
+  const hiddenArchivedCount = (includeArchived || asJson)
     ? 0
     : archivedNotes.map(classify).filter(item => item !== null).length
 

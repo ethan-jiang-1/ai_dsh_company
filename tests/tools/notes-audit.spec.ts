@@ -204,15 +204,31 @@ describe('collectCurrentDocs / renderNotesAudit', () => {
     expect(files).not.toContain('_backlog/_archive/frozen.md')
   })
 
-  it('否定句豁免：「不被取代」「无需取代」不算缺少回链', () => {
-    const backlinks = supersessionBacklinks([
-      { file: 'notes/implemented/feature/2026-11-01-old.md', text: note('old') },
+  it('否定句豁免与 mdast 解析：行内反引号伪链接不误报，带 title / 尖括号 / query / 引用式取代链接均检出', () => {
+    const oldNote = { file: 'notes/implemented/feature/2026-11-01-old.md', text: note('old') }
+    // 否定句与行内反引号示例均不误报
+    expect(supersessionBacklinks([
+      oldNote,
       {
         file: 'notes/implemented/feature/2026-12-01-new.md',
-        text: note('new') + '\n本条**不被** [旧文](./2026-11-01-old.md) 取代。\n',
+        text: `${note('new')}\n本条**不被** [旧文](./2026-11-01-old.md) 取代。\n示例：\`取代 [old](./2026-11-01-old.md)\` 不应触发。\n`,
       },
-    ])
-    expect(backlinks).toEqual([])
+    ])).toEqual([])
+
+    // 带 title、尖括号、query、引用式定义全部检出缺失回链
+    for (const body of [
+      '本条取代 [旧文](./2026-11-01-old.md "old")。',
+      '本条取代 [旧文](<./2026-11-01-old.md>)。',
+      '本条取代 [旧文](./2026-11-01-old.md?v=1)。',
+      '本条取代 [旧文][o]。\n\n[o]: ./2026-11-01-old.md',
+    ]) {
+      const hits = supersessionBacklinks([
+        oldNote,
+        { file: 'notes/implemented/feature/2026-12-01-new.md', text: `${note('new')}\n${body}\n` },
+      ])
+      expect(hits.length, body).toBe(1)
+      expect(hits[0]?.target).toBe('notes/implemented/feature/2026-11-01-old.md')
+    }
   })
 })
 
@@ -223,6 +239,7 @@ describe('单函数判据（判宽/判严都会伤治理）', () => {
     expect(noteTitle('# 标题\n\n正文\n')).toBe('标题')
     expect(noteTitle('正文没有标题\n')).toBeNull()
     expect(noteStatus('Status: implemented\n')).toContain('implemented')
+    expect(noteStatus('# Agent Note: x\n\nStatus: implemented\n\n状态：正文里引用旧格式\n')).toBe('Status: implemented')
     expect(noteStatus('状态：已结\n')).toContain('已结')
     expect(noteStatus('没有状态行\n')).toBeNull()
   })

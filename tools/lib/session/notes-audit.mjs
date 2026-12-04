@@ -14,7 +14,6 @@ import { AGENT_NOTE_STATUS_GRAMMAR } from '../core/agent-note-tree.mjs'
 import { parseMarkdownAst } from '../core/markdown-links.mjs'
 
 const NOTE_DATE = /^(\d{4}-\d{2}-\d{2})-/
-const NOTE_LINK = /\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g
 const CODE_PATH = /`([^`\s]+?\.(?:mjs|js|ts|tsx|md|json|ya?ml|sh))`/g
 const REPO_ROOTS = new Set([
   'packages', 'docs', 'checks', 'tools', 'tests', 'probes', '_backlog',
@@ -51,14 +50,16 @@ export function noteTitle(text) {
   return first ? first : null
 }
 
-/** 首部（前 12 行）结构态状态行（`Status:` 或旧 `状态：`）；围栏/注释里的示例不算；没有 = null。 */
+/** 首部（前 12 行）结构态状态行：优先标准 `Status:`，缺席时回落旧式 `状态：`；围栏/注释里的示例不算；没有 = null。 */
 export function noteStatus(text) {
-  const direct = noteStatusLines(String(text)).find(item => item.lineNumber <= 12)?.text.trim()
-  if (direct) return direct
-  return structuralLines(String(text))
+  const head = structuralLines(String(text))
     .filter(item => item.lineNumber <= 12 && item.structural)
     .map(item => item.text.trim())
-    .find(row => /^(?:状态[:：]|Status:)/.test(row)) ?? null
+  const standard = head.find(row => /^Status:/.test(row))
+  if (standard !== undefined) return standard
+  const legacy = noteStatusLines(String(text)).find(item => item.lineNumber <= 12)?.text.trim()
+  if (legacy !== undefined) return legacy
+  return head.find(row => /^状态[:：]/.test(row)) ?? null
 }
 
 /** POSIX 路径归一（跨平台统一 `/` 分隔符，防 Windows 反斜杠破坏前缀/目录判定）。 */
@@ -205,8 +206,8 @@ function mentionsBasename(text, basenameText) {
 /**
  * 取代回链：implemented Note 说“取代”并链接另一篇 implemented Note 时，目标文必须出现源文件名。
  * archived 目标豁免（冻结层不回写，由新 Note 单侧承载）。
- * 判据是**启发式**：只认显式“取代”行；否定/被动/围栏代码不算；整词匹配；同目标去重。
- * 返回 `{file, line, target}`。
+ * 判据是**启发式**：经 `mdast` 提取 `link`/`linkReference`（兼容带 title、尖括号、query 与引用式定义，屏蔽围栏/行内代码）；
+ * 只认所在结构行显式含「取代」且非否定/被动；整词匹配；同目标去重。返回 `{file, line, target}`。
  */
 export function supersessionBacklinks(notes) {
   const byFile = new Map(notes.map(n => [posixPath(n.file), n]))
@@ -216,22 +217,43 @@ export function supersessionBacklinks(notes) {
     const file = posixPath(note.file)
     if (!file.includes('/implemented/')) continue
     const sourceName = basename(file, '.md')
-    const masked = maskFences(note.text)
-    for (const [index, line] of masked.split('\n').entries()) {
-      if (!/取代/.test(line)) continue
-      if (/(不|未|无|没有|无需|不必|不会)[^，。；\n]{0,8}取代/.test(line)) continue
-      if (/被[^，。；\n]{0,60}取代/.test(line)) continue
-      for (const m of line.matchAll(NOTE_LINK)) {
-        const target = posixPath(join(dirname(file), m[1].replace(/#.*$/, '')))
-        if (target === file || !byFile.has(target)) continue
-        if (!target.includes('/implemented/')) continue
-        if (mentionsBasename(byFile.get(target).text, sourceName)) continue
-        const key = `${file}:${index + 1}:${target}`
-        if (seen.has(key)) continue
-        seen.add(key)
-        out.push({ file, line: index + 1, target })
+    const baseDir = dirname(file)
+    const maskedLines = maskFences(note.text).split('\n')
+    const tree = parseMarkdownAst(String(note.text))
+    const defs = new Map()
+    visitAst(tree, (node) => {
+      if (node.type === 'definition' && typeof node.identifier === 'string' && typeof node.url === 'string') {
+        defs.set(node.identifier.toLowerCase(), node.url)
       }
-    }
+    })
+    visitAst(tree, (node) => {
+      let url
+      if (node.type === 'link') url = node.url
+      else if (node.type === 'linkReference' && typeof node.identifier === 'string') url = defs.get(node.identifier.toLowerCase())
+      if (!url || url.startsWith('/') || url.startsWith('#') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) return
+      const lineNo = node.position?.start?.line
+      if (!lineNo) return
+      const line = maskedLines[lineNo - 1] ?? ''
+      if (!/取代/.test(line)) return
+      const plainLine = line.replace(/\]\([^)]*\)/g, ']')
+      if (/(不|未|无|没有|无需|不必|不会)[^，。；\n]{0,8}取代/.test(plainLine)) return
+      if (/被[^，。；\n]{0,60}取代/.test(plainLine)) return
+      let rawPath
+      try {
+        rawPath = decodeURIComponent(url.split('#')[0].split('?')[0])
+      } catch {
+        return
+      }
+      if (!rawPath || !rawPath.toLowerCase().endsWith('.md')) return
+      const target = posixPath(join(baseDir, rawPath))
+      if (target === file || !byFile.has(target)) return
+      if (!target.includes('/implemented/')) return
+      if (mentionsBasename(byFile.get(target).text, sourceName)) return
+      const key = `${file}:${lineNo}:${target}`
+      if (seen.has(key)) return
+      seen.add(key)
+      out.push({ file, line: lineNo, target })
+    })
   }
   return out
 }

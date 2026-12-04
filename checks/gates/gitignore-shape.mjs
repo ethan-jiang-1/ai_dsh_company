@@ -17,6 +17,13 @@ import { join } from 'node:path'
 
 const RGIGNORE_RULE = /^\/notes\/archived\/$/m
 const RGIGNORE_FORBIDDEN = /^!\/?notes\/archived(?:\/|\b)/m
+const RGIGNORE_PROBES = [
+  ['notes/archived/', true],
+  ['notes/archived/process/2026-09-22-sample.md', true],
+  ['notes/implemented/process/2026-12-04-sample.md', false],
+  ['notes/rejected/process/2026-10-04-sample.md', false],
+  ['docs/decisions.md', false],
+]
 
 const REQUIRED_RULES = [
   /^runtime\/$/m,
@@ -84,6 +91,18 @@ export function run({ root, ok, fail }) {
     }
     if (RGIGNORE_FORBIDDEN.test(rgText)) {
       problems.push(`.rgignore 命中禁止规则 ${String(RGIGNORE_FORBIDDEN)}（不得用 ! 取消屏蔽冻结 notes/archived/）`)
+    }
+    // 实测匹配（防通配取消 `!/notes/**`、`!**/archived/` 或过度屏蔽 `/notes/` 绕过纯文本正则）
+    for (const [sample, expectIgnored] of RGIGNORE_PROBES) {
+      const check = spawnSync('git', ['-c', `core.excludesFile=${rgignoreFile}`, 'check-ignore', '-q', '--no-index', sample], { cwd: root })
+      if (check.error || (check.status !== 0 && check.status !== 1)) {
+        problems.push(`git check-ignore (.rgignore) 异常退出（status=${String(check.status)}）：${String(check.error?.message ?? check.stderr ?? '').trim()}`)
+        break
+      }
+      const actualIgnored = check.status === 0
+      if (actualIgnored !== expectIgnored) {
+        problems.push(`.rgignore 匹配失效：${sample} 应 ${expectIgnored ? 'ignored' : 'not-ignored'} 实为 ${actualIgnored ? 'ignored' : 'not-ignored'}`)
+      }
     }
   } catch (error) {
     problems.push(`.rgignore 不在盘上或不可读：${String(error?.message ?? error)}`)

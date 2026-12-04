@@ -1,8 +1,8 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 // 何时跑：pnpm verify（每次）；改 docs/decisions.md 或本门禁判据后跑 pnpm test:checks。
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, normalize } from 'node:path'
-import { headingAnchorSlug } from '../../tools/lib/core/markdown-links.mjs'
+import { headingAnchorSlug, parseMarkdownAst } from '../../tools/lib/core/markdown-links.mjs'
 import { headingSections, structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
 
 // ── 2c-bis. 决策台账路由门禁（ledger-routing，2026-10-09 D36 立；2026-11-14 扩双表+锚点+表外控长；2026-12-04 扩分域子表+活载体强制）──
@@ -63,6 +63,22 @@ function safeDecodeUri(value) {
   }
 }
 
+function visitAst(node, fn) {
+  fn(node)
+  for (const child of node.children ?? []) visitAst(child, fn)
+}
+
+/** 经 `mdast` 抽出表格「决定的家」列中的真实链接（跳过行内反引号伪链与图片语法，兼容带 title 与 `<...>` 尖括号）。 */
+function extractLedgerHomeLinks(homeCell) {
+  const urls = []
+  visitAst(parseMarkdownAst(String(homeCell)), (node) => {
+    if (node.type !== 'link') return
+    const url = node.url
+    if (url && !/^https?:/i.test(url)) urls.push(url)
+  })
+  return urls
+}
+
 /** 现行决定行不得只指向冻结归档区、自链本台账或裸目录（`.` / `docs`）。 */
 function isNonLiveLedgerTarget(relPath) {
   const lower = relPath.toLowerCase()
@@ -76,13 +92,14 @@ function isNonLiveLedgerTarget(relPath) {
     || lower.startsWith('_backlog/_archive/')
 }
 
-/** 将表格内链接目标解析为相对 `docs/` 的仓库根 POSIX 路径；拒绝根绝对、协议、逃出仓根或不存在的目标。 */
+/** 将表格内链接目标解析为相对 `docs/` 的仓库根 POSIX 路径与文件类型；拒绝根绝对、协议、逃出仓根或不存在的目标。 */
 function resolveLedgerTarget(root, target) {
   if (!target || target.startsWith('/') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return null
   const relFromDocs = normalize(join(LEDGER_DIR, target)).replaceAll('\\', '/').replace(/\/+$/, '')
   if (relFromDocs === '..' || relFromDocs.startsWith('../')) return null
-  if (existsSync(join(root, relFromDocs))) return relFromDocs
-  return null
+  const abs = join(root, relFromDocs)
+  if (!existsSync(abs)) return null
+  return { rel: relFromDocs, isFile: statSync(abs).isFile() }
 }
 
 export function ledgerRoutingProblems(root) {
@@ -125,11 +142,14 @@ export function ledgerRoutingProblems(root) {
   if (strayH3.length > 0) {
     problems.push(`台账只允许在「## 现行决定」内使用三级领域标题（非法 H3：第 ${strayH3.map(h => String(h.startLine)).join('、')} 行）`)
   }
+  const h2Slugs = new Set(EXPECTED_SECTIONS.map(headingAnchorSlug))
   const seenH3Slugs = new Map()
   const dupH3 = []
   for (const h of activeH3) {
     const slug = headingAnchorSlug(h.title)
-    if (seenH3Slugs.has(slug)) {
+    if (h2Slugs.has(slug)) {
+      dupH3.push(`${h.title}（第 ${String(h.startLine)} 行，与二级节锚点 #${slug} 冲突）`)
+    } else if (seenH3Slugs.has(slug)) {
       dupH3.push(`${h.title}（第 ${String(h.startLine)} 行，与第 ${String(seenH3Slugs.get(slug))} 行同锚点 #${slug}）`)
     } else {
       seenH3Slugs.set(slug, h.startLine)
@@ -292,7 +312,7 @@ export function ledgerRoutingProblems(root) {
         activeDirty.push(`第 ${String(no)} 行`)
       }
 
-      const rawTargets = [...home.matchAll(/\]\(([^)\s]+)\)/g)].map(m => m[1]).filter(p => !/^https?:/.test(p))
+      const rawTargets = extractLedgerHomeLinks(home)
       const filePaths = []
       let malformedUri = false
       for (const target of rawTargets) {
@@ -307,11 +327,11 @@ export function ledgerRoutingProblems(root) {
         }
         if (cleanPath !== '') filePaths.push(cleanPath)
       }
-      const resolvedPaths = filePaths.map(p => resolveLedgerTarget(root, p))
-      const allResolvable = !malformedUri && filePaths.length > 0 && resolvedPaths.every(p => p !== null)
+      const resolvedTargets = filePaths.map(p => resolveLedgerTarget(root, p))
+      const allResolvable = !malformedUri && filePaths.length > 0 && resolvedTargets.every(t => t !== null)
       if (!allResolvable) {
         noHome.push(`第 ${String(no)} 行`)
-      } else if (sec.title === '现行决定' && resolvedPaths.every(isNonLiveLedgerTarget)) {
+      } else if (sec.title === '现行决定' && !resolvedTargets.some(t => t.isFile && !isNonLiveLedgerTarget(t.rel))) {
         const idTag = numbers ? numbers.map(n => `D${String(n)}`).join('+') : `第 ${String(no)} 行`
         archivedOnlyActive.push(`${idTag}（第 ${String(no)} 行）`)
       }
