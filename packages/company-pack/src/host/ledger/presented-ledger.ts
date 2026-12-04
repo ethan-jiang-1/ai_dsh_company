@@ -240,8 +240,20 @@ export function auditRelPath(
 ): { readonly rel?: string; readonly warning?: string } {
   const root = resolve(companyHome)
   const absolute = isAbsolute(rawPath) ? rawPath : join(root, rawPath)
-  // 不 canonical 化：审计语义是「用户给的那条路径」；symlink 由 auditTargetProblem 拒绝（BUG-125）。
-  const rel = normalizeRel(relative(root, resolve(absolute)))
+  const resolvedAbs = resolve(absolute)
+  // BUG-530：先做词法相对计算；macOS /tmp → /private/tmp、/var → /private/var 别名不匹配时，
+  // 仅对 `.dsh-company/` 之前的盘根前缀做 canonicalPath 对账，仍保留 BUG-125 对盘内 symlink 的拦截。
+  let rel = normalizeRel(relative(root, resolvedAbs))
+  if ((rel === '' || rel.startsWith('..') || isAbsolute(rel)) && isAbsolute(rawPath)) {
+    const slashNorm = resolvedAbs.replaceAll('\\', '/')
+    const markerIdx = slashNorm.toLowerCase().indexOf('/.dsh-company/')
+    if (markerIdx > 0) {
+      const candidateRoot = slashNorm.slice(0, markerIdx)
+      if (canonicalPath(candidateRoot) === canonicalPath(companyHome)) {
+        rel = normalizeRel(slashNorm.slice(markerIdx + 1))
+      }
+    }
+  }
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || !rel.endsWith('/final.md')) {
     return { warning: `审计路径必须是 .dsh-company/deliverables/<dir>/final.md 或 .dsh-company/deliverables-archive/<dir>/final.md：${rawPath}` }
   }

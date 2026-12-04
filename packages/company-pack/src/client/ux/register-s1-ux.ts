@@ -164,7 +164,22 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       return null
     }
 
-    const openCultivation = (context?: { readonly messageId?: string; readonly filePath?: string }): void => {
+    let stopOutcome: (() => void) | null = null
+    scoped.effect(() => () => {
+      stopOutcome?.()
+      stopOutcome = null
+    })
+
+    const openCultivation = (context?: {
+      readonly sessionId?: string
+      readonly parentSessionId?: string
+      readonly mode?: 'continuable' | 'one-shot' | 'unknown'
+      readonly roleId?: string
+      readonly messageId?: string
+      readonly filePath?: string
+    }): void => {
+      stopOutcome?.()
+      stopOutcome = null
       const activeCompany = hasActiveCompanySession(
         scoped.sessions.list.getSnapshot() as Parameters<typeof hasActiveCompanySession>[0],
         archivedSessionIdsFromContext(ctx),
@@ -175,12 +190,45 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         toastSource.notify(t('toast.cultivationNeedSession'))
         return
       }
+      const ref = formatContextRef(context)
+      const waitMessageOutcome = deps.composeIntentStore !== undefined
+        && context?.messageId !== undefined
+        && context.messageId.trim() !== ''
+        && deps.composeIntentStore.subscribeOutcome !== undefined
+      if (waitMessageOutcome && deps.composeIntentStore?.subscribeOutcome !== undefined) {
+        const expectedId = deps.composeIntentStore.peekNextId?.()
+        let settled = false
+        const unsub = deps.composeIntentStore.subscribeOutcome((outcome) => {
+          if (expectedId !== undefined && outcome.id !== expectedId) return
+          settled = true
+          unsub()
+          if (stopOutcome === unsub) stopOutcome = null
+          if (outcome.ok) {
+            toastSource.notify(
+              ref === null ? t('toast.cultivationDraftReady') : t('toast.cultivationDraftContext', { ref }),
+              'success',
+            )
+          } else {
+            toastSource.notify(t('toast.cultivationDraftFailed', { problem: outcome.problem }))
+          }
+        })
+        deps.composeIntentStore.publish({
+          ...context,
+          target: 'hq',
+        })
+        deps.openHq?.('cultivation')
+        if (!settled) {
+          stopOutcome = unsub
+        } else {
+          unsub()
+        }
+        return
+      }
       deps.composeIntentStore?.publish({
         ...context,
         target: 'hq',
       })
       deps.openHq?.('cultivation')
-      const ref = formatContextRef(context)
       toastSource.notify(
         ref === null ? t('toast.cultivationDraftReady') : t('toast.cultivationDraftContext', { ref }),
         'success',

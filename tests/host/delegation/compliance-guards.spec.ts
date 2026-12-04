@@ -12,14 +12,28 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import Loader from '@deepseek-ai/cordis-plugin-loader'
+import Group from '../../../vendor/dsh/vendor/group/src/index.ts'
+import LlmRuntime from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import SessionStore, { SessionId as RealSessionId } from '@deepseek-ai/dsh-session'
+import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
+import AgentRegistry from '@deepseek-ai/dsh-agent'
+import AgentLoop from '../../../vendor/dsh/packages/core/agent-loop/src/index.ts'
 import { createScope, scopeOf, type Scope } from '../../../vendor/dsh/packages/core/scope/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
+import AgentPresets from '../../../vendor/dsh/packages/preset/agent-preset-registry/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { registerRoleToolDiet, restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
 import { registerComplianceGuards } from '../../../packages/company-pack/src/host/delegation/compliance-guards.ts'
+import { registerTeamSeatGuard } from '../../../packages/company-pack/src/host/delegation/team-seat-guard.ts'
+import { registerSubagentRetry } from '../../../packages/company-pack/src/host/delegation/subagent-retry.ts'
+import { registerWorkflowRuns } from '../../../packages/company-pack/src/host/delegation/workflow-runs.ts'
+import { registerHandbook } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
+import { registerWorkflowContract } from '../../../packages/company-pack/src/host/prompt/contracts.ts'
+import { SUBAGENT_RETRY_SURFACE } from '../../../packages/company-pack/src/lib/delegation/retry-policy.ts'
 import { registerVerdictHashTool, verdictBodyHash } from '../../../packages/company-pack/src/host/commands/verdict-hash-tool.ts'
 
 const disposers: Array<() => Promise<void> | void> = []
@@ -435,5 +449,216 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
 
     const escapeRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: '../outside.md', action: 'check' })
     expect(escapeRes.text).toMatch(/workspace|outside|forbidden/i)
+  })
+
+  // 负例留证 2026-12-05：BUG-523 —— injectEachAgent 仅监听 agent/created 而未监听 tools/change 重挂时，实时调用 agentPresets.select 切换空会话 preset 会将 compliance-guards、tool-diet、team-seat-guard、subagent_retry、workflow_runs、handbook 与 workflow-contract 冻结在创建期 preset ⇒ 本用例红；重挂后绿。BUG-523
+  it('BUG-523：空会话实时 agentPresets.select 切换预设时同步重算守卫、工具裁剪、委派工具与提示词注入', async () => {
+    const ctx = new Context()
+    ctx.baseUrl = import.meta.url
+    await ctx.plugin(Loader)
+    ctx.loader.builtins.group = Group
+    await ctx.plugin(LlmRuntime)
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(SystemPrompt, { personaPrefix: '' })
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(AgentRegistry)
+    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentPresets, { default: 'ceo' })
+    disposers.push(() => ctx.fiber.dispose())
+
+    const ws = mkdtempSync(join(tmpdir(), 'bug523-ws-'))
+    mkdirSync(join(ws, '.dsh-company/kb'), { recursive: true })
+    writeFileSync(join(ws, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- cmo\n- vp-eng\n')
+    disposers.push(() => rmSync(ws, { recursive: true, force: true }))
+
+    for (const name of ['write', 'present', 'spawn_teammate', 'request_signoff', 'cultivation_propose', 'quality_loop_verdict_hash', 'session_event_read']) {
+      ctx.tools.register(stubTool(name))
+    }
+    ctx.provide('subagents', {
+      startActivation: async () => ({ childId: 'c1', result: Promise.resolve({ output: [], stopReason: 'completed' }) }),
+    } as never)
+
+    const prevImport = ctx.loader.internal?.import as ((...args: unknown[]) => unknown) | undefined
+    ctx.loader.internal = {
+      version: 'v2',
+      async import(...args: unknown[]) {
+        const specifier = args[0]
+        if (specifier === 'vp-eng-wf') {
+          return {
+            name: 'vp-eng-wf',
+            inject: ['tools'],
+            apply(scoped: Context) { scoped.tools.register(stubTool('workflow')) },
+          }
+        }
+        return prevImport?.apply(ctx.loader.internal, args)
+      },
+    } as unknown as NonNullable<typeof ctx.loader.internal>
+    const contentDir = join(process.cwd(), 'packages/company-pack/content')
+    await ctx.agentPresets.register({ id: 'ceo', plugins: [] })
+    await ctx.agentPresets.register({ id: 'cmo', plugins: [] })
+    await ctx.agentPresets.register({ id: 'worker', plugins: [] })
+    await ctx.agentPresets.register({
+      id: 'vp-eng',
+      plugins: [{ name: 'vp-eng-wf' }],
+    })
+
+    registerComplianceGuards(ctx)
+    registerRoleToolDiet(ctx)
+    registerTeamSeatGuard(ctx)
+    registerSubagentRetry(ctx, { surface: SUBAGENT_RETRY_SURFACE })
+    registerWorkflowRuns(ctx)
+    registerHandbook(ctx, contentDir, ws)
+    registerWorkflowContract(ctx, contentDir)
+
+    // 1. ceo -> cmo: CMO must be blocked from final.md
+    const h1 = await ctx.agents.create({
+      sessionId: RealSessionId('s-523-1'),
+      meta: { cwd: ws, agentPreset: 'ceo' },
+      setup: async a => { await ctx.agentPresets.mount(a, 'ceo') },
+    })
+    await ctx.agentPresets.select(h1.agent, 'cmo')
+    const cmoFinal = await ctx.tools.execute({
+      name: 'write',
+      callId: ToolCallId('c1'),
+      arguments: { file_path: '.dsh-company/deliverables/s1/final.md', content: 'x' },
+      agent: h1.agent,
+      signal: new AbortController().signal,
+    })
+    expect(cmoFinal.isError).toBe(true)
+
+    // 2. ceo -> worker -> ceo: worker loses present & blocks spawn_teammate; switching back to ceo restores present & allows final.md
+    const h2 = await ctx.agents.create({
+      sessionId: RealSessionId('s-523-2'),
+      meta: { cwd: ws, agentPreset: 'ceo' },
+      setup: async a => { await ctx.agentPresets.mount(a, 'ceo') },
+    })
+    await ctx.agentPresets.select(h2.agent, 'worker')
+    expect(ctx.tools.schemas(h2.agent).map(s => s.name)).not.toContain('present')
+    const workerSpawn = await ctx.tools.execute({
+      name: 'spawn_teammate',
+      callId: ToolCallId('c2'),
+      arguments: { name: 'cmo' },
+      agent: h2.agent,
+      signal: new AbortController().signal,
+    })
+    expect(workerSpawn.isError).toBe(true)
+
+    await ctx.agentPresets.select(h2.agent, 'ceo')
+    expect(ctx.tools.schemas(h2.agent).map(s => s.name)).toContain('present')
+    const ceoFinal = await ctx.tools.execute({
+      name: 'write',
+      callId: ToolCallId('c3'),
+      arguments: { file_path: '.dsh-company/deliverables/s1/final.md', content: 'ceo ok' },
+      agent: h2.agent,
+      signal: new AbortController().signal,
+    })
+    expect(ceoFinal.isError).toBe(false)
+
+    // 3. ceo -> vp-eng: unlocks subagent_retry, workflow_runs, and allows engineering roster backend-1
+    const h3 = await ctx.agents.create({
+      sessionId: RealSessionId('s-523-3'),
+      meta: { cwd: ws, agentPreset: 'ceo' },
+      setup: async a => { await ctx.agentPresets.mount(a, 'ceo') },
+    })
+    await ctx.agentPresets.select(h3.agent, 'vp-eng')
+    const engSchemas = ctx.tools.schemas(h3.agent).map(s => s.name)
+    expect(engSchemas).toContain('subagent_retry')
+    expect(engSchemas).toContain('workflow_runs')
+    const engSpawn = await ctx.tools.execute({
+      name: 'spawn_teammate',
+      callId: ToolCallId('c4'),
+      arguments: { name: 'backend-1' },
+      agent: h3.agent,
+      signal: new AbortController().signal,
+    })
+    expect(engSpawn.isError).toBe(false)
+  })
+
+  // 负例留证 2026-12-05：BUG-527 / BUG-536 —— compliance-guards 读 workingDirectory 找 org.md 且 parseDeliverableTarget 只做词法 resolve ⇒ cd 出盘后绕过编制、通过软链绕过 final.md 与代笔/MRD 先行红；修复后绿。BUG-527 BUG-536
+  it('BUG-527 & BUG-536：cd 出工作区不替换 org.md 编制，且通过目录/文件 symlink 写 final.md 或 drafts/prd.md 仍被拦截', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const outsideWs = mkdtempSync(join(tmpdir(), 'outside-ws-'))
+    mkdirSync(join(outsideWs, '.dsh-company/kb'), { recursive: true })
+    disposers.push(() => rmSync(outsideWs, { recursive: true, force: true }))
+
+    writeFileSync(join(workspace, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- vp-eng\n')
+    const delivDir = join(workspace, '.dsh-company/deliverables/sym-demo')
+    mkdirSync(join(delivDir, 'drafts'), { recursive: true })
+    writeFileSync(join(delivDir, 'final.md'), 'ORIGINAL CEO FINAL\n')
+
+    const { symlinkSync } = await import('node:fs')
+    symlinkSync(join(delivDir, 'final.md'), join(workspace, 'notes.md'))
+    symlinkSync(delivDir, join(workspace, 'out'))
+
+    const liveCwd = new WeakMap<object, string>()
+    host.provide('workingDirectory', {
+      get: (session: object) => liveCwd.get(session) ?? workspace,
+      ensure: async (agent: { session: object }) => liveCwd.get(agent.session) ?? workspace,
+    } as never)
+
+    const ceo = await createScopedAgent(env, { id: 's-527-ceo', preset: 'ceo', cwd: workspace })
+    const cmo = await createScopedAgent(env, { id: 's-536-cmo', preset: 'cmo', cwd: workspace })
+    const vpEng = await createScopedAgent(env, { id: 's-536-eng', preset: 'vp-eng', cwd: workspace })
+    const pluginFiber = await host.plugin(registerComplianceGuards)
+    disposers.push(() => pluginFiber.dispose())
+
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: ceo.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: cmo.agent })
+    ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent: vpEng.agent })
+    await flushInjectTick()
+
+    // BUG-527：即使 workingDirectory 被切到没有 org.md 的 outsideWs，CEO 仍按 header.cwd 所属盘拦截未编入的 cmo
+    liveCwd.set(ceo.agent.session, outsideWs)
+    const blockedCmo = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'cmo' })
+    expect(blockedCmo.isError).toBe(true)
+    expect(blockedCmo.text).toContain('Out-of-roster spawn blocked')
+
+    // BUG-536：CMO 通过文件 symlink `notes.md` 与目录 symlink `out/final.md` 均被拦截
+    const viaFileSym = await callTool(host, cmo.agent, 'write', { file_path: 'notes.md', content: 'HACK' })
+    expect(viaFileSym.isError).toBe(true)
+    expect(viaFileSym.text).toContain('exclusively to CEO')
+    const viaDirSym = await callTool(host, cmo.agent, 'write', { file_path: 'out/final.md', content: 'HACK' })
+    expect(viaDirSym.isError).toBe(true)
+    expect(viaDirSym.text).toContain('exclusively to CEO')
+    // VP-Eng 通过目录 symlink 写 `out/drafts/prd.md` 在缺少 mrd.md 时同样被拦截
+    const viaSymNoMrd = await callTool(host, vpEng.agent, 'write', { file_path: 'out/drafts/prd.md', content: '# PRD' })
+    expect(viaSymNoMrd.isError).toBe(true)
+    expect(viaSymNoMrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
+  })
+
+  // 负例留证 2026-12-05：BUG-529 —— verdict-hash-tool 在 dataBlocked:true（如 bundle.json 损坏或无 workspace）下仍可直接 action=fix 写盘 ⇒ 本用例红；补齐 dataBlocked 与 runtime write-gate 双重阻断后绿。
+  it('BUG-529：dataBlocked=true 时 quality_loop_verdict_hash action=fix 拒绝改写磁盘文件，check 仍只读放行', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const rel = '.dsh-company/deliverables/b529/quality-loop/verdict-r1.md'
+    const abs = join(workspace, rel)
+    mkdirSync(join(workspace, '.dsh-company/deliverables/b529/quality-loop'), { recursive: true })
+    const original = '<!-- quality-loop: round=1 body-sha256=stale -->\n# Verdict\n\nKeep untouched.\n'
+    writeFileSync(abs, original, 'utf8')
+
+    const pluginFiber = await host.plugin({
+      name: 'verdict-hash-blocked-test',
+      inject: ['tools'],
+      apply(ctx) {
+        registerVerdictHashTool(ctx, {
+          workspace,
+          dataBlocked: true,
+          blockedReason: 'bundle.json 损坏',
+          blockedReasonEn: 'bundle.json is corrupt',
+        })
+      },
+    })
+    disposers.push(() => pluginFiber.dispose())
+
+    const vpEng = await createScopedAgent(env, { id: 's-b529-eng', preset: 'vp-eng', cwd: workspace })
+    const fixRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: rel, action: 'fix' })
+    expect(fixRes.text).toContain('Company data writes are paused')
+    expect(readFileSync(abs, 'utf8')).toBe(original)
+
+    const checkRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: rel, action: 'check' })
+    expect(checkRes.isError).toBe(false)
+    expect(checkRes.text).toContain('mismatch')
   })
 })

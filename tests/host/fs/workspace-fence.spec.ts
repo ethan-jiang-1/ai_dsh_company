@@ -117,16 +117,26 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     expect(sessions.kind).toBe('deny')
   })
 
-  it('cwd 走 workingDirectory.ensure（会话 cd 后 header.cwd 过期——与 present 闸门同源口径）', async () => {
-    const moved = join(root, 'moved')
-    mkdirSync(moved, { recursive: true })
-    const fence = mount({ ensuredCwd: moved })
+  // 负例留证 2026-12-05：BUG-527 —— 旧版把可变 workingDirectory.ensure 当成允许边界且漏拦 working_directory({ cd }) ⇒ cd 到盘外目录后越界读放行、本用例红；固定不可变 header.cwd 锚点并拦 working_directory 越界后绿。BUG-527
+  it('BUG-527：工作区内子目录 cd 放行相对读，盘外 working_directory 与越界 workingDirectory.ensure 一律 deny', async () => {
+    const insideSub = join(ws, 'subdir')
+    mkdirSync(insideSub, { recursive: true })
+    const fence = mount({ ensuredCwd: insideSub })
     const agentCtx = fence.agentCtx
     const next = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
-    // header.cwd 还是 ws，但服务说现在在 moved ⇒ 读 moved 下的文件必须放行
-    const inMoved = await fence.listener(execFor(agentCtx, 'read', { file_path: join(moved, 'a.md') }), next)
-    expect(inMoved.kind).toBe('allow')
+    // 合法工作区内 cd：相对路径走 workingDirectory.ensure（ws/subdir），放行
+    const inSub = await fence.listener(execFor(agentCtx, 'read', { file_path: 'a.md' }), next)
+    expect(inSub.kind).toBe('allow')
     expect(fence.ensureCalls()).toBeGreaterThan(0)
+    // working_directory 试图 cd 到工作区外或白名单根 → 一律 deny
+    expect((await fence.listener(execFor(agentCtx, 'working_directory', { cd: other }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'working_directory', { cd: content }), next)).kind).toBe('deny')
+    expect((await fence.listener(execFor(agentCtx, 'working_directory', { cd: 'subdir' }), next)).kind).toBe('allow')
+    expect((await fence.listener(execFor(agentCtx, 'working_directory', {}), next)).kind).toBe('allow')
+
+    // 即使 workingDirectory.ensure 已漂移出 header.cwd，越界读仍按 header.cwd 锚点被拦
+    const drifted = mount({ ensuredCwd: other })
+    expect((await drifted.listener(execFor(drifted.agentCtx, 'read', { file_path: '.dsh-company/kb/secret.md' }), next)).kind).toBe('deny')
   })
 
   it('非公司会话放行（不替别的 preset 立规矩）', async () => {
@@ -197,15 +207,15 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     }
 
     const good = mountWithStartup(wikiDir)
-    const allowed = await good.listener(execFor(good.agentCtx, 'read', { file_path: join(wikiDir, 'index.md') }), async () => ({ kind: 'allow' }))
+    const allowed = await good.listener(execFor(good.agentCtx, 'read', { file_path: join(wikiDir, 'index.md') }, ws2), async () => ({ kind: 'allow' }))
     expect(allowed.kind).toBe('allow')
 
     const trapped = mountWithStartup(trap)
-    const trappedVerdict = await trapped.listener(execFor(trapped.agentCtx, 'read', { file_path: join(trap, 'index.md') }), async () => ({ kind: 'allow' }))
+    const trappedVerdict = await trapped.listener(execFor(trapped.agentCtx, 'read', { file_path: join(trap, 'index.md') }, ws2), async () => ({ kind: 'allow' }))
     expect(trappedVerdict.kind).toBe('deny')
 
     const ancestor = mountWithStartup(root)
-    const ancestorVerdict = await ancestor.listener(execFor(ancestor.agentCtx, 'read', { file_path: join(root, 'index.md') }), async () => ({ kind: 'allow' }))
+    const ancestorVerdict = await ancestor.listener(execFor(ancestor.agentCtx, 'read', { file_path: join(root, 'index.md') }, ws2), async () => ({ kind: 'allow' }))
     expect(ancestorVerdict.kind).toBe('deny')
   })
 
@@ -295,19 +305,19 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       }).waterfall(null, 'tools/pre-execute', exec, next)
     const allow = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
 
-    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiOne, 'index.md') }), allow)).kind).toBe('allow')
-    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }), allow)).kind).toBe('deny')
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiOne, 'index.md') }, ws), allow)).kind).toBe('allow')
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }, ws), allow)).kind).toBe('deny')
 
     // 改写 startup.json 切换到 wikiTwo（确保 mtime 与 size 随真实盘更新）
     await new Promise(resolve => setTimeout(resolve, 15))
     writeFileSync(settingsPath, JSON.stringify({ v: 1, productType: 'software', deliveryMode: null, wiki: wikiTwo }))
-    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }), allow)).kind).toBe('allow')
-    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiOne, 'index.md') }), allow)).kind).toBe('deny')
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }, ws), allow)).kind).toBe('allow')
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiOne, 'index.md') }, ws), allow)).kind).toBe('deny')
 
     // 清空 wiki 后必须撤回 wikiTwo 放行
     await new Promise(resolve => setTimeout(resolve, 15))
     writeFileSync(settingsPath, JSON.stringify({ v: 1, productType: null, deliveryMode: null, wiki: null }))
-    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }), allow)).kind).toBe('deny')
+    expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiTwo, 'index.md') }, ws), allow)).kind).toBe('deny')
   })
 
   it('isCompanyPreset 覆盖六个角色 + 五个 support 档，其余 false', () => {

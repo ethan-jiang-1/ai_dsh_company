@@ -96,4 +96,13 @@ describe('公司角色的工作区读围栏（判据）', () => {
     expect(fencedPathsOf('read', { filePath: '/a' })).toEqual([])
   })
 
+  // 负例留证 2026-12-05：BUG-527 —— FENCED_TOOLS 缺 working_directory 或未按 anchorRoot 锚定 ⇒ cd 到盘外目录放行，本用例红；补齐后绿。BUG-527
+  it('BUG-527：working_directory 只允许在 anchorRoot 内切换，禁止 cd 到盘外或白名单根', () => {
+    expect(fenceVerdict({ ...base, tool: 'working_directory', args: {} })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'working_directory', args: { cd: '.dsh-company/kb' } })).toEqual({ kind: 'allow' })
+    expect(fenceVerdict({ ...base, tool: 'working_directory', args: { cd: other } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...base, tool: 'working_directory', args: { cd: content } }).kind).toBe('deny')
+    expect(fenceVerdict({ ...base, anchorRoot: ws, cwd: other, tool: 'read', args: { file_path: 'motion-ledger.md' } }).kind).toBe('deny')
+  })
+
 })

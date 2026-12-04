@@ -35,8 +35,10 @@ import {
   HISTORY_PAGE_MESSAGES,
   historyCandidates,
   readPendingAcrossSessions,
+  resolveAttentionOpenTarget,
   subagentCatalogLabels,
   subagentHistoryTargets,
+  type AttentionOpenTarget,
   type CandidateSession,
   type HistoryTarget,
   type PendingAcrossSessions,
@@ -56,8 +58,8 @@ export interface AttentionTabInjected {
   readonly getPending: () => readonly LivePending[]
   /** 可选登记处订阅（W4：提供时直接事件推送，零 2s 轮询）。 */
   readonly subscribePending?: ((listener: () => void) => () => void) | undefined
-  /** 一键跳会话（`sessions.open`）。 */
-  readonly openSession: (sessionId: SessionId) => void
+  /** 一键跳会话（`sessions.open`，跨会话子代理支持父子结构化地址，BUG-540）。 */
+  readonly openSession: (target: AttentionOpenTarget) => void
   /** 子会话 → lead 归并（follow 与流折条目的归属）。 */
   readonly leadOf: (sessionId: SessionId) => SessionId
   /** 读别的会话的历史事件（跨会话重建的唯一通道；缺席 = 只覆盖本会话）。 */
@@ -197,14 +199,14 @@ export function AttentionTab(props: AttentionTabProps) {
   // 本会话事件窗口（BUG-317）：`events` 只留最近 MAX_EVENTS 条，所以必须另外记住「一共来过多少条」，
   // 否则更早的挂起审批被截掉后面板还会说「没有等你的事」。
   const [history, setHistory] = useState<PendingAcrossSessions>({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
-  // 候选挑选走纯函数（fail-closed，BUG-323）；同时纳入同工作区公司根会话的子代理地址（BUG-450）。
+  // 候选挑选走纯函数（fail-closed，BUG-323）；主视图为 subagent 时先归一到 leadId（BUG-535），再纳同工作区子代理（BUG-450）。
   const candidates = useMemo(
-    () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, sessionId, HISTORY_SCAN_CAP, excludedSet),
-    [byId, sessionId, excludedSet],
+    () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, leadId, HISTORY_SCAN_CAP, excludedSet),
+    [byId, leadId, excludedSet],
   )
   const scanTargets = useMemo<readonly HistoryTarget[]>(() => {
     if (!candidates.ok) return []
-    const rootParents = [...new Set([String(sessionId), ...candidates.ids])].filter(id => !excludedSet.has(id))
+    const rootParents = [...new Set([String(leadId), ...candidates.ids])].filter(id => !excludedSet.has(id))
     const subTargets = subagentHistoryTargets(
       byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
       projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
@@ -212,7 +214,7 @@ export function AttentionTab(props: AttentionTabProps) {
       excludedSet,
     )
     return [...candidates.ids, ...subTargets]
-  }, [candidates, byId, projectionsBySession, sessionId, excludedSet])
+  }, [candidates, byId, projectionsBySession, leadId, excludedSet])
   const subagentLabels = useMemo(
     () => subagentCatalogLabels(
       byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
@@ -339,7 +341,14 @@ export function AttentionTab(props: AttentionTabProps) {
                     size="sm"
                     variant="ghost"
                     title={t('attention.handleTitle')}
-                    onClick={() => { props.openSession(item.jumpTo as SessionId) }}
+                    onClick={() => {
+                      props.openSession(resolveAttentionOpenTarget(
+                        item,
+                        byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
+                        projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+                        String(sessionId),
+                      ))
+                    }}
                   >
                     {t('attention.handle')}
                   </Button>

@@ -121,7 +121,7 @@ function toolRuns(records) {
 }
 
 const problems = []
-const { child, base, token } = await startWeb({ spawn, root: ROOT, home, port: PORT })
+const { child, base, token } = await startWeb({ spawn, root: ROOT, home, port: PORT, profile: 'company' })
 try {
   const cookie = await companyCookie({ fetch, base, token, onEmptyCookie: 'throw' })
   rpcFactory = companyRpc({ fetch, base, cookie, prefix: 'deleg-', dumpBodyOnError: true })

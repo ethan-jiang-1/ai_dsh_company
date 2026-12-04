@@ -140,8 +140,17 @@ export function CultivationCompose(props: CultivationComposeProps) {
   const currentSessionId = props.currentSessionId
   const canContext = sources !== undefined && currentSessionId !== undefined && currentSessionId !== ''
 
-  const pickSession = useCallback(async (row: ContextSessionRow, auto: boolean, messageId?: string): Promise<void> => {
-    if (sources === undefined) return
+  const pickSession = useCallback(async (
+    row: ContextSessionRow,
+    auto: boolean,
+    messageId?: string,
+    onOutcome?: (outcome: { readonly ok: true } | { readonly ok: false; readonly problem: string }) => void,
+  ): Promise<void> => {
+    if (sources === undefined) {
+      if (!auto) setContextProblem(CULTIVATION_COPY.contextNoText)
+      onOutcome?.({ ok: false, problem: CULTIVATION_COPY.contextNoText })
+      return
+    }
     const id = ++seq.current
     inflight.current?.abort()
     const controller = new AbortController()
@@ -154,12 +163,15 @@ export function CultivationCompose(props: CultivationComposeProps) {
     setContextStatus('idle')
     inflight.current = null
     if (!result.ok || result.turn === undefined) {
-      // 默认带背景失败 = 静默不附带（入口仍可用）；手动选择失败 = 明说原因。
-      if (!auto) setContextProblem(result.problem ?? CULTIVATION_COPY.contextNoText)
+      const problem = result.problem ?? CULTIVATION_COPY.contextNoText
+      // 显式触发（手动选择或带 messageId 跳转）失败时必须明说原因，不得静默吞错（BUG-541）。
+      if (!auto || messageId !== undefined) setContextProblem(problem)
+      onOutcome?.({ ok: false, problem })
       return
     }
     setContext(cardFromSession(row, result.turn.text, result.turn.turn))
     setExpanded(false)
+    onOutcome?.({ ok: true })
   }, [sources, CULTIVATION_COPY.contextNoText])
 
   useEffect(() => {
@@ -178,7 +190,10 @@ export function CultivationCompose(props: CultivationComposeProps) {
       setOutcome(null)
       setPickerOpen(false)
       setExpanded(false)
-      setTargetRole(props.viewerRole)
+      const nextTargetRole = intent.roleId !== undefined && (CULTIVATION_ROLES as readonly string[]).includes(intent.roleId)
+        ? intent.roleId
+        : props.viewerRole
+      setTargetRole(nextTargetRole)
       if (intent.filePath !== undefined) {
         const relPath = extractDeliverableRelativePath(intent.filePath)
         const slug = extractDeliverableTarget(intent.filePath) ?? intent.filePath
@@ -196,28 +211,68 @@ export function CultivationCompose(props: CultivationComposeProps) {
       setContext(null)
       setContextStatus('idle')
       setContextProblem(null)
-      if (intent.messageId !== undefined && sources !== undefined && currentSessionId !== undefined && currentSessionId !== '') {
-        const result = sources.listSessions(currentSessionId, props.viewerRole)
-        if (result.ok) {
-          const current = result.value.find(row => row.current)
-          if (current !== undefined) {
-            void pickSession(current, true, intent.messageId)
-          } else if ((result.capped ?? 0) > 0) {
+      if (intent.messageId !== undefined) {
+        const sourceSessionId = intent.sessionId ?? currentSessionId
+        if (!sources || !sourceSessionId) {
+          setContextProblem(CULTIVATION_COPY.contextCwdUnknown)
+          store.reportOutcome?.({ id: intent.id, ok: false, messageId: intent.messageId, problem: CULTIVATION_COPY.contextCwdUnknown })
+          return
+        }
+        const report = (res: { readonly ok: true } | { readonly ok: false; readonly problem: string }): void => {
+          store.reportOutcome?.(res.ok
+            ? { id: intent.id, ok: true, messageId: intent.messageId! }
+            : { id: intent.id, ok: false, messageId: intent.messageId!, problem: res.problem })
+        }
+        const result = sources.listSessions(sourceSessionId, nextTargetRole)
+        if (!result.ok) {
+          if (intent.parentSessionId !== undefined) {
             void pickSession({
-              sessionId: currentSessionId,
+              sessionId: sourceSessionId,
               title: '',
-              member: false,
+              member: true,
               at: 0,
               current: true,
-              ref: { kind: 'session', ref: currentSessionId, role: props.viewerRole },
-            }, true, intent.messageId)
+              ref: {
+                kind: 'session',
+                ref: sourceSessionId,
+                parentSessionId: intent.parentSessionId,
+                mode: intent.mode ?? 'unknown',
+                role: nextTargetRole,
+              },
+            }, false, intent.messageId, report)
+            return
           }
+          const err = result.problem ?? CULTIVATION_COPY.contextCwdUnknown
+          setContextProblem(err)
+          report({ ok: false, problem: err })
+          return
+        }
+        const capped = result.capped ?? 0
+        const matched = result.value.find(row => row.sessionId === sourceSessionId) ?? result.value.find(row => row.current)
+        if (matched !== undefined) {
+          void pickSession(matched, false, intent.messageId, report)
+        } else if (capped >= 0) {
+          void pickSession({
+            sessionId: sourceSessionId,
+            title: '',
+            member: intent.parentSessionId !== undefined,
+            at: 0,
+            current: true,
+            ref: {
+              kind: 'session',
+              ref: sourceSessionId,
+              ...(intent.parentSessionId === undefined
+                ? {}
+                : { parentSessionId: intent.parentSessionId, mode: intent.mode ?? 'unknown' }),
+              role: nextTargetRole,
+            },
+          }, false, intent.messageId, report)
         }
       }
     }
     applyIntent()
     return store.subscribe(applyIntent)
-  }, [props.intentStore, props.viewerRole, props.intentScope, sources, currentSessionId, pickSession])
+  }, [props.intentStore, props.viewerRole, props.intentScope, sources, currentSessionId, pickSession, CULTIVATION_COPY.contextCwdUnknown])
   // 纠正/建议由目标角色推导：人先说工作，类型不是选择题。
   const isSuggest = targetRole !== props.viewerRole
 

@@ -157,4 +157,46 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     expect(() => { stop() }).not.toThrow()
     await wait()
   })
+
+  // 负例留证 2026-12-05：BUG-523 —— 去掉 tools/change 监听后，agentPresets.recompose 切换 preset 不重跑 filter 与 fiber ⇒ role section 冻结在旧预设，本用例红；监听 tools/change 按 preset 变更重建 fiber 后绿。BUG-523
+  it('BUG-523：tools/change 变更 agent preset 时自动重算 filter 并重建 fiber（含过滤态↔挂载态切换）', async () => {
+    const host = new Context()
+    let currentPreset = 'ceo'
+    const harness = createRealAgentHarness({ id: 'a-recompose' })
+    harness.agent.ctx.provide('agentPresets', { composedPreset: () => currentPreset } as never)
+
+    const stop = injectEachAgent<RealAgentHarness['agent']>(
+      host,
+      ['systemPrompt'],
+      (scope, a) => {
+        const preset = (scope.get('agentPresets') as { composedPreset(c: Context): string }).composedPreset(a.ctx)
+        scope.systemPrompt.section({ name: `role:${preset}`, order: 1, text: preset })
+      },
+      {
+        filter: a => (a.ctx.get('agentPresets') as { composedPreset(c: Context): string }).composedPreset(a.ctx) !== 'worker',
+      },
+    )
+
+    emitAgentCreated(host, harness.agent)
+    await wait()
+    expect([...harness.sections.keys()]).toEqual(['role:ceo'])
+
+    // ceo -> worker: filter becomes false, old fiber torn down
+    currentPreset = 'worker'
+    ;(host as unknown as { emit(ev: string): void }).emit('tools/change')
+    await wait()
+    expect([...harness.sections.keys()]).toEqual([])
+
+    // worker -> vp-eng: filter becomes true, new fiber mounted
+    currentPreset = 'vp-eng'
+    ;(host as unknown as { emit(ev: string): void }).emit('tools/change')
+    await wait()
+    expect([...harness.sections.keys()]).toEqual(['role:vp-eng'])
+
+    stop()
+    await wait()
+    expect([...harness.sections.keys()]).toEqual([])
+    await harness.disposeAgent()
+    await host.fiber.dispose()
+  })
 })

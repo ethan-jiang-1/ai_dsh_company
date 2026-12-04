@@ -13,26 +13,40 @@ import { z } from 'zod'
 
 export const DELEGATION_TERMINAL_KEY = 'companyDelegationTerminal'
 
-interface TerminalState { lastTurnEnd?: string }
-interface TurnEndLike { readonly type: string; readonly data?: { readonly reason?: { readonly kind?: string } } }
+interface TerminalState {
+  lastTurnEnd?: string
+  inheritedEventCount: number
+}
+interface TurnEndLike {
+  readonly seq?: number
+  readonly type: string
+  readonly data?: { readonly reason?: { readonly kind?: string } }
+}
 
-const stateSchema = z.object({ lastTurnEnd: z.string().optional() }).strict()
+const stateSchema = z.object({
+  lastTurnEnd: z.string().optional(),
+  inheritedEventCount: z.number().int().nonnegative(),
+}).strict()
 const viewSchema = z.object({ lastTurnEnd: z.string().optional() }).strict()
 
 export const delegationTerminalDefinition = {
   key: DELEGATION_TERMINAL_KEY,
   stateSchema,
-  init: (): TerminalState => ({}),
+  init: (_header?: unknown, inheritedEventCount = 0): TerminalState => ({
+    inheritedEventCount: typeof inheritedEventCount === 'number' && inheritedEventCount > 0 ? inheritedEventCount : 0,
+  }),
   apply: (state: TerminalState, event: TurnEndLike): TerminalState => {
+    // BUG-526：fork 子会话跳过继承前缀事件，不继承父会话历史 turn/end。
+    if (typeof event.seq === 'number' && event.seq < state.inheritedEventCount) return state
     if (event.type !== 'turn/end') return state
     const kind = event.data?.reason?.kind
-    return typeof kind === 'string' ? { lastTurnEnd: kind } : state
+    return typeof kind === 'string' ? { ...state, lastTurnEnd: kind } : state
   },
   wire: {
     viewSchema,
     view: (state: TerminalState) => state.lastTurnEnd === undefined ? {} : { lastTurnEnd: state.lastTurnEnd },
   },
-  stateVersion: 1,
+  stateVersion: 2,
 } as const
 
 /**

@@ -17,7 +17,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import {
+  backgroundWorkflowResult,
   COMPANY_DELEGATION_SPAWN_TOOLS,
+  isBackgroundWorkflowCall,
   isPendingQuestionResult,
   questionReplyCallId,
   subagentActivationChildId,
@@ -40,6 +42,8 @@ export const COMPANY_SESSION_PULSE_EVENTS = [
   'subagent/catalog',
   'team/member',
   'tool-workflow/run-start',
+  'tool-workflow/agent-start',
+  'tool-workflow/agent-end',
   'tool-workflow/run-end',
   'deliverables/presented',
   'turn/end',
@@ -52,14 +56,24 @@ const REQUEST_SIGNOFF_TOOL = 'request_signoff'
 /** 全部真实挂载的委派派发工具（与 presets/* 及 subagent-retry 对账，零幽灵工具名）。 */
 export const DELEGATION_SPAWN_TOOLS = COMPANY_DELEGATION_SPAWN_TOOLS
 
+interface WorkflowChildEntry {
+  readonly runId: string
+  readonly seq?: number
+  readonly childId: string
+}
+
 interface PulseState {
   readonly revision: number
+  readonly inheritedEventCount: number
   readonly pendingSignoffIds: readonly string[]
   readonly activeDelegationIds: readonly string[]
   readonly delegationCount: number
   readonly signoffCount: number
   readonly presentedCount: number
   readonly lastTurnEnd?: string
+  readonly bgCallIds: readonly string[]
+  readonly workflowChildren: readonly WorkflowChildEntry[]
+  readonly teamMemberIds: Readonly<Record<string, string>>
 }
 
 export interface CompanySessionPulseView {
@@ -73,18 +87,27 @@ export interface CompanySessionPulseView {
 }
 
 interface PulseEventLike {
+  readonly seq?: number
   readonly type: string
   readonly data?: SessionEventDataLike
 }
 
 const stateSchema = z.object({
   revision: z.number().int().nonnegative(),
+  inheritedEventCount: z.number().int().nonnegative(),
   pendingSignoffIds: z.array(z.string()),
   activeDelegationIds: z.array(z.string()),
   delegationCount: z.number().int().nonnegative(),
   signoffCount: z.number().int().nonnegative(),
   presentedCount: z.number().int().nonnegative(),
   lastTurnEnd: z.string().optional(),
+  bgCallIds: z.array(z.string()),
+  workflowChildren: z.array(z.object({
+    runId: z.string(),
+    seq: z.number().int().nonnegative().optional(),
+    childId: z.string(),
+  }).strict()),
+  teamMemberIds: z.record(z.string(), z.string()),
 }).strict()
 
 const viewSchema = z.object({
@@ -113,21 +136,63 @@ function hasPendingCall(activeDelegationIds: readonly string[]): boolean {
 }
 
 function hasActiveWorkflow(activeDelegationIds: readonly string[]): boolean {
-  return activeDelegationIds.some(entry => entry.startsWith('wf:'))
+  return activeDelegationIds.some(entry => entry.startsWith('wf:') || entry.startsWith('bgwf:'))
+}
+
+function setBoundedMemberMapping(
+  map: Readonly<Record<string, string>>,
+  name: string,
+  id: string,
+): Readonly<Record<string, string>> {
+  if (name === '' || id === '' || map[name] === id) return map
+  const entries = Object.entries(map).filter(([key]) => key !== name)
+  entries.push([name, id])
+  const trimmed = entries.length > MAX_TRACKED_IDS ? entries.slice(entries.length - MAX_TRACKED_IDS) : entries
+  return Object.fromEntries(trimmed)
+}
+
+function appendWorkflowChild(
+  list: readonly WorkflowChildEntry[],
+  entry: WorkflowChildEntry,
+): readonly WorkflowChildEntry[] {
+  if (list.some(item => item.childId === entry.childId && item.runId === entry.runId)) return list
+  const next = [...list, entry]
+  return next.length > MAX_TRACKED_IDS ? next.slice(next.length - MAX_TRACKED_IDS) : next
+}
+
+function promoteBackgroundWorkflows(
+  activeDelegationIds: readonly string[],
+  bgRunId: string | undefined,
+): readonly string[] {
+  let changed = false
+  const next = activeDelegationIds.map((entry) => {
+    if (!entry.startsWith('wf:')) return entry
+    const runId = entry.slice('wf:'.length)
+    if (bgRunId !== undefined && runId !== bgRunId) return entry
+    changed = true
+    return `bgwf:${runId}`
+  })
+  return changed ? next : activeDelegationIds
 }
 
 export const companySessionPulseDefinition = {
   key: COMPANY_SESSION_PULSE_KEY,
   stateSchema,
-  init: (): PulseState => ({
+  init: (_header?: unknown, inheritedEventCount = 0): PulseState => ({
     revision: 0,
+    inheritedEventCount: typeof inheritedEventCount === 'number' && inheritedEventCount > 0 ? inheritedEventCount : 0,
     pendingSignoffIds: [],
     activeDelegationIds: [],
     delegationCount: 0,
     signoffCount: 0,
     presentedCount: 0,
+    bgCallIds: [],
+    workflowChildren: [],
+    teamMemberIds: {},
   }),
   apply: (state: PulseState, event: PulseEventLike): PulseState => {
+    // BUG-526：fork 子会话跳过继承前缀事件，避免父会话在途问询/委派/终态永久卡死。
+    if (typeof event.seq === 'number' && event.seq < state.inheritedEventCount) return state
     switch (event.type) {
       case 'tool/call': {
         const name = typeof event.data?.name === 'string' ? event.data.name : ''
@@ -144,10 +209,12 @@ export const companySessionPulseDefinition = {
         if (DELEGATION_SPAWN_TOOLS.has(name)) {
           // BUG-435：DSH 先写 tool/call 再做 compliance-guards / pre-execute；只登记在途 call，
           // 等 tool/result(isError !== true) 或原生派发事件确认生效后再递增 delegationCount。
+          const isBgWorkflow = name === 'workflow' && isBackgroundWorkflowCall(event.data)
           return {
             ...state,
             revision: state.revision + 1,
             activeDelegationIds: appendBounded(state.activeDelegationIds, `call:${callId}`),
+            bgCallIds: isBgWorkflow ? appendBounded(state.bgCallIds, callId) : state.bgCallIds,
           }
         }
         return state
@@ -160,6 +227,8 @@ export const companySessionPulseDefinition = {
           : removeId(state.pendingSignoffIds, `q:${callId}`)
         const callKey = `call:${callId}`
         const hadPendingDelegation = state.activeDelegationIds.includes(callKey)
+        const wasBgCall = state.bgCallIds.includes(callId)
+        const nextBgCalls = removeId(state.bgCallIds, callId)
         let nextDelegations = removeId(state.activeDelegationIds, callKey)
         let nextDelegationCount = state.delegationCount
         if (hadPendingDelegation && !toolResultIsError(event.data)) {
@@ -169,16 +238,23 @@ export const companySessionPulseDefinition = {
             // BUG-446：异步 subagent activation 返回后子会话仍在后台跑，转为跟踪 child:<id> 直至 subagent-settled。
             nextDelegations = appendBounded(nextDelegations, `child:${childId}`)
           }
-          const memberId = teammateActivationMemberId(event.data)
-          if (memberId !== '') {
-            // BUG-493：spawn_teammate 返回 JSON `{member:{id}}`，需记入 member:<id> 防止活跃人数归零。
-            nextDelegations = appendBounded(nextDelegations, `member:${memberId}`)
+          const rawMemberId = teammateActivationMemberId(event.data)
+          if (rawMemberId !== '') {
+            // BUG-524：modelMember 剥离 member.id 仅返回 member.target；优先映射 team/member 记下的真实 UUID。
+            const resolvedMemberId = state.teamMemberIds[rawMemberId] ?? rawMemberId
+            nextDelegations = appendBounded(nextDelegations, `member:${resolvedMemberId}`)
+          }
+          const bgRes = backgroundWorkflowResult(event.data)
+          if (wasBgCall || bgRes !== null) {
+            // BUG-525：已确认后台启动的 workflow 升级为 bgwf:<runId>，跨 turn/end 存活至 run-end。
+            nextDelegations = promoteBackgroundWorkflows(nextDelegations, bgRes?.runId)
           }
         }
         if (
           nextSignoffs === state.pendingSignoffIds
           && nextDelegations === state.activeDelegationIds
           && nextDelegationCount === state.delegationCount
+          && nextBgCalls === state.bgCallIds
         ) {
           return state
         }
@@ -188,12 +264,20 @@ export const companySessionPulseDefinition = {
           pendingSignoffIds: nextSignoffs,
           activeDelegationIds: nextDelegations,
           delegationCount: nextDelegationCount,
+          bgCallIds: nextBgCalls,
         }
       }
       case 'subagent/catalog': {
         const childId = typeof event.data?.childId === 'string' ? event.data.childId : ''
-        // BUG-456：后台 workflow 已跟踪在 wf:<runId> 下，内部 subagent/catalog 不得重复计 delegationCount 或残留 child:*。
-        if (childId === '' || hasPendingCall(state.activeDelegationIds) || hasActiveWorkflow(state.activeDelegationIds)) return state
+        // BUG-456 / BUG-525：workflow 内部派发的 subagent/catalog（含跨 turn/end 后台 workflow）不得重复计次或残留 child:*。
+        if (
+          childId === ''
+          || hasPendingCall(state.activeDelegationIds)
+          || hasActiveWorkflow(state.activeDelegationIds)
+          || state.workflowChildren.some(entry => entry.childId === childId)
+        ) {
+          return state
+        }
         const childKey = `child:${childId}`
         if (state.activeDelegationIds.includes(childKey)) return state
         return {
@@ -205,10 +289,12 @@ export const companySessionPulseDefinition = {
       }
       case 'team/member': {
         const memberId = typeof event.data?.member?.id === 'string' ? event.data.member.id : ''
+        const memberName = typeof event.data?.member?.name === 'string' ? event.data.member.name : ''
         const phase = event.data?.member?.phase
         if (phase === 'failed' || phase === 'idle' || phase === 'completed' || phase === 'stopped' || phase === 'removed') {
-          if (memberId === '') return state
-          const nextDelegations = removeId(state.activeDelegationIds, `member:${memberId}`)
+          let nextDelegations = state.activeDelegationIds
+          if (memberId !== '') nextDelegations = removeId(nextDelegations, `member:${memberId}`)
+          if (memberName !== '') nextDelegations = removeId(nextDelegations, `member:${memberName}`)
           if (nextDelegations === state.activeDelegationIds) return state
           return {
             ...state,
@@ -219,12 +305,31 @@ export const companySessionPulseDefinition = {
         if (phase !== 'active' && phase !== 'provisioning') return state
         if (memberId !== '') {
           const memberKey = `member:${memberId}`
-          if (state.activeDelegationIds.includes(memberKey) || hasPendingCall(state.activeDelegationIds)) return state
+          const nextMemberIds = setBoundedMemberMapping(state.teamMemberIds, memberName, memberId)
+          // BUG-524：spawn_teammate 期间的 team/member(provisioning/active) 预先登记 member:<id>，
+          // 以便剥离了 id 的 tool/result 结束后活跃数不掉 0；在途 call 存在时不重复递增 delegationCount。
+          const pending = hasPendingCall(state.activeDelegationIds)
+          const alreadyTracked = state.activeDelegationIds.includes(memberKey)
+          let nextDelegations = memberName !== ''
+            ? removeId(state.activeDelegationIds, `member:${memberName}`)
+            : state.activeDelegationIds
+          nextDelegations = appendBounded(nextDelegations, memberKey)
+          const nextDelegationCount = !pending && !alreadyTracked
+            ? state.delegationCount + 1
+            : state.delegationCount
+          if (
+            nextDelegations === state.activeDelegationIds
+            && nextDelegationCount === state.delegationCount
+            && nextMemberIds === state.teamMemberIds
+          ) {
+            return state
+          }
           return {
             ...state,
             revision: state.revision + 1,
-            activeDelegationIds: appendBounded(state.activeDelegationIds, memberKey),
-            delegationCount: state.delegationCount + 1,
+            activeDelegationIds: nextDelegations,
+            delegationCount: nextDelegationCount,
+            teamMemberIds: nextMemberIds,
           }
         }
         if (phase !== 'active' || hasPendingCall(state.activeDelegationIds)) return state
@@ -238,26 +343,69 @@ export const companySessionPulseDefinition = {
         const runId = typeof event.data?.runId === 'string' ? event.data.runId : ''
         if (runId === '') return state
         const wfKey = `wf:${runId}`
-        const alreadyActive = state.activeDelegationIds.includes(wfKey)
-        if (alreadyActive) return state
+        const bgWfKey = `bgwf:${runId}`
+        if (state.activeDelegationIds.includes(wfKey) || state.activeDelegationIds.includes(bgWfKey)) return state
+        const targetKey = state.bgCallIds.length > 0 ? bgWfKey : wfKey
         return {
           ...state,
           revision: state.revision + 1,
-          activeDelegationIds: appendBounded(state.activeDelegationIds, wfKey),
+          activeDelegationIds: appendBounded(state.activeDelegationIds, targetKey),
           delegationCount: hasPendingCall(state.activeDelegationIds)
             ? state.delegationCount
             : state.delegationCount + 1,
         }
       }
-      case 'tool-workflow/run-end': {
+      case 'tool-workflow/agent-start': {
         const runId = typeof event.data?.runId === 'string' ? event.data.runId : ''
-        if (runId === '') return state
-        const nextDelegations = removeId(state.activeDelegationIds, `wf:${runId}`)
-        if (nextDelegations === state.activeDelegationIds) return state
+        const childId = typeof event.data?.childId === 'string' ? event.data.childId : ''
+        if (runId === '' || childId === '') return state
+        const seq = typeof event.data?.seq === 'number' && Number.isInteger(event.data.seq) && event.data.seq >= 0
+          ? event.data.seq
+          : undefined
+        const nextChildren = appendWorkflowChild(state.workflowChildren, {
+          runId,
+          childId,
+          ...(seq === undefined ? {} : { seq }),
+        })
+        const nextDelegations = removeId(state.activeDelegationIds, `child:${childId}`)
+        if (nextChildren === state.workflowChildren && nextDelegations === state.activeDelegationIds) return state
         return {
           ...state,
           revision: state.revision + 1,
           activeDelegationIds: nextDelegations,
+          workflowChildren: nextChildren,
+        }
+      }
+      case 'tool-workflow/agent-end': {
+        const runId = typeof event.data?.runId === 'string' ? event.data.runId : ''
+        const seq = typeof event.data?.seq === 'number' && Number.isInteger(event.data.seq) && event.data.seq >= 0
+          ? event.data.seq
+          : undefined
+        if (runId === '' || seq === undefined) return state
+        const nextChildren = state.workflowChildren.filter(entry => !(entry.runId === runId && entry.seq === seq))
+        if (nextChildren.length === state.workflowChildren.length) return state
+        return {
+          ...state,
+          revision: state.revision + 1,
+          workflowChildren: nextChildren,
+        }
+      }
+      case 'tool-workflow/run-end': {
+        const runId = typeof event.data?.runId === 'string' ? event.data.runId : ''
+        if (runId === '') return state
+        const nextDelegations = removeId(removeId(state.activeDelegationIds, `wf:${runId}`), `bgwf:${runId}`)
+        const nextChildren = state.workflowChildren.filter(entry => entry.runId !== runId)
+        if (
+          nextDelegations === state.activeDelegationIds
+          && nextChildren.length === state.workflowChildren.length
+        ) {
+          return state
+        }
+        return {
+          ...state,
+          revision: state.revision + 1,
+          activeDelegationIds: nextDelegations,
+          workflowChildren: nextChildren.length === state.workflowChildren.length ? state.workflowChildren : nextChildren,
         }
       }
       case 'approval/asked': {
@@ -306,7 +454,8 @@ export const companySessionPulseDefinition = {
         }
       case 'turn/end': {
         const kind = typeof event.data?.reason?.kind === 'string' ? event.data.reason.kind : undefined
-        // BUG-436/BUG-493：turn/end 清算当轮 apr:*、卡住的同步 call:* 及未闭合的孤儿 wf:*（防止崩/重启锁死 subagent/catalog），保留可跨 turn 存活的定时 q:* 与后台 child:*/member:*。
+        // BUG-436/BUG-493/BUG-525：turn/end 清算当轮 apr:*、卡住的同步 call:* 及未闭合的孤儿前台 wf:*，
+        // 保留可跨 turn 存活的定时 q:*、后台 child:*/member:* 与已确认后台启动的 bgwf:*。
         const nextSignoffs = state.pendingSignoffIds.filter(entry => !entry.startsWith('apr:'))
         const nextDelegations = state.activeDelegationIds.filter(entry => !entry.startsWith('call:') && !entry.startsWith('wf:'))
         return {
@@ -314,6 +463,7 @@ export const companySessionPulseDefinition = {
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs.length === state.pendingSignoffIds.length ? state.pendingSignoffIds : nextSignoffs,
           activeDelegationIds: nextDelegations.length === state.activeDelegationIds.length ? state.activeDelegationIds : nextDelegations,
+          bgCallIds: [],
           ...(kind === undefined ? {} : { lastTurnEnd: kind }),
         }
       }
@@ -333,7 +483,7 @@ export const companySessionPulseDefinition = {
       ...(state.lastTurnEnd === undefined ? {} : { lastTurnEnd: state.lastTurnEnd }),
     }),
   },
-  stateVersion: 3,
+  stateVersion: 4,
 } as const
 
 /**

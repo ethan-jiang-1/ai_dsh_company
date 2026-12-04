@@ -24,6 +24,7 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { resolveContentDir } from '../run-bundle/bootstrap.ts'
+import { findCompanyWorkspaceRoot } from '../run-bundle/paths.ts'
 import { checkWikiPointer, readStartupSettings, resolveWikiDir } from '../startup/startup-store.ts'
 import { acceptableWhitelistRoot, fenceVerdict, hasCompanySegment } from './workspace-fence-rules.ts'
 import { isInside } from './safe-file.ts'
@@ -132,7 +133,11 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
       const preset = agentCtx === undefined ? undefined : composedPresetOf(agentCtx)
       if (!isCompanyPreset(preset)) return next()
 
-      const headerCwd = raw.agent?.session?.header?.cwd
+      const headerCwdRaw = raw.agent?.session?.header?.cwd
+      const headerCwd = typeof headerCwdRaw === 'string' && headerCwdRaw.trim() !== '' ? headerCwdRaw : undefined
+      const anchorRoot = headerCwd === undefined
+        ? undefined
+        : (findCompanyWorkspaceRoot(headerCwd, false) ?? headerCwd)
       const service = typeof lookup === 'function'
         ? lookup.call(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
         : undefined
@@ -142,11 +147,13 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         try { cwd = await service.ensure(raw.agent, raw.signal) } catch { cwd = headerCwd }
       }
 
-      const wikiRoot = cwd === undefined ? undefined : wikiRootFor(cwd)
+      const wikiAnchor = anchorRoot ?? cwd
+      const wikiRoot = wikiAnchor === undefined ? undefined : wikiRootFor(wikiAnchor)
       const verdict = fenceVerdict({
         tool: typeof raw.name === 'string' ? raw.name : '',
         args: raw.arguments,
         cwd,
+        anchorRoot,
         allowedRoots: [packRoot, methodsRoot, attachmentsRoot, ...(wikiRoot === undefined ? [] : [wikiRoot])],
         isCompanySession: true,
       })

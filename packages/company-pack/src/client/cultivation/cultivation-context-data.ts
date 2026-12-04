@@ -209,9 +209,8 @@ export function projectContextSessions(
     const isChild = row.origin === 'subagent' || row.parentId !== undefined
     const info: { role?: string, mode?: SubagentMode } = isChild ? memberOf(row, byId) : {}
     const preset = row.projectionValues?.agentPreset
-    const role = isChild
-      ? info.role
-      : typeof preset === 'string' && (CULTIVATION_ROLES as readonly string[]).includes(preset) ? preset : undefined
+    const presetRole = typeof preset === 'string' && (CULTIVATION_ROLES as readonly string[]).includes(preset) ? preset : undefined
+    const role = isChild ? (info.role ?? presetRole) : presetRole
     const title = row.displayTitle !== '' ? row.displayTitle : row.title ?? row.sessionId
     const ref: CultivationContextRef = {
       kind: 'session',

@@ -59,6 +59,20 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     dataBlocked = true
   }
 
+  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
+  const writeGateLog = companyLogger(ctx, 'write-gate')
+  const guardOwner = Symbol('runtime-guard')
+  let ownsWriteBlock = false
+  const activateWriteBlock = (reason: string, reasonEn: string): void => {
+    if (blockCompanyWrites(reason, reasonEn, guardOwner)) {
+      ownsWriteBlock = true
+      writeGateLog.warn(`company-pack: write-gate blocked (${reasonEn})`)
+    }
+  }
+  const registerCleanup = (fn: () => void): void => {
+    if (typeof effect === 'function') effect.call(ctx, () => fn)
+  }
+
   const resolution = resolveWorkspace({ dshHome })
   if (resolution.savedProblem === 'corrupt') {
     warn(ctx, 'company-pack：最近 workspace 设置损坏（company/settings.json），已忽略；从项目目录启动或重新选择 workspace 会覆盖它')
@@ -72,6 +86,8 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
       : 'No workspace specified (DSH_COMPANY_HOME is empty, cwd is not a usable project directory, and no saved selection exists)'
     warn(ctx, `company-pack：${why}；本次不写 run bundle/身份/登记，也不取 lease。`
       + '在项目目录执行 `dsh --profile company`、设 DSH_COMPANY_HOME，或从侧栏选择 workspace。')
+    activateWriteBlock(why, whyEn)
+    registerCleanup(() => { if (ownsWriteBlock) unblockCompanyWrites(guardOwner) })
     return {
       dshHome,
       workspace: '',
@@ -90,21 +106,17 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
   // 2026-11-03 第六轮：此前 lease 在 workspace 解析之前取，无 workspace 也会在 home 根落锁文件，
   // 与 README/profile 的「无 workspace 时零写」相反。
   const leaseLog = companyLogger(ctx, 'lease')
-  const writeGateLog = companyLogger(ctx, 'write-gate')
   const lease = acquireCompanyLease(dshHome, new Date(), process.pid, (lostReason) => {
     leaseLog.warn(`company-pack: lease lost (${lostReason})`)
     writeGateLog.warn(`company-pack: write-gate blocked (${lostReason})`)
   })
-  const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
   let cleanup: () => void
   if (!lease.acquired) {
     warn(ctx, `company-pack：${lease.reason}；公司数据已停写（DSH 会话仍可用），先关掉另一个 writer`)
     block(`writer lease 被占用：${lease.reason}`, `Writer lease is held: ${lease.reasonEn}`)
-    const lockOwner = Symbol('runtime-guard-unacquired')
-    const ownsBlock = blockCompanyWrites(lease.reason, lease.reasonEn, lockOwner)
-    writeGateLog.warn(`company-pack: write-gate blocked (${lease.reasonEn})`)
+    activateWriteBlock(lease.reason, lease.reasonEn)
     cleanup = () => {
-      if (ownsBlock) unblockCompanyWrites(lockOwner)
+      if (ownsWriteBlock) unblockCompanyWrites(guardOwner)
     }
   } else {
     unblockCompanyWrites()
@@ -117,9 +129,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
       leaseLog.info(`company-pack: writer lease released (pid=${String(process.pid)})`)
     }
   }
-  if (typeof effect === 'function') {
-    effect.call(ctx, () => cleanup)
-  }
+  registerCleanup(cleanup)
 
   // 文档承诺的「最近选择」tier（README / profile / data-model）：解析到就记住，下次从别的 cwd 启动也能回到它。
   // 只在 lease 到手（未被停写）且来源不是 saved 时写；内容未变不重写（避免每次启动 mtime 抖动）。
@@ -135,11 +145,16 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
   const configured = resolution.workspace
   const check = validateCompanyHome(dshHome, configured)
   if (!check.ok) {
-    warn(ctx, `company-pack：workspace 落点不安全（${check.error}）；公司数据已停写`)
-    block(`workspace 落点不安全：${check.error}`, 'Unsafe workspace placement')
+    const reason = `workspace 落点不安全：${check.error}`
+    warn(ctx, `company-pack：${reason}；公司数据已停写`)
+    block(reason, 'Unsafe workspace placement')
+    activateWriteBlock(reason, 'Unsafe workspace placement')
   }
   if (!existsSync(configured)) {
     warn(ctx, `company-pack：workspace 不存在：${configured}；本次不写盘。`)
+    const reason = `workspace 不存在：${configured}`
+    const reasonEn = `Workspace does not exist: ${configured}`
+    activateWriteBlock(reason, reasonEn)
     return {
       dshHome,
       workspace: configured,
@@ -148,8 +163,8 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
       dataBlocked: true,
       bundleState: undefined,
       hasWorkspace: false,
-      blockedReason: `workspace 不存在：${configured}`,
-      blockedReasonEn: `Workspace does not exist: ${configured}`,
+      blockedReason: reason,
+      blockedReasonEn: reasonEn,
     }
   }
 
@@ -158,15 +173,18 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
   if (bundleState.status === 'corrupt') {
     warn(ctx, `company-pack：bundle.json 损坏，已保留原文件并停写公司数据（${bundleState.path}：${bundleState.error}）；`
       + `修好后重启，或从 home 身份备份恢复（${join(dshHome, 'company/identity')}/<bundle-id>.json，仅作恢复参考）`)
-    block(`bundle.json 损坏：${bundleState.error}`, `bundle.json is corrupt: ${bundleState.error}`)
+    const reason = `bundle.json 损坏：${bundleState.error}`
+    const reasonEn = `bundle.json is corrupt: ${bundleState.error}`
+    block(reason, reasonEn)
+    activateWriteBlock(reason, reasonEn)
   }
   if (bundleState.status === 'unsupported') {
     warn(ctx, `company-pack：bundle.json 是更高版本（v${String(bundleState.version)}，本包支持 v3），`
       + '已保留原文件并跳过身份/升级；请安装匹配的新版 pack，或从备份恢复 manifest')
-    block(
-      `bundle.json 版本不支持：v${String(bundleState.version)}（本包支持 v3）`,
-      `Unsupported bundle.json version: v${String(bundleState.version)} (this pack supports v3)`,
-    )
+    const reason = `bundle.json 版本不支持：v${String(bundleState.version)}（本包支持 v3）`
+    const reasonEn = `Unsupported bundle.json version: v${String(bundleState.version)} (this pack supports v3)`
+    block(reason, reasonEn)
+    activateWriteBlock(reason, reasonEn)
   }
   if (bundleState.status === 'legacy') {
     ctx.logger?.info?.('company-pack：检测到 v2 run bundle 身份；本次原地升级为 v3（旧文件备份 bundle.v2.json）')

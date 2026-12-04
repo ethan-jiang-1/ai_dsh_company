@@ -299,4 +299,42 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       },
     ])
   })
+
+  // 负例留证 2026-12-05：BUG-540 —— readPendingAcrossSessions 对 subagent 目标仅留裸 jumpTo 且无 resolveAttentionOpenTarget ⇒ 未加载 Lead 下点击子代理待办抛 unknown session，红；附带 targetSession 并解析结构化地址后绿。
+  it('BUG-540：readPendingAcrossSessions 与 resolveAttentionOpenTarget 为跨会话子代理保留父子地址与 mode', async () => {
+    const page: never = (async (req: { throughSeq: number }) => {
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
+        return { ok: true, value: { records: [{ event: { seq: 1, time: 100 } }], hasMore: false } }
+      }
+      return {
+        ok: true,
+        value: {
+          records: [{
+            event: {
+              seq: 1,
+              type: 'approval/asked',
+              time: 100,
+              data: { id: 'apr-b-1', toolName: 'request_signoff', reason: 'Approve B' },
+            },
+          }],
+          hasMore: false,
+        },
+      }
+    }) as never
+    const rebuilt = await readPendingAcrossSessions(page, [{
+      id: 'child-b',
+      address: { kind: 'subagent', parentSessionId: 'lead-b' as never, childSessionId: 'child-b' as never, mode: 'continuable' },
+    }])
+    expect(rebuilt.items[0]?.targetSession).toEqual({
+      parentSessionId: 'lead-b',
+      childSessionId: 'child-b',
+      mode: 'continuable',
+    })
+    const { resolveAttentionOpenTarget } = await import('../../../packages/company-pack/src/client/presence/attention-history.ts')
+    expect(resolveAttentionOpenTarget(rebuilt.items[0]!, {})).toEqual({
+      parentSessionId: 'lead-b',
+      childSessionId: 'child-b',
+      mode: 'continuable',
+    })
+  })
 })

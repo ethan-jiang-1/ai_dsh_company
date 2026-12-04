@@ -52,7 +52,7 @@ try {
 
 // 启动块收成 tools/lib/probe/probe-web.mjs（2026-10-10 卡）：spawn/fetch 注入（tools/lib 是 keyless
 // 纯逻辑缝）；rpcId 前缀 `e2e-` 由调用方传入，不推导。
-const { child, base, token } = await startWeb({ spawn, root: ROOT, home })
+const { child, base, token } = await startWeb({ spawn, root: ROOT, home, profile: 'company' })
 console.log(`web up: ${base}${DUAL ? '（--dual-gate 双门）' : ''}`)
 let browser
 try {
@@ -152,14 +152,26 @@ try {
     await page.getByRole('tab', { name: /^Chat$|^对话$/ }).waitFor({ timeout: 15_000 })
   }
 
-  // 打开右栏注意力面板（「待办」按钮；0.2.0 形态——面板 v2 等你处理/刚完成两段）。
+  // 打开右栏注意力面板（「作战室 -> 待办」role="tab"；W1 聚合页签形态）。
   const openAttentionPanel = async () => {
     const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/ })
-    if (await expand.count() > 0) await expand.first().click()
-    const todoTab = page.getByRole('button', { name: /^待办/ }).first()
+    if (await expand.count() > 0 && await expand.first().isVisible().catch(() => false)) {
+      await expand.first().click()
+    }
+    const list = page.getByRole('list', { name: /待办事项|Waiting/i })
+    if (await list.isVisible().catch(() => false)) return list
+    const opsTab = page.getByRole('tab', { name: /^作战室$|^Ops Hub$/i }).first()
+    if (await opsTab.count() > 0 && await opsTab.getAttribute('aria-selected') !== 'true') {
+      await opsTab.click()
+    } else if (await opsTab.count() === 0) {
+      const opsBtn = page.getByRole('button', { name: /^作战室|^Ops Hub/i }).first()
+      if (await opsBtn.count() > 0 && await opsBtn.isVisible().catch(() => false)) await opsBtn.click()
+    }
+    const todoTab = page.getByRole('tab', { name: /^待办$|^Attention$/i }).first()
     await todoTab.waitFor({ state: 'visible', timeout: 15_000 })
-    await todoTab.click()
-    const list = page.getByRole('list', { name: '待办事项' })
+    if (await todoTab.getAttribute('aria-selected') !== 'true') {
+      await todoTab.click()
+    }
     await list.waitFor({ state: 'visible', timeout: 20_000 })
     return list
   }

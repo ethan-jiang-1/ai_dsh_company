@@ -20,7 +20,7 @@ import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
-import { asSessionPageFace } from '../presence/attention-history.ts'
+import { asSessionPageFace, type AttentionOpenTarget } from '../presence/attention-history.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { makeContextWiring, type ContextWiringScoped } from '../wiring/context-wiring.ts'
 import { archivedSessionIdsFromContext } from '../data/workspace-text.ts'
@@ -139,8 +139,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             selectSection: (next: HqSection) => { hqSectionStore.select(next) },
             selectCultivationRole: (role: RoleId | null) => { hqSectionStore.selectCultivationRole(role) },
             returnToChat,
-            openSession: (sessionId: SessionId) => {
-              scoped.uiWorkspace.openSession(sessionId)
+            openSession: (target: AttentionOpenTarget) => {
+              scoped.uiWorkspace.openSession(target)
               scoped.layout.selectPanel(null)
             },
             startRoleSession: (roleId: RoleId) => {

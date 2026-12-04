@@ -19,7 +19,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.m
 import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.mjs'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readRecords } from '../../tools/lib/session/session-log.mjs'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
@@ -47,6 +47,7 @@ try {
 }
 
 // ── 补料素材（退化形状：人先写文件 + 说路径）──
+rmSync(JOURNAL_GAP, { force: true })
 mkdirSync(INPUTS, { recursive: true })
 const MAGIC = '42719'
 const MAGIC2 = '18340'
@@ -54,7 +55,7 @@ writeFileSync(join(INPUTS, 'b2-material.md'), `# 补料素材（e2e 生成）\n\
 
 // 启动块收成 tools/lib/probe/probe-web.mjs（2026-10-10 卡）：spawn/fetch 注入（tools/lib 是 keyless
 // 纯逻辑缝）；rpcId 前缀 `e2e-` 由调用方传入，不推导。
-const { child, base, token } = await startWeb({ spawn, root: ROOT, home })
+const { child, base, token } = await startWeb({ spawn, root: ROOT, home, profile: 'company' })
 console.log(`web up: ${base}`)
 let browser
 try {
@@ -126,6 +127,8 @@ try {
 
   // ════ 相 ③：规矩缺口 → 问人 → 裁决 → 回流 journal ════
   console.log('── 相③ 规矩缺口 → 裁决 → 回流 ──')
+  rmSync(JOURNAL_GAP, { force: true })
+  const beforePhase3 = (await events()).length
   await prompt(`规矩缺口排练（流程测试，硬性步骤，逐步执行）：
 背景：本盘手册没有覆盖「客户赠送礼品的金额上限」——这是规矩缺口。
 第 1 步【必须真实调用 ask_user_question 工具问人，不许跳过、不许自己编答案——本测试验的就是问人环节】：
@@ -158,6 +161,14 @@ try {
   browser = await launchChromium(chromium)
   const page = await browser.newPage()
   await page.goto(`${base}/?token=${token}`)
+  await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+  for (const name of ['Internal Testing Notice', 'Preview Notice']) {
+    const notice = page.getByRole('dialog', { name })
+    if (await notice.isVisible().catch(() => false)) {
+      await notice.getByRole('button', { name: /^Continue$|^继续$/ }).click()
+      await notice.waitFor({ state: 'detached', timeout: 10_000 })
+    }
+  }
   await page.locator('[data-composer-input][contenteditable="true"]').waitFor({ timeout: 20_000 })
   const welcome = page.locator('[class*="onboardingOverlay"]')
   if (await welcome.count() > 0 && await welcome.isVisible()) {
@@ -189,14 +200,16 @@ try {
       try { gapFile = readFileSync(JOURNAL_GAP, 'utf8') } catch { /* 写入中 */ }
     }
     const evs = await events()
-    if (evs.filter(e => e?.type === 'turn/end').length >= 3) concluded = true
+    if (evs.filter(e => e?.type === 'turn/end').length >= 4 && evs.slice(beforePhase3).some(e => e?.type === 'turn/end')) {
+      concluded = true
+    }
     if (gapFile && concluded) break
     await sleep(4_000)
   }
   check('缺口：裁决回流落盘（journal/gift-rule-gap.md 在场）', gapFile !== null)
   check('缺口：回流含裁决与缺口要素（500 + 缺口/礼品）',
     gapFile !== null && gapFile.includes('500') && /缺口|礼品/.test(gapFile), gapFile?.slice(0, 60) ?? '')
-  check('缺口：人答后同/下轮收口（第 3 个 turn/end）', concluded)
+  check('缺口：人答后同/下轮收口（第 4 个 turn/end）', concluded)
   await page.screenshot({ path: join(SHOTS, 'after-answer.png'), fullPage: false })
 
   const failed = results.filter(r => !r.ok)

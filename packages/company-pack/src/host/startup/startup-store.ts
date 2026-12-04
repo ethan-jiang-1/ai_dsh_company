@@ -10,11 +10,13 @@
  * 远端，读不到 pack；而走命令读会往会话日志里写 `command/run`（面板一打开就多一个命令条）。
  * 派生文件既无日志噪声，又与既有 `.dsh-company/` 读盘形状一致。
  */
-import { readdirSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { expandHomePath } from '@deepseek-ai/dsh-home-paths'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-import { readCompanyFile, readCompanyText, writeCompanyAtomic } from '../run-bundle/company-root.ts'
+import { hasSafeCompanyRoot } from '../run-bundle/paths.ts'
+import { writeCompanyAtomic, readCompanyFile, readCompanyText } from '../run-bundle/company-root.ts'
+import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import type { StartupSettingsProblem } from '../../lib/startup/startup-settings.ts'
 import {
   EMPTY_STARTUP_OPTIONS,
@@ -82,6 +84,24 @@ export function readStartupOptionsState(workspace: string): { readonly options: 
 /** 写项目策略（公司盘根/父目录安全 + 写 gate）。 */
 export function writeStartupSettings(workspace: string, settings: StartupSettings, lang: 'zh' | 'en' = 'zh'): void {
   writeCompanyAtomic(workspace, RUN_BUNDLE_PATHS.startup, serializeStartupSettings(settings), { lang })
+}
+
+/**
+ * 判断目录是否已是公司工作区根（含安全 `.dsh-company/` 且已有公司锚点目录/文件），
+ * 防止非公司项目盘或工作区子目录被静默创建 `.dsh-company/startup-options.json`（BUG-532）。
+ */
+export function hasSyncableCompanyRoot(workspace: string): boolean {
+  if (workspace === '' || isDangerousRoot(workspace)) return false
+  if (hasSafeCompanyRoot(workspace, false)) return true
+  const companyDir = join(workspace, RUN_BUNDLE_PATHS.root)
+  try {
+    const info = lstatSync(companyDir)
+    if (info.isSymbolicLink() || !info.isDirectory()) return false
+  } catch {
+    return false
+  }
+  return existsSync(join(workspace, RUN_BUNDLE_PATHS.manifest))
+    || existsSync(join(workspace, RUN_BUNDLE_PATHS.startup))
 }
 
 /** 写派生可选项（公司盘根/父目录安全 + 写 gate）。 */

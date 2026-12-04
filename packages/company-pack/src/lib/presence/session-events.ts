@@ -44,8 +44,10 @@ export interface SessionEventDataLike {
   readonly callId?: unknown
   readonly childId?: unknown
   readonly runId?: unknown
+  readonly seq?: unknown
   readonly name?: unknown
   readonly toolName?: unknown
+  readonly arguments?: unknown
   readonly outcome?: unknown
   readonly source?: EventSourceLike
   readonly error?: { readonly code?: unknown }
@@ -57,6 +59,8 @@ export interface SessionEventDataLike {
   }
   readonly member?: {
     readonly id?: unknown
+    readonly name?: unknown
+    readonly target?: unknown
     readonly phase?: unknown
   }
   readonly reason?: { readonly kind?: unknown }
@@ -128,14 +132,54 @@ export function subagentActivationChildId(data: SessionEventDataLike | null | un
 }
 
 /**
- * 从 `spawn_teammate` 的 `tool/result` JSON 载荷提取新创建成员 ID（`{"member":{"id":"..."}}`）。
+ * 从 `spawn_teammate` 的 `tool/result` JSON 载荷提取新创建成员标识：
+ * 真实 `tool-agent-team` 经 `modelMember()` 剥离内部 `id` 仅输出 `{"member":{"target":"..."}}`（BUG-524），
+ * 亦向后兼容旧载荷 `{"member":{"id":"..."}}`。
  */
 export function teammateActivationMemberId(data: SessionEventDataLike | null | undefined): string {
   const payload = firstTextJsonRecord(data?.message?.content)
   const member = payload?.member
   if (typeof member !== 'object' || member === null || Array.isArray(member)) return ''
-  const id = (member as { readonly id?: unknown }).id
-  return typeof id === 'string' && id !== '' ? id : ''
+  const record = member as { readonly id?: unknown; readonly target?: unknown }
+  if (typeof record.id === 'string' && record.id !== '') return record.id
+  return typeof record.target === 'string' && record.target !== '' ? record.target : ''
+}
+
+/** 判断 `tool/call(workflow)` 是否声明 `run_in_background: true`。 */
+export function isBackgroundWorkflowCall(data: SessionEventDataLike | null | undefined): boolean {
+  const args = data?.arguments
+  if (typeof args === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(args)
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        && (parsed as { readonly run_in_background?: unknown }).run_in_background === true
+    } catch {
+      return false
+    }
+  }
+  if (typeof args === 'object' && args !== null && !Array.isArray(args)) {
+    return (args as { readonly run_in_background?: unknown }).run_in_background === true
+  }
+  return false
+}
+
+/**
+ * 判断 `tool/result(workflow)` 是否为后台启动回执，并提取可选 `runId`：
+ * 兼容结构化 `{ kind: 'background', runId }` 与上游文本 `workflow "..." started in the background as job ...`。
+ */
+export function backgroundWorkflowResult(
+  data: SessionEventDataLike | null | undefined,
+): { readonly background: true; readonly runId?: string } | null {
+  const payload = firstTextJsonRecord(data?.message?.content)
+  if (payload?.kind === 'background') {
+    const runId = typeof payload.runId === 'string' && payload.runId !== '' ? payload.runId : undefined
+    return runId === undefined ? { background: true } : { background: true, runId }
+  }
+  const text = firstTextString(data?.message?.content)
+  if (text !== null && /\bstarted in the background\b/i.test(text)) {
+    return { background: true }
+  }
+  return null
 }
 
 /** 从 `user/message` 提取子代理终态通知的 `senderSessionId`（`source.kind === 'subagent-settled'`）。 */

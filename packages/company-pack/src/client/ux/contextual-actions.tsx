@@ -4,8 +4,9 @@
  * 2) `sidebar.right.tab.document.actions`：仅对 `.dsh-company/deliverables/.../final.md` 终稿注入动作，
  *    普通 Markdown（如 README.md / drafts）返回 `null`，绝不劫持原生文档预览。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
@@ -22,7 +23,14 @@ export function isDeliverableFinalMarkdown(absolutePath: string | undefined): bo
 }
 
 export interface ContextualOpenInjected {
-  readonly openCultivation: (context?: { readonly messageId?: string; readonly filePath?: string }) => void
+  readonly openCultivation: (context?: {
+    readonly sessionId?: string
+    readonly parentSessionId?: string
+    readonly mode?: 'continuable' | 'one-shot' | 'unknown'
+    readonly roleId?: string
+    readonly messageId?: string
+    readonly filePath?: string
+  }) => void
 }
 
 export type AssistantCultivateActionProps =
@@ -32,10 +40,23 @@ export type AssistantCultivateActionProps =
 
 type AssistantUseSessions = NonNullable<AssistantCultivateActionProps['useSessions']>
 
+type AssistantSessionEntryLike = {
+  readonly origin?: string
+  readonly parentId?: string
+  readonly parentSessionId?: string
+  readonly projectionValues?: Readonly<Record<string, unknown>>
+}
+
+const EMPTY_ASSISTANT_SESSIONS_SNAPSHOT: {
+  readonly byId: Record<string, AssistantSessionEntryLike | undefined>
+  readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> } | undefined>
+} = { byId: {}, projectionsBySession: {} }
+
 function emptyAssistantSessions<S>(sel: (state: {
+  readonly byId?: Record<string, AssistantSessionEntryLike | undefined>
   readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> } | undefined>
 }) => S): S {
-  return sel({ projectionsBySession: {} })
+  return sel(EMPTY_ASSISTANT_SESSIONS_SNAPSHOT)
 }
 
 /** 高管消息末尾「纠正 / 沉淀方法」按钮（仅公司角色会话展示，内嵌培养工坊与普通非公司会话自动隐藏）。 */
@@ -56,16 +77,55 @@ export function AssistantCultivateAction({
   const useSessionState: AssistantUseSessions = typeof useSessions === 'function'
     ? useSessions
     : (emptyAssistantSessions as unknown as AssistantUseSessions)
-  const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset)
-  const isCompanyRole = typeof presetRaw === 'string' && presetRaw in ROLE_COPY
-  if (embedded || !isCompanyRole) return null
+  // 分别选择 store 稳定引用再经 useMemo 派生（避免 inline selector 每次返回新对象在真实 useSyncExternalStoreWithSelector 下抖动）。
+  const projections = useSessionState(state => state.projectionsBySession)
+  const byId = useSessionState(state => (state as { readonly byId?: Record<string, AssistantSessionEntryLike | undefined> }).byId)
+  const sourceMeta = useMemo(() => {
+    const entry = byId?.[sessionId]
+    const parentId = typeof entry?.parentId === 'string' && entry.parentId !== ''
+      ? entry.parentId
+      : typeof entry?.parentSessionId === 'string' && entry.parentSessionId !== ''
+        ? entry.parentSessionId
+        : undefined
+    const parentTeam = parentId === undefined
+      ? undefined
+      : (projections?.[parentId as SessionId]?.values?.agentTeam ?? byId?.[parentId]?.projectionValues?.agentTeam) as {
+          readonly members?: ReadonlyArray<{ readonly id?: unknown; readonly name?: unknown }>
+        } | undefined
+    const teamMemberRole = parentTeam?.members?.find(m => m?.id === sessionId)?.name
+    const presetRaw = projections?.[sessionId]?.values.agentPreset
+      ?? entry?.projectionValues?.agentPreset
+      ?? teamMemberRole
+    const parentCatalog = parentId === undefined
+      ? undefined
+      : (projections?.[parentId as SessionId]?.values?.subagentCatalog ?? byId?.[parentId]?.projectionValues?.subagentCatalog)
+    let mode: 'continuable' | 'one-shot' | 'unknown' | undefined
+    if (parentId !== undefined && Array.isArray(parentCatalog)) {
+      const catEntry = parentCatalog.find(e => e !== null && typeof e === 'object' && (e as { id?: unknown }).id === sessionId) as { mode?: unknown } | undefined
+      mode = catEntry?.mode === 'continuable' || catEntry?.mode === 'one-shot' ? catEntry.mode : 'unknown'
+    }
+    return {
+      presetRaw,
+      parentId: entry?.origin === 'subagent' || parentId !== undefined ? parentId : undefined,
+      mode,
+    }
+  }, [projections, byId, sessionId])
+  const roleId = typeof sourceMeta.presetRaw === 'string' && sourceMeta.presetRaw in ROLE_COPY
+    ? sourceMeta.presetRaw
+    : undefined
+  if (embedded || roleId === undefined) return null
   return (
     <span className="wk-ux-action-wrap" data-company-assistant-action="cultivate">
       <Button
         size="sm"
         variant="ghost"
         title={t('assistantAction.cultivateTooltip')}
-        onClick={() => openCultivation({ messageId })}
+        onClick={() => openCultivation({
+          sessionId,
+          roleId,
+          ...(sourceMeta.parentId === undefined ? {} : { parentSessionId: sourceMeta.parentId, mode: sourceMeta.mode ?? 'unknown' }),
+          messageId,
+        })}
       >
         {t('assistantAction.cultivate')}
       </Button>

@@ -216,7 +216,7 @@ describe('companySessionPulse projection (W4)', () => {
       presentedCount: 1,
       lastTurnEnd: 'completed',
     })
-    expect(companySessionPulseDefinition.stateVersion).toBe(3)
+    expect(companySessionPulseDefinition.stateVersion).toBe(4)
     expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(view)).not.toThrow()
   })
@@ -403,5 +403,104 @@ describe('companySessionPulse projection (W4)', () => {
     })
     expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
     expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+  })
+
+  // 负例留证 2026-12-05：BUG-524 —— teammateActivationMemberId 只读 member.id（被 modelMember 剥离）且 team/member 在 hasPendingCall 下被丢弃 ⇒ spawn_teammate 返回后 activeDelegations 立即归零，以下用例红；映射 member.target 与预登记 member:<id> 后绿。BUG-524
+  it('BUG-524：spawn_teammate 真实序列（team/member + 剥离 id 的 member.target）维持 activeDelegations=1 直至 subagent-settled 归零', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'c1', name: 'spawn_teammate' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'team/member',
+      data: { member: { id: 'tm-1', name: 'cmo', phase: 'provisioning' } },
+    })
+    state = companySessionPulseDefinition.apply(state, { type: 'subagent/catalog', data: { childId: 'tm-1' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'team/member',
+      data: { member: { id: 'tm-1', name: 'cmo', phase: 'active' } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c1',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ member: { target: 'cmo', role: 'teammate', status: 'running' } }) }],
+        },
+      },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'user/message',
+      data: { source: { kind: 'subagent-settled', senderSessionId: 'tm-1' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+  })
+
+  // 负例留证 2026-12-05：BUG-525 —— turn/end 清掉全部 wf:* 后后台 workflow 的 worker 触发 subagent/catalog 漏入 child:* 且永不清理 ⇒ run-end 后 activeDelegations=2、delegationCount=3，本用例红；区分 bgwf:* 并登记 workflowChildren 后绿。BUG-525
+  it('BUG-525：后台 workflow 跨越 turn/end 保持 activeDelegations=1 且 worker subagent/catalog 在 run-end 后零泄漏', () => {
+    let state = companySessionPulseDefinition.init()
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/call',
+      data: { callId: 'c-wf', name: 'workflow', arguments: JSON.stringify({ run_in_background: true }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/run-start',
+      data: { runId: 'wf-1', name: 'audit' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-wf',
+          isError: false,
+          content: [{ type: 'text', text: 'workflow "audit" started in the background as job job-1.' }],
+        },
+      },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'turn/end',
+      data: { reason: { kind: 'completed' } },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/agent-start',
+      data: { runId: 'wf-1', seq: 1, childId: 'wf-c1' },
+    })
+    state = companySessionPulseDefinition.apply(state, { type: 'subagent/catalog', data: { childId: 'wf-c1' } })
+    state = companySessionPulseDefinition.apply(state, {
+      type: 'tool-workflow/agent-start',
+      data: { runId: 'wf-1', seq: 2, childId: 'wf-c2' },
+    })
+    state = companySessionPulseDefinition.apply(state, { type: 'subagent/catalog', data: { childId: 'wf-c2' } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool-workflow/agent-end', data: { runId: 'wf-1', seq: 1 } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool-workflow/agent-end', data: { runId: 'wf-1', seq: 2 } })
+    state = companySessionPulseDefinition.apply(state, { type: 'tool-workflow/run-end', data: { runId: 'wf-1' } })
+
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
+  })
+
+  // 负例留证 2026-12-05：BUG-526 —— 未保存并跳过 inheritedEventCount 前缀时，fork 子会话继承父会话在途问询/委派/终态导致计数永久非零 ⇒ 本用例红；跳过 seq < inheritedEventCount 后绿。BUG-526
+  it('BUG-526：fork 子会话跳过 seq < inheritedEventCount 的父会话继承前缀事件', () => {
+    let state = companySessionPulseDefinition.init({}, 3)
+    state = companySessionPulseDefinition.apply(state, { seq: 0, type: 'tool/call', data: { callId: 'q-1', name: 'ask_user_question' } })
+    state = companySessionPulseDefinition.apply(state, { seq: 1, type: 'subagent/catalog', data: { childId: 'c-1' } })
+    state = companySessionPulseDefinition.apply(state, { seq: 2, type: 'turn/end', data: { reason: { kind: 'completed' } } })
+    expect(companySessionPulseDefinition.wire.view(state)).toEqual({
+      revision: 0,
+      pendingSignoffs: 0,
+      activeDelegations: 0,
+      delegationCount: 0,
+      signoffCount: 0,
+      presentedCount: 0,
+    })
+
+    // 子会话自身新增事件（seq >= inheritedEventCount）正常累计
+    state = companySessionPulseDefinition.apply(state, { seq: 3, type: 'deliverables/presented', data: {} })
+    expect(companySessionPulseDefinition.wire.view(state).presentedCount).toBe(1)
   })
 })

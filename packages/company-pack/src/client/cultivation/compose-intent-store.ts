@@ -8,34 +8,66 @@ export type ComposeIntentTarget = 'hq' | 'sidebar'
 
 export interface ComposeIntent {
   readonly id: number
+  readonly sessionId?: string
+  readonly parentSessionId?: string
+  readonly mode?: 'continuable' | 'one-shot' | 'unknown'
+  readonly roleId?: string
   readonly messageId?: string
   readonly filePath?: string
   readonly target?: ComposeIntentTarget
 }
 
+export type ComposeIntentOutcome =
+  | { readonly id: number; readonly ok: true; readonly messageId?: string }
+  | { readonly id: number; readonly ok: false; readonly messageId?: string; readonly problem: string }
+
 export interface ComposeIntentStore {
-  publish(context?: { readonly messageId?: string; readonly filePath?: string; readonly target?: ComposeIntentTarget }): ComposeIntent
+  publish(context?: {
+    readonly sessionId?: string
+    readonly parentSessionId?: string
+    readonly mode?: 'continuable' | 'one-shot' | 'unknown'
+    readonly roleId?: string
+    readonly messageId?: string
+    readonly filePath?: string
+    readonly target?: ComposeIntentTarget
+  }): ComposeIntent
   get(): ComposeIntent | null
+  peekNextId?(): number
   consume(id: number): void
   clear(): void
   subscribe(listener: () => void): () => void
+  reportOutcome?(outcome: ComposeIntentOutcome): void
+  subscribeOutcome?(listener: (outcome: ComposeIntentOutcome) => void): () => void
+}
+
+function cleanText(value: string | undefined): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : undefined
 }
 
 export function createComposeIntentStore(): ComposeIntentStore {
   let seq = 0
   let current: ComposeIntent | null = null
   const listeners = new Set<() => void>()
+  const outcomeListeners = new Set<(outcome: ComposeIntentOutcome) => void>()
   const emit = (): void => {
     for (const listener of listeners) listener()
   }
   return {
     publish(context) {
-      const messageId = context?.messageId?.trim()
-      const filePath = context?.filePath?.trim()
+      const sessionId = cleanText(context?.sessionId)
+      const parentSessionId = cleanText(context?.parentSessionId)
+      const roleId = cleanText(context?.roleId)
+      const messageId = cleanText(context?.messageId)
+      const filePath = cleanText(context?.filePath)
       const next: ComposeIntent = {
         id: ++seq,
-        ...(messageId === undefined || messageId === '' ? {} : { messageId }),
-        ...(filePath === undefined || filePath === '' ? {} : { filePath }),
+        ...(sessionId === undefined ? {} : { sessionId }),
+        ...(parentSessionId === undefined ? {} : { parentSessionId }),
+        ...(context?.mode === undefined ? {} : { mode: context.mode }),
+        ...(roleId === undefined ? {} : { roleId }),
+        ...(messageId === undefined ? {} : { messageId }),
+        ...(filePath === undefined ? {} : { filePath }),
         ...(context?.target === undefined ? {} : { target: context.target }),
       }
       current = next
@@ -43,6 +75,7 @@ export function createComposeIntentStore(): ComposeIntentStore {
       return next
     },
     get: () => current,
+    peekNextId: () => seq + 1,
     consume(id) {
       if (current?.id !== id) return
       current = null
@@ -56,6 +89,13 @@ export function createComposeIntentStore(): ComposeIntentStore {
     subscribe(listener) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
+    },
+    reportOutcome(outcome) {
+      for (const listener of Array.from(outcomeListeners)) listener(outcome)
+    },
+    subscribeOutcome(listener) {
+      outcomeListeners.add(listener)
+      return () => { outcomeListeners.delete(listener) }
     },
   }
 }

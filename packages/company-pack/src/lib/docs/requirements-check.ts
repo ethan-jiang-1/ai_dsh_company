@@ -17,6 +17,7 @@
  * 2026-11-14：文档结构行判据（平台归一化 + 围栏 + HTML 注释）与 `/prd check` 共用
  * `markdown-shape.ts`——BOM 不再让合法文档「缺头」，围栏/注释里的示例不再进编号索引（BUG-160/162）。
  */
+import { isRecord } from '../shared/guards.ts'
 import { normalizeDocument, scanDocument, scanDocumentDetailed, splitTableRow } from './markdown-shape.ts'
 import { yamlScalarOrProblem, type YamlScalarProblem } from './yaml-scalar.ts'
 
@@ -276,18 +277,39 @@ function jsonLedgerDefinitions(rel: string, text: string, layer: Layer, errors: 
     const index = lines.findIndex(line => line.includes(`"${id}"`))
     return index === -1 ? 1 : index + 1
   }
+  const ledgerError = (): void => {
+    errors.push(tr(`${rel} 的 json 账本不可解析`, `${rel}: the JSON ledger is unparsable`))
+  }
   let parsed: unknown
   try {
     parsed = JSON.parse(block.content)
   } catch {
-    errors.push(tr(`${rel} 的 json 账本不可解析`, `${rel}: the JSON ledger is unparsable`))
+    ledgerError()
+    return []
+  }
+  if (!isRecord(parsed)) {
+    ledgerError()
     return []
   }
   const definitions: Definition[] = []
   if (layer === 'MRD') {
-    const root = (parsed as { mrd?: { opportunities?: unknown } }).mrd
-    const opportunities = Array.isArray(root?.opportunities) ? root.opportunities : []
+    const rawMrd = parsed.mrd
+    if (rawMrd !== undefined && !isRecord(rawMrd)) {
+      ledgerError()
+      return []
+    }
+    const root = rawMrd as { opportunities?: unknown } | undefined
+    const rawOpps = root?.opportunities
+    if (rawOpps !== undefined && !Array.isArray(rawOpps)) {
+      ledgerError()
+      return []
+    }
+    const opportunities = Array.isArray(rawOpps) ? rawOpps : []
     for (const item of opportunities) {
+      if (!isRecord(item)) {
+        ledgerError()
+        continue
+      }
       const record = item as { id?: unknown; status?: unknown; recommendation?: unknown }
       const id = typeof record.id === 'string' ? record.id : ''
       if (!ID_PATTERN.test(id) || idKind(id) !== 'MR') {
@@ -309,9 +331,24 @@ function jsonLedgerDefinitions(rel: string, text: string, layer: Layer, errors: 
       })
     }
   } else {
-    const root = (parsed as { prd?: { requirements?: unknown } }).prd
-    const requirements = Array.isArray(root?.requirements) ? (root.requirements as readonly JsonRequirement[]) : []
-    for (const item of requirements) {
+    const rawPrd = parsed.prd
+    if (rawPrd !== undefined && !isRecord(rawPrd)) {
+      ledgerError()
+      return []
+    }
+    const root = rawPrd as { requirements?: unknown } | undefined
+    const rawReqs = root?.requirements
+    if (rawReqs !== undefined && !Array.isArray(rawReqs)) {
+      ledgerError()
+      return []
+    }
+    const requirements = Array.isArray(rawReqs) ? rawReqs : []
+    for (const rawItem of requirements) {
+      if (!isRecord(rawItem)) {
+        ledgerError()
+        continue
+      }
+      const item = rawItem as JsonRequirement
       const id = typeof item.id === 'string' ? item.id : ''
       if (!ID_PATTERN.test(id) || idKind(id) !== 'REQ') {
         errors.push(tr(`${rel} 的需求条目 id 非法：${String(item.id)}`, `${rel}: invalid requirement id ${String(item.id)}`))
@@ -332,6 +369,10 @@ function jsonLedgerDefinitions(rel: string, text: string, layer: Layer, errors: 
       })
       const acceptance = Array.isArray(item.acceptance) ? item.acceptance : []
       for (const criterion of acceptance) {
+        if (!isRecord(criterion)) {
+          ledgerError()
+          continue
+        }
         const entry = criterion as { id?: unknown }
         const acId = typeof entry.id === 'string' ? entry.id : ''
         if (!AC_PATTERN.test(acId)) {

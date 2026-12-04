@@ -4,7 +4,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
-import type { SessionPageFace } from '../presence/attention-history.ts'
+import type { AttentionOpenTarget, SessionPageFace } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import { companyMotionAddress } from '../ux/company-resources.tsx'
@@ -75,8 +75,8 @@ const TAB_REGISTRATIONS = [
         attention: data.attention,
         pageHistory: data.pageHistory,
         leadOf: data.leadOf,
-        openSession: (sessionId: SessionId) => {
-          scoped.uiWorkspace.openSession(sessionId)
+        openSession: (target: AttentionOpenTarget) => {
+          scoped.uiWorkspace.openSession(target)
           data.returnToMain?.()
         },
         openMember: data.openMember,

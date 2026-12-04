@@ -18,6 +18,8 @@ import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { listCompanyDraftsAt, readCompanyFileAt, resolveCompanySegments, verifyCompanySubpathAt, type CompanyDraftList, type CompanyFileRead } from '../run-bundle/company-root.ts'
+import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
+import { isInside } from '../fs/safe-file.ts'
 import { parseDeliveryMode, validateDeliveryRules } from '../../lib/docs/delivery-check.ts'
 import { checkRequirements, numberingMarker, numberingVocabularyError, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../lib/docs/prd-check.ts'
@@ -78,7 +80,7 @@ type DeliverablePathInspection =
     readonly relInsideCompany: string
   }
 
-function inspectDeliverablePath(path: string, cwd: string | undefined): DeliverablePathInspection {
+function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): DeliverablePathInspection {
   const normPath = path.replaceAll('\\', '/')
   const isAbs = normPath.startsWith('/') || /^[A-Za-z]:\//.test(normPath)
   const rawNonEmpty = normPath.split('/').filter(part => part !== '' && part !== '.')
@@ -165,6 +167,25 @@ function inspectDeliverablePath(path: string, cwd: string | undefined): Delivera
     companyRoot,
     relInsideCompany,
   }
+}
+
+function inspectDeliverablePath(path: string, cwd: string | undefined): DeliverablePathInspection {
+  const lexical = inspectLexicalDeliverablePath(path, cwd)
+  if (lexical.kind !== 'non-deliverable') return lexical
+  const normPath = path.replaceAll('\\', '/')
+  const isAbs = normPath.startsWith('/') || /^[A-Za-z]:\//.test(normPath)
+  if (!isAbs && cwd === undefined) return lexical
+  // BUG-528：tool-present 经 fs.resolve 解引用目录/文件软链并落账；当词法路径未命中 .dsh-company 时，
+  // 还原物理解引用路径再判，防止工作区内软链绕过交付闸门。
+  const physical = resolvePhysicalPath(path, cwd ?? '/')
+  const physInspected = inspectLexicalDeliverablePath(physical, undefined)
+  if (physInspected.kind === 'non-deliverable') return lexical
+  const anchorBase = cwd === undefined ? undefined : (findCompanyWorkspaceRoot(cwd, false) ?? resolvePhysicalPath('.', cwd))
+  if (anchorBase !== undefined && !isInside(anchorBase, physical)) {
+    const slug = physInspected.kind === 'target' || physInspected.kind === 'unsafe' ? physInspected.slug : 'deliverables'
+    return { kind: 'unsafe', slug, reason: '交付物路径经由符号链接逃出了当前工作区' }
+  }
+  return physInspected
 }
 
 /** 从呈现路径里解出 `<workspace>/.dsh-company/deliverables/<slug>`；不是公司的成品路径 → undefined。 */
@@ -333,11 +354,17 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
         if (layerError !== null) {
           reqErrors.push(layerError)
         } else if (reqDocs.length > 0 && !isCustomLayeredProductType(typeResolution.rules)) {
-          const reqResult = deps.checkReq(
-            { meta: { rel: 'meta.md', text: meta.text }, docs: reqDocs },
-            buildReqCheckOptions(typeResolution.rules),
-          )
-          if (!reqResult.ok) reqErrors.push(...reqResult.errors)
+          try {
+            const reqResult = deps.checkReq(
+              { meta: { rel: 'meta.md', text: meta.text }, docs: reqDocs },
+              buildReqCheckOptions(typeResolution.rules),
+            )
+            if (!reqResult.ok) reqErrors.push(...reqResult.errors)
+          } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error)
+            deps.logger?.warn?.(`prd-gate: req check failed slug=${target.slug} error=${msg}`)
+            reqErrors.push(`/req check failed (${msg})`)
+          }
         }
       }
     }

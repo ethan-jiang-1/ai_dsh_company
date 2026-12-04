@@ -11,10 +11,13 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { checkVerdictText, fixVerdictText, normalizeVerdictBody } from '../../lib/docs/verdict-hash.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { plainFileProblem } from '../fs/safe-file.ts'
-import { companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
+import { companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 
 export interface VerdictHashToolOptions {
   readonly workspace?: string | undefined
+  readonly dataBlocked?: boolean | undefined
+  readonly blockedReason?: string | undefined
+  readonly blockedReasonEn?: string | undefined
   readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'> | undefined
 }
 
@@ -112,9 +115,12 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
       try {
         const current = readFileSync(target, 'utf8')
         if (action === 'fix') {
-          const blocked = companyWriteBlockReasonEn()
-          if (blocked !== null) {
-            return { ok: false, note: `Company data writes are paused (${blocked}).` }
+          const liveBlocked = companyWriteBlockReason()
+          if (options.dataBlocked === true || liveBlocked !== null) {
+            const reason = liveBlocked !== null
+              ? (companyWriteBlockReasonEn() ?? liveBlocked)
+              : (options.blockedReasonEn ?? options.blockedReason ?? 'workspace writes paused')
+            return { ok: false, note: `Company data writes are paused (${reason}).` }
           }
           const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
           writeFileSync(target, updated, 'utf8')

@@ -350,6 +350,23 @@ describe('host catalog', () => {
     expect(auditRelPath(root, '/tmp/elsewhere/final.md').warning).toBeDefined()
   })
 
+  // 负例留证 2026-12-05：BUG-530 —— auditRelPath 对 companyHome 与 rawPath 未做盘根 canonicalPath 对账 ⇒ 工作区路径含 symlink 别名（如 macOS /tmp vs /private/tmp）时双向误拒，本用例红；仅对盘根前缀 canonicalPath 对账后绿。BUG-530
+  it('BUG-530：auditRelPath 在 symlink 别名工作区根（如 /tmp vs /private/tmp）下双向接受合法 final.md', async () => {
+    const { symlinkSync, realpathSync } = await import('node:fs')
+    const realWs = workspace()
+    deliverable(realWs)
+    const canonWs = realpathSync(realWs)
+    const aliasParent = workspace()
+    const aliasWs = join(aliasParent, 'ws-alias')
+    symlinkSync(canonWs, aliasWs)
+    const rel = `${RUN_BUNDLE_PATHS.deliverables}/2026-10-25-alpha/final.md`
+
+    expect(auditRelPath(aliasWs, join(canonWs, rel))).toEqual({ rel })
+    expect(auditRelPath(canonWs, join(aliasWs, rel))).toEqual({ rel })
+    // 盘外路径即使含相同后缀仍被拒绝
+    expect(auditRelPath(canonWs, join(aliasParent, 'other', rel)).warning).toBeDefined()
+  })
+
   it('setPresentedAudit：true 同时写 path+slug；false 只认精确 path；账本可回读', () => {
     const root = workspace()
     deliverable(root)

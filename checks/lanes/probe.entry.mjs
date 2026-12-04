@@ -174,7 +174,7 @@ async function askInNewSession(base, cookie, role, ask) {
 const failures = []
 let passCount = 0
 
-const { child, base, token } = await startWeb({ spawn, root: ROOT, home, port: PORT })
+const { child, base, token } = await startWeb({ spawn, root: ROOT, home, port: PORT, profile: 'company' })
 try {
   const cookie = await companyCookie({ fetch, base, token, onEmptyCookie: 'throw' })
   rpcFactory = companyRpc({ fetch, base, cookie, prefix: 'probe-', dumpBodyOnError: true })

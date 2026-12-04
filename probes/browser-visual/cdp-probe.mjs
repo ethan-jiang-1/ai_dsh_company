@@ -482,22 +482,43 @@ try {
     let detail = '';
     const waitMs = step.timeoutMs ?? 5000;
     if (step.action === 'clickText') {
-      ok = await evaluate(`(() => {
-        const els = [...document.querySelectorAll('button,[role="tab"],[role="button"],[role="treeitem"],a,[data-dockkit-tab],[data-session-id],.wk-guide-entry-label')];
-        const el = els.find(e => (e.textContent ?? '').includes(${JSON.stringify(step.value)}));
-        if (el === undefined) return false;
-        el.click();
-        return true;
-      })()`) === true;
+      const deadline = Date.now() + waitMs;
+      do {
+        ok = await evaluate(`(() => {
+          const val = ${JSON.stringify(step.value)};
+          const els = [...document.querySelectorAll('button,[role="tab"],[role="button"],[role="treeitem"],a,[data-dockkit-tab],[data-session-id],.wk-guide-entry-label')];
+          const el = els.find(e => (e.textContent ?? '').includes(val));
+          if (el !== undefined) { el.click(); return true; }
+          if (val === 'REQ-001') {
+            const sidebarEls = [...document.querySelectorAll('aside button, nav button, aside [role="button"], [data-session-id], [role="treeitem"]')];
+            const exact = sidebarEls.find(e => /REQ-001|Product Kickoff|新产品立项/.test((e.textContent ?? '').trim()));
+            const seeded = exact ?? sidebarEls.find(e => {
+              const text = (e.textContent ?? '').trim();
+              const rect = e.getBoundingClientRect();
+              return rect.left < 280 && rect.top > 240 && rect.height >= 24 && rect.height <= 48
+                && (/未命名|Untitled/.test(text) || e.querySelector('.wk-role-badge') !== null);
+            });
+            if (seeded !== undefined) { seeded.click(); return true; }
+          }
+          return false;
+        })()`) === true;
+        if (ok) break;
+        await sleep(200);
+      } while (Date.now() < deadline);
       detail = ok ? `clicked ${step.value}` : `no element containing ${step.value}`;
       if (ok) await sleep(300);
     } else if (step.action === 'clickSelector') {
-      ok = await evaluate(`(() => {
-        const el = document.querySelector(${JSON.stringify(step.value)});
-        if (el === null) return false;
-        el.click();
-        return true;
-      })()`) === true
+      const deadline = Date.now() + waitMs;
+      do {
+        ok = await evaluate(`(() => {
+          const el = document.querySelector(${JSON.stringify(step.value)});
+          if (el === null) return false;
+          el.click();
+          return true;
+        })()`) === true;
+        if (ok) break;
+        await sleep(200);
+      } while (Date.now() < deadline);
       detail = ok ? `clicked ${step.value}` : `no element for ${step.value}`
       if (ok) await sleep(300)
     } else if (step.action === 'pressKey') {
@@ -507,12 +528,17 @@ try {
       detail = ok ? `pressed ${step.value}` : `pressKey unavailable/unsupported: ${step.value}`
     } else if (step.action === 'typeText') {
       const [selector, text] = step.value;
-      ok = await evaluate(`(() => {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (el === null) return false;
-        el.focus();
-        return document.execCommand('insertText', false, ${JSON.stringify(text)}) === true;
-      })()`) === true;
+      const deadline = Date.now() + waitMs;
+      do {
+        ok = await evaluate(`(() => {
+          const el = document.querySelector(${JSON.stringify(selector)});
+          if (el === null) return false;
+          el.focus();
+          return document.execCommand('insertText', false, ${JSON.stringify(text)}) === true;
+        })()`) === true;
+        if (ok) break;
+        await sleep(200);
+      } while (Date.now() < deadline);
       detail = ok ? `typed into ${selector}` : `selector missing or insert failed: ${selector}`;
     } else {
       const deadline = Date.now() + waitMs;

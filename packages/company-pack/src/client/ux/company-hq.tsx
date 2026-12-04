@@ -33,7 +33,9 @@ import {
   HISTORY_PAGE_MESSAGES,
   historyCandidates,
   readPendingAcrossSessions,
+  resolveAttentionOpenTarget,
   subagentHistoryTargets,
+  type AttentionOpenTarget,
   type CandidateSession,
   type HistoryTarget,
   type PendingAcrossSessions,
@@ -152,7 +154,7 @@ export interface CompanyHqInjected {
   readonly selectSection: (next: HqSection) => void
   readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
   readonly returnToChat: () => void
-  readonly openSession: (sessionId: SessionId) => void
+  readonly openSession: (target: AttentionOpenTarget) => void
   readonly startRoleSession?: ((roleId: RoleId) => void) | undefined
   readonly openRoleProfile?: ((roleId: RoleId) => void) | undefined
   readonly startStarterMotion?: ((roleId: RoleId, prompt: string) => void) | undefined
@@ -423,9 +425,10 @@ function HqCultivationWorkshop({
         await Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
         return
       }
-      const sessionRename = (ref as { readonly binding?: { readonly session?: { readonly rename?: (title: string) => Promise<unknown> } } } | undefined)?.binding?.session?.rename
+      const boundSession = (ref as { readonly binding?: { readonly session?: { readonly rename?: (title: string) => Promise<unknown> } } } | undefined)?.binding?.session
+      const sessionRename = boundSession?.rename
       if (typeof sessionRename === 'function') {
-        await Promise.resolve(sessionRename(workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
+        await Promise.resolve(sessionRename.call(boundSession, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
       }
     }
 
@@ -468,6 +471,8 @@ function HqCultivationWorkshop({
             reference = undefined
             // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
             if (cancelled) return
+            // BUG-534：清掉 stale key 会把 hasStoredKey 翻 false，须先标记本轮已接管创建以免 re-render 自取消。
+            setStartedSession(storageKey)
             safeStorageRemove(storageKey)
           }
         }
@@ -502,7 +507,10 @@ function HqCultivationWorkshop({
       } catch (error) {
         try { reference?.release() } catch { /* intentional-fallback: already released */ }
         reference = undefined
-        if (!cancelled) safeStorageRemove(storageKey)
+        if (!cancelled) {
+          setStartedSession(storageKey)
+          safeStorageRemove(storageKey)
+        }
         throw error
       }
     }
@@ -973,7 +981,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 size="sm"
                                 variant="ghost"
                                 aria-label={`${t('hq.openSession')}: ${formatAttentionWhat(item, t)}`}
-                                onClick={() => { openSession((item.jumpTo || primaryId || '') as SessionId) }}
+                                onClick={() => {
+                                  openSession(resolveAttentionOpenTarget(
+                                    item,
+                                    byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
+                                    projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+                                    primaryId,
+                                  ))
+                                }}
                               >
                                 {t('hq.openSession')}
                               </Button>

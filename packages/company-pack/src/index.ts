@@ -3,8 +3,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { existsSync, lstatSync, readFileSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute, join, relative } from 'node:path'
 import { registerSignoffTool } from './host/commands/signoff-tool.ts'
 import { registerVerdictHashTool } from './host/commands/verdict-hash-tool.ts'
 import { registerWorkspaceDoors } from './host/workspace/workspace-doors.ts'
@@ -73,7 +73,7 @@ import { readCompanyLeaseStatus } from './host/run-bundle/lease.ts'
 import { validateHostConfig } from './host/run-bundle/config.ts'
 import { companyLogger, installCompanyHostLogger } from './host/logging/host-observability.ts'
 import { staleWorkspacePaths, staleWorkspacePathsFromRegistry, type WorkspaceRegistryLike } from './host/workspace/workspace-registry.ts'
-import { canonicalPath } from './host/run-bundle/paths.ts'
+import { canonicalPath, findCompanyWorkspaceRoot, hasSafeCompanyRoot } from './host/run-bundle/paths.ts'
 
 /** Host half registers tools, approval and the cultivation command family. */
 export const inject = ['tools', 'approval', 'commands', 'workspaceRegistry']
@@ -109,7 +109,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   // 工具描述/回执随公司语言（BUG-367）：必须在 language 之后注册。
   registerSignoffTool(ctx, { language })
   const workspace = runtime.workspace
-  registerVerdictHashTool(ctx, { workspace, language })
   const hasWorkspace = workspace !== ''
   const dataBlocked = runtime.dataBlocked || !hasWorkspace
   const blockedReason = runtime.blockedReason
@@ -121,6 +120,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     ...(blockedReason === undefined ? {} : { blockedReason }),
     ...(blockedReasonEn === undefined ? {} : { blockedReasonEn }),
   }
+  registerVerdictHashTool(ctx, { workspace, dataBlocked, ...blockedFields, language })
 
   const ledgerForWorkspace = !runtime.dataBlocked
     ? createPresentedLedgerOpener(ctx, runtime.dshHome)
@@ -237,23 +237,6 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     },
   })
 
-  const isPlainDir = (target: string): boolean => {
-    try {
-      const info = lstatSync(target)
-      return !info.isSymbolicLink() && info.isDirectory()
-    } catch {
-      return false
-    }
-  }
-
-  const hasSafeCompanyRoot = (dir: string, requireKb: boolean): boolean => {
-    if (dir === '' || isDangerousRoot(dir)) return false
-    const companyDir = join(dir, '.dsh-company')
-    if (!isPlainDir(companyDir)) return false
-    if (requireKb) return isPlainDir(join(companyDir, 'kb'))
-    return isPlainDir(join(companyDir, 'kb')) || isPlainDir(join(companyDir, 'deliverables'))
-  }
-
   const syncSecondaryCompanyWorkspace = async (targetPath: string): Promise<void> => {
     if (runtime.dataBlocked || companyWriteBlockReason() !== null) return
     const cwd = canonicalPath(targetPath)
@@ -335,14 +318,9 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   const resolveEventWorkspace = (session: unknown): string => {
     const rawCwd = (session as { readonly header?: { readonly cwd?: unknown } } | undefined)?.header?.cwd
     if (typeof rawCwd === 'string' && rawCwd !== '' && !isDangerousRoot(rawCwd)) {
-      let cursor = canonicalPath(rawCwd)
-      while (cursor !== '' && !isDangerousRoot(cursor)) {
-        if (hasWorkspace && cursor === workspace) return workspace
-        if (hasSafeCompanyRoot(cursor, false)) return cursor
-        const parent = dirname(cursor)
-        if (parent === cursor) break
-        cursor = parent
-      }
+      const found = findCompanyWorkspaceRoot(rawCwd, false)
+      if (found !== undefined) return found
+      if (hasWorkspace && canonicalPath(rawCwd) === workspace) return workspace
       return ''
     }
     return hasWorkspace ? workspace : ''

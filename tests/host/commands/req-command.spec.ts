@@ -580,4 +580,16 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
       rmSync(outside, { recursive: true, force: true })
     }
   })
+
+  // 负例留证 2026-12-05：BUG-543 —— json-ledger 为 `null` 时 /req check 直接抛未捕获 TypeError ⇒ 本用例红；补 isRecord 守卫与 try/catch 后返回可读 error。BUG-543
+  it('BUG-543：json-ledger 含 null 时 /req check 返回结构化 error 而不抛出未捕获 TypeError', async () => {
+    const { workspace, cleanup } = fixture(['mrd.md'], 'slug: demo\nnumbering: identity\ndeliveryMode: project-services\n')
+    try {
+      writeFileSync(join(workspace, '.dsh-company/deliverables/2026-11-07-demo/drafts/mrd.md'), '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n')
+      const res = await mount(workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(res.kind).toBe('error')
+    } finally {
+      cleanup()
+    }
+  })
 })

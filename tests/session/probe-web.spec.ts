@@ -34,8 +34,9 @@ function fakeSpawn() {
 
 const BANNER = 'dsh web: http://127.0.0.1:43219/?token=TOKEN-abc_123\n'
 
+// 负例留证 2026-12-05：BUG-537 —— startWeb() 缺省走 `web` profile 而非 `company` ⇒ 4 条车道在仅装 company profile 的干净 home 下全部 Unknown agent preset 失败，红；对齐 `'company'` 缺省并保留 `profile: 'web'` 显式回归后绿。
 describe('startWeb：进程参数与 banner 解析', () => {
-  it('argv 与 cwd 保持现有字面量（process.execPath / --import tsx/esm / bin.ts web / -- --port 0 --no-open）', async () => {
+  it('省略 profile 时默认使用 --profile company（产品入口对齐）', async () => {
     const { spawn, calls, emit } = fakeSpawn()
     const started = startWeb({ spawn, root: '/repo', home: '/repo/runtime/harness-home' })
     emit(BANNER)
@@ -44,7 +45,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
     const [program, argv, options] = calls[0]
     expect(program).toBe(process.execPath)
     expect(argv).toEqual([
-      '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', 'web', '--', '--port', '0', '--no-open',
+      '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', '--profile', 'company', '--', '--port', '0', '--no-open',
     ])
     expect(options.cwd).toBe('/repo')
     expect(port).toBe(43219)
@@ -52,18 +53,27 @@ describe('startWeb：进程参数与 banner 解析', () => {
     expect(base).toBe('http://127.0.0.1:43219')
   })
 
-  it('给出 profile 时用 --profile <name> 替代 web 子命令（preset-smoke 走 dev 默认的 company）', async () => {
+  it('显式传 profile: "web" 时使用 web 子命令；传其它 profile 时用 --profile <name>', async () => {
     const { spawn, calls, emit } = fakeSpawn()
-    const started = startWeb({ spawn, root: '/repo', profile: 'company' })
+    const webStarted = startWeb({ spawn, root: '/repo', profile: 'web' })
     emit(BANNER)
-    await started
+    await webStarted
     expect(calls[0][1]).toEqual([
+      '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', 'web',
+      '--', '--port', '0', '--no-open',
+    ])
+
+    const custom = fakeSpawn()
+    const companyStarted = startWeb({ spawn: custom.spawn, root: '/repo', profile: 'company' })
+    custom.emit(BANNER)
+    await companyStarted
+    expect(custom.calls[0][1]).toEqual([
       '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', '--profile', 'company',
       '--', '--port', '0', '--no-open',
     ])
   })
 
-  it('给出 patch 时在 web 后插 --patch <path>，并在基础环境上叠加额外键与 DSH_HOME（team-concurrency 读屏障用例）', async () => {
+  it('给出 patch 时在 boot target 后插 --patch <path>，并在基础环境上叠加额外键与 DSH_HOME（team-concurrency 读屏障用例）', async () => {
     const { spawn, calls, emit } = fakeSpawn()
     const started = startWeb({
       spawn, root: '/repo', home: '/repo/h', patch: '/tmp/barrier.patch.yml',
@@ -74,7 +84,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
     const [program, argv, options] = calls[0]
     expect(program).toBe(process.execPath)
     expect(argv).toEqual([
-      '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', 'web',
+      '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', '--profile', 'company',
       '--patch', '/tmp/barrier.patch.yml', '--', '--port', '0', '--no-open',
     ])
     expect(options.env).toEqual({ KEEP: 'yes', DSH_PROBE_BARRIER_DIR: '/tmp/bd', DSH_HOME: '/repo/h' })
@@ -82,7 +92,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
 
   it('patch 接受数组：逐个插 --patch（replay-smoke 的场景 patch + PRESET_PATCHES 组合）', async () => {
     const { spawn, calls, emit } = fakeSpawn()
-    const started = startWeb({ spawn, root: '/repo', patch: ['/p/scene.yml', '/p/cEO.yml', '/p/cfo.yml'], port: 43210 })
+    const started = startWeb({ spawn, root: '/repo', profile: 'web', patch: ['/p/scene.yml', '/p/cEO.yml', '/p/cfo.yml'], port: 43210 })
     emit(BANNER)
     await started
     expect(calls[0][1]).toEqual([

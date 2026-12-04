@@ -353,7 +353,13 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
         }
       }
       const checkOptions = buildReqCheckOptions(rules, tr)
-      const result = check({ docs, ...(metaText === undefined ? {} : { meta: { rel: 'meta.md', text: metaText } }) }, checkOptions)
+      let result: ReturnType<typeof check>
+      try {
+        result = check({ docs, ...(metaText === undefined ? {} : { meta: { rel: 'meta.md', text: metaText } }) }, checkOptions)
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error)
+        return { kind: 'error' as const, text: tr(`Numbering check failed (${parsed.slug}): ${msg}`, `Numbering check failed (${parsed.slug}): ${msg}`) }
+      }
       if (result.skipped) {
         return { kind: 'success' as const, text: tr(`编号校验跳过（${parsed.slug}）：旧动议只读豁免（skipped）——${result.reason}。`, `Numbering check skipped (${parsed.slug}): legacy motion read-only exemption (skipped) — ${result.reason}.`) }
       }

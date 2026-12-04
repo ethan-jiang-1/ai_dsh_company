@@ -29,10 +29,10 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 | 关切域 | 核心目录 | 职责与架构边界 |
 |---|---|---|
 | **启动与公司盘** | `run-bundle/` · `workspace/` | workspace 解析（`DSH_COMPANY_HOME` → cwd → 最近选择 → picker）；首启只补缺（`planBootstrap`/`applyBootstrap`）、编制回填、v3 `bundle-manifest`、单 writer `lease`、DSH `workspaceRegistry` 登记与搬家体检 |
-| **提示词、策略与语言** | `prompt/` · `startup/` · `language/` | T0 手册注入（`handbook.ts`，排非角色 preset）、workflow/delegation 合同、语言策略；`startup.json` → `startup-options.json` 派生与 watch、`createPresetHealth` 点名 broken；`settings.describe()` 桥接 `zh`/`en` |
-| **委派与座位** | `delegation/` | 根会话被团队 shadow 时补 `list_subagents`/`send_to_subagent`（`delegation-control`）、workflow 后台 durable 视图、`subagent_retry` 同步重试、turn 终态投影，及拦 support 调团队工具的 `team-seat-guard` |
-| **账本、目录与培养** | `ledger/` · `cultivation/` | home 级 `presented` 账本（`presented-domain`/`presented-ledger`），监听 `deliverables/presented` 重建 `deliverables-index.json` 与 `exports/`；`cultivation_propose`、`/cultivation`、方法层迁移与撤销日志 |
-| **命令、签字与基础件** | `commands/` · `fs/` · `logging/` | `/req` `/prd`（含 `present` 前 `prd-gate`）`/delivery` `/deliverables` `/company-settings` `/company-diagnostics`；双语 `request_signoff`；安全文件判据、`workspace-fence` 读围栏与有界轮转日志 |
+| **提示词、策略与语言** | `prompt/` · `startup/` · `language/` | T0 手册、`startup.json`→`options` watch、`createPresetHealth` 与语言桥接 |
+| **委派与座位** | `delegation/` | team-shadow 补齐控制、后台 workflow、同步重试、turn 终态投影与 seat 守卫 |
+| **账本、目录与培养** | `ledger/` · `cultivation/` | home 级 `presented` 账本、目录重建、`cultivation_propose`、`/cultivation` 与撤销日志 |
+| **命令、签字与件** | `commands/` · `fs/` · `logging/` | `/req` `/prd`（`prd-gate`）`/delivery` `/deliverables`、签字、`workspace-fence` 与轮转日志 |
 
 ## 3. Lib 共享纯逻辑域（`src/lib/`）
 
@@ -51,5 +51,6 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 
 - **不写死用户盘事实**：`content/` 为只读源，`.dsh-company/` 只补缺不覆盖（[bootstrap-payload](../../notes/implemented/architecture/2026-11-20-bootstrap-plan-payload-contract.md)）；方法层与 `presented` 账本留 `$DSH_HOME/company/`（[data-model.md](./data-model.md)）。
 - **无 workspace 零写入**：boot 未解析到合法 workspace 时 `dataBlocked` 成立，公司数据写面全阻断。
-- **公司会话读不出工作区**：公司角色与 support 的 fs 读写限工作区或白名单根（pack/方法层/附件/有效 wiki），越界 `deny`（[workspace-fence](../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md)）。
+- **公司会话不出区**：读写限会话锚点或白名单根（pack/方法/附件/wiki），禁 `cd` 与软链逃逸（[fence](../../notes/implemented/architecture/2026-12-01-workspace-read-fence.md) · [anchor](../../notes/implemented/architecture/2026-12-05-workspace-anchor-and-physical-path-guards.md)）。
+- **实时 preset 重挂**：`injectEachAgent` 监听 'tools/change' 重挂实时 preset 注入（[recompose](../../notes/implemented/architecture/2026-12-05-inject-each-agent-live-recompose.md)）。
 - **双编译面产物**：`src/index.ts`、`src/host/`、`src/lib/` 经 `tsc -b` + `tsdown` 出 `lib/index.js`（[bootstrap.md](../guides/bootstrap.md)）。

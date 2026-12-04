@@ -20,6 +20,7 @@ import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { companyLogger, recordCompanySessionTrace } from '../logging/host-observability.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
+import { findCompanyWorkspaceRoot, resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 
 const COMPANY_ROLE_SET = new Set(['ceo', 'cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'])
@@ -141,16 +142,8 @@ interface ParsedDeliverableTarget {
   readonly absPath: string | undefined
 }
 
-function parseDeliverableTarget(rawPath: string, cwd: string | undefined): ParsedDeliverableTarget | undefined {
-  let absPath: string | undefined
-  if (isAbsolute(rawPath)) absPath = resolve(rawPath)
-  else if (typeof cwd === 'string' && cwd.trim() !== '') absPath = resolve(cwd, rawPath)
-
-  // Lexical `.` / `..` normalization prevents traversal bypasses such as `drafts/../final.md` or `./final.md`
-  const norm = (absPath !== undefined
-    ? absPath.replaceAll('\\', '/')
-    : posix.normalize(rawPath.replaceAll('\\', '/'))
-  ).replace(/\/+/g, '/')
+function matchNormalizedDeliverable(normPath: string, absPath: string | undefined): ParsedDeliverableTarget | undefined {
+  const norm = normPath.replaceAll('\\', '/').replace(/\/+/g, '/')
   const marker = `${RUN_BUNDLE_PATHS.deliverables.toLowerCase()}/`
   const idx = norm.toLowerCase().indexOf(marker)
   if (idx === -1) return undefined
@@ -162,6 +155,25 @@ function parseDeliverableTarget(rawPath: string, cwd: string | undefined): Parse
   const isFinal = parts.length === 2 && leaf === 'final.md'
   const draftFile = parts.length === 3 && leaf === 'drafts' ? (parts[2] as string).toLowerCase() : undefined
   return { slug, isFinal, draftFile, absPath }
+}
+
+function parseDeliverableTarget(rawPath: string, cwd: string | undefined): ParsedDeliverableTarget | undefined {
+  let absPath: string | undefined
+  if (isAbsolute(rawPath)) absPath = resolve(rawPath)
+  else if (typeof cwd === 'string' && cwd.trim() !== '') absPath = resolve(cwd, rawPath)
+
+  // BUG-536：fs-local 落盘会解引用软链；先按物理解引用路径匹配真实目标，再回退词法归一化路径（防 `drafts/cmo.md -> ../final.md` 或 `notes.md -> final.md` 绕过）。
+  if (absPath !== undefined) {
+    const physical = resolvePhysicalPath(rawPath, cwd ?? absPath)
+    if (physical !== absPath) {
+      const physMatch = matchNormalizedDeliverable(physical, physical)
+      if (physMatch !== undefined) return physMatch
+    }
+    return matchNormalizedDeliverable(absPath, absPath)
+  }
+
+  // Lexical `.` / `..` normalization prevents traversal bypasses such as `drafts/../final.md` or `./final.md`
+  return matchNormalizedDeliverable(posix.normalize(rawPath.replaceAll('\\', '/')), undefined)
 }
 
 /**
@@ -244,9 +256,17 @@ export function evaluateCompanyComplianceGuard(
     const normalized = canonicalRoleName(rawName) ?? rawName.trim().toLowerCase()
 
     if (preset === 'ceo') {
-      const orgPath = typeof cwd === 'string' && cwd.trim() !== ''
-        ? resolve(cwd, RUN_BUNDLE_PATHS.kb, 'org.md')
+      // BUG-527：优先锚定不可变 session.header.cwd 所属公司盘根，防止 `cd` 切出工作区后误读外部/回退编制。
+      const headerCwd = exec.agent?.session?.header?.cwd
+      const headerOrgRoot = typeof headerCwd === 'string' && headerCwd.trim() !== ''
+        ? (findCompanyWorkspaceRoot(headerCwd, true)
+          ?? (fileExists(resolve(headerCwd, RUN_BUNDLE_PATHS.kb, 'org.md')) ? headerCwd : undefined))
         : undefined
+      const fallbackRoot = typeof cwd === 'string' && cwd.trim() !== ''
+        ? (findCompanyWorkspaceRoot(cwd, true) ?? cwd)
+        : undefined
+      const orgRoot = headerOrgRoot ?? fallbackRoot
+      const orgPath = orgRoot === undefined ? undefined : resolve(orgRoot, RUN_BUNDLE_PATHS.kb, 'org.md')
       const orgText = orgPath === undefined ? undefined : readText(orgPath)
       const allowedRoster = parseOrgRosterDirectReports(orgText)
       if (!allowedRoster.has(normalized)) {
@@ -276,6 +296,7 @@ export function registerComplianceGuards(ctx: Context): void {
 
     scope.effect(() => tools.guard((exec) => {
       const targetAgent = exec.agent ?? agent
+      const livePreset = composedPresetOf(targetAgent.ctx) ?? composedPresetOf(scope) ?? preset
       let membership: { readonly role?: string; readonly name?: string } | undefined
       try {
         const teams = targetAgent.ctx.get('agentTeams') as AgentTeamsReader | undefined
@@ -286,17 +307,17 @@ export function registerComplianceGuards(ctx: Context): void {
         )
       }
       const liveCwd = resolveLiveAgentCwd(targetAgent, ctx)
-      const denial = evaluateCompanyComplianceGuard(preset, { ...exec, agent: targetAgent }, {
+      const denial = evaluateCompanyComplianceGuard(livePreset, { ...exec, agent: targetAgent }, {
         ...(membership === undefined ? {} : { membership }),
         ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
       })
       if (denial !== undefined) {
         recordCompanySessionTrace(targetAgent.session, 'plugin:company/compliance-guard', {
           tool: exec.name,
-          preset,
+          preset: livePreset,
           reason: denial.slice(0, 200),
         }, guardLog)
-        guardLog.warn(`company-pack: compliance-guard denied tool="${exec.name}" preset="${preset}": ${denial}`)
+        guardLog.warn(`company-pack: compliance-guard denied tool="${exec.name}" preset="${livePreset}": ${denial}`)
       }
       return denial
     }))

@@ -15,7 +15,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import { COMPANY_NS, defaultCompanyT, type CompanyT } from '../locales.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyDataInjected } from '../data/use-company-data.ts'
-import type { SessionPageFace } from '../presence/attention-history.ts'
+import type { AttentionOpenTarget, SessionPageFace } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { AttentionTab } from './AttentionTab.tsx'
@@ -45,7 +45,7 @@ const fallbackHubT = defaultCompanyT
 
 export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
   readonly attention: AttentionRegistry
-  readonly openSession: (sessionId: SessionId) => void
+  readonly openSession: (target: AttentionOpenTarget) => void
   readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
   readonly openMemberAside?: ((sessionId: SessionId, memberId: string) => void) | undefined
   readonly pageHistory: SessionPageFace

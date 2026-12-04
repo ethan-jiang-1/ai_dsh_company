@@ -53,14 +53,15 @@ export function registerTeamSeatGuard(ctx: Context): void {
     if (tools?.guard === undefined) return
     const seatLog = companyLogger(ctx, 'seat-guard')
     scope.effect(() => tools.guard((exec) => {
-      const denial = supportTeamDenial(preset, exec.name)
-      if (denial !== undefined && preset !== undefined) {
+      const livePreset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx) ?? preset
+      const denial = supportTeamDenial(livePreset, exec.name)
+      if (denial !== undefined && livePreset !== undefined) {
         recordCompanySessionTrace(agent.session, 'plugin:company/seat-guard', {
           tool: exec.name,
-          preset,
+          preset: livePreset,
           reason: 'support-seat-no-team',
         }, seatLog)
-        seatLog.warn(`company-pack: seat-guard denied tool="${exec.name}" for support preset="${preset}"`)
+        seatLog.warn(`company-pack: seat-guard denied tool="${exec.name}" for support preset="${livePreset}"`)
       }
       return denial
     }))

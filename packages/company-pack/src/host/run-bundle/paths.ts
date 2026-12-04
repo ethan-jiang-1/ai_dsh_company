@@ -5,10 +5,60 @@
  * 语义：存在的路径走 `realpath`（解符号链接），不存在的退 `resolve`（只做绝对化）。
  * 为什么住 host/：用了 `node:fs`，不能进 lib/（lib 会被编进浏览器叶，TS2591 已实证）。
  */
-import { realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { lstatSync, realpathSync } from 'node:fs'
+import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
+import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 
 /** 规范路径：能 realpath 就 realpath，否则 resolve。 */
 export function canonicalPath(path: string): string {
   try { return realpathSync(path) } catch { return resolve(path) }
+}
+
+/**
+ * 逐段物理解析：每一步都先 realpath 当前段，再处理下一段；`..` 回退的是物理父目录。
+ * 用于路径围栏与交付物闸门，防止 `<ws>/link/../secret` 或工作区内软链绕过词法路径检查。
+ */
+export function resolvePhysicalPath(path: string, base: string): string {
+  const absoluteBase = isAbsolute(base) ? base : resolve(base)
+  const joined = isAbsolute(path) ? path : `${absoluteBase}/${path}`
+  const volumeRoot = parse(joined).root
+  const segments = joined.slice(volumeRoot.length).split(/[\\/]/).filter(segment => segment !== '' && segment !== '.')
+  let current = volumeRoot
+  for (const segment of segments) {
+    if (segment === '..') { current = dirname(current); continue }
+    const next = join(current, segment)
+    try { current = realpathSync(next) } catch { current = next }
+  }
+  return current
+}
+
+function isPlainDir(target: string): boolean {
+  try {
+    const info = lstatSync(target)
+    return !info.isSymbolicLink() && info.isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** 判断目录是否为非危险根、含非软链 `.dsh-company/` 的合法公司工作区根。 */
+export function hasSafeCompanyRoot(dir: string, requireKb = false): boolean {
+  if (dir === '' || isDangerousRoot(dir)) return false
+  const companyDir = join(dir, '.dsh-company')
+  if (!isPlainDir(companyDir)) return false
+  if (requireKb) return isPlainDir(join(companyDir, 'kb'))
+  return isPlainDir(join(companyDir, 'kb')) || isPlainDir(join(companyDir, 'deliverables'))
+}
+
+/** 从任意目录或其子目录向上定位所属安全公司工作区根；找不到返回 undefined。 */
+export function findCompanyWorkspaceRoot(startDir: string, requireKb = false): string | undefined {
+  if (startDir.trim() === '' || isDangerousRoot(startDir)) return undefined
+  let cursor = canonicalPath(startDir)
+  while (cursor !== '' && !isDangerousRoot(cursor)) {
+    if (hasSafeCompanyRoot(cursor, requireKb)) return cursor
+    const parent = dirname(cursor)
+    if (parent === cursor) break
+    cursor = parent
+  }
+  return undefined
 }

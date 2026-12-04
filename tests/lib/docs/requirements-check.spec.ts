@@ -539,4 +539,24 @@ describe('多层传递覆盖与切片/表解析边界（BUG-491/492/504/505）',
     expect(emptyList.layers).toEqual([])
     expect(emptyList.errors.some(e => e.includes('layers'))).toBe(true)
   })
+
+  // 负例留证 2026-12-05：BUG-543 —— jsonLedgerDefinitions 对 json-ledger `null` / `[null]` 直接读取 parsed.mrd / item.id 抛 TypeError ⇒ 本用例红；补齐 isRecord 守卫后绿。BUG-543
+  it('BUG-543：json-ledger 顶层 null / 非对象或含 null 数组项返回结构化错误而不抛 TypeError', () => {
+    const nullRoot = checkRequirements({
+      meta: meta(['slug: m-null', 'layers: [MRD]', 'numbering: identity']),
+      docs: docs(['mrd.md', '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n']),
+    })
+    expect(nullRoot.ok).toBe(false)
+    expect(nullRoot.errors.length).toBeGreaterThan(0)
+
+    const nullElem = checkRequirements({
+      meta: meta(['slug: m-null-arr', 'layers: [MRD, PRD]', 'numbering: identity']),
+      docs: docs(
+        ['mrd.md', '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{"mrd":{"opportunities":[null]}}\n```\n'],
+        ['prd.md', '---\nlayer: PRD\ndefinition: json-ledger\n---\n\n```json\n{"prd":{"requirements":[null]}}\n```\n'],
+      ),
+    })
+    expect(nullElem.ok).toBe(false)
+    expect(nullElem.errors.length).toBeGreaterThan(0)
+  })
 })

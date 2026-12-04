@@ -8,7 +8,7 @@
  * ③ `wiki` 带「先读 index 再钻页」的用法提示，且按指针位置分三档（A4：内可写 / 外只读 / 失效警示）；
  * ④ 文本不是静态快照：同一设置对象重复取词结果一致（活读由注册处 thunk 保证）。
  */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -169,17 +169,25 @@ describe('registerStartupSettings', () => {
     } finally { rmSync(ws, { recursive: true, force: true }) }
   })
 
-  it('会话 cwd 优先于 boot workspace：section 读 cwd 那份，不读 boot 盘', () => {
+  it('会话 cwd 优先于 boot workspace：section 读 cwd 那份，不读 boot 盘；仅合法公司 cwd 触发 sync', () => {
     const boot = workspaceWithSettings()
-    const cwd = mkdtempSync(join(tmpdir(), 'startup-prompt-cwd-'))
+    const nonCompanyCwd = mkdtempSync(join(tmpdir(), 'startup-prompt-noncompany-'))
+    const companyCwd = mkdtempSync(join(tmpdir(), 'startup-prompt-cwd-'))
+    mkdirSync(join(companyCwd, '.dsh-company', 'kb'), { recursive: true })
     try {
-      const { sections, synced, fire } = mount(boot, cwd)
-      fire()
-      expect(synced).toEqual([cwd])
-      expect(sections[0]?.text()).toBe('')
+      const nonCompany = mount(boot, nonCompanyCwd)
+      nonCompany.fire()
+      expect(nonCompany.synced).toEqual([])
+      expect(nonCompany.sections[0]?.text()).toBe('')
+
+      const initialized = mount(boot, companyCwd)
+      initialized.fire()
+      expect(initialized.synced).toEqual([companyCwd])
+      expect(initialized.sections[0]?.text()).toBe('')
     } finally {
       rmSync(boot, { recursive: true, force: true })
-      rmSync(cwd, { recursive: true, force: true })
+      rmSync(nonCompanyCwd, { recursive: true, force: true })
+      rmSync(companyCwd, { recursive: true, force: true })
     }
   })
 
@@ -330,5 +338,42 @@ describe('registerStartupSettings', () => {
       expect(sections).toHaveLength(0)
       expect(syncCalls).toEqual([])
     } finally { rmSync(ws, { recursive: true, force: true }) }
+  })
+
+  // 负例留证 2026-12-05：BUG-532 —— registerStartupSettings 对不含 .dsh-company 的普通 Git 目录或工作区子目录无条件调用 watch.sync ⇒ 静默建出 <dir>/.dsh-company/startup-options.json，本用例红；收紧公司根校验后绿。
+  it('BUG-532：非公司普通目录与公司工作区子目录打开 ceo 会话不得静默创建 .dsh-company/startup-options.json', async () => {
+    const { StartupOptionsWatch } = await import('../../../packages/company-pack/src/host/startup/startup-watch.ts')
+    const boot = mkdtempSync(join(tmpdir(), 'startup-532-boot-'))
+    const normalRepo = mkdtempSync(join(tmpdir(), 'startup-532-repo-'))
+    const subdir = join(boot, 'packages', 'app')
+    mkdirSync(join(boot, '.dsh-company', 'kb'), { recursive: true })
+    mkdirSync(subdir, { recursive: true })
+    const watch = new StartupOptionsWatch()
+    try {
+      for (const cwd of [normalRepo, subdir]) {
+        const listeners = new Map<string, ((payload: unknown) => void)[]>()
+        const ctx = {
+          logger: { warn: () => {} },
+          on: (name: string, listener: (payload: unknown) => void) => { listeners.set(name, [...(listeners.get(name) ?? []), listener]) },
+        }
+        const agent = {
+          session: { header: { cwd } },
+          ctx: {
+            get: (name: string) => name === 'agentPresets' ? { composedPreset: () => 'ceo' } : undefined,
+            inject: (_deps: readonly string[], cb: (scope: unknown) => void) => {
+              cb({ systemPrompt: { section: () => () => {} } })
+              return { dispose: async () => {} }
+            },
+          },
+        }
+        registerStartupSettings(ctx as never, boot, { watch, writable: true })
+        for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
+        expect(existsSync(join(cwd, '.dsh-company'))).toBe(false)
+      }
+    } finally {
+      watch.dispose()
+      rmSync(boot, { recursive: true, force: true })
+      rmSync(normalRepo, { recursive: true, force: true })
+    }
   })
 })

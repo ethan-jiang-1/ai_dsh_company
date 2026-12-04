@@ -145,4 +145,16 @@ describe('StartupOptionsWatch', () => {
       expect(fake.listeners.size).toBe(0)
     } finally { watch.dispose() }
   })
+
+  // 负例留证 2026-12-05：BUG-532 —— StartupOptionsWatch.sync 未检验工作区是否已有合法公司根就直接写 startup-options.json ⇒ 非公司目录被动建出 .dsh-company；跳过非公司根后绿。
+  it('BUG-532：StartupOptionsWatch.sync 对未初始化的非公司目录跳过，不建 .dsh-company/', () => {
+    const plain = temp()
+    const watch = new StartupOptionsWatch()
+    try {
+      expect(watch.sync(plain)).toBeNull()
+      expect(readStartupOptions(plain).productTypes).toEqual([])
+      const { existsSync } = process.getBuiltinModule('node:fs')
+      expect(existsSync(join(plain, '.dsh-company'))).toBe(false)
+    } finally { watch.dispose() }
+  })
 })

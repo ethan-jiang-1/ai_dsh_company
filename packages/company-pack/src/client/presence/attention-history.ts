@@ -132,8 +132,18 @@ export async function readPendingAcrossSessions(
       const read = await readSessionEvents(page, target, signal)
       if (read === undefined) return { ok: false }
       // 审批 + 问询一起重建（BUG-319）：只重建审批会让「等你的事」在刷新后少一半。
+      const targetSession = typeof target !== 'string' && target.address.kind === 'subagent'
+        ? {
+            parentSessionId: String(target.address.parentSessionId),
+            childSessionId: String(target.address.childSessionId),
+            mode: target.address.mode ?? 'unknown',
+          }
+        : undefined
       const asks = pendingAsks(read.events, sessionId)
-      return { ok: true, items: asks.items, capped: asks.capped, truncated: read.windowTruncated }
+      const items = targetSession === undefined
+        ? asks.items
+        : asks.items.map(item => ({ ...item, targetSession }))
+      return { ok: true, items, capped: asks.capped, truncated: read.windowTruncated }
     } catch {
       return { ok: false }
     }
@@ -295,4 +305,73 @@ export function subagentCatalogLabels(
   }
   for (const summary of Object.values(byId)) inspectCatalog(summary?.projectionValues?.subagentCatalog)
   return labels
+}
+
+/** 跳转目标：普通会话为裸 SessionId；跨会话子代理须带 `{ parentSessionId, childSessionId, mode }`（BUG-540）。 */
+export type AttentionOpenTarget = SessionId | {
+  readonly parentSessionId: SessionId
+  readonly childSessionId: SessionId
+  readonly mode: 'continuable' | 'one-shot' | 'unknown'
+}
+
+function catalogModeOf(catalogRaw: unknown, childId: string): 'continuable' | 'one-shot' | 'unknown' {
+  if (!Array.isArray(catalogRaw)) return 'unknown'
+  for (const rawEntry of catalogRaw) {
+    if (rawEntry === null || typeof rawEntry !== 'object') continue
+    const entry = rawEntry as SubagentCatalogEntryLike
+    if (entry.id !== childId) continue
+    return entry.mode === 'continuable' || entry.mode === 'one-shot' ? entry.mode : 'unknown'
+  }
+  return 'unknown'
+}
+
+/** 把待办项解析为 `uiWorkspace.openSession` 可直接打开的会话或子代理结构化地址（BUG-540）。 */
+export function resolveAttentionOpenTarget(
+  item: Pick<AttentionItem, 'jumpTo' | 'targetSession'>,
+  byId: Readonly<Record<string, CandidateSession | undefined>>,
+  projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+  fallbackSessionId?: string,
+): AttentionOpenTarget {
+  if (item.targetSession !== undefined) {
+    return {
+      parentSessionId: item.targetSession.parentSessionId as SessionId,
+      childSessionId: item.targetSession.childSessionId as SessionId,
+      mode: item.targetSession.mode ?? 'unknown',
+    }
+  }
+  const targetId = item.jumpTo || fallbackSessionId || ''
+  if (targetId === '') return targetId as SessionId
+  const direct = byId[targetId]
+  const directParent = typeof direct?.parentId === 'string' && direct.parentId !== ''
+    ? direct.parentId
+    : typeof direct?.parentSessionId === 'string' && direct.parentSessionId !== ''
+      ? direct.parentSessionId
+      : undefined
+  if (directParent !== undefined) {
+    const parentCatalog = projectionsBySession?.[directParent]?.values?.subagentCatalog
+      ?? byId[directParent]?.projectionValues?.subagentCatalog
+    return {
+      parentSessionId: directParent as SessionId,
+      childSessionId: targetId as SessionId,
+      mode: catalogModeOf(parentCatalog, targetId),
+    }
+  }
+  for (const [parentId, summary] of Object.entries(byId)) {
+    const catalog = projectionsBySession?.[parentId]?.values?.subagentCatalog
+      ?? summary?.projectionValues?.subagentCatalog
+    if (!Array.isArray(catalog)) continue
+    for (const rawEntry of catalog) {
+      if (rawEntry === null || typeof rawEntry !== 'object') continue
+      const entry = rawEntry as SubagentCatalogEntryLike
+      if (entry.id === targetId && entry.external !== true && entry.mode !== 'external') {
+        const mode = entry.mode === 'continuable' || entry.mode === 'one-shot' ? entry.mode : 'unknown'
+        return {
+          parentSessionId: parentId as SessionId,
+          childSessionId: targetId as SessionId,
+          mode,
+        }
+      }
+    }
+  }
+  return targetId as SessionId
 }

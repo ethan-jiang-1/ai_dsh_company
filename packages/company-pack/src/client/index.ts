@@ -264,7 +264,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
     composeIntentStore,
     toastSource: s1ToastSource,
     attentionObservable: switchableAttention,
-    openHq: (section, options) => { s3.openHq(section, options) },
+    openHq: (section) => { s3.openHq(section) },
   })
 }
 

@@ -34,6 +34,13 @@ export type AttentionWhatToken =
   | { readonly kind: 'question-missing' }
   | { readonly kind: 'question-multi'; readonly first: string; readonly count: number }
 
+/** 子会话跨会话跳转所需的持久化地址载荷（BUG-540）。 */
+export interface AttentionSubagentTarget {
+  readonly parentSessionId: string
+  readonly childSessionId: string
+  readonly mode?: 'continuable' | 'one-shot' | 'unknown'
+}
+
 /** 一条注意力条目（面板行）。 */
 export interface AttentionItem {
   readonly kind: AttentionKind
@@ -63,6 +70,8 @@ export interface AttentionItem {
   readonly time: number
   /** 一键跳转目标会话 id。 */
   readonly jumpTo: string
+  /** 跨会话子代理待办的结构化父子地址（BUG-540：避免对未加载 Lead 传裸 childId）。 */
+  readonly targetSession?: AttentionSubagentTarget
 }
 
 /** 远端观察者登记的挂起项（client 入口维护生命周期，读模型只消费）。 */

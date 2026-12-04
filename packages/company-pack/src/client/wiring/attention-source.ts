@@ -82,15 +82,53 @@ function collectExcludedSessionIds(
   return excluded
 }
 
-/** 从会话快照选出用于定位当前工作区的基准会话（优先 mainView 且未归档/非 standard，其次非 subagent 会话）。 */
+/** 把任意 subagent 会话 ID 沿 parentId 链归一到持有 cwd 的根会话；孤立或被排除时返回 undefined（BUG-535）。 */
+function normalizeRootSessionId(
+  byId: SessionsSnapshotLike['byId'],
+  id: string,
+  excludedIds: ReadonlySet<string>,
+): string | undefined {
+  const visited = new Set<string>()
+  let currentId: string | undefined = id
+  while (currentId !== undefined && !visited.has(currentId)) {
+    visited.add(currentId)
+    const entry: SessionsSnapshotLike['byId'][string] = byId[currentId]
+    if (entry === undefined) return currentId
+    const parentId: string | undefined = typeof entry.parentId === 'string' && entry.parentId !== ''
+      ? entry.parentId
+      : typeof entry.parentSessionId === 'string' && entry.parentSessionId !== ''
+        ? entry.parentSessionId
+        : undefined
+    if (entry.origin === 'subagent' || parentId !== undefined) {
+      if (parentId !== undefined) {
+        currentId = parentId
+        continue
+      }
+      return undefined
+    }
+    return excludedIds.has(entry.id) ? undefined : entry.id
+  }
+  return undefined
+}
+
+/** 从会话快照选出用于定位当前工作区的基准根会话（主视图 subagent 先沿 parentId 归一，BUG-535）。 */
 function pickBaseSessionId(
   byId: SessionsSnapshotLike['byId'],
   excludedIds: ReadonlySet<string>,
 ): string | undefined {
   const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => s !== undefined && !excludedIds.has(s.id))
   const main = entries.find(s => (s.retainedBy?.mainView ?? 0) > 0)
-  if (main !== undefined) return main.id
-  return entries.find(s => s.origin !== 'subagent')?.id ?? entries[0]?.id
+  if (main !== undefined) {
+    const normalized = normalizeRootSessionId(byId, main.id, excludedIds)
+    if (normalized !== undefined) return normalized
+  }
+  const nonSub = entries.find(s => s.origin !== 'subagent' && s.parentId === undefined && s.parentSessionId === undefined)
+  if (nonSub !== undefined) return nonSub.id
+  for (const entry of entries) {
+    const normalized = normalizeRootSessionId(byId, entry.id, excludedIds)
+    if (normalized !== undefined) return normalized
+  }
+  return undefined
 }
 
 function scanPlanFromSnapshot(

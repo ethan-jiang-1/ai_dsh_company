@@ -697,4 +697,29 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
       expect(created).toMatchObject({ kind: 'error' })
     })
   })
+
+  // 负例留证 2026-12-05：BUG-542 —— nodeCultivationStorage.removeMethod 缺少 assertCompanyWritesAllowed() 且 cultivationCommandHandlerInner 只查 boot dataBlocked 不查运行时 companyWriteBlockReason() ⇒ 运行中激活 write-gate 后 revoke <slug> --orphan 与 removeMethod 仍删除方法目录，本用例红；补全写守卫与命令入口校验后绿。
+  it('BUG-542：运行时 write-gate 阻断时 revoke --orphan 与 removeMethod 均拦截且不得删除方法目录', async () => {
+    const { nodeCultivationStorage } = await import('../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts')
+    const { blockCompanyWrites, CompanyWriteBlockedError, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const methodDir = join(methods, 'ceo', 'orphan-method')
+      mkdirSync(methodDir, { recursive: true })
+      writeFileSync(join(methodDir, 'SKILL.md'), '# orphan\n')
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+
+      blockCompanyWrites('运行中丢锁', 'Runtime lease lost')
+      try {
+        const res = await invokeCultivation(command, 'ceo', workspace, 'revoke orphan-method --orphan')
+        expect(res).toMatchObject({ kind: 'error' })
+        expect(res.text).toContain('公司数据已停写')
+        expect(existsSync(methodDir)).toBe(true)
+
+        expect(() => nodeCultivationStorage.removeMethod(methods, 'ceo', 'orphan-method')).toThrow(CompanyWriteBlockedError)
+        expect(existsSync(methodDir)).toBe(true)
+      } finally {
+        unblockCompanyWrites()
+      }
+    })
+  })
 })

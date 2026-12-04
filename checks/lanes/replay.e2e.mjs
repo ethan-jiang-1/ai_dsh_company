@@ -273,6 +273,7 @@ async function driveScenario({ patchSource, env, tasks }) {
       spawn: (...args) => (child = spawn(...args)),
       root: ROOT,
       home: join(runRoot, '.dsh'),
+      profile: 'web',
       env: {
         ...process.env,
         DSH_AGENTS_HOME: join(runRoot, '.agents'),

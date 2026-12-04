@@ -68,7 +68,7 @@ import {
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { UnsafeCompanyPathError } from '../run-bundle/company-root.ts'
 import { currentPackMetadata, readBundleManifestState } from '../run-bundle/bundle-manifest.ts'
-import { CompanyWriteBlockedError } from '../run-bundle/write-gate.ts'
+import { CompanyWriteBlockedError, companyWriteBlockReason, companyWriteBlockReasonEn } from '../run-bundle/write-gate.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
@@ -271,8 +271,14 @@ function cultivationCommandHandlerInner(
     if (face === null) {
       return { kind: 'error' as const, text: t('培养命令需要公司角色会话（当前会话不是公司角色 preset，或 cwd 缺席）。', 'Cultivation commands need a company-role session (this session is not a company-role preset, or its cwd is missing).') }
     }
-    if (dataBlocked) {
-      const paused = blockedCompanyTextPair(blockedReason, '培养', 'cultivating', blockedReasonEn)
+    const liveBlock = companyWriteBlockReason()
+    if (dataBlocked || liveBlock !== null) {
+      const paused = blockedCompanyTextPair(
+        liveBlock ?? blockedReason,
+        '培养',
+        'cultivating',
+        liveBlock !== null ? (companyWriteBlockReasonEn() ?? undefined) : blockedReasonEn,
+      )
       return { kind: 'error' as const, text: t(paused.zh, paused.en) }
     }
     const scope = companyScopeOf(face, companyHome)
@@ -563,6 +569,7 @@ async function commandRevoke(command: CultivationCommandContext, tokens: readonl
     methodDir = storage.removeMethod(config.cultivationRoot, face.role, slug)
   } catch (error) {
     const failed = rollback()
+    if (error instanceof CompanyWriteBlockedError) throw error
     const note = rollbackNoteFailed(failed)
     if (error instanceof UnsafeCultivationPathError) return { kind: 'error', text: t(error.message, error.messageEn) }
     return {

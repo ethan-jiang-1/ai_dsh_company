@@ -421,4 +421,57 @@ describe('registerPrdGate', () => {
     })
     expect(okVerdict).toBeUndefined()
   })
+
+  // 负例留证 2026-12-05：BUG-528 —— inspectDeliverablePath 仅作词法 `.dsh-company` 匹配时，通过工作区内目录软链 `out -> .dsh-company/deliverables/bad-prd` 呈现 `out/final.md` 会返回 undefined（放行），本用例红；解引用物理路径校验后绿。BUG-528
+  it('BUG-528：工作区内目录或文件 symlink 指向坏 PRD 交付物时仍触发交付前校验并 deny', () => {
+    const PRD_BAD = PRD.replace('source: [MR-001]', 'source: [MR-999]')
+    const { workspace, dir, cleanup } = fixture({ prd: PRD_BAD })
+    try {
+      symlinkSync(dir, join(workspace, 'out'))
+      symlinkSync(join(dir, 'final.md'), join(workspace, 'linked-final.md'))
+      const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
+      const viaDirSym = gateToolCall(
+        { name: 'present', arguments: { files: [{ path: 'out/final.md' }] }, cwd: workspace },
+        { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: checkRequirements, contentDir: CONTENT_DIR },
+      )
+      expect(viaDirSym?.kind).toBe('deny')
+      const viaFileSym = gateToolCall(
+        { name: 'present', arguments: { files: [{ path: 'linked-final.md' }] }, cwd: workspace },
+        { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: checkRequirements, contentDir: CONTENT_DIR },
+      )
+      expect(viaFileSym?.kind).toBe('deny')
+      mkdirSync(join(workspace, 'sub'), { recursive: true })
+      const fromSubdir = gateToolCall(
+        { name: 'present', arguments: { files: [{ path: '../out/final.md' }] }, cwd: join(workspace, 'sub') },
+        { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: checkRequirements, contentDir: CONTENT_DIR },
+      )
+      expect(fromSubdir).toMatchObject({ kind: 'deny', reason: expect.stringContaining('PRD') })
+    } finally {
+      cleanup()
+    }
+  })
+
+  // 负例留证 2026-12-05：BUG-543 —— mrd.md json-ledger 为 `null` 时 checkRequirements 抛 TypeError 并穿透 gateToolCall 触发外层 catch 放行 present ⇒ 本用例红；补 isRecord 守卫与 checkReq try/catch 隔离后绿。BUG-543
+  it('BUG-543：json-ledger 含 null 或 checkReq 抛错时不穿透 prd-gate 绕过既有交付闸门', () => {
+    const BAD_MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n'
+    const BAD_PRD = '---\nlayer: PRD\ndefinition: headings\n---\n\n# broken PRD missing everything\n'
+    const { workspace, cleanup } = fixture({ mrd: BAD_MRD, prd: BAD_PRD })
+    try {
+      const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
+      const viaNullJson = gateToolCall(
+        { name: 'present', arguments: { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, cwd: workspace },
+        { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: checkRequirements, contentDir: CONTENT_DIR },
+      )
+      expect(viaNullJson?.kind).toBe('deny')
+
+      const viaThrowingReq = gateToolCall(
+        { name: 'present', arguments: { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] }, cwd: workspace },
+        { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: () => { throw new TypeError('boom') }, contentDir: CONTENT_DIR },
+      )
+      expect(viaThrowingReq?.kind).toBe('deny')
+      expect(viaThrowingReq).toMatchObject({ kind: 'deny', reason: expect.stringContaining('boom') })
+    } finally {
+      cleanup()
+    }
+  })
 })

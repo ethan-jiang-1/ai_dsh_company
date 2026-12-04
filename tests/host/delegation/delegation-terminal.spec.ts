@@ -16,6 +16,15 @@ describe('companyDelegationTerminal projection', () => {
     expect(delegationTerminalDefinition.apply(state, { type: 'turn/end', data: {} })).toBe(state)
   })
 
+  // 负例留证 2026-12-05：BUG-526 —— delegationTerminal 未跳过 seq < inheritedEventCount 时，fork 子会话继承父会话 lastTurnEnd ⇒ 本用例红；跳过继承前缀后绿。BUG-526
+  it('BUG-526：fork 子会话跳过 inheritedEventCount 前缀，不继承父会话历史 turn/end', () => {
+    let state = delegationTerminalDefinition.init({}, 2)
+    state = delegationTerminalDefinition.apply(state, { seq: 1, type: 'turn/end', data: { reason: { kind: 'completed' } } })
+    expect(delegationTerminalDefinition.wire.view(state)).toEqual({})
+    state = delegationTerminalDefinition.apply(state, { seq: 2, type: 'turn/end', data: { reason: { kind: 'aborted' } } })
+    expect(delegationTerminalDefinition.wire.view(state)).toEqual({ lastTurnEnd: 'aborted' })
+  })
+
   it('registers the projection through the optional sessionProjections seam', async () => {
     expect(() => { registerDelegationTerminal({} as never) }).not.toThrow()
     const ctx = new Context()

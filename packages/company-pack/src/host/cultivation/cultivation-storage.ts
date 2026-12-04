@@ -553,6 +553,7 @@ export const nodeCultivationStorage: CultivationStorage = {
   readMethod: readMethodFile,
   listMethods: listMethodSlugs,
   removeMethod(root, role, slug) {
+    assertCompanyWritesAllowed()
     const methodDir = resolveMethodDir(root, role, slug)
     if (methodDir === null) return null
     rmSync(methodDir, { recursive: true })

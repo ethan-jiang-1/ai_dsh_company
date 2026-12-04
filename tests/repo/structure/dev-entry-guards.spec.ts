@@ -68,4 +68,32 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
     expect(line).toContain("'journal'")
     expect(line, '退回 workspace 根的旧路径 = 假红').not.toBe("const JOURNAL_GAP = join(REHEARSAL, 'journal', 'gift-rule-gap.md')")
   })
+
+  // 负例留证 2026-12-05：BUG-531 / BUG-537 / BUG-538 / BUG-539 —— 退回 startWeb 缺省 web、删除 cdp-probe REQ-001 未命名兜底、退回 `getByRole('button', { name: /^待办/ })` 或退回 phase3 `>= 3` ⇒ 各对应真入口车道红，以下守卫同步红；修复后绿。
+  it('BUG-531 / BUG-537 / BUG-538 / BUG-539：入口车道对齐 company profile、冷启会话兜底、OpsHub tab 与第 4 轮收口', () => {
+    const probeWeb = read('tools/lib/probe/probe-web.mjs')
+    expect(probeWeb).toContain("profile = 'company'")
+    for (const lanePath of [
+      'checks/lanes/delegation.entry.mjs',
+      'checks/lanes/probe.entry.mjs',
+      'checks/lanes/attention-e2e.entry.mjs',
+      'checks/lanes/human-loop-e2e.entry.mjs',
+    ]) {
+      expect(read(lanePath), `${lanePath} must boot company profile`).toContain("profile: 'company'")
+    }
+
+    const cdpProbe = read('probes/browser-visual/cdp-probe.mjs')
+    expect(cdpProbe).toContain("if (val === 'REQ-001')")
+    expect(cdpProbe).toContain('未命名|Untitled')
+
+    const attentionLane = read('checks/lanes/attention-e2e.entry.mjs')
+    expect(attentionLane).toContain("getByRole('tab', { name: /^作战室$|^Ops Hub$/i })")
+    expect(attentionLane).toContain("getByRole('tab', { name: /^待办$|^Attention$/i })")
+    expect(attentionLane).not.toContain("getByRole('button', { name: /^待办/ })")
+
+    const humanLoopLane = read('checks/lanes/human-loop-e2e.entry.mjs')
+    expect(humanLoopLane).toContain('rmSync(JOURNAL_GAP, { force: true })')
+    expect(humanLoopLane).toContain("evs.filter(e => e?.type === 'turn/end').length >= 4")
+    expect(humanLoopLane).toContain("'Internal Testing Notice', 'Preview Notice'")
+  })
 })

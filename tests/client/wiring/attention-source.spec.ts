@@ -376,6 +376,49 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     off()
     handle.dispose()
   })
+
+  // 负例留证 2026-12-05：BUG-535 —— pickBaseSessionId 直接将 mainView 上的 subagent（cwd=undefined）当基准会话传给 historyCandidates ⇒ 全工作区跨会话待办全灭，红；沿 parentId 归一到根会话后绿。
+  it('BUG-535：主视图切入 subagent（cwd=undefined）时沿 parentId 归一，全工作区待办保留不灭', async () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        'lead-ceo': { id: 'lead-ceo', cwd: '/ws/company', updatedAt: 20 },
+        'sub-1': { id: 'sub-1', origin: 'subagent', parentId: 'lead-ceo', updatedAt: 30, retainedBy: { mainView: 1 } },
+        'lead-cfo': { id: 'lead-cfo', cwd: '/ws/company', updatedAt: 10 },
+      },
+    })
+
+    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+      const addr = req.address as { kind: string; sessionId?: string }
+      if (addr.kind === 'session' && addr.sessionId === 'sub-1') {
+        return { ok: false as const, error: { message: 'subagent Sessions require their durable parent address' } }
+      }
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
+        return okPage([{ event: { seq: 5, time: 100 } }])
+      }
+      if (addr.kind === 'session' && addr.sessionId === 'lead-cfo') {
+        return okPage([
+          { event: { seq: 1, type: 'approval/asked', time: 100, data: { id: 'apr-535', toolName: 'request_signoff', reason: '兄弟会话待批' } } },
+        ])
+      }
+      return okPage([])
+    })
+
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      pageHistory,
+      refreshMs: 0,
+    })
+
+    const off = handle.observable.subscribe(() => {})
+    await new Promise(resolve => setTimeout(resolve, 25))
+    expect(handle.observable.getSnapshot()).toMatchObject([
+      { kind: 'approval', id: 'apr-535', jumpTo: 'lead-cfo' },
+    ])
+    off()
+    handle.dispose()
+  })
 })
 
 describe('createSwitchableAttentionObservable', () => {

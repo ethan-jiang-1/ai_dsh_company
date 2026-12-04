@@ -2115,4 +2115,187 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(sessionRename).toHaveBeenCalledWith(expect.stringContaining('[培养工坊]'))
     expect(releaseFn).toHaveBeenCalled()
   })
+
+  // 负例留证 2026-12-05：BUG-540 —— CompanyHqPage 跨会话子代理待办点击按钮直接传裸 item.jumpTo 给 openSession ⇒ 在真实 SessionManager 下未加载 Lead 的子代理抛 sessions.retain: unknown session；传结构化地址后绿。
+  it('BUG-540：CompanyHqPage 点击未打开 Lead 名下子代理待办传递 { parentSessionId, childSessionId, mode }', async () => {
+    const openSession = vi.fn()
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, {
+        t: makeT(zh),
+        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+        useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+        selectSection: (next: 'overview' | 'ledger' | 'strategy' | 'cultivation') => { hqStore.select(next) },
+        returnToChat: vi.fn(),
+        openSession,
+        useWorkspaces: (sel: (v: { archivedSessionIds: readonly string[] }) => unknown) => sel({ archivedSessionIds: [] }),
+        useSessions: (sel: (v: {
+          byId: Record<string, unknown>
+          projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
+        }) => unknown) => sel({
+          byId: {
+            'lead-a': { id: 'lead-a', cwd: '/ws', updatedAt: 20, retainedBy: { mainView: 1 } },
+            'lead-b': {
+              id: 'lead-b',
+              cwd: '/ws',
+              updatedAt: 10,
+              projectionValues: {
+                agentPreset: 'ceo',
+                subagentCatalog: [{ id: 'child-b', mode: 'continuable', label: 'VP-Eng' }],
+              },
+            },
+          },
+          projectionsBySession: {
+            'lead-a': { values: { agentPreset: 'ceo' } },
+          },
+        }),
+        useProjection: () => undefined,
+        sessions: { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => {} }, create: async () => 'x', retain: () => ({ release: () => {} }) } as never,
+        cultivationFiles: {
+          listJournal: async () => [],
+          readHead: async () => null,
+          listRecords: async () => ({ ok: true as const, names: [] }),
+          readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }),
+        },
+        cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+        followEvents: (async function* () {}) as never,
+        readLedger: async () => ({ ok: true as const, text: '' }),
+        readCatalog: async () => ({ ok: true as const, text: '' }),
+        pageHistory: async (req: { address: { kind: string; childSessionId?: string }; throughSeq: number }) => {
+          if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
+            return { ok: true as const, value: { records: [{ event: { seq: 1, time: 100 } }], hasMore: false } }
+          }
+          if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-b') {
+            return {
+              ok: true as const,
+              value: {
+                records: [{
+                  event: {
+                    seq: 1,
+                    type: 'approval/asked',
+                    time: 200,
+                    data: { id: 'apr-hq-b', toolName: 'request_signoff', reason: 'HQ 子代理审批' },
+                  },
+                }],
+                hasMore: false,
+              },
+            }
+          }
+          return { ok: true as const, value: { records: [], hasMore: false } }
+        },
+        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        openContext: async () => ({ ok: true as const }),
+        openFinal: vi.fn(),
+        startupStore,
+        loadStartup: async () => {},
+        saveStartup: async () => ({ ok: true as const }),
+        resetStartup: async () => ({ ok: true as const }),
+        SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', {}, children),
+        renderSlot: () => null,
+      } as unknown as ComponentProps<typeof CompanyHqPage>))
+      for (let i = 0; i < 6; i++) await Promise.resolve()
+    })
+
+    const jumpBtn = [...host.querySelectorAll('button')].find(btn => btn.getAttribute('aria-label')?.includes('HQ 子代理审批'))
+    expect(jumpBtn).not.toBeUndefined()
+    await act(async () => { jumpBtn!.click() })
+    expect(openSession).toHaveBeenCalledWith({
+      parentSessionId: 'lead-b',
+      childSessionId: 'child-b',
+      mode: 'continuable',
+    })
+    await act(async () => { root.unmount() })
+    host.remove()
+  })
+
+  // 负例留证 2026-12-05：BUG-533 & BUG-534 —— ① sessionRename 解构脱靶调用丢 this 导致真实 Session.prototype.rename 抛 TypeError；② 失效 key catch 清掉 localStorage 却未 setStartedSession(storageKey) 导致重渲染中断新建并退回空白，红；绑定调用并标记 started 后绿。
+  it('BUG-533 & BUG-534：工坊绑定 this 调用 session.rename；stale key 失败转建新会话期间重渲染不中断也不清空错误', async () => {
+    localStorage.clear()
+    localStorage.setItem('dsh-company-hq-cultivation:lead-f:ceo', 'dead-stale-workshop')
+    const remoteRenameCalls: string[] = []
+    class PrototypeSession {
+      readonly remote = {
+        rename: async (title: string) => {
+          remoteRenameCalls.push(title)
+          return { ok: true as const }
+        },
+      }
+      rename(title: string) {
+        return this.remote.rename(title)
+      }
+    }
+    let resolveCreate!: (id: SessionId) => void
+    const create = vi.fn(() => new Promise<SessionId>(resolve => { resolveCreate = resolve }))
+    const retain = vi.fn((id: SessionId) => {
+      if (id === 'dead-stale-workshop') {
+        return { id, sessionId: id, ready: Promise.reject(new Error('unknown session')), release: vi.fn() }
+      }
+      return {
+        id,
+        sessionId: id,
+        ready: Promise.resolve(),
+        binding: { session: new PrototypeSession() },
+        release: vi.fn(),
+      }
+    })
+    let tick = 100
+    const buildState = () => ({
+      byId: { 'lead-f': { id: 'lead-f' as SessionId, origin: 'human', cwd: '/ws', updatedAt: tick, retainedBy: { mainView: 1 } } },
+      projectionsBySession: { 'lead-f': { values: { agentPreset: 'ceo' } } },
+    })
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    const startupStore = createStartupStore()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderProps = (): ComponentProps<typeof CompanyHqPage> => ({
+      t: makeT(zh),
+      useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+      useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+      selectSection: (next: HqSection) => { hqStore.select(next) },
+      returnToChat: vi.fn(),
+      openSession: vi.fn(),
+      useSessions: (sel: (v: ReturnType<typeof buildState>) => unknown) => sel(buildState()),
+      useProjection: () => undefined,
+      sessions: { retain, create },
+      cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+      cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+      followEvents: (async function* () {}) as never,
+      readLedger: async () => ({ ok: true as const, text: '' }),
+      readCatalog: async () => ({ ok: true as const, text: '' }),
+      contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+      openContext: async () => ({ ok: true as const }),
+      openFinal: vi.fn(),
+      startupStore,
+      loadStartup: async () => {},
+      saveStartup: async () => ({ ok: true as const }),
+      resetStartup: async () => ({ ok: true as const }),
+      SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-workshop-mount': '' }, children),
+      renderSlot: () => null,
+    } as unknown as ComponentProps<typeof CompanyHqPage>)
+
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, renderProps()))
+      for (let i = 0; i < 6; i++) await Promise.resolve()
+    })
+    // 在 create 尚未返回时触发一次父组件重渲染（验证 stale key catch 清 storage 后未因 hasStoredKey=false 自取消）
+    tick = 101
+    await act(async () => {
+      root.render(createElement(CompanyHqPage, renderProps()))
+      resolveCreate('fresh-workshop-f' as SessionId)
+      for (let i = 0; i < 6; i++) await Promise.resolve()
+    })
+
+    expect(host.querySelector('[data-workshop-mount]')).not.toBeNull()
+    expect(remoteRenameCalls[0]).toContain('[培养工坊]')
+    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-f:ceo')).toBe('fresh-workshop-f')
+    await act(async () => { root.unmount() })
+    host.remove()
+  })
 })

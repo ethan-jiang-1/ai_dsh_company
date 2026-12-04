@@ -100,6 +100,12 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
   })
 
   it('boot 无 workspace 仍注册 startup section，按会话 cwd 读策略', async () => {
+    const project = mkdtempSync(join(tmpdir(), 'startup-apply-'))
+    writeStartupSettings(project, {
+      ...EMPTY_STARTUP_SETTINGS,
+      productType: 'hardware-software',
+      updatedAt: '2026-11-12T00:00:00.000Z',
+    })
     env.set({
       DSH_COMPANY_HOME: join(env.dir, 'missing-company'),
       DSH_COMPANY_BOOTSTRAP: 'off',
@@ -107,14 +113,8 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     })
     const { ctx } = mount()
     const { scoped } = await start(ctx)
-    const project = mkdtempSync(join(tmpdir(), 'startup-apply-'))
     const ceo = createRealAgentHarness({ preset: 'ceo', cwd: project })
     try {
-      writeStartupSettings(project, {
-        ...EMPTY_STARTUP_SETTINGS,
-        productType: 'hardware-software',
-        updatedAt: '2026-11-12T00:00:00.000Z',
-      })
       emitAgentCreated(scoped, ceo.agent)
       await wait()
       expect(ceo.sections.has('company:startup-settings')).toBe(true)

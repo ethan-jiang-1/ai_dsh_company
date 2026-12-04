@@ -564,4 +564,69 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(host.textContent).not.toContain('归档遗留审批')
     expect(host.textContent).not.toContain('标准会话遗留审批')
   })
+
+  // 负例留证 2026-12-05：BUG-535 & BUG-540 —— AttentionTab 用裸 sessionId 调 historyCandidates（subagent 无 cwd ⇒ 误报工作区未就绪）且点跨会话子代理待办传裸 childId ⇒ 抛 unknown session，红；归一 leadId 并传结构化子代理地址后绿。
+  it('BUG-535 & BUG-540：在 subagent 主视图下保留同工作区待办，点击跨会话子代理待办传结构化地址', async () => {
+    const openSession = vi.fn()
+    const useSessions = (selector: (state: {
+      byId: Record<string, unknown>
+      projectionsBySession?: Record<string, { values: Record<string, unknown> } | undefined>
+    }) => unknown) => selector({
+      byId: {
+        'lead-a': { id: 'lead-a', cwd: '/ws', updatedAt: 20 },
+        'sub-a': { id: 'sub-a', origin: 'subagent', parentId: 'lead-a', updatedAt: 25 },
+        'lead-b': {
+          id: 'lead-b',
+          cwd: '/ws',
+          updatedAt: 10,
+          projectionValues: {
+            subagentCatalog: [{ id: 'child-b', mode: 'continuable', label: 'VP-Eng B' }],
+          },
+        },
+      },
+    })
+    const pageHistory = vi.fn(async (req: { address: { kind: string; sessionId?: string; childSessionId?: string }; throughSeq: number }) => {
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
+        return { ok: true as const, value: { records: [{ event: { seq: 1, time: 100 } }], hasMore: false } }
+      }
+      if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-b') {
+        return {
+          ok: true as const,
+          value: {
+            records: [{
+              event: {
+                seq: 1,
+                type: 'approval/asked',
+                time: 200,
+                data: { id: 'apr-child-b', toolName: 'request_signoff', reason: '子代理待批' },
+              },
+            }],
+            hasMore: false,
+          },
+        }
+      }
+      return { ok: true as const, value: { records: [], hasMore: false } }
+    }) as never
+
+    const host = await mount(createElement(AttentionTab, props({
+      sessionId: 'sub-a',
+      leadOf: (id: string) => (id === 'sub-a' ? 'lead-a' : id),
+      openSession,
+      useSessions,
+      pageHistory,
+    })))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 25)) })
+
+    expect(host.textContent).toContain('子代理待批')
+    expect(host.textContent).not.toContain('工作区还没就绪')
+
+    const handleBtn = [...host.querySelectorAll('button')].find(btn => btn.textContent?.includes(zh['attention.handle']))
+    expect(handleBtn).not.toBeUndefined()
+    await act(async () => { handleBtn!.click() })
+    expect(openSession).toHaveBeenCalledWith({
+      parentSessionId: 'lead-b',
+      childSessionId: 'child-b',
+      mode: 'continuable',
+    })
+  })
 })

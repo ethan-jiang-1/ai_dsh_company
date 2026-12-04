@@ -8,7 +8,7 @@ Status: implemented
 
 > （2026-12-01）
 
-> 关联：[BUG-429](../../../_backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md) · 判据 [workspace-fence-rules.ts](../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 前置安全读原语 [安全文件读取](../bug-fix/2026-11-13-followup-bug-sweep.md) · 上游事实 = `vendor/dsh/packages/fs/fs-sandbox/src/index.ts`（Reads pass through untouched）
+> 关联：[BUG-429](../../../_backlog/_archive/fixed_bugs/BUG-429-roles-read-outside-session-workspace.md) · **部分被 [2026-12-05 工作区不可变锚点与逐段物理路径](./2026-12-05-workspace-anchor-and-physical-path-guards.md) 修正** · 判据 [workspace-fence-rules.ts](../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts) · 同族前篇 [无 shell 产品面](../process/2026-12-01-no-shell-product-surface.md) · 前置安全读原语 [安全文件读取](../bug-fix/2026-11-13-followup-bug-sweep.md) · 上游事实 = `vendor/dsh/packages/fs/fs-sandbox/src/index.ts`（Reads pass through untouched）
 
 ## 问题
 
@@ -26,11 +26,11 @@ Status: implemented
 - **两处「自审才想起来」的误伤**（写在这里防下次）：`read_image` 读的是 `<DSH_HOME>/attachments/`、外置 wiki 在 workspace 外——两个都得放行，否则围栏把产品的既有能力一起拦死。
 - **拦什么**：`read`/`read_image`/`write`/`edit` 的 `file_path`，`glob`/`grep` 的 `path`。
 - **怎么判**：canonicalize 后必须落在「会话 cwd」或白名单根内。白名单四条：**pack 根**（含 `content/` 只读内容区与 `presets/`——成员 `read` 角色技能的唯一补偿通路）、`<DSH_HOME>/company/methods/`（公司级方法层）、`<DSH_HOME>/attachments/`（用户亲手递进来的附件——`read_image` 的通路）、**该工作区 `startup.json` 声明的外置 wiki**（产品允许 wiki 落在 workspace 外、只读可查；拦了就等于废掉「按 wiki 指引查」）。**`<DSH_HOME>/sessions/` 明确不在白名单**：那正是跨 workspace 的会话文本泄漏面。
-- **cwd 口径**：与 `present` 闸门同源（`ctx.workingDirectory.ensure` 优先、回退 `header.cwd`）——会话 `cd` 后 header 会过期（BUG-154 的教训），围栏不许自带第二套事实源。
+- **cwd 口径**：围栏工作区边界锚定 `session.header.cwd` 定位的不可变公司根 `anchorRoot`，仅将 `workingDirectory.ensure` 用作界内相对路径解析基准（禁止 `cd` 逃逸；见 [2026-12-05 工作区不可变锚点与逐段物理路径](./2026-12-05-workspace-anchor-and-physical-path-guards.md)）。
 - **fail-open**：cwd 解析不到、工具没有路径参数、围栏自身抛错 ⇒ 放行。围栏不能成为调用失败的原因。
 - **拒绝的形状**：`deny` + 一句可读理由（点名工作区根、指到 `.dsh-company/`、告诉模型「记缺口继续」），让模型当场自我纠正，而不是静默或报错栈。
 
-canonicalize 用「存在的部分 realpath + 不存在的尾段挂最近祖先」，因为 `write`/新文件的目标本来就不存在，而 macOS 的 `/var → /private/var`、`/tmp → /private/tmp` 是符号链接——只用 `realpath` + 失败回退 `resolve` 会把**界内**的新文件误判成越界（本 spec 实测踩到）。
+canonicalize 采用 `paths.ts` 的 `resolvePhysicalPath` 逐段对存在前缀做 `realpath` 后拼接后段（防止工作区内 symlink 穿出及 macOS `/var → /private/var`、`/tmp → /private/tmp` 误判）。
 
 ## 备选方案
 

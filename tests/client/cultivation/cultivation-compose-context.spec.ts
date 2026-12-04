@@ -482,4 +482,78 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     await flush()
     expect(document.activeElement).toBe(retryBtn)
   })
+
+  // 负例留证 2026-12-05：BUG-541 —— CultivationCompose 仅按 props.currentSessionId 查主会话且 auto 失败静默吞错 ⇒ 子会话消息上下文丢失且不报错，红；按 intent.sessionId + parentSessionId 拉取、切换目标角色 Pill 并在失败时显式报 contextProblem 后绿。
+  it('BUG-541：从 subagent @vp-eng 带 sessionId/roleId/messageId 打开时读取子会话上下文、选中 VP-Eng 并显式报告拉取失败', async () => {
+    const intentStore = createComposeIntentStore()
+    const readPreviewCalls: Array<{ row: ContextSessionRow; options?: { readonly messageId?: string } | undefined }> = []
+    let failRead = false
+    const container = mount({
+      viewerRole: 'ceo',
+      currentSessionId: 'lead-ceo',
+      intentScope: 'hq',
+      intentStore,
+      sources: stubSources({
+        listSessions: (sid: string) => ({
+          ok: true as const,
+          value: [
+            {
+              sessionId: sid,
+              title: 'VP-Eng 子会话',
+              member: true,
+              role: 'vp-eng',
+              at: 100,
+              current: true,
+              ref: { kind: 'session', ref: sid, parentSessionId: 'lead-ceo', mode: 'continuable', role: 'vp-eng' },
+            },
+          ],
+        }),
+        readPreview: (async (row: ContextSessionRow, _signal: AbortSignal, options?: { readonly messageId?: string }) => {
+          readPreviewCalls.push({ row, options })
+          if (failRead) return { ok: false as const, problem: '消息不存在' }
+          return { ok: true as const, turn: { turn: 3, text: '子会话关键设计结论' } }
+        }) as unknown as CultivationContextSources['readPreview'],
+      }),
+    })
+
+    const outcomes: Array<Record<string, unknown>> = []
+    intentStore.subscribeOutcome?.(o => { outcomes.push(o as Record<string, unknown>) })
+
+    await act(async () => {
+      intentStore.publish({
+        sessionId: 'sub-vp',
+        parentSessionId: 'lead-ceo',
+        mode: 'continuable',
+        roleId: 'vp-eng',
+        messageId: 'msg-vp-1',
+        target: 'hq',
+      })
+      await Promise.resolve()
+    })
+    await flush()
+
+    expect(readPreviewCalls[0]?.row.ref).toMatchObject({ ref: 'sub-vp', parentSessionId: 'lead-ceo', mode: 'continuable' })
+    expect(readPreviewCalls[0]?.options).toEqual({ messageId: 'msg-vp-1' })
+    expect(container.textContent).toContain('子会话关键设计结论')
+    expect(outcomes.at(-1)).toMatchObject({ ok: true, messageId: 'msg-vp-1' })
+
+    const activePill = [...container.querySelectorAll('.wk-cultivation-roles button[aria-pressed="true"]')].map(el => el.textContent)
+    expect(activePill[0]).toContain('VP-Eng')
+
+    failRead = true
+    await act(async () => {
+      intentStore.publish({
+        sessionId: 'sub-vp',
+        parentSessionId: 'lead-ceo',
+        mode: 'continuable',
+        roleId: 'vp-eng',
+        messageId: 'msg-missing',
+        target: 'hq',
+      })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(container.querySelector('.wk-cultivation-problem')?.textContent).toContain('消息不存在')
+    expect(outcomes.at(-1)).toMatchObject({ ok: false, messageId: 'msg-missing', problem: '消息不存在' })
+  })
 })

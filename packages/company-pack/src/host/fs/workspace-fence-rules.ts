@@ -14,18 +14,19 @@
  * 边界（不证明什么）：这不是安全边界——能读到的 OS 权限照旧；它拦的是**产品语义上的越界读**
  * （模型伸手去翻别的公司盘），失败时给可读原因而不是静默。
  */
-import { dirname, isAbsolute, join, parse, resolve } from 'node:path'
-import { realpathSync } from 'node:fs'
+import { parse } from 'node:path'
+import { resolvePhysicalPath } from '../run-bundle/paths.ts'
 import { isInside } from './safe-file.ts'
 
 /** 受围栏约束的工具名 → 取路径的参数键（缺省 = 该工具没有路径参数）。 */
-const FENCED_TOOLS: Readonly<Record<string, 'file_path' | 'path'>> = {
+const FENCED_TOOLS: Readonly<Record<string, 'file_path' | 'path' | 'cd'>> = {
   read: 'file_path',
   read_image: 'file_path',
   write: 'file_path',
   edit: 'file_path',
   glob: 'path',
   grep: 'path',
+  working_directory: 'cd',
 }
 
 /** 一次调用的判决。 */
@@ -33,12 +34,14 @@ export type FenceVerdict = { readonly kind: 'allow' } | { readonly kind: 'deny';
 
 /** 判决输入（结构最小面，测试直接构造）。 */
 export interface FenceInput {
-  /** 工具名（如 `read` / `glob`）。 */
+  /** 工具名（如 `read` / `glob` / `working_directory`）。 */
   readonly tool: string
   /** 工具参数原样。 */
   readonly args: unknown
-  /** 会话当前工作区（`ctx.workingDirectory.ensure` 优先，回退 header.cwd）；解析不到 = undefined。 */
+  /** 会话当前相对路径基址（`ctx.workingDirectory.ensure` 优先，回退 header.cwd）；解析不到 = undefined。 */
   readonly cwd: string | undefined
+  /** 会话不可变工作区锚点（`session.header.cwd` 或其所属公司盘根）；缺省回退 `cwd`。 */
+  readonly anchorRoot?: string | undefined
   /** 允许越界读取的盘外根（pack content、公司方法层）。 */
   readonly allowedRoots: readonly string[]
   /** 是否公司角色/支持 preset 会话；非公司会话一律放行（不替别的 preset 立规矩）。 */
@@ -65,31 +68,6 @@ export function acceptableWhitelistRoot(resolved: string): string | undefined {
   return segments.length < 2 ? undefined : resolved
 }
 
-/**
- * 逐段物理解析：每一步都先 realpath 当前段，再处理下一段；`..` 回退的是**物理**父目录。
- *
- * 为什么不能只 `resolve()` 词法折叠：`<ws>/link/../secret` 里 `link` 是符号链接时，内核解析出的
- * 是 `link` 目标的父目录（围栏外），而词法折叠得到 `<ws>/secret`（围栏内）——那是一条真绕过
- * （vendor 的 read 对含 `..` 的路径保留物理拼写，见 `fs/tool-fs` 的 physicalSpelling）。
- * 本函数按内核语义走，越界即判界外。
- */
-function physicalOf(path: string, base: string): string {
-  // ⚠ 不能先 `resolve()`：那会把 `..` **词法**折叠掉，`<ws>/link/../x`（link 指向界外）就被
-  //   误判成 `<ws>/x`——vendor 的 read 对含 `..` 的原始拼写保留物理语义，围栏必须同口径。
-  //   所以这里按**原始段**走：普通段 realpath 后前进，`..` 回退**物理**父目录。
-  const absoluteBase = isAbsolute(base) ? base : resolve(base)
-  const joined = isAbsolute(path) ? path : `${absoluteBase}/${path}`
-  const volumeRoot = parse(joined).root
-  const segments = joined.slice(volumeRoot.length).split(/[\\/]/).filter(segment => segment !== '' && segment !== '.')
-  let current = volumeRoot
-  for (const segment of segments) {
-    if (segment === '..') { current = dirname(current); continue }
-    const next = join(current, segment)
-    try { current = realpathSync(next) } catch { current = next }   // 不存在的尾段原样前进
-  }
-  return current
-}
-
 /** 真实路径里有没有 `.dsh-company` 段（用来挡住「wiki 指向公司盘」）。 */
 export function hasCompanySegment(physical: string): boolean {
   return physical.split(/[\\/]/).includes('.dsh-company')
@@ -114,25 +92,32 @@ export function fencedPathsOf(tool: string, args: unknown): readonly string[] {
  */
 export function fenceVerdict(input: FenceInput): FenceVerdict {
   if (!input.isCompanySession) return { kind: 'allow' }
-  if (!input.cwd) return { kind: 'allow' }
+  const rawAnchor = input.anchorRoot ?? input.cwd
+  if (!rawAnchor) return { kind: 'allow' }
   const paths = fencedPathsOf(input.tool, input.args)
   if (paths.length === 0) return { kind: 'allow' }
-  const cwd = physicalOf(input.cwd, input.cwd)
-  const roots = [cwd, ...input.allowedRoots.map(root => physicalOf(root, cwd))]
+  const anchor = resolvePhysicalPath(rawAnchor, rawAnchor)
+  const relBase = input.cwd ? resolvePhysicalPath(input.cwd, input.cwd) : anchor
+  const roots = [anchor, ...input.allowedRoots.map(root => resolvePhysicalPath(root, anchor))]
   // 白名单根（尤其是按工作区配置解析出来的外置 wiki）不许落在公司盘里：物理判，不信字面。
   // 坏根**丢掉**而不是 deny——否则一个投毒的 wiki 指针会让整个会话寸步难行（宁可漏放不可误杀）。
   const usableRoots = roots.filter((root, index) => index === 0 || !hasCompanySegment(root))
+  const isWorkingDirTool = input.tool === 'working_directory'
   for (const path of paths) {
-    const target = physicalOf(path, cwd)
-    if (usableRoots.some(root => isInside(root, target))) continue
+    const target = resolvePhysicalPath(path, relBase)
+    // BUG-527：working_directory（cd）必须严格锁在不可变工作区锚点内，绝不允许 cd 进白名单只读根或其它公司盘。
+    const permitted = isWorkingDirTool
+      ? isInside(anchor, target)
+      : usableRoots.some(root => isInside(root, target))
+    if (permitted) continue
     // 只回显模型自己给的那个路径（它已经知道），不打印 realpath 后的绝对目标——
     // 解析结果可能把「符号链接指向哪」这类它本来不知道的信息带出去。
     return {
       kind: 'deny',
       reason:
         `Path is outside this session's company workspace: ${path}. `
-        + `Company roles work inside the workspace (${cwd}); the company files you need live under \`.dsh-company/\` there. `
-        + 'Do not search other workspace disks; if a fact is missing, record the gap and continue.',
+        + `Company roles work inside the workspace (${anchor}); the company files you need live under \`.dsh-company/\` there. `
+        + 'Do not search or cd into other workspace disks; if a fact is missing, record the gap and continue.',
     }
   }
   return { kind: 'allow' }
