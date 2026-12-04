@@ -266,6 +266,49 @@ export function findPromisedTools(text: string): ReadonlyArray<{ readonly line: 
   return hits
 }
 
+/**
+ * Natural-language & executable-command patterns for globally removed capabilities (`BUG-496`, `BUG-520`).
+ * Checked with the same local-clause prohibitive negation window so prose or shell commands that omit
+ * backticked tool names (e.g. `node ... verdict-hash.mjs`, `curl ...`, `search past sessions`) cannot
+ * bypass the backticked-token scanner.
+ */
+const REMOVED_CAPABILITY_PATTERNS: ReadonlyArray<{
+  readonly capability: 'bash' | 'session_search'
+  readonly label: string
+  readonly pattern: RegExp
+}> = [
+  { capability: 'bash', label: 'node script execution', pattern: /\bnode\s+(?:-[a-zA-Z]+\s+|\S+\.(?:mjs|cjs|js))\b/gi },
+  { capability: 'bash', label: 'shell subshell command', pattern: /\b(?:bash|sh)\s+-c\b/gi },
+  { capability: 'bash', label: 'curl shell command', pattern: /\bcurl\s+-[a-zA-Z]/gi },
+  { capability: 'session_search', label: 'search past sessions prose', pattern: /\b(?:search|query)\s+past\s+sessions\b/gi },
+]
+
+/** Find unnegated natural-language / CLI prescriptions for capabilities absent from `mountedTools`. */
+export function findRemovedCapabilityPromises(
+  text: string,
+  mountedTools: ReadonlySet<string>,
+): ReadonlyArray<{ readonly line: number; readonly capability: string; readonly label: string; readonly excerpt: string }> {
+  const hits: Array<{ line: number; capability: string; label: string; excerpt: string }> = []
+  const lines = text.split('\n')
+  let inFence = false
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!
+    if (/^\s*(?:```|~~~)/.test(line)) { inFence = !inFence; continue }
+    if (inFence) continue
+    for (const rule of REMOVED_CAPABILITY_PATTERNS) {
+      if (mountedTools.has(rule.capability)) continue
+      for (const m of line.matchAll(rule.pattern)) {
+        const matchIndex = m.index ?? 0
+        const left = leftClauseOf(line, matchIndex)
+        const right = line.slice(matchIndex + m[0].length, matchIndex + m[0].length + 40)
+        if (LOCAL_PROHIBITIVE_RE.test(left) || RIGHT_PREDICATIVE_NEGATION_RE.test(right)) continue
+        hits.push({ line: i + 1, capability: rule.capability, label: rule.label, excerpt: line.trim().slice(0, 100) })
+      }
+    }
+  }
+  return hits
+}
+
 describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () => {
   const bundleTools = bundleMountedTools()
   const presets = discoverPresets(bundleTools)
@@ -398,9 +441,48 @@ describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () =
   })
 
   // 负例留证 2026-12-04：BUG-496 —— worker-researcher/agent.cordis.yml 仍指示 `search past sessions` 与引用 `session id`（已卸除 session_search）⇒ 本用例红；清理后绿。BUG-496
-  it('BUG-496：worker-researcher preset 不残留已卸除 session_search 能力的措辞', () => {
+  // 负例留证 2026-12-05：向 bashless 技能写入 `node verdict-hash.mjs` 或 `curl -s` 或 `search past sessions`（无反引号工具名，复现 BUG-496/BUG-520）⇒ findRemovedCapabilityPromises 必红；加局部否定词（`never run node foo.mjs`）放行。BUG-520
+  it('BUG-496 / BUG-520：自然语言与命令行守卫拦截全部 preset/shared/content 对已摘除能力的非反引号承诺', () => {
     const researcher = readFileSync(join(PRESETS_DIR, 'worker-researcher/agent.cordis.yml'), 'utf8')
     expect(researcher).not.toMatch(/search past sessions/i)
     expect(researcher).not.toMatch(/\bsession id\b/i)
+
+    // Positive negative-control on scanner itself (proves non-backticked prescriptions are caught & local negation works)
+    const noBash = new Set(['read', 'write'])
+    expect(findRemovedCapabilityPromises('Run `node scripts/verdict-hash.mjs` to sign.', noBash).map(h => h.capability)).toEqual(['bash'])
+    expect(findRemovedCapabilityPromises('Use curl -sS https://example.com to inspect.', noBash).map(h => h.capability)).toEqual(['bash'])
+    expect(findRemovedCapabilityPromises('You can search past sessions for prior context.', noBash).map(h => h.capability)).toEqual(['session_search'])
+    expect(findRemovedCapabilityPromises('Never run node scripts/verdict-hash.mjs; use the tool instead.', noBash)).toEqual([])
+
+    const offenders: string[] = []
+    let scannedDocs = 0
+    for (const preset of presets) {
+      if (preset.persona !== '') {
+        scannedDocs += 1
+        for (const hit of findRemovedCapabilityPromises(preset.persona, preset.mountedTools)) {
+          offenders.push(`${preset.id} persona:${String(hit.line)} promises removed ${hit.capability} (${hit.label}) → ${hit.excerpt}`)
+        }
+      }
+      for (const file of walkMarkdown(join(preset.dir, 'skills'))) {
+        scannedDocs += 1
+        const text = readFileSync(file, 'utf8')
+        for (const hit of findRemovedCapabilityPromises(text, preset.mountedTools)) {
+          offenders.push(`${relative(ROOT, file)}:${String(hit.line)} (${preset.id}) promises removed ${hit.capability} (${hit.label}) → ${hit.excerpt}`)
+        }
+      }
+    }
+    const unionMounted = new Set<string>()
+    for (const preset of presets) {
+      for (const tool of preset.mountedTools) unionMounted.add(tool)
+    }
+    for (const file of [...walkMarkdown(join(PRESETS_DIR, '_shared')), ...walkMarkdown(CONTENT_DIR)]) {
+      scannedDocs += 1
+      const text = readFileSync(file, 'utf8')
+      for (const hit of findRemovedCapabilityPromises(text, unionMounted)) {
+        offenders.push(`${relative(ROOT, file)}:${String(hit.line)} promises globally removed ${hit.capability} (${hit.label}) → ${hit.excerpt}`)
+      }
+    }
+    expect(scannedDocs, 'must scan persona + skills + _shared + content for removed capabilities').toBeGreaterThan(70)
+    expect(offenders).toEqual([])
   })
 })
