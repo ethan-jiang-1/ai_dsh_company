@@ -27,7 +27,7 @@ import { createCompanyIdentityStore, type CompanyIdentityStore } from './data/co
 import type { RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
-import { titleUpdateFor } from './wiring/title-state.ts'
+import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
 import { trackReturnToMain } from './wiring/sidebar-right-guard.ts'
@@ -53,7 +53,7 @@ import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './tab
 import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
 import { createComposeIntentStore, type ComposeIntentStore } from './cultivation/compose-intent-store.ts'
-import { archivedSessionIdsFromContext, hasActiveCompanySession } from './data/workspace-text.ts'
+import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './data/workspace-text.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
 import {
   clearHiddenWorkshopSidebarRows,
@@ -82,6 +82,22 @@ export const inject = ['slots', 'remote', 'sessions', 'locale']
  * 行数据与任务板同走 slot props 的 `useSessions` 座位读 `agentTeam` 投影（升 0.1.7 时由 `remote.agentTeams.view` 改判）。
  * @param ctx - Client root context.
  */
+
+function workspacesListOf(ctx: unknown): {
+  readonly getSnapshot?: () => TargetWorkspacesSnapshotLike
+  readonly subscribe?: (listener: () => void) => () => void
+} | undefined {
+  return (ctx as { get?: (name: string) => unknown } | undefined)?.get?.('workspaces') as {
+    readonly getSnapshot?: never
+  } & {
+    readonly list?: {
+      readonly getSnapshot?: () => TargetWorkspacesSnapshotLike
+      readonly subscribe?: (listener: () => void) => () => void
+    }
+  } | undefined extends infer W
+    ? W extends { readonly list?: infer L } ? L : undefined
+    : never
+}
 
 /** 从 `sessions.list` 快照中取当前主视图会话（无 mainView 保留时返回 undefined）。 */
 function mainViewSession<T extends { readonly retainedBy?: { readonly mainView?: number } }>(
@@ -296,8 +312,12 @@ function registerWaveW2Showcase(
       ...makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf),
       runCheck: makeMotionCheckRunner(scoped.remote.commands, leadOf),
       currentSessionId: () => {
-        const byId = scoped.sessions.list.getSnapshot().byId
-        return mainViewSession(byId)?.id ?? Object.values(byId)[0]?.id
+        const snapshot = scoped.sessions.list.getSnapshot() as {
+          readonly byId: Readonly<Record<string, TargetSessionRowLike | undefined>>
+          readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
+        }
+        const wsSnapshot = workspacesListOf(ctx)?.getSnapshot?.()
+        return pickCompanySessionTarget(snapshot, wsSnapshot)?.id as SessionId | undefined
       },
       openFinal: (sessionId, path) => {
         openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
@@ -351,12 +371,24 @@ function registerCompanyTabsWiring(
     const unfloatTab = (paneId: string): void => { scoped.sidebarRight.dock(paneId as PaneId) }
     const returnToMainFn = trackReturnToMain(scoped)
     const openMember = makeOpenMember({ sessions, uiWorkspace: scoped.uiWorkspace, leadOf, returnToMain: returnToMainFn })
-    const openMemberAside = (sessionId: SessionId, memberId: string): void => {
+    const openMemberAside = (
+      sessionId: SessionId,
+      memberId: string,
+      target?: { readonly parentId?: string | null; readonly mode?: string | null },
+    ): void => {
+      const parentId = target?.parentId !== undefined && target.parentId !== null
+        ? target.parentId as SessionId
+        : leadOf(sessionId)
+      const mode = target?.mode === 'one-shot' || target?.mode === 'unknown' || target?.mode === 'continuable'
+        ? target.mode
+        : 'continuable'
       openSubagentAside(
         scoped.sidebarRight,
-        leadOf(sessionId),
+        parentId,
         memberId as SessionId,
         { selectPanel: returnToMainFn },
+        undefined,
+        mode,
       )
     }
     const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
@@ -422,11 +454,13 @@ function registerTitle(ctx: ClientContext): void {
     const tCompany = ctx.locale.bind(COMPANY_NS)
     scoped.effect(() => {
       const list = scoped.sessions.list
+      const baseTitle = typeof document !== 'undefined' ? document.title : ''
+      const tracker = applyTitleSnapshot(baseTitle)
       const update = (): void => {
         const state = list.getSnapshot()
         const current = mainViewSession(state.byId)
         const preset = current === undefined ? null : readPresetOf(list, current.id)
-        const result = titleUpdateFor({ current, preset, roleShort: ROLE_SHORT, titleOf: sessionTitleOf, t: tCompany })
+        const result = tracker.apply(titleUpdateFor({ current, preset, roleShort: ROLE_SHORT, titleOf: sessionTitleOf, t: tCompany }))
         if (result.title !== undefined) document.title = result.title
         const root = document.documentElement
         if (result.role === undefined) delete root.dataset.wkRole
@@ -442,7 +476,13 @@ function registerTitle(ctx: ClientContext): void {
       update()
       const offList = list.subscribe(update)
       const offLocale = ctx.on('locale/change', update)
-      return () => { offList(); offLocale(); clearHiddenWorkshopSidebarRows('title') }
+      return () => {
+        offList()
+        offLocale()
+        const reset = tracker.apply({})
+        if (reset.title !== undefined && typeof document !== 'undefined') document.title = reset.title
+        clearHiddenWorkshopSidebarRows('title')
+      }
     })
   })
 }
@@ -509,16 +549,11 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
       let lastTargetKey: string | null = null
 
       const pickTarget = (): { readonly id: SessionId; readonly cwd?: string } | undefined => {
-        const rows = Object.values(list.getSnapshot().byId as Record<string, {
-          readonly id: SessionId
-          readonly cwd?: string
-          readonly origin?: 'subagent'
-          readonly parentId?: SessionId
-          readonly retainedBy?: { readonly mainView?: number }
-        }>)
-        return rows.find(s => (s.retainedBy?.mainView ?? 0) > 0)
-          ?? rows.find(s => s.origin !== 'subagent' && s.parentId === undefined)
-          ?? rows[0]
+        const snapshot = list.getSnapshot() as {
+          readonly byId: Readonly<Record<string, (TargetSessionRowLike & { readonly id: SessionId }) | undefined>>
+          readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
+        }
+        return pickCompanySessionTarget(snapshot, workspacesListOf(ctx)?.getSnapshot?.())
       }
 
       const syncIdentity = (): void => {
@@ -556,10 +591,12 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
 
       syncIdentity()
       const offList = list.subscribe(syncIdentity)
+      const offWorkspaces = workspacesListOf(ctx)?.subscribe?.(syncIdentity)
       return () => {
         disposed = true
         activeController?.abort()
         offList()
+        offWorkspaces?.()
         identityStore.reset()
       }
     })

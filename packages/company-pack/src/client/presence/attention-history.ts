@@ -160,6 +160,7 @@ export interface CandidateSession {
   readonly origin?: string
   readonly updatedAt?: number
   readonly blank?: boolean
+  readonly parentId?: string
   readonly parentSessionId?: string
   readonly projectionValues?: Readonly<Record<string, unknown>>
 }
@@ -254,14 +255,17 @@ export function subagentHistoryTargets(
 
   for (const summary of Object.values(byId)) {
     if (!summary || summary.origin !== 'subagent' || summary.blank === true) continue
-    if (typeof summary.parentSessionId !== 'string' || !parentSet.has(summary.parentSessionId)) continue
-    if (excludeIds?.has(summary.parentSessionId) || excludeIds?.has(summary.id) || seen.has(summary.id)) continue
+    const parentId = typeof summary.parentId === 'string'
+      ? summary.parentId
+      : typeof summary.parentSessionId === 'string' ? summary.parentSessionId : undefined
+    if (parentId === undefined || !parentSet.has(parentId)) continue
+    if (excludeIds?.has(parentId) || excludeIds?.has(summary.id) || seen.has(summary.id)) continue
     seen.add(summary.id)
     out.push({
       id: summary.id,
       address: {
         kind: 'subagent',
-        parentSessionId: summary.parentSessionId as SessionId,
+        parentSessionId: parentId as SessionId,
         childSessionId: summary.id as SessionId,
         mode: 'unknown',
       },

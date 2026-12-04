@@ -41,3 +41,29 @@ export function titleUpdateFor(input: TitleUpdateInput): { readonly title?: stri
     ...roleEntry,
   }
 }
+
+/**
+ * 窗口标题状态跟踪（BUG-518）：记录进入公司会话前的初始 `document.title`，
+ * 离开公司会话（`title` 变为 undefined）时自动还原而不滞留旧 `【CEO】...`。
+ */
+export function applyTitleSnapshot(baseTitle: string): {
+  apply: (update: { readonly title?: string; readonly role?: string }) => { readonly title?: string; readonly role?: string }
+} {
+  let activeOverride = false
+  return {
+    apply(update) {
+      if (update.title !== undefined) {
+        activeOverride = true
+        return update
+      }
+      if (activeOverride) {
+        activeOverride = false
+        return {
+          title: baseTitle,
+          ...(update.role === undefined ? {} : { role: update.role }),
+        }
+      }
+      return update
+    },
+  }
+}

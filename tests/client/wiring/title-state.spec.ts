@@ -3,7 +3,7 @@
  * 四个分支：无当前会话 / 有 preset / 未知 preset / 空标题；DOM 写入与订阅归 registerTitle 的 effect。
  */
 import { describe, expect, it } from 'vitest'
-import { titleUpdateFor } from '../../../packages/company-pack/src/client/wiring/title-state.ts'
+import { applyTitleSnapshot, titleUpdateFor } from '../../../packages/company-pack/src/client/wiring/title-state.ts'
 import { en } from '../../../packages/company-pack/src/client/locales.ts'
 import { assertEnglishUiClean, translateWith } from '../../support/i18n-assertions.ts'
 
@@ -43,5 +43,18 @@ describe('titleUpdateFor', () => {
     const updated = titleUpdateFor({ current: row({ title: 'Hello' }), preset: 'ceo', roleShort, titleOf, t: translateWith(en) })
     expect(updated).toEqual({ title: '[CEO] Hello', role: 'ceo' })
     assertEnglishUiClean(updated.title ?? '', 'titleUpdateFor en')
+  })
+
+  // 负例留证 2026-12-04：BUG-518 —— registerTitle 在离开公司会话（current 变 undefined / title 缺失）时不恢复 document.title ⇒ 浏览器标签页永久残留【CEO】标题，红；恢复 baseTitle 后绿。
+  it('BUG-518：切离公司会话（current=undefined）时恢复初始应用标题而非滞留【CEO】标题', () => {
+    const doc = { title: 'DeepSeek Harness', role: undefined as string | undefined }
+    const tracker = applyTitleSnapshot('DeepSeek Harness')
+    const setCeo = tracker.apply(titleUpdateFor({ current: row({ title: 'Roadmap' }), preset: 'ceo', roleShort, titleOf }))
+    if (setCeo.title !== undefined) doc.title = setCeo.title
+    expect(doc.title).toBe('【CEO】Roadmap')
+
+    const leftSession = tracker.apply(titleUpdateFor({ current: undefined, preset: null, roleShort, titleOf }))
+    expect(leftSession.title).toBe('DeepSeek Harness')
+    expect(leftSession.role).toBeUndefined()
   })
 })

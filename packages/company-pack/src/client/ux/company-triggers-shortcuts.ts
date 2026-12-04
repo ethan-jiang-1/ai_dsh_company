@@ -51,6 +51,7 @@ export function openSubagentAside(
   childSessionId: SessionId,
   layout?: { readonly selectPanel: (panel: null) => void },
   viewportWidth: number | undefined = typeof window === 'undefined' ? undefined : window.innerWidth,
+  mode: 'continuable' | 'one-shot' | 'unknown' = 'continuable',
 ): void {
   const isNarrow = viewportWidth !== undefined && viewportWidth < 768
   openOnSessionSurface(
@@ -58,7 +59,7 @@ export function openSubagentAside(
     layout === undefined ? undefined : () => { layout.selectPanel(null) },
     () => {
       sidebarRight.openResource(
-        buildSubagentChatAddress(parentSessionId, childSessionId),
+        buildSubagentChatAddress(parentSessionId, childSessionId, mode),
         { preferNewPane: !isNarrow },
       )
     },

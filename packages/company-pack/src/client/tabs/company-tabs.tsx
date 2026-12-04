@@ -143,7 +143,9 @@ export function BoardTab(props: CompanyTabProps) {
 /**
  * 依赖图页签体。
  */
-export function DagTab(props: CompanyTabProps & { readonly openMemberAside?: ((sessionId: SessionId, memberId: string) => void) | undefined }) {
+export function DagTab(props: CompanyTabProps & {
+  readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
+}) {
   const data = useCompanyData(props, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   const byId = props.useSessions(state => (state as unknown as {
     readonly byId?: Readonly<Record<string, DelegationSessionSummaryLike>>
@@ -164,7 +166,7 @@ export function DagTab(props: CompanyTabProps & { readonly openMemberAside?: ((s
       node.depth > 0 && !node.missing
       && ((node.preset ?? '').toLowerCase().replace(/[_-]/g, '') === norm || node.label.toLowerCase().replace(/[_-]/g, '') === norm))
     if (childNode !== undefined) {
-      openMemberAside(props.sessionId, childNode.id)
+      openMemberAside(props.sessionId, childNode.id, { parentId: childNode.parentId ?? props.sessionId, mode: childNode.mode })
       return true
     }
     return false
@@ -191,7 +193,9 @@ export function DagTab(props: CompanyTabProps & { readonly openMemberAside?: ((s
       <DelegationFlowPanel
         key={`flow:${props.sessionId}`}
         tree={tree}
-        onInspectNode={openMemberAside === undefined ? undefined : (node) => { openMemberAside(props.sessionId, node.id) }}
+        onInspectNode={openMemberAside === undefined
+          ? undefined
+          : (node) => { openMemberAside(props.sessionId, node.id, { parentId: node.parentId ?? props.sessionId, mode: node.mode }) }}
         t={props.t}
       />
       <DagPanel

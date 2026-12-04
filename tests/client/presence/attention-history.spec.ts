@@ -281,4 +281,22 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       { kind: 'question', jumpTo: 'child-q-1', id: 'sub-q-1', what: 'Confirm API?' },
     ])
   })
+
+  // 负例留证 2026-12-04：BUG-473 —— subagentHistoryTargets 回退路径只读不存在的 parentSessionId ⇒ 客户端仅有真实 parentId 时漏掉所有未进 catalog 的子代理，红；改为 parentId 优先后绿。
+  it('BUG-473：subagentHistoryTargets 在 subagentCatalog 缺失时识别客户端真实 parentId 字段', () => {
+    const targets = subagentHistoryTargets(
+      {
+        ceo: { id: 'ceo', cwd: '/ws/a', updatedAt: 10 },
+        'child-by-parentId': { id: 'child-by-parentId', origin: 'subagent', parentId: 'ceo' },
+      },
+      undefined,
+      ['ceo'],
+    )
+    expect(targets).toEqual([
+      {
+        id: 'child-by-parentId',
+        address: { kind: 'subagent', parentSessionId: 'ceo', childSessionId: 'child-by-parentId', mode: 'unknown' },
+      },
+    ])
+  })
 })

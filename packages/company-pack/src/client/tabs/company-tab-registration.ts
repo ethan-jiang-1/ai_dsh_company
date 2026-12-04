@@ -28,7 +28,7 @@ export interface CompanyTabRegistrationData {
   readonly floatTab: (tabId: TabId, rect?: FloatRectLike) => void
   readonly unfloatTab?: (paneId: string) => void
   readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
-  readonly openMemberAside?: (sessionId: SessionId, memberId: string) => void
+  readonly openMemberAside?: (sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly t: CompanyT

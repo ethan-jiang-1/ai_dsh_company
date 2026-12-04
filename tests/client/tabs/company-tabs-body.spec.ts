@@ -63,6 +63,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     let clickedMember: unknown = null
     let asideTarget: unknown = null
+    let asideMeta: unknown = null
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -94,7 +95,10 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
         root.render(createElement(PresenceTab as never, props({
           useSessions: (selector: (state: unknown) => unknown) => selector(populatedState),
           openMember: async (_sid: string, m: unknown) => { clickedMember = m },
-          openMemberAside: (sid: string, memberId: string) => { asideTarget = [sid, memberId] },
+          openMemberAside: (sid: string, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => {
+            asideTarget = [sid, memberId]
+            asideMeta = target
+          },
           follow: async function* () {
             yield {
               event: {
@@ -213,7 +217,10 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
               },
             },
           }),
-          openMemberAside: (sid: string, memberId: string) => { asideTarget = [sid, memberId] },
+          openMemberAside: (sid: string, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => {
+            asideTarget = [sid, memberId]
+            asideMeta = target
+          },
           follow: failingFollow('dag stream down'),
         })))
         await new Promise(resolve => { setTimeout(resolve, 10) })
@@ -222,6 +229,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       const flowChild = host.querySelector('li[data-clickable="true"]') as HTMLLIElement | null
       await act(async () => { flowChild?.click() })
       expect(asideTarget).toEqual(['session-test', 'child-cmo'])
+      expect(asideMeta).toEqual({ parentId: 'session-test', mode: 'subagent' })
       const dagNodes = [...host.querySelectorAll('[data-task-id]')]
       expect(dagNodes).toHaveLength(3)
       for (const dagNode of dagNodes) {

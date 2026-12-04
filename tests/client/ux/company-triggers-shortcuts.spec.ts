@@ -325,4 +325,16 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
       { preferNewPane: true },
     )
   })
+
+  // 负例留证 2026-12-04：BUG-486 —— openSubagentAside 硬编码 mode='continuable' ⇒ one-shot 只读子代理被打开成可写编辑器，红；透传真实 mode 后绿。
+  it('BUG-486：openSubagentAside 透传真实 mode=one-shot 与 direct parent 而不硬编码 continuable', async () => {
+    const { openSubagentAside } = await import('../../../packages/company-pack/src/client/ux/company-triggers-shortcuts.ts')
+    const openResource = vi.fn()
+    const sidebarRight = { mounted: { getSnapshot: () => 's1' as SessionId, subscribe: () => () => {} }, openResource }
+    openSubagentAside(sidebarRight, 'vp-eng-1' as SessionId, 'worker-1' as SessionId, undefined, 1280, 'one-shot')
+    expect(openResource).toHaveBeenLastCalledWith(
+      'dsh-resource://subagentchat/session/worker-1?parent=vp-eng-1&mode=one-shot',
+      { preferNewPane: true },
+    )
+  })
 })

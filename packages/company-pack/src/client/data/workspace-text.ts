@@ -187,11 +187,12 @@ export function isNonCompanyPreset(preset: unknown): boolean {
   return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
 }
 
-/** 从会话索引与实时投影快照中收集所有非公司 preset 会话 ID（subagent 的公司归属看父会话与 support 白名单，不误逐 worker 子代理，BUG-450）。 */
+/** 从会话索引与实时投影快照中收集所有非公司 preset 会话 ID（subagent 的公司归属看父会话与 support 白名单，不误逐 worker 子代理，BUG-450/BUG-473）。 */
 export function collectNonCompanySessionIds(
   byId: Readonly<Record<string, {
     readonly id?: unknown
     readonly origin?: unknown
+    readonly parentId?: unknown
     readonly parentSessionId?: unknown
     readonly projectionValues?: Readonly<Record<string, unknown>>
   } | undefined>>,
@@ -206,11 +207,89 @@ export function collectNonCompanySessionIds(
   for (const [id, entry] of Object.entries(byId)) {
     if (!entry || entry.origin !== 'subagent') continue
     const preset = projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
-    const parentExcluded = typeof entry.parentSessionId === 'string' && excluded.has(entry.parentSessionId)
+    const parentId = typeof entry.parentId === 'string'
+      ? entry.parentId
+      : typeof entry.parentSessionId === 'string' ? entry.parentSessionId : undefined
+    const parentExcluded = parentId !== undefined && excluded.has(parentId)
     const explicitNonCompanyChild = typeof preset === 'string' && preset !== '' && !isRoleId(preset) && !isSupportPreset(preset)
     if (parentExcluded || explicitNonCompanyChild) excluded.add(id)
   }
   return excluded
+}
+
+export interface TargetSessionRowLike {
+  readonly id: string
+  readonly cwd?: string
+  readonly origin?: unknown
+  readonly parentId?: unknown
+  readonly parentSessionId?: unknown
+  readonly blank?: boolean
+  readonly updatedAt?: number
+  readonly title?: unknown
+  readonly displayTitle?: unknown
+  readonly retainedBy?: { readonly mainView?: number }
+  readonly projectionValues?: Readonly<Record<string, unknown>>
+}
+
+export interface TargetWorkspaceItemLike {
+  readonly workspaceId?: string
+  readonly path?: string
+  readonly sessionIds?: readonly string[]
+}
+
+export interface TargetWorkspacesSnapshotLike {
+  readonly defaultWorkspaceId?: string
+  readonly archivedSessionIds?: readonly unknown[]
+  readonly items?: readonly TargetWorkspaceItemLike[]
+}
+
+/**
+ * 为侧栏身份与当前会话兜底挑选最优公司会话（BUG-518）：
+ * 1) 优先 active `mainView`（跳过已归档）；
+ * 2) 过滤已归档、非公司 preset、`blank`、工坊与 subagent；
+ * 3) 优先归属默认/首工作区（按 `updatedAt` 降序），再回落其余合法公司会话。
+ */
+export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
+  sessionsSnapshot: {
+    readonly byId: Readonly<Record<string, T | undefined>>
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
+  },
+  workspacesSnapshot?: TargetWorkspacesSnapshotLike,
+): T | undefined {
+  const archivedIds = new Set((workspacesSnapshot?.archivedSessionIds ?? []).map(String))
+  const excludedIds = collectNonCompanySessionIds(sessionsSnapshot.byId, sessionsSnapshot.projectionsBySession)
+  const rows = Object.values(sessionsSnapshot.byId).filter((s): s is T => s !== undefined && !archivedIds.has(s.id))
+  const mainView = rows.find(s => (s.retainedBy?.mainView ?? 0) > 0)
+  if (mainView !== undefined) return mainView
+
+  const candidates = rows
+    .filter(s => !excludedIds.has(s.id)
+      && s.origin !== 'subagent'
+      && s.parentId === undefined
+      && s.parentSessionId === undefined
+      && s.blank !== true
+      && !isWorkshopSessionTitle(s.title)
+      && !isWorkshopSessionTitle(s.displayTitle))
+    .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+
+  const items = workspacesSnapshot?.items ?? []
+  const preferredWs = (workspacesSnapshot?.defaultWorkspaceId !== undefined
+    ? items.find(item => item.workspaceId === workspacesSnapshot.defaultWorkspaceId)
+    : undefined) ?? items[0]
+  if (preferredWs !== undefined) {
+    const wsIds = new Set(preferredWs.sessionIds ?? [])
+    const wsMatch = candidates.find(s => wsIds.has(s.id) || (preferredWs.path !== undefined && preferredWs.path !== '' && s.cwd === preferredWs.path))
+    if (wsMatch !== undefined) return wsMatch
+  }
+  if (candidates[0] !== undefined) return candidates[0]
+
+  const fallback = rows.filter(s => !excludedIds.has(s.id) && s.origin !== 'subagent' && s.parentId === undefined && s.parentSessionId === undefined && !isWorkshopSessionTitle(s.title) && !isWorkshopSessionTitle(s.displayTitle))
+  if (preferredWs !== undefined) {
+    const wsIds = new Set(preferredWs.sessionIds ?? [])
+    const wsFallback = fallback.find(s => wsIds.has(s.id) || (preferredWs.path !== undefined && preferredWs.path !== '' && s.cwd === preferredWs.path))
+    if (wsFallback !== undefined) return wsFallback
+  }
+  return fallback[0] ?? rows[0]
 }
 
 /** 从 Cordis `workspaces.list` 读取当前已归档 sessionId 集合（无服务时回退空集）。 */

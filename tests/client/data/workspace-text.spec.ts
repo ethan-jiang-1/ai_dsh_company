@@ -9,7 +9,12 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useWorkspaceText, type WorkspaceTextLoader } from '../../../packages/company-pack/src/client/data/workspace-text.ts'
+import {
+  collectNonCompanySessionIds,
+  pickCompanySessionTarget,
+  useWorkspaceText,
+  type WorkspaceTextLoader,
+} from '../../../packages/company-pack/src/client/data/workspace-text.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -208,5 +213,42 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
 
     expect(await asWindowReader(async () => ({ ok: true, eof: false, text: 'head' }))('s' as never, new AbortController().signal)).toBe('head')
     expect(await asWindowReader(async () => ({ ok: false, reason: 'x' }))('s' as never, new AbortController().signal)).toBeNull()
+  })
+
+  // 负例留证 2026-12-04：BUG-473 & BUG-518 —— collectNonCompanySessionIds 读不存在的 parentSessionId 漏过 DSH 真实字段 parentId；pickCompanySessionTarget 缺位且原 pickTarget 无工作区亲和性且不过滤归档/工坊/standard 会话 ⇒ 以下两用例红；修复后绿。
+  it('BUG-473：collectNonCompanySessionIds 读取客户端真实字段 parentId，排除 standard 会话的 worker/空预设子代理', () => {
+    const byId = {
+      'std-root': { id: 'std-root', projectionValues: { agentPreset: 'standard' } },
+      'std-worker': { id: 'std-worker', origin: 'subagent', parentId: 'std-root', projectionValues: { agentPreset: 'worker' } },
+      'std-nopreset': { id: 'std-nopreset', origin: 'subagent', parentId: 'std-root' },
+      'ceo-root': { id: 'ceo-root', projectionValues: { agentPreset: 'ceo' } },
+      'ceo-worker': { id: 'ceo-worker', origin: 'subagent', parentId: 'ceo-root', projectionValues: { agentPreset: 'worker' } },
+    }
+    const excluded = collectNonCompanySessionIds(byId)
+    expect(excluded.has('std-root')).toBe(true)
+    expect(excluded.has('std-worker')).toBe(true)
+    expect(excluded.has('std-nopreset')).toBe(true)
+    expect(excluded.has('ceo-root')).toBe(false)
+    expect(excluded.has('ceo-worker')).toBe(false)
+  })
+
+  it('BUG-518：pickCompanySessionTarget 跳过归档/工坊/非公司/空白会话并优先默认工作区，不跨工作区错抓 Beta', () => {
+    const byId = {
+      'beta-1': { id: 'beta-1', cwd: '/ws-beta', updatedAt: 500, projectionValues: { agentPreset: 'ceo' } },
+      'alpha-archived': { id: 'alpha-archived', cwd: '/ws-alpha', updatedAt: 400, projectionValues: { agentPreset: 'ceo' } },
+      'alpha-workshop': { id: 'alpha-workshop', cwd: '/ws-alpha', title: '[培养工坊] ceo', updatedAt: 450, projectionValues: { agentPreset: 'ceo' } },
+      'alpha-live': { id: 'alpha-live', cwd: '/ws-alpha', updatedAt: 100, projectionValues: { agentPreset: 'ceo' } },
+    }
+    const target = pickCompanySessionTarget(
+      { byId },
+      {
+        archivedSessionIds: ['alpha-archived'],
+        items: [
+          { workspaceId: 'ws-alpha', path: '/ws-alpha', sessionIds: ['alpha-archived', 'alpha-workshop', 'alpha-live'] },
+          { workspaceId: 'ws-beta', path: '/ws-beta', sessionIds: ['beta-1'] },
+        ],
+      },
+    )
+    expect(target?.id).toBe('alpha-live')
   })
 })
