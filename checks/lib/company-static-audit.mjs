@@ -56,7 +56,8 @@ export const LIB_CJK_RATCHET = new Map([
   ['packages/company-pack/src/lib/docs/prd-check.ts', 120],
   // 46（2026-11-24）：BUG-338 把诊断句成对化后，模板片段计数 +1；en 对已随 `text` 参数走命令面。
   // 47（2026-11-24）：BUG-370/375 共用 meta 字段 helper 的中文注释。
-  ['packages/company-pack/src/lib/docs/requirements-check.ts', 47],
+  // 50（2026-12-04）：BUG-491 `layers` 标量语法/空值校验与 BUG-504/505（zh+en 成对）。
+  ['packages/company-pack/src/lib/docs/requirements-check.ts', 50],
   ['packages/company-pack/src/lib/presence/board.ts', 11],
   ['packages/company-pack/src/lib/presence/doors.ts', 1],
   ['packages/company-pack/src/lib/presence/presence-status.ts', 6],
@@ -132,12 +133,16 @@ export const HOST_CJK_RATCHET = new Map([
   // 31（2026-11-28）：dim10 新增 `/company-diagnostics [status]` 双语运行态自检摘要（zh+en 成对）。
   ['packages/company-pack/src/host/commands/client-diagnostics.ts', 31],
   ['packages/company-pack/src/host/commands/deliverable-path.ts', 7],
-  ['packages/company-pack/src/host/commands/deliverables-command.ts', 12],
-  ['packages/company-pack/src/host/commands/delivery-command.ts', 33],
+  // 13（2026-12-04）：BUG-478 补齐 catalog 写回失败的成对提示（zh+en）。
+  ['packages/company-pack/src/host/commands/deliverables-command.ts', 13],
+  // 36（2026-12-04）：BUG-512/513 readFileInsideState unsafe 路径提示成对化（zh+en）。
+  ['packages/company-pack/src/host/commands/delivery-command.ts', 36],
   ['packages/company-pack/src/host/commands/prd-command.ts', 14],
   ['packages/company-pack/src/host/commands/prd-gate.ts', 28],
-  ['packages/company-pack/src/host/commands/req-command.ts', 52],
-  ['packages/company-pack/src/host/commands/settings-command.ts', 31],
+  // 53（2026-12-04）：BUG-512 unsafe 路径/层报错提示成对化（zh+en）。
+  ['packages/company-pack/src/host/commands/req-command.ts', 53],
+  // 33（2026-12-04）：BUG-513 startup.json symlink/非普通文件拒信报错（zh+en）。
+  ['packages/company-pack/src/host/commands/settings-command.ts', 33],
   ['packages/company-pack/src/host/commands/signoff-tool.ts', 3],
   ['packages/company-pack/src/host/cultivation/cultivation-context-read.ts', 21],
   ['packages/company-pack/src/host/cultivation/cultivation-storage.ts', 13],
@@ -145,6 +150,8 @@ export const HOST_CJK_RATCHET = new Map([
   ['packages/company-pack/src/host/cultivation/cultivation.ts', 214],
   ['packages/company-pack/src/host/cultivation/revoke-journal.ts', 10],
   ['packages/company-pack/src/host/delegation/subagent-retry.ts', 11],
+  // 6（2026-12-04）：BUG-512/513 `readFileInsideState` unsafe/unreadable 诊断（zh+en 成对）。
+  ['packages/company-pack/src/host/fs/safe-file.ts', 6],
   ['packages/company-pack/src/host/language/company-language.ts', 7],
   ['packages/company-pack/src/host/ledger/catalog-state.ts', 8],
   ['packages/company-pack/src/host/ledger/catalog.ts', 28],

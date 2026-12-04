@@ -36,30 +36,23 @@ function resolveWorkspaceRoot(exec: { readonly agent?: unknown }, configuredWork
 
 /** Register `quality_loop_verdict_hash` tool on the host plugin context. */
 export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOptions = {}): void {
-  const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
   const definition = () => defineTool({
     name: 'quality_loop_verdict_hash',
-    description: text(
-      '无需 shell 计算、回填或核验 `quality-loop/verdict-r<N>.md` 的 `body-sha256` 头字段（与审计口径一致，忽略正文末尾空白）。',
-      'Compute, backfill (`fix`), or verify (`check`) the `body-sha256` header token of `quality-loop/verdict-r<N>.md` without shell execution.',
-    ),
+    description: 'Compute, backfill (`fix`), or verify (`check`) the `body-sha256` header token of `quality-loop/verdict-r<N>.md` without shell execution.',
     parameters: {
       action: {
         type: 'string',
         required: true,
         enum: ['fix', 'check', 'hash'],
-        description: text(
-          '`fix` 回填文件头 body-sha256；`check` 核验头与正文一致；`hash` 直接计算传入 body 的 sha256。',
-          '`fix` updates `body-sha256` in a verdict file; `check` verifies header matches body; `hash` computes sha256 for raw body text.',
-        ),
+        description: '`fix` updates `body-sha256` in a verdict file; `check` verifies header matches body; `hash` computes sha256 for raw body text.',
       },
       path: {
         type: 'string',
-        description: text('相对工作区根或工作区内的 verdict 文件路径（fix/check 必填）。', 'Workspace-relative or in-workspace path to the verdict file (required for fix/check).'),
+        description: 'Workspace-relative or in-workspace path to the verdict file (required for fix/check).',
       },
       body: {
         type: 'string',
-        description: text('待计算 sha256 的裁决正文（仅 action=hash 时使用）。', 'Raw verdict body text (for action=hash).'),
+        description: 'Raw verdict body text (for action=hash).',
       },
     },
     output: {
@@ -86,14 +79,14 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
       if (workspace === undefined) {
         return {
           ok: false,
-          note: text('未解析到当前工作区路径，无法访问 verdict 文件。', 'Cannot resolve active workspace directory for verdict file access.'),
+          note: 'Cannot resolve active workspace directory for verdict file access.',
         }
       }
       const rawPath = typeof args.path === 'string' ? args.path.trim() : ''
       if (rawPath === '') {
         return {
           ok: false,
-          note: text('action 为 fix/check 时必须提供 path。', 'Parameter `path` is required when action is `fix` or `check`.'),
+          note: 'Parameter `path` is required when action is `fix` or `check`.',
         }
       }
       const target = isAbsolute(rawPath) ? resolve(rawPath) : resolve(workspace, rawPath)
@@ -102,8 +95,8 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
         return {
           ok: false,
           note: problem === 'outside'
-            ? text(`拒绝访问工作区外的路径：${rawPath}`, `Forbidden: path resolves outside workspace (${rawPath}).`)
-            : text(`verdict 文件不可读或无效（${problem}）：${rawPath}`, `Invalid or unreadable verdict file (${problem}): ${rawPath}.`),
+            ? `Forbidden: path resolves outside workspace (${rawPath}).`
+            : `Invalid or unreadable verdict file (${problem}): ${rawPath}.`,
         }
       }
       try {

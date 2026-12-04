@@ -261,7 +261,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     if (!hasSafeCompanyRoot(cwd, true)) return
     const secondaryBundleState = readBundleManifestState(cwd, currentPackMetadata(import.meta.url))
     if (secondaryBundleState.status === 'corrupt' || secondaryBundleState.status === 'unsupported') {
-      ctx.logger?.warn?.(`company-pack：次工作区 ${cwd} bundle.json ${secondaryBundleState.status === 'corrupt' ? '损坏' : 'schema 高于本包支持'}（${secondaryBundleState.error}），跳过只读`)
+      ctx.logger?.warn?.(`company-pack: secondary workspace ${cwd} bundle.json ${secondaryBundleState.status} (${secondaryBundleState.error}); skipped read-only`)
       return
     }
     try {
@@ -278,7 +278,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         try {
           const store = await ledgerForWorkspace(cwd)
           const boot = await ensureLedger(store)
-          if (boot.warning !== undefined) ctx.logger?.warn?.(`company-pack：${boot.warning}`)
+          if (boot.warning !== undefined) ctx.logger?.warn?.(`company-pack: ${boot.warning}`)
           ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace, boot.ledger)
         } catch (error) {
           ctx.logger?.warn?.(`company-pack: workspace ${cwd} secondary catalog skipped (${(error as Error).message})`)

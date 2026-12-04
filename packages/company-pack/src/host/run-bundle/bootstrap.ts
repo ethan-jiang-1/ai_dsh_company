@@ -138,11 +138,11 @@ function inspectWorkspacePath(
     if (kind === 'missing') {
       return isLast ? { safe: true, leaf: 'missing', full: current } : { safe: true, leaf: 'missing', full: current }
     }
-    if (kind === 'symlink') return { safe: false, reason: `${relPath} 经过或落到 symlink（${current}）`, full: current }
-    if (!isLast && kind !== 'dir') return { safe: false, reason: `${relPath} 的父路径不是目录（${current}）`, full: current }
+    if (kind === 'symlink') return { safe: false, reason: `${relPath} traverses or targets symlink (${current})`, full: current }
+    if (!isLast && kind !== 'dir') return { safe: false, reason: `${relPath} parent path is not directory (${current})`, full: current }
     if (isLast) {
       if (!isRealPathInside(workspace, current)) {
-        return { safe: false, reason: `${relPath} 真实路径越出 workspace`, full: current }
+        return { safe: false, reason: `${relPath} resolves outside workspace`, full: current }
       }
       return { safe: true, leaf: kind, full: current }
     }
@@ -157,11 +157,11 @@ function readSafePlainFile(
   const inspected = inspectWorkspacePath(workspace, relPath)
   if (!inspected.safe) return { kind: 'unsafe', reason: inspected.reason }
   if (inspected.leaf === 'missing') return { kind: 'missing' }
-  if (inspected.leaf !== 'file') return { kind: 'unsafe', reason: `${relPath} 不是普通文件（可能是目录占用）` }
+  if (inspected.leaf !== 'file') return { kind: 'unsafe', reason: `${relPath} is not a regular file` }
   try {
     return { kind: 'text', text: readFileSync(inspected.full, 'utf8') }
   } catch (error) {
-    return { kind: 'unsafe', reason: `${relPath} 不可读：${(error as Error).message}` }
+    return { kind: 'unsafe', reason: `${relPath} unreadable: ${(error as Error).message}` }
   }
 }
 
