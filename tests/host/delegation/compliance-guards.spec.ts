@@ -7,7 +7,7 @@
  * out-of-roster teammate spawn refusal, and clean zero-residue unloading upon `fiber.dispose()`.
  */
 // 负例留证 2026-12-04：BUG-476 —— compliance-guards 只读冻结 header.cwd 而不读 workingDirectory 实时工作目录 ⇒ cd 后写相对路径 final.md 与 drafts/prd.md 绕过守卫红；消费 workingDirectory 后绿。
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -20,6 +20,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { registerRoleToolDiet, restrictedToolsForPreset } from '../../../packages/company-pack/src/host/delegation/tool-diet.ts'
 import { registerComplianceGuards } from '../../../packages/company-pack/src/host/delegation/compliance-guards.ts'
+import { registerVerdictHashTool, verdictBodyHash } from '../../../packages/company-pack/src/host/commands/verdict-hash-tool.ts'
 
 const disposers: Array<() => Promise<void> | void> = []
 afterEach(async () => {
@@ -384,5 +385,55 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const blockedSales = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'vp-sales' })
     expect(blockedSales.isError).toBe(true)
     expect(blockedSales.text).toContain('Out-of-roster spawn blocked')
+  })
+
+  // 负例留证 2026-12-04：BUG-520 —— 缺少无 bash 宿主工具 quality_loop_verdict_hash 时，vp-eng/ceo 无法在不依赖 shell 的条件下计算/回填 verdict-r1.md 哈希 ⇒ 本用例红；注册并接入 tool-diet 后绿。BUG-520
+  it('BUG-520：quality_loop_verdict_hash 在无 bash 宿主下仅向 vp-eng/ceo 暴露，正确回填与核验裁决哈希并拦截越界路径', async () => {
+    const env = await setupRealToolHost()
+    const { host, workspace } = env
+    const verdictRel = '.dsh-company/deliverables/m-1/quality-loop/verdict-r1.md'
+    const verdictAbs = join(workspace, verdictRel)
+    mkdirSync(join(workspace, '.dsh-company/deliverables/m-1/quality-loop'), { recursive: true })
+    const body = '## Findings\n- [blocker] missing proof\n\n'
+    writeFileSync(
+      verdictAbs,
+      `<!-- quality-loop: round=1 session=s-v preset=quality-loop-verifier depth=2 producer=s-p method=vv-plan@1.0.0 body-sha256=to-fill -->\n${body}`,
+      'utf8',
+    )
+
+    const pluginFiber = await host.plugin({
+      name: 'verdict-hash-test',
+      inject: ['tools'],
+      apply(ctx) {
+        registerVerdictHashTool(ctx, { workspace })
+        registerRoleToolDiet(ctx)
+      },
+    })
+    disposers.push(() => pluginFiber.dispose())
+
+    const vpEng = await createScopedAgent(env, { id: 's-ql-eng', preset: 'vp-eng', cwd: workspace })
+    const cfo = await createScopedAgent(env, { id: 's-ql-cfo', preset: 'cfo', cwd: workspace })
+    const verifier = await createScopedAgent(env, { id: 's-ql-ver', preset: 'quality-loop-verifier', cwd: workspace })
+    ;(host as unknown as { emit(ev: string, p: unknown): void }).emit('agent/created', { agent: vpEng.agent })
+    ;(host as unknown as { emit(ev: string, p: unknown): void }).emit('agent/created', { agent: cfo.agent })
+    ;(host as unknown as { emit(ev: string, p: unknown): void }).emit('agent/created', { agent: verifier.agent })
+    await flushInjectTick()
+
+    expect(host.tools.schemas(vpEng.agent).map(s => s.name)).toContain('quality_loop_verdict_hash')
+    expect(host.tools.schemas(cfo.agent).map(s => s.name)).not.toContain('quality_loop_verdict_hash')
+    expect(host.tools.schemas(verifier.agent).map(s => s.name)).not.toContain('quality_loop_verdict_hash')
+
+    const fixRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: verdictRel, action: 'fix' })
+    expect(fixRes.isError).toBe(false)
+    const expectedHash = verdictBodyHash(body)
+    expect(fixRes.text).toContain(expectedHash)
+    expect(readFileSync(verdictAbs, 'utf8')).toContain(`body-sha256=${expectedHash}`)
+
+    const checkRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: verdictRel, action: 'check' })
+    expect(checkRes.isError).toBe(false)
+    expect(checkRes.text).toContain('ok')
+
+    const escapeRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: '../outside.md', action: 'check' })
+    expect(escapeRes.text).toMatch(/workspace|outside|forbidden/i)
   })
 })

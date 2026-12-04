@@ -50,4 +50,4 @@ Conclusion first on one page: architecture in one sentence + three key trade-off
 
 - A `blocker` finding or an unresolvable boundary conflict → mark `[escalate]` in the final body and state what is missing;
   the caller carries it verbatim into final / escalates to the CEO; **do not close by "accepting the risk" yourself**.
-- Run dynamic evidence (tests/simulation/samples) yourself and deliver raw output with the artifact to the verifier; do not just write "verified".
+- Cite concrete workspace file paths, interface contracts, calculations, and recorded artifacts verbatim; neither producer nor verifier mounts bash — mark runtime tests/simulations requiring external execution as `[pending-runtime-verification]` rather than claiming unexecuted runs.

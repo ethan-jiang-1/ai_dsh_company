@@ -55,7 +55,7 @@ const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-tool-subagent-control': ['send_message', 'interrupt_agent'],
   '@deepseek-ai/dsh-tool-subagent-control/list-agents': ['list_agents'],
   '@deepseek-ai/dsh-experimental-tool-agent-team': [...TEAM_SURFACE_TOOLS],
-  'dsh-company-pack': ['request_signoff', 'cultivation_propose', 'workspace_doors'],
+  'dsh-company-pack': ['request_signoff', 'cultivation_propose', 'workspace_doors', 'quality_loop_verdict_hash'],
 }
 
 /** Company-pack seat-scoped delegation tools (non-support roles with child control). */
@@ -395,5 +395,12 @@ describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () =
       }
     }
     expect(offenders).toEqual([])
+  })
+
+  // 负例留证 2026-12-04：BUG-496 —— worker-researcher/agent.cordis.yml 仍指示 `search past sessions` 与引用 `session id`（已卸除 session_search）⇒ 本用例红；清理后绿。BUG-496
+  it('BUG-496：worker-researcher preset 不残留已卸除 session_search 能力的措辞', () => {
+    const researcher = readFileSync(join(PRESETS_DIR, 'worker-researcher/agent.cordis.yml'), 'utf8')
+    expect(researcher).not.toMatch(/search past sessions/i)
+    expect(researcher).not.toMatch(/\bsession id\b/i)
   })
 })

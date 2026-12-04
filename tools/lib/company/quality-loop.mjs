@@ -266,7 +266,7 @@ export function auditQualityLoop(input) {
       add('body-modified',
         `${where}：正文 sha256=${bodyHash.slice(0, 12)}… ≠ 头里 ${String(header.bodySha256).slice(0, 12)}…`
         + '（裁决被改过，或头算错了；若用 `tail -n +2 | shasum` 算过，尾随换行会让它差一位——'
-        + '用 quality-loop skill 的 `verdict-hash.mjs --fix` 重算）')
+        + '用无 shell 工具 `quality_loop_verdict_hash` 或 `verdict-hash.mjs --fix` 重算）')
     }
     if (producer !== null && verifierMethod !== null && header.method !== null
       && header.method !== `${verifierMethod.method}@${verifierMethod.version}`) {

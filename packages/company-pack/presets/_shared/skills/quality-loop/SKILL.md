@@ -82,16 +82,9 @@ you may write `body-sha256=to-fill` first and backfill with the command below af
 Get session / depth / producer from the matching `list_subagents` row (read the child durable header; if unreadable write `unavailable` and explain).
 `producer` is not decoration: the audit uses it to check **produce before verify** (the verifier session must be created after the producer's first round finished).
 
-**Hashing goes through the tool, never by hand**: write the body and header into `verdict-r<N>.md`, then run
-
-```sh
-node <company-content>/../presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs --fix .dsh-company/deliverables/<slug>/quality-loop/verdict-r1.md
-```
-
+**Hashing goes through the tool, never by hand**: write the body and header (`body-sha256=to-fill`) into `verdict-r<N>.md`, then call the mounted bashless tool `quality_loop_verdict_hash` (`{ action: 'fix', path: '.dsh-company/deliverables/<slug>/quality-loop/verdict-r1.md' }`, or `action: 'check'` to verify).
 It recomputes and backfills with the same normalization as the audit (body without trailing whitespace). **Do not use `tail -n +2 file | shasum`** — it counts the trailing
-newline and the audit reports `body-modified` (real incident 2026-11-10 BUG-056). To hash only a body use
-`--body <body file>`; to check use `--check <verdict file>`.
-**Do not hand-edit the body**: once changed it no longer matches the header or the verifier session (the audit turns red).
+newline and the audit reports `body-modified` (real incident 2026-11-10 BUG-056). **Do not hand-edit the body**: once changed it no longer matches the header or the verifier session (the audit turns red).
 
 ## 4. Disposition (one of three per finding; no silent ignoring)
 

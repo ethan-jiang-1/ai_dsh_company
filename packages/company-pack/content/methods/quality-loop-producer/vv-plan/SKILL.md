@@ -46,4 +46,4 @@ columns include level, method, criterion, environment and samples, result. Concl
 
 - A `blocker` gap (unverifiable requirement, key risk with no verification means) → mark `[escalate]` and state what is missing;
   the caller carries it into final / escalates to the CEO; do not close by "accepting".
-- Run dynamic evidence yourself and deliver raw output with the plan; the verifier has no bash — do not make it run for you.
+- Cite concrete workspace file paths, symbols, calculations, and recorded artifacts directly with raw excerpts; neither producer nor verifier mounts bash — mark checks requiring external execution as `[pending-runtime-verification]` with exact pass criteria rather than claiming unexecuted runs.

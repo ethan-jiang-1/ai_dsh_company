@@ -711,4 +711,12 @@ describe('经营侧方法契约（CFO / COO / VP-Sales）', () => {
       expect(yml, `${role} 缺正式工作触发前缀`).toMatch(/For formal (motions|work),/)
     }
   })
+
+  // 负例留证 2026-12-04：BUG-521 —— tech-feasibility-review/SKILL.md 硬编码过时 8-person team / no dedicated operations，违反 org.md 单源事实（16 人 + 2 SRE）⇒ 本用例红；改指向 org.md 后绿。BUG-521
+  it('BUG-521：tech-feasibility-review 不硬编码过期人数/无运维假设，引用 org.md 单源编制', () => {
+    const techReview = readFileSync(join(PRESETS_DIR, 'vp-eng/skills/tech-feasibility-review/SKILL.md'), 'utf8')
+    expect(techReview).not.toMatch(/8-person/i)
+    expect(techReview).not.toMatch(/no dedicated operations/i)
+    expect(techReview).toContain('.dsh-company/kb/org.md')
+  })
 })

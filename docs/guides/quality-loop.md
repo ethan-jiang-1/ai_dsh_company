@@ -41,11 +41,8 @@ quality-loop/{brief.md, handoff-r<N>.md, verdict-r<N>.md, dispositions-r<N>.md}
 ```
 
 算/回填头里的哈希（正文口径 = 去掉结尾空白）**只走工具，不手算**：
-```sh
-node <company-content>/../presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs --fix quality-loop/verdict-r1.md
-```
-`--body <正文文件>` 只取哈希、`--check <verdict文件>` 核对；脚本随 pack 分发（维护者在仓库内用
-`packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs`）。**不要用 `tail -n +2 | shasum`**——尾随换行会进哈希，audit 判 `body-modified`（BUG-056 真实事故）。
+- 会话内（`vp-eng` / `ceo`）直接调无 shell 宿主工具 `quality_loop_verdict_hash({ action: 'fix', path: 'quality-loop/verdict-r1.md' })`（或 `action: 'check'` / `'hash'`）；
+- 维护者 CLI / 离线等价校验：`node packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs --fix quality-loop/verdict-r1.md`（`--check` 核对、`--body` 取哈希）。**不要用 `tail -n +2 | shasum`**——尾随换行会进哈希，audit 判 `body-modified`（BUG-056 真实事故）。
 
 ## 3. 审计（开发侧，keyless）
 

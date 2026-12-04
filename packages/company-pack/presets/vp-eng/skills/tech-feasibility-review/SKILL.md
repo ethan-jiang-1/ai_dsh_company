@@ -8,7 +8,7 @@ The standard play for "should we do X?" motions:
 
 1. **Enumerate options**: at least three — build / buy (procurement or managed open source) / hybrid. Binary thinking is forbidden.
 2. **Evaluate each** (no more than three lines per option):
-   - Feasibility: judge against the stack facts in `.dsh-company/kb/vp-eng/CHARTER.md` — can our 8-person team, with no dedicated operations, carry it?
+   - Feasibility: judge against the stack facts in `.dsh-company/kb/vp-eng/CHARTER.md` and current staffing in `.dsh-company/kb/org.md` — can our engineering & SRE team carry it?
    - Cost: build + maintenance effort (person-weeks); say it plainly.
    - Risk: the one thing most likely to fail + the fallback.
 3. **Conclusion**: lead with it. Pick one of three + a one-line reason; if recommending "do not do", exercise veto directly and say so.

@@ -396,13 +396,23 @@ describe('verdict hash 工具与「unverified」可见性（BUG-056）', () => {
     expect(() => fixVerdictText('没有 quality-loop 头\n')).toThrow(/quality-loop 头/)
   })
 
-  it('skill / guide 指向 verdict-hash 工具，不再教 `tail | shasum`', () => {
+  // 负例留证 2026-12-04：BUG-520 —— BUG-428 卸除全部 tool-bash 后，quality-loop 与 producer 方法技能仍令调用 node verdict-hash.mjs 与跑 shell 动态证据 ⇒ 本用例红；提供无 shell 的 quality_loop_verdict_hash 工具并同步更新技能文稿后绿。BUG-520
+  it('skill / guide 不在运行时教 bash 命令或 tail | shasum，指向无 shell 工具 quality_loop_verdict_hash', () => {
     const skill = readFileSync(join(ROOT, 'packages/company-pack/presets/_shared/skills/quality-loop/SKILL.md'), 'utf8')
-    expect(skill).toContain('verdict-hash.mjs --fix')
-    expect(skill).toContain('Do not use `tail -n +2 file | shasum`')
+    expect(skill).toContain('quality_loop_verdict_hash')
+    expect(skill).not.toMatch(/\bnode\s+<company-content>/)
+    expect(skill).toContain('tail -n +2 file | shasum')
     const guide = readFileSync(join(ROOT, 'docs/guides/quality-loop.md'), 'utf8')
-    expect(guide).toContain('verdict-hash.mjs --fix')
+    expect(guide).toContain('quality_loop_verdict_hash')
     expect(guide).toContain('不要用 `tail -n +2 | shasum`')
+
+    for (const rel of [
+      'packages/company-pack/content/methods/quality-loop-producer/vv-plan/SKILL.md',
+      'packages/company-pack/content/methods/quality-loop-producer/system-architecture/SKILL.md',
+    ]) {
+      const methodSkill = readFileSync(join(ROOT, rel), 'utf8')
+      expect(methodSkill, `${rel} 仍令在无 bash 运行面执行动态命令`).not.toMatch(/\bRun dynamic evidence\b/)
+    }
   })
 
   it('处置表标 unverified 且没有 R2 → warning（不冒充原文一致）', () => {

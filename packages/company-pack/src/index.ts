@@ -6,6 +6,7 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { registerSignoffTool } from './host/commands/signoff-tool.ts'
+import { registerVerdictHashTool } from './host/commands/verdict-hash-tool.ts'
 import { registerWorkspaceDoors } from './host/workspace/workspace-doors.ts'
 import {
   applyBootstrap,
@@ -108,6 +109,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   // 工具描述/回执随公司语言（BUG-367）：必须在 language 之后注册。
   registerSignoffTool(ctx, { language })
   const workspace = runtime.workspace
+  registerVerdictHashTool(ctx, { workspace, language })
   const hasWorkspace = workspace !== ''
   const dataBlocked = runtime.dataBlocked || !hasWorkspace
   const blockedReason = runtime.blockedReason

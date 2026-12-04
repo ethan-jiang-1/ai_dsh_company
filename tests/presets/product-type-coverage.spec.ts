@@ -83,6 +83,9 @@ describe('产品类型 coverage：每个类型五件齐 + playbook + fixture', (
     const handbook = readFileSync(join(PACK, 'content/AGENTS.md'), 'utf8')
     expect(handbook.toLowerCase()).toContain('product type')
     expect(handbook).toContain('product-types')
+    // 负例留证 2026-12-04：BUG-519 —— handbook 误写 write `type` 而非 write `productType` ⇒ 本断言红；改正为 write `productType` 后绿。BUG-519
+    expect(handbook).toMatch(/A motion's product type\**:\s*write `productType`/)
+    expect(handbook).not.toMatch(/A motion's product type\**:\s*write `type`/)
     const ceo = readFileSync(join(PACK, 'presets/ceo/skills/assembling-the-team/SKILL.md'), 'utf8')
     expect(ceo).toMatch(/productType: <id>/)
   })

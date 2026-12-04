@@ -30,6 +30,7 @@ const NON_ENG_OPERATING_DENY: readonly string[] = [
   'cordis_inspect_list',
   'cordis_inspect_query',
   'workspace_doors',
+  'quality_loop_verdict_hash',
 ]
 
 const VP_ENG_DENY: readonly string[] = [
@@ -54,6 +55,7 @@ const SUPPORT_DENY: readonly string[] = [
   'cultivation_propose',
   'request_signoff',
   'present',
+  'quality_loop_verdict_hash',
 ]
 
 const NON_ENG_ROLES = new Set(['cfo', 'cmo', 'coo', 'vp-sales'])
