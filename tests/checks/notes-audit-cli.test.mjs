@@ -57,18 +57,18 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
   const root = mkdtempSync(join(tmpdir(), 'notes-for-cli-'))
   try {
     write(root, 'packages/app/index.ts', 'export const x = 1\n')
-    write(root, 'docs/contracts/demo.md', '# demo\n\n[rej](../../notes/rejected/architecture/2026-12-04-no-redis.md)\n')
     // 按字母序排在后面但 Owns 精确命中，必须排第 1
     write(root, 'notes/implemented/architecture/2026-12-04-z-owner.md', '# Agent Note: z owner\n\nStatus: implemented\n\n> Owns: `packages/app/index.ts`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n')
-    // 字母序靠前但仅正文 ref 命中，应排在 Owns 与 rejected 之后
-    write(root, 'notes/implemented/feature/2026-11-01-a-ref.md', '# Agent Note: a ref\n\nStatus: implemented\n\n> Owns: `docs/contracts/demo.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n提到 `packages/app/index.ts`\n')
-    // rejected 命中（既可通过 ref 命中 index.ts，又被 demo.md 出链挂靠）
-    write(root, 'notes/rejected/architecture/2026-12-04-no-redis.md', '# Agent Note: no redis\n\nStatus: rejected — 不要双源\n\n## 问题\n\n影响 `packages/app/index.ts`\n')
+    // 字母序靠前但仅正文 ref 命中（带 :行号），应排在 Owns 与 rejected 之后
+    write(root, 'notes/implemented/feature/2026-11-01-a-ref.md', '# Agent Note: a ref\n\nStatus: implemented\n\n> Owns: `docs/contracts/demo.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n提到 `packages/app/index.ts:12`\n')
+    // rejected 命中（既可通过 ref 命中 index.ts，又被 demo.md 出链挂靠；另有仅通过 Markdown 链接引用 demo.md 的第二篇 rejected）
+    write(root, 'notes/rejected/architecture/2026-12-04-no-redis.md', '# Agent Note: no redis\n\nStatus: rejected — 不要双源\n\n## 问题\n\n影响 `packages/app/index.ts`，见 [demo](../../../docs/contracts/demo.md)\n')
+    write(root, 'notes/rejected/feature/2026-12-04-only-md-link.md', '# Agent Note: only md link\n\nStatus: rejected — 只靠链接\n\n## 问题\n\n见 [demo](../../../docs/contracts/demo.md)\n')
     // archived 命中，默认不该出现
     write(root, 'notes/archived/feature/2026-09-01-old-noise.md', '# Agent Note: old noise\n\nStatus: implemented\nArchived: 2026-10-01\n\n## 问题\n\n提到 `packages/app/index.ts` 与 `docs/contracts/demo.md`\n')
 
-    // 仅在正文提过广域目录 `docs/` 或 `packages/` 的无关 Note，不得误命中具体单文件
-    write(root, 'notes/implemented/process/2026-11-05-broad-dir-noise.md', '# Agent Note: broad dir noise\n\nStatus: implemented\n\n> Owns: `checks/gates/foo.mjs`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n顺口提及 `docs/`、`docs/contracts/` 与 `packages/` 目录。\n')
+    // 仅在正文提过广域目录 `docs/` 或 `packages/`、或在围栏代码示例里提过目标路径的无关 Note，不得误命中
+    write(root, 'notes/implemented/process/2026-11-05-broad-dir-noise.md', '# Agent Note: broad dir noise\n\nStatus: implemented\n\n> Owns: `checks/gates/foo.mjs`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\n顺口提及 `docs/`、`docs/contracts/`、`/cultivation` 与 `packages/` 目录。\n\n```md\n`packages/app/index.ts`\n```\n')
     // 合同显式挂链的 implemented Note（非 Owns），排序必须高于普通 ref
     write(root, 'docs/contracts/demo.md', '# demo\n\n[rej](../../notes/rejected/architecture/2026-12-04-no-redis.md) · [core](../../notes/implemented/feature/2026-11-10-z-contract-core.md)\n')
     write(root, 'notes/implemented/feature/2026-11-10-z-contract-core.md', '# Agent Note: z contract core\n\nStatus: implemented\n\n> Owns: `packages/app/other.ts`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n')
@@ -100,23 +100,41 @@ test('notes:for 默认仅查活跃树、Owns 精确置顶、含 rejected 与合�
     assert.deepEqual(docHits.map(item => item.file), [
       'notes/implemented/feature/2026-11-01-a-ref.md',
       'notes/rejected/architecture/2026-12-04-no-redis.md',
+      'notes/rejected/feature/2026-12-04-only-md-link.md',
       'notes/implemented/feature/2026-11-10-z-contract-core.md',
       'notes/implemented/feature/2026-11-02-b-plain-ref.md',
     ])
-    assert.deepEqual(docHits.map(item => item.match), ['owns-exact', 'contract-link', 'contract-link', 'ref'])
+    assert.deepEqual(docHits.map(item => item.match), ['owns-exact', 'contract-link', 'ref', 'contract-link', 'ref'])
 
-    // 4. 目录带尾斜杠查询与不带尾斜杠结果完全一致（不丢 owns-prefix）
+    // 4. 查合同目录：必须命中所有靠合同出链反查或 Markdown 链接引用子合同的 rejected 与 core Note
+    const contractsDirRes = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'docs/contracts', '--json'], { cwd: root, encoding: 'utf8' })
+    assert.equal(contractsDirRes.status, 0, contractsDirRes.stderr)
+    const contractsDirFiles = JSON.parse(contractsDirRes.stdout).map(item => item.file)
+    assert.ok(contractsDirFiles.includes('notes/rejected/architecture/2026-12-04-no-redis.md'))
+    assert.ok(contractsDirFiles.includes('notes/rejected/feature/2026-12-04-only-md-link.md'))
+    assert.ok(contractsDirFiles.includes('notes/implemented/feature/2026-11-10-z-contract-core.md'))
+
+    // 5. 目录带尾斜杠查询与不带尾斜杠结果完全一致；./ 相对前缀同结果；`/` 与不存在路径返回 0 命中
     const dirNoSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'packages/app', '--json'], { cwd: root, encoding: 'utf8' })
     const dirWithSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'packages/app/', '--json'], { cwd: root, encoding: 'utf8' })
+    const dotSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', './packages/app/index.ts', '--json'], { cwd: root, encoding: 'utf8' })
+    const rootSlash = spawnSync(process.execPath, [PROBE, '--root', root, '--for', '/', '--json'], { cwd: root, encoding: 'utf8' })
+    const ghostRes = spawnSync(process.execPath, [PROBE, '--root', root, '--for', 'docs/nonexistent.md', '--json'], { cwd: root, encoding: 'utf8' })
     assert.equal(dirNoSlash.status, 0, dirNoSlash.stderr)
     assert.equal(dirWithSlash.status, 0, dirWithSlash.stderr)
+    assert.equal(dotSlash.status, 0, dotSlash.stderr)
+    assert.equal(rootSlash.status, 0, rootSlash.stderr)
+    assert.equal(ghostRes.status, 0, ghostRes.stderr)
     const dirHitsNoSlash = JSON.parse(dirNoSlash.stdout)
     const dirHitsWithSlash = JSON.parse(dirWithSlash.stdout)
     assert.deepEqual(dirHitsWithSlash, dirHitsNoSlash)
     assert.equal(dirHitsWithSlash[0].file, 'notes/implemented/architecture/2026-12-04-z-owner.md')
     assert.equal(dirHitsWithSlash[0].match, 'owns-prefix')
+    assert.deepEqual(JSON.parse(dotSlash.stdout), codeHits)
+    assert.deepEqual(JSON.parse(rootSlash.stdout), [])
+    assert.deepEqual(JSON.parse(ghostRes.stdout), [])
 
-    // 5. --help 正常退出 0 且包含 --archived
+    // 6. --help 正常退出 0 且包含 --archived
     const helpRes = spawnSync(process.execPath, [PROBE, '--help'], { cwd: root, encoding: 'utf8' })
     assert.equal(helpRes.status, 0)
     assert.match(helpRes.stdout, /--archived/)

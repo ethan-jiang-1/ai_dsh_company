@@ -149,13 +149,27 @@ describe('auditNotes：行投影与汇总', () => {
     expect(linked.rows[0]?.inboundDocs).toBe(1)
     expect(linked.summary.rejectedOrphansDocs).toEqual([])
 
-    // 围栏代码块里的示例链接不算活 docs/ 入链
+    // 围栏代码块与行内反引号里的示例链接均不算活 docs/ 入链；带 title 与引用式定义算有效入链
     const fencedOnly = auditNotes(
       [{ file: 'notes/rejected/architecture/2026-12-04-bad.md', text: rejText }],
-      { root, externalDocs: [{ file: 'docs/contracts/demo.md', text: '```md\n[bad](../../notes/rejected/architecture/2026-12-04-bad.md)\n```\n' }] },
+      { root, externalDocs: [{ file: 'docs/contracts/demo.md', text: '```md\n[bad](../../notes/rejected/architecture/2026-12-04-bad.md)\n```\n示例 `[bad](../../notes/rejected/architecture/2026-12-04-bad.md)` 勿点\n' }] },
     )
     expect(fencedOnly.rows[0]?.inboundDocs).toBe(0)
     expect(fencedOnly.summary.rejectedOrphansDocs).toEqual(['notes/rejected/architecture/2026-12-04-bad.md'])
+
+    const withTitle = auditNotes(
+      [{ file: 'notes/rejected/architecture/2026-12-04-bad.md', text: rejText }],
+      { root, externalDocs: [{ file: 'docs/contracts/demo.md', text: '[bad](../../notes/rejected/architecture/2026-12-04-bad.md "否决")' }] },
+    )
+    expect(withTitle.rows[0]?.inboundDocs).toBe(1)
+    expect(withTitle.summary.rejectedOrphansDocs).toEqual([])
+
+    const refDef = auditNotes(
+      [{ file: 'notes/rejected/architecture/2026-12-04-bad.md', text: rejText }],
+      { root, externalDocs: [{ file: 'docs/contracts/demo.md', text: '见 [bad][r1]\n\n[r1]: ../../notes/rejected/architecture/2026-12-04-bad.md\n' }] },
+    )
+    expect(refDef.rows[0]?.inboundDocs).toBe(1)
+    expect(refDef.summary.rejectedOrphansDocs).toEqual([])
   })
 
   it('proposed Note 引用 implemented Note 不替 implemented 续命（与 notes-supersession 同源口径）', () => {
@@ -358,16 +372,21 @@ describe('形状缺省的兜底（缺字段不炸、也不静默造值）', () =
     expect(report.rows[0]?.inboundAny).toBe(0)
   })
 
-  it('旧式状态写法（`状态：已结`）也能判生命周期；proposed 状态行不符亦标红', () => {
+  it('旧式状态写法（`状态：已结`）也能判生命周期；三态 statusMismatch 与 notes-format 同源，且 receipts 不误报 rejected', () => {
     const report = auditNotes(
       [
         { file: 'notes/other/2026-12-01-legacy.md', text: '# Agent Note: legacy\n\n状态：已结\n\n## 问题\n\nx\n' },
-        { file: 'notes/proposed/feature/2026-12-04-bad-prop.md', text: '# Agent Note: bad prop\n\nStatus: implemented\n\n## 问题\n\nx\n' },
+        { file: 'notes/proposed/feature/2026-12-04-bad-prop.md', text: '# Agent Note: bad prop\n\nStatus:  proposed\n\n## 问题\n\nx\n' },
+        { file: 'notes/implemented/feature/2026-12-04-bad-impl.md', text: '# Agent Note: bad impl\n\nStatus: implemented (2026-12-04)\n\n## 问题\n\nx\n\n## 决定\n\ny\n' },
+        { file: 'notes/rejected/architecture/2026-12-04-blank-rej.md', text: '# Agent Note: 走查自动方案\n\nStatus: rejected —   \n\n## 问题\n\nx\n' },
       ],
       { root },
     )
     expect(report.rows[0]?.lifecycle).toBe('other')
     expect(report.summary.statusMismatch).toContain('notes/proposed/feature/2026-12-04-bad-prop.md')
+    expect(report.summary.statusMismatch).toContain('notes/implemented/feature/2026-12-04-bad-impl.md')
+    expect(report.summary.statusMismatch).toContain('notes/rejected/architecture/2026-12-04-blank-rej.md')
+    expect(report.summary.receipts).toEqual([])
   })
 })
 

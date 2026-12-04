@@ -47,7 +47,7 @@ description: Use when finishing any non-trivial change before reporting it done,
    （门禁 `bare-path` / `md-links` 查得到的部分交给门禁，查不到的——散文里的描述、表格里的行——自己过一遍）。
 6. **改口与 `rejected/` 复活核销检查。** 本轮若推翻/收窄了既有决定：旧 Note 是否已加「被…取代」指针（或 `git mv` 到
    archived）、新 Note 的「输掉的方案」是否载明旧决定？同时核对本轮是否打破了受影响合同页挂出的 `notes/rejected/` 禁区或满足其 `## 重启条件`——若全量复活，必须吸收独有理由进新 `implemented/` Note、删除旧 `rejected/` 并同 diff 摘掉合同链；若局部复活，须收窄旧 `rejected/` 范围并互链。只有新文、没有旧文回链或复活核销 = 未收口
-   （规则 = notes/README §三/§五）。机械面 = `pnpm notes:audit --strict`（硬项含取代缺回链 / 孤儿 implemented / 零活 docs 入链 rejected / 状态行）。
+   （规则 = notes/README §三/§五/§九）。机械面 = `pnpm notes:audit --strict`（硬项含取代缺回链 / 孤儿 implemented / 零活 docs 入链 rejected / 状态行）。
 7. **反向检查**：被证伪的已落地切片**整片 revert**（实现+测试+docs+Note 同退），修正另起新条目。
    不做半 revert 的外科修补——半退留「文档说 A、代码是 B」的漂移态，结构门禁查 HEAD 不查语义一致，抓不住。
 8. **跑门禁（`push` 绿 ≠ 收口绿）**：`pnpm verify` + `pnpm test`（`set -o pipefail` 链；裸 `cmd | tail` 取的是 tail 的

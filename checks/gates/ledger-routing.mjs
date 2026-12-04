@@ -63,17 +63,25 @@ function safeDecodeUri(value) {
   }
 }
 
-/** 现行决定行不得只指向冻结归档区或自链本台账。 */
+/** 现行决定行不得只指向冻结归档区、自链本台账或裸目录（`.` / `docs`）。 */
 function isNonLiveLedgerTarget(relPath) {
-  return relPath === 'notes/archived' || relPath.startsWith('notes/archived/') || relPath === LEDGER_REL
+  const lower = relPath.toLowerCase()
+  return lower === ''
+    || lower === '.'
+    || lower === 'docs'
+    || lower === LEDGER_REL
+    || lower === 'notes/archived'
+    || lower.startsWith('notes/archived/')
+    || lower === '_backlog/_archive'
+    || lower.startsWith('_backlog/_archive/')
 }
 
-/** 将表格内链接目标解析为相对仓库根的 POSIX 路径；找不到返回 null。 */
+/** 将表格内链接目标解析为相对 `docs/` 的仓库根 POSIX 路径；拒绝根绝对、协议、逃出仓根或不存在的目标。 */
 function resolveLedgerTarget(root, target) {
+  if (!target || target.startsWith('/') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return null
   const relFromDocs = normalize(join(LEDGER_DIR, target)).replaceAll('\\', '/').replace(/\/+$/, '')
+  if (relFromDocs === '..' || relFromDocs.startsWith('../')) return null
   if (existsSync(join(root, relFromDocs))) return relFromDocs
-  const relFromRoot = normalize(target).replaceAll('\\', '/').replace(/\/+$/, '')
-  if (existsSync(join(root, relFromRoot))) return relFromRoot
   return null
 }
 
@@ -117,11 +125,15 @@ export function ledgerRoutingProblems(root) {
   if (strayH3.length > 0) {
     problems.push(`台账只允许在「## 现行决定」内使用三级领域标题（非法 H3：第 ${strayH3.map(h => String(h.startLine)).join('、')} 行）`)
   }
-  const seenH3Titles = new Set()
+  const seenH3Slugs = new Map()
   const dupH3 = []
   for (const h of activeH3) {
-    if (seenH3Titles.has(h.title)) dupH3.push(`${h.title}（第 ${String(h.startLine)} 行）`)
-    else seenH3Titles.add(h.title)
+    const slug = headingAnchorSlug(h.title)
+    if (seenH3Slugs.has(slug)) {
+      dupH3.push(`${h.title}（第 ${String(h.startLine)} 行，与第 ${String(seenH3Slugs.get(slug))} 行同锚点 #${slug}）`)
+    } else {
+      seenH3Slugs.set(slug, h.startLine)
+    }
   }
   if (dupH3.length > 0) {
     problems.push(`「## 现行决定」内三级领域标题不得重复：${dupH3.join('、')}`)
@@ -261,7 +273,7 @@ export function ledgerRoutingProblems(root) {
         if (numbers[0] <= previous) {
           orderProblems.push(`「${label}」第 ${String(no)} 行（D${String(numbers[0])} 排在 D${String(previous)} 之后）`)
         } else {
-          previous = numbers[0]
+          previous = numbers[numbers.length - 1]
         }
         for (const n of numbers) {
           const prevLine = seenNumbers.get(n)

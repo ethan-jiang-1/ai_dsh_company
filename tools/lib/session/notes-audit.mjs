@@ -10,6 +10,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, normalize } from 'node:path'
 import { headingSections, noteStatusLines, structuralLines } from '../core/repo-markdown.mjs'
 import { edgeValue, parseNoteEdges } from '../core/agent-note-edges.mjs'
+import { AGENT_NOTE_STATUS_GRAMMAR } from '../core/agent-note-tree.mjs'
+import { parseMarkdownAst } from '../core/markdown-links.mjs'
 
 const NOTE_DATE = /^(\d{4}-\d{2}-\d{2})-/
 const NOTE_LINK = /\]\(([^)\s]+?\.md)(?:#[^)]*)?\)/g
@@ -80,15 +82,29 @@ function statusKind(status) {
   return /^(implemented|已交付|已消化)/i.test(body) ? 'implemented' : 'other'
 }
 
-/** Markdown 里指向 `.md` 的相对链接，解析为相对仓库根的 POSIX 路径（去 `#anchor`，跳过围栏代码块与 HTML 注释示例）。 */
+function visitAst(node, fn) {
+  fn(node)
+  for (const child of node.children ?? []) visitAst(child, fn)
+}
+
+/** Markdown 里指向 `.md` 的相对链接，经 `mdast` 解析为相对仓库根的 POSIX 路径（自动忽略围栏、HTML 注释与行内反引号伪链接，兼容带 title 与引用式定义）。 */
 export function noteLinks(file, text) {
   const out = new Set()
   const baseDir = dirname(posixPath(file))
-  for (const m of maskFences(text).matchAll(NOTE_LINK)) {
-    const href = m[1]
-    if (/^(https?:|#|\/)/.test(href)) continue
-    out.add(posixPath(join(baseDir, href.replace(/#.*$/, ''))))
-  }
+  const tree = parseMarkdownAst(String(text))
+  visitAst(tree, (node) => {
+    if (node.type !== 'link' && node.type !== 'definition') return
+    const url = node.url
+    if (!url || url.startsWith('/') || url.startsWith('#') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) return
+    let rawPath
+    try {
+      rawPath = decodeURIComponent(url.split('#')[0].split('?')[0])
+    } catch {
+      return
+    }
+    if (!rawPath || !rawPath.toLowerCase().endsWith('.md')) return
+    out.add(posixPath(join(baseDir, rawPath)))
+  })
   return [...out]
 }
 
@@ -283,9 +299,9 @@ export function auditNotes(notes, options = {}) {
       deadPaths: deadPaths(root, note.text, exists),
       verifyReceipts: verifyReceiptLines(note.text),
       missingBacklinks,
-      statusMismatch: (file.includes('/implemented/') && statusKind(status) !== 'implemented')
-        || (file.includes('/rejected/') && !/^Status:\s*rejected\s+—\s+\S/.test(status ?? ''))
-        || (file.includes('/proposed/') && !/^Status:\s*proposed$/.test(status ?? '')),
+      statusMismatch: (file.includes('/implemented/') && !AGENT_NOTE_STATUS_GRAMMAR.implemented.test(status ?? ''))
+        || (file.includes('/rejected/') && !AGENT_NOTE_STATUS_GRAMMAR.rejected.test(status ?? ''))
+        || (file.includes('/proposed/') && !AGENT_NOTE_STATUS_GRAMMAR.proposed.test(status ?? '')),
       owns: edges.Owns === undefined ? undefined : edgeValue(edges.Owns),
       pin: edges.Pin === undefined ? undefined : edgeValue(edges.Pin),
       supersedes: edges.Supersedes === undefined ? undefined : edgeValue(edges.Supersedes),
@@ -310,7 +326,7 @@ export function auditNotes(notes, options = {}) {
       rejected: rows.filter(row => row.lifecycle === 'rejected').length,
       proposed: rows.filter(row => row.lifecycle === 'proposed').length,
       archived: rows.filter(row => row.lifecycle === 'archived').length,
-      receipts: pick(row => row.receipt.length > 0),
+      receipts: pick(row => row.lifecycle === 'implemented' && row.receipt.length > 0),
       noDecision: pick(row => row.lifecycle === 'implemented' && row.receipt.length === 0 && !row.hasDecision),
       deadPaths: rows
         .filter(row => row.lifecycle === 'implemented' && row.deadPaths.length > 0)

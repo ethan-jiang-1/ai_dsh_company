@@ -182,12 +182,12 @@ Status: <状态>
 
 | 门禁 | 判据 |
 |---|---|
-| `notes-tree` | 顶层 lifecycle 闭集、二级 class 闭集、深度 3、文件名 `yyyy-mm-dd-slug.md`、根文件白名单、`INDEX.md` 红（[载体门 Note](./implemented/process/2026-11-14-notes-tree-and-carrier-gates.md)）。 |
+| `notes-tree` | 顶层 lifecycle 闭集、二级 class 闭集、深度 3、文件名 `yyyy-mm-dd-slug.md`、根白名单、`INDEX.md` 红（[对齐 Note](./implemented/process/2026-11-30-dsh-agent-note-alignment.md)；门牌注入 = [载体门 Note](./implemented/process/2026-11-14-notes-tree-and-carrier-gates.md)）。 |
 | `notes-format` | 头部三行语法、状态与目录同轴、`## 问题` 开头、各 lifecycle 必需节、implemented 禁提案期标题、`## 备选方案` 必载、**三边（判据 = §五；全部 implemented，不按日期）**、全部 implemented `## 验证` 无收据。 |
 | `notes-archive-seal` | `archived/` 只许 class 目录 + `AGENTS.md` + `manifest.json`；每件 sha256 与 manifest 一致；**append-only**（相对 HEAD 不许改/删已封存项）。 |
 | `notes-supersession` | 说「取代/部分取代」的新文，旧文必须出现新文文件名（archived 豁免）；全部 `implemented` Note 须有活区或其它 `implemented` Note 入链（`orphansAnyDoc === 0`）；全部活跃 `rejected` Note 须有活 `docs/**/*.md` 入链（`rejectedOrphansDocs === 0`）。 |
 | `proposal-scheduled` | `proposed/` 只收已批 RFC：头部 12 个结构行内有「批准：」、`## 验收标准` 非空、状态仍是 `Status: proposed`。 |
-| `md-links` / `bare-path` | 活跃 Note 的相对链接可解析；路径不写裸仓库路径。扫描范围 = 活跃树 + `docs/` + `_backlog` 活区；`notes/archived/`、`_backlog/_archive/` 是冻结层，出链允许腐烂（`backlog-liveness` 仍单独查归档卡的 `去向=note/rejected` 落点）。 |
+| `md-links` / `bare-path` | `md-links` 扫活跃树（含 `rejected/`）+ `docs/` + `_backlog` 活区；`bare-path` 扫 `proposed/` + `implemented/`（豁免 `rejected/` 兼容未构建路径）。`notes/archived/`、`_backlog/_archive/` 冻结层出链允许腐烂（`backlog-liveness` 另查归档卡 `去向=note/rejected` 落点）。 |
 
 升级触发（不预铺）：同一类漂移第二次复发 → 升成门禁并同 diff 带负例；`Status:` 词表新增 → 词表与门禁同 diff 更新。
 
@@ -198,7 +198,7 @@ Status: <状态>
 
 ## 九、长期维护
 
-- **点查、检索与漂移**：仓根 `.rgignore` 默认屏蔽 `/notes/archived/`（`gitignore-shape` 强守），常规 `rg` 直达活跃树；`pnpm notes:for <path>` 默认仅查活跃树（`Owns` 精确置顶 → `rejected/` 护栏 → 合同出链反查与活跃引用；需考古加 `--archived`）；`pnpm notes:drift` 看 owner 面是否在 Note 最后编辑后变过。活区零入链（`orphansAnyDoc`）与 `rejected` 零活 `docs/` 入链（`rejectedOrphansDocs`）已进 `notes-supersession` 硬门禁，仅 `orphans` 与 `pin` 缺席候选由 `notes:audit` 单独报。
+- **点查、检索与漂移**：`.rgignore` 默认屏蔽 `/notes/archived/`（`gitignore-shape` 强守），`rg` 直达活跃树；`pnpm notes:for <path>` 默认仅查活跃树（`Owns` → `rejected/` → 合同出链反查 → 活跃引用；考古加 `--archived`）；`pnpm notes:drift` 报 owner 面晚于 Note 的候选。`orphansAnyDoc` 与 `rejectedOrphansDocs` 已进 `notes-supersession` 硬门禁，仅 `orphans` 与 `pin` 候选由 `notes:audit` 单独报。
 - **触碰即采用**：三边已全量强制；改到哪篇 Note，哪篇顺手把 `无 — 代价` 升成真 Pin、把 `## 验证` 收据收窄——不批量重写。
 - **写侧防复发**：新 Note 说「取代/部分取代」时，同 diff 做三件事——① 旧 implemented Note 文首加「被…取代」指针
   （旧文已无现行内容则 `git mv` 到 `archived/{class}/` 并封存）；② 新 Note 的 `## 备选方案` 载明旧决定；

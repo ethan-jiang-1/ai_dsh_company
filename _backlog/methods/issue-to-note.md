@@ -44,7 +44,7 @@ Record the submission date, recipient or destination, and requested handling on 
 
 - **Authorization** — the user decides whether to do the work and its scope.
 - **Downstream need** — the agent proposes the request type (`rfc`/`note`/`implementation`/`pending`/`none`/`rejected`), using the closure criteria and the request-type table; the user confirms when the choice is not obvious. The test is the request-type table: no downstream artifact → `none`; approved plan → `rfc`; same-turn delivery → `note`; small authorized change → `implementation`; user-held request → `pending`; negative knowledge worth keeping → `rejected`. Never leave a `do` conclusion with an **untyped** destination; `none` is a valid explicit value when no downstream artifact is needed.
-- **Note necessity and form** — when the request type is `note`, the notes owner applies [notes/README §二](../../notes/README.md) ("real alternatives + lasting tradeoff") to decide whether a Note is warranted and its form; if no Note is warranted, the type falls back to `implementation` (the change is recorded by its commit/contract) or `none` (no artifact); when the type is `rfc`, the [proposed contract](../../notes/proposed/AGENTS.md) owns the form.
+- **Note necessity and form** — when the request type is `note`, the notes owner applies [notes/README §四](../../notes/README.md) ("real alternatives + lasting tradeoff") to decide whether a Note is warranted and its form; if no Note is warranted, the type falls back to `implementation` (the change is recorded by its commit/contract) or `none` (no artifact); when the type is `rfc`, the [proposed contract](../../notes/proposed/AGENTS.md) owns the form.
 
 Do not describe the Note decision as "the receiver decides"; it is rule-bound, not discretionary.
 
@@ -58,7 +58,7 @@ All three pass → `note`. One fails → `implementation` (commit/contract) or `
 
 **Bug track — default is no Note.** A fix is a defect card + `## 修复证据` (surface / red / green / commit) + the commit. Write a Note only when the fix yields a **reusable rule**: a new guard/gate, an ownership boundary, a negative guarantee, durable/wire semantics, a security rule, or a reintroduction condition. The Note owns the rule, not the bug list; its title is the rule sentence, and the bug card is only an upstream link. A "batch of N fixes" is a work log, not a decision.
 
-**Five-way routing:**
+**Routing table (by artifact kind):**
 
 | What you have | Home |
 |---|---|
@@ -83,7 +83,7 @@ All three pass → `note`. One fails → `implementation` (commit/contract) or `
 **Landing after the decision:**
 
 - conclusion confirmed, downstream request still with the user → `request: pending`; record `destination = user (YYYY-MM-DD)`; the card may close, but the user owns the pending request;
-- approved and not yet implemented → the agent writes the RFC to `notes/proposed/` under the user's instruction, with `批准：` and `## 验收`;
+- approved and not yet implemented → the agent writes the RFC to `notes/proposed/` under the user's instruction, with `批准：` and `## 验收标准`;
 - approved and delivered in the same turn → write the Note to `notes/implemented/`;
 - conclusion not confirmed → keep the card active in `等人拍板`; do not close it as `已结`;
 - tempting wrong direction explicitly rejected and worth guarding against → `去向=rejected`; write `notes/rejected/<class>/YYYY-MM-DD-<slug>.md`, link it on the card's `结论/去向` line, and link it from its live `docs/` contract in the same diff;

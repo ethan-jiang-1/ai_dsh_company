@@ -7,7 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-10-30；授权 = 用户「能长远做，把它做对，别太短视，因为这是个长项目」——
-> 明确要机制而不是一次性清扫）
+> 明确要机制而不是一次性清扫；后续收据层迁移与封存演进见 [D79 对齐 Note](2026-11-30-dsh-agent-note-alignment.md)，活跃 `rejected` 入链与 `notes:for` 升级见 [ADR 原生 SSOT Note](2026-12-04-adr-lineage-dsh-native-ssot.md)）
 
 ## 问题
 
@@ -35,9 +35,9 @@ notes/ 已经历多轮产品演进，三类东西混在同一层：
    + [close-out-definition](../../../.agents/skills/close-out-definition/SKILL.md)）：
    新 Note 说“取代/部分取代”时，同 diff 给 implemented 旧文加指针；旧文已无现行内容 → `git mv`
    到 archived；archived 冻结不回写，由新 Note 单侧承载。没有回链的取代 = 未收口。
-4. **规则 owner 仍是 [notes/README](../../README.md) §五**：写清互链、机械面、语义面、
+4. **规则 owner 仍是 [notes/README](../../README.md) §九**（原 §五于 D79 重排至 §九）：写清互链、机械面、语义面、
    节奏（发布 runbook §0 跑机械审计；机制改口当轮做语义分诊），**不建第二索引**。
-5. **收据层与删除授权**：收据/流水先 `git mv` 到 `archived/receipts/`（证据层，不删原文）；
+5. **收据层与删除授权**：收据/流水已于 D79 整体移出 `notes/` 至 `snapshots/receipts/`（原暂存于 `archived/receipts/`）；
    失效/重复才合成 digest 后删（git 留历史），删除需用户明确点头。旧决定优先 archive 顶层；
    删除现行 rationale owner 同样需点头。
 

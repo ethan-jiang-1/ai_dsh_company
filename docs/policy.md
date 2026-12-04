@@ -19,7 +19,7 @@
 **先澄清问题，再形成 RFC**：
 - 问题、用户结果、范围或验收尚未明确时，先在 `_backlog/issues/` 与其专属内部作业手册 `_backlog/methods/` 中推敲，短结论记在问题卡，长依据放 `_backlog/research/`（`_backlog/` 是上游沙盒，不构成 `docs/` 权威依赖，也不自动授权实施）。
 - 简单问题可简写；大问题先列粗粒度判断依赖，只细化本轮分支；能独立决定和关闭且结果/触发不同的事项才拆卡。
-- 申请默认向用户提出；结论未确认留 `等人拍板`；结论已确认但下游未受理记 `去向=用户（日期）` 可关闭；受理后落 `notes/proposed` 的 RFC（遵守 [proposed 合同](../notes/proposed/AGENTS.md)）或同轮 `notes/implemented` 的 Note。
+- 申请默认向用户提出；结论未确认留 `等人拍板`；结论已确认但未受理记 `去向=用户（日期）` 可关；受理后落 `notes/proposed`（[合同](../notes/proposed/AGENTS.md)）、`notes/implemented` 或 `notes/rejected`。
 
 **Plan Mode（D23 本仓政策）**：feature 类任务默认先进入 Plan Mode 并用 `exit_plan_mode` 呈批，获批后按批准范围实施；用户已明确批准具体计划时不重复求批。明确授权的机械单步修正可直接做。需 Plan Mode 时用 `/plan` 进入；仅在模式中调用 `exit_plan_mode`。
 
@@ -31,7 +31,7 @@
 
 ## P1-B 缺陷材料性与修复自授权边界（唯一定义家）
 
-- **材料性（唯一定义；依据 = [Note](../notes/implemented/process/2026-11-10-materiality-and-trace-decision.md)）** = `P0`，或修复/结论触碰下列任一项：章程 / 常设指令、`docs/` 合同、`company-pack` 公开行为、已记录决定（`notes/implemented/` 状态行）。一份清单两用：能否自授权修、要不要留痕裁决。
+- **材料性（唯一定义；依据 = [Note](../notes/implemented/process/2026-11-10-materiality-and-trace-decision.md)）** = `P0`，或修复/结论触碰下列任一项：章程 / 常设指令、`docs/` 合同、`company-pack` 公开行为、已记录决定（`notes/implemented/` 与 `notes/rejected/`）。一份清单两用：能否自授权修、要不要留痕裁决。
 - **修复自授权边界**：`_backlog/bugs/` 中缺陷卡翻至 `修复就绪` 的门票即授权，**仅限 P1/P2 非材料性修复型**（必须具备复现命令、根因与证据、失败类与同类排查、已修判定四节证据）；**材料性缺陷不自授权**，须翻 `等人拍板` 请示用户并留痕；归档已修卡须满足 `fix-evidence` 四行证据（改动面 / 红 / 绿同一条命令 / 可对账提交）。非材料性快修不建卡，由 commit 记根因与影响面。
 
 ## P2 门禁准入、原语垄断与资产封顶（2026-09-28 立；2026-11-14 升格）

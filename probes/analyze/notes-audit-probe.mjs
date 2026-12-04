@@ -13,6 +13,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { edgeValue, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
+import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.mjs'
+import { structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
 import { auditNotes, collectCurrentDocs, lifecycleOf, noteLinks, noteStatus, noteTitle } from '../../tools/lib/session/notes-audit.mjs'
 
 const USAGE = '用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict] [--for <path>] [--archived] [--drift]'
@@ -116,24 +118,71 @@ function normalizeRepoPath(p) {
   return normalize(String(p).replace(/^\.\//, '')).replaceAll('\\', '/').replace(/\/+$/, '')
 }
 
-/** 正文引用的仓库路径：`.md` 链接 + 任意扩展名链接（相对路径解析到仓库根）。 */
+function visitAst(node, fn) {
+  fn(node)
+  for (const child of node.children ?? []) visitAst(child, fn)
+}
+
+/** 正文引用的仓库路径：经 `mdast` 解析全部相对链接（含非 `.md` 文件、带 title 与引用式定义，自动跳过围栏/注释/行内反引号）。 */
 function refsOf(note) {
-  const refs = new Set(noteLinks(note.file, note.text).map(normalizeRepoPath))
-  for (const m of note.text.matchAll(/\]\(([^)\s]+?)\)/g)) {
-    const href = m[1]
-    if (/^(https?:|#|\/)/.test(href)) continue
-    refs.add(normalizeRepoPath(join(dirname(note.file), href.replace(/#.*$/, ''))))
-  }
+  const refs = new Set()
+  const baseDir = dirname(normalizeRepoPath(note.file))
+  const tree = parseMarkdownAst(String(note.text))
+  visitAst(tree, (node) => {
+    if (node.type !== 'link' && node.type !== 'definition') return
+    const href = node.url
+    if (!href || href.startsWith('/') || href.startsWith('#') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href)) return
+    let rawPath
+    try {
+      rawPath = decodeURIComponent(href.split('#')[0].split('?')[0])
+    } catch {
+      return
+    }
+    if (!rawPath) return
+    refs.add(normalizeRepoPath(join(baseDir, rawPath)))
+  })
   return refs
 }
 
-/** 代码 span 里的路径：精确匹配或查询目录向下匹配，不做广域目录反推单文件（防 `docs/` 误命中全树）。 */
+/** 递归收集目录下所有活 `.md` 文档出链指向的 Note（用于 `notes:for <dir>` 合同反查对称）。 */
+function collectContractLinkedNotes(rootDir, relTarget) {
+  const abs = join(rootDir, relTarget)
+  if (!existsSync(abs)) return new Set()
+  const stat = statSync(abs)
+  if (stat.isFile()) {
+    if (!relTarget.endsWith('.md')) return new Set()
+    return new Set(noteLinks(relTarget, readFileSync(abs, 'utf8')).map(normalizeRepoPath))
+  }
+  if (!stat.isDirectory()) return new Set()
+  const linked = new Set()
+  const walk = (dirRel) => {
+    const full = join(rootDir, dirRel)
+    for (const entry of readdirSync(full, { withFileTypes: true })) {
+      if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === '_archive' || entry.name === 'archived') continue
+      const childRel = `${dirRel}/${entry.name}`
+      if (entry.isDirectory()) walk(childRel)
+      else if (entry.isFile() && entry.name.endsWith('.md')) {
+        for (const target of noteLinks(childRel, readFileSync(join(rootDir, childRel), 'utf8'))) {
+          linked.add(normalizeRepoPath(target))
+        }
+      }
+    }
+  }
+  walk(relTarget)
+  return linked
+}
+
+/** 代码 span 里的路径（跳过围栏代码块与块级注释）：精确匹配或查询目录向下匹配，剥 `#anchor` 与 `:行号`，不做广域目录反推单文件。 */
 function codeSpanHit(text, wanted) {
-  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
-    const raw = m[1].replace(/#.*$/, '').replace(/[),.;]+$/, '').trim()
-    if (raw === '' || raw === '.') continue
+  const structuralText = structuralLines(String(text))
+    .filter(item => item.structural)
+    .map(item => item.text)
+    .join('\n')
+  for (const m of structuralText.matchAll(/`([^`\n]+)`/g)) {
+    const raw = m[1].replace(/#.*$/, '').replace(/:\d+(?:-\d+)?$/, '').replace(/[),.;]+$/, '').trim()
+    if (raw === '' || raw === '.' || raw.startsWith('/')) continue
     const span = normalizeRepoPath(raw)
-    if (span === '' || span === '.') continue
+    if (span === '' || span === '.' || span.startsWith('..')) continue
     if (span === wanted || span.startsWith(`${wanted}/`)) return true
   }
   return false
@@ -146,15 +195,15 @@ function mtimeSeconds(path) {
 
 // 点查：改这个面之前该看哪几篇。默认仅查活跃树（implemented/rejected/proposed；历史考古加 --archived），
 // 按 Owns 精确/前缀 → rejected 护栏 → 合同出链反查 → 活跃引用 →（仅 --archived）冻结归档分层排序，
-// 当 <path> 为盘上 .md 合同/文档时自动反查其出链指向的活跃 Note。
+// 当 <path> 为盘上 .md 合同/文档或目录时自动反查其出链指向的活跃 Note。
 if (forPath !== undefined) {
-  const wanted = normalizeRepoPath(forPath.split('#')[0])
-  const wantedAbs = join(root, wanted)
-  const contractLinked = wanted.endsWith('.md') && existsSync(wantedAbs) && statSync(wantedAbs).isFile()
-    ? new Set(noteLinks(wanted, readFileSync(wantedAbs, 'utf8')).map(normalizeRepoPath))
-    : new Set()
+  const rawFor = forPath.split('#')[0].trim()
+  const wanted = rawFor.startsWith('/') ? '' : normalizeRepoPath(rawFor)
+  const invalidTarget = wanted === '' || wanted === '.' || wanted === '..' || wanted.startsWith('../')
+  const contractLinked = invalidTarget ? new Set() : collectContractLinkedNotes(root, wanted)
 
   const classify = (note) => {
+    if (invalidTarget) return null
     const file = normalizeRepoPath(note.file)
     if (file === wanted) return null
     const edges = edgesOf(note.text)
@@ -162,7 +211,8 @@ if (forPath !== undefined) {
     const ownsExact = ownsPath !== '' && ownsPath === wanted
     const ownsPrefix = !ownsExact && ownsPath !== '' && (wanted.startsWith(`${ownsPath}/`) || ownsPath.startsWith(`${wanted}/`))
     const viaContract = contractLinked.has(file)
-    const viaRef = refsOf(note).has(wanted) || codeSpanHit(note.text, wanted)
+    const refs = refsOf(note)
+    const viaRef = [...refs].some(ref => ref === wanted || ref.startsWith(`${wanted}/`)) || codeSpanHit(note.text, wanted)
     if (!ownsExact && !ownsPrefix && !viaContract && !viaRef) return null
     const status = noteStatus(note.text)
     const lifecycle = lifecycleOf(file, status)
@@ -200,7 +250,7 @@ if (forPath !== undefined) {
       ...edges,
     })), null, 2)}\n`)
   } else {
-    process.stdout.write(`notes:for ${wanted} — ${String(hits.length)} 篇（${includeArchived ? '含 notes/archived/' : '仅活跃树；历史考古加 --archived'}）\n`)
+    process.stdout.write(`notes:for ${invalidTarget ? forPath : wanted} — ${String(hits.length)} 篇（${includeArchived ? '含 notes/archived/' : '仅活跃树；历史考古加 --archived'}）\n`)
     for (const { note, lifecycle, status, match, edges } of hits.slice(0, 12)) {
       process.stdout.write(`  · [${lifecycle}/${match}] ${note.file}\n      ${noteTitle(note.text) ?? '（无标题）'}\n`)
       if (lifecycle === 'rejected') {
@@ -281,7 +331,7 @@ if (asJson) {
   list('收据候选', summary.receipts)
   list('无决定节', summary.noDecision)
   list('死路径', summary.deadPaths, true)
-  list('`## 验证` 收据候选（新写红；存量触碰即收窄）', summary.verifyReceipts.map(row => ({ file: row.file, paths: row.signals.map(sig => `${row.lines}× ${sig}`) })), true)
+  list('`## 验证` 收据候选（全部 implemented 强制禁收据）', summary.verifyReceipts.map(row => ({ file: row.file, paths: row.signals.map(sig => `${row.lines}× ${sig}`) })), true)
   list('取代缺回链', summary.missingBacklinks, true)
   list('零 Note 入链（仅 note→note）', summary.orphans)
   list('零任何当前文档入链（notes + docs + _backlog 活区）', summary.orphansAnyDoc)

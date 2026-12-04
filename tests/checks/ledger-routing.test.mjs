@@ -331,7 +331,7 @@ test('跨表重号、断档跳号或表内逆序 → 各自报红', () => {
   }
 })
 
-test('现行决定内出现重复的 ### 领域标题 → 红', () => {
+test('现行决定内出现重复的 ### 领域标题（含不同大小写/标点但同 GFM slug）或合并行后逆序 → 红', () => {
   const rowsA = []
   const rowsB = []
   for (let n = 1; n <= 10; n += 1) rowsA.push(`| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | [Note](../notes/implemented/note.md) |`)
@@ -341,13 +341,13 @@ test('现行决定内出现重复的 ### 领域标题 → 红', () => {
     '',
     '## 现行决定',
     '',
-    '### 同域重复',
+    '### DSH 架构',
     '',
     '| # | 一句话 | 决定的家 |',
     '|---|---|---|',
     ...rowsA,
     '',
-    '### 同域重复',
+    '### dsh-架构',
     '',
     '| # | 一句话 | 决定的家 |',
     '|---|---|---|',
@@ -364,8 +364,46 @@ test('现行决定内出现重复的 ### 领域标题 → 红', () => {
   ].join('\n')
   const root = makeTree(ledger)
   try {
-    assert.match(ledgerRoutingProblems(root).problems.join('；'), /三级领域标题不得重复.*同域重复/)
+    assert.match(ledgerRoutingProblems(root).problems.join('；'), /三级领域标题不得重复.*dsh-架构/)
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+
+  // 合并行 D10+D12 后紧跟 D11 必须按末号判逆序
+  const mergedOrderRows = []
+  for (let n = 1; n <= 9; n += 1) mergedOrderRows.push(`| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | [Note](../notes/implemented/note.md) |`)
+  mergedOrderRows.push('| <a id="d10"></a><a id="d12"></a>D10+D12 | 合并跳号 | [Note](../notes/implemented/note.md) |')
+  mergedOrderRows.push('| <a id="d11"></a>D11 | 插回十一 | [Note](../notes/implemented/note.md) |')
+  for (let n = 13; n <= 20; n += 1) mergedOrderRows.push(`| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | [Note](../notes/implemented/note.md) |`)
+  const rootMergedOrder = makeTree(buildLedger({ activeRows: mergedOrderRows }))
+  try {
+    assert.match(ledgerRoutingProblems(rootMergedOrder).problems.join('；'), /各表内部编号必须严格递增.*D11 排在 D12 之后/)
+  } finally {
+    rmSync(rootMergedOrder, { recursive: true, force: true })
+  }
+})
+
+test('现行决定家链接防绕过：根绝对路径、裸目录、错基准相对路径与归档绕过均判红', () => {
+  const cases = [
+    { link: '[根绝对归档](/notes/archived/old.md)', expectRe: /缺可解析文件链接或目标不存在/ },
+    { link: '[根绝对自链](/docs/decisions.md)', expectRe: /缺可解析文件链接或目标不存在/ },
+    { link: '[错基准](notes/implemented/note.md)', expectRe: /缺可解析文件链接或目标不存在/ },
+    { link: '[裸点](.)', expectRe: /非冻结活载体链接.*D2/ },
+    { link: '[裸根](..)', expectRe: /非冻结活载体链接.*D2/ },
+    { link: '[冻结卡](../_backlog/_archive/old.md)', expectRe: /非冻结活载体链接.*D2/ },
+  ]
+  for (const c of cases) {
+    const rows = []
+    for (let n = 1; n <= 20; n += 1) {
+      rows.push(`| <a id="d${String(n)}"></a>D${String(n)} | 现行 ${String(n)} | ${n === 2 ? c.link : '[Note](../notes/implemented/note.md)'} |`)
+    }
+    const root = makeTree(buildLedger({ activeRows: rows }))
+    mkdirSync(join(root, '_backlog/_archive'), { recursive: true })
+    writeFileSync(join(root, '_backlog/_archive/old.md'), '# old\n')
+    try {
+      assert.match(ledgerRoutingProblems(root).problems.join('；'), c.expectRe, `用例 ${c.link} 应红`)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   }
 })

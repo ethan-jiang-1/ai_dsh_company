@@ -15,11 +15,11 @@
 | 导航 | [docs/README.md](./README.md) | 30 秒按问题路由、推荐阅读顺序与顶层书架 | 决定正文与理由（→ Note）；逐份枚举 tier 内文件（→ 目录树） |
 | 架构总纲 | [architecture.md](./architecture.md) | 系统分层、组合链、Web 运行时序、四条状态轴与技术入口 | 逐行工具/文件枚举（→ 实现自己）；历史备选与理由（→ Note） |
 | 决策台账 | [decisions.md](./decisions.md) | 按 6 域分节的跨切面宪法路由（新决策默认不新开 D 号；现行行必带活载体，每格 ≤100 字，锚点 `#dN`） | 决定正文、备选与验证证据（→ Note 或合同） |
-| 政策 | [policy.md](./policy.md) | 常设规则：授权与材料性、门禁升格、自动化上限、越界写入、自主协议、维护面契约 | 操作步骤与命令（→ 指南）；机制依据（→ `notes/implemented/`） |
+| 政策 | [policy.md](./policy.md) | 常设规则：授权与材料性、门禁升格、自动化上限、越界写入、自主协议、维护面契约 | 操作步骤与命令（→ 指南）；机制依据（→ `notes/`） |
 | 测试宪法 | [testing.md](./testing.md) | 测试分层、完成定义证据门槛、pre-push 与真入口契约 | 单次测试跑法日志（→ Note）；逐 spec 清单（→ `tests/`） |
 | 规范 | [AGENTS.md](./AGENTS.md) | 文档层自身的分层、长度、单向依赖与更新规矩 | 主题事实（→ 合同层）；操作步骤（→ 指南） |
 | 合同层 | [contracts/](./contracts/) | **是什么**：子系统与代码面**现在时**语义（含 [content-charter.md](./contracts/content-charter.md)、[repo-hygiene.md](./contracts/repo-hygiene.md)、[host-and-lib.md](./contracts/host-and-lib.md)、[client-ui.md](./contracts/client-ui.md) 等），随代码同 diff | 历史决策（→ Note）；迁移计划；未来设想 |
-| 指南层 | [guides/](./guides/) | **怎么操作**：引导、开发环、环境与排障 runbook、演示、发布交接 | 机制依据（→ `notes/implemented/`）；枚举清单（→ 实现自己）；常设禁令（→ 政策层） |
+| 指南层 | [guides/](./guides/) | **怎么操作**：引导、开发环、环境与排障 runbook、演示、发布交接 | 机制依据（→ `notes/`）；枚举清单（→ 实现自己）；常设禁令（→ 政策层） |
 | 参考层 | [reference/](./reference/) | **纯查表与登记**：自动生成目录、命令表、术语映射、外部材料、面例外 | 决定正文（→ Note）；主题事实（→ 合同）；手工抄写的易漂清单 |
 
 - **单向依赖规则**：`docs/` 只依赖代码实现与已定型的 `notes/`，**禁止出现指向 `_backlog/` 的 Markdown 链接**（`_backlog/` 是上游探索与缺陷跟踪沙盒，重要结论须先升格进 `notes/` 再由 `docs/` 引用；机械门 = `doc-taxonomy`）。

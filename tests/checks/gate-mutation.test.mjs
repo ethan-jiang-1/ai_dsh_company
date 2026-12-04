@@ -613,6 +613,30 @@ test('ledger-routing：删「现行表禁删除线」「表外散文上限」「
     assert.match(invoke(ledgerRouting, rootArchivedOnly).problems.join(), /必须至少含 1 条非冻结活载体链接.*D2/)
     assert.deepEqual(invoke(mutArchivedOnly.mod, rootArchivedOnly).problems, [])
   } finally { mutArchivedOnly.cleanup(); rmSync(rootArchivedOnly, { recursive: true, force: true }) }
+
+  const dupH3Ledger = [
+    '# 决策台账', '', '## 现行决定', '',
+    '### DSH 架构', '', '| # | 一句话 | 决定的家 |', '|---|---|---|',
+    ...Array.from({ length: 10 }, (_, i) => `| <a id="d${String(i + 1)}"></a>D${String(i + 1)} | 现行 ${String(i + 1)} | [Note](../notes/implemented/n.md) |`),
+    '', '### dsh-架构', '', '| # | 一句话 | 决定的家 |', '|---|---|---|',
+    ...Array.from({ length: 10 }, (_, i) => `| <a id="d${String(i + 11)}"></a>D${String(i + 11)} | 现行 ${String(i + 11)} | [Note](../notes/implemented/n.md) |`),
+    '', '## 已退役', '', '| # | 一句话 | 决定的家 |', '|---|---|---|',
+    '| <a id="d21"></a>D21 | 退役 21 | [旧](../notes/archived/o.md) |',
+    '| <a id="d22"></a>D22 | 退役 22 | [旧](../notes/archived/o.md) |',
+    '| <a id="d23"></a>D23 | 退役 23 | [旧](../notes/archived/o.md) |', '',
+  ].join('\n')
+  const rootDupH3 = fixture({
+    'notes/implemented/n.md': '# n\n',
+    'notes/archived/o.md': '# o\n',
+    'docs/decisions.md': dupH3Ledger,
+  })
+  const mutDupH3 = await mutant('ledger-routing',
+    'if (dupH3.length > 0) {',
+    'if (false) {')
+  try {
+    assert.match(invoke(ledgerRouting, rootDupH3).problems.join(), /三级领域标题不得重复/)
+    assert.deepEqual(invoke(mutDupH3.mod, rootDupH3).problems, [])
+  } finally { mutDupH3.cleanup(); rmSync(rootDupH3, { recursive: true, force: true }) }
 })
 
 // ── 9. notes-supersession（rejected 活 docs 入链拒绝分支）────────────────────────

@@ -18,6 +18,12 @@ export const AGENT_NOTE_ROOT_FILES = new Set(['README.md', 'AGENTS.md'])
 export const AGENT_NOTE_LIFECYCLE_FILES = new Set(['AGENTS.md'])
 /** archived/ 根允许的非 Note 文件。 */
 export const ARCHIVE_ROOT_FILES = new Set(['AGENTS.md', 'manifest.json'])
+/** 活跃 Note `Status:` 行的唯一语法真源（供 `notes-format` 与 `notes-audit` 同源复用）。 */
+export const AGENT_NOTE_STATUS_GRAMMAR = {
+  proposed: /^Status: proposed$/,
+  implemented: /^Status: implemented$/,
+  rejected: /^Status: rejected — \S.*$/,
+}
 /** 文件名 = 全日期 + 小写 slug；点号留给版本号。 */
 export const NOTE_FILE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9._-]*\.md$/
 /** class 目录里允许的机器证据伴生件（如升 pin 人审 JSON）；与 Note 同目录、同封存规则。 */

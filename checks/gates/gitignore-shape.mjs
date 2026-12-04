@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const RGIGNORE_RULE = /^\/notes\/archived\/$/m
+const RGIGNORE_FORBIDDEN = /^!\/?notes\/archived(?:\/|\b)/m
 
 const REQUIRED_RULES = [
   /^runtime\/$/m,
@@ -77,9 +78,12 @@ export function run({ root, ok, fail }) {
 
   const rgignoreFile = join(root, '.rgignore')
   try {
-    const rgText = readFileSync(rgignoreFile, 'utf8')
+    const rgText = readFileSync(rgignoreFile, 'utf8').replaceAll('\r\n', '\n')
     if (!RGIGNORE_RULE.test(rgText)) {
       problems.push(`.rgignore 缺规则 ${String(RGIGNORE_RULE)}（须默认屏蔽冻结 notes/archived/，历史考古显式查该目录）`)
+    }
+    if (RGIGNORE_FORBIDDEN.test(rgText)) {
+      problems.push(`.rgignore 命中禁止规则 ${String(RGIGNORE_FORBIDDEN)}（不得用 ! 取消屏蔽冻结 notes/archived/）`)
     }
   } catch (error) {
     problems.push(`.rgignore 不在盘上或不可读：${String(error?.message ?? error)}`)

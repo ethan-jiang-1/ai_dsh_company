@@ -50,7 +50,7 @@ description: Use when writing or updating a file under notes/ and before claimin
 - [ ] 三边齐全（所有 implemented，不按日期）：`Owns` 在活跃树唯一（锚点：ASCII 符号 / 标题原文 / 标题 slug）、`Pin` 是可解析的具体检查——真钉不住才写 `无 — 代价`，且代价答「为什么没有可观察的失败」而非「存量/未钉」、`Supersedes` 有裁决。
 - [ ] 没把 prompt 文案抄进 `## 决定`；没在 `content/` 或 `SKILL.md` 写维护指针。
 - [ ] bug 修复：先答“长出了哪条可复用规则”，答不出就不写。
-- [ ] 验证节是**指针**（新写带 commit SHA / `N passed` / `N/M` / `×N` / `ALL PASS` 即红）：点名会红的检查与红形态；输出归 commit，收据归 `snapshots/receipts/`。
+- [ ] 验证节是**指针**（全部 implemented 带 commit SHA / `N passed` / `N/M` / `×N` / `ALL PASS` 即红）：点名会红的检查与红形态；输出归 commit，收据归 `snapshots/receipts/`。
 - [ ] 若取代了旧 Note 或复活了 `rejected/` 禁区：旧文有回链/复活核销（或已归档封存）；`rejected/` 均已挂回活 `docs/` 合同页；archived 未被回写。
 - [ ] `pnpm verify` 全绿（`notes-tree` / `notes-format` / `notes-supersession` / `notes-archive-seal` / `ledger-routing`）。
 

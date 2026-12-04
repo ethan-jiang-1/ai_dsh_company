@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { headingSections, structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
-import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
+import { AGENT_NOTE_STATUS_GRAMMAR, walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
 import { edgeValue, noteEdgeProblems, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
 import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.mjs'
 
@@ -38,12 +38,8 @@ import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.mjs'
 //   `## 验证` 塞入 `10 passed` → `FAIL notes-format: ## 验证 ... 是收据不是指针`；还原后 `PASS notes-format`。
 export const FORMAT_ADOPTED = '2026-12-01'
 export const ALTERNATIVES_GRANDFATHER = '<!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->'
-/** 各 lifecycle 的 `Status:` 语法。 */
-export const STATUS_GRAMMAR = {
-  proposed: /^Status: proposed$/,
-  implemented: /^Status: implemented$/,
-  rejected: /^Status: rejected — .+$/,
-}
+/** 各 lifecycle 的 `Status:` 语法（复用 `agent-note-tree` 唯一真源）。 */
+export const STATUS_GRAMMAR = AGENT_NOTE_STATUS_GRAMMAR
 /** 除 `## 问题` 之外的必需二级节。 */
 export const REQUIRED_SECTIONS = {
   proposed: ['## 提案', '## 验收标准', '## 风险'],

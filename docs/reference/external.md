@@ -6,7 +6,7 @@
 
 本 repo 的形态与机制结论借鉴八处 repo 外材料（前三处在维护者本机的 vendor 研究树内，其余为独立外部仓，均不在本 repo 版本控制范围）：
 - `_faq_on_digested/`、`_digested/`、`_dsh_plugin_agent_ready_development/`
-- 外部仓借鉴源：`ai_deerflow_deep_research_v2`（`_backlog` 借源，D31）、`ai_dsh_loop_advisor/_backlog`（D33 回借源）、`ai_dsh_assitant/notes`（D35 分类 owner 借源）、`ai_dsh_assitant/_backlog`（现行 `_backlog` 制度借源，D31）、`ai_dsh_deep_research/_backlog`（研究题/题名页模型借源，D50）。
+- 外部仓借鉴源：`ai_deerflow_deep_research_v2`（`_backlog` 借源，D31）、`ai_dsh_loop_advisor/_backlog`（D33 回借源）、`ai_dsh_assitant/notes`（D35 历史借源，已由 D79 取代）、`ai_dsh_assitant/_backlog`（现行 `_backlog` 制度借源，D31）、`ai_dsh_deep_research/_backlog`（研究题/题名页模型借源，D50）。
 
 思想吸收进本仓文档后日常不再依赖原文；引用外部材料一律写代码跨度或 URL，**严禁写仓库相对链接**（`md-links` `outside` 门禁强守）。下表登记各材料的吸收落点：
 
@@ -19,7 +19,7 @@
 | `…/research.md` | 第三方生态证据（peers/兼容矩阵/自包含/真实安装形状） | release.md（依赖姿态/兼容矩阵/发布冒烟）；[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8 |
 | `_digested/test-strategy/`（15 篇，审计基线同 pin） | DSH 测试策略全貌：七层分层与「后缀即层」、宽底窄塔尖分布、六面防漏、决策流（失败类→层→证据）、会话快照三模式与独立 `workspace.expected/`、插件五台阶与五类插件组合形状、probe 三产物 | [failure-classes.md](../../tests/failure-classes.md)（失败类→层、武器梯队、**插件五台阶对表**、可靠性/性能归因）；[test-asset-definition](../../.agents/skills/test-asset-definition/SKILL.md)（执行次序）；证明边界 = [testing.md](../testing.md) |
 | `_digested/`（源码消化笔记） | DSH 源码机制笔记（含 `development-flow/` 的 notes 制度八篇；审计基线，版本唯一见 `AGENTS.md` §vendor 簿记——**基线可能落后当前钉住一代**，升 pin 未重审时以簿记注记为准） | notes/implemented/ 2026-11-10 四篇 Note（architecture / roles-isolation / ui-demo / role-content）的机制核对引文；**权威仍在 `vendor/dsh/` 本体**；notes 制度现行落点 = [notes/README.md](../../notes/README.md) |
-| `_dsh_plugin_agent_ready_development/sdlc-reference/01-agent-note-lifecycle.md`（语料更名前后路径同页） | DSH Agent Note 生命周期（状态/路径/格式/取代/归档；判定基于 0.1.7-rc.1 树，rc.2 收窄为「持久决定理由」后 D35 全量对齐） | [notes/README.md](../../notes/README.md)（D35；六条点选已收进本文件，吸收稿已删） |
+| `_dsh_plugin_agent_ready_development/sdlc-reference/01-agent-note-lifecycle.md`（语料更名前后路径同页） | DSH Agent Note 生命周期（状态/路径/格式/取代/归档；判定基于 0.1.7-rc.1 树，rc.2 收窄为「持久决定理由」后原 D35 对齐，现已由 D79 全量承接） | [notes/README.md](../../notes/README.md)（D79；原 D35 已退役，六条点选已收进本文件，吸收稿已删） |
 | `_dsh_plugin_agent_ready_development/`（三卷 + `_coverage` + `verify.mjs`；更名自 `_agent_ready_development`，0009–0013 轮演进后当时钉 `dsh-v0.2.1-rc.2`（历史；当前 pin 见 `AGENTS.md` §vendor 簿记）） | 插件仓视角开发语料：native-development-model（独立插件仓闭环——**直接以本仓这类 repo 为受众**）/ sdlc-reference / repo-harness 三卷 | 判定 = [plugin-corpus-realignment](../../notes/archived/process/2026-10-07-plugin-corpus-realignment.md)（不照搬清单在该 Note；全亲读零增量。体感不对的翻案 = 驾驶座缺仪表，见 orient 第七问与 dev-loop 轮次回执） |
 | 人机交互 UX 研究来源集（Temporal/Claude Code/Warp/GitHub/PagerDuty/Slack/Horvitz 等） | 阶段 0 外部实践的决定在 [human-agent-integration](../../notes/archived/architecture/2026-09-25-human-agent-integration.md)；引用全集已删（Horvitz 两篇 PDF 未逐字核） | 人机合一条目的 A2/B 切片依据 |
 | `_faq_on_digested/07_borrowing-dsh-harness-idea/` | 「另一个项目怎么借 DSH」的可迁移框架：三条立场（agent 一等 / 规则可执行 / 事实唯一 owner）+ 十维评估 + 垂直切片 + 四边界（可读≠简单 / Skill≠enforcement / 清理≠回滚 / 查询≠沙箱） | 十维审计（2026-09-27）的唯一结构性缺口 = 反馈 enforcement 通道，同日修复 = [enforcement-channel-and-boundaries](../../notes/archived/process/2026-09-27-enforcement-channel-and-boundaries.md) |

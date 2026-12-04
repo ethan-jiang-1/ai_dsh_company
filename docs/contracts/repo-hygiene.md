@@ -1,6 +1,6 @@
 # repo hygiene：什么进 git，什么不进，以及跨环境规则
 
-> **读法**：决定什么文件进 git、跨环境搬运或清理运行残留时读；可执行边界 = [.gitignore](../../.gitignore) + [.gitattributes](../../.gitattributes)。
+> **读法**：决定什么文件进 git、跨环境搬运或清理运行残留时读；可执行边界 = [.gitignore](../../.gitignore) + [.rgignore](../../.rgignore) + [.gitattributes](../../.gitattributes)。
 > 一句话：**tracked = 可复现的配方；ignored = 机器本地的状态**。
 > 启动配置（双 home 入口与启动 overlay）住 `tools/`、不在仓库顶层：取舍见 [run-surface](../../notes/implemented/process/2026-11-30-run-surface-into-tools.md)；仓根不留 Claude 兼容软链见 [retire-claude-symlinks](../../notes/implemented/simplification/2026-11-29-retire-claude-compat-symlinks.md)。
 

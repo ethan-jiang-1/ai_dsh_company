@@ -301,8 +301,8 @@ export function backlogLivenessProblems(backlogRoot) {
           //   判据：只认 `去向` 行上的 Markdown 链接；inline code / 散文 / 链到卡自己都不算。
           //   生效日 = 2026-11-03（与去向封闭集同一生效日），旧卡祖父豁免、不回填正文。
           if (dest === 'note') {
-            const destLine = headText(text).split('\n').find(line => /去向\s*[:：=＝]/.test(line)) ?? ''
-            const noteTargets = [...markdownLinkTargets(full, destLine)].filter((target) => {
+            const destLines = headText(text).split('\n').filter(line => /去向\s*[:：=＝]/.test(line)).join('\n')
+            const noteTargets = [...markdownLinkTargets(full, destLines)].filter((target) => {
               const inside = relative(notesRoot, target)
               return inside !== '' && !inside.startsWith('..') && !isAbsolute(inside) && isFile(target)
             })
@@ -330,23 +330,30 @@ export function backlogLivenessProblems(backlogRoot) {
           }
         }
         // 2026-12-04（ADR 负知识闭环）：opened ≥ 2026-12-04 的任意归档问题卡（不做/消化/以后做/做），
-        // 声明 `去向=rejected` 时必须解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件（复用 agent-note-tree 唯一权威）。
-        if (String(data.opened) >= '2026-12-04' && destination(head) === 'rejected') {
-          const rejectedRoot = join(notesRoot, 'rejected')
-          const destLine = headText(text).split('\n').find(line => /去向\s*[:：=＝]\s*`?rejected\b/.test(line)) ?? ''
-          const rejectedTargets = [...markdownLinkTargets(full, destLine)].filter((target) => {
-            const inside = relative(rejectedRoot, target).replaceAll('\\', '/')
-            if (inside === '' || inside.startsWith('..') || isAbsolute(inside) || !isFile(target)) return false
-            const parts = inside.split('/')
-            const cls = parts[0] ?? ''
-            const fileName = parts[1] ?? ''
-            return parts.length === 2
-              && AGENT_NOTE_CLASSES.includes(cls)
-              && NOTE_FILE.test(fileName)
-              && isCalendarDate(fileName.slice(0, 10))
-          })
-          if (rejectedTargets.length === 0) {
-            problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=rejected」的落点未解析到 notes/rejected/<class>/YYYY-MM-DD-<slug>.md 真实文件——写 Markdown 链接到否决 Note（无链/inline code/自链/错目录/非法日期均不算）`)
+        // 非空去向必须属于封闭集；声明 `去向=rejected` 时必须解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件（复用 agent-note-tree 唯一权威）。
+        if (String(data.opened) >= '2026-12-04') {
+          const anyDest = destination(head)
+          const isDoCard = /毕业：\s*做/.test(statusLine.replaceAll('**', ''))
+          if (!isDoCard && anyDest && !DESTINATIONS.includes(anyDest)) {
+            problems.push(`${where}:${lineOf(text, '去向')} 去向「${anyDest}」不在封闭集（${DESTINATIONS.join('|')}）`)
+          }
+          if (anyDest === 'rejected') {
+            const rejectedRoot = join(notesRoot, 'rejected')
+            const destLines = headText(text).split('\n').filter(line => /去向\s*[:：=＝]/.test(line)).join('\n')
+            const rejectedTargets = [...markdownLinkTargets(full, destLines)].filter((target) => {
+              const inside = relative(rejectedRoot, target).replaceAll('\\', '/')
+              if (inside === '' || inside.startsWith('..') || isAbsolute(inside) || !isFile(target)) return false
+              const parts = inside.split('/')
+              const cls = parts[0] ?? ''
+              const fileName = parts[1] ?? ''
+              return parts.length === 2
+                && AGENT_NOTE_CLASSES.includes(cls)
+                && NOTE_FILE.test(fileName)
+                && isCalendarDate(fileName.slice(0, 10))
+            })
+            if (rejectedTargets.length === 0) {
+              problems.push(`${where}:${lineOf(text, '去向')} 归档「去向=rejected」的落点未解析到 notes/rejected/<class>/YYYY-MM-DD-<slug>.md 真实文件——写 Markdown 链接到否决 Note（无链/inline code/自链/错目录/非法日期均不算）`)
+            }
           }
         }
       }

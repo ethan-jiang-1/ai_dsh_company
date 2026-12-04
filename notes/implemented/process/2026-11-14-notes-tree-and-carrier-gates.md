@@ -6,11 +6,11 @@ Status: implemented
 > Pin: `tests/checks/notes-tree.test.mjs`
 > Supersedes: 无
 
-> （2026-11-14；批准：用户 2026-11-14「严格按照我们 repo 的流程准备推动落地」；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-14-notes-tree-and-carrier-gates.md)；研究 = [dsh-notes-flow-borrow](../../../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)）
+> （2026-11-14；批准：用户 2026-11-14「严格按照我们 repo 的流程准备推动落地」；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-14-notes-tree-and-carrier-gates.md)；研究 = [dsh-notes-flow-borrow](../../../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)；部分被 [2026-11-30-dsh-agent-note-alignment.md](2026-11-30-dsh-agent-note-alignment.md) 取代：树形已升为 `{lifecycle}/{class}/` 深度 3 与 `notes-format` 统一 `Status:` 语法，本件保留按目录注入 `AGENTS.md` 门牌与根白名单取舍）
 
 ## 决定
 
-`notes/` 的两条纪律此前只有散文：**合法形状**只写在 [notes/README](../AGENTS.md) §一 的表里，**每层义务**只写在
+`notes/` 的两条纪律此前只有散文：**合法形状**只写在 [notes/README](../../README.md) §一 的表里，**每层义务**只写在
 各层 `README.md` 里。2026-11-14 研究实测了两件事：前者没有门禁（五种不可能形状下 `pnpm verify` 全绿），后者
 不会被自动加载（按目录注入的只有 `AGENTS.md`，`README.md` 不在候选集）。用户决定照 digest 的八章判定落地第一批。
 
@@ -43,7 +43,7 @@ Status: implemented
 - **把非 `.md` 证据件也纳入形状判**：`archived/` 有 2 个 pin-review `.json`，为它们发明一条形状规则的收益为零。
 - **对存量 Note 回扫状态行**：`archived/` 有 4 篇生效日前的无状态行 Note；回扫等于改冻结层，违背 §五。
 - **新增 D 号路由行**：`decisions.md` 67/67 顶格，本变更是机制增补而非重立（同类 gate 增补如 `naming-contract`
-  也未进台账）；机制入口已在 [notes/README](../AGENTS.md) §三。
+  也未进台账）；机制入口已在 [notes/README](../../README.md) §七。
 
 ## 未覆盖轴
 

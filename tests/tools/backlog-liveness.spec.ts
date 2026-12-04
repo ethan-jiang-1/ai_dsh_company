@@ -583,9 +583,32 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     put('_archive/settled_issues/2026-12-04-missing.md', settled('2026-12-04', '不做', '[不存在](../../../notes/rejected/architecture/2026-12-04-ghost.md)'))
     put('_archive/settled_issues/2026-12-04-bad-class.md', settled('2026-12-04', '不做', '[非法类](../../../notes/rejected/bogus/2026-12-04-bad-class.md)'))
     put('_archive/settled_issues/2026-12-04-bad-date.md', settled('2026-12-04', '不做', '[非法日期](../../../notes/rejected/architecture/2026-02-30-bad-date.md)'))
-    // 合法落点（不做 与 消化 均绿）
+    // 合法落点（不做 / 消化 / 做 均绿）+ 双行去向镜像（状态行写镜像、下行为正式块含链接）也绿
     put('_archive/settled_issues/2026-12-04-ok-nogo.md', settled('2026-12-04', '不做', '[否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)'))
     put('_archive/settled_issues/2026-12-04-ok-absorbed.md', settled('2026-12-04', '消化', '[否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)'))
+    put('_archive/settled_issues/2026-12-04-ok-do.md', settled('2026-12-04', '做', '[否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)'))
+    put('_archive/settled_issues/2026-12-04-bad-do.md', settled('2026-12-04', '做', '无链接纯文字'))
+    put('_archive/settled_issues/2026-12-04-two-lines-ok.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 双行去向卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 去向：rejected ｜ 可关闭：是 ｜ 审查：agent — ok',
+      '> **结论/去向**：rejected — [否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)',
+    ].join('\n'))
+    // 非「做」卡拼错去向词（reject 不在封闭集）→ 红
+    put('_archive/settled_issues/2026-12-04-typo-dest.md', [
+      '---',
+      'status: 已结',
+      'opened: 2026-12-04',
+      '---',
+      '',
+      '# 拼写错误去向卡',
+      '> 立卡：2026-12-04 ｜ 状态：已结 ｜ 毕业：不做 ｜ 可关闭：是',
+      '> **结论/去向**：reject — [否决 Note](../../../notes/rejected/architecture/2026-12-04-no-redis.md)',
+    ].join('\n'))
     // 生效日前历史归档卡（2026-12-03）豁免
     put('_archive/settled_issues/2026-12-03-grandfathered.md', settled('2026-12-03', '不做', '历史纯散文无链接'))
 
@@ -596,8 +619,12 @@ describe('backlog institution, migrated headers and recursive membership', () =>
       '2026-12-04-missing.md',
       '2026-12-04-bad-class.md',
       '2026-12-04-bad-date.md',
+      '2026-12-04-bad-do.md',
+      '2026-12-04-typo-dest.md',
       '2026-12-04-ok-nogo.md',
       '2026-12-04-ok-absorbed.md',
+      '2026-12-04-ok-do.md',
+      '2026-12-04-two-lines-ok.md',
       '2026-12-03-grandfathered.md',
     ]) {
       index('_archive/settled_issues', file)
@@ -610,9 +637,14 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(problems).toContain('2026-12-04-missing.md')
     expect(problems).toContain('2026-12-04-bad-class.md')
     expect(problems).toContain('2026-12-04-bad-date.md')
+    expect(problems).toContain('2026-12-04-bad-do.md')
+    expect(problems).toContain('2026-12-04-typo-dest.md')
+    expect(problems).toContain('不在封闭集')
     expect(problems).toContain('未解析到 notes/rejected/<class>/YYYY-MM-DD-<slug>.md 真实文件')
     expect(problems).not.toContain('2026-12-04-ok-nogo.md')
     expect(problems).not.toContain('2026-12-04-ok-absorbed.md')
+    expect(problems).not.toContain('2026-12-04-ok-do.md')
+    expect(problems).not.toContain('2026-12-04-two-lines-ok.md')
     expect(problems).not.toContain('2026-12-03-grandfathered.md')
   })
 })

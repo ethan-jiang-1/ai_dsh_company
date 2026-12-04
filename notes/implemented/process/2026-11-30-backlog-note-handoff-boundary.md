@@ -6,6 +6,8 @@ Status: implemented
 > Pin: `tests/tools/backlog-liveness.spec.ts`
 > Supersedes: 无
 
+> （2026-11-30；2026-12-04 经 [ADR 原生 SSOT Note](2026-12-04-adr-lineage-dsh-native-ssot.md) 扩展四出口负知识吐出与 `opened ≥ 2026-12-04` 归档卡 `去向=rejected` 真实文件解析）
+
 ## 问题
 
 `_backlog/methods/issue-to-note.md` 只在散文里说“真备选 + 持久取舍”，`_backlog/README.md` 的 `去向` 表把
@@ -25,7 +27,7 @@ Status: implemented
 
 `## 备选方案` 必须写出第三问里那个“诱人的错误”；写不出，第三问就是空的。
 
-**五路分流：** 决定 → `notes/implemented/`；已批未实施 → `notes/proposed/`；没想清楚 → `_backlog/issues/` 或
+**分流规则：** 决定 → `notes/implemented/`；已批未实施 → `notes/proposed/`；明确否决且有防复犯价值 → `notes/rejected/`（并同 diff 挂活 `docs/` 合同）；没想清楚 → `_backlog/issues/` 或
 `research/`；现在时事实/合同/用法 → `docs/` 或代码；这轮证据/命令/SHA/覆盖数字 → commit / PR /
 `snapshots/receipts/`；prompt 一句文案调优/局部 UI → 不写。
 
@@ -36,7 +38,7 @@ Note 拥有规则，不拥有 bug 清单：标题写规则句，`## 决定` 写�
 **机械落点：** 归档 `去向=note` 的卡，落点必须解析到 `notes/` 下真实文件；且卡 `opened ≥ 2026-11-03`
 （去向封闭集生效日）时，目标 Note 必须有 `Owns` / `Pin`（`Pin: 无 — 代价` 也可，代价不许是占位词）。没有三边 =
 它不是决定，是流水；卡应回 `implementation` / `none`。三边自 2026-11-30 收口后不按 Note 日期豁免；`notes/archived/`
-冻结件不作落点。
+冻结件不作落点。自 `opened ≥ 2026-12-04` 起，任意归档问题卡（不做/消化/以后做/做）的非空去向均须落封闭集，且声明 `去向=rejected` 时必须解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件。
 
 ## 备选方案
 

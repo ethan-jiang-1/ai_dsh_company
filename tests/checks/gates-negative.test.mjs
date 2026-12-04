@@ -646,11 +646,13 @@ const mutateOrFail = (label, path, transform) => {
     report('gitignore-shape：缺 .rgignore → 红', run(gitignoreShape, rgRoot), '.rgignore 不在盘上')
     writeFileSync(join(rgRoot, '.rgignore'), '# empty\n')
     report('gitignore-shape：.rgignore 缺 /notes/archived/ → 红', run(gitignoreShape, rgRoot), '.rgignore 缺规则')
-    writeFileSync(join(rgRoot, '.rgignore'), '# frozen\n/notes/archived/\n')
+    writeFileSync(join(rgRoot, '.rgignore'), '/notes/archived/\n!/notes/archived/\n')
+    report('gitignore-shape：.rgignore 含 ! 取消屏蔽 → 红', run(gitignoreShape, rgRoot), '.rgignore 命中禁止规则')
+    writeFileSync(join(rgRoot, '.rgignore'), '# frozen\r\n/notes/archived/\r\n')
     const okMsgs = run(gitignoreShape, rgRoot)
     const okClean = okMsgs.some(m => m.startsWith('OK ')) && !okMsgs.some(m => m.startsWith('FAIL'))
     if (!okClean) failures += 1
-    console.log(`${okClean ? 'PASS' : 'FAIL'} gitignore-shape：.gitignore + .rgignore 齐全 → 绿`)
+    console.log(`${okClean ? 'PASS' : 'FAIL'} gitignore-shape：.gitignore + .rgignore 齐全（含 CRLF 兼容）→ 绿`)
   } finally { rmSync(rgRoot, { recursive: true, force: true }) }
 }
 
