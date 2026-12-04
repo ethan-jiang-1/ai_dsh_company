@@ -4,6 +4,12 @@
 
 ## 活跃清单
 
+| 问题卡 | 状态 | 毕业 | 下一步 |
+|---|---|---|---|
+| [防线重构 Wave 1：真 `SlotRenderer` 生成器、真浏览器视觉/斜杠热路径进 CI 与 Doc-as-Test](2026-12-05-defense-wave1-true-renderer-browser-ci-and-doc-as-test.md) | 待落地 | 做 | `/goal` 按 Slice 1A→1B→1C 静默自主落地并独立盲审归档 |
+| [防线重构 Wave 2：消灭「自洽幻觉替身」——真实 DSH 契约工厂、R3/R4/R5 架构适应度函数与热点 Spec 迁真](2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) | 待落地 | 做 | `/goal` 按 Slice 2A→2B→2C 静默自主落地并独立盲审归档 |
+| [防线重构 Wave 3：六维正交世界矩阵、客户端单一作用域缝、双引擎探索纪律与诚实北极星度量](2026-12-05-defense-wave3-six-dim-world-matrix-and-dual-engine-loop.md) | 待落地 | 做 | `/goal` 按 Slice 3A→3B→3C 静默自主落地并连同调研题归档 |
+
 （2026-12-04 ADR 脉络、全仓统一找法与防漂移闭环卡已结归档：零改 `vendor/dsh/` 与 `notes/archived/`，落地仓根 `.rgignore` + `gitignore-shape` 守卫、首批 5 篇历史 `notes/rejected/` 示范护栏 + `notes-supersession` `rejectedOrphansDocs` 硬门禁、34 篇核心 Note 合同挂链 + 4 处活面漂移清零 + `adr-lookup-consistency.test.mjs`、`pnpm notes:for` 默认仅活跃/`Owns` 置顶/合同出链反查/`--archived` 开关、以及 `backlog-liveness` `去向=rejected` 前向解析 + `_backlog/methods/` 与 3 份核心技能闭环；原暂留的 6 域决策台账已于同日随 [退役 Note](../../notes/implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役；去向 = [ADR 原生 SSOT Note](../../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md)，卡片见[归档](../_archive/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md)。）
 
 （2026-12-04 管理者友好对话体验与 DSH 原生减重卡已结归档：零改 `vendor/dsh/`，复用 `companySessionPulse` 增补单调 `delegationCount`（`stateVersion: 2`）+ 唯一 `deriveCompanySessionStage`，卸载 `HeroMotionOptions`、`CommandScopeHint`/`StrategyButton`/`MotionCommandDock` 按需显形、侧栏普通 CEO 留白且静默悬停并撤常驻培养菜单、HQ 总览待拍板与重点事项置顶并过滤碎聊、CEO persona 轻重自适应并经隔离真模型对照验证；两轮独立只读盲审 APPROVE（0 blocker）；去向 = [管理者友好 UX Note](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md)，卡片见[归档](../_archive/settled_issues/2026-12-04-manager-friendly-session-ux.md)。）

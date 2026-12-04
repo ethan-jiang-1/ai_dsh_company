@@ -58,7 +58,11 @@ opened: YYYY-MM-DD
 
 ## 索引
 
-**当前活跃研究题 0 项**。
+**当前活跃研究题 1 项**：
+
+| 研究题 | 状态 | 问题摘要 | 开题日 |
+|---|---|---|---|
+| [post-ux-bug-leakage-anatomy](post-ux-bug-leakage-anatomy/README.md) | 已定性 | UI/UX 重塑及四轮防线建设后为何仍漏出 144 张缺陷卡（`BUG-400`–`543`），以及今后高复利重构路线 | 2026-12-05 |
 
 （2026-12-04 adr-lineage-and-disclosure 随 ADR 脉络与 DSH 原生 SSOT 卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 
