@@ -12,10 +12,9 @@ import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import { Button, MenuItemButton, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { COMPANY_NS } from '../locales.ts'
+import { COMPANY_NS, defaultCompanyT, type CompanyT } from '../locales.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyDataInjected } from '../data/use-company-data.ts'
-import type { CompanyT } from '../locales.ts'
 import type { SessionPageFace } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
@@ -39,8 +38,10 @@ export interface HubCommonInjected {
   readonly openSplit?: ((preset: 'ops' | 'review' | 'quiet') => void) | undefined
   readonly floatTab: (tabId: TabId, rect?: FloatRectLike) => void
   readonly unfloatTab?: ((paneId: string) => void) | undefined
-  readonly t: CompanyT
+  readonly t?: CompanyT | undefined
 }
+
+const fallbackHubT = defaultCompanyT
 
 export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
   readonly attention: AttentionRegistry
@@ -132,7 +133,7 @@ export function SegmentedTabPanels<T extends string>({
 export function OpsHubTab(props: OpsHubTabProps): ReactNode {
   const section = props.useHubState((state: HubSubViewState) => state.ops)
   const controlId = `company-ops-${useId().replace(/:/g, '')}`
-  const { t, selectSection, openSplit, attention, openSession, openMember, openMemberAside, pageHistory, ...tabRest } = props
+  const { t = fallbackHubT, selectSection, openSplit, attention, openSession, openMember, openMemberAside, pageHistory, ...tabRest } = props
   const { fullscreen, floating } = useHubContainerMode(props.useTabInfo)
 
   return (
@@ -203,7 +204,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
   const section = props.useHubState((state: HubSubViewState) => state.archive)
   const controlId = `company-archive-${useId().replace(/:/g, '')}`
   const {
-    t,
+    t = fallbackHubT,
     selectSection,
     openSplit,
     readLedger,

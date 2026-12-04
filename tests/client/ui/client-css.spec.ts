@@ -447,4 +447,15 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
 
     expect(STYLES).not.toContain('.wk-hero-options')
   })
+
+  // 负例留证 2026-12-04：BUG-516 —— .wk-signoff-composer 缺居中限宽/留白与内部滚动容器，长详情会把操作按钮顶出 composer 视口 ⇒ 本用例红；补齐容器限宽与内滚后绿。BUG-516
+  it('BUG-516：.wk-signoff-composer 对齐 ApprovalPanel 居中限宽并带可滚内容区不裁切操作按钮', () => {
+    const parsed = rules(STYLES)
+    const composer = parsed.find(r => r.selector.includes('.wk-signoff-composer') && r.body.includes('--dsh-chat-content-width'))
+    expect(composer, '缺少包含 --dsh-chat-content-width 限宽的 .wk-signoff-composer 规则').toBeDefined()
+    expect(composer!.body).toContain('--dsh-composer-side-clearance')
+    const scrollBody = parsed.find(r => r.selector === '.wk-signoff-body')
+    expect(scrollBody?.body).toContain('--dsh-composer-text-max-height')
+    expect(scrollBody?.body).toContain('overflow-y: auto')
+  })
 })

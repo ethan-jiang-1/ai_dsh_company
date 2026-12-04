@@ -7,7 +7,7 @@
  * 从而保持右栏引导页清爽 2 静态页签（作战室 / 档案室），且同 URI 重复打开由 DSH 原生去重聚焦与 `keepMounted` 保活。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Button,
   MarkdownText,
@@ -204,6 +204,17 @@ export function MotionDossierTab({
   const labels = useMemo(() => companyMarkdownLabels(t), [t])
   const [runningCheck, setRunningCheck] = useState<MotionCheckKind | null>(null)
   const [checkState, setCheckState] = useState<{ readonly kind: MotionCheckKind; readonly outcome: MotionCheckOutcome } | null>(null)
+  const runSeqRef = useRef(0)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+  useEffect(() => {
+    runSeqRef.current += 1
+    setRunningCheck(null)
+    setCheckState(null)
+  }, [address])
 
   if (snap.status === 'loading' || snap.status === 'none') {
     return (
@@ -228,13 +239,20 @@ export function MotionDossierTab({
 
   const triggerCheck = (kind: MotionCheckKind): void => {
     if (runCheck === undefined || runningCheck !== null || isArchived) return
+    const runId = ++runSeqRef.current
     setRunningCheck(kind)
     void runCheck(data.sessionId, kind, checkDir)
-      .then((outcome) => { setCheckState({ kind, outcome }) })
+      .then((outcome) => {
+        if (!mountedRef.current || runId !== runSeqRef.current) return
+        setCheckState({ kind, outcome })
+      })
       .catch((error: unknown) => {
+        if (!mountedRef.current || runId !== runSeqRef.current) return
         setCheckState({ kind, outcome: { ok: false, text: error instanceof Error ? error.message : String(error) } })
       })
-      .finally(() => { setRunningCheck(null) })
+      .finally(() => {
+        if (mountedRef.current && runId === runSeqRef.current) setRunningCheck(null)
+      })
   }
 
   return (

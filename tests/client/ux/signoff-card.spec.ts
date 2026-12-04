@@ -463,4 +463,47 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     expect(roText).not.toContain('(Esc)')
     expect(roText).toContain(zh['signoff.readonlyHint'])
   })
+
+  // 负例留证 2026-12-04：BUG-516 —— SignoffComposerCardBody reset effect 依赖 [matched.key, matched.answer]，父组件重渲染更换 answer 函数引用即误解锁重复提交 ⇒ 本用例红；收敛为 [matched.key] 后绿。BUG-516
+  it('BUG-516：同一 approval key 提交在途期间若 matched.answer 换新引用，不重置锁也不允许重复提交', async () => {
+    let resolveAnswer!: () => void
+    const answerCalls: Array<string> = []
+    const makeMatched = (fn: (outcome: 'allowed-once' | 'rejected') => Promise<void>) => ({
+      kind: 'approval',
+      key: 'approval:same-key',
+      toolName: 'request_signoff',
+      reason: 'line=双签; summary=待定',
+      answerable: true,
+      answer: fn,
+    })
+
+    const { container, rerender } = mountDom(createElement(SignoffComposerCard, {
+      matched: makeMatched(async (o) => {
+        answerCalls.push(o)
+        return new Promise<void>(resolve => { resolveAnswer = resolve })
+      }),
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+
+    const approveBtn1 = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(zh['signoff.approve'])) as HTMLButtonElement
+    await act(async () => { approveBtn1.click() })
+    expect(answerCalls).toHaveLength(1)
+
+    // 父组件重渲染传入同 key 但新闭包的 matched.answer
+    rerender(createElement(SignoffComposerCard, {
+      matched: makeMatched(async (o) => { answerCalls.push(o) }),
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    } as unknown as ComponentProps<typeof SignoffComposerCard>))
+
+    const approveBtnAfterRerender = [...container.querySelectorAll('button')].find(b => b.disabled || b.textContent?.includes(zh['signoff.submitting']) || b.textContent?.includes(zh['signoff.approve'])) as HTMLButtonElement
+    await act(async () => { approveBtnAfterRerender.click() })
+    expect(answerCalls).toHaveLength(1)
+
+    await act(async () => {
+      resolveAnswer()
+      await Promise.resolve()
+    })
+  })
 })

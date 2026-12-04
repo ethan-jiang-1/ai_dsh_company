@@ -836,4 +836,75 @@ describe('Wave W2 company resource URIs & views', () => {
       await scopedMounted.harness.dispose()
     }
   })
+
+  // 负例留证 2026-12-04：BUG-489 —— MotionDossierTab (keepMounted:true) 切换 address 不重置 checkState/runningCheck 且无代数守卫，旧请求回填污染新动议 ⇒ 本用例红；修复后绿。BUG-489
+  it('BUG-489：MotionDossierTab 切换动议 address 时重置运行态与历史结论，不把 A 的在途检查回填到 B', async () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const addrA = companyMotionAddress('s-1' as SessionId, 'motion-a')
+    const addrB = companyMotionAddress('s-1' as SessionId, 'motion-b')
+    let activeAddr = addrA
+    let resolveA!: (v: { ok: boolean; text: string }) => void
+    const runCheck = vi.fn(() => new Promise<{ ok: boolean; text: string }>(resolve => { resolveA = resolve }))
+    const makeMotionSnap = (slug: string) => ({
+      status: 'live' as const,
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug,
+        dir: slug,
+        kickoff: '2026-12-04',
+        type: 'production',
+        result: 'completed',
+        summary: `Summary ${slug}`,
+        finalPath: null,
+        finalPreview: null,
+        drafts: [],
+        presented: false,
+        ledgered: true,
+        archived: false,
+        participants: '',
+        wallClock: '',
+      },
+      failure: undefined,
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderAt = (addr: string) => createElement(MotionDossierTab, {
+      sessionId: 's-1' as SessionId,
+      useTabInfo: () => ({ tab: { id: 'tab-motion', contentId: addr } }),
+      useResource: (uri: string) => makeMotionSnap(uri === addrA ? 'motion-a' : 'motion-b'),
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      runCheck,
+      t: makeT(en),
+    } as unknown as ComponentProps<typeof MotionDossierTab>)
+
+    await act(async () => { root.render(renderAt(activeAddr)) })
+    const reqBtnA = host.querySelector('[data-motion-check="req"]') as HTMLButtonElement
+    await act(async () => {
+      reqBtnA.click()
+      await Promise.resolve()
+    })
+    expect(reqBtnA.disabled).toBe(true)
+
+    // 在途检查未归时切换到 motion-b：按钮立即解锁可点
+    activeAddr = addrB
+    await act(async () => {
+      root.render(renderAt(activeAddr))
+      await Promise.resolve()
+    })
+    const reqBtnB = host.querySelector('[data-motion-check="req"]') as HTMLButtonElement
+    expect(reqBtnB.disabled).toBe(false)
+
+    // motion-a 的在途请求晚归：不得写进 motion-b
+    await act(async () => {
+      resolveA({ ok: true, text: 'STALE_FROM_A' })
+      await Promise.resolve()
+    })
+    expect(host.textContent).not.toContain('STALE_FROM_A')
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

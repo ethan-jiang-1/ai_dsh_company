@@ -186,7 +186,7 @@ function SignoffComposerCardBody({ matched, resolveReason, t }: SignoffComposerP
     waitingRef.current = false
     setSubmitting(null)
     setErrorMessage(null)
-  }, [matched.key, matched.answer])
+  }, [matched.key])
 
   useEffect(() => {
     if (!answerable || typeof document === 'undefined') return
@@ -254,31 +254,33 @@ function SignoffComposerCardBody({ matched, resolveReason, t }: SignoffComposerP
         <span className="wk-signoff-title">{t('signoff.title')}</span>
         <Tag tone="warning">{t('signoff.pendingTag')}</Tag>
       </div>
-      {parsed.line !== '' ? (
-        <div className="wk-signoff-row">
-          <span className="wk-signoff-label">{t('signoff.lineLabel')}</span>
-          <span className="wk-signoff-value">{parsed.line}</span>
-        </div>
-      ) : null}
-      {parsed.summary !== '' ? (
-        <div className="wk-signoff-row">
-          <span className="wk-signoff-label">{t('signoff.summaryLabel')}</span>
-          <span className="wk-signoff-value">{parsed.summary}</span>
-        </div>
-      ) : null}
-      {parsed.detail !== '' ? (
-        <details className="wk-signoff-details" data-signoff-detail-toggle="">
-          <summary className="wk-signoff-details-toggle">{t('signoff.detailToggle')}</summary>
+      <div className="wk-signoff-body">
+        {parsed.line !== '' ? (
           <div className="wk-signoff-row">
-            <span className="wk-signoff-label">{t('signoff.detailLabel')}</span>
-            <span className="wk-signoff-value">{parsed.detail}</span>
+            <span className="wk-signoff-label">{t('signoff.lineLabel')}</span>
+            <span className="wk-signoff-value">{parsed.line}</span>
           </div>
-        </details>
-      ) : null}
-      <p className="wk-signoff-hint">{answerable ? t('signoff.hint') : t('signoff.readonlyHint')}</p>
-      {errorMessage !== null ? (
-        <p className="wk-signoff-error" role="alert">{t('signoff.errorRetry', { message: errorMessage })}</p>
-      ) : null}
+        ) : null}
+        {parsed.summary !== '' ? (
+          <div className="wk-signoff-row">
+            <span className="wk-signoff-label">{t('signoff.summaryLabel')}</span>
+            <span className="wk-signoff-value">{parsed.summary}</span>
+          </div>
+        ) : null}
+        {parsed.detail !== '' ? (
+          <details className="wk-signoff-details" data-signoff-detail-toggle="">
+            <summary className="wk-signoff-details-toggle">{t('signoff.detailToggle')}</summary>
+            <div className="wk-signoff-row">
+              <span className="wk-signoff-label">{t('signoff.detailLabel')}</span>
+              <span className="wk-signoff-value">{parsed.detail}</span>
+            </div>
+          </details>
+        ) : null}
+        <p className="wk-signoff-hint">{answerable ? t('signoff.hint') : t('signoff.readonlyHint')}</p>
+        {errorMessage !== null ? (
+          <p className="wk-signoff-error" role="alert">{t('signoff.errorRetry', { message: errorMessage })}</p>
+        ) : null}
+      </div>
       <div className="wk-signoff-actions">
         <Button size="sm" variant="outline" disabled={busy || !answerable} onClick={() => { void submitDecision('rejected') }}>
           {submitting === 'rejected' ? t('signoff.submitting') : rejectLabel}

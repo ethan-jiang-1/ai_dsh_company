@@ -1217,3 +1217,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     company: CompanyKey
   }
 }
+
+/** 独立渲染/测试未经过 Slot 注入 `t` 时的默认中文翻译器。 */
+export const defaultCompanyT: CompanyT = ((key: CompanyKey, params?: Record<string, string | number>) => {
+  const template = zh[key]
+  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
+}) as CompanyT

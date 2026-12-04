@@ -137,6 +137,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
   useEffect(() => {
     if (prevSessionRef.current !== sessionId) {
       prevSessionRef.current = sessionId
+      setFilter('all')
       setSearchQuery('')
       setHighlightedTarget(null)
     }
@@ -169,9 +170,21 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
     || (filter === 'unpresented' && counts.notPresented === 0)
     ? 'all'
     : filter
+  const prevCountsRef = useRef(counts)
   useEffect(() => {
-    if (activeFilter !== filter) setFilter('all')
-  }, [activeFilter, filter])
+    const prev = prevCountsRef.current
+    prevCountsRef.current = counts
+    if (activeFilter !== filter) {
+      setFilter('all')
+      return
+    }
+    if (
+      (filter === 'active' && prev.active > 0 && counts.active === 0)
+      || (filter === 'archive' && prev.archive > 0 && counts.archive === 0)
+    ) {
+      setFilter('all')
+    }
+  }, [activeFilter, filter, counts])
   const trimmedSearch = searchQuery.trim().toLowerCase()
   const filteredByTag = filterCatalog(entries, activeFilter)
   const filtered = trimmedSearch === ''

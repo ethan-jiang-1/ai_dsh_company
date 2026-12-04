@@ -57,7 +57,6 @@ function baseHubInject(data: CompanyTabRegistrationData, hubStore: HubSubViewSto
     hooks: { hubState: hubStore.store },
     selectSection: <K extends HubId>(hub: K, section: HubSubViewState[K]) => { hubStore.select(hub, section) },
     ...(data.openSplit === undefined ? {} : { openSplit: data.openSplit }),
-    t: data.t,
     follow: data.follow,
     floatTab: data.floatTab,
     unfloatTab: data.unfloatTab,

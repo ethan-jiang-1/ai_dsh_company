@@ -379,4 +379,31 @@ describe('company tab registration', () => {
     expect(openResource).toHaveBeenCalledTimes(2)
     expect(returnToMain).toHaveBeenCalledTimes(3)
   })
+
+  // 负例留证 2026-12-04：BUG-483 —— baseHubInject 返回静态 t: data.t 覆盖 SlotRegistry 的响应式 localeSeat.t，热切语言不重算 useMemo ⇒ 本用例红；移除静态 t 注入后绿。BUG-483
+  it('BUG-483：ops 与 archive 聚合页签 inject() 不注入静态 t，由框架按 locale: COMPANY_NS 注入响应式 t', async () => {
+    const ctx = new Context()
+    const slots = new SlotRegistry(ctx)
+    const sidebarRightTabs = new SidebarRightTabRegistry(ctx)
+    const { data } = tabData()
+    ctx.provide('sidebarRightTabs', sidebarRightTabs)
+    ctx.provide('sidebarRight', { openTab: vi.fn(), openResource: vi.fn() })
+    ctx.provide('uiWorkspace', { openSession: vi.fn() })
+    onTestFinished(async () => { await ctx.fiber.dispose() })
+    const companyFiber = mountCompanyTabs(ctx, data)
+    onTestFinished(async () => { await companyFiber.dispose() })
+    await companyFiber.await()
+    const rootFiber = mountRootDeclarations(ctx)
+    onTestFinished(async () => { await rootFiber.dispose() })
+    await rootFiber.await()
+    const bodyFiber = mountKeyedDeclaration(ctx, BODY_OWNER, BODY_SLOT)
+    onTestFinished(async () => { await bodyFiber.dispose() })
+    await bodyFiber.await()
+
+    const bodyEntries = slots.entries(BODY_SLOT)
+    const opsProps = bodyEntries[0]!.inject?.() ?? {}
+    const archiveProps = bodyEntries[1]!.inject?.() ?? {}
+    expect(Object.keys(opsProps)).not.toContain('t')
+    expect(Object.keys(archiveProps)).not.toContain('t')
+  })
 })

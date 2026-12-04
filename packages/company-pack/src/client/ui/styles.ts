@@ -1008,6 +1008,18 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   border-color: var(--dsw-alias-state-warn-primary);
   border-left: 3px solid var(--dsw-alias-state-warn-primary);
 }
+.wk-signoff-composer {
+  box-sizing: border-box;
+  width: min(var(--dsh-chat-content-width, 100%), calc(100% - 2 * (var(--dsh-composer-side-clearance, 0px) + 16px)));
+  margin: 8px auto 12px;
+}
+.wk-signoff-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: var(--dsh-composer-text-max-height, 260px);
+  overflow-y: auto;
+}
 .wk-signoff-composer:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: 2px;

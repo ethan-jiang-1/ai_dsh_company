@@ -673,4 +673,50 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     expect(html).toContain('Total <strong>1</strong> deliverable')
     expect(html).not.toContain('<strong>1</strong> deliverables')
   })
+
+  // 负例留证 2026-12-04：BUG-517 —— DeliverablesView 切换 sessionId 不重置 filter 且 activeFilter 漏 active/archive 归零回全 ⇒ 本用例红；修复后绿。BUG-517
+  it('BUG-517：切换 sessionId 时重置 archive/active 过滤态，且目标工作区对应分组为空时自动回到全部', async () => {
+    const catA = parseCatalog(JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-04T01:00:00Z',
+      entries: [
+        { slug: 'arch-a', kickoff: '2026-12-04', type: 'production', result: 'completed', root: RUN_BUNDLE_PATHS.archive, path: `${RUN_BUNDLE_PATHS.archive}/arch-a/final.md`, summary: 'Archived A', ledgered: true, presented: true, metaProblem: null },
+        { slug: 'live-a', kickoff: '2026-12-04', type: 'production', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: `${RUN_BUNDLE_PATHS.deliverables}/live-a/final.md`, summary: 'Live A', ledgered: true, presented: true, metaProblem: null },
+      ],
+    }))!
+    const catB = parseCatalog(JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-04T01:00:00Z',
+      entries: [
+        { slug: 'live-b', kickoff: '2026-12-04', type: 'production', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: `${RUN_BUNDLE_PATHS.deliverables}/live-b/final.md`, summary: 'Live B only', ledgered: true, presented: true, metaProblem: null },
+      ],
+    }))!
+    const catBWithBoth = parseCatalog(JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-04T01:00:00Z',
+      entries: [
+        { slug: 'arch-b', kickoff: '2026-12-04', type: 'production', result: 'completed', root: RUN_BUNDLE_PATHS.archive, path: `${RUN_BUNDLE_PATHS.archive}/arch-b/final.md`, summary: 'Archived B', ledgered: true, presented: true, metaProblem: null },
+        { slug: 'live-b2', kickoff: '2026-12-04', type: 'production', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: `${RUN_BUNDLE_PATHS.deliverables}/live-b2/final.md`, summary: 'Live B2', ledgered: true, presented: true, metaProblem: null },
+      ],
+    }))!
+
+    const host = await mount(createElement(DeliverablesView, { catalog: catA, sessionId: 'sA' as never, openFinal: () => {}, t: tZh }))
+    const archiveChip = [...host.querySelectorAll('.wk-catalog-filters button')].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
+    expect(archiveChip).toBeDefined()
+    await act(async () => { archiveChip!.click() })
+    expect(host.textContent).not.toContain('live-a')
+
+    // 1. 同会话目录更新（archived 从 1 归 0）→ 自动回到「全部」展现 live-b
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catB, sessionId: 'sA' as never, openFinal: () => {}, t: tZh })) })
+    expect(host.textContent).toContain('live-b')
+
+    // 2. 在 archive 选中时切换新会话 sB（sB 有两种条目）→ sessionId 切换重置为全部，live-b2 可见
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catA, sessionId: 'sA' as never, openFinal: () => {}, t: tZh })) })
+    const archiveChipAgain = [...host.querySelectorAll('.wk-catalog-filters button')].find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement
+    await act(async () => { archiveChipAgain.click() })
+    expect(host.textContent).not.toContain('live-a')
+    await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catBWithBoth, sessionId: 'sB' as never, openFinal: () => {}, t: tZh })) })
+    expect(host.textContent).toContain('live-b2')
+    expect(host.textContent).toContain('arch-b')
+  })
 })
