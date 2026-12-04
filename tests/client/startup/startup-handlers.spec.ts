@@ -167,3 +167,40 @@ describe('startupFaceFrom / startupFaceFromReads（BUG-297 / BUG-314）', () => 
     expect(num.settingsProblem ?? null).toBeNull()
   })
 })
+
+// 负例留证 2026-12-04：若 StartupStore 仅存一份全局 StartupFace 而不按 sessionId 隔离 ⇒ 加载 s-A 会污染 s-B 或跨会话/工作区串值，BUG-451 红；按 sessionId 分仓后绿。BUG-451
+describe('createStartupStore & createStartupHandlers 会话隔离（BUG-451）', () => {
+  it('BUG-451：不同 sessionId 各自读写 StartupStore 互不串写，未加载会话保持 loaded=false', async () => {
+    const store = createStartupStore()
+    const readWorkspaceText = (path: string) => async (sid: SessionId) => {
+      if (path.endsWith('startup.json')) {
+        return sid === ('s-A' as SessionId)
+          ? { ok: true as const, eof: true, text: JSON.stringify({ v: 1, productType: 'business-software' }) }
+          : { ok: true as const, eof: true, text: JSON.stringify({ v: 1, deliveryMode: 'custom' }) }
+      }
+      return { ok: true as const, eof: true, text: '{}' }
+    }
+    const handlers = createStartupHandlers({
+      remote: {
+        commands: { execute: vi.fn() },
+        workspaceFiles: { stat: vi.fn().mockRejectedValue(new Error('ENOENT')) },
+      } as never,
+      leadOf: id => id,
+      readWorkspaceText,
+      startupStore: store,
+    })
+
+    await handlers.loadStartup('s-A' as SessionId, new AbortController().signal)
+    expect(store.getSnapshot('s-A' as SessionId).loaded).toBe(true)
+    expect(store.getSnapshot('s-A' as SessionId).settings.productType).toBe('business-software')
+    expect(store.getSnapshot('s-B' as SessionId).loaded).toBe(false)
+    expect(store.getSnapshot('s-B' as SessionId).settings.productType).toBeNull()
+
+    await handlers.loadStartup('s-B' as SessionId, new AbortController().signal)
+    expect(store.getSnapshot('s-B' as SessionId).settings.deliveryMode).toBe('custom')
+    expect(store.getSnapshot('s-B' as SessionId).settings.productType).toBeNull()
+    // s-A 仍保持各自工作区的设置，未被 s-B 覆盖
+    expect(store.getSnapshot('s-A' as SessionId).settings.productType).toBe('business-software')
+    expect(store.getSnapshot('s-A' as SessionId).settings.deliveryMode).toBeNull()
+  })
+})

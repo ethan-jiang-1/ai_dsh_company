@@ -8,6 +8,8 @@
  * 只读：不校验 cwd 是否为 bundle 根；路径解析失败由命令自己的 `resolveDeliverablePath`
  * 给出可操作错误，不在这里猜。
  */
+import { isDangerousRoot } from '../workspace/dangerous-roots.ts'
+
 export interface CommandAgent {
   readonly session?: {
     readonly header?: {
@@ -16,9 +18,9 @@ export interface CommandAgent {
   }
 }
 
-/** 启动 workspace 优先；没有时退回命令所在会话的 cwd；都没有返回空串。 */
+/** 当前命令会话的安全 cwd 优先；无会话 cwd 或落点危险时退回启动 workspace；都没有返回空串（BUG-465）。 */
 export function commandWorkspace(workspace: string, agent: CommandAgent | undefined): string {
-  if (workspace !== '') return workspace
   const cwd = agent?.session?.header?.cwd
-  return typeof cwd === 'string' ? cwd : ''
+  if (typeof cwd === 'string' && cwd !== '' && !isDangerousRoot(cwd)) return cwd
+  return workspace
 }

@@ -23,6 +23,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { canonicalOf } from '../workspace/dangerous-roots.ts'
 import {
   auditRelPath,
   auditTargetProblem,
@@ -135,7 +136,12 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
   }
 }
 
-function domainStore(handle: Domain<typeof presentedDomain>, dshHome: string, workspace: string): PresentedLedgerStore {
+function domainStore(
+  handle: Domain<typeof presentedDomain>,
+  dshHome: string,
+  workspace: string,
+  closeHandle = true,
+): PresentedLedgerStore {
   const table = handle.table('ledgers')
   const key = ledgerKey(workspace)
   const path = presentedDomainPath(dshHome)
@@ -158,7 +164,7 @@ function domainStore(handle: Domain<typeof presentedDomain>, dshHome: string, wo
         return { warning: `presented 账本 domain 写入失败（${(error as Error).message}）` }
       }
     },
-    close: () => { void handle.close().catch(() => {}) },
+    close: () => { if (closeHandle) void handle.close().catch(() => {}) },
   }
 }
 
@@ -169,6 +175,51 @@ export function storageDomainOf(ctx: Context): DomainFacility | undefined {
     return typeof get === 'function' ? get.call(ctx, 'storageDomain') as DomainFacility | undefined : undefined
   } catch {
     return undefined
+  }
+}
+
+function openPresentedDomainHandle(
+  ctx: Context,
+): Promise<Domain<typeof presentedDomain> | undefined> {
+  const facility = storageDomainOf(ctx)
+  if (facility === undefined) {
+    ctx.logger?.warn?.('company-pack：storageDomain 未就绪；presented 账本回退 host-only 文件（仍不在 workspace）')
+    return Promise.resolve(undefined)
+  }
+  return facility.open(presentedDomain)
+    .then((handle) => {
+      const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
+      if (typeof effect === 'function') effect.call(ctx, () => () => { void handle.close().catch(() => {}) })
+      return handle
+    })
+    .catch((error: unknown) => {
+      ctx.logger?.warn?.(`company-pack：presented domain 打开失败（${(error as Error).message}）；回退 host-only 文件`)
+      return undefined
+    })
+}
+
+/**
+ * 为同一 Host `ctx` 构造单次打开的多工作区账本工厂（BUG-466）：
+ * `storageDomain.open(presentedDomain)` 同一实例只调一次（二次会抛 already-open），
+ * 随后按 `canonicalOf(workspace)` 复用共享句柄并隔离表内 key。
+ */
+export function createPresentedLedgerOpener(
+  ctx: Context,
+  dshHome: string,
+): (workspace: string) => Promise<PresentedLedgerStore> {
+  let handlePromise: Promise<Domain<typeof presentedDomain> | undefined> | undefined
+  const stores = new Map<string, Promise<PresentedLedgerStore>>()
+
+  return (workspace: string): Promise<PresentedLedgerStore> => {
+    const key = canonicalOf(workspace)
+    const cached = stores.get(key)
+    if (cached !== undefined) return cached
+    handlePromise ??= openPresentedDomainHandle(ctx)
+    const storePromise = handlePromise.then(handle => (
+      handle === undefined ? fileStore(dshHome, key) : domainStore(handle, dshHome, key, false)
+    ))
+    stores.set(key, storePromise)
+    return storePromise
   }
 }
 
@@ -183,20 +234,8 @@ export async function createPresentedLedgerStore(
   dshHome: string,
   workspace: string,
 ): Promise<PresentedLedgerStore> {
-  const facility = storageDomainOf(ctx)
-  if (facility === undefined) {
-    ctx.logger?.warn?.('company-pack：storageDomain 未就绪；presented 账本回退 host-only 文件（仍不在 workspace）')
-    return fileStore(dshHome, workspace)
-  }
-  try {
-    const handle = await facility.open(presentedDomain)
-    const effect = (ctx as unknown as { effect?: (callback: () => () => void) => unknown }).effect
-    if (typeof effect === 'function') effect.call(ctx, () => () => { void handle.close().catch(() => {}) })
-    return domainStore(handle, dshHome, workspace)
-  } catch (error) {
-    ctx.logger?.warn?.(`company-pack：presented domain 打开失败（${(error as Error).message}）；回退 host-only 文件`)
-    return fileStore(dshHome, workspace)
-  }
+  const handle = await openPresentedDomainHandle(ctx)
+  return handle === undefined ? fileStore(dshHome, workspace) : domainStore(handle, dshHome, workspace)
 }
 
 const storeQueues = new WeakMap<PresentedLedgerStore, Promise<void>>()

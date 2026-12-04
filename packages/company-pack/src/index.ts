@@ -54,11 +54,12 @@ import { registerDelegationTerminal } from './host/delegation/delegation-termina
 import { registerCompanySessionPulse } from './host/delegation/company-session-pulse.ts'
 import { migrateLegacyMethodLayers } from './host/cultivation/cultivation-storage.ts'
 import {
-  createPresentedLedgerStore,
+  createPresentedLedgerOpener,
   ensureLedger,
   type PresentedLedgerStore,
   recordLedger,
 } from './host/ledger/presented-domain.ts'
+import { isDangerousRoot } from './host/workspace/dangerous-roots.ts'
 import { registerClientDiagnostics } from './host/commands/client-diagnostics.ts'
 import { registerDelegationControl } from './host/delegation/delegation-control.ts'
 import { registerWorkflowRuns } from './host/delegation/workflow-runs.ts'
@@ -113,17 +114,20 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   // exactOptionalPropertyTypes：可选属性不能显式传 undefined，只在有原因时展开。
   const blockedFields = blockedReason === undefined ? {} : { blockedReason }
 
+  const ledgerForWorkspace = !runtime.dataBlocked
+    ? createPresentedLedgerOpener(ctx, runtime.dshHome)
+    : undefined
   const ledgerStorePromise: Promise<PresentedLedgerStore> | undefined =
-    hasWorkspace && !runtime.dataBlocked
-      ? createPresentedLedgerStore(ctx, runtime.dshHome, workspace)
+    hasWorkspace && ledgerForWorkspace !== undefined
+      ? ledgerForWorkspace(workspace)
       : undefined
 
-  const exportNow = (ledger?: ExportLedgerSource): void => {
-    if (dataBlocked || !hasWorkspace) return
+  const exportNow = (ledger?: ExportLedgerSource, targetWorkspace: string = workspace): void => {
+    if (runtime.dataBlocked || targetWorkspace === '') return
     try {
       const result = exportGovernance({
         dshHome: runtime.dshHome,
-        workspace,
+        workspace: targetWorkspace,
         ...(ledger === undefined ? {} : { ledger }),
       })
       for (const warning of result.warnings) ctx.logger?.warn?.(`company-pack：治理导出：${warning}`)
@@ -197,7 +201,14 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     ...(blockedReasonEn === undefined ? {} : { blockedReasonEn }),
   })
 
-  registerDeliverablesCommand(ctx, { dataBlocked, ...blockedFields, workspace, ledgerStorePromise, exportNow, language })
+  registerDeliverablesCommand(ctx, {
+    dataBlocked: runtime.dataBlocked,
+    ...blockedFields,
+    workspace,
+    ...(ledgerForWorkspace === undefined ? {} : { ledgerStoreFor: ledgerForWorkspace }),
+    exportNow,
+    language,
+  })
   registerPrdCommand(ctx, { dataBlocked, ...blockedFields, workspace, language })
   // 交付闸门：present 前串联 `/prd check` + `/req check` + `/delivery check`（BUG-421；旧动议按 numbering 标记豁免）。
   registerPrdGate(ctx, { contentDir })
@@ -219,25 +230,35 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     },
   })
 
+  const syncSecondaryCompanyWorkspace = (targetPath: string): void => {
+    const cwd = canonicalPath(targetPath)
+    if (cwd === '' || cwd === workspace || isDangerousRoot(cwd)) return
+    if (!existsSync(join(cwd, '.dsh-company', 'kb'))) return
+    try {
+      const backfill = backfillWorkspaceRoles(resolveContentDir(import.meta.url), cwd)
+      if (backfill.result.created.length > 0) {
+        ctx.logger?.info?.(`company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）`)
+        process.stderr.write(`dsh: company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）\n`)
+      }
+    } catch (error) {
+      ctx.logger?.warn?.(`company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
+    }
+    ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace)
+    try {
+      startupWatch.sync(cwd)
+    } catch (error) {
+      ctx.logger?.warn?.(`company-pack: workspace ${cwd} startup-options sync skipped (${(error as Error).message})`)
+    }
+  }
+
   ctx.on('api-session/added', (summary) => {
     if (summary.origin === 'subagent') return
-    if (dataBlocked || !hasWorkspace) return
+    if (runtime.dataBlocked) return
     if (typeof summary.cwd !== 'string' || summary.cwd === '') return
     const cwd = canonicalPath(summary.cwd)
-    // 非默认公司盘也可能带 .dsh-company（历史 workspace / 排练盘）。它在被公司会话使用前补一次
-    // 编制漂移：否则 CEO 读到的是旧编制（2026-11-06 现场：旧盘无 CMO → MRD 被 VP-Sales「代行」）。
-    if (cwd !== workspace && existsSync(join(cwd, '.dsh-company', 'kb'))) {
-      try {
-        const backfill = backfillWorkspaceRoles(resolveContentDir(import.meta.url), cwd)
-        if (backfill.result.created.length > 0) {
-          ctx.logger?.info?.(`company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）`)
-          process.stderr.write(`dsh: company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）\n`)
-        }
-      } catch (error) {
-        ctx.logger?.warn?.(`company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
-      }
-      ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace)
-    }
+    // 非默认公司盘也可能带 .dsh-company（历史 workspace / 排练盘）。它在被公司会话使用前补齐编制、catalog 与 startup-options（BUG-471）。
+    syncSecondaryCompanyWorkspace(cwd)
+    if (!hasWorkspace) return
     const rel = relative(workspace, cwd)
     if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
       ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
@@ -267,21 +288,36 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       .catch((error: unknown) => { ctx.logger?.warn?.(`company-pack：成品目录初始化失败（不影响运行）：${(error as Error).message}`) })
   }
 
-  ctx.on('session/event', (_session, event) => {
+  const resolveEventWorkspace = (session: unknown): string => {
+    const rawCwd = (session as { readonly header?: { readonly cwd?: unknown } } | undefined)?.header?.cwd
+    if (typeof rawCwd === 'string' && rawCwd !== '' && !isDangerousRoot(rawCwd)) {
+      const cwd = canonicalPath(rawCwd)
+      if (hasWorkspace && cwd === workspace) return workspace
+      if (existsSync(join(cwd, '.dsh-company', 'kb')) || existsSync(join(cwd, '.dsh-company', 'deliverables'))) {
+        return cwd
+      }
+      return ''
+    }
+    return hasWorkspace ? workspace : ''
+  }
+
+  ctx.on('session/event', (session, event) => {
     if ((event as { type?: unknown }).type !== 'deliverables/presented') return
-    if (dataBlocked || ledgerStorePromise === undefined) return
+    if (runtime.dataBlocked || ledgerForWorkspace === undefined) return
+    const targetWorkspace = resolveEventWorkspace(session)
+    if (targetWorkspace === '') return
     try {
-      const observed = presentedFromEvent(event, workspace)
+      const observed = presentedFromEvent(event, targetWorkspace)
       if (observed.paths.size === 0 && observed.slugs.size === 0) return
-      void ledgerStorePromise.then(async store => {
+      void ledgerForWorkspace(targetWorkspace).then(async store => {
         const recorded = await recordLedger(store, observed)
         if (recorded.ledger === undefined) {
           ctx.logger?.warn?.(`company-pack 成品目录 present 投影未写账本（${recorded.warning ?? '未知原因'}）`)
           return
         }
-        const regenerated = regenerateCatalog(workspace, recorded.ledger)
+        const regenerated = regenerateCatalog(targetWorkspace, recorded.ledger)
         for (const warning of regenerated.warnings) ctx.logger?.warn?.(`company-pack：present 投影跳过坏形状：${warning}`)
-        exportNow(store)
+        exportNow(store, targetWorkspace)
       }).catch(error => ctx.logger?.warn?.(`company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`))
     } catch (error) {
       ctx.logger?.warn?.(`company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`)
@@ -290,7 +326,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   // 搬家指针体检：DSH 的 workspace 登记存绝对路径，搬 home 后不会自动迁移。
   try {
-    if (!dataBlocked) {
+    if (!runtime.dataBlocked) {
       const report = (stale: readonly string[]): void => {
         if (stale.length === 0) return
         const warning = `company-pack：DSH workspace 登记里有 ${String(stale.length)} 条路径已不存在（${stale.join('、')}）；`
@@ -308,7 +344,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
             report(staleWorkspacePathsFromRegistry(registry, existsSync))
             for (const entry of registry.list()) {
               if (typeof entry?.path === 'string' && entry.path !== '' && existsSync(entry.path)) {
-                ensureSecondaryWorkspaceCatalog(ctx.logger, entry.path, workspace)
+                syncSecondaryCompanyWorkspace(entry.path)
               }
             }
           }

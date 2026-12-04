@@ -6,12 +6,14 @@
  * - 两个 workspace 的账本不串。
  */
 // 负例留证 2026-11-23：去掉 presented-domain.ts 的 store 串行队列或 fileStore 临时文件 randomUUID() ⇒ BUG-346 并发写入丢更与 EEXIST 用例红；还原即绿。BUG-346
+// 负例留证 2026-12-04：若每次 createPresentedLedgerStore 重复 open(presentedDomain) 而不使用单次打开的 createPresentedLedgerOpener ⇒ 第二 workspace 抛 already-open，BUG-466 红；共享句柄按 workspace 分仓后绿。BUG-466
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import {
   auditLedger,
+  createPresentedLedgerOpener,
   createPresentedLedgerStore,
   ensureLedger,
   ledgerFilePath,
@@ -190,5 +192,29 @@ describe('presented domain v3', () => {
       expect(fState.ledger.paths[relA]).toBe(true)
       expect(fState.ledger.paths[relB]).toBe(true)
     }
+  })
+
+  // 负例留证 2026-12-04：若多 workspace 每次分别 open(presentedDomain) ⇒ 第二次触发 already-open 崩溃并退回文件；单次 open 共享 domain handle + 按 canonical workspace 分仓后绿。BUG-466
+  it('BUG-466：createPresentedLedgerOpener 单次 open(presentedDomain) 服务多 workspace 且按工作区隔离账本', async () => {
+    const other = join(env.dir, 'other-ws-domain')
+    mkdirSync(other, { recursive: true })
+    const records = new Map<string, unknown>()
+    const open = vi.fn(async () => ({
+      name: presentedDomain.name,
+      table: () => ({
+        get: (key: string) => records.get(key),
+        put: async (key: string, value: unknown) => { records.set(key, value) },
+      }),
+      close: async () => {},
+    }))
+    const { ctx } = ctxWith({ open })
+    const openFor = createPresentedLedgerOpener(ctx, env.home)
+    const [storeA, storeB] = await Promise.all([openFor(env.workspace), openFor(other)])
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(storeA.kind).toBe('domain')
+    expect(storeB.kind).toBe('domain')
+    await recordLedger(storeB, { paths: [rel] })
+    expect(storeA.read().status).toBe('missing')
+    expect((storeB.read() as { status: 'ok'; ledger: { paths: Record<string, boolean> } }).ledger.paths[rel]).toBe(true)
   })
 })

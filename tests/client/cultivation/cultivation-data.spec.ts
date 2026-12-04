@@ -447,4 +447,62 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
       h2.remove()
     }
   })
+
+  // 负例留证 2026-12-04：若 useCultivationPanelData 在 sessionId 变更时继续返回旧 session 的 state 直到新 load 完成 ⇒ 跨会话/工作区短暂或持久残留前会话培养记录，BUG-452 红；按 syncedSessionId 原子清零后绿。BUG-452
+  it('BUG-452：sessionId 切换且新会话仍在加载时立即归零上一会话的 journalRows/records/brokenRecords/recordsProblem', async () => {
+    const { recordText } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation.ts')
+    const view: { data: CultivationPanelData | null } = { data: null }
+    let blockSecond = true
+    let releaseSecond!: () => void
+    const rec = recordText({ kind: 'correction', targetRole: 'ceo', proposerRole: 'vp-eng', proposerKind: 'agent', source: '', expectation: '老会话记录', body: '内容' })
+    const files = {
+      listJournal: async (sid: string) => {
+        if (sid === 'sess-b' && blockSecond) {
+          blockSecond = false
+          await new Promise<void>((resolve) => { releaseSecond = resolve })
+        }
+        return sid === 'sess-a' ? ['entry-a.md'] : []
+      },
+      readHead: async () => '# 老条目\n',
+      readJournalMore: async () => '# 老条目\n',
+      listRecords: async (sid: string) => (
+        sid === 'sess-a'
+          ? { ok: true as const, names: ['rec-a.md', 'bad-a.md'] }
+          : { ok: true as const, names: [] }
+      ),
+      readRecordHead: async (_sid: string, path: string) => (path.includes('bad-a') ? 'corrupt' : rec),
+      readRecord: async (_sid: string, path: string) => ({ ok: true as const, eof: true, text: path.includes('bad-a') ? 'corrupt' : rec }),
+    }
+    function Probe({ sid }: { readonly sid: string }): null {
+      view.data = useCultivationPanelData(files as never, sid as never)
+      return null
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      act(() => { root.render(createElement(Probe, { sid: 'sess-a' })) })
+      await flush()
+      expect(view.data?.records).toHaveLength(1)
+      expect(view.data?.brokenRecords).toEqual(['bad-a.md'])
+      expect(view.data?.journalRows?.find(r => r.role === 'ceo')?.count).toBe(1)
+
+      // 切换至 sess-b（尚卡在 listJournal）：必须当帧清空旧会话残留
+      act(() => { root.render(createElement(Probe, { sid: 'sess-b' })) })
+      expect(view.data?.journalRows).toBeNull()
+      expect(view.data?.records).toBeNull()
+      expect(view.data?.brokenRecords).toEqual([])
+      expect(view.data?.recordsProblem).toBeNull()
+
+      await act(async () => {
+        releaseSecond()
+        await flush()
+        await flush()
+      })
+      expect(view.data?.records).toEqual([])
+    } finally {
+      act(() => { root.unmount() })
+      host.remove()
+    }
+  })
 })

@@ -5,6 +5,7 @@
  * 证明边界：不证 presented-domain 的账本实现（→ presented-domain-real.spec）。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
@@ -45,8 +46,10 @@ export interface DeliverablesCommandOptions {
   /** dataBlocked 的人可读原因（BUG-058）；缺省回退到通用措辞。 */
   readonly blockedReason?: string
   readonly workspace: string
-  readonly ledgerStorePromise: Promise<PresentedLedgerStore> | undefined
-  readonly exportNow: (ledger?: ExportLedgerSource) => void
+  readonly ledgerStorePromise?: Promise<PresentedLedgerStore> | undefined
+  /** 按解析后的 targetWorkspace 获取对应账本 store（BUG-465/466）。 */
+  readonly ledgerStoreFor?: (workspace: string) => Promise<PresentedLedgerStore> | undefined
+  readonly exportNow: (ledger?: ExportLedgerSource, workspace?: string) => void
   /** 当前公司语言（可选）：命令面描述/提示/回执随语言（BUG-338）。 */
   readonly language?: CompanyLanguageState
   /** 测试注入；缺省 = 真实账本/索引实现。 */
@@ -67,23 +70,27 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       'Delivery audit: write one final.md presented verdict into the audit ledger and regenerate the index (human command)',
     ),
     input: { hint: 'audit .dsh-company/deliverables/<dir>/final.md true|false' },
-    handler: async ({ rawInput }: { readonly rawInput: string }) => {
+    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
       if (options.dataBlocked) {
         return { kind: 'error' as const, text: text(paused.zh, paused.en) }
       }
       const parsed = parseDeliverablesAudit(rawInput, text)
       if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
-      if (options.ledgerStorePromise === undefined) {
+      const targetWorkspace = commandWorkspace(options.workspace, agent)
+      const storePromise = targetWorkspace === ''
+        ? undefined
+        : (options.ledgerStoreFor !== undefined ? options.ledgerStoreFor(targetWorkspace) : options.ledgerStorePromise)
+      if (storePromise === undefined) {
         return { kind: 'error' as const, text: text('presented 账本未初始化（无 workspace）。', 'The presented ledger is not initialized (no workspace).') }
       }
-      const store = await options.ledgerStorePromise
-      const result = await audit(options.workspace, store, parsed.path, parsed.value)
+      const store = await storePromise
+      const result = await audit(targetWorkspace, store, parsed.path, parsed.value)
       if (result.ledger === undefined) {
         return { kind: 'error' as const, text: result.warning ?? text('审计写入失败', 'The audit write failed') }
       }
-      const regenerated = regenerate(options.workspace, result.ledger)
+      const regenerated = regenerate(targetWorkspace, result.ledger)
       const skipped = regenerated?.warnings?.length ?? 0
-      options.exportNow(store)
+      options.exportNow(store, targetWorkspace)
       return {
         kind: 'success' as const,
         text: text(

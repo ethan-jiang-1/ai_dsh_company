@@ -234,17 +234,31 @@ export const FULL_RECORD_LIMIT = 120
  * 加载培养面板数据（journal 行 + 记录）。`enabled=false` 时不发任何请求（公司页只在
  * 培养子页激活时才读盘）。
  */
+interface CultivationPanelSnapshot {
+  readonly syncedSessionId: SessionId | null
+  readonly journalRows: readonly CultivationRow[] | null
+  readonly records: readonly CultivationRecord[] | null
+  readonly brokenRecords: readonly string[]
+  readonly unexpandedRecords: number
+  readonly recordsProblem: CultivationReadProblem | null
+}
+
+const EMPTY_PANEL_SNAPSHOT: CultivationPanelSnapshot = {
+  syncedSessionId: null,
+  journalRows: null,
+  records: null,
+  brokenRecords: [],
+  unexpandedRecords: 0,
+  recordsProblem: null,
+}
+
 export function useCultivationPanelData(
   files: CultivationFiles,
   sessionId: SessionId,
   options: { readonly enabled?: boolean } = {},
 ): CultivationPanelData {
   const enabled = options.enabled ?? true
-  const [journalRows, setJournalRows] = useState<readonly CultivationRow[] | null>(null)
-  const [records, setRecords] = useState<readonly CultivationRecord[] | null>(null)
-  const [brokenRecords, setBrokenRecords] = useState<readonly string[]>([])
-  const [unexpandedRecords, setUnexpandedRecords] = useState(0)
-  const [recordsProblem, setRecordsProblem] = useState<CultivationReadProblem | null>(null)
+  const [panelState, setPanelState] = useState<CultivationPanelSnapshot>(EMPTY_PANEL_SNAPSHOT)
   // 动作后立即重读的抓手（2026-10-17 GUI 行动面 S2）：bump 一次 = 重跑下面的读盘 effect。
   const [nonce, setNonce] = useState(0)
   const refresh = useCallback(() => { setNonce(value => value + 1) }, [])
@@ -252,7 +266,10 @@ export function useCultivationPanelData(
   const loadSeq = useRef(0)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled) {
+      setPanelState(EMPTY_PANEL_SNAPSHOT)
+      return
+    }
     const controller = new AbortController()
     const load = async (): Promise<void> => {
       const seq = ++loadSeq.current
@@ -288,9 +305,10 @@ export function useCultivationPanelData(
       const listing = await files.listRecords(sessionId, controller.signal)
       // 中止/过期时不写 problem（BUG-355）：AbortError 会被 listDir 折成 dir-denied。
       if (stale()) return
+      const nextProblem: CultivationReadProblem | null = listing.ok
+        ? null
+        : { path: RUN_BUNDLE_PATHS.records, reason: listing.reason }
       const recordNames = listing.ok ? listing.names : null
-      if (!listing.ok) setRecordsProblem({ path: RUN_BUNDLE_PATHS.records, reason: listing.reason })
-      else setRecordsProblem(null)
       if (recordNames !== null) {
         const summaries: CultivationRecord[] = []
         for (const name of [...recordNames].sort().reverse()) {
@@ -336,10 +354,15 @@ export function useCultivationPanelData(
         unexpanded = summaries.filter(record => !fullyRead.has(record.id)).length
       }
       if (stale()) return
-      setJournalRows([...inboxRows(listings, heads)])
-      setRecords(nextRecords)
-      setBrokenRecords(broken)
-      setUnexpandedRecords(unexpanded)
+      // BUG-452：待新会话读取全量完成才按 syncedSessionId 原子落盘，切会话瞬间不残留旧会话数据。
+      setPanelState({
+        syncedSessionId: sessionId,
+        journalRows: [...inboxRows(listings, heads)],
+        records: nextRecords,
+        brokenRecords: broken,
+        unexpandedRecords: unexpanded,
+        recordsProblem: nextProblem,
+      })
     }
     void load()
     const timer = setInterval(() => {
@@ -364,7 +387,15 @@ export function useCultivationPanelData(
     }
   }, [enabled, sessionId, files, nonce])
 
-  return { journalRows, records, recordsProblem, brokenRecords, unexpandedRecords, refresh }
+  const active = enabled && panelState.syncedSessionId === sessionId ? panelState : EMPTY_PANEL_SNAPSHOT
+  return {
+    journalRows: active.journalRows,
+    records: active.records,
+    recordsProblem: active.recordsProblem,
+    brokenRecords: active.brokenRecords,
+    unexpandedRecords: active.unexpandedRecords,
+    refresh,
+  }
 }
 
 /**

@@ -551,4 +551,76 @@ describe('StrategyButton', () => {
     expect(host.innerHTML).toBe('')
     expect(load).not.toHaveBeenCalled()
   })
+
+  // 负例留证 2026-12-04：若 StrategyPanel/StrategyButton 从 StartupStore 无参读同一份状态而不按 sessionId 读取 ⇒ 从 s-A 切到未加载的 s-B 时仍闪显 s-A 策略或被 s-B 覆盖，BUG-451 红；按 sessionId 隔离读取后绿。BUG-451
+  it('BUG-451：StrategyPanel 与 StrategyButton 按 sessionId 订阅各自策略，切换会话立刻归零不闪旧值', () => {
+    const store = createStartupStore() as StartupStore & {
+      get(sessionId?: string): unknown
+      set(next: unknown, sessionId?: string): void
+    }
+    store.set({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software' },
+      options: EMPTY_STARTUP_OPTIONS,
+    }, 's-A' as never)
+
+    const hostPanel = document.createElement('div')
+    const hostBtn = document.createElement('div')
+    document.body.append(hostPanel, hostBtn)
+    const rootPanel = createRoot(hostPanel)
+    mounted = rootPanel
+    const rootBtn = createRoot(hostBtn)
+    const neverResolveLoad = vi.fn(async () => new Promise<void>(() => {}))
+
+    try {
+      const renderPair = (sid: string) => {
+        act(() => {
+          rootPanel.render(createElement(StrategyPanel, {
+            sessionId: sid,
+            store,
+            load: neverResolveLoad,
+            save: async () => ({ ok: true }),
+            reset: async () => ({ ok: true }),
+            useTabInfo: () => ({ tab: { id: 'tab-s', contentId: 'dsh-company-pack/strategy' } }),
+            floatTab: () => {},
+            unfloatTab: () => {},
+            t: translator(zh),
+          } as never))
+          rootBtn.render(createElement(StrategyButton, {
+            sessionId: 's-A',
+            store,
+            load: neverResolveLoad,
+            open: () => {},
+            useSessions: (sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => unknown) =>
+              sel({ projectionsBySession: { 's-A': { values: { agentPreset: 'ceo' } } } }),
+            t: translator(zh),
+          } as never))
+        })
+      }
+
+      renderPair('s-A')
+      expect(hostPanel.textContent).toContain('business-software')
+      expect(hostBtn.textContent).toContain('business-software')
+
+      // 写入 s-B 为另一工作区配置，同时把 Panel 切向全新的 s-C（尚未 load 完成）
+      act(() => {
+        store.set({
+          loaded: true,
+          settings: { ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'custom' },
+          options: EMPTY_STARTUP_OPTIONS,
+        }, 's-B' as never)
+      })
+      // s-A 的 StrategyButton 不受 s-B 写入影响
+      expect(hostBtn.textContent).toContain('business-software')
+      expect(hostBtn.textContent).not.toContain('custom')
+
+      renderPair('s-C')
+      // s-C 尚未 load 完成前绝不能继续显示 s-A 的 'business-software'
+      expect(hostPanel.textContent).not.toContain('business-software')
+    } finally {
+      act(() => { rootBtn.unmount() })
+      hostBtn.remove()
+      hostPanel.remove()
+    }
+  })
 })

@@ -48,8 +48,8 @@ export function strategySummary(values: readonly string[]): string {
 }
 
 export function StrategyButton(props: StrategyButtonProps): ReactNode {
-  const [face, setFace] = useState(() => props.store.get())
   const { sessionId, load, useSessions } = props
+  const [faceEntry, setFaceEntry] = useState(() => ({ sessionId, face: props.store.get(sessionId) }))
   const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
   const readSessions = typeof useSessions === 'function'
     ? useSessions
@@ -67,9 +67,11 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
   }, [sessionId])
 
   useEffect(() => {
-    setFace(props.store.get())
-    return props.store.subscribe(() => { setFace(props.store.get()) })
-  }, [props.store])
+    setFaceEntry({ sessionId, face: props.store.get(sessionId) })
+    return props.store.subscribe(() => { setFaceEntry({ sessionId, face: props.store.get(sessionId) }) })
+  }, [props.store, sessionId])
+
+  const face = faceEntry.sessionId === sessionId ? faceEntry.face : props.store.get(sessionId)
 
   useEffect(() => {
     if (embedded || !isCompanyRole) return

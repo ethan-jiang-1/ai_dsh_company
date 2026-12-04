@@ -5,6 +5,7 @@
  * 两者不在同一棵组件树里。用一个极小的订阅仓把「读到的设置/选项」共享，面板保存后
  * 按钮当帧就跟着变，不靠轮询。
  */
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   EMPTY_STARTUP_OPTIONS,
   EMPTY_STARTUP_SETTINGS,
@@ -29,28 +30,37 @@ export interface StartupFace {
   readonly settingsField?: 'productType' | 'deliveryMode' | 'wiki'
 }
 
-/** 订阅仓（get / getSnapshot / subscribe）。 */
+/** 订阅仓（按 `sessionId` 分仓读取/写入；未传 `sessionId` 时读写默认初始槽）。 */
 export interface StartupStore {
-  get(): StartupFace
-  getSnapshot(): StartupFace
-  set(next: StartupFace): void
+  get(sessionId?: SessionId): StartupFace
+  getSnapshot(sessionId?: SessionId): StartupFace
+  set(next: StartupFace, sessionId?: SessionId): void
   subscribe(listener: () => void): () => void
 }
 
-/** 建一个仓；`get` 必须返回同一个对象直到 `set`，避免无谓重渲染。 */
-export function createStartupStore(initial: StartupFace = {
+const DEFAULT_FACE: StartupFace = {
   loaded: false,
   settings: EMPTY_STARTUP_SETTINGS,
   options: EMPTY_STARTUP_OPTIONS,
   optionsProblem: null,
-}): StartupStore {
-  let current = initial
+}
+
+/** 建一个按会话隔离的仓；`get(sid)` 在该会话未写入前返回初始快照，避免跨会话/工作区串值（BUG-451）。 */
+export function createStartupStore(initial: StartupFace = DEFAULT_FACE): StartupStore {
+  let defaultFace = initial
+  let lastFace = initial
+  const bySession = new Map<SessionId, StartupFace>()
   const listeners = new Set<() => void>()
+  const read = (sessionId?: SessionId): StartupFace => (
+    sessionId === undefined ? lastFace : (bySession.get(sessionId) ?? defaultFace)
+  )
   return {
-    get: () => current,
-    getSnapshot: () => current,
-    set: (next) => {
-      current = next
+    get: read,
+    getSnapshot: read,
+    set: (next, sessionId) => {
+      lastFace = next
+      if (sessionId === undefined) defaultFace = next
+      else bySession.set(sessionId, next)
       for (const listener of listeners) listener()
     },
     subscribe: (listener) => {

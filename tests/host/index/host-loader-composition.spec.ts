@@ -22,6 +22,7 @@
 // 负例留证 2026-11-30：① 把 registerHandbook 的 skip 改成忽略 options.skipPresets 的常量 ⇒ 「两脸同随」用例红；还原 ⇒ 绿。
 //   ② 把白名单删掉 '@deepseek-ai/dsh-commands' ⇒ 「白名单外 import 拒绝」与「boot 激活」同时红；还原 ⇒ 绿。
 // 负例留证 2026-12-04：撤掉 host index.ts api-session/added 的 ensureSecondaryWorkspaceCatalog 调用 ⇒ BUG-444 用例中次工作区 deliverables-index.json 仍缺失，红；接回后绿。BUG-444
+// 负例留证 2026-12-04：① 若 index.ts 的 session/event 仍固定用 boot workspace 而忽略 session.header.cwd ⇒ 次工作区 deliverables/presented 事件被吞且 catalog 不写入，BUG-466 红；② 若 api-session/added 与 workspaceRegistry 不给次工作区调用 startupWatch.sync ⇒ startup-options.json 缺失，BUG-471 红；接通后皆绿。BUG-466 BUG-471
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -279,6 +280,64 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
         origin: 'human',
         cwd: plainWorkspace,
       } as never)
+      expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
+    } finally {
+      rmSync(secondaryCompany, { recursive: true, force: true })
+      rmSync(plainWorkspace, { recursive: true, force: true })
+    }
+  }, 30_000)
+
+  it('BUG-466 & BUG-471：次工作区自动派生 startup-options.json，且 live deliverables/presented 按 session cwd 写各自账本与 catalog', async () => {
+    const ctx = await boot()
+    const secondaryCompany = mkdtempSync(join(tmpdir(), 'company-sec-live-'))
+    const plainWorkspace = mkdtempSync(join(tmpdir(), 'plain-sec-live-'))
+    try {
+      const delivDir = join(secondaryCompany, '.dsh-company', 'deliverables', '2026-12-04-sec')
+      mkdirSync(join(secondaryCompany, '.dsh-company', 'kb'), { recursive: true })
+      mkdirSync(delivDir, { recursive: true })
+      const finalRel = '.dsh-company/deliverables/2026-12-04-sec/final.md'
+      writeFileSync(join(secondaryCompany, finalRel), '# Sec Deliverable\n')
+      writeFileSync(join(delivDir, 'meta.md'), '# sec\n产品类型：business-software\n')
+
+      // 触发次工作区会话加入：自动补齐 startup-options.json，且不污染纯普通目录（BUG-471）
+      await ctx.parallel('api-session/added', {
+        sessionId: 'sess-sec-1' as never,
+        origin: 'human',
+        cwd: secondaryCompany,
+      } as never)
+      expect(existsSync(join(secondaryCompany, '.dsh-company', 'startup-options.json'))).toBe(true)
+
+      await ctx.parallel('api-session/added', {
+        sessionId: 'sess-plain-1' as never,
+        origin: 'human',
+        cwd: plainWorkspace,
+      } as never)
+      expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
+
+      // 在次工作区会话触发 live deliverables/presented 事件（BUG-466）
+      await ctx.parallel('session/event', { header: { cwd: secondaryCompany } } as never, {
+        type: 'deliverables/presented',
+        data: { files: [{ path: join(secondaryCompany, finalRel) }] },
+      } as never)
+      const secCatalogPath = join(secondaryCompany, '.dsh-company', 'kb', 'deliverables-index.json')
+      const deadline = Date.now() + 3_000
+      let secPresented: boolean | null | undefined
+      while (Date.now() < deadline) {
+        const secCatalog = JSON.parse(readFileSync(secCatalogPath, 'utf8')) as {
+          entries?: Array<{ path?: string; presented?: boolean | null }>
+        }
+        secPresented = secCatalog.entries?.find(i => i.path === finalRel)?.presented
+        if (secPresented === true) break
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
+      expect(secPresented).toBe(true)
+
+      // 纯普通工作区触发 deliverables/presented 不得建 .dsh-company 目录
+      await ctx.parallel('session/event', { header: { cwd: plainWorkspace } } as never, {
+        type: 'deliverables/presented',
+        data: { files: [{ path: join(plainWorkspace, finalRel) }] },
+      } as never)
+      await new Promise(resolve => setTimeout(resolve, 30))
       expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
     } finally {
       rmSync(secondaryCompany, { recursive: true, force: true })

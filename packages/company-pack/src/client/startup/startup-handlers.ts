@@ -60,7 +60,7 @@ export function createStartupHandlers(deps: {
       () => workspaceFileExists(remote, leadOf, sessionId, WORKSPACE_TEXT_PATHS.startup, signal),
     )
     if (signal.aborted) return
-    startupStore.set(nextFace)
+    startupStore.set(nextFace, sessionId)
   }
 
   const runSettingsCommand = async (sessionId: SessionId, line: string): Promise<SaveResult> => {

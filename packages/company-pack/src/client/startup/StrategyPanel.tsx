@@ -226,10 +226,10 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
 }
 
 export function StrategyPanel(props: StrategyPanelProps): ReactNode {
-  const [face, setFace] = useState(() => props.store.get())
+  const { sessionId, load, save, reset, t } = props
+  const [faceEntry, setFaceEntry] = useState(() => ({ sessionId, face: props.store.get(sessionId) }))
   const [busy, setBusy] = useState(false)
   const [errorState, setErrorState] = useState<{ readonly sessionId: SessionId; readonly message: string } | null>(null)
-  const { sessionId, load, save, reset, t } = props
   const error = errorState?.sessionId === sessionId ? errorState.message : null
   const mountedRef = useRef(true)
   const activeSessionRef = useRef(sessionId)
@@ -247,9 +247,11 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
   }, [])
 
   useEffect(() => {
-    setFace(props.store.get())
-    return props.store.subscribe(() => { setFace(props.store.get()) })
-  }, [props.store])
+    setFaceEntry({ sessionId, face: props.store.get(sessionId) })
+    return props.store.subscribe(() => { setFaceEntry({ sessionId, face: props.store.get(sessionId) }) })
+  }, [props.store, sessionId])
+
+  const face = faceEntry.sessionId === sessionId ? faceEntry.face : props.store.get(sessionId)
 
   const reload = useCallback(async (signal: AbortSignal): Promise<void> => {
     await load(sessionId, signal)
