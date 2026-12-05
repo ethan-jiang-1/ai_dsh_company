@@ -73,7 +73,8 @@ type ContextStatus = 'idle' | 'loading'
 const cardFromSession = (row: ContextSessionRow, text: string, turn: number | undefined): ComposeContextCard => {
   const clipped = clipExcerpt(text, 1_200)
   return {
-    ref: row.ref,
+    // BUG-562：turn 必须进 ref（提交只编码 ref），否则 Host 读到最后一轮而非预览的第 N 轮。
+    ref: turn === undefined ? row.ref : { ...row.ref, turn },
     title: row.title,
     ...(row.role === undefined ? {} : { role: row.role }),
     ...(turn === undefined ? {} : { turn }),

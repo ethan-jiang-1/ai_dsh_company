@@ -137,6 +137,23 @@ describe('可选背景：默认值 / 移除 / 手选 / 明说', () => {
     expect(decodeContextToken(token!)).toMatchObject({ ok: true, command: { mode: 'correct', items: [{ kind: 'session', ref: 'session-1' }] } })
   })
 
+  // 负例留证 2026-12-05：BUG-562 —— cardFromSession 只把 turn 放卡片、不进 ref ⇒ 提交 token 丢 turn，Host 落最后一轮；本用例红；turn 写入 ref 后绿。
+  it('BUG-562：预览第 N 轮时提交的 --context 携带同一 turn', async () => {
+    const { actions, lines } = stubActions()
+    const container = mount({ actions, sources: stubSources(), currentSessionId: 'session-1' })
+    await openCorrection(container)
+    await flush()
+    await type(container.querySelector('input') as HTMLInputElement, '收口前逐项列出未决项')
+    await click(button(container, CULTIVATION_COPY.submit))
+    await flush()
+    const token = /--context=(\S+)/.exec(lines[0] ?? '')?.[1]
+    expect(token).toBeDefined()
+    expect(decodeContextToken(token!)).toMatchObject({
+      ok: true,
+      command: { items: [{ kind: 'session', ref: 'session-1', turn: 1 }] },
+    })
+  })
+
   it('移除背景 → 正文必填；提交被拦且不发命令', async () => {
     const { actions, lines } = stubActions()
     const container = mount({ actions, sources: stubSources(), currentSessionId: 'session-1' })

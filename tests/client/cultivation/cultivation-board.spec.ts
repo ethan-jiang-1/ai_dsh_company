@@ -261,6 +261,17 @@ describe('CultivationBoard：作用域与可诊断失败（BUG-291）', () => {
     expect(markup).not.toContain('还没有培养记录')
   })
 
+  // 负例留证 2026-12-05：BUG-553 —— CultivationAdopted 只判 records === null ⇒ 读取已失败仍永久显示「正在读取」；本用例红；接 recordsProblem 分支后绿。
+  it('BUG-553：读取失败时「已采纳的方法」说不可读，不伪装成仍在加载', () => {
+    const markup = render({
+      records: null,
+      recordsProblem: { path: '.dsh-company/cultivation/records', reason: 'dir-denied' },
+    })
+    expect(markup).toContain('已采纳的方法')
+    expect(markup).not.toContain('正在读取已采纳的方法')
+    expect(markup).toContain('不是 0 条')
+  })
+
   it('首读未完成说「读取中」，不预判成读不到', () => {
     const markup = render({ records: null })
     expect(markup).toContain('读取中')

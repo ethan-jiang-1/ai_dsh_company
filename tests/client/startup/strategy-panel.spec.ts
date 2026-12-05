@@ -232,7 +232,11 @@ describe('StrategyPanel · 字段级诊断', () => {
 // 负例留证 2026-11-22：把输入换回 defaultValue（非受控）后 `vitest run tests/client/startup/strategy-panel.spec.ts` 1 failed（重置后仍显示旧值）；还原后全绿。BUG-301
 describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301 / BUG-394 / BUG-419）', () => {
   const tZh = translator(zh)
-  async function mountWith(store: StartupStore, save: (field: string, value: string | null) => Promise<{ ok: boolean }>) {
+  async function mountWith(
+    store: StartupStore,
+    save: (field: string, value: string | null) => Promise<{ ok: boolean }>,
+    resetImpl: (sessionId: string) => Promise<{ ok: boolean, message?: string }> = async () => ({ ok: true }),
+  ) {
     const host = document.createElement('div')
     document.body.append(host)
     mounted = createRoot(host)
@@ -242,7 +246,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
         store,
         load: async () => {},
         save,
-        reset: async () => ({ ok: true }),
+        reset: resetImpl,
         floatTab: () => {},
         unfloatTab: () => {},
         useTabInfo: () => ({ tab: { id: 'tab1', contentId: 'dsh-company-pack/strategy' }, layout: 'dock' }),
@@ -277,6 +281,34 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     })
     await act(async () => { input.dispatchEvent(new Event('focusout', { bubbles: true })) })
     expect(save).toHaveBeenCalledWith('session-1', 'wiki', 'wiki')
+  })
+
+  // 负例留证 2026-12-05：BUG-564 —— StrategyRow 只在 row.value !== synced 时对齐 draft ⇒ 原值 null 保存失败后再「恢复自动」（仍 null）输入框滞留失败草稿；本用例红；resetNonce 无条件对齐后绿。
+  it('BUG-564：原 wiki 为 null 且保存失败后点「恢复自动」，失败草稿立即清空', async () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, wiki: null },
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const host = await mountWith(
+      store,
+      async () => ({ ok: false, message: 'Write blocked' }),
+      async () => {
+        store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS }, options: { ...EMPTY_STARTUP_OPTIONS } })
+        return { ok: true }
+      },
+    )
+    const input = wikiInput(host)
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '/bad/wiki/path')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(store.get().settings.wiki).toBeNull()
+    await act(async () => { (host.querySelector('.wk-strategy-reset') as HTMLButtonElement).click() })
+    await act(async () => { await Promise.resolve() })
+    expect(wikiInput(host).value).toBe('')
   })
 
   it('BUG-394：切换 sessionId 时清除上一会话的保存失败 error 与未提交 wiki 草稿', async () => {

@@ -5,6 +5,8 @@
 import { Button, Modal, PathLabel, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useState, type ReactNode } from 'react'
 import { isInSessionSource, roleLabel as defaultRoleLabel, timeParts, VERIFICATION_EVIDENCE_LIMIT, type CultivationRecord, type CultivationRow, type CultivationVerification, type FeedbackItem } from '../../lib/cultivation/cultivation.ts'
+import { formatCultivationReadReason } from './cultivation-copy.ts'
+import type { CultivationReadProblem } from './cultivation-data.ts'
 import {
   cultivationClauseSeparator,
   cultivationCopyFor,
@@ -124,9 +126,10 @@ export function CultivationMine({ inbox, roleLabel = defaultRoleLabel, capList, 
   )
 }
 
-export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabel, readOnlyRole = false }: {
+export function CultivationAdopted({ board, records, recordsProblem = null, roleLabel = defaultRoleLabel, readOnlyRole = false }: {
   readonly board: CultivationBoardState
   readonly records: readonly CultivationRecord[] | null
+  readonly recordsProblem?: CultivationReadProblem | null | undefined
   readonly roleLabel?: (role: string) => string
   readonly readOnlyRole?: boolean | undefined
 }) {
@@ -165,7 +168,13 @@ export function CultivationAdopted({ board, records, roleLabel = defaultRoleLabe
       <div className="wk-activity-block" aria-label={CULTIVATION_COPY.adoptedAria}>
         <strong>{CULTIVATION_COPY.adoptedTitle}</strong>
         {records === null
-          ? <div className="wk-meta">{CULTIVATION_COPY.adoptedLoading}</div>
+          ? (recordsProblem === null
+              ? <div className="wk-meta">{CULTIVATION_COPY.adoptedLoading}</div>
+              : (
+                <div className="wk-meta" role="status">
+                  {CULTIVATION_COPY.adoptedUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}
+                </div>
+              ))
           : inbox.adoptedForViewer.length === 0
             ? <div className="wk-meta">{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
             : (

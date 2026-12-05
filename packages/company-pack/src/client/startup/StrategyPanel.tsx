@@ -73,7 +73,7 @@ export function formatCheckedAt(iso: string, lang: 'zh' | 'en' = 'zh'): string {
   )
 }
 
-function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, templatePath, skipBlurRef }: {
+function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, templatePath, skipBlurRef, resetNonce }: {
   readonly row: StartupRow
   readonly t: CompanyT
   readonly onPick: (field: StartupField, value: string | null) => void
@@ -86,6 +86,8 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   readonly templatePath: string | null
   /** 点「自动/恢复自动」按钮时避让 wiki onBlur 自动保存竞态（BUG-419）。 */
   readonly skipBlurRef: MutableRefObject<boolean>
+  /** 「恢复自动」成功后的非零计数：即使 `row.value` 未变（null → null）也强制把 draft 对齐。 */
+  readonly resetNonce: number
 }): ReactNode {
   const label = t(FIELD_LABEL[row.field])
   const inputId = useId()
@@ -95,10 +97,13 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   // 非受控时「恢复自动」只在盘上生效，输入框仍显示旧值，碰一下失焦还会把旧值写回去。
   const [draft, setDraft] = useState<string>(row.value ?? '')
   const [synced, setSynced] = useState<string | null>(row.value)
+  const [syncedResetNonce, setSyncedResetNonce] = useState(resetNonce)
   const [menuOpen, setMenuOpen] = useState(false)
-  if (row.value !== synced) {
-    // 外部值变了（保存生效 / 恢复自动 / 别的观察窗改了）：以 store 为准刷新草稿。
+  if (row.value !== synced || resetNonce !== syncedResetNonce) {
+    // 外部值变了（保存生效 / 恢复自动 / 别的观察窗改了）或刚点过「恢复自动」：以 store 为准刷新草稿。
+    // BUG-564：原值 null 保存失败后重置回 null 时 row.value 不变，只有 resetNonce 能触发清空。
     setSynced(row.value)
+    setSyncedResetNonce(resetNonce)
     setDraft(row.value ?? '')
   }
   const menuItems: readonly MenuEntry[] = row.field === 'wiki' ? [] : [
@@ -237,6 +242,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
   const inFlightRef = useRef(false)
   const reloadControllerRef = useRef<AbortController | null>(null)
   const skipBlurRef = useRef(false)
+  const [resetNonce, setResetNonce] = useState(0)
 
   useEffect(() => {
     mountedRef.current = true
@@ -330,6 +336,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
             checkCurrent={checkCurrent}
             templatePath={face.options.wikiTemplate}
             skipBlurRef={skipBlurRef}
+            resetNonce={resetNonce}
             onPick={(field, value) => { void commit(() => save(sessionId, field, value)) }}
             onWiki={(value) => { void commit(() => save(sessionId, 'wiki', value)) }}
           />
@@ -344,6 +351,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
           onMouseDown={() => { skipBlurRef.current = true }}
           onClick={() => {
             skipBlurRef.current = false
+            setResetNonce(value => value + 1)
             void commit(() => reset(sessionId))
           }}
         >
