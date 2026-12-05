@@ -26,6 +26,10 @@ import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 const COMPANY_ROLE_SET = new Set(['ceo', 'cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'])
 const DEFAULT_DIRECT_REPORTS = ['cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'] as const
 
+function isCompanyScopedPreset(preset: string | undefined): preset is string {
+  return preset !== undefined && (COMPANY_ROLE_SET.has(preset) || isSupportPreset(preset))
+}
+
 const DRAFT_OWNER_BY_FILE: Readonly<Record<string, string>> = {
   'mrd.md': 'cmo',
   'strs.md': 'cmo',
@@ -209,7 +213,8 @@ export function evaluateCompanyComplianceGuard(
   exec: ToolExecutionView,
   deps: ComplianceGuardDeps = {},
 ): string | undefined {
-  if (preset === undefined) return undefined
+  // Non-company presets (e.g. `standard` or third-party) must never be blocked by company deliverable/roster guards.
+  if (!isCompanyScopedPreset(preset)) return undefined
   const membership = deps.membership
   const isTeammate = membership?.role === 'teammate'
   const teammateRole = isTeammate ? canonicalRoleName(membership?.name) : undefined
@@ -289,7 +294,7 @@ export function evaluateCompanyComplianceGuard(
 export function registerComplianceGuards(ctx: Context): void {
   injectEachAgent<AgentLike>(ctx, ['tools'], (scope, agent) => {
     const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
-    if (preset === undefined) return
+    if (!isCompanyScopedPreset(preset)) return
     const tools = (scope as unknown as { get?(name: string): unknown }).get?.('tools') as GuardTools | undefined
     if (tools?.guard === undefined) return
     const guardLog = companyLogger(ctx, 'compliance-guard')

@@ -17,6 +17,7 @@ const propResult = spawnSync(
     'run',
     'tests/lib/docs/markdown-shape.property.spec.ts',
     'tests/host/contract/structure-agreement.spec.ts',
+    'tests/host/contract/host-world-matrix.spec.ts',
     '--reporter=dot',
   ],
   {

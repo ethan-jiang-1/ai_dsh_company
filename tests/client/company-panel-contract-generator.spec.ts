@@ -178,9 +178,11 @@ interface PanelMountContext {
   readonly seedSession: (opts: {
     readonly id: SessionId
     readonly title: string
-    readonly cwd: string
+    readonly cwd?: string | undefined
     readonly preset: string
     readonly retainedMain?: boolean | undefined
+    readonly parentId?: SessionId | undefined
+    readonly origin?: 'subagent' | undefined
   }) => Promise<ReturnType<SlotTestRuntime['sessions']['retain']>>
   readonly setArchivedIds: (ids: readonly SessionId[]) => Promise<void>
   readonly clearSessions: () => Promise<void>
@@ -201,6 +203,9 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
   await rt.declare({
     'sidebar.right.pane.tab': { kind: 'keyed', scope: 'session' },
     'main': { kind: 'keyed', scope: 'root' },
+    'conversation.input.left': { kind: 'list', scope: 'session' },
+    'conversation.composer.dock': { kind: 'list', scope: 'session' },
+    'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
   } as never)
 
   const observedT = new Map<string, unknown>()
@@ -227,20 +232,27 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
         } as never, ObservedComp as never)
       }
     },
-    seedSession: async ({ id, title, cwd, preset, retainedMain }) => {
+    seedSession: async ({ id, title, cwd, preset, retainedMain, parentId, origin }) => {
       await rt.sessions.add({ id })
       await act(async () => {
         rt.sessions.list.update((draft) => {
           const existing = draft.byId[id]
           if (existing !== undefined) {
-            draft.byId[id] = {
+            const next = {
               ...existing,
               title,
               displayTitle: title,
-              cwd,
               updatedAt: Date.parse('2026-12-01T10:00:00Z'),
               ...(retainedMain === true ? { retainedBy: { mainView: 1 } } : {}),
+              ...(parentId === undefined ? {} : { parentId }),
+              ...(origin === undefined ? {} : { origin }),
             } as typeof existing
+            if (cwd === undefined) {
+              delete (next as { cwd?: string }).cwd
+            } else {
+              next.cwd = cwd
+            }
+            draft.byId[id] = next
           }
           draft.projectionsBySession = {
             ...draft.projectionsBySession,
@@ -907,6 +919,162 @@ describe('company panel contract generator (all registered panels × real SlotRe
       if (lang === 'en') assertEnglishUiClean(archView.container.textContent ?? '', 'unreadable archive en')
       assertNoRawI18nKeys(archView.container.textContent ?? '', `unreadable archive ${lang}`)
     }
+  })
+
+  clientTest('multi-dimensional world matrix: standard isolation, dual-workspace switch zero bleed, subagent (cwd:undefined + parentId) resilience, and archived filtering', async ({ mock, start }) => {
+    const stdId = 'sess-world-std' as SessionId
+    const leadA = 'sess-world-lead-a' as SessionId
+    const subA = 'sess-world-sub-a' as SessionId
+    const archA = 'sess-world-arch-a' as SessionId
+    const leadB = 'sess-world-lead-b' as SessionId
+    const wsAMarker = 'WORLD_MATRIX_WS_A_DELIVERABLE'
+    const wsBMarker = 'WORLD_MATRIX_WS_B_DELIVERABLE'
+    const archApproval = 'WORLD_ARCHIVED_SHOULD_HIDE'
+    const leadAApproval = 'WORLD_LEAD_A_PENDING_APPROVAL'
+
+    const makeApprovalRecord = (id: string, reason: string) => ({
+      seq: 1,
+      event: {
+        type: 'approval/asked',
+        seq: 1,
+        at: Date.now() - 3_000,
+        data: { id, callId: id, toolName: 'request_signoff', reason },
+      },
+    })
+
+    mock.load({
+      unary: {
+        'session/list': ok({
+          items: [
+            { sessionId: stdId, title: 'Plain Standard Chat', cwd: '/tmp/ws-plain', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+            { sessionId: leadA, title: 'Alpha Motion Lead', cwd: '/tmp/ws-alpha', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+            { sessionId: subA, title: 'VP-Eng Subagent', parentSessionId: leadA, origin: 'subagent', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:01:00Z') },
+            { sessionId: archA, title: 'Archived Alpha Session', cwd: '/tmp/ws-alpha', running: false, blank: false, updatedAt: Date.parse('2026-12-01T09:00:00Z') },
+            { sessionId: leadB, title: 'Beta Motion Lead', cwd: '/tmp/ws-beta', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+          ],
+        }),
+        'workspaceFiles/read': (sessionId: unknown, path: unknown) => {
+          const sid = String(sessionId ?? '')
+          const p = String(path ?? '')
+          const marker = sid === String(leadB) ? wsBMarker : wsAMarker
+          const slug = sid === String(leadB) ? 'slug-b' : 'slug-a'
+          if (p.endsWith('deliverables-index.json')) return ok({ text: makeCatalogJson(slug, marker), eof: true })
+          if (p.endsWith('motion-ledger.md')) return ok({ text: makeLedgerMarkdown(slug, marker), eof: true })
+          if (p.endsWith('startup.json')) return ok({ text: JSON.stringify({ deliveryMode: 'productized' }), eof: true })
+          if (p.endsWith('startup-options.json')) return ok({ text: JSON.stringify({ productTypes: [], deliveryModes: [] }), eof: true })
+          return ok({ text: '', eof: true })
+        },
+        'session/page': (req: { address?: { sessionId?: string } }) => {
+          const sid = String(req?.address?.sessionId ?? '')
+          if (sid === String(archA)) return ok({ records: [makeApprovalRecord('apr-arch', archApproval)], hasMore: false })
+          if (sid === String(leadA)) return ok({ records: [makeApprovalRecord('apr-lead-a', leadAApproval)], hasMore: false })
+          return ok({ records: [], hasMore: false })
+        },
+        'settings/mutate': ok({
+          autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'zh' },
+          applies: 'live', secrets: [], revision: 1,
+        }),
+      },
+      stream: {
+        'session/follow': frames([]),
+      },
+    })
+
+    const client = await start()
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    const locale = client.ctx.get('locale') as LocaleController
+    locale.setLocale('zh')
+
+    const panels = discoverCompanyPanels(slots)
+    const harness = await createRealRendererHarness(locale)
+    harness.registerPanels(panels)
+
+    // Dynamically discover ALL session-scoped company chrome slots (`locale: 'company'`) to prove `standard` isolation (BUG-439 / BUG-448)
+    const chromeSlotNames = [
+      'conversation.input.left',
+      'conversation.composer.dock',
+      'conversation.session.header.utilities',
+    ] as const
+    const companyChromeSlots: Array<{ readonly slot: typeof chromeSlotNames[number]; readonly id: string }> = []
+    for (const slot of chromeSlotNames) {
+      for (const entry of slots.entries(slot)) {
+        const id = entry.options.id
+        if (typeof id === 'string' && (entry.locale === 'company' || id.startsWith('company-'))) {
+          const regSlots = harness.rt.slots as { register(opts: unknown, comp: unknown): void }
+          regSlots.register({
+            name: slot,
+            id,
+            ...(entry.locale === undefined ? {} : { locale: entry.locale }),
+            ...(entry.inject === undefined ? {} : { inject: entry.inject }),
+          }, entry.component)
+          companyChromeSlots.push({ slot, id })
+        }
+      }
+    }
+
+    const refStd = await harness.seedSession({ id: stdId, title: 'Plain Standard Chat', cwd: '/tmp/ws-plain', preset: 'standard', retainedMain: true })
+    const refLeadA = await harness.seedSession({ id: leadA, title: 'Alpha Motion Lead', cwd: '/tmp/ws-alpha', preset: 'ceo', retainedMain: true })
+    const refSubA = await harness.seedSession({ id: subA, title: 'VP-Eng Subagent', cwd: undefined, preset: 'vp-eng', parentId: leadA, origin: 'subagent' })
+    await harness.seedSession({ id: archA, title: 'Archived Alpha Session', cwd: '/tmp/ws-alpha', preset: 'cfo' })
+    const refLeadB = await harness.seedSession({ id: leadB, title: 'Beta Motion Lead', cwd: '/tmp/ws-beta', preset: 'ceo' })
+    await harness.setArchivedIds([archA])
+
+    const renderUntypedSlot = harness.rt.renderSlot.bind(harness.rt) as (
+      slot: string,
+      ownerProps: Record<string, unknown>,
+      opts?: { readonly entryKey?: string; readonly session?: typeof refStd },
+    ) => { container: HTMLElement; update: (ownerProps: Record<string, unknown>, opts?: { readonly entryKey?: string; readonly session?: typeof refStd }) => void }
+
+    // 1. Standard session: zero company chrome leak across discovered session-scoped chrome slots
+    expect(companyChromeSlots.length, 'must discover company chrome slots').toBeGreaterThan(0)
+    for (const slot of chromeSlotNames) {
+      if (!companyChromeSlots.some(c => c.slot === slot)) continue
+      const chromeView = renderUntypedSlot(slot, {}, { session: refStd })
+      await flushMicrotasks()
+      expect((chromeView.container.textContent ?? '').trim(), `standard session leaked company chrome in ${slot}`).toBe('')
+    }
+
+    // 2. HQ main panel excludes standard & archived sessions while showing active company sessions
+    const hqPanel = panels.find(p => p.key === 'dsh-company-pack/hq')!
+    const hqView = renderUntypedSlot('main', buildOwnerProps({ panel: hqPanel, sessionId: leadA }), { entryKey: hqPanel.key })
+    await flushMicrotasks(4)
+    const hqText = hqView.container.textContent ?? ''
+    expect(hqText).not.toContain('Plain Standard Chat')
+    expect(hqText).not.toContain('Archived Alpha Session')
+    assertNoRawI18nKeys(hqText, 'world-matrix HQ zh')
+
+    // 3. Dual workspace switch (ws-alpha -> ws-beta) on Archive panel: zero old-workspace bleed
+    const archivePanel = panels.find(p => p.key === 'dsh-company-pack/archive')!
+    const archView = renderUntypedSlot('sidebar.right.pane.tab', buildOwnerProps({ panel: archivePanel, sessionId: leadA }), {
+      entryKey: archivePanel.key,
+      session: refLeadA,
+    })
+    await flushMicrotasks(6)
+    expect(archView.container.textContent ?? '').toContain(wsAMarker)
+    archView.update(buildOwnerProps({ panel: archivePanel, sessionId: leadB }), {
+      entryKey: archivePanel.key,
+      session: refLeadB,
+    })
+    await flushMicrotasks(6)
+    const afterSwitchText = archView.container.textContent ?? ''
+    expect(afterSwitchText).toContain(wsBMarker)
+    expect(afterSwitchText, 'ws-alpha deliverable leaked into ws-beta after workspace switch').not.toContain(wsAMarker)
+
+    // 4. Subagent context (cwd: undefined, parentId: leadA): Ops AttentionTab resolves parent workspace, keeps workspace pending, hides archived
+    const opsPanel = panels.find(p => p.key === 'dsh-company-pack/ops')!
+    const opsView = renderUntypedSlot('sidebar.right.pane.tab', buildOwnerProps({ panel: opsPanel, sessionId: subA }), {
+      entryKey: opsPanel.key,
+      session: refSubA,
+    })
+    await flushMicrotasks(4)
+    const opsTabs = [...opsView.container.querySelectorAll<HTMLElement>('[role="tab"]')]
+    expect(opsTabs.length).toBeGreaterThanOrEqual(4)
+    await act(async () => { opsTabs[1]!.click() })
+    await flushMicrotasks(6)
+    const subAttentionText = opsView.container.textContent ?? ''
+    expect(subAttentionText, 'subagent main view must resolve parent workspace (BUG-535)').not.toContain('工作区还没就绪')
+    expect(subAttentionText, 'archived session approval must stay hidden (BUG-438)').not.toContain(archApproval)
+    assertNoRawI18nKeys(subAttentionText, 'world-matrix subagent ops zh')
   })
 
   clientTest('HMR dispose two-halves: all company panels disappear AND neighbor built-in slots remain intact', async ({ mock, start }) => {
