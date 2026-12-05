@@ -68,7 +68,9 @@ export function openSubagentAside(
 
 /** 一键打开双分栏工作区预设或收起右栏进入清净专注。 */
 export function openSplitPreset(
-  sidebarRight: Pick<ISidebarRight, 'openTab'> & Partial<Pick<ISidebarRight, 'isExpanded' | 'toggleExpanded'>> & SidebarRightSurfaceLike,
+  sidebarRight: Pick<ISidebarRight, 'openTab'>
+    & Partial<Pick<ISidebarRight, 'isExpanded' | 'toggleExpanded' | 'split'>>
+    & SidebarRightSurfaceLike,
   hubStore: HubSubViewStore,
   preset: SplitPresetId,
   viewportWidth: number | undefined = typeof window === 'undefined' ? undefined : window.innerWidth,
@@ -83,23 +85,34 @@ export function openSplitPreset(
   const safeTry = (fn: () => void): void => {
     try { fn() } catch { /* intentional-fallback: 右栏未挂会话面或窗格不足时安全退避，不抛裸异常（BUG-393）。 */ }
   }
+  // BUG-556：`preferNewPane` 在上游按真实分栏能力静默降级，降级后会顶掉当前页签；
+  // 这里先用 `split()` 拿到真实新窗格 id，再把第二页签显式落位，分不开就保留源页签。
+  const splitIntoNewPane = () => {
+    try {
+      return sidebarRight.split?.()
+    } catch {
+      return undefined
+    }
+  }
   if (preset === 'ops') {
     hubStore.select('ops', 'presence')
     safeTry(() => { sidebarRight.openTab('company-ops') })
     if (isNarrow) return
+    const paneId = splitIntoNewPane()
+    if (paneId === undefined) return
     hubStore.select('archive', 'deliverables')
-    safeTry(() => { sidebarRight.openTab('company-archive', { preferNewPane: true }) })
+    safeTry(() => { sidebarRight.openTab('company-archive', { paneId }) })
     return
   }
   hubStore.select('archive', 'deliverables')
   safeTry(() => { sidebarRight.openTab('company-archive') })
   if (isNarrow) return
-  try {
-    sidebarRight.openTab('files', { preferNewPane: true })
-  } catch {
-    hubStore.select('ops', 'presence')
-    safeTry(() => { sidebarRight.openTab('company-ops', { preferNewPane: true }) })
+  const paneId = splitIntoNewPane()
+  if (paneId !== undefined) {
+    safeTry(() => { sidebarRight.openTab('files', { paneId }) })
+    return
   }
+  // 旧降级路径（源页签可能被顶掉）改为保留现有布局：宁可少开一栏，不静默切走用户页签。
 }
 
 /**

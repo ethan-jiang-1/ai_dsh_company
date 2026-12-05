@@ -8,7 +8,7 @@
  * 不证明：真会话日志的投影时序（那在 host/delegation 与真入口冒烟）。
  */
 import { describe, expect, it } from 'vitest'
-import { buildDelegationTree } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
+import { buildDelegationTree, isLeadDelegationOwner } from '../../../packages/company-pack/src/lib/delegation/delegation-tree.ts'
 
 describe('委派树折算', () => {
   it('root 不在快照里返回空树', () => {
@@ -64,6 +64,36 @@ describe('委派树折算', () => {
     expect(timingFalse.nodes.find(node => node.id === 'kid')?.terminal).toBe('failed')
     const none = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root' } } }, 'root')
     expect(none.nodes.find(node => node.id === 'kid')?.terminal).toBe('unavailable')
+  })
+
+  // 负例留证 2026-12-05：BUG-555 —— buildDelegationTree 先取 displayTitle 与继承的 agentPreset:'ceo' ⇒ CMO 子会话被标成 CEO + 提示词碎片；本用例红；按 agentTeam.members 名册覆盖身份后绿。
+  it('BUG-555：Lead 的 agentTeam.members 覆盖继承的 ceo 预设，成员名优先于提示词标题', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        'lead-1': {
+          displayTitle: '智能电力监控产品立项 MRD PRD',
+          projectionValues: {
+            agentPreset: 'ceo',
+            agentTeam: { members: [{ id: 'cmo-1', name: 'cmo', role: 'teammate', phase: 'active' }] },
+            subagentCatalog: [{ id: 'cmo-1', createdAt: 1, mode: 'continuable', label: 'cmo' }],
+          },
+        },
+        'cmo-1': {
+          parentId: 'lead-1',
+          origin: 'subagent',
+          displayTitle: '你是本公司的 **CMO**（市场与',
+          projectionValues: { agentPreset: 'ceo' },
+        },
+      },
+    }, 'lead-1')
+    const node = tree.nodes.find(item => item.id === 'cmo-1')
+    expect(node?.preset).toBe('cmo')
+    expect(node?.label).toBe('cmo')
+
+    // Lead/CEO 归属必须被识别为根，而不是回落到 depth>0 子节点。
+    expect(isLeadDelegationOwner('lead', tree.root)).toBe(true)
+    expect(isLeadDelegationOwner('CEO', tree.root)).toBe(true)
+    expect(isLeadDelegationOwner('cmo', tree.root)).toBe(false)
   })
 
   it('标签回落与 preset/mode 取值', () => {

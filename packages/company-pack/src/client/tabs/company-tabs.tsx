@@ -18,7 +18,7 @@ import { memberDot } from '../../lib/presence/presence-status.ts'
 import { clampRect, loadFloatRect, type FloatRectLike } from '../ui/float-geometry.ts'
 import { BoardPanel, BudgetPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from './company-panels.tsx'
 import { DelegationFlowPanel } from './DelegationFlowPanel.tsx'
-import { buildDelegationTree, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
+import { buildDelegationTree, isLeadDelegationOwner, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
 import { TasksTableView } from './TasksPanel.tsx'
 import { MAX_ACTIVITY, useCompanyData, type CompanyDataInjected } from '../data/use-company-data.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
@@ -159,9 +159,15 @@ export function DagTab(props: CompanyTabProps & {
       row.role === 'teammate'
       && (row.name.toLowerCase().replace(/[_-]/g, '') === norm || row.id === ownerLabel))
     if (member !== undefined) {
-      openMemberAside(props.sessionId, member.id)
+      const memberNode = tree.nodes.find(node => node.id === member.id)
+      openMemberAside(props.sessionId, member.id, {
+        parentId: memberNode?.parentId ?? props.sessionId,
+        mode: memberNode?.mode ?? null,
+      })
       return true
     }
+    // BUG-555：Lead/CEO 归属不得回落到任意 depth>0 子节点（修复前 'ceo' 会错开 CMO 子代理）。
+    if (isLeadDelegationOwner(ownerLabel, tree.root)) return false
     const childNode = tree.nodes.find(node =>
       node.depth > 0 && !node.missing
       && ((node.preset ?? '').toLowerCase().replace(/[_-]/g, '') === norm || node.label.toLowerCase().replace(/[_-]/g, '') === norm))

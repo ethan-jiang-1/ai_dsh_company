@@ -1,6 +1,7 @@
 /** Wave S2 `@` 角色提及触发器、成员对话旁路深链、分栏预设与只读快捷键单测。 */
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { PaneId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { ShortcutFixedCommand, ShortcutFixedInput } from '../../../vendor/dsh/packages/client/shortcuts/src/client/types.ts'
 import type { CompanyKey, CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
@@ -78,21 +79,36 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     expect(openResource).toHaveBeenCalledWith(address, { preferNewPane: true })
   })
 
-  it('openSplitPreset configures cohesive hub subviews, dual panes, and quiet collapse', () => {
+  // 负例留证 2026-12-05：BUG-556 —— openSplitPreset 只看视口宽度并传 preferNewPane ⇒ 上游按真实分栏能力静默降级后第二页签顶掉源页签；本用例红；改用 split() 真实 paneId 落位后绿。
+  it('openSplitPreset 用 split() 的真实新窗格落位目标页签，分不开时保留源页签，quiet 收起', () => {
     const store = createHubSubViewStore()
     const openTab = vi.fn()
     const toggleExpanded = vi.fn()
-    openSplitPreset({ openTab }, store, 'ops')
+    const split = vi.fn(() => 'pane-2' as PaneId)
+    openSplitPreset({ openTab, split }, store, 'ops')
     expect(store.store.getSnapshot().ops).toBe('presence')
     expect(store.store.getSnapshot().archive).toBe('deliverables')
     expect(openTab).toHaveBeenNthCalledWith(1, 'company-ops')
-    expect(openTab).toHaveBeenNthCalledWith(2, 'company-archive', { preferNewPane: true })
+    expect(openTab).toHaveBeenNthCalledWith(2, 'company-archive', { paneId: 'pane-2' })
 
     openTab.mockClear()
-    openSplitPreset({ openTab }, store, 'review')
+    openSplitPreset({ openTab, split }, store, 'review')
     expect(store.store.getSnapshot().archive).toBe('deliverables')
     expect(openTab).toHaveBeenNthCalledWith(1, 'company-archive')
-    expect(openTab).toHaveBeenNthCalledWith(2, 'files', { preferNewPane: true })
+    expect(openTab).toHaveBeenNthCalledWith(2, 'files', { paneId: 'pane-2' })
+
+    // 窄栏：只开主页签，绝不尝试第二栏。
+    openTab.mockClear()
+    split.mockClear()
+    openSplitPreset({ openTab, split }, store, 'ops', 390)
+    expect(openTab).toHaveBeenCalledTimes(1)
+    expect(split).not.toHaveBeenCalled()
+
+    // 分栏能力不足（宽度/预算）：split 返回 undefined ⇒ 保留源页签，不做破坏性降级。
+    openTab.mockClear()
+    openSplitPreset({ openTab, split: () => undefined }, store, 'review', 1024)
+    expect(openTab).toHaveBeenCalledTimes(1)
+    expect(openTab).toHaveBeenCalledWith('company-archive')
 
     openSplitPreset({ openTab, isExpanded: () => true, toggleExpanded }, store, 'quiet')
     expect(toggleExpanded).toHaveBeenCalledOnce()
