@@ -364,6 +364,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
+  // 负例留证 2026-12-05：BUG-567 —— starter 带草稿时静默覆盖；本组用例要求先确认、force 才覆盖。
+  describe('BUG-567：starter 草稿确认与 HQ 零会话/零工作区守卫', () => {
   // 负例留证 2026-12-05：BUG-547 —— openRoleProfile 忽略 HQ 已解析的 primarySession、回落到 mainView ⇒ 异盘/standard 主视图下打开错盘档案；本用例红；按显式 session 拼资源地址后绿。
   describe('BUG-547：HQ 主会话锚定', () => {
   it('BUG-566：registerWaveS3Ux opens HQ via openHq, wires all HQ actions + delayed sidebarRight mount, and disposes cleanly (HMR)', async () => {
@@ -507,6 +509,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     } finally {
       await harness.dispose()
     }
+  })
   })
   })
 
