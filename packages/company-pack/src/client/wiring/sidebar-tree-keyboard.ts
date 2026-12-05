@@ -1,0 +1,188 @@
+/**
+ * 侧栏工作区/会话树与搜索结果的键盘可操作（BUG-570，包内降级；vendor 边界见
+ * docs/contracts/client-ui.md §3）。
+ *
+ * 上游 ui-workspace 的行是 `div[role="treeitem"]`：语义标了 ARIA，却没有 `tabindex` 与
+ * 按键处理——树与搜索结果完全不可达，纯键盘用户无法切换/打开会话。公司包在这里补一层
+ * **roving tabindex**（整棵树在 Tab 序里只占一个位置）+ 方向键/Home/End/Enter 的树形语义，
+ * 行内动作按钮在行获得焦点时显形，随 Tab 可继续进入。
+ *
+ * 只接管「公司侧栏这一棵树」：带 `data-row-key` 的工作区/会话行，或搜索结果行
+ * （`_searchResultRow`）。JsonTree、子代理谱系树等自带键盘语义的树不在范围内。
+ */
+
+/** 一次按键要执行的树动作。 */
+export type TreeKeyAction =
+  | { readonly kind: 'focus'; readonly index: number }
+  | { readonly kind: 'activate' }
+  | { readonly kind: 'toggle' }
+
+/** 参与键盘导航的一行（只取判据需要的两个事实）。 */
+export interface TreeRowShape {
+  /** `aria-expanded` 的值；`undefined` = 叶子行。 */
+  readonly expanded: boolean | undefined
+}
+
+/**
+ * 方向键/Home/End/Enter 的树形语义（纯函数，供测试与安装器共用）。
+ *
+ * - `↑/↓`：在可见行之间移动；`Home/End` 到首/尾。
+ * - `←`：可折叠且展开 ⇒ 收起；否则回到上一行（扁平行序里父行就在上一行）。
+ * - `→`：可折叠且收起 ⇒ 展开；已展开 ⇒ 进入第一个子行（下一行）。
+ * - `Enter`/`Space`：激活行（等价点击：打开会话 / 展开工作区）。
+ * @param rows - 可见行（含展开态）。
+ * @param index - 当前行下标；越界返回 `undefined`。
+ * @param key - 按键名（`KeyboardEvent.key`）。
+ * @returns 动作；不识别的按键返回 `undefined`（不拦截）。
+ */
+export function treeKeyAction(rows: readonly TreeRowShape[], index: number, key: string): TreeKeyAction | undefined {
+  if (index < 0 || index >= rows.length) return undefined
+  const row = rows[index]
+  if (row === undefined) return undefined
+  const last = rows.length - 1
+  switch (key) {
+    case 'ArrowDown': return index < last ? { kind: 'focus', index: index + 1 } : undefined
+    case 'ArrowUp': return index > 0 ? { kind: 'focus', index: index - 1 } : undefined
+    case 'Home': return { kind: 'focus', index: 0 }
+    case 'End': return { kind: 'focus', index: last }
+    case 'ArrowLeft':
+      if (row.expanded === true) return { kind: 'toggle' }
+      return index > 0 ? { kind: 'focus', index: index - 1 } : undefined
+    case 'ArrowRight':
+      if (row.expanded === false) return { kind: 'toggle' }
+      if (row.expanded === true) return index < last ? { kind: 'focus', index: index + 1 } : undefined
+      return undefined
+    case 'Enter':
+    case ' ': return { kind: 'activate' }
+    default: return undefined
+  }
+}
+
+/** 本包注入的标记：容器与行各一个，避免与自带键盘语义的树冲突。 */
+const TREE_MARK = 'data-company-kbd-tree'
+const ROW_MARK = 'data-company-kbd-row'
+
+/** 这一棵树是否属于公司侧栏（工作区/会话行或搜索结果行）。 */
+function ownedTree(tree: Element): boolean {
+  if (tree.querySelector('[data-row-key^="workspace:"], [data-row-key^="session:"]') !== null) return true
+  return tree.querySelector('[role="treeitem"][class*="_searchResultRow"]') !== null
+}
+
+/** 树内参与导航的行（文档序）。 */
+function rowsOf(tree: Element): HTMLElement[] {
+  return Array.from(tree.querySelectorAll<HTMLElement>('[role="treeitem"]'))
+    .filter(row => row.closest('[aria-hidden="true"]') === null && !row.hasAttribute('hidden'))
+}
+
+/**
+ * 给一棵树写 roving tabindex：`preferred`（若还在树里）为 0，其余 -1；
+ * 没有 preferred 时回落到 `aria-selected` 行，再回落到第一行。
+ * @returns 当前 roving 行（可能为空树）。
+ */
+export function syncRovingTabIndex(tree: Element, preferred?: HTMLElement): HTMLElement | undefined {
+  const rows = rowsOf(tree)
+  if (rows.length === 0) return undefined
+  const roving = preferred !== undefined && rows.includes(preferred)
+    ? preferred
+    : rows.find(row => row.getAttribute('aria-selected') === 'true') ?? rows[0]
+  for (const row of rows) {
+    row.setAttribute(ROW_MARK, 'true')
+    row.tabIndex = row === roving ? 0 : -1
+  }
+  if (roving !== undefined) roving.tabIndex = 0
+  return roving
+}
+
+/**
+ * 安装侧栏树的键盘导航；返回清理函数（随 fiber dispose 调用）。
+ * @param doc - 浏览器 document（测试注入）。
+ * @returns 清理函数。
+ */
+export function installSidebarTreeKeyboard(doc: Document): () => void {
+  const trees = (): HTMLElement[] => Array.from(doc.querySelectorAll<HTMLElement>('[role="tree"]')).filter(ownedTree)
+  const roving = new WeakMap<Element, HTMLElement>()
+  const sync = (): void => {
+    for (const tree of trees()) {
+      tree.setAttribute(TREE_MARK, 'true')
+      const previous = roving.get(tree)
+      const active = doc.activeElement
+      const preferred = previous !== undefined && previous.isConnected
+        ? previous
+        : active !== null && active instanceof Element ? active.closest<HTMLElement>('[role="treeitem"]') ?? undefined : undefined
+      const next = syncRovingTabIndex(tree, preferred !== undefined && tree.contains(preferred) ? preferred : undefined)
+      if (next !== undefined) roving.set(tree, next)
+    }
+  }
+
+  const onFocusIn = (event: Event): void => {
+    const target = event.target
+    if (!(target instanceof Element)) return
+    const row = target.closest<HTMLElement>('[role="treeitem"]')
+    if (row === null) return
+    const tree = row.closest<HTMLElement>('[role="tree"]')
+    if (tree === null || !tree.hasAttribute(TREE_MARK)) return
+    roving.set(tree, row)
+    syncRovingTabIndex(tree, row)
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return
+    const target = event.target
+    if (!(target instanceof Element)) return
+    const row = target.closest<HTMLElement>('[role="treeitem"]')
+    // 行内按钮（… 菜单、新建会话）的按键归它自己。
+    if (row === null || target !== row) return
+    const tree = row.closest<HTMLElement>('[role="tree"]')
+    if (tree === null || !tree.hasAttribute(TREE_MARK)) return
+    const rows = rowsOf(tree)
+    const index = rows.indexOf(row)
+    const action = treeKeyAction(rows.map(item => ({ expanded: expandedOf(item) })), index, event.key)
+    if (action === undefined) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (action.kind === 'focus') {
+      const next = rows[action.index]
+      next?.focus()
+      if (next !== undefined) roving.set(tree, next)
+      return
+    }
+    row.click()
+  }
+
+  let scheduled = false
+  let disposed = false
+  const clock = doc.defaultView ?? undefined
+  const schedule = (): void => {
+    if (scheduled || disposed) return
+    scheduled = true
+    const run = (): void => { scheduled = false; if (!disposed) sync() }
+    if (clock === undefined) run()
+    else clock.setTimeout(run, 0)
+  }
+  sync()
+  const mutations = clock === undefined ? undefined : new clock.MutationObserver(schedule)
+  mutations?.observe(doc.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['aria-selected', 'aria-expanded', 'class'],
+  })
+  doc.addEventListener('focusin', onFocusIn, true)
+  doc.addEventListener('keydown', onKeyDown, true)
+  return () => {
+    disposed = true
+    mutations?.disconnect()
+    doc.removeEventListener('focusin', onFocusIn, true)
+    doc.removeEventListener('keydown', onKeyDown, true)
+    for (const row of Array.from(doc.querySelectorAll<HTMLElement>(`[${ROW_MARK}]`))) row.removeAttribute(ROW_MARK)
+    for (const tree of Array.from(doc.querySelectorAll<HTMLElement>(`[${TREE_MARK}]`))) tree.removeAttribute(TREE_MARK)
+  }
+}
+
+/** 读一行的展开态：`aria-expanded` 缺失 ⇒ 叶子；`true`/`false` 供树形按键判据。 */
+function expandedOf(row: HTMLElement): boolean | undefined {
+  const value = row.getAttribute('aria-expanded')
+  if (value === 'true') return true
+  if (value === 'false') return false
+  return undefined
+}

@@ -18,6 +18,10 @@ import type { FloatRectLike } from './ui/float-geometry.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './ui/Brand.tsx'
 import { COMPANY_NS, en, zh } from './locales.ts'
 import { startInstanceGuard } from './wiring/instance-guard.ts'
+import { installDockTabStripInView } from './wiring/dock-tab-strip-in-view.ts'
+import { installSidebarTreeKeyboard } from './wiring/sidebar-tree-keyboard.ts'
+import { installNewSessionFocusReturn } from './wiring/new-session-focus-return.ts'
+import { createArchiveFallback } from './wiring/session-archive-fallback.ts'
 import { createAttentionRegistry } from './wiring/attention-registry.ts'
 import { createMergedAttentionObservable, createSwitchableAttentionObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './wiring/attention-source.ts'
 import { asSessionPageFace } from './presence/attention-history.ts'
@@ -124,6 +128,28 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // 探活的清理函数挂 fiber（effect 惯例）：卸载/重载时移除心跳、横幅与定时器，不泄漏。
   ctx.effect(() => startInstanceGuard(document, ctx.locale.bind(COMPANY_NS), fn => ctx.on('locale/change', fn)))
 
+  // vendor 客户端缺口的包内降级（vendor 边界与退役条件 = docs/contracts/client-ui.md §3）：
+  // BUG-569 右栏页签条只在「活动页签变化」时滚入视野，容器收窄后活动 chip 被裁出可视区。
+  ctx.effect(() => installDockTabStripInView(document), 'company: tab strip geometry response (BUG-569)')
+  // BUG-570 侧栏工作区/会话树与搜索结果行没有 tabindex / 按键语义，纯键盘不可达。
+  ctx.effect(() => installSidebarTreeKeyboard(document), 'company: sidebar tree keyboard (BUG-570)')
+
+  // BUG-572 空白会话上点「新会话」是 no-op，焦点留在按钮上，随后键入被静默丢弃。
+  ctx.inject(['sessions'], (scoped) => {
+    scoped.effect(() => installNewSessionFocusReturn(document, {
+      win: window,
+      newSessionLabel: () => scoped.locale.bind('sidebar')('session.new.label'),
+      currentSession: () => mainViewSession(scoped.sessions.list.getSnapshot().byId)?.id,
+      focusComposer: (sessionId) => {
+        const binding = scoped.sessions.binding(sessionId as SessionId)
+        const input = binding?.ctx.get('conversation')?.input
+        if (binding === undefined || input === undefined) return false
+        input.for(binding.ctx).focus()
+        return true
+      },
+    }), 'company: new-session focus return (BUG-572)')
+  })
+
   registerTitle(ctx)
 
   // 浏览器错误 → host 诊断文件：条目进有界队列，有当前会话就按 1s 节流送、没有就等会话出现再送
@@ -226,6 +252,45 @@ export async function apply(ctx: ClientContext): Promise<void> {
     const ws = (scoped as unknown as { readonly workspaces?: { readonly list?: WorkspacesListObservableLike } }).workspaces
     if (ws?.list === undefined) return
     scoped.effect(() => switchableWorkspaces.attach(ws.list!))
+  })
+
+  // BUG-573：归档当前会话会清空选中（撤销也不恢复选中与置顶）。按公开快照补齐
+  // 「同工作区下一条」落点与撤销恢复；用户自己切换会话时不抢选中。
+  ctx.inject(['sessions', 'workspaces', 'uiWorkspace'], (scoped) => {
+    const fallback = createArchiveFallback({
+      readSessions: () => Object.values(scoped.sessions.list.getSnapshot().byId),
+      readWorkspaces: () => scoped.workspaces.list.getSnapshot(),
+      openSession: (sessionId) => { scoped.uiWorkspace.openSession(sessionId as SessionId) },
+      pinSession: (sessionId) => {
+        void scoped.uiWorkspace.pinSession(sessionId as SessionId).catch((error: unknown) => {
+          console.warn(`[company] archive undo: pin restore failed (${String(error)})`)
+        })
+      },
+    })
+    let scheduled = false
+    let disposed = false
+    let timer: number | undefined
+    const schedule = (): void => {
+      if (scheduled || disposed) return
+      scheduled = true
+      timer = window.setTimeout(() => {
+        scheduled = false
+        timer = undefined
+        // fiber 已卸载：快照订阅已退，这一拍只是排队中的尾音。
+        if (disposed) return
+        fallback.observe()
+      }, 0)
+    }
+    scoped.effect(() => {
+      const offSessions = scoped.sessions.list.subscribe(schedule)
+      const offWorkspaces = scoped.workspaces.list.subscribe(schedule)
+      return () => {
+        disposed = true
+        if (timer !== undefined) window.clearTimeout(timer)
+        offSessions()
+        offWorkspaces()
+      }
+    }, 'company: archive fallback and undo restore (BUG-573)')
   })
   ctx.inject(['sessions', 'remote.session'], (scoped) => {
     const page = scoped.remote.session.page

@@ -1,0 +1,141 @@
+// @vitest-environment happy-dom
+// 负例留证 2026-12-05：撤掉 `installSidebarTreeKeyboard` 的安装（或 `treeKeyAction` 的 ArrowDown 分支）⇒ 本文件 BUG-570 的用例红。BUG-570
+/** 侧栏工作区/会话树与搜索结果的键盘导航（roving tabindex；包内降级，vendor 零改动）。 */
+import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  installSidebarTreeKeyboard,
+  syncRovingTabIndex,
+  treeKeyAction,
+} from '../../../packages/company-pack/src/client/wiring/sidebar-tree-keyboard.ts'
+
+const workspaceRow = (key: string, expanded: boolean): HTMLDivElement => {
+  const row = document.createElement('div')
+  row.setAttribute('role', 'treeitem')
+  row.setAttribute('data-row-key', `workspace:${key}`)
+  row.setAttribute('aria-expanded', String(expanded))
+  return row
+}
+
+const sessionRow = (id: string): HTMLDivElement => {
+  const row = document.createElement('div')
+  row.setAttribute('role', 'treeitem')
+  row.setAttribute('data-row-key', `session:${id}`)
+  return row
+}
+
+/** 一棵三行树：展开的工作区 + 两条会话。 */
+function buildTree(): { tree: HTMLDivElement; rows: HTMLDivElement[] } {
+  const tree = document.createElement('div')
+  tree.setAttribute('role', 'tree')
+  const rows = [workspaceRow('ws', true), sessionRow('a'), sessionRow('b')]
+  rows[1]!.setAttribute('aria-selected', 'true')
+  for (const row of rows) tree.append(row)
+  document.body.append(tree)
+  return { tree, rows }
+}
+
+const press = (row: Element, key: string): void => {
+  row.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+}
+
+describe('treeKeyAction（BUG-570）', () => {
+  const rows = [{ expanded: true }, { expanded: undefined }, { expanded: false }]
+
+  it('方向键在可见行之间移动；Home/End 到首尾', () => {
+    expect(treeKeyAction(rows, 0, 'ArrowDown')).toEqual({ kind: 'focus', index: 1 })
+    expect(treeKeyAction(rows, 1, 'ArrowUp')).toEqual({ kind: 'focus', index: 0 })
+    expect(treeKeyAction(rows, 1, 'Home')).toEqual({ kind: 'focus', index: 0 })
+    expect(treeKeyAction(rows, 1, 'End')).toEqual({ kind: 'focus', index: 2 })
+  })
+
+  it('←→ 有树形语义：展开/收起，已展开的 → 进入子行', () => {
+    expect(treeKeyAction(rows, 0, 'ArrowLeft')).toEqual({ kind: 'toggle' })
+    expect(treeKeyAction(rows, 0, 'ArrowRight')).toEqual({ kind: 'focus', index: 1 })
+    expect(treeKeyAction(rows, 2, 'ArrowRight')).toEqual({ kind: 'toggle' })
+  })
+
+  it('Enter/Space 激活行；修饰键组合与不认识的键不拦截', () => {
+    expect(treeKeyAction(rows, 1, 'Enter')).toEqual({ kind: 'activate' })
+    expect(treeKeyAction(rows, 1, ' ')).toEqual({ kind: 'activate' })
+    expect(treeKeyAction(rows, 1, 'a')).toBeUndefined()
+  })
+})
+
+describe('installSidebarTreeKeyboard（BUG-570）', () => {
+  beforeEach(() => { document.body.innerHTML = '' })
+
+  it('roving tabindex：整棵树在 Tab 序里只占一个位置（选中行）', () => {
+    const { tree, rows } = buildTree()
+    const dispose = installSidebarTreeKeyboard(document)
+    expect(tree.getAttribute('data-company-kbd-tree')).toBe('true')
+    expect(rows.map(row => row.tabIndex)).toEqual([-1, 0, -1])
+    expect(rows[1]!.getAttribute('data-company-kbd-row')).toBe('true')
+    dispose()
+    expect(tree.hasAttribute('data-company-kbd-tree')).toBe(false)
+  })
+
+  it('↑↓ 移动焦点、Enter 点击行（打开会话）、→ 展开工作区', () => {
+    const { rows } = buildTree()
+    const dispose = installSidebarTreeKeyboard(document)
+    let opened = 0
+    rows[1]!.addEventListener('click', () => { opened += 1 })
+    let toggled = 0
+    rows[0]!.addEventListener('click', () => { toggled += 1 })
+
+    rows[1]!.focus()
+    expect(document.activeElement).toBe(rows[1])
+    press(rows[1]!, 'ArrowDown')
+    expect(document.activeElement).toBe(rows[2])
+    press(rows[2]!, 'ArrowUp')
+    expect(document.activeElement).toBe(rows[1])
+    press(rows[1]!, 'Enter')
+    expect(opened).toBe(1)
+    rows[0]!.focus()
+    press(rows[0]!, 'ArrowLeft')
+    expect(toggled).toBe(1)
+    dispose()
+  })
+
+  it('搜索结果行（无 data-row-key）同样可键盘打开；行内按钮的按键不归树', () => {
+    const tree = document.createElement('div')
+    tree.setAttribute('role', 'tree')
+    const first = document.createElement('div')
+    first.setAttribute('role', 'treeitem')
+    first.className = 'a6BzpG_searchResultRow'
+    const second = first.cloneNode(true) as HTMLDivElement
+    tree.append(first, second)
+    document.body.append(tree)
+    const dispose = installSidebarTreeKeyboard(document)
+    let opened = 0
+    first.addEventListener('click', () => { opened += 1 })
+    expect(first.tabIndex).toBe(0)
+    first.focus()
+    press(first, 'Enter')
+    expect(opened).toBe(1)
+
+    const inner = document.createElement('button')
+    second.append(inner)
+    inner.focus()
+    press(inner, 'ArrowDown')
+    expect(document.activeElement).toBe(inner)
+    dispose()
+  })
+
+  it('非公司侧栏的树（JsonTree/子代理谱系）不被接管', () => {
+    const tree = document.createElement('div')
+    tree.setAttribute('role', 'tree')
+    const row = document.createElement('div')
+    row.setAttribute('role', 'treeitem')
+    tree.append(row)
+    document.body.append(tree)
+    const dispose = installSidebarTreeKeyboard(document)
+    expect(tree.hasAttribute('data-company-kbd-tree')).toBe(false)
+    expect(row.hasAttribute('data-company-kbd-row')).toBe(false)
+    dispose()
+  })
+
+  it('syncRovingTabIndex 对空树返回 undefined、不抛', () => {
+    const empty = document.createElement('div')
+    expect(syncRovingTabIndex(empty)).toBeUndefined()
+  })
+})

@@ -2054,6 +2054,52 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   text-align: center;
   pointer-events: none;
 }
+
+/* BUG-570：侧栏树接入 roving tabindex 后的焦点环。行本身没有 vendor 的 :focus 样式，
+   这里补可见焦点；行内「… / +」按钮只在悬停时 display，行获得焦点时也显形，
+   否则键盘用户无法触达重命名/归档/置顶。 */
+[data-company-kbd-tree] [role='treeitem']:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+  border-radius: var(--dsw-radius-xs);
+}
+[data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions'] {
+  display: inline-flex;
+}
+
+/* BUG-571：390px 下设置弹窗两栏不塌，内容列只剩 154px（一字一行）。
+   窄视口改单列：导航压到顶部成横向条，内容列吃满面板（390 下 342px，正文内宽 310px）。 */
+@media (max-width: 480px) {
+  [data-shortcut-modal='settings'] {
+    flex-direction: column;
+    width: calc(100vw - 24px);
+    height: min(calc(100vh - 24px), 800px);
+  }
+  [data-shortcut-modal='settings'] > nav {
+    flex: none;
+    width: 100%;
+    padding: 10px 8px 0;
+    gap: 8px;
+  }
+  [data-shortcut-modal='settings'] > nav > div:last-child {
+    flex-direction: row;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  [data-shortcut-modal='settings'] > nav button {
+    flex: none;
+    height: 36px;
+    padding: 6px 12px;
+  }
+  [data-shortcut-modal='settings'] > nav + div {
+    flex: 1;
+    min-height: 0;
+  }
+  [data-shortcut-modal='settings'] > nav + div > div:last-child {
+    padding: 0 16px 16px;
+  }
+}
 `
 
 
