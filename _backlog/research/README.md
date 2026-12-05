@@ -60,7 +60,8 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
-| [ui-ux-change-regression-prevention](ui-ux-change-regression-prevention/README.md) | 已定性 | 2026-12-05 | 纵深复盘四轮 UI/UX 大改及 Wave 1–3 后逃逸 `BUG-544..574`，给出零 gate 膨胀的四层防回归方案 |
+
+（2026-12-05 ui-ux-change-regression-prevention 随 UI/UX 变更防回归四层体系落地及独立盲审收口迁入[研究归档](../_archive/research/README.md)。）
 
 （2026-12-05 post-ux-bug-leakage-anatomy 随防线重构 Wave 1–3 全部三张问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 

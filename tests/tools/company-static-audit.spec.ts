@@ -640,5 +640,79 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
       },
     )
     expect(goodClientSeams.violations).toEqual([])
+
+    const branchEdgeSeams = runVirtual(
+      'packages/company-pack/src/client/branch-edge-seams.ts',
+      `
+        const okDate = new Date()
+        const okCtorProp = new ({ M: Map }.M)()
+        const cappedMap = new Map()
+        const cappedSet = new Set()
+        declare function makeResourceFailure(msg: string, key?: string): Error
+        export function wire(scoped: any, ctx: any) {
+          scoped.slots.register({ name: 'main', key: 'a' }, () => null)
+          scoped.slots.register({ name: 'main', key: 'b' }, () => null)
+          scoped.resources.register({
+            protocol: 'ok-key',
+            other: 1,
+            open: async function* () {
+              const error = new Error('shorthand')
+              yield { ok: true, value: 1 }
+              yield { ok: false, error: { companyKey: 'k.a' } }
+              yield { ok: false, error: { details: { code: 1 } } }
+              yield { ok: false, error: { message: 'bad' } }
+              yield { ok: false, error: makeResourceFailure('missing-key') }
+              yield { ok: false, error }
+              const companyKey = 'k.short'
+              yield { ok: false, error: { companyKey } }
+              yield undefined
+              return ctx.locale.bind('safe-outside-open-check-still-caught')
+            },
+          })
+          return { okDate, okCtorProp, cappedMap, cappedSet }
+        }
+      `,
+      {
+        baselines: {
+          clientRawSlotRegisterAllowlist: { 'packages/company-pack/src/client/branch-edge-seams.ts': 2 },
+          clientTopLevelCollectionAllowlist: { 'packages/company-pack/src/client/branch-edge-seams.ts': 2 },
+        },
+      },
+    )
+    expect(branchEdgeSeams.violations.filter(v => v.rule === 'R5:raw-slot-register')).toHaveLength(0)
+    expect(branchEdgeSeams.violations.filter(v => v.rule === 'R5:no-client-module-singleton')).toHaveLength(0)
+    expect(branchEdgeSeams.violations.filter(v => v.rule === 'R5:no-resource-static-t')).toHaveLength(4)
+
+    const ownerExemptSeams = runVirtual(
+      'packages/company-pack/src/client/wiring/company-slot-register.ts',
+      `
+        export function registerCompanySlot(ctx: any, def: any, comp: any) {
+          return ctx.slots.register(def, comp)
+        }
+      `,
+      { baselines: { clientRawSlotRegisterAllowlist: {} } },
+    )
+    expect(ownerExemptSeams.violations.filter(v => v.rule === 'R5:raw-slot-register')).toHaveLength(0)
+
+    const overCapSeams = runVirtual(
+      'packages/company-pack/src/client/over-cap-seams.ts',
+      `
+        const m1 = new Map()
+        const m2 = new Map()
+        export function wire(scoped: any) {
+          scoped.slots.register({ name: 'a', key: '1' }, () => null)
+          scoped.slots.register({ name: 'b', key: '2' }, () => null)
+          return [m1, m2]
+        }
+      `,
+      {
+        baselines: {
+          clientRawSlotRegisterAllowlist: { 'packages/company-pack/src/client/over-cap-seams.ts': 1 },
+          clientTopLevelCollectionAllowlist: { 'packages/company-pack/src/client/over-cap-seams.ts': 1 },
+        },
+      },
+    )
+    expect(overCapSeams.violations.filter(v => v.rule === 'R5:raw-slot-register')).toHaveLength(1)
+    expect(overCapSeams.violations.filter(v => v.rule === 'R5:no-client-module-singleton')).toHaveLength(1)
   })
 })

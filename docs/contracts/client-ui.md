@@ -33,9 +33,11 @@
   - `ux/workshop-sessions.ts`（`#wk-hidden-workshop-rows` 动态 `<style>` 藏侧栏会话行 + `localStorage` 缓存）：临时隐藏 HQ 内嵌培养工坊会话；**退役条件** = 上游 DSH 原生支持隐藏或 ephemeral 内嵌会话标志。
   - `ui/Brand.tsx` + `ui/styles.ts`（`DreamTeamHeroMark` 以 `:has() + span { display: none }` 隐藏上游默认标语）：**退役条件** = 上游 DSH 提供官方 `conversation.hero.brand.subtitle` 替换槽。
   - **client 行为补丁（BUG-569..573）**：`wiring/` 四模块 + `styles.ts` 窄屏块；退役/证据 = [Note](../../notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md)
-- **分段控件与滚动壳**：`[role="tablist"]`（`SegmentedControl`）不得自身承担 `overflow-x: auto`——滑块宽度按 `clientWidth` 计算，容器收窄后会与选中项错位；横向滚动由 `.wk-tablist-scroll` 包裹层承担，`[role="tablist"]` 保持固有 `inline-grid` 宽度。由 `client-css.spec.ts` 与 `cdp-probe.mjs --audit-layout`（`hq-segments`/`hub-bar`）强守。
+- **分段控件与滚动壳**：`[role="tablist"]`（`SegmentedControl`）禁自设 `overflow-x: auto`——滑块按 `clientWidth` 定位，须由 `.wk-tablist-scroll` 包裹层滚动（`client-css` 与 `cdp-probe` 强守）。
 - **公司视图的会话隔离判据**（沿父链判公司根、归档展开、工作区 `cwd` 收口）见 [Note](../../notes/implemented/architecture/2026-12-05-company-view-isolation-lineage-and-workspace.md)。
-- **设计语言对齐**：禁 `dockkit-float` 穿透、禁藏原生输入框、禁培养/策略 `useSyncExternalStore`、禁裸十六进制色值/`--dsw-alias-bg-layer-2`/`<select>`/未令牌圆角，统一 `0.5px` 边框与 `<= 500` 字重；由 `tests/client/ui/client-css.spec.ts` 与 `cdp-probe.mjs --audit-layout` 强守。
+- **设计语言对齐**：禁 `dockkit-float` 穿透、禁藏原生输入框、禁培养/策略 `useSyncExternalStore`、
+  禁裸十六进制色值/`--dsw-alias-bg-layer-2`/`<select>`/未令牌圆角，统一 `0.5px` 边框与 `<= 500` 字重；
+  见 [ui-defense Note](../../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md) 与 [6 轴 UI 完成定义](../../.agents/skills/company-ui-change-definition/SKILL.md)。
 
 ## 4. 投影数据流、错误回传与双语
 
