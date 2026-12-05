@@ -3,23 +3,28 @@
  *
  * Eliminates "self-consistent hallucination stubs" (`as never` / `as unknown as` / invented field
  * names like `data.callId` or `parentSessionId` / unbound `vi.fn()` hiding `this`-sensitive class
- * methods) by anchoring directly to upstream `vendor/dsh` exported types:
+ * methods) by anchoring directly to upstream `vendor/dsh` exported types (`SessionEventMap`,
+ * `TurnEndReason`, `SessionId`, `SessionSeq`):
  * - Real v4 `SessionEvent` builders (`tool/call`, `tool/result` with `data.message.toolCallId`,
- *   timed `ask_user_question` `{ pending: true }`, `user/message` `user-question-reply`,
- *   `approval/asked`, `approval/decided`, `turn/end`, numeric `time`, fork `inheritedEventCount`);
- * - Real client `SessionSummary` (`parentId`, NEVER `parentSessionId`) & `SessionListState`;
+ *   timed `ask_user_question` `{ pending: true }`, flat `user/message` `user-question-reply`,
+ *   `approval/asked`, `approval/decided`, `turn/end` with full `TurnEndReason`,
+ *   `deliverables/presented` with `{ turn, callId, files }`, numeric `time`, fork `inheritedEventCount`);
  * - Real `this`-sensitive `Session` prototype stub (`rename()` throws `TypeError` when detached);
  * - Real `SessionManager` subagent contract stub (rejects bare unloaded `childId` with
  *   `sessions.retain: unknown session`, requiring `{ parentSessionId, childSessionId, mode }`).
  *
+ * Client `SessionSummary` (`parentId`) & `SessionListState` builders live in
+ * `tests/support/dsh-client-contract-fixtures.ts` to avoid client/host Cordis `Context.sessions`
+ * declaration-merge collisions.
+ *
  * Zero `as never`, zero `as unknown as`, zero `as any`.
  */
-import type { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
+import type { SessionId, SessionSeq, TurnEndReason } from '@deepseek-ai/dsh-session/types'
 
-/** Minimal real DSH v4 event envelope consumed by attention/pulse/cultivation/turn-tail parsers. */
-export interface RealV4EventEnvelope<TType extends string = string, TData extends Record<string, unknown> = Record<string, unknown>> {
+/** Minimal real DSH v4 event envelope with typed `type` and `data` payload. */
+export interface RealV4EventEnvelope<TType extends string = string, TData extends object = Record<string, unknown>> {
   readonly type: TType
-  readonly seq: number
+  readonly seq: SessionSeq
   readonly time: number
   readonly data: TData
 }
@@ -32,6 +37,14 @@ export function asSessionSeq(raw: number): SessionSeq {
   return raw as SessionSeq
 }
 
+export interface V4ToolCallData {
+  readonly turn: number
+  readonly step: number
+  readonly callId: string
+  readonly name: string
+  readonly arguments: string
+}
+
 export function v4ToolCallEvent(input: {
   readonly seq: number
   readonly time?: number
@@ -40,10 +53,10 @@ export function v4ToolCallEvent(input: {
   readonly callId: string
   readonly name: string
   readonly arguments?: string | Record<string, unknown>
-}): RealV4EventEnvelope<'tool/call'> {
+}): RealV4EventEnvelope<'tool/call', V4ToolCallData> {
   return {
     type: 'tool/call',
-    seq: input.seq,
+    seq: asSessionSeq(input.seq),
     time: input.time ?? Date.parse('2026-12-05T00:00:00Z') + input.seq * 1_000,
     data: {
       turn: input.turn ?? 1,
@@ -55,6 +68,21 @@ export function v4ToolCallEvent(input: {
         : JSON.stringify(input.arguments ?? {}),
     },
   }
+}
+
+export interface V4ToolResultData {
+  readonly turn: number
+  readonly step: number
+  readonly message: {
+    readonly id: string
+    readonly role: 'tool'
+    readonly source: { readonly kind: 'tool'; readonly callId: string }
+    readonly toolCallId: string
+    readonly isError: boolean
+    readonly content: readonly { readonly type: 'text'; readonly text: string }[]
+  }
+  readonly error?: { readonly name: string; readonly code: string; readonly reason?: string }
+  readonly meta?: unknown
 }
 
 /**
@@ -72,18 +100,19 @@ export function v4ToolResultEvent(input: {
   readonly pending?: boolean
   readonly error?: { readonly name: string; readonly code: string; readonly reason?: string }
   readonly meta?: unknown
-}): RealV4EventEnvelope<'tool/result'> {
+}): RealV4EventEnvelope<'tool/result', V4ToolResultData> {
   const textPayload = input.pending === true
     ? JSON.stringify({ pending: true, message: input.text ?? 'waiting for user' })
     : (input.text ?? 'ok')
   return {
     type: 'tool/result',
-    seq: input.seq,
+    seq: asSessionSeq(input.seq),
     time: input.time ?? Date.parse('2026-12-05T00:00:00Z') + input.seq * 1_000,
     data: {
       turn: input.turn ?? 1,
       step: input.step ?? 1,
       message: {
+        id: `msg-tool-${String(input.seq)}`,
         role: 'tool',
         source: { kind: 'tool', callId: input.toolCallId },
         toolCallId: input.toolCallId,
@@ -96,25 +125,41 @@ export function v4ToolResultEvent(input: {
   }
 }
 
-/** Real DSH v4 `user/message` carrying a late `user-question-reply` settlement (`BUG-432`). */
+export interface V4UserQuestionReplyData {
+  readonly id: string
+  readonly role: 'user'
+  readonly source: { readonly kind: 'user-question-reply'; readonly callId: string; readonly outcome: 'answered' }
+  readonly content: readonly { readonly type: 'text'; readonly text: string }[]
+}
+
+/**
+ * Real DSH v4 `user/message` carrying a late `user-question-reply` settlement (`BUG-432`).
+ * Anchored directly to upstream `SessionEventMap['user/message'] = UserMessage` (flat `data.content`,
+ * NO `data.message` wrapper).
+ */
 export function v4UserQuestionReplyEvent(input: {
   readonly seq: number
   readonly time?: number
   readonly callId: string
   readonly text?: string
-}): RealV4EventEnvelope<'user/message'> {
+}): RealV4EventEnvelope<'user/message', V4UserQuestionReplyData> {
   return {
     type: 'user/message',
-    seq: input.seq,
+    seq: asSessionSeq(input.seq),
     time: input.time ?? Date.parse('2026-12-05T00:00:00Z') + input.seq * 1_000,
     data: {
+      id: `msg-user-reply-${String(input.seq)}`,
+      role: 'user',
       source: { kind: 'user-question-reply', callId: input.callId, outcome: 'answered' },
-      message: {
-        role: 'user',
-        content: [{ type: 'text', text: input.text ?? 'Approved' }],
-      },
+      content: [{ type: 'text', text: input.text ?? 'Approved' }],
     },
   }
+}
+
+export interface V4ApprovalAskedData {
+  readonly id: string
+  readonly toolName: string
+  readonly reason?: string
 }
 
 export function v4ApprovalAskedEvent(input: {
@@ -123,10 +168,10 @@ export function v4ApprovalAskedEvent(input: {
   readonly id: string
   readonly toolName: string
   readonly reason?: string
-}): RealV4EventEnvelope<'approval/asked'> {
+}): RealV4EventEnvelope<'approval/asked', V4ApprovalAskedData> {
   return {
     type: 'approval/asked',
-    seq: input.seq,
+    seq: asSessionSeq(input.seq),
     time: input.time ?? Date.parse('2026-12-05T00:00:00Z') + input.seq * 1_000,
     data: {
       id: input.id,
@@ -136,15 +181,20 @@ export function v4ApprovalAskedEvent(input: {
   }
 }
 
+export interface V4ApprovalDecidedData {
+  readonly id: string
+  readonly outcome: 'allowed-once' | 'rejected' | 'cancelled'
+}
+
 export function v4ApprovalDecidedEvent(input: {
   readonly seq: number
   readonly time?: number
   readonly id: string
   readonly outcome?: 'allowed-once' | 'rejected' | 'cancelled'
-}): RealV4EventEnvelope<'approval/decided'> {
+}): RealV4EventEnvelope<'approval/decided', V4ApprovalDecidedData> {
   return {
     type: 'approval/decided',
-    seq: input.seq,
+    seq: asSessionSeq(input.seq),
     time: input.time ?? Date.parse('2026-12-05T00:00:00Z') + input.seq * 1_000,
     data: {
       id: input.id,
@@ -153,36 +203,61 @@ export function v4ApprovalDecidedEvent(input: {
   }
 }
 
+export interface V4TurnEndData {
+  readonly turn: number
+  readonly reason: TurnEndReason
+}
+
+/**
+ * Real DSH v4 `turn/end` event anchored to upstream `TurnEndReason` (`SessionEventMap['turn/end']`).
+ */
 export function v4TurnEndEvent(input: {
   readonly seq: number
   readonly time?: number
   readonly turn?: number
-  readonly reason?: 'completed' | 'aborted' | 'interrupted' | 'error'
-}): RealV4EventEnvelope<'turn/end'> {
+  readonly reason?: TurnEndReason
+}): RealV4EventEnvelope<'turn/end', V4TurnEndData> {
   return {
     type: 'turn/end',
-    seq: input.seq,
+    seq: asSessionSeq(input.seq),
     time: input.time ?? Date.parse('2026-12-05T00:00:00Z') + input.seq * 1_000,
     data: {
       turn: input.turn ?? 1,
-      reason: { kind: input.reason ?? 'completed' },
+      reason: input.reason ?? { kind: 'completed' },
     },
   }
 }
 
+export interface V4PresentedFile {
+  readonly path: string
+  readonly description?: string
+}
+
+export interface V4DeliverablesPresentedData {
+  readonly turn: number
+  readonly callId: string
+  readonly files: readonly V4PresentedFile[]
+}
+
+/**
+ * Real DSH v4 `deliverables/presented` event anchored to upstream
+ * `vendor/dsh/packages/deliverables/tool-present/src/types.ts` (`{ turn, callId, files }`).
+ */
 export function v4DeliverablesPresentedEvent(input: {
   readonly seq: number
   readonly time?: number
-  readonly path: string
-  readonly label?: string
-}): RealV4EventEnvelope<'deliverables/presented'> {
+  readonly turn?: number
+  readonly callId?: string
+  readonly files: readonly V4PresentedFile[]
+}): RealV4EventEnvelope<'deliverables/presented', V4DeliverablesPresentedData> {
   return {
     type: 'deliverables/presented',
-    seq: input.seq,
+    seq: asSessionSeq(input.seq),
     time: input.time ?? Date.parse('2026-12-05T00:00:00Z') + input.seq * 1_000,
     data: {
-      path: input.path,
-      label: input.label ?? input.path,
+      turn: input.turn ?? 1,
+      callId: input.callId ?? `call-present-${String(input.seq)}`,
+      files: input.files,
     },
   }
 }

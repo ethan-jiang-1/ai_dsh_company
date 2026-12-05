@@ -136,7 +136,7 @@ async function flushInjectTick(): Promise<void> {
   await new Promise(resolve => setImmediate(resolve))
 }
 
-function emitAgentCreated(host: Context, agent: unknown): void {
+function emitAgentCreated(host: Context, agent: Agent | { readonly ctx: Context }): void {
   ;(host as unknown as { emit(ev: string, payload: unknown): void }).emit('agent/created', { agent })
 }
 

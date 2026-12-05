@@ -239,8 +239,7 @@
     "tests/tools/behavior-eval-cases.spec.ts": 6,
     "tests/tools/behavior-eval.spec.ts": 1,
     "tests/tools/coverage-baseline.spec.ts": 1,
-    "tests/tools/deliverables-audit.spec.ts": 1,
-    "tests/client/tabs/attention-tab.spec.ts": 2
+    "tests/tools/deliverables-audit.spec.ts": 1
   },
   "hostDirectFsAllowlist": [
     "packages/company-pack/src/host/commands/client-diagnostics.ts",

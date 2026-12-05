@@ -60,17 +60,18 @@
 
 ## 4. 资产所有权
 
-- 证据分类与各类归属——定义、与 vendor `snapshots/` 的关系、树的规则唯一家 = [snapshots/README.md](../snapshots/README.md)（正名取舍 = [Note](../notes/implemented/testing/2026-11-30-snapshots-annex-renaming.md)）。
-- `workspace.expected/` **独立编写**（与录制解耦）——防"同一录制既当回放输入又当期望的一致作弊"。
-- `candidate-scan-corpus` 已随真实证据移出产品仓，恢复语料时以 `labels.md` 为判据家。
+- 证据分类与归属唯一家 = [snapshots/README.md](../snapshots/README.md)（[Note](../notes/implemented/testing/2026-11-30-snapshots-annex-renaming.md)）。
+- `workspace.expected/` **独立编写**（与录制解耦），防自证一致作弊。
+- `candidate-scan-corpus` 已移出产品仓，恢复语料时以 `labels.md` 为判据家。
 
 ## 5. 节奏与授权
 
 - 不默认全量：本地按 §2 选最小证据；CI = 结构门禁 + 干净环境差异；pre-push = 免浏览器/免 `DSH_HOME` 的秒级确定性安全网（无条件 `verify` + 按改动面分派，未分类 fail-closed；规则唯一家 = `tools/lib/core/asset-lanes.mjs`）。
 - **真入口面（`client-load` / `preset` / `ui-scene` / `replay`）**：不阻塞 `git push`；改由收口 `pnpm smoke:surface`、触及插件/车道的 macOS CI、每周 `fresh-clone.yml` 与发版前 `pnpm release --verify` 兜底。
 - **执行下限** = 模块阈值（[`vitest.config.ts`](../vitest.config.ts)）+ `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ 全量棘轮 `checks/lib/coverage-baseline.json`（只升不降，新文件 80/70）。
-- **前道防线**：[前道防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [Wave 1 真渲染/CI/Doc-as-Test](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
+- **前道防线**：[前道防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
+- **防线重构**：[Wave 1 真渲染/CI/Doc-as-Test](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) · [Wave 2 真契约/适应度](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md)。
 - **覆盖棘轮与失败类**：`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与收口执行；失败类 = [failure-classes.md](../tests/failure-classes.md)。
 - **tests 的类型面（全量覆盖）**：四套 `tsconfig.test-*.json` 并集覆盖全部 `tests/**/*.spec.{ts,tsx}`（零漏网由 `typecheck-coverage-claim.spec` 用 TS 配置解析器守卫）。
-- **自测轮**（全门禁 sweep + UX 走查 + entry-probe 语义探针）：agent 阶段收口时提案、用户批后跑（2026-10-04 定）；预算按 [policy §P3](./policy.md) 轻任务纪律。
-- **已知未覆盖面**：多人交互/协作 UX（历史真模型探针已退役，判据见 [collaboration-probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写由 `company-root-process.e2e` 承接）。
+- **自测轮**（门禁 sweep + UX 走查 + entry-probe）：阶段收口时提案、用户批后跑；预算按 [policy §P3](./policy.md)。
+- **已知未覆盖面**：多人协作 UX（历史探针已退役，见 [collaboration-probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写由 `company-root-process.e2e` 承接）。

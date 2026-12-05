@@ -1,9 +1,9 @@
 /**
  * Producer-Consumer contract spec driving REAL `vendor/dsh` `SessionStore` +
- * `SessionProjectionRegistry` + `JsonlSessionPersistence` directly into company consumers
- * (`companySessionPulse`, `pendingQuestions`, `session-events`), plus contract proofs for
- * `tests/support/dsh-contract-fixtures.ts` (`this`-sensitive `Session.rename`, cross-session
- * subagent `retain/openSession`, and `SessionSummary.parentId`).
+ * `SessionProjectionRegistry` + `JsonlSessionPersistence` + `foldUserQuestions` directly into
+ * company consumers (`companySessionPulse`, `pendingQuestions`, `session-events`), plus contract
+ * proofs for `tests/support/dsh-contract-fixtures.ts` (`this`-sensitive `Session.rename`,
+ * cross-session subagent `retain/openSession`, and v4 event builder parity with real upstream folds).
  *
  * Proves (keyless, <0.5s, zero `as never`, zero `as unknown as`):
  * 1. Real DSH `Session.append` + `SessionProjectionRegistry` emit real v4 envelopes where
@@ -25,13 +25,15 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createMessage, ToolCallId, type ToolResultMessage, type UserMessage } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore, { SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
 import { ApprovalRequestId } from '../../../vendor/dsh/packages/interaction/user-approval/src/types.ts'
 import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src/index.ts'
+import { foldUserQuestions } from '../../../vendor/dsh/packages/interaction/user-questions/src/projection.ts'
 import {
   COMPANY_SESSION_PULSE_KEY,
+  companySessionPulseDefinition,
   registerCompanySessionPulse,
   type CompanySessionPulseView,
 } from '../../../packages/company-pack/src/host/delegation/company-session-pulse.ts'
@@ -45,6 +47,11 @@ import {
   asSessionId,
   createSubagentContractSessionManager,
   createThisSensitiveSession,
+  v4DeliverablesPresentedEvent,
+  v4ToolCallEvent,
+  v4ToolResultEvent,
+  v4TurnEndEvent,
+  v4UserQuestionReplyEvent,
 } from '../../support/dsh-contract-fixtures.ts'
 
 const tempDirs: string[] = []
@@ -87,6 +94,19 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
     const { ctx, dir } = await bootRealSessionRuntime()
     const session = ctx.sessions.create(SessionId('prod-cons-root'), { meta: { cwd: dir, agentPreset: 'ceo' } })
 
+    // Declare timed ask_user_question schema in request/header (required by upstream foldUserQuestions)
+    session.append('request/header', {
+      header: {
+        config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+        tools: [{
+          name: 'ask_user_question',
+          description: 'Ask brief questions.',
+          parameters: { type: 'object', properties: { questions: { type: 'array' }, timeout: { type: 'integer' } } },
+        }],
+      },
+      reason: 'initial',
+    })
+
     // 1) Timed ask_user_question: tool/call → tool/result({ pending: true }) stays pending, settles ONLY on user-question-reply
     const askId = ToolCallId('call-ask-1')
     session.append('tool/call', {
@@ -94,7 +114,7 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
       step: 1,
       callId: askId,
       name: 'ask_user_question',
-      arguments: JSON.stringify({ questions: [{ question: 'Approve release scope?' }] }),
+      arguments: JSON.stringify({ questions: [{ id: 'q1', question: 'Approve release scope?' }] }),
     })
     const timedToolMsg: ToolResultMessage = createMessage({
       role: 'tool',
@@ -115,17 +135,23 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
     expect(isPendingQuestionResult(timedResultEvent.data)).toBe(true)
 
     const afterTimedEvents = session.snapshotEvents()
+    const upstreamPending = foldUserQuestions(afterTimedEvents)
+    expect(upstreamPending.active).toHaveLength(1)
+    expect(upstreamPending.active[0]?.state).toBe('continued')
     expect(pendingQuestions(afterTimedEvents, String(session.id))).toHaveLength(1)
     expect(pulseOf(ctx, session)?.pendingSignoffs).toBe(1)
 
-    // Late user-question-reply settles BOTH pendingQuestions AND companySessionPulse
+    // Late user-question-reply settles upstream foldUserQuestions, pendingQuestions, AND companySessionPulse identically
     const replyMsg: UserMessage = createMessage({
       role: 'user',
       source: { kind: 'user-question-reply', callId: askId, outcome: 'answered' },
-      content: [{ type: 'text', text: 'Yes, ship it.' }],
+      content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['Yes'] }] }) }],
     }) as UserMessage
     const replyEvent = session.append('user/message', replyMsg, { surfaceOp: 'append' })
     expect(questionReplyCallId(replyEvent.data)).toBe('call-ask-1')
+    const upstreamSettled = foldUserQuestions(session.snapshotEvents())
+    expect(upstreamSettled.active).toHaveLength(0)
+    expect(upstreamSettled.settled).toHaveLength(1)
     expect(pendingQuestions(session.snapshotEvents(), String(session.id))).toHaveLength(0)
     expect(pulseOf(ctx, session)?.pendingSignoffs).toBe(0)
 
@@ -224,5 +250,63 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
       mode: 'one-shot',
     })).not.toThrow()
     expect(manager.openedTargets).toHaveLength(1)
+  })
+
+  it('dsh-contract-fixtures 的 v4 事件构造器与真实上游 foldUserQuestions 及 companySessionPulseDefinition 完全同构', () => {
+    const timedHeader: SessionEvent = {
+      seq: SessionSeq(0),
+      type: 'request/header',
+      time: 1_000,
+      data: {
+        header: {
+          config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+          tools: [{
+            name: 'ask_user_question',
+            description: 'Ask brief questions.',
+            parameters: { type: 'object', properties: { questions: { type: 'array' }, timeout: { type: 'integer' } } },
+          }],
+        },
+        reason: 'initial',
+      },
+    }
+    const askCall = v4ToolCallEvent({
+      seq: 1,
+      callId: 'fix-ask-1',
+      name: 'ask_user_question',
+      arguments: { questions: [{ id: 'q1', question: 'Ship v2?', header: 'Scope', options: [{ label: 'Yes', description: 'Ship now' }] }] },
+    })
+    const timedResult = v4ToolResultEvent({ seq: 2, toolCallId: 'fix-ask-1', pending: true })
+    const userReply = v4UserQuestionReplyEvent({
+      seq: 3,
+      callId: 'fix-ask-1',
+      text: JSON.stringify({ answers: [{ id: 'q1', selected: ['Yes'] }] }),
+    })
+    const presented = v4DeliverablesPresentedEvent({ seq: 4, turn: 1, callId: 'fix-pres-1', files: [{ path: 'final.md', description: 'Final' }] })
+    const turnEnd = v4TurnEndEvent({ seq: 5, turn: 1, reason: { kind: 'aborted', reason: { kind: 'user' } } })
+
+    // Flat UserMessage contract: no hallucinated `data.message` wrapper
+    expect('message' in userReply.data).toBe(false)
+    expect(userReply.data.content[0]?.text).toContain('Yes')
+    expect(presented.data.files[0]?.path).toBe('final.md')
+
+    // Real upstream foldUserQuestions MUST recognize open -> continued -> settled on our fixture builders
+    const pendingFold = foldUserQuestions([timedHeader, askCall, timedResult] as readonly SessionEvent[])
+    expect(pendingFold.active).toHaveLength(1)
+    expect(pendingFold.active[0]?.state).toBe('continued')
+    expect(pendingQuestions([askCall, timedResult], 'sess-fix')).toHaveLength(1)
+
+    const settledFold = foldUserQuestions([timedHeader, askCall, timedResult, userReply] as readonly SessionEvent[])
+    expect(settledFold.active).toHaveLength(0)
+    expect(settledFold.settled).toHaveLength(1)
+    expect(pendingQuestions([askCall, timedResult, userReply], 'sess-fix')).toHaveLength(0)
+
+    // Real companySessionPulseDefinition consumes all 5 fixture events cleanly
+    let pulseState = companySessionPulseDefinition.init()
+    for (const ev of [askCall, timedResult, userReply, presented, turnEnd]) {
+      pulseState = companySessionPulseDefinition.apply(pulseState, ev)
+    }
+    expect(pulseState.pendingSignoffIds).toEqual([])
+    expect(pulseState.presentedCount).toBe(1)
+    expect(pulseState.lastTurnEnd).toBe('aborted')
   })
 })

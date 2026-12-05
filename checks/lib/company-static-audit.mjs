@@ -10,18 +10,18 @@
  * - R2 (`no-literal-cjk-or-punct`, blocking): AST check ensuring zero literal CJK strings or JSX text
  *   or hardcoded Chinese joiners (`.join('、'|'；')`) inside `src/client/**` (outside explicit dictionaries),
  *   ratchet in `src/lib/**` and `src/host/**` (host ratchet map; host entry `src/index.ts` included).
- * - R3 (`no-type-escape`, blocking for `undefined/null as never`; baseline for remaining): AST check for
- *   type escapes (`undefined/null as never`, general `as never`, and `JSON.parse(...) as T`).
- * - R4 (`hygiene-ratchet`, blocking ratchet on full scan): Counts silent catches without
- *   `// intentional-fallback:`, JSX `defaultValue=`, and `x === undefined || ...` fail-open guards;
- *   enforces non-increasing caps (`R4_RATCHET_CAPS`) for `silentCatch` and `failOpenUndefined`.
- * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape`, `no-client-module-singleton` & `no-fake-cordis-ctx`, blocking):
- *   Forbids raw `<agent>.ctx.inject(...)` in `src/host/**` outside `for-each-agent.ts` (must use `injectEachAgent`),
- *   forbids escaping the child fiber inside `<ctx>.inject([...], (scoped) => ...)` by calling `<ctx>.effect(...)`,
- *   `<ctx>.on('dispose', ...)`, or passing outer `<ctx>` to `register*(<ctx>, ...)` / `install*(<ctx>, ...)` /
- *   `trackReturnToMain(<ctx>)` instead of `scoped`, forbids module-level mutable state (`let`/`var`) or
- *   `create*Store/Registry/State()` singletons in `src/client/**` (must be created inside `apply(ctx)` or React context),
- *   and forbids hand-rolled `{ inject: fn }` fake Cordis contexts in `tests/host/index/**`.
+ * - R3 (`no-type-escape`, `src-type-escape-ratchet`, `test-type-escape-ratchet`, blocking): AST check
+ *   banning `undefined/null as never` and enforcing non-increasing per-file ratchets (`static-audit-baselines.json`,
+ *   new files = 0) on `src/` `as unknown as` / `Record<string, unknown>` and `tests/` `as never` / `as unknown as`.
+ * - R4 (`hygiene-ratchet`, `silent-promise-catch`, blocking ratchet on full scan): Counts sync silent
+ *   `try/catch` and Promise `.catch(() => {})` / `.catch(() => null|undefined|false|void 0)` without
+ *   `intentional-fallback:`, JSX `defaultValue=`, and `x === undefined || ...` fail-open guards;
+ *   enforces non-increasing caps (`R4_RATCHET_CAPS`, both `silentCatch` and `silentPromiseCatch` = 0).
+ * - R5 (`dual-owner-agent-inject`, `scoped-inject-escape`, `no-client-module-singleton`,
+ *   `no-slot-inject-static-t`, `host-direct-fs`, `frozen-header-read`, `no-fake-cordis-ctx`, blocking):
+ *   Forbids raw `<agent>.ctx.inject(...)`, escaping child fiber inside `inject`, client module singletons,
+ *   slot `inject()` returning static `t` (BUG-483), non-allowlisted `src/host/**` direct `node:fs` imports,
+ *   non-allowlisted `.header.cwd`/`.header.agentPreset` reads, and fake `{ inject }` Cordis contexts.
  */
 // 负例留证 2026-11-28：重构前 `packages/company-pack/src/host/delegation/subagent-retry.ts:119` 留裸 `agent.ctx.inject` →
 //   `FAIL [R5:dual-owner-agent-inject] packages/company-pack/src/host/delegation/subagent-retry.ts:119:19`；改用 `injectEachAgent` 后 → violations=0。
@@ -1164,7 +1164,7 @@ function scanTestsTypeEscapes(root, baselines, violations, metrics, testFiles) {
   for (const absPath of files) {
     const relFile = toPosix(relative(root, absPath))
     const text = readFileSync(absPath, 'utf8')
-    if (!text.includes('as ')) continue
+    if (!/\bas\b/.test(text)) continue
     const sf = ts.createSourceFile(absPath, text, ts.ScriptTarget.Latest, false)
     let fileAsNever = 0
     let fileAsUnknownAs = 0

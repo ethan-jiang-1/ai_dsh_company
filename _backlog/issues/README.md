@@ -6,8 +6,9 @@
 
 | 问题卡 | 状态 | 毕业 | 下一步 |
 |---|---|---|---|
-| [防线重构 Wave 2：消灭「自洽幻觉替身」——真实 DSH 契约工厂、R3/R4/R5 架构适应度函数与热点 Spec 迁真](2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) | 待落地 | 做 | `/goal` 按 Slice 2A→2B→2C 静默自主落地并独立盲审归档 |
 | [防线重构 Wave 3：六维正交世界矩阵、客户端单一作用域缝、双引擎探索纪律与诚实北极星度量](2026-12-05-defense-wave3-six-dim-world-matrix-and-dual-engine-loop.md) | 待落地 | 做 | `/goal` 按 Slice 3A→3B→3C 静默自主落地并连同调研题归档 |
+
+（2026-12-05 防线重构 Wave 2 卡已结归档：零改 `vendor/dsh/`、零增门禁，升级 `company-static-audit.mjs` R3/R4/R5 适应度函数与 `static-audit-baselines.json`（锁零 Promise 静默 `.catch`、`src/`/`tests/` 按文件只降不升棘轮、槽位静态 `t` 拦截并现场根治 `StrategyButton`/`CommandScopeHint` 两处生产级 `BUG-483` 同类缺陷、`host` 裸 `node:fs` 与冻结头白名单），`client-css.spec.ts` 落 TSX AST `<Tag>/<Modal>/<HoverCard>` 特异性守卫；新建 `dsh-contract-fixtures.ts` + `dsh-client-contract-fixtures.ts` 与真 `SessionStore`/`SessionProjectionRegistry`/`foldUserQuestions` Producer-Consumer 回归；Top 6 热点 spec `as never + as unknown as` 压降 `199 → 37`（-81.41%）零丢 `BUG-nnn`；两轮独立只读盲审 APPROVE 0 Blocker；去向 = [Wave 2 实施 Note](../../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md)，卡片见[归档](../_archive/settled_issues/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md)。）
 
 （2026-12-05 防线重构 Wave 1 卡已结归档：零改 `vendor/dsh/`、零增门禁，面板生成器迁入真实 `SlotRenderer` + `mountCounts===1` 真 `keepMounted` 往返重置，双主题全解色 WCAG AA 对比度 + `OpsHub→Attention` 心跳 + 隔离态 `ui-scene` 接入 `ci.yml`/`fresh-clone.yml` 并现场修毕 `styles.ts` 两处浅色对比度违规，落地 `doc-examples-contract.spec.ts` 与 shell 围栏自然语言已摘能力守卫；两轮独立只读盲审 APPROVE 0 Blocker；去向 = [Wave 1 实施 Note](../../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md)，卡片见[归档](../_archive/settled_issues/2026-12-05-defense-wave1-true-renderer-browser-ci-and-doc-as-test.md)。）
 

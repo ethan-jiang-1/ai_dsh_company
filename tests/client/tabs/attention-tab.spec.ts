@@ -21,13 +21,21 @@ import type { SessionPageFace } from '../../../packages/company-pack/src/client/
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
+import {
+  makeSessionHistoryRecord,
+  makeSessionPageOk,
+  makeSessionsHook,
+  makeSessionSummary,
+} from '../../support/dsh-client-contract-fixtures.ts'
+import type { SessionHistoryRecord, SessionPageRequest } from '@deepseek-ai/dsh-api-session-controller/types'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 /** 工作区已就绪的会话桩：本会话有 cwd ⇒ 跨会话扫描不被 fail-closed 拦。 */
-const resolvedSessions = () => (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown =>
-  selector({ byId: { 'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 9 } } })
+const resolvedSessions = () => makeSessionsHook([
+  makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 9 }),
+])
 
 let mounted: Root | null = null
 afterEach(() => {
@@ -36,23 +44,33 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** 按组件真实注入面造 props；`useTabInfo`/`useSessions` 是平台 hook，测试用桩。 */
+/** 按组件真实注入面造 props；`useTabInfo`/`useSessions` 均对齐上游真实合同，杜绝 `Record<string, unknown>` 与 `as unknown as`。 */
 type AttentionTabProps = ComponentProps<typeof AttentionTab>
 
-function props(over: Record<string, unknown> = {}): AttentionTabProps {
+type AttentionTabTestInput =
+  & Partial<Omit<AttentionTabProps, 'sessionId' | 'leadOf' | 'useTabInfo' | 'useWorkspaces'>>
+  & {
+    readonly sessionId?: string
+    readonly leadOf?: (id: string) => string
+    readonly useTabInfo?: () => { readonly tab: { readonly id: string; readonly contentId: string } }
+    readonly useWorkspaces?: <S>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => S) => S
+  }
+
+function props(over: AttentionTabTestInput = {}): AttentionTabProps {
+  const { sessionId, leadOf, ...rest } = over
   const base = {
-    sessionId: asSessionId('session-lead'),
-    useSessions: (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({ byId: {} }),
+    sessionId: asSessionId(sessionId ?? 'session-lead'),
+    useSessions: makeSessionsHook([]),
     useTabInfo: () => ({ tab: { id: 'tab-1', contentId: 'dsh-company-pack/attention' } }),
     floatTab: () => {},
     unfloatTab: () => {},
     openSession: vi.fn(),
-    leadOf: (id: string) => asSessionId(id),
+    leadOf: (id: AttentionTabProps['sessionId']) => asSessionId(leadOf ? leadOf(String(id)) : String(id)),
     follow: async function* (): AsyncIterable<TeamStreamFrame> { /* 空流 */ },
     getPending: () => [] as readonly LivePending[],
-    ...over,
+    ...rest,
   }
-  return base as unknown as AttentionTabProps
+  return base as AttentionTabProps
 }
 
 async function mount(element: ReturnType<typeof createElement>): Promise<HTMLElement> {
@@ -173,24 +191,23 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
 // 跨会话聚合（BUG-292 的 A 路线）：待办是公司级语义，历史那一半要走 `session/page` 读别的会话——
 // `session/follow` 对未打开的会话零帧，所以注入口是 page 面而不是 follow。
 describe('待办页签：跨会话挂起项（BUG-292）', () => {
-  const sessionsById = {
-    'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 2 },
-    'session-cfo': { id: 'session-cfo', cwd: '/ws', updatedAt: 1 },
-  }
-  const useSessionsStub = (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown =>
-    selector({ byId: sessionsById })
+  const useSessionsStub = makeSessionsHook([
+    makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 2 }),
+    makeSessionSummary({ id: 'session-cfo', cwd: '/ws', updatedAt: 1 }),
+  ])
 
   it('别的会话里挂着的审批，经 page 面重建后出现在「等你处理」', async () => {
-    const pageHistory = vi.fn(async (request: { maxMessages?: number }) => (request.maxMessages === 1
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
       // 探游标：返回末条 seq；正式页返回那条挂起审批。
-      ? { ok: true as const, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 9, time: 1, data: {} } }], hasMore: false } }
-      : {
-        ok: true as const,
-        value: {
-          records: [{ type: 'event', event: { type: 'approval/asked', seq: 9, time: 1_000, data: { id: 'x1', toolName: 'request_signoff', reason: '折扣线双签' } } }],
-          hasMore: false,
-        },
-      }))
+      ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
+      : makeSessionPageOk([
+        makeSessionHistoryRecord({
+          type: 'approval/asked',
+          seq: 9,
+          time: 1_000,
+          data: { id: 'x1', toolName: 'request_signoff', reason: '折扣线双签' },
+        }),
+      ])))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
     expect(pageHistory, '候选应被读到').toHaveBeenCalled()
@@ -210,15 +227,13 @@ describe('待办页签：跨会话挂起项（BUG-292）', () => {
 // 这两条是这一族唯一能被用户看见的地方——面板必须自己说出来。
 // 负例留证 2026-11-22：把空态改回无条件渲染后 `vitest run tests/client/tabs/attention-tab.spec.ts` 1 failed（全失败仍说「没有等你的事」）；还原后 10/10 绿。BUG-305
 describe('AttentionTab · 历史读取的边界（BUG-305）', () => {
-  const sessionsById = {
-    'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 3 },
-    'session-cfo': { id: 'session-cfo', cwd: '/ws', updatedAt: 1 },
-  }
-  const useSessionsStub = (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown =>
-    selector({ byId: sessionsById })
+  const useSessionsStub = makeSessionsHook([
+    makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 3 }),
+    makeSessionSummary({ id: 'session-cfo', cwd: '/ws', updatedAt: 1 }),
+  ])
 
   it('全部会话读失败 ⇒ 出现错误行，且不说「没有等你的事」', async () => {
-    const pageHistory = vi.fn(async () => ({ ok: false as const, error: { message: 'gateway unavailable' } }))
+    const pageHistory = vi.fn<SessionPageFace>(async () => ({ ok: false as const, error: { message: 'gateway unavailable' } }))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
     expect(host.textContent).toContain('历史读不到')
@@ -227,9 +242,9 @@ describe('AttentionTab · 历史读取的边界（BUG-305）', () => {
   })
 
   it('窗口拿满一页 ⇒ 出现「只扫描了最近 N 条」提示', async () => {
-    const pageHistory = vi.fn(async (request: { maxMessages?: number }) => (request.maxMessages === 1
-      ? { ok: true as const, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 9, time: 1, data: {} } }], hasMore: false } }
-      : { ok: true as const, value: { records: [], hasMore: true } }))
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
+      ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
+      : makeSessionPageOk([], true)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
     expect(host.textContent).toContain('只扫描了最近')
@@ -241,15 +256,18 @@ describe('AttentionTab · 历史读取的边界（BUG-305）', () => {
 // 负例留证 2026-11-22：fail-open 过滤下 page 面会被调用并渲染别的 workspace 的审批（越界）。BUG-323
 describe('AttentionTab · cwd 未解析时不跨工作区（BUG-323）', () => {
   it('cwd 缺失 ⇒ 不扫候选、出「工作区还没就绪」提示，且看不到其它工作区的审批', async () => {
-    const byId = {
-      'session-lead': { id: 'session-lead' },
-      'session-other-ws': { id: 'session-other-ws', cwd: '/other-ws', updatedAt: 1 },
-    }
-    const useSessionsStub = (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown => selector({ byId })
-    const pageHistory = vi.fn(async () => ({
-      ok: true as const,
-      value: { records: [{ type: 'event', event: { type: 'approval/asked', seq: 1, time: 1_000, data: { id: 'x', toolName: 'request_signoff', reason: '别的 workspace 的审批' } } }], hasMore: false },
-    }))
+    const useSessionsStub = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead' }),
+      makeSessionSummary({ id: 'session-other-ws', cwd: '/other-ws', updatedAt: 1 }),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([
+      makeSessionHistoryRecord({
+        type: 'approval/asked',
+        seq: 1,
+        time: 1_000,
+        data: { id: 'x', toolName: 'request_signoff', reason: '别的 workspace 的审批' },
+      }),
+    ]))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
     expect(pageHistory).not.toHaveBeenCalled()
@@ -263,12 +281,14 @@ describe('AttentionTab · cwd 未解析时不跨工作区（BUG-323）', () => {
 // 负例留证 2026-11-22：`approvalsCapped` 恒 0 后「审批流被截」用例 failure —— BUG-320
 // 三处上限都要在面板上说出来，并且有边界时不许说「没有等你的事」。
 describe('AttentionTab · 注意力管线的边界', () => {
-  const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`s${String(i)}`, { id: `s${String(i)}`, cwd: '/ws', updatedAt: i }]))
+  const many = (n: number) => Array.from({ length: n }, (_, i) => makeSessionSummary({ id: `s${String(i)}`, cwd: '/ws', updatedAt: i }))
 
   it('候选被截 ⇒ 诚实说明另有 N 个历史会话未展开（BUG-318）', async () => {
-    const useSessionsStub = (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown =>
-      selector({ byId: { 'session-lead': { id: 'session-lead', cwd: '/ws' }, ...many(25) } })
-    const pageHistory = vi.fn(async () => ({ ok: true as const, value: { records: [], hasMore: false } }))
+    const useSessionsStub = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws' }),
+      ...many(25),
+    ])
+    const pageHistory = vi.fn<SessionPageFace>(async () => makeSessionPageOk([]))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
     expect(host.textContent).toContain('历史会话未展开')
@@ -287,12 +307,19 @@ describe('AttentionTab · 注意力管线的边界', () => {
 describe('AttentionTab · 审批流被截的信号（BUG-320）', () => {
   // 负例留证 2026-11-23：把文案改回只写「审批」后本用例 failure（问询被截时说成审批）。BUG-330
   it('历史重建里某会话超 5 条 ⇒ 「还有 N 条待你处理的事项未显示」（BUG-330）', async () => {
-    const byId = { 'session-lead': { id: 'session-lead', cwd: '/ws' }, 'session-x': { id: 'session-x', cwd: '/ws', updatedAt: 1 } }
-    const useSessionsStub = (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown => selector({ byId })
-    const asked = Array.from({ length: 6 }, (_, i) => ({ type: 'event', event: { type: 'approval/asked', seq: i + 1, time: 1000 + i, data: { id: `a${String(i)}`, toolName: 'bash', reason: 'r' } } }))
-    const pageHistory = vi.fn(async (request: { maxMessages?: number }) => (request.maxMessages === 1
-      ? { ok: true as const, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 9, time: 1, data: {} } }], hasMore: false } }
-      : { ok: true as const, value: { records: asked, hasMore: false } }))
+    const useSessionsStub = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws' }),
+      makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1 }),
+    ])
+    const asked = Array.from({ length: 6 }, (_, i) => makeSessionHistoryRecord({
+      type: 'approval/asked',
+      seq: i + 1,
+      time: 1000 + i,
+      data: { id: `a${String(i)}`, toolName: 'bash', reason: 'r' },
+    }))
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
+      ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
+      : makeSessionPageOk(asked)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
     expect(host.textContent).toContain('条待你处理的事项未显示')
@@ -303,12 +330,19 @@ describe('AttentionTab · 审批流被截的信号（BUG-320）', () => {
 // 负例留证 2026-11-23：重建只认审批后 `vitest run tests/client/tabs/attention-tab.spec.ts` 1 failed（刷新后问询消失）。BUG-319
 describe('AttentionTab · 问询从历史重建（BUG-319）', () => {
   it('别的会话里未答的问询 ⇒ 出现在「等你处理」', async () => {
-    const byId = { 'session-lead': { id: 'session-lead', cwd: '/ws' }, 'session-x': { id: 'session-x', cwd: '/ws', updatedAt: 1 } }
-    const useSessionsStub = (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown => selector({ byId })
-    const events = [{ type: 'event', event: { type: 'tool/call', seq: 2, time: 1000, data: { callId: 'c1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: '刷新后还在吗？' }] }) } } }]
-    const pageHistory = vi.fn(async (request: { maxMessages?: number }) => (request.maxMessages === 1
-      ? { ok: true as const, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 9, time: 1, data: {} } }], hasMore: false } }
-      : { ok: true as const, value: { records: events, hasMore: false } }))
+    const useSessionsStub = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws' }),
+      makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1 }),
+    ])
+    const events = [makeSessionHistoryRecord({
+      type: 'tool/call',
+      seq: 2,
+      time: 1000,
+      data: { callId: 'c1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: '刷新后还在吗？' }] }) },
+    })]
+    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
+      ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
+      : makeSessionPageOk(events)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
     expect(host.textContent).toContain('刷新后还在吗')
@@ -320,14 +354,16 @@ describe('AttentionTab · 问询从历史重建（BUG-319）', () => {
 // 边界组合矩阵：六个边界 × {空 / 有项}，每种组合下
 // 「提示行出现」且「空态被压住」。这是上一轮漏掉的形状——单个边界对、组合起来漏。
 describe('AttentionTab · 本会话 capped（BUG-327）', () => {
-  const readyById = { 'session-lead': { id: 'session-lead', cwd: '/ws' }, 'session-x': { id: 'session-x', cwd: '/ws', updatedAt: 1 } }
-  const stub = (byId: Record<string, unknown>) => (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown => selector({ byId })
+  const readyRows = [
+    makeSessionSummary({ id: 'session-lead', cwd: '/ws' }),
+    makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1 }),
+  ]
   const ask = (time: number) => ({ type: 'approval/asked', time, data: { id: `a${String(time)}`, toolName: 'bash', reason: 'r' } })
 
   it('本会话 6 条挂起审批被截 ⇒ 提示「还有 N 条待你处理的事项未显示」且压住空态', async () => {
     const six = Array.from({ length: 6 }, (_, i) => ask(1000 + i))
     const follow = async function* (): AsyncIterable<TeamStreamFrame> { yield { kind: 'history' as const, events: six } }
-    const host = await mount(createElement(AttentionTab, props({ follow, useSessions: stub(readyById) })))
+    const host = await mount(createElement(AttentionTab, props({ follow, useSessions: makeSessionsHook(readyRows) })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
     expect(host.textContent).toContain('条待你处理的事项未显示')
     expect(host.textContent).not.toContain('没有等你的事——')
@@ -335,11 +371,13 @@ describe('AttentionTab · 本会话 capped（BUG-327）', () => {
 })
 
 describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
-  const readyById = { 'session-lead': { id: 'session-lead', cwd: '/ws' }, 'session-x': { id: 'session-x', cwd: '/ws', updatedAt: 1 } }
-  const stub = (byId: Record<string, unknown>) => (selector: (state: { byId: Record<string, unknown> }) => unknown): unknown => selector({ byId })
-  const page = (records: unknown[], hasMore = false) => vi.fn(async (request: { maxMessages?: number }) => (request.maxMessages === 1
-    ? { ok: true as const, value: { records: [{ type: 'event', event: { type: 'turn/start', seq: 9, time: 1, data: {} } }], hasMore: false } }
-    : { ok: true as const, value: { records, hasMore } }))
+  const readyRows = [
+    makeSessionSummary({ id: 'session-lead', cwd: '/ws' }),
+    makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1 }),
+  ]
+  const page = (records: readonly SessionHistoryRecord[], hasMore = false) => vi.fn<SessionPageFace>(async (request: SessionPageRequest) => (request.maxMessages === 1
+    ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
+    : makeSessionPageOk(records, hasMore)))
 
   const expectBoundary = async (element: ReturnType<typeof createElement>, contains: string, absent = '没有等你的事——') => {
     const host = await mount(element)
@@ -353,27 +391,27 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
   })
 
   it('② 候选被截 ⇒ 提示另有 N 个历史会话未展开且压住空态', async () => {
-    const many = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`s${String(i)}`, { id: `s${String(i)}`, cwd: '/ws', updatedAt: i }]))
-    await expectBoundary(createElement(AttentionTab, props({ useSessions: stub({ ...readyById, ...many }), pageHistory: page([]) })), '历史会话未展开', zh['attention.emptyWaiting'])
+    const many = Array.from({ length: 25 }, (_, i) => makeSessionSummary({ id: `s${String(i)}`, cwd: '/ws', updatedAt: i }))
+    await expectBoundary(createElement(AttentionTab, props({ useSessions: makeSessionsHook([...readyRows, ...many]), pageHistory: page([]) })), '历史会话未展开', zh['attention.emptyWaiting'])
   })
 
   it('④ 历史读取失败 ⇒ 错误行且压住空态', async () => {
-    await expectBoundary(createElement(AttentionTab, props({ useSessions: stub(readyById), pageHistory: vi.fn(async () => ({ ok: false as const })) })), '历史读不到')
+    await expectBoundary(createElement(AttentionTab, props({ useSessions: makeSessionsHook(readyRows), pageHistory: vi.fn<SessionPageFace>(async () => ({ ok: false as const })) })), '历史读不到')
   })
 
   it('⑤ 历史窗口被截（hasMore）⇒ 提示「只扫描了最近 N 条」且压住空态', async () => {
-    await expectBoundary(createElement(AttentionTab, props({ useSessions: stub(readyById), pageHistory: page([], true) })), '只扫描了最近')
+    await expectBoundary(createElement(AttentionTab, props({ useSessions: makeSessionsHook(readyRows), pageHistory: page([], true) })), '只扫描了最近')
   })
 
   it('⑥ 本会话事件超窗 ⇒ 提示「只保留最近 N 条」且压住空态', async () => {
     const frames: TeamStreamFrame[] = Array.from({ length: 1001 }, (_, i) => ({ kind: 'history' as const, events: [{ type: 'turn/start', time: i, data: {} }] }))
     const follow = async function* (): AsyncIterable<TeamStreamFrame> { for (const frame of frames) yield frame }
-    await expectBoundary(createElement(AttentionTab, props({ follow, useSessions: stub(readyById) })), '只保留最近')
+    await expectBoundary(createElement(AttentionTab, props({ follow, useSessions: makeSessionsHook(readyRows) })), '只保留最近')
   })
 
   it('⑦ 有边界且 waiting=0 时「等你处理」下不留白，渲染带边界限定的占位提示（BUG-388）', async () => {
-    const many = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`s${String(i)}`, { id: `s${String(i)}`, cwd: '/ws', updatedAt: i }]))
-    const host = await mount(createElement(AttentionTab, props({ useSessions: stub({ ...readyById, ...many }), pageHistory: page([]) })))
+    const many = Array.from({ length: 25 }, (_, i) => makeSessionSummary({ id: `s${String(i)}`, cwd: '/ws', updatedAt: i }))
+    const host = await mount(createElement(AttentionTab, props({ useSessions: makeSessionsHook([...readyRows, ...many]), pageHistory: page([]) })))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
     const boundedEmpty = host.querySelector('[data-attention-empty-bounded]')
     expect(boundedEmpty).not.toBeNull()
@@ -389,14 +427,14 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
     try {
       const registry = createAttentionRegistry()
       const pageHistory = page([])
-      const byIdWithPulse = {
-        'session-lead': { id: 'session-lead', cwd: '/ws', projectionValues: { companySessionPulse: { revision: 1 } } },
-        'session-x': { id: 'session-x', cwd: '/ws', updatedAt: 1, projectionValues: { companySessionPulse: { revision: 1 } } },
-      }
+      const rowsWithPulse = [
+        makeSessionSummary({ id: 'session-lead', cwd: '/ws', projectionValues: { companySessionPulse: { revision: 1 } } }),
+        makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1, projectionValues: { companySessionPulse: { revision: 1 } } }),
+      ]
       const host = await mount(createElement(AttentionTab, props({
         getPending: () => registry.list(),
         subscribePending: (fn: () => void) => registry.subscribe(fn),
-        useSessions: stub(byIdWithPulse),
+        useSessions: makeSessionsHook(rowsWithPulse),
         pageHistory,
       })))
       await act(async () => { await vi.advanceTimersByTimeAsync(0) })
@@ -447,9 +485,9 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
     const now = Date.now()
     const host = await mount(createElement(AttentionTab, props({
       t: tEn,
-      useSessions: (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({
-        byId: { 's-blank-title': { id: 's-blank-title', displayTitle: '   ' } },
-      }),
+      useSessions: makeSessionsHook([
+        makeSessionSummary({ id: 's-blank-title', displayTitle: '   ' }),
+      ]),
       getPending: () => [{
         kind: 'approval' as const,
         sessionId: 's-blank-title',
@@ -483,8 +521,9 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
 describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', () => {
   const tZh = translateWith(zh)
   const tEn = translateWith(en)
-  const readySessions = (selector: (state: { byId: Record<string, unknown> }) => unknown) =>
-    selector({ byId: { 'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 1 } } })
+  const readySessions = makeSessionsHook([
+    makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 1 }),
+  ])
 
   it('zh 空态：标题、等你处理、刚完成', () => {
     const html = renderToStaticMarkup(createElement(AttentionTab, props({ t: tZh, useSessions: readySessions })))
@@ -502,7 +541,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(html).toContain('Just completed')
     assertEnglishUiClean(html, 'AttentionTab empty en')
 
-    const unresolved = (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({ byId: {} })
+    const unresolved = makeSessionsHook([])
     const boundedHtml = renderToStaticMarkup(createElement(AttentionTab, props({ t: tEn, useSessions: unresolved })))
     expect(boundedHtml).toContain('data-attention-empty-bounded')
     expect(boundedHtml).toContain('within the covered boundary')
@@ -520,7 +559,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       { kind: 'question', sessionId: 's-multi', what: multiQ.what, ...(multiQ.whatToken === undefined ? {} : { whatToken: multiQ.whatToken }), ...(multiQ.detail === undefined ? {} : { detail: multiQ.detail }), since: 3_000 },
       { kind: 'question', sessionId: 's-q0', what: missingQ.what, ...(missingQ.whatToken === undefined ? {} : { whatToken: missingQ.whatToken }), since: 4_000 },
     ]
-    const unresolvedSessions = (selector: (state: { byId: Record<string, unknown> }) => unknown) => selector({ byId: {} })
+    const unresolvedSessions = makeSessionsHook([])
     const hostEn = await mount(createElement(AttentionTab, props({ t: tEn, getPending: () => live, useSessions: unresolvedSessions })))
     const textEn = hostEn.textContent ?? ''
     expect(textEn).toContain('(tool name missing)')
@@ -544,21 +583,18 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       { kind: 'approval', sessionId: 's-std', id: 'apr-std', what: '标准会话遗留审批', since: 1_500 },
       { kind: 'question', sessionId: 's-live', id: 'q-live', what: '活跃问询', since: 2_000 },
     ]
-    const useSessions = (selector: (state: {
-      byId: Record<string, unknown>
-      projectionsBySession?: Record<string, { values: Record<string, unknown> } | undefined>
-    }) => unknown) => selector({
-      byId: {
-        'session-lead': { id: 'session-lead', cwd: '/ws', updatedAt: 10 },
-        's-arch': { id: 's-arch', cwd: '/ws', updatedAt: 9 },
-        's-std': { id: 's-std', cwd: '/ws', updatedAt: 9 },
-        's-live': { id: 's-live', cwd: '/ws', updatedAt: 8 },
+    const useSessions = makeSessionsHook(
+      [
+        makeSessionSummary({ id: 'session-lead', cwd: '/ws', updatedAt: 10 }),
+        makeSessionSummary({ id: 's-arch', cwd: '/ws', updatedAt: 9 }),
+        makeSessionSummary({ id: 's-std', cwd: '/ws', updatedAt: 9 }),
+        makeSessionSummary({ id: 's-live', cwd: '/ws', updatedAt: 8 }),
+      ],
+      {
+        's-std': { agentPreset: 'standard' },
       },
-      projectionsBySession: {
-        's-std': { values: { agentPreset: 'standard' } },
-      },
-    })
-    const useWorkspaces = (selector: (s: { readonly archivedSessionIds: readonly string[] }) => unknown) =>
+    )
+    const useWorkspaces = <S,>(selector: (s: { readonly archivedSessionIds: readonly string[] }) => S) =>
       selector({ archivedSessionIds: ['s-arch'] })
     const host = await mount(createElement(AttentionTab, props({
       t: tZh,
@@ -572,54 +608,43 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
   })
 
   // 负例留证 2026-12-05：BUG-535 & BUG-540 —— AttentionTab 用裸 sessionId 调 historyCandidates（subagent 无 cwd ⇒ 误报工作区未就绪）且点跨会话子代理待办传裸 childId ⇒ 抛 unknown session，红；归一 leadId 并传结构化子代理地址后绿。
-  it('BUG-535 & BUG-540：在 subagent 主视图下保留同工作区待办，点击跨会话子代理待办传结构化地址', async () => {
+  it('BUG-535 & BUG-540 & BUG-473：在 subagent 主视图下保留同工作区待办，点击跨会话子代理待办传结构化地址，且强类型夹具锁定上游 parentId 合同', async () => {
     const openSession = vi.fn()
-    const useSessions = (selector: (state: {
-      byId: Record<string, unknown>
-      projectionsBySession?: Record<string, { values: Record<string, unknown> } | undefined>
-    }) => unknown) => selector({
-      byId: {
-        'lead-a': { id: 'lead-a', cwd: '/ws', updatedAt: 20 },
-        'sub-a': { id: 'sub-a', origin: 'subagent', parentId: 'lead-a', updatedAt: 25 },
-        'lead-b': {
-          id: 'lead-b',
-          cwd: '/ws',
-          updatedAt: 10,
-          projectionValues: {
-            subagentCatalog: [{ id: 'child-b', mode: 'continuable', label: 'VP-Eng B' }],
-          },
+    // Compile-time upstream SessionSummary contract proof (BUG-473):
+    // @ts-expect-error upstream SessionSummary uses parentId, never parentSessionId
+    const _invalidParentField = () => makeSessionSummary({ id: 'sub-bad', parentSessionId: asSessionId('lead-a') })
+    void _invalidParentField
+
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'lead-a', cwd: '/ws', updatedAt: 20 }),
+      makeSessionSummary({ id: 'sub-a', origin: 'subagent', parentId: asSessionId('lead-a'), updatedAt: 25 }),
+      makeSessionSummary({
+        id: 'lead-b',
+        cwd: '/ws',
+        updatedAt: 10,
+        projectionValues: {
+          subagentCatalog: [{ id: asSessionId('child-b'), createdAt: 100, mode: 'continuable', label: 'VP-Eng B' }],
         },
-      },
-    })
-    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+      }),
+    ])
+    const pageHistory: SessionPageFace = vi.fn<SessionPageFace>(async (req) => {
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
-        return {
-          ok: true as const,
-          value: {
-            records: [{ type: 'event' as const, event: { seq: 1, type: 'turn/start' as const, time: 100, data: { turn: 1 } } }],
-            hasMore: false,
-          },
-        }
+        return makeSessionPageOk([
+          makeSessionHistoryRecord({ seq: 1, type: 'turn/start', time: 100, data: { turn: 1 } }),
+        ])
       }
       if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-b') {
-        return {
-          ok: true as const,
-          value: {
-            records: [{
-              type: 'event' as const,
-              event: {
-                seq: 1,
-                type: 'approval/asked' as const,
-                time: 200,
-                data: { id: 'apr-child-b', toolName: 'request_signoff', reason: '子代理待批' },
-              },
-            }],
-            hasMore: false,
-          },
-        }
+        return makeSessionPageOk([
+          makeSessionHistoryRecord({
+            seq: 1,
+            type: 'approval/asked',
+            time: 200,
+            data: { id: 'apr-child-b', toolName: 'request_signoff', reason: '子代理待批' },
+          }),
+        ])
       }
-      return { ok: true as const, value: { records: [], hasMore: false } }
-    }) as unknown as SessionPageFace
+      return makeSessionPageOk([])
+    })
 
     const host = await mount(createElement(AttentionTab, props({
       sessionId: 'sub-a',

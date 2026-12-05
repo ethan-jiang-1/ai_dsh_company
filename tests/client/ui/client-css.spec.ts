@@ -489,7 +489,13 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const tagClasses = new Set<string>()
     const overlayClasses = new Set<string>()
     const collectStringLiterals = (node: ts.Node, out: string[]): void => {
-      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      if (
+        ts.isStringLiteral(node)
+        || ts.isNoSubstitutionTemplateLiteral(node)
+        || ts.isTemplateHead(node)
+        || ts.isTemplateMiddle(node)
+        || ts.isTemplateTail(node)
+      ) {
         out.push(node.text)
       }
       ts.forEachChild(node, child => { collectStringLiterals(child, out) })
@@ -531,7 +537,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     ): string[] => {
       const offenders: string[] = []
       for (const rule of rules(css)) {
-        for (const rawSel of rule.selector.split(',')) {
+        for (const rawSel of rule.full.split(',')) {
           const sel = rawSel.trim()
           if (!BARE_SINGLE_CLASS.test(sel)) continue
           if (tags.has(sel) && TONE_PROPS.test(rule.body)) {
@@ -545,8 +551,9 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
       return offenders
     }
 
-    // Negative-control proof: bare single-class Tag/Modal override MUST fail red; >= (0,2,0) passes
+    // Negative-control proof: bare single-class Tag/Modal override (single-line AND multi-line comma) MUST fail red; >= (0,2,0) passes
     expect(findBarePrimitiveOverrideViolations('.wk-session-pulse-tag-outline { color: red; }', tagClasses, overlayClasses)).toHaveLength(1)
+    expect(findBarePrimitiveOverrideViolations('.wk-session-pulse-tag-outline,\n.wk-other { color: red; }', tagClasses, overlayClasses)).toHaveLength(1)
     expect(findBarePrimitiveOverrideViolations('.wk-fake-modal { width: 100%; }', tagClasses, new Set(['.wk-fake-modal']))).toHaveLength(1)
     expect(findBarePrimitiveOverrideViolations(".wk-session-pulse .wk-session-pulse-tag-outline[data-tone='outline'] { color: red; }", tagClasses, overlayClasses)).toEqual([])
     expect(findBarePrimitiveOverrideViolations(".wk-turn-tail-meta [data-tone='info'] { color: blue; }", tagClasses, overlayClasses)).toEqual([])
