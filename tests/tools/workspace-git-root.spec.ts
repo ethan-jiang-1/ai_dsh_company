@@ -1,6 +1,10 @@
-// 负例留证 2026-12-05：把 `scopeWorkspaceGitRoot` 改成 no-op（不建 .git / 不写 .gitignore）⇒ 本文件 BUG-574 的「嵌套盘收口」用例红。BUG-574
-/** dev 公司盘的 git 作用域（BUG-574 的环境侧修复）：自己的 git root + 盘内忽略内容。 */
-import { execFileSync } from 'node:child_process'
+// 负例留证 2026-12-05：把 `planWorkspaceGitRoot` 的 needsInit 判据改成恒 false（或摘掉 `.gitignore` 写入）⇒ 本文件 BUG-574 的用例红。BUG-574
+/**
+ * dev 公司盘的 git 作用域（BUG-574 的环境侧修复）：自己的 git root + 盘内忽略内容。
+ *
+ * 本 spec 用**注入的 git 执行器**钉「建不建仓 / 写不写忽略」的判据（分层守卫禁止 spec 直起子进程）；
+ * 真 git 的端到端由收口车道实跑 `node tools/dev/workspace-git-root.mjs --check` 记录。
+ */
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,31 +12,43 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   isOwnGitRoot,
   mergeGitignore,
+  planWorkspaceGitRoot,
   scopeWorkspaceGitRoot,
   WORKSPACE_GITIGNORE_LINES,
   workspaceGitRootStatus,
 } from '../../tools/dev/workspace-git-root.mjs'
 
-const git = (cwd: string, args: readonly string[]): string =>
-  execFileSync('git', [...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-
 const dirs: string[] = []
-function fixture(): { parent: string; workspace: string } {
-  // macOS 的 /var → /private/var 是 symlink；git 的 --show-toplevel 给 realpath，两侧对齐。
+function workspaceFixture(): { workspace: string } {
   const parent = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-ws-scope-')))
   dirs.push(parent)
   const workspace = join(parent, 'company-workspace')
   mkdirSync(join(workspace, '.dsh-company', 'deliverables', 'm1'), { recursive: true })
   writeFileSync(join(workspace, '.dsh-company', 'deliverables', 'm1', 'meta.md'), 'today: 2026-12-05\n')
-  execFileSync('git', ['init', '-q'], { cwd: parent, stdio: 'ignore' })
-  return { parent, workspace }
+  return { workspace }
+}
+
+/** 假 git：rev-parse 先报父仓，init 之后报公司盘自己；记录调用序列。 */
+function fakeGit(parent: string, workspace: string): { exec: (args: readonly string[], cwd: string) => string, calls: string[] } {
+  const calls: string[] = []
+  let initialized = false
+  return {
+    calls,
+    exec: (args, _cwd) => {
+      const key = args.join(' ')
+      calls.push(key)
+      if (key === 'rev-parse --show-toplevel') return initialized ? workspace : parent
+      if (key === 'init -q') { initialized = true; return '' }
+      throw new Error(`unexpected git call: ${key}`)
+    },
+  }
 }
 
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-describe('mergeGitignore / isOwnGitRoot（BUG-574）', () => {
+describe('mergeGitignore / isOwnGitRoot / planWorkspaceGitRoot（BUG-574）', () => {
   it('缺的行补在末尾，已有内容不动；二次写入幂等', () => {
     const once = mergeGitignore('node_modules/\n')
     expect(once.startsWith('node_modules/\n')).toBe(true)
@@ -46,37 +62,41 @@ describe('mergeGitignore / isOwnGitRoot（BUG-574）', () => {
     expect(isOwnGitRoot('/a', '/a/b')).toBe(false)
     expect(isOwnGitRoot(undefined, '/a/b')).toBe(false)
   })
+
+  it('嵌套盘才建仓；已是自己的根 / 仓外都不建', () => {
+    expect(planWorkspaceGitRoot('/parent', '/parent/company-workspace')).toEqual({ own: false, needsInit: true })
+    expect(planWorkspaceGitRoot('/p/company-workspace', '/p/company-workspace')).toEqual({ own: true, needsInit: false })
+    expect(planWorkspaceGitRoot(undefined, '/p/company-workspace')).toEqual({ own: false, needsInit: false })
+  })
 })
 
 describe('scopeWorkspaceGitRoot（BUG-574）', () => {
-  it('嵌套盘 ⇒ 变成自己的 git root；盘内内容被忽略；父仓库不变', () => {
-    const { parent, workspace } = fixture()
-    expect(git(workspace, ['rev-parse', '--show-toplevel'])).toBe(parent)
-
-    const result = scopeWorkspaceGitRoot(workspace)
+  it('嵌套盘 ⇒ 建仓 + 写忽略；盘内内容被忽略由固定行保证', () => {
+    const { workspace } = workspaceFixture()
+    const git = fakeGit('/parent', workspace)
+    const result = scopeWorkspaceGitRoot(workspace, { exec: git.exec })
     expect(result.status).toBe('scoped')
-    expect(git(workspace, ['rev-parse', '--show-toplevel'])).toBe(workspace)
-    expect(git(parent, ['rev-parse', '--show-toplevel'])).toBe(parent)
-    // 回合快照看不到盘内内容 ⇒ 只由 recorder 的逐写捕获供给。
-    expect(() => git(workspace, ['check-ignore', '-q', '.dsh-company/deliverables/m1/meta.md'])).not.toThrow()
-    // 私有索引加不进被忽略的内容（快照因此为空壳，不会把别人的写算进回合）。
-    git(workspace, ['add', '--all'])
-    expect(git(workspace, ['status', '--porcelain'])).not.toContain('.dsh-company')
-    expect(readFileSync(join(workspace, '.gitignore'), 'utf8')).toContain('.dsh-company/')
+    expect(git.calls).toEqual(['rev-parse --show-toplevel', 'init -q'])
+    const body = readFileSync(join(workspace, '.gitignore'), 'utf8')
+    for (const line of WORKSPACE_GITIGNORE_LINES) expect(body).toContain(line)
   })
 
-  it('幂等：已收口的盘再跑一次状态 unchanged', () => {
-    const { workspace } = fixture()
-    expect(scopeWorkspaceGitRoot(workspace).status).toBe('scoped')
-    expect(scopeWorkspaceGitRoot(workspace).status).toBe('unchanged')
-    expect(workspaceGitRootStatus(workspace)).toMatchObject({ own: true, ignoreOk: true })
+  it('幂等：已收口的盘再跑一次 status unchanged、不再 init', () => {
+    const { workspace } = workspaceFixture()
+    const git = fakeGit('/parent', workspace)
+    expect(scopeWorkspaceGitRoot(workspace, { exec: git.exec }).status).toBe('scoped')
+    expect(scopeWorkspaceGitRoot(workspace, { exec: git.exec }).status).toBe('unchanged')
+    expect(git.calls.filter(call => call === 'init -q')).toHaveLength(1)
+    expect(workspaceGitRootStatus(workspace, { exec: git.exec })).toMatchObject({ own: true, ignoreOk: true })
   })
 
   it('不在任何 git 仓库里的公司盘不建仓（无需收口）', () => {
-    const stand = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-ws-standalone-')))
-    dirs.push(stand)
-    mkdirSync(join(stand, '.dsh-company'), { recursive: true })
-    expect(scopeWorkspaceGitRoot(stand).status).toBe('outside-repo')
-    expect(workspaceGitRootStatus(stand)).toMatchObject({ own: false, ignoreOk: false })
+    const { workspace } = workspaceFixture()
+    const result = scopeWorkspaceGitRoot(workspace, {
+      exec: () => { throw new Error('not a git repository') },
+    })
+    expect(result.status).toBe('outside-repo')
+    expect(workspaceGitRootStatus(workspace, { exec: () => { throw new Error('not a git repository') } }))
+      .toMatchObject({ own: false, ignoreOk: false })
   })
 })

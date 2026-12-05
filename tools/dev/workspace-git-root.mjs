@@ -41,43 +41,64 @@ export function isOwnGitRoot(toplevel, workspace) {
 }
 
 /**
+ * 纯判据：这次要不要建仓（已经在仓外/已经是自己的根都不建）。
+ * @param {string|undefined} toplevel `git rev-parse --show-toplevel` 的结果；仓外 = undefined。
+ * @param {string} workspace 公司盘绝对路径。
+ * @returns {{ own: boolean, needsInit: boolean }} own = 已是自己的根；needsInit = 嵌套在别人的仓里。
+ */
+export function planWorkspaceGitRoot(toplevel, workspace) {
+  const own = isOwnGitRoot(toplevel, workspace)
+  return { own, needsInit: toplevel !== undefined && toplevel !== '' && !own }
+}
+
+/** 默认 git 执行器（测试可注入，避免 spec 直起子进程）。 */
+const defaultExec = (args, cwd) => execFileSync('git', args, {
+  cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+}).trim()
+
+/**
  * 让公司盘成为自己的 git root，并写入忽略规则。
  * @param {string} workspace - 公司盘绝对路径。
- * @param {{ log?: (line: string) => void }} [options]
+ * @param {{ log?: (line: string) => void, exec?: (args: string[], cwd: string) => string }} [options]
  * @returns {{ status: 'skipped' | 'outside-repo' | 'scoped' | 'unchanged', toplevel?: string }}
  */
 export function scopeWorkspaceGitRoot(workspace, options = {}) {
   const log = options.log ?? (() => {})
+  const exec = options.exec ?? defaultExec
   if (!existsSync(workspace)) return { status: 'skipped' }
-  const toplevelOf = target => {
-    try {
-      return execFileSync('git', ['-C', target, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
-    } catch {
-      return undefined
-    }
+  let toplevel
+  try {
+    toplevel = exec(['rev-parse', '--show-toplevel'], workspace) || undefined
+  } catch {
+    return { status: 'outside-repo' }
   }
-  const toplevel = toplevelOf(workspace)
   if (toplevel === undefined) return { status: 'outside-repo' }
-  const wasOwn = isOwnGitRoot(toplevel, workspace)
-  if (!wasOwn) {
-    execFileSync('git', ['-C', workspace, 'init', '-q'], { stdio: 'ignore' })
+  const plan = planWorkspaceGitRoot(toplevel, workspace)
+  if (plan.needsInit) {
+    exec(['init', '-q'], workspace)
     log(`workspace: git root=${workspace}（原属 ${toplevel}）`)
   }
   const ignorePath = join(workspace, '.gitignore')
   const current = existsSync(ignorePath) ? readFileSync(ignorePath, 'utf8') : ''
   const next = mergeGitignore(current)
   if (next !== current) writeFileSync(ignorePath, next, 'utf8')
-  return { status: wasOwn && next === current ? 'unchanged' : 'scoped', toplevel }
+  return { status: plan.own && next === current ? 'unchanged' : 'scoped', toplevel }
 }
 
-/** 当前 dev 盘是否已按 BUG-574 收口（给检查/测试用）。 */
-export function workspaceGitRootStatus(workspace) {
+/**
+ * 当前 dev 盘是否已按 BUG-574 收口（给检查/测试用）。
+ * @param {string} workspace - 公司盘绝对路径。
+ * @param {{ exec?: (args: string[], cwd: string) => string }} [options]
+ * @returns {{ own: boolean, ignoreOk: boolean, toplevel?: string }}
+ */
+export function workspaceGitRootStatus(workspace, options = {}) {
+  const exec = options.exec ?? defaultExec
   const ignorePath = join(workspace, '.gitignore')
   const body = existsSync(ignorePath) ? readFileSync(ignorePath, 'utf8') : ''
   const present = new Set(body.split('\n').map(line => line.trim()))
   const ignoreOk = WORKSPACE_GITIGNORE_LINES.every(line => present.has(line.trim()))
   try {
-    const toplevel = execFileSync('git', ['-C', workspace, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    const toplevel = exec(['rev-parse', '--show-toplevel'], workspace).trim()
     return { own: isOwnGitRoot(toplevel, workspace), ignoreOk, toplevel }
   } catch {
     return { own: false, ignoreOk, toplevel: undefined }
