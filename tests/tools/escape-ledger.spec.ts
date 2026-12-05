@@ -7,8 +7,10 @@ import {
   CANONICAL_FAILURE_CLASSES,
   classifyBugFailureClass,
   computeEscapeRateLedger,
+  extractBugModules,
   formatEscapeRateLedger,
   loadBugRecords,
+  loadTypeEscapeInventory,
 } from '../../tools/lib/repo/escape-ledger.mjs'
 
 describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution', () => {
@@ -64,5 +66,47 @@ describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution',
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
+  })
+
+  it('reports multi-wave recurrence hotspot chains (>=3 bugs/module) and src/tests type-escape inventory snapshot (Wave 3 Slice 3C)', () => {
+    expect(extractBugModules('BUG-523-preset-switch.md', 'Touched packages/company-pack/src/host/run-bundle/for-each-agent.ts and checks/lib/company-static-audit.mjs')).toEqual([
+      'checks/lib/company-static-audit.mjs',
+      'packages/company-pack/src/host/run-bundle/for-each-agent.ts',
+    ])
+    expect(extractBugModules('BUG-777-alpha-beta-glitch.md', 'no explicit path here')).toEqual(['theme:alpha-beta'])
+
+    const inventory = loadTypeEscapeInventory(join(ROOT, 'checks', 'lib', 'static-audit-baselines.json'))
+    expect(inventory).not.toBeNull()
+    expect(inventory!.totalTestEscapes).toBe(inventory!.testAsNever + inventory!.testAsUnknownAs)
+    expect(inventory!.hostDirectFsFiles).toBeGreaterThan(0)
+    expect(loadTypeEscapeInventory(join(ROOT, 'checks', 'lib', 'nonexistent.json'))).toBeNull()
+
+    const ledger = computeEscapeRateLedger({
+      bugs: [
+        { bugId: 'BUG-501', pool: 'fixed', date: '2026-12-04', classId: 9, classLabel: 'Client UI / 浏览器 / 布局', modules: ['packages/company-pack/src/client/ux/company-hq.tsx'] },
+        { bugId: 'BUG-502', pool: 'fixed', date: '2026-12-04', classId: 9, classLabel: 'Client UI / 浏览器 / 布局', modules: ['packages/company-pack/src/client/ux/company-hq.tsx', 'packages/company-pack/src/client/ui/styles.ts'] },
+        { bugId: 'BUG-503', pool: 'open', date: '2026-12-05', classId: 9, classLabel: 'Client UI / 浏览器 / 布局', modules: ['packages/company-pack/src/client/ux/company-hq.tsx'] },
+        { bugId: 'BUG-504', pool: 'fixed', date: '2026-12-05', classId: 9, classLabel: 'Client UI / 浏览器 / 布局', modules: ['packages/company-pack/src/client/ui/styles.ts'] },
+      ],
+      totalCommits: 40,
+      windowDays: 14,
+      sinceDate: '2026-11-22',
+      recurrenceThreshold: 3,
+      typeEscapeInventory: inventory,
+    })
+
+    // Only `company-hq.tsx` hit >= 3 bugs; `styles.ts` (2 bugs) is below threshold
+    expect(ledger.recurrenceHotspots).toEqual([
+      {
+        key: 'packages/company-pack/src/client/ux/company-hq.tsx',
+        count: 3,
+        bugIds: ['BUG-501', 'BUG-502', 'BUG-503'],
+      },
+    ])
+    const report = formatEscapeRateLedger(ledger)
+    expect(report).toContain('recurrence-hotspots (>=3 bugs/module in 14d; target=0): 1')
+    expect(report).toContain('packages/company-pack/src/client/ux/company-hq.tsx')
+    expect(report).toContain('type-escape-inventory')
+    expect(report).toContain(`tests.total=${String(inventory!.totalTestEscapes)}`)
   })
 })

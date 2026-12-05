@@ -30,24 +30,24 @@
 2. **继续下一条**：读任务源——`notes/proposed/` 中带「批准：」标记的 RFC，以及用户在本轮明确点名的工作。问题卡（含 `待落地`）与已归档材料不是任务源；无已批 RFC 或用户点名时报告后停止。**用户让你从卡里挑 = 先列候选 + 请示；不自行开工。**唯一例外 = 缺陷卡 `修复就绪` 自授权通道（材料性与自授权边界唯一家 = [policy.md §P1-B](../policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）。
 3. **恢复未完成项**：读原工作记录，核对相关合同、未提交 diff 与必要现场，从已证实缺口继续。若恢复的是 `_backlog/` 问题推敲，先读该区章程、问题卡和内部作业手册（`_backlog/README.md`、`_backlog/issues/README.md`、`_backlog/methods/README.md`）；卡片状态或结论不扩大用户授权。
 
-- **四类常设规则**（只读 Notes 边界、先澄清再 RFC、Plan Mode、长程 goal 写法）= [policy.md §P1](../policy.md)。
-- **10 分钟样例（改一行 → 有证据）**：改 `presets/ceo/agent.cordis.yml` 的 persona 一句 → `pnpm test tests/presets` → `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `pnpm verify`。纯文案改动也要跑 preset-smoke（挂载失败只有它抓得住）。
+- **四类常设规则** = [policy.md §P1](../policy.md)。
+- **最小样例**：改 `presets/ceo/agent.cordis.yml` → `pnpm test tests/presets` → `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → `node checks/lanes/ui-scene.entry.mjs --isolated --expected` → `pnpm verify`。
 
 ## 2. 执行链：从授权到有证据交接
 
 §1 负责选任务、授权和解决事实冲突；这里从目标、owner 与验收明确后开始：
 
-1. **定切片（先核契约、查 ADR + 全仓 grep）**：立卡或修边界前先查 `docs/contracts/`（顺看其挂出的核心 `implemented/` 与全部 `rejected/` 禁区）并跑 `pnpm notes:for <path>`，再扫 `notes/rejected/` 目录树；改删工具、配置键或默认路径前跑 `git grep`，拆「必改 vs 保留」逐项清零。点明改动、非目标、验收与**状态事实 / 唯一入口 / 读载体 / 环境轴**。
-2. **最窄实施（证据先行）**：机制面先写红测、行为面先立场景（Given/When/Then + 判据），再改 owner 合同/实现；每条声称修好的边界/盲审阻断须同提交配独立实跑红→绿用例（禁口头修好）；卡片与 Note 里的命令/路径/计数一律核对自真实输出，禁手抄。[vendor/dsh/ 绝对只读](../policy.md#p0-绝对铁律严禁改动-vendordsh)（调整仅限人类显性指令+上游同步）。
-3. **选证据**：跑能因回归变红的最窄检查，再按受影响面补真实入口（见 [tests/README](../../tests/README.md)）；静态检查不证运行行为。
+1. **定切片（先核契约、查 ADR + 全仓 grep）**：立卡或修边界前查 `docs/contracts/`（含核心 `implemented/` 与 `rejected/` 禁区）并跑 `pnpm notes:for <path>`，再扫 `notes/rejected/`；改删工具/配置/默认路径前跑 `git grep` 清零。**UI/UX 垂直小切片纪律**：按单个完整用户动作垂直拆小提交，禁单提交跨四层堆数千行大爆炸变更。
+2. **最窄实施（证据先行）**：机制面先写红测、行为面先立场景，再改 owner 实现；每条修好的边界/盲审阻断须同提交配实跑红→绿用例；命令/路径/计数一律核对自真实输出。[vendor/dsh/ 绝对只读](../policy.md#p0-绝对铁律严禁改动-vendordsh)。
+3. **选证据**：跑能因回归变红的最窄检查，再按受影响面补真实入口（见 [tests/README](../../tests/README.md)）；收口前按 [close-out-definition](../../.agents/skills/close-out-definition/SKILL.md) 过 8 步结构化探索走查单。
 4. **同步事实**：docs 只写现行合同；有新决定/约束/关键验证才写 Note；既有事实变化只改 owner。
-5. **交接**：逐项报已完成、未验证、未完成与下一步；仅报实跑命令。先过盲审再 `git mv` 归档（禁先归档再打修补 commit）。
+5. **交接**：逐项报已完成、未验证、未完成与下一步；仅报实跑命令。先过盲审再 `git mv` 归档。
 
 - **完成定义**：该面的最小真实检查通过；未跑的关键验收明确标缺口，细则见 [tests/README](../../tests/README.md)。
 - **证据不许假绿**：命令链一律 `set -o pipefail` + `&&`——裸 `pnpm verify | tail` 取的是 `tail` 退出码，必假绿。
 - **呈现即验证**：凡「启动给我看 / 呈现给我」类请求，先自己跑通、全绿才呈现（程序 = [web-window-ops skill](../../.agents/skills/web-window-ops/SKILL.md)，规则源 = [演示 runbook](./demo-scenes.md#前置本机)）；真模型面另加一轮真实会话。修不动时如实报告卡点与已排除项。
 - **交付记录**：feature 或非平凡变更同 diff 更新实现、当前合同、必要验证与 Note；机械单步只改事实 owner 并跑相关检查。**“落地”= 实施到系统面；只写 RFC/搬卡不算。**
-- **完成判断链（四不等式）**：**挂得上 ≠ 行为对 ≠ 装得上 ≠ 已获批**——挂载 = `preset-smoke`；行为 = 该面场景/判据；安装 = `release-smoke`（发布/导出面变更时）；批准 = 语义审（[policy.md §P5](../policy.md) 最小清单）+ 用户验收（§5 对照授权原文）。每层证明边界唯一家 = [testing.md §1](../testing.md)。
+- **完成判断链（四不等式）**：**挂得上 ≠ 行为对 ≠ 装得上 ≠ 已获批**——挂载 = `preset-smoke`；行为 = 该面场景/判据；安装 = `release-smoke`；批准 = 语义审（[policy.md §P5](../policy.md)）+ 用户验收；每层证明边界 = [testing.md §1](../testing.md)。
 
 ## 3. 设计四问（写第一行代码前必答）
 
@@ -57,7 +57,7 @@
 |---|---|---|
 | ① 占哪个 ctx 键 / 发哪些事件 | 每个新能力一个自己的键，`inject` 声明依赖，不劫持别人的 | company-pack `src/` 的设计节 |
 | ② 模型会看见什么新状态 | **日志税**：每个新的模型可见输入配 `SessionEventMap` 成员（并定 `ignorable`），否则 JSONL 回放不出来 | [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8 |
-| ③ UI 走哪层 | presenter 纯函数 → `tool.call.toolview` 槽 → `dsh.client.inject`，不一步到顶 | [ui-demo Note](../../notes/implemented/architecture/2026-11-10-ui-demo-rationale.md) 分层 |
+| ③ UI 与平台三区 | presenter 纯函数 → 槽位包装缝（`company-slot-register.ts`）→ `dsh.client.inject`；**平台红黄绿三区审问**：绿区用原生 API、黄区用通用 CSS/槽、动红区外挂须先证原生替代并在 [client-ui §3](../contracts/client-ui.md#3-安全红线平台红区外挂登记与设计语言守卫) 登记退役条件 | [client-ui §3](../contracts/client-ui.md#3-安全红线平台红区外挂登记与设计语言守卫) |
 | ④ 证据是什么 | **红/场景先行**：机制面先写会红测试；行为/UX 面先立 Given/When/Then 场景；口头担忧第二次提起 → 立卡或明确否决 | 该变更 Note 的验证表或探针头注 |
 
 ## 4. 门禁分层：连通档（秒级）与行为评估分治
@@ -83,7 +83,7 @@
 - **人审反馈与清扫**：反馈成立就修并补证，不成立用技术事实反驳；条目收尾后可派独立只读子代理清扫，扫与修分家。文档卫生按指导价值取舍，不以净减行数为目标。
 - **授权链与时间轴**：授权线索记在对应 Note 状态行；时间轴 = `notes/implemented/` 文件名日期 + `git log`。
 - **push 落点与 pre-push 门禁**：`origin` 走 `ssh.github.com:443`，`git push origin master` 直接用；命令链须 `set -o pipefail`。
-- **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按出站改动面精准分派（docs-only 只跑 `verify`；代码/测试/探针按面跑增量 `typecheck`/`lint`/`dup`/`smoke:fast`/`test:checks` + 单次去重 `vitest` 与改动源码增量覆盖底线；未分类 fail-closed）。
-  真入口面（`client-load`/`preset`/`replay`）移出 `git push` 热路径，收口必跑 `source tools/dev/env.sh && pnpm smoke:surface`（发版前由 `release:verify` 强制兜底）；规则唯一家 = `tools/lib/core/asset-lanes.mjs`。用 `--no-verify` 绕过后须在收尾 Note 说明原因。
+- **pre-push 强制校验**（`source tools/dev/env.sh` 接线 `.githooks`，口径与 [testing.md §5](../testing.md) 一致）：免浏览器/免 `DSH_HOME` 安全网——无条件 `verify` + 按改动面精准分派增量检查与单次去重 `vitest`（规则 = `tools/lib/core/asset-lanes.mjs`）。
+  真入口面（`client-load`/`preset`/`replay`）由收口 `pnpm smoke:surface` 与发版 `pnpm release --verify` 兜底；用 `--no-verify` 绕过须记入收尾 Note。
 - **工作区收敛**：收尾跑 `node tools/repo/converge.mjs`（无参计划 / `--slug` 收敛 + `--charter-backfill`）；证据 = `deliverables-archive/<dir>/journal/`（[依据](../../notes/implemented/process/2026-10-30-converge-evidence-home.md)）。
-- **防复发与防漂移**：未明文隐性规则三选一（升门禁 / 写 Note / 作废）；并发预算与防绿转黄红纪律 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)。
+- **防复发与二次复发收敛法则**：同一模块或同一不变量 14 天内第 2 次逃逸时，禁交第 3 个局部补丁，必须收敛单一架构缝或升级六维矩阵/适应度函数（北极星复盘 = `node checks/audit/escape-rate-audit.mjs --window-days 14`）；防绿转黄红纪律 = [防漂移 Note](../../notes/implemented/process/2026-12-03-twelve-dim-drift-prevention.md)。

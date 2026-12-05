@@ -1,4 +1,5 @@
-// 纯逻辑：基于 `_backlog/_archive/fixed_bugs/`、活跃 `_backlog/bugs/` 与周期 commit 分母计算合并后逃逸率与 13 失败类归因账本。
+// 纯逻辑：基于 `_backlog/_archive/fixed_bugs/`、活跃 `_backlog/bugs/` 与周期 commit 分母计算合并后逃逸率、
+// 13 失败类归因、14 天高频跨波次复发热点链（>=3 张卡/模块或主题，目标=0）与源码/测试类型逃逸存量快照。
 // 只读、零子进程、零网络；commit 计数由 CLI 注入，核心计算 100% keyless 可测。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -48,6 +49,24 @@ const FAILURE_CLASS_RULES = [
   matchers: rule.keywords.map(compileWordBoundary),
 }))
 
+/** Extract touched repo module paths (`packages/company-pack/src/...`, `checks/...`, `probes/...`, `tools/...`) from a bug card. */
+export function extractBugModules(filename, text) {
+  const found = new Set()
+  const pathRe = /\b((?:packages\/company-pack\/src|checks|probes|tools)\/[A-Za-z0-9_./-]+\.(?:tsx?|mjs|cjs|js))\b/g
+  let m
+  while ((m = pathRe.exec(text)) !== null) {
+    found.add(m[1])
+  }
+  if (found.size === 0) {
+    // Fallback to slug theme prefix when card omits explicit file paths
+    const slug = filename.replace(/^BUG-\d+-/i, '').replace(/\.md$/i, '')
+    const parts = slug.split('-').filter(Boolean)
+    if (parts.length >= 2) found.add(`theme:${parts.slice(0, 2).join('-')}`)
+    else if (parts.length === 1) found.add(`theme:${parts[0]}`)
+  }
+  return [...found].sort()
+}
+
 function parseFrontmatterDate(text, filename) {
   const { data } = parseFrontmatter(text)
   if (data && typeof data === 'object') {
@@ -96,6 +115,7 @@ export function classifyBugFailureClass(filename, text) {
  *   date: string | null,
  *   classId: number,
  *   classLabel: string,
+ *   modules: string[],
  * }>} Parsed bug records sorted by bugId descending.
  */
 export function loadBugRecords({ fixedDir, openDir } = {}) {
@@ -114,6 +134,7 @@ export function loadBugRecords({ fixedDir, openDir } = {}) {
         date: parseFrontmatterDate(text, entry.name),
         classId,
         classLabel: label,
+        modules: extractBugModules(entry.name, text),
       })
     }
   }
@@ -122,34 +143,70 @@ export function loadBugRecords({ fixedDir, openDir } = {}) {
   return records.sort((a, b) => b.bugId.localeCompare(a.bugId))
 }
 
+function sumValues(mapObj) {
+  if (!mapObj || typeof mapObj !== 'object') return 0
+  let total = 0
+  for (const val of Object.values(mapObj)) {
+    if (typeof val === 'number' && Number.isFinite(val)) total += val
+  }
+  return total
+}
+
 /**
- * Compute post-merge escape-rate metrics and per-failure-class attribution ledger.
+ * Load current `src/` and `tests/` type-escape inventory snapshot from `checks/lib/static-audit-baselines.json`.
+ * Tracks non-increasing debt across `as unknown as`, `as never`, `Record<string, unknown>`, and R5 allowlists.
+ * @param {string} baselinesPath - Absolute path to `static-audit-baselines.json`.
+ * @returns {{
+ *   srcAsUnknownAs: number,
+ *   srcRecordUnknown: number,
+ *   testAsNever: number,
+ *   testAsUnknownAs: number,
+ *   totalTestEscapes: number,
+ *   hostDirectFsFiles: number,
+ *   frozenHeaderReadFiles: number,
+ *   source: string,
+ * } | null} Snapshot summary, or null when file is absent.
+ */
+export function loadTypeEscapeInventory(baselinesPath) {
+  if (!baselinesPath || !existsSync(baselinesPath)) return null
+  const raw = JSON.parse(readFileSync(baselinesPath, 'utf8'))
+  const testAsNever = sumValues(raw.testAsNever)
+  const testAsUnknownAs = sumValues(raw.testAsUnknownAs)
+  return {
+    srcAsUnknownAs: sumValues(raw.srcAsUnknownAs),
+    srcRecordUnknown: sumValues(raw.srcRecordUnknown),
+    testAsNever,
+    testAsUnknownAs,
+    totalTestEscapes: testAsNever + testAsUnknownAs,
+    hostDirectFsFiles: Array.isArray(raw.hostDirectFsAllowlist) ? raw.hostDirectFsAllowlist.length : 0,
+    frozenHeaderReadFiles: raw.frozenHeaderReadAllowlist && typeof raw.frozenHeaderReadAllowlist === 'object'
+      ? Object.keys(raw.frozenHeaderReadAllowlist).length
+      : 0,
+    source: 'checks/lib/static-audit-baselines.json',
+  }
+}
+
+/**
+ * Compute post-merge escape-rate metrics, per-failure-class attribution, multi-wave recurrence
+ * hotspot chains (`>= recurrenceThreshold` bugs hitting the same module/theme in window; target = 0),
+ * and optional `src/`/`tests/` type-escape inventory snapshot.
  * Throws if `totalCommits` denominator is missing or non-positive so escape rates never fake 0/0.
  * @param {{
- *   bugs: ReadonlyArray<{ bugId: string, pool: 'fixed' | 'open', date: string | null, classId: number, classLabel: string }>,
+ *   bugs: ReadonlyArray<{ bugId: string, pool: 'fixed' | 'open', date: string | null, classId: number, classLabel: string, modules?: readonly string[] }>,
  *   totalCommits: number,
  *   windowDays?: number,
  *   sinceDate?: string | null,
- * }} input - Bug pool and exact commit denominator.
- * @returns {{
- *   windowDays: number,
- *   sinceDate: string | null,
- *   totalCommits: number,
- *   inWindowBugs: number,
- *   fixedInWindow: number,
- *   openInWindow: number,
- *   undatedBugs: number,
- *   totalPoolBugs: number,
- *   escapeRatePer100Commits: number,
- *   escapeRatePct: number,
- *   byFailureClass: Array<{ classId: number, label: string, count: number, sharePct: number }>,
- * }} Structured escape-rate ledger.
+ *   recurrenceThreshold?: number,
+ *   typeEscapeInventory?: ReturnType<typeof loadTypeEscapeInventory>,
+ * }} input - Bug pool, commit denominator, and optional type-escape inventory.
  */
 export function computeEscapeRateLedger({
   bugs,
   totalCommits,
   windowDays = 30,
   sinceDate = null,
+  recurrenceThreshold = 3,
+  typeEscapeInventory = null,
 }) {
   if (typeof totalCommits !== 'number' || !Number.isInteger(totalCommits) || totalCommits <= 0) {
     throw new RangeError(`totalCommits denominator must be a positive integer, got ${String(totalCommits)}`)
@@ -159,6 +216,7 @@ export function computeEscapeRateLedger({
   let openInWindow = 0
   let undatedBugs = 0
   const byClass = new Map()
+  const byModule = new Map()
 
   for (const bug of bugs) {
     if (bug.date === null) undatedBugs += 1
@@ -170,6 +228,17 @@ export function computeEscapeRateLedger({
     const prev = byClass.get(bug.classId) ?? { classId: bug.classId, label: bug.classLabel, count: 0 }
     prev.count += 1
     byClass.set(bug.classId, prev)
+
+    if (Array.isArray(bug.modules)) {
+      const seenForBug = new Set()
+      for (const mod of bug.modules) {
+        if (typeof mod !== 'string' || mod === '' || seenForBug.has(mod)) continue
+        seenForBug.add(mod)
+        const list = byModule.get(mod) ?? []
+        list.push(bug.bugId)
+        byModule.set(mod, list)
+      }
+    }
   }
 
   const escapeRatePer100Commits = Number(((inWindowBugs / totalCommits) * 100).toFixed(2))
@@ -180,6 +249,15 @@ export function computeEscapeRateLedger({
       ...row,
       sharePct: inWindowBugs === 0 ? 0 : Number(((row.count / inWindowBugs) * 100).toFixed(1)),
     }))
+
+  const recurrenceHotspots = [...byModule.entries()]
+    .filter(([, ids]) => ids.length >= recurrenceThreshold)
+    .map(([key, ids]) => ({
+      key,
+      count: ids.length,
+      bugIds: [...new Set(ids)].sort((a, b) => a.localeCompare(b)),
+    }))
+    .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 
   return {
     windowDays,
@@ -193,11 +271,15 @@ export function computeEscapeRateLedger({
     escapeRatePer100Commits,
     escapeRatePct,
     byFailureClass,
+    recurrenceThreshold,
+    recurrenceHotspots,
+    typeEscapeInventory,
   }
 }
 
 /**
- * Format escape-rate ledger with explicit numerator / denominator and failure-class attribution.
+ * Format escape-rate ledger with explicit numerator / denominator, failure-class attribution,
+ * multi-wave recurrence hotspots, and `src/`/`tests/` type-escape inventory snapshot.
  * @param {ReturnType<typeof computeEscapeRateLedger>} ledger - Computed escape ledger.
  * @returns {string} Readable report string.
  */
@@ -209,6 +291,27 @@ export function formatEscapeRateLedger(ledger) {
   ]
   for (const row of ledger.byFailureClass) {
     lines.push(`| ${String(row.classId)} | ${row.label} | ${String(row.count)} | ${row.sharePct.toFixed(1)}% |`)
+  }
+  lines.push('')
+  const hotspots = ledger.recurrenceHotspots ?? []
+  const threshold = ledger.recurrenceThreshold ?? 3
+  lines.push(`recurrence-hotspots (>=${String(threshold)} bugs/module in ${String(ledger.windowDays)}d; target=0): ${String(hotspots.length)}`)
+  if (hotspots.length > 0) {
+    lines.push('| Module / Theme | Bugs | Cards |')
+    lines.push('|---|---:|---|')
+    for (const h of hotspots.slice(0, 15)) {
+      lines.push(`| ${h.key} | ${String(h.count)} | ${h.bugIds.join(', ')} |`)
+    }
+  }
+  if (ledger.typeEscapeInventory) {
+    const inv = ledger.typeEscapeInventory
+    lines.push('')
+    lines.push(
+      `type-escape-inventory (non-increasing ratchet; ${inv.source}): `
+      + `src.asUnknownAs=${String(inv.srcAsUnknownAs)} src.recordUnknown=${String(inv.srcRecordUnknown)} `
+      + `tests.asNever=${String(inv.testAsNever)} tests.asUnknownAs=${String(inv.testAsUnknownAs)} `
+      + `(tests.total=${String(inv.totalTestEscapes)}) hostDirectFsFiles=${String(inv.hostDirectFsFiles)} frozenHeaderReadFiles=${String(inv.frozenHeaderReadFiles)}`,
+    )
   }
   return `${lines.join('\n')}\n`
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻
-// 只读统计合并后逃逸率与 13 失败类漏放归因账本（分子 = 周期 `_backlog/_archive/fixed_bugs/` + `_backlog/bugs/`；
+// 只读统计合并后逃逸率、13 失败类漏放归因、窗口高频跨波次复发热点链（>=3 张卡/模块，目标=0）与
+// `src/`/`tests/` 类型逃逸存量快照（分子 = 周期 `_backlog/_archive/fixed_bugs/` + `_backlog/bugs/`；
 // 分母 = `git log` 同周期 commit 数，绝不无分母裸报个数）；keyless、只读。
 // 何时跑：发版前复盘、季度/月度演化治理评审，或核对 `tests/failure-classes.md` 防线投入优先级时。
 import { execFileSync } from 'node:child_process'
@@ -10,6 +11,7 @@ import {
   computeEscapeRateLedger,
   formatEscapeRateLedger,
   loadBugRecords,
+  loadTypeEscapeInventory,
 } from '../../tools/lib/repo/escape-ledger.mjs'
 
 const args = process.argv.slice(2)
@@ -44,21 +46,37 @@ for (let i = 0; i < args.length; i += 1) {
   process.exit(2)
 }
 
+const baselinesPath = join(ROOT, 'checks', 'lib', 'static-audit-baselines.json')
+
 if (selfTest) {
+  const inventory = loadTypeEscapeInventory(baselinesPath)
   const synthetic = computeEscapeRateLedger({
     bugs: [
-      { bugId: 'BUG-901', pool: 'fixed', date: '2026-11-28', classId: 9, classLabel: 'Client UI / 浏览器 / 布局' },
-      { bugId: 'BUG-902', pool: 'open', date: '2026-11-29', classId: 13, classLabel: 'Agent 行为决策与 Judge 校准' },
+      { bugId: 'BUG-901', pool: 'fixed', date: '2026-11-28', classId: 9, classLabel: 'Client UI / 浏览器 / 布局', modules: ['packages/company-pack/src/client/ux/company-hq.tsx'] },
+      { bugId: 'BUG-902', pool: 'open', date: '2026-11-29', classId: 13, classLabel: 'Agent 行为决策与 Judge 校准', modules: ['packages/company-pack/src/client/ux/company-hq.tsx'] },
+      { bugId: 'BUG-903', pool: 'fixed', date: '2026-11-30', classId: 9, classLabel: 'Client UI / 浏览器 / 布局', modules: ['packages/company-pack/src/client/ux/company-hq.tsx'] },
     ],
     totalCommits: 50,
-    windowDays: 30,
-    sinceDate: '2026-11-01',
+    windowDays: 14,
+    sinceDate: '2026-11-20',
+    recurrenceThreshold: 3,
+    typeEscapeInventory: inventory,
   })
-  if (synthetic.escapeRatePer100Commits !== 4 || synthetic.byFailureClass.length !== 2) {
+  const formatted = formatEscapeRateLedger(synthetic)
+  const ok = synthetic.escapeRatePer100Commits === 6
+    && synthetic.byFailureClass.length === 2
+    && synthetic.recurrenceHotspots.length === 1
+    && synthetic.recurrenceHotspots[0]?.count === 3
+    && inventory !== null
+    && formatted.includes('recurrence-hotspots')
+    && formatted.includes('type-escape-inventory')
+  if (!ok) {
     console.error('escape-rate-audit --self-test FAIL')
     process.exit(1)
   }
-  console.log(jsonFlag ? JSON.stringify({ ok: true, selfTest: true, synthetic }, null, 2) : 'escape-rate-audit --self-test PASS (rate=4.00/100 commits, classes=2)')
+  console.log(jsonFlag
+    ? JSON.stringify({ ok: true, selfTest: true, synthetic }, null, 2)
+    : `escape-rate-audit --self-test PASS (rate=6.00/100 commits, classes=2, hotspots=1, tests.total=${String(inventory.totalTestEscapes)})`)
   process.exit(0)
 }
 
@@ -74,12 +92,14 @@ const bugs = loadBugRecords({
   fixedDir: join(ROOT, '_backlog', '_archive', 'fixed_bugs'),
   openDir: join(ROOT, '_backlog', 'bugs'),
 })
+const typeEscapeInventory = loadTypeEscapeInventory(baselinesPath)
 
 const ledger = computeEscapeRateLedger({
   bugs,
   totalCommits,
   windowDays,
   sinceDate,
+  typeEscapeInventory,
 })
 
 if (jsonFlag) console.log(JSON.stringify(ledger, null, 2))
