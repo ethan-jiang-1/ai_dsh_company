@@ -25,12 +25,14 @@
 git submodule update --init             # 拉下钉住 tag 的 vendor/dsh
 corepack enable pnpm                    # 一次性：启用根 packageManager 声明的 pnpm
 pnpm install                            # 安装根 workspace 并经 prepare 接好 .githooks/pre-push
-pnpm bundle:init                        # 建 dev 的 company-workspace/.dsh-company/（gitignored，已有盘不动）
+pnpm bundle:init                        # 建 dev 公司盘 .dsh-company/；幂等把它收成自己的 git root（BUG-574）
 pnpm run setup                          # 全量构建：vendor host/client/native/web + company-pack（须带 run，避免 pnpm 内建 setup 遮蔽）
 node tools/dev/setup.mjs --check        # 核对全部构建产物在场
 pnpm verify && pnpm test && pnpm typecheck
 ```
 
+> **dev 公司盘的 git 作用域**：`company-workspace/` 嵌在本仓 git root 下时，vendor 回合文件卡会把父仓库的并发改动算进本回合；`bundle:init` 幂等建 `company-workspace/.git` 并在盘内忽略 `.dsh-company/`，使回合只由 recorder 的逐写捕获供给（明细 = [client-ui §3](../contracts/client-ui.md)，工具 = `tools/dev/workspace-git-root.mjs --check`）。
+>
 > **前置边界**：仅跑 `pnpm verify`（跳过全量构建）时需先执行 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`（门禁经 vendor 锚解析 `js-yaml`/`mdast`）；全量构建当前仅认证 macOS（Linux 缺口见下）。
 
 启动隔离观察窗并做最小真挂载验收：

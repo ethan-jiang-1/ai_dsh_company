@@ -21,7 +21,7 @@ opened: 2026-12-05
 
 ## 运行面
 
-`vendor`：`vendor/dsh/packages/deliverables/workspace-changes/src/index.ts`（`eligible(session)` 取会话 cwd，`TurnRecorder.locate()` 向上找 **git workspace root**，在回合起止对整棵 work-tree 做快照）。公司工作区 `company-workspace` 嵌在仓库根下，git root = 整个 repo，于是 `/Users/bowhead/ai_dsh_company/_backlog/**` 的并发改动也进入本轮摘要。
+`vendor`：`vendor/dsh/packages/deliverables/workspace-changes/src/index.ts`（`eligible(session)` 取会话 cwd，`TurnRecorder.locate()` 向上找 **git workspace root**，在回合起止对整棵 work-tree 做快照）。公司工作区 `company-workspace` 嵌在仓库根下，git root = 整个 repo，于是仓根 `_backlog/**` 的并发改动也进入本轮摘要。
 
 ## 复现
 
