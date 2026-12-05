@@ -6,6 +6,7 @@
  * 失败（无 workspace/会话/文件）保持出厂词标，不阻塞渲染。
  */
 import { yamlScalarOrProblem } from '../../lib/docs/yaml-scalar.ts'
+import { createScopedStore, type ClientScopeKeyInput } from './scoped-store.ts'
 
 export interface CompanyIdentity {
   readonly company: string
@@ -23,11 +24,11 @@ export const FALLBACK_IDENTITY: CompanyIdentity = {
 }
 
 export interface CompanyIdentityStore {
-  get(): CompanyIdentity
+  get(scope?: string | ClientScopeKeyInput): CompanyIdentity
   subscribe(listener: () => void): () => void
-  set(next: CompanyIdentity): void
-  reset(): void
-  applyRead(result: CompanyIdentityReadResult): boolean
+  set(next: CompanyIdentity, scope?: string | ClientScopeKeyInput): void
+  reset(scope?: string | ClientScopeKeyInput): void
+  applyRead(result: CompanyIdentityReadResult, scope?: string | ClientScopeKeyInput): boolean
 }
 
 export type CompanyIdentityReadResult =
@@ -61,36 +62,31 @@ export function parseCompanyIdentity(text: string | null): CompanyIdentity | nul
   }
 }
 
-/** 创建按插件实例隔离的部署身份仓（`apply(ctx)` 闭包内创建，禁止模块级单例）。 */
+/** 创建按插件实例及可选 `(workspaceRoot, sessionId)` 隔离的部署身份仓（`apply(ctx)` 闭包内创建，禁止模块级单例）。 */
 export function createCompanyIdentityStore(): CompanyIdentityStore {
-  let current: CompanyIdentity = FALLBACK_IDENTITY
-  const listeners = new Set<() => void>()
-  const set = (next: CompanyIdentity): void => {
-    current = next
-    for (const listener of listeners) listener()
+  const scoped = createScopedStore<CompanyIdentity>(FALLBACK_IDENTITY)
+  const set = (next: CompanyIdentity, scope?: string | ClientScopeKeyInput): void => {
+    scoped.set(next, scope)
   }
-  const reset = (): void => {
-    set(FALLBACK_IDENTITY)
+  const reset = (scope?: string | ClientScopeKeyInput): void => {
+    scoped.set(FALLBACK_IDENTITY, scope)
   }
   return {
-    get: () => current,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
+    get: (scope) => scoped.get(scope),
+    subscribe: listener => scoped.subscribe(listener),
     set,
     reset,
-    applyRead(result) {
+    applyRead(result, scope) {
       if (!result.ok || result.value.eof === false) {
-        reset()
+        reset(scope)
         return false
       }
       const parsed = parseCompanyIdentity(result.value.text)
       if (parsed === null) {
-        reset()
+        reset(scope)
         return false
       }
-      set(parsed)
+      set(parsed, scope)
       return true
     },
   }

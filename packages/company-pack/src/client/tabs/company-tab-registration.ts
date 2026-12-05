@@ -16,6 +16,7 @@ import { tabCopyFor } from './tab-copy.ts'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import type { TeamStreamFrame } from '../../lib/presence/presence.ts'
 import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
+import type { InjectWithoutStaticT } from '../wiring/company-slot-register.ts'
 
 type CompanyTabContext = Pick<ClientContext, 'effect' | 'sidebarRightTabs' | 'slots' | 'sidebarRight' | 'uiWorkspace'>
 type Dispose = () => void
@@ -52,7 +53,14 @@ interface TabRegistration {
   ) => Dispose
 }
 
-function baseHubInject(data: CompanyTabRegistrationData, hubStore: HubSubViewStore) {
+function baseHubInject(data: CompanyTabRegistrationData, hubStore: HubSubViewStore): InjectWithoutStaticT<{
+  readonly hooks: { readonly hubState: HubSubViewStore['store'] }
+  readonly selectSection: <K extends HubId>(hub: K, section: HubSubViewState[K]) => void
+  readonly openSplit?: CompanyTabRegistrationData['openSplit']
+  readonly follow: CompanyTabRegistrationData['follow']
+  readonly floatTab: CompanyTabRegistrationData['floatTab']
+  readonly unfloatTab: CompanyTabRegistrationData['unfloatTab']
+}> {
   return {
     hooks: { hubState: hubStore.store },
     selectSection: <K extends HubId>(hub: K, section: HubSubViewState[K]) => { hubStore.select(hub, section) },

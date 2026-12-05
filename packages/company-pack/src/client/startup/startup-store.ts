@@ -6,6 +6,7 @@
  * 按钮当帧就跟着变，不靠轮询。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { createScopedStore, type ClientScopeKeyInput } from '../data/scoped-store.ts'
 import {
   EMPTY_STARTUP_OPTIONS,
   EMPTY_STARTUP_SETTINGS,
@@ -30,11 +31,14 @@ export interface StartupFace {
   readonly settingsField?: 'productType' | 'deliveryMode' | 'wiki'
 }
 
-/** 订阅仓（按 `sessionId` 分仓读取/写入；未传 `sessionId` 时读写默认初始槽）。 */
+export type StartupScope = SessionId | ClientScopeKeyInput
+
+/** 订阅仓（按 `(workspaceRoot, sessionId)` / `sessionId` 分仓读取/写入；未传作用域时读写默认初始槽）。 */
 export interface StartupStore {
-  get(sessionId?: SessionId): StartupFace
-  getSnapshot(sessionId?: SessionId): StartupFace
-  set(next: StartupFace, sessionId?: SessionId): void
+  get(scope?: StartupScope): StartupFace
+  getSnapshot(scope?: StartupScope): StartupFace
+  set(next: StartupFace, scope?: StartupScope): void
+  reset?(scope?: StartupScope): void
   subscribe(listener: () => void): () => void
 }
 
@@ -45,27 +49,31 @@ const DEFAULT_FACE: StartupFace = {
   optionsProblem: null,
 }
 
-/** 建一个按会话隔离的仓；`get(sid)` 在该会话未写入前返回初始快照，避免跨会话/工作区串值（BUG-451）。 */
+/** 建一个按 `(workspaceRoot, sessionId)` 隔离的仓；未写入的作用域返回初始快照，避免跨会话/工作区串值（BUG-451）。 */
 export function createStartupStore(initial: StartupFace = DEFAULT_FACE): StartupStore {
-  let defaultFace = initial
+  const scoped = createScopedStore<StartupFace>(initial)
   let lastFace = initial
-  const bySession = new Map<SessionId, StartupFace>()
-  const listeners = new Set<() => void>()
-  const read = (sessionId?: SessionId): StartupFace => (
-    sessionId === undefined ? lastFace : (bySession.get(sessionId) ?? defaultFace)
-  )
+  const read = (scope?: StartupScope): StartupFace => {
+    if (scope === undefined) return lastFace
+    const bucket = scoped.get(scope)
+    if (bucket !== initial) return bucket
+    return scoped.get(undefined)
+  }
   return {
     get: read,
     getSnapshot: read,
-    set: (next, sessionId) => {
+    set: (next, scope) => {
       lastFace = next
-      if (sessionId === undefined) defaultFace = next
-      else bySession.set(sessionId, next)
-      for (const listener of listeners) listener()
+      scoped.set(next, scope)
     },
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
+    reset: (scope) => {
+      if (scope === undefined) {
+        lastFace = initial
+        scoped.clear()
+      } else {
+        scoped.reset(scope)
+      }
     },
+    subscribe: listener => scoped.subscribe(listener),
   }
 }

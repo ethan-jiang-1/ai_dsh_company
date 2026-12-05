@@ -14,6 +14,7 @@ import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
 
 /** 会话列表的快照面（与 RoleBadge 同款：`sessions.list` 的 subscribe/getSnapshot）。 */
 export interface SessionListFace {
@@ -85,13 +86,16 @@ export interface CommandScopeHintScope {
  * @param list - 会话列表快照面（`sessions.list`）——组件靠它判断会话是否 `blank`。
  */
 export function registerCommandScopeHint(scope: CommandScopeHintScope, list: SessionListFace): void {
-  scope.slots.inject('conversation.input.left', () => scope.slots.register({
-    name: 'conversation.input.left',
-    id: 'company-command-scope',
-    order: 11,
-    locale: COMPANY_NS,
-    // `list` 必须是**真实**的会话列表快照面：写死 undefined 会让组件在渲染期崩（BUG-293），
-    // 而只断言 id/order 的单测看不出来——判据要渲染这个 inject 的真实产物。
-    inject: (sessionId: string) => ({ sessionId, list }),
-  }, CommandScopeHint))
+  registerCompanySlot(
+    scope.slots as CompanySlotRegistryLike,
+    {
+      name: 'conversation.input.left',
+      id: 'company-command-scope',
+      order: 11,
+      // `list` 必须是**真实**的会话列表快照面：写死 undefined 会让组件在渲染期崩（BUG-293），
+      // 而只断言 id/order 的单测看不出来——判据要渲染这个 inject 的真实产物。
+      inject: (sessionId: string) => ({ sessionId, list }),
+    },
+    CommandScopeHint,
+  )
 }

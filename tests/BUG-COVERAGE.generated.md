@@ -448,7 +448,7 @@
 | 436 | 2026-12-04 | tests/client/wiring/attention.spec.ts:341；tests/client/wiring/attention.spec.ts:379；tests/host/contract/dsh-producer-consumer-contract.spec.ts:93；tests/host/delegation/company-session-pulse.spec.ts:237 |
 | 437 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:237 |
 | 438 | 2026-12-04 | tests/client/tabs/attention-tab.spec.ts:580；tests/client/wiring/attention-source.spec.ts:207 |
-| 439 | 2026-12-04 | tests/client/startup/strategy-panel.spec.ts:524 |
+| 439 | 2026-12-04 | tests/client/startup/strategy-panel.spec.ts:524；tests/client/wiring/company-slot-register.spec.ts:87 |
 | 440 | 2026-12-04 | tests/client/ui/client-css.spec.ts:425 |
 | 441 | 2026-12-04 | tests/client/ui/client-css.spec.ts:425 |
 | 442 | 2026-12-04 | tests/presets/presets.spec.ts:728 |
@@ -460,7 +460,7 @@
 | 448 | 2026-12-04 | tests/client/ux/company-user-text.spec.ts:159 |
 | 449 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:1919 |
 | 450 | 2026-12-04 | tests/client/presence/attention-history.spec.ts:211；tests/client/wiring/attention-source.spec.ts:326 |
-| 451 | 2026-12-04 | tests/client/startup/startup-handlers.spec.ts:172；tests/client/startup/startup-handlers.spec.ts:173；tests/client/startup/strategy-panel.spec.ts:556 |
+| 451 | 2026-12-04 | tests/client/data/scoped-store.spec.ts:66；tests/client/startup/startup-handlers.spec.ts:172；tests/client/startup/startup-handlers.spec.ts:173；tests/client/startup/strategy-panel.spec.ts:556 |
 | 452 | 2026-12-04 | tests/client/cultivation/cultivation-data.spec.ts:452 |
 | 453 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:1919 |
 | 454 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:1919 |
@@ -492,7 +492,7 @@
 | 480 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:594 |
 | 481 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:644 |
 | 482 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:2035；tests/client/wiring/company-context-wiring.spec.ts:315 |
-| 483 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:384 |
+| 483 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:384；tests/client/wiring/company-slot-register.spec.ts:43 |
 | 484 | 2026-12-04 | tests/client/ux/company-hq.spec.ts:2035 |
 | 485 | 2026-12-04 | tests/client/cultivation/cultivation-compose-context.spec.ts:414；tests/client/cultivation/cultivation-context-data.spec.ts:292 |
 | 486 | 2026-12-04 | tests/client/ux/company-triggers-shortcuts.spec.ts:330 |
