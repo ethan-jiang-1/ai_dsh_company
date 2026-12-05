@@ -713,6 +713,102 @@ try {
       const containerWidth = rect ? Math.round(rect.width) : 0;
       return { vw, docOverflow, hqPresent: container !== null, containerWidth, execCount, starterCount };
     })()`);
+    const measureHqSegments = () => evaluate(`(() => {
+      const tl = document.querySelector('.wk-hq-header-actions [role="tablist"]');
+      const wrap = document.querySelector('.wk-hq-header-actions .wk-tablist-scroll');
+      const active = tl ? tl.querySelector('[aria-selected="true"]') : null;
+      const ind = tl ? [...tl.querySelectorAll('span[aria-hidden="true"]')].find(el => getComputedStyle(el).position === 'absolute') : null;
+      const a = active ? active.getBoundingClientRect() : null;
+      const i = ind ? ind.getBoundingClientRect() : null;
+      return {
+        present: tl !== null,
+        hasScrollWrap: wrap !== null,
+        tabsOverflowX: tl ? getComputedStyle(tl).overflowX : '',
+        activeText: active ? (active.textContent ?? '').trim() : '',
+        deltaLeft: a !== null && i !== null ? Math.round(Math.abs(i.left - a.left)) : null,
+        deltaWidth: a !== null && i !== null ? Math.round(Math.abs(i.width - a.width)) : null,
+      };
+    })()`);
+    const measureHubBar = () => evaluate(`(() => {
+      const pane = document.querySelector('[data-company-hub]');
+      const bar = pane ? pane.querySelector('.wk-hub-bar') : null;
+      const body = pane ? pane.querySelector('.wk-hub-body') : null;
+      const tabs = pane ? pane.querySelector('.wk-hub-bar [role="tablist"]') : null;
+      const wrap = pane ? pane.querySelector('.wk-hub-bar .wk-tablist-scroll') : null;
+      const br = bar ? bar.getBoundingClientRect() : null;
+      const rr = body ? body.getBoundingClientRect() : null;
+      const tabRects = pane ? [...pane.querySelectorAll('.wk-hub-bar [role="tab"]')].map(t => t.getBoundingClientRect()) : [];
+      return {
+        present: bar !== null,
+        barHeight: br ? Math.round(br.height) : 0,
+        barFlexShrink: bar ? getComputedStyle(bar).flexShrink : '',
+        bodyGap: br !== null && rr !== null ? Math.round((rr.top - br.bottom) * 100) / 100 : null,
+        hasScrollWrap: wrap !== null,
+        tabsOverflowX: tabs ? getComputedStyle(tabs).overflowX : '',
+        minTabHeight: tabRects.length > 0 ? Math.round(Math.min(...tabRects.map(r => r.height))) : 0,
+        docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+    })()`);
+    const measureNarrowCards = () => evaluate(`(() => {
+      const url = 'https://example.com/very/long/unbreakable/path/to/deliverables/2026-12-05-enterprise-reconciliation-architecture-spec/final.md';
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:fixed;top:0;left:0;width:390px;padding:16px;box-sizing:border-box;z-index:9999;background:var(--dsw-alias-bg-base);';
+      wrap.innerHTML = '<div class="wk-delegation" data-tool="team_task_create" data-state="ok"><div class="wk-delegation-head"><div class="wk-delegation-trigger" role="button" aria-expanded="true"><span class="wk-delegation-role">创建任务 · ' + url + '</span><span class="wk-delegation-state">收起</span></div></div></div>'
+        + '<div class="wk-signoff-tool" data-state="error"><div class="wk-signoff-row"><span class="wk-signoff-value">' + url + '</span></div><div class="wk-signoff-note">Error: ' + url + '</div></div>'
+        + '<div class="wk-cmd-card"><div class="wk-cmd-card-summary">' + url + '</div></div>';
+      document.body.appendChild(wrap);
+      const state = wrap.querySelector('.wk-delegation-state').getBoundingClientRect();
+      const role = wrap.querySelector('.wk-delegation-role').getBoundingClientRect();
+      const signoff = wrap.querySelector('.wk-signoff-value').getBoundingClientRect();
+      const cmd = wrap.querySelector('.wk-cmd-card-summary');
+      const out = {
+        viewport: 390,
+        triggerRight: Math.round(Math.max(role.right, state.right)),
+        signoffRight: Math.round(signoff.right),
+        cmdOverflow: cmd.scrollWidth > cmd.clientWidth,
+        docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      };
+      wrap.remove();
+      return out;
+    })()`);
+    const measureCompanyCss = () => evaluate(`(() => {
+      const parse = c => (String(c).match(/[\\d.]+/g) ?? []).map(Number).slice(0, 3);
+      const lum = rgb => { const f = v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]) };
+      const banner = document.createElement('div');
+      banner.id = 'dsh-instance-guard-banner';
+      banner.textContent = 'multi instance';
+      document.body.appendChild(banner);
+      const bcs = getComputedStyle(banner);
+      const br = banner.getBoundingClientRect();
+      const [hi, lo] = [lum(parse(bcs.color)), lum(parse(bcs.backgroundColor))].sort((a, b) => b - a);
+      const bannerOut = {
+        contrast: Number(((hi + 0.05) / (lo + 0.05)).toFixed(2)),
+        pointerEvents: bcs.pointerEvents,
+        inlineStyle: banner.getAttribute('style'),
+        bottomGap: Math.round(window.innerHeight - br.bottom),
+      };
+      banner.remove();
+      const chat = document.createElement('div');
+      chat.className = 'wk-hq-cultivation-chat';
+      chat.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:400px;display:flex;flex-direction:column;';
+      const scroll = document.createElement('div');
+      scroll.setAttribute('data-conversation-scroll', '');
+      scroll.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0;';
+      const seat = document.createElement('div');
+      seat.setAttribute('data-composer-seat', '');
+      seat.style.cssText = 'height:60px;flex:none;';
+      scroll.appendChild(seat);
+      chat.appendChild(scroll);
+      document.body.appendChild(chat);
+      const cr = chat.getBoundingClientRect();
+      const sr = seat.getBoundingClientRect();
+      const cultivationOut = {
+        justifyContent: getComputedStyle(scroll).justifyContent,
+        seatAtBottom: cr.bottom - sr.bottom <= 20,
+      };
+      chat.remove();
+      return { banner: bannerOut, cultivation: cultivationOut };
+    })()`);
     const enterHeroSession = async () => {
       const alreadyHero = await evaluate(`(() => {
         const region = document.querySelector('[data-conversation-region="chat"]');
@@ -735,6 +831,18 @@ try {
         return phase === 'active' && document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') === null;
       })()`) === true;
       if (alreadyActive) return true;
+      // 侧边栏折叠时先展开、并把折叠的工作区分组展开（否则非空会话不可点，G0 会 checked=0）。
+      await evaluate(`(() => {
+        const expand = [...document.querySelectorAll('button')].find(b => /展开侧边栏|Open sidebar/i.test(b.getAttribute('aria-label') ?? ''));
+        if (expand !== undefined && expand.getBoundingClientRect().width > 0) expand.click();
+      })()`);
+      await sleep(300);
+      await evaluate(`(() => {
+        for (const row of document.querySelectorAll('[data-row-key^="workspace:"]')) {
+          if (row.getAttribute('aria-expanded') === 'false') row.click();
+        }
+      })()`);
+      await sleep(400);
       // 优先点击左侧边栏中已存在的非空会话（绝不误点顶部的插件/自动化任务/梦之队总部导航项）
       const clickedSidebar = await evaluate(`(() => {
         const navBlacklist = /^(新会话|New session|New chat|插件|Plugins|自动化任务|Automations|梦之队总部|Dream Team HQ|更多|More|工作区|Workspaces|company-workspace)$/i;
@@ -835,6 +943,12 @@ try {
         if ((hq?.containerWidth ?? 0) > 964) layoutFailures.push(`hq ${vp.label} ${theme}: containerWidth=${String(hq?.containerWidth)} > 964`);
         if (hq?.execCount !== 6) layoutFailures.push(`hq ${vp.label} ${theme}: execCount=${String(hq?.execCount)} !== 6`);
         if (hq?.starterCount !== 3) layoutFailures.push(`hq ${vp.label} ${theme}: starterCount=${String(hq?.starterCount)} !== 3`);
+        const segments = await measureHqSegments();
+        layoutChecks.push({ surface: 'hq-segments', viewport: vp.label, theme, ...segments });
+        if (segments?.present !== true) layoutFailures.push(`hq-segments ${vp.label} ${theme}: missing [role="tablist"]`);
+        if (segments?.hasScrollWrap !== true) layoutFailures.push(`hq-segments ${vp.label} ${theme}: missing .wk-tablist-scroll`);
+        if (segments?.tabsOverflowX === 'auto') layoutFailures.push(`hq-segments ${vp.label} ${theme}: tablist owns horizontal scrolling`);
+        if (segments?.deltaLeft !== null && segments.deltaLeft > 8) layoutFailures.push(`hq-segments ${vp.label} ${theme}: indicator deltaLeft=${String(segments.deltaLeft)} > 8`);
 
         if (shotDir !== undefined && vp.label === '1440x900' && theme === 'light') {
           const hqShot = join(shotDir, '03-hq-executives-1440.png');
@@ -897,6 +1011,25 @@ try {
       if (!openedMobileHq || mobileHq?.hqPresent !== true) layoutFailures.push(`hq-mobile 390x844 ${theme}: missing [data-hq-container="960"]`);
       if (mobileHq?.docOverflow === true) layoutFailures.push(`hq-mobile 390x844 ${theme}: docOverflow`);
       if ((mobileHq?.containerWidth ?? 0) > 392) layoutFailures.push(`hq-mobile 390x844 ${theme}: containerWidth=${String(mobileHq?.containerWidth)} > 392`);
+      const mobileSegments = await measureHqSegments();
+      layoutChecks.push({ surface: 'hq-segments-mobile', viewport: '390x844', theme, ...mobileSegments });
+      if (mobileSegments?.hasScrollWrap !== true) layoutFailures.push(`hq-segments-mobile 390x844 ${theme}: missing .wk-tablist-scroll`);
+      if (mobileSegments?.tabsOverflowX === 'auto') layoutFailures.push(`hq-segments-mobile 390x844 ${theme}: tablist owns horizontal scrolling`);
+      if (mobileSegments?.deltaLeft !== null && mobileSegments.deltaLeft > 8) layoutFailures.push(`hq-segments-mobile 390x844 ${theme}: indicator deltaLeft=${String(mobileSegments.deltaLeft)} > 8`);
+      if (theme === 'light') {
+        const cards = await measureNarrowCards();
+        layoutChecks.push({ surface: 'chat-cards-390', viewport: '390x844', theme, ...cards });
+        if ((cards?.triggerRight ?? 0) > 390) layoutFailures.push(`chat-cards-390: triggerRight=${String(cards?.triggerRight)} > 390`);
+        if ((cards?.signoffRight ?? 0) > 390) layoutFailures.push(`chat-cards-390: signoffRight=${String(cards?.signoffRight)} > 390`);
+        if (cards?.cmdOverflow === true) layoutFailures.push('chat-cards-390: .wk-cmd-card-summary horizontal overflow');
+        const companyCss = await measureCompanyCss();
+        layoutChecks.push({ surface: 'company-css', viewport: '390x844', theme, ...companyCss });
+        if ((companyCss?.banner?.contrast ?? 0) < 4.5) layoutFailures.push(`company-css: banner contrast=${String(companyCss?.banner?.contrast)} < 4.5`);
+        if (companyCss?.banner?.pointerEvents !== 'none') layoutFailures.push('company-css: banner blocks pointer events');
+        if (companyCss?.banner?.inlineStyle !== null) layoutFailures.push('company-css: banner still uses inline styles');
+        if (companyCss?.cultivation?.justifyContent !== 'flex-end') layoutFailures.push(`company-css: cultivation scroll justify-content=${String(companyCss?.cultivation?.justifyContent)}`);
+        if (companyCss?.cultivation?.seatAtBottom !== true) layoutFailures.push('company-css: blank cultivation composer is not at the bottom');
+      }
       await closeHq();
     }
 
@@ -972,6 +1105,21 @@ try {
       await sleep(250);
       const activeWithRight = await measureShell();
       layoutChecks.push({ surface: 'active-chat-rightbar', viewport: '1440x900', theme: 'light', rightSidebar: true, ...activeWithRight });
+      for (const hubVp of [{ label: '1440x900', width: 1440, height: 900 }, { label: '1024x800', width: 1024, height: 800 }]) {
+        await handle.setViewport(hubVp.width, hubVp.height);
+        await sleep(150);
+        const hubBar = await measureHubBar();
+        layoutChecks.push({ surface: 'hub-bar', viewport: hubVp.label, theme: 'light', ...hubBar });
+        if (hubBar?.present !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing [data-company-hub]`);
+        if ((hubBar?.barHeight ?? 0) < 40) layoutFailures.push(`hub-bar ${hubVp.label}: barHeight=${String(hubBar?.barHeight)} < 40 (collapsed)`);
+        if (hubBar?.barFlexShrink !== '0') layoutFailures.push(`hub-bar ${hubVp.label}: flex-shrink=${String(hubBar?.barFlexShrink)}`);
+        if ((hubBar?.bodyGap ?? 0) < 0) layoutFailures.push(`hub-bar ${hubVp.label}: body overlaps bar (gap=${String(hubBar?.bodyGap)})`);
+        if (hubBar?.hasScrollWrap !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing .wk-tablist-scroll`);
+        if (hubBar?.tabsOverflowX === 'auto') layoutFailures.push(`hub-bar ${hubVp.label}: tablist owns horizontal scrolling`);
+        if ((hubBar?.minTabHeight ?? 0) < 24) layoutFailures.push(`hub-bar ${hubVp.label}: tab height=${String(hubBar?.minTabHeight)} < 24`);
+        if (hubBar?.docOverflow === true) layoutFailures.push(`hub-bar ${hubVp.label}: docOverflow`);
+      }
+      await handle.setViewport(1440, 900);
       if (activeWithRight?.docOverflow === true) layoutFailures.push('active-chat-rightbar 1440x900 light: docOverflow');
       if (activeWithRight?.pillWrapped === true) layoutFailures.push('active-chat-rightbar 1440x900 light: pillWrapped');
       if (activeWithRight?.headerTitleCrushed === true) layoutFailures.push(`active-chat-rightbar 1440x900 light: headerTitleCrushed`);

@@ -378,6 +378,28 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
   return fallback[0] ?? rows[0]
 }
 
+/**
+ * 按工作区收口活体待办（BUG-563）：工作区未知时默认 fail-closed 返回空集，不冒充「都在本盘」；
+ * 条目自己带 cwd 时以其为准，否则沿会话父链取 cwd（子代理继承父会话）。
+ * @param items - 活体待办（含 sessionId / 可选 cwd）。
+ * @param byId - 会话索引（解析 cwd 与父链）。
+ * @param workspaceCwd - 当前工作区根；undefined = 未知。
+ * @param options.failClosedOnUnknown - 工作区未知时是否返回空集（HQ 总览 = true；待办页签保留冷启动本会话条目 = false）。
+ * @returns 属于该工作区（或 cwd 未知无法判定）的条目。
+ */
+export function filterLivePendingByWorkspace<T extends { readonly sessionId: string; readonly cwd?: string | undefined }>(
+  items: readonly T[],
+  byId: Readonly<Record<string, { readonly cwd?: string; readonly parentId?: unknown; readonly parentSessionId?: unknown } | undefined>>,
+  workspaceCwd: string | undefined,
+  options: { readonly failClosedOnUnknown?: boolean } = {},
+): readonly T[] {
+  if (typeof workspaceCwd !== 'string') return options.failClosedOnUnknown === false ? items : []
+  return items.filter((item) => {
+    const itemCwd = sessionCwdOf(byId, item.sessionId) ?? item.cwd
+    return typeof itemCwd !== 'string' || itemCwd === workspaceCwd
+  })
+}
+
 /** 从 Cordis `workspaces.list` 读取当前已归档 sessionId 集合（无服务时回退空集）。 */
 export function archivedSessionIdsFromContext(ctx: unknown): ReadonlySet<string> {
   const workspacesSvc = (ctx as { get?: (name: string) => unknown } | undefined)?.get?.('workspaces') as {

@@ -58,7 +58,7 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, isNonCompanyPreset, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -752,13 +752,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return typeof hit?.workspaceId === 'string' ? hit.workspaceId : undefined
   }, [workspaceItems, primarySession])
   // BUG-563：活体待办按 HQ 主会话工作区收口，异盘条目不进本盘 HQ（工作区未知时不做假过滤）。
-  const scopedLivePendingItems = useMemo(() => {
-    if (typeof primaryCwd !== 'string') return livePendingItems
-    return livePendingItems.filter((item) => {
-      const itemCwd = sessionCwdOf(byId, String(item.sessionId)) ?? item.cwd
-      return typeof itemCwd !== 'string' || itemCwd === primaryCwd
-    })
-  }, [livePendingItems, byId, primaryCwd])
+  // 主会话缺席时用当前 mainView 会话的 cwd 兜底锚定；两者都无 = 工作区未知，fail-closed 不展示活体待办。
+  const mainViewCwd = useMemo(() => {
+    for (const row of Object.values(byId)) {
+      if (row !== undefined && (row.retainedBy?.mainView ?? 0) > 0 && typeof row.cwd === 'string') return row.cwd
+    }
+    return undefined
+  }, [byId])
+  const scopedLivePendingItems = useMemo(
+    () => filterLivePendingByWorkspace(livePendingItems, byId, primaryCwd ?? mainViewCwd),
+    [livePendingItems, byId, primaryCwd, mainViewCwd],
+  )
   const sessionList = useMemo(
     () => rawSummaryList.filter(item => (
       !knownCultivationIds.has(String(item.id))

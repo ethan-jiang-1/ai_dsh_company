@@ -370,11 +370,13 @@ export async function auditLedger(
     const state = store.read()
     if (state.status === 'corrupt' || state.status === 'unsupported') {
       const problem = 'error' in state ? state.error : ledgerText(lang, '未知', 'unknown')
+      // BUG-552：读取层的 state.error 是中文诊断串；en 面用语言中立的分类，不把中文拼进英文回执。
+      const neutral = state.status === 'corrupt' ? 'corrupt record' : 'unsupported schema'
       return {
         warning: ledgerText(
           lang,
           `presented 账本损坏（${problem}），未写`,
-          `The presented ledger is corrupt (${problem}); nothing was written`,
+          `The presented ledger is unreadable (${neutral}); nothing was written`,
         ),
       }
     }

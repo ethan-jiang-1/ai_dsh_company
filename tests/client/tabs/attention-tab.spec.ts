@@ -607,6 +607,22 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(host.textContent).not.toContain('标准会话遗留审批')
   })
 
+  // 负例留证 2026-12-05：BUG-563 —— AttentionTab 不按宿主工作区收口活体待办 ⇒ 异盘审批泄进本盘收件箱；本用例红；filterLivePendingByWorkspace 后绿。
+  it('BUG-563：活体待办按宿主工作区 cwd 收口，异盘条目不显示', async () => {
+    const live: LivePending[] = [
+      { kind: 'approval', sessionId: 's-local', id: 'apr-local', what: '本盘审批', since: 1_000 },
+      { kind: 'approval', sessionId: 's-foreign', id: 'apr-foreign', what: '异盘审批', since: 2_000 },
+    ]
+    const useSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'session-lead', cwd: '/ws/a', updatedAt: 10 }),
+      makeSessionSummary({ id: 's-local', cwd: '/ws/a', updatedAt: 9 }),
+      makeSessionSummary({ id: 's-foreign', cwd: '/ws/b', updatedAt: 8 }),
+    ])
+    const host = await mount(createElement(AttentionTab, props({ t: tZh, getPending: () => live, useSessions })))
+    expect(host.textContent).toContain('本盘审批')
+    expect(host.textContent).not.toContain('异盘审批')
+  })
+
   // 负例留证 2026-12-05：BUG-535 & BUG-540 —— AttentionTab 用裸 sessionId 调 historyCandidates（subagent 无 cwd ⇒ 误报工作区未就绪）且点跨会话子代理待办传裸 childId ⇒ 抛 unknown session，红；归一 leadId 并传结构化子代理地址后绿。
   it('BUG-535 & BUG-540 & BUG-473：在 subagent 主视图下保留同工作区待办，点击跨会话子代理待办传结构化地址，且强类型夹具锁定上游 parentId 合同', async () => {
     const openSession = vi.fn()

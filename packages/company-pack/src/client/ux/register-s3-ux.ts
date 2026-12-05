@@ -189,6 +189,12 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
               }, notifySurfaceError)
             },
             startStarterMotion: (roleId: RoleId, prompt: string) => {
+              // BUG-566：与 startRoleSession 同口径——零工作区时先引导，不先关 HQ 再静默失败。
+              const items = workspaceItemsOf(scoped)
+              if (items !== undefined && items.length === 0) {
+                toastSource.notify(t('toast.roleSessionNeedWorkspace'))
+                return
+              }
               scoped.layout.selectPanel(null)
               void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId, prompt, whenDraftExists: 'replace' })
             },

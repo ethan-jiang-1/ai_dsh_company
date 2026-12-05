@@ -111,6 +111,26 @@ describe('registerDeliverablesCommand', () => {
       const writeFailed = await definition.handler({ rawInput: 'audit .dsh-company/deliverables/d1/final.md true' })
       expect(writeFailed.kind).toBe('error')
       expect(writeFailed.text).not.toMatch(/[\u3400-\u9fff]/u)
+
+      // 读取层 state.error 是中文诊断串；en 回执必须改用语言中立分类（BUG-552 复审阻断）。
+      const corruptStore = {
+        kind: 'file' as const,
+        workspace: ws,
+        read: () => ({ status: 'corrupt' as const, path: join(ws, 'ledger.json'), error: '记录不是对象' }),
+        write: async () => ({}),
+        close: () => {},
+      }
+      const corrupt = mount({
+        workspace: ws,
+        language,
+        audit: auditLedger,
+        regenerate: regenerateCatalog,
+        ledgerStorePromise: Promise.resolve(corruptStore),
+      })
+      const corruptResult = await corrupt.definition.handler({ rawInput: 'audit .dsh-company/deliverables/d1/final.md true' })
+      expect(corruptResult.kind).toBe('error')
+      expect(corruptResult.text).not.toMatch(/[\u3400-\u9fff]/u)
+      expect(corruptResult.text).toContain('unreadable')
     } finally {
       rmSync(ws, { recursive: true, force: true })
     }

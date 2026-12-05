@@ -191,7 +191,9 @@ export function regenerateCatalog(
   // BUG-276：旧索引 corrupt/unsupported 不能静默当「没有历史」覆盖；先告警，再尽力留下旧字节。
   if (previousState.status === 'corrupt' || previousState.status === 'unsupported') {
     const rebuiltZh = `${path} 旧索引不可读或不受信（${previousState.error}），按重建处理`
-    const rebuiltEn = `${path} old index is unreadable or untrusted (${previousState.error}); rebuilding`
+    // BUG-552：previousState.error 是中文诊断串；en 面用语言中立的分类。
+    const neutral = previousState.status === 'corrupt' ? 'corrupt record' : 'unsupported schema'
+    const rebuiltEn = `${path} old index is unreadable or untrusted (${neutral}); rebuilding`
     const rebuilt = tr(rebuiltZh, rebuiltEn)
     const backupPath = backupUnreadableCatalog(companyHome, path, warnings, lang)
     warnings.push(backupPath === null ? rebuilt : tr(`${rebuiltZh}，旧字节已备份为 ${backupPath}`, `${rebuiltEn}; old bytes backed up to ${backupPath}`))

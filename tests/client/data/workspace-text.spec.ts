@@ -11,6 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   collectNonCompanySessionIds,
+  filterLivePendingByWorkspace,
   hasActiveCompanySession,
   pickCompanySessionTarget,
   useWorkspaceText,
@@ -250,6 +251,24 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
     expect(excluded.has('nested')).toBe(false)
     expect(excluded.has('std-root')).toBe(true)
     expect(excluded.has('std-sub')).toBe(true)
+  })
+
+  // 负例留证 2026-12-05：BUG-563 —— 活体待办不按工作区过滤、工作区未知时 fail-open 全量展示 ⇒ 异盘待办泄进 HQ；本用例红；收口 helper 后绿。
+  it('BUG-563：活体待办按工作区收口，工作区未知 fail-closed，子代理沿父链取 cwd', () => {
+    const byId = {
+      'ceo-a': { id: 'ceo-a', cwd: '/ws-a', projectionValues: { agentPreset: 'ceo' } },
+      'sub-a': { id: 'sub-a', parentId: 'ceo-a', origin: 'subagent' },
+      'ceo-b': { id: 'ceo-b', cwd: '/ws-b' },
+    }
+    const items = [
+      { sessionId: 'ceo-a' },
+      { sessionId: 'sub-a' },
+      { sessionId: 'ceo-b' },
+      { sessionId: 'ghost', cwd: '/ws-b' },
+    ]
+    expect(filterLivePendingByWorkspace(items, byId, '/ws-a').map(item => item.sessionId)).toEqual(['ceo-a', 'sub-a'])
+    expect(filterLivePendingByWorkspace(items, byId, undefined)).toEqual([])
+    expect(filterLivePendingByWorkspace(items, byId, undefined, { failClosedOnUnknown: false })).toHaveLength(4)
   })
 
   it('BUG-518：pickCompanySessionTarget 跳过归档/工坊/非公司/空白会话并优先默认工作区，不跨工作区错抓 Beta', () => {

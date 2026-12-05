@@ -365,7 +365,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   })
 
   // 负例留证 2026-12-05：BUG-547 —— openRoleProfile 忽略 HQ 已解析的 primarySession、回落到 mainView ⇒ 异盘/standard 主视图下打开错盘档案；本用例红；按显式 session 拼资源地址后绿。
-  it('BUG-547：registerWaveS3Ux opens HQ via openHq, wires all HQ actions + delayed sidebarRight mount, and disposes cleanly (HMR)', async () => {
+  describe('BUG-547：HQ 主会话锚定', () => {
+  it('BUG-566：registerWaveS3Ux opens HQ via openHq, wires all HQ actions + delayed sidebarRight mount, and disposes cleanly (HMR)', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
       const selectPanel = vi.fn()
@@ -418,6 +419,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       }
       expect(injected.hooks.cultivationRole.getSnapshot()).toBe('vp-eng')
       expect(injected.pageHistory).toBeUndefined()
+
       // 负例留证 2026-12-05：BUG-565 —— 零会话 openRoleProfile 先关 HQ 再静默超时、零工作区 startRoleSession 清空主视图；
       // 下列断言在修复前红（selectPanel 多一次 / Toast 为空），加前置守卫与引导后绿。
       const panelCallsBefore = selectPanel.mock.calls.length
@@ -437,8 +439,13 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(openSession).toHaveBeenCalledWith('s-open')
       // BUG-565 正向面：HQ 下发了工作区时 startRoleSession 仍按既有契约开会（零工作区才拦截）。
       injected.startRoleSession('cfo', 'ws-1')
+      // 负例留证 2026-12-05：BUG-566 —— 零工作区「试用此场景」先关 HQ 再失败；断言留在 HQ 且给引导。
+      const callsBeforeStarter = startSession.mock.calls.length
+      const panelsBeforeStarter = selectPanel.mock.calls.length
       injected.startStarterMotion('cfo', 'start')
-      expect(startSession).toHaveBeenCalledTimes(2)
+      expect(startSession).toHaveBeenCalledTimes(callsBeforeStarter)
+      expect(selectPanel).toHaveBeenCalledTimes(panelsBeforeStarter)
+      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
 
       // Exercise delayed sidebarRight.mounted subscription path (BUG-393)
       // BUG-547/565：openRoleProfile 现在优先消费 HQ 显式下发的 primarySession；零会话会引导而不关 HQ。
@@ -472,6 +479,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     } finally {
       await harness.dispose()
     }
+  })
   })
 
   // 负例留证 2026-12-05：BUG-565 —— 零会话 openRoleProfile 先关 HQ 再静默超时、零工作区 startRoleSession 直接清空主视图；本用例红；前置守卫 + 引导 Toast 后绿。
@@ -715,15 +723,28 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     hqStore.select('overview')
     const startupStore = createStartupStore()
     const sessionState = {
-      byId: { 'session-abc12345def': { id: 'session-abc12345def' as SessionId, title: 'Main CEO Session', origin: 'human', cwd: '/tmp/ws', updatedAt: 100 } },
-      projectionsBySession: { 'session-abc12345def': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } } },
+      byId: {
+        'session-abc12345def': { id: 'session-abc12345def' as SessionId, title: 'Main CEO Session', origin: 'human', cwd: '/tmp/ws', updatedAt: 100 },
+        'session-ws-b': { id: 'session-ws-b' as SessionId, title: 'Other Workspace', origin: 'human', cwd: '/tmp/other', updatedAt: 90 },
+      },
+      projectionsBySession: {
+        'session-abc12345def': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
+        'session-ws-b': { values: { agentPreset: 'ceo' } },
+      },
     }
+    // BUG-563：异盘活体待办不得进本盘 HQ 总览。
     const pendingItems = [{
       kind: 'approval' as const,
       sessionId: 'session-abc12345def',
       what: 'request_signoff: margin check',
       whatToken: { kind: 'approval' as const, toolName: 'request_signoff', reason: 'margin check' },
       since: 10,
+    }, {
+      kind: 'approval' as const,
+      sessionId: 'session-ws-b',
+      what: 'foreign workspace approval',
+      whatToken: { kind: 'approval' as const, toolName: 'request_signoff', reason: 'foreign' },
+      since: 11,
     }]
     const host = document.createElement('div')
     document.body.append(host)

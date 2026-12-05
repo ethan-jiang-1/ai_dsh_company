@@ -29,7 +29,7 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { collectNonCompanySessionIds, expandArchivedSessionIds, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import {
   HISTORY_PAGE_MESSAGES,
@@ -161,6 +161,12 @@ export function AttentionTab(props: AttentionTabProps) {
   }, [byId, projectionsBySession, archivedSet, sessionId, leadId])
   // BUG-563：待办按宿主工作区收口（历史候选本就在同工作区扫描，这里拦跨盘活体条目）。
   const hostCwd = useMemo(() => sessionCwdOf(byId, String(leadId)), [byId, leadId])
+  const scopedLive = useMemo(
+    // 冷启动尚未解析出宿主 cwd 时保留本会话活体条目（页签边界文案已明说只覆盖本会话），
+    // 已知 cwd 时才做跨盘收口；HQ 总览则在工作区未知时 fail-closed。
+    () => filterLivePendingByWorkspace(live, byId, hostCwd, { failClosedOnUnknown: false }),
+    [live, byId, hostCwd],
+  )
 
   // 挂起项：有 subscribePending 时走事件推送（0 轮询）；缺席（旧测试桩）降级为仅可见态 2s 快照。
   useEffect(() => {
@@ -277,14 +283,14 @@ export function AttentionTab(props: AttentionTabProps) {
     failed: history.failed,
   }), [eventsTruncated, candidates, ownAsks, history])
   const items = useMemo(
-    () => mergeAttention(live, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
+    () => mergeAttention(scopedLive, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
       .filter(item => !excludedSet.has(String(item.jumpTo)))
       .filter((item) => {
         if (item.kind === 'completion' || typeof hostCwd !== 'string') return true
         const itemCwd = sessionCwdOf(byId, String(item.jumpTo))
         return typeof itemCwd !== 'string' || itemCwd === hostCwd
       }),
-    [live, ownAsks, events, leadId, history, excludedSet, hostCwd, byId],
+    [scopedLive, ownAsks, events, leadId, history, excludedSet, hostCwd, byId],
   )
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')
