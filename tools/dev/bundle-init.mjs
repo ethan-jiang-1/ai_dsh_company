@@ -9,7 +9,8 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { seedKbFiles } from '../lib/core/kb-seeds.mjs'
 import { repositoryRoot as repoRoot } from '../lib/core/repository-layout.mjs'
-import { scopeWorkspaceGitRoot } from './workspace-git-root.mjs'
+import { execFileSync } from 'node:child_process'
+import { scopeWorkspaceGitRoot } from '../lib/dev/workspace-git-root.mjs'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node tools/dev/bundle-init.mjs（fresh clone 幂等初始化 company-workspace/.dsh-company/）')
@@ -19,11 +20,13 @@ const CONTENT = join(repoRoot, 'packages/company-pack/content')
 const WORKSPACE = join(repoRoot, 'company-workspace')
 const RUN = join(WORKSPACE, '.dsh-company')
 const ROLES = ['ceo', 'vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo']
+/** git 执行器：\`tools/lib\` 只留纯判据，子进程留在入口。 */
+const gitExec = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 
 if (existsSync(WORKSPACE)) {
   // BUG-574：公司盘只要嵌在本仓 git root 下，回合文件卡就会把父仓库的并发改动算进来。
   // 这里幂等补上「公司盘自己的 git root + 盘内忽略」，内容零拷贝、公司数据不动。
-  const scope = scopeWorkspaceGitRoot(WORKSPACE)
+  const scope = scopeWorkspaceGitRoot(WORKSPACE, { runGit: gitExec })
   console.log(`bundle:init 跳过——dev 公司状态 workspace 已在场：${relative(repoRoot, WORKSPACE)}（公司数据一个字节都不动；git 作用域=${scope.status}）`)
   process.exit(0)
 }
@@ -48,6 +51,6 @@ for (const dir of [
 // 公司事实 / 章程按 seed.json 只补缺（与生产 bootstrap 同清单；旁路不再维护第二份）。
 const seeded = seedKbFiles(CONTENT, WORKSPACE, { onlyMissing: true })
 
-const scope = scopeWorkspaceGitRoot(WORKSPACE)
+const scope = scopeWorkspaceGitRoot(WORKSPACE, { runGit: gitExec })
 console.log(`bundle:init 完成——${relative(repoRoot, WORKSPACE)}/.dsh-company（seed kb 文件 ×${seeded.length}；手册/模板不复制；git 作用域=${scope.status}）`)
 console.log('下一步：source tools/dev/env.sh；`pnpm company --no-open` 或 `cd company-workspace && pnpm dsh --profile company`。')

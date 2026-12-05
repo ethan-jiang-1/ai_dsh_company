@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { repositoryRoot } from '../../tools/lib/core/repository-layout.mjs'
 import {
   isOwnGitRoot,
   mergeGitignore,
@@ -16,7 +17,7 @@ import {
   scopeWorkspaceGitRoot,
   WORKSPACE_GITIGNORE_LINES,
   workspaceGitRootStatus,
-} from '../../tools/dev/workspace-git-root.mjs'
+} from '../../tools/lib/dev/workspace-git-root.mjs'
 
 const dirs: string[] = []
 function workspaceFixture(): { workspace: string } {
@@ -29,12 +30,12 @@ function workspaceFixture(): { workspace: string } {
 }
 
 /** 假 git：rev-parse 先报父仓，init 之后报公司盘自己；记录调用序列。 */
-function fakeGit(parent: string, workspace: string): { exec: (args: readonly string[], cwd: string) => string, calls: string[] } {
+function fakeGit(parent: string, workspace: string): { runGit: (args: readonly string[], cwd: string) => string, calls: string[] } {
   const calls: string[] = []
   let initialized = false
   return {
     calls,
-    exec: (args, _cwd) => {
+    runGit: (args, _cwd) => {
       const key = args.join(' ')
       calls.push(key)
       if (key === 'rev-parse --show-toplevel') return initialized ? workspace : parent
@@ -74,7 +75,7 @@ describe('scopeWorkspaceGitRoot（BUG-574）', () => {
   it('嵌套盘 ⇒ 建仓 + 写忽略；盘内内容被忽略由固定行保证', () => {
     const { workspace } = workspaceFixture()
     const git = fakeGit('/parent', workspace)
-    const result = scopeWorkspaceGitRoot(workspace, { exec: git.exec })
+    const result = scopeWorkspaceGitRoot(workspace, { runGit: git.runGit })
     expect(result.status).toBe('scoped')
     expect(git.calls).toEqual(['rev-parse --show-toplevel', 'init -q'])
     const body = readFileSync(join(workspace, '.gitignore'), 'utf8')
@@ -84,19 +85,31 @@ describe('scopeWorkspaceGitRoot（BUG-574）', () => {
   it('幂等：已收口的盘再跑一次 status unchanged、不再 init', () => {
     const { workspace } = workspaceFixture()
     const git = fakeGit('/parent', workspace)
-    expect(scopeWorkspaceGitRoot(workspace, { exec: git.exec }).status).toBe('scoped')
-    expect(scopeWorkspaceGitRoot(workspace, { exec: git.exec }).status).toBe('unchanged')
+    expect(scopeWorkspaceGitRoot(workspace, { runGit: git.runGit }).status).toBe('scoped')
+    expect(scopeWorkspaceGitRoot(workspace, { runGit: git.runGit }).status).toBe('unchanged')
     expect(git.calls.filter(call => call === 'init -q')).toHaveLength(1)
-    expect(workspaceGitRootStatus(workspace, { exec: git.exec })).toMatchObject({ own: true, ignoreOk: true })
+    expect(workspaceGitRootStatus(workspace, { runGit: git.runGit })).toMatchObject({ own: true, ignoreOk: true })
   })
 
   it('不在任何 git 仓库里的公司盘不建仓（无需收口）', () => {
     const { workspace } = workspaceFixture()
     const result = scopeWorkspaceGitRoot(workspace, {
-      exec: () => { throw new Error('not a git repository') },
+      runGit: () => { throw new Error('not a git repository') },
     })
     expect(result.status).toBe('outside-repo')
-    expect(workspaceGitRootStatus(workspace, { exec: () => { throw new Error('not a git repository') } }))
+    expect(workspaceGitRootStatus(workspace, { runGit: () => { throw new Error('not a git repository') } }))
       .toMatchObject({ own: false, ignoreOk: false })
+  })
+})
+
+// 负例留证 2026-12-05：把 `bundle-init.mjs` 的 `{ runGit: gitExec }` 键改回 `exec` ⇒ 本条红。BUG-574
+describe('bootstrap 接线（BUG-574）', () => {
+  it('bundle:init 与 CLI 按 runGit 注入执行器（键名漂移会让 bootstrap 直接抛错）', () => {
+    const init = readFileSync(join(repositoryRoot, 'tools', 'dev', 'bundle-init.mjs'), 'utf8')
+    expect(init).toContain('{ runGit: gitExec }')
+    expect(init).not.toMatch(/\{\s*exec:/)
+    const cli = readFileSync(join(repositoryRoot, 'tools', 'dev', 'workspace-git-root.mjs'), 'utf8')
+    expect(cli).toContain('{ runGit }')
+    expect(cli).toContain('const runGit =')
   })
 })
