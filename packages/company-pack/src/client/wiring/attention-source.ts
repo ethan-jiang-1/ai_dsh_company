@@ -14,7 +14,7 @@ import {
   type HistoryTarget,
   type SessionPageFace,
 } from '../presence/attention-history.ts'
-import { collectNonCompanySessionIds, readCompanyPulse } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, readCompanyPulse, sessionCwdOf } from '../data/workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */
@@ -75,9 +75,11 @@ function collectExcludedSessionIds(
   snapshot: SessionsSnapshotLike,
   archivedIds: ReadonlySet<string>,
 ): ReadonlySet<string> {
+  // BUG-563：归档只记父会话 id，子代理必须沿父链一起退出公司视图。
+  const expandedArchived = expandArchivedSessionIds(archivedIds, snapshot.byId)
   const nonCompany = collectNonCompanySessionIds(snapshot.byId, snapshot.projectionsBySession)
-  if (nonCompany.size === 0) return archivedIds
-  const excluded = new Set<string>(archivedIds)
+  if (nonCompany.size === 0) return expandedArchived
+  const excluded = new Set<string>(expandedArchived)
   for (const id of nonCompany) excluded.add(id)
   return excluded
 }
@@ -248,10 +250,17 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     return Array.isArray(raw) && raw.length > 0 ? new Set(raw.map(String)) : new Set()
   }
   const computeMerged = (archivedIds: ReadonlySet<string>): readonly AttentionItem[] => {
-    const excludedIds = collectExcludedSessionIds(sessionsList.getSnapshot(), archivedIds)
-    return mergeAttention(attention.snapshot(), historical).filter(
-      item => item.kind !== 'completion' && !excludedIds.has(String(item.jumpTo)),
-    )
+    const snapshot = sessionsList.getSnapshot()
+    const excludedIds = collectExcludedSessionIds(snapshot, archivedIds)
+    // BUG-563：跨盘实时待办不得泄进当前工作区；工作区未知时保留（无法判定不冒充过滤）。
+    const baseId = pickBaseSessionId(snapshot.byId, excludedIds)
+    const baseCwd = baseId === undefined ? undefined : sessionCwdOf(snapshot.byId, baseId)
+    return mergeAttention(attention.snapshot(), historical).filter((item) => {
+      if (item.kind === 'completion' || excludedIds.has(String(item.jumpTo))) return false
+      if (baseCwd === undefined) return true
+      const itemCwd = sessionCwdOf(snapshot.byId, String(item.jumpTo))
+      return itemCwd === undefined || itemCwd === baseCwd
+    })
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())
   let lastScanKey = ''

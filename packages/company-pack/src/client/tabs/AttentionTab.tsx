@@ -29,7 +29,7 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { collectNonCompanySessionIds, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import {
   HISTORY_PAGE_MESSAGES,
@@ -147,17 +147,20 @@ export function AttentionTab(props: AttentionTabProps) {
   const byId = props.useSessions(state => state.byId)
   const projectionsBySession = props.useSessions(state => state.projectionsBySession)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
+  const leadId = props.leadOf(sessionId)
   const excludedSet = useMemo(() => {
-    const nonCompany = collectNonCompanySessionIds(
+    // BUG-563：归档沿父链展开到子代理；BUG-558：宿主/lead 自身不得被自己的过滤隐身。
+    const combined = new Set(expandArchivedSessionIds(archivedSet, byId))
+    for (const id of collectNonCompanySessionIds(
       byId as unknown as Readonly<Record<string, { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>,
       projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
-    )
-    if (nonCompany.size === 0) return archivedSet
-    const combined = new Set(archivedSet)
-    for (const id of nonCompany) combined.add(id)
+    )) combined.add(id)
+    combined.delete(String(sessionId))
+    combined.delete(String(leadId))
     return combined
-  }, [byId, projectionsBySession, archivedSet])
-  const leadId = props.leadOf(sessionId)
+  }, [byId, projectionsBySession, archivedSet, sessionId, leadId])
+  // BUG-563：待办按宿主工作区收口（历史候选本就在同工作区扫描，这里拦跨盘活体条目）。
+  const hostCwd = useMemo(() => sessionCwdOf(byId, String(leadId)), [byId, leadId])
 
   // 挂起项：有 subscribePending 时走事件推送（0 轮询）；缺席（旧测试桩）降级为仅可见态 2s 快照。
   useEffect(() => {
@@ -275,8 +278,13 @@ export function AttentionTab(props: AttentionTabProps) {
   }), [eventsTruncated, candidates, ownAsks, history])
   const items = useMemo(
     () => mergeAttention(live, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
-      .filter(item => !excludedSet.has(String(item.jumpTo))),
-    [live, ownAsks, events, leadId, history, excludedSet],
+      .filter(item => !excludedSet.has(String(item.jumpTo)))
+      .filter((item) => {
+        if (item.kind === 'completion' || hostCwd === undefined) return true
+        const itemCwd = sessionCwdOf(byId, String(item.jumpTo))
+        return itemCwd === undefined || itemCwd === hostCwd
+      }),
+    [live, ownAsks, events, leadId, history, excludedSet, hostCwd, byId],
   )
   const waiting = items.filter(item => item.kind !== 'completion')
   const completions = items.filter(item => item.kind === 'completion')

@@ -58,7 +58,7 @@ import {
   type CultivationFollowEvents,
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, isNonCompanyPreset, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, isNonCompanyPreset, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -718,6 +718,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const workspaceItems = useWorkspaceItems(useWorkspaces)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
+  // BUG-563：归档只记父会话 id，子代理沿父链一起退出 HQ 的会话/角色/待办视图。
+  const expandedArchivedSet = useMemo(() => expandArchivedSessionIds(archivedSet, byId), [archivedSet, byId])
   const [createdCount, setCreatedCount] = useState(0)
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
@@ -733,8 +735,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return () => { clearHiddenWorkshopSidebarRows('hq') }
   }, [knownCultivationIds])
   const rawSummaryList = useMemo(
-    () => sessionSummaryList({ byId, projectionsBySession }, archivedSet),
-    [byId, projectionsBySession, archivedSet],
+    () => sessionSummaryList({ byId, projectionsBySession }, expandedArchivedSet),
+    [byId, projectionsBySession, expandedArchivedSet],
   )
   const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current)
   if (primarySession !== undefined && !knownCultivationIds.has(String(primarySession.id))) {
@@ -749,6 +751,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const hit = workspaceItems.find(item => item.sessionIds?.some(sid => String(sid) === id))
     return typeof hit?.workspaceId === 'string' ? hit.workspaceId : undefined
   }, [workspaceItems, primarySession])
+  // BUG-563：活体待办按 HQ 主会话工作区收口，异盘条目不进本盘 HQ（工作区未知时不做假过滤）。
+  const scopedLivePendingItems = useMemo(() => {
+    if (primaryCwd === undefined) return livePendingItems
+    return livePendingItems.filter((item) => {
+      const itemCwd = sessionCwdOf(byId, String(item.sessionId)) ?? item.cwd
+      return itemCwd === undefined || itemCwd === primaryCwd
+    })
+  }, [livePendingItems, byId, primaryCwd])
   const sessionList = useMemo(
     () => rawSummaryList.filter(item => (
       !knownCultivationIds.has(String(item.id))
@@ -760,7 +770,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
     for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
     for (const item of Object.values(byId)) {
-      if (item === undefined || archivedSet.has(String(item.id)) || knownCultivationIds.has(String(item.id))) continue
+      if (item === undefined || expandedArchivedSet.has(String(item.id)) || knownCultivationIds.has(String(item.id))) continue
       if (primaryCwd !== undefined && item.cwd !== undefined && item.cwd !== primaryCwd) continue
       const isSubagent = item.origin === 'subagent'
       if (isSubagent && item.running !== true) continue
@@ -772,7 +782,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       }
     }
     return status
-  }, [byId, archivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
+  }, [byId, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
   const [historyState, setHistoryState] = useState<PendingAcrossSessions>({
     items: [],
     asksCapped: 0,
@@ -802,10 +812,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     [primaryLiveProjection, primarySummaryProjection],
   )
   const excludedSessionIds = useMemo(() => {
-    const ids = new Set<string>([...archivedSet, ...knownCultivationIds])
+    const ids = new Set<string>([...expandedArchivedSet, ...knownCultivationIds])
     for (const id of collectNonCompanySessionIds(byId, projectionsBySession)) ids.add(id)
     return ids
-  }, [byId, projectionsBySession, archivedSet, knownCultivationIds])
+  }, [byId, projectionsBySession, expandedArchivedSet, knownCultivationIds])
   const historyScan = useMemo(() => {
     if (primaryId === undefined) return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0 }
     const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20, excludedSessionIds)
@@ -859,10 +869,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [historyScan.idsKey, historyScan.pulseKey, pageHistory])
 
   const pendingItems = useMemo(
-    () => mergeAttention(livePendingItems, historyState.items).filter(
+    () => mergeAttention(scopedLivePendingItems, historyState.items).filter(
       item => item.kind !== 'completion' && !excludedSessionIds.has(String(item.jumpTo)),
     ),
-    [livePendingItems, historyState.items, excludedSessionIds],
+    [scopedLivePendingItems, historyState.items, excludedSessionIds],
   )
   const hqPendingBounded = (historyScan.capped > 0 && historyScan.total > 0)
     || historyState.asksCapped > 0

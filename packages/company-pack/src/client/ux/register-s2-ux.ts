@@ -6,9 +6,13 @@
  * - 保留 `shortcuts` Alt+Shift+1/2/3 全局快捷键。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS } from '../locales.ts'
+import { readPresetOf } from '../ui/RoleBadge.tsx'
+import { isEmbeddedWorkshopSession } from './workshop-sessions.ts'
 import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
 import { trackReturnToMain } from '../wiring/sidebar-right-guard.ts'
 import {
@@ -27,9 +31,15 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
   const t = ctx.locale.bind(COMPANY_NS)
   const returnToMain = trackReturnToMain(ctx)
 
-  ctx.inject(['inputTriggers'], (scoped) => {
+  ctx.inject(['inputTriggers', 'sessions'], (scoped) => {
+    // BUG-549：公司角色补全只属于公司角色会话；standard 会话与内嵌培养工坊不泄漏公司语义。
+    const canSuggestRoles = (sessionId: SessionId): boolean => {
+      if (isEmbeddedWorkshopSession(sessionId)) return false
+      const preset = readPresetOf(scoped.sessions.list, sessionId)
+      return preset !== null && isRoleId(preset)
+    }
     scoped.effect(
-      () => scoped.inputTriggers.registerSource(createCompanyRoleTriggerSource(t)),
+      () => scoped.inputTriggers.registerSource(createCompanyRoleTriggerSource(t, canSuggestRoles)),
       'company-pack: @ role trigger',
     )
   })

@@ -102,14 +102,23 @@ export function openSplitPreset(
   }
 }
 
-/** 创建 `@` 触发器（公司角色提及，不改动 `@file` 源码）。 */
-export function createCompanyRoleTriggerSource(t: CompanyT): InputTriggerSource {
+/**
+ * 创建 `@` 触发器（公司角色提及，不改动 `@file` 源码）。
+ * @param t - company 字典翻译器。
+ * @param canSuggestRoles - 会话面门控；缺省放行（纯单测/静态消费），生产由 S2 按真实预设注入。
+ */
+export function createCompanyRoleTriggerSource(
+  t: CompanyT,
+  canSuggestRoles: (sessionId: SessionId) => boolean = () => true,
+): InputTriggerSource {
   return {
     trigger: '@',
     name: 'company-roles',
     order: 20,
     showGroupTitle: true,
-    async candidates(_session, req): Promise<readonly InputTriggerCandidate[]> {
+    async candidates(session, req): Promise<readonly InputTriggerCandidate[]> {
+      // BUG-549：上游按会话解析补全源；非公司会话直接空集，不弹「公司角色」分组。
+      if (!canSuggestRoles(session.sessionId)) return []
       const needle = req.query.trim().toLowerCase()
       const matches = ROLE_IDS.filter((roleId) => {
         if (needle === '') return true

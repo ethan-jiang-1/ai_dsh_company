@@ -233,6 +233,25 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
     expect(excluded.has('ceo-worker')).toBe(false)
   })
 
+  // 负例留证 2026-12-05：BUG-558 —— collectNonCompanySessionIds 只按子代理自身 preset 判定 ⇒ 公司父会话下 agentPreset:'subagent' 的子代理被排除、待办隐身；本用例红；按父链公司根判定后绿。
+  it('BUG-558：公司父会话下的 subagent/standard 子代理保留，非公司父链整链排除', () => {
+    const byId = {
+      lead: { id: 'lead', projectionValues: { agentPreset: 'ceo' } },
+      sub: { id: 'sub', origin: 'subagent', parentId: 'lead', projectionValues: { agentPreset: 'subagent' } },
+      'std-child': { id: 'std-child', origin: 'subagent', parentId: 'lead', projectionValues: { agentPreset: 'standard' } },
+      nested: { id: 'nested', origin: 'subagent', parentId: 'sub', projectionValues: { agentPreset: 'subagent' } },
+      'std-root': { id: 'std-root', projectionValues: { agentPreset: 'standard' } },
+      'std-sub': { id: 'std-sub', origin: 'subagent', parentId: 'std-root', projectionValues: { agentPreset: 'subagent' } },
+    }
+    const excluded = collectNonCompanySessionIds(byId)
+    expect(excluded.has('lead')).toBe(false)
+    expect(excluded.has('sub')).toBe(false)
+    expect(excluded.has('std-child')).toBe(false)
+    expect(excluded.has('nested')).toBe(false)
+    expect(excluded.has('std-root')).toBe(true)
+    expect(excluded.has('std-sub')).toBe(true)
+  })
+
   it('BUG-518：pickCompanySessionTarget 跳过归档/工坊/非公司/空白会话并优先默认工作区，不跨工作区错抓 Beta', () => {
     const byId = {
       'beta-1': { id: 'beta-1', cwd: '/ws-beta', updatedAt: 500, projectionValues: { agentPreset: 'ceo' } },

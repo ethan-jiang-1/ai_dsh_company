@@ -12,6 +12,7 @@
  * Does NOT prove: browser keyboard dispatch across OS IME layouts (covered by `company-triggers-shortcuts.spec.ts`).
  */
 import { describe, expect, it, vi } from 'vitest'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { registerWaveS2Ux } from '../../../packages/company-pack/src/client/ux/register-s2-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
@@ -58,6 +59,18 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
       })
 
       expect(triggerSources.size).toBe(1)
+      // 负例留证 2026-12-05：BUG-549 —— @ 角色源不校验会话预设 ⇒ standard 会话仍弹「公司角色」；本断言红；按 readPresetOf 门控后绿。
+      await harness.sessions.add({ id: 's-std' as SessionId })
+      await harness.setSessionProjection('s-std' as SessionId, { agentPreset: 'standard' })
+      await harness.sessions.add({ id: 's-ceo' as SessionId })
+      await harness.setSessionProjection('s-ceo' as SessionId, { agentPreset: 'ceo' })
+      const roleSource = [...triggerSources][0] as {
+        candidates: (session: { sessionId: SessionId }, req: { query: string; position: string; drilled: boolean; signal: AbortSignal }) => Promise<readonly unknown[]>
+      }
+      const triggerRequest = { query: '', position: 'inline', drilled: false, signal: new AbortController().signal }
+      expect(await roleSource.candidates({ sessionId: 's-std' as SessionId }, triggerRequest)).toHaveLength(0)
+      expect(await roleSource.candidates({ sessionId: 's-unknown' as SessionId }, triggerRequest)).toHaveLength(0)
+      expect(await roleSource.candidates({ sessionId: 's-ceo' as SessionId }, triggerRequest)).toHaveLength(6)
       expect(fixedShortcuts.size).toBe(3)
       expect(observers.size).toBe(1)
 

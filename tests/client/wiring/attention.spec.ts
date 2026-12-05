@@ -387,6 +387,20 @@ describe('pendingAsk/重建问询（BUG-319 / BUG-432 / BUG-436）', () => {
     expect(items[0]?.id).toBe('q-timed')
   })
 
+  // 负例留证 2026-12-05：BUG-557 —— pendingQuestions 忽略 turn/end ⇒ 中断回合的 ask_user_question 永久滞留待办；本用例红；按 open/continued 分流清算后绿。
+  it('BUG-557：turn/end 清算未出结果的 open 问询，continued 定时问询跨回合保活', () => {
+    const turnEnd = { type: 'turn/end' as const, time: 2000, data: { reason: { kind: 'interrupted' } } }
+    expect(pendingQuestions([call('q-open', '中断的问询？', 1000), turnEnd], 's-1')).toHaveLength(0)
+    expect(pendingAsks([call('q-open', '中断的问询？', 1000), turnEnd], 's-1').items).toHaveLength(0)
+
+    const continued = [
+      call('q-timed', '跨回合继续等？', 1000),
+      result('q-timed', 1100, JSON.stringify({ pending: true, callId: 'q-timed' })),
+      turnEnd,
+    ]
+    expect(pendingQuestions(continued, 's-1').map(i => i.id)).toEqual(['q-timed'])
+  })
+
   it('arguments 坏 / 缺问题 ⇒ question-missing token，仍算挂起（不静默丢）', () => {
     const broken = [
       { type: 'tool/call' as const, time: 1, data: { callId: 'c1', name: 'ask_user_question', arguments: '{not json' } },

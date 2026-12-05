@@ -6,7 +6,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
-import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 
@@ -187,32 +186,119 @@ export function isNonCompanyPreset(preset: unknown): boolean {
   return typeof preset === 'string' && preset !== '' && !isRoleId(preset)
 }
 
-/** 从会话索引与实时投影快照中收集所有非公司 preset 会话 ID（subagent 的公司归属看父会话与 support 白名单，不误逐 worker 子代理，BUG-450/BUG-473）。 */
+interface SessionLineageEntry {
+  readonly origin?: unknown
+  readonly parentId?: unknown
+  readonly parentSessionId?: unknown
+  readonly projectionValues?: Readonly<Record<string, unknown>>
+}
+
+/** 读会话的父链 id（DSH 真实字段 `parentId`，兼容历史 `parentSessionId`）。 */
+export function parentSessionIdOf(entry: SessionLineageEntry | undefined): string | undefined {
+  if (entry === undefined) return undefined
+  if (typeof entry.parentId === 'string' && entry.parentId !== '') return entry.parentId
+  if (typeof entry.parentSessionId === 'string' && entry.parentSessionId !== '') return entry.parentSessionId
+  return undefined
+}
+
+/**
+ * 沿 `parentId` 链展开已归档集合：上游 `archiveSession` 只记父会话 id，
+ * 子代理必须随父会话一起退出公司视图（BUG-563）。
+ */
+export function expandArchivedSessionIds(
+  archivedIds: ReadonlySet<string>,
+  byId: Readonly<Record<string, SessionLineageEntry | undefined>>,
+): ReadonlySet<string> {
+  if (archivedIds.size === 0) return archivedIds
+  const expanded = new Set(archivedIds)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [id, entry] of Object.entries(byId)) {
+      if (entry === undefined || expanded.has(id)) continue
+      const parentId = parentSessionIdOf(entry)
+      if (parentId !== undefined && expanded.has(parentId)) {
+        expanded.add(id)
+        changed = true
+      }
+    }
+  }
+  return expanded
+}
+
+/** 沿父链解析会话所在工作区路径（子代理继承父会话 cwd）。 */
+export function sessionCwdOf(
+  byId: Readonly<Record<string, { readonly cwd?: string; readonly parentId?: unknown; readonly parentSessionId?: unknown } | undefined>>,
+  sessionId: string,
+): string | undefined {
+  const visited = new Set<string>()
+  let current: string | undefined = sessionId
+  while (current !== undefined && !visited.has(current)) {
+    visited.add(current)
+    const entry = byId[current]
+    if (entry === undefined) return undefined
+    if (typeof entry.cwd === 'string' && entry.cwd !== '') return entry.cwd
+    current = parentSessionIdOf(entry)
+  }
+  return undefined
+}
+
+/**
+ * 从会话索引与实时投影快照中收集所有非公司 preset 会话 ID。
+ *
+ * 子代理的公司归属沿父链判定（BUG-450/BUG-473/BUG-558）：只要根会话是公司角色，
+ * 其 `subagent`/`standard` 子代理就属于公司视图，不因继承的非公司 preset 被隐身；
+ * 根会话本身非公司（standard/support 等）时，整条子代理链一并排除。
+ */
 export function collectNonCompanySessionIds(
-  byId: Readonly<Record<string, {
+  byId: Readonly<Record<string, ({
     readonly id?: unknown
+    readonly cwd?: string
     readonly origin?: unknown
     readonly parentId?: unknown
     readonly parentSessionId?: unknown
     readonly projectionValues?: Readonly<Record<string, unknown>>
-  } | undefined>>,
+  } & SessionLineageEntry) | undefined>>,
   projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
 ): ReadonlySet<string> {
   const excluded = new Set<string>()
+  const presetOf = (id: string): unknown =>
+    projectionsBySession?.[id]?.values?.agentPreset ?? byId[id]?.projectionValues?.agentPreset
   for (const [id, entry] of Object.entries(byId)) {
     if (!entry || entry.origin === 'subagent') continue
-    const preset = projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
-    if (isNonCompanyPreset(preset)) excluded.add(id)
+    if (isNonCompanyPreset(presetOf(id))) excluded.add(id)
   }
-  for (const [id, entry] of Object.entries(byId)) {
-    if (!entry || entry.origin !== 'subagent') continue
-    const preset = projectionsBySession?.[id]?.values?.agentPreset ?? entry.projectionValues?.agentPreset
-    const parentId = typeof entry.parentId === 'string'
-      ? entry.parentId
-      : typeof entry.parentSessionId === 'string' ? entry.parentSessionId : undefined
-    const parentExcluded = parentId !== undefined && excluded.has(parentId)
-    const explicitNonCompanyChild = typeof preset === 'string' && preset !== '' && !isRoleId(preset) && !isSupportPreset(preset)
-    if (parentExcluded || explicitNonCompanyChild) excluded.add(id)
+  const rootOf = (id: string): string | undefined => {
+    const visited = new Set<string>()
+    let current: string | undefined = id
+    while (current !== undefined && !visited.has(current)) {
+      visited.add(current)
+      const entry = byId[current]
+      if (entry === undefined) return undefined
+      if (entry.origin !== 'subagent') return current
+      current = parentSessionIdOf(entry)
+    }
+    return undefined
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [id, entry] of Object.entries(byId)) {
+      if (!entry || entry.origin !== 'subagent' || excluded.has(id)) continue
+      const parentId = parentSessionIdOf(entry)
+      if (parentId !== undefined && excluded.has(parentId)) {
+        excluded.add(id)
+        changed = true
+        continue
+      }
+      const rootId = rootOf(id)
+      const rootPreset = rootId === undefined ? undefined : presetOf(rootId)
+      const companyRoot = typeof rootPreset === 'string' && isRoleId(rootPreset) && (rootId === undefined || !excluded.has(rootId))
+      if (!companyRoot) {
+        excluded.add(id)
+        changed = true
+      }
+    }
   }
   return excluded
 }

@@ -144,11 +144,14 @@ describe('Wave W2 company resource URIs & views', () => {
   it('RoleProfileTab 渲染高管档案并支持一键以此角色开会与进入培养（中英文干净）', async () => {
     const startRoleSession = vi.fn()
     const openCultivation = vi.fn()
+    const openMotion = vi.fn()
     const address = companyRoleAddress('cfo')
     const snapshot = {
       status: 'live' as const,
       value: {
         roleId: 'cfo' as const,
+        // BUG-547：provider 读台账实际用的会话；档案页点动议必须沿它而不是右栏宿主会话。
+        sessionId: 's-provider' as SessionId,
         recentMotions: [
           { slug: 'pricing-floor', date: '2026-11-28', summary: 'Margin floor approved' },
         ],
@@ -166,7 +169,7 @@ describe('Wave W2 company resource URIs & views', () => {
         useResource: () => snapshot,
         startRoleSession,
         openCultivation,
-        openMotion: vi.fn(),
+        openMotion,
         t: makeT(en),
       } as unknown as ComponentProps<typeof RoleProfileTab>))
     })
@@ -186,6 +189,7 @@ describe('Wave W2 company resource URIs & views', () => {
 
     const motionBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('pricing-floor')) as HTMLButtonElement
     await act(async () => { motionBtn.click() })
+    expect(openMotion).toHaveBeenCalledWith('s-provider', 'pricing-floor')
 
     // Invalid URI, loading/failed/partialWarning states for both MotionDossierTab & RoleProfileTab
     await act(async () => {

@@ -90,6 +90,8 @@ export interface CompanyRoleRecentMotion {
 
 export interface CompanyRoleResourceData {
   readonly roleId: RoleId
+  /** 本资源实际读台账所用的会话；档案页据此打开同盘动议（BUG-547）。 */
+  readonly sessionId?: SessionId | undefined
   readonly recentMotions: readonly CompanyRoleRecentMotion[]
   readonly partialWarning?: string | null | undefined
   readonly partialWarnings?: readonly ResourceWarningToken[] | undefined
@@ -409,7 +411,8 @@ export function RoleProfileTab({
   const snap = useResource<'company-role'>(address)
   const target = parseCompanyRoleTarget(address)
   const roleId = snap.value?.roleId ?? target?.roleId ?? null
-  const scopedSessionId = target?.sessionId ?? sessionId
+  // BUG-547：按 provider 真正读台账的会话打开动议，而不是右栏宿主会话（跨盘/standard 时会找不到）。
+  const scopedSessionId = snap.value?.sessionId ?? target?.sessionId ?? sessionId
 
   if (roleId === null) {
     return (
@@ -782,6 +785,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           ok: true,
           value: {
             roleId,
+            ...(activeSid === undefined ? {} : { sessionId: activeSid }),
             recentMotions,
             partialWarning: renderPartialWarning(warningTokens, null, t),
             ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),

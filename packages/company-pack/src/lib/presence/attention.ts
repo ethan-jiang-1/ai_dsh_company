@@ -78,6 +78,8 @@ export interface AttentionItem {
 export interface LivePending {
   readonly kind: 'question' | 'approval'
   readonly sessionId: string
+  /** 发起会话的工作区路径（观察者可知时填充；缺省由会话索引解析，BUG-563）。 */
+  readonly cwd?: string | undefined
   readonly what: string
   /** 与 {@link AttentionItem.whatToken} 同义；透传到面板做 zh/en 渲染。 */
   readonly whatToken?: AttentionWhatToken
@@ -460,6 +462,9 @@ export function buildQuestionCopy(
  */
 export function pendingQuestions(events: readonly AttentionEventLike[], sessionId: string): readonly AttentionItem[] {
   const open = new Map<string, AttentionItem>()
+  // BUG-557：区分「等结果」与「已转入跨回合定时等待」——后者由 tool/result(pending) 标记，
+  // 允许跨 turn/end 保活到 user-question-reply；前者随回合结束即死。
+  const continued = new Set<string>()
   for (const event of events) {
     const data = event.data as (SessionEventDataLike & { arguments?: unknown }) | null
     if (typeof data !== 'object' || data === null) continue
@@ -479,10 +484,20 @@ export function pendingQuestions(events: readonly AttentionEventLike[], sessionI
     }
     // 严格按 DSH v4 真实事件契约结算（BUG-432）：
     // ① 非 pending / 非 TOOL_OUTCOME_UNKNOWN 的 `tool/result`（读 `data.message.toolCallId`）；
-    // ② 定时超时后的延迟回答：`user/message`（`source.kind === 'user-question-reply'` + `source.callId`）。
+    // ② 定时超时后的延迟回答：`user/message`（`source.kind === 'user-question-reply'` + `source.callId`）；
+    // ③ BUG-557：回合结束清算尚未出结果的 `open` 问询（用户中断/异常终止），只留 `continued`。
+    if (event.type === 'turn/end') {
+      for (const callId of [...open.keys()]) {
+        if (!continued.has(callId)) open.delete(callId)
+      }
+      continue
+    }
     if (event.type === 'tool/result') {
       const callId = toolResultCallId(data)
-      if (callId !== '' && !isPendingQuestionResult(data)) open.delete(callId)
+      if (callId !== '') {
+        if (isPendingQuestionResult(data)) continued.add(callId)
+        else open.delete(callId)
+      }
       continue
     }
     if (event.type === 'user/message') {

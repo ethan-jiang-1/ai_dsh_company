@@ -257,6 +257,37 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     handle.dispose()
   })
 
+  // 负例留证 2026-12-05：BUG-563 —— 归档只记父会话 id 且活体待办不按工作区收口 ⇒ 已归档父会话下的子代理与异盘工作区待办泄进合并角标；本用例红；沿父链展开 archivedSet 并按 base cwd 过滤后绿。
+  it('BUG-563：已归档父会话的子代理与异盘工作区实时待办不进合并角标', () => {
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({
+      byId: {
+        'ceo-a': { id: 'ceo-a', cwd: '/ws-a', projectionValues: { agentPreset: 'ceo' }, retainedBy: { mainView: 1 } },
+        'ceo-arch': { id: 'ceo-arch', cwd: '/ws-a', projectionValues: { agentPreset: 'ceo' } },
+        'sub-arch': { id: 'sub-arch', parentId: 'ceo-arch', origin: 'subagent', projectionValues: { agentPreset: 'vp-eng' } },
+        'ceo-b': { id: 'ceo-b', cwd: '/ws-b', projectionValues: { agentPreset: 'ceo' } },
+      },
+    })
+    const workspacesList = {
+      getSnapshot: () => ({ archivedSessionIds: ['ceo-arch'] }),
+      subscribe: () => () => {},
+    }
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      workspacesList,
+      pageHistory: vi.fn(async () => okPage([])),
+    })
+    try {
+      attention.begin({ kind: 'question', sessionId: 'sub-arch', id: 'q-arch-sub', what: 'Archived parent subagent', since: 1 })
+      attention.begin({ kind: 'approval', sessionId: 'ceo-b', cwd: '/ws-b', id: 'apr-ws-b', what: 'Workspace B approval', since: 1 })
+      attention.begin({ kind: 'approval', sessionId: 'ceo-a', id: 'apr-a', what: 'Same workspace', since: 1 })
+      expect(handle.observable.getSnapshot().map(i => i.id)).toEqual(['apr-a'])
+    } finally {
+      handle.dispose()
+    }
+  })
+
   // 负例留证 2026-12-04：若 createMergedAttentionObservable 在仅含 live attention 或 ids 变空（historical 已空）且 preset 仅经 projectionsBySession 更新为 standard 时不立刻重算 ⇒ 角标保留脏条目且无订阅通知，BUG-455 红；同步重算后绿。BUG-455
   it('BUG-455：实时经 projectionsBySession 切到 standard 且无历史待办时立刻清空合并流并通知订阅者', async () => {
     const attention = createAttentionRegistry()

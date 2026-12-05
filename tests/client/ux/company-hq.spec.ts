@@ -442,6 +442,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(openResource).not.toHaveBeenCalled()
       sidebar.setMounted('s-open' as SessionId)
       expect(openResource).toHaveBeenCalledTimes(1)
+      // BUG-547：HQ 显式主会话必须进入资源地址，不能回落到 mainView 或右栏宿主。
+      expect(openResource).toHaveBeenCalledWith(expect.stringContaining('?session=s-open'))
       injected.openRoleProfile('ceo', sMain)
       injected.openMotion(sMain, 'm1')
       injected.openFinal(sMain, 'kb/a.md')
