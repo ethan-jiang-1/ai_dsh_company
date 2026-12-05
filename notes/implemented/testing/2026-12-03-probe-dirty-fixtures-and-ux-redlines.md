@@ -20,7 +20,7 @@ Status: implemented
 
 1. **统一默认 UX 红线包与 fail-closed 判定**：[session-evidence.mjs](../../../tools/lib/session/session-evidence.mjs) 导出 `DEFAULT_UX_REDLINES`（`no-approvals`、`no-tool-timeout`、`no-outside-read-success`、`no-retry-loop`、`turn-end`）；越界读检测同时解析相对 `../` 与绝对路径及 `targetPath`，并在 `records` 为空且存在期望项时 fail-closed 判败；[session-drive.mjs](../../../probes/lib/session-drive.mjs) 完整保留工具参数不截断，隔离态默认注入脏环境夹具（邻居公司盘哨兵文件 + 合成老会话样本，登记在 [carrier-registry.mjs](../../../checks/lib/carrier-registry.mjs)）；[explore-evidence-probe.mjs](../../../probes/analyze/explore-evidence-probe.mjs) `--drive` 默认挂起红线包且支持干净开发 home 直接 `--drive --isolated`。
 2. **可复用 5 命令 `/slash` 走查单**：共享步骤住 [probe-kit.mjs](../../../tools/lib/probe/probe-kit.mjs)（`SLASH_COMMAND_CHECKLIST_STEPS`），由 [probe-steps.mjs](../../../probes/lib/probe-steps.mjs) 与 [ui-scene.entry.mjs](../../../checks/lanes/ui-scene.entry.mjs)（`--slash-check`）复用；走查前先选定种子 `REQ-001` 会话、输入后先按 `Escape` 再 `Enter`，且每条 `waitText` 只断言输出独有哨兵，杜绝命令输入框自回显假绿。
-3. **有界扫描上限与全量 CLI `--help` 守卫**：[ask-latency-probe.mjs](../../../probes/analyze/ask-latency-probe.mjs) 默认按 `DEFAULT_MAX_LOGS` 有界抽样并支持 `--limit`；全量 `probes/` 与 `tools/dev/` 脚本补齐无副作用 `--help`，由 [cli-entry-smoke.test.mjs](../../../tests/checks/cli-entry-smoke.test.mjs) 动态枚举并实跑子进程校验。
+3. **有界扫描上限与全量 CLI `--help` 守卫**：[ask-latency-probe.mjs](../../../probes/analyze/ask-latency-probe.mjs) 默认按 `DEFAULT_MAX_LOGS` 有界抽样并支持 `--limit`；全量 `probes/` 与 `tools/dev/` 脚本补齐无副作用 `--help`，由 [cli-entry-smoke.test.mjs](../../../tests/checks/cli-entry-smoke.test.mjs) 动态枚举并实跑子进程校验；`window --help` 必须先于 home 校验返回（ambient `DSH_HOME` 也不得影响），回归理由 = [dev CLI help is observation](../process/2026-12-05-dev-cli-help-is-observation.md)。
 
 ## 备选方案
 

@@ -200,18 +200,22 @@ export function findLiveHomeHolders(home) {
 
   // `lease.ts` 以 wx 写盘+关 fd+utimes 心跳方式持锁，无会话时 `lsof +D` 看不到 `company-pack.lock`，需补扫盘面 lease。
   const lease = readCompanyLeaseFile(absHome)
-  if (lease.state === 'held' && typeof lease.pid === 'number') {
+  const leaseHeld = lease.state === 'held' || lease.state === 'held-unverified'
+  if (leaseHeld && typeof lease.pid === 'number') {
     const existing = holders.find(h => h.pid === lease.pid)
     if (existing) {
       existing.hasCompanyLease = true
+      existing.leaseState = lease.state
+      if (lease.isDsh === true) existing.isDsh = true
     } else {
       holders.push({
         pid: lease.pid,
         ports: portsByPid.get(lease.pid) ?? [],
-        isDsh: true,
+        isDsh: lease.isDsh === true,
         openFiles: [],
         lockedSessions: [],
         hasCompanyLease: true,
+        leaseState: lease.state,
       })
     }
   }
@@ -371,6 +375,17 @@ function readLatestWebLogTail(repoRoot, limit = 15) {
   }
 }
 
+/** 只判活，不判身份：沙箱 EPERM 仍视为活；用于观察/停止前的低权限预检。 */
+export function isPidAlive(pid) {
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EPERM'
+  }
+}
+
 function readCompanyLeaseFile(absHome) {
   const path = join(absHome, 'company-pack.lock')
   if (!existsSync(path)) return { state: 'unlocked', path }
@@ -382,8 +397,23 @@ function readCompanyLeaseFile(absHome) {
       if (ageMs > COMPANY_LEASE_STALE_MS) {
         return { state: 'stale', reason: 'heartbeat-expired', pid: parsed.pid, startedAt: parsed.startedAt, path }
       }
-      const alive = verifyPidIsDshInstance(parsed.pid, { home: absHome, startedAt: parsed.startedAt })
-      return { state: alive ? 'held' : 'stale', pid: parsed.pid, startedAt: parsed.startedAt, path }
+      // 观察面与授权面分开：`--help`/诊断必须能报告「锁文件存在且 pid 活着」，
+      // 即使沙箱 `ps` EPERM、命令面无法证明它是 DSH。只有验证为真才给 isDsh=true，
+      // `stopHomeDshHolders` 仍只杀 isDsh 的进程，不会误杀 PID 复用者。
+      if (verifyPidIsDshInstance(parsed.pid, { home: absHome, startedAt: parsed.startedAt })) {
+        return { state: 'held', isDsh: true, pid: parsed.pid, startedAt: parsed.startedAt, path }
+      }
+      if (isPidAlive(parsed.pid)) {
+        return {
+          state: 'held-unverified',
+          isDsh: false,
+          reason: 'pid-alive-unverified',
+          pid: parsed.pid,
+          startedAt: parsed.startedAt,
+          path,
+        }
+      }
+      return { state: 'stale', isDsh: false, reason: 'pid-not-alive', pid: parsed.pid, startedAt: parsed.startedAt, path }
     }
   } catch { /* ignore */ }
   return { state: 'unreadable', path }

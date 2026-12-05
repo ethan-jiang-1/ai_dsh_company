@@ -28,7 +28,7 @@ import { buildInstanceRecord, devInstanceLedgerPath, instanceReusable, windowSta
 import { devHomeStatus } from '../lib/core/runtime-home.mjs'
 import { companyCookie, companyRpc } from '../lib/probe/probe-web.mjs'
 import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
-import { findLiveHomeHolders, stopHomeDshHolders, terminatePid, verifyPidIsDshInstance } from '../drivers/dev-process.mjs'
+import { findLiveHomeHolders, isPidAlive, stopHomeDshHolders, terminatePid, verifyPidIsDshInstance } from '../drivers/dev-process.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const args = process.argv.slice(2)
@@ -42,13 +42,8 @@ if (homeFlagIndex !== -1 && (homeFlag === undefined || homeFlag.startsWith('--')
   console.error('window: --home 需要一个目录路径')
   process.exit(2)
 }
-const DSH_HOME = resolve(homeFlag ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
-const homeCheck = devHomeStatus(DSH_HOME)
-if (homeCheck.kind !== 'ok') {
-  console.error(`window: ${homeCheck.warning ?? '拒绝操作日用 home'}（--home=${DSH_HOME}）`)
-  process.exit(2)
-}
-const STATE = windowStatePath(DSH_HOME)
+// `--help` 是观察面：必须先于任何环境/home 校验返回，否则未 source env 的裸 shell
+// 会把「想看用法」误报成 home 重叠错误（cli-entry-smoke 的「无副作用 --help」契约）。
 if (args.includes('--help') || args.includes('-h')) {
   console.log(`用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
 
@@ -67,6 +62,13 @@ READY <http://127.0.0.1:<port>/?token=…>。之后常驻（后台任务里跑�
 --home               = 用哪个 DSH_HOME（并行探索各用各的；缺省 runtime/harness-home）。`)
   process.exit(0)
 }
+const DSH_HOME = resolve(homeFlag ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
+const homeCheck = devHomeStatus(DSH_HOME)
+if (homeCheck.kind !== 'ok') {
+  console.error(`window: ${homeCheck.warning ?? '拒绝操作日用 home'}（--home=${DSH_HOME}）`)
+  process.exit(2)
+}
+const STATE = windowStatePath(DSH_HOME)
 const noProbe = args.includes('--no-probe')
 const noDiag = args.includes('--no-diag')
 const stopMode = args.includes('--stop')
@@ -106,17 +108,36 @@ const reachable = async url => {
 /** 停掉状态文件记录的窗口（同时对包装进程与孤儿 dshPid 发 SIGTERM，严防跳过宽限或误杀）。 */
 const stopExisting = async () => {
   const state = readState()
-  if (state === undefined || !stateInstanceAlive(state)) {
+  if (state === undefined) {
     rmSync(STATE, { force: true })
     return false
   }
   const hasDshPid = typeof state.dshPid === 'number'
-  const dshAlive = hasDshPid && verifyPidIsDshInstance(state.dshPid, { home: DSH_HOME, url: state.url })
+  // 状态文件是本命令 0600 写下的自证记录。沙箱禁 `ps` 时 verify 只能证明“活”，不能证明“是 DSH”；
+  // 此时仍对记录里的 dshPid 发低权限 SIGTERM（绝不盲发 SIGKILL），否则 `--stop` 会对自己刚起的窗口
+  // 说“没有窗口在跑”（test:checks 的 graceful-stop 契约）。
+  const dshPidAlive = hasDshPid && isPidAlive(state.dshPid)
   const wrapperAlive = typeof state.pid === 'number' && state.pid !== state.dshPid
     && verifyPidIsDshInstance(state.pid, { home: DSH_HOME, startedAt: state.startedAt })
+  // 快路径：状态文件里的 pid 仍活时不再做昂贵的 ps/lsof 身份核验；只有都不可判时才回退到完整核验。
+  if (!dshPidAlive && !wrapperAlive && !stateInstanceAlive(state)) {
+    rmSync(STATE, { force: true })
+    return false
+  }
+  const dshAlive = hasDshPid
+    && (dshPidAlive || verifyPidIsDshInstance(state.dshPid, { home: DSH_HOME, url: state.url }))
   if (wrapperAlive) terminatePid(state.pid, 'SIGTERM')
   if (dshAlive) terminatePid(state.dshPid, 'SIGTERM')
-  for (let i = 0; i < 50 && stateInstanceAlive(state); i += 1) await sleep(100)
+  // 先判 pid 存活，再做一次身份核验：僵尸进程对 kill(0) 仍为活，但已不是 DSH；
+  // 后一步把「收到 SIGTERM 后已退出」与「仍在运行」分开，避免白等满 5s。
+  const stillAlive = () => {
+    if (hasDshPid && isPidAlive(state.dshPid)) return stateInstanceAlive(state)
+    if (typeof state.pid === 'number' && state.pid !== state.dshPid && isPidAlive(state.pid)) {
+      return verifyPidIsDshInstance(state.pid, { home: DSH_HOME, startedAt: state.startedAt })
+    }
+    return false
+  }
+  for (let i = 0; i < 50 && stillAlive(); i += 1) await sleep(100)
   if (typeof state.pid === 'number' && state.pid !== state.dshPid
     && verifyPidIsDshInstance(state.pid, { home: DSH_HOME, startedAt: state.startedAt })) {
     terminatePid(state.pid, 'SIGKILL')
