@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HEARTBEAT_KEY, shouldWarn, startInstanceGuard } from '../../../packages/company-pack/src/client/wiring/instance-guard.ts'
 import { en, zh } from '../../../packages/company-pack/src/client/locales.ts'
@@ -133,13 +135,24 @@ describe('心跳新鲜度双边窗口（BUG-364）', () => {
     expect(offSpy).toHaveBeenCalledOnce()
   })
 
-  it('BUG-403：多实例警告横幅 z-index 低于上游 Modal(1000) 避免遮挡弹窗指针', () => {
+  // 负例留证 2026-12-05：BUG-551 —— 横幅把 `position:fixed; top:0` 与低对比旧令牌写在 DOM 内联样式里 ⇒ 本用例红（内联 top 遮挡侧栏开关/品牌栏，且样式绕过 styles.ts 令牌守卫）；迁入 styles.ts 底部浮层后绿。
+  it('BUG-403/551：多实例警告横幅不再内联遮挡顶栏，样式归 styles.ts 且 z-index 低于上游 Modal(1000)', () => {
     vi.useFakeTimers()
     localStorage.setItem(KEY, JSON.stringify({ 'tab-other': Date.now() }))
     const dispose = startInstanceGuard(document, translateWith(zh))
     const banner = document.getElementById(BANNER_ID) as HTMLElement | null
     expect(banner).not.toBeNull()
-    expect(Number(banner!.style.zIndex)).toBeLessThan(1000)
+    // 内联样式清空：位置、对比、层级全部归 styles.ts 的 #dsh-instance-guard-banner 规则。
+    expect(banner!.getAttribute('style')).toBeNull()
+    const stylesSource = readFileSync(
+      join(resolve('.'), 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'),
+      'utf8',
+    )
+    const bannerRule = stylesSource.match(/#dsh-instance-guard-banner\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(bannerRule).toContain('bottom:')
+    expect(bannerRule).toContain('--dsw-alias-label-primary')
+    const zIndex = Number(bannerRule.match(/z-index:\s*(\d+)/)?.[1] ?? Number.NaN)
+    expect(zIndex).toBeLessThan(1000)
     dispose()
   })
 

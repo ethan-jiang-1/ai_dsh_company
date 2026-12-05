@@ -139,18 +139,20 @@ export function OpsHubTab(props: OpsHubTabProps): ReactNode {
   return (
     <div className="wk-hub-pane" data-company-hub="ops" data-company-tab-title={t('tabs.ops.label')}>
       <div className="wk-hub-bar">
-        <SegmentedControl<OpsSection>
-          id={controlId}
-          label={t('tabs.ops.label')}
-          value={section}
-          onChange={(next) => { selectSection('ops', next) }}
-          options={[
-            { value: 'presence', label: t('tabs.presence.label') },
-            { value: 'attention', label: t('tabs.attention.label') },
-            { value: 'board', label: t('tabs.board.label') },
-            { value: 'dag', label: t('tabs.dag.label') },
-          ]}
-        />
+        <div className="wk-tablist-scroll">
+          <SegmentedControl<OpsSection>
+            id={controlId}
+            label={t('tabs.ops.label')}
+            value={section}
+            onChange={(next) => { selectSection('ops', next) }}
+            options={[
+              { value: 'presence', label: t('tabs.presence.label') },
+              { value: 'attention', label: t('tabs.attention.label') },
+              { value: 'board', label: t('tabs.board.label') },
+              { value: 'dag', label: t('tabs.dag.label') },
+            ]}
+          />
+        </div>
         <HubNarrowClose
           floating={floating}
           fullscreen={fullscreen}
@@ -219,16 +221,18 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
   return (
     <div className="wk-hub-pane" data-company-hub="archive" data-company-tab-title={t('tabs.archive.label')}>
       <div className="wk-hub-bar">
-        <SegmentedControl<ArchiveSection>
-          id={controlId}
-          label={t('tabs.archive.label')}
-          value={section}
-          onChange={(next) => { selectSection('archive', next) }}
-          options={[
-            { value: 'deliverables', label: t('tabs.catalog.label') },
-            { value: 'ledger', label: t('tabs.ledger.label') },
-          ]}
-        />
+        <div className="wk-tablist-scroll">
+          <SegmentedControl<ArchiveSection>
+            id={controlId}
+            label={t('tabs.archive.label')}
+            value={section}
+            onChange={(next) => { selectSection('archive', next) }}
+            options={[
+              { value: 'deliverables', label: t('tabs.catalog.label') },
+              { value: 'ledger', label: t('tabs.ledger.label') },
+            ]}
+          />
+        </div>
         <HubNarrowClose
           floating={floating}
           fullscreen={fullscreen}

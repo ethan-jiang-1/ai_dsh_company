@@ -895,18 +895,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
             <p className="wk-hq-subtitle">{t('hq.subtitle')}</p>
           </div>
           <div className="wk-hq-header-actions">
-            <SegmentedControl<HqSection>
-              id="company-hq-segments"
-              label={t('hq.title')}
-              value={section}
-              onChange={selectSection}
-              options={[
-                { value: 'overview', label: t('hq.tab.overview') },
-                { value: 'ledger', label: t('hq.tab.ledger') },
-                { value: 'strategy', label: t('hq.tab.strategy') },
-                { value: 'cultivation', label: t('hq.tab.cultivation') },
-              ]}
-            />
+            <div className="wk-tablist-scroll">
+              <SegmentedControl<HqSection>
+                id="company-hq-segments"
+                label={t('hq.title')}
+                value={section}
+                onChange={selectSection}
+                options={[
+                  { value: 'overview', label: t('hq.tab.overview') },
+                  { value: 'ledger', label: t('hq.tab.ledger') },
+                  { value: 'strategy', label: t('hq.tab.strategy') },
+                  { value: 'cultivation', label: t('hq.tab.cultivation') },
+                ]}
+              />
+            </div>
             <Button size="sm" variant="outline" onClick={returnToChat}>
               {t('hq.returnToChat')}
             </Button>

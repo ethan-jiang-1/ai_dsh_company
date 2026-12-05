@@ -329,13 +329,15 @@ const CSS = `
 .wk-delegation[data-state='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
 .wk-delegation[data-state='stopped'] { border-left-color: var(--dsw-alias-state-warn-primary); }
 .wk-delegation-head { display: flex; align-items: center; gap: 8px; }
-.wk-delegation-trigger { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; }
+.wk-delegation-trigger { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; }
 .wk-delegation-trigger[role='button'],
 .wk-delegation-head[role='button'] { cursor: pointer; }
-.wk-delegation-role { font-weight: 500; }
-.wk-delegation-state { color: var(--dsw-alias-label-tertiary); font-size: 12px; }
-.wk-delegation-title { font-weight: 500; margin-top: 4px; }
+.wk-delegation-role { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.wk-delegation-state { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 12px; }
+.wk-delegation-title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; margin-top: 4px; }
 .wk-delegation-pre {
+  min-width: 0;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   margin: 4px 0 0;
   color: var(--dsw-alias-label-secondary);
@@ -1036,11 +1038,15 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   color: var(--dsw-alias-label-primary);
 }
 .wk-cmd-card-summary, .wk-signoff-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--dsw-alias-label-primary);
   line-height: 1.5;
 }
 .wk-cmd-card-list {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   padding-left: 18px;
   font-size: 11.5px;
@@ -1097,6 +1103,10 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.wk-signoff-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .wk-tab:focus-visible,
 .wk-row-button:focus-visible,
 .wk-row-link:focus-visible,
@@ -1124,23 +1134,23 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 }
 .wk-hub-bar {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   max-width: 100%;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
   padding: 6px 10px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-layer-1);
 }
-.wk-hub-bar [role="tablist"],
-.wk-hq-header-actions [role="tablist"] {
+.wk-tablist-scroll {
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
-  scrollbar-width: none;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 .wk-hub-body {
   flex: 1 1 auto;
@@ -1301,13 +1311,12 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 }
 .wk-hq-header-actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
   max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 .wk-hq-body {
   flex: 1 1 auto;
@@ -1411,6 +1420,11 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+/* BUG-545：空白培养会话没有 .viewArea，滚动列里只剩 composer 座；把该列内容压到底部，
+   斜杠与 @ 补全菜单才有向上展开的空间（否则吸顶后 max-height 被夹成 10px）。 */
+.wk-hq-cultivation-chat [data-conversation-scroll] {
+  justify-content: flex-end;
 }
 .wk-hq-role-switcher {
   display: flex;
@@ -2020,6 +2034,26 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* BUG-551：多实例探活横幅从贴顶内联样式迁入令牌化浮层——不再遮挡侧栏开关/品牌栏/顶栏，
+   前景用 label-primary 保证浅色与深色下均 >= 4.5:1，pointer-events: none 让它不可能拦截点击。 */
+#dsh-instance-guard-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 900;
+  box-sizing: border-box;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 14px;
+  border: 0.5px solid var(--dsw-alias-state-warn-primary);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+}
 `
 
 
@@ -2035,3 +2069,4 @@ export function installStyles(): () => void {
   document.head.append(style)
   return () => style.remove()
 }
+
