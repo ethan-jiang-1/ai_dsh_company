@@ -380,7 +380,7 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
 
 /**
  * 按工作区收口活体待办（BUG-563）：工作区未知时默认 fail-closed 返回空集，不冒充「都在本盘」；
- * 条目自己带 cwd 时以其为准，否则沿会话父链取 cwd（子代理继承父会话）。
+ * 先沿会话父链取 cwd（子代理继承父会话），索引里查不到该会话时才回落到条目自带的 cwd。
  * @param items - 活体待办（含 sessionId / 可选 cwd）。
  * @param byId - 会话索引（解析 cwd 与父链）。
  * @param workspaceCwd - 当前工作区根；undefined = 未知。

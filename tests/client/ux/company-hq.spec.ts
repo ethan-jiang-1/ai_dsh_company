@@ -411,7 +411,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         returnToChat: () => void
         openSession: (sessionId: SessionId) => void
         startRoleSession: (role: string, workspaceId?: string) => void
-        startStarterMotion: (role: string, prompt: string) => void
+        startStarterMotion: (role: string, prompt: string, options?: { readonly force?: boolean }) => 'started' | 'draft-blocked' | 'no-workspace'
         openMotion: (sessionId: SessionId, slug: string) => void
         openFinal: (sessionId: SessionId, path: string) => void
         pageHistory?: unknown
@@ -431,6 +431,34 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(selectPanel).toHaveBeenCalledTimes(panelCallsBefore)
       expect(startSession).not.toHaveBeenCalled()
       expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
+
+      // BUG-567：主视图会话有未发送草稿时，starter 必须返回 draft-blocked 而不是覆盖；force 才越过草稿守卫。
+      const sDraft = await harness.sessions.add({ id: 's-draft' as SessionId })
+      const draftRef = harness.sessions.retain('s-draft' as SessionId)
+      // retain 会重写 retainedBy，故 mainView 必须在 retain 之后设置。
+      await harness.sessions.list.update((draft) => {
+        for (const [id, row] of Object.entries(draft.byId)) {
+          if (row !== undefined) draft.byId[id as SessionId] = { ...row, retainedBy: {} }
+        }
+        const row = draft.byId[sDraft]
+        if (row !== undefined) draft.byId[sDraft] = { ...row, retainedBy: { mainView: 1 } }
+      })
+      harness.ctx.provide('conversation', {
+        input: {
+          for: () => ({ state: { getSnapshot: () => ({ draft: 'DRAFT-HQ-KEEP-9f2' }) } }),
+        },
+      } as never)
+      const draftBinding = harness.sessions.binding('s-draft' as SessionId)
+      expect(draftBinding).toBeDefined()
+      const conv = draftBinding?.ctx.get('conversation') as { input: { for: (ctx: unknown) => { state: { getSnapshot: () => { draft: string } } } } } | undefined
+      expect(conv).toBeDefined()
+      expect(conv?.input.for(draftBinding!.ctx).state.getSnapshot().draft).toBe('DRAFT-HQ-KEEP-9f2')
+      const panelsBeforeDraft = selectPanel.mock.calls.length
+      expect(injected.startStarterMotion('ceo', 'starter prompt')).toBe('draft-blocked')
+      expect(selectPanel).toHaveBeenCalledTimes(panelsBeforeDraft)
+      expect(startSession).not.toHaveBeenCalled()
+      expect(injected.startStarterMotion('ceo', 'starter prompt', { force: true })).toBe('no-workspace')
+      draftRef.release()
       injected.selectSection('ops')
       expect(injected.hooks.hqSection.getSnapshot()).toBe('ops')
       injected.selectCultivationRole('cfo')
@@ -786,6 +814,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(overviewText).toContain(zh['attention.tool.requestSignoff'])
     expect(overviewText).not.toContain('approvalrequest_signoff:')
     expect(overviewText).not.toContain('request_signoff:')
+    // BUG-563：异盘活体待办不得出现在本盘 HQ（本盘条目仍正常渲染）。
+    expect(overviewText).not.toContain('foreign')
     // 顺序守卫：待拍板 + 重要事项在首屏（高管墙之前），且已有正式事项时示例区折叠进 <details>
     const pendingEl = host.querySelector('[data-hq-pending]')!
     const execEl = host.querySelector('[data-hq-executives]')!
@@ -1177,9 +1207,17 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     act(() => { profileCfoBtn.click() })
     expect(openRoleProfile).toHaveBeenCalledWith('cfo', undefined)
 
+    // 负例留证 2026-12-05：BUG-567 —— starter 带草稿时静默覆盖；本断言要求先弹确认框，覆盖只在显式确认后发生。
+    startStarterMotion.mockReturnValueOnce('draft-blocked')
     const firstStarter = host.querySelector('[data-hq-starter-launch]') as HTMLButtonElement
     act(() => { firstStarter.click() })
     expect(startStarterMotion).toHaveBeenCalledOnce()
+    expect(document.body.textContent).toContain(zh['hq.starterDraftTitle'])
+    const overwrite = document.body.querySelector('[data-starter-draft-overwrite]') as HTMLButtonElement | null
+    expect(overwrite).not.toBeNull()
+    act(() => { overwrite!.click() })
+    expect(startStarterMotion).toHaveBeenCalledTimes(2)
+    expect(startStarterMotion).toHaveBeenLastCalledWith('ceo', expect.any(String), { force: true })
 
     // English HQ overview renders cleanly with zero CJK
     renderWith(en)

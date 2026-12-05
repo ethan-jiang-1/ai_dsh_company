@@ -611,12 +611,12 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
   it('BUG-563：活体待办按宿主工作区 cwd 收口，异盘条目不显示', async () => {
     const live: LivePending[] = [
       { kind: 'approval', sessionId: 's-local', id: 'apr-local', what: '本盘审批', since: 1_000 },
-      { kind: 'approval', sessionId: 's-foreign', id: 'apr-foreign', what: '异盘审批', since: 2_000 },
+      { kind: 'approval', sessionId: 's-foreign', cwd: '/ws/b', id: 'apr-foreign', what: '异盘审批', since: 2_000 },
     ]
+    // 关键：异盘条目自带 cwd 且 byId 无该会话——旧实现 sessionCwdOf 解析不到会保留它，才能区分新旧行为。
     const useSessions = makeSessionsHook([
       makeSessionSummary({ id: 'session-lead', cwd: '/ws/a', updatedAt: 10 }),
       makeSessionSummary({ id: 's-local', cwd: '/ws/a', updatedAt: 9 }),
-      makeSessionSummary({ id: 's-foreign', cwd: '/ws/b', updatedAt: 8 }),
     ])
     const host = await mount(createElement(AttentionTab, props({ t: tZh, getPending: () => live, useSessions })))
     expect(host.textContent).toContain('本盘审批')

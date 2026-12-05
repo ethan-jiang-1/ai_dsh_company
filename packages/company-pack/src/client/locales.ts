@@ -486,6 +486,10 @@ export const zh = {
 
   'hq.panel': '梦之队总部',
   'hq.title': '梦之队总部',
+  'hq.starterDraftTitle': '当前会话有未发送草稿',
+  'hq.starterDraftBody': '试用场景会覆盖这个草稿。你可以保留草稿并取消，或确认覆盖后填入场景提示词。',
+  'hq.starterDraftOverwrite': '覆盖并试用',
+  'hq.starterDraftCancel': '保留草稿',
   'hq.subtitle': '需要你拍板的事项、正在推进的重点工作、成品与团队管理',
   'hq.returnToChat': '返回对话',
   'hq.tab.overview': '总部总览',
@@ -1098,6 +1102,10 @@ export const en: Record<CompanyKey, string> = {
 
   'hq.panel': 'Dream Team HQ',
   'hq.title': 'Dream Team HQ',
+  'hq.starterDraftTitle': 'This session has an unsent draft',
+  'hq.starterDraftBody': 'Trying a starter scenario would overwrite this draft. Keep it and cancel, or overwrite it with the scenario prompt.',
+  'hq.starterDraftOverwrite': 'Overwrite and try',
+  'hq.starterDraftCancel': 'Keep draft',
   'hq.subtitle': 'Decisions needed, active initiatives, deliverables, and team management',
   'hq.returnToChat': 'Back to Chat',
   'hq.tab.overview': 'Overview',

@@ -7,7 +7,7 @@
 import '../data/session-source.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { Button, Pill, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal, Pill, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
   InjectFace,
   PropsLocale,
@@ -157,7 +157,11 @@ export interface CompanyHqInjected {
   readonly openSession: (target: AttentionOpenTarget) => void
   readonly startRoleSession?: ((roleId: RoleId, workspaceId?: string) => void) | undefined
   readonly openRoleProfile?: ((roleId: RoleId, sessionId?: SessionId) => void) | undefined
-  readonly startStarterMotion?: ((roleId: RoleId, prompt: string) => void) | undefined
+  readonly startStarterMotion?: ((
+    roleId: RoleId,
+    prompt: string,
+    options?: { readonly force?: boolean },
+  ) => 'started' | 'draft-blocked' | 'no-workspace') | undefined
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   readonly sessions: ISessions
   readonly cultivationFiles: CultivationFiles
@@ -721,6 +725,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   // BUG-563：归档只记父会话 id，子代理沿父链一起退出 HQ 的会话/角色/待办视图。
   const expandedArchivedSet = useMemo(() => expandArchivedSessionIds(archivedSet, byId), [archivedSet, byId])
   const [createdCount, setCreatedCount] = useState(0)
+  const [starterConflict, setStarterConflict] = useState<{ readonly roleId: RoleId; readonly prompt: string } | null>(null)
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
   const rawKnownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current, byId)
@@ -975,7 +980,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             size="sm"
                             variant="outline"
                             data-hq-starter-launch={item.id}
-                            onClick={() => { startStarterMotion?.('ceo', t(item.promptKey)) }}
+                            onClick={() => {
+                              const prompt = t(item.promptKey)
+                              const status = startStarterMotion?.('ceo', prompt)
+                              if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt })
+                            }}
                           >
                             {t('hq.startersLaunch')}
                           </Button>
@@ -1271,6 +1280,33 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         />
         </div>
       </div>
+      <Modal
+        open={starterConflict !== null}
+        onClose={() => { setStarterConflict(null) }}
+        title={t('hq.starterDraftTitle')}
+        closeLabel={t('hq.starterDraftCancel')}
+        footer={(
+          <div className="wk-resource-actions">
+            <Button size="sm" variant="ghost" data-starter-draft-cancel="" onClick={() => { setStarterConflict(null) }}>
+              {t('hq.starterDraftCancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              data-starter-draft-overwrite=""
+              onClick={() => {
+                const conflict = starterConflict
+                setStarterConflict(null)
+                if (conflict !== null) void startStarterMotion?.(conflict.roleId, conflict.prompt, { force: true })
+              }}
+            >
+              {t('hq.starterDraftOverwrite')}
+            </Button>
+          </div>
+        )}
+      >
+        <p className="wk-resource-summary">{t('hq.starterDraftBody')}</p>
+      </Modal>
     </div>
   )
 }

@@ -188,15 +188,25 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
                 scoped.sidebarRight.openResource(companyRoleAddress(roleId, targetSessionId))
               }, notifySurfaceError)
             },
-            startStarterMotion: (roleId: RoleId, prompt: string) => {
+            startStarterMotion: (roleId: RoleId, prompt: string, options?: { readonly force?: boolean }) => {
+              // BUG-567：`whenDraftExists:'replace'` 会静默覆盖未发送草稿；先读草稿，非空则交回 HQ 确认。
+              if (options?.force !== true) {
+                const target = Object.values(scoped.sessions.list.getSnapshot().byId).find(
+                  s => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0,
+                )
+                const binding = target === undefined ? undefined : scoped.sessions.binding(target.id)
+                const draft = binding?.ctx.get('conversation')?.input.for(binding.ctx).state.getSnapshot().draft
+                if (typeof draft === 'string' && draft.trim() !== '') return 'draft-blocked' as const
+              }
               // BUG-566：与 startRoleSession 同口径——零工作区时先引导，不先关 HQ 再静默失败。
               const items = workspaceItemsOf(scoped)
               if (items !== undefined && items.length === 0) {
                 toastSource.notify(t('toast.roleSessionNeedWorkspace'))
-                return
+                return 'no-workspace' as const
               }
               scoped.layout.selectPanel(null)
               void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId, prompt, whenDraftExists: 'replace' })
+              return 'started' as const
             },
             openMotion: (sessionId: SessionId, slug: string) => {
               void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
