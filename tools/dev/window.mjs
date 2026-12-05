@@ -2,11 +2,11 @@
 // 状态：常驻（repo dev-only；不进 tarball）
 // 何时跑：用户说「启动一下这个插件 / 给我看看 / 把这个跑起来」时的一条命令入口；demo 开门。
 // 成本：暖树 ~10s（boot ~3s + roster <1s + 真浏览器探针 ~5s）；冷树含构建打包（boot 预算 240s）。
-// 用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--stop] [--restart]
+// 用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
 //
 // 契约（唯一交付物 = 最后一行 `READY <带 token 的 URL>`）：
 //   1. boot 走 tools/dev/company.mjs（用户侧同形安装：构建缓存 + npm pack + `plugin add file:` → exec），
-//      不跳安装步骤、不起旁路服务、不新建会话；
+//      默认附带 dev-only 黑匣子 `--diag`（可用 `--no-diag` 关闭），不跳安装步骤、不起旁路服务、不新建会话；
 //   2. 在**同一个实例**上自检：roster（6 角色 + 5 support，零 broken）→ 真浏览器探针
 //      （品牌/composer/右栏全部公司页签/console 零 error/error-ring）→ 扫启动输出里的停写信号；
 //   3. 打印 READY 后保持常驻（后台任务里跑；`pnpm window --stop` 或结束任务 = 停窗）。
@@ -16,15 +16,19 @@
 // 为什么不是新起一个「自检服务」：client-load / preset 两条车道各自 boot 一个实例（合计 ~55s），
 //   对「开门交付」是重复成本；这里复用同一个实例做只读断言。它们的价值（改 client/preset 面的完成
 //   定义）不变，仍归各自的车道。
-// 不做：不建会话、不跑 demo 场景、不写公司数据、不替你杀别人的实例（--stop 只认自己写的状态文件）。
+// 不做：不建会话、不跑 demo 场景、不写公司数据、不替你杀别人的实例（--stop 只认自己写的状态文件；
+//   --stop-home-holders / --fresh 严格限定当前隔离 DSH_HOME）。
 // 预算：boot ≤ 240s、探针 ≤ 240s、roster ≤ 15s（到限即停并报证据，见 tools/lib/core/window-contract.mjs）。
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../lib/company/company-roles.mjs'
+import { buildInstanceRecord, devInstanceLedgerPath, windowStatePath } from '../lib/core/dev-instance.mjs'
+import { devHomeStatus } from '../lib/core/runtime-home.mjs'
 import { companyCookie, companyRpc } from '../lib/probe/probe-web.mjs'
 import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
+import { findLiveHomeHolders, stopHomeDshHolders, terminatePid, verifyPidIsDshInstance } from '../drivers/dev-process.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const args = process.argv.slice(2)
@@ -39,26 +43,39 @@ if (homeFlagIndex !== -1 && (homeFlag === undefined || homeFlag.startsWith('--')
   process.exit(2)
 }
 const DSH_HOME = resolve(homeFlag ?? process.env.DSH_HOME ?? join(ROOT, 'runtime/harness-home'))
-const STATE = join(DSH_HOME, 'tmp/window/last.json')
+const homeCheck = devHomeStatus(DSH_HOME)
+if (homeCheck.kind !== 'ok') {
+  console.error(`window: ${homeCheck.warning ?? '拒绝操作日用 home'}（--home=${DSH_HOME}）`)
+  process.exit(2)
+}
+const STATE = windowStatePath(DSH_HOME)
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--stop] [--restart]
+  console.log(`用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
 
 一条命令起观察窗并交付 URL：boot（company 同形安装）→ roster + 真浏览器自检 → 最后一行
 READY <http://127.0.0.1:<port>/?token=…>。之后常驻（后台任务里跑）。
 已在跑的健康窗口会被复用（同一个 URL，不重复 boot）。
 
---stop     = 停掉本命令上次起的窗口（只认自己的状态文件）。
---restart  = 先停再起（等价于 --stop 后重跑）。
---no-probe = 跳过浏览器探针（仅调试用；roster 仍跑）。
---link     = company 的符号链接快速通道（改 presets/** 即刻生效）。
---port     = 指定端口（缺省 0，交系统分配）。
---home     = 用哪个 DSH_HOME（并行探索各用各的；缺省 runtime/harness-home）。`)
+--stop               = 停掉本命令上次起的窗口（只认自己的状态文件；可加 --stop-home-holders 清同 home 残留）。
+--restart            = 先停再起（等价于 --stop 后重跑）。
+--fresh              = 先清掉同 home 残留 dsh 持锁进程，再重启全新观察窗（等价 --restart --stop-home-holders）。
+--stop-home-holders  = 启动前先清理当前隔离 DSH_HOME 下残留的 dsh 进程（绝不碰 ~/.dsh）。
+--no-diag            = 不挂载 dev-only 黑匣子 overlay（默认开启，供 pnpm diagnose --live 回显前端弹窗/异常）。
+--no-probe           = 跳过浏览器探针（仅调试用；roster 仍跑）。
+--link               = company 的符号链接快速通道（改 presets/** 即刻生效）。
+--port               = 指定端口（缺省 0，交系统分配）。
+--home               = 用哪个 DSH_HOME（并行探索各用各的；缺省 runtime/harness-home）。`)
   process.exit(0)
 }
 const noProbe = args.includes('--no-probe')
+const noDiag = args.includes('--no-diag')
 const stopMode = args.includes('--stop')
-const restartMode = args.includes('--restart')
-const companyArgs = ['--no-open', ...args.filter(arg => !['--no-probe', '--stop', '--restart'].includes(arg))]
+const freshMode = args.includes('--fresh')
+const restartMode = args.includes('--restart') || freshMode
+const stopHoldersMode = args.includes('--stop-home-holders') || freshMode
+const WINDOW_ONLY_FLAGS = new Set(['--no-probe', '--no-diag', '--stop', '--restart', '--fresh', '--stop-home-holders'])
+const passthroughArgs = args.filter(arg => !WINDOW_ONLY_FLAGS.has(arg))
+const companyArgs = ['--no-open', ...(noDiag ? [] : ['--diag']), ...passthroughArgs]
 const ALL_PRESETS = [...COMPANY_ROLE_IDS, ...COMPANY_SUPPORT_PRESET_IDS]
 const sleep = ms => new Promise(resolveSleep => setTimeout(resolveSleep, ms))
 const seconds = since => ((Date.now() - since) / 1000).toFixed(1)
@@ -67,8 +84,17 @@ const startedAt = Date.now()
 const readState = () => {
   try { return JSON.parse(readFileSync(STATE, 'utf8')) } catch { return undefined }
 }
-const pidAlive = pid => {
-  try { process.kill(pid, 0); return true } catch { return false }
+const readCompanyLedger = () => {
+  try { return JSON.parse(readFileSync(devInstanceLedgerPath(DSH_HOME, 'company'), 'utf8')) } catch { return undefined }
+}
+const stateInstanceAlive = state => {
+  if (!state || typeof state !== 'object') return false
+  const targetPid = typeof state.dshPid === 'number' ? state.dshPid : state.pid
+  if (verifyPidIsDshInstance(targetPid, { home: DSH_HOME, url: state.url })) return true
+  if (typeof state.dshPid === 'number' && typeof state.pid === 'number') {
+    return verifyPidIsDshInstance(state.pid, { home: DSH_HOME })
+  }
+  return false
 }
 const reachable = async url => {
   try {
@@ -76,35 +102,66 @@ const reachable = async url => {
     return response.status < 500
   } catch { return false }
 }
-/** 停掉状态文件记录的窗口（只认自己的；投毒的状态文件不执行任意 pid）。 */
+/** 停掉状态文件记录的窗口（经 DSH 进程验真防 PID 复用误杀）。 */
 const stopExisting = async () => {
   const state = readState()
-  if (state === undefined || typeof state.pid !== 'number' || !pidAlive(state.pid)) {
+  if (state === undefined || typeof state.pid !== 'number' || !stateInstanceAlive(state)) {
     rmSync(STATE, { force: true })
     return false
   }
-  try { process.kill(state.pid, 'SIGTERM') } catch { /* 已退出 */ }
-  for (let i = 0; i < 50 && pidAlive(state.pid); i += 1) await sleep(100)
-  try { if (pidAlive(state.pid)) process.kill(state.pid, 'SIGKILL') } catch { /* 已退出 */ }
+  terminatePid(state.pid, 'SIGTERM')
+  for (let i = 0; i < 50 && stateInstanceAlive(state); i += 1) await sleep(100)
+  if (verifyPidIsDshInstance(state.pid, { home: DSH_HOME })) terminatePid(state.pid, 'SIGKILL')
+  if (typeof state.dshPid === 'number' && verifyPidIsDshInstance(state.dshPid, { home: DSH_HOME, url: state.url })) {
+    terminatePid(state.dshPid, 'SIGKILL')
+  }
   rmSync(STATE, { force: true })
   return true
 }
 
 if (stopMode) {
   const stopped = await stopExisting()
-  console.log(stopped ? 'window: 已停（状态文件已清）' : 'window: 没有本命令起的窗口在跑')
+  let extra = 0
+  if (stopHoldersMode) {
+    const res = await stopHomeDshHolders({ home: DSH_HOME })
+    extra = res.stoppedPids.length
+  }
+  console.log(stopped || extra > 0
+    ? `window: 已停（状态文件已清${extra > 0 ? `；另清理同 home 残留 ${String(extra)} 个` : ''}）`
+    : 'window: 没有本命令起的窗口在跑')
   process.exit(0)
 }
 
-// 幂等：健康窗口直接复用同一个 URL；--restart 或状态失效才重新 boot。
+// 幂等：健康窗口直接复用同一个 URL；--restart/--fresh 或状态失效才重新 boot。
 {
   const state = readState()
-  if (!restartMode && state !== undefined && typeof state.pid === 'number' && pidAlive(state.pid) && await reachable(state.url)) {
-    console.log(`window: 复用已在跑的窗口（pid ${state.pid}；--restart 可重起）`)
+  if (!restartMode && state !== undefined && stateInstanceAlive(state) && await reachable(state.url)) {
+    console.log(`window: 复用已在跑的窗口（pid ${String(state.dshPid ?? state.pid)}；--restart 可重起）`)
     console.log(readyLine(state.url))
     process.exit(0)
   }
   if (state !== undefined) await stopExisting()
+}
+
+// 启动前同 home 幽灵持锁检查：--fresh/--stop-home-holders 主动清理；否则发现持锁残留即 fail-fast 报错提示。
+if (stopHoldersMode) {
+  const res = await stopHomeDshHolders({ home: DSH_HOME })
+  if (!res.available) {
+    console.warn(`window: --stop-home-holders 降级（lsof 不可用：${String(res.error ?? 'unknown')}）`)
+  }
+} else {
+  const scan = findLiveHomeHolders(DSH_HOME)
+  if (scan.available) {
+    const blockers = scan.holders.filter(h => h.isDsh && (h.lockedSessions.length > 0 || h.hasCompanyLease))
+    if (blockers.length > 0) {
+      const summary = blockers
+        .map(h => `pid=${String(h.pid)} ports=[${h.ports.join(',') || 'none'}] sessionLocks=${String(h.lockedSessions.length)}`)
+        .join('; ')
+      console.error(`window: FAIL 检测到同 DSH_HOME 下已有持锁的 dsh 实例（${summary}）`)
+      console.error('window: 请先停掉该实例，或改跑 `pnpm window --fresh` 清理同 home 残留进程后重起（诊断：pnpm diagnose --live）。')
+      process.exit(1)
+    }
+  }
 }
 
 let forwarding = true
@@ -170,7 +227,7 @@ try {
 let tabsOpened = 0
 let consoleProblems = 0
 if (!noProbe) {
-  const probeJson = join(ROOT, 'runtime/harness-home/tmp/window/probe.json')
+  const probeJson = join(DSH_HOME, 'tmp/window/probe.json')
   mkdirSync(dirname(probeJson), { recursive: true })
   const probe = spawn(process.execPath, [join(ROOT, 'probes/browser-visual/cdp-probe.mjs'), banner.url, '--json-out', probeJson], {
     cwd: ROOT,
@@ -216,7 +273,20 @@ if (/落点不安全|公司数据已停写/.test(bootOutput)) {
 // ⑤ 交付：READY 之后不再转发子进程日志，保证 grep '^READY ' 永远只命中交付行。
 //    状态文件 0600：含 token，只住 gitignored runtime（复用/--stop 靠它，勿提交/勿转发）。
 mkdirSync(dirname(STATE), { recursive: true })
-writeFileSync(STATE, `${JSON.stringify({ pid: child.pid, port: banner.port, url: banner.url, startedAt: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 })
+const companyLedger = readCompanyLedger()
+const dshPid = typeof companyLedger?.pid === 'number' ? companyLedger.pid : undefined
+const windowRecord = {
+  ...buildInstanceRecord({
+    repoRoot: ROOT,
+    pluginName: 'dsh-company-pack',
+    profile: 'company',
+    home: DSH_HOME,
+    url: banner.url,
+    pid: child.pid,
+  }),
+  ...(dshPid === undefined ? {} : { dshPid }),
+}
+writeFileSync(STATE, `${JSON.stringify(windowRecord, null, 2)}\n`, { mode: 0o600 })
 forwarding = false
 console.log(`window: ready ${seconds(startedAt)}s（常驻中；停窗 = pnpm window --stop 或结束本后台任务）`)
 console.log(readyLine(banner.url))

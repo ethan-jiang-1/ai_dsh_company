@@ -1,0 +1,8 @@
+# 开发态浏览器↔宿主黑匣子 overlay（dev-only；不进产品 bundle）：
+# 挂载 @dsh-dev/tab-diag（捕获 role="alert" Toast / 非 2xx fetch / JS 异常 + 宿主 WARN/ERROR 环，
+# 落盘 <DSH_HOME>/logs/dev-blackbox.jsonl 并暴露 GET /api/dev-diag/snapshot）。
+# 用法：pnpm window（默认挂载，--no-diag 可关）或 pnpm company --no-open --diag
+- insert:
+    - id: dev-tab-diag
+      name: '@dsh-dev/tab-diag'
+      disabled: false

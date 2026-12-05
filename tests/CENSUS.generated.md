@@ -10,8 +10,8 @@
 | 冒烟 | 20 |
 | 探针 | 6 |
 | 结构门禁 | 72 |
-| keyless spec 文件 | 319 |
-| 门禁自测（tests/checks） | 18 |
+| keyless spec 文件 | 320 |
+| 门禁自测（tests/checks） | 19 |
 | fast lane | 4 |
 | surface lane | 6 |
 | weekly lane | 12 |
@@ -66,7 +66,7 @@
 | 资产 | 域 | 失败类 | shape | 消费者 |
 |---|---|---|---|---|
 | ask-latency-probe | analyze | 会话持久化 | example | 2 |
-| diagnose-probe | analyze | 会话持久化 | example | 2 |
+| diagnose-probe | analyze | 会话持久化 | example | 3 |
 | explore-evidence-probe | analyze | 会话持久化 | example | 3 |
 | notes-audit-probe | analyze | 文档指针 | example | 3 |
 | orient-probe | analyze | 会话持久化 | example | 6 |

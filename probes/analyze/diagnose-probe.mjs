@@ -4,38 +4,45 @@
 // 作用：从 dev home 的会话日志里折出诊断摘要——默认单会话（非 completed 的 turn、tool/result 错误、bash 非零退出、
 //   被拒/非 allow 或未 decided 的审批、待答问询、team failed、present 调用、最后 assistant 正文、中断轮归因）；
 //   `--tree` 展开同 workspace bucket 下的整棵 Lead→teammate/subagent 树，输出分角色与整场 token/缓存/耗时总账、
-//   原生 `command/*` 与 `plugin:company/*` 留痕、4 类已知反模式体检，以及同时间窗 `company-host.log` / `company-client-errors.log` 关联。
-//   只读、无模型、无浏览器；`--strict` = 有失败或非零 bash 即 exit 1（默认 0）；child 目录也可 `--session`。
-// 用法：source tools/dev/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
+//   原生 `command/*` 与 `plugin:company/*` 留痕、4 类已知反模式体检，以及同时间窗 `company-host.log` / `company-client-errors.log` 关联；
+//   `--live` 扫描当前隔离 `DSH_HOME` 的运行态账本、活 `dsh` 进程（含幽灵进程与 `session.lock` 持锁归属）、dev 黑匣子快照与近期会话。
+//   只读、无模型、无浏览器；`--strict` = 有失败或非零 bash（`--live` 下为幽灵/锁冲突）即 exit 1（默认 0）；child 目录也可 `--session`。
+// 用法：source tools/dev/env.sh && node probes/analyze/diagnose-probe.mjs [--live [--no-fetch] [--limit <n>] [--profile <p>]] [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
 //   不给 --session = 选最近更新的会话；日志优先走 pickSessionLog（zstd 多帧用 CLI 解）。
-// 前置：dev home 有 sessions/；离开 dev home 时 fail-closed（requireDevHome）。
+// 前置：dev home 有 sessions/（`--live` 不要求 sessions/ 已存在）；离开 dev home 时 fail-closed（requireDevHome）。
 // `--home <路径>`（2026-10-23）：显式读一个**非 dev home**（如日用 `~/.dsh`——Web GUI 会话就住那儿）的会话日志。
 //   只读、不加写；默认仍拒绝，必须显式点名——双 home 纪律不变，只是给「读一眼日用 home」一条正路。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
+import { formatLiveProbeText, scanLiveDevState } from '../../tools/drivers/dev-process.mjs'
 import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
 import { evaluateMotionTrajectory } from '../../tools/lib/session/motion-trajectory-oracle.mjs'
 
 const args = process.argv.slice(2)
-const USAGE = `用法：source tools/dev/env.sh && node probes/analyze/diagnose-probe.mjs [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
+const USAGE = `用法：source tools/dev/env.sh && node probes/analyze/diagnose-probe.mjs [--live [--no-fetch] [--limit <n>] [--profile <p>]] [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]
 
   （无参数）        最近更新的会话
+  --live           运行态现场全景（实例账本 vs 活 dsh 进程 / session.lock 持锁 / dev 黑匣子快照 / 近期日志）
+  --no-fetch       配合 --live：跳过 HTTP 拉取 /api/dev-diag/snapshot，仅读盘上账本、锁与日志
+  --limit <n>      配合 --live：近期会话与黑匣子尾行上限（默认 12）
+  --profile <p>    配合 --live：优先匹配的 profile 账本（默认 company）
   --session <s>    指定会话（slug 路径；child 目录也可，无 session- 前缀）
   --tree           展开同 workspace bucket 下的整棵多角色树（成本总账 + 留痕 + 反模式 + 日志关联）
   --json           机器可读摘要
   --home <dir>     显式读另一个 home（如日用 ~/.dsh）；默认 fail-closed 只认 dev home
-  --strict         有失败或非零 bash 即 exit 1（默认 0，只读摘要）
+  --strict         有失败或非零 bash（--live 下为幽灵进程或锁冲突）即 exit 1（默认 0，只读摘要）
   --help, -h       本帮助（不读会话、不打印摘要）`
 if (args.includes('--help') || args.includes('-h')) {
   console.log(USAGE)
   process.exit(0)
 }
 // 未知参数 fail-loud：旧行为是静默忽略（`--help` 会打印一份真实会话摘要并 exit 0，问用法的人拿到错误答案）。
-const VALUE_FLAGS = new Set(['--session', '--home'])
-const BOOL_FLAGS = new Set(['--json', '--strict', '--tree'])
+const VALUE_FLAGS = new Set(['--session', '--home', '--limit', '--profile'])
+const BOOL_FLAGS = new Set(['--json', '--strict', '--tree', '--live', '--no-fetch'])
 const unknownArgs = []
 for (let i = 0; i < args.length; i++) {
   const token = args[i]
@@ -53,6 +60,8 @@ const arg = (name) => {
 }
 const JSON_OUT = args.includes('--json')
 const TREE_MODE = args.includes('--tree')
+const LIVE_MODE = args.includes('--live')
+const NO_FETCH = args.includes('--no-fetch')
 // --strict：把「摘要里有失败」变成非零退出（默认 0 保持只读摘要的兼容语义）。
 const STRICT = args.includes('--strict')
 
@@ -72,6 +81,30 @@ if (HOME_ARG !== undefined) {
     console.error(error.message)
     process.exit(2)
   }
+}
+
+if (LIVE_MODE) {
+  const rawLimit = arg('limit')
+  const parsedLimit = rawLimit === undefined ? 12 : Number.parseInt(rawLimit, 10)
+  if (!Number.isInteger(parsedLimit) || parsedLimit <= 0) {
+    console.error(`diagnose: --limit 需要正整数，收到 ${String(rawLimit)}`)
+    process.exit(2)
+  }
+  const report = await scanLiveDevState({
+    repoRoot: ROOT,
+    home,
+    profile: arg('profile') ?? 'company',
+    limit: parsedLimit,
+    fetchLive: !NO_FETCH,
+  })
+  const hasLiveIssue = report.orphanDshHolders.length > 0
+    || report.lockedSessions.some(session => session.contentionRisk)
+  if (JSON_OUT) {
+    console.log(JSON.stringify(report, null, 2))
+  } else {
+    console.log(formatLiveProbeText(report))
+  }
+  process.exit(STRICT && hasLiveIssue ? 1 : 0)
 }
 
 const sessionsRoot = join(home, 'sessions')

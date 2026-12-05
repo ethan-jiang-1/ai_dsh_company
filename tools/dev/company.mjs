@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻（repo dev-only）
 // 何时跑：维护者要在 dev workspace 起一个 `company` profile 看交付形态时。
-// 用法：pnpm company [--link] [--install-only] [--patch <overlay.yml>] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
+// 用法：pnpm company [--link] [--install-only] [--diag] [--stop-home-holders] [--patch <overlay.yml>] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
 // 端口缺省 = 0（交系统分配；避免撞上日常 GUI 的 3080），显式 --port 优先。
 //
 // 这**不是**启动入口，也不进 tarball：启动入口是 `dsh --profile company`。
@@ -11,13 +11,17 @@
 // 不建 profile 之外的写操作（缺 profile 时才用 web 模板初始化）、不写 profile patch、不问 workspace。
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildInstanceRecord, devInstanceLedgerPath } from '../lib/core/dev-instance.mjs'
 import { devTarballName, ensureDefaultPort, migrationNotice, planDevStart, pnpmIsolationEnv, resolveDevMode, shouldReuseBuild, splitLauncherPatchArgs } from '../lib/core/dev-install.mjs'
 import { devBuildFingerprint } from '../lib/core/pack-source.mjs'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
+import { devHomeStatus } from '../lib/core/runtime-home.mjs'
+import { parseBanner } from '../lib/core/window-contract.mjs'
 import { redactTokenUrls } from '../lib/session/session-diagnose.mjs'
+import { stopHomeDshHolders } from '../drivers/dev-process.mjs'
 
 const here = fileURLToPath(import.meta.url)
 const root = resolve(dirname(here), '../..')
@@ -27,19 +31,28 @@ const valueOf = (name) => {
   return index >= 0 ? args[index + 1] : undefined
 }
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`用法：pnpm company [--link] [--install-only] [--rebuild] [--patch <overlay.yml>] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
+  console.log(`用法：pnpm company [--link] [--install-only] [--rebuild] [--diag] [--stop-home-holders] [--patch <overlay.yml>] [--port <n>] [--no-open] [--home <DSH_HOME>] [--workspace <dir>]
 
 dev-only：默认 tsc + tsdown + npm pack → \`dsh plugin --profile company add file:<tgz>\` → exec dsh。
---link = 符号链接快速通道（改 presets/** 即刻生效；不验打包面）。
---install-only = 仅完成构建与安装到 company profile，不启动常驻 dsh 进程。
---rebuild = 忽略构建缓存，强制重新构建打包（默认：源/vendor pin/lockfile 未变时复用上次 tarball）。
---patch <overlay.yml> = 叠加 DSH launcher overlay（可重复，按当前目录转绝对路径后传给 dsh；如 --patch tools/dev/overlays/debug.overlay.yml）。
+--link              = 符号链接快速通道（改 presets/** 即刻生效；不验打包面）。
+--install-only      = 仅完成构建与安装到 company profile，不启动常驻 dsh 进程。
+--rebuild           = 忽略构建缓存，强制重新构建打包（默认：源/vendor pin/lockfile 未变时复用上次 tarball）。
+--diag              = 叠加 dev-diag.overlay.yml（dev-only 浏览器↔宿主黑匣子，不进产品包）。
+--stop-home-holders = 启动前清理当前隔离 DSH_HOME 下残留的 dsh 持锁进程（绝不碰 ~/.dsh）。
+--patch <overlay>   = 叠加 DSH launcher overlay（可重复，按当前目录转绝对路径后传给 dsh；如 --patch tools/dev/overlays/debug.overlay.yml）。
 --port 缺省 = 0（交系统分配；URL 从启动横幅读），显式 --port 优先。
 应用内安装/启动见 README 与 _dist 手册；本脚本不写 profile patch、不问 workspace。`)
   process.exit(0)
 }
 const mode = resolveDevMode(args)
 const home = resolve(valueOf('--home') ?? process.env.DSH_HOME ?? join(root, 'runtime/harness-home'))
+const homeCheck = devHomeStatus(home)
+if (homeCheck.kind !== 'ok') {
+  console.error(`company(dev): ${homeCheck.warning ?? '拒绝操作日用 home'}（--home=${home}）`)
+  process.exit(2)
+}
+const diagMode = args.includes('--diag')
+const stopHoldersMode = args.includes('--stop-home-holders')
 const workspace = resolve(valueOf('--workspace') ?? join(root, 'company-workspace'))
 if (!existsSync(workspace)) {
   console.error(`company(dev): workspace 不存在：${workspace}；先 pnpm bundle:init`)
@@ -62,11 +75,16 @@ const stateDir = join(home, 'tmp/dev-pack')
 const rawPassthrough = []
 for (let i = 0; i < args.length; i += 1) {
   if (args[i] === '--home' || args[i] === '--workspace') { i += 1; continue }
-  if (args[i] === '--link' || args[i] === '--rebuild' || args[i] === '--install-only') continue
+  if (args[i] === '--link' || args[i] === '--rebuild' || args[i] === '--install-only' || args[i] === '--diag' || args[i] === '--stop-home-holders') continue
   rawPassthrough.push(args[i])
 }
 // --patch 属于 DSH launcher 旗标，必须在 `--` 之前传入并按调用者目录解析为绝对路径（cwd 会切到 workspace）。
 const { launcherArgs, passthrough } = splitLauncherPatchArgs(rawPassthrough, process.cwd())
+const devDiagOverlay = join(root, 'tools/dev/overlays/dev-diag.overlay.yml')
+if (diagMode && !launcherArgs.includes(devDiagOverlay)) {
+  launcherArgs.push('--patch', devDiagOverlay)
+}
+const usesDevDiag = launcherArgs.some(arg => arg.endsWith('dev-diag.overlay.yml'))
 // 端口是环境状态：没点名 --port 时交系统分配，避免撞上日常 GUI（通常 3080）。
 const childArgs = ensureDefaultPort(passthrough)
 const env = {
@@ -187,6 +205,25 @@ if (mode === 'tarball') {
     if (name.endsWith('.tgz') && join(stateDir, name) !== tarballPath) rmSync(join(stateDir, name), { force: true })
   }
 }
+if (stopHoldersMode) {
+  const res = await stopHomeDshHolders({ home })
+  if (!res.available) {
+    console.warn(`company(dev): --stop-home-holders 降级（lsof 不可用：${String(res.error ?? 'unknown')}）`)
+  }
+}
+if (usesDevDiag) {
+  const diagSrc = join(root, 'tools/dev/dev-tab-diag')
+  const diagTarget = join(profileDir, 'node_modules/@dsh-dev/tab-diag')
+  mkdirSync(dirname(diagTarget), { recursive: true })
+  let alreadyLinked = false
+  try {
+    alreadyLinked = lstatSync(diagTarget).isSymbolicLink() && resolve(dirname(diagTarget), readlinkSync(diagTarget)) === diagSrc
+  } catch { /* missing */ }
+  if (!alreadyLinked) {
+    rmSync(diagTarget, { recursive: true, force: true })
+    symlinkSync(diagSrc, diagTarget, 'dir')
+  }
+}
 if (args.includes('--install-only')) {
   console.log('company(dev): --install-only 完成（company profile 已就绪）')
   process.exit(0)
@@ -203,6 +240,16 @@ console.log(`company(dev): 启动日志 → ${logPath}（含运行输出，token
 const child = spawn(process.execPath, [cli, '--profile', 'company', ...launcherArgs, '--', ...childArgs], {
   cwd: workspace, env, stdio: ['inherit', 'pipe', 'pipe'],
 })
+const ledgerPath = devInstanceLedgerPath(home, 'company')
+let ledgerRecorded = false
+let bannerBuffer = ''
+const removeOwnLedger = () => {
+  if (!ledgerRecorded || child.pid === undefined) return
+  try {
+    const existing = JSON.parse(readFileSync(ledgerPath, 'utf8'))
+    if (existing?.pid === child.pid) rmSync(ledgerPath, { force: true })
+  } catch { /* 已清 */ }
+}
 // 包装进程被 SIGTERM（脚本/launcher 收摊）时把信号转给 dsh 子进程：否则子进程成孤儿，继续持
 // writer lease，下一次启动只会看到「另一个 writer 正在使用这个 home」而静默停写（2026-11-20 实证）。
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
@@ -211,17 +258,36 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 const tee = (stream, target, sink) => {
   stream.on('data', chunk => {
     target.write(chunk)
-    sink.write(redactTokenUrls(chunk.toString()))
+    const text = chunk.toString()
+    sink.write(redactTokenUrls(text))
+    if (!ledgerRecorded && child.pid !== undefined) {
+      bannerBuffer = `${bannerBuffer}${text}`.slice(-8_000)
+      const banner = parseBanner(bannerBuffer)
+      if (banner !== undefined) {
+        ledgerRecorded = true
+        mkdirSync(dirname(ledgerPath), { recursive: true })
+        writeFileSync(ledgerPath, `${JSON.stringify(buildInstanceRecord({
+          repoRoot: root,
+          pluginName: manifest.name,
+          profile: 'company',
+          home,
+          url: banner.url,
+          pid: child.pid,
+        }), null, 2)}\n`, { mode: 0o600 })
+      }
+    }
   })
 }
 tee(child.stdout, process.stdout, logStream)
 tee(child.stderr, process.stderr, logStream)
 child.on('error', error => {
   console.error(`company(dev): 子进程启动失败：${error.message}`)
+  removeOwnLedger()
   logStream.end()
   process.exit(1)
 })
 child.on('close', code => {
+  removeOwnLedger()
   logStream.end()
   process.exit(code ?? 1)
 })

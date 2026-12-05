@@ -1,0 +1,208 @@
+/**
+ * 开发态单实例账本、沙箱判活纯判据与 live 现场诊断格式化的 keyless 单测。
+ *
+ * 证明：lsof/ps 解析、PID 复用防误杀判据、token/密钥脱敏、实例复用条件与 live 报告渲染
+ * 在无进程/无网络下全部成立，且 lsof 降级时显式告警而非谎报无锁冲突。
+ */
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  buildInstanceRecord,
+  devInstanceLedgerPath,
+  evaluateDshOpenNames,
+  extractExpectedPort,
+  formatLiveProbeText,
+  instanceReusable,
+  isPermissionError,
+  matchesDshCommandLine,
+  parseListeningPortsByPid,
+  parseLsofFieldNames,
+  readHomeInstanceLedgers,
+  redactDiagText,
+  windowStatePath,
+} from '../../tools/lib/core/dev-instance.mjs'
+
+describe('dev-instance 纯判据与 live 诊断格式化', () => {
+  it('redactDiagText 脱敏 token URL、Bearer、sk- 与凭据键值', () => {
+    const raw = [
+      'http://127.0.0.1:51234/?token=secret123&foo=1',
+      'Authorization: Bearer abcdefgh123456',
+      'key=sk-proj-1234567890abcdef',
+      'api_key=my_secret_val password=hunter2',
+    ].join(' | ')
+    const redacted = redactDiagText(raw)
+    expect(redacted).not.toContain('secret123')
+    expect(redacted).not.toContain('abcdefgh123456')
+    expect(redacted).not.toContain('1234567890abcdef')
+    expect(redacted).not.toContain('my_secret_val')
+    expect(redacted).not.toContain('hunter2')
+    expect(redacted).toContain('?token=<redacted>')
+    expect(redacted).toContain('Bearer <redacted>')
+    expect(redacted).toContain('sk-<redacted>')
+    expect(redactDiagText(null)).toBe('')
+  })
+
+  it('isPermissionError 识别 EPERM / EACCES / Seatbelt ps 权限错误，排除 ENOENT/ESRCH', () => {
+    expect(isPermissionError({ code: 'EPERM' })).toBe(true)
+    expect(isPermissionError({ code: 'EACCES' })).toBe(true)
+    expect(isPermissionError({ status: 1, message: 'Command failed: /bin/ps', stderr: 'Operation not permitted' })).toBe(true)
+    expect(isPermissionError({ code: 'ESRCH', message: 'No such process' })).toBe(false)
+    expect(isPermissionError(null)).toBe(false)
+  })
+
+  it('matchesDshCommandLine 识别 DSH CLI/Web/company.mjs 进程并拒绝无关命令', () => {
+    expect(matchesDshCommandLine('node vendor/dsh/apps/cli/lib/bin.js --profile company --port 0')).toBe(true)
+    expect(matchesDshCommandLine('node tools/dev/company.mjs --no-open')).toBe(true)
+    expect(matchesDshCommandLine('/usr/local/bin/dsh web --port 3080')).toBe(true)
+    expect(matchesDshCommandLine('node /other-app/bin.js --port 8080')).toBe(false)
+    expect(matchesDshCommandLine('vitest run tests/tools/dev-instance.spec.ts')).toBe(false)
+    expect(matchesDshCommandLine(undefined)).toBe(false)
+  })
+
+  it('parseLsofFieldNames 与 parseListeningPortsByPid 正确解析多 PID 文件与监听端口', () => {
+    const raw = [
+      'p1234',
+      'n/repo/runtime/harness-home/sessions/b1/sess-1/session.lock',
+      'n127.0.0.1:59251',
+      'p5678',
+      'n[::1]:3080',
+      'n127.0.0.1:3080',
+      'n/tmp/other',
+    ].join('\n')
+    const names = parseLsofFieldNames(raw)
+    expect(names.get(1234)?.has('/repo/runtime/harness-home/sessions/b1/sess-1/session.lock')).toBe(true)
+    expect(names.get(5678)?.size).toBe(3)
+
+    const ports = parseListeningPortsByPid(raw)
+    expect(ports.get(1234)).toEqual([59251])
+    expect(ports.get(5678)).toEqual([3080])
+    expect(parseLsofFieldNames(null).size).toBe(0)
+  })
+
+  it('evaluateDshOpenNames 在 EPERM 回退时核对端口与 home/DSH 句柄并拒无关进程', () => {
+    expect(extractExpectedPort('http://127.0.0.1:59251/?token=abc')).toBe(59251)
+    expect(extractExpectedPort('not-a-url')).toBeUndefined()
+
+    expect(evaluateDshOpenNames(
+      ['/tmp/home-a/sessions/b1/s1/session.lock'],
+      [59251],
+      { home: '/tmp/home-a', url: 'http://127.0.0.1:59251/?token=t' },
+    )).toBe(true)
+
+    // 端口不匹配时（PID 被其它服务复用）必须拒绝
+    expect(evaluateDshOpenNames(
+      ['/tmp/home-a/sessions/b1/s1/session.lock'],
+      [40000],
+      { home: '/tmp/home-a', url: 'http://127.0.0.1:59251/?token=t' },
+    )).toBe(false)
+
+    // 无 home/url 时，仅靠普通进程打开普通文件必须拒绝（防误杀）
+    expect(evaluateDshOpenNames(['/usr/lib/libc.dylib'], [9000], {})).toBe(false)
+
+    // 无 home/url 但确有 vendor/dsh + TCP 监听端口时通过
+    expect(evaluateDshOpenNames(['/repo/vendor/dsh/apps/cli/lib/bin.js'], [59251], {})).toBe(true)
+
+    // 非绝对路径名（如 socket 地址）不得按 cwd 误判为 touchesHome
+    expect(evaluateDshOpenNames(['127.0.0.1:59251'], [59251], { home: process.cwd() })).toBe(false)
+  })
+
+  it('instanceReusable、buildInstanceRecord 与 readHomeInstanceLedgers 覆盖复用/失效与双账本路径', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dev-instance-ledger-'))
+    try {
+      const home = join(dir, 'home')
+      const winPath = windowStatePath(home)
+      const instPath = devInstanceLedgerPath(home, 'company')
+      mkdirSync(join(home, 'tmp', 'window'), { recursive: true })
+      mkdirSync(join(home, 'tmp', 'dev-instances'), { recursive: true })
+
+      const rec = buildInstanceRecord({
+        repoRoot: dir,
+        pluginName: 'dsh-company-pack',
+        profile: 'company',
+        home,
+        url: 'http://127.0.0.1:55555/?token=tok',
+        pid: 4242,
+        startedAt: '2026-12-05T08:00:00.000Z',
+      })
+      expect(rec.port).toBe(55555)
+      expect(rec.pid).toBe(4242)
+
+      writeFileSync(winPath, JSON.stringify(rec), 'utf8')
+      writeFileSync(instPath, JSON.stringify({ ...rec, pid: 4243 }), 'utf8')
+      const ledgers = readHomeInstanceLedgers(home)
+      expect(ledgers.map(l => l.source)).toEqual(['tmp/window/last.json', expect.stringMatching(/^tmp\/dev-instances\/instance-company-/)])
+
+      expect(instanceReusable({ home, entry: rec, pidAliveFn: pid => pid === 4242 }).reusable).toBe(true)
+      expect(instanceReusable({ home, entry: rec, pidAliveFn: () => false }).reusable).toBe(false)
+      expect(instanceReusable({
+        home,
+        entry: rec,
+        pidAliveFn: () => true,
+        newestArtifactMtimeMs: Date.parse('2026-12-05T08:01:00.000Z'),
+      }).reusable).toBe(false)
+      expect(instanceReusable({
+        home,
+        profile: 'other',
+        entry: { ...rec, home: '/tmp/other', url: 'http://example.com', startedAt: 'bad' },
+        pidAliveFn: () => false,
+      }).reasons.length).toBeGreaterThanOrEqual(4)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('formatLiveProbeText 输出幽灵进程、LOCK CONTENTION、黑匣子与 lsof 降级警告', () => {
+    const text = formatLiveProbeText({
+      profile: 'company',
+      home: '/tmp/dev-home',
+      lease: { state: 'held', pid: 1001 },
+      lsofAvailable: true,
+      ledger: { source: 'tmp/window/last.json', pid: 1001, alive: true, url: 'http://127.0.0.1:5000/?token=<redacted>' },
+      orphanDshHolders: [{ pid: 9999, ports: [5001], lockedSessions: [{ sessionId: 'sess-1' }] }],
+      liveHolders: [
+        { role: 'current', pid: 1001, ports: [5000], lockedSessions: [] },
+        { role: 'orphan-dsh', pid: 9999, ports: [5001], lockedSessions: [{ sessionId: 'sess-1' }] },
+      ],
+      lockedSessions: [
+        { sessionId: 'sess-1', preset: 'ceo', contentionRisk: true, title: '主理人', turns: 3, lockHolders: [{ pid: 9999, role: 'orphan-dsh' }] },
+      ],
+      recentSessions: [
+        { sessionId: 'sess-1', preset: 'ceo', mtimeMs: 1_764_920_000_000, turns: 3, logBytes: 512, title: '主理人', lastHumanText: '你好' },
+      ],
+      liveBlackbox: {
+        ok: true,
+        snapshot: {
+          pid: 1001,
+          clientEvents: [{ kind: 'ui-alert', ts: '2026-12-05T08:00:00Z', sessionId: 'sess-1', message: '当前会话已被占用' }],
+          hostLogs: [{ level: 'warn', ts: '2026-12-05T08:00:01Z', name: 'session', message: 'writer-held' }],
+        },
+      },
+      companyHostLogTail: [{ ts: '2026-12-05T08:00:02Z', level: 'warn', name: 'company:lease', message: 'held' }],
+      companyClientErrorsTail: [{ at: '2026-12-05T08:00:03Z', entry: { kind: 'error', message: 'boom' } }],
+      webLogTail: ['company(dev): ready ?token=abc'],
+    })
+    expect(text).toContain('ORPHAN DSH PROCESSES DETECTED')
+    expect(text).toContain('[LOCK CONTENTION]')
+    expect(text).toContain('当前会话已被占用')
+    expect(text).toContain('?token=<redacted>')
+
+    const degraded = formatLiveProbeText({
+      profile: 'company',
+      home: '/tmp/dev-home',
+      lsofAvailable: false,
+      lsofError: 'Operation not permitted',
+      ledger: null,
+      orphanDshHolders: [],
+      liveHolders: [],
+      lockedSessions: [],
+      recentSessions: [],
+      liveBlackbox: { ok: false, reason: 'no live recorded instance' },
+      blackboxLogTail: [{ source: 'client', kind: 'http-error', ts: '2026-12-05T08:00:00Z', message: 'HTTP 409' }],
+    })
+    expect(degraded).toContain('lsof DEGRADED')
+    expect(degraded).toContain('unknown: lsof unavailable')
+    expect(degraded).toContain('HTTP 409')
+  })
+})

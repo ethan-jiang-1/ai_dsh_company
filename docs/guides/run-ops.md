@@ -60,14 +60,14 @@
 | 症状 | 判断 | 动作 |
 |---|---|---|
 | **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `node checks/lanes/ui-scene.entry.mjs`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
-| **用户报「页面报错了」或查预设/数据闸门/租约/宿主事件** | 浏览器错误落 `$DSH_HOME/logs/company-client-errors.log`；宿主运行期 `company:*` 事件经唯一常驻 Cordis exporter（`levels:{default:2}`）落内存环与 `$DSH_HOME/logs/company-host.log` | 会话内敲 `/company-diagnostics`（看 workspace、闸门、租约、preset、缓存、错误环与宿主事件）；查实际装配行开原生 **Settings → Plugins → Plugin Inventory**；整链回归 = `node checks/lanes/ui-scene.entry.mjs --isolated` |
+| **用户报「页面报错了」或查闸门/租约/宿主** | `$DSH_HOME/logs/` 存 `company-client-errors.log`、`company-host.log`、`dev-blackbox.jsonl`（含弹窗/非 2xx fetch） | `pnpm diagnose --live`；`/company-diagnostics`；`node checks/lanes/ui-scene.entry.mjs --isolated` |
 | **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认关闭 `ui-trajectory`；DSH 原生自带 Trajectory、Session Inspector 与 NodeJS Inspector | 开发态启动附 `--patch tools/dev/overlays/debug.overlay.yml`（或 Web Plugins 页勾官方 **Developer Tools**）：切 **Trajectory** 看 TTFT/Decode/Tool 泳道，侧栏开 **Session Log** 过滤 `plugin:company` / `command/` / `tool/result`，按 `Ctrl/Cmd+Shift+.` 开内嵌 **NodeJS Inspector** |
 | **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答或审批，非进程死；多角色分布在 Lead + 同 bucket 子会话 | 单会话快查：`pnpm diagnose --session <slug>/<id>`；整场多角色总账、命令/闸门留痕与反模式体检：`pnpm diagnose --tree --session <slug>/<id>`；整棵会话树明文打包带走：Lead 会话敲原生 `/export` |
 | **重启时仍有 subagent 在跑** | 宿主退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等 child 终态或 cancel；重启后父会话用 `list_subagents` 查，要结果则 `send_to_subagent` 冷恢复 |
 | **改了手册/CHARTER，进行中会话看不到** | 指令注入是触达驱动（无 watcher） | 让成员碰一次工作区文件（read/edit）或重开会话 |
 | **启动报错随终端消失** | `pnpm company` 自动 tee 到 `runtime/web-logs/company-<ts>.log`（已脱敏） | 查看 `company(dev): 启动日志 → …`；vendor 直起时手动 `2>&1 \| tee`（原文含 token，绝不提交） |
 | **浏览器找不到会话** | 会话列表按工作目录过滤且须带 token URL | 先选 `company-workspace`；用启动横幅里的 `/?token=` 打开 |
-| **`pnpm company` 报 `EADDRINUSE`** | 已有观察窗在监听 | `lsof -nP -iTCP:<port> -sTCP:LISTEN` 复用旧窗；**日用 GUI 永不动**（见 [multi-human-runbook](./multi-human-runbook.md)） |
+| **`pnpm company` 报 `EADDRINUSE` / `writer-held`** | 同 home `session.lock` 或 `company-pack.lock` 被占 | `pnpm diagnose --live`；复用或 `pnpm window --fresh`；**日用 GUI 永不动**（[multi-human-runbook](./multi-human-runbook.md)） |
 | **重启/换端口后 API 鉴权失败** | 启动 token 随进程生灭，cookie 名每次随机 | 从新进程横幅重取 `/?token=`；cookie 从响应头 `getSetCookie()` 显式带，不用 `-c jar` |
 | **失控团队怎么停** | Lead 的 `session/cancel` 有效，teammate 由 subagent 托管 | 等待本轮结束或停进程；日志已落盘，停完照常归档 |
 | **找不到某 VP 空间** | teammate 是子会话，不在顶层列表 | 会话头部 **Team 名册** → 点成员，或右栏**团队 → 在场**点击成员行旁路打开 |
@@ -84,5 +84,5 @@
 ## 5. 回放复盘与开工前检查单
 
 - **一切皆日志**：roster/task/mailbox 事件 log-only 存 Lead JSONL，`agentTeam` 投影可重放整场（`foldSubagentDescriptor`）。每场收尾由 CEO `present` 交付物，人将值得保留的教训追加进对应角色 journal。
-- 升级纪律（experimental 漂移与 `sync-dsh.mjs` 升级环）见 [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8。
+- 升级纪律见 [architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §8；dev 判活与黑匣子见 [单实例守卫](../../notes/implemented/process/2026-12-05-dev-single-instance-and-lock-guard.md)、[live 诊断](../../notes/implemented/process/2026-12-05-live-dev-tab-diagnostics.md)。
 - **开工前检查单**：① 按 demo 规模过一遍 §3 旋钮（冲刺类动议显式压 workflow 总量）；② 通读 §4 症状表，现场按表行动不临场发明。

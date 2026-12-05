@@ -7,7 +7,7 @@ import { RUNTIME_TOP_DIRS, repositoryRoot } from '../../../tools/lib/core/reposi
 // 2026-12-03 runtime/ 整树忽略 + 合同上收 docs/contracts/runtime.md + 封闭七槽防漂移扫描）：
 // 启动配置只收 tracked 件（入口 tools/dev/env.sh + overlay tools/dev/overlays/），运行残留家 = 顶层 runtime/。
 // 断言全部落在 tracked 文件上——fresh clone 与开发机同判。
-const LAUNCH_OVERLAYS = ['company.overlay.yml', 'debug.overlay.yml', 'entry-probe.patch.yml']
+const LAUNCH_OVERLAYS = ['company.overlay.yml', 'debug.overlay.yml', 'dev-diag.overlay.yml', 'entry-probe.patch.yml']
 const RETIRED_RUNTIME_DOCS = ['standalone/', 'human-exits-evidence/', 'harness-home-b/', 'harness-home/b/', 'harness-home/bundle.json', 'runtime/ops']
 const FIXTURE_ALLOW = new Map<string, Set<string>>([
   // gitignore-shape 必须用未登记名证明「新残留目录默认 ignored」
