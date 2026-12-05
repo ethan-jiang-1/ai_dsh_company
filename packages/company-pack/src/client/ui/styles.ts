@@ -306,7 +306,7 @@ const CSS = `
   border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
 .wk-delegation-flow-label { font-weight: 500; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
-.wk-delegation-flow-depth { color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
+.wk-delegation-flow-depth { color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
 
 /* ── S2 皮肤：旧组件（委派卡 / 任务板弹窗 / 驾驶舱行）令牌化 ── */
 

@@ -142,9 +142,9 @@ if (ISOLATED) {
   const now = new Date().toISOString()
   const seededSessionIds = []
   if (AUDIT_LAYOUT || SLASH_CHECK) {
-    // 为 --audit-layout / --slash-check 预置 1 条合规的 v4 活跃示范会话（含 @vp-eng / @cfo / REQ-001、轮询+委派工具与回合终态），
-    // 让多视口几何防线与斜杠命令真入口走查单在零 LLM 成本下命中真实活跃会话。
-    const seededId = randomUUID()
+    // 为 --audit-layout / --slash-check 预置 2 条合规的 v4 活跃示范会话（含 @vp-eng / @cfo / REQ-001、长 URL 折行压测与第 2 会话 REQ-002），
+    // 以及 15 份压测成品与台账条目（含日期前缀↔裸 slug 对账、旧版中文键 meta.md、超长 URL），
+    // 让多视口几何防线、交互可达性与斜杠命令走查单在零 LLM 成本下命中真实高密度状态。
     const nowMs = Date.now()
     const bucket = (() => {
       let readable = ''
@@ -165,58 +165,178 @@ if (ISOLATED) {
       }
       return `--${(readable.replace(/^-+/, '') || 'root').slice(0, 251)}--`
     })()
-    const sessionDir = join(home, 'sessions', bucket, seededId)
-    mkdirSync(sessionDir, { recursive: true })
-    const title = LANG === 'en' ? 'Product Kickoff REQ-001' : '新产品立项动议 REQ-001'
-    const promptText = LANG === 'en'
-      ? 'Please align @vp-eng and @cfo on REQ-001 product kickoff feasibility and margin floor.'
-      : '请统筹 @vp-eng 与 @cfo 联合评估 REQ-001 新产品立项的技术边界与毛利底线。'
-    const step1Text = LANG === 'en'
-      ? 'Delegating technical boundary review to VP-Eng and checking teammate readiness.'
-      : '正在委派工程副总裁评估技术边界，并同步团队成员在场进度。'
-    const finalText = LANG === 'en'
-      ? 'VP-Eng confirmed 4-week delivery feasibility for REQ-001; summary is ready for executive decision.'
-      : 'VP-Eng 已确认 REQ-001 核心架构可在 4 周内落地，现汇总关键取舍供拍板。'
-    const lines = [
-      { type: 'session', version: 4, id: seededId, createdAt: nowMs, cwd: company, isSeeded: false, delegationDepth: 0, agentPreset: 'ceo' },
-      { type: 'agent-preset/selected', seq: 0, time: nowMs + 1, data: { agentPreset: 'ceo' } },
-      { type: 'turn/start', seq: 1, time: nowMs + 2, data: { turn: 1 } },
-      { type: 'user/message', seq: 2, time: nowMs + 3, data: { role: 'user', id: randomUUID(), source: { kind: 'user' }, content: [{ type: 'text', text: promptText }] }, surfaceOp: 'append' },
-      { type: 'session/title', seq: 3, time: nowMs + 4, data: { title, messageSeqs: [2], source: { kind: 'fallback' } } },
-      { type: 'step/start', seq: 4, time: nowMs + 5, data: { turn: 1, step: 1 } },
-      {
-        type: 'assistant/message', seq: 5, time: nowMs + 6,
-        data: {
-          turn: 1, step: 1,
-          message: {
-            role: 'assistant',
-            id: randomUUID(),
-            source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' },
-            content: [
-              { type: 'text', text: step1Text },
-              { type: 'tool-call', id: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"name":"vp-eng","timeout_ms":30000}' },
-              { type: 'tool-call', id: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Evaluate REQ-001 architecture & delivery plan"}' },
-            ],
+
+    const writeSeededSession = ({ title, promptText, step1Text, finalText, timeOffsetMs }) => {
+      const seededId = randomUUID()
+      const baseMs = nowMs + timeOffsetMs
+      const sessionDir = join(home, 'sessions', bucket, seededId)
+      mkdirSync(sessionDir, { recursive: true })
+      const lines = [
+        { type: 'session', version: 4, id: seededId, createdAt: baseMs, cwd: company, isSeeded: false, delegationDepth: 0, agentPreset: 'ceo' },
+        { type: 'agent-preset/selected', seq: 0, time: baseMs + 1, data: { agentPreset: 'ceo' } },
+        { type: 'turn/start', seq: 1, time: baseMs + 2, data: { turn: 1 } },
+        { type: 'user/message', seq: 2, time: baseMs + 3, data: { role: 'user', id: randomUUID(), source: { kind: 'user' }, content: [{ type: 'text', text: promptText }] }, surfaceOp: 'append' },
+        { type: 'session/title', seq: 3, time: baseMs + 4, data: { title, messageSeqs: [2], source: { kind: 'fallback' } } },
+        { type: 'step/start', seq: 4, time: baseMs + 5, data: { turn: 1, step: 1 } },
+        {
+          type: 'assistant/message', seq: 5, time: baseMs + 6,
+          data: {
+            turn: 1, step: 1,
+            message: {
+              role: 'assistant',
+              id: randomUUID(),
+              source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' },
+              content: [
+                { type: 'text', text: step1Text },
+                { type: 'tool-call', id: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"name":"vp-eng","timeout_ms":30000}' },
+                { type: 'tool-call', id: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Evaluate REQ-001 architecture & delivery plan"}' },
+              ],
+            },
+            stream: [],
           },
-          stream: [],
+          surfaceOp: 'append',
         },
-        surfaceOp: 'append',
+        { type: 'tool/call', seq: 6, time: baseMs + 7, data: { turn: 1, step: 1, callId: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"name":"vp-eng","timeout_ms":30000}' } },
+        { type: 'tool/result', seq: 7, time: baseMs + 8, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_wait_1' }, toolCallId: 'call_seed_wait_1', isError: false, content: [{ type: 'text', text: 'vp-eng ready' }] } }, sourceEventSeqs: [6], surfaceOp: 'append' },
+        { type: 'tool/call', seq: 8, time: baseMs + 9, data: { turn: 1, step: 1, callId: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Evaluate REQ-001 architecture & delivery plan"}' } },
+        { type: 'tool/result', seq: 9, time: baseMs + 10, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_spawn_1' }, toolCallId: 'call_seed_spawn_1', isError: false, content: [{ type: 'text', text: 'vp-eng joined team' }] } }, sourceEventSeqs: [8], surfaceOp: 'append' },
+        { type: 'step/end', seq: 10, time: baseMs + 11, data: { turn: 1, step: 1 } },
+        { type: 'step/start', seq: 11, time: baseMs + 12, data: { turn: 1, step: 2 } },
+        { type: 'assistant/message', seq: 12, time: baseMs + 13, data: { turn: 1, step: 2, message: { role: 'assistant', id: randomUUID(), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' }, content: [{ type: 'text', text: finalText }] }, stream: [] }, surfaceOp: 'append' },
+        { type: 'step/end', seq: 13, time: baseMs + 14, data: { turn: 1, step: 2 } },
+        { type: 'turn/end', seq: 14, time: baseMs + 15, data: { turn: 1, reason: { kind: 'completed' } } },
+      ]
+      // DSH zstd 会话日志要求 frame 0 单独装 header 行（assertZstdHeaderFrame），后续帧装事件体。
+      const headerFrame = zstdCompressSync(Buffer.from(`${JSON.stringify(lines[0])}\n`, 'utf8'))
+      const bodyFrame = zstdCompressSync(Buffer.from(`${lines.slice(1).map(entry => JSON.stringify(entry)).join('\n')}\n`, 'utf8'))
+      writeFileSync(join(sessionDir, 'session.v4.jsonl.zstd'), Buffer.concat([headerFrame, bodyFrame]))
+      seededSessionIds.push(seededId)
+    }
+
+    const stressUrl = `https://stress.example.invalid/${'x'.repeat(120)}`
+    writeSeededSession({
+      title: LANG === 'en' ? 'Product Kickoff REQ-001' : '新产品立项动议 REQ-001',
+      promptText: LANG === 'en'
+        ? 'Please align @vp-eng and @cfo on REQ-001 product kickoff feasibility and margin floor.'
+        : '请统筹 @vp-eng 与 @cfo 联合评估 REQ-001 新产品立项的技术边界与毛利底线。',
+      step1Text: LANG === 'en'
+        ? 'Delegating technical boundary review to VP-Eng and checking teammate readiness.'
+        : '正在委派工程副总裁评估技术边界，并同步团队成员在场进度。',
+      finalText: LANG === 'en'
+        ? `VP-Eng confirmed 4-week delivery feasibility for REQ-001; ref=${stressUrl}`
+        : `VP-Eng 已确认 REQ-001 核心架构可在 4 周内落地；压测参考=${stressUrl}`,
+      timeOffsetMs: 0,
+    })
+    writeSeededSession({
+      title: LANG === 'en' ? 'Follow-up Architecture REQ-002' : '二期架构复核 REQ-002',
+      promptText: LANG === 'en'
+        ? 'Review REQ-002 follow-up risks with @coo and @cfo.'
+        : '请协同角色 @coo 与 @cfo 复核 REQ-002 交付风险。',
+      step1Text: LANG === 'en'
+        ? 'Checking deliverable reconciliation across workspaces.'
+        : '正在核对跨动议成品对账台账。',
+      finalText: LANG === 'en'
+        ? 'REQ-002 baseline checks queued.'
+        : 'REQ-002 基线检查已入列。',
+      timeOffsetMs: 100,
+    })
+
+    // 15 份压测成品 + 台账对账样本（ArchiveHub / DeliverablesTab / HQ Ledger 实渲染）
+    const kbDir = join(company, '.dsh-company/kb')
+    const delivRoot = join(company, '.dsh-company/deliverables')
+    mkdirSync(kbDir, { recursive: true })
+    mkdirSync(delivRoot, { recursive: true })
+    const stressDeliverables = [
+      {
+        dirName: '2026-12-01-reconciliation-stress',
+        slug: 'reconciliation-stress',
+        kickoff: '2026-12-01',
+        type: 'decision',
+        result: 'go',
+        summary: 'Date-prefixed directory matched against bare ledger slug',
+        legacyMeta: false,
       },
-      { type: 'tool/call', seq: 6, time: nowMs + 7, data: { turn: 1, step: 1, callId: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"name":"vp-eng","timeout_ms":30000}' } },
-      { type: 'tool/result', seq: 7, time: nowMs + 8, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_wait_1' }, toolCallId: 'call_seed_wait_1', isError: false, content: [{ type: 'text', text: 'vp-eng ready' }] } }, sourceEventSeqs: [6], surfaceOp: 'append' },
-      { type: 'tool/call', seq: 8, time: nowMs + 9, data: { turn: 1, step: 1, callId: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Evaluate REQ-001 architecture & delivery plan"}' } },
-      { type: 'tool/result', seq: 9, time: nowMs + 10, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_spawn_1' }, toolCallId: 'call_seed_spawn_1', isError: false, content: [{ type: 'text', text: 'vp-eng joined team' }] } }, sourceEventSeqs: [8], surfaceOp: 'append' },
-      { type: 'step/end', seq: 10, time: nowMs + 11, data: { turn: 1, step: 1 } },
-      { type: 'step/start', seq: 11, time: nowMs + 12, data: { turn: 1, step: 2 } },
-      { type: 'assistant/message', seq: 12, time: nowMs + 13, data: { turn: 1, step: 2, message: { role: 'assistant', id: randomUUID(), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' }, content: [{ type: 'text', text: finalText }] }, stream: [] }, surfaceOp: 'append' },
-      { type: 'step/end', seq: 13, time: nowMs + 14, data: { turn: 1, step: 2 } },
-      { type: 'turn/end', seq: 14, time: nowMs + 15, data: { turn: 1, reason: { kind: 'completed' } } },
+      {
+        dirName: '2026-12-03-legacy-chinese-meta',
+        slug: 'legacy-chinese-meta',
+        kickoff: '2026-12-03',
+        type: 'diagnostic',
+        result: 'go',
+        summary: '旧格式中文键兼容压力测试',
+        legacyMeta: true,
+      },
+      {
+        dirName: '2026-12-04-overflow-url-stress',
+        slug: 'overflow-url-stress',
+        kickoff: '2026-12-04',
+        type: 'decision',
+        result: 'go',
+        summary: `Unbreakable wrap check ${stressUrl}`,
+        legacyMeta: false,
+      },
+      ...Array.from({ length: 12 }, (_, idx) => {
+        const n = String(idx + 1).padStart(2, '0')
+        return {
+          dirName: `2026-12-02-motion-${n}`,
+          slug: `motion-${n}`,
+          kickoff: '2026-12-02',
+          type: 'decision',
+          result: 'go',
+          summary: `Seeded deliverable stress item #${n}`,
+          legacyMeta: false,
+        }
+      }),
     ]
-    // DSH zstd 会话日志要求 frame 0 单独装 header 行（assertZstdHeaderFrame），后续帧装事件体。
-    const headerFrame = zstdCompressSync(Buffer.from(`${JSON.stringify(lines[0])}\n`, 'utf8'))
-    const bodyFrame = zstdCompressSync(Buffer.from(`${lines.slice(1).map(entry => JSON.stringify(entry)).join('\n')}\n`, 'utf8'))
-    writeFileSync(join(sessionDir, 'session.v4.jsonl.zstd'), Buffer.concat([headerFrame, bodyFrame]))
-    seededSessionIds.push(seededId)
+    const catalogEntries = []
+    const ledgerRows = []
+    for (const item of stressDeliverables) {
+      const itemDir = join(delivRoot, item.dirName)
+      mkdirSync(itemDir, { recursive: true })
+      const metaText = item.legacyMeta
+        ? [
+          `kickoff: ${item.kickoff}`,
+          `slug: ${item.slug}`,
+          '类型: diagnostic',
+          '结果: go',
+          `一句话结论: ${item.summary}`,
+        ].join('\n')
+        : [
+          `kickoff: ${item.kickoff}`,
+          `slug: ${item.slug}`,
+          `type: ${item.type}`,
+          `result: ${item.result}`,
+          `summary: ${item.summary}`,
+        ].join('\n')
+      writeFileSync(join(itemDir, 'meta.md'), `${metaText}\n`, 'utf8')
+      writeFileSync(join(itemDir, 'final.md'), `# ${item.slug}\n\n${item.summary}\n\n${stressUrl}\n`, 'utf8')
+      catalogEntries.push({
+        dir: `.dsh-company/deliverables/${item.dirName}`,
+        path: `.dsh-company/deliverables/${item.dirName}/final.md`,
+        root: '.dsh-company/deliverables',
+        slug: item.slug,
+        kickoff: item.kickoff,
+        type: item.type,
+        result: item.result,
+        summary: item.summary,
+        ledgered: true,
+        presented: true,
+        metaProblem: null,
+      })
+      ledgerRows.push(`| ${item.slug} | ${item.kickoff} | ${item.type} | ceo, vp-eng | 4m | ✅ | ${item.summary} |`)
+    }
+    writeFileSync(join(kbDir, 'deliverables-index.json'), `${JSON.stringify({
+      schema: 1,
+      generatedAt: now,
+      entries: catalogEntries,
+    }, null, 2)}\n`, 'utf8')
+    writeFileSync(join(kbDir, 'motion-ledger.md'), [
+      '# Motion Ledger',
+      '',
+      '| slug | date | type | participants | wallClock | deliverable | summary |',
+      '|---|---|---|---|---|---|---|',
+      ...ledgerRows,
+      '',
+    ].join('\n'), 'utf8')
   }
   mkdirSync(join(home, 'storages'), { recursive: true })
   writeFileSync(join(home, 'storages/workspace.json'), `${JSON.stringify({

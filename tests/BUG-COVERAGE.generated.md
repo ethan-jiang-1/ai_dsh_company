@@ -571,9 +571,9 @@
 | 559 | 2026-12-05 | tests/client/ui/client-css.spec.ts:376 |
 | 560 | 2026-12-05 | tests/client/ui/client-css.spec.ts:384 |
 | 561 | 2026-12-05 | tests/client/ui/client-css.spec.ts:394 |
-| 562 | 2026-12-05 | tests/client/cultivation/cultivation-compose-context.spec.ts:141 |
+| 562 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:483；tests/client/cultivation/cultivation-compose-context.spec.ts:141 |
 | 563 | 2026-12-05 | tests/client/data/workspace-text.spec.ts:257；tests/client/tabs/attention-tab.spec.ts:611；tests/client/wiring/attention-source.spec.ts:261 |
-| 564 | 2026-12-05 | tests/client/startup/strategy-panel.spec.ts:287 |
+| 564 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:483；tests/client/startup/strategy-panel.spec.ts:287 |
 | 565 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:517 |
 | 566 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:371 |
 | 567 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:368 |
@@ -582,5 +582,5 @@
 | 570 | 2026-12-05 | tests/client/wiring/sidebar-tree-keyboard.spec.ts:42；tests/client/wiring/sidebar-tree-keyboard.spec.ts:65；tests/client/wiring/sidebar-tree-keyboard.spec.ts:169 |
 | 571 | 2026-12-05 | tests/client/ui/settings-narrow-layout.spec.ts:33 |
 | 572 | 2026-12-05 | tests/client/wiring/new-session-focus-return.spec.ts:23；tests/client/wiring/new-session-focus-return.spec.ts:35 |
-| 573 | 2026-12-05 | tests/client/wiring/session-archive-fallback.spec.ts:45；tests/client/wiring/session-archive-fallback.spec.ts:64；tests/client/wiring/session-archive-fallback.spec.ts:75 |
+| 573 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:671；tests/client/wiring/session-archive-fallback.spec.ts:45；tests/client/wiring/session-archive-fallback.spec.ts:64；tests/client/wiring/session-archive-fallback.spec.ts:75 |
 | 574 | 2026-12-05 | tests/tools/workspace-git-root.spec.ts:52；tests/tools/workspace-git-root.spec.ts:74；tests/tools/workspace-git-root.spec.ts:106 |

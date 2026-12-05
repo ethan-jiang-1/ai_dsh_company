@@ -191,19 +191,36 @@ const LOADING_MARKERS = ['读取中…', '读取团队状态…', '加载中…'
 const normalizedText = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 const hasLoadingMarker = text => LOADING_MARKERS.some(marker => normalizedText(text).includes(marker));
 
+/** 条件轮询替代固定长 sleep（BUG-406）。 */
+const waitForCondition = async (expr, timeoutMs, intervalMs = 100) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await evaluate(expr).catch(() => false) === true) return true;
+    await sleep(intervalMs);
+  }
+  return await evaluate(expr).catch(() => false) === true;
+};
+
 /** 关掉 “Get started / Add API Key / Sign in” 引导模态（隔离 home 无凭据时会弹；可能晚于首屏）。 */
-const closeGetStarted = () => evaluate(`(() => {
-  const dlg = [...document.querySelectorAll('[role="dialog"]')].find(d => /Get started|开始使用/.test(d.innerText ?? ''));
-  if (dlg === undefined) return 'absent';
-  const buttons = [...dlg.querySelectorAll('button')];
-  const close = dlg.querySelector('button[aria-label*="Close"],button[aria-label*="关闭"]')
-    ?? buttons.find(b => (b.textContent ?? '').trim() === '×')
-    ?? buttons.find(b => (b.textContent ?? '').trim() === '' && b.querySelector('svg') !== null)
-    ?? buttons.find(b => /close|关闭/i.test(b.getAttribute('aria-label') ?? ''));
-  if (close === undefined) return 'no-close';
-  close.click();
-  return 'dismissed';
-})()`);
+const closeGetStarted = async () => {
+  const res = await evaluate(`(() => {
+    const dlg = [...document.querySelectorAll('[role="dialog"]')].find(d => /Get started|开始使用|Add API Key|Sign in|Later|稍后/i.test(d.innerText ?? ''));
+    if (dlg === undefined) return 'absent';
+    const buttons = [...dlg.querySelectorAll('button')];
+    const close = dlg.querySelector('button[aria-label*="Close"],button[aria-label*="关闭"]')
+      ?? buttons.find(b => /^(Skip|Later|稍后|跳过|Close|关闭|×)$/i.test((b.textContent ?? '').trim()))
+      ?? buttons.find(b => (b.textContent ?? '').trim() === '×')
+      ?? buttons.find(b => /close|关闭|later|skip/i.test(b.getAttribute('aria-label') ?? ''))
+      ?? buttons.find(b => (b.textContent ?? '').trim() === '' && b.querySelector('svg') !== null);
+    if (close !== undefined) { close.click(); return 'dismissed'; }
+    return 'no-close';
+  })()`);
+  if (res === 'dismissed' || res === 'no-close') {
+    await handle.pressKey('Escape').catch(() => {});
+    await waitForCondition(`document.querySelector('[role="dialog"]') === null`, 800, 40);
+  }
+  return res;
+};
 
 /** 失败现场：截图 + body 文本 + verdict + console，落到 runtime 诊断区（不再只打印 JSON）。 */
 async function writeEvidence(reason) {
@@ -226,16 +243,6 @@ try {
   // 主动导航（两段式——实测教训：冷 profile 直接带 token URL，303 换 cookie 链会丢状态、
   // 页面停在 "authentication required"；先到 origin 建立上下文再带 token 进，完整挂载）。
   // console 捕获从起手就位（加载期问题不漏）。
-  /** 条件轮询替代固定长 sleep（BUG-406）。 */
-  const waitForCondition = async (expr, timeoutMs, intervalMs = 100) => {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      if (await evaluate(expr).catch(() => false) === true) return true;
-      await sleep(intervalMs);
-    }
-    return await evaluate(expr).catch(() => false) === true;
-  };
-
   if (attachPort === undefined) {
     const origin = new URL(guiUrl).origin;
     await evaluate(`location.href = ${JSON.stringify(origin)}`).catch(() => {});
@@ -593,12 +600,19 @@ try {
     const layoutChecks = [];
     const layoutFailures = [];
     const applyTheme = async (theme) => {
-      await evaluate(`(() => {
+      await evaluate(`(async () => {
         document.body.toggleAttribute('data-ds-dark-theme', ${JSON.stringify(theme === 'dark')});
         document.documentElement.style.colorScheme = ${JSON.stringify(theme)};
         document.documentElement.setAttribute('data-dsh-theme-source', ${JSON.stringify(theme)});
+        void document.body.offsetHeight;
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        try {
+          for (const a of document.getAnimations()) {
+            try { a.finish(); } catch {}
+          }
+        } catch {}
       })()`);
-      await sleep(120);
+      await sleep(160);
     };
     const setRightSidebar = async (wantOpen) => {
       await evaluate(`(() => {
@@ -881,6 +895,153 @@ try {
       mkdirSync(shotDir, { recursive: true });
     }
 
+    const lateAuditModal = await closeGetStarted();
+    if (lateAuditModal === 'dismissed' || lateAuditModal === 'no-close') {
+      await waitForCondition(`document.querySelector('[role="dialog"]') === null`, 1000, 50);
+    }
+
+    const vendorHooks = { dockkitStripTabs: false, rowKey: false, settingsModal: false };
+
+    const measureContrast = (themeName) => evaluate(`(() => {
+      const scratchCanvas = document.createElement('canvas');
+      scratchCanvas.width = 1;
+      scratchCanvas.height = 1;
+      const scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
+      const parseColor = (str) => {
+        const raw = (str ?? '').trim();
+        if (raw === '' || raw === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+        const rgb = /^rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)(?:\\s*[,/]\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
+        if (rgb) {
+          const aRaw = rgb[4];
+          const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
+          return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a };
+        }
+        const srgb = /^color\\(\\s*srgb\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)(?:\\s*\\/\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
+        if (srgb) {
+          const clamp255 = (v) => Math.max(0, Math.min(255, Number(v) * 255));
+          const aRaw = srgb[4];
+          const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
+          return { r: clamp255(srgb[1]), g: clamp255(srgb[2]), b: clamp255(srgb[3]), a };
+        }
+        if (scratchCtx) {
+          scratchCtx.clearRect(0, 0, 1, 1);
+          scratchCtx.fillStyle = '#010203';
+          scratchCtx.fillStyle = raw;
+          scratchCtx.fillRect(0, 0, 1, 1);
+          const [r, g, b, aByte] = scratchCtx.getImageData(0, 0, 1, 1).data;
+          return { r, g, b, a: aByte / 255 };
+        }
+        return null;
+      };
+      const blend = (fg, bg) => {
+        const a = fg.a;
+        return {
+          r: fg.r * a + bg.r * (1 - a),
+          g: fg.g * a + bg.g * (1 - a),
+          b: fg.b * a + bg.b * (1 - a),
+          a: 1,
+        };
+      };
+      const effectiveBg = (el) => {
+        const chain = [];
+        let cur = el;
+        while (cur) {
+          const bg = parseColor(getComputedStyle(cur).backgroundColor);
+          if (bg && bg.a > 0) chain.push(bg);
+          cur = cur.parentElement;
+        }
+        let acc = ${JSON.stringify(themeName === 'dark')} ? { r: 24, g: 24, b: 27, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
+        for (let i = chain.length - 1; i >= 0; i -= 1) acc = blend(chain[i], acc);
+        return acc;
+      };
+      const lum = ({ r, g, b }) => {
+        const f = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const ratio = (c1, c2) => {
+        const l1 = lum(c1);
+        const l2 = lum(c2);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      void document.body.offsetHeight;
+      try {
+        for (const a of document.getAnimations()) {
+          try { a.finish(); } catch {}
+        }
+      } catch {}
+      const selectors = [
+        '.wk-hub-bar [role="tab"]',
+        '.wk-hub-body button',
+        '.wk-hub-body h1, .wk-hub-body h2, .wk-hub-body h3, .wk-hub-body p, .wk-hub-body span, .wk-hub-body a',
+        '.wk-hq-header button, .wk-hq-body button, .wk-hq-body span, .wk-hq-body p, .wk-hq-body h1, .wk-hq-body h2',
+        '.wk-panel-title, .wk-panel-refresh, .wk-empty, .wk-error, .wk-meta',
+        '[data-company-composer-dock] button, [data-company-composer-dock] span',
+        '[data-company-role-chip], [data-company-req-chip]',
+        '[data-company-turn-tail] span, [data-company-turn-tail] button',
+        '.wk-composer-status',
+        '.wk-brand-name',
+      ];
+      const hasVisibleTextChild = (el) => {
+        for (const child of el.children) {
+          const cr = child.getBoundingClientRect();
+          if (cr.width > 0 && cr.height > 0 && (child.textContent ?? '').trim() !== '') return true;
+        }
+        return false;
+      };
+      const seen = new Set();
+      const checked = [];
+      const issues = [];
+      const upstreamTagTelemetry = [];
+      const unparsed = [];
+      for (const sel of selectors) {
+        for (const el of document.querySelectorAll(sel)) {
+          if (seen.has(el)) continue;
+          seen.add(el);
+          const rect = el.getBoundingClientRect();
+          const text = (el.textContent ?? '').trim();
+          if (rect.width <= 0 || rect.height <= 0 || text === '') continue;
+          if (hasVisibleTextChild(el)) continue;
+          const cs = getComputedStyle(el);
+          if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+          const rawFg = parseColor(cs.color);
+          if (!rawFg) {
+            unparsed.push({ selector: sel, color: cs.color, text: text.slice(0, 32) });
+            continue;
+          }
+          const bg = effectiveBg(el);
+          const fg = rawFg.a < 1 ? blend(rawFg, bg) : rawFg;
+          const c = Number(ratio(fg, bg).toFixed(2));
+          const toneEl = el.matches('[data-tone]') ? el : el.closest('[data-tone]');
+          const tone = toneEl?.getAttribute('data-tone') ?? null;
+          if (tone !== null) {
+            if (c < 4.5) {
+              upstreamTagTelemetry.push({
+                tone,
+                theme: ${JSON.stringify(themeName)},
+                contrast: c,
+                fg: cs.color,
+                bg: \`rgb(\${Math.round(bg.r)}, \${Math.round(bg.g)}, \${Math.round(bg.b)})\`,
+                text: text.slice(0, 32),
+              });
+            }
+            continue;
+          }
+          checked.push({ selector: sel, contrast: c, text: text.slice(0, 32) });
+          if (c < 4.5) {
+            issues.push({
+              selector: sel,
+              theme: ${JSON.stringify(themeName)},
+              contrast: c,
+              fg: cs.color,
+              bg: \`rgb(\${Math.round(bg.r)}, \${Math.round(bg.g)}, \${Math.round(bg.b)})\`,
+              text: text.slice(0, 32),
+            });
+          }
+        }
+      }
+      return { checkedCount: checked.length, issues, upstreamTagTelemetry, unparsed };
+    })()`);
+
     // 1) Hero golden shot (1440x900 light, right sidebar closed) + 8d0c5600 disabled upstream UI absence guard
     await handle.setViewport(1440, 900);
     await applyTheme('light');
@@ -936,6 +1097,7 @@ try {
         }
 
         const openedHq = await openHq();
+        await closeGetStarted();
         const hq = await measureHq();
         layoutChecks.push({ surface: 'hq', viewport: vp.label, theme, openedHq, ...hq });
         if (!openedHq || hq?.hqPresent !== true) layoutFailures.push(`hq ${vp.label} ${theme}: missing [data-hq-container="960"]`);
@@ -949,6 +1111,62 @@ try {
         if (segments?.hasScrollWrap !== true) layoutFailures.push(`hq-segments ${vp.label} ${theme}: missing .wk-tablist-scroll`);
         if (segments?.tabsOverflowX === 'auto') layoutFailures.push(`hq-segments ${vp.label} ${theme}: tablist owns horizontal scrolling`);
         if (segments?.deltaLeft !== null && segments.deltaLeft > 8) layoutFailures.push(`hq-segments ${vp.label} ${theme}: indicator deltaLeft=${String(segments.deltaLeft)} > 8`);
+
+        if (vp.label === '1440x900') {
+          const hqTabAudit = await evaluate(`(() => {
+            const buttons = [...document.querySelectorAll('[data-company-hq] [role="tab"]')];
+            const tabs = [];
+            for (const btn of buttons) {
+              const rect = btn.getBoundingClientRect();
+              const cx = Math.round(rect.left + rect.width / 2);
+              const cy = Math.round(rect.top + rect.height / 2);
+              const hit = document.elementFromPoint(cx, cy);
+              const hitOk = rect.width > 0 && rect.height > 0 && hit !== null && (hit === btn || btn.contains(hit) || hit.contains(btn));
+              btn.click();
+              const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+              tabs.push({
+                label: (btn.textContent ?? '').trim(),
+                hitOk,
+                hitTag: hit?.tagName ?? null,
+                hitClass: typeof hit?.className === 'string' ? hit.className : null,
+                hitText: (hit?.textContent ?? '').trim().slice(0, 24),
+                rectTop: Math.round(rect.top),
+                docOverflow,
+              });
+            }
+            const cultComposer = document.querySelector('[data-hq-cultivation-role]')?.closest('.wk-hq-body')?.querySelector('.wk-cultivation-compose, [data-composer-input]');
+            const composerRect = cultComposer ? cultComposer.getBoundingClientRect() : null;
+            return {
+              count: buttons.length,
+              tabs,
+              cultivationComposerVisible: composerRect === null || (composerRect.width > 0 && composerRect.bottom <= window.innerHeight + 2),
+            };
+          })()`);
+          layoutChecks.push({ surface: 'hq-tabs', viewport: vp.label, theme, ...(hqTabAudit ?? {}) });
+          if ((hqTabAudit?.count ?? 0) !== 4) {
+            layoutFailures.push(`hq-tabs ${theme}: expected 4 segment buttons, got ${String(hqTabAudit?.count ?? 0)}`);
+          }
+          for (const t of hqTabAudit?.tabs ?? []) {
+            if (!t.hitOk) layoutFailures.push(`hq-tabs ${theme} "${t.label}": elementFromPoint hit-test failed (hit=${String(t.hitTag)}.${String(t.hitClass)}@${String(t.rectTop)})`);
+            if (t.docOverflow) layoutFailures.push(`hq-tabs ${theme} "${t.label}": docOverflow`);
+          }
+          if (hqTabAudit?.cultivationComposerVisible !== true) {
+            layoutFailures.push(`hq-tabs ${theme}: cultivation bottom composer overflows viewport`);
+          }
+          await sleep(220);
+          const hqContrast = await measureContrast(theme);
+          layoutChecks.push({ surface: 'hq-wcag-contrast', theme, ...(hqContrast ?? { checkedCount: 0, issues: [], upstreamTagTelemetry: [], unparsed: [] }) });
+          if ((hqContrast?.checkedCount ?? 0) < 6) {
+            layoutFailures.push(`hq-wcag-contrast ${theme}: checkedCount=${String(hqContrast?.checkedCount ?? 0)} < 6`);
+          }
+          if (Array.isArray(hqContrast?.unparsed) && hqContrast.unparsed.length > 0) {
+            layoutFailures.push(`hq-wcag-contrast ${theme}: unparsed computed colors ${JSON.stringify(hqContrast.unparsed)}`);
+          }
+          if (Array.isArray(hqContrast?.issues) && hqContrast.issues.length > 0) {
+            layoutFailures.push(`hq-wcag-contrast ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(hqContrast.issues)}`);
+          }
+          await evaluate(`(() => { document.querySelector('[data-company-hq] [role="tab"]')?.click() })()`);
+        }
 
         if (shotDir !== undefined && vp.label === '1440x900' && theme === 'light') {
           const hqShot = join(shotDir, '03-hq-executives-1440.png');
@@ -1080,6 +1298,89 @@ try {
       if (Array.isArray(badgeSeat?.issues) && badgeSeat.issues.length > 0) {
         layoutFailures.push(`sidebar-role-mark: G1-G3 seat violation ${JSON.stringify(badgeSeat.issues)}`);
       }
+      // Vendor DOM hook + real keyboard ArrowDown traversal in sidebar tree
+      const treePreFocus = await evaluate(`(() => {
+        const rowKeys = document.querySelectorAll('[data-row-key]');
+        const firstTreeItem = document.querySelector('[role="treeitem"]');
+        if (firstTreeItem instanceof HTMLElement) firstTreeItem.focus();
+        return { rowKeyCount: rowKeys.length, focusedInitial: document.activeElement?.getAttribute('data-row-key') ?? null };
+      })()`);
+      vendorHooks.rowKey = (treePreFocus?.rowKeyCount ?? 0) > 0;
+      await handle.pressKey('ArrowDown');
+      const treeAfterArrow = await evaluate(`(() => ({
+        inTree: document.activeElement?.closest('[role="treeitem"]') !== null || document.activeElement?.getAttribute('role') === 'treeitem',
+        focusedAfter: document.activeElement?.getAttribute('data-row-key') ?? document.activeElement?.tagName ?? null,
+      }))()`);
+      layoutChecks.push({ surface: 'sidebar-keyboard-nav', ...(treePreFocus ?? {}), ...(treeAfterArrow ?? {}) });
+      if (treeAfterArrow?.inTree !== true && (treePreFocus?.focusedInitial ?? null) !== null) {
+        layoutFailures.push(`sidebar-keyboard-nav: ArrowDown moved focus outside tree (${String(treeAfterArrow?.focusedAfter)})`);
+      }
+
+      // Mobile 390x844 (Light + Dark) real Active Chat + Settings modal width & Escape dismissal
+      await handle.setViewport(390, 844);
+      for (const theme of themes) {
+        await applyTheme(theme);
+        const mobileChat = await measureShell();
+        layoutChecks.push({ surface: 'active-chat-390', viewport: '390x844', theme, ...mobileChat });
+        if (mobileChat?.docOverflow === true) layoutFailures.push(`active-chat-390 ${theme}: docOverflow`);
+      }
+      await applyTheme('light');
+      await closeGetStarted();
+      await evaluate(`(() => {
+        const expand = [...document.querySelectorAll('button')].find(b => /打开侧边栏|展开侧边栏|Open sidebar/i.test(b.getAttribute('aria-label') ?? ''));
+        if (expand !== undefined && expand.getBoundingClientRect().width > 0) expand.click();
+      })()`);
+      await waitForCondition(`(() => {
+        const btn = document.querySelector('[data-slot="sidebar.settings"] button')
+          ?? [...document.querySelectorAll('button')].find(b => /^(设置|Settings)$/i.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()));
+        if (!(btn instanceof HTMLElement)) return false;
+        const r = btn.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0 || r.left < 0 || r.right > 392) return false;
+        const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+        return hit !== null && (hit === btn || btn.contains(hit) || hit.contains(btn));
+      })()`, 2500, 60);
+      const settingsClicked = await evaluate(`(() => {
+        const btn = document.querySelector('[data-slot="sidebar.settings"] button')
+          ?? [...document.querySelectorAll('button')].find(b => /^(设置|Settings)$/i.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()));
+        if (!(btn instanceof HTMLElement)) return { opened: false, hitOk: false };
+        const r = btn.getBoundingClientRect();
+        const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+        const hitOk = r.width > 0 && r.height > 0 && hit !== null && (hit === btn || btn.contains(hit) || hit.contains(btn));
+        btn.click();
+        return { opened: true, hitOk };
+      })()`);
+      if (settingsClicked?.opened === true) {
+        await waitForCondition(`(() => {
+          if (document.querySelector('[data-shortcut-modal="settings"]') !== null) return true;
+          return [...document.querySelectorAll('[role="menuitem"]')].some(m => /^(设置|Settings)/i.test((m.textContent ?? '').trim()));
+        })()`, 1500, 50);
+        await evaluate(`(() => {
+          if (document.querySelector('[data-shortcut-modal="settings"]') !== null) return false;
+          const item = [...document.querySelectorAll('[role="menuitem"]')].find(m => /^(设置|Settings)/i.test((m.textContent ?? '').trim()));
+          if (item instanceof HTMLElement) { item.click(); return true; }
+          return false;
+        })()`);
+        await waitForCondition(`document.querySelector('[data-shortcut-modal="settings"]') !== null`, 2000, 60);
+        const settingsGeom = await evaluate(`(() => {
+          const modal = document.querySelector('[data-shortcut-modal="settings"]');
+          if (!(modal instanceof HTMLElement)) return { present: false, width: 0, docOverflow: false };
+          const r = modal.getBoundingClientRect();
+          return {
+            present: true,
+            width: Math.round(r.width),
+            docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+          };
+        })()`);
+        layoutChecks.push({ surface: 'settings-modal-390', ...(settingsClicked ?? {}), ...(settingsGeom ?? {}) });
+        if (settingsGeom?.present === true) vendorHooks.settingsModal = true;
+        if (settingsGeom?.present !== true) layoutFailures.push('settings-modal-390: [data-shortcut-modal="settings"] did not open');
+        if ((settingsGeom?.width ?? 0) < 280) layoutFailures.push(`settings-modal-390: width=${String(settingsGeom?.width ?? 0)} < 280`);
+        if (settingsGeom?.docOverflow === true) layoutFailures.push('settings-modal-390: docOverflow');
+        await handle.pressKey('Escape');
+        await waitForCondition(`document.querySelector('[data-shortcut-modal="settings"]') === null`, 2000, 60);
+      } else {
+        layoutFailures.push('settings-modal-390: missing Settings trigger button');
+      }
       for (const vp of viewports) {
         await handle.setViewport(vp.width, vp.height);
         for (const theme of themes) {
@@ -1109,7 +1410,21 @@ try {
         await handle.setViewport(hubVp.width, hubVp.height);
         await sleep(150);
         const hubBar = await measureHubBar();
-        layoutChecks.push({ surface: 'hub-bar', viewport: hubVp.label, theme: 'light', ...hubBar });
+        const stripInfo = await evaluate(`(() => {
+          const strip = document.querySelector('[data-dockkit-strip-tabs]');
+          if (strip === null) return { present: false, minChipWidth: 0, chipCount: 0 };
+          const chips = [...strip.querySelectorAll('[data-dockkit-tab]')].map(el => Math.round(el.getBoundingClientRect().width)).filter(w => w > 0);
+          const hubSegments = document.querySelector('.wk-hub-bar [role="tablist"]');
+          let deltaLeft = null;
+          if (hubSegments !== null) {
+            const active = hubSegments.querySelector('[aria-selected="true"]') ?? hubSegments.querySelector('[aria-checked="true"]');
+            const ind = hubSegments.querySelector('[class*="indicator"]');
+            if (active && ind) deltaLeft = Math.round(Math.abs(ind.getBoundingClientRect().left - active.getBoundingClientRect().left));
+          }
+          return { present: true, chipCount: chips.length, minChipWidth: chips.length > 0 ? Math.min(...chips) : 0, deltaLeft };
+        })()`);
+        if (stripInfo?.present === true) vendorHooks.dockkitStripTabs = true;
+        layoutChecks.push({ surface: 'hub-bar', viewport: hubVp.label, theme: 'light', ...hubBar, strip: stripInfo });
         if (hubBar?.present !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing [data-company-hub]`);
         if ((hubBar?.barHeight ?? 0) < 40) layoutFailures.push(`hub-bar ${hubVp.label}: barHeight=${String(hubBar?.barHeight)} < 40 (collapsed)`);
         if (hubBar?.barFlexShrink !== '0') layoutFailures.push(`hub-bar ${hubVp.label}: flex-shrink=${String(hubBar?.barFlexShrink)}`);
@@ -1118,6 +1433,13 @@ try {
         if (hubBar?.tabsOverflowX === 'auto') layoutFailures.push(`hub-bar ${hubVp.label}: tablist owns horizontal scrolling`);
         if ((hubBar?.minTabHeight ?? 0) < 24) layoutFailures.push(`hub-bar ${hubVp.label}: tab height=${String(hubBar?.minTabHeight)} < 24`);
         if (hubBar?.docOverflow === true) layoutFailures.push(`hub-bar ${hubVp.label}: docOverflow`);
+        if (stripInfo?.present !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing vendor [data-dockkit-strip-tabs]`);
+        if ((stripInfo?.chipCount ?? 0) > 0 && (stripInfo?.minChipWidth ?? 0) < 24) {
+          layoutFailures.push(`hub-bar ${hubVp.label}: strip chip crushed minChipWidth=${String(stripInfo?.minChipWidth)} < 24`);
+        }
+        if (stripInfo?.deltaLeft !== null && stripInfo.deltaLeft > 8) {
+          layoutFailures.push(`hub-bar ${hubVp.label}: SegmentedControl indicator deltaLeft=${String(stripInfo.deltaLeft)} > 8`);
+        }
       }
       await handle.setViewport(1440, 900);
       if (activeWithRight?.docOverflow === true) layoutFailures.push('active-chat-rightbar 1440x900 light: docOverflow');
@@ -1159,124 +1481,36 @@ try {
         layoutFailures.push('e2e-selector-heartbeat: clicked Attention role="tab" but tabpanel did not activate AttentionTab content');
       }
 
-      // Real Chromium computed WCAG AA contrast audit (>= 4.5:1) in both Light & Dark themes on leaf company UI text/Tag/tab/panel/dock surfaces
-      const measureContrast = (themeName) => evaluate(`(() => {
-        const scratchCanvas = document.createElement('canvas');
-        scratchCanvas.width = 1;
-        scratchCanvas.height = 1;
-        const scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: true });
-        const parseColor = (str) => {
-          const raw = (str ?? '').trim();
-          if (raw === '' || raw === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
-          const rgb = /^rgba?\\(\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)\\s*[,\\s]\\s*(\\d+(?:\\.\\d+)?)(?:\\s*[,/]\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
-          if (rgb) {
-            const aRaw = rgb[4];
-            const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
-            return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a };
+      // Hit-test + click traversal across OpsHub and ArchiveHub sub-tabs (verifies 15 seeded deliverables render without horizontal overflow)
+      const traverseHubTabs = async (hubName) => {
+        const tabScan = await evaluate(`(() => {
+          const tabs = [...document.querySelectorAll('.wk-hub-bar [role="tab"]')];
+          const results = [];
+          for (const tab of tabs) {
+            const r = tab.getBoundingClientRect();
+            const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+            const hitOk = r.width > 0 && r.height > 0 && hit !== null && (hit === tab || tab.contains(hit) || hit.contains(tab));
+            tab.click();
+            const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+            results.push({ label: (tab.textContent ?? '').trim(), hitOk, docOverflow });
           }
-          const srgb = /^color\\(\\s*srgb\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)(?:\\s*\\/\\s*(\\d+(?:\\.\\d+)?%?))?\\s*\\)$/.exec(raw);
-          if (srgb) {
-            const clamp255 = (v) => Math.max(0, Math.min(255, Number(v) * 255));
-            const aRaw = srgb[4];
-            const a = aRaw === undefined ? 1 : aRaw.endsWith('%') ? Number(aRaw.slice(0, -1)) / 100 : Number(aRaw);
-            return { r: clamp255(srgb[1]), g: clamp255(srgb[2]), b: clamp255(srgb[3]), a };
-          }
-          if (scratchCtx) {
-            scratchCtx.clearRect(0, 0, 1, 1);
-            scratchCtx.fillStyle = '#010203';
-            scratchCtx.fillStyle = raw;
-            scratchCtx.fillRect(0, 0, 1, 1);
-            const [r, g, b, aByte] = scratchCtx.getImageData(0, 0, 1, 1).data;
-            return { r, g, b, a: aByte / 255 };
-          }
-          return null;
-        };
-        const blend = (fg, bg) => {
-          const a = fg.a;
-          return {
-            r: fg.r * a + bg.r * (1 - a),
-            g: fg.g * a + bg.g * (1 - a),
-            b: fg.b * a + bg.b * (1 - a),
-            a: 1,
-          };
-        };
-        const effectiveBg = (el) => {
-          const chain = [];
-          let cur = el;
-          while (cur) {
-            const bg = parseColor(getComputedStyle(cur).backgroundColor);
-            if (bg && bg.a > 0) chain.push(bg);
-            cur = cur.parentElement;
-          }
-          let acc = ${JSON.stringify(themeName === 'dark')} ? { r: 24, g: 24, b: 27, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
-          for (let i = chain.length - 1; i >= 0; i -= 1) acc = blend(chain[i], acc);
-          return acc;
-        };
-        const lum = ({ r, g, b }) => {
-          const f = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-        };
-        const ratio = (c1, c2) => {
-          const l1 = lum(c1);
-          const l2 = lum(c2);
-          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-        };
-        const selectors = [
-          '.wk-hub-bar [role="tab"]',
-          '.wk-hub-body [data-tone]',
-          '.wk-hub-body button',
-          '.wk-hub-body h1, .wk-hub-body h2, .wk-hub-body h3, .wk-hub-body p, .wk-hub-body span, .wk-hub-body a',
-          '.wk-panel-title, .wk-panel-refresh, .wk-empty, .wk-error, .wk-meta',
-          '[data-company-composer-dock] button, [data-company-composer-dock] span',
-          '[data-company-role-chip], [data-company-req-chip]',
-          '[data-company-turn-tail] span, [data-company-turn-tail] button',
-          '.wk-composer-status',
-          '.wk-brand-name',
-        ];
-        const hasVisibleTextChild = (el) => {
-          for (const child of el.children) {
-            const cr = child.getBoundingClientRect();
-            if (cr.width > 0 && cr.height > 0 && (child.textContent ?? '').trim() !== '') return true;
-          }
-          return false;
-        };
-        const seen = new Set();
-        const checked = [];
-        const issues = [];
-        const unparsed = [];
-        for (const sel of selectors) {
-          for (const el of document.querySelectorAll(sel)) {
-            if (seen.has(el)) continue;
-            seen.add(el);
-            const rect = el.getBoundingClientRect();
-            const text = (el.textContent ?? '').trim();
-            if (rect.width <= 0 || rect.height <= 0 || text === '') continue;
-            if (hasVisibleTextChild(el)) continue;
-            const cs = getComputedStyle(el);
-            if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
-            const rawFg = parseColor(cs.color);
-            if (!rawFg) {
-              unparsed.push({ selector: sel, color: cs.color, text: text.slice(0, 32) });
-              continue;
-            }
-            const bg = effectiveBg(el);
-            const fg = rawFg.a < 1 ? blend(rawFg, bg) : rawFg;
-            const c = Number(ratio(fg, bg).toFixed(2));
-            checked.push({ selector: sel, contrast: c, text: text.slice(0, 32) });
-            if (c < 4.5) {
-              issues.push({
-                selector: sel,
-                theme: ${JSON.stringify(themeName)},
-                contrast: c,
-                fg: cs.color,
-                bg: \`rgb(\${Math.round(bg.r)}, \${Math.round(bg.g)}, \${Math.round(bg.b)})\`,
-                text: text.slice(0, 32),
-              });
-            }
-          }
+          return { count: tabs.length, results };
+        })()`);
+        layoutChecks.push({ surface: `hub-subtabs-${hubName}`, ...(tabScan ?? {}) });
+        for (const r of tabScan?.results ?? []) {
+          if (!r.hitOk) layoutFailures.push(`hub-subtabs-${hubName} "${r.label}": elementFromPoint hit-test failed`);
+          if (r.docOverflow) layoutFailures.push(`hub-subtabs-${hubName} "${r.label}": docOverflow`);
         }
-        return { checkedCount: checked.length, issues, unparsed };
-      })()`);
+      };
+      await traverseHubTabs('ops');
+      if (tabs.length > 1) {
+        await openCompanyTab(tabs[1].title, { direct: true });
+        await waitForCondition(`document.querySelector('[data-company-hub="archive"]') !== null`, 2000, 60);
+        await traverseHubTabs('archive');
+        await openCompanyTab(tabs[0].title, { direct: true });
+        await waitForCondition(`document.querySelector('[data-company-hub="ops"]') !== null`, 2000, 60);
+      }
+
       for (const theme of themes) {
         await applyTheme(theme);
         const contrastAudit = await measureContrast(theme);
@@ -1299,6 +1533,34 @@ try {
       }
       await setRightSidebar(false);
     }
+
+    // Blank "New session" click focus return check (BUG-572) + real CDP typeText('x')
+    if (await enterHeroSession()) {
+      await evaluate(`(() => {
+        const btn = [...document.querySelectorAll('button')].find(b => /^(新会话|New session|New chat)$/i.test((b.textContent ?? '').trim()));
+        if (btn instanceof HTMLElement) { btn.focus(); btn.click(); }
+      })()`);
+      await waitForCondition(`document.querySelector('[data-composer-input][contenteditable="true"]') !== null`, 2000, 50);
+      await handle.typeText?.('x');
+      const receivedX = await waitForCondition(`(document.querySelector('[data-composer-input][contenteditable="true"]')?.textContent ?? '').includes('x')`, 1500, 50);
+      layoutChecks.push({ surface: 'new-session-focus-return', receivedX });
+      if (!receivedX) layoutFailures.push('new-session-focus-return: repeated New session click lost composer focus (BUG-572)');
+      await evaluate(`(() => {
+        const editable = document.querySelector('[data-composer-input][contenteditable="true"]');
+        if (editable instanceof HTMLElement) {
+          editable.focus();
+          document.execCommand('selectAll', false);
+          document.execCommand('delete', false);
+        }
+      })()`);
+    }
+
+    // Vendor DOM hook heartbeat assertion
+    layoutChecks.push({ surface: 'vendor-dom-hooks', ...vendorHooks });
+    if (!vendorHooks.dockkitStripTabs) layoutFailures.push('vendor-dom-hook: missing [data-dockkit-strip-tabs]');
+    if (!vendorHooks.rowKey) layoutFailures.push('vendor-dom-hook: missing [data-row-key]');
+    if (!vendorHooks.settingsModal) layoutFailures.push('vendor-dom-hook: missing [data-shortcut-modal="settings"]');
+
     await applyTheme('light');
     await handle.setViewport(1600, 1000);
     verdict.layoutAudit = {

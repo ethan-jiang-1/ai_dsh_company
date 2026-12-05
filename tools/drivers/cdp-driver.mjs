@@ -134,8 +134,17 @@ async function connectSession(target) {
     el.click();
     return 'clicked';
   })()`);
+  const typeText = async (text) => {
+    await send('Input.insertText', { text: String(text) });
+    return 'typed';
+  };
+  const clickAt = async (x, y) => {
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+    return 'clicked';
+  };
 
-  return { ws, problems, exceptions, evaluate, click, pressKey, screenshot, setViewport, close: () => ws.close() };
+  return { ws, problems, exceptions, evaluate, click, pressKey, typeText, clickAt, screenshot, setViewport, close: () => ws.close() };
 }
 
 /**
@@ -203,6 +212,8 @@ export async function launchCdpBrowser({ url, chromeBin, windowSize = '1600,1000
     evaluate: session.evaluate,
     click: session.click,
     pressKey: session.pressKey,
+    typeText: session.typeText,
+    clickAt: session.clickAt,
     screenshot: session.screenshot,
     setViewport: session.setViewport,
     consoleProblems: session.problems,
@@ -257,6 +268,8 @@ export async function attachCdpBrowser({ port, urlIncludes, bootTimeoutMs = 2000
     evaluate: session.evaluate,
     click: session.click,
     pressKey: session.pressKey,
+    typeText: session.typeText,
+    clickAt: session.clickAt,
     screenshot: session.screenshot,
     setViewport: session.setViewport,
     consoleProblems: session.problems,
