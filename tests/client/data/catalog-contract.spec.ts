@@ -6,8 +6,14 @@ import { buildDeliverablesCatalog, metaProblemsOf as metaProblemsJs } from '../.
 import { META_RESULTS } from '../../../tools/lib/company/deliverables.mjs'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import { parseCatalog } from '../../../packages/company-pack/src/client/data/deliverables-index.ts'
-import { resultTone } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
-import { metaProblemsOf as metaProblemsTs } from '../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
+import { catalogResultLabel, catalogTypeLabel, resultTone } from '../../../packages/company-pack/src/client/tabs/DeliverablesTab.tsx'
+import { defaultCompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import {
+  META_TYPES,
+  metaProblemsOf as metaProblemsTs,
+  normalizeMetaResult,
+  normalizeMetaType,
+} from '../../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 
 /**
@@ -58,9 +64,50 @@ describe('成品目录契约（生成器 ↔ 页签 parser 共钉一份夹具）
     const cases = [
       new Map([['kickoff', '2026-10-01'], ['type', 'decision'], ['result', 'completed']]),
       new Map([['kickoff', '2026/10/01'], ['type', '未知'], ['result', '完成']]),
+      new Map([['kickoff', '2026-10-01'], ['类型', '诊断'], ['结果', '已完成'], ['一句话结论', '旧盘']]),
+      new Map([['kickoff', '2026-10-01'], ['类型', '立项评估'], ['结果', '通过（有条件）']]),
       new Map(),
     ]
     for (const fields of cases) expect(metaProblemsTs(fields)).toEqual(metaProblemsJs(fields))
+  })
+
+  // 负例留证 2026-12-05：撤掉 `metaFieldOf`/`normalizeMeta*` 的旧盘归一 ⇒ 下列 3 条用例红（旧盘 meta 被整盘判「缺行 type」）。BUG-568
+  describe('旧盘中文键 meta 的只读兼容（BUG-568）', () => {
+    const legacy = new Map([
+      ['slug', 'legacy-one'],
+      ['kickoff', '2026-11-05'],
+      ['类型', '决策'],
+      ['结果', '已完成'],
+      ['一句话结论', '旧盘结论'],
+    ])
+
+    it('旧盘键取值：type/result/summary 归一后与英文键同一结果', () => {
+      const catalog = buildDeliverablesCatalog({
+        generatedAt: '2026-12-05T00:00:00.000Z',
+        ledgerSlugs: new Set(['legacy-one']),
+        entries: [{ root: RUN_BUNDLE_PATHS.deliverables, dir: '2026-11-05-legacy-one', fields: legacy, final: true, presented: true }],
+      })
+      expect(catalog.entries[0]).toMatchObject({ type: 'decision', result: 'completed', summary: '旧盘结论', metaProblem: null, ledgered: true })
+      expect(metaProblemsTs(legacy)).toEqual([])
+      expect(metaProblemsJs(legacy)).toEqual([])
+    })
+
+    it('规范键优先于旧盘别名；旧盘词表外的值不猜、仍判红', () => {
+      expect(metaProblemsTs(new Map([...legacy, ['type', 'qa'], ['result', 'deferred']]))).toEqual([])
+      const outside = new Map([['kickoff', '2026-10-07'], ['类型', '立项评估'], ['结果', '通过（有条件）']])
+      expect(metaProblemsTs(outside)).toEqual(['type 不在词表：「立项评估」', 'result 不在词表：「通过（有条件）」'])
+    })
+
+    it('旧盘词表与 zh 目录标签逐字互逆（映射不引入第三种写法）', () => {
+      for (const type of META_TYPES) {
+        const label = catalogTypeLabel(type, defaultCompanyT)
+        expect(normalizeMetaType(label), label).toBe(type)
+      }
+      for (const result of META_RESULTS) {
+        const label = catalogResultLabel(result, defaultCompanyT)
+        expect(normalizeMetaResult(label), label).toBe(result)
+      }
+    })
   })
 
   it('结果词表全覆盖：META_RESULTS 的每个值都有色调，未知值才落 outline', () => {

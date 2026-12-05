@@ -1,4 +1,5 @@
 // 负例留证 2026-11-24：让 tools `validateMeta` 保留旧判据（强制 slug/空 result 判红）⇒ 本对拍红。BUG-371
+// 负例留证 2026-12-05：撤掉 `metaFieldOf`/`normalizeMeta*` 的旧盘归一 ⇒ 本文件 BUG-568 的四条旧盘用例红（三处同报「缺行 type」）。BUG-568
 /** meta.md 形状判据三处同源对拍：面板（TS）、catalog 孪生（JS）、仓库审计（validateMeta）。 */
 import { describe, expect, it } from 'vitest'
 import { metaProblemsOf as metaProblemsTs, parseMeta as parseMetaTs } from '../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
@@ -15,6 +16,11 @@ const bodies = {
   'blank type': 'slug: foo\nkickoff: 2026-11-20\ntype:   \nresult: accepted\n',
   'bad type': 'slug: foo\nkickoff: 2026-11-20\ntype: bogus\nresult: accepted\n',
   'bad result': 'slug: foo\nkickoff: 2026-11-20\ntype: decision\nresult: bogus\n',
+  // 旧盘形态（BUG-568）：中文键 + 中文词（逐字等于 zh 目录标签）⇒ 三处都必须判合法。
+  'legacy keys': 'slug: foo\nkickoff: 2026-11-20\n类型: 诊断\n结果: 已完成\n一句话结论: 旧盘结论\n',
+  'legacy keys missing type': 'slug: foo\nkickoff: 2026-11-20\n结果: 已完成\n',
+  'legacy type outside zh labels': 'slug: foo\nkickoff: 2026-11-20\n类型: 立项评估\n结果: 已完成\n',
+  'legacy key beats blank canonical': 'slug: foo\nkickoff: 2026-11-20\ntype:   \n类型: 决策\n结果: 已采纳\n',
 }
 
 describe('meta 形状三处同源（BUG-371）', () => {

@@ -116,22 +116,77 @@ export function parseMeta(body) {
 }
 
 /**
+ * 旧盘 meta 的别名键 → 规范键（唯一归一入口；BUG-568，与 TS `META_LEGACY_FIELD_NAMES` 同判据）。
+ *
+ * 2026-10 前的公司盘把 meta 写成中文键（`类型:` / `结果:` / `一句话结论:`）：解析器认行、
+ * 校验器只查英文键，于是合法旧 meta 被整盘判「缺行 type」。别名是**只读兼容**；
+ * 新写盘仍按 `content/templates/meta.md` 的 canonical 字段名。
+ */
+export const META_LEGACY_FIELD_NAMES = {
+  类型: 'type',
+  结果: 'result',
+  一句话结论: 'summary',
+}
+
+/**
+ * 旧盘词表 → 规范值（唯一归一入口；BUG-568）。映射判据 = 旧词逐字等于规范值的 zh 目录标签
+ * （`catalog.type.*` / `catalog.result.*`）：面板显示与盘上原文一致。词表外旧值不映射、仍判红。
+ */
+const META_TYPE_LEGACY = { 决策: 'decision', 生产: 'production', 诊断: 'diagnostic', 口径问答: 'qa' }
+const META_RESULT_LEGACY = {
+  进行中: 'in-progress',
+  已采纳: 'accepted',
+  已否决: 'rejected',
+  已搁置: 'deferred',
+  已废弃: 'obsolete',
+  判不了: 'undecidable',
+  已完成: 'completed',
+}
+
+/**
+ * 读一个 meta 字段：规范键优先，缺失/空白时回落到旧盘别名键（BUG-568）。
+ * @param {ReadonlyMap<string,string>} fields - `parseMeta` 的字段表（原样，未归一）。
+ * @param {string} key - 规范字段名（`type` / `result` / `summary`）。
+ * @returns {string} 去空白的值；两侧都没有 = 空串。
+ */
+export function metaFieldOf(fields, key) {
+  const direct = (fields.get(key) ?? '').trim()
+  if (direct !== '') return direct
+  for (const [legacyName, canonical] of Object.entries(META_LEGACY_FIELD_NAMES)) {
+    if (canonical !== key) continue
+    const legacy = (fields.get(legacyName) ?? '').trim()
+    if (legacy !== '') return legacy
+  }
+  return ''
+}
+
+/** 旧盘类型词 → 规范分型；词表外原样返回（交校验判红）。 */
+export function normalizeMetaType(value) {
+  return META_TYPE_LEGACY[value] ?? value
+}
+
+/** 旧盘结果词 → 规范结果；词表外原样返回（交校验判红）。 */
+export function normalizeMetaResult(value) {
+  return META_RESULT_LEGACY[value] ?? value
+}
+
+/**
  * meta 形状检查（与 TS `metaProblemsOf` 同判据；BUG-371）。
  * `kickoff`/`type` 缺失或空 = 缺行；`result` 可留空；`slug` 可省，但日期前缀形式判红。
+ * 旧盘别名键与中文词先归一，再按同一套词表判（BUG-568）。
  * @param {ReadonlyMap<string,string>} fields
  * @returns {string[]}
  */
 export function metaProblemsOf(fields) {
   const problems = []
   for (const key of ['kickoff', 'type']) {
-    const raw = fields.get(key)
-    if (raw === undefined || raw.trim() === '') problems.push(`缺行「${key}:」`)
+    if (metaFieldOf(fields, key) === '') problems.push(`缺行「${key}:」`)
   }
-  const kickoff = (fields.get('kickoff') ?? '').trim()
+  const kickoff = metaFieldOf(fields, 'kickoff')
   if (kickoff !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(kickoff)) problems.push(`kickoff 不是 YYYY-MM-DD：「${kickoff}」`)
-  const type = (fields.get('type') ?? '').trim()
+  const type = normalizeMetaType(metaFieldOf(fields, 'type'))
   if (type !== '' && !META_TYPES.includes(type)) problems.push(`type 不在词表：「${type}」`)
-  const result = (fields.get('result') ?? '').trim()
+  const result = normalizeMetaResult(metaFieldOf(fields, 'result'))
   if (result !== '' && !META_RESULTS.includes(result)) problems.push(`result 不在词表：「${result}」`)
   const slug = (fields.get('slug') ?? '').trim()
   if (slug !== '' && /^\d{4}-\d{2}-\d{2}-/.test(slug)) problems.push('slug 字段写剥前缀形式（不带日期前缀——日期住 kickoff 字段）')

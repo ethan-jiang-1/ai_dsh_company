@@ -8,7 +8,7 @@
 // - `ledgered` = slug 能在 `kb/motion-ledger.md` 找到；false 的成品在面板上标「台账外」。
 // - 只做**派生视图**：不新建第二份手写事实；跑生成器即可重建。
 import { splitTableRow } from './markdown-table.mjs'
-import { META_RESULTS, META_TYPES, metaProblemsOf, slugFromDirName } from './deliverables.mjs'
+import { META_RESULTS, META_TYPES, metaFieldOf, metaProblemsOf, normalizeMetaResult, normalizeMetaType, slugFromDirName } from './deliverables.mjs'
 
 // 形状判据唯一实现住 deliverables.mjs（与 validateMeta 同文件），本模块只再导出（BUG-371/dedup）。
 export { metaProblemsOf }
@@ -89,10 +89,10 @@ export function buildDeliverablesCatalog({ entries, ledgerSlugs, generatedAt }) 
     const metaProblems = metaProblemsOf(entry.fields)
     rows.push({
       slug,
-      kickoff: entry.fields.get('kickoff') ?? '',
-      type: entry.fields.get('type') ?? '',
-      result: entry.fields.get('result') ?? '',
-      summary: entry.fields.get('summary') ?? '',
+      kickoff: metaFieldOf(entry.fields, 'kickoff'),
+      type: normalizeMetaType(metaFieldOf(entry.fields, 'type')),
+      result: normalizeMetaResult(metaFieldOf(entry.fields, 'result')),
+      summary: metaFieldOf(entry.fields, 'summary'),
       root: entry.root,
       dir: entry.dir,
       path: `${entry.root}/${entry.dir}/final.md`,
