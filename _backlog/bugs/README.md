@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 567；已分配 BUG-001..566。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 568；已分配 BUG-001..567。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -12,7 +12,7 @@
 |---|---|---|---|
 | — | — | — | 当前无活跃缺陷；`BUG-544..565` 已于 2026-12-05 修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。 |
 
-（历史已修批次：`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+（历史已修批次：`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
 
 ## 修复交接 · 2026-12-05 UI/UX 全批（已结）
 
@@ -27,7 +27,7 @@
 | E | BUG-546 / BUG-548 / BUG-552 / BUG-554 | 资源与命令层的键/语言/回执契约断裂：动议 slug 与目录名不归一；失败文案在 `open()` 闭包内固化成译文；`/deliverables audit` 与 ledger/catalog 无 `lang`、用中文正则判写败；空白会话斜杠命令执行后无 `command/executed` 回执 | 动议按 `<YYYY-MM-DD>-` 前缀双向归一并用台账 `date` 探测目录；失败改携带 `CompanyKey` 渲染期翻译；host 函数加可选 `lang` + 结构化写败；客户端订阅 `command/executed` 对空白公司会话发结果 Toast | 5 | commit 373a1240 |
 | F | BUG-562 / BUG-553 / BUG-564 | 前端表单/读态状态机漏字段：`cardFromSession` 不把 `turn` 写入 `ref`；`CultivationAdopted` 不接 `recordsProblem`；`StrategyRow` 只在 `row.value !== synced` 时同步 `draft` | `ref` 写入 `turn`；`recordsProblem !== null` 显示不可读态；`resetNonce` 成功后无条件把 `draft` 对齐 `row.value ?? ''` | 6 | commit d5df99ea |
 
-**本批核验**：22 卡逐批回退源码复跑新回归用例均红（A 2 / B 4 / C 8 / D 2 / E 7 / F 3 条失败），恢复后同一批 17 个 spec 文件 264 例全绿；每卡红→绿命令与改动面见卡 `## 修复证据`。收口：`pnpm verify` ALL PASS（72/72 门禁）、`pnpm test` 313 文件 / 3263 例全绿、`pnpm typecheck` / `pnpm lint` / `pnpm dup` 全绿；真挂载 `client-load` PASS、`ui-scene --isolated --expected --audit-layout --slash-check` PASS（zh 金样 + 双主题 WCAG 10 项 0 issue）与 `ui-scene --lang en` 零中文残留 PASS。`cdp-probe --audit-layout` 在真实窗口新增并实跑：`hub-bar` 1440/1024 均高 49 / `flex-shrink:0` / body 零重叠、`hq-segments`（含 390）滑块 `deltaLeft=0` 且 tablist 不自滚、`chat-cards-390` 右缘 363/361 且零横向溢出、`company-css` 横幅对比度 18.9:1/无内联/`pointer-events:none`、空白培养滚动列 `justify-content:flex-end` 且 composer 沉底；该实例另有两处**既有非本批**低对比（`.wk-hub-body [data-tone]` 3.71、`[data-company-turn-tail] span` 2.09），已单列为后续项。独立只读盲审：首轮 5 阻断（552 中文诊断串 / 556 判据诚实 / 563 三面证据 / 视觉证据选层 / 盲审措辞），已全部修复并复审。
+**本批核验**：22 卡逐批回退源码复跑新回归用例均红（A 2 / B 4 / C 8 / D 2 / E 7 / F 3 条失败），恢复后同一批 17 个 spec 文件 264 例全绿；每卡红→绿命令与改动面见卡 `## 修复证据`。收口：`pnpm verify` ALL PASS（72/72 门禁）、`pnpm test` 313 文件 / 3263 例全绿、`pnpm typecheck` / `pnpm lint` / `pnpm dup` 全绿；真挂载 `client-load` PASS、`ui-scene --isolated --expected --audit-layout --slash-check` PASS（zh 金样 + 双主题 WCAG 10 项 0 issue）与 `ui-scene --lang en` 零中文残留 PASS。`cdp-probe --audit-layout` 在真实窗口新增并实跑：`hub-bar` 1440/1024 均高 49 / `flex-shrink:0` / body 零重叠、`hq-segments`（含 390）滑块 `deltaLeft=0` 且 tablist 不自滚、`chat-cards-390` 右缘 363/361 且零横向溢出、`company-css` 横幅对比度 18.9:1/无内联/`pointer-events:none`、空白培养滚动列 `justify-content:flex-end` 且 composer 沉底；该实例另有两处**既有非本批**低对比（`.wk-hub-body [data-tone]` 3.71、`[data-company-turn-tail] span` 2.09），已单列为后续项。独立只读盲审：首轮 5 阻断（552 中文诊断串 / 556 判据诚实 / 563 三面证据 / 视觉证据选层 / 盲审措辞），已全部修复；第二轮复审确认 ① ② ④ 与 566 清零，③ ⑤ 已补强待终审。
 
 ## 修复交接 · 2026-12-05 全批（已结）
 

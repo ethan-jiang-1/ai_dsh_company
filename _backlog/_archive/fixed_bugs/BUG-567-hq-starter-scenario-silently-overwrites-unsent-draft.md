@@ -1,12 +1,16 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-567：HQ「试用此场景」静默覆盖当前会话里未发送的草稿，无确认、无回执、无撤销
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
+>
+> **留痕**：commit 070c0a00
+>
+> 审查：agent — 随本批独立只读复审（policy §P5）
 
 ## 症状
 
@@ -63,3 +67,10 @@ opened: 2026-12-05
 ## 已修判定
 
 有未发送草稿时点击「试用此场景」：草稿被保留，用户得到“覆盖/追加/取消”的明确选择（或场景进入新会话），且任何覆盖都可撤销；无草稿时仍能一键把场景填入 composer。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/register-s3-ux.ts`、`packages/company-pack/src/client/ux/company-hq.tsx`、`packages/company-pack/src/client/locales.ts`
+- 红：`pnpm test tests/client/ux/company-hq.spec.ts`（回退 `startStarterMotion` 草稿守卫后实跑：`expected undefined to be 'draft-blocked'`）
+- 绿：`pnpm test tests/client/ux/company-hq.spec.ts`（修复后同命令通过）
+- 提交：commit 070c0a00
