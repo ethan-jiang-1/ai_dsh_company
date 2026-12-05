@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-560：窄右栏、浮窗及 `390px` HQ 下 `SegmentedControl` 选中滑块错位高亮错误页签
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit 42b4f8f1
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在窄右栏（`300px`）、浮窗/分屏窄窗格（`220px–288px`）或 `390px` 移动端 HQ（尤其英文模式分段标签较长时），当标签总宽超出容器宽度后，`SegmentedControl` 的白色高亮滑块（`.indicator`）**与真实选中的页签错位**，高亮到错误选项甚至滑出可视区：
@@ -85,3 +86,10 @@ if (Math.abs(res.activeLeft - res.indLeft) > 8) process.exit(1);
 
 ## 已修判定
 在 `300px` 窄右栏、`220px` 浮窗及 `390px` 移动端 HQ 的中英文界面下切换 `SegmentedControl` 任意分段，高亮滑块 `left`/`width` 始终精确覆盖当前 `aria-selected="true"` 按钮。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts`、`packages/company-pack/src/client/tabs/company-hub-tabs.tsx`、`packages/company-pack/src/client/ux/company-hq.tsx`
+- 红：`pnpm test tests/client/ui/client-css.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ui/client-css.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 42b4f8f1

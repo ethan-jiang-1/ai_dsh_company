@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-544：高管档案页点击「培养此角色」丢失 `cultivationRole` 仍停留在 CEO 工坊
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit ec0487e5
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在梦之队总部 HQ 总览（或对话流 `@role` 芯片）打开任意非 CEO 高管档案（`dsh-resource://company-role/vp-eng`、`vp-sales`、`coo`、`cfo`、`cmo`），点击页头**「培养此角色」 / «Cultivate this role»** 后虽然跳转到总部「培养工坊」页签，但选中的角色胶囊仍停留在当前主会话的 **`ceo`**，未能切换至目标高管的只读巡检/培养视图。
@@ -67,3 +68,10 @@ BUG1_OBSERVED: { activeTab: '培养工坊', pressedRole: 'ceo' }
 
 ## 已修判定
 在隔离浏览器与 `createClientTest` 组合测试中，从任意非 CEO 高管档案页（如 `vp-eng`）点击「培养此角色」进入 HQ「培养工坊」后，`[data-hq-cultivation-role="vp-eng"][aria-pressed="true"]` 准确激活。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/index.ts`
+- 红：`pnpm test tests/client/company-client-composition.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/company-client-composition.spec.ts`（修复后同命令实跑通过）
+- 提交：commit ec0487e5

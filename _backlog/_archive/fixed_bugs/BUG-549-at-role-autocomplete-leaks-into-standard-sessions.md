@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-549：非公司 `standard` 会话输入 `@` 仍泄漏「公司角色」补全菜单
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit e9b51358
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在切换到「标准模式」（`standard`）的非公司会话中，于输入框键入 `@` 或 `@vp`/`@ceo`，补全菜单仍弹出置顶（`order: 20` 压过 `@file` 的 `30`）的「公司角色 / Company roles」分组（`VP-Eng`、`VP-Sales`、`CEO`、`COO`、`CFO`、`CMO`）。选中后会往标准会话插入 `@vp-eng `，但标准会话并无公司委派与角色语义，且 `CompanyRoleReference`（`BUG-448`）会将其退化为纯文本，破坏非公司会话隔离。
@@ -44,3 +45,10 @@ node --import tsx/esm -e "import { createCompanyRoleTriggerSource } from './pack
 
 ## 已修判定
 在 `standard` 非公司会话的输入框键入 `@` 或 `@vp`，补全列表不再出现「公司角色」分组，而公司角色会话仍正常补全 6 位高管。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/register-s2-ux.ts`、`packages/company-pack/src/client/ux/company-triggers-shortcuts.ts`
+- 红：`pnpm test tests/client/ux/register-s2-ux.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ux/register-s2-ux.spec.ts`（修复后同命令实跑通过）
+- 提交：commit e9b51358

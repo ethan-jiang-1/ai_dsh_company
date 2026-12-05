@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-553：`CultivationAdopted` 在 `recordsProblem !== null` 时永久卡死在「正在读取已采纳的方法…」
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit d5df99ea
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在无 `.dsh-company/` 的非公司工作区或 `.dsh-company/cultivation/records` 不可读（`dir-denied` / `read-denied`）时打开培养面板（HQ 培养工坊或 `CultivationTab`）：`需要我处理`（`CultivationInbox`）明确提示「培养记录读不到…（不算 0 条）」，`工作笔记素材`（`CultivationJournal`）提示「目录不可达」，但**「已采纳的方法」（`CultivationAdopted`）却永久停留在「正在读取已采纳的方法…」 / «Reading adopted methods…»**，在读取早已失败的情况下持续误导用户以为仍在加载中。
@@ -60,3 +61,10 @@ aria-label="Adopted methods"><strong>Adopted methods</strong><div class="wk-meta
 
 ## 已修判定
 当培养记录目录缺失或不可读（`recordsProblem !== null`）时，「已采纳的方法」区块显示明确的不可读/未就绪状态，不再永久停留加载文案。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx`、`packages/company-pack/src/client/cultivation/CultivationBoard.tsx`、`packages/company-pack/src/client/cultivation/cultivation-copy.ts`
+- 红：`pnpm test tests/client/cultivation/cultivation-board.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/cultivation/cultivation-board.spec.ts`（修复后同命令实跑通过）
+- 提交：commit d5df99ea

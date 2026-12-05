@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-552：英文模式下 `/deliverables audit` 校验与写盘错误仍吐出硬编码中文且中文正则漏判写败
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit 373a1240
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 将 DSH 界面切换为英文（`en`）后，`/deliverables` 命令描述与成功回执已翻译为英文，但**全部真实校验报错、缺目标报错、账本写败与索引告警/写败均仍直接输出硬编码中文**（例如 `"审计路径必须是 .dsh-company/deliverables/<dir>/final.md..."`、`""审计目标不存在：..."`），且 `deliverables-command.ts` 用中文正则判断目录写入失败。
@@ -76,3 +77,10 @@ try {
 
 ## 已修判定
 英文模式下执行 `/deliverables audit` 的路径校验、缺失/不安全目标、账本/目录写败与警告均输出英文，零中文字符泄漏。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/host/commands/deliverables-command.ts`、`packages/company-pack/src/host/ledger/presented-ledger.ts`、`packages/company-pack/src/host/ledger/presented-domain.ts`、`packages/company-pack/src/host/ledger/catalog.ts`、`packages/company-pack/src/host/ledger/ledger-language.ts`
+- 红：`pnpm test tests/host/commands/deliverables-command.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/host/commands/deliverables-command.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 373a1240

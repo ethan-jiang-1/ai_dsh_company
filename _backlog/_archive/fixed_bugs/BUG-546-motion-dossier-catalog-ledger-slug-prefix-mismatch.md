@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-546：动议卷宗（`company-motion://`）在目录与台账间按裸字符串错配，导致从台账/档案打开丢失草稿、终稿并使检查命令失败
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit 373a1240
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 从**台账（`LedgerTab`）**或**高管档案（`RoleProfileTab`）**点击动议（如 `reconciliation-product`）打开动议卷宗（`dsh-resource://company-motion/session/<sid>/<slug>`）时，若 `deliverables-index.json` 的 `slug`/`dir` 带 `<YYYY-MM-DD>-` 日期前缀（如 `2026-11-05-reconciliation-product`）或该动议尚在进行中尚未入成品索引：卷宗丢失「打开终稿全文」按钮、「终稿速览」、「草稿文档」清单与「已正式发布」标签，且点击「需求检查 / PRD 检查 / 交付检查」执行 `/req check reconciliation-product` **直接失败**（报 `缺需求文档 .../deliverables/reconciliation-product/drafts`），尽管真实文件就在 `.dsh-company/deliverables/2026-11-05-reconciliation-product/` 下。
@@ -68,3 +69,10 @@ FROM_LEDGER_REQ_CHECK: 待补齐 | 缺需求文档：<repo>/company-workspace/.d
 
 ## 已修判定
 从成品、台账或高管档案任一入口打开动议卷宗，均能正确匹配到同一个 `deliverables(-archive)/<dir>` 与台账行，`drafts`/`finalPreview`/`openFinal` 与 `/req`/`/prd`/`/delivery` 检核动作全部正常。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-resources.tsx`
+- 红：`pnpm test tests/client/ux/company-resources.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ux/company-resources.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 373a1240

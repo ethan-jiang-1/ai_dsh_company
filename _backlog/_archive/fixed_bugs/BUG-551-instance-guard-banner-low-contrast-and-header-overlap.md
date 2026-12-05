@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-551：多实例告警横幅（`#dsh-instance-guard-banner`）浅色模式对比度仅 `2.75:1` 且物理遮挡侧栏开关与品牌栏
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit 42b4f8f1
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 同一浏览器同时打开两个观察窗/标签页时，`#dsh-instance-guard-banner` 以不可关闭的 `position: fixed; top: 0; left: 0; right: 0; z-index: 900` 横幅（高 `31px`）挂载到 `document.body`：
@@ -47,3 +48,10 @@ node --input-type=module -e "import { loadChromium, launchChromium } from './too
 
 ## 已修判定
 多实例并发时 `#dsh-instance-guard-banner` 在浅色与深色主题下文字对比度均 ≥ 4.5:1，且不再遮挡侧栏开关、品牌栏或对话顶栏控件。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts`、`packages/company-pack/src/client/wiring/instance-guard.ts`
+- 红：`pnpm test tests/client/wiring/instance-guard.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/wiring/instance-guard.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 42b4f8f1

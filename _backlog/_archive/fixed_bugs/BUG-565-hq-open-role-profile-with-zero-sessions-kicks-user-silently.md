@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-565：零会话时在 HQ 点击「查看档案」或零工作区点「以此角色开会」直接踢出总部并静默吞错
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit ec0487e5
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 当工作区尚无活跃主会话（例如全新隔离环境 0 会话，或全部会话均已归档停在空白 Hero）时，用户打开「梦之队总部（HQ）」并在高管墙点击任意高管的**「查看档案」（`openRoleProfile`）**：HQ 面板立刻关闭（`layout.selectPanel(null)`），右栏因无挂载会话在 1500ms 后超时抛 `Error('sidebarRight: session surface mount timeout')`，而调用未传 `onError` 导致异常被静默吞掉——用户被踢回空屏且既无 Toast 提示也未打开档案。
@@ -83,3 +84,10 @@ AssertionError: expected 0 to be greater than 0
 
 ## 已修判定
 在 0 会话下从 HQ 点击「查看档案」或 0 工作区点「以此角色开会」时，不再把用户静默踢出总部到空白页，而是停留在 HQ 并给出明确可读的引导 Toast（或成功开出目标会话）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/register-s3-ux.ts`、`packages/company-pack/src/client/ux/company-hq.tsx`、`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/index.ts`
+- 红：`pnpm test tests/client/ux/company-hq.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ux/company-hq.spec.ts`（修复后同命令实跑通过）
+- 提交：commit ec0487e5

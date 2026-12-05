@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-555：`DelegationFlowPanel` 与 `DagTab.inspectAssignee` 把 `spawn_teammate` 子会话误标为 `CEO` + 原始提示词前缀，并把 CEO 任务下钻错路由至 CMO
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit 6e125dd3
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 在右栏「作战室 → 依赖图」（`委派流程`）中，所有通过 `spawn_teammate` 拉起的成员子会话（`CMO`、`VP-Eng` 等）均显示主会话的 **`CEO · 首席执行官`** 徽标而非各自真实职能（`CMO` / `VP-Eng`），标题也显示为截断后的原始系统提示词碎片（`你是本公司的 **CMO**（市场与`、`你是本公司的 **VP-Eng**（工程`）。
@@ -58,3 +59,10 @@ REPRO_1_TREE_NODE: {"id":"cmo-1","parentId":"lead-1","depth":1,"label":"你是�
 
 ## 已修判定
 「作战室 → 依赖图」中每个 `spawn_teammate` 成员行显示其真实职能徽标与清晰角色标签，点击 Lead/CEO 归属任务不再错开 CMO 子代理会话。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/delegation/delegation-tree.ts`、`packages/company-pack/src/client/tabs/company-tabs.tsx`
+- 红：`pnpm test tests/lib/delegation/delegation-tree.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/lib/delegation/delegation-tree.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 6e125dd3

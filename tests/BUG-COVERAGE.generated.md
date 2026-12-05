@@ -7,15 +7,26 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 532 |
-| 有具名守卫 | 430 |
-| 无具名守卫 | 102 |
-| 覆盖率 | 80.8% |
+| 已修卡 | 554 |
+| 有具名守卫 | 441 |
+| 无具名守卫 | 113 |
+| 覆盖率 | 79.6% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
 | BUG | opened | slug |
 |---|---|---|
+| 565 | 2026-12-05 | hq-open-role-profile-with-zero-sessions-kicks-user-silently |
+| 561 | 2026-12-05 | chat-cards-overflow-on-unbreakable-strings-390px |
+| 560 | 2026-12-05 | segmented-control-indicator-desyncs-in-narrow-panes-and-hq |
+| 556 | 2026-12-05 | split-preset-clobbers-active-tab-when-rightbar-narrow-or-full |
+| 551 | 2026-12-05 | instance-guard-banner-low-contrast-and-header-overlap |
+| 550 | 2026-12-05 | motion-command-dock-traps-focus-after-insert |
+| 549 | 2026-12-05 | at-role-autocomplete-leaks-into-standard-sessions |
+| 548 | 2026-12-05 | company-resources-failure-message-freezes-locale |
+| 547 | 2026-12-05 | hq-open-role-profile-and-unscoped-role-resource-cross-workspace-mismatch |
+| 545 | 2026-12-05 | hq-cultivation-blank-composer-crushes-trigger-menu |
+| 544 | 2026-12-05 | role-profile-cultivate-drops-cultivation-role |
 | 183 | 2026-11-14 | notes-root-symlink-followed |
 | 180 | 2026-11-14 | walk-company-dirs-windows-dotdot |
 | 179 | 2026-11-14 | internal-dotdot-over-rejected |
@@ -553,3 +564,14 @@
 | 541 | 2026-12-05 | tests/client/cultivation/cultivation-compose-context.spec.ts:504；tests/client/ux/contextual-actions.spec.ts:292 |
 | 542 | 2026-12-05 | tests/host/cultivation/cultivation-command.spec.ts:702 |
 | 543 | 2026-12-05 | tests/host/commands/prd-gate.spec.ts:455；tests/host/commands/req-command.spec.ts:585；tests/lib/docs/requirements-check.spec.ts:544 |
+| 546 | 2026-12-05 | tests/client/ux/company-resources.spec.ts:345；tests/client/ux/company-resources.spec.ts:404 |
+| 552 | 2026-12-05 | tests/host/commands/deliverables-command.spec.ts:83 |
+| 553 | 2026-12-05 | tests/client/cultivation/cultivation-board.spec.ts:265 |
+| 554 | 2026-12-05 | tests/client/ux/register-s1-ux.spec.ts:17 |
+| 555 | 2026-12-05 | tests/lib/delegation/delegation-tree.spec.ts:70 |
+| 557 | 2026-12-05 | tests/client/wiring/attention.spec.ts:391 |
+| 558 | 2026-12-05 | tests/client/data/workspace-text.spec.ts:237 |
+| 559 | 2026-12-05 | tests/client/ui/client-css.spec.ts:376 |
+| 562 | 2026-12-05 | tests/client/cultivation/cultivation-compose-context.spec.ts:141 |
+| 563 | 2026-12-05 | tests/client/wiring/attention-source.spec.ts:261 |
+| 564 | 2026-12-05 | tests/client/startup/strategy-panel.spec.ts:287 |

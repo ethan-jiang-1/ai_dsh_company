@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-558：`collectNonCompanySessionIds` 误排除公司父会话下的 `origin: 'subagent'` 子代理，导致其待办从全站面板隐身
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit e9b51358
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 当公司会话（`ceo` / 高管）名下存在 `origin: 'subagent'` 且 `agentPreset` 为 `'subagent'` 或 `'standard'` 等非公司角色预设的子代理会话时，`collectNonCompanySessionIds` 将该子代理判为非公司会话并拉入排除集，导致该子代理内产生的全部活体与历史待批审批/待答问询从 `AttentionTab`（「作战室 → 待办」）、HQ 总览「需要你拍板」与 `createMergedAttentionObservable` 顶栏/底栏待办角标中**静默消失**。
@@ -55,3 +56,10 @@ REPRO_4_EXCLUDED: [ 'std-1', 'sub-1' ]
 
 ## 已修判定
 公司父会话名下 `agentPreset: 'subagent'` 子代理产生待批审批或问询时，`AttentionTab`、HQ 总览与顶栏/底栏待办角标均正常显示并支持一键跳转。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/data/workspace-text.ts`、`packages/company-pack/src/client/tabs/AttentionTab.tsx`
+- 红：`pnpm test tests/client/data/workspace-text.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/data/workspace-text.spec.ts`（修复后同命令实跑通过）
+- 提交：commit e9b51358

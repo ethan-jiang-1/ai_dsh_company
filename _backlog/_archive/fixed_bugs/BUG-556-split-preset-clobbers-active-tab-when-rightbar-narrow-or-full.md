@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-556：右栏宽度低于分栏阈值（如 `1024×800`）或已双栏时点「督战分屏 / 审稿分屏」反将当前页签顶掉
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit 6e125dd3
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 在常见笔记本分辨率（如 `1024×800` >= `768px`，右栏默认宽度 `344px` < DSH 最小分栏阈值 `~460px`）下，右键「作战室」点击「督战分屏」（`openSplitPreset('ops')`）**不会拆出双栏**，反而**切走并盖掉用户当前的「作战室」，停留在「档案室」**；在「档案室」点击「审稿分屏」同样反将「档案室」盖掉停在「文件」。
@@ -69,4 +70,11 @@ AFTER_OPS_SPLIT_1024: {"paneW":[344],"tabs":[{"text":"作战室","active":"false
 - 不改 `vendor/dsh/`。
 
 ## 已修判定
-在 `1024×800` 或已双栏态触发「督战分屏 / 审稿分屏」，不会反向切走源页签；窄栏退化保留主页签，双栏态精准打开目标双页签。
+在 `1024×800` 或已双栏态触发「督战分屏 / 审稿分屏」，不会反向切走源页签；`split()` 真实分出新窗格时目标双页签显式落位到该 pane，右栏宽度或窗格预算不允许分栏时保留源页签、不做破坏性降级。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/company-triggers-shortcuts.ts`
+- 红：`pnpm test tests/client/ux/company-triggers-shortcuts.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ux/company-triggers-shortcuts.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 6e125dd3

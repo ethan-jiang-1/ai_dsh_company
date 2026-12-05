@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-564：`StrategyPanel` 在原 `wiki` 为 `null` 且保存失败后点「恢复自动」，输入框仍滞留失败草稿
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit d5df99ea
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 当项目策略 `settings.wiki` 原为 `null`（「自动」）时，若用户在 `wiki` 输入框填入路径（如 `/bad/wiki/path`）并失焦/回车触发保存失败（例如处于停写态或远端命令报错），面板提示保存失败并保留输入框内容。此时用户点击**「恢复自动（三项都不约束）」**（`reset`）且重置成功，错误条确实清除，但 **`wiki` 输入框依然残留 `/bad/wiki/path` 未清回空白**；此后用户不小心聚焦再失焦会静默重提交 `/bad/wiki/path`。
@@ -86,3 +87,10 @@ AssertionError: expected '/bad/wiki/path' to be '' // Object.is equality
 
 ## 已修判定
 无论 `settings.wiki` 原值为何，保存失败后点击「恢复自动」并成功后，`wiki` 输入框立即恢复为空且再次失焦不会重提交失败草稿。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/startup/StrategyPanel.tsx`
+- 红：`pnpm test tests/client/startup/strategy-panel.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/startup/strategy-panel.spec.ts`（修复后同命令实跑通过）
+- 提交：commit d5df99ea

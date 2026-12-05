@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-547：多工作区 / `standard` 会话下 HQ「查看档案」与无作用域 `company-role://` 跨盘错配
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit e9b51358
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 当用户当前主视图 `mainView` 停在非公司 `standard` 会话或工作区 B 的会话，打开「梦之队总部（HQ）」（HQ 自身已过滤 `standard` 与异盘会话、锚定工作区 A 的 `primarySession`）并点击高管卡上的**「查看档案」（`openRoleProfile`）**时，打开的资源地址为 `dsh-resource://company-role/<roleId>?session=<Workspace B / standard 会话>`，导致 `RoleProfileTab` 去读工作区 B 的 `motion-ledger.md`（若工作区 B 不是公司盘则直接报 `ledger.unreadable`，或是展示错盘台账）。
@@ -48,3 +49,10 @@ pnpm vitest run tests/client/company-client-composition.spec.ts
 
 ## 已修判定
 无论 `mainView` 处于 `standard` 会话还是异盘工作区，从 HQ 点击「查看档案」与从无参 `company-role://` 点击近期动议均准确锚定公司目标工作区的会话并成功打开动议卷宗。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/register-s3-ux.ts`、`packages/company-pack/src/client/ux/company-hq.tsx`、`packages/company-pack/src/client/ux/company-resources.tsx`
+- 红：`pnpm test tests/client/ux/company-hq.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ux/company-hq.spec.ts`（修复后同命令实跑通过）
+- 提交：commit e9b51358

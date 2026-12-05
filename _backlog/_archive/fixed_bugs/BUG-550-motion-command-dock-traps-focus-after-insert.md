@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-550：「交付前检查」插入斜杠命令后焦点锁死在菜单按钮，连续键入的 slug 全被吞且按 Enter 复开菜单
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit ec0487e5
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在处于推进态或已出成品态的公司会话中，点击输入框左下角**「交付前检查」**（`MotionCommandDock`）并选择「需求检查 / PRD 检查 / 交付检查」后，输入框草稿确实更新为 `"/req check "`，但**键盘焦点被弹回菜单触发按钮 `[data-company-checks-menu]`**。用户按直觉立刻键入动议目录名（如 `REQ-001`）会全部丢失，按 `Enter` 提交命令则直接再次打开「交付前检查」下拉菜单。
@@ -46,3 +47,10 @@ node --input-type=module -e "import { loadChromium, launchChromium } from './too
 
 ## 已修判定
 点击「交付前检查 → 需求检查」后，焦点立即落在会话输入框末尾，紧接着键盘输入 slug 与回车均可直接进入草稿并发送命令，不再触发菜单按钮。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ux/ambient-chrome.tsx`、`packages/company-pack/src/client/ux/register-s1-ux.ts`
+- 红：`pnpm test tests/client/ux/ambient-chrome.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ux/ambient-chrome.spec.ts`（修复后同命令实跑通过）
+- 提交：commit ec0487e5

@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-561：`390px` 窄屏下对话流团队/委派/双签/命令卡长连续串撑破边界并把状态 Tag 与「收起」挤出屏幕
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit 42b4f8f1
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在 `390px` 移动端视口（聊天气泡列宽 `~358px`），当工具调用、双签审批或 `/req` / `/prd` / `/delivery` 命令输出包含不可断长 URL、长交付物路径或流式未空格 `argsRaw` JSON 时：
@@ -101,3 +102,10 @@ if (res.teamCollapseRight > res.viewport || res.cmdSummaryScrollW > res.cmdSumma
 
 ## 已修判定
 在 `390px` 移动端下注入长路径/URL/无空格流式 JSON，4 类对话流卡片全部在卡片宽内正常折行，状态 `Tag` 与「收起/展开」完整可见且零横向溢出。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts`
+- 红：`pnpm test tests/client/ui/client-css.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ui/client-css.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 42b4f8f1

@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P0
 opened: 2026-12-05
 ---
 
 # BUG-559：`.wk-hub-bar` 在面板内容较多时被纵向压扁至 `14–18px`，与 `.wk-hub-body` 重叠并拦截「台账」等二级页签点击
 
-> 严重级别：P0（阻断）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P0（阻断）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P0 材料性修复，归档须按章程请示用户并决定 `Note` / `commit`）
+> **留痕**：commit 42b4f8f1
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在真实工作区（`company-workspace` 含 62 条成品 / 55 场动议）打开右栏「档案室」（`ArchiveHubTab`）或内容较高的「作战室」（`OpsHubTab`）时，顶部 `.wk-hub-bar` 在弹性布局中被纵向压缩到 `13.9px`–`18.25px`（桌面右栏 `16.6px`、首屏 `18.25px`、`390px` 移动端 `17.2px`、`220px` 浮窗 `13.9px`）。下方 `.wk-hub-body` 直接盖住 `成品 | 台账` `SegmentedControl`（及窄屏 `HubNarrowClose` 关闭钮）下半部约 70% 区域；用户点击「台账」按钮中心时，事件命中 `.wk-catalog-summary` 而非 `[role="tab"]`，**导致无法切换至「台账」子视图**（`aria-selected` 保持 `"false"`）。
@@ -70,3 +71,10 @@ if (after !== 'true') process.exit(1);
 
 ## 已修判定
 无论 `ArchiveHubTab` 或 `OpsHubTab` 数据多少、在桌面右栏、分栏、浮窗还是 `390px` 移动端，`.wk-hub-bar` 保持完整头部高度，绝不被 `.wk-hub-body` 重叠遮挡，点击「台账」或任意二级页签 100% 切换生效。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts`、`packages/company-pack/src/client/tabs/company-hub-tabs.tsx`
+- 红：`pnpm test tests/client/ui/client-css.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/ui/client-css.spec.ts`（修复后同命令实跑通过）
+- 提交：commit 42b4f8f1

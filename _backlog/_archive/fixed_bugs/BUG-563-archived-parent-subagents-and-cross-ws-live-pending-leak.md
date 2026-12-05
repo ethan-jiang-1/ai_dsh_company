@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-563：已归档父会话下的子代理与异盘工作区实时待办泄漏进 HQ 总览、待办页签与顶栏角标
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit e9b51358
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. DSH 归档会话（`archiveSession`）仅把父会话 ID 记入 `archivedSessionIds`，不包含其 `subagent` 子会话 ID。当已归档父会话名下的子代理尚存未决 `user-questions/request` 或 `approval/request` 活体条目前往 `AttentionRegistry` 时，子代理待办不会随父会话归档被过滤，而是继续泄漏在 HQ 总览「需要你拍板」、`AttentionTab` 与顶栏/底栏待办角标中；点击「去处理」还会跳回已归档父会话。
@@ -70,3 +71,10 @@ MERGED_LEAK: [ 'q-arch-sub', 'apr-ws-b' ]
 
 ## 已修判定
 已归档父会话名下的子代理及异盘工作区的实时待办均不再出现在 HQ 总览、当前工作区 `AttentionTab` 与合并待办角标中。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/data/workspace-text.ts`、`packages/company-pack/src/client/tabs/AttentionTab.tsx`、`packages/company-pack/src/client/wiring/attention-source.ts`、`packages/company-pack/src/client/ux/company-hq.tsx`
+- 红：`pnpm test tests/client/wiring/attention-source.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/wiring/attention-source.spec.ts`（修复后同命令实跑通过）
+- 提交：commit e9b51358

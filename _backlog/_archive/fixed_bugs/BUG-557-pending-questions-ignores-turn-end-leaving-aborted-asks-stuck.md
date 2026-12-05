@@ -1,14 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-557：`pendingQuestions` 未处理 `turn/end`，中断或异常结束的 `ask_user_question` 永久滞留在待办列表
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
-> **留痕**：（归档时定：materiality 属 P1 非材料性修复，归档按 `commit <sha>` 或 `Note` 定夺）
+> **留痕**：commit e9b51358
+> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 若模型在回合中发起 `ask_user_question`，但该回合在产出 `tool/result` 前即因用户中断、取消或异常而写入 `turn/end`，`AttentionTab`（「作战室 → 待办」）与 HQ 总览（「需要你拍板」）的历史扫描会把这条已死问询**永久**显示在「等你处理」中（对比 `pendingApprovals` 已在 `turn/end` 清账）。
@@ -54,3 +55,10 @@ REPRO_3_STALE_Q: 1 APPROVALS: 0
 
 ## 已修判定
 `ask_user_question` 未出 `tool/result` 即 `turn/end` 中断后，待办列表自动清零该条目；而进入 `continued` 定时等待的问询跨 `turn/end` 仍按既有契约保活直至 `user-question-reply`。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/presence/attention.ts`
+- 红：`pnpm test tests/client/wiring/attention.spec.ts`（回退到修复前源码后实跑：本批失败）
+- 绿：`pnpm test tests/client/wiring/attention.spec.ts`（修复后同命令实跑通过）
+- 提交：commit e9b51358
