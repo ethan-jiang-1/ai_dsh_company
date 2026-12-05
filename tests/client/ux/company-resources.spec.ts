@@ -334,6 +334,135 @@ describe('Wave W2 company resource URIs & views', () => {
     return { harness, providers, tabDefs, openResource, handle }
   }
 
+  // 负例留证 2026-12-05：BUG-546 —— catEntry/ledgerRow 只按裸 slug 精确匹配、无 catEntry 时固定查无前缀目录 ⇒ 带日期前缀的成品/进行中动议丢草稿与检核目录；本用例红；按基名双向归一并用台账日期探测后绿。
+  it('BUG-546：带日期前缀的成品索引与无前缀台账双向互通，并解析真实 dir 供检核', async () => {
+    const prefixed = '2026-11-05-reconciliation-product'
+    const catalogJson = JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-11-05T00:00:00Z',
+      entries: [{
+        slug: prefixed,
+        kickoff: '2026-11-05',
+        type: 'production',
+        result: 'completed',
+        summary: 'Done',
+        root: RUN_BUNDLE_PATHS.deliverables,
+        dir: prefixed,
+        path: `${RUN_BUNDLE_PATHS.deliverables}/${prefixed}/final.md`,
+        ledgered: true,
+        presented: true,
+      }],
+    })
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      '| reconciliation-product | 2026-11-05 | production | CEO, CFO | 5m | ✅ | 通过 |',
+    ].join('\n')
+    const listDrafts = vi.fn(async (_sid: SessionId, dir: string) => (
+      dir.includes(prefixed) ? [{ name: 'mrd.md', path: `${dir}/drafts/mrd.md` }] : []
+    ))
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerMd }),
+      readFilePreview: async () => '# Final',
+      listDrafts,
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const collectMotion = async (slug: string) => {
+        const ctrl = new AbortController()
+        const frames: unknown[] = []
+        for await (const frame of mounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, slug), { signal: ctrl.signal })) frames.push(frame)
+        return frames[0] as { value: { dir: string; drafts: readonly unknown[]; finalPath: string | null; ledgered: boolean; participants: string } }
+      }
+      // 从台账（无前缀）打开：命中带前缀的成品目录与草稿。
+      const fromLedger = await collectMotion('reconciliation-product')
+      expect(fromLedger.value.dir).toBe(prefixed)
+      expect(fromLedger.value.drafts).toHaveLength(1)
+      expect(fromLedger.value.finalPath).toContain(`${prefixed}/final.md`)
+      expect(fromLedger.value.ledgered).toBe(true)
+      expect(fromLedger.value.participants).toContain('CEO')
+      // 从成品（带前缀）打开：仍匹配无前缀台账行。
+      const fromCatalog = await collectMotion(prefixed)
+      expect(fromCatalog.value.ledgered).toBe(true)
+      expect(fromCatalog.value.participants).toContain('CFO')
+    } finally {
+      await mounted.harness.dispose()
+    }
+  })
+
+  it('BUG-546：仅入台账未出终稿时按台账日期探测进行中的草稿目录', async () => {
+    const prefixed = '2026-11-05-reconciliation-product'
+    const catalogJson = JSON.stringify({ schema: 1, generatedAt: '2026-11-05T00:00:00Z', entries: [] })
+    const ledgerMd = [
+      '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',
+      '|---|---|---|---|---|---|---|',
+      '| reconciliation-product | 2026-11-05 | production | CEO | 5m | — | 进行中 |',
+    ].join('\n')
+    const mounted = await mountCompanyResources({
+      readCatalog: async () => ({ ok: true, eof: true, text: catalogJson }),
+      readLedger: async () => ({ ok: true, eof: true, text: ledgerMd }),
+      readFilePreview: async () => null,
+      listDrafts: async (_sid, dir) => (dir.includes(prefixed) ? [{ name: 'mrd.md', path: `${dir}/drafts/mrd.md` }] : []),
+      currentSessionId: () => 's-1' as SessionId,
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      startRoleSession: vi.fn(),
+    })
+    try {
+      const ctrl = new AbortController()
+      const frames: unknown[] = []
+      for await (const frame of mounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, 'reconciliation-product'), { signal: ctrl.signal })) frames.push(frame)
+      const value = (frames[0] as { value: { dir: string; drafts: readonly unknown[]; finalPath: string | null } }).value
+      expect(value.dir).toBe(prefixed)
+      expect(value.drafts).toHaveLength(1)
+      expect(value.finalPath).toBeNull()
+    } finally {
+      await mounted.harness.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-05：BUG-548 —— 失败文案在 open() 闭包里固化成打开时的语言 ⇒ 热切 en 后正文仍中文；本用例红；provider 带 CompanyKey、渲染期 t 展开后绿。
+  it('BUG-548：失败态按当前语言渲染，热切 en 后不再冻结旧语言', async () => {
+    const address = companyMotionAddress('s-1' as SessionId, 'missing')
+    const failed = {
+      status: 'failed' as const,
+      value: undefined,
+      failure: {
+        isDSHRemoteError: true,
+        name: 'RemoteError',
+        code: 'invalid_argument',
+        message: zh['resource.motion.notFound'],
+        details: { companyKey: 'resource.motion.notFound' },
+      },
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const render = async (t: CompanyT) => {
+      await act(async () => {
+        root.render(createElement(MotionDossierTab, {
+          sessionId: 's-1' as SessionId,
+          useTabInfo: () => ({ tab: { id: 'tab-m-fail', contentId: address } }),
+          useResource: () => failed,
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          t,
+        } as unknown as ComponentProps<typeof MotionDossierTab>))
+      })
+    }
+    await render(makeT(zh))
+    expect(host.textContent).toContain(zh['resource.motion.notFound'])
+    await render(makeT(en))
+    expect(host.textContent).toContain(en['resource.motion.notFound'])
+    expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
   it('registerCompanyResources 协议流覆盖正常聚合、边界告警、非法地址、页签标题与 HMR dispose 零残留', async () => {
     const openCultivation = vi.fn()
     const catalogJson = JSON.stringify({

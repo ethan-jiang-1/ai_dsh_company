@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
 import type { AttentionItem, LivePending } from '../../lib/presence/attention.ts'
 import { COMPANY_NS } from '../locales.ts'
 import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
@@ -41,6 +42,7 @@ import {
 
 import type { HqSection } from './company-hq.tsx'
 import { archivedSessionIdsFromContext, hasActiveCompanySession } from '../data/workspace-text.ts'
+import { readPresetOf } from '../ui/RoleBadge.tsx'
 
 export const S1_CLIENT_SURFACE_IDS = {
   toastOverlay: 'company-toast',
@@ -169,6 +171,29 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       stopOutcome?.()
       stopOutcome = null
     })
+
+    // BUG-554：空白会话不渲染消息时间线，Host 已执行的斜杠命令没有任何回执；
+    // 订阅上游 command/executed，在空白公司会话里用全局 Toast 明示结果/错误。
+    interface CommandExecutedResultLike { readonly kind?: string, readonly text?: string }
+    const eventBus = scoped.events as {
+      readonly on: (name: string, listener: (...args: readonly unknown[]) => void) => () => void
+    }
+    scoped.effect(() => eventBus.on('command/executed', (rawSessionId, rawName, rawResult) => {
+      if (typeof rawSessionId !== 'string') return
+      const sessionId = rawSessionId as SessionId
+      const row = (scoped.sessions.list.getSnapshot().byId as Readonly<Record<string, { readonly blank?: boolean } | undefined>>)[sessionId]
+      if (row?.blank !== true) return
+      const preset = readPresetOf(scoped.sessions.list, sessionId)
+      // 只有确定是非公司预设才不打扰；空白会话尚未落 preset 时仍要给回执（否则又是静默）。
+      if (preset !== null && !isRoleId(preset)) return
+      const result = (rawResult ?? {}) as CommandExecutedResultLike
+      const command = typeof rawName === 'string' && rawName !== '' ? `/${rawName}` : '/'
+      const detail = typeof result.text === 'string' && result.text.trim() !== '' ? result.text.trim() : t('toast.noOutput')
+      toastSource.notify(t(result.kind === 'error' ? 'toast.blankCommandFailed' : 'toast.blankCommandDone', {
+        cmd: command,
+        text: detail,
+      }))
+    }))
 
     const openCultivation = (context?: {
       readonly sessionId?: string

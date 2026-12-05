@@ -36,6 +36,7 @@ import {
   type PresentedLedgerState,
   type PresentedObservation,
 } from './presented-ledger.ts'
+import { ledgerText, type LedgerLang } from './ledger-language.ts'
 
 /** 新 domain 的存储文件名。 */
 export const PRESENTED_DOMAIN_FILE = 'company_run_bundle_ledger.json'
@@ -74,7 +75,12 @@ export interface PresentedLedgerStore {
   readonly kind: 'domain' | 'file'
   readonly workspace: string
   read(): PresentedLedgerState
-  write(ledger: PresentedLedger): Promise<{ readonly ledger?: PresentedLedger; readonly warning?: string }>
+  write(ledger: PresentedLedger): Promise<{
+    readonly ledger?: PresentedLedger
+    readonly warning?: string
+    /** 同一写败的英文文案（BUG-552：由调用方按当前语言选）。 */
+    readonly warningEn?: string
+  }>
   close(): void
 }
 
@@ -141,7 +147,10 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
         }
         return { ledger }
       } catch (error) {
-        return { warning: `presented 账本文件写入失败（${(error as Error).message}）` }
+        return {
+          warning: `presented 账本文件写入失败（${(error as Error).message}）`,
+          warningEn: `Writing the presented ledger file failed (${(error as Error).message})`,
+        }
       }
     },
     close: () => {},
@@ -174,7 +183,10 @@ function domainStore(
         await table.put(key, { workspace, ...ledger })
         return { ledger }
       } catch (error) {
-        return { warning: `presented 账本 domain 写入失败（${(error as Error).message}）` }
+        return {
+          warning: `presented 账本 domain 写入失败（${(error as Error).message}）`,
+          warningEn: `Writing the presented ledger domain failed (${(error as Error).message})`,
+        }
       }
     },
     close: () => { if (closeHandle) void handle.close().catch(() => { /* intentional-fallback: best-effort domain handle close */ }) },
@@ -345,20 +357,35 @@ export async function auditLedger(
   rawPath: string,
   presented: boolean,
   now: Date = new Date(),
+  lang: LedgerLang = 'zh',
 ): Promise<{ readonly ledger?: PresentedLedger; readonly path?: string; readonly warning?: string }> {
-  const resolved = auditRelPath(workspace, rawPath)
-  if (resolved.rel === undefined) return { warning: resolved.warning ?? '审计路径不合法' }
+  const resolved = auditRelPath(workspace, rawPath, lang)
+  if (resolved.rel === undefined) {
+    return { warning: resolved.warning ?? ledgerText(lang, '审计路径不合法', 'Invalid audit path') }
+  }
   const rel = resolved.rel
-  const targetProblem = auditTargetProblem(workspace, rel)
+  const targetProblem = auditTargetProblem(workspace, rel, lang)
   if (targetProblem !== undefined) return { warning: targetProblem }
   return await serializeStore(store, async () => {
     const state = store.read()
     if (state.status === 'corrupt' || state.status === 'unsupported') {
-      return { warning: `presented 账本损坏（${'error' in state ? state.error : '未知'}），未写` }
+      const problem = 'error' in state ? state.error : ledgerText(lang, '未知', 'unknown')
+      return {
+        warning: ledgerText(
+          lang,
+          `presented 账本损坏（${problem}），未写`,
+          `The presented ledger is corrupt (${problem}); nothing was written`,
+        ),
+      }
     }
     const base = state.status === 'ok' ? state.ledger : (await ensureLedgerUnlocked(store, now)).ledger
     const next = applyAuditToLedger(workspace, base, rel, presented, now)
     const written = await store.write(next)
-    return written.ledger === undefined ? { warning: written.warning ?? 'presented 账本写入失败' } : { ledger: next, path: rel }
+    if (written.ledger !== undefined) return { ledger: next, path: rel }
+    return {
+      warning: lang === 'en'
+        ? (written.warningEn ?? 'Writing the presented ledger failed')
+        : (written.warning ?? 'presented 账本写入失败'),
+    }
   })
 }

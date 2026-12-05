@@ -23,6 +23,7 @@ import { plainFileProblem } from '../fs/safe-file.ts'
 import { ensureCompanyDir, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
 import { emptyPresentedLedger, presentedOf, readPresentedLedger, type PresentedLedger } from './presented-ledger.ts'
+import { ledgerText, type LedgerLang } from './ledger-language.ts'
 
 export { CATALOG_REL, catalogPath, readCatalog, readCatalogState, type CatalogReadState } from './catalog-state.ts'
 export { PRESENTED_LEDGER_REL, presentedLedgerPath } from './presented-ledger.ts'
@@ -36,70 +37,76 @@ export {
 
 /** 成品文件必须可读且不越出 company root（symlink 不跟随，BUG-108）。 */
 /** 坏形状的人话标签。 */
-function labelOfProblem(problem: Exclude<ReturnType<typeof plainFileProblem>, null>): string {
-  return problem === 'symlink' ? '是 symlink，不跟随'
-    : problem === 'outside' ? '真实路径在 company root 外'
-      : '不是普通文件'
+function labelOfProblem(problem: Exclude<ReturnType<typeof plainFileProblem>, null>, lang: LedgerLang): string {
+  if (problem === 'symlink') return ledgerText(lang, '是 symlink，不跟随', 'is a symlink; not following')
+  if (problem === 'outside') return ledgerText(lang, '真实路径在 company root 外', 'has a real path outside the company root')
+  if (problem === 'missing') return ledgerText(lang, '已不存在', 'no longer exists')
+  return ledgerText(lang, '不是普通文件', 'is not a regular file')
 }
 
 /**
  * 扫描两个交付物根；presented 由账本按 path/slug 命中决定，未命中 = null。
  * 导出是给 spec 的测试缝：catalog 输出会丢弃无 `final` 的目录，只有扫描结果能看到被判 false 的 entry。
  */
-export function scanCatalogEntries(companyHome: string, ledger: PresentedLedger): { entries: CatalogScanEntry[], warnings: string[] } {
+export function scanCatalogEntries(
+  companyHome: string,
+  ledger: PresentedLedger,
+  lang: LedgerLang = 'zh',
+): { entries: CatalogScanEntry[], warnings: string[] } {
+  const tr = (zh: string, en: string): string => ledgerText(lang, zh, en)
   const entries: CatalogScanEntry[] = []
   const warnings: string[] = []
   for (const root of CATALOG_ROOTS) {
     const dir = join(companyHome, root)
     let dirInfo
     try { dirInfo = lstatSync(dir) } catch { continue }
-    if (dirInfo.isSymbolicLink()) { warnings.push(`${dir} 是 symlink，不跟随`); continue }
-    if (!dirInfo.isDirectory()) { warnings.push(`${dir} 不是目录`); continue }
+    if (dirInfo.isSymbolicLink()) { warnings.push(tr(`${dir} 是 symlink，不跟随`, `${dir} is a symlink; not following`)); continue }
+    if (!dirInfo.isDirectory()) { warnings.push(tr(`${dir} 不是目录`, `${dir} is not a directory`)); continue }
     let children
     try { children = readdirSync(dir, { withFileTypes: true }) } catch (error) {
-      warnings.push(`${dir} 无法扫描：${(error as Error).message}`)
+      warnings.push(tr(`${dir} 无法扫描：${(error as Error).message}`, `${dir} cannot be scanned: ${(error as Error).message}`))
       continue
     }
     for (const item of children) {
       // BUG-231：Dirent.isDirectory() 不跟随 symlink；坏形状必须 warning，不静默 skip。
       if (item.isSymbolicLink()) {
-        warnings.push(`${join(dir, item.name)} 是 symlink，不跟随`)
+        warnings.push(tr(`${join(dir, item.name)} 是 symlink，不跟随`, `${join(dir, item.name)} is a symlink; not following`))
         continue
       }
       if (!item.isDirectory()) continue
       const finalPath = join(dir, item.name, 'final.md')
       const finalProblem = plainFileProblem(companyHome, finalPath)
       let final = finalProblem === null
-      if (finalProblem !== null && finalProblem !== 'missing') warnings.push(`${finalPath} ${labelOfProblem(finalProblem)}，按无 final 处理`)
+      if (finalProblem !== null && finalProblem !== 'missing') warnings.push(tr(`${finalPath} ${labelOfProblem(finalProblem, lang)}，按无 final 处理`, `${finalPath} ${labelOfProblem(finalProblem, lang)}; treated as no final`))
       // BUG-239：路径存在 ≠ 可读；不可读的 final 不能冒充可展示成品。
       // BUG-275：非零字节 ≠ 有内容；空白也按无 final。一次读同时判「可读」与「非空白」。
       if (final) {
         try {
           if (readFileSync(finalPath, 'utf8').trim() === '') {
-            warnings.push(`${finalPath} 为空，按无 final 处理`)
+            warnings.push(tr(`${finalPath} 为空，按无 final 处理`, `${finalPath} is empty; treated as no final`))
             final = false
           }
         } catch {
-          warnings.push(`${finalPath} 不可读，按无 final 处理`)
+          warnings.push(tr(`${finalPath} 不可读，按无 final 处理`, `${finalPath} is unreadable; treated as no final`))
           final = false
         }
       }
       const metaPath = join(dir, item.name, 'meta.md')
       const metaProblem = plainFileProblem(companyHome, metaPath)
       const metaIsFile = metaProblem === null
-      if (metaProblem !== null && metaProblem !== 'missing') warnings.push(`${metaPath} ${labelOfProblem(metaProblem)}，按无 meta 处理`)
+      if (metaProblem !== null && metaProblem !== 'missing') warnings.push(tr(`${metaPath} ${labelOfProblem(metaProblem, lang)}，按无 meta 处理`, `${metaPath} ${labelOfProblem(metaProblem, lang)}; treated as no meta`))
       // BUG-238：plainFileProblem 不查可读性；EACCES 必须降级成 warning，不能整盘抛。
       let body = ''
       if (metaIsFile) {
         try { body = readFileSync(metaPath, 'utf8') } catch (error) {
-          warnings.push(`${metaPath} 不可读：${(error as Error).message}，按无 meta 处理`)
+          warnings.push(tr(`${metaPath} 不可读：${(error as Error).message}，按无 meta 处理`, `${metaPath} is unreadable: ${(error as Error).message}; treated as no meta`))
         }
       }
       const fields = parseMeta(body).fields
       // BUG-232：`slug:` 空值在 parseMeta 里是 ''，`??` 不会回退；空/空白视为未声明。
       const slug = deliverableSlug(fields, item.name)
       const rawSlug = (fields.get('slug') ?? '').trim()
-      if (rawSlug === '' && fields.has('slug')) warnings.push(`${metaPath} 的 slug 为空，按目录名 ${slug}`)
+      if (rawSlug === '' && fields.has('slug')) warnings.push(tr(`${metaPath} 的 slug 为空，按目录名 ${slug}`, `${metaPath} has an empty slug; using directory name ${slug}`))
       const path = normalizeRel(`${root}/${item.name}/final.md`)
       entries.push({
         root: root as CatalogRoot,
@@ -120,16 +127,17 @@ export function scanCatalogEntries(companyHome: string, ledger: PresentedLedger)
  * 源/目标都过 `plainFileProblem`（symlink/盘外一律不跟）；跳过或失败只降级成 warning，绝不抛。
  * @returns 备份文件路径；未备份 = null。
  */
-function backupUnreadableCatalog(companyHome: string, path: string, warnings: string[]): string | null {
+function backupUnreadableCatalog(companyHome: string, path: string, warnings: string[], lang: LedgerLang = 'zh'): string | null {
+  const tr = (zh: string, en: string): string => ledgerText(lang, zh, en)
   const backupPath = `${path}.bak`
   const sourceProblem = plainFileProblem(companyHome, path)
   if (sourceProblem !== null) {
-    warnings.push(`${path} ${sourceProblem === 'missing' ? '已不存在' : labelOfProblem(sourceProblem)}，跳过旧索引备份`)
+    warnings.push(tr(`${path} ${labelOfProblem(sourceProblem, lang)}，跳过旧索引备份`, `${path} ${labelOfProblem(sourceProblem, lang)}; skipping the old index backup`))
     return null
   }
   const backupProblem = plainFileProblem(companyHome, backupPath)
   if (backupProblem !== null && backupProblem !== 'missing') {
-    warnings.push(`${backupPath} ${labelOfProblem(backupProblem)}，跳过旧索引备份`)
+    warnings.push(tr(`${backupPath} ${labelOfProblem(backupProblem, lang)}，跳过旧索引备份`, `${backupPath} ${labelOfProblem(backupProblem, lang)}; skipping the old index backup`))
     return null
   }
   try {
@@ -142,7 +150,7 @@ function backupUnreadableCatalog(companyHome: string, path: string, warnings: st
       renameSync(path, backupPath)
       return backupPath
     } catch (error) {
-      warnings.push(`旧索引备份失败：${(error as Error).message}`)
+      warnings.push(tr(`旧索引备份失败：${(error as Error).message}`, `Backing up the old index failed: ${(error as Error).message}`))
       return null
     }
   }
@@ -163,7 +171,12 @@ export interface CatalogResult {
  * @param companyHome - 公司盘根。
  * @param presented - 审计账本；缺席时读盘（ok 才用，否则空账本）。
  */
-export function regenerateCatalog(companyHome: string, presented?: PresentedLedger): CatalogResult {
+export function regenerateCatalog(
+  companyHome: string,
+  presented?: PresentedLedger,
+  lang: LedgerLang = 'zh',
+): CatalogResult {
+  const tr = (zh: string, en: string): string => ledgerText(lang, zh, en)
   const path = catalogPath(companyHome)
   if (!existsSync(companyHome)) return { written: false, catalog: null, path, warnings: [] }
   let ledger = presented
@@ -173,27 +186,29 @@ export function regenerateCatalog(companyHome: string, presented?: PresentedLedg
   }
   const previousState = readCatalogState(companyHome)
   const previous = previousState.status === 'ok' ? previousState.catalog : null
-  const scanned = scanCatalogEntries(companyHome, ledger)
+  const scanned = scanCatalogEntries(companyHome, ledger, lang)
   const warnings = [...scanned.warnings]
   // BUG-276：旧索引 corrupt/unsupported 不能静默当「没有历史」覆盖；先告警，再尽力留下旧字节。
   if (previousState.status === 'corrupt' || previousState.status === 'unsupported') {
-    const rebuilt = `${path} 旧索引不可读或不受信（${previousState.error}），按重建处理`
-    const backupPath = backupUnreadableCatalog(companyHome, path, warnings)
-    warnings.push(backupPath === null ? rebuilt : `${rebuilt}，旧字节已备份为 ${backupPath}`)
+    const rebuiltZh = `${path} 旧索引不可读或不受信（${previousState.error}），按重建处理`
+    const rebuiltEn = `${path} old index is unreadable or untrusted (${previousState.error}); rebuilding`
+    const rebuilt = tr(rebuiltZh, rebuiltEn)
+    const backupPath = backupUnreadableCatalog(companyHome, path, warnings, lang)
+    warnings.push(backupPath === null ? rebuilt : tr(`${rebuiltZh}，旧字节已备份为 ${backupPath}`, `${rebuiltEn}; old bytes backed up to ${backupPath}`))
   }
   const ledgerPath = join(companyHome, RUN_BUNDLE_PATHS.ledger)
   const ledgerProblem = plainFileProblem(companyHome, ledgerPath)
   const ledgerIsFile = ledgerProblem === null
-  if (ledgerProblem !== null && ledgerProblem !== 'missing') warnings.push(`${ledgerPath} ${labelOfProblem(ledgerProblem)}，按空账本处理`)
-  let ledgerText = ''
+  if (ledgerProblem !== null && ledgerProblem !== 'missing') warnings.push(tr(`${ledgerPath} ${labelOfProblem(ledgerProblem, lang)}，按空账本处理`, `${ledgerPath} ${labelOfProblem(ledgerProblem, lang)}; treated as an empty ledger`))
+  let ledgerBody = ''
   if (ledgerIsFile) {
-    try { ledgerText = readFileSync(ledgerPath, 'utf8') } catch (error) {
-      warnings.push(`${ledgerPath} 不可读：${(error as Error).message}，按空账本处理`)
+    try { ledgerBody = readFileSync(ledgerPath, 'utf8') } catch (error) {
+      warnings.push(tr(`${ledgerPath} 不可读：${(error as Error).message}，按空账本处理`, `${ledgerPath} is unreadable: ${(error as Error).message}; treated as an empty ledger`))
     }
   }
   const catalog = buildDeliverablesCatalog({
     entries: scanned.entries,
-    ledgerSlugs: ledgerIsFile ? ledgerSlugsFromText(ledgerText) : new Set(),
+    ledgerSlugs: ledgerIsFile ? ledgerSlugsFromText(ledgerBody) : new Set(),
     generatedAt: new Date().toISOString(),
   })
   if (previous !== null && JSON.stringify(previous.entries) === JSON.stringify(catalog.entries)) {
@@ -202,7 +217,7 @@ export function regenerateCatalog(companyHome: string, presented?: PresentedLedg
   try {
     ensureCompanyDir(companyHome, 'kb', { create: true })
   } catch (error) {
-    const message = `catalog 输出目录不安全：${(error as Error).message}`
+    const message = tr(`catalog 输出目录不安全：${(error as Error).message}`, `The catalog output directory is unsafe: ${(error as Error).message}`)
     warnings.push(message)
     return { written: false, catalog: previous, path, warnings, writeError: message }
   }
@@ -210,19 +225,19 @@ export function regenerateCatalog(companyHome: string, presented?: PresentedLedg
   try { targetInfo = lstatSync(path) } catch { targetInfo = null }
   if (targetInfo !== null && targetInfo.isSymbolicLink()) {
     // BUG-260：不静默替换 catalog 链接（不跟随写外/丢用户链接）。
-    const message = `${path} 是 symlink，拒绝写 catalog`
+    const message = tr(`${path} 是 symlink，拒绝写 catalog`, `${path} is a symlink; refusing to write the catalog`)
     warnings.push(message)
     return { written: false, catalog: previous, path, warnings, writeError: message }
   }
   if (targetInfo !== null && targetInfo.isDirectory()) {
-    const message = `${path} 被目录占用，未写 catalog`
+    const message = tr(`${path} 被目录占用，未写 catalog`, `${path} is occupied by a directory; the catalog was not written`)
     warnings.push(message)
     return { written: false, catalog: previous, path, warnings, writeError: message }
   }
   try {
     writeCompanyAtomic(companyHome, RUN_BUNDLE_PATHS.catalog, `${JSON.stringify(catalog, null, 2)}\n`)
   } catch (error) {
-    const message = `catalog 写入失败：${(error as Error).message}`
+    const message = tr(`catalog 写入失败：${(error as Error).message}`, `Writing the catalog failed: ${(error as Error).message}`)
     warnings.push(message)
     return { written: false, catalog: previous, path, warnings, writeError: message }
   }

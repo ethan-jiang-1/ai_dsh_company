@@ -92,15 +92,15 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
         return { kind: 'error' as const, text: text('presented 账本未初始化（无 workspace）。', 'The presented ledger is not initialized (no workspace).') }
       }
       const store = await storePromise
-      const result = await audit(targetWorkspace, store, parsed.path, parsed.value)
+      // BUG-552：把当前公司语言下达到账本/索引层，错误与告警不再吐硬编码中文。
+      const lang = options.language?.current() ?? 'zh'
+      const result = await audit(targetWorkspace, store, parsed.path, parsed.value, new Date(), lang)
       if (result.ledger === undefined) {
         return { kind: 'error' as const, text: result.warning ?? text('审计写入失败', 'The audit write failed') }
       }
-      const regenerated = regenerate(targetWorkspace, result.ledger)
+      const regenerated = regenerate(targetWorkspace, result.ledger, lang)
+      // 结构化 writeError 是唯一写败判据（不再用中文正则辨认）；`written === false` 且无 writeError = 内容未变。
       const writeFailure = regenerated?.writeError
-        ?? (regenerated?.written === false
-          ? regenerated.warnings?.find(warning => /写入失败|输出目录不安全|拒绝写 catalog|被目录占用/.test(warning))
-          : undefined)
       if (writeFailure !== undefined) {
         return {
           kind: 'error' as const,

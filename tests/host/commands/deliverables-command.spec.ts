@@ -4,8 +4,14 @@
  */
 // 负例留证 2026-11-10：去掉 blockedReason / 改回旧「无 workspace/身份/lease 问题」文案 ⇒「回执点名真实原因（BUG-058）」用例红；还原即绿。
 
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { auditLedger } from '../../../packages/company-pack/src/host/ledger/presented-domain.ts'
+import { regenerateCatalog } from '../../../packages/company-pack/src/host/ledger/catalog.ts'
+import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
 import { parseDeliverablesAudit, registerDeliverablesCommand } from '../../../packages/company-pack/src/host/commands/deliverables-command.ts'
 import { commandWorkspace } from '../../../packages/company-pack/src/host/commands/command-workspace.ts'
 import { blockCompanyWrites, unblockCompanyWrites } from '../../../packages/company-pack/src/host/run-bundle/write-gate.ts'
@@ -73,12 +79,49 @@ describe('registerDeliverablesCommand', () => {
     expect(result).toEqual({ kind: 'error', text: 'presented 账本未初始化（无 workspace）。' })
   })
 
+  // 负例留证 2026-12-05：BUG-552 —— audit/regenerate 不接语言、命令用中文正则判写败 ⇒ en 下路径/目标/写败回执全中文；本用例红；下传 lang 与结构化 writeError 后绿。
+  it('BUG-552：en 下路径校验、缺目标与账本写败回执零中文', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'deliverables-en-'))
+    const store = {
+      kind: 'file' as const,
+      workspace: ws,
+      read: () => ({ status: 'missing' as const, path: join(ws, 'ledger.json') }),
+      write: async () => ({ warning: 'presented 账本文件写入失败（磁盘满）', warningEn: 'Writing the presented ledger file failed (disk full)' }),
+      close: () => {},
+    }
+    try {
+      const language = createCompanyLanguageState('en')
+      const { definition } = mount({
+        workspace: ws,
+        language,
+        audit: auditLedger,
+        regenerate: regenerateCatalog,
+        ledgerStorePromise: Promise.resolve(store),
+      })
+      const badPath = await definition.handler({ rawInput: 'audit bad-path true' })
+      expect(badPath.kind).toBe('error')
+      expect(badPath.text).not.toMatch(/[\u3400-\u9fff]/u)
+
+      const missing = await definition.handler({ rawInput: 'audit .dsh-company/deliverables/missing/final.md true' })
+      expect(missing.kind).toBe('error')
+      expect(missing.text).not.toMatch(/[\u3400-\u9fff]/u)
+
+      mkdirSync(join(ws, '.dsh-company', 'deliverables', 'd1'), { recursive: true })
+      writeFileSync(join(ws, '.dsh-company', 'deliverables', 'd1', 'final.md'), '# final\n')
+      const writeFailed = await definition.handler({ rawInput: 'audit .dsh-company/deliverables/d1/final.md true' })
+      expect(writeFailed.kind).toBe('error')
+      expect(writeFailed.text).not.toMatch(/[\u3400-\u9fff]/u)
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
   it('成功 → audit → regenerate → export，回执带账本 kind', async () => {
     const { definition, audit, regenerate, exportNow } = mount()
     const result = await definition.handler({ rawInput: 'audit x true' })
     expect(result.kind).toBe('success')
     expect(result.text).toContain('presented 账本 = domain')
-    expect(audit).toHaveBeenCalledWith('/w', { kind: 'domain' }, 'x', true)
+    expect(audit).toHaveBeenCalledWith('/w', { kind: 'domain' }, 'x', true, expect.any(Date), 'zh')
     expect(regenerate).toHaveBeenCalled()
     expect(exportNow).toHaveBeenCalled()
   })
@@ -111,8 +154,8 @@ describe('registerDeliverablesCommand', () => {
     })
     expect(result.kind).toBe('success')
     expect(ledgerStoreFor).toHaveBeenCalledWith('/ws-secondary')
-    expect(audit).toHaveBeenCalledWith('/ws-secondary', secondaryStore, '.dsh-company/deliverables/m1/final.md', true)
-    expect(regenerate).toHaveBeenCalledWith('/ws-secondary', expect.anything())
+    expect(audit).toHaveBeenCalledWith('/ws-secondary', secondaryStore, '.dsh-company/deliverables/m1/final.md', true, expect.any(Date), 'zh')
+    expect(regenerate).toHaveBeenCalledWith('/ws-secondary', expect.anything(), 'zh')
     expect(exportNow).toHaveBeenCalledWith(secondaryStore, '/ws-secondary')
   })
 

@@ -7,6 +7,7 @@
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { deliverableSlug, normalizeRel, parseMeta, slugFromDirName, type DeliverablesCatalog } from '../../lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { ledgerText, type LedgerLang } from './ledger-language.ts'
 import { isRecord } from '../../lib/shared/guards.ts'
 import { readCompanyFile, companyFileProblem, writeCompanyAtomic } from '../run-bundle/company-root.ts'
 import { canonicalPath } from '../run-bundle/paths.ts'
@@ -237,6 +238,7 @@ export function recordPresented(
 export function auditRelPath(
   companyHome: string,
   rawPath: string,
+  lang: LedgerLang = 'zh',
 ): { readonly rel?: string; readonly warning?: string } {
   const root = resolve(companyHome)
   const absolute = isAbsolute(rawPath) ? rawPath : join(root, rawPath)
@@ -255,10 +257,22 @@ export function auditRelPath(
     }
   }
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || !rel.endsWith('/final.md')) {
-    return { warning: `审计路径必须是 .dsh-company/deliverables/<dir>/final.md 或 .dsh-company/deliverables-archive/<dir>/final.md：${rawPath}` }
+    return {
+      warning: ledgerText(
+        lang,
+        `审计路径必须是 .dsh-company/deliverables/<dir>/final.md 或 .dsh-company/deliverables-archive/<dir>/final.md：${rawPath}`,
+        `The audit path must be .dsh-company/deliverables/<dir>/final.md or .dsh-company/deliverables-archive/<dir>/final.md: ${rawPath}`,
+      ),
+    }
   }
   if (!/^(\.dsh-company\/deliverables|\.dsh-company\/deliverables-archive)\/[^/]+\/final\.md$/.test(rel)) {
-    return { warning: `审计路径只认 .dsh-company/deliverables/<dir>/final.md：${rawPath}` }
+    return {
+      warning: ledgerText(
+        lang,
+        `审计路径只认 .dsh-company/deliverables/<dir>/final.md：${rawPath}`,
+        `The audit path only accepts .dsh-company/deliverables/<dir>/final.md: ${rawPath}`,
+      ),
+    }
   }
   return { rel }
 }
@@ -267,11 +281,25 @@ export function auditRelPath(
  * 审计目标必须是**当前存在的普通文件**；不存在/目录 → 可操作错误（BUG-099）。
  * 只校验路径形状会让一次 typo 在账本里给未来同 slug 的成品预先背书。
  */
-export function auditTargetProblem(companyHome: string, rel: string): string | undefined {
+export function auditTargetProblem(
+  companyHome: string,
+  rel: string,
+  lang: LedgerLang = 'zh',
+): string | undefined {
   const problem = companyFileProblem(companyHome, rel)
   if (problem === null) return undefined
-  if (problem === 'missing') return `审计目标不存在：${rel}（先落 final.md 再审计）`
-  return `审计目标不是普通文件（symlink/目录/越界）：${rel}`
+  if (problem === 'missing') {
+    return ledgerText(
+      lang,
+      `审计目标不存在：${rel}（先落 final.md 再审计）`,
+      `The audit target does not exist: ${rel} (write final.md before auditing)`,
+    )
+  }
+  return ledgerText(
+    lang,
+    `审计目标不是普通文件（symlink/目录/越界）：${rel}`,
+    `The audit target is not a regular file (symlink/directory/outside root): ${rel}`,
+  )
 }
 
 /** 统一把一次人工审计结论应用到账本，供文件账本与 storage-domain 账本共用（BUG-457）。 */

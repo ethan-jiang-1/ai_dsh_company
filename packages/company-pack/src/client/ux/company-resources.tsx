@@ -163,6 +163,23 @@ export function normalizeMotionDir(rawDir: string | undefined, fallbackSlug: str
   return leaf !== undefined && leaf !== '' ? leaf : fallbackSlug
 }
 
+const MOTION_DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})-(.+)$/
+
+/** 动议 slug 的日期前缀（`2026-11-05-foo` → `2026-11-05`）；无前缀 = null。 */
+export function motionSlugDate(slug: string): string | null {
+  return MOTION_DATE_PREFIX.exec(slug)?.[1] ?? null
+}
+
+/** 去掉 `<YYYY-MM-DD>-` 前缀后的目录基名。 */
+export function motionSlugBase(slug: string): string {
+  return MOTION_DATE_PREFIX.exec(slug)?.[2] ?? slug
+}
+
+/** 目录名/slug 双向归一匹配：`2026-11-05-foo` ↔ `foo`（BUG-546）。 */
+export function motionSlugMatches(candidate: string, requested: string): boolean {
+  return candidate === requested || motionSlugBase(candidate) === motionSlugBase(requested)
+}
+
 /** 构造稳定 MarkdownLabels 对象（用于紧凑预览，不引入任何中文硬编码）。 */
 export function companyMarkdownLabels(t: CompanyT): MarkdownLabels {
   return {
@@ -228,7 +245,7 @@ export function MotionDossierTab({
   if (snap.status === 'failed' || snap.value === undefined) {
     return (
       <div className="wk-resource-pane" data-company-resource="motion">
-        <div className="wk-error">{snap.failure?.message ?? t('resource.motion.notFound')}</div>
+        <div className="wk-error">{translateResourceFailure(snap.failure, t, 'resource.motion.notFound')}</div>
       </div>
     )
   }
@@ -423,6 +440,9 @@ export function RoleProfileTab({
   }
 
   const isLoading = snap.status === 'loading' && snap.value === undefined
+  const roleFailure = snap.status === 'failed'
+    ? translateResourceFailure(snap.failure, t, 'resource.role.notFound')
+    : null
   const recentMotions = snap.value?.recentMotions ?? []
   const rolePartialWarning = renderPartialWarning(snap.value?.partialWarnings, snap.value?.partialWarning, t)
   return (
@@ -435,6 +455,7 @@ export function RoleProfileTab({
             <div className="wk-meta">{roleText(roleId, 'full', t)}</div>
           </div>
         </div>
+        {roleFailure !== null ? <div className="wk-error" role="status">{roleFailure}</div> : null}
         <div className="wk-resource-actions">
           <Button
             size="sm"
@@ -499,14 +520,34 @@ export function RoleProfileTab({
 
 type ResourceFailure = NonNullable<ResourceSnapshot<unknown>['failure']>
 
-function makeResourceFailure(message: string): ResourceFailure {
+interface CompanyFailureDetails {
+  readonly companyKey?: CompanyKey
+}
+
+function makeResourceFailure(message: string, companyKey?: CompanyKey): ResourceFailure {
   return {
     isDSHRemoteError: true,
     name: 'RemoteError',
     code: 'invalid_argument',
     message,
-    details: undefined,
+    details: companyKey === undefined ? undefined : { companyKey },
   } as unknown as ResourceFailure
+}
+
+/**
+ * 失败态按当前语言重译（BUG-548）：资源注册只在 open() 时拿一次字典，失败文案若固化成
+ * 字符串会冻结旧语言；provider 携带 CompanyKey，渲染层用实时 t 展开。
+ */
+export function translateResourceFailure(
+  failure: ResourceFailure | undefined,
+  t: CompanyT,
+  fallback: CompanyKey,
+): string {
+  const details = failure?.details as CompanyFailureDetails | undefined
+  const key = details !== undefined && details !== null && typeof details.companyKey === 'string'
+    ? details.companyKey
+    : undefined
+  return key === undefined ? (failure?.message ?? t(fallback)) : t(key)
 }
 
 function MotionTabTitle({ useTabInfo, t }: PropsRuntime<'sidebar.right.pane.tab.title'> & PropsLocale<typeof COMPANY_NS>): ReactNode {
@@ -623,7 +664,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       async *open(address, { signal }) {
         const parsed = parseCompanyMotionAddress(address)
         if (parsed === null) {
-          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound')) }
+          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
           return
         }
         const catalogRead = await deps.readCatalog(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via catalogFailed warning */ null)
@@ -633,7 +674,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         const catalogFailed = catalogRead === null || !catalogRead.ok
         const ledgerFailed = ledgerRead === null || !ledgerRead.ok
         if (catalogFailed && ledgerFailed) {
-          yield { ok: false, error: makeResourceFailure(t('resource.motion.unreadable')) }
+          yield { ok: false, error: makeResourceFailure(t('resource.motion.unreadable'), 'resource.motion.unreadable') }
           return
         }
 
@@ -657,9 +698,13 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         if (ledger !== null && ledger.badRows.length > 0) {
           warningTokens.push({ key: 'ledger.badRows', params: { count: ledger.badRows.length } })
         }
-        const catEntry = catalog?.entries.find(e => e.slug === parsed.slug || e.dir === parsed.slug) ?? null
+        // BUG-546：成品索引可能带 `<YYYY-MM-DD>-` 前缀、台账多为无前缀；按去前缀基名双向匹配。
+        const catEntry = catalog?.entries.find((entry) => {
+          if (motionSlugMatches(entry.slug, parsed.slug) || motionSlugMatches(entry.dir, parsed.slug)) return true
+          return motionSlugMatches(normalizeMotionDir(entry.dir, entry.slug), parsed.slug)
+        }) ?? null
         const ledgerRow = ledger !== null && ledger.headerOk
-          ? (ledger.rows.find(r => r.slug === parsed.slug) ?? null)
+          ? (ledger.rows.find(row => motionSlugMatches(row.slug, parsed.slug)) ?? null)
           : null
 
         const finalPath = catEntry?.path ?? null
@@ -669,7 +714,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           const slash = trimmed.lastIndexOf('/')
           return slash > 0 ? trimmed.slice(0, slash) : null
         }
-        const resolveMotionDir = (): string => {
+        const resolveCatalogDir = (): string => {
           if (catEntry === null) return `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
           const rootClean = catEntry.root.trim().replace(/\/+$/, '')
           const rawDir = catEntry.dir.trim().replace(/\/+$/, '')
@@ -680,26 +725,47 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           }
           return dirFromPath(catEntry.path) ?? `${rootClean}/${parsed.slug}`
         }
-        const dirPath = resolveMotionDir()
+        // 无成品索引时（进行中的动议）按台账日期与两种前缀形态探测真实目录（BUG-546）。
+        const ledgerDate = ledgerRow?.date !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(ledgerRow.date) ? ledgerRow.date : null
+        const slugBases = [...new Set([parsed.slug, motionSlugBase(parsed.slug)])]
+        const prefixedBases = [
+          ...(ledgerDate === null ? [] : slugBases.map(slug => `${ledgerDate}-${slug}`)),
+          ...slugBases.filter(slug => motionSlugDate(slug) !== null),
+        ]
+        const candidateDirs: string[] = []
+        const pushDir = (dir: string): void => { if (!candidateDirs.includes(dir)) candidateDirs.push(dir) }
+        if (catEntry !== null) pushDir(resolveCatalogDir())
+        for (const slug of [...prefixedBases, ...slugBases]) {
+          for (const root of [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive]) pushDir(`${root}/${slug}`)
+        }
 
-        const loadDrafts = async (): Promise<readonly CompanyMotionDraftEntry[]> => {
-          const subDrafts = await deps.listDrafts(parsed.sessionId, `${dirPath}/drafts`, signal).catch(() => [])
+        const listDraftsAt = async (dir: string): Promise<readonly CompanyMotionDraftEntry[]> => {
+          const subDrafts = await deps.listDrafts(parsed.sessionId, `${dir}/drafts`, signal).catch(() => [])
           if (subDrafts.length > 0 || signal.aborted) return subDrafts
-          const rootFiles = await deps.listDrafts(parsed.sessionId, dirPath, signal).catch(() => [])
+          const rootFiles = await deps.listDrafts(parsed.sessionId, dir, signal).catch(() => [])
           return rootFiles.filter(entry => {
             const lower = entry.name.toLowerCase()
             return lower.endsWith('.md') && lower !== 'final.md' && lower !== 'meta.md'
           })
         }
 
-        const [finalPreview, drafts] = await Promise.all([
-          finalPath === null ? Promise.resolve(null) : deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null),
-          loadDrafts(),
-        ])
+        let dirPath = candidateDirs[0] ?? `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
+        let drafts: readonly CompanyMotionDraftEntry[] = []
+        for (const candidate of candidateDirs) {
+          const found = await listDraftsAt(candidate)
+          if (found.length > 0) {
+            dirPath = candidate
+            drafts = found
+            break
+          }
+        }
+        const finalPreview = finalPath === null
+          ? null
+          : await deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
         if (signal.aborted) return
 
         if (catEntry === null && ledgerRow === null && drafts.length === 0 && finalPreview === null) {
-          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound')) }
+          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
           return
         }
 
@@ -708,8 +774,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           value: {
             sessionId: parsed.sessionId,
             slug: catEntry?.slug ?? ledgerRow?.slug ?? parsed.slug,
-            dir: normalizeMotionDir(catEntry?.dir, parsed.slug),
-            archived: catEntry?.root === RUN_BUNDLE_PATHS.archive,
+            dir: normalizeMotionDir(dirPath, parsed.slug),
+            archived: catEntry !== null ? catEntry.root === RUN_BUNDLE_PATHS.archive : dirPath.startsWith(`${RUN_BUNDLE_PATHS.archive}/`),
             kickoff: catEntry?.kickoff ?? ledgerRow?.date ?? '',
             type: catEntry?.type ?? ledgerRow?.kind ?? '',
             result: catEntry?.result ?? '',
@@ -733,7 +799,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       async *open(address, { signal }) {
         const target = parseCompanyRoleTarget(address)
         if (target === null) {
-          yield { ok: false, error: makeResourceFailure(t('resource.role.notFound')) }
+          yield { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
           return
         }
         const { roleId } = target
