@@ -1,12 +1,16 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-569：右栏收窄后活动页签被裁出可视区且不自动滚入，当前页签不可识别、关闭 X 不可点
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
+>
+> **留痕**：Note notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md
+>
+> 审查：agent — 独立只读盲审两轮（首轮 8 阻断 + 复审 4 阻断，全部修复后归档）
 >
 > 运行面：**vendor**（DSH `ui-dockkit` 页签条 + `ui-sidebar-right`）；公司包只提供页签与内容。修复只能走上游提案或包内降级。
 
@@ -18,7 +22,7 @@ opened: 2026-12-05
 
 ## 运行面
 
-`vendor`：`vendor/dsh/packages/client/ui-dockkit/src/components/TabPanel.tsx`（页签条 scroll-into-view 只在点击/激活时触发）、`vendor/dsh/packages/client/ui-sidebar-right/...`（宽度变化路径）。
+`vendor`：`vendor/dsh/packages/client/ui-dockkit/src/components/TabPanel.tsx`（页签条 scroll-into-view 只在点击/激活时触发）、`vendor/dsh/packages/client/ui-sidebar-right/`（宽度变化路径）。
 
 ## 复现
 
@@ -49,6 +53,16 @@ opened: 2026-12-05
 - **包内降级（可做）**：公司页签打开/激活后经公开 `sidebarRight` API 或一次性 `scrollIntoView` 把活动 chip 拉回；不改 vendor。
 - 不改 `vendor/dsh/` 任何字节；需要时提交上游 issue/补丁建议。
 
+**本批落法（2026-12-05，包内降级）**：`packages/company-pack/src/client/wiring/dock-tab-strip-in-view.ts` 用 `ResizeObserver` 观察 `[data-dockkit-strip-tabs]`，活动 chip 越界时按 vendor 同一套 24px 渐隐带写 `scrollLeft`；只补几何响应，不接管点击/激活，页签条仍归 dockkit。上游建议（留在本卡）：`useActiveChipInView` 应把容器尺寸纳入依赖。退役条件见 `notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md` 的「后果」节。
+
 ## 已修判定
 
 把右栏拖窄到 300–350px 后：活动页签始终在可视区内（或出现可点开的溢出菜单），其关闭 X 可见可点；无需先点别的页签。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/wiring/dock-tab-strip-in-view.ts`、`packages/company-pack/src/client/index.ts`
+- 红：`pnpm test tests/client/wiring/dock-tab-strip-in-view.spec.ts`（把 `activeChipScroll` 的两条越界分支改成恒 `undefined` 后实跑：5 failed / 2 passed，活动 chip 与安装器用例红）
+- 绿：`pnpm test tests/client/wiring/dock-tab-strip-in-view.spec.ts`（修复后 7 passed）
+- 提交：commit 41cf4183
+- 真浏览器：`node runtime/uxprobe/panel-17-repro-narrow-tab.mjs`（648→338px 收窄后 `ACTIVE VISIBLE INSIDE STRIP: true`、`ACTIVE CLOSE VISIBLE: true`；修前同探针为 false/false）

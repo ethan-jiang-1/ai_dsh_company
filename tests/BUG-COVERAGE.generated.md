@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 556 |
-| 有具名守卫 | 454 |
+| 已修卡 | 563 |
+| 有具名守卫 | 461 |
 | 无具名守卫 | 102 |
-| 覆盖率 | 81.7% |
+| 覆盖率 | 81.9% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -334,7 +334,7 @@
 | 321 | 2026-11-22 | tests/client/cultivation/cultivation-data.spec.ts:147 |
 | 322 | 2026-11-22 | tests/client/cultivation/cultivation-data.spec.ts:174 |
 | 323 | 2026-11-22 | tests/client/presence/attention-history.spec.ts:119；tests/client/tabs/attention-tab.spec.ts:257 |
-| 324 | 2026-11-22 | tests/client/data/catalog-contract.spec.ts:72 |
+| 324 | 2026-11-22 | tests/client/data/catalog-contract.spec.ts:119 |
 | 325 | 2026-11-23 | tests/client/wiring/attention.spec.ts:478；tests/client/wiring/attention.spec.ts:558 |
 | 326 | 2026-11-23 | tests/host/commands/blocked-text.spec.ts:11；tests/host/cultivation/cultivation-command.spec.ts:504；tests/host/cultivation/cultivation-command.spec.ts:537 |
 | 327 | 2026-11-23 | tests/client/tabs/attention-tab.spec.ts:356 |
@@ -381,7 +381,7 @@
 | 368 | 2026-11-24 | tests/client/ui/brand.spec.ts:76；tests/lib/docs/yaml-scalar.spec.ts:27 |
 | 369 | 2026-11-24 | tests/host/workspace/workspace-doors.spec.ts:91；tests/host/workspace/workspace-doors.spec.ts:111；tests/lib/presence/doors.spec.ts:41；tests/lib/presence/doors.spec.ts:54；tests/lib/presence/doors.spec.ts:75 |
 | 370 | 2026-11-24 | tests/lib/docs/requirements-check.spec.ts:396 |
-| 371 | 2026-11-24 | tests/tools/meta-shape-parity.spec.ts:20 |
+| 371 | 2026-11-24 | tests/tools/meta-shape-parity.spec.ts:26 |
 | 372 | 2026-11-24 | tests/lib/presence/presence-board.spec.ts:485 |
 | 373 | 2026-11-24 | tests/host/commands/delivery-command.spec.ts:301 |
 | 374 | 2026-11-24 | tests/host/commands/req-command.spec.ts:466 |
@@ -577,3 +577,10 @@
 | 565 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:517 |
 | 566 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:371 |
 | 567 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:368 |
+| 568 | 2026-12-05 | tests/client/data/catalog-contract.spec.ts:75 |
+| 569 | 2026-12-05 | tests/client/wiring/dock-tab-strip-in-view.spec.ts:37；tests/client/wiring/dock-tab-strip-in-view.spec.ts:53；tests/client/wiring/dock-tab-strip-in-view.spec.ts:73 |
+| 570 | 2026-12-05 | tests/client/wiring/sidebar-tree-keyboard.spec.ts:42；tests/client/wiring/sidebar-tree-keyboard.spec.ts:65；tests/client/wiring/sidebar-tree-keyboard.spec.ts:169 |
+| 571 | 2026-12-05 | tests/client/ui/settings-narrow-layout.spec.ts:33 |
+| 572 | 2026-12-05 | tests/client/wiring/new-session-focus-return.spec.ts:23；tests/client/wiring/new-session-focus-return.spec.ts:35 |
+| 573 | 2026-12-05 | tests/client/wiring/session-archive-fallback.spec.ts:45；tests/client/wiring/session-archive-fallback.spec.ts:64；tests/client/wiring/session-archive-fallback.spec.ts:75 |
+| 574 | 2026-12-05 | tests/tools/workspace-git-root.spec.ts:52；tests/tools/workspace-git-root.spec.ts:74；tests/tools/workspace-git-root.spec.ts:106 |

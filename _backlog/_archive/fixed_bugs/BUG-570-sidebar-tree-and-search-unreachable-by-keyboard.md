@@ -1,12 +1,16 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-570：侧栏工作区/会话树与搜索结果完全不可键盘操作，纯键盘用户无法切换会话
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
+>
+> **留痕**：Note notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md
+>
+> 审查：agent — 独立只读盲审两轮（首轮 8 阻断 + 复审 4 阻断，全部修复后归档）
 >
 > 运行面：**vendor**（DSH `ui-workspace` 的树与搜索列表）；公司包只在行上注入角色/信号装饰。修复只能走上游提案。
 
@@ -53,6 +57,16 @@ opened: 2026-12-05
 - 公司包不改 vendor；可在包内登记 `docs/reference/external.md` 的上游能力反哺项，并评估是否需要短期快捷键兜底（不推荐重造树）。
 - 不改 `vendor/dsh/` 任何字节。
 
+**本批落法（2026-12-05，包内降级）**：`packages/company-pack/src/client/wiring/sidebar-tree-keyboard.ts` 只接管「带 `data-row-key` 的工作区/会话行或 `_searchResultRow`」的 `role=tree` 容器：roving tabindex（整树一个 Tab 位）+ `↑↓/Home/End/←→/Enter/Space`，行内动作按钮在行获得焦点时显形（`ui/styles.ts` 的焦点环与 `:focus-within` 规则）。JsonTree/子代理谱系树等自带键盘语义的树不接管；typeahead 与 `aria-activedescendant` 不在本卡范围。上游建议（留在本卡）：树行应有 roving tabindex 与方向键语义，行内动作进 Tab 序。退役条件见 `notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md` 的「后果」节。
+
 ## 已修判定
 
 不使用鼠标的情况下，用户能 Tab 进入树、用 ↑↓ 选中会话、Enter 打开、←→ 展开/收起工作区；搜索结果可用 ↑↓+Enter 打开；行内「…」可键盘触达。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/wiring/sidebar-tree-keyboard.ts`、`packages/company-pack/src/client/ui/styles.ts`、`packages/company-pack/src/client/index.ts`
+- 红：`pnpm test tests/client/wiring/sidebar-tree-keyboard.spec.ts`（把 roving 行写成恒 `tabIndex=-1` 后实跑：3 failed / 7 passed，Tab 位/键盘行走/行内动作显形用例红）
+- 绿：`pnpm test tests/client/wiring/sidebar-tree-keyboard.spec.ts`（修复后 10 passed）
+- 提交：commit 41cf4183
+- 真浏览器：`node runtime/uxprobe/shell-27-keyboard-proof.mjs` → 树行 `tabindex` 0/-1、搜索行 `tabindex=0`、Tab 序列进入树；临时探针 → 焦点行 `↓` 换行、`Enter` 换会话（`dsh.sessions.current` 变化）

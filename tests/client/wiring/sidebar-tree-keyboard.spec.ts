@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-12-05：撤掉 `installSidebarTreeKeyboard` 的安装（或 `treeKeyAction` 的 ArrowDown 分支）⇒ 本文件 BUG-570 的用例红。BUG-570
 /** 侧栏工作区/会话树与搜索结果的键盘导航（roving tabindex；包内降级，vendor 零改动）。 */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { installStyles } from '../../../packages/company-pack/src/client/ui/styles.ts'
 import {
   installSidebarTreeKeyboard,
   syncRovingTabIndex,
@@ -168,10 +167,12 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
 
 // 负例留证 2026-12-05：删掉 `styles.ts` 的 `:focus-within [class*='_rowActions']` 规则 ⇒ 本条红。BUG-570
 describe('行内动作的键盘显形（BUG-570）', () => {
-  it('styles.ts 钉住焦点环与 :focus-within 显形（vendor 类名按后缀匹配）', () => {
-    const css = readFileSync(join(process.cwd(), 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+  it('注入的样式表钉住焦点环与 :focus-within 显形（vendor 类名按后缀匹配）', () => {
+    const dispose = installStyles()
+    const css = document.head.querySelector('style[data-company-pack="styles"]')?.textContent ?? ''
     expect(css).toContain("[data-company-kbd-tree] [role='treeitem']:focus-visible")
     expect(css).toContain("[data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions']")
     expect(css).toMatch(/\[class\*='_rowActions'\]\s*\{\s*display:\s*inline-flex/)
+    dispose()
   })
 })

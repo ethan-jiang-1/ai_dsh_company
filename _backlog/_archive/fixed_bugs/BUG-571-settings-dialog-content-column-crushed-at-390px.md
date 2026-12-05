@@ -1,12 +1,16 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-571：390px 下设置弹窗两栏不塌，正文列只剩 154px，权限/语言/字号一字一行
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
+>
+> **留痕**：Note notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md
+>
+> 审查：agent — 独立只读盲审两轮（首轮 8 阻断 + 复审 4 阻断，全部修复后归档）
 >
 > 运行面：**vendor**（DSH `ui-settings-general` 弹窗布局）；公司包不能修，只能提上游或做入口降级。
 
@@ -48,6 +52,16 @@ opened: 2026-12-05
 - 包内不重造设置弹窗；仅记录上游提案，避免在 `company-pack` 内改 vendor 组件。
 - 不改 `vendor/dsh/` 任何字节。
 
+**本批落法（2026-12-05，包内降级）**：`packages/company-pack/src/client/ui/styles.ts` 加 `@media (max-width: 480px)` 块，对准设置弹窗唯一稳定接缝 `[data-shortcut-modal='settings']`：弹窗改纵向、导航压到顶部成横向条、正文列吃满面板（390px 下内容列 342px、正文内宽 310px）。上游建议（留在本卡）：`ui-settings-general` 应在窄视口改单列并保持正文列 ≥ 280px。退役条件见 `notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md` 的「后果」节。
+
 ## 已修判定
 
-390px 下设置弹窗为单列、正文列 ≥280px；权限/语言/字号可正常成句阅读，外观三选一不竖排成三整行。
+390px 下设置弹窗为单列、正文列 ≥280px；权限/语言/字号可正常成句阅读。外观三选一仍按 vendor 的纵向选项行呈现（可读可点；属上游呈现形态，非本卡判据，残余登记在 Note）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/ui/styles.ts`
+- 红：`pnpm test tests/client/ui/settings-narrow-layout.spec.ts`（把媒体查询断点改成 479px 后实跑：2 failed，480px 块与单列声明两条断言红）
+- 绿：`pnpm test tests/client/ui/settings-narrow-layout.spec.ts`（修复后 2 passed）
+- 提交：commit 41cf4183
+- 真浏览器：390×844 打开「设置 → 通用设置」→ 内容滚动列 342px（修前 154px）、正文内宽 310px、导航成顶部横条；截图 `runtime/uxprobe/shots/ux-001-settings-390.png`

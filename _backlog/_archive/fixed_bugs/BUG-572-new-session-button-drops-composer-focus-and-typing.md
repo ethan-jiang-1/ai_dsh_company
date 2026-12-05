@@ -1,11 +1,15 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 # BUG-572：点「新会话」后输入框不获焦，随后键入被静默丢弃
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
+>
+> **留痕**：Note notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md
+>
+> 审查：agent — 独立只读盲审两轮（首轮 8 阻断 + 复审 4 阻断，全部修复后归档）
 >
 > 运行面：**vendor**（DSH `ui-workspace` 的新会话按钮 + composer 焦点策略）；公司包未接管该按钮。
 
@@ -49,6 +53,16 @@ opened: 2026-12-05
 - 包内可在公司会话的 composer 挂载时兜底监听 click？不推荐劫持原生按钮；记录上游即可。
 - 不改 `vendor/dsh/` 任何字节。
 
+**本批落法（2026-12-05，包内降级）**：`packages/company-pack/src/client/wiring/new-session-focus-return.ts` 监听「新建会话」按钮（无障碍名取自 DSH 自己的 `sidebar` 字典，不硬编码文案），点击后一个宏任务再判：会话 id 未变（复用了空白会话）且焦点仍停在触发按钮 ⇒ 经公开 `conversation.input.for(...).focus()` 交还 composer；会话变了 = 上游已自行聚焦，不插手。上游建议（留在本卡）：`startSession` 的复用分支应还焦当前 composer。退役条件见 `notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md` 的「后果」节。
+
 ## 已修判定
 
 在空白会话点「新会话」后直接键入，字符进入 composer；焦点不会停在按钮上；`activeElement` 为编辑器。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/wiring/new-session-focus-return.ts`、`packages/company-pack/src/client/index.ts`
+- 红：`pnpm test tests/client/wiring/new-session-focus-return.spec.ts`（把 `shouldReturnComposerFocus` 改成恒 `false` 后实跑：2 failed / 3 passed，判据与点击还焦用例红）
+- 绿：`pnpm test tests/client/wiring/new-session-focus-return.spec.ts`（修复后 5 passed）
+- 提交：commit 41cf4183
+- 真浏览器：`node runtime/uxprobe/20-new-session-focus.mjs` → 空白会话点「新建会话」后 `activeElement` 为 composer、键入 `KB-FOCUS-TEST` 落入 `editorText`（修前 activeElement 为按钮、字符丢失）

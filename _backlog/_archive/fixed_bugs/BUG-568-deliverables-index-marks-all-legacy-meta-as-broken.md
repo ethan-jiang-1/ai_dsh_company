@@ -1,12 +1,16 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-568：档案室与 HQ 台账把 62/62 份成品全标成「元信息异常 / 未分型 / 未填写摘要」，真实 meta 内容被整盘判坏
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
+>
+> **留痕**：Note notes/implemented/bug-fix/2026-12-05-legacy-meta-key-normalization.md
+>
+> 审查：agent — 独立只读盲审两轮（首轮 8 阻断 + 复审 4 阻断，全部修复后归档）
 
 ## 症状
 
@@ -31,7 +35,7 @@ opened: 2026-12-05
 
 ## 根因与证据
 
-1. `tools/lib/company/deliverables.mjs#parseMeta` 用通用键正则把中文键原样存进 `fields`（`类型`、`结果`、`一句话结论`），但 `metaProblemsOf` 只查英文键：
+1. `tools/lib/company/deliverables.mjs` 的 `parseMeta` 用通用键正则把中文键原样存进 `fields`（`类型`、`结果`、`一句话结论`），但 `metaProblemsOf` 只查英文键：
    ```js
    for (const key of ['kickoff', 'type']) { const raw = fields.get(key); ... }
    ```
@@ -54,6 +58,16 @@ opened: 2026-12-05
 - 补一条 keyless 回归：中文键 meta → 正确 type/summary/result，且 62 份不再全红。
 - 不改 `vendor/dsh/`。
 
+**本批落法（2026-12-05）**：在 `packages/company-pack/src/lib/deliverables/deliverables-catalog.ts` 与 `tools/lib/company/deliverables.mjs` 各设一个归一入口（`metaFieldOf` + `normalizeMetaType` / `normalizeMetaResult`），形状检查（`metaProblemsOf` / `validateMeta`）与取值（`buildDeliverablesCatalog`）都经它；归一词表 = 规范值的 zh 目录标签反表（`决策/生产/诊断/口径问答` + 7 个结果词），词表外旧值（`立项评估`、`通过（有条件）`）不猜、仍判红。生成器 `tools/repo/deliverables-index.mjs` 不改（复用同一 catalog 孪生）。对当前公司盘重跑索引后：62 份成品全部有类型、60 份有一句话结论，`metaProblem` 从 62 条降到 5 条（4 条 date-prefix `slug`、1 条 recon-pack 词表外值，都是真数据问题）；另 2 份摘要盘上本就为空。
+
 ## 已修判定
 
 对当前 `company-workspace` 重跑索引后，62 份成品中凡 meta 内容合法者不再显示「元信息异常 / 未分型 / 未填写摘要」；`类型/结论/已发布` 与盘上一致；旧格式与新格式都被同一个归一入口解释。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/lib/deliverables/deliverables-catalog.ts`、`tools/lib/company/deliverables.mjs`、`tools/lib/company/deliverables-catalog.mjs`
+- 红：`pnpm test tests/tools/meta-shape-parity.spec.ts tests/client/data/catalog-contract.spec.ts`（撤掉 `metaFieldOf`/`normalizeMeta*` 归一后实跑：3 failed / 19 passed，旧盘 meta 三处同报「缺行 type」）
+- 绿：`pnpm test tests/tools/meta-shape-parity.spec.ts tests/client/data/catalog-contract.spec.ts`（修复后 22 passed）
+- 复跑：`node tools/repo/deliverables-index.mjs` → 62 条、0 条「缺行 type」、5 条真数据问题（4 条 `slug` 带日期前缀 + 1 条 recon-pack 词表外值）、2 份摘要盘上本为空
+- 提交：commit 297da8d4

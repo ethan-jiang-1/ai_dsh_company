@@ -1,12 +1,16 @@
 ---
-status: 调查中
+status: 已修
 severity: P1
 opened: 2026-12-05
 ---
 
 # BUG-573：归档当前打开的会话后主区被踢回「选择工作区」，与侧栏矛盾；撤销不恢复选中且丢失置顶
 
-> 严重级别：P1（重要）｜发现：2026-12-05｜状态：调查中
+> 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
+>
+> **留痕**：Note notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md
+>
+> 审查：agent — 独立只读盲审两轮（首轮 8 阻断 + 复审 4 阻断，全部修复后归档）
 >
 > 运行面：**vendor**（DSH `ui-workspace` 会话归档/撤销与置顶状态）；公司包未实现归档动作。修复只能走上游提案。
 
@@ -53,6 +57,16 @@ opened: 2026-12-05
 - 公司包可在自己的会话菜单/归档 entry 上做包内降级（若未来接管该入口），但当前不接管原生动作。
 - 不改 `vendor/dsh/` 任何字节。
 
+**本批落法（2026-12-05，包内降级）**：`packages/company-pack/src/client/wiring/session-archive-fallback.ts` 订阅 `sessions.list` / `workspaces.list` 公开快照，只在「上一拍有选中 → 本拍没有且它进入归档集」这一跳动作：选中同工作区下一条非归档非子代理会话（**没有候选就保持原状，不替用户新建会话**）；撤销（离开归档集）后，主区仍空或仍停在本兜底自己选中的那条 ⇒ 重新选中；归档前是置顶 ⇒ 重新 `pinSession`。用户自己另选后不抢选中。上游建议（留在本卡）：归档当前会话后应自动选同工作区下一条并保持工作区选中；撤销应恢复选中与 pin/排序。退役条件见 `notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md` 的「后果」节。
+
 ## 已修判定
 
-归档当前打开的会话后，主区自动落到同工作区下一条会话或新空白会话（不再出现“选择工作区”与展开侧栏并存的矛盾）；撤销恢复该会话并重新选中，置顶标记与列表位置不变。
+归档当前打开的会话后，主区自动落到同工作区下一条非归档会话（工作区真的没有其它会话时保持空态，不替用户新建会话）；撤销后若用户没有另选，重新选中该会话；归档前置顶的，置顶标记恢复（同批多置顶时排到置顶段前部，不保证置顶内部次序）。恢复窗口 = 5 分钟（撤销 toast 生命期）。
+
+## 修复证据
+
+- 改动面：`packages/company-pack/src/client/wiring/session-archive-fallback.ts`、`packages/company-pack/src/client/index.ts`
+- 红：`pnpm test tests/client/wiring/session-archive-fallback.spec.ts`（把归档落点分支改成不调用 `openSession` 后实跑：3 failed / 5 passed，落点与撤销恢复用例红）
+- 绿：`pnpm test tests/client/wiring/session-archive-fallback.spec.ts`（修复后 8 passed）
+- 提交：commit 41cf4183
+- 真浏览器：打开并置顶「介绍你自己」→ 归档后主区直接落到同工作区下一条（`dsh.sessions.current` 非空、无「选择工作区」）；点「撤销」后重新选中该会话、菜单回到「取消置顶」

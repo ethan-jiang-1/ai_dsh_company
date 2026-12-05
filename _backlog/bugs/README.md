@@ -10,15 +10,24 @@
 
 | 卡号 | 严重级别 | 状态 | 摘要 |
 |---|---|---|---|
-| BUG-568 | P1 | 调查中 | 档案室与 HQ 台账把 62/62 份成品全标成「元信息异常 / 未分型 / 未填写摘要」，真实 meta 内容被整盘判坏（索引/解析器只认英文键） |
-| BUG-569 | P1 | 调查中 | 右栏收窄后活动页签被裁出可视区且不自动滚入，当前页签不可识别、关闭 X 不可点（vendor dockkit） |
-| BUG-570 | P1 | 调查中 | 侧栏工作区/会话树与搜索结果完全不可键盘操作，纯键盘用户无法切换会话（vendor ui-workspace） |
-| BUG-571 | P1 | 调查中 | 390px 下设置弹窗两栏不塌，正文列只剩 154px，权限/语言/字号一字一行（vendor settings） |
-| BUG-572 | P1 | 调查中 | 点「新会话」后输入框不获焦，随后键入被静默丢弃（vendor 新会话按钮/composer 焦点） |
-| BUG-573 | P1 | 调查中 | 归档当前打开的会话后主区被踢回「选择工作区」、与侧栏矛盾；撤销不恢复选中且丢失置顶（vendor ui-workspace） |
-| BUG-574 | P1 | 调查中 | 一轮对话的「已编辑 N 个文件」把并发会话/父仓库里别人的改动算进本轮（vendor workspace-changes） |
 
-（历史已修批次：`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+（历史已修批次：`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+
+## 修复交接 · 2026-12-05 vendor 客户端缺口批（已结）
+
+**授权**：用户 2026-12-05 指令「把 `_backlog/bugs` 系统梳理、找 root cause、分组、按流程全部解决」= 显式授权本批 7 张 P1（材料性按 §P1-B 报留痕）。**约束**：6 张卡的运行面在 vendor（`vendor/dsh` 只读），采用「包内降级 + 上游提案留在卡内」，vendor 零字节改动；每条的接缝登记在 [client-ui §3](../../docs/contracts/client-ui.md)、退役条件住降级层 Note 的「后果」节；dev 公司盘的 git 作用域规则住 [bootstrap](../../docs/guides/bootstrap.md) 与 `BUG-574` 卡的已修判定。留痕 = 两篇 Note：[旧盘 meta 归一](../../notes/implemented/bug-fix/2026-12-05-legacy-meta-key-normalization.md)（`BUG-568`）+ [vendor 客户端降级层](../../notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md)（其余 6 张）。
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| A | BUG-568 | 旧盘 meta 写中文键/词，生成器/面板/审计只查英文键 ⇒ 62/62 份合法 meta 被判「缺行 type」 | `metaFieldOf` + `normalizeMetaType/Result` 单一归一入口（值表 = zh 标签反表；词表外仍判红），形状检查与取值共用 | 1 | commit 297da8d4 |
+| B | BUG-569 | dockkit `useActiveChipInView` 只依赖 `activeTabId`/页签数组；容器收窄不重跑 | `ResizeObserver` 补几何响应（同一套 24px 渐隐带写 `scrollLeft`；不接管激活） | 2 | commit 41cf4183 |
+| C | BUG-570 | ui-workspace 行有 `role=treeitem` 却无 `tabindex`/按键处理；行内动作只在 hover 显形 | roving tabindex 适配器（`↑↓/Home/End/←→/Enter`，整树一个 Tab 位）+ 搜索框 ↓ 入口 + `:focus-within` 显形行内动作 | 3 | 同上 |
+| D | BUG-571 | 设置弹窗两栏无窄屏断点：188px 导航恒定，390px 下正文列 154px | `@media (max-width: 480px)` 对准 `[data-shortcut-modal='settings']` 改单列（正文内宽 310px） | 4 | 同上 |
+| E | BUG-572 | 新会话复用空白会话时 `sessionId` 不变 ⇒ composer 焦点 effect 不重跑 | 点击后判「会话未变 + 焦点仍在触发按钮」再经公开 `conversation.input.for(...).focus()` 还焦 | 5 | 同上 |
+| F | BUG-573 | 归档当前会话清空选中；撤销只恢复实体；Host 同笔写丢 pin | 公开快照观察器：同工作区下一条落点 + 撤销恢复选中（用户另选则不抢）+ 恢复 pin（5 分钟窗口） | 6 | 同上 |
+| G | BUG-574 | 回合快照按 git work-tree 取差集，dev 公司盘嵌在仓根 ⇒ 父仓库/并发会话写入算进本回合 | dev 盘收成自己的 git root + 盘内忽略 `.dsh-company/`（摘要只由 recorder 逐写捕获供给） | 7 | commit f6af44bd |
+
+**本批核验**：7 张卡逐卡回退源码复跑新守卫均红（A 3 / B 5 / C 3 / D 2 / E 2 / F 3 / G 3 条失败），接回后同一批 7 个 spec 全绿（22 + 7 + 10 + 2 + 5 + 8 + 7 例）；`pnpm verify` / `pnpm test` / `pnpm typecheck` / `pnpm lint` 全绿；`vendor/dsh` 零字节改动（`git -C vendor/dsh status --short` 空、pin 一致）。真浏览器面（`pnpm window` 起的 dev 实例）：页签条 648→338px 后活动 chip 与关闭 X 均在可视区（修前 false/false）；树行 roving tabindex 0/-1、`↓` 换行、`Enter` 换会话、搜索行可 Tab 到；390×844 设置正文列 342px（修前 154px；外观三选一仍是 vendor 纵向选项行，见 Note 后果）；空白会话点「新建会话」还焦 composer 且键入不丢；归档当前会话落到同工作区下一条、撤销后重新选中并恢复置顶；树行获焦时行内动作由 `display:none` 变 `flex`。独立只读盲审两轮：首轮 8 阻断（Note 三边格式 / spec 里的子进程 import / 571-574 判定过宽 / 收尾声明早于事实 / 搜索输入劫持 / 调试残留）、复审 4 阻断（`bundle:init` 注入键漂移 / 退役条件指回空处 / 571 外观条款与截图不符 / 收尾声明早于归档与错误 owner）全部修复后归档。
 
 ## 修复交接 · 2026-12-05 UI/UX 全批（已结）
 
