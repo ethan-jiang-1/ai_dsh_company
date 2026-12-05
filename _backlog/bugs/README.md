@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 568；已分配 BUG-001..567。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 575；已分配 BUG-001..574。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -10,7 +10,13 @@
 
 | 卡号 | 严重级别 | 状态 | 摘要 |
 |---|---|---|---|
-| — | — | — | 当前无活跃缺陷；`BUG-544..565` 已于 2026-12-05 修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。 |
+| BUG-568 | P1 | 调查中 | 档案室与 HQ 台账把 62/62 份成品全标成「元信息异常 / 未分型 / 未填写摘要」，真实 meta 内容被整盘判坏（索引/解析器只认英文键） |
+| BUG-569 | P1 | 调查中 | 右栏收窄后活动页签被裁出可视区且不自动滚入，当前页签不可识别、关闭 X 不可点（vendor dockkit） |
+| BUG-570 | P1 | 调查中 | 侧栏工作区/会话树与搜索结果完全不可键盘操作，纯键盘用户无法切换会话（vendor ui-workspace） |
+| BUG-571 | P1 | 调查中 | 390px 下设置弹窗两栏不塌，正文列只剩 154px，权限/语言/字号一字一行（vendor settings） |
+| BUG-572 | P1 | 调查中 | 点「新会话」后输入框不获焦，随后键入被静默丢弃（vendor 新会话按钮/composer 焦点） |
+| BUG-573 | P1 | 调查中 | 归档当前打开的会话后主区被踢回「选择工作区」、与侧栏矛盾；撤销不恢复选中且丢失置顶（vendor ui-workspace） |
+| BUG-574 | P1 | 调查中 | 一轮对话的「已编辑 N 个文件」把并发会话/父仓库里别人的改动算进本轮（vendor workspace-changes） |
 
 （历史已修批次：`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
 
