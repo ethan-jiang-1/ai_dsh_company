@@ -448,7 +448,7 @@
 | 436 | 2026-12-04 | tests/client/wiring/attention.spec.ts:341；tests/client/wiring/attention.spec.ts:379；tests/host/contract/dsh-producer-consumer-contract.spec.ts:93；tests/host/delegation/company-session-pulse.spec.ts:237 |
 | 437 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:237 |
 | 438 | 2026-12-04 | tests/client/tabs/attention-tab.spec.ts:580；tests/client/wiring/attention-source.spec.ts:207 |
-| 439 | 2026-12-04 | tests/client/startup/strategy-panel.spec.ts:524；tests/client/wiring/company-slot-register.spec.ts:87 |
+| 439 | 2026-12-04 | tests/client/startup/strategy-panel.spec.ts:524；tests/client/wiring/company-slot-register.spec.ts:114 |
 | 440 | 2026-12-04 | tests/client/ui/client-css.spec.ts:425 |
 | 441 | 2026-12-04 | tests/client/ui/client-css.spec.ts:425 |
 | 442 | 2026-12-04 | tests/presets/presets.spec.ts:728 |

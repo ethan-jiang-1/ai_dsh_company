@@ -14,7 +14,7 @@ import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
-import { registerCompanySlot, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
+import { registerCompanySlot, withCompanySessionGuard, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
 
 /** 会话列表的快照面（与 RoleBadge 同款：`sessions.list` 的 subscribe/getSnapshot）。 */
 export interface SessionListFace {
@@ -85,6 +85,8 @@ export interface CommandScopeHintScope {
  * @param scope - 已注入 `slots` 的 scoped context。
  * @param list - 会话列表快照面（`sessions.list`）——组件靠它判断会话是否 `blank`。
  */
+const GuardedCommandScopeHint = withCompanySessionGuard(CommandScopeHint)
+
 export function registerCommandScopeHint(scope: CommandScopeHintScope, list: SessionListFace): void {
   registerCompanySlot(
     scope.slots as CompanySlotRegistryLike,
@@ -96,6 +98,6 @@ export function registerCommandScopeHint(scope: CommandScopeHintScope, list: Ses
       // 而只断言 id/order 的单测看不出来——判据要渲染这个 inject 的真实产物。
       inject: (sessionId: string) => ({ sessionId, list }),
     },
-    CommandScopeHint,
+    GuardedCommandScopeHint,
   )
 }

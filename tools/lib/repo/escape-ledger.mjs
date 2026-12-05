@@ -251,12 +251,11 @@ export function computeEscapeRateLedger({
     }))
 
   const recurrenceHotspots = [...byModule.entries()]
-    .filter(([, ids]) => ids.length >= recurrenceThreshold)
-    .map(([key, ids]) => ({
-      key,
-      count: ids.length,
-      bugIds: [...new Set(ids)].sort((a, b) => a.localeCompare(b)),
-    }))
+    .map(([key, ids]) => {
+      const uniqueIds = [...new Set(ids)].sort((a, b) => a.localeCompare(b))
+      return { key, count: uniqueIds.length, bugIds: uniqueIds }
+    })
+    .filter(row => row.count >= recurrenceThreshold)
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 
   return {

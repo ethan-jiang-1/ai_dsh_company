@@ -82,10 +82,38 @@ describe('registerCompanySlot & withCompanySessionGuard · 公司槽位公共包
     expect(registered[0]?.def.locale).toBe(COMPANY_NS)
     expect(registered[0]?.def.id).toBe('company-demo-slot')
     expect(disposed).toBe(false)
+
+    // Exercise keyed + priority + select + bare optional branches and HMR disposal
+    const stopKeyed = (() => {
+      let disposeRef: (() => void) | undefined
+      registerCompanySlot(
+        {
+          inject(_name, reg) { disposeRef = reg() },
+          register(def, comp) {
+            registered.push({ def, comp })
+            return () => { disposed = true }
+          },
+        },
+        {
+          name: 'sidebar.right.pane.tab',
+          key: 'dsh-company-pack/demo',
+          priority: 10,
+          select: () => true,
+        },
+        SampleCompanyBadge,
+      )
+      return disposeRef
+    })()
+    expect(registered[1]?.def.key).toBe('dsh-company-pack/demo')
+    expect(registered[1]?.def.priority).toBe(10)
+    expect(registered[1]?.def.locale).toBe(COMPANY_NS)
+    stopKeyed?.()
+    expect(disposed).toBe(true)
   })
 
   it('withCompanySessionGuard 自动屏蔽 standard 非公司会话与 HQ 内嵌培养工坊，同时放行公司角色（BUG-439）', async () => {
     const Guarded = withCompanySessionGuard(SampleCompanyBadge, { suppressInWorkshop: true })
+    const DefaultGuarded = withCompanySessionGuard(SampleCompanyBadge)
     const useSessions = makeSessionsHook(
       [
         makeSessionSummary({ id: 'sess-std', cwd: '/ws' }),
@@ -102,6 +130,12 @@ describe('registerCompanySlot & withCompanySessionGuard · 公司槽位公共包
     const host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
+
+    // 0. Undefined sessionId with default guard options renders cleanly
+    await act(async () => {
+      root?.render(createElement(DefaultGuarded, { useSessions, label: 'FALLBACK-OK' }))
+    })
+    expect(host.textContent).toContain('FALLBACK-OK')
 
     // 1. Standard session → renders null (zero company leak)
     await act(async () => {

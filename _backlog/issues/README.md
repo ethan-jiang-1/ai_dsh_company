@@ -4,9 +4,9 @@
 
 ## 活跃清单
 
-| 问题卡 | 状态 | 毕业 | 下一步 |
-|---|---|---|---|
-| [防线重构 Wave 3：六维正交世界矩阵、客户端单一作用域缝、双引擎探索纪律与诚实北极星度量](2026-12-05-defense-wave3-six-dim-world-matrix-and-dual-engine-loop.md) | 待落地 | 做 | `/goal` 按 Slice 3A→3B→3C 静默自主落地并连同调研题归档 |
+**当前无活跃问题卡**。
+
+（2026-12-05 防线重构 Wave 3 卡已结归档，并随末张活消费者同步整目录归档研究题 [post-ux-bug-leakage-anatomy](../_archive/research/post-ux-bug-leakage-anatomy/README.md)：零改 `vendor/dsh/`、零增门禁，落地 `tests/host/contract/host-world-matrix.spec.ts` 六维正交世界矩阵（D1–D6 真实 Cordis + DSH 服务双盘验证并现场抓修 `compliance-guards.ts` `isCompanyScopedPreset` D1 越界缺陷）与 `company-panel-contract-generator.spec.ts` 多维世界扩展；新建客户端单一作用域缝 `createScopedStore` 与 `registerCompanySlot`/`withCompanySessionGuard`/`InjectWithoutStaticT` 接入核心 store 与槽位并在 `client-ui.md` 登记平台红区外挂与退役条件；升级 `escape-ledger.mjs`/`escape-rate-audit.mjs` 输出去重后 `recurrenceHotspots` 与 `typeEscapeInventory` 并在 `close-out-definition`/`dev-loop.md`/`testing.md` 固化双引擎工程纪律；两轮独立只读盲审 APPROVE 0 Blocker；去向 = [Wave 3 实施 Note](../../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md)，卡片见[归档](../_archive/settled_issues/2026-12-05-defense-wave3-six-dim-world-matrix-and-dual-engine-loop.md)。）
 
 （2026-12-05 防线重构 Wave 2 卡已结归档：零改 `vendor/dsh/`、零增门禁，升级 `company-static-audit.mjs` R3/R4/R5 适应度函数与 `static-audit-baselines.json`（锁零 Promise 静默 `.catch`、`src/`/`tests/` 按文件只降不升棘轮、槽位静态 `t` 拦截并现场根治 `StrategyButton`/`CommandScopeHint` 两处生产级 `BUG-483` 同类缺陷、`host` 裸 `node:fs` 与冻结头白名单），`client-css.spec.ts` 落 TSX AST `<Tag>/<Modal>/<HoverCard>` 特异性守卫；新建 `dsh-contract-fixtures.ts` + `dsh-client-contract-fixtures.ts` 与真 `SessionStore`/`SessionProjectionRegistry`/`foldUserQuestions` Producer-Consumer 回归；Top 6 热点 spec `as never + as unknown as` 压降 `199 → 37`（-81.41%）零丢 `BUG-nnn`；两轮独立只读盲审 APPROVE 0 Blocker；去向 = [Wave 2 实施 Note](../../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md)，卡片见[归档](../_archive/settled_issues/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md)。）
 

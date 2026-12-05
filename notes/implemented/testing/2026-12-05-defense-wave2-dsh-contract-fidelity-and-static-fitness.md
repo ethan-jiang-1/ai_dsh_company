@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-[post-ux-bug-leakage-anatomy](../../../_backlog/research/post-ux-bug-leakage-anatomy/README.md) 暴露出近期 P0/P1 逃逸的头号结构根因——「自洽幻觉替身」与静态适应度盲区：
+[post-ux-bug-leakage-anatomy](../../../_backlog/_archive/research/post-ux-bug-leakage-anatomy/README.md) 暴露出近期 P0/P1 逃逸的头号结构根因——「自洽幻觉替身」与静态适应度盲区：
 1. 测试侧累积了大量 `as never` 与 `as unknown as` 类型擦除，把上游不存在的字段（如 `data.callId`、`parentSessionId`、`kind: 'settled'`）或忽略 `this` 的裸函数桩写进绿灯单测，掩盖了 26+ 个与 `vendor/dsh` 真实运行时契约错配的缺陷（含 `BUG-432`、`BUG-473`、`BUG-515`、`BUG-523`、`BUG-526`、`BUG-533`、`BUG-540`）；
 2. [company-static-audit.mjs](../../../checks/lib/company-static-audit.mjs) R4 仅查同步 `try/catch`，漏扫 Promise `.catch(() => {})` / `.catch(() => null)`；R3 未对 `src/` 的 `as unknown as`/`Record<string, unknown>` 与 `tests/` 的 `as never`/`as unknown as` 设棘轮；R5 未封锁槽位 `inject` 返回静态 `t`、`src/host/**` 裸 `node:fs` 扩散与冻结 `.header.cwd`/`.header.agentPreset` 直读；
 3. [client-css.spec.ts](../../../tests/client/ui/client-css.spec.ts) 未拦截用裸单类 `(0,1,0)` 覆写上游 `<Tag>`/`<Modal>`/`<HoverCard>` 样式的空转修复（`BUG-488`）。

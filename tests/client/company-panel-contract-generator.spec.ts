@@ -924,6 +924,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
   clientTest('multi-dimensional world matrix: standard isolation, dual-workspace switch zero bleed, subagent (cwd:undefined + parentId) resilience, and archived filtering', async ({ mock, start }) => {
     const stdId = 'sess-world-std' as SessionId
     const leadA = 'sess-world-lead-a' as SessionId
+    const sibA = 'sess-world-sib-a' as SessionId
+    const blankA = 'sess-world-blank-a' as SessionId
     const subA = 'sess-world-sub-a' as SessionId
     const archA = 'sess-world-arch-a' as SessionId
     const leadB = 'sess-world-lead-b' as SessionId
@@ -931,13 +933,14 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const wsBMarker = 'WORLD_MATRIX_WS_B_DELIVERABLE'
     const archApproval = 'WORLD_ARCHIVED_SHOULD_HIDE'
     const leadAApproval = 'WORLD_LEAD_A_PENDING_APPROVAL'
+    const sibAApproval = 'WORLD_SIBLING_A_PENDING_APPROVAL'
 
     const makeApprovalRecord = (id: string, reason: string) => ({
       seq: 1,
       event: {
         type: 'approval/asked',
         seq: 1,
-        at: Date.now() - 3_000,
+        time: '2026-12-01T10:00:00.000Z',
         data: { id, callId: id, toolName: 'request_signoff', reason },
       },
     })
@@ -948,6 +951,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
           items: [
             { sessionId: stdId, title: 'Plain Standard Chat', cwd: '/tmp/ws-plain', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
             { sessionId: leadA, title: 'Alpha Motion Lead', cwd: '/tmp/ws-alpha', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+            { sessionId: sibA, title: 'Alpha CFO Sibling', cwd: '/tmp/ws-alpha', running: false, blank: false, updatedAt: Date.parse('2026-12-01T09:50:00Z') },
+            { sessionId: blankA, title: 'Alpha Blank Session', cwd: '/tmp/ws-alpha', running: false, blank: true, updatedAt: Date.parse('2026-12-01T09:40:00Z') },
             { sessionId: subA, title: 'VP-Eng Subagent', parentSessionId: leadA, origin: 'subagent', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:01:00Z') },
             { sessionId: archA, title: 'Archived Alpha Session', cwd: '/tmp/ws-alpha', running: false, blank: false, updatedAt: Date.parse('2026-12-01T09:00:00Z') },
             { sessionId: leadB, title: 'Beta Motion Lead', cwd: '/tmp/ws-beta', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
@@ -964,11 +969,13 @@ describe('company panel contract generator (all registered panels × real SlotRe
           if (p.endsWith('startup-options.json')) return ok({ text: JSON.stringify({ productTypes: [], deliveryModes: [] }), eof: true })
           return ok({ text: '', eof: true })
         },
-        'session/page': (req: { address?: { sessionId?: string } }) => {
-          const sid = String(req?.address?.sessionId ?? '')
+        'session/page': (req: { address?: { kind?: string; sessionId?: string; childSessionId?: string } }) => {
+          const sid = String(req?.address?.kind === 'subagent' ? (req.address.childSessionId ?? '') : (req?.address?.sessionId ?? ''))
           if (sid === String(archA)) return ok({ records: [makeApprovalRecord('apr-arch', archApproval)], hasMore: false })
           if (sid === String(leadA)) return ok({ records: [makeApprovalRecord('apr-lead-a', leadAApproval)], hasMore: false })
-          return ok({ records: [], hasMore: false })
+          if (sid === String(sibA)) return ok({ records: [makeApprovalRecord('apr-sib-a', sibAApproval)], hasMore: false })
+          // 0-event blank or empty subagent sessions return real DSH `past cursor -1` wire error (BUG-458).
+          return { ok: false, error: { message: 'session page through seq 9007199254740991 is past cursor -1' } }
         },
         'settings/mutate': ok({
           autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'zh' },
@@ -1014,6 +1021,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     const refStd = await harness.seedSession({ id: stdId, title: 'Plain Standard Chat', cwd: '/tmp/ws-plain', preset: 'standard', retainedMain: true })
     const refLeadA = await harness.seedSession({ id: leadA, title: 'Alpha Motion Lead', cwd: '/tmp/ws-alpha', preset: 'ceo', retainedMain: true })
+    await harness.seedSession({ id: sibA, title: 'Alpha CFO Sibling', cwd: '/tmp/ws-alpha', preset: 'cfo' })
+    await harness.seedSession({ id: blankA, title: 'Alpha Blank Session', cwd: '/tmp/ws-alpha', preset: 'cmo' })
     const refSubA = await harness.seedSession({ id: subA, title: 'VP-Eng Subagent', cwd: undefined, preset: 'vp-eng', parentId: leadA, origin: 'subagent' })
     await harness.seedSession({ id: archA, title: 'Archived Alpha Session', cwd: '/tmp/ws-alpha', preset: 'cfo' })
     const refLeadB = await harness.seedSession({ id: leadB, title: 'Beta Motion Lead', cwd: '/tmp/ws-beta', preset: 'ceo' })
@@ -1034,11 +1043,13 @@ describe('company panel contract generator (all registered panels × real SlotRe
       expect((chromeView.container.textContent ?? '').trim(), `standard session leaked company chrome in ${slot}`).toBe('')
     }
 
-    // 2. HQ main panel excludes standard & archived sessions while showing active company sessions
+    // 2. HQ main panel positively surfaces active workspace pending approvals while excluding standard & archived sessions
     const hqPanel = panels.find(p => p.key === 'dsh-company-pack/hq')!
     const hqView = renderUntypedSlot('main', buildOwnerProps({ panel: hqPanel, sessionId: leadA }), { entryKey: hqPanel.key })
-    await flushMicrotasks(4)
+    await flushMicrotasks(6)
     const hqText = hqView.container.textContent ?? ''
+    expect(hqText, 'HQ must positively surface active company pending approval').toContain(leadAApproval)
+    expect(hqText).not.toContain(archApproval)
     expect(hqText).not.toContain('Plain Standard Chat')
     expect(hqText).not.toContain('Archived Alpha Session')
     assertNoRawI18nKeys(hqText, 'world-matrix HQ zh')
@@ -1060,7 +1071,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
     expect(afterSwitchText).toContain(wsBMarker)
     expect(afterSwitchText, 'ws-alpha deliverable leaked into ws-beta after workspace switch').not.toContain(wsAMarker)
 
-    // 4. Subagent context (cwd: undefined, parentId: leadA): Ops AttentionTab resolves parent workspace, keeps workspace pending, hides archived
+    // 4. Subagent context (cwd: undefined, parentId: leadA): Ops AttentionTab resolves parent workspace,
+    // positively renders sibling pending approval, treats blank `past cursor -1` sibling as clean empty history (BUG-458),
+    // and hides archived session approval (BUG-438)
     const opsPanel = panels.find(p => p.key === 'dsh-company-pack/ops')!
     const opsView = renderUntypedSlot('sidebar.right.pane.tab', buildOwnerProps({ panel: opsPanel, sessionId: subA }), {
       entryKey: opsPanel.key,
@@ -1070,9 +1083,12 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const opsTabs = [...opsView.container.querySelectorAll<HTMLElement>('[role="tab"]')]
     expect(opsTabs.length).toBeGreaterThanOrEqual(4)
     await act(async () => { opsTabs[1]!.click() })
-    await flushMicrotasks(6)
+    await flushMicrotasks(8)
     const subAttentionText = opsView.container.textContent ?? ''
+    expect(subAttentionText, 'subagent main view must positively preserve workspace sibling pending item').toContain(sibAApproval)
     expect(subAttentionText, 'subagent main view must resolve parent workspace (BUG-535)').not.toContain('工作区还没就绪')
+    expect(subAttentionText, 'blank 0-event sibling past cursor -1 must not fail-loud as read error (BUG-458)').not.toContain('历史读不到')
+    expect(subAttentionText, 'approval timestamps must render valid dates (real event.time ISO format)').not.toContain('Invalid Date')
     expect(subAttentionText, 'archived session approval must stay hidden (BUG-438)').not.toContain(archApproval)
     assertNoRawI18nKeys(subAttentionText, 'world-matrix subagent ops zh')
   })

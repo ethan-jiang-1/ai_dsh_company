@@ -29,7 +29,7 @@
  *       `tool-workflow/run-end` (`BUG-456`, `BUG-525`).
  */
 // 负例留证 2026-12-05：临时把 `handbook.ts` `isCompanyPreset` 放宽为放行 `standard` ⇒ D1 矩阵断言立红（`company:handbook` 泄漏到 standard 会话）；临时去掉 `workspace-fence.ts` `working_directory` 越界拒绝 ⇒ D4 `cd outside` 断言立红；临时去掉 `compliance-guards.ts` `toLowerCase()` ⇒ D5 `FINAL.md` 大小写绕过断言立红；恢复后全绿。BUG-470 BUG-523 BUG-527 BUG-528 BUG-529 BUG-536 BUG-543
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +43,7 @@ import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/s
 import type { Agent, Inbox } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { SystemPrompt } from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import { ToolRuntime } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import type {} from '../../../vendor/dsh/packages/deliverables/tool-present/src/types.ts'
 import { CommandId, CommandRuntime } from '../../../vendor/dsh/packages/interaction/commands/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src/index.ts'
 import { apply } from '../../../packages/company-pack/src/index.ts'
@@ -531,29 +532,53 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     expect(prdRes.kind).toBe('success')
     expect(prdRes.text).toContain('sec-motion')
 
+    const deliveryRes = await runCommand('delivery', ' check sec-motion')
+    expect(deliveryRes.kind).toBe('success')
+    expect(deliveryRes.text).toContain('sec-motion')
+
+    const cultRes = await runCommand('cultivation', ' suggest cfo Keep secondary workspace isolated :: Verify secondary workspace margin floor')
+    expect(cultRes.kind).toBe('success')
+    const secCultDir = join(secondaryWs, RUN_BUNDLE_PATHS.records)
+    const bootCultDir = join(bootWs, RUN_BUNDLE_PATHS.records)
+    const secRecords = existsSync(secCultDir) ? readdirSync(secCultDir).filter(f => f.endsWith('.md')) : []
+    const bootRecords = existsSync(bootCultDir) ? readdirSync(bootCultDir).filter(f => f.endsWith('.md')) : []
+    expect(secRecords.length).toBeGreaterThanOrEqual(1)
+    expect(bootRecords).toEqual([])
+
     const delivRes = await runCommand('deliverables', ` audit ${RUN_BUNDLE_PATHS.deliverables}/sec-motion/final.md true`)
     expect(delivRes.kind).toBe('success')
     expect(delivRes.text).toContain('sec-motion')
     expect(delivRes.text).not.toContain('boot-motion')
-    const secCatalogPath = join(secondaryWs, RUN_BUNDLE_PATHS.catalog)
-    expect(existsSync(secCatalogPath)).toBe(true)
-    const secCatalogText = readFileSync(secCatalogPath, 'utf8')
-    expect(secCatalogText).toContain('sec-motion')
-    expect(secCatalogText).not.toContain('boot-motion')
-    const bootCatalogPath = join(bootWs, RUN_BUNDLE_PATHS.catalog)
-    if (existsSync(bootCatalogPath)) {
-      expect(readFileSync(bootCatalogPath, 'utf8')).not.toContain('sec-motion')
-    }
 
     const settingsRes = await runCommand('company-settings', ' set deliveryMode project-services')
     expect(settingsRes.kind).toBe('success')
     expect(existsSync(join(secondaryWs, RUN_BUNDLE_PATHS.startup))).toBe(true)
     expect(existsSync(join(bootWs, RUN_BUNDLE_PATHS.startup))).toBe(false)
 
-    // Subdirectory inside secondaryWs resolves cleanly to secondaryWs (BUG-509), never bootWs
+    // Subdirectory `deliverables/presented` event anchors strictly to secondaryWs ledger/catalog (BUG-509), zero writes to bootWs
     const secSubdir = join(secondaryWs, 'packages', 'sub-app')
     mkdirSync(secSubdir, { recursive: true })
     expect(findCompanyWorkspaceRoot(secSubdir, false)).toBe(canonicalPath(secondaryWs))
+    const secSubSession = ctx.sessions.create(SessionId('d2-sec-subdir'), {
+      meta: { cwd: secSubdir, agentPreset: 'ceo' },
+    })
+    const presentedEvent = secSubSession.append('deliverables/presented', {
+      turn: 1,
+      callId: ToolCallId('d2-pres-1'),
+      files: [{ path: join(secondaryWs, RUN_BUNDLE_PATHS.deliverables, 'sec-motion', 'final.md') }],
+    })
+    ;(ctx as { emit(event: string, ...args: unknown[]): void }).emit('session/event', secSubSession, presentedEvent)
+    await new Promise<void>(resolve => { setTimeout(resolve, 60) })
+
+    const secCatalogPath = join(secondaryWs, RUN_BUNDLE_PATHS.catalog)
+    expect(existsSync(secCatalogPath)).toBe(true)
+    const secCatalog = JSON.parse(readFileSync(secCatalogPath, 'utf8')) as { entries?: Array<{ slug?: string; presented?: boolean }> }
+    expect(secCatalog.entries?.some(e => e.slug === 'sec-motion' && e.presented === true)).toBe(true)
+    expect(secCatalog.entries?.some(e => e.slug === 'boot-motion')).toBe(false)
+    const bootCatalogPath = join(bootWs, RUN_BUNDLE_PATHS.catalog)
+    if (existsSync(bootCatalogPath)) {
+      expect(readFileSync(bootCatalogPath, 'utf8')).not.toContain('sec-motion')
+    }
   })
 
   it('D3 多拓扑（root + subagent + fork + archived）：pulse 跳过 fork 继承前缀、追踪子代理且 workspace_doors 过滤归档会话', async () => {
@@ -606,13 +631,28 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     })
     expect(pulseOf(sub)?.pendingSignoffs).toBe(1)
 
-    // `workspace_doors` filters out archived sessions (BUG-475)
+    // `workspace_doors` populates live door facts via `api-session/added`, positively includes active CEO, and filters out archived CFO (BUG-475)
+    const emitDoor = ctx as { emit(event: string, payload: unknown): void }
+    emitDoor.emit('api-session/added', {
+      sessionId: root.id,
+      cwd: bootWs,
+      running: true,
+      projections: { values: { agentPreset: 'ceo' } },
+    })
+    emitDoor.emit('api-session/added', {
+      sessionId: archivedId,
+      cwd: bootWs,
+      running: false,
+      projections: { values: { agentPreset: 'cfo' } },
+    })
     const rootAgent = await createWorldAgent(ctx, root, { preset: 'ceo', cwd: bootWs })
     await waitTick()
     const doorsRes = await execRealTool(ctx, rootAgent, 'workspace_doors', {})
     expect(doorsRes.isError).toBe(false)
     const doorsText = doorsRes.content.map(c => (c.type === 'text' ? c.text : '')).join('\n')
-    expect(doorsText).not.toContain(String(archivedId))
+    const doorsJson = JSON.parse(doorsText) as { rows?: Array<{ preset?: string; sessionCount?: number }> }
+    expect(doorsJson.rows?.some(r => r.preset === 'ceo' && r.sessionCount === 1)).toBe(true)
+    expect(doorsJson.rows?.some(r => r.preset === 'cfo')).toBe(false)
   })
 
   it('D4 运行期连续热切换：同一会话 ceo → worker-researcher → vp-eng → standard + working_directory cd 越界阻断', async () => {
@@ -751,15 +791,30 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     await apply(corruptCtx, {})
     await waitTick()
     expect(() => assertCompanyWritesAllowed('en')).toThrow(CompanyWriteBlockedError)
+    await corruptCtx.fiber.dispose()
+    activeContexts.pop()
+    unblockCompanyWrites()
+
+    // 6. Contended/lost writer lease (live foreign PID) also activates write-gate -> assertCompanyWritesAllowed() throws (BUG-477 / BUG-529)
+    const leaseWs = initCompanyWorkspace(makeTempDir('world-d5-lease-'))
+    const { ctx: leaseCtx, env: leaseEnv } = await bootHostWorld({ bootWorkspace: leaseWs })
+    writeFileSync(
+      join(leaseEnv.home, 'company-pack.lock'),
+      `${JSON.stringify({ schema: 1, pid: process.ppid, token: 'foreign-writer-token', startedAt: new Date().toISOString() }, null, 2)}\n`,
+    )
+    await apply(leaseCtx, {})
+    await waitTick()
+    expect(() => assertCompanyWritesAllowed('en')).toThrow(CompanyWriteBlockedError)
   })
 
-  it('D6 异常边界输入：null/非对象 JSON 台账 fail-closed、timed 问询 pending:true 跨结果保活、后台 workflow 跨 turn/end 保活', async () => {
+  it('D6 异常边界输入：null/非对象 JSON 台账 fail-closed（含 prd-gate 阻断 present）、timed 问询 pending:true 跨结果保活、后台 workflow 跨 turn/end 保活', async () => {
     const bootWs = initCompanyWorkspace(makeTempDir('world-d6-boot-'))
     const { ctx } = await bootHostWorld({ bootWorkspace: bootWs })
     registerCompanySessionPulse(ctx)
+    registerPrdGate(ctx)
     await waitTick()
 
-    // 1. null / array / scalar JSON ledger inside json-ledger MRD never crashes checkRequirements (BUG-543)
+    // 1. null / array / scalar JSON ledger never crashes checkRequirements AND prd-gate denies `present` fail-closed (BUG-543)
     for (const rawJson of ['null', '[]', '"oops"', '123', '{invalid']) {
       const check = checkRequirements({
         meta: { rel: 'meta.md', text: 'slug: d6-bad-json\nkickoff: 2026-12-05\nnumbering: identity\n' },
@@ -773,6 +828,18 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
       expect(check.ok).toBe(false)
       expect(check.errors.length).toBeGreaterThan(0)
     }
+
+    const badJsonMotionDir = writeDeliverableMotion(bootWs, 'd6-null-mrd', { includeStrs: true, includePrd: true, includeFinal: true })
+    writeFileSync(
+      join(badJsonMotionDir, 'drafts', 'mrd.md'),
+      '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n',
+    )
+    const gateSession = ctx.sessions.create(SessionId('d6-gate-session'), { meta: { cwd: bootWs, agentPreset: 'ceo' } })
+    const gateAgent = await createWorldAgent(ctx, gateSession, { preset: 'ceo', cwd: bootWs })
+    const presentDenied = await execRealTool(ctx, gateAgent, 'present', {
+      files: [{ path: join(badJsonMotionDir, 'final.md') }],
+    })
+    expect(presentDenied.isError).toBe(true)
 
     // 2. Timed ask_user_question (`pending: true`) stays pending across tool/result and settles on user-question-reply (BUG-433)
     const session = ctx.sessions.create(SessionId('d6-session'), { meta: { cwd: bootWs, agentPreset: 'ceo' } })
