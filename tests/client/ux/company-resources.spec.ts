@@ -204,17 +204,24 @@ describe('Wave W2 company resource URIs & views', () => {
     })
     expect(host.textContent).toContain(zh['resource.motion.loading'])
 
-    await act(async () => {
-      root.render(createElement(MotionDossierTab, {
-        sessionId: 's-1' as SessionId,
-        useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
-        useResource: () => ({ status: 'failed' as const, value: undefined, failure: { message: 'boom' } }),
-        openFinal: vi.fn(),
-        openCultivation: vi.fn(),
-        t: makeT(zh),
-      } as unknown as ComponentProps<typeof MotionDossierTab>))
-    })
-    expect(host.textContent).toContain('boom')
+    // BUG-548：失败态携带 CompanyKey，渲染期按当前语言展开（热切 en 后不能再冻结旧语言）。
+    const renderFailedMotion = (t: CompanyT): ReturnType<typeof createElement> => createElement(MotionDossierTab, {
+      sessionId: 's-1' as SessionId,
+      useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
+      useResource: () => ({
+        status: 'failed' as const,
+        value: undefined,
+        failure: { message: zh['resource.motion.notFound'], details: { companyKey: 'resource.motion.notFound' } },
+      }),
+      openFinal: vi.fn(),
+      openCultivation: vi.fn(),
+      t,
+    } as unknown as ComponentProps<typeof MotionDossierTab>)
+    await act(async () => { root.render(renderFailedMotion(makeT(zh))) })
+    expect(host.textContent).toContain(zh['resource.motion.notFound'])
+    await act(async () => { root.render(renderFailedMotion(makeT(en))) })
+    expect(host.textContent).toContain(en['resource.motion.notFound'])
+    expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
 
     const openCult2 = vi.fn()
     await act(async () => {
@@ -423,44 +430,6 @@ describe('Wave W2 company resource URIs & views', () => {
     } finally {
       await mounted.harness.dispose()
     }
-  })
-
-  // 负例留证 2026-12-05：BUG-548 —— 失败文案在 open() 闭包里固化成打开时的语言 ⇒ 热切 en 后正文仍中文；本用例红；provider 带 CompanyKey、渲染期 t 展开后绿。
-  it('BUG-548：失败态按当前语言渲染，热切 en 后不再冻结旧语言', async () => {
-    const address = companyMotionAddress('s-1' as SessionId, 'missing')
-    const failed = {
-      status: 'failed' as const,
-      value: undefined,
-      failure: {
-        isDSHRemoteError: true,
-        name: 'RemoteError',
-        code: 'invalid_argument',
-        message: zh['resource.motion.notFound'],
-        details: { companyKey: 'resource.motion.notFound' },
-      },
-    }
-    const host = document.createElement('div')
-    document.body.append(host)
-    const root = createRoot(host)
-    const render = async (t: CompanyT) => {
-      await act(async () => {
-        root.render(createElement(MotionDossierTab, {
-          sessionId: 's-1' as SessionId,
-          useTabInfo: () => ({ tab: { id: 'tab-m-fail', contentId: address } }),
-          useResource: () => failed,
-          openFinal: vi.fn(),
-          openCultivation: vi.fn(),
-          t,
-        } as unknown as ComponentProps<typeof MotionDossierTab>))
-      })
-    }
-    await render(makeT(zh))
-    expect(host.textContent).toContain(zh['resource.motion.notFound'])
-    await render(makeT(en))
-    expect(host.textContent).toContain(en['resource.motion.notFound'])
-    expect(host.textContent).not.toMatch(/[\u3400-\u9fff]/u)
-    act(() => { root.unmount() })
-    host.remove()
   })
 
   it('registerCompanyResources 协议流覆盖正常聚合、边界告警、非法地址、页签标题与 HMR dispose 零残留', async () => {

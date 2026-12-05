@@ -30,7 +30,7 @@ describe('registerWaveS1Ux 空白会话命令回执（BUG-554）', () => {
           const row = draft.byId['s-blank' as SessionId]
           if (row !== undefined) draft.byId['s-blank' as SessionId] = { ...row, blank: true }
         })
-        const emit = (harness.ctx as unknown as {
+        const emit = (harness.ctx as {
           readonly emit?: (name: string, ...args: readonly unknown[]) => void
         }).emit
         expect(typeof emit).toBe('function')

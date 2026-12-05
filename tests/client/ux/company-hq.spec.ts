@@ -371,6 +371,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       const openResource = vi.fn()
       const openSession = vi.fn()
       const startSession = vi.fn()
+      const toastSource = createCompanyToastSource()
       harness.provideLayout(selectPanel)
       const sidebar = harness.provideSidebarRight({ initialMounted: undefined, onOpenResource: openResource })
       harness.ctx.provide('uiWorkspace', { openSession, startSession } as never)
@@ -389,6 +390,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         handle = registerWaveS3Ux(ctx, {
           attention: createAttentionRegistry(),
           startupStore: createStartupStore(),
+          toastSource,
         })
       })
 
@@ -415,6 +417,17 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       }
       expect(injected.hooks.cultivationRole.getSnapshot()).toBe('vp-eng')
       expect(injected.pageHistory).toBeUndefined()
+      // 负例留证 2026-12-05：BUG-565 —— 零会话 openRoleProfile 先关 HQ 再静默超时、零工作区 startRoleSession 清空主视图；
+      // 下列断言在修复前红（selectPanel 多一次 / Toast 为空），加前置守卫与引导后绿。
+      const panelCallsBefore = selectPanel.mock.calls.length
+      injected.openRoleProfile('vp-eng')
+      expect(selectPanel).toHaveBeenCalledTimes(panelCallsBefore)
+      expect(openResource).not.toHaveBeenCalled()
+      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleProfileNeedSession'])
+      injected.startRoleSession('cfo')
+      expect(selectPanel).toHaveBeenCalledTimes(panelCallsBefore)
+      expect(startSession).not.toHaveBeenCalled()
+      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
       injected.selectSection('ops')
       expect(injected.hooks.hqSection.getSnapshot()).toBe('ops')
       injected.selectCultivationRole('cfo')
@@ -455,51 +468,6 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(harness.slots.entries(COMPANY_HQ_CULTIVATION_SLOT)).toHaveLength(0)
       // Calling openHq after dispose is a safe no-op
       handle.openHq('overview')
-    } finally {
-      await harness.dispose()
-    }
-  })
-
-  // 负例留证 2026-12-05：BUG-565 —— openRoleProfile 零会话仍先 selectPanel(null) 再等 1500ms 超时静默失败、startRoleSession 零工作区直接清空主视图 ⇒ 本用例红；加前置守卫与 Toast 引导后绿。
-  it('BUG-565：零会话 openRoleProfile 与零工作区 startRoleSession 留在 HQ 并给出可读引导，不静默清空主视图', async () => {
-    const harness = await createCompanySlotRuntime('zh')
-    try {
-      const selectPanel = vi.fn()
-      const openResource = vi.fn()
-      const startSession = vi.fn()
-      harness.provideLayout(selectPanel)
-      harness.provideSidebarRight({ initialMounted: 's-ready' as SessionId, onOpenResource: openResource })
-      harness.ctx.provide('uiWorkspace', { openSession: vi.fn(), startSession } as never)
-      harness.remote.provideNamespaces({
-        session: { follow: async function* () {} },
-        workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
-        commands: { execute: async () => ({ ok: true }) },
-      })
-      await harness.runtime.declare({
-        'sidebar.panellist': { kind: 'list', scope: 'root' },
-        main: { kind: 'keyed', scope: 'root' },
-      } as never)
-      const toastSource = createCompanyToastSource()
-      const mounted = await harness.mountPlugin((ctx) => {
-        registerWaveS3Ux(ctx, {
-          attention: createAttentionRegistry(),
-          startupStore: createStartupStore(),
-          toastSource,
-        })
-      })
-      const injected = harness.slotEntries('main')[0]?.inject?.() as {
-        openRoleProfile: (role: string) => void
-        startRoleSession: (role: string) => void
-      }
-      injected.openRoleProfile('vp-eng')
-      expect(selectPanel).not.toHaveBeenCalled()
-      expect(openResource).not.toHaveBeenCalled()
-      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleProfileNeedSession'])
-      injected.startRoleSession('cfo')
-      expect(selectPanel).not.toHaveBeenCalled()
-      expect(startSession).not.toHaveBeenCalled()
-      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
-      await mounted.dispose()
     } finally {
       await harness.dispose()
     }

@@ -753,10 +753,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [workspaceItems, primarySession])
   // BUG-563：活体待办按 HQ 主会话工作区收口，异盘条目不进本盘 HQ（工作区未知时不做假过滤）。
   const scopedLivePendingItems = useMemo(() => {
-    if (primaryCwd === undefined) return livePendingItems
+    if (typeof primaryCwd !== 'string') return livePendingItems
     return livePendingItems.filter((item) => {
       const itemCwd = sessionCwdOf(byId, String(item.sessionId)) ?? item.cwd
-      return itemCwd === undefined || itemCwd === primaryCwd
+      return typeof itemCwd !== 'string' || itemCwd === primaryCwd
     })
   }, [livePendingItems, byId, primaryCwd])
   const sessionList = useMemo(

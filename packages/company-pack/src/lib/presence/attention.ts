@@ -487,7 +487,7 @@ export function pendingQuestions(events: readonly AttentionEventLike[], sessionI
     // ② 定时超时后的延迟回答：`user/message`（`source.kind === 'user-question-reply'` + `source.callId`）；
     // ③ BUG-557：回合结束清算尚未出结果的 `open` 问询（用户中断/异常终止），只留 `continued`。
     if (event.type === 'turn/end') {
-      for (const callId of [...open.keys()]) {
+      for (const callId of open.keys()) {
         if (!continued.has(callId)) open.delete(callId)
       }
       continue

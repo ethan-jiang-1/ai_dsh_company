@@ -280,9 +280,9 @@ export function AttentionTab(props: AttentionTabProps) {
     () => mergeAttention(live, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
       .filter(item => !excludedSet.has(String(item.jumpTo)))
       .filter((item) => {
-        if (item.kind === 'completion' || hostCwd === undefined) return true
+        if (item.kind === 'completion' || typeof hostCwd !== 'string') return true
         const itemCwd = sessionCwdOf(byId, String(item.jumpTo))
-        return itemCwd === undefined || itemCwd === hostCwd
+        return typeof itemCwd !== 'string' || itemCwd === hostCwd
       }),
     [live, ownAsks, events, leadId, history, excludedSet, hostCwd, byId],
   )

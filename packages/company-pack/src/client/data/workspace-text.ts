@@ -190,7 +190,7 @@ interface SessionLineageEntry {
   readonly origin?: unknown
   readonly parentId?: unknown
   readonly parentSessionId?: unknown
-  readonly projectionValues?: Readonly<Record<string, unknown>>
+  readonly projectionValues?: { readonly agentPreset?: unknown }
 }
 
 /** 读会话的父链 id（DSH 真实字段 `parentId`，兼容历史 `parentSessionId`）。 */
@@ -215,7 +215,7 @@ export function expandArchivedSessionIds(
   while (changed) {
     changed = false
     for (const [id, entry] of Object.entries(byId)) {
-      if (entry === undefined || expanded.has(id)) continue
+      if (!entry || expanded.has(id)) continue
       const parentId = parentSessionIdOf(entry)
       if (parentId !== undefined && expanded.has(parentId)) {
         expanded.add(id)
@@ -236,7 +236,7 @@ export function sessionCwdOf(
   while (current !== undefined && !visited.has(current)) {
     visited.add(current)
     const entry = byId[current]
-    if (entry === undefined) return undefined
+    if (!entry) return undefined
     if (typeof entry.cwd === 'string' && entry.cwd !== '') return entry.cwd
     current = parentSessionIdOf(entry)
   }
@@ -292,8 +292,8 @@ export function collectNonCompanySessionIds(
         continue
       }
       const rootId = rootOf(id)
-      const rootPreset = rootId === undefined ? undefined : presetOf(rootId)
-      const companyRoot = typeof rootPreset === 'string' && isRoleId(rootPreset) && (rootId === undefined || !excluded.has(rootId))
+      const rootPreset = rootId !== undefined ? presetOf(rootId) : undefined
+      const companyRoot = typeof rootPreset === 'string' && isRoleId(rootPreset) && (rootId !== undefined && !excluded.has(rootId))
       if (!companyRoot) {
         excluded.add(id)
         changed = true

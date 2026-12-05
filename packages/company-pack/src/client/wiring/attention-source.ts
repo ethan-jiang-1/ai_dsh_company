@@ -257,9 +257,9 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     const baseCwd = baseId === undefined ? undefined : sessionCwdOf(snapshot.byId, baseId)
     return mergeAttention(attention.snapshot(), historical).filter((item) => {
       if (item.kind === 'completion' || excludedIds.has(String(item.jumpTo))) return false
-      if (baseCwd === undefined) return true
+      if (typeof baseCwd !== 'string') return true
       const itemCwd = sessionCwdOf(snapshot.byId, String(item.jumpTo))
-      return itemCwd === undefined || itemCwd === baseCwd
+      return typeof itemCwd !== 'string' || itemCwd === baseCwd
     })
   }
   let cached: readonly AttentionItem[] = computeMerged(readArchivedSet())
