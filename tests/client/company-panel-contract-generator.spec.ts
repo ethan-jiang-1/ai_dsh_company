@@ -29,7 +29,8 @@
  */
 // 负例留证 2026-12-05：向 `company-tab-registration.ts` `baseHubInject` 临时注入静态 `t: data.t`（复现 BUG-483）⇒ 真 `SlotRenderer` 按 `{ ...kit, ...injected }` 覆盖 `kit.t`，`observedT` 在 `zh → en` 热切语言前后引用恒等（`tEn === tZh`），本 generator 立即报红；撤回后全绿。BUG-483
 // 负例留证 2026-12-05：注释 `company-resources.tsx` `setCheckState(null)`（复现 BUG-489）⇒ `mountCounts === 1` 真 `keepMounted` 切动议残留 `CHECK_OK_MOTION_A` 必红；注释 `workspace-text.ts` `loading` 重置 + `DeliverablesTab.tsx` `useEffect([sessionId])`（复现 BUG-394/BUG-517）⇒ 切会话残留 `"motion-a"` 搜索与筛选必红；恢复后全绿。BUG-489 BUG-517
-import { act, createElement, useEffect, type ComponentType } from 'react'
+// 负例留证 2026-12-05：真实 `ResourceRegistry` 管线与升级世界矩阵 —— 撤掉 `motionSlugMatches` 日期前缀归一（BUG-546）或 `translateResourceFailure`（BUG-548）或 `metaFieldOf` 中文键归一（BUG-568）或 `collectNonCompanySessionIds` 父链判根（BUG-558）或 `expandArchivedSessionIds`（BUG-563）或 `canSuggestRoles` 门控（BUG-549）或 `CultivationAdopted` `recordsProblem`（BUG-553）或 `agentTeam.members` 身份覆盖（BUG-555）⇒ 本文件对应扩展断言即红；还原后绿。BUG-546 BUG-548 BUG-549 BUG-553 BUG-555 BUG-558 BUG-563 BUG-568
+import { act, createElement, useCallback, useEffect, useSyncExternalStore, type ComponentType } from 'react'
 import { afterEach, describe, expect } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { LocaleFace } from '@deepseek-ai/dsh-client-ui-slots'
@@ -38,13 +39,20 @@ import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import { bundleRoster, WEB_PROFILE_BUNDLES } from '@deepseek-ai/dsh-client-test-runtime/assembly/bundle-roster'
 import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
-import { zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
+import { en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import {
   companyMotionAddress,
   companyRoleAddress,
   type CompanyMotionResourceData,
   type CompanyRoleResourceData,
 } from '../../packages/company-pack/src/client/ux/company-resources.tsx'
+import {
+  metaFieldOf,
+  metaProblemsOf,
+  normalizeMetaResult,
+  normalizeMetaType,
+  parseMeta,
+} from '../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
 import { RUN_BUNDLE_PATHS } from '../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { assertEnglishUiClean } from '../support/i18n-assertions.ts'
 
@@ -104,6 +112,53 @@ afterEach(async () => {
     await rt.dispose()
   }
 })
+
+/** All DSH client slot names across which company-pack can register contributions. */
+const ALL_COMPANY_SLOT_NAMES = [
+  'sidebar.right.pane.tab',
+  'main',
+  'conversation.input.left',
+  'conversation.composer.dock',
+  'conversation.session.header.utilities',
+  'conversation.composer',
+  'conversation.chat.turnTail',
+  'conversation.chat.commandview',
+  'conversation.chat.assistant-actions',
+  'conversation.user.text.node',
+  'conversation.hero.brand.mark',
+  'sidebar.brand.mark',
+  'sidebar.brand.name',
+  'sidebar.panellist',
+  'sidebar.session.row.leading',
+  'sidebar.session.row.hover',
+  'sidebar.workspaces.session.menu.item',
+  'sidebar.right.pane.tab.title',
+  'sidebar.right.tab.guide.entry',
+  'sidebar.right.tab.menu.item',
+  'sidebar.right.tab.document.actions',
+  'tool.call.toolview',
+  'shell.overlay',
+] as const
+
+function isCompanySlotEntry(entry: StoredSlotEntry): boolean {
+  const key = entry.options.key
+  const id = entry.options.id
+  if (typeof key === 'string' && key.startsWith('dsh-company-pack/')) return true
+  if (typeof id === 'string' && (id.startsWith('company-') || id.startsWith('dsh-company-pack/'))) return true
+  if (entry.locale === 'company') return true
+  return false
+}
+
+/** Dynamically discover ALL company-owned entries across all 23 client slot names. */
+function discoverAllCompanySlotEntries(slots: SlotsRegistry): ReadonlyArray<{ readonly slot: string; readonly entry: StoredSlotEntry }> {
+  const found: Array<{ readonly slot: string; readonly entry: StoredSlotEntry }> = []
+  for (const slot of ALL_COMPANY_SLOT_NAMES) {
+    for (const entry of slots.entries(slot)) {
+      if (isCompanySlotEntry(entry)) found.push({ slot, entry })
+    }
+  }
+  return found
+}
 
 /** Dynamically discover all company-owned panel entries from real booted slots. */
 function discoverCompanyPanels(slots: SlotsRegistry): readonly DiscoveredPanel[] {
@@ -183,6 +238,7 @@ interface PanelMountContext {
     readonly retainedMain?: boolean | undefined
     readonly parentId?: SessionId | undefined
     readonly origin?: 'subagent' | undefined
+    readonly agentTeamMembers?: ReadonlyArray<{ readonly name: string; readonly agentId: string; readonly role?: string }> | undefined
   }) => Promise<ReturnType<SlotTestRuntime['sessions']['retain']>>
   readonly setArchivedIds: (ids: readonly SessionId[]) => Promise<void>
   readonly clearSessions: () => Promise<void>
@@ -232,7 +288,7 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
         } as never, ObservedComp as never)
       }
     },
-    seedSession: async ({ id, title, cwd, preset, retainedMain, parentId, origin }) => {
+    seedSession: async ({ id, title, cwd, preset, retainedMain, parentId, origin, agentTeamMembers }) => {
       await rt.sessions.add({ id })
       await act(async () => {
         rt.sessions.list.update((draft) => {
@@ -258,7 +314,10 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
             ...draft.projectionsBySession,
             [id]: {
               revision: 1,
-              values: { agentPreset: preset, agentTeam: { members: [], tasks: [] } },
+              values: {
+                agentPreset: preset,
+                agentTeam: { members: agentTeamMembers ?? [], tasks: [] },
+              },
             },
           } as typeof draft.projectionsBySession
         })
@@ -860,10 +919,25 @@ describe('company panel contract generator (all registered panels × real SlotRe
     expect(cfoPill, 'HQ cultivation role switcher must expose non-viewer CFO pill').not.toBeNull()
     await act(async () => { cfoPill!.click() })
     await flushMicrotasks()
+    const loadingStrings = [...new Set(
+      [...Object.entries(companyZh), ...Object.entries(companyEn)]
+        .filter(([k, v]) => k.toLowerCase().includes('loading') && /读取中|正在读取|加载中|Loading|Reading/i.test(v))
+        .map(([, v]) => v)
+        .filter(v => !v.includes('{')),
+    )]
+    expect(loadingStrings.length).toBeGreaterThan(0)
+    const assertNotStuckLoading = (text: string, ctxLabel: string): void => {
+      for (const marker of loadingStrings) {
+        expect(text, `${ctxLabel}: stuck on loading placeholder "${marker}" (BUG-553)`).not.toContain(marker)
+      }
+    }
+
     expect(hqView.container.querySelector('[data-hq-cultivation-readonly]'), 'inspecting another role must show read-only banner').not.toBeNull()
+    assertNotStuckLoading(hqView.container.textContent ?? '', 'HQ read-only cultivation zh')
     assertNoRawI18nKeys(hqView.container.textContent ?? '', 'HQ read-only cultivation zh')
     await act(async () => { locale.setLocale('en') })
     await flushMicrotasks()
+    assertNotStuckLoading(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
     assertEnglishUiClean(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
     assertNoRawI18nKeys(hqView.container.textContent ?? '', 'HQ read-only cultivation en')
     await hqHarness.rt.dispose()
@@ -916,34 +990,66 @@ describe('company panel contract generator (all registered panels × real SlotRe
     for (const lang of ['zh', 'en'] as const) {
       await act(async () => { locale.setLocale(lang) })
       await flushMicrotasks()
+      assertNotStuckLoading(archView.container.textContent ?? '', `unreadable archive ${lang}`)
       if (lang === 'en') assertEnglishUiClean(archView.container.textContent ?? '', 'unreadable archive en')
       assertNoRawI18nKeys(archView.container.textContent ?? '', `unreadable archive ${lang}`)
     }
   })
 
-  clientTest('multi-dimensional world matrix: standard isolation, dual-workspace switch zero bleed, subagent (cwd:undefined + parentId) resilience, and archived filtering', async ({ mock, start }) => {
+  clientTest('multi-dimensional world matrix: standard isolation, dual-workspace switch zero bleed, subagent (cwd:undefined + parentId) resilience, and archived filtering · BUG-549 BUG-555 BUG-557 BUG-558 BUG-563', async ({ mock, start }) => {
     const stdId = 'sess-world-std' as SessionId
     const leadA = 'sess-world-lead-a' as SessionId
     const sibA = 'sess-world-sib-a' as SessionId
     const blankA = 'sess-world-blank-a' as SessionId
     const subA = 'sess-world-sub-a' as SessionId
+    const subPresetSubagent = 'sess-world-sub-preset-subagent' as SessionId
     const archA = 'sess-world-arch-a' as SessionId
+    const archSubA = 'sess-world-arch-sub-a' as SessionId
     const leadB = 'sess-world-lead-b' as SessionId
     const wsAMarker = 'WORLD_MATRIX_WS_A_DELIVERABLE'
     const wsBMarker = 'WORLD_MATRIX_WS_B_DELIVERABLE'
     const archApproval = 'WORLD_ARCHIVED_SHOULD_HIDE'
+    const archSubApproval = 'WORLD_ARCHIVED_CHILD_SUBAGENT_HIDE'
+    const abortedAsk = 'WORLD_ABORTED_ASK_SHOULD_CLEAR'
     const leadAApproval = 'WORLD_LEAD_A_PENDING_APPROVAL'
     const sibAApproval = 'WORLD_SIBLING_A_PENDING_APPROVAL'
+    const subPresetApproval = 'WORLD_COMPANY_PARENT_SUBAGENT_MUST_SHOW'
 
-    const makeApprovalRecord = (id: string, reason: string) => ({
-      seq: 1,
+    const makeApprovalRecord = (id: string, reason: string, seq = 1) => ({
+      seq,
       event: {
         type: 'approval/asked',
-        seq: 1,
+        seq,
         time: '2026-12-01T10:00:00.000Z',
         data: { id, callId: id, toolName: 'request_signoff', reason },
       },
     })
+    const makeAbortedAskRecords = (question: string) => ([
+      {
+        seq: 1,
+        event: {
+          type: 'tool/call',
+          seq: 1,
+          at: Date.parse('2026-12-01T09:58:00.000Z'),
+          data: {
+            turn: 1,
+            step: 1,
+            callId: 'call-aborted-ask',
+            name: 'ask_user_question',
+            arguments: JSON.stringify({ questions: [{ question, options: [{ label: 'Yes' }] }] }),
+          },
+        },
+      },
+      {
+        seq: 2,
+        event: {
+          type: 'turn/end',
+          seq: 2,
+          at: Date.parse('2026-12-01T09:59:00.000Z'),
+          data: { turn: 1, reason: { kind: 'interrupted' } },
+        },
+      },
+    ])
 
     mock.load({
       unary: {
@@ -954,7 +1060,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
             { sessionId: sibA, title: 'Alpha CFO Sibling', cwd: '/tmp/ws-alpha', running: false, blank: false, updatedAt: Date.parse('2026-12-01T09:50:00Z') },
             { sessionId: blankA, title: 'Alpha Blank Session', cwd: '/tmp/ws-alpha', running: false, blank: true, updatedAt: Date.parse('2026-12-01T09:40:00Z') },
             { sessionId: subA, title: 'VP-Eng Subagent', parentSessionId: leadA, origin: 'subagent', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:01:00Z') },
+            { sessionId: subPresetSubagent, title: 'Subagent With Subagent Preset', parentSessionId: leadA, origin: 'subagent', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:02:00Z') },
             { sessionId: archA, title: 'Archived Alpha Session', cwd: '/tmp/ws-alpha', running: false, blank: false, updatedAt: Date.parse('2026-12-01T09:00:00Z') },
+            { sessionId: archSubA, title: 'Archived Alpha Child Subagent', parentSessionId: archA, origin: 'subagent', running: false, blank: false, updatedAt: Date.parse('2026-12-01T09:05:00Z') },
             { sessionId: leadB, title: 'Beta Motion Lead', cwd: '/tmp/ws-beta', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
           ],
         }),
@@ -972,8 +1080,10 @@ describe('company panel contract generator (all registered panels × real SlotRe
         'session/page': (req: { address?: { kind?: string; sessionId?: string; childSessionId?: string } }) => {
           const sid = String(req?.address?.kind === 'subagent' ? (req.address.childSessionId ?? '') : (req?.address?.sessionId ?? ''))
           if (sid === String(archA)) return ok({ records: [makeApprovalRecord('apr-arch', archApproval)], hasMore: false })
-          if (sid === String(leadA)) return ok({ records: [makeApprovalRecord('apr-lead-a', leadAApproval)], hasMore: false })
+          if (sid === String(archSubA)) return ok({ records: [makeApprovalRecord('apr-arch-sub', archSubApproval)], hasMore: false })
+          if (sid === String(leadA)) return ok({ records: [...makeAbortedAskRecords(abortedAsk), makeApprovalRecord('apr-lead-a', leadAApproval, 3)], hasMore: false })
           if (sid === String(sibA)) return ok({ records: [makeApprovalRecord('apr-sib-a', sibAApproval)], hasMore: false })
+          if (sid === String(subPresetSubagent)) return ok({ records: [makeApprovalRecord('apr-sub-preset', subPresetApproval)], hasMore: false })
           // 0-event blank or empty subagent sessions return real DSH `past cursor -1` wire error (BUG-458).
           return { ok: false, error: { message: 'session page through seq 9007199254740991 is past cursor -1' } }
         },
@@ -991,6 +1101,43 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const slots = client.ctx.get('slots') as SlotsRegistry
     const locale = client.ctx.get('locale') as LocaleController
     locale.setLocale('zh')
+
+    // 0. Check real booted `inputTriggers` @ role autocomplete blocks `standard` session (BUG-549)
+    const bootedSessions = client.ctx.get('sessions')!
+    const bootedTriggers = client.ctx.get('inputTriggers')!
+    await bootedSessions.refresh()
+    const stdHandle = bootedSessions.retain(stdId, { source: 'mainView' })
+    const leadHandle = bootedSessions.retain(leadA, { source: 'mainView' })
+    await flushMicrotasks(4)
+    if ('update' in bootedSessions.list && typeof bootedSessions.list.update === 'function') {
+      const updateList = bootedSessions.list.update as (
+        fn: (draft: { projectionsBySession: Record<string, { revision: number; values: Record<string, unknown> }> }) => void,
+      ) => void
+      await act(async () => {
+        updateList((draft) => {
+          draft.projectionsBySession = {
+            ...draft.projectionsBySession,
+            [stdId]: { revision: 1, values: { agentPreset: 'standard' } },
+            [leadA]: { revision: 1, values: { agentPreset: 'ceo' } },
+          }
+        })
+      })
+    }
+    const stdScope = bootedSessions.scope(stdId)
+    const leadScope = bootedSessions.scope(leadA)
+    const stdController = stdScope === undefined ? undefined : bootedTriggers.sessionOf(stdScope)
+    const leadController = leadScope === undefined ? undefined : bootedTriggers.sessionOf(leadScope)
+    expect(stdController).toBeDefined()
+    expect(leadController).toBeDefined()
+    stdController!.track('@', 1, { tier: 'plain' }, 1)
+    leadController!.track('@', 1, { tier: 'plain' }, 1)
+    await flushMicrotasks(8)
+    const stdRoleGroup = stdController!.menu.getSnapshot().groups.find(g => g.source === 'company-roles')
+    expect(stdRoleGroup?.items ?? [], 'standard session must receive 0 @ role autocomplete items (BUG-549)').toHaveLength(0)
+    const leadRoleGroup = leadController!.menu.getSnapshot().groups.find(g => g.source === 'company-roles')
+    expect(leadRoleGroup?.items.length ?? 0, 'company CEO session must receive >= 6 @ role autocomplete items').toBeGreaterThanOrEqual(6)
+    stdHandle.release()
+    leadHandle.release()
 
     const panels = discoverCompanyPanels(slots)
     const harness = await createRealRendererHarness(locale)
@@ -1020,11 +1167,20 @@ describe('company panel contract generator (all registered panels × real SlotRe
     }
 
     const refStd = await harness.seedSession({ id: stdId, title: 'Plain Standard Chat', cwd: '/tmp/ws-plain', preset: 'standard', retainedMain: true })
-    const refLeadA = await harness.seedSession({ id: leadA, title: 'Alpha Motion Lead', cwd: '/tmp/ws-alpha', preset: 'ceo', retainedMain: true })
+    const refLeadA = await harness.seedSession({
+      id: leadA,
+      title: 'Alpha Motion Lead',
+      cwd: '/tmp/ws-alpha',
+      preset: 'ceo',
+      retainedMain: true,
+      agentTeamMembers: [{ name: 'vp-eng', agentId: String(subA) }],
+    })
     await harness.seedSession({ id: sibA, title: 'Alpha CFO Sibling', cwd: '/tmp/ws-alpha', preset: 'cfo' })
     await harness.seedSession({ id: blankA, title: 'Alpha Blank Session', cwd: '/tmp/ws-alpha', preset: 'cmo' })
-    const refSubA = await harness.seedSession({ id: subA, title: 'VP-Eng Subagent', cwd: undefined, preset: 'vp-eng', parentId: leadA, origin: 'subagent' })
+    const refSubA = await harness.seedSession({ id: subA, title: 'VP-Eng Subagent', cwd: undefined, preset: 'ceo', parentId: leadA, origin: 'subagent' })
+    await harness.seedSession({ id: subPresetSubagent, title: 'Subagent Preset Child', cwd: undefined, preset: 'subagent', parentId: leadA, origin: 'subagent' })
     await harness.seedSession({ id: archA, title: 'Archived Alpha Session', cwd: '/tmp/ws-alpha', preset: 'cfo' })
+    await harness.seedSession({ id: archSubA, title: 'Archived Alpha Child Subagent', cwd: undefined, preset: 'ceo', parentId: archA, origin: 'subagent' })
     const refLeadB = await harness.seedSession({ id: leadB, title: 'Beta Motion Lead', cwd: '/tmp/ws-beta', preset: 'ceo' })
     await harness.setArchivedIds([archA])
 
@@ -1043,13 +1199,16 @@ describe('company panel contract generator (all registered panels × real SlotRe
       expect((chromeView.container.textContent ?? '').trim(), `standard session leaked company chrome in ${slot}`).toBe('')
     }
 
-    // 2. HQ main panel positively surfaces active workspace pending approvals while excluding standard & archived sessions
+    // 2. HQ main panel positively surfaces active workspace pending approvals while excluding standard, archived, archived-parent subagent, & aborted asks
     const hqPanel = panels.find(p => p.key === 'dsh-company-pack/hq')!
     const hqView = renderUntypedSlot('main', buildOwnerProps({ panel: hqPanel, sessionId: leadA }), { entryKey: hqPanel.key })
     await flushMicrotasks(6)
     const hqText = hqView.container.textContent ?? ''
     expect(hqText, 'HQ must positively surface active company pending approval').toContain(leadAApproval)
+    expect(hqText, 'HQ must preserve company-parent subagent with preset=subagent (BUG-558)').toContain(subPresetApproval)
+    expect(hqText, 'HQ must clear aborted ask_user_question on turn/end (BUG-557)').not.toContain(abortedAsk)
     expect(hqText).not.toContain(archApproval)
+    expect(hqText, 'HQ must exclude child subagent of archived parent (BUG-563)').not.toContain(archSubApproval)
     expect(hqText).not.toContain('Plain Standard Chat')
     expect(hqText).not.toContain('Archived Alpha Session')
     assertNoRawI18nKeys(hqText, 'world-matrix HQ zh')
@@ -1072,8 +1231,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
     expect(afterSwitchText, 'ws-alpha deliverable leaked into ws-beta after workspace switch').not.toContain(wsAMarker)
 
     // 4. Subagent context (cwd: undefined, parentId: leadA): Ops AttentionTab resolves parent workspace,
-    // positively renders sibling pending approval, treats blank `past cursor -1` sibling as clean empty history (BUG-458),
-    // and hides archived session approval (BUG-438)
+    // positively renders sibling & company-parent subagent pending items, treats blank `past cursor -1` sibling as clean empty history (BUG-458),
+    // and hides archived parent + archived child subagent approvals (BUG-438 / BUG-563)
     const opsPanel = panels.find(p => p.key === 'dsh-company-pack/ops')!
     const opsView = renderUntypedSlot('sidebar.right.pane.tab', buildOwnerProps({ panel: opsPanel, sessionId: subA }), {
       entryKey: opsPanel.key,
@@ -1086,41 +1245,182 @@ describe('company panel contract generator (all registered panels × real SlotRe
     await flushMicrotasks(8)
     const subAttentionText = opsView.container.textContent ?? ''
     expect(subAttentionText, 'subagent main view must positively preserve workspace sibling pending item').toContain(sibAApproval)
+    expect(subAttentionText, 'subagent main view must preserve company-parent subagent pending item (BUG-558)').toContain(subPresetApproval)
     expect(subAttentionText, 'subagent main view must resolve parent workspace (BUG-535)').not.toContain('工作区还没就绪')
     expect(subAttentionText, 'blank 0-event sibling past cursor -1 must not fail-loud as read error (BUG-458)').not.toContain('历史读不到')
     expect(subAttentionText, 'approval timestamps must render valid dates (real event.time ISO format)').not.toContain('Invalid Date')
     expect(subAttentionText, 'archived session approval must stay hidden (BUG-438)').not.toContain(archApproval)
+    expect(subAttentionText, 'archived parent child subagent approval must stay hidden (BUG-563)').not.toContain(archSubApproval)
     assertNoRawI18nKeys(subAttentionText, 'world-matrix subagent ops zh')
+
+    // 5. Real PresenceTab & DagTab/DelegationFlowPanel teammate identity from parent `agentTeam.members` overrides inherited `ceo` preset (BUG-555)
+    await act(async () => { opsTabs[0]!.click() })
+    await flushMicrotasks(6)
+    const opsOverviewText = opsView.container.textContent ?? ''
+    expect(opsOverviewText, 'PresenceTab must resolve teammate identity VP-Eng from parent agentTeam.members (BUG-555)').toContain('VP-Eng')
+    expect(opsOverviewText, 'PresenceTab must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
+    await act(async () => { opsTabs[3]!.click() })
+    await flushMicrotasks(6)
+    const opsDagText = opsView.container.textContent ?? ''
+    expect(opsDagText, 'DagTab / DelegationFlow must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
   })
 
-  clientTest('HMR dispose two-halves: all company panels disappear AND neighbor built-in slots remain intact', async ({ mock, start }) => {
+  clientTest('real ResourceRegistry pipeline: date-prefixed slug normalization, legacy Chinese-key meta normalization, and reactive error locale switching · BUG-546 BUG-548 BUG-568', async ({ mock, start }) => {
+    const legacyMetaBody = [
+      'kickoff: 2026-12-01',
+      '类型: 决策',
+      '结果: 已采纳',
+      '一句话结论: LEGACY_CHINESE_META_SUMMARY',
+    ].join('\n')
+    const parsedLegacy = parseMeta(legacyMetaBody)
+    expect(metaProblemsOf(parsedLegacy.fields), 'legacy Chinese-key meta.md must validate cleanly (BUG-568)').toEqual([])
+    const legacyType = normalizeMetaType(metaFieldOf(parsedLegacy.fields, 'type'))
+    const legacyResult = normalizeMetaResult(metaFieldOf(parsedLegacy.fields, 'result'))
+    const legacySummary = metaFieldOf(parsedLegacy.fields, 'summary')
+    expect({ legacyType, legacyResult, legacySummary }).toEqual({
+      legacyType: 'decision',
+      legacyResult: 'accepted',
+      legacySummary: 'LEGACY_CHINESE_META_SUMMARY',
+    })
+
+    const sessId = 'sess-res-real' as SessionId
+    const datedSlug = '2026-12-01-reconciliation-demo'
+    const bareSlug = 'reconciliation-demo'
+    const realCatalogJson = JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-01T10:00:00Z',
+      entries: [
+        {
+          dir: `${RUN_BUNDLE_PATHS.deliverables}/${datedSlug}`,
+          path: `${RUN_BUNDLE_PATHS.deliverables}/${datedSlug}/final.md`,
+          root: RUN_BUNDLE_PATHS.deliverables,
+          slug: datedSlug,
+          kickoff: '2026-12-01',
+          type: legacyType,
+          result: legacyResult,
+          summary: legacySummary,
+          ledgered: true,
+          presented: true,
+          metaProblem: null,
+        },
+      ],
+    })
+    const realLedgerMd = makeLedgerMarkdown(bareSlug, legacySummary)
+
+    mock.load({
+      unary: {
+        'session/list': ok({
+          items: [
+            { sessionId: sessId, title: 'Resource Lead', cwd: '/tmp/ws-res', running: false, blank: false, updatedAt: Date.parse('2026-12-01T10:00:00Z') },
+          ],
+        }),
+        'workspaceFiles/read': (_sessionId: unknown, path: unknown) => {
+          const p = String(path ?? '')
+          if (p.endsWith('deliverables-index.json')) return ok({ text: realCatalogJson, eof: true })
+          if (p.endsWith('motion-ledger.md')) return ok({ text: realLedgerMd, eof: true })
+          if (p.endsWith('final.md')) return ok({ text: '# Final\n\nDATE_PREFIX_BODY_OK', eof: true })
+          return ok({ text: '', eof: true })
+        },
+        'workspaceFiles/list': ok({ entries: [] }),
+        'session/page': ok({ records: [], hasMore: false }),
+        'settings/mutate': ok({
+          autoGenerate: false, ns: 'locale', schema: {}, value: { preference: 'zh' },
+          applies: 'live', secrets: [], revision: 1,
+        }),
+      },
+      stream: { 'session/follow': frames([]) },
+    })
+
+    const client = await start()
+    const slots = client.ctx.get('slots') as SlotsRegistry
+    const locale = client.ctx.get('locale') as LocaleController
+    const resources = client.ctx.get('resources') as {
+      source(address: string): {
+        getSnapshot(): { status: string; value?: unknown; failure?: unknown }
+        subscribe(fn: () => void): () => void
+      }
+    }
+    locale.setLocale('zh')
+
+    const motionPanel = discoverCompanyPanels(slots).find(p => p.key.includes('motion'))!
+    const harness = await createRealRendererHarness(locale)
+    harness.registerPanels([motionPanel])
+    const ref = await harness.seedSession({ id: sessId, title: 'Resource Lead', cwd: '/tmp/ws-res', preset: 'ceo', retainedMain: true })
+
+    const useRealResource = (address: string) => {
+      const src = resources.source(address)
+      const subscribe = useCallback((cb: () => void) => src.subscribe(cb), [src])
+      const getSnapshot = useCallback(() => src.getSnapshot(), [src])
+      return useSyncExternalStore(subscribe, getSnapshot)
+    }
+    const makeRealProps = (address: string): Record<string, unknown> => ({
+      useTabInfo: () => ({
+        tab: { id: 'tab-real-motion', contentId: address },
+        panel: { id: 'sidebar-right' },
+        sidebar: { fullscreen: false },
+      }),
+      useResource: useRealResource,
+    })
+
+    // 1. Bare slug resolves date-prefixed catalog dir via real ResourceRegistry + catalog normalization (BUG-546 / BUG-568)
+    const renderMotion = harness.rt.renderSlot.bind(harness.rt) as (
+      slot: string,
+      ownerProps: Record<string, unknown>,
+      opts: { readonly entryKey: string; readonly session: typeof ref },
+    ) => { container: HTMLElement; update: (ownerProps: Record<string, unknown>, opts: { readonly entryKey: string; readonly session: typeof ref }) => void }
+    const view = renderMotion('sidebar.right.pane.tab', makeRealProps(companyMotionAddress(sessId, bareSlug)), {
+      entryKey: motionPanel.key,
+      session: ref,
+    })
+    await flushMicrotasks(12)
+    const matchedText = view.container.textContent ?? ''
+    expect(matchedText, 'bare slug must resolve date-prefixed deliverable & legacy meta summary (BUG-546 / BUG-568)').toContain('LEGACY_CHINESE_META_SUMMARY')
+    expect(matchedText).toContain('DATE_PREFIX_BODY_OK')
+
+    // 2. Missing resource yields failure in zh, then re-translates reactively on live `zh -> en` switch (BUG-548)
+    view.update(makeRealProps(companyMotionAddress(sessId, 'nonexistent-motion')), {
+      entryKey: motionPanel.key,
+      session: ref,
+    })
+    await flushMicrotasks(10)
+    const zhErrorText = view.container.textContent ?? ''
+    expect(zhErrorText).toContain(companyZh['resource.motion.notFound'])
+    await act(async () => { locale.setLocale('en') })
+    await flushMicrotasks(6)
+    const enErrorText = view.container.textContent ?? ''
+    expect(enErrorText).toContain(companyEn['resource.motion.notFound'])
+    assertEnglishUiClean(enErrorText, 'real ResourceRegistry error switch zh->en (BUG-548)')
+    assertNoRawI18nKeys(enErrorText, 'real ResourceRegistry error switch en')
+  })
+
+  clientTest('HMR dispose two-halves: all company entries across all 23 client slots disappear AND neighbor built-in slots remain intact', async ({ mock, start }) => {
     mock.load({ unary: { 'workspaceFiles/read': ok({ text: '', eof: true }) } })
     const client = await start()
     const slots = client.ctx.get('slots') as SlotsRegistry
 
-    const companyPanelsBefore = discoverCompanyPanels(slots)
-    const neighborRightTabsBefore = slots.entries('sidebar.right.pane.tab')
-      .filter(e => !String(e.options.key ?? '').startsWith('dsh-company-pack/'))
-    const neighborMainBefore = slots.entries('main')
-      .filter(e => !String(e.options.key ?? '').startsWith('dsh-company-pack/'))
+    const allCompanyBefore = discoverAllCompanySlotEntries(slots)
+    const neighborCountsBefore = new Map<string, number>()
+    for (const slotName of ALL_COMPANY_SLOT_NAMES) {
+      const count = slots.entries(slotName).filter(e => !isCompanySlotEntry(e)).length
+      neighborCountsBefore.set(slotName, count)
+    }
+    const totalNeighborsBefore = [...neighborCountsBefore.values()].reduce((a, b) => a + b, 0)
 
-    // fail-closed preconditions: both company and neighbor built-in sets must be non-empty
-    expect(companyPanelsBefore.length).toBeGreaterThanOrEqual(5)
-    expect(neighborRightTabsBefore.length + neighborMainBefore.length, 'must observe non-empty neighbor built-in slots').toBeGreaterThan(0)
+    // fail-closed preconditions: both company and neighbor built-in sets must be non-empty across slots
+    expect(allCompanyBefore.length, 'must discover all company entries across client slots').toBeGreaterThanOrEqual(18)
+    expect(totalNeighborsBefore, 'must observe non-empty neighbor built-in slots').toBeGreaterThan(0)
 
     const companyEntry = [...client.ctx.loader.entries()].find(e => e.options.name === 'dsh-company-pack')
     expect(companyEntry?.fiber).toBeDefined()
     await companyEntry!.fiber!.dispose()
 
-    // Half 1: every company panel contribution is gone
-    expect(discoverCompanyPanels(slots), 'company panels must be 0 after dispose').toEqual([])
+    // Half 1: every company entry across all 23 client slot names is gone
+    expect(discoverAllCompanySlotEntries(slots), 'all company slot entries across all 23 slots must be 0 after dispose').toEqual([])
 
-    // Half 2: neighbor built-in slots are untouched
-    const neighborRightTabsAfter = slots.entries('sidebar.right.pane.tab')
-      .filter(e => !String(e.options.key ?? '').startsWith('dsh-company-pack/'))
-    const neighborMainAfter = slots.entries('main')
-      .filter(e => !String(e.options.key ?? '').startsWith('dsh-company-pack/'))
-    expect(neighborRightTabsAfter.length).toBe(neighborRightTabsBefore.length)
-    expect(neighborMainAfter.length).toBe(neighborMainBefore.length)
+    // Half 2: neighbor built-in slots across all 23 slot names are untouched
+    for (const slotName of ALL_COMPANY_SLOT_NAMES) {
+      const countAfter = slots.entries(slotName).filter(e => !isCompanySlotEntry(e)).length
+      expect(countAfter, `neighbor built-in count in slot "${slotName}" changed on dispose`).toBe(neighborCountsBefore.get(slotName))
+    }
   })
 })
