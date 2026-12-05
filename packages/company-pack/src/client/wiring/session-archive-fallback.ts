@@ -196,6 +196,14 @@ export function createArchiveFallback(deps: ArchiveFallbackDeps): ArchiveFallbac
       pinnedBeforeArchive.delete(id)
     }
 
+    // 撤销窗口外不再有恢复机会：清掉记忆，避免长期运行里按归档会话数无界增长。
+    for (const [id, since] of archivedAt) {
+      if (stamp - since <= RESTORE_WINDOW_MS) continue
+      archivedAt.delete(id)
+      autoSelectedFor.delete(id)
+      pinnedBeforeArchive.delete(id)
+    }
+
     previousArchived = archived
     previousPinned = new Map(sessions.filter(session => !session.archived).map(session => [session.id, pinned.has(session.id)]))
     mainBefore = mainNow

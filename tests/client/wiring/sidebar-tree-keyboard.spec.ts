@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-12-05：撤掉 `installSidebarTreeKeyboard` 的安装（或 `treeKeyAction` 的 ArrowDown 分支）⇒ 本文件 BUG-570 的用例红。BUG-570
 /** 侧栏工作区/会话树与搜索结果的键盘导航（roving tabindex；包内降级，vendor 零改动）。 */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   installSidebarTreeKeyboard,
@@ -121,6 +123,30 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
     dispose()
   })
 
+  it('搜索框按 ↓ 进入结果列表（combobox 惯例），别的输入框不劫持', () => {
+    const input = document.createElement('input')
+    input.placeholder = '搜索会话名称'
+    document.body.append(input)
+    const other = document.createElement('input')
+    other.placeholder = '重命名'
+    document.body.append(other)
+    const tree = document.createElement('div')
+    tree.setAttribute('role', 'tree')
+    const first = document.createElement('div')
+    first.setAttribute('role', 'treeitem')
+    first.className = 'a6BzpG_searchResultRow'
+    tree.append(first)
+    document.body.append(tree)
+    const dispose = installSidebarTreeKeyboard(document, { searchPlaceholder: () => '搜索会话名称' })
+    other.focus()
+    press(other, 'ArrowDown')
+    expect(document.activeElement).toBe(other)
+    input.focus()
+    press(input, 'ArrowDown')
+    expect(document.activeElement).toBe(first)
+    dispose()
+  })
+
   it('非公司侧栏的树（JsonTree/子代理谱系）不被接管', () => {
     const tree = document.createElement('div')
     tree.setAttribute('role', 'tree')
@@ -137,5 +163,15 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
   it('syncRovingTabIndex 对空树返回 undefined、不抛', () => {
     const empty = document.createElement('div')
     expect(syncRovingTabIndex(empty)).toBeUndefined()
+  })
+})
+
+// 负例留证 2026-12-05：删掉 `styles.ts` 的 `:focus-within [class*='_rowActions']` 规则 ⇒ 本条红。BUG-570
+describe('行内动作的键盘显形（BUG-570）', () => {
+  it('styles.ts 钉住焦点环与 :focus-within 显形（vendor 类名按后缀匹配）', () => {
+    const css = readFileSync(join(process.cwd(), 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+    expect(css).toContain("[data-company-kbd-tree] [role='treeitem']:focus-visible")
+    expect(css).toContain("[data-company-kbd-tree] [role='treeitem']:focus-within [class*='_rowActions']")
+    expect(css).toMatch(/\[class\*='_rowActions'\]\s*\{\s*display:\s*inline-flex/)
   })
 })

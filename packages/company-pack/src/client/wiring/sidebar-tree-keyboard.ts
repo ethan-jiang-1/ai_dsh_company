@@ -93,12 +93,19 @@ export function syncRovingTabIndex(tree: Element, preferred?: HTMLElement): HTML
   return roving
 }
 
+/** 安装器依赖（侧栏搜索框的无障碍名/占位文案随语言热切换）。 */
+export interface SidebarTreeKeyboardDeps {
+  /** 侧栏搜索框的占位文案（`workspace` 字典的 `search.placeholder`）；用于把 ↓ 入口限定在它身上。 */
+  readonly searchPlaceholder: () => string
+}
+
 /**
  * 安装侧栏树的键盘导航；返回清理函数（随 fiber dispose 调用）。
  * @param doc - 浏览器 document（测试注入）。
+ * @param deps - 搜索框文案来源（缺省则不接管输入框的 ↓）。
  * @returns 清理函数。
  */
-export function installSidebarTreeKeyboard(doc: Document): () => void {
+export function installSidebarTreeKeyboard(doc: Document, deps: Partial<SidebarTreeKeyboardDeps> = {}): () => void {
   const trees = (): HTMLElement[] => Array.from(doc.querySelectorAll<HTMLElement>('[role="tree"]')).filter(ownedTree)
   const roving = new WeakMap<Element, HTMLElement>()
   const sync = (): void => {
@@ -125,10 +132,28 @@ export function installSidebarTreeKeyboard(doc: Document): () => void {
     syncRovingTabIndex(tree, row)
   }
 
+  /** 搜索框 ↓ 进入结果列表：combobox 惯例，也是「搜索结果可用 ↑↓+Enter 打开」的入口。 */
+  const enterSearchResults = (target: Element): boolean => {
+    if (!(target instanceof HTMLInputElement)) return false
+    const placeholder = deps.searchPlaceholder?.() ?? ''
+    if (placeholder === '' || target.placeholder !== placeholder) return false
+    const tree = doc.querySelector<HTMLElement>('[role="tree"] [class*="_searchResultRow"]')?.closest<HTMLElement>('[role="tree"]')
+    if (tree === null || tree === undefined || !tree.hasAttribute(TREE_MARK)) return false
+    const first = rowsOf(tree)[0]
+    if (first === undefined) return false
+    first.focus()
+    roving.set(tree, first)
+    return true
+  }
+
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return
     const target = event.target
     if (!(target instanceof Element)) return
+    if (event.key === 'ArrowDown' && enterSearchResults(target)) {
+      event.preventDefault()
+      return
+    }
     const row = target.closest<HTMLElement>('[role="treeitem"]')
     // 行内按钮（… 菜单、新建会话）的按键归它自己。
     if (row === null || target !== row) return
@@ -151,13 +176,14 @@ export function installSidebarTreeKeyboard(doc: Document): () => void {
 
   let scheduled = false
   let disposed = false
+  let timer: number | undefined
   const clock = doc.defaultView ?? undefined
   const schedule = (): void => {
     if (scheduled || disposed) return
     scheduled = true
-    const run = (): void => { scheduled = false; if (!disposed) sync() }
+    const run = (): void => { scheduled = false; timer = undefined; if (!disposed) sync() }
     if (clock === undefined) run()
-    else clock.setTimeout(run, 0)
+    else timer = clock.setTimeout(run, 0)
   }
   sync()
   const mutations = clock === undefined ? undefined : new clock.MutationObserver(schedule)
@@ -171,6 +197,7 @@ export function installSidebarTreeKeyboard(doc: Document): () => void {
   doc.addEventListener('keydown', onKeyDown, true)
   return () => {
     disposed = true
+    if (timer !== undefined) clock?.clearTimeout(timer)
     mutations?.disconnect()
     doc.removeEventListener('focusin', onFocusIn, true)
     doc.removeEventListener('keydown', onKeyDown, true)

@@ -90,12 +90,13 @@ export function installDockTabStripInView(doc: Document, win: (Window & typeof g
   // body 的每次 DOM 变更（对话流每个 token）都触发监听——只做一次延后的整类扫描。
   let scheduled = false
   let disposed = false
+  let timer: number | undefined
   const schedule = (): void => {
     if (scheduled || disposed) return
     scheduled = true
-    const run = (): void => { scheduled = false; if (!disposed) observeStrips() }
+    const run = (): void => { scheduled = false; timer = undefined; if (!disposed) observeStrips() }
     if (win === undefined) run()
-    else win.setTimeout(run, 0)
+    else timer = win.setTimeout(run, 0)
   }
   observeStrips()
   const mutations = win === undefined ? undefined : new win.MutationObserver(schedule)
@@ -103,6 +104,7 @@ export function installDockTabStripInView(doc: Document, win: (Window & typeof g
   win?.addEventListener('resize', schedule)
   return () => {
     disposed = true
+    if (timer !== undefined) win?.clearTimeout(timer)
     observer?.disconnect()
     mutations?.disconnect()
     win?.removeEventListener('resize', schedule)

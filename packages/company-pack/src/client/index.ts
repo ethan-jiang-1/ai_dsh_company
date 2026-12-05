@@ -132,7 +132,9 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // BUG-569 右栏页签条只在「活动页签变化」时滚入视野，容器收窄后活动 chip 被裁出可视区。
   ctx.effect(() => installDockTabStripInView(document), 'company: tab strip geometry response (BUG-569)')
   // BUG-570 侧栏工作区/会话树与搜索结果行没有 tabindex / 按键语义，纯键盘不可达。
-  ctx.effect(() => installSidebarTreeKeyboard(document), 'company: sidebar tree keyboard (BUG-570)')
+  ctx.effect(() => installSidebarTreeKeyboard(document, {
+    searchPlaceholder: () => ctx.locale.bind('workspace')('search.placeholder'),
+  }), 'company: sidebar tree keyboard (BUG-570)')
 
   // BUG-572 空白会话上点「新会话」是 no-op，焦点留在按钮上，随后键入被静默丢弃。
   ctx.inject(['sessions'], (scoped) => {
