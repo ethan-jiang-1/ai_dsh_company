@@ -563,7 +563,15 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
       const visit = (node: ts.Node): void => {
         if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
           const tagName = ts.isIdentifier(node.tagName) ? node.tagName.text : ''
-          if (tagName === 'Tag' || tagName === 'Modal' || tagName === 'HoverCard') {
+          if (
+            tagName === 'Tag'
+            || tagName === 'Modal'
+            || tagName === 'HoverCard'
+            || tagName === 'SegmentedControl'
+            || tagName === 'Tabs'
+            || tagName === 'Popover'
+            || tagName === 'Tooltip'
+          ) {
             for (const attr of node.attributes.properties) {
               if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || attr.name.text !== 'className' || attr.initializer === undefined) continue
               const literals: string[] = []
@@ -617,5 +625,75 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
 
     // Real production STYLES must have 0 bare single-class primitive overrides
     expect(findBarePrimitiveOverrideViolations(STYLES, tagClasses, overlayClasses)).toEqual([])
+  })
+
+  // 负例留证 2026-12-05：内联 style={{ position: 'fixed', zIndex: 2000 }} 或 el.style.cssText = 'position:fixed;top:0;color:#fff' 逃过 styles.ts 审计（BUG-551）⇒ findInlineStyleViolations 必红；全局 z-index >= 1000 或 .wk-hub-bar 缺 flex:none / flex-shrink:0 必红。BUG-551 BUG-559
+  it('通用布局与内联样式防逃逸：src/client 禁内联 fixed/hex/高z-index，styles.ts 全量 z-index < 1000 且 flex 头部不可收缩', () => {
+    const findInlineStyleViolations = (file: string, src: string): string[] => {
+      const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, false, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+      const offenders: string[] = []
+      const visit = (node: ts.Node): void => {
+        if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text === 'style' && node.initializer !== undefined) {
+          const raw = src.slice(node.getStart(sf), node.getEnd())
+          if (/position\s*:\s*['"`]fixed['"`]/.test(raw)) offenders.push(`${file}: inline JSX style uses position: fixed`)
+          if (/#[0-9a-fA-F]{3,8}\b/.test(raw)) offenders.push(`${file}: inline JSX style uses raw hex color`)
+          const zMatch = /\bzIndex\s*:\s*(\d+)/.exec(raw)
+          if (zMatch !== null && Number(zMatch[1]) >= 1000) offenders.push(`${file}: inline JSX zIndex >= 1000 (${zMatch[1]})`)
+        }
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left)) {
+          const prop = node.left.name.text
+          if (
+            (prop === 'cssText' || prop === 'position' || prop === 'zIndex')
+            && ts.isPropertyAccessExpression(node.left.expression)
+            && node.left.expression.name.text === 'style'
+          ) {
+            const raw = src.slice(node.getStart(sf), node.getEnd())
+            if (/fixed|#[0-9a-fA-F]{3,8}\b/.test(raw)) offenders.push(`${file}: imperative .style.${prop} sets fixed/hex`)
+            const zMatch = /=\s*['"`]?(\d+)/.exec(raw)
+            if (prop === 'zIndex' && zMatch !== null && Number(zMatch[1]) >= 1000) offenders.push(`${file}: imperative .style.zIndex >= 1000`)
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      ts.forEachChild(sf, visit)
+      return offenders
+    }
+
+    // Negative controls
+    expect(findInlineStyleViolations('bad.tsx', '<div style={{ position: "fixed", top: 0, zIndex: 1200, color: "#fff" }} />')).toHaveLength(3)
+    expect(findInlineStyleViolations('bad.ts', 'el.style.cssText = "position:fixed;top:0;color:#111"')).toHaveLength(1)
+    expect(findInlineStyleViolations('good.tsx', '<span style={{ flex: 1, width: size }} />')).toEqual([])
+
+    const allClientFiles = collect(CLIENT_SRC, '.ts').concat(collect(CLIENT_SRC, '.tsx'))
+    const inlineViolations = allClientFiles.flatMap(file => findInlineStyleViolations(file, readFileSync(file, 'utf8')))
+    expect(inlineViolations).toEqual([])
+
+    // Global z-index ceiling across ALL rules in styles.ts (< 1000, below vendor Modal)
+    const highZ = [...STYLES.matchAll(/\bz-index\s*:\s*(\d+)/g)]
+      .map(m => Number(m[1]))
+      .filter(z => z >= 1000)
+    expect(highZ).toEqual([])
+
+    // Generic flex-column header non-shrink check: any `.wk-<name>-bar` paired with `.wk-<name>-pane` (`display: flex; flex-direction: column`) and `.wk-<name>-body` (`flex: 1`) must declare `flex: none` / `flex-shrink: 0`
+    const findHubHeaderShrinkViolations = (css: string): string[] => {
+      const parsedRules = rules(css)
+      const flexColumnPrefixes = new Set(
+        parsedRules
+          .filter(r => /^\.wk-[a-z0-9-]+-pane$/.test(r.selector) && /\bdisplay\s*:\s*flex\b/.test(r.body) && /\bflex-direction\s*:\s*column\b/.test(r.body))
+          .map(r => r.selector.slice('.wk-'.length, -'-pane'.length)),
+      )
+      const bad: string[] = []
+      for (const r of parsedRules) {
+        const barMatch = /^\.wk-([a-z0-9-]+)-bar$/.exec(r.selector)
+        if (barMatch !== null && flexColumnPrefixes.has(barMatch[1]!) && r.body.includes('display: flex')) {
+          if (!/\bflex\s*:\s*none\b|\bflex-shrink\s*:\s*0\b/.test(r.body)) {
+            bad.push(`${r.selector} inside flex-column .wk-${barMatch[1]!}-pane missing flex:none / flex-shrink:0`)
+          }
+        }
+      }
+      return bad
+    }
+    expect(findHubHeaderShrinkViolations('.wk-hub-pane { display: flex; flex-direction: column; }\n.wk-hub-bar { display: flex; flex-wrap: wrap; }')).toHaveLength(1)
+    expect(findHubHeaderShrinkViolations(STYLES)).toEqual([])
   })
 })

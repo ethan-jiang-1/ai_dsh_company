@@ -586,5 +586,59 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })
     }
+
+    // 6) R5:raw-slot-register, R5:no-client-module-singleton (top-level Map/Set), & R5:no-resource-static-t
+    const badClientSeams = runVirtual(
+      'packages/company-pack/src/client/new-client-seams.ts',
+      `
+        const leakedCache = new Map()
+        const leakedFlags = new Set()
+        const staticLookup = new Set(['a', 'b'])
+        export function wire(scoped: any, ctx: any) {
+          scoped.slots.register({ name: 'main', key: 'k' }, () => null)
+          scoped.resources.register({
+            protocol: 'demo',
+            async *open() {
+              const tLocal = ctx.locale.bind('company')
+              yield { ok: false, error: new Error(tLocal('x')) }
+            },
+          })
+          return { leakedCache, leakedFlags, staticLookup }
+        }
+      `,
+      {
+        baselines: {
+          clientRawSlotRegisterAllowlist: {},
+          clientTopLevelCollectionAllowlist: {},
+        },
+      },
+    )
+    expect(badClientSeams.violations.filter(v => v.rule === 'R5:raw-slot-register')).toHaveLength(1)
+    expect(badClientSeams.violations.filter(v => v.rule === 'R5:no-client-module-singleton')).toHaveLength(1)
+    expect(badClientSeams.violations.filter(v => v.rule === 'R5:no-resource-static-t')).toHaveLength(2)
+
+    const goodClientSeams = runVirtual(
+      'packages/company-pack/src/client/good-client-seams.ts',
+      `
+        const staticLookup = new Set(['a', 'b'])
+        declare function makeResourceFailure(msg: string, key: string): Error
+        export function wire(scoped: any) {
+          scoped.resources.register({
+            protocol: 'demo',
+            async *open() {
+              yield { ok: false, error: makeResourceFailure('not found', 'resource.motion.notFound') }
+            },
+          })
+          return staticLookup
+        }
+      `,
+      {
+        baselines: {
+          clientRawSlotRegisterAllowlist: {},
+          clientTopLevelCollectionAllowlist: {},
+        },
+      },
+    )
+    expect(goodClientSeams.violations).toEqual([])
   })
 })

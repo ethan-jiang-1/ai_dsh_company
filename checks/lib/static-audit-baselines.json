@@ -287,5 +287,18 @@
     "packages/company-pack/src/host/workspace/workspace-doors.ts": 1,
     "packages/company-pack/src/index.ts": 1,
     "packages/company-pack/src/lib/startup/startup-settings.ts": 1
+  },
+  "clientRawSlotRegisterAllowlist": {
+    "packages/company-pack/src/client/index.ts": 8,
+    "packages/company-pack/src/client/tabs/company-tab-registration.ts": 5,
+    "packages/company-pack/src/client/ux/company-resources.tsx": 4,
+    "packages/company-pack/src/client/ux/company-user-text.tsx": 2,
+    "packages/company-pack/src/client/ux/register-s1-ux.ts": 9,
+    "packages/company-pack/src/client/ux/register-s3-ux.ts": 3,
+    "packages/company-pack/src/client/ux/register-s4-ux.ts": 1,
+    "packages/company-pack/src/client/ux/session-chrome.tsx": 2
+  },
+  "clientTopLevelCollectionAllowlist": {
+    "packages/company-pack/src/client/ux/workshop-sessions.ts": 3
   }
 }

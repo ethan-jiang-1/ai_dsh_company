@@ -936,7 +936,20 @@ function hasDeclareModifier(node) {
     && (ts.getModifiers(node)?.some(m => m.kind === ts.SyntaxKind.DeclareKeyword) ?? false)
 }
 
-function checkClientModuleSingletons(sf, relFile, violations) {
+const CLIENT_SLOT_REGISTER_OWNER = 'packages/company-pack/src/client/wiring/company-slot-register.ts'
+
+function isEmptyCollectionCall(expr) {
+  const inner = unwrapSingletonExpr(expr)
+  if (!ts.isNewExpression(inner)) return null
+  if (!ts.isIdentifier(inner.expression)) return null
+  const name = inner.expression.text
+  if (name !== 'Map' && name !== 'Set') return null
+  return (inner.arguments?.length ?? 0) === 0 ? name : null
+}
+
+function checkClientModuleSingletons(sf, relFile, violations, seamState) {
+  let emptyCollectionCount = 0
+  let firstCollectionNode = null
   for (const stmt of sf.statements) {
     if (ts.isExportAssignment(stmt)) {
       const factory = singletonFactoryName(stmt.expression)
@@ -980,6 +993,24 @@ function checkClientModuleSingletons(sf, relFile, violations) {
           message: `Top-level singleton \`${factory}()\` in src/client leaks state across HMR/reload — instantiate inside \`apply(ctx)\` and inject via props/context`,
         })
       }
+      const emptyCollection = isEmptyCollectionCall(decl.initializer)
+      if (emptyCollection !== null) {
+        emptyCollectionCount += 1
+        if (firstCollectionNode === null) firstCollectionNode = decl
+      }
+    }
+  }
+  if (emptyCollectionCount > 0 && seamState?.clientTopLevelCollectionAllowlist !== undefined) {
+    const cap = seamState.clientTopLevelCollectionAllowlist[relFile] ?? 0
+    if (emptyCollectionCount > cap) {
+      const { line, col } = lineOf(sf, firstCollectionNode)
+      violations.push({
+        rule: 'R5:no-client-module-singleton',
+        file: relFile,
+        line,
+        col,
+        message: `Top-level mutable \`new Map()/Set()\` count (${String(emptyCollectionCount)}) exceeds allowlist cap (${String(cap)}; new files must be 0) — instantiate inside \`apply(ctx)\` or \`createScopedStore\``,
+      })
     }
   }
 }
@@ -1018,6 +1049,67 @@ function checkReturnedObjectStaticT(sf, relFile, body, violations) {
 
 const DIRECT_FS_MODULES = new Set(['node:fs', 'node:fs/promises', 'fs', 'fs/promises'])
 
+function checkResourceOpenStaticT(sf, relFile, body, violations) {
+  function isSafeKeyedResourceError(expr) {
+    let cur = unwrapSingletonExpr(expr)
+    if (ts.isCallExpression(cur) && ts.isIdentifier(cur.expression) && cur.expression.text === 'makeResourceFailure') {
+      return cur.arguments.length >= 2
+    }
+    if (ts.isObjectLiteralExpression(cur)) {
+      return cur.properties.some(
+        p => (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p))
+          && ts.isIdentifier(p.name)
+          && (p.name.text === 'companyKey' || p.name.text === 'details'),
+      )
+    }
+    return false
+  }
+  function walkOpen(node) {
+    if (
+      ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && node.expression.name.text === 'bind'
+      && ts.isPropertyAccessExpression(node.expression.expression)
+      && node.expression.expression.name.text === 'locale'
+    ) {
+      const { line, col } = lineOf(sf, node)
+      violations.push({
+        rule: 'R5:no-resource-static-t',
+        file: relFile,
+        line,
+        col,
+        message: 'Resource `open()` must NOT call `locale.bind()` (freezes ResourceRegistry error/title across live `zh ↔ en`, BUG-548) — attach reactive `companyKey` and translate in view component',
+      })
+    }
+    if (ts.isYieldExpression(node) && node.expression !== undefined) {
+      const yielded = unwrapSingletonExpr(node.expression)
+      if (ts.isObjectLiteralExpression(yielded)) {
+        const okProp = yielded.properties.find(
+          p => ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === 'ok',
+        )
+        const errProp = yielded.properties.find(
+          p => (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && ts.isIdentifier(p.name) && p.name.text === 'error',
+        )
+        if (okProp && ts.isPropertyAssignment(okProp) && okProp.initializer.kind === ts.SyntaxKind.FalseKeyword && errProp) {
+          const errVal = ts.isPropertyAssignment(errProp) ? errProp.initializer : errProp.name
+          if (!isSafeKeyedResourceError(errVal)) {
+            const { line, col } = lineOf(sf, errProp)
+            violations.push({
+              rule: 'R5:no-resource-static-t',
+              file: relFile,
+              line,
+              col,
+              message: 'Resource `{ ok: false, error }` must attach a reactive translation key via `makeResourceFailure(msg, key)` (prevents frozen `frame.error` locale, BUG-548)',
+            })
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, walkOpen)
+  }
+  ts.forEachChild(body, walkOpen)
+}
+
 function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
   const isHostNonOwner = (relFile.startsWith('packages/company-pack/src/host/') || relFile === 'packages/company-pack/src/index.ts')
     && relFile !== AGENT_INJECT_OWNER
@@ -1028,11 +1120,13 @@ function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
   if (!isHostNonOwner && !isPackSrc && !isHostIndexSpec) return
 
   if (isClientSrc) {
-    checkClientModuleSingletons(sf, relFile, violations)
+    checkClientModuleSingletons(sf, relFile, violations, seamState)
   }
 
   let headerReadCount = 0
   let headerReadFirstNode = null
+  let rawSlotRegisterCount = 0
+  let rawSlotRegisterFirstNode = null
 
   function visit(node) {
     if (isPackSrc) {
@@ -1058,6 +1152,34 @@ function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
       }
     }
     if (isClientSrc) {
+      if (
+        relFile !== CLIENT_SLOT_REGISTER_OWNER
+        && ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'register'
+        && ts.isPropertyAccessExpression(node.expression.expression)
+        && node.expression.expression.name.text === 'slots'
+      ) {
+        rawSlotRegisterCount += 1
+        if (rawSlotRegisterFirstNode === null) rawSlotRegisterFirstNode = node
+      }
+      if (
+        ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'register'
+        && ts.isPropertyAccessExpression(node.expression.expression)
+        && node.expression.expression.name.text === 'resources'
+        && node.arguments.length >= 1
+        && ts.isObjectLiteralExpression(node.arguments[0])
+      ) {
+        for (const prop of node.arguments[0].properties) {
+          if (ts.isMethodDeclaration(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'open' && prop.body !== undefined) {
+            checkResourceOpenStaticT(sf, relFile, prop.body, violations)
+          } else if (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) && prop.name.text === 'open' && (ts.isArrowFunction(prop.initializer) || ts.isFunctionExpression(prop.initializer))) {
+            checkResourceOpenStaticT(sf, relFile, prop.initializer.body, violations)
+          }
+        }
+      }
       if (
         ts.isCallExpression(node)
         && ts.isPropertyAccessExpression(node.expression)
@@ -1128,6 +1250,20 @@ function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
     ts.forEachChild(node, visit)
   }
   ts.forEachChild(sf, visit)
+
+  if (isClientSrc && rawSlotRegisterCount > 0 && seamState?.clientRawSlotRegisterAllowlist !== undefined) {
+    const cap = seamState.clientRawSlotRegisterAllowlist[relFile] ?? 0
+    if (rawSlotRegisterCount > cap) {
+      const { line, col } = lineOf(sf, rawSlotRegisterFirstNode)
+      violations.push({
+        rule: 'R5:raw-slot-register',
+        file: relFile,
+        line,
+        col,
+        message: `Raw \`slots.register()\` count (${String(rawSlotRegisterCount)}) exceeds allowlist cap (${String(cap)}; new files must be 0) — route through \`registerCompanySlot\` in client/wiring/company-slot-register.ts`,
+      })
+    }
+  }
 
   if (isPackSrc && headerReadCount > 0 && seamState?.frozenHeaderReadAllowlist !== undefined) {
     const cap = seamState.frozenHeaderReadAllowlist[relFile] ?? 0
@@ -1227,6 +1363,8 @@ export function runStaticAudit(root, options = {}) {
   const seamState = baselines === undefined ? undefined : {
     hostDirectFsAllowlist: Array.isArray(baselines.hostDirectFsAllowlist) ? new Set(baselines.hostDirectFsAllowlist) : undefined,
     frozenHeaderReadAllowlist: baselines.frozenHeaderReadAllowlist,
+    clientRawSlotRegisterAllowlist: baselines.clientRawSlotRegisterAllowlist,
+    clientTopLevelCollectionAllowlist: baselines.clientTopLevelCollectionAllowlist,
   }
 
   const seenR1 = new Set()

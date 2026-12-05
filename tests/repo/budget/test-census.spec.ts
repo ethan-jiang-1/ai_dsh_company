@@ -14,7 +14,7 @@ import { consumerCount } from '../../../tools/lib/repo/asset-consumers.mjs'
  *   2026-11-16 面整理：7 件只读分析入口由旧的 observe 目录迁入 probes/analyze（分类变更，
  *   入口总数不变，非能力增长）——探针 cap 59→66 与迁移同 diff；此后新增仍只降不升。
  */
-const MAX_GATES = 75
+const MAX_GATES = 72
 const MAX_SMOKES = 20
 const MAX_PROBES = 6
 
