@@ -80,7 +80,7 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
   })
 
   // 负例留证 2026-12-05：BUG-556 —— openSplitPreset 只看视口宽度并传 preferNewPane ⇒ 上游按真实分栏能力静默降级后第二页签顶掉源页签；本用例红；改用 split() 真实 paneId 落位后绿。
-  it('openSplitPreset 用 split() 的真实新窗格落位目标页签，分不开时保留源页签，quiet 收起', () => {
+  it('BUG-556：openSplitPreset 用 split() 的真实新窗格落位目标页签，分不开时保留源页签，quiet 收起', () => {
     const store = createHubSubViewStore()
     const openTab = vi.fn()
     const toggleExpanded = vi.fn()

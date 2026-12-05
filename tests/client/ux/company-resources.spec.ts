@@ -141,7 +141,7 @@ describe('Wave W2 company resource URIs & views', () => {
     host.remove()
   })
 
-  it('RoleProfileTab 渲染高管档案并支持一键以此角色开会与进入培养（中英文干净）', async () => {
+  it('BUG-548：RoleProfileTab 渲染高管档案、失败态随活体语言重译，并支持一键开会与培养（中英文干净）', async () => {
     const startRoleSession = vi.fn()
     const openCultivation = vi.fn()
     const openMotion = vi.fn()
@@ -204,7 +204,7 @@ describe('Wave W2 company resource URIs & views', () => {
     })
     expect(host.textContent).toContain(zh['resource.motion.loading'])
 
-    // BUG-548：失败态携带 CompanyKey，渲染期按当前语言展开（热切 en 后不能再冻结旧语言）。
+    // 负例留证 2026-12-05：BUG-548 —— 失败文案在 open() 闭包里固化成打开时的语言 ⇒ 热切 en 后正文仍中文；本用例红；provider 带 CompanyKey、渲染期 t 展开后绿。
     const renderFailedMotion = (t: CompanyT): ReturnType<typeof createElement> => createElement(MotionDossierTab, {
       sessionId: 's-1' as SessionId,
       useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: companyMotionAddress('s-1' as SessionId, 'x') } }),
@@ -432,7 +432,7 @@ describe('Wave W2 company resource URIs & views', () => {
     }
   })
 
-  it('registerCompanyResources 协议流覆盖正常聚合、边界告警、非法地址、页签标题与 HMR dispose 零残留', async () => {
+  it('BUG-546：registerCompanyResources 协议流覆盖正常聚合、日期前缀归一、边界告警、非法地址、页签标题与 HMR dispose 零残留', async () => {
     const openCultivation = vi.fn()
     const catalogJson = JSON.stringify({
       schema: 1,

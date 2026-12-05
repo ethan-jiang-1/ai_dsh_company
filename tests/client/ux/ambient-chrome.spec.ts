@@ -98,7 +98,7 @@ describe('CompanyToastOverlay · .set() 状态源与全局通知', () => {
 })
 
 describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
-  it('在公司角色与挂起待办变化时渲染双语状态并响应点击动作', () => {
+  it('在公司角色与挂起待办变化时渲染双语状态并响应点击动作 · BUG-550', () => {
     const reg = createAttentionRegistry()
     const obs = asAttentionObservable(reg)
     const done = reg.begin({ kind: 'approval', sessionId: 's1', id: 'a1', what: 'Signoff', since: 1 })

@@ -81,7 +81,7 @@ function declareWorkspaceFilesNamespace(mock: { load(rules: unknown): unknown })
 const test = createClientTest({ roster, provide: { 'dsh-company-pack': companyClient } })
 
 describe('company client apply through the whole-client tier', () => {
-  test('boots the pack row and registers the three company hubs with keyed slots', async ({ mock, start }) => {
+  test('boots the pack row and registers the three company hubs with keyed slots（含 BUG-544 工坊选项透传）', async ({ mock, start }) => {
     declareWorkspaceFilesNamespace(mock)
     // A1：setLocale 会写 settings/mutate；给 mock 一个最小 namespace view，避免 unmatched。
     mock.load({

@@ -18,7 +18,7 @@ import { createHubSubViewStore } from '../../../packages/company-pack/src/client
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 
 describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
-  it('registers @ role trigger + Alt+Shift+1/2/3 shortcuts and tears all down on dispose()', async () => {
+  it('registers @ role trigger + Alt+Shift+1/2/3 shortcuts and tears all down on dispose() · BUG-549', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
       const openTab = vi.fn((id: string) => {

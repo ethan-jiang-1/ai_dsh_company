@@ -372,18 +372,27 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
   })
 
   // 负例留证 2026-11-28：.wk-session-pulse 沿用反转令牌 --dsw-alias-label-primary、保留 .wk-cultivation-confirm width: 100%、缺 .wk-tag-wrap / .wk-hq-cultivation-chat sticky ⇒ 本用例红；修复后绿。BUG-412 / BUG-413 / BUG-414
-  // 负例留证 2026-12-05：BUG-559/560/561/545/551 —— 去掉 `.wk-hub-bar` 的 `flex: none`（回默认 shrink）或把 `overflow-x` 放回 `[role="tablist"]`、不清空会话槽 flex、删掉 7 处长串断词/trigger 换行、把实例横幅内联样式放回 ⇒ 本用例红；修复后绿。
-  it('BUG-559/560/561/545/551：hub 头部不收缩、tablist 自身不滚动、长串断词、空会话 composer 沉底与实例横幅高对比浮层', () => {
+  // 负例留证 2026-12-05：BUG-559 —— 去掉 `.wk-hub-bar` 的 `flex: none`（回默认 shrink）⇒ 内容多时头部被压扁；本用例红；加 flex:none 后绿。
+  it('BUG-559：hub 头部不参与纵向收缩，不再被 body 盖住二级页签', () => {
     const parsed = rules(STYLES)
     const hubBar = parsed.find(r => r.selector === '.wk-hub-bar')
     expect(hubBar?.body).toContain('flex: none')
     expect(hubBar?.body).not.toContain('overflow-x: auto')
+  })
+
+  // 负例留证 2026-12-05：BUG-560 —— 把 `overflow-x: auto` 放回 `[role="tablist"]` 自身 ⇒ 滑块按 clientWidth 与真实选中项错位；本用例红；抽出滚动壳后绿。
+  it('BUG-560：SegmentedControl 的 tablist 不再自任滚动视口，滚动交给外层壳', () => {
+    const parsed = rules(STYLES)
     const tablistScroll = parsed.find(r => r.selector === '.wk-tablist-scroll')
     expect(tablistScroll?.body).toContain('overflow-x: auto')
     expect(tablistScroll?.body).toContain('min-width: 0')
     const ownTablistScroll = parsed.find(r => r.full.includes('[role="tablist"]') && r.body.includes('overflow-x'))
     expect(ownTablistScroll, '[role="tablist"] 不应再自任横向滚动视口（滑块 100% 参照 clientWidth）').toBeUndefined()
+  })
 
+  // 负例留证 2026-12-05：BUG-561 —— 删掉 7 处长串断词或 `.wk-delegation-trigger` 换行 ⇒ 390px 下卡片横向撑破、状态 Tag 被挤出；本用例红；补齐后绿。
+  it('BUG-561：对话流四类卡片长串断词且 trigger 换行，390px 不溢出', () => {
+    const parsed = rules(STYLES)
     const wrapTargets = [
       '.wk-delegation-role',
       '.wk-delegation-title',
@@ -403,10 +412,18 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     }
     const trigger = parsed.find(r => r.selector === '.wk-delegation-trigger')
     expect(trigger?.body).toContain('flex-wrap: wrap')
+  })
 
+  // 负例留证 2026-12-05：BUG-545 —— 空白培养会话没有 viewArea 时滚动列不压底 ⇒ composer 吸顶、斜杠菜单被夹成 10px；本用例红；`justify-content: flex-end` 后绿。
+  it('BUG-545：空白培养会话的滚动列把 composer 压到底部', () => {
+    const parsed = rules(STYLES)
     const emptySession = parsed.find(r => r.full.includes('.wk-hq-cultivation-chat') && r.full.includes('[data-conversation-scroll]'))
     expect(emptySession?.body, '空白培养会话滚动列需把 composer 座压到底部').toContain('justify-content: flex-end')
+  })
 
+  // 负例留证 2026-12-05：BUG-551 —— 实例横幅把 `position:fixed; top:0` 与低对比旧令牌写在 DOM 内联样式里 ⇒ 遮挡顶栏且对比度 2.75:1；本用例红；迁入 styles.ts 底部浮层后绿。
+  it('BUG-551：实例横幅由 styles.ts 的底部高对比浮层承担', () => {
+    const parsed = rules(STYLES)
     const banner = parsed.find(r => r.selector === '#dsh-instance-guard-banner')
     expect(banner?.body).toContain('position: fixed')
     expect(banner?.body).toContain('bottom:')

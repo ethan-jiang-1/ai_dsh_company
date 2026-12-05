@@ -364,7 +364,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  it('registerWaveS3Ux opens HQ via openHq, wires all HQ actions + delayed sidebarRight mount, and disposes cleanly (HMR)', async () => {
+  // 负例留证 2026-12-05：BUG-547 —— openRoleProfile 忽略 HQ 已解析的 primarySession、回落到 mainView ⇒ 异盘/standard 主视图下打开错盘档案；本用例红；按显式 session 拼资源地址后绿。
+  it('BUG-547：registerWaveS3Ux opens HQ via openHq, wires all HQ actions + delayed sidebarRight mount, and disposes cleanly (HMR)', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
       const selectPanel = vi.fn()
@@ -468,6 +469,52 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(harness.slots.entries(COMPANY_HQ_CULTIVATION_SLOT)).toHaveLength(0)
       // Calling openHq after dispose is a safe no-op
       handle.openHq('overview')
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-05：BUG-565 —— 零会话 openRoleProfile 先关 HQ 再静默超时、零工作区 startRoleSession 直接清空主视图；本用例红；前置守卫 + 引导 Toast 后绿。
+  it('BUG-565：零会话/零工作区时留在 HQ 并给出可读引导，不静默清空主视图', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const selectPanel = vi.fn()
+      const openResource = vi.fn()
+      const startSession = vi.fn()
+      harness.provideLayout(selectPanel)
+      harness.provideSidebarRight({ initialMounted: 's-ready' as SessionId, onOpenResource: openResource })
+      harness.ctx.provide('uiWorkspace', { openSession: vi.fn(), startSession } as never)
+      harness.remote.provideNamespaces({
+        session: { follow: async function* () {} },
+        workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
+        commands: { execute: async () => ({ ok: true }) },
+      })
+      await harness.runtime.declare({
+        'sidebar.panellist': { kind: 'list', scope: 'root' },
+        main: { kind: 'keyed', scope: 'root' },
+      } as never)
+      const toastSource = createCompanyToastSource()
+      const mounted = await harness.mountPlugin((ctx) => {
+        registerWaveS3Ux(ctx, {
+          attention: createAttentionRegistry(),
+          startupStore: createStartupStore(),
+          toastSource,
+        })
+      })
+      const injected = harness.slotEntries('main')[0]?.inject?.() as {
+        openRoleProfile: (role: string) => void
+        startRoleSession: (role: string) => void
+      }
+      // TestWorkspaces 默认 items = [] 且会话表为空：两条入口都必须被守卫拦在 HQ 内。
+      injected.openRoleProfile('vp-eng')
+      expect(selectPanel).not.toHaveBeenCalled()
+      expect(openResource).not.toHaveBeenCalled()
+      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleProfileNeedSession'])
+      injected.startRoleSession('cfo')
+      expect(selectPanel).not.toHaveBeenCalled()
+      expect(startSession).not.toHaveBeenCalled()
+      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
+      await mounted.dispose()
     } finally {
       await harness.dispose()
     }
@@ -2093,7 +2140,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }),
       },
       cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
-      followEvents: (async function* () {}) as never,
+      followEvents: async function* () {},
       readLedger: async () => ({ ok: true as const, text: '' }),
       readCatalog: async () => ({ ok: true as const, text: '' }),
       contextSources: () => ({
@@ -2188,7 +2235,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }),
         },
         cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
-        followEvents: (async function* () {}) as never,
+        followEvents: async function* () {},
         readLedger: async () => ({ ok: true as const, text: '' }),
         readCatalog: async () => ({ ok: true as const, text: '' }),
         pageHistory: async (req: { address: { kind: string; childSessionId?: string }; throughSeq: number }) => {
@@ -2290,7 +2337,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       sessions: { retain, create },
       cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
       cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
-      followEvents: (async function* () {}) as never,
+      followEvents: async function* () {},
       readLedger: async () => ({ ok: true as const, text: '' }),
       readCatalog: async () => ({ ok: true as const, text: '' }),
       contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
