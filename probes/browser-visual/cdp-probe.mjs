@@ -1113,45 +1113,87 @@ try {
         if (segments?.deltaLeft !== null && segments.deltaLeft > 8) layoutFailures.push(`hq-segments ${vp.label} ${theme}: indicator deltaLeft=${String(segments.deltaLeft)} > 8`);
 
         if (vp.label === '1440x900') {
-          const hqTabAudit = await evaluate(`(() => {
-            const buttons = [...document.querySelectorAll('[data-company-hq] [role="tab"]')];
-            const tabs = [];
-            for (const btn of buttons) {
+          const hqTabCount = await evaluate(`document.querySelectorAll('[data-company-hq] [role="tab"]').length`);
+          const hqTabs = [];
+          let cultivationPanelSeen = false;
+          let cultivationComposerVisible = false;
+          for (let idx = 0; idx < (typeof hqTabCount === 'number' ? hqTabCount : 0); idx += 1) {
+            const pre = await evaluate(`(() => {
+              const btn = document.querySelectorAll('[data-company-hq] [role="tab"]')[${idx}];
+              if (!(btn instanceof HTMLElement)) return { label: '', hitOk: false, clicked: false };
               const rect = btn.getBoundingClientRect();
               const cx = Math.round(rect.left + rect.width / 2);
               const cy = Math.round(rect.top + rect.height / 2);
               const hit = document.elementFromPoint(cx, cy);
               const hitOk = rect.width > 0 && rect.height > 0 && hit !== null && (hit === btn || btn.contains(hit) || hit.contains(btn));
               btn.click();
-              const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
-              tabs.push({
+              return {
                 label: (btn.textContent ?? '').trim(),
                 hitOk,
                 hitTag: hit?.tagName ?? null,
                 hitClass: typeof hit?.className === 'string' ? hit.className : null,
                 hitText: (hit?.textContent ?? '').trim().slice(0, 24),
                 rectTop: Math.round(rect.top),
-                docOverflow,
-              });
+                clicked: true,
+              };
+            })()`);
+            const committed = pre?.clicked === true && await waitForCondition(`(() => {
+              const btn = document.querySelectorAll('[data-company-hq] [role="tab"]')[${idx}];
+              if (btn?.getAttribute('aria-selected') !== 'true') return false;
+              const panel = document.querySelectorAll('[data-company-hq] [role="tabpanel"]')[${idx}];
+              return panel !== undefined && panel !== null && !panel.hidden && (panel.textContent ?? '').trim().length > 0;
+            })()`, 2000, 50);
+            if (committed) {
+              const isCult = await evaluate(`document.querySelector('[data-hq-cultivation-role]') !== null`) === true;
+              if (isCult) {
+                cultivationPanelSeen = true;
+                await waitForCondition(`(() => {
+                  const chat = document.querySelector('.wk-hq-cultivation-chat');
+                  if (chat === null) return false;
+                  const target = chat.querySelector('[data-composer-input], .wk-cultivation-compose, .wk-hq-cultivation-empty');
+                  return target !== null && !/Creating|创建中/i.test(chat.textContent ?? '');
+                })()`, 2500, 60);
+              }
             }
-            const cultComposer = document.querySelector('[data-hq-cultivation-role]')?.closest('.wk-hq-body')?.querySelector('.wk-cultivation-compose, [data-composer-input]');
-            const composerRect = cultComposer ? cultComposer.getBoundingClientRect() : null;
-            return {
-              count: buttons.length,
-              tabs,
-              cultivationComposerVisible: composerRect === null || (composerRect.width > 0 && composerRect.bottom <= window.innerHeight + 2),
-            };
-          })()`);
-          layoutChecks.push({ surface: 'hq-tabs', viewport: vp.label, theme, ...(hqTabAudit ?? {}) });
-          if ((hqTabAudit?.count ?? 0) !== 4) {
-            layoutFailures.push(`hq-tabs ${theme}: expected 4 segment buttons, got ${String(hqTabAudit?.count ?? 0)}`);
+            await evaluate(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+            const after = await evaluate(`(() => {
+              const cultChat = document.querySelector('.wk-hq-cultivation-chat');
+              const cultEl = cultChat?.querySelector('[data-composer-input], .wk-cultivation-compose, .wk-hq-cultivation-empty') ?? null;
+              const cultRect = cultEl ? cultEl.getBoundingClientRect() : null;
+              return {
+                docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+                cultVisible: cultRect !== null && cultRect.width > 0 && cultRect.bottom <= window.innerHeight + 2,
+              };
+            })()`);
+            if (cultivationPanelSeen && after?.cultVisible === true) cultivationComposerVisible = true;
+            hqTabs.push({
+              label: pre?.label ?? '',
+              hitOk: Boolean(pre?.hitOk),
+              hitTag: pre?.hitTag ?? null,
+              hitClass: pre?.hitClass ?? null,
+              hitText: pre?.hitText ?? '',
+              rectTop: pre?.rectTop ?? 0,
+              committed,
+              docOverflow: Boolean(after?.docOverflow),
+            });
           }
-          for (const t of hqTabAudit?.tabs ?? []) {
+          const hqTabAudit = {
+            count: typeof hqTabCount === 'number' ? hqTabCount : 0,
+            tabs: hqTabs,
+            cultivationPanelSeen,
+            cultivationComposerVisible: cultivationPanelSeen && cultivationComposerVisible,
+          };
+          layoutChecks.push({ surface: 'hq-tabs', viewport: vp.label, theme, ...hqTabAudit });
+          if (hqTabAudit.count !== 4) {
+            layoutFailures.push(`hq-tabs ${theme}: expected 4 segment buttons, got ${String(hqTabAudit.count)}`);
+          }
+          for (const t of hqTabAudit.tabs) {
             if (!t.hitOk) layoutFailures.push(`hq-tabs ${theme} "${t.label}": elementFromPoint hit-test failed (hit=${String(t.hitTag)}.${String(t.hitClass)}@${String(t.rectTop)})`);
+            if (!t.committed) layoutFailures.push(`hq-tabs ${theme} "${t.label}": tabpanel did not commit after click`);
             if (t.docOverflow) layoutFailures.push(`hq-tabs ${theme} "${t.label}": docOverflow`);
           }
-          if (hqTabAudit?.cultivationComposerVisible !== true) {
-            layoutFailures.push(`hq-tabs ${theme}: cultivation bottom composer overflows viewport`);
+          if (hqTabAudit.cultivationComposerVisible !== true) {
+            layoutFailures.push(`hq-tabs ${theme}: cultivation panel/composer missing or overflows viewport`);
           }
           await sleep(220);
           const hqContrast = await measureContrast(theme);
@@ -1166,6 +1208,7 @@ try {
             layoutFailures.push(`hq-wcag-contrast ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(hqContrast.issues)}`);
           }
           await evaluate(`(() => { document.querySelector('[data-company-hq] [role="tab"]')?.click() })()`);
+          await waitForCondition(`document.querySelector('[data-company-hq] [role="tab"]')?.getAttribute('aria-selected') === 'true'`, 1000, 40);
         }
 
         if (shotDir !== undefined && vp.label === '1440x900' && theme === 'light') {
@@ -1301,9 +1344,14 @@ try {
       // Vendor DOM hook + real keyboard ArrowDown traversal in sidebar tree
       const treePreFocus = await evaluate(`(() => {
         const rowKeys = document.querySelectorAll('[data-row-key]');
-        const firstTreeItem = document.querySelector('[role="treeitem"]');
+        const treeItems = document.querySelectorAll('[role="treeitem"]');
+        const firstTreeItem = treeItems[0];
         if (firstTreeItem instanceof HTMLElement) firstTreeItem.focus();
-        return { rowKeyCount: rowKeys.length, focusedInitial: document.activeElement?.getAttribute('data-row-key') ?? null };
+        return {
+          rowKeyCount: rowKeys.length,
+          treeItemCount: treeItems.length,
+          focusedInitial: document.activeElement?.getAttribute('data-row-key') ?? null,
+        };
       })()`);
       vendorHooks.rowKey = (treePreFocus?.rowKeyCount ?? 0) > 0;
       await handle.pressKey('ArrowDown');
@@ -1312,8 +1360,12 @@ try {
         focusedAfter: document.activeElement?.getAttribute('data-row-key') ?? document.activeElement?.tagName ?? null,
       }))()`);
       layoutChecks.push({ surface: 'sidebar-keyboard-nav', ...(treePreFocus ?? {}), ...(treeAfterArrow ?? {}) });
-      if (treeAfterArrow?.inTree !== true && (treePreFocus?.focusedInitial ?? null) !== null) {
+      if ((treePreFocus?.rowKeyCount ?? 0) === 0 || (treePreFocus?.focusedInitial ?? null) === null) {
+        layoutFailures.push(`sidebar-keyboard-nav: missing focusable [role="treeitem"] in sidebar (rowKeyCount=${String(treePreFocus?.rowKeyCount ?? 0)})`);
+      } else if (treeAfterArrow?.inTree !== true) {
         layoutFailures.push(`sidebar-keyboard-nav: ArrowDown moved focus outside tree (${String(treeAfterArrow?.focusedAfter)})`);
+      } else if ((treePreFocus?.treeItemCount ?? 0) >= 2 && treeAfterArrow?.focusedAfter === treePreFocus?.focusedInitial) {
+        layoutFailures.push(`sidebar-keyboard-nav: ArrowDown failed to advance focus from ${String(treePreFocus?.focusedInitial)}`);
       }
 
       // Mobile 390x844 (Light + Dark) real Active Chat + Settings modal width & Escape dismissal
@@ -1483,22 +1535,40 @@ try {
 
       // Hit-test + click traversal across OpsHub and ArchiveHub sub-tabs (verifies 15 seeded deliverables render without horizontal overflow)
       const traverseHubTabs = async (hubName) => {
-        const tabScan = await evaluate(`(() => {
-          const tabs = [...document.querySelectorAll('.wk-hub-bar [role="tab"]')];
-          const results = [];
-          for (const tab of tabs) {
+        const tabCount = await evaluate(`document.querySelectorAll('.wk-hub-bar [role="tab"]').length`);
+        const results = [];
+        if (typeof tabCount !== 'number' || tabCount === 0) {
+          layoutChecks.push({ surface: `hub-subtabs-${hubName}`, count: 0, results });
+          layoutFailures.push(`hub-subtabs-${hubName}: found 0 tabs in .wk-hub-bar`);
+          return;
+        }
+        for (let idx = 0; idx < tabCount; idx += 1) {
+          const pre = await evaluate(`(() => {
+            const tab = document.querySelectorAll('.wk-hub-bar [role="tab"]')[${idx}];
+            if (!(tab instanceof HTMLElement)) return { label: '', hitOk: false, clicked: false };
             const r = tab.getBoundingClientRect();
             const hit = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
             const hitOk = r.width > 0 && r.height > 0 && hit !== null && (hit === tab || tab.contains(hit) || hit.contains(tab));
             tab.click();
-            const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
-            results.push({ label: (tab.textContent ?? '').trim(), hitOk, docOverflow });
-          }
-          return { count: tabs.length, results };
-        })()`);
-        layoutChecks.push({ surface: `hub-subtabs-${hubName}`, ...(tabScan ?? {}) });
-        for (const r of tabScan?.results ?? []) {
+            return { label: (tab.textContent ?? '').trim(), hitOk, clicked: true };
+          })()`);
+          const committed = pre?.clicked === true && await waitForCondition(`(() => {
+            const tab = document.querySelectorAll('.wk-hub-bar [role="tab"]')[${idx}];
+            if (tab?.getAttribute('aria-selected') !== 'true') return false;
+            const controls = tab.getAttribute('aria-controls');
+            const panel = controls ? document.getElementById(controls) : null;
+            return panel !== null && !panel.hidden && (panel.textContent ?? '').trim().length > 0;
+          })()`, 2000, 50);
+          await evaluate(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+          const after = await evaluate(`({
+            docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+          })`);
+          results.push({ label: pre?.label ?? '', hitOk: Boolean(pre?.hitOk), committed, docOverflow: Boolean(after?.docOverflow) });
+        }
+        layoutChecks.push({ surface: `hub-subtabs-${hubName}`, count: tabCount, results });
+        for (const r of results) {
           if (!r.hitOk) layoutFailures.push(`hub-subtabs-${hubName} "${r.label}": elementFromPoint hit-test failed`);
+          if (!r.committed) layoutFailures.push(`hub-subtabs-${hubName} "${r.label}": tabpanel did not commit after click`);
           if (r.docOverflow) layoutFailures.push(`hub-subtabs-${hubName} "${r.label}": docOverflow`);
         }
       };
@@ -1553,6 +1623,8 @@ try {
           document.execCommand('delete', false);
         }
       })()`);
+    } else {
+      layoutFailures.push('new-session-focus-return: failed to enter Hero blank session');
     }
 
     // Vendor DOM hook heartbeat assertion
