@@ -264,6 +264,11 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         inject: (sessionId: SessionId) => ({
           hooks: { attentionItems: attentionObservable },
           openTab: (tabId: 'company-attention' | 'company-board') => { safeOpenTab(tabId) },
+          // BUG-550：把焦点还给本会话 composer；Menu 的 refocusAfterSelection 只在焦点落在 body/列表内时才抢回锚点。
+          focusComposer: () => {
+            const binding = scoped.sessions.binding(sessionId)
+            binding?.ctx.get('conversation')?.input.for(binding.ctx).focus()
+          },
           onDraftCommand: (cmd: string) => {
             const binding = scoped.sessions.binding(sessionId)
             if (binding !== undefined) {

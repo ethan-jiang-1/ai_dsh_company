@@ -23,8 +23,9 @@ import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace, type AttentionOpenTarget } from '../presence/attention-history.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { makeContextWiring, type ContextWiringScoped } from '../wiring/context-wiring.ts'
-import { archivedSessionIdsFromContext } from '../data/workspace-text.ts'
+import { archivedSessionIdsFromContext, pickCompanySessionTarget } from '../data/workspace-text.ts'
 import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
+import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
 import { companyMotionAddress, companyRoleAddress } from './company-resources.tsx'
 import { asAttentionObservable } from './register-s1-ux.ts'
 import {
@@ -42,6 +43,8 @@ export interface WaveS3Deps {
   readonly startupStore: StartupStore
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  /** 打开失败与零会话引导的全局回执（缺省自建，生产由 S1 共享同一份）。 */
+  readonly toastSource?: CompanyToastSource | undefined
 }
 
 export interface WaveS3Handle {
@@ -60,6 +63,7 @@ function mainViewSessionIdOf(byId: Readonly<Record<string, { readonly id: Sessio
 
 export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Handle {
   const t = ctx.locale.bind(COMPANY_NS)
+  const toastSource = deps.toastSource ?? createCompanyToastSource()
   const hqSectionStore = createHqSectionStore()
   const attentionObservable = asAttentionObservable(deps.attention)
   let openPanelImpl: ((section?: HqSection, options?: { readonly cultivationRole?: RoleId }) => void) | undefined
@@ -86,6 +90,18 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
       const returnToChat = (): void => { scoped.layout.selectPanel(null) }
+      const notifySurfaceError = (error: unknown): void => {
+        const message = error instanceof Error ? error.message : String(error)
+        toastSource.notify(t('toast.surfaceOpenFailed', { message }))
+      }
+      const workspaceItemsOf = (carrier: unknown): readonly unknown[] | undefined => {
+        const face = carrier as {
+          readonly get?: (name: string) => {
+            readonly list?: { readonly getSnapshot?: () => { readonly items?: readonly unknown[] } }
+          } | undefined
+        }
+        return face.get?.('workspaces')?.list?.getSnapshot?.()?.items
+      }
       const contextWiring = makeContextWiring(
         scoped as unknown as ContextWiringScoped,
         leadOf,
@@ -143,26 +159,43 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
               scoped.uiWorkspace.openSession(target)
               scoped.layout.selectPanel(null)
             },
-            startRoleSession: (roleId: RoleId) => {
+            startRoleSession: (roleId: RoleId, workspaceId?: string) => {
+              // BUG-565：零工作区时 startSession(undefined) 会静默清空主视图——先给出可读引导，留在 HQ。
+              const items = workspaceItemsOf(scoped)
+              if (workspaceId === undefined && items !== undefined && items.length === 0) {
+                toastSource.notify(t('toast.roleSessionNeedWorkspace'))
+                return
+              }
               scoped.layout.selectPanel(null)
-              void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId })
+              void scoped.uiWorkspace.startSession(
+                workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+                { agentPreset: roleId },
+              )
             },
-            openRoleProfile: (roleId: RoleId) => {
-              const targetSessionId = Object.values(scoped.sessions.list.getSnapshot().byId).find(
-                s => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0,
-              )?.id
-              openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+            openRoleProfile: (roleId: RoleId, sessionId?: SessionId) => {
+              // BUG-547/565：优先 HQ 解析出的主会话，零会话时不得先关 HQ 再静默超时。
+              const archived = archivedSessionIdsFromContext(ctx)
+              const snapshot = scoped.sessions.list.getSnapshot()
+              const targetSessionId = (sessionId ?? pickCompanySessionTarget(
+                snapshot,
+                { archivedSessionIds: [...archived] },
+              )?.id) as SessionId | undefined
+              if (targetSessionId === undefined) {
+                toastSource.notify(t('toast.roleProfileNeedSession'))
+                return
+              }
+              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
                 scoped.sidebarRight.openResource(companyRoleAddress(roleId, targetSessionId))
-              })
+              }, notifySurfaceError)
             },
             startStarterMotion: (roleId: RoleId, prompt: string) => {
               scoped.layout.selectPanel(null)
               void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId, prompt, whenDraftExists: 'replace' })
             },
             openMotion: (sessionId: SessionId, slug: string) => {
-              openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
                 scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
-              })
+              }, notifySurfaceError)
             },
             sessions: scoped.sessions,
             cultivationFiles,
@@ -173,9 +206,9 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             contextSources: contextWiring.contextSources,
             openContext: contextWiring.openContext,
             openFinal: (sessionId: SessionId, path: string) => {
-              openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
                 scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
-              })
+              }, notifySurfaceError)
             },
             pageHistory: typeof scoped.remote.session.page === 'function'
               ? asSessionPageFace(scoped.remote.session.page)

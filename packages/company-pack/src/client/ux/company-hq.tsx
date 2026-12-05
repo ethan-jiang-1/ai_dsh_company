@@ -155,8 +155,8 @@ export interface CompanyHqInjected {
   readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
   readonly returnToChat: () => void
   readonly openSession: (target: AttentionOpenTarget) => void
-  readonly startRoleSession?: ((roleId: RoleId) => void) | undefined
-  readonly openRoleProfile?: ((roleId: RoleId) => void) | undefined
+  readonly startRoleSession?: ((roleId: RoleId, workspaceId?: string) => void) | undefined
+  readonly openRoleProfile?: ((roleId: RoleId, sessionId?: SessionId) => void) | undefined
   readonly startStarterMotion?: ((roleId: RoleId, prompt: string) => void) | undefined
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   readonly sessions: ISessions
@@ -659,6 +659,21 @@ function noopUseCultivationRole<S>(sel: (value: RoleId | null) => S): S {
   return sel(null)
 }
 
+interface WorkspaceItemFace {
+  readonly workspaceId?: unknown
+  readonly sessionIds?: readonly unknown[] | undefined
+}
+
+const EMPTY_WORKSPACE_ITEMS: readonly WorkspaceItemFace[] = []
+
+/** 读工作区清单：HQ 直渲染/单测可能不提供 `useWorkspaces`，缺省空表而不是崩溃。 */
+function useWorkspaceItems(hook: unknown): readonly WorkspaceItemFace[] {
+  if (typeof hook !== 'function') return EMPTY_WORKSPACE_ITEMS
+  const select = hook as (sel: (state: { readonly items?: readonly WorkspaceItemFace[] }) => unknown) => unknown
+  const items = select(state => state.items ?? EMPTY_WORKSPACE_ITEMS)
+  return Array.isArray(items) ? items as readonly WorkspaceItemFace[] : EMPTY_WORKSPACE_ITEMS
+}
+
 /** 梦之队全局总部主面板（`main` keyed 槽；W3 960px 居中旗舰布局）。 */
 export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
@@ -700,6 +715,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const requestedCultivationRole = useCultivationRole(value => value)
   const livePendingItems = useAttentionItems(value => value)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
+  const workspaceItems = useWorkspaceItems(useWorkspaces)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
   const [createdCount, setCreatedCount] = useState(0)
@@ -725,6 +741,14 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     pinnedSessionIdRef.current = primarySession.id
   }
   const primaryCwd = primarySession?.cwd
+  // BUG-547/565：HQ 已锚定 primarySession，其工作区必须随「以此角色开会」一起下发，
+  // 否则主视图停在异盘时会新开在错误工作区；零工作区由 S3 守卫阻止清空主视图。
+  const primaryWorkspaceId = useMemo(() => {
+    if (primarySession === undefined) return undefined
+    const id = String(primarySession.id)
+    const hit = workspaceItems.find(item => item.sessionIds?.some(sid => String(sid) === id))
+    return typeof hit?.workspaceId === 'string' ? hit.workspaceId : undefined
+  }, [workspaceItems, primarySession])
   const sessionList = useMemo(
     () => rawSummaryList.filter(item => (
       !knownCultivationIds.has(String(item.id))
@@ -1092,7 +1116,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 size="sm"
                                 variant="primary"
                                 data-hq-start-role={roleId}
-                                onClick={() => { startRoleSession?.(roleId) }}
+                                onClick={() => { startRoleSession?.(roleId, primaryWorkspaceId) }}
                               >
                                 {t('hq.execStartSession')}
                               </Button>
@@ -1100,7 +1124,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                 size="sm"
                                 variant="ghost"
                                 data-hq-role-profile={roleId}
-                                onClick={() => { openRoleProfile?.(roleId) }}
+                                onClick={() => { openRoleProfile?.(roleId, primarySession?.id) }}
                               >
                                 {t('hq.execViewProfile')}
                               </Button>

@@ -159,6 +159,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
   const identityStore = createCompanyIdentityStore()
   const deliverablesFocusStore = createDeliverablesFocusStore()
   const composeIntentStore = createComposeIntentStore()
+  // 全局 Toast 由 S1 与 S3 共享（S3 的 565 引导/打开失败回执与 S1 同一条通道）。
+  const s1ToastSource = createCompanyToastSource()
 
   // 驾驶舱①·远端事件观察者（跨会话、实时）：user-questions/request（待答问询）与
   // approval/request（待批审批；切片二落地前不会触发，管线先行）。⚠ 只登记、**永远委托**
@@ -170,7 +172,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerSidebarIdentity(ctx, identityStore)
 
-  const s3 = registerWaveS3Ux(ctx, { attention, startupStore, composeIntentStore, deliverablesFocusStore })
+  const s3 = registerWaveS3Ux(ctx, { attention, startupStore, composeIntentStore, deliverablesFocusStore, toastSource: s1ToastSource })
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => { s3.openHq('strategy') })
 
@@ -243,7 +245,6 @@ export async function apply(ctx: ClientContext): Promise<void> {
     })
   })
 
-  const s1ToastSource = createCompanyToastSource()
   registerWaveS1Ux(ctx, {
     attention,
     attentionObservable: switchableAttention,
@@ -264,7 +265,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
     composeIntentStore,
     toastSource: s1ToastSource,
     attentionObservable: switchableAttention,
-    openHq: (section) => { s3.openHq(section) },
+    // BUG-544：必须透传第二参 options，否则「培养此角色」的 cultivationRole 在装配层被静默丢弃。
+    openHq: (section, options) => { s3.openHq(section, options) },
   })
 }
 

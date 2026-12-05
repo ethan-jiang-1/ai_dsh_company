@@ -114,6 +114,8 @@ function readCompanyRole(raw: unknown): RoleId | null {
 
 export interface MotionDockInjected extends AttentionObservableInjected, TabOpenerInjected {
   readonly onDraftCommand: (cmd: string) => void
+  /** 选中检核命令后把键盘焦点还给本会话 composer（BUG-550：上游 Menu 会抢回菜单锚点）。 */
+  readonly focusComposer?: (() => void) | undefined
 }
 
 export type MotionCommandDockProps =
@@ -136,6 +138,7 @@ export function MotionCommandDock({
   useAttentionItems,
   openTab,
   onDraftCommand,
+  focusComposer,
   t,
 }: MotionCommandDockProps): ReactNode {
   const [open, setOpen] = useState(false)
@@ -166,6 +169,8 @@ export function MotionCommandDock({
       next = `${cmd}${trimmed}`
     }
     inputActions.setDraft(next)
+    // 同步（非微任务）还焦点：Menu 的 refocusAfterSelection 只在 active 为 body/列表内时才抢回锚点。
+    focusComposer?.()
     onDraftCommand(cmd)
   }
 

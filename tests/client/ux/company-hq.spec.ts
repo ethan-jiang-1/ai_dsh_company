@@ -37,6 +37,7 @@ import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { registerWaveS1Ux } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
+import { createCompanyToastSource } from '../../../packages/company-pack/src/client/ux/company-toast.tsx'
 import { cultivationCopyFor } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { contextPayloadText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-context.ts'
 import { CultivationCompose } from '../../../packages/company-pack/src/client/cultivation/CultivationCompose.tsx'
@@ -405,12 +406,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         selectCultivationRole: (role: string | null) => void
         returnToChat: () => void
         openSession: (sessionId: SessionId) => void
-        startRoleSession: (role: string) => void
+        startRoleSession: (role: string, workspaceId?: string) => void
         startStarterMotion: (role: string, prompt: string) => void
         openMotion: (sessionId: SessionId, slug: string) => void
         openFinal: (sessionId: SessionId, path: string) => void
         pageHistory?: unknown
-        openRoleProfile: (role: string) => void
+        openRoleProfile: (role: string, sessionId?: SessionId) => void
       }
       expect(injected.hooks.cultivationRole.getSnapshot()).toBe('vp-eng')
       expect(injected.pageHistory).toBeUndefined()
@@ -420,16 +421,13 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(injected.hooks.cultivationRole.getSnapshot()).toBe('cfo')
       injected.openSession('s-open' as SessionId)
       expect(openSession).toHaveBeenCalledWith('s-open')
-      injected.startRoleSession('cfo')
+      // BUG-565 正向面：HQ 下发了工作区时 startRoleSession 仍按既有契约开会（零工作区才拦截）。
+      injected.startRoleSession('cfo', 'ws-1')
       injected.startStarterMotion('cfo', 'start')
       expect(startSession).toHaveBeenCalledTimes(2)
 
       // Exercise delayed sidebarRight.mounted subscription path (BUG-393)
-      injected.openRoleProfile('cfo')
-      expect(openResource).not.toHaveBeenCalled()
-      sidebar.setMounted('s-open' as SessionId)
-      expect(openResource).toHaveBeenCalledTimes(1)
-      // Also exercise immediate mounted path with both non-mainView (retainedBy=undefined) and active mainView sessions
+      // BUG-547/565：openRoleProfile 现在优先消费 HQ 显式下发的 primarySession；零会话会引导而不关 HQ。
       const sOther = await harness.sessions.add({ id: 's-other' as SessionId })
       const sMain = await harness.sessions.add({ id: 's-open' as SessionId })
       act(() => {
@@ -440,7 +438,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           if (item !== undefined) draft.byId[sMain] = { ...item, retainedBy: { mainView: 1 } }
         })
       })
-      injected.openRoleProfile('ceo')
+      injected.openRoleProfile('cfo', sMain)
+      expect(openResource).not.toHaveBeenCalled()
+      sidebar.setMounted('s-open' as SessionId)
+      expect(openResource).toHaveBeenCalledTimes(1)
+      injected.openRoleProfile('ceo', sMain)
       injected.openMotion(sMain, 'm1')
       injected.openFinal(sMain, 'kb/a.md')
       expect(openResource).toHaveBeenCalledTimes(4)
@@ -451,6 +453,51 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(harness.slots.entries(COMPANY_HQ_CULTIVATION_SLOT)).toHaveLength(0)
       // Calling openHq after dispose is a safe no-op
       handle.openHq('overview')
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-05：BUG-565 —— openRoleProfile 零会话仍先 selectPanel(null) 再等 1500ms 超时静默失败、startRoleSession 零工作区直接清空主视图 ⇒ 本用例红；加前置守卫与 Toast 引导后绿。
+  it('BUG-565：零会话 openRoleProfile 与零工作区 startRoleSession 留在 HQ 并给出可读引导，不静默清空主视图', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      const selectPanel = vi.fn()
+      const openResource = vi.fn()
+      const startSession = vi.fn()
+      harness.provideLayout(selectPanel)
+      harness.provideSidebarRight({ initialMounted: 's-ready' as SessionId, onOpenResource: openResource })
+      harness.ctx.provide('uiWorkspace', { openSession: vi.fn(), startSession } as never)
+      harness.remote.provideNamespaces({
+        session: { follow: async function* () {} },
+        workspaceFiles: { read: async () => ({ ok: true, value: { text: '', eof: true } }) },
+        commands: { execute: async () => ({ ok: true }) },
+      })
+      await harness.runtime.declare({
+        'sidebar.panellist': { kind: 'list', scope: 'root' },
+        main: { kind: 'keyed', scope: 'root' },
+      } as never)
+      const toastSource = createCompanyToastSource()
+      const mounted = await harness.mountPlugin((ctx) => {
+        registerWaveS3Ux(ctx, {
+          attention: createAttentionRegistry(),
+          startupStore: createStartupStore(),
+          toastSource,
+        })
+      })
+      const injected = harness.slotEntries('main')[0]?.inject?.() as {
+        openRoleProfile: (role: string) => void
+        startRoleSession: (role: string) => void
+      }
+      injected.openRoleProfile('vp-eng')
+      expect(selectPanel).not.toHaveBeenCalled()
+      expect(openResource).not.toHaveBeenCalled()
+      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleProfileNeedSession'])
+      injected.startRoleSession('cfo')
+      expect(selectPanel).not.toHaveBeenCalled()
+      expect(startSession).not.toHaveBeenCalled()
+      expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
+      await mounted.dispose()
     } finally {
       await harness.dispose()
     }
@@ -1086,11 +1133,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     const startEngBtn = host.querySelector('[data-hq-start-role="vp-eng"]') as HTMLButtonElement
     act(() => { startEngBtn.click() })
-    expect(startRoleSession).toHaveBeenCalledWith('vp-eng')
+    expect(startRoleSession).toHaveBeenCalledWith('vp-eng', undefined)
 
     const profileCfoBtn = host.querySelector('[data-hq-role-profile="cfo"]') as HTMLButtonElement
     act(() => { profileCfoBtn.click() })
-    expect(openRoleProfile).toHaveBeenCalledWith('cfo')
+    expect(openRoleProfile).toHaveBeenCalledWith('cfo', undefined)
 
     const firstStarter = host.querySelector('[data-hq-starter-launch]') as HTMLButtonElement
     act(() => { firstStarter.click() })

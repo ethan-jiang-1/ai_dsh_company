@@ -106,6 +106,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const onDraftCommand = vi.fn()
     const notifyDraft = vi.fn()
     const setDraft = vi.fn()
+    const focusComposer = vi.fn()
     const tZh = makeT(zh)
     const tEn = makeT(en)
 
@@ -153,6 +154,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         useAttentionItems: useHookFrom(obs),
         openTab,
         onDraftCommand,
+        focusComposer,
         t: tZh,
       })),
       createElement(ComposerStatusPill, statusPillProps({
@@ -174,8 +176,11 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     }
 
     expect(container.textContent).toContain('待办 1')
+    // 负例留证 2026-12-05：BUG-550 —— 去掉 MotionCommandDock 的 focusComposer 调用 ⇒ 插入命令后焦点留在菜单锚点（真浏览器连续键入被吞），本断言红；恢复后绿。
     pickMenuItem('[data-company-checks-menu]', zh['dock.action.req'])
     expect(setDraft).toHaveBeenCalledWith('/req check ')
+    expect(focusComposer).toHaveBeenCalledTimes(1)
+    expect(setDraft.mock.invocationCallOrder[0]).toBeLessThan(focusComposer.mock.invocationCallOrder[0]!)
     expect(onDraftCommand).toHaveBeenCalledWith('/req check ')
     pickMenuItem('[data-company-checks-menu]', zh['dock.action.prd'])
     expect(setDraft).toHaveBeenCalledWith('/prd check ')
@@ -192,7 +197,9 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     })
     const checksBtn = container.querySelector('[data-company-checks-menu]') as HTMLButtonElement | null
     expect(checksBtn?.querySelector('span[aria-hidden="true"]')?.textContent).toBe('▾')
+    expect(focusComposer).toHaveBeenCalledTimes(3)
     pickMenuItem('[data-company-checks-menu]', zh['dock.action.attention'].replace('{count}', '1'))
+    expect(focusComposer).toHaveBeenCalledTimes(3)
     const composerBtn = container.querySelector('[data-company-composer-dock] button, [data-company-composer-dock] [role="button"]') as HTMLElement | null
     act(() => { composerBtn?.click() })
     expect(openTab).toHaveBeenCalledWith('company-attention')

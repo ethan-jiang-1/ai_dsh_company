@@ -618,6 +618,13 @@ describe('company client apply through the whole-client tier', () => {
         ;(resInj.openCultivation as ((c?: { filePath?: string }) => void) | undefined)?.()
         try { (resInj.startRoleSession as ((r: string) => void) | undefined)?.('cfo') } catch { /* ok */ }
       }
+      // 负例留证 2026-12-05：BUG-544 —— client/index.ts 的 W2 openHq 只转发 section（丢弃 options）⇒ 本断言红：
+      // 资源页签「培养此角色」带 roleId 的 openCultivation 必须把 HQ 工坊的 cultivationRole 切到该角色。
+      const hqMainEntry = slots.entries('main').find(e => e.options.key === COMPANY_HQ_PANEL_ID)
+      const roleTabEntry = resourceTabs.find(e => e.options.key === ROLE_TAB_ID)
+      ;(roleTabEntry?.inject?.(sessionId) as { openCultivation?: (roleId?: string) => void } | undefined)?.openCultivation?.('vp-eng')
+      const hqHandle = hqMainEntry?.inject?.() as { hooks?: { cultivationRole?: { getSnapshot(): unknown } } } | undefined
+      expect(hqHandle?.hooks?.cultivationRole?.getSnapshot()).toBe('vp-eng')
       // BUG-469：仅剩已归档会话时，经资源页签触发 openCultivation 须弹需要会话提示而非向 HQ 注入孤立意图
       const wsService = (client.ctx as unknown as {
         get?: (name: string) => { list?: { getSnapshot?: () => { archivedSessionIds?: readonly string[] } } }
