@@ -413,3 +413,211 @@ test('fetchLiveBlackbox 与 diagnose-probe --live（含 HTTP 快照拉取与 404
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pack.lock 识别、.1 轮转与 >2MiB 日志 tail、--live --strict 与参数防吞、孤儿 dshPid 优雅 SIGTERM、client.js 解构 fetch 与清理', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-regressions-'))
+  const homeA = join(dir, 'home-a')
+  const homeB = join(dir, 'home-b')
+  mkdirSync(join(homeA, 'sessions', 'ws-a', 'sess-big'), { recursive: true })
+  mkdirSync(join(homeA, 'logs'), { recursive: true })
+  mkdirSync(join(homeA, 'tmp', 'window'), { recursive: true })
+  mkdirSync(join(homeB, 'sessions', 'ws-b', 'sess-b'), { recursive: true })
+
+  // 1. 无监听端口的 dsh 进程，传入 expected url 时必须返回 false；同时跨 homeB 进程不得冒充 homeA
+  const lockB = join(homeB, 'sessions', 'ws-b', 'sess-b', 'session.lock')
+  writeFileSync(lockB, '', 'utf8')
+  const silentScript = `
+    import { openSync } from 'node:fs'
+    openSync(${JSON.stringify(lockB)}, 'r+')
+    console.log('READY_SILENT')
+    setInterval(() => {}, 1000)
+  `
+  const silentChild = spawn(process.execPath, ['-e', silentScript, '--', 'dsh', 'web', '--home', homeB], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  // 等待 silentChild 打印 READY_SILENT
+  await new Promise((resolveReady, rejectReady) => {
+    let out = ''
+    const timer = setTimeout(() => rejectReady(new Error(`silent child timeout: ${out}`)), 8_000)
+    silentChild.stdout.on('data', (c) => {
+      out += String(c)
+      if (out.includes('READY_SILENT')) { clearTimeout(timer); resolveReady() }
+    })
+  })
+
+  try {
+    assert.equal(verifyPidIsDshInstance(silentChild.pid, { home: homeB, url: 'http://127.0.0.1:59998/?token=t' }), false)
+    assert.equal(verifyPidIsDshInstance(silentChild.pid, { home: homeA }), false)
+
+    // 2. company-pack.lock 关闭 fd 后（无 session.lock），findLiveHomeHolders 仍需从 lease 识别该 DSH 持锁进程
+    const leaseHolderScript = `
+      import { createServer } from 'node:http'
+      const s = createServer((_q, r) => r.end('ok'))
+      s.listen(0, '127.0.0.1', () => console.log('LISTENING:' + s.address().port))
+      process.on('SIGTERM', () => { console.log('GOT_SIGTERM'); s.close(); process.exit(0) })
+    `
+    const leaseChild = spawn(process.execPath, ['-e', leaseHolderScript, '--', 'dsh', 'web'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let leaseOut = ''
+    leaseChild.stdout.on('data', (c) => { leaseOut += String(c) })
+    try {
+      const leasePort = await waitForListeningPort(leaseChild)
+      writeFileSync(join(homeA, 'company-pack.lock'), JSON.stringify({
+        schema: 1,
+        pid: leaseChild.pid,
+        token: 'tok-lease',
+        startedAt: new Date().toISOString(),
+      }), 'utf8')
+
+      const leaseScan = findLiveHomeHolders(homeA)
+      assert.equal(leaseScan.available, true)
+      const leaseHit = leaseScan.holders.find(h => h.pid === leaseChild.pid)
+      assert.ok(leaseHit, 'expected findLiveHomeHolders to detect closed-fd company-pack.lock holder')
+      assert.equal(leaseHit.hasCompanyLease, true)
+
+      // 3. .1 轮转黑匣子衔接 + >2MiB 大 session 日志尾部摘要
+      writeFileSync(
+        join(homeA, 'logs', 'dev-blackbox.jsonl.1'),
+        [1, 2, 3].map(n => JSON.stringify({ source: 'host', ts: `2026-12-05T08:00:0${String(n)}Z`, level: 'warn', name: 'old', message: `rotated-${String(n)}` })).join('\n') + '\n',
+        'utf8',
+      )
+      writeFileSync(
+        join(homeA, 'logs', 'dev-blackbox.jsonl'),
+        `${JSON.stringify({ source: 'client', ts: '2026-12-05T08:00:04Z', kind: 'ui-alert', message: 'latest-4' })}\n`,
+        'utf8',
+      )
+      const filler = JSON.stringify({ type: 'tool/result', data: { output: 'x'.repeat(2048) } }) + '\n'
+      const tailEvents = [
+        JSON.stringify({ type: 'user/message', data: { message: { source: { kind: 'user' }, content: [{ type: 'text', text: '大日志最后指令 {"api_key":"secret_big"}' }] } } }),
+        JSON.stringify({ type: 'turn/end', data: { reason: { kind: 'error_aborted' } } }),
+      ].join('\n') + '\n'
+      writeFileSync(
+        join(homeA, 'sessions', 'ws-a', 'sess-big', 'session.v4.jsonl'),
+        filler.repeat(1150) + tailEvents,
+        'utf8',
+      )
+
+      const liveRes = spawnSync(
+        process.execPath,
+        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--home', homeA, '--limit', '5', '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+      )
+      assert.equal(liveRes.status, 0, liveRes.stderr)
+      const liveReport = JSON.parse(liveRes.stdout)
+      assert.equal(liveReport.blackboxLogTail.length, 4)
+      assert.equal(liveReport.blackboxLogTail[0].message, 'rotated-1')
+      const bigSess = liveReport.recentSessions.find(s => s.sessionId === 'sess-big')
+      assert.ok(bigSess, 'expected sess-big in recentSessions')
+      assert.ok(String(bigSess.lastHumanText).includes('大日志最后指令'))
+      assert.ok(!String(bigSess.lastHumanText).includes('secret_big'))
+      assert.equal(bigSess.lastErrorText, 'error_aborted')
+
+      // 4. diagnose-probe 参数缺失/冲突 fail-loud & --live --strict 在 lsof EPERM 下退出 1
+      const badFlag = spawnSync(
+        process.execPath,
+        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--limit', '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 5_000 },
+      )
+      assert.equal(badFlag.status, 2)
+      const conflictFlag = spawnSync(
+        process.execPath,
+        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--tree', '--home', homeA],
+        { cwd: ROOT, encoding: 'utf8', timeout: 5_000 },
+      )
+      assert.equal(conflictFlag.status, 2)
+
+      const shimDir = join(dir, 'lsof-shim')
+      mkdirSync(shimDir, { recursive: true })
+      const lsofShim = join(shimDir, 'lsof')
+      writeFileSync(lsofShim, '#!/bin/sh\necho "lsof: Operation not permitted" >&2\nexit 1\n', 'utf8')
+      chmodSync(lsofShim, 0o755)
+      const strictEperm = spawnSync(
+        process.execPath,
+        [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--strict', '--home', homeA],
+        { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${shimDir}:${process.env.PATH ?? ''}` }, timeout: 10_000 },
+      )
+      assert.equal(strictEperm.status, 1)
+
+      // 5. window --stop 在 state.pid 已死而 dshPid 存活时，应直接发 SIGTERM 优雅停止（< 2.5s），不卡 5s
+      writeFileSync(windowStatePath(homeA), JSON.stringify({
+        ...buildInstanceRecord({
+          repoRoot: ROOT,
+          home: homeA,
+          url: `http://127.0.0.1:${String(leasePort)}/?token=tok-win`,
+          pid: 999_999_992,
+        }),
+        dshPid: leaseChild.pid,
+      }), 'utf8')
+      const t0 = Date.now()
+      const winStop = spawnSync(
+        process.execPath,
+        [join(ROOT, 'tools/dev/window.mjs'), '--home', homeA, '--stop'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+      )
+      const elapsed = Date.now() - t0
+      assert.equal(winStop.status, 0, winStop.stderr)
+      assert.ok(elapsed < 3_000, `expected fast SIGTERM stop (<3s), got ${String(elapsed)}ms`)
+      await sleep(100)
+      assert.ok(leaseOut.includes('GOT_SIGTERM'), 'expected dshPid to receive SIGTERM instead of blind SIGKILL')
+    } finally {
+      try { leaseChild.kill('SIGKILL') } catch { /* exited */ }
+    }
+
+    // 6. client.js：JSON 密钥脱敏、解构 fetch 调用不要求 this === win、characterData toast 捕获、dispose 清 title 与全局
+    const vm = await import('node:vm')
+    const clientCode = readFileSync(join(ROOT, 'tools/dev/dev-tab-diag/client.js'), 'utf8')
+    const observers = []
+    const origFetch = async function (input) {
+      if (this !== win) throw new TypeError('Illegal invocation')
+      return new Response(String(input), { status: 500 })
+    }
+    const doc = {
+      title: '测试页',
+      baseURI: 'http://127.0.0.1:59251/',
+      body: { nodeType: 1 },
+      querySelector: () => ({ nodeType: 1 }),
+    }
+    const win = {
+      location: { port: '59251', pathname: '/sessions/s-c', search: '' },
+      fetch: origFetch,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+    let loadedMod
+    const sandbox = {
+      globalThis: null,
+      window: win,
+      document: doc,
+      URL,
+      URLSearchParams,
+      MutationObserver: class {
+        constructor(cb) { this.cb = cb; observers.push(this) }
+        observe() {}
+        disconnect() {}
+      },
+      __ModuleLoader__: { load(entry) { loadedMod = entry.factory() } },
+    }
+    sandbox.globalThis = sandbox
+    vm.runInNewContext(clientCode, sandbox)
+    const disposers = []
+    loadedMod.apply({ effect(fn) { const d = fn(); if (typeof d === 'function') disposers.push(d) } })
+
+    const detachedFetch = win.fetch
+    await detachedFetch('http://127.0.0.1:59251/api/rpc', { method: 'POST' })
+    const textNodeParent = { nodeType: 1, getAttribute: k => (k === 'role' ? 'alert' : null), className: 'toast', textContent: '{"api_key":"client_secret_9"}' }
+    observers[0].cb([{ type: 'characterData', target: { nodeType: 3, parentElement: textNodeParent }, addedNodes: [] }])
+
+    const evs = sandbox.__DSH_DEV_DIAG__.events()
+    assert.equal(evs.length, 2)
+    assert.equal(evs[1].kind, 'ui-alert')
+    assert.ok(!evs[1].message.includes('client_secret_9'))
+
+    for (const d of disposers) d()
+    assert.equal(doc.title, '测试页')
+    assert.equal(sandbox.__DSH_DEV_DIAG__, undefined)
+  } finally {
+    try { silentChild.kill('SIGKILL') } catch { /* exited */ }
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

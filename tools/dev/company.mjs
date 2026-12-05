@@ -206,7 +206,7 @@ if (mode === 'tarball') {
   }
 }
 if (stopHoldersMode) {
-  const res = await stopHomeDshHolders({ home })
+  const res = await stopHomeDshHolders({ home, excludePids: [process.pid] })
   if (!res.available) {
     console.warn(`company(dev): --stop-home-holders 降级（lsof 不可用：${String(res.error ?? 'unknown')}）`)
   }

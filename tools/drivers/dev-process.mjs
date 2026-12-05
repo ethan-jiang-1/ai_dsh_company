@@ -6,28 +6,37 @@
  * tools/lib/core/dev-instance.mjs。
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
 import {
+  COMPANY_LEASE_STALE_MS,
+  classifyHomeArgInCommand,
   evaluateDshOpenNames,
   extractExpectedPort,
   formatLiveProbeText,
   isPermissionError,
   matchesDshCommandLine,
+  openNamesTouchForeignDshLock,
+  openNamesTouchHome,
   parseListeningPortsByPid,
   parseLsofFieldNames,
   readHomeInstanceLedgers,
   redactDiagText,
+  resolvePhysicalPath,
 } from '../lib/core/dev-instance.mjs'
 import { devHomeStatus } from '../lib/core/runtime-home.mjs'
 import { pickSessionLog } from '../lib/session/session-log-generation.mjs'
 import { zstdText } from './zstd.mjs'
 
-function runCmdSafe(bin, args) {
+function runCmdSafe(bin, args, extraEnv) {
   try {
     return {
       ok: true,
-      stdout: execFileSync(bin, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+      stdout: execFileSync(bin, args, {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        ...(extraEnv ? { env: { ...process.env, ...extraEnv } } : {}),
+      }),
       stderr: '',
       eperm: false,
       error: undefined,
@@ -45,10 +54,43 @@ function runCmdSafe(bin, args) {
   }
 }
 
+/** `lsof` 找不到任何符合条件句柄时会以退出码 1 返回空 stdout+stderr；只有权限拒绝/缺失/报错才算不可用。 */
+function isLsofUnavailable(res) {
+  return !res.ok && res.stdout === '' && (
+    res.eperm || res.stderr !== '' || /command not found|ENOENT/i.test(String(res.error ?? ''))
+  )
+}
+
 function queryListeningPorts() {
   const res = runCmdSafe('lsof', ['-iTCP', '-sTCP:LISTEN', '-P', '-n', '-Fn'])
   if (!res.ok) return new Map()
   return parseListeningPortsByPid(res.stdout)
+}
+
+function processStartMatches(pid, startedAt, maxDiffMs = COMPANY_LEASE_STALE_MS) {
+  const startedMs = typeof startedAt === 'number'
+    ? startedAt
+    : (typeof startedAt === 'string' ? Date.parse(startedAt) : Number.NaN)
+  if (!Number.isFinite(startedMs)) return false
+  const res = runCmdSafe('ps', ['-p', String(pid), '-o', 'lstart='], { LC_ALL: 'C' })
+  if (!res.ok) return false
+  const lstartMs = Date.parse(res.stdout.trim())
+  if (!Number.isFinite(lstartMs)) return false
+  return Math.abs(lstartMs - startedMs) <= maxDiffMs
+}
+
+function pidMatchesLiveLedgerForHome(pid, absHome) {
+  const ledgers = readHomeInstanceLedgers(absHome)
+  for (const entry of ledgers) {
+    if (entry.pid !== pid && entry.dshPid !== pid) continue
+    const port = extractExpectedPort(entry.url)
+    if (port === undefined) continue
+    const listenRes = runCmdSafe('lsof', ['-p', String(pid), '-a', '-iTCP', '-sTCP:LISTEN', '-P', '-n', '-Fn'])
+    if (listenRes.ok && (parseListeningPortsByPid(listenRes.stdout).get(pid) ?? []).includes(port)) {
+      return true
+    }
+  }
+  return false
 }
 
 /**
@@ -57,7 +99,7 @@ function queryListeningPorts() {
  * 回退至 `lsof` 打开句柄（目标 `DSH_HOME` / `vendor/dsh`）与监听端口校验。
  *
  * @param {unknown} pid
- * @param {{ home?: string, url?: string }} [context]
+ * @param {{ home?: string, url?: string, startedAt?: string | number, knownOpenNames?: readonly string[] }} [context]
  * @returns {boolean}
  */
 export function verifyPidIsDshInstance(pid, context = {}) {
@@ -70,15 +112,37 @@ export function verifyPidIsDshInstance(pid, context = {}) {
     }
   }
 
+  const expectedPort = extractExpectedPort(context.url)
   const psRes = runCmdSafe('ps', ['-p', String(pid), '-o', 'command='])
   if (psRes.ok) {
     if (!matchesDshCommandLine(psRes.stdout)) return false
-    const expectedPort = extractExpectedPort(context.url)
     if (expectedPort !== undefined) {
       const listenRes = runCmdSafe('lsof', ['-p', String(pid), '-a', '-iTCP', '-sTCP:LISTEN', '-P', '-n', '-Fn'])
-      if (listenRes.ok) {
-        const listeningPorts = parseListeningPortsByPid(listenRes.stdout).get(pid) ?? []
+      if (!isLsofUnavailable(listenRes)) {
+        const listeningPorts = listenRes.ok ? (parseListeningPortsByPid(listenRes.stdout).get(pid) ?? []) : []
         if (!listeningPorts.includes(expectedPort)) return false
+      }
+      return true
+    }
+
+    if (typeof context.home === 'string' && context.home !== '') {
+      const absHome = resolvePhysicalPath(context.home)
+      const homeArgRelation = classifyHomeArgInCommand(psRes.stdout, absHome)
+      if (homeArgRelation === 'mismatch') return false
+      if (homeArgRelation === 'match') return true
+
+      if (Array.isArray(context.knownOpenNames) && openNamesTouchHome(context.knownOpenNames, absHome)) {
+        return true
+      }
+
+      const fdRes = runCmdSafe('lsof', ['-p', String(pid), '-Fn'])
+      if (!isLsofUnavailable(fdRes)) {
+        const openNames = fdRes.ok ? [...(parseLsofFieldNames(fdRes.stdout).get(pid) ?? [])] : []
+        if (openNamesTouchHome(openNames, absHome)) return true
+        if (openNamesTouchForeignDshLock(openNames, absHome)) return false
+        if (pidMatchesLiveLedgerForHome(pid, absHome)) return true
+        if (context.startedAt !== undefined) return processStartMatches(pid, context.startedAt)
+        return false
       }
     }
     return true
@@ -108,22 +172,16 @@ export function findLiveHomeHolders(home) {
     return { available: true, error: undefined, holders: [] }
   }
   const res = runCmdSafe('lsof', ['-Fn', '+D', absHome])
-  if (!res.ok && res.stdout === '') {
-    // `lsof +D <dir>` exits 1 with BOTH empty stdout AND empty stderr when no process holds files;
+  if (isLsofUnavailable(res)) {
     // any EPERM, missing binary, or non-empty stderr must report `available: false` (never lie "no locks").
-    if (res.eperm || res.stderr !== '' || /command not found|ENOENT/i.test(String(res.error ?? ''))) {
-      return { available: false, error: res.error || 'lsof unavailable', holders: [] }
-    }
-    return { available: true, error: undefined, holders: [] }
+    return { available: false, error: res.error || 'lsof unavailable', holders: [] }
   }
-  const filesByPid = parseLsofFieldNames(res.stdout)
-  if (filesByPid.size === 0) {
-    return { available: true, error: undefined, holders: [] }
-  }
+  const filesByPid = res.stdout === '' ? new Map() : parseLsofFieldNames(res.stdout)
   const portsByPid = queryListeningPorts()
   const holders = []
   for (const [pid, nameSet] of filesByPid) {
-    const openFiles = [...nameSet].map((name) => {
+    const rawNames = [...nameSet]
+    const openFiles = rawNames.map((name) => {
       let abs = resolve(name)
       try { abs = realpathSync(abs) } catch { /* non-file socket/pipe */ }
       return abs.startsWith(`${absHome}/`) ? relative(absHome, abs) : name
@@ -136,26 +194,42 @@ export function findLiveHomeHolders(home) {
       if (rel === 'company-pack.lock') hasCompanyLease = true
     }
     const ports = portsByPid.get(pid) ?? []
-    const isDsh = verifyPidIsDshInstance(pid, { home: absHome })
+    const isDsh = verifyPidIsDshInstance(pid, { home: absHome, knownOpenNames: rawNames })
     holders.push({ pid, ports, isDsh, openFiles, lockedSessions, hasCompanyLease })
   }
+
+  // `lease.ts` 以 wx 写盘+关 fd+utimes 心跳方式持锁，无会话时 `lsof +D` 看不到 `company-pack.lock`，需补扫盘面 lease。
+  const lease = readCompanyLeaseFile(absHome)
+  if (lease.state === 'held' && typeof lease.pid === 'number') {
+    const existing = holders.find(h => h.pid === lease.pid)
+    if (existing) {
+      existing.hasCompanyLease = true
+    } else {
+      holders.push({
+        pid: lease.pid,
+        ports: portsByPid.get(lease.pid) ?? [],
+        isDsh: true,
+        openFiles: [],
+        lockedSessions: [],
+        hasCompanyLease: true,
+      })
+    }
+  }
+
   holders.sort((a, b) => a.pid - b.pid)
   return { available: true, error: undefined, holders }
 }
 
-/** 发送信号优雅停止指定 PID（优先进程组，回退单进程）。 */
+/** 发送信号优雅停止指定单个已验真 PID（不盲杀进程组，防波及同组兄弟进程）。 */
 export function terminatePid(pid, signal = 'SIGTERM') {
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) return
   try {
-    process.kill(-pid, signal)
-  } catch {
-    try {
-      process.kill(pid, signal)
-    } catch { /* 已退出 */ }
-  }
+    process.kill(pid, signal)
+  } catch { /* 已退出 */ }
 }
 
 /**
- * 停止指定隔离 `home` 下所有已确认属于 DSH 的持锁/残留进程（严禁触碰 `~/.dsh`）。
+ * 停止指定隔离 `home` 下所有已确认属于 DSH 的持锁/残留进程（严禁触碰 `~/.dsh`；默认排除自身及父进程）。
  * @param {{ home: string, excludePids?: readonly number[] }} options
  */
 export async function stopHomeDshHolders({ home, excludePids = [] }) {
@@ -164,7 +238,11 @@ export async function stopHomeDshHolders({ home, excludePids = [] }) {
     throw new Error(`stop-home-holders: ${status.warning ?? '需要隔离的 DSH_HOME'}`)
   }
   const absHome = status.home
-  const excluded = new Set(excludePids)
+  const excluded = new Set([
+    process.pid,
+    ...(process.ppid > 1 ? [process.ppid] : []),
+    ...excludePids,
+  ])
   const scan = findLiveHomeHolders(absHome)
   if (!scan.available) {
     return { available: false, error: scan.error, stoppedPids: [] }
@@ -185,8 +263,13 @@ export async function stopHomeDshHolders({ home, excludePids = [] }) {
     if (alive.length === 0) break
     await new Promise(resolveSleep => setTimeout(resolveSleep, 200))
   }
+  const lease = readCompanyLeaseFile(absHome)
   for (const h of targets) {
-    if (verifyPidIsDshInstance(h.pid, { home: absHome })) {
+    if (verifyPidIsDshInstance(h.pid, {
+      home: absHome,
+      knownOpenNames: h.openFiles.map(rel => join(absHome, rel)),
+      ...(h.hasCompanyLease && lease.startedAt !== undefined ? { startedAt: lease.startedAt } : {}),
+    })) {
       terminatePid(h.pid, 'SIGKILL')
     }
   }
@@ -218,21 +301,57 @@ export async function fetchLiveBlackbox(url, timeoutMs = 1500) {
   }
 }
 
-function readJsonlTail(filePath, limit = 20) {
-  if (!existsSync(filePath)) return []
+function readRawLines(path) {
+  if (!existsSync(path)) return []
   try {
-    const lines = readFileSync(filePath, 'utf8').split(/\r?\n/u).filter(Boolean)
-    const out = []
-    for (const line of lines.slice(-Math.max(1, limit))) {
-      try {
-        out.push(JSON.parse(line))
-      } catch {
-        out.push({ raw: redactDiagText(line).slice(0, 300) })
-      }
-    }
-    return out
+    return readFileSync(path, 'utf8').split(/\r?\n/u).filter(Boolean)
   } catch {
     return []
+  }
+}
+
+function readJsonlTail(filePath, limit = 20) {
+  const capped = Math.max(1, limit)
+  let lines = readRawLines(filePath)
+  if (lines.length < capped) {
+    const rotated = readRawLines(`${filePath}.1`)
+    if (rotated.length > 0) lines = [...rotated, ...lines]
+  }
+  if (lines.length === 0) return []
+  const out = []
+  for (const line of lines.slice(-capped)) {
+    try {
+      out.push(JSON.parse(line))
+    } catch {
+      out.push({ raw: redactDiagText(line).slice(0, 300) })
+    }
+  }
+  return out
+}
+
+function readPlainHeadAndTail(logPath, totalBytes) {
+  const HEAD_BYTES = 64 * 1024
+  const TAIL_BYTES = 1024 * 1024
+  const fd = openSync(logPath, 'r')
+  try {
+    const headLen = Math.min(HEAD_BYTES, totalBytes)
+    const headBuf = Buffer.allocUnsafe(headLen)
+    const headRead = readSync(fd, headBuf, 0, headLen, 0)
+    const headText = headBuf.subarray(0, headRead).toString('utf8')
+
+    if (totalBytes <= HEAD_BYTES) return headText
+    const tailOffset = Math.max(headLen, totalBytes - TAIL_BYTES)
+    const tailLen = totalBytes - tailOffset
+    const tailBuf = Buffer.allocUnsafe(tailLen)
+    const tailRead = readSync(fd, tailBuf, 0, tailLen, tailOffset)
+    let tailText = tailBuf.subarray(0, tailRead).toString('utf8')
+    if (tailOffset > headLen) {
+      const firstNewline = tailText.indexOf('\n')
+      tailText = firstNewline >= 0 ? tailText.slice(firstNewline + 1) : ''
+    }
+    return `${headText}\n${tailText}`
+  } finally {
+    closeSync(fd)
   }
 }
 
@@ -256,9 +375,14 @@ function readCompanyLeaseFile(absHome) {
   const path = join(absHome, 'company-pack.lock')
   if (!existsSync(path)) return { state: 'unlocked', path }
   try {
+    const st = statSync(path)
     const parsed = JSON.parse(readFileSync(path, 'utf8'))
     if (parsed && typeof parsed.pid === 'number') {
-      const alive = verifyPidIsDshInstance(parsed.pid, { home: absHome })
+      const ageMs = Math.max(0, Date.now() - st.mtimeMs)
+      if (ageMs > COMPANY_LEASE_STALE_MS) {
+        return { state: 'stale', reason: 'heartbeat-expired', pid: parsed.pid, startedAt: parsed.startedAt, path }
+      }
+      const alive = verifyPidIsDshInstance(parsed.pid, { home: absHome, startedAt: parsed.startedAt })
       return { state: alive ? 'held' : 'stale', pid: parsed.pid, startedAt: parsed.startedAt, path }
     }
   } catch { /* ignore */ }
@@ -302,8 +426,10 @@ function readSessionSummary(sessionDirPath, projCacheDir) {
       const st = statSync(logPath)
       logBytes = st.size
       mtimeMs = Math.max(mtimeMs, st.mtimeMs)
-      if (logBytes > 0 && logBytes <= 2 * 1024 * 1024) {
-        const rawText = picked.zstd ? zstdText(logPath, { maxBuffer: 64 * 1024 * 1024 }) : readFileSync(logPath, 'utf8')
+      if (logBytes > 0) {
+        const rawText = picked.zstd
+          ? (logBytes <= 4 * 1024 * 1024 ? zstdText(logPath, { maxBuffer: 64 * 1024 * 1024 }) : '')
+          : (logBytes <= 2 * 1024 * 1024 ? readFileSync(logPath, 'utf8') : readPlainHeadAndTail(logPath, logBytes))
         let seenTurns = 0
         for (const line of rawText.split(/\r?\n/u)) {
           if (!line.trim()) continue

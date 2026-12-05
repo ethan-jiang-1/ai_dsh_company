@@ -21,19 +21,62 @@ function physicalOrResolve(p) {
 const TOKEN_QUERY_RE = /((?:[?&]|\b)token=)[^\s&"'<>]+/gi
 const BEARER_RE = /(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi
 const SK_RE = /\bsk-[A-Za-z0-9_-]{8,}\b/g
-const API_KEY_RE = /((?:api[_-]?key|secret|password)\s*[=:]\s*)[^\s&"',;]+/gi
+const API_KEY_QUOTED_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))["']?\s*[=:]\s*)(["'])(?:\\.|[^"'\r\n])*?\2/gi
+const API_KEY_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi
+
+/** 与 packages/company-pack/src/host/run-bundle/lease.ts 保持一致：超过此心跳年龄视同 stale。 */
+export const COMPANY_LEASE_STALE_MS = 120_000
 
 /** 识别 `ps -o command=` 输出是否为 DSH CLI / Web / company.mjs 进程。 */
 export const DSH_COMMAND_RE = /(?:^|[/\s])(?:dsh(?:\.mjs)?|apps\/cli\/(?:lib|src)\/bin\.[jt]s|tools\/dev\/company\.mjs)(?:\s|$)|\bdsh\s+web\b/u
 
-/** 脱敏 URL token、Bearer、sk- 密钥与常见凭据键值，防止日志/诊断输出泄密。 @param {unknown} text */
+/** 脱敏 URL token、Bearer、sk- 密钥与常见凭据键值（含 JSON 引号形式），防止日志/诊断输出泄密。 @param {unknown} text */
 export function redactDiagText(text) {
   if (typeof text !== 'string') return ''
   return text
     .replace(TOKEN_QUERY_RE, '$1<redacted>')
     .replace(BEARER_RE, '$1<redacted>')
     .replace(SK_RE, 'sk-<redacted>')
+    .replace(API_KEY_QUOTED_RE, '$1$2<redacted>$2')
     .replace(API_KEY_RE, '$1<redacted>')
+}
+
+/** 将路径物理归一化（macOS `/var` ↔ `/private/var`），不存在时退化为 `resolve`。 */
+export function resolvePhysicalPath(p) {
+  return physicalOrResolve(p)
+}
+
+/** 判断打开路径集合中是否存在落在指定隔离 `home` 目录下的文件/锁。 */
+export function openNamesTouchHome(openNames, home) {
+  if (!Array.isArray(openNames) || typeof home !== 'string' || home === '') return false
+  const absHome = physicalOrResolve(home)
+  return openNames.some((name) => {
+    if (typeof name !== 'string' || !name.startsWith('/')) return false
+    const resolved = physicalOrResolve(name)
+    return resolved === absHome || resolved.startsWith(`${absHome}/`)
+  })
+}
+
+/** 判断打开路径集合中是否持有着其它 `DSH_HOME` 的 `session.lock` 或 `company-pack.lock`。 */
+export function openNamesTouchForeignDshLock(openNames, targetHome) {
+  if (!Array.isArray(openNames) || typeof targetHome !== 'string' || targetHome === '') return false
+  const absHome = physicalOrResolve(targetHome)
+  return openNames.some((name) => {
+    if (typeof name !== 'string' || !name.startsWith('/')) return false
+    const resolved = physicalOrResolve(name)
+    if (resolved === absHome || resolved.startsWith(`${absHome}/`)) return false
+    return /(?:^|\/)(?:company-pack\.lock|sessions\/[^/]+\/[^/]+\/session\.lock)$/u.test(resolved)
+  })
+}
+
+/** 核对命令行是否显式携带了 `--home`，返回 `'match' | 'mismatch' | 'none'`。 */
+export function classifyHomeArgInCommand(commandLine, targetHome) {
+  if (typeof commandLine !== 'string' || typeof targetHome !== 'string' || targetHome === '') return 'none'
+  const absTarget = physicalOrResolve(targetHome)
+  const matches = [...commandLine.matchAll(/(?:^|\s)--home(?:=|\s+)([^\s]+)/gu)]
+  if (matches.length === 0) return 'none'
+  const resolved = physicalOrResolve(matches[matches.length - 1][1])
+  return resolved === absTarget ? 'match' : 'mismatch'
 }
 
 /** 判断子进程异常是否源于沙箱/OS 权限拒绝（如受限 Seatbelt 禁 `/bin/ps` 报 EPERM）。 */
@@ -125,15 +168,7 @@ export function evaluateDshOpenNames(openNames, listeningPorts = [], context = {
   if (expectedPort !== undefined && !listeningPorts.includes(expectedPort)) {
     return false
   }
-  if (typeof context.home === 'string' && context.home !== '') {
-    const absHome = physicalOrResolve(context.home)
-    const touchesHome = openNames.some((name) => {
-      if (typeof name !== 'string' || !name.startsWith('/')) return false
-      const resolved = physicalOrResolve(name)
-      return resolved === absHome || resolved.startsWith(`${absHome}/`)
-    })
-    if (touchesHome) return true
-  }
+  if (openNamesTouchHome(openNames, context.home)) return true
   const hasDshArtifact = openNames.some(name =>
     name.includes('/vendor/dsh/') || name.includes('/dsh-native-') || /\/dsh(?:\.mjs)?$|\/apps\/cli\/lib\/bin\.js$/u.test(name),
   )

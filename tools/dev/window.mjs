@@ -24,7 +24,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../lib/company/company-roles.mjs'
-import { buildInstanceRecord, devInstanceLedgerPath, windowStatePath } from '../lib/core/dev-instance.mjs'
+import { buildInstanceRecord, devInstanceLedgerPath, instanceReusable, windowStatePath } from '../lib/core/dev-instance.mjs'
 import { devHomeStatus } from '../lib/core/runtime-home.mjs'
 import { companyCookie, companyRpc } from '../lib/probe/probe-web.mjs'
 import { WINDOW_BUDGETS, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
@@ -75,7 +75,8 @@ const restartMode = args.includes('--restart') || freshMode
 const stopHoldersMode = args.includes('--stop-home-holders') || freshMode
 const WINDOW_ONLY_FLAGS = new Set(['--no-probe', '--no-diag', '--stop', '--restart', '--fresh', '--stop-home-holders'])
 const passthroughArgs = args.filter(arg => !WINDOW_ONLY_FLAGS.has(arg))
-const companyArgs = ['--no-open', ...(noDiag ? [] : ['--diag']), ...passthroughArgs]
+const hasHomeFlag = passthroughArgs.includes('--home') || passthroughArgs.some(arg => arg.startsWith('--home='))
+const companyArgs = ['--no-open', ...(noDiag ? [] : ['--diag']), ...(hasHomeFlag ? [] : ['--home', DSH_HOME]), ...passthroughArgs]
 const ALL_PRESETS = [...COMPANY_ROLE_IDS, ...COMPANY_SUPPORT_PRESET_IDS]
 const sleep = ms => new Promise(resolveSleep => setTimeout(resolveSleep, ms))
 const seconds = since => ((Date.now() - since) / 1000).toFixed(1)
@@ -91,8 +92,8 @@ const stateInstanceAlive = state => {
   if (!state || typeof state !== 'object') return false
   const targetPid = typeof state.dshPid === 'number' ? state.dshPid : state.pid
   if (verifyPidIsDshInstance(targetPid, { home: DSH_HOME, url: state.url })) return true
-  if (typeof state.dshPid === 'number' && typeof state.pid === 'number') {
-    return verifyPidIsDshInstance(state.pid, { home: DSH_HOME })
+  if (typeof state.dshPid === 'number' && typeof state.pid === 'number' && state.pid !== state.dshPid) {
+    return verifyPidIsDshInstance(state.pid, { home: DSH_HOME, startedAt: state.startedAt })
   }
   return false
 }
@@ -102,17 +103,25 @@ const reachable = async url => {
     return response.status < 500
   } catch { return false }
 }
-/** 停掉状态文件记录的窗口（经 DSH 进程验真防 PID 复用误杀）。 */
+/** 停掉状态文件记录的窗口（同时对包装进程与孤儿 dshPid 发 SIGTERM，严防跳过宽限或误杀）。 */
 const stopExisting = async () => {
   const state = readState()
-  if (state === undefined || typeof state.pid !== 'number' || !stateInstanceAlive(state)) {
+  if (state === undefined || !stateInstanceAlive(state)) {
     rmSync(STATE, { force: true })
     return false
   }
-  terminatePid(state.pid, 'SIGTERM')
+  const hasDshPid = typeof state.dshPid === 'number'
+  const dshAlive = hasDshPid && verifyPidIsDshInstance(state.dshPid, { home: DSH_HOME, url: state.url })
+  const wrapperAlive = typeof state.pid === 'number' && state.pid !== state.dshPid
+    && verifyPidIsDshInstance(state.pid, { home: DSH_HOME, startedAt: state.startedAt })
+  if (wrapperAlive) terminatePid(state.pid, 'SIGTERM')
+  if (dshAlive) terminatePid(state.dshPid, 'SIGTERM')
   for (let i = 0; i < 50 && stateInstanceAlive(state); i += 1) await sleep(100)
-  if (verifyPidIsDshInstance(state.pid, { home: DSH_HOME })) terminatePid(state.pid, 'SIGKILL')
-  if (typeof state.dshPid === 'number' && verifyPidIsDshInstance(state.dshPid, { home: DSH_HOME, url: state.url })) {
+  if (typeof state.pid === 'number' && state.pid !== state.dshPid
+    && verifyPidIsDshInstance(state.pid, { home: DSH_HOME, startedAt: state.startedAt })) {
+    terminatePid(state.pid, 'SIGKILL')
+  }
+  if (hasDshPid && verifyPidIsDshInstance(state.dshPid, { home: DSH_HOME, url: state.url })) {
     terminatePid(state.dshPid, 'SIGKILL')
   }
   rmSync(STATE, { force: true })
@@ -123,7 +132,7 @@ if (stopMode) {
   const stopped = await stopExisting()
   let extra = 0
   if (stopHoldersMode) {
-    const res = await stopHomeDshHolders({ home: DSH_HOME })
+    const res = await stopHomeDshHolders({ home: DSH_HOME, excludePids: [process.pid] })
     extra = res.stoppedPids.length
   }
   console.log(stopped || extra > 0
@@ -132,10 +141,18 @@ if (stopMode) {
   process.exit(0)
 }
 
-// 幂等：健康窗口直接复用同一个 URL；--restart/--fresh 或状态失效才重新 boot。
+// 幂等：健康窗口直接复用同一个 URL（复用纯判据 `instanceReusable`）；--restart/--fresh 或状态失效才重新 boot。
 {
   const state = readState()
-  if (!restartMode && state !== undefined && stateInstanceAlive(state) && await reachable(state.url)) {
+  const reuseCheck = state === undefined
+    ? { reusable: false }
+    : instanceReusable({
+        profile: 'company',
+        home: DSH_HOME,
+        entry: state,
+        pidAliveFn: () => stateInstanceAlive(state),
+      })
+  if (!restartMode && reuseCheck.reusable && await reachable(state.url)) {
     console.log(`window: 复用已在跑的窗口（pid ${String(state.dshPid ?? state.pid)}；--restart 可重起）`)
     console.log(readyLine(state.url))
     process.exit(0)
@@ -145,7 +162,7 @@ if (stopMode) {
 
 // 启动前同 home 幽灵持锁检查：--fresh/--stop-home-holders 主动清理；否则发现持锁残留即 fail-fast 报错提示。
 if (stopHoldersMode) {
-  const res = await stopHomeDshHolders({ home: DSH_HOME })
+  const res = await stopHomeDshHolders({ home: DSH_HOME, excludePids: [process.pid] })
   if (!res.available) {
     console.warn(`window: --stop-home-holders 降级（lsof 不可用：${String(res.error ?? 'unknown')}）`)
   }
@@ -155,7 +172,7 @@ if (stopHoldersMode) {
     const blockers = scan.holders.filter(h => h.isDsh && (h.lockedSessions.length > 0 || h.hasCompanyLease))
     if (blockers.length > 0) {
       const summary = blockers
-        .map(h => `pid=${String(h.pid)} ports=[${h.ports.join(',') || 'none'}] sessionLocks=${String(h.lockedSessions.length)}`)
+        .map(h => `pid=${String(h.pid)} ports=[${h.ports.join(',') || 'none'}] sessionLocks=${String(h.lockedSessions.length)}${h.hasCompanyLease ? ' lease=held' : ''}`)
         .join('; ')
       console.error(`window: FAIL 检测到同 DSH_HOME 下已有持锁的 dsh 实例（${summary}）`)
       console.error('window: 请先停掉该实例，或改跑 `pnpm window --fresh` 清理同 home 残留进程后重起（诊断：pnpm diagnose --live）。')

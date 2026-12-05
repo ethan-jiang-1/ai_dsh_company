@@ -43,12 +43,25 @@ if (args.includes('--help') || args.includes('-h')) {
 // 未知参数 fail-loud：旧行为是静默忽略（`--help` 会打印一份真实会话摘要并 exit 0，问用法的人拿到错误答案）。
 const VALUE_FLAGS = new Set(['--session', '--home', '--limit', '--profile'])
 const BOOL_FLAGS = new Set(['--json', '--strict', '--tree', '--live', '--no-fetch'])
+const missingValueFlags = []
 const unknownArgs = []
 for (let i = 0; i < args.length; i++) {
   const token = args[i]
-  if (VALUE_FLAGS.has(token)) { i += 1; continue }
+  if (VALUE_FLAGS.has(token)) {
+    const next = args[i + 1]
+    if (next === undefined || next.startsWith('-')) {
+      missingValueFlags.push(token)
+    } else {
+      i += 1
+    }
+    continue
+  }
   if (BOOL_FLAGS.has(token)) continue
   if (token.startsWith('-')) unknownArgs.push(token)
+}
+if (missingValueFlags.length > 0) {
+  console.error(`diagnose: 参数缺少取值：${missingValueFlags.join(', ')}（--help 看用法）`)
+  process.exit(2)
 }
 if (unknownArgs.length > 0) {
   console.error(`diagnose: 未知参数 ${unknownArgs.join(' ')}（--help 看用法）`)
@@ -84,7 +97,15 @@ if (HOME_ARG !== undefined) {
 }
 
 if (LIVE_MODE) {
+  if (TREE_MODE || arg('session') !== undefined) {
+    console.error('diagnose: --live 不能与 --tree 或 --session 混用（--live 扫描指定 home 运行态全景）')
+    process.exit(2)
+  }
   const rawLimit = arg('limit')
+  if (rawLimit !== undefined && !/^\d+$/u.test(rawLimit)) {
+    console.error(`diagnose: --limit 需要正整数，收到 ${String(rawLimit)}`)
+    process.exit(2)
+  }
   const parsedLimit = rawLimit === undefined ? 12 : Number.parseInt(rawLimit, 10)
   if (!Number.isInteger(parsedLimit) || parsedLimit <= 0) {
     console.error(`diagnose: --limit 需要正整数，收到 ${String(rawLimit)}`)
@@ -97,7 +118,8 @@ if (LIVE_MODE) {
     limit: parsedLimit,
     fetchLive: !NO_FETCH,
   })
-  const hasLiveIssue = report.orphanDshHolders.length > 0
+  const hasLiveIssue = report.lsofAvailable === false
+    || report.orphanDshHolders.length > 0
     || report.lockedSessions.some(session => session.contentionRisk)
   if (JSON_OUT) {
     console.log(JSON.stringify(report, null, 2))

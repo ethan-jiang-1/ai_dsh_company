@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   buildInstanceRecord,
+  classifyHomeArgInCommand,
   devInstanceLedgerPath,
   evaluateDshOpenNames,
   extractExpectedPort,
@@ -17,6 +18,8 @@ import {
   instanceReusable,
   isPermissionError,
   matchesDshCommandLine,
+  openNamesTouchForeignDshLock,
+  openNamesTouchHome,
   parseListeningPortsByPid,
   parseLsofFieldNames,
   readHomeInstanceLedgers,
@@ -31,6 +34,8 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
       'Authorization: Bearer abcdefgh123456',
       'key=sk-proj-1234567890abcdef',
       'api_key=my_secret_val password=hunter2',
+      '{"api_key":"json_secret_1","password": "json_pw_2","client_secret":"json_sec_3","other":"keep_ok"}',
+      "{'secret':'single_quoted_4'}",
     ].join(' | ')
     const redacted = redactDiagText(raw)
     expect(redacted).not.toContain('secret123')
@@ -38,6 +43,11 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
     expect(redacted).not.toContain('1234567890abcdef')
     expect(redacted).not.toContain('my_secret_val')
     expect(redacted).not.toContain('hunter2')
+    expect(redacted).not.toContain('json_secret_1')
+    expect(redacted).not.toContain('json_pw_2')
+    expect(redacted).not.toContain('json_sec_3')
+    expect(redacted).not.toContain('single_quoted_4')
+    expect(redacted).toContain('"other":"keep_ok"')
     expect(redacted).toContain('?token=<redacted>')
     expect(redacted).toContain('Bearer <redacted>')
     expect(redacted).toContain('sk-<redacted>')
@@ -59,6 +69,14 @@ describe('dev-instance 纯判据与 live 诊断格式化', () => {
     expect(matchesDshCommandLine('node /other-app/bin.js --port 8080')).toBe(false)
     expect(matchesDshCommandLine('vitest run tests/tools/dev-instance.spec.ts')).toBe(false)
     expect(matchesDshCommandLine(undefined)).toBe(false)
+
+    expect(classifyHomeArgInCommand('node tools/dev/company.mjs --home /tmp/home-a', '/tmp/home-a')).toBe('match')
+    expect(classifyHomeArgInCommand('node tools/dev/company.mjs --home=/tmp/home-b', '/tmp/home-a')).toBe('mismatch')
+    expect(classifyHomeArgInCommand('node vendor/dsh/apps/cli/lib/bin.js --profile company', '/tmp/home-a')).toBe('none')
+
+    expect(openNamesTouchHome(['/tmp/home-a/sessions/w1/s1/session.lock'], '/tmp/home-a')).toBe(true)
+    expect(openNamesTouchForeignDshLock(['/tmp/home-b/company-pack.lock'], '/tmp/home-a')).toBe(true)
+    expect(openNamesTouchForeignDshLock(['/tmp/home-a/company-pack.lock'], '/tmp/home-a')).toBe(false)
   })
 
   it('parseLsofFieldNames 与 parseListeningPortsByPid 正确解析多 PID 文件与监听端口', () => {

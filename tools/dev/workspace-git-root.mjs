@@ -7,6 +7,14 @@ import { join } from 'node:path'
 import { repositoryRoot } from '../lib/core/repository-layout.mjs'
 import { scopeWorkspaceGitRoot, workspaceGitRootStatus } from '../lib/dev/workspace-git-root.mjs'
 
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(`用法：node tools/dev/workspace-git-root.mjs [--check]
+
+将 dev company-workspace 收口为独立 git root 并忽略 .dsh-company/（BUG-574 环境侧修复）。
+  --check  仅检查并输出 JSON 状态（未收口时 exit 1），不写入。`)
+  process.exit(0)
+}
+
 /** 真实 git 执行器（child_process 只在本入口，`tools/lib` 保持 keyless）。 */
 const runGit = (args, cwd) => execFileSync('git', args, {
   cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],

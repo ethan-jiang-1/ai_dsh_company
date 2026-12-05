@@ -15,7 +15,8 @@
           .replace(/((?:[?&]|\b)token=)[^\s&"'<>]+/gi, '$1<redacted>')
           .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1<redacted>')
           .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, 'sk-<redacted>')
-          .replace(/((?:api[_-]?key|secret|password)\s*[=:]\s*)[^\s&"',;]+/gi, '$1<redacted>')
+          .replace(/((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))["']?\s*[=:]\s*)(["'])(?:\\.|[^"'\r\n])*?\2/gi, '$1$2<redacted>$2')
+          .replace(/((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi, '$1<redacted>')
       }
 
       function currentSessionId() {
@@ -36,6 +37,12 @@
         var now = Date.now()
         var dedupeKey = kind + ':' + msg
         if (recentKeys[dedupeKey] && now - recentKeys[dedupeKey] < 3000) return
+        var keys = Object.keys(recentKeys)
+        if (keys.length > 80) {
+          for (var i = 0; i < keys.length; i += 1) {
+            if (now - recentKeys[keys[i]] >= 3000) delete recentKeys[keys[i]]
+          }
+        }
         recentKeys[dedupeKey] = now
 
         var payload = {
@@ -124,15 +131,18 @@
             window.addEventListener('unhandledrejection', onRejection)
 
             var rawFetch = window.fetch
+            var disposed = false
             globalThis.__DSH_DEV_DIAG_RAW_FETCH__ = rawFetch
             var wrappedFetch = function (input, init) {
+              var fetchCtx = !this || this === globalThis ? window : this
+              if (disposed) return rawFetch.apply(fetchCtx, arguments)
               var urlStr = typeof input === 'string'
                 ? input
                 : (input && typeof input.href === 'string'
                   ? input.href
                   : (input && input.url ? String(input.url) : ''))
               var isSelfDiag = urlStr.indexOf('/api/dev-diag/') !== -1 || urlStr.indexOf('api/dev-diag/') !== -1
-              return rawFetch.apply(this, arguments).then(
+              return rawFetch.apply(fetchCtx, arguments).then(
                 function (res) {
                   if (!isSelfDiag && res && res.status >= 400) {
                     pushEvent('http-error', 'HTTP ' + res.status + ' ' + redact(urlStr), '')
@@ -155,14 +165,24 @@
               if (document.body) {
                 bodyObserver = new MutationObserver(function (mutations) {
                   for (var i = 0; i < mutations.length; i += 1) {
-                    var added = mutations[i].addedNodes
+                    var m = mutations[i]
+                    if (m.type === 'characterData' && m.target) {
+                      scanAlertsInNode(m.target.parentElement || m.target.parentNode)
+                      continue
+                    }
+                    var added = m.addedNodes
                     if (!added) continue
                     for (var j = 0; j < added.length; j += 1) {
-                      scanAlertsInNode(added[j])
+                      var addedNode = added[j]
+                      if (addedNode && addedNode.nodeType === 3) {
+                        scanAlertsInNode(addedNode.parentElement || addedNode.parentNode)
+                      } else {
+                        scanAlertsInNode(addedNode)
+                      }
                     }
                   }
                 })
-                bodyObserver.observe(document.body, { childList: true, subtree: true })
+                bodyObserver.observe(document.body, { childList: true, characterData: true, subtree: true })
               }
               var titleEl = document.querySelector('title')
               if (titleEl) {
@@ -172,11 +192,25 @@
             }
 
             return function () {
+              disposed = true
               window.removeEventListener('error', onError)
               window.removeEventListener('unhandledrejection', onRejection)
               if (window.fetch === wrappedFetch) window.fetch = rawFetch
               if (bodyObserver) bodyObserver.disconnect()
               if (titleObserver) titleObserver.disconnect()
+              try {
+                var portTag = '[dev:' + (window.location.port || 'web') + ']'
+                var curTitle = String(document.title || '')
+                if (curTitle.indexOf(portTag + ' ') === 0) {
+                  document.title = curTitle.slice(portTag.length + 1)
+                } else if (curTitle === portTag) {
+                  document.title = ''
+                }
+              } catch (_err) {}
+              try {
+                delete globalThis.__DSH_DEV_DIAG__
+                delete globalThis.__DSH_DEV_DIAG_RAW_FETCH__
+              } catch (_err) {}
             }
           }, 'dev-tab-diag.browser')
         },
