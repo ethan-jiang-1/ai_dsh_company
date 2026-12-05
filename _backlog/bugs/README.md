@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 544；已分配 BUG-001..543。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 566；已分配 BUG-001..565。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -10,8 +10,45 @@
 
 | 卡号 | 严重级别 | 状态 | 摘要 |
 |---|---|---|---|
+| [BUG-544](BUG-544-role-profile-cultivate-drops-cultivation-role.md) | P1 | 调查中 | 高管档案页点击「培养此角色」丢失 `cultivationRole` 仍停留在 CEO 工坊 |
+| [BUG-545](BUG-545-hq-cultivation-blank-composer-crushes-trigger-menu.md) | P1 | 调查中 | HQ 培养工坊新建空白会话输入框吸顶折叠，`/` 与 `@` 补全菜单被压成 `10px` 不可用 |
+| [BUG-546](BUG-546-motion-dossier-catalog-ledger-slug-prefix-mismatch.md) | P1 | 调查中 | 动议卷宗在目录与台账间按裸字符串错配，导致从台账/档案打开丢失草稿、终稿并使检查失败 |
+| [BUG-547](BUG-547-hq-open-role-profile-and-unscoped-role-resource-cross-workspace-mismatch.md) | P1 | 调查中 | 多工作区 / `standard` 会话下 HQ「查看档案」与无作用域 `company-role://` 跨盘错配 |
+| [BUG-548](BUG-548-company-resources-failure-message-freezes-locale.md) | P1 | 调查中 | `company-motion://` / `company-role://` 资源失败态冻结旧语言报错文案，活体切语不更新 |
+| [BUG-549](BUG-549-at-role-autocomplete-leaks-into-standard-sessions.md) | P1 | 调查中 | 非公司 `standard` 会话输入 `@` 仍泄漏「公司角色」补全菜单 |
+| [BUG-550](BUG-550-motion-command-dock-traps-focus-after-insert.md) | P1 | 调查中 | 「交付前检查」插入斜杠命令后焦点锁死在菜单按钮，键入被吞且 Enter 复开菜单 |
+| [BUG-551](BUG-551-instance-guard-banner-low-contrast-and-header-overlap.md) | P1 | 调查中 | 多实例告警横幅浅色模式对比度仅 `2.75:1` 且物理遮挡侧栏开关与品牌栏 |
+| [BUG-552](BUG-552-deliverables-audit-leaks-chinese-errors-in-en.md) | P1 | 调查中 | 英文模式下 `/deliverables audit` 校验与写盘错误仍吐出硬编码中文且中文正则漏判写败 |
+| [BUG-553](BUG-553-cultivation-adopted-stuck-loading-on-records-problem.md) | P1 | 调查中 | `CultivationAdopted` 在 `recordsProblem !== null` 时永久卡死在加载文案 |
+| [BUG-554](BUG-554-blank-session-slash-command-executes-with-zero-ui-feedback.md) | P1 | 调查中 | 空白会话提交斜杠命令后清空输入框并在 Host 执行，但界面零回执静默吞结果 |
+| [BUG-555](BUG-555-delegation-flow-and-dag-misidentify-teammates-as-ceo.md) | P1 | 调查中 | `DelegationFlowPanel` 与 `DagTab` 把子会话误标为 `CEO` + 原始提示词，并把 CEO 任务错路由至 CMO |
+| [BUG-556](BUG-556-split-preset-clobbers-active-tab-when-rightbar-narrow-or-full.md) | P1 | 调查中 | 右栏低于分栏阈值或已双栏时点「督战/审稿分屏」反将当前页签顶掉 |
+| [BUG-557](BUG-557-pending-questions-ignores-turn-end-leaving-aborted-asks-stuck.md) | P1 | 调查中 | `pendingQuestions` 未处理 `turn/end`，中断/异常结束的 `ask_user_question` 永久滞留待办 |
+| [BUG-558](BUG-558-collect-non-company-excludes-company-parent-subagents.md) | P1 | 调查中 | `collectNonCompanySessionIds` 误排除公司父会话下的 `subagent` 子代理，致其待办隐身 |
+| [BUG-559](BUG-559-hub-bar-collapses-vertically-and-intercepts-tab-clicks.md) | P0 | 调查中 | `.wk-hub-bar` 内容多时被压扁至 `14–18px`，与 `.wk-hub-body` 重叠拦截「台账」点击 |
+| [BUG-560](BUG-560-segmented-control-indicator-desyncs-in-narrow-panes-and-hq.md) | P1 | 调查中 | 窄右栏/浮窗及 `390px` HQ 下 `SegmentedControl` 选中滑块错位高亮错误页签 |
+| [BUG-561](BUG-561-chat-cards-overflow-on-unbreakable-strings-390px.md) | P1 | 调查中 | `390px` 窄屏下对话流四类卡片长连续串撑破边界并把状态 Tag 与「收起」挤出屏幕 |
+| [BUG-562](BUG-562-cultivation-compose-drops-turn-on-submit-persisting-last-turn.md) | P1 | 调查中 | `CultivationCompose` 提交时丢失 `context.ref.turn`，预览第 N 轮却把最后一轮落盘 |
+| [BUG-563](BUG-563-archived-parent-subagents-and-cross-ws-live-pending-leak.md) | P1 | 调查中 | 已归档父会话下的子代理与异盘工作区实时待办泄漏进 HQ 总览、待办页签与顶栏角标 |
+| [BUG-564](BUG-564-strategy-panel-retains-failed-wiki-draft-after-reset.md) | P1 | 调查中 | `StrategyPanel` 在原 `wiki` 为 `null` 且保存失败后点「恢复自动」，仍滞留失败草稿 |
+| [BUG-565](BUG-565-hq-open-role-profile-with-zero-sessions-kicks-user-silently.md) | P1 | 调查中 | 零会话时在 HQ 点击「查看档案」或零工作区点「以此角色开会」直接踢出总部并静默吞错 |
 
-（暂无未修缺陷卡；`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+（历史已修批次：`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+
+## 修复交接 · 2026-12-05 UI/UX 全批（进行中）
+
+**授权**：用户 2026-12-05 指令「盘算并全面修复，直到所有 bug 被修复」= 显式授权本批 22 张（含 P0 `BUG-559`）落地；材料性按 §P1-B 报留痕，批次记本表。
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| A | BUG-559 / BUG-545 / BUG-560 / BUG-561 / BUG-551 | 客户端 flex/滚动容器契约缺失：`.wk-hub-bar` 未 `flex: none` 被压缩；`[role="tablist"]` 自身成为滚动视口使 `SegmentedControl` 滑块按 `clientWidth` 错位；空白培养会话无 `.viewArea` 时 composer 吸顶；7 处长串容器缺 `min-width: 0` / `overflow-wrap: anywhere`；`instance-guard` 内联旧令牌且 `fixed; top:0` 遮挡 | `styles.ts` 加 hub-bar 非收缩、抽出 `.wk-tablist-scroll` 滚动壳、空会话槽 `flex: 1 0 auto`、补齐断词与 trigger 换行；`instance-guard` 样式迁入 `styles.ts` 改底部高对比浮层；`company-hub-tabs.tsx` / `company-hq.tsx` 包滚动壳 | 1 | 待定 |
+| B | BUG-544 / BUG-550 / BUG-565 | 组合接线丢参：`openHq` 丢弃 `options`；`MotionCommandDock` 只 `setDraft` 不还焦点；`openRoleProfile` / `startRoleSession` 零会话时先关 HQ 且 `openOnSessionSurface` 无 `onError` | 两参透传 `openHq`；选中后经 `sessions.binding().ctx.conversation.input.for().focus()` 还焦点；零会话/零工作区前置守卫 + 统一 `toast` 错误回执 + 档案按 HQ `primarySession` 定会话 | 2 | 待定 |
+| C | BUG-549 / BUG-547 / BUG-558 / BUG-563 / BUG-557 | 公司/非公司、归档、子代理与工作区边界判据分散且未沿父链传播：`@` 源不看会话预设；`company-role` 不返回实读 `sessionId`；`collectNonCompanySessionIds` 把公司父会话下 `subagent` 子代理误排除；`archivedSet` 不展开子代理、`livePendingItems` 不过 `cwd`；`pendingQuestions` 忽略 `turn/end` | `register-s2` 注入 `sessions` 按 `readPresetOf` 门控；`CompanyRoleResourceData` 增 `sessionId` 并由 provider 回填；子代理按父链公司根判定；`workspace-text` 增归档沿父链展开 + 活体待办按主 `cwd` 过滤；`pendingQuestions` 区分 `open` / `continued` 并在 `turn/end` 清 `open` | 3 | 待定 |
+| D | BUG-555 / BUG-556 | 身份与能力判据用错来源：委派树读继承的 `agentPreset:'ceo'` 而非 `agentTeam.members`/`subagentCatalog.label`，`DagTab.inspectAssignee('ceo')` 回落任意子节点；`openSplitPreset` 只看视口宽度、不查真实分栏能力 | 委派树按父会话成员名册覆盖显示身份、Dag 排除 `lead/ceo` 的 depth>0 回落；分屏改用 `ISidebarRight.split()` 返回的 paneId 显式落位，分不开时保留源页签并提示 | 4 | 待定 |
+| E | BUG-546 / BUG-548 / BUG-552 / BUG-554 | 资源与命令层的键/语言/回执契约断裂：动议 slug 与目录名不归一；失败文案在 `open()` 闭包内固化成译文；`/deliverables audit` 与 ledger/catalog 无 `lang`、用中文正则判写败；空白会话斜杠命令执行后无 `command/executed` 回执 | 动议按 `<YYYY-MM-DD>-` 前缀双向归一并用台账 `date` 探测目录；失败改携带 `CompanyKey` 渲染期翻译；host 函数加可选 `lang` + 结构化写败；客户端订阅 `command/executed` 对空白公司会话发结果 Toast | 5 | 待定 |
+| F | BUG-562 / BUG-553 / BUG-564 | 前端表单/读态状态机漏字段：`cardFromSession` 不把 `turn` 写入 `ref`；`CultivationAdopted` 不接 `recordsProblem`；`StrategyRow` 只在 `row.value !== synced` 时同步 `draft` | `ref` 写入 `turn`；`recordsProblem !== null` 显示不可读态；`resetNonce` 成功后无条件把 `draft` 对齐 `row.value ?? ''` | 6 | 待定 |
+
+**本批核验**：每卡独立的红→绿命令见卡 `## 复现` / `## 修复证据`；收口跑 `pnpm verify && pnpm test && pnpm typecheck && pnpm lint` + client 真挂载 `client-load` / `ui-scene --isolated --expected`（含 `--lang en`）；独立只读盲审 0 阻断后归档。
 
 ## 修复交接 · 2026-12-05 全批（已结）
 
