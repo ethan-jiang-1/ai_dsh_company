@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit ec0487e5
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 当工作区尚无活跃主会话（例如全新隔离环境 0 会话，或全部会话均已归档停在空白 Hero）时，用户打开「梦之队总部（HQ）」并在高管墙点击任意高管的**「查看档案」（`openRoleProfile`）**：HQ 面板立刻关闭（`layout.selectPanel(null)`），右栏因无挂载会话在 1500ms 后超时抛 `Error('sidebarRight: session surface mount timeout')`，而调用未传 `onError` 导致异常被静默吞掉——用户被踢回空屏且既无 Toast 提示也未打开档案。

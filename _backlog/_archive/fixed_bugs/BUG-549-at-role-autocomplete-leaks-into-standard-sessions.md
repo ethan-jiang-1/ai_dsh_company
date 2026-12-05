@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit e9b51358
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在切换到「标准模式」（`standard`）的非公司会话中，于输入框键入 `@` 或 `@vp`/`@ceo`，补全菜单仍弹出置顶（`order: 20` 压过 `@file` 的 `30`）的「公司角色 / Company roles」分组（`VP-Eng`、`VP-Sales`、`CEO`、`COO`、`CFO`、`CMO`）。选中后会往标准会话插入 `@vp-eng `，但标准会话并无公司委派与角色语义，且 `CompanyRoleReference`（`BUG-448`）会将其退化为纯文本，破坏非公司会话隔离。

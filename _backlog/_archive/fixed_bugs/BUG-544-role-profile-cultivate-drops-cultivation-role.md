@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit ec0487e5
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在梦之队总部 HQ 总览（或对话流 `@role` 芯片）打开任意非 CEO 高管档案（`dsh-resource://company-role/vp-eng`、`vp-sales`、`coo`、`cfo`、`cmo`），点击页头**「培养此角色」 / «Cultivate this role»** 后虽然跳转到总部「培养工坊」页签，但选中的角色胶囊仍停留在当前主会话的 **`ceo`**，未能切换至目标高管的只读巡检/培养视图。

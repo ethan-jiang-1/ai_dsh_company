@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit d5df99ea
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在多轮会话的早期助手消息下点击「纠正 / 沉淀方法」（`AssistantCultivateAction`），`CultivationCompose` 界面准确预览第 1 轮对话内容（显示「第 1 轮」与 Turn 1 摘要）。然而点击「记下来」提交后，Host 实际写入 `.dsh-company/cultivation/records/<id>.md` 的背景摘要却是该会话的**最后一轮**（如第 2 轮），静默张冠李戴。

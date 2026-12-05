@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit e9b51358
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 若模型在回合中发起 `ask_user_question`，但该回合在产出 `tool/result` 前即因用户中断、取消或异常而写入 `turn/end`，`AttentionTab`（「作战室 → 待办」）与 HQ 总览（「需要你拍板」）的历史扫描会把这条已死问询**永久**显示在「等你处理」中（对比 `pendingApprovals` 已在 `turn/end` 清账）。

@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit 373a1240
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 将 DSH 界面切换为英文（`en`）后，`/deliverables` 命令描述与成功回执已翻译为英文，但**全部真实校验报错、缺目标报错、账本写败与索引告警/写败均仍直接输出硬编码中文**（例如 `"审计路径必须是 .dsh-company/deliverables/<dir>/final.md..."`、`""审计目标不存在：..."`），且 `deliverables-command.ts` 用中文正则判断目录写入失败。

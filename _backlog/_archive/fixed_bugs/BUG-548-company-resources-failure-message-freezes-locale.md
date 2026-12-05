@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit 373a1240
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 当 `company-motion://` 或 `company-role://` 资源进入失败态（例如 `notFound` 或 `unreadable`）时，若用户在设置中不刷新页面直接热切换界面语言（`中文 ↔ English`），页签标题已切换为英文（`Motion dossier`），但正文仍冻结显示旧语言的报错文案（`"未找到对应的动议卷宗。"` 或 `"当前会话无法读取成品索引与动议台账，请检查工作区状态。"`）。

@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit ec0487e5
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在处于推进态或已出成品态的公司会话中，点击输入框左下角**「交付前检查」**（`MotionCommandDock`）并选择「需求检查 / PRD 检查 / 交付检查」后，输入框草稿确实更新为 `"/req check "`，但**键盘焦点被弹回菜单触发按钮 `[data-company-checks-menu]`**。用户按直觉立刻键入动议目录名（如 `REQ-001`）会全部丢失，按 `Enter` 提交命令则直接再次打开「交付前检查」下拉菜单。

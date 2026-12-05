@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit d5df99ea
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 当项目策略 `settings.wiki` 原为 `null`（「自动」）时，若用户在 `wiki` 输入框填入路径（如 `/bad/wiki/path`）并失焦/回车触发保存失败（例如处于停写态或远端命令报错），面板提示保存失败并保留输入框内容。此时用户点击**「恢复自动（三项都不约束）」**（`reset`）且重置成功，错误条确实清除，但 **`wiki` 输入框依然残留 `/bad/wiki/path` 未清回空白**；此后用户不小心聚焦再失焦会静默重提交 `/bad/wiki/path`。

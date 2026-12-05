@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit 42b4f8f1
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在桌面视口（`1440×900`、`960×720`）打开「梦之队总部（HQ）→ 培养工坊」，点击「启动培养对话」新建空白工坊会话（界面提示明确承诺「支持完整 Markdown、工具卡与斜杠命令」）。此时输入区不是沉底停靠在聊天框底部，而是直接吸顶在 `.wk-hq-cultivation-chat` 顶部（`top: 98px`）。当用户输入 `/`（触发 `/cultivation`、`/compact`、`/plan` 等斜杠命令）或 `@` 时，向上弹出的 20 项补全菜单 `[data-trigger-menu]` 被 `TOP_MARGIN=84` 夹死为 **`max-height: 10px`**，列表完全被裁切无法查看与选择（权限选择器向上弹出时同样顶出并遮挡 HQ 顶栏）。

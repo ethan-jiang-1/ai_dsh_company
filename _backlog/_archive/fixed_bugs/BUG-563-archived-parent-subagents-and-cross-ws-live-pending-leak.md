@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit e9b51358
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. DSH 归档会话（`archiveSession`）仅把父会话 ID 记入 `archivedSessionIds`，不包含其 `subagent` 子会话 ID。当已归档父会话名下的子代理尚存未决 `user-questions/request` 或 `approval/request` 活体条目前往 `AttentionRegistry` 时，子代理待办不会随父会话归档被过滤，而是继续泄漏在 HQ 总览「需要你拍板」、`AttentionTab` 与顶栏/底栏待办角标中；点击「去处理」还会跳回已归档父会话。

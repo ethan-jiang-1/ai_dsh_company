@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit e9b51358
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 当用户当前主视图 `mainView` 停在非公司 `standard` 会话或工作区 B 的会话，打开「梦之队总部（HQ）」（HQ 自身已过滤 `standard` 与异盘会话、锚定工作区 A 的 `primarySession`）并点击高管卡上的**「查看档案」（`openRoleProfile`）**时，打开的资源地址为 `dsh-resource://company-role/<roleId>?session=<Workspace B / standard 会话>`，导致 `RoleProfileTab` 去读工作区 B 的 `motion-ledger.md`（若工作区 B 不是公司盘则直接报 `ledger.unreadable`，或是展示错盘台账）。

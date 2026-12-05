@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit 42b4f8f1
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 同一浏览器同时打开两个观察窗/标签页时，`#dsh-instance-guard-banner` 以不可关闭的 `position: fixed; top: 0; left: 0; right: 0; z-index: 900` 横幅（高 `31px`）挂载到 `document.body`：

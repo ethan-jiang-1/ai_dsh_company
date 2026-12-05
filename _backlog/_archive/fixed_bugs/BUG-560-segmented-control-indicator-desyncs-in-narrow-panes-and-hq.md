@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit 42b4f8f1
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在窄右栏（`300px`）、浮窗/分屏窄窗格（`220px–288px`）或 `390px` 移动端 HQ（尤其英文模式分段标签较长时），当标签总宽超出容器宽度后，`SegmentedControl` 的白色高亮滑块（`.indicator`）**与真实选中的页签错位**，高亮到错误选项甚至滑出可视区：

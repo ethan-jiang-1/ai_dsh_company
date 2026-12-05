@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit e9b51358
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 1. 当公司会话（`ceo` / 高管）名下存在 `origin: 'subagent'` 且 `agentPreset` 为 `'subagent'` 或 `'standard'` 等非公司角色预设的子代理会话时，`collectNonCompanySessionIds` 将该子代理判为非公司会话并拉入排除集，导致该子代理内产生的全部活体与历史待批审批/待答问询从 `AttentionTab`（「作战室 → 待办」）、HQ 总览「需要你拍板」与 `createMergedAttentionObservable` 顶栏/底栏待办角标中**静默消失**。

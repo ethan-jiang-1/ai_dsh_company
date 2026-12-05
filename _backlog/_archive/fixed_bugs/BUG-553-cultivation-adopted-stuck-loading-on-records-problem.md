@@ -9,7 +9,7 @@ opened: 2026-12-05
 > 严重级别：P1（重要）｜发现：2026-12-05｜状态：已修
 >
 > **留痕**：commit d5df99ea
-> 审查：agent — 独立只读盲审（policy §P5 四问；结论见 `_backlog/bugs/README.md` 批次核验）
+> 审查：agent — 独立只读盲审两轮（policy §P5 四问；阻断全部清零，见 `_backlog/bugs/README.md` 批次核验）
 
 ## 症状
 在无 `.dsh-company/` 的非公司工作区或 `.dsh-company/cultivation/records` 不可读（`dir-denied` / `read-denied`）时打开培养面板（HQ 培养工坊或 `CultivationTab`）：`需要我处理`（`CultivationInbox`）明确提示「培养记录读不到…（不算 0 条）」，`工作笔记素材`（`CultivationJournal`）提示「目录不可达」，但**「已采纳的方法」（`CultivationAdopted`）却永久停留在「正在读取已采纳的方法…」 / «Reading adopted methods…»**，在读取早已失败的情况下持续误导用户以为仍在加载中。
