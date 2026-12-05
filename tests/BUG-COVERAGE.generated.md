@@ -7,8 +7,8 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 554 |
-| 有具名守卫 | 452 |
+| 已修卡 | 555 |
+| 有具名守卫 | 453 |
 | 无具名守卫 | 102 |
 | 覆盖率 | 81.6% |
 
@@ -575,3 +575,4 @@
 | 563 | 2026-12-05 | tests/client/data/workspace-text.spec.ts:257；tests/client/tabs/attention-tab.spec.ts:611；tests/client/wiring/attention-source.spec.ts:261 |
 | 564 | 2026-12-05 | tests/client/startup/strategy-panel.spec.ts:287 |
 | 565 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:486 |
+| 566 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:369 |
