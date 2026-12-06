@@ -367,7 +367,7 @@ describe('DelegationFlowPanel（只读树、BUG-337、BUG-397、BUG-418 键盘�
     host.remove()
   })
 
-  // 负例留证 日期：2026-12-07：BUG-585 —— DelegationFlowPanel 未排除 node.mode === 'external' ⇒ 外部子代理仍被标为可点击按钮并触发 onInspectNode；本用例红；对 external 节点禁用点击并本地化标签后绿。
+  // 负例留证 2026-12-07：BUG-585 —— DelegationFlowPanel 未排除 node.mode === 'external' ⇒ 外部子代理仍被标为可点击按钮并触发 onInspectNode；本用例红；对 external 节点禁用点击并本地化标签后绿。
   it('BUG-585：DelegationFlowPanel 对 mode=external 节点禁用推门点击并本地化外部代理标签', async () => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     const externalTree = buildDelegationTree({

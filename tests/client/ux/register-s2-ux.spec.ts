@@ -103,7 +103,7 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
     }
   })
 
-  // 负例留证 日期：2026-12-07：BUG-593 —— sidebar.right.tab.guide chain 槽 select 恒返回 true 或返回 false（DSH chain 槽仅认 null 为放弃）⇒ 非公司 standard 会话与内嵌培养工坊被劫持，无法回落 DSH 0.2.2 原生 GuideBody；本用例红；对非公司与工坊会话返回 null 并经真 renderSlotChain 验证回落原生 fallback 后绿。
+  // 负例留证 2026-12-07：BUG-593 —— sidebar.right.tab.guide chain 槽 select 恒返回 true 或返回 false（DSH chain 槽仅认 null 为放弃）⇒ 非公司 standard 会话与内嵌培养工坊被劫持，无法回落 DSH 0.2.2 原生 GuideBody；本用例红；对非公司与工坊会话返回 null 并经真 renderSlotChain 验证回落原生 fallback 后绿。
   it('BUG-593：sidebar.right.tab.guide chain 槽仅命中公司会话，standard 会话与内嵌培养工坊返回 null 让渡原生 GuideBody', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {

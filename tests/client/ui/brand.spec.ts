@@ -142,7 +142,7 @@ describe('Brand', () => {
     expect(css).toContain("[data-slot='sidebar.brand.name']")
   })
 
-  // 负例留证 日期：2026-12-07：BUG-592 —— parseCompanyIdentity 仅认 YAML `---` frontmatter ⇒ 旧版中文键值对 company.md 返回 null 导致身份仓退回空身份且 Day 0 软提示永远不亮；本用例红；兼容旧版中文键值对后绿。
+  // 负例留证 2026-12-07：BUG-592 —— parseCompanyIdentity 仅认 YAML `---` frontmatter ⇒ 旧版中文键值对 company.md 返回 null 导致身份仓退回空身份且 Day 0 软提示永远不亮；本用例红；兼容旧版中文键值对后绿。
   it('BUG-592：parseCompanyIdentity 兼容旧版中文键值对 company.md 并保留坏引号 fail-closed', () => {
     const legacy = [
       '# 公司身份（部署配置——出厂样例）',

@@ -137,13 +137,13 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
     expect(parsed.items.some(item => item.label === '纯加粗段落')).toBe(false)
   })
 
-  // 负例留证 日期：2026-12-07：BUG-592 —— parseCompanyCharter 仅认 YAML `---` frontmatter ⇒ 旧版中文键值对 `company.md`（公司名/产品名/样例）返回 null 导致 HQ 始终显示「尚未填写公司底牌」并漏出 Day 0 引导；本用例红；兼容旧版中文键值对后绿。
+  // 负例留证 2026-12-07：BUG-592 —— parseCompanyCharter 仅认 YAML `---` frontmatter ⇒ 旧版中文键值对 `company.md`（公司名/产品名/样例）返回 null 导致 HQ 始终显示「尚未填写公司底牌」并漏出 Day 0 引导；本用例红；兼容旧版中文键值对后绿。
   it('BUG-592：兼容无 YAML frontmatter 的旧版中文键值对 company.md（含半角/全角冒号与样例标记）', () => {
     const legacyDoc = [
       '# 公司身份（部署配置——出厂样例）',
       '',
-      '公司名: 梦之队（样例）',
-      '产品名：DSH 梦之队',
+      '公司名: 星海样例公司',
+      '产品名：星海协同平台',
       '产品类型: business-software',
       '时区: Asia/Shanghai',
       '样例: true',
@@ -155,8 +155,8 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       '公司名: 正文重复行不应覆盖首见配置',
     ].join('\n')
     expect(parseCompanyCharter(legacyDoc)).toEqual({
-      company: '梦之队（样例）',
-      productName: 'DSH 梦之队',
+      company: '星海样例公司',
+      productName: '星海协同平台',
       productType: 'business-software',
       timeZone: 'Asia/Shanghai',
       isSample: true,

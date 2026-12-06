@@ -2601,8 +2601,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  // 负例留证 日期：2026-12-07：BUG-594 —— 从会话工具栏点击 StrategyButton 打开 HQ 时未把 [data-hq-strategy-section] 滚入视口 ⇒ 策略面板被压在底牌与红线卡片之下首屏不可见；本用例红；补齐 focusTarget 锚点滚动后绿。
-  // 负例留证 日期：2026-12-07：BUG-595 —— HqCultivationWorkshop 只读横幅点「新开高管会话」未透传 primaryWorkspaceId ⇒ 多工作区下在错误工作区建会；本用例红；透传 primaryWorkspaceId 后绿。
+  // 负例留证 2026-12-07：BUG-594 —— 从会话工具栏点击 StrategyButton 打开 HQ 时未把 [data-hq-strategy-section] 滚入视口 ⇒ 策略面板被压在底牌与红线卡片之下首屏不可见；本用例红；补齐 focusTarget 锚点滚动后绿。
+  // 负例留证 2026-12-07：BUG-595 —— HqCultivationWorkshop 只读横幅点「新开高管会话」未透传 primaryWorkspaceId ⇒ 多工作区下在错误工作区建会；本用例红；透传 primaryWorkspaceId 后绿。
   it('BUG-594 & BUG-595：策略入口打开 HQ 自动滚到 [data-hq-strategy-section]，培养工坊新开高管会话透传 primaryWorkspaceId', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()

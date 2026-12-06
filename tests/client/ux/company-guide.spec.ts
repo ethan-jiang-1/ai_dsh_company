@@ -224,7 +224,7 @@ describe('Wave S2 CompanyGuideHub', () => {
     host.remove()
   })
 
-  // 负例留证 日期：2026-12-07：BUG-593 —— CompanyGuideHub.openEntry 仅调 openTab(kind, { replaceTab: true }) 未跟调 tab.actions.close() ⇒ 目标页签已在同栏打开被 reveal 时残留僵尸「开始」页签；本用例红；对齐 0.2.2 GuideBody 补调 tab.actions.close() 后绿。
+  // 负例留证 2026-12-07：BUG-593 —— CompanyGuideHub.openEntry 仅调 openTab(kind, { replaceTab: true }) 未跟调 tab.actions.close() ⇒ 目标页签已在同栏打开被 reveal 时残留僵尸「开始」页签；本用例红；对齐 0.2.2 GuideBody 补调 tab.actions.close() 后绿。
   it('BUG-593：点击今日案头任意入口时跟调 tab.actions.close() 防止 reveal 场景残留僵尸「开始」页签', async () => {
     const openTab = vi.fn()
     const close = vi.fn()

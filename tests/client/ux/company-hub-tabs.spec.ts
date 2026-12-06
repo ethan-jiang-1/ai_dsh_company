@@ -550,7 +550,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     host.remove()
   })
 
-  // 负例留证 日期：2026-12-07：BUG-583 —— mergeExecutiveSeats / LiveMatterDesk 让过期 pulseSeats/rows 与 pulse.activeDelegations 压过权威 treeNodes(inactive+interrupted) ⇒ 中断子会话仍亮推进中+狂飙计时器且缺重派按钮；本用例红；权威对齐后绿。
+  // 负例留证 2026-12-07：BUG-583 —— mergeExecutiveSeats / LiveMatterDesk 让过期 pulseSeats/rows 与 pulse.activeDelegations 压过权威 treeNodes(inactive+interrupted) ⇒ 中断子会话仍亮推进中+狂飙计时器且缺重派按钮；本用例红；权威对齐后绿。
   it('BUG-583：权威 treeNodes (inactive+interrupted) 覆盖过期 pulseSeats/rows 且 LiveMatterDesk 不再回退到过期 pulse.activeDelegations', async () => {
     const seats = mergeExecutiveSeats({
       rows: [
@@ -615,7 +615,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     host.remove()
   })
 
-  // 负例留证 日期：2026-12-07：BUG-585 —— mergeExecutiveSeats 循环 2 (pulseSeats) 与循环 3 (treeNodes) 未拦截 mode === 'external' ⇒ 外部子代理仍带 childSessionId 并暴露坏的「推门看看」按钮；本用例红；补齐 external 守卫后绿。
+  // 负例留证 2026-12-07：BUG-585 —— mergeExecutiveSeats 循环 2 (pulseSeats) 与循环 3 (treeNodes) 未拦截 mode === 'external' ⇒ 外部子代理仍带 childSessionId 并暴露坏的「推门看看」按钮；本用例红；补齐 external 守卫后绿。
   it('BUG-585：mergeExecutiveSeats 全部三路来源均对 mode=external 置空 childSessionId 禁止暴露「推门看看」', () => {
     const fromPulse = mergeExecutiveSeats({
       rows: [],
@@ -636,7 +636,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     expect(fromPulse.find(s => s.id === 'ext-2')?.mode).toBe('unknown')
   })
 
-  // 负例留证 日期：2026-12-07：BUG-596 —— LiveMatterDesk 仅消费 hubSection === 'board'|'dag' 而忽略 'attention' 与 'presence' 锚点定位 ⇒ Alt+Shift+2 与顶栏待拍板角标无法滚回卡点区（含已在 attention 时重复触发）；本用例红；补齐 opsRequestNonce 与卡点/席位区锚点滚动后绿。
+  // 负例留证 2026-12-07：BUG-596 —— LiveMatterDesk 仅消费 hubSection === 'board'|'dag' 而忽略 'attention' 与 'presence' 锚点定位 ⇒ Alt+Shift+2 与顶栏待拍板角标无法滚回卡点区（含已在 attention 时重复触发）；本用例红；补齐 opsRequestNonce 与卡点/席位区锚点滚动后绿。
   it('BUG-596：hubStore 选中 attention / presence 时 LiveMatterDesk 滚向对应锚点区，且重复选中同一区仍可再次定位', async () => {
     const rt = baseRuntime()
     const host = document.createElement('div')

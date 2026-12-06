@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 569 |
-| 有具名守卫 | 464 |
+| 已修卡 | 585 |
+| 有具名守卫 | 480 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 81.5% |
+| 覆盖率 | 82.1% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -590,3 +590,19 @@
 | 578 | 2026-12-07 | tests/repo/pack/pack-engines.spec.ts:34；tests/repo/release/install-manual.spec.ts:83 |
 | 579 | 2026-12-07 | tests/client/cultivation/cultivation-board.spec.ts:184；tests/client/cultivation/cultivation-copy.spec.ts:30 |
 | 580 | 2026-12-07 | tests/repo/structure/dev-entry-guards.spec.ts:101 |
+| 581 | 2026-12-07 | tests/client/ui/role-badge.spec.ts:156；tests/client/ux/session-chrome.spec.ts:342 |
+| 582 | 2026-12-07 | tests/client/data/company-data-lifecycle.spec.ts:243；tests/client/startup/strategy-panel.spec.ts:683；tests/client/tabs/company-tabs-body.spec.ts:328 |
+| 583 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:554；tests/client/ux/huddle-ribbon.spec.ts:269 |
+| 584 | 2026-12-07 | tests/lib/delegation/delegation-tree.spec.ts:161 |
+| 585 | 2026-12-07 | tests/client/tabs/dag-panel.spec.ts:371；tests/client/ux/company-hub-tabs.spec.ts:619 |
+| 586 | 2026-12-07 | tests/client/ui/settings-narrow-layout.spec.ts:20；tests/client/ui/settings-narrow-layout.spec.ts:21 |
+| 587 | 2026-12-07 | tests/client/ui/client-css.spec.ts:701；tests/client/ux/huddle-ribbon.spec.ts:360 |
+| 588 | 2026-12-07 | tests/client/ui/client-css.spec.ts:726 |
+| 589 | 2026-12-07 | tests/client/wiring/dock-tab-strip-in-view.spec.ts:53 |
+| 590 | 2026-12-07 | tests/client/ui/client-css.spec.ts:726 |
+| 591 | 2026-12-07 | tests/client/cultivation/cultivation-board.spec.ts:575；tests/client/ui/client-css.spec.ts:726 |
+| 592 | 2026-12-07 | tests/client/ui/brand.spec.ts:146；tests/lib/company/charter-docs.spec.ts:141 |
+| 593 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:228；tests/client/ux/register-s2-ux.spec.ts:107 |
+| 594 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2606 |
+| 595 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2606 |
+| 596 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:640 |

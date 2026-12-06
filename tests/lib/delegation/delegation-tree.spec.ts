@@ -157,7 +157,7 @@ describe('委派树折算', () => {
     expect(tree.nodes.find(node => node.id === 'bare')?.mode).toBe('subagent')
   })
 
-  // 负例留证 日期：2026-12-07：BUG-584 —— buildDelegationTree 在 0.2.2 无 agentTeam.members 时先取子会话继承的 agentPreset:'ceo' 再看 subagentCatalog name/label ⇒ CMO 与 VP-Eng 子节点均被错标为 CEO；本用例红；depth>0 优先解析 catalog 角色名后绿。
+  // 负例留证 2026-12-07：BUG-584 —— buildDelegationTree 在 0.2.2 无 agentTeam.members 时先取子会话继承的 agentPreset:'ceo' 再看 subagentCatalog name/label ⇒ CMO 与 VP-Eng 子节点均被错标为 CEO；本用例红；depth>0 优先解析 catalog 角色名后绿。
   it('BUG-584：0.2.2 无 agentTeam.members 时子会话继承 ceo 预设不得压过 subagentCatalog 的真实高管角色', () => {
     const tree = buildDelegationTree({
       byId: {

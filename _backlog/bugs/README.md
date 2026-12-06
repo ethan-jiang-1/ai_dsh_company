@@ -2,16 +2,29 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 581；已分配 BUG-001..580。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 597；已分配 BUG-001..596。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
 ## 活跃清单
 
-| 卡号 | 严重级别 | 状态 | 摘要 |
-|---|---|---|---|
+（无）
 
-（历史已修批次：`BUG-576..580`（DSH 0.2.2 迁移后全量测试资产与打包对账缺陷批，commit `a425fe02`，2026-12-07）、`BUG-575`（`pnpm window --detach` 独立常驻观察窗，commit `21b71132`，2026-12-06）、`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+（历史已修批次：`BUG-581..596`（DSH 0.2.2 升级后 UI/UX 探索缺陷批 16 张全 P1，commit `b0114c90`，2026-12-07）、`BUG-576..580`（DSH 0.2.2 迁移后全量测试资产与打包对账缺陷批，commit `a425fe02`，2026-12-07）、`BUG-575`（`pnpm window --detach` 独立常驻观察窗，commit `21b71132`，2026-12-06）、`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+
+## 修复交接 · 2026-12-07 DSH 0.2.2 升级后 UI/UX 探索缺陷批（已结）
+
+**授权**：用户 2026-12-07 指令「借助 exploratory test 找到 UI/UX P0/P1 bug（至少 12 个）显性化报 bug 并酝酿计划全部修复归档」= 显式授权本批 16 张 P1 落地；严守 `vendor/dsh/` 零字节改动铁律。
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| A | BUG-581 / BUG-582 | DSH 0.2.2 `session/list` 将冷会话与非活跃 Lead 投影写入 `byId[id].projectionValues`，5 处 client 读面仅查 `projectionsBySession` 漏合并 `byId` | `workspace-text` 新增 `mergeSessionProjectionValues`/`readSessionProjectionValues`，`RoleBadge`、`session-chrome`、`StrategyButton`、`useCompanyData`、`TasksPanel`、`ambient-chrome`、`company-hq`、`attention-source`、`AttentionTab` 统一合并 | 1 | commit `b0114c90` |
+| B | BUG-583 / BUG-584 / BUG-585 | 多高管在场与委派树未按 DSH 0.2.2 权威子会话态收敛：过时 `pulse`/`rows` 盖过 `inactive`+`interrupted` 致计时暴走；`delegation-tree` 先读继承 `'ceo'` 再读名册角色；`external` 代理漏滤推门 | `HuddleRibbon` 增 `reconcilePulseDelegations`、`LiveMatterDesk` 增 `authoritativeTreeSeatStatus` 按权威状态收敛；`delegation-tree` 对 `depth > 0` 子代理优先取名册角色；两处推门拦截 `mode === 'external'` 并补 `delegation.mode.external` | 2 | commit `b0114c90` |
+| C | BUG-586 / BUG-587 / BUG-588 / BUG-589 / BUG-590 / BUG-591 | 0.2.2 响应式与窄容器 CSS/几何冲突：`BUG-571` 旧 Flex 规则冲突 0.2.2 CSS Grid 设置页；`:root[data-wk-role]` 遮蔽泄漏 `standard` 分栏；`540px` 隐藏整块角色标；`dock-tab-strip` 宽 chip 左裁；`turn-tail` 窄分栏一字一行；`CultivationInbox` `PathLabel` 单行挤残 | 退役 `BUG-571` 过期 CSS 并同步合同与降级 Note；按窗格同步 `[data-conversation-content][data-company-role]` 取代全局遮蔽；`540px` 仅隐 `.wk-preset-header-text` 保留紧凑色标；`activeChipScroll` 宽 chip 左对齐与对称渐隐钳位；`.wk-turn-tail` 加容器查询与按钮不换行；`CultivationInbox` 拆分路径尾注并换行 | 3 | commit `b0114c90` |
+| D | BUG-592 / BUG-593 | 旧盘兼容与 0.2.2 Guide 契约缺口：`parseCompanyCharter`/`parseCompanyIdentity` 拒旧版无 frontmatter 中文键 `company.md`；`CompanyGuideHub` 缺 `tab.actions.close()` 且链式槽位劫持 `standard` 会话 | 新增共享 `parseLegacyCharterFields`（严格布尔样例判定、first-wins、`.trimStart()`）；`openEntry`/`openFinal` 补 `tab.actions.close?.()` 且 `sidebar.right.tab.guide` 链式 `select` 对 `standard`/工坊返回 `null` 透传原生指南（经 `renderSlotChain` 实测） | 4 | commit `b0114c90` |
+| E | BUG-594 / BUG-595 / BUG-596 | 跨面直达导航与工作区锚定缺口：`StrategyButton` 跳 HQ 未滚至策略卡；`HqCultivationWorkshop`/`RoleProfileTab` 丢 `workspaceId` 且 `workspacesListOf(ctx)` 漏 return；`LiveMatterDesk` 忽略 `attention`/`presence` 子视图定位 | `openHq` 支持 `focus: 'strategy-panel'` 滚至 `[data-hq-strategy-section]`；补齐两处 `workspaceId`、修 `workspacesListOf(ctx)` 返回 `ws?.list` 与零盘 Toast 守卫；`hubSubViewStore` 增一次性 `opsFocusPending`/`consumeOpsFocus()` 驱动 `LiveMatterDesk` 三段定位（重挂载不重滚） | 5 | commit `b0114c90` |
+
+**本批核验**：16 卡按 A–E 五组逐组先红后绿（A 5 failed→55/55 PASS；B 5 failed→38/38 PASS；C 5 failed→84/84 PASS；D 4 failed→24/24 PASS；E 4 failed→53/53 PASS）；收尾全量 `pnpm typecheck` / `pnpm lint`（0 warning/0 error、`company-static-audit` 0 violation）/ `pnpm dup`（0%）/ `pnpm test`（330 文件 3429 例全绿）/ `pnpm test:checks`（19/19 PASS）；真挂载 `client-load.entry.mjs` ALL PASS、`ui-scene.entry.mjs --isolated --audit-layout --slash-check` ALL PASS 与 `--lang en` 零中文残留 ALL PASS；重启真浏览器 dev 实例对 `BUG-581/583/587/588/589/590/592` 现场复测 0 `pageerror`；独立只读盲审（`419ea5ef`）两轮收口 2 阻断（`BUG-593` `select` 返 `null` 与 `EMPTY_ATTENTION_OBSERVABLE` 稳定引用、`BUG-596` 一次性消费令牌防重挂载重滚）后终审 APPROVE；`vendor/dsh` 零字节改动。
 
 ## 修复交接 · 2026-12-05 vendor 客户端缺口批（已结）
 

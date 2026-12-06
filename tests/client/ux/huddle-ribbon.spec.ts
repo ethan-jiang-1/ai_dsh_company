@@ -265,7 +265,7 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(formatElapsedTimer(1_000, 66_000)).toBe('1:05')
   })
 
-  // 负例留证 日期：2026-12-07：BUG-583 —— HuddleRibbon 未结合 byId 子会话真实 running/terminal 校核过期 pulse.activeDelegations/activeSince ⇒ 历史已中断子会话仍永续显示「1 位高管推进中」与狂飙计时器；本用例红；校核 byId 后转为阻塞警示并停表（全完成则隐身）即绿。
+  // 负例留证 2026-12-07：BUG-583 —— HuddleRibbon 未结合 byId 子会话真实 running/terminal 校核过期 pulse.activeDelegations/activeSince ⇒ 历史已中断子会话仍永续显示「1 位高管推进中」与狂飙计时器；本用例红；校核 byId 后转为阻塞警示并停表（全完成则隐身）即绿。
   it('BUG-583：byId 子会话已 interrupted 或 completed 时不再信任过期 pulse.activeDelegations 与计时器', async () => {
     const expanded = makeSnapshot(false)
     const openLiveDesk = vi.fn()
@@ -356,7 +356,7 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(vDone.container.querySelector('[data-company-huddle-ribbon]')).toBeNull()
   })
 
-  // 负例留证 日期：2026-12-07：BUG-587 —— syncConversationPaneRole 必须仅给公司会话面板打 data-company-role，同屏分屏 standard 会话不得被标记，dispose 时全量清理。
+  // 负例留证 2026-12-07：BUG-587 —— syncConversationPaneRole 必须仅给公司会话面板打 data-company-role，同屏分屏 standard 会话不得被标记，dispose 时全量清理。
   it('BUG-587：syncConversationPaneRole 仅标记公司会话面板、不触碰分屏 standard 面板且 clearConversationPaneRoles 彻底清理', () => {
     const ceoPane = document.createElement('div')
     ceoPane.setAttribute('data-conversation-content', '')

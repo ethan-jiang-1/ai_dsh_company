@@ -679,7 +679,7 @@ describe('StrategyButton', () => {
     }
   })
 
-  // 负例留证 日期：2026-12-07：BUG-582 —— StrategyButton 仅读 projectionsBySession 未回退 byId[id].projectionValues ⇒ 首次进入或仅含部分 live 键时漏触发 load() 且按钮隐身；本用例红；合并读取后绿。
+  // 负例留证 2026-12-07：BUG-582 —— StrategyButton 仅读 projectionsBySession 未回退 byId[id].projectionValues ⇒ 首次进入或仅含部分 live 键时漏触发 load() 且按钮隐身；本用例红；合并读取后绿。
   it('BUG-582：projectionsBySession 缺席或仅含部分键时 StrategyButton 从 byId[id].projectionValues 识别角色与阶段', () => {
     const store = createStartupStore({
       loaded: true,

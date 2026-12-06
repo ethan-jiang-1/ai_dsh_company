@@ -697,7 +697,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(findHubHeaderShrinkViolations(STYLES)).toEqual([])
   })
 
-  // 负例留证 日期：2026-12-07：BUG-587 —— ContextMeter 与 triggerEffort 规则使用全局 :root[data-wk-role] ⇒ 分屏里并排打开的非公司 standard 会话也被隐藏原生输入框控件；本用例红；改为按会话面板 [data-conversation-content] 作用域后绿。
+  // 负例留证 2026-12-07：BUG-587 —— ContextMeter 与 triggerEffort 规则使用全局 :root[data-wk-role] ⇒ 分屏里并排打开的非公司 standard 会话也被隐藏原生输入框控件；本用例红；改为按会话面板 [data-conversation-content] 作用域后绿。
   it('BUG-587：ContextMeter 与 triggerEffort 隐藏严格按会话面板 [data-conversation-content] 隔离（禁止全局 :root[data-wk-role] 泄漏到分屏 standard 会话）', () => {
     const parsed = rules(STYLES)
     const assertPaneScoped = (rule: { readonly full: string; readonly body: string } | undefined, label: string): void => {
@@ -722,7 +722,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     assertPaneScoped(effortRule, 'ModelSelect triggerEffort')
   })
 
-  // 负例留证 日期：2026-12-07：BUG-588 / BUG-590 / BUG-591 —— 540px 容器隐藏整块 .wk-preset-header-label、.wk-turn-tail 缺窄容器查询与按钮禁折行、.wk-cultivation-source 缺 flex-wrap ⇒ 展开右栏丢角色标、窄分屏按钮竖排成单字列、培养来源路径被压成无法辨认；本用例红；逐项修齐后绿。
+  // 负例留证 2026-12-07：BUG-588 / BUG-590 / BUG-591 —— 540px 容器隐藏整块 .wk-preset-header-label、.wk-turn-tail 缺窄容器查询与按钮禁折行、.wk-cultivation-source 缺 flex-wrap ⇒ 展开右栏丢角色标、窄分屏按钮竖排成单字列、培养来源路径被压成无法辨认；本用例红；逐项修齐后绿。
   it('BUG-588 / BUG-590 / BUG-591：窄容器保留顶栏角色徽标、回尾卡禁按钮单字竖排、培养来源行允许折行', () => {
     const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
     const parsed = rules(STYLES)

@@ -324,7 +324,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
     }
   })
 
-  // 负例留证 日期：2026-12-07：BUG-582 —— TasksAction 仅读 projectionsBySession[lead].values.agentTeam 未回退 byId[lead].projectionValues.agentTeam ⇒ 头部任务按钮计数丢失；本用例红；补齐 byId 回退后绿。
+  // 负例留证 2026-12-07：BUG-582 —— TasksAction 仅读 projectionsBySession[lead].values.agentTeam 未回退 byId[lead].projectionValues.agentTeam ⇒ 头部任务按钮计数丢失；本用例红；补齐 byId 回退后绿。
   it('BUG-582：TasksAction 在 projectionsBySession 缺席时从 byId[lead].projectionValues.agentTeam 计出活动任务数', () => {
     type TasksSessionsState = Parameters<Parameters<Parameters<typeof TasksAction>[0]['useSessions']>[0]>[0]
     const leadSid = 'lead-byid' as Parameters<typeof TasksAction>[0]['sessionId']

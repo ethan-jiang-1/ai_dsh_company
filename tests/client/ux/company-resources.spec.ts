@@ -184,7 +184,7 @@ describe('Wave W2 company resource URIs & views', () => {
 
     const startBtn = host.querySelector('[data-role-start-session]') as HTMLButtonElement
     await act(async () => { startBtn.click() })
-    // 负例留证 日期：2026-12-07：BUG-595 —— RoleProfileTab 点击开会未透传 scopedSessionId 给 startRoleSession ⇒ 多工作区下无法定位目标工作区；本用例红；透传 scopedSessionId 后绿。
+    // 负例留证 2026-12-07：BUG-595 —— RoleProfileTab 点击开会未透传 scopedSessionId 给 startRoleSession ⇒ 多工作区下无法定位目标工作区；本用例红；透传 scopedSessionId 后绿。
     expect(startRoleSession).toHaveBeenCalledWith('cfo', 's-provider')
 
     const cultBtn = host.querySelector('[data-role-cultivate]') as HTMLButtonElement

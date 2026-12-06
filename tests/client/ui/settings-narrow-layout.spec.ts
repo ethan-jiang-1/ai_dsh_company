@@ -1,4 +1,4 @@
-// 负例留证 日期：2026-12-07：BUG-586 —— styles.ts 保留旧版 BUG-571 @media (max-width: 480px) 对 [data-shortcut-modal='settings'] 的 flex-direction / nav+div 覆写 ⇒ 与 DSH 0.2.2 SettingsRoot 4-child CSS Grid 及原生 767px 响应式导航冲突；本用例红；退役旧块并守住 vendor 原生 767px 响应式布局后绿。
+// 负例留证 2026-12-07：BUG-586 —— styles.ts 保留旧版 BUG-571 @media (max-width: 480px) 对 [data-shortcut-modal='settings'] 的 flex-direction / nav+div 覆写 ⇒ 与 DSH 0.2.2 SettingsRoot 4-child CSS Grid 及原生 767px 响应式导航冲突；本用例红；退役旧块并守住 vendor 原生 767px 响应式布局后绿。
 /**
  * 设置弹窗窄视口布局守卫（BUG-586，退役 0.2.1 遗留的 BUG-571 CSS 覆写）。
  *

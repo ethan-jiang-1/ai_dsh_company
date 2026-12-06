@@ -483,7 +483,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
   })
 
-  // 负例留证 日期：2026-12-07：BUG-595 —— client/index.ts 给 RoleProfileTab 注入的 startRoleSession 丢弃 workspaceId 且无零工作区守卫 ⇒ 零工作区清空主视图、多工作区在错误工作区开会；本用例红；按 sessionId 反查 workspaceId 并加零工作区守卫后绿。
+  // 负例留证 2026-12-07：BUG-595 —— client/index.ts 给 RoleProfileTab 注入的 startRoleSession 丢弃 workspaceId 且无零工作区守卫 ⇒ 零工作区清空主视图、多工作区在错误工作区开会；本用例红；按 sessionId 反查 workspaceId 并加零工作区守卫后绿。
   clientTest('BUG-595：RoleProfileTab startRoleSession 按 sessionId 解析 workspaceId 并在零工作区时拒绝清空主视图', async ({ mock, start }) => {
     mock.load({ unary: { 'workspaceFiles/read': ok({ text: '', eof: true }) } })
     const client = await start()
