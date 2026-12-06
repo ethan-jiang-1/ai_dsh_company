@@ -26,7 +26,7 @@ export interface CompanySessionPulseSeatSnapshot {
   readonly roleId?: string
   readonly label?: string
   readonly status: 'running' | 'done' | 'failed'
-  readonly mode: 'continuable' | 'one-shot' | 'unknown'
+  readonly mode: 'continuable' | 'one-shot' | 'external' | 'unknown'
   readonly childSessionId?: string
 }
 

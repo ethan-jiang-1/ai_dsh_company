@@ -20,7 +20,7 @@ export function emitAgentDisposed(ctx: Context, agent: unknown): void {
 export interface PromptSectionRecord {
   readonly name: string
   readonly order?: number
-  readonly text: string | (() => string)
+  readonly text: string | ((args?: { readonly agent?: unknown; readonly scope?: unknown; readonly toolSet?: unknown }) => string)
   readonly interpolate?: boolean
 }
 
@@ -65,7 +65,7 @@ export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgen
   const sections = new Map<string, PromptSectionRecord>()
   const tools = new Map<string, { readonly name: string; readonly execute?: (...args: unknown[]) => unknown }>()
   const guards = new Set<(exec: { readonly name: string }) => string | undefined>()
-  const fixedTools = new Set(options.fixedTools ?? ['workflow', 'subagent', 'subagent_fork', 'spawn_teammate', 'team_task_list'])
+  const fixedTools = new Set(options.fixedTools ?? ['workflow', 'subagent', 'subagent_fork', 'team_task_list'])
 
   if (options.preset !== undefined) {
     const preset = options.preset
@@ -77,8 +77,11 @@ export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgen
   if (options.teamRole !== undefined) {
     const role = options.teamRole
     agentCtx.provide('agentTeams', {
-      tryMembership: () => ({ role }),
+      isEnabled: () => true,
     } as never)
+    ;(Reflect.get(agentCtx, 'provide') as (k: string, v: unknown) => void).call(agentCtx, 'subagents', {
+      rootOf: (a: unknown) => (role === 'lead' ? a : { id: 'root-session' }),
+    })
   }
 
   class TestSystemPromptService extends Service {
@@ -150,7 +153,7 @@ export function createRealAgentHarness(options: RealAgentOptions = {}): RealAgen
     readSectionText(name: string): string | undefined {
       const entry = sections.get(name)
       if (entry === undefined) return undefined
-      return typeof entry.text === 'function' ? entry.text() : entry.text
+      return typeof entry.text === 'function' ? entry.text({ agent, scope: agentCtx }) : entry.text
     },
     async disposeAgent(hostCtx?: Context): Promise<void> {
       if (hostCtx !== undefined) emitAgentDisposed(hostCtx, agent)

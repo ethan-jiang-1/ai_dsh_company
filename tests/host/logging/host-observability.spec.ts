@@ -14,7 +14,6 @@ import {
 import { registerPrdGate } from '../../../packages/company-pack/src/host/commands/prd-gate.ts'
 import { registerTeamSeatGuard } from '../../../packages/company-pack/src/host/delegation/team-seat-guard.ts'
 import { registerSubagentRetry } from '../../../packages/company-pack/src/host/delegation/subagent-retry.ts'
-import { registerDelegationControl } from '../../../packages/company-pack/src/host/delegation/delegation-control.ts'
 import { registerClientDiagnostics } from '../../../packages/company-pack/src/host/commands/client-diagnostics.ts'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
 import { LEASE_HEARTBEAT_MS, acquireCompanyLease, leasePath, readCompanyLeaseStatus } from '../../../packages/company-pack/src/host/run-bundle/lease.ts'
@@ -176,13 +175,13 @@ describe('Host 原生留痕层（host-observability）', () => {
     await ctx.fiber.dispose()
   })
 
-  it('seat-guard / subagent-retry / delegation-control 均在真实 Session 写原生 plugin:company/* 留痕', async () => {
+  it('seat-guard / subagent-retry 均在真实 Session 写原生 plugin:company/* 留痕', async () => {
     const home = makeTempDir('host-obs-deleg-')
     const ctx = new Context()
     const hostLog = installCompanyHostLogger(ctx, home, { workspace: '/repo/ws' })
     const session = Session.create(SessionId('sess-deleg-1'))
 
-    // 1. team-seat-guard 拒绝 support preset 调用团队工具
+    // 1. team-seat-guard 拒绝 support preset 调用团队任务板工具
     let guardFn: ((exec: { readonly name: string }) => string | undefined) | undefined
     const agentCtx = {
       get: (key: string) => key === 'tools'
@@ -197,7 +196,7 @@ describe('Host 原生留痕层（host-observability）', () => {
     })
     registerTeamSeatGuard(hostCtx)
     listeners.get('agent/created')?.({ agent: { ctx: agentCtx, session } })
-    expect(guardFn?.({ name: 'spawn_teammate' })).toContain('not available')
+    expect(guardFn?.({ name: 'team_task_create' })).toContain('not available')
 
     // 2. subagent_retry 深度越界拒绝留痕
     const registeredTools = new Map<string, { execute: (args: unknown, exec: unknown) => Promise<unknown> }>()
@@ -222,27 +221,10 @@ describe('Host 原生留痕层（host-observability）', () => {
     ) as { stopReason: string }
     expect(retryRes.stopReason).toBe('depth-exceeded')
 
-    // 3. delegation-control list_subagents 降级留痕
-    const ctrlTools = new Map<string, { execute: (args: unknown, exec: unknown) => Promise<unknown> }>()
-    const ctrlAgentCtx = {
-      get: (key: string) => key === 'agentPresets' ? { composedPreset: () => 'ceo' } : undefined,
-      tools: { register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }) => { ctrlTools.set(tool.name, tool); return () => {} } },
-      inject: (_deps: readonly string[], cb: (scope: unknown) => void) => cb(ctrlAgentCtx),
-      effect: (fn: () => () => void) => fn(),
-    }
-    const ctrlCtx = Object.assign(new Context(), {
-      on: (event: string, fn: (...args: unknown[]) => void) => { listeners.set(`ctrl:${event}`, fn); return () => {} },
-      get: () => undefined,
-    })
-    registerDelegationControl(ctrlCtx)
-    listeners.get('ctrl:agent/created')?.({ agent: { ctx: ctrlAgentCtx, session } })
-    await ctrlTools.get('list_subagents')!.execute({}, { agent: { ctx: ctrlAgentCtx, session }, signal: new AbortController().signal })
-
     const types = session.snapshotEvents().map(e => pluginRecordOf(e)?.type)
     expect(types).toEqual([
       'plugin:company/seat-guard',
       'plugin:company/delegation-retry',
-      'plugin:company/delegation-control',
     ])
     expect(session.deriveMessages()).toEqual([])
     expect(hostLog.recent(10).some(e => e.name === 'company:seat-guard')).toBe(true)

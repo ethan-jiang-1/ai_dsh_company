@@ -20,7 +20,12 @@ interface TerminalState {
 interface TurnEndLike {
   readonly seq?: number
   readonly type: string
-  readonly data?: { readonly reason?: { readonly kind?: string } }
+  readonly data?: {
+    readonly reason?: {
+      readonly kind?: string
+      readonly error?: { readonly code?: string }
+    }
+  }
 }
 
 const stateSchema = z.object({
@@ -39,14 +44,16 @@ export const delegationTerminalDefinition = {
     // BUG-526：fork 子会话跳过继承前缀事件，不继承父会话历史 turn/end。
     if (typeof event.seq === 'number' && event.seq < state.inheritedEventCount) return state
     if (event.type !== 'turn/end') return state
-    const kind = event.data?.reason?.kind
+    const reason = event.data?.reason
+    const rawKind = reason?.kind
+    const kind = rawKind === 'error' && reason?.error?.code === 'CONTENT_REFUSED' ? 'refusal' : rawKind
     return typeof kind === 'string' ? { ...state, lastTurnEnd: kind } : state
   },
   wire: {
     viewSchema,
     view: (state: TerminalState) => state.lastTurnEnd === undefined ? {} : { lastTurnEnd: state.lastTurnEnd },
   },
-  stateVersion: 2,
+  stateVersion: 3,
 } as const
 
 /**

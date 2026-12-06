@@ -56,6 +56,10 @@ const SUPPORT_DENY: readonly string[] = [
   'request_signoff',
   'present',
   'quality_loop_verdict_hash',
+  'team_task_create',
+  'team_task_list',
+  'team_task_get',
+  'team_task_update',
 ]
 
 const NON_ENG_ROLES = new Set(['cfo', 'cmo', 'coo', 'vp-sales'])

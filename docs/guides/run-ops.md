@@ -63,7 +63,7 @@
 | **用户报「页面报错了」或查闸门/租约/宿主** | `$DSH_HOME/logs/` 存 `company-client-errors.log`、`company-host.log`、`dev-blackbox.jsonl`（含弹窗/非 2xx fetch） | `pnpm diagnose --live`；`/company-diagnostics`；`node checks/lanes/ui-scene.entry.mjs --isolated` |
 | **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认关闭 `ui-trajectory`；DSH 原生自带 Trajectory、Session Inspector 与 NodeJS Inspector | 开发态启动附 `--patch tools/dev/overlays/debug.overlay.yml`（或 Web Plugins 页勾官方 **Developer Tools**）：切 **Trajectory** 看 TTFT/Decode/Tool 泳道，侧栏开 **Session Log** 过滤 `plugin:company` / `command/` / `tool/result`，按 `Ctrl/Cmd+Shift+.` 开内嵌 **NodeJS Inspector** |
 | **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答或审批，非进程死；多角色分布在 Lead + 同 bucket 子会话 | 单会话快查：`pnpm diagnose --session <slug>/<id>`；整场多角色总账、命令/闸门留痕与反模式体检：`pnpm diagnose --tree --session <slug>/<id>`；整棵会话树明文打包带走：Lead 会话敲原生 `/export` |
-| **重启时仍有 subagent 在跑** | 宿主退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等 child 终态或 cancel；重启后父会话用 `list_subagents` 查，要结果则 `send_to_subagent` 冷恢复 |
+| **重启时仍有 subagent 在跑** | 宿主退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等 child 终态或 cancel；重启后父会话用 `list_agents` 查，要结果则 `send_message({ agent })` 冷恢复 |
 | **改了手册/CHARTER，进行中会话看不到** | 指令注入是触达驱动（无 watcher） | 让成员碰一次工作区文件（read/edit）或重开会话 |
 | **启动报错随终端消失** | `pnpm company` 自动 tee 到 `runtime/web-logs/company-<ts>.log`（已脱敏） | 查看 `company(dev): 启动日志 → …`；vendor 直起时手动 `2>&1 \| tee`（原文含 token，绝不提交） |
 | **浏览器找不到会话** | 会话列表按工作目录过滤且须带 token URL | 先选 `company-workspace`；用启动横幅里的 `/?token=` 打开 |

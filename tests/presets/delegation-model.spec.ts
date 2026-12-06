@@ -165,8 +165,8 @@ describe('delegation model：唯一期望源', () => {
     }
   })
 
-  it('当前形态：CEO 无 control/fork；vp-eng 是唯一 workflow；leaf/worker 无委派面', () => {
-    expect(COMPOSITIONS.ceo.control).toBe(false)
+  it('当前形态：CEO 有统一 control 无 fork；vp-eng 是唯一 workflow；leaf/worker 无委派面', () => {
+    expect(COMPOSITIONS.ceo.control).toBe(true)
     expect(COMPOSITIONS.ceo.channels).not.toContain('fork')
     expect(COMPOSITIONS['vp-eng'].workflow).toBe(true)
     for (const id of ['worker-researcher', 'worker']) {

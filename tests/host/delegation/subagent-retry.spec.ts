@@ -297,4 +297,39 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
       diagnostic: 'provider unavailable',
     })
   })
+
+  it('DSH 0.2.2-rc.3：子代理因 CONTENT_REFUSED 触发 error 终态时归类为不可重试 refusal，不白白重试', async () => {
+    const host = new Context()
+    let calls = 0
+    const provide = Reflect.get(host, 'provide') as (k: string, v: unknown) => void
+    provide.call(host, 'subagents', {
+      startActivation: async () => {
+        calls += 1
+        return {
+          childId: `child-refused-${String(calls)}`,
+          result: Promise.resolve({ output: [], stopReason: 'error' }),
+        }
+      },
+    })
+    provide.call(host, 'sessionPersistence', {
+      open: async () => ({
+        read: async () => ({
+          events: [
+            { type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'CONTENT_REFUSED' } } } },
+          ],
+        }),
+        close: async () => {},
+      }),
+    })
+    const agentHarness = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
+    disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
+    registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
+    await new Promise(resolve => { setImmediate(resolve) })
+    emitAgentCreated(host, agentHarness.agent)
+    await new Promise(resolve => { setImmediate(resolve) })
+    const tool = agentHarness.tools.get('subagent_retry') as Harness['tool']
+    const res = await run({ tool, calls: [], interrupts: [] }, true)
+    expect(calls).toBe(1)
+    expect(res).toMatchObject({ attempts: 1, stopReason: 'refusal', exhausted: false })
+  })
 })

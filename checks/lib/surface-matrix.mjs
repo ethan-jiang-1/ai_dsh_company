@@ -16,16 +16,14 @@
 
 import { COMPOSITIONS, handbookSkipPresets } from '../../tools/lib/company/delegation-model.mjs'
 
-/** cordis.patch.yml 根会话 overlay 的 9 个团队工具（6 协作 + 3 控制）。 */
+/** DSH 0.2.2 共享任务板四件套（`tool-agent-team` 全局条件暴露）。 */
 export const PROFILE_TEAM_COORDINATION = [
-  'spawn_teammate',
-  'wait_agent',
   'team_task_create',
   'team_task_get',
   'team_task_list',
   'team_task_update',
 ]
-export const PROFILE_TEAM_CONTROL = ['list_agents', 'send_message', 'interrupt_agent']
+export const PROFILE_TEAM_CONTROL = ['list_agents', 'send_message', 'wait_agent', 'interrupt_agent']
 export const PROFILE_TEAM_TOOLS = [...PROFILE_TEAM_COORDINATION, ...PROFILE_TEAM_CONTROL]
 
 /** 只读手：preset 的 persona/合同声明没有写盘或跑命令；矩阵按工具面反证。 */
@@ -45,8 +43,8 @@ export function entryKind(evidence, { linkKind } = {}) {
   if (linkKind === 'member') return 'team-member'
   if (linkKind === 'workflow') return 'workflow-branch'
   if (linkKind === 'named') return 'child'
-  // 没有父证据时：团队协作工具在场 = 更像 member；否则按 one-shot child 处理。
-  return (evidence?.surface?.tools ?? []).includes('spawn_teammate') ? 'team-member' : 'child'
+  // 没有父证据时：仍含 team_task_list 且非 support 的子会话按 team-member，否则按 child。
+  return (evidence?.surface?.tools ?? []).includes('team_task_list') ? 'team-member' : 'child'
 }
 
 /**
@@ -69,7 +67,7 @@ export function observationOf(evidence, { entry, expectedSkills = [] } = {}) {
 
 const has = (tools, name) => tools.includes(name)
 const teamCoordination = tools => PROFILE_TEAM_COORDINATION.filter(name => has(tools, name))
-const controlTools = tools => ['list_subagents', 'send_to_subagent'].filter(name => has(tools, name))
+const controlTools = tools => ['list_agents', 'send_message', 'wait_agent'].filter(name => has(tools, name))
 
 /**
  * 判一份 observation 的运行时面。
@@ -95,13 +93,13 @@ export function observationProblems(observation, { skipPresets = handbookSkipPre
     return problems
   }
 
-  // 团队协作工具：root/member 必须在场（Lead 语义）；one-shot child/分支必须不在场。
-  if (isRoot || isMember) {
-    if (!has(tools, 'spawn_teammate')) problems.push(`${tag}: ${entry} 缺 spawn_teammate（root/member 应是 Lead 面）`)
-    if (!has(tools, 'wait_agent')) problems.push(`${tag}: ${entry} 缺 wait_agent（root/member 应是 Lead 面）`)
+  // 共享任务板（0.2.2）：公司角色根会话/团队成员必须在场；support 预设无论何入口都必须隔离零任务板工具。
+  const isSupport = spec.archetype === 'worker' || spec.archetype === 'support'
+  if ((isRoot || isMember) && !isSupport) {
+    if (!has(tools, 'team_task_list')) problems.push(`${tag}: ${entry} 缺 team_task_list（高管根会话/成员应开启共享任务板）`)
   }
-  if (isOneShot && team.length > 0) {
-    problems.push(`${tag}: ${entry} 出现团队协作工具 ${team.join(', ')}（per-agent 组合不应装）`)
+  if (isSupport && team.length > 0) {
+    problems.push(`${tag}: support preset ${entry} 泄漏共享任务板工具 ${team.join(', ')}（tool-diet 应拦截）`)
   }
 
   // preset 声明的通道：所有入口都可判 generic/fork/workflow/retry。
@@ -121,9 +119,9 @@ export function observationProblems(observation, { skipPresets = handbookSkipPre
     if (!has(tools, name)) problems.push(`${tag}: 缺命名委托行 ${name}`)
   }
 
-  // 控制面：只在 one-shot child / 分支判（root/member 有宿主控制面，见文件头）。
-  if (isOneShot) {
-    const expected = spec.control ? 2 : 0
+  // 统一具名控制面（0.2.2：`list_agents` / `send_message` / `wait_agent` 由 preset 的 tool-subagent-control 声明）。
+  if (isOneShot || isRoot) {
+    const expected = spec.control ? 3 : 0
     if (controls.length !== expected) {
       problems.push(`${tag}: control 工具=${controls.join(',') || '无'}（期望 ${String(expected)} 个；BUG-052 同型）`)
     }

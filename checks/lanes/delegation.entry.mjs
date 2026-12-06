@@ -93,14 +93,14 @@ async function askOnce(page, address, base, cookie, text) {
   }
 }
 
-/** 判定一个控制名当前归谁：团队版描述谈 Team member / teammate / Team Lead；全局版谈 continuable child。 */
+/** 判定一个控制名是否符合 0.2.2 统一具名控制面（`agent` 参数 / subagent tree）。 */
 function classify(catalog, name) {
   const tool = catalog?.tools?.find(t => t.name === name)
   if (tool === undefined) return { owner: 'absent', tool: undefined }
-  const description = tool.description ?? ''
-  if (/Team member|teammate|Team Lead/i.test(description)) return { owner: 'team', tool }
-  if (/continuable child|direct continuable|agent_id/i.test(description)) return { owner: 'global', tool }
-  return { owner: 'unknown', tool }
+  const params = Object.keys(tool.parameters?.properties ?? {})
+  if (name === 'list_agents' || name === 'wait_agent') return { owner: 'unified', tool }
+  if (params.includes('agent')) return { owner: 'unified', tool }
+  return { owner: 'unexpected', tool }
 }
 
 /** 按 callId 关联 tool/call 与 tool/result，返回 [{name, args, result}]。 */
@@ -139,27 +139,28 @@ try {
   const catalog = records.filter(r => r.event?.type === 'request/header').map(r => r.event.data.header).at(-1)
   const names = catalog?.tools?.map(t => t.name) ?? []
   console.log(`\n[1] 工具目录（${String(names.length)} 个）：${names.join(', ')}`)
-  for (const tool of ['vp_eng', 'vp_sales', 'vp_cmo', 'coo', 'cfo', 'subagent_research', 'spawn_teammate']) {
-    if (!names.includes(tool)) problems.push(`模型可见工具目录里没有 ${tool}（R3 行没挂上？）`)
+  for (const tool of ['vp_eng', 'vp_sales', 'vp_cmo', 'coo', 'cfo', 'subagent_research', 'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update']) {
+    if (!names.includes(tool)) problems.push(`模型可见工具目录里没有 ${tool}（0.2.2 统一委派/任务板未挂上？）`)
+  }
+  if (names.includes('spawn_teammate')) {
+    problems.push('模型可见工具目录里仍出现已删的 spawn_teammate')
   }
 
-  for (const name of ['send_message', 'list_agents', 'interrupt_agent']) {
+  for (const name of ['send_message', 'list_agents', 'wait_agent', 'interrupt_agent']) {
     const { owner, tool } = classify(catalog, name)
-    const target = tool?.parameters?.properties?.target
     const detail = tool === undefined
       ? ''
-      : `｜params=${JSON.stringify(Object.keys(tool.parameters?.properties ?? {}))}${target === undefined ? '' : ` target="${String(target.description)}"`}`
+      : `｜params=${JSON.stringify(Object.keys(tool.parameters?.properties ?? {}))}`
     console.log(`[1] ${name} → ${owner}${detail}`)
     if (owner === 'absent') problems.push(`${name} 不在目录里`)
-    // 边界变了（团队不再 shadow）⇒ 续驶可能重新可用 ⇒ 必须重评 one-shot 决定，别静默放过。
-    else if (owner !== 'team') problems.push(`${name} 不再是团队版（现在是 ${owner}）——shadow 边界变了，重评 docs/contracts/delegation.md 的 one-shot 决定`)
+    else if (owner !== 'unified') problems.push(`${name} 参数形状异常（现在是 ${owner}，期望 0.2.2 unified）`)
   }
 
-  // ── 档 2（--delegate）：真委派一次，断言 **0.2.1 activation 契约** ──
+  // ── 档 2（--delegate）：真委派一次，断言 **0.2.2 activation + 共享任务板契约** ──
   if (DELEGATE) {
     const after = await askOnce(
       page, address, base, cookie,
-      '不要读任何文件、不要加载 skill、不要建团队、不要建任务板：直接调用 vp_eng 工具一次，brief 就一句「只回复两个字：收到」。',
+      '不要读任何文件、不要加载 skill、不要建任务板：直接调用 vp_eng 工具一次，brief 就一句「只回复两个字：收到」。',
     )
     const run = toolRuns(after).find(r => r.name === 'vp_eng')
     if (run === undefined) {
@@ -167,10 +168,10 @@ try {
     } else {
       const result = run.result ?? '(无结果)'
       console.log(`[2] vp_eng 回执：${result.slice(0, 200)}`)
-      // 0.2.1 唯一合法结果：activation 回执。返回 child 正文 = 边界倒退（前台通道又回来了）。
-      const activation = /started subagent\s+([0-9a-f-]{8,})/i.exec(result)
+      // 0.2.2 唯一合法结果：activation 回执 `started subagent <name>`。
+      const activation = /started subagent\s+([a-z0-9][a-z0-9-]*)/i.exec(result)
       if (activation === null) {
-        problems.push(`vp_eng 没有返回 activation 回执（0.2.1 契约 = {kind:'activation', subagentId} / "started subagent <id>"；实际：${result.slice(0, 120)}）`)
+        problems.push(`vp_eng 没有返回 activation 回执（0.2.2 契约 = "started subagent <name>"；实际：${result.slice(0, 120)}）`)
       }
     }
 
@@ -211,13 +212,19 @@ try {
       const sessionRecord = childRecords.find(r => r.event?.type === 'session') ?? childRecords[0]
       const presetOf = sessionRecord?.event?.data?.agentPreset ?? sessionRecord?.agentPreset ?? '(未知)'
       const childNames = childHeader.tools?.map(t => t.name) ?? []
-      const teamTools = childNames.filter(n => /^(spawn_teammate|team_task_|wait_agent)/.test(n))
-      console.log(`[3] child ${childId.slice(0, 8)}：preset=${String(presetOf)}，目录 ${String(childNames.length)} 个工具，Team 工具${teamTools.length > 0 ? `在场：${teamTools.join(', ')}` : '不在场'}`)
+      const teamTaskTools = childNames.filter(n => /^team_task_/.test(n))
+      console.log(`[3] child ${childId.slice(0, 8)}：preset=${String(presetOf)}，目录 ${String(childNames.length)} 个工具，共享任务板=${teamTaskTools.join(', ') || '无'}`)
       if (String(presetOf) !== 'vp-eng') {
         problems.push(`child preset = ${String(presetOf)}（期望 vp-eng：per-tool persona 已删，人格只能由 agentPreset 给）`)
       }
-      if (teamTools.length > 0) {
-        problems.push(`child ${childId.slice(0, 8)} 目录里又出现 Team 工具（${teamTools.join(', ')}）——0.2.1 修掉的 install-timing 污染回来了，重评 docs/contracts/delegation.md §4`)
+      if (teamTaskTools.length < 4) {
+        problems.push(`child ${childId.slice(0, 8)} 未继承 CEO 共享任务板（team_task_* 仅 ${String(teamTaskTools.length)}/4）`)
+      }
+      if (!childNames.includes('send_message') || !childNames.includes('list_agents') || !childNames.includes('wait_agent')) {
+        problems.push(`child ${childId.slice(0, 8)} 缺统一控制面（send_message/list_agents/wait_agent）`)
+      }
+      if (childNames.includes('interrupt_agent')) {
+        problems.push(`child ${childId.slice(0, 8)} 不应暴露 interrupt_agent（VP preset 配置 interrupt: false）`)
       }
     }
   }
@@ -227,9 +234,9 @@ try {
 }
 
 console.log('\n─── 结论 ───')
-console.log('0.2.1：委托=activation（终稿走完成通知），child 人格由 agentPreset 给；CEO 会话的控制名仍归团队版 ⇒ 命名委托 child 不可续驶，续驶归 team。')
+console.log('0.2.2：统一具名委派 + 共享任务板；CEO 与 5 VP 共用原生 send_message({ agent }) / list_agents / wait_agent（CEO 另开 interrupt_agent），命名 VP 自动继承根任务板。')
 if (problems.length > 0) {
   console.log(`\ndelegation-smoke: ${String(problems.length)} 个问题\n- ${problems.join('\n- ')}`)
   process.exit(1)
 }
-console.log('\ndelegation-smoke: ALL PASS（R3 汇报线在 0.2.1 的边界成立）')
+console.log('\ndelegation-smoke: ALL PASS（R3 汇报线在 0.2.2 的边界成立）')

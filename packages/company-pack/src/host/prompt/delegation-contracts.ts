@@ -1,15 +1,14 @@
 /**
- * 能力域委派政策注入：capability header + 通道 section，只给这个 Agent 真有的通道。
+ * 能力域委派政策注入：capability header + 通道 section，只给这个 Agent 真有的通道（DSH 0.2.2）。
  *
- * 为什么不是一份共享 skill：六个角色共用一份 policy 时，CEO 会读到 fork/workflow/retry，
- * COO 会读到 workflow，命名 child VP 会读到 team——但这些工具不在它们的工具面里。原生
- * 原则是“策略随工具走/按能力存在性注入”；共享 skill 只留 core（brief/effort/链/结果），
- * 通道细节由这里按 preset 能力 + 运行时座位注入。
+ * 为什么用动态 `text: ({ agent, scope, toolSet }) => ...` 回调：
+ * DSH 0.2.2 下 `tool-agent-team` 在全局层条件暴露，公司高管的 `team/mode` 由
+ * `registerCompanyTeamMode` 在 `agent/created` 异步开启；静态在 `agent/created` 同步求值会受监听
+ * 顺序竞态影响。动态回调在每次 prompt 装配时读取真实 `delegationSeatOf` 与 `toolSet`，
+ * 与上游 `tool-agent-team` 写法完全一致。
  *
- * team 拆成两个能力（BUG-077）：`team` = 名册成员的协作面（send_message / 任务板 / wait_agent；
- * Lead 与 teammate 都有），`team-spawn` = 只有 Lead 有的 spawn 权。一个布尔不能覆盖两种能力。
- * 座位来自 `delegationSeatOf(agent)`：membership 优先、`header.parentSession` 兜底，再叠 support
- * preset 的产品座位；support root 额外注入一段 `company:delegation-seat` 纠正 vendor 的 team policy/identity。
+ * 通道集合：`spawn` / `fork` / `workflow` / `team` / `retry`（0.2.2 已取消 `spawn_teammate` 与
+ * `team-spawn` 通道，命名 VP 工具 + 共享任务板合流）。
  *
  * 内容源 = `content/contracts/delegation/<channel>.md`；workflow 引擎事实仍住
  * `content/contracts/workflow.md`（由 registerWorkflowContract 单独注入）。
@@ -18,17 +17,19 @@ import type { Context } from '@deepseek-ai/cordis'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { delegationCapabilitiesOf } from '../../lib/delegation/delegation-capabilities.ts'
 import { delegationSeatOf } from '../delegation/seat.ts'
 import { injectEachAgent } from '../run-bundle/for-each-agent.ts'
 import { composedPresetOf } from './handbook.ts'
 
 export const DELEGATION_HEADER_SECTION = 'company:delegation-capabilities'
-/** support root 的纠正段：vendor team:policy/identity 不授予本座位 team 权限（BUG-076）。 */
+/** support 座位在 Team 树下的纠正段：vendor team:policy 不授予本座位任务板权限（BUG-076 / D2-Host）。 */
 export const DELEGATION_SEAT_SECTION = 'company:delegation-seat'
 export const DELEGATION_SECTION_PREFIX = 'company:delegation-'
 
-const CHANNELS = ['spawn', 'fork', 'workflow', 'team', 'team-spawn', 'retry'] as const
+const CHANNELS = ['spawn', 'fork', 'workflow', 'team', 'retry'] as const
 type Channel = (typeof CHANNELS)[number]
 
 const FILES: Readonly<Record<Channel, string>> = {
@@ -36,7 +37,6 @@ const FILES: Readonly<Record<Channel, string>> = {
   fork: 'fork.md',
   workflow: 'workflow.md',
   team: 'team.md',
-  'team-spawn': 'team-spawn.md',
   retry: 'retry.md',
 }
 
@@ -45,17 +45,22 @@ const LABELS: Readonly<Record<Channel, string>> = {
   fork: 'fork',
   workflow: 'workflow',
   team: 'team collaboration',
-  'team-spawn': 'team spawn (Lead only)',
   retry: 'retry',
 }
 
 interface ToolsLike {
-  get(name: string, scope?: object): unknown
+  get(name: string, scope?: object, toolSet?: unknown): unknown
 }
 
 interface AgentLike {
   readonly ctx: Context
   readonly session?: { readonly header?: { readonly parentSession?: string } }
+}
+
+interface PromptRenderArgs {
+  readonly agent?: AgentLike
+  readonly scope?: object
+  readonly toolSet?: unknown
 }
 
 interface SectionTexts {
@@ -64,18 +69,18 @@ interface SectionTexts {
 }
 
 /** 工具是否在这个 scope 的真实工具面里；scope 不可用/服务缺席时 false。 */
-function hasTool(scope: Context, name: string): boolean {
+function hasTool(scope: Context, name: string, renderScope?: object, toolSet?: unknown): boolean {
   const tools = scope.get('tools') as ToolsLike | undefined
   if (tools === undefined) return false
   try {
-    return tools.get(name, scopeOf(scope)) !== undefined
+    return tools.get(name, renderScope ?? scopeOf(scope), toolSet) !== undefined
   } catch {
     return false
   }
 }
 
 /**
- * support root 的模型可见纠正：vendor 的 team policy/identity 文本还在，但它不授予本座位 team 权限。
+ * support 座位在 Team 树内的模型可见纠正：vendor 的 `team:policy` 不授予本座位任务板权限。
  * @param preset - 当前 support preset（只用于点名）。
  * @returns 一段纠正文本。
  */
@@ -83,8 +88,8 @@ export function supportSeatNote(preset: string | undefined): string {
   const named = preset === undefined ? '' : ` (preset "${preset}")`
   return 'Company delegation · seat note\n\n'
     + `This session is a support capability seat${named}, not a company role. `
-    + 'The Agent Teams policy/identity text installed by the runtime does not grant this seat team authority. '
-    + 'spawn_teammate, list_agents, send_message, wait_agent, interrupt_agent, and team_task_* are not available here: calls are refused. '
+    + 'The Agent Teams policy text installed by the runtime does not grant this seat shared task-board authority. '
+    + 'team_task_create, team_task_list, team_task_get, and team_task_update are not available here: calls are refused. '
     + 'Do the work in this session or return the result; do not retry.'
 }
 
@@ -100,7 +105,7 @@ export function buildCapabilityHeader(available: Readonly<Record<Channel, boolea
     + `Available channels: ${names.join(', ')}.\n`
     + 'Channels not listed are not available to this seat: do not call them, and do not ask downstream to try. '
     + 'A tool can still appear in your tool list when it is installed for the session but not enabled for your seat; calling it is refused. '
-    + 'Dispatched children report back by completion notice: do not poll with bash/sleep, and do not use wait_agent for non-team subagent children. End the turn and let the notice start a new turn. '
+    + 'Dispatched children report back by completion notice: do not poll with bash/sleep, and do not use wait_agent expecting task-board changes to wake it. End the turn and let the notice start a new turn. '
     + 'The policy section for each available channel follows.'
 }
 
@@ -124,64 +129,73 @@ export function readDelegationSections(contentDir: string): SectionTexts | undef
   }
 }
 
+function resolveAvailableChannels(
+  scope: Context,
+  agent: AgentLike,
+  render?: PromptRenderArgs,
+): {
+  readonly preset: string | undefined
+  readonly seat: ReturnType<typeof delegationSeatOf>
+  readonly available: Record<Channel, boolean>
+} {
+  const liveAgent = render?.agent ?? agent
+  const preset = composedPresetOf(scope) ?? composedPresetOf(liveAgent.ctx)
+  const seat = delegationSeatOf(liveAgent, preset)
+  const caps = delegationCapabilitiesOf(preset)
+  const available: Record<Channel, boolean> = {
+    spawn: caps?.spawn === true && seat.canStartChild,
+    fork: caps?.fork === true && seat.canStartChild && hasTool(scope, 'subagent_fork', render?.scope, render?.toolSet),
+    workflow: caps?.workflow === true && hasTool(scope, 'workflow', render?.scope, render?.toolSet),
+    team: seat.teamCollaborate && hasTool(scope, 'team_task_list', render?.scope, render?.toolSet),
+    retry: caps?.retry === true && seat.canStartChild,
+  }
+  return { preset, seat, available }
+}
+
 /**
- * 注册 per-agent 的 capability header + channel sections。
+ * 注册 per-agent 的动态 capability header + channel sections。
  * @param ctx - Host 上下文。
  * @param contentDir - pack 的 `content/`。
  */
 export function registerDelegationContracts(ctx: Context, contentDir: string): void {
   const texts = readDelegationSections(contentDir)
   if (texts === undefined) {
-    ctx.logger?.warn?.('company-pack：delegation 政策段缺失，跳过注入（检查 content/contracts/delegation/ 六段）')
+    ctx.logger?.warn?.('company-pack：delegation 政策段缺失，跳过注入（检查 content/contracts/delegation/ 五段）')
     return
   }
-  // 只去重 `agent/created` 的重复投递：同一 Agent 建第二个 inject fiber 会重复 section。
-  // 它**不挡** inject callback 的 re-run——required service re-provide 时 Cordis 复用同一 fiber
-  // 重跑 callback（BUG-074 实测）。双 owner 释放与在场挂载由 injectEachAgent 统一维护。
   injectEachAgent<AgentLike>(ctx, ['systemPrompt', 'tools'], (scope, agent) => {
-    const preset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
-    const seat = delegationSeatOf(agent, preset)
-    const caps = delegationCapabilitiesOf(preset)
-    // team 的两个能力分开：`team` = 名册成员的协作面；`team-spawn` = Lead 的 spawn 权。
-    // 工具在场是必要条件（vendor 按成员安装九件套），座位是充分判据（BUG-077）。
-    const available: Record<Channel, boolean> = {
-      // spawn 用能力表（CEO 的命名行不是 `subagent`，无法靠单名探测）；表由 parity spec 钉 YAML。
-      // BUG-079：能力表是 preset 级，还要叠座位 depth——CEO teammate depth 1 的命名行 maxDepth 1 不可用。
-      spawn: caps?.spawn === true && seat.canStartChild,
-      fork: caps?.fork === true && seat.canStartChild && hasTool(scope, 'subagent_fork'),
-      workflow: caps?.workflow === true && hasTool(scope, 'workflow'),
-      team: seat.teamCollaborate && hasTool(scope, 'team_task_list'),
-      'team-spawn': seat.teamLead && hasTool(scope, 'spawn_teammate'),
-      // retry 是 host per-agent 安装的，agent/created 监听顺序可能晚于本注入；能力表已由 parity spec 钉住。
-      // retry 的 child 也受同一个 depth 预算；depth 用尽时 header 不再承诺。
-      retry: caps?.retry === true && seat.canStartChild,
-    }
-    // BUG-076：support root 的 vendor team:policy/identity 仍在；先纠正，再按 header 决定是否注入段。
-    if (seat.support && seat.teamRole === 'lead') {
-      scope.systemPrompt.section({
-        name: DELEGATION_SEAT_SECTION,
-        order: scope.systemPrompt.getSectionOrder('TEAM_POLICY') + 1,
-        text: supportSeatNote(preset),
-        interpolate: false,
-      })
-    }
-    const header = buildCapabilityHeader(available)
-    if (header === undefined) return
+    const initialPreset = composedPresetOf(scope) ?? composedPresetOf(agent.ctx)
+    // BUG-470：显式非公司 preset（如 `standard`）完全不注册任何 `company:delegation-*` section。
+    if (initialPreset !== undefined && !isRoleId(initialPreset) && !isSupportPreset(initialPreset)) return
+    scope.systemPrompt.section({
+      name: DELEGATION_SEAT_SECTION,
+      order: scope.systemPrompt.getSectionOrder('TEAM_POLICY') + 1,
+      text: (render) => {
+        const { preset, seat } = resolveAvailableChannels(scope, agent, render as PromptRenderArgs | undefined)
+        return seat.support && seat.teamRole !== undefined ? supportSeatNote(preset) : ''
+      },
+      interpolate: false,
+    })
     const base = scope.systemPrompt.getSectionOrder('TOOL_SUBAGENT') - 10
     scope.systemPrompt.section({
       name: DELEGATION_HEADER_SECTION,
       order: base,
-      text: header,
+      text: (render) => {
+        const { available } = resolveAvailableChannels(scope, agent, render as PromptRenderArgs | undefined)
+        return buildCapabilityHeader(available) ?? ''
+      },
       interpolate: false,
     })
     CHANNELS.forEach((channel, index) => {
-      if (!available[channel]) return
-      const text = texts.channels[channel]
-      if (text === undefined) return
+      const channelText = texts.channels[channel]
+      if (channelText === undefined) return
       scope.systemPrompt.section({
         name: `${DELEGATION_SECTION_PREFIX}${channel}`,
         order: base + index + 1,
-        text,
+        text: (render) => {
+          const { available } = resolveAvailableChannels(scope, agent, render as PromptRenderArgs | undefined)
+          return available[channel] ? channelText : ''
+        },
         interpolate: false,
       })
     })

@@ -465,10 +465,6 @@
       "statements": 85.34,
       "branches": 78.57
     },
-    "packages/company-pack/src/host/delegation/delegation-control.ts": {
-      "statements": 90.76,
-      "branches": 83.72
-    },
     "packages/company-pack/src/host/delegation/delegation-terminal.ts": {
       "statements": 94.11,
       "branches": 90

@@ -5,7 +5,7 @@
  * - `tool/result`: `data.message.toolCallId`（回落 `data.message.source.callId`），禁止读取不存在的 `data.callId`；
  * - `ask_user_question` 定时超时中间态：`error.code === 'TOOL_OUTCOME_UNKNOWN'` 或 `message.content` 首段 JSON `{ pending: true }`；
  * - 问询晚答：`user/message` 的 `source.kind === 'user-question-reply'` + `source.callId`；
- * - 子代理异步激活与终态回执：`{ kind: 'activation', subagentId }` 与 `user/message` 的 `source.kind === 'subagent-settled'` + `source.senderSessionId`。
+ * - 子代理异步激活与终态回执：`{ kind: 'activation', name | subagentId }` 与 `user/message` 的 `source.kind === 'subagent-settled'` + `source.senderSessionId` + `source.stopReason`。
  */
 
 /**
@@ -30,6 +30,7 @@ export const COMPANY_DELEGATION_SPAWN_TOOLS: ReadonlySet<string> = new Set([
 export interface EventSourceLike {
   readonly kind?: unknown
   readonly callId?: unknown
+  readonly stopReason?: unknown
   readonly outcome?: unknown
   readonly senderSessionId?: unknown
   readonly summary?: unknown
@@ -41,6 +42,7 @@ export interface EventContentBlockLike {
 }
 
 export interface SessionEventDataLike {
+  readonly version?: unknown
   readonly id?: unknown
   readonly callId?: unknown
   readonly childId?: unknown
@@ -70,7 +72,10 @@ export interface SessionEventDataLike {
     readonly phase?: unknown
     readonly error?: unknown
   }
-  readonly reason?: { readonly kind?: unknown }
+  readonly reason?: {
+    readonly kind?: unknown
+    readonly error?: { readonly code?: unknown }
+  }
 }
 
 function firstTextString(content: readonly EventContentBlockLike[] | undefined): string | null {
@@ -123,9 +128,9 @@ export function questionReplyCallId(data: SessionEventDataLike | null | undefine
 }
 
 /**
- * 从 `dsh-tool-subagent` 的 `tool/result` 内容提取异步子代理会话 ID：
- * 上游 `output.render` 序列化为 `started subagent <subagentId>`（见 vendor `tool-subagent/src/index.ts`），
- * 亦兼容结构化 `{ kind: 'activation', subagentId }` JSON 载荷。
+ * 从 `dsh-tool-subagent` 的 `tool/result` 内容提取异步子代理标识（DSH 0.2.2 为 `<name>`，旧日志为 `<subagentId>`）：
+ * 上游 `output.render` 序列化为 `started subagent <name>`（见 vendor `tool-subagent/src/index.ts`），
+ * 亦兼容结构化 `{ kind: 'activation', name }` 与旧 `{ kind: 'activation', subagentId }` JSON 载荷。
  */
 export function subagentActivationChildId(data: SessionEventDataLike | null | undefined): string {
   const text = firstTextString(data?.message?.content)
@@ -135,6 +140,7 @@ export function subagentActivationChildId(data: SessionEventDataLike | null | un
   }
   const payload = firstTextJsonRecord(data?.message?.content)
   if (payload?.kind !== 'activation') return ''
+  if (typeof payload.name === 'string' && payload.name !== '') return payload.name
   return typeof payload.subagentId === 'string' && payload.subagentId !== '' ? payload.subagentId : ''
 }
 
@@ -200,7 +206,8 @@ export function subagentSettledChildId(data: SessionEventDataLike | null | undef
 export function subagentSettledIsFailure(data: SessionEventDataLike | null | undefined): boolean {
   const source = data?.source ?? data?.message?.source
   if (source?.kind !== 'subagent-settled') return false
-  if (source.outcome === 'error' || source.outcome === 'failed' || source.outcome === 'aborted' || source.outcome === 'refusal' || source.outcome === 'max-tokens') {
+  const reason = source.stopReason ?? source.outcome
+  if (reason === 'error' || reason === 'failed' || reason === 'aborted' || reason === 'refusal' || reason === 'max-tokens') {
     return true
   }
   const summary = typeof source.summary === 'string' ? source.summary : ''

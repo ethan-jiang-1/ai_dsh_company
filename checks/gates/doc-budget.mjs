@@ -36,7 +36,7 @@ export const DOC_BYTE_BUDGETS = [
   ['docs/contracts/content-charter.md', 6912],
   ['docs/contracts/cultivation.md', 8064],
   ['docs/contracts/data-model.md', 6272],
-  ['docs/contracts/delegation.md', 12544],
+  ['docs/contracts/delegation.md', 8960],
   ['docs/contracts/demo.md', 4096],
   ['docs/contracts/host-and-lib.md', 5760],
   ['docs/contracts/multi-human.md', 7808],

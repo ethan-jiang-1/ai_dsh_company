@@ -55,7 +55,7 @@ Status: implemented
 
 ## 现行语义（canonical）
 
-- host：[seat.ts](../../../packages/company-pack/src/host/delegation/seat.ts) · [delegation-contracts.ts](../../../packages/company-pack/src/host/prompt/delegation-contracts.ts) · [team-seat-guard.ts](../../../packages/company-pack/src/host/delegation/team-seat-guard.ts) · [delegation-control.ts](../../../packages/company-pack/src/host/delegation/delegation-control.ts)
-- 内容：[team.md](../../../packages/company-pack/content/contracts/delegation/team.md) · [team-spawn.md](../../../packages/company-pack/content/contracts/delegation/team-spawn.md)
+- host：[seat.ts](../../../packages/company-pack/src/host/delegation/seat.ts) · [delegation-contracts.ts](../../../packages/company-pack/src/host/prompt/delegation-contracts.ts) · [team-seat-guard.ts](../../../packages/company-pack/src/host/delegation/team-seat-guard.ts)（原 `delegation-control.ts` 已于 0.2.2 退役，见 [Slice 2 Note](2026-12-06-dsh-022-slice2-delegation-unification.md)）
+- 内容：[team.md](../../../packages/company-pack/content/contracts/delegation/team.md)（原 `team-spawn.md` 已于 0.2.2 退役）
 - 合同：[delegation](../../../docs/contracts/delegation.md) §2.1/§4 · [presets](../../../docs/contracts/presets.md) 工具面
 - 前序 Note：[能力事实四载体](2026-11-11-capability-seat-single-source.md)（本 Note 部分取代其 team/guard 两项）

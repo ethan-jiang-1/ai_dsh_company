@@ -13,6 +13,11 @@ describe('companyDelegationTerminal projection', () => {
     expect(delegationTerminalDefinition.wire.view(state)).toEqual({ lastTurnEnd: 'completed' })
     state = delegationTerminalDefinition.apply(state, { type: 'turn/end', data: { reason: { kind: 'interrupted' } } })
     expect(delegationTerminalDefinition.wire.view(state)).toEqual({ lastTurnEnd: 'interrupted' })
+    state = delegationTerminalDefinition.apply(state, {
+      type: 'turn/end',
+      data: { reason: { kind: 'error', error: { code: 'CONTENT_REFUSED' } } },
+    })
+    expect(delegationTerminalDefinition.wire.view(state)).toEqual({ lastTurnEnd: 'refusal' })
     expect(delegationTerminalDefinition.apply(state, { type: 'turn/end', data: {} })).toBe(state)
   })
 

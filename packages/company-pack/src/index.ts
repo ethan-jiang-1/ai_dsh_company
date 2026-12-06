@@ -65,7 +65,7 @@ import {
 } from './host/ledger/presented-domain.ts'
 import { isDangerousRoot } from './host/workspace/dangerous-roots.ts'
 import { registerClientDiagnostics } from './host/commands/client-diagnostics.ts'
-import { registerDelegationControl } from './host/delegation/delegation-control.ts'
+import { registerCompanyTeamMode } from './host/delegation/company-team-mode.ts'
 import { registerWorkflowRuns } from './host/delegation/workflow-runs.ts'
 import { exportGovernance, type ExportLedgerSource } from './host/ledger/governance-export.ts'
 import { prepareCompanyRuntime } from './host/run-bundle/runtime-guard.ts'
@@ -92,8 +92,8 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
   validateHostConfig(config)
   // 常驻 Cordis exporter（levels: { default: 2 }）：在 prepareCompanyRuntime 前挂载，确保启动告警与运行期 warn 全部进环与 company-host.log。
   const hostLog = installCompanyHostLogger(ctx, resolveDshHome())
-  // BUG-037/041 真修：根会话被团队版控制名 shadow 时，仍能列出/续驶自己的 subagent child。
-  registerDelegationControl(ctx)
+  // DSH 0.2.2 D2-Host：仅为 6 个公司高管根会话在 startup 精准开启 Agent Teams 模式。
+  registerCompanyTeamMode(ctx)
   // BUG-044 修复：后台 workflow run 的 durable 视图（job 注册表随进程死，run 记录不死）。
   registerWorkflowRuns(ctx)
 

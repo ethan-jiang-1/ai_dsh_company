@@ -37,21 +37,13 @@ is a real model call; do not invite any function that would only be along for th
    if still unavailable ⇒ mark tasks that depend on external facts **`pending-sources`**, never mark them done, and **do not decompose ASSIGN lines while carrying "unverified"** (handbook "fact-blocking gate").
 4. **Write down whom you are not calling**: one sentence "this time I am not calling X because…" — the same honesty as "preserve disagreement";
    it prevents "why wasn't finance asked?" afterwards.
-5. **Which channel** (by what is needed, not by familiarity):
-   - Need only one single-function draft → `vp_eng` / `vp_sales` direct delegation (cheapest);
-     revision = `send_to_subagent` to continue the same child (with the previous draft); if not continuable, delegate once more.
-   - **Need workflow / subagent engineering evidence or parallel verification → `vp_eng` named child**: it gets the full vp-eng
-     tool surface (workflow / subagent / subagent_fork); `spawn_teammate` members inherit **your** composition and **do not** have workflow/subagent (a member named "vp-eng" in the CEO team is not the vp-eng preset either).
-     For a complex package that needs both "evidence" and "multi-round delivery": first have `vp_eng` produce evidence/summary, then assemble the team to deliver (or delegate once more).
-     **A named child is not a team member**: its final draft goes through the completion notice; do not use `wait_agent` / `list_agents` / `send_message`
-     to wait for/find/nudge it (the CEO's `send_message` is the team version and returns `active teammate not found` for `vp_eng`);
-     do not use `bash sleep` / poll files either — after dispatch **end the round immediately with a receipt** (delegated + expected deliverable);
-     the completion notice opens a new round; accept it then. Revision = `send_to_subagent` to continue the same child (with the previous draft); if not continuable, delegate again.
-     **The task brief must pin the method**: ≥3 isomorphic branches use `workflow` in parallel (not many `subagent` calls); only 1–2 items use
-     `subagent`; an independent check gets its own `subagent` (can run in parallel with workflow). Do not write "subagent or workflow is fine" —
-     that hands the channel choice to downstream improvisation.
-   - Multi-function judgment, cross-review, repeated opinions → `spawn_teammate` team (persistent members, task board).
-   - Single function but back-and-forth revision → also a team (persistent member).
+5. **Which channel** (unified named delegation + shared task board in DSH 0.2.2):
+   - Every VP is spawned with its named functional tool (`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`), which gives the child its **real role preset, skills, and tool surface** (including `vp_eng`'s full engineering tool surface) AND automatically inherits your root session's shared task board (`team_task_*`).
+   - **Single-function, single-artifact draft**: call the one named VP tool directly (cheapest); follow-up / revision = `send_message({ agent: '<name>', message })` to continue the same VP (include the previous draft path).
+   - **Multi-function judgment, ≥2 artifacts (e.g. MRD + PRD), or cross-review**: create shared tasks on the task board (`team_task_create`, then `team_task_update(action='set_dependencies')`), spawn the needed VPs via their named tools (`vp_cmo`, `vp_eng`, etc.), and coordinate via `send_message({ agent, message })`, `list_agents()`, `wait_agent`, and `interrupt_agent`.
+   - **Naming discipline (permanent per root session)**: agent names are permanently unique across one CEO root session — reusing an existing name throws `DUPLICATE_AGENT_NAME`. To continue or revise an existing VP, use `send_message({ agent: '<name>', message })`. To start a new independent motion in the same CEO session, call `list_agents()` first and pass a motion-scoped name `<role>-<short-slug>` (e.g. `vp-eng-q3`, ≤32 lowercase alphanumeric/hyphen chars).
+   - **Wakeup & waiting discipline**: task-board mutations NEVER wake `wait_agent` or start an idle VP — always send an explicit `send_message({ agent, message })` after creating, reassigning, or unblocking tasks. Never poll or sleep in a loop; if no local work remains while waiting on async completions, end the round with a receipt and let the completion notice open the next round.
+   - **Pin engineering method in the brief**: when calling `vp_eng`, state the execution method explicitly — ≥3 isomorphic branches use `workflow` in parallel (not many `subagent` calls); 1–2 items use `subagent`; independent checks get their own `subagent`. Do not write "subagent or workflow is fine".
 6. **Set the slug**: give this delivery a `<slug>` (lowercase hyphenated English); everyone uses it in dispatch;
    process drafts go to `.dsh-company/deliverables/<slug>/drafts/<role>.md`; only you can `present` the final.
    **Write the product type in the same step**: write `productType: <id>` in `meta.md` (allowed values = product-type pack directory names, see the `meta.md` template). User declaration wins;
@@ -59,26 +51,22 @@ is a real model call; do not invite any function that would only be along for th
    makes `/req check` use the wrong numbering rules; changing the type requires re-confirming the layers and document chain.
    **Write the delivery mode in the same step**: `deliveryMode: productized|project-services|managed-service`; absent = `productized`; SOW/UAT/on-site/milestone acceptance = `project-services`; ongoing SLA/on-call/monthly report/renewal = `managed-service`.
    Rules/templates are in `content/delivery-modes/`; do not stuff it into `productType`.
-   **Write the brief before spawning**: before `spawn_teammate`, write the brief to
-   `.dsh-company/deliverables/<slug>/drafts/ceo.md` — goals/constraints/acceptance, in-room roster and channels, each member's
-   role pack, and the machine-readable ASSIGN lines; the `Brief = …` in the member's signature line points to this real file. A spawn prompt is not
+   **Write the brief before spawning**: before spawning any VP for a formal motion, write the brief to
+   `.dsh-company/deliverables/<slug>/drafts/ceo.md` — goals/constraints/acceptance, in-room roster, each VP's scope, and the machine-readable ASSIGN lines; the `Brief = …` in each VP's signature line points to this real file. A spawn prompt is not
    a traceable file; spawning without it = dangling signature (2026-11-10 BUG-055).
 
-### Role pack for team spawn
+### Brief checklist for named VP dispatch
 
-Team members inherit **your** composition and do not have the role preset's `skill` catalog; but the handbook gives the absolute path of `<company-content>`,
-and role methods live at `<company-content>/../presets/<role>/skills/`. When spawning a member that carries a functional role (COO/CFO/CMO/VP-Eng, etc.), the brief must carry a **role pack**; otherwise it is just "a CEO wearing that name":
+Every named VP tool (`vp_eng`, `vp_sales`, `vp_cmo`, `coo`, `cfo`) mounts that role's real preset and native `skill` catalog automatically. Even so, every dispatch brief must anchor these exact coordinates on disk before spawning:
 
-- **Role**: `COO` / `CFO` / …
-- **Brief**: `.dsh-company/deliverables/<slug>/drafts/ceo.md` (on disk before spawn; the member signs this real path)
+- **Role & agent name**: e.g. `cmo` (or `cmo-<short-slug>` if a prior `cmo` exists in this root session — check `list_agents()` first)
+- **Brief**: `.dsh-company/deliverables/<slug>/drafts/ceo.md` (on disk before spawn; the VP signs this real path)
 - **Signature line**: at the top of the draft `By: <role>｜Version v<N>｜Brief = <brief path>` (copy the real path; do not invent)
-- **CHARTER**: `.dsh-company/kb/<role>/CHARTER.md`
-- **Role skill**: `<company-content>/../presets/<role>/skills/<skill>/SKILL.md` (list all; use `read` to load the body)
-- **KB**: `.dsh-company/kb/<role>/`, `kb/org.md`, `kb/policy-lines.md` (as needed)
-- **Output**: `.dsh-company/deliverables/<slug>/drafts/<role>.md`
-- **Boundary**: do not exceed authority, do not sign for another function; report gaps back to you
+- **CHARTER & KB**: `.dsh-company/kb/<role>/CHARTER.md`, `.dsh-company/kb/<role>/journal/`, `kb/org.md`, `kb/policy-lines.md`
+- **Output**: `.dsh-company/deliverables/<slug>/drafts/<role>.md` (or `mrd.md`/`prd.md` per `document-map`)
+- **Boundary**: do not exceed authority, do not sign for another function; report gaps back via `send_message({ agent: 'lead', message })`
 
-Members `read` the CHARTER + role skill + KB first, then write. The `Brief` is a spawn prerequisite: **if the file is not on disk, do not spawn** (write it first); the member's signature line copies this path; never invent from a default template. The `skill` tool cannot load role skills — that is a mechanism fact (members inherit your catalog), **use `read`, not memory**; the brief says "read first, then work".
+VPs load their native role skills via `skill`, read their CHARTER + KB + `Brief` first, then draft. The `Brief` is a spawn prerequisite: **if the file is not on disk, do not spawn** (write it first).
 
 > **Boundary**: this skill is guidance, not a checklist — it provides a stable entry point and judgment criteria; judgment stays with the executor.
 > When this skill applies, **read the full text before acting**; do not guess from the description. Mechanical checks remain with the operator at close-out
@@ -90,7 +78,7 @@ Default in room = **CMO + VP-Eng**: CMO produces MRD (`drafts/mrd.md`, `MR-###`)
 (`drafts/prd.md`, `REQ-###` / `AC-###-#` / slice). **Do not call everyone by default**:
 - Add `worker-researcher` only when external market facts are needed (or have the CMO use the web tools first);
 - Call VP-Sales only when the motion explicitly asks about **existing customers/pricing**; COO only for **delivery carry**; CFO only for **budget/gross margin**;
-- **Two or more artifacts (e.g. MRD+PRD) or multi-function collaboration must use team + task board**; `vp_*` named delegation is only for the shortcut where the user explicitly wants one artifact and it belongs to one function — two artifacts via shortcut = no team/DAG/panel, and no cross-review at close-out;
+- **Two or more artifacts (e.g. MRD+PRD) or multi-function collaboration must use named VPs + shared task board (`team_task_*`) + explicit `send_message({ agent, message })`**; single-artifact single-function motions can invoke that one named VP directly without opening a multi-task DAG;
 - **Owner is unique; a missing seat does not mean substitution**: MRD belongs only to CMO, PRD only to VP-Eng; not finding CMO in `.dsh-company/kb/org.md` / `owners.md` ≠ letting VP-Sales act for "market" — fix the roster or report the gap to the user (state which seat is missing and what it affects); only an explicit user instruction is an exception; an old journal's "this deployment has no CMO" does not count.
 - DAG: VP-Eng's PRD task `blockedBy` CMO's MRD task; the brief writes the MRD path, no oral paraphrase;
 - Close-out: the CEO only merges and `present`s; does not write MRD/PRD; when MRD and PRD conflict on market assumptions/feasibility, keep both conclusions and send them to the CEO for a decision;

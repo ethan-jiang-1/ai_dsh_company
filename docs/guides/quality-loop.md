@@ -4,7 +4,7 @@
 > 流程的**唯一家** = pack skill `quality-loop`（`packages/company-pack/presets/_shared/skills/quality-loop/SKILL.md`，
 > 运行时由角色加载）；本页只写**维护者与 VP-Eng 的操作**：方法包装哪儿、发工怎么发、红怎么读。
 > 理由与备选 = [质量环 Note](../../notes/implemented/feature/2026-11-10-producer-verifier-quality-loop.md)；
-> 合同（preset 名册 / 委派行）= [presets.md](../contracts/presets.md) / [delegation.md §1](../contracts/delegation.md#1-命名委托工具通道-a)。
+> 合同（preset 名册 / 委派行）= [presets.md](../contracts/presets.md) / [delegation.md §1](../contracts/delegation.md#1-命名委托工具)。
 
 ## 0. 一句话（次序是硬的）
 

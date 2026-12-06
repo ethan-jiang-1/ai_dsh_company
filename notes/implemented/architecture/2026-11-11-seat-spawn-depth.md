@@ -73,11 +73,9 @@ Status: implemented
 
 - 能力表：[delegation-capabilities.ts](../../../packages/company-pack/src/lib/delegation/delegation-capabilities.ts)
 - 座位：[seat.ts](../../../packages/company-pack/src/host/delegation/seat.ts) ·
-  [delegation-contracts.ts](../../../packages/company-pack/src/host/prompt/delegation-contracts.ts) ·
-  [delegation-control.ts](../../../packages/company-pack/src/host/delegation/delegation-control.ts)
+  [delegation-contracts.ts](../../../packages/company-pack/src/host/prompt/delegation-contracts.ts)（原 `delegation-control.ts` 已于 0.2.2 退役，见 [Slice 2 Note](2026-12-06-dsh-022-slice2-delegation-unification.md)）
 - 测试：[seat.spec.ts](../../../tests/host/delegation/seat.spec.ts) ·
   [delegation-contracts.spec.ts](../../../tests/host/prompt/delegation-contracts.spec.ts) ·
-  [delegation-capabilities.spec.ts](../../../tests/presets/delegation-capabilities.spec.ts) ·
-  [delegation-control.spec.ts](../../../tests/host/delegation/delegation-control.spec.ts)
+  [delegation-capabilities.spec.ts](../../../tests/presets/delegation-capabilities.spec.ts)
 - 前序 Note：[seat-matrix-team-collaboration](2026-11-11-seat-matrix-team-collaboration.md)
   （本 Note 修正其 `controlsChildren` 的 teammate 一刀切）

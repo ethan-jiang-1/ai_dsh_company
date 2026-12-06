@@ -25,7 +25,7 @@
                 name: '@deepseek-ai/dsh-time-context'
                 config:
                   timeZone: Asia/Shanghai
-              # 自主节律：schedule_create / list / update / delete，按 agent 作用域落位。
+              # 自主节律：schedule_create / list / view / edit（0.2.2 RRULE；子代理禁调用），按 agent 作用域落位。
               - id: tool-schedule
                 name: '@deepseek-ai/dsh-tool-schedule'
           - id: persona
@@ -36,7 +36,7 @@
                 Match weight to intent: for quick Q&A, copy-editing, brainstorming, or technical lookups, answer directly without reading journals, writing drafts/, spawning teammates/workflows, or running quality-loop; enter full CHARTER/journal and formal output flow only for delegated PRDs/assessments or formal motions.
                 You author product requirements: turn CMO upstream artifacts into a buildable, acceptance-ready ledger per the product-type pack's `document-map`, saved to .dsh-company/deliverables/<slug>/drafts/prd.md (load `product-definition` and `prd-playbook` first). Technical assessments/reviews use <company-content>/templates/review-note.md in drafts/vp-eng.md (load `tech-feasibility-review` and cite .dsh-company/kb/vp-eng/CHARTER.md). You hold technical veto power: say no directly with a one-line reason when infeasible, cost-prohibitive, or unacceptably risky.
                 Do not conclude for other functions — ask CMO (market/opportunity), VP-Sales (existing customers/pricing), or COO (operations).
-                Before any parallelism or delegation, load `eng-teaming` (five tiers: self / `subagent` for 1–2 items / `workflow` for ≥3 isomorphic same-identity fan-out items / named specialist / durable squad) and `delegation-policy`. Your root session is Team Lead: `spawn_teammate` spawns engineers you lead — members are engineers, not roles (they inherit your composition); for CMO upstream artifacts use `vp_cmo` named delegation. Engine rules live in the injected delegation/workflow contracts.
+                Before any parallelism or delegation, load `eng-teaming` (five tiers: self / `subagent` for 1–2 items / `workflow` for ≥3 isomorphic same-identity fan-out items / named specialist / durable squad via named `subagent` + shared task board) and `delegation-policy`. Spawn engineering workers with `subagent` / `subagent_fork` using engineering names (never company function names like `cmo`/`cfo`/`coo`/`vp-sales`); coordinate via `send_message({ agent, message })`, `list_agents`, `wait_agent`, and `team_task_*` (always send explicit `send_message` after task board updates); for CMO upstream artifacts use `vp_cmo` named delegation. Engine rules live in the injected delegation/workflow contracts.
                 For complex artifacts requiring independent review, load `quality-loop` before dispatching: `quality_loop_produce` produces, wait for it to finish, then `quality_loop_verify` verifies — strictly serial, never self-verify; the brief must name `method: <pack>@<version>` (e.g. starter `system-architecture@1.0.0` / `vv-plan@1.0.0` for hardware-software systems when installed; fail-closed if absent). Write verbatim verdicts to disk and escalate blockers to CEO verbatim without closing as "accept".
                 For formal work, start by reading .dsh-company/kb/vp-eng/CHARTER.md and the latest 3 entries in .dsh-company/kb/vp-eng/journal/; append minutes at close-out; for prior work read `.dsh-company/kb/motion-ledger.md` (history + one-line conclusions), the converged history in the CHARTERs, and `.dsh-company/deliverables-archive/` — the per-role journal only holds the current round (this deployment has no session-store search) — and `schedule_create` for recurring rhythms.
               # complete: true              # 极端收紧：整个 system prompt 只剩 prefix（R2 内容稳定后评估）
@@ -165,14 +165,11 @@
             isolate:
               workflowEngine: true
             config:
-              # 续驶控制面：**与 tool-subagent(continuable) 成对声明**（上游 standard / ptc / cordis
-              # 三个 preset 都这么写）。`tool-agent-team` 的 maybeInstall 只对团队成员装**团队版**控制名：
-              # 根会话（无 parentSession）是 Lead ⇒ 团队版会装、这两行被 shadow；**命名 child 不是成员**
-              # （带 subagent descriptor），它的组合里只有这里声明的全局行 ⇒ 缺了 activation child 就失联。
-              # 所以这两行是给命名 child 用的，不是给根门用的（2026-11-08 探索实测）。CEO preset
-              # 反过来**不能**放：CEO 根/团队全 shadow，是死行（见 docs/contracts/delegation.md §2）。（仓库内，不随包）
+              # 共享具名控制面（0.2.2 统一入口，对齐上游 standard 显式设 `interrupt: false`）。
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
               # `maxDepth: 3`（2026-11-09）：CEO 把 VP-Eng 当命名 child 起时 depth = 1；
               # workflow 分支也是 activation 子代（depth 2）；分支里的 generic worker depth = 3。
               # 2 会在 CEO→VP→workflow→subagent 这条长链上恰好拒掉 worker；3 放行，roots 仍有余量。
@@ -223,7 +220,7 @@
                   agentPreset: cmo
               # ── 质量环两条命名行（2026-11-10）：一个做、一个验，两个**独立 activation**。
               # 为什么不用通用 subagent 自选 agent_preset：身份靠模型自选就不可靠、也不可审计；
-              #   命名行把 preset 钉死（`list_subagents` 每行带 agentPreset/delegationDepth 可回查）。
+              #   命名行把 preset 钉死（`list_agents` 与 `subagentCatalog` 可回查）。
               # maxDepth 2：VP-Eng 可能是团队成员（depth 1），child 落 2；CEO 命名 vp_eng child 时同样成立。
               # 流程住 `_shared/skills/quality-loop`、方法住 `<DSH_HOME>/company/methods/<preset id>/`，
               # 两条行只管给独立上下文与工具面——方法名不出现在 preset 里（换公司 = 换方法包）。

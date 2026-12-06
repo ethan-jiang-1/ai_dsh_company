@@ -41,6 +41,8 @@
 | replace | `ui-settings-subagent` | `@deepseek-ai/dsh-client-ui-settings-subagent` | disabled |
 | replace | `ui-settings-web-search` | `@deepseek-ai/dsh-client-ui-settings-web-search` | disabled |
 | replace | `ui-settings-session-log` | `@deepseek-ai/dsh-client-ui-settings-session-log` | disabled |
+| replace | `skill-office` | `@deepseek-ai/dsh-skill-office` | disabled |
+| replace | `fs-observation-policy` | `` | override |
 | replace | `ui-chat` | `@deepseek-ai/dsh-client-ui-chat` | override |
 | replace | `locale` | `@deepseek-ai/dsh-client-locale` | override |
 | replace | `agent-preset-registry` | `@deepseek-ai/dsh-agent-preset-registry` | override |
@@ -51,7 +53,7 @@
 
 | 目录 / ID | 显示名 | Persona | 专属 Skills | 声明的插件包 |
 |---|---|---|---|---|
-| `ceo` | CEO | inline (`presets/ceo/agent.cordis.yml`) | `assembling-the-team` · `chairing-staff-meeting` · `fact-finding-playbook` | `dsh-agent-instructions`, `dsh-browser-use`, `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-experimental-browser-use-playwright-mcp`, `dsh-persona`, `dsh-plan-mode`, `dsh-skill-filesystem`, `dsh-time-context`, `dsh-tool-ask-user`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-present`, `dsh-tool-schedule`, `dsh-tool-skill`, `dsh-tool-subagent`, `dsh-tool-todo`, `dsh-tool-web` |
+| `ceo` | CEO | inline (`presets/ceo/agent.cordis.yml`) | `assembling-the-team` · `chairing-staff-meeting` · `fact-finding-playbook` | `dsh-agent-instructions`, `dsh-browser-use`, `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-experimental-browser-use-playwright-mcp`, `dsh-persona`, `dsh-plan-mode`, `dsh-skill-filesystem`, `dsh-time-context`, `dsh-tool-ask-user`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-present`, `dsh-tool-schedule`, `dsh-tool-skill`, `dsh-tool-subagent`, `dsh-tool-subagent-control`, `dsh-tool-todo`, `dsh-tool-web` |
 | `cfo` | CFO | inline (`presets/cfo/agent.cordis.yml`) | `cfo-workflow` · `finance-compliance` · `managed-service-economics` · `project-economics` | `dsh-agent-instructions`, `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-persona`, `dsh-plan-mode`, `dsh-skill-filesystem`, `dsh-time-context`, `dsh-tool-ask-user`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-present`, `dsh-tool-schedule`, `dsh-tool-skill`, `dsh-tool-subagent`, `dsh-tool-subagent-control`, `dsh-tool-todo`, `dsh-tool-web` |
 | `cmo` | CMO | inline (`presets/cmo/agent.cordis.yml`) | `mrd-playbook` | `dsh-agent-instructions`, `dsh-browser-use`, `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-experimental-browser-use-playwright-mcp`, `dsh-persona`, `dsh-plan-mode`, `dsh-skill-filesystem`, `dsh-time-context`, `dsh-tool-ask-user`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-present`, `dsh-tool-schedule`, `dsh-tool-skill`, `dsh-tool-subagent`, `dsh-tool-subagent-control`, `dsh-tool-todo`, `dsh-tool-web` |
 | `coo` | COO | inline (`presets/coo/agent.cordis.yml`) | `budget-check` · `managed-service-ops` · `ops-feasibility` · `ops-workflow` | `dsh-agent-instructions`, `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`, `dsh-persona`, `dsh-plan-mode`, `dsh-skill-filesystem`, `dsh-time-context`, `dsh-tool-ask-user`, `dsh-tool-fs`, `dsh-tool-fs-search`, `dsh-tool-present`, `dsh-tool-schedule`, `dsh-tool-skill`, `dsh-tool-subagent`, `dsh-tool-subagent-control`, `dsh-tool-todo`, `dsh-tool-web` |

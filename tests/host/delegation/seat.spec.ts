@@ -1,4 +1,4 @@
-/** 运行时委派座位矩阵（BUG-076/077/078/079 的共同判据）：角色来自 membership，不被 preset 冒充。 */
+/** 运行时委派座位矩阵（BUG-076/077/078/079 · DSH 0.2.2）：团队位置来自 agentTeams.isEnabled + subagents.rootOf。 */
 // 负例留证 2026-11-11：把 `controlsChildren` 改回 `teamRole !== 'teammate'`（或去掉 childDepth 字段）⇒
 // CEO teammate（false 仍对，但字段缺失）与 vp-eng teammate（应 true）用例红；还原 → 10 passed。BUG-079
 import { afterEach, describe, expect, it } from 'vitest'
@@ -11,7 +11,8 @@ import {
 
 interface FakeOptions {
   readonly preset?: string
-  readonly membership?: { readonly role?: string } | Error
+  readonly teamEnabled?: boolean | Error
+  readonly isRoot?: boolean
   readonly parentSession?: string
   readonly depth?: number
 }
@@ -22,25 +23,12 @@ afterEach(async () => {
 })
 
 /**
- * 真实 Cordis Context Agent 夹具：agentTeams 返回 membership（Error = 抛），agentPresets 返回 preset。
- * @param options - 座位输入。
- * @returns 可传给 seat 判据的 agent。
+ * 真实 Cordis Context Agent 夹具：提供 0.2.2 `agentTeams.isEnabled` + `subagents.rootOf` + `agentPresets`。
  */
 function agentOf(options: FakeOptions = {}): { ctx: Context; session: { header: Record<string, string | number> } } {
   const ctx = new Context()
   disposers.push(() => ctx.fiber.dispose())
-  if (options.membership !== undefined) {
-    ctx.provide('agentTeams', {
-      tryMembership: () => {
-        if (options.membership instanceof Error) throw options.membership
-        return options.membership
-      },
-    } as never)
-  }
-  if (options.preset !== undefined) {
-    ctx.provide('agentPresets', { composedPreset: () => options.preset } as never)
-  }
-  return {
+  const agent = {
     ctx,
     session: {
       header: {
@@ -49,62 +37,81 @@ function agentOf(options: FakeOptions = {}): { ctx: Context; session: { header: 
       },
     },
   }
+  if (options.teamEnabled !== undefined) {
+    ctx.provide('agentTeams', {
+      isEnabled: () => {
+        if (options.teamEnabled instanceof Error) throw options.teamEnabled
+        return options.teamEnabled
+      },
+    } as never)
+    ;(Reflect.get(ctx, 'provide') as (k: string, v: unknown) => void).call(ctx, 'subagents', {
+      rootOf: (a: unknown) => {
+        const root = options.isRoot ?? (options.parentSession === undefined)
+        return root ? a : { id: 'root-session' }
+      },
+    })
+  }
+  if (options.preset !== undefined) {
+    ctx.provide('agentPresets', { composedPreset: () => options.preset } as never)
+  }
+  return agent
 }
 
 describe('teamRoleOf', () => {
-  it('membership 优先：lead / teammate', () => {
-    expect(teamRoleOf(agentOf({ membership: { role: 'lead' } }))).toBe('lead')
-    expect(teamRoleOf(agentOf({ membership: { role: 'teammate' }, parentSession: 'root' }))).toBe('teammate')
+  it('agentTeams.isEnabled + subagents.rootOf 优先：lead / teammate / 关闭时 undefined', () => {
+    expect(teamRoleOf(agentOf({ teamEnabled: true, isRoot: true }))).toBe('lead')
+    expect(teamRoleOf(agentOf({ teamEnabled: true, isRoot: false, parentSession: 'root' }))).toBe('teammate')
+    expect(teamRoleOf(agentOf({ teamEnabled: false }))).toBeUndefined()
   })
 
-  it('服务缺席/非成员时用 parentSession 兜底：无 parent = lead，有 parent = undefined', () => {
+  it('无 agentTeams 服务时用 parentSession 兜底：无 parent = lead，有 parent = undefined', () => {
     expect(teamRoleOf(agentOf({}))).toBe('lead')
     expect(teamRoleOf(agentOf({ parentSession: 'root' }))).toBeUndefined()
   })
 
-  it('membership 抛错不炸，落到 parentSession 兜底', () => {
-    expect(teamRoleOf(agentOf({ membership: new Error('team journal pending') }))).toBe('lead')
+  it('isEnabled 抛 UNAUTHORIZED（独立续跑孤儿）返回 undefined 不炸', () => {
+    expect(teamRoleOf(agentOf({ teamEnabled: new Error('UNAUTHORIZED'), parentSession: 'root' }))).toBeUndefined()
   })
 })
 
 describe('delegationSeatOf', () => {
-  it('公司角色 root：lead + spawn + collaborate + own children', () => {
-    expect(delegationSeatOf(agentOf({ preset: 'ceo', membership: { role: 'lead' } }))).toEqual({
+  it('公司角色 root：lead + collaborate + own children', () => {
+    expect(delegationSeatOf(agentOf({ preset: 'ceo', teamEnabled: true }))).toEqual({
       preset: 'ceo', teamRole: 'lead', support: false, teamLead: true, teamCollaborate: true,
       depth: 0, childDepth: 1, canStartChild: true, controlsChildren: true,
     })
   })
 
-  it('support root：即使 vendor 当 Lead，也不是 team 座位、不管 child', () => {
-    expect(delegationSeatOf(agentOf({ preset: 'worker', membership: { role: 'lead' } }))).toEqual({
+  it('support preset：即使处于 Team 树内，也不是 team 座位、不管 child', () => {
+    expect(delegationSeatOf(agentOf({ preset: 'worker', teamEnabled: true }))).toEqual({
       preset: 'worker', teamRole: 'lead', support: true, teamLead: false, teamCollaborate: false,
       depth: 0, childDepth: 0, canStartChild: false, controlsChildren: false,
     })
   })
 
-  it('CEO teammate：能协作，但 depth 1 下没有可用 child 通道（BUG-079）', () => {
-    expect(delegationSeatOf(agentOf({ preset: 'ceo', membership: { role: 'teammate' }, parentSession: 'root', depth: 1 }))).toEqual({
+  it('CEO child depth 1：能协作，但 depth 1 下没有可用 child 通道（BUG-079）', () => {
+    expect(delegationSeatOf(agentOf({ preset: 'ceo', teamEnabled: true, parentSession: 'root', depth: 1 }))).toEqual({
       preset: 'ceo', teamRole: 'teammate', support: false, teamLead: false, teamCollaborate: true,
       depth: 1, childDepth: 1, canStartChild: false, controlsChildren: false,
     })
   })
 
-  it('vp-eng teammate：depth 1，但 generic child 预算 3，仍有 child 控制（BUG-079）', () => {
-    expect(delegationSeatOf(agentOf({ preset: 'vp-eng', membership: { role: 'teammate' }, parentSession: 'root', depth: 1 }))).toEqual({
+  it('vp-eng 命名 child：继承根 Team，depth 1 且 generic child 预算 3，仍有 child 控制（BUG-079）', () => {
+    expect(delegationSeatOf(agentOf({ preset: 'vp-eng', teamEnabled: true, parentSession: 'root', depth: 1 }))).toEqual({
       preset: 'vp-eng', teamRole: 'teammate', support: false, teamLead: false, teamCollaborate: true,
       depth: 1, childDepth: 3, canStartChild: true, controlsChildren: true,
     })
   })
 
-  it('命名 child：不在团队名册，depth 1 下保留 child 控制面', () => {
-    expect(delegationSeatOf(agentOf({ preset: 'vp-eng', parentSession: 'root', depth: 1 }))).toEqual({
+  it('未开 Team 的子会话：teamRole=undefined，depth 1 下保留 child 控制面', () => {
+    expect(delegationSeatOf(agentOf({ preset: 'vp-eng', teamEnabled: false, parentSession: 'root', depth: 1 }))).toEqual({
       preset: 'vp-eng', teamRole: undefined, support: false, teamLead: false, teamCollaborate: false,
       depth: 1, childDepth: 3, canStartChild: true, controlsChildren: true,
     })
   })
 
   it('未知 preset：不猜 support，root 仍按 Lead 处理', () => {
-    expect(delegationSeatOf(agentOf({ membership: { role: 'lead' } }))).toEqual({
+    expect(delegationSeatOf(agentOf({ teamEnabled: true }))).toEqual({
       preset: undefined, teamRole: 'lead', support: false, teamLead: true, teamCollaborate: true,
       depth: 0, childDepth: 0, canStartChild: false, controlsChildren: true,
     })
@@ -112,7 +119,7 @@ describe('delegationSeatOf', () => {
 
   // 负例留证 2026-12-04：若 delegationSeatOf 对 standard 仅查 !support 而不要求公司角色白名单 ⇒ standard 拿到 teamLead/teamCollaborate=true 并注入公司委派协议，BUG-470 红；白名单限制后绿。BUG-470
   it('BUG-470：standard 与非公司显式 preset 不得成为公司 teamLead / teamCollaborate', () => {
-    expect(delegationSeatOf(agentOf({ preset: 'standard', membership: { role: 'lead' } }))).toEqual({
+    expect(delegationSeatOf(agentOf({ preset: 'standard', teamEnabled: true }))).toEqual({
       preset: 'standard', teamRole: 'lead', support: false, teamLead: false, teamCollaborate: false,
       depth: 0, childDepth: 0, canStartChild: false, controlsChildren: false,
     })
@@ -120,10 +127,9 @@ describe('delegationSeatOf', () => {
 })
 
 describe('TEAM_SURFACE_TOOLS', () => {
-  it('覆盖 vendor 九件套（新增工具时同 diff 补这里）', () => {
+  it('覆盖 DSH 0.2.2 vendor tool-agent-team 四件任务板工具', () => {
     expect([...TEAM_SURFACE_TOOLS].sort()).toEqual([
-      'interrupt_agent', 'list_agents', 'send_message', 'spawn_teammate',
-      'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update', 'wait_agent',
+      'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
     ])
   })
 })

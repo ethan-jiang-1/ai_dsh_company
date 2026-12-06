@@ -5,14 +5,8 @@
 ## Collaboration rules
 
 - **A motion enters and exits through the CEO**: only the CEO; other members do not deliver externally past the CEO.
-- **Composition inheritance (mechanism fact, two channels)**: a teammate from `spawn_teammate` **inherits the Lead's composition** — its tools and skills surface is
-  the Lead preset's, **not your role preset's**; use your own CHARTER / KB for method; **do not assume role skills load**.
-- **Team role pack (a brief convention, not a mechanism)**: when a spawn takes a functional role, the brief carries a **role pack** — role name / **brief path** /
-  CHARTER / `<company-content>/../presets/<role>/skills/<skill>/SKILL.md` / KB / output / boundary; the member `read`s
-  these files first; do not skip because `skill` cannot load role skills.
-- **A named child has its own preset (mechanism fact)**: `vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo` get their composition from
-  `agentPreset` — the child gets **that role's skills and tools** and can load its role skills; the root session is Team Lead,
-  and can `spawn_teammate` a squad in its own gate.
+- **Unified named delegation (mechanism fact)**: CEO spawns VPs through named functional tools (`vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo`). Every VP mounts its **own real role preset, skills, and tool surface** AND inherits the root session's shared task board (`team_task_*`). Always write `.dsh-company/deliverables/<slug>/drafts/ceo.md` on disk before spawning so every VP's `Brief = ...` signature points to a real file.
+- **Unique names & explicit wakeup (mechanism fact)**: agent names are permanently unique within one root session (`DUPLICATE_AGENT_NAME` on reuse) — follow up via `send_message({ agent: '<name>', message })`, or pick a motion-scoped name `<role>-<short-slug>` (check `list_agents()` first) for a new independent motion. Task-board mutations never wake `wait_agent` or idle agents — always pair task updates/unblocking with an explicit `send_message({ agent, message })`.
 - **Multi-person mode (enabled when a human declares "this is multi-person mode" at the start)**: another role's work is done by that person in their own session — the CEO **does not spawn members to do it**;
   instead put the **brief** at `.dsh-company/deliverables/<date>-<slug>/drafts/ceo.md` (the CEO's own draft, with machine-readable ASSIGN lines); each role's person **in their own root session** reads it and
   produces `drafts/<role>.md`; merging still belongs to the CEO; **without that declaration it is single-operator mode**. Details in this section; human-side ownership = `.dsh-company/kb/owners.md`.

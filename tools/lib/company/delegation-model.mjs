@@ -48,16 +48,16 @@ export const CHANNELS = {
     agentPreset: true,
     inheritsParentContext: false,
     depth: 'parent+1',
-    // vendor 模型的直接子代控制名；本仓在 team shadow 下换成了 repoControl。
-    nativeControl: ['send_message', 'interrupt_agent'],
-    repoControl: ['list_subagents', 'send_to_subagent'],
+    // 0.2.2 统一原生具名控制面（delegation-control 已退役）。
+    nativeControl: ['send_message', 'list_agents', 'wait_agent', 'interrupt_agent'],
+    repoControl: [],
   },
   fork: {
     agentPreset: false,
     inheritsParentContext: true,
     depth: 'parent+1',
-    nativeControl: ['send_message', 'interrupt_agent'],
-    repoControl: ['list_subagents', 'send_to_subagent'],
+    nativeControl: ['send_message', 'list_agents', 'wait_agent', 'interrupt_agent'],
+    repoControl: [],
   },
   workflow: {
     agentPreset: false,
@@ -203,7 +203,7 @@ export const COMPOSITIONS = {
       coo: 1,
       cfo: 1,
     },
-    control: false,
+    control: true,
     workflow: false,
     contracts: ['policy.delegation', 'engine.subagent'],
   },
@@ -379,7 +379,7 @@ export const RETRY = {
     depth: 'caller-generic-subagent-row',
     // 调用前拒绝的 stopReason（不是 subagent 终态；不进 noRetry 分类）。
     depthDenial: 'depth-exceeded',
-    visibility: ['attempt label', 'list_subagents lastTurnEnd', 'graph terminal'],
+    visibility: ['attempt label', 'list_agents / subagentCatalog', 'graph terminal'],
     reliableAlternative: 'workflow',
   },
   workflow: {

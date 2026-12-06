@@ -17,12 +17,12 @@
 | `cfo` | CFO | system | — | 已定稿 |
 | `cmo` | CMO | system | — | 已定稿（市场机会/产品定义） |
 | `worker` / `worker-researcher` / `worker-orchestrator` | 梦之队 Worker（执行手 / 只读调研 / 小工头） | system | — | support：不占编制、不组队/不 workflow、不注入公司手册、不装 control 工具；fan-out 件数由父代理 brief 决定 |
-| `quality-loop-producer` / `quality-loop-verifier` | 质量环能力档（产出者 / 验证者，验证者只读） | system | — | support：共享 `quality-loop-` 前缀，不占编制/不注入手册/不装 control；自带方法槽与 `quality-loop` skill，由 VP-Eng 命名行点名（见 [delegation.md §1](./delegation.md#1-命名委托工具通道-a)） |
+| `quality-loop-producer` / `quality-loop-verifier` | 质量环能力档（产出者 / 验证者，验证者只读） | system | — | support：共享 `quality-loop-` 前缀，不占编制/不注入手册/不装 control；自带方法槽与 `quality-loop` skill，由 VP-Eng 命名行点名（见 [delegation.md §1](./delegation.md#1-命名委托工具)） |
 
 实测方式：Web 观察窗 `agentPresets/list` RPC（DSH 出厂预设 + 本 pack 全部预设，零 broken）。
 
 - **`worker-researcher` 定位**：属于 worker family 的只读调研档（对应 CEO 的 `subagent_research`），不是公司角色；SyRS/IRS/V&V 由 CEO 按需指派 owner。
-- **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)），不装 `list_subagents`/`send_to_subagent`，且**[否决发布 worker-workflow](../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)**。
+- **worker family 注入与控制面边界**：不注入公司手册（公司事实按 brief 读 `.dsh-company/kb/company.md`，详见 [Note](../../notes/implemented/architecture/2026-11-09-handbook-worker-family.md)），不装 `tool-subagent-control` 且由 `tool-diet.ts` 隔离 `team_task_*`，且**[否决发布 worker-workflow](../../notes/rejected/feature/2026-11-09-worker-workflow-profile.md)**。
 
 ## 四形态矩阵：身份、工具与 skills 从哪来（RFC preset-skill-matrix 2026-10-05 立）
 
@@ -123,7 +123,7 @@
 与 [cordis.patch.yml](../../packages/company-pack/cordis.patch.yml)；本文件不复刻枚举。模型路由默认全员同模型（preset 不写 `agentOptions`，由 `tests/presets/presets.spec.ts` 守卫）。
 四条不变式：⓪ **host 另装一道不属于任何 preset 行的闸**——公司会话的 fs 读围栏（`tools.pre-execute`，越出工作区即 `deny`；白名单 = pack 根 / 方法层 / 附件 / 工作区声明且有效的 wiki），见 [host-and-lib §4](./host-and-lib.md)；① 工具行必须写在 preset 里（无例外；曾经的「会话检索组」已于 2026-12-01 摘除，见 [Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)）；
 ② `tool-web` 天生不继承，漏写 = 静默无联网；③ `maxDepth` / `agentPreset` / `subagent_fork` 的行级语义 =
-[delegation.md](./delegation.md) §1/§4；通道政策由 host 按能力面 + 座位注入的 capability header/section 给，header 没列的通道不可用（安装 ≠ 这个座位可用；support 不列 team，team 分 collaboration/spawn），不在 preset 行里复制。
+[delegation.md](./delegation.md) §1/§3；通道政策由 host 按能力面 + 座位动态注入（support 隔离 `team_task_*`，`skill-office` 显式禁用防 Python 技能泄漏，`fs-observation-policy` 显式开启护盘），不在 preset 行里复制。
 
 ## 验证方式
 

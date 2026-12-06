@@ -482,17 +482,20 @@ function collectMinefieldHits(tree, timeline, spec) {
     })
   }
 
-  // ② 两件套走 vp_* 快捷委托代替 spawn_teammate + 任务板 DAG
+  // ② 两件套/多职能动议未建共享任务板（DSH 0.2.2：统一走命名 vp_* + 共享任务板 team_task_*；
+  //    合法多职能动议 = vp_* + hasTaskBoard，不再要求已删的 spawn_teammate）
   const distinctDelegateTools = new Set(functionalDelegates.map(a => a.tool))
   const multiArtifactDemand = spec.multiArtifact === true || spec.requireTeam === true || artifactRolesWritten.size >= 2
   if (
-    distinctDelegateTools.size >= 2
-    || (functionalDelegates.length >= 2 && (!hasTeamSpawn || !hasTaskBoard))
-    || (multiArtifactDemand && functionalDelegates.length >= 1 && (!hasTeamSpawn || !hasTaskBoard))
+    !hasTaskBoard && (
+      distinctDelegateTools.size >= 2
+      || functionalDelegates.length >= 2
+      || (multiArtifactDemand && functionalDelegates.length >= 1)
+    )
   ) {
     addHit(hits, dedupe, 'two-artifact-shortcut', {
       id: 'two-artifact-shortcut',
-      rule: '两件套/多职能动议走 vp_* 快捷委托代替 spawn_teammate + 任务板 DAG',
+      rule: '两件套/多职能动议只调 vp_* 快捷委托而未建共享任务板 DAG（缺 team_task_*）',
       role: 'lead',
       sessionId: String(tree.nodes?.[0]?.id ?? 'lead'),
       detail: `Lead 调了 [${[...distinctDelegateTools].join(', ')}]（teamSpawn=${String(hasTeamSpawn)}, taskBoard=${String(hasTaskBoard)}）`,

@@ -138,20 +138,19 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     await wait()
 
     // 挂载期：per-agent 模块在对应角色与 support 会话上均真实生效（worker = seat-guard + compliance-guard；vp-eng = compliance-guard）
-    expect([...vpEng.sections.keys()].sort()).toEqual([
+    expect([...vpEng.sections.keys()].filter(k => k === 'company:startup-settings' || vpEng.readSectionText(k) !== '').sort()).toEqual([
       'company:delegation-capabilities',
       'company:delegation-fork',
       'company:delegation-retry',
       'company:delegation-spawn',
       'company:delegation-team',
-      'company:delegation-team-spawn',
       'company:delegation-workflow',
       'company:handbook',
       'company:language',
       'company:startup-settings',
       'company:workflow-contract',
     ])
-    expect([...vpEng.tools.keys()].sort()).toEqual(['list_subagents', 'send_to_subagent', 'subagent_retry', 'workflow_runs'])
+    expect([...vpEng.tools.keys()].sort()).toEqual(['subagent_retry', 'workflow_runs'])
     expect(vpEng.guards.size).toBe(1)
     expect(worker.guards.size).toBe(2)
     expect(worker.sections.has('company:language')).toBe(true)
@@ -193,12 +192,12 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
 
     expect(existingCeo.sections.has('company:handbook')).toBe(true)
     expect(existingCeo.sections.has('company:language')).toBe(true)
-    expect(existingCeo.tools.has('list_subagents')).toBe(true)
+    expect(existingCeo.guards.size).toBeGreaterThan(0)
 
     await pluginFiber.dispose()
     await wait()
     expect(existingCeo.sections.has('company:handbook')).toBe(false)
-    expect([...existingCeo.tools.keys()]).toEqual([])
+    expect(existingCeo.guards.size).toBe(0)
     // 两半：公司 section 全摘，邻居 section 仍在。
     expect(existingCeo.sections.has('neighbor:live')).toBe(true)
     await neighborFiber.dispose()

@@ -29,17 +29,17 @@ async function mount(preset: string | undefined): Promise<Guard[]> {
 }
 
 describe('supportTeamDenial', () => {
-  it('只对非角色 support preset 的 team 工具给理由', () => {
-    expect(supportTeamDenial('worker', 'spawn_teammate')).toContain('support capability seat')
+  it('只对非角色 support preset 的 team_task_* 工具给理由', () => {
+    expect(supportTeamDenial('worker', 'team_task_list')).toContain('support capability seat')
     expect(supportTeamDenial('quality-loop-verifier', 'team_task_create')).toContain('quality-loop-verifier')
     expect(supportTeamDenial('worker', 'write')).toBeUndefined()
-    expect(supportTeamDenial('ceo', 'spawn_teammate')).toBeUndefined()
-    expect(supportTeamDenial(undefined, 'spawn_teammate')).toBeUndefined()
+    expect(supportTeamDenial('ceo', 'team_task_create')).toBeUndefined()
+    expect(supportTeamDenial(undefined, 'team_task_create')).toBeUndefined()
   })
 })
 
 describe('registerTeamSeatGuard', () => {
-  it('worker root: 一条 guard 拒整套九件套 team 工具', async () => {
+  it('worker root: 一条 guard 拒全部四件 team_task_* 工具', async () => {
     const guards = await mount('worker')
     expect(guards).toHaveLength(1)
     for (const tool of TEAM_SURFACE_TOOLS) {

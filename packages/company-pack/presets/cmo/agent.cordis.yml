@@ -24,7 +24,7 @@
                 name: '@deepseek-ai/dsh-time-context'
                 config:
                   timeZone: Asia/Shanghai
-              # 自主节律：schedule_create / list / update / delete，按 agent 作用域落位。
+              # 自主节律：schedule_create / list / view / edit（0.2.2 RRULE；子代理禁调用），按 agent 作用域落位。
               - id: tool-schedule
                 name: '@deepseek-ai/dsh-tool-schedule'
           - id: persona
@@ -165,14 +165,11 @@
             isolate:
               workflowEngine: true
             config:
-              # 续驶控制面：**与 tool-subagent(continuable) 成对声明**（上游 standard / ptc / cordis
-              # 三个 preset 都这么写）。`tool-agent-team` 的 maybeInstall 只对团队成员装**团队版**控制名：
-              # 根会话（无 parentSession）是 Lead ⇒ 团队版会装、这两行被 shadow；**命名 child 不是成员**
-              # （带 subagent descriptor），它的组合里只有这里声明的全局行 ⇒ 缺了 activation child 就失联。
-              # 所以这两行是给命名 child 用的，不是给根门用的（2026-11-08 探索实测）。CEO preset
-              # 反过来**不能**放：CEO 根/团队全 shadow，是死行（见 docs/contracts/delegation.md §2）。（仓库内，不随包）
+              # 共享具名控制面（0.2.2 统一入口，对齐上游 standard 显式设 `interrupt: false`）。
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
               # maxDepth: 2（2026-11-08）：被 CEO 委派时（depth 1）也能生 worker；与命名专家行同档。
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'

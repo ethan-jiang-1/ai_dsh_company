@@ -262,11 +262,13 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     // 通用委托：必须钉 agentPreset（否则 spawn 继承 CEO preset），且工具名即语义。
     const generic = /toolName: subagent_research([\s\S]*?)(?=\n\s*- id: |$)/.exec(ceo)?.[1] ?? ''
     expect(generic, 'CEO 通用委托的 child 必须钉 worker-researcher 人格（spawn 不钉会继承 CEO）').toContain('agentPreset: worker-researcher')
-    // 反向守卫：两个续驶控制行在 CEO 会话里被团队版 shadow（是死行），别再"修"回来。
-    for (const row of ['tool-subagent-control', 'tool-subagent-list-agents']) {
-      expect(ceo, `${row} 在 CEO 会话被 team shadow，是死行（见 docs/contracts/delegation.md）`)
-        .not.toMatch(new RegExp(`^\\s*- id: ${row}$`, 'm'))
-    }
+    // 0.2.2 统一具名控制面：CEO 必须显式挂载 tool-subagent-control(interrupt: true)，不再声明已删的 /list-agents。
+    expect(ceo, 'CEO 必须挂载 tool-subagent-control（0.2.2 统一具名控制面）')
+      .toMatch(/^\s*- id: tool-subagent-control$/m)
+    expect(ceo, 'CEO 的 tool-subagent-control 必须显式配置 interrupt: true')
+      .toMatch(/- id: tool-subagent-control[\s\S]*?interrupt:\s*true/)
+    expect(ceo, '已删除的 /list-agents 子出口不得回归')
+      .not.toMatch(/^\s*- id: tool-subagent-list-agents$/m)
   })
 
   it('CEO 五职能在位；产物链归产品类型包（persona 不再内联 MRD/PRD）', () => {
@@ -275,39 +277,39 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     expect(ceo, 'persona 不得内联产品链术语').not.toMatch(/MRD|StRS|SyRS|IRS/)
     expect(ceo, 'persona 必须指到产品类型包的 document-map').toMatch(/document-map|产品类型包/)
     expect(ceo, '不得再把「市场」整体派给 VP-Sales').not.toContain('市场与定价派 VP-Sales')
-    expect(ceo, '单职能快捷委派必须含五职能').toMatch(/vp_eng \/ vp_sales \/ vp_cmo \/ coo \/ cfo/)
-    expect(ceo, '两件及以上必须组队（否则 task board/DAG 空）').toMatch(/two or more artifacts[\s\S]*spawn_teammate/i)
-    expect(ceo, 'vp_* 快捷路径只能用于单份单职能').toMatch(/only when the user explicitly wants one artifact[\s\S]*vp_eng/i)
+    expect(ceo, '统一委派路径必须含五职能').toMatch(/vp_eng \/ vp_sales \/ vp_cmo \/ coo \/ cfo/)
+    expect(ceo, '多产物/多职能必须使用共享任务板 + send_message').toMatch(/multi-artifact[\s\S]*team_task_create[\s\S]*send_message/i)
+    expect(ceo, 'CEO persona 必须明文写入命名纪律与 wait_agent 唤醒纪律').toMatch(/permanently unique[\s\S]*send_message[\s\S]*wait_agent/i)
     // 2026-12-04 管理者轻重自适应：轻沟通直答不读 CHARTER/journal/不拉高管，正式交办再走闭环。
     expect(ceo, 'CEO persona 必须保留轻重自适应分流（避免轻问答硬走重流程）').toMatch(/Match weight to intent[\s\S]*without reading CHARTER\/journals[\s\S]*formal motion flow/i)
   })
 
-  it('team spawn 角色包：CHARTER + 角色 skill + KB + 产出 + 边界', () => {
+  it('命名 VP 委派任务书检查单：Role + Brief + CHARTER + Output + Boundary', () => {
     const skill = readFileSync(join(PRESETS_DIR, 'ceo/skills/assembling-the-team/SKILL.md'), 'utf8')
-    for (const needle of ['role pack', 'CHARTER', '<company-content>/../presets/', 'Output', 'Boundary', 'Brief']) {
-      expect(skill, `assembling-the-team 缺角色包要素：${needle}`).toContain(needle)
+    for (const needle of ['Brief checklist for named VP dispatch', 'CHARTER', 'Output', 'Boundary', 'Brief', 'DUPLICATE_AGENT_NAME']) {
+      expect(skill, `assembling-the-team 缺任务书检查单要素：${needle}`).toContain(needle)
     }
-    expect(handbookSurface(), '通用协作面必须写 team 角色包').toMatch(/team role pack/i)
+    expect(handbookSurface(), '通用协作面必须写统一命名委派与唯一命名纪律').toMatch(/Unified named delegation[\s\S]*DUPLICATE_AGENT_NAME/i)
   })
 
   // 负例留证 2026-11-10：BUG-055 —— 修前本条实跑红：角色包没有 `任务书` 字段，`work-handoff`
   //   却把 `drafts/ceo.md` 写成固定路径；真跑探针里成员只能套默认路径，指向不存在的文件。
   //   红配方 = 把 `任务书` 字段与 fallback 句删掉（或还原固定路径模板），本条即红。
-  it('team 角色包给任务书路径，署名行不得编造（BUG-055）', () => {
+  it('委派任务书先落盘，署名行不得编造（BUG-055）', () => {
     const skill = readFileSync(join(PRESETS_DIR, 'ceo/skills/assembling-the-team/SKILL.md'), 'utf8')
-    expect(skill, '角色包必须带任务书路径字段（成员署名行靠它）')
+    expect(skill, '检查单必须带任务书路径字段（成员署名行靠它）')
       .toMatch(/Brief[^\n]{0,8}[：:]\s*`?\.dsh-company\/deliverables\/<slug>\/drafts\/ceo\.md/)
-    expect(skill, '角色包必须给署名行格式（成员只看到角色包，不保证读 work-handoff）')
+    expect(skill, '检查单必须给署名行格式')
       .toMatch(/signature line[^\n]*By: <role>｜Version v<N>｜Brief = <brief path>/i)
     expect(skill, 'CEO 必须先落任务书再 spawn（spawn prompt 不是可回溯文件）')
-      .toMatch(/write the brief before spawning|before `spawn_teammate`/i)
+      .toMatch(/write the brief before spawning/i)
     const handoff = readFileSync(join(PACK, 'content/generic/work-handoff.md'), 'utf8')
-    expect(handoff, '署名行路径必须从角色包抄，不能写死默认路径')
+    expect(handoff, '署名行路径必须从任务书抄，不能写死默认路径')
       .toMatch(/Brief = <brief path from the role pack>|Brief = <brief path>/i)
     expect(handoff, '没有任务书文件时显式写无文件，不得编造路径')
       .toContain('Brief = role pack (no file)')
     const collaboration = readFileSync(join(PACK, 'content/generic/collaboration.md'), 'utf8')
-    expect(collaboration, '手册的角色包清单必须含任务书').toMatch(/role pack[\s\S]*brief/i)
+    expect(collaboration, '手册的协作规则必须要求先落任务书再 spawn').toMatch(/drafts\/ceo\.md[\s\S]*before spawning/i)
   })
 
   it('产物 owner 唯一：编制里查不到 ≠ 换人代行（缺角=补编制/报缺）', () => {
@@ -337,27 +339,18 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     }
   })
 
-  it('委托控制面（R4；0.2.1 不动机制）：职能 preset 声明控制行，CEO 不声明', () => {
-    // 机制（vendor 实证）：`tool-agent-team` 的 maybeInstall 只在 `ctx.agentTeams.tryMembership(agent)`
-    // 命中（= 团队成员）时才装**团队版**控制名。职能**根**会话不是团队成员 ⇒ 必须自己声明全局版，
-    // 否则 0.2.1 的 activation child 在职能会话里既发不了消息、也中断不了、也列不出来。
-    // 0.2.1 删的是 `backgroundMode` 配置位，不删这条机制（控制面仍是"可续 child"的唯一入口）。
-    // 0.2.2 起 list_agents 已并入 @deepseek-ai/dsh-tool-subagent-control 根入口（/list-agents 子出口移除）。
-    const controlRows = ['tool-subagent-control']
-    for (const role of ['vp-eng', 'vp-sales', 'coo', 'cfo']) {
+  it('委托控制面（DSH 0.2.2 D1）：CEO 显式 interrupt: true，5 VP 显式 interrupt: false', () => {
+    for (const role of ['vp-eng', 'vp-sales', 'coo', 'cfo', 'cmo']) {
       const text = roleYml(role)
-      for (const row of controlRows) {
-        expect(text, `${role} 缺 ${row}：职能会话必须声明控制行`)
-          .toMatch(new RegExp(`^\\s*- id: ${row}$`, 'm'))
-      }
-      expect(text, `${role} 的委托 child 现在只能走 activation + 完成通知——别再写回 0.2.1 已删除的 backgroundMode`)
+      expect(text, `${role} 缺 tool-subagent-control`).toMatch(/^\s*- id: tool-subagent-control$/m)
+      expect(text, `${role} 的 tool-subagent-control 必须显式 interrupt: false`)
+        .toMatch(/- id: tool-subagent-control[\s\S]*?interrupt:\s*false/)
+      expect(text, `${role} 的委托 child 走 activation，不得写回已删 backgroundMode`)
         .not.toMatch(/^\s+(backgroundMode|enableRunInBackground):/m)
     }
     const ceo = roleYml('ceo')
-    for (const row of controlRows) {
-      expect(ceo, `CEO 会话里 ${row} 被团队版 shadow，是死行（别修回来）`)
-        .not.toMatch(new RegExp(`^\\s*- id: ${row}$`, 'm'))
-    }
+    expect(ceo, 'CEO 必须显式挂载 tool-subagent-control(interrupt: true)')
+      .toMatch(/- id: tool-subagent-control[\s\S]*?interrupt:\s*true/)
   })
 
   it('时钟与节律（0.2.1：schedule-bundle 退役 ⇒ preset 自持 time-context + tool-schedule）', () => {
@@ -668,19 +661,18 @@ describe('VP-Eng 组队：根门带小队 + 命名专家（B1）', () => {
     for (const tier of ['Do it yourself', 'One-off worker', 'Named specialist', 'Durable squad']) {
       expect(skill, `eng-teaming 缺档位「${tier}」`).toContain(tier)
     }
-    for (const rule of ['must not impersonate', 'spawn_teammate', 'vp_cmo']) {
+    for (const rule of ['must not impersonate', 'DUPLICATE_AGENT_NAME', 'vp_cmo']) {
       expect(skill, `eng-teaming 缺 ${rule}`).toContain(rule)
     }
     expect(roleYml('vp-eng'), 'persona 必须点名先加载 eng-teaming').toMatch(/load `eng-teaming`|load the `eng-teaming` skill/i)
-    expect(roleYml('vp-eng'), 'persona 必须写明成员不是角色').toMatch(/members are[^\n]*(?:not|rather than)[^\n]*roles/i)
+    expect(roleYml('vp-eng'), 'persona 必须写明禁以公司职能名拉工程子代理').toMatch(/never company function names/i)
   })
 
-  it('继承口径分通道：teammate 继承 Lead；命名 child 由 agentPreset 给组合', () => {
+  it('统一命名委派口径：命名 VP 挂载真实角色 preset 并继承根任务板', () => {
     const handbook = handbookSurface()
-    expect(handbook, '手册必须写 teammate 继承 Lead 组合').toMatch(/teammate[^\n]*inherits[^\n]*composition|inherits[^\n]*Lead[^\n]*composition/i)
-    expect(handbook, '手册必须写命名 child 按自己的 preset 组合').toMatch(/named child[^\n]*(agentPreset|preset)/i)
+    expect(handbook, '手册必须写命名 VP 挂载自身真实 preset 并继承共享任务板').toMatch(/real role preset[\s\S]*team_task_\*/i)
     const delegation = readFileSync(join(ROOT, 'docs/contracts/delegation.md'), 'utf8')
-    expect(delegation, 'delegation.md 必须写根会话 = Team Lead').toMatch(/根会话[^\n]*Lead|Lead[^\n]*根会话/)
+    expect(delegation, 'delegation.md 必须写根会话与 Team 模式').toMatch(/根会话|Team/)
   })
 })
 

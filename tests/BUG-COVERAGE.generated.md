@@ -8,9 +8,9 @@
 | 指标 | 数量 |
 |---|---|
 | 已修卡 | 564 |
-| 有具名守卫 | 462 |
-| 无具名守卫 | 102 |
-| 覆盖率 | 81.9% |
+| 有具名守卫 | 459 |
+| 无具名守卫 | 105 |
+| 覆盖率 | 81.4% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -79,6 +79,7 @@
 | 082 | 2026-11-12 | strategy-panel-stale-wiki-check |
 | 081 | 2026-11-12 | strategy-panel-reads-session-workspace-command-writes-host |
 | 080 | 2026-11-12 | en-tab-title-map-missing-strategy |
+| 078 | 2026-11-11 | teammate-dead-subagent-control-tools |
 | 076 | 2026-11-11 | support-root-still-has-team-tools-policy |
 | 075 | 2026-11-11 | eng-teaming-schema-rule-duplicated |
 | 073 | 2026-11-11 | readme-one-shot-child-team-tools-stale |
@@ -95,9 +96,11 @@
 | 061 | 2026-11-11 | product-type-allowed-values-drift |
 | 050 | 2026-11-09 | retry-depth-fix-fails-in-real-assembly |
 | 048 | 2026-11-09 | ui-golden-brand-name-drift |
+| 046 | 2026-11-09 | parent-cannot-verify-child-preset-depth |
 | 044 | 2026-11-08 | background-job-lost-on-restart |
 | 043 | 2026-11-08 | list-subagents-includes-teammates |
 | 042 | 2026-11-08 | list-subagents-lastturnend-missing |
+| 041 | 2026-11-08 | host-restart-orphans-inflight-child |
 | 040 | 2026-11-08 | workflow-schema-text-answer-discarded |
 | 039 | 2026-11-08 | workflow-result-truncation-lossy-spill |
 | 038 | 2026-11-08 | workflow-branch-nested-delegation-result |
@@ -131,32 +134,29 @@
 | 018 | 2026-10-16 | tests/tools/authorship.spec.ts:19；tests/tools/authorship.spec.ts:29 |
 | 019 | 2026-10-16 | tests/tools/deliverables-audit.spec.ts:517 |
 | 020 | 2026-10-16 | tests/tools/converge-rules.spec.ts:120 |
-| 021 | 2026-10-17 | tests/presets/presets.spec.ts:508 |
+| 021 | 2026-10-17 | tests/presets/presets.spec.ts:501 |
 | 022 | 2026-10-18 | tests/tools/question-stop.spec.ts:57 |
 | 027 | 2026-10-19 | tests/client/tabs/company-panels.spec.ts:232；tests/client/tabs/company-panels.spec.ts:261；tests/client/tabs/company-panels.spec.ts:370；tests/client/tabs/company-panels.spec.ts:395；tests/lib/presence/board.spec.ts:77 |
 | 028 | 2026-10-19 | tests/tools/deliverables-audit.spec.ts:248；tests/tools/deliverables-audit.spec.ts:276 |
 | 030 | 2026-10-20 | tests/host/index/host-loader-and-testkit.spec.ts:264；tests/session/session-diagnose.spec.ts:17 |
 | 033 | 2026-10-27 | tests/host/cultivation/revoke-journal.spec.ts:68 |
-| 041 | 2026-11-08 | tests/host/delegation/delegation-control.spec.ts:351 |
 | 045 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts:101 |
-| 046 | 2026-11-09 | tests/host/delegation/delegation-control.spec.ts:383 |
 | 047 | 2026-11-09 | tests/host/prompt/handbook.spec.ts:163；tests/presets/delegation-model.spec.ts:86 |
 | 049 | 2026-11-09 | tests/presets/delegation-model.spec.ts:130；tests/presets/delegation-retry.spec.ts:19 |
 | 051 | 2026-11-09 | tests/presets/delegation-composition.spec.ts:190；tests/presets/delegation-model.spec.ts:93 |
-| 052 | 2026-11-09 | tests/evidence/surface-matrix.spec.ts:89；tests/host/delegation/delegation-control.spec.ts:110 |
+| 052 | 2026-11-09 | tests/evidence/surface-matrix.spec.ts:89 |
 | 053 | 2026-11-09 | tests/host/delegation/subagent-retry.spec.ts:204 |
 | 054 | 2026-11-10 | tests/tools/kb-seeds.spec.ts:54 |
-| 055 | 2026-11-10 | tests/presets/presets.spec.ts:296 |
+| 055 | 2026-11-10 | tests/presets/presets.spec.ts:298 |
 | 056 | 2026-11-10 | tests/tools/quality-loop.spec.ts:379 |
 | 057 | 2026-11-10 | tests/host/commands/prd-command.spec.ts:101；tests/host/commands/req-command.spec.ts:152 |
 | 058 | 2026-11-10 | tests/host/commands/deliverables-command.spec.ts:66；tests/host/commands/prd-command.spec.ts:92；tests/host/commands/req-command.spec.ts:127 |
 | 059 | 2026-11-10 | tests/tools/quality-loop.spec.ts:198 |
 | 060 | 2026-11-10 | tests/host/commands/prd-command.spec.ts:123；tests/host/commands/req-command.spec.ts:137 |
-| 072 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts:235 |
-| 074 | 2026-11-11 | tests/host/index/inject-reentrancy.spec.ts:143 |
-| 077 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts:167 |
-| 078 | 2026-11-11 | tests/host/delegation/delegation-control.spec.ts:122 |
-| 079 | 2026-11-11 | tests/host/delegation/seat.spec.ts:85；tests/host/delegation/seat.spec.ts:92；tests/host/prompt/delegation-contracts.spec.ts:196 |
+| 072 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts:233 |
+| 074 | 2026-11-11 | tests/host/index/inject-reentrancy.spec.ts:142 |
+| 077 | 2026-11-11 | tests/host/prompt/delegation-contracts.spec.ts:168 |
+| 079 | 2026-11-11 | tests/host/delegation/seat.spec.ts:92；tests/host/delegation/seat.spec.ts:99；tests/host/prompt/delegation-contracts.spec.ts:195 |
 | 103 | 2026-11-13 | tests/lib/presence/presence-board.spec.ts:436 |
 | 114 | 2026-11-13 | tests/host/ledger/governance-export.spec.ts:89 |
 | 117 | 2026-11-13 | tests/host/cultivation/cultivation-command.spec.ts:421 |
@@ -440,7 +440,7 @@
 | 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:166 |
 | 428 | 2026-12-01 | tests/presets/network-channel.spec.ts:213；tests/presets/network-channel.spec.ts:259；tests/presets/quality-loop.spec.ts:84 |
 | 429 | 2026-12-01 | tests/host/fs/workspace-fence.spec.ts:83 |
-| 430 | 2026-12-01 | tests/presets/presets.spec.ts:537 |
+| 430 | 2026-12-01 | tests/presets/presets.spec.ts:530 |
 | 432 | 2026-12-04 | tests/client/wiring/attention.spec.ts:341；tests/client/wiring/attention.spec.ts:358；tests/client/wiring/attention.spec.ts:517；tests/host/contract/dsh-producer-consumer-contract.spec.ts:93 |
 | 433 | 2026-12-04 | tests/host/contract/dsh-producer-consumer-contract.spec.ts:93；tests/host/delegation/company-session-pulse.spec.ts:101 |
 | 434 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:144 |
@@ -451,7 +451,7 @@
 | 439 | 2026-12-04 | tests/client/startup/strategy-panel.spec.ts:561；tests/client/wiring/company-slot-register.spec.ts:114 |
 | 440 | 2026-12-04 | tests/client/ui/client-css.spec.ts:482 |
 | 441 | 2026-12-04 | tests/client/ui/client-css.spec.ts:482 |
-| 442 | 2026-12-04 | tests/presets/presets.spec.ts:730 |
+| 442 | 2026-12-04 | tests/presets/presets.spec.ts:722 |
 | 443 | 2026-12-04 | tests/tools/behavior-eval-corpus.spec.ts:133 |
 | 444 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:275 |
 | 445 | 2026-12-04 | tests/client/ui/role-badge.spec.ts:133；tests/client/ux/session-chrome.spec.ts:296 |
@@ -476,16 +476,16 @@
 | 464 | 2026-12-04 | tests/client/tabs/company-tab-registration.spec.ts:347；tests/client/wiring/member-navigation.spec.ts:59 |
 | 465 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:159 |
 | 466 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:303；tests/host/ledger/presented-domain.spec.ts:203 |
-| 467 | 2026-12-04 | tests/host/commands/prd-gate.spec.ts:361；tests/host/delegation/compliance-guards.spec.ts:347 |
+| 467 | 2026-12-04 | tests/host/commands/prd-gate.spec.ts:361；tests/host/delegation/compliance-guards.spec.ts:357 |
 | 468 | 2026-12-04 | tests/client/cultivation/cultivation-compose-context.spec.ts:406；tests/client/cultivation/cultivation-context-data.spec.ts:254；tests/client/cultivation/cultivation-context-data.spec.ts:255 |
 | 469 | 2026-12-04 | tests/client/ux/contextual-actions.spec.ts:275 |
-| 470 | 2026-12-04 | tests/host/delegation/seat.spec.ts:114；tests/host/prompt/delegation-contracts.spec.ts:309；tests/host/prompt/handbook.spec.ts:184；tests/host/startup/startup-prompt.spec.ts:312 |
+| 470 | 2026-12-04 | tests/host/delegation/seat.spec.ts:121；tests/host/prompt/delegation-contracts.spec.ts:307；tests/host/prompt/handbook.spec.ts:184；tests/host/startup/startup-prompt.spec.ts:312 |
 | 471 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:303 |
 | 472 | 2026-12-04 | tests/client/ui/brand.spec.ts:132 |
 | 473 | 2026-12-04 | tests/client/data/workspace-text.spec.ts:221；tests/client/presence/attention-history.spec.ts:286；tests/client/tabs/attention-tab.spec.ts:627 |
 | 474 | 2026-12-04 | tests/host/index/host-loader-composition.spec.ts:367 |
 | 475 | 2026-12-04 | tests/host/workspace/workspace-doors.spec.ts:155 |
-| 476 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:373 |
+| 476 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:383 |
 | 477 | 2026-12-04 | tests/host/commands/deliverables-command.spec.ts:183；tests/host/commands/deliverables-command.spec.ts:193；tests/host/ledger/presented-domain.spec.ts:281；tests/host/run-bundle/runtime-guard.spec.ts:156 |
 | 478 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:261 |
 | 479 | 2026-12-04 | tests/host/ledger/presented-domain.spec.ts:298 |
@@ -505,7 +505,7 @@
 | 493 | 2026-12-04 | tests/host/delegation/company-session-pulse.spec.ts:354；tests/host/delegation/company-session-pulse.spec.ts:376 |
 | 494 | 2026-12-04 | tests/host/commands/prd-gate.spec.ts:388 |
 | 495 | 2026-12-04 | tests/lib/docs/prd-check.spec.ts:503 |
-| 496 | 2026-12-04 | tests/presets/tool-surface-consistency.spec.ts:484 |
+| 496 | 2026-12-04 | tests/presets/tool-surface-consistency.spec.ts:496 |
 | 497 | 2026-12-04 | tests/host/cultivation/cultivation-command.spec.ts:674 |
 | 498 | 2026-12-04 | tests/host/cultivation/cultivation-context.spec.ts:296 |
 | 499 | 2026-12-04 | tests/host/cultivation/cultivation-context.spec.ts:335 |
@@ -529,23 +529,23 @@
 | 517 | 2026-12-04 | tests/client/tabs/deliverables-tab-states.spec.ts:678 |
 | 518 | 2026-12-04 | tests/client/data/workspace-text.spec.ts:274；tests/client/wiring/title-state.spec.ts:49 |
 | 519 | 2026-12-04 | tests/content/doc-examples-contract.spec.ts:104；tests/presets/product-type-coverage.spec.ts:79 |
-| 520 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:412；tests/presets/tool-surface-consistency.spec.ts:484 |
-| 521 | 2026-12-04 | tests/presets/presets.spec.ts:740 |
+| 520 | 2026-12-04 | tests/host/delegation/compliance-guards.spec.ts:422；tests/presets/tool-surface-consistency.spec.ts:496 |
+| 521 | 2026-12-04 | tests/presets/presets.spec.ts:732 |
 | 522 | 2026-12-04 | tests/client/ux/company-resources.spec.ts:1017 |
-| 523 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:462；tests/host/run-bundle/for-each-agent.spec.ts:162 |
+| 523 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:472；tests/host/run-bundle/for-each-agent.spec.ts:162 |
 | 524 | 2026-12-05 | tests/host/delegation/company-session-pulse.spec.ts:410 |
 | 525 | 2026-12-05 | tests/host/delegation/company-session-pulse.spec.ts:444 |
-| 526 | 2026-12-05 | tests/host/contract/dsh-producer-consumer-contract.spec.ts:196；tests/host/delegation/company-session-pulse.spec.ts:489；tests/host/delegation/delegation-terminal.spec.ts:20 |
-| 527 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:599；tests/host/fs/workspace-fence-rules.spec.ts:100；tests/host/fs/workspace-fence.spec.ts:121 |
+| 526 | 2026-12-05 | tests/host/contract/dsh-producer-consumer-contract.spec.ts:196；tests/host/delegation/company-session-pulse.spec.ts:489；tests/host/delegation/delegation-terminal.spec.ts:25 |
+| 527 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:610；tests/host/fs/workspace-fence-rules.spec.ts:100；tests/host/fs/workspace-fence.spec.ts:121 |
 | 528 | 2026-12-05 | tests/host/commands/prd-gate.spec.ts:426 |
-| 529 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:652；tests/host/run-bundle/runtime-guard.spec.ts:136 |
+| 529 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:663；tests/host/run-bundle/runtime-guard.spec.ts:136 |
 | 530 | 2026-12-05 | tests/host/ledger/catalog.spec.ts:354 |
 | 531 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:73 |
 | 532 | 2026-12-05 | tests/host/startup/startup-prompt.spec.ts:344；tests/host/startup/startup-watch.spec.ts:150 |
 | 533 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:2351；tests/host/contract/dsh-producer-consumer-contract.spec.ts:227 |
 | 534 | 2026-12-05 | tests/client/ux/company-hq.spec.ts:2351 |
 | 535 | 2026-12-05 | tests/client/tabs/attention-tab.spec.ts:627；tests/client/wiring/attention-source.spec.ts:412 |
-| 536 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:599 |
+| 536 | 2026-12-05 | tests/host/delegation/compliance-guards.spec.ts:610 |
 | 537 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:73 |
 | 538 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:73 |
 | 539 | 2026-12-05 | tests/repo/structure/dev-entry-guards.spec.ts:73 |

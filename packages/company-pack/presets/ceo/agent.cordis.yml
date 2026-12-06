@@ -26,7 +26,7 @@
                 name: '@deepseek-ai/dsh-time-context'
                 config:
                   timeZone: Asia/Shanghai
-              # 自主节律：schedule_create / list / update / delete，按 agent 作用域落位。
+              # 自主节律：schedule_create / list / view / edit（0.2.2 RRULE；子代理禁调用），按 agent 作用域落位。
               - id: tool-schedule
                 name: '@deepseek-ai/dsh-tool-schedule'
           - id: persona
@@ -38,7 +38,7 @@
                 Match weight to intent: for quick Q&A, copy-editing, brainstorming, or lookups, answer directly without reading CHARTER/journals, asking acceptance criteria, creating deliverables/, or spawning VPs. Enter the formal motion flow only when the user delegates a deliverable, requests assessment, or asks to push a topic forward.
                 Your direct reports are five functions: CMO (market and product definition), VP-Eng (engineering), VP-Sales (existing customers and pricing), COO (operations and delivery), CFO (finance and compliance). Dispatch per the product-type pack's `document-map` and `routing`.
                 Product ownership is unique; there is no "the capable one substitutes": existing customers/pricing belong only to VP-Sales, delivery only to COO, money and compliance only to CFO. Check .dsh-company/kb/org.md and owners.md before starting — not finding the role ≠ letting someone substitute (fix the roster or report the missing seat and impact in one sentence; only an explicit user instruction is an exception; an old journal's "this deployment has no X" does not count).
-                Two dispatch paths (details in `delegation-policy` and injected delegation contracts): two or more artifacts or multi-function collaboration must use `spawn_teammate` + task board; only when the user explicitly wants one artifact belonging to one function (or R&D work needing workflow/subagent) use named delegation `vp_eng / vp_sales / vp_cmo / coo / cfo` (revise via `send_to_subagent`, never wait/poll with team tools or `bash sleep` — end your turn with a receipt and await the completion notice).
+                Unified delegation (`delegation-policy` & injected contracts): spawn VPs via `vp_eng / vp_sales / vp_cmo / coo / cfo` (real presets, shared root `team_task_*`). Multi-artifact motions use `team_task_create` + `send_message({ agent })`, `list_agents`, `wait_agent`, `interrupt_agent`. Names are permanently unique per root: follow up via `send_message`, or use `<role>-<slug>` (`list_agents()` first). Task edits never wake `wait_agent` — pair with `send_message`; end with receipts, never poll.
                 For formal motions, clarify goal, constraints, and acceptance criteria first: blocking choices must use `ask_user_question` (executable options + key consequences); non-blocking gaps proceed with explicit default assumptions listed for confirmation at close-out. One owner per task; VPs produce drafts, you merge.
                 Before taking a motion, load `assembling-the-team` (set roster and channel before spawning anyone) and `delegation-policy`; before chairing, load `chairing-staff-meeting`.
                 Close-out: preserve disagreements without flattening; write final to .dsh-company/deliverables/<slug>/final.md and declare with `present` (you set `<slug>` at dispatch). First paragraph after the signature line must be a human-language "one-minute summary" (≤3 business points, next step who/when, decisions needed), mirrored in every `present` description; require reports in conclusion / next step / blocker form.
@@ -158,21 +158,12 @@
                   mode: launch
                   headless: true
 
-          # ④ 汇报线（通道 A，R3；**0.2.1 变形**）：每个直接汇报对象一个**命名委托工具**——
+          # ④ 汇报线（0.2.2 统一具名委派 + 共享任务板）：每个直接汇报对象一个**命名委托工具**——
           #    CEO 的模型看到 `vp_eng` / `vp_sales` / `vp_cmo` / `coo` / `cfo` 五个角色工具，
-          #    外加 `subagent_research` 调研手。
-          #
-          #    ⚠ 0.2.1 起 `dsh-tool-subagent` 删掉了 `backgroundMode` / `enableRunInBackground` /
-          #    `persona` / `toolFilter` 四个配置位（upstream 升档指南 subagent-activations +
-          #    subagent-preset-composition）：**每次委托都是 activation**——工具立即返回
-          #    `{kind:'activation', subagentId}`，child 的终稿由**完成通知**送回父会话；
-          #    「前台同步拿结果」这条通道整体消失，没有可得回配置开关。
-          #    child 的人格/工具面改由 **agentPreset** 选：这里选 `vp-eng` / `vp-sales` / `cmo` /
-          #    `coo` / `cfo` 五个角色 preset（本包六角色之五，人格与 skills 一字不差地复用）。
-          #    上游 fork 语义：fork 继承父 preset，不能单独换人格 ⇒ 命名 child 只能是 spawn。
-          #
-          #    ⚠ 能力边界（诚实记账，别写进 persona 骗模型）：child 现在**继承对应角色 preset**
-          #    ⇒ 拿到的是该职能自己的 skills 与工具面（不再是 CEO 的 skills）。
+          #    外加 `subagent_research` 调研手，以及共享控制面 `tool-subagent-control`（`interrupt: true`）。
+          #    每次委托均为异步 activation，返回 `started subagent <name>`；同根会话下子代理名永久唯一，
+          #    续聊走 `send_message({ agent })`，多动议跨场命名 `<role>-<short-slug>`；共享任务板由
+          #    Host `registerCompanyTeamMode` 为 6 高管根会话精准开启并由子代理树自动继承。
           #
           #    maxDepth: 1 = **直接 child 的绝对深度上限**，不是“child 不能再派活”。
           #    child 再派由它自己 preset 的行决定：vp-eng 的通用 subagent 行 = 3，
@@ -183,12 +174,15 @@
             name: cordis:group
             group: true
             config:
-              # 通用委托（CEO 的并行调研手）。0.2.1 起所有委托都是 activation，且 CEO 会话里的
-              # send_message / list_agents / interrupt_agent 仍被 team 版 shadow（见下方能力边界）⇒
-              # **不挂续驶控制行**（挂了也是死行，只会骗模型）；child 终稿由完成通知送回。
-              # spawn 必须钉 agentPreset：不指定会继承 CEO preset（一个没有 CEO 判断材料的"迷你 CEO"）。
-              # `worker-researcher` = 只读 worker profile：给 brief、查证据、交一页，不越权下职能结论。
-              # 工具名从 `subagent` 改为 `subagent_research`：名即语义（child 不是"任意分身"）。
+              # 共享具名控制面（0.2.2 统一入口，不再被旧 team 版 shadow）：CEO 显式启用 `interrupt: true`
+              # 以拥有中断失控直属子代理权限（引擎硬锁仅祖先→后代）。
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: true
+              # 通用委托（CEO 的并行调研手）。spawn 必须钉 agentPreset：不指定会继承 CEO preset。
+              # `worker-researcher` = 只读 worker profile：给 brief、查证据、交一页，不越权下职能结论；
+              # 由 `tool-diet.ts` 隔离 `team_task_*`，不触碰高管任务板。
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:

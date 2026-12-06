@@ -1,10 +1,9 @@
 # Agent Note: 父代理可核对 child 的引擎身份：`list_subagents` 暴露 preset / 委派深度
 
 Status: implemented
+Archived: 2026-12-06
 
-> Owns: `packages/company-pack/src/host/delegation/delegation-control.ts#SubagentRow`
-> Pin: `tests/host/delegation/delegation-control.spec.ts`
-> Supersedes: 无
+> 被取代：DSH 0.2.2 统一具名委派与原生控制面退役 `delegation-control.ts`，child 身份与终态由原生 `list_agents` + `subagentCatalog` v3 + `companyDelegationTerminal` 承接，见 [Slice 2 Note](../../implemented/architecture/2026-12-06-dsh-022-slice2-delegation-unification.md)。
 
 > （2026-11-09 交付；上游 = [BUG-046](../../../_backlog/_archive/fixed_bugs/BUG-046-parent-cannot-verify-child-preset-depth.md)）
 

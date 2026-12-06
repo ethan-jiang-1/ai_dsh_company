@@ -64,15 +64,15 @@ async function setupRealToolHost() {
   await host.plugin(NativeToolExecutor)
 
   const presetByAgent = new WeakMap<object, string>()
-  const membershipByAgent = new WeakMap<object, { readonly role: 'lead' | 'teammate'; readonly name: string }>()
+  const namesByAgent = new WeakMap<object, { readonly self: string; readonly parent?: string }>()
   host.provide('agentPresets', {
     composedPreset: (ctx: Context) => {
       const key = scopeOf(ctx)
       return key === undefined ? undefined : presetByAgent.get(key)
     },
   } as never)
-  host.provide('agentTeams', {
-    tryMembership: (agent: object) => membershipByAgent.get(agent),
+  host.provide('subagents', {
+    namesOf: (agent: object) => namesByAgent.get(agent) ?? { self: 'root' },
   } as never)
 
   const workspace = mkdtempSync(join(tmpdir(), 'company-guards-'))
@@ -86,7 +86,9 @@ async function setupRealToolHost() {
 
   // Register representative global DSH + company-pack tools on the root container
   for (const name of [
-    'read', 'write', 'edit', 'spawn_teammate', 'present',
+    'read', 'write', 'edit', 'vp_cmo', 'vp_eng', 'vp_sales', 'coo', 'cfo',
+    'subagent', 'subagent_fork', 'present',
+    'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
     'request_signoff', 'cultivation_propose', 'workspace_doors',
     'session_search' /* 历史夹具：该工具已于 2026-12-01 摘除（BUG-430），本用例只证明 guard 形状 */, 'session_event_read', 'session_event_search',
     'session_event_trace', 'session_trace',
@@ -96,7 +98,7 @@ async function setupRealToolHost() {
     host.tools.register(stubTool(name))
   }
 
-  return { host, workspace, presetByAgent, membershipByAgent }
+  return { host, workspace, presetByAgent, namesByAgent }
 }
 
 async function createScopedAgent(
@@ -123,12 +125,12 @@ async function createScopedAgent(
 
   env.presetByAgent.set(agentKey, options.preset)
   if (options.teammateName !== undefined) {
-    env.membershipByAgent.set(agentKey, { role: 'teammate', name: options.teammateName })
+    env.namesByAgent.set(agentKey, { self: options.teammateName, parent: 'root' })
   }
 
   await env.host.plugin(Object.assign((inner: Context) => {
     scope = createScope(inner, agentKey)
-  }, { inject: ['tools', 'systemPrompt', 'agentPresets', 'agentTeams'] }))
+  }, { inject: ['tools', 'systemPrompt', 'agentPresets', 'subagents'] }))
 
   ;(agentKey as unknown as { ctx: Context }).ctx = scope.ctx
   return { scope, agent: agentKey }
@@ -205,6 +207,10 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(resSchemas).not.toContain('cultivation_propose')
     expect(resSchemas).not.toContain('request_signoff')
     expect(resSchemas).not.toContain('present')
+    expect(resSchemas).not.toContain('team_task_create')
+    expect(resSchemas).not.toContain('team_task_list')
+    expect(resSchemas).not.toContain('team_task_get')
+    expect(resSchemas).not.toContain('team_task_update')
     expect(resSchemas).toContain('read')
 
     // CEO stays unrestricted globally
@@ -292,22 +298,26 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect((await callTool(host, vpEng.agent, 'write', { file_path: '.dsh-company/deliverables/m1/drafts/prd.md' })).isError).toBe(false)
     expect((await callTool(host, ceo.agent, 'write', { file_path: '.dsh-company/deliverables/m1/final.md' })).isError).toBe(false)
 
-    // Red 2: CEO cannot spawn unrostered seats (`legal`, or `vp-sales` omitted from partial org.md); VP-Eng cannot spawn `cmo` as engineer
-    const badLegalSpawn = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'legal' })
-    expect(badLegalSpawn.isError).toBe(true)
-    expect(badLegalSpawn.text).toContain('Out-of-roster spawn blocked')
+    // Red 2: CEO cannot call unrostered named VP tools (`vp_sales` / `coo` omitted from partial org.md); VP-Eng cannot name engineering subagent after company function `cmo`
+    const omittedCoo = await callTool(host, ceo.agent, 'coo', { name: 'coo-q3' })
+    expect(omittedCoo.isError).toBe(true)
+    expect(omittedCoo.text).toContain('Out-of-roster delegation blocked')
 
-    const omittedSalesSpawn = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'vp-sales' })
-    expect(omittedSalesSpawn.isError).toBe(true)
-    expect(omittedSalesSpawn.text).toContain('Out-of-roster spawn blocked')
+    const omittedSales = await callTool(host, ceo.agent, 'vp_sales', { name: 'vp-sales' })
+    expect(omittedSales.isError).toBe(true)
+    expect(omittedSales.text).toContain('Out-of-roster delegation blocked')
 
-    const vpEngCmoSpawn = await callTool(host, vpEng.agent, 'spawn_teammate', { name: 'cmo' })
+    const vpEngCmoSpawn = await callTool(host, vpEng.agent, 'subagent', { name: 'cmo' })
     expect(vpEngCmoSpawn.isError).toBe(true)
-    expect(vpEngCmoSpawn.text).toContain('VP-Eng teammates are engineering workers')
+    expect(vpEngCmoSpawn.text).toContain('VP-Eng subagents are engineering workers')
 
-    // Green: rostered CEO spawn & VP-Eng engineer spawn work
-    expect((await callTool(host, ceo.agent, 'spawn_teammate', { name: 'cmo' })).isError).toBe(false)
-    expect((await callTool(host, vpEng.agent, 'spawn_teammate', { name: 'backend-eng' })).isError).toBe(false)
+    const vpEngCmoFork = await callTool(host, vpEng.agent, 'subagent_fork', { name: 'cfo-review' })
+    expect(vpEngCmoFork.isError).toBe(true)
+    expect(vpEngCmoFork.text).toContain('VP-Eng subagents are engineering workers')
+
+    // Green: rostered CEO named VP delegation & VP-Eng engineering worker spawn work
+    expect((await callTool(host, ceo.agent, 'vp_cmo', { name: 'cmo-q3' })).isError).toBe(false)
+    expect((await callTool(host, vpEng.agent, 'subagent', { name: 'backend-eng' })).isError).toBe(false)
 
     // Traversal bypass attempts with `.` / `..` segments or omitted `cwd` must still be blocked
     const cmoDotFinal = await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/./final.md' })
@@ -338,7 +348,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     // HMR clean unmount: disposing plugin removes its guards without residual vetoes, neighbor intact
     await pluginFiber.dispose()
     expect((await callTool(host, cmo.agent, 'write', { path: '.dsh-company/deliverables/m1/final.md' })).isError).toBe(false)
-    expect((await callTool(host, ceo.agent, 'spawn_teammate', { name: 'legal' })).isError).toBe(false)
+    expect((await callTool(host, ceo.agent, 'vp_sales', { name: 'vp-sales' })).isError).toBe(false)
     expect((await callTool(host, ceo.agent, 'read', { path: 'x' })).isError).toBe(true)
     neighborGuardDispose()
   })
@@ -400,12 +410,12 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(relPrdNoMrd.isError).toBe(true)
     expect(relPrdNoMrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
 
-    // 模拟 ceo `cd` 进工作区根读真实 org.md（自定义仅含 cmo），拦截未编入的 vp-sales
+    // 模拟 ceo `cd` 进工作区根读真实 org.md（自定义仅含 cmo），拦截未编入的 vp_sales
     writeFileSync(join(workspace, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- cmo\n')
     liveCwd.set(ceo.agent.session, workspace)
-    const blockedSales = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'vp-sales' })
+    const blockedSales = await callTool(host, ceo.agent, 'vp_sales', { name: 'vp-sales' })
     expect(blockedSales.isError).toBe(true)
-    expect(blockedSales.text).toContain('Out-of-roster spawn blocked')
+    expect(blockedSales.text).toContain('Out-of-roster delegation blocked')
   })
 
   // 负例留证 2026-12-04：BUG-520 —— 缺少无 bash 宿主工具 quality_loop_verdict_hash 时，vp-eng/ceo 无法在不依赖 shell 的条件下计算/回填 verdict-r1.md 哈希 ⇒ 本用例红；注册并接入 tool-diet 后绿。BUG-520
@@ -480,7 +490,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     writeFileSync(join(ws, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- cmo\n- vp-eng\n')
     disposers.push(() => rmSync(ws, { recursive: true, force: true }))
 
-    for (const name of ['write', 'present', 'spawn_teammate', 'request_signoff', 'cultivation_propose', 'quality_loop_verdict_hash', 'session_event_read']) {
+    for (const name of ['write', 'present', 'subagent', 'team_task_create', 'request_signoff', 'cultivation_propose', 'quality_loop_verdict_hash', 'session_event_read']) {
       ctx.tools.register(stubTool(name))
     }
     ctx.provide('subagents', {
@@ -538,7 +548,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     })).results[0]!.result
     expect(cmoFinal.isError).toBe(true)
 
-    // 2. ceo -> worker -> ceo: worker loses present & blocks spawn_teammate; switching back to ceo restores present & allows final.md
+    // 2. ceo -> worker -> ceo: worker loses present & team_task_create; switching back to ceo restores present & allows final.md
     const h2 = await ctx.agents.create({
       sessionId: RealSessionId('s-523-2'),
       meta: { cwd: ws, agentPreset: 'ceo' },
@@ -546,17 +556,18 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     })
     await ctx.agentPresets.select(h2.agent, 'worker')
     expect(ctx.tools.schemas(h2.agent).map(s => s.name)).not.toContain('present')
-    const workerSpawn = (await ctx.tools.execute({
+    expect(ctx.tools.schemas(h2.agent).map(s => s.name)).not.toContain('team_task_create')
+    const workerTask = (await ctx.tools.execute({
       calls: [{
         type: 'tool-call',
         id: ToolCallId('c2'),
-        name: 'spawn_teammate',
-        arguments: JSON.stringify({ name: 'cmo' }),
+        name: 'team_task_create',
+        arguments: JSON.stringify({ subject: 'nope', description: 'nope' }),
       }],
       agent: h2.agent,
       signal: new AbortController().signal,
     })).results[0]!.result
-    expect(workerSpawn.isError).toBe(true)
+    expect(workerTask.isError).toBe(true)
 
     await ctx.agentPresets.select(h2.agent, 'ceo')
     expect(ctx.tools.schemas(h2.agent).map(s => s.name)).toContain('present')
@@ -586,7 +597,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
       calls: [{
         type: 'tool-call',
         id: ToolCallId('c4'),
-        name: 'spawn_teammate',
+        name: 'subagent',
         arguments: JSON.stringify({ name: 'backend-1' }),
       }],
       agent: h3.agent,
@@ -629,11 +640,11 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     emitAgentCreated(host, vpEng.agent)
     await flushInjectTick()
 
-    // BUG-527：即使 workingDirectory 被切到没有 org.md 的 outsideWs，CEO 仍按 header.cwd 所属盘拦截未编入的 cmo
+    // BUG-527：即使 workingDirectory 被切到没有 org.md 的 outsideWs，CEO 仍按 header.cwd 所属盘拦截未编入的 vp_cmo
     liveCwd.set(ceo.agent.session, outsideWs)
-    const blockedCmo = await callTool(host, ceo.agent, 'spawn_teammate', { name: 'cmo' })
+    const blockedCmo = await callTool(host, ceo.agent, 'vp_cmo', { name: 'cmo' })
     expect(blockedCmo.isError).toBe(true)
-    expect(blockedCmo.text).toContain('Out-of-roster spawn blocked')
+    expect(blockedCmo.text).toContain('Out-of-roster delegation blocked')
 
     // BUG-536：CMO 通过文件 symlink `notes.md` 与目录 symlink `out/final.md` 均被拦截
     const viaFileSym = await callTool(host, cmo.agent, 'write', { file_path: 'notes.md', content: 'HACK' })

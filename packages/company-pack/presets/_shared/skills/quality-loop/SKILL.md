@@ -79,7 +79,7 @@ you may write `body-sha256=to-fill` first and backfill with the command below af
 <!-- quality-loop: round=1 session=<verifier sessionId> preset=quality-loop-verifier depth=<delegationDepth> producer=<producer sessionId> method=<pack>@<version> body-sha256=<hex64> -->
 ```
 
-Get session / depth / producer from the matching `list_subagents` row (read the child durable header; if unreadable write `unavailable` and explain).
+Get session / depth / producer from the matching `list_agents` row or child durable header (if unreadable write `unavailable` and explain).
 `producer` is not decoration: the audit uses it to check **produce before verify** (the verifier session must be created after the producer's first round finished).
 
 **Hashing goes through the tool, never by hand**: write the body and header (`body-sha256=to-fill`) into `verdict-r<N>.md`, then call the mounted bashless tool `quality_loop_verdict_hash` (`{ action: 'fix', path: '.dsh-company/deliverables/<slug>/quality-loop/verdict-r1.md' }`, or `action: 'check'` to verify).

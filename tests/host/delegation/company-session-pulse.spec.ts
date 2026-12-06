@@ -217,7 +217,7 @@ describe('companySessionPulse projection (W4)', () => {
       lastTurnEnd: 'completed',
     })
     expect(view.seats?.length).toBeLessThanOrEqual(12)
-    expect(companySessionPulseDefinition.stateVersion).toBe(5)
+    expect(companySessionPulseDefinition.stateVersion).toBe(6)
     expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(view)).not.toThrow()
   })
@@ -704,5 +704,159 @@ describe('companySessionPulse projection (W4)', () => {
     expect(cappedView.seats?.[11]?.id).toBe('tm-cap-15')
     expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(cappedView)).not.toThrow()
+  })
+
+  it('DSH 0.2.2：subagent/catalog v3 name→childId 映射把 started subagent <name> 归位到 UUID，且 subagent-settled 读 stopReason 正确消账归零', () => {
+    const t0 = 1_733_500_000_000
+    let state = companySessionPulseDefinition.init()
+
+    // 1) CEO 调命名 VP 工具 vp_eng({ name: 'vp-eng-q3' }) -> catalog v3 先落盘 -> tool/result 返回 started subagent vp-eng-q3
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0,
+      type: 'tool/call',
+      data: {
+        callId: 'c-v3-eng',
+        name: 'vp_eng',
+        arguments: JSON.stringify({ name: 'vp-eng-q3', description: '架构与交付评估' }),
+      },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 100,
+      type: 'subagent/catalog',
+      data: { version: 3, childId: 'sess-uuid-eng-1', childCreatedAt: t0 + 100, name: 'vp-eng-q3', mode: 'continuable', label: '架构与交付评估' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 200,
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-v3-eng',
+          isError: false,
+          content: [{ type: 'text', text: 'started subagent vp-eng-q3' }],
+        },
+      },
+    })
+
+    const runningView = companySessionPulseDefinition.wire.view(state)
+    expect(runningView.activeDelegations).toBe(1)
+    expect(runningView.seats).toEqual([
+      {
+        id: 'sess-uuid-eng-1',
+        childSessionId: 'sess-uuid-eng-1',
+        roleId: 'vp-eng',
+        label: '架构与交付评估',
+        status: 'running',
+        mode: 'continuable',
+      },
+    ])
+
+    // 2) 子代理结算事件只携带 senderSessionId (UUID) 与 0.2.2 stopReason='refusal'（无旧 outcome 字段）
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 5_000,
+      type: 'user/message',
+      data: {
+        source: {
+          kind: 'subagent-settled',
+          senderSessionId: 'sess-uuid-eng-1',
+          stopReason: 'refusal',
+          summary: 'policy stop',
+        },
+      },
+    })
+
+    const settledView = companySessionPulseDefinition.wire.view(state)
+    expect(settledView.activeDelegations).toBe(0)
+    expect(settledView.activeSince).toBeUndefined()
+    expect(settledView.seats).toEqual([
+      expect.objectContaining({
+        id: 'sess-uuid-eng-1',
+        childSessionId: 'sess-uuid-eng-1',
+        status: 'failed',
+        mode: 'continuable',
+      }),
+    ])
+    // 3) 结构化 JSON `{ kind: 'activation', name }` 与 `mode: 'external'` 同样正确归位与解析
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 6_000,
+      type: 'tool/call',
+      data: { callId: 'c-v3-ext', name: 'subagent', arguments: JSON.stringify({ name: 'cfo-ext', description: '外部财务复核' }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 6_100,
+      type: 'subagent/catalog',
+      data: { version: 3, childId: 'sess-uuid-ext-2', childCreatedAt: t0 + 6_100, name: 'cfo-ext', mode: 'external', label: '外部财务复核' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 6_200,
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-v3-ext',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ kind: 'activation', name: 'cfo-ext' }) }],
+        },
+      },
+    })
+    const extView = companySessionPulseDefinition.wire.view(state)
+    expect(extView.activeDelegations).toBe(1)
+    expect(extView.seats?.find(s => s.id === 'sess-uuid-ext-2')).toEqual({
+      id: 'sess-uuid-ext-2',
+      childSessionId: 'sess-uuid-ext-2',
+      roleId: 'cfo',
+      label: '外部财务复核',
+      status: 'running',
+      mode: 'external',
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 6_500,
+      type: 'user/message',
+      data: { source: { kind: 'subagent-settled', senderSessionId: 'sess-uuid-ext-2', stopReason: 'completed' } },
+    })
+
+    // 4) depth >= 2 斜杠路径 `started subagent vp-eng/worker-a` 命中本地叶段 `catalogNames['worker-a']` 并正确归零
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 7_000,
+      type: 'tool/call',
+      data: { callId: 'c-v3-nested', name: 'subagent', arguments: JSON.stringify({ name: 'worker-a', description: '子层调研' }) },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 7_100,
+      type: 'subagent/catalog',
+      data: { version: 3, childId: 'sess-uuid-nested-3', childCreatedAt: t0 + 7_100, name: 'worker-a', mode: 'continuable', label: '子层调研' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 7_200,
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-v3-nested',
+          isError: false,
+          content: [{ type: 'text', text: 'started subagent vp-eng/worker-a' }],
+        },
+      },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+    expect(companySessionPulseDefinition.wire.view(state).seats?.find(s => s.id === 'sess-uuid-nested-3')).toMatchObject({
+      id: 'sess-uuid-nested-3',
+      childSessionId: 'sess-uuid-nested-3',
+      status: 'running',
+      mode: 'continuable',
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 7_500,
+      type: 'user/message',
+      data: { source: { kind: 'subagent-settled', senderSessionId: 'sess-uuid-nested-3', stopReason: 'completed' } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 7_600,
+      type: 'turn/end',
+      data: { reason: { kind: 'error', error: { code: 'CONTENT_REFUSED' } } },
+    })
+    const finalView = companySessionPulseDefinition.wire.view(state)
+    expect(finalView.activeDelegations).toBe(0)
+    expect(finalView.lastTurnEnd).toBe('refusal')
+    expect(finalView.seats?.find(s => s.id === 'sess-uuid-nested-3')?.status).toBe('done')
+    expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
+    expect(() => companySessionPulseDefinition.wire.viewSchema.parse(finalView)).not.toThrow()
   })
 })

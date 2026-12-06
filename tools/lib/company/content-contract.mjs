@@ -50,7 +50,6 @@ export const REQUIRED_CONTENT_FILES = [
   'templates/meta.md',
   'contracts/workflow.md',
   'contracts/delegation/spawn.md',
-  'contracts/delegation/team-spawn.md',
   'contracts/delegation/retry.md',
   'contracts/delegation/workflow.md',
   'contracts/delegation/team.md',

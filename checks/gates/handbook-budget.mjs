@@ -117,7 +117,7 @@ export function run({ root, ok, fail }) {
 
   // ── 2c-quater. 每角色合成总常驻字节棘轮（2026-11-28 维 6：纳入 host 常驻合同注入段）──
   // 为什么：此前只单看 T0 / persona / catalog，漏算了 host 按能力常驻注入的 `contracts/workflow.md`、
-  //   `contracts/delegation/{spawn,fork,workflow,team,team-spawn,retry}.md`、capability header、
+  //   `contracts/delegation/{spawn,fork,workflow,team,retry}.md`、capability header、
   //   `plan-mode.section`、`company:language` 与 `company:startup-settings`（最大 vp-eng 额外 ~11KB）。
   // 判据（实测最大 +10% 取整，只降不升；2026-11-30 M4 瘦身后从 23296B 收紧至 21248B）：角色总常驻 ≤ 21248B、support 总常驻 ≤ 3686B。
   // 负例留证 2026-11-28：临时向 content/contracts/workflow.md 追加 3000B → `FAIL role-resident-budget: … vp-eng … > …`；还原 → 绿。
@@ -136,7 +136,6 @@ export function run({ root, ok, fail }) {
     ['fork', join(contractsDir, 'delegation/fork.md')],
     ['delegation-workflow', join(contractsDir, 'delegation/workflow.md')],
     ['team', join(contractsDir, 'delegation/team.md')],
-    ['team-spawn', join(contractsDir, 'delegation/team-spawn.md')],
     ['retry', join(contractsDir, 'delegation/retry.md')],
   ]
   const contractBytes = {}
@@ -159,7 +158,7 @@ export function run({ root, ok, fail }) {
     const isSupport = SUPPORT_PRESETS.has(m.name)
     let delegationBytes = 0
     if (!isSupport) {
-      delegationBytes += DELEGATION_HEADER_CEILING_BYTES + contractBytes.team + contractBytes['team-spawn']
+      delegationBytes += DELEGATION_HEADER_CEILING_BYTES + contractBytes.team
       if (m.hasSpawnRow) delegationBytes += contractBytes.spawn
       if (m.hasForkRow) delegationBytes += contractBytes.fork
       if (m.hasWorkflowRow) delegationBytes += contractBytes['delegation-workflow']

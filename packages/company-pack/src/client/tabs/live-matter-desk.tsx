@@ -265,7 +265,7 @@ export function mergeExecutiveSeats(input: {
     const nodeMode = normalizeSeatMode(node?.mode)
     const mode = existing !== undefined && existing.mode !== 'unknown'
       ? existing.mode
-      : (nodeMode !== 'unknown' ? nodeMode : seat.mode)
+      : (nodeMode !== 'unknown' ? nodeMode : normalizeSeatMode(seat.mode))
     byKey.set(key, {
       id: key,
       roleId,

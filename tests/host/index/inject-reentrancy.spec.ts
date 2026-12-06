@@ -20,13 +20,12 @@ import { emitAgentCreated } from '../../support/cordis-agent-harness.ts'
 import { registerDelegationContracts, DELEGATION_HEADER_SECTION } from '../../../packages/company-pack/src/host/prompt/delegation-contracts.ts'
 import { registerWorkflowContract, WORKFLOW_CONTRACT_SECTION } from '../../../packages/company-pack/src/host/prompt/contracts.ts'
 import { registerWorkflowRuns } from '../../../packages/company-pack/src/host/delegation/workflow-runs.ts'
-import { registerDelegationControl } from '../../../packages/company-pack/src/host/delegation/delegation-control.ts'
 
 // 负例留证 2026-11-11：把 delegation-contracts 的 WeakSet 从 `agent/created` 外层挪进 inject
 // callback（即 BUG-074 原假设的形状）→ 本文件「delegation contracts」用例 1 failed / 5 passed；
 // 还原 → 6 passed。证明本 spec 挡的是“把 Agent 键放进可重入 callback”，不是 `ctx.set` 读数。
 
-const CHANNELS = ['spawn', 'fork', 'workflow', 'team', 'team-spawn', 'retry'] as const
+const CHANNELS = ['spawn', 'fork', 'workflow', 'team', 'retry'] as const
 
 interface Section {
   name: string
@@ -195,30 +194,10 @@ describe('per-agent inject 生命周期：re-provide ≠ ctx.set（BUG-074）', 
 
       await h.mounts.tools.dispose()
       await wait()
-      const next = toolsService(['workflow', 'subagent', 'subagent_fork', 'subagent_retry', 'spawn_teammate'])
+      const next = toolsService(['workflow', 'subagent', 'subagent_fork', 'subagent_retry', 'team_task_list'])
       h.mounts.tools = await mountService(h.ctx, 'tools', next)
       await wait()
       expect(next.registered.has('workflow_runs')).toBe(true)
-    } finally {
-      await h.ctx.fiber.dispose()
-    }
-  })
-
-  it('delegation control: fibers map 不阻塞 tools re-provide 后的重装', async () => {
-    const h = await harness()
-    try {
-      registerDelegationControl(h.ctx)
-      emitAgentCreated(h.ctx, h.agent)
-      await wait()
-      expect(h.tools.registered.has('list_subagents')).toBe(true)
-
-      await h.mounts.tools.dispose()
-      await wait()
-      const next = toolsService(['workflow', 'subagent', 'subagent_fork', 'subagent_retry', 'spawn_teammate'])
-      h.mounts.tools = await mountService(h.ctx, 'tools', next)
-      await wait()
-      expect(next.registered.has('list_subagents')).toBe(true)
-      expect(next.registered.has('send_to_subagent')).toBe(true)
     } finally {
       await h.ctx.fiber.dispose()
     }

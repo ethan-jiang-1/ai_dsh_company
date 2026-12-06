@@ -76,7 +76,6 @@
     "contracts/delegation/fork.md",
     "contracts/delegation/retry.md",
     "contracts/delegation/spawn.md",
-    "contracts/delegation/team-spawn.md",
     "contracts/delegation/team.md",
     "contracts/delegation/workflow.md",
     "contracts/workflow.md",

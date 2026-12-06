@@ -26,7 +26,7 @@
 ## Lifecycle
 
 - A host restart interrupts in-flight children; the child is recorded as interrupted and the parent receives no terminal notice.
-- After restart, reconcile with `list_subagents` (child terminal state) or `workflow_runs` (four run states + children); `lost` = the original result is unrecoverable.
+- After restart, reconcile with `list_agents` (subagent catalog) or `workflow_runs` (four run states + children); `lost` = the original result is unrecoverable.
 - Do not treat "the job started" as "the result is recoverable"; for current facts, cold-restore or re-dispatch.
 
 ## Nesting

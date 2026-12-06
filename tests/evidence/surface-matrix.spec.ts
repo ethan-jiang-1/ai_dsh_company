@@ -25,10 +25,10 @@ const base = (overrides = {}) => ({
 })
 
 const teamTools = [
-  'spawn_teammate', 'wait_agent',
   'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
-  'list_agents', 'send_message', 'interrupt_agent',
+  'list_agents', 'send_message', 'wait_agent', 'interrupt_agent',
 ]
+const controlTools = ['list_agents', 'send_message', 'wait_agent']
 
 describe('surface-matrix：声明面 ↔ 运行时面', () => {
   it('entryKind：root / member / child 按父证据优先，工具面只作无父证据时的推断', () => {
@@ -39,7 +39,7 @@ describe('surface-matrix：声明面 ↔ 运行时面', () => {
     expect(entryKind({ header: { missing: true }, surface: { tools: [] } })).toBe('unknown')
   })
 
-  it('CEO root：五命名行 + 团队协作面，无 generic/workflow/retry', () => {
+  it('CEO root：五命名行 + 共享任务板 + 统一控制面，无 generic/workflow/retry', () => {
     const observation = base({
       preset: 'ceo',
       depth: '0',
@@ -49,15 +49,15 @@ describe('surface-matrix：声明面 ↔ 运行时面', () => {
     expect(observationProblems(observation)).toEqual([])
   })
 
-  it('coo named child：preset 通道 + control，无团队工具', () => {
+  it('coo named child：preset 通道 + 统一 control，继承任务板不报', () => {
     const observation = base({
       preset: 'coo',
-      tools: ['subagent', 'subagent_fork', 'subagent_retry', 'list_subagents', 'send_to_subagent', 'bash', 'read'],
+      tools: ['subagent', 'subagent_fork', 'subagent_retry', ...controlTools, 'team_task_list', 'read'],
     })
     expect(observationProblems(observation)).toEqual([])
   })
 
-  it('worker leaf：无 generic/fork/workflow/control/团队，且不注入手册', () => {
+  it('worker leaf：无 generic/fork/workflow/control/任务板，且不注入手册', () => {
     const observation = base({
       preset: 'worker',
       tools: ['bash', 'read', 'write', 'edit', 'glob', 'grep'],
@@ -66,18 +66,18 @@ describe('surface-matrix：声明面 ↔ 运行时面', () => {
     expect(observationProblems(observation)).toEqual([])
   })
 
-  it('support root：root=Lead 的 9 个团队工具不是越权；handbook 按 skip 名单', () => {
+  it('support root：无共享任务板、无控制面；handbook 按 skip 名单', () => {
     const observation = base({
       preset: 'quality-loop-producer',
       depth: '0',
       entry: 'root',
-      tools: ['read', 'glob', ...teamTools],
+      tools: ['read', 'glob'],
       markers: { handbook: false, workflowContract: false, bytes: 0 },
     })
     expect(observationProblems(observation)).toEqual([])
   })
 
-  it('team member：继承 Lead 组合，团队工具在场不报', () => {
+  it('team member：共享任务板与控制面在场不报', () => {
     const observation = base({
       preset: 'ceo',
       entry: 'team-member',
@@ -87,7 +87,11 @@ describe('surface-matrix：声明面 ↔ 运行时面', () => {
   })
 
   it('红：worker leaf 出现 control，报 BUG-052 同型', () => {
-    const observation = base({ preset: 'worker', tools: ['bash', 'list_subagents'] })
+    const observation = base({
+      preset: 'worker',
+      tools: ['bash', 'list_agents'],
+      markers: { handbook: false, workflowContract: false, bytes: 0 },
+    })
     expect(observationProblems(observation).join('\n')).toContain('control 工具')
   })
 
@@ -115,15 +119,19 @@ describe('surface-matrix：声明面 ↔ 运行时面', () => {
     expect(observationProblems(observation).join('\n')).toContain('handbook=true')
   })
 
-  it('红：one-shot child 出现 spawn_teammate，per-agent 组合被污染', () => {
-    const observation = base({ preset: 'coo', tools: ['subagent', 'subagent_fork', 'subagent_retry', 'list_subagents', 'send_to_subagent', 'spawn_teammate'] })
-    expect(observationProblems(observation).join('\n')).toContain('团队协作工具')
+  it('红：support preset 泄漏 team_task_* 任务板工具', () => {
+    const observation = base({
+      preset: 'worker-researcher',
+      tools: ['read', 'team_task_list'],
+      markers: { handbook: false, workflowContract: false, bytes: 0 },
+    })
+    expect(observationProblems(observation).join('\n')).toContain('泄漏共享任务板工具')
   })
 
   it('红：workflow 工具在但合同不在（或反之）', () => {
     const observation = base({
       preset: 'vp-eng',
-      tools: ['subagent', 'subagent_fork', 'subagent_retry', 'workflow', 'list_subagents', 'send_to_subagent'],
+      tools: ['subagent', 'subagent_fork', 'subagent_retry', 'workflow', ...controlTools],
       markers: { handbook: true, workflowContract: false, bytes: 1 },
     })
     expect(observationProblems(observation).join('\n')).toContain('workflow 合同')
@@ -132,7 +140,7 @@ describe('surface-matrix：声明面 ↔ 运行时面', () => {
   it('红：catalog 缺声明 skill；多出来的方法不报', () => {
     const observation = base({
       preset: 'coo',
-      tools: ['subagent', 'subagent_fork', 'subagent_retry', 'list_subagents', 'send_to_subagent'],
+      tools: ['subagent', 'subagent_fork', 'subagent_retry', ...controlTools],
       catalog: ['ops-feasibility', 'adopted-method'],
       expectedSkills: ['ops-feasibility', 'budget-check'],
     })

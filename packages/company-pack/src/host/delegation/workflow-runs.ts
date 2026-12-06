@@ -5,7 +5,7 @@
  * 父会话没有任何 durable 句柄可查。但父会话自己的日志里已有 `tool-workflow/run-start|
  * agent-start|run-end` 与工具回执——本工具把它们折叠成模型可读的 run 行：
  * 有 run-end 给终态；没有 run-end 且 job 注册表不认识该 jobId → **`lost`**（明确标注已丢失）；
- * 注册表认识 → `running`。children 一并列出，可 `send_to_subagent` 冷恢复取当前事实
+ * 注册表认识 → `running`。children 一并列出，可经 `list_agents` + `send_message` 冷恢复取当前事实
  * （不恢复原 job 的结果——卡里写死了这个边界）。
  *
  * 层契约：只读 `session.ownEvents()`（永远可达）+ `ctx.get('jobs')`（仅作 liveness 装饰，
@@ -171,7 +171,7 @@ export function createWorkflowRunsTool(ctx: Context): unknown {
       + 'host process died. `status` is `completed`/`cancelled`/`error` when the run recorded an end; '
       + 'a background run with no end whose job id is unknown to the current process is `lost` (the '
       + 'original job result is NOT recoverable — `children` lists the child sessions so you can continue '
-      + 'them with `send_to_subagent` for current facts). `running` means the live job registry still owns it.',
+      + 'them with `send_message` using names from `list_agents` for current facts). `running` means the live job registry still owns it.',
     parameters: {},
     output: {
       schema: {

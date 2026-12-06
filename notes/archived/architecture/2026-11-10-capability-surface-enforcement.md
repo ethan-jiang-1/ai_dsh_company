@@ -1,10 +1,9 @@
 # Agent Note: 能力面的执行承载：worker family 的 control 过滤 + fan-out 诚实声明
 
 Status: implemented
+Archived: 2026-12-06
 
-> Owns: `packages/company-pack/src/host/delegation/delegation-control.ts#registerDelegationControl`
-> Pin: `tests/host/delegation/delegation-control.spec.ts`
-> Supersedes: 无
+> 被取代：DSH 0.2.2 退役 `delegation-control.ts` 并由原生 `tool-subagent-control`（逐 preset 声明）与 `tool-diet.ts` 承接能力面边界，见 [Slice 2 Note](../../implemented/architecture/2026-12-06-dsh-022-slice2-delegation-unification.md)。
 
 > （2026-11-10 交付；上游 = [BUG-051](../../../_backlog/_archive/fixed_bugs/BUG-051-worker-orchestrator-leaf-cap-contract.md) + [BUG-052](../../../_backlog/_archive/fixed_bugs/BUG-052-worker-leaf-control-surface.md)）
 > 同机制的上游决定：[presets 委派面的模型化重构](2026-11-09-presets-delegation-model.md) §2（worker family / 小工头边界）；本 Note 修正其“1–2 个 leaf 住 persona”的软承诺，并把 worker family 的 control 面从 host 全局注册里拿掉。

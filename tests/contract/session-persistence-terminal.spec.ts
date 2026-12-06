@@ -1,25 +1,18 @@
 // 状态：常驻
-// 层契约钉子（BUG-042 修复轮）：child 终止态必须从 **root 可用的 sessionPersistence** 读，
-// 不是 isolate 组里的 sessionQuery（host 工具拿不到它——真实装配实测，见 BUG-042 卡）。
+// 层契约钉子（BUG-042 / DSH 0.2.2）：child 终止态直接经 root 可用的真实 `sessionPersistence`
+// 持久化读写并经 `delegationTerminalDefinition` 折叠（不再依赖已退役的 `delegation-control.ts`）。
 //
-// 钉什么：`readChildTurnState` 对**真实** JsonlSessionPersistence 的行为——open(read) → read(0) →
-//   `childTurnState`（终态 / open turn / 无 turn）+ durable header 身份（BUG-046）→ close；
-//   日志由真实 create/append 写入（不是 fake）。
-//   这条用真服务而不是 fake：fake 只能证明代码形状，证明不了"host 能拿到这个服务"。
-//
-// 红配方（prove-it-red）：让 readChildTurnState 丢掉日志最后一条（`events.slice(0,-1)`）→ 前两条红；
-//   或改回读 `sessionQuery`（isolate 组，host 没有）→ open 不可用，红。还原 → 绿。
-//
-// 证明不了什么：真实 company profile 里 host 插件能否拿到 sessionPersistence（由 C2 探针验）；
-//   事件正文（只钉 reason.kind）。
+// 钉什么：真实 `JsonlSessionPersistence` 的 create → append → close → open('read') → read(0)
+//   保留 durable header 身份（`agentPreset`/`delegationDepth`）及 `turn/end` 终态，
+//   并由 `delegationTerminalDefinition` 精确折叠 `interrupted`/`completed`/`CONTENT_REFUSED -> refusal`。
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import * as JsonlSessionPersistence from '../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
-import { SESSION_FORMAT_VERSION, SessionId, type SessionEvent } from '../../vendor/dsh/packages/core/session/src/types.ts'
-import { readChildTurnState } from '../../packages/company-pack/src/host/delegation/delegation-control.ts'
+import { SESSION_FORMAT_VERSION, SessionId, SessionLogOffset, type SessionEvent } from '../../vendor/dsh/packages/core/session/src/types.ts'
+import { delegationTerminalDefinition } from '../../packages/company-pack/src/host/delegation/delegation-terminal.ts'
 
 /** Mount the real JSONL persistence on a temp root. */
 async function mount(root: string): Promise<Context> {
@@ -51,46 +44,78 @@ async function writeChildLog(
   }
 }
 
+async function readAndFoldTerminal(persistence: Context['sessionPersistence'], id: string) {
+  const handle = await persistence.open(SessionId(id), 'read')
+  try {
+    const page = await handle.read(SessionLogOffset(0))
+    let state = delegationTerminalDefinition.init(handle.header, 0)
+    for (const event of page.events) {
+      const data = event.data as { readonly reason?: { readonly kind?: string; readonly error?: { readonly code?: string } } } | undefined
+      const turnEndLike = {
+        seq: event.seq,
+        type: event.type,
+        ...(data === undefined ? {} : { data }),
+      }
+      state = delegationTerminalDefinition.apply(state, turnEndLike)
+    }
+    return {
+      header: {
+        agentPreset: handle.header.agentPreset,
+        delegationDepth: handle.header.delegationDepth,
+      },
+      view: delegationTerminalDefinition.wire.view(state),
+    }
+  } finally {
+    await handle.close()
+  }
+}
+
 const turnStart = { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } } as unknown as SessionEvent
-const turnEnd = (kind: string): SessionEvent =>
-  ({ type: 'turn/end', seq: 1, time: 2, data: { turn: 1, reason: { kind } } }) as unknown as SessionEvent
+const turnEnd = (reason: Record<string, unknown>): SessionEvent =>
+  ({ type: 'turn/end', seq: 1, time: 2, data: { turn: 1, reason } }) as unknown as SessionEvent
 
-describe('child terminal via the real session persistence', () => {
-  it('reads the last turn/end reason from a stored child log', async () => {
+describe('child terminal via the real session persistence + delegationTerminalDefinition', () => {
+  it('reads durable header and folds interrupted / completed / CONTENT_REFUSED from stored child logs', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-terminal-persist-'))
     const ctx = await mount(root)
     try {
-      await writeChildLog(ctx.sessionPersistence, root, 'child-1', [turnStart, turnEnd('interrupted')])
-      await expect(readChildTurnState(ctx.sessionPersistence, 'child-1'))
-        .resolves.toEqual({ terminal: 'interrupted', openTurn: false, sawTurn: true, agentPreset: 'worker', delegationDepth: 1 })
+      await writeChildLog(ctx.sessionPersistence, root, 'child-1', [turnStart, turnEnd({ kind: 'interrupted' })])
+      await expect(readAndFoldTerminal(ctx.sessionPersistence, 'child-1')).resolves.toEqual({
+        header: { agentPreset: 'worker', delegationDepth: 1 },
+        view: { lastTurnEnd: 'interrupted' },
+      })
+
+      await writeChildLog(ctx.sessionPersistence, root, 'child-2', [turnStart, turnEnd({ kind: 'completed' })])
+      await expect(readAndFoldTerminal(ctx.sessionPersistence, 'child-2')).resolves.toEqual({
+        header: { agentPreset: 'worker', delegationDepth: 1 },
+        view: { lastTurnEnd: 'completed' },
+      })
+
+      await writeChildLog(ctx.sessionPersistence, root, 'child-3', [
+        turnStart,
+        turnEnd({ kind: 'error', error: { code: 'CONTENT_REFUSED', message: 'blocked' } }),
+      ])
+      await expect(readAndFoldTerminal(ctx.sessionPersistence, 'child-3')).resolves.toEqual({
+        header: { agentPreset: 'worker', delegationDepth: 1 },
+        view: { lastTurnEnd: 'refusal' },
+      })
+
+      await writeChildLog(ctx.sessionPersistence, root, 'child-4', [turnStart])
+      await expect(readAndFoldTerminal(ctx.sessionPersistence, 'child-4')).resolves.toEqual({
+        header: { agentPreset: 'worker', delegationDepth: 1 },
+        view: {},
+      })
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })
     }
   })
 
-  it('returns completed for a finished turn and undefined when no turn ended', async () => {
+  it('rejects for a session that was never stored', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-terminal-persist-'))
     const ctx = await mount(root)
     try {
-      await writeChildLog(ctx.sessionPersistence, root, 'child-2', [turnStart, turnEnd('completed')])
-      await expect(readChildTurnState(ctx.sessionPersistence, 'child-2'))
-        .resolves.toEqual({ terminal: 'completed', openTurn: false, sawTurn: true, agentPreset: 'worker', delegationDepth: 1 })
-
-      await writeChildLog(ctx.sessionPersistence, root, 'child-3', [turnStart])
-      await expect(readChildTurnState(ctx.sessionPersistence, 'child-3'))
-        .resolves.toEqual({ openTurn: true, sawTurn: true, agentPreset: 'worker', delegationDepth: 1 })
-    } finally {
-      await ctx.fiber.dispose()
-      await rm(root, { recursive: true, force: true })
-    }
-  })
-
-  it('rejects for a session that was never stored (caller maps it to unavailable)', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'dsh-terminal-persist-'))
-    const ctx = await mount(root)
-    try {
-      await expect(readChildTurnState(ctx.sessionPersistence, 'missing-child')).rejects.toThrow()
+      await expect(readAndFoldTerminal(ctx.sessionPersistence, 'missing-child')).rejects.toThrow()
     } finally {
       await ctx.fiber.dispose()
       await rm(root, { recursive: true, force: true })

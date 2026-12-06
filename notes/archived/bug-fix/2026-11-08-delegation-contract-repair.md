@@ -1,10 +1,9 @@
 # Agent Note: 委派面合同修复轮：BUG-036..041 的处置、资产与上游批
 
 Status: implemented
+Archived: 2026-12-06
 
-> Owns: `packages/company-pack/src/host/delegation/delegation-control.ts#subagentRows`
-> Pin: `tests/host/delegation/delegation-control.spec.ts`
-> Supersedes: 无
+> 被取代：DSH 0.2.2 统一具名委派与原生控制面退役 `delegation-control.ts`（`list_subagents` / `send_to_subagent`），见 [Slice 2 Note](../../implemented/architecture/2026-12-06-dsh-022-slice2-delegation-unification.md)。
 
 > （2026-11-08；6 张全部归档；040 按产品规避收口，引擎缺陷留档）
 > 上游 = [探索性测试问题卡](../../../_backlog/_archive/settled_issues/2026-11-08-workflow-subagent-exploratory-bug-hunt.md)

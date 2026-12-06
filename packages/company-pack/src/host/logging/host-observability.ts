@@ -54,16 +54,6 @@ export interface DelegationRetryTrace {
   readonly diagnostic?: string
 }
 
-/** `list_subagents` / `send_to_subagent` 控制面调用与降级留痕。 */
-export interface DelegationControlTrace {
-  readonly action: 'list_subagents' | 'send_to_subagent'
-  readonly outcome: 'ok' | 'degraded' | 'error'
-  readonly childId?: string
-  readonly count?: number
-  readonly degradedCount?: number
-  readonly detail?: string
-}
-
 /** `tool-diet` 按 preset 静态裁剪全局工具面留痕。 */
 export interface ToolDietTrace {
   readonly preset: string
@@ -82,7 +72,6 @@ declare module '@deepseek-ai/dsh-session/types' {
     'plugin:company/present-gate': PresentGateTrace
     'plugin:company/seat-guard': SeatGuardTrace
     'plugin:company/delegation-retry': DelegationRetryTrace
-    'plugin:company/delegation-control': DelegationControlTrace
     'plugin:company/tool-diet': ToolDietTrace
     'plugin:company/compliance-guard': ComplianceGuardTrace
   }
@@ -92,7 +81,6 @@ export type CompanyPluginRecordType =
   | 'plugin:company/present-gate'
   | 'plugin:company/seat-guard'
   | 'plugin:company/delegation-retry'
-  | 'plugin:company/delegation-control'
   | 'plugin:company/tool-diet'
   | 'plugin:company/compliance-guard'
 
@@ -146,8 +134,6 @@ function isCompanyLoggerMessage(message: Message): boolean {
   if (typeof first === 'string') {
     return first.startsWith('company-pack')
       || first.startsWith('prd-gate:')
-      || first.startsWith('list_subagents:')
-      || first.startsWith('send_to_subagent:')
   }
   return false
 }

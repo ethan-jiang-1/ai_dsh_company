@@ -198,7 +198,7 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
     })
     await Promise.resolve()
     expect(seatGuards, 'registerTeamSeatGuard must attach a tool guard on support preset agent').toHaveLength(1)
-    const seatDenial = seatGuards[0]!({ name: 'spawn_teammate' })
+    const seatDenial = seatGuards[0]!({ name: 'team_task_create' })
     expect(seatDenial).toContain('not available to this seat')
     companyLogger(ctx, 'gate').warn('company-pack: present denied url=http://127.0.0.1/?token=tok_leak_check')
 
@@ -288,7 +288,7 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
     expect(tree.pluginRecords[1]).toMatchObject({
       role: 'ceo',
       type: 'plugin:company/seat-guard',
-      data: expect.objectContaining({ tool: 'spawn_teammate', preset: 'worker-researcher', reason: 'support-seat-no-team' }),
+      data: expect.objectContaining({ tool: 'team_task_create', preset: 'worker-researcher', reason: 'support-seat-no-team' }),
     })
     expect(tree.correlatedLogs.host.length).toBeGreaterThanOrEqual(2)
   })
@@ -307,7 +307,7 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
     const session = ctx.sessions.create(id, { meta: { cwd: workspace, agentPreset: 'ceo', delegationDepth: 0 } })
     session.append('turn/start', { turn: 1 })
     recordCompanySessionTrace(session, 'plugin:company/present-gate', { outcome: 'allow', slug: '2026-11-29-alpha', durationMs: 5 })
-    recordCompanySessionTrace(session, 'plugin:company/seat-guard', { tool: 'spawn_teammate', preset: 'verifier', reason: 'blocked' })
+    recordCompanySessionTrace(session, 'plugin:company/seat-guard', { tool: 'team_task_create', preset: 'verifier', reason: 'blocked' })
     recordCompanySessionTrace(session, 'plugin:company/delegation-retry', {
       preset: 'vp-eng',
       attempts: 2,
@@ -317,12 +317,10 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
       idempotent: true,
       childIds: ['c1', 'c2'],
     })
-    recordCompanySessionTrace(session, 'plugin:company/delegation-control', {
-      action: 'list_subagents',
-      outcome: 'degraded',
-      count: 2,
-      degradedCount: 1,
-      detail: 'child missing',
+    recordCompanySessionTrace(session, 'plugin:company/compliance-guard', {
+      tool: 'vp_sales',
+      preset: 'ceo',
+      reason: 'out of roster',
     })
     session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
 
@@ -343,7 +341,7 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
       'plugin:company/present-gate',
       'plugin:company/seat-guard',
       'plugin:company/delegation-retry',
-      'plugin:company/delegation-control',
+      'plugin:company/compliance-guard',
     ])
   })
 

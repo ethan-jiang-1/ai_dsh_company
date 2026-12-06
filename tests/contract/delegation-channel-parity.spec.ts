@@ -51,9 +51,9 @@ describe('delegation channel parity with vendor providers', () => {
     expect(CHANNELS.workflow.agentPreset).toBe(false)
   })
 
-  it('control names are labelled as native vs repo workarounds, not hard capability', () => {
-    expect(CHANNELS.spawn.nativeControl).toEqual(['send_message', 'interrupt_agent'])
-    expect(CHANNELS.spawn.repoControl).toEqual(['list_subagents', 'send_to_subagent'])
+  it('control names are unified on native tool-subagent-control (zero repoControl workarounds on spawn/fork)', () => {
+    expect(CHANNELS.spawn.nativeControl).toEqual(['send_message', 'list_agents', 'wait_agent', 'interrupt_agent'])
+    expect(CHANNELS.spawn.repoControl).toEqual([])
     expect(CHANNELS.workflow.repoControl).toEqual(['workflow_runs'])
     expect(CHANNELS.team.nativeControl).toEqual(['send_message', 'wait_agent', 'list_agents', 'interrupt_agent'])
     expect(CHANNELS.team.repoControl).toEqual([])

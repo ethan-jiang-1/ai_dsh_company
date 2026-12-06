@@ -90,6 +90,16 @@
 - id: ui-settings-session-log
   name: '@deepseek-ai/dsh-client-ui-settings-session-log'
   disabled: true
+# ── DSH 0.2.2 策略收口（D4 · D5）──
+# - skill-office（D5）：web-app 内置 dsh-office 提供方绕过 preset 的 includeDefaultRoots: false，
+#   会向 8 个无 Shell 公司 preset 注入 4 条 Python Office 技能；显式整行禁用（保留 office-kit 预览转换）。
+# - fs-observation-policy（D4）：base 0.2.2 默认禁用；为无 Shell/无 Git 的多高管共享公司盘显式启用，
+#   防并发盲覆写，6 角色 tool-fs 保持默认 applyPatch: false。
+- id: skill-office
+  name: '@deepseek-ai/dsh-skill-office'
+  disabled: true
+- id: fs-observation-policy
+  disabled: false
 
 # ── 对话工作细节缺省紧凑（V6.5 Slice 1）：Web 非桌面端 ui-chat 默认 detailed，改为 compact 降噪 ──
 # 用户仍可在常规设置里手动调回 detailed/verbose；此处只改出厂缺省。

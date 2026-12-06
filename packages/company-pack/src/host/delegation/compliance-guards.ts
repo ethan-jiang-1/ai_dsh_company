@@ -6,12 +6,12 @@
  * listener ordering) backed by `scope.effect()` so HMR/agent dispose leaves zero leaks:
  * 1. **Deliverable ownership & upstream MRD guard (`write` / `edit`)**: blocks non-CEO writes to
  *    `final.md`, blocks cross-role ghostwriting of named functional drafts (`drafts/mrd.md`,
- *    `strs.md`, `prd.md`, `vp-eng.md`, `cfo.md`, `coo.md`, `vp-sales.md`) while crediting CEO
- *    team members by membership name (`agentTeams.tryMembership(agent)`), and blocks writing
- *    `drafts/prd.md` when upstream `drafts/mrd.md` does not yet exist in the deliverable dir.
- * 2. **Roster-bound `spawn_teammate` guard**: blocks CEO from inventing unrostered functional
- *    seats absent from `.dsh-company/kb/org.md` (and blocks VP-Eng from spawning company roles
- *    such as `cmo`/`cfo`/`coo`/`vp-sales` as engineering teammates).
+ *    `strs.md`, `prd.md`, `vp-eng.md`, `cfo.md`, `coo.md`, `vp-sales.md`) using real composed
+ *    functional presets (and optional `subagents.namesOf` fallback for forked seats), and blocks
+ *    writing `drafts/prd.md` when upstream `drafts/mrd.md` does not yet exist in the deliverable dir.
+ * 2. **Roster-bound delegation guard**: blocks CEO from calling named VP tools (`vp_eng`, `vp_sales`,
+ *    `vp_cmo`, `coo`, `cfo`) for roles absent from `.dsh-company/kb/org.md`, and blocks VP-Eng from
+ *    naming engineering `subagent` / `subagent_fork` workers after company functions (`cmo`/`cfo`/`coo`/`vp-sales`/`ceo`).
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync } from 'node:fs'
@@ -66,8 +66,16 @@ export interface ToolExecutionView {
   readonly agent?: AgentLike
 }
 
-interface AgentTeamsReader {
-  tryMembership?(agent: unknown): { readonly role?: string; readonly name?: string } | undefined
+const CEO_NAMED_VP_TOOLS: Readonly<Record<string, string>> = {
+  vp_eng: 'vp-eng',
+  vp_sales: 'vp-sales',
+  vp_cmo: 'cmo',
+  coo: 'coo',
+  cfo: 'cfo',
+}
+
+interface SubagentsNamesReader {
+  namesOf?(agent: unknown): { readonly self?: string; readonly parent?: string }
 }
 
 interface AgentLike {
@@ -86,7 +94,8 @@ interface WorkingDirectoryReader {
 export interface ComplianceGuardDeps {
   readonly readText?: (absPath: string) => string | undefined
   readonly fileExists?: (absPath: string) => boolean
-  readonly membership?: { readonly role?: string; readonly name?: string } | undefined
+  readonly agentName?: string
+  readonly isChild?: boolean
   readonly cwd?: string
 }
 
@@ -123,7 +132,15 @@ function defaultReadText(absPath: string): string | undefined {
 function canonicalRoleName(raw: string | undefined): string | undefined {
   if (typeof raw !== 'string') return undefined
   const key = raw.trim().toLowerCase()
-  return ROLE_ALIASES[key]
+  if (key in ROLE_ALIASES) return ROLE_ALIASES[key]
+  const compact = key.replace(/[\s_]+/g, '-')
+  if (compact in ROLE_ALIASES) return ROLE_ALIASES[compact]
+  for (const [token, roleId] of Object.entries(ROLE_ALIASES)) {
+    if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`))) {
+      return roleId
+    }
+  }
+  return undefined
 }
 
 function extractWritePath(args: unknown): string | undefined {
@@ -215,10 +232,8 @@ export function evaluateCompanyComplianceGuard(
 ): string | undefined {
   // Non-company presets (e.g. `standard` or third-party) must never be blocked by company deliverable/roster guards.
   if (!isCompanyScopedPreset(preset)) return undefined
-  const membership = deps.membership
-  const isTeammate = membership?.role === 'teammate'
-  const teammateRole = isTeammate ? canonicalRoleName(membership?.name) : undefined
-  const effectiveRole = teammateRole ?? preset
+  const namedChildRole = deps.isChild === true && preset === 'ceo' ? canonicalRoleName(deps.agentName) : undefined
+  const effectiveRole = namedChildRole ?? preset
   const cwd = deps.cwd ?? resolveLiveAgentCwd(exec.agent)
   const readText = deps.readText ?? defaultReadText
   const fileExists = deps.fileExists ?? existsSync
@@ -255,31 +270,35 @@ export function evaluateCompanyComplianceGuard(
     return undefined
   }
 
-  if (exec.name === 'spawn_teammate' && !isTeammate) {
+  const namedVpTarget = CEO_NAMED_VP_TOOLS[exec.name]
+  if (effectiveRole === 'ceo' && namedVpTarget !== undefined) {
+    // BUG-527：优先锚定不可变 session.header.cwd 所属公司盘根，防止 `cd` 切出工作区后误读外部/回退编制。
+    const headerCwd = exec.agent?.session?.header?.cwd
+    const headerOrgRoot = typeof headerCwd === 'string' && headerCwd.trim() !== ''
+      ? (findCompanyWorkspaceRoot(headerCwd, true)
+        ?? (fileExists(resolve(headerCwd, RUN_BUNDLE_PATHS.kb, 'org.md')) ? headerCwd : undefined))
+      : undefined
+    const fallbackRoot = typeof cwd === 'string' && cwd.trim() !== ''
+      ? (findCompanyWorkspaceRoot(cwd, true) ?? cwd)
+      : undefined
+    const orgRoot = headerOrgRoot ?? fallbackRoot
+    const orgPath = orgRoot === undefined ? undefined : resolve(orgRoot, RUN_BUNDLE_PATHS.kb, 'org.md')
+    const orgText = orgPath === undefined ? undefined : readText(orgPath)
+    const allowedRoster = parseOrgRosterDirectReports(orgText)
+    if (!allowedRoster.has(namedVpTarget)) {
+      const listed = [...allowedRoster].sort().join(', ')
+      return `Out-of-roster delegation blocked: "${exec.name}" ("${namedVpTarget}") is not on .dsh-company/kb/org.md (rostered direct reports: ${listed}). Update org.md or report the seat gap to the user.`
+    }
+    return undefined
+  }
+
+  if (effectiveRole === 'vp-eng' && (exec.name === 'subagent' || exec.name === 'subagent_fork')) {
     const rawName = extractSpawnName(exec.arguments)
     if (rawName === undefined) return undefined
-    const normalized = canonicalRoleName(rawName) ?? rawName.trim().toLowerCase()
-
-    if (preset === 'ceo') {
-      // BUG-527：优先锚定不可变 session.header.cwd 所属公司盘根，防止 `cd` 切出工作区后误读外部/回退编制。
-      const headerCwd = exec.agent?.session?.header?.cwd
-      const headerOrgRoot = typeof headerCwd === 'string' && headerCwd.trim() !== ''
-        ? (findCompanyWorkspaceRoot(headerCwd, true)
-          ?? (fileExists(resolve(headerCwd, RUN_BUNDLE_PATHS.kb, 'org.md')) ? headerCwd : undefined))
-        : undefined
-      const fallbackRoot = typeof cwd === 'string' && cwd.trim() !== ''
-        ? (findCompanyWorkspaceRoot(cwd, true) ?? cwd)
-        : undefined
-      const orgRoot = headerOrgRoot ?? fallbackRoot
-      const orgPath = orgRoot === undefined ? undefined : resolve(orgRoot, RUN_BUNDLE_PATHS.kb, 'org.md')
-      const orgText = orgPath === undefined ? undefined : readText(orgPath)
-      const allowedRoster = parseOrgRosterDirectReports(orgText)
-      if (!allowedRoster.has(normalized)) {
-        const listed = [...allowedRoster].sort().join(', ')
-        return `Out-of-roster spawn blocked: "${rawName}" is not on .dsh-company/kb/org.md (rostered direct reports: ${listed}). Update org.md or report the seat gap to the user.`
-      }
-    } else if (preset === 'vp-eng' && COMPANY_ROLE_SET.has(normalized)) {
-      return `VP-Eng teammates are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
+    const exactKey = rawName.trim().toLowerCase().replace(/[\s_]+/g, '-')
+    const matchedRole = canonicalRoleName(rawName)
+    if (matchedRole !== undefined && (matchedRole !== 'vp-eng' || exactKey === 'vp-eng' || exactKey === 'vpeng')) {
+      return `VP-Eng subagents are engineering workers, not company functions ("${rawName}"). Use named delegation (e.g. "vp_cmo") for cross-function artifacts.`
     }
   }
 
@@ -302,18 +321,24 @@ export function registerComplianceGuards(ctx: Context): void {
     scope.effect(() => tools.guard((exec) => {
       const targetAgent = exec.agent ?? agent
       const livePreset = composedPresetOf(targetAgent.ctx) ?? composedPresetOf(scope) ?? preset
-      let membership: { readonly role?: string; readonly name?: string } | undefined
+      let agentName: string | undefined
+      let isChild = false
       try {
-        const teams = targetAgent.ctx.get('agentTeams') as AgentTeamsReader | undefined
-        membership = teams?.tryMembership?.(targetAgent)
+        const subagents = targetAgent.ctx.get('subagents') as SubagentsNamesReader | undefined
+        const names = subagents?.namesOf?.(targetAgent)
+        if (names !== undefined) {
+          agentName = names.self
+          isChild = names.parent !== undefined
+        }
       } catch (error) {
         guardLog.warn(
-          `company-pack: compliance-guard membership read failed (${error instanceof Error ? error.message : String(error)})`,
+          `company-pack: compliance-guard subagent name read failed (${error instanceof Error ? error.message : String(error)})`,
         )
       }
       const liveCwd = resolveLiveAgentCwd(targetAgent, ctx)
       const denial = evaluateCompanyComplianceGuard(livePreset, { ...exec, agent: targetAgent }, {
-        ...(membership === undefined ? {} : { membership }),
+        ...(agentName === undefined ? {} : { agentName }),
+        ...(isChild ? { isChild } : {}),
         ...(liveCwd === undefined ? {} : { cwd: liveCwd }),
       })
       if (denial !== undefined) {

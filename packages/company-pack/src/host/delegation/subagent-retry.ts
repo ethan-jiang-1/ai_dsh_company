@@ -97,6 +97,71 @@ const textOf = (output: readonly TextBlock[] | undefined): string =>
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
+interface SessionPersistenceReader {
+  open?(id: string, mode: 'read'): Promise<{
+    readonly events?: readonly {
+      readonly type?: string
+      readonly data?: {
+        readonly reason?: {
+          readonly kind?: string
+          readonly error?: { readonly code?: string }
+        }
+      }
+    }[]
+    read?(offset: number): Promise<{
+      readonly events?: readonly {
+        readonly type?: string
+        readonly data?: {
+          readonly reason?: {
+            readonly kind?: string
+            readonly error?: { readonly code?: string }
+          }
+        }
+      }[]
+    }>
+    close?(): Promise<void> | void
+  }>
+}
+
+/**
+ * 判别 `0.2.2-rc.3` 流式拒答 `CONTENT_REFUSED`：
+ * `agent-loop` 将 `LlmError('CONTENT_REFUSED')` 记为 `turn/end(kind: 'error', error.code: 'CONTENT_REFUSED')`，
+ * `subagent` `epochStopReason` 归成 `stopReason: 'error'`；此处优先按 child 持久化日志核验，
+ * 归类为不可重试 `refusal`，防止对安全拒答白白重试一次。
+ */
+async function resolveEffectiveStopReason(
+  ctx: Context,
+  childId: string,
+  result: SubagentResultLike,
+): Promise<string> {
+  if (result.stopReason !== 'error') return result.stopReason
+  if (typeof result.diagnostic === 'string' && result.diagnostic.includes('CONTENT_REFUSED')) {
+    return 'refusal'
+  }
+  const persistence = typeof ctx.get === 'function'
+    ? (ctx.get('sessionPersistence') as SessionPersistenceReader | undefined)
+    : undefined
+  if (typeof persistence?.open !== 'function') return result.stopReason
+  try {
+    const handle = await persistence.open(childId, 'read')
+    try {
+      const events = typeof handle?.read === 'function'
+        ? ((await handle.read(0))?.events ?? [])
+        : (handle?.events ?? [])
+      for (let i = events.length - 1; i >= 0; i -= 1) {
+        const event = events[i]
+        if (event?.type !== 'turn/end') continue
+        const reason = event.data?.reason
+        if (reason?.kind === 'error' && reason.error?.code === 'CONTENT_REFUSED') return 'refusal'
+        break
+      }
+    } finally {
+      await handle?.close?.()
+    }
+  } catch { /* intentional-fallback: persistence unavailable; keep reported stopReason */ }
+  return result.stopReason
+}
+
 /**
  * 给 surface 里列出的 preset 注册 `subagent_retry`；agent 作用域，dispose 时随 fiber 摘除。
  * @param ctx - Host 上下文。
@@ -306,6 +371,10 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                 }
                 diagnostic = messageOf(error)
                 break
+              }
+              const effectiveStopReason = await resolveEffectiveStopReason(ctx, activation.childId, last)
+              if (effectiveStopReason !== last.stopReason) {
+                last = { ...last, stopReason: effectiveStopReason }
               }
               if (last.stopReason === 'completed') break
               const decision = subagentRetryDecision(last.stopReason, attempt, args.idempotent)

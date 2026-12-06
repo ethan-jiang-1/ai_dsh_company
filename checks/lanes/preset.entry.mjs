@@ -251,6 +251,29 @@ try {
     }
   }
 
+  // ③b 精准 Team 模式（D2-Host 真挂载断言）：6 高管根会话必须自动开启 agentTeam.enabled=true，
+  //     5 个 support 根会话必须保持 enabled!==true（不向非高管泄漏共享任务板）。
+  await check('6 高管根会话自动开启 Team，5 support 根会话保持关闭（D2-Host）', async () => {
+    const listed = await rpc(base, cookie, 'session/list', { _request: {} })
+    const items = listed.items ?? listed.sessions ?? []
+    const byId = new Map(items.map(s => [s.sessionId ?? s.id, s]))
+    const teamOf = (summary) => summary?.projections?.values?.agentTeam ?? summary?.projectionValues?.agentTeam
+    for (const role of ROLES) {
+      const id = sessionIds.get(role)
+      const summary = id === undefined ? undefined : byId.get(id)
+      const team = teamOf(summary)
+      if (team?.enabled !== true) {
+        throw new Error(`高管 ${role} 会话未自动开启 agentTeam.enabled（actual=${JSON.stringify(team)}）`)
+      }
+    }
+    for (const support of SUPPORT_PRESETS) {
+      const id = sessionIds.get(support)
+      const summary = id === undefined ? undefined : byId.get(id)
+      const team = teamOf(summary)
+      if (team?.enabled === true) throw new Error(`support ${support} 根会话误开了 agentTeam.enabled=true`)
+    }
+  })
+
   // ④ 浏览器模块闭包（lint 级）：每个 client 模块 `dsh.client.inject` 里的包名，应当是
   //    动态行（entries[].id）或 shell baseline 之一。⚠ inject 是 **informational only**
   //    （vendor packages/client/AGENTS.md）：不排序、不 gate 加载——这里抓的是"引用了

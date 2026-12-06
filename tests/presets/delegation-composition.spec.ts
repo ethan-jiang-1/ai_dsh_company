@@ -99,7 +99,7 @@ describe('delegation composition：YAML 是模型的投影', () => {
       if (spec.archetype === 'lead') {
         expect(observed.genericSpawn, `${id}: lead 不该有通用 subagent`).toBe(false)
         expect(observed.workflow, `${id}: lead 不该有 workflow`).toBe(false)
-        expect(observed.control, `${id}: lead 控制行是团队 shadow 下的死行`).toBe(false)
+        expect(observed.control, `${id}: lead 0.2.2 统一挂 tool-subagent-control（interrupt: true）`).toBe(true)
         expect(observed.namedDelegates.length, `${id}: lead 应有命名委托`).toBeGreaterThan(0)
       }
       if (spec.archetype === 'full') {

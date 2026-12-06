@@ -46,7 +46,7 @@ const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
     'session_event_trace',
     'session_trace',
   ],
-  '@deepseek-ai/dsh-tool-schedule': ['schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete'],
+  '@deepseek-ai/dsh-tool-schedule': ['schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit'],
   '@deepseek-ai/dsh-tool-present': ['present'],
   '@deepseek-ai/dsh-tool-ask-user': ['ask_user_question'],
   '@deepseek-ai/dsh-tool-skill': ['skill'],
@@ -59,8 +59,14 @@ const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   'dsh-company-pack': ['request_signoff', 'cultivation_propose', 'workspace_doors', 'quality_loop_verdict_hash'],
 }
 
-/** Company-pack seat-scoped delegation tools (non-support roles with child control). */
-const ROLE_DELEGATION_TOOLS: readonly string[] = ['send_to_subagent', 'list_subagents']
+/** Retired 0.2.1 tool names kept in `ALL_KNOWN_TOOLS` so any leftover promise in prose fails red. */
+const RETIRED_DELEGATION_AND_SCHEDULE_TOOLS: readonly string[] = [
+  'spawn_teammate',
+  'send_to_subagent',
+  'list_subagents',
+  'schedule_update',
+  'schedule_delete',
+]
 
 /** Known tool names across the universe (including removed/non-existent ones like `bash` / `todo_read`). */
 const ALL_KNOWN_TOOLS = new Set<string>([
@@ -69,7 +75,7 @@ const ALL_KNOWN_TOOLS = new Set<string>([
   'write',
   'edit',
   'read_image',
-  ...ROLE_DELEGATION_TOOLS,
+  ...RETIRED_DELEGATION_AND_SCHEDULE_TOOLS,
   'workflow',
   'workflow_runs',
   'todo_read',
@@ -201,15 +207,21 @@ function discoverPresets(bundleTools: ReadonlySet<string>): readonly PresetSurfa
 
     const mounted = new Set<string>(bundleTools)
     const support = isSupportPreset(id)
-    // Support presets are excluded from Agent Teams (`seat.ts`: support never has teamLead/teamCollaborate)
+    // Support presets are excluded from Agent Teams (`tool-diet.ts` denies `team_task_*`).
     if (support) {
       for (const teamTool of TEAM_SURFACE_TOOLS) mounted.delete(teamTool)
-    } else {
-      for (const t of ROLE_DELEGATION_TOOLS) mounted.add(t)
     }
 
     for (const row of pluginRows) {
       if (typeof row.name !== 'string') continue
+      if (row.name === '@deepseek-ai/dsh-tool-subagent-control') {
+        const ctrlCfg = (row.config ?? {}) as { interrupt?: boolean }
+        mounted.add('send_message')
+        mounted.add('list_agents')
+        mounted.add('wait_agent')
+        if (ctrlCfg.interrupt !== false) mounted.add('interrupt_agent')
+        continue
+      }
       if (row.name === '@deepseek-ai/dsh-tool-subagent') {
         const subCfg = (row.config ?? {}) as { toolName?: string }
         const toolName = typeof subCfg.toolName === 'string' && subCfg.toolName !== '' ? subCfg.toolName : 'subagent'

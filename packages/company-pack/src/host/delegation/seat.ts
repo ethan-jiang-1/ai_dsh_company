@@ -1,17 +1,14 @@
 /**
- * 运行时委派座位（BUG-076/077/078 的共同判据）。
+ * 运行时委派座位（DSH 0.2.2 统一具名 subagent + 根会话精准 Team 模式）。
  *
- * 为什么单开一个模块：座位不是 preset 的函数。同一个 preset 作为 root、命名 child、teammate 时，
- * 能做的事完全不同；`teamLead` 也不等于“能协作”或“能拥有 child”。BUG-072 只建模了“能不能 spawn”
- * 一个布尔，剩余三个面（team 协作、vendor team policy、child 控制）各自用 preset/单一布尔推导，
- * 于是 076/077/078 同时出现。这里把座位一次算清，header/section、guard、control 三处都读它。
+ * 为什么单开一个模块：座位不是 preset 的函数。同一个 preset 作为 root 还是命名 child 时，
+ * 能做的事不同；`teamLead` 也不等于“能协作”或“能拥有 child”。这里把座位一次算清，
+ * prompt 注入与守卫共用同一口径。
  *
- * 三个独立能力（别再用一个布尔覆盖）：
- * - `teamLead`：公司角色 Lead，能 `spawn_teammate`（support preset 即使被 vendor 当 Lead 也不是）；
- * - `teamCollaborate`：团队名册成员（Lead 或 teammate）能用的协作面（send_message / 任务板 / wait_agent）；
- * - `controlsChildren`：这个座位能拥有 child 会话（root/命名 child 等；teammate 与 support 不在内）。
- *   teammate 是否真能起 child 还要看它的工具面里有没有通用 child 通道（见 delegation-control：
- *   CEO teammate 没有，vp-eng teammate 有 `subagent`，不能按角色一刀切）。
+ * 三个独立能力：
+ * - `teamLead`：公司角色根会话且已开启 Team 模式；
+ * - `teamCollaborate`：公司角色且所属 subagent 树已开启 Team 模式（可用共享任务板 `team_task_*`）；
+ * - `controlsChildren`：这个座位还能继续派发 child（非 support 且未触顶 `childDepth`）。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { delegationCapabilitiesOf } from '../../lib/delegation/delegation-capabilities.ts'
@@ -19,19 +16,14 @@ import { isSupportPreset } from '../../lib/delegation/delegation-surface.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { composedPresetOf } from '../prompt/handbook.ts'
 
-/** Agent Teams 名册里的角色；undefined = 不在名册。 */
+/** 共享 Team 树里的位置；undefined = 未开启 Team 或独立续跑孤儿。 */
 export type TeamRole = 'lead' | 'teammate'
 
 /**
- * vendor `tool-agent-team` 安装的九件套（六个协作 + 三个控制）。
- * 名单来源 = vendor 包里的九个 `defineTool` name；新增 vendor 工具时同 diff 补这里。
+ * vendor `@deepseek-ai/dsh-tool-agent-team`（DSH 0.2.2）在全局层注册的四件任务板工具。
+ * 名单来源 = vendor 包里的四个 `defineTool` name；新增 vendor 工具时同 diff 补这里。
  */
 export const TEAM_SURFACE_TOOLS: ReadonlySet<string> = new Set([
-  'spawn_teammate',
-  'list_agents',
-  'send_message',
-  'wait_agent',
-  'interrupt_agent',
   'team_task_create',
   'team_task_list',
   'team_task_get',
@@ -39,7 +31,11 @@ export const TEAM_SURFACE_TOOLS: ReadonlySet<string> = new Set([
 ])
 
 interface AgentTeamsLike {
-  tryMembership?(agent: unknown): { readonly role?: string } | undefined
+  isEnabled?(agent: unknown): boolean
+}
+
+interface SubagentsRootLike {
+  rootOf?(agent: unknown): unknown
 }
 
 interface AgentLike {
@@ -73,20 +69,34 @@ export interface DelegationSeat {
 }
 
 /**
- * 读运行时团队角色。
- * 先用 agentTeams 的 membership（原生语义），服务缺席/非成员时用 `header.parentSession` 兜底：
- * 无 parent = root = Lead；有 parent 且不在名册 = 普通 child。
- * @param agent - 正在创建的 Agent。
+ * 读运行时团队位置。
+ * 优先走官方 `agentTeams.isEnabled(agent)` + `subagents.rootOf(agent)`（DSH 0.2.2）：
+ * - Team 未开启或独立续跑抛出 `UNAUTHORIZED` → `undefined`；
+ * - Team 已开启：`rootOf(agent) === agent`（缺 `subagents` 时回退 `header.parentSession === undefined`）→ `'lead'`，否则 `'teammate'`；
+ * - 无 `agentTeams` 服务的最小单元测试桩：按 `header.parentSession === undefined ? 'lead' : undefined` 兜底。
+ * @param agent - 正在评估的 Agent。
  * @returns `lead` / `teammate` / undefined。
  */
 export function teamRoleOf(agent: AgentLike): TeamRole | undefined {
   const teams = agent.ctx.get('agentTeams') as AgentTeamsLike | undefined
-  try {
-    const membership = teams?.tryMembership?.(agent)
-    if (membership?.role === 'lead') return 'lead'
-    if (membership?.role === 'teammate') return 'teammate'
-  } catch { /* intentional-fallback: no active team service; fall through to parentSession */ }
   const header = (agent.session as { readonly header?: { readonly parentSession?: string } } | undefined)?.header
+  if (typeof teams?.isEnabled === 'function') {
+    let enabled = false
+    try {
+      enabled = teams.isEnabled(agent) === true
+    } catch {
+      // 独立续跑子会话无活跃 root 时 `isEnabled` 抛 UNAUTHORIZED → 视作未入队。
+      return undefined
+    }
+    if (!enabled) return undefined
+    const subagents = agent.ctx.get('subagents') as SubagentsRootLike | undefined
+    if (typeof subagents?.rootOf === 'function') {
+      try {
+        return subagents.rootOf(agent) === agent ? 'lead' : 'teammate'
+      } catch { /* intentional-fallback: fall through to header.parentSession */ }
+    }
+    return header?.parentSession === undefined ? 'lead' : 'teammate'
+  }
   return header?.parentSession === undefined ? 'lead' : undefined
 }
 

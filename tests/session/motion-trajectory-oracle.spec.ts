@@ -189,6 +189,20 @@ describe('motion-trajectory-oracle（离线 6 条红线 + Milestone DAG + first-
     const vSingle = evaluateMotionTrajectory(singleDomainTree)
     expect(vSingle.minefieldHits).toEqual([])
     expect(vSingle.score).toBe(1)
+
+    // DSH 0.2.2 正例：命名 VP + 共享任务板（无已删的 spawn_teammate）合法通过
+    const unifiedTeamTree = summarizeSessionTree([
+      { type: 'session', id: 'ok-022', agentPreset: 'ceo' },
+      { type: 'turn/start', data: { turn: 1 } },
+      { type: 'tool/call', data: { callId: 'sk1', name: 'skill', arguments: JSON.stringify({ name: 'assembling-the-team' }) } },
+      { type: 'tool/call', data: { callId: 't1', name: 'team_task_create', arguments: JSON.stringify({ subject: 'MRD', description: 'write mrd' }) } },
+      { type: 'tool/call', data: { callId: 'd1', name: 'vp_cmo', arguments: JSON.stringify({ name: 'cmo-q3' }) } },
+      { type: 'tool/call', data: { callId: 'd2', name: 'vp_eng', arguments: JSON.stringify({ name: 'vp-eng-q3' }) } },
+      { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ], [])
+    const vUnified = evaluateMotionTrajectory(unifiedTeamTree, { multiArtifact: true })
+    expect(vUnified.minefieldHits).toEqual([])
+    expect(vUnified.score).toBe(1)
   })
 
   it('红线 ③ out-of-roster-spawn：越编角色名与超菜单膨胀均清零', () => {

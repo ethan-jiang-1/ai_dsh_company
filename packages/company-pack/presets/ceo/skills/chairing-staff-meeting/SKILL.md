@@ -28,7 +28,7 @@ Six steps from entry to exit (assembly is done — who is in the room and which 
    status enum = todo/drafted/done/cancelled/pending-sources; an unproven causal guess gets the optional tail `｜assumption: <to-verify/content>` —
    instruction and assumption separated). Write it as soon as the brief is done; do not make members guess; **keep status aligned with the board** — mark drafted as `drafted`, cancelled as `cancelled`,
    before merge as `done` (recorded: after quote-z closed out, three status lines still said `todo`; the scan reported them as overdue live work).
-3. **Track progress**: `wait_agent` for drafts; nudge through task-board comments or reopen; **do not grab the work and do not ghost-write**.
+3. **Track progress**: `wait_agent` for inbox messages / completions (never expect task-board mutations alone to wake `wait_agent` or an idle VP — always follow task creation/unblocking with an explicit `send_message({ agent, message })`); nudge via `send_message({ agent, message })`; **do not grab the work and do not ghost-write**.
    **A single wait ≤ 3 minutes** (`timeout_ms` ≤ 180000): on timeout, read the task board + member status first, then decide "keep waiting / nudge /
    do other work yourself"; **do not wait 20 minutes in one go** — the UI stays in a waiting state for a long time, and to a human it looks "stuck"
    (2026-11-06: lead sent 5 × `timeout_ms: 1200000`, members were still running, and the user judged the session stuck).
@@ -38,7 +38,7 @@ Six steps from entry to exit (assembly is done — who is in the room and which 
 4. **VP cross-review**: after each function produces a draft, assign a cross-review (e.g. VP-Sales reviews VP-Eng's cost and volume assumptions; COO reviews delivery feasibility
    and staffing; CFO reviews gross margin and compliance gates). **Cross-review is a heavy ceremony (2026-10-12 hard clause)**: every cross-review chain must state
    which concrete failure it prevents (e.g. "the two parties' numbers disagree and nobody reconciles"), otherwise do not set it — default to a single review or review it yourself.
-   Send the review intent to the other party with `send_message` (cross-function communication goes through the mailbox; messages and receipts are in each session log);
+   Send the review intent to the other party with `send_message({ agent: '<name>', message })` (cross-function communication goes through the mailbox; messages and receipts are in each session log);
    the owner revises per the feedback and receipts on the task board.
    For a draft revised more than once, the owner puts the **authoritative version** (v1/v2/v3…) at the top of the draft; review comments and receipts refer to the version.
 5. **Close-out**: read the drafts yourself, merge them yourself. **The merge basis = the authoritative version's on-disk text** — receipts and messages are leads only;
@@ -68,7 +68,7 @@ Six steps from entry to exit (assembly is done — who is in the room and which 
    drafts, briefs, and member messages keep their internal collaboration density; do not shallow them for the human-facing exit; **`present`'s description carries the same summary** — the delivery card is shown directly to the user; a senior reader understands it without opening it.
 6. **Bookkeeping (hard gate)**: append the day's minutes to `.dsh-company/kb/ceo/journal/` (motion / decisions / disagreements / leftovers) — **no entry = the meeting is not closed**. **Date basis** (rule single source = handbook "date basis"; the date channel went live 2026-09-30): **write the real date from the current time injected into the session** (filename and body agree); **still do not guess from memory and do not take "next day" from an existing journal date**. If injection is missing (mechanism failure), fail-closed: use the `date-pending` placeholder (`.dsh-company/kb/ceo/journal/date-pending-<slug>.md`) and name "date to be filled" in the close-out receipt.
 
-New member joins: default fresh + brief (the current round's brief is not in the fork seed); to bring the Lead's **completed-round** meeting context, explicitly set `context: 'fork'`; do not make it ask from zero.
+New VP joins: spawn with its named VP tool (fresh + brief on disk; check `list_agents()` first so you never collide with an existing agent name in this root session). To follow up with an already-spawned VP, send `send_message({ agent: '<name>', message })`.
 
 > **Boundary**: this skill is guidance, not a checklist — it provides a stable entry point and judgment criteria; judgment stays with the executor.
 > When this skill applies, **read the full text before acting**; do not guess from the description. Mechanical checks remain with the operator at close-out
