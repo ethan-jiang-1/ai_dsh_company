@@ -113,6 +113,46 @@ describe('host 命令面语言合同（BUG-338）', () => {
     await disposePromise
   })
 
+  // 负例留证 2026-12-07：BUG-576 同族 —— isEffectContextActive 把 async apply() LOADING 期的 fiber.inertia 当成卸载态 ⇒ 加载期切语言漏掉重注册，红；按 FiberState 判定后绿。
+  it('BUG-576：Cordis async apply() LOADING 期（fiber.inertia 非空）切换语言仍正常重注册命令', async () => {
+    const language = createCompanyLanguageState('zh')
+    const root = new Context()
+    let registerCount = 0
+    const provideService: (name: string, service: unknown) => void = root.provide.bind(root)
+    provideService('commands', {
+      register: () => {
+        registerCount += 1
+        return () => {}
+      },
+    })
+    let releaseApply!: () => void
+    const applyGate = new Promise<void>((resolve) => { releaseApply = resolve })
+    let registered!: () => void
+    const regReady = new Promise<void>((resolve) => { registered = resolve })
+
+    root.plugin({
+      name: 'async-cmd-probe',
+      inject: ['commands'],
+      async apply(subCtx) {
+        registerLocalizedCommand(subCtx, () => ({
+          name: 'probe-async-cmd',
+          description: language.text('中文', 'English'),
+          input: { hint: 'h' },
+          handler: async () => ({ kind: 'success' as const }),
+        }), language)
+        registered()
+        await applyGate
+      },
+    })
+
+    await regReady
+    expect(registerCount).toBe(1)
+    language.set('en')
+    releaseApply()
+    await root.fiber.dispose()
+    expect(registerCount).toBe(2)
+  })
+
   // 负例留证 2026-12-04：BUG-510 —— 5 条命令仅接 blockedReason 而不接 blockedReasonEn ⇒ en 模式停写回执漏中文，红；blockedFields 补全 blockedReasonEn 后绿。
   it('BUG-510：en 模式下五条命令收到中文 blockedReason + 英文 blockedReasonEn 时零中文输出', async () => {
     const language = createCompanyLanguageState('en')

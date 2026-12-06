@@ -47,6 +47,8 @@ function envFor(caseDir, home, company, extra = {}) {
     ...pnpmIsolationEnv({ storeDir: join(caseDir, 'store'), cacheDir: join(caseDir, 'pnpm-cache'), npmCacheDir: join(caseDir, 'npm-cache') }),
     ...extra,
   }
+  // BUG-580：避免继承 tools/dev/env.sh 导出的 DSH_COMPANY_BROWSER=on 污染不含 browser 两包的全局 dsh 测试。
+  if (!('DSH_COMPANY_BROWSER' in extra)) delete env.DSH_COMPANY_BROWSER
   if (company === undefined) delete env.DSH_COMPANY_HOME
   else env.DSH_COMPANY_HOME = company
   return env

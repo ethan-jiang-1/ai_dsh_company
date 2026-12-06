@@ -69,7 +69,7 @@ pnpm --filter @deepseek-ai/dsh-plugin-market-generator start -- \
 
 ## 5 用户侧发现（实验开关）
 
-1. Plugins → Experimental plugins → **Custom plugin markets** 打开。
+1. Plugins → Experimental plugins → **Custom plugin indexes / 自定义插件索引** 打开。
 2. Plugins → **Discover** → Manage index sources → 加 `<index-url>`。
 3. 选版本安装；安装完成后确认 `application: applied` 或 `restart-required`（按提示重启后再验）、六条 preset 不 broken、`session/create` 能挂上。
 

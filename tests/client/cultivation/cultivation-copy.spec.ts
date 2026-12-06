@@ -26,6 +26,18 @@ describe('cultivationCopyFor 纯函数多语言表', () => {
     expect(cultivationClauseSeparator('zh')).toBe('；')
   })
 
+  // 负例留证 2026-12-07：BUG-579 —— 培养帮助/横幅文案若残留已退役 0.2.1「临时成员继承 CEO 组合 / 继承 CEO 的方法层」限制则红；改写为 0.2.2 命名委派自带角色方法层后绿。
+  it('BUG-579：培养帮助与子会话横幅文案不得残留已退役 0.2.1 继承 CEO 限制', () => {
+    const zhCopy = cultivationCopyFor('zh')
+    const enCopy = cultivationCopyFor('en')
+    expect(zhCopy.boardHowTeammate).not.toContain('临时成员继承 CEO')
+    expect(enCopy.boardHowTeammate).not.toContain('inherits the CEO composition')
+    expect(zhCopy.teammateBanner).not.toContain('继承 CEO')
+    expect(enCopy.teammateBanner).not.toContain('inherit the CEO')
+    assertEnglishUiClean(enCopy.boardHowTeammate, 'boardHowTeammate en')
+    assertEnglishUiClean(enCopy.teammateBanner, 'teammateBanner en')
+  })
+
   it('en：Adopt / Working / 函数仍带参数', () => {
     const enCopy = cultivationCopyFor('en')
     const zhCopy = cultivationCopyFor('zh')

@@ -149,7 +149,8 @@ try {
     const result = page.getByRole('tree', { name: /Search results|搜索结果/ }).getByRole('treeitem').filter({ hasText: title })
     await result.first().waitFor({ timeout: 15_000 })
     await result.first().click()
-    await page.getByRole('tab', { name: /^Chat$|^对话$/ }).waitFor({ timeout: 15_000 })
+    // BUG-580：V6.5 禁 ui-trajectory 且挂起签核卡会替换 composer 槽，不再渲染 Chat tab 且 composer 隐身；改等空白 Hero 退场。
+    await page.locator('[data-company-hero-brand]').waitFor({ state: 'detached', timeout: 15_000 })
   }
 
   // 打开右栏注意力面板（V6.5 Slice 2 单一纵轴「作战室 / 本案现场」直嵌待办区）。

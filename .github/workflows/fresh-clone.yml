@@ -102,7 +102,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node tools/dev/setup.mjs --types
-      # 固定已实测的 npm 发布版；pack 的 install 锚必须走全局包，而不是 repo vendor。
-      - run: npm install -g @deepseek-ai/dsh@0.2.1-rc.5
+      # 固定已实测的 npm 发布版（与 tools/lib/core/pin.mjs expectedTag 同源对齐）；pack 的 install 锚必须走全局包，而不是 repo vendor。
+      - run: npm install -g @deepseek-ai/dsh@0.2.2-rc.5
       - run: node tools/release/export-dist.mjs
       - run: node checks/lanes/channel-matrix.entry.mjs --channel global --browser auto

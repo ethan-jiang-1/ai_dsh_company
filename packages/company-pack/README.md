@@ -5,8 +5,8 @@ kind: "package-reference"
 
 # dsh-company-pack
 
-> **给收件人（先读这个）**：本包是 `dsh-company-pack`（版本见 `package.json` / 手册表头）；DSH 窗口 = `engines.dsh`（`>=0.2.2-rc.5 <0.3.0`）。前置按运行时来源：**Desktop 自带 Node/pnpm**；
-> **npm 全局 CLI / `dsh web` 的 Plugins 页**用 DSH 的 Node，pnpm 需在 PATH（或 `corepack enable pnpm`）。
+> **给收件人（先读这个）**：本包是 `dsh-company-pack`（版本见 `package.json` / 手册表头）；DSH 窗口 = `engines.dsh`（`>=0.2.2-rc.5 <0.3.0`），Node 要求 `>=24.9.0`。前置按运行时来源：**Desktop 自带 Node/pnpm**；
+> **npm 全局 CLI / `dsh web` 的 Plugins 页**用本机 Node（`>=24.9.0`），pnpm 需在 PATH（或 `corepack enable pnpm`）。
 > 安装、sha256 校验、升级、备份、卸载、回退见同版本生成的《安装手册》：
 > <https://github.com/ethan-jiang-1/ai_dsh_company/blob/master/_dist/安装手册.md>（手动分发时与 tarball 同目录）。
 > 许可 = MIT（`LICENSE` 随包）。
@@ -73,7 +73,7 @@ tarball 的**绝对路径**。按提示重启正在使用的 profile，之后用
 
 ## Market / discovery
 
-市场是 DSH 的实验能力（Plugins → Experimental plugins → Custom plugin markets）。**安装不依赖它**：
+市场是 DSH 的实验能力（Plugins → Experimental plugins → Custom plugin indexes / 自定义插件索引）。**安装不依赖它**：
 拿到包名/版本直接 `dsh plugin add`，或应用内 Plugins 页的 Add plugin 输入包名。
 本版本尚未发布到 registry，索引源由发布方在发布后提供；未发布前不提供加源指引。
 
@@ -138,7 +138,7 @@ rm -rf <DSH_HOME>/storages/company_run_bundle_ledger.json
 - **侧栏内容搜索保持 DSH 出厂行为**：本包不替换 host 的 `session-query-sqlite`——改值替换会让默认的应用内安装（Plugins 页/`plugin_manager`）在 live recomposition 时报 `file-upload: Agent resolver is already registered`。**本包也不再挂会话检索组**（2026-12-01：[BUG-430](../../_backlog/_archive/fixed_bugs/BUG-430-session-search-always-times-out-on-real-homes.md) 实测工具在真实 home 上三档 deadline 全超时）；DSH 侧栏 `session/search` 仍是出厂 `openAt: never`。
 - **侧栏角色色调只借平台令牌**：CEO 用 adaptive 的 `--dsw-alias-*` 品牌对（浅/深主题自动反转），其余五色用 **static 色相**（blue/green/amber/red/deepseek，固定值、两主题同观感）+ 按底色选的黑/白字（对比度实测见探针 G6）——**不是**上游策展的分类色板（那份仍缺，见角色身份 UX 提案开放问题 2），换主题观感不一致处即此债。
 - **侧栏角色标记受 16px 座位约束**：行首座位是**可共存的 list 格**（同格还有计划任务时钟，16px 跨度），故标记按 12px 设计、单字母（C/F/O/E/S/M）。与时钟同格时两者合计 28px > 座位 16px，靠"座位居中溢出 + 标题前 4px 间隙"恰好不撞标题盒（几何判据 = [cdp-probe](../../probes/browser-visual/cdp-probe.mjs) `--audit-layout` 与 `tests/client/ui/client-css.spec.ts`）；**再加第三个同格占用者、或把标记改宽，这条就破**。
-- **VP-Eng 组队的三道门**：根门 = Team Lead（可 `spawn_teammate` 带研发小队，成员继承 VP-Eng 组合、不是别的角色）；命名 child（`vp_eng`）不是 team member、不能 spawn，但能请 `vp_cmo`（depth 2）；CEO 团队里的 `vp-eng` teammate 受 CEO 的 `vp_cmo maxDepth 1` 限制——要整包就开 VP-Eng 根门。
+- **VP-Eng 委派的三道门**：根门 = Team Lead（可经命名工具/共享任务板带研发小队）；命名子会话（`vp_eng`）自动继承 CEO 根会话的共享任务板，自带 `vp-eng` 预设与方法层，且可继续请 `vp_cmo`（depth 2）或架构/质量子人格；若要由 VP-Eng 独立牵头完整研发动议，直接开 VP-Eng 根会话。
 - 委派子会话的签字审批到不了人（子会话审批面宿主侧受限）——人机审批实际是 Lead 专属（上游 seam 候选，见[归档搁置池](../../_backlog/_archive/legacy/suspended.md)）。
 - 浮窗 raise 置顶依赖 CSS 垫片（vendor rc.2 缺陷；上游修复后撤垫片）。
 - 依赖图画布按栏宽等比缩放（`transform: scale()`，fitScale 下限 0.75；**不用 CSS 宽度缩放**——Safari 里 foreignObject 文字不跟缩，会堆向左上角）；更宽的图（约 ≥5 个并行根任务）缩到下限后横向滚动。
@@ -149,7 +149,7 @@ rm -rf <DSH_HOME>/storages/company_run_bundle_ledger.json
 - **显示名 = 角色名**（2026-11-09 通用/特定分离收窄）：公司名只在品牌/身份面；品牌读 `.dsh-company/kb/company.md` frontmatter 的 `productName`，旧盘无 frontmatter 时回退出厂词标 `DSH 梦之队`。
 - **产品类型 / 交付模式的边界**：`/req check` 按动议 `meta.md` 的 `产品类型` 优先、缺省回落 `company.md` 的 `productType`，再读 `check-rules.json`；`交付模式` 是第二轴（`productized` 默认 / `project-services` / `managed-service`），按 `content/delivery-modes/<id>/` 解析，未知模式报错；`/delivery check` 按 `content/delivery-modes/<id>/delivery-rules.json` 查交付文档与 section；非五层类型（如自定义 `custom`）返回"不走五层编号体系"而不是判红；声明的类型不在盘上则报错并列可用类型；时区仍写死 `Asia/Shanghai`（未接 profile）。
 - **培养页的可追溯链**：主任务入口为“让角色今后的工作更好”；方法行展示提出者角色语境、目标角色、来源（缺失则明说未知）、采纳时间和采纳后验证历史。pass/fail 都要求一条后续相似工作的依据并保留事件；失败不自动撤回。AI 起草候选仍未获批，入口只提供人写纠正/建议。
-- **上网能力（`web_search` / `web_fetch`）必须随每个 preset 声明**：web-app bundle 把 host 上的 `tool-web` 行 `disabled: true`，改为按 agent preset 组合（vendor base 注释原文）——所以它**不是**全局继承来的；漏声明时角色与它 spawn 的 child 都静默无联网。子会话（`subagent` / team teammate）**继承 Lead 的组合**（`composeFrom`；roles-isolation §2/§4），故 Lead 有即可，不必另配。
-- **team 面按座位投影，工具在 ≠ 有权**：one-shot 委托 child 自 0.2.1 起按 `agentPreset` 组合，`delegation-smoke --delegate` [3] 钉住目录里没有 Team 工具；teammate 看得到 `spawn_teammate` 但只有 Lead 能执行，协作面（`team_task_*`/`send_message`/`wait_agent`）可用，`list_subagents`/`send_to_subagent` 只在有通用 child 通道的座位装；support preset（worker/quality-loop）作为 root 的九件套 team 工具全部由 host seat guard 拒，并注入 `company:delegation-seat` 纠正 vendor `team:policy`（BUG-071/072/076/077/078）。
+- **上网能力（`web_search` / `web_fetch`）必须随每个 preset 声明**：web-app bundle 把 host 上的 `tool-web` 行 `disabled: true`，改为按 agent preset 组合（vendor base 注释原文）——所以它**不是**全局继承来的；漏声明时该角色静默无联网。DSH 0.2.2 中命名委派子会话按各自 `agentPreset` 独立组合，故需联网的角色 preset 各自声明。
+- **team 面按座位投影，工具在 ≠ 有权**：DSH 0.2.2 起统一为「命名高管委派 + 共享任务板 + `tool-subagent-control`（`send_message`/`list_agents`/`wait_agent`，`interrupt_agent` 仅 CEO 开启）」，Host 精准仅为 6 高管根会话开启 Team 模式，子会话自动按各自 `agentPreset` 组合并继承共享任务板；support preset（worker/quality-loop）由 `tools.restrict` 摘除全局 `team_task_*` 并由 `team-seat-guard` 兜底守卫（BUG-071/072/076/077/078）。
 - **搜索成本 = 一次完整模型回合**：DeepSeek 无独立检索端点，每次 `web_search` 都按一次 Messages 调用计延迟与 token（故 `searchTimeoutMs` 设 60s）；凭据复用 `DEEPSEEK_API_KEY`，缺失即 fail-loud 结构化报错、不静默降级。`web_fetch` 为匿名抓取，只接受公开 HTTP(S) 目标。
 - **质量环的验证者是「真只读」，所以它跑不了测试**：`quality-loop-verifier` 没有 `write`/`edit`/`bash`（能力面关闭），动态证据由 `quality-loop-producer` 跑、原始输出交给它评；裁决原文与 `presets/_shared/skills/quality-loop/SKILL.md` 的流程契约由开发侧探针事后核（审计不是运行时 veto——父代理理论上有手，改了会红）。两档共用 `quality-loop-` 前缀，也不进 `/cultivation` 名册：方法由人放进 `<DSH_HOME>/company/methods/<preset id>/<pack>/`。裁决头的 `body-sha256` 只由 pack 内 `presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs` 回填（尾随换行不计；手算 `tail \| shasum` 会差一位，BUG-056）；裁决后改产物必须 R2，不能开 R2 时 dispositions 显式「未复验」，audit 打 `post-verdict-unverified` warning。

@@ -183,7 +183,7 @@ describe('可选背景：默认值 / 移除 / 手选 / 明说', () => {
     expect(decodeContextToken(token!)).toMatchObject({ ok: true, command: { items: [{ kind: 'deliverable', ref: 'deliverables/budget-review/final.md' }] } })
   })
 
-  it('teammate 会话显示明说（按 CEO 记账）', () => {
+  it('委派子会话显示明说（按当前子会话角色记账）', () => {
     const container = mount({ sources: stubSources(), currentSessionId: 'session-1', teammate: true })
     expect(container.textContent).toContain(CULTIVATION_COPY.teammateBanner)
   })

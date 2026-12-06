@@ -203,9 +203,23 @@ export function storageDomainOf(ctx: Context): DomainFacility | undefined {
   }
 }
 
+/** Cordis `FiberState` 数值常量（`vendor/cordis/src/fiber.ts`）：仅 FAILED/DISPOSED/UNLOADING 属于失活或卸载态，LOADING（`async apply()` 期间 `inertia` 非空）属正常活跃加载。 */
+const FIBER_STATE_FAILED = 3
+const FIBER_STATE_DISPOSED = 4
+const FIBER_STATE_UNLOADING = 5
+
 function isFiberDisposingOrDead(ctx: Context): boolean {
-  const fiber = (ctx as unknown as { readonly fiber?: { readonly uid?: unknown; readonly inertia?: unknown } }).fiber
-  return fiber !== undefined && (fiber.uid === null || fiber.inertia !== undefined)
+  const fiber = (ctx as unknown as {
+    readonly fiber?: { readonly uid?: unknown; readonly state?: unknown; readonly inertia?: unknown }
+  }).fiber
+  if (fiber === undefined) return false
+  if (fiber.uid === null) return true
+  if (typeof fiber.state === 'number') {
+    return fiber.state === FIBER_STATE_FAILED
+      || fiber.state === FIBER_STATE_DISPOSED
+      || fiber.state === FIBER_STATE_UNLOADING
+  }
+  return fiber.inertia !== undefined
 }
 
 function openPresentedDomainHandle(
@@ -228,7 +242,8 @@ function openPresentedDomainHandle(
         handleRef = undefined
         if (opened !== undefined) void opened.close().catch(() => { /* intentional-fallback: best-effort handle close on dispose */ })
       })
-    } catch {
+    } catch (error: unknown) {
+      ctx.logger?.warn?.(`company-pack: presented domain lifecycle hook failed (${(error as Error).message}); falling back to host-only file`)
       return Promise.resolve(undefined)
     }
   }

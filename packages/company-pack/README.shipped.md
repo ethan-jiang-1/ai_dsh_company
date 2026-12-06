@@ -28,6 +28,8 @@ Restart the profile you installed into, then start with the same entry point.
 
 - DSH window: `engines.dsh` (`>=0.2.2-rc.5 <0.3.0`). A version outside the window is rejected by
   the installer.
+- Node.js requirement: `engines.node` (`>=24.9.0`). DSH Desktop bundles a compatible Node runtime;
+  for npm-installed `dsh` CLI / `dsh web`, verify `node --version` satisfies `>=24.9.0`.
 - Client surface: **web** only. The client factory requires the web platform baseline modules
   `react`, `react/jsx-runtime` and `@deepseek-ai/dsh-client-ui-primitives`; the host module table
   provides the React baseline, and `dsh.client.inject` declares the package row the factory needs.

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { expectedTag } from '../../../tools/lib/core/pin.mjs'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 const requireFromVendor = createRequire(join(ROOT, 'vendor/dsh/packages/boot/app-boot/package.json'))
@@ -19,5 +20,21 @@ describe('engines.dsh 窗口（语义）', () => {
     expect(semver.satisfies('0.3.0', range, { includePrerelease: true })).toBe(false)
     expect(semver.satisfies('0.2.1-rc.5', range, { includePrerelease: true })).toBe(false)
     expect(semver.satisfies('0.2.0', range, { includePrerelease: true })).toBe(false)
+  })
+
+  // 负例留证 2026-12-07：BUG-577 —— fresh-clone.yml install-channel 若残留旧 @deepseek-ai/dsh@0.2.1-rc.5 则拒装 0.12.0，红；对齐 expectedTag 后绿。
+  it('BUG-577：fresh-clone.yml install-channel 安装的全局 @deepseek-ai/dsh 版本与 expectedTag 同源对齐', () => {
+    const workflow = readFileSync(join(ROOT, '.github/workflows/fresh-clone.yml'), 'utf8')
+    const expectedVersion = expectedTag.replace(/^dsh-v/, '')
+    const match = /npm install -g @deepseek-ai\/dsh@([^\s]+)/.exec(workflow)
+    expect(match?.[1]).toBe(expectedVersion)
+  })
+
+  // 负例留证 2026-12-07：BUG-578 —— package.json cordis peer 滞后 4.0.4 或 repository.url 缺 git+ 前缀时红；对齐 vendor 0.2.2 与 publint 后绿。
+  it('BUG-578：package.json 的 @deepseek-ai/cordis peer 对齐 vendor 4.1.x 且 repository.url 符合 publint git+ 规范', () => {
+    const vendorCordis = JSON.parse(readFileSync(join(ROOT, 'vendor/dsh/vendor/cordis/package.json'), 'utf8')).version as string
+    const cordisPeer = pack.peerDependencies['@deepseek-ai/cordis'] as string
+    expect(cordisPeer).toBe(`^${vendorCordis}`)
+    expect(String(pack.repository?.url ?? '')).toMatch(/^git\+https:\/\//)
   })
 })

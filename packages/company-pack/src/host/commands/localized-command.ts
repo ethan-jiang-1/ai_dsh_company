@@ -10,9 +10,29 @@ import type { CompanyLanguageState } from '../language/company-language.ts'
 /** vendor `commands.register` 的入参类型（避免为一个签名引整个包）。 */
 export type CommandDefinition = Parameters<Context['commands']['register']>[0]
 
+/** Cordis `FiberState` 数值常量（`vendor/cordis/src/fiber.ts`）：LOADING（1）与 ACTIVE（2）允许注册，仅 FAILED/DISPOSED/UNLOADING 视为失活。 */
+const FIBER_STATE_FAILED = 3
+const FIBER_STATE_DISPOSED = 4
+const FIBER_STATE_UNLOADING = 5
+
 function isEffectContextActive(ctx: Context): boolean {
-  const fiber = (ctx as unknown as { readonly fiber?: { readonly uid?: unknown; readonly inertia?: unknown } }).fiber
-  if (fiber !== undefined && (fiber.uid === null || fiber.inertia !== undefined)) return false
+  const fiber = (ctx as unknown as {
+    readonly fiber?: { readonly uid?: unknown; readonly state?: unknown; readonly inertia?: unknown }
+  }).fiber
+  if (fiber !== undefined) {
+    if (fiber.uid === null) return false
+    if (typeof fiber.state === 'number') {
+      if (
+        fiber.state === FIBER_STATE_FAILED
+        || fiber.state === FIBER_STATE_DISPOSED
+        || fiber.state === FIBER_STATE_UNLOADING
+      ) {
+        return false
+      }
+    } else if (fiber.inertia !== undefined) {
+      return false
+    }
+  }
   const effect = (ctx as unknown as { effect?: (callback: () => () => void, label?: string) => () => void }).effect
   if (typeof effect !== 'function') return true
   try {

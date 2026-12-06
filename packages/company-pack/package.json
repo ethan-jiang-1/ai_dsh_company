@@ -23,7 +23,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/ethan-jiang-1/ai_dsh_company.git",
+    "url": "git+https://github.com/ethan-jiang-1/ai_dsh_company.git",
     "directory": "packages/company-pack"
   },
   "engines": {
@@ -61,7 +61,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.4",
+    "@deepseek-ai/cordis": "^4.1.0",
     "@deepseek-ai/dsh-api-remotes": "^0.2.2-rc.5",
     "@deepseek-ai/dsh-api-session-controller": "^0.2.2-rc.5",
     "@deepseek-ai/dsh-api-workspace-files": "^0.2.2-rc.5",

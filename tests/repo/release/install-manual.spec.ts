@@ -8,7 +8,10 @@
  * 证明不了：手册是否被正确打包进 `_dist`/发布（归 release-smoke 与 `dist-manual` 门禁）；
  * 版本/日期/sha 与真实 tarball 一致（归 `dist-manual` 门禁）。
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import { renderInstallManual } from '../../../tools/lib/release/install-manual.mjs'
 
 const INPUT = {
@@ -74,5 +77,22 @@ describe('安装手册模板（renderInstallManual）', () => {
     expect(manual).toContain('不要**为了清插件删除整个')
     expect(manual).toContain('本包不代删用户项目')
     expect(manual).toContain('<workspace>/.dsh-company/')
+  })
+
+  // 负例留证 2026-12-07：BUG-578 —— README.shipped.md/README.md 缺 Node >=24.9.0 或手册残留已退役 Team 名册 / Custom plugin markets 时红；对齐 0.2.2 后绿。
+  it('BUG-578：随包 README 与根 README 显式声明 engines.node，手册零残留已退役 Team 名册与旧市场英文名', () => {
+    const pack = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8'))
+    const nodeReq = pack.engines.node as string
+    const shippedReadme = readFileSync(join(ROOT, 'packages/company-pack/README.shipped.md'), 'utf8')
+    const packReadme = readFileSync(join(ROOT, 'packages/company-pack/README.md'), 'utf8')
+    const rootReadme = readFileSync(join(ROOT, 'README.md'), 'utf8')
+    expect(manual).toContain(nodeReq)
+    expect(shippedReadme).toContain(nodeReq)
+    expect(packReadme).toContain(nodeReq)
+    expect(rootReadme).toContain(nodeReq)
+    expect(manual).not.toContain('Team 名册')
+    expect(manual).not.toContain('Custom plugin markets')
+    expect(packReadme).not.toContain('Custom plugin markets')
+    expect(rootReadme).not.toContain('Team 名册')
   })
 })

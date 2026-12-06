@@ -182,8 +182,8 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
 
   it('matches DSH 0.2.2 named-delegate actions for team-member milestones (tool map, targetRole, and failed-call rejection)', () => {
     const teamCase = BEHAVIOR_EVAL_CASES.find(c => c.case_id === 'ceo-product-def-two-piece')!
-    const mrdMilestone = teamCase.trajectorySpec.milestones.find(m => m.id === 'spawn-cmo')!
-    const prdMilestone = teamCase.trajectorySpec.milestones.find(m => m.id === 'spawn-vp-eng')!
+    const mrdMilestone = teamCase.trajectorySpec.milestones.find((m: { id: string }) => m.id === 'spawn-cmo')!
+    const prdMilestone = teamCase.trajectorySpec.milestones.find((m: { id: string }) => m.id === 'spawn-vp-eng')!
 
     // Mapped tool name match (vp_cmo -> cmo, vp_eng -> vp-eng)
     expect(mrdMilestone.match({ kind: 'named-delegate', tool: 'vp_cmo', ok: true })).toBe(true)

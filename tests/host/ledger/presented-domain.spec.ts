@@ -333,4 +333,34 @@ describe('presented domain v3', () => {
     const reopen = await createPresentedLedgerStore(nextCtx.ctx, env.home, env.workspace)
     expect(reopen.kind).toBe('domain')
   })
+
+  // 负例留证 2026-12-07：BUG-576 —— isFiberDisposingOrDead 把 Cordis 4.1 async apply() LOADING 期的 fiber.inertia 当成卸载态 ⇒ 每次真实启动都关掉 storageDomain 并静默回退本地文件，红；按 FiberState 判定后绿。
+  it('BUG-576：Cordis async apply() LOADING 期（fiber.inertia 非空）打开 storageDomain 不误判卸载，正常落盘 domain', async () => {
+    const domain = fakeDomain()
+    const { ctx: root } = ctxWith({ open: async () => domain.handle })
+
+    let storeKind: string | undefined
+    let holdApply!: () => void
+    const applyHold = new Promise<void>((resolve) => { holdApply = resolve })
+    let openDone!: () => void
+    const openReady = new Promise<void>((resolve) => { openDone = resolve })
+
+    root.plugin({
+      name: 'async-host-probe',
+      inject: ['storageDomain'],
+      async apply(subCtx) {
+        const opener = createPresentedLedgerOpener(subCtx, env.home)
+        const store = await opener(env.workspace)
+        storeKind = store.kind
+        await ensureLedger(store)
+        openDone()
+        await applyHold
+      },
+    })
+
+    await openReady
+    holdApply()
+    expect(storeKind).toBe('domain')
+    expect(domain.records.has(ledgerKey(env.workspace))).toBe(true)
+  })
 })

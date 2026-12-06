@@ -42,7 +42,7 @@ wrapper 复用上次 tarball（跳过构建打包，`--rebuild` 强制重打）�
    `company-workspace`。
 5. 需要收窄过程详情时，在 Settings 的「工作步骤展示」选择 `compact`（还有标准/详细/完全展开）；实测：简洁/标准/详细都把过程行折起来，选**完全展开**才逐条展开（同一会话 2.5k vs 19.9k 字符）。它只减少工具调用细节，**不折叠助手最终长回复**——`/compact` 是另一条历史压缩命令，不用它代替显示模式验收。
 6. 在会话中打开交付物文件后，使用右栏文档预览的 **Open in app / 在应用中打开** 控件调用本机应用；「在侧边栏打开」只负责把目标文件带入右栏预览，两者不是同一动作。入口不可用时记录现场环境和失败位置，不以源码存在或静态配置代替验收。
-7. 进“另一位成员的空间”：**teammate 的会话不在顶层列表**——在会话头部点 **Team 名册**，点成员名打开其会话（`uiWorkspace.openSession`，子会话；rc.2 现行 API，旧 `sessions.openSubagent` 已移除）。显式入口 = 右栏「团队」页签→「在场」子视图的在场板（点击成员行可经右栏旁路打开子会话；条目 ② 起为平台页签，可拖出成浮窗并看）。
+7. 进“另一位成员的空间”：**高管子会话不在顶层列表**——在右栏「作战室（本案现场）」的高管席位列表中点成员行，经右栏旁路打开其独立子会话（`uiWorkspace.openSession` / `subagentchat`；旧会话头部 `ui-agent-team` 名册按钮自 DSH 0.2.2 起禁用以消除双轨重复）。
 8. 收场验收：`node checks/audit/deliverables-check.mjs`（交付物三态；审归档快照要配 `--only <slug>`，
    因为快照的 `workspace.expected/` 是整盘拷贝而 `sessions/` 只有本轮日志）
 
@@ -56,7 +56,7 @@ wrapper 复用上次 tarball（跳过构建打包，`--rebuild` 强制重打）�
 |---|---|---|---|
 | 1 | CEO | 收到动议，先澄清目标/约束/验收 | CEO 复述动议并列出三点，不直接开写 |
 | 2 | CEO | DAG 拆解：建任务 + `blockedBy` 依赖 + 指定 owner | 头部「任务板」按钮（开右栏「作战板」页签）或左侧「梦之队总部（HQ）」·总览出现多行任务：owner 分别是 VP-Sales/VP-Eng/COO/CFO，依赖徽章非空；任务文本声明了依赖而板面没有边时，卡上另带 `⚠ 声明依赖未落板：…` |
-| 3 | CEO | `spawn_teammate` 拉起四个职能 | 名册出现 CEO + 四行成员，状态 running/idle 实时变化；任务板成员栏同步 |
+| 3 | CEO | 命名委派（`vp_eng`/`vp_sales`/`coo`/`cfo`）拉起四个职能 | 右栏「作战室」高管席位出现四位高管，状态 running/idle 实时变化；任务板同步 |
 | 4 | **切到 VP-Eng 会话** | 它读自己的 KB、消化 brief、出稿 | 会话里能看到读 `kb/vp-eng/CHARTER.md` 的工具调用；产出写入 `deliverables/` |
 | 5 | **切到 VP-Sales 会话** | 市场与定价判断（MEDDIC 六问 / 双向估算） | 引用 `kb/vp-sales/` 客户事实；数字带[fact/assumption]标注 |
 | 6 | VP 之间互审 | 一封 `send_message` 从 A 空间到 B 空间，B 回执 | 两个会话里都有消息记录；任务板修订号（`id@rev`）增加 |
@@ -77,7 +77,7 @@ COO 手上并行池已 7 个项目（上限 8）。CEO 要在这三者之间拍�
 |---|---|---|---|
 | 1 | CEO | 收到"周五硬期限"，先澄清：违约代价 / 可缩范围 / 验收标准 | 澄清清单出现在 CEO 会话里，而不是直接开干 |
 | 2 | CEO | 建任务 DAG：`VP-Eng 出两档方案` → `COO 核承接` → `CEO 拍板` | 任务板出现 3 行，**依赖列**指向明确（COO 那行 blocked_by VP-Eng） |
-| 3 | CEO | `spawn_teammate(vp-eng)` + `spawn_teammate(coo)`，用 `send_message` 下发口径 | 名册出现 3 行；侧栏多出两个会话（= 两个独立空间） |
+| 3 | CEO | 命名委派 `vp_eng` + `coo`，下发口径与任务单 | 右栏「作战室」出现两位高管独立子会话与共享任务板 |
 | 4 | **切 VP-Eng** | 出**两档**：A 全量（2 人 5 天）/ B 缩范围（1 人 3 天，砍票据附件齐套） | 会话里能看到它读 `kb/vp-eng/CHARTER.md`，结论一页纸 |
 | 5 | **切 COO** | 核承接：并行池 7/8、周五前只剩 3 个工作日 → **有条件接**（接受 B 档 + 挪走 1 个项目） | COO 结论里出现容量数字与条件，而不是"可以"两个字 |
 | 6 | 跨空间互审 | COO 用 `send_message` 质疑 VP-Eng 的"1 人"假设（现场支持谁顶） | 两个会话里都出现这条消息与回执；任务板修订号变化 |
@@ -97,7 +97,7 @@ COO 承接能力内；毛利不得低于 CFO 底线。
 | # | 空间 | 镜头 | 观测点（外部可验证） |
 |---|---|---|---|
 | 1 | CEO | 收动议，定 slug 与三条约束 | CEO 会话里出现 slug 与约束；**没有**反问用户 |
-| 2 | CEO | 建任务板（含 owner / blocked_by）+ `spawn_teammate(vp-sales)` + `spawn_teammate(coo)`，slug 与口径一起下发 | 名册 3 行；侧栏多出两个会话 |
+| 2 | CEO | 建任务板（含 owner / blocked_by）+ 命名委派 `vp_sales` 与 `coo`，slug 与口径一起下发 | 右栏「作战室」高管席位与任务板同步出现两条协作轨 |
 | 3 | **切 VP-Sales** | 出市场与定价口径稿 | 落在 `deliverables/<日期>-support-sla-page/drafts/vp-sales.md`——**不是 `final.md`** |
 | 4 | **切 COO** | 出承接与成本稿 | 落在 `deliverables/<日期>-support-sla-page/drafts/coo.md` |
 | 5 | 跨空间互审 | COO 质疑 VP-Sales 的时限承诺 | `deliverables/<日期>-support-sla-page/drafts/review-coo.md`；两个会话都有消息与回执 |

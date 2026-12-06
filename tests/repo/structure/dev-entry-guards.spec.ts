@@ -96,4 +96,15 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
     expect(humanLoopLane).toContain("evs.filter(e => e?.type === 'turn/end').length >= 4")
     expect(humanLoopLane).toContain("'Internal Testing Notice', 'Preview Notice'")
   })
+
+  // 负例留证 2026-12-07：BUG-580 —— attention-e2e/human-loop-e2e 若退回等待已消失的 `getByRole('tab', { name: /^Chat$|^对话$/ })` 则 15s 超时红；isolation-matrix 若不清除 `DSH_COMPANY_BROWSER` 则污染全局 dsh 刷出 `browser-use-def: never started` 告警；修复后绿。
+  it('BUG-580：审批/人机 E2E 车道改等空白 Hero 退场且 isolation-matrix 清理 DSH_COMPANY_BROWSER', () => {
+    for (const lanePath of ['checks/lanes/attention-e2e.entry.mjs', 'checks/lanes/human-loop-e2e.entry.mjs']) {
+      const text = read(lanePath)
+      expect(text, `${lanePath} must not wait on removed Chat tab`).not.toContain("getByRole('tab', { name: /^Chat$|^对话$/ })")
+      expect(text, `${lanePath} must wait for blank hero detach`).toContain("'[data-company-hero-brand]'")
+    }
+    const iso = read('checks/lanes/isolation-matrix.entry.mjs')
+    expect(iso).toContain('delete env.DSH_COMPANY_BROWSER')
+  })
 })
