@@ -10,13 +10,14 @@
 //   4. `@dsh-dev/tab-diag` Host 插件捕获 Cordis WARN/ERROR、注册 `/api/dev-diag/{event,snapshot}` 并脱敏轮转落盘。
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { buildInstanceRecord, windowStatePath } from '../../tools/lib/core/dev-instance.mjs'
+import { buildInstanceRecord, devInstanceLedgerPath, windowStatePath } from '../../tools/lib/core/dev-instance.mjs'
+import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
 import { fetchLiveBlackbox, findLiveHomeHolders, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.mjs'
 import { apply as applyTabDiag } from '../../tools/dev/dev-tab-diag/index.js'
 
@@ -618,6 +619,151 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
     assert.equal(sandbox.__DSH_DEV_DIAG__, undefined)
   } finally {
     try { silentChild.kill('SIGKILL') } catch { /* exited */ }
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SIGPIPE/SIGTERM 并支持幂等复用与 --stop 清理', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-window-detach-'))
+  const home = join(dir, 'harness-home')
+  const ledgerPath = devInstanceLedgerPath(home, 'company')
+  const stateFile = windowStatePath(home)
+  const detachedLog = join(home, 'tmp', 'window', 'detached.log')
+  const fakeCompany = join(dir, 'fake-company.mjs')
+  const presetIds = [...COMPANY_ROLE_IDS, ...COMPANY_SUPPORT_PRESET_IDS]
+  let capturedDshPid
+
+  const dshServerCode = `
+    import { mkdirSync, writeFileSync } from 'node:fs'
+    import { createServer } from 'node:http'
+    import { dirname } from 'node:path'
+
+    const home = process.env.DSH_HOME
+    const ledgerPath = process.env.FAKE_LEDGER_PATH
+    const presetIds = JSON.parse(process.env.FAKE_PRESET_IDS)
+    const server = createServer((req, res) => {
+      if ((req.url ?? '').startsWith('/?token=')) {
+        res.statusCode = 200
+        res.setHeader('Set-Cookie', 'dsh_session=tok575; Path=/; HttpOnly')
+        res.end('ok')
+        return
+      }
+      if (req.url === '/api/agentPresets/list') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ result: { ok: true, value: { presets: presetIds.map(id => ({ id })) } } }))
+        return
+      }
+      res.statusCode = 200
+      res.end('ok')
+    })
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port
+      const url = 'http://127.0.0.1:' + String(port) + '/?token=tok-575'
+      mkdirSync(dirname(ledgerPath), { recursive: true })
+      writeFileSync(ledgerPath, JSON.stringify({
+        repoRoot: process.cwd(),
+        pluginName: 'dsh-company-pack',
+        profile: 'company',
+        home,
+        url,
+        pid: process.pid,
+        startedAt: new Date().toISOString(),
+      }, null, 2) + '\\n', { mode: 0o600 })
+      console.log('dsh web: ' + url)
+    })
+    // 定期向 stdout 写日志，验证 --detach 父进程退出后不触发 EPIPE/SIGPIPE 崩溃
+    const tick = setInterval(() => { console.log('dsh-heartbeat ' + String(Date.now())) }, 120)
+    const shutdown = () => {
+      clearInterval(tick)
+      server.close(() => process.exit(0))
+      setTimeout(() => process.exit(0), 300).unref()
+    }
+    process.on('SIGTERM', shutdown)
+    process.on('SIGINT', shutdown)
+  `
+
+  writeFileSync(fakeCompany, `
+    import { spawn } from 'node:child_process'
+    const child = spawn(process.execPath, ['-e', ${JSON.stringify(dshServerCode)}, '--', 'dsh', 'web'], {
+      env: process.env,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    })
+    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+      process.on(sig, () => { try { child.kill(sig) } catch {} })
+    }
+    child.on('close', code => process.exit(code ?? 0))
+  `, 'utf8')
+
+  const testEnv = {
+    ...process.env,
+    DSH_HOME: home,
+    DSH_WINDOW_COMPANY_SCRIPT: fakeCompany,
+    FAKE_LEDGER_PATH: ledgerPath,
+    FAKE_PRESET_IDS: JSON.stringify(presetIds),
+  }
+
+  try {
+    // 1. 首次 --detach：完成自检后输出 READY 并退出 0，服务继续常驻
+    const startRes = spawnSync(
+      process.execPath,
+      [join(ROOT, 'tools/dev/window.mjs'), '--detach', '--no-probe', '--home', home],
+      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 15_000 },
+    )
+    assert.equal(startRes.status, 0, `expected --detach exit 0:\nstdout=${startRes.stdout}\nstderr=${startRes.stderr}`)
+    const readyMatch = /^READY (http:\/\/127\.0\.0\.1:\d+\/\?token=tok-575)$/m.exec(startRes.stdout)
+    assert.ok(readyMatch, `missing READY line in stdout:\n${startRes.stdout}`)
+    const url = readyMatch[1]
+
+    // 日志权限 0600，state 文件含 dshPid
+    assert.equal(existsSync(detachedLog), true, 'expected detached.log to exist')
+    assert.equal(statSync(detachedLog).mode & 0o777, 0o600, 'detached.log must be 0600')
+    const state = JSON.parse(readFileSync(stateFile, 'utf8'))
+    assert.equal(typeof state.dshPid, 'number')
+    capturedDshPid = state.dshPid
+
+    // 2. 等待子进程持续写 stdout 跨过父进程退出边界后，HTTP 与 diagnose --live 仍全部健康
+    await sleep(450)
+    const probeResp = await fetch(new URL('/', url), { redirect: 'manual', signal: AbortSignal.timeout(2_000) })
+    assert.ok(probeResp.status < 500, `expected HTTP alive after parent exit, got ${String(probeResp.status)}`)
+
+    const diagRes = spawnSync(
+      process.execPath,
+      [join(ROOT, 'probes/analyze/diagnose-probe.mjs'), '--live', '--no-fetch', '--home', home, '--json'],
+      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+    )
+    assert.equal(diagRes.status, 0, diagRes.stderr)
+    const diag = JSON.parse(diagRes.stdout)
+    assert.equal(diag.ledger.alive, true, 'detached window ledger must remain ALIVE after parent exit')
+    assert.equal(diag.orphanDshHolders.length, 0)
+
+    // 3. 再次执行 --detach 应秒级幂等复用同一个 URL
+    const reuseRes = spawnSync(
+      process.execPath,
+      [join(ROOT, 'tools/dev/window.mjs'), '--detach', '--no-probe', '--home', home],
+      { cwd: ROOT, env: testEnv, encoding: 'utf8', timeout: 10_000 },
+    )
+    assert.equal(reuseRes.status, 0, reuseRes.stderr)
+    assert.ok(reuseRes.stdout.includes('复用已在跑的窗口'), reuseRes.stdout)
+    assert.ok(reuseRes.stdout.includes(`READY ${url}`), reuseRes.stdout)
+
+    // 4. --stop 优雅停掉独立常驻进程并清理 state + detached.log
+    const stopRes = spawnSync(
+      process.execPath,
+      [join(ROOT, 'tools/dev/window.mjs'), '--stop', '--home', home],
+      { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
+    )
+    assert.equal(stopRes.status, 0, stopRes.stderr)
+    assert.equal(existsSync(stateFile), false, 'state file must be removed by --stop')
+    assert.equal(existsSync(detachedLog), false, 'detached.log must be removed by --stop')
+    await sleep(150)
+    let dead = false
+    try { process.kill(capturedDshPid, 0) } catch { dead = true }
+    assert.equal(dead, true, 'detached dshPid must stop after --stop')
+  } finally {
+    if (typeof capturedDshPid === 'number') {
+      try { process.kill(capturedDshPid, 'SIGKILL') } catch { /* already stopped */ }
+    }
     rmSync(dir, { recursive: true, force: true })
   }
 })

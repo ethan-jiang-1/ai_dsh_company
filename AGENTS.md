@@ -12,7 +12,7 @@
    - **改前查决策理由（ADR 两步）**：① 读受影响域合同看核心 `implemented/` 与全部 `rejected/` 禁区，改具体文件跑 `pnpm notes:for <path>`；② 扫 `notes/rejected/` 目录树并用默认 `rg` 搜活跃 `notes/`（仓根 `.rgignore` 屏蔽 `/notes/archived/`，考古才显式查 `notes/archived/` 或加 `--archived`）。
 3. **验证与任务源**：最窄验证 = [tests/README.md](tests/README.md)；任务源仅用户点名 / 已批 `notes/proposed/` / 缺陷 `修复就绪`（[policy §P1-B](docs/policy.md#p1-b-缺陷材料性与修复自授权边界唯一定义家)）；判据 = [_backlog 章程](_backlog/README.md)。
 4. **按需指南**：[开发环](docs/guides/dev-loop.md) · [环境排障](docs/guides/run-ops.md) · [测试宪法](docs/testing.md) · [脚本索引](checks/README.md) · [orient](docs/guides/orient.md) · [notes 规范](notes/README.md)。
-5. **首跑与观察窗**：fresh clone 唯一序 = [bootstrap](docs/guides/bootstrap.md)（仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`）；全量构建（[setup.mjs](tools/dev/setup.mjs)，须 `pnpm run setup`）当前仅认证 macOS；观察窗 = `source tools/dev/env.sh && pnpm window`。
+5. **首跑与观察窗**：fresh clone 唯一序 = [bootstrap](docs/guides/bootstrap.md)（仅跑 `pnpm verify` 需先 `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`）；全量构建（[setup.mjs](tools/dev/setup.mjs)，须 `pnpm run setup`）当前仅认证 macOS；观察窗 = `source tools/dev/env.sh && pnpm window --detach`。
 
 ## 布局
 
@@ -39,7 +39,7 @@
 git submodule update --init && corepack enable pnpm && pnpm install  # 引导详单见 bootstrap.md
 source tools/dev/env.sh                # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线
 pnpm bundle:init && pnpm run setup     # 建 dev .dsh-company/ + 构建 vendor 与 pack（setup 须带 run）
-source tools/dev/env.sh && pnpm window # dev 观察窗（READY 即 URL；产品入口 = dsh --profile company）
+source tools/dev/env.sh && pnpm window --detach # dev 观察窗（READY 即 URL；--stop 停窗）
 pnpm verify && pnpm test
 pnpm typecheck                         # pack + tests/{client,host,lib,content,repo,contract,tools,session,evidence,ui,presets}
 pnpm release --check                   # 发布就绪（dist 与源码指纹）

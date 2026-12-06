@@ -10,12 +10,12 @@
 **呈现即验证**（2026-09-30 立，用户裁定；规则唯一见 [dev-loop §2](./dev-loop.md#2-执行链从授权到有证据交接)）：替人起观察窗 = 先自己跑通本节（boot 横幅 + roster + client 零挂载失败），红了当场修，全绿才交 URL——用户不当第一次验收员。
 **机器腿 = [cdp-probe](./cdp-probe.md)**：`node probes/browser-visual/cdp-probe.mjs '<URL>'` 对运行中实例断言真实渲染（composer/品牌/全部公司页签/console 零 error；`--ask` 加一次真实调用全环）——红了当场修的判据就是它的 verdict。
 
-**一条命令（默认交付路径）**：后台任务里跑 `source tools/dev/env.sh && pnpm window` → 尾部 `READY <token URL>`。
+**一条命令（默认交付路径）**：直接运行 `source tools/dev/env.sh && pnpm window --detach` → 自检全绿后输出 `READY <token URL>` 并退出 `0`，观察窗独立常驻（不受 agent 后台任务回收或 server 重启影响；人类在终端前查看输出可不加 `--detach` 走前台 Ctrl-C）。
 它内部按下面的原生次序 boot（company 同形安装）并在**同一实例**上跑 roster + [cdp-probe](./cdp-probe.md)；
 拿到 READY 即可交付，**不要**再手工串 `client-load` / `preset` / `cdp-probe`（那是改动面门禁，各自 boot 一个实例）。
 停窗 = `pnpm window --stop`；重跑会复用已在跑的健康窗口（同一 URL；`--restart` 重起）。
 下面的手排序列用于 window 红或要逐步观察时——两条路径判据相同。
-取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md)。
+取舍与时间账（为什么是一条命令）= [2026-11-30 Note](../../notes/implemented/process/2026-11-30-window-one-command-start.md) · [独立常驻 Note](../../notes/implemented/process/2026-12-06-window-detach-daemon.md)。
 
 **手排序列**：
 

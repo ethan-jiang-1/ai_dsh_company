@@ -8,11 +8,11 @@ Status: implemented
 
 > （2026-11-30）
 
-> 关联：启动判据 owner = [demo-scenes §前置](../../../docs/guides/demo-scenes.md#前置本机)；触发面 = [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md)；命令登记 = [commands.md](../../../docs/reference/commands.md)；编排入口 = [window.mjs](../../../tools/dev/window.mjs)。
+> 关联：启动判据 owner = [demo-scenes §前置](../../../docs/guides/demo-scenes.md#前置本机)；触发面 = [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md)；命令登记 = [commands.md](../../../docs/reference/commands.md)；编排入口 = [window.mjs](../../../tools/dev/window.mjs)；部分取代 = [2026-12-06-window-detach-daemon.md](2026-12-06-window-detach-daemon.md)（Agent 侧改为 `--detach` 独立常驻）。
 
 ## 决定
 
-把「启动一下这个插件给我看看」压成一条命令：后台任务里跑 `pnpm window`，尾部输出唯一交付行 `READY <token URL>`。
+把「启动一下这个插件给我看看」压成一条命令：`pnpm window --detach`（Agent 默认，输出 `READY <token URL>` 后父进程退出 0、观察窗独立常驻；人类终端观日志时可不加 `--detach` 走前台 Ctrl-C）。
 命令内部按原生次序走 `tools/dev/company.mjs`（同形安装：构建缓存 + `npm pack` + `plugin add file:` → exec），
 在**同一个实例**上做只读自检（roster 6 角色 + 5 support 零 broken → 真浏览器品牌/composer/公司页签/console/error-ring
 → 扫启动输出里的「落点不安全/公司数据已停写」），全绿才打印 READY；失败即 exit 1 并给证据目录。
@@ -23,7 +23,7 @@ Status: implemented
    重跑时健康窗口直接复用同一 URL（实测 0.4s），`--restart` 重起，`--stop` 停窗（只认自己的状态文件）。
 2. **契约可单测**：横幅解析、READY 行、roster 判据收在 [window-contract.mjs](../../../tools/lib/core/window-contract.mjs)，
    由 [window-contract.spec.ts](../../../tests/tools/window-contract.spec.ts) 钉住——横幅/交付面漂移先在这里红，不用起进程。
-3. **指令放在最早的可注入面**：根 [AGENTS.md](../../../AGENTS.md) 命令表（每个会话必读）换成 `pnpm window`；
+3. **指令放在最早的可注入面**：根 [AGENTS.md](../../../AGENTS.md) 命令表（每个会话必读）指 `pnpm window --detach`；
    [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md) 第 2 步指同一条命令并明说「不要再手工跑
    client-load / preset / cdp-probe」；[demo-scenes §前置](../../../docs/guides/demo-scenes.md#前置本机) 把它写成默认交付路径，
    手排序列降级为红/逐步观察时的回退。
@@ -48,9 +48,8 @@ Status: implemented
   慢的是串行编排与重复验证；文档无法把四步压成一步，也拿不掉「等两个车道各 boot 一次」的成本。
 - **把自检塞进 `tools/dev/company.mjs`**：它的合同只做定位、pack/add、exec（[dev-product-parity](../../../docs/guides/dev-product-parity.md) 面）；
   把验证并进去会让「dev 启动器」与产品同形安装面互相拖累，且 `--install-only` 等既有语义要重新定义。
-- **detached daemon / supervisor 保活**：父进程退出后由中间进程持管道，能在前台命令里直接返回 URL；
-  但它会留下持 writer lease 的孤儿（与 BUG-284 同类），token 还得经盘或 fd 落一次。改为「前台常驻 + 后台任务」，
-  幂等复用解决重复启动，`--stop` 解决收摊。
+- **detached daemon / supervisor 保活（2026-11-30 暂拒，现已部分取代 → [`2026-12-06-window-detach-daemon.md`](2026-12-06-window-detach-daemon.md)）**：
+  早期曾因担心留下无人管理的孤儿 writer lease 而暂采用前台后台任务；[单实例与锁守卫](2026-12-05-dev-single-instance-and-lock-guard.md) 落地后孤儿持锁核验与清理已就绪，`pnpm window --detach` 遂成 Agent 默认交付路径，同时保留无参前台模式给人类终端 Ctrl-C。
 - **复用 `client-load` + `preset` 作为开门自检**：两者各自 boot 一个实例（+~55s），且 owner 是 client/preset 改动面的
   完成定义；开门只需要「这个实例渲染对 + roster 齐」，同一实例的 cdp-probe + roster RPC 已覆盖。
 

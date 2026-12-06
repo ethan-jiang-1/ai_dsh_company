@@ -2,14 +2,15 @@
 // 状态：常驻（repo dev-only；不进 tarball）
 // 何时跑：用户说「启动一下这个插件 / 给我看看 / 把这个跑起来」时的一条命令入口；demo 开门。
 // 成本：暖树 ~10s（boot ~3s + roster <1s + 真浏览器探针 ~5s）；冷树含构建打包（boot 预算 240s）。
-// 用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
+// 用法：pnpm window [--detach] [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
 //
 // 契约（唯一交付物 = 最后一行 `READY <带 token 的 URL>`）：
 //   1. boot 走 tools/dev/company.mjs（用户侧同形安装：构建缓存 + npm pack + `plugin add file:` → exec），
 //      默认附带 dev-only 黑匣子 `--diag`（可用 `--no-diag` 关闭），不跳安装步骤、不起旁路服务、不新建会话；
 //   2. 在**同一个实例**上自检：roster（6 角色 + 5 support，零 broken）→ 真浏览器探针
 //      （品牌/composer/右栏全部公司页签/console 零 error/error-ring）→ 扫启动输出里的停写信号；
-//   3. 打印 READY 后保持常驻（后台任务里跑；`pnpm window --stop` 或结束任务 = 停窗）。
+//   3. `--detach` 时打印 READY 后子进程保持独立常驻，父进程 exit 0（Agent 后台/命令行首选，抗任务回收与 server 重启）；
+//      不传 `--detach` 时默认前台常驻（人类终端 Ctrl-C 或 `pnpm window --stop` 停窗）。
 //   4. 幂等：已有一个健康的窗口时直接复用并交同一个 URL（状态 = `<DSH_HOME>/tmp/window/last.json`，
 //      0600，含 token；它只住 gitignored runtime，勿提交/勿转发）。
 //
@@ -20,7 +21,8 @@
 //   --stop-home-holders / --fresh 严格限定当前隔离 DSH_HOME）。
 // 预算：boot ≤ 240s、探针 ≤ 240s、roster ≤ 15s（到限即停并报证据，见 tools/lib/core/window-contract.mjs）。
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { StringDecoder } from 'node:string_decoder'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../lib/company/company-roles.mjs'
@@ -45,12 +47,13 @@ if (homeFlagIndex !== -1 && (homeFlag === undefined || homeFlag.startsWith('--')
 // `--help` 是观察面：必须先于任何环境/home 校验返回，否则未 source env 的裸 shell
 // 会把「想看用法」误报成 home 重叠错误（cli-entry-smoke 的「无副作用 --help」契约）。
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`用法：pnpm window [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
+  console.log(`用法：pnpm window [--detach] [--link] [--port <n>] [--workspace <dir>] [--patch <overlay.yml>] [--no-probe] [--no-diag] [--stop] [--restart] [--fresh] [--stop-home-holders]
 
 一条命令起观察窗并交付 URL：boot（company 同形安装）→ roster + 真浏览器自检 → 最后一行
-READY <http://127.0.0.1:<port>/?token=…>。之后常驻（后台任务里跑）。
+READY <http://127.0.0.1:<port>/?token=…>。
 已在跑的健康窗口会被复用（同一个 URL，不重复 boot）。
 
+--detach             = 独立常驻启动：输出 READY 后父进程退出 0（Agent 推荐；不受后台任务回收影响，停窗 = --stop）。
 --stop               = 停掉本命令上次起的窗口（只认自己的状态文件；可加 --stop-home-holders 清同 home 残留）。
 --restart            = 先停再起（等价于 --stop 后重跑）。
 --fresh              = 先清掉同 home 残留 dsh 持锁进程，再重启全新观察窗（等价 --restart --stop-home-holders）。
@@ -69,13 +72,16 @@ if (homeCheck.kind !== 'ok') {
   process.exit(2)
 }
 const STATE = windowStatePath(DSH_HOME)
+const DETACH_LOG = join(dirname(STATE), 'detached.log')
+const COMPANY_SCRIPT = process.env.DSH_WINDOW_COMPANY_SCRIPT || join(ROOT, 'tools/dev/company.mjs')
+const detachMode = args.includes('--detach')
 const noProbe = args.includes('--no-probe')
 const noDiag = args.includes('--no-diag')
 const stopMode = args.includes('--stop')
 const freshMode = args.includes('--fresh')
 const restartMode = args.includes('--restart') || freshMode
 const stopHoldersMode = args.includes('--stop-home-holders') || freshMode
-const WINDOW_ONLY_FLAGS = new Set(['--no-probe', '--no-diag', '--stop', '--restart', '--fresh', '--stop-home-holders'])
+const WINDOW_ONLY_FLAGS = new Set(['--detach', '--no-probe', '--no-diag', '--stop', '--restart', '--fresh', '--stop-home-holders'])
 const passthroughArgs = args.filter(arg => !WINDOW_ONLY_FLAGS.has(arg))
 const hasHomeFlag = passthroughArgs.includes('--home') || passthroughArgs.some(arg => arg.startsWith('--home='))
 const companyArgs = ['--no-open', ...(noDiag ? [] : ['--diag']), ...(hasHomeFlag ? [] : ['--home', DSH_HOME]), ...passthroughArgs]
@@ -110,6 +116,7 @@ const stopExisting = async () => {
   const state = readState()
   if (state === undefined) {
     rmSync(STATE, { force: true })
+    rmSync(DETACH_LOG, { force: true })
     return false
   }
   const hasDshPid = typeof state.dshPid === 'number'
@@ -122,6 +129,7 @@ const stopExisting = async () => {
   // 快路径：状态文件里的 pid 仍活时不再做昂贵的 ps/lsof 身份核验；只有都不可判时才回退到完整核验。
   if (!dshPidAlive && !wrapperAlive && !stateInstanceAlive(state)) {
     rmSync(STATE, { force: true })
+    rmSync(DETACH_LOG, { force: true })
     return false
   }
   const dshAlive = hasDshPid
@@ -146,6 +154,7 @@ const stopExisting = async () => {
     terminatePid(state.dshPid, 'SIGKILL')
   }
   rmSync(STATE, { force: true })
+  rmSync(DETACH_LOG, { force: true })
   return true
 }
 
@@ -204,28 +213,78 @@ if (stopHoldersMode) {
 
 let forwarding = true
 let bootOutput = ''
-const forward = chunk => {
-  const text = String(chunk)
+let detachOffset = 0
+const forwardDecoder = new StringDecoder('utf8')
+const detachedDecoder = new StringDecoder('utf8')
+const appendBootText = text => {
+  if (text === '') return
   if (forwarding) process.stdout.write(text)
   bootOutput = `${bootOutput}${text}`.slice(-16_000)
 }
-const child = spawn(process.execPath, [join(ROOT, 'tools/dev/company.mjs'), ...companyArgs], {
-  cwd: ROOT,
-  env: { ...process.env, DSH_HOME },
-  stdio: ['ignore', 'pipe', 'pipe'],
-})
-child.stdout.on('data', forward)
-child.stderr.on('data', forward)
+const forward = chunk => {
+  appendBootText(Buffer.isBuffer(chunk) ? forwardDecoder.write(chunk) : String(chunk))
+}
+function syncDetachedOutput() {
+  if (!detachMode) return
+  try {
+    const buf = readFileSync(DETACH_LOG)
+    if (buf.length <= detachOffset) return
+    const chunk = buf.subarray(detachOffset)
+    detachOffset = buf.length
+    appendBootText(detachedDecoder.write(chunk))
+  } catch { /* detached log 尚未刷盘 */ }
+}
+
+let child
+if (detachMode) {
+  mkdirSync(dirname(DETACH_LOG), { recursive: true })
+  const logFd = openSync(DETACH_LOG, 'w', 0o600)
+  chmodSync(DETACH_LOG, 0o600)
+  try {
+    child = spawn(process.execPath, [COMPANY_SCRIPT, ...companyArgs], {
+      cwd: ROOT,
+      env: { ...process.env, DSH_HOME },
+      detached: true,
+      stdio: ['ignore', logFd, logFd],
+    })
+  } finally {
+    closeSync(logFd)
+  }
+} else {
+  child = spawn(process.execPath, [COMPANY_SCRIPT, ...companyArgs], {
+    cwd: ROOT,
+    env: { ...process.env, DSH_HOME },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  child.stdout.on('data', forward)
+  child.stderr.on('data', forward)
+}
 child.on('error', error => {
   console.error(`window: company 子进程启动失败：${error.message}`)
   process.exit(1)
 })
 
-/** 停窗：信号经 company 转给 dsh（company.mjs 的 BUG-284 修法）；本进程不再自行退出。 */
+/** 停窗：信号经 company 转给 dsh（company.mjs 的 BUG-284 修法）；detach 失败时仅清本次写入账本的 dshPid。 */
 const stopChild = (signal = 'SIGTERM') => {
   try { child.kill(signal) } catch { /* 已退出 */ }
+  if (detachMode) {
+    const ledger = readCompanyLedger()
+    const ledgerPid = ledger?.pid
+    const ledgerAt = typeof ledger?.startedAt === 'string' ? Date.parse(ledger.startedAt) : NaN
+    const fromCurrentRun = Number.isFinite(ledgerAt) && ledgerAt >= startedAt - 2_000
+    if (typeof ledgerPid === 'number' && ledgerPid !== child.pid && fromCurrentRun && isPidAlive(ledgerPid)) {
+      terminatePid(ledgerPid, signal)
+    }
+  }
 }
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stopChild(signal))
+const SIGNAL_HANDLERS = ['SIGINT', 'SIGTERM', 'SIGHUP'].map(signal => {
+  const handler = () => {
+    stopChild(signal)
+    if (detachMode) process.exit(1)
+  }
+  process.on(signal, handler)
+  return [signal, handler]
+})
 
 const tail = (text, lines = 12) => String(text).trim().split('\n').slice(-lines).join('\n')
 
@@ -239,12 +298,15 @@ const fail = (message, detail) => {
 
 // ① boot：等 company 的横幅。端口是环境状态，URL 只从横幅读。
 while (Date.now() - startedAt < WINDOW_BUDGETS.bootMs) {
+  syncDetachedOutput()
   if (parseBanner(bootOutput) !== undefined) break
   if (child.exitCode !== null || child.signalCode !== null) {
+    syncDetachedOutput()
     fail(`company 提前退出（exit ${child.exitCode ?? child.signalCode}）`, tail(bootOutput))
   }
   await sleep(200)
 }
+syncDetachedOutput()
 const banner = parseBanner(bootOutput)
 if (banner === undefined) fail(`boot 超时 ${WINDOW_BUDGETS.bootMs / 1000}s（未读到带 token 的启动横幅）`, tail(bootOutput))
 console.log(`window: boot ${seconds(startedAt)}s（company 同形安装；日志见上方 company(dev) 行）`)
@@ -300,11 +362,12 @@ if (!noProbe) {
 }
 
 // ④ 停写信号：workspace 落点不安全 / 公司数据停写时，页面可能仍然渲染——这类必须停交付。
+syncDetachedOutput()
 if (/落点不安全|公司数据已停写/.test(bootOutput)) {
   const writerPid = /另一个 writer 正在使用这个 home（pid (\d+)）/.exec(bootOutput)?.[1]
   fail(
     '启动输出含 workspace 停写信号（落点不安全/公司数据已停写）',
-    `${writerPid === undefined ? '' : `另一个 writer pid=${writerPid} 仍占着 DSH_HOME 的 writer lease：先停掉那个窗口（结束它的后台任务，或 kill ${writerPid}），再重跑 pnpm window。\n\n`}${tail(bootOutput, 20)}`,
+    `${writerPid === undefined ? '' : `另一个 writer pid=${writerPid} 仍占着 DSH_HOME 的 writer lease：先停掉那个窗口（pnpm window --stop，或结束前台进程 / kill ${writerPid}），再重跑 pnpm window --detach。\n\n`}${tail(bootOutput, 20)}`,
   )
 }
 
@@ -326,6 +389,13 @@ const windowRecord = {
 }
 writeFileSync(STATE, `${JSON.stringify(windowRecord, null, 2)}\n`, { mode: 0o600 })
 forwarding = false
+if (detachMode) {
+  for (const [signal, handler] of SIGNAL_HANDLERS) process.off(signal, handler)
+  child.unref()
+  console.log(`window: ready ${seconds(startedAt)}s（独立常驻 pid ${String(dshPid ?? child.pid)}；日志 ${DETACH_LOG}；停窗 = pnpm window --stop）`)
+  console.log(readyLine(banner.url))
+  process.exit(0)
+}
 console.log(`window: ready ${seconds(startedAt)}s（常驻中；停窗 = pnpm window --stop 或结束本后台任务）`)
 console.log(readyLine(banner.url))
 
