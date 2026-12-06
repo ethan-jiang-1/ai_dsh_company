@@ -49,7 +49,7 @@ Status: implemented
   - `BUG-574` 的降级把回合文件卡改成「只列本会话自己的工具写入」：`bash` 写入与委派子代理写入不再出现在该卡；产品安装在用户自有目录、不嵌父仓时本就不具备该放大因子，嵌父仓的第三方布局仍属上游客器限制。
   - `BUG-570` 不提供 typeahead 与 `aria-activedescendant`，屏幕阅读器逐行公告仍取决于上游。
   - `BUG-571` 的 390px 几何只有真浏览器量测能证明，keyless 侧只有形状守卫；外观三选一仍是 vendor 的纵向选项行（正文加宽后可读可点，但未改成三列并排——那需要改 vendor 组件本身）。
-- **退役条件（上游逐项补齐即摘除本层对应模块）**：① dockkit 页签条随容器尺寸把活动 chip 滚入视野；② ui-workspace 树行/搜索结果自带 roving tabindex 与方向键语义、行内动作进 Tab 序；③ ui-settings 在窄视口改单列且正文列 ≥280px；④ 新会话复用空白会话后把焦点还给 composer；⑤ 归档当前会话后自动选同工作区下一条、撤销恢复选中与 pin；⑥ vendor turn diff 只收本会话本轮的工具写入（环境侧 dev 盘 git root 随此一并退役）。
+- **退役条件（上游逐项补齐即摘除本层对应模块）**：① dockkit 页签条随容器尺寸把活动 chip 滚入视野；② ui-workspace 树行/搜索结果自带 roving tabindex 与方向键语义、行内动作进 Tab 序；③ ui-settings 在窄视口改单列且正文列 ≥280px（**已于 DSH 0.2.2 达成并退役**，`BUG-586` 摘除旧版 480px flexbox 覆写）；④ 新会话复用空白会话后把焦点还给 composer；⑤ 归档当前会话后自动选同工作区下一条、撤销恢复选中与 pin；⑥ vendor turn diff 只收本会话本轮的工具写入（环境侧 dev 盘 git root 随此一并退役）。
 - 上游提案（逐条 vendor 文件与建议修法）留在各卡 `## 修复方案与范围` 内，随卡归档保留。
 
 ## 验证

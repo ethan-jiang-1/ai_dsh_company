@@ -156,4 +156,37 @@ describe('委派树折算', () => {
     expect(tree.nodes.find(node => node.id === 'catalogued')?.label).toBe('catalogue'.slice(0, 8))
     expect(tree.nodes.find(node => node.id === 'bare')?.mode).toBe('subagent')
   })
+
+  // 负例留证 日期：2026-12-07：BUG-584 —— buildDelegationTree 在 0.2.2 无 agentTeam.members 时先取子会话继承的 agentPreset:'ceo' 再看 subagentCatalog name/label ⇒ CMO 与 VP-Eng 子节点均被错标为 CEO；本用例红；depth>0 优先解析 catalog 角色名后绿。
+  it('BUG-584：0.2.2 无 agentTeam.members 时子会话继承 ceo 预设不得压过 subagentCatalog 的真实高管角色', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        'lead-mrd': {
+          displayTitle: '委派 CMO 起草 MRD 并评审',
+          projectionValues: {
+            agentPreset: 'ceo',
+            agentTeam: {},
+            subagentCatalog: [
+              { id: 'kid-cmo', name: 'cmo', label: 'cmo', mode: 'continuable', createdAt: 1 },
+              { id: 'kid-vpeng', label: 'VP-Eng', mode: 'continuable', createdAt: 2 },
+            ],
+          },
+        },
+        'kid-cmo': {
+          parentId: 'lead-mrd',
+          origin: 'subagent',
+          displayTitle: '你是本公司的 **CMO**（市场与增长负责人）',
+          projectionValues: { agentPreset: 'ceo' },
+        },
+        'kid-vpeng': {
+          parentId: 'lead-mrd',
+          origin: 'subagent',
+          displayTitle: '你是本公司的 **VP-Eng**（研发副总裁）',
+          projectionValues: { agentPreset: 'ceo' },
+        },
+      },
+    }, 'lead-mrd')
+    expect(tree.nodes.find(n => n.id === 'kid-cmo')?.preset).toBe('cmo')
+    expect(tree.nodes.find(n => n.id === 'kid-vpeng')?.preset).toBe('vp-eng')
+  })
 })

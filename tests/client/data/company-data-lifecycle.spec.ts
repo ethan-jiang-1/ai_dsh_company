@@ -238,4 +238,33 @@ describe('useCompanyData 订阅生命周期', () => {
     expect(h.last().tasks.find(t => t.id === 'task-2')?.ownerName).toBe('CFO')
     h.unmount()
   })
+
+  // 负例留证 日期：2026-12-07：BUG-582 —— useCompanyData 仅读 projectionsBySession[lead].values.agentTeam 未回退 byId[lead].projectionValues.agentTeam ⇒ Lead 未打开或仅含 summary 投影时任务与成员全空；本用例红；补齐 byId 回退后绿。
+  it('BUG-582：projectionsBySession 缺席时从 byId[lead].projectionValues.agentTeam 还原团队任务与成员', async () => {
+    const ch = channel([])
+    const store: SessionsStoreLike = {
+      projectionsBySession: {},
+      byId: {
+        'lead-byid': {
+          running: false,
+          projectionValues: {
+            agentPreset: 'ceo',
+            agentTeam: {
+              enabled: true,
+              tasks: [
+                { id: 't-byid', subject: '从 summary 恢复的任务', status: 'in_progress', ownerId: 'kid-1', ownerName: 'cfo', revision: 1, blockedBy: [], ready: true },
+              ],
+            },
+            subagentCatalog: [{ id: 'kid-1', name: 'cfo', mode: 'continuable', label: 'CFO' }],
+          },
+        },
+        'kid-1': { running: false, projectionValues: { agentPreset: 'cfo' } },
+      },
+    }
+    const h = mountHarness({ sessionId: SessionId('lead-byid'), store, injected: injectedOf(ch.follow), stream: false })
+    await h.rerender({})
+    expect(h.last().tasks).toHaveLength(1)
+    expect(h.last().tasks[0]?.subject).toBe('从 summary 恢复的任务')
+    h.unmount()
+  })
 })

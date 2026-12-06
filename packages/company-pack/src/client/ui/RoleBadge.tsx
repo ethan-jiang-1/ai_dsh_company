@@ -27,7 +27,12 @@
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { deriveCompanySessionStage, type CompanySessionStage } from '../data/workspace-text.ts'
+import {
+  deriveCompanySessionStage,
+  readSessionProjectionValues,
+  type CompanySessionStage,
+  type ProjectionBag,
+} from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
@@ -43,10 +48,13 @@ interface SnapshotLike<T> {
   subscribe(fn: () => void): () => void
 }
 
-/** 徽标要读的最小结构面：按会话寻址的投影值块（`agentPreset` 在其中）。 */
+/** 徽标要读的最小结构面：按会话寻址的 live 投影值块 + `byId` 列表摘要投影（0.2.2 未打开会话仅在 `byId`）。 */
 export interface RoleBadgeSourceFace {
   readonly projectionsBySession: Readonly<
-    Record<string, { readonly values: Readonly<Record<string, unknown>> } | undefined>
+    Record<string, { readonly values: ProjectionBag } | undefined>
+  >
+  readonly byId?: Readonly<
+    Record<string, { readonly projectionValues?: ProjectionBag } | undefined>
   >
 }
 
@@ -87,9 +95,9 @@ export const ROLE_MARK: Readonly<Record<string, string>> = {
  * @param props - 行 sessionId + 注入的会话列表快照。
  * @returns 标记；无角色痕迹时 null。
  */
-/** 从已取出的会话列表快照中读取当前角色（无/空/非字符串 ⇒ null）。 */
+/** 从已取出的会话列表快照中读取当前角色（live `projectionsBySession` 优先，回退 `byId[id].projectionValues`；无/空/非字符串 ⇒ null）。 */
 export function readPresetFromSnapshot(snapshot: RoleBadgeSourceFace, sessionId: SessionId): string | null {
-  const value = snapshot.projectionsBySession[sessionId]?.values.agentPreset
+  const value = readSessionProjectionValues(snapshot, sessionId)?.agentPreset
   return typeof value === 'string' && value !== '' ? value : null
 }
 
@@ -111,8 +119,9 @@ export function sessionTitleOf(session: unknown): string | undefined {
 }
 
 function readLeadingStateKey(source: SnapshotLike<RoleBadgeSourceFace>, sessionId: SessionId): string {
-  const values = source.getSnapshot().projectionsBySession[sessionId]?.values
-  const preset = readPresetFromSnapshot(source.getSnapshot(), sessionId)
+  const snapshot = source.getSnapshot()
+  const values = readSessionProjectionValues(snapshot, sessionId)
+  const preset = readPresetFromSnapshot(snapshot, sessionId)
   if (preset === null) return ''
   const stage: CompanySessionStage = deriveCompanySessionStage(values)
   return `${preset}:${stage}`

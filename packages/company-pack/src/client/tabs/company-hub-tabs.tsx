@@ -54,6 +54,7 @@ export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
   readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
   readonly readDraftText?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
   readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
+  readonly consumeOpsFocus?: (() => void) | undefined
   readonly pageHistory: SessionPageFace
 }
 

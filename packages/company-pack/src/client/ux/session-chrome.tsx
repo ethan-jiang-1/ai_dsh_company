@@ -15,7 +15,13 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { AttentionBadgeItem } from '../wiring/attention-source.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
-import { countLiveTeamTasks, deriveCompanySessionStage, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
+import {
+  countLiveTeamTasks,
+  deriveCompanySessionStage,
+  mergeSessionProjectionValues,
+  readCompanyPulse,
+  useArchivedSessionSet,
+} from '../data/workspace-text.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { ROLE_MARK } from '../ui/RoleBadge.tsx'
@@ -69,7 +75,9 @@ export function SessionRowPulseHover({
 }: SessionRowPulseHoverProps): ReactNode {
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const isArchived = archivedSet.has(String(sessionId))
-  const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
+  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const presetRaw = values?.agentPreset
   const byId = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>>
@@ -156,7 +164,9 @@ export function SessionRowHqMenuItem({
 }: SessionRowHqMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
   const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
-  const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
+  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const isRunning = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly running?: boolean } | undefined>>
   }).byId?.[sessionId]?.running === true)
@@ -189,7 +199,10 @@ export function SessionRowCultivateMenuItem({
 }: SessionRowCultivateMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
   const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
-  const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
+  const presetRaw = useSessions(s =>
+    s.projectionsBySession?.[sessionId]?.values?.agentPreset
+    ?? s.byId?.[sessionId]?.projectionValues?.agentPreset,
+  )
   if (isArchived || asRoleId(presetRaw) === null) return null
   return (
     <MenuItemButton

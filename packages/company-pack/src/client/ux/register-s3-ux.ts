@@ -36,6 +36,7 @@ import {
   CompanyHqPage,
   createHqSectionStore,
   HqCultivationConversationSlot,
+  type HqFocusTarget,
   type HqSection,
 } from './company-hq.tsx'
 
@@ -50,7 +51,7 @@ export interface WaveS3Deps {
 }
 
 export interface WaveS3Handle {
-  openHq(section?: HqSection, options?: { readonly cultivationRole?: RoleId }): void
+  openHq(section?: HqSection, options?: { readonly cultivationRole?: RoleId; readonly focus?: HqFocusTarget }): void
 }
 
 /** 挂载 Wave S3 全局「梦之队总部」面板与内嵌培养工坊。 */
@@ -68,7 +69,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
   const toastSource = deps.toastSource ?? createCompanyToastSource()
   const hqSectionStore = createHqSectionStore()
   const attentionObservable = asAttentionObservable(deps.attention)
-  let openPanelImpl: ((section?: HqSection, options?: { readonly cultivationRole?: RoleId }) => void) | undefined
+  let openPanelImpl: ((section?: HqSection, options?: { readonly cultivationRole?: RoleId; readonly focus?: HqFocusTarget }) => void) | undefined
 
   ctx.inject(
     ['slots', 'layout', 'sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sidebarRight'],
@@ -122,11 +123,16 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
         startupStore: deps.startupStore,
       })
 
-      openPanelImpl = (section?: HqSection, options?: { readonly cultivationRole?: RoleId }) => {
+      openPanelImpl = (section?: HqSection, options?: { readonly cultivationRole?: RoleId; readonly focus?: HqFocusTarget }) => {
         if (options?.cultivationRole !== undefined) {
           hqSectionStore.selectCultivationRole(options.cultivationRole)
         } else if (section === 'cultivation') {
           hqSectionStore.selectCultivationRole(null)
+        }
+        if (options?.focus !== undefined) {
+          hqSectionStore.requestFocus(options.focus)
+        } else {
+          hqSectionStore.clearFocus()
         }
         if (section !== undefined) hqSectionStore.select(section)
         scoped.layout.selectPanel(COMPANY_HQ_PANEL_ID)
@@ -154,10 +160,12 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             hooks: {
               hqSection: hqSectionStore.store,
               cultivationRole: hqSectionStore.cultivationRole,
+              hqFocus: hqSectionStore.focusTarget,
               attentionItems: attentionObservable,
             },
             selectSection: (next: HqSection) => { hqSectionStore.select(next) },
             selectCultivationRole: (role: RoleId | null) => { hqSectionStore.selectCultivationRole(role) },
+            clearHqFocus: () => { hqSectionStore.clearFocus() },
             returnToChat,
             openSession: (target: AttentionOpenTarget) => {
               scoped.uiWorkspace.openSession(target)
@@ -273,7 +281,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
   )
 
   return {
-    openHq(section?: HqSection, options?: { readonly cultivationRole?: RoleId }) {
+    openHq(section?: HqSection, options?: { readonly cultivationRole?: RoleId; readonly focus?: HqFocusTarget }) {
       openPanelImpl?.(section, options)
     },
   }

@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
-import { deriveCompanySessionStage } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, mergeSessionProjectionValues } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
@@ -133,11 +133,9 @@ export function MotionCommandDock({
   const [open, setOpen] = useState(false)
   useEffect(() => { setOpen(false) }, [sessionId])
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const liveValues = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
   const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
-  const values = liveValues === undefined && summaryValues === undefined
-    ? undefined
-    : { ...summaryValues, ...liveValues }
+  const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const presetRaw = values?.agentPreset
   const isBlank = useSessions(s => (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
   const roleId = readCompanyRole(presetRaw)

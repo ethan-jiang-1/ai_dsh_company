@@ -28,6 +28,7 @@ function modeLabel(mode: string, t: CompanyT): string {
   if (mode === 'subagent') return t('delegation.preset.subagent')
   if (mode === 'continuable') return t('delegation.mode.continuable')
   if (mode === 'one-shot') return t('delegation.mode.oneShot')
+  if (mode === 'external') return t('delegation.mode.external')
   return mode
 }
 
@@ -78,7 +79,7 @@ export function DelegationFlowPanel({
       </div>
       <ol className="wk-delegation-flow-list">
         {tree.nodes.map(node => {
-          const canInspect = onInspectNode !== undefined && node.depth > 0 && !node.missing
+          const canInspect = onInspectNode !== undefined && node.depth > 0 && !node.missing && node.mode !== 'external'
           return (
           <li
             className="wk-delegation-flow-row"

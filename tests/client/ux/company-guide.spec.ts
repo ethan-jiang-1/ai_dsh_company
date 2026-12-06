@@ -223,4 +223,55 @@ describe('Wave S2 CompanyGuideHub', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 日期：2026-12-07：BUG-593 —— CompanyGuideHub.openEntry 仅调 openTab(kind, { replaceTab: true }) 未跟调 tab.actions.close() ⇒ 目标页签已在同栏打开被 reveal 时残留僵尸「开始」页签；本用例红；对齐 0.2.2 GuideBody 补调 tab.actions.close() 后绿。
+  it('BUG-593：点击今日案头任意入口时跟调 tab.actions.close() 防止 reveal 场景残留僵尸「开始」页签', async () => {
+    const openTab = vi.fn()
+    const close = vi.fn()
+    const openFinal = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const sessionState: Partial<Parameters<Parameters<ComponentProps<typeof CompanyGuideHub>['useSessions']>[0]>[0]> = {
+      ids: [],
+      byId: {},
+      phase: 'ready',
+      projectionsBySession: { 's-ceo-guide': { values: { agentPreset: 'ceo' } } } as Parameters<Parameters<ComponentProps<typeof CompanyGuideHub>['useSessions']>[0]>[0]['projectionsBySession'],
+    }
+    type GuideTabRec = ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>['tab']
+    const partialTab: Partial<GuideTabRec> = {
+      id: 'guide-tab' as GuideTabRec['id'],
+      contentId: 'guide',
+      actions: { openTab, close } as Partial<GuideTabRec['actions']> as GuideTabRec['actions'],
+    }
+    const tabInfo: Partial<ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>> = {
+      tab: partialTab as GuideTabRec,
+    }
+    const guideProps: Partial<ComponentProps<typeof CompanyGuideHub>> = {
+      sessionId: 's-ceo-guide' as ComponentProps<typeof CompanyGuideHub>['sessionId'],
+      useSessions: (sel) => sel(sessionState as Parameters<typeof sel>[0]),
+      useTabInfo: () => tabInfo as ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>,
+      useGuideEntries: (sel) => sel(SAMPLE_ENTRIES),
+      openSplit: vi.fn(),
+      openFinal,
+      t,
+    }
+    await act(async () => {
+      root.render(createElement(CompanyGuideHub, guideProps as ComponentProps<typeof CompanyGuideHub>))
+    })
+
+    const opsEntry = host.querySelector('[data-sidebar-right-guide-entry="company-ops"]') as HTMLButtonElement | null
+    await act(async () => { opsEntry!.click() })
+    expect(openTab).toHaveBeenCalledWith('company-ops', { replaceTab: true })
+    expect(close).toHaveBeenCalledTimes(1)
+
+    const filesTool = host.querySelector('[data-sidebar-right-guide-entry="files"]') as HTMLButtonElement | null
+    await act(async () => { filesTool!.click() })
+    expect(openTab).toHaveBeenCalledWith('files', { replaceTab: true })
+    expect(close).toHaveBeenCalledTimes(2)
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

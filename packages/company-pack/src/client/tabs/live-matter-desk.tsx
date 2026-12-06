@@ -9,7 +9,7 @@
  * 4. 边跑边读（展示本案已落盘的过程草稿 `deliverables/<slug>/drafts/*.md`，点击抢先预览）；
  * 5. 底部默认折叠 `<details>`「任务拆解、委派依赖与协作动态」（按需懒挂载既有 `BoardPanel`/`DagPanel`）。
  */
-import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { buildDelegationTree, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
@@ -18,12 +18,12 @@ import type { PresenceRow } from '../../lib/presence/presence.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-import { readCompanyPulse, type CompanySessionPulseSeatSnapshot } from '../data/workspace-text.ts'
+import { mergeSessionProjectionValues, readCompanyPulse, type CompanySessionPulseSeatSnapshot } from '../data/workspace-text.ts'
 import { MAX_ACTIVITY, useCompanyData } from '../data/use-company-data.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { presenceRoleText, roleText } from '../roles.ts'
 import { ROLE_MARK } from '../ui/RoleBadge.tsx'
-import { formatElapsedTimer } from '../ux/huddle-ribbon.tsx'
+import { formatElapsedTimer, reconcilePulseDelegations } from '../ux/huddle-ribbon.tsx'
 import { AttentionTab } from './AttentionTab.tsx'
 import { BoardPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from './company-panels.tsx'
 import { DelegationFlowPanel } from './DelegationFlowPanel.tsx'
@@ -215,6 +215,16 @@ function normalizeSeatMode(mode: string | null | undefined): 'continuable' | 'on
   return 'unknown'
 }
 
+const FAILURE_TERMINALS = new Set(['failed', 'interrupted', 'aborted', 'lost', 'max-tokens', 'refusal'])
+
+function authoritativeTreeSeatStatus(
+  node: { readonly status?: 'running' | 'inactive' | 'unknown'; readonly terminal?: string; readonly missing?: boolean } | undefined,
+): 'running' | 'done' | 'failed' | undefined {
+  if (!node || node.missing || !node.status || node.status === 'unknown') return undefined
+  if (node.status === 'running') return 'running'
+  return node.terminal !== undefined && FAILURE_TERMINALS.has(node.terminal) ? 'failed' : 'done'
+}
+
 /**
  * 合并三路客观数据源（`agentTeam` 行、`delegationTree` 子会话节点、`companySessionPulse` v5 `seats`）
  * 生成去重后的高管实时席位清单，按真实 `mode` 诚实区分 `continuable` 与 `one-shot`。
@@ -245,11 +255,15 @@ export function mergeExecutiveSeats(input: {
     const isExternal = node?.mode === 'external'
     const roleId = toRoleIdOrNull(row.name) ?? toRoleIdOrNull(node?.preset) ?? toRoleIdOrNull(row.displayName)
     const nodeMode = normalizeSeatMode(node?.mode)
+    const authStatus = authoritativeTreeSeatStatus(node)
+    const rowStatus = presenceStatusToSeat(row.status)
     byKey.set(row.id, {
       id: row.id,
       roleId,
       displayName: roleId !== null ? roleText(roleId, 'label', input.t) : presenceRoleText(row, input.t),
-      status: presenceStatusToSeat(row.status),
+      status: authStatus === undefined
+        ? rowStatus
+        : (authStatus === 'done' && rowStatus === 'failed' ? 'failed' : authStatus),
       mode: isExternal ? 'unknown' : (nodeMode !== 'unknown' ? nodeMode : 'continuable'),
       task: row.currentTasks !== null && row.currentTasks.length > 0 ? row.currentTasks[0] ?? null : null,
       childSessionId: isExternal ? null : row.id,
@@ -260,26 +274,33 @@ export function mergeExecutiveSeats(input: {
   for (const seat of input.pulseSeats) {
     const key = seat.childSessionId ?? seat.id
     const existing = byKey.get(key)
-    const node = seat.childSessionId === undefined ? undefined : treeById.get(seat.childSessionId)
+    const node = treeById.get(key)
+    const isExternal = node?.mode === 'external' || seat.mode === 'external'
     const roleId = existing?.roleId ?? toRoleIdOrNull(seat.roleId) ?? toRoleIdOrNull(node?.preset) ?? toRoleIdOrNull(seat.label)
     const displayName = existing?.displayName
       ?? (roleId !== null ? roleText(roleId, 'label', input.t) : (seat.label ?? node?.label ?? seat.id))
     const nodeMode = normalizeSeatMode(node?.mode)
-    const mode = existing !== undefined && existing.mode !== 'unknown'
-      ? existing.mode
-      : (nodeMode !== 'unknown' ? nodeMode : normalizeSeatMode(seat.mode))
+    const mode = isExternal
+      ? 'unknown'
+      : existing !== undefined && existing.mode !== 'unknown'
+        ? existing.mode
+        : (nodeMode !== 'unknown' ? nodeMode : normalizeSeatMode(seat.mode))
+    const authStatus = authoritativeTreeSeatStatus(node)
+    const mergedStatus: LiveExecutiveSeat['status'] = authStatus !== undefined
+      ? (authStatus === 'done' && (existing?.status === 'failed' || seat.status === 'failed') ? 'failed' : authStatus)
+      : existing?.status === 'running'
+        ? 'running'
+        : existing?.status === 'failed' && seat.status !== 'running'
+          ? 'failed'
+          : seat.status
     byKey.set(key, {
       id: key,
       roleId,
       displayName,
-      status: existing?.status === 'running'
-        ? 'running'
-        : existing?.status === 'failed' && seat.status !== 'running'
-          ? 'failed'
-          : seat.status,
+      status: mergedStatus,
       mode,
       task: existing?.task ?? seat.label ?? null,
-      childSessionId: seat.childSessionId ?? existing?.childSessionId ?? null,
+      childSessionId: isExternal ? null : (seat.childSessionId ?? existing?.childSessionId ?? null),
       parentId: node?.parentId ?? existing?.parentId ?? input.leadSessionId,
     })
   }
@@ -287,20 +308,17 @@ export function mergeExecutiveSeats(input: {
   for (const node of input.treeNodes) {
     if (node.depth <= 0 || node.missing) continue
     if (byKey.has(node.id)) continue
+    const isExternal = node.mode === 'external'
     const roleId = toRoleIdOrNull(node.preset) ?? toRoleIdOrNull(node.label)
-    const fallbackStatus: LiveExecutiveSeat['status'] = node.status === 'running'
-      ? 'running'
-      : (node.terminal === 'failed' || node.terminal === 'aborted' || node.terminal === 'lost')
-        ? 'failed'
-        : 'done'
+    const fallbackStatus: LiveExecutiveSeat['status'] = authoritativeTreeSeatStatus(node) ?? 'done'
     byKey.set(node.id, {
       id: node.id,
       roleId,
       displayName: roleId !== null ? roleText(roleId, 'label', input.t) : node.label,
       status: fallbackStatus,
-      mode: normalizeSeatMode(node.mode),
+      mode: isExternal ? 'unknown' : normalizeSeatMode(node.mode),
       task: node.label !== '' && node.label !== node.id ? node.label : null,
-      childSessionId: node.id,
+      childSessionId: isExternal ? null : node.id,
       parentId: node.parentId ?? input.leadSessionId,
     })
   }
@@ -358,22 +376,26 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
     listDrafts,
     readDraftText,
     openDraft,
+    consumeOpsFocus,
     pageHistory,
     ...tabRest
   } = props
 
   const hubSection = props.useHubState((state: HubSubViewState) => state.ops)
+  const opsRequestNonce = props.useHubState((state: HubSubViewState) => state.opsRequestNonce ?? 0)
+  const opsFocusPending = props.useHubState((state: HubSubViewState) => state.opsFocusPending === true)
+  const blockersSectionRef = useRef<HTMLElement | null>(null)
+  const seatsSectionRef = useRef<HTMLElement | null>(null)
+  const detailsSectionRef = useRef<HTMLDetailsElement | null>(null)
   const info = props.useTabInfo() as { readonly sidebar?: { readonly fullscreen?: boolean }; readonly panel?: { readonly id?: string } } | undefined
   const fullscreen = info?.sidebar?.fullscreen === true
   const floating = isFloatingPaneInfo(info)
 
   const data = useCompanyData(tabRest, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   const byId = props.useSessions(state => state.byId as Readonly<Record<string, DelegationSessionSummaryLike>> | undefined)
-  const liveValues = props.useSessions(state => state.projectionsBySession[props.sessionId]?.values)
-  const summaryValues = props.useSessions(state => state.byId[props.sessionId]?.projectionValues)
-  const values = liveValues === undefined && summaryValues === undefined
-    ? undefined
-    : { ...summaryValues, ...liveValues }
+  const liveValues = props.useSessions(state => state.projectionsBySession?.[props.sessionId]?.values)
+  const summaryValues = props.useSessions(state => state.byId?.[props.sessionId]?.projectionValues)
+  const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const pulse = readCompanyPulse(values)
   const leadSessionId = props.leadOf(props.sessionId)
   const tree = useMemo(
@@ -389,9 +411,12 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
     t,
   }), [data.rows, tree.nodes, pulse?.seats, leadSessionId, t])
 
-  const activeCount = seats.filter(seat => seat.status === 'running').length || (pulse?.activeDelegations ?? 0)
+  const reconciled = reconcilePulseDelegations(pulse, byId, String(leadSessionId))
+  const activeCount = seats.length > 0
+    ? seats.filter(seat => seat.status === 'running').length
+    : reconciled.activeCount
   const doneCount = seats.filter(seat => seat.status === 'done').length
-  const activeSince = pulse?.activeSince
+  const activeSince = activeCount > 0 ? pulse?.activeSince : undefined
 
   const [draftState, setDraftState] = useState<{
     readonly sessionId: SessionId
@@ -445,8 +470,23 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
 
   const [detailsOpen, setDetailsOpen] = useState(() => hubSection === 'board' || hubSection === 'dag')
   useEffect(() => {
-    if (hubSection === 'board' || hubSection === 'dag') setDetailsOpen(true)
-  }, [hubSection])
+    if (hubSection === 'board' || hubSection === 'dag') {
+      setDetailsOpen(true)
+      if (opsFocusPending) {
+        detailsSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+        consumeOpsFocus?.()
+      }
+      return
+    }
+    if (!opsFocusPending) return
+    if (hubSection === 'attention') {
+      blockersSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+      consumeOpsFocus?.()
+    } else if (hubSection === 'presence') {
+      seatsSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+      consumeOpsFocus?.()
+    }
+  }, [hubSection, opsRequestNonce, opsFocusPending, consumeOpsFocus])
   const [redrawKey, setRedrawKey] = useState(0)
 
   const statusHeadline = activeCount > 0
@@ -482,7 +522,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         {data.error !== null ? <div className="wk-error">{data.error}</div> : null}
         {data.streamError !== null ? <StreamErrorNotice message={data.streamError} t={t} /> : null}
 
-        <section className="wk-ops-section" data-ops-section="blockers">
+        <section ref={blockersSectionRef} className="wk-ops-section" data-ops-section="blockers">
           <h3 className="wk-ops-section-title">{t('ops.sectionBlockers')}</h3>
           {pendingSources.length > 0 ? (
             <div className="wk-recovery-card" data-pending-sources-recovery="">
@@ -540,7 +580,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           />
         </section>
 
-        <section className="wk-ops-section" data-ops-section="seats">
+        <section ref={seatsSectionRef} className="wk-ops-section" data-ops-section="seats">
           <h3 className="wk-ops-section-title">{t('ops.sectionSeats')}</h3>
           {seats.length === 0 ? (
             <StateNote text={t('ops.seatsEmpty')} />
@@ -665,6 +705,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         </section>
 
         <details
+          ref={detailsSectionRef}
           className="wk-ops-details"
           data-ops-details="tasks-dag"
           open={detailsOpen}

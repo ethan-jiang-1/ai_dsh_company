@@ -141,8 +141,12 @@ export type TasksActionProps =
  * @returns 头部按钮（带活动任务计数）。
  */
 export function TasksAction({ sessionId, leadOf, openTasks, useSessions, t = defaultT }: TasksActionProps) {
-  // 活动任务计数：直接读 Lead 的 `agentTeam` 投影（Host 投影帧保持最新，无需轮询）。
-  const team = useSessions((state) => state.projectionsBySession[leadOf(sessionId)]?.values.agentTeam)
+  // 活动任务计数：直接读 Lead 的 `agentTeam` 投影（live 优先，缺席回退 `byId[lead].projectionValues`，零多余对象分配）。
+  const lead = leadOf(sessionId)
+  const team = useSessions((state) => (
+    state.projectionsBySession?.[lead]?.values?.agentTeam
+    ?? (state.byId?.[lead]?.projectionValues?.agentTeam as TeamViewLike | undefined)
+  ))
   const live = !Array.isArray(team?.tasks)
     ? 0
     : team.tasks.filter(task => task.status !== 'completed' && task.status !== 'deleted').length

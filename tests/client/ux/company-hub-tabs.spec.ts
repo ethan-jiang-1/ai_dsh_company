@@ -549,4 +549,160 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 日期：2026-12-07：BUG-583 —— mergeExecutiveSeats / LiveMatterDesk 让过期 pulseSeats/rows 与 pulse.activeDelegations 压过权威 treeNodes(inactive+interrupted) ⇒ 中断子会话仍亮推进中+狂飙计时器且缺重派按钮；本用例红；权威对齐后绿。
+  it('BUG-583：权威 treeNodes (inactive+interrupted) 覆盖过期 pulseSeats/rows 且 LiveMatterDesk 不再回退到过期 pulse.activeDelegations', async () => {
+    const seats = mergeExecutiveSeats({
+      rows: [
+        { id: 'c-vpeng', name: 'vp-eng', displayName: 'VP-Eng', role: 'teammate', status: 'running', statusLabel: '执行中', currentTasks: ['技术评审'] },
+      ],
+      pulseSeats: [
+        { id: 'c-vpeng', childSessionId: 'c-vpeng', roleId: 'vp-eng', label: '技术评审', status: 'running', mode: 'continuable' },
+      ],
+      treeNodes: [
+        { id: 'lead-s', parentId: null, depth: 0, preset: 'ceo', label: 'CEO', mode: null, status: 'inactive', terminal: 'completed' },
+        { id: 'c-vpeng', parentId: 'lead-s', depth: 1, preset: 'vp-eng', label: 'vp-eng', mode: 'continuable', status: 'inactive', terminal: 'interrupted' },
+      ],
+      leadSessionId: 'lead-s',
+      t: t!,
+    })
+    expect(seats.find(s => s.id === 'c-vpeng')?.status).toBe('failed')
+
+    const rt = baseRuntime()
+    const prefillMainComposer = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const useSessionsStale = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        'lead-s': {
+          id: 'lead-s',
+          running: false,
+          projectionValues: {
+            agentPreset: 'ceo',
+            subagentCatalog: [{ id: 'c-vpeng', name: 'vp-eng', mode: 'continuable', label: 'VP-Eng' }],
+            companySessionPulse: {
+              revision: 3,
+              activeDelegations: 1,
+              delegationCount: 1,
+              activeSince: Date.now() - 136_000_000,
+              seats: [
+                { id: 'c-vpeng', childSessionId: 'c-vpeng', roleId: 'vp-eng', label: '技术评审', status: 'running', mode: 'continuable' },
+              ],
+            },
+          },
+        },
+        'c-vpeng': {
+          id: 'c-vpeng',
+          parentId: 'lead-s',
+          running: false,
+          projectionValues: { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'interrupted' } },
+        },
+      },
+      projectionsBySession: {},
+    })
+    await act(async () => {
+      root.render(createElement(OpsHubTab, opsProps(rt, {
+        sessionId: 'lead-s',
+        useSessions: useSessionsStale,
+        prefillMainComposer,
+      })))
+    })
+    expect(host.querySelector('[data-ops-elapsed]')).toBeNull()
+    expect(host.querySelector('[data-ops-seat="vp-eng"]')?.getAttribute('data-seat-status')).toBe('failed')
+    expect(host.querySelector('[data-ops-redispatch-seat="c-vpeng"]')).not.toBeNull()
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  // 负例留证 日期：2026-12-07：BUG-585 —— mergeExecutiveSeats 循环 2 (pulseSeats) 与循环 3 (treeNodes) 未拦截 mode === 'external' ⇒ 外部子代理仍带 childSessionId 并暴露坏的「推门看看」按钮；本用例红；补齐 external 守卫后绿。
+  it('BUG-585：mergeExecutiveSeats 全部三路来源均对 mode=external 置空 childSessionId 禁止暴露「推门看看」', () => {
+    const fromPulse = mergeExecutiveSeats({
+      rows: [],
+      pulseSeats: [
+        { id: 'ext-1', childSessionId: 'ext-1', roleId: 'cfo', label: '外部核账', status: 'done', mode: 'external' },
+      ],
+      treeNodes: [
+        { id: 'lead-e', parentId: null, depth: 0, preset: 'ceo', label: 'CEO', mode: null, status: 'inactive', terminal: 'completed' },
+        { id: 'ext-1', parentId: 'lead-e', depth: 1, preset: 'cfo', label: 'cfo', mode: 'external', status: 'inactive', terminal: 'completed' },
+        { id: 'ext-2', parentId: 'lead-e', depth: 1, preset: 'vp-sales', label: 'vp-sales', mode: 'external', status: 'inactive', terminal: 'completed' },
+      ],
+      leadSessionId: 'lead-e',
+      t: t!,
+    })
+    expect(fromPulse.find(s => s.id === 'ext-1')?.childSessionId).toBeNull()
+    expect(fromPulse.find(s => s.id === 'ext-1')?.mode).toBe('unknown')
+    expect(fromPulse.find(s => s.id === 'ext-2')?.childSessionId).toBeNull()
+    expect(fromPulse.find(s => s.id === 'ext-2')?.mode).toBe('unknown')
+  })
+
+  // 负例留证 日期：2026-12-07：BUG-596 —— LiveMatterDesk 仅消费 hubSection === 'board'|'dag' 而忽略 'attention' 与 'presence' 锚点定位 ⇒ Alt+Shift+2 与顶栏待拍板角标无法滚回卡点区（含已在 attention 时重复触发）；本用例红；补齐 opsRequestNonce 与卡点/席位区锚点滚动后绿。
+  it('BUG-596：hubStore 选中 attention / presence 时 LiveMatterDesk 滚向对应锚点区，且重复选中同一区仍可再次定位', async () => {
+    const rt = baseRuntime()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const renderDesk = async () => {
+      await act(async () => {
+        root.render(createElement(OpsHubTab, opsProps(rt, {
+          sessionId: 's-ops-scroll',
+          consumeOpsFocus: () => { rt.store.consumeOpsFocus() },
+        })))
+      })
+    }
+
+    await renderDesk()
+    const blockersEl = host.querySelector('[data-ops-section="blockers"]') as HTMLElement | null
+    const seatsEl = host.querySelector('[data-ops-section="seats"]') as HTMLElement | null
+    expect(blockersEl).not.toBeNull()
+    expect(seatsEl).not.toBeNull()
+    const blockersScroll = vi.fn()
+    const seatsScroll = vi.fn()
+    blockersEl!.scrollIntoView = blockersScroll
+    seatsEl!.scrollIntoView = seatsScroll
+
+    // 1) Alt+Shift+2 / 顶栏待拍板角标 → attention → 滚到 blockers 并消费一次性聚焦意图
+    rt.store.select('ops', 'attention')
+    await renderDesk()
+    expect(blockersScroll).toHaveBeenCalledTimes(1)
+    expect(rt.store.store.getSnapshot().opsFocusPending).toBe(false)
+
+    // 2) 仍在 attention 时再次触发 → 仍须重新滚动到 blockers
+    rt.store.select('ops', 'attention')
+    await renderDesk()
+    expect(blockersScroll).toHaveBeenCalledTimes(2)
+
+    // 3) 消费后重新挂载 LiveMatterDesk（切页签回来）不得重复意外跳滚
+    act(() => { root.unmount() })
+    const protoScroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const root2 = createRoot(host)
+    try {
+      await act(async () => {
+        root2.render(createElement(OpsHubTab, opsProps(rt, {
+          sessionId: 's-ops-scroll',
+          consumeOpsFocus: () => { rt.store.consumeOpsFocus() },
+        })))
+      })
+      expect(protoScroll).not.toHaveBeenCalled()
+    } finally {
+      protoScroll.mockRestore()
+    }
+    const seats2 = host.querySelector('[data-ops-section="seats"]') as HTMLElement
+    const seatsScroll2 = vi.fn()
+    seats2.scrollIntoView = seatsScroll2
+
+    // 4) Alt+Shift+1 → presence → 滚到 seats
+    rt.store.select('ops', 'presence')
+    await act(async () => {
+      root2.render(createElement(OpsHubTab, opsProps(rt, {
+        sessionId: 's-ops-scroll',
+        consumeOpsFocus: () => { rt.store.consumeOpsFocus() },
+      })))
+    })
+    expect(seatsScroll2).toHaveBeenCalledTimes(1)
+
+    act(() => { root2.unmount() })
+    host.remove()
+  })
 })

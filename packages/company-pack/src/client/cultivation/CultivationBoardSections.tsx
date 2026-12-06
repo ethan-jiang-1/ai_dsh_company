@@ -17,6 +17,7 @@ import {
   type CultivationCopyTable,
   type CultivationLanguage,
 } from './cultivation-actions.ts'
+import { splitSourcePathAndNote } from './CultivationInbox.tsx'
 import type { CultivationBoardState } from './use-cultivation-board.tsx'
 
 /** 验证态 → Tag（V8：未验证 ≠ 已掌握）。 */
@@ -207,12 +208,16 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                         ? <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceSession}</span>
                         : record.source !== ''
                           ? (record.source.includes('/') || record.source.includes('\\')
-                            ? (
-                              <span className="wk-meta wk-cultivation-source">
-                                <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
-                                <PathLabel path={record.source} />
-                              </span>
-                            )
+                            ? (() => {
+                                const { path, note } = splitSourcePathAndNote(record.source)
+                                return (
+                                  <span className="wk-meta wk-cultivation-source">
+                                    <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
+                                    <PathLabel path={path} />
+                                    {note !== null && <span className="wk-cultivation-source-note">{note}</span>}
+                                  </span>
+                                )
+                              })()
                             : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
                           : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceMissing}</span>}
                     {stampOf(record.id) !== null && <span className="wk-meta">{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}

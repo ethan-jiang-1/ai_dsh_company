@@ -55,6 +55,7 @@ export interface SessionsStoreLike {
   readonly byId?: Readonly<Record<string, (CatalogChildSummaryLike & {
     readonly projectionValues?: {
       readonly agentPreset?: string | null
+      readonly agentTeam?: TeamViewLike
       readonly subagentCatalog?: readonly SubagentCatalogMemberLike[]
       readonly companyDelegationTerminal?: { readonly lastTurnEnd?: string }
     }
@@ -121,7 +122,9 @@ export function useCompanyData(
 
   // team 态：Lead 会话的 Host 投影（0.2.2 任务板来自 agentTeam，名册来自 subagentCatalog v3 + byId）。
   const lead = leadOf(sessionId)
-  const projection = useSessions((state) => state.projectionsBySession[lead]?.values.agentTeam)
+  const projection = useSessions(
+    (state) => state.projectionsBySession[lead]?.values.agentTeam ?? state.byId?.[lead]?.projectionValues?.agentTeam,
+  )
   const leadCatalog = useSessions(
     (state) => state.projectionsBySession[lead]?.values.subagentCatalog ?? state.byId?.[lead]?.projectionValues?.subagentCatalog,
   )

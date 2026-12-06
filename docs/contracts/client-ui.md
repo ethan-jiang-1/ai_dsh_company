@@ -35,8 +35,8 @@
 - **现存红区外挂与退役条件**：
   - `ux/workshop-sessions.ts`（动态 `<style>` + `localStorage` 藏工坊行）：退役 = 上游支持隐藏/ephemeral 内嵌会话。
   - `ui/Brand.tsx` + `ui/styles.ts`（`:has() + span` 藏标语）：退役 = 上游供 `hero.brand.subtitle` 槽。
-  - `ui/styles.ts`（藏 `ContextMeter`/`_triggerEffort`，零 `!important`）：退役 = 上游暴露配置/槽位。
-  - **client 降级（BUG-569..573）**：`wiring/` 四模块 + 窄屏块（[Note](../../notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md)）。
+  - `ui/styles.ts`（按 `[data-conversation-content][data-company-role]` 面板隔离藏 `ContextMeter`/`_triggerEffort`，零 `!important`）：退役 = 上游暴露配置/槽位。
+  - **client 降级（BUG-569/570/572/573；BUG-571 已随 0.2.2 Grid 原生响应退役）**：`wiring/` 四模块（[Note](../../notes/implemented/bug-fix/2026-12-05-vendor-client-gap-degradations.md)）。
 - **滚动与隔离**：`[role="tablist"]` 禁自设 `overflow-x: auto`，须用 `.wk-tablist-scroll` 包裹；会话隔离判据见 [Note](../../notes/implemented/architecture/2026-12-05-company-view-isolation-lineage-and-workspace.md)。
 - **设计语言**：禁 `dockkit-float` 穿透、藏输入框、培养/策略 `useSyncExternalStore`、裸 hex/`--dsw-alias-bg-layer-2`/`<select>`/未令牌圆角，守 `0.5px` 边框与 `<= 500` 字重（[ui-defense](../../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md) · [6 轴 DoD](../../.agents/skills/company-ui-change-definition/SKILL.md)）。
 

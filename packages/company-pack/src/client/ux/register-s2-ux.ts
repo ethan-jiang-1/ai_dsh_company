@@ -41,8 +41,9 @@ export interface WaveS2Deps {
 
 export const S2_GUIDE_SLOT_ID = 'company-guide-hub'
 
+const EMPTY_ATTENTION_ITEMS: readonly Pick<AttentionItem, 'kind'>[] = []
 const EMPTY_ATTENTION_OBSERVABLE: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> = {
-  getSnapshot: () => [],
+  getSnapshot: () => EMPTY_ATTENTION_ITEMS,
   subscribe: () => () => {},
 }
 
@@ -88,7 +89,7 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
     )
   })
 
-  ctx.inject(['slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
+  ctx.inject(['slots', 'sidebarRight', 'sidebarRightTabs', 'sessions'], (scoped) => {
     const guideEntries = {
       getSnapshot: () => scoped.sidebarRightTabs.guide(),
       subscribe: (listener: () => void) => scoped.sidebarRightTabs.subscribe(listener),
@@ -104,7 +105,15 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
         name: 'sidebar.right.tab.guide',
         id: S2_GUIDE_SLOT_ID,
         priority: 0,
-        select: () => true,
+        // 仅命中公司会话：非公司 standard 会话与内嵌培养工坊返回 null（DSH chain 槽仅认 null 为放弃，见 scoped-slots.tsx:1474），
+        // 让渡给 DSH 0.2.2 原生 GuideBody（含快捷键/固定项/More 卡片；BUG-593）。
+        select: () => {
+          const sid = scoped.sidebarRight.mounted.getSnapshot()
+          if (sid === undefined) return true
+          if (isEmbeddedWorkshopSession(sid)) return null
+          const preset = readPresetOf(scoped.sessions.list, sid)
+          return preset === null || isRoleId(preset) ? true : null
+        },
         inject: () => ({
           hooks: {
             guideEntries,

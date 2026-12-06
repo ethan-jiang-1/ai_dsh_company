@@ -697,27 +697,53 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(findHubHeaderShrinkViolations(STYLES)).toEqual([])
   })
 
-  it('V6.5 Slice 1 红区外挂守卫：ContextMeter 与 triggerEffort 隐藏严格作用域收窄且零 !important', () => {
+  // 负例留证 日期：2026-12-07：BUG-587 —— ContextMeter 与 triggerEffort 规则使用全局 :root[data-wk-role] ⇒ 分屏里并排打开的非公司 standard 会话也被隐藏原生输入框控件；本用例红；改为按会话面板 [data-conversation-content] 作用域后绿。
+  it('BUG-587：ContextMeter 与 triggerEffort 隐藏严格按会话面板 [data-conversation-content] 隔离（禁止全局 :root[data-wk-role] 泄漏到分屏 standard 会话）', () => {
     const parsed = rules(STYLES)
-    const assertCompanyScoped = (rule: { readonly full: string; readonly body: string } | undefined, label: string): void => {
+    const assertPaneScoped = (rule: { readonly full: string; readonly body: string } | undefined, label: string): void => {
       expect(rule, `缺少 ${label} 红区窄边界规则`).toBeDefined()
       const branches = rule!.full.split(',').map(s => s.trim()).filter(Boolean)
       expect(branches.length).toBeGreaterThanOrEqual(2)
       for (const branch of branches) {
+        expect(branch.startsWith(':root[data-wk-role]'), `${label} 禁止使用全局 :root[data-wk-role]（会污染分屏 standard 会话）：${branch}`).toBe(false)
         expect(
-          branch.startsWith(':root[data-wk-role] ')
-          || branch.startsWith(':root:has([data-company-preset-seat] [data-wk-role]) ')
+          branch.startsWith('[data-conversation-content][data-company-role] ')
           || branch.startsWith('[data-conversation-content]:has([data-company-preset-seat] [data-wk-role]) '),
-          `${label} 选择器分支未收窄到公司角色作用域：${branch}`,
+          `${label} 选择器分支未收窄到会话面板作用域：${branch}`,
         ).toBe(true)
       }
       expect(rule!.body).toMatch(/\bdisplay:\s*none\b/)
       expect(rule!.body).not.toMatch(/!\s*important\b/i)
     }
     const meterRule = parsed.find(r => r.full.includes("[data-composer-dock] > span:has(> button[aria-haspopup='dialog'])"))
-    assertCompanyScoped(meterRule, 'ContextMeter')
+    assertPaneScoped(meterRule, 'ContextMeter')
 
     const effortRule = parsed.find(r => r.full.includes("span[class*='_triggerEffort']"))
-    assertCompanyScoped(effortRule, 'ModelSelect triggerEffort')
+    assertPaneScoped(effortRule, 'ModelSelect triggerEffort')
+  })
+
+  // 负例留证 日期：2026-12-07：BUG-588 / BUG-590 / BUG-591 —— 540px 容器隐藏整块 .wk-preset-header-label、.wk-turn-tail 缺窄容器查询与按钮禁折行、.wk-cultivation-source 缺 flex-wrap ⇒ 展开右栏丢角色标、窄分屏按钮竖排成单字列、培养来源路径被压成无法辨认；本用例红；逐项修齐后绿。
+  it('BUG-588 / BUG-590 / BUG-591：窄容器保留顶栏角色徽标、回尾卡禁按钮单字竖排、培养来源行允许折行', () => {
+    const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
+    const parsed = rules(STYLES)
+
+    // BUG-588: @container (max-width: 540px) only collapses .wk-preset-header-text, NOT .wk-preset-header-label
+    const c540Match = /@container\s*\(max-width:\s*540px\)\s*\{([\s\S]*?)\n\}/.exec(css)
+    expect(c540Match, '缺少 @container (max-width: 540px) 规则').not.toBeNull()
+    expect(c540Match![1]).not.toMatch(/\.wk-preset-header-label\s*\{[^}]*display:\s*none/)
+    expect(c540Match![1]).toMatch(/\.wk-preset-header-text\s*\{[^}]*display:\s*none/)
+
+    // BUG-590: .wk-turn-tail container-type + non-wrapping action buttons + narrow container collapse
+    const turnTail = parsed.find(r => r.selector === '.wk-turn-tail')
+    expect(turnTail?.body).toContain('container-type: inline-size')
+    const turnTailActions = parsed.find(r => r.selector === '.wk-turn-tail-actions')
+    expect(turnTailActions?.body).toContain('flex-wrap: wrap')
+    const turnTailBtn = parsed.find(r => r.selector === '.wk-turn-tail-actions button')
+    expect(turnTailBtn?.body).toContain('white-space: nowrap')
+    expect(css).toMatch(/@container\s*\(max-width:\s*280px\)\s*\{[\s\S]*?\.wk-turn-tail-tile/)
+
+    // BUG-591: .wk-cultivation-source wraps so PathLabel is never crushed to ~16px
+    const sourceRow = parsed.find(r => r.selector === '.wk-cultivation-source')
+    expect(sourceRow?.body).toContain('flex-wrap: wrap')
   })
 })

@@ -1,3 +1,5 @@
+import { isRoleId } from '../../lib/shared/role-copy.ts'
+
 /**
  * 本包 client 面的样式表：每次挂载注入自有 `<style>`，随 fiber dispose 移除。
  *
@@ -1486,13 +1488,23 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 }
 .wk-cultivation-source {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  row-gap: 2px;
+  column-gap: 4px;
   min-width: 0;
   max-width: 100%;
 }
 .wk-cultivation-source > span:first-child {
   flex: none;
+  white-space: nowrap;
+}
+.wk-cultivation-source > :nth-child(2) {
+  min-width: 0;
+  max-width: 100%;
+}
+.wk-cultivation-source-note {
+  color: var(--dsw-alias-label-secondary);
   white-space: nowrap;
 }
 @media (max-width: 820px) {
@@ -1525,6 +1537,9 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
   margin-top: 10px;
   padding: 10px 12px;
   border: 0.5px solid var(--dsw-alias-border-l2);
@@ -1581,8 +1596,25 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 }
 .wk-turn-tail-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+}
+.wk-turn-tail-actions button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@container (max-width: 280px) {
+  .wk-turn-tail-tile {
+    display: none;
+  }
+  .wk-turn-tail-main {
+    flex-basis: 100%;
+  }
+  .wk-turn-tail-actions {
+    width: 100%;
+  }
 }
 .wk-role-chip-wrap {
   display: inline-flex;
@@ -2072,39 +2104,7 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: inline-flex;
 }
 
-/* BUG-571：390px 下设置弹窗两栏不塌，内容列只剩 154px（一字一行）。
-   窄视口改单列：导航压到顶部成横向条，内容列吃满面板（390 下 342px，正文内宽 310px）。 */
-@media (max-width: 480px) {
-  [data-shortcut-modal='settings'] {
-    flex-direction: column;
-    width: calc(100vw - 24px);
-    height: min(calc(100vh - 24px), 800px);
-  }
-  [data-shortcut-modal='settings'] > nav {
-    flex: none;
-    width: 100%;
-    padding: 10px 8px 0;
-    gap: 8px;
-  }
-  [data-shortcut-modal='settings'] > nav > div:last-child {
-    flex-direction: row;
-    gap: 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  [data-shortcut-modal='settings'] > nav button {
-    flex: none;
-    height: 36px;
-    padding: 6px 12px;
-  }
-  [data-shortcut-modal='settings'] > nav + div {
-    flex: 1;
-    min-height: 0;
-  }
-  [data-shortcut-modal='settings'] > nav + div > div:last-child {
-    padding: 0 16px 16px;
-  }
-}
+/* BUG-586：0.2.2 ui-settings-general 已重写为 4-child CSS Grid 并自带 <=767px 响应式导航，退役 0.2.1 遗留的 BUG-571 覆写。 */
 
 /* 精选公司角色选择器（ui-slots priority: -1 遮蔽接管 conversation.hero.agentPreset / header / settings） */
 .wk-preset-menu-anchor {
@@ -2205,6 +2205,9 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 }
 @container (max-width: 540px) {
   .wk-preset-header-label {
+    padding: 0 4px;
+  }
+  .wk-preset-header-text {
     display: none;
   }
 }
@@ -3224,20 +3227,50 @@ details[open] > .wk-ops-details-summary::before {
   gap: 8px;
 }
 
-/* 红区外挂登记（V6.5 Slice 1，详见 docs/contracts/client-ui.md §3）：
+/* 红区外挂登记（V6.5 Slice 1 + BUG-587，详见 docs/contracts/client-ui.md §3）：
  * ① 隐藏公司会话底部 ContextMeter token 占比环；
  * ② 隐藏 ModelSelect 按钮外置英文思考力度尾标（点击展开后的二级「模型/思考力度」选单保持完整可用）。
- * 作用域收窄到公司角色会话与 Hero 选座，绝不泄漏到非公司 standard 会话。
+ * 作用域严格收窄到单个公司会话面板 [data-conversation-content]，绝不经 :root[data-wk-role] 泄漏到分屏 standard 会话。
  * 退役条件：上游为 ContextMeter 与 ModelSelect.triggerEffort 提供官方配置开关或槽位遮蔽。 */
-:root[data-wk-role] [data-composer-dock] > span:has(> button[aria-haspopup='dialog']),
+[data-conversation-content][data-company-role] [data-composer-dock] > span:has(> button[aria-haspopup='dialog']),
 [data-conversation-content]:has([data-company-preset-seat] [data-wk-role]) [data-composer-dock] > span:has(> button[aria-haspopup='dialog']) {
   display: none;
 }
-:root[data-wk-role] [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'],
+[data-conversation-content][data-company-role] [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'],
 [data-conversation-content]:has([data-company-preset-seat] [data-wk-role]) [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'] {
   display: none;
 }
 `
+
+/**
+ * 将单个会话面板 `[data-conversation-content][data-conversation-session]` 与公司角色绑定（BUG-587），
+ * 取代全局 `:root[data-wk-role]`，避免分屏中的非公司 `standard` 会话被公司级 CSS 误伤。
+ */
+export function syncConversationPaneRole(
+  sessionId: string,
+  role: string | null | undefined,
+  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
+): void {
+  if (!doc || sessionId === '') return
+  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-conversation-content][data-conversation-session]'))) {
+    if (el.getAttribute('data-conversation-session') !== sessionId) continue
+    if (typeof role === 'string' && isRoleId(role)) {
+      el.dataset.companyRole = role
+    } else {
+      delete el.dataset.companyRole
+    }
+  }
+}
+
+/** 清理全部会话面板上的 `data-company-role` 标记（插件卸载/HMR dispose 时调用）。 */
+export function clearConversationPaneRoles(
+  doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
+): void {
+  if (doc === undefined) return
+  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('[data-conversation-content][data-company-role]'))) {
+    delete el.dataset.companyRole
+  }
+}
 
 
 /**

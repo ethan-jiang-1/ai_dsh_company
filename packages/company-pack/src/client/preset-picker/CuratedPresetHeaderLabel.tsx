@@ -7,6 +7,7 @@ import { IconAgentPresetOutlineRegular } from '@deepseek-ai/dsh-client-ui-primit
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { COMPANY_NS } from '../locales.ts'
+import { syncConversationPaneRole } from '../ui/styles.ts'
 import type { CuratedPresetHeaderLabelInjected } from './types.ts'
 
 export type CuratedPresetHeaderLabelProps =
@@ -42,6 +43,10 @@ export function CuratedPresetHeaderLabel({
     }
   }, [preset, load])
 
+  useEffect(() => {
+    syncConversationPaneRole(String(sessionId), preset)
+  }, [sessionId, preset])
+
   if (preset === undefined) return null
 
   const display = resolveDisplay(preset, allById()[preset])
@@ -49,6 +54,7 @@ export function CuratedPresetHeaderLabel({
     <span
       className="wk-preset-header-label"
       data-company-preset-header={preset}
+      aria-label={display.name}
       title={display.description ?? t('presetPicker.headerHint')}
     >
       {display.badge === undefined

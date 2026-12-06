@@ -20,6 +20,7 @@ import {
   type HuddleRibbonProps,
 } from '../../../packages/company-pack/src/client/ux/huddle-ribbon.tsx'
 import { S1_CLIENT_SURFACE_IDS } from '../../../packages/company-pack/src/client/ux/register-s1-ux.ts'
+import { clearConversationPaneRoles, syncConversationPaneRole } from '../../../packages/company-pack/src/client/ui/styles.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
@@ -262,5 +263,120 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(formatElapsedTimer(0, 10_000)).toBeNull()
     expect(formatElapsedTimer(1_000, 1_000)).toBe('0:00')
     expect(formatElapsedTimer(1_000, 66_000)).toBe('1:05')
+  })
+
+  // 负例留证 日期：2026-12-07：BUG-583 —— HuddleRibbon 未结合 byId 子会话真实 running/terminal 校核过期 pulse.activeDelegations/activeSince ⇒ 历史已中断子会话仍永续显示「1 位高管推进中」与狂飙计时器；本用例红；校核 byId 后转为阻塞警示并停表（全完成则隐身）即绿。
+  it('BUG-583：byId 子会话已 interrupted 或 completed 时不再信任过期 pulse.activeDelegations 与计时器', async () => {
+    const expanded = makeSnapshot(false)
+    const openLiveDesk = vi.fn()
+    const { harness } = await createRibbonHarness(expanded, openLiveDesk)
+    const rt = harness.runtime
+
+    const sInterruptedLead = SessionId('s-ribbon-stale-interrupted')
+    const cVpeng = SessionId('c-vpeng-interrupted')
+    const cCmo = SessionId('c-cmo-done')
+    await rt.sessions.add({ id: cVpeng, summary: { blank: false, title: 'VP-Eng', parentId: sInterruptedLead, running: false } })
+    await rt.sessions.add({ id: cCmo, summary: { blank: false, title: 'CMO', parentId: sInterruptedLead, running: false } })
+    const refInterrupted = await seedTestSession(rt, sInterruptedLead, {
+      blank: false,
+      title: '委派 CMO 起草 MRD 并评审',
+      preset: 'ceo',
+      pulse: {
+        revision: 3,
+        pendingSignoffs: 0,
+        activeDelegations: 1,
+        delegationCount: 2,
+        signoffCount: 0,
+        presentedCount: 0,
+        activeSince: Date.now() - 136_000_000,
+        seats: [
+          { id: 'c-vpeng-interrupted', childSessionId: 'c-vpeng-interrupted', roleId: 'vp-eng', status: 'running', mode: 'continuable' },
+          { id: 'c-cmo-done', childSessionId: 'c-cmo-done', roleId: 'cmo', status: 'done', mode: 'continuable' },
+        ],
+      },
+    })
+    await act(async () => {
+      rt.sessions.list.update((draft) => {
+        const vpengProj: Record<string, unknown> = { agentPreset: 'vp-eng', companyDelegationTerminal: { lastTurnEnd: 'interrupted' } }
+        const cmoProj: Record<string, unknown> = { agentPreset: 'cmo', companyDelegationTerminal: { lastTurnEnd: 'completed' } }
+        draft.byId[cVpeng] = {
+          ...draft.byId[cVpeng]!,
+          parentId: sInterruptedLead,
+          running: false,
+          projectionValues: vpengProj,
+        }
+        draft.byId[cCmo] = {
+          ...draft.byId[cCmo]!,
+          parentId: sInterruptedLead,
+          running: false,
+          projectionValues: cmoProj,
+        }
+      })
+    })
+
+    const vInterrupted = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sInterruptedLead), { session: refInterrupted })
+    const ribbon = vInterrupted.container.querySelector('[data-company-huddle-ribbon]')
+    expect(ribbon).not.toBeNull()
+    expect(ribbon?.textContent).toContain('协同推进遇阻')
+    expect(ribbon?.textContent).toContain('1 位高管遇阻')
+    expect(ribbon?.textContent).not.toContain('推进中')
+    expect(vInterrupted.container.querySelector('[data-huddle-elapsed]')).toBeNull()
+
+    // 若所有子会话均已完成且无待拍板，丝带应彻底隐身
+    const sAllDone = SessionId('s-ribbon-stale-done')
+    const cDoneOnly = SessionId('c-done-only')
+    await rt.sessions.add({ id: cDoneOnly, summary: { blank: false, title: 'CFO', parentId: sAllDone, running: false } })
+    const refDone = await seedTestSession(rt, sAllDone, {
+      blank: false,
+      title: '已完成委派',
+      preset: 'ceo',
+      pulse: {
+        revision: 2,
+        pendingSignoffs: 0,
+        activeDelegations: 1,
+        delegationCount: 1,
+        activeSince: Date.now() - 9_000_000,
+        seats: [
+          { id: 'c-done-only', childSessionId: 'c-done-only', roleId: 'cfo', status: 'running', mode: 'continuable' },
+        ],
+      },
+    })
+    await act(async () => {
+      rt.sessions.list.update((draft) => {
+        const cfoProj: Record<string, unknown> = { agentPreset: 'cfo', companyDelegationTerminal: { lastTurnEnd: 'completed' } }
+        draft.byId[cDoneOnly] = {
+          ...draft.byId[cDoneOnly]!,
+          parentId: sAllDone,
+          running: false,
+          projectionValues: cfoProj,
+        }
+      })
+    })
+    const vDone = rt.renderSlot('conversation.input.dock', makeInputZone(rt, sAllDone), { session: refDone })
+    expect(vDone.container.querySelector('[data-company-huddle-ribbon]')).toBeNull()
+  })
+
+  // 负例留证 日期：2026-12-07：BUG-587 —— syncConversationPaneRole 必须仅给公司会话面板打 data-company-role，同屏分屏 standard 会话不得被标记，dispose 时全量清理。
+  it('BUG-587：syncConversationPaneRole 仅标记公司会话面板、不触碰分屏 standard 面板且 clearConversationPaneRoles 彻底清理', () => {
+    const ceoPane = document.createElement('div')
+    ceoPane.setAttribute('data-conversation-content', '')
+    ceoPane.setAttribute('data-conversation-session', 's-ceo-pane')
+    const stdPane = document.createElement('div')
+    stdPane.setAttribute('data-conversation-content', '')
+    stdPane.setAttribute('data-conversation-session', 's-std-pane')
+    document.body.append(ceoPane, stdPane)
+    try {
+      syncConversationPaneRole('s-ceo-pane', 'ceo', document)
+      syncConversationPaneRole('s-std-pane', 'standard', document)
+      expect(ceoPane.getAttribute('data-company-role')).toBe('ceo')
+      expect(stdPane.getAttribute('data-company-role')).toBeNull()
+
+      clearConversationPaneRoles(document)
+      expect(ceoPane.getAttribute('data-company-role')).toBeNull()
+      expect(stdPane.getAttribute('data-company-role')).toBeNull()
+    } finally {
+      ceoPane.remove()
+      stdPane.remove()
+    }
   })
 })

@@ -141,6 +141,25 @@ describe('Brand', () => {
     expect(css).toMatch(/\.wk-sidebar-brand-name\s*\{[^}]*white-space:\s*nowrap/s)
     expect(css).toContain("[data-slot='sidebar.brand.name']")
   })
+
+  // 负例留证 日期：2026-12-07：BUG-592 —— parseCompanyIdentity 仅认 YAML `---` frontmatter ⇒ 旧版中文键值对 company.md 返回 null 导致身份仓退回空身份且 Day 0 软提示永远不亮；本用例红；兼容旧版中文键值对后绿。
+  it('BUG-592：parseCompanyIdentity 兼容旧版中文键值对 company.md 并保留坏引号 fail-closed', () => {
+    const legacy = [
+      '# 公司身份（部署配置——出厂样例）',
+      '',
+      '公司名: 梦之队（样例）',
+      '产品名: DSH 梦之队',
+      '样例: true',
+    ].join('\n')
+    expect(parseCompanyIdentity(legacy)).toEqual({
+      company: '梦之队（样例）',
+      productName: 'DSH 梦之队',
+      productType: '',
+      timeZone: '',
+      sample: true,
+    })
+    expect(parseCompanyIdentity('公司名: \'未闭合引号\n')).toBeNull()
+  })
 })
 
 describe.each(ids)('品牌跟随部署身份：%s', (id) => {

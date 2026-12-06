@@ -5,6 +5,7 @@
  * 客户端通过 `remote.workspaceFiles` 读一次身份文件，解析 frontmatter 后广播给订阅者。
  * 失败（无 workspace/会话/文件）保持出厂词标，不阻塞渲染。
  */
+import { isSampleFlag, parseLegacyCharterFields } from '../../lib/company/charter-docs.ts'
 import { yamlScalarOrProblem } from '../../lib/docs/yaml-scalar.ts'
 import { createScopedStore, type ClientScopeKeyInput } from './scoped-store.ts'
 
@@ -43,20 +44,26 @@ export type CompanyIdentityReadResult =
  */
 export function parseCompanyIdentity(text: string | null): CompanyIdentity | null {
   if (text === null) return null
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  if (match === null) return null
+  const trimmed = text.trimStart()
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(trimmed)
   const fields: Record<string, string> = {}
-  for (const line of (match[1] ?? '').split('\n')) {
-    const field = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line.trim())
-    if (field === null) continue
-    const read = yamlScalarOrProblem(field[2] ?? '')
-    // 坏引号 = 身份文件坏形状：不出带引号的品牌名（BUG-368），整份身份作废并保留出厂词标。
-    if (read.problem !== null) return null
-    fields[field[1] ?? ''] = read.value.startsWith('<') && read.value.endsWith('>') ? '' : read.value
+  if (match !== null) {
+    for (const line of (match[1] ?? '').split('\n')) {
+      const field = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line.trim())
+      if (field === null) continue
+      const read = yamlScalarOrProblem(field[2] ?? '')
+      // 坏引号 = 身份文件坏形状：不出带引号的品牌名（BUG-368），整份身份作废并保留出厂词标。
+      if (read.problem !== null) return null
+      fields[field[1] ?? ''] = read.value.startsWith('<') && read.value.endsWith('>') ? '' : read.value
+    }
+  } else {
+    const legacy = parseLegacyCharterFields(text, { strictScalar: true })
+    if (legacy === null) return null
+    for (const [k, v] of legacy.entries()) fields[k] = v
   }
   const company = fields.company ?? ''
   if (company === '') return null
-  const isSample = fields.sample?.trim().toLowerCase() === 'true'
+  const isSample = isSampleFlag(fields.sample)
   return {
     company,
     productName: fields.productName ?? '',

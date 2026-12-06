@@ -16,7 +16,7 @@ import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyIdentity } from '../data/company-identity.ts'
 import { parseCatalog, type DeliverablesCatalogEntry } from '../data/deliverables-index.ts'
 import { CATALOG_READ_LIMIT } from '../data/read-limits.ts'
-import { readCompanyPulse } from '../data/workspace-text.ts'
+import { mergeSessionProjectionValues, readCompanyPulse } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import type { HqSection } from './company-hq.tsx'
 import type { SplitPresetId } from './company-triggers-shortcuts.ts'
@@ -100,9 +100,7 @@ type GuideSessionValues = {
 function CompanyGuideWithSessions(props: CompanyGuideHubProps): ReactNode {
   const liveValues = props.useSessions(s => (props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values))
   const summaryValues = props.useSessions(s => (props.sessionId === undefined ? undefined : s.byId?.[props.sessionId]?.projectionValues))
-  const values = liveValues === undefined && summaryValues === undefined
-    ? undefined
-    : { ...summaryValues, ...liveValues }
+  const values = mergeSessionProjectionValues(liveValues, summaryValues)
   return <CompanyGuideBody {...props} sessionValues={values} />
 }
 
@@ -189,7 +187,9 @@ function CompanyGuideBody({
   const { company, upstream } = partitionGuideEntries(entries)
 
   const openEntry = (kind: string): void => {
+    // 对齐 DSH 0.2.2 GuideBody.tsx：目标页签若已在同栏打开被 reveal，须紧随 close() 关闭引导页签防残留僵尸页签（BUG-593）。
     tab.actions.openTab(kind, { replaceTab: true })
+    tab.actions.close?.()
   }
 
   // 非公司 standard 会话与内嵌培养工坊：完全不泄漏公司语义，仅透传上游原生工具入口。
@@ -304,6 +304,7 @@ function CompanyGuideBody({
                   onClick={() => {
                     if (sessionId !== undefined && openFinal !== undefined) {
                       openFinal(sessionId, item.path)
+                      tab.actions.close?.()
                     } else {
                       openEntry('company-archive')
                     }

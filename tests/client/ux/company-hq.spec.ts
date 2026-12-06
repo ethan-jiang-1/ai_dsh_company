@@ -2600,4 +2600,96 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await act(async () => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 日期：2026-12-07：BUG-594 —— 从会话工具栏点击 StrategyButton 打开 HQ 时未把 [data-hq-strategy-section] 滚入视口 ⇒ 策略面板被压在底牌与红线卡片之下首屏不可见；本用例红；补齐 focusTarget 锚点滚动后绿。
+  // 负例留证 日期：2026-12-07：BUG-595 —— HqCultivationWorkshop 只读横幅点「新开高管会话」未透传 primaryWorkspaceId ⇒ 多工作区下在错误工作区建会；本用例红；透传 primaryWorkspaceId 后绿。
+  it('BUG-594 & BUG-595：策略入口打开 HQ 自动滚到 [data-hq-strategy-section]，培养工坊新开高管会话透传 primaryWorkspaceId', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const startRoleSession = vi.fn()
+    const scrollIntoView = vi.fn()
+    const sessionsState = {
+      byId: {
+        'lead-ws2': {
+          id: 'lead-ws2' as SessionId,
+          origin: 'human',
+          cwd: '/ws/beta',
+          updatedAt: 500,
+          title: 'Beta Launch',
+          retainedBy: { mainView: 1 },
+          projectionValues: { agentPreset: 'ceo' },
+        },
+      },
+      projectionsBySession: {
+        'lead-ws2': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    const useWorkspaces = <S,>(sel: (s: {
+      readonly archivedSessionIds: readonly SessionId[]
+      readonly items: readonly { readonly workspaceId: string; readonly sessionIds: readonly string[] }[]
+    }) => S): S => sel({
+      archivedSessionIds: [],
+      items: [{ workspaceId: 'ws-beta', sessionIds: ['lead-ws2'] }],
+    })
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const renderSection = async (sec: HqSection, cultRole: 'cfo' | null = null) => {
+      hqStore.select(sec)
+      hqStore.selectCultivationRole(cultRole)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: <S,>(sel: (v: HqSection) => S) => sel(hqStore.store.getSnapshot()),
+          useCultivationRole: <S,>(sel: (v: 'cfo' | null) => S) => sel(hqStore.cultivationRole.getSnapshot() as 'cfo' | null),
+          useHqFocus: (sel) => sel(hqStore.focusTarget.getSnapshot()),
+          clearHqFocus: () => { hqStore.clearFocus() },
+          useWorkspaces,
+          useAttentionItems: <S,>(sel: (v: readonly unknown[]) => S) => sel([]),
+          selectSection: (s: HqSection) => { hqStore.select(s) },
+          selectCultivationRole: (r: Parameters<typeof hqStore.selectCultivationRole>[0]) => { hqStore.selectCultivationRole(r) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          startRoleSession,
+          useSessions: <S,>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          renderSlot: () => null,
+          SessionProvider: passthroughSessionProvider,
+        })))
+      })
+    }
+
+    // BUG-594: requesting focus on 'strategy-panel' scrolls [data-hq-strategy-section] into view
+    await renderSection('strategy')
+    const strategySec = host.querySelector('[data-hq-strategy-section]') as HTMLElement | null
+    expect(strategySec).not.toBeNull()
+    strategySec!.scrollIntoView = scrollIntoView
+    hqStore.requestFocus?.('strategy-panel')
+    await renderSection('strategy')
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+
+    // BUG-595: HqCultivationWorkshop read-only startRoleSession forwards primaryWorkspaceId ('ws-beta')
+    await renderSection('cultivation', 'cfo')
+    const startBtn = [...host.querySelectorAll('[data-hq-cultivation-readonly] button')][0] as HTMLButtonElement | undefined
+    expect(startBtn).toBeDefined()
+    await act(async () => { startBtn!.click() })
+    expect(startRoleSession).toHaveBeenCalledWith('cfo', 'ws-beta')
+
+    await act(async () => { root.unmount() })
+    host.remove()
+  })
 })

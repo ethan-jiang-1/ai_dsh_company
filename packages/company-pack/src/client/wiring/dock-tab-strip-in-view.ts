@@ -36,8 +36,23 @@ export interface ChipGeometry {
  * @returns 需要写入的 `scrollLeft`，或 `undefined`（不动）。
  */
 export function activeChipScroll(strip: StripGeometry, chip: ChipGeometry, fade: number = TAB_STRIP_FADE): number | undefined {
-  if (chip.left < strip.stripLeft) return strip.scrollLeft + (chip.left - strip.stripLeft) - fade
-  if (chip.right > strip.stripRight) return strip.scrollLeft + (chip.right - strip.stripRight) + fade
+  const stripWidth = strip.stripRight - strip.stripLeft
+  const chipWidth = chip.right - chip.left
+  // 窄分屏容器比活动页签更窄时（BUG-589）：只对齐左缘，绝不向右拉动把页签首字推出左界。
+  if (chipWidth >= stripWidth) {
+    if (Math.abs(chip.left - strip.stripLeft) < 0.5) return undefined
+    return Math.max(0, strip.scrollLeft + (chip.left - strip.stripLeft))
+  }
+  if (chip.left < strip.stripLeft) {
+    const raw = strip.scrollLeft + (chip.left - strip.stripLeft) - fade
+    const minWithoutRightClip = strip.scrollLeft + (chip.right - strip.stripRight)
+    return Math.max(raw, minWithoutRightClip)
+  }
+  if (chip.right > strip.stripRight) {
+    const raw = strip.scrollLeft + (chip.right - strip.stripRight) + fade
+    const maxWithoutLeftClip = strip.scrollLeft + (chip.left - strip.stripLeft)
+    return Math.min(raw, maxWithoutLeftClip)
+  }
   return undefined
 }
 

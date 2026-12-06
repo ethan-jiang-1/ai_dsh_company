@@ -22,6 +22,18 @@ function recordKindLabel(record: CultivationRecord, roleLabel: (role: string) =>
   return readOnlyRole ? copy.inboxCorrectionHumanReadOnly : copy.inboxCorrectionHuman
 }
 
+/**
+ * 拆离来源路径末尾的括号注释（如 `.dsh-company/.../cmo.md (审阅稿)` 或 `（审阅稿）`），
+ * 避免 `PathLabel` 在窄列把注释当文件名尾段裁掉真实文件名（BUG-591）。
+ */
+export function splitSourcePathAndNote(source: string): { readonly path: string; readonly note: string | null } {
+  const match = /^(.*?)\s*([（(][^()（）]+[)）])$/.exec(source.trim())
+  if (match === null) return { path: source, note: null }
+  const cleanPath = match[1]!.trim()
+  if (cleanPath === '') return { path: source, note: null }
+  return { path: cleanPath, note: match[2]! }
+}
+
 function recordProvenance(record: CultivationRecord, roleLabel: (role: string) => string, copy: CultivationCopyTable): string {
   const proposer = record.proposerKind === 'agent' ? copy.inboxProposerAgent(roleLabel(record.proposerRole)) : copy.inboxProposerHuman(roleLabel(record.proposerRole))
   return copy.inboxProvenance(proposer, roleLabel(record.targetRole))
@@ -132,13 +144,15 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           && !isInSessionSource(record.source)
                           && (record.source.includes('/') || record.source.includes('\\'))
                         if (isPathSource) {
+                          const { path, note } = splitSourcePathAndNote(record.source)
                           return (
                             <span className="wk-meta wk-cultivation-source">
                               <span>
                                 {stamp === null ? '' : `${CULTIVATION_COPY.inboxStamp(String(stamp))} · `}
                                 {CULTIVATION_COPY.inboxSourcePrefix}
                               </span>
-                              <PathLabel path={record.source} />
+                              <PathLabel path={path} />
+                              {note !== null && <span className="wk-cultivation-source-note">{note}</span>}
                             </span>
                           )
                         }

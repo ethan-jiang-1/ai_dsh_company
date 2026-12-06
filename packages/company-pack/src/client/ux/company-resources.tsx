@@ -857,7 +857,7 @@ export function MotionDossierTab({
 }
 
 export interface RoleProfileInjected {
-  readonly startRoleSession: (roleId: RoleId) => void
+  readonly startRoleSession: (roleId: RoleId, sessionId?: SessionId) => void
   readonly openCultivation: (roleId?: RoleId) => void
   readonly openMotion: (sessionId: SessionId, slug: string) => void
 }
@@ -923,7 +923,7 @@ export function RoleProfileTab({
             size="sm"
             variant="primary"
             data-role-start-session=""
-            onClick={() => { startRoleSession(roleId) }}
+            onClick={() => { startRoleSession(roleId, scopedSessionId) }}
           >
             {t('resource.role.startSession')}
           </Button>
@@ -1032,7 +1032,7 @@ export interface CompanyResourcesDeps {
   readonly currentSessionId: () => SessionId | undefined
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openCultivation: (context?: { readonly filePath?: string; readonly roleId?: RoleId }) => void
-  readonly startRoleSession: (roleId: RoleId) => void
+  readonly startRoleSession: (roleId: RoleId, sessionId?: SessionId) => void
   readonly runCheck?: ((sessionId: SessionId, kind: MotionCheckKind, dir: string) => Promise<MotionCheckOutcome>) | undefined
   readonly requestRevision?: ((sessionId: SessionId, prompt: string) => void) | undefined
 }

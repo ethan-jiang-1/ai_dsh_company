@@ -14,7 +14,7 @@ import {
   type HistoryTarget,
   type SessionPageFace,
 } from '../presence/attention-history.ts'
-import { collectNonCompanySessionIds, expandArchivedSessionIds, readCompanyPulse, sessionCwdOf } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, mergeSessionProjectionValues, readCompanyPulse, sessionCwdOf } from '../data/workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */
@@ -162,7 +162,7 @@ function scanPlanFromSnapshot(
   const key = `${targets
     .map((target) => {
       const id = typeof target === 'string' ? target : target.id
-      const values = snapshot.projectionsBySession?.[id]?.values ?? snapshot.byId[id]?.projectionValues
+      const values = mergeSessionProjectionValues(snapshot.projectionsBySession?.[id]?.values, snapshot.byId[id]?.projectionValues)
       return `${id}@${String(readCompanyPulse(values)?.revision ?? 0)}`
     })
     .join('\n')}\n#excl:${excludedSig}`

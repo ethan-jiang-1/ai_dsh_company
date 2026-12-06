@@ -11,11 +11,15 @@
  *
  * Does NOT prove: browser keyboard dispatch across OS IME layouts (covered by `company-triggers-shortcuts.spec.ts`).
  */
+import { act, createElement, useEffect, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { registerWaveS2Ux } from '../../../packages/company-pack/src/client/ux/register-s2-ux.ts'
 import { createHubSubViewStore } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
+import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 
 describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
   it('registers @ role trigger + Alt+Shift+1/2/3 shortcuts and tears all down on dispose() · BUG-549', async () => {
@@ -94,6 +98,117 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
       expect(triggerSources.size).toBe(0)
       expect(fixedShortcuts.size).toBe(0)
       expect(observers.size).toBe(0)
+    } finally {
+      await harness.dispose()
+    }
+  })
+
+  // 负例留证 日期：2026-12-07：BUG-593 —— sidebar.right.tab.guide chain 槽 select 恒返回 true 或返回 false（DSH chain 槽仅认 null 为放弃）⇒ 非公司 standard 会话与内嵌培养工坊被劫持，无法回落 DSH 0.2.2 原生 GuideBody；本用例红；对非公司与工坊会话返回 null 并经真 renderSlotChain 验证回落原生 fallback 后绿。
+  it('BUG-593：sidebar.right.tab.guide chain 槽仅命中公司会话，standard 会话与内嵌培养工坊返回 null 让渡原生 GuideBody', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    try {
+      type GuideTabInfoHook = ReturnType<NonNullable<Parameters<typeof harness.runtime.declare>[0]['sidebar.right.tab.guide']>['inject']['hooks']['tabInfo']>
+      type GuideTabInfoVal = ReturnType<GuideTabInfoHook>
+      const tabInfoStub: Partial<GuideTabInfoVal> = {
+        tab: {
+          id: 'tab-guide' as GuideTabInfoVal['tab']['id'],
+          contentId: 'guide',
+          actions: { openTab: vi.fn(), close: vi.fn() } as Partial<GuideTabInfoVal['tab']['actions']> as GuideTabInfoVal['tab']['actions'],
+        } as Partial<GuideTabInfoVal['tab']> as GuideTabInfoVal['tab'],
+        sidebar: { expanded: true, fullscreen: false } as Partial<GuideTabInfoVal['sidebar']> as GuideTabInfoVal['sidebar'],
+        panel: { id: 'pane-1' as GuideTabInfoVal['panel']['id'], isFloating: false },
+      }
+      const useTabInfoStub: GuideTabInfoHook = () => tabInfoStub as GuideTabInfoVal
+
+      await harness.sessions.add({ id: 's-ceo-g' as SessionId })
+      await harness.setSessionProjection('s-ceo-g' as SessionId, { agentPreset: 'ceo' })
+      await harness.sessions.add({ id: 's-std-g' as SessionId })
+      await harness.setSessionProjection('s-std-g' as SessionId, { agentPreset: 'standard' })
+      await harness.sessions.add({ id: 's-wk-g' as SessionId })
+      await harness.setSessionProjection('s-wk-g' as SessionId, { agentPreset: 'cfo' })
+
+      const refCeo = harness.runtime.sessions.retain('s-ceo-g' as SessionId, { source: 'mainView' })
+      const refStd = harness.runtime.sessions.retain('s-std-g' as SessionId, { source: 'mainView' })
+      const refWk = harness.runtime.sessions.retain('s-wk-g' as SessionId, { source: 'mainView' })
+      let currentRef = refCeo
+      const listeners = new Set<() => void>()
+      const switchSession = async (nextRef: typeof refCeo, nextId: SessionId): Promise<void> => {
+        sidebar.setMounted(nextId)
+        currentRef = nextRef
+        await act(async () => {
+          for (const fn of listeners) fn()
+        })
+      }
+
+      const sidebar = harness.provideSidebarRight({ initialMounted: 's-ceo-g' as SessionId })
+      const provideService = (name: string, impl: object): void => {
+        Reflect.apply(harness.ctx.provide, harness.ctx, [name, impl])
+      }
+      const EMPTY_GUIDE: readonly unknown[] = []
+      provideService('sidebarRightTabs', { guide: () => EMPTY_GUIDE, subscribe: () => () => {} })
+      provideService('inputTriggers', { registerSource: () => () => {} })
+      provideService('shortcuts', { registerFixed: () => () => {}, observeFixedInput: () => () => {} })
+
+      const nativeFallback = createElement('div', { 'data-native-guide-fallback': 'true' }, 'Native GuideBody')
+      await harness.runtime.root.declare(
+        {
+          'sidebar.right.tab.guide': {
+            kind: 'chain',
+            scope: 'session',
+            inject: { hooks: { tabInfo: () => useTabInfoStub } },
+          },
+        },
+        ({ renderSlotChain, SessionProvider }) => {
+          const [, bump] = useState(0)
+          useEffect(() => {
+            const onUpdate = (): void => { bump(v => v + 1) }
+            listeners.add(onUpdate)
+            return () => { listeners.delete(onUpdate) }
+          }, [])
+          return createElement(SessionProvider, {
+            session: currentRef,
+            children: renderSlotChain(
+              'sidebar.right.tab.guide',
+              {},
+              Object.assign({ fallback: nativeFallback }, { hookContext: useTabInfoStub }),
+            ),
+          })
+        },
+      )
+
+      const hubStore = createHubSubViewStore()
+      await harness.mountPlugin((ctx) => {
+        registerWaveS2Ux(ctx, { hubStore })
+      })
+
+      const view = harness.runtime.renderRoot()
+      const entries = harness.ctx.slots.entriesOfSlot('sidebar.right.tab.guide')
+      expect(entries).toHaveLength(1)
+      const guideEntry = entries[0]
+      expect(guideEntry?.select).toBeTypeOf('function')
+      const invokeSelect = (): unknown => Reflect.apply(guideEntry!.select!, undefined, [{}])
+
+      // 1) 公司会话：select 返回 true，真实 renderSlotChain 渲染 CompanyGuideHub（今日案头）
+      expect(invokeSelect()).toBe(true)
+      expect(view.container.querySelector('[data-company-guide]')).not.toBeNull()
+      expect(view.container.querySelector('[data-native-guide-fallback]')).toBeNull()
+
+      // 2) 非公司 standard 会话：select 返回 null（DSH chain 放弃协议），真实 renderSlotChain 回落原生 GuideBody fallback
+      await switchSession(refStd, 's-std-g' as SessionId)
+      expect(invokeSelect()).toBeNull()
+      expect(view.container.querySelector('[data-native-guide-fallback]')).not.toBeNull()
+      expect(view.container.querySelector('[data-company-guide]')).toBeNull()
+
+      // 3) 内嵌培养工坊会话：select 返回 null，真实 renderSlotChain 回落原生 fallback
+      const releaseWorkshop = registerEmbeddedWorkshopSession('s-wk-g' as SessionId)
+      try {
+        await switchSession(refWk, 's-wk-g' as SessionId)
+        expect(invokeSelect()).toBeNull()
+        expect(view.container.querySelector('[data-native-guide-fallback]')).not.toBeNull()
+        expect(view.container.querySelector('[data-company-guide]')).toBeNull()
+      } finally {
+        releaseWorkshop()
+      }
     } finally {
       await harness.dispose()
     }

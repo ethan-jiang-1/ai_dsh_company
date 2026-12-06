@@ -173,12 +173,21 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
     const catalogRolePreset = catalogName !== undefined && catalogName !== '' && !AUTO_AGENT_NAME_RE.test(catalogName)
       ? (normalizeSeatRoleId(catalogName) ?? null)
       : null
+    const catalogLabel = entry?.label?.trim()
+    const catalogLabelPreset = catalogLabel !== undefined && catalogLabel !== ''
+      ? (normalizeSeatRoleId(catalogLabel) ?? null)
+      : null
+    // 0.2.2 无 agentTeam.members 时，depth>0 子会话常继承 Lead 的 agentPreset='ceo'；
+    // 若 subagentCatalog 的 name/label 已指向具体职能角色，优先于继承预设（BUG-584）。
+    const resolvedPreset = depth > 0
+      ? (memberPreset ?? catalogRolePreset ?? catalogLabelPreset ?? (inheritedPreset !== null && inheritedPreset !== '' ? inheritedPreset : null))
+      : (memberPreset ?? (inheritedPreset !== null && inheritedPreset !== '' ? inheritedPreset : catalogRolePreset))
     const node: DelegationNode = {
       id,
       parentId,
       depth,
-      label: labelOf(id, summary, entry, memberName, inheritedPreset),
-      preset: memberPreset ?? (inheritedPreset !== null && inheritedPreset !== '' ? inheritedPreset : catalogRolePreset),
+      label: labelOf(id, summary, entry, memberName, resolvedPreset),
+      preset: resolvedPreset,
       mode: entry?.mode ?? summary?.origin ?? null,
       status: summary === undefined ? 'unknown' : summary.running === true ? 'running' : 'inactive',
       terminal,

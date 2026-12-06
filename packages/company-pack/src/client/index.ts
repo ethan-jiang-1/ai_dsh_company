@@ -40,7 +40,7 @@ import type { WorkspaceTextRead } from './cultivation/cultivation-data.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
 import { trackReturnToMain } from './wiring/sidebar-right-guard.ts'
 import { DelegationCard } from './ui/DelegationCard.tsx'
-import { installStyles } from './ui/styles.ts'
+import { clearConversationPaneRoles, installStyles, syncConversationPaneRole } from './ui/styles.ts'
 import { createStartupStore, type StartupStore } from './startup/startup-store.ts'
 import { createStartupHandlers } from './startup/startup-handlers.ts'
 import { StrategyButton } from './startup/StrategyButton.tsx'
@@ -97,16 +97,13 @@ function workspacesListOf(ctx: unknown): {
   readonly getSnapshot?: () => TargetWorkspacesSnapshotLike
   readonly subscribe?: (listener: () => void) => () => void
 } | undefined {
-  return (ctx as { get?: (name: string) => unknown } | undefined)?.get?.('workspaces') as {
-    readonly getSnapshot?: never
-  } & {
+  const ws = (ctx as { get?: (name: string) => unknown } | undefined)?.get?.('workspaces') as {
     readonly list?: {
       readonly getSnapshot?: () => TargetWorkspacesSnapshotLike
       readonly subscribe?: (listener: () => void) => () => void
     }
-  } | undefined extends infer W
-    ? W extends { readonly list?: infer L } ? L : undefined
-    : never
+  } | undefined
+  return ws?.list
 }
 
 /** 从 `sessions.list` 快照中取当前主视图会话（无 mainView 保留时返回 undefined）。 */
@@ -234,7 +231,9 @@ export async function apply(ctx: ClientContext): Promise<void> {
     toastSource: s1ToastSource,
   })
 
-  registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => { s3.openHq('strategy') })
+  registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => {
+    s3.openHq('strategy', { focus: 'strategy-panel' })
+  })
 
   const emptyWorkspacesList: WorkspacesListObservableLike = {
     getSnapshot: () => ({ archivedSessionIds: [] }),
@@ -478,9 +477,23 @@ function registerWaveW2Showcase(
         }
         deps.openHq('cultivation', context?.roleId === undefined ? undefined : { cultivationRole: context.roleId })
       },
-      startRoleSession: (roleId) => {
+      startRoleSession: (roleId, sessionId) => {
+        // BUG-595：对齐 HQ 的 BUG-565/566 守卫——按 scopedSessionId 反查目标工作区，零工作区时先提醒且不清空主视图。
+        const wsSnapshot = workspacesListOf(ctx)?.getSnapshot?.() as {
+          readonly items?: readonly { readonly workspaceId?: string; readonly sessionIds?: readonly string[] }[]
+        } | undefined
+        const workspaceId = sessionId === undefined
+          ? undefined
+          : wsSnapshot?.items?.find(item => Array.isArray(item.sessionIds) && item.sessionIds.includes(String(sessionId)))?.workspaceId
+        if (workspaceId === undefined && wsSnapshot?.items !== undefined && wsSnapshot.items.length === 0) {
+          deps.toastSource.notify(ctx.locale.bind(COMPANY_NS)('toast.roleSessionNeedWorkspace'))
+          return
+        }
         returnToMain()
-        scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId })
+        void scoped.uiWorkspace.startSession(
+          workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+          { agentPreset: roleId },
+        )
       },
     })
 
@@ -648,6 +661,13 @@ function registerTitle(ctx: ClientContext): void {
         const root = document.documentElement
         if (result.role === undefined) delete root.dataset.wkRole
         else root.dataset.wkRole = result.role
+        // 按单个会话面板同步 data-company-role，避免全局 :root[data-wk-role] 污染分屏 standard 会话（BUG-587）。
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-conversation-content][data-conversation-session]'))) {
+          const sid = el.getAttribute('data-conversation-session')
+          if (sid !== null && sid !== '') {
+            syncConversationPaneRole(sid, readPresetOf(list, sid as SessionId), document)
+          }
+        }
         const workshopIds: string[] = [...readStoredWorkshopSessionIds()]
         for (const [id, entry] of Object.entries(state.byId)) {
           if (entry && (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle))) {
@@ -664,6 +684,7 @@ function registerTitle(ctx: ClientContext): void {
         offLocale()
         const reset = tracker.apply({})
         if (reset.title !== undefined && typeof document !== 'undefined') document.title = reset.title
+        clearConversationPaneRoles()
         clearHiddenWorkshopSidebarRows('title')
       }
     })

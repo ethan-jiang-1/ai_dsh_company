@@ -14,8 +14,15 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { ISidebarRight } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import { deriveCompanySessionStage, readCompanyPulse } from '../data/workspace-text.ts'
+import {
+  deriveCompanySessionStage,
+  mergeSessionProjectionValues,
+  readCompanyPulse,
+  type CompanySessionPulseSnapshot,
+  type ProjectionBag,
+} from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
+import { syncConversationPaneRole } from '../ui/styles.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
 
 export interface RightSidebarExpandedHandle {
@@ -145,6 +152,73 @@ function useEmbeddedFlag(sessionId: SessionId | undefined): boolean {
   return embedded
 }
 
+interface ReconcileChildSummaryLike {
+  readonly parentId?: unknown
+  readonly running?: boolean
+  readonly projectionValues?: ProjectionBag
+}
+
+const FAILURE_TURN_ENDS = new Set(['error', 'failed', 'interrupted', 'aborted', 'lost', 'max-tokens', 'refusal'])
+
+function seatStatusFromByIdChild(child: ReconcileChildSummaryLike): 'running' | 'done' | 'failed' {
+  if (child.running === true) return 'running'
+  const terminal = child.projectionValues?.companyDelegationTerminal as { readonly lastTurnEnd?: unknown } | undefined
+  const lastTurnEnd = terminal?.lastTurnEnd
+  if (typeof lastTurnEnd === 'string' && FAILURE_TURN_ENDS.has(lastTurnEnd)) return 'failed'
+  const timing = child.projectionValues?.subagentTiming as { readonly lastTurnCompleted?: unknown } | undefined
+  if (timing?.lastTurnCompleted === false) return 'failed'
+  return 'done'
+}
+
+/**
+ * 用 `sessions.byId` 权威运行态/终态校核可能滞后的 `companySessionPulse`（BUG-583）：
+ * 当子会话已 `running: false`（如 `interrupted` / `completed`）时，绝不继续沿用过期
+ * `pulse.activeDelegations` / `pulse.activeSince` 驱动假运行态与狂飙计时器。
+ */
+export function reconcilePulseDelegations(
+  pulse: CompanySessionPulseSnapshot | undefined,
+  byId: Readonly<Record<string, ReconcileChildSummaryLike | undefined>> | undefined,
+  sessionId: string,
+): { readonly activeCount: number; readonly failedCount: number } {
+  const pulseSeats = pulse?.seats ?? []
+  if (pulseSeats.length > 0) {
+    let activeCount = 0
+    let failedCount = 0
+    for (const seat of pulseSeats) {
+      const lookupId = seat.childSessionId ?? seat.id
+      const child = byId?.[lookupId]
+      const childStatus = child === undefined ? undefined : seatStatusFromByIdChild(child)
+      const status = childStatus === undefined
+        ? seat.status
+        : (childStatus === 'done' && seat.status === 'failed' ? 'failed' : childStatus)
+      if (status === 'running') activeCount += 1
+      else if (status === 'failed') failedCount += 1
+    }
+    return { activeCount, failedCount }
+  }
+
+  if (byId !== undefined) {
+    const directChildren = Object.values(byId).filter(
+      (entry): entry is ReconcileChildSummaryLike => entry !== undefined && entry.parentId === sessionId,
+    )
+    if (directChildren.length > 0) {
+      let activeCount = 0
+      let failedCount = 0
+      for (const child of directChildren) {
+        const status = seatStatusFromByIdChild(child)
+        if (status === 'running') activeCount += 1
+        else if (status === 'failed') failedCount += 1
+      }
+      return { activeCount, failedCount }
+    }
+  }
+
+  return {
+    activeCount: pulse?.activeDelegations ?? 0,
+    failedCount: 0,
+  }
+}
+
 /** 输入框上方 32px 互斥会审丝带：仅多高管推进态且右栏收起时现身，右栏展开即自动隐身。 */
 export function HuddleRibbon({
   sessionId,
@@ -155,21 +229,22 @@ export function HuddleRibbon({
 }: HuddleRibbonProps): ReactNode {
   const embedded = useEmbeddedFlag(sessionId)
   const rightExpanded = useRightSidebarExpanded(expanded => expanded)
-  const liveValues = useSessions(s => s.projectionsBySession[sessionId]?.values)
-  const summaryValues = useSessions(s => s.byId[sessionId]?.projectionValues)
-  const isBlank = useSessions(s => s.byId[sessionId]?.blank === true)
-  const values = liveValues === undefined && summaryValues === undefined
-    ? undefined
-    : { ...summaryValues, ...liveValues }
+  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
+  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const byId = useSessions(s => s.byId)
+  const isBlank = useSessions(s => s.byId?.[sessionId]?.blank === true)
+  const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const presetRaw = values?.agentPreset
   const isCompany = typeof presetRaw === 'string' && isRoleId(presetRaw)
+  useEffect(() => {
+    syncConversationPaneRole(String(sessionId), isCompany ? String(presetRaw) : null)
+  }, [sessionId, isCompany, presetRaw])
   const pulse = readCompanyPulse(values)
   const stage = deriveCompanySessionStage(values)
 
-  const activeCount = pulse?.activeDelegations ?? 0
+  const { activeCount, failedCount } = reconcilePulseDelegations(pulse, byId, String(sessionId))
   const pendingCount = pulse?.pendingSignoffs ?? 0
-  const failedCount = (pulse?.seats ?? []).filter(seat => seat.status === 'failed').length
-  const activeSince = pulse?.activeSince
+  const activeSince = activeCount > 0 ? pulse?.activeSince : undefined
 
   const visible = !embedded
     && isCompany

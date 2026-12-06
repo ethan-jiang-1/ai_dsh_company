@@ -678,4 +678,50 @@ describe('StrategyButton', () => {
       }
     }
   })
+
+  // 负例留证 日期：2026-12-07：BUG-582 —— StrategyButton 仅读 projectionsBySession 未回退 byId[id].projectionValues ⇒ 首次进入或仅含部分 live 键时漏触发 load() 且按钮隐身；本用例红；合并读取后绿。
+  it('BUG-582：projectionsBySession 缺席或仅含部分键时 StrategyButton 从 byId[id].projectionValues 识别角色与阶段', () => {
+    const store = createStartupStore({
+      loaded: true,
+      settings: EMPTY_STARTUP_SETTINGS,
+      options: EMPTY_STARTUP_OPTIONS,
+    })
+    const load = vi.fn(async () => {})
+    type StrategySessionsState = Parameters<Parameters<NonNullable<Parameters<typeof StrategyButton>[0]['useSessions']>>[0]>[0]
+    const sid = 's-byid' as Parameters<typeof StrategyButton>[0]['sessionId']
+    const byIdState: Partial<StrategySessionsState> = {
+      ids: [sid],
+      phase: 'ready',
+      projectionsBySession: {},
+      byId: Object.fromEntries([[
+        sid,
+        {
+          id: sid,
+          displayTitle: '',
+          running: false,
+          retainedBy: {},
+          blank: false,
+          updatedAt: 0,
+          projectionValues: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } },
+        },
+      ]]) as StrategySessionsState['byId'],
+    }
+    const useByIdOnly: Parameters<typeof StrategyButton>[0]['useSessions'] = (sel) =>
+      sel(byIdState as StrategySessionsState)
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    act(() => {
+      mounted?.render(createElement(StrategyButton, {
+        sessionId: 's-byid' as Parameters<typeof StrategyButton>[0]['sessionId'],
+        store,
+        load,
+        open: () => {},
+        useSessions: useByIdOnly,
+        t: translator(zh),
+      }))
+    })
+    expect(load).toHaveBeenCalledOnce()
+    expect(host.querySelector('button.wk-strategy-button')).not.toBeNull()
+  })
 })

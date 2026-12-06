@@ -337,4 +337,93 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 日期：2026-12-07：BUG-581 —— SessionRowPulseHover / SessionRowHqMenuItem / SessionRowCultivateMenuItem 仅读 projectionsBySession 未回退 byId[id].projectionValues ⇒ 未打开会话的悬停脉搏与三点菜单「在总部查看」全部隐身；本用例红；合并读取后绿。
+  it('BUG-581：projectionsBySession 缺席或仅含部分键时从 byId[id].projectionValues 渲染悬停脉搏与菜单项', async () => {
+    const setOpen = vi.fn()
+    const openHq = vi.fn()
+    const openCultivation = vi.fn()
+    type SessionsState = Parameters<Parameters<ComponentProps<typeof SessionRowPulseHover>['useSessions']>[0]>[0]
+    const unopenedState: Partial<SessionsState> = {
+      ids: [],
+      phase: 'ready',
+      byId: {
+        's-unopened-ceo': {
+          id: 's-unopened-ceo',
+          running: false,
+          projectionValues: {
+            agentPreset: 'ceo',
+            companySessionPulse: { delegationCount: 2, presentedCount: 0 },
+            agentTeam: { tasks: [{ id: 't1', status: 'in_progress' }] },
+          },
+        },
+        's-partial-cfo': {
+          id: 's-partial-cfo',
+          running: false,
+          projectionValues: {
+            agentPreset: 'cfo',
+            companySessionPulse: { delegationCount: 1, presentedCount: 1 },
+          },
+        },
+      } as SessionsState['byId'],
+      projectionsBySession: {
+        's-partial-cfo': { values: { agentPreset: 'cfo' } },
+      } as SessionsState['projectionsBySession'],
+    }
+    const useUnopenedSessions: ComponentProps<typeof SessionRowPulseHover>['useSessions'] = (sel) =>
+      sel(unopenedState as SessionsState)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    await act(async () => {
+      root.render(createElement(SessionRowPulseHover, {
+        sessionId: 's-unopened-ceo' as SessionId,
+        useSessions: useUnopenedSessions,
+        useAttentionItems: (sel) => sel([]),
+        t: makeT(zh),
+      } as Partial<ComponentProps<typeof SessionRowPulseHover>> as ComponentProps<typeof SessionRowPulseHover>))
+    })
+    expect(host.querySelector('[data-company-session-pulse]')).not.toBeNull()
+    expect(host.textContent).toContain('1/1')
+
+    await act(async () => {
+      root.render(createElement(SessionRowHqMenuItem, {
+        sessionId: 's-unopened-ceo' as SessionId,
+        displayTitle: 'Unopened CEO',
+        useMenuOpenState: () => [true, setOpen] as const,
+        useSessions: useUnopenedSessions,
+        openHq,
+        t: makeT(zh),
+      } as Partial<ComponentProps<typeof SessionRowHqMenuItem>> as ComponentProps<typeof SessionRowHqMenuItem>))
+    })
+    expect(host.textContent).toContain(zh['sessionMenu.openHq'])
+
+    await act(async () => {
+      root.render(createElement(SessionRowHqMenuItem, {
+        sessionId: 's-partial-cfo' as SessionId,
+        displayTitle: 'Partial CFO',
+        useMenuOpenState: () => [true, setOpen] as const,
+        useSessions: useUnopenedSessions,
+        openHq,
+        t: makeT(zh),
+      } as Partial<ComponentProps<typeof SessionRowHqMenuItem>> as ComponentProps<typeof SessionRowHqMenuItem>))
+    })
+    expect(host.textContent).toContain(zh['sessionMenu.openHqDelivered'])
+
+    await act(async () => {
+      root.render(createElement(SessionRowCultivateMenuItem, {
+        sessionId: 's-unopened-ceo' as SessionId,
+        displayTitle: 'Unopened CEO',
+        useMenuOpenState: () => [true, setOpen] as const,
+        useSessions: useUnopenedSessions,
+        openCultivation,
+        t: makeT(zh),
+      } as Partial<ComponentProps<typeof SessionRowCultivateMenuItem>> as ComponentProps<typeof SessionRowCultivateMenuItem>))
+    })
+    expect(host.textContent).toContain(zh['sessionMenu.cultivateRole'])
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
 })

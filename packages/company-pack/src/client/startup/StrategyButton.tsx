@@ -10,7 +10,7 @@ import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { overriddenEntries, startupRows } from '../../lib/startup/startup-settings.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
-import { deriveCompanySessionStage } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, mergeSessionProjectionValues, type ProjectionBag } from '../data/workspace-text.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
 import { formatStartupOptionLabel } from './StrategyPanel.tsx'
@@ -31,7 +31,8 @@ export type StrategyButtonProps =
   & Partial<Pick<PropsRuntime<'conversation.input.left'>, 'useSessions'>>
 
 function emptyStrategySessions<S>(sel: (state: {
-  readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> } | undefined>
+  readonly projectionsBySession: Record<string, { readonly values: ProjectionBag } | undefined>
+  readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>>
 }) => S): S {
   return sel({ projectionsBySession: {} })
 }
@@ -55,7 +56,9 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
   const readSessions = typeof useSessions === 'function'
     ? useSessions
     : (emptyStrategySessions as unknown as NonNullable<StrategyButtonProps['useSessions']>)
-  const values = readSessions(s => s.projectionsBySession[sessionId]?.values)
+  const liveValues = readSessions(s => s.projectionsBySession?.[sessionId]?.values)
+  const summaryValues = readSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const preset = values?.agentPreset
   const isCompanyRole = typeof preset === 'string' && isRoleId(preset)
   const stage = deriveCompanySessionStage(values)

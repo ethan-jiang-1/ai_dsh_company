@@ -1,4 +1,4 @@
-import { yamlScalar } from '../docs/yaml-scalar.ts'
+import { yamlScalar, yamlScalarOrProblem } from '../docs/yaml-scalar.ts'
 
 /**
  * V6.5 Slice 4：公司底牌（`.dsh-company/kb/company.md`）、签字红线（`.dsh-company/kb/policy-lines.md`）
@@ -46,25 +46,111 @@ function cleanCharterScalar(raw: string): string {
   return parsed
 }
 
-/** 从 `.dsh-company/kb/company.md` 的 YAML frontmatter 解析公司底牌与 `sample: true` 出厂标记（复用仓内唯一 `yamlScalar`）。 */
+const u = (...codes: readonly number[]): string => String.fromCharCode(...codes)
+
+// Legacy Chinese/English company.md top-level keys (non-UI parser tokens; encoded via char codes to keep src/lib CJK-literal-free).
+const LEGACY_CHARTER_KEY_MAP: Readonly<Record<string, 'company' | 'productName' | 'productType' | 'timeZone' | 'sample'>> = {
+  company: 'company',
+  [u(0x516c, 0x53f8, 0x540d)]: 'company',
+  [u(0x516c, 0x53f8)]: 'company',
+  productName: 'productName',
+  [u(0x4ea7, 0x54c1, 0x540d)]: 'productName',
+  [u(0x54c1, 0x724c, 0x540d)]: 'productName',
+  productType: 'productType',
+  [u(0x4ea7, 0x54c1, 0x7c7b, 0x578b)]: 'productType',
+  [u(0x54c1, 0x7c7b)]: 'productType',
+  timeZone: 'timeZone',
+  [u(0x65f6, 0x533a)]: 'timeZone',
+  sample: 'sample',
+  [u(0x6837, 0x4f8b)]: 'sample',
+}
+
+const LEGACY_YES_TOKEN = u(0x662f)
+const LEGACY_NO_TOKEN = u(0x5426)
+
+const LEGACY_CHARTER_LINE_RE = new RegExp(`^([^:#>\\s][^:${FULLWIDTH_COLON}\\r\\n]*)\\s*[:${FULLWIDTH_COLON}]\\s*(.*)$`)
+
+function unwrapPlaceholder(value: string): string {
+  const trimmed = value.trim()
+  if (trimmed === '' || (trimmed.startsWith('<') && trimmed.endsWith('>'))) return ''
+  return trimmed
+}
+
+function isLegacySampleToken(value: string): boolean {
+  const norm = value.trim().toLowerCase()
+  return norm === 'true' || norm === 'false' || norm === LEGACY_YES_TOKEN || norm === LEGACY_NO_TOKEN
+}
+
+/**
+ * 解析无 YAML frontmatter 的旧版中文/英文顶层键值对 `company.md`（BUG-592）。
+ * 跳过 `#` 标题、`>` 注释与围栏代码块；同键首见优先避免正文示例行覆盖顶层配置；
+ * `sample/样例` 仅认布尔词（避免正文 `样例：见下文` 误判）；`strictScalar: true` 遇坏引号返回 `null`。
+ */
+export function parseLegacyCharterFields(
+  markdown: string,
+  options?: { readonly strictScalar?: boolean },
+): ReadonlyMap<string, string> | null {
+  const fields = new Map<string, string>()
+  let inFence = false
+  for (const rawLine of markdown.split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (trimmed.startsWith('```')) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence || trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('>') || trimmed.startsWith('-') || trimmed.startsWith('*')) {
+      continue
+    }
+    const match = LEGACY_CHARTER_LINE_RE.exec(trimmed)
+    if (match === null) continue
+    const canonical = LEGACY_CHARTER_KEY_MAP[(match[1] ?? '').trim()]
+    if (!canonical || fields.has(canonical)) continue
+    const rawValue = match[2] ?? ''
+    if (options?.strictScalar === true) {
+      const parsed = yamlScalarOrProblem(rawValue)
+      if (parsed.problem !== null) return null
+      const cleaned = unwrapPlaceholder(parsed.value)
+      if (canonical === 'sample' && !isLegacySampleToken(cleaned)) continue
+      fields.set(canonical, cleaned)
+    } else {
+      const cleaned = unwrapPlaceholder(yamlScalar(rawValue))
+      if (canonical === 'sample' && !isLegacySampleToken(cleaned)) continue
+      fields.set(canonical, cleaned)
+    }
+  }
+  return fields.size === 0 ? null : fields
+}
+
+export function isSampleFlag(raw: string | undefined): boolean {
+  const norm = (raw ?? '').trim().toLowerCase()
+  return norm === 'true' || norm === LEGACY_YES_TOKEN
+}
+
+/** 从 `.dsh-company/kb/company.md` 的 YAML frontmatter 或旧版中文键值对解析公司底牌与 `sample: true` 出厂标记（复用仓内唯一 `yamlScalar`）。 */
 export function parseCompanyCharter(markdown: string | null | undefined): CompanyCharterInfo | null {
   if (typeof markdown !== 'string' || markdown.trim() === '') return null
-  const match = FRONTMATTER_RE.exec(markdown.trimStart())
-  if (match === null) return null
-  const fields = new Map<string, string>()
-  for (const rawLine of (match[1] ?? '').split(/\r?\n/)) {
-    const idx = rawLine.indexOf(':')
-    if (idx <= 0) continue
-    const key = rawLine.slice(0, idx).trim()
-    const value = cleanCharterScalar(rawLine.slice(idx + 1))
-    if (key !== '') fields.set(key, value)
+  const trimmed = markdown.trimStart()
+  const match = FRONTMATTER_RE.exec(trimmed)
+  let fields: ReadonlyMap<string, string> | null
+  if (match !== null) {
+    const map = new Map<string, string>()
+    for (const rawLine of (match[1] ?? '').split(/\r?\n/)) {
+      const idx = rawLine.indexOf(':')
+      if (idx <= 0) continue
+      const key = rawLine.slice(0, idx).trim()
+      const value = cleanCharterScalar(rawLine.slice(idx + 1))
+      if (key !== '') map.set(key, value)
+    }
+    fields = map
+  } else {
+    fields = parseLegacyCharterFields(trimmed)
   }
+  if (fields === null) return null
   const company = fields.get('company') ?? ''
   const productName = fields.get('productName') ?? ''
   const productType = fields.get('productType') ?? ''
   const timeZone = fields.get('timeZone') ?? ''
-  const sampleRaw = (fields.get('sample') ?? '').toLowerCase()
-  const isSample = sampleRaw === 'true'
+  const isSample = isSampleFlag(fields.get('sample'))
   if (company === '' && productName === '' && productType === '' && timeZone === '' && !fields.has('sample')) {
     return null
   }

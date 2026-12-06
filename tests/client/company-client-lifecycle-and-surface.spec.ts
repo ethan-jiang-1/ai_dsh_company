@@ -482,4 +482,55 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document')[0]?.locale).toBe(COMPANY_NS)
     expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
   })
+
+  // 负例留证 日期：2026-12-07：BUG-595 —— client/index.ts 给 RoleProfileTab 注入的 startRoleSession 丢弃 workspaceId 且无零工作区守卫 ⇒ 零工作区清空主视图、多工作区在错误工作区开会；本用例红；按 sessionId 反查 workspaceId 并加零工作区守卫后绿。
+  clientTest('BUG-595：RoleProfileTab startRoleSession 按 sessionId 解析 workspaceId 并在零工作区时拒绝清空主视图', async ({ mock, start }) => {
+    mock.load({ unary: { 'workspaceFiles/read': ok({ text: '', eof: true }) } })
+    const client = await start()
+
+    const startSessionSpy = vi.fn()
+    const selectPanelSpy = vi.fn()
+    const uiWorkspace = client.ctx.get('uiWorkspace') as { startSession: (...args: unknown[]) => unknown }
+    const origStart = uiWorkspace.startSession
+    uiWorkspace.startSession = startSessionSpy
+    const layout = client.ctx.get('layout') as { selectPanel: (...args: unknown[]) => unknown }
+    const origSelect = layout.selectPanel
+    layout.selectPanel = selectPanelSpy
+
+    const workspaces = client.ctx.get('workspaces') as {
+      list: { getSnapshot: () => { items?: readonly { workspaceId: string; sessionIds: readonly string[] }[] } }
+    } | undefined
+    const origGetSnap = workspaces?.list.getSnapshot
+    let fakeItems: readonly { workspaceId: string; sessionIds: readonly string[] }[] = []
+    if (workspaces?.list !== undefined) {
+      workspaces.list.getSnapshot = () => ({ items: fakeItems })
+    }
+
+    try {
+      const slots = client.ctx.get('slots') as SlotsLike
+      const roleEntry = slots.entries('sidebar.right.pane.tab').find(e => e.options.key === ROLE_TAB_ID)
+      expect(roleEntry?.inject).toBeTypeOf('function')
+      const injected = roleEntry!.inject!() as { startRoleSession: (roleId: string, sessionId?: string) => void }
+
+      // 1) 零工作区时拦截：不得调用 startSession 也不得先清主视图
+      fakeItems = []
+      injected.startRoleSession('cfo', 's-none')
+      expect(startSessionSpy).not.toHaveBeenCalled()
+      expect(selectPanelSpy).not.toHaveBeenCalled()
+
+      // 2) 多工作区时按 sessionId 精准解析对应 workspaceId
+      fakeItems = [
+        { workspaceId: 'ws-1', sessionIds: ['s-1'] },
+        { workspaceId: 'ws-2', sessionIds: ['s-2'] },
+      ]
+      injected.startRoleSession('cfo', 's-2')
+      expect(startSessionSpy).toHaveBeenCalledWith('ws-2', { agentPreset: 'cfo' })
+    } finally {
+      uiWorkspace.startSession = origStart
+      layout.selectPanel = origSelect
+      if (workspaces?.list !== undefined && origGetSnap !== undefined) {
+        workspaces.list.getSnapshot = origGetSnap
+      }
+    }
+  })
 })

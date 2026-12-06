@@ -29,7 +29,7 @@ import {
   type LivePending,
 } from '../../lib/presence/attention.ts'
 import { shortSessionId } from '../../lib/shared/text.ts'
-import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, expandArchivedSessionIds, filterLivePendingByWorkspace, mergeSessionProjectionValues, readCompanyPulse, sessionCwdOf, useArchivedSessionSet } from '../data/workspace-text.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import {
   HISTORY_PAGE_MESSAGES,
@@ -235,8 +235,10 @@ export function AttentionTab(props: AttentionTabProps) {
     .map((target) => {
       const id = typeof target === 'string' ? target : target.id
       const entry = byId[id as SessionId] as { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined
-      const values = (projectionsBySession?.[id as SessionId] as { readonly values?: Readonly<Record<string, unknown>> } | undefined)?.values
-        ?? entry?.projectionValues
+      const values = mergeSessionProjectionValues(
+        (projectionsBySession?.[id as SessionId] as { readonly values?: Readonly<Record<string, unknown>> } | undefined)?.values,
+        entry?.projectionValues,
+      )
       const pulse = readCompanyPulse(values)?.revision ?? 0
       return `${id}@${String(pulse)}`
     })

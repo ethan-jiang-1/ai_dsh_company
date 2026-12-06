@@ -1,10 +1,10 @@
-// 负例留证 2026-12-05：删掉 `styles.ts` 里的 `@media (max-width: 480px)` 设置弹窗单列块 ⇒ 本文件 BUG-571 的用例红。BUG-571
+// 负例留证 日期：2026-12-07：BUG-586 —— styles.ts 保留旧版 BUG-571 @media (max-width: 480px) 对 [data-shortcut-modal='settings'] 的 flex-direction / nav+div 覆写 ⇒ 与 DSH 0.2.2 SettingsRoot 4-child CSS Grid 及原生 767px 响应式导航冲突；本用例红；退役旧块并守住 vendor 原生 767px 响应式布局后绿。
 /**
- * 设置弹窗窄视口单列（BUG-571，包内降级）。
+ * 设置弹窗窄视口布局守卫（BUG-586，退役 0.2.1 遗留的 BUG-571 CSS 覆写）。
  *
- * 这是**形状守卫**：CSS 媒体查询的几何效果只有真浏览器看得见（收口车道 = `cdp-probe --audit-layout`
- * 的 390 视口量测）；本 spec 钉住「补丁确实随包发出、且对准 vendor 的唯一稳定接缝
- * `[data-shortcut-modal='settings']`」——缺了它，390 下内容列回到 154px 而没有任何 keyless 红灯。
+ * DSH 0.2.2 起 `ui-settings-general` 已将设置弹窗重写为 4-child CSS Grid（navTitle/nav/header/options）
+ * 并内置 `@media (max-width: 767px)` 窄屏单列导航；旧版针对 0.2.1 两栏 Flexbox 的
+ * `[data-shortcut-modal='settings']` / `> nav + div` 补丁会与 0.2.2 Grid 冲突并压坏窄屏设置弹窗。
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,35 +12,20 @@ import { describe, expect, it } from 'vitest'
 import { repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
 
 const STYLES = readFileSync(join(repositoryRoot, 'packages', 'company-pack', 'src', 'client', 'ui', 'styles.ts'), 'utf8')
+const VENDOR_SETTINGS_CSS = readFileSync(
+  join(repositoryRoot, 'vendor', 'dsh', 'packages', 'client', 'ui-settings-general', 'src', 'client', 'SettingsRoot.module.css'),
+  'utf8',
+)
 
-/** 取样式表里第一个 480px 视口块（去掉注释后按大括号配对）。 */
-function narrowBlock(source: string): string {
-  const css = source.replace(/\/\*[\s\S]*?\*\//g, '')
-  const start = css.indexOf('@media (max-width: 480px)')
-  if (start === -1) return ''
-  const open = css.indexOf('{', start)
-  let depth = 0
-  for (let index = open; index < css.length; index += 1) {
-    if (css[index] === '{') depth += 1
-    else if (css[index] === '}') {
-      depth -= 1
-      if (depth === 0) return css.slice(open + 1, index)
-    }
-  }
-  return ''
-}
-
-describe('390px 设置弹窗单列（BUG-571）', () => {
-  const block = narrowBlock(STYLES)
-
-  it('补丁随包发出：存在 480px 媒体查询块且对准设置弹窗稳定接缝', () => {
-    expect(block).not.toBe('')
-    expect(block).toContain("[data-shortcut-modal='settings']")
+describe('设置弹窗窄视口布局（BUG-586：退役 0.2.1 BUG-571 覆写，交由 0.2.2 原生 Grid）', () => {
+  it('BUG-586：styles.ts 不再保留与 0.2.2 Grid 冲突的 [data-shortcut-modal=settings] 旧覆写', () => {
+    const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(css).not.toContain("[data-shortcut-modal='settings']")
+    expect(css).not.toContain('[data-shortcut-modal="settings"]')
   })
 
-  it('弹窗改纵向、导航压到顶部成横条、正文列吃满', () => {
-    expect(block).toMatch(/\[data-shortcut-modal='settings'\]\s*\{[^}]*flex-direction:\s*column/)
-    expect(block).toMatch(/\[data-shortcut-modal='settings'\]\s*>\s*nav\s*\{[^}]*width:\s*100%/)
-    expect(block).toMatch(/\[data-shortcut-modal='settings'\]\s*>\s*nav\s*\+\s*div\s*\{[^}]*flex:\s*1/)
+  it('vendor ui-settings-general 仍内置 @media (max-width: 767px) 响应式单列 Grid', () => {
+    expect(VENDOR_SETTINGS_CSS).toContain('@media (max-width: 767px)')
+    expect(VENDOR_SETTINGS_CSS).toContain('grid-template-areas:')
   })
 })

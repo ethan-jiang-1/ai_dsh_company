@@ -45,6 +45,48 @@ export interface CompanySessionPulseSnapshot {
 /** 管理者可见的客观三态（零 LLM 猜测，单一事实源：由 DSH 原生投影推导）。 */
 export type CompanySessionStage = 'normal' | 'initiative' | 'delivered'
 
+/** 投影键值对只读视图（统一复用别名，避免各处重复声明内联 Record）。 */
+export type ProjectionBag = Readonly<Record<string, unknown>>
+
+/** Session store 快照的最小投影面（0.2.2：`projectionsBySession` 仅含已挂载会话，`byId[id].projectionValues` 含列表摘要）。 */
+export interface SessionProjectionSnapshotLike {
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
+  readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>>
+}
+
+/**
+ * 合并 live 投影值与 `byId[id].projectionValues` 摘要：
+ * - live 优先（覆盖同名非 undefined 键）；
+ * - live 缺席或仅含部分键时，由 summary 补齐缺失键；
+ * - 无需合并时原样返回输入引用（零多余分配）。
+ */
+export function mergeSessionProjectionValues(
+  live: ProjectionBag | undefined,
+  summary: ProjectionBag | undefined,
+): ProjectionBag | undefined {
+  if (live === undefined) return summary
+  if (summary === undefined) return live
+  let merged: { [key: string]: unknown } | undefined
+  for (const [key, value] of Object.entries(summary)) {
+    if (value !== undefined && live[key] === undefined) {
+      merged ??= { ...live }
+      merged[key] = value
+    }
+  }
+  return merged ?? live
+}
+
+/** 从会话列表快照读取某会话的完整投影值（live `projectionsBySession` 优先，缺失键回退 `byId[id].projectionValues`）。 */
+export function readSessionProjectionValues(
+  snapshot: SessionProjectionSnapshotLike | undefined,
+  sessionId: string,
+): ProjectionBag | undefined {
+  return mergeSessionProjectionValues(
+    snapshot?.projectionsBySession?.[sessionId]?.values,
+    snapshot?.byId?.[sessionId]?.projectionValues,
+  )
+}
+
 interface TeamProjectionTasksLike {
   readonly tasks?: ReadonlyArray<{ readonly status?: string }> | undefined
 }
@@ -66,7 +108,7 @@ export function countLiveTeamTasks(agentTeam: unknown): { readonly active: numbe
  * - `initiative`：曾发起高管委派、团队协同或正式签批（`delegationCount > 0` / `activeDelegations > 0` / `signoffCount > 0` / 团队任务 > 0）；
  * - `normal`：普通纯对话（静默常态，无额外流程噪音，普通 `ask_user_question` 不触发闪烁）。
  */
-export function deriveCompanySessionStage(values: Readonly<Record<string, unknown>> | undefined): CompanySessionStage {
+export function deriveCompanySessionStage(values: ProjectionBag | undefined): CompanySessionStage {
   if (values === undefined) return 'normal'
   const pulse = readCompanyPulse(values)
   if ((pulse?.presentedCount ?? 0) > 0) return 'delivered'

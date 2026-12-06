@@ -74,7 +74,7 @@ import {
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
 import { POLICY_LINES_READ_LIMIT } from '../data/read-limits.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, readCompanyPulse, useArchivedSessionSet } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, mergeSessionProjectionValues, readCompanyPulse, useArchivedSessionSet, type ProjectionBag } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -92,6 +92,12 @@ export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
 
 export type HqSection = 'overview' | 'ledger' | 'strategy' | 'cultivation'
+export type HqFocusTarget = 'strategy-panel'
+
+export interface HqFocusIntent {
+  readonly target: HqFocusTarget
+  readonly nonce: number
+}
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
@@ -102,17 +108,23 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 export interface HqSectionStore {
   readonly store: SnapshotStore<HqSection>
   readonly cultivationRole: SnapshotStore<RoleId | null>
+  readonly focusTarget: SnapshotStore<HqFocusIntent | null>
   select(section: HqSection): void
   selectCultivationRole(role: RoleId | null): void
+  requestFocus(target: HqFocusTarget): void
+  clearFocus(): void
 }
 
 /** 创建总部当前分区仓与培养查看角色仓。 */
 export function createHqSectionStore(): HqSectionStore {
   const store = createSnapshotStore<HqSection>('overview')
   const cultivationRole = createSnapshotStore<RoleId | null>(null)
+  const focusTarget = createSnapshotStore<HqFocusIntent | null>(null)
+  let focusNonce = 0
   return {
     store,
     cultivationRole,
+    focusTarget,
     select(section) {
       if (store.getSnapshot() === section) return
       store.set(section)
@@ -120,6 +132,14 @@ export function createHqSectionStore(): HqSectionStore {
     selectCultivationRole(role) {
       if (cultivationRole.getSnapshot() === role) return
       cultivationRole.set(role)
+    },
+    requestFocus(target) {
+      focusNonce += 1
+      focusTarget.set({ target, nonce: focusNonce })
+    },
+    clearFocus() {
+      if (focusTarget.getSnapshot() === null) return
+      focusTarget.set(null)
     },
   }
 }
@@ -166,9 +186,11 @@ export interface CompanyHqInjected {
     readonly hqSection: ObservableSnapshot<HqSection>
     readonly attentionItems: ObservableSnapshot<readonly LivePending[]>
     readonly cultivationRole: ObservableSnapshot<RoleId | null>
+    readonly hqFocus: ObservableSnapshot<HqFocusIntent | null>
   }
   readonly selectSection: (next: HqSection) => void
   readonly selectCultivationRole?: ((role: RoleId | null) => void) | undefined
+  readonly clearHqFocus?: (() => void) | undefined
   readonly returnToChat: () => void
   readonly openSession: (target: AttentionOpenTarget) => void
   readonly startRoleSession?: ((roleId: RoleId, workspaceId?: string) => void) | undefined
@@ -337,6 +359,7 @@ function HqCultivationWorkshop({
   onSelectRole,
   onEnactRule,
   startRoleSession,
+  workspaceId,
   sessions,
   cultivationFiles,
   cultivationActions,
@@ -359,7 +382,8 @@ function HqCultivationWorkshop({
   readonly requestedRole?: RoleId | null | undefined
   readonly onSelectRole?: ((role: RoleId | null) => void) | undefined
   readonly onEnactRule?: ((role: RoleId) => void) | undefined
-  readonly startRoleSession?: ((roleId: RoleId) => void) | undefined
+  readonly startRoleSession?: ((roleId: RoleId, workspaceId?: string) => void) | undefined
+  readonly workspaceId?: string | undefined
   readonly sessions: ISessions
   readonly cultivationFiles: CultivationFiles
   readonly cultivationActions: CultivationActionsFactory
@@ -598,7 +622,7 @@ function HqCultivationWorkshop({
                       })}
                 </span>
                 {startRoleSession !== undefined ? (
-                  <Button size="sm" variant="outline" onClick={() => { startRoleSession(effectiveRoleId) }}>
+                  <Button size="sm" variant="outline" onClick={() => { if (workspaceId === undefined) startRoleSession(effectiveRoleId); else startRoleSession(effectiveRoleId, workspaceId) }}>
                     {t('hq.cultivationStartRoleSession', { role: roleText(effectiveRoleId, 'short', t) })}
                   </Button>
                 ) : null}
@@ -696,6 +720,10 @@ function noopUseCultivationRole<S>(sel: (value: RoleId | null) => S): S {
   return sel(null)
 }
 
+function noopUseHqFocus<S>(sel: (value: HqFocusIntent | null) => S): S {
+  return sel(null)
+}
+
 interface WorkspaceItemFace {
   readonly workspaceId?: unknown
   readonly sessionIds?: readonly unknown[] | undefined
@@ -717,10 +745,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     t,
     useHqSection,
     useCultivationRole = noopUseCultivationRole,
+    useHqFocus = noopUseHqFocus,
     useWorkspaces,
     useAttentionItems,
     selectSection,
     selectCultivationRole,
+    clearHqFocus,
     returnToChat,
     openSession,
     startRoleSession,
@@ -755,6 +785,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const section = useHqSection(value => value)
   const requestedCultivationRole = useCultivationRole(value => value)
+  const hqFocus = useHqFocus(value => value)
+  const strategySectionRef = useRef<HTMLElement | null>(null)
   const livePendingItems = useAttentionItems(value => value)
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const workspaceItems = useWorkspaceItems(useWorkspaces)
@@ -790,6 +822,18 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     pinnedSessionIdRef.current = primarySession.id
   }
   const primaryCwd = primarySession?.cwd
+  // BUG-594：从会话工具栏点「项目策略」打开 HQ 时自动把 [data-hq-strategy-section] 滚入视口并消费一次聚焦意图；切离策略页即清理陈旧意图。
+  useEffect(() => {
+    if (hqFocus?.target !== 'strategy-panel') return
+    if (section !== 'strategy') {
+      clearHqFocus?.()
+      return
+    }
+    const target = strategySectionRef.current
+    if (target === null) return
+    target.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    clearHqFocus?.()
+  }, [section, hqFocus?.nonce, hqFocus?.target, primarySession?.id, clearHqFocus])
   // BUG-547/565：HQ 已锚定 primarySession，其工作区必须随「以此角色开会」一起下发，
   // 否则主视图停在异盘时会新开在错误工作区；零工作区由 S3 守卫阻止清空主视图。
   const primaryWorkspaceId = useMemo(() => {
@@ -1053,7 +1097,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const targets: HistoryTarget[] = [...ids, ...subTargets]
     const targetIds = targets.map(target => (typeof target === 'string' ? target : target.id))
     const pulseSig = targetIds.map(id => {
-      const pulse = readCompanyPulse(projectionsBySession?.[id as SessionId]?.values ?? byId[id as SessionId]?.projectionValues)
+      const pulse = readCompanyPulse(
+        mergeSessionProjectionValues(
+          projectionsBySession?.[id as SessionId]?.values,
+          byId[id as SessionId]?.projectionValues as ProjectionBag | undefined,
+        ),
+      )
       return `${id}:${String(pulse?.revision ?? 0)}`
     }).join('\n')
     return {
@@ -1625,7 +1674,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       </section>
                     </div>
 
-                    <section className="wk-hq-card">
+                    <section ref={strategySectionRef} className="wk-hq-card" data-hq-strategy-section="">
                       <StrategyPanel
                         {...({
                           sessionId: primarySession.id,
@@ -1806,6 +1855,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                     onSelectRole={selectCultivationRole}
                     onEnactRule={primaryId === undefined ? undefined : (roleId) => { triggerInlineEnact(roleId) }}
                     startRoleSession={startRoleSession}
+                    workspaceId={primaryWorkspaceId}
                     sessions={sessions}
                     cultivationFiles={cultivationFiles}
                     cultivationActions={cultivationActions}

@@ -48,6 +48,27 @@ describe('activeChipScroll（BUG-569）', () => {
   it('左侧越界：左缘对齐并让出渐隐带', () => {
     expect(activeChipScroll({ ...strip, scrollLeft: 120 }, { left: 60, right: 140 })).toBe(120 - 40 - TAB_STRIP_FADE)
   })
+
+  // 负例留证 日期：2026-12-07：BUG-589 —— activeChipScroll 在 chipWidth >= stripWidth（窄分屏右栏 87px 放 100px 页签）或右越界加 fade 越过 chip.left 时把活动页签推到可视左缘外裁掉首字；本用例红；优先保左缘不被裁切后绿。
+  it('BUG-589：chip 宽大于容器宽或渐隐带将推出左缘时，绝不把活动页签左缘推到可视区外', () => {
+    // 真实窄分屏场景：strip 宽 87px，活动页签「档案室 ×」宽 100px 且已左对齐
+    expect(activeChipScroll(
+      { scrollLeft: 0, stripLeft: 900, stripRight: 987 },
+      { left: 900, right: 1000 },
+    )).toBeUndefined()
+
+    // chip 宽大于容器且当前滚在右侧不可见：只对齐左缘，不把首字推出左界
+    expect(activeChipScroll(
+      { scrollLeft: 0, stripLeft: 900, stripRight: 987 },
+      { left: 1050, right: 1150 },
+    )).toBe(150)
+
+    // chip 略窄于容器（80px < 87px），右溢 3px：加 24px fade 会左裁 17px，必须钳制到左对齐 10px
+    expect(activeChipScroll(
+      { scrollLeft: 0, stripLeft: 900, stripRight: 987 },
+      { left: 910, right: 990 },
+    )).toBe(10)
+  })
 })
 
 describe('revealActiveChip（BUG-569）', () => {

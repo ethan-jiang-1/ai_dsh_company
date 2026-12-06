@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BoardTab, BudgetTab, DagTab, PresenceTab, TasksTab,
 } from '../../../packages/company-pack/src/client/tabs/company-tabs.tsx'
+import { TasksAction } from '../../../packages/company-pack/src/client/tabs/TasksPanel.tsx'
 import { TeamToolCard } from '../../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 import { zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 
@@ -321,5 +322,36 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       act(() => { root.unmount() })
       host.remove()
     }
+  })
+
+  // 负例留证 日期：2026-12-07：BUG-582 —— TasksAction 仅读 projectionsBySession[lead].values.agentTeam 未回退 byId[lead].projectionValues.agentTeam ⇒ 头部任务按钮计数丢失；本用例红；补齐 byId 回退后绿。
+  it('BUG-582：TasksAction 在 projectionsBySession 缺席时从 byId[lead].projectionValues.agentTeam 计出活动任务数', () => {
+    type TasksSessionsState = Parameters<Parameters<Parameters<typeof TasksAction>[0]['useSessions']>[0]>[0]
+    const leadSid = 'lead-byid' as Parameters<typeof TasksAction>[0]['sessionId']
+    const byIdState: Partial<TasksSessionsState> = {
+      ids: [leadSid],
+      phase: 'ready',
+      projectionsBySession: {},
+      byId: {
+        [leadSid]: {
+          projectionValues: {
+            agentTeam: {
+              tasks: [
+                { id: 't1', status: 'in_progress' },
+                { id: 't2', status: 'pending' },
+                { id: 't3', status: 'completed' },
+              ],
+            },
+          },
+        },
+      } as TasksSessionsState['byId'],
+    }
+    const useSessions: Parameters<typeof TasksAction>[0]['useSessions'] = (selector) => selector(byIdState as TasksSessionsState)
+    const html = renderToStaticMarkup(createElement(TasksAction, props({
+      sessionId: 'lead-byid',
+      openTasks: () => {},
+      useSessions,
+    })))
+    expect(html).toContain('(2)')
   })
 })

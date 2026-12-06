@@ -151,4 +151,29 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
     expect(vpEngDelivered).toContain(`>${ROLE_MARK['vp-eng']}</span>`)
     expect(vpEngDelivered).toContain(`aria-label="VP-Eng · ${en['sessionStage.delivered']}"`)
   })
+
+  // 负例留证 日期：2026-12-07：BUG-581 —— projectionsBySession 缺席或仅含部分键时 RoleBadge / readPresetOf 未回退读取 byId[id].projectionValues ⇒ 未打开会话侧栏角色标与组织推进微标消失；本用例红；合并读取后绿。
+  it('BUG-581：projectionsBySession 缺席或仅含部分键时从 byId[id].projectionValues 还原角色标与组织信号', () => {
+    const unopenedCfo = {
+      getSnapshot: () => ({
+        projectionsBySession: {},
+        byId: { [SID]: { projectionValues: { agentPreset: 'cfo' } } },
+      }),
+      subscribe: () => () => {},
+    }
+    expect(readPresetOf(unopenedCfo, SID)).toBe('cfo')
+    const cfoHtml = renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: unopenedCfo, t }))
+    expect(cfoHtml).toContain('data-wk-role="cfo"')
+    expect(cfoHtml).toContain('>F</span>')
+
+    const partialCeo = {
+      getSnapshot: () => ({
+        projectionsBySession: { [SID]: { values: { agentPreset: 'ceo' } } },
+        byId: { [SID]: { projectionValues: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } } },
+      }),
+      subscribe: () => () => {},
+    }
+    const ceoHtml = renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: partialCeo, t }))
+    expect(ceoHtml).toContain('data-company-signal="initiative"')
+  })
 })

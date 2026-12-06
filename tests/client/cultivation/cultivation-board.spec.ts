@@ -570,4 +570,21 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enTwoOther).toContain('2 records belong to other roles')
     expect(enTwoOther).not.toMatch(/[\u4e00-\u9fff]/)
   })
+
+  // 负例留证 日期：2026-12-07：BUG-591 —— CultivationInbox / CultivationBoardSections 把带尾随括号说明的 source 整串交给 PathLabel ⇒ 窄列把文件名裁成「…（审阅）」丢失真实文件名；本用例红；拆分路径与尾随注释后绿。
+  it('BUG-591：含尾随括号说明的文件来源拆离注释后再交给 PathLabel，避免文件名被注释挤没', () => {
+    const annotated = '.dsh-company/deliverables/2026-12-06-mrd/drafts/cmo.md (审阅稿)'
+    const openMarkup = render({
+      records: [record({ id: 'r-src-open', status: 'open', source: annotated })],
+    })
+    expect(openMarkup).toContain('title=".dsh-company/deliverables/2026-12-06-mrd/drafts/cmo.md"')
+    expect(openMarkup).toContain('wk-cultivation-source-note')
+    expect(openMarkup).toContain('(审阅稿)')
+
+    const adoptedMarkup = render({
+      records: [record({ id: 'r-src-adopted', status: 'adopted', methodSlug: 'm-1', source: annotated })],
+    })
+    expect(adoptedMarkup).toContain('title=".dsh-company/deliverables/2026-12-06-mrd/drafts/cmo.md"')
+    expect(adoptedMarkup).toContain('wk-cultivation-source-note')
+  })
 })
