@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { buildDelegationTree, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
+import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { PresenceRow } from '../../lib/presence/presence.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
@@ -128,6 +129,30 @@ export function relayMentionToMain(deps: {
   const current = control.state.getSnapshot().draft
   if (!current.startsWith(mention)) {
     control.setDraft(current.trim() === '' ? mention : `${mention}${current}`)
+  }
+  control.focus()
+  return true
+}
+
+/** 切回主会话并把一条引导/修订/重派文本预填进主输入框（若已有非空草稿则换行追加，避免静默覆盖）。 */
+export function prefillPromptToMain(deps: {
+  readonly sessionId: SessionId
+  readonly prompt: string
+  readonly leadOf: (sessionId: SessionId) => SessionId
+  readonly openLead?: ((leadId: SessionId) => void) | undefined
+  readonly composerFor: (leadId: SessionId) => MainComposerControlLike | undefined
+}): boolean {
+  const trimmedPrompt = deps.prompt.trim()
+  if (trimmedPrompt === '') return false
+  const leadId = deps.leadOf(deps.sessionId)
+  deps.openLead?.(leadId)
+  const control = deps.composerFor(leadId)
+  if (control === undefined) return false
+  const current = control.state.getSnapshot().draft.trim()
+  if (current === '') {
+    control.setDraft(trimmedPrompt)
+  } else if (!current.includes(trimmedPrompt)) {
+    control.setDraft(`${current}\n${trimmedPrompt}`)
   }
   control.focus()
   return true
@@ -258,7 +283,9 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
     openSession,
     openMemberAside,
     relayToMain,
+    prefillMainComposer,
     listDrafts,
+    readDraftText,
     openDraft,
     pageHistory,
     ...tabRest
@@ -305,29 +332,53 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const elapsedLabel = activeCount > 0 ? formatElapsedTimer(activeSince, nowMs) : null
 
   const [drafts, setDrafts] = useState<readonly LiveDraftEntry[]>([])
+  const [ceoDraftText, setCeoDraftText] = useState<string | null>(null)
   const lastDraftSessionRef = useRef<SessionId | undefined>(undefined)
   const pulseRev = pulse?.revision ?? 0
   useEffect(() => {
     if (lastDraftSessionRef.current !== props.sessionId) {
       lastDraftSessionRef.current = props.sessionId
       setDrafts([])
+      setCeoDraftText(null)
     }
     if (listDrafts === undefined) {
       setDrafts([])
+      setCeoDraftText(null)
       return
     }
     const controller = new AbortController()
     void (async () => {
       try {
         const items = await listDrafts(props.sessionId, controller.signal)
-        if (!controller.signal.aborted) setDrafts(items)
+        if (controller.signal.aborted) return
+        setDrafts(items)
+        const ceoDraft = items.find(entry => entry.fileName.toLowerCase() === 'ceo.md')
+        if (ceoDraft !== undefined && readDraftText !== undefined) {
+          const preview = await readDraftText(props.sessionId, ceoDraft.path, controller.signal).catch(() => /* intentional-fallback: optional pending-sources scan */ null)
+          if (!controller.signal.aborted) setCeoDraftText(preview)
+        } else if (!controller.signal.aborted) {
+          setCeoDraftText(null)
+        }
       } catch {
         // intentional-fallback: 草稿目录尚不存在或暂不可读时不报错阻塞本案现场。
-        if (!controller.signal.aborted) setDrafts([])
+        if (!controller.signal.aborted) {
+          setDrafts([])
+          setCeoDraftText(null)
+        }
       }
     })()
     return () => { controller.abort() }
-  }, [listDrafts, props.sessionId, pulseRev])
+  }, [listDrafts, readDraftText, props.sessionId, pulseRev])
+
+  const pendingSources = useMemo(() => {
+    const boardTasks = data.columns.flatMap(col => col.cards.map(card => ({
+      id: card.id,
+      subject: card.subject,
+      ...(card.ownerLabel === null ? {} : { owner: card.ownerLabel }),
+      status: col.status,
+    })))
+    return collectPendingSources({ markdown: ceoDraftText, tasks: boardTasks })
+  }, [ceoDraftText, data.columns])
 
   const [detailsOpen, setDetailsOpen] = useState(() => hubSection === 'board' || hubSection === 'dag')
   useEffect(() => {
@@ -374,6 +425,51 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
 
         <section className="wk-ops-section" data-ops-section="blockers">
           <h3 className="wk-ops-section-title">{t('ops.sectionBlockers')}</h3>
+          {pendingSources.length > 0 ? (
+            <div className="wk-recovery-card" data-pending-sources-recovery="">
+              <div className="wk-recovery-head">
+                <Tag tone="warning">{t('recovery.pendingSourcesTag')}</Tag>
+                <span className="wk-recovery-title">{t('recovery.pendingSourcesTitle')}</span>
+              </div>
+              <p className="wk-recovery-desc">{t('recovery.pendingSourcesDesc')}</p>
+              <ul className="wk-recovery-list">
+                {pendingSources.map(item => (
+                  <li key={`${item.id}:${item.title}`} className="wk-recovery-item">
+                    <span>{item.title}</span>
+                    {item.assumption !== undefined ? (
+                      <span className="wk-meta">{t('recovery.pendingSourcesImpact', { impact: item.assumption })}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {prefillMainComposer !== undefined ? (
+                <div className="wk-recovery-actions">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    data-recovery-attach-file=""
+                    onClick={() => {
+                      const itemsText = pendingSources.map(i => i.title).join(' / ')
+                      prefillMainComposer(props.sessionId, t('recovery.attachPrompt', { items: itemsText }))
+                    }}
+                  >
+                    {t('recovery.attachLocalFile')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-recovery-provisional=""
+                    onClick={() => {
+                      const itemsText = pendingSources.map(i => i.title).join(' / ')
+                      prefillMainComposer(props.sessionId, t('recovery.provisionalPrompt', { items: itemsText }))
+                    }}
+                  >
+                    {t('recovery.proceedProvisional')}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <AttentionTab
             {...tabRest}
             t={t}
@@ -449,6 +545,22 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                           onClick={() => { relayToMain(props.sessionId, seat.roleId!) }}
                         >
                           {t('ops.seatRelay')}
+                        </Button>
+                      ) : null}
+                      {seat.status === 'failed' && prefillMainComposer !== undefined ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-ops-redispatch-seat={seat.id}
+                          onClick={() => {
+                            const taskDetail = seat.task ?? seat.displayName
+                            prefillMainComposer(
+                              props.sessionId,
+                              t('recovery.redispatchPrompt', { role: seat.displayName, task: taskDetail }),
+                            )
+                          }}
+                        >
+                          {t('recovery.redispatchAction')}
                         </Button>
                       ) : null}
                     </div>

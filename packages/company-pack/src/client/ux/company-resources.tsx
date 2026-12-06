@@ -21,6 +21,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, ROLE_CANONICAL, ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
+import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import { catalogResultLabel, catalogTypeLabel, parseCatalog, resultTone } from '../data/deliverables-index.ts'
 import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../data/read-limits.ts'
@@ -131,7 +132,7 @@ export function parseCompanyMotionAddress(address: string): { readonly sessionId
 /** 构造高管档案资源 URI：`dsh-resource://company-role/<roleId>[?session=<sessionId>]`。 */
 export function companyRoleAddress(roleId: RoleId, sessionId?: SessionId): string {
   const base = `${ROLE_PREFIX}${roleId}`
-  if (sessionId === undefined || String(sessionId).trim() === '') return base
+  if (typeof sessionId !== 'string' || sessionId.trim() === '') return base
   return `${base}?session=${encodeURIComponent(String(sessionId))}`
 }
 
@@ -191,10 +192,116 @@ export function companyMarkdownLabels(t: CompanyT): MarkdownLabels {
   }
 }
 
+export interface MotionDraftCitation {
+  readonly id: string
+  readonly draftName: string
+  readonly draftPath: string
+  readonly section?: string
+  readonly label: string
+}
+
+/** 从终稿预览提取指向本案高管草稿的溯源引用（如 `drafts/cfo.md#毛利测算` 或 `mrd.md`）。 */
+export function extractDraftCitations(
+  markdown: string | null | undefined,
+  drafts: readonly CompanyMotionDraftEntry[],
+): readonly MotionDraftCitation[] {
+  if (typeof markdown !== 'string' || markdown.trim() === '' || drafts.length === 0) return []
+  const found: MotionDraftCitation[] = []
+  const seen = new Set<string>()
+  const CJK_STOP_CHARS = new Set([0x3001, 0x3002, 0x300b, 0x300d, 0xff09, 0xff0c, 0xff1a, 0xff1b])
+  const clipAtCjkStop = (raw: string): string => {
+    let end = 0
+    while (end < raw.length && !CJK_STOP_CHARS.has(raw.charCodeAt(end))) {
+      end += 1
+    }
+    return raw.slice(0, end).trim()
+  }
+  for (const draft of drafts) {
+    const escaped = draft.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`(?:drafts\\/)?${escaped}(?:(?:#|\u00a7)([^\\s)\\]>,;\`"']+))?`, 'gi')
+    let match: RegExpExecArray | null
+    while ((match = re.exec(markdown)) !== null) {
+      if (match.index > 0 && /[A-Za-z0-9_-]/.test(markdown[match.index - 1] ?? '')) continue
+      const rawSection = match[1]?.trim()
+      const section = typeof rawSection === 'string' ? clipAtCjkStop(rawSection) : undefined
+      const key = `${draft.name}:${section ?? ''}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      const hasSection = typeof section === 'string' && section !== ''
+      found.push({
+        id: key,
+        draftName: draft.name,
+        draftPath: draft.path,
+        ...(hasSection ? { section } : {}),
+        label: hasSection ? `${draft.name} \u00a7 ${section}` : draft.name,
+      })
+      if (found.length >= 8) return found
+    }
+  }
+  return found
+}
+
+/** 在高管草稿 Markdown 中按引用节名定位最相关的核对摘录（找不到时回退首段实质正文）。 */
+export function findCitedExcerpt(draftMarkdown: string | null | undefined, sectionHint?: string): string | null {
+  if (typeof draftMarkdown !== 'string' || draftMarkdown.trim() === '') return null
+  const lines = draftMarkdown.split('\n')
+  if (sectionHint !== undefined && sectionHint.trim() !== '') {
+    const needle = sectionHint.trim().toLowerCase()
+    const matchIdx = lines.findIndex(line => line.toLowerCase().includes(needle))
+    if (matchIdx >= 0) {
+      return lines.slice(matchIdx, Math.min(lines.length, matchIdx + 5)).join('\n').trim()
+    }
+  }
+  const firstMeaningful = lines.filter(line => line.trim() !== '' && !line.trim().startsWith('---')).slice(0, 4).join('\n').trim()
+  return firstMeaningful === '' ? null : firstMeaningful
+}
+
+/** 生成去除内部路径、编号与技术前缀的纯业务摘要（便于董事长一键复制外发团队）。 */
+export function formatBusinessBrief(
+  data: Pick<CompanyMotionResourceData, 'slug' | 'summary' | 'finalPreview'>,
+): string {
+  const cleanTitle = motionSlugBase(data.slug).replace(/[-_]+/g, ' ').trim() || data.slug
+  const ZH_OPEN_PAREN = String.fromCharCode(0xff08)
+  const ZH_CLOSE_PAREN = String.fromCharCode(0xff09)
+  const PATH_STOP_CHARS = new Set([0x3002, 0xff0c, 0xff1b, 0xff1a, 0xff09, 0x3001])
+  const FULLWIDTH_PIPE = String.fromCharCode(0xff5c)
+  const assignLineRe = new RegExp(`^(?:[-*]\\s+)?ASSIGN\\s*[${FULLWIDTH_PIPE}|]`, 'i')
+  const emptyZhParensRe = new RegExp(`${ZH_OPEN_PAREN}\\s*${ZH_CLOSE_PAREN}`, 'g')
+  const stripFences = (raw: string): string => raw.replace(/```[\s\S]*?```/g, '')
+  const sanitize = (raw: string): string => stripFences(raw)
+    .replace(/\.dsh-company\/[^\s)]+/g, token => {
+      let idx = 0
+      while (idx < token.length && !PATH_STOP_CHARS.has(token.charCodeAt(idx))) idx += 1
+      return idx < token.length ? token.slice(idx) : ''
+    })
+    .replace(/\b(?:REQ|MR|PR|SR|DR|TC)-\d+\b/g, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(emptyZhParensRe, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+
+  const parts: string[] = [cleanTitle]
+  const cleanSummary = sanitize(data.summary)
+  if (cleanSummary !== '') parts.push(cleanSummary)
+  if (data.finalPreview !== null && data.finalPreview.trim() !== '') {
+    const excerptLines = stripFences(data.finalPreview)
+      .split('\n')
+      .filter(line => !assignLineRe.test(line.trim()))
+      .map(line => sanitize(line.replace(/^#+\s*/, '')))
+      .filter(line => line !== '' && line !== cleanSummary && line !== cleanTitle)
+      .slice(0, 6)
+    if (excerptLines.length > 0) parts.push(excerptLines.join('\n'))
+  }
+  return parts.join('\n\n')
+}
+
 export interface MotionDossierInjected {
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openCultivation: (context?: { readonly filePath?: string }) => void
   readonly runCheck?: ((sessionId: SessionId, kind: MotionCheckKind, dir: string) => Promise<MotionCheckOutcome>) | undefined
+  readonly readDraftPreview?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
+  readonly requestRevision?: ((sessionId: SessionId, prompt: string) => void) | undefined
+  readonly onCopyBrief?: ((text: string) => Promise<void> | void) | undefined
 }
 
 export type MotionDossierTabProps =
@@ -208,21 +315,35 @@ const MOTION_CHECKS: ReadonlyArray<{ readonly kind: MotionCheckKind; readonly la
   { kind: 'delivery', labelKey: 'resource.motion.checkDelivery' },
 ]
 
-/** 动议卷宗右栏页签体：聚合终稿预览、草稿列表、文档规范检核、台账状态与一键培养。 */
+interface UnifiedCheckItem {
+  readonly kind: MotionCheckKind
+  readonly outcome: MotionCheckOutcome
+}
+
+/** 动议卷宗右栏页签体（V6.5 Slice 3：置顶一分钟摘要、数字溯源切稿高亮、一键复制/修订/合一复核、缺料恢复与折叠技术元信息）。 */
 export function MotionDossierTab({
   useTabInfo,
   useResource,
   openFinal,
   openCultivation,
   runCheck,
+  readDraftPreview,
+  requestRevision,
+  onCopyBrief,
   t,
 }: MotionDossierTabProps): ReactNode {
   const info = useTabInfo()
   const address = info.tab.contentId
   const snap = useResource<'company-motion'>(address)
   const labels = useMemo(() => companyMarkdownLabels(t), [t])
-  const [runningCheck, setRunningCheck] = useState<MotionCheckKind | null>(null)
+  const [runningCheck, setRunningCheck] = useState<MotionCheckKind | 'all' | null>(null)
   const [checkState, setCheckState] = useState<{ readonly kind: MotionCheckKind; readonly outcome: MotionCheckOutcome } | null>(null)
+  const [unifiedChecks, setUnifiedChecks] = useState<readonly UnifiedCheckItem[] | null>(null)
+  const [activeDoc, setActiveDoc] = useState<'final' | CompanyMotionDraftEntry>('final')
+  const [draftCache, setDraftCache] = useState<Readonly<Record<string, string | null>>>({})
+  const [loadingDraftPath, setLoadingDraftPath] = useState<string | null>(null)
+  const [activeCitation, setActiveCitation] = useState<MotionDraftCitation | null>(null)
+  const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied' | 'failed'>('idle')
   const runSeqRef = useRef(0)
   const mountedRef = useRef(true)
   useEffect(() => {
@@ -233,7 +354,58 @@ export function MotionDossierTab({
     runSeqRef.current += 1
     setRunningCheck(null)
     setCheckState(null)
+    setUnifiedChecks(null)
+    setActiveDoc('final')
+    setDraftCache({})
+    setLoadingDraftPath(null)
+    setActiveCitation(null)
+    setCopyFeedback('idle')
   }, [address])
+
+  const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
+    ? undefined
+    : snap.value
+  const citations = useMemo(
+    () => (data === undefined ? [] : extractDraftCitations(data.finalPreview, data.drafts)),
+    [data],
+  )
+  const pendingSources = useMemo(
+    () => (data === undefined ? [] : collectPendingSources({
+      result: data.result,
+      summary: data.summary,
+      markdown: data.finalPreview,
+    })),
+    [data],
+  )
+
+  useEffect(() => {
+    if (data == null || activeDoc === 'final' || typeof readDraftPreview !== 'function') {
+      setLoadingDraftPath(null)
+      return
+    }
+    if (activeDoc.path in draftCache) {
+      setLoadingDraftPath(null)
+      return
+    }
+    const controller = new AbortController()
+    const targetPath = activeDoc.path
+    setLoadingDraftPath(targetPath)
+    void readDraftPreview(data.sessionId, targetPath, controller.signal)
+      .then((text) => {
+        if (controller.signal.aborted || !mountedRef.current) return
+        setDraftCache(prev => ({ ...prev, [targetPath]: text }))
+      })
+      .catch(() => {
+        // intentional-fallback: 草稿暂不可读时标空并在阅卷区给出柔和空态提示。
+        if (!controller.signal.aborted && mountedRef.current) {
+          setDraftCache(prev => ({ ...prev, [targetPath]: null }))
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && mountedRef.current) setLoadingDraftPath(null)
+      })
+    return () => { controller.abort() }
+  }, [activeDoc, data, draftCache, readDraftPreview])
 
   if (snap.status === 'loading' || snap.status === 'none') {
     return (
@@ -242,7 +414,7 @@ export function MotionDossierTab({
       </div>
     )
   }
-  if (snap.status === 'failed' || snap.value === undefined) {
+  if (snap.status === 'failed' || data == null) {
     return (
       <div className="wk-resource-pane" data-company-resource="motion">
         <div className="wk-error">{translateResourceFailure(snap.failure, t, 'resource.motion.notFound')}</div>
@@ -250,14 +422,14 @@ export function MotionDossierTab({
     )
   }
 
-  const data = snap.value
   const partialWarningText = renderPartialWarning(data.partialWarnings, data.partialWarning, t)
   const localizedType = data.type === '' ? '' : catalogTypeLabel(data.type, t)
   const checkDir = normalizeMotionDir(data.dir, data.slug)
   const isArchived = data.archived === true
+  const businessTitle = motionSlugBase(data.slug) || data.slug
 
   const triggerCheck = (kind: MotionCheckKind): void => {
-    if (runCheck === undefined || runningCheck !== null || isArchived) return
+    if (typeof runCheck !== 'function' || runningCheck !== null || isArchived) return
     const runId = ++runSeqRef.current
     setRunningCheck(kind)
     void runCheck(data.sessionId, kind, checkDir)
@@ -274,22 +446,123 @@ export function MotionDossierTab({
       })
   }
 
+  const triggerUnifiedCheck = (): void => {
+    if (typeof runCheck !== 'function' || runningCheck !== null || isArchived) return
+    const runId = ++runSeqRef.current
+    setRunningCheck('all')
+    setUnifiedChecks(null)
+    void (async () => {
+      const results: UnifiedCheckItem[] = []
+      for (const item of MOTION_CHECKS) {
+        try {
+          const outcome = await runCheck(data.sessionId, item.kind, checkDir)
+          results.push({ kind: item.kind, outcome })
+        } catch (error) {
+          results.push({
+            kind: item.kind,
+            outcome: { ok: false, text: error instanceof Error ? error.message : String(error) },
+          })
+        }
+        if (!mountedRef.current || runId !== runSeqRef.current) return
+      }
+      setUnifiedChecks(results)
+      const firstFail = results.find(entry => !entry.outcome.ok)
+      const lead = firstFail ?? results.at(-1)
+      if (lead !== undefined) setCheckState(lead)
+      setRunningCheck(null)
+    })()
+  }
+
+  const handleCopyBrief = (): void => {
+    const brief = formatBusinessBrief(data)
+    const runCopy = async (): Promise<void> => {
+      if (onCopyBrief !== undefined) {
+        await onCopyBrief(brief)
+        return
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined) {
+        await navigator.clipboard.writeText(brief)
+        return
+      }
+      throw new Error('clipboard unavailable')
+    }
+    void runCopy()
+      .then(() => { if (mountedRef.current) setCopyFeedback('copied') })
+      .catch(() => { if (mountedRef.current) setCopyFeedback('failed') })
+  }
+
+  const handleSelectCitation = (citation: MotionDraftCitation): void => {
+    const draft = data.drafts.find(d => d.path === citation.draftPath || d.name === citation.draftName)
+    if (draft === undefined) return
+    setActiveDoc(draft)
+    setActiveCitation(citation)
+  }
+
+  const activeDocLabel = activeDoc === 'final' ? t('resource.motion.finalTab') : activeDoc.name
+  const currentPreviewText = activeDoc === 'final'
+    ? data.finalPreview
+    : (draftCache[activeDoc.path] ?? null)
+  const citedExcerpt = activeCitation !== null && activeDoc !== 'final' && activeDoc.path === activeCitation.draftPath
+    ? findCitedExcerpt(currentPreviewText, activeCitation.section)
+    : null
+  const unifiedAllPassed = unifiedChecks !== null && unifiedChecks.every(item => item.outcome.ok)
+
   return (
     <div className="wk-resource-pane" data-company-resource="motion" data-motion-slug={data.slug}>
       <header className="wk-resource-header">
         <div className="wk-resource-title-row">
-          <h3 className="wk-resource-title">{data.slug}</h3>
+          <h3 className="wk-resource-title">{businessTitle}</h3>
           <div className="wk-resource-badges">
             {data.result !== '' ? <Tag tone={resultTone(data.result)}>{catalogResultLabel(data.result, t)}</Tag> : null}
             {data.presented === true ? <Tag tone="success">{t('resource.motion.presented')}</Tag> : null}
             {data.presented === false ? <Tag tone="warning">{t('resource.motion.notPresented')}</Tag> : null}
-            {data.ledgered ? <Tag tone="info">{t('resource.motion.ledgered')}</Tag> : <Tag tone="outline">{t('deliverables.unledgeredTag')}</Tag>}
           </div>
         </div>
-        <div className="wk-meta">
-          {[data.kickoff, localizedType, data.participants, data.wallClock].filter(v => v.trim() !== '').join(' · ')}
-        </div>
-        <div className="wk-resource-actions">
+        {data.summary !== '' ? (
+          <div className="wk-dossier-exec-summary" data-motion-exec-summary="">
+            <div className="wk-section-title">{t('resource.motion.execSummaryHeading')}</div>
+            <p className="wk-resource-summary">{ledgerInline(data.summary)}</p>
+          </div>
+        ) : null}
+        <div className="wk-resource-actions" data-motion-chairman-actions="">
+          <Button
+            size="sm"
+            variant="outline"
+            data-motion-copy-brief=""
+            onClick={handleCopyBrief}
+          >
+            {copyFeedback === 'copied'
+              ? t('resource.motion.briefCopied')
+              : copyFeedback === 'failed'
+                ? t('resource.motion.briefCopyFailed')
+                : t('resource.motion.copyBrief')}
+          </Button>
+          {requestRevision !== undefined ? (
+            <Button
+              size="sm"
+              variant="outline"
+              data-motion-request-revision=""
+              onClick={() => {
+                requestRevision(
+                  data.sessionId,
+                  t('resource.motion.revisionPrompt', { title: businessTitle, section: activeDocLabel }),
+                )
+              }}
+            >
+              {t('resource.motion.requestRevision')}
+            </Button>
+          ) : null}
+          {runCheck !== undefined ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isArchived || runningCheck !== null}
+              data-motion-unified-check=""
+              onClick={triggerUnifiedCheck}
+            >
+              {runningCheck === 'all' ? t('resource.motion.checkRunning') : t('resource.motion.unifiedCheck')}
+            </Button>
+          ) : null}
           {data.finalPath !== null ? (
             <Button
               size="sm"
@@ -302,7 +575,7 @@ export function MotionDossierTab({
           ) : null}
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             data-motion-cultivate=""
             onClick={() => {
               openCultivation(data.finalPath === null ? undefined : { filePath: data.finalPath })
@@ -316,51 +589,121 @@ export function MotionDossierTab({
         ) : null}
       </header>
 
-      {runCheck !== undefined ? (
-        <section className="wk-resource-section wk-resource-checks" data-motion-checks="">
-          <div className="wk-section-title">{t('resource.motion.checksHeading')}</div>
-          <div className="wk-resource-check-buttons">
-            {MOTION_CHECKS.map(item => (
-              <Button
-                key={item.kind}
-                size="sm"
-                variant={checkState?.kind === item.kind ? 'primary' : 'outline'}
-                disabled={isArchived || runningCheck !== null}
-                data-motion-check={item.kind}
-                onClick={() => { triggerCheck(item.kind) }}
-              >
-                {t(item.labelKey)}
-              </Button>
-            ))}
+      {pendingSources.length > 0 ? (
+        <section className="wk-recovery-card" data-pending-sources-recovery="">
+          <div className="wk-recovery-head">
+            <Tag tone="warning">{t('recovery.pendingSourcesTag')}</Tag>
+            <span className="wk-recovery-title">{t('recovery.pendingSourcesTitle')}</span>
           </div>
-          {isArchived ? (
-            <div className="wk-meta" data-motion-archived-checks="">{t('resource.motion.archivedChecksNote')}</div>
-          ) : null}
-          {runningCheck !== null ? (
-            <div className="wk-meta wk-loading">{t('resource.motion.checkRunning')}</div>
-          ) : checkState !== null ? (
-            <div className="wk-resource-check-result" data-motion-check-result={checkState.kind} role="status">
-              <div className="wk-resource-badges">
-                <Tag tone={checkState.outcome.ok ? 'success' : 'warning'}>
-                  {checkState.outcome.ok ? t('resource.motion.checkPassed') : t('resource.motion.checkFailed')}
-                </Tag>
-              </div>
-              <div>{checkState.outcome.text.trim() !== '' ? checkState.outcome.text : t('resource.motion.checkUnavailable')}</div>
+          <p className="wk-recovery-desc">{t('recovery.pendingSourcesDesc')}</p>
+          <ul className="wk-recovery-list">
+            {pendingSources.map(item => (
+              <li key={`${item.id}:${item.title}`} className="wk-recovery-item">
+                <span>{item.title}</span>
+                {item.assumption !== undefined ? (
+                  <span className="wk-meta">{t('recovery.pendingSourcesImpact', { impact: item.assumption })}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {requestRevision !== undefined ? (
+            <div className="wk-recovery-actions">
+              <Button
+                size="sm"
+                variant="primary"
+                data-recovery-attach-file=""
+                onClick={() => {
+                  const itemsText = pendingSources.map(i => i.title).join(' / ')
+                  requestRevision(data.sessionId, t('recovery.attachPrompt', { items: itemsText }))
+                }}
+              >
+                {t('recovery.attachLocalFile')}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                data-recovery-provisional=""
+                onClick={() => {
+                  const itemsText = pendingSources.map(i => i.title).join(' / ')
+                  requestRevision(data.sessionId, t('recovery.provisionalPrompt', { items: itemsText }))
+                }}
+              >
+                {t('recovery.proceedProvisional')}
+              </Button>
             </div>
           ) : null}
         </section>
       ) : null}
 
-      {data.summary !== '' ? (
-        <section className="wk-resource-section">
-          <div className="wk-section-title">{t('resource.motion.summaryHeading')}</div>
-          <p className="wk-resource-summary">{ledgerInline(data.summary)}</p>
+      {unifiedChecks !== null ? (
+        <section className="wk-resource-section wk-resource-checks" data-motion-check-summary="" role="status">
+          <div className="wk-resource-badges">
+            <Tag tone={unifiedAllPassed ? 'success' : 'warning'}>
+              {unifiedAllPassed ? t('resource.motion.unifiedPassed') : t('resource.motion.unifiedAttention')}
+            </Tag>
+          </div>
+          <ul className="wk-dossier-check-list">
+            {unifiedChecks.map((entry) => {
+              const labelKey = MOTION_CHECKS.find(item => item.kind === entry.kind)?.labelKey ?? 'resource.motion.checkReq'
+              return (
+                <li key={entry.kind} className="wk-dossier-check-row" data-unified-item={entry.kind}>
+                  <Tag tone={entry.outcome.ok ? 'success' : 'warning'}>
+                    {entry.outcome.ok ? t('resource.motion.checkPassed') : t('resource.motion.checkFailed')}
+                  </Tag>
+                  <span className="wk-dossier-check-name">{t(labelKey)}</span>
+                  <span className="wk-meta">{entry.outcome.text.trim() !== '' ? entry.outcome.text : t('resource.motion.checkUnavailable')}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {citations.length > 0 ? (
+        <section className="wk-resource-section" data-motion-citations="">
+          <div className="wk-section-title">{t('resource.motion.citationsHeading')}</div>
+          <div className="wk-dossier-citations">
+            {citations.map(citation => (
+              <Button
+                key={citation.id}
+                size="sm"
+                variant={activeCitation?.id === citation.id ? 'primary' : 'outline'}
+                data-motion-citation={citation.draftName}
+                onClick={() => { handleSelectCitation(citation) }}
+              >
+                {citation.label}
+              </Button>
+            ))}
+          </div>
         </section>
       ) : null}
 
       {data.drafts.length > 0 ? (
         <section className="wk-resource-section">
           <div className="wk-section-title">{t('resource.motion.draftsHeading', { count: data.drafts.length })}</div>
+          {readDraftPreview !== undefined ? (
+            <div className="wk-dossier-switcher" data-motion-doc-switcher="">
+              <Button
+                size="sm"
+                variant={activeDoc === 'final' ? 'primary' : 'ghost'}
+                data-motion-view-doc="final"
+                onClick={() => { setActiveDoc('final'); setActiveCitation(null) }}
+              >
+                {t('resource.motion.finalTab')}
+              </Button>
+              {data.drafts.map(draft => (
+                <Button
+                  key={`view:${draft.path}`}
+                  size="sm"
+                  variant={activeDoc !== 'final' && activeDoc.path === draft.path ? 'primary' : 'ghost'}
+                  data-motion-view-doc={draft.name}
+                  onClick={() => { setActiveDoc(draft); setActiveCitation(null) }}
+                >
+                  {draft.name}
+                </Button>
+              ))}
+            </div>
+          ) : null}
           <div className="wk-resource-drafts">
             {data.drafts.map(draft => (
               <Button
@@ -382,14 +725,79 @@ export function MotionDossierTab({
         </section>
       ) : null}
 
-      {data.finalPreview !== null && data.finalPreview.trim() !== '' ? (
+      {citedExcerpt !== null ? (
+        <div className="wk-dossier-citation-highlight" data-motion-citation-highlight="">
+          <div className="wk-section-title">
+            {t('resource.motion.citationHighlightTitle', { label: activeCitation?.label ?? activeDocLabel })}
+          </div>
+          <pre className="wk-dossier-citation-excerpt">{citedExcerpt}</pre>
+        </div>
+      ) : null}
+
+      {loadingDraftPath !== null ? (
         <section className="wk-resource-section">
-          <div className="wk-section-title">{t('resource.motion.previewHeading')}</div>
+          <div className="wk-meta wk-loading">{t('resource.motion.loading')}</div>
+        </section>
+      ) : currentPreviewText !== null && currentPreviewText.trim() !== '' ? (
+        <section className="wk-resource-section" data-motion-active-doc={activeDoc === 'final' ? 'final' : activeDoc.name}>
+          <div className="wk-section-title">
+            {activeDoc === 'final' ? t('resource.motion.previewHeading') : t('resource.motion.draftPreviewHeading', { name: activeDoc.name })}
+          </div>
           <div className="wk-resource-preview">
-            <MarkdownText text={data.finalPreview} variant="compact" labels={labels} />
+            <MarkdownText text={currentPreviewText} variant="compact" labels={labels} />
           </div>
         </section>
+      ) : activeDoc !== 'final' ? (
+        <section className="wk-resource-section" data-motion-draft-unavailable="">
+          <div className="wk-meta">{t('resource.motion.draftUnavailable')}</div>
+        </section>
       ) : null}
+
+      <details className="wk-ops-details wk-dossier-tech-meta" data-motion-tech-meta="">
+        <summary className="wk-ops-details-summary">{t('resource.motion.techMetaSummary')}</summary>
+        <div className="wk-dossier-tech-body">
+          <div className="wk-meta">
+            {[data.slug, data.kickoff, localizedType, data.participants, data.wallClock].filter(v => v.trim() !== '').join(' · ')}
+          </div>
+          <div className="wk-resource-badges">
+            {data.ledgered ? <Tag tone="info">{t('resource.motion.ledgered')}</Tag> : <Tag tone="outline">{t('deliverables.unledgeredTag')}</Tag>}
+          </div>
+          {runCheck !== undefined ? (
+            <div className="wk-resource-checks" data-motion-checks="">
+              <div className="wk-section-title">{t('resource.motion.checksHeading')}</div>
+              <div className="wk-resource-check-buttons">
+                {MOTION_CHECKS.map(item => (
+                  <Button
+                    key={item.kind}
+                    size="sm"
+                    variant={checkState?.kind === item.kind ? 'primary' : 'outline'}
+                    disabled={isArchived || runningCheck !== null}
+                    data-motion-check={item.kind}
+                    onClick={() => { triggerCheck(item.kind) }}
+                  >
+                    {t(item.labelKey)}
+                  </Button>
+                ))}
+              </div>
+              {isArchived ? (
+                <div className="wk-meta" data-motion-archived-checks="">{t('resource.motion.archivedChecksNote')}</div>
+              ) : null}
+              {runningCheck !== null ? (
+                <div className="wk-meta wk-loading">{t('resource.motion.checkRunning')}</div>
+              ) : checkState !== null ? (
+                <div className="wk-resource-check-result" data-motion-check-result={checkState.kind} role="status">
+                  <div className="wk-resource-badges">
+                    <Tag tone={checkState.outcome.ok ? 'success' : 'warning'}>
+                      {checkState.outcome.ok ? t('resource.motion.checkPassed') : t('resource.motion.checkFailed')}
+                    </Tag>
+                  </div>
+                  <div>{checkState.outcome.text.trim() !== '' ? checkState.outcome.text : t('resource.motion.checkUnavailable')}</div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </details>
     </div>
   )
 }
@@ -572,6 +980,7 @@ export interface CompanyResourcesDeps {
   readonly openCultivation: (context?: { readonly filePath?: string; readonly roleId?: RoleId }) => void
   readonly startRoleSession: (roleId: RoleId) => void
   readonly runCheck?: ((sessionId: SessionId, kind: MotionCheckKind, dir: string) => Promise<MotionCheckOutcome>) | undefined
+  readonly requestRevision?: ((sessionId: SessionId, prompt: string) => void) | undefined
 }
 
 export interface MotionResourceWorkspaceFiles {
@@ -890,6 +1299,8 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           openFinal: deps.openFinal,
           openCultivation: deps.openCultivation,
           runCheck: deps.runCheck,
+          readDraftPreview: deps.readFilePreview,
+          ...(deps.requestRevision === undefined ? {} : { requestRevision: deps.requestRevision }),
         }),
       }, MotionDossierTab),
       scoped.slots.register({

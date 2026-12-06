@@ -10,7 +10,7 @@
 | 冒烟 | 20 |
 | 探针 | 6 |
 | 结构门禁 | 72 |
-| keyless spec 文件 | 324 |
+| keyless spec 文件 | 327 |
 | 门禁自测（tests/checks） | 19 |
 | fast lane | 4 |
 | surface lane | 6 |
@@ -70,4 +70,4 @@
 | explore-evidence-probe | analyze | 会话持久化 | example | 3 |
 | notes-audit-probe | analyze | 文档指针 | example | 3 |
 | orient-probe | analyze | 会话持久化 | example | 6 |
-| cdp-probe | browser-visual | client UI | example | 16 |
+| cdp-probe | browser-visual | client UI | example | 15 |

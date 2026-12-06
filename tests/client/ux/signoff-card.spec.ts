@@ -541,4 +541,96 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
       await Promise.resolve()
     })
   })
+
+  it('V6.5 Slice 3 闸门 B：红线标尺/高管立场展示、最小化折叠（最小化时屏蔽 Enter/Esc 误触）与「退回并说明条件」严格先审计后预填', async () => {
+    const order: string[] = []
+    const answer = vi.fn()
+      .mockRejectedValueOnce(new Error('audit rpc offline'))
+      .mockImplementationOnce(async (outcome: 'allowed-once' | 'rejected') => {
+        order.push(`answer:${outcome}`)
+      })
+    const prefillAfterReject = vi.fn((text: string) => {
+      order.push(`prefill:${text}`)
+    })
+    const pending = {
+      kind: 'approval' as const,
+      key: 'approval:s3-gate-b',
+      toolName: 'request_signoff' as const,
+      reason: [
+        '毛利线双签：年度续约报价毛利 26%（已对比 2 方案）',
+        '[metric] 毛利率 | 26% | 34%',
+        '[stance] cfo | 反对 | 低于毛利红线 4 个百分点',
+        '[stance] vp-sales | 支持 | 可拿下战略标杆客户',
+      ].join('\n'),
+      answerable: true,
+      answer,
+    }
+
+    const { container } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
+      matched: pending,
+      prefillAfterReject,
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    })))
+
+    expect(container.querySelector('[data-signoff-metric]')?.textContent).toContain('26%')
+    expect(container.querySelector('[data-signoff-metric]')?.textContent).toContain('34%')
+    expect(container.querySelectorAll('[data-signoff-stances] .wk-decision-stance-card').length).toBe(2)
+
+    // Minimize -> Enter/Esc must NOT accidentally trigger approval/rejection while minimized
+    const minBtn = container.querySelector('[data-signoff-minimize]') as HTMLButtonElement
+    await act(async () => { minBtn.click() })
+    expect(container.querySelector('[data-signoff-minimized="true"]')).not.toBeNull()
+    await act(async () => {
+      container.querySelector('[role="group"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    expect(answer).not.toHaveBeenCalled()
+
+    // Expand again
+    const expandBtn = container.querySelector('[data-signoff-minimize]') as HTMLButtonElement
+    await act(async () => { expandBtn.click() })
+    expect(container.querySelector('[data-signoff-minimized="false"]')).not.toBeNull()
+
+    // First click on "Reject with conditions" fails at answer('rejected') -> prefill MUST NOT run
+    const rejectNoteBtn = container.querySelector('[data-signoff-reject-with-note]') as HTMLButtonElement
+    await act(async () => { rejectNoteBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(prefillAfterReject).not.toHaveBeenCalled()
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('audit rpc offline')
+
+    // Second click succeeds -> strictly answer('rejected') FIRST, THEN prefillAfterReject
+    await act(async () => { rejectNoteBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(order).toEqual([
+      'answer:rejected',
+      `prefill:${zh['signoff.rejectConditionPrefill'].replace('{line}', '毛利线双签')}`,
+    ])
+
+    // Post-settlement isolation: if matched.answer('rejected') succeeds and prefillAfterReject throws,
+    // buttons MUST stay locked and NO retry alert may appear on an already-settled irreversible approval.
+    // Also verify English stance enums ('oppose'/'support') localize cleanly in zh mode.
+    const settledAnswer = vi.fn(async () => {})
+    const throwingPrefill = vi.fn(() => { throw new Error('composer unmounted') })
+    const { container: isolated } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
+      matched: {
+        kind: 'approval' as const,
+        key: 'approval:s3-post-settle',
+        toolName: 'request_signoff' as const,
+        reason: [
+          '折扣线双签：年度续约特批',
+          '[stance] cfo | oppose | 低于底线',
+        ].join('\n'),
+        answerable: true,
+        answer: settledAnswer,
+      },
+      prefillAfterReject: throwingPrefill,
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    })))
+    expect(isolated.querySelector('[data-signoff-stances]')?.textContent).toContain(zh['boardDecision.stance.oppose'])
+    const isoBtn = isolated.querySelector('[data-signoff-reject-with-note]') as HTMLButtonElement
+    await act(async () => { isoBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(settledAnswer).toHaveBeenCalledTimes(1)
+    expect(throwingPrefill).toHaveBeenCalledTimes(1)
+    expect(isolated.querySelector('[role="alert"]')).toBeNull()
+    expect(isoBtn.disabled).toBe(true)
+  })
 })

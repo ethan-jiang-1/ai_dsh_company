@@ -122,4 +122,23 @@ describe('request_signoff · execute 行为（真 defineTool 包装 + stub 审�
     expect('callId' in requests[0]!).toBe(false)
     expect(requests[0]!.toolName).toBe('request_signoff')
   })
+
+  it('V6.5 Slice 3：可选 metric 与 stances 经真 defineTool schema 校验并写入 approval reason（不旁路审批链）', async () => {
+    const { captured, requests, signal } = await harness('allowed-once')
+    const enrichedArgs = {
+      ...ARGS,
+      detail: '方案 A 26% / 方案 B 31%',
+      metric: { label: '毛利率', actual: '26%', threshold: '34%' },
+      stances: [
+        { role: 'cfo', verdict: '反对', summary: '低于毛利底线' },
+        { role: 'vp-sales', verdict: '支持', summary: '战略标杆客户' },
+      ],
+    } as const
+    const result = await captured.execute(enrichedArgs, { agent: {}, callId: 'call-s3', signal })
+    expect(result.decision).toBe('allowed-once')
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.reason).toBe(signoffReason(enrichedArgs))
+    expect(requests[0]!.reason).toContain('[metric] 毛利率 | 26% | 34%')
+    expect(requests[0]!.reason).toContain('[stance] cfo | 反对 | 低于毛利底线')
+  })
 })

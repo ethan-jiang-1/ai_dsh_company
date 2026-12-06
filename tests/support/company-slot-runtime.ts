@@ -43,7 +43,7 @@ export interface ProvidedSidebarRight {
 }
 
 export interface StoredSlotEntryFace {
-  readonly options: { readonly key?: string; readonly id?: string; readonly order?: number; readonly label?: () => string }
+  readonly options: { readonly key?: string; readonly id?: string; readonly order?: number; readonly label?: () => string; readonly priority?: number }
   readonly inject?: ((...args: readonly unknown[]) => Record<string, unknown>) | undefined
   readonly select?: ((...args: readonly unknown[]) => unknown) | undefined
 }

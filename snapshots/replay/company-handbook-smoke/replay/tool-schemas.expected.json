@@ -118,67 +118,6 @@
       }
     },
     {
-      "name": "cordis_inspect_list",
-      "description": "List every Cordis Inspect Provider currently known to the Host, including local Host Providers and the latest manifests synchronized from the Client. Each entry includes its platform, purpose, read-only methods, and input/output schemas. Call this Tool before writing or configuring a plugin, then select the provider and method for cordis_inspect_query from its result. Do not guess names or treat an Inspect method as a business Service that Plugin code can call.",
-      "parameters": {
-        "type": "object",
-        "properties": {}
-      }
-    },
-    {
-      "name": "cordis_inspect_query",
-      "description": "Run a read-only query declared by an Inspect Provider. platform, provider, and method must come from cordis_inspect_list, and input must satisfy that method's schema. Use this Tool before writing plugin code to read exact Service methods, Event modes, plugin Config schemas, Tool schemas, theme tokens, or live Slot trees and props. Host queries run locally. A Client query waits for the first valid page response within the configured timeout; otherwise it reports a Client failure or asks you to reconnect and retry. This Tool cannot invoke business Service methods or modify the runtime.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "platform": {
-            "type": "string",
-            "description": "Runtime platform that owns the Provider.",
-            "enum": [
-              "host",
-              "client"
-            ]
-          },
-          "provider": {
-            "type": "string",
-            "description": "Exact Provider ID returned by cordis_inspect_list."
-          },
-          "method": {
-            "type": "string",
-            "description": "Exact method name declared by the Provider manifest."
-          },
-          "input": {
-            "description": "Optional query input; it must satisfy the method input schema."
-          }
-        },
-        "required": [
-          "platform",
-          "provider",
-          "method"
-        ]
-      }
-    },
-    {
-      "name": "create_goal",
-      "description": "Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say \"goal\"; not for single-turn work.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "objective": {
-            "type": "string",
-            "description": "The concrete completion objective inferred from the direct human request."
-          },
-          "max_goal_rounds": {
-            "type": "number",
-            "description": "Optional positive safe-integer limit on automatic continuation rounds."
-          }
-        },
-        "required": [
-          "objective"
-        ]
-      }
-    },
-    {
       "name": "cultivation_propose",
       "description": "Propose a cultivation record for your own role (correction) or another role (suggestion). A correction targets YOUR role and describes a working practice to adopt; a suggestion goes to a DIFFERENT role with evidence. Proposals are recorded in the company workspace and await the target role driver's decision (/cultivation adopt or reject, human-only). You cannot adopt your own or anyone's proposal.",
       "parameters": {
@@ -272,14 +211,6 @@
       }
     },
     {
-      "name": "get_goal",
-      "description": "Read the current session goal, including the id and revision that update_goal requires.",
-      "parameters": {
-        "type": "object",
-        "properties": {}
-      }
-    },
-    {
       "name": "glob",
       "description": "Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns up to 100 paths in modification-time order; a larger result keeps the first paths and reports where the complete list was saved.",
       "parameters": {
@@ -336,58 +267,6 @@
         },
         "required": [
           "target"
-        ]
-      }
-    },
-    {
-      "name": "job_kill",
-      "description": "Request cancellation of a running background job.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "Job id returned by the tool that started the background work."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Optional short reason, recorded in the log and forwarded to the job."
-          }
-        },
-        "required": [
-          "job_id"
-        ]
-      }
-    },
-    {
-      "name": "job_list",
-      "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
-      "parameters": {
-        "type": "object",
-        "properties": {}
-      }
-    },
-    {
-      "name": "job_output",
-      "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "Job id returned by the tool that started the background work."
-          },
-          "wait": {
-            "type": "boolean",
-            "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
-          },
-          "timeout_ms": {
-            "type": "number",
-            "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
-          }
-        },
-        "required": [
-          "job_id"
         ]
       }
     },
@@ -526,6 +405,57 @@
           "detail": {
             "type": "string",
             "description": "Optional supporting context: options considered and their numbers."
+          },
+          "metric": {
+            "type": "object",
+            "description": "Optional redline comparison (actual value vs policy threshold) for the sign-off card ruler.",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "Metric name (e.g. gross margin or discount rate)."
+              },
+              "actual": {
+                "type": "string",
+                "description": "Proposed actual figure."
+              },
+              "threshold": {
+                "type": "string",
+                "description": "Policy redline threshold from the deployment policy file."
+              }
+            },
+            "required": [
+              "label",
+              "actual",
+              "threshold"
+            ]
+          },
+          "stances": {
+            "type": "array",
+            "description": "Optional executive stances preserving dissent (at most 6 entries).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "description": "Executive role id or label (e.g. cfo, vp-sales)."
+                },
+                "verdict": {
+                  "type": "string",
+                  "description": "Short stance label (e.g. support, oppose, caution)."
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "One-line reasoning with numbers."
+                }
+              },
+              "required": [
+                "role",
+                "verdict",
+                "summary"
+              ]
+            }
           }
         },
         "required": [
@@ -1101,51 +1031,6 @@
         },
         "required": [
           "todos"
-        ]
-      }
-    },
-    {
-      "name": "update_goal",
-      "description": "Update the current goal.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "goal_id": {
-            "type": "string",
-            "description": "Exact id returned by get_goal."
-          },
-          "revision": {
-            "type": "number",
-            "description": "Exact positive revision returned by get_goal."
-          },
-          "action": {
-            "type": "string",
-            "description": "edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count.",
-            "enum": [
-              "edit",
-              "pause",
-              "resume",
-              "complete",
-              "blocked"
-            ]
-          },
-          "objective": {
-            "type": "string",
-            "description": "Replacement objective; valid only with action edit."
-          },
-          "max_goal_rounds": {
-            "type": "number",
-            "description": "Replacement cap; valid only with action edit."
-          },
-          "blocked_reason": {
-            "type": "string",
-            "description": "Required only with action blocked: the concrete condition that persisted across rounds and blocks progress."
-          }
-        },
-        "required": [
-          "goal_id",
-          "revision",
-          "action"
         ]
       }
     },

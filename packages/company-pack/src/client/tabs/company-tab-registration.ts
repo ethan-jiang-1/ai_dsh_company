@@ -33,7 +33,9 @@ export interface CompanyTabRegistrationData {
   readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
   readonly openMemberAside?: (sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void
   readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
+  readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined
   readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
+  readonly readDraftText?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
   readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
@@ -95,7 +97,9 @@ const TAB_REGISTRATIONS = [
         openMember: data.openMember,
         openMemberAside: data.openMemberAside,
         ...(data.relayToMain === undefined ? {} : { relayToMain: data.relayToMain }),
+        ...(data.prefillMainComposer === undefined ? {} : { prefillMainComposer: data.prefillMainComposer }),
         ...(data.listDrafts === undefined ? {} : { listDrafts: data.listDrafts }),
+        ...(data.readDraftText === undefined ? {} : { readDraftText: data.readDraftText }),
         ...(data.openDraft === undefined ? {} : { openDraft: data.openDraft }),
       }),
     }, OpsHubTab),

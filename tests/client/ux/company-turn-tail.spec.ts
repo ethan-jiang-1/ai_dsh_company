@@ -309,6 +309,37 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     })
     expect(host.querySelector('[data-company-turn-tail]')).toBeNull()
 
+    // V6.5 Slice 3：含 present（ui-deliverables 交付卡）的公司回合收敛为单行紧凑胶囊（无 40px 图标瓦片），
+    // 无 present 的纯委派回合保留标准里程碑卡，消除两张大卡垂直打架。
+    const ceoSessions = <S,>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
+      sel({ projectionsBySession: { 's-ceo': { values: { agentPreset: 'ceo' } } } })
+    await act(async () => {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
+        sessionId: 's-ceo',
+        useSessions: ceoSessions,
+        turn: presentTurn,
+        openOps: vi.fn(),
+        openArchive: vi.fn(),
+        t: makeT(zh),
+      })))
+    })
+    expect(host.querySelector('[data-turn-tail-compact="true"]')).not.toBeNull()
+    expect(host.querySelector('.wk-turn-tail-tile')).toBeNull()
+
+    const delegationOnlyTurn = makeTurnProp([[COMPANY_TURN_SUMMARY_KIND, { turn: 2, completedTools: ['vp_eng'], hasSignoff: false, hasDelegation: true, hasDeliverable: false }]])
+    await act(async () => {
+      root.render(createElement(CompanyTurnTailCard, makeCardProps({
+        sessionId: 's-ceo',
+        useSessions: ceoSessions,
+        turn: delegationOnlyTurn,
+        openOps: vi.fn(),
+        openArchive: vi.fn(),
+        t: makeT(zh),
+      })))
+    })
+    expect(host.querySelector('[data-turn-tail-compact="false"]')).not.toBeNull()
+    expect(host.querySelector('.wk-turn-tail-tile')).not.toBeNull()
+
     act(() => { root.unmount() })
     host.remove()
   })

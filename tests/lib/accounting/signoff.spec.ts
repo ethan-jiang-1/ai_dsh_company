@@ -67,4 +67,43 @@ describe('parseSignoffReason · 结构化回读（zh + en + 兜底）', () => {
     expect(parseSignoffReason('margin: rate：high')).toEqual({ line: 'margin', summary: 'rate：high', detail: '' })
     expect(parseSignoffReason(undefined)).toEqual({ line: '', summary: '', detail: '' })
   })
+
+  it('V6.5 Slice 3：向下兼容结构化红线对照 metric 与高管立场 stances 往返解析（zh + en）', () => {
+    const req = {
+      line: '毛利线双签',
+      summary: '报价毛利 26%，低于底线',
+      detail: '已核对 2 套方案',
+      metric: { label: '项目毛利率', actual: '26%', threshold: '34%' },
+      stances: [
+        { role: 'cfo', verdict: '反对', summary: '低于毛利底线 4 个百分点' },
+        { role: 'vp-sales', verdict: '支持', summary: '标杆大客户，二期增购预期明确' },
+      ],
+    } as const
+    const zhReason = signoffReason(req)
+    expect(parseSignoffReason(zhReason)).toEqual({
+      line: '毛利线双签',
+      summary: '报价毛利 26%，低于底线',
+      detail: '已核对 2 套方案',
+      metric: { label: '项目毛利率', actual: '26%', threshold: '34%' },
+      stances: [
+        { role: 'cfo', verdict: '反对', summary: '低于毛利底线 4 个百分点' },
+        { role: 'vp-sales', verdict: '支持', summary: '标杆大客户，二期增购预期明确' },
+      ],
+    })
+
+    const enReason = signoffReason({
+      line: 'Margin line',
+      summary: '26% gross margin',
+      metric: { label: 'Gross margin', actual: '26%', threshold: '34%' },
+      stances: [{ role: 'cfo', verdict: 'oppose', summary: '4pp below floor' }],
+    }, en)
+    expect(enReason).not.toMatch(/[\u3400-\u9fff]/u)
+    expect(parseSignoffReason(enReason)).toEqual({
+      line: 'Margin line',
+      summary: '26% gross margin',
+      detail: '',
+      metric: { label: 'Gross margin', actual: '26%', threshold: '34%' },
+      stances: [{ role: 'cfo', verdict: 'oppose', summary: '4pp below floor' }],
+    })
+  })
 })

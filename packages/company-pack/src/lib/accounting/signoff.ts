@@ -7,7 +7,21 @@
  * 面板应答，注意力中心观察者跨会话显示。
  */
 
-/** `request_signoff` 工具的入参（模型侧 schema 同形）。 */
+/** 红线标尺对照（可选结构化字段，供闸门 B 双签卡渲染 `tabular-nums` 红线对比）。 */
+export interface SignoffMetricComparison {
+  readonly label: string
+  readonly actual: string
+  readonly threshold: string
+}
+
+/** 参与高管立场摘要（可选结构化字段，保留分歧不抹平）。 */
+export interface SignoffExecutiveStance {
+  readonly role: string
+  readonly verdict: string
+  readonly summary: string
+}
+
+/** `request_signoff` 工具的入参（模型侧 schema 同形；旧版 3 字段 100% 向下兼容）。 */
 export interface SignoffRequest {
   /** 触的哪条签字线（如「毛利线双签」「折扣线双签」；具体数值见部署 policy）。 */
   readonly line: string
@@ -15,34 +29,92 @@ export interface SignoffRequest {
   readonly summary: string
   /** 可选补充：考虑过的选项与其数字。 */
   readonly detail?: string
+  /** 可选红线标尺对照（实际值 vs 政策阈值）。 */
+  readonly metric?: SignoffMetricComparison
+  /** 可选参与高管立场摘要（最多保留 6 条）。 */
+  readonly stances?: readonly SignoffExecutiveStance[]
 }
 
 /** 语言选择（与 `CompanyLanguageState.text` 同签名；缺省 zh 保持旧调用方行为）。 */
 type SignoffText = (zh: string, en: string) => string
 
-/** 解析后的签字请求结构（供 client 双签卡结构化展示红线/决策要点/备选对比）。 */
+/** 解析后的签字请求结构（供 client 双签卡结构化展示红线/决策要点/备选对比/高管立场）。 */
 export interface ParsedSignoffReason {
   readonly line: string
   readonly summary: string
   readonly detail: string
+  readonly metric?: SignoffMetricComparison
+  readonly stances?: readonly SignoffExecutiveStance[]
 }
 
-/** 审批请求的 reason（给应答人看的）：`<签字线>：<摘要>（<补充>）`；空补充忽略。 */
+const METRIC_LINE_PREFIX = '[metric] '
+const STANCE_LINE_PREFIX = '[stance] '
+const MAX_SIGNOFF_STANCES = 6
+
+function cleanPipeCell(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').replace(/\|/g, '/').trim()
+}
+
+/** 审批请求的 reason（给应答人看的）：`<签字线>：<摘要>（<补充>）`；有结构化红线/立场时在换行后附带可逆解析行。 */
 export function signoffReason(request: SignoffRequest, text: SignoffText = zh => zh): string {
   const base = text(`${request.line}：${request.summary}`, `${request.line}: ${request.summary}`)
-  return request.detail === undefined || request.detail.trim() === ''
+  const header = typeof request.detail !== 'string' || request.detail.trim() === ''
     ? base
     : text(`${base}（${request.detail.trim()}）`, `${base} (${request.detail.trim()})`)
+
+  const extraLines: string[] = []
+  if (request.metric !== undefined) {
+    const label = cleanPipeCell(request.metric.label)
+    const actual = cleanPipeCell(request.metric.actual)
+    const threshold = cleanPipeCell(request.metric.threshold)
+    if (label !== '' && actual !== '' && threshold !== '') {
+      extraLines.push(`${METRIC_LINE_PREFIX}${label} | ${actual} | ${threshold}`)
+    }
+  }
+  if (request.stances !== undefined && request.stances.length > 0) {
+    for (const item of request.stances.slice(0, MAX_SIGNOFF_STANCES)) {
+      const role = cleanPipeCell(item.role)
+      const verdict = cleanPipeCell(item.verdict)
+      const summary = cleanPipeCell(item.summary)
+      if (role !== '' && verdict !== '' && summary !== '') {
+        extraLines.push(`${STANCE_LINE_PREFIX}${role} | ${verdict} | ${summary}`)
+      }
+    }
+  }
+  return extraLines.length === 0 ? header : `${header}\n${extraLines.join('\n')}`
 }
 
 /**
- * 反解析 `signoffReason` 生成的审批理由（兼容 zh `：/（）` 与 en `:/()` 两种格式）。
- * 格式不匹配时将原文落入 `summary`，保证不丢信息。
+ * 反解析 `signoffReason` 生成的审批理由（兼容 zh `：/（）` 与 en `:/()` 两种格式及可选 `[metric]`/`[stance]` 结构行）。
+ * 格式不匹配时将原文落入 `summary`，保证不丢信息；无扩展行时返回纯 `{ line, summary, detail }` 保持向下兼容。
  */
 export function parseSignoffReason(reason: string | undefined): ParsedSignoffReason {
-  const raw = reason?.trim() ?? ''
-  if (raw === '') return { line: '', summary: '', detail: '' }
+  const full = reason?.trim() ?? ''
+  if (full === '') return { line: '', summary: '', detail: '' }
 
+  const lines = full.split('\n')
+  const headerLines: string[] = []
+  let metric: SignoffMetricComparison | undefined
+  const stances: SignoffExecutiveStance[] = []
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim()
+    if (trimmed.startsWith(METRIC_LINE_PREFIX)) {
+      const parts = trimmed.slice(METRIC_LINE_PREFIX.length).split('|').map(p => p.trim())
+      if (parts.length >= 3 && parts[0] !== '' && parts[1] !== '' && parts[2] !== '') {
+        metric = { label: parts[0]!, actual: parts[1]!, threshold: parts[2]! }
+        continue
+      }
+    } else if (trimmed.startsWith(STANCE_LINE_PREFIX)) {
+      const parts = trimmed.slice(STANCE_LINE_PREFIX.length).split('|').map(p => p.trim())
+      if (parts.length >= 3 && parts[0] !== '' && parts[1] !== '' && parts[2] !== '' && stances.length < MAX_SIGNOFF_STANCES) {
+        stances.push({ role: parts[0]!, verdict: parts[1]!, summary: parts.slice(2).join(' | ') })
+        continue
+      }
+    }
+    headerLines.push(rawLine)
+  }
+
+  const raw = headerLines.join('\n').trim()
   let body = raw
   let detail = ''
   // Full-width CJK punctuation produced by zh signoffReason (kept via code points for static-audit ratchet)
@@ -66,12 +138,17 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
   const zhSep = body.indexOf(ZH_COLON)
   const enSep = body.indexOf(': ')
   const sepIndex = zhSep >= 0 && (enSep < 0 || zhSep < enSep) ? zhSep : enSep
-  if (sepIndex <= 0) return { line: '', summary: body, detail }
+  const extras = {
+    ...(metric === undefined ? {} : { metric }),
+    ...(stances.length === 0 ? {} : { stances }),
+  }
+  if (sepIndex <= 0) return { line: '', summary: body, detail, ...extras }
   const sepLen = body[sepIndex] === ZH_COLON ? 1 : 2
   return {
     line: body.slice(0, sepIndex).trim(),
     summary: body.slice(sepIndex + sepLen).trim(),
     detail,
+    ...extras,
   }
 }
 

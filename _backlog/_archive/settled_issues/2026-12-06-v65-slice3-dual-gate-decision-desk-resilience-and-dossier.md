@@ -1,21 +1,22 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-06
+closed: 2026-12-06
 ---
 
 # 推敲：V6.5 Slice 3 — 董事会双闸决策桌、缺料与异常恢复、阅卷溯源改稿闭环
 
-> 立卡：2026-12-06 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-06 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — 三轮独立只读盲审（Round 1 `1a7e8071` 修毕 5 阻断 → Round 2 `623a8475` 修毕 2 项 Gate A 细项 → Round 3 `e266fb96` APPROVE 0 Blocker）
 >
-> **结论/去向**：note — `notes/implemented/feature/<日期>-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md`（待实施落地后填实链接）
+> **结论/去向**：note — [董事会双闸决策桌、缺料与异常恢复及阅卷溯源改稿闭环](../../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md)
 
 **问题与期望结果：** 梦之队的灵魂是「保留高管分歧不抹平」与「红线把关」，但现行实现有三处核心短板：① `SignoffComposerCard` 仅有三行纯文本与二元「同意/拒绝」，无法呈现并列的高管分歧立场、无法附条件拍板、也不能最小化折叠以回看上方上下文；② 当外网受限触发 `pending-sources` 缺材料或子代理超时失败时，界面缺乏平静、可操作的业务恢复路径；③ 右栏阅卷台 `MotionDossierTab` 把 `/req` `/prd` `/delivery` 三个工程按钮并排裸露，输入栏 `MotionCommandDock` 甚至往输入框塞半截 `/req check `，且阅卷后缺少「数字溯源到高管草稿 / 一键复制纯业务摘要 / 要求修订本节」的真实老板闭环，回合尾还存在 `ui-deliverables` 与 `CompanyTurnTailCard` 双卡打架。期望在**零改 `vendor/dsh/`、零造假 RPC**前提下，以「双闸分治」架构彻底穿透决策、异常处理与阅卷改稿全闭环。
 
-**当前情况：** 前置研究 [chairman-native-company-ux](../research/chairman-native-company-ux/README.md) 已实码核对 `vendor/dsh/packages/interaction/user-questions` 与 `user-approval` 并定性（见 [V6.5 架构研究](../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) 与 [7 场景交互原型](../research/chairman-native-company-ux/prototype-chairman-ui.html) Scene 3/4/5）；用户已于 2026-12-06 拍板确认 **Q1（双闸分治决策桌）** 与全部切片方案。
+**当前情况：** 已于 2026-12-06 完成全部实施、双语与真浏览器实测、三轮独立只读盲审（APPROVE 0 Blocker）并结项归档；前置研究见 [chairman-native-company-ux](../../research/chairman-native-company-ux/README.md)（[V6.5 架构研究](../../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) · [7 场景交互原型](../../research/chairman-native-company-ux/prototype-chairman-ui.html)）。
 
-**未决问题：** 无方案层未决项；等待实施授权（或 `/goal` 点名本卡）后按 `## 验收标准` 落地。
+**未决问题：** 无（已结项）。
 
-**下一步：** 获得实施授权后，按本卡范围落地双闸决策桌、缺料/子代理异常恢复与阅卷改稿闭环，补齐向下兼容与普通提问零劫持单测、真浏览器验证，经 Policy §P5 独立只读盲审 0 Blocker 后落 Note 归档。
+**下一步：** 无（进入 Slice 4）。
 
 ---
 
@@ -26,7 +27,7 @@ opened: 2026-12-06
 1. **闸门 A · 分歧拍板与附条件指示（100% 复用 DSH 原生 `ctx.userQuestions`，零假 RPC）**：
    - 在 `conversation.composer` chain 注册 `priority: -1` 的 `BoardDecisionCard`，通过严格鸭子类型仅接管带公司董事会分歧结构元数据的 `PendingQuestion`（普通 `ask_user_question` 返回 `null` 100% 透传原生 `QuestionComposer`）；
    - 原位替换输入框（绝不与输入框叠罗汉），内置：① **右上角最小化折叠钮**（一键缩成单行条自由回看上方完整对话）；② **核心指标/红线对照条**（`tabular-nums`）；③ **2–3 列高管并列分歧立场**（保留反对意见不抹平）；④ **可执行备选方案 + 原生 `custom` 附条件批示输入框** + 原生「再想想（`takeTime`）」；全部结果经原生 `user-question-reply` 持久留痕，刷新/断连不丢。
-2. **闸门 B · 不可逆红线双签落印（[`signoff-tool.ts`](../../packages/company-pack/src/host/commands/signoff-tool.ts) · [`signoff.ts`](../../packages/company-pack/src/lib/accounting/signoff.ts) · [`signoff-card.tsx`](../../packages/company-pack/src/client/ux/signoff-card.tsx)）**：
+2. **闸门 B · 不可逆红线双签落印（[`signoff-tool.ts`](../../../packages/company-pack/src/host/commands/signoff-tool.ts) · [`signoff.ts`](../../../packages/company-pack/src/lib/accounting/signoff.ts) · [`signoff-card.tsx`](../../../packages/company-pack/src/client/ux/signoff-card.tsx)）**：
    - 严守 `ctx.approval.request()` 二元硬审计对（`approval/asked` + `approval/decided`）与 fail-closed 不变式；
    - 向下兼容扩展 `request_signoff` 可选结构化入参（红线对照值 + 参与高管立场摘要，纯旧版 `line/summary/detail` 100% 照常工作）；
    - 升级 `SignoffComposerCard`：增补右上角最小化折叠钮、红线标尺对照与高管立场卡片；点击「退回并说明条件」时先完成 `answer('rejected')` 审计闭环，再自动恢复并聚焦主输入框预填退回缘由供一键送出。
@@ -34,9 +35,9 @@ opened: 2026-12-06
    - 针对外部事实缺失（`pending-sources`）与子代理异常中断，在对话流与右栏「本案现场」提供平静、结构化的业务恢复交互：明示缺失材料与受影响结论（零底层权限恐吓）、提供「附本地文件恢复测算」与「按默认保守假设先出暂定版」两条出路，以及子代理失败席位的一键「让 CEO 重派」；
    - 非公司目录/零工作区保持诚实可读降级，不静默白屏。
 4. **右栏阅卷、数字溯源、改稿闭环与回合尾去重**：
-   - 升级 [`company-resources.tsx`](../../packages/company-pack/src/client/ux/company-resources.tsx) 中的 `MotionDossierTab`：① 置顶「一分钟老板摘要」；② 关键数字/附卷引用支持一键切换到对应高管草稿并高亮核对；③ 多高管草稿与终稿同屏切换；④ 老板实用动作条：**「复制业务摘要」**（去除内部编号便于外发团队）、**「要求修订」**（带当前分卷定位预填并聚焦主输入框）、**「交付前复核」**（1 颗按钮背后顺序调用既有 `makeMotionCheckRunner` 覆盖 `/req` `/prd` `/delivery` 检核并输出人话结论）、**「外部应用打开」**；⑤ 底部 `<details>` 默认折叠 `slug`/`wallClock`/`未入台账` 等技术元信息；
-   - 改造 [`ambient-chrome.tsx`](../../packages/company-pack/src/client/ux/ambient-chrome.tsx) 中的 `MotionCommandDock`：撤除往输入框塞半截 `/req check ` 的交互，改为直接触发复核或打开阅卷台；
-   - 升级 [`company-turn-tail.tsx`](../../packages/company-pack/src/client/ux/company-turn-tail.tsx)：在已有 `ui-deliverables` 卡片的回合收敛为紧贴单行里程碑胶囊（消除两张 40px 大卡垂直打架）。
+   - 升级 [`company-resources.tsx`](../../../packages/company-pack/src/client/ux/company-resources.tsx) 中的 `MotionDossierTab`：① 置顶「一分钟老板摘要」；② 关键数字/附卷引用支持一键切换到对应高管草稿并高亮核对；③ 多高管草稿与终稿同屏切换；④ 老板实用动作条：**「复制业务摘要」**（去除内部编号便于外发团队）、**「要求修订」**（带当前分卷定位预填并聚焦主输入框）、**「交付前复核」**（1 颗按钮背后顺序调用既有 `makeMotionCheckRunner` 覆盖 `/req` `/prd` `/delivery` 检核并输出人话结论）、**「外部应用打开」**；⑤ 底部 `<details>` 默认折叠 `slug`/`wallClock`/`未入台账` 等技术元信息；
+   - 改造 [`ambient-chrome.tsx`](../../../packages/company-pack/src/client/ux/ambient-chrome.tsx) 中的 `MotionCommandDock`：撤除往输入框塞半截 `/req check ` 的交互，改为直接触发复核或打开阅卷台；
+   - 升级 [`company-turn-tail.tsx`](../../../packages/company-pack/src/client/ux/company-turn-tail.tsx)：在已有 `ui-deliverables` 卡片的回合收敛为紧贴单行里程碑胶囊（消除两张 40px 大卡垂直打架）。
 
 ### 明确排除项
 
@@ -50,8 +51,8 @@ opened: 2026-12-06
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对**：
-  - 所属域合同：[client-ui.md](../../docs/contracts/client-ui.md)、[host-and-lib.md](../../docs/contracts/host-and-lib.md)；
-  - `pnpm notes:for packages/company-pack/src/client/ux/signoff-card.tsx`：已核对 [`2026-11-26-dsh-native-ux-upgrade.md`](../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md) 与 [`2026-11-28-flagship-ux-ui-dsh-showcase.md`](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md)；
+  - 所属域合同：[client-ui.md](../../../docs/contracts/client-ui.md)、[host-and-lib.md](../../../docs/contracts/host-and-lib.md)；
+  - `pnpm notes:for packages/company-pack/src/client/ux/signoff-card.tsx`：已核对 [`2026-11-26-dsh-native-ux-upgrade.md`](../../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md) 与 [`2026-11-28-flagship-ux-ui-dsh-showcase.md`](../../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md)；
   - `notes/rejected/` 全目录（5 篇）：无冲突禁区；
   - 上游源码实证：`vendor/dsh/packages/client/ui-user-questions/src/client/index.ts` 注册 `conversation.composer` 默认 `priority: 0`、`ui-approval` 注册 `priority: 1`，`PendingQuestion` 协议原生携带 `options` + `detail` + `custom` + `takeTime`。
 
@@ -98,9 +99,10 @@ opened: 2026-12-06
 
 ## 落地证据
 
-- **立卡基线（2026-12-06 只读实证；待实施落地后回填真实改动面、红→绿实证与盲审结论）**：
-  - 基线验证：`pnpm verify`（72/72 ALL PASS）、`rg -n "/req check " packages/company-pack/src/client/ux/ambient-chrome.tsx` 命中第 127 行半截命令预填；
-  - 计划改动系统面：`packages/company-pack/src/host/commands/signoff-tool.ts`、`packages/company-pack/src/lib/accounting/signoff.ts`、`packages/company-pack/src/client/ux/signoff-card.tsx`、`packages/company-pack/src/client/ux/register-s1-ux.ts`、`packages/company-pack/src/client/ux/company-resources.tsx`、`packages/company-pack/src/client/ux/ambient-chrome.tsx`、`packages/company-pack/src/client/ux/company-turn-tail.tsx`、`packages/company-pack/src/client/locales.ts`、`packages/company-pack/src/client/ui/styles.ts`。
+- **实施落地与验证（2026-12-06）**：
+  - **改动面**：新增 [`board-decision.ts`](../../../packages/company-pack/src/lib/accounting/board-decision.ts)、[`board-decision-card.tsx`](../../../packages/company-pack/src/client/ux/board-decision-card.tsx)、[`pending-sources.ts`](../../../packages/company-pack/src/lib/presence/pending-sources.ts)；升级 [`signoff.ts`](../../../packages/company-pack/src/lib/accounting/signoff.ts)、[`signoff-tool.ts`](../../../packages/company-pack/src/host/commands/signoff-tool.ts)、[`signoff-card.tsx`](../../../packages/company-pack/src/client/ux/signoff-card.tsx)、[`register-s1-ux.ts`](../../../packages/company-pack/src/client/ux/register-s1-ux.ts)、[`session-events.ts`](../../../packages/company-pack/src/lib/presence/session-events.ts)、[`live-matter-desk.tsx`](../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx)、[`company-hub-tabs.tsx`](../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx)、[`company-tab-registration.ts`](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts)、[`client/index.ts`](../../../packages/company-pack/src/client/index.ts)、[`company-resources.tsx`](../../../packages/company-pack/src/client/ux/company-resources.tsx)、[`ambient-chrome.tsx`](../../../packages/company-pack/src/client/ux/ambient-chrome.tsx)、[`company-turn-tail.tsx`](../../../packages/company-pack/src/client/ux/company-turn-tail.tsx)、[`huddle-ribbon.tsx`](../../../packages/company-pack/src/client/ux/huddle-ribbon.tsx)、[`company-slot-register.ts`](../../../packages/company-pack/src/client/wiring/company-slot-register.ts)、[`locales.ts`](../../../packages/company-pack/src/client/locales.ts)、[`styles.ts`](../../../packages/company-pack/src/client/ui/styles.ts)，同步刷新 5 份无 key replay sidecar、合同文档与实施 Note。
+  - **真绿验证**：`git diff --name-only vendor/dsh` & `git -C vendor/dsh status --porcelain` 均为空；`! rg -n "/req check " packages/company-pack/src/client/ux/ambient-chrome.tsx` 通过；`node tools/dev/build-client.mjs`、`pnpm typecheck`、`pnpm lint`（`company-static-audit` 0 违规、`failOpenUndefined=50 <= 52`）、`pnpm dup`（0 clones）、`pnpm verify`（72/72 ALL PASS）、`pnpm notes:audit --strict`、`pnpm test`（327/327 文件、3,399 项单测含真 `PendingQuestion` + 真 `SlotRenderer` `renderSlotChain`）、`node checks/lanes/replay.e2e.mjs`（5/5 零 diff）、`node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout` 与 `--isolated --lang en`（双主题零溢出、WCAG AA 达标、en 零中文残留、`pageerror=0`）全部通过。
+  - **独立盲审**：Round 1 (`1a7e8071`) → 5 Blocker 全修 → Round 2 (`623a8475`) → 2 Gate A 细项全修 → Round 3 (`e266fb96`) **VERDICT: APPROVE (0 Blockers)**。
 
 ---
 

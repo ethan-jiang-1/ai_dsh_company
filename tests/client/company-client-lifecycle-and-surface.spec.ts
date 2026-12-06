@@ -125,6 +125,7 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     turnTail: countByIds('conversation.chat.turnTail', [COMPANY_TURN_TAIL_ID]),
     heroBrandMark: slots.entries('conversation.hero.brand.mark').filter(e => e.locale === COMPANY_NS).length,
     toastOverlay: countByIds('shell.overlay', [S1_CLIENT_SURFACE_IDS.toastOverlay]),
+    boardDecision: countByIds('conversation.composer', [S1_CLIENT_SURFACE_IDS.boardDecision]),
     headerAttention: countByIds('conversation.session.header.utilities', [S1_CLIENT_SURFACE_IDS.headerAttention]),
     huddleRibbon: countByIds('conversation.input.dock', [S1_CLIENT_SURFACE_IDS.huddleRibbon]),
     guideChain: slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS).length,

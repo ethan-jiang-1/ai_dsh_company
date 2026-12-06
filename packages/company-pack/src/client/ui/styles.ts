@@ -1112,6 +1112,11 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 .wk-row-link:focus-visible,
 .wk-guide-entry:focus-visible,
 .wk-guide-tool:focus-visible,
+.wk-guide-deliverable-row:focus-visible,
+.wk-ops-draft-row:focus-visible,
+.wk-ops-details-summary:focus-visible,
+.wk-decision-option-btn:focus-visible,
+.wk-decision-custom-input:focus-visible,
 .wk-strategy-button:focus-visible,
 .wk-strategy-clear:focus-visible,
 .wk-strategy-reset:focus-visible,
@@ -2625,6 +2630,371 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* V6.5 Slice 3：董事会双闸决策桌、红线标尺、缺料恢复、阅卷溯源与紧凑回合尾 */
+.wk-decision-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: min(100%, var(--dsh-chat-content-width, 760px));
+  max-height: min(68vh, 520px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}
+.wk-decision-desk-minimized,
+.wk-signoff-composer-minimized {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  max-height: none;
+}
+.wk-decision-mini-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.wk-decision-mini-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wk-decision-mini-draft {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.wk-decision-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wk-decision-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.wk-decision-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.wk-decision-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-decision-question {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.wk-decision-metrics,
+.wk-signoff-ruler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-decision-metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-decision-metric-label,
+.wk-signoff-ruler-label {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-decision-metric-actual,
+.wk-signoff-ruler-actual {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-decision-stances {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 8px;
+}
+.wk-decision-stance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-decision-stance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wk-decision-stance-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-role-chip-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 5px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10px;
+  font-weight: 500;
+}
+.wk-decision-stance-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-decision-notes {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-decision-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-decision-option-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.wk-decision-option-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.wk-decision-option-btn[data-selected='true'] {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.wk-decision-option-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-decision-option-desc {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-secondary);
+  line-height: 1.4;
+}
+.wk-decision-custom-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wk-decision-custom-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-decision-custom-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.wk-decision-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wk-decision-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wk-decision-hint {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+}
+.wk-tabular {
+  font-variant-numeric: tabular-nums;
+}
+.wk-recovery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.wk-recovery-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wk-recovery-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-recovery-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-recovery-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wk-recovery-item {
+  font-size: 12px;
+  color: var(--dsw-alias-label-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wk-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wk-dossier-exec-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-dossier-check-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-dossier-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.wk-dossier-check-name {
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-dossier-citations,
+.wk-dossier-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wk-dossier-citation-highlight {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-dossier-citation-excerpt {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-dossier-tech-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.wk-turn-tail-compact {
+  padding: 6px 10px;
+  gap: 8px;
+  border-radius: var(--dsw-radius-md);
+}
+.wk-turn-tail-compact-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 /* 红区外挂登记（V6.5 Slice 1，详见 docs/contracts/client-ui.md §3）：

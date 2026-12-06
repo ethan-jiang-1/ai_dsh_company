@@ -11,6 +11,9 @@ import {
   COMPANY_ROLE_PROTOCOL,
   companyMotionAddress,
   companyRoleAddress,
+  extractDraftCitations,
+  findCitedExcerpt,
+  formatBusinessBrief,
   makeMotionCheckRunner,
   makeMotionResourceReaders,
   MotionDossierTab,
@@ -1043,5 +1046,162 @@ describe('Wave W2 company resource URIs & views', () => {
     } finally {
       await scopedMounted.harness.dispose()
     }
+  })
+
+  it('V6.5 Slice 3：MotionDossierTab 一分钟摘要、数字溯源切稿高亮、一键复制纯业务摘要、要求修订预填、合一交付前复核、缺料恢复与折叠技术元信息', async () => {
+    const drafts = [
+      { name: 'cfo.md', path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-pricing/drafts/cfo.md` },
+      { name: 'vp-sales.md', path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-pricing/drafts/vp-sales.md` },
+    ] as const
+    const finalMd = [
+      '# 企业版定价终稿',
+      '毛利测算详见 drafts/cfo.md#毛利底线；客户反馈见 vp-sales.md。',
+      '关联需求 REQ-101，文件存放在 .dsh-company/deliverables/2026-12-06-pricing/final.md。',
+      'ASSIGN｜T1｜vp-sales｜大客户竞品报价原文｜deps: none｜status: pending-sources｜assumption: 暂按公开目录价',
+    ].join('\n')
+
+    const citations = extractDraftCitations(finalMd, drafts)
+    expect(citations.map(c => ({ name: c.draftName, section: c.section }))).toEqual([
+      { name: 'cfo.md', section: '毛利底线' },
+      { name: 'vp-sales.md', section: undefined },
+    ])
+    expect(findCitedExcerpt('# 财务评估\n## 毛利底线\n项目毛利 26%，低于红线。', '毛利底线')).toContain('毛利底线')
+
+    const brief = formatBusinessBrief({
+      slug: '2026-12-06-pricing',
+      summary: '企业版年度定价暂定方案（REQ-101）',
+      finalPreview: finalMd,
+    })
+    expect(brief).not.toContain('2026-12-06-')
+    expect(brief).not.toContain('.dsh-company/')
+    expect(brief).not.toContain('REQ-101')
+    expect(brief).toContain('企业版年度定价暂定方案')
+
+    const copiedTexts: string[] = []
+    const revisionPrompts: Array<{ sid: SessionId; prompt: string }> = []
+    const runCheck = vi.fn(async (_sid: SessionId, kind: 'req' | 'prd' | 'delivery') => ({
+      ok: kind !== 'prd',
+      text: kind === 'prd' ? '缺少验收章节' : '校验通过',
+    }))
+    const readDraftPreview = vi.fn(async (_sid: SessionId, path: string) =>
+      path.endsWith('cfo.md') ? '# 财务测算\n## 毛利底线\n当前毛利 26%，低于政策红线。' : '# 销售实证\n客户本周五前定夺。',
+    )
+    const address = companyMotionAddress('s-1' as SessionId, '2026-12-06-pricing')
+    const snapshot = {
+      status: 'live' as const,
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug: '2026-12-06-pricing',
+        kickoff: '2026-12-06',
+        type: 'decision',
+        result: 'pending-sources',
+        summary: '企业版年度定价暂定方案',
+        finalPath: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-pricing/final.md`,
+        finalPreview: finalMd,
+        drafts,
+        presented: false,
+        ledgered: false,
+        participants: 'CEO, CFO, VP-Sales',
+        wallClock: '6m',
+      },
+      failure: undefined,
+    }
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(MotionDossierTab, {
+        sessionId: 's-1' as SessionId,
+        useTabInfo: () => ({ tab: { id: 'tab-m3', contentId: address } }),
+        useResource: () => snapshot,
+        openFinal: vi.fn(),
+        openCultivation: vi.fn(),
+        runCheck,
+        readDraftPreview,
+        requestRevision: (sid: SessionId, prompt: string) => { revisionPrompts.push({ sid, prompt }) },
+        onCopyBrief: (text: string) => { copiedTexts.push(text) },
+        t: makeT(zh),
+      } as ComponentProps<typeof MotionDossierTab>))
+    })
+
+    // 1) Executive summary promoted at top & technical meta collapsed by default
+    expect(host.querySelector('[data-motion-exec-summary]')?.textContent).toContain('企业版年度定价暂定方案')
+    const techDetails = host.querySelector('[data-motion-tech-meta]') as HTMLDetailsElement | null
+    expect(techDetails).not.toBeNull()
+    expect(techDetails!.open).toBe(false)
+
+    // 2) Pending-sources calm recovery card rendered with both chairman actions
+    expect(host.querySelector('[data-pending-sources-recovery]')).not.toBeNull()
+    const provisionalBtn = host.querySelector('[data-recovery-provisional]') as HTMLButtonElement
+    await act(async () => { provisionalBtn.click() })
+    expect(revisionPrompts.at(-1)?.prompt).toContain('大客户竞品报价原文')
+
+    // 3) Copy business brief
+    const copyBtn = host.querySelector('[data-motion-copy-brief]') as HTMLButtonElement
+    await act(async () => { copyBtn.click(); await Promise.resolve() })
+    expect(copiedTexts).toHaveLength(1)
+    expect(copiedTexts[0]).not.toContain('.dsh-company/')
+
+    // 4) Unified 1-button pre-delivery check runs req -> prd -> delivery sequentially
+    const unifiedBtn = host.querySelector('[data-motion-unified-check]') as HTMLButtonElement
+    await act(async () => {
+      unifiedBtn.click()
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(runCheck.mock.calls.map(c => c[1])).toEqual(['req', 'prd', 'delivery'])
+    expect(host.querySelector('[data-motion-check-summary]')?.textContent).toContain(zh['resource.motion.unifiedAttention'])
+
+    // 5) Click VP draft citation -> switches in-pane preview to cfo.md & highlights matched section
+    const citeBtn = host.querySelector('[data-motion-citation="cfo.md"]') as HTMLButtonElement
+    await act(async () => {
+      citeBtn.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(readDraftPreview).toHaveBeenCalledWith('s-1', drafts[0].path, expect.any(AbortSignal))
+    expect(host.querySelector('[data-motion-active-doc="cfo.md"]')).not.toBeNull()
+    expect(host.querySelector('[data-motion-citation-highlight]')?.textContent).toContain('毛利底线')
+
+    // 6) Request revision references currently active doc (cfo.md)
+    const revBtn = host.querySelector('[data-motion-request-revision]') as HTMLButtonElement
+    await act(async () => { revBtn.click() })
+    expect(revisionPrompts.at(-1)?.prompt).toContain('cfo.md')
+
+    // 7) Citation parser handles backtick-wrapped links, Chinese enumeration punctuation (、/：), and filename boundaries
+    const backtickCitations = extractDraftCitations(
+      '详见 `drafts/cfo.md#毛利底线`、drafts/vp-sales.md#客户诉求：另见 my-cfo.md。',
+      drafts,
+    )
+    expect(backtickCitations.map(c => ({ draft: c.draftName, section: c.section }))).toEqual([
+      { draft: 'cfo.md', section: '毛利底线' },
+      { draft: 'vp-sales.md', section: '客户诉求' },
+    ])
+
+    // 8) Business brief strips multi-line code fences, empty (REQ-###) parens, ASSIGN lines, and preserves CJK punctuation
+    const fencedBrief = formatBusinessBrief({
+      slug: '2026-12-06-pricing',
+      summary: '企业版年度定价（REQ-101），详见 .dsh-company/deliverables/2026-12-06-pricing/final.md。',
+      finalPreview: [
+        '# 结论',
+        '```ts',
+        'const internal = true',
+        '```',
+        '- ASSIGN｜T1｜cfo｜内部派活｜status: done',
+        '建议按标准档执行。',
+      ].join('\n'),
+    })
+    expect(fencedBrief).not.toContain('REQ-101')
+    expect(fencedBrief).not.toContain('（）')
+    expect(fencedBrief).not.toContain('const internal')
+    expect(fencedBrief).not.toContain('ASSIGN')
+    expect(fencedBrief).toContain('企业版年度定价，详见 。')
+    expect(fencedBrief).toContain('建议按标准档执行。')
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })

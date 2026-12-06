@@ -103,7 +103,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const obs = asAttentionObservable(reg)
     const done = reg.begin({ kind: 'approval', sessionId: 's1', id: 'a1', what: 'Signoff', since: 1 })
     const openTab = vi.fn()
-    const onDraftCommand = vi.fn()
+    const onRunPreDeliveryCheck = vi.fn()
     const notifyDraft = vi.fn()
     const setDraft = vi.fn()
     const focusComposer = vi.fn()
@@ -153,7 +153,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(obs),
         openTab,
-        onDraftCommand,
+        onRunPreDeliveryCheck,
         focusComposer,
         t: tZh,
       })),
@@ -176,18 +176,15 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     }
 
     expect(container.textContent).toContain('待办 1')
-    // 负例留证 2026-12-05：BUG-550 —— 去掉 MotionCommandDock 的 focusComposer 调用 ⇒ 插入命令后焦点留在菜单锚点（真浏览器连续键入被吞），本断言红；恢复后绿。
-    pickMenuItem('[data-company-checks-menu]', zh['dock.action.req'])
-    expect(setDraft).toHaveBeenCalledWith('/req check ')
+    // 负例留证 2026-12-06：BUG-550 —— 去掉 MotionCommandDock 触发「交付前复核」后的 focusComposer 调用 ⇒ 点击菜单项后焦点留在菜单锚点（真浏览器连续键入被吞），本断言红；恢复后绿。
+    // V6.5 Slice 3：同时撤除往输入框塞半截 /req check 命令，直调回调并还焦点，不碰 setDraft。
+    pickMenuItem('[data-company-checks-menu]', zh['dock.action.preDeliveryCheck'])
+    expect(onRunPreDeliveryCheck).toHaveBeenCalledTimes(1)
+    expect(setDraft).not.toHaveBeenCalled()
     expect(focusComposer).toHaveBeenCalledTimes(1)
-    expect(setDraft.mock.invocationCallOrder[0]).toBeLessThan(focusComposer.mock.invocationCallOrder[0]!)
-    expect(onDraftCommand).toHaveBeenCalledWith('/req check ')
-    pickMenuItem('[data-company-checks-menu]', zh['dock.action.prd'])
-    expect(setDraft).toHaveBeenCalledWith('/prd check ')
-    expect(onDraftCommand).toHaveBeenCalledWith('/prd check ')
-    pickMenuItem('[data-company-checks-menu]', zh['dock.action.delivery'])
-    expect(setDraft).toHaveBeenCalledWith('/delivery check ')
-    expect(onDraftCommand).toHaveBeenCalledWith('/delivery check ')
+    expect(onRunPreDeliveryCheck.mock.invocationCallOrder[0]).toBeLessThan(focusComposer.mock.invocationCallOrder[0]!)
+    pickMenuItem('[data-company-checks-menu]', zh['dock.action.dossier'])
+    expect(openTab).toHaveBeenCalledWith('company-deliverables')
     pickMenuItem('[data-company-checks-menu]', zh['dock.action.board'])
     act(() => { (container.querySelector('[data-company-header-attention] button') as HTMLButtonElement).click() })
     act(() => {
@@ -197,9 +194,9 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     })
     const checksBtn = container.querySelector('[data-company-checks-menu]') as HTMLButtonElement | null
     expect(checksBtn?.querySelector('span[aria-hidden="true"]')?.textContent).toBe('▾')
-    expect(focusComposer).toHaveBeenCalledTimes(3)
+    expect(focusComposer).toHaveBeenCalledTimes(1)
     pickMenuItem('[data-company-checks-menu]', zh['dock.action.attention'].replace('{count}', '1'))
-    expect(focusComposer).toHaveBeenCalledTimes(3)
+    expect(focusComposer).toHaveBeenCalledTimes(1)
     const composerBtn = container.querySelector('[data-company-composer-dock] button, [data-company-composer-dock] [role="button"]') as HTMLElement | null
     act(() => { composerBtn?.click() })
     expect(openTab).toHaveBeenCalledWith('company-attention')
@@ -221,9 +218,9 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       createElement(HeaderAttentionUtility, headerProps({ sessionId: 's2', useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
       createElement(SidebarFooterCompanyAction, footerProps({ wide: true, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
       createElement(SidebarFooterCompanyAction, footerProps({ wide: false, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
-      createElement(MotionCommandDock, dockProps({ sessionId: 's2', inputActions: { setDraft }, useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn })),
-      createElement(MotionCommandDock, dockProps({ sessionId: 's1', inputActions: { setDraft }, useSessions: useSessionsBlank, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn })),
-      createElement(MotionCommandDock, dockProps({ sessionId: 's-casual', inputActions: { setDraft }, useSessions: useSessionsCasualCeo, useAttentionItems: useHookFrom(obs), openTab, onDraftCommand, t: tEn })),
+      createElement(MotionCommandDock, dockProps({ sessionId: 's2', inputActions: { setDraft }, useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, onRunPreDeliveryCheck, t: tEn })),
+      createElement(MotionCommandDock, dockProps({ sessionId: 's1', inputActions: { setDraft }, useSessions: useSessionsBlank, useAttentionItems: useHookFrom(obs), openTab, onRunPreDeliveryCheck, t: tEn })),
+      createElement(MotionCommandDock, dockProps({ sessionId: 's-casual', inputActions: { setDraft }, useSessions: useSessionsCasualCeo, useAttentionItems: useHookFrom(obs), openTab, onRunPreDeliveryCheck, t: tEn })),
       createElement(ComposerStatusPill, statusPillProps({ sessionId: 's2', useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
       createElement(ComposerStatusPill, statusPillProps({ sessionId: 's1', useSessions: useSessionsCompany, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
     ))
@@ -247,7 +244,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
             sel({ projectionsBySession: { 's-workshop': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } } }),
           useAttentionItems: useHookFrom(obs),
           openTab,
-          onDraftCommand,
+          onRunPreDeliveryCheck,
           t: tZh,
         })),
         createElement(ComposerStatusPill, statusPillProps({
@@ -267,9 +264,9 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     expect(notifyDraft).not.toHaveBeenCalled()
   })
 
-  it('BUG-398：输入框已有未发送草稿时，点交付前检查指令保留原草稿不静默覆盖', () => {
+  it('BUG-398：输入框已有未发送草稿时，点交付前复核绝不覆盖或污染已有草稿', () => {
     const setDraft = vi.fn()
-    const onDraftCommand = vi.fn()
+    const onRunPreDeliveryCheck = vi.fn()
     const openTab = vi.fn()
     const obs = asAttentionObservable(createAttentionRegistry())
     const useInputStub = <S,>(sel: (s: { draft: string }) => S): S => sel({ draft: 'MY UNSENT USER DRAFT' })
@@ -285,15 +282,16 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         useSessions: useSessionsCompany,
         useAttentionItems: useHookFrom(obs),
         openTab,
-        onDraftCommand,
+        onRunPreDeliveryCheck,
         t: makeT(zh),
       }),
     ))
 
     act(() => { (container.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
-    const dockPrd = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.prd'])) as HTMLElement
-    act(() => { dockPrd.click() })
-    expect(setDraft).toHaveBeenLastCalledWith('/prd check MY UNSENT USER DRAFT')
+    const preDeliveryItem = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.preDeliveryCheck'])) as HTMLElement
+    act(() => { preDeliveryItem.click() })
+    expect(onRunPreDeliveryCheck).toHaveBeenCalledTimes(1)
+    expect(setDraft).not.toHaveBeenCalled()
   })
 
   it('BUG-393：workshop-sessions 对 undefined 安全返回 false 并支持登记注销', () => {
@@ -348,7 +346,8 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     expect(container.querySelector('[data-company-composer-dock]')).not.toBeNull()
     expect(container.querySelector('[data-company-header-attention]')).not.toBeNull()
 
-    // 检核命令切换保留已有目录参数，不拼出双斜杠
+    // 未注入 onRunPreDeliveryCheck 时，点交付前复核平滑回退打开阅卷档案，且零半截命令写入
+    const fallbackOpenTab = vi.fn()
     const swapDraft = vi.fn()
     const useCfo = <S,>(sel: (v: {
       projectionsBySession: Record<string, { values: Record<string, unknown> }>
@@ -357,24 +356,22 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       projectionsBySession: { 's-cfo': { values: { agentPreset: 'cfo', companySessionPulse: { delegationCount: 1 } } } },
       byId: { 's-cfo': { blank: false } },
     })
-    const useInputExisting = <S,>(sel: (v: { draft: string }) => S) => sel({ draft: '/req check demo-motion' })
     const { container: cfoBox } = mountDom(createElement(
       MotionCommandDock,
       dockProps({
         sessionId: 's-cfo',
         useSessions: useCfo,
-        useInput: useInputExisting,
         inputActions: { setDraft: swapDraft },
         useAttentionItems: useHookFrom(mergedObs),
-        openTab: vi.fn(),
-        onDraftCommand: vi.fn(),
+        openTab: fallbackOpenTab,
         t: makeT(zh),
       }),
     ))
     act(() => { (cfoBox.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
-    const prdItem = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.prd'])) as HTMLElement
-    act(() => { prdItem.click() })
-    expect(swapDraft).toHaveBeenCalledWith('/prd check demo-motion')
+    const checkItem = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.preDeliveryCheck'])) as HTMLElement
+    act(() => { checkItem.click() })
+    expect(fallbackOpenTab).toHaveBeenCalledWith('company-deliverables')
+    expect(swapDraft).not.toHaveBeenCalled()
 
     // Fallback branch when non-company session passed to MotionCommandDock
     const { container: fallbackBox } = mountDom(createElement(
@@ -385,7 +382,6 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
         inputActions: { setDraft: vi.fn() },
         useAttentionItems: useHookFrom(mergedObs),
         openTab: vi.fn(),
-        onDraftCommand: vi.fn(),
         t: makeT(zh),
       }),
     ))

@@ -50,7 +50,9 @@ export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
   readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
   readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
   readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
+  readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined
   readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
+  readonly readDraftText?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
   readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly pageHistory: SessionPageFace
 }

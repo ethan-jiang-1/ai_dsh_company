@@ -21,12 +21,18 @@ import { COMPANY_NS } from '../locales.ts'
 import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { openOnSessionSurface, trackReturnToMain } from '../wiring/sidebar-right-guard.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
 import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
 import {
   HeaderAttentionUtility,
   MotionCommandDock,
 } from './ambient-chrome.tsx'
+import {
+  BOARD_DECISION_COMPOSER_ID,
+  BoardDecisionCard,
+  matchBoardDecisionPending,
+} from './board-decision-card.tsx'
 import { COMPANY_COMMAND_VIEW_KEYS, CompanyCommandView } from './command-views.tsx'
 import { createCompanyToastSource, CompanyToastOverlay, type CompanyToastSource } from './company-toast.tsx'
 import { AssistantCultivateAction, DeliverableFinalDocActions } from './contextual-actions.tsx'
@@ -45,6 +51,7 @@ import { readPresetOf } from '../ui/RoleBadge.tsx'
 
 export const S1_CLIENT_SURFACE_IDS = {
   toastOverlay: 'company-toast',
+  boardDecision: BOARD_DECISION_COMPOSER_ID,
   headerAttention: 'company-attention',
   motionDock: 'company-motion-dock',
   composerDock: 'company-status-pill',
@@ -82,6 +89,16 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
   const toastSource = deps.toastSource ?? createCompanyToastSource()
   const attentionObservable = deps.attentionObservable ?? asAttentionObservable(deps.attention)
 
+  let liveSessions: ClientContext['sessions'] | undefined
+
+  ctx.inject(['sessions'], (scopedSessions) => {
+    const bound = scopedSessions.sessions
+    liveSessions = bound
+    scopedSessions.effect(() => () => {
+      if (liveSessions === bound) liveSessions = undefined
+    })
+  })
+
   ctx.inject(['slots'], (scoped) => {
     scoped.slots.inject('shell.overlay', () =>
       scoped.slots.register({
@@ -103,6 +120,25 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         locale: COMPANY_NS,
       }, SignoffToolView),
     )
+
+    // V6.5 Slice 3 闸门 A：priority -1 严判公司董事会分歧问询；普通提问与 plan-review 返回 null 透传上游。
+    registerCompanySlot(
+      scoped.slots as CompanySlotRegistryLike,
+      {
+        name: 'conversation.composer',
+        id: S1_CLIENT_SURFACE_IDS.boardDecision,
+        priority: -1,
+        select: (owner: { readonly pendingInteraction?: unknown }) => matchBoardDecisionPending(owner.pendingInteraction),
+      },
+      BoardDecisionCard,
+    )
+
+    const pendingFocusTimers = new Set<ReturnType<typeof setTimeout>>()
+    scoped.effect(() => () => {
+      for (const timer of pendingFocusTimers) clearTimeout(timer)
+      pendingFocusTimers.clear()
+    })
+
     scoped.slots.inject('conversation.composer', () =>
       scoped.slots.register({
         name: 'conversation.composer',
@@ -111,10 +147,27 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         select: ({ pendingInteraction }) => (
           isSignoffPendingInteraction(pendingInteraction) ? pendingInteraction : null
         ),
-        inject: () => ({
+        inject: (sessionId: SessionId) => ({
           resolveReason: typeof ctx.locale?.resolveText === 'function'
             ? (reason: SignoffDisplayReason) => ctx.locale.resolveText(reason)
             : undefined,
+          prefillAfterReject: (prefillText: string) => {
+            const binding = liveSessions?.binding(sessionId)
+            const inputApi = binding?.ctx.get('conversation')?.input
+            if (binding == null || inputApi == null) return
+            const control = inputApi.for(binding.ctx)
+            const current = control.state.getSnapshot().draft.trim()
+            control.setDraft(current === '' ? prefillText : `${prefillText}${current}`)
+            control.focus()
+            // 审批卡卸载恢复主输入框后补一拍焦点；卸载或会话切换时清理，防悬空聚焦。
+            const timer = setTimeout(() => {
+              pendingFocusTimers.delete(timer)
+              if (liveSessions?.binding(sessionId) === binding) {
+                control.focus()
+              }
+            }, 0)
+            pendingFocusTimers.add(timer)
+          },
         }),
       }, SignoffComposerCard),
     )
@@ -275,7 +328,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         locale: COMPANY_NS,
         inject: () => ({
           hooks: { attentionItems: attentionObservable },
-          openTab: (tabId: 'company-attention' | 'company-board') => { safeOpenTab(tabId) },
+          openTab: (tabId: 'company-attention' | 'company-board' | 'company-deliverables') => { safeOpenTab(tabId) },
         }),
       }, HeaderAttentionUtility),
     )
@@ -309,17 +362,16 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         locale: COMPANY_NS,
         inject: (sessionId: SessionId) => ({
           hooks: { attentionItems: attentionObservable },
-          openTab: (tabId: 'company-attention' | 'company-board') => { safeOpenTab(tabId) },
+          openTab: (tabId: 'company-attention' | 'company-board' | 'company-deliverables') => { safeOpenTab(tabId) },
           // BUG-550：把焦点还给本会话 composer；Menu 的 refocusAfterSelection 只在焦点落在 body/列表内时才抢回锚点。
           focusComposer: () => {
             const binding = scoped.sessions.binding(sessionId)
             binding?.ctx.get('conversation')?.input.for(binding.ctx).focus()
           },
-          onDraftCommand: (cmd: string) => {
-            const binding = scoped.sessions.binding(sessionId)
-            if (binding !== undefined) {
-              toastSource.notify(t('toast.commandSent', { cmd: cmd.trim() }), 'success')
-            }
+          onRunPreDeliveryCheck: () => {
+            safeOpenTab('company-deliverables', () => {
+              toastSource.notify(t('toast.preDeliveryOpened'), 'success')
+            })
           },
         }),
       }, MotionCommandDock),

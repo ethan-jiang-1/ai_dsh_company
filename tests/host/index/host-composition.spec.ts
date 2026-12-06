@@ -197,7 +197,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
       parameters: { type: string; required: readonly string[]; properties: Record<string, unknown> }
     }
     expect(signoff.parameters.type).toBe('object')
-    expect(Object.keys(signoff.parameters.properties).sort()).toEqual(['detail', 'line', 'summary'])
+    expect(Object.keys(signoff.parameters.properties).sort()).toEqual(['detail', 'line', 'metric', 'stances', 'summary'])
     expect([...signoff.parameters.required].sort()).toEqual(['line', 'summary'])
     const deliverables = commands.get('deliverables') as { input: { hint: string } }
     expect(deliverables.input.hint).toContain('audit')

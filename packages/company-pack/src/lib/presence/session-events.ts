@@ -196,13 +196,15 @@ export function subagentSettledChildId(data: SessionEventDataLike | null | undef
   return typeof source.senderSessionId === 'string' && source.senderSessionId !== '' ? source.senderSessionId : ''
 }
 
-/** 判断 `subagent-settled` 终态摘要是否指示失败/错误/超时。 */
+/** 判断 `subagent-settled` 终态摘要是否指示失败/错误/超时/中止/拒绝/超限。 */
 export function subagentSettledIsFailure(data: SessionEventDataLike | null | undefined): boolean {
   const source = data?.source ?? data?.message?.source
   if (source?.kind !== 'subagent-settled') return false
-  if (source.outcome === 'error' || source.outcome === 'failed') return true
+  if (source.outcome === 'error' || source.outcome === 'failed' || source.outcome === 'aborted' || source.outcome === 'refusal' || source.outcome === 'max-tokens') {
+    return true
+  }
   const summary = typeof source.summary === 'string' ? source.summary : ''
-  return /\b(failed|error|timed out|aborted|cancelled)\b/i.test(summary)
+  return /\b(failed|error|timed out|aborted|cancelled|was stopped|declined the task|ran out of room)\b/i.test(summary)
 }
 
 const TOOL_OR_ALIAS_TO_ROLE: Readonly<Record<string, string>> = {

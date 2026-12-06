@@ -196,31 +196,57 @@ export function CompanyTurnTailCard({
     return null
   }
   const tone = milestoneToneOf(summary)
+  const summaryLabel = summary.completedTools.length === 1
+    ? t('turnTail.summaryOne')
+    : t('turnTail.summary', { count: summary.completedTools.length })
+
+  // V6.5 Slice 3：本回合已携带 `present`（上游 `ui-deliverables` R16 交付卡）时，
+  // 收敛为单行紧贴里程碑胶囊，消除两张 40px 大卡垂直打架。
+  if (summary.hasDeliverable) {
+    return (
+      <div
+        className="wk-turn-tail wk-turn-tail-compact"
+        data-company-turn-tail=""
+        data-turn-tail-compact="true"
+        data-milestone-tone={tone}
+      >
+        <div className="wk-turn-tail-compact-copy">
+          <span className="wk-turn-tail-title">{summaryLabel}</span>
+          <div className="wk-turn-tail-meta">
+            {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
+            {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
+            <Tag tone="success">{t('turnTail.deliverable')}</Tag>
+          </div>
+        </div>
+        <div className="wk-turn-tail-actions">
+          <Button size="sm" variant="ghost" onClick={openOps}>
+            {t('turnTail.openOps')}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={openArchive}>
+            {t('turnTail.openArchive')}
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="wk-turn-tail" data-company-turn-tail="" data-milestone-tone={tone}>
+    <div className="wk-turn-tail" data-company-turn-tail="" data-turn-tail-compact="false" data-milestone-tone={tone}>
       <div className="wk-turn-tail-main">
         <span className="wk-turn-tail-tile" data-milestone-tone={tone} aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
             {tone === 'signoff' ? (
               <path d="M12 3L4 7v6c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V7l-8-4Zm-1.2 11.4-2.8-2.8 1.2-1.2 1.6 1.6 3.9-3.9 1.2 1.2-5.1 5.1Z" fill="currentColor" />
-            ) : tone === 'deliverable' ? (
-              <path d="M6 3h8l4 4v14H6V3Zm7 1.5V8h3.5L13 4.5ZM9 12h6v1.5H9V12Zm0 3.5h6V17H9v-1.5Z" fill="currentColor" />
             ) : (
               <path d="M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm-6 9a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Zm12 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM8.5 14l2.5-3.2M15.5 14 13 10.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
             )}
           </svg>
         </span>
         <div className="wk-turn-tail-copy">
-          <div className="wk-turn-tail-title">
-            {summary.completedTools.length === 1
-              ? t('turnTail.summaryOne')
-              : t('turnTail.summary', { count: summary.completedTools.length })}
-          </div>
+          <div className="wk-turn-tail-title">{summaryLabel}</div>
           <div className="wk-turn-tail-meta">
             {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
             {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
-            {summary.hasDeliverable ? <Tag tone="success">{t('turnTail.deliverable')}</Tag> : null}
           </div>
         </div>
       </div>

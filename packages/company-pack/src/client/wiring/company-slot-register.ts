@@ -92,7 +92,7 @@ export interface CompanySlotDefinition<
   readonly priority?: number
   readonly label?: () => string
   readonly inject?: (...args: Args) => InjectWithoutStaticT<R>
-  readonly select?: (...args: Args) => boolean
+  readonly select?: (...args: Args) => unknown
 }
 
 /**

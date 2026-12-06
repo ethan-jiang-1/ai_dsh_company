@@ -16,7 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 import { deriveCompanySessionStage } from '../data/workspace-text.ts'
-import type { COMPANY_NS, CompanyKey } from '../locales.ts'
+import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
 
@@ -25,7 +25,7 @@ export interface AttentionObservableInjected {
 }
 
 export interface TabOpenerInjected {
-  readonly openTab: (tabId: 'company-attention' | 'company-board') => void
+  readonly openTab: (tabId: 'company-attention' | 'company-board' | 'company-deliverables') => void
 }
 
 export type HeaderAttentionUtilityProps =
@@ -84,10 +84,6 @@ export function SidebarFooterCompanyAction({ wide, useAttentionItems, openTab, t
   )
 }
 
-function emptyDraftHook(sel: (s: { readonly draft: string }) => string): string {
-  return sel({ draft: '' })
-}
-
 type HeroUseSessions = NonNullable<HeaderAttentionUtilityProps['useSessions']>
 
 function emptySessionsHook<S>(sel: (state: {
@@ -113,8 +109,9 @@ function readCompanyRole(raw: unknown): RoleId | null {
 }
 
 export interface MotionDockInjected extends AttentionObservableInjected, TabOpenerInjected {
-  readonly onDraftCommand: (cmd: string) => void
-  /** 选中检核命令后把键盘焦点还给本会话 composer（BUG-550：上游 Menu 会抢回菜单锚点）。 */
+  /** V6.5 Slice 3：直接触发「交付前复核」或打开最新卷宗（不再往输入框塞半截工程命令）。 */
+  readonly onRunPreDeliveryCheck?: (() => void) | undefined
+  /** 选中动作后把键盘焦点还给本会话 composer（BUG-550：上游 Menu 会抢回菜单锚点）。 */
   readonly focusComposer?: (() => void) | undefined
 }
 
@@ -123,21 +120,13 @@ export type MotionCommandDockProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<MotionDockInjected>
 
-const DOCK_COMMANDS: ReadonlyArray<{ readonly id: string; readonly cmd: string; readonly labelKey: CompanyKey }> = [
-  { id: 'req', cmd: '/req check ', labelKey: 'dock.action.req' },
-  { id: 'prd', cmd: '/prd check ', labelKey: 'dock.action.prd' },
-  { id: 'delivery', cmd: '/delivery check ', labelKey: 'dock.action.delivery' },
-]
-
-/** 输入工具栏紧凑「交付前检查」菜单（仅正式推进 / 已出成品态展示，空白态与普通纯对话静默隐身）。 */
+/** 输入工具栏紧凑「交付与现场」菜单（V6.5 Slice 3：撤除半截斜杠命令注入，改为直接复核或直达本案现场/阅卷台）。 */
 export function MotionCommandDock({
   sessionId,
-  useInput,
-  inputActions,
   useSessions,
   useAttentionItems,
   openTab,
-  onDraftCommand,
+  onRunPreDeliveryCheck,
   focusComposer,
   t,
 }: MotionCommandDockProps): ReactNode {
@@ -146,36 +135,14 @@ export function MotionCommandDock({
   const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
   const presetRaw = values?.agentPreset
   const isBlank = useSessions(s => (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
-  const useDraftInput = typeof useInput === 'function' ? useInput : emptyDraftHook
-  const currentDraft = useDraftInput(s => s.draft)
   const roleId = readCompanyRole(presetRaw)
   const stage = deriveCompanySessionStage(values)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
   if (embedded || roleId === null || isBlank || stage === 'normal') return null
 
-  const draftCommand = (cmd: string): void => {
-    const trimmed = currentDraft.trimStart()
-    const matchedPrefix = DOCK_COMMANDS.find(item => {
-      const prefix = item.cmd.trim()
-      return trimmed === prefix || trimmed.startsWith(`${prefix} `)
-    })
-    let next: string
-    if (trimmed === '') {
-      next = cmd
-    } else if (matchedPrefix !== undefined) {
-      const rest = trimmed.slice(matchedPrefix.cmd.trim().length).trimStart()
-      next = rest === '' ? cmd : `${cmd}${rest}`
-    } else {
-      next = `${cmd}${trimmed}`
-    }
-    inputActions.setDraft(next)
-    // 同步（非微任务）还焦点：Menu 的 refocusAfterSelection 只在 active 为 body/列表内时才抢回锚点。
-    focusComposer?.()
-    onDraftCommand(cmd)
-  }
-
   const items: readonly MenuEntry[] = [
-    ...DOCK_COMMANDS.map(item => ({ id: item.id, label: t(item.labelKey) })),
+    { id: 'pre-delivery-check', label: t('dock.action.preDeliveryCheck') },
+    { id: 'deliverables', label: t('dock.action.dossier') },
     { type: 'separator', id: 'sep-nav' },
     { id: 'board', label: t('dock.action.board') },
     ...(pendingCount > 0 ? [{ id: 'attention', label: t('dock.action.attention', { count: pendingCount }) }] : []),
@@ -192,10 +159,18 @@ export function MotionCommandDock({
         portal
         onSelect={(pickedId) => {
           setOpen(false)
+          if (pickedId === 'pre-delivery-check') {
+            if (onRunPreDeliveryCheck !== undefined) {
+              onRunPreDeliveryCheck()
+            } else {
+              openTab('company-deliverables')
+            }
+            focusComposer?.()
+            return
+          }
+          if (pickedId === 'deliverables') { openTab('company-deliverables'); return }
           if (pickedId === 'board') { openTab('company-board'); return }
-          if (pickedId === 'attention') { openTab('company-attention'); return }
-          const cmdItem = DOCK_COMMANDS.find(c => c.id === pickedId)
-          if (cmdItem !== undefined) draftCommand(cmdItem.cmd)
+          if (pickedId === 'attention') { openTab('company-attention') }
         }}
         anchor={(
           <Button

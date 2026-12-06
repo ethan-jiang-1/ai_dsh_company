@@ -221,58 +221,6 @@
       }
     },
     {
-      "name": "job_kill",
-      "description": "Request cancellation of a running background job.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "Job id returned by the tool that started the background work."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Optional short reason, recorded in the log and forwarded to the job."
-          }
-        },
-        "required": [
-          "job_id"
-        ]
-      }
-    },
-    {
-      "name": "job_list",
-      "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
-      "parameters": {
-        "type": "object",
-        "properties": {}
-      }
-    },
-    {
-      "name": "job_output",
-      "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "job_id": {
-            "type": "string",
-            "description": "Job id returned by the tool that started the background work."
-          },
-          "wait": {
-            "type": "boolean",
-            "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
-          },
-          "timeout_ms": {
-            "type": "number",
-            "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
-          }
-        },
-        "required": [
-          "job_id"
-        ]
-      }
-    },
-    {
       "name": "list_agents",
       "description": "List the Lead and every durable teammate with an addressable target and current availability. inactive means no turn is executing, not a task result. provisioning and failed describe member creation.",
       "parameters": {
@@ -457,6 +405,57 @@
           "detail": {
             "type": "string",
             "description": "Optional supporting context: options considered and their numbers."
+          },
+          "metric": {
+            "type": "object",
+            "description": "Optional redline comparison (actual value vs policy threshold) for the sign-off card ruler.",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "Metric name (e.g. gross margin or discount rate)."
+              },
+              "actual": {
+                "type": "string",
+                "description": "Proposed actual figure."
+              },
+              "threshold": {
+                "type": "string",
+                "description": "Policy redline threshold from the deployment policy file."
+              }
+            },
+            "required": [
+              "label",
+              "actual",
+              "threshold"
+            ]
+          },
+          "stances": {
+            "type": "array",
+            "description": "Optional executive stances preserving dissent (at most 6 entries).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "description": "Executive role id or label (e.g. cfo, vp-sales)."
+                },
+                "verdict": {
+                  "type": "string",
+                  "description": "Short stance label (e.g. support, oppose, caution)."
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "One-line reasoning with numbers."
+                }
+              },
+              "required": [
+                "role",
+                "verdict",
+                "summary"
+              ]
+            }
           }
         },
         "required": [

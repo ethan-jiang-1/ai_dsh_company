@@ -69,7 +69,7 @@ export function createRightSidebarExpandedObservable(
       observer = new MutationObserver(() => { emit() })
       observer.observe(doc.body, {
         attributes: true,
-        attributeFilter: ['data-sidebar-right-open', 'data-rightbar-collapsed'],
+        attributeFilter: ['data-sidebar-right-open', 'data-rightbar-collapsed', 'data-rightbar-fullscreen'],
         subtree: true,
       })
     }

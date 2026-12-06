@@ -35,7 +35,7 @@ import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
-import { listRecentMotionDrafts, relayMentionToMain } from './tabs/live-matter-desk.tsx'
+import { listRecentMotionDrafts, prefillPromptToMain, relayMentionToMain } from './tabs/live-matter-desk.tsx'
 import type { WorkspaceTextRead } from './cultivation/cultivation-data.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
 import { trackReturnToMain } from './wiring/sidebar-right-guard.ts'
@@ -405,11 +405,29 @@ function registerWaveW2Showcase(
     const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
     const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
 
+    const requestRevision = (sessionId: SessionId, prompt: string): void => {
+      prefillPromptToMain({
+        sessionId,
+        prompt,
+        leadOf,
+        openLead: (leadId) => {
+          returnToMain()
+          scoped.uiWorkspace.openSession(leadId)
+        },
+        composerFor: (leadId) => {
+          const binding = scoped.sessions.binding(leadId)
+          const inputApi = binding?.ctx.get('conversation')?.input
+          return binding === undefined || inputApi === undefined ? undefined : inputApi.for(binding.ctx)
+        },
+      })
+    }
+
     registerCompanyResources(scoped, {
       readCatalog,
       readLedger,
       ...makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf),
       runCheck: makeMotionCheckRunner(scoped.remote.commands, leadOf),
+      requestRevision,
       currentSessionId: () => {
         const snapshot = scoped.sessions.list.getSnapshot() as {
           readonly byId: Readonly<Record<string, TargetSessionRowLike | undefined>>
@@ -508,8 +526,25 @@ function registerCompanyTabsWiring(
         },
       })
     }
+    const prefillMainComposer = (sessionId: SessionId, prompt: string): void => {
+      prefillPromptToMain({
+        sessionId,
+        prompt,
+        leadOf,
+        openLead: (leadId) => {
+          returnToMainFn()
+          scoped.uiWorkspace.openSession(leadId)
+        },
+        composerFor: (leadId) => {
+          const binding = scoped.sessions.binding(leadId)
+          const inputApi = binding?.ctx.get('conversation')?.input
+          return binding === undefined || inputApi === undefined ? undefined : inputApi.for(binding.ctx)
+        },
+      })
+    }
     const listDrafts = (sessionId: SessionId, signal: AbortSignal) =>
       listRecentMotionDrafts(scoped.remote.workspaceFiles, leadOf, sessionId, signal)
+    const { readFilePreview: readDraftText } = makeMotionResourceReaders(scoped.remote.workspaceFiles, leadOf)
     const openDraft = (sessionId: SessionId, path: string): void => {
       void openOnSessionSurface(scoped.sidebarRight, returnToMainFn, () => {
         scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
@@ -534,7 +569,9 @@ function registerCompanyTabsWiring(
       openMember,
       openMemberAside,
       relayToMain,
+      prefillMainComposer,
       listDrafts,
+      readDraftText,
       openDraft,
       readLedger,
       readCatalog,

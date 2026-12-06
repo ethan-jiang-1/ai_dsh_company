@@ -2,7 +2,7 @@
 
 > **读法**：理解或修改 `company-pack` 的 Node 宿主半（host）与共享纯逻辑层（lib）架构时读。
 > 上游 = [architecture.md](../architecture.md)；模块地图 = [src/README](../../packages/company-pack/src/README.md) · [src/host/README](../../packages/company-pack/src/host/README.md)。
-> 核心决策 = [command-slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) · [delivery-check-v2](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
+> 核心决策 = [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) · [command-slug](../../notes/implemented/architecture/2026-11-10-command-slug-boundary.md) · [delivery-check-v2](../../notes/implemented/feature/2026-11-11-delivery-check-v2.md) ·
 > [shape-layer](../../notes/implemented/architecture/2026-11-14-shape-layer-and-structure-semantics.md) · [src-tests-dir](../../notes/implemented/architecture/2026-11-15-src-tests-dir-alignment.md) · [fuzz-bounded](../../notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md)。
 
 ## 1. 分层与依赖方向
@@ -38,13 +38,13 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 
 | 域 | 管什么 |
 |---|---|
-| `presence/` | 在场状态、看板（board）、依赖图（dag）、工卡状态推导与工作区门投影 |
+| `presence/` | 在场状态、看板（board）、依赖图（dag）、工卡状态推导、缺料（`pending-sources`）识别与工作区门投影 |
 | `cultivation/` | 培养记录解析、方法 slug 校验、上下文引用（`cultivation-context`）与状态汇总 |
 | `docs/` | MRD/PRD/StRS 标题与 JSON 台账解析、需求编号追溯与文档形状判据 |
 | `deliverables/` | 成品目录索引解析、地址编码（`sessionFileAddress`）与交付物路径规范 |
 | `delegation/` | 委派能力面（`SUBAGENT_RETRY_SURFACE`）、工具键映射与重试策略 |
 | `startup/` | 启动策略字段校验（`productType` / `deliveryMode` / `wiki`）与选项模型 |
-| `accounting/` | 账本模型、预算口径与双语 `request_signoff` 理由结构化解析（`signoff.ts`） |
+| `accounting/` | 账本模型、预算口径、双语 `request_signoff` 结构化红线/立场解析（`signoff.ts`）与董事会分歧元数据解析（`board-decision.ts`） |
 | `shared/` | 跨域叶子（如 `run-bundle-paths.ts`、`role-copy.ts`、`text.ts`）；准入标准 = 删除后复杂度散回至少两个域 |
 
 ## 4. 关键不变量

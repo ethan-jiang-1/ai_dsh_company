@@ -150,10 +150,14 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
         registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), hubStore, openHq })
       })
 
-      const composerEntry = harness.slotEntries('conversation.composer')[0]
+      const boardEntry = harness.slotEntries('conversation.composer').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.boardDecision)
+      expect(boardEntry?.options.priority).toBe(-1)
+      expect(boardEntry?.select?.({ pendingInteraction: { kind: 'question', key: 'q:plain', questions: [{ id: 'q1', question: 'Plain?' }], answer: vi.fn() } })).toBeNull()
+
+      const composerEntry = harness.slotEntries('conversation.composer').find(e => e.options.id !== S1_CLIENT_SURFACE_IDS.boardDecision)
       expect(composerEntry?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'request_signoff', answer: vi.fn() } })).not.toBeNull()
       expect(composerEntry?.select?.({ pendingInteraction: { kind: 'approval', toolName: 'bash', answer: vi.fn() } })).toBeNull()
-      const composerInjected = composerEntry?.inject?.() as { resolveReason?: (t: unknown) => string } | undefined
+      const composerInjected = composerEntry?.inject?.(sid) as { resolveReason?: (t: unknown) => string } | undefined
       expect(composerInjected?.resolveReason?.({ zh: '毛利', en: 'Margin' })).toBe('毛利')
 
       const assistEntry = harness.slotEntries('conversation.chat.assistant-actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.assistantCultivate)
@@ -162,8 +166,8 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       expect(openHq).toHaveBeenCalledWith('cultivation')
 
       const dockEntry = harness.slotEntries('conversation.input.left').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.motionDock)
-      const registeredDraftCmd = (dockEntry?.inject?.(sid) as { onDraftCommand?: (cmd: string) => void } | undefined)?.onDraftCommand
-      registeredDraftCmd?.('/req check ')
+      const registeredPreDelivery = (dockEntry?.inject?.(sid) as { onRunPreDeliveryCheck?: () => void } | undefined)?.onRunPreDeliveryCheck
+      registeredPreDelivery?.()
 
       expect(harness.slots.entries('shell.overlay').some(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)).toBe(true)
       expect(harness.slots.entries('tool.call.toolview').some(e => e.options.key === S1_TOOL_KEYS.signoff)).toBe(true)

@@ -34,6 +34,29 @@ export function registerSignoffTool(ctx: Context, options: { readonly language?:
         type: 'string',
         description: 'Optional supporting context: options considered and their numbers.',
       },
+      metric: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Optional redline comparison (actual value vs policy threshold) for the sign-off card ruler.',
+        properties: {
+          label: { type: 'string', required: true, description: 'Metric name (e.g. gross margin or discount rate).' },
+          actual: { type: 'string', required: true, description: 'Proposed actual figure.' },
+          threshold: { type: 'string', required: true, description: 'Policy redline threshold from the deployment policy file.' },
+        },
+      },
+      stances: {
+        type: 'array',
+        description: 'Optional executive stances preserving dissent (at most 6 entries).',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            role: { type: 'string', required: true, description: 'Executive role id or label (e.g. cfo, vp-sales).' },
+            verdict: { type: 'string', required: true, description: 'Short stance label (e.g. support, oppose, caution).' },
+            summary: { type: 'string', required: true, description: 'One-line reasoning with numbers.' },
+          },
+        },
+      },
     },
     output: {
       schema: {

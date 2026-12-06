@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
-import { listRecentMotionDrafts, mergeExecutiveSeats, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
+import { listRecentMotionDrafts, mergeExecutiveSeats, prefillPromptToMain, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -473,5 +473,80 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
       composerFor: () => ({ state: { getSnapshot: () => ({ draft }) }, setDraft, focus }),
     })
     expect(draft).toBe('@cfo 请补充毛利下限测算')
+
+    // V6.5 Slice 3：prefillPromptToMain 切回主会话并追加引导指令而不抹掉未发草稿
+    draft = '老板已有草稿'
+    expect(prefillPromptToMain({
+      sessionId: childSid,
+      prompt: '请重派 VP-Eng 继续评估',
+      leadOf: () => leadSid,
+      openLead,
+      composerFor: () => ({ state: { getSnapshot: () => ({ draft }) }, setDraft, focus }),
+    })).toBe(true)
+    expect(draft).toBe('老板已有草稿\n请重派 VP-Eng 继续评估')
+  })
+
+  it('V6.5 Slice 3 异常态恢复：失败高管席位一键「让 CEO 重派」与 pending-sources 缺料双出路恢复卡', async () => {
+    const rt = baseRuntime()
+    const prefillMainComposer = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const useSessionsFailed = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        's-ops-rec': { id: 's-ops-rec' },
+      },
+      projectionsBySession: {
+        's-ops-rec': {
+          values: {
+            agentPreset: 'ceo',
+            companySessionPulse: {
+              revision: 2,
+              pendingSignoffs: 0,
+              activeDelegations: 0,
+              delegationCount: 1,
+              signoffCount: 0,
+              presentedCount: 0,
+              seats: [
+                { id: 'c-fail-1', childSessionId: 'c-fail-1', roleId: 'vp-eng', label: '技术方案评估', status: 'failed', mode: 'continuable' },
+              ],
+            },
+          },
+        },
+      },
+    })
+
+    await act(async () => {
+      root.render(createElement(OpsHubTab, opsProps(rt, {
+        sessionId: 's-ops-rec',
+        useSessions: useSessionsFailed,
+        prefillMainComposer,
+        listDrafts: vi.fn(async () => [
+          { path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-x/drafts/ceo.md`, slug: '2026-12-06-x', fileName: 'ceo.md' },
+        ]),
+        readDraftText: vi.fn(async () => 'ASSIGN｜T1｜vp-sales｜竞品报价单｜deps: none｜status: pending-sources｜assumption: 暂按目录价'),
+      })))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    // Failed executive seat shows 1-click re-dispatch button
+    const redispatchBtn = host.querySelector('[data-ops-redispatch-seat="c-fail-1"]') as HTMLButtonElement | null
+    expect(redispatchBtn).not.toBeNull()
+    await act(async () => { redispatchBtn!.click() })
+    expect(prefillMainComposer).toHaveBeenCalledWith('s-ops-rec', expect.stringContaining('技术方案评估'))
+
+    // Pending-sources calm recovery card offers both local-file and conservative-assumption paths
+    expect(host.querySelector('[data-pending-sources-recovery]')).not.toBeNull()
+    const attachBtn = host.querySelector('[data-recovery-attach-file]') as HTMLButtonElement | null
+    const provisionalBtn = host.querySelector('[data-recovery-provisional]') as HTMLButtonElement | null
+    expect(attachBtn).not.toBeNull()
+    expect(provisionalBtn).not.toBeNull()
+    await act(async () => { attachBtn!.click() })
+    expect(prefillMainComposer).toHaveBeenLastCalledWith('s-ops-rec', expect.stringContaining('竞品报价单'))
+
+    act(() => { root.unmount() })
+    host.remove()
   })
 })

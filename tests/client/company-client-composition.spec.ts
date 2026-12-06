@@ -420,14 +420,15 @@ describe('company client apply through the whole-client tier', () => {
     const s1Header = slots.entries('conversation.session.header.utilities').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.headerAttention)
     const s1Assist = slots.entries('conversation.chat.assistant-actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.assistantCultivate)
     const s1DocAct = slots.entries('sidebar.right.tab.document.actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.docFinalActions)
-    const s1Composer = slots.entries('conversation.composer').find(e => e.locale === 'company')
+    const s1BoardDecision = slots.entries('conversation.composer').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.boardDecision)
+    const s1Composer = slots.entries('conversation.composer').find(e => e.locale === 'company' && e.options.id !== S1_CLIENT_SURFACE_IDS.boardDecision)
     const s3Icon = slots.entries('sidebar.panellist').find(e => e.options.id === COMPANY_HQ_PANEL_ID)
     const s3Main = slots.entries('main').find(e => e.options.key === COMPANY_HQ_PANEL_ID)
     const s4TurnTail = slots.entries('conversation.chat.turnTail').find(e => e.options.id === COMPANY_TURN_TAIL_ID)
 
     expect(s1Toast && s1Header && s1Assist && s1DocAct).toBeDefined()
     expect(slots.entries('conversation.composer.dock').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.composerDock)).toBeUndefined()
-    expect(s1Composer && s3Icon && s3Main && s4TurnTail).toBeDefined()
+    expect(s1BoardDecision && s1Composer && s3Icon && s3Main && s4TurnTail).toBeDefined()
 
     for (const cmd of S1_TOOL_KEYS.commands) {
       const cmdEntry = slots.entries('conversation.chat.commandview').find(e => e.options.key === cmd)
@@ -439,6 +440,23 @@ describe('company client apply through the whole-client tier', () => {
       { slot: 'header.utilities:attention', entry: s1Header!, owner: { sessionId } },
       { slot: 'assistant-actions', entry: s1Assist!, owner: { sessionId, message: { id: 'm1', content: [] } } },
       { slot: 'document.actions', entry: s1DocAct!, owner: { absolutePath: '.dsh-company/deliverables/m1/final.md' } },
+      {
+        slot: 'conversation.composer:board-decision',
+        entry: s1BoardDecision!,
+        owner: {
+          pendingInteraction: {
+            kind: 'question',
+            key: 'q:composition',
+            questions: [{
+              id: 'q1',
+              question: 'Decision?',
+              detail: '```board-decision\n{"stances":[{"role":"cfo","stance":"oppose","summary":"Below floor"}]}\n```',
+              options: [{ label: 'Keep' }],
+            }],
+            answer: () => {},
+          },
+        },
+      },
       {
         slot: 'conversation.composer:signoff',
         entry: s1Composer!,
@@ -476,6 +494,11 @@ describe('company client apply through the whole-client tier', () => {
     try {
       for (const target of targets) {
         const selected = target.entry.select !== undefined ? target.entry.select(target.owner) : undefined
+        if (target.slot === 'conversation.composer:board-decision') {
+          expect(selected).not.toBeNull()
+          expect(target.entry.select?.({ pendingInteraction: { kind: 'question', key: 'q:plain', questions: [{ id: 'q1', question: 'Plain?' }], answer: () => {} } })).toBeNull()
+          expect(target.entry.select?.({ pendingInteraction: { kind: 'plan-review', key: 'q:plan', questions: [{ id: 'q1', question: 'Plan?' }], answer: () => {} } })).toBeNull()
+        }
         if (target.slot === 'conversation.composer:signoff') {
           expect(selected).not.toBeNull()
           expect(target.entry.select?.({ pendingInteraction: { kind: 'approval', toolName: 'bash', answer: () => {} } })).toBeNull()

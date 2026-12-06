@@ -35,10 +35,11 @@
     （右栏 2 合一聚合页签 `OpsHubTab` 作战室 / `ArchiveHubTab` 档案室 + `CompanyTabMenuItems`）、`hub-subview-store`、
     `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`tab-copy`、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `TasksPanel`。
   - `ux/` —— DSH 原生 L0/L1 高阶扩展：
-    - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`surface-purification`（Layer 0 四处 `priority: -1` 零 CSS 遮蔽）、`ambient-chrome`（推进态「交付前检查」菜单 / 顶栏按需待办角标；Hero 模板与底栏重复胶囊均已卸载）；
-    - `company-user-text`（`@role`/`REQ-###`/`MR-###` 语义芯片）、`company-resources`（`company-motion://` 与 `company-role://` 自定义协议及文档检核）；
+    - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`surface-purification`（Layer 0 四处 `priority: -1` 零 CSS 遮蔽）、`ambient-chrome`（推进态直接「交付前复核 / 阅卷档案 / 本案现场」菜单与顶栏按需待办角标；零半截斜杠命令注入）；
+    - `board-decision-card`（闸门 A：`conversation.composer` `priority: -1` 董事会分歧拍板桌，100% 复用 `ctx.userQuestions` 且对普通提问/`plan-review` 零劫持）、`signoff-card`（闸门 B：`request_signoff` 红线标尺/高管立场/最小化/「退回并说明条件」先审计后预填）；
+    - `company-user-text`（`@role`/`REQ-###`/`MR-###` 语义芯片）、`company-resources`（`company-motion://` 置顶一分钟摘要/草稿溯源切稿高亮/一键复制/修订/合一交付前复核/缺料恢复与折叠技术元信息 + `company-role://`）；
     - `session-chrome`（左侧会话按组织信号显形的悬停卡 + 总部入口菜单；培养已收归 HQ）、`company-hq`（960px 总部老板工作台：待拍板/重要事项置顶自动滤碎聊 + 6 高管墙 + 按需折叠示例 + 内嵌培养会话）；
-    - `company-turn-tail`（R16 里程碑卡）、`signoff-card`、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
+    - `company-turn-tail`（R16 里程碑卡，含 `present` 交付回合收敛单行胶囊）、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
   - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`cultivation-actions|data|context-data`、`use-cultivation-board`。
   - `preset-picker/` —— **精选角色选择器**：数据驱动（`CuratedPresetPickerConfig`）经 `ui-slots` `priority: -1` 遮蔽 `conversation.hero.agentPreset`、`conversation.session.header.actions`（`id: 'agent-preset'`）与 `settings.section`（`id: 'agent-presets'`，配合 `cordis.patch.yml` 禁用 `ui-agent-preset` 零冲突接管），分组展示 CEO 统筹与 5 位高管直聊并对白名单外既有会话只读回退。
   - `startup/` —— 启动策略面：`StrategyPanel`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-store` 与选项数据（preset 挂载健康面住 `host/startup/preset-health.ts`）。
@@ -53,8 +54,8 @@
 | 1 | 0s · Hero、精选角色与品牌 | 全站统一徽标/标题，并以 `priority: -1` 遮蔽精选 6 高管角色选单；`hero.options` 留白归还原生白纸起手 | `sidebar.brand.*` + `conversation.hero.brand.mark` + `conversation.hero.agentPreset` + `header.actions` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`register-curated-preset-picker.ts`](./client/preset-picker/register-curated-preset-picker.ts) |
 | 2 | 10s · 主对话流 | `@ceo`/`@vp-eng`/`REQ-###`/`MR-###` 可点语义芯片，与 `@file`/`/cmd` 共存 | `uiConversation.userText.register` + `conversation.user.text.node` + `ReferenceChip` | [`client/ux/company-user-text.tsx`](./client/ux/company-user-text.tsx) |
 | 3 | 10s · 主对话流 | 轮询工具退 24px 流光轻行；委派与聚焦团队动作收为 1 行胶囊；推进中右栏收起呈互斥 32px 会审丝带 | `tool.call.toolview` (`priority: -1`) + `conversation.input.dock` + `DisclosureRow` | [`client/ui/TeamToolCard.tsx`](./client/ui/TeamToolCard.tsx) · [`client/ui/DelegationCard.tsx`](./client/ui/DelegationCard.tsx) · [`client/ux/huddle-ribbon.tsx`](./client/ux/huddle-ribbon.tsx) |
-| 4 | 10s · 主对话流 | 高管红线双签审批卡（`bash` 等其他审批 100% 透传） | `conversation.composer` chain (`priority: 0`) + `displayReason` | [`client/ux/signoff-card.tsx`](./client/ux/signoff-card.tsx) · [`host/commands/signoff-tool.ts`](./host/commands/signoff-tool.ts) |
-| 5 | 10s · 主对话流 | 有实质委派/双签/终稿的回合末尾展示 R16 里程碑卡 | `uiConversation.events.register` + `conversation.chat.turnTail` | [`client/ux/company-turn-tail.tsx`](./client/ux/company-turn-tail.tsx) |
+| 4 | 10s · 主对话流 | 双闸分治决策桌：闸门 A 董事会分歧选型/附条件批示（普通提问与 `plan-review` 100% 透传）；闸门 B 红线双签落印含标尺/立场/折叠/退回说明条件 | `conversation.composer` chain (`priority: -1` / `0`) + `ctx.userQuestions` + `displayReason` | [`client/ux/board-decision-card.tsx`](./client/ux/board-decision-card.tsx) · [`client/ux/signoff-card.tsx`](./client/ux/signoff-card.tsx) · [`host/commands/signoff-tool.ts`](./host/commands/signoff-tool.ts) |
+| 5 | 10s · 主对话流 | 有实质委派/双签/终稿的回合末尾展示里程碑卡（含交付卡回合自动收敛单行防双卡打架） | `uiConversation.events.register` + `conversation.chat.turnTail` | [`client/ux/company-turn-tail.tsx`](./client/ux/company-turn-tail.tsx) |
 | 6 | 30s · 右栏卷宗与档案 | 动议卷宗与高管档案支持 URI 去重聚焦、切 Tab 保活与边界告警 | `ctx.resources.register` + `sidebarRightTabs` (`keepMounted`) + `useResource` | [`client/ux/company-resources.tsx`](./client/ux/company-resources.tsx) |
 | 7 | 30s · 右栏双页签 | 单一纵轴「本案现场」（卡点/席位/边跑边读/折叠依赖）+ 档案室双页签，分屏动作进 Tab `...` 菜单 | `sidebarRightTabs.register` + `sidebar.right.tab.menu.item` | [`client/tabs/live-matter-desk.tsx`](./client/tabs/live-matter-desk.tsx) · [`client/tabs/company-hub-tabs.tsx`](./client/tabs/company-hub-tabs.tsx) |
 | 8 | 30s · 右栏空态案头 | 「今日案头」置顶待拍板、Day 0 软提示与近期终稿，原始文件沉底；非公司会话零泄漏 | `sidebar.right.tab.guide` chain + `sidebar.right.tab.guide.entry` | [`client/ux/company-guide.tsx`](./client/ux/company-guide.tsx) · [`client/ux/register-s2-ux.ts`](./client/ux/register-s2-ux.ts) |
