@@ -300,7 +300,7 @@ async function driveScenario({ patchSource, env, tasks }) {
         const probe = await rpc('session/page', { request: { address: { kind: 'session', sessionId }, throughSeq: Number.MAX_SAFE_INTEGER, maxMessages: 1 } })
         cursor = probe.records?.at(-1)?.event?.seq ?? -1
       } catch (error) {
-        const m = /past cursor (\d+)/.exec(error.message); if (m === null) throw error; cursor = Number(m[1])
+        const m = /(?:past cursor|session history cut \d+ exceeds) (-?\d+)/.exec(error.message); if (m === null) throw error; cursor = Number(m[1])
       }
       if (cursor < 0) return []
       const page = await rpc('session/page', { request: { address: { kind: 'session', sessionId }, throughSeq: cursor, maxMessages: 500 } })

@@ -27,7 +27,7 @@
 
 ## 5 分钟装好
 
-需要：**DSH**（版本 `>=0.2.1-rc.2 <0.2.2`，先跑 `dsh --version` 确认）· 一个**项目目录** · 能装包的网络
+需要：**DSH**（版本 `>=0.2.2-rc.5 <0.3.0`，先跑 `dsh --version` 确认）· 一个**项目目录** · 能装包的网络
 · DSH 里已配好模型凭据（**Settings → Models** 填 DeepSeek API Key）。
 Desktop 自带 Node/pnpm；命令行版 DSH 需 pnpm 在 PATH（或 `corepack enable pnpm`）。
 

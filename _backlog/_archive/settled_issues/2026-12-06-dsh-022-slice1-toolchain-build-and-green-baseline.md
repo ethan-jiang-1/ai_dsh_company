@@ -54,7 +54,7 @@ closed: 2026-12-06
   - 所属域合同：[release.md](../../../docs/contracts/release.md)、[testing.md](../../../docs/testing.md)、[bootstrap.md](../../../docs/guides/bootstrap.md)；
   - `pnpm notes:for packages/company-pack/cordis.patch.yml`：核心主 owner `notes/implemented/process/2026-11-17-ci-fresh-tree-vendor-install-and-heap.md`（`Owns: tools/dev/setup.mjs`）将在本卡同步更新/取代；
   - `notes/rejected/` 全目录（5 篇）：无冲突禁区；
-  - 实机验证依据：[2026-12-06-live-red-light-diagnosis.md](../../research/dsh-0-2-2-upgrade-assessment/2026-12-06-live-red-light-diagnosis.md)。
+  - 实机验证依据：[2026-12-06-live-red-light-diagnosis.md](../research/dsh-0-2-2-upgrade-assessment/2026-12-06-live-red-light-diagnosis.md)。
 
 ---
 

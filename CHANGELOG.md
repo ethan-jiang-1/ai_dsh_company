@@ -2,6 +2,18 @@
 
 本文件只记用户/收件人可见的变化；维护者过程证据在 `notes/implemented/` 与 `_dist/release-manifest.json`。
 
+## 0.12.0 — 2026-12-06
+
+### Breaking
+
+- **运行时基线升级至 DSH `0.2.2`（`engines.dsh >=0.2.2-rc.5 <0.3.0`）**：`dsh-company-pack` 0.12.x 全面适配 DSH `0.2.2-rc.5` 与 Node `>=24.9.0`；旧版 DSH `0.2.1` 用户请停留在 `0.11.13` 或先升级 DSH。
+
+### Changed
+
+- **统一具名委派与精准团队模式**：对齐 DSH 0.2.2 Agent Teams 毕业协议，CEO 与 5 位职能 VP 统一走具名职能委派（`vp_eng`/`vp_sales`/`vp_cmo`/`coo`/`cfo`）+ 共享任务板（`team_task_*`）+ 原生 `tool-subagent-control`（CEO 显式 `interrupt: true`，5 VP 显式 `interrupt: false`），彻底退役过渡模块 `delegation-control` 与 `spawn_teammate`；Host 仅对 6 位高管根会话自动开启 `team/mode` 并双层封堵全局 `team_task_*` 向 support 预设泄漏；禁用 `skill-office`（杜绝无 Shell 预设收到不可用 Python 技能）并启用 `fs-observation-policy`（保护共享公司盘并发防盲覆写）。
+- **客户端数据面切 `subagentCatalog` v3 与 Layer 0 净身**：在 `agentTeam.members` 移除后，作战室/在场/任务板/委派树/培养背景/消息动作统一由 `subagentCatalog` v3 与子会话真实 `agentPreset` 驱动（屏蔽自动 `agent-1` 名称、过滤 `external`/`one-shot` 并保留历史日志降级）；`TeamToolCard` 优先读 `args.agent`；禁用上游 `ui-agent-team` 前端壳，撤除已迁入 `ctx.contextMenus` 的两条空转 slot 遮蔽并保持零 CSS 净化。
+- **跨会话游标与态势修复**：`companySessionPulse` v6 解析 `started subagent <name>`（含深层斜杠路径）回真实子会话 ID 并支持 `CONTENT_REFUSED` 归类为不可重试拒答；跨会话待办扫描与日志读取兼容 0.2.2 `session history cut ... exceeds` 游标错误格式。
+
 ## 0.11.13 — 2026-12-03
 
 ### Changed

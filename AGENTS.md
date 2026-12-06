@@ -60,4 +60,4 @@ source tools/dev/env.sh && node checks/lanes/preset.entry.mjs  # preset 真挂�
 
 ## vendor 簿记
 
-- upstream `https://github.com/deepseek-ai/deepseek-harness.git`；当前钉住：tag `dsh-v0.2.1-rc.5` = `b830ec950faba0a46dda564be3e2d854afed94f1`（`_digested` 审计基线同 pin）。
+- upstream `https://github.com/deepseek-ai/deepseek-harness.git`；当前钉住：tag `dsh-v0.2.2-rc.5` = `9c2670d3bce5275e0d1610272958121af87787bb`（`_digested` 审计基线同 pin）。

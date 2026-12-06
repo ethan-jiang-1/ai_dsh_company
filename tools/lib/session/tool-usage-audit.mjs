@@ -27,14 +27,17 @@ export const DEPENDENCY_PROTECTED_TOOLS = new Set([
   'session_search',   // 2026-12-01 起本部署已不挂（BUG-430）；保留在名单只为读历史会话时不误报
   'schedule_create',
   'schedule_list',
-  'schedule_update',
-  'schedule_delete',
+  'schedule_view',
+  'schedule_edit',
+  'schedule_update',  // 0.2.2 退役；保留仅供旧日志审计不误报
+  'schedule_delete',  // 0.2.2 退役；保留仅供旧日志审计不误报
   'subagent',
+  'subagent_fork',
   'subagent_research',
-  'list_subagents',
-  'send_to_subagent',
+  'list_subagents',   // 0.2.2 退役；保留仅供旧日志审计不误报
+  'send_to_subagent', // 0.2.2 退役；保留仅供旧日志审计不误报
   'subagent_retry',
-  'spawn_teammate',
+  'spawn_teammate',   // 0.2.2 退役；保留仅供旧日志审计不误报
   'send_message',
   'wait_agent',
   'list_agents',

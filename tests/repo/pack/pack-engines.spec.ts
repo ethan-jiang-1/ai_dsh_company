@@ -15,8 +15,9 @@ describe('engines.dsh 窗口（语义）', () => {
   const pack = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8'))
   const range = pack.engines.dsh as string
   it('当前 pin 在窗口内；下一 minor 与窗口下界外不在', () => {
-    expect(semver.satisfies('0.2.1-rc.2', range, { includePrerelease: true })).toBe(true)
+    expect(semver.satisfies('0.2.2-rc.5', range, { includePrerelease: true })).toBe(true)
     expect(semver.satisfies('0.3.0', range, { includePrerelease: true })).toBe(false)
+    expect(semver.satisfies('0.2.1-rc.5', range, { includePrerelease: true })).toBe(false)
     expect(semver.satisfies('0.2.0', range, { includePrerelease: true })).toBe(false)
   })
 })

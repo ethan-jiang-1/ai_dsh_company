@@ -7,7 +7,7 @@ intent: 记录在 feat/dsh-0.2.2-upgrade 分支将 vendor/dsh 切至 0.2.2-rc.5 
 
 > **实测时间与分支态**：2026-12-06 · 分支 `feat/dsh-0.2.2-upgrade`（`master` 未动）
 > - **`vendor/dsh` 态**：已切至上游官方 tag `0.2.2-rc.5`（`9c2670d3bce5275e0d1610272958121af87787bb`），`git -C vendor/dsh status --porcelain` **零脏文件**；已用上游原生 `pnpm run build`（`tsx scripts/build.ts`）10/10 全绿构建（122.32s）。
-> - **本仓改动面（仅方式 A 解阻塞，零改业务源码/preset/测试）**：根 [package.json](../../../package.json) 与 [packages/company-pack/package.json](../../../packages/company-pack/package.json) 仅改 3 个 `dsh-experimental-*agent-team*` → `dsh-*agent-team*` 依赖名；[pnpm-workspace.yaml](../../../pnpm-workspace.yaml) 镜像上游 `0.2.2` 的 `overrides` / `patchedDependencies` / `minimumReleaseAgeExclude`；`pnpm-lock.yaml` 同步重锁。
+> - **本仓改动面（仅方式 A 解阻塞，零改业务源码/preset/测试）**：根 [package.json](../../../../package.json) 与 [packages/company-pack/package.json](../../../../packages/company-pack/package.json) 仅改 3 个 `dsh-experimental-*agent-team*` → `dsh-*agent-team*` 依赖名；[pnpm-workspace.yaml](../../../../pnpm-workspace.yaml) 镜像上游 `0.2.2` 的 `overrides` / `patchedDependencies` / `minimumReleaseAgeExclude`；`pnpm-lock.yaml` 同步重锁。
 > - **原始诊断日志**：落于 `runtime/tmp/scratch/dsh-0-2-2-diag/`（`tsc-*.log`、`verify.log`、`vitest.log`）。
 
 ---
@@ -18,7 +18,7 @@ intent: 记录在 feat/dsh-0.2.2-upgrade 分支将 vendor/dsh 切至 0.2.2-rc.5 
 
 | 诊断项 | 实测结果 | 通过率 | 核心解读 |
 |---|---|---:|---|
-| **`vendor/dsh` 构建** | `10 passed / 0 failed`（122s） | **100%** | 需改调上游原生 `tsx scripts/build.ts`（抓到 [tools/dev/setup.mjs](../../../tools/dev/setup.mjs) 旧顺序坑） |
+| **`vendor/dsh` 构建** | `10 passed / 0 failed`（122s） | **100%** | 需改调上游原生 `tsx scripts/build.ts`（抓到 [tools/dev/setup.mjs](../../../../tools/dev/setup.mjs) 旧顺序坑） |
 | **`pnpm typecheck`（5 路 tsc）** | `pack`: 13 · `test-client`: 15 · `test-company`: 1 · `test-harness`: **0** · `test-vendor-bridge`: 45 | — | `packages/company-pack/src/` 真正的代码错误**只有 1 处**（`zod` 4.4.3 vs 4.6.6），其余 12 条全是 2 行改名包导入的级联！ |
 | **`pnpm verify`（72 道门禁）** | **66 PASS / 6 FAIL** | **91.7%** | 全部 6 条 FAIL 都是方式 A 刻意未动 `vendor-pin` / `cordis.patch.yml` / 2 行 import 导致的预期项，**0 意外门禁崩溃** |
 | **`pnpm test`（Vitest 全量）** | **310 PASS / 20 FAIL 文件**（**3,348 / 3,385 用例通过**） | **98.9%** | 20 个失败文件归并后只有 **7 类明确根因**，其中 6 个前端单测是一行 `vitest.config.ts` `react-dom` alias 导致的 |
@@ -29,14 +29,14 @@ intent: 记录在 feat/dsh-0.2.2-upgrade 分支将 vendor/dsh 切至 0.2.2-rc.5 
 
 ## 二、实机抓到的 5 个“纸面审计没看到”的新发现
 
-1. **[tools/dev/setup.mjs](../../../tools/dev/setup.mjs#L95-L97) 构建顺序失效**：`0.2.1` 是先 `tsc -b tsconfig.host.json` 再 `generate-typert.ts`；`0.2.2` 中 `packages/api/remotes` 等依赖 6 个新 `/remote` typert 产物先行生成，直接跑旧 `setup.mjs --types` 会报 9 个 TS 错，需改为委托 `vendor/dsh` 原生 `pnpm run build`（`tsx scripts/build.ts`）。
-2. **`zod` 4.4.3 vs 4.6.6 真实编译报错**：[packages/company-pack/src/host/ledger/presented-domain.ts](../../../packages/company-pack/src/host/ledger/presented-domain.ts#L58) 报 `TS2379`（`packages/company-pack/package.json` 精确钉死 `"zod": "4.4.3"` 与上游 `4.6.6` 类型冲突，缺 `validate`/`validateAsync`）。
-3. **[vitest.config.ts](../../../vitest.config.ts#L20-L22) 双份 `react-dom` 单例**：`dedupe: ['react', 'react-dom']` 未拦住 `vendor/dsh` 侧的 `react-dom@18.3.1` 与根 `node_modules` 侧的 `react@18.3.1` 混装，导致 6 个 `SlotTestRuntime` 测试全报 `Invalid hook call` / `useContext null`——加显式 `react-dom` alias 即可一键修复。
+1. **[tools/dev/setup.mjs](../../../../tools/dev/setup.mjs#L95-L97) 构建顺序失效**：`0.2.1` 是先 `tsc -b tsconfig.host.json` 再 `generate-typert.ts`；`0.2.2` 中 `packages/api/remotes` 等依赖 6 个新 `/remote` typert 产物先行生成，直接跑旧 `setup.mjs --types` 会报 9 个 TS 错，需改为委托 `vendor/dsh` 原生 `pnpm run build`（`tsx scripts/build.ts`）。
+2. **`zod` 4.4.3 vs 4.6.6 真实编译报错**：[packages/company-pack/src/host/ledger/presented-domain.ts](../../../../packages/company-pack/src/host/ledger/presented-domain.ts#L58) 报 `TS2379`（`packages/company-pack/package.json` 精确钉死 `"zod": "4.4.3"` 与上游 `4.6.6` 类型冲突，缺 `validate`/`validateAsync`）。
+3. **[vitest.config.ts](../../../../vitest.config.ts#L20-L22) 双份 `react-dom` 单例**：`dedupe: ['react', 'react-dom']` 未拦住 `vendor/dsh` 侧的 `react-dom@18.3.1` 与根 `node_modules` 侧的 `react@18.3.1` 混装，导致 6 个 `SlotTestRuntime` 测试全报 `Invalid hook call` / `useContext null`——加显式 `react-dom` alias 即可一键修复。
 4. **Host 测试里 `ToolRuntime.execute()` 签名与执行器拆包**：`0.2.2` 将执行器拆到 `@deepseek-ai/dsh-tool-executor-native` 且 `execute()` 改为 `ToolBatchInput` / `ToolBatchResult`，直接触发 `tsc[test-vendor-bridge]` 45 条错中的大部分，以及 4 份 Host/Session 桥接单测失败（`ToolExecutorUnavailableError` / `ToolBatchExecutionError`）。
 5. **两处细小接口变更**：
-   - `SidebarRightTabInfo['panel']` 新增必填字段 `isFloating: boolean`（命中 [tests/client/company-ui-journeys.spec.ts](../../../tests/client/company-ui-journeys.spec.ts#L90)）；
+   - `SidebarRightTabInfo['panel']` 新增必填字段 `isFloating: boolean`（命中 [tests/client/company-ui-journeys.spec.ts](../../../../tests/client/company-ui-journeys.spec.ts#L90)）；
    - `tests/client/presence/attention-history.spec.ts` L45/L53 `number | undefined` 窄化；
-   - Cordis `0.2.2` 默认 logger buffer 不再吞 `warn`（命中 [tests/host/logging/host-observability.spec.ts](../../../tests/host/logging/host-observability.spec.ts#L49)）。
+   - Cordis `0.2.2` 默认 logger buffer 不再吞 `warn`（命中 [tests/host/logging/host-observability.spec.ts](../../../../tests/host/logging/host-observability.spec.ts#L49)）。
 
 ---
 

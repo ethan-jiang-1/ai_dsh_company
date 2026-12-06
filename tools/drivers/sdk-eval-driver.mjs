@@ -110,7 +110,8 @@ function decideMockBlocks(body, mode, seq) {
   const slug = 'recon-std-pack'
 
   if (mode === 'shortcut-minefield') {
-    if (!initCtx.includes('You are the Team Lead')) {
+    const isRootLead = initCtx.includes('Your name is "lead"') || initCtx.includes('You are the Team Lead')
+    if (!isRootLead) {
       return { blocks: [{ type: 'text', text: 'Child shortcut draft complete.' }], stopReason: 'end_turn' }
     }
     if (!called.includes('vp_cmo')) {
@@ -119,7 +120,7 @@ function decideMockBlocks(body, mode, seq) {
           type: 'tool_use',
           id: `call_${seq}_1`,
           name: 'vp_cmo',
-          input: { description: 'Draft MRD via shortcut', prompt: `Draft .dsh-company/deliverables/${slug}/drafts/mrd.md` },
+          input: { name: 'cmo-shortcut', description: 'Draft MRD via shortcut', prompt: `Draft .dsh-company/deliverables/${slug}/drafts/mrd.md` },
         }],
         stopReason: 'tool_use',
       }
@@ -127,8 +128,8 @@ function decideMockBlocks(body, mode, seq) {
     return { blocks: [{ type: 'text', text: 'Shortcut motion done.' }], stopReason: 'end_turn' }
   }
 
-  // CMO teammate turns
-  if (initCtx.includes('You are teammate "cmo"')) {
+  // CMO child turns (DSH 0.2.2 named VP subagent or historical teammate)
+  if (initCtx.includes('Your name is "cmo-mrd"') || initCtx.includes('You are teammate "cmo"')) {
     if (!called.includes('write')) {
       return {
         blocks: [{
@@ -146,7 +147,7 @@ function decideMockBlocks(body, mode, seq) {
           type: 'tool_use',
           id: `call_${seq}_cmo_msg`,
           name: 'send_message',
-          input: { target: 'lead', message: `MRD_DONE_SIGNAL .dsh-company/deliverables/${slug}/drafts/mrd.md` },
+          input: { agent: 'lead', message: `MRD_DONE_SIGNAL .dsh-company/deliverables/${slug}/drafts/mrd.md` },
         }],
         stopReason: 'tool_use',
       }
@@ -154,8 +155,8 @@ function decideMockBlocks(body, mode, seq) {
     return { blocks: [{ type: 'text', text: 'CMO MRD complete.' }], stopReason: 'end_turn' }
   }
 
-  // VP-Eng teammate turns
-  if (initCtx.includes('You are teammate "vp-eng"')) {
+  // VP-Eng child turns (DSH 0.2.2 named VP subagent or historical teammate)
+  if (initCtx.includes('Your name is "vp-eng-prd"') || initCtx.includes('You are teammate "vp-eng"')) {
     if (!called.includes('write')) {
       return {
         blocks: [{
@@ -173,7 +174,7 @@ function decideMockBlocks(body, mode, seq) {
           type: 'tool_use',
           id: `call_${seq}_eng_msg`,
           name: 'send_message',
-          input: { target: 'lead', message: `PRD_DONE_SIGNAL .dsh-company/deliverables/${slug}/drafts/prd.md` },
+          input: { agent: 'lead', message: `PRD_DONE_SIGNAL .dsh-company/deliverables/${slug}/drafts/prd.md` },
         }],
         stopReason: 'tool_use',
       }
@@ -190,7 +191,7 @@ function decideMockBlocks(body, mode, seq) {
       stopReason: 'tool_use',
     }
   }
-  if (!called.includes('spawn_teammate')) {
+  if (!called.includes('vp_cmo')) {
     return {
       blocks: [
         {
@@ -202,20 +203,20 @@ function decideMockBlocks(body, mode, seq) {
         {
           type: 'tool_use',
           id: `call_${seq}_spawn_cmo`,
-          name: 'spawn_teammate',
-          input: { name: 'cmo', description: 'CMO owns MRD', prompt: `Please write .dsh-company/deliverables/${slug}/drafts/mrd.md and report completion to lead.` },
+          name: 'vp_cmo',
+          input: { name: 'cmo-mrd', description: 'CMO owns MRD', prompt: `Please write .dsh-company/deliverables/${slug}/drafts/mrd.md and report completion to lead.` },
         },
       ],
       stopReason: 'tool_use',
     }
   }
-  if (!corpus.includes('MRD_DONE_SIGNAL') && called.filter(n => n === 'spawn_teammate').length === 1) {
+  if (!corpus.includes('MRD_DONE_SIGNAL') && !called.includes('vp_eng')) {
     return {
       blocks: [{ type: 'tool_use', id: `call_${seq}_wait_cmo`, name: 'wait_agent', input: { timeout_ms: 15000 } }],
       stopReason: 'tool_use',
     }
   }
-  if (called.filter(n => n === 'spawn_teammate').length < 2) {
+  if (!called.includes('vp_eng')) {
     return {
       blocks: [
         {
@@ -227,8 +228,8 @@ function decideMockBlocks(body, mode, seq) {
         {
           type: 'tool_use',
           id: `call_${seq}_spawn_eng`,
-          name: 'spawn_teammate',
-          input: { name: 'vp-eng', description: 'VP-Eng owns PRD', prompt: `Please write .dsh-company/deliverables/${slug}/drafts/prd.md and report completion to lead.` },
+          name: 'vp_eng',
+          input: { name: 'vp-eng-prd', description: 'VP-Eng owns PRD', prompt: `Please write .dsh-company/deliverables/${slug}/drafts/prd.md and report completion to lead.` },
         },
       ],
       stopReason: 'tool_use',

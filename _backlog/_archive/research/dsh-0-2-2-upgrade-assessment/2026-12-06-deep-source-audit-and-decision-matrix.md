@@ -18,7 +18,7 @@ intent: 补齐源码级全量实证审计：89 包与 72 导入符号核验、10
 | **外部 CSS Custom Properties** | 50 个 `--dsw-*` / `--dsh-*` / `--ds-*` | **50 / 50 存活** | **0 删除** | 主题与视觉样式基座稳定 |
 | **客户端 26 个 Slot + `cordis.patch.yml` 24 条替换行** | 26 个 Slot / 24 条顶层 `- id:` | 26 Slot 全存；24/24 行 ID 全存 | 3 条 `- insert:`（`agent-team` / `tool-agent-team` / `ui-agent-team`）与官方撞 ID；1 处 `sidebar.workspaces.session.menu.item` `priority: -1` 静默失效 | 详见下文 §2.3 |
 | **直接 `vendor/dsh/` 路径引用** | 85 处 | 83 处有效（含构建产物 `lib/`） | 仅 2 处注释引用 `packages/experimental/{agent-team,tool-agent-team}`；`vendor/dsh/vendor/loader` 仍在 | `tsconfig.test-*.json` 无需重写路径映射（依赖 `pnpm run setup` 生成 `lib/types/`） |
-| **72 道仓内门禁解析器兼容** | 全部 `checks/gates/*.mjs` | `preset-required-config` 等全部兼容 | 仅 [checks/lib/surface-matrix.mjs](../../../checks/lib/surface-matrix.mjs) 与 [checks/lib/replay-logic.mjs](../../../checks/lib/replay-logic.mjs) 需适配团队工具与 `<system-reminder>` | 实测 `preset-required-config.mjs` 正则解析 `0.2.2` `docs/config-catalog.md` 成功抽出 61 个包 |
+| **72 道仓内门禁解析器兼容** | 全部 `checks/gates/*.mjs` | `preset-required-config` 等全部兼容 | 仅 [checks/lib/surface-matrix.mjs](../../../../checks/lib/surface-matrix.mjs) 与 [checks/lib/replay-logic.mjs](../../../../checks/lib/replay-logic.mjs) 需适配团队工具与 `<system-reminder>` | 实测 `preset-required-config.mjs` 正则解析 `0.2.2` `docs/config-catalog.md` 成功抽出 61 个包 |
 | **精确受影响活跃文件数（去重）** | 全仓受控非归档文件 | — | **119 个文件**（详见 §四清单） | 比一轮拍脑袋估算的 60–90 更准确，主要多在 `tests/`（40 文件）与 `packages/company-pack/`（34 文件） |
 | **本机全局 `~/.dsh` 已装插件** | `web` 6 个 + `deckline` 1 个 | **7 / 7 SemVer `[OK]`** | 13 个 0.2.2 高危删除符号 **0 命中**（仍需实机点验 `dsh-better-sidebar` UI） | 修正了一轮“全局插件可能直接被 SemVer 拦住”的保守猜测（详见 §三） |
 
@@ -33,9 +33,9 @@ intent: 补齐源码级全量实证审计：89 包与 72 导入符号核验、10
   - `@deepseek-ai/dsh-agent-preset-registry`（`AgentPresetRegistry`）`static inject` 从 `['loader', 'sessionProjections']` 扩大为 **`['loader', 'sessionProjections', 'agents']`**，且构造改为 `async [Service.init]()`；
   - `@deepseek-ai/dsh-permission-presets` 新增硬依赖 `agents`。
 - **本仓实查命中（必炸点）**：
-  1. [tests/host/index/host-loader-composition.spec.ts](../../../tests/host/index/host-loader-composition.spec.ts#L60-L118)：白名单挂载了真实 `@deepseek-ai/dsh-agent` 与 `@deepseek-ai/dsh-user-approval`，但**没有挂载 `@deepseek-ai/dsh-session-projection`**。在 `0.2.2` 下 `UserApproval` 永远无法激活，进而导致 `dsh-company-pack`（`inject: ['tools', 'approval', ...]`）整个组合静默不激活！
-  2. [tests/host/delegation/compliance-guards.spec.ts](../../../tests/host/delegation/compliance-guards.spec.ts#L20)：直接挂载真实 `AgentRegistry`，同样需核对 `sessionProjections` 前置挂载。
-  3. [tests/client/company-client-lifecycle-and-surface.spec.ts](../../../tests/client/company-client-lifecycle-and-surface.spec.ts#L49-L75) 等 5 份 client 组合测试：走 `WEB_PROFILE_BUNDLES` 的用例会自动获得 `ui-context-menu` / `ui-file-actions`，但任何**手工子集挂载 `ui-workspace` / `ui-sidebar-right`** 的用例必须补挂 `ui-context-menu`，否则无法激活。
+  1. [tests/host/index/host-loader-composition.spec.ts](../../../../tests/host/index/host-loader-composition.spec.ts#L60-L118)：白名单挂载了真实 `@deepseek-ai/dsh-agent` 与 `@deepseek-ai/dsh-user-approval`，但**没有挂载 `@deepseek-ai/dsh-session-projection`**。在 `0.2.2` 下 `UserApproval` 永远无法激活，进而导致 `dsh-company-pack`（`inject: ['tools', 'approval', ...]`）整个组合静默不激活！
+  2. [tests/host/delegation/compliance-guards.spec.ts](../../../../tests/host/delegation/compliance-guards.spec.ts#L20)：直接挂载真实 `AgentRegistry`，同样需核对 `sessionProjections` 前置挂载。
+  3. [tests/client/company-client-lifecycle-and-surface.spec.ts](../../../../tests/client/company-client-lifecycle-and-surface.spec.ts#L49-L75) 等 5 份 client 组合测试：走 `WEB_PROFILE_BUNDLES` 的用例会自动获得 `ui-context-menu` / `ui-file-actions`，但任何**手工子集挂载 `ui-workspace` / `ui-sidebar-right`** 的用例必须补挂 `ui-context-menu`，否则无法激活。
 
 ### 坑 2：`tool-subagent` 未显式传 `name` 时默认命名为 `agent-1` / `agent-2`，而非工具名 `vp-eng`
 
@@ -49,7 +49,7 @@ intent: 补齐源码级全量实证审计：89 包与 72 导入符号核验、10
   }
   ```
 - **真实风险**：如果 CEO 改用命名委托工具 `vp_eng({ description, prompt })` 组队却不传 `name: "vp-eng"`，上游运行态会把它命名为 `agent-1`；随后 `list_agents`、`team_task_update(owner=...)` 和跨高管 `send_message({ agent })` 全都会出现晦涩的 `agent-1` 而不是 `vp-eng` / `cmo`。
-- **应对**：① CEO 的 `assembling-the-team` / `delegation` 契约必须明确约定调用命名高管工具时同步传规范短名（如 `name: "vp-eng"` / `"cmo"` / `"cfo"`）；② Client 侧 [delegation-tree.ts](../../../packages/company-pack/src/lib/delegation/delegation-tree.ts) 与 [live-matter-desk.tsx](../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx) 需同时消费 `subagentCatalog` v3 的 `name` 与子会话自身的真实 `agentPreset`（即使模型漏传 `name`，UI 仍显示「VP-Eng」而非 `agent-1`）。
+- **应对**：① CEO 的 `assembling-the-team` / `delegation` 契约必须明确约定调用命名高管工具时同步传规范短名（如 `name: "vp-eng"` / `"cmo"` / `"cfo"`）；② Client 侧 [delegation-tree.ts](../../../../packages/company-pack/src/lib/delegation/delegation-tree.ts) 与 [live-matter-desk.tsx](../../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx) 需同时消费 `subagentCatalog` v3 的 `name` 与子会话自身的真实 `agentPreset`（即使模型漏传 `name`，UI 仍显示「VP-Eng」而非 `agent-1`）。
 
 ### 坑 3：`ui-agent-team` 在 `0.2.2` 往输入框模型菜单注入了「启用智能体团队」技术开关 + 确认弹窗
 
@@ -67,7 +67,7 @@ intent: 补齐源码级全量实证审计：89 包与 72 导入符号核验、10
   - `register()` 以 `target/id` 为唯一键，重复注册直接 `throw new Error('Duplicate menu contribution')`；
   - `resolve()` 只按 `order` 排序后全量平铺，**没有任何 filter / suppress / priority override 机制**；
   - `ui-workspace/README.md:160` 明确声明 legacy `sidebar.workspaces.session.menu.item` 的 `priority` **不再替换内置数据动作**。
-- **结论**：[surface-purification.ts](../../../packages/company-pack/src/client/ux/surface-purification.ts#L31) 的第 4 条（隐藏 `session-id`）在 `0.2.2` **物理上无法靠插件 API 实现**，必须提前在“接受保留「复制会话 ID」”与“开 CSS 例外 / 等上游加配置”之间二选一（见 §五决策 C）。
+- **结论**：[surface-purification.ts](../../../../packages/company-pack/src/client/ux/surface-purification.ts#L31) 的第 4 条（隐藏 `session-id`）在 `0.2.2` **物理上无法靠插件 API 实现**，必须提前在“接受保留「复制会话 ID」”与“开 CSS 例外 / 等上游加配置”之间二选一（见 §五决策 C）。
 
 ### 坑 5：`TeamService.setEnabled()` 解锁了“按公司高管 preset 精准开启 Team”的零污染方案
 
@@ -77,7 +77,7 @@ intent: 补齐源码级全量实证审计：89 包与 72 导入符号核验、10
 
 ### 坑 6：`replay-logic.mjs`、`ui-chat` 新增项与 macOS Desktop `window-drag-regions` 边界
 
-1. [checks/lib/replay-logic.mjs](../../../checks/lib/replay-logic.mjs#L17-L36)：`0.2.2` 起 `runtime-context` 日志包裹 `<system-reminder>` 且清空标记带 `form: 'snapshot'` / `sections: []`，重录 5 组 replay 快照时需同步核对 `normalizeReplayTimeContext` 是否能跨机稳定归一新格式。
+1. [checks/lib/replay-logic.mjs](../../../../checks/lib/replay-logic.mjs#L17-L36)：`0.2.2` 起 `runtime-context` 日志包裹 `<system-reminder>` 且清空标记带 `form: 'snapshot'` / `sections: []`，重录 5 组 replay 快照时需同步核对 `normalizeReplayTimeContext` 是否能跨机稳定归一新格式。
 2. `ui-chat` `Config` 新增 `foldedReplies` 字段（兼容保留了我们配置的 `transcriptView: compact` 与 `performanceUsage: compact`）；同时 `agent-preset-registry` 的 `selectedDefault` 是 `.volatile()` 可选字段，不破坏我们 `- id: agent-preset-registry` / `config: { default: ceo }` 替换行。
 3. `window-drag-regions`（`v0.2.2-rc.1`）：仅影响 macOS Desktop 覆盖可拖动页头的自定义浮层。我们的 `CompanyHq` 使用共享 `Modal`（上游原语自带排除），Web 端无影响；但若未来把 `floatTab` 浮窗拖到 macOS Desktop 顶部页头，需补核 `data-window-drag-exclude`。
 

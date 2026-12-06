@@ -199,7 +199,7 @@ export function shippedInput(world) {
     name: 'dsh-company-pack', version: '0.0.0', main: 'lib/index.js',
     exports: { '.': { types: './lib/types/index.d.ts', default: './lib/index.js' }, './client': { types: './lib/types/client/index.d.ts', default: './lib/client.js' } },
     files: ['lib/index.js', 'lib/client.js', 'content/**', 'presets/**', 'locale/*.json', 'cordis.patch.yml', 'LICENSE'],
-    peerDependencies: { '@deepseek-ai/dsh-client-ui-primitives': '^0.2.1-rc.2' },
+    peerDependencies: { '@deepseek-ai/dsh-client-ui-primitives': '^0.2.2-rc.5' },
     dsh: { bundle: { patch: targets }, client: { inject: ['@deepseek-ai/dsh-client-ui-primitives'], platform: 'web' } },
   }
   return { pkg, entries: Object.keys(texts), read: rel => texts[rel] ?? '', platformModules: ['@deepseek-ai/dsh-client-ui-primitives'] }

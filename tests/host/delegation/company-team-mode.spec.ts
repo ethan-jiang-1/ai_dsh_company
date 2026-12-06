@@ -124,12 +124,60 @@ describe('registerCompanyTeamMode (D2-Host)', () => {
   })
 
   it('companyTeamModeSelectionDefinition 跳过 fork 继承前缀并识别 team/mode 与 team/task', () => {
+    expect(companyTeamModeSelectionDefinition.init({}, 0)).toEqual({ inheritedEventCount: 0, explicit: false })
     let state = companyTeamModeSelectionDefinition.init({}, 3)
     expect(state).toEqual({ inheritedEventCount: 3, explicit: false })
     state = companyTeamModeSelectionDefinition.apply(state, { seq: 2, type: 'team/mode' })
     expect(state.explicit).toBe(false)
-    state = companyTeamModeSelectionDefinition.apply(state, { seq: 3, type: 'team/mode' })
+    state = companyTeamModeSelectionDefinition.apply(state, { seq: 3, type: 'turn/start' })
+    expect(state.explicit).toBe(false)
+    state = companyTeamModeSelectionDefinition.apply(state, { seq: 4, type: 'team/task' })
     expect(state.explicit).toBe(true)
+    expect(companyTeamModeSelectionDefinition.apply(state, { seq: 5, type: 'turn/start' })).toBe(state)
     expect(() => companyTeamModeSelectionDefinition.stateSchema.parse(state)).not.toThrow()
+  })
+
+  it('已启用会话直接跳过；投影注册失败与 setEnabled 异常/中止均 fail-safe 不抛崩', async () => {
+    const host = new Context()
+    disposers.push(() => host.fiber.dispose())
+
+    const presetByCtx = new WeakMap<Context, string>()
+    provideUntyped(host, 'agentPresets', {
+      composedPreset: (ctx: Context) => presetByCtx.get(ctx),
+    })
+
+    let setAttempts = 0
+    provideUntyped(host, 'agentTeams', {
+      isEnabled: (agent: { session: { id: string } }) => agent.session.id === 'already-on',
+      setEnabled: async () => {
+        setAttempts += 1
+        throw new Error('simulated team-mode write failure')
+      },
+    })
+    provideUntyped(host, 'sessionProjections', {
+      register: async () => { throw new Error('projection unavailable') },
+    })
+
+    await host.plugin(registerCompanyTeamMode)
+    const serialFn = Reflect.get(host, 'serial') as (event: string, payload: unknown) => Promise<void>
+
+    await serialFn.call(host, 'agent/created', {
+      agent: makeAgent(host, presetByCtx, { id: 'already-on', preset: 'ceo', origin: 'interactive' }),
+      source: 'startup',
+    })
+    expect(setAttempts).toBe(0)
+
+    const ac = new AbortController()
+    ac.abort()
+    await serialFn.call(host, 'agent/created', {
+      agent: makeAgent(host, presetByCtx, { id: 'aborted-ceo', preset: 'ceo', origin: 'interactive' }),
+      source: 'startup',
+      signal: ac.signal,
+    })
+    await serialFn.call(host, 'agent/created', {
+      agent: makeAgent(host, presetByCtx, { id: 'errored-ceo', preset: 'ceo', origin: 'interactive' }),
+      source: 'startup',
+    })
+    expect(setAttempts).toBe(2)
   })
 })

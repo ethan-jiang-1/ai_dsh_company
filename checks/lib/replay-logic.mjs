@@ -117,7 +117,7 @@ export function judgeReplaySessions(actualSessions, expectedSessions, mode = 'fu
       const expected = expectedSessions[sessionIndex] ?? []
       /** @param {ReplayRecord[]} rows @returns {string[]} */
       const pick = rows => rows
-        .filter(row => typeof row.type === 'string' && ['team/member', 'team/task'].includes(row.type))
+        .filter(row => typeof row.type === 'string' && ['team/member', 'team/task', 'subagent/catalog'].includes(row.type))
         .map(row => JSON.stringify(row)).sort()
       const actualRows = pick(actual)
       const expectedRows = pick(expected)

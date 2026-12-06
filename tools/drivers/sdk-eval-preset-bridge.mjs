@@ -9,7 +9,7 @@ export const name = 'company-eval-preset-bridge'
 export const inject = ['agents', 'agentPresets']
 
 /**
- * Intercept root session creation (`setup === undefined && parentAgent === undefined`)
+ * Intercept root session creation (`setup === undefined` and not a subagent)
  * so DSH SDK sessions mount the target company preset before agent announcement.
  * @param {import('@deepseek-ai/cordis').Context} ctx - Host Cordis context.
  * @param {{ preset?: string }} [config] - Target preset config.
@@ -18,7 +18,11 @@ export function apply(ctx, config = {}) {
   const rawAgents = ctx.agents[symbols.original] ?? ctx.agents
   const origCreate = rawAgents.create
   rawAgents.create = function patchedCreate(options) {
-    if (options.setup !== undefined || options.parentAgent !== undefined) {
+    if (
+      options.setup !== undefined
+      || options.meta?.origin === 'subagent'
+      || options.meta?.parentSession !== undefined
+    ) {
       return origCreate.call(this, options)
     }
     const preset = config.preset ?? process.env.DSH_EVAL_PRESET ?? 'ceo'

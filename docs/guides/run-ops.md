@@ -61,20 +61,21 @@
 |---|---|---|
 | **面板空白 / 页签点不开 / 按钮无反应** | 区分环境未就绪与渲染失败 | 跑 `node checks/lanes/ui-scene.entry.mjs`（exit 2 = 未登录，exit 1 = 真断言失败）；加 `--steps <file>` 复现交互；证据落 `runtime/harness-home/diagnosis/` |
 | **用户报「页面报错了」或查闸门/租约/宿主** | `$DSH_HOME/logs/` 存 `company-client-errors.log`、`company-host.log`、`dev-blackbox.jsonl`（含弹窗/非 2xx fetch） | `pnpm diagnose --live`；`/company-diagnostics`；`node checks/lanes/ui-scene.entry.mjs --isolated` |
-| **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认关闭 `ui-trajectory`；DSH 原生自带 Trajectory、Session Inspector 与 NodeJS Inspector | 开发态启动附 `--patch tools/dev/overlays/debug.overlay.yml`（或 Web Plugins 页勾官方 **Developer Tools**）：切 **Trajectory** 看 TTFT/Decode/Tool 泳道，侧栏开 **Session Log** 过滤 `plugin:company` / `command/` / `tool/result`，按 `Ctrl/Cmd+Shift+.` 开内嵌 **NodeJS Inspector** |
-| **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答或审批，非进程死；多角色分布在 Lead + 同 bucket 子会话 | 单会话快查：`pnpm diagnose --session <slug>/<id>`；整场多角色总账、命令/闸门留痕与反模式体检：`pnpm diagnose --tree --session <slug>/<id>`；整棵会话树明文打包带走：Lead 会话敲原生 `/export` |
-| **重启时仍有 subagent 在跑** | 宿主退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等 child 终态或 cancel；重启后父会话用 `list_agents` 查，要结果则 `send_message({ agent })` 冷恢复 |
+| **需要实时看每步耗时/Token/原始事件或抓 API 请求** | 产品包默认禁 `ui-trajectory`；DSH 原生自带 Trajectory / Session Inspector / NodeJS Inspector | 开发态附 `--patch tools/dev/overlays/debug.overlay.yml`（或开 Developer Tools）：看 Trajectory、`plugin:company` 日志、`Ctrl/Cmd+Shift+.` 开 NodeJS Inspector |
+| **会话卡住 / 多角色跑测复盘与留档** | 多在等人回答/审批；多角色分布于 Lead + 同 bucket 子会话 | 单会话 `pnpm diagnose --session <slug>/<id>`；整场总账与反模式体检加 `--tree`；Lead 敲 `/export` 打包带走 |
+| **重启时仍有 subagent 在跑** | 退出把 in-flight child 记为 `interrupted`，父侧无补发通知 | 重启前先等终态；重启后 `list_agents` 查，`send_message({ agent })` 冷恢复 |
 | **改了手册/CHARTER，进行中会话看不到** | 指令注入是触达驱动（无 watcher） | 让成员碰一次工作区文件（read/edit）或重开会话 |
-| **启动报错随终端消失** | `pnpm company` 自动 tee 到 `runtime/web-logs/company-<ts>.log`（已脱敏） | 查看 `company(dev): 启动日志 → …`；vendor 直起时手动 `2>&1 \| tee`（原文含 token，绝不提交） |
-| **浏览器找不到会话** | 会话列表按工作目录过滤且须带 token URL | 先选 `company-workspace`；用启动横幅里的 `/?token=` 打开 |
+| **启动报错随终端消失** | `pnpm company` 自动 tee 到 `runtime/web-logs/company-<ts>.log`（已脱敏） | 看 `company(dev): 启动日志 → …`；vendor 直起手动 `2>&1 \| tee`（含 token 勿提交） |
+| **浏览器找不到会话** | 会话列表按工作目录过滤且须带 token URL | 先选 `company-workspace`；用横幅 `/?token=` 打开 |
 | **`pnpm company` 报 `EADDRINUSE` / `writer-held`** | 同 home `session.lock` 或 `company-pack.lock` 被占 | `pnpm diagnose --live`；复用或 `pnpm window --fresh`；**日用 GUI 永不动**（[multi-human-runbook](./multi-human-runbook.md)） |
-| **重启/换端口后 API 鉴权失败** | 启动 token 随进程生灭，cookie 名每次随机 | 从新进程横幅重取 `/?token=`；cookie 从响应头 `getSetCookie()` 显式带，不用 `-c jar` |
-| **失控团队怎么停** | Lead 的 `session/cancel` 有效，teammate 由 subagent 托管 | 等待本轮结束或停进程；日志已落盘，停完照常归档 |
-| **找不到某 VP 空间** | teammate 是子会话，不在顶层列表 | 会话头部 **Team 名册** → 点成员，或右栏**团队 → 在场**点击成员行旁路打开 |
-| **VP 一直 running 不出活** | `list_agents` 看状态 | Lead 调 `interrupt_agent`（保留任务归属与邮箱），改派或重试 |
-| **消息「发了没反应」** | 区分 `queued`（已持久化，**不得重发**）与 `accepted` | `queued` 会在对方冷恢复时必达；用 `wait_agent` 等待，勿重发 |
+| **重启/换端口后 API 鉴权失败** | 启动 token 随进程生灭，cookie 名每次随机 | 重取横幅 `/?token=`；cookie 从响应头 `getSetCookie()` 显式带 |
+| **失控团队怎么停** | Lead `session/cancel` 有效，子代理归 subagent 托管 | 等本轮结束或停进程；日志已落盘照常归档 |
+| **找不到某 VP 空间** | 子会话不在顶层列表 | 右栏**作战室**点击席位旁路打开 |
+| **VP 一直 running 不出活** | `list_agents` 看状态 | Lead `interrupt_agent`（保任务归属），改派或重试 |
+| **消息「发了没反应」** | 区分 `queued`（已持久化，勿重发）与 `accepted` | `queued` 冷恢复必达；用 `wait_agent` 等 |
 | **任务板编辑被拒** | `TEAM_TASK_STALE_REVISION`（CAS 冲突） | 重跑 `team_task_get` 取最新修订再改 |
-| **teammate 建不出来** | roster fail-loud 报错 | 按报错修 preset 行/名字（名字永久占用，失败也占名）；超编查 `maxMembers` |
+| **子代理建不出来 / 撞名报错** | `DUPLICATE_AGENT_NAME` 或 preset fail-loud | 同根会话名字永久唯一；续聊 `send_message({ agent })`，新动议 `<role>-<short-slug>` |
+| **自定义网关下 `web_search` 失败** | `0.2.2-rc.4` 起 `web_search` 直连当前 provider 网关 | 检查自定义代理是否透传搜索路由或切回官方上游 route |
 | **VP 被 compaction 洗糊涂** | 长会话压缩丢细节 | 指引其重读自身 journal / CHARTER（见 [presets.md](../contracts/presets.md)） |
 | **演示中途需撤回某 VP 输出** | 日志不可改 | Lead `interrupt_agent` + 任务板 reopen，复盘时以日志回放解释 |
 | **demo 崩了要重来** | 团队状态在 Lead session log（durable） | 重开进程冷恢复（teammate 收 queued 消息），或从 JSONL 回放叙事 |

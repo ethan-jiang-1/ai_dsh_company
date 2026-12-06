@@ -551,7 +551,7 @@ const mutateOrFail = (label, path, transform) => {
 
     const readmePath = join(root, 'README.md')
     const origReadme = readFileSync(readmePath, 'utf8')
-    writeFileSync(readmePath, origReadme.replace('>=0.2.1-rc.2 <0.2.2', '>=0.2.1-rc.2 <0.3.0'))
+    writeFileSync(readmePath, origReadme.replace('>=0.2.2-rc.5 <0.3.0', '>=0.2.2-rc.5 <0.4.0'))
     report('release-ready：README engines.dsh 窗口漂移 → 红', run(releaseReady, root), '偏离 package.json engines.dsh')
     writeFileSync(readmePath, origReadme)
 

@@ -47,11 +47,22 @@ describe('跨会话挂起审批重建（BUG-292）', () => {
     expect(events?.events.map(event => event.type)).toContain('approval/asked')
   })
 
-  it('探游标：vendor 报 past cursor N 时用 N', async () => {
+  it('探游标：vendor 报 past cursor N 或 0.2.2 session history cut ... exceeds N 时用 N', async () => {
     const calls: Array<number | undefined> = []
     const base = face({ probe: { ok: false, message: 'session page through seq 9007199254740991 is past cursor 42' }, events: [] })
     await readSessionEvents(async (request, signal) => { calls.push(request.throughSeq); return base(request, signal) }, 'session-b')
     expect(calls).toEqual([Number.MAX_SAFE_INTEGER, 42])
+
+    const calls022: Array<number | undefined> = []
+    const base022 = face({ probe: { ok: false, message: 'session history cut 9007199254740991 exceeds 16' }, events: [] })
+    await readSessionEvents(async (request, signal) => { calls022.push(request.throughSeq); return base022(request, signal) }, 'session-c')
+    expect(calls022).toEqual([Number.MAX_SAFE_INTEGER, 16])
+
+    const empty022 = await readSessionEvents(
+      async () => ({ ok: false, error: { message: 'session history cut 9007199254740991 exceeds -1' } }),
+      'session-empty',
+    )
+    expect(empty022).toEqual({ events: [], windowTruncated: false })
   })
 
   it('别的会话里 asked 未 decided ⇒ 重建出一条挂起项，jumpTo 指那条会话', async () => {

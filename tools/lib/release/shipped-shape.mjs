@@ -43,6 +43,7 @@ const DEV_DIR_ALLOW = [
   /^tools\/skills(?:\/|$)/,
   /^tools\/source(?:\/|$)/,
   /^tools\/pre-execute$/,
+  /^tools\/change$/,
 ]
 /**
  * 发布包必须有的运行时关键件。content 部分**派生**自 `tools/lib/company/content-contract.mjs`
@@ -483,7 +484,7 @@ export function sanitizePackage({ dir, shippedReadme }) {
   ]
   pkg.peerDependencies = {
     ...(pkg.peerDependencies ?? {}),
-    '@deepseek-ai/dsh-client-ui-primitives': '^0.2.1-rc.2',
+    '@deepseek-ai/dsh-client-ui-primitives': '^0.2.2-rc.5',
   }
   pkg.dsh = pkg.dsh ?? {}
   const existingInject = Array.isArray(pkg.dsh.client?.inject) ? pkg.dsh.client.inject : []

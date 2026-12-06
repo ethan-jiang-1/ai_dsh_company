@@ -73,13 +73,26 @@ function compileSideEffect(spec) {
   throw new TypeError(`Invalid corpus side-effect descriptor: ${JSON.stringify(spec)}`)
 }
 
+const ROLE_DELEGATE_TOOL = {
+  cmo: 'vp_cmo',
+  'vp-eng': 'vp_eng',
+  'vp-sales': 'vp_sales',
+  coo: 'coo',
+  cfo: 'cfo',
+}
+
 function compileMilestone(spec) {
   let match
   if (spec.kind === 'team-member') {
     const role = spec.name
+    const delegateTool = ROLE_DELEGATE_TOOL[role]
     match = action =>
       (action.kind === 'team-member' && action.name === role)
       || (action.kind === 'spawn-teammate' && action.ok !== false && action.teammateName === role)
+      || (action.kind === 'named-delegate' && action.ok !== false && (
+        (delegateTool !== undefined && action.tool === delegateTool)
+        || action.targetRole === role
+      ))
   } else if (spec.kind === 'delegate-role') {
     const role = spec.name
     const toolName = spec.tool

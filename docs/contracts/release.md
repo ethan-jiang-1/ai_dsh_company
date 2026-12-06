@@ -1,17 +1,14 @@
 # release · 发行版与发布物（company-pack）
 
 > **读法**：发布、打包、装进真实 profile 或升 vendor pin 时读。
-> 本仓交付一份 **Harness 发行版**：bundle + `company` profile + workspace 公司状态 + Harness home 策略 +
-> 生命周期。**发布物（release artifact）** 只是可下载的 tarball/安装手册；发行版包含六轴。
-> 每次发布的操作步骤 = [guides/release-runbook.md](../guides/release-runbook.md)；一条命令入口 = `pnpm release`。
-> 外部规范 = `_faq_on_digested/26_harness-release`（研究材料，不是 DSH 合同）；DSH 合同仍以
-> `vendor/dsh` 钉住 tag 为准。执行器 = `release-smoke` / `tools/repo/sync-dsh.mjs`。
+> 本仓交付 **Harness 发行版**（bundle + `company` profile + workspace 状态 + home 策略 + 生命周期）；发布物 = tarball + 安装手册。
+> 操作步骤 = [release-runbook.md](../guides/release-runbook.md)；入口 = `pnpm release`；执行器 = `release-smoke` / `tools/repo/sync-dsh.mjs`；最新升 pin = [0.2.2 Note](../../notes/implemented/process/2026-12-06-dsh-022-pin-graduation-and-release.md)。DSH 合同以 `vendor/dsh` 钉住 tag 为准。
 
 ## 六轴 owner
 
 | 轴 | 本仓答案 | 读回 |
 |---|---|---|
-| 运行时 | 用户已装 DSH（npm/Desktop）；本包不捆绑运行时；`engines.dsh >=0.2.1-rc.2 <0.2.2` | `dsh --version` / `pack-engines` |
+| 运行时 | 用户已装 DSH（npm/Desktop）；本包不捆绑运行时；`engines.dsh >=0.2.2-rc.5 <0.3.0` | `dsh --version` / `pack-engines` |
 | profile | 自定义具名 `company`；首次 `--from-default-profile web`；用户/DSH 拥有；本包不写 profile patch | `$DSH_HOME/profiles/company/package.json` 的 `dsh.profile.bundles` |
 | patch 层 | `dsh.bundle.patch` 数组；默认值在 bundle patch；profile/home 可覆盖；`config` 整份替换 | `dsh --profile company --dump-config` |
 | app surface | Web（`dsh --profile company`）；client 面随包；Desktop 仅 Plugins 页安装、未真机验证 | 启动横幅 / `client-load-smoke` |

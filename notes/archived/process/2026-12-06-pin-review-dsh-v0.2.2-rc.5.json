@@ -1,0 +1,9 @@
+{
+  "from": "dsh-v0.2.1-rc.5",
+  "to": "dsh-v0.2.2-rc.5",
+  "fromSha": "b830ec950faba0a46dda564be3e2d854afed94f1",
+  "toSha": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "reviewedBy": "bowhead",
+  "reviewedAt": "2026-12-06",
+  "processContractReview": "用户授权：2026-12-06 用户已将本机全局 dsh 升至 0.2.2-rc.5，明确授权在 feat/dsh-0.2.2-upgrade 分支同步 vendor/dsh 至官方上游 tag dsh-v0.2.2-rc.5 并按 Owner 架构决策 D1-D5 完成 0.12.0 全量迁移与端到端验收。vendor 纪律：全过程严守 P0 铁律，vendor/dsh 受控内容 0 字节改动（git -C vendor/dsh status --porcelain 为空），仅通过官方上游 tag 干净切位与四方簿记原子提交。跨 minor 变更与过程合同四项核对：① 工具链与依赖：setup.mjs 委托上游 build:artifacts/typecheck，Node 升 >=24.9.0，zod 升 ^4.6.6，vitest 锚定根 React 单例；② 委派与 Team 毕业转正（D1/D2-Host/D4/D5）：清除 cordis.patch.yml 碰撞行与旧键，统一具名 VP + 共享任务板 + tool-subagent-control（CEO interrupt:true / 5 VP interrupt:false），退役 delegation-control.ts 及 3 篇旧 Note，Host 新增 company-team-mode.ts 精准为 6 高管开 team/mode 并以 tool-diet SUPPORT_DENY + team-seat-guard 封堵全局 team_task_* 向 support 泄漏，显式禁 skill-office 开 fs-observation-policy，修 companySessionPulse v6 catalogNames 映射与 CONTENT_REFUSED 归 refusal；③ 客户端与 11 条 web-app 新行货架过账（D2-UI/D3）：Client 数据面从已删 agentTeam.members 迁至 subagentCatalog v3 + 子会话真实 agentPreset（tsdown 保持零 runtime 导入），TeamToolCard 优先读 args.agent，attention-history 与 session-log 同步解析 0.2.2 session history cut exceeds 游标错误，声明禁用 ui-agent-team，撤除迁入 ctx.contextMenus 的 #3/#4 死遮蔽保 #1/#2 零 CSS，真 Chromium 双语双主题验证通过；④ 合成回放与窗口同步：5 组 runnable replay 经 --refresh 重录并逐项审核通过（零 skill-office 泄漏、零旧工具名、support 零 team_task_*、standard 零 team/mode 污染），engines.dsh 升至 >=0.2.2-rc.5 <0.3.0 且 64 条 peerDependencies 同步对齐 ^0.2.2-rc.5，经 72/72 verify、release:verify 与真实全局 0.2.2-rc.5 channel-matrix 全通。声明边界：本文件记录人审授权与过程合同核对结论，不替代真模型行为验证。"
+}

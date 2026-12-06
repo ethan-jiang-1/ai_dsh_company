@@ -60,7 +60,9 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
-| [dsh-0-2-2-upgrade-assessment](dsh-0-2-2-upgrade-assessment/README.md) | 已定性 | 2026-12-06 | 评估全局 DSH 立即升 `0.2.2` 的必要性，以及本仓 `vendor/dsh` 从 `0.2.1-rc.5` 升至 `0.2.2-rc.5` 的源码级障碍、隐蔽坑与分阶段迁移路径 |
+| （当前无活跃研究题） | — | — | — |
+
+（2026-12-06 dsh-0-2-2-upgrade-assessment 随 DSH 0.2.2 迁移 Slice 1–4 全部四张执行卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 
 （2026-12-06 chairman-native-company-ux 随 V6.5 Slice 1–4 全部四张执行卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 

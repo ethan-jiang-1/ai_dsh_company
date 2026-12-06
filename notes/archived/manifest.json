@@ -211,6 +211,7 @@
     "process/2026-11-27-docs-architecture-and-dependency-alignment.md": "sha256:24f8e669957a5b6588402c133c8a39bdfbc0a89d3e06c31df42f9eb74f4d92fe",
     "process/2026-11-28-all-green-13d-readiness-closure.md": "sha256:faf03b236478048af40580f79f581814cd2739c3a3a250e9c7b80cb53bd6f6a9",
     "process/2026-11-30-12-dim-health-remediation.md": "sha256:2e56018bb4beebd2508186adad3402e7b3738a13097d91c9bc0a1dc428fbb3a9",
+    "process/2026-12-06-pin-review-dsh-v0.2.2-rc.5.json": "sha256:cacfd083cf785998aafe7d6c96c54c5246dc67bccf63f6f1cd291baddcc66c3c",
     "simplification/2026-10-10-probe-web-and-backlog-liveness-extraction.md": "sha256:dca28d359f6e2ceafbed5dd6e2b540d72a301be0e224ac7c30f03403a6dbe165",
     "simplification/2026-10-10-smoke-boot-extraction.md": "sha256:cf70df2a4c1095ff5fada9f47ba5e5a4c29627edf5eba5f0d3c94c7086805266",
     "simplification/2026-10-23-tab-identity.md": "sha256:dd3e90f1c08918bb135d78688c09cd5c3d43f8ddbeaa7de29e279f386d99f27b",

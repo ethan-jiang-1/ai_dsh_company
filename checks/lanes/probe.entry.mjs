@@ -121,7 +121,7 @@ async function readLog(base, cookie, sessionId) {
     })
     cursor = probe.records?.at(-1)?.event?.seq ?? -1
   } catch (error) {
-    const match = /past cursor (\d+)/.exec(error.message)
+    const match = /(?:past cursor|session history cut \d+ exceeds) (-?\d+)/.exec(error.message)
     if (match === null) throw error
     cursor = Number(match[1])
   }

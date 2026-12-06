@@ -10,7 +10,7 @@ Status: implemented
 
 ## 问题
 
-`vendor/dsh`（`dsh-v0.2.1-rc.5`）的空白新会话组件 [`EmptyHero.tsx`](../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx#L137-L157) 只声明了图标槽位 `conversation.hero.brand.mark`，其右侧的标题与角标 `<span className={css.titleGroup}>`（显示「探索未至之境 预览版」/ `Into the Unknown Preview`）直接硬编码在组件内部，未提供 `conversation.hero.brand.name` 槽位；同时 `LocaleRuntime.register` 禁止同 `(namespace, locale)` 二次覆盖、`slots.registerFactory` 禁止重复注册 `conversation.content`、`ui-conversation` 未导出内部骨架组件。在**严禁改动 `vendor/dsh/` 一字节**的铁律下，仍需将空白新会话 Hero 标题统一为公司定制品牌标题并移除上游「预览版」角标。
+`vendor/dsh`（历史基线 `dsh-v0.2.1-rc.5` 起）的空白新会话组件 [`EmptyHero.tsx`](../../../vendor/dsh/packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx#L137-L157) 只声明了图标槽位 `conversation.hero.brand.mark`，其右侧的标题与角标 `<span className={css.titleGroup}>`（显示「探索未至之境 预览版」/ `Into the Unknown Preview`）直接硬编码在组件内部，未提供 `conversation.hero.brand.name` 槽位；同时 `LocaleRuntime.register` 禁止同 `(namespace, locale)` 二次覆盖、`slots.registerFactory` 禁止重复注册 `conversation.content`、`ui-conversation` 未导出内部骨架组件。在**严禁改动 `vendor/dsh/` 一字节**的铁律下，仍需将空白新会话 Hero 标题统一为公司定制品牌标题并移除上游「预览版」角标。
 
 ## 决定
 

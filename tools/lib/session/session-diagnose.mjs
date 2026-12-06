@@ -638,7 +638,7 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
         const prev = childrenById.get(childId) ?? { id: childId, name: '', label: '', mode: '', phase: '' }
         childrenById.set(childId, {
           id: childId,
-          name: prev.name,
+          name: typeof data.name === 'string' && data.name !== '' ? data.name : prev.name,
           label: typeof data.label === 'string' && data.label !== '' ? data.label : prev.label,
           mode: typeof data.mode === 'string' && data.mode !== '' ? data.mode : prev.mode,
           phase: prev.phase,

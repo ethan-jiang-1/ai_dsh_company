@@ -57,7 +57,7 @@ closed: 2026-12-06
   - 所属域合同：[delegation.md](../../../docs/contracts/delegation.md)、[presets.md](../../../docs/contracts/presets.md)、[host-and-lib.md](../../../docs/contracts/host-and-lib.md)；
   - `pnpm notes:for packages/company-pack/src/host/delegation/delegation-control.ts` 命中的 3 篇 `Owns` Note 与 `seat.ts` 主 owner（`2026-11-11-seat-matrix-team-collaboration.md`）须在本卡交付同 diff 完成取代/演进收口；
   - `notes/rejected/` 全目录（5 篇）：已核对 `2026-11-09-worker-workflow-profile.md`，无冲突；
-  - 实证依据：[V3 定稿迁移计划](../../research/dsh-0-2-2-upgrade-assessment/2026-12-06-migration-plan-v2.md)（含全部 `vendor/dsh` 源码行号）。
+  - 实证依据：[V3 定稿迁移计划](../research/dsh-0-2-2-upgrade-assessment/2026-12-06-migration-plan-v2.md)（含全部 `vendor/dsh` 源码行号）。
 
 ---
 

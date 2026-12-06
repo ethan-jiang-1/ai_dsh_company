@@ -36,9 +36,9 @@ export function asSessionPageFace(page: SessionPageFace): SessionPageFace {
   return (request, signal) => page(request, signal)
 }
 
-/** 从错误文案里读游标（vendor 原话：`session page through seq N is past cursor M`，空会话为 `-1`）。 */
+/** 从错误文案里读游标（兼容 0.2.1 `past cursor M` 与 0.2.2 `session history cut N exceeds M`，空会话为 `-1`）。 */
 function cursorFromError(message: string | undefined): number | undefined {
-  const match = /past cursor (-?\d+)/.exec(message ?? '')
+  const match = /(?:past cursor|session history cut \d+ exceeds) (-?\d+)/.exec(message ?? '')
   return match === null ? undefined : Number(match[1])
 }
 
