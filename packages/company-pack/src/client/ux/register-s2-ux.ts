@@ -1,32 +1,64 @@
 /**
- * Wave S2 + W1 导航与快捷键装配：
- * - 右栏静态页签已从 3 收到 2（作战室 + 档案室），总数 ≤ GuideBody MAX_DESCRIBED_ENTRIES(4)，
- *   直接回归 DSH 原生 `GuideBody`（R20 居中胶囊 + 原生上游工具 + 快捷键），撤掉全页 chain 覆写；
- * - 保留 `inputTriggers` `@` 公司角色补全源；
- * - 保留 `shortcuts` Alt+Shift+1/2/3 全局快捷键。
+ * Wave S2 + V6.5 Slice 2 导航、今日案头与快捷键装配：
+ * - `sidebar.right.tab.guide` chain 槽：公司会话呈「今日案头」（待拍板、近期终稿、Day 0 软提示与低压原始文件链），
+ *   非公司 `standard` 会话与内嵌培养工坊零泄漏公司语义；
+ * - `inputTriggers`：`@` 公司角色补全源；
+ * - `shortcuts`：Alt+Shift+1/2/3 全局快捷键。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
+import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } from '../data/company-identity.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { readPresetOf } from '../ui/RoleBadge.tsx'
 import { isEmbeddedWorkshopSession } from './workshop-sessions.ts'
 import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
-import { trackReturnToMain } from '../wiring/sidebar-right-guard.ts'
+import { openOnSessionSurface, trackReturnToMain } from '../wiring/sidebar-right-guard.ts'
+import { registerCompanySlot, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
+import type { HqSection } from './company-hq.tsx'
+import { CompanyGuideHub } from './company-guide.tsx'
 import {
   createCompanyRoleTriggerSource,
+  openSplitPreset,
   registerCompanyShortcuts,
+  type SplitPresetId,
 } from './company-triggers-shortcuts.ts'
 
 export interface WaveS2Deps {
   readonly hubStore: HubSubViewStore
+  readonly attentionObservable?: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> | undefined
+  readonly identityStore?: CompanyIdentityStore | undefined
+  readonly readCatalog?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
+  readonly openHq?: ((section?: HqSection) => void) | undefined
 }
 
 export const S2_GUIDE_SLOT_ID = 'company-guide-hub'
 
-/** 挂载角色提及触发器与全局快捷键（右栏引导回归原生 GuideBody）。 */
+const EMPTY_ATTENTION_OBSERVABLE: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> = {
+  getSnapshot: () => [],
+  subscribe: () => () => {},
+}
+
+const FALLBACK_IDENTITY_OBSERVABLE: ObservableSnapshot<CompanyIdentity> = {
+  getSnapshot: () => FALLBACK_IDENTITY,
+  subscribe: () => () => {},
+}
+
+function asIdentityObservable(store: CompanyIdentityStore): ObservableSnapshot<CompanyIdentity> {
+  return {
+    getSnapshot: () => store.get(),
+    subscribe: listener => store.subscribe(listener),
+  }
+}
+
+/** 挂载今日案头右栏空态、角色提及触发器与全局快捷键。 */
 export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
   const t = ctx.locale.bind(COMPANY_NS)
   const returnToMain = trackReturnToMain(ctx)
@@ -53,6 +85,43 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
         returnToMain,
       }),
       'company-pack: fixed shortcuts',
+    )
+  })
+
+  ctx.inject(['slots', 'sidebarRight', 'sidebarRightTabs'], (scoped) => {
+    const guideEntries = {
+      getSnapshot: () => scoped.sidebarRightTabs.guide(),
+      subscribe: (listener: () => void) => scoped.sidebarRightTabs.subscribe(listener),
+    }
+    const identityObservable = deps.identityStore === undefined
+      ? FALLBACK_IDENTITY_OBSERVABLE
+      : asIdentityObservable(deps.identityStore)
+    const attentionObservable = deps.attentionObservable ?? EMPTY_ATTENTION_OBSERVABLE
+
+    registerCompanySlot(
+      scoped.slots as CompanySlotRegistryLike,
+      {
+        name: 'sidebar.right.tab.guide',
+        id: S2_GUIDE_SLOT_ID,
+        priority: 0,
+        select: () => true,
+        inject: () => ({
+          hooks: {
+            guideEntries,
+            attentionItems: attentionObservable,
+            identity: identityObservable,
+          },
+          openSplit: (preset: SplitPresetId) => { openSplitPreset(scoped.sidebarRight, deps.hubStore, preset) },
+          ...(deps.readCatalog === undefined ? {} : { readCatalog: deps.readCatalog }),
+          openFinal: (sessionId: SessionId, path: string) => {
+            openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+              scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+            })
+          },
+          ...(deps.openHq === undefined ? {} : { openHq: deps.openHq }),
+        }),
+      },
+      CompanyGuideHub,
     )
   })
 }

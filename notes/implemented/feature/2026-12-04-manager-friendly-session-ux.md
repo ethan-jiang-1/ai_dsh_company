@@ -7,6 +7,7 @@ Status: implemented
 > Supersedes: 部分 `notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md`
 
 > （2026-12-04）；关联问题卡 = [`2026-12-04-manager-friendly-session-ux.md`](../../../_backlog/_archive/settled_issues/2026-12-04-manager-friendly-session-ux.md)；研究依据 = [`session-shape-ux`](../../../_backlog/_archive/research/session-shape-ux/README.md)；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)。
+> 被部分取代 = [空间正交与本案现场 Note](2026-12-06-v65-slice2-spatial-orthogonality-and-live-matter-desk.md)（2026-12-06 以右栏收起才现身、右栏展开即隐身的互斥 32px 丝带取代早期「完全无推进提示」取舍，并将 `companySessionPulse` 扩至 v5）。
 
 ## 问题
 

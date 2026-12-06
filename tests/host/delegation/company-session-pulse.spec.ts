@@ -207,7 +207,7 @@ describe('companySessionPulse projection (W4)', () => {
     state = companySessionPulseDefinition.apply(state, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
 
     const view = companySessionPulseDefinition.wire.view(state)
-    expect(view).toEqual({
+    expect(view).toMatchObject({
       revision: allReal.length * 2 + 2,
       pendingSignoffs: 0,
       activeDelegations: 0,
@@ -216,7 +216,8 @@ describe('companySessionPulse projection (W4)', () => {
       presentedCount: 1,
       lastTurnEnd: 'completed',
     })
-    expect(companySessionPulseDefinition.stateVersion).toBe(4)
+    expect(view.seats?.length).toBeLessThanOrEqual(12)
+    expect(companySessionPulseDefinition.stateVersion).toBe(5)
     expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
     expect(() => companySessionPulseDefinition.wire.viewSchema.parse(view)).not.toThrow()
   })
@@ -502,5 +503,206 @@ describe('companySessionPulse projection (W4)', () => {
     // 子会话自身新增事件（seq >= inheritedEventCount）正常累计
     state = companySessionPulseDefinition.apply(state, { seq: 3, type: 'deliverables/presented', data: {} })
     expect(companySessionPulseDefinition.wire.view(state).presentedCount).toBe(1)
+  })
+
+  it('V6.5 Slice 2 (stateVersion 5)：真 DSH 顺序（tool/call → subagent/catalog → tool/result）保留权威 mode、subagent-settled 终态、activeSince 计时与 12 席位上限裁剪', () => {
+    let state = companySessionPulseDefinition.init()
+    const t0 = 1_765_000_000_000
+
+    // 1) 真 DSH 事件序：tool/call(vp_eng) → subagent/catalog(continuable) → tool/result(child-eng-1)
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0,
+      type: 'tool/call',
+      data: {
+        callId: 'c-eng',
+        name: 'vp_eng',
+        arguments: JSON.stringify({ description: '技术可行性评估' }),
+      },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).activeSince).toBe(t0)
+
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 500,
+      type: 'subagent/catalog',
+      data: { childId: 'child-eng-1', mode: 'continuable', label: 'vp-eng' },
+    })
+    // pending call 在途时，subagent/catalog 不重复计次，仅暂存 catalogMeta 供 tool/result 消费
+    expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(0)
+    expect(companySessionPulseDefinition.wire.view(state).activeDelegations).toBe(1)
+
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 1_000,
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-eng',
+          isError: false,
+          content: [{ type: 'text', text: 'started subagent child-eng-1' }],
+        },
+      },
+    })
+
+    // 2) 真 DSH 顺序下一次性子代理：tool/call(subagent_research) → subagent/catalog(one-shot) → tool/result(child-res-1)
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 1_500,
+      type: 'tool/call',
+      data: {
+        callId: 'c-res',
+        name: 'subagent_research',
+        arguments: JSON.stringify({ description: '竞品调研核验' }),
+      },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 1_600,
+      type: 'subagent/catalog',
+      data: { childId: 'child-res-1', mode: 'one-shot', label: '竞品调研核验' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 1_800,
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-res',
+          isError: false,
+          content: [{ type: 'text', text: 'started subagent child-res-1' }],
+        },
+      },
+    })
+
+    // 3) 团队成员（spawn_teammate → team/member → tool/result 带富任务描述 → 晚到 team/member 不覆盖富描述）
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 2_000,
+      type: 'tool/call',
+      data: {
+        callId: 'c-cfo',
+        name: 'spawn_teammate',
+        arguments: JSON.stringify({ name: 'cfo', description: '毛利红线测算' }),
+      },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 2_100,
+      type: 'team/member',
+      data: { member: { id: 'tm-cfo-1', name: 'cfo', phase: 'provisioning' } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 2_200,
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'c-cfo',
+          isError: false,
+          content: [{ type: 'text', text: JSON.stringify({ member: { target: 'cfo' } }) }],
+        },
+      },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 2_300,
+      type: 'team/member',
+      data: { member: { id: 'tm-cfo-1', name: 'cfo', phase: 'active' } },
+    })
+
+    const activeView = companySessionPulseDefinition.wire.view(state)
+    expect(activeView.delegationCount).toBe(3)
+    expect(activeView.activeDelegations).toBe(3)
+    expect(activeView.activeSince).toBe(t0)
+    expect(activeView.seats).toEqual([
+      {
+        id: 'child-eng-1',
+        childSessionId: 'child-eng-1',
+        roleId: 'vp-eng',
+        label: '技术可行性评估',
+        status: 'running',
+        mode: 'continuable',
+      },
+      {
+        id: 'child-res-1',
+        childSessionId: 'child-res-1',
+        label: '竞品调研核验',
+        status: 'running',
+        mode: 'one-shot',
+      },
+      {
+        id: 'tm-cfo-1',
+        childSessionId: 'tm-cfo-1',
+        roleId: 'cfo',
+        label: '毛利红线测算',
+        status: 'running',
+        mode: 'continuable',
+      },
+    ])
+
+    // 4) subagent/catalog 早于 tool-workflow/agent-start 到达时同样保留权威 mode
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 3_000,
+      type: 'tool-workflow/run-start',
+      data: { runId: 'wf-mode-1' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 3_100,
+      type: 'subagent/catalog',
+      data: { childId: 'wf-child-1', mode: 'continuable', label: 'coo' },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 3_200,
+      type: 'tool-workflow/agent-start',
+      data: { runId: 'wf-mode-1', seq: 0, childId: 'wf-child-1', label: 'coo' },
+    })
+    expect(companySessionPulseDefinition.wire.view(state).seats?.find(s => s.id === 'wf-child-1')).toEqual({
+      id: 'wf-child-1',
+      childSessionId: 'wf-child-1',
+      roleId: 'coo',
+      label: 'coo',
+      status: 'running',
+      mode: 'continuable',
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 3_500,
+      type: 'tool-workflow/run-end',
+      data: { runId: 'wf-mode-1', stopReason: 'completed' },
+    })
+
+    // 5) child-eng-1 以失败终态结算，child-res-1 与 tm-cfo-1 正常完成 → 全部归零后清除 activeSince
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 10_000,
+      type: 'user/message',
+      data: { source: { kind: 'subagent-settled', senderSessionId: 'child-eng-1', summary: 'Subagent timed out' } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 11_000,
+      type: 'user/message',
+      data: { source: { kind: 'subagent-settled', senderSessionId: 'child-res-1', summary: 'Done' } },
+    })
+    state = companySessionPulseDefinition.apply(state, {
+      time: t0 + 15_000,
+      type: 'team/member',
+      data: { member: { id: 'tm-cfo-1', name: 'cfo', phase: 'completed' } },
+    })
+    const settledView = companySessionPulseDefinition.wire.view(state)
+    expect(settledView.activeDelegations).toBe(0)
+    expect(settledView.activeSince).toBeUndefined()
+    expect(settledView.seats).toEqual([
+      expect.objectContaining({ id: 'child-eng-1', status: 'failed', mode: 'continuable' }),
+      expect.objectContaining({ id: 'child-res-1', status: 'done', mode: 'one-shot' }),
+      expect.objectContaining({ id: 'tm-cfo-1', status: 'done', mode: 'continuable', label: '毛利红线测算' }),
+      expect.objectContaining({ id: 'wf-child-1', status: 'done', mode: 'continuable' }),
+    ])
+
+    // 6) 超过 12 个席位自动滑动裁剪，防投影状态膨胀
+    for (let i = 0; i < 16; i += 1) {
+      state = companySessionPulseDefinition.apply(state, {
+        type: 'team/member',
+        data: { member: { id: `tm-cap-${String(i)}`, name: 'coo', phase: 'active' } },
+      })
+      state = companySessionPulseDefinition.apply(state, {
+        type: 'team/member',
+        data: { member: { id: `tm-cap-${String(i)}`, name: 'coo', phase: 'completed' } },
+      })
+    }
+    const cappedView = companySessionPulseDefinition.wire.view(state)
+    expect(cappedView.seats?.length).toBe(12)
+    expect(cappedView.seats?.[0]?.id).toBe('tm-cap-4')
+    expect(cappedView.seats?.[11]?.id).toBe('tm-cap-15')
+    expect(() => companySessionPulseDefinition.stateSchema.parse(state)).not.toThrow()
+    expect(() => companySessionPulseDefinition.wire.viewSchema.parse(cappedView)).not.toThrow()
   })
 })

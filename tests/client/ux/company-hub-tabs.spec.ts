@@ -5,8 +5,10 @@
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from '../../../packages/company-pack/src/client/tabs/company-hub-tabs.tsx'
+import { listRecentMotionDrafts, mergeExecutiveSeats, relayMentionToMain } from '../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx'
 import { createHubSubViewStore, type HubSubViewState } from '../../../packages/company-pack/src/client/tabs/hub-subview-store.ts'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
@@ -72,36 +74,94 @@ function archiveProps(rt: ReturnType<typeof baseRuntime>, over: Record<string, u
 }
 
 describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
-  it('OpsHubTab exposes data-company-tab-title and switches presence / attention / board / dag via SegmentedControl', async () => {
+  it('OpsHubTab renders single-axis Live Matter Desk (zero 4-tab bar), honest continuable/one-shot seats, live drafts, and collapsible tasks/DAG', async () => {
     const rt = baseRuntime()
-    const selectSection = vi.fn((hub, section) => { rt.store.select(hub, section) })
+    const openMemberAside = vi.fn()
+    const relayToMain = vi.fn()
+    const openDraft = vi.fn()
+    const listDrafts = vi.fn(async () => [
+      { path: '.dsh-company/deliverables/m-1/drafts/mrd.md', slug: 'm-1', fileName: 'mrd.md' },
+    ])
+    const useSessions = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        's-ops-1': { id: 's-ops-1', title: '定价方案' },
+        'child-cfo': { id: 'child-cfo', parentSessionId: 's-ops-1', origin: 'subagent', title: '财务测算', subagentMode: 'continuable', projectionValues: { agentPreset: 'cfo' } },
+        'child-eng': { id: 'child-eng', parentSessionId: 's-ops-1', origin: 'subagent', title: '技术可行性', subagentMode: 'one-shot', projectionValues: { agentPreset: 'vp-eng' } },
+      },
+      projectionsBySession: {
+        's-ops-1': {
+          values: {
+            agentPreset: 'ceo',
+            companySessionPulse: {
+              revision: 3,
+              activeDelegations: 1,
+              delegationCount: 2,
+              activeSince: Date.now() - 15_000,
+              seats: [
+                { id: 'child-cfo', childSessionId: 'child-cfo', roleId: 'cfo', label: '财务测算', status: 'running', mode: 'continuable' },
+                { id: 'child-eng', childSessionId: 'child-eng', roleId: 'vp-eng', label: '技术可行性', status: 'done', mode: 'one-shot' },
+              ],
+            },
+          },
+        },
+      },
+    })
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
 
-    const renderOps = async () => {
-      await act(async () => {
-        root.render(createElement(OpsHubTab, opsProps(rt, { selectSection })))
-      })
-    }
-    await renderOps()
+    await act(async () => {
+      root.render(createElement(OpsHubTab, opsProps(rt, {
+        useSessions,
+        openMemberAside,
+        relayToMain,
+        listDrafts,
+        openDraft,
+      })))
+    })
+    await act(async () => { await Promise.resolve() })
 
     const pane = host.querySelector('[data-company-hub="ops"]')
     expect(pane?.getAttribute('data-company-tab-title')).toBe(zh['tabs.ops.label'])
+    expect(pane?.getAttribute('data-ops-layout')).toBe('single-axis')
+    // 取消 4 格横滚 SegmentedControl：零 role="tab"
+    expect(host.querySelectorAll('[role="tab"]').length).toBe(0)
 
-    for (const [section, label] of [
-      ['attention', zh['tabs.attention.label']],
-      ['board', zh['tabs.board.label']],
-      ['dag', zh['tabs.dag.label']],
-      ['presence', zh['tabs.presence.label']],
-    ] as const) {
-      const tab = Array.from(host.querySelectorAll('[role="tab"]'))
-        .find(el => el.textContent?.trim() === label) as HTMLButtonElement | undefined
-      expect(tab, `missing ops section ${section}`).toBeDefined()
-      await act(async () => { tab!.click() })
-      await renderOps()
-      expect(selectSection).toHaveBeenCalledWith('ops', section)
-    }
+    // 1) continuable 席位显示「推门直聊 ↗」且不显示转主会话按钮
+    const cfoRow = host.querySelector('[data-ops-seat="cfo"]')
+    expect(cfoRow?.getAttribute('data-seat-mode')).toBe('continuable')
+    expect(cfoRow?.textContent).toContain(zh['ops.seatAction.continuable'])
+    expect(cfoRow?.querySelector('[data-ops-seat-relay]')).toBeNull()
+    const openCfo = cfoRow?.querySelector('[data-ops-seat-open="child-cfo"]') as HTMLButtonElement | null
+    expect(openCfo).not.toBeNull()
+    await act(async () => { openCfo!.click() })
+    expect(openMemberAside).toHaveBeenCalledWith('s-ops-1', 'child-cfo', { parentId: 's-ops-1', mode: 'continuable' })
+
+    // 2) one-shot 席位显示「查看只读现场 ↗」与「转主会话」回填按钮
+    const engRow = host.querySelector('[data-ops-seat="vp-eng"]')
+    expect(engRow?.getAttribute('data-seat-mode')).toBe('one-shot')
+    expect(engRow?.textContent).toContain(zh['ops.seatAction.oneShot'])
+    const relayEng = engRow?.querySelector('[data-ops-seat-relay="vp-eng"]') as HTMLButtonElement | null
+    expect(relayEng).not.toBeNull()
+    await act(async () => { relayEng!.click() })
+    expect(relayToMain).toHaveBeenCalledWith('s-ops-1', 'vp-eng')
+
+    // 3) 边跑边读过程草稿展示且点击打开预览
+    const draftBtn = host.querySelector('[data-ops-draft=".dsh-company/deliverables/m-1/drafts/mrd.md"]') as HTMLButtonElement | null
+    expect(draftBtn).not.toBeNull()
+    await act(async () => { draftBtn!.click() })
+    expect(openDraft).toHaveBeenCalledWith('s-ops-1', '.dsh-company/deliverables/m-1/drafts/mrd.md')
+
+    // 4) 任务拆解与依赖详情默认折叠，展开后懒挂载 BoardPanel/DagPanel
+    const details = host.querySelector<HTMLDetailsElement>('[data-ops-details="tasks-dag"]')
+    expect(details).not.toBeNull()
+    expect(details!.open).toBe(false)
+    expect(host.querySelector('.wk-ops-details-body')).toBeNull()
+    await act(async () => {
+      details!.open = true
+      details!.dispatchEvent(new Event('toggle'))
+    })
+    expect(host.querySelector('.wk-ops-details-body')).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()
@@ -239,12 +299,8 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
       })))
     })
     expect(host.querySelector('[data-company-narrow-close]')).toBeNull()
-    for (const tab of host.querySelectorAll('[role="tab"]')) {
-      const targetId = tab.getAttribute('aria-controls')
-      expect(targetId).toBeTruthy()
-      const panel = host.querySelector(`#${targetId}`)
-      expect(panel?.getAttribute('role')).toBe('tabpanel')
-    }
+    // V6.5 Slice 2：OpsHubTab 为单一纵轴布局，不含任何子页签（role="tab" 必须为 0）
+    expect(host.querySelectorAll('[role="tab"]').length).toBe(0)
 
     // 2. ArchiveHubTab keeps DeliverablesTab mounted across deliverables -> ledger -> deliverables
     const sampleCatalog = JSON.stringify({
@@ -292,23 +348,130 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     await renderArchive()
     const afterFilterBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
     expect(afterFilterBtn?.getAttribute('aria-pressed')).toBe('true')
-    // 3. Visited ledger panel stays mounted (keepAliveVisited) and dual OpsHubTab mounts generate distinct DOM control IDs
+    // 3. Visited ledger panel stays mounted (keepAliveVisited) and dual ArchiveHubTab mounts generate distinct DOM control IDs
     expect(host.querySelector('[data-company-tab-title="台账"]')).not.toBeNull()
     const dualHost = document.createElement('div')
     document.body.append(dualHost)
     const dualRoot = createRoot(dualHost)
     await act(async () => {
       dualRoot.render(createElement('div', null,
-        createElement(OpsHubTab, opsProps(rt, { sessionId: 's-ops-1' })),
-        createElement(OpsHubTab, opsProps(rt, { sessionId: 's-ops-2' })),
+        createElement(ArchiveHubTab, archiveProps(rt, { sessionId: 's-arch-1', readCatalog })),
+        createElement(ArchiveHubTab, archiveProps(rt, { sessionId: 's-arch-2', readCatalog })),
       ))
     })
     const tabIds = [...dualHost.querySelectorAll('[role="tab"]')].map(el => el.getAttribute('id'))
+    expect(tabIds.length).toBeGreaterThanOrEqual(4)
+    expect(tabIds.every(id => typeof id === 'string' && id.length > 0)).toBe(true)
     expect(new Set(tabIds).size).toBe(tabIds.length)
     act(() => { dualRoot.unmount() })
     dualHost.remove()
 
     act(() => { root.unmount() })
     host.remove()
+  })
+
+  it('V6.5 Slice 2 helpers：listRecentMotionDrafts 对齐真实 WorkspaceDirectoryEntry.type（含带点 slug、无后缀普通文件与非文件草稿项）、treeNodes 状态透传与 relayMentionToMain', async () => {
+    const listCalls: string[] = []
+    const workspaceFiles = {
+      list: vi.fn(async (_sid: string, path: string) => {
+        listCalls.push(path)
+        if (path === RUN_BUNDLE_PATHS.deliverables) {
+          return {
+            ok: true as const,
+            value: {
+              entries: [
+                { name: '2026-12-06-v6.5-launch', type: 'directory' as const },
+                { name: 'README', type: 'file' as const },
+                { name: 'archive', type: 'directory' as const },
+                { name: '.hidden', type: 'directory' as const },
+              ],
+            },
+          }
+        }
+        if (path === `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-v6.5-launch/drafts`) {
+          return {
+            ok: true as const,
+            value: {
+              entries: [
+                { name: 'vp-eng.md', type: 'file' as const },
+                { name: 'cfo.md', type: 'file' as const },
+                { name: 'nested.md', type: 'directory' as const },
+                { name: '.tmp.md', type: 'file' as const },
+                { name: 'notes.txt', type: 'file' as const },
+              ],
+            },
+          }
+        }
+        return { ok: false as const }
+      }),
+    }
+    const leadSid = 's-lead-1' as SessionId
+    const childSid = 's-child-1' as SessionId
+    const drafts = await listRecentMotionDrafts(
+      workspaceFiles,
+      sid => sid,
+      leadSid,
+      new AbortController().signal,
+    )
+    expect(listCalls).toEqual([
+      RUN_BUNDLE_PATHS.deliverables,
+      `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-v6.5-launch/drafts`,
+    ])
+    expect(drafts).toEqual([
+      { path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-v6.5-launch/drafts/cfo.md`, slug: '2026-12-06-v6.5-launch', fileName: 'cfo.md' },
+      { path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-06-v6.5-launch/drafts/vp-eng.md`, slug: '2026-12-06-v6.5-launch', fileName: 'vp-eng.md' },
+    ])
+
+    // Fallback seats synthesized from treeNodes preserve running / failed status
+    const mergedSeats = mergeExecutiveSeats({
+      rows: [],
+      pulseSeats: [],
+      leadSessionId: 's-lead-1',
+      t: t!,
+      treeNodes: [
+        { id: 'c-run', parentId: 's-lead-1', depth: 1, preset: 'vp-eng', label: '架构评估', mode: 'continuable', status: 'running', terminal: 'unavailable' },
+        { id: 'c-fail', parentId: 's-lead-1', depth: 1, preset: 'cfo', label: '财务测算', mode: 'one-shot', status: 'inactive', terminal: 'failed' },
+      ],
+    })
+    expect(mergedSeats.find(s => s.id === 'c-run')?.status).toBe('running')
+    expect(mergedSeats.find(s => s.id === 'c-fail')?.status).toBe('failed')
+
+    // relayMentionToMain: switches back to lead when on child, prefills empty/non-empty drafts, deduplicates prefix, and focuses
+    let draft = ''
+    const setDraft = vi.fn((next: string) => { draft = next })
+    const focus = vi.fn()
+    const openLead = vi.fn()
+    expect(relayMentionToMain({
+      sessionId: childSid,
+      roleId: 'cfo',
+      leadOf: () => leadSid,
+      openLead,
+      composerFor: () => ({ state: { getSnapshot: () => ({ draft }) }, setDraft, focus }),
+    })).toBe(true)
+    expect(openLead).toHaveBeenCalledWith('s-lead-1')
+    expect(draft).toBe('@cfo ')
+    expect(focus).toHaveBeenCalledTimes(1)
+
+    // Calling again does not duplicate prefix
+    relayMentionToMain({
+      sessionId: leadSid,
+      roleId: 'cfo',
+      leadOf: () => leadSid,
+      openLead,
+      composerFor: () => ({ state: { getSnapshot: () => ({ draft }) }, setDraft, focus }),
+    })
+    expect(draft).toBe('@cfo ')
+    expect(openLead).toHaveBeenCalledTimes(1)
+
+    // Existing non-empty draft gets prefixed cleanly
+    draft = '请补充毛利下限测算'
+    relayMentionToMain({
+      sessionId: leadSid,
+      roleId: 'cfo',
+      leadOf: () => leadSid,
+      openLead,
+      composerFor: () => ({ state: { getSnapshot: () => ({ draft }) }, setDraft, focus }),
+    })
+    expect(draft).toBe('@cfo 请补充毛利下限测算')
   })
 })

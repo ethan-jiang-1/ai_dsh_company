@@ -30,6 +30,7 @@ import {
 import { COMPANY_COMMAND_VIEW_KEYS, CompanyCommandView } from './command-views.tsx'
 import { createCompanyToastSource, CompanyToastOverlay, type CompanyToastSource } from './company-toast.tsx'
 import { AssistantCultivateAction, DeliverableFinalDocActions } from './contextual-actions.tsx'
+import { createRightSidebarExpandedObservable, HuddleRibbon } from './huddle-ribbon.tsx'
 import {
   isSignoffPendingInteraction,
   SIGNOFF_TOOL_KEY,
@@ -47,6 +48,7 @@ export const S1_CLIENT_SURFACE_IDS = {
   headerAttention: 'company-attention',
   motionDock: 'company-motion-dock',
   composerDock: 'company-status-pill',
+  huddleRibbon: 'company-huddle-ribbon',
   assistantCultivate: 'company-cultivate',
   docFinalActions: 'company-final-actions',
 } as const
@@ -276,6 +278,27 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
           openTab: (tabId: 'company-attention' | 'company-board') => { safeOpenTab(tabId) },
         }),
       }, HeaderAttentionUtility),
+    )
+
+    const rightSidebarExpanded = createRightSidebarExpandedObservable(
+      scoped.sidebarRight,
+      typeof document === 'undefined' ? undefined : document,
+    )
+    scoped.effect(() => () => { rightSidebarExpanded.dispose() }, 'company-pack: rightbar expanded observer')
+
+    scoped.slots.inject('conversation.input.dock', () =>
+      scoped.slots.register({
+        name: 'conversation.input.dock',
+        id: S1_CLIENT_SURFACE_IDS.huddleRibbon,
+        order: 15,
+        locale: COMPANY_NS,
+        inject: () => ({
+          hooks: { rightSidebarExpanded: rightSidebarExpanded.observable },
+          openLiveDesk: () => {
+            safeOpenTab('company-board', () => { rightSidebarExpanded.sync() })
+          },
+        }),
+      }, HuddleRibbon),
     )
 
     scoped.slots.inject('conversation.input.left', () =>

@@ -13,6 +13,8 @@ export interface CompanyIdentity {
   readonly productName: string
   readonly productType: string
   readonly timeZone: string
+  /** 是否为出厂示范底牌（`.dsh-company/kb/company.md` `sample: true`）。 */
+  readonly sample?: boolean
 }
 
 export const FALLBACK_IDENTITY: CompanyIdentity = {
@@ -54,11 +56,13 @@ export function parseCompanyIdentity(text: string | null): CompanyIdentity | nul
   }
   const company = fields.company ?? ''
   if (company === '') return null
+  const isSample = fields.sample?.trim().toLowerCase() === 'true'
   return {
     company,
     productName: fields.productName ?? '',
     productType: fields.productType ?? '',
     timeZone: fields.timeZone ?? '',
+    ...(isSample ? { sample: true } : {}),
   }
 }
 

@@ -21,6 +21,15 @@ export type WorkspaceTextState =
   /** `truncated = !eof`：面板必须自己决定「说只读了前 N 行」还是「当作完整」，不许默认完整。 */
   | { readonly status: 'ready'; readonly text: string; readonly truncated: boolean }
 
+export interface CompanySessionPulseSeatSnapshot {
+  readonly id: string
+  readonly roleId?: string
+  readonly label?: string
+  readonly status: 'running' | 'done' | 'failed'
+  readonly mode: 'continuable' | 'one-shot' | 'unknown'
+  readonly childSessionId?: string
+}
+
 export interface CompanySessionPulseSnapshot {
   readonly revision?: number
   readonly pendingSignoffs?: number
@@ -29,6 +38,8 @@ export interface CompanySessionPulseSnapshot {
   readonly signoffCount?: number
   readonly presentedCount?: number
   readonly lastTurnEnd?: string
+  readonly seats?: readonly CompanySessionPulseSeatSnapshot[]
+  readonly activeSince?: number
 }
 
 /** 管理者可见的客观三态（零 LLM 猜测，单一事实源：由 DSH 原生投影推导）。 */

@@ -1,7 +1,8 @@
 /**
- * 右栏 2 合一清爽页签体（W1 收敛）：
- * - OpsHubTab（作战室）：在场 · 待办 · 看板 · 委派与依赖
- * - ArchiveHubTab（档案室）：成品目录 · 动议台账
+ * 右栏 2 合一清爽页签体（V6.5 Slice 2 收敛）：
+ * - OpsHubTab（作战室 / 本案现场）：取消 4 格横滚 `SegmentedControl`，收敛为单一纵轴「本案现场」
+ *   （顶部关键状态与卡点 + 参与高管实时席位 + 边跑边读过程草稿 + 默认折叠任务与依赖详情）；
+ * - ArchiveHubTab（档案室）：成品目录 · 动议台账。
  *
  * 次要布局操作（督战分屏 / 审稿分屏 / 清净专注）迁入原生 `sidebar.right.tab.menu.item`，
  * 释放页头空间，彻底消除三层叠壳。
@@ -12,23 +13,23 @@ import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import { Button, MenuItemButton, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS, defaultCompanyT, type CompanyT } from '../locales.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyDataInjected } from '../data/use-company-data.ts'
 import type { AttentionOpenTarget, SessionPageFace } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
-import { AttentionTab } from './AttentionTab.tsx'
-import { BoardTab, DagTab, isFloatingPaneInfo, PresenceTab } from './company-tabs.tsx'
+import { isFloatingPaneInfo } from './company-tabs.tsx'
 import { DeliverablesTab } from './DeliverablesTab.tsx'
 import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
 import {
   type ArchiveSection,
   type HubId,
   type HubSubViewState,
-  type OpsSection,
 } from './hub-subview-store.ts'
 import { LedgerTab } from './LedgerTab.tsx'
+import { LiveMatterDesk, type LiveDraftEntry } from './live-matter-desk.tsx'
 
 export interface HubCommonInjected {
   readonly hooks: {
@@ -47,7 +48,10 @@ export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
   readonly attention: AttentionRegistry
   readonly openSession: (target: AttentionOpenTarget) => void
   readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
-  readonly openMemberAside?: ((sessionId: SessionId, memberId: string) => void) | undefined
+  readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
+  readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
+  readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
+  readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly pageHistory: SessionPageFace
 }
 
@@ -129,76 +133,9 @@ export function SegmentedTabPanels<T extends string>({
   })
 }
 
-/** 作战室：在场 · 待办 · 任务看板 · 委派与依赖。 */
+/** 作战室 / 本案现场：单一纵轴活态简报桌（卡点 + 参与高管席位 + 边跑边读 + 折叠任务与依赖）。 */
 export function OpsHubTab(props: OpsHubTabProps): ReactNode {
-  const section = props.useHubState((state: HubSubViewState) => state.ops)
-  const controlId = `company-ops-${useId().replace(/:/g, '')}`
-  const { t = fallbackHubT, selectSection, openSplit, attention, openSession, openMember, openMemberAside, pageHistory, ...tabRest } = props
-  const { fullscreen, floating } = useHubContainerMode(props.useTabInfo)
-
-  return (
-    <div className="wk-hub-pane" data-company-hub="ops" data-company-tab-title={t('tabs.ops.label')}>
-      <div className="wk-hub-bar">
-        <div className="wk-tablist-scroll">
-          <SegmentedControl<OpsSection>
-            id={controlId}
-            label={t('tabs.ops.label')}
-            value={section}
-            onChange={(next) => { selectSection('ops', next) }}
-            options={[
-              { value: 'presence', label: t('tabs.presence.label') },
-              { value: 'attention', label: t('tabs.attention.label') },
-              { value: 'board', label: t('tabs.board.label') },
-              { value: 'dag', label: t('tabs.dag.label') },
-            ]}
-          />
-        </div>
-        <HubNarrowClose
-          floating={floating}
-          fullscreen={fullscreen}
-          openSplit={openSplit}
-          closeLabel={t('layout.closeRightbar')}
-        />
-      </div>
-      <div className="wk-hub-body">
-        <SegmentedTabPanels<OpsSection>
-          controlId={controlId}
-          active={section}
-          keepAliveVisited
-          panels={[
-            {
-              id: 'presence',
-              render: () => (
-                <PresenceTab
-                  {...tabRest}
-                  t={t}
-                  openMember={openMember}
-                  openMemberAside={openMemberAside}
-                  compact
-                />
-              ),
-            },
-            {
-              id: 'attention',
-              render: () => (
-                <AttentionTab
-                  {...tabRest}
-                  t={t}
-                  getPending={() => attention.list()}
-                  subscribePending={listener => attention.subscribe(listener)}
-                  openSession={openSession}
-                  pageHistory={pageHistory}
-                  compact
-                />
-              ),
-            },
-            { id: 'board', render: () => <BoardTab {...tabRest} t={t} compact /> },
-            { id: 'dag', render: () => <DagTab {...tabRest} t={t} openMemberAside={openMemberAside} compact /> },
-          ]}
-        />
-      </div>
-    </div>
-  )
+  return <LiveMatterDesk {...props} t={props.t ?? fallbackHubT} />
 }
 
 /** 档案室：成品目录 · 动议台账。 */

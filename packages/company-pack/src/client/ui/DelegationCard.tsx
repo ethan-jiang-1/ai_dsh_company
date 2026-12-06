@@ -31,6 +31,25 @@ export interface DelegationCardModel {
   readonly state: CardState
   readonly brief: Brief
   readonly output: string | null
+  readonly durationMs?: number | undefined
+}
+
+function durationMsOf(block: ToolCallViewProps['block']): number | undefined {
+  if (!('kind' in block)) return undefined
+  const callTime = 'callTime' in block && typeof block.callTime === 'number' ? block.callTime : undefined
+  const endTime = 'time' in block && typeof block.time === 'number' ? block.time : undefined
+  if (typeof callTime !== 'number' || typeof endTime !== 'number' || endTime <= callTime) return undefined
+  return endTime - callTime
+}
+
+/** 紧凑耗时格式化（`tabular-nums` 消费；`<1s` 省略，`1-59s` 显示 `12s`，`>=60s` 显示 `2m14s`）。 */
+export function formatCompactDuration(ms: number | undefined): string | null {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 1000) return null
+  const totalSec = Math.floor(ms / 1000)
+  const mins = Math.floor(totalSec / 60)
+  const secs = totalSec % 60
+  if (mins === 0) return `${String(secs)}s`
+  return `${String(mins)}m${String(secs).padStart(2, '0')}s`
 }
 
 /** 解析 brief；流式期间 argsRaw 可能是截断的 JSON 前缀，回退成原文（别把卡片变成空）。 */
@@ -56,25 +75,28 @@ export function delegationCardModel(toolName: string, block: ToolCallViewProps['
   // rc.2：`PreparingToolCall`（参数还没到）没有 `argsRaw`，只有 `StartedToolCall` 有 ⇒ 收窄后再读。
   const call = settled ? block.call : block
   const argsRaw = (call !== undefined && call !== null && 'argsRaw' in call ? call.argsRaw : undefined) ?? ''
+  const durationMs = durationMsOf(block)
   return {
     roleId: DELEGATION_TOOL_ROLES[toolName] ?? null,
     state: cardStateOf(block),
     brief: parseBrief(argsRaw),
     output: resultTextOf(block),
+    ...(durationMs === undefined ? {} : { durationMs }),
   }
 }
 
 /**
- * 渲染一次命名委托：抬头是"委派 · VP-Eng"、中间是 brief、下面是 VP 交回的稿子。
+ * 渲染一次命名委托：默认收敛为 1 行克制事件胶囊（12px 角色徽标 + 一句话任务标题 + 状态 + 耗时 + 查看轨迹），
+ * 点击可展开完整 brief 与交回稿件，消除中栏重型仪表盘并与右栏复读。
  * 组件是 call/result 切片的纯函数——同一份会话日志永远渲染出同一张卡。
  *
- * S2：状态色带改由 CSS（`.wk-delegation[data-state]` + `--dsw-alias-state-*` 令牌），
- * 「查看轨迹」从原生 `<button>` 换成官方 `Button`；**可访问名不变**（replay 金样与断言依赖它）。
+ * S2：状态色带由 CSS（`.wk-delegation[data-state]` + `--dsw-alias-state-*` 令牌），
+ * 「查看轨迹」使用官方 `Button`；**可访问名不变**（replay 金样与断言依赖它）。
  * @param props - keyed toolview 载荷（`toolName` 决定汇报对象，`block` 是 call/result 节点）。
- * @returns 委派 brief 卡。
+ * @returns 委派事件胶囊卡。
  */
 export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProps & { readonly t: CompanyT }) {
-  const { roleId, state, brief, output } = delegationCardModel(toolName, block)
+  const { roleId, state, brief, output, durationMs } = delegationCardModel(toolName, block)
   const role = roleId === null ? toolName : roleText(roleId, 'delegation', t)
   const [expanded, setExpanded] = useState(false)
   const expandable = output !== null || brief.prompt !== ''
@@ -87,6 +109,7 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
   }
 
   const badgeMark = roleId === null ? undefined : ROLE_MARK[roleId]
+  const durationLabel = formatCompactDuration(durationMs)
 
   const header: ReactNode = (
     <div className="wk-delegation-head">
@@ -99,11 +122,17 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
         onKeyDown={expandable ? toggleFromKeyboard : undefined}
       >
         {badgeMark !== undefined && roleId !== null ? (
-          <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
+          <span className="wk-role-badge wk-role-badge-xs" data-wk-role={roleId} aria-hidden="true">{badgeMark}</span>
         ) : null}
         <span className="wk-delegation-role">{t('delegation.assigned', { role })}</span>
+        {!open && brief.title !== '' ? (
+          <span className="wk-delegation-inline-title" title={brief.title}>{brief.title}</span>
+        ) : null}
         <span className="wk-delegation-state">{t(STATE_KEYS[state])}</span>
-        <span style={{ flex: 1 }} />
+        {durationLabel !== null ? (
+          <span className="wk-delegation-duration">{durationLabel}</span>
+        ) : null}
+        <span className="wk-flex-spacer" />
         {expandable && <span className="wk-delegation-state">{open ? t('delegation.collapse') : t('delegation.expand')}</span>}
       </div>
       {inspect !== undefined ? (
@@ -113,16 +142,23 @@ export function DelegationCard({ toolName, block, inspect, t }: ToolCallViewProp
   )
 
   return (
-    <div className="wk-delegation" data-tool={toolName} data-state={state}>
+    <div
+      className="wk-delegation wk-delegation-capsule"
+      data-tool={toolName}
+      data-state={state}
+      data-delegation-capsule={open ? 'expanded' : 'compact'}
+    >
       {header}
-      <div className="wk-mt-xs">
-        {brief.title !== '' ? <div className="wk-delegation-title">{brief.title}</div> : null}
-        {open ? <pre className="wk-delegation-pre">{brief.prompt}</pre> : null}
-      </div>
-      {open && output !== null ? (
-        <div className="wk-mt-sm">
-          <div className="wk-delegation-state">{t('delegation.output')}</div>
-          <pre className="wk-delegation-result" data-role="delegation-result">{output}</pre>
+      {open ? (
+        <div className="wk-delegation-body">
+          {brief.title !== '' ? <div className="wk-delegation-title">{brief.title}</div> : null}
+          {brief.prompt !== '' ? <pre className="wk-delegation-pre">{brief.prompt}</pre> : null}
+          {output !== null ? (
+            <div className="wk-mt-sm">
+              <div className="wk-delegation-state">{t('delegation.output')}</div>
+              <pre className="wk-delegation-result" data-role="delegation-result">{output}</pre>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

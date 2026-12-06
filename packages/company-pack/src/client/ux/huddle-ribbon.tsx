@@ -1,0 +1,209 @@
+/**
+ * V6.5 Slice 2：互斥 32px 会审丝带（`conversation.input.dock`）。
+ *
+ * 空间正交与零复读公理（Q2）：
+ * - 普通轻聊、空白会话、非公司 `standard` 会话与内嵌培养工坊 100% 返回 `null`；
+ * - 仅当本会话处于多高管协同推进态（或存在推进中卡点）且右栏未展开时，展示 32px 单行丝带；
+ * - 一旦右栏展开，丝带立刻静音退让返回 `null`，杜绝中栏与右栏同屏复读高管名与状态。
+ */
+import { useEffect, useState, type ReactNode } from 'react'
+import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ISidebarRight } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { deriveCompanySessionStage, readCompanyPulse } from '../data/workspace-text.ts'
+import type { COMPANY_NS } from '../locales.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
+
+export interface RightSidebarExpandedHandle {
+  readonly observable: ObservableSnapshot<boolean>
+  readonly sync: () => void
+  readonly dispose: () => void
+}
+
+/**
+ * 构造零轮询右栏展开态响应式数据源：
+ * 以 `sidebarRight.isExpanded()` 为权威读源，在 `sidebarRight.mounted` 变化及 DOM
+ * `data-sidebar-right-open` / `data-rightbar-collapsed` 属性翻转时同步通知订阅者。
+ */
+export function createRightSidebarExpandedObservable(
+  sidebarRight: Partial<Pick<ISidebarRight, 'isExpanded' | 'mounted'>>,
+  doc?: Document | null,
+): RightSidebarExpandedHandle {
+  const readExpanded = (): boolean => {
+    if (typeof sidebarRight.isExpanded === 'function') {
+      try {
+        return sidebarRight.isExpanded() === true
+      } catch {
+        // intentional-fallback: 未挂载会话面时视为未展开，不阻断主对话渲染。
+        return false
+      }
+    }
+    return doc?.querySelector('[data-sidebar-right-open]') !== null
+  }
+
+  let current = readExpanded()
+  const listeners = new Set<() => void>()
+  const emit = (): void => {
+    const next = readExpanded()
+    if (next === current) return
+    current = next
+    for (const listener of Array.from(listeners)) listener()
+  }
+
+  let unsubMounted: (() => void) | null = null
+  let observer: MutationObserver | null = null
+  let active = false
+
+  const startWatching = (): void => {
+    if (active) return
+    active = true
+    current = readExpanded()
+    if (typeof sidebarRight.mounted?.subscribe === 'function') {
+      unsubMounted = sidebarRight.mounted.subscribe(emit)
+    }
+    if (doc?.body !== undefined && doc.body !== null && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => { emit() })
+      observer.observe(doc.body, {
+        attributes: true,
+        attributeFilter: ['data-sidebar-right-open', 'data-rightbar-collapsed'],
+        subtree: true,
+      })
+    }
+  }
+
+  const stopWatching = (): void => {
+    if (!active) return
+    active = false
+    unsubMounted?.()
+    unsubMounted = null
+    observer?.disconnect()
+    observer = null
+  }
+
+  const observable: ObservableSnapshot<boolean> = {
+    getSnapshot: () => current,
+    subscribe: (listener: () => void) => {
+      if (listeners.size === 0) startWatching()
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) stopWatching()
+      }
+    },
+  }
+
+  return {
+    observable,
+    sync: emit,
+    dispose: () => {
+      listeners.clear()
+      stopWatching()
+    },
+  }
+}
+
+/** 格式化协同已用时长（`tabular-nums` 消费，例如 `0:42`、`3:08`）。 */
+export function formatElapsedTimer(activeSince: number | undefined, nowMs: number): string | null {
+  if (typeof activeSince !== 'number' || !Number.isFinite(activeSince) || activeSince <= 0) return null
+  const elapsedSec = Math.max(0, Math.floor((nowMs - activeSince) / 1000))
+  const mins = Math.floor(elapsedSec / 60)
+  const secs = elapsedSec % 60
+  return `${String(mins)}:${String(secs).padStart(2, '0')}`
+}
+
+export interface HuddleRibbonInjected {
+  readonly hooks: {
+    readonly rightSidebarExpanded: ObservableSnapshot<boolean>
+  }
+  readonly openLiveDesk: () => void
+}
+
+export type HuddleRibbonProps =
+  PropsRuntime<'conversation.input.dock'>
+  & PropsLocale<typeof COMPANY_NS>
+  & InjectFace<HuddleRibbonInjected>
+
+function useEmbeddedFlag(sessionId: SessionId | undefined): boolean {
+  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  useEffect(() => {
+    setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    return subscribeEmbeddedWorkshopSessions(() => {
+      setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    })
+  }, [sessionId])
+  return embedded
+}
+
+/** 输入框上方 32px 互斥会审丝带：仅多高管推进态且右栏收起时现身，右栏展开即自动隐身。 */
+export function HuddleRibbon({
+  sessionId,
+  useSessions,
+  useRightSidebarExpanded,
+  openLiveDesk,
+  t,
+}: HuddleRibbonProps): ReactNode {
+  const embedded = useEmbeddedFlag(sessionId)
+  const rightExpanded = useRightSidebarExpanded(expanded => expanded)
+  const liveValues = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const summaryValues = useSessions(s => s.byId[sessionId]?.projectionValues)
+  const isBlank = useSessions(s => s.byId[sessionId]?.blank === true)
+  const values = liveValues === undefined && summaryValues === undefined
+    ? undefined
+    : { ...summaryValues, ...liveValues }
+  const presetRaw = values?.agentPreset
+  const isCompany = typeof presetRaw === 'string' && isRoleId(presetRaw)
+  const pulse = readCompanyPulse(values)
+  const stage = deriveCompanySessionStage(values)
+
+  const activeCount = pulse?.activeDelegations ?? 0
+  const pendingCount = pulse?.pendingSignoffs ?? 0
+  const failedCount = (pulse?.seats ?? []).filter(seat => seat.status === 'failed').length
+  const activeSince = pulse?.activeSince
+
+  const visible = !embedded
+    && isCompany
+    && !isBlank
+    && !rightExpanded
+    && (activeCount > 0 || (stage === 'initiative' && (pendingCount > 0 || failedCount > 0)))
+
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (!visible || activeCount <= 0 || activeSince === undefined) return
+    setNowMs(Date.now())
+    const timer = setInterval(() => { setNowMs(Date.now()) }, 1000)
+    return () => { clearInterval(timer) }
+  }, [visible, activeCount, activeSince])
+
+  if (!visible) return null
+
+  const elapsed = activeCount > 0 ? formatElapsedTimer(activeSince, nowMs) : null
+  const primaryText = activeCount > 1
+    ? t('huddle.running', { count: activeCount })
+    : activeCount === 1
+      ? t('huddle.runningOne')
+      : t('huddle.blocked')
+
+  return (
+    <div className="wk-huddle-ribbon" data-company-huddle-ribbon="" role="status" aria-live="polite">
+      <span className="wk-huddle-main">
+        <StateDot state={activeCount > 0 ? 'ongoing' : 'warning'} />
+        <span className="wk-huddle-label">{primaryText}</span>
+        {elapsed !== null ? (
+          <span className="wk-huddle-elapsed" data-huddle-elapsed="">{elapsed}</span>
+        ) : null}
+        {pendingCount > 0 ? (
+          <Tag tone="warning">{t('huddle.pendingAlert', { count: pendingCount })}</Tag>
+        ) : failedCount > 0 ? (
+          <Tag tone="danger">{t('huddle.failedAlert', { count: failedCount })}</Tag>
+        ) : null}
+      </span>
+      <Button size="sm" variant="ghost" data-huddle-open-desk="" onClick={openLiveDesk}>
+        {t('huddle.openDesk')}
+      </Button>
+    </div>
+  )
+}

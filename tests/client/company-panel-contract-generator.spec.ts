@@ -118,6 +118,7 @@ const ALL_COMPANY_SLOT_NAMES = [
   'sidebar.right.pane.tab',
   'main',
   'conversation.input.left',
+  'conversation.input.dock',
   'conversation.composer.dock',
   'conversation.session.header.utilities',
   'conversation.composer',
@@ -133,6 +134,7 @@ const ALL_COMPANY_SLOT_NAMES = [
   'sidebar.session.row.hover',
   'sidebar.workspaces.session.menu.item',
   'sidebar.right.pane.tab.title',
+  'sidebar.right.tab.guide',
   'sidebar.right.tab.guide.entry',
   'sidebar.right.tab.menu.item',
   'sidebar.right.tab.document.actions',
@@ -520,6 +522,26 @@ describe('company panel contract generator (all registered panels × real SlotRe
         totalViewsChecked += 1
       }
 
+      // Single-axis OpsHubTab collapsible <details> (BoardPanel / DagPanel) live zh↔en verification
+      const opsDetails = view.container.querySelector<HTMLDetailsElement>('[data-ops-details="tasks-dag"]')
+      if (opsDetails !== null) {
+        await act(async () => {
+          opsDetails.open = true
+          opsDetails.dispatchEvent(new Event('toggle'))
+        })
+        await flushMicrotasks()
+        const detailsZh = view.container.textContent ?? ''
+        assertNoRawI18nKeys(detailsZh, `${panel.key}[details] zh`)
+        await act(async () => { locale.setLocale('en') })
+        await flushMicrotasks()
+        const detailsEn = view.container.textContent ?? ''
+        assertEnglishUiClean(detailsEn, `${panel.key}[details] real SlotRenderer live en switch`)
+        assertNoRawI18nKeys(detailsEn, `${panel.key}[details] en`)
+        await act(async () => { locale.setLocale('zh') })
+        await flushMicrotasks()
+        totalViewsChecked += 1
+      }
+
       // Empty state resilience in both languages through a fresh empty real SlotRenderer harness
       await harness.rt.dispose()
       activeRuntimes.pop()
@@ -551,8 +573,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
       activeRuntimes.pop()
     }
 
-    // fail-closed: ensure panels AND their sub-sections were actually walked
-    expect(totalViewsChecked, 'generator must walk panels AND their sub-sections').toBeGreaterThanOrEqual(10)
+    // fail-closed: ensure panels AND their sub-sections / collapsible detail views were actually walked
+    expect(totalViewsChecked, 'generator must walk panels AND their sub-sections').toBeGreaterThanOrEqual(8)
   })
 
   clientTest('keepMounted session/address switch resets transient filter/check state without unmounting (BUG-489, BUG-517)', async ({ mock, start }) => {
@@ -808,6 +830,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     mock.load({
       unary: {
         'workspaceFiles/read': ok({ text: '', eof: true }),
+        'workspaceFiles/list': ok({ entries: [] }),
         'session/page': (req: { address?: { sessionId?: string } }) => {
           const sid = String(req?.address?.sessionId ?? '')
           if (sid === String(sibA)) {
@@ -851,10 +874,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
       { entryKey: opsPanel!.key, session: refA },
     )
     await flushMicrotasks()
-    const opsTabs = [...view.container.querySelectorAll<HTMLElement>('[role="tab"]')]
-    expect(opsTabs.length).toBeGreaterThanOrEqual(4)
-    await act(async () => { opsTabs[1]!.click() })
-    await flushMicrotasks()
+    // V6.5 Slice 2: OpsHubTab is single-axis (0 sub-tabs) and mounts AttentionTab inline immediately.
+    expect(view.container.querySelectorAll('[role="tab"]').length).toBe(0)
+    expect(view.container.querySelector('[data-ops-layout="single-axis"]')).not.toBeNull()
     expect(deferredPageA.length, 'slow session/page for session A sibling must be in-flight').toBeGreaterThanOrEqual(1)
 
     // Switch rapidly to session B (different workspace, immediate response with FRESH_OPS_APPROVAL_FROM_B)
@@ -1077,6 +1099,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
           if (p.endsWith('startup-options.json')) return ok({ text: JSON.stringify({ productTypes: [], deliveryModes: [] }), eof: true })
           return ok({ text: '', eof: true })
         },
+        'workspaceFiles/list': ok({ entries: [] }),
         'session/page': (req: { address?: { kind?: string; sessionId?: string; childSessionId?: string } }) => {
           const sid = String(req?.address?.kind === 'subagent' ? (req.address.childSessionId ?? '') : (req?.address?.sessionId ?? ''))
           if (sid === String(archA)) return ok({ records: [makeApprovalRecord('apr-arch', archApproval)], hasMore: false })
@@ -1238,11 +1261,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
       entryKey: opsPanel.key,
       session: refSubA,
     })
-    await flushMicrotasks(4)
-    const opsTabs = [...opsView.container.querySelectorAll<HTMLElement>('[role="tab"]')]
-    expect(opsTabs.length).toBeGreaterThanOrEqual(4)
-    await act(async () => { opsTabs[1]!.click() })
     await flushMicrotasks(8)
+    // V6.5 Slice 2: OpsHubTab is single-axis (0 sub-tabs); blockers + executive seats are visible immediately.
+    expect(opsView.container.querySelectorAll('[role="tab"]').length).toBe(0)
     const subAttentionText = opsView.container.textContent ?? ''
     expect(subAttentionText, 'subagent main view must positively preserve workspace sibling pending item').toContain(sibAApproval)
     expect(subAttentionText, 'subagent main view must preserve company-parent subagent pending item (BUG-558)').toContain(subPresetApproval)
@@ -1253,16 +1274,19 @@ describe('company panel contract generator (all registered panels × real SlotRe
     expect(subAttentionText, 'archived parent child subagent approval must stay hidden (BUG-563)').not.toContain(archSubApproval)
     assertNoRawI18nKeys(subAttentionText, 'world-matrix subagent ops zh')
 
-    // 5. Real PresenceTab & DagTab/DelegationFlowPanel teammate identity from parent `agentTeam.members` overrides inherited `ceo` preset (BUG-555)
-    await act(async () => { opsTabs[0]!.click() })
+    // 5. Real LiveMatterDesk seats & collapsible DagPanel/DelegationFlowPanel teammate identity from parent `agentTeam.members` overrides inherited `ceo` preset (BUG-555)
+    const seatsText = opsView.container.querySelector('[data-ops-section="seats"]')?.textContent ?? ''
+    expect(seatsText, 'LiveMatterDesk seats must resolve teammate identity VP-Eng from parent agentTeam.members (BUG-555)').toContain('VP-Eng')
+    expect(seatsText, 'LiveMatterDesk seats must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
+    const detailsEl = opsView.container.querySelector<HTMLDetailsElement>('[data-ops-details="tasks-dag"]')
+    expect(detailsEl).not.toBeNull()
+    await act(async () => {
+      detailsEl!.open = true
+      detailsEl!.dispatchEvent(new Event('toggle'))
+    })
     await flushMicrotasks(6)
-    const opsOverviewText = opsView.container.textContent ?? ''
-    expect(opsOverviewText, 'PresenceTab must resolve teammate identity VP-Eng from parent agentTeam.members (BUG-555)').toContain('VP-Eng')
-    expect(opsOverviewText, 'PresenceTab must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
-    await act(async () => { opsTabs[3]!.click() })
-    await flushMicrotasks(6)
-    const opsDagText = opsView.container.textContent ?? ''
-    expect(opsDagText, 'DagTab / DelegationFlow must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
+    const opsDagText = opsView.container.querySelector('.wk-ops-details-body')?.textContent ?? ''
+    expect(opsDagText, 'DagPanel / DelegationFlow must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
   })
 
   clientTest('real ResourceRegistry pipeline: date-prefixed slug normalization, legacy Chinese-key meta normalization, and reactive error locale switching · BUG-546 BUG-548 BUG-568', async ({ mock, start }) => {

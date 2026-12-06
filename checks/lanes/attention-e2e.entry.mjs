@@ -152,7 +152,7 @@ try {
     await page.getByRole('tab', { name: /^Chat$|^对话$/ }).waitFor({ timeout: 15_000 })
   }
 
-  // 打开右栏注意力面板（「作战室 -> 待办」role="tab"；W1 聚合页签形态）。
+  // 打开右栏注意力面板（V6.5 Slice 2 单一纵轴「作战室 / 本案现场」直嵌待办区）。
   const openAttentionPanel = async () => {
     const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/ })
     if (await expand.count() > 0 && await expand.first().isVisible().catch(() => false)) {
@@ -166,11 +166,6 @@ try {
     } else if (await opsTab.count() === 0) {
       const opsBtn = page.getByRole('button', { name: /^作战室|^Ops Hub/i }).first()
       if (await opsBtn.count() > 0 && await opsBtn.isVisible().catch(() => false)) await opsBtn.click()
-    }
-    const todoTab = page.getByRole('tab', { name: /^待办$|^Attention$/i }).first()
-    await todoTab.waitFor({ state: 'visible', timeout: 15_000 })
-    if (await todoTab.getAttribute('aria-selected') !== 'true') {
-      await todoTab.click()
     }
     await list.waitFor({ state: 'visible', timeout: 20_000 })
     return list

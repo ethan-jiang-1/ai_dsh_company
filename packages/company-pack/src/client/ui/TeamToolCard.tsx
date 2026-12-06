@@ -14,6 +14,7 @@ import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { memberRoleText } from '../roles.ts'
 import { Button, DisclosureRow, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
+import { formatCompactDuration } from './DelegationCard.tsx'
 import {
   cardStateOf,
   parseArgsObject,
@@ -242,8 +243,22 @@ export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCal
     toggle()
   }
 
+  const durationMs = 'kind' in block && 'callTime' in block && typeof block.callTime === 'number' && typeof block.time === 'number' && block.time > block.callTime
+    ? block.time - block.callTime
+    : undefined
+  const durationLabel = formatCompactDuration(durationMs)
+  const previewDetail = resolvedDetail === null
+    ? null
+    : (resolvedDetail.length <= 60 ? resolvedDetail : `${resolvedDetail.slice(0, 60)}…`)
+
   return (
-    <div className="wk-delegation" data-tool={toolName} data-state={state} data-team-tier="focus">
+    <div
+      className="wk-delegation wk-delegation-capsule"
+      data-tool={toolName}
+      data-state={state}
+      data-team-tier="focus"
+      data-delegation-capsule={open ? 'expanded' : 'compact'}
+    >
       <div className="wk-delegation-head">
         <div
           className="wk-delegation-trigger"
@@ -254,21 +269,27 @@ export function TeamToolCard({ toolName, block, inspect, t = defaultT }: ToolCal
           onKeyDown={expandable ? toggleFromKeyboard : undefined}
         >
           <span className="wk-delegation-role">{resolvedTitle}</span>
+          {!open && previewDetail !== null ? (
+            <span className="wk-delegation-inline-title" title={resolvedDetail ?? undefined}>{previewDetail}</span>
+          ) : null}
           <Tag tone={stateTagTone(state)}>{t(STATE_KEYS[state])}</Tag>
-          <span style={{ flex: 1 }} />
+          {durationLabel !== null ? <span className="wk-delegation-duration">{durationLabel}</span> : null}
+          <span className="wk-flex-spacer" />
           {expandable && <span className="wk-delegation-state">{open ? t('teamCard.collapse') : t('teamCard.expand')}</span>}
         </div>
         {inspect !== undefined ? (
           <Button size="sm" variant="ghost" onClick={inspect}>{t('teamCard.inspect')}</Button>
         ) : null}
       </div>
-      {resolvedDetail !== null
-        ? <div className="wk-delegation-title">{open || resolvedDetail.length <= 60 ? resolvedDetail : `${resolvedDetail.slice(0, 60)}…`}</div>
-        : null}
-      {open && output !== null ? (
-        <div className="wk-mt-sm">
-          <div className="wk-delegation-state">{t('teamCard.result')}</div>
-          <pre className="wk-delegation-result" data-role="team-tool-result">{output}</pre>
+      {open ? (
+        <div className="wk-delegation-body">
+          {resolvedDetail !== null ? <div className="wk-delegation-title">{resolvedDetail}</div> : null}
+          {output !== null ? (
+            <div className="wk-mt-sm">
+              <div className="wk-delegation-state">{t('teamCard.result')}</div>
+              <pre className="wk-delegation-result" data-role="team-tool-result">{output}</pre>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

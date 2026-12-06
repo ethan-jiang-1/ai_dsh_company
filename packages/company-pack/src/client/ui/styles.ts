@@ -2306,6 +2306,327 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   }
 }
 
+/* V6.5 Slice 2：1 行委派事件胶囊、互斥 32px 会审丝带、今日案头与单一纵轴本案现场 */
+.wk-flex-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wk-role-badge-xs {
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+  line-height: 14px;
+}
+.wk-delegation-capsule {
+  padding: 5px 10px;
+  border-width: 0.5px;
+  border-radius: var(--dsw-radius-md);
+}
+.wk-delegation-capsule .wk-delegation-head {
+  min-height: 24px;
+  gap: 6px;
+}
+.wk-delegation-capsule .wk-delegation-trigger {
+  min-width: 0;
+  gap: 6px;
+}
+.wk-delegation-inline-title {
+  min-width: 0;
+  flex: 1 1 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-delegation-duration {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-delegation-body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.wk-huddle-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  margin-bottom: 6px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 18px;
+  max-width: 100%;
+  min-width: 0;
+}
+.wk-huddle-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.wk-huddle-label {
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-huddle-elapsed {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.wk-guide-callout,
+.wk-guide-day0 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.wk-guide-day0-text {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-guide-deliverables {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wk-guide-deliverable-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.wk-guide-deliverable-row:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.wk-guide-deliverable-slug {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.wk-guide-deliverable-summary {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-guide-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+.wk-guide-tool-muted {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 400;
+}
+
+.wk-ops-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  padding: 10px 12px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.wk-ops-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wk-ops-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-ops-status-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-ops-elapsed {
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-ops-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 12px 16px;
+}
+.wk-ops-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.wk-ops-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wk-ops-section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-ops-seat-list,
+.wk-ops-draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-ops-seat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  min-width: 0;
+}
+.wk-ops-seat-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.wk-ops-seat-identity {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.wk-ops-seat-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.wk-ops-seat-mode {
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+}
+.wk-ops-seat-task {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-ops-seat-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wk-ops-draft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.wk-ops-draft-row:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.wk-ops-draft-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-ops-draft-slug {
+  flex: none;
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-ops-details {
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  padding-top: 8px;
+}
+.wk-ops-details-summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+  list-style: none;
+}
+.wk-ops-details-summary::-webkit-details-marker {
+  display: none;
+}
+.wk-ops-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.wk-ops-dag-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 /* 红区外挂登记（V6.5 Slice 1，详见 docs/contracts/client-ui.md §3）：
  * ① 隐藏公司会话底部 ContextMeter token 占比环；
  * ② 隐藏 ModelSelect 按钮外置英文思考力度尾标（点击展开后的二级「模型/思考力度」选单保持完整可用）。

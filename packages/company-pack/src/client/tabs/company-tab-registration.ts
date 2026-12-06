@@ -9,6 +9,8 @@ import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import { companyMotionAddress } from '../ux/company-resources.tsx'
 import { ArchiveHubTab, CompanyTabMenuItems, OpsHubTab } from './company-hub-tabs.tsx'
+import type { LiveDraftEntry } from './live-matter-desk.tsx'
+import type { RoleId } from '../../lib/shared/role-copy.ts'
 import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
 import { createHubSubViewStore, type HubId, type HubSubViewState, type HubSubViewStore } from './hub-subview-store.ts'
 import { TAB_IDENTITY, type FaceKey } from '../ui/tab-icons.tsx'
@@ -30,6 +32,9 @@ export interface CompanyTabRegistrationData {
   readonly unfloatTab?: (paneId: string) => void
   readonly openMember: (sessionId: SessionId, member: { readonly id: string; readonly role: 'lead' | 'teammate' }) => Promise<void>
   readonly openMemberAside?: (sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void
+  readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
+  readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
+  readonly openDraft?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   readonly t: CompanyT
@@ -89,6 +94,9 @@ const TAB_REGISTRATIONS = [
         },
         openMember: data.openMember,
         openMemberAside: data.openMemberAside,
+        ...(data.relayToMain === undefined ? {} : { relayToMain: data.relayToMain }),
+        ...(data.listDrafts === undefined ? {} : { listDrafts: data.listDrafts }),
+        ...(data.openDraft === undefined ? {} : { openDraft: data.openDraft }),
       }),
     }, OpsHubTab),
   },

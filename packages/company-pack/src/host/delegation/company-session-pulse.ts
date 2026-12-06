@@ -18,12 +18,16 @@ import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import {
   backgroundWorkflowResult,
+  compactSeatLabel,
   COMPANY_DELEGATION_SPAWN_TOOLS,
+  extractDelegationCallMeta,
   isBackgroundWorkflowCall,
   isPendingQuestionResult,
+  normalizeSeatRoleId,
   questionReplyCallId,
   subagentActivationChildId,
   subagentSettledChildId,
+  subagentSettledIsFailure,
   teammateActivationMemberId,
   toolResultCallId,
   toolResultIsError,
@@ -50,11 +54,36 @@ export const COMPANY_SESSION_PULSE_EVENTS = [
 ] as const
 
 const MAX_TRACKED_IDS = 64
+const MAX_TRACKED_SEATS = 12
 const ASK_USER_QUESTION_TOOL = 'ask_user_question'
 const REQUEST_SIGNOFF_TOOL = 'request_signoff'
 
 /** 全部真实挂载的委派派发工具（与 presets/* 及 subagent-retry 对账，零幽灵工具名）。 */
 export const DELEGATION_SPAWN_TOOLS = COMPANY_DELEGATION_SPAWN_TOOLS
+
+export type CompanySeatMode = 'continuable' | 'one-shot' | 'unknown'
+export type CompanySeatStatus = 'running' | 'done' | 'failed'
+
+export interface CompanySessionPulseSeat {
+  readonly id: string
+  readonly roleId?: string
+  readonly label?: string
+  readonly status: CompanySeatStatus
+  readonly mode: CompanySeatMode
+  readonly childSessionId?: string
+}
+
+interface PendingCallMeta {
+  readonly toolName: string
+  readonly roleId?: string
+  readonly label?: string
+  readonly mode: CompanySeatMode
+}
+
+interface CatalogSeatMeta {
+  readonly mode: CompanySeatMode
+  readonly label?: string
+}
 
 interface WorkflowChildEntry {
   readonly runId: string
@@ -74,6 +103,10 @@ interface PulseState {
   readonly bgCallIds: readonly string[]
   readonly workflowChildren: readonly WorkflowChildEntry[]
   readonly teamMemberIds: Readonly<Record<string, string>>
+  readonly pendingCalls: Readonly<Record<string, PendingCallMeta>>
+  readonly catalogMeta: Readonly<Record<string, CatalogSeatMeta>>
+  readonly seats: readonly CompanySessionPulseSeat[]
+  readonly activeSince?: number
 }
 
 export interface CompanySessionPulseView {
@@ -84,13 +117,40 @@ export interface CompanySessionPulseView {
   readonly signoffCount: number
   readonly presentedCount: number
   readonly lastTurnEnd?: string
+  readonly seats?: readonly CompanySessionPulseSeat[]
+  readonly activeSince?: number
 }
 
 interface PulseEventLike {
   readonly seq?: number
+  readonly time?: number
   readonly type: string
   readonly data?: SessionEventDataLike
 }
+
+const seatModeSchema = z.enum(['continuable', 'one-shot', 'unknown'])
+const seatStatusSchema = z.enum(['running', 'done', 'failed'])
+
+const seatSchema = z.object({
+  id: z.string(),
+  roleId: z.string().optional(),
+  label: z.string().optional(),
+  status: seatStatusSchema,
+  mode: seatModeSchema,
+  childSessionId: z.string().optional(),
+}).strict()
+
+const pendingCallSchema = z.object({
+  toolName: z.string(),
+  roleId: z.string().optional(),
+  label: z.string().optional(),
+  mode: seatModeSchema,
+}).strict()
+
+const catalogSeatMetaSchema = z.object({
+  mode: seatModeSchema,
+  label: z.string().optional(),
+}).strict()
 
 const stateSchema = z.object({
   revision: z.number().int().nonnegative(),
@@ -108,6 +168,10 @@ const stateSchema = z.object({
     childId: z.string(),
   }).strict()),
   teamMemberIds: z.record(z.string(), z.string()),
+  pendingCalls: z.record(z.string(), pendingCallSchema),
+  catalogMeta: z.record(z.string(), catalogSeatMetaSchema),
+  seats: z.array(seatSchema),
+  activeSince: z.number().int().positive().optional(),
 }).strict()
 
 const viewSchema = z.object({
@@ -118,6 +182,8 @@ const viewSchema = z.object({
   signoffCount: z.number().int().nonnegative(),
   presentedCount: z.number().int().nonnegative(),
   lastTurnEnd: z.string().optional(),
+  seats: z.array(seatSchema).optional(),
+  activeSince: z.number().int().positive().optional(),
 }).strict()
 
 function appendBounded(list: readonly string[], id: string): readonly string[] {
@@ -175,6 +241,143 @@ function promoteBackgroundWorkflows(
   return changed ? next : activeDelegationIds
 }
 
+function parseSeatMode(raw: unknown): CompanySeatMode {
+  return raw === 'continuable' || raw === 'one-shot' ? raw : 'unknown'
+}
+
+function eventTimeMs(event: PulseEventLike): number | undefined {
+  return typeof event.time === 'number' && Number.isFinite(event.time) && event.time > 0
+    ? Math.trunc(event.time)
+    : undefined
+}
+
+function resolveActiveSince(
+  prevActive: readonly string[],
+  nextActive: readonly string[],
+  prevSince: number | undefined,
+  event: PulseEventLike,
+): number | undefined {
+  if (nextActive.length === 0) return undefined
+  if (prevSince !== undefined) return prevSince
+  return prevActive.length === 0 ? eventTimeMs(event) : prevSince
+}
+
+function withOptionalActiveSince(
+  state: PulseState,
+  activeSince: number | undefined,
+): PulseState {
+  if (activeSince === undefined) {
+    const { activeSince: _omitted, ...rest } = state
+    return rest
+  }
+  return { ...state, activeSince }
+}
+
+function setBoundedPendingCall(
+  map: Readonly<Record<string, PendingCallMeta>>,
+  callId: string,
+  meta: PendingCallMeta,
+): Readonly<Record<string, PendingCallMeta>> {
+  const entries = Object.entries(map).filter(([key]) => key !== callId)
+  entries.push([callId, meta])
+  const trimmed = entries.length > MAX_TRACKED_IDS ? entries.slice(entries.length - MAX_TRACKED_IDS) : entries
+  return Object.fromEntries(trimmed)
+}
+
+function removePendingCall(
+  map: Readonly<Record<string, PendingCallMeta>>,
+  callId: string,
+): Readonly<Record<string, PendingCallMeta>> {
+  if (!(callId in map)) return map
+  const next: Record<string, PendingCallMeta> = {}
+  for (const [key, value] of Object.entries(map)) {
+    if (key !== callId) next[key] = value
+  }
+  return next
+}
+
+function setBoundedCatalogMeta(
+  map: Readonly<Record<string, CatalogSeatMeta>>,
+  childId: string,
+  meta: CatalogSeatMeta,
+): Readonly<Record<string, CatalogSeatMeta>> {
+  const prev = map[childId]
+  if (prev !== undefined && prev.mode === meta.mode && prev.label === meta.label) return map
+  const entries = Object.entries(map).filter(([key]) => key !== childId)
+  entries.push([childId, meta])
+  const trimmed = entries.length > MAX_TRACKED_IDS ? entries.slice(entries.length - MAX_TRACKED_IDS) : entries
+  return Object.fromEntries(trimmed)
+}
+
+function removeCatalogMeta(
+  map: Readonly<Record<string, CatalogSeatMeta>>,
+  childId: string,
+): Readonly<Record<string, CatalogSeatMeta>> {
+  if (!(childId in map)) return map
+  const next: Record<string, CatalogSeatMeta> = {}
+  for (const [key, value] of Object.entries(map)) {
+    if (key !== childId) next[key] = value
+  }
+  return next
+}
+
+function sameSeat(a: CompanySessionPulseSeat, b: CompanySessionPulseSeat): boolean {
+  return a.id === b.id
+    && a.roleId === b.roleId
+    && a.label === b.label
+    && a.status === b.status
+    && a.mode === b.mode
+    && a.childSessionId === b.childSessionId
+}
+
+function upsertBoundedSeat(
+  seats: readonly CompanySessionPulseSeat[],
+  patch: CompanySessionPulseSeat,
+): readonly CompanySessionPulseSeat[] {
+  const index = seats.findIndex(item => item.id === patch.id || (patch.childSessionId !== undefined && item.childSessionId === patch.childSessionId))
+  if (index === -1) {
+    const next = [...seats, patch]
+    return next.length > MAX_TRACKED_SEATS ? next.slice(next.length - MAX_TRACKED_SEATS) : next
+  }
+  const existing = seats[index]!
+  const merged: CompanySessionPulseSeat = {
+    id: existing.id,
+    status: patch.status,
+    mode: patch.mode !== 'unknown' ? patch.mode : existing.mode,
+    ...(patch.roleId !== undefined
+      ? { roleId: patch.roleId }
+      : existing.roleId === undefined ? {} : { roleId: existing.roleId }),
+    ...(patch.label !== undefined
+      ? { label: patch.label }
+      : existing.label === undefined ? {} : { label: existing.label }),
+    ...(patch.childSessionId !== undefined
+      ? { childSessionId: patch.childSessionId }
+      : existing.childSessionId === undefined ? {} : { childSessionId: existing.childSessionId }),
+  }
+  if (sameSeat(existing, merged)) return seats
+  const next = seats.slice()
+  next[index] = merged
+  return next
+}
+
+function updateSeatStatus(
+  seats: readonly CompanySessionPulseSeat[],
+  matchIds: readonly string[],
+  status: CompanySeatStatus,
+): readonly CompanySessionPulseSeat[] {
+  const targets = matchIds.filter(id => id !== '')
+  if (targets.length === 0) return seats
+  let changed = false
+  const next = seats.map((seat) => {
+    const matched = targets.includes(seat.id)
+      || (seat.childSessionId !== undefined && targets.includes(seat.childSessionId))
+    if (!matched || seat.status === status) return seat
+    changed = true
+    return { ...seat, status }
+  })
+  return changed ? next : seats
+}
+
 export const companySessionPulseDefinition = {
   key: COMPANY_SESSION_PULSE_KEY,
   stateSchema,
@@ -189,6 +392,9 @@ export const companySessionPulseDefinition = {
     bgCallIds: [],
     workflowChildren: [],
     teamMemberIds: {},
+    pendingCalls: {},
+    catalogMeta: {},
+    seats: [],
   }),
   apply: (state: PulseState, event: PulseEventLike): PulseState => {
     // BUG-526：fork 子会话跳过继承前缀事件，避免父会话在途问询/委派/终态永久卡死。
@@ -210,11 +416,19 @@ export const companySessionPulseDefinition = {
           // BUG-435：DSH 先写 tool/call 再做 compliance-guards / pre-execute；只登记在途 call，
           // 等 tool/result(isError !== true) 或原生派发事件确认生效后再递增 delegationCount。
           const isBgWorkflow = name === 'workflow' && isBackgroundWorkflowCall(event.data)
+          const meta = extractDelegationCallMeta(name, event.data)
+          const nextDelegations = appendBounded(state.activeDelegationIds, `call:${callId}`)
+          const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
           return {
             ...state,
             revision: state.revision + 1,
-            activeDelegationIds: appendBounded(state.activeDelegationIds, `call:${callId}`),
+            activeDelegationIds: nextDelegations,
             bgCallIds: isBgWorkflow ? appendBounded(state.bgCallIds, callId) : state.bgCallIds,
+            pendingCalls: setBoundedPendingCall(state.pendingCalls, callId, {
+              toolName: name,
+              ...meta,
+            }),
+            ...(nextSince === undefined ? {} : { activeSince: nextSince }),
           }
         }
         return state
@@ -227,64 +441,168 @@ export const companySessionPulseDefinition = {
           : removeId(state.pendingSignoffIds, `q:${callId}`)
         const callKey = `call:${callId}`
         const hadPendingDelegation = state.activeDelegationIds.includes(callKey)
+        const pendingMeta = state.pendingCalls[callId]
+        const nextPendingCalls = removePendingCall(state.pendingCalls, callId)
         const wasBgCall = state.bgCallIds.includes(callId)
         const nextBgCalls = removeId(state.bgCallIds, callId)
         let nextDelegations = removeId(state.activeDelegationIds, callKey)
         let nextDelegationCount = state.delegationCount
+        let nextSeats = state.seats
+        let nextCatalogMeta = state.catalogMeta
         if (hadPendingDelegation && !toolResultIsError(event.data)) {
           nextDelegationCount += 1
           const childId = subagentActivationChildId(event.data)
           if (childId !== '') {
             // BUG-446：异步 subagent activation 返回后子会话仍在后台跑，转为跟踪 child:<id> 直至 subagent-settled。
+            // 真 DSH 事件序为 tool/call → subagent/catalog → tool/result：优先消费先到 catalog 的权威 mode/label。
+            const cachedCatalog = state.catalogMeta[childId]
+            nextCatalogMeta = removeCatalogMeta(nextCatalogMeta, childId)
+            const resolvedMode: CompanySeatMode = cachedCatalog !== undefined && cachedCatalog.mode !== 'unknown'
+              ? cachedCatalog.mode
+              : (pendingMeta?.mode ?? 'unknown')
+            const resolvedRoleId = pendingMeta?.roleId ?? normalizeSeatRoleId(cachedCatalog?.label)
+            const resolvedLabel = pendingMeta?.label ?? cachedCatalog?.label
             nextDelegations = appendBounded(nextDelegations, `child:${childId}`)
+            nextSeats = upsertBoundedSeat(nextSeats, {
+              id: childId,
+              childSessionId: childId,
+              status: 'running',
+              mode: resolvedMode,
+              ...(resolvedRoleId === undefined ? {} : { roleId: resolvedRoleId }),
+              ...(resolvedLabel === undefined ? {} : { label: resolvedLabel }),
+            })
           }
           const rawMemberId = teammateActivationMemberId(event.data)
           if (rawMemberId !== '') {
             // BUG-524：modelMember 剥离 member.id 仅返回 member.target；优先映射 team/member 记下的真实 UUID。
             const resolvedMemberId = state.teamMemberIds[rawMemberId] ?? rawMemberId
             nextDelegations = appendBounded(nextDelegations, `member:${resolvedMemberId}`)
+            const roleId = pendingMeta?.roleId ?? normalizeSeatRoleId(rawMemberId)
+            const label = pendingMeta?.label ?? compactSeatLabel(rawMemberId)
+            nextSeats = upsertBoundedSeat(nextSeats, {
+              id: resolvedMemberId,
+              childSessionId: resolvedMemberId,
+              status: 'running',
+              mode: 'continuable',
+              ...(roleId === undefined ? {} : { roleId }),
+              ...(label === undefined ? {} : { label }),
+            })
           }
           const bgRes = backgroundWorkflowResult(event.data)
           if (wasBgCall || bgRes !== null) {
             // BUG-525：已确认后台启动的 workflow 升级为 bgwf:<runId>，跨 turn/end 存活至 run-end。
             nextDelegations = promoteBackgroundWorkflows(nextDelegations, bgRes?.runId)
           }
+          if (childId === '' && rawMemberId === '' && pendingMeta !== undefined && pendingMeta.toolName !== 'workflow') {
+            nextSeats = upsertBoundedSeat(nextSeats, {
+              id: callId,
+              status: 'done',
+              mode: pendingMeta.mode,
+              ...(pendingMeta.roleId === undefined ? {} : { roleId: pendingMeta.roleId }),
+              ...(pendingMeta.label === undefined ? {} : { label: pendingMeta.label }),
+            })
+          }
         }
+        const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         if (
           nextSignoffs === state.pendingSignoffIds
           && nextDelegations === state.activeDelegationIds
           && nextDelegationCount === state.delegationCount
           && nextBgCalls === state.bgCallIds
+          && nextPendingCalls === state.pendingCalls
+          && nextCatalogMeta === state.catalogMeta
+          && nextSeats === state.seats
+          && nextSince === state.activeSince
         ) {
           return state
         }
-        return {
+        return withOptionalActiveSince({
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs,
           activeDelegationIds: nextDelegations,
           delegationCount: nextDelegationCount,
           bgCallIds: nextBgCalls,
-        }
+          pendingCalls: nextPendingCalls,
+          catalogMeta: nextCatalogMeta,
+          seats: nextSeats,
+        }, nextSince)
       }
       case 'subagent/catalog': {
         const childId = typeof event.data?.childId === 'string' ? event.data.childId : ''
-        // BUG-456 / BUG-525：workflow 内部派发的 subagent/catalog（含跨 turn/end 后台 workflow）不得重复计次或残留 child:*。
-        if (
-          childId === ''
-          || hasPendingCall(state.activeDelegationIds)
+        if (childId === '') return state
+        const mode = parseSeatMode(event.data?.mode)
+        const label = compactSeatLabel(event.data?.label)
+        const inferredRole = normalizeSeatRoleId(label)
+        const existingSeat = state.seats.find(seat => seat.id === childId || seat.childSessionId === childId)
+        const isOwnedElsewhere = hasPendingCall(state.activeDelegationIds)
           || hasActiveWorkflow(state.activeDelegationIds)
           || state.workflowChildren.some(entry => entry.childId === childId)
-        ) {
-          return state
+        // BUG-456 / BUG-525：workflow 内部或 pending call 派发的 subagent/catalog 不得重复计次或残留 child:*；
+        // 但真 DSH 顺序中 subagent/catalog 在 tool/result 或 agent-start 之前到达：
+        // - 若席位尚未物化，先暂存到有界 catalogMeta 供后续 tool/result / agent-start 消费权威 mode/label；
+        // - 若已有对应席位，直接用真实 catalog 的 mode/label 补齐。
+        if (isOwnedElsewhere) {
+          if (existingSeat === undefined) {
+            const nextCatalogMeta = setBoundedCatalogMeta(state.catalogMeta, childId, {
+              mode,
+              ...(label === undefined ? {} : { label }),
+            })
+            if (nextCatalogMeta === state.catalogMeta) return state
+            return {
+              ...state,
+              revision: state.revision + 1,
+              catalogMeta: nextCatalogMeta,
+            }
+          }
+          const enrichedSeats = upsertBoundedSeat(state.seats, {
+            id: existingSeat.id,
+            childSessionId: childId,
+            status: existingSeat.status,
+            mode,
+            ...(existingSeat.roleId !== undefined
+              ? { roleId: existingSeat.roleId }
+              : inferredRole === undefined ? {} : { roleId: inferredRole }),
+            ...(label !== undefined
+              ? { label }
+              : existingSeat.label === undefined ? {} : { label: existingSeat.label }),
+          })
+          const nextCatalogMeta = removeCatalogMeta(state.catalogMeta, childId)
+          if (enrichedSeats === state.seats && nextCatalogMeta === state.catalogMeta) return state
+          return {
+            ...state,
+            revision: state.revision + 1,
+            catalogMeta: nextCatalogMeta,
+            seats: enrichedSeats,
+          }
         }
         const childKey = `child:${childId}`
-        if (state.activeDelegationIds.includes(childKey)) return state
+        const alreadyTracked = state.activeDelegationIds.includes(childKey)
+        const nextSeats = upsertBoundedSeat(state.seats, {
+          id: childId,
+          childSessionId: childId,
+          status: existingSeat?.status ?? 'running',
+          mode,
+          ...(inferredRole === undefined ? {} : { roleId: inferredRole }),
+          ...(label === undefined ? {} : { label }),
+        })
+        if (alreadyTracked) {
+          if (nextSeats === state.seats) return state
+          return {
+            ...state,
+            revision: state.revision + 1,
+            seats: nextSeats,
+          }
+        }
+        const nextDelegations = appendBounded(state.activeDelegationIds, childKey)
+        const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         return {
           ...state,
           revision: state.revision + 1,
-          activeDelegationIds: appendBounded(state.activeDelegationIds, childKey),
+          activeDelegationIds: nextDelegations,
           delegationCount: state.delegationCount + 1,
+          seats: nextSeats,
+          ...(nextSince === undefined ? {} : { activeSince: nextSince }),
         }
       }
       case 'team/member': {
@@ -295,12 +613,16 @@ export const companySessionPulseDefinition = {
           let nextDelegations = state.activeDelegationIds
           if (memberId !== '') nextDelegations = removeId(nextDelegations, `member:${memberId}`)
           if (memberName !== '') nextDelegations = removeId(nextDelegations, `member:${memberName}`)
-          if (nextDelegations === state.activeDelegationIds) return state
-          return {
+          const nextSeatStatus: CompanySeatStatus = phase === 'failed' ? 'failed' : 'done'
+          const nextSeats = updateSeatStatus(state.seats, [memberId, memberName], nextSeatStatus)
+          const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
+          if (nextDelegations === state.activeDelegationIds && nextSeats === state.seats && nextSince === state.activeSince) return state
+          return withOptionalActiveSince({
             ...state,
             revision: state.revision + 1,
             activeDelegationIds: nextDelegations,
-          }
+            seats: nextSeats,
+          }, nextSince)
         }
         if (phase !== 'active' && phase !== 'provisioning') return state
         if (memberId !== '') {
@@ -317,20 +639,35 @@ export const companySessionPulseDefinition = {
           const nextDelegationCount = !pending && !alreadyTracked
             ? state.delegationCount + 1
             : state.delegationCount
+          const roleId = normalizeSeatRoleId(memberName)
+          const existingSeat = state.seats.find(seat => seat.id === memberId || seat.childSessionId === memberId)
+          const fallbackLabel = existingSeat?.label === undefined ? compactSeatLabel(memberName) : undefined
+          const nextSeats = upsertBoundedSeat(state.seats, {
+            id: memberId,
+            childSessionId: memberId,
+            status: 'running',
+            mode: 'continuable',
+            ...(roleId === undefined ? {} : { roleId }),
+            ...(fallbackLabel === undefined ? {} : { label: fallbackLabel }),
+          })
+          const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
           if (
             nextDelegations === state.activeDelegationIds
             && nextDelegationCount === state.delegationCount
             && nextMemberIds === state.teamMemberIds
+            && nextSeats === state.seats
+            && nextSince === state.activeSince
           ) {
             return state
           }
-          return {
+          return withOptionalActiveSince({
             ...state,
             revision: state.revision + 1,
             activeDelegationIds: nextDelegations,
             delegationCount: nextDelegationCount,
             teamMemberIds: nextMemberIds,
-          }
+            seats: nextSeats,
+          }, nextSince)
         }
         if (phase !== 'active' || hasPendingCall(state.activeDelegationIds)) return state
         return {
@@ -346,13 +683,16 @@ export const companySessionPulseDefinition = {
         const bgWfKey = `bgwf:${runId}`
         if (state.activeDelegationIds.includes(wfKey) || state.activeDelegationIds.includes(bgWfKey)) return state
         const targetKey = state.bgCallIds.length > 0 ? bgWfKey : wfKey
+        const nextDelegations = appendBounded(state.activeDelegationIds, targetKey)
+        const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         return {
           ...state,
           revision: state.revision + 1,
-          activeDelegationIds: appendBounded(state.activeDelegationIds, targetKey),
+          activeDelegationIds: nextDelegations,
           delegationCount: hasPendingCall(state.activeDelegationIds)
             ? state.delegationCount
             : state.delegationCount + 1,
+          ...(nextSince === undefined ? {} : { activeSince: nextSince }),
         }
       }
       case 'tool-workflow/agent-start': {
@@ -368,12 +708,36 @@ export const companySessionPulseDefinition = {
           ...(seq === undefined ? {} : { seq }),
         })
         const nextDelegations = removeId(state.activeDelegationIds, `child:${childId}`)
-        if (nextChildren === state.workflowChildren && nextDelegations === state.activeDelegationIds) return state
+        const cachedCatalog = state.catalogMeta[childId]
+        const nextCatalogMeta = removeCatalogMeta(state.catalogMeta, childId)
+        const label = compactSeatLabel(event.data?.label) ?? cachedCatalog?.label
+        const roleId = normalizeSeatRoleId(label) ?? normalizeSeatRoleId(cachedCatalog?.label)
+        const resolvedMode: CompanySeatMode = cachedCatalog !== undefined && cachedCatalog.mode !== 'unknown'
+          ? cachedCatalog.mode
+          : 'one-shot'
+        const nextSeats = upsertBoundedSeat(state.seats, {
+          id: childId,
+          childSessionId: childId,
+          status: 'running',
+          mode: resolvedMode,
+          ...(roleId === undefined ? {} : { roleId }),
+          ...(label === undefined ? {} : { label }),
+        })
+        if (
+          nextChildren === state.workflowChildren
+          && nextDelegations === state.activeDelegationIds
+          && nextCatalogMeta === state.catalogMeta
+          && nextSeats === state.seats
+        ) {
+          return state
+        }
         return {
           ...state,
           revision: state.revision + 1,
           activeDelegationIds: nextDelegations,
           workflowChildren: nextChildren,
+          catalogMeta: nextCatalogMeta,
+          seats: nextSeats,
         }
       }
       case 'tool-workflow/agent-end': {
@@ -382,31 +746,44 @@ export const companySessionPulseDefinition = {
           ? event.data.seq
           : undefined
         if (runId === '' || seq === undefined) return state
+        const ended = state.workflowChildren.filter(entry => entry.runId === runId && entry.seq === seq)
         const nextChildren = state.workflowChildren.filter(entry => !(entry.runId === runId && entry.seq === seq))
-        if (nextChildren.length === state.workflowChildren.length) return state
+        const outcome = typeof event.data?.outcome === 'string' ? event.data.outcome : ''
+        const endStatus: CompanySeatStatus = outcome === 'error' || outcome === 'failed' ? 'failed' : 'done'
+        const nextSeats = updateSeatStatus(state.seats, ended.map(entry => entry.childId), endStatus)
+        if (nextChildren.length === state.workflowChildren.length && nextSeats === state.seats) return state
         return {
           ...state,
           revision: state.revision + 1,
-          workflowChildren: nextChildren,
+          workflowChildren: nextChildren.length === state.workflowChildren.length ? state.workflowChildren : nextChildren,
+          seats: nextSeats,
         }
       }
       case 'tool-workflow/run-end': {
         const runId = typeof event.data?.runId === 'string' ? event.data.runId : ''
         if (runId === '') return state
         const nextDelegations = removeId(removeId(state.activeDelegationIds, `wf:${runId}`), `bgwf:${runId}`)
+        const endedChildren = state.workflowChildren.filter(entry => entry.runId === runId)
         const nextChildren = state.workflowChildren.filter(entry => entry.runId !== runId)
+        const stopReason = typeof event.data?.stopReason === 'string' ? event.data.stopReason : ''
+        const endStatus: CompanySeatStatus = stopReason === 'error' ? 'failed' : 'done'
+        const nextSeats = updateSeatStatus(state.seats, endedChildren.map(entry => entry.childId), endStatus)
+        const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         if (
           nextDelegations === state.activeDelegationIds
           && nextChildren.length === state.workflowChildren.length
+          && nextSeats === state.seats
+          && nextSince === state.activeSince
         ) {
           return state
         }
-        return {
+        return withOptionalActiveSince({
           ...state,
           revision: state.revision + 1,
           activeDelegationIds: nextDelegations,
           workflowChildren: nextChildren.length === state.workflowChildren.length ? state.workflowChildren : nextChildren,
-        }
+          seats: nextSeats,
+        }, nextSince)
       }
       case 'approval/asked': {
         const id = typeof event.data?.id === 'string' && event.data.id !== ''
@@ -438,13 +815,31 @@ export const companySessionPulseDefinition = {
         const nextDelegations = settledChildId === ''
           ? state.activeDelegationIds
           : removeId(removeId(state.activeDelegationIds, `child:${settledChildId}`), `member:${settledChildId}`)
-        if (nextSignoffs === state.pendingSignoffIds && nextDelegations === state.activeDelegationIds) return state
-        return {
+        const settledStatus: CompanySeatStatus = subagentSettledIsFailure(event.data) ? 'failed' : 'done'
+        const nextSeats = settledChildId === ''
+          ? state.seats
+          : updateSeatStatus(state.seats, [settledChildId], settledStatus)
+        const nextCatalogMeta = settledChildId === ''
+          ? state.catalogMeta
+          : removeCatalogMeta(state.catalogMeta, settledChildId)
+        const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
+        if (
+          nextSignoffs === state.pendingSignoffIds
+          && nextDelegations === state.activeDelegationIds
+          && nextSeats === state.seats
+          && nextCatalogMeta === state.catalogMeta
+          && nextSince === state.activeSince
+        ) {
+          return state
+        }
+        return withOptionalActiveSince({
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs,
           activeDelegationIds: nextDelegations,
-        }
+          catalogMeta: nextCatalogMeta,
+          seats: nextSeats,
+        }, nextSince)
       }
       case 'deliverables/presented':
         return {
@@ -458,14 +853,33 @@ export const companySessionPulseDefinition = {
         // 保留可跨 turn 存活的定时 q:*、后台 child:*/member:* 与已确认后台启动的 bgwf:*。
         const nextSignoffs = state.pendingSignoffIds.filter(entry => !entry.startsWith('apr:'))
         const nextDelegations = state.activeDelegationIds.filter(entry => !entry.startsWith('call:') && !entry.startsWith('wf:'))
-        return {
+        const liveBgWorkflowIds = new Set(
+          nextDelegations.filter(entry => entry.startsWith('bgwf:')).map(entry => entry.slice('bgwf:'.length)),
+        )
+        const liveBgChildren = new Set(
+          state.workflowChildren.filter(entry => liveBgWorkflowIds.has(entry.runId)).map(entry => entry.childId),
+        )
+        let seatsChanged = false
+        const nextSeats = state.seats.map((seat) => {
+          if (seat.status !== 'running') return seat
+          const stillActive = nextDelegations.includes(`child:${seat.id}`)
+            || nextDelegations.includes(`member:${seat.id}`)
+            || liveBgChildren.has(seat.id)
+          if (stillActive) return seat
+          seatsChanged = true
+          return { ...seat, status: 'done' as const }
+        })
+        const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
+        return withOptionalActiveSince({
           ...state,
           revision: state.revision + 1,
           pendingSignoffIds: nextSignoffs.length === state.pendingSignoffIds.length ? state.pendingSignoffIds : nextSignoffs,
           activeDelegationIds: nextDelegations.length === state.activeDelegationIds.length ? state.activeDelegationIds : nextDelegations,
           bgCallIds: [],
+          pendingCalls: {},
+          seats: seatsChanged ? nextSeats : state.seats,
           ...(kind === undefined ? {} : { lastTurnEnd: kind }),
-        }
+        }, nextSince)
       }
       default:
         return state
@@ -481,9 +895,11 @@ export const companySessionPulseDefinition = {
       signoffCount: state.signoffCount,
       presentedCount: state.presentedCount,
       ...(state.lastTurnEnd === undefined ? {} : { lastTurnEnd: state.lastTurnEnd }),
+      ...(state.seats.length === 0 ? {} : { seats: state.seats }),
+      ...(state.activeSince === undefined ? {} : { activeSince: state.activeSince }),
     }),
   },
-  stateVersion: 4,
+  stateVersion: 5,
 } as const
 
 /**

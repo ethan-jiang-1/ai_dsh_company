@@ -2,7 +2,8 @@
 
 > **读法**：修改浏览器端扩展架构、DSH 槽位注册、界面布局或样式约束时读。
 > 上游总纲 = [architecture.md](../architecture.md)；模块地图与能力导览 = [src/README](../../packages/company-pack/src/README.md)；
-> 实施决策 = [v65-layer0-purification](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md) ·
+> 实施决策 = [v65-live-desk](../../notes/implemented/feature/2026-12-06-v65-slice2-spatial-orthogonality-and-live-matter-desk.md) ·
+> [v65-layer0-purification](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md) ·
 > [curated-preset-picker](../../notes/implemented/feature/2026-12-06-curated-role-preset-picker.md) ·
 > [manager-friendly-ux](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md) ·
 > [hero-headline](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
@@ -21,10 +22,10 @@
 
 ## 2. 4 幕渐进式原生扩展面
 
-- **0s · Hero、净化与选角**：`sidebar.brand.*`/`hero.brand.mark` 统一品牌，`hero.options` 留白；`cordis.patch.yml` 关 21 行工程面并设 `ui-chat` 紧凑；`ux/surface-purification.ts` `priority: -1` 遮蔽 4 项工程入口；`preset-picker/` `shadow-default-only` 独占设置页并分组展示 CEO 与 5 高管。
-- **10s · 主对话流**：`company-user-text.tsx` 渲染 `@role`/`REQ-###`；`TeamToolCard`（`priority: -1`）降噪；`signoff-card.tsx` 承接 `request_signoff`；`company-turn-tail.tsx` 仅实质回合渲染；`input.left` 按需显形。
-- **30s · 右栏与左栏**：`company-tab-registration.ts` 注册 `ops`/`archive` 并回归原生 `GuideBody`；`company-resources.tsx` 注册 `company-motion://`/`company-role://`；`RoleBadge` + `session-chrome` 普通 CEO 留白、非 CEO 保标、推进/成品亮信号；`document.actions` 守 `deliverables/**/final.md`。
-- **60s · 总部 HQ**：`company-hq.tsx` 注册 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），首屏置顶待拍板与推进/成品 → 高管直聊墙 → 折叠示例，内嵌档案、策略与培养工坊。
+- **0s · Hero/净化/选角**：`brand.*` 统一品牌，`hero.options` 留白；`cordis.patch.yml` 关 21 行工程面并设 `ui-chat` 紧凑；`surface-purification.ts` `priority: -1` 遮蔽 4 入口；`preset-picker/` `shadow-default-only` 独占设置页并分组 6 高管。
+- **10s · 主对话流**：`company-user-text.tsx` 染 `@role`/`REQ-###`；`DelegationCard`/`TeamToolCard` 收 1 行胶囊；`huddle-ribbon.tsx` 在 `input.dock` 呈互斥 32px 丝带（右栏展开退让）；`signoff-card.tsx` 承 `request_signoff`；`turn-tail` 仅实质回合显形。
+- **30s · 右栏与左栏**：`live-matter-desk.tsx` 单纵轴「本案现场」（卡点/席位分可直聊与只读/边跑边读/折叠依赖）+ `ArchiveHubTab`；`company-guide.tsx` 经 `tab.guide` chain 呈「今日案头」；`company-resources.tsx` 挂自定义 URI；`RoleBadge` + `session-chrome` 静默常态。
+- **60s · 总部 HQ**：`company-hq.tsx` 挂 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），待拍板与重点事项置顶 → 高管墙 → 折叠示例，内嵌档案、策略与工坊。
 
 ## 3. 安全红线、平台红区外挂登记与设计语言守卫
 

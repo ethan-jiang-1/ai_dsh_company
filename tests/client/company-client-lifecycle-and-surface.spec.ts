@@ -79,7 +79,11 @@ const PRESERVED_UPSTREAM_UI_PACKAGES = [
 ] as const
 
 interface StoredSlotEntry {
-  readonly options: { readonly key?: string; readonly id?: string }
+  readonly options: {
+    readonly key?: string
+    readonly id?: string
+  }
+  readonly inject?: (() => Record<string, unknown>) | undefined
   readonly locale?: string | undefined
 }
 
@@ -122,6 +126,8 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     heroBrandMark: slots.entries('conversation.hero.brand.mark').filter(e => e.locale === COMPANY_NS).length,
     toastOverlay: countByIds('shell.overlay', [S1_CLIENT_SURFACE_IDS.toastOverlay]),
     headerAttention: countByIds('conversation.session.header.utilities', [S1_CLIENT_SURFACE_IDS.headerAttention]),
+    huddleRibbon: countByIds('conversation.input.dock', [S1_CLIENT_SURFACE_IDS.huddleRibbon]),
+    guideChain: slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS).length,
     // Upstream details-toolview also registers TEAM_TOOL_KEYS at priority 0 without locale:'company';
     // filter by COMPANY_NS so we measure exclusively company-pack's registrations.
     toolCards: slots.entries('tool.call.toolview').filter(
@@ -153,7 +159,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
   })
 
   clientTest('full HMR unload leaves zero company slots, tabs, styles, heartbeats, or protocols and reloads cleanly', async ({ mock, start }) => {
-    mock.load({ unary: { 'workspaceFiles/read': ok({ ok: true, value: { text: '' } }) } })
+    const sampleCatalog = JSON.stringify({ schema: 1, generatedAt: '2026-12-06T00:00:00Z', entries: [] })
+    mock.load({ unary: { 'workspaceFiles/read': ok({ text: sampleCatalog, eof: true }) } })
     const client = await start()
 
     const loaderNames = [...client.ctx.loader.entries()].map(e => e.options.name)
@@ -163,6 +170,14 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
 
     const slots = client.ctx.get('slots') as SlotsLike
     const tabs = client.ctx.get('sidebarRightTabs') as TabsLike
+    // Prove Today's Desk readCatalog uses properly injected remote.workspaceFiles/remote.session in real Cordis (no proxy throw).
+    const guideEntry = slots.entries('sidebar.right.tab.guide').find(e => e.locale === COMPANY_NS)
+    expect(guideEntry?.inject).toBeTypeOf('function')
+    const guideInjected = guideEntry!.inject!() as {
+      readonly readCatalog?: (sid: string, signal: AbortSignal) => Promise<{ readonly ok: boolean; readonly text?: string; readonly eof?: boolean }>
+    }
+    const readRes = await guideInjected.readCatalog!('s-real-cordis', new AbortController().signal)
+    expect(readRes).toEqual({ ok: true, text: sampleCatalog, eof: true })
     const beforeCounts = companySlotCounts(slots)
     const beforeTabs = tabs.entries().map(t => t.id).filter(id => id.startsWith('dsh-company-pack/'))
     expect(beforeTabs).toEqual(['dsh-company-pack/ops', 'dsh-company-pack/archive', MOTION_TAB_ID, ROLE_TAB_ID])
@@ -222,6 +237,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
         'sidebar.right.tab.guide.entry': { kind: 'keyed', scope: 'global' },
         'sidebar.right.tab.menu.item': { kind: 'multi', scope: 'global' },
         'conversation.input.left': { kind: 'multi', scope: 'global' },
+        'conversation.input.dock': { kind: 'multi', scope: 'global' },
+        'sidebar.right.tab.guide': { kind: 'chain', scope: 'global' },
         'tool.call.toolview': { kind: 'keyed', scope: 'global' },
         'sidebar.brand.mark': { kind: 'single', scope: 'global' },
         'sidebar.brand.name': { kind: 'single', scope: 'global' },

@@ -972,6 +972,9 @@ try {
         '.wk-hub-bar [role="tab"]',
         '.wk-hub-body button',
         '.wk-hub-body h1, .wk-hub-body h2, .wk-hub-body h3, .wk-hub-body p, .wk-hub-body span, .wk-hub-body a',
+        '.wk-ops-head span, .wk-ops-head div, .wk-ops-details-summary',
+        '.wk-huddle-ribbon span, .wk-huddle-ribbon button',
+        '.wk-guide-hub button, .wk-guide-hub span, .wk-guide-hub div',
         '.wk-hq-header button, .wk-hq-body button, .wk-hq-body span, .wk-hq-body p, .wk-hq-body h1, .wk-hq-body h2',
         '.wk-panel-title, .wk-panel-refresh, .wk-empty, .wk-error, .wk-meta',
         '[data-company-role-chip], [data-company-req-chip]',
@@ -1705,7 +1708,7 @@ try {
         layoutFailures.push(`layer0-slash-menu: leaked engineering commands/skills ${JSON.stringify(slashMenuAudit.leaked)}`);
       }
 
-      // Active chat + right sidebar open (War Room) geometry, E2E selector heartbeat, dual-theme WCAG contrast & golden shot
+      // Active chat + right sidebar open (Single-axis Live Matter Desk OpsHub + ArchiveHub) geometry, E2E selector heartbeat, dual-theme WCAG contrast & golden shot
       await handle.setViewport(1440, 900);
       await applyTheme('light');
       await setRightSidebar(true);
@@ -1716,36 +1719,46 @@ try {
       for (const hubVp of [{ label: '1440x900', width: 1440, height: 900 }, { label: '1024x800', width: 1024, height: 800 }]) {
         await handle.setViewport(hubVp.width, hubVp.height);
         await sleep(150);
-        const hubBar = await measureHubBar();
-        const stripInfo = await evaluate(`(() => {
+        const opsAudit = await evaluate(`(() => {
+          const hub = document.querySelector('[data-company-hub="ops"]');
           const strip = document.querySelector('[data-dockkit-strip-tabs]');
-          if (strip === null) return { present: false, minChipWidth: 0, chipCount: 0 };
-          const chips = [...strip.querySelectorAll('[data-dockkit-tab]')].map(el => Math.round(el.getBoundingClientRect().width)).filter(w => w > 0);
-          const hubSegments = document.querySelector('.wk-hub-bar [role="tablist"]');
-          let deltaLeft = null;
-          if (hubSegments !== null) {
-            const active = hubSegments.querySelector('[aria-selected="true"]') ?? hubSegments.querySelector('[aria-checked="true"]');
-            const ind = hubSegments.querySelector('[class*="indicator"]');
-            if (active && ind) deltaLeft = Math.round(Math.abs(ind.getBoundingClientRect().left - active.getBoundingClientRect().left));
-          }
-          return { present: true, chipCount: chips.length, minChipWidth: chips.length > 0 ? Math.min(...chips) : 0, deltaLeft };
+          const chips = strip ? [...strip.querySelectorAll('[data-dockkit-tab]')].map(el => Math.round(el.getBoundingClientRect().width)).filter(w => w > 0) : [];
+          return {
+            present: hub !== null,
+            singleAxis: hub?.getAttribute('data-ops-layout') === 'single-axis',
+            subTabCount: hub ? hub.querySelectorAll('[role="tab"]').length : -1,
+            hasStatus: hub?.querySelector('[data-ops-section="status"]') !== null,
+            hasBlockers: hub?.querySelector('[data-ops-section="blockers"]') !== null,
+            hasSeats: hub?.querySelector('[data-ops-section="seats"]') !== null,
+            hasDrafts: hub?.querySelector('[data-ops-section="drafts"]') !== null,
+            hasDetails: hub?.querySelector('[data-ops-details="tasks-dag"]') !== null,
+            docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+            ribbonLeakedWhileExpanded: document.querySelector('[data-company-huddle-ribbon]') !== null,
+            strip: {
+              present: strip !== null,
+              chipCount: chips.length,
+              minChipWidth: chips.length > 0 ? Math.min(...chips) : 0,
+            },
+          };
         })()`);
-        if (stripInfo?.present === true) vendorHooks.dockkitStripTabs = true;
-        layoutChecks.push({ surface: 'hub-bar', viewport: hubVp.label, theme: 'light', ...hubBar, strip: stripInfo });
-        if (hubBar?.present !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing [data-company-hub]`);
-        if ((hubBar?.barHeight ?? 0) < 40) layoutFailures.push(`hub-bar ${hubVp.label}: barHeight=${String(hubBar?.barHeight)} < 40 (collapsed)`);
-        if (hubBar?.barFlexShrink !== '0') layoutFailures.push(`hub-bar ${hubVp.label}: flex-shrink=${String(hubBar?.barFlexShrink)}`);
-        if ((hubBar?.bodyGap ?? 0) < 0) layoutFailures.push(`hub-bar ${hubVp.label}: body overlaps bar (gap=${String(hubBar?.bodyGap)})`);
-        if (hubBar?.hasScrollWrap !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing .wk-tablist-scroll`);
-        if (hubBar?.tabsOverflowX === 'auto') layoutFailures.push(`hub-bar ${hubVp.label}: tablist owns horizontal scrolling`);
-        if ((hubBar?.minTabHeight ?? 0) < 24) layoutFailures.push(`hub-bar ${hubVp.label}: tab height=${String(hubBar?.minTabHeight)} < 24`);
-        if (hubBar?.docOverflow === true) layoutFailures.push(`hub-bar ${hubVp.label}: docOverflow`);
-        if (stripInfo?.present !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing vendor [data-dockkit-strip-tabs]`);
-        if ((stripInfo?.chipCount ?? 0) > 0 && (stripInfo?.minChipWidth ?? 0) < 24) {
-          layoutFailures.push(`hub-bar ${hubVp.label}: strip chip crushed minChipWidth=${String(stripInfo?.minChipWidth)} < 24`);
+        if (opsAudit?.strip?.present === true) vendorHooks.dockkitStripTabs = true;
+        layoutChecks.push({ surface: 'ops-live-desk', viewport: hubVp.label, theme: 'light', ...(opsAudit ?? {}) });
+        if (opsAudit?.present !== true || opsAudit?.singleAxis !== true) {
+          layoutFailures.push(`ops-live-desk ${hubVp.label}: missing single-axis [data-company-hub="ops"]`);
         }
-        if (stripInfo?.deltaLeft !== null && stripInfo.deltaLeft > 8) {
-          layoutFailures.push(`hub-bar ${hubVp.label}: SegmentedControl indicator deltaLeft=${String(stripInfo.deltaLeft)} > 8`);
+        if (opsAudit?.subTabCount !== 0) {
+          layoutFailures.push(`ops-live-desk ${hubVp.label}: expected 0 sub-tabs in single-axis OpsHub, got ${String(opsAudit?.subTabCount)}`);
+        }
+        if (!opsAudit?.hasStatus || !opsAudit?.hasBlockers || !opsAudit?.hasSeats || !opsAudit?.hasDrafts || !opsAudit?.hasDetails) {
+          layoutFailures.push(`ops-live-desk ${hubVp.label}: missing required live desk sections (${JSON.stringify(opsAudit)})`);
+        }
+        if (opsAudit?.ribbonLeakedWhileExpanded === true) {
+          layoutFailures.push(`ops-live-desk ${hubVp.label}: huddle ribbon remained visible while right sidebar expanded`);
+        }
+        if (opsAudit?.docOverflow === true) layoutFailures.push(`ops-live-desk ${hubVp.label}: docOverflow`);
+        if (opsAudit?.strip?.present !== true) layoutFailures.push(`ops-live-desk ${hubVp.label}: missing vendor [data-dockkit-strip-tabs]`);
+        if ((opsAudit?.strip?.chipCount ?? 0) > 0 && (opsAudit?.strip?.minChipWidth ?? 0) < 24) {
+          layoutFailures.push(`ops-live-desk ${hubVp.label}: strip chip crushed minChipWidth=${String(opsAudit?.strip?.minChipWidth)} < 24`);
         }
       }
       await handle.setViewport(1440, 900);
@@ -1756,39 +1769,31 @@ try {
         layoutFailures.push(`active-chat-rightbar 1440x900 light: chatHeightRatio=${String(activeWithRight?.chatHeightRatio)} < 0.65`);
       }
 
-      // E2E selector heartbeat (prevents silent BUG-538 selector rot in attention-e2e / OpsHub -> Attention/Inbox tab)
+      // E2E selector heartbeat: single-axis OpsHub renders AttentionTab inline under [data-ops-section="blockers"] + collapsible tasks/DAG <details>
       const selectorHeartbeat = await evaluate(`(() => {
-        const todoTab = [...document.querySelectorAll('[role="tab"]')].find(el => /^(待办|Inbox|Attention)/i.test((el.textContent ?? '').trim()));
-        if (!todoTab) return { ok: false, stage: 'missing-attention-tab' };
-        todoTab.click();
-        return {
-          ok: true,
-          label: (todoTab.textContent ?? '').trim(),
-          controls: todoTab.getAttribute('aria-controls') ?? '',
-        };
+        const blockers = document.querySelector('[data-company-hub="ops"] [data-ops-section="blockers"]');
+        if (!blockers) return { ok: false, stage: 'missing-blockers-section' };
+        const hasAttention = blockers.querySelector('.wk-activity-block, ul[aria-label*="待办"], ul[aria-label*="Waiting"], .wk-empty, .wk-pane') !== null;
+        const details = document.querySelector('[data-ops-details="tasks-dag"]');
+        let detailsExpanded = false;
+        let detailsOverflow = false;
+        if (details instanceof HTMLDetailsElement) {
+          const summary = details.querySelector('summary');
+          if (summary instanceof HTMLElement) summary.click();
+          detailsExpanded = details.open;
+          detailsOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+        }
+        return { ok: hasAttention, hasAttention, detailsExpanded, detailsOverflow };
       })()`);
-      if (selectorHeartbeat?.ok === true) {
-        await waitForCondition(`(() => {
-          const tab = [...document.querySelectorAll('[role="tab"]')].find(el => /^(待办|Inbox|Attention)/i.test((el.textContent ?? '').trim()));
-          return tab?.getAttribute('aria-selected') === 'true' && document.querySelector('.wk-activity-block') !== null;
-        })()`, 2000, 80);
-      }
-      const attentionPanelReady = await evaluate(`(() => {
-        const tab = [...document.querySelectorAll('[role="tab"]')].find(el => /^(待办|Inbox|Attention)/i.test((el.textContent ?? '').trim()));
-        const selected = tab?.getAttribute('aria-selected') === 'true';
-        const controlsId = tab?.getAttribute('aria-controls') ?? '';
-        const panel = controlsId ? document.getElementById(controlsId) : document.querySelector('[data-company-hub="ops"]');
-        const hasActivity = panel !== null && panel.querySelector('.wk-activity-block, ul[aria-label*="待办"], ul[aria-label*="Waiting"]') !== null;
-        return selected && hasActivity;
-      })()`) === true;
-      layoutChecks.push({ surface: 'e2e-selector-heartbeat', ...(selectorHeartbeat ?? { ok: false }), attentionPanelReady });
+      layoutChecks.push({ surface: 'e2e-selector-heartbeat', ...(selectorHeartbeat ?? { ok: false }) });
       if (selectorHeartbeat?.ok !== true) {
-        layoutFailures.push(`e2e-selector-heartbeat: missing OpsHub role="tab" Attention (${String(selectorHeartbeat?.stage ?? 'unknown')})`);
-      } else if (!attentionPanelReady) {
-        layoutFailures.push('e2e-selector-heartbeat: clicked Attention role="tab" but tabpanel did not activate AttentionTab content');
+        layoutFailures.push(`e2e-selector-heartbeat: inline AttentionTab missing in OpsHub (${JSON.stringify(selectorHeartbeat)})`);
+      }
+      if (selectorHeartbeat?.detailsExpanded !== true || selectorHeartbeat?.detailsOverflow === true) {
+        layoutFailures.push(`e2e-selector-heartbeat: collapsible tasks/DAG details failed (${JSON.stringify(selectorHeartbeat)})`);
       }
 
-      // Hit-test + click traversal across OpsHub and ArchiveHub sub-tabs (verifies 15 seeded deliverables render without horizontal overflow)
+      // Hit-test + click traversal + hub-bar geometry audit on ArchiveHub sub-tabs (verifies 15 seeded deliverables render without horizontal overflow)
       const traverseHubTabs = async (hubName) => {
         const tabCount = await evaluate(`document.querySelectorAll('.wk-hub-bar [role="tab"]').length`);
         const results = [];
@@ -1827,10 +1832,24 @@ try {
           if (r.docOverflow) layoutFailures.push(`hub-subtabs-${hubName} "${r.label}": docOverflow`);
         }
       };
-      await traverseHubTabs('ops');
       if (tabs.length > 1) {
         await openCompanyTab(tabs[1].title, { direct: true });
         await waitForCondition(`document.querySelector('[data-company-hub="archive"]') !== null`, 2000, 60);
+        for (const hubVp of [{ label: '1440x900', width: 1440, height: 900 }, { label: '1024x800', width: 1024, height: 800 }]) {
+          await handle.setViewport(hubVp.width, hubVp.height);
+          await sleep(150);
+          const hubBar = await measureHubBar();
+          layoutChecks.push({ surface: 'hub-bar', viewport: hubVp.label, theme: 'light', ...hubBar });
+          if (hubBar?.present !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing [data-company-hub]`);
+          if ((hubBar?.barHeight ?? 0) < 40) layoutFailures.push(`hub-bar ${hubVp.label}: barHeight=${String(hubBar?.barHeight)} < 40 (collapsed)`);
+          if (hubBar?.barFlexShrink !== '0') layoutFailures.push(`hub-bar ${hubVp.label}: flex-shrink=${String(hubBar?.barFlexShrink)}`);
+          if ((hubBar?.bodyGap ?? 0) < 0) layoutFailures.push(`hub-bar ${hubVp.label}: body overlaps bar (gap=${String(hubBar?.bodyGap)})`);
+          if (hubBar?.hasScrollWrap !== true) layoutFailures.push(`hub-bar ${hubVp.label}: missing .wk-tablist-scroll`);
+          if (hubBar?.tabsOverflowX === 'auto') layoutFailures.push(`hub-bar ${hubVp.label}: tablist owns horizontal scrolling`);
+          if ((hubBar?.minTabHeight ?? 0) < 24) layoutFailures.push(`hub-bar ${hubVp.label}: tab height=${String(hubBar?.minTabHeight)} < 24`);
+          if (hubBar?.docOverflow === true) layoutFailures.push(`hub-bar ${hubVp.label}: docOverflow`);
+        }
+        await handle.setViewport(1440, 900);
         await traverseHubTabs('archive');
         await openCompanyTab(tabs[0].title, { direct: true });
         await waitForCondition(`document.querySelector('[data-company-hub="ops"]') !== null`, 2000, 60);

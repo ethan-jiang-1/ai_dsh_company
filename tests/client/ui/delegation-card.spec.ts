@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DelegationCard, delegationCardModel } from '../../../packages/company-pack/src/client/ui/DelegationCard.tsx'
+import { DelegationCard, delegationCardModel, formatCompactDuration } from '../../../packages/company-pack/src/client/ui/DelegationCard.tsx'
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 
 /**
@@ -103,5 +103,21 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
     } as unknown as CardProps))
     expect(html).toContain('VP-Eng · Engineering')
     expect(html).not.toContain('研发')
+  })
+
+  it('V6.5 Slice 2：默认收敛为 1 行事件胶囊（data-delegation-capsule="compact"）并在 settled 耗时 >=1s 时展示紧凑时长', () => {
+    const props: CardProps = {
+      toolName: 'vp_eng',
+      block: settled(BRIEF, '结论：可行。', { callTime: 1_000, time: 136_000 }),
+      inspect: () => {},
+      t,
+    } as CardProps
+    const html = renderToStaticMarkup(createElement(DelegationCard, props))
+    expect(html).toContain('data-delegation-capsule="compact"')
+    expect(html).toContain('2m15s')
+    expect(html).not.toContain('data-role="delegation-result"')
+    expect(formatCompactDuration(500)).toBeNull()
+    expect(formatCompactDuration(12_000)).toBe('12s')
+    expect(formatCompactDuration(135_000)).toBe('2m15s')
   })
 })

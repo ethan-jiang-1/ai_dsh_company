@@ -5,11 +5,14 @@ import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 import type { SidebarRightGuideBox } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
-import { zh, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
+import { zh, en, type CompanyKey } from '../../../packages/company-pack/src/client/locales.ts'
 import {
   CompanyGuideHub,
   partitionGuideEntries,
+  selectRecentDeliverables,
+  selectRecentDeliverablesWithMeta,
 } from '../../../packages/company-pack/src/client/ux/company-guide.tsx'
+import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -121,6 +124,100 @@ describe('Wave S2 CompanyGuideHub', () => {
     expect(host.querySelector('[data-custom-icon="1"]')).not.toBeNull()
     expect(host.textContent).not.toContain(zh['guide.upstreamSection'])
     expect(host.querySelector('[data-sidebar-right-guide-entry="files"]')).toBeNull()
+
+    act(() => { root.unmount() })
+    host.remove()
+  })
+
+  it('V6.5 Slice 2 Today\'s Desk: shows Day 0 soft prompt, pending decisions callout, recent deliverables (fail-closed on eof:false), and hides company semantics in standard sessions', async () => {
+    const openTab = vi.fn()
+    const openSplit = vi.fn()
+    const openHq = vi.fn()
+    const openFinal = vi.fn()
+    const catalogJson = JSON.stringify({
+      schema: 1,
+      generatedAt: '2026-12-06T00:00:00Z',
+      entries: [
+        { dir: 'd/m-null', path: '.dsh-company/deliverables/m-null/final.md', root: '.dsh-company/deliverables', slug: 'draft-null', kickoff: '2026-12-05', type: 'decision', result: 'open', summary: 'Null presented', ledgered: false, presented: null, metaProblem: null },
+        { dir: 'd/m-false', path: '.dsh-company/deliverables/m-false/final.md', root: '.dsh-company/deliverables', slug: 'draft-false', kickoff: '2026-12-04', type: 'decision', result: 'open', summary: 'False presented', ledgered: false, presented: false, metaProblem: null },
+        { dir: 'd/m-1', path: '.dsh-company/deliverables/m-1/final.md', root: '.dsh-company/deliverables', slug: 'pricing-v2', kickoff: '2026-12-06', type: 'decision', result: 'go', summary: 'Adopt tiered pricing', ledgered: true, presented: true, metaProblem: null },
+        { bad: 'invalid-entry' },
+      ],
+    })
+    // Strict weak ordering across presented: true / null / false and skipped preservation
+    const selectedMeta = selectRecentDeliverablesWithMeta(catalogJson, 3)
+    expect(selectedMeta.items.map(e => e.slug)).toEqual(['pricing-v2', 'draft-null', 'draft-false'])
+    expect(selectedMeta.skipped).toBe(1)
+    expect(selectRecentDeliverables(catalogJson, 3).map(e => e.slug)).toEqual(['pricing-v2', 'draft-null', 'draft-false'])
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    const propsBase = {
+      sessionId: 's-ceo-1',
+      useSessions: (sel: (s: { readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }> }) => unknown) =>
+        sel({ projectionsBySession: { 's-ceo-1': { values: { agentPreset: 'ceo' } } } }),
+      useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab } } }),
+      useGuideEntries: (sel: (items: readonly SidebarRightGuideBox[]) => unknown) => sel(SAMPLE_ENTRIES),
+      useAttentionItems: (sel: (items: readonly { readonly kind: 'approval' }[]) => unknown) => sel([{ kind: 'approval' }]),
+      useIdentity: (sel: (id: { readonly company: string; readonly productName: string; readonly productType: string; readonly timeZone: string; readonly sample: boolean }) => unknown) =>
+        sel({ company: 'Dream Team (sample)', productName: '', productType: 'business-software', timeZone: 'Asia/Shanghai', sample: true }),
+      openSplit,
+      openHq,
+      openFinal,
+      readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogJson, eof: true })),
+      t: ((key: CompanyKey, params?: Record<string, string | number>) => {
+        const raw = en[key]
+        return params === undefined ? raw : raw.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
+      }) as ComponentProps<typeof CompanyGuideHub>['t'],
+    } as ComponentProps<typeof CompanyGuideHub>
+
+    await act(async () => { root.render(createElement(CompanyGuideHub, propsBase)) })
+    await act(async () => { await Promise.resolve() })
+
+    expect(host.querySelector('[data-guide-surface="todays-desk"]')).not.toBeNull()
+    expect(host.querySelector('[data-guide-pending]')).not.toBeNull()
+    expect(host.querySelector('[data-guide-day0]')).not.toBeNull()
+    expect(host.querySelector('[data-guide-deliverables]')?.textContent).toContain('pricing-v2')
+    expect(host.querySelector('[data-guide-deliverables-skipped="1"]')).not.toBeNull()
+    expect(host.querySelector('[data-guide-raw-files]')?.textContent).toContain(en['guide.rawFilesLink'])
+    assertEnglishUiClean(host.querySelector('[data-guide-day0]')?.textContent ?? '', 'Guide Day 0 en')
+    assertEnglishUiClean(host.querySelector('[data-guide-pending]')?.textContent ?? '', 'Guide pending en')
+
+    const day0Btn = host.querySelector('[data-guide-day0] button') as HTMLButtonElement | null
+    await act(async () => { day0Btn?.click() })
+    expect(openHq).toHaveBeenCalledWith('strategy')
+
+    const delivBtn = host.querySelector('.wk-guide-deliverable-row') as HTMLButtonElement | null
+    await act(async () => { delivBtn?.click() })
+    expect(openFinal).toHaveBeenCalledWith('s-ceo-1', '.dsh-company/deliverables/m-1/final.md')
+
+    // Explicit fail-closed on eof: false (truncated catalog must not render deliverables list)
+    const truncatedProps = {
+      ...propsBase,
+      sessionId: 's-ceo-eof',
+      useSessions: (sel: (s: { readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }> }) => unknown) =>
+        sel({ projectionsBySession: { 's-ceo-eof': { values: { agentPreset: 'ceo' } } } }),
+      readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogJson, eof: false })),
+    } as ComponentProps<typeof CompanyGuideHub>
+    await act(async () => { root.render(createElement(CompanyGuideHub, truncatedProps)) })
+    await act(async () => { await Promise.resolve() })
+    expect(host.querySelector('[data-guide-deliverables]')).toBeNull()
+
+    // Non-company standard session: neutral upstream tools only, zero company desk leakage
+    const stdProps = {
+      ...propsBase,
+      sessionId: 's-std-1',
+      useSessions: (sel: (s: { readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }> }) => unknown) =>
+        sel({ projectionsBySession: { 's-std-1': { values: { agentPreset: 'standard' } } } }),
+    } as ComponentProps<typeof CompanyGuideHub>
+    await act(async () => { root.render(createElement(CompanyGuideHub, stdProps)) })
+    expect(host.querySelector('[data-guide-surface="todays-desk"]')).toBeNull()
+    expect(host.querySelector('[data-company-guide-neutral]')).not.toBeNull()
+    expect(host.querySelector('[data-guide-day0]')).toBeNull()
+    expect(host.querySelector('[data-sidebar-right-guide-entry="company-ops"]')).toBeNull()
+    expect(host.querySelector('[data-sidebar-right-guide-entry="files"]')).not.toBeNull()
 
     act(() => { root.unmount() })
     host.remove()

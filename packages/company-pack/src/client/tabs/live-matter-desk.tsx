@@ -1,0 +1,548 @@
+/**
+ * V6.5 Slice 2：单一纵轴「本案现场」右栏主视图（`OpsHubTab` 主体）。
+ *
+ * 取消 4 格横滚 `SegmentedControl`（在场/待办/看板/依赖），按老板 5 秒扫读心智收敛为单一纵轴：
+ * 1. 顶部关键状态与已用时长（`tabular-nums`）；
+ * 2. 当前卡点与待拍板（直嵌紧凑 `AttentionTab`，0 切换直达处理）；
+ * 3. 参与高管实时席位（合并 `agentTeam` + `delegationTree` + `companySessionPulse` v5 `seats`，
+ *    按真实 `mode` 诚实区分 `continuable`「推门直聊 ↗」与 `one-shot`「查看只读现场 ↗ + @role 转主会话」）；
+ * 4. 边跑边读（展示本案已落盘的过程草稿 `deliverables/<slug>/drafts/*.md`，点击抢先预览）；
+ * 5. 底部默认折叠 `<details>`「任务拆解、委派依赖与协作动态」（按需懒挂载既有 `BoardPanel`/`DagPanel`）。
+ */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { buildDelegationTree, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
+import type { PresenceRow } from '../../lib/presence/presence.ts'
+import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
+import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
+import { readCompanyPulse, type CompanySessionPulseSeatSnapshot } from '../data/workspace-text.ts'
+import { MAX_ACTIVITY, useCompanyData } from '../data/use-company-data.ts'
+import type { CompanyKey, CompanyT } from '../locales.ts'
+import { presenceRoleText, roleText } from '../roles.ts'
+import { ROLE_MARK } from '../ui/RoleBadge.tsx'
+import { formatElapsedTimer } from '../ux/huddle-ribbon.tsx'
+import { AttentionTab } from './AttentionTab.tsx'
+import { BoardPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from './company-panels.tsx'
+import { DelegationFlowPanel } from './DelegationFlowPanel.tsx'
+import { boardRoleLabel, isFloatingPaneInfo } from './company-tabs.tsx'
+import type { OpsHubTabProps } from './company-hub-tabs.tsx'
+import type { HubSubViewState } from './hub-subview-store.ts'
+
+export interface LiveExecutiveSeat {
+  readonly id: string
+  readonly roleId: RoleId | null
+  readonly displayName: string
+  readonly status: 'running' | 'done' | 'failed'
+  readonly mode: 'continuable' | 'one-shot' | 'unknown'
+  readonly task: string | null
+  readonly childSessionId: string | null
+  readonly parentId: string | null
+}
+
+export interface LiveDraftEntry {
+  readonly path: string
+  readonly slug: string
+  readonly fileName: string
+}
+
+/** 对齐上游 `vendor/dsh` `WorkspaceDirectoryEntry` 真实 wire 形态（仅 `type: 'file' | 'directory' | 'other'`）。 */
+export interface WorkspaceListEntryLike {
+  readonly name: string
+  readonly type: 'file' | 'directory' | 'other'
+  readonly size?: number
+}
+
+export interface LiveDraftsWorkspaceFilesFace {
+  list(sessionId: SessionId, path: string, signal: AbortSignal): Promise<
+    | { readonly ok: true; readonly value: { readonly entries?: readonly WorkspaceListEntryLike[] } }
+    | { readonly ok: false }
+  >
+}
+
+const MAX_DRAFT_MOTION_DIRS = 3
+const MAX_DRAFT_ITEMS = 8
+
+/** 列出近期动议目录里已落盘的过程草稿（`.dsh-company/deliverables/<slug>/drafts/*.md`）。 */
+export async function listRecentMotionDrafts(
+  workspaceFiles: LiveDraftsWorkspaceFilesFace,
+  leadOf: (sessionId: SessionId) => SessionId,
+  sessionId: SessionId,
+  signal: AbortSignal,
+): Promise<readonly LiveDraftEntry[]> {
+  const leadId = leadOf(sessionId)
+  const rootRes = await workspaceFiles.list(leadId, RUN_BUNDLE_PATHS.deliverables, signal)
+  if (!rootRes.ok || signal.aborted) return []
+  const dirNames = (rootRes.value.entries ?? [])
+    .filter(entry => entry.type === 'directory')
+    .map(entry => entry.name)
+    .filter(name => name !== '' && !name.startsWith('.') && name !== 'archive')
+    .sort((a, b) => b.localeCompare(a))
+    .slice(0, MAX_DRAFT_MOTION_DIRS)
+
+  const drafts: LiveDraftEntry[] = []
+  for (const slug of dirNames) {
+    if (signal.aborted || drafts.length >= MAX_DRAFT_ITEMS) break
+    const draftsDir = `${RUN_BUNDLE_PATHS.deliverables}/${slug}/drafts`
+    try {
+      const listRes = await workspaceFiles.list(leadId, draftsDir, signal)
+      if (!listRes.ok || signal.aborted) continue
+      const files = (listRes.value.entries ?? [])
+        .filter(entry => entry.type === 'file')
+        .map(entry => entry.name)
+        .filter(name => name.endsWith('.md') && !name.startsWith('.'))
+        .sort((a, b) => a.localeCompare(b))
+      for (const fileName of files) {
+        if (drafts.length >= MAX_DRAFT_ITEMS) break
+        drafts.push({ path: `${draftsDir}/${fileName}`, slug, fileName })
+      }
+    } catch {
+      // intentional-fallback: 动议尚未建立 drafts/ 目录时跳过，不阻塞其余草稿展示。
+    }
+  }
+  return drafts
+}
+
+export interface MainComposerControlLike {
+  readonly state: { readonly getSnapshot: () => { readonly draft: string } }
+  readonly setDraft: (draft: string) => void
+  readonly focus: () => void
+}
+
+/** 从右栏一次性高管席位转回主会话输入框并预填 `@<roleId> `（含跨子会话切回主视图与前缀去重）。 */
+export function relayMentionToMain(deps: {
+  readonly sessionId: SessionId
+  readonly roleId: RoleId
+  readonly leadOf: (sessionId: SessionId) => SessionId
+  readonly openLead?: ((leadId: SessionId) => void) | undefined
+  readonly composerFor: (leadId: SessionId) => MainComposerControlLike | undefined
+}): boolean {
+  const leadId = deps.leadOf(deps.sessionId)
+  if (deps.sessionId !== leadId) {
+    deps.openLead?.(leadId)
+  }
+  const control = deps.composerFor(leadId)
+  if (control === undefined) return false
+  const mention = `@${deps.roleId} `
+  const current = control.state.getSnapshot().draft
+  if (!current.startsWith(mention)) {
+    control.setDraft(current.trim() === '' ? mention : `${mention}${current}`)
+  }
+  control.focus()
+  return true
+}
+
+function presenceStatusToSeat(status: PresenceRow['status']): 'running' | 'done' | 'failed' {
+  if (status === 'running' || status === 'provisioning') return 'running'
+  if (status === 'failed') return 'failed'
+  return 'done'
+}
+
+function toRoleIdOrNull(raw: string | undefined | null): RoleId | null {
+  if (typeof raw !== 'string') return null
+  const normalized = normalizeSeatRoleId(raw) ?? raw.trim().toLowerCase().replace(/_/g, '-')
+  return isRoleId(normalized) ? normalized : null
+}
+
+function normalizeSeatMode(mode: string | null | undefined): 'continuable' | 'one-shot' | 'unknown' {
+  if (mode === 'continuable' || mode === 'one-shot') return mode
+  return 'unknown'
+}
+
+/**
+ * 合并三路客观数据源（`agentTeam` 行、`delegationTree` 子会话节点、`companySessionPulse` v5 `seats`）
+ * 生成去重后的高管实时席位清单，按真实 `mode` 诚实区分 `continuable` 与 `one-shot`。
+ */
+export function mergeExecutiveSeats(input: {
+  readonly rows: readonly PresenceRow[]
+  readonly treeNodes: readonly {
+    readonly id: string
+    readonly parentId: string | null
+    readonly depth: number
+    readonly preset?: string | null
+    readonly label: string
+    readonly mode: string | null
+    readonly status?: 'running' | 'inactive' | 'unknown'
+    readonly terminal?: 'completed' | 'failed' | 'interrupted' | 'aborted' | 'max-tokens' | 'refusal' | 'lost' | 'unavailable'
+    readonly missing?: boolean
+  }[]
+  readonly pulseSeats: readonly CompanySessionPulseSeatSnapshot[]
+  readonly leadSessionId: string
+  readonly t: CompanyT
+}): readonly LiveExecutiveSeat[] {
+  const byKey = new Map<string, LiveExecutiveSeat>()
+  const treeById = new Map(input.treeNodes.map(node => [node.id, node]))
+
+  for (const row of input.rows) {
+    if (row.role === 'lead') continue
+    const roleId = toRoleIdOrNull(row.name)
+    const node = treeById.get(row.id)
+    byKey.set(row.id, {
+      id: row.id,
+      roleId,
+      displayName: roleId !== null ? roleText(roleId, 'label', input.t) : presenceRoleText(row, input.t),
+      status: presenceStatusToSeat(row.status),
+      mode: node?.mode === 'one-shot' ? 'one-shot' : 'continuable',
+      task: row.currentTasks !== null && row.currentTasks.length > 0 ? row.currentTasks[0] ?? null : null,
+      childSessionId: row.id,
+      parentId: node?.parentId ?? input.leadSessionId,
+    })
+  }
+
+  for (const seat of input.pulseSeats) {
+    const key = seat.childSessionId ?? seat.id
+    const existing = byKey.get(key)
+    const node = seat.childSessionId === undefined ? undefined : treeById.get(seat.childSessionId)
+    const roleId = existing?.roleId ?? toRoleIdOrNull(seat.roleId) ?? toRoleIdOrNull(node?.preset) ?? toRoleIdOrNull(seat.label)
+    const displayName = existing?.displayName
+      ?? (roleId !== null ? roleText(roleId, 'label', input.t) : (seat.label ?? node?.label ?? seat.id))
+    const nodeMode = normalizeSeatMode(node?.mode)
+    const mode = existing !== undefined && existing.mode !== 'unknown'
+      ? existing.mode
+      : (nodeMode !== 'unknown' ? nodeMode : seat.mode)
+    byKey.set(key, {
+      id: key,
+      roleId,
+      displayName,
+      status: existing?.status === 'running' ? 'running' : seat.status,
+      mode,
+      task: existing?.task ?? seat.label ?? null,
+      childSessionId: seat.childSessionId ?? existing?.childSessionId ?? null,
+      parentId: node?.parentId ?? existing?.parentId ?? input.leadSessionId,
+    })
+  }
+
+  for (const node of input.treeNodes) {
+    if (node.depth <= 0 || node.missing) continue
+    if (byKey.has(node.id)) continue
+    const roleId = toRoleIdOrNull(node.preset) ?? toRoleIdOrNull(node.label)
+    const fallbackStatus: LiveExecutiveSeat['status'] = node.status === 'running'
+      ? 'running'
+      : (node.terminal === 'failed' || node.terminal === 'aborted' || node.terminal === 'lost')
+        ? 'failed'
+        : 'done'
+    byKey.set(node.id, {
+      id: node.id,
+      roleId,
+      displayName: roleId !== null ? roleText(roleId, 'label', input.t) : node.label,
+      status: fallbackStatus,
+      mode: normalizeSeatMode(node.mode),
+      task: node.label !== '' && node.label !== node.id ? node.label : null,
+      childSessionId: node.id,
+      parentId: node.parentId ?? input.leadSessionId,
+    })
+  }
+
+  return Array.from(byKey.values())
+}
+
+function seatTone(status: LiveExecutiveSeat['status']): 'info' | 'success' | 'danger' {
+  if (status === 'running') return 'info'
+  if (status === 'failed') return 'danger'
+  return 'success'
+}
+
+function seatDot(status: LiveExecutiveSeat['status']): 'ongoing' | 'idle' | 'warning' {
+  if (status === 'running') return 'ongoing'
+  if (status === 'failed') return 'warning'
+  return 'idle'
+}
+
+/** 单一纵轴「本案现场」主面板（取代 4 格横滚子页签）。 */
+export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT }): ReactNode {
+  const {
+    t,
+    openSplit,
+    attention,
+    openSession,
+    openMemberAside,
+    relayToMain,
+    listDrafts,
+    openDraft,
+    pageHistory,
+    ...tabRest
+  } = props
+
+  const hubSection = props.useHubState((state: HubSubViewState) => state.ops)
+  const info = props.useTabInfo() as { readonly sidebar?: { readonly fullscreen?: boolean }; readonly panel?: { readonly id?: string } } | undefined
+  const fullscreen = info?.sidebar?.fullscreen === true
+  const floating = isFloatingPaneInfo(info)
+
+  const data = useCompanyData(tabRest, props.sessionId, props.useProjection, props.useSessions, { stream: true })
+  const byId = props.useSessions(state => state.byId as Readonly<Record<string, DelegationSessionSummaryLike>> | undefined)
+  const liveValues = props.useSessions(state => state.projectionsBySession[props.sessionId]?.values)
+  const summaryValues = props.useSessions(state => state.byId[props.sessionId]?.projectionValues)
+  const values = liveValues === undefined && summaryValues === undefined
+    ? undefined
+    : { ...summaryValues, ...liveValues }
+  const pulse = readCompanyPulse(values)
+  const leadSessionId = props.leadOf(props.sessionId)
+  const tree = useMemo(
+    () => buildDelegationTree(byId === undefined ? {} : { byId }, leadSessionId),
+    [byId, leadSessionId],
+  )
+
+  const seats = useMemo(() => mergeExecutiveSeats({
+    rows: data.rows,
+    treeNodes: tree.nodes,
+    pulseSeats: pulse?.seats ?? [],
+    leadSessionId,
+    t,
+  }), [data.rows, tree.nodes, pulse?.seats, leadSessionId, t])
+
+  const activeCount = seats.filter(seat => seat.status === 'running').length || (pulse?.activeDelegations ?? 0)
+  const doneCount = seats.filter(seat => seat.status === 'done').length
+  const activeSince = pulse?.activeSince
+
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (activeCount <= 0 || activeSince === undefined) return
+    setNowMs(Date.now())
+    const timer = setInterval(() => { setNowMs(Date.now()) }, 1000)
+    return () => { clearInterval(timer) }
+  }, [activeCount, activeSince])
+  const elapsedLabel = activeCount > 0 ? formatElapsedTimer(activeSince, nowMs) : null
+
+  const [drafts, setDrafts] = useState<readonly LiveDraftEntry[]>([])
+  const lastDraftSessionRef = useRef<SessionId | undefined>(undefined)
+  const pulseRev = pulse?.revision ?? 0
+  useEffect(() => {
+    if (lastDraftSessionRef.current !== props.sessionId) {
+      lastDraftSessionRef.current = props.sessionId
+      setDrafts([])
+    }
+    if (listDrafts === undefined) {
+      setDrafts([])
+      return
+    }
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const items = await listDrafts(props.sessionId, controller.signal)
+        if (!controller.signal.aborted) setDrafts(items)
+      } catch {
+        // intentional-fallback: 草稿目录尚不存在或暂不可读时不报错阻塞本案现场。
+        if (!controller.signal.aborted) setDrafts([])
+      }
+    })()
+    return () => { controller.abort() }
+  }, [listDrafts, props.sessionId, pulseRev])
+
+  const [detailsOpen, setDetailsOpen] = useState(() => hubSection === 'board' || hubSection === 'dag')
+  useEffect(() => {
+    if (hubSection === 'board' || hubSection === 'dag') setDetailsOpen(true)
+  }, [hubSection])
+  const [redrawKey, setRedrawKey] = useState(0)
+
+  const statusHeadline = activeCount > 0
+    ? t('ops.statusActive', { active: activeCount, done: doneCount })
+    : doneCount > 0
+      ? t('ops.statusDone', { done: doneCount })
+      : t('ops.statusIdle')
+
+  return (
+    <div
+      className="wk-hub-pane wk-ops-desk"
+      data-company-hub="ops"
+      data-ops-layout="single-axis"
+      data-company-tab-title={t('tabs.ops.label')}
+    >
+      <div className="wk-ops-head" data-ops-section="status">
+        <div className="wk-ops-head-copy">
+          <div className="wk-ops-title">{t('ops.liveDeskTitle')}</div>
+          <div className="wk-ops-status-line">
+            <StateDot state={activeCount > 0 ? 'ongoing' : 'idle'} />
+            <span>{statusHeadline}</span>
+            {elapsedLabel !== null ? (
+              <span className="wk-ops-elapsed" data-ops-elapsed="">
+                {t('ops.elapsed', { elapsed: elapsedLabel })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        {!floating && fullscreen && openSplit !== undefined ? (
+          <Button size="sm" variant="outline" data-company-narrow-close="" onClick={() => { openSplit('quiet') }}>
+            {t('layout.closeRightbar')}
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="wk-hub-body wk-ops-body">
+        {data.error !== null ? <div className="wk-error">{data.error}</div> : null}
+        {data.streamError !== null ? <StreamErrorNotice message={data.streamError} t={t} /> : null}
+
+        <section className="wk-ops-section" data-ops-section="blockers">
+          <h3 className="wk-ops-section-title">{t('ops.sectionBlockers')}</h3>
+          <AttentionTab
+            {...tabRest}
+            t={t}
+            getPending={() => attention.list()}
+            subscribePending={listener => attention.subscribe(listener)}
+            openSession={openSession}
+            pageHistory={pageHistory}
+            compact
+          />
+        </section>
+
+        <section className="wk-ops-section" data-ops-section="seats">
+          <h3 className="wk-ops-section-title">{t('ops.sectionSeats')}</h3>
+          {seats.length === 0 ? (
+            <StateNote text={t('ops.seatsEmpty')} />
+          ) : (
+            <div role="list" aria-label={t('ops.sectionSeats')} className="wk-ops-seat-list">
+              {seats.map((seat) => {
+                const isContinuable = seat.mode === 'continuable'
+                const canOpenAside = openMemberAside !== undefined && seat.childSessionId !== null
+                const canRelay = !isContinuable && seat.roleId !== null && relayToMain !== undefined
+                return (
+                  <div
+                    key={seat.id}
+                    role="listitem"
+                    className="wk-ops-seat-row"
+                    data-ops-seat={seat.roleId ?? seat.id}
+                    data-seat-mode={seat.mode}
+                    data-seat-status={seat.status}
+                  >
+                    <div className="wk-ops-seat-main">
+                      <span className="wk-ops-seat-identity">
+                        {seat.roleId !== null ? (
+                          <span className="wk-role-badge wk-role-badge-xs" data-wk-role={seat.roleId} aria-hidden="true">
+                            {ROLE_MARK[seat.roleId]}
+                          </span>
+                        ) : null}
+                        <StateDot state={seatDot(seat.status)} />
+                        <span className="wk-ops-seat-name">{seat.displayName}</span>
+                        <Tag tone={seatTone(seat.status)}>
+                          {t(`ops.seatStatus.${seat.status}` as CompanyKey)}
+                        </Tag>
+                        <span className="wk-ops-seat-mode">
+                          {isContinuable ? t('ops.seatMode.continuable') : t('ops.seatMode.oneShot')}
+                        </span>
+                      </span>
+                      {seat.task !== null ? (
+                        <div className="wk-ops-seat-task" title={seat.task}>{seat.task}</div>
+                      ) : null}
+                    </div>
+                    <div className="wk-ops-seat-actions">
+                      {canOpenAside ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          data-ops-seat-open={seat.childSessionId ?? ''}
+                          onClick={() => {
+                            openMemberAside(props.sessionId, seat.childSessionId!, {
+                              parentId: seat.parentId ?? leadSessionId,
+                              mode: seat.mode,
+                            })
+                          }}
+                        >
+                          {isContinuable ? t('ops.seatAction.continuable') : t('ops.seatAction.oneShot')}
+                        </Button>
+                      ) : null}
+                      {canRelay ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          title={t('ops.seatRelayTitle', { role: seat.roleId! })}
+                          data-ops-seat-relay={seat.roleId!}
+                          onClick={() => { relayToMain(props.sessionId, seat.roleId!) }}
+                        >
+                          {t('ops.seatRelay')}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="wk-ops-section" data-ops-section="drafts">
+          <div className="wk-ops-section-head">
+            <h3 className="wk-ops-section-title">{t('ops.sectionDrafts')}</h3>
+            {drafts.length > 0 ? (
+              <span className="wk-meta">{t('ops.draftsCount', { count: drafts.length })}</span>
+            ) : null}
+          </div>
+          {drafts.length === 0 ? (
+            <StateNote text={t('ops.draftsEmpty')} />
+          ) : (
+            <div className="wk-ops-draft-list" role="list" aria-label={t('ops.sectionDrafts')}>
+              {drafts.map(draft => (
+                <button
+                  key={draft.path}
+                  type="button"
+                  role="listitem"
+                  className="wk-ops-draft-row"
+                  data-ops-draft={draft.path}
+                  onClick={() => { openDraft?.(props.sessionId, draft.path) }}
+                >
+                  <span className="wk-ops-draft-name">{draft.fileName}</span>
+                  <span className="wk-ops-draft-slug">{draft.slug}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <details
+          className="wk-ops-details"
+          data-ops-details="tasks-dag"
+          open={detailsOpen}
+          onToggle={(event) => { setDetailsOpen(event.currentTarget.open) }}
+        >
+          <summary className="wk-ops-details-summary">{t('ops.detailsSummary')}</summary>
+          {detailsOpen ? (
+            <div className="wk-ops-details-body">
+              <BoardPanel columns={data.columns} roleLabel={boardRoleLabel(t)} t={t} />
+              <div className="wk-ops-dag-block">
+                <div className="wk-ops-section-head">
+                  <span className="wk-meta">{t('tabs.dag.label')}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title={t('dag.redrawTitle')}
+                    onClick={() => { setRedrawKey(previous => previous + 1) }}
+                  >
+                    {t('dag.redraw')}
+                  </Button>
+                </div>
+                <DelegationFlowPanel
+                  key={`flow:${props.sessionId}`}
+                  tree={tree}
+                  onInspectNode={openMemberAside === undefined
+                    ? undefined
+                    : (node) => { openMemberAside(props.sessionId, node.id, { parentId: node.parentId ?? props.sessionId, mode: node.mode }) }}
+                  t={t}
+                />
+                <DagPanel
+                  key={`${props.sessionId}:${String(redrawKey)}`}
+                  layout={data.dag}
+                  roleLabel={boardRoleLabel(t)}
+                  t={t}
+                />
+              </div>
+              <div className="wk-activity-block">
+                <strong>{t('presence.activity')}</strong>
+                {data.activityCapped > 0 ? (
+                  <div className="wk-meta">{t('presence.activityCapped', { count: data.activityCapped, limit: MAX_ACTIVITY })}</div>
+                ) : null}
+                {data.activity.length === 0 ? (
+                  <StateNote text={t('presence.emptyActivity')} />
+                ) : (
+                  <ul className="wk-activity">
+                    {data.activity.map(entry => (
+                      <li key={`${String(entry.time)}-${entry.kind}-${entry.text}`}>{activityText(entry, t)}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </details>
+      </div>
+    </div>
+  )
+}

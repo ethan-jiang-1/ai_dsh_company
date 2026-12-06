@@ -35,6 +35,8 @@ import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
 import { applyTitleSnapshot, titleUpdateFor } from './wiring/title-state.ts'
 import { registerCompanyTabs } from './tabs/company-tab-registration.ts'
+import { listRecentMotionDrafts, relayMentionToMain } from './tabs/live-matter-desk.tsx'
+import type { WorkspaceTextRead } from './cultivation/cultivation-data.ts'
 import { DELEGATION_TOOL_KEYS } from './wiring/delegation-keys.ts'
 import { trackReturnToMain } from './wiring/sidebar-right-guard.ts'
 import { DelegationCard } from './ui/DelegationCard.tsx'
@@ -327,7 +329,30 @@ export async function apply(ctx: ClientContext): Promise<void> {
     openHq: (section) => { s3.openHq(section) },
   })
 
-  registerWaveS2Ux(ctx, { hubStore })
+  // 经显式 ctx.inject(['sessions', 'remote.workspaceFiles', 'remote.session']) 接入读盘器，
+  // 严禁在根 ctx 上直接读 remote.workspaceFiles（Cordis traceable proxy 缺 inject 会同步抛错）。
+  let liveGuideCatalogReader: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
+  ctx.inject(['sessions', 'remote.workspaceFiles', 'remote.session'], (scoped) => {
+    const dataPlane = createCompanyDataPlane(scoped)
+    const reader = dataPlane.readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
+    liveGuideCatalogReader = reader
+    scoped.effect(() => () => {
+      if (liveGuideCatalogReader === reader) liveGuideCatalogReader = undefined
+    }, 'company: guide catalog reader')
+  })
+
+  registerWaveS2Ux(ctx, {
+    hubStore,
+    attentionObservable: switchableAttention,
+    identityStore,
+    openHq: (section) => { s3.openHq(section) },
+    readCatalog: (sessionId, signal) => {
+      if (liveGuideCatalogReader === undefined) {
+        return Promise.resolve({ ok: false as const, reason: 'unavailable' })
+      }
+      return liveGuideCatalogReader(sessionId, signal)
+    },
+  })
 
   registerWaveS4Ux(ctx, { hubStore })
 
@@ -467,6 +492,29 @@ function registerCompanyTabsWiring(
     }
     const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
     const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
+    const relayToMain = (sessionId: SessionId, roleId: RoleId): void => {
+      relayMentionToMain({
+        sessionId,
+        roleId,
+        leadOf,
+        openLead: (leadId) => {
+          returnToMainFn()
+          scoped.uiWorkspace.openSession(leadId)
+        },
+        composerFor: (leadId) => {
+          const binding = scoped.sessions.binding(leadId)
+          const inputApi = binding?.ctx.get('conversation')?.input
+          return binding === undefined || inputApi === undefined ? undefined : inputApi.for(binding.ctx)
+        },
+      })
+    }
+    const listDrafts = (sessionId: SessionId, signal: AbortSignal) =>
+      listRecentMotionDrafts(scoped.remote.workspaceFiles, leadOf, sessionId, signal)
+    const openDraft = (sessionId: SessionId, path: string): void => {
+      void openOnSessionSurface(scoped.sidebarRight, returnToMainFn, () => {
+        scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+      })
+    }
 
     // 启动策略：读走 workspaceFiles，点击直接定位至总部 HQ 的策略配置区（唯一主入口）。
     const { loadStartup } = createStartupHandlers({
@@ -485,6 +533,9 @@ function registerCompanyTabsWiring(
       unfloatTab,
       openMember,
       openMemberAside,
+      relayToMain,
+      listDrafts,
+      openDraft,
       readLedger,
       readCatalog,
       t: ctx.locale.bind(COMPANY_NS),

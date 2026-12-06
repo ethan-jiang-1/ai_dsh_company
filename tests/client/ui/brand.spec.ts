@@ -114,17 +114,19 @@ describe('Brand', () => {
     const factoryParsed = parseCompanyIdentity(factoryText)
     expect(factoryParsed?.company).toBe('Dream Team (sample)')
     expect(factoryParsed?.productName).toBe('')
+    expect(factoryParsed?.sample).toBe(true)
     identityStore.set(factoryParsed!)
     expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t, identityStore }))).toContain(zh['brand.name'])
     expect(renderToStaticMarkup(createElement(DreamTeamBrandName, { t: tEn, identityStore }))).toContain(en['brand.name'])
 
-    const quoted = parseCompanyIdentity('---\ncompany: "Acme Corp" # 注释\nproductName: "Acme Brand"\nproductType: \'<your-type>\'\n---\n')
+    const quoted = parseCompanyIdentity('---\ncompany: "Acme Corp" # 注释\nproductName: "Acme Brand"\nproductType: \'<your-type>\'\nsample: false\n---\n')
     expect(quoted).toEqual({
       company: 'Acme Corp',
       productName: 'Acme Brand',
       productType: '',
       timeZone: '',
     })
+    expect(quoted?.sample).toBeUndefined()
   })
 
   it('BUG-472：DreamTeamBrandName 带单行省略类名与完整 title，且 styles.ts 声明 ellipsis 约束', () => {

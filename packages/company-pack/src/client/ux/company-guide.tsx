@@ -1,14 +1,25 @@
 /**
- * 右栏聚焦导航页（Wave S2 · `sidebar.right.tab.guide` chain 槽）：
- * 聚焦 3 个梦之队聚合工作区与双分栏快捷入口，同时完整透传上游原生工具（files 等）。
+ * 右栏空态「今日案头」（V6.5 Slice 2 · `sidebar.right.tab.guide` chain 槽）：
+ * - 公司会话：呈现待拍板快捷入口、近期已交付终稿、Day 0 示范底牌软提示、核心工作区入口，
+ *   以及底部低调次级链「浏览工作区原始文件」（不再把 `.dsh-company/` 原始文件怼在首屏）。
+ * - 非公司 `standard` 会话与内嵌培养工坊：完全屏蔽公司文案/入口，仅渲染上游原生工具。
  */
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SidebarRightGuideBox } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { AttentionItem } from '../../lib/presence/attention.ts'
+import { isRoleId } from '../../lib/shared/role-copy.ts'
+import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import type { CompanyIdentity } from '../data/company-identity.ts'
+import { parseCatalog, type DeliverablesCatalogEntry } from '../data/deliverables-index.ts'
+import { readCompanyPulse } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
+import type { HqSection } from './company-hq.tsx'
 import type { SplitPresetId } from './company-triggers-shortcuts.ts'
+import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
 
 export interface PartitionedGuideEntries {
   readonly company: readonly SidebarRightGuideBox[]
@@ -29,11 +40,40 @@ export function partitionGuideEntries(entries: readonly SidebarRightGuideBox[]):
   return { company, upstream }
 }
 
+export interface RecentDeliverablesSelection {
+  readonly items: readonly DeliverablesCatalogEntry[]
+  readonly skipped: number
+}
+
+/** 从成品索引文本提取最多 3 份近期终稿（已发布优先，严格弱序；保留 skipped 计数防截断/坏行静默）。 */
+export function selectRecentDeliverablesWithMeta(text: string, limit = 3): RecentDeliverablesSelection {
+  const parsed = parseCatalog(text)
+  if (parsed === null) return { items: [], skipped: 0 }
+  const { skipped } = parsed
+  const sorted = parsed.entries.slice().sort((a, b) => {
+    const aPresented = a.presented === true
+    const bPresented = b.presented === true
+    if (aPresented !== bPresented) return aPresented ? -1 : 1
+    return (b.kickoff || '').localeCompare(a.kickoff || '')
+  })
+  return { items: sorted.slice(0, limit), skipped }
+}
+
+/** 从成品索引文本提取最多 3 份近期终稿（已发布优先；忽略残缺条目）。 */
+export function selectRecentDeliverables(text: string, limit = 3): readonly DeliverablesCatalogEntry[] {
+  return selectRecentDeliverablesWithMeta(text, limit).items
+}
+
 export interface CompanyGuideHubInjected {
   readonly hooks: {
     readonly guideEntries: ObservableSnapshot<readonly SidebarRightGuideBox[]>
+    readonly attentionItems: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]>
+    readonly identity: ObservableSnapshot<CompanyIdentity>
   }
   readonly openSplit: (preset: SplitPresetId) => void
+  readonly readCatalog?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
+  readonly openFinal?: ((sessionId: SessionId, path: string) => void) | undefined
+  readonly openHq?: ((section?: HqSection) => void) | undefined
 }
 
 export type CompanyGuideHubProps =
@@ -41,27 +81,160 @@ export type CompanyGuideHubProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<CompanyGuideHubInjected>
 
-/** 右栏 Guide Chain 主体：公司三页签入口 + 双分栏快捷预设 + 上游原生工具透传。 */
-export function CompanyGuideHub({
+const EMPTY_ITEMS: readonly Pick<AttentionItem, 'kind'>[] = []
+
+function emptyAttentionHook<S>(sel: (items: readonly Pick<AttentionItem, 'kind'>[]) => S): S {
+  return sel(EMPTY_ITEMS)
+}
+
+function emptyIdentityHook<S>(sel: (id: CompanyIdentity) => S): S {
+  return sel({ company: '', productName: '', productType: '', timeZone: '' })
+}
+
+type GuideSessionValues = {
+  readonly agentPreset?: unknown
+  readonly companySessionPulse?: unknown
+}
+
+function CompanyGuideWithSessions(props: CompanyGuideHubProps): ReactNode {
+  const liveValues = props.useSessions(s => (props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values))
+  const summaryValues = props.useSessions(s => (props.sessionId === undefined ? undefined : s.byId?.[props.sessionId]?.projectionValues))
+  const values = liveValues === undefined && summaryValues === undefined
+    ? undefined
+    : { ...summaryValues, ...liveValues }
+  return <CompanyGuideBody {...props} sessionValues={values} />
+}
+
+/** 右栏空态「今日案头」（`sidebar.right.tab.guide` chain 主体）。 */
+export function CompanyGuideHub(props: CompanyGuideHubProps): ReactNode {
+  if (typeof props.useSessions === 'function') {
+    return <CompanyGuideWithSessions {...props} />
+  }
+  return <CompanyGuideBody {...props} sessionValues={undefined} />
+}
+
+function CompanyGuideBody({
+  sessionId,
+  sessionValues,
   useTabInfo,
   useGuideEntries,
+  useAttentionItems,
+  useIdentity,
   openSplit,
+  readCatalog,
+  openFinal,
+  openHq,
   t,
-}: CompanyGuideHubProps): ReactNode {
+}: CompanyGuideHubProps & { readonly sessionValues: GuideSessionValues | undefined }): ReactNode {
   const { tab } = useTabInfo()
   const entries = useGuideEntries((items: readonly SidebarRightGuideBox[]) => items)
+  const useAttention = typeof useAttentionItems === 'function' ? useAttentionItems : emptyAttentionHook
+  const useIdState = typeof useIdentity === 'function' ? useIdentity : emptyIdentityHook
+
+  const pendingItems = useAttention((items: readonly Pick<AttentionItem, 'kind'>[]) => items)
+  const identity = useIdState((id: CompanyIdentity) => id)
+  const presetRaw = sessionValues?.agentPreset
+  const pulse = readCompanyPulse(sessionValues)
+  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  useEffect(() => {
+    setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    return subscribeEmbeddedWorkshopSessions(() => {
+      setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    })
+  }, [sessionId])
+  const isNonCompanySession = typeof presetRaw === 'string' && presetRaw !== '' && !isRoleId(presetRaw)
+
+  const [deliverablesState, setDeliverablesState] = useState<RecentDeliverablesSelection>({ items: [], skipped: 0 })
+  const lastCatalogSessionRef = useRef<string | undefined>(undefined)
+  const pulseRevision = pulse?.revision ?? 0
+  const presentedCount = pulse?.presentedCount ?? 0
+
+  useEffect(() => {
+    if (lastCatalogSessionRef.current !== sessionId) {
+      lastCatalogSessionRef.current = sessionId
+      setDeliverablesState({ items: [], skipped: 0 })
+    }
+    if (embedded || isNonCompanySession || typeof readCatalog !== 'function' || typeof sessionId !== 'string') {
+      setDeliverablesState({ items: [], skipped: 0 })
+      return
+    }
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const res = await readCatalog(sessionId, controller.signal)
+        if (controller.signal.aborted) return
+        setDeliverablesState(res.ok && res.eof ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0 })
+      } catch {
+        // intentional-fallback: 空态终稿预览不可读时静默留空，不阻塞右栏入口。
+        if (!controller.signal.aborted) setDeliverablesState({ items: [], skipped: 0 })
+      }
+    })()
+    return () => { controller.abort() }
+  }, [embedded, isNonCompanySession, readCatalog, sessionId, pulseRevision, presentedCount])
+  const recentDeliverables = deliverablesState.items
+  const skippedDeliverables = deliverablesState.skipped
+
   const { company, upstream } = partitionGuideEntries(entries)
 
   const openEntry = (kind: string): void => {
     tab.actions.openTab(kind, { replaceTab: true })
   }
 
-  return (
-    <div className="wk-guide-hub" data-company-guide="">
-      <div className="wk-guide-header">
-        <div className="wk-guide-title">{t('guide.title')}</div>
-        <div className="wk-guide-subtitle">{t('guide.subtitle')}</div>
+  // 非公司 standard 会话与内嵌培养工坊：完全不泄漏公司语义，仅透传上游原生工具入口。
+  if (embedded || isNonCompanySession) {
+    if (upstream.length === 0) return null
+    return (
+      <div className="wk-guide-hub wk-guide-neutral" data-company-guide-neutral="">
+        <div className="wk-guide-tools">
+          {upstream.map((entry) => {
+            const Icon = entry.icon
+            return (
+              <button
+                key={`${entry.providerId}:${entry.id}`}
+                type="button"
+                className="wk-guide-tool"
+                data-sidebar-right-guide-entry={entry.kind}
+                onClick={() => { openEntry(entry.kind) }}
+              >
+                {Icon === undefined ? null : <Icon size={15} />}
+                <span className="wk-guide-tool-label">{entry.title()}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
+    )
+  }
+
+  const pendingCount = pendingItems.length
+  const isSampleCompany = identity?.sample === true
+
+  return (
+    <div className="wk-guide-hub" data-company-guide="" data-guide-surface="todays-desk">
+      <div className="wk-guide-header">
+        <div className="wk-guide-title">{t('guide.deskTitle')}</div>
+        <div className="wk-guide-subtitle">{t('guide.deskSubtitle')}</div>
+      </div>
+
+      {pendingCount > 0 ? (
+        <div className="wk-guide-callout" data-guide-pending="">
+          <Tag tone="warning">{t('guide.pendingTitle', { count: pendingCount })}</Tag>
+          <Button size="sm" variant="outline" onClick={() => { openEntry('company-ops') }}>
+            {t('guide.pendingAction')}
+          </Button>
+        </div>
+      ) : null}
+
+      {isSampleCompany ? (
+        <div className="wk-guide-day0" data-guide-day0="">
+          <span className="wk-guide-day0-text">{t('guide.day0Prompt')}</span>
+          {openHq === undefined ? null : (
+            <Button size="sm" variant="ghost" onClick={() => { openHq('strategy') }}>
+              {t('guide.day0Action')}
+            </Button>
+          )}
+        </div>
+      ) : null}
 
       <div className="wk-guide-section">
         <div className="wk-guide-section-title">{t('guide.companySection')}</div>
@@ -94,6 +267,40 @@ export function CompanyGuideHub({
         </div>
       </div>
 
+      {recentDeliverables.length > 0 || skippedDeliverables > 0 ? (
+        <div className="wk-guide-section" data-guide-deliverables="">
+          <div className="wk-guide-section-title">{t('guide.recentDeliverables')}</div>
+          {skippedDeliverables > 0 ? (
+            <div className="wk-meta" data-guide-deliverables-skipped={String(skippedDeliverables)}>
+              {t('deliverables.skipped', { count: skippedDeliverables })}
+            </div>
+          ) : null}
+          {recentDeliverables.length > 0 ? (
+            <div className="wk-guide-deliverables">
+              {recentDeliverables.map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  className="wk-guide-deliverable-row"
+                  onClick={() => {
+                    if (sessionId !== undefined && openFinal !== undefined) {
+                      openFinal(sessionId, item.path)
+                    } else {
+                      openEntry('company-archive')
+                    }
+                  }}
+                >
+                  <span className="wk-guide-deliverable-slug">{item.slug}</span>
+                  {item.summary !== '' ? (
+                    <span className="wk-guide-deliverable-summary">{item.summary}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="wk-guide-actions">
         <span className="wk-guide-actions-label">{t('guide.splitLayout')}</span>
         <Button size="sm" variant="ghost" onClick={() => { openSplit('ops') }}>
@@ -108,21 +315,21 @@ export function CompanyGuideHub({
       </div>
 
       {upstream.length === 0 ? null : (
-        <div className="wk-guide-section">
-          <div className="wk-guide-section-title">{t('guide.upstreamSection')}</div>
+        <div className="wk-guide-footer" data-guide-raw-files="">
           <div className="wk-guide-tools">
             {upstream.map((entry) => {
               const Icon = entry.icon
+              const label = entry.kind === 'files' ? t('guide.rawFilesLink') : entry.title()
               return (
                 <button
                   key={`${entry.providerId}:${entry.id}`}
                   type="button"
-                  className="wk-guide-tool"
+                  className="wk-guide-tool wk-guide-tool-muted"
                   data-sidebar-right-guide-entry={entry.kind}
                   onClick={() => { openEntry(entry.kind) }}
                 >
-                  {Icon === undefined ? null : <Icon size={15} />}
-                  <span className="wk-guide-tool-label">{entry.title()}</span>
+                  {Icon === undefined ? null : <Icon size={14} />}
+                  <span className="wk-guide-tool-label">{label}</span>
                 </button>
               )
             })}

@@ -88,7 +88,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
 
     const attentionLane = read('checks/lanes/attention-e2e.entry.mjs')
     expect(attentionLane).toContain("getByRole('tab', { name: /^作战室$|^Ops Hub$/i })")
-    expect(attentionLane).toContain("getByRole('tab', { name: /^待办$|^Attention$/i })")
+    expect(attentionLane).toContain("getByRole('list', { name: /待办事项|Waiting/i })")
     expect(attentionLane).not.toContain("getByRole('button', { name: /^待办/ })")
 
     const humanLoopLane = read('checks/lanes/human-loop-e2e.entry.mjs')

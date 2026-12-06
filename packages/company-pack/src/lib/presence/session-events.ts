@@ -32,6 +32,7 @@ export interface EventSourceLike {
   readonly callId?: unknown
   readonly outcome?: unknown
   readonly senderSessionId?: unknown
+  readonly summary?: unknown
 }
 
 export interface EventContentBlockLike {
@@ -43,9 +44,14 @@ export interface SessionEventDataLike {
   readonly id?: unknown
   readonly callId?: unknown
   readonly childId?: unknown
+  readonly childCreatedAt?: unknown
   readonly runId?: unknown
   readonly seq?: unknown
   readonly name?: unknown
+  readonly label?: unknown
+  readonly mode?: unknown
+  readonly phase?: unknown
+  readonly stopReason?: unknown
   readonly toolName?: unknown
   readonly arguments?: unknown
   readonly outcome?: unknown
@@ -62,6 +68,7 @@ export interface SessionEventDataLike {
     readonly name?: unknown
     readonly target?: unknown
     readonly phase?: unknown
+    readonly error?: unknown
   }
   readonly reason?: { readonly kind?: unknown }
 }
@@ -187,4 +194,100 @@ export function subagentSettledChildId(data: SessionEventDataLike | null | undef
   const source = data?.source ?? data?.message?.source
   if (source?.kind !== 'subagent-settled') return ''
   return typeof source.senderSessionId === 'string' && source.senderSessionId !== '' ? source.senderSessionId : ''
+}
+
+/** 判断 `subagent-settled` 终态摘要是否指示失败/错误/超时。 */
+export function subagentSettledIsFailure(data: SessionEventDataLike | null | undefined): boolean {
+  const source = data?.source ?? data?.message?.source
+  if (source?.kind !== 'subagent-settled') return false
+  if (source.outcome === 'error' || source.outcome === 'failed') return true
+  const summary = typeof source.summary === 'string' ? source.summary : ''
+  return /\b(failed|error|timed out|aborted|cancelled)\b/i.test(summary)
+}
+
+const TOOL_OR_ALIAS_TO_ROLE: Readonly<Record<string, string>> = {
+  ceo: 'ceo',
+  vp_eng: 'vp-eng',
+  'vp-eng': 'vp-eng',
+  vpeng: 'vp-eng',
+  vp_sales: 'vp-sales',
+  'vp-sales': 'vp-sales',
+  vpsales: 'vp-sales',
+  vp_cmo: 'cmo',
+  'vp-cmo': 'cmo',
+  cmo: 'cmo',
+  coo: 'coo',
+  cfo: 'cfo',
+}
+
+/** 将工具名、成员名或短标签归一为标准公司高管角色 id（未命中则返回 undefined）。 */
+export function normalizeSeatRoleId(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim().toLowerCase()
+  if (trimmed === '') return undefined
+  const direct = TOOL_OR_ALIAS_TO_ROLE[trimmed]
+  if (direct !== undefined) return direct
+  const compact = trimmed.replace(/[\s_]+/g, '-')
+  if (compact in TOOL_OR_ALIAS_TO_ROLE) return TOOL_OR_ALIAS_TO_ROLE[compact]
+  for (const [token, roleId] of Object.entries(TOOL_OR_ALIAS_TO_ROLE)) {
+    if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`) || compact.includes(`/${token}`))) {
+      return roleId
+    }
+  }
+  return undefined
+}
+
+/** 截断席位短标签，防止单条事件塞入超长 prompt 污染投影内存。 */
+export function compactSeatLabel(raw: unknown, maxLen = 72): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const cleaned = raw.replace(/\s+/g, ' ').trim()
+  if (cleaned === '') return undefined
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned
+}
+
+interface DelegationCallArgsLike {
+  readonly name?: unknown
+  readonly role?: unknown
+  readonly preset?: unknown
+  readonly description?: unknown
+  readonly subject?: unknown
+  readonly title?: unknown
+}
+
+/** 从 `tool/call` 载荷中安全提取委派席位元数据（角色、短标题、模式）。 */
+export function extractDelegationCallMeta(
+  toolName: string,
+  data: SessionEventDataLike | null | undefined,
+): {
+  readonly roleId?: string
+  readonly label?: string
+  readonly mode: 'continuable' | 'one-shot' | 'unknown'
+} {
+  let argsObj: DelegationCallArgsLike | null = null
+  const rawArgs = data?.arguments
+  if (typeof rawArgs === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(rawArgs)
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        argsObj = parsed as DelegationCallArgsLike
+      }
+    } catch {
+      argsObj = null
+    }
+  } else if (typeof rawArgs === 'object' && rawArgs !== null && !Array.isArray(rawArgs)) {
+    argsObj = rawArgs as DelegationCallArgsLike
+  }
+
+  // 除了 spawn_teammate 必为 continuable，普通委派工具的真实 mode 以原生 subagent/catalog 为准。
+  const mode: 'continuable' | 'one-shot' | 'unknown' = toolName === 'spawn_teammate' ? 'continuable' : 'unknown'
+  const roleId = normalizeSeatRoleId(toolName)
+    ?? normalizeSeatRoleId(argsObj?.name)
+    ?? normalizeSeatRoleId(argsObj?.role)
+    ?? normalizeSeatRoleId(argsObj?.preset)
+  const label = compactSeatLabel(argsObj?.description ?? argsObj?.subject ?? argsObj?.name ?? argsObj?.title)
+  return {
+    ...(roleId === undefined ? {} : { roleId }),
+    ...(label === undefined ? {} : { label }),
+    mode,
+  }
 }

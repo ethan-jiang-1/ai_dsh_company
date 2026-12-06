@@ -137,6 +137,7 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
       inspect: () => {},
     } as Parameters<typeof TeamToolCard>[0]))
     expect(focusHtml).toContain('data-state="ok"')
+    expect(focusHtml).toContain('data-delegation-capsule="compact"')
     expect(focusHtml).toContain('展开')
     expect(focusHtml).toContain(`${longDesc.slice(0, 60)}…`)
   })
