@@ -6,6 +6,10 @@
 
 | 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
 |---|---|---|---|---|
+| [V6.5 Slice 1：Layer 0 静默净化底座、V6.1 精选 6 高管设置解锁与 Hero 统筹/专项分组](2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md) | 待落地 | Feature | 做 | 15 项纯工程插件禁用 + `ui-chat: compact` + 4 项 `priority: -1` 零 CSS 遮蔽 + 解锁 `shadow-default-only` 6 高管设置 + Hero 统筹/专项分组 + preset 工具瘦身 |
+| [V6.5 Slice 2：空间正交重构、互斥 32px 会审丝带、一页式本案现场与原生右栏推门](2026-12-06-v65-slice2-spatial-orthogonality-and-live-matter-desk.md) | 待落地 | Feature | 做 | `companySessionPulse` v5 + 中栏 1 行委派胶囊 + 右栏显隐互斥 32px 丝带 + 空态「今日案头」+ 单一纵轴「本案现场」含边跑边读 + 原生 `subagentchat` 区分可续话/只读 |
+| [V6.5 Slice 3：董事会双闸决策桌、缺料与异常恢复、阅卷溯源改稿闭环](2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) | 待落地 | Feature | 做 | 闸门 A `ctx.userQuestions` 分歧拍板（方案+自由批示+最小化）+ 闸门 B `request_signoff` 红线落印 + `pending-sources`/子代理失败恢复 + 阅卷数字溯源/复制/修订/合一复核 + 回合尾去重 |
+| [V6.5 Slice 4：董事长早报总部 HQ、Day 0 底牌与真实红线口径、一句话立规矩（`/cultivation enact`）](2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md) | 待落地 | Feature | 做 | HQ 四正交经营空间 + Day 0 `sample: true` 软引导 + 跨盘防漏提醒 + `policy-lines.md` 红线动态只读与 `StrategyPanel` 全中文映射 + Host `/cultivation enact` 与 `shell.overlay` 一句话立规矩 |
 
 （2026-12-06 零改 `vendor/dsh/` 精选公司角色选择器卡已结归档，并随末张活消费者同步整目录归档研究题 [preset-surface-and-visibility](../_archive/research/preset-surface-and-visibility/README.md)：落地 `packages/company-pack/src/client/preset-picker/`（`priority: -1` 原位遮蔽 `conversation.hero.agentPreset` 与 `conversation.session.header.actions` `id: 'agent-preset'`，allowlist-first 仅展示 6 位高管并对白名单外既有会话只读回退；因 `ui-settings-general:149` 读原始 `slots.entries` 默认配 `keep-upstream`，保留并测通 `shadow-default-only` 极简设置页），保持 `ui-agent-preset` 启用且 `vendor/dsh/` 零字节改动；补齐 `curated-preset-picker.spec.ts`、全client 装配/共存卸载测试、`cdp-probe.mjs` + `ui-scene` zh/en 真浏览器实测；独立只读盲审 APPROVE 0 Blocker；去向 = [精选角色选择器 Note](../../notes/implemented/feature/2026-12-06-curated-role-preset-picker.md)，卡片见[归档](../_archive/settled_issues/2026-12-06-curated-role-preset-picker.md)。）
 

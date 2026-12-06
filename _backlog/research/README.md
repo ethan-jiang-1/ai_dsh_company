@@ -60,6 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
+| [chairman-native-company-ux](chairman-native-company-ux/README.md) | 已定性 | 2026-12-06 | V6.5 董事长案头简报桌（三轮重铸，已产 Slice 1–4 四张执行卡）：四条体验公理 × 双闸分治决策桌 × 零复读空间正交 × Day 0 与异常恢复 × 零造假源码映射 × DSH 原生 7 场景原型 |
 
 （2026-12-06 preset-surface-and-visibility 随精选公司角色选择器问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 

@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-xray="off">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DSH 梦之队 · V6.5 董事长案头简报桌（终极原生原型）</title>
+<style>
+/* ==========================================================================
+   100% Aligned with vendor/dsh/packages/client/ui-theme/src/styles/design-platform.css
+   Light default (refined paper briefing) + Dark mode (neutral-bluish-950/900)
+   Strict rules: font-weight <= 500, hairline borders, tabular-nums, zero emojis
+   ========================================================================== */
+:root {
+  --bg-base: rgb(255, 255, 255);
+  --bg-sidebar: rgb(249, 250, 251);
+  --bg-subtle: rgb(245, 246, 247);
+  --bg-elevated: rgb(255, 255, 255);
+  --bg-hover: rgba(38, 49, 72, 0.055);
+  --bg-active: rgb(235, 238, 242);
+  --bg-input: rgb(255, 255, 255);
+  --border-l1: rgba(38, 49, 72, 0.085);
+  --border-l2: rgba(38, 49, 72, 0.15);
+  --border-l3: rgba(38, 49, 72, 0.24);
+  --ink-1: rgb(15, 17, 21);
+  --ink-2: rgb(84, 88, 96);
+  --ink-3: rgb(129, 133, 140);
+  --brand-fill: rgb(15, 17, 21);
+  --brand-hover: rgb(44, 46, 52);
+  --brand-fg: rgb(255, 255, 255);
+  --info: rgb(65, 118, 230);
+  --info-soft: rgb(237, 243, 254);
+  --ok: rgb(22, 163, 74);
+  --ok-soft: rgb(230, 250, 237);
+  --warn: rgb(194, 110, 22);
+  --warn-soft: rgb(254, 245, 231);
+  --err: rgb(214, 34, 34);
+  --err-soft: rgb(254, 242, 242);
+  --xray: rgb(109, 40, 217);
+  --xray-soft: rgba(109, 40, 217, 0.08);
+  --shadow-popover: 0 8px 28px rgba(15, 17, 21, 0.10), 0 1px 3px rgba(15, 17, 21, 0.06);
+  --shadow-modal: 0 20px 56px rgba(15, 17, 21, 0.16);
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Exact WCAG AA Role Badge Tokens (from packages/company-pack/src/client/ui/styles.ts) */
+  --role-ceo-bg: rgb(15, 17, 21);        --role-ceo-fg: #ffffff;
+  --role-cfo-bg: rgb(37, 99, 235);       --role-cfo-fg: #ffffff;
+  --role-coo-bg: rgb(34, 197, 94);       --role-coo-fg: #000000;
+  --role-vp-eng-bg: rgb(245, 158, 11);   --role-vp-eng-fg: #000000;
+  --role-vp-sales-bg: rgb(236, 19, 19);  --role-vp-sales-fg: #ffffff;
+  --role-cmo-bg: rgb(72, 104, 178);      --role-cmo-fg: #ffffff;
+}
+
+html[data-theme="dark"] {
+  --bg-base: rgb(21, 21, 23);
+  --bg-sidebar: rgb(27, 27, 28);
+  --bg-subtle: rgb(35, 35, 36);
+  --bg-elevated: rgb(35, 35, 36);
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active: rgb(44, 44, 46);
+  --bg-input: rgb(29, 29, 31);
+  --border-l1: rgba(255, 255, 255, 0.075);
+  --border-l2: rgba(255, 255, 255, 0.14);
+  --border-l3: rgba(255, 255, 255, 0.22);
+  --ink-1: rgb(245, 246, 248);
+  --ink-2: rgb(173, 178, 184);
+  --ink-3: rgb(129, 133, 140);
+  --brand-fill: rgb(245, 246, 248);
+  --brand-hover: rgb(225, 229, 238);
+  --brand-fg: rgb(15, 17, 21);
+  --info: rgb(122, 170, 255);
+  --info-soft: rgba(86, 134, 254, 0.14);
+  --ok: rgb(78, 209, 126);
+  --ok-soft: rgba(34, 197, 94, 0.12);
+  --warn: rgb(247, 173, 49);
+  --warn-soft: rgba(245, 158, 11, 0.13);
+  --err: rgb(242, 90, 90);
+  --err-soft: rgba(242, 90, 90, 0.13);
+  --xray: rgb(196, 181, 253);
+  --xray-soft: rgba(167, 139, 250, 0.14);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.60);
+  --role-ceo-bg: rgb(245, 246, 248);     --role-ceo-fg: rgb(15, 17, 21);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%; overflow: hidden;
+  font-family: var(--font); font-size: 13.5px; font-weight: 400; line-height: 1.55;
+  color: var(--ink-1); background: var(--bg-base);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font-family: inherit; font-weight: inherit; color: inherit; }
+button { cursor: pointer; border: none; background: none; padding: 0; }
+.tnum { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-2); }
+.subtle { color: var(--ink-3); }
+.icon { width: 15px; height: 15px; display: inline-block; vertical-align: -2.5px; flex-shrink: 0; }
+.icon-sm { width: 13px; height: 13px; display: inline-block; vertical-align: -2px; flex-shrink: 0; }
+
+/* ==========================================================================
+   Prototype Switcher Bar (Clean, Restrained)
+   ========================================================================== */
+.proto-bar {
+  height: 44px; padding: 0 14px; background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.proto-brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.proto-pill {
+  font-size: 11px; font-weight: 500; padding: 2px 7px; border-radius: 99px;
+  border: 1px solid var(--border-l2); color: var(--ink-2); background: var(--bg-base);
+}
+.proto-name { font-size: 12.5px; font-weight: 500; color: var(--ink-1); white-space: nowrap; }
+.scene-tabs { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.scene-tabs::-webkit-scrollbar { display: none; }
+.scene-tab {
+  padding: 5px 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 400;
+  color: var(--ink-2); white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
+  transition: background .12s ease, color .12s ease;
+}
+.scene-tab:hover { background: var(--bg-hover); color: var(--ink-1); }
+.scene-tab.active { background: var(--bg-active); color: var(--ink-1); font-weight: 500; }
+.scene-idx { font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.scene-tab.active .scene-idx { color: var(--ink-1); }
+.proto-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* Shared Restrained Buttons & Tags */
+.btn {
+  height: 28px; padding: 0 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid var(--border-l2); background: var(--bg-base); color: var(--ink-1);
+  transition: background .12s ease, border-color .12s ease; white-space: nowrap;
+}
+.btn:hover { background: var(--bg-hover); border-color: var(--border-l3); }
+.btn-primary {
+  background: var(--brand-fill); color: var(--brand-fg); border-color: transparent;
+}
+.btn-primary:hover { background: var(--brand-hover); border-color: transparent; }
+.btn-ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn-ghost:hover { background: var(--bg-hover); color: var(--ink-1); border-color: transparent; }
+.btn-danger-outline { color: var(--err); border-color: rgba(214,34,34,0.28); }
+.btn-danger-outline:hover { background: var(--err-soft); }
+.btn-xray-on { background: var(--xray-soft); color: var(--xray); border-color: rgba(109,40,217,0.32); }
+
+.tag {
+  font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 99px;
+  display: inline-flex; align-items: center; gap: 4px; line-height: 1.5;
+  border: 1px solid var(--border-l1); color: var(--ink-2); background: var(--bg-subtle);
+  white-space: nowrap;
+}
+.tag-info { color: var(--info); background: var(--info-soft); border-color: transparent; }
+.tag-ok { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.tag-warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+.tag-err { color: var(--err); background: var(--err-soft); border-color: transparent; }
+
+/* Exact 14px/12px Role Mark */
+.role-mark {
+  width: 16px; height: 16px; border-radius: var(--radius-xs);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 500; line-height: 1; flex-shrink: 0;
+}
+.role-mark.sm { width: 13px; height: 13px; font-size: 9px; }
+.rm-ceo { background: var(--role-ceo-bg); color: var(--role-ceo-fg); }
+.rm-cfo { background: var(--role-cfo-bg); color: var(--role-cfo-fg); }
+.rm-coo { background: var(--role-coo-bg); color: var(--role-coo-fg); }
+.rm-vp-eng { background: var(--role-vp-eng-bg); color: var(--role-vp-eng-fg); }
+.rm-vp-sales { background: var(--role-vp-sales-bg); color: var(--role-vp-sales-fg); }
+.rm-cmo { background: var(--role-cmo-bg); color: var(--role-cmo-fg); }
+
+.role-inline {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ink-1);
+}
+
+/* ==========================================================================
+   DSH Authentic 3-Pane Shell (Top Role Accent 2px)
+   ========================================================================== */
+.top-role-hairline { height: 2px; background: var(--brand-fill); width: 100%; opacity: 0.85; }
+.dsh-shell {
+  height: calc(100vh - 46px);
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 372px;
+  position: relative;
+}
+.dsh-shell.no-right { grid-template-columns: 248px minmax(0, 1fr) 0px; }
+
+/* Left Sidebar */
+.sidebar-left {
+  background: var(--bg-sidebar); border-right: 1px solid var(--border-l1);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.sb-brand {
+  height: 48px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between;
+}
+.sb-brand-left { display: flex; align-items: center; gap: 8px; }
+.brand-sq {
+  width: 22px; height: 22px; border-radius: 6px; background: var(--brand-fill); color: var(--brand-fg);
+  display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 500;
+}
+.sb-brand-name { font-size: 13.5px; font-weight: 500; letter-spacing: -0.01em; }
+
+.sb-nav { padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 2px; }
+.sb-nav-btn {
+  height: 32px; padding: 0 10px; border-radius: var(--radius-sm); font-size: 13px; color: var(--ink-2);
+  display: flex; align-items: center; justify-content: space-between; text-align: left;
+  transition: background .12s ease, color .12s ease;
+}
+.sb-nav-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
+.sb-nav-btn.active { background: var(--bg-active); color: var(--ink-1); font-weight: 500; }
+.sb-nav-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sb-count {
+  font-size: 11px; font-weight: 500; padding: 0 6px; border-radius: 99px;
+  background: var(--err-soft); color: var(--err); font-variant-numeric: tabular-nums;
+}
+.sb-count.clear { background: transparent; color: var(--ink-3); }
+
+.sb-ws-group { flex: 1; overflow-y: auto; padding: 6px 8px 12px; display: flex; flex-direction: column; gap: 12px; }
+.ws-head {
+  padding: 2px 8px 4px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; font-weight: 500; color: var(--ink-3);
+}
+.ws-head-left { display: flex; align-items: center; gap: 6px; }
+.session-rows { display: flex; flex-direction: column; gap: 1px; }
+.session-row {
+  padding: 7px 9px; border-radius: var(--radius-sm); text-align: left;
+  display: flex; align-items: center; gap: 8px; transition: background .12s ease;
+  color: var(--ink-2);
+}
+.session-row:hover { background: var(--bg-hover); color: var(--ink-1); }
+.session-row.active { background: var(--bg-active); color: var(--ink-1); }
+.sig-slot { width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sig-dot { width: 6px; height: 6px; border-radius: 50%; }
+.sig-err { background: var(--err); }
+.sig-live { background: var(--info); }
+.sig-warn { background: var(--warn); }
+.sig-ok { background: var(--ok); }
+.session-row-title {
+  flex: 1; font-size: 12.8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.session-row.active .session-row-title { font-weight: 500; }
+
+.sb-footer {
+  padding: 8px; border-top: 1px solid var(--border-l1);
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+/* Center Stage */
+.center-stage {
+  background: var(--bg-base); display: flex; flex-direction: column; overflow: hidden; position: relative;
+}
+.conv-header {
+  height: 48px; padding: 0 20px; border-bottom: 1px solid var(--border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+}
+.conv-head-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.conv-title { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-head-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.center-scroll {
+  flex: 1; overflow-y: auto; padding: 24px 28px 20px;
+  display: flex; flex-direction: column;
+}
+.chat-col {
+  max-width: 740px; width: 100%; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 18px;
+}
+
+/* Authentic DSH Hero (Scene 1) */
+.hero-wrap {
+  max-width: 680px; width: 100%; margin: auto; padding-bottom: 36px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.hero-headline {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin-bottom: 10px;
+}
+.hero-mark {
+  width: 30px; height: 30px; border-radius: 8px; background: var(--brand-fill); color: var(--brand-fg);
+  display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500;
+}
+.hero-h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; margin: 0; }
+.hero-chip-row {
+  display: flex; align-items: center; gap: 8px; position: relative; padding-left: 2px;
+}
+.hero-chip {
+  height: 30px; padding: 0 10px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 500;
+  color: var(--ink-1); background: var(--bg-subtle); border: 1px solid var(--border-l1);
+  display: inline-flex; align-items: center; gap: 6px; transition: background .12s ease, border-color .12s ease;
+}
+.hero-chip:hover { background: var(--bg-hover); border-color: var(--border-l2); }
+
+/* Grouped CuratedPresetSeat Dropdown */
+.menu-pop {
+  position: absolute; top: 36px; left: 0; min-width: 280px; max-width: 340px;
+  background: var(--bg-elevated); border: 1px solid var(--border-l2); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover); padding: 6px; z-index: 35;
+  display: none; flex-direction: column; gap: 2px;
+}
+.menu-pop.open { display: flex; }
+.menu-pop.above { top: auto; bottom: 38px; }
+.menu-pop.right { left: auto; right: 0; }
+.menu-group-title {
+  padding: 5px 8px 3px; font-size: 11px; font-weight: 500; color: var(--ink-3);
+}
+.menu-sep { height: 1px; background: var(--border-l1); margin: 4px 4px; }
+.menu-item {
+  padding: 7px 9px; border-radius: var(--radius-sm); text-align: left;
+  display: flex; flex-direction: column; gap: 2px; transition: background .1s ease;
+}
+.menu-item:hover { background: var(--bg-hover); }
+.menu-item.selected { background: var(--bg-active); }
+.menu-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 500; }
+.menu-item-desc { font-size: 11.5px; color: var(--ink-3); line-height: 1.4; }
+
+/* Chat Messages — Clean Editorial Narrative */
+.msg-user {
+  align-self: flex-end; max-width: 78%;
+  background: var(--bg-subtle); border: 1px solid var(--border-l1);
+  padding: 9px 14px; border-radius: 14px 14px 4px 14px; font-size: 13.5px;
+}
+.msg-assistant { display: flex; flex-direction: column; gap: 9px; }
+.msg-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
+.msg-prose { font-size: 13.8px; line-height: 1.65; color: var(--ink-1); display: flex; flex-direction: column; gap: 8px; }
+.msg-prose p { margin: 0; }
+.msg-actions { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.msg-act {
+  height: 24px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; color: var(--ink-3);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.msg-act:hover { background: var(--bg-hover); color: var(--ink-1); }
+.msg-act.accent { color: var(--ink-1); border: 1px solid var(--border-l1); background: var(--bg-subtle); }
+
+/* Compact Disclosure Row & 1-Line Delegation Capsule (NO bulky dashboard cards in chat!) */
+.compact-row {
+  border: 1px solid var(--border-l1); background: var(--bg-subtle); border-radius: var(--radius-sm);
+  padding: 6px 10px; font-size: 12px; color: var(--ink-2);
+}
+.compact-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+.compact-row-body {
+  display: none; margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--border-l1);
+  font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); line-height: 1.6;
+}
+.compact-row.open .compact-row-body { display: block; }
+
+.del-capsule-list { display: flex; flex-direction: column; gap: 5px; }
+.del-capsule {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-l1); background: var(--bg-base);
+  font-size: 12.2px; color: var(--ink-2); transition: border-color .12s ease, background .12s ease;
+  text-align: left; width: 100%;
+}
+.del-capsule:hover { border-color: var(--border-l2); background: var(--bg-subtle); color: var(--ink-1); }
+.del-capsule-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.del-capsule-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.del-capsule-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: 11.5px; color: var(--ink-3); }
+
+/* Missing-Material (pending-sources) Card */
+.gap-card {
+  border: 1px solid var(--border-l2); border-left: 2.5px solid var(--warn);
+  border-radius: var(--radius-md); padding: 13px 15px; background: var(--bg-base);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.gap-card.resolved { border-left-color: var(--ok); }
+.gap-list { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
+
+/* Single-Line Deliverable Milestone */
+.milestone-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 13px; border-radius: var(--radius-md);
+  border: 1px solid var(--border-l1); background: var(--bg-subtle);
+}
+
+/* ==========================================================================
+   Composer Seat: Single Action Focus (ZERO Stacking!)
+   ========================================================================== */
+.composer-seat {
+  padding: 0 28px 16px; max-width: 796px; width: 100%; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+}
+
+/* Mutually-Exclusive 32px Huddle Ribbon (Only when right desk is closed!) */
+.huddle-ribbon {
+  height: 32px; padding: 0 11px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-l1); background: var(--bg-subtle);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 12px; color: var(--ink-2);
+}
+.huddle-ribbon-left { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+.pulse-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--info); flex-shrink: 0;
+  animation: softPulse 2s ease-in-out infinite;
+}
+@keyframes softPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* Clean Native Composer */
+.composer-card {
+  background: var(--bg-input); border: 1px solid var(--border-l2); border-radius: 14px;
+  padding: 10px 12px 9px; display: flex; flex-direction: column; gap: 8px;
+  transition: border-color .15s ease;
+}
+.composer-card:focus-within { border-color: var(--border-l3); }
+.composer-textarea {
+  width: 100%; border: none; outline: none; resize: none; background: transparent;
+  font-size: 13.5px; line-height: 1.5; min-height: 32px; max-height: 110px;
+}
+.composer-textarea::placeholder { color: var(--ink-3); }
+.composer-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.comp-group { display: flex; align-items: center; gap: 4px; position: relative; }
+.comp-btn {
+  height: 26px; padding: 0 8px; border-radius: 7px; font-size: 12px; color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 5px; transition: background .12s ease, color .12s ease;
+}
+.comp-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
+.send-btn {
+  width: 28px; height: 28px; border-radius: 8px; background: var(--brand-fill); color: var(--brand-fg);
+  display: inline-flex; align-items: center; justify-content: center; transition: background .12s ease;
+}
+.send-btn:hover { background: var(--brand-hover); }
+
+/* ==========================================================================
+   Boardroom Dual-Gate Decision Desk (Replaces Composer + Minimizable!)
+   ========================================================================== */
+.decision-desk {
+  background: var(--bg-elevated); border: 1px solid var(--border-l2);
+  border-radius: var(--radius-lg); padding: 14px 16px;
+  box-shadow: var(--shadow-popover); display: flex; flex-direction: column; gap: 11px;
+}
+.decision-desk.minimized {
+  padding: 8px 14px; border-radius: var(--radius-md); flex-direction: row;
+  align-items: center; justify-content: space-between;
+}
+.dd-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dd-eyebrow {
+  font-size: 11.5px; font-weight: 500; color: var(--ink-3);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.dd-title { font-size: 14.5px; font-weight: 500; margin: 2px 0 0; letter-spacing: -0.01em; }
+.dd-gate-switch {
+  display: inline-flex; padding: 2px; border-radius: var(--radius-sm);
+  background: var(--bg-subtle); border: 1px solid var(--border-l1); gap: 2px;
+}
+.dd-gate-btn {
+  font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 6px; color: var(--ink-2);
+}
+.dd-gate-btn.active { background: var(--bg-base); color: var(--ink-1); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+
+/* Hairline Metric Strip */
+.metric-strip {
+  display: flex; flex-wrap: wrap; gap: 14px; padding: 7px 11px;
+  border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border-l1);
+  font-size: 12px; color: var(--ink-2);
+}
+.metric-item { display: inline-flex; align-items: center; gap: 6px; }
+.metric-val { color: var(--ink-1); font-weight: 500; font-variant-numeric: tabular-nums; }
+.metric-flag { color: var(--err); font-weight: 500; }
+.metric-ok { color: var(--ok); font-weight: 500; }
+
+/* 3-Column Hairline Disagreement Grid */
+.stance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stance-col {
+  padding: 9px 11px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-l1); background: var(--bg-base);
+  display: flex; flex-direction: column; gap: 5px;
+}
+.stance-col.redline { border-color: rgba(214, 34, 34, 0.28); }
+.stance-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.stance-copy { font-size: 12px; color: var(--ink-2); line-height: 1.48; }
+
+/* Options List (Compact Editorial) */
+.opt-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.opt-btn {
+  padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-l1);
+  background: var(--bg-base); text-align: left; display: flex; flex-direction: column; gap: 2px;
+  transition: border-color .12s ease, background .12s ease;
+}
+.opt-btn:hover { border-color: var(--border-l2); background: var(--bg-subtle); }
+.opt-btn.selected { border-color: var(--brand-fill); background: var(--bg-subtle); }
+.opt-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 500; }
+.opt-sub { font-size: 11.2px; color: var(--ink-3); line-height: 1.4; }
+
+.dd-foot { display: flex; align-items: center; gap: 8px; }
+.field-input {
+  flex: 1; height: 32px; padding: 0 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-l2); background: var(--bg-input); font-size: 12.5px; outline: none;
+}
+.field-input:focus { border-color: var(--border-l3); }
+
+/* ==========================================================================
+   Right Desk: Native DockKit Tab Strip + Single-Axis Matter Desk
+   ========================================================================== */
+.sidebar-right {
+  background: var(--bg-sidebar); border-left: 1px solid var(--border-l1);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.dsh-shell.no-right .sidebar-right { display: none; }
+.desk-tabs {
+  height: 48px; padding: 0 10px; border-bottom: 1px solid var(--border-l1);
+  display: flex; align-items: center; gap: 4px; overflow-x: auto; flex-shrink: 0;
+  scrollbar-width: none;
+}
+.desk-tabs::-webkit-scrollbar { display: none; }
+.desk-tab {
+  height: 28px; padding: 0 9px; border-radius: var(--radius-sm); font-size: 12px; color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0;
+}
+.desk-tab:hover { background: var(--bg-hover); color: var(--ink-1); }
+.desk-tab.active { background: var(--bg-base); color: var(--ink-1); font-weight: 500; border: 1px solid var(--border-l1); }
+.desk-tab-close { color: var(--ink-3); margin-left: 2px; font-size: 13px; line-height: 1; }
+.desk-tab-close:hover { color: var(--ink-1); }
+
+.desk-body {
+  flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px;
+}
+.desk-sec {
+  background: var(--bg-base); border: 1px solid var(--border-l1); border-radius: var(--radius-md);
+  padding: 12px; display: flex; flex-direction: column; gap: 9px;
+}
+.desk-sec.redline { border-color: rgba(214,34,34,0.28); }
+.sec-h {
+  font-size: 11.5px; font-weight: 500; color: var(--ink-3);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.seat-list { display: flex; flex-direction: column; gap: 5px; }
+.seat-row {
+  padding: 7px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border-l1);
+  background: var(--bg-sidebar); text-align: left;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  transition: border-color .12s ease, background .12s ease;
+}
+.seat-row:hover { border-color: var(--border-l2); background: var(--bg-hover); }
+.seat-row-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.seat-row-copy { min-width: 0; }
+.seat-row-name { font-size: 12.2px; font-weight: 500; color: var(--ink-1); display: flex; align-items: center; gap: 6px; }
+.seat-row-sub { font-size: 11.2px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Dossier Traceable Citations */
+.cite-link {
+  display: inline; padding: 0 4px; border-radius: 4px; font-weight: 500;
+  background: var(--info-soft); color: var(--info); cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.cite-link:hover { text-decoration: underline; }
+.seg-tabs {
+  display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm);
+  background: var(--bg-subtle); border: 1px solid var(--border-l1);
+}
+.seg-btn {
+  flex: 1; height: 26px; border-radius: 6px; font-size: 11.8px; color: var(--ink-2);
+}
+.seg-btn.active { background: var(--bg-base); color: var(--ink-1); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+.doc-excerpt {
+  padding: 10px 11px; border-radius: var(--radius-sm); background: var(--bg-subtle);
+  border: 1px solid var(--border-l1); font-size: 12.2px; color: var(--ink-2); line-height: 1.6;
+}
+.doc-excerpt.flash { border-color: var(--info); background: var(--info-soft); color: var(--ink-1); }
+
+details.fold {
+  border: 1px solid var(--border-l1); border-radius: var(--radius-sm);
+  padding: 8px 10px; background: var(--bg-base); font-size: 12px;
+}
+details.fold summary { cursor: pointer; color: var(--ink-2); font-weight: 500; }
+details.fold[open] summary { margin-bottom: 8px; }
+
+/* Native SubagentChat Tab inside Right Sidebar */
+.subchat-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.subchat-banner {
+  padding: 8px 12px; border-bottom: 1px solid var(--border-l1); background: var(--bg-base);
+  font-size: 11.8px; color: var(--ink-2); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.subchat-feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
+.subchat-msg {
+  padding: 9px 11px; border-radius: var(--radius-sm); border: 1px solid var(--border-l1);
+  background: var(--bg-base); color: var(--ink-1); line-height: 1.55;
+}
+.subchat-msg.user { background: var(--bg-active); align-self: flex-end; max-width: 88%; }
+.subchat-foot {
+  padding: 10px 12px; border-top: 1px solid var(--border-l1); background: var(--bg-base);
+  display: flex; gap: 6px;
+}
+
+/* ==========================================================================
+   HQ Boardroom View (960px Centered Editorial)
+   ========================================================================== */
+.hq-wrap { max-width: 920px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.hq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hq-nav { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border-l1); padding-bottom: 10px; }
+.hq-tab {
+  height: 30px; padding: 0 11px; border-radius: var(--radius-sm); font-size: 12.8px; color: var(--ink-2);
+}
+.hq-tab:hover { background: var(--bg-hover); color: var(--ink-1); }
+.hq-tab.active { background: var(--bg-active); color: var(--ink-1); font-weight: 500; }
+.hq-banner {
+  padding: 10px 13px; border-radius: var(--radius-md); border: 1px solid var(--border-l2);
+  background: var(--bg-subtle); display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; font-size: 12.5px; flex-wrap: wrap;
+}
+.hq-card {
+  border: 1px solid var(--border-l1); border-radius: var(--radius-md); background: var(--bg-base);
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.hq-card.redline { border-color: rgba(214,34,34,0.28); }
+.hq-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hq-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.matter-row {
+  padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-l1);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  cursor: pointer; transition: background .12s ease, border-color .12s ease;
+}
+.matter-row:hover { background: var(--bg-subtle); border-color: var(--border-l2); }
+.kv-row {
+  padding: 9px 11px; border-radius: var(--radius-sm); border: 1px solid var(--border-l1);
+  background: var(--bg-subtle); display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+
+/* Settings Modal (Scene 7) */
+.settings-shell {
+  max-width: 740px; width: 100%; margin: 8px auto;
+  border: 1px solid var(--border-l2); border-radius: var(--radius-lg); background: var(--bg-base);
+  display: grid; grid-template-columns: 192px 1fr; min-height: 410px; overflow: hidden;
+  box-shadow: var(--shadow-popover);
+}
+.set-nav { background: var(--bg-sidebar); border-right: 1px solid var(--border-l1); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; }
+.set-nav-btn { height: 32px; padding: 0 10px; border-radius: var(--radius-sm); text-align: left; font-size: 12.8px; color: var(--ink-2); }
+.set-nav-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
+.set-nav-btn.active { background: var(--bg-active); color: var(--ink-1); font-weight: 500; }
+.set-pane { padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+
+/* 1-Sentence Coaching Overlay */
+.overlay-mask {
+  position: fixed; inset: 0; background: rgba(15, 17, 21, 0.36); backdrop-filter: blur(2px);
+  z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.overlay-mask.open { display: flex; }
+.modal-card {
+  width: 100%; max-width: 520px; background: var(--bg-elevated); border: 1px solid var(--border-l2);
+  border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-modal);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  height: 26px; padding: 0 9px; border-radius: 99px; font-size: 11.8px;
+  border: 1px solid var(--border-l1); background: var(--bg-subtle); color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.chip:hover { border-color: var(--border-l2); color: var(--ink-1); }
+.chip.active { border-color: var(--brand-fill); background: var(--brand-fill); color: var(--brand-fg); }
+
+/* Toast */
+.toast {
+  position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+  background: var(--brand-fill); color: var(--brand-fg);
+  padding: 8px 13px; border-radius: var(--radius-sm); box-shadow: var(--shadow-popover);
+  z-index: 80; display: none; align-items: center; gap: 10px; font-size: 12.2px;
+}
+.toast.show { display: flex; }
+.toast-btn {
+  padding: 2px 8px; border-radius: 5px; font-size: 11.5px; font-weight: 500;
+  border: 1px solid currentColor; opacity: 0.9;
+}
+
+/* X-Ray Engineering Overlays */
+.xray-chip, .xray-note { display: none; }
+html[data-xray="on"] .xray-chip {
+  display: inline-flex; align-items: center; font-family: var(--mono); font-size: 10.5px;
+  padding: 1px 6px; border-radius: 4px; background: var(--xray-soft); color: var(--xray);
+  border: 1px dashed rgba(109, 40, 217, 0.35);
+}
+html[data-xray="on"] .xray-note {
+  display: block; padding: 8px 11px; border-radius: var(--radius-sm); font-size: 11.8px;
+  background: var(--xray-soft); color: var(--ink-1); border: 1px dashed rgba(109, 40, 217, 0.35);
+}
+
+@media (max-width: 1080px) {
+  .dsh-shell { grid-template-columns: 216px minmax(0, 1fr) 318px; }
+  .stance-grid, .opt-list, .hq-grid-3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="proto-bar">
+  <div class="proto-brand">
+    <span class="proto-pill">V6.5 终极原型</span>
+    <span class="proto-name">董事长案头简报桌</span>
+  </div>
+  <nav class="scene-tabs" id="sceneTabs">
+    <button class="scene-tab" data-scene="1"><span class="scene-idx">01</span>白纸与轻聊</button>
+    <button class="scene-tab" data-scene="2"><span class="scene-idx">02</span>并行与推门</button>
+    <button class="scene-tab" data-scene="3"><span class="scene-idx">03</span>双闸决策桌</button>
+    <button class="scene-tab" data-scene="4"><span class="scene-idx">04</span>缺料与异常</button>
+    <button class="scene-tab" data-scene="5"><span class="scene-idx">05</span>阅卷与规矩</button>
+    <button class="scene-tab" data-scene="6"><span class="scene-idx">06</span>早报总部 HQ</button>
+    <button class="scene-tab" data-scene="7"><span class="scene-idx">07</span>净化设置</button>
+  </nav>
+  <div class="proto-tools">
+    <button class="btn" id="xrayBtn">X-Ray 源码映射</button>
+    <button class="btn" id="themeBtn">切换深色</button>
+  </div>
+</header>
+<div class="top-role-hairline"></div>
+
+<div class="dsh-shell" id="shellRoot">
+  <!-- Left Sidebar -->
+  <aside class="sidebar-left">
+    <div class="sb-brand">
+      <div class="sb-brand-left">
+        <span class="brand-sq">梦</span>
+        <span class="sb-brand-name">DSH 梦之队</span>
+      </div>
+      <span class="xray-chip">0.5px DSH 令牌</span>
+    </div>
+
+    <div class="sb-nav">
+      <button class="sb-nav-btn" id="hqNavBtn">
+        <span class="sb-nav-left"><span id="icHq"></span><span>董事长早报</span></span>
+        <span class="sb-count" id="hqCountBadge">1</span>
+      </button>
+      <button class="sb-nav-btn" id="newSessionBtn">
+        <span class="sb-nav-left"><span id="icPlus"></span><span>发起新对话</span></span>
+      </button>
+    </div>
+
+    <div class="sb-ws-group" id="sidebarWorkspaces"></div>
+
+    <div class="sb-footer">
+      <button class="btn btn-ghost" id="settingsNavBtn"><span id="icSettings"></span><span>设置</span></button>
+      <span class="xray-chip">无 session-id</span>
+    </div>
+  </aside>
+
+  <!-- Center Stage -->
+  <main class="center-stage">
+    <header class="conv-header">
+      <div class="conv-head-left">
+        <span class="conv-title" id="convTitle">发起新对话</span>
+        <span class="role-inline" id="convRole"></span>
+        <span class="xray-chip" id="headerXray"></span>
+      </div>
+      <div class="conv-head-right" id="convHeadRight"></div>
+    </header>
+
+    <div class="center-scroll" id="centerScroll"></div>
+    <div class="composer-seat" id="composerSeat"></div>
+  </main>
+
+  <!-- Right Desk (Native DockKit Tab Strip) -->
+  <aside class="sidebar-right" id="rightDesk"></aside>
+</div>
+
+<!-- 1-Sentence Coaching Overlay (shell.overlay) -->
+<div class="overlay-mask" id="coachMask">
+  <div class="modal-card">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+      <div>
+        <div style="font-size:15px;font-weight:500;">记成一条公司规矩</div>
+        <div class="subtle" style="font-size:12px;">在当前上下文顺口立规矩，写回既有方法层记录并支持撤销</div>
+      </div>
+      <button class="btn btn-ghost" id="closeCoachBtn">取消</button>
+    </div>
+
+    <div>
+      <div class="sec-h" style="margin-bottom:6px;"><span>归属高管</span><span class="xray-chip">shell.overlay</span></div>
+      <div class="chip-list" id="coachRoles"></div>
+    </div>
+
+    <div>
+      <div class="sec-h" style="margin-bottom:6px;"><span>一句话经营要求</span></div>
+      <textarea id="coachInput" rows="2" class="field-input" style="width:100%;height:auto;padding:8px 10px;resize:vertical;"></textarea>
+      <div class="chip-list" style="margin-top:6px;" id="coachPresets"></div>
+    </div>
+
+    <div class="kv-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+      <div class="sec-h">
+        <span>Host 角色闸落点模式（Q4 拍板对比）</span>
+        <div class="dd-gate-switch">
+          <button class="dd-gate-btn" id="modeEnactBtn">路径 A · 董事长直立</button>
+          <button class="dd-gate-btn" id="modeSuggestBtn">路径 B · 分权提案</button>
+        </div>
+      </div>
+      <div id="coachGateExplain" style="font-size:11.8px;color:var(--ink-2);"></div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" id="cancelCoachBtn">暂不保存</button>
+      <button class="btn btn-primary" id="saveCoachBtn">确认写入</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastBox">
+  <span id="toastText"></span>
+  <button class="toast-btn" id="toastAction" style="display:none;"></button>
+</div>
+
+<script>
+const IC = {
+  hq: '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="2.2" y="2.6" width="11.6" height="10.8" rx="2"/><path d="M5 6.5h6M5 9.5h3.8" stroke-linecap="round"/></svg>',
+  plus: '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 3.2v9.6M3.2 8h9.6" stroke-linecap="round"/></svg>',
+  folder: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.3 1.5h4.7A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"/></svg>',
+  settings: '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.6M8 12.2v1.6M2.2 8h1.6M12.2 8h1.6M3.9 3.9l1.1 1.1M11 11l1.1 1.1M12.1 3.9L11 5M5 11l-1.1 1.1" stroke-linecap="round"/></svg>',
+  chevron: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4.5 6.2 8 9.8l3.5-3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  panel: '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M10 2.5v11"/></svg>',
+  send: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 12.5V3.8M4.5 7 8 3.5 11.5 7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  check: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 8.2 6.6 11.2 12.5 4.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  ext: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M6.5 3.5H4a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5V9.5M9.5 2.5h4v4M7.5 8.5l6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  copy: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></svg>',
+  edit: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L6.2 12l-3 .8.8-3 7.3-7.1Z" stroke-linejoin="round"/></svg>',
+  minus: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 8h9" stroke-linecap="round"/></svg>',
+  expand: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 9.8 8 6.2l3.5 3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  alert: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2.4 14 13H2L8 2.4Z" stroke-linejoin="round"/><path d="M8 6.2v3.2M8 11.4h.01" stroke-linecap="round"/></svg>',
+  file: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M4 2.5h5l3.5 3.5v7.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/><path d="M9 2.5V6h3.5"/></svg>',
+  rule: '<svg class="icon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M3.5 3h9v10l-4.5-2.6L3.5 13V3Z" stroke-linejoin="round"/></svg>',
+};
+
+const ROLES = {
+  ceo:       { id: 'ceo',       mark: 'C', short: 'CEO',      title: 'CEO · 统筹官',       group: 'lead', desc: '发起跨部门大事，自动调度班子、保留分歧、收口终稿' },
+  cmo:       { id: 'cmo',       mark: 'M', short: 'CMO',      title: 'CMO · 市场与产品定义', group: 'vp',   desc: '市场机会、竞品对标与需求定义（MRD / StRS）' },
+  'vp-eng':  { id: 'vp-eng',    mark: 'E', short: 'VP-Eng',   title: 'VP-Eng · 研发架构',  group: 'vp',   desc: '技术可行性、工时评估与研发交付（PRD）' },
+  'vp-sales':{ id: 'vp-sales',  mark: 'S', short: 'VP-Sales', title: 'VP-Sales · 客户销售', group: 'vp',   desc: '现有客户关系、商机评估与项目报价策略' },
+  coo:       { id: 'coo',       mark: 'O', short: 'COO',      title: 'COO · 运营与交付',   group: 'vp',   desc: '项目交付排期、席位负荷与 SOW / UAT 落地' },
+  cfo:       { id: 'cfo',       mark: 'F', short: 'CFO',      title: 'CFO · 财务与风控',   group: 'vp',   desc: '毛利核算、现金流账期与红线双签合规把关' },
+};
+
+const STATE = {
+  scene: 3,
+  theme: 'light',
+  xray: false,
+  workspace: 'east-china',
+  heroRole: 'ceo',
+  wsMenuOpen: false,
+  roleMenuOpen: false,
+  slashOpen: false,
+  modelOpen: false,
+  modelEffortOpen: false,
+  selectedModel: 'DeepSeek-V3.2',
+  selectedEffort: '均衡',
+  casualMessages: [],
+  // Scene 2: right desk mutual exclusion + real DockKit tabs + live draft peek
+  rightOpen: true,
+  rightTab: 'matter', // 'matter' | 'sub:cfo' | 'sub:cmo' | 'sub:coo' | 'guide' | 'dossier'
+  openSubTabs: [],
+  subchatLogs: {
+    cfo: [
+      { who: 'agent', text: '正在复核华东某集团 180 万年框财务模型：按 8.8 折折后毛利 58.2%（高于 30% 公司底线），但 90 天账期突破 60 天安全线，需 60% 签约预付对冲现金流占用。' },
+    ],
+    cmo: [
+      { who: 'agent', text: '（一次性委托出稿完毕）已完成华东 3 家同业标杆折扣区间对标（8.5–9.0 折），已写入 drafts/mrd-benchmark.md 并回报 CEO。' },
+    ],
+    coo: [
+      { who: 'agent', text: '正在核对本周五核心发版窗：定制报表如强插会增加回归风险，建议拆为周五沙箱 + 下周二正式灰度。' },
+    ],
+  },
+  cmoDraftPreviewOpen: false,
+  processOpen: false,
+  // Scene 3: dual-gate decision desk + minimize
+  decisionGate: 'board', // 'board' (ctx.userQuestions) | 'signoff' (request_signoff)
+  decisionMinimized: false,
+  decisionState: 'pending', // 'pending' | 'decided' | 'rejected'
+  selectedOption: 'B',
+  conditionNote: '批 8.8 折，但须 60% 预付并于下周二交付；周五仅交接口沙箱',
+  timerHeld: false,
+  // Scene 4: pending-sources & subagent failure recovery
+  sourceGapState: 'missing', // 'missing' | 'uploaded' | 'assumed'
+  vpEngFailed: true,
+  // Scene 5: dossier + citation trace + revise + coaching
+  dossierTab: 'final', // 'final' | 'cfo' | 'coo'
+  dossierHighlight: '',
+  verifyState: 'passed', // 'passed' | 'running' | 'fresh'
+  composerPrefill: '',
+  // Scene 6: HQ + Day 0 sample toggle + real startup.json
+  hqTab: 'briefing', // 'briefing' | 'bench' | 'outcomes' | 'charter'
+  hqSampleCompany: false,
+  hqExpandStances: false,
+  startup: { productType: 'business-software', deliveryMode: 'project-services', wiki: '.dsh-company/wiki（可用 · 可写）' },
+  // Scene 7: Settings
+  settingsTab: 'roles', // 'general' | 'roles' | 'about'
+  showLayer0Diff: false,
+  // Coaching overlay (Q4 path A vs B)
+  coachRole: 'cfo',
+  coachText: '给大客户报折让时，必须并列列出预付款比例与账期对净现金流的影响',
+  coachMode: 'enact', // 'enact' (Path A) | 'suggest' (Path B)
+  rules: [
+    { id: 'r1', role: 'cfo', status: 'active', text: '突破 60 天账期的年框特批，须同步给出预付款比例对冲后的净回款天数。', meta: '已验证有效' },
+    { id: 'r2', role: 'coo', status: 'active', text: '主干发版窗前 48 小时内，禁止强插定制需求，默认给两阶段过渡排期。', meta: '已生效' },
+    { id: 'r3', role: 'ceo', status: 'active', text: '提交董事长的拍板摘要首屏必须并列保留高管分歧，禁止和稀泥。', meta: '已验证有效' },
+  ],
+};
+
+function roleMarkHtml(id, small) {
+  const r = ROLES[id];
+  return `<span class="role-mark ${small ? 'sm' : ''} rm-${id}" aria-hidden="true">${r.mark}</span>`;
+}
+function roleInlineHtml(id) {
+  const r = ROLES[id];
+  return `<span class="role-inline">${roleMarkHtml(id, true)}<span>${r.short}</span></span>`;
+}
+
+function showToast(msg, actionLabel, cb) {
+  const box = document.getElementById('toastBox');
+  const txt = document.getElementById('toastText');
+  const btn = document.getElementById('toastAction');
+  txt.textContent = msg;
+  if (actionLabel && cb) {
+    btn.style.display = 'inline-block';
+    btn.textContent = actionLabel;
+    btn.onclick = () => { cb(); box.classList.remove('show'); };
+  } else {
+    btn.style.display = 'none';
+  }
+  box.classList.add('show');
+  clearTimeout(window.__toastT);
+  window.__toastT = setTimeout(() => box.classList.remove('show'), 4600);
+}
+
+function renderSidebar() {
+  document.getElementById('icHq').innerHTML = IC.hq;
+  document.getElementById('icPlus').innerHTML = IC.plus;
+  document.getElementById('icSettings').innerHTML = IC.settings;
+
+  const pendingCount = (STATE.decisionState === 'pending' ? 1 : 0) + (STATE.sourceGapState === 'missing' ? 1 : 0);
+  const badge = document.getElementById('hqCountBadge');
+  badge.textContent = pendingCount > 0 ? String(pendingCount) : '0';
+  badge.className = pendingCount > 0 ? 'sb-count' : 'sb-count clear';
+  document.getElementById('hqNavBtn').classList.toggle('active', STATE.scene === 6);
+
+  const wsEl = document.getElementById('sidebarWorkspaces');
+  const rows = [
+    { scene: 3, title: '华东大客户 180 万年框特批', sig: STATE.decisionState === 'pending' ? 'sig-err' : 'sig-ok', role: null },
+    { scene: 2, title: 'Q4 企业版定价与渠道协同', sig: 'sig-live', role: null },
+    { scene: 4, title: '竞品成本复核与回款测算', sig: STATE.sourceGapState === 'missing' ? 'sig-warn' : 'sig-ok', role: null },
+    { scene: 5, title: '制造业标杆签约交付终稿', sig: 'sig-ok', role: 'cmo' },
+    { scene: 1, title: '帮我润色一条发版客户通知', sig: null, role: null },
+  ];
+
+  wsEl.innerHTML = `
+    <div>
+      <div class="ws-head">
+        <span class="ws-head-left">${IC.folder}<span>华东大客户攻坚</span></span>
+        <span class="xray-chip">当前盘</span>
+      </div>
+      <div class="session-rows">
+        ${rows.map(r => `
+          <button class="session-row ${STATE.scene === r.scene ? 'active' : ''}" data-go="${r.scene}">
+            <span class="sig-slot">
+              ${r.role ? roleMarkHtml(r.role, true) : (r.sig ? `<span class="sig-dot ${r.sig}"></span>` : '')}
+            </span>
+            <span class="session-row-title">${r.title}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+    <div>
+      <div class="ws-head">
+        <span class="ws-head-left">${IC.folder}<span>Q4 产品发版</span></span>
+        <span class="tag tag-warn" style="font-size:10px;padding:0 5px;">1 待确认</span>
+      </div>
+      <div class="session-rows">
+        <button class="session-row" id="otherWsRow">
+          <span class="sig-slot"><span class="sig-dot sig-warn"></span></span>
+          <span class="session-row-title">v2.4 灰度范围与 SLA 承诺</span>
+        </button>
+      </div>
+    </div>
+  `;
+  wsEl.querySelectorAll('[data-go]').forEach(el => {
+    el.onclick = () => switchScene(Number(el.dataset.go));
+  });
+  document.getElementById('otherWsRow').onclick = () => showToast('按 BUG-563 隔离契约：该事项属「Q4 产品发版」工作区，切换后不与当前盘串账');
+}
+
+function renderHeader() {
+  const titleEl = document.getElementById('convTitle');
+  const roleEl = document.getElementById('convRole');
+  const xrayEl = document.getElementById('headerXray');
+  const rightEl = document.getElementById('convHeadRight');
+
+  const cfg = {
+    1: { title: STATE.casualMessages.length ? '帮我润色一条发版客户通知' : '新对话', role: STATE.heroRole, xray: 'priority:-1 遮蔽 open-in-app · 白纸 Hero' },
+    2: { title: 'Q4 企业版定价与渠道协同', role: 'ceo', xray: '互斥丝带：点右侧「收起右栏」亲测零复读' },
+    3: { title: '华东大客户 180 万年框特批', role: 'ceo', xray: 'conversation.composer 原位接管 · 支持最小化' },
+    4: { title: '竞品成本复核与回款测算', role: 'ceo', xray: 'pending-sources 补料 + 子代理异常恢复' },
+    5: { title: '制造业标杆签约交付终稿', role: 'cmo', xray: 'MotionDossierTab 溯源 + shell.overlay 立规矩' },
+    6: { title: '董事长早报 · DSH 梦之队总部', role: 'ceo', xray: 'company-hq.tsx · 4 正交经营空间' },
+    7: { title: '设置 · Layer 0 静默净化', role: 'ceo', xray: '15 插件禁用 + 4 项 priority:-1' },
+  }[STATE.scene];
+
+  titleEl.textContent = cfg.title;
+  roleEl.innerHTML = STATE.scene >= 6 ? '' : roleInlineHtml(cfg.role);
+  xrayEl.textContent = cfg.xray;
+
+  let btns = '';
+  if (STATE.scene === 1) {
+    btns = `<button class="btn btn-ghost" id="toggleRightBtn">${IC.panel}<span>${STATE.rightOpen ? '收起案头' : '今日案头'}</span></button>`;
+  } else if (STATE.scene === 2 || STATE.scene === 4 || STATE.scene === 5) {
+    btns = `<button class="btn" id="toggleRightBtn">${IC.panel}<span>${STATE.rightOpen ? '收起右栏' : '展开右栏'}</span></button>`;
+  } else if (STATE.scene === 3) {
+    btns = `
+      ${STATE.decisionState === 'pending'
+        ? '<span class="tag tag-err">1 项待拍板</span>'
+        : '<button class="btn" id="resetDecBtn">重置拍板演示</button>'}
+      <button class="btn" id="toggleRightBtn">${IC.panel}<span>${STATE.rightOpen ? '收起右栏' : '展开右栏'}</span></button>`;
+  } else if (STATE.scene === 6) {
+    btns = `
+      <button class="btn" id="toggleSampleBtn">${STATE.hqSampleCompany ? '切换为常态经营' : '预览 Day 0 示例态'}</button>
+      <button class="btn btn-primary" id="hqNewRuleBtn">${IC.rule}<span>记成规矩</span></button>`;
+  } else if (STATE.scene === 7) {
+    btns = `<button class="btn" id="toggleDiffBtn">${STATE.showLayer0Diff ? '隐藏前后对比' : '对比 Before V6.1'}</button>`;
+  }
+  rightEl.innerHTML = btns;
+
+  const tr = document.getElementById('toggleRightBtn');
+  if (tr) tr.onclick = () => { STATE.rightOpen = !STATE.rightOpen; renderAll(); };
+  const rd = document.getElementById('resetDecBtn');
+  if (rd) rd.onclick = () => { STATE.decisionState = 'pending'; STATE.decisionMinimized = false; renderAll(); };
+  const ts = document.getElementById('toggleSampleBtn');
+  if (ts) ts.onclick = () => { STATE.hqSampleCompany = !STATE.hqSampleCompany; renderAll(); };
+  const hr = document.getElementById('hqNewRuleBtn');
+  if (hr) hr.onclick = () => openCoach('cfo');
+  const td = document.getElementById('toggleDiffBtn');
+  if (td) td.onclick = () => { STATE.showLayer0Diff = !STATE.showLayer0Diff; renderScene(); };
+}
+
+function openSubTab(roleId) {
+  const key = `sub:${roleId}`;
+  if (!STATE.openSubTabs.includes(roleId)) STATE.openSubTabs.push(roleId);
+  STATE.rightOpen = true;
+  STATE.rightTab = key;
+  renderAll();
+}
+
+function closeSubTab(roleId) {
+  STATE.openSubTabs = STATE.openSubTabs.filter(r => r !== roleId);
+  if (STATE.rightTab === `sub:${roleId}`) STATE.rightTab = 'matter';
+  renderAll();
+}
+
+function renderComposer() {
+  const seat = document.getElementById('composerSeat');
+  if (STATE.scene === 6 || STATE.scene === 7) { seat.innerHTML = ''; return; }
+
+  // Scene 3 pending: TRUE conversation.composer REPLACEMENT (NO stacking!)
+  if (STATE.scene === 3 && STATE.decisionState === 'pending') {
+    if (STATE.decisionMinimized) {
+      seat.innerHTML = `
+        <div class="decision-desk minimized">
+          <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+            <span class="tag tag-err">${STATE.decisionGate === 'board' ? '待分歧拍板' : '待红线落印'}</span>
+            <span style="font-size:12.8px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">华东某集团 180 万年框 · 8.8 折与 90 天账期</span>
+            <span class="xray-chip">已最小化：上方对话完全可读</span>
+          </div>
+          <button class="btn btn-primary" id="expandDecBtn">${IC.expand}<span>展开决策桌</span></button>
+        </div>`;
+      document.getElementById('expandDecBtn').onclick = () => { STATE.decisionMinimized = false; renderComposer(); };
+      return;
+    }
+
+    const isBoard = STATE.decisionGate === 'board';
+    seat.innerHTML = `
+      <section class="decision-desk" aria-label="董事会决策桌">
+        <div class="dd-top">
+          <div style="min-width:0;">
+            <div class="dd-eyebrow">
+              <span class="tag ${isBoard ? 'tag-warn' : 'tag-err'}">${isBoard ? '闸门 A · 分歧拍板' : '闸门 B · 红线双签落印'}</span>
+              <span class="tnum">${isBoard ? (STATE.timerHeld ? '已暂停等待' : '等待您的定夺') : 'fail-closed · 轮内有效'}</span>
+              <span class="xray-chip">${isBoard ? 'ctx.userQuestions (selected + custom)' : 'ctx.approval.request (二元审计对)'}</span>
+            </div>
+            <h3 class="dd-title">华东某集团 180 万年框：是否批准 8.8 折特批与 90 天账期？</h3>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <div class="dd-gate-switch">
+              <button class="dd-gate-btn ${isBoard ? 'active' : ''}" id="gateBoardBtn">分歧拍板</button>
+              <button class="dd-gate-btn ${!isBoard ? 'active' : ''}" id="gateSignBtn">红线落印</button>
+            </div>
+            ${isBoard ? `<button class="btn" id="holdTimerBtn">${STATE.timerHeld ? '已暂停' : '再想想'}</button>` : ''}
+            <button class="btn btn-ghost" id="minDecBtn" title="最小化以阅读上方完整对话">${IC.minus}<span>收起</span></button>
+          </div>
+        </div>
+
+        <div class="metric-strip tnum">
+          <span class="metric-item">毛利底线 30.0% → <span class="metric-ok">本单 58.2%（达标）</span></span>
+          <span class="metric-item">折扣红线 9.0 折 → <span class="metric-flag">本单 8.8 折（超线）</span></span>
+          <span class="metric-item">回款上限 60 天 → <span class="metric-flag">客户要求 90 天（超线）</span></span>
+        </div>
+
+        <div class="stance-grid">
+          <div class="stance-col">
+            <div class="stance-head">${roleInlineHtml('vp-sales')}<span class="tag tag-ok">主张批准</span></div>
+            <div class="stance-copy">180 万年框可把 Q4 达成率从 <span class="tnum">94%</span> 拉至 <span class="tnum">106%</span>；采购总监今日 18:00 前等答复。</div>
+          </div>
+          <div class="stance-col redline">
+            <div class="stance-head">${roleInlineHtml('cfo')}<span class="tag tag-err">红线 · 附条件</span></div>
+            <div class="stance-copy">90 天账期吞噬全年现金垫；<strong>须绑定 60% 签约预付</strong>，才可对冲 8.8 折特批。</div>
+          </div>
+          <div class="stance-col">
+            <div class="stance-head">${roleInlineHtml('coo')}<span class="tag tag-warn">排期风险</span></div>
+            <div class="stance-copy">本周五主干发版严禁插队；建议<strong>周五先交接口沙箱，正式报表下周二灰度</strong>。</div>
+          </div>
+        </div>
+
+        ${isBoard ? `
+          <div class="opt-list">
+            <button class="opt-btn ${STATE.selectedOption === 'A' ? 'selected' : ''}" data-opt="A">
+              <div class="opt-head"><span>A · 按销售原案全批</span></div>
+              <div class="opt-sub">8.8 折 + 90 天账期 + 周五上线</div>
+            </button>
+            <button class="opt-btn ${STATE.selectedOption === 'B' ? 'selected' : ''}" data-opt="B">
+              <div class="opt-head"><span>B · 折中附条件</span><span class="tag tag-ok" style="font-size:10px;padding:0 5px;">推荐</span></div>
+              <div class="opt-sub">8.8 折 + 60% 预付 + 下周二交付</div>
+            </button>
+            <button class="opt-btn ${STATE.selectedOption === 'C' ? 'selected' : ''}" data-opt="C">
+              <div class="opt-head"><span>C · 守住底线重谈</span></div>
+              <div class="opt-sub">按 9.0 折底线 + 60 天账期回谈</div>
+            </button>
+          </div>
+          <div class="dd-foot">
+            <input class="field-input" id="condInput" value="${STATE.conditionNote.replace(/"/g, '&quot;')}" placeholder="补充董事长批示（经原生 custom 字段持久落盘）…" />
+            <button class="btn btn-primary" id="submitBoardBtn">确认拍板</button>
+          </div>
+        ` : `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:2px;flex-wrap:wrap;">
+            <span class="subtle" style="font-size:11.8px;">此步触发 <code>request_signoff</code> 不可逆审计闸门（approval/asked → decided）；如需改条件请点「退回并说明条件」。</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-danger-outline" id="rejectWithNoteBtn">退回并说明条件</button>
+              <button class="btn btn-primary" id="approveSignBtn">批准本次双签</button>
+            </div>
+          </div>
+        `}
+      </section>`;
+
+    document.getElementById('gateBoardBtn').onclick = () => { STATE.decisionGate = 'board'; renderComposer(); };
+    document.getElementById('gateSignBtn').onclick = () => { STATE.decisionGate = 'signoff'; renderComposer(); };
+    document.getElementById('minDecBtn').onclick = () => { STATE.decisionMinimized = true; renderComposer(); };
+    const ht = document.getElementById('holdTimerBtn');
+    if (ht) ht.onclick = () => { STATE.timerHeld = true; renderComposer(); showToast('已暂停超时倒计时，可随时收起查阅上下文'); };
+
+    seat.querySelectorAll('[data-opt]').forEach(el => {
+      el.onclick = () => {
+        STATE.selectedOption = el.dataset.opt;
+        if (el.dataset.opt === 'A') STATE.conditionNote = '按销售原案 8.8 折 + 90 天账期推进，COO 做好周五隔离预案。';
+        if (el.dataset.opt === 'B') STATE.conditionNote = '批 8.8 折，但须 60% 预付并于下周二交付；周五仅交接口沙箱。';
+        if (el.dataset.opt === 'C') STATE.conditionNote = '不批 8.8 折与 90 天账期，请销售按 9.0 折 + 60 天账期重谈。';
+        renderComposer();
+      };
+    });
+    const ci = document.getElementById('condInput');
+    if (ci) ci.oninput = (e) => { STATE.conditionNote = e.target.value; };
+    const sb = document.getElementById('submitBoardBtn');
+    if (sb) sb.onclick = () => {
+      STATE.decisionState = 'decided';
+      showToast(`董事会决议已通过原生 user-question-reply 持久化落档（方案 ${STATE.selectedOption}）`, '前往早报', () => switchScene(6));
+      renderAll();
+    };
+    const as = document.getElementById('approveSignBtn');
+    if (as) as.onclick = () => {
+      STATE.decisionState = 'decided';
+      showToast('已记录 approval/decided (allowed-once)，CEO 正在同轮落稿');
+      renderAll();
+    };
+    const rj = document.getElementById('rejectWithNoteBtn');
+    if (rj) rj.onclick = () => {
+      STATE.decisionState = 'rejected';
+      STATE.composerPrefill = '退回本次 8.8 折双签申请：请改为 60% 签约预付 + 正式报表下周二交付后重新报审。';
+      showToast('已记录 approval/decided (rejected)，并聚焦输入框供您发送退回条件');
+      renderAll();
+      const inp = document.getElementById('composerInput');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    };
+    return;
+  }
+
+  // Mutually-exclusive 32px huddle ribbon (ONLY shown in Scene 2 when right desk is collapsed!)
+  const showHuddleRibbon = STATE.scene === 2 && !STATE.rightOpen;
+  const ribbonHtml = showHuddleRibbon ? `
+    <div class="huddle-ribbon">
+      <div class="huddle-ribbon-left">
+        <span class="pulse-dot"></span>
+        <span>高管并行推进中 <span class="tnum">2/4</span> · 已用 <span class="tnum">02:14</span> · <span style="color:var(--err);">CFO 提示账期红线</span></span>
+        <span class="xray-chip">input.dock 互斥丝带</span>
+      </div>
+      <button class="btn btn-ghost" id="openDeskFromRibbon" style="height:24px;font-size:11.5px;">展开本案现场 →</button>
+    </div>` : '';
+
+  const placeholder = STATE.scene === 1 && STATE.casualMessages.length === 0
+    ? '描述你想要构建的内容, / 调用指令, @ 文件或对话（上游诚实边界：原占位词保留）'
+    : '继续向高管下达指令，或 @某位高管 / 输入 / 调用能力…';
+
+  const prefill = STATE.composerPrefill;
+  STATE.composerPrefill = '';
+
+  seat.innerHTML = `
+    ${ribbonHtml}
+    <div class="composer-card">
+      <textarea class="composer-textarea" id="composerInput" rows="1" placeholder="${placeholder}">${prefill}</textarea>
+      <div class="composer-bar">
+        <div class="comp-group">
+          <button class="comp-btn" id="slashBtn">${IC.plus}<span>/</span></button>
+          <button class="comp-btn" id="planBtn">推敲方案</button>
+          ${STATE.scene === 5 ? `<button class="comp-btn" id="dockCheckBtn">${IC.check}<span>交付前复核</span></button>` : ''}
+          <span class="xray-chip">无权限恐吓 · 无 ContextMeter</span>
+
+          <div class="menu-pop above ${STATE.slashOpen ? 'open' : ''}" id="slashMenu">
+            <button class="menu-item" data-slash="attach"><div class="menu-item-top"><span>添加参考文件</span><span class="subtle">上传</span></div><div class="menu-item-desc">把客户报价单、财报或参考材料交到本案</div></button>
+            <button class="menu-item" data-slash="/plan "><div class="menu-item-top"><span>进入推敲模式</span><span class="subtle">/plan</span></div><div class="menu-item-desc">先和高管对齐目标、边界与方案再动工</div></button>
+            <button class="menu-item" data-slash="verify"><div class="menu-item-top"><span>交付前复核</span><span class="subtle">一键运行</span></div><div class="menu-item-desc">直调需求、文档与交付完整性检核（告别半截命令）</div></button>
+            <div class="menu-sep"></div>
+            <div style="padding:3px 9px;font-size:10.8px;color:var(--ink-3);">已净化：移除 /permission · /goal · /compact · /export · 英文 skill slug</div>
+          </div>
+        </div>
+
+        <div class="comp-group">
+          <button class="comp-btn" id="modelBtn">${STATE.selectedModel} ${IC.chevron}</button>
+          <button class="send-btn" id="sendBtn" title="发送">${IC.send}</button>
+
+          <div class="menu-pop above right ${STATE.modelOpen ? 'open' : ''}" id="modelMenu" style="min-width:210px;">
+            <button class="menu-item" id="pickModelRow"><div class="menu-item-top"><span>模型 &gt;</span><span class="subtle">${STATE.selectedModel}</span></div></button>
+            <button class="menu-item" id="toggleEffortRow"><div class="menu-item-top"><span>思考力度 &gt;</span><span class="subtle">${STATE.selectedEffort}</span></div><div class="menu-item-desc">诚实保留上游二级切换能力</div></button>
+            ${STATE.modelEffortOpen ? `
+              <div class="menu-sep"></div>
+              <div style="display:flex;gap:4px;padding:4px 6px;">
+                <button class="chip ${STATE.selectedEffort === '标准' ? 'active' : ''}" data-ef="标准">标准</button>
+                <button class="chip ${STATE.selectedEffort === '均衡' ? 'active' : ''}" data-ef="均衡">均衡</button>
+                <button class="chip ${STATE.selectedEffort === '深度' ? 'active' : ''}" data-ef="深度">深度</button>
+              </div>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const odr = document.getElementById('openDeskFromRibbon');
+  if (odr) odr.onclick = () => { STATE.rightOpen = true; renderAll(); };
+  document.getElementById('slashBtn').onclick = (e) => { e.stopPropagation(); STATE.slashOpen = !STATE.slashOpen; STATE.modelOpen = false; renderComposer(); };
+  document.getElementById('modelBtn').onclick = (e) => { e.stopPropagation(); STATE.modelOpen = !STATE.modelOpen; STATE.slashOpen = false; renderComposer(); };
+  document.getElementById('planBtn').onclick = () => showToast('已切换为「推敲方案」模式（保留公司化中文提示）');
+  const dcb = document.getElementById('dockCheckBtn');
+  if (dcb) dcb.onclick = runVerify;
+  const ter = document.getElementById('toggleEffortRow');
+  if (ter) ter.onclick = (e) => { e.stopPropagation(); STATE.modelEffortOpen = !STATE.modelEffortOpen; renderComposer(); };
+  seat.querySelectorAll('[data-ef]').forEach(el => {
+    el.onclick = () => { STATE.selectedEffort = el.dataset.ef; STATE.modelOpen = false; renderComposer(); showToast(`思考力度已切换为「${STATE.selectedEffort}」`); };
+  });
+  seat.querySelectorAll('[data-slash]').forEach(el => {
+    el.onclick = () => {
+      STATE.slashOpen = false;
+      if (el.dataset.slash === 'verify') { switchScene(5); runVerify(); return; }
+      if (el.dataset.slash === 'attach') { showToast('已打开本地文件选择器，文件将直接附入当前事项'); renderComposer(); return; }
+      const inp = document.getElementById('composerInput');
+      if (inp) { inp.value = el.dataset.slash; inp.focus(); }
+      renderComposer();
+    };
+  });
+  document.getElementById('sendBtn').onclick = handleSend;
+  document.getElementById('composerInput').onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+  };
+}
+
+function handleSend() {
+  const inp = document.getElementById('composerInput');
+  const v = (inp && inp.value.trim()) || '';
+  if (!v) return;
+  if (STATE.scene === 1) {
+    STATE.casualMessages.push({
+      q: v,
+      role: STATE.heroRole,
+      a: `收到。关于「${v}」，我先给出三点精炼建议：1）首句直接交代业务结果；2）用具体时间点替代模糊表述；3）结尾留唯一对接人。若需拉通多高管出正式方案，告诉我即可启动会审。`,
+    });
+    renderAll();
+  } else {
+    inp.value = '';
+    showToast(`已发送至 ${ROLES[STATE.heroRole].short} 会审室：「${v.slice(0, 26)}${v.length > 26 ? '…' : ''}」`);
+  }
+}
+
+function renderRightDesk() {
+  const root = document.getElementById('rightDesk');
+  const shell = document.getElementById('shellRoot');
+  const hide = !STATE.rightOpen || STATE.scene === 6 || STATE.scene === 7;
+  shell.classList.toggle('no-right', hide);
+  if (hide) { root.innerHTML = ''; return; }
+
+  // Scene 1 optional Today's Desk (sidebar.right.tab.guide chain)
+  if (STATE.scene === 1) {
+    root.innerHTML = `
+      <div class="desk-tabs">
+        <button class="desk-tab active">今日案头</button>
+        <span class="xray-chip">sidebar.right.tab.guide</span>
+      </div>
+      <div class="desk-body">
+        <div class="desk-sec">
+          <div class="sec-h"><span>待您拍板</span><span class="tag tag-err tnum">${STATE.decisionState === 'pending' ? '1' : '0'}</span></div>
+          ${STATE.decisionState === 'pending'
+            ? `<div style="font-size:12.5px;font-weight:500;">华东大客户 180 万年框 · 8.8 折特批</div>
+               <div class="subtle" style="font-size:11.8px;">CFO 要求 60% 预付，COO 建议下周二交付</div>
+               <button class="btn btn-primary" onclick="switchScene(3)">进入决策桌 →</button>`
+            : `<div class="subtle" style="font-size:12px;">当前无阻塞拍板事项。</div>`}
+        </div>
+        <div class="desk-sec">
+          <div class="sec-h"><span>近期已交付终稿</span></div>
+          <button class="seat-row" onclick="switchScene(5)">
+            <div class="seat-row-left">${IC.file}<div class="seat-row-copy"><div class="seat-row-name">制造业标杆签约交付终稿</div><div class="seat-row-sub">独立复核通过 · 点开阅卷</div></div></div>
+          </button>
+        </div>
+        <button class="btn btn-ghost" style="justify-content:flex-start;font-size:11.8px;" onclick="showToast('已打开原生工作区文件浏览（默认不再将 .dsh-company/ 内部 JSON 怼在首屏）')">${IC.folder}<span>浏览工作区原始文件</span></button>
+      </div>`;
+    return;
+  }
+
+  // Scene 5 Executive Dossier (MotionDossierTab)
+  if (STATE.scene === 5) {
+    const docs = {
+      final: '<strong>提案终稿结论：</strong>同意给予华东某集团 <span class="tnum">8.8</span> 折（<span class="tnum">180</span> 万年框），绑定 <strong>60% 签约预付</strong> 与两阶段交付（周五接口沙箱、下周二正式报表灰度）。回款周期压回 <span class="tnum">42</span> 天，守住 <span class="tnum">58.2%</span> 毛利。',
+      cfo: '<strong>CFO 财务专项测算（drafts/cfo-economics.md）：</strong>按人·周费率核算，8.8 折后项目毛利为 <strong>58.2%</strong>（远高于 30% 底线）。无预付的 90 天账期将占用 74 万现金；绑定 <strong>60% 签约预付</strong> 后净资金占用下降 68%，签批成立。',
+      coo: '<strong>COO 交付排期说明（drafts/coo-schedule.md）：</strong>本周五为核心版本冻结窗，严禁强插定制报表；改为<strong>周五先交接口沙箱验收，下周二灰度正式报表</strong>，席位负荷可控在并行 8 项目红线内。',
+    };
+    const vText = STATE.verifyState === 'running'
+      ? '正在顺序执行需求、文档结构与交付完整性复核…'
+      : STATE.verifyState === 'fresh'
+        ? '复核通过：毛利 58.2%、60% 预付、下周二排期三方口径完全一致'
+        : '独立质量环已通过 · 三方口径一致';
+
+    root.innerHTML = `
+      <div class="desk-tabs">
+        <button class="desk-tab active">阅卷台 · 华东年框终稿</button>
+        <span class="xray-chip">MotionDossierTab</span>
+      </div>
+      <div class="desk-body">
+        <div class="desk-sec">
+          <div class="sec-h"><span>一分钟老板摘要（点击数字可溯源）</span><span class="tag tag-ok">已定稿</span></div>
+          <ul class="gap-list" style="color:var(--ink-1);">
+            <li>核心报价：180 万年框批 8.8 折，毛利 <button class="cite-link" data-cite="cfo">58.2%</button></li>
+            <li>风控条件：绑定 <button class="cite-link" data-cite="cfo">60% 预付</button> + 正式报表 <button class="cite-link" data-cite="coo">下周二交付</button></li>
+            <li>后续跟进：下周一提醒销售回收首笔预付款凭证</li>
+          </ul>
+          <div style="display:flex;gap:6px;margin-top:2px;">
+            <button class="btn" id="copyBriefBtn" style="flex:1;">${IC.copy}<span>复制业务摘要</span></button>
+            <button class="btn" id="reviseBtn" style="flex:1;">${IC.edit}<span>要求修订</span></button>
+          </div>
+        </div>
+
+        <div class="desk-sec">
+          <div class="sec-h"><span>多高管附卷与分歧对照</span></div>
+          <div class="seg-tabs">
+            <button class="seg-btn ${STATE.dossierTab === 'final' ? 'active' : ''}" data-dtab="final">提案终稿</button>
+            <button class="seg-btn ${STATE.dossierTab === 'cfo' ? 'active' : ''}" data-dtab="cfo">CFO 测算</button>
+            <button class="seg-btn ${STATE.dossierTab === 'coo' ? 'active' : ''}" data-dtab="coo">COO 排期</button>
+          </div>
+          <div class="doc-excerpt ${STATE.dossierHighlight === STATE.dossierTab ? 'flash' : ''}">${docs[STATE.dossierTab]}</div>
+        </div>
+
+        <div class="desk-sec">
+          <div class="sec-h"><span>交付把关与外发</span></div>
+          <div style="font-size:12px;color:${STATE.verifyState === 'running' ? 'var(--info)' : 'var(--ok)'};font-weight:500;">${vText}</div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" id="deskVerifyBtn" style="flex:1;">${IC.check}<span>重新复核</span></button>
+            <button class="btn btn-primary" id="deskCoachBtn" style="flex:1;">${IC.rule}<span>记成规矩</span></button>
+          </div>
+          <button class="btn" id="openExtBtn" style="width:100%;">${IC.ext}<span>在外部应用打开完整文件</span></button>
+        </div>
+
+        <details class="fold">
+          <summary>卷宗元信息（默认安静折叠）</summary>
+          <div class="subtle tnum" style="font-size:11.5px;line-height:1.65;">
+            <div>目录标识：2026-12-06-east-china-deal</div>
+            <div>协作耗时：04:18 · 参与：CEO / VP-Sales / CFO / COO</div>
+            <div>归档状态：已自动归入总部「决策档案」</div>
+          </div>
+        </details>
+      </div>`;
+
+    root.querySelectorAll('[data-dtab]').forEach(el => {
+      el.onclick = () => { STATE.dossierTab = el.dataset.dtab; STATE.dossierHighlight = ''; renderRightDesk(); };
+    });
+    root.querySelectorAll('[data-cite]').forEach(el => {
+      el.onclick = () => {
+        STATE.dossierTab = el.dataset.cite;
+        STATE.dossierHighlight = el.dataset.cite;
+        renderRightDesk();
+        showToast(`已定位至 ${ROLES[el.dataset.cite].short} 原始附卷核对数字口径`);
+      };
+    });
+    document.getElementById('copyBriefBtn').onclick = () => showToast('已复制纯业务版三要点摘要（不含内部编号），可直接粘贴发给团队');
+    document.getElementById('reviseBtn').onclick = () => {
+      STATE.composerPrefill = `请修订《华东大客户年框终稿》中关于「${STATE.dossierTab === 'cfo' ? 'CFO 预付款条款' : STATE.dossierTab === 'coo' ? 'COO 两阶段排期' : '核心报价结论'}」的部分：`;
+      renderComposer();
+      const inp = document.getElementById('composerInput');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      showToast('已带定位预填修订指令至主输入框');
+    };
+    document.getElementById('deskVerifyBtn').onclick = runVerify;
+    document.getElementById('deskCoachBtn').onclick = () => openCoach('cfo');
+    document.getElementById('openExtBtn').onclick = () => showToast('已调用 ui-open-in-app 在本地阅读器打开 final.md');
+    return;
+  }
+
+  // Scenes 2, 3, 4: Native DockKit Tab Strip (本案现场 + real subagentchat tabs!)
+  const activeSubRole = STATE.rightTab.startsWith('sub:') ? STATE.rightTab.slice(4) : null;
+  const tabBar = `
+    <div class="desk-tabs">
+      <button class="desk-tab ${STATE.rightTab === 'matter' ? 'active' : ''}" id="tabMatterBtn">本案现场</button>
+      ${STATE.openSubTabs.map(rid => `
+        <button class="desk-tab ${STATE.rightTab === 'sub:' + rid ? 'active' : ''}" data-sub-tab="${rid}">
+          ${roleMarkHtml(rid, true)}<span>${ROLES[rid].short}</span>
+          <span class="desk-tab-close" data-close-sub="${rid}" title="关闭页签">×</span>
+        </button>
+      `).join('')}
+      <span class="xray-chip" style="margin-left:auto;">DockKit 原生页签</span>
+    </div>`;
+
+  // If viewing a native subagentchat tab!
+  if (activeSubRole) {
+    const isOneShot = activeSubRole === 'cmo';
+    const logs = STATE.subchatLogs[activeSubRole] || [];
+    root.innerHTML = `
+      ${tabBar}
+      <div class="subchat-wrap">
+        <div class="subchat-banner">
+          <span>${roleInlineHtml(activeSubRole)} · ${isOneShot ? '一次性委托（只读现场）' : '团队成员（可直聊续话）'}</span>
+          <span class="xray-chip">subagentchat?mode=${isOneShot ? 'one-shot' : 'continuable'}</span>
+        </div>
+        <div class="subchat-feed">
+          ${logs.map(m => `<div class="subchat-msg ${m.who === 'user' ? 'user' : ''}">${m.text}</div>`).join('')}
+        </div>
+        ${isOneShot ? `
+          <div class="subchat-foot" style="flex-direction:column;gap:6px;">
+            <div class="subtle" style="font-size:11.5px;">该子代理为一次性出稿（one-shot），不接受中途续话。</div>
+            <button class="btn" id="relayToCeoBtn" style="width:100%;">把意见带回给 CEO 转达 →</button>
+          </div>
+        ` : `
+          <div class="subchat-foot">
+            <input class="field-input" id="subChatInput" placeholder="直接向 ${ROLES[activeSubRole].short} 补充叮嘱…" />
+            <button class="btn btn-primary" id="subChatSend">发送</button>
+          </div>
+        `}
+      </div>`;
+    bindDeskTabEvents(root);
+    const relay = document.getElementById('relayToCeoBtn');
+    if (relay) relay.onclick = () => {
+      STATE.composerPrefill = `@${activeSubRole} 请补充华东三甲医院同类案例的真实成交价区间：`;
+      renderComposer();
+      const inp = document.getElementById('composerInput');
+      if (inp) inp.focus();
+      showToast('已转回主会审室输入框，将由 CEO 统一调度补充');
+    };
+    const sbtn = document.getElementById('subChatSend');
+    if (sbtn) sbtn.onclick = () => {
+      const inp = document.getElementById('subChatInput');
+      const val = (inp && inp.value.trim()) || '';
+      if (!val) return;
+      STATE.subchatLogs[activeSubRole].push({ who: 'user', text: val });
+      STATE.subchatLogs[activeSubRole].push({ who: 'agent', text: `收到董事长补充指示「${val}」，我将在本轮测算步边界按此口径更新并回报 CEO。` });
+      renderRightDesk();
+    };
+    return;
+  }
+
+  // Single-Axis Matter Desk (NO 4-tab segmented maze!)
+  const isScene4 = STATE.scene === 4;
+  const isPending = STATE.scene === 3 && STATE.decisionState === 'pending';
+
+  root.innerHTML = `
+    ${tabBar}
+    <div class="desk-body">
+      <div class="desk-sec ${isPending || (isScene4 && (STATE.sourceGapState === 'missing' || STATE.vpEngFailed)) ? 'redline' : ''}">
+        <div class="sec-h">
+          <span>当前关键状态</span>
+          <span class="tnum">${isScene4 ? (STATE.sourceGapState === 'missing' ? '缺外部材料' : '已恢复推进') : (isPending ? '等待董事长拍板' : '已用 02:14')}</span>
+        </div>
+        <div style="font-size:12.6px;font-weight:500;">
+          ${isScene4
+            ? (STATE.sourceGapState === 'missing' ? '外部年报受限 + VP-Eng 评估超时' : '材料已补齐，正在重新收敛最终测算')
+            : (isPending ? 'CFO 标红 90 天账期 · 三方立场已在左侧摆齐' : '4 位高管并行推进中，CMO 已先交稿可抢先看')}
+        </div>
+      </div>
+
+      <div class="desk-sec">
+        <div class="sec-h"><span>参与高管（点击在右栏推门）</span><span class="xray-chip">openSubagentAside</span></div>
+        <div class="seat-list">
+          <button class="seat-row" data-open-sub="cfo">
+            <div class="seat-row-left">${roleMarkHtml('cfo')}<div class="seat-row-copy"><div class="seat-row-name">CFO · 财务风控</div><div class="seat-row-sub">账期超 60 天红线 · 可直聊</div></div></div>
+            <span class="tag tag-err">红线</span>
+          </button>
+          <button class="seat-row" data-open-sub="cmo">
+            <div class="seat-row-left">${roleMarkHtml('cmo')}<div class="seat-row-copy"><div class="seat-row-name">CMO · 市场对标</div><div class="seat-row-sub">已交草稿 · 只读现场</div></div></div>
+            <span class="tag tag-ok">已交稿</span>
+          </button>
+          <button class="seat-row" data-open-sub="coo">
+            <div class="seat-row-left">${roleMarkHtml('coo')}<div class="seat-row-copy"><div class="seat-row-name">COO · 交付排期</div><div class="seat-row-sub">建议周五沙箱 + 下周二灰度</div></div></div>
+            <span class="tag tag-warn">有提醒</span>
+          </button>
+          ${isScene4 ? `
+            <div class="seat-row" style="cursor:default;${STATE.vpEngFailed ? 'border-color:rgba(214,34,34,0.28);' : ''}">
+              <div class="seat-row-left">${roleMarkHtml('vp-eng')}<div class="seat-row-copy"><div class="seat-row-name">VP-Eng · 工时评估</div><div class="seat-row-sub">${STATE.vpEngFailed ? '子代理执行超时中断' : '已由 CEO 重派 · 正常运行'}</div></div></div>
+              ${STATE.vpEngFailed
+                ? '<button class="btn" id="retryEngBtn" style="height:24px;font-size:11px;">让 CEO 重派</button>'
+                : '<span class="tag tag-info">重跑中</span>'}
+            </div>` : ''}
+        </div>
+      </div>
+
+      ${STATE.scene === 2 ? `
+        <div class="desk-sec">
+          <div class="sec-h"><span>边跑边读 · 已交过程草稿</span><span class="tag tag-ok">1 份可读</span></div>
+          <button class="seat-row" id="toggleDraftPeek">
+            <div class="seat-row-left">${IC.file}<div class="seat-row-copy"><div class="seat-row-name">CMO · 华东同业折扣对标.md</div><div class="seat-row-sub">${STATE.cmoDraftPreviewOpen ? '点击收起预览' : '无需等全员跑完，点此抢先阅览'}</div></div></div>
+          </button>
+          ${STATE.cmoDraftPreviewOpen ? `<div class="doc-excerpt">华东 3 家同类医疗集团年框成交折让区间为 <span class="tnum">8.5–9.0</span> 折，但均配套 <span class="tnum">50%–60%</span> 首付款条款；纯 90 天后付无先例。</div>` : ''}
+        </div>` : ''}
+
+      <details class="fold">
+        <summary>任务拆解与依赖（默认安静折叠）</summary>
+        <div class="subtle tnum" style="display:flex;flex-direction:column;gap:5px;font-size:11.8px;">
+          <div>✓ T1 华东同业折扣对标 — CMO 已交付</div>
+          <div>● T2 毛利与现金流模型 — CFO 标红待拍板</div>
+          <div>● T3 主干发版窗口核查 — COO 建议分期</div>
+          <div>○ T4 合并终稿与独立复核 — 依赖 T2 / T3</div>
+        </div>
+      </details>
+    </div>`;
+
+  bindDeskTabEvents(root);
+  root.querySelectorAll('[data-open-sub]').forEach(el => { el.onclick = () => openSubTab(el.dataset.openSub); });
+  const tdp = document.getElementById('toggleDraftPeek');
+  if (tdp) tdp.onclick = () => { STATE.cmoDraftPreviewOpen = !STATE.cmoDraftPreviewOpen; renderRightDesk(); };
+  const reb = document.getElementById('retryEngBtn');
+  if (reb) reb.onclick = () => { STATE.vpEngFailed = false; showToast('已指示 CEO 重派 VP-Eng 工时评估'); renderAll(); };
+}
+
+function bindDeskTabEvents(root) {
+  const tm = root.querySelector('#tabMatterBtn');
+  if (tm) tm.onclick = () => { STATE.rightTab = 'matter'; renderRightDesk(); };
+  root.querySelectorAll('[data-sub-tab]').forEach(el => {
+    el.onclick = (e) => {
+      if (e.target.dataset.closeSub) return;
+      STATE.rightTab = 'sub:' + el.dataset.subTab;
+      renderRightDesk();
+    };
+  });
+  root.querySelectorAll('[data-close-sub]').forEach(el => {
+    el.onclick = (e) => { e.stopPropagation(); closeSubTab(el.dataset.closeSub); };
+  });
+}
+
+function runVerify() {
+  STATE.verifyState = 'running';
+  renderRightDesk();
+  setTimeout(() => {
+    STATE.verifyState = 'fresh';
+    renderRightDesk();
+    showToast('交付前复核全部通过（需求追溯 / 结构规范 / 交付清单 3 项合一）');
+  }, 600);
+}
+
+function openCoach(roleId) {
+  STATE.coachRole = roleId || 'cfo';
+  renderCoach();
+  document.getElementById('coachMask').classList.add('open');
+}
+
+function renderCoach() {
+  document.getElementById('coachRoles').innerHTML = Object.values(ROLES).map(r => `
+    <button class="chip ${STATE.coachRole === r.id ? 'active' : ''}" data-cr="${r.id}">${r.short}</button>
+  `).join('');
+  document.querySelectorAll('[data-cr]').forEach(el => {
+    el.onclick = () => { STATE.coachRole = el.dataset.cr; renderCoach(); };
+  });
+
+  const presets = [
+    '给大客户报折让时，必须并列列出预付款比例与账期对净现金流的影响',
+    '对外交付终稿首段必须是一分钟老板摘要，禁止出现内部编号',
+    '主干发版窗口冲突时，默认给两阶段过渡排期方案',
+  ];
+  document.getElementById('coachPresets').innerHTML = presets.map(p =>
+    `<button class="chip" data-cp="${p}">+ ${p.slice(0, 15)}…</button>`
+  ).join('');
+  document.querySelectorAll('[data-cp]').forEach(el => {
+    el.onclick = () => { STATE.coachText = el.dataset.cp; document.getElementById('coachInput').value = STATE.coachText; };
+  });
+  document.getElementById('coachInput').value = STATE.coachText;
+
+  const isEnact = STATE.coachMode === 'enact';
+  document.getElementById('modeEnactBtn').classList.toggle('active', isEnact);
+  document.getElementById('modeSuggestBtn').classList.toggle('active', !isEnact);
+  document.getElementById('coachGateExplain').innerHTML = isEnact
+    ? `调用人侧直立命令 <code>/cultivation enact ${STATE.coachRole}</code>：同步留档 <code>records/</code> + 写入 ${ROLES[STATE.coachRole].short} 方法层（实证连运行中会话下一步都会加载）+ Toast 支持一键撤回。`
+    : `严守现行 Host 角色闸（<code>cultivation.ts:609</code>）：从 CEO 会话向 ${ROLES[STATE.coachRole].short} 发送 <code>suggest</code> 提案，待在该角色会话确认采纳后生效，绝不假装已生效。`;
+  document.getElementById('saveCoachBtn').textContent = isEnact
+    ? `立即对 ${ROLES[STATE.coachRole].short} 生效`
+    : `发送规矩建议给 ${ROLES[STATE.coachRole].short}`;
+}
+
+function renderScene() {
+  const sc = document.getElementById('centerScroll');
+
+  // Scene 1: Authentic DSH White-Paper Hero + Grouped 6-VP Dropdown + Quiet Casual Chat
+  if (STATE.scene === 1) {
+    if (STATE.casualMessages.length === 0) {
+      const curRole = ROLES[STATE.heroRole];
+      sc.innerHTML = `
+        <div class="hero-wrap">
+          <div class="xray-note">X-Ray（Scene 1 白纸起手）：100% 遵循 DSH 原生 Hero 骨架（WorkspaceChip + V6.1 CuratedPresetSeat 下拉，不乱铺 6 颗大药丸）；点角色下拉可看「统筹调度 CEO」vs「专项直聊 5 高管」分组心智；轻聊零右栏强弹、零会审丝带。</div>
+          <div class="hero-headline">
+            <span class="hero-mark">梦</span>
+            <h1 class="hero-h1">DSH 梦之队</h1>
+          </div>
+          <div class="hero-chip-row">
+            <div style="position:relative;">
+              <button class="hero-chip" id="heroWsBtn">${IC.folder}<span>${STATE.workspace === 'east-china' ? '华东大客户攻坚' : 'Q4 产品发版'}</span>${IC.chevron}</button>
+              <div class="menu-pop ${STATE.wsMenuOpen ? 'open' : ''}">
+                <div class="menu-group-title">多项目业务工作区（刻意保留）</div>
+                <button class="menu-item ${STATE.workspace === 'east-china' ? 'selected' : ''}" data-ws="east-china"><div class="menu-item-top"><span>华东大客户攻坚</span></div><div class="menu-item-desc">已初始化公司盘 · 含 1 项待拍板</div></button>
+                <button class="menu-item ${STATE.workspace === 'q4-release' ? 'selected' : ''}" data-ws="q4-release"><div class="menu-item-top"><span>Q4 产品发版</span></div><div class="menu-item-desc">已初始化公司盘 · 含 1 项待确认</div></button>
+              </div>
+            </div>
+
+            <div style="position:relative;">
+              <button class="hero-chip" id="heroRoleBtn">${roleMarkHtml(curRole.id, true)}<span>${curRole.short}</span>${IC.chevron}</button>
+              <div class="menu-pop ${STATE.roleMenuOpen ? 'open' : ''}">
+                <div class="menu-group-title">统筹调度 · 跨部门大事默认入口</div>
+                <button class="menu-item ${STATE.heroRole === 'ceo' ? 'selected' : ''}" data-pick-role="ceo">
+                  <div class="menu-item-top">${roleInlineHtml('ceo')}<span class="tag">默认</span></div>
+                  <div class="menu-item-desc">${ROLES.ceo.desc}</div>
+                </button>
+                <div class="menu-sep"></div>
+                <div class="menu-group-title">专项直聊 · 1 对 1 职能问诊（不拉全员会审）</div>
+                ${['cmo', 'vp-eng', 'vp-sales', 'coo', 'cfo'].map(id => `
+                  <button class="menu-item ${STATE.heroRole === id ? 'selected' : ''}" data-pick-role="${id}">
+                    <div class="menu-item-top">${roleInlineHtml(id)}</div>
+                    <div class="menu-item-desc">${ROLES[id].desc}</div>
+                  </button>`).join('')}
+              </div>
+            </div>
+            <span class="xray-chip">CuratedPresetSeat (priority:-1)</span>
+          </div>
+          <div class="subtle" style="font-size:12.2px;padding-left:2px;">
+            ${curRole.id === 'ceo' ? '向 CEO 交代一件跨部门大事会自动拉通班子；随便聊两句则保持极简静默。' : `当前为 ${curRole.title} 专项直聊模式，仅 1 对 1 沟通，不惊动其他高管。`}
+          </div>
+        </div>`;
+
+      document.getElementById('heroWsBtn').onclick = (e) => { e.stopPropagation(); STATE.wsMenuOpen = !STATE.wsMenuOpen; STATE.roleMenuOpen = false; renderScene(); };
+      document.getElementById('heroRoleBtn').onclick = (e) => { e.stopPropagation(); STATE.roleMenuOpen = !STATE.roleMenuOpen; STATE.wsMenuOpen = false; renderScene(); };
+      sc.querySelectorAll('[data-ws]').forEach(el => { el.onclick = () => { STATE.workspace = el.dataset.ws; STATE.wsMenuOpen = false; renderAll(); }; });
+      sc.querySelectorAll('[data-pick-role]').forEach(el => { el.onclick = () => { STATE.heroRole = el.dataset.pickRole; STATE.roleMenuOpen = false; renderAll(); }; });
+    } else {
+      sc.innerHTML = `
+        <div class="chat-col">
+          <div class="xray-note">X-Ray（轻聊态）：普通单聊零会审丝带、零右栏强弹、消息底部隐藏常驻「纠正/沉淀方法」按钮，保持极净专注感。</div>
+          ${STATE.casualMessages.map(m => `
+            <div class="msg-user">${m.q}</div>
+            <div class="msg-assistant">
+              <div class="msg-head">${roleInlineHtml(m.role)}<span>刚才</span></div>
+              <div class="msg-prose"><p>${m.a}</p></div>
+              <div class="msg-actions">
+                <button class="msg-act" onclick="showToast('已复制回复')">${IC.copy}<span>复制</span></button>
+                <button class="msg-act" onclick="showToast('已记录正向反馈')">有帮助</button>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+    return;
+  }
+
+  // Scene 2: Parallel Huddle + Zero Redundancy + Native Right-Sidebar SubagentChat
+  if (STATE.scene === 2) {
+    sc.innerHTML = `
+      <div class="chat-col">
+        <div class="xray-note">X-Ray（Scene 2 零复读空间正交）：中栏对话流只留 1 行极简委派胶囊（不画仪表盘）；底部 32px 丝带与右栏互斥——点击顶栏「收起右栏」可亲眼看丝带自动现身；点击任一高管在右栏原生 DockKit 打开 subagentchat（CFO 可直聊，CMO 只读）。</div>
+        <div class="msg-user">评估 Q4 企业版定价与华东大客户让利边界，需要市场、财务、交付三方先并行对齐，保留真实分歧不要和稀泥。</div>
+        <div class="msg-assistant">
+          <div class="msg-head">${roleInlineHtml('ceo')}<span>正在主持跨部门并行会审 · 已用 <span class="tnum">02:14</span></span></div>
+          <div class="compact-row ${STATE.processOpen ? 'open' : ''}" id="procRow">
+            <div class="compact-row-head">
+              <span>已核对公司底牌与红线（company.md · policy-lines.md），并分派 3 位高管并行评估</span>
+              <span class="subtle">${STATE.processOpen ? '收起' : '详情'}</span>
+            </div>
+            <div class="compact-row-body">read(.dsh-company/kb/policy-lines.md) · spawn_teammate(cfo) · vp_cmo(one-shot) · spawn_teammate(coo)</div>
+          </div>
+
+          <div class="del-capsule-list">
+            <button class="del-capsule" data-cap-sub="cmo">
+              <span class="del-capsule-left">${roleMarkHtml('cmo', true)}<span class="del-capsule-text">CMO · 华东同业折扣对标草稿已交付</span></span>
+              <span class="del-capsule-right"><span class="tag tag-ok">已交稿</span><span>查看只读现场 ↗</span></span>
+            </button>
+            <button class="del-capsule" data-cap-sub="cfo">
+              <span class="del-capsule-left">${roleMarkHtml('cfo', true)}<span class="del-capsule-text">CFO · 90 天账期触及 60 天安全线，正在核算预付对冲</span></span>
+              <span class="del-capsule-right"><span class="tag tag-err">红线预警</span><span>推门直聊 ↗</span></span>
+            </button>
+            <button class="del-capsule" data-cap-sub="coo">
+              <span class="del-capsule-left">${roleMarkHtml('coo', true)}<span class="del-capsule-text">COO · 正在核对本周五发版窗与并行 8 项目上限</span></span>
+              <span class="del-capsule-right"><span class="tag tag-info">评估中</span><span>推门直聊 ↗</span></span>
+            </button>
+          </div>
+
+          <div class="msg-prose">
+            <p>已召集三位高管并行推进。<strong>CMO</strong> 已交回华东同业对标草稿（可在右侧「本案现场」抢先预览），<strong>CFO</strong> 刚对 90 天账期亮出红线预警。收齐 COO 排期后，我将为您摆出「保留分歧」的决策桌。</p>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('procRow').onclick = () => { STATE.processOpen = !STATE.processOpen; renderScene(); };
+    sc.querySelectorAll('[data-cap-sub]').forEach(el => { el.onclick = () => openSubTab(el.dataset.capSub); });
+    return;
+  }
+
+  // Scene 3: Dual-Gate Boardroom Decision Desk (Replaces composer + Minimizable!)
+  if (STATE.scene === 3) {
+    const settledHtml = STATE.decisionState === 'decided' ? `
+      <div class="msg-assistant">
+        <div class="msg-head">${roleInlineHtml('ceo')}<span>决议已留痕 · 正在落稿</span></div>
+        <div class="msg-prose">
+          <p><strong>已按您的批示执行（方案 ${STATE.selectedOption}）：</strong>「${STATE.conditionNote}」</p>
+          <p class="muted">已通知 CFO 按 60% 预付锁定合同条款、COO 按周五沙箱 + 下周二正式报表排期；终稿与三方附卷已备好。</p>
+        </div>
+        <div><button class="btn" onclick="switchScene(5)">前往阅卷台看终稿 →</button></div>
+      </div>` : (STATE.decisionState === 'rejected' ? `
+      <div class="msg-assistant">
+        <div class="msg-head">${roleInlineHtml('ceo')}<span>双签已退回（approval/decided: rejected）</span></div>
+        <div class="msg-prose"><p class="muted">原 8.8 折特批申请已记录退回审计，请直接在下方输入框发出您的调整条件。</p></div>
+      </div>` : '');
+
+    sc.innerHTML = `
+      <div class="chat-col">
+        <div class="xray-note">X-Ray（Scene 3 双闸决策桌）：决策桌通过 <code>conversation.composer</code> 原位替换输入框（绝不叠罗汉压死视野）；右上角点「收起」可随时最小化通读上下文；顶部可切换体验「闸门 A · userQuestions 分歧拍板」与「闸门 B · request_signoff 红线落印」。</div>
+        <div class="msg-user">华东某医疗集团要 180 万年框给 8.8 折并开 90 天账期，本周五上线定制报表。各位高管按真实红线表态，分歧直接摆上桌。</div>
+        <div class="msg-assistant">
+          <div class="msg-head">${roleInlineHtml('ceo')}<span>三方会审已收齐分歧 · 触发公司折扣与账期红线</span></div>
+          <div class="msg-prose">
+            <p>经核对 <code>policy-lines.md</code>，本单毛利 <span class="tnum">58.2%</span> 高于 30% 底线，但 <strong>8.8 折（超 10% off 折扣红线）</strong>与 <strong>90 天账期</strong> 存在明显三方分歧：VP-Sales 主张拿下大单冲过 Q4 目标，CFO 坚持须 60% 签约预付对冲现金流，COO 反对周五强插主干发版窗。</p>
+            <p>我已按「保留分歧不抹平」原则在下方摆出决策桌，请您定夺（如想先看某位高管的原始测算，可随时点右上角「收起」决策桌或在右栏推门）。</p>
+          </div>
+        </div>
+        ${settledHtml}
+      </div>`;
+    return;
+  }
+
+  // Scene 4: Missing Materials (pending-sources) & Subagent Failure Recovery
+  if (STATE.scene === 4) {
+    const isMissing = STATE.sourceGapState === 'missing';
+    sc.innerHTML = `
+      <div class="chat-col">
+        <div class="xray-note">X-Ray（Scene 4 异常态一等公民）：遵循 human-interface.md 与 chairing-staff-meeting——外网受限时绝不弹窗索要 danger-full-access 权限，也不编造数字，而是递出结构化补料卡；右栏同时展示 VP-Eng 子代理超时中断的一键重派恢复。</div>
+        <div class="msg-user">对照客户近两年真实回款历史和竞品公开年报，重新校核这单的坏账准备金与交付工时。</div>
+        <div class="msg-assistant">
+          <div class="msg-head">${roleInlineHtml('ceo')}<span>推进遇阻 · 诚实报告缺口</span></div>
+          <div class="gap-card ${isMissing ? '' : 'resolved'}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span style="font-size:13.2px;font-weight:500;display:inline-flex;align-items:center;gap:6px;">
+                ${isMissing ? `<span style="color:var(--warn);">${IC.alert}</span><span>缺少 1 项关键外部事实，相关测算已暂挂</span>` : `<span style="color:var(--ok);">${IC.check}</span><span>${STATE.sourceGapState === 'uploaded' ? '已收到客户回款 PDF，CFO 正在重算' : '已按默认保守假设继续出具暂定版'}</span>`}
+              </span>
+              <span class="tag ${isMissing ? 'tag-warn' : 'tag-ok'}">${isMissing ? '待补材料' : '已恢复'}</span>
+            </div>
+            <ul class="gap-list">
+              <li><strong>缺失材料：</strong>客户近两年真实回款台账 PDF（外部抓取受限，高管已按纪律停止猜测、未向您索要底层系统权限）。</li>
+              <li><strong>受影响结论：</strong>CFO 坏账准备金测算与净回款天数暂标为「待补算」，其余市场对标已正常完成。</li>
+            </ul>
+            ${isMissing ? `
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-primary" id="mockUploadBtn">${IC.file}<span>模拟上传客户回款 PDF 恢复测算</span></button>
+                <button class="btn" id="useAssumeBtn">按默认保守假设先出暂定版</button>
+              </div>` : `
+              <div><button class="btn" id="resetGapBtn">重置异常演示</button></div>`}
+          </div>
+        </div>
+      </div>`;
+    const up = document.getElementById('mockUploadBtn');
+    if (up) up.onclick = () => { STATE.sourceGapState = 'uploaded'; showToast('文件已落入 drafts/sources/，CFO 自动恢复精确测算'); renderAll(); };
+    const ua = document.getElementById('useAssumeBtn');
+    if (ua) ua.onclick = () => { STATE.sourceGapState = 'assumed'; showToast('已记录默认保守假设，终稿将醒目标注「待补算项」'); renderAll(); };
+    const rg = document.getElementById('resetGapBtn');
+    if (rg) rg.onclick = () => { STATE.sourceGapState = 'missing'; STATE.vpEngFailed = true; renderAll(); };
+    return;
+  }
+
+  // Scene 5: Executive Dossier, Revision Loop & Honest 1-Sentence Coaching
+  if (STATE.scene === 5) {
+    sc.innerHTML = `
+      <div class="chat-col">
+        <div class="xray-note">X-Ray（Scene 5 阅卷与立规矩）：右栏阅卷台支持点击数字溯源到 CFO/COO 原稿、「复制业务摘要」、「要求修订」一键预填并聚焦主输入框、合一复核；下方「记成规矩」弹 shell.overlay 轻卡，支持切换对比 Q4 两条真实 Host 路径。</div>
+        <div class="msg-assistant">
+          <div class="msg-head">${roleInlineHtml('cmo')}<span>已与 CFO、COO 核对口径并通过独立质量复核</span></div>
+          <div class="msg-prose">
+            <p>已按您「8.8 折 + 60% 预付 + 下周二交付」的拍板决议生成《华东标杆大客户签约与交付终稿》：</p>
+            <p class="muted">1. 对外报价已绑定「签约 3 个工作日内支付 60% 首付款」前置生效条件；<br/>2. 交付拆分为本周五接口沙箱验收 + 下周二正式报表灰度；<br/>3. CFO 财务测算与 COO 排期附卷已同步置入右侧「阅卷台」，点击任一关键数字即可核对原始出处。</p>
+          </div>
+          <div class="msg-actions">
+            <button class="msg-act accent" id="inlineCoachBtn">${IC.rule}<span>记成规矩</span></button>
+            <button class="msg-act" onclick="showToast('已记录正向反馈')">有帮助</button>
+            <button class="msg-act" onclick="showToast('已复制全文')">${IC.copy}<span>复制</span></button>
+          </div>
+        </div>
+        <div class="milestone-row">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="tag tag-ok">${IC.check} 已交付归档</span>
+            <span style="font-size:12.5px;color:var(--ink-2);">合并自 ui-deliverables 与单行里程碑（不再双卡打架）</span>
+          </div>
+          <button class="btn" onclick="STATE.rightOpen=true;renderAll();">右侧阅卷 →</button>
+        </div>
+      </div>`;
+    document.getElementById('inlineCoachBtn').onclick = () => openCoach('cfo');
+    return;
+  }
+
+  // Scene 6: Chairman's Morning Briefing HQ (4 Orthogonal Spaces + Day 0 + Real Charter/Policy/Startup)
+  if (STATE.scene === 6) {
+    const hasPending = STATE.decisionState === 'pending';
+    const day0Banner = STATE.hqSampleCompany ? `
+      <div class="hq-banner">
+        <div>
+          <div style="font-weight:500;">当前高管仍按出厂示例公司与默认红线工作（<code>company.md: sample: true</code>）</div>
+          <div class="subtle" style="font-size:11.8px;">花 1 分钟告诉 CEO 你的真实业务、团队规模与毛利红线，6 位高管即刻对齐；不影响平时轻聊。</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-primary" id="startOnboardBtn">花 1 分钟建账 →</button>
+          <button class="btn" id="openCharterFromDay0">看当前底牌</button>
+        </div>
+      </div>` : '';
+
+    const tabBody = {
+      briefing: `
+        ${day0Banner}
+        <div class="hq-card ${hasPending ? 'redline' : ''}">
+          <div class="sec-h">
+            <span>待您处理（当前盘：华东大客户攻坚）</span>
+            <span class="tag ${hasPending ? 'tag-err' : 'tag-ok'}">${hasPending ? '1 项红线阻塞' : '已清零'}</span>
+          </div>
+          ${hasPending ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:14px;font-weight:500;">华东大客户 180 万年框 · 8.8 折与 90 天账期特批</div>
+                <div class="muted" style="font-size:12px;">VP-Sales 主张批准 · CFO 标红须 60% 预付 · COO 建议下周二交付</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" id="hqExpStanceBtn">${STATE.hqExpandStances ? '收起立场' : '展开立场'}</button>
+                <button class="btn btn-primary" onclick="switchScene(3)">进入决策桌 →</button>
+              </div>
+            </div>
+            ${STATE.hqExpandStances ? `
+              <div class="stance-grid" style="margin-top:4px;">
+                <div class="stance-col"><div class="stance-head">${roleInlineHtml('vp-sales')}<span class="tag tag-ok">支持</span></div><div class="stance-copy">Q4 达成率拉至 106%</div></div>
+                <div class="stance-col redline"><div class="stance-head">${roleInlineHtml('cfo')}<span class="tag tag-err">附条件</span></div><div class="stance-copy">须 60% 签约预付对冲</div></div>
+                <div class="stance-col"><div class="stance-head">${roleInlineHtml('coo')}<span class="tag tag-warn">改期</span></div><div class="stance-copy">周五沙箱 + 周二正式版</div></div>
+              </div>` : ''}
+          ` : `<div class="muted" style="font-size:12.5px;">当前工作区无阻塞红线；华东 180 万年框已按方案 ${STATE.selectedOption} 进入收口。</div>`}
+        </div>
+
+        <div class="hq-card">
+          <div class="sec-h"><span>进行中重大事项（素净简报行，零花哨进度条）</span><span class="tnum">3 项</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <div class="matter-row" onclick="switchScene(2)">
+              <div>
+                <div style="font-size:13px;font-weight:500;">Q4 企业版定价与渠道协同</div>
+                <div class="subtle" style="font-size:11.8px;">唯一卡点：CFO 正在核算 90 天账期预付对冲模型</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="display:inline-flex;gap:3px;">${roleMarkHtml('ceo',true)}${roleMarkHtml('cmo',true)}${roleMarkHtml('cfo',true)}${roleMarkHtml('coo',true)}</span>
+                <span class="tag tag-info tnum">并行 · 02:14</span>
+              </div>
+            </div>
+            <div class="matter-row" onclick="switchScene(4)">
+              <div>
+                <div style="font-size:13px;font-weight:500;">竞品成本复核与回款测算</div>
+                <div class="subtle" style="font-size:11.8px;">${STATE.sourceGapState === 'missing' ? '缺材料：待补充客户近两年回款台账 PDF' : '材料已恢复，正在重算'}</div>
+              </div>
+              <span class="tag ${STATE.sourceGapState === 'missing' ? 'tag-warn' : 'tag-ok'}">${STATE.sourceGapState === 'missing' ? '待补材料' : '已恢复'}</span>
+            </div>
+            <div class="matter-row" onclick="switchScene(5)">
+              <div>
+                <div style="font-size:13px;font-weight:500;">制造业标杆签约交付终稿</div>
+                <div class="subtle" style="font-size:11.8px;">独立复核通过，待董事长最后阅卷外发</div>
+              </div>
+              <span class="tag tag-ok">待阅卷</span>
+            </div>
+          </div>
+        </div>`,
+
+      bench: `
+        <div class="hq-grid-3">
+          ${Object.values(ROLES).map(r => {
+            const cnt = STATE.rules.filter(x => x.role === r.id).length;
+            const busy = r.id === 'cfo' ? '红线核查中' : (r.id === 'ceo' || r.id === 'coo' ? '会审中' : '就绪');
+            return `
+              <div class="hq-card" style="padding:12px 13px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  ${roleInlineHtml(r.id)}
+                  <span class="tag ${r.id === 'cfo' ? 'tag-err' : (busy === '会审中' ? 'tag-info' : '')}">${busy}</span>
+                </div>
+                <div class="muted" style="font-size:11.8px;min-height:34px;">${r.desc}</div>
+                <div class="subtle tnum" style="font-size:11.2px;">已生效规矩：${cnt} 条</div>
+                <div style="display:flex;gap:6px;margin-top:2px;">
+                  <button class="btn" style="flex:1;" onclick="STATE.heroRole='${r.id}';STATE.casualMessages=[];switchScene(1);">直聊</button>
+                  <button class="btn" style="flex:1;" onclick="openCoach('${r.id}')">立规矩</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+        <div class="kv-row">
+          <div><div style="font-size:12.8px;font-weight:500;">深入对话培养工坊（原生内嵌会话）</div><div class="subtle" style="font-size:11.5px;">需要多轮复盘某位高管的工作方法时，可进入既有双栏嵌入式工坊</div></div>
+          <button class="btn" onclick="showToast('已打开既有 HqCultivationWorkshop 原生内嵌培养会话')">进入工坊 →</button>
+        </div>`,
+
+      outcomes: `
+        <div class="hq-card">
+          <div class="sec-h"><span>决策档案（按业务事项与拍板决议归档）</span></div>
+          <div class="matter-row" onclick="switchScene(5)">
+            <div>
+              <div style="font-size:13px;font-weight:500;">华东大客户 180 万年框签约方案</div>
+              <div class="muted" style="font-size:12px;">决议：批 8.8 折 + 60% 预付 + 周五沙箱/下周二正式报表 · 毛利 58.2%</div>
+            </div>
+            <button class="btn">打开阅卷 →</button>
+          </div>
+          <div class="matter-row" onclick="showToast('已打开归档卷宗')">
+            <div>
+              <div style="font-size:13px;font-weight:500;">Q3 企业续费复盘与健康度预警机制</div>
+              <div class="muted" style="font-size:12px;">决议：确立续约前 45 天风险回访红线 · 已沉淀为 COO 常态规矩</div>
+            </div>
+            <span class="tag tag-ok">已归档</span>
+          </div>
+        </div>`,
+
+      charter: `
+        <div class="hq-grid-2">
+          <div class="hq-card">
+            <div class="sec-h"><span>公司底牌（.dsh-company/kb/company.md）</span><span class="tag ${STATE.hqSampleCompany ? 'tag-warn' : 'tag-ok'}">${STATE.hqSampleCompany ? '出厂示例' : '已配置'}</span></div>
+            <div class="muted" style="font-size:12.2px;line-height:1.7;">
+              <div><strong>公司名称：</strong>${STATE.hqSampleCompany ? 'Dream Team (sample)' : '星云企服科技有限公司'}</div>
+              <div><strong>核心业务：</strong>企业级财务对账与项目交付平台</div>
+              <div><strong>时区口径：</strong>Asia/Shanghai</div>
+            </div>
+            <div style="display:flex;gap:6px;"><button class="btn" onclick="showToast('已在右栏打开 company.md 原文件')">编辑底牌</button><button class="btn" onclick="STATE.hqSampleCompany=false;renderAll();showToast('已与 CEO 对齐更新公司底牌，sample 标记已清除')">让 CEO 更新</button></div>
+          </div>
+          <div class="hq-card">
+            <div class="sec-h"><span>公司签字红线（policy-lines.md 真实条款）</span><span class="xray-chip">只读总览</span></div>
+            <div class="muted tnum" style="font-size:12.2px;line-height:1.7;">
+              <div><strong>毛利底线：</strong>&lt; 30% 须 CFO + CEO 双签</div>
+              <div><strong>折扣红线：</strong>深于 9.0 折（&gt;10% off）须双签</div>
+              <div><strong>固定支出：</strong>≥ $500/月 须文件层会签</div>
+              <div><strong>交付上限：</strong>并行 ≤ 8 个项目（超限 COO 可否决）</div>
+            </div>
+            <div><button class="btn" onclick="showToast('已在右栏打开 policy-lines.md 编辑红线数值')">调整红线文件</button></div>
+          </div>
+        </div>
+
+        <div class="hq-card">
+          <div class="sec-h"><span>项目默认口径（startup.json 真实 3 字段全中文映射）</span><span class="xray-chip">StrategyPanel</span></div>
+          <div class="kv-row">
+            <div><div style="font-size:12.5px;font-weight:500;">产品类型</div><div class="subtle" style="font-size:11.5px;">决定需求层次、模板与验收口径（零裸英文 slug）</div></div>
+            <select class="btn" style="padding:0 8px;" onchange="STATE.startup.productType=this.value;showToast('已更新 productType（下一轮生效）')">
+              <option value="auto" ${STATE.startup.productType==='auto'?'selected':''}>自动识别</option>
+              <option value="business-software" ${STATE.startup.productType==='business-software'?'selected':''}>商业软件与项目交付</option>
+              <option value="hardware-software" ${STATE.startup.productType==='hardware-software'?'selected':''}>软硬一体产品</option>
+            </select>
+          </div>
+          <div class="kv-row">
+            <div><div style="font-size:12.5px;font-weight:500;">交付模式</div><div class="subtle" style="font-size:11.5px;">决定 SOW / UAT / SLA 等交付清单检查项</div></div>
+            <select class="btn" style="padding:0 8px;" onchange="STATE.startup.deliveryMode=this.value;showToast('已更新 deliveryMode（下一轮生效）')">
+              <option value="auto" ${STATE.startup.deliveryMode==='auto'?'selected':''}>自动识别</option>
+              <option value="project-services" ${STATE.startup.deliveryMode==='project-services'?'selected':''}>项目制实施交付</option>
+              <option value="managed-service" ${STATE.startup.deliveryMode==='managed-service'?'selected':''}>持续托管与运维</option>
+            </select>
+          </div>
+          <div class="kv-row">
+            <div><div style="font-size:12.5px;font-weight:500;">公司知识库目录（wiki）</div><div class="subtle" style="font-size:11.5px;">${STATE.startup.wiki}</div></div>
+            <button class="btn" onclick="showToast('可更换本地知识库目录，不暴露 content/wiki-template 内部路径')">更改目录</button>
+          </div>
+        </div>
+
+        <div class="hq-card">
+          <div class="sec-h"><span>高管经营规矩库（${STATE.rules.length} 条 · 与 Scene 5 实时同步）</span><button class="btn btn-primary" onclick="openCoach('cfo')">${IC.plus}<span>记成规矩</span></button></div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${STATE.rules.map(rule => `
+              <div class="kv-row" style="align-items:flex-start;">
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    ${roleInlineHtml(rule.role)}
+                    <span class="tag ${rule.status === 'pending' ? 'tag-warn' : 'tag-ok'}">${rule.meta}</span>
+                  </div>
+                  <div style="font-size:12.5px;">${rule.text}</div>
+                </div>
+                <button class="btn btn-ghost" data-revoke="${rule.id}" style="font-size:11.5px;">撤回</button>
+              </div>`).join('')}
+          </div>
+        </div>`,
+    }[STATE.hqTab];
+
+    sc.innerHTML = `
+      <div class="hq-wrap">
+        <div class="xray-note">X-Ray（Scene 6 董事长早报 HQ）：顶部保留工作区隔离标识与跨盘防漏火提醒（守 BUG-563）；支持切换 Day 0 示例态（company.md sample:true）；「公司底牌与规矩」100% 映射真实 policy-lines.md 与 startup.json 三字段。</div>
+        <div class="hq-head">
+          <div>
+            <div style="font-size:17px;font-weight:500;letter-spacing:-0.01em;">董事长早报与经营台</div>
+            <div class="subtle" style="font-size:12px;">当前公司盘：华东大客户攻坚</div>
+          </div>
+          <button class="btn" onclick="showToast('另 1 个工作区「Q4 产品发版」有 1 项待确认；不混入本盘早报，点击左侧对应工作区即可处理')">另 1 个工作区有 1 项待确认 →</button>
+        </div>
+        <div class="hq-nav">
+          <button class="hq-tab ${STATE.hqTab === 'briefing' ? 'active' : ''}" data-hq="briefing">今日早报</button>
+          <button class="hq-tab ${STATE.hqTab === 'bench' ? 'active' : ''}" data-hq="bench">高管班子</button>
+          <button class="hq-tab ${STATE.hqTab === 'outcomes' ? 'active' : ''}" data-hq="outcomes">决策档案</button>
+          <button class="hq-tab ${STATE.hqTab === 'charter' ? 'active' : ''}" data-hq="charter">公司底牌与规矩 (${STATE.rules.length})</button>
+        </div>
+        ${tabBody}
+      </div>`;
+
+    sc.querySelectorAll('[data-hq]').forEach(el => { el.onclick = () => { STATE.hqTab = el.dataset.hq; renderScene(); }; });
+    sc.querySelectorAll('[data-revoke]').forEach(el => {
+      el.onclick = () => {
+        STATE.rules = STATE.rules.filter(r => r.id !== el.dataset.revoke);
+        showToast('已撤回该条经营规矩（新会话不再加载）');
+        renderScene();
+      };
+    });
+    const exp = document.getElementById('hqExpStanceBtn');
+    if (exp) exp.onclick = () => { STATE.hqExpandStances = !STATE.hqExpandStances; renderScene(); };
+    const ob = document.getElementById('startOnboardBtn');
+    if (ob) ob.onclick = () => { STATE.hqSampleCompany = false; STATE.heroRole = 'ceo'; STATE.composerPrefill = '帮我更新公司底牌：我们是一家面向中型企业的财务软件公司，研发 16 人，毛利底线 30%，折扣底线 9 折。'; switchScene(1); };
+    const oc = document.getElementById('openCharterFromDay0');
+    if (oc) oc.onclick = () => { STATE.hqTab = 'charter'; renderScene(); };
+    return;
+  }
+
+  // Scene 7: Layer 0 Purified Settings + Before/After Audit
+  if (STATE.scene === 7) {
+    const pane = {
+      roles: `
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div><div style="font-size:14.5px;font-weight:500;">公司高管角色（6 位精选）</div><div class="subtle" style="font-size:12px;">禁用 ui-agent-preset 后激活 V6.1 CuratedPresetSettingsSection，彻底屏蔽 11+ 工程/worker 预设</div></div>
+          <span class="xray-chip">shadow-default-only</span>
+        </div>
+        <div class="hq-grid-2">
+          ${Object.values(ROLES).map(r => `
+            <div class="kv-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+              <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+                ${roleInlineHtml(r.id)}
+                ${r.id === 'ceo' ? '<span class="tag tag-ok">新对话默认</span>' : '<span class="subtle" style="font-size:11px;">可选</span>'}
+              </div>
+              <div class="subtle" style="font-size:11.5px;">${r.desc}</div>
+            </div>`).join('')}
+        </div>`,
+      general: `
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div><div style="font-size:14.5px;font-weight:500;">通用设置</div><div class="subtle" style="font-size:12px;">priority:-1 零 CSS 遮蔽「打开配置文件」与「显示代码工作视图」</div></div>
+        </div>
+        <div class="kv-row"><div><div style="font-size:12.5px;font-weight:500;">界面语言</div><div class="subtle" style="font-size:11.5px;">全站与高管回复默认语言</div></div><span class="btn">简体中文</span></div>
+        <div class="kv-row"><div><div style="font-size:12.5px;font-weight:500;">工作步骤展示</div><div class="subtle" style="font-size:11.5px;">V6.5 默认设为「精简摘要 (compact)」，避免工具刷屏</div></div><span class="btn">精简摘要</span></div>
+        <div class="kv-row"><div><div style="font-size:12.5px;font-weight:500;">外观主题</div><div class="subtle" style="font-size:11.5px;">对齐 DSH design-platform.css 浅/深双态</div></div><button class="btn" onclick="toggleTheme()">切换主题</button></div>`,
+      about: `
+        <div style="font-size:14.5px;font-weight:500;">关于 DSH 梦之队</div>
+        <div class="hq-card" style="background:var(--bg-subtle);">
+          <div style="font-size:12.5px;">目标版本：<strong>V6.5 董事长案头简报桌</strong> · DSH 基线 <code>dsh-v0.2.1-rc.5</code>（零字节改动）</div>
+          <div class="subtle" style="font-size:12px;">已声明式关闭 15 项纯开发插件行（含权限/内置插件/Shell/Agent 循环/子智能体/网页搜索/会话日志上传），保留 WorkspaceChip、ui-plan、ui-message-feedback 与 ui-shortcuts。</div>
+        </div>`,
+    }[STATE.settingsTab];
+
+    sc.innerHTML = `
+      <div class="chat-col" style="max-width:740px;">
+        <div class="xray-note">X-Ray（Scene 7 Layer 0 静默底座）：15 项开发插件禁用 + 4 项 priority:-1 零 CSS 遮蔽 + 4 处诚实上游边界。</div>
+        ${STATE.showLayer0Diff ? `
+          <div class="hq-grid-2">
+            <div class="hq-card redline"><div class="sec-h"><span>Before V6.1（工程师控制台）</span></div><div class="muted" style="font-size:12px;">8+ 设置栏（内置插件 / Shell / Agent 循环 / 子智能体 / 网页搜索 / 权限）；右上角「打开配置文件」；预设混排 standard/ptc/worker*；底部「Upload Session Log」。</div></div>
+            <div class="hq-card"><div class="sec-h"><span>After V6.5（零困惑消费级）</span></div><div class="muted" style="font-size:12px;">仅留 3 栏消费级设置；「公司高管角色」干净只列 6 高管；零 CSS 黑魔法，零改 <code>vendor/dsh/</code>。</div></div>
+          </div>` : ''}
+        <div class="settings-shell">
+          <div class="set-nav">
+            <button class="set-nav-btn ${STATE.settingsTab === 'general' ? 'active' : ''}" data-st="general">通用设置</button>
+            <button class="set-nav-btn ${STATE.settingsTab === 'roles' ? 'active' : ''}" data-st="roles">公司高管角色</button>
+            <button class="set-nav-btn ${STATE.settingsTab === 'about' ? 'active' : ''}" data-st="about">关于</button>
+          </div>
+          <div class="set-pane">${pane}</div>
+        </div>
+      </div>`;
+    sc.querySelectorAll('[data-st]').forEach(el => { el.onclick = () => { STATE.settingsTab = el.dataset.st; renderScene(); }; });
+  }
+}
+
+function switchScene(n) {
+  STATE.scene = n;
+  STATE.wsMenuOpen = false;
+  STATE.roleMenuOpen = false;
+  STATE.slashOpen = false;
+  STATE.modelOpen = false;
+  if (n === 1) STATE.rightOpen = false;
+  if (n === 2 || n === 3 || n === 4 || n === 5) {
+    STATE.rightOpen = true;
+    STATE.rightTab = 'matter';
+  }
+  renderAll();
+}
+
+function toggleTheme() {
+  STATE.theme = STATE.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = STATE.theme;
+  document.getElementById('themeBtn').textContent = STATE.theme === 'light' ? '切换深色' : '切换浅色';
+}
+
+function renderAll() {
+  document.querySelectorAll('.scene-tab').forEach(el => {
+    el.classList.toggle('active', Number(el.dataset.scene) === STATE.scene);
+  });
+  renderSidebar();
+  renderHeader();
+  renderScene();
+  renderComposer();
+  renderRightDesk();
+}
+
+// Global Controls
+document.querySelectorAll('.scene-tab').forEach(el => {
+  el.onclick = () => switchScene(Number(el.dataset.scene));
+});
+document.getElementById('hqNavBtn').onclick = () => switchScene(6);
+document.getElementById('newSessionBtn').onclick = () => { STATE.casualMessages = []; switchScene(1); };
+document.getElementById('settingsNavBtn').onclick = () => switchScene(7);
+document.getElementById('themeBtn').onclick = toggleTheme;
+document.getElementById('xrayBtn').onclick = () => {
+  STATE.xray = !STATE.xray;
+  document.documentElement.dataset.xray = STATE.xray ? 'on' : 'off';
+  document.getElementById('xrayBtn').classList.toggle('btn-xray-on', STATE.xray);
+};
+
+// Coaching Modal Wiring
+const closeCoach = () => document.getElementById('coachMask').classList.remove('open');
+document.getElementById('closeCoachBtn').onclick = closeCoach;
+document.getElementById('cancelCoachBtn').onclick = closeCoach;
+document.getElementById('modeEnactBtn').onclick = () => { STATE.coachMode = 'enact'; renderCoach(); };
+document.getElementById('modeSuggestBtn').onclick = () => { STATE.coachMode = 'suggest'; renderCoach(); };
+document.getElementById('saveCoachBtn').onclick = () => {
+  const txt = document.getElementById('coachInput').value.trim();
+  if (!txt) return;
+  const id = 'r-' + Date.now();
+  const isEnact = STATE.coachMode === 'enact';
+  STATE.rules.unshift({
+    id,
+    role: STATE.coachRole,
+    status: isEnact ? 'active' : 'pending',
+    text: txt,
+    meta: isEnact ? '刚刚直立生效' : '待该角色采纳',
+  });
+  closeCoach();
+  showToast(
+    isEnact
+      ? `已对 ${ROLES[STATE.coachRole].short} 直立生效（下一步刷新技能目录即见）`
+      : `已向 ${ROLES[STATE.coachRole].short} 发送规矩建议（待在其会话采纳）`,
+    isEnact ? '撤销' : '去总部看',
+    () => {
+      if (isEnact) {
+        STATE.rules = STATE.rules.filter(r => r.id !== id);
+        showToast('已撤销刚才新增的规矩');
+      } else {
+        STATE.hqTab = 'charter';
+        switchScene(6);
+      }
+      renderAll();
+    }
+  );
+  if (STATE.scene === 6) renderScene();
+};
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.comp-group') && !e.target.closest('.hero-chip-row')) {
+    if (STATE.slashOpen || STATE.modelOpen || STATE.wsMenuOpen || STATE.roleMenuOpen) {
+      STATE.slashOpen = false; STATE.modelOpen = false; STATE.wsMenuOpen = false; STATE.roleMenuOpen = false;
+      renderScene(); renderComposer();
+    }
+  }
+});
+
+renderAll();
+</script>
+</body>
+</html>
