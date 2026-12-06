@@ -87,7 +87,7 @@ function makeSidebarTabInfo(contentId: string, kind = 'dsh-company-pack/tab'): S
   const controller = new AbortController()
   return {
     sidebar: { expanded: true, fullscreen: false },
-    panel: { id: 'pane-1' as SidebarRightTabInfo['panel']['id'] },
+    panel: { id: 'pane-1' as SidebarRightTabInfo['panel']['id'], isFloating: false },
     tab: {
       id: 'tab-1' as SidebarRightTabInfo['tab']['id'],
       kind,

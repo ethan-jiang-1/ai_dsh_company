@@ -35,13 +35,12 @@ describe('delegation channel parity with vendor providers', () => {
     expect(CHANNELS.fork.inheritsParentContext).toBe(true)
   })
 
-  it('team: no per-member preset; context is fresh|fork with fresh default', () => {
-    const source = vendor('packages/experimental/tool-agent-team/src/index.ts')
-    expect(source).toMatch(/enum:\s*\['fresh',\s*'fork'\]/)
-    expect(source).toMatch(/args\.context\s*\?\?\s*'fresh'/)
-    expect(CHANNELS.team.agentPreset).toBe(false)
-    expect(CHANNELS.team.inheritsParentContext).toBe('optional')
-    expect(CHANNELS.team.context).toBe('fresh | fork (default fresh)')
+  it('team: 0.2.2 tool-agent-team registers 4 task-board tools gated by agentTeams.isEnabled', () => {
+    const source = vendor('packages/team/tool-agent-team/src/index.ts')
+    for (const tool of ['team_task_create', 'team_task_list', 'team_task_get', 'team_task_update']) {
+      expect(source).toContain(`name: '${tool}'`)
+    }
+    expect(source).toContain('ctx.agentTeams.isEnabled(agent)')
   })
 
   it('workflow agent() has no preset option', () => {

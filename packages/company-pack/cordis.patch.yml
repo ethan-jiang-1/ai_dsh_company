@@ -143,27 +143,8 @@
     # ── 交付物声明工具（base 无此行）──
     - id: tool-present
       name: '@deepseek-ai/dsh-tool-present'
-    # ── 团队协作（主通道；直插行——未装官方 bundle，无续驶控制冲突，architecture §3 冲突注①）──
-    #    config 钉值镜像官方 agent-team-profile patch（vendor packages/experimental/agent-team-profile/
-    #    cordis.patch.yml）：官方把 maxMembers 钉回 8（代码默认 16）。钉住 = ① 与官方组合对齐；
-    #    ② 上游改默认值不再静默漂进本仓（2026-10-02 立显式决定——此前裸 insert 无意识吃代码默认）。
-    #    maxMembers 8 顺带是编制守卫：kb/org.md 超编的 spawn 会在服务层被拦。
-    - id: agent-team
-      name: '@deepseek-ai/dsh-experimental-agent-team'
-      config:
-        maxMembers: 8
-        maxTasks: 256
-        maxMessageBytes: 65536
-        disposalTimeoutMs: 5000
-    - id: tool-agent-team
-      name: '@deepseek-ai/dsh-experimental-tool-agent-team'
-      config:
-        freshProvider: spawn
-        forkProvider: fork
-    # ── 团队 Web 可视面（官方 web-profile 的同一条 insert）：Team 按钮 / 名册 /
-    #    实时任务板 / 点进 VP 会话 / 交付物卡片——观察与调试任务起止的最简途径（R1 补）──
-    - id: ui-agent-team
-      name: '@deepseek-ai/dsh-experimental-client-ui-agent-team'
+    # ── 团队协作（0.2.2 起 agent-team / tool-agent-team 由 base 内置，ui-agent-team 由 web-app 内置）──
+    #    此处不再重复 `- insert:`，避免与官方组合行 id 碰撞或传入已删旧键（maxMembers/freshProvider 等）。
     # ── 本包自己的 client 面：host 半 = 签字工具 + 培养回路（提案工具/命令族/方法层写入），
     #    浏览器半 = 品牌、任务板、公司页签与培养视图。行的 name 就是本包名。──
     - id: company-client

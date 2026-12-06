@@ -33,7 +33,7 @@ jobs:
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # ci.yml verify job 同款：verify 经 vendor/dsh/package.json 锚解析 js-yaml/mdast，
@@ -54,7 +54,7 @@ jobs:
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm bundle:init
@@ -98,7 +98,7 @@ jobs:
       - run: corepack enable pnpm
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node tools/dev/setup.mjs --types

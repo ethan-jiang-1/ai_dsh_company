@@ -114,13 +114,16 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
       const relFinal = '.dsh-company/deliverables/2026-11-29-demo/final.md'
 
       // 1) Invalid PRD (dangling MR-999) must be denied by real ToolRuntime pre-execute hook
-      const denied = await ctx.tools.execute({
-        name: 'present',
-        arguments: { files: [{ path: relFinal }] },
+      const denied = (await ctx.tools.execute({
+        calls: [{
+          type: 'tool-call',
+          id: 'call-deny' as never,
+          name: 'present',
+          arguments: JSON.stringify({ files: [{ path: relFinal }] }),
+        }],
         agent,
-        callId: 'call-deny' as never,
         signal: new AbortController().signal,
-      })
+      })).results[0]!.result
       expect(denied.isError).toBe(true)
       expect(presentCalls).toBe(0)
       const deniedText = denied.content.map(c => (c.type === 'text' ? c.text : '')).join('\n')
@@ -128,13 +131,16 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
 
       // 2) Fix PRD to valid MR-001 -> real ToolRuntime pre-execute allows execution
       writeFileSync(join(motionDir, 'drafts/prd.md'), VALID_PRD)
-      const allowed = await ctx.tools.execute({
-        name: 'present',
-        arguments: { files: [{ path: relFinal }] },
+      const allowed = (await ctx.tools.execute({
+        calls: [{
+          type: 'tool-call',
+          id: 'call-allow' as never,
+          name: 'present',
+          arguments: JSON.stringify({ files: [{ path: relFinal }] }),
+        }],
         agent,
-        callId: 'call-allow' as never,
         signal: new AbortController().signal,
-      })
+      })).results[0]!.result
       expect(allowed.isError, JSON.stringify(allowed.content)).toBe(false)
       expect(presentCalls).toBe(1)
     } finally {

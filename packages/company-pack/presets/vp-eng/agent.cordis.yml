@@ -173,8 +173,6 @@
               # 反过来**不能**放：CEO 根/团队全 shadow，是死行（见 docs/contracts/delegation.md §2）。（仓库内，不随包）
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent-list-agents
-                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
               # `maxDepth: 3`（2026-11-09）：CEO 把 VP-Eng 当命名 child 起时 depth = 1；
               # workflow 分支也是 activation 子代（depth 2）；分支里的 generic worker depth = 3。
               # 2 会在 CEO→VP→workflow→subagent 这条长链上恰好拒掉 worker；3 放行，roots 仍有余量。
@@ -183,7 +181,7 @@
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  modelSelection: true
                   maxDepth: 3
                   # 通用 worker 不再继承 vp-eng 全套（workflow/命名委派/control）。
                   # worker family：默认 leaf；需要子层时显式升级到 worker-orchestrator。

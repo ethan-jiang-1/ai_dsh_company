@@ -3,8 +3,8 @@
  * 1. 会话决策层：经 `@deepseek-ai/dsh-session` 原生 `appendPluginRecord` 写入 `plugin:company/*`
  *    （`ignorable: true`，纯 log-only，零模型可见，随 `/export` 与 Session Inspector 自动流转）；
  * 2. 进程状态层：注册唯一一个常驻 Cordis `ctx.logger.exporter({ levels: { default: 2 } })`——
- *    补齐 Cordis 默认 `INFO(1)` 阈值吞掉 `WARN(2)` 的盲区（`app-boot` 启动 exporter 在 boot 结束后
- *    即 dispose），将 `company:*` 宿主日志同时写入有界内存环（供 `/company-diagnostics` 直读）
+ *    `app-boot` 启动 exporter 在 boot 结束后即 dispose，本常驻 exporter 覆盖 ERROR(0)/WARN(1)/INFO(2)，
+ *    将 `company:*` 宿主日志同时写入有界内存环（供 `/company-diagnostics` 直读）
  *    与 `<DSH_HOME>/logs/company-host.log`（256 KiB 轮转，token/密钥脱敏）。
  *
  * 硬边界：

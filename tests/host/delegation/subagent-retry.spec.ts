@@ -51,12 +51,12 @@ async function harness(options: HarnessOptions): Promise<Harness> {
   const interrupts: Harness['interrupts'] = []
   const host = new Context()
   const subagents = {
-    startActivation: async (spec: { label: string; request: { agentPreset: string; maxDepth: number; prompt: Array<{ text: string }> } }) => {
+    startActivation: async (spec: { label: string; agentPreset: string; maxDepth: number; prompt: Array<{ text: string }> }) => {
       calls.push({
         label: spec.label,
-        agentPreset: spec.request.agentPreset,
-        maxDepth: spec.request.maxDepth,
-        prompt: spec.request.prompt[0]?.text ?? '',
+        agentPreset: spec.agentPreset,
+        maxDepth: spec.maxDepth,
+        prompt: spec.prompt[0]?.text ?? '',
       })
       if (options.hangStartOnAttempt === calls.length) {
         return await new Promise<never>(() => {})

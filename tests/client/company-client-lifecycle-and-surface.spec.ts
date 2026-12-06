@@ -472,8 +472,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(countsAfterUnload.layer0Shadows).toBe(0)
     expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document' && e.locale === COMPANY_NS)).toHaveLength(0)
     expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')).toHaveLength(1)
-    expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(1)
-    expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(1)
+    // 0.2.2 起 open-in-app 与 session-id 均已迁入 ctx.contextMenus，卸载本包后旧槽位归零（Slice 3 清理对应死遮蔽）。
+    expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(0)
+    expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(0)
 
     // Reload company pack -> curated picker and all Layer 0 shadows restore cleanly at index 0.
     await client.ctx.plugin(companyClient)

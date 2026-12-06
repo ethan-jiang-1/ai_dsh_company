@@ -127,13 +127,16 @@ describe('motion-trajectory-oracle 真 DSH 持久化与 mock-server 桥接验证
         name: 'present',
         arguments: JSON.stringify(presentArgs),
       })
-      const denied = await ctx.tools.execute({
-        name: 'present',
-        arguments: presentArgs,
+      const denied = (await ctx.tools.execute({
+        calls: [{
+          type: 'tool-call',
+          id: 'c-present' as never,
+          name: 'present',
+          arguments: JSON.stringify(presentArgs),
+        }],
         agent,
-        callId: 'c-present' as never,
         signal: new AbortController().signal,
-      })
+      })).results[0]!.result
       expect(denied.isError).toBe(true)
       appendEvent(agent.session, 'tool/result', {
         turn: 1,

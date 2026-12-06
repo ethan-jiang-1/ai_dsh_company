@@ -151,15 +151,13 @@
               # 反过来**不能**放：CEO 根/团队全 shadow，是死行（见 docs/contracts/delegation.md §2）。（仓库内，不随包）
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent-list-agents
-                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
               # maxDepth: 2（2026-11-08）：被 CEO 委派时（depth 1）也能生 worker；与命名专家行同档。
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  modelSelection: true
                   maxDepth: 2
               # 0.2.0 harvest 批1：subagent_fork 可续跑的自身分叉（行形状照抄 standard）——
               # 并行快捷派活的上游 seam 到位（搁置池复活判据之一）；编排面（workflow）批4 再接。

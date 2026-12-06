@@ -37,8 +37,6 @@ const tsc = join(root, 'node_modules/typescript/bin/tsc')
 const tsdown = join(root, 'node_modules/.bin/tsdown')
 const vendorTsc = join(vendor, 'node_modules/typescript/bin/tsc')
 const vendorTsdown = join(vendor, 'node_modules/.bin/tsdown')
-const tsx = join(vendor, 'node_modules/.bin/tsx')
-const native = join(vendor, 'native/system')
 const required = [
   ['vendor submodule', join(vendor, 'package.json')],
   ['root typeScript', tsc],
@@ -92,26 +90,22 @@ function install() {
 
 function types() {
   const env = vendorTscEnv()
-  run('vendor host types', process.execPath, [vendorTsc, '-b', 'tsconfig.host.json'], { cwd: vendor, env })
-  run('vendor typert artifacts', tsx, ['scripts/generate-typert.ts'], { cwd: vendor })
-  run('vendor client types', process.execPath, [vendorTsc, '-b', 'tsconfig.client.json'], { cwd: vendor, env })
+  run('vendor types & typert', pnpm, ['run', 'typecheck'], { cwd: vendor, env })
 }
 
 function vendorRuntime() {
-  run('vendor host runtime', vendorTsdown, ['--env.DSH_BUILD_FACE', 'host'], { cwd: vendor })
-  run('vendor client runtime', vendorTsdown, ['--env.DSH_BUILD_FACE', 'client'], {
-    cwd: vendor,
-    env: { ...process.env, DSH_CLIENT_TITLE: 'DSH 梦之队' },
-  })
+  const env = { ...vendorTscEnv(), DSH_CLIENT_TITLE: 'DSH 梦之队' }
+  run('vendor build artifacts', pnpm, ['run', 'build:artifacts'], { cwd: vendor, env })
 }
 
 function nativeSystem() {
-  run('native system', tsx, ['scripts/build.ts'], { cwd: native })
+  run('native system', pnpm, ['run', 'build:native-system'], { cwd: vendor })
 }
 
 function webFrontend() {
-  run('web frontend', pnpm, ['--filter', '@deepseek-ai/dsh-web-frontend', 'run', 'build'], {
-    env: { ...process.env, DSH_CLIENT_TITLE: 'DSH 梦之队' },
+  run('web frontend', pnpm, ['run', 'build:web'], {
+    cwd: vendor,
+    env: { ...vendorTscEnv(), DSH_CLIENT_TITLE: 'DSH 梦之队' },
   })
 }
 
@@ -122,10 +116,7 @@ function packBuild() {
 }
 
 function build() {
-  types()
   vendorRuntime()
-  nativeSystem()
-  webFrontend()
   packBuild()
 }
 

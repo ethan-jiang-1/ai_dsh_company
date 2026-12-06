@@ -43,6 +43,7 @@ import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/s
 import type { Agent, Inbox } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { SystemPrompt } from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import { ToolRuntime } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/deliverables/tool-present/src/types.ts'
 import { CommandId, CommandRuntime } from '../../../vendor/dsh/packages/interaction/commands/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src/index.ts'
@@ -309,7 +310,8 @@ async function bootHostWorld(opts: {
   activeContexts.push(ctx)
 
   ctx.plugin(SystemPrompt, { includeHarnessIdentity: false, includeRuntimeContext: false })
-  ctx.plugin(ToolRuntime, { mode: 'native' })
+  ctx.plugin(ToolRuntime)
+  ctx.plugin(NativeToolExecutor)
   ctx.plugin(CommandRuntime)
   ctx.plugin(JsonlSessionPersistence, { root: sessionsRoot })
   ctx.plugin(SessionStore)
@@ -364,6 +366,7 @@ async function createWorldAgent(
     ctx: Context
     readonly session: Session
     readonly options: Record<string, unknown>
+    readonly model: Agent['model']
     readonly inbox: Inbox
     cancel: Agent['cancel']
     whenIdle: Agent['whenIdle']
@@ -378,6 +381,7 @@ async function createWorldAgent(
     ctx: hostCtx,
     session,
     options: {},
+    model: { current: () => undefined, select() {} },
     inbox: createEmptyInbox(),
     cancel() {},
     async whenIdle() {},
@@ -428,13 +432,17 @@ async function execRealTool(
   name: string,
   args: Record<string, unknown>,
 ) {
-  return ctx.tools.execute({
-    callId: ToolCallId(`call-${name}-${String(Date.now())}-${String(Math.random()).slice(2, 6)}`),
-    name,
-    arguments: args,
+  const batch = await ctx.tools.execute({
+    calls: [{
+      type: 'tool-call',
+      id: ToolCallId(`call-${name}-${String(Date.now())}-${String(Math.random()).slice(2, 6)}`),
+      name,
+      arguments: JSON.stringify(args),
+    }],
     agent: worldAgent.agent,
     signal: new AbortController().signal,
   })
+  return batch.results[0]!.result
 }
 
 function readPulse(ctx: Context, session: Session): CompanySessionPulseView | undefined {

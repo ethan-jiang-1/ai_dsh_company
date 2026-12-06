@@ -144,13 +144,20 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
 })
 
 describe('TEAM_TOOL_KEYS 与 vendor 工具注册名同源（防漂移）', () => {
-  it('每个 key 都在 tool-agent-team 的注册表里逐字出现', () => {
-    const source = readFileSync(
-      join(ROOT, 'vendor', 'dsh', 'packages', 'experimental', 'tool-agent-team', 'src', 'index.ts'),
+  it('每个活跃 key 都在 tool-agent-team 或 tool-subagent-control 的注册表里逐字出现（spawn_teammate 保留作旧日志只读兼容）', () => {
+    const teamSource = readFileSync(
+      join(ROOT, 'vendor', 'dsh', 'packages', 'team', 'tool-agent-team', 'src', 'index.ts'),
       'utf8',
     )
+    const controlSource = [
+      readFileSync(join(ROOT, 'vendor', 'dsh', 'packages', 'subagent', 'tool-subagent-control', 'src', 'index.ts'), 'utf8'),
+      readFileSync(join(ROOT, 'vendor', 'dsh', 'packages', 'subagent', 'tool-subagent-control', 'src', 'list-agents.ts'), 'utf8'),
+      readFileSync(join(ROOT, 'vendor', 'dsh', 'packages', 'subagent', 'tool-subagent-control', 'src', 'wait-agent.ts'), 'utf8'),
+    ].join('\n')
+    const combined = `${teamSource}\n${controlSource}`
     for (const key of TEAM_TOOL_KEYS) {
-      expect(source.includes(`name: '${key}'`), `vendor 里没有工具 ${key}（keyed key 拼错不会报错、只是永不渲染）`).toBe(true)
+      if (key === 'spawn_teammate') continue // 0.2.2 退役，保留渲染旧会话历史日志
+      expect(combined.includes(`name: '${key}'`), `vendor 里没有工具 ${key}（keyed key 拼错不会报错、只是永不渲染）`).toBe(true)
     }
   })
 })

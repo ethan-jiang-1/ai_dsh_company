@@ -53,12 +53,14 @@ node checks/lanes/client-load.entry.mjs # client 真页面加载（需先 pnpm d
 
 ```sh
 node tools/dev/setup.mjs --step install        # 根与 vendor 双 lock 依赖收敛
-node tools/dev/setup.mjs --step types          # vendor host types → typert 生成 → vendor client types
-node tools/dev/setup.mjs --step vendor-runtime # vendor host/client tsdown（含 DSH_CLIENT_TITLE="DSH 梦之队"）
-node tools/dev/setup.mjs --step native         # vendor/dsh/native/system（flock；macOS CLT / Linux musl-gcc）
-node tools/dev/setup.mjs --step web            # @deepseek-ai/dsh-web-frontend 前端 dist
+node tools/dev/setup.mjs --step types          # 委托 vendor `pnpm run typecheck`（Typert 先行 + Host/Client 编译检查）
+node tools/dev/setup.mjs --step vendor-runtime # 委托 vendor `pnpm run build:artifacts`（native + typert + host/client + web，含 DSH_CLIENT_TITLE="DSH 梦之队"）
+node tools/dev/setup.mjs --step native         # 委托 vendor `pnpm run build:native-system`（`--host-addon-only`）
+node tools/dev/setup.mjs --step web            # 委托 vendor `pnpm run build:web`（前端 dist，含 DSH_CLIENT_TITLE="DSH 梦之队"）
 node tools/dev/setup.mjs --step pack           # company-pack tsc -b + tsdown + client 构建指纹
 ```
+
+> 决策理由（`setup.mjs` 委托上游官方构建入口、React 单例 alias 与 `0.2.2` 底座对齐）：见 [DSH 0.2.2 Slice 1 Note](../../notes/implemented/process/2026-12-06-dsh-022-slice1-toolchain-and-baseline.md)。
 
 - **凭据与隔离**：`pnpm company` 与隔离车道通过 `pnpm_config_store_dir` / `pnpm_config_cache_dir` 将 store/cache 钉在仓库内（pnpm v11 不再读 `.npmrc`），不碰系统目录；日期通道（`time-context` + `tool-schedule`）已由公司角色 preset 各自声明，无需额外 schedule bundle。
 - **真实安装形状验证**：归 `release-smoke`（干净 profile 执行 `plugin --profile company add file:<tgz>` → `dsh --profile company`）。

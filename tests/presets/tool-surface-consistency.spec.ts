@@ -31,6 +31,8 @@ import { isSupportPreset } from '../../packages/company-pack/src/lib/delegation/
 const PRESETS_DIR = join(ROOT, 'packages/company-pack/presets')
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 const PATCH_FILE = join(ROOT, 'packages/company-pack/cordis.patch.yml')
+const BASE_PATCH_FILE = join(ROOT, 'vendor/dsh/packages/bundle/base/cordis.patch.yml')
+const WEB_APP_PATCH_FILE = join(ROOT, 'vendor/dsh/packages/bundle/web-app/cordis.patch.yml')
 
 /** Package → concrete tool names contributed by that package (aligned with vendor & company-pack sources). */
 const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
@@ -52,9 +54,8 @@ const PACKAGE_TOOLS: Readonly<Record<string, readonly string[]>> = {
   '@deepseek-ai/dsh-tool-jobs': ['job_output', 'job_list', 'job_kill'],
   '@deepseek-ai/dsh-tool-goal': ['create_goal', 'get_goal', 'update_goal'],
   '@deepseek-ai/dsh-tool-cordis': ['cordis_inspect_list', 'cordis_inspect_query'],
-  '@deepseek-ai/dsh-tool-subagent-control': ['send_message', 'interrupt_agent'],
-  '@deepseek-ai/dsh-tool-subagent-control/list-agents': ['list_agents'],
-  '@deepseek-ai/dsh-experimental-tool-agent-team': [...TEAM_SURFACE_TOOLS],
+  '@deepseek-ai/dsh-tool-subagent-control': ['send_message', 'interrupt_agent', 'list_agents', 'wait_agent'],
+  '@deepseek-ai/dsh-tool-agent-team': [...TEAM_SURFACE_TOOLS],
   'dsh-company-pack': ['request_signoff', 'cultivation_propose', 'workspace_doors', 'quality_loop_verdict_hash'],
 }
 
@@ -111,27 +112,51 @@ interface CordisPluginRow {
 }
 
 /** Recursively flatten plugin rows (including `insert` arrays and `cordis:group` nested config arrays). */
-function flattenPluginRows(nodes: unknown, out: CordisPluginRow[] = []): CordisPluginRow[] {
+function flattenPluginRows(
+  nodes: unknown,
+  out: CordisPluginRow[] = [],
+  includeDisabled = false,
+): CordisPluginRow[] {
   if (!Array.isArray(nodes)) return out
   for (const item of nodes) {
     if (item === null || typeof item !== 'object') continue
     const row = item as CordisPluginRow
-    if (row.disabled === true) continue
+    if (!includeDisabled && row.disabled === true) continue
     out.push(row)
-    if (Array.isArray(row.insert)) flattenPluginRows(row.insert, out)
-    if (row.group === true && Array.isArray(row.config)) flattenPluginRows(row.config, out)
+    if (Array.isArray(row.insert)) flattenPluginRows(row.insert, out, includeDisabled)
+    if (row.group === true && Array.isArray(row.config)) flattenPluginRows(row.config, out, includeDisabled)
   }
   return out
 }
 
-/** Extract global bundle tools from `cordis.patch.yml`. */
+/** Extract effective global bundle tools across `base` → `web-app` → `company-pack` patches (respecting `disabled: true`). */
 function bundleMountedTools(): Set<string> {
-  const doc = loadCordisYaml(readFileSync(PATCH_FILE, 'utf8'))
-  const rows = flattenPluginRows(doc)
+  const byId = new Map<string, { name?: string; disabled?: boolean }>()
+  const loose: string[] = []
+  for (const file of [BASE_PATCH_FILE, WEB_APP_PATCH_FILE, PATCH_FILE]) {
+    for (const row of flattenPluginRows(loadCordisYaml(readFileSync(file, 'utf8')), [], true)) {
+      const id = typeof row.id === 'string' ? row.id : undefined
+      const name = typeof row.name === 'string' ? row.name : undefined
+      // 仅采样显式布尔 disabled（忽略 !!js 条件表达式；base 中带 !!js 的 PACKAGE_TOOLS 行均已在 web-app 被布尔 disabled: true 关断）。
+      const disabled = typeof row.disabled === 'boolean' ? row.disabled : undefined
+      if (id !== undefined) {
+        const prev = byId.get(id) ?? {}
+        byId.set(id, {
+          ...(name !== undefined ? { name } : prev.name !== undefined ? { name: prev.name } : {}),
+          ...(disabled !== undefined ? { disabled } : prev.disabled !== undefined ? { disabled: prev.disabled } : {}),
+        })
+      } else if (name !== undefined && disabled !== true) {
+        loose.push(name)
+      }
+    }
+  }
   const tools = new Set<string>()
-  for (const row of rows) {
-    if (typeof row.name !== 'string') continue
-    for (const tool of PACKAGE_TOOLS[row.name] ?? []) tools.add(tool)
+  for (const entry of byId.values()) {
+    if (entry.disabled === true || entry.name === undefined) continue
+    for (const tool of PACKAGE_TOOLS[entry.name] ?? []) tools.add(tool)
+  }
+  for (const name of loose) {
+    for (const tool of PACKAGE_TOOLS[name] ?? []) tools.add(tool)
   }
   return tools
 }

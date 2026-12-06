@@ -175,7 +175,7 @@ describe('useCompanyData 订阅生命周期', () => {
     const h = mountHarness({ sessionId: 's-1' as never, store, injected: injectedOf(ch.follow), stream: true })
     await h.rerender({})
     expect(h.last().activity[0]?.text, '名册缺席时裸 id 原样').toContain('m-9')
-    store = { projectionsBySession: { 's-1': { values: { agentTeam: { ...teamView, members: [...teamView.members, { id: 'm-9', name: 'vp-sales', role: 'teammate', phase: 'active' }] } } } } }
+    store = { projectionsBySession: { 's-1': { values: { agentTeam: { ...teamView, members: [...(teamView.members ?? []), { id: 'm-9', name: 'vp-sales', role: 'teammate', phase: 'active' }] } } } } }
     await h.rerender({ store })
     expect(h.last().activity[0]?.text, '名册到达后换显示名').toContain('VP-Sales')
     h.unmount()

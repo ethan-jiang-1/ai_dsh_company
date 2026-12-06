@@ -20,6 +20,14 @@ export default defineConfig({
   resolve: {
     dedupe: ['react', 'react-dom'],
     alias: [
+      // 单一 React/ReactDOM 显式锚定根副本：0.2.2 vendor/dsh 下安装了独立 react-dom，
+      // 仅靠 dedupe 不足以阻止 client-runtime 源码面加载第二份 react-dom 导致 hooks dispatcher 为 null。
+      { find: /^react$/, replacement: fileURLToPath(new URL('./node_modules/react/index.js', import.meta.url)) },
+      { find: /^react\/jsx-runtime$/, replacement: fileURLToPath(new URL('./node_modules/react/jsx-runtime.js', import.meta.url)) },
+      { find: /^react\/jsx-dev-runtime$/, replacement: fileURLToPath(new URL('./node_modules/react/jsx-dev-runtime.js', import.meta.url)) },
+      { find: /^react-dom$/, replacement: fileURLToPath(new URL('./node_modules/react-dom/index.js', import.meta.url)) },
+      { find: /^react-dom\/client$/, replacement: fileURLToPath(new URL('./node_modules/react-dom/client.js', import.meta.url)) },
+      { find: /^react-dom\/server$/, replacement: fileURLToPath(new URL('./node_modules/react-dom/server.node.js', import.meta.url)) },
       { find: '@deepseek-ai/cordis', replacement: fileURLToPath(new URL('./vendor/dsh/vendor/cordis/src/index.ts', import.meta.url)) },
       { find: '@deepseek-ai/cordis-plugin-loader', replacement: fileURLToPath(new URL('./vendor/dsh/vendor/loader/src/index.ts', import.meta.url)) },
       { find: '@deepseek-ai/cordis-plugin-include', replacement: fileURLToPath(new URL('./vendor/dsh/vendor/include/src/index.ts', import.meta.url)) },
@@ -48,6 +56,8 @@ export default defineConfig({
       { find: /^@deepseek-ai\/dsh-storage-json$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/storage/storage-json/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-storage-domain$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/storage/storage-domain/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-session-persistence-jsonl$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-session-projection$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/session/session-projection/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-tool-executor-native$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/core/tool-executor-native/src/index.ts', import.meta.url)) },
     ],
   },
   plugins: [tsconfigPaths({

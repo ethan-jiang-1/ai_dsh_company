@@ -223,7 +223,8 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     expect(patch).toMatch(/^- id: agent-preset-registry$/m)
     expect(patch).toMatch(/^\s+default: ceo$/m)
     expect(patch).toMatch(/^- insert:$/m)
-    for (const row of ['tool-present', 'agent-team', 'tool-agent-team']) {
+    // 0.2.2 起 agent-team / tool-agent-team 由 vendor base 内置，company-pack patch 仅 insert tool-present 与 company-client。
+    for (const row of ['tool-present', 'company-client']) {
       expect(patch).toMatch(new RegExp(`^\\s+- id: ${row}$`, 'm'))
     }
   })
@@ -341,11 +342,12 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
     // 命中（= 团队成员）时才装**团队版**控制名。职能**根**会话不是团队成员 ⇒ 必须自己声明全局版，
     // 否则 0.2.1 的 activation child 在职能会话里既发不了消息、也中断不了、也列不出来。
     // 0.2.1 删的是 `backgroundMode` 配置位，不删这条机制（控制面仍是"可续 child"的唯一入口）。
-    const controlRows = ['tool-subagent-control', 'tool-subagent-list-agents']
+    // 0.2.2 起 list_agents 已并入 @deepseek-ai/dsh-tool-subagent-control 根入口（/list-agents 子出口移除）。
+    const controlRows = ['tool-subagent-control']
     for (const role of ['vp-eng', 'vp-sales', 'coo', 'cfo']) {
       const text = roleYml(role)
       for (const row of controlRows) {
-        expect(text, `${role} 缺 ${row}：它的根会话不是团队成员，团队版控制名不会装，activation child 会失联`)
+        expect(text, `${role} 缺 ${row}：职能会话必须声明控制行`)
           .toMatch(new RegExp(`^\\s*- id: ${row}$`, 'm'))
       }
       expect(text, `${role} 的委托 child 现在只能走 activation + 完成通知——别再写回 0.2.1 已删除的 backgroundMode`)

@@ -35,6 +35,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import UserApproval from '@deepseek-ai/dsh-user-approval'
 import Commands from '@deepseek-ai/dsh-commands'
 import WorkspaceRegistry from '@deepseek-ai/dsh-workspace'
@@ -43,6 +44,7 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as StorageJson from '@deepseek-ai/dsh-storage-json'
 import * as SessionPersistenceJsonl from '@deepseek-ai/dsh-session-persistence-jsonl'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -61,12 +63,14 @@ const WHITELIST = new Map<string, unknown>([
   ['@deepseek-ai/dsh-agent', AgentRegistry],
   ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
   ['@deepseek-ai/dsh-tools', ToolRuntime],
+  ['@deepseek-ai/dsh-tool-executor-native', NativeToolExecutor],
   ['@deepseek-ai/dsh-user-approval', UserApproval],
   ['@deepseek-ai/dsh-commands', Commands],
   ['@deepseek-ai/dsh-storage', Storage],
   ['@deepseek-ai/dsh-storage-json', StorageJson],
   ['@deepseek-ai/dsh-storage-domain', StorageDomain],
   ['@deepseek-ai/dsh-session-persistence-jsonl', SessionPersistenceJsonl],
+  ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
   ['@deepseek-ai/dsh-workspace', WorkspaceRegistry],
   [PACK, companyPackHost],
 ])
@@ -97,6 +101,8 @@ async function boot(configLines: readonly string[] = [], extraEntries: readonly 
     "- name: '@deepseek-ai/dsh-agent'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-tools'",
+    "- name: '@deepseek-ai/dsh-tool-executor-native'",
+    "- name: '@deepseek-ai/dsh-session-projection'",
     "- name: '@deepseek-ai/dsh-user-approval'",
     "- name: '@deepseek-ai/dsh-commands'",
     "- name: '@deepseek-ai/dsh-storage'",
@@ -156,6 +162,7 @@ class LoaderTestAgent implements Agent {
   readonly id: ReturnType<typeof SessionId>
   readonly session: ReturnType<typeof Session.create>
   readonly options = {}
+  readonly model = { current: () => undefined, select(): void {} }
   readonly inbox = unsupportedInbox()
   status = 'idle' as const
   constructor(readonly ctx: Context, id: string) {
@@ -169,6 +176,11 @@ class LoaderTestAgent implements Agent {
   cancel(): void {}
   async runMaintenance<T>(task: (signal: AbortSignal) => Promise<T>): Promise<T> { return task(new AbortController().signal) }
   async whenIdle(): Promise<void> {}
+}
+
+function makeTestSession(rawId: string, cwd: string): ReturnType<typeof Session.create> {
+  const id = SessionId(rawId)
+  return Session.create(id, [], { version: 4, id, createdAt: Date.now(), isSeeded: false, cwd })
 }
 
 async function registerAgent(ctx: Context, preset: string, id: string): Promise<Agent> {
@@ -316,7 +328,10 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       expect(existsSync(join(plainWorkspace, '.dsh-company'))).toBe(false)
 
       // 在次工作区会话触发 live deliverables/presented 事件（BUG-466）
-      await ctx.parallel('session/event', { header: { cwd: secondaryCompany } } as never, {
+      const secSession = makeTestSession('sess-sec-1', secondaryCompany)
+      await ctx.parallel('session/event', secSession, {
+        seq: 0,
+        offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(secondaryCompany, finalRel) }] },
       } as never)
@@ -334,7 +349,10 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       expect(secPresented).toBe(true)
 
       // 纯普通工作区触发 deliverables/presented 不得建 .dsh-company 目录
-      await ctx.parallel('session/event', { header: { cwd: plainWorkspace } } as never, {
+      const plainSession = makeTestSession('sess-plain-1', plainWorkspace)
+      await ctx.parallel('session/event', plainSession, {
+        seq: 0,
+        offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(plainWorkspace, finalRel) }] },
       } as never)
@@ -358,7 +376,10 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       writeFileSync(join(delivDir, 'meta.md'), 'type: production\n')
 
       // 先在 v3 ledger 写入 presented: true，然后删掉 deliverables-index.json 模拟冷盘缺索引
-      await ctx.parallel('session/event', { header: { cwd: secondaryCompany } } as never, {
+      const secV3Session = makeTestSession('sess-sec-v3', secondaryCompany)
+      await ctx.parallel('session/event', secV3Session, {
+        seq: 0,
+        offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(secondaryCompany, finalRel) }] },
       } as never)
@@ -426,7 +447,10 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
       writeFileSync(join(secondaryCompany, finalRel), '# Subdir Deliverable\n')
       writeFileSync(join(delivDir, 'meta.md'), 'type: production\n')
 
-      await ctx.parallel('session/event', { header: { cwd: subCwd } } as never, {
+      const subSession = makeTestSession('sess-sec-sub', subCwd)
+      await ctx.parallel('session/event', subSession, {
+        seq: 0,
+        offset: 0,
         type: 'deliverables/presented',
         data: { files: [{ path: join(secondaryCompany, finalRel) }] },
       } as never)

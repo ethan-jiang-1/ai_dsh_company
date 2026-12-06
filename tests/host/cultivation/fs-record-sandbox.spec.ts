@@ -18,7 +18,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'fs-record-sandbox-'))
   mkdirSync(join(dir, 'cultivation', 'records'), { recursive: true })
   ctx = new Context()
-  ctx.provide('sessionProjections', { register: () => {}, stateOf: () => null } as never)
+  ctx.provide('sessionProjections', { register: () => ({ stateOf: () => null, dispose: () => {} }), stateOf: () => null } as never)
   ctx.provide('systemPrompt', { context: () => {}, getContextOrder: () => 0 } as never)
 })
 afterEach(async () => { await ctx.fiber.dispose(); rmSync(dir, { recursive: true, force: true }) })

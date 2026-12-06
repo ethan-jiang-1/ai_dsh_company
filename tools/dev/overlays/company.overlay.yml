@@ -10,10 +10,7 @@
         default: ceo
     - id: tool-present
       name: '@deepseek-ai/dsh-tool-present'
-    - id: agent-team
-      name: '@deepseek-ai/dsh-experimental-agent-team'
-    - id: tool-agent-team
-      name: '@deepseek-ai/dsh-experimental-tool-agent-team'
+    # 0.2.2 起 agent-team 与 tool-agent-team 已内置在 dsh-base 组合，此处不再重复 insert。
     # 日期通道与定时提醒（0.2.1）：`time-context` + `tool-schedule` 归**角色 preset 行所有权**
     # （各公司角色 preset 自行声明 `preset-clock` 组）——headless overlay 不插，插了就是重复行 id 硬拒。
     # 它们的宿主 `schedule` 服务随组合而来；web 面另有 ui-schedule 任务页（web-app 组合）。

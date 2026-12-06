@@ -89,7 +89,7 @@ export interface PresenceBoardModel {
  * `active` 落「待命」（live turn 活动的叠加留作后续条目，见 teammember-live-activity）。
  */
 export interface TeamViewLike {
-  readonly members: readonly {
+  readonly members?: readonly {
     id: string
     name: string
     role: 'lead' | 'teammate'

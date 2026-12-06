@@ -22,6 +22,7 @@ import AgentLoop from '../../../vendor/dsh/packages/core/agent-loop/src/index.ts
 import { createScope, scopeOf, type Scope } from '../../../vendor/dsh/packages/core/scope/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { type ToolDefinition } from '@deepseek-ai/dsh-tools'
+import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
 import AgentPresets from '../../../vendor/dsh/packages/preset/agent-preset-registry/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session'
@@ -60,6 +61,7 @@ async function setupRealToolHost() {
   const host = new Context()
   await host.plugin(SystemPrompt, {})
   await host.plugin(ToolRuntime)
+  await host.plugin(NativeToolExecutor)
 
   const presetByAgent = new WeakMap<object, string>()
   const membershipByAgent = new WeakMap<object, { readonly role: 'lead' | 'teammate'; readonly name: string }>()
@@ -141,13 +143,17 @@ function emitAgentCreated(host: Context, agent: Agent | { readonly ctx: Context 
 }
 
 async function callTool(host: Context, agent: Agent, name: string, args: Record<string, unknown> = {}) {
-  const result = await host.tools.execute({
+  const batch = await host.tools.execute({
     signal: new AbortController().signal,
-    callId: ToolCallId(`call-${name}`),
-    name,
-    arguments: args,
+    calls: [{
+      type: 'tool-call',
+      id: ToolCallId(`call-${name}`),
+      name,
+      arguments: JSON.stringify(args),
+    }],
     agent,
   })
+  const result = batch.results[0]!.result
   const text = result.content[0]?.type === 'text' ? result.content[0].text : JSON.stringify(result.content)
   return { isError: Boolean(result.isError), text }
 }
@@ -463,6 +469,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt, { personaPrefix: '' })
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolExecutor)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(AgentLoop, { agents: [] })
     await ctx.plugin(AgentPresets, { default: 'ceo' })
@@ -519,13 +526,16 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
       setup: async a => { await ctx.agentPresets.mount(a, 'ceo') },
     })
     await ctx.agentPresets.select(h1.agent, 'cmo')
-    const cmoFinal = await ctx.tools.execute({
-      name: 'write',
-      callId: ToolCallId('c1'),
-      arguments: { file_path: '.dsh-company/deliverables/s1/final.md', content: 'x' },
+    const cmoFinal = (await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call',
+        id: ToolCallId('c1'),
+        name: 'write',
+        arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/s1/final.md', content: 'x' }),
+      }],
       agent: h1.agent,
       signal: new AbortController().signal,
-    })
+    })).results[0]!.result
     expect(cmoFinal.isError).toBe(true)
 
     // 2. ceo -> worker -> ceo: worker loses present & blocks spawn_teammate; switching back to ceo restores present & allows final.md
@@ -536,24 +546,30 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     })
     await ctx.agentPresets.select(h2.agent, 'worker')
     expect(ctx.tools.schemas(h2.agent).map(s => s.name)).not.toContain('present')
-    const workerSpawn = await ctx.tools.execute({
-      name: 'spawn_teammate',
-      callId: ToolCallId('c2'),
-      arguments: { name: 'cmo' },
+    const workerSpawn = (await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call',
+        id: ToolCallId('c2'),
+        name: 'spawn_teammate',
+        arguments: JSON.stringify({ name: 'cmo' }),
+      }],
       agent: h2.agent,
       signal: new AbortController().signal,
-    })
+    })).results[0]!.result
     expect(workerSpawn.isError).toBe(true)
 
     await ctx.agentPresets.select(h2.agent, 'ceo')
     expect(ctx.tools.schemas(h2.agent).map(s => s.name)).toContain('present')
-    const ceoFinal = await ctx.tools.execute({
-      name: 'write',
-      callId: ToolCallId('c3'),
-      arguments: { file_path: '.dsh-company/deliverables/s1/final.md', content: 'ceo ok' },
+    const ceoFinal = (await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call',
+        id: ToolCallId('c3'),
+        name: 'write',
+        arguments: JSON.stringify({ file_path: '.dsh-company/deliverables/s1/final.md', content: 'ceo ok' }),
+      }],
       agent: h2.agent,
       signal: new AbortController().signal,
-    })
+    })).results[0]!.result
     expect(ceoFinal.isError).toBe(false)
 
     // 3. ceo -> vp-eng: unlocks subagent_retry, workflow_runs, and allows engineering roster backend-1
@@ -566,13 +582,16 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const engSchemas = ctx.tools.schemas(h3.agent).map(s => s.name)
     expect(engSchemas).toContain('subagent_retry')
     expect(engSchemas).toContain('workflow_runs')
-    const engSpawn = await ctx.tools.execute({
-      name: 'spawn_teammate',
-      callId: ToolCallId('c4'),
-      arguments: { name: 'backend-1' },
+    const engSpawn = (await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call',
+        id: ToolCallId('c4'),
+        name: 'spawn_teammate',
+        arguments: JSON.stringify({ name: 'backend-1' }),
+      }],
       agent: h3.agent,
       signal: new AbortController().signal,
-    })
+    })).results[0]!.result
     expect(engSpawn.isError).toBe(false)
   })
 

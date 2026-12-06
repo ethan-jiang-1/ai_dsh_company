@@ -40,7 +40,7 @@ function face(options: {
 // 负例留证 2026-11-21：把探游标那一步改成固定失败后 `vitest run tests/client/presence/attention-history.spec.ts` 4 failed / 1 passed（重建不出任何挂起项）；还原后 5/5 绿。BUG-292
 describe('跨会话挂起审批重建（BUG-292）', () => {
   it('探游标：成功时取末条 seq，据此取一页', async () => {
-    const calls: number[] = []
+    const calls: Array<number | undefined> = []
     const base = face({ probe: { ok: true, cursor: 7 }, events: [asked('a1')] })
     const events = await readSessionEvents(async (request, signal) => { calls.push(request.throughSeq); return base(request, signal) }, 'session-b')
     expect(calls).toEqual([Number.MAX_SAFE_INTEGER, 7])
@@ -48,7 +48,7 @@ describe('跨会话挂起审批重建（BUG-292）', () => {
   })
 
   it('探游标：vendor 报 past cursor N 时用 N', async () => {
-    const calls: number[] = []
+    const calls: Array<number | undefined> = []
     const base = face({ probe: { ok: false, message: 'session page through seq 9007199254740991 is past cursor 42' }, events: [] })
     await readSessionEvents(async (request, signal) => { calls.push(request.throughSeq); return base(request, signal) }, 'session-b')
     expect(calls).toEqual([Number.MAX_SAFE_INTEGER, 42])

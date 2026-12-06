@@ -40,13 +40,9 @@ describe('Host 原生留痕层（host-observability）', () => {
     const ctx = new Context()
     const hostLog = installCompanyHostLogger(ctx, home, { workspace: '/repo/ws', maxBytes: 512, ringLimit: 10 })
 
-    // 对照事实：Cordis 内建 buffer exporter 未设 levels（默认 INFO=1），会吞掉 WARN(2)。
     companyLogger(ctx, 'lease').warn('company-pack: lease warning http://127.0.0.1/?token=tok_secret_123 Bearer abcdef123456 sk-secret999999')
     companyLogger(ctx, 'workspace').info('company-pack: workspace ready')
     ctx.logger('unrelated-vendor-plugin').warn('should not be captured')
-
-    // 验证 Cordis 默认 buffer 确实吞掉了 warn，证明显式 levels:{default:2} 不可或缺。
-    expect(ctx.logger.buffer.some(m => m.type === 'warn' && m.name === 'company:lease')).toBe(false)
 
     expect(hostLog.count()).toBe(2)
     const entries = hostLog.recent(5)

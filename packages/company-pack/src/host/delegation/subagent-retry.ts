@@ -45,12 +45,10 @@ interface SubagentsLike {
     readonly label: string
     readonly delivery: 'caller'
     readonly signal: AbortSignal
-    readonly request: {
-      readonly prompt: readonly { readonly type: 'text'; readonly text: string }[]
-      readonly parent: unknown
-      readonly agentPreset: string
-      readonly maxDepth: number
-    }
+    readonly prompt: readonly { readonly type: 'text'; readonly text: string }[]
+    readonly parent: unknown
+    readonly agentPreset: string
+    readonly maxDepth: number
   }): Promise<ActivationLike>
   /** 中断一个本 session 的 live child（官方 `ctx.subagents.interrupt`；ancestor 授权）。 */
   interrupt?(targetSessionId: string, authority: { readonly kind: 'ancestor'; readonly agent: unknown }): void
@@ -252,12 +250,10 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                   label: args.description,
                   delivery: 'caller',
                   signal: exec.signal,
-                  request: {
-                    prompt: [{ type: 'text', text: args.prompt }],
-                    parent: exec.agent,
-                    agentPreset: surface.childPreset,
-                    maxDepth,
-                  },
+                  prompt: [{ type: 'text', text: args.prompt }],
+                  parent: exec.agent,
+                  agentPreset: surface.childPreset,
+                  maxDepth,
                 }), exec.signal, 'subagent start')
               } catch (error) {
                 if (exec.signal.aborted) {

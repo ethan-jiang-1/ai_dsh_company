@@ -920,11 +920,11 @@ export const companySessionPulseDefinition = {
  */
 export function registerCompanySessionPulse(ctx: Context): void {
   if (typeof (ctx as unknown as { inject?: unknown }).inject !== 'function') return
-  ctx.inject(['sessionProjections'], (scope) => {
+  ctx.inject(['sessionProjections'], async (scope) => {
     const registry = (scope as unknown as {
-      readonly sessionProjections?: { register(definition: unknown): () => void }
+      readonly sessionProjections?: { register(definition: unknown): unknown }
     }).sessionProjections
     if (registry === undefined) return
-    registry.register(companySessionPulseDefinition)
+    await registry.register(companySessionPulseDefinition)
   })
 }
