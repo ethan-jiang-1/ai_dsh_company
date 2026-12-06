@@ -41,6 +41,7 @@
 | replace | `ui-settings-subagent` | `@deepseek-ai/dsh-client-ui-settings-subagent` | disabled |
 | replace | `ui-settings-web-search` | `@deepseek-ai/dsh-client-ui-settings-web-search` | disabled |
 | replace | `ui-settings-session-log` | `@deepseek-ai/dsh-client-ui-settings-session-log` | disabled |
+| replace | `ui-agent-team` | `@deepseek-ai/dsh-client-ui-agent-team` | disabled |
 | replace | `skill-office` | `@deepseek-ai/dsh-skill-office` | disabled |
 | replace | `fs-observation-policy` | `` | override |
 | replace | `ui-chat` | `@deepseek-ai/dsh-client-ui-chat` | override |

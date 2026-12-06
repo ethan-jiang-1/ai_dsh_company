@@ -74,6 +74,48 @@ describe('会话候选投影', () => {
     expect(bounded.items).toHaveLength(8)
     expect(bounded.capped).toBe(12)
   })
+
+  it('DSH 0.2.2：无 agentTeam.members 时，从子会话 agentPreset 与 subagentCatalog v3 name 识别高管角色且不泄漏 agent-1', () => {
+    const lead022 = row({
+      sessionId: 'lead-022',
+      displayTitle: '新品评审会',
+      updatedAt: 10,
+      projectionValues: {
+        agentPreset: 'ceo',
+        agentTeam: { enabled: true, tasks: [] },
+        subagentCatalog: [
+          { id: 'child-eng', name: 'agent-1', mode: 'continuable', label: 'VP-Eng' },
+          { id: 'child-coo', name: 'coo-ops', mode: 'continuable', label: 'COO' },
+        ],
+      },
+    })
+    const { items } = projectContextSessions([
+      lead022,
+      row({
+        sessionId: 'child-eng',
+        displayTitle: '技术评审',
+        origin: 'subagent',
+        parentId: 'lead-022',
+        updatedAt: 9,
+        projectionValues: { agentPreset: 'vp-eng' },
+      }),
+      row({
+        sessionId: 'child-coo',
+        displayTitle: '承接评估',
+        origin: 'subagent',
+        parentId: 'lead-022',
+        updatedAt: 8,
+        projectionValues: {},
+      }),
+    ], 'lead-022')
+    const eng = items.find(item => item.sessionId === 'child-eng')
+    expect(eng?.role).toBe('vp-eng')
+    expect(eng?.member).toBe(true)
+    expect(eng?.ref).toMatchObject({ parentSessionId: 'lead-022', mode: 'continuable' })
+    const coo = items.find(item => item.sessionId === 'child-coo')
+    expect(coo?.role).toBe('coo')
+    expect(coo?.member).toBe(true)
+  })
 })
 
 describe('成品候选投影', () => {

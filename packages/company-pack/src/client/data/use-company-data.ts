@@ -17,8 +17,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { UseProjection } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-session-stats/client'
 import type {} from '@deepseek-ai/dsh-token-meter/client'
-// `agentTeam` 是 agent-team 通过 module augmentation 加进 SessionProjectionMap 的；不引这个 type
-// 时 `useSessions` 的 store 快照与本地 SessionsStoreLike 结构不兼容（2026-11-03 client test project 现场）。
+// `agentTeam` 经 module augmentation 注入 SessionProjectionMap；严格保持 import type，
+// `subagentCatalog` 在 SessionsStoreLike 中以结构型只读字段声明，零 runtime value 导入以守住浏览器 tsdown 打包边界。
 import type {} from '@deepseek-ai/dsh-agent-team/client'
 import { takeBounded } from '../../lib/shared/bounded.ts'
 import { applyStreamFrame, EMPTY_STREAM_WINDOW, type StreamWindow } from './company-stream.ts'
@@ -28,21 +28,37 @@ import { layoutDag, type DagLayout } from '../../lib/presence/dag.ts'
 import {
   activityFromEvents,
   memberNames,
+  synthesizeTeamViewFromCatalog,
   teamWithEventTasks,
   rowsFromTeamView,
   type ActivityEntry,
+  type CatalogChildSummaryLike,
   type PresenceRow,
+  type SubagentCatalogMemberLike,
   type TeamStreamFrame,
   type TeamViewLike,
 } from '../../lib/presence/presence.ts'
 
 /**
  * 会话 store 快照里本 hook 需要的部分（结构型声明：只依赖 wire 形状，不引 vendor 内部类型）。
- * `agentTeam` 投影值形状 = agent-team 的 `TeamProjectionState`，与 `TeamViewLike` 同形（members/tasks）。
+ * 0.2.2 起 `agentTeam` 投影仅含 `{ enabled, tasks, failure? }`，成员名册由 Lead 的 `subagentCatalog` v3
+ * 与 `byId` 子会话真实 `agentPreset` / `running` 合成，并保留历史 `agentTeam.members` 降级。
  */
 export interface SessionsStoreLike {
-  /** Host 投影值按会话寻址（0.1.7 起 team 态的唯一客户端来源）。 */
-  readonly projectionsBySession: Readonly<Record<string, { readonly values: { readonly agentTeam?: TeamViewLike } } | undefined>>
+  /** Host 投影值按会话寻址（team 任务板与 subagentCatalog v3 的客户端来源）。 */
+  readonly projectionsBySession: Readonly<Record<string, {
+    readonly values: {
+      readonly agentTeam?: TeamViewLike
+      readonly subagentCatalog?: readonly SubagentCatalogMemberLike[]
+    }
+  } | undefined>>
+  readonly byId?: Readonly<Record<string, (CatalogChildSummaryLike & {
+    readonly projectionValues?: {
+      readonly agentPreset?: string | null
+      readonly subagentCatalog?: readonly SubagentCatalogMemberLike[]
+      readonly companyDelegationTerminal?: { readonly lastTurnEnd?: string }
+    }
+  }) | undefined>>
 }
 
 /** 槽运行时 props 的 `useSessions` 座位（选择器订阅）。 */
@@ -103,11 +119,18 @@ export function useCompanyData(
   const events = streamWindow.items
   const [streamError, setStreamError] = useState<string | null>(null)
 
-  // team 态：Lead 会话的 Host 投影（0.1.7 官方读法；投影帧保持最新，故无轮询）。
+  // team 态：Lead 会话的 Host 投影（0.2.2 任务板来自 agentTeam，名册来自 subagentCatalog v3 + byId）。
   const lead = leadOf(sessionId)
   const projection = useSessions((state) => state.projectionsBySession[lead]?.values.agentTeam)
-  // team 态唯一来源 = sessions store 的 agentTeam；不用 useProjection 兜底（BUG-140 撤回、BUG-146 OOM）。
-  const team = projection ?? null
+  const leadCatalog = useSessions(
+    (state) => state.projectionsBySession[lead]?.values.subagentCatalog ?? state.byId?.[lead]?.projectionValues?.subagentCatalog,
+  )
+  const byId = useSessions((state) => state.byId)
+  // team 态唯一来源 = sessions store 的 agentTeam + subagentCatalog；不用 useProjection 兜底（BUG-140/BUG-146）。
+  const team = useMemo(
+    () => synthesizeTeamViewFromCatalog({ leadId: lead, team: projection ?? null, catalog: leadCatalog, byId }),
+    [lead, projection, leadCatalog, byId],
+  )
   const error = (projection as { readonly failure?: string } | undefined)?.failure ?? null
 
   // 名册来自投影：改了就把裸 id 映射刷新一遍（流里先到的裸 id 会被改名）。

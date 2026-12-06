@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 /**
  * 证明什么（Failure Classes #2 / #9，keyless，DSH SlotTestRuntime）：
- * 1. `registerLayer0SurfaceShadows` 以 `priority: -1` 在 `settings.action`（open-document）、
- *    `settings.general.item`（developer-tools）、`conversation.session.header.utilities`（open-in-app）与
- *    `sidebar.workspaces.session.menu.item`（session-id）四处零 CSS 精准遮蔽 `priority: 0` 上游工程入口；
- * 2. 同槽与异槽邻居（如 `settings.general.item` 的 `current-version`、`sidebar.workspaces.session.menu.item` 的 `rename`、
- *    以及右栏文档打开入口 `sidebar.right.tab.document.actions` 的 `open-in-app`）完全不受误伤；
- * 3. 两半 HMR 安全：`dispose()` 卸载公司阴影插件后，四处公司条目清零且全部 `priority: 0` 上游入口立即恢复可见。
+ * 1. `registerLayer0SurfaceShadows` 以 `priority: -1` 在 `settings.action`（open-document）与
+ *    `settings.general.item`（developer-tools）两处零 CSS 精准遮蔽 `priority: 0` 上游工程入口；
+ * 2. DSH 0.2.2 已迁入只增不删 `ctx.contextMenus` 的 `conversation.session.header.utilities/open-in-app` 与
+ *    `sidebar.workspaces.session.menu.item/session-id` 已彻底清除，不再留下空转死遮蔽；
+ * 3. 同槽与异槽邻居（如 `settings.general.item` 的 `current-version` 与右栏文档打开入口
+ *    `sidebar.right.tab.document.actions` 的 `open-in-app`）完全不受误伤；
+ * 4. 两半 HMR 安全：`dispose()` 卸载公司阴影插件后，两处公司条目清零且 `priority: 0` 上游入口立即恢复可见。
  *
  * 不证明什么：
  * - 真 `dsh-web-app` 多包整合由 `tests/client/company-client-lifecycle-and-surface.spec.ts` 证明；
@@ -32,7 +33,7 @@ async function flushMicrotasks(rounds = 4): Promise<void> {
 }
 
 describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', () => {
-  it('suppresses the 4 upstream developer controls, preserves siblings & right-bar document open-in-app, and restores on HMR dispose', async () => {
+  it('suppresses the 2 live upstream developer controls, drops retired contextMenu dead shadows, preserves siblings & right-bar document open-in-app, and restores on HMR dispose', async () => {
     const harness = await createCompanySlotRuntime('zh')
     const shortcutsCatalog = {
       getSnapshot: () => [] as readonly never[],
@@ -55,7 +56,7 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
       'sidebar.right.tab.document.actions': { kind: 'list', scope: 'session' },
     })
 
-    // Upstream priority-0 entries (4 shadowed targets + 3 preserved siblings)
+    // Upstream priority-0 entries (2 shadowed targets + 2 preserved siblings)
     const upstreamHandle = await harness.mountPlugin({
       inject: ['slots'],
       apply(ctx) {
@@ -68,18 +69,9 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
         ctx.slots.inject('settings.general.item', () =>
           ctx.slots.register({ name: 'settings.general.item', id: 'current-version', order: 100, priority: 0 }, () =>
             createElement('div', { 'data-sibling': 'current-version' }, 'Current version')))
-        ctx.slots.inject('conversation.session.header.utilities', () =>
-          ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'open-in-app', order: -10, priority: 0 }, () =>
-            createElement('button', { 'data-upstream': 'header-open-in-app' }, 'Open in app')))
         ctx.slots.inject('sidebar.right.tab.document.actions', () =>
           ctx.slots.register({ name: 'sidebar.right.tab.document.actions', id: 'open-in-app', order: 0, priority: 0 }, () =>
             createElement('button', { 'data-sibling': 'doc-open-in-app' }, 'Open doc in app')))
-        ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
-          ctx.slots.register({ name: 'sidebar.workspaces.session.menu.item', id: 'session-id', order: 450, priority: 0 }, () =>
-            createElement('button', { 'data-upstream': 'session-id' }, 'Copy session ID')))
-        ctx.slots.inject('sidebar.workspaces.session.menu.item', () =>
-          ctx.slots.register({ name: 'sidebar.workspaces.session.menu.item', id: 'rename', order: 100, priority: 0 }, () =>
-            createElement('button', { 'data-sibling': 'rename' }, 'Rename session')))
       },
     })
 
@@ -89,23 +81,15 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
 
     const settingsActionView = harness.runtime.renderSlot('settings.action', {})
     const settingsGeneralView = harness.runtime.renderSlot('settings.general.item', {})
-    const headerUtilitiesView = harness.runtime.renderSlot('conversation.session.header.utilities', {}, { session: sessionRef })
     const docActionsView = harness.runtime.renderSlot(
       'sidebar.right.tab.document.actions',
       { absolutePath: '.dsh-company/deliverables/m1/final.md' },
       { session: sessionRef },
     )
-    const sessionMenuView = harness.runtime.renderSlot(
-      'sidebar.workspaces.session.menu.item',
-      { sessionId, displayTitle: 'Test motion' },
-      { hookContext: [false, () => {}] as const },
-    )
 
-    // Baseline before shadows: all 4 upstream controls are visible
+    // Baseline before shadows: both upstream developer controls are visible
     expect(settingsActionView.container.querySelector('[data-upstream="open-document"]')).not.toBeNull()
     expect(settingsGeneralView.container.querySelector('[data-upstream="developer-tools"]')).not.toBeNull()
-    expect(headerUtilitiesView.container.querySelector('[data-upstream="header-open-in-app"]')).not.toBeNull()
-    expect(sessionMenuView.container.querySelector('[data-upstream="session-id"]')).not.toBeNull()
 
     // Mount Layer 0 shadows (`priority: -1`)
     const shadowHandle = await harness.mountPlugin({
@@ -116,15 +100,18 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
     })
     await flushMicrotasks()
 
-    // All 4 developer controls vanish; siblings & right-bar document open-in-app remain intact
-    expect(LAYER0_SURFACE_SHADOWS).toHaveLength(4)
+    // Both live developer controls vanish; retired dead shadows (#3/#4) are NOT registered; siblings & right-bar document open-in-app remain intact
+    expect(LAYER0_SURFACE_SHADOWS).toHaveLength(2)
+    expect(LAYER0_SURFACE_SHADOWS.map(entry => `${entry.slot}/${entry.id}`)).toEqual([
+      'settings.action/open-document',
+      'settings.general.item/developer-tools',
+    ])
+    expect(harness.slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(0)
+    expect(harness.slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(0)
     expect(settingsActionView.container.querySelector('[data-upstream="open-document"]')).toBeNull()
     expect(settingsGeneralView.container.querySelector('[data-upstream="developer-tools"]')).toBeNull()
     expect(settingsGeneralView.container.querySelector('[data-sibling="current-version"]')).not.toBeNull()
-    expect(headerUtilitiesView.container.querySelector('[data-upstream="header-open-in-app"]')).toBeNull()
     expect(docActionsView.container.querySelector('[data-sibling="doc-open-in-app"]')).not.toBeNull()
-    expect(sessionMenuView.container.querySelector('[data-upstream="session-id"]')).toBeNull()
-    expect(sessionMenuView.container.querySelector('[data-sibling="rename"]')).not.toBeNull()
 
     // Two-half HMR safety: dispose shadow plugin -> 0 company shadows remain AND upstream priority-0 entries return
     await act(async () => {
@@ -133,8 +120,6 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
     })
     expect(settingsActionView.container.querySelector('[data-upstream="open-document"]')).not.toBeNull()
     expect(settingsGeneralView.container.querySelector('[data-upstream="developer-tools"]')).not.toBeNull()
-    expect(headerUtilitiesView.container.querySelector('[data-upstream="header-open-in-app"]')).not.toBeNull()
-    expect(sessionMenuView.container.querySelector('[data-upstream="session-id"]')).not.toBeNull()
 
     await upstreamHandle.dispose()
     await harness.dispose()

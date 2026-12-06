@@ -2,7 +2,8 @@
 
 > **读法**：修改浏览器端扩展架构、DSH 槽位注册、界面布局或样式约束时读。
 > 上游总纲 = [architecture.md](../architecture.md)；模块地图与能力导览 = [src/README](../../packages/company-pack/src/README.md)；
-> 实施决策 = [v65-hq-coaching](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md) ·
+> 实施决策 = [dsh-022-client](../../notes/implemented/feature/2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md) ·
+> [v65-hq-coaching](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md) ·
 > [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) ·
 > [v65-live-desk](../../notes/implemented/feature/2026-12-06-v65-slice2-spatial-orthogonality-and-live-matter-desk.md) ·
 > [v65-layer0-purification](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md) ·
@@ -24,8 +25,8 @@
 
 ## 2. 4 幕原生扩展面
 
-- **0s · Hero/净化/选角**：`brand.*` 统一品牌，`hero.options` 留白；`cordis.patch.yml` 关 21 行工程面；`surface-purification.ts` `priority: -1` 遮蔽 4 入口；`preset-picker/` `shadow-default-only` 独占设置页并分组 6 高管。
-- **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派收 1 行胶囊；`huddle-ribbon` 互斥 32px 丝带；`board-decision-card`（`-1`）与 `signoff-card`（`0`）双闸可折叠；`turn-tail` 含交付收单行。
+- **0s · Hero/净化/选角**：`brand.*` 统一品牌，`hero.options` 留白；`cordis.patch.yml` 关 22 行前端/命令面（含 0.2.2 `ui-agent-team`）；`surface-purification.ts` `priority: -1` 遮蔽 2 处设置入口（#3/#4 随 0.2.2 迁入只增不删 `ctx.contextMenus` 已撤，守零 CSS）；`preset-picker/` `shadow-default-only` 独占设置页并分组 6 高管。
+- **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派/团队卡收 1 行胶囊（`TeamToolCard` 优先 `args.agent` 兼容 `target`）；`huddle-ribbon` 互斥 32px 丝带；`board-decision-card`（`-1`）与 `signoff-card`（`0`）双闸可折叠；`turn-tail` 含交付收单行。
 - **30s · 右栏与左栏**：`live-matter-desk` 单纵轴「本案现场」+ `ArchiveHubTab`；`company-guide`「今日案头」；`company-resources` 阅卷溯源/复制/修订/合一复核；`RoleBadge` 静默常态。
 - **60s · 总部 HQ 与一句话立规矩**：`company-hq.tsx` 挂 `sidebar.panellist` + `main` 四正交空间（早报含 Day 0 `sample` 与跨盘计数不串账 / 档案 / 底牌红线活读+人话策略+规矩库 / 高管班子工坊）；`inline-coaching-overlay.tsx` 挂 `shell.overlay` 直调 `/cultivation enact` 并经原生 Toast 撤销，`AssistantCultivateAction` 轻聊静默。
 
@@ -42,6 +43,7 @@
 
 ## 4. 投影、错误环与双语
 
-- **读写与投影**：读盘走 `remote.workspaceFiles`（守 `eof`/`skipped`/`headerOk`/`badRows`），写走 `remote.commands.execute`；Host 只读投影 `companySessionPulse` + `visibilityState` 重读，跨会话待办见 [cross-session-approvals](../../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md)。
+- **读写**：读盘走 `remote.workspaceFiles`（守 `eof`/`skipped`/`headerOk`/`badRows`），写走 `remote.commands.execute`。
+- **投影**：Host 只读投影 `companySessionPulse` + `agentTeam`（任务板）+ `subagentCatalog` v3 / `byId.agentPreset`（名册，防漏 `agent-1`）+ `visibilityState` 重读；跨会话待办见 [cross-session-approvals](../../notes/implemented/feature/2026-11-21-cross-session-pending-approvals.md)。
 - **双语**：`zh`/`en` 对称住 `locales.ts`，角色走 `roles.ts`（[i18n](../../notes/implemented/feature/2026-11-12-bilingual-company.md) · [pilot](../../notes/implemented/feature/2026-11-12-i18n-expression-role-pilot.md)）。
 - **错误与几何**：异常进 `__DSH_COMPANY_ERRORS__`（[benign-notices](../../notes/implemented/bug-fix/2026-11-13-client-error-ring-benign-notices.md)）；对比度由 `cdp-probe --audit-layout` 守。

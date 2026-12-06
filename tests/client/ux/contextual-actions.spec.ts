@@ -137,6 +137,40 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       openCultivation,
     } as unknown as ComponentProps<typeof AssistantCultivateAction>))
     expect(container.querySelector('button')).toBeNull()
+
+    // DSH 0.2.2: subagent without agentTeam.members resolves role via subagentCatalog v3 name (and ignores auto agent-1 when preset is known)
+    const openCultivationSub = vi.fn()
+    const useSessionsSubagent022 = <S,>(sel: (v: {
+      byId: Record<string, { origin?: string; parentId?: string; projectionValues?: Record<string, unknown> }>
+      projectionsBySession: Record<string, { values: Record<string, unknown> }>
+    }) => S) => sel({
+      byId: {
+        'lead-022': {
+          projectionValues: {
+            agentPreset: 'ceo',
+            agentTeam: { enabled: true, tasks: [] },
+            subagentCatalog: [{ id: 'child-coo', name: 'coo-ops', mode: 'continuable', label: 'COO' }],
+          },
+        },
+        'child-coo': { origin: 'subagent', parentId: 'lead-022', projectionValues: {} },
+      },
+      projectionsBySession: {},
+    })
+    rerender(renderAssistant({
+      sessionId: 'child-coo',
+      useSessions: useSessionsSubagent022,
+      messageId: 'msg-sub-1',
+      t: makeT(zh),
+      openCultivation: openCultivationSub,
+    }))
+    act(() => { container.querySelector('button')!.click() })
+    expect(openCultivationSub).toHaveBeenCalledWith({
+      sessionId: 'child-coo',
+      roleId: 'coo',
+      parentSessionId: 'lead-022',
+      mode: 'continuable',
+      messageId: 'msg-sub-1',
+    })
   })
 
   it('registerWaveS1Ux mounts all S1 slots on real SlotTestRuntime, handles HQ/fallback/error branches, and disposes cleanly (HMR)', async () => {

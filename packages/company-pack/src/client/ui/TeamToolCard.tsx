@@ -117,6 +117,7 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
   const source = settled ? block.call : block
   const argsRaw = (source !== undefined && source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
   const args = parseArgsObject(argsRaw)
+  const agent = textOf(args, 'agent')
   const name = textOf(args, 'name')
   const target = textOf(args, 'target')
   const subject = textOf(args, 'subject')
@@ -135,10 +136,12 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
       titleToken = name === '' ? { key: 'teamCard.spawnNew' } : { key: 'teamCard.spawn', params: { name: memberRoleText(name, t) } }
       detail = textOf(args, 'description') || textOf(args, 'prompt') || null
       break
-    case 'send_message':
-      titleToken = target === '' ? { key: 'teamCard.sendMember' } : { key: 'teamCard.send', params: { target: memberRoleText(target, t) } }
+    case 'send_message': {
+      const sendTarget = agent || target
+      titleToken = sendTarget === '' ? { key: 'teamCard.sendMember' } : { key: 'teamCard.send', params: { target: memberRoleText(sendTarget, t) } }
       detail = textOf(args, 'message') || null
       break
+    }
     case 'list_agents':
       titleToken = { key: 'teamCard.list' }
       break
@@ -146,7 +149,7 @@ export function teamCardModel(toolName: string, block: ToolCallViewProps['block'
       titleToken = { key: 'teamCard.wait' }
       break
     case 'interrupt_agent': {
-      const interruptTarget = target || name
+      const interruptTarget = agent || target || name
       titleToken = interruptTarget === ''
         ? { key: 'teamCard.interruptMember' }
         : { key: 'teamCard.interrupt', params: { name: memberRoleText(interruptTarget, t) } }

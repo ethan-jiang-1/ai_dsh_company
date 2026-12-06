@@ -21,6 +21,8 @@ import {
   displayNameFor,
   memberNames,
   presenceFromEvents,
+  presenceStatusFromPhase,
+  synthesizeTeamViewFromCatalog,
   teamWithEventTasks,
   rowsFromTeamView,
   statusLabelFor,
@@ -534,5 +536,49 @@ describe('live/replay 的 CEO 身份与任务（BUG-372/376）', () => {
     ])
     expect(view?.tasks.find(t => t.id === 't-lead')?.ownerName).toBe('lead')
     expect(view?.tasks.find(t => t.id === 't-reassign')?.ownerName).toBeUndefined()
+  })
+
+  it('DSH 0.2.2：synthesizeTeamViewFromCatalog 排除 external/one-shot，且 running/agent-1 在 diffActivity 与 memberNames 零泄漏', () => {
+    expect(presenceStatusFromPhase('running')).toBe('running')
+
+    // external-only 目录且无 team 投影时不得伪造仅含 Lead 的假团队。
+    expect(synthesizeTeamViewFromCatalog({
+      leadId: 'lead-1',
+      team: null,
+      catalog: [
+        { id: 'ext-1', name: 'ext-worker', mode: 'external', label: 'External' },
+        { id: 'oneshot-1', name: 'researcher', mode: 'one-shot', label: 'One-shot' },
+      ],
+    })).toBeNull()
+
+    const synthesized = synthesizeTeamViewFromCatalog({
+      leadId: 'lead-1',
+      team: { enabled: true, tasks: [] },
+      catalog: [
+        { id: 'kid-cfo', name: 'agent-1', mode: 'continuable', label: 'CFO' },
+        { id: 'ext-1', name: 'ext-worker', mode: 'external', label: 'External' },
+        { id: 'oneshot-1', name: 'researcher', mode: 'one-shot', label: 'One-shot' },
+      ],
+      byId: {
+        'lead-1': { running: false, projectionValues: { agentPreset: 'ceo' } },
+        'kid-cfo': { running: true, projectionValues: { agentPreset: 'cfo' } },
+      },
+    })
+    expect(synthesized?.members?.map(m => m.id)).toEqual(['lead-1', 'kid-cfo'])
+    expect(memberNames(synthesized!).get('kid-cfo')).toBe('cfo')
+
+    const entries = diffActivity(
+      {
+        members: [{ id: 'kid-cfo', name: 'agent-1', role: 'teammate', phase: 'active', preset: 'cfo' }],
+        tasks: [{ id: 'task-1', subject: '测毛利', status: 'pending', revision: 1 }],
+      },
+      {
+        members: [{ id: 'kid-cfo', name: 'agent-1', role: 'teammate', phase: 'running', preset: 'cfo' }],
+        tasks: [{ id: 'task-1', subject: '测毛利', status: 'in_progress', ownerId: 'kid-cfo', ownerName: 'agent-1', revision: 2 }],
+      },
+      1000,
+    )
+    expect(entries.map(e => e.text)).toEqual(['CFO 转执行中', 'CFO 认领 task-1'])
+    expect(entries[0]?.token).toEqual({ key: 'presence.activity.memberRunning', params: { name: 'CFO' } })
   })
 })

@@ -3,7 +3,7 @@
  *
  * 三件事：
  * ① 会话候选：从客户端 `sessions.list` 快照投影（同 cwd、非空白；根会话用 agentPreset，
- *    子会话用 parent 的 `agentTeam.members[].name` 做**展示标签**，不 follow Lead、不激活）；
+ *    子会话以自身 `agentPreset` + parent 的 `subagentCatalog` v3 `name` 为权威展示标签，保留历史 `agentTeam.members` 降级）；
  * ② 成品候选：复用成品页签的 `parseCatalog`，不写第二份解析器；
  * ③ 预览读：`follow` 只取第一帧 + `return`（不拉第二帧 = 不触发 cold promote），
  *    轮次提取与 host 共用 `pickSessionTurn`。
@@ -13,6 +13,7 @@
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import { takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
 import { CULTIVATION_ROLES, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
+import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import {
   pickSessionTurn,
   pickSessionTurnByMessageId,
@@ -102,16 +103,27 @@ export interface CultivationContextSources {
 const isMode = (value: unknown): value is SubagentMode =>
   value === 'one-shot' || value === 'continuable' || value === 'unknown'
 
+const AUTO_AGENT_NAME_RE = /^agent-\d+$/i
+
 function memberOf(row: ContextSessionRowLike, byId: ReadonlyMap<string, ContextSessionRowLike>): { role?: string, mode: SubagentMode } {
   if (row.parentId === undefined) return { mode: 'unknown' }
   const parent = byId.get(row.parentId)
+  // 历史 0.2.1 快照兼容：spawn_teammate 子会话可能继承 agentPreset:'ceo'，真实成员名在 agentTeam.members。
   const team = parent?.projectionValues?.agentTeam
   const members = isRecord(team) && Array.isArray(team.members) ? team.members : []
   const member = members.find(value => isRecord(value) && value.id === row.sessionId)
-  const role = isRecord(member) && typeof member.name === 'string' && member.name !== '' ? member.name : undefined
+  const legacyRole = isRecord(member) && typeof member.name === 'string' && member.name !== '' ? member.name : undefined
+  // DSH 0.2.2：子会话自身 agentPreset 为权威角色源，缺席时回落 subagentCatalog v3 name（屏蔽自动 agent-1）。
   const catalog = parent?.projectionValues?.subagentCatalog
   const entry = Array.isArray(catalog) ? catalog.find(value => isRecord(value) && value.id === row.sessionId) : undefined
   const mode = isRecord(entry) && isMode(entry.mode) ? entry.mode : 'unknown'
+  const rawPreset = row.projectionValues?.agentPreset
+  const childPreset = typeof rawPreset === 'string' && (CULTIVATION_ROLES as readonly string[]).includes(rawPreset) ? rawPreset : undefined
+  const rawCatName = isRecord(entry) && typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : undefined
+  const catalogRole = rawCatName !== undefined && !AUTO_AGENT_NAME_RE.test(rawCatName)
+    ? (normalizeSeatRoleId(rawCatName) ?? rawCatName)
+    : undefined
+  const role = legacyRole ?? childPreset ?? catalogRole
   return role === undefined ? { mode } : { role, mode }
 }
 

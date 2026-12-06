@@ -69,6 +69,7 @@ const DISABLED_UPSTREAM_UI_PACKAGES = [
   '@deepseek-ai/dsh-client-ui-settings-subagent',
   '@deepseek-ai/dsh-client-ui-settings-web-search',
   '@deepseek-ai/dsh-client-ui-settings-session-log',
+  '@deepseek-ai/dsh-client-ui-agent-team',
 ] as const
 
 const PRESERVED_UPSTREAM_UI_PACKAGES = [
@@ -142,9 +143,7 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     settingsPresetSection: slots.entries('settings.section').filter(e => e.locale === COMPANY_NS && e.options.id === 'agent-presets').length,
     layer0Shadows:
       slots.entries('settings.action').filter(e => e.locale === COMPANY_NS && e.options.id === 'open-document').length
-      + slots.entries('settings.general.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length
-      + slots.entries('conversation.session.header.utilities').filter(e => e.locale === COMPANY_NS && e.options.id === 'open-in-app').length
-      + slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'session-id').length,
+      + slots.entries('settings.general.item').filter(e => e.locale === COMPANY_NS && e.options.id === 'developer-tools').length,
   }
 }
 
@@ -265,6 +264,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
         'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
         'conversation.session.header.actions': { kind: 'list', scope: 'session' },
         'settings.section': { kind: 'list', scope: 'root' },
+        'settings.action': { kind: 'list', scope: 'root' },
       },
     }, () => null)
 
@@ -391,8 +391,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       'sidebarRight-scoped session menu slot must dispose when sidebarRight unloads',
     ).toBe(0)
     expect(
-      realSlots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id').length,
-      'slot-only Layer 0 session-id shadow stays mounted across sidebarRight reload',
+      realSlots.entries('settings.action').filter(e => e.options.id === 'open-document').length,
+      'slot-only Layer 0 open-document shadow stays mounted across sidebarRight reload',
     ).toBe(1)
 
     // Re-provide sidebarRight: MUST re-register cleanly with ZERO duplicate-registration errors!
@@ -432,7 +432,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     await root.fiber.dispose()
   })
 
-  coexistClientTest('owns sole agent-presets settings section (ui-agent-preset disabled) and shadows 4 upstream controls via priority -1 with clean HMR restore', async ({ mock, start }) => {
+  coexistClientTest('owns sole agent-presets settings section (ui-agent-preset disabled) and shadows 2 live upstream controls via priority -1 with clean HMR restore', async ({ mock, start }) => {
     mock.load({
       unary: {
         'workspaceFiles/read': ok({ text: '', eof: true }),
@@ -442,6 +442,7 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
 
     const loaderNames = [...client.ctx.loader.entries()].map(e => e.options.name)
     expect(loaderNames).not.toContain('@deepseek-ai/dsh-client-ui-agent-preset')
+    expect(loaderNames).not.toContain('@deepseek-ai/dsh-client-ui-agent-team')
     expect(loaderNames).toContain('@deepseek-ai/dsh-client-ui-settings-general')
     expect(loaderNames).toContain('@deepseek-ai/dsh-client-ui-open-in-app')
     expect(loaderNames).toContain('@deepseek-ai/dsh-client-ui-workspace')
@@ -456,11 +457,12 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(settingsAgentEntries).toHaveLength(1)
     expect(settingsAgentEntries[0]?.locale).toBe(COMPANY_NS)
 
-    // Layer 0 priority -1 shadows lead upstream priority 0 entries across settings/header/session-menu while leaving right-bar document open-in-app untouched.
+    // Layer 0 priority -1 shadows lead upstream priority 0 entries across settings while leaving right-bar document open-in-app untouched;
+    // retired dead shadows (#3 open-in-app header & #4 session-id menu, moved to ctx.contextMenus in 0.2.2) are not registered.
     expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document')[0]?.locale).toBe(COMPANY_NS)
     expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
-    expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')[0]?.locale).toBe(COMPANY_NS)
-    expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')[0]?.locale).toBe(COMPANY_NS)
+    expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(0)
+    expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(0)
     expect(slots.entries('sidebar.right.tab.document.actions').filter(e => e.options.id === 'open-in-app' && e.locale !== COMPANY_NS).length).toBeGreaterThanOrEqual(1)
 
     // Two-half HMR: unload company pack ONLY -> company entries vanish AND upstream controls resurface cleanly.
@@ -472,17 +474,12 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(countsAfterUnload.layer0Shadows).toBe(0)
     expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document' && e.locale === COMPANY_NS)).toHaveLength(0)
     expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')).toHaveLength(1)
-    // 0.2.2 起 open-in-app 与 session-id 均已迁入 ctx.contextMenus，卸载本包后旧槽位归零（Slice 3 清理对应死遮蔽）。
-    expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')).toHaveLength(0)
-    expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')).toHaveLength(0)
 
-    // Reload company pack -> curated picker and all Layer 0 shadows restore cleanly at index 0.
+    // Reload company pack -> curated picker and both Layer 0 shadows restore cleanly at index 0.
     await client.ctx.plugin(companyClient)
     expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')).toHaveLength(1)
     expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')[0]?.locale).toBe(COMPANY_NS)
     expect(slots.entries('settings.action').filter(e => e.options.id === 'open-document')[0]?.locale).toBe(COMPANY_NS)
     expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
-    expect(slots.entries('conversation.session.header.utilities').filter(e => e.options.id === 'open-in-app')[0]?.locale).toBe(COMPANY_NS)
-    expect(slots.entries('sidebar.workspaces.session.menu.item').filter(e => e.options.id === 'session-id')[0]?.locale).toBe(COMPANY_NS)
   })
 })

@@ -77,7 +77,8 @@ export const inject = ['slots', 'remote', 'sessions', 'locale']
 /**
  * 本包 client 面登记四处：委派工具卡（R3）、部署品牌、会话头部任务板、公司驾驶舱页签（R5b）。
  *
- * 谁挂 remote：官方 `client-ui-agent-team` 行（本包 cordis.patch.yml 插入的 `ui-agent-team`）
+ * 团队态来源：DSH 0.2.2 起 `agent-team` 由 base 内置提供 `agentTeam` 投影，`ui-agent-team` 在
+ * cordis.patch.yml 声明禁用，客户端直接从 sessions store 读 `agentTeam` + `subagentCatalog` v3。
  * 自己 `$mount` 生成的 Team Remote——本入口**不再重复挂**。同一描述符挂第二次会在 client
  * api 抛 "already mounted"，把整个 Web UI 砖在 BootPage 错误屏（postmortem 0003）。
  * 90ce2f1 "官方模块在本构建形态挂不上"的前提已证伪：`dsh.client.inject` 不排 Cordis 激活，

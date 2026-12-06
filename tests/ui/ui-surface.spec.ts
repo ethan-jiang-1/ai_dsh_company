@@ -59,6 +59,8 @@ const DISABLED_WEB_APP_ROWS: ReadonlyArray<readonly [string, string]> = [
   ['ui-settings-subagent', '@deepseek-ai/dsh-client-ui-settings-subagent'],
   ['ui-settings-web-search', '@deepseek-ai/dsh-client-ui-settings-web-search'],
   ['ui-settings-session-log', '@deepseek-ai/dsh-client-ui-settings-session-log'],
+  // DSH 0.2.2 Slice 3 (D2-UI): 禁用内置团队壳（保 Host agent-team 与 agentTeam 投影）
+  ['ui-agent-team', '@deepseek-ai/dsh-client-ui-agent-team'],
 ]
 
 const DISABLED_BASE_ROWS: ReadonlyArray<readonly [string, string]> = [

@@ -37,6 +37,7 @@ export const STATUS_LABEL: Record<PresenceStatus, string> = {
  */
 export function presenceStatusFromPhase(phase: string): PresenceStatus {
   switch (phase) {
+    case 'running': return 'running'
     case 'provisioning': return 'provisioning'
     case 'active': return 'idle'
     case 'failed': return 'failed'

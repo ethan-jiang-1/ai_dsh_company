@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/client/ux/surface-purification.spec.ts`
 > Supersedes: 部分 notes/implemented/feature/2026-12-06-curated-role-preset-picker.md
 
-> （2026-12-06）；同步扩充 [`2026-11-02-remove-trajectory-terminal-ui.md`](../simplification/2026-11-02-remove-trajectory-terminal-ui.md) 的 bundle 收口表；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/profile.md`](../../../docs/contracts/profile.md)。
+> （2026-12-06）；同步扩充 [`2026-11-02-remove-trajectory-terminal-ui.md`](../simplification/2026-11-02-remove-trajectory-terminal-ui.md) 的 bundle 收口表；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md) · [`docs/contracts/profile.md`](../../../docs/contracts/profile.md)；DSH 0.2.2 撤除 #3/#4 死遮蔽并补禁 `ui-agent-team` 见 [`2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md`](2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md)。
 
 ## 问题
 

@@ -37,9 +37,9 @@
 | `agent-preset-registry`（替换出厂行；default: ceo） | 每个 preset（公司角色 + support）各一行 `agent-preset` 声明（`presets/<role>/agent.cordis.yml` 经 `dsh.bundle.patch` 数组并入） | ✅ dump 实测在列 |
 | `session-persistence-jsonl` | 会话持久化；team 激活前提 | ✅（base 已有） |
 | `tool-present`（insert） | 交付物声明（deliverables 卡片） | ✅ |
-| `agent-team` + `tool-agent-team`（insert） | 团队协作主通道 | ✅ |
-| `ui-agent-team`（insert） | 团队 Web 可视面 | ✅ |
-| `company-client`（insert，`name: dsh-company-pack`） | 本包 host/client 入口：签字、工作区门、培养、盘自举、workspace 登记、`systemPrompt`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings`（`/company-diagnostics` 需 `DSH_COMPANY_DEV=1` 或 `DSH_COMPANY_DIAGNOSTICS=1`）、目录/账本、语言桥、Layer 0 净化（共禁 21 行含 `permission`）、右栏页签与总部 HQ | ✅ bundle 自带（[host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
+| `agent-team` + `tool-agent-team`（base） | 任务板与精准 `team/mode`（6 高管自动开、support 禁 `team_task_*`） | ✅ |
+| `ui-agent-team`（disabled） | 禁用前端团队壳（保零技术噪声，不影响 Host 投影） | ✅ |
+| `company-client`（insert，`dsh-company-pack`） | 本包 host/client 入口：签字、工作区门、培养、盘自举、workspace、`systemPrompt`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings`（`/company-diagnostics` 需 dev/env 开关）、账本、语言桥、Layer 0 净化（含 `ui-agent-team`/`skill-office`/`permission`）、右栏与 HQ | ✅ bundle 自带（[host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
 | `time-context`（preset 内声明） | 日期通道（Asia/Shanghai） | ✅ |
 
 工具行走 preset 自包含组合（[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6）。
@@ -56,5 +56,5 @@
 ## 已知开放点
 
 - `plugin add` 的行注册顺序：pnpm 成功后 CLI 才写 bundles 列表——中途失败就重跑 `plugin add` 并用 `plugin list` 核状态；不要手写 `dsh.profile.bundles`。
-- **Team 容量与信箱背压**：`maxMembers`（代码默认 16，本仓 patch 钉 8）与 `maxMessageBytes` 在组合层调；`maxPendingMessagesPerMember` 已删除。
+- **Team 与 Subagent 背压**：0.2.2 合流后旧 `maxMembers`/`maxMessageBytes` 键已退役，子代理并发由上游 `subagent` 与 preset 管理。
 - **Desktop**：安装句同 Plugins 页；本机无 Desktop 壳，只做文档与 client 组合矩阵，不冒充真机验证。

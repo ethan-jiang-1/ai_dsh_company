@@ -241,16 +241,18 @@ export function mergeExecutiveSeats(input: {
 
   for (const row of input.rows) {
     if (row.role === 'lead') continue
-    const roleId = toRoleIdOrNull(row.name)
     const node = treeById.get(row.id)
+    const isExternal = node?.mode === 'external'
+    const roleId = toRoleIdOrNull(row.name) ?? toRoleIdOrNull(node?.preset) ?? toRoleIdOrNull(row.displayName)
+    const nodeMode = normalizeSeatMode(node?.mode)
     byKey.set(row.id, {
       id: row.id,
       roleId,
       displayName: roleId !== null ? roleText(roleId, 'label', input.t) : presenceRoleText(row, input.t),
       status: presenceStatusToSeat(row.status),
-      mode: node?.mode === 'one-shot' ? 'one-shot' : 'continuable',
+      mode: isExternal ? 'unknown' : (nodeMode !== 'unknown' ? nodeMode : 'continuable'),
       task: row.currentTasks !== null && row.currentTasks.length > 0 ? row.currentTasks[0] ?? null : null,
-      childSessionId: row.id,
+      childSessionId: isExternal ? null : row.id,
       parentId: node?.parentId ?? input.leadSessionId,
     })
   }

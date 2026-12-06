@@ -16,6 +16,8 @@ import {
   taskOwnerDisplayName,
   type PresenceStatus,
 } from './presence-status.ts'
+import { normalizeSeatRoleId } from './session-events.ts'
+import { isRoleId } from '../shared/role-copy.ts'
 import { clip, firstText } from '../shared/text.ts'
 
 // 词汇再导出（facade 的对外半边）：消费方继续从 `lib/presence.ts` 取这些名字。
@@ -81,20 +83,18 @@ export interface PresenceBoardModel {
 // ---- wire 事实的宽松结构类型（只声明读到的字段；多出的字段忽略，少掉的按缺省处理） ----
 
 /**
- * `agentTeam` 投影（0.1.7 起 client live 路径的输入；旧 `remote.agentTeams.view` 的 `TeamView` 已移除）的子集。
- *
- * ⚠ **成员项换了语义**：0.1.7 的 `TeamMemberProjection` 只带**持久生命周期** `phase`
- * （`provisioning` / `active` / `failed`），**不再带团队内忙闲**——官方消费方把"此刻在不在跑"
- * 从 Session 状态座位（`useSessionStatus`）另行叠。本读模型按最小改判处理：`phase` → 中文状态，
- * `active` 落「待命」（live turn 活动的叠加留作后续条目，见 teammember-live-activity）。
+ * `agentTeam` 投影（0.2.2 起删去 `members`，仅保留 `{ enabled, tasks, failure? }`；`members` 保留为可选以兼容历史快照）。
  */
 export interface TeamViewLike {
+  readonly enabled?: boolean
   readonly members?: readonly {
     id: string
     name: string
     role: 'lead' | 'teammate'
-    /** 持久生命周期（`TeamMemberPhase`），非 live 忙闲。 */
+    /** 持久生命周期（`TeamMemberPhase`）或 live 合成的 `'running'`。 */
     phase: string
+    /** DSH 0.2.2：子会话真实 `agentPreset`（即便模型漏传 `name` 落成 `agent-1`，仍准确映射高管职衔）。 */
+    preset?: string
   }[]
   readonly tasks: readonly {
     id: string
@@ -102,6 +102,7 @@ export interface TeamViewLike {
     /** 描述原文：依赖声明可能只活在这里（看板"声明 vs 板面"分叉判据要读它）。 */
     description?: string
     status: string
+    ownerId?: string
     ownerName?: string
     /** 以下四项供看板 / DAG 读模型用（`TeamTaskView` 有，事件路径的 `TeamTaskSnapshot` 无 `ready`）。 */
     revision?: number
@@ -110,6 +111,111 @@ export interface TeamViewLike {
     /** 事件覆盖了缺 revision 的投影：状态序无法证明新旧（BUG-240/257/258）。 */
     revisionGap?: boolean
   }[]
+}
+
+/** DSH 0.2.2 `subagentCatalog` v3 客户端投影条目子集。 */
+export interface SubagentCatalogMemberLike {
+  readonly id: string
+  readonly name?: string
+  readonly label?: string
+  readonly mode?: string
+}
+
+/** DSH 0.2.2 `sessions.byId[id]` 用于合成成员态的最小子集。 */
+export interface CatalogChildSummaryLike {
+  readonly running?: boolean
+  readonly projectionValues?: {
+    readonly agentPreset?: string | null
+    readonly companyDelegationTerminal?: { readonly lastTurnEnd?: string }
+  }
+}
+
+const AUTO_AGENT_NAME_RE = /^agent-\d+$/i
+
+/**
+ * 成员展示键（跨 `rowsFromTeamView` / `TasksTableView` / `diffActivity` / `memberNames` 共用）：
+ * 优先使用已知角色 preset 替代自动生成的 `agent-1` 或自定义短名，避免 UI 泄漏 `agent-1`。
+ */
+export function memberDisplayKey(member: {
+  readonly name: string
+  readonly role: 'lead' | 'teammate'
+  readonly preset?: string | undefined
+}): string {
+  if (member.role === 'lead') return 'lead'
+  if (isRoleId(member.name)) return member.name
+  if (member.preset !== undefined && isRoleId(member.preset)) return member.preset
+  return member.name
+}
+
+/**
+ * DSH 0.2.2 起 `agentTeam` 投影不再携带 `members`；用 Lead 的 `subagentCatalog` v3（仅 `continuable`
+ * 或未标 mode 的队友条目，排除无本地会话的 `external` 与非团队 `one-shot`）与 `sessions.byId`
+ * 子会话真实 `agentPreset` / `running` / `companyDelegationTerminal` 合成名册，
+ * 同时完整保留历史 `agentTeam.members` 快照向后兼容。
+ */
+export function synthesizeTeamViewFromCatalog(input: {
+  readonly leadId: string
+  readonly team: TeamViewLike | null
+  readonly catalog?: readonly SubagentCatalogMemberLike[] | undefined
+  readonly byId?: Readonly<Record<string, CatalogChildSummaryLike | undefined>> | undefined
+}): TeamViewLike | null {
+  const { leadId, team, catalog, byId } = input
+  const teammateCatalog = (catalog ?? []).filter(
+    entry => entry.id !== '' && (entry.mode ?? 'continuable') === 'continuable',
+  )
+  const hasCatalog = teammateCatalog.length > 0
+  if (team === null && !hasCatalog) return null
+  const legacyMembers = team?.members
+  if (!hasCatalog) return team
+
+  const membersById = new Map<string, {
+    id: string
+    name: string
+    role: 'lead' | 'teammate'
+    phase: string
+    preset?: string
+  }>()
+  for (const member of legacyMembers ?? []) {
+    membersById.set(member.id, member)
+  }
+  if (legacyMembers === undefined && !membersById.has(leadId)) {
+    const leadSummary = byId?.[leadId]
+    membersById.set(leadId, {
+      id: leadId,
+      name: 'lead',
+      role: 'lead',
+      phase: leadSummary?.running === true ? 'running' : 'active',
+      preset: 'ceo',
+    })
+  }
+  for (const entry of teammateCatalog) {
+    if (membersById.has(entry.id)) continue
+    const summary = byId?.[entry.id]
+    const rawPreset = summary?.projectionValues?.agentPreset
+    const childPreset = typeof rawPreset === 'string' && rawPreset !== '' ? rawPreset : undefined
+    const rawName = typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : undefined
+    const rawLabel = typeof entry.label === 'string' && entry.label.trim() !== '' ? entry.label.trim() : undefined
+    const derivedName = rawName ?? childPreset ?? rawLabel ?? entry.id
+    const terminal = summary?.projectionValues?.companyDelegationTerminal?.lastTurnEnd
+    const phase = summary?.running === true
+      ? 'running'
+      : (terminal === 'error' || terminal === 'failed' || terminal === 'aborted' || terminal === 'lost' || terminal === 'refusal')
+        ? 'failed'
+        : 'active'
+    const rolePreset = childPreset ?? (rawName !== undefined && !AUTO_AGENT_NAME_RE.test(rawName) ? (normalizeSeatRoleId(rawName) ?? undefined) : undefined)
+    membersById.set(entry.id, {
+      id: entry.id,
+      name: derivedName,
+      role: 'teammate',
+      phase,
+      ...(rolePreset === undefined ? {} : { preset: rolePreset }),
+    })
+  }
+
+  return {
+    ...(team ?? { tasks: [] }),
+    members: [...membersById.values()],
+  }
 }
 
 const STATUS_ORDER: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, deleted: 3 }
@@ -147,7 +253,7 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
   const ownerIdByTask = new Map<string, string | undefined>()
   for (const event of events) {
     if (event.type !== 'team/task') continue
-    const task = (event.data as { task: { readonly id: string, readonly revision: number, readonly subject: string, readonly status: string, readonly ownerId?: string, readonly blockedBy?: readonly string[], readonly description?: string } }).task
+    const task = (event.data as { task: { readonly id: string, readonly revision: number, readonly subject: string, readonly status: string, readonly ownerId?: string, readonly ownerName?: string, readonly blockedBy?: readonly string[], readonly description?: string } }).task
     const previous = tasks.get(task.id)
     // BUG-230：投影任务缺 revision 时无法证明事件新旧；保护终态，不让旧 pending 把 completed 覆盖回去，
     // 但允许 pending/in_progress 推进到 completed（也允许 completed → deleted），避免无 revision 的投影永久冻结。
@@ -172,15 +278,18 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
     }
     // 事件是完整的 task snapshot：ownerId 缺席 = 明确无人认领（取消认领），不能保留旧 owner（BUG-112）。
     const previousOwnerId = ownerIdByTask.get(task.id)
-    const ownerName = task.ownerId === undefined
-      ? undefined
-      : nameById.get(task.ownerId) ?? (previousOwnerId === task.ownerId ? previous?.ownerName : undefined)
+    const ownerName = task.ownerName !== undefined && task.ownerName !== ''
+      ? task.ownerName
+      : task.ownerId === undefined
+        ? undefined
+        : nameById.get(task.ownerId) ?? (previousOwnerId === task.ownerId ? previous?.ownerName : undefined)
     ownerIdByTask.set(task.id, task.ownerId)
     tasks.set(task.id, {
       id: task.id,
       subject: task.subject,
       ...(task.description === undefined ? {} : { description: task.description }),
       status: task.status,
+      ...(task.ownerId === undefined ? {} : { ownerId: task.ownerId }),
       ...(ownerName === undefined ? {} : { ownerName }),
       revision: task.revision,
       ...(task.blockedBy === undefined ? {} : { blockedBy: task.blockedBy }),
@@ -253,20 +362,26 @@ const isMessageEvent = (event: TeamEventLike): event is MessageEvent => event.ty
  * 是投影的 **state**，不是本函数吃的 wire 视图（2026-10-19 BUG-026 误报的成因）。
  */
 export function rowsFromTeamView(view: TeamViewLike): PresenceRow[] {
-  return (view.members ?? []).map(member => ({
-    id: member.id,
-    name: member.name,
-    displayName: displayNameFor(member.name, member.role),
-    role: member.role,
-    status: presenceStatusFromPhase(member.phase),
-    statusLabel: statusLabelFor(presenceStatusFromPhase(member.phase)),
-    currentTasks: (() => {
-      const subjects = (view.tasks ?? [])
-        .filter(task => task.status === 'in_progress' && task.ownerName === member.name)
-        .map(task => task.subject)
-      return subjects.length === 0 ? null : subjects
-    })(),
-  }))
+  return (view.members ?? []).map((member) => {
+    const status = presenceStatusFromPhase(member.phase)
+    return {
+      id: member.id,
+      name: member.name,
+      displayName: displayNameFor(memberDisplayKey(member), member.role),
+      role: member.role,
+      status,
+      statusLabel: statusLabelFor(status),
+      currentTasks: (() => {
+        const subjects = (view.tasks ?? [])
+          .filter(task => task.status === 'in_progress' && (
+            task.ownerName === member.name
+            || (task.ownerId !== undefined && task.ownerId === member.id)
+          ))
+          .map(task => task.subject)
+        return subjects.length === 0 ? null : subjects
+      })(),
+    }
+  })
 }
 
 /**
@@ -282,16 +397,20 @@ export function diffActivity(prev: TeamViewLike | undefined, next: TeamViewLike,
   const prevMembers = new Map((prev.members ?? []).map(member => [member.id, member]))
   const prevTasks = new Map((prev.tasks ?? []).map(task => [task.id, task]))
 
+  const nextMembersById = new Map((next.members ?? []).map(member => [member.id, member]))
+  const nextMembersByName = new Map((next.members ?? []).map(member => [member.name, member]))
+
   for (const member of next.members ?? []) {
     const before = prevMembers.get(member.id)
-    const display = displayNameFor(member.name, member.role)
+    const display = displayNameFor(memberDisplayKey(member), member.role)
     if (before === undefined) {
       entries.push({ time: now, kind: 'member', text: `${display} 上线`, token: { key: 'presence.activity.memberOnline', params: { name: display } } })
     } else if (before.phase !== member.phase) {
       if (member.phase === 'failed') {
         entries.push({ time: now, kind: 'member', text: `${display} 故障`, token: memberToken(display, 'failed') })
       } else {
-        entries.push({ time: now, kind: 'member', text: `${display} 转${statusLabelFor(presenceStatusFromPhase(member.phase))}`, token: memberToken(display, presenceStatusFromPhase(member.phase)) })
+        const nextStatus = presenceStatusFromPhase(member.phase)
+        entries.push({ time: now, kind: 'member', text: `${display} 转${statusLabelFor(nextStatus)}`, token: memberToken(display, nextStatus) })
       }
     }
   }
@@ -304,8 +423,14 @@ export function diffActivity(prev: TeamViewLike | undefined, next: TeamViewLike,
       continue
     }
     if (before.status === task.status) continue
-    // BUG-372：`ownerName === 'lead'` 是 vendor 的 CEO 字面量，与看板共用同一条映射。
-    const owner = taskOwnerDisplayName(task.ownerName)
+    // BUG-372：`ownerName === 'lead'` 是 vendor 的 CEO 字面量；0.2.2 同时兼容 ownerId 与防泄漏自动 agent-1。
+    const matched = (task.ownerId !== undefined ? nextMembersById.get(task.ownerId) : undefined)
+      ?? (task.ownerName !== undefined && task.ownerName !== '' ? nextMembersByName.get(task.ownerName) : undefined)
+    const rawOwner = task.ownerName !== undefined && task.ownerName !== '' ? task.ownerName : (matched?.name ?? task.ownerId)
+    const resolvedOwner = rawOwner !== undefined && AUTO_AGENT_NAME_RE.test(rawOwner) && matched !== undefined
+      ? memberDisplayKey(matched)
+      : rawOwner
+    const owner = taskOwnerDisplayName(resolvedOwner)
     // 状态机有 4 个值：显式分派，别让「pending/未知」落进删除兜底（BUG-098）。
     if (task.status === 'in_progress') {
       // BUG-354：无负责人时不给 owner 参数（中文展示串不能进 token）；client 字典出「未分配/Unassigned」。
@@ -485,5 +610,8 @@ export type TeamStreamFrame =
  * @returns id → 成员名。
  */
 export function memberNames(view: TeamViewLike): ReadonlyMap<string, string> {
-  return new Map((view.members ?? []).map(member => [member.id, member.name]))
+  return new Map((view.members ?? []).map(member => [
+    member.id,
+    AUTO_AGENT_NAME_RE.test(member.name) ? memberDisplayKey(member) : member.name,
+  ]))
 }

@@ -7,7 +7,7 @@
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import {
   useCompanyData,
   type CompanyData,
@@ -199,5 +199,43 @@ describe('useCompanyData 订阅生命周期', () => {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     expect(continuedAfterAbort).toBe(false)
     expect(h.last().activity).toHaveLength(0)
+  })
+
+  it('DSH 0.2.2：agentTeam 无 members 时从 subagentCatalog v3 + byId 合成在场席位与任务名册（且不泄漏 agent-1）', async () => {
+    const ch = channel()
+    const store: SessionsStoreLike = {
+      projectionsBySession: {
+        'lead-022': {
+          values: {
+            agentTeam: {
+              enabled: true,
+              tasks: [
+                { id: 'task-1', subject: '评估架构边界', status: 'in_progress', ownerId: 'kid-eng', ownerName: 'vp-eng-q3', revision: 1, blockedBy: [], ready: false },
+                { id: 'task-2', subject: '核毛利底线', status: 'in_progress', ownerId: 'kid-cfo', ownerName: 'agent-1', revision: 1, blockedBy: [], ready: false },
+              ],
+            },
+            subagentCatalog: [
+              { id: 'kid-eng', name: 'vp-eng-q3', mode: 'continuable', label: 'VP-Eng' },
+              { id: 'kid-cfo', name: 'agent-1', mode: 'continuable', label: 'CFO' },
+            ],
+          },
+        },
+      },
+      byId: {
+        'lead-022': { running: false, projectionValues: { agentPreset: 'ceo' } },
+        'kid-eng': { running: true, projectionValues: { agentPreset: 'vp-eng' } },
+        'kid-cfo': { running: false, projectionValues: { agentPreset: 'cfo' } },
+      },
+    }
+    const h = mountHarness({ sessionId: SessionId('lead-022'), store, injected: injectedOf(ch.follow), stream: false })
+    await h.rerender({})
+    expect(h.last().rows).toEqual([
+      expect.objectContaining({ id: 'lead-022', role: 'lead', displayName: 'CEO' }),
+      expect.objectContaining({ id: 'kid-eng', role: 'teammate', name: 'vp-eng-q3', displayName: 'VP-Eng', status: 'running', currentTasks: ['评估架构边界'] }),
+      expect.objectContaining({ id: 'kid-cfo', role: 'teammate', name: 'agent-1', displayName: 'CFO', status: 'idle', currentTasks: ['核毛利底线'] }),
+    ])
+    expect(h.last().tasks.find(t => t.id === 'task-1')?.ownerName).toBe('vp-eng-q3')
+    expect(h.last().tasks.find(t => t.id === 'task-2')?.ownerName).toBe('CFO')
+    h.unmount()
   })
 })

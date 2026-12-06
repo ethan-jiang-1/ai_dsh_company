@@ -96,6 +96,51 @@ describe('委派树折算', () => {
     expect(isLeadDelegationOwner('cmo', tree.root)).toBe(false)
   })
 
+  it('DSH 0.2.2：无 agentTeam.members 时以 subagentCatalog v3 name + 子会话 agentPreset 解析身份，且不把 agent-1 当标题', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        'lead-2': {
+          displayTitle: 'Q3 新品评估',
+          projectionValues: {
+            agentPreset: 'ceo',
+            agentTeam: {},
+            subagentCatalog: [
+              { id: 'eng-1', name: 'vp-eng-q3', createdAt: 1, mode: 'continuable', label: 'VP-Eng Q3' },
+              { id: 'cfo-1', name: 'agent-1', createdAt: 2, mode: 'continuable', label: 'CFO' },
+              { id: 'sales-missing', name: 'vp-sales-q3', createdAt: 3, mode: 'external', label: 'VP-Sales' },
+            ],
+          },
+        },
+        'eng-1': {
+          parentId: 'lead-2',
+          origin: 'subagent',
+          displayTitle: '评估技术边界',
+          projectionValues: { agentPreset: 'vp-eng' },
+        },
+        'cfo-1': {
+          parentId: 'lead-2',
+          origin: 'subagent',
+          displayTitle: '毛利测算',
+          projectionValues: { agentPreset: 'cfo' },
+        },
+      },
+    }, 'lead-2')
+
+    const eng = tree.nodes.find(item => item.id === 'eng-1')
+    expect(eng?.preset).toBe('vp-eng')
+    expect(eng?.label).toBe('vp-eng-q3')
+
+    const cfo = tree.nodes.find(item => item.id === 'cfo-1')
+    expect(cfo?.preset).toBe('cfo')
+    expect(cfo?.label).toBe('cfo')
+
+    const salesMissing = tree.nodes.find(item => item.id === 'sales-missing')
+    expect(salesMissing?.missing).toBe(true)
+    expect(salesMissing?.preset).toBe('vp-sales')
+    expect(salesMissing?.label).toBe('vp-sales-q3')
+    expect(salesMissing?.mode).toBe('external')
+  })
+
   it('标签回落与 preset/mode 取值', () => {
     const tree = buildDelegationTree({
       byId: {

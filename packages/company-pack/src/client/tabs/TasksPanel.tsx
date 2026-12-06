@@ -7,7 +7,7 @@ import { Button, IconChecklistOutlineMedium, Tag } from '@deepseek-ai/dsh-client
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { presenceStatusFromPhase, type TeamViewLike } from '../../lib/presence/presence.ts'
+import { memberDisplayKey, presenceStatusFromPhase, type TeamViewLike } from '../../lib/presence/presence.ts'
 import { tasksFromTeamView, type TaskRow } from '../../lib/presence/board.ts'
 import { StateNote } from './company-panels.tsx'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
@@ -78,7 +78,7 @@ export function TasksTableView({ view, roleLabel = name => name, t = defaultT }:
   return (
     <>
       <div className="wk-meta wk-mb-xs">
-        {t('tasks.members', { members: joinList(safeMembers.map(member => `${roleLabel(member.name)}(${t(`presence.status.${presenceStatusFromPhase(member.phase)}` as CompanyKey)})`), listSeparator(t)) || t('tasks.noMembers') })}
+        {t('tasks.members', { members: joinList(safeMembers.map(member => `${roleLabel(memberDisplayKey(member))}(${t(`presence.status.${presenceStatusFromPhase(member.phase)}` as CompanyKey)})`), listSeparator(t)) || t('tasks.noMembers') })}
       </div>
       {tasks.length === 0
         ? <StateNote text={t('tasks.empty')} />

@@ -13,6 +13,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { PresenceRow } from '../../lib/presence/presence.ts'
+import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { joinList, listSeparator } from '../ui/list-separator.ts'
 import { memberDot } from '../../lib/presence/presence-status.ts'
 import { clampRect, loadFloatRect, type FloatRectLike } from '../ui/float-geometry.ts'
@@ -215,11 +216,15 @@ export function DagTab(props: CompanyTabProps & {
   )
 }
 
-/** 解析在场行对应的公司角色色标 key（非公司角色返回 null）。 */
+/** 解析在场行对应的公司角色色标 key（兼容 `vp-eng-q3` 唯一短名与自动 `agent-1` 映射后的显示名）。 */
 function presenceBadgeRole(row: PresenceRow): string | null {
   if (row.role === 'lead') return 'ceo'
-  const normalized = row.name.trim().toLowerCase().replace(/_/g, '-')
-  return normalized in ROLE_MARK ? normalized : null
+  const direct = row.name.trim().toLowerCase().replace(/_/g, '-')
+  if (direct in ROLE_MARK) return direct
+  const fromName = normalizeSeatRoleId(row.name)
+  if (fromName !== undefined && fromName in ROLE_MARK) return fromName
+  const fromDisplay = normalizeSeatRoleId(row.displayName)
+  return fromDisplay !== undefined && fromDisplay in ROLE_MARK ? fromDisplay : null
 }
 
 /**

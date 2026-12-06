@@ -6,6 +6,7 @@
  * 看板答"活到哪一步"；依赖结构（谁卡着谁）由 `dag.ts` 答——分列会丢链，故两者并存（研究 §4）。
  */
 import { taskOwnerDisplayName, type TeamViewLike } from './presence.ts'
+import { isRoleId } from '../shared/role-copy.ts'
 
 /** 官方 `TeamTaskStatus` 的本地窄化（`vendor/dsh/packages/experimental/agent-team/src/types.ts:71`）。 */
 export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'deleted'
@@ -200,19 +201,30 @@ export function tasksFromTeamView(view: TeamViewLike): TaskRow[] {
   const statusById = new Map<string, TaskStatus>()
   for (const task of view.tasks) statusById.set(task.id, toTaskStatus(task.status))
 
+  const memberById = new Map((view.members ?? []).map(member => [member.id, member]))
+  const memberByName = new Map((view.members ?? []).map(member => [member.name, member]))
+
   const rows: TaskRow[] = []
   for (const task of view.tasks) {
     const status = toTaskStatus(task.status)
     if (status === 'deleted') continue
     const blockedBy = task.blockedBy ?? []
-    const owner = task.ownerName
+    const matchedMember = (task.ownerId !== undefined ? memberById.get(task.ownerId) : undefined)
+      ?? (task.ownerName !== undefined && task.ownerName !== '' ? memberByName.get(task.ownerName) : undefined)
+    const rawOwner = task.ownerName !== undefined && task.ownerName !== ''
+      ? task.ownerName
+      : (matchedMember?.name ?? task.ownerId)
+    const resolvedOwner = rawOwner !== undefined && /^agent-\d+$/i.test(rawOwner)
+      && matchedMember?.preset !== undefined && isRoleId(matchedMember.preset)
+      ? matchedMember.preset
+      : rawOwner
     rows.push({
       id: task.id,
       subject: task.subject,
       description: task.description ?? '',
       status,
-      // ownerName 是**成员名**（`TeamTaskView` 不带 ownerId）；'lead' 按 CEO 映射，其余按 preset id 映射。
-      ownerName: taskOwnerDisplayName(owner),
+      // 0.2.2 优先 ownerName，缺失时按 ownerId 查合成名册并防泄漏自动生成的 agent-1。
+      ownerName: taskOwnerDisplayName(resolvedOwner),
       revision: task.revision ?? 0,
       blockedBy,
       // ⚠ 右侧必须带 `status === 'pending'`：`readyOf` 只查依赖，官方 `ready` 还要求自己是 pending。

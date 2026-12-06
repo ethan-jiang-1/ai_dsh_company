@@ -11,6 +11,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
+import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { deriveCompanySessionStage } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
@@ -94,17 +95,23 @@ export function AssistantCultivateAction({
           readonly members?: ReadonlyArray<{ readonly id?: unknown; readonly name?: unknown }>
         } | undefined
     const teamMemberRole = parentTeam?.members?.find(m => m?.id === sessionId)?.name
-    const presetRaw = projections?.[sessionId]?.values.agentPreset
-      ?? entry?.projectionValues?.agentPreset
-      ?? teamMemberRole
     const parentCatalog = parentId === undefined
       ? undefined
       : (projections?.[parentId as SessionId]?.values?.subagentCatalog ?? byId?.[parentId]?.projectionValues?.subagentCatalog)
     let mode: 'continuable' | 'one-shot' | 'unknown' | undefined
+    let catalogRole: string | undefined
     if (parentId !== undefined && Array.isArray(parentCatalog)) {
-      const catEntry = parentCatalog.find(e => e !== null && typeof e === 'object' && (e as { id?: unknown }).id === sessionId) as { mode?: unknown } | undefined
+      const catEntry = parentCatalog.find(e => e !== null && typeof e === 'object' && (e as { id?: unknown }).id === sessionId) as { mode?: unknown; name?: unknown } | undefined
       mode = catEntry?.mode === 'continuable' || catEntry?.mode === 'one-shot' ? catEntry.mode : 'unknown'
+      const rawCatName = typeof catEntry?.name === 'string' && catEntry.name.trim() !== '' ? catEntry.name.trim() : undefined
+      if (rawCatName !== undefined && !/^agent-\d+$/i.test(rawCatName)) {
+        catalogRole = normalizeSeatRoleId(rawCatName) ?? rawCatName
+      }
     }
+    const presetRaw = projections?.[sessionId]?.values.agentPreset
+      ?? entry?.projectionValues?.agentPreset
+      ?? catalogRole
+      ?? teamMemberRole
     const liveValues = projections?.[sessionId]?.values
     const summaryValues = entry?.projectionValues
     const entryValues = summaryValues === undefined

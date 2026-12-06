@@ -589,4 +589,31 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
     expect(renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity: diffEntries, t: tEn }))).toContain('Unassigned completed T2')
     expect(renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity: diffEntries }))).toContain('未分配 完成 T2')
   })
+
+  it('DSH 0.2.2：TasksTableView 正确呈现 running 态且用 preset 遮蔽自动生成的 agent-1', () => {
+    const view: TeamViewLike = {
+      enabled: true,
+      members: [
+        { id: 'lead-1', name: 'lead', role: 'lead', phase: 'active', preset: 'ceo' },
+        { id: 'kid-cfo', name: 'agent-1', role: 'teammate', phase: 'running', preset: 'cfo' },
+      ],
+      tasks: [
+        { id: 'task-1', subject: '核毛利底线', status: 'in_progress', ownerId: 'kid-cfo', ownerName: 'agent-1', revision: 1, blockedBy: [], ready: false },
+      ],
+    }
+    const zhHtml = renderToStaticMarkup(createElement(TasksTableView, { view, roleLabel: name => name }))
+    expect(zhHtml).toContain('cfo(执行中)')
+    expect(zhHtml).not.toContain('agent-1')
+    expect(zhHtml).not.toContain('未知')
+
+    const enView: TeamViewLike = {
+      ...view,
+      tasks: [{ id: 'task-1', subject: 'Check margin floor', status: 'in_progress', ownerId: 'kid-cfo', ownerName: 'agent-1', revision: 1, blockedBy: [], ready: false }],
+    }
+    const enHtml = renderToStaticMarkup(createElement(TasksTableView, { view: enView, roleLabel: name => name, t: translateWith(en) }))
+    expect(enHtml).toContain('cfo(Running)')
+    expect(enHtml).not.toContain('agent-1')
+    expect(enHtml).not.toContain('Unknown')
+    assertEnglishUiClean(enHtml, 'TasksTableView 0.2.2 en')
+  })
 })

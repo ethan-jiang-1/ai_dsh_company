@@ -1,18 +1,19 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-06
+closed: 2026-12-06
 ---
 
 # 推敲：DSH 0.2.2 迁移 Slice 3 — Client 数据面切 `subagentCatalog` v3、工具卡适配与 UI 货架过账
 
-> 立卡：2026-12-06 ｜ 状态：待落地 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：否
+> 立卡：2026-12-06 ｜ 状态：已结 ｜ 类型：Feature ｜ 毕业：做 ｜ 可关闭：是 ｜ 审查：agent — Round-1 (`9a4d202d`) 发现 2 Blocker（`running`/`agent-1` 经 `TasksTableView`/`diffActivity`/`memberNames` 同步与 `external`/`one-shot` 目录过滤）及 5 项建议全修后，Round-2 (`9a4d202d`) 独立只读盲审 APPROVE（0 Blocker，`vendor/dsh/` 零改动）
 >
-> **结论/去向**：note — 交付同变更落 `notes/implemented/feature/` 实施 Note（计划文件名 `2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md`，补齐三边并改活链）
+> **结论/去向**：note — [`notes/implemented/feature/2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md`](../../../notes/implemented/feature/2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md)
 
 **问题与期望结果：** 在 DSH `0.2.2` 中，浏览器客户端面临四项实质变化：① `TeamProjection` 彻底删除了 `members` 字段（仅留 `{ enabled, tasks, failure? }`，任务行新增 `ownerName`），本仓 `use-company-data.ts`、`presence.ts`、`board.ts`、`delegation-tree.ts`、`live-matter-desk.tsx`、`cultivation-context-data.ts`、`contextual-actions.tsx` 仍依赖 `agentTeam.members` 渲染团队在场、席位与角色标签；② `TeamToolCard.tsx` 与 `company-turn-tail.tsx` 对 `send_message` / `interrupt_agent` 只读 `args.target`/`args.name`，在 `0.2.2` 新参数 `args.agent` 下抬头会丢失目标名；③ `web-app` 新增 `ui-agent-team` 往输入框模型菜单注入「启用智能体团队」技术开关与关闭确认弹窗，直接冲击 V6.5 董事长零技术噪声工作台；④ 上游已将 `surface-purification.ts` 中的**两项**目标——#3（`conversation.session.header.utilities/open-in-app`）与 #4（`sidebar.workspaces.session.menu.item/session-id`）——双双迁入只增不删的 `ctx.contextMenus`（`MenuRegistry` 无 `priority` 且重名即抛错），原两条 `priority: -1` 遮蔽均已静默失效。期望按已定案的 Owner 决策（D2-UI / D3），完成 Client 全数据面切轨、工具卡兼容、Layer 0 精准瘦身、11 条新出厂行货架收口与双语双主题真浏览器验收。
-**当前情况：** 前置研究 [dsh-0-2-2-upgrade-assessment](../research/dsh-0-2-2-upgrade-assessment/README.md) 已通过动工前全量源码深挖核实：50/50 外部 CSS 变量、Hero 品牌选择器、`preset-picker` 3 个 Slot、`ui-chat`/`locale` 配置、`SessionRowHqMenuItem`（`sidebar.workspaces.session.menu.item`）与 `tab-actions`（`sidebar.right.tab.menu.item`）均 100% 存活，`deliverable-file-references` 实为纯 Host `systemPrompt` 插件无叠卡风险，`session.follow` 默认不激活冷 Agent 利好只读面板；Owner 已定案 **D2-UI / D3**，无未决方案项。前置依赖 = [Slice 1（已结）](../_archive/settled_issues/2026-12-06-dsh-022-slice1-toolchain-build-and-green-baseline.md) 与 [Slice 2（已结）](../_archive/settled_issues/2026-12-06-dsh-022-slice2-delegation-unification-and-host-semantics.md)。
-**未决问题：** 无（D2-UI / D3 已由仓库 Owner 终审定案）。
-**下一步：** 待 Slice 1–2 落地绿灯并获用户实施点名后，在 `feat/dsh-0.2.2-upgrade` 分支落地本卡，经双语双主题真 Chromium 验收与 Policy §P5 独立盲审 0 Blocker 后落 Note 归档。
+**当前情况：** 已于 2026-12-06 全部实施落地并通过两轮独立只读盲审（Round-2 `9a4d202d` APPROVE 0 Blocker），`vendor/dsh/` 工作树保持 0 字节改动；5 路 `pnpm typecheck` 0 错、`pnpm lint` 0 错、`pnpm dup` 0 克隆、`pnpm test` 330/330 文件全绿、`pnpm test:checks` 19/19 全绿、`client-load.entry.mjs` 与双语双主题真 Chromium `ui-scene.entry.mjs` ALL PASS、`pnpm verify` 71/72（仅预期暂缓 `vendor-pin`）。
+**未决问题：** 无。
+**下一步：** 已归档收口，转入 Slice 4。
 
 ---
 
@@ -21,22 +22,22 @@ opened: 2026-12-06
 ### 纳入本卡（Slice 3 · Client 数据面换轨、工具卡适配与 UI 货架收口）
 
 1. **Client 数据面从 `agentTeam.members` 迁至 `subagentCatalog` v3 + 子会话树**：
-   - [packages/company-pack/src/client/data/use-company-data.ts](../../packages/company-pack/src/client/data/use-company-data.ts)、[packages/company-pack/src/lib/presence/presence.ts](../../packages/company-pack/src/lib/presence/presence.ts)、[packages/company-pack/src/lib/presence/board.ts](../../packages/company-pack/src/lib/presence/board.ts)：任务板读 `agentTeam.tasks`（优先展示 `ownerName ?? ownerId`）；在场席位与名册映射改读 `subagentCatalog` v3（`SubagentCatalogEntry`：`id`/`name`/`label`/`mode`）+ `sessions.byId` 子会话树 + `useSessionStatus`（保留对旧日志 `agentTeam.members` 的历史快照降级）；
-   - [packages/company-pack/src/lib/delegation/delegation-tree.ts](../../packages/company-pack/src/lib/delegation/delegation-tree.ts)、[packages/company-pack/src/client/tabs/live-matter-desk.tsx](../../packages/company-pack/src/client/tabs/live-matter-desk.tsx)、[packages/company-pack/src/client/cultivation/cultivation-context-data.ts](../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts)、[packages/company-pack/src/client/ux/contextual-actions.tsx](../../packages/company-pack/src/client/ux/contextual-actions.tsx)：移除对已删 `agentTeam.members` 的依赖，以 `subagentCatalog` v3 `name` + 子会话 `byId[id].projectionValues.agentPreset` 作为权威角色身份源（即便模型漏传 `name` 落成 `agent-1`，UI 仍准确展示真实高管职衔）；
+   - [packages/company-pack/src/client/data/use-company-data.ts](../../../packages/company-pack/src/client/data/use-company-data.ts)、[packages/company-pack/src/lib/presence/presence.ts](../../../packages/company-pack/src/lib/presence/presence.ts)、[packages/company-pack/src/lib/presence/board.ts](../../../packages/company-pack/src/lib/presence/board.ts)：任务板读 `agentTeam.tasks`（优先展示 `ownerName ?? ownerId`）；在场席位与名册映射改读 `subagentCatalog` v3（`SubagentCatalogEntry`：`id`/`name`/`label`/`mode`）+ `sessions.byId` 子会话树 + `useSessionStatus`（保留对旧日志 `agentTeam.members` 的历史快照降级）；
+   - [packages/company-pack/src/lib/delegation/delegation-tree.ts](../../../packages/company-pack/src/lib/delegation/delegation-tree.ts)、[packages/company-pack/src/client/tabs/live-matter-desk.tsx](../../../packages/company-pack/src/client/tabs/live-matter-desk.tsx)、[packages/company-pack/src/client/cultivation/cultivation-context-data.ts](../../../packages/company-pack/src/client/cultivation/cultivation-context-data.ts)、[packages/company-pack/src/client/ux/contextual-actions.tsx](../../../packages/company-pack/src/client/ux/contextual-actions.tsx)：移除对已删 `agentTeam.members` 的依赖，以 `subagentCatalog` v3 `name` + 子会话 `byId[id].projectionValues.agentPreset` 作为权威角色身份源（即便模型漏传 `name` 落成 `agent-1`，UI 仍准确展示真实高管职衔）；
    - **打包红线**：`packages/company-pack/tsdown.config.ts` 中 `@deepseek-ai/dsh-agent-team/client` 与 `@deepseek-ai/dsh-subagent/client` 严格保持 `import type`（不新增 runtime value 导入），不触碰浏览器模块表边界。
 2. **工具卡、回合尾卡与浏览器场景夹具适配**：
-   - [packages/company-pack/src/client/ui/TeamToolCard.tsx](../../packages/company-pack/src/client/ui/TeamToolCard.tsx) 与 [packages/company-pack/src/client/ux/company-turn-tail.tsx](../../packages/company-pack/src/client/ux/company-turn-tail.tsx)：`send_message` 与 `interrupt_agent` 优先读取 **`args.agent`**（回落兼容历史日志 `args.target`/`args.name`）；`spawn_teammate` 保留只读历史渲染并补齐 `subagent`/`subagent_fork` 与命名 VP 工具协同展示；
+   - [packages/company-pack/src/client/ui/TeamToolCard.tsx](../../../packages/company-pack/src/client/ui/TeamToolCard.tsx) 与 [packages/company-pack/src/client/ux/company-turn-tail.tsx](../../../packages/company-pack/src/client/ux/company-turn-tail.tsx)：`send_message` 与 `interrupt_agent` 优先读取 **`args.agent`**（回落兼容历史日志 `args.target`/`args.name`）；`spawn_teammate` 保留只读历史渲染并补齐 `subagent`/`subagent_fork` 与命名 VP 工具协同展示；
    - 同步更新 `checks/lanes/ui-scene.entry.mjs`（L191–202 补覆盖 `args.agent` 与历史兼容回落）、`tests/client/ui/team-tool-card.spec.ts` 与 `tests/client/ux/company-turn-tail.spec.ts`。
 3. **Layer 0 净化与 `0.2.2 web-app` 新增出厂行货架收口（D2-UI · D3）**：
    - **D2-UI**：在 `packages/company-pack/cordis.patch.yml` 声明禁用 `ui-agent-team`（`- id: ui-agent-team` / `disabled: true`；已实证零下游 `inject` 依赖），隐藏模型菜单「启用智能体团队」开关、禁用确认弹窗与重复 `TeamBoard`；同步更新 `tests/ui/ui-surface.spec.ts`；
-   - **D3**：更新 [packages/company-pack/src/client/ux/surface-purification.ts](../../packages/company-pack/src/client/ux/surface-purification.ts) 与 `tests/client/ux/surface-purification.spec.ts`——**同时移除已迁入 `ctx.contextMenus` 的两条空转遮蔽（#3 `conversation.session.header.utilities/open-in-app` 与 #4 `sidebar.workspaces.session.menu.item/session-id`）**，保留仍生效的 #1（`open-document`）与 #2（`developer-tools`）零 CSS 遮蔽；保留 `ui-open-in-app`（保文档预览本机打开）；
+   - **D3**：更新 [packages/company-pack/src/client/ux/surface-purification.ts](../../../packages/company-pack/src/client/ux/surface-purification.ts) 与 `tests/client/ux/surface-purification.spec.ts`——**同时移除已迁入 `ctx.contextMenus` 的两条空转遮蔽（#3 `conversation.session.header.utilities/open-in-app` 与 #4 `sidebar.workspaces.session.menu.item/session-id`）**，保留仍生效的 #1（`open-document`）与 #2（`developer-tools`）零 CSS 遮蔽；保留 `ui-open-in-app`（保文档预览本机打开）；
    - 真 Chromium 核对 `ui-context-menu`（右键与 `...` 菜单均工作正常，包括 `SessionRowHqMenuItem` 与 `dsh-company-pack/tab-actions`）、Header More 菜单（`session-log-download` 禁用后的其余条目干净无异常）、`message-quotes`、`ui-file-actions`、`ui-file-drag`、`office-kit`，以及 macOS Desktop `window-drag-regions`（确认 `CompanyHq` 共享 `Modal` 与浮出面板不阻断页头拖拽）。
 4. **客户端全量测试与契约更新**：
-   - 同步更新 `tests/client/**`（含 `company-panel-contract-generator.spec.ts`、`company-client-composition.spec.ts`、`company-client-lifecycle-and-surface.spec.ts`、`company-data-lifecycle.spec.ts`、`company-tabs-body.spec.ts`、`cultivation-context-data.spec.ts`）与 [docs/contracts/client-ui.md](../../docs/contracts/client-ui.md)、[docs/contracts/data-model.md](../../docs/contracts/data-model.md)。
+   - 同步更新 `tests/client/**`（含 `company-panel-contract-generator.spec.ts`、`company-client-composition.spec.ts`、`company-client-lifecycle-and-surface.spec.ts`、`company-data-lifecycle.spec.ts`、`company-tabs-body.spec.ts`、`cultivation-context-data.spec.ts`）与 [docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md)、[docs/contracts/data-model.md](../../../docs/contracts/data-model.md)。
 
 ### 明确排除项
 
-- **严禁改动 `vendor/dsh/` 任何字节**（[policy §P0](../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）；
+- **严禁改动 `vendor/dsh/` 任何字节**（[policy §P0](../../../docs/policy.md#p0-绝对铁律严禁改动-vendordsh)）；
 - 不动 Host 委派模型与团队 Skill（归 Slice 2）；
 - 不重录 5 组 `snapshots/replay/`、不改 `pin.mjs` / `AGENTS.md` / `compat-tags.json` 与发版（归 Slice 4）。
 
@@ -45,7 +46,7 @@ opened: 2026-12-06
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对**：
-  - 所属域合同：[client-ui.md](../../docs/contracts/client-ui.md)、[data-model.md](../../docs/contracts/data-model.md)；
+  - 所属域合同：[client-ui.md](../../../docs/contracts/client-ui.md)、[data-model.md](../../../docs/contracts/data-model.md)；
   - `pnpm notes:for` 命中主 owner：`notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md`（`Owns: surface-purification.ts#registerLayer0SurfaceShadows`）与 `notes/implemented/feature/2026-12-06-v65-slice2-spatial-orthogonality-and-live-matter-desk.md`（`companySessionPulse` / `live-matter-desk`），须在交付 Note 中清晰标注局部演进关系；
   - `notes/rejected/` 全目录（5 篇）：无冲突禁区；
   - 上游源码实证：`vendor/dsh/packages/client/ui-context-menu/src/client/registry.ts:30-34`、`vendor/dsh/packages/client/ui-open-in-app/src/client/session-open-with.ts:44-50`、`vendor/dsh/packages/client/ui-agent-team/src/client/mount.ts:27-71`、`vendor/dsh/packages/subagent/subagent/src/catalog.ts:120-140`。
@@ -93,9 +94,17 @@ opened: 2026-12-06
 
 ## 落地证据
 
-- **立卡基线（2026-12-06 动工前源码深挖实证；待实施落地后回填真实改动面、红→绿实证与盲审结论）**：
-  - 源码基线验证：`rg -n "open-in-app\.openWith|session\.id" vendor/dsh/packages/client/ui-open-in-app/src/client/session-open-with.ts vendor/dsh/packages/client/ui-workspace/src/client/session-actions/context-menus.tsx` 证实 `surface-purification.ts` #3 与 #4 均已迁入 `ctx.contextMenus`；`rg -n "ui-agent-team" packages/company-pack/src vendor/dsh/packages/client/` 证实零下游 `inject` 依赖；
-  - 计划改动系统面：`packages/company-pack/cordis.patch.yml`、`packages/company-pack/src/client/data/use-company-data.ts`、`packages/company-pack/src/lib/presence/presence.ts`、`packages/company-pack/src/lib/presence/board.ts`、`packages/company-pack/src/lib/delegation/delegation-tree.ts`、`packages/company-pack/src/client/tabs/live-matter-desk.tsx`、`packages/company-pack/src/client/cultivation/cultivation-context-data.ts`、`packages/company-pack/src/client/ux/contextual-actions.tsx`、`packages/company-pack/src/client/ui/TeamToolCard.tsx`、`packages/company-pack/src/client/ux/company-turn-tail.tsx`、`packages/company-pack/src/client/ux/surface-purification.ts`、`checks/lanes/ui-scene.entry.mjs`、`docs/contracts/client-ui.md`。
+- **红→绿测试资产前置**：
+  - `delegation-tree.spec.ts`、`cultivation-context-data.spec.ts`、`team-tool-card.spec.ts` 4 条新断言先红后绿；补齐 `company-data-lifecycle.spec.ts`、`contextual-actions.spec.ts`、`presence-board.spec.ts` 与 `company-panels.spec.ts`（`running` 态、`external`/`one-shot` 目录过滤、屏蔽 `agent-1`、`args.agent` 优先与历史兼容）。
+- **全量验证**：
+  - `node tools/dev/build-client.mjs` PASS；
+  - `pnpm typecheck`（5/5 = 0 errors）、`pnpm lint`（0 errors，`company-static-audit` 0 violations）、`pnpm dup`（0 clones）；
+  - `pnpm test`（330/330 文件全绿）、`pnpm test:checks`（19/19 PASS）、`pnpm notes:audit --strict`（0 hard findings）；
+  - `source tools/dev/env.sh && node checks/lanes/client-load.entry.mjs`（ALL PASS）；
+  - `source tools/dev/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --audit-layout --slash-check` 与 `--isolated --lang en`（真 Chromium 双语双主题 ALL PASS，`consoleProblems=[]`/`exceptions=[]`/`leakedCount=0`）；
+  - `pnpm verify`（71/72 PASS，仅预期暂缓 `vendor-pin`）；`git -C vendor/dsh status --porcelain` 空（0 字节改动）。
+- **独立盲审**：Policy §P5 无历史上下文独立只读子代理两轮盲审（`9a4d202d`）——Round-1 发现 2 Blocker（`presenceStatusFromPhase('running')` + `memberDisplayKey` 全消费面统一与 `synthesizeTeamViewFromCatalog` 过滤 `external`/`one-shot`）及 5 项建议全修后，Round-2 **APPROVE（0 Blocker）**。
+- **毕业去向**：[notes/implemented/feature/2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md](../../../notes/implemented/feature/2026-12-06-dsh-022-slice3-client-subagent-catalog-and-ui.md)。
 
 ---
 

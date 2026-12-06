@@ -44,11 +44,14 @@ describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
     expect(model.output).toBeNull()
   })
 
-  it('send_message：抬头「发消息 · → <目标>」，细节是消息正文', () => {
-    const args = JSON.stringify({ target: 'coo', message: '请核承接' })
-    const model = teamCardModel('send_message', running('send_message', args))
-    expect(model.title).toBe('发消息 · → COO · 首席运营官')
-    expect(model.detail).toBe('请核承接')
+  it('send_message：0.2.2 args.agent 优先、兼容历史 args.target，抬头「发消息 · → <目标>」，细节是消息正文', () => {
+    const v022 = teamCardModel('send_message', running('send_message', JSON.stringify({ agent: 'coo', message: '请核承接' })))
+    expect(v022.title).toBe('发消息 · → COO · 首席运营官')
+    expect(v022.detail).toBe('请核承接')
+
+    const legacy = teamCardModel('send_message', running('send_message', JSON.stringify({ target: 'coo', message: '历史回放' })))
+    expect(legacy.title).toBe('发消息 · → COO · 首席运营官')
+    expect(legacy.detail).toBe('历史回放')
   })
 
   it('team_task_create：抬头带任务标题，细节列依赖', () => {
@@ -202,7 +205,10 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
   })
 
   // 负例留证 2026-12-04：BUG-515 —— interrupt_agent 误读 args.name 而非 schema 的 args.target；team_task_update 的 TASK_ACTION_KEYS 漏 release/edit/set_dependencies 退回英文原词 ⇒ 本用例红；修复后绿。BUG-515
-  it('BUG-515：interrupt_agent 读取 target 参数；team_task_update 本地化 release/edit/set_dependencies 与 edit 摘要', () => {
+  it('BUG-515：interrupt_agent 优先读 0.2.2 args.agent 并兼容 target；team_task_update 本地化 release/edit/set_dependencies 与 edit 摘要', () => {
+    const v022Interrupt = teamCardModel('interrupt_agent', running('interrupt_agent', JSON.stringify({ agent: 'vp-eng' })))
+    expect(v022Interrupt.title).toContain('VP-Eng')
+
     const interruptModel = teamCardModel('interrupt_agent', running('interrupt_agent', JSON.stringify({ target: 'vp-eng' })))
     expect(interruptModel.title).toContain('VP-Eng')
 

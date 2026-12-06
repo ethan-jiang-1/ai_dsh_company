@@ -11,6 +11,7 @@
  * - 纯函数，不读盘、不依赖 React；unit test 直接喂快照。
  */
 
+import { normalizeSeatRoleId } from '../presence/session-events.ts'
 import { isRoleId } from '../shared/role-copy.ts'
 import { shortSessionId } from '../shared/text.ts'
 
@@ -37,9 +38,11 @@ export interface DelegationSessionSummaryLike {
   }
 }
 
-/** 父会话 `subagentCatalog` 投影里的一个直接 child。 */
+/** 父会话 `subagentCatalog` v3 投影里的一个直接 child。 */
 export interface DelegationCatalogEntryLike {
   readonly id: string
+  /** DSH 0.2.2 `subagent/catalog` v3 唯一兄弟短名（如 `vp-eng-q3`、`agent-1`）。 */
+  readonly name?: string
   readonly label?: string
   readonly mode?: string
   readonly createdAt?: number
@@ -70,21 +73,32 @@ export interface DelegationTree {
   readonly maxDepth: number
 }
 
+const AUTO_AGENT_NAME_RE = /^agent-\d+$/i
+
 /**
- * 成员名册里的真实身份优先于继承的 `agentPreset` 与首条提示词标题（BUG-555）：
- * `spawn_teammate` 子会话继承父会话 `agentPreset:'ceo'`，且 `displayTitle` 往往是系统提示词前段。
+ * 身份展示标题优先级（兼容 0.2.2 `subagentCatalog` v3 与历史 0.2.1 `agentTeam.members`）：
+ * 1) 历史 `agentTeam.members` 成员名（BUG-555）；
+ * 2) 0.2.2 `subagentCatalog` v3 显式命名 `name`（排除引擎缺省兜底 `agent-1`）；
+ * 3) 当 `name` 为自动生成的 `agent-1` 且子会话具备真实高管 `agentPreset` 时，用真实高管 preset 避免泄漏 `agent-1`；
+ * 4) `catalog.label` → `displayTitle` → 自动 `name` → id 前 8 位。
  */
 const labelOf = (
   id: string,
   summary: DelegationSessionSummaryLike | undefined,
   entry: DelegationCatalogEntryLike | undefined,
   memberName: string | undefined,
+  inheritedPreset: string | null,
 ): string => {
   if (memberName !== undefined && memberName !== '') return memberName
+  const catalogName = entry?.name?.trim()
+  const isAutoName = catalogName !== undefined && AUTO_AGENT_NAME_RE.test(catalogName)
+  if (catalogName !== undefined && catalogName !== '' && !isAutoName) return catalogName
+  if (isAutoName && inheritedPreset !== null && isRoleId(inheritedPreset)) return inheritedPreset
   const catalog = entry?.label?.trim()
   if (catalog !== undefined && catalog !== '') return catalog
   const display = summary?.displayTitle?.trim()
   if (display !== undefined && display !== '') return display
+  if (catalogName !== undefined && catalogName !== '') return catalogName
   return shortSessionId(id)
 }
 
@@ -155,12 +169,16 @@ export function buildDelegationTree(store: DelegationSessionStoreLike, rootSessi
       .map(child => visit(child.id, id, depth + 1, child, memberNames.get(child.id)))
     const inheritedPreset = summary?.projectionValues?.agentPreset ?? null
     const memberPreset = memberName !== undefined && isRoleId(memberName) ? memberName : null
+    const catalogName = entry?.name?.trim()
+    const catalogRolePreset = catalogName !== undefined && catalogName !== '' && !AUTO_AGENT_NAME_RE.test(catalogName)
+      ? (normalizeSeatRoleId(catalogName) ?? null)
+      : null
     const node: DelegationNode = {
       id,
       parentId,
       depth,
-      label: labelOf(id, summary, entry, memberName),
-      preset: memberPreset ?? inheritedPreset,
+      label: labelOf(id, summary, entry, memberName, inheritedPreset),
+      preset: memberPreset ?? (inheritedPreset !== null && inheritedPreset !== '' ? inheritedPreset : catalogRolePreset),
       mode: entry?.mode ?? summary?.origin ?? null,
       status: summary === undefined ? 'unknown' : summary.running === true ? 'running' : 'inactive',
       terminal,

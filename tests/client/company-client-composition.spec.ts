@@ -136,8 +136,10 @@ describe('company client apply through the whole-client tier', () => {
     // S1 / W1 / V6.5 Slice 1 原生扩展槽（Hero 模板、footerStatus、ComposerStatusPill 均已卸载归还纯净壳层）
     expect((slots as SlotsRegistry).entries('shell.overlay').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.toastOverlay)
     expect((slots as SlotsRegistry).entries('conversation.session.header.utilities').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.headerAttention)
-    expect((slots as SlotsRegistry).entries('conversation.session.header.utilities').map(s => s.options.id)).toContain('open-in-app')
-    expect((slots as SlotsRegistry).entries('sidebar.workspaces.session.menu.item').map(s => s.options.id)).toContain('session-id')
+    // DSH 0.2.2 / D3: header open-in-app & sidebar session-id moved to additive-only ctx.contextMenus and are retired here
+    // (live settings.action/open-document & settings.general.item/developer-tools shadows are proved in coexistClientTest).
+    expect((slots as SlotsRegistry).entries('conversation.session.header.utilities').map(s => s.options.id)).not.toContain('open-in-app')
+    expect((slots as SlotsRegistry).entries('sidebar.workspaces.session.menu.item').map(s => s.options.id)).not.toContain('session-id')
     expect((slots as SlotsRegistry).entries('conversation.hero.options').filter(s => s.locale === 'company')).toHaveLength(0)
     expect((slots as SlotsRegistry).entries('conversation.input.left').map(s => s.options.id)).toContain(S1_CLIENT_SURFACE_IDS.motionDock)
     expect((slots as SlotsRegistry).entries('conversation.composer.dock').map(s => s.options.id)).not.toContain(S1_CLIENT_SURFACE_IDS.composerDock)

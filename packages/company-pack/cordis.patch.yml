@@ -90,11 +90,17 @@
 - id: ui-settings-session-log
   name: '@deepseek-ai/dsh-client-ui-settings-session-log'
   disabled: true
-# ── DSH 0.2.2 策略收口（D4 · D5）──
+# ── DSH 0.2.2 策略收口（D2-UI · D4 · D5）──
+# - ui-agent-team（D2-UI）：web-app 0.2.2 内置团队前端壳（向输入框模型菜单注入「启用智能体团队」
+#   开关、关闭确认弹窗与重复 TeamBoard）；整行禁用以保持 V6.5 董事长零技术噪声工作台（零下游 inject 依赖，
+#   Host 侧 agent-team 服务与 agentTeam 投影不受影响）。
 # - skill-office（D5）：web-app 内置 dsh-office 提供方绕过 preset 的 includeDefaultRoots: false，
 #   会向 8 个无 Shell 公司 preset 注入 4 条 Python Office 技能；显式整行禁用（保留 office-kit 预览转换）。
 # - fs-observation-policy（D4）：base 0.2.2 默认禁用；为无 Shell/无 Git 的多高管共享公司盘显式启用，
 #   防并发盲覆写，6 角色 tool-fs 保持默认 applyPatch: false。
+- id: ui-agent-team
+  name: '@deepseek-ai/dsh-client-ui-agent-team'
+  disabled: true
 - id: skill-office
   name: '@deepseek-ai/dsh-skill-office'
   disabled: true
