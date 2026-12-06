@@ -203,23 +203,14 @@ export function storageDomainOf(ctx: Context): DomainFacility | undefined {
   }
 }
 
-/** Cordis `FiberState` 数值常量（`vendor/cordis/src/fiber.ts`）：仅 FAILED/DISPOSED/UNLOADING 属于失活或卸载态，LOADING（`async apply()` 期间 `inertia` 非空）属正常活跃加载。 */
-const FIBER_STATE_FAILED = 3
-const FIBER_STATE_DISPOSED = 4
-const FIBER_STATE_UNLOADING = 5
+/** Cordis `FiberState` 失活阈值（`vendor/cordis/src/fiber.ts`：FAILED=3 / DISPOSED=4 / UNLOADING=5；LOADING=1 / ACTIVE=2 属正常活跃态）。 */
+const FIBER_STATE_INACTIVE = 3
 
 function isFiberDisposingOrDead(ctx: Context): boolean {
   const fiber = (ctx as unknown as {
-    readonly fiber?: { readonly uid?: unknown; readonly state?: unknown; readonly inertia?: unknown }
+    readonly fiber?: { readonly uid?: unknown; readonly state: number }
   }).fiber
-  if (fiber === undefined) return false
-  if (fiber.uid === null) return true
-  if (typeof fiber.state === 'number') {
-    return fiber.state === FIBER_STATE_FAILED
-      || fiber.state === FIBER_STATE_DISPOSED
-      || fiber.state === FIBER_STATE_UNLOADING
-  }
-  return fiber.inertia !== undefined
+  return fiber !== undefined && (fiber.uid === null || fiber.state >= FIBER_STATE_INACTIVE)
 }
 
 function openPresentedDomainHandle(

@@ -990,7 +990,7 @@
       "branches": 92.85
     },
     "tools/lib/core/pin.mjs": {
-      "statements": 0,
+      "statements": 100,
       "branches": 100
     },
     "tools/lib/core/prune-runtime.mjs": {
@@ -1165,11 +1165,6 @@
       "path": "probes/lib/probe-window.mjs",
       "reason": "探针窗口 helpers，当前无直接 spec",
       "removeWhen": "下一次动 probe 基础设施时补 spec 或删掉该文件"
-    },
-    {
-      "path": "tools/lib/core/pin.mjs",
-      "reason": "无 keyless spec 直接 import：只被门禁装配、release、sync-dsh 在入口层消费，vitest 覆盖统计面加载不到；常量模块无可测分支",
-      "removeWhen": "补直接 spec，或 pin 出现可执行逻辑时删除豁免"
     },
     {
       "path": "probes/lib/session-drive.mjs",
