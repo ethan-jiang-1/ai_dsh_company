@@ -6,7 +6,7 @@ Status: implemented
 > Pin: `tests/checks/dev-instance-and-probe.test.mjs`
 > Supersedes: 部分 notes/implemented/process/2026-11-30-window-one-command-start.md
 
-> （2026-12-06）；关联缺陷卡 = [`BUG-575`](../../../_backlog/bugs/BUG-575-pnpm-window-foreground-task-killed-on-agent-turn-or-restart.md)；独立只读盲审依据 = `docs/policy.md §P5`；触发与运行规则 = [`.agents/skills/web-window-ops/SKILL.md`](../../../.agents/skills/web-window-ops/SKILL.md) · [`docs/guides/demo-scenes.md`](../../../docs/guides/demo-scenes.md)。
+> （2026-12-06）；关联已修缺陷卡 = [`BUG-575`](../../../_backlog/_archive/fixed_bugs/BUG-575-pnpm-window-foreground-task-killed-on-agent-turn-or-restart.md)；两轮独立只读盲审 `APPROVE`（0 blocker）；触发与运行规则 = [`.agents/skills/web-window-ops/SKILL.md`](../../../.agents/skills/web-window-ops/SKILL.md) · [`docs/guides/demo-scenes.md`](../../../docs/guides/demo-scenes.md)。
 
 ## 问题
 
@@ -29,7 +29,7 @@ Status: implemented
 ## 后果
 
 - **收益**：`pnpm window --detach` 输出 `READY <token URL>` 后父进程干净退出 `0`，`company.mjs` → `dsh` 独立存活跨越回合回收与 CLI server 重启；完全兼容幂等复用、`pnpm window --stop`、`--fresh` 与 `pnpm diagnose --live`。
-- **已知边界**：`detached.log` 在单次长驻会话生命周期内只追加不按体积轮转（到下次 `--stop` / `--restart` / `--detach` 时覆盖或清理）；在仅提供 `PS/lsof` 无法核验的极端受限环境中，仍依赖 `last.json` `0600` 与 `startedAt` 鲜度边界控制信号范围。
+- **已知边界**：`detached.log` 在单次长驻会话生命周期内只追加不按体积轮转（到下次 `--stop` / `--restart` / `--detach` 时覆盖或清理）；在 `ps`/`lsof` 均无法核验的极端受限环境中，仍依赖 `last.json` `0600` 与 `startedAt` 鲜度边界控制信号范围。
 
 ## 验证
 
