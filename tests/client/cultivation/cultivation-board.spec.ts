@@ -180,6 +180,7 @@ describe('CultivationBoard：数据诚实与能力呈现（V2/V8/V9）', () => {
     expect(verified).toContain('已验证')
   })
 
+  // 负例留证 2026-12-07：BUG-579 恢复旧 boardHowTeammate「团队临时成员继承 CEO 组合」后本条断言红；切为 DSH 0.2.2 命名委派口径后绿。
   it('诚实边界：DSH 0.2.2 命名委派子会话自带各自独立角色配置与方法层的说明在场（V9；BUG-579 改口径）', () => {
     const markup = render()
     expect(markup).toContain('命名委派')

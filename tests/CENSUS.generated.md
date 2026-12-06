@@ -49,7 +49,7 @@
 | replay | classic | surface + weekly | 会话持久化 | example | 17 |
 | company-entry | classic | weekly | 配置组合 | example | 2 |
 | install-lifecycle | classic | weekly | 配置组合 | example | 2 |
-| isolation-matrix | classic | weekly | 配置组合 | example | 1 |
+| isolation-matrix | classic | weekly | 配置组合 | example | 2 |
 | ui-scene | browser | weekly | client UI | example | 15 |
 | channel-matrix | classic | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
 | release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 14 |
