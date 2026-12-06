@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { FloatRectLike } from './ui/float-geometry.ts'
 import { DreamTeamBrandName, DreamTeamHeroMark, DreamTeamSidebarMark } from './ui/Brand.tsx'
+import { COMPANY_PRESET_PICKER_CONFIG, registerCuratedPresetPicker } from './preset-picker/register-curated-preset-picker.ts'
 import { COMPANY_NS, en, zh } from './locales.ts'
 import { startInstanceGuard } from './wiring/instance-guard.ts'
 import { installDockTabStripInView } from './wiring/dock-tab-strip-in-view.ts'
@@ -199,6 +200,8 @@ export async function apply(ctx: ClientContext): Promise<void> {
   registerToolCards(ctx)
 
   registerSidebarIdentity(ctx, identityStore)
+
+  registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
 
   const s3 = registerWaveS3Ux(ctx, { attention, startupStore, composeIntentStore, deliverablesFocusStore, toastSource: s1ToastSource })
 

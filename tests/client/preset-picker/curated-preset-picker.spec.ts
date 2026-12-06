@@ -1,0 +1,395 @@
+// @vitest-environment happy-dom
+/**
+ * 证明什么（Failure Classes #1 / #2 / #9，keyless，~300ms）：
+ * 1. 纯逻辑 `filterCuratedOptions` 按白名单顺序精确过滤（仅留 6 位高管，过滤 5 内部 support + 4 出厂模式 + broken），并保留完整 `allById` 只读回退索引。
+ * 2. `CuratedPresetSeatController` 与 `CuratedPresetSettingsController` 守住 6 条原生交互不变量（冷启 stage->apply、仅 blank 可切、started 会话锁定、loadGeneration+busy 竞态、拒绝 Toast 回滚、Settings 同步空白会话）。
+ * 3. 真 DSH `SlotTestRuntime` + `SlotRenderer` + `LocaleRuntime` 下，`priority: -1` 在 `conversation.hero.agentPreset`、`conversation.session.header.actions`（id='agent-preset'）与 `settings.section`（id='agent-presets'）原位遮蔽 `priority: 0` 占坑者；支持活体 zh↔en 切换（en 零 CJK）与两半 HMR 卸载（公司贡献清零且 priority: 0 邻居保持在场并即时重现）。
+ *
+ * 不证明什么：
+ * - 真 `dsh-web-app` + `@deepseek-ai/dsh-client-ui-agent-preset` 全包组合由 `tests/client/company-client-lifecycle-and-surface.spec.ts` 证明；
+ * - 真 Chromium 几何/对比度与点击实况由 `probes/browser-visual/cdp-probe.mjs` 与 `ui-scene.entry.mjs` 证明。
+ */
+import { act, createElement } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import {
+  CuratedPresetSeatController,
+  CuratedPresetSettingsController,
+  filterCuratedOptions,
+} from '../../../packages/company-pack/src/client/preset-picker/picker-store.ts'
+import {
+  COMPANY_PRESET_PICKER_CONFIG,
+  registerCuratedPresetPicker,
+} from '../../../packages/company-pack/src/client/preset-picker/register-curated-preset-picker.ts'
+import type {
+  AgentPresetRowLike,
+  CuratedPresetSessionLike,
+  PresetRosterRemoteLike,
+  SettingsRemoteLike,
+} from '../../../packages/company-pack/src/client/preset-picker/types.ts'
+import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
+import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+
+const ALL_15_PRESETS: readonly AgentPresetRowLike[] = [
+  { id: 'ceo', isDefault: true, name: 'CEO', description: 'Sole intake' },
+  { id: 'standard', isDefault: false, name: 'Standard mode', description: 'Built-in standard' },
+  { id: 'ptc', isDefault: false, name: 'PTC mode', description: 'Built-in PTC' },
+  { id: 'vp-eng', isDefault: false, name: 'VP-Eng', description: 'Engineering' },
+  { id: 'minimal', isDefault: false, name: 'Minimal mode', description: 'Built-in minimal' },
+  { id: 'vp-sales', isDefault: false, name: 'VP-Sales', description: 'Sales' },
+  { id: 'coo', isDefault: false, name: 'COO', description: 'Operations' },
+  { id: 'cordis', isDefault: false, name: 'Creator mode', description: 'Built-in creator' },
+  { id: 'cfo', isDefault: false, name: 'CFO', description: 'Finance' },
+  { id: 'cmo', isDefault: false, name: 'CMO', description: 'Marketing' },
+  { id: 'worker', isDefault: false, name: 'Worker（执行手）', description: 'Internal leaf worker' },
+  { id: 'worker-orchestrator', isDefault: false, name: 'Worker（小工头）', description: 'Internal orchestrator' },
+  { id: 'worker-researcher', isDefault: false, name: 'Worker（调研）', description: 'Internal researcher' },
+  { id: 'quality-loop-producer', isDefault: false, name: '质量环·产出者', description: 'Internal producer' },
+  { id: 'quality-loop-verifier', isDefault: false, name: '质量环·验证者', description: 'Internal verifier' },
+]
+
+async function flushMicrotasks(rounds = 6): Promise<void> {
+  for (let i = 0; i < rounds; i += 1) {
+    await act(async () => {
+      await Promise.resolve()
+    })
+  }
+}
+
+describe('curated preset picker — pure allowlist & store invariants', () => {
+  it('filters out all 5 internal support presets, 4 built-ins, and broken entries while preserving allById', () => {
+    const withBroken: readonly AgentPresetRowLike[] = [
+      ...ALL_15_PRESETS.filter(p => p.id !== 'cfo'),
+      { id: 'cfo', isDefault: false, name: 'CFO', broken: 'missing dependency' },
+    ]
+    const filtered = filterCuratedOptions(withBroken, COMPANY_PRESET_PICKER_CONFIG)
+    expect(filtered.options.map(o => o.id)).toEqual(['ceo', 'vp-eng', 'cmo', 'vp-sales', 'coo'])
+    expect(filtered.defaultId).toBe('ceo')
+    expect(filtered.allById['worker']?.name).toBe('Worker（执行手）')
+    expect(filtered.allById['standard']?.name).toBe('Standard mode')
+  })
+
+  it('supports secondaryIds after primaryIds without duplicating shared IDs', () => {
+    const filtered = filterCuratedOptions(ALL_15_PRESETS, {
+      primaryIds: ['ceo', 'vp-eng'],
+      secondaryIds: ['vp-eng', 'standard'],
+    })
+    expect(filtered.options.map(o => ({ id: o.id, group: o.group }))).toEqual([
+      { id: 'ceo', group: 'primary' },
+      { id: 'vp-eng', group: 'primary' },
+      { id: 'standard', group: 'secondary' },
+    ])
+  })
+
+  it('seat controller covers stage->apply, started lock, generation race, busy fence, refusal rollback, and blank sync', async () => {
+    let activeSession: CuratedPresetSessionLike | undefined
+    let resolveDelayedList: (() => void) | undefined
+    let listCallCount = 0
+    const selectMock = vi.fn<PresetRosterRemoteLike['select']>(async (_sid, id) => {
+      if (id === 'cfo') {
+        return { ok: false, error: { code: 'agent-preset/invalid', message: 'fallback msg', details: { reason: 'missing service' } } }
+      }
+      return { ok: true, value: id }
+    })
+    const remote: PresetRosterRemoteLike = {
+      list: async () => {
+        listCallCount += 1
+        if (listCallCount === 1) {
+          await new Promise<void>(resolve => { resolveDelayedList = resolve })
+          return { ok: true, value: { presets: [{ id: 'standard', isDefault: true }] } }
+        }
+        return { ok: true, value: { presets: ALL_15_PRESETS } }
+      },
+      select: selectMock,
+    }
+
+    const controller = new CuratedPresetSeatController(remote, COMPANY_PRESET_PICKER_CONFIG, () => activeSession)
+    expect(COMPANY_PRESET_PICKER_CONFIG.settingsMode).toBe('keep-upstream')
+
+    // 1. Overlapping load: stale generation 1 must NOT overwrite newer generation 2
+    const p1 = controller.load()
+    const p2 = controller.load()
+    await p2
+    resolveDelayedList?.()
+    await p1
+    expect(controller.store.getSnapshot().options.map(o => o.id)).toEqual(['ceo', 'vp-eng', 'cmo', 'vp-sales', 'coo', 'cfo'])
+
+    // 2. Unbound stage -> later blank session binds -> auto applies
+    const stagedOutcome = await controller.select('vp-eng')
+    expect(stagedOutcome).toEqual({ kind: 'staged' })
+    expect(selectMock).not.toHaveBeenCalled()
+
+    activeSession = { id: 's-blank-1', blank: true, projectionValues: { agentPreset: 'ceo' } }
+    const appliedOutcome = await controller.apply()
+    expect(appliedOutcome).toEqual({ kind: 'applied' })
+    expect(selectMock).toHaveBeenCalledWith('s-blank-1', 'vp-eng')
+    expect(controller.store.getSnapshot().current).toBe('vp-eng')
+
+    // 3. Refusal rolls display back and exposes reason for Toast
+    activeSession = { id: 's-blank-1', blank: true, projectionValues: { agentPreset: 'vp-eng' } }
+    const refused = await controller.select('cfo')
+    expect(refused).toEqual({ kind: 'refused', reason: 'missing service' })
+    const errSnap = controller.store.getSnapshot()
+    expect(errSnap.current).toBe('vp-eng')
+    expect(typeof errSnap.error === 'object' && errSnap.error?.reason).toBe('missing service')
+    controller.dismissRefusal(errSnap.error)
+    expect(controller.store.getSnapshot().error).toBe('missing service')
+
+    // 4. Started session clears stage without calling select RPC
+    activeSession = { id: 's-started-1', blank: false, projectionValues: { agentPreset: 'ceo' } }
+    const lockedOutcome = await controller.select('cmo')
+    expect(lockedOutcome).toEqual({ kind: 'unchanged' })
+    expect(selectMock).toHaveBeenCalledTimes(2)
+
+    // 5. syncBlankSession updates captured blank session only if still matching and blank
+    activeSession = { id: 's-blank-2', blank: true, projectionValues: { agentPreset: 'ceo' } }
+    expect(controller.blankSessionId()).toBe('s-blank-2')
+    const syncErr = await controller.syncBlankSession('s-blank-2', 'coo')
+    expect(syncErr).toBeUndefined()
+    expect(selectMock).toHaveBeenLastCalledWith('s-blank-2', 'coo')
+  })
+
+  it('settings controller handles makeDefault, sync callback, and missing settings service', async () => {
+    let currentDefault = 'ceo'
+    const updateMock = vi.fn<SettingsRemoteLike['update']>(async (_ns, patch) => {
+      currentDefault = patch.selectedDefault
+      return { ok: true, value: { selectedDefault: currentDefault } }
+    })
+    const remote: PresetRosterRemoteLike = {
+      list: async () => ({
+        ok: true,
+        value: { presets: ALL_15_PRESETS.map(p => ({ ...p, isDefault: p.id === currentDefault })) },
+      }),
+      select: async (_sid, id) => ({ ok: true, value: id }),
+    }
+    let settingsAvailable = false
+    const settingsCtrl = new CuratedPresetSettingsController(
+      remote,
+      COMPANY_PRESET_PICKER_CONFIG,
+      () => (settingsAvailable ? { update: updateMock } : undefined),
+      () => 'settings unavailable',
+    )
+
+    await settingsCtrl.load()
+    expect(settingsCtrl.store.getSnapshot().defaultId).toBe('ceo')
+
+    await settingsCtrl.makeDefault('cmo')
+    expect(settingsCtrl.store.getSnapshot().error).toBe('settings unavailable')
+
+    settingsAvailable = true
+    const synced: string[] = []
+    await settingsCtrl.makeDefault('cmo', async (id) => {
+      synced.push(id)
+      return undefined
+    })
+    expect(updateMock).toHaveBeenCalledWith('agent-preset-registry', { selectedDefault: 'cmo' }, undefined)
+    expect(synced).toEqual(['cmo'])
+    expect(settingsCtrl.store.getSnapshot().defaultId).toBe('cmo')
+    expect(settingsCtrl.store.getSnapshot().error).toBeNull()
+  })
+})
+
+describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, zh/en, and HMR two-half safety', () => {
+  it('shadows priority 0 baseline across hero/header/settings, filters 15->6, switches zh<->en cleanly, and restores priority 0 on dispose', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    let defaultPresetId = 'ceo'
+    const selectCalls: Array<{ readonly sid: string; readonly preset: string }> = []
+    const defaultUpdates: string[] = []
+
+    const agentPresetsRemote: PresetRosterRemoteLike = {
+      list: async () => ({
+        ok: true,
+        value: {
+          presets: ALL_15_PRESETS.map(row => ({ ...row, isDefault: row.id === defaultPresetId })),
+        },
+      }),
+      select: async (sid, preset) => {
+        selectCalls.push({ sid, preset })
+        if (preset === 'cfo') {
+          return { ok: false, error: { code: 'agent-preset/invalid', message: 'budget lock', details: { reason: 'CFO locked in probe' } } }
+        }
+        await harness.setSessionProjection(SessionId(sid), { agentPreset: preset })
+        return { ok: true, value: preset }
+      },
+    }
+    const settingsRemote: SettingsRemoteLike = {
+      update: async (_ns, patch) => {
+        defaultPresetId = patch.selectedDefault
+        defaultUpdates.push(patch.selectedDefault)
+        return { ok: true, value: { selectedDefault: defaultPresetId } }
+      },
+    }
+
+    harness.remote.provideNamespaces({
+      agentPresets: agentPresetsRemote,
+      settings: settingsRemote,
+    })
+
+    await harness.runtime.declare({
+      'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
+      'conversation.session.header.actions': { kind: 'list', scope: 'session' },
+      'settings.section': { kind: 'list', scope: 'root' },
+    })
+
+    // Mount baseline priority-0 neighbor plugin (simulating upstream `ui-agent-preset`).
+    const baselineHandle = await harness.mountPlugin({
+      inject: ['slots'],
+      apply(ctx) {
+        ctx.slots.inject('conversation.hero.agentPreset', () =>
+          ctx.slots.register({ name: 'conversation.hero.agentPreset', priority: 0 }, () =>
+            createElement('button', { 'data-upstream-seat': 'true' }, 'Upstream Seat (15 items)')))
+        ctx.slots.inject('conversation.session.header.actions', () =>
+          ctx.slots.register({ name: 'conversation.session.header.actions', id: 'agent-preset', order: -10, priority: 0 }, () =>
+            createElement('span', { 'data-upstream-header': 'true' }, 'Upstream Header')))
+        ctx.slots.inject('settings.section', () =>
+          ctx.slots.register({ name: 'settings.section', id: 'agent-presets', order: 20, priority: 0, label: () => 'Agent 预设' }, () =>
+            createElement('div', { 'data-upstream-settings': 'true' }, 'Upstream Settings (15 YAML rows)')))
+      },
+    })
+
+    // Mount curated preset picker (`priority: -1` shadowing).
+    const curatedHandle = await harness.mountPlugin({
+      inject: ['slots', 'sessions', 'remote', 'remote.agentPresets'],
+      apply(ctx) {
+        registerCuratedPresetPicker(ctx, { ...COMPANY_PRESET_PICKER_CONFIG, settingsMode: 'shadow-default-only' })
+      },
+    })
+    await flushMicrotasks()
+
+    // Seed a blank CEO session and two out-of-allowlist sessions (`standard`, `worker`).
+    const blankId = SessionId('blank-ceo-1')
+    await harness.sessions.add({ id: blankId, summary: { blank: true } })
+    const blankRef = harness.sessions.retain(blankId, { source: 'mainView' })
+    await harness.setSessionProjection(blankId, { agentPreset: 'ceo' })
+
+    const stdId = SessionId('std-chat-1')
+    await harness.sessions.add({ id: stdId, summary: { blank: false } })
+    const stdRef = harness.sessions.retain(stdId, { source: 'mainView' })
+    await harness.setSessionProjection(stdId, { agentPreset: 'standard' })
+
+    const workerId = SessionId('worker-sub-1')
+    await harness.sessions.add({ id: workerId, summary: { blank: false } })
+    const workerRef = harness.sessions.retain(workerId, { source: 'mainView' })
+    await harness.setSessionProjection(workerId, { agentPreset: 'worker' })
+
+    // 1. Hero seat: curated picker wins over priority 0 neighbor, opens 6 executive roles only.
+    const heroView = harness.runtime.renderSlot('conversation.hero.agentPreset', {}, { session: blankRef })
+    await vi.waitFor(() => {
+      expect(heroView.container.querySelector('[data-company-preset-seat]')).not.toBeNull()
+    })
+    expect(heroView.container.querySelector('[data-upstream-seat]')).toBeNull()
+    const seatBtn = heroView.container.querySelector('[data-company-preset-seat]') as HTMLButtonElement
+    expect(seatBtn.textContent).toContain('CEO')
+
+    await act(async () => {
+      seatBtn.click()
+    })
+    await vi.waitFor(() => {
+      const items = document.body.querySelectorAll('[role="menuitem"]')
+      expect(items.length).toBe(6)
+    })
+    const menuItems = [...document.body.querySelectorAll('[role="menuitem"]')].map(el => el.textContent ?? '')
+    expect(menuItems.join('\n')).toContain('CEO · 首席执行官')
+    expect(menuItems.join('\n')).toContain('VP-Eng · 工程副总裁')
+    expect(menuItems.join('\n')).toContain('CMO · 首席营销官')
+    expect(menuItems.join('\n')).toContain('VP-Sales · 销售副总裁')
+    expect(menuItems.join('\n')).toContain('COO · 首席运营官')
+    expect(menuItems.join('\n')).toContain('CFO · 首席财务官')
+    for (const forbidden of ['Worker', '质量环', '标准模式', 'PTC', '极简', '创造模式']) {
+      expect(menuItems.join('\n')).not.toContain(forbidden)
+    }
+
+    // Select VP-Eng -> fires remote.agentPresets.select
+    const vpEngItem = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => (el.textContent ?? '').includes('VP-Eng')) as HTMLElement
+    await act(async () => {
+      vpEngItem.click()
+    })
+    await flushMicrotasks()
+    expect(selectCalls).toEqual([{ sid: 'blank-ceo-1', preset: 'vp-eng' }])
+    expect(seatBtn.textContent).toContain('VP-Eng')
+
+    // Refusal Toast & rollback
+    await act(async () => {
+      seatBtn.click()
+    })
+    await vi.waitFor(() => {
+      expect(document.body.querySelectorAll('[role="menuitem"]').length).toBe(6)
+    })
+    const cfoItem = [...document.body.querySelectorAll('[role="menuitem"]')].find(el => (el.textContent ?? '').includes('CFO')) as HTMLElement
+    await act(async () => {
+      cfoItem.click()
+    })
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('CFO locked in probe')
+    })
+
+    // 2. Session header label: executive role + out-of-allowlist fallback ('标准模式' / 'Worker（执行手）')
+    const headerView = harness.runtime.renderSlot('conversation.session.header.actions', {}, { session: blankRef })
+    await vi.waitFor(() => {
+      expect(headerView.container.querySelector('[data-company-preset-header="vp-eng"]')).not.toBeNull()
+    })
+    expect(headerView.container.querySelector('[data-upstream-header]')).toBeNull()
+
+    headerView.update({}, { session: stdRef })
+    await vi.waitFor(() => {
+      expect(headerView.container.textContent).toContain('标准模式')
+    })
+    headerView.update({}, { session: workerRef })
+    await vi.waitFor(() => {
+      expect(headerView.container.textContent).toContain('Worker（执行手）')
+    })
+
+    // 3. Settings section: renders 6 curated executive rows, updates default via remote.settings.update
+    const settingsView = harness.runtime.renderSlot('settings.section', { close: () => {} })
+    await vi.waitFor(() => {
+      expect(settingsView.container.querySelectorAll('[data-curated-preset-id]').length).toBe(6)
+    })
+    expect(settingsView.container.querySelector('[data-upstream-settings]')).toBeNull()
+    const vpEngRow = settingsView.container.querySelector('[data-curated-preset-id="vp-eng"]')!
+    const setDefaultBtn = [...vpEngRow.querySelectorAll('button')].find(btn => btn.textContent?.trim() === '设为默认')!
+    await act(async () => {
+      setDefaultBtn.click()
+    })
+    await flushMicrotasks()
+    expect(defaultUpdates).toEqual(['vp-eng'])
+
+    // 4. Live zh -> en switching: zero CJK and zero raw i18n keys
+    await act(async () => {
+      await harness.setLocale('en')
+      headerView.update({}, { session: stdRef })
+      await flushMicrotasks()
+    })
+    const enSeatText = seatBtn.textContent ?? ''
+    assertEnglishUiClean(enSeatText, 'hero seat en')
+    expect(enSeatText).not.toMatch(/\b(?:presetPicker|roles)\.\w+/)
+    const enHeaderStdText = headerView.container.textContent ?? ''
+    expect(enHeaderStdText).toContain('Standard mode')
+    assertEnglishUiClean(enHeaderStdText, 'header standard en')
+    const enSettingsText = settingsView.container.textContent ?? ''
+    assertEnglishUiClean(enSettingsText, 'settings section en')
+    expect(enSettingsText).not.toMatch(/\b(?:presetPicker|roles)\.\w+/)
+
+    // 5. Two-half HMR safety: dispose curated plugin ONLY -> 0 curated registrations remain AND priority-0 neighbor immediately resurfaces!
+    expect(harness.slotEntries('conversation.hero.agentPreset')).toHaveLength(2)
+    expect(harness.slotEntries('conversation.session.header.actions')).toHaveLength(2)
+    expect(harness.slotEntries('settings.section')).toHaveLength(2)
+    headerView.update({}, { session: blankRef })
+    await act(async () => {
+      await curatedHandle.dispose()
+      await flushMicrotasks()
+    })
+    expect(harness.slotEntries('conversation.hero.agentPreset')).toHaveLength(1)
+    expect(harness.slotEntries('conversation.session.header.actions')).toHaveLength(1)
+    expect(harness.slotEntries('settings.section')).toHaveLength(1)
+    expect(heroView.container.querySelector('[data-company-preset-seat]')).toBeNull()
+    expect(heroView.container.querySelector('[data-upstream-seat]')).not.toBeNull()
+    expect(headerView.container.querySelector('[data-upstream-header]')).not.toBeNull()
+    expect(settingsView.container.querySelector('[data-upstream-settings]')).not.toBeNull()
+
+    await baselineHandle.dispose()
+    await harness.dispose()
+  })
+})

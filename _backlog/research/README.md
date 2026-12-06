@@ -61,6 +61,8 @@ opened: YYYY-MM-DD
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
 
+（2026-12-06 preset-surface-and-visibility 随精选公司角色选择器问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
+
 （2026-12-05 ui-ux-change-regression-prevention 随 UI/UX 变更防回归四层体系落地及独立盲审收口迁入[研究归档](../_archive/research/README.md)。）
 
 （2026-12-05 post-ux-bug-leakage-anatomy 随防线重构 Wave 1–3 全部三张问题卡结项整目录迁入[研究归档](../_archive/research/README.md)。）

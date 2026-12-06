@@ -70,6 +70,7 @@ export interface CompanySlotRegistrationRecord {
   readonly key?: string
   readonly order?: number
   readonly priority?: number
+  readonly label?: () => string
   readonly inject?: unknown
   readonly select?: unknown
 }
@@ -89,6 +90,7 @@ export interface CompanySlotDefinition<
   readonly key?: string
   readonly order?: number
   readonly priority?: number
+  readonly label?: () => string
   readonly inject?: (...args: Args) => InjectWithoutStaticT<R>
   readonly select?: (...args: Args) => boolean
 }
@@ -115,6 +117,7 @@ export function registerCompanySlot<
     ...(definition.key === undefined ? {} : { key: definition.key }),
     ...(definition.order === undefined ? {} : { order: definition.order }),
     ...(definition.priority === undefined ? {} : { priority: definition.priority }),
+    ...(definition.label === undefined ? {} : { label: definition.label }),
     ...(definition.inject === undefined ? {} : { inject: definition.inject }),
     ...(definition.select === undefined ? {} : { select: definition.select }),
   }

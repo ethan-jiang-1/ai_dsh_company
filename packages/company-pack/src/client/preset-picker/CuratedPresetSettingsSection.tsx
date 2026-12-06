@@ -1,0 +1,86 @@
+/**
+ * Curated default-role Settings section shadowed into `settings.section`
+ * (`id: 'agent-presets'`, `priority: -1`).
+ *
+ * Replaces the full 15-item upstream preset YAML roster with a clean list of
+ * user-facing roles while keeping Host `agent-preset-registry` intact.
+ */
+import { useEffect, type ReactNode } from 'react'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { COMPANY_NS } from '../locales.ts'
+import type { CuratedPresetSettingsSectionInjected } from './types.ts'
+
+export type CuratedPresetSettingsSectionProps =
+  { readonly close?: () => void }
+  & PropsLocale<typeof COMPANY_NS>
+  & InjectFace<CuratedPresetSettingsSectionInjected>
+
+/** Render the curated default-role selector inside DSH Settings. */
+export function CuratedPresetSettingsSection({
+  useCuratedPresetSettings,
+  load,
+  makeDefault,
+  resolveDisplay,
+  t,
+}: CuratedPresetSettingsSectionProps): ReactNode {
+  const state = useCuratedPresetSettings(snapshot => snapshot)
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  return (
+    <section className="wk-preset-settings" data-company-preset-settings="">
+      <h2 className="wk-preset-settings-title">{t('presetPicker.settingsNav')}</h2>
+      <p className="wk-preset-settings-intro">{t('presetPicker.settingsIntro')}</p>
+      {state.error === null ? null : (
+        <p className="wk-preset-settings-error" role="alert">{state.error}</p>
+      )}
+      {state.options.length === 0 && state.status === 'ready' ? (
+        <p className="wk-preset-settings-empty">{t('presetPicker.settingsEmpty')}</p>
+      ) : (
+        <ul className="wk-preset-settings-list">
+          {state.options.map((option) => {
+            const display = resolveDisplay(option.id, option)
+            const isDefault = option.id === state.defaultId
+            return (
+              <li
+                key={option.id}
+                data-curated-preset-id={option.id}
+                className={isDefault ? 'wk-preset-settings-row is-default' : 'wk-preset-settings-row'}
+              >
+                <div className="wk-preset-settings-meta">
+                  <div className="wk-preset-settings-head">
+                    {display.badge === undefined ? null : (
+                      <span className="wk-role-badge" data-wk-role={option.id} aria-hidden="true">
+                        {display.badge}
+                      </span>
+                    )}
+                    <strong className="wk-preset-settings-name">{display.name}</strong>
+                  </div>
+                  <p className="wk-preset-settings-desc">
+                    {display.description ?? t('presetPicker.noDescription')}
+                  </p>
+                </div>
+                <div className="wk-preset-settings-action">
+                  {isDefault ? (
+                    <Tag tone="solid">{t('presetPicker.inUse')}</Tag>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={state.saving}
+                      onClick={() => { void makeDefault(option.id) }}
+                    >
+                      {t('presetPicker.setDefault')}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}

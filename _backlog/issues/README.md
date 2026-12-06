@@ -4,7 +4,10 @@
 
 ## 活跃清单
 
-**当前无活跃问题卡**。
+| 问题卡 | 状态 | 类型 | 毕业 | 摘要 |
+|---|---|---|---|---|
+
+（2026-12-06 零改 `vendor/dsh/` 精选公司角色选择器卡已结归档，并随末张活消费者同步整目录归档研究题 [preset-surface-and-visibility](../_archive/research/preset-surface-and-visibility/README.md)：落地 `packages/company-pack/src/client/preset-picker/`（`priority: -1` 原位遮蔽 `conversation.hero.agentPreset` 与 `conversation.session.header.actions` `id: 'agent-preset'`，allowlist-first 仅展示 6 位高管并对白名单外既有会话只读回退；因 `ui-settings-general:149` 读原始 `slots.entries` 默认配 `keep-upstream`，保留并测通 `shadow-default-only` 极简设置页），保持 `ui-agent-preset` 启用且 `vendor/dsh/` 零字节改动；补齐 `curated-preset-picker.spec.ts`、全client 装配/共存卸载测试、`cdp-probe.mjs` + `ui-scene` zh/en 真浏览器实测；独立只读盲审 APPROVE 0 Blocker；去向 = [精选角色选择器 Note](../../notes/implemented/feature/2026-12-06-curated-role-preset-picker.md)，卡片见[归档](../_archive/settled_issues/2026-12-06-curated-role-preset-picker.md)。）
 
 （2026-12-05 开发态实时现场诊断与单实例防持锁冲突两卡已结归档：零改 `vendor/dsh/` 与 `packages/company-pack/`、遵守 `runtime/` 封闭七槽与 `probes/` 封顶，落地 `tools/lib/core/dev-instance.mjs`、`tools/drivers/dev-process.mjs`、dev-only 侧挂包 `tools/dev/dev-tab-diag/` + `tools/dev/overlays/dev-diag.overlay.yml`、`pnpm diagnose --live [--json]`、以及 `window.mjs`/`company.mjs` 的沙箱 `EPERM` 回退判活与同 Home `--fresh` / `--stop-home-holders` 清理；独立只读盲审 APPROVE 0 Blocker；去向 = [单实例与锁守卫 Note](../../notes/implemented/process/2026-12-05-dev-single-instance-and-lock-guard.md) · [live 现场诊断 Note](../../notes/implemented/process/2026-12-05-live-dev-tab-diagnostics.md)，卡片见[归档](../_archive/settled_issues/2026-12-05-live-dev-tab-incident-probe.md) · [归档](../_archive/settled_issues/2026-12-05-dev-single-instance-and-lock-contention.md)。）
 

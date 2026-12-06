@@ -2,7 +2,8 @@
 
 > **读法**：修改浏览器端扩展架构、DSH 槽位注册、界面布局或样式约束时读。
 > 上游总纲 = [architecture.md](../architecture.md)；模块地图与能力导览 = [src/README](../../packages/company-pack/src/README.md)；
-> 实施决策 = [manager-friendly-ux](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md) ·
+> 实施决策 = [curated-preset-picker](../../notes/implemented/feature/2026-12-06-curated-role-preset-picker.md) ·
+> [manager-friendly-ux](../../notes/implemented/feature/2026-12-04-manager-friendly-session-ux.md) ·
 > [hero-headline](../../notes/implemented/feature/2026-12-03-hero-headline-brand-customization.md) ·
 > [flagship-ux](../../notes/implemented/feature/2026-11-28-flagship-ux-ui-dsh-showcase.md) ·
 > [dsh-native-ux](../../notes/implemented/architecture/2026-11-26-dsh-native-ux-upgrade.md) ·
@@ -14,14 +15,12 @@
 
 ## 1. 总体装配、作用域与槽位缝
 
-- **无全局可变单例**：`src/client/index.ts`（`inject = ['slots', 'remote', 'sessions', 'locale']`）在 `apply` 闭包内建仓并按服务可用性 `ctx.inject` 装配。
-- **单一作用域缝**：工作区/会话级缓存经 `data/scoped-store.ts`（`createScopedStore` 按 `(workspaceRoot, sessionId)` 分桶），防止跨盘串值。
-- **公司槽位包装缝**：新公司槽位走 `wiring/company-slot-register.ts`（`registerCompanySlot` 强挂 `locale: COMPANY_NS` 且编译期禁静态 `t`，`withCompanySessionGuard` 拦非公司 `standard` 会话）。
-- **白名单与零改 vendor**：`lib/client.js` 严守 `PLATFORM_MODULES` 与 `package.json` `dsh.client.inject`（见 [run-ops.md §2](../guides/run-ops.md#2-调试阶梯组合层--会话层不跳层)），其余 `@deepseek-ai/dsh-*` 仅 `import type`；零改 `vendor/dsh/`，禁重 `$mount` `ui-agent-team`。
+- **无全局单例**：`src/client/index.ts` 在 `apply` 闭包建仓并 `ctx.inject` 按需装配；作用域缓存经 `data/scoped-store.ts`（`createScopedStore` 按 `(workspaceRoot, sessionId)` 分桶）隔离。
+- **槽位与零改 vendor**：新槽位走 `wiring/company-slot-register.ts`（`registerCompanySlot` 强挂 `locale: COMPANY_NS` 且禁静态 `t`，`withCompanySessionGuard` 拦 `standard` 会话）；`lib/client.js` 守 `PLATFORM_MODULES` 与 `package.json` `dsh.client.inject`（[run-ops.md §2](../guides/run-ops.md#2-调试阶梯组合层--会话层不跳层)），其余 `@deepseek-ai/dsh-*` 仅 `import type`；零改 `vendor/dsh/`。
 
 ## 2. 4 幕渐进式原生扩展面
 
-- **0s · Hero 与品牌**：`sidebar.brand.*` 与 `conversation.hero.brand.mark` 统一徽标/品牌（`ui/Brand.tsx`）；`conversation.hero.options` 留空归还白纸起手。
+- **0s · Hero 与精选角色**：`sidebar.brand.*` 与 `conversation.hero.brand.mark` 统一徽标/标题（`ui/Brand.tsx`）；`hero.options` 留白；`preset-picker/` 用 `priority: -1` 遮蔽 `hero.agentPreset` 与 `header.actions`（6 高管白名单、`keep-upstream` 避 `ui-settings-general` nav 重复键）。
 - **10s · 主对话流与按需控件**：`ux/company-user-text.tsx` 渲染 `@role`/`REQ-###` 芯片；`ui/TeamToolCard.tsx`（`priority: -1`）降噪轮询；`ux/signoff-card.tsx` 承接 `request_signoff`；`ux/company-turn-tail.tsx` 仅在含委派/双签/终稿回合渲染；`conversation.input.left` 按需静音显形。
 - **30s · 右栏双页签、协议与左栏信号**：`tabs/company-tab-registration.ts` 注册作战室 `ops` 与档案室 `archive` 并回归原生 `GuideBody`；`ux/company-resources.tsx` 注册 `company-motion://`/`company-role://`；`ui/RoleBadge.tsx` + `ux/session-chrome.tsx` 对普通 CEO 留白静默、非 CEO 保角色标、推进/成品亮信号；`document.actions` 仅守 `deliverables/**/final.md`。
 - **60s · 梦之队总部 HQ**：`ux/company-hq.tsx` 注册 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），首屏置顶待拍板与推进/成品（滤纯对话）→ 高管直聊墙 → 可折叠示例，内嵌档案、原生 `Menu` 策略与培养工坊。

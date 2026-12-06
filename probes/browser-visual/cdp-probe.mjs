@@ -1066,6 +1066,63 @@ try {
       if (await handle.screenshot(heroShot)) verdict.evidenceShots.push(heroShot);
     }
 
+    // 1b) Curated role preset picker guard: Hero chip visible in viewport, opens 6 executive items only, zero leaked internal/built-in presets, closes cleanly.
+    const seatGeo = await evaluate(`(() => {
+      const btn = document.querySelector('[data-company-preset-seat]');
+      if (!(btn instanceof HTMLElement)) return { present: false };
+      const r = btn.getBoundingClientRect();
+      btn.click();
+      return {
+        present: true,
+        width: r.width,
+        height: r.height,
+        inViewport: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight,
+        text: (btn.textContent ?? '').trim(),
+      };
+    })()`);
+    let menuSnapshot = { count: 0, items: [], leaked: [] };
+    if (seatGeo?.present) {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await sleep(100);
+        menuSnapshot = await evaluate(`(() => {
+          const items = [...document.querySelectorAll('[role="menuitem"]')].map(el => (el.textContent ?? '').trim());
+          const forbidden = /(?:Worker|质量环|标准模式|Standard mode|PTC|极简|Minimal mode|创造模式|Creator mode)/i;
+          const leaked = items.filter(t => forbidden.test(t));
+          return { count: items.length, items, leaked };
+        })()`);
+        if ((menuSnapshot?.count ?? 0) > 0) break;
+      }
+      await evaluate(`(() => {
+        const btn = document.querySelector('[data-company-preset-seat]');
+        if (btn instanceof HTMLElement && btn.getAttribute('aria-expanded') === 'true') {
+          btn.click();
+        }
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      })()`);
+      await sleep(150);
+    }
+    const afterCloseMenuCount = await evaluate(`document.querySelectorAll('[role="menuitem"]').length`);
+    layoutChecks.push({
+      surface: 'curated-preset-picker',
+      seatPresent: Boolean(seatGeo?.present),
+      inViewport: Boolean(seatGeo?.inViewport),
+      menuCount: menuSnapshot?.count ?? 0,
+      leaked: menuSnapshot?.leaked ?? [],
+      afterCloseMenuCount: typeof afterCloseMenuCount === 'number' ? afterCloseMenuCount : -1,
+    });
+    if (!seatGeo?.present || !seatGeo?.inViewport) {
+      layoutFailures.push(`curated-preset-picker: seat missing or clipped (${JSON.stringify(seatGeo)})`);
+    }
+    if ((menuSnapshot?.count ?? 0) !== 6) {
+      layoutFailures.push(`curated-preset-picker: expected 6 executive menu items, got ${String(menuSnapshot?.count ?? 0)} (${JSON.stringify(menuSnapshot?.items ?? [])})`);
+    }
+    if (Array.isArray(menuSnapshot?.leaked) && menuSnapshot.leaked.length > 0) {
+      layoutFailures.push(`curated-preset-picker: leaked forbidden presets ${JSON.stringify(menuSnapshot.leaked)}`);
+    }
+    if (afterCloseMenuCount !== 0) {
+      layoutFailures.push(`curated-preset-picker: menu did not close cleanly (remaining=${String(afterCloseMenuCount)})`);
+    }
+
     // 2) Phase A: Hero & HQ multi-viewport × dual-theme geometric assertions (plus right-sidebar-open Hero check)
     await setRightSidebar(false);
     for (const vp of viewports) {

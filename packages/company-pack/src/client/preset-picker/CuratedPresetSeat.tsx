@@ -1,0 +1,153 @@
+/**
+ * Hero agent-preset picker chip shadowed into `conversation.hero.agentPreset` (`priority: -1`).
+ *
+ * Uses DSH `Menu` and `Toast` primitives and renders only allowlisted options.
+ */
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  IconAgentPresetOutlineRegular,
+  IconChevronDownOutlineRegular,
+  IconWarningOutlineRegular,
+  Menu,
+  Toast,
+  type MenuEntry,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { COMPANY_NS } from '../locales.ts'
+import type { CuratedPresetSeatInjected, CuratedPresetSeatState } from './types.ts'
+
+const REFUSAL_HOLD_MS = 8000
+
+export type CuratedPresetSeatProps =
+  PropsRuntime<'conversation.hero.agentPreset'>
+  & PropsLocale<typeof COMPANY_NS>
+  & InjectFace<CuratedPresetSeatInjected>
+
+/** Render the curated preset picker chip on the new-session / blank-session hero row. */
+export function CuratedPresetSeat({
+  sessionId,
+  useSessionRetainInfo,
+  useCuratedPresetSeat,
+  load,
+  select,
+  dismissRefusal,
+  resolveDisplay,
+  t,
+}: CuratedPresetSeatProps): ReactNode {
+  const state = useCuratedPresetSeat(snapshot => snapshot)
+  const main = useSessionRetainInfo(info => (sessionId === undefined ? true : (info?.retainedBy.mainView ?? 0) > 0))
+  const [open, setOpen] = useState(false)
+  const toastSeq = useRef(0)
+  const [toast, setToast] = useState<{
+    readonly seq: number
+    readonly error: Exclude<CuratedPresetSeatState['error'], string | null>
+  } | null>(null)
+
+  useEffect(() => {
+    if (state.error !== null && typeof state.error === 'object') {
+      toastSeq.current += 1
+      setToast({ seq: toastSeq.current, error: state.error })
+    } else {
+      setToast(null)
+    }
+  }, [state.error])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    setOpen(false)
+  }, [state.options.length])
+
+  if (!main) return null
+
+  const currentHostRow = state.allById[state.current]
+  const currentDisplay = state.current === '' ? undefined : resolveDisplay(state.current, currentHostRow)
+  const label = currentDisplay?.name ?? state.current
+  const ready = state.options.length > 0 && state.current !== ''
+
+  const menuEntries: MenuEntry[] = []
+  let prevGroup: 'primary' | 'secondary' | undefined
+  for (const option of state.options) {
+    if (prevGroup !== undefined && option.group !== prevGroup) {
+      menuEntries.push({ type: 'separator', id: 'preset-picker-secondary-sep' })
+    }
+    prevGroup = option.group
+    const display = resolveDisplay(option.id, option)
+    menuEntries.push({
+      id: option.id,
+      label: (
+        <span className="wk-preset-menu-item">
+          <span className="wk-preset-menu-item-head">
+            {display.badge === undefined ? null : (
+              <span className="wk-role-badge" data-wk-role={option.id} aria-hidden="true">
+                {display.badge}
+              </span>
+            )}
+            <span className="wk-preset-menu-item-name">{display.name}</span>
+          </span>
+          <span className="wk-preset-menu-item-desc">
+            {display.description ?? t('presetPicker.noDescription')}
+          </span>
+        </span>
+      ),
+    })
+  }
+
+  return (
+    <>
+      {ready && (
+        <Menu
+          open={open && state.options.length > 0}
+          onClose={() => { setOpen(false) }}
+          items={menuEntries}
+          selectedId={state.current}
+          onSelect={(id) => {
+            setOpen(false)
+            void select(id)
+          }}
+          align="start"
+          portal
+          className="wk-preset-menu-anchor"
+          anchor={(
+            <button
+              type="button"
+              className="wk-preset-seat"
+              data-company-preset-seat=""
+              aria-haspopup="menu"
+              aria-expanded={open && state.options.length > 0}
+              title={(typeof state.error === 'object' ? state.error?.reason : state.error) ?? t('presetPicker.seatHint')}
+              disabled={state.busy || state.options.length === 0}
+              onClick={() => { setOpen(value => !value) }}
+            >
+              {currentDisplay?.badge === undefined
+                ? <IconAgentPresetOutlineRegular className="wk-preset-seat-icon" />
+                : (
+                  <span className="wk-role-badge" data-wk-role={state.current} aria-hidden="true">
+                    {currentDisplay.badge}
+                  </span>
+                )}
+              <span className="wk-preset-seat-label">{label}</span>
+              <IconChevronDownOutlineRegular className="wk-preset-seat-chevron" />
+            </button>
+          )}
+        />
+      )}
+      {toast !== null && (
+        <Toast
+          key={toast.seq}
+          text={t('presetPicker.switchRefused', {
+            name: resolveDisplay(toast.error.preset.id, toast.error.preset).name,
+            reason: toast.error.reason,
+          })}
+          icon={<IconWarningOutlineRegular />}
+          holdMs={REFUSAL_HOLD_MS}
+          anchor={document.querySelector<HTMLElement>('[data-composer-card]')}
+          onDone={() => { dismissRefusal(toast.error) }}
+        />
+      )}
+    </>
+  )
+}

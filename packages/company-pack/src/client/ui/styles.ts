@@ -2100,6 +2100,203 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
     padding: 0 16px 16px;
   }
 }
+
+/* 精选公司角色选择器（ui-slots priority: -1 遮蔽接管 conversation.hero.agentPreset / header / settings） */
+.wk-preset-menu-anchor {
+  min-width: 54px;
+  max-width: 100%;
+}
+.wk-preset-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: min(100%, 260px);
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wk-preset-seat:not(:disabled):hover,
+.wk-preset-seat[aria-expanded='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.wk-preset-seat:disabled {
+  cursor: default;
+  color: var(--dsw-alias-label-dimmed);
+}
+.wk-preset-seat-icon {
+  flex: none;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-preset-seat-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-preset-seat-chevron {
+  flex: none;
+  color: var(--dsw-alias-label-caption);
+}
+.wk-preset-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 300px;
+}
+.wk-preset-menu-item-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.wk-preset-menu-item-name {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.wk-preset-menu-item-desc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wk-preset-header-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  height: 22px;
+  padding: 0 4px 0 0;
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wk-preset-header-icon {
+  flex: none;
+  opacity: 0.7;
+}
+.wk-preset-header-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 540px) {
+  .wk-preset-header-label {
+    display: none;
+  }
+}
+.wk-preset-settings {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.wk-preset-settings-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-preset-settings-intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-preset-settings-error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-state-error-primary);
+  border-radius: var(--dsw-radius-sm);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-error-primary);
+  overflow-wrap: anywhere;
+}
+.wk-preset-settings-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dsw-alias-label-tertiary);
+}
+.wk-preset-settings-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.wk-preset-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  min-width: 0;
+}
+.wk-preset-settings-row.is-default {
+  border-color: var(--dsw-alias-brand-primary);
+}
+.wk-preset-settings-meta {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wk-preset-settings-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.wk-preset-settings-name {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.wk-preset-settings-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-preset-settings-action {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .wk-preset-settings-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wk-preset-settings-action {
+    align-self: flex-start;
+  }
+}
 `
 
 

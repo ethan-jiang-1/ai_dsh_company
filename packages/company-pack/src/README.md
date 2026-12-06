@@ -40,6 +40,7 @@
     - `session-chrome`（左侧会话按组织信号显形的悬停卡 + 总部入口菜单；培养已收归 HQ）、`company-hq`（960px 总部老板工作台：待拍板/重要事项置顶自动滤碎聊 + 6 高管墙 + 按需折叠示例 + 内嵌培养会话）；
     - `company-turn-tail`（R16 里程碑卡）、`signoff-card`、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
   - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`cultivation-actions|data|context-data`、`use-cultivation-board`。
+  - `preset-picker/` —— **精选角色选择器**：数据驱动（`CuratedPresetPickerConfig`）经 `ui-slots` `priority: -1` 遮蔽 `conversation.hero.agentPreset` 与 `conversation.session.header.actions`（`id: 'agent-preset'`），只展示 6 位高管并对白名单外既有会话只读回退；另含可按需启用的极简 `CuratedPresetSettingsSection`。
   - `startup/` —— 启动策略面：`StrategyPanel`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-store` 与选项数据（preset 挂载健康面住 `host/startup/preset-health.ts`）。
   Cordis 各槽仍各自等待声明并负责卸载/重装；构建走 tsdown client 半（产物 `lib/client.js`）。
 
@@ -49,7 +50,7 @@
 
 | # | 示范舞台 | 界面体验 | DSH 官方 API / 扩展槽 | 本仓源码入口 |
 |---|---|---|---|---|
-| 1 | 0s · Hero 与侧栏品牌 | 全站统一梦之队徽标与公司定制主标题（隐藏上游默认标语；`hero.options` 留白归还原生白纸起手） | `sidebar.brand.mark` + `sidebar.brand.name` + `conversation.hero.brand.mark` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`client/ui/styles.ts`](./client/ui/styles.ts) |
+| 1 | 0s · Hero、精选角色与品牌 | 全站统一徽标/标题，并以 `priority: -1` 遮蔽精选 6 高管角色选单；`hero.options` 留白归还原生白纸起手 | `sidebar.brand.*` + `conversation.hero.brand.mark` + `conversation.hero.agentPreset` + `header.actions` | [`client/ui/Brand.tsx`](./client/ui/Brand.tsx) · [`register-curated-preset-picker.ts`](./client/preset-picker/register-curated-preset-picker.ts) |
 | 2 | 10s · 主对话流 | `@ceo`/`@vp-eng`/`REQ-###`/`MR-###` 可点语义芯片，与 `@file`/`/cmd` 共存 | `uiConversation.userText.register` + `conversation.user.text.node` + `ReferenceChip` | [`client/ux/company-user-text.tsx`](./client/ux/company-user-text.tsx) |
 | 3 | 10s · 主对话流 | 轮询工具退 24px 流光轻行；委派与沟通升聚焦卡 | `tool.call.toolview` (`priority: -1`) + `DisclosureRow` + `TextShimmer` | [`client/ui/TeamToolCard.tsx`](./client/ui/TeamToolCard.tsx) · [`client/ui/DelegationCard.tsx`](./client/ui/DelegationCard.tsx) |
 | 4 | 10s · 主对话流 | 高管红线双签审批卡（`bash` 等其他审批 100% 透传） | `conversation.composer` chain (`priority: 0`) + `displayReason` | [`client/ux/signoff-card.tsx`](./client/ux/signoff-card.tsx) · [`host/commands/signoff-tool.ts`](./host/commands/signoff-tool.ts) |

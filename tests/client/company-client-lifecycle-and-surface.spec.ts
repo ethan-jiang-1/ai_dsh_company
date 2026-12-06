@@ -43,6 +43,8 @@ const FULL_COMPANY_ROSTER = bundleRoster(
 
 const CLOSED_ROSTER = FULL_COMPANY_ROSTER.closure(['dsh-company-pack'])
 
+const COEXIST_ROSTER = FULL_COMPANY_ROSTER.closure(['dsh-company-pack', '@deepseek-ai/dsh-client-ui-agent-preset', '@deepseek-ai/dsh-client-ui-settings-general'])
+
 const DISABLED_UPSTREAM_UI_PACKAGES = [
   '@deepseek-ai/dsh-client-ui-trajectory',
   '@deepseek-ai/dsh-client-ui-sidebar-terminal',
@@ -66,6 +68,11 @@ interface TabsLike {
 
 const clientTest = createClientTest({
   roster: CLOSED_ROSTER,
+  provide: { 'dsh-company-pack': companyClient },
+})
+
+const coexistClientTest = createClientTest({
+  roster: COEXIST_ROSTER,
   provide: { 'dsh-company-pack': companyClient },
 })
 
@@ -97,6 +104,8 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
         && ([...DELEGATION_TOOL_KEYS, ...TEAM_TOOL_KEYS, S1_TOOL_KEYS.signoff] as readonly string[]).includes(e.options.key),
     ).length,
     commandViews: countByKeys('conversation.chat.commandview', [...S1_TOOL_KEYS.commands]),
+    heroPresetSeat: slots.entries('conversation.hero.agentPreset').filter(e => e.locale === COMPANY_NS).length,
+    headerPresetLabel: slots.entries('conversation.session.header.actions').filter(e => e.locale === COMPANY_NS && e.options.id === 'agent-preset').length,
   }
 }
 
@@ -128,6 +137,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(beforeCounts.hqNav).toBe(1)
     expect(beforeCounts.hqMain).toBe(1)
     expect(beforeCounts.heroBrandMark).toBe(1)
+    expect(beforeCounts.heroPresetSeat).toBe(1)
+    expect(beforeCounts.headerPresetLabel).toBe(1)
     expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
     expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()
 
@@ -193,6 +204,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
         'sidebar.panellist': { kind: 'multi', scope: 'global' },
         'main': { kind: 'keyed', scope: 'global' },
         'conversation.chat.turnTail': { kind: 'multi', scope: 'global' },
+        'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
+        'conversation.session.header.actions': { kind: 'list', scope: 'session' },
+        'settings.section': { kind: 'list', scope: 'root' },
       },
     }, () => null)
 
@@ -215,6 +229,14 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
       session: { page: vi.fn() },
       workspaceFiles: { read: vi.fn().mockResolvedValue({ ok: true, value: { text: '', eof: true } }) },
       commands: { execute: vi.fn((_sid: string, cmd: string) => { executedCommands.push(cmd); return Promise.resolve({ ok: true }) }) },
+      agentPresets: {
+        list: vi.fn().mockResolvedValue({ ok: true, value: { presets: [] } }),
+        select: vi.fn().mockResolvedValue({ ok: true, value: 'ceo' }),
+      },
+      settings: {
+        update: vi.fn().mockResolvedValue({ ok: true, value: {} }),
+      },
+      $on: vi.fn(() => () => {}),
     }
     const fakeUiConversation = {
       userText: {
@@ -245,6 +267,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     root.provide('remote.session', fakeRemote.session as never)
     root.provide('remote.workspaceFiles', fakeRemote.workspaceFiles as never)
     root.provide('remote.commands', fakeRemote.commands as never)
+    const provideOptionalRemote = root as { provide(name: string, value: unknown): void }
+    provideOptionalRemote.provide('remote.agentPresets', fakeRemote.agentPresets)
+    provideOptionalRemote.provide('remote.settings', fakeRemote.settings)
     root.provide('uiConversation', fakeUiConversation as never)
     root.provide('uiWorkspace', { openSession: () => {}, startSession: () => {} } as never)
     root.provide('resources', fakeResources as never)
@@ -307,6 +332,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     // Re-provide sessions: subscribers restore cleanly with exact parity
     const sessionsFiber2 = await root.plugin(sessionsPlugin)
     expect(listSubscribers.size).toBe(initialSubscribers)
+    expect(realSlots.entries('conversation.hero.agentPreset').length).toBe(1)
+    expect(realSlots.entries('conversation.session.header.actions').filter(e => e.options.id === 'agent-preset').length).toBe(1)
 
     // 3) Verify trackReturnToMain stops calling disposed layout service
     const returnToMain = trackReturnToMain(root)
@@ -320,5 +347,46 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     await sessionsFiber2.dispose()
     await srFiber2.dispose()
     await root.fiber.dispose()
+  })
+
+  coexistClientTest('coexists with real upstream @deepseek-ai/dsh-client-ui-agent-preset via priority -1 shadowing and clean two-half HMR unload', async ({ mock, start }) => {
+    mock.load({
+      unary: {
+        'workspaceFiles/read': ok({ text: '', eof: true }),
+      },
+    })
+    const client = await start()
+
+    const loaderNames = [...client.ctx.loader.entries()].map(e => e.options.name)
+    expect(loaderNames).toContain('@deepseek-ai/dsh-client-ui-agent-preset')
+    expect(loaderNames).toContain('dsh-company-pack')
+
+    const slots = client.ctx.get('slots') as SlotsLike
+    const heroEntries = slots.entries('conversation.hero.agentPreset')
+    expect(heroEntries[0]?.locale, 'company hero preset chip must lead upstream at index 0').toBe(COMPANY_NS)
+    expect(heroEntries.some(e => e.locale !== COMPANY_NS)).toBe(true)
+
+    const headerAgentEntries = slots.entries('conversation.session.header.actions').filter(e => e.options.id === 'agent-preset')
+    expect(headerAgentEntries[0]?.locale, 'company header preset label must lead upstream id=agent-preset').toBe(COMPANY_NS)
+    expect(headerAgentEntries.some(e => e.locale !== COMPANY_NS)).toBe(true)
+
+    // ui-settings-general reads raw slots.entries('settings.section') for its nav rail; keep single upstream row without duplicate React key.
+    const settingsAgentEntries = slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')
+    expect(settingsAgentEntries).toHaveLength(1)
+    expect(settingsAgentEntries[0]?.locale).not.toBe(COMPANY_NS)
+
+    // Two-half HMR: unload company pack ONLY -> upstream ui-agent-preset remains active.
+    await client.unload('dsh-company-pack')
+    const countsAfterUnload = companySlotCounts(slots)
+    expect(countsAfterUnload.heroPresetSeat).toBe(0)
+    expect(countsAfterUnload.headerPresetLabel).toBe(0)
+    expect(slots.entries('conversation.hero.agentPreset').length).toBeGreaterThanOrEqual(1)
+    expect(slots.entries('conversation.session.header.actions').filter(e => e.options.id === 'agent-preset').length).toBeGreaterThanOrEqual(1)
+    expect(slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')).toHaveLength(1)
+
+    // Reload company pack -> priority -1 shadowing restores cleanly at index 0.
+    await client.ctx.plugin(companyClient)
+    expect(slots.entries('conversation.hero.agentPreset')[0]?.locale).toBe(COMPANY_NS)
+    expect(slots.entries('conversation.session.header.actions').filter(e => e.options.id === 'agent-preset')[0]?.locale).toBe(COMPANY_NS)
   })
 })

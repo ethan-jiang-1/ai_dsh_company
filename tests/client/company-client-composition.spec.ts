@@ -22,7 +22,7 @@ import { createClientTest } from '@deepseek-ai/dsh-client-test-runtime/assembly'
 import * as companyClient from '../../packages/company-pack/src/client/index.ts'
 import type { CompanyIdentityStore } from '../../packages/company-pack/src/client/data/company-identity.ts'
 import { HEARTBEAT_KEY } from '../../packages/company-pack/src/client/wiring/instance-guard.ts'
-import { en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
+import { COMPANY_NS, en as companyEn, zh as companyZh } from '../../packages/company-pack/src/client/locales.ts'
 import { DELEGATION_TOOL_KEYS } from '../../packages/company-pack/src/client/wiring/delegation-keys.ts'
 import { TEAM_TOOL_KEYS } from '../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
 import { S1_CLIENT_SURFACE_IDS, S1_TOOL_KEYS } from '../../packages/company-pack/src/client/ux/register-s1-ux.ts'
@@ -153,8 +153,10 @@ describe('company client apply through the whole-client tier', () => {
     // S3 全局 HQ 面板与左侧导航项注册
     expect((slots as SlotsRegistry).entries('sidebar.panellist').map(s => s.options.id)).toContain(COMPANY_HQ_PANEL_ID)
     expect((slots as SlotsRegistry).entries('main').map(s => s.options.key)).toContain(COMPANY_HQ_PANEL_ID)
-    // S4 turnTail 注册
+    // S4 turnTail & preset-picker 注册
     expect((slots as SlotsRegistry).entries('conversation.chat.turnTail').map(s => s.options.id)).toContain(COMPANY_TURN_TAIL_ID)
+    expect((slots as SlotsRegistry).entries('conversation.hero.agentPreset').filter(s => s.locale === COMPANY_NS)).toHaveLength(1)
+    expect((slots as SlotsRegistry).entries('conversation.session.header.actions').filter(s => s.locale === COMPANY_NS && s.options.id === 'agent-preset')).toHaveLength(1)
     const shortcuts = client.ctx.get('shortcuts') as {
       fixedCatalog?: { getSnapshot(): ReadonlyArray<{ id: string }> }
     } | undefined
@@ -195,6 +197,8 @@ describe('company client apply through the whole-client tier', () => {
     expect(slots.entries('main').map(s => s.options.key)).not.toContain(COMPANY_HQ_PANEL_ID)
     expect(slots.entries('conversation.chat.turnTail').map(s => s.options.id)).not.toContain(COMPANY_TURN_TAIL_ID)
     expect(slots.entries('conversation.hero.brand.mark').filter(s => s.locale === 'company')).toEqual([])
+    expect(slots.entries('conversation.hero.agentPreset').filter(s => s.locale === COMPANY_NS)).toEqual([])
+    expect(slots.entries('conversation.session.header.actions').filter(s => s.locale === COMPANY_NS && s.options.id === 'agent-preset')).toEqual([])
     // The guard's disposer is fiber-owned (ctx.effect): unload removes its heartbeat.
     const beats = JSON.parse(localStorage.getItem(HEARTBEATS) ?? '{}') as Record<string, number>
     expect(Object.keys(beats).filter(id => id.startsWith('tab-'))).toEqual([])
