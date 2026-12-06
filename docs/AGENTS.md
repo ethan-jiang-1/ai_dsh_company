@@ -4,7 +4,7 @@
 
 本文件是 `docs/` 的**分层规矩唯一家**：哪层放什么、**哪层不放什么**、写多长、写完了怎么更新。
 文档地图 = [docs/README.md](./README.md)；写作风格 = 根 [AGENTS.md](../AGENTS.md) 纪律表。
-依据 = [骨架对齐](../notes/implemented/process/2026-11-27-docs-16-file-standard-alignment.md) · [ADR 原生 SSOT](../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md) · [退役台账](../notes/implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md)。
+依据 = [骨架对齐](../notes/implemented/process/2026-11-27-docs-16-file-standard-alignment.md) · [skill 预算](../notes/implemented/process/2026-12-07-dev-skill-byte-budget.md) · [ADR 原生 SSOT](../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md) · [退役台账](../notes/implemented/simplification/2026-12-04-retire-decision-ledger-one-home.md)。
 **本文件管形状，不管事实**——现在时语义住各合同文件，本文件不复述。
 
 ## 一处事实一个家（顶层 5 文件 + 三分区）
@@ -28,7 +28,7 @@
 
 ## 长度：UTF-8 字节预算与反正文墙
 
-字节上限唯一源 = [`checks/gates/doc-budget.mjs`](../checks/gates/doc-budget.mjs) 的 `DOC_BYTE_BUDGETS`（本文件不复述数字），并禁止 `AGENTS.md` 与 `docs/**` 出现单行超过 350 字符的非表格/非代码块正文墙（按语义拆段或列表，不做句中硬折行）。
+字节上限唯一源 = [`doc-budget.mjs`](../checks/gates/doc-budget.mjs)（`DOC_BYTE_BUDGETS` 与 `SKILL_BYTE_CAP`），并禁 `AGENTS.md` 与 `docs/**` 出现单行超 350 字符的非表格/非代码块正文墙（按语义拆段或列表）。
 
 - **棘轮语义**：只降不升；上限长期高于内容 20% 由反向棘轮报红；`docs/`（除 `docs/reference/`）保留 ≥5% headroom。
 - **超限处置次序**：**① 搬**（内容属别层 → 迁走，原处留指针）→ **② 压**（确属本层但可更短）→ **③ 提额**（仅前两步不成立时，在 Note 论证）。

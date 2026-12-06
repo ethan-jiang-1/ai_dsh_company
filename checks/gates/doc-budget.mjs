@@ -1,6 +1,6 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 // 何时跑：pnpm verify（每次）；改动受预算管的文档或本门禁后跑 pnpm test:checks。
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // ── 2c. UTF-8 字节预算与反单行正文墙（2026-11-27 自物理行数切换为 UTF-8 字节）────
@@ -9,15 +9,19 @@ import { join } from 'node:path'
 // 规则：
 //   ① 按 `Buffer.byteLength(text, 'utf8')` 计费（`DOC_BYTE_BUDGETS`），保留 DSH ≥5% headroom
 //      （`docs/` 适用，`docs/reference/` 豁免）与 >20% 反向棘轮（防上限长期悬空）；
-//   ② `AGENTS.md` 与 `docs/**/*.md` 非代码块、非 GFM 表格的正文行不得超过 350 字符（按语义拆段/列表）。
+//   ② `AGENTS.md` 与 `docs/**/*.md` 非代码块、非 GFM 表格的正文行不得超过 350 字符（按语义拆段/列表）；
+//   ③ `.agents/skills/*/SKILL.md` 单篇开发 skill 字节上限 ≤ `SKILL_BYTE_CAP`（8192B），防流程 skill 膨胀稀释上下文。
 // ⚠ 注释里不复述当前字节数——实测值由每次跑出的 PASS 行给出。
 // 负例留证 2026-11-27（实地造红→还原→绿）：
 //   ① 临时调低 docs/guides/orient.md 字节上限 → `FAIL doc-budget: docs/guides/orient.md … 字节超上限 …`；还原 → 绿。
 //   ② 临时调高 docs/guides/orient.md 字节上限 >20% → `FAIL doc-budget: docs/guides/orient.md … 空置 >20%…`；还原 → 绿。
 //   ③ 临时在 docs/guides/orient.md 追加 380 字单行正文 → `FAIL doc-budget: docs/guides/orient.md:… 单行正文 380 字符超上限 350…`；还原 → 绿。
+// 负例留证 2026-12-07（实地造红→压缩→绿）：
+//   ④ 新增 `.agents/skills/*/SKILL.md` 8192B 上限后直跑 `pnpm verify` → `FAIL doc-budget: .agents/skills/close-out-definition/SKILL.md 12830B 超开发 skill 上限 8192B（删与 policy/docs 重复的细则，改为单跳链接）`；压缩去重后 → 绿。
 export const SLACK_FLOOR = 0.2
 export const HEADROOM_FLOOR = 0.05
 export const MAX_PROSE_LINE_CHARS = 350
+export const SKILL_BYTE_CAP = 8192
 
 export const DOC_BYTE_BUDGETS = [
   ['notes/AGENTS.md', 1024],
@@ -93,7 +97,14 @@ export function proseWallHits(text, maxChars = MAX_PROSE_LINE_CHARS) {
   return hits
 }
 
-export function run({ root, ok, fail, budgets = DOC_BYTE_BUDGETS }) {
+export function run({
+  root,
+  ok,
+  fail,
+  budgets = DOC_BYTE_BUDGETS,
+  checkSkills = budgets === DOC_BYTE_BUDGETS,
+  skillCap = SKILL_BYTE_CAP,
+}) {
   for (const [rel, cap] of budgets) {
     if (!existsSync(join(root, rel))) {
       fail('doc-budget', `${rel} 不在盘上——受预算管的常驻文档不许消失（内容该搬去哪就搬，文件本身留着）`)
@@ -115,6 +126,39 @@ export function run({ root, ok, fail, budgets = DOC_BYTE_BUDGETS }) {
       fail('doc-budget', `${rel} ${String(bytes)}B 只占上限 ${String(cap)}B 的 ${String(Math.round((bytes / cap) * 100))}%（空置 >${String(Math.round(SLACK_FLOOR * 100))}%：按现行内容下调上限，或 Note 论证保留）`)
     } else if (walls.length === 0) {
       ok(`doc-budget ${rel} (${String(bytes)}/${String(cap)}B)`)
+    }
+  }
+
+  if (checkSkills) {
+    const skillsDir = join(root, '.agents/skills')
+    if (!existsSync(skillsDir)) {
+      fail('doc-budget', '.agents/skills 不在盘上——开发 skill 目录缺失')
+      return
+    }
+    const skillDirs = readdirSync(skillsDir, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+      .sort()
+    const skillFiles = skillDirs
+      .map(name => `.agents/skills/${name}/SKILL.md`)
+      .filter(rel => existsSync(join(root, rel)))
+    if (skillFiles.length === 0) {
+      fail('doc-budget', '.agents/skills/ 未扫到任何 SKILL.md（空集不是通过）')
+      return
+    }
+    let maxBytes = 0
+    let maxRel = ''
+    let skillFailed = false
+    for (const rel of skillFiles) {
+      const bytes = Buffer.byteLength(readFileSync(join(root, rel), 'utf8'), 'utf8')
+      if (bytes > maxBytes) { maxBytes = bytes; maxRel = rel }
+      if (bytes > skillCap) {
+        skillFailed = true
+        fail('doc-budget', `${rel} ${String(bytes)}B 超开发 skill 上限 ${String(skillCap)}B（删与 policy/docs 重复的细则，改为单跳链接）`)
+      }
+    }
+    if (!skillFailed) {
+      ok(`doc-budget .agents/skills ×${String(skillFiles.length)}（最大 ${maxRel} ${String(maxBytes)}/${String(skillCap)}B）`)
     }
   }
 }

@@ -52,7 +52,12 @@ describe('包源指纹（release 与 dev 缓存共用）', () => {
       expect(devBuildFingerprint(dir, { vendorSha: 'b'.repeat(40), lockfilePath: undefined })).not.toBe(base)
       const lock = join(dir, 'pnpm-lock.yaml')
       writeFileSync(lock, 'lockfileVersion: 9\n')
-      expect(devBuildFingerprint(dir, { vendorSha: 'a'.repeat(40), lockfilePath: lock })).not.toBe(base)
+      const withLock = devBuildFingerprint(dir, { vendorSha: 'a'.repeat(40), lockfilePath: lock })
+      expect(withLock).not.toBe(base)
+      const withPipeA = devBuildFingerprint(dir, { vendorSha: 'a'.repeat(40), lockfilePath: lock, pipelineFingerprint: '1'.repeat(64) })
+      const withPipeB = devBuildFingerprint(dir, { vendorSha: 'a'.repeat(40), lockfilePath: lock, pipelineFingerprint: '2'.repeat(64) })
+      expect(withPipeA).not.toBe(withLock)
+      expect(withPipeB).not.toBe(withPipeA)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 

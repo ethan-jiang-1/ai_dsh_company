@@ -27,5 +27,6 @@ describe('company-pack prepack 与裸 publish 守护', () => {
     expect(guard).toContain("'lib/types/client/index.d.ts'")
     expect(guard).toContain("'lib/types/host/cultivation/cultivation.d.ts'")
     expect(guard).toContain('DSH_SANITIZED_PUBLISH')
+    expect(guard).toContain('DSH_SANITIZED_PACK')
   })
 })

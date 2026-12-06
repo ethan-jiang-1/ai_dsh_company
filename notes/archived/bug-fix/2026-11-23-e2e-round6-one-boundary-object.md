@@ -1,6 +1,7 @@
 # Agent Note: E2E 第六轮：一个边界对象 / 跨源身份 / 可证伪的启发式 / 标点也是 i18n
 
 Status: implemented
+Archived: 2026-12-07
 
 > Owns: `packages/company-pack/src/lib/presence/attention.ts`
 > Pin: `tests/client/wiring/attention.spec.ts`

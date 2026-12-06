@@ -16,3 +16,4 @@
 | [2026-11-30-inventory.tsv](2026-11-30-inventory.tsv) | 迁移输入：355 篇 Note + 2 个 pin 人审 JSON 的旧坐标清单 | 2026-11-30 |
 | [2026-11-30-classes.tsv](2026-11-30-classes.tsv) | 迁移输入：逐篇 class 分类与置信度（六类闭集） | 2026-11-30 |
 | [2026-11-30-migrate.mjs](2026-11-30-migrate.mjs) | 一次性迁移脚本（冻结记录，勿重跑）：头部/章节归一、无损保留旧元数据、链接重算、封存前处理 | 2026-11-30 |
+| [2026-12-07-post-dsh-022-audit.md](2026-12-07-post-dsh-022-audit.md) | DSH 0.2.2 升级后体检清扫：66 篇 `notes:drift` 四分处置，归档封存 3 篇已吸收/横扫 Note 并退役 `harvest-probe.mjs` | 2026-12-07 |

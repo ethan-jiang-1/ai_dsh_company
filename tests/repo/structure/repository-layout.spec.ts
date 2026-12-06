@@ -19,10 +19,10 @@ const scene = (path: string) => mkdirSync(join(root, 'snapshots', path), { recur
 
 describe('maintenance entry discovery', () => {
   it('finds nested active and archived entrypoints but excludes implementations and aliases', () => {
-    for (const name of ['checks/run-gates.mjs', 'checks/lanes/preset.entry.mjs', 'probes/team/recovery-probe.mjs', 'tools/archive/harvest-probe.mjs']) script(name)
+    for (const name of ['checks/run-gates.mjs', 'checks/lanes/preset.entry.mjs', 'probes/team/recovery-probe.mjs', 'tools/archive/candidate-scan-eval.mjs']) script(name)
     for (const name of ['tools/lib/private.mjs', 'tools/drivers/browser.mjs', '.cache/ignored.mjs']) script(name, '')
     symlinkSync('checks/lanes/preset.entry.mjs', join(root, 'checks/preset.entry.mjs'))
-    expect(scriptEntries(root)).toEqual(['checks/lanes/preset.entry.mjs', 'checks/run-gates.mjs', 'probes/team/recovery-probe.mjs', 'tools/archive/harvest-probe.mjs'])
+    expect(scriptEntries(root)).toEqual(['checks/lanes/preset.entry.mjs', 'checks/run-gates.mjs', 'probes/team/recovery-probe.mjs', 'tools/archive/candidate-scan-eval.mjs'])
   })
 
   it('rejects bad trigger, lifecycle and fixed-port fields at nested depth', () => {

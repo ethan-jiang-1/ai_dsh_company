@@ -4,7 +4,7 @@
 #   VP-Eng 的 worker 会带 workflow、subagent 行、control，可在 depth 2 内继续生。worker 本应是
 #   “受限执行组合”：按 brief 做单件活、只回证据、不再委派。
 #
-# 形态：leaf 工具面（fs/bash/web/todo/compaction），**没有** subagent/team/workflow/control/
+# 形态：leaf 工具面（fs/web/todo/compaction，无 shell），**没有** subagent/team/workflow/control/
 #   ask-user/present/goal/schedule/agent-instructions。能力是“缺行”表达的，不是 persona 说“别委派”。
 #   后续 profile（worker-researcher / worker-orchestrator）是独立 preset，不在本文件里加开关。
 

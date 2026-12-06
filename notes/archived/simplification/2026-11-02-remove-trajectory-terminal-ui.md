@@ -1,6 +1,7 @@
 # Agent Note: 去掉 Trajectory 页签与右侧栏 New terminal：pack 层禁两行
 
 Status: implemented
+Archived: 2026-12-07
 
 > Owns: `packages/company-pack/cordis.patch.yml`
 > Pin: `tests/ui/ui-surface.spec.ts`

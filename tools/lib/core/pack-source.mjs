@@ -46,16 +46,22 @@ export function sourceFingerprint(packDir) {
 }
 
 /**
- * dev 构建缓存的复合指纹：包源 ⊕ vendor pin ⊕ 根 lockfile。
- * 后两者让「基座升 pin / 依赖变化但包源没动」也触发重建，避免拿旧产物冒充新环境。
+ * dev 构建缓存的复合指纹：包源 ⊕ vendor pin ⊕ 根 lockfile（⊕ 可选发布清洗管线指纹）。
+ * 后三者让「基座升 pin / 依赖变化 / sanitizer 规则变动但包源没动」也触发重建，避免拿旧产物冒充新环境。
+ * @param {string} packDir
+ * @param {{ vendorSha?: string | undefined, lockfilePath?: string | undefined, pipelineFingerprint?: string | undefined }} options
  */
-export function devBuildFingerprint(packDir, { vendorSha, lockfilePath }) {
+export function devBuildFingerprint(packDir, { vendorSha, lockfilePath, pipelineFingerprint } = {}) {
   const hash = createHash('sha256')
   hash.update(sourceFingerprint(packDir))
   hash.update('\0')
   hash.update(typeof vendorSha === 'string' && vendorSha !== '' ? vendorSha : 'unknown')
   hash.update('\0')
   if (typeof lockfilePath === 'string' && existsSync(lockfilePath)) hash.update(readFileSync(lockfilePath))
+  if (typeof pipelineFingerprint === 'string' && pipelineFingerprint !== '') {
+    hash.update('\0')
+    hash.update(pipelineFingerprint)
+  }
   return hash.digest('hex')
 }
 

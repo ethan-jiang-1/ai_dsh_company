@@ -66,11 +66,16 @@ describe('dev 启动器安装规划（dev/产品路径 parity）', () => {
     expect(plan.steps.find(step => step.kind === 'install')?.spec).toBe('file:/tmp/a.tgz')
   })
 
-  it('dev 启动器默认路径包含 pack + plugin add file:（门禁同判据）', () => {
+  it('dev 启动器默认路径包含 pack + sanitize + plugin add file:（门禁同判据）', () => {
     const launcher = readFileSync(join(ROOT, 'tools/dev/company.mjs'), 'utf8')
     expect(launcher, '缺 npm pack').toMatch(/npm'\s*,\s*\['pack'/)
+    expect(launcher, '缺 repackSanitizedTarball（dev 与 release 打包面必须同形）').toContain('repackSanitizedTarball(')
+    expect(launcher, 'dev 缓存指纹须纳入 releasePipelineFingerprint（防改 sanitizer 命中旧缓存）').toContain('releasePipelineFingerprint(')
     expect(launcher, '缺 plugin add file:').toMatch(/'plugin', '--profile', 'company', 'add'/)
     expect(launcher, '默认模式必须从 resolveDevMode 来').toContain('resolveDevMode(args)')
+    for (const caller of ['tools/release/export-dist.mjs', 'checks/lanes/release.entry.mjs']) {
+      expect(readFileSync(join(ROOT, caller), 'utf8'), `${caller} 须共用 repackSanitizedTarball`).toContain('repackSanitizedTarball(')
+    }
   })
 })
 

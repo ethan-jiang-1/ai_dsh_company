@@ -561,8 +561,17 @@ describe('company client apply through the whole-client tier', () => {
           try { (injected.openFinal as ((sid: string, p: string) => void) | undefined)?.(sessionId, 'final.md') } catch { /* ok */ }
           // Exercise company-data-plane cultivationActions, contextWiring, and live zh/en currentLanguage
           try { (injected.cultivationActions as ((sid: string) => unknown) | undefined)?.(sessionId) } catch { /* ok */ }
-          try { (injected.followEvents as ((sid: string, sig: AbortSignal) => unknown) | undefined)?.(sessionId, new AbortController().signal) } catch { /* ok */ }
-          try { (injected.contextSources as ((sid: string) => { listMessages?: (sig: AbortSignal) => Promise<unknown> }) | undefined)?.(sessionId)?.listMessages?.(new AbortController().signal).catch(() => {}) } catch { /* ok */ }
+          try {
+            const followCtrl = new AbortController()
+            ;(injected.followEvents as ((sid: string, sig: AbortSignal) => unknown) | undefined)?.(sessionId, followCtrl.signal)
+            followCtrl.abort()
+          } catch { /* ok */ }
+          try {
+            const msgCtrl = new AbortController()
+            const pending = (injected.contextSources as ((sid: string) => { listMessages?: (sig: AbortSignal) => Promise<unknown> }) | undefined)?.(sessionId)?.listMessages?.(msgCtrl.signal)
+            msgCtrl.abort()
+            await pending?.catch(() => {})
+          } catch { /* ok */ }
           const openContextFn = injected.openContext as ((sid: string, ctx: unknown) => Promise<{ ok: boolean; problem?: string }>) | undefined
           if (openContextFn !== undefined) {
             const localeWithSetter = locale as { setLocale?: (next: string) => void }
@@ -684,7 +693,9 @@ describe('company client apply through the whole-client tier', () => {
             for await (const _frame of resourcesSvc.open(addr, ctrl.signal)) {
               break
             }
-          } catch { /* ok */ }
+          } catch { /* ok */ } finally {
+            ctrl.abort()
+          }
         }
       }
     } finally {

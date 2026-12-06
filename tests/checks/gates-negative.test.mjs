@@ -346,6 +346,29 @@ const mutateOrFail = (label, path, transform) => {
     const tblOk = tblMsgs.every(m => !m.startsWith('FAIL'))
     if (!tblOk) failures += 1
     console.log(`${tblOk ? 'PASS' : 'FAIL'} doc-budget：表格与代码块超宽不误伤 → 绿`)
+
+    // 开发 skill 字节上限（2026-12-07）：合法绿、超上限红、目录缺失/空目录 fail-closed。
+    const missingSkillMsgs = []
+    docBudget.run({ root, budgets: [], checkSkills: true, skillCap: 200, ok: m => missingSkillMsgs.push(`OK ${m}`), fail: (n, m) => missingSkillMsgs.push(`FAIL ${n}: ${m}`) })
+    report('doc-budget：缺 .agents/skills 报缺失不崩 → 红', missingSkillMsgs, '.agents/skills 不在盘上')
+
+    mkdirSync(join(root, '.agents/skills'), { recursive: true })
+    const emptySkillMsgs = []
+    docBudget.run({ root, budgets: [], checkSkills: true, skillCap: 200, ok: m => emptySkillMsgs.push(`OK ${m}`), fail: (n, m) => emptySkillMsgs.push(`FAIL ${n}: ${m}`) })
+    report('doc-budget：空 .agents/skills 不假绿 → 红', emptySkillMsgs, '未扫到任何 SKILL.md')
+
+    mkdirSync(join(root, '.agents/skills/demo'), { recursive: true })
+    writeFileSync(join(root, '.agents/skills/demo/SKILL.md'), 'a'.repeat(120))
+    const okSkillMsgs = []
+    docBudget.run({ root, budgets: [], checkSkills: true, skillCap: 200, ok: m => okSkillMsgs.push(`OK ${m}`), fail: (n, m) => okSkillMsgs.push(`FAIL ${n}: ${m}`) })
+    const okSkillPass = okSkillMsgs.some(m => m.startsWith('OK doc-budget .agents/skills')) && okSkillMsgs.every(m => !m.startsWith('FAIL'))
+    if (!okSkillPass) failures += 1
+    console.log(`${okSkillPass ? 'PASS' : 'FAIL'} doc-budget：开发 skill 在上限内 → 绿`)
+
+    writeFileSync(join(root, '.agents/skills/demo/SKILL.md'), 'a'.repeat(250))
+    const overSkillMsgs = []
+    docBudget.run({ root, budgets: [], checkSkills: true, skillCap: 200, ok: m => overSkillMsgs.push(`OK ${m}`), fail: (n, m) => overSkillMsgs.push(`FAIL ${n}: ${m}`) })
+    report('doc-budget：开发 skill 超上限 → 红', overSkillMsgs, '超开发 skill 上限')
   } finally { rmSync(root, { recursive: true, force: true }) }
 }
 
@@ -474,6 +497,24 @@ const mutateOrFail = (label, path, transform) => {
   const blockedOk = pubBlocked.status !== 0 && (pubBlocked.stderr ?? '').includes('禁止在源码包目录直接')
   if (!blockedOk) failures += 1
   console.log(`${blockedOk ? 'PASS' : 'FAIL'} prepack-check：裸 publish 硬拒 → 红`)
+
+  const rawPackWarn = spawnSync(process.execPath, [join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs')], {
+    cwd: ROOT,
+    env: { ...process.env, DSH_SANITIZED_PACK: '' },
+    encoding: 'utf8',
+  })
+  const rawPackWarnOk = rawPackWarn.status === 0 && (rawPackWarn.stderr ?? '').includes('未清洗原始包')
+  if (!rawPackWarnOk) failures += 1
+  console.log(`${rawPackWarnOk ? 'PASS' : 'FAIL'} prepack-check：裸 pack 显式告警 → stderr 提示`)
+
+  const sanitizedPackQuiet = spawnSync(process.execPath, [join(ROOT, 'packages/company-pack/scripts/prepack-check.mjs')], {
+    cwd: ROOT,
+    env: { ...process.env, DSH_SANITIZED_PACK: '1' },
+    encoding: 'utf8',
+  })
+  const sanitizedPackQuietOk = sanitizedPackQuiet.status === 0 && (sanitizedPackQuiet.stderr ?? '').trim() === ''
+  if (!sanitizedPackQuietOk) failures += 1
+  console.log(`${sanitizedPackQuietOk ? 'PASS' : 'FAIL'} prepack-check：DSH_SANITIZED_PACK=1 静默放行 → 绿`)
 
     const expectedHome = `${ROOT.replace(/\/$/, '')}/runtime/harness-home`
     for (const shell of ['bash', 'zsh']) {

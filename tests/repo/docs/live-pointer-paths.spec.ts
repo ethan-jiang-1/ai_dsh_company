@@ -101,7 +101,7 @@ describe('live 指针：tests/*.spec.ts 字面量必须现行', () => {
   })
 
   it('ui-trajectory Note 的验证命令指到现行 spec（BUG-188）', () => {
-    const note = readFileSync(join(ROOT, 'notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md'), 'utf8')
+    const note = readFileSync(join(ROOT, 'notes/archived/simplification/2026-11-02-remove-trajectory-terminal-ui.md'), 'utf8')
     expect(note).toContain('tests/ui/ui-surface.spec.ts')
     expect(note).not.toContain('tests/host/ui-surface.spec.ts')
     expect(isRepoFile('tests/ui/ui-surface.spec.ts')).toBe(true)

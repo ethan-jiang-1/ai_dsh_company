@@ -25,7 +25,7 @@
 # 已知预期悬空（非缺陷）：被 disabled 的出厂 UI 行若被其他上游伴随行 inject，preset-smoke 按 cordis.patch.yml disabled 行
 # 单源分类输出 INFO（不报 WARN），运行态静默无报错、无用户可见残缺。
 # 不用 developerTools 开关：它连带代码差异/交互预览与 built-in ptc/minimal，且是每用户设置。
-# 历史决策 Note = notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md（仓库内，不随包）；
+# 历史决策 Note = notes/archived/simplification/2026-11-02-remove-trajectory-terminal-ui.md（仓库内，不随包）；
 # V6.5 Slice 1 Note = notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md（仓库内，不随包）。
 - id: ui-trajectory
   name: '@deepseek-ai/dsh-client-ui-trajectory'

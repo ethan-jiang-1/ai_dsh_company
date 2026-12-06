@@ -5,11 +5,12 @@
 //
 // 为什么：tarball 是仓库树的子集，dev 字节/元数据/文本/未声明依赖会一起漏进安装面。仓库内
 // `pnpm test`/`verify` 证明不了安装形态；本脚本对 `_dist` 的 tarball 解包后用同一套判据判。
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { checkShippedPackage, freshnessProblem, staleFlagProblem } from '../lib/release/shipped-shape.mjs'
+import { checkShippedPackage, freshnessProblem, sanitizePackage, staleFlagProblem } from '../lib/release/shipped-shape.mjs'
 import { releasePipelineFingerprint, sourceFingerprint } from '../lib/core/pack-source.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -33,6 +34,51 @@ export function extractTarball(tarball, destination) {
   mkdirSync(destination, { recursive: true })
   execFileSync('tar', ['-xzf', tarball, '-C', destination])
   return join(destination, 'package')
+}
+
+/**
+ * 将源目录 `npm pack` 产出的原始 tarball 经 `sanitizePackage` 清洗后重打包并校验 shipped 形状。
+ * export-dist、tools/dev/company.mjs 与 release.entry 共用单一实现，消除 dev/release 双形态漂移。
+ */
+export function repackSanitizedTarball({
+  rawTarball,
+  outDir,
+  shippedReadme,
+  npmCacheDir,
+  env = process.env,
+}) {
+  if (!existsSync(shippedReadme)) {
+    throw new Error(`缺 ${shippedReadme}；无法生成清洗后的 shipped tarball`)
+  }
+  const staging = mkdtempSync(join(tmpdir(), 'dsh-sanitize-pack-'))
+  try {
+    const unpacked = extractTarball(rawTarball, join(staging, 'unpacked'))
+    sanitizePackage({ dir: unpacked, shippedReadme })
+    const packedDir = join(staging, 'packed')
+    mkdirSync(packedDir, { recursive: true })
+    const cacheDir = npmCacheDir ?? join(staging, 'npm-cache')
+    const repacked = spawnSync(
+      'npm',
+      ['pack', '--pack-destination', packedDir, '--cache', cacheDir, '--ignore-scripts'],
+      { cwd: unpacked, env, encoding: 'utf8' },
+    )
+    const tarballName = (repacked.stdout ?? '').trim().split('\n').filter(Boolean).pop()
+    if (repacked.status !== 0 || !tarballName) {
+      throw new Error(`sanitized npm pack 失败（exit ${String(repacked.status)}）：${(repacked.stderr ?? '').trim().slice(-400)}`)
+    }
+    const stagedTarball = join(packedDir, tarballName)
+    const shape = readTarball(stagedTarball)
+    const problems = checkShippedPackage(shape)
+    if (problems.length > 0) {
+      throw new Error(`shipped-shape 校验未通过（${String(problems.length)} 条）：${problems.slice(0, 3).join('；')}`)
+    }
+    mkdirSync(outDir, { recursive: true })
+    const tarballPath = join(outDir, tarballName)
+    copyFileSync(stagedTarball, tarballPath)
+    return { tarballPath, tarballName, shape }
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

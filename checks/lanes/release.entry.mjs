@@ -16,6 +16,7 @@ import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
 import { plainNodeEnv, releaseProcesses } from '../../tools/drivers/release-process.mjs'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
+import { repackSanitizedTarball } from '../../tools/release/shipped-shape.mjs'
 
 const KEEP = process.argv.includes('--keep')
 const valueOf = flag => {
@@ -117,14 +118,27 @@ try {
     const tsdownRun = join(dirname(createRequire(join(ROOT, 'package.json')).resolve('tsdown/package.json')), 'dist/run.mjs')
     await run(process.execPath, [tsdownRun], { cwd: PACK_DIR })
 
-    console.log('② npm pack')
+    console.log('② npm pack + sanitize')
     const packTmp = join(home, 'tmp/release-pack')
+    const rawTmp = join(packTmp, '.raw')
     rmSync(packTmp, { recursive: true, force: true })
-    mkdirSync(packTmp, { recursive: true })
-    const packed = await run('npm', ['pack', '--pack-destination', packTmp], { cwd: PACK_DIR })
-    tarball = join(packTmp, packed.trim().split('\n').filter(Boolean).at(-1) ?? '')
-    if (!statSync(tarball).isFile()) throw new Error(`npm pack 没产出 tarball（${tarball}）`)
-    console.log(`  tarball：${tarball.split('/').pop()}（${Math.round(statSync(tarball).size / 1024)} KB）`)
+    mkdirSync(rawTmp, { recursive: true })
+    const packed = await run('npm', ['pack', '--pack-destination', rawTmp], {
+      cwd: PACK_DIR,
+      env: { ...env, DSH_SANITIZED_PACK: '1' },
+    })
+    const rawTarball = join(rawTmp, packed.trim().split('\n').filter(Boolean).at(-1) ?? '')
+    if (!statSync(rawTarball).isFile()) throw new Error(`npm pack 没产出 tarball（${rawTarball}）`)
+    const repacked = repackSanitizedTarball({
+      rawTarball,
+      outDir: packTmp,
+      shippedReadme: join(PACK_DIR, 'README.shipped.md'),
+      npmCacheDir: join(home, 'tmp/npm-cache'),
+      env,
+    })
+    rmSync(rawTmp, { recursive: true, force: true })
+    tarball = repacked.tarballPath
+    console.log(`  tarball（sanitized）：${tarball.split('/').pop()}（${Math.round(statSync(tarball).size / 1024)} KB；${String(repacked.shape.entries.length)} entries）`)
   }
 
   console.log(`③ 官方初始化干净 profile（${PROFILE}）`)

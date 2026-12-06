@@ -5,7 +5,7 @@
 //
 // 为什么必须有它（R1 实证）：preset 的失败发生在"**会话创建时挂载**"——Loader 用每行的 config
 // 校验插件 schema，任一必填字段缺失就让整个 preset 挂载失败（agent-preset/invalid）。
-// 而 roster 扫描（discoverPresets）只解析 YAML + 解析包名，`--dump-config` 只打印 profile 树，
+// 而 roster 列表（agentPresets/list）只解析 YAML + 解析包名，`--dump-config` 只打印 profile 树，
 // 两者都看不到 config 校验；**UI 还会把错误吞掉**（"新建会话点了没反应"）。
 // 所以唯一能上线前抓住它的手段是：走真入口路径（web RPC session/create）挂一次。
 //

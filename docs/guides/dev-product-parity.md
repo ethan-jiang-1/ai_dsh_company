@@ -6,8 +6,8 @@
 
 ## 一句话
 
-`pnpm company` 默认走用户侧同形安装：`tsc + tsdown → npm pack → dsh plugin --profile company add file:<tgz>
-→ exec dsh --profile company`。`--link` 是显式的快速通道（改 `presets/**` 即刻生效），不是默认。
+`pnpm company` 默认走用户侧同形安装：`tsc + tsdown → npm pack + sanitize → dsh plugin --profile company add file:<tgz>
+→ exec dsh --profile company`。`--link` 为显式快速通道（改 `presets/**` 即刻生效），非默认。
 差异只允许落在调试必需项上，并且必须在下表里；**表外新差异 = 门禁红**（`dev-product-parity`）。
 
 ## 同形机制（不接受 dev 特例）

@@ -52,7 +52,7 @@
 | isolation-matrix | classic | weekly | 配置组合 | example | 2 |
 | ui-scene | browser | weekly | client UI | example | 15 |
 | channel-matrix | classic | 手动（要真实全局 dsh + 网络 + 已导出 _dist；发布前手动跑 --channel all） | 配置组合 | example | 1 |
-| release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 14 |
+| release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 15 |
 | probe | model | 手动（真模型连通档（~6s；仅验挂载/回话/人格），按角色/preset 改动触发） | 模型可见文本 | example | 7 |
 | delegation | model | 手动（真模型 1 条 prompt（升 pin 或委托边界改动时）） | 工具定义 | example | 5 |
 | behavior-eval | model | 手动（真模型 ~$1–3/repeat=3（--mock 支持无 key 闭环）；按行为判据/preset 职责/delegation 改动验收触发） | Agent行为合规 | model | 6 |

@@ -274,7 +274,7 @@
 | 260 | 2026-11-18 | tests/host/ledger/catalog.spec.ts:266 |
 | 261 | 2026-11-18 | tests/repo/release/shipped-shape.spec.ts:300 |
 | 262 | 2026-11-18 | tests/repo/release/shipped-shape.spec.ts:346 |
-| 263 | 2026-11-19 | tests/repo/release/shipped-shape.spec.ts:673；tests/repo/structure/pack-source.spec.ts:69 |
+| 263 | 2026-11-19 | tests/repo/release/shipped-shape.spec.ts:673；tests/repo/structure/pack-source.spec.ts:74 |
 | 264 | 2026-11-19 | tests/repo/release/shipped-shape.spec.ts:740 |
 | 265 | 2026-11-19 | tests/repo/release/shipped-shape.spec.ts:699；tests/tools/content-contract.spec.ts:47 |
 | 266 | 2026-11-19 | tests/tools/content-contract.spec.ts:92 |
@@ -434,7 +434,7 @@
 | 421 | 2026-11-28 | tests/host/commands/delivery-command.spec.ts:369；tests/host/commands/prd-gate.spec.ts:246 |
 | 422 | 2026-11-28 | tests/checks/audit-scripts.test.mjs:33；tests/tools/authorship.spec.ts:154；tests/tools/deliverables-audit.spec.ts:641 |
 | 423 | 2026-11-28 | tests/session/session-diagnose.spec.ts:171 |
-| 424 | 2026-11-28 | tests/repo/release/dev-install.spec.ts:136 |
+| 424 | 2026-11-28 | tests/repo/release/dev-install.spec.ts:141 |
 | 425 | 2026-12-01 | tests/presets/network-channel.spec.ts:117；tests/presets/network-channel.spec.ts:121；tests/presets/network-channel.spec.ts:135；tests/presets/network-channel.spec.ts:150 |
 | 426 | 2026-12-01 | tests/presets/network-channel.spec.ts:183 |
 | 427 | 2026-12-01 | tests/presets/network-channel.spec.ts:166 |

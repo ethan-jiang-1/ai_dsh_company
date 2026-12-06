@@ -38,7 +38,7 @@
 ```sh
 git submodule update --init && corepack enable pnpm && pnpm install  # 引导详单见 bootstrap.md
 source tools/dev/env.sh                # 双 home 兜底 + 裸 dsh 拦截 + pre-push 接线
-pnpm bundle:init && pnpm run setup     # 建 dev .dsh-company/ + 构建 vendor 与 pack（setup 须带 run）
+pnpm bundle:init && pnpm run setup     # 建 dev .dsh-company/ + 构建 vendor 与 pack（setup 须带 run；全量当前仅认证 macOS）
 source tools/dev/env.sh && pnpm window --detach # dev 观察窗（READY 即 URL；--stop 停窗）
 pnpm verify && pnpm test
 pnpm typecheck                         # pack + tests/{client,host,lib,content,repo,contract,tools,session,evidence,ui,presets}

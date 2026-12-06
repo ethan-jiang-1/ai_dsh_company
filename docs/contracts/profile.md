@@ -5,7 +5,7 @@
 > [packages/company-pack/cordis.patch.yml](../../packages/company-pack/cordis.patch.yml)。
 > 插件只读内容 = [content/](../../packages/company-pack/content)；公司状态 = `<workspace>/.dsh-company/`。
 > 设计依据 = [architecture](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6 · [v3 原生入口](../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) ·
-> [启动策略](../../notes/implemented/feature/2026-11-12-startup-settings.md) · [移除终端轨迹 UI](../../notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md) · [Layer 0 净化](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md)。
+> [启动策略](../../notes/implemented/feature/2026-11-12-startup-settings.md) · [Layer 0 净化](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md)。
 
 ## 安装形状
 

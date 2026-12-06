@@ -1,6 +1,7 @@
 # Agent Note: 回归扫缺陷收口：任务板合并 / symlink 穿透 / 持久化 warnings / lease
 
 Status: implemented
+Archived: 2026-12-07
 
 > Owns: `packages/company-pack/src/host/fs/safe-file.ts`
 > Pin: `tests/host/fs/safe-file.spec.ts`

@@ -15,8 +15,7 @@
 | Harness home 与数据 | `<workspace>/.dsh-company/` 公司状态；`$DSH_HOME/company/` 治理；sessions/凭据归 DSH | [data-model.md](./data-model.md) |
 | 生命周期 | 应用内 Plugins 页默认；CLI 仅 `dsh web` 自动化；装完重启；无命令级回滚；卸载不删数据 | 安装三态 + 真启动 |
 
-**发布物 ≠ 发行版**：tgz（及安装手册）是发布物；发行版还要有 profile 归属、patch 层默认值、app surface、
-home/数据策略和生命周期承诺。六轴任一格写“默认应该有”，这份发行版就不完整（运行时与发布面分离见 [边界 Note](../../notes/implemented/process/2026-11-17-shipped-package-boundary.md)）。
+**发布物 ≠ 发行版**：tgz 与手册只是发布物，完整发行版还含 profile 归属、patch 缺省、app surface、数据策略与生命周期（边界见 [发布边界](../../notes/implemented/process/2026-11-17-shipped-package-boundary.md) · [清洗同形](../../notes/implemented/process/2026-12-07-dev-release-sanitized-tarball-parity.md)）。
 
 ## 依赖姿态
 
@@ -35,7 +34,7 @@ home/数据策略和生命周期承诺。六轴任一格写“默认应该有”
   `private` 已移除。发布面 = npm + 自托管 market index；真实 `npm publish` 是人工 handoff。
 - **client 面自打包**：`lib/client.js` 由 tsdown 产出，react 与 `dsh-client-*`/`dsh-api-*` 留作浏览器
   模块表 require；其余内联，tarball 的浏览器半零 runtime 依赖。
-- **exports 不说谎**：`./src/*` 已摘；`files` 只发 runtime 两半与 `exports.types` 可达的 3 份 `.d.ts`（源 `npm pack` 与 `_dist` 条目集完全一致）；`prepublishOnly` 硬拒在源码目录直接 `npm publish`。
+- **exports 不说谎**：`./src/*` 已摘；`files` 仅发两半 runtime 与 3 份可达 `.d.ts`；`export-dist`/`pnpm company`/`release-smoke` 共用 `repackSanitizedTarball` 清洗 dev 元数据与模板 `README.shipped.md`；`prepublishOnly` 硬拒裸 `publish`，裸 `pack` 显式告警。
 
 ## 兼容台账（`tools/lib/core/compat-tags.json`）
 

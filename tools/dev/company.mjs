@@ -5,7 +5,7 @@
 // 端口缺省 = 0（交系统分配；避免撞上日常 GUI 的 3080），显式 --port 优先。
 //
 // 这**不是**启动入口，也不进 tarball：启动入口是 `dsh --profile company`。
-// **默认走用户侧同形安装**：tsc + tsdown → npm pack → `dsh plugin --profile company add file:<tgz>`
+// **默认走用户侧同形安装**：tsc + tsdown → npm pack + sanitizePackage → `dsh plugin --profile company add file:<tgz>`
 // → exec dsh。`--link` = 旧的符号链接快速通道（改 presets/** 即刻生效，不验打包面）。
 // 差异表与允许差异 = docs/guides/dev-product-parity.md；本文件只做：定位、pack/add、exec。
 // 不建 profile 之外的写操作（缺 profile 时才用 web 模板初始化）、不写 profile patch、不问 workspace。
@@ -16,12 +16,13 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildInstanceRecord, devInstanceLedgerPath } from '../lib/core/dev-instance.mjs'
 import { devTarballName, ensureDefaultPort, migrationNotice, planDevStart, pnpmIsolationEnv, resolveDevMode, shouldReuseBuild, splitLauncherPatchArgs } from '../lib/core/dev-install.mjs'
-import { devBuildFingerprint } from '../lib/core/pack-source.mjs'
+import { devBuildFingerprint, releasePipelineFingerprint } from '../lib/core/pack-source.mjs'
 import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
 import { devHomeStatus } from '../lib/core/runtime-home.mjs'
 import { parseBanner } from '../lib/core/window-contract.mjs'
 import { redactTokenUrls } from '../lib/session/session-diagnose.mjs'
 import { stopHomeDshHolders } from '../drivers/dev-process.mjs'
+import { repackSanitizedTarball } from '../release/shipped-shape.mjs'
 
 const here = fileURLToPath(import.meta.url)
 const root = resolve(dirname(here), '../..')
@@ -136,7 +137,11 @@ const vendorSha = (() => {
   const result = spawnSync('git', ['-C', join(root, 'vendor/dsh'), 'rev-parse', 'HEAD'], { encoding: 'utf8' })
   return result.status === 0 ? result.stdout.trim() : undefined
 })()
-const buildFingerprint = devBuildFingerprint(packDir, { vendorSha, lockfilePath: join(root, 'pnpm-lock.yaml') })
+const buildFingerprint = devBuildFingerprint(packDir, {
+  vendorSha,
+  lockfilePath: join(root, 'pnpm-lock.yaml'),
+  pipelineFingerprint: releasePipelineFingerprint(root),
+})
 
 let tarballPath
 if (mode === 'tarball') {
@@ -162,18 +167,36 @@ if (mode === 'tarball') {
     run([process.execPath, './node_modules/typescript/bin/tsc', '-b', 'packages/company-pack'])
     run([join(root, 'node_modules/.bin/tsdown')], { cwd: packDir })
     writeClientBuildFingerprint(root)
-    const packed = spawnSync('npm', ['pack', '--pack-destination', stateDir, '--json'], {
-      cwd: packDir, env: { ...env, npm_config_cache: join(home, 'cache/npm') }, encoding: 'utf8',
-    })
-    if (packed.status !== 0) {
-      console.error(`company(dev): npm pack 失败：${(packed.stderr ?? '').slice(-800)}`)
-      process.exit(1)
+    const rawDir = join(stateDir, '.raw-pack')
+    rmSync(rawDir, { recursive: true, force: true })
+    mkdirSync(rawDir, { recursive: true })
+    let sanitizedTarball
+    try {
+      const packed = spawnSync('npm', ['pack', '--pack-destination', rawDir, '--json'], {
+        cwd: packDir,
+        env: { ...env, npm_config_cache: join(home, 'cache/npm'), DSH_SANITIZED_PACK: '1' },
+        encoding: 'utf8',
+      })
+      if (packed.status !== 0) {
+        console.error(`company(dev): npm pack 失败：${(packed.stderr ?? '').slice(-800)}`)
+        process.exit(1)
+      }
+      const packedName = JSON.parse(packed.stdout)[0].filename
+      const rawPath = join(rawDir, packedName)
+      const repacked = repackSanitizedTarball({
+        rawTarball: rawPath,
+        outDir: stateDir,
+        shippedReadme: join(packDir, 'README.shipped.md'),
+        npmCacheDir: join(home, 'cache/npm'),
+        env,
+      })
+      sanitizedTarball = repacked.tarballPath
+    } finally {
+      rmSync(rawDir, { recursive: true, force: true })
     }
-    const packedName = JSON.parse(packed.stdout)[0].filename
-    const packedPath = join(stateDir, packedName)
-    const sha256 = createHash('sha256').update(readFileSync(packedPath)).digest('hex')
+    const sha256 = createHash('sha256').update(readFileSync(sanitizedTarball)).digest('hex')
     tarballPath = join(stateDir, devTarballName({ name: manifest.name, version: manifest.version, sha256 }))
-    if (packedPath !== tarballPath) renameSync(packedPath, tarballPath)
+    if (sanitizedTarball !== tarballPath) renameSync(sanitizedTarball, tarballPath)
     writeFileSync(buildStampPath, `${JSON.stringify({
       schema: 1,
       version: manifest.version,
