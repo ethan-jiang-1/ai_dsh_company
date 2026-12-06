@@ -35,12 +35,12 @@
     （右栏 2 合一聚合页签 `OpsHubTab` 作战室 / `ArchiveHubTab` 档案室 + `CompanyTabMenuItems`）、`hub-subview-store`、
     `company-tab-registration`（2 常驻页签目录 + `sidebar.right.tab.menu.item`）、`tab-copy`、`DeliverablesTab` / `LedgerTab` / `AttentionTab` / `DelegationFlowPanel` / `TasksPanel`。
   - `ux/` —— DSH 原生 L0/L1 高阶扩展：
-    - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`ambient-chrome`（推进态「交付前检查」菜单 / 顶栏按需待办角标 / 超紧凑底栏胶囊；Hero 模板已卸载归还原生白纸）；
+    - `register-s1-ux`..`register-s4-ux`（四波槽装配）、`surface-purification`（Layer 0 四处 `priority: -1` 零 CSS 遮蔽）、`ambient-chrome`（推进态「交付前检查」菜单 / 顶栏按需待办角标；Hero 模板与底栏重复胶囊均已卸载）；
     - `company-user-text`（`@role`/`REQ-###`/`MR-###` 语义芯片）、`company-resources`（`company-motion://` 与 `company-role://` 自定义协议及文档检核）；
     - `session-chrome`（左侧会话按组织信号显形的悬停卡 + 总部入口菜单；培养已收归 HQ）、`company-hq`（960px 总部老板工作台：待拍板/重要事项置顶自动滤碎聊 + 6 高管墙 + 按需折叠示例 + 内嵌培养会话）；
     - `company-turn-tail`（R16 里程碑卡）、`signoff-card`、`command-views`、`contextual-actions`、`company-toast`、`company-triggers-shortcuts`。
   - `cultivation/` —— 培养域：`CultivationView` / `CultivationTab` 壳、看板/收件箱/创作（`PathLabel` + 原生 `Modal` 撤回确认）/背景选择器、`cultivation-actions|data|context-data`、`use-cultivation-board`。
-  - `preset-picker/` —— **精选角色选择器**：数据驱动（`CuratedPresetPickerConfig`）经 `ui-slots` `priority: -1` 遮蔽 `conversation.hero.agentPreset` 与 `conversation.session.header.actions`（`id: 'agent-preset'`），只展示 6 位高管并对白名单外既有会话只读回退；另含可按需启用的极简 `CuratedPresetSettingsSection`。
+  - `preset-picker/` —— **精选角色选择器**：数据驱动（`CuratedPresetPickerConfig`）经 `ui-slots` `priority: -1` 遮蔽 `conversation.hero.agentPreset`、`conversation.session.header.actions`（`id: 'agent-preset'`）与 `settings.section`（`id: 'agent-presets'`，配合 `cordis.patch.yml` 禁用 `ui-agent-preset` 零冲突接管），分组展示 CEO 统筹与 5 位高管直聊并对白名单外既有会话只读回退。
   - `startup/` —— 启动策略面：`StrategyPanel`（纯 `ui-primitives` `Menu`/`Input`/`Button`，零 `<select>`）、`startup-handlers`、`startup-store` 与选项数据（preset 挂载健康面住 `host/startup/preset-health.ts`）。
   Cordis 各槽仍各自等待声明并负责卸载/重装；构建走 tsdown client 半（产物 `lib/client.js`）。
 

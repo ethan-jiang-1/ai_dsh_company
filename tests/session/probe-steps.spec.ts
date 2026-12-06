@@ -48,7 +48,7 @@ describe('probe-steps：--steps 的受控动作集', () => {
     expect(() => parseProbeSteps('{')).toThrow(/JSON 解析失败/)
   })
 
-  it('高频斜杠命令固定走查单覆盖 5 条核心命令、先开活跃会话且 waitText 绝不自回显输入命令', () => {
+  it('高频斜杠命令固定走查单覆盖 4 条生产核心命令（/company-diagnostics 切 dev-only）、先开活跃会话且 waitText 绝不自回显输入命令', () => {
     const parsed = parseProbeSteps(JSON.stringify(SLASH_COMMAND_CHECKLIST_STEPS))
     expect(parsed.length).toBe(SLASH_COMMAND_CHECKLIST_STEPS.length)
     // 必须先点进活跃会话（斜杠命令在无活跃会话时被 BUG-290 拦截）
@@ -56,9 +56,10 @@ describe('probe-steps：--steps 的受控动作集', () => {
     const typed = parsed
       .filter(step => step.action === 'typeText')
       .map(step => (step.value as readonly [string, string])[1])
-    for (const cmd of ['/delivery', '/prd', '/req', '/company-settings', '/company-diagnostics']) {
+    for (const cmd of ['/delivery', '/prd', '/req', '/company-settings']) {
       expect(typed, `固定走查单必须覆盖 ${cmd}`).toContain(cmd)
     }
+    expect(typed, '生产斜杠走查单不再包含 dev-only 的 /company-diagnostics').not.toContain('/company-diagnostics')
     // 防真空自回显假绿：每条命令配对的 waitText 特征串绝不能是刚键入命令的子串
     let lastCommand = ''
     let waitCount = 0
@@ -71,6 +72,6 @@ describe('probe-steps：--steps 的受控动作集', () => {
         expect(lastCommand.includes(String(step.value)), `waitText "${String(step.value)}" 不得命中输入命令 "${lastCommand}"（防自回显假绿）`).toBe(false)
       }
     }
-    expect(waitCount).toBe(5)
+    expect(waitCount).toBe(4)
   })
 })

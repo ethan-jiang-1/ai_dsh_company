@@ -151,12 +151,12 @@ describe('delegation composition：YAML 是模型的投影', () => {
       '@deepseek-ai/dsh-tool-web',
       '@deepseek-ai/dsh-tool-todo',
       '@deepseek-ai/dsh-compaction-basic',
-      '@deepseek-ai/dsh-command-compact',
       '@deepseek-ai/dsh-compaction-tool-result-pruner',
     ]) {
       expect(names.has(required), `worker 缺 ${required}`).toBe(true)
     }
     for (const forbidden of [
+      '@deepseek-ai/dsh-command-compact',
       TOOL_SUBAGENT,
       TOOL_WORKFLOW,
       WORKFLOW_PTC,

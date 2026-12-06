@@ -68,11 +68,29 @@ export function CuratedPresetSeat({
   const label = currentDisplay?.name ?? state.current
   const ready = state.options.length > 0 && state.current !== ''
 
+  const hasPrimary = state.options.some(option => option.group === 'primary')
+  const hasSecondary = state.options.some(option => option.group === 'secondary')
+  const showGroupHeaders = hasPrimary && hasSecondary
+
   const menuEntries: MenuEntry[] = []
   let prevGroup: 'primary' | 'secondary' | undefined
   for (const option of state.options) {
+    if (prevGroup === undefined && showGroupHeaders && option.group === 'primary') {
+      menuEntries.push({
+        type: 'label',
+        id: 'preset-picker-primary-label',
+        text: t('presetPicker.group.lead'),
+      })
+    }
     if (prevGroup !== undefined && option.group !== prevGroup) {
       menuEntries.push({ type: 'separator', id: 'preset-picker-secondary-sep' })
+      if (showGroupHeaders && option.group === 'secondary') {
+        menuEntries.push({
+          type: 'label',
+          id: 'preset-picker-secondary-label',
+          text: t('presetPicker.group.specialists'),
+        })
+      }
     }
     prevGroup = option.group
     const display = resolveDisplay(option.id, option)

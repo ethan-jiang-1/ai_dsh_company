@@ -121,4 +121,12 @@ describe('registerClientDiagnostics (/company-diagnostics)', () => {
     expect((await cmd.handler({ rawInput: `client-error ${encodeURIComponent('[]')}` })).kind).toBe('error')
     expect((await cmd.handler({ rawInput: `client-error ${encodeURIComponent('{"kind":"console","message":""}')}` })).kind).toBe('error')
   })
+
+  it('devOnly: true 时默认生产环境不注册命令，显式 DSH_COMPANY_DEV=1 或 DSH_COMPANY_DIAGNOSTICS=1 才注册', () => {
+    const home = makeHome()
+    expect(mountDiagnostics(home, { devOnly: true, env: {} })).toBeUndefined()
+    expect(mountDiagnostics(home, { devOnly: true, env: { DSH_COMPANY_DEV: '0' } })).toBeUndefined()
+    expect(mountDiagnostics(home, { devOnly: true, env: { DSH_COMPANY_DEV: '1' } })?.name).toBe('company-diagnostics')
+    expect(mountDiagnostics(home, { devOnly: true, env: { DSH_COMPANY_DIAGNOSTICS: '1' } })?.name).toBe('company-diagnostics')
+  })
 })

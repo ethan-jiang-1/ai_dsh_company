@@ -107,7 +107,9 @@ describe('curated preset picker — pure allowlist & store invariants', () => {
     }
 
     const controller = new CuratedPresetSeatController(remote, COMPANY_PRESET_PICKER_CONFIG, () => activeSession)
-    expect(COMPANY_PRESET_PICKER_CONFIG.settingsMode).toBe('keep-upstream')
+    expect(COMPANY_PRESET_PICKER_CONFIG.settingsMode).toBe('shadow-default-only')
+    expect(COMPANY_PRESET_PICKER_CONFIG.primaryIds).toEqual(['ceo'])
+    expect(COMPANY_PRESET_PICKER_CONFIG.secondaryIds).toEqual(['vp-eng', 'cmo', 'vp-sales', 'coo', 'cfo'])
 
     // 1. Overlapping load: stale generation 1 must NOT overwrite newer generation 2
     const p1 = controller.load()
@@ -250,11 +252,11 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
       },
     })
 
-    // Mount curated preset picker (`priority: -1` shadowing).
+    // Mount curated preset picker (`priority: -1` shadowing, default `shadow-default-only`).
     const curatedHandle = await harness.mountPlugin({
       inject: ['slots', 'sessions', 'remote', 'remote.agentPresets'],
       apply(ctx) {
-        registerCuratedPresetPicker(ctx, { ...COMPANY_PRESET_PICKER_CONFIG, settingsMode: 'shadow-default-only' })
+        registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
       },
     })
     await flushMicrotasks()
@@ -292,6 +294,10 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
       expect(items.length).toBe(6)
     })
     const menuItems = [...document.body.querySelectorAll('[role="menuitem"]')].map(el => el.textContent ?? '')
+    const menuSurfaceText = document.body.querySelector('[role="menu"]')?.textContent ?? ''
+    expect(menuSurfaceText).toContain('统筹调度')
+    expect(menuSurfaceText).toContain('专项直聊')
+    expect(document.body.querySelector('[role="separator"]')).not.toBeNull()
     expect(menuItems.join('\n')).toContain('CEO · 首席执行官')
     expect(menuItems.join('\n')).toContain('VP-Eng · 工程副总裁')
     expect(menuItems.join('\n')).toContain('CMO · 首席营销官')
@@ -342,11 +348,13 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
       expect(headerView.container.textContent).toContain('Worker（执行手）')
     })
 
-    // 3. Settings section: renders 6 curated executive rows, updates default via remote.settings.update
+    // 3. Settings section: renders 6 curated executive rows grouped into lead vs specialists, updates default via remote.settings.update
     const settingsView = harness.runtime.renderSlot('settings.section', { close: () => {} })
     await vi.waitFor(() => {
       expect(settingsView.container.querySelectorAll('[data-curated-preset-id]').length).toBe(6)
     })
+    expect(settingsView.container.querySelector('[data-curated-preset-group="primary"]')?.textContent).toContain('统筹调度')
+    expect(settingsView.container.querySelector('[data-curated-preset-group="secondary"]')?.textContent).toContain('专项直聊')
     expect(settingsView.container.querySelector('[data-upstream-settings]')).toBeNull()
     const vpEngRow = settingsView.container.querySelector('[data-curated-preset-id="vp-eng"]')!
     const setDefaultBtn = [...vpEngRow.querySelectorAll('button')].find(btn => btn.textContent?.trim() === '设为默认')!
@@ -370,7 +378,24 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     assertEnglishUiClean(enHeaderStdText, 'header standard en')
     const enSettingsText = settingsView.container.textContent ?? ''
     assertEnglishUiClean(enSettingsText, 'settings section en')
+    expect(enSettingsText).toContain('Orchestration')
+    expect(enSettingsText).toContain('Direct specialists')
     expect(enSettingsText).not.toMatch(/\b(?:presetPicker|roles)\.\w+/)
+
+    // Reopen hero menu in English to verify bilingual group labels have 0 CJK
+    await act(async () => {
+      seatBtn.click()
+    })
+    await vi.waitFor(() => {
+      expect(document.body.querySelectorAll('[role="menuitem"]').length).toBe(6)
+    })
+    const enMenuText = document.body.querySelector('[role="menu"]')?.textContent ?? ''
+    assertEnglishUiClean(enMenuText, 'hero menu en')
+    expect(enMenuText).toContain('Orchestration')
+    expect(enMenuText).toContain('Direct specialists')
+    await act(async () => {
+      seatBtn.click()
+    })
 
     // 5. Two-half HMR safety: dispose curated plugin ONLY -> 0 curated registrations remain AND priority-0 neighbor immediately resurfaces!
     expect(harness.slotEntries('conversation.hero.agentPreset')).toHaveLength(2)

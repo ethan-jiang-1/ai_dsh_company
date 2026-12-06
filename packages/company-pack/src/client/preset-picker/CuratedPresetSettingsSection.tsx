@@ -25,6 +25,9 @@ export function CuratedPresetSettingsSection({
   t,
 }: CuratedPresetSettingsSectionProps): ReactNode {
   const state = useCuratedPresetSettings(snapshot => snapshot)
+  const hasPrimary = state.options.some(item => item.group === 'primary')
+  const hasSecondary = state.options.some(item => item.group === 'secondary')
+  const showGroups = hasPrimary && hasSecondary
 
   useEffect(() => {
     void load()
@@ -41,10 +44,23 @@ export function CuratedPresetSettingsSection({
         <p className="wk-preset-settings-empty">{t('presetPicker.settingsEmpty')}</p>
       ) : (
         <ul className="wk-preset-settings-list">
-          {state.options.map((option) => {
+          {state.options.flatMap((option, index) => {
             const display = resolveDisplay(option.id, option)
             const isDefault = option.id === state.defaultId
-            return (
+            const prevGroup = index > 0 ? state.options[index - 1]?.group : undefined
+            const groupHeading = showGroups && option.group !== prevGroup
+              ? (
+                <li
+                  key={`group-${option.group}`}
+                  className="wk-preset-settings-group"
+                  data-curated-preset-group={option.group}
+                >
+                  {t(option.group === 'primary' ? 'presetPicker.group.lead' : 'presetPicker.group.specialists')}
+                </li>
+              )
+              : null
+            return [
+              ...(groupHeading === null ? [] : [groupHeading]),
               <li
                 key={option.id}
                 data-curated-preset-id={option.id}
@@ -76,8 +92,8 @@ export function CuratedPresetSettingsSection({
                     </Button>
                   )}
                 </div>
-              </li>
-            )
+              </li>,
+            ]
           })}
         </ul>
       )}

@@ -2,7 +2,7 @@
  * 轻量化环境扩展槽组件（W1 收敛 + 管理者减重收口）：
  * - `HeaderAttentionUtility` (`conversation.session.header.utilities`, order: 20)：仅 `pendingCount > 0` 才现身，0 态隐身；
  * - `MotionCommandDock` (`conversation.input.left`, order: 12)：仅正式推进 / 已出成品态显示「交付前检查」紧凑 `Menu`，空白态与普通纯对话静默隐身；
- * - `ComposerStatusPill` (`conversation.composer.dock`, order: 20)：紧凑角色标识（有待办才附加警示 Tag，不挤压原生 Token 统计或竖折）。
+ * - `ComposerStatusPill`：历史兼容导出（V6.5 Slice 1 已停止在 `conversation.composer.dock` 注册，避免与顶栏角色/待办重复）。
  * （Hero `conversation.hero.options` 模板按钮已卸载，归还 DSH 原生白纸起手。）
  */
 import { useEffect, useState, type ReactNode } from 'react'
@@ -219,7 +219,7 @@ export type ComposerStatusPillProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<AttentionObservableInjected & TabOpenerInjected>
 
-/** 活跃会话输入框下方脚手栏超紧凑状态胶囊：仅短角色名 + 有待办才附警示计数，绝不挤压原生 Token 统计。 */
+/** 历史兼容导出（V6.5 Slice 1 已停止在 `conversation.composer.dock` 注册，仅保留供既有单测/类型引用）。 */
 export function ComposerStatusPill({
   sessionId,
   useSessions,

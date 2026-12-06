@@ -40,6 +40,17 @@ export interface ClientDiagnosticsOptions {
   readonly blockedReasonEn?: string
   readonly hostLog?: Pick<CompanyHostLogger, 'recent' | 'count'>
   readonly leaseStatus?: () => CompanyLeaseStatus
+  /** When true, register `/company-diagnostics` only if an explicit dev flag is set. */
+  readonly devOnly?: boolean
+  /** Optional env reader override for testing `devOnly`. */
+  readonly env?: Readonly<Record<string, string | undefined>>
+}
+
+/** Whether explicit developer diagnostics mode is enabled in the host environment. */
+export function isCompanyDiagnosticsEnabled(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return env.DSH_COMPANY_DEV === '1' || env.DSH_COMPANY_DIAGNOSTICS === '1'
 }
 
 const redact = redactLogText
@@ -126,6 +137,7 @@ export function registerClientDiagnostics(
   dshHome: string,
   options: ClientDiagnosticsOptions = {},
 ): void {
+  if (options.devOnly === true && !isCompanyDiagnosticsEnabled(options.env)) return
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
   const usage = (): string => text(
     '用法：/company-diagnostics [status] | /company-diagnostics client-error <URI-encoded JSON>',

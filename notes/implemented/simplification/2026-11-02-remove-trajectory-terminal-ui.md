@@ -10,6 +10,7 @@ Status: implemented
 
 > 上游 = [去掉 Trajectory 页签与 New Terminal 入口卡](../../../_backlog/_archive/settled_issues/2026-11-02-remove-trajectory-terminal-ui.md)。
 > 部分取代 = [培养主视图 Note](../../archived/feature/2026-10-28-cultivation-main-view.md) 的「主区三 tab」；该 Note 已加回链。
+> 被部分取代 = [Layer 0 静默净化与角色分组 Note](../feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md)（2026-12-06 沿同一声明式禁用模式将收口清单扩至 21 项并设 `ui-chat` 默认 compact）。
 > 不改 = vendor `dsh`、pin、五角色 persona、公司九页签、`terminal-controller` 宿主服务、3080 日用 home。
 
 ## 决定

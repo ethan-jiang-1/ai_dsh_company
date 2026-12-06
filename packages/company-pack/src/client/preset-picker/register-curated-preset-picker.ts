@@ -2,8 +2,9 @@
  * Slot wiring for the curated preset picker via `ui-slots` `priority: -1` shadowing.
  *
  * Replaces `ui-agent-preset`'s hero chip, session-header label, and settings
- * page at their exact slot coordinates without modifying `vendor/dsh/` or
- * disabling the upstream package in `cordis.patch.yml`.
+ * page at their exact slot coordinates without modifying `vendor/dsh/`
+ * (paired with `cordis.patch.yml` disabling upstream `ui-agent-preset` so
+ * `settings.section` `id: 'agent-presets'` has a single nav entry).
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
@@ -38,15 +39,14 @@ import type {
   SettingsRemoteLike,
 } from './types.ts'
 
-/** Default Dream Team company preset picker configuration (6 executive roles). */
+/** Default Dream Team company preset picker configuration (CEO orchestration + 5 direct specialists). */
 export const COMPANY_PRESET_PICKER_CONFIG: CuratedPresetPickerConfig = {
-  primaryIds: ['ceo', 'vp-eng', 'cmo', 'vp-sales', 'coo', 'cfo'],
+  primaryIds: ['ceo'],
+  secondaryIds: ['vp-eng', 'cmo', 'vp-sales', 'coo', 'cfo'],
   showHeaderLabel: true,
-  // dsh-v0.2.1-rc.5 `ui-settings-general/src/client/index.ts` reads raw `slots.entries('settings.section')`
-  // for its nav rail; registering a second `id: 'agent-presets'` while `ui-agent-preset` stays enabled
-  // would duplicate the nav button and React key. Keep `shadow-default-only` opt-in for consumers that
-  // disable `ui-agent-preset` or after upstream switches the nav rail to `entriesOfSlot`.
-  settingsMode: 'keep-upstream',
+  // `cordis.patch.yml` disables upstream `ui-agent-preset`, freeing `settings.section` `id: 'agent-presets'`
+  // so `CuratedPresetSettingsSection` owns the sole nav entry without duplicate React keys in `ui-settings-general`.
+  settingsMode: 'shadow-default-only',
 }
 
 const BUILTIN_NAME_KEYS: Readonly<Record<string, CompanyKey>> = {

@@ -4,9 +4,8 @@
  * - `tool.call.toolview` (`request_signoff`) + `conversation.composer` 拍板审批条
  * - `conversation.session.header.utilities` 顶栏待办角标（仅 pending > 0 出现）
  * - `conversation.input.left` 正式推进态「交付前检查」紧凑菜单（空白与普通对话静默隐身）
- * - `conversation.composer.dock` 极简角色状态胶囊
  * - `conversation.chat.commandview` + `conversation.chat.assistant-actions` + `sidebar.right.tab.document.actions`
- * （Hero `conversation.hero.options` 已卸载归还 DSH 原生白纸；`sidebar.footer.action` 已在 W1 撤掉）
+ * （Hero `conversation.hero.options` 已卸载归还 DSH 原生白纸；`sidebar.footer.action` 已在 W1 撤掉；`conversation.composer.dock` 重复胶囊已在 V6.5 Slice 1 撤掉）
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
@@ -25,7 +24,6 @@ import { openOnSessionSurface, trackReturnToMain } from '../wiring/sidebar-right
 import type { ComposeIntentStore } from '../cultivation/compose-intent-store.ts'
 import type { DeliverablesFocusStore } from '../tabs/deliverables-focus-store.ts'
 import {
-  ComposerStatusPill,
   HeaderAttentionUtility,
   MotionCommandDock,
 } from './ambient-chrome.tsx'
@@ -302,19 +300,6 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
           },
         }),
       }, MotionCommandDock),
-    )
-
-    scoped.slots.inject('conversation.composer.dock', () =>
-      scoped.slots.register({
-        name: 'conversation.composer.dock',
-        id: S1_CLIENT_SURFACE_IDS.composerDock,
-        order: 20,
-        locale: COMPANY_NS,
-        inject: () => ({
-          hooks: { attentionItems: attentionObservable },
-          openTab: (tabId: 'company-attention' | 'company-board') => { safeOpenTab(tabId) },
-        }),
-      }, ComposerStatusPill),
     )
 
     for (const cmdKey of COMPANY_COMMAND_VIEW_KEYS) {

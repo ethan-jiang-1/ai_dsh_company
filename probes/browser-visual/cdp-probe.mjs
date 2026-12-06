@@ -882,10 +882,9 @@ try {
       return await waitForCondition(`(() => {
         const region = document.querySelector('[data-conversation-region="chat"]');
         const phase = region?.getAttribute('data-content-phase') ?? '';
-        const dock = document.querySelector('[data-company-composer-dock], .wk-composer-status');
         return phase === 'active'
           && document.querySelector('[data-company-hero-brand], .wk-hero-brand-mark') === null
-          && dock !== null;
+          && document.querySelector('[data-company-preset-header]') !== null;
       })()`, 8000, 120);
     };
 
@@ -975,10 +974,8 @@ try {
         '.wk-hub-body h1, .wk-hub-body h2, .wk-hub-body h3, .wk-hub-body p, .wk-hub-body span, .wk-hub-body a',
         '.wk-hq-header button, .wk-hq-body button, .wk-hq-body span, .wk-hq-body p, .wk-hq-body h1, .wk-hq-body h2',
         '.wk-panel-title, .wk-panel-refresh, .wk-empty, .wk-error, .wk-meta',
-        '[data-company-composer-dock] button, [data-company-composer-dock] span',
         '[data-company-role-chip], [data-company-req-chip]',
         '[data-company-turn-tail] span, [data-company-turn-tail] button',
-        '.wk-composer-status',
         '.wk-brand-name',
       ];
       const hasVisibleTextChild = (el) => {
@@ -1066,7 +1063,7 @@ try {
       if (await handle.screenshot(heroShot)) verdict.evidenceShots.push(heroShot);
     }
 
-    // 1b) Curated role preset picker guard: Hero chip visible in viewport, opens 6 executive items only, zero leaked internal/built-in presets, closes cleanly.
+    // 1b) Curated role preset picker guard: Hero chip visible in viewport, opens 6 executive items with lead/specialist grouping only, zero leaked internal/built-in presets, closes cleanly.
     const seatGeo = await evaluate(`(() => {
       const btn = document.querySelector('[data-company-preset-seat]');
       if (!(btn instanceof HTMLElement)) return { present: false };
@@ -1080,7 +1077,7 @@ try {
         text: (btn.textContent ?? '').trim(),
       };
     })()`);
-    let menuSnapshot = { count: 0, items: [], leaked: [] };
+    let menuSnapshot = { count: 0, items: [], leaked: [], hasLeadGroup: false, hasSpecialistGroup: false };
     if (seatGeo?.present) {
       for (let attempt = 0; attempt < 10; attempt += 1) {
         await sleep(100);
@@ -1088,7 +1085,15 @@ try {
           const items = [...document.querySelectorAll('[role="menuitem"]')].map(el => (el.textContent ?? '').trim());
           const forbidden = /(?:Worker|质量环|标准模式|Standard mode|PTC|极简|Minimal mode|创造模式|Creator mode)/i;
           const leaked = items.filter(t => forbidden.test(t));
-          return { count: items.length, items, leaked };
+          const menuText = document.querySelector('[role="menu"]')?.textContent ?? '';
+          return {
+            count: items.length,
+            items,
+            leaked,
+            hasLeadGroup: /统筹调度|Orchestration/i.test(menuText),
+            hasSpecialistGroup: /专项直聊|Direct specialists/i.test(menuText),
+            cjkLeaked: /[\u4e00-\u9fff]/.test(menuText),
+          };
         })()`);
         if ((menuSnapshot?.count ?? 0) > 0) break;
       }
@@ -1108,6 +1113,8 @@ try {
       inViewport: Boolean(seatGeo?.inViewport),
       menuCount: menuSnapshot?.count ?? 0,
       leaked: menuSnapshot?.leaked ?? [],
+      hasLeadGroup: Boolean(menuSnapshot?.hasLeadGroup),
+      hasSpecialistGroup: Boolean(menuSnapshot?.hasSpecialistGroup),
       afterCloseMenuCount: typeof afterCloseMenuCount === 'number' ? afterCloseMenuCount : -1,
     });
     if (!seatGeo?.present || !seatGeo?.inViewport) {
@@ -1116,11 +1123,36 @@ try {
     if ((menuSnapshot?.count ?? 0) !== 6) {
       layoutFailures.push(`curated-preset-picker: expected 6 executive menu items, got ${String(menuSnapshot?.count ?? 0)} (${JSON.stringify(menuSnapshot?.items ?? [])})`);
     }
+    if (!menuSnapshot?.hasLeadGroup || !menuSnapshot?.hasSpecialistGroup) {
+      layoutFailures.push(`curated-preset-picker: missing lead/specialist group labels (${JSON.stringify(menuSnapshot)})`);
+    }
     if (Array.isArray(menuSnapshot?.leaked) && menuSnapshot.leaked.length > 0) {
       layoutFailures.push(`curated-preset-picker: leaked forbidden presets ${JSON.stringify(menuSnapshot.leaked)}`);
     }
+    if (PROBE_LANG === 'en' && menuSnapshot?.cjkLeaked === true) {
+      layoutFailures.push(`curated-preset-picker: CJK leaked in --lang en menu (${JSON.stringify(menuSnapshot?.items ?? [])})`);
+    }
     if (afterCloseMenuCount !== 0) {
       layoutFailures.push(`curated-preset-picker: menu did not close cleanly (remaining=${String(afterCloseMenuCount)})`);
+    }
+
+    // 1c) Layer 0 purification on Hero (fail-closed): composer card must exist with >0 buttons and zero permission preset triggers (ui-permission disabled).
+    const heroPurification = await evaluate(`(() => {
+      const card = document.querySelector('[data-composer-card]');
+      if (!(card instanceof HTMLElement)) return { composerCardPresent: false, buttonCount: 0, leaked: [] };
+      const buttons = [...card.querySelectorAll('button')];
+      const forbidden = /(完全权限|工作区内修改|仅可查看|自动审查|访问模式|Full access|Workspace write|Read Only|Auto review|Access mode)/i;
+      const leaked = buttons
+        .map(el => ((el.textContent ?? '') + ' ' + (el.getAttribute('aria-label') ?? '')).trim())
+        .filter(text => forbidden.test(text));
+      return { composerCardPresent: true, buttonCount: buttons.length, leaked };
+    })()`);
+    layoutChecks.push({ surface: 'layer0-hero-purification', ...(heroPurification ?? {}) });
+    if (heroPurification?.composerCardPresent !== true || (heroPurification?.buttonCount ?? 0) === 0) {
+      layoutFailures.push(`layer0-hero-purification: fail-closed precondition failed (${JSON.stringify(heroPurification)})`);
+    }
+    if (Array.isArray(heroPurification?.leaked) && heroPurification.leaked.length > 0) {
+      layoutFailures.push(`layer0-hero-purification: leaked permission controls ${JSON.stringify(heroPurification.leaked)}`);
     }
 
     // 2) Phase A: Hero & HQ multi-viewport × dual-theme geometric assertions (plus right-sidebar-open Hero check)
@@ -1472,19 +1504,76 @@ try {
         await waitForCondition(`document.querySelector('[data-shortcut-modal="settings"]') !== null`, 2000, 60);
         const settingsGeom = await evaluate(`(() => {
           const modal = document.querySelector('[data-shortcut-modal="settings"]');
-          if (!(modal instanceof HTMLElement)) return { present: false, width: 0, docOverflow: false };
+          if (!(modal instanceof HTMLElement)) return { present: false, width: 0, docOverflow: false, navButtons: [], leakedSettings: [] };
           const r = modal.getBoundingClientRect();
+          const modalText = modal.textContent ?? '';
+          const navButtons = [...modal.querySelectorAll('nav button')]
+            .map(el => (el.textContent ?? '').trim())
+            .filter(Boolean);
+          const leakedSettings = [
+            ...(/(打开配置文件|Open config file|Open configuration)/i.test(modalText) ? ['open-document'] : []),
+            ...(/(显示代码工作视图|Show coding view)/i.test(modalText) ? ['developer-tools'] : []),
+            ...(/(上传\s*Session\s*Log|Upload\s*Session\s*Log)/i.test(modalText) ? ['session-log'] : []),
+            ...(navButtons.filter(label => /^(内置插件|Built-in plugins|Plugins|插件|Shell|Agent Loop|Subagent|Web Search)$/i.test(label))),
+          ];
           return {
             present: true,
             width: Math.round(r.width),
             docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+            navButtons,
+            leakedSettings,
           };
         })()`);
-        layoutChecks.push({ surface: 'settings-modal-390', ...(settingsClicked ?? {}), ...(settingsGeom ?? {}) });
+        // Open the curated Company Roles settings section and verify 6 executive rows with 0 leaked internal/built-in presets.
+        let curatedSettingsAudit = { opened: false, rowCount: 0, leaked: [], hasGroups: false };
+        const clickedRolesNav = await evaluate(`(() => {
+          const modal = document.querySelector('[data-shortcut-modal="settings"]');
+          if (!(modal instanceof HTMLElement)) return false;
+          const btn = [...modal.querySelectorAll('nav button')].find(el => /^(公司角色|Company roles)$/i.test((el.textContent ?? '').trim()));
+          if (!(btn instanceof HTMLElement)) return false;
+          btn.click();
+          return true;
+        })()`);
+        if (clickedRolesNav === true) {
+          await waitForCondition(`document.querySelectorAll('[data-shortcut-modal="settings"] [data-curated-preset-id]').length >= 6`, 3000, 80);
+          curatedSettingsAudit = await evaluate(`(() => {
+            const modal = document.querySelector('[data-shortcut-modal="settings"]');
+            if (!(modal instanceof HTMLElement)) return { opened: false, rowCount: 0, leaked: [], hasGroups: false };
+            const rows = [...modal.querySelectorAll('[data-curated-preset-id]')];
+            const sectionText = modal.querySelector('[data-company-preset-settings]')?.textContent ?? '';
+            const forbidden = /(?:Worker|质量环|标准模式|Standard mode|PTC|极简|Minimal mode|创造模式|Creator mode)/i;
+            const leaked = rows.map(r => (r.textContent ?? '').trim()).filter(t => forbidden.test(t));
+            return {
+              opened: modal.querySelector('[data-company-preset-settings]') !== null,
+              rowCount: rows.length,
+              leaked,
+              hasGroups: /统筹调度|Orchestration/i.test(sectionText) && /专项直聊|Direct specialists/i.test(sectionText),
+              cjkLeaked: /[\u4e00-\u9fff]/.test(sectionText),
+            };
+          })()`);
+        }
+        layoutChecks.push({ surface: 'settings-modal-390', ...(settingsClicked ?? {}), ...(settingsGeom ?? {}), curatedSettingsAudit });
         if (settingsGeom?.present === true) vendorHooks.settingsModal = true;
         if (settingsGeom?.present !== true) layoutFailures.push('settings-modal-390: [data-shortcut-modal="settings"] did not open');
         if ((settingsGeom?.width ?? 0) < 280) layoutFailures.push(`settings-modal-390: width=${String(settingsGeom?.width ?? 0)} < 280`);
         if (settingsGeom?.docOverflow === true) layoutFailures.push('settings-modal-390: docOverflow');
+        const navButtons = Array.isArray(settingsGeom?.navButtons) ? settingsGeom.navButtons : [];
+        const hasGeneralTab = navButtons.some(label => /^(通用设置|常规|General)$/i.test(label));
+        const hasModelsTab = navButtons.some(label => /^(模型|Models)$/i.test(label));
+        const hasRolesTab = navButtons.some(label => /^(公司角色|Company roles)$/i.test(label));
+        const unexpectedNavTabs = navButtons.filter(label => !/^(通用设置|常规|General|模型|Models|公司角色|Company roles|账号与余额|账号|Account)$/i.test(label));
+        if (!hasGeneralTab || !hasModelsTab || !hasRolesTab || unexpectedNavTabs.length > 0) {
+          layoutFailures.push(`settings-modal-purification: expected consumer tabs {General, Models, Company roles[, Account]}, got ${JSON.stringify(navButtons)}`);
+        }
+        if (Array.isArray(settingsGeom?.leakedSettings) && settingsGeom.leakedSettings.length > 0) {
+          layoutFailures.push(`settings-modal-purification: leaked developer items ${JSON.stringify(settingsGeom.leakedSettings)}`);
+        }
+        if (curatedSettingsAudit?.opened !== true || curatedSettingsAudit?.rowCount !== 6 || (curatedSettingsAudit?.leaked?.length ?? 0) > 0 || curatedSettingsAudit?.hasGroups !== true) {
+          layoutFailures.push(`settings-modal-curated-roles: expected 6 grouped executive rows, got ${JSON.stringify(curatedSettingsAudit)}`);
+        }
+        if (PROBE_LANG === 'en' && curatedSettingsAudit?.cjkLeaked === true) {
+          layoutFailures.push('settings-modal-curated-roles: CJK leaked in --lang en curated preset settings section');
+        }
         await handle.pressKey('Escape');
         await waitForCondition(`document.querySelector('[data-shortcut-modal="settings"]') === null`, 2000, 60);
       } else {
@@ -1498,13 +1587,122 @@ try {
           layoutChecks.push({ surface: 'active-chat', viewport: vp.label, theme, rightSidebar: false, ...active });
           if (active?.isHero === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: still in Hero phase`);
           if (active?.docOverflow === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: docOverflow`);
-          if (active?.pillPresent !== true) layoutFailures.push(`active-chat ${vp.label} ${theme}: missing [data-company-composer-dock]`);
+          if (active?.pillPresent === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: retired [data-company-composer-dock] must not render`);
           if (active?.pillWrapped === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: pillWrapped`);
           if (active?.headerTitleCrushed === true) layoutFailures.push(`active-chat ${vp.label} ${theme}: headerTitleCrushed (width=${String(active?.headerTitleWidth)})`);
           if (vp.width >= 1280 && (active?.chatHeightRatio ?? 0) < 0.65) {
             layoutFailures.push(`active-chat ${vp.label} ${theme}: chatHeightRatio=${String(active?.chatHeightRatio)} < 0.65`);
           }
         }
+      }
+
+      // Layer 0 active-chat purification audits (all fail-closed):
+      // 1) verify session header exists with >0 controls and does not expose open-in-app (`[data-open-target="directory"]` or zh/en labels);
+      // 2) verify sidebar session `...` menu opens with >0 items and zero "Copy Session ID" / "复制 Session ID";
+      // 3) type '/' via insertText and inspect every [role="option"] token span (no leading '/' assumed) for zero engineering commands or raw skill slugs.
+      await handle.setViewport(1440, 900);
+      await applyTheme('light');
+      const headerPurification = await evaluate(`(() => {
+        const header = document.querySelector('header[data-window-drag]') ?? document.querySelector('header');
+        if (!(header instanceof HTMLElement)) return { headerPresent: false, buttonCount: 0, leaked: [] };
+        const buttons = [...header.querySelectorAll('button')];
+        const openInAppTargets = header.querySelectorAll('[data-open-target="directory"]').length;
+        const forbidden = /(用\s*.+\s*打开|更多打开方式|在.*中打开|Open in|Open with|More open)/i;
+        const leaked = [
+          ...(openInAppTargets > 0 ? ['[data-open-target="directory"]'] : []),
+          ...buttons
+            .map(el => ((el.textContent ?? '') + ' ' + (el.getAttribute('aria-label') ?? '')).trim())
+            .filter(label => forbidden.test(label)),
+        ];
+        return { headerPresent: true, buttonCount: buttons.length, leaked };
+      })()`);
+      layoutChecks.push({ surface: 'layer0-header-purification', ...(headerPurification ?? {}) });
+      if (headerPurification?.headerPresent !== true || (headerPurification?.buttonCount ?? 0) === 0) {
+        layoutFailures.push(`layer0-header-purification: fail-closed precondition failed (${JSON.stringify(headerPurification)})`);
+      }
+      if (Array.isArray(headerPurification?.leaked) && headerPurification.leaked.length > 0) {
+        layoutFailures.push(`layer0-header-purification: leaked open-in-app control ${JSON.stringify(headerPurification.leaked)}`);
+      }
+
+      const sessionMenuAudit = await (async () => {
+        const opened = await evaluate(`(() => {
+          const rows = [...document.querySelectorAll('[data-row-key^="session:"]')];
+          for (const row of rows) {
+            const trigger = row.querySelector('button[aria-label]');
+            if (trigger instanceof HTMLElement) {
+              trigger.click();
+              return true;
+            }
+          }
+          return false;
+        })()`);
+        if (opened !== true) return { opened: false, itemCount: 0, leaked: [], items: [] };
+        await waitForCondition(`document.querySelectorAll('[role="menu"] [role="menuitem"]').length > 0`, 2500, 60);
+        const res = await evaluate(`(() => {
+          const items = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')]
+            .map(el => (el.textContent ?? '').trim())
+            .filter(Boolean);
+          const leaked = items.filter(label => /(复制\s*Session\s*ID|Copy\s*Session\s*ID|复制会话\s*ID)/i.test(label));
+          return { opened: true, itemCount: items.length, leaked, items };
+        })()`);
+        await handle.pressKey('Escape');
+        await waitForCondition(`document.querySelectorAll('[role="menu"] [role="menuitem"]').length === 0`, 1500, 50);
+        return res;
+      })();
+      layoutChecks.push({ surface: 'layer0-session-menu', ...(sessionMenuAudit ?? {}) });
+      if (sessionMenuAudit?.opened !== true || (sessionMenuAudit?.itemCount ?? 0) === 0) {
+        layoutFailures.push(`layer0-session-menu: fail-closed precondition failed (${JSON.stringify(sessionMenuAudit)})`);
+      }
+      if (Array.isArray(sessionMenuAudit?.leaked) && sessionMenuAudit.leaked.length > 0) {
+        layoutFailures.push(`layer0-session-menu: leaked session-id action ${JSON.stringify(sessionMenuAudit.leaked)}`);
+      }
+
+      const slashMenuAudit = await (async () => {
+        const typed = await evaluate(`(() => {
+          const input = document.querySelector('[data-composer-input][contenteditable="true"]');
+          if (!(input instanceof HTMLElement)) return false;
+          input.focus();
+          document.execCommand('selectAll', false);
+          document.execCommand('insertText', false, '/');
+          return true;
+        })()`);
+        if (typed !== true) return { checked: false, count: 0, leaked: [], sample: [] };
+        await waitForCondition(`document.querySelectorAll('[role="listbox"] [role="option"]').length > 0`, 4000, 80);
+        const res = await evaluate(`(() => {
+          const options = [...document.querySelectorAll('[role="listbox"] [role="option"]')];
+          const forbiddenToken = /^(?:permission|goal|compact|export|feedback|company-diagnostics|权限|目标|压缩|下载日志|反馈|Permission|Goal|Compact|Export|Feedback)$/i;
+          const forbiddenSkill = /assembling-the-team|chairing-staff-meeting|delegation-policy/i;
+          const leaked = [];
+          const sample = [];
+          for (const opt of options) {
+            const spans = [...opt.querySelectorAll('span')].map(s => (s.textContent ?? '').trim()).filter(Boolean);
+            const fullText = (opt.textContent ?? '').trim();
+            if (sample.length < 15) sample.push(spans.length > 0 ? spans.slice(0, 2).join(' | ') : fullText);
+            const tokenHit = spans.find(tok => forbiddenToken.test(tok));
+            if (tokenHit !== undefined || forbiddenSkill.test(fullText)) {
+              leaked.push(tokenHit ?? fullText);
+            }
+          }
+          return { checked: true, count: options.length, leaked, sample };
+        })()`);
+        await handle.pressKey('Escape');
+        await evaluate(`(() => {
+          const input = document.querySelector('[data-composer-input][contenteditable="true"]');
+          if (input instanceof HTMLElement) {
+            input.focus();
+            document.execCommand('selectAll', false);
+            document.execCommand('delete', false);
+          }
+        })()`);
+        await sleep(100);
+        return res;
+      })();
+      layoutChecks.push({ surface: 'layer0-slash-menu', ...(slashMenuAudit ?? {}) });
+      if (slashMenuAudit?.checked !== true || (slashMenuAudit?.count ?? 0) === 0) {
+        layoutFailures.push(`layer0-slash-menu: slash popup did not open (${JSON.stringify(slashMenuAudit)})`);
+      }
+      if (Array.isArray(slashMenuAudit?.leaked) && slashMenuAudit.leaked.length > 0) {
+        layoutFailures.push(`layer0-slash-menu: leaked engineering commands/skills ${JSON.stringify(slashMenuAudit.leaked)}`);
       }
 
       // Active chat + right sidebar open (War Room) geometry, E2E selector heartbeat, dual-theme WCAG contrast & golden shot

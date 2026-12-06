@@ -696,4 +696,26 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(findHubHeaderShrinkViolations('.wk-hub-pane { display: flex; flex-direction: column; }\n.wk-hub-bar { display: flex; flex-wrap: wrap; }')).toHaveLength(1)
     expect(findHubHeaderShrinkViolations(STYLES)).toEqual([])
   })
+
+  it('V6.5 Slice 1 红区外挂守卫：ContextMeter 与 triggerEffort 隐藏严格作用域收窄且零 !important', () => {
+    const parsed = rules(STYLES)
+    const assertCompanyScoped = (rule: { readonly full: string; readonly body: string } | undefined, label: string): void => {
+      expect(rule, `缺少 ${label} 红区窄边界规则`).toBeDefined()
+      const branches = rule!.full.split(',').map(s => s.trim()).filter(Boolean)
+      expect(branches.length).toBeGreaterThanOrEqual(2)
+      for (const branch of branches) {
+        expect(
+          branch.startsWith(':root[data-wk-role] ') || branch.startsWith(':root:has([data-company-preset-seat] [data-wk-role]) '),
+          `${label} 选择器分支未收窄到公司角色作用域：${branch}`,
+        ).toBe(true)
+      }
+      expect(rule!.body).toMatch(/\bdisplay:\s*none\b/)
+      expect(rule!.body).not.toMatch(/!\s*important\b/i)
+    }
+    const meterRule = parsed.find(r => r.full.includes("[data-composer-dock] > span:has(> button[aria-haspopup='dialog'])"))
+    assertCompanyScoped(meterRule, 'ContextMeter')
+
+    const effortRule = parsed.find(r => r.full.includes("span[class*='_triggerEffort']"))
+    assertCompanyScoped(effortRule, 'ModelSelect triggerEffort')
+  })
 })

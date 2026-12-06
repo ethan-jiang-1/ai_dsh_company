@@ -7,17 +7,25 @@
 # 依赖纪律（R5a 起）：runtime 依赖声明为 peerDependencies（不精确钉死；pre-stable API），
 # 已认证 tag 台账在 tools/lib/core/compat-tags.json（不随包分发）—— 合同见 docs/contracts/release.md。
 
-# ── 产品 UI 收口（2026-11-02 起；2026-11-29 扩）──
-# 以下 5 行都是 web-app 出厂 UI 行；整行 disabled 是唯一不碰 vendor 的窄口径：
-# - ui-trajectory / ui-sidebar-terminal（2026-11-02）：去掉 Trajectory 页签与 New Terminal 入口；
-# - ui-plugin-manager / ui-schedule / entry-customization（2026-11-29）：去掉左侧栏「插件」/「自动化任务」/「更多」
-#   与右侧开始页「更多工具」（entry-customization 同时拥有左右两处「更多/更多工具」入口）。
-# 宿主侧服务（terminal-controller / schedule / plugin-manager）保持 active，CLI（dsh plugin ...）与角色 tool-schedule 不受影响。
-# 已知预期悬空（非缺陷）：ui-trajectory 与 ui-plugin-manager 被 disabled 后，上游伴随行
-# （ui-attachment / ui-settings-{shell,agent-loop,subagent,web-search}）的 inject 指针悬空，
-# preset-smoke 按 cordis.patch.yml disabled 行单源分类输出 INFO（不报 WARN），运行态静默无报错、无用户可见残缺。
+# ── 产品 UI 收口（2026-11-02 起；2026-11-29 扩；2026-12-06 V6.5 Slice 1 Layer 0 净化）──
+# 以下均为 web-app/base 出厂工程向 UI 或无消费口命令行；整行 disabled 是唯一不碰 vendor 的窄口径：
+# - 2026-11-02 / 11-29（5 行）：ui-trajectory / ui-sidebar-terminal / ui-plugin-manager / ui-schedule / entry-customization；
+# - 2026-12-06 V6.5 Slice 1（16 行）：
+#   · 主路径与权限/技能噪声（5 行）：ui-permission + permission（关闭无 Shell 下的权限预设条与 `/permission` 斜杠命令；
+#     底层 sandbox-policy 与 approval 继续独立守住 workspace-write + ask）、ui-agent-preset（释放
+#     settings.section `id: 'agent-presets'`，让本包精选 6 高管设置页接管；Host agent-preset-registry 与
+#     api-remotes 的 remote.agentPresets 不受影响）、ui-skill（仅隐 `/` 英文 skill slug；宿主 `<available_skills>` 无损）、
+#     ui-goal（去掉开发向 GoalBar）；
+#   · 无 Shell 残余与内部指令（4 行）：ui-jobs / ui-cordis / session-log-download（`/export`）/ command-feedback（`/feedback`；
+#     `message-feedback` 与 `ui-message-feedback` 赞/踩保留）；
+#   · 设置弹窗开发者页（7 行）：ui-settings-{plugins,plugin-inventory,shell,agent-loop,subagent,web-search,session-log}。
+# 保留四项上游核心能力：WorkspaceChip（ui-workspace）、ui-plan（公司化推敲位）、ui-message-feedback（赞/踩）、ui-shortcuts。
+# 宿主侧服务（terminal-controller / schedule / plugin-manager / agent-preset-registry / skill / message-feedback）保持 active。
+# 已知预期悬空（非缺陷）：被 disabled 的出厂 UI 行若被其他上游伴随行 inject，preset-smoke 按 cordis.patch.yml disabled 行
+# 单源分类输出 INFO（不报 WARN），运行态静默无报错、无用户可见残缺。
 # 不用 developerTools 开关：它连带代码差异/交互预览与 built-in ptc/minimal，且是每用户设置。
-# 历史决策 Note = notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md。（仓库内，不随包）
+# 历史决策 Note = notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md；
+# V6.5 Slice 1 Note = notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md。（仓库内，不随包）
 - id: ui-trajectory
   name: '@deepseek-ai/dsh-client-ui-trajectory'
   disabled: true
@@ -33,6 +41,62 @@
 - id: entry-customization
   name: '@deepseek-ai/dsh-client-ui-entry-customization'
   disabled: true
+- id: ui-permission
+  name: '@deepseek-ai/dsh-client-ui-permission-presets'
+  disabled: true
+- id: permission
+  name: '@deepseek-ai/dsh-permission-presets'
+  disabled: true
+- id: ui-agent-preset
+  name: '@deepseek-ai/dsh-client-ui-agent-preset'
+  disabled: true
+- id: ui-skill
+  name: '@deepseek-ai/dsh-client-ui-skill'
+  disabled: true
+- id: ui-goal
+  name: '@deepseek-ai/dsh-client-ui-goal'
+  disabled: true
+- id: ui-jobs
+  name: '@deepseek-ai/dsh-client-ui-jobs'
+  disabled: true
+- id: ui-cordis
+  name: '@deepseek-ai/dsh-client-ui-cordis'
+  disabled: true
+- id: session-log-download
+  name: '@deepseek-ai/dsh-session-log-export'
+  disabled: true
+- id: command-feedback
+  name: '@deepseek-ai/dsh-command-feedback'
+  disabled: true
+- id: ui-settings-plugins
+  name: '@deepseek-ai/dsh-client-ui-settings-plugins'
+  disabled: true
+- id: ui-settings-plugin-inventory
+  name: '@deepseek-ai/dsh-client-ui-settings-plugin-inventory'
+  disabled: true
+- id: ui-settings-shell
+  name: '@deepseek-ai/dsh-client-ui-settings-shell'
+  disabled: true
+- id: ui-settings-agent-loop
+  name: '@deepseek-ai/dsh-client-ui-settings-agent-loop'
+  disabled: true
+- id: ui-settings-subagent
+  name: '@deepseek-ai/dsh-client-ui-settings-subagent'
+  disabled: true
+- id: ui-settings-web-search
+  name: '@deepseek-ai/dsh-client-ui-settings-web-search'
+  disabled: true
+- id: ui-settings-session-log
+  name: '@deepseek-ai/dsh-client-ui-settings-session-log'
+  disabled: true
+
+# ── 对话工作细节缺省紧凑（V6.5 Slice 1）：Web 非桌面端 ui-chat 默认 detailed，改为 compact 降噪 ──
+# 用户仍可在常规设置里手动调回 detailed/verbose；此处只改出厂缺省。
+- id: ui-chat
+  name: '@deepseek-ai/dsh-client-ui-chat'
+  config:
+    transcriptView: compact
+    performanceUsage: compact
 
 # ── 语言缺省（Phase A1）：替换 web-app 的 locale 行，缺省中文 ──
 # 为什么替换：用户要求「缺省用中文启动」；locale 的 Host Config 有 volatile preference，

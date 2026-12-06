@@ -91,11 +91,11 @@ describe('产出者（quality-loop-producer）：有手、有方法槽、没有�
       '@deepseek-ai/dsh-tool-todo',
       '@deepseek-ai/dsh-tool-skill',
       '@deepseek-ai/dsh-compaction-basic',
-      '@deepseek-ai/dsh-command-compact',
       '@deepseek-ai/dsh-compaction-tool-result-pruner',
     ]) {
       expect(names.has(required), `producer 缺 ${required}`).toBe(true)
     }
+    expect(names.has('@deepseek-ai/dsh-command-compact'), 'producer 不挂手动 /compact').toBe(false)
     const fs = pluginConfig(rowById(loadPresetDoc('quality-loop-producer'), 'tool-fs'))
     expect(fs.write, 'producer 要能写产物').not.toBe(false)
     expect(fs.edit, 'producer 要能改产物').not.toBe(false)

@@ -351,7 +351,7 @@
 | 338 | 2026-11-23 | tests/host/commands/command-language.spec.ts:39；tests/host/commands/prd-command.spec.ts:229；tests/host/commands/settings-command.spec.ts:262；tests/lib/docs/prd-check.spec.ts:430；tests/lib/docs/requirements-check.spec.ts:359；tests/lib/docs/requirements-check.spec.ts:373 |
 | 339 | 2026-11-23 | tests/lib/shared/parsers-fuzz.property.spec.ts:416 |
 | 340 | 2026-11-23 | tests/client/cultivation/cultivation-copy.spec.ts:100；tests/client/cultivation/cultivation-copy.spec.ts:117；tests/tools/company-static-audit.spec.ts:257 |
-| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:207；tests/client/ui/brand.spec.ts:112 |
+| 341 | 2026-11-23 | tests/client/company-client-composition.spec.ts:209；tests/client/ui/brand.spec.ts:112 |
 | 342 | 2026-11-23 | tests/host/prompt/handbook.spec.ts:51；tests/host/prompt/handbook.spec.ts:125 |
 | 343 | 2026-11-23 | tests/host/commands/req-command.spec.ts:233 |
 | 344 | 2026-11-23 | tests/host/delegation/subagent-retry.spec.ts:231 |

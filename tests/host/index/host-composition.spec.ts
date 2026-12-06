@@ -26,6 +26,8 @@ beforeEach(() => {
     DSH_COMPANY_HOME: env.company,
     DSH_COMPANY_BOOTSTRAP: 'off',   // 只验注册面：不铺骨架
     DSH_COMPANY_REBIND: undefined,
+    DSH_COMPANY_DEV: undefined,
+    DSH_COMPANY_DIAGNOSTICS: undefined,
   })
   mkdirSync(env.home, { recursive: true })
   mkdirSync(env.company, { recursive: true })
@@ -62,16 +64,25 @@ function mount(): { ctx: Context; tools: Map<string, unknown>; commands: Map<str
 const wait = (): Promise<void> => new Promise(resolve => { setImmediate(resolve) })
 
 describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）', () => {
-  it('全局注册面固定：四个工具 + 七个命令（control / workflow_runs 改 per-agent；名单漂移即红）', async () => {
+  it('全局注册面固定：四个工具 + 六个生产命令（/company-diagnostics 仅在显式 dev 标志开启时注册）', async () => {
     const { ctx, tools, commands } = mount()
     ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
     await wait()
     expect([...tools.keys()].sort()).toEqual(['cultivation_propose', 'quality_loop_verdict_hash', 'request_signoff', 'workspace_doors'])
-    expect([...commands.keys()].sort()).toEqual(['company-diagnostics', 'company-settings', 'cultivation', 'deliverables', 'delivery', 'prd', 'req'])
+    expect([...commands.keys()].sort()).toEqual(['company-settings', 'cultivation', 'deliverables', 'delivery', 'prd', 'req'])
     await ctx.fiber.dispose()
+
+    // Explicit dev flag opts into /company-diagnostics
+    env.set({ DSH_COMPANY_DEV: '1' })
+    const devMount = mount()
+    devMount.ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    await wait()
+    expect([...devMount.commands.keys()].sort()).toEqual(['company-diagnostics', 'company-settings', 'cultivation', 'deliverables', 'delivery', 'prd', 'req'])
+    await devMount.ctx.fiber.dispose()
   })
 
-  it('/company-diagnostics client-error 落 home logs 并脱敏 token', async () => {
+  it('/company-diagnostics client-error 落 home logs 并脱敏 token（显式 dev 标志）', async () => {
+    env.set({ DSH_COMPANY_DEV: '1' })
     const { ctx, commands } = mount()
     ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
     await wait()
@@ -98,6 +109,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
   })
 
   it('/company-diagnostics 在公司数据停写时仍落 home logs（诊断不是公司数据；R5-31）', async () => {
+    env.set({ DSH_COMPANY_DEV: '1' })
     // bundle.json 坏 → runtime-guard 置 dataBlocked；诊断日志住 DSH_HOME，不应被公司盘停写挡住。
     mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
     writeFileSync(join(env.company, '.dsh-company/bundle.json'), '{not-json')
@@ -115,6 +127,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
   })
 
   it('/company-diagnostics 超过 256 KiB 轮转为 .1（日志有界）', async () => {
+    env.set({ DSH_COMPANY_DEV: '1' })
     const { ctx, commands } = mount()
     ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
     await wait()
@@ -157,7 +170,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
   })
 
   it('home 数据面白名单：client-errors 落 logs；公司盘不多写', async () => {
-    env.set({ DSH_COMPANY_BOOTSTRAP: 'on' })
+    env.set({ DSH_COMPANY_BOOTSTRAP: 'on', DSH_COMPANY_DEV: '1' })
     const { ctx, commands } = mount()
     ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
     await wait()

@@ -2285,6 +2285,14 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
 }
+.wk-preset-settings-group {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+}
 .wk-preset-settings-action {
   flex: none;
 }
@@ -2296,6 +2304,20 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   .wk-preset-settings-action {
     align-self: flex-start;
   }
+}
+
+/* 红区外挂登记（V6.5 Slice 1，详见 docs/contracts/client-ui.md §3）：
+ * ① 隐藏公司会话底部 ContextMeter token 占比环；
+ * ② 隐藏 ModelSelect 按钮外置英文思考力度尾标（点击展开后的二级「模型/思考力度」选单保持完整可用）。
+ * 作用域收窄到公司角色会话与 Hero 选座，绝不泄漏到非公司 standard 会话。
+ * 退役条件：上游为 ContextMeter 与 ModelSelect.triggerEffort 提供官方配置开关或槽位遮蔽。 */
+:root[data-wk-role] [data-composer-dock] > span:has(> button[aria-haspopup='dialog']),
+:root:has([data-company-preset-seat] [data-wk-role]) [data-composer-dock] > span:has(> button[aria-haspopup='dialog']) {
+  display: none;
+}
+:root[data-wk-role] [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'],
+:root:has([data-company-preset-seat] [data-wk-role]) [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'] {
+  display: none;
 }
 `
 

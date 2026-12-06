@@ -5,7 +5,7 @@
 > [packages/company-pack/cordis.patch.yml](../../packages/company-pack/cordis.patch.yml)。
 > 插件只读内容 = [content/](../../packages/company-pack/content)；公司状态 = `<workspace>/.dsh-company/`。
 > 设计依据 = [architecture](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6 · [v3 原生入口](../../notes/implemented/architecture/2026-11-01-plugin-as-product-v3-native-entry.md) ·
-> [启动策略](../../notes/implemented/feature/2026-11-12-startup-settings.md) · [移除终端轨迹 UI](../../notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md)。
+> [启动策略](../../notes/implemented/feature/2026-11-12-startup-settings.md) · [移除终端轨迹 UI](../../notes/implemented/simplification/2026-11-02-remove-trajectory-terminal-ui.md) · [Layer 0 净化](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md)。
 
 ## 安装形状
 
@@ -39,15 +39,12 @@
 | `tool-present`（insert） | 交付物声明（deliverables 卡片） | ✅ |
 | `agent-team` + `tool-agent-team`（insert） | 团队协作主通道 | ✅ |
 | `ui-agent-team`（insert） | 团队 Web 可视面 | ✅ |
-| `company-client`（insert，`name: dsh-company-pack`） | 本包 host/client 入口：签字工具与 composer 拦截、工作区门、培养、公司状态初始化、workspace 登记、handbook/语言/策略 `systemPrompt.section`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings` `/company-diagnostics`、目录/账本、工作语言桥（`host/language`）、右栏聚合页签与左侧全局「梦之队总部」（HQ） | ✅ bundle 自带；应用内装即生效（架构 = [host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
+| `company-client`（insert，`name: dsh-company-pack`） | 本包 host/client 入口：签字、工作区门、培养、盘自举、workspace 登记、`systemPrompt`、`/req` `/prd` `/delivery` `/deliverables` `/company-settings`（`/company-diagnostics` 需 `DSH_COMPANY_DEV=1` 或 `DSH_COMPANY_DIAGNOSTICS=1`）、目录/账本、语言桥、Layer 0 净化（共禁 21 行含 `permission`）、右栏页签与总部 HQ | ✅ bundle 自带（[host-and-lib](host-and-lib.md) · [client-ui](client-ui.md)） |
 | `time-context`（preset 内声明） | 日期通道（Asia/Shanghai） | ✅ |
 
-工具行走 preset 的自包含组合，不随 host bundle 增补（机制见
-[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6 要点 1）。
-**会话全文检索本部署不挂**（2026-12-01，[会话检索 Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)：
-工具在真实 home 上三档 deadline 全超时，根因是每次调用都跑的 reconcile）——组合里没有
-`company-session-search` 组；host 的 `session/search`（侧栏内容搜索）保持出厂 `openAt: never`，与本包无关。
-**没有 profile patch registrar**：旧 profile 里的 `company-workspace-register` 行会被忽略/告警，不写新行。
+工具行走 preset 自包含组合（[architecture Note](../../notes/implemented/architecture/2026-11-10-architecture-rationale.md) §6）。
+**会话全文检索不挂**（[Note](../../notes/implemented/architecture/2026-12-01-session-search-unmounted.md)：`searchSessions` reconcile 超时）——组合无 `company-session-search`，host `session/search` 保持 `openAt: never`。
+**无 profile patch registrar**：旧 `company-workspace-register` 行忽略告警，不写新行。
 
 ## 项目启动策略（workspace 级）
 

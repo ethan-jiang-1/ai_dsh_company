@@ -7,6 +7,7 @@ Status: implemented
 > Supersedes: 无
 
 > （2026-12-06）；关联已结问题卡 = [`2026-12-06-curated-role-preset-picker.md`](../../../_backlog/_archive/settled_issues/2026-12-06-curated-role-preset-picker.md)；调研 = [`2026-12-06-dsh-native-preset-surface-architecture.md`](../../../_backlog/_archive/research/preset-surface-and-visibility/2026-12-06-dsh-native-preset-surface-architecture.md)；独立只读盲审 `APPROVE`（0 blocker）；现行合同 = [`docs/contracts/client-ui.md`](../../../docs/contracts/client-ui.md)。
+> 被部分取代 = [Layer 0 静默净化与角色分组 Note](./2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md)（2026-12-06 在 `cordis.patch.yml` 禁用 `ui-agent-preset` 解锁 `settingsMode: 'shadow-default-only'`，并将 Hero 下拉拆为统筹调度/专项直聊两组）。
 
 ## 问题
 
