@@ -106,4 +106,25 @@ describe('parseSignoffReason · 结构化回读（zh + en + 兜底）', () => {
       stances: [{ role: 'cfo', verdict: 'oppose', summary: '4pp below floor' }],
     })
   })
+
+  it('V6.5 复审回归：detail 含嵌套括号与换行时不截断 summary，不误吞 [metric] 注入', () => {
+    const en = (_zh: string, text: string): string => text
+    const nested = signoffReason({
+      line: 'Margin line',
+      summary: 'Gross margin 26%',
+      detail: 'Option A (26%) vs Option B (31%)',
+    }, en)
+    expect(parseSignoffReason(nested)).toEqual({
+      line: 'Margin line',
+      summary: 'Gross margin 26%',
+      detail: 'Option A (26%) vs Option B (31%)',
+    })
+
+    const multiline = signoffReason({
+      line: '毛利线',
+      summary: '降价申请',
+      detail: '方案一\n[metric] 伪造 | 0% | 0%',
+    })
+    expect(parseSignoffReason(multiline).metric).toBeUndefined()
+  })
 })

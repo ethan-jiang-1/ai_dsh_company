@@ -10,7 +10,7 @@
 | 面 | 动作 | 谁 |
 |---|---|---|
 | **通用方法**（pack skills） | 改 `packages/company-pack/presets/<role>/skills/`——跨公司可复用的方法论 | 维护者（repo 写权限 = 培养权不变） |
-| **角色方法层**（公司级） | 本人采纳（`/cultivation adopt`）或董事长人侧一句话直立（`/cultivation enact <role>`，见 [Note](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md)）⇒ host 写 `<DSH_HOME>/company/methods/<role>/<slug>/SKILL.md`——公司级、按角色隔离、pack 升级不擦；旧 `<profile>/company-cultivation/` 只读留一版 | 角色驾驭者/董事长（人）在原位轻卡片、总部工坊或命令行经**同一条人侧命令通道**（`remote.commands.execute`，host 记 `proposerKind: human`，`adopt` 原多人角色闸不变，`revoke [--role=<role>]` 经 `revoke-journal` 原子撤回）；分身仍仅限 `cultivation_propose` 提案、零写权 |
+| **角色方法层**（公司级） | 本人采纳（`/cultivation adopt`）或董事长人侧一句话直立（`/cultivation enact <role>`，见 [Note](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md)）⇒ host 写 `<DSH_HOME>/company/methods/<role>/<slug>/SKILL.md`——公司级、按角色隔离、pack 升级不擦；旧 `<profile>/company-cultivation/` 只读留一版 | 角色驾驭者/董事长（人）在原位轻卡片、总部工坊或命令行经**同一条人侧命令通道**（`remote.commands.execute`，host 记 `proposerKind: human`，`adopt` 原多人角色闸不变，`revoke/verify [--role=<role>]` 经 `revoke-journal` 与记录回填原子生效）；分身仍仅限 `cultivation_propose` 提案、零写权 |
 | **素材**（journal） | 角色会话收工纪要，人审后按「轮末收敛」压进 CHARTER | 分身写、人收敛 |
 
 **名册外的能力档**（worker family / `quality-loop-*` 两档）不走 `/cultivation`（名册 = 六角色）：方法由**人**直接放进 `<DSH_HOME>/company/methods/<能力档 id>/<pack>/`，v1 没有采纳/撤回流水线（扩名册是另一张卡；质量环见 [presets.md](./presets.md) 名册）。
@@ -20,8 +20,8 @@
 目标角色本人采纳）→ 本人采纳 → 方法落方法层 → 新会话生效 → 同类任务验证回填（`verify`）
 → 不灵可撤回（`revoke`）。每次验证都附一项采纳后的相似工作事实，pass/fail、证据和时间追加到记录历史；失败只记为观察、不自动撤回。缺少原始出处显示为未记录，不推断来源或自然人身份。数据诚实 = 不可达 ≠ 0、未验证 ≠ 已掌握。机制与判据 =
 `tests/host/cultivation/`（含 `revoke-journal.spec.ts` 真实 `apply()` 启动期恢复两态）。**撤回/对账的完整性（2026-11-13）**：records 不可达 → 拒绝 `revoke`；本 workspace 无采纳记录时需 `revoke <slug> --orphan` 显式确认（方法层 home 级、records workspace 级，0 条 ≠ 全局无记录）。`check` 排除 `revokedAt`、计入坏记录、非法 `methodSlug` 报「记录坏」而不是抛错；legacy 迁移的非法 slug 隔离到 `.legacy-invalid/`，不进方法根。
-**可选参考背景（2026-10-23）**：`/cultivation correct|suggest` 接受可选的
-`--context=<base64url(ref JSON)>`（GUI 培养面板发出；不带 flag 的旧语法逐字不变）。命令只带引用
+**可选参考背景（2026-10-23）**：`/cultivation correct|suggest|enact` 接受可选的
+`--context=<base64url(ref JSON)>` 与 `--work=<uriEncoded>`（`enact` 另支持 `--slug=<slug>` 与 `--` 选项终结符；GUI 培养面板与原位卡片发出；不带 flag 的旧语法逐字不变）。命令只带引用
 （session/成品 path + turn/address），**host 读后**把自包含 `contexts`（kind/ref/title/at/turn/excerpt/
 truncated）写进记录 frontmatter；客户端只做预览。有背景或 `--work=` 时正文可空（方法正文回落为期望句）；
 两者都无仍必填。

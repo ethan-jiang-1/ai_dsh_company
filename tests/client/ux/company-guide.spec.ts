@@ -203,7 +203,8 @@ describe('Wave S2 CompanyGuideHub', () => {
     } as ComponentProps<typeof CompanyGuideHub>
     await act(async () => { root.render(createElement(CompanyGuideHub, truncatedProps)) })
     await act(async () => { await Promise.resolve() })
-    expect(host.querySelector('[data-guide-deliverables]')).toBeNull()
+    expect(host.querySelectorAll('.wk-guide-deliverable-row').length).toBe(0)
+    expect(host.querySelector('[data-guide-deliverables-truncated]')?.textContent).not.toContain('{limit}')
 
     // Non-company standard session: neutral upstream tools only, zero company desk leakage
     const stdProps = {

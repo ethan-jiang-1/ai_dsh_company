@@ -134,8 +134,8 @@ export interface RecordDraft {
   readonly contexts?: readonly CultivationContext[]
 }
 
-/** 单行化（frontmatter 值不许换行；换行压成空格）。 */
-const oneLine = (text: string): string => text.replaceAll('\n', ' ').trim()
+/** 单行化（frontmatter 值不许换行；CR/LF 统一压成空格）。 */
+const oneLine = (text: string): string => text.replace(/[\r\n]+/g, ' ').trim()
 
 /**
  * 造一条新记录的全文（host 工具与命令共用；keyless spec 做往返）。

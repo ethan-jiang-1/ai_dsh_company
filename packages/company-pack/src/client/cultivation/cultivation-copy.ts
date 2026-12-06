@@ -106,6 +106,7 @@ const CULTIVATION_COPY_ZH = {
   targetRoleLabel: '给哪个角色',
   // ── 校验提示 ─────────────────────────────────────────────────────────────
   problemExpectationEmpty: '先写一句「期望它怎么做」。',
+  problemExpectationTooLong: '期望行为最多 500 个字符，请压成一句话。',
   problemExpectationSeparator: '期望行为里不能出现 `::`（它是与正文的分隔符）。',
   problemBodyEmpty: '正文不能为空：写清做法与证据，或写清这次工作/带一段背景。',
   problemWorkEmpty: '先写这次什么工作或想改善什么。',
@@ -399,6 +400,7 @@ const CULTIVATION_COPY_EN = {
   bodyCollapse: 'Collapse',
   targetRoleLabel: 'Target role',
   problemExpectationEmpty: 'Write one sentence: what should it do.',
+  problemExpectationTooLong: 'Expected behavior is limited to 500 characters; keep it to one line.',
   problemExpectationSeparator: 'The expectation cannot contain `::` (it separates the expectation from the body).',
   problemBodyEmpty: 'The body cannot be empty: write the method and evidence, or the work/background.',
   problemWorkEmpty: 'Write what work this is or what to improve.',

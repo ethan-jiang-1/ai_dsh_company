@@ -632,5 +632,31 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     expect(throwingPrefill).toHaveBeenCalledTimes(1)
     expect(isolated.querySelector('[role="alert"]')).toBeNull()
     expect(isoBtn.disabled).toBe(true)
+
+    // Unmount race regression: ui-approval removes/unmounts card synchronously when matched.answer('rejected') settles;
+    // prefillAfterReject MUST still fire.
+    let rerenderEmpty: (() => void) | undefined
+    const prefillAfterUnmount = vi.fn()
+    const unmountingAnswer = vi.fn(async () => {
+      rerenderEmpty?.()
+    })
+    const mountedUnmount = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
+      matched: {
+        kind: 'approval' as const,
+        key: 'approval:s3-unmount-race',
+        toolName: 'request_signoff' as const,
+        reason: '毛利线双签：卸载竞态回归',
+        answerable: true,
+        answer: unmountingAnswer,
+      },
+      prefillAfterReject: prefillAfterUnmount,
+      sessionId: 's-1' as SessionId,
+      t: makeT(zh),
+    })))
+    rerenderEmpty = () => { mountedUnmount.rerender(null) }
+    const raceBtn = mountedUnmount.container.querySelector('[data-signoff-reject-with-note]') as HTMLButtonElement
+    await act(async () => { raceBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(unmountingAnswer).toHaveBeenCalledWith('rejected')
+    expect(prefillAfterUnmount).toHaveBeenCalledTimes(1)
   })
 })

@@ -47,6 +47,7 @@ const STARTUP_OPTION_LABELS: Readonly<Record<string, CompanyKey>> = {
 
 /** 将 `productType` / `deliveryMode` 真实枚举 id 译为中英文人话；未知新 id 原样回退。 */
 export function formatStartupOptionLabel(value: string, t: CompanyT): string {
+  if (!Object.hasOwn(STARTUP_OPTION_LABELS, value)) return value
   const key = STARTUP_OPTION_LABELS[value]
   return key === undefined ? value : t(key)
 }

@@ -54,11 +54,17 @@ export interface BoardDecisionAnswer {
   readonly answers: BoardDecisionAnswerItem[]
 }
 
+export interface BoardDecisionCountdown {
+  readonly remainingMs?: number
+  readonly totalMs?: number
+}
+
 export interface BoardDecisionPendingSnapshot {
   readonly state?: string
   readonly channel?: 'waterfall' | 'rpc' | 'none'
+  readonly closed?: boolean
   readonly waitState?: string
-  readonly countdown?: unknown
+  readonly countdown?: BoardDecisionCountdown | undefined
 }
 
 export interface BoardDecisionPendingInteraction {
@@ -69,6 +75,8 @@ export interface BoardDecisionPendingInteraction {
   readonly answer: (answer: BoardDecisionAnswer) => Promise<void>
   readonly takeTime?: (() => void) | undefined
   readonly engage?: (() => void) | undefined
+  readonly holdFocus?: (() => void) | undefined
+  readonly releaseFocus?: (() => void) | undefined
   readonly dismiss?: (() => Promise<void>) | undefined
   readonly dismissal?: 'hide' | 'cancel' | undefined
   readonly snapshot?: (() => BoardDecisionPendingSnapshot) | undefined
@@ -106,6 +114,8 @@ export function matchBoardDecisionPending(pending: unknown): BoardDecisionPendin
     if (item === null || typeof item !== 'object') return null
     const q = item as BoardDecisionQuestionItem
     if (typeof q.id !== 'string' || typeof q.question !== 'string') return null
+    // 任一条目是 plan-review 时整批透传上游 PlanReviewComposer，避免混批误劫持。
+    if (q.intent?.kind === 'plan-review') return null
     if (parseBoardDecisionMeta(q) !== null) hasBoardMeta = true
   }
   if (!hasBoardMeta) return null
@@ -171,9 +181,10 @@ function stanceDisplayLabel(
   return rawLabel
 }
 
-/** 按 `matched.key` 隔离实例，防止连续决策间选型与附条件草稿串台。 */
+/** 按 `matched.key` 与读写态隔离实例，防止连续决策间串台或同一 key 切入只读回看时复用旧草稿。 */
 export function BoardDecisionCard(props: BoardDecisionComposerProps): ReactNode {
-  return <BoardDecisionCardBody key={props.matched.key} {...props} />
+  const modeKey = props.matched.review !== undefined ? 'review' : 'live'
+  return <BoardDecisionCardBody key={`${props.matched.key}:${modeKey}`} {...props} />
 }
 
 function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): ReactNode {
@@ -181,7 +192,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   const isReadOnly = matched.review !== undefined
   const [index, setIndex] = useState(0)
   const [minimized, setMinimized] = useState(false)
-  const [holding, setHolding] = useState(false)
+  const [holdingLocal, setHoldingLocal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<readonly QuestionDraft[]>(() => buildInitialDrafts(questions, matched.review))
@@ -201,6 +212,13 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     return matched.subscribe(() => { bumpSnap(v => v + 1) })
   }, [matched])
 
+  // 展开审阅期间保活焦点（对齐上游 QuestionComposer holdFocus/releaseFocus），最小化或卸载时释放。
+  useEffect(() => {
+    if (isReadOnly || minimized) return
+    matched.holdFocus?.()
+    return () => { matched.releaseFocus?.() }
+  }, [isReadOnly, matched, minimized])
+
   const safeIndex = Math.min(index, Math.max(0, questions.length - 1))
   const currentQuestion = questions[safeIndex]!
   const currentDraft = drafts[safeIndex] ?? { selected: [], custom: '' }
@@ -213,23 +231,32 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     ? meta.cleanQuestion
     : currentQuestion.question
   const liveSnap = matched.snapshot?.()
-  const countdownCounting = liveSnap === undefined
+  const countdownActive = liveSnap === undefined
     ? true
-    : (liveSnap.countdown !== undefined && liveSnap.waitState === 'counting')
-  const canTakeTime = !isReadOnly && matched.takeTime !== undefined && countdownCounting
-  const answerable = matched.answerable !== false
+    : (liveSnap.countdown !== undefined && (liveSnap.waitState === 'counting' || liveSnap.waitState === 'focused'))
+  const countdownSec = typeof liveSnap?.countdown?.remainingMs === 'number' && liveSnap.countdown.remainingMs > 0
+    ? Math.ceil(liveSnap.countdown.remainingMs / 1000)
+    : undefined
+  const holding = liveSnap?.waitState === 'waiting' || (liveSnap === undefined && holdingLocal)
+  const canTakeTime = !isReadOnly && !holding && matched.takeTime !== undefined && countdownActive
+  // 真实 DSH PendingQuestion 无 answerable 属性：须以 snapshot().channel !== 'none' 且 !snapshot().closed 为准。
+  const channelAccepts = liveSnap === undefined
+    ? true
+    : (liveSnap.channel !== 'none' && liveSnap.closed !== true)
+  const canSubmit = matched.answerable !== false && channelAccepts
 
-  // 若 waterfall 提交期间超时转为 continued（rpc），立即解除锁定允许通过 rpc 重发，对齐上游 QuestionComposer。
+  // 若 waterfall 提交期间超时转为 continued（rpc），立即解除锁定并提示重发，对齐上游 QuestionComposer。
   useEffect(() => {
     if (sentViaRef.current === 'waterfall' && liveSnap?.state === 'continued') {
       sentViaRef.current = null
       waitingRef.current = false
       setSubmitting(false)
+      setErrorMessage(t('boardDecision.timeoutResubmit'))
     }
-  }, [liveSnap?.state])
+  }, [liveSnap?.state, t])
 
   const updateCurrentDraft = (updater: (prev: QuestionDraft) => QuestionDraft): void => {
-    if (isReadOnly || submitting || !answerable) return
+    if (isReadOnly || submitting || !canSubmit) return
     matched.engage?.()
     setDrafts(prev => prev.map((item, idx) => (idx === safeIndex ? updater(item) : item)))
   }
@@ -251,7 +278,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   const handleTakeTime = (): void => {
     if (!canTakeTime || submitting) return
     matched.takeTime?.()
-    setHolding(true)
+    setHoldingLocal(true)
   }
 
   const handleDismiss = async (): Promise<void> => {
@@ -264,14 +291,17 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       }
       return
     }
-    if (waitingRef.current || submitting || !answerable) return
+    if (waitingRef.current || submitting || !canSubmit) return
     waitingRef.current = true
     setSubmitting(true)
     setErrorMessage(null)
+    const channel = matched.snapshot?.().channel
+    sentViaRef.current = channel === 'waterfall' ? 'waterfall' : null
     try {
       await matched.dismiss()
     } catch (error) {
       if (!activeRef.current) return
+      sentViaRef.current = null
       waitingRef.current = false
       setSubmitting(false)
       setErrorMessage(error instanceof Error ? error.message : String(error))
@@ -281,7 +311,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   const allAnswered = drafts.every(d => d.selected.length > 0 || d.custom.trim() !== '')
 
   const handleSubmit = async (): Promise<void> => {
-    if (waitingRef.current || submitting || isReadOnly || !answerable || !allAnswered) return
+    if (waitingRef.current || submitting || isReadOnly || !canSubmit || !allAnswered) return
     waitingRef.current = true
     setSubmitting(true)
     setErrorMessage(null)
@@ -358,7 +388,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
             <Button
               size="sm"
               variant="ghost"
-              disabled={!isReadOnly && matched.dismissal !== 'hide' && (submitting || !answerable)}
+              disabled={!isReadOnly && matched.dismissal !== 'hide' && (submitting || !canSubmit)}
               data-board-decision-dismiss=""
               onClick={() => { void handleDismiss() }}
             >
@@ -388,7 +418,11 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           <Tag tone={isReadOnly ? 'neutral' : 'warning'}>
             {isReadOnly ? t('boardDecision.reviewTag') : t('boardDecision.pendingTag')}
           </Tag>
-          {holding ? <Tag tone="info">{t('boardDecision.holdingTag')}</Tag> : null}
+          {holding ? (
+            <Tag tone="info">{t('boardDecision.holdingTag')}</Tag>
+          ) : countdownActive && countdownSec !== undefined ? (
+            <span className="wk-meta wk-tabular" data-board-decision-countdown="">{`${String(countdownSec)}s`}</span>
+          ) : null}
         </div>
         <div className="wk-decision-head-actions">
           {canTakeTime ? (
@@ -415,7 +449,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
             <Button
               size="sm"
               variant="ghost"
-              disabled={!isReadOnly && matched.dismissal !== 'hide' && (submitting || !answerable)}
+              disabled={!isReadOnly && matched.dismissal !== 'hide' && (submitting || !canSubmit)}
               data-board-decision-dismiss=""
               onClick={() => { void handleDismiss() }}
             >
@@ -425,6 +459,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
         </div>
       </div>
 
+      <div className="wk-decision-body">
       {promptText !== '' ? <div className="wk-decision-question">{promptText}</div> : null}
 
       {meta !== null && meta.metrics.length > 0 ? (
@@ -483,7 +518,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
                 className="wk-decision-option-btn"
                 data-selected={selected ? 'true' : 'false'}
                 aria-pressed={selected}
-                disabled={isReadOnly || submitting || !answerable}
+                disabled={isReadOnly || submitting || !canSubmit}
                 onClick={() => { toggleOption(opt.label) }}
               >
                 <span className="wk-decision-option-label">{opt.label}</span>
@@ -504,13 +539,20 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           id={`wk-bd-custom-${matched.key}`}
           className="wk-decision-custom-input"
           rows={2}
-          disabled={isReadOnly || submitting || !answerable}
+          disabled={isReadOnly || submitting || !canSubmit}
           placeholder={t('boardDecision.customPlaceholder')}
           data-board-decision-custom=""
           value={currentDraft.custom}
           onChange={(event) => {
             const nextValue = event.currentTarget.value
             updateCurrentDraft(prev => ({ ...prev, custom: nextValue }))
+          }}
+          onKeyDown={(event) => {
+            // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+              event.preventDefault()
+              void handleSubmit()
+            }
           }}
         />
       </div>
@@ -520,6 +562,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           {t('boardDecision.errorRetry', { message: errorMessage })}
         </p>
       ) : null}
+      </div>
 
       <div className="wk-decision-footer">
         {questions.length > 1 ? (
@@ -551,7 +594,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           <Button
             size="sm"
             variant="primary"
-            disabled={submitting || !allAnswered || !answerable}
+            disabled={submitting || !allAnswered || !canSubmit}
             data-board-decision-submit=""
             onClick={() => { void handleSubmit() }}
           >

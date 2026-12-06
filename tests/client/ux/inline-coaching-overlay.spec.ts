@@ -82,8 +82,9 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       await act(async () => { cfoPill.click() })
       expect(cfoPill.getAttribute('aria-pressed')).toBe('true')
 
-      // Type one-line rule
+      // Type one-line rule (and verify data-modal-autofocus is placed on expectation input so Modal focuses it instead of Close button)
       const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
+      expect(input.hasAttribute('data-modal-autofocus')).toBe(true)
       await act(async () => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
         setter?.call(input, '报价前先核对现金流')

@@ -322,13 +322,13 @@ export class CuratedPresetSettingsController {
     sync?: (selectedId: string) => Promise<string | undefined>,
   ): Promise<void> {
     if (this.store.getSnapshot().saving) return
-    const settings = this.settingsRemote()
-    if (settings === undefined) {
-      this.set({ error: this.unavailableMessage() })
-      return
-    }
     this.set({ saving: true, error: null })
     try {
+      const settings = this.settingsRemote()
+      if (settings === undefined) {
+        this.set({ error: this.unavailableMessage() })
+        return
+      }
       const response = await settings.update(AGENT_PRESET_SETTINGS_NS, { selectedDefault: id }, undefined)
       await this.load()
       if (!response.ok) {

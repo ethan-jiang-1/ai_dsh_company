@@ -680,7 +680,10 @@ if (EXPECTED) {
 }
 
 if (LANG === 'en') {
-  const texts = Object.entries(verdict?.tabTexts ?? {}).filter(([title]) => title !== '(attached)')
+  const texts = [
+    ...Object.entries(verdict?.tabTexts ?? {}).filter(([title]) => title !== '(attached)'),
+    ...Object.entries(verdict?.hqTabTexts ?? {}).map(([title, text]) => [`HQ:${title}`, text]),
+  ]
   const cjk = texts.filter(([, text]) => /[\u3400-\u9fff]/u.test(String(text ?? '')))
   if (cjk.length > 0) {
     for (const [title] of cjk.slice(0, 9)) console.error(`  EN FAIL 页签「${title}」仍有中文`)
@@ -689,7 +692,7 @@ if (LANG === 'en') {
     process.exit(1)
   }
   writeReceipt({ englishResult: 'pass' })
-  console.log(`ui-scene-smoke: en 页面无中文残留（${String(texts.length)} 个页签）`)
+  console.log(`ui-scene-smoke: en 页面无中文残留（${String(texts.length)} 个页签/HQ 视图）`)
 }
 
 console.log('ui-scene-smoke: ALL PASS（自起实例 + 全部公司页签 + 浏览器错误环零命中）')

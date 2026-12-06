@@ -2497,6 +2497,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
     let policyEof = true
     const listJournalSpy = vi.fn(async () => [])
+    const stableReadCompanyDoc = async () => ({ ok: true as const, text: sampleCompanyMd, eof: true })
+    const stableReadPolicyLines = async () => ({ ok: true as const, text: policyLinesMd, eof: policyEof })
     const renderWith = async (dict: Record<CompanyKey, string>, section: HqSection) => {
       hqStore.select(section)
       await act(async () => {
@@ -2528,8 +2530,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: async () => ({ ok: true as const, text: '', eof: true }),
           readCatalog: async () => ({ ok: true as const, text: '', eof: true }),
-          readCompanyDoc: async () => ({ ok: true as const, text: sampleCompanyMd, eof: true }),
-          readPolicyLines: async () => ({ ok: true as const, text: policyLinesMd, eof: policyEof }),
+          readCompanyDoc: stableReadCompanyDoc,
+          readPolicyLines: stableReadPolicyLines,
           contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),

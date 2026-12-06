@@ -189,7 +189,11 @@ export function CompanyTurnTailCard({
   const sessionHook = typeof useSessions === 'function'
     ? useSessions
     : (noopTurnSessions as unknown as NonNullable<typeof useSessions>)
-  const presetRaw = sessionHook(s => (sessionId === undefined ? undefined : s.projectionsBySession[sessionId]?.values.agentPreset))
+  const presetRaw = sessionHook(s => (
+    sessionId === undefined
+      ? undefined
+      : (s.projectionsBySession[sessionId]?.values.agentPreset ?? s.byId?.[sessionId]?.projectionValues?.agentPreset)
+  ))
   const summary = selectCompanyTurnSummary(turn)
   if (summary === null) return null
   if (hasSessionScope && (typeof presetRaw !== 'string' || !(presetRaw in ROLE_COPY))) {
@@ -244,10 +248,12 @@ export function CompanyTurnTailCard({
         </span>
         <div className="wk-turn-tail-copy">
           <div className="wk-turn-tail-title">{summaryLabel}</div>
-          <div className="wk-turn-tail-meta">
-            {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
-            {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
-          </div>
+          {summary.hasSignoff || summary.hasDelegation ? (
+            <div className="wk-turn-tail-meta">
+              {summary.hasSignoff ? <Tag tone="warning">{t('turnTail.signoff')}</Tag> : null}
+              {summary.hasDelegation ? <Tag tone="info">{t('turnTail.delegation')}</Tag> : null}
+            </div>
+          ) : null}
         </div>
       </div>
       <div className="wk-turn-tail-actions">

@@ -164,9 +164,18 @@ export async function apply(ctx: ClientContext): Promise<void> {
   ctx.inject(['sessions', 'remote.commands'], (scoped) => {
     const list = scoped.sessions.list
     let reporterWarned = false
+    let diagnosticsUnregistered = false
     const relay = createErrorRelay({
       currentSessionId: () => mainViewSession(list.getSnapshot().byId)?.id,
-      send: (sessionId, entry) => scoped.remote.commands.execute(sessionId, `/company-diagnostics client-error ${encodeURIComponent(JSON.stringify(entry))}`, []),
+      send: async (sessionId, entry) => {
+        if (diagnosticsUnregistered) return
+        const res = await scoped.remote.commands.execute(sessionId, `/company-diagnostics client-error ${encodeURIComponent(JSON.stringify(entry))}`, [])
+        // 生产环境 /company-diagnostics 未注册时 CommandRuntime 返回 `{ ok: true, value: undefined }`；
+        // 首次识别后立刻停止空转 RPC（保留浏览器 __DSH_COMPANY_ERRORS__ 环形缓冲）。
+        if (res.ok && res.value === undefined) {
+          diagnosticsUnregistered = true
+        }
+      },
       // 落盘失败不再静默：只喊一次（console.warn 不进错误环，避免自激），开发者能在页面上看到。
       onSendError: (error) => {
         if (reporterWarned) return
@@ -209,6 +218,12 @@ export async function apply(ctx: ClientContext): Promise<void> {
   registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
   registerLayer0SurfaceShadows(ctx)
 
+  // BUG-404 + BUG-438：顶栏/侧栏角标、HQ 与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源（同步过滤归档会话）。
+  const switchableAttention = createSwitchableAttentionObservable({
+    getSnapshot: () => attention.snapshot(),
+    subscribe: listener => attention.subscribe(listener),
+  })
+
   const s3 = registerWaveS3Ux(ctx, {
     attention,
     startupStore,
@@ -220,11 +235,6 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => { s3.openHq('strategy') })
 
-  // BUG-404 + BUG-438：顶栏/侧栏角标与输入框状态胶囊共享「活体 + 跨会话历史重建」合并待办源（同步过滤归档会话）。
-  const switchableAttention = createSwitchableAttentionObservable({
-    getSnapshot: () => attention.snapshot(),
-    subscribe: listener => attention.subscribe(listener),
-  })
   const emptyWorkspacesList: WorkspacesListObservableLike = {
     getSnapshot: () => ({ archivedSessionIds: [] }),
     subscribe: () => () => {},
@@ -699,6 +709,8 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
         inject: () => ({ identityStore }),
       }, DreamTeamHeroMark))
 
+    const sessions = scoped.sessions
+
     // 角色身份 UX · B 段：侧栏会话行首的角色徽标（官方 ambient 行装饰位，仅 idle 行渲染）。
     scoped.slots.inject('sidebar.session.row.leading', () =>
       scoped.slots.register({
@@ -708,8 +720,6 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
         locale: COMPANY_NS,
         inject: () => ({ roleSource: sessions.list }),
       }, RoleBadge))
-
-    const sessions = scoped.sessions
 
     // 部署身份（2026-11-09）：订阅 sessions.list 等到可用会话后读一次 workspace 的 company.md，
     // 品牌从它取 productName；读不到（无会话/无文件/读失败）保持出厂词标——品牌是装饰面，不阻塞页面。

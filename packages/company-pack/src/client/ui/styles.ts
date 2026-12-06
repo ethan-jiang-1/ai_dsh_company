@@ -920,7 +920,7 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 
 .wk-strategy-panel { max-width: 560px; display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 12px; }
 .wk-strategy-heading { margin: 0 0 2px; font-size: 14px; font-weight: 500; color: var(--dsw-alias-label-primary); }
-.wk-strategy-sub { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 1.5; }
+.wk-strategy-sub { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; }
 .wk-strategy-empty, .wk-strategy-error {
   margin: 0; font-size: 11.5px; line-height: 1.5; padding: 6px 8px; border-radius: var(--dsw-radius-sm);
 }
@@ -929,9 +929,9 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   background: var(--dsw-alias-bg-module-platform);
   border-left: 2px solid var(--dsw-alias-state-error-primary);
 }
-.wk-strategy-empty { color: var(--dsw-alias-label-tertiary); background: var(--dsw-alias-bg-layer-1); }
+.wk-strategy-empty { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); }
 .wk-strategy-row { display: flex; flex-direction: column; gap: 5px; }
-.wk-strategy-row-label { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+.wk-strategy-row-label { font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
 .wk-strategy-row-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .wk-strategy-row-control > :first-child { flex: 1 1 0; min-width: 0; }
 .wk-strategy-row-control > .wk-strategy-input { flex: 1 1 140px; min-width: 0; }
@@ -946,24 +946,24 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .wk-strategy-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-strategy-select-caret { color: var(--dsw-alias-label-tertiary); flex: none; }
+.wk-strategy-select-caret { color: var(--dsw-alias-label-secondary); flex: none; }
 .wk-strategy-select:disabled,
 .wk-strategy-input:disabled,
 .wk-strategy-input:has(input:disabled) { opacity: .6; }
 .wk-strategy-auto-tag {
-  flex: none; font-size: 10px; color: var(--dsw-alias-label-tertiary);
+  flex: none; font-size: 10px; color: var(--dsw-alias-label-secondary);
   border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-sm); padding: 2px 7px;
 }
 .wk-strategy-clear {
   flex: none; border: 0; background: none; padding: 0;
-  color: var(--dsw-alias-label-tertiary); font-size: 11px; cursor: pointer; text-decoration: underline;
+  color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; text-decoration: underline;
 }
 .wk-strategy-row-warning {
   font-size: 10.5px;
   color: var(--dsw-alias-state-warn-primary);
   color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 65%, var(--dsw-alias-label-primary));
 }
-.wk-strategy-hint { margin: 0; font-size: 10.5px; color: var(--dsw-alias-label-tertiary); line-height: 1.5; }
+.wk-strategy-hint { margin: 0; font-size: 10.5px; color: var(--dsw-alias-label-secondary); line-height: 1.5; }
 .wk-strategy-reset {
   align-self: flex-start; margin-top: 2px; border: 0; background: none; padding: 0;
   color: var(--dsw-alias-label-secondary); font-size: 11.5px; cursor: pointer; text-decoration: underline;
@@ -2334,10 +2334,11 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
 .wk-delegation-capsule .wk-delegation-trigger {
   min-width: 0;
   gap: 6px;
+  flex-wrap: nowrap;
 }
 .wk-delegation-inline-title {
   min-width: 0;
-  flex: 1 1 80px;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2362,16 +2363,18 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--dsh-composer-side-clearance, 0px));
+  max-width: min(var(--dsh-composer-card-max-width, var(--dsh-chat-content-width, 760px)), calc(100% - 2 * var(--dsh-composer-side-clearance, 0px)));
+  margin: 0 auto;
   min-height: 32px;
   padding: 4px 10px;
-  margin-bottom: 6px;
   border-radius: var(--dsw-radius-md);
   border: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   font-size: 12px;
   line-height: 18px;
-  max-width: 100%;
   min-width: 0;
 }
 .wk-huddle-main {
@@ -2611,14 +2614,33 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   padding-top: 8px;
 }
 .wk-ops-details-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
   color: var(--dsw-alias-label-secondary);
   list-style: none;
 }
+.wk-ops-details-summary::before {
+  content: '\\25B8';
+  font-size: 10px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+details[open] > .wk-ops-details-summary::before {
+  transform: rotate(90deg);
+}
 .wk-ops-details-summary::-webkit-details-marker {
   display: none;
+}
+.wk-ops-draft-item {
+  display: flex;
+  min-width: 0;
+}
+.wk-ops-draft-item > .wk-ops-draft-row {
+  width: 100%;
 }
 .wk-ops-details-body {
   display: flex;
@@ -2637,17 +2659,25 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 100%;
-  max-width: min(100%, var(--dsh-chat-content-width, 760px));
+  width: calc(100% - 2 * var(--dsh-composer-side-clearance, 0px));
+  max-width: min(var(--dsh-composer-card-max-width, var(--dsh-chat-content-width, 760px)), calc(100% - 2 * var(--dsh-composer-side-clearance, 0px)));
   max-height: min(68vh, 520px);
-  overflow-y: auto;
+  overflow: hidden;
   box-sizing: border-box;
-  margin: 0 auto;
+  margin: 6px auto 12px;
   padding: 12px 14px;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
+}
+.wk-decision-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1 1 auto;
 }
 .wk-decision-desk-minimized,
 .wk-signoff-composer-minimized {
@@ -2787,6 +2817,36 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   color: var(--dsw-alias-label-secondary);
   font-size: 10px;
   font-weight: 500;
+}
+.wk-role-chip-mini[data-role='ceo'] {
+  background: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-bg-layer-1);
+  border-color: transparent;
+}
+.wk-role-chip-mini[data-role='cfo'] {
+  background: var(--dsw-static-blue-600);
+  color: var(--dsw-static-neutral-00);
+  border-color: transparent;
+}
+.wk-role-chip-mini[data-role='coo'] {
+  background: var(--dsw-static-green-500);
+  color: var(--dsw-static-neutral-1000);
+  border-color: transparent;
+}
+.wk-role-chip-mini[data-role='vp-eng'] {
+  background: var(--dsw-static-amber-500);
+  color: var(--dsw-static-neutral-1000);
+  border-color: transparent;
+}
+.wk-role-chip-mini[data-role='vp-sales'] {
+  background: var(--dsw-static-red-600);
+  color: var(--dsw-static-neutral-1000);
+  border-color: transparent;
+}
+.wk-role-chip-mini[data-role='cmo'] {
+  background: var(--dsw-static-deepseek-600);
+  color: var(--dsw-static-neutral-00);
+  border-color: transparent;
 }
 .wk-decision-stance-summary {
   margin: 0;
@@ -3170,11 +3230,11 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
  * 作用域收窄到公司角色会话与 Hero 选座，绝不泄漏到非公司 standard 会话。
  * 退役条件：上游为 ContextMeter 与 ModelSelect.triggerEffort 提供官方配置开关或槽位遮蔽。 */
 :root[data-wk-role] [data-composer-dock] > span:has(> button[aria-haspopup='dialog']),
-:root:has([data-company-preset-seat] [data-wk-role]) [data-composer-dock] > span:has(> button[aria-haspopup='dialog']) {
+[data-conversation-content]:has([data-company-preset-seat] [data-wk-role]) [data-composer-dock] > span:has(> button[aria-haspopup='dialog']) {
   display: none;
 }
 :root[data-wk-role] [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'],
-:root:has([data-company-preset-seat] [data-wk-role]) [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'] {
+[data-conversation-content]:has([data-company-preset-seat] [data-wk-role]) [data-composer-card] button[aria-haspopup='menu'] > span[class*='_triggerEffort'] {
   display: none;
 }
 `

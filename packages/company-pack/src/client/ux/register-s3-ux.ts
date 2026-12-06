@@ -192,7 +192,11 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
                 scoped.sidebarRight.openResource(companyRoleAddress(roleId, targetSessionId))
               }, notifySurfaceError)
             },
-            startStarterMotion: (roleId: RoleId, prompt: string, options?: { readonly force?: boolean }) => {
+            startStarterMotion: (
+              roleId: RoleId,
+              prompt: string,
+              options?: { readonly force?: boolean; readonly workspaceId?: string },
+            ) => {
               // BUG-567：`whenDraftExists:'replace'` 会静默覆盖未发送草稿；先读草稿，非空则交回 HQ 确认。
               if (options?.force !== true) {
                 const target = Object.values(scoped.sessions.list.getSnapshot().byId).find(
@@ -202,14 +206,18 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
                 const draft = binding?.ctx.get('conversation')?.input.for(binding.ctx).state.getSnapshot().draft
                 if (typeof draft === 'string' && draft.trim() !== '') return 'draft-blocked' as const
               }
-              // BUG-566：与 startRoleSession 同口径——零工作区时先引导，不先关 HQ 再静默失败。
+              // BUG-566：与 startRoleSession 同口径——零工作区时先引导，不先关 HQ 再静默失败；
+              // 同时透传 options.workspaceId，避免异盘停留时在错误工作区启动 Day 0 / 底牌更新。
               const items = workspaceItemsOf(scoped)
-              if (items !== undefined && items.length === 0) {
+              if (options?.workspaceId === undefined && items !== undefined && items.length === 0) {
                 toastSource.notify(t('toast.roleSessionNeedWorkspace'))
                 return 'no-workspace' as const
               }
               scoped.layout.selectPanel(null)
-              void scoped.uiWorkspace.startSession(undefined, { agentPreset: roleId, prompt, whenDraftExists: 'replace' })
+              void scoped.uiWorkspace.startSession(
+                options?.workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
+                { agentPreset: roleId, prompt, whenDraftExists: 'replace' },
+              )
               return 'started' as const
             },
             openMotion: (sessionId: SessionId, slug: string) => {

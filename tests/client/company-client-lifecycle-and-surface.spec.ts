@@ -125,6 +125,7 @@ function companySlotCounts(slots: SlotsLike): Record<string, number> {
     turnTail: countByIds('conversation.chat.turnTail', [COMPANY_TURN_TAIL_ID]),
     heroBrandMark: slots.entries('conversation.hero.brand.mark').filter(e => e.locale === COMPANY_NS).length,
     toastOverlay: countByIds('shell.overlay', [S1_CLIENT_SURFACE_IDS.toastOverlay]),
+    inlineCoachingOverlay: countByIds('shell.overlay', [S1_CLIENT_SURFACE_IDS.inlineCoachingOverlay]),
     boardDecision: countByIds('conversation.composer', [S1_CLIENT_SURFACE_IDS.boardDecision]),
     headerAttention: countByIds('conversation.session.header.utilities', [S1_CLIENT_SURFACE_IDS.headerAttention]),
     huddleRibbon: countByIds('conversation.input.dock', [S1_CLIENT_SURFACE_IDS.huddleRibbon]),
@@ -189,6 +190,11 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(beforeCounts.heroBrandMark).toBe(1)
     expect(beforeCounts.heroPresetSeat).toBe(1)
     expect(beforeCounts.headerPresetLabel).toBe(1)
+    expect(beforeCounts.toastOverlay).toBe(1)
+    expect(beforeCounts.inlineCoachingOverlay).toBe(1)
+    expect(beforeCounts.boardDecision).toBe(1)
+    expect(beforeCounts.huddleRibbon).toBe(1)
+    expect(beforeCounts.guideChain).toBe(1)
     expect(document.querySelectorAll('style[data-company-pack="styles"]').length).toBe(1)
     expect(localStorage.getItem(HEARTBEAT_KEY)).not.toBeNull()
 
@@ -356,6 +362,24 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(realSlots.entries('sidebar.session.row.hover').length).toBe(1)
     const initialSubscribers = listSubscribers.size
     expect(initialSubscribers, 'both errorRelay and WaveS3 main-watcher subscribe to sessions.list').toBeGreaterThanOrEqual(2)
+
+    // 0) Browser error relay short-circuits prod unregistered /company-diagnostics ({ ok: true, value: undefined }):
+    //    first error sends once, subsequent errors past the 1s throttle skip futile RPCs while keeping __DSH_COMPANY_ERRORS__.
+    vi.useFakeTimers()
+    try {
+      window.dispatchEvent(new ErrorEvent('error', { message: 'prod-unregistered-diag-1' }))
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(executedCommands.length).toBe(1)
+      expect(executedCommands[0]).toContain('/company-diagnostics client-error ')
+      vi.advanceTimersByTime(1200)
+      window.dispatchEvent(new ErrorEvent('error', { message: 'prod-unregistered-diag-2' }))
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(executedCommands.length).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
 
     // 1) Dispose sidebarRight ONLY while companyClient stays active: scoped effects MUST clean up!
     await srFiber1.dispose()

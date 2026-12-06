@@ -1252,12 +1252,31 @@ try {
               const cultChat = document.querySelector('.wk-hq-cultivation-chat');
               const cultEl = cultChat?.querySelector('[data-composer-input], .wk-cultivation-compose, .wk-hq-cultivation-empty') ?? null;
               const cultRect = cultEl ? cultEl.getBoundingClientRect() : null;
+              const panel = document.querySelectorAll('[data-company-hq] [role="tabpanel"]')[${idx}];
               return {
                 docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
                 cultVisible: cultRect !== null && cultRect.width > 0 && cultRect.bottom <= window.innerHeight + 2,
+                hasCharterCard: document.querySelector('[data-hq-charter-card]') !== null,
+                hasPolicyCard: document.querySelector('[data-hq-policy-lines-card]') !== null,
+                hasRulesLibrary: document.querySelector('[data-hq-rules-library]') !== null,
+                panelText: (panel?.textContent ?? '').slice(0, 4000),
               };
             })()`);
             if (cultivationPanelSeen && after?.cultVisible === true) cultivationComposerVisible = true;
+            if (theme === 'light') {
+              verdict.hqTabTexts = verdict.hqTabTexts ?? {};
+              verdict.hqTabTexts[pre?.label || `hq-tab-${String(idx)}`] = after?.panelText ?? '';
+            }
+            if (idx === 0 || idx === 2) {
+              const tabContrast = await measureContrast(theme);
+              layoutChecks.push({ surface: `hq-wcag-contrast-tab${String(idx)}`, theme, ...(tabContrast ?? { checkedCount: 0, issues: [], upstreamTagTelemetry: [], unparsed: [] }) });
+              if (Array.isArray(tabContrast?.unparsed) && tabContrast.unparsed.length > 0) {
+                layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: unparsed computed colors ${JSON.stringify(tabContrast.unparsed)}`);
+              }
+              if (Array.isArray(tabContrast?.issues) && tabContrast.issues.length > 0) {
+                layoutFailures.push(`hq-wcag-contrast-tab${String(idx)} ${theme}: below WCAG AA 4.5:1 ${JSON.stringify(tabContrast.issues)}`);
+              }
+            }
             hqTabs.push({
               label: pre?.label ?? '',
               hitOk: Boolean(pre?.hitOk),
@@ -1267,7 +1286,14 @@ try {
               rectTop: pre?.rectTop ?? 0,
               committed,
               docOverflow: Boolean(after?.docOverflow),
+              hasCharterCard: Boolean(after?.hasCharterCard),
+              hasPolicyCard: Boolean(after?.hasPolicyCard),
+              hasRulesLibrary: Boolean(after?.hasRulesLibrary),
             });
+          }
+          const charterTab = hqTabs[2];
+          if (charterTab !== undefined && (!charterTab.hasCharterCard || !charterTab.hasPolicyCard || !charterTab.hasRulesLibrary)) {
+            layoutFailures.push(`hq-tabs ${theme}: strategy/charter tab missing V6.5 cards (charter=${String(charterTab.hasCharterCard)}, policy=${String(charterTab.hasPolicyCard)}, rules=${String(charterTab.hasRulesLibrary)})`);
           }
           const hqTabAudit = {
             count: typeof hqTabCount === 'number' ? hqTabCount : 0,

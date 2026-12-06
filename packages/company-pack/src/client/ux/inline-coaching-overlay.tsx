@@ -76,39 +76,53 @@ export function InlineCoachingOverlay({
   t,
 }: InlineCoachingOverlayProps): ReactNode {
   const request = useCoachingRequest((state: InlineCoachingRequest | null) => state)
-  const [role, setRole] = useState<RoleId>('ceo')
+  const seqRef = useRef(0)
+  const prevRequestRef = useRef<InlineCoachingRequest | null>(null)
+  if (request !== prevRequestRef.current) {
+    prevRequestRef.current = request
+    if (request !== null) seqRef.current += 1
+  }
+  if (request === null) return null
+  return (
+    <InlineCoachingOverlayBody
+      key={seqRef.current}
+      request={request}
+      close={close}
+      cultivationActions={cultivationActions}
+      toastSource={toastSource}
+      openWorkshop={openWorkshop}
+      t={t}
+    />
+  )
+}
+
+function InlineCoachingOverlayBody({
+  request,
+  close,
+  cultivationActions,
+  toastSource,
+  openWorkshop,
+  t,
+}: Pick<InlineCoachingOverlayProps, 'close' | 'cultivationActions' | 'toastSource' | 'openWorkshop' | 't'> & { readonly request: InlineCoachingRequest }): ReactNode {
+  const initialRole: RoleId = request.defaultRole !== undefined && isRoleId(request.defaultRole) ? request.defaultRole : 'ceo'
+  const [role, setRole] = useState<RoleId>(initialRole)
   const [expectation, setExpectation] = useState('')
   const [detail, setDetail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errorText, setErrorText] = useState<string | null>(null)
   const mountedRef = useRef(true)
-  const lastRequestRef = useRef<InlineCoachingRequest | null>(null)
+  const submittingRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
     return () => { mountedRef.current = false }
   }, [])
 
-  useEffect(() => {
-    if (request === lastRequestRef.current) return
-    lastRequestRef.current = request
-    if (request === null) return
-    const nextRole = request.defaultRole !== undefined && isRoleId(request.defaultRole) ? request.defaultRole : 'ceo'
-    setRole(nextRole)
-    setExpectation('')
-    setDetail('')
-    setErrorText(null)
-    setSubmitting(false)
-  }, [request])
-
-  if (request === null) return null
-
   const lang = t('meta.language') === 'en' ? 'en' : 'zh'
   const sessionId = request.sessionId
 
   const handleSubmit = async (): Promise<void> => {
-    if (submitting) return
-    const submittedRequest = request
+    if (submittingRef.current || submitting) return
     const derivedWork = request.work
       ?? (typeof request.filePath === 'string' && request.filePath.trim() !== ''
         ? request.filePath.trim()
@@ -120,44 +134,54 @@ export function InlineCoachingOverlay({
       setErrorText(resolveDraftProblem(draft.problem, lang))
       return
     }
+    submittingRef.current = true
     setSubmitting(true)
     setErrorText(null)
-    const actions = cultivationActions(sessionId)
-    const outcome = await actions.run(draft.line)
-    if (!mountedRef.current || lastRequestRef.current !== submittedRequest) return
-    if (!outcome.ok) {
+    try {
+      const actions = cultivationActions(sessionId)
+      const outcome = await actions.run(draft.line)
+      if (!mountedRef.current) return
+      if (!outcome.ok) {
+        submittingRef.current = false
+        setSubmitting(false)
+        setErrorText(outcome.text)
+        return
+      }
+      const enactedRole = role
+      const enactedSlug = parseEnactedSlug(outcome.text)
+      const roleDisplay = roleText(enactedRole, 'short', t)
+      submittingRef.current = false
       setSubmitting(false)
-      setErrorText(outcome.text)
-      return
+      close()
+      let undoing = false
+      toastSource.notify(t('coaching.enactedToast', { role: roleDisplay }), {
+        tone: 'success',
+        holdMs: 8000,
+        ...(enactedSlug === null ? {} : {
+          actions: [{
+            label: t('coaching.undo'),
+            prefix: ' · ',
+            onClick: () => {
+              if (undoing) return
+              undoing = true
+              toastSource.dismiss()
+              void cultivationActions(sessionId).run(revokeLine(enactedSlug, enactedRole)).then((revoked) => {
+                if (revoked.ok) {
+                  toastSource.notify(t('coaching.undoneToast'), 'success')
+                } else {
+                  toastSource.notify(t('coaching.undoFailed', { message: revoked.text }))
+                }
+              })
+            },
+          }],
+        }),
+      })
+    } catch (error) {
+      if (!mountedRef.current) return
+      submittingRef.current = false
+      setSubmitting(false)
+      setErrorText(error instanceof Error ? error.message : String(error))
     }
-    const enactedRole = role
-    const enactedSlug = parseEnactedSlug(outcome.text)
-    const roleDisplay = roleText(enactedRole, 'short', t)
-    setSubmitting(false)
-    close()
-    let undoing = false
-    toastSource.notify(t('coaching.enactedToast', { role: roleDisplay }), {
-      tone: 'success',
-      holdMs: 8000,
-      ...(enactedSlug === null ? {} : {
-        actions: [{
-          label: t('coaching.undo'),
-          prefix: ' · ',
-          onClick: () => {
-            if (undoing) return
-            undoing = true
-            toastSource.dismiss()
-            void cultivationActions(sessionId).run(revokeLine(enactedSlug, enactedRole)).then((revoked) => {
-              if (revoked.ok) {
-                toastSource.notify(t('coaching.undoneToast'), 'success')
-              } else {
-                toastSource.notify(t('coaching.undoFailed', { message: revoked.text }))
-              }
-            })
-          },
-        }],
-      }),
-    })
   }
 
   return (
@@ -232,6 +256,7 @@ export function InlineCoachingOverlay({
               disabled={submitting}
               placeholder={t('coaching.expectationPlaceholder')}
               data-coaching-expectation=""
+              data-modal-autofocus=""
               onChange={(event) => {
                 setExpectation(event.currentTarget.value)
                 if (errorText !== null) setErrorText(null)

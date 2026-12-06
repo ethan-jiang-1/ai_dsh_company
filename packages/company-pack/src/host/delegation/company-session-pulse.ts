@@ -246,9 +246,9 @@ function parseSeatMode(raw: unknown): CompanySeatMode {
 }
 
 function eventTimeMs(event: PulseEventLike): number | undefined {
-  return typeof event.time === 'number' && Number.isFinite(event.time) && event.time > 0
-    ? Math.trunc(event.time)
-    : undefined
+  if (typeof event.time !== 'number' || !Number.isFinite(event.time)) return undefined
+  const truncated = Math.trunc(event.time)
+  return truncated > 0 ? truncated : undefined
 }
 
 function resolveActiveSince(
@@ -402,16 +402,17 @@ export const companySessionPulseDefinition = {
     switch (event.type) {
       case 'tool/call': {
         const name = typeof event.data?.name === 'string' ? event.data.name : ''
-        const callId = typeof event.data?.callId === 'string' && event.data.callId !== ''
-          ? event.data.callId
-          : `call-${String(state.revision + 1)}`
+        const rawCallId = typeof event.data?.callId === 'string' && event.data.callId !== '' ? event.data.callId : ''
         if (name === ASK_USER_QUESTION_TOOL) {
+          // 缺失真实 callId 的坏载荷不可登记：无对应 tool/result 或 user/message 可清除，否则 pendingSignoffs 永久卡死。
+          if (rawCallId === '') return state
           return {
             ...state,
             revision: state.revision + 1,
-            pendingSignoffIds: appendBounded(state.pendingSignoffIds, `q:${callId}`),
+            pendingSignoffIds: appendBounded(state.pendingSignoffIds, `q:${rawCallId}`),
           }
         }
+        const callId = rawCallId !== '' ? rawCallId : `call-${String(state.revision + 1)}`
         if (DELEGATION_SPAWN_TOOLS.has(name)) {
           // BUG-435：DSH 先写 tool/call 再做 compliance-guards / pre-execute；只登记在途 call，
           // 等 tool/result(isError !== true) 或原生派发事件确认生效后再递增 delegationCount。
@@ -583,8 +584,12 @@ export const companySessionPulseDefinition = {
           childSessionId: childId,
           status: existingSeat?.status ?? 'running',
           mode,
-          ...(inferredRole === undefined ? {} : { roleId: inferredRole }),
-          ...(label === undefined ? {} : { label }),
+          ...(existingSeat?.roleId !== undefined
+            ? { roleId: existingSeat.roleId }
+            : inferredRole === undefined ? {} : { roleId: inferredRole }),
+          ...(label !== undefined
+            ? { label }
+            : existingSeat?.label === undefined ? {} : { label: existingSeat.label }),
         })
         if (alreadyTracked) {
           if (nextSeats === state.seats) return state
@@ -749,7 +754,9 @@ export const companySessionPulseDefinition = {
         const ended = state.workflowChildren.filter(entry => entry.runId === runId && entry.seq === seq)
         const nextChildren = state.workflowChildren.filter(entry => !(entry.runId === runId && entry.seq === seq))
         const outcome = typeof event.data?.outcome === 'string' ? event.data.outcome : ''
-        const endStatus: CompanySeatStatus = outcome === 'error' || outcome === 'failed' ? 'failed' : 'done'
+        const endStatus: CompanySeatStatus = outcome === 'error' || outcome === 'failed' || outcome === 'cancelled' || outcome === 'aborted'
+          ? 'failed'
+          : 'done'
         const nextSeats = updateSeatStatus(state.seats, ended.map(entry => entry.childId), endStatus)
         if (nextChildren.length === state.workflowChildren.length && nextSeats === state.seats) return state
         return {
@@ -766,7 +773,9 @@ export const companySessionPulseDefinition = {
         const endedChildren = state.workflowChildren.filter(entry => entry.runId === runId)
         const nextChildren = state.workflowChildren.filter(entry => entry.runId !== runId)
         const stopReason = typeof event.data?.stopReason === 'string' ? event.data.stopReason : ''
-        const endStatus: CompanySeatStatus = stopReason === 'error' ? 'failed' : 'done'
+        const endStatus: CompanySeatStatus = stopReason === 'error' || stopReason === 'cancelled' || stopReason === 'aborted'
+          ? 'failed'
+          : 'done'
         const nextSeats = updateSeatStatus(state.seats, endedChildren.map(entry => entry.childId), endStatus)
         const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         if (
@@ -859,6 +868,9 @@ export const companySessionPulseDefinition = {
         const liveBgChildren = new Set(
           state.workflowChildren.filter(entry => liveBgWorkflowIds.has(entry.runId)).map(entry => entry.childId),
         )
+        const turnEndSeatStatus: CompanySeatStatus = kind === 'error' || kind === 'aborted' || kind === 'cancelled'
+          ? 'failed'
+          : 'done'
         let seatsChanged = false
         const nextSeats = state.seats.map((seat) => {
           if (seat.status !== 'running') return seat
@@ -867,7 +879,7 @@ export const companySessionPulseDefinition = {
             || liveBgChildren.has(seat.id)
           if (stillActive) return seat
           seatsChanged = true
-          return { ...seat, status: 'done' as const }
+          return { ...seat, status: turnEndSeatStatus }
         })
         const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         return withOptionalActiveSince({

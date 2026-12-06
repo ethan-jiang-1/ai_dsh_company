@@ -7,12 +7,15 @@
  * 为什么这层够用：面板对 wiki 新鲜度、受控输入、错误重译与按钮状态纯由 `store` + 字典决定；
  * 真页面腿（ui-scene-smoke / cdp-probe）覆盖挂载与删除后的重开。
  */
+import { readdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrategyButton } from '../../../packages/company-pack/src/client/startup/StrategyButton.tsx'
-import { StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
+import { formatStartupOptionLabel, StrategyPanel } from '../../../packages/company-pack/src/client/startup/StrategyPanel.tsx'
 import { createStartupStore, type StartupStore } from '../../../packages/company-pack/src/client/startup/startup-store.ts'
 import { registerEmbeddedWorkshopSession } from '../../../packages/company-pack/src/client/ux/workshop-sessions.ts'
 import { en, zh, type CompanyKey, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
@@ -655,6 +658,24 @@ describe('StrategyButton', () => {
       act(() => { rootBtn.unmount() })
       hostBtn.remove()
       hostPanel.remove()
+    }
+  })
+
+  it('formatStartupOptionLabel：防原型链键注入且覆盖全部出厂 product-types / delivery-modes 目录', () => {
+    const tZh = translator(zh)
+    const tEn = translator(en)
+    expect(formatStartupOptionLabel('toString', tZh)).toBe('toString')
+    expect(formatStartupOptionLabel('constructor', tEn)).toBe('constructor')
+    const contentRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/company-pack/content')
+    for (const dir of ['product-types', 'delivery-modes']) {
+      const packs = readdirSync(resolve(contentRoot, dir), { withFileTypes: true })
+        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+        .map(e => e.name)
+      expect(packs.length).toBeGreaterThan(0)
+      for (const pack of packs) {
+        expect(formatStartupOptionLabel(pack, tZh), `${dir}/${pack} 须有中文人话映射`).not.toBe(pack)
+        expect(formatStartupOptionLabel(pack, tEn), `${dir}/${pack} 须有英文人话映射`).not.toBe(pack)
+      }
     }
   })
 })

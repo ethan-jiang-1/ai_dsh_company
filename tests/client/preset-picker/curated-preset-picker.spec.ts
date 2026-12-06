@@ -417,4 +417,62 @@ describe('curated preset picker — DSH SlotTestRuntime priority -1 shadowing, z
     await baselineHandle.dispose()
     await harness.dispose()
   })
+
+  it('V6.5 复审回归：真实 Cordis 未注入 remote.settings 时直接读 remote.settings 会抛错，设置页经子 fiber + scoped.get 安全更新默认角色', async () => {
+    const harness = await createCompanySlotRuntime('zh')
+    let defaultPresetId = 'ceo'
+    const updates: string[] = []
+    const agentPresetsRemote: PresetRosterRemoteLike = {
+      list: async () => ({
+        ok: true,
+        value: {
+          presets: ALL_15_PRESETS.map(row => ({ ...row, isDefault: row.id === defaultPresetId })),
+        },
+      }),
+      select: async (_sid, preset) => ({ ok: true, value: preset }),
+    }
+    const settingsRemote: SettingsRemoteLike = {
+      update: async (_ns, patch) => {
+        defaultPresetId = patch.selectedDefault
+        updates.push(patch.selectedDefault)
+        return { ok: true, value: { selectedDefault: defaultPresetId } }
+      },
+    }
+    harness.remote.provideNamespaces({
+      agentPresets: agentPresetsRemote,
+      settings: settingsRemote,
+    })
+    // Simulate real Cordis `tracker.associate = 'remote'` throw when accessing `remote.settings` without `'remote.settings'` in inject.
+    Object.defineProperty(harness.ctx.get('remote'), 'settings', {
+      configurable: true,
+      get() {
+        throw new Error('cannot get property "remote.settings" without inject')
+      },
+    })
+    await harness.runtime.declare({
+      'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
+      'conversation.session.header.actions': { kind: 'list', scope: 'session' },
+      'settings.section': { kind: 'list', scope: 'root' },
+    })
+    const curatedHandle = await harness.mountPlugin({
+      inject: ['slots', 'sessions', 'remote', 'remote.agentPresets'],
+      apply(ctx) {
+        registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
+      },
+    })
+    await flushMicrotasks()
+    const settingsView = harness.runtime.renderSlot('settings.section', { close: () => {} })
+    await vi.waitFor(() => {
+      expect(settingsView.container.querySelectorAll('[data-curated-preset-id]').length).toBe(6)
+    })
+    const cfoRow = settingsView.container.querySelector('[data-curated-preset-id="cfo"]')!
+    const cfoDefaultBtn = [...cfoRow.querySelectorAll('button')].find(btn => btn.textContent?.trim() === '设为默认')!
+    await act(async () => {
+      cfoDefaultBtn.click()
+      await flushMicrotasks()
+    })
+    expect(updates).toEqual(['cfo'])
+    await curatedHandle.dispose()
+    await harness.dispose()
+  })
 })

@@ -705,7 +705,9 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
       expect(branches.length).toBeGreaterThanOrEqual(2)
       for (const branch of branches) {
         expect(
-          branch.startsWith(':root[data-wk-role] ') || branch.startsWith(':root:has([data-company-preset-seat] [data-wk-role]) '),
+          branch.startsWith(':root[data-wk-role] ')
+          || branch.startsWith(':root:has([data-company-preset-seat] [data-wk-role]) ')
+          || branch.startsWith('[data-conversation-content]:has([data-company-preset-seat] [data-wk-role]) '),
           `${label} 选择器分支未收窄到公司角色作用域：${branch}`,
         ).toBe(true)
       }

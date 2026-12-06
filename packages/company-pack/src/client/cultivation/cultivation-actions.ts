@@ -38,6 +38,7 @@ export {
 
 export type DraftProblemCode =
   | 'expectationEmpty'
+  | 'expectationTooLong'
   | 'expectationSeparator'
   | 'workEmpty'
   | 'workTooLong'
@@ -54,6 +55,7 @@ export interface DraftProblem {
 
 const DRAFT_PROBLEM_KEYS: Readonly<Record<DraftProblemCode, keyof CultivationCopyTable>> = {
   expectationEmpty: 'problemExpectationEmpty',
+  expectationTooLong: 'problemExpectationTooLong',
   expectationSeparator: 'problemExpectationSeparator',
   workEmpty: 'problemWorkEmpty',
   workTooLong: 'problemWorkTooLong',
@@ -122,13 +124,25 @@ export interface CultivationActions {
 /** 按会话取动作面（容器渲染时以 `props.sessionId` 取；注册处给的是这个工厂）。 */
 export type CultivationActionsFactory = (sessionId: SessionId) => CultivationActions
 
-/** 校验期望行为一句话（非空、不含 `::`）。 */
+const EXPECTATION_TEXT_LIMIT = 500
+
+/** 校验期望行为一句话（非空、≤500 字、不含 `::`）。 */
 function expectationProblem(expectation: string, language: CultivationLanguage = 'zh'): DraftProblem | null {
   const copy = cultivationCopyFor(language)
   const one = expectation.trim()
   if (one === '') return { field: 'expectation', message: copy.problemExpectationEmpty, code: 'expectationEmpty' }
+  if (one.length > EXPECTATION_TEXT_LIMIT) {
+    return { field: 'expectation', message: copy.problemExpectationTooLong, code: 'expectationTooLong' }
+  }
   if (one.includes('::')) return { field: 'expectation', message: copy.problemExpectationSeparator, code: 'expectationSeparator' }
   return null
+}
+
+/** 当期望句以可解析选项 flag（`--context=`/`--work=`/`--slug=` 或 `--`）开头时插入选项终结符 `--`，防止被 host 误解析为命令行选项。 */
+function escapeLeadingFlags(trimmedExpectation: string): string {
+  return /^--(?:(?:context|work|slug)=|(?:\s|$))/.test(trimmedExpectation)
+    ? `-- ${trimmedExpectation}`
+    : trimmedExpectation
 }
 
 /** 拒绝理由压成一行（host 只取首行，多行理由会被截断——这里替它压平）。 */
@@ -197,7 +211,7 @@ export function enactLine(
   const prefix = flags === '' ? '' : ` ${flags}`
   const trimmedBody = body.trim()
   const suffix = trimmedBody === '' ? '' : ` :: ${trimmedBody}`
-  return { ok: true, line: `/cultivation enact ${targetRole}${prefix} ${expectation.trim()}${suffix}` }
+  return { ok: true, line: `/cultivation enact ${targetRole}${prefix} ${escapeLeadingFlags(expectation.trim())}${suffix}` }
 }
 
 const ENACTED_SLUG_RE = /\/cultivation revoke(?: --role=[a-z0-9-]+)? ([a-z0-9][a-z0-9-]{0,63})/i
@@ -234,7 +248,7 @@ export function correctLine(
     workText === '' ? '' : `--work=${encodeURIComponent(workText)}`,
   ].filter(flag => flag !== '').join(' ')
   const prefix = flags === '' ? '' : ` ${flags}`
-  return { ok: true, line: `/cultivation correct${prefix} ${expectation.trim()} :: ${body.trim()}` }
+  return { ok: true, line: `/cultivation correct${prefix} ${escapeLeadingFlags(expectation.trim())} :: ${body.trim()}` }
 }
 
 /**

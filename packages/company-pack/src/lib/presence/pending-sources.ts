@@ -34,15 +34,34 @@ const PENDING_TOKEN_RE = /\bpending-sources\b/i
 const CLOSED_TASK_STATUSES = new Set(['completed', 'done', 'cancelled', 'canceled'])
 const MAX_PENDING_SOURCES = 6
 
-/** 从 Markdown 文本（`drafts/ceo.md` 或 `final.md`）提取所有 `status: pending-sources` 阻塞任务。 */
+function stripFencedCodeBlocks(text: string): string {
+  const out: string[] = []
+  let inFence = false
+  for (const rawLine of text.split(/\r?\n/)) {
+    if (rawLine.trim().startsWith('```')) {
+      inFence = !inFence
+      continue
+    }
+    if (!inFence) out.push(rawLine)
+  }
+  return out.join('\n')
+}
+
+/** 从 Markdown 文本（`drafts/ceo.md` 或 `final.md`）提取所有 `status: pending-sources` 阻塞任务（跳过代码块）。 */
 export function parsePendingSourcesFromMarkdown(text: string | null | undefined): readonly PendingSourceItem[] {
   if (typeof text !== 'string' || text.trim() === '') return []
   const items: PendingSourceItem[] = []
   const seen = new Set<string>()
-  for (const rawLine of text.split('\n')) {
+  let inFence = false
+  for (const rawLine of text.split(/\r?\n/)) {
     if (items.length >= MAX_PENDING_SOURCES) break
-    const stripped = rawLine
-      .trim()
+    const trimmed = rawLine.trim()
+    if (trimmed.startsWith('```')) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    const stripped = trimmed
       .replace(/^(?:[-*]|\d+[.)])\s+/, '')
       .replace(/^`+|`+$/g, '')
       .trim()
@@ -103,7 +122,7 @@ export function collectPendingSources(input: {
     const resultHit = typeof input.result === 'string' && PENDING_TOKEN_RE.test(input.result)
     const summaryText = typeof input.summary === 'string' ? input.summary.trim() : ''
     const summaryHit = PENDING_TOKEN_RE.test(summaryText)
-    const mdExplicitHit = typeof input.markdown === 'string' && EXPLICIT_LINE_PENDING_RE.test(input.markdown)
+    const mdExplicitHit = typeof input.markdown === 'string' && EXPLICIT_LINE_PENDING_RE.test(stripFencedCodeBlocks(input.markdown))
     if (resultHit || summaryHit || mdExplicitHit) {
       items.push({
         id: 'pending-sources',

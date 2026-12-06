@@ -301,7 +301,8 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
       setSubmitting(null)
       return
     }
-    if (withConditionNote && prefillAfterReject !== undefined && activeRef.current && gen === reqGenRef.current) {
+    // 审批结算后 ui-approval 会同步移除审批卡触发卸载，不可用 activeRef 拦截正常的后置预填。
+    if (withConditionNote && prefillAfterReject !== undefined && gen === reqGenRef.current) {
       const lineText = parsed.line !== '' ? parsed.line : t('signoff.title')
       try {
         prefillAfterReject(t('signoff.rejectConditionPrefill', { line: lineText }))

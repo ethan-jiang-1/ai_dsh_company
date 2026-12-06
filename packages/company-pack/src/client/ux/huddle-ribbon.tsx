@@ -6,7 +6,7 @@
  * - 仅当本会话处于多高管协同推进态（或存在推进中卡点）且右栏未展开时，展示 32px 单行丝带；
  * - 一旦右栏展开，丝带立刻静音退让返回 `null`，杜绝中栏与右栏同屏复读高管名与状态。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -42,7 +42,9 @@ export function createRightSidebarExpandedObservable(
         return false
       }
     }
-    return doc?.querySelector('[data-sidebar-right-open]') !== null
+    // 限定在未隐藏的当前会话右栏下查询，避免命中 RightbarRoot 保活的隐藏后台会话。
+    return doc?.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null
+      || (doc?.querySelector('[data-sidebar-right-session]') === null && doc?.querySelector('[data-sidebar-right-open]') !== null)
   }
 
   let current = readExpanded()
@@ -63,13 +65,18 @@ export function createRightSidebarExpandedObservable(
     active = true
     current = readExpanded()
     if (typeof sidebarRight.mounted?.subscribe === 'function') {
-      unsubMounted = sidebarRight.mounted.subscribe(emit)
+      unsubMounted = sidebarRight.mounted.subscribe(() => {
+        emit()
+        // sidebarRight.mounted 先于 React 提交新会话 RightbarSeat：补一次微任务同步避免漏检首帧展开。
+        queueMicrotask(() => { if (active) emit() })
+      })
     }
     if (doc?.body !== undefined && doc.body !== null && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(() => { emit() })
       observer.observe(doc.body, {
         attributes: true,
-        attributeFilter: ['data-sidebar-right-open', 'data-rightbar-collapsed', 'data-rightbar-fullscreen'],
+        attributeFilter: ['data-sidebar-right-open', 'data-rightbar-collapsed', 'data-rightbar-fullscreen', 'hidden'],
+        childList: true,
         subtree: true,
       })
     }
@@ -171,6 +178,12 @@ export function HuddleRibbon({
     && (activeCount > 0 || (stage === 'initiative' && (pendingCount > 0 || failedCount > 0)))
 
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const prevVisibleRef = useRef(visible)
+  if (visible && !prevVisibleRef.current) {
+    prevVisibleRef.current = true
+  } else if (!visible && prevVisibleRef.current) {
+    prevVisibleRef.current = false
+  }
   useEffect(() => {
     if (!visible || activeCount <= 0 || activeSince === undefined) return
     setNowMs(Date.now())
@@ -180,7 +193,8 @@ export function HuddleRibbon({
 
   if (!visible) return null
 
-  const elapsed = activeCount > 0 ? formatElapsedTimer(activeSince, nowMs) : null
+  const effectiveNowMs = Math.max(nowMs, Date.now())
+  const elapsed = activeCount > 0 ? formatElapsedTimer(activeSince, effectiveNowMs) : null
   const primaryText = activeCount > 1
     ? t('huddle.running', { count: activeCount })
     : activeCount === 1

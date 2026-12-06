@@ -44,8 +44,11 @@ export interface BoardDecisionQuestionLike {
   readonly intent?: { readonly kind?: string }
 }
 
-const FENCE_RE = /```board-decision\s*\n([\s\S]*?)```/i
+const FENCE_RE = /```board-decision[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```(?=[ \t]*(?:\r?\n|$))/i
 const HTML_MARKER = '<!-- company-board-decision -->'
+const FULLWIDTH_COLON = String.fromCharCode(0xff1a)
+const FULLWIDTH_PIPE = String.fromCharCode(0xff5c)
+const SPLIT_PIPE_RE = new RegExp(`[|${FULLWIDTH_PIPE}]`)
 const MAX_METRICS = 6
 const MAX_STANCES = 6
 
@@ -56,33 +59,51 @@ function nonEmpty(value: unknown): string | undefined {
 }
 
 function parseTone(value: unknown): BoardDecisionMetricTone | undefined {
-  if (value === 'ok' || value === 'warn' || value === 'danger' || value === 'neutral') return value
+  if (typeof value !== 'string') return undefined
+  const lower = value.trim().toLowerCase()
+  if (lower === 'ok' || lower === 'warn' || lower === 'danger' || lower === 'neutral') return lower
+  if (lower === 'warning') return 'warn'
   return undefined
 }
 
+const ZH_NOT_OPPOSE = String.fromCharCode(0x4e0d, 0x53cd, 0x5bf9) // 不反对
 const ZH_SUPPORT = [
-  String.fromCharCode(0x652f, 0x6301),
-  String.fromCharCode(0x5efa, 0x8bae, 0x63a8, 0x8fdb),
+  String.fromCharCode(0x652f, 0x6301), // 支持
+  String.fromCharCode(0x5efa, 0x8bae, 0x63a8, 0x8fdb), // 建议推进
 ] as const
 const ZH_OPPOSE = [
-  String.fromCharCode(0x53cd, 0x5bf9),
-  String.fromCharCode(0x5efa, 0x8bae, 0x62d2, 0x7edd),
-  String.fromCharCode(0x5426, 0x51b3),
+  String.fromCharCode(0x4e0d, 0x652f, 0x6301), // 不支持
+  String.fromCharCode(0x4e0d, 0x540c, 0x610f), // 不同意
+  String.fromCharCode(0x4e0d, 0x5efa, 0x8bae), // 不建议
+  String.fromCharCode(0x53cd, 0x5bf9), // 反对
+  String.fromCharCode(0x5efa, 0x8bae, 0x62d2, 0x7edd), // 建议拒绝
+  String.fromCharCode(0x5426, 0x51b3), // 否决
 ] as const
 const ZH_CAUTION = [
-  String.fromCharCode(0x8c28, 0x614e),
-  String.fromCharCode(0x9644, 0x6761, 0x4ef6),
-  String.fromCharCode(0x4fdd, 0x7559, 0x610f, 0x89c1),
-  String.fromCharCode(0x6761, 0x4ef6),
+  String.fromCharCode(0x8c28, 0x614e), // 谨慎
+  String.fromCharCode(0x9644, 0x6761, 0x4ef6), // 附条件
+  String.fromCharCode(0x6709, 0x6761, 0x4ef6), // 有条件
+  String.fromCharCode(0x4fdd, 0x7559, 0x610f, 0x89c1), // 保留意见
+  String.fromCharCode(0x6761, 0x4ef6), // 条件
 ] as const
 
-/** 解析高管立场关键字（支持英文标准词与中文短词）。 */
+/** 解析高管立场关键字（支持英文标准词与中文短词；先判附条件与否定词，防止「附条件支持」「不支持」误绿）。 */
 export function parseStanceKind(value: unknown): BoardDecisionStanceKind {
   if (typeof value !== 'string') return 'neutral'
   const lower = value.trim().toLowerCase()
-  if (lower === 'support' || lower === 'approve' || lower === 'go' || ZH_SUPPORT.some(w => lower.includes(w))) return 'support'
-  if (lower === 'oppose' || lower === 'reject' || lower === 'no-go' || ZH_OPPOSE.some(w => lower.includes(w))) return 'oppose'
-  if (lower === 'caution' || lower === 'conditional' || lower === 'warn' || ZH_CAUTION.some(w => lower.includes(w))) return 'caution'
+  if (lower === '') return 'neutral'
+  if (lower === 'caution' || lower === 'conditional' || lower === 'warn' || ZH_CAUTION.some(w => lower.includes(w))) {
+    return 'caution'
+  }
+  if (lower.includes(ZH_NOT_OPPOSE)) {
+    return 'caution'
+  }
+  if (lower === 'oppose' || lower === 'reject' || lower === 'no-go' || ZH_OPPOSE.some(w => lower.includes(w))) {
+    return 'oppose'
+  }
+  if (lower === 'support' || lower === 'approve' || lower === 'go' || ZH_SUPPORT.some(w => lower.includes(w))) {
+    return 'support'
+  }
   return 'neutral'
 }
 
@@ -182,6 +203,14 @@ function parseJsonBlock(body: string, notes: string, cleanQuestion?: string): Bo
   }
 }
 
+function stripMarkedPrefix(line: string, key: string): string | undefined {
+  const lower = line.toLowerCase()
+  if (!lower.startsWith(key)) return undefined
+  const sep = line[key.length]
+  if (sep !== ':' && sep !== FULLWIDTH_COLON) return undefined
+  return line.slice(key.length + 1)
+}
+
 function parseMarkedLines(source: string, fromQuestion: boolean): BoardDecisionMeta | null {
   const markerIdx = source.indexOf(HTML_MARKER)
   if (markerIdx < 0) return null
@@ -192,16 +221,18 @@ function parseMarkedLines(source: string, fromQuestion: boolean): BoardDecisionM
   const noteLines: string[] = !fromQuestion && before !== '' ? [before] : []
   let topic: string | undefined
 
-  for (const rawLine of after.split('\n')) {
+  for (const rawLine of after.split(/\r?\n/)) {
     const line = rawLine.trim()
     if (line === '') continue
-    if (line.toLowerCase().startsWith('topic:')) {
-      topic = nonEmpty(line.slice('topic:'.length))
+    const topicVal = stripMarkedPrefix(line, 'topic')
+    if (topicVal !== undefined) {
+      topic = nonEmpty(topicVal)
       continue
     }
-    if (line.toLowerCase().startsWith('metric:')) {
+    const metricVal = stripMarkedPrefix(line, 'metric')
+    if (metricVal !== undefined) {
       if (metrics.length >= MAX_METRICS) continue
-      const parts = line.slice('metric:'.length).split('|').map(part => part.trim())
+      const parts = metricVal.split(SPLIT_PIPE_RE).map(part => part.trim())
       const label = nonEmpty(parts[0])
       const actual = nonEmpty(parts[1])
       if (label !== undefined && actual !== undefined) {
@@ -216,9 +247,10 @@ function parseMarkedLines(source: string, fromQuestion: boolean): BoardDecisionM
       }
       continue
     }
-    if (line.toLowerCase().startsWith('stance:')) {
+    const stanceVal = stripMarkedPrefix(line, 'stance')
+    if (stanceVal !== undefined) {
       if (stances.length >= MAX_STANCES) continue
-      const parts = line.slice('stance:'.length).split('|').map(part => part.trim())
+      const parts = stanceVal.split(SPLIT_PIPE_RE).map(part => part.trim())
       const role = nonEmpty(parts[0])
       const rawVerdict = nonEmpty(parts[1])
       const summary = parts.length >= 4 ? nonEmpty(parts.slice(3).join(' | ')) : nonEmpty(parts[2])
@@ -239,13 +271,18 @@ function parseMarkedLines(source: string, fromQuestion: boolean): BoardDecisionM
   }
 
   if (metrics.length === 0 && stances.length === 0) return null
+  // 若 marker 位于 question 开头且正文写在结构化行之后，将首段正文提升为 cleanQuestion，避免问句标题丢失。
+  let cleanQuestion = before
+  if (fromQuestion && cleanQuestion === '' && noteLines.length > 0) {
+    cleanQuestion = noteLines.shift() ?? ''
+  }
   const notes = noteLines.join('\n').trim()
   return {
     ...(topic === undefined ? {} : { topic }),
     metrics,
     stances,
     ...(notes === '' ? {} : { notes }),
-    ...(fromQuestion ? { cleanQuestion: before } : {}),
+    ...(fromQuestion ? { cleanQuestion } : {}),
   }
 }
 
@@ -299,10 +336,6 @@ export function formatBoardDecisionDetail(meta: BoardDecisionMeta): string {
 /** 将提问正文与 `board-decision` 元数据拼入 `question` 字段（适配真 DSH `tool-ask-user` 协议）。 */
 export function formatBoardDecisionQuestion(prompt: string, meta: BoardDecisionMeta): string {
   const cleanPrompt = prompt.trim()
-  const block = formatBoardDecisionDetail({
-    ...(meta.topic === undefined ? {} : { topic: meta.topic }),
-    metrics: meta.metrics,
-    stances: meta.stances,
-  })
+  const block = formatBoardDecisionDetail(meta)
   return cleanPrompt === '' ? block : `${cleanPrompt}\n\n${block}`
 }

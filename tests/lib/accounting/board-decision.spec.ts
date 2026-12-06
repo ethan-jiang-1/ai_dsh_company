@@ -4,6 +4,7 @@ import {
   formatBoardDecisionDetail,
   formatBoardDecisionQuestion,
   parseBoardDecisionMeta,
+  parseStanceKind,
 } from '../../../packages/company-pack/src/lib/accounting/board-decision.ts'
 
 describe('board-decision · 严格解析与普通提问零劫持', () => {
@@ -98,5 +99,37 @@ describe('board-decision · 严格解析与普通提问零劫持', () => {
     expect(parsedMarked?.topic).toBe('渠道返点')
     expect(parsedMarked?.metrics).toHaveLength(1)
     expect(parsedMarked?.stances).toHaveLength(1)
+  })
+
+  it('V6.5 复审回归：中文附条件/否定立场不误绿、formatBoardDecisionQuestion 保真 notes、全角分隔符兼容', () => {
+    expect(parseStanceKind('附条件支持')).toBe('caution')
+    expect(parseStanceKind('有条件支持')).toBe('caution')
+    expect(parseStanceKind('不支持')).toBe('oppose')
+    expect(parseStanceKind('不建议推进')).toBe('oppose')
+    expect(parseStanceKind('不反对')).toBe('caution')
+    expect(parseStanceKind('支持')).toBe('support')
+
+    const withNotes = formatBoardDecisionQuestion('请拍板折扣', {
+      topic: '折扣特批',
+      metrics: [{ label: '毛利', actual: '27%', threshold: '34%', tone: 'warn' }],
+      stances: [{ role: 'cfo', stance: 'caution', label: '附条件支持', summary: '需绑定二期增购条款' }],
+      notes: '客户要求周五前回复。',
+    })
+    const parsed = parseBoardDecisionMeta({ id: 'q-notes', question: withNotes })
+    expect(parsed?.cleanQuestion).toContain('请拍板折扣')
+    expect(parsed?.cleanQuestion).toContain('客户要求周五前回复。')
+
+    const fullwidthMarked = [
+      '<!-- company-board-decision -->',
+      'topic：渠道返点',
+      'metric：返点率｜12%｜10%｜warning',
+      'stance：cfo｜附条件支持｜须先收 50% 预付款',
+      '请董事长确认返点方案',
+    ].join('\n')
+    const parsedFw = parseBoardDecisionMeta({ id: 'q-fw', question: fullwidthMarked })
+    expect(parsedFw?.topic).toBe('渠道返点')
+    expect(parsedFw?.metrics[0]?.tone).toBe('warn')
+    expect(parsedFw?.stances[0]?.stance).toBe('caution')
+    expect(parsedFw?.cleanQuestion).toBe('请董事长确认返点方案')
   })
 })

@@ -4,7 +4,7 @@
  *   以及底部低调次级链「浏览工作区原始文件」（不再把 `.dsh-company/` 原始文件怼在首屏）。
  * - 非公司 `standard` 会话与内嵌培养工坊：完全屏蔽公司文案/入口，仅渲染上游原生工具。
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -15,6 +15,7 @@ import { isRoleId } from '../../lib/shared/role-copy.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyIdentity } from '../data/company-identity.ts'
 import { parseCatalog, type DeliverablesCatalogEntry } from '../data/deliverables-index.ts'
+import { CATALOG_READ_LIMIT } from '../data/read-limits.ts'
 import { readCompanyPulse } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import type { HqSection } from './company-hq.tsx'
@@ -144,18 +145,17 @@ function CompanyGuideBody({
   }, [sessionId])
   const isNonCompanySession = typeof presetRaw === 'string' && presetRaw !== '' && !isRoleId(presetRaw)
 
-  const [deliverablesState, setDeliverablesState] = useState<RecentDeliverablesSelection>({ items: [], skipped: 0 })
-  const lastCatalogSessionRef = useRef<string | undefined>(undefined)
+  const [deliverablesState, setDeliverablesState] = useState<{
+    readonly sessionId: string | undefined
+    readonly selection: RecentDeliverablesSelection
+    readonly truncated: boolean
+  }>({ sessionId, selection: { items: [], skipped: 0 }, truncated: false })
   const pulseRevision = pulse?.revision ?? 0
   const presentedCount = pulse?.presentedCount ?? 0
 
   useEffect(() => {
-    if (lastCatalogSessionRef.current !== sessionId) {
-      lastCatalogSessionRef.current = sessionId
-      setDeliverablesState({ items: [], skipped: 0 })
-    }
     if (embedded || isNonCompanySession || typeof readCatalog !== 'function' || typeof sessionId !== 'string') {
-      setDeliverablesState({ items: [], skipped: 0 })
+      setDeliverablesState({ sessionId, selection: { items: [], skipped: 0 }, truncated: false })
       return
     }
     const controller = new AbortController()
@@ -163,16 +163,28 @@ function CompanyGuideBody({
       try {
         const res = await readCatalog(sessionId, controller.signal)
         if (controller.signal.aborted) return
-        setDeliverablesState(res.ok && res.eof ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0 })
+        if (res.ok && !res.eof) {
+          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0 }, truncated: true })
+          return
+        }
+        setDeliverablesState({
+          sessionId,
+          selection: res.ok ? selectRecentDeliverablesWithMeta(res.text, 3) : { items: [], skipped: 0 },
+          truncated: false,
+        })
       } catch {
         // intentional-fallback: 空态终稿预览不可读时静默留空，不阻塞右栏入口。
-        if (!controller.signal.aborted) setDeliverablesState({ items: [], skipped: 0 })
+        if (!controller.signal.aborted) {
+          setDeliverablesState({ sessionId, selection: { items: [], skipped: 0 }, truncated: false })
+        }
       }
     })()
     return () => { controller.abort() }
   }, [embedded, isNonCompanySession, readCatalog, sessionId, pulseRevision, presentedCount])
-  const recentDeliverables = deliverablesState.items
-  const skippedDeliverables = deliverablesState.skipped
+  const sameSessionCatalog = deliverablesState.sessionId === sessionId
+  const recentDeliverables = sameSessionCatalog ? deliverablesState.selection.items : []
+  const skippedDeliverables = sameSessionCatalog ? deliverablesState.selection.skipped : 0
+  const truncatedDeliverables = sameSessionCatalog && deliverablesState.truncated
 
   const { company, upstream } = partitionGuideEntries(entries)
 
@@ -218,7 +230,9 @@ function CompanyGuideBody({
 
       {pendingCount > 0 ? (
         <div className="wk-guide-callout" data-guide-pending="">
-          <Tag tone="warning">{t('guide.pendingTitle', { count: pendingCount })}</Tag>
+          <Tag tone="warning">
+            {pendingCount === 1 ? t('guide.pendingTitleOne') : t('guide.pendingTitle', { count: pendingCount })}
+          </Tag>
           <Button size="sm" variant="outline" onClick={() => { openEntry('company-ops') }}>
             {t('guide.pendingAction')}
           </Button>
@@ -267,9 +281,14 @@ function CompanyGuideBody({
         </div>
       </div>
 
-      {recentDeliverables.length > 0 || skippedDeliverables > 0 ? (
+      {recentDeliverables.length > 0 || skippedDeliverables > 0 || truncatedDeliverables ? (
         <div className="wk-guide-section" data-guide-deliverables="">
           <div className="wk-guide-section-title">{t('guide.recentDeliverables')}</div>
+          {truncatedDeliverables ? (
+            <div className="wk-meta" data-guide-deliverables-truncated="">
+              {t('deliverables.tooLarge', { limit: CATALOG_READ_LIMIT })}
+            </div>
+          ) : null}
           {skippedDeliverables > 0 ? (
             <div className="wk-meta" data-guide-deliverables-skipped={String(skippedDeliverables)}>
               {t('deliverables.skipped', { count: skippedDeliverables })}

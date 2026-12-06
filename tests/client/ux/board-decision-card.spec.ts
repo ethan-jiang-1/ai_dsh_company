@@ -353,6 +353,34 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
         expect(rootView.container.querySelector('.wk-decision-question')).toBeNull()
         expect(rootView.container.textContent).not.toContain('```board-decision')
 
+        // Real PendingQuestion with channel === 'none' (no waterfall/rpc channel attached) MUST disable Submit
+        const boardQuestionText = formatBoardDecisionQuestion('Choose renewal pricing path', {
+          topic: 'Renewal Pricing',
+          metrics: [{ label: 'Gross Margin', actual: '26%', threshold: '34%', tone: 'danger' }],
+          stances: [{ role: 'cfo', stance: 'oppose', summary: 'Below margin floor.' }],
+        })
+        const closedPending = new PendingQuestion(sid, [{
+          id: 'q-none',
+          question: boardQuestionText,
+          options: [{ label: 'Option A' }],
+        }])
+        await act(async () => { setChainPending(closedPending) })
+        const optDisabled = rootView.container.querySelector('.wk-decision-option-btn') as HTMLButtonElement | null
+        const submitDisabled = rootView.container.querySelector('[data-board-decision-submit]') as HTMLButtonElement | null
+        expect(optDisabled?.disabled).toBe(true)
+        expect(submitDisabled?.disabled).toBe(true)
+        closedPending.close()
+
+        // Mixed batch containing plan-review MUST pass through to upstream fallback
+        const mixedPlanPending = new PendingQuestion(sid, [
+          { id: 'q-bd', question: boardQuestionText, options: [{ label: 'A' }] },
+          { id: 'q-pr', question: 'Review plan', intent: { kind: 'plan-review', approve: 'Approve' } },
+        ])
+        await act(async () => { setChainPending(mixedPlanPending) })
+        expect(rootView.container.querySelector('[data-company-board-decision]')).toBeNull()
+        expect(rootView.container.querySelector('[data-fallback-composer]')).not.toBeNull()
+        mixedPlanPending.close()
+
         // Plain real PendingQuestion MUST pass through to fallback (BoardDecisionCard returns null from select)
         const plainPending = new PendingQuestion(sid, [{
           id: 'plain-1',

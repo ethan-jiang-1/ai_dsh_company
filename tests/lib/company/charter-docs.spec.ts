@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   parseCompanyCharter,
   parsePolicyLines,
+  parsePolicyLinesWithMeta,
   summarizeCrossWorkspacePending,
 } from '../../../packages/company-pack/src/lib/company/charter-docs.ts'
 
@@ -94,5 +95,45 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       otherWorkspaces: 0,
       pendingCount: 0,
     })
+
+    // 回归：item.cwd 兜底（byId 暂缺时仍不漏算异盘未决）
+    expect(summarizeCrossWorkspacePending(
+      [{ kind: 'approval', sessionId: 's-missing-from-byid', cwd: '/ws/epsilon' }],
+      byId,
+      '/ws/alpha',
+    )).toEqual({
+      otherWorkspaces: 1,
+      pendingCount: 1,
+    })
+  })
+
+  it('V6.5 复审回归：YAML 行尾注释/引号复用 yamlScalar，policy-lines 兼容中文加粗内冒号、* 列表与上限截断诚实回报', () => {
+    const withComments = [
+      '---',
+      'company: "Acme Corp" # primary',
+      'productName: <placeholder>',
+      'productType: "business-software" # default',
+      'sample: true # remove after setup',
+      '---',
+    ].join('\n')
+    expect(parseCompanyCharter(withComments)).toEqual({
+      company: 'Acme Corp',
+      productName: '',
+      productType: 'business-software',
+      timeZone: '',
+      isSample: true,
+    })
+
+    const policyBullets = [
+      '- **毛利线：** 低于 34% 须双签',
+      '* **Discount cap**: over 12% needs CFO',
+      '- **纯加粗段落** 无冒号不应误判成红线',
+      ...Array.from({ length: 26 }, (_, i) => `- **Rule ${String(i + 1)}**: detail ${String(i + 1)}`),
+    ].join('\n')
+    const parsed = parsePolicyLinesWithMeta(policyBullets)
+    expect(parsed.truncated).toBe(true)
+    expect(parsed.items[0]).toEqual({ label: '毛利线', detail: '低于 34% 须双签' })
+    expect(parsed.items[1]).toEqual({ label: 'Discount cap', detail: 'over 12% needs CFO' })
+    expect(parsed.items.some(item => item.label === '纯加粗段落')).toBe(false)
   })
 })

@@ -37,7 +37,7 @@ export type HeaderAttentionUtilityProps =
 export function HeaderAttentionUtility({ sessionId, useSessions, useAttentionItems, openTab, t }: HeaderAttentionUtilityProps): ReactNode {
   const embedded = useIsEmbeddedWorkshop(sessionId)
   const useSessionState: HeroUseSessions = typeof useSessions === 'function' ? useSessions : (emptySessionsHook as unknown as HeroUseSessions)
-  const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset)
+  const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset ?? s.byId?.[sessionId]?.projectionValues?.agentPreset)
   const roleId = readCompanyRole(presetRaw)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
   if (embedded || roleId === null || pendingCount <= 0) return null
@@ -131,8 +131,13 @@ export function MotionCommandDock({
   t,
 }: MotionCommandDockProps): ReactNode {
   const [open, setOpen] = useState(false)
+  useEffect(() => { setOpen(false) }, [sessionId])
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const values = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const liveValues = useSessions(s => s.projectionsBySession[sessionId]?.values)
+  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const values = liveValues === undefined && summaryValues === undefined
+    ? undefined
+    : { ...summaryValues, ...liveValues }
   const presetRaw = values?.agentPreset
   const isBlank = useSessions(s => (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
   const roleId = readCompanyRole(presetRaw)
@@ -203,7 +208,7 @@ export function ComposerStatusPill({
   t,
 }: ComposerStatusPillProps): ReactNode {
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset)
+  const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset ?? s.byId?.[sessionId]?.projectionValues?.agentPreset)
   const roleId = readCompanyRole(presetRaw)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
   if (embedded || roleId === null) return null

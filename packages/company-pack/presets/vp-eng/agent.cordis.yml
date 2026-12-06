@@ -68,7 +68,11 @@
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
               sampleOverCapGlobResults: false
-          # ── 无 Shell 工具瘦身（V6.5 Slice 1）：不挂 tool-jobs ──
+          # ── tool-workflow 后台执行依赖（jobs-local:210）：vp-eng 是唯一挂载 tool-workflow
+          #    （enableRunInBackground 默认 true）的高管角色，须保留 tool-jobs 控制器以承接 run_in_background；
+          #    其余 5 位无 workflow 的高管不挂 tool-jobs。──
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
           # ── 0.2.0 harvest 批5a：计划模式（推敲位）——会话切进 plan 模式后生效。
           #    section 为**公司化改写**（vendor 原文是编码代理口味：repository / another engineer）。
           - id: planning

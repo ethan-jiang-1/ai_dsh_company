@@ -9,7 +9,7 @@
  * 4. 边跑边读（展示本案已落盘的过程草稿 `deliverables/<slug>/drafts/*.md`，点击抢先预览）；
  * 5. 底部默认折叠 `<details>`「任务拆解、委派依赖与协作动态」（按需懒挂载既有 `BoardPanel`/`DagPanel`）。
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { buildDelegationTree, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
@@ -111,6 +111,22 @@ export interface MainComposerControlLike {
   readonly focus: () => void
 }
 
+function applyRelayMention(
+  control: MainComposerControlLike,
+  roleId: RoleId,
+  deferFocus: boolean,
+): void {
+  const mention = `@${roleId} `
+  const current = control.state.getSnapshot().draft
+  if (!current.trimStart().startsWith(mention)) {
+    control.setDraft(current.trim() === '' ? mention : `${mention}${current.trimStart()}`)
+  }
+  control.focus()
+  if (deferFocus && typeof setTimeout === 'function') {
+    setTimeout(() => { control.focus() }, 0)
+  }
+}
+
 /** 从右栏一次性高管席位转回主会话输入框并预填 `@<roleId> `（含跨子会话切回主视图与前缀去重）。 */
 export function relayMentionToMain(deps: {
   readonly sessionId: SessionId
@@ -120,18 +136,39 @@ export function relayMentionToMain(deps: {
   readonly composerFor: (leadId: SessionId) => MainComposerControlLike | undefined
 }): boolean {
   const leadId = deps.leadOf(deps.sessionId)
-  if (deps.sessionId !== leadId) {
+  const switched = deps.sessionId !== leadId
+  if (switched) {
     deps.openLead?.(leadId)
   }
   const control = deps.composerFor(leadId)
-  if (control === undefined) return false
-  const mention = `@${deps.roleId} `
-  const current = control.state.getSnapshot().draft
-  if (!current.startsWith(mention)) {
-    control.setDraft(current.trim() === '' ? mention : `${mention}${current}`)
+  if (control !== undefined) {
+    applyRelayMention(control, deps.roleId, switched)
+    return true
+  }
+  if (switched && typeof setTimeout === 'function') {
+    setTimeout(() => {
+      const lateControl = deps.composerFor(leadId)
+      if (lateControl !== undefined) applyRelayMention(lateControl, deps.roleId, false)
+    }, 50)
+  }
+  return false
+}
+
+function applyPrefillPrompt(
+  control: MainComposerControlLike,
+  trimmedPrompt: string,
+  deferFocus: boolean,
+): void {
+  const current = control.state.getSnapshot().draft.trim()
+  if (current === '') {
+    control.setDraft(trimmedPrompt)
+  } else if (!current.includes(trimmedPrompt)) {
+    control.setDraft(`${current}\n${trimmedPrompt}`)
   }
   control.focus()
-  return true
+  if (deferFocus && typeof setTimeout === 'function') {
+    setTimeout(() => { control.focus() }, 0)
+  }
 }
 
 /** 切回主会话并把一条引导/修订/重派文本预填进主输入框（若已有非空草稿则换行追加，避免静默覆盖）。 */
@@ -145,17 +182,20 @@ export function prefillPromptToMain(deps: {
   const trimmedPrompt = deps.prompt.trim()
   if (trimmedPrompt === '') return false
   const leadId = deps.leadOf(deps.sessionId)
+  const switched = deps.sessionId !== leadId
   deps.openLead?.(leadId)
   const control = deps.composerFor(leadId)
-  if (control === undefined) return false
-  const current = control.state.getSnapshot().draft.trim()
-  if (current === '') {
-    control.setDraft(trimmedPrompt)
-  } else if (!current.includes(trimmedPrompt)) {
-    control.setDraft(`${current}\n${trimmedPrompt}`)
+  if (control !== undefined) {
+    applyPrefillPrompt(control, trimmedPrompt, switched)
+    return true
   }
-  control.focus()
-  return true
+  if (switched && typeof setTimeout === 'function') {
+    setTimeout(() => {
+      const lateControl = deps.composerFor(leadId)
+      if (lateControl !== undefined) applyPrefillPrompt(lateControl, trimmedPrompt, false)
+    }, 50)
+  }
+  return false
 }
 
 function presenceStatusToSeat(status: PresenceRow['status']): 'running' | 'done' | 'failed' {
@@ -230,7 +270,11 @@ export function mergeExecutiveSeats(input: {
       id: key,
       roleId,
       displayName,
-      status: existing?.status === 'running' ? 'running' : seat.status,
+      status: existing?.status === 'running'
+        ? 'running'
+        : existing?.status === 'failed' && seat.status !== 'running'
+          ? 'failed'
+          : seat.status,
       mode,
       task: existing?.task ?? seat.label ?? null,
       childSessionId: seat.childSessionId ?? existing?.childSessionId ?? null,
@@ -274,6 +318,30 @@ function seatDot(status: LiveExecutiveSeat['status']): 'ongoing' | 'idle' | 'war
   return 'idle'
 }
 
+/** 独立 1Hz 计时叶子组件，隔离定时刷新，避免每秒重渲整张 LiveMatterDesk 与重复订阅 AttentionTab。 */
+const LiveElapsedClock = memo(function LiveElapsedClock({
+  activeSince,
+  t,
+}: {
+  readonly activeSince: number | undefined
+  readonly t: CompanyT
+}): ReactNode {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    if (activeSince === undefined) return
+    setNowMs(Date.now())
+    const timer = setInterval(() => { setNowMs(Date.now()) }, 1000)
+    return () => { clearInterval(timer) }
+  }, [activeSince])
+  const elapsedLabel = formatElapsedTimer(activeSince, nowMs)
+  if (elapsedLabel === null) return null
+  return (
+    <span className="wk-ops-elapsed" data-ops-elapsed="">
+      {t('ops.elapsed', { elapsed: elapsedLabel })}
+    </span>
+  )
+})
+
 /** 单一纵轴「本案现场」主面板（取代 4 格横滚子页签）。 */
 export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT }): ReactNode {
   const {
@@ -281,6 +349,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
     openSplit,
     attention,
     openSession,
+    openMember: _openMember,
     openMemberAside,
     relayToMain,
     prefillMainComposer,
@@ -322,28 +391,15 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const doneCount = seats.filter(seat => seat.status === 'done').length
   const activeSince = pulse?.activeSince
 
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    if (activeCount <= 0 || activeSince === undefined) return
-    setNowMs(Date.now())
-    const timer = setInterval(() => { setNowMs(Date.now()) }, 1000)
-    return () => { clearInterval(timer) }
-  }, [activeCount, activeSince])
-  const elapsedLabel = activeCount > 0 ? formatElapsedTimer(activeSince, nowMs) : null
-
-  const [drafts, setDrafts] = useState<readonly LiveDraftEntry[]>([])
-  const [ceoDraftText, setCeoDraftText] = useState<string | null>(null)
-  const lastDraftSessionRef = useRef<SessionId | undefined>(undefined)
+  const [draftState, setDraftState] = useState<{
+    readonly sessionId: SessionId
+    readonly drafts: readonly LiveDraftEntry[]
+    readonly ceoDraftText: string | null
+  }>(() => ({ sessionId: props.sessionId, drafts: [], ceoDraftText: null }))
   const pulseRev = pulse?.revision ?? 0
   useEffect(() => {
-    if (lastDraftSessionRef.current !== props.sessionId) {
-      lastDraftSessionRef.current = props.sessionId
-      setDrafts([])
-      setCeoDraftText(null)
-    }
     if (listDrafts === undefined) {
-      setDrafts([])
-      setCeoDraftText(null)
+      setDraftState({ sessionId: props.sessionId, drafts: [], ceoDraftText: null })
       return
     }
     const controller = new AbortController()
@@ -351,24 +407,29 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
       try {
         const items = await listDrafts(props.sessionId, controller.signal)
         if (controller.signal.aborted) return
-        setDrafts(items)
         const ceoDraft = items.find(entry => entry.fileName.toLowerCase() === 'ceo.md')
+        let ceoText: string | null = null
         if (ceoDraft !== undefined && readDraftText !== undefined) {
-          const preview = await readDraftText(props.sessionId, ceoDraft.path, controller.signal).catch(() => /* intentional-fallback: optional pending-sources scan */ null)
-          if (!controller.signal.aborted) setCeoDraftText(preview)
-        } else if (!controller.signal.aborted) {
-          setCeoDraftText(null)
+          ceoText = await readDraftText(props.sessionId, ceoDraft.path, controller.signal).catch(() => /* intentional-fallback: optional pending-sources scan */ null)
+        }
+        if (!controller.signal.aborted) {
+          setDraftState({ sessionId: props.sessionId, drafts: items, ceoDraftText: ceoText })
         }
       } catch {
         // intentional-fallback: 草稿目录尚不存在或暂不可读时不报错阻塞本案现场。
         if (!controller.signal.aborted) {
-          setDrafts([])
-          setCeoDraftText(null)
+          setDraftState({ sessionId: props.sessionId, drafts: [], ceoDraftText: null })
         }
       }
     })()
     return () => { controller.abort() }
   }, [listDrafts, readDraftText, props.sessionId, pulseRev])
+  const sameSessionDrafts = draftState.sessionId === props.sessionId
+  const drafts = sameSessionDrafts ? draftState.drafts : []
+  const ceoDraftText = sameSessionDrafts ? draftState.ceoDraftText : null
+
+  const getPending = useCallback(() => attention.list(), [attention])
+  const subscribePending = useCallback((listener: () => void) => attention.subscribe(listener), [attention])
 
   const pendingSources = useMemo(() => {
     const boardTasks = data.columns.flatMap(col => col.cards.map(card => ({
@@ -405,11 +466,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           <div className="wk-ops-status-line">
             <StateDot state={activeCount > 0 ? 'ongoing' : 'idle'} />
             <span>{statusHeadline}</span>
-            {elapsedLabel !== null ? (
-              <span className="wk-ops-elapsed" data-ops-elapsed="">
-                {t('ops.elapsed', { elapsed: elapsedLabel })}
-              </span>
-            ) : null}
+            {activeCount > 0 ? <LiveElapsedClock activeSince={activeSince} t={t} /> : null}
           </div>
         </div>
         {!floating && fullscreen && openSplit !== undefined ? (
@@ -473,8 +530,8 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           <AttentionTab
             {...tabRest}
             t={t}
-            getPending={() => attention.list()}
-            subscribePending={listener => attention.subscribe(listener)}
+            getPending={getPending}
+            subscribePending={subscribePending}
             openSession={openSession}
             pageHistory={pageHistory}
             compact
@@ -513,7 +570,11 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                           {t(`ops.seatStatus.${seat.status}` as CompanyKey)}
                         </Tag>
                         <span className="wk-ops-seat-mode">
-                          {isContinuable ? t('ops.seatMode.continuable') : t('ops.seatMode.oneShot')}
+                          {isContinuable
+                            ? t('ops.seatMode.continuable')
+                            : seat.mode === 'one-shot'
+                              ? t('ops.seatMode.oneShot')
+                              : t('ops.seatMode.unknown')}
                         </span>
                       </span>
                       {seat.task !== null ? (
@@ -575,7 +636,9 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           <div className="wk-ops-section-head">
             <h3 className="wk-ops-section-title">{t('ops.sectionDrafts')}</h3>
             {drafts.length > 0 ? (
-              <span className="wk-meta">{t('ops.draftsCount', { count: drafts.length })}</span>
+              <span className="wk-meta">
+                {drafts.length === 1 ? t('ops.draftsCountOne') : t('ops.draftsCount', { count: drafts.length })}
+              </span>
             ) : null}
           </div>
           {drafts.length === 0 ? (
@@ -583,17 +646,17 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
           ) : (
             <div className="wk-ops-draft-list" role="list" aria-label={t('ops.sectionDrafts')}>
               {drafts.map(draft => (
-                <button
-                  key={draft.path}
-                  type="button"
-                  role="listitem"
-                  className="wk-ops-draft-row"
-                  data-ops-draft={draft.path}
-                  onClick={() => { openDraft?.(props.sessionId, draft.path) }}
-                >
-                  <span className="wk-ops-draft-name">{draft.fileName}</span>
-                  <span className="wk-ops-draft-slug">{draft.slug}</span>
-                </button>
+                <div key={draft.path} role="listitem" className="wk-ops-draft-item">
+                  <button
+                    type="button"
+                    className="wk-ops-draft-row"
+                    data-ops-draft={draft.path}
+                    onClick={() => { openDraft?.(props.sessionId, draft.path) }}
+                  >
+                    <span className="wk-ops-draft-name">{draft.fileName}</span>
+                    <span className="wk-ops-draft-slug">{draft.slug}</span>
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -645,8 +708,8 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                   <StateNote text={t('presence.emptyActivity')} />
                 ) : (
                   <ul className="wk-activity">
-                    {data.activity.map(entry => (
-                      <li key={`${String(entry.time)}-${entry.kind}-${entry.text}`}>{activityText(entry, t)}</li>
+                    {data.activity.map((entry, idx) => (
+                      <li key={`${String(entry.time)}-${entry.kind}-${String(idx)}`}>{activityText(entry, t)}</li>
                     ))}
                   </ul>
                 )}

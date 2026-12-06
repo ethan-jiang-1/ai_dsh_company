@@ -163,8 +163,12 @@ export function makeCultivationFiles(remote: RemoteNamespaceFace, leadOf: (sessi
       const result = await remote.workspaceFiles.list(leadOf(sessionId), dir, signal)
       // 静默 null 曾让「面板说读不到、盘上明明有」无从诊断（BUG-291）：失败必须点名目录与原因。
       if (!result.ok) {
-        // 代号而不是中文（BUG-302）：这里的结果会进面板文案，翻译必须由字典做。
-        console.warn(`[company] dir listing denied: ${dir}`, JSON.stringify(result))
+        // React 切页签/卸载触发的 AbortController 取消（gateway/cancelled）属于正常中断，不刷告警污染控制台。
+        const code = (result as { readonly error?: { readonly code?: unknown } }).error?.code
+        if (!signal.aborted && code !== 'gateway/cancelled') {
+          // 代号而不是中文（BUG-302）：这里的结果会进面板文案，翻译必须由字典做。
+          console.warn(`[company] dir listing denied: ${dir}`, JSON.stringify(result))
+        }
         return { ok: false, reason: 'dir-denied' }
       }
       return {
@@ -174,8 +178,10 @@ export function makeCultivationFiles(remote: RemoteNamespaceFace, leadOf: (sessi
           .map(entry => entry.name),
       }
     } catch (error) {
-      // 抛出的异常也不把原文塞给面板（可能是中英混杂的底层报错）：统一代号，细节进 console。
-      console.warn(`[company] dir listing error: ${dir}`, error instanceof Error ? error.message : String(error))
+      if (!signal.aborted) {
+        // 抛出的异常也不把原文塞给面板（可能是中英混杂的底层报错）：统一代号，细节进 console。
+        console.warn(`[company] dir listing error: ${dir}`, error instanceof Error ? error.message : String(error))
+      }
       return { ok: false, reason: 'dir-denied' }
     }
   }

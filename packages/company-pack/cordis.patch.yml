@@ -14,7 +14,8 @@
 #   · 主路径与权限/技能噪声（5 行）：ui-permission + permission（关闭无 Shell 下的权限预设条与 `/permission` 斜杠命令；
 #     底层 sandbox-policy 与 approval 继续独立守住 workspace-write + ask）、ui-agent-preset（释放
 #     settings.section `id: 'agent-presets'`，让本包精选 6 高管设置页接管；Host agent-preset-registry 与
-#     api-remotes 的 remote.agentPresets 不受影响）、ui-skill（仅隐 `/` 英文 skill slug；宿主 `<available_skills>` 无损）、
+#     api-remotes 的 remote.agentPresets 不受影响）、ui-skill（隐 `/` 英文 skill slug；
+#     宿主 `<available_skills>` 无损，对话中 skill 工具调用行回落至 ui-tool 通用行）、
 #     ui-goal（去掉开发向 GoalBar）；
 #   · 无 Shell 残余与内部指令（4 行）：ui-jobs / ui-cordis / session-log-download（`/export`）/ command-feedback（`/feedback`；
 #     `message-feedback` 与 `ui-message-feedback` 赞/踩保留）；

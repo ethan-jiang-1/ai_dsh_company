@@ -27,7 +27,7 @@ import type { CultivationContext } from '../../lib/cultivation/cultivation-conte
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
 import {
   parseCompanyCharter,
-  parsePolicyLines,
+  parsePolicyLinesWithMeta,
   summarizeCrossWorkspacePending,
   type CompanyCharterInfo,
   type PolicyLineSummary,
@@ -176,7 +176,7 @@ export interface CompanyHqInjected {
   readonly startStarterMotion?: ((
     roleId: RoleId,
     prompt: string,
-    options?: { readonly force?: boolean },
+    options?: { readonly force?: boolean; readonly workspaceId?: string },
   ) => 'started' | 'draft-blocked' | 'no-workspace') | undefined
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   readonly sessions: ISessions
@@ -763,7 +763,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   // BUG-563：归档只记父会话 id，子代理沿父链一起退出 HQ 的会话/角色/待办视图。
   const expandedArchivedSet = useMemo(() => expandArchivedSessionIds(archivedSet, byId), [archivedSet, byId])
   const [createdCount, setCreatedCount] = useState(0)
-  const [starterConflict, setStarterConflict] = useState<{ readonly roleId: RoleId; readonly prompt: string } | null>(null)
+  const [starterConflict, setStarterConflict] = useState<{
+    readonly roleId: RoleId
+    readonly prompt: string
+    readonly workspaceId?: string
+  } | null>(null)
   const createdCultivationIdsRef = useRef<Set<string>>(new Set())
   const pinnedSessionIdRef = useRef<SessionId | undefined>(undefined)
   const rawKnownCultivationIds = readKnownCultivationIds(createdCultivationIdsRef.current, byId)
@@ -850,6 +854,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     readonly policyTruncated: boolean
     readonly loaded: boolean
   }>({ scopeKey: '', charter: null, policyLines: [], policyTruncated: false, loaded: false })
+  const [charterRefreshTick, setCharterRefreshTick] = useState(0)
   const [rulesFilterRole, setRulesFilterRole] = useState<RoleId | 'all'>('all')
   const [revokingSlug, setRevokingSlug] = useState<string | null>(null)
   const [verifyingId, setVerifyingId] = useState<string | null>(null)
@@ -859,6 +864,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const charterScopeKey = `${String(primaryId ?? '')}::${primaryCwd ?? ''}`
   const mountedRef = useRef(true)
+  const revokingRef = useRef(false)
+  const verifyingRef = useRef(false)
   const activeScopeRef = useRef(charterScopeKey)
   activeScopeRef.current = charterScopeKey
   useEffect(() => {
@@ -866,19 +873,37 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     return () => { mountedRef.current = false }
   }, [])
   useEffect(() => {
+    revokingRef.current = false
+    verifyingRef.current = false
     setRulesFeedback(null)
     setRevokingSlug(null)
     setVerifyingId(null)
     setVerifyEvidence('')
     setVerifyingBusy(false)
   }, [charterScopeKey])
+  // 回到首页或底牌页签、或浏览器重获焦点时刷新底牌与红线，确保用户盘上修改 company.md / policy-lines.md 后立即生效。
+  useEffect(() => {
+    if (section === 'overview' || section === 'strategy') {
+      setCharterRefreshTick(v => v + 1)
+    }
+  }, [section])
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onFocus = (): void => { setCharterRefreshTick(v => v + 1) }
+    window.addEventListener('focus', onFocus)
+    return () => { window.removeEventListener('focus', onFocus) }
+  }, [])
   useEffect(() => {
     if (primaryId === undefined || (readCompanyDoc === undefined && readPolicyLines === undefined)) {
       setCharterState({ scopeKey: charterScopeKey, charter: null, policyLines: [], policyTruncated: false, loaded: true })
       return
     }
     const controller = new AbortController()
-    setCharterState({ scopeKey: charterScopeKey, charter: null, policyLines: [], policyTruncated: false, loaded: false })
+    setCharterState(prev => (
+      prev.scopeKey === charterScopeKey && prev.loaded
+        ? prev
+        : { scopeKey: charterScopeKey, charter: null, policyLines: [], policyTruncated: false, loaded: false }
+    ))
     void Promise.all([
       readCompanyDoc !== undefined
         ? readCompanyDoc(primaryId, controller.signal).catch(() => ({ ok: false as const, reason: 'read-failed' }))
@@ -888,20 +913,22 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         : Promise.resolve({ ok: false as const, reason: 'unavailable' }),
     ]).then(([companyRes, policyRes]) => {
       if (controller.signal.aborted) return
+      const parsedPolicy = policyRes.ok ? parsePolicyLinesWithMeta(policyRes.text) : { items: [], truncated: false }
       setCharterState({
         scopeKey: charterScopeKey,
         charter: companyRes.ok ? parseCompanyCharter(companyRes.text) : null,
-        policyLines: policyRes.ok ? parsePolicyLines(policyRes.text) : [],
-        policyTruncated: policyRes.ok && policyRes.eof === false,
+        policyLines: parsedPolicy.items,
+        policyTruncated: policyRes.ok && (policyRes.eof === false || parsedPolicy.truncated),
         loaded: true,
       })
     })
     return () => { controller.abort() }
-  }, [charterScopeKey, primaryId, readCompanyDoc, readPolicyLines])
+  }, [charterScopeKey, charterRefreshTick, primaryId, readCompanyDoc, readPolicyLines])
 
-  const activeCharter = charterState.scopeKey === charterScopeKey ? charterState.charter : null
-  const activePolicyLines = charterState.scopeKey === charterScopeKey ? charterState.policyLines : []
-  const activePolicyTruncated = charterState.scopeKey === charterScopeKey && charterState.policyTruncated
+  const charterLoaded = charterState.scopeKey === charterScopeKey && charterState.loaded
+  const activeCharter = charterLoaded ? charterState.charter : null
+  const activePolicyLines = charterLoaded ? charterState.policyLines : []
+  const activePolicyTruncated = charterLoaded && charterState.policyTruncated
   const workspaceLabel = workspaceLabelOf(primaryCwd ?? mainViewCwd)
   const activeRulesByRole = useMemo(() => {
     const counts = new Map<RoleId, number>()
@@ -932,41 +959,59 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [openInlineCoaching, primaryId, selectCultivationRole, selectSection])
 
   const handleRevokeRule = useCallback(async (roleId: string, slug: string): Promise<void> => {
-    if (primaryId == null || revokingSlug !== null) return
+    if (primaryId == null || revokingRef.current || revokingSlug !== null) return
     const capturedScope = charterScopeKey
+    revokingRef.current = true
     setRevokingSlug(`${roleId}:${slug}`)
     setRulesFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(revokeLine(slug, roleId))
-    if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
-    setRevokingSlug(null)
-    if (outcome.ok) {
-      hqRulesData.refresh()
-      toastSource?.notify(t('coaching.undoneToast'), 'success')
-    } else {
-      setRulesFeedback(outcome.text)
+    try {
+      const outcome = await cultivationActions(primaryId).run(revokeLine(slug, roleId))
+      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      revokingRef.current = false
+      setRevokingSlug(null)
+      if (outcome.ok) {
+        if (typeof window === 'undefined') hqRulesData.refresh()
+        toastSource?.notify(t('coaching.undoneToast'), 'success')
+      } else {
+        setRulesFeedback(outcome.text)
+      }
+    } catch (error) {
+      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      revokingRef.current = false
+      setRevokingSlug(null)
+      setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
   }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, revokingSlug, t, toastSource])
 
   const handleVerifyRule = useCallback(async (recordId: string, roleId: string, evidence: string): Promise<void> => {
-    if (primaryId == null || verifyingBusy) return
+    if (primaryId == null || verifyingRef.current || verifyingBusy) return
     const trimmed = evidence.trim()
     if (trimmed === '') {
       setRulesFeedback(t('hq.rules.verifyEvidenceRequired'))
       return
     }
     const capturedScope = charterScopeKey
+    verifyingRef.current = true
     setVerifyingBusy(true)
     setRulesFeedback(null)
-    const outcome = await cultivationActions(primaryId).run(verifyLine(recordId, 'pass', trimmed, roleId))
-    if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
-    setVerifyingBusy(false)
-    if (outcome.ok) {
-      setVerifyingId(null)
-      setVerifyEvidence('')
-      hqRulesData.refresh()
-      toastSource?.notify(outcome.text, 'success')
-    } else {
-      setRulesFeedback(outcome.text)
+    try {
+      const outcome = await cultivationActions(primaryId).run(verifyLine(recordId, 'pass', trimmed, roleId))
+      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      verifyingRef.current = false
+      setVerifyingBusy(false)
+      if (outcome.ok) {
+        setVerifyingId(null)
+        setVerifyEvidence('')
+        if (typeof window === 'undefined') hqRulesData.refresh()
+        toastSource?.notify(outcome.text, 'success')
+      } else {
+        setRulesFeedback(outcome.text)
+      }
+    } catch (error) {
+      if (!mountedRef.current || activeScopeRef.current !== capturedScope) return
+      verifyingRef.current = false
+      setVerifyingBusy(false)
+      setRulesFeedback(error instanceof Error ? error.message : String(error))
     }
   }, [charterScopeKey, cultivationActions, hqRulesData, primaryId, t, toastSource, verifyingBusy])
   const prevPrimaryIdRef = useRef<SessionId | undefined>(primaryId)
@@ -1172,8 +1217,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             data-hq-starter-launch={item.id}
                             onClick={() => {
                               const prompt = t(item.promptKey)
-                              const status = startStarterMotion?.('ceo', prompt)
-                              if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt })
+                              const status = startStarterMotion?.('ceo', prompt, primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId })
+                              if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...(primaryWorkspaceId === undefined ? {} : { workspaceId: primaryWorkspaceId }) })
                             }}
                           >
                             {t('hq.startersLaunch')}
@@ -1201,8 +1246,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           data-hq-day0-ask-ceo=""
                           onClick={() => {
                             const prompt = t('hq.day0.askCeoPrompt')
-                            const status = startStarterMotion?.('ceo', prompt)
-                            if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt })
+                            const status = startStarterMotion?.('ceo', prompt, primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId })
+                            if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...(primaryWorkspaceId === undefined ? {} : { workspaceId: primaryWorkspaceId }) })
                           }}
                         >
                           {t('hq.day0.askCeo')}
@@ -1485,7 +1530,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             <Tag tone="info">{t('hq.charter.sampleTag')}</Tag>
                           ) : null}
                         </div>
-                        {activeCharter === null ? (
+                        {!charterLoaded ? (
+                          <div className="wk-hq-empty">{t('hq.charter.loading')}</div>
+                        ) : activeCharter === null ? (
                           <div className="wk-hq-empty">{t('hq.charter.unreadable')}</div>
                         ) : (
                           <dl className="wk-hq-kv-list">
@@ -1532,8 +1579,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             data-hq-ask-ceo-charter=""
                             onClick={() => {
                               const prompt = t('hq.day0.askCeoPrompt')
-                              const status = startStarterMotion?.('ceo', prompt)
-                              if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt })
+                              const status = startStarterMotion?.('ceo', prompt, primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId })
+                              if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...(primaryWorkspaceId === undefined ? {} : { workspaceId: primaryWorkspaceId }) })
                             }}
                           >
                             {t('hq.charter.askCeoUpdate')}
@@ -1561,7 +1608,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                             {t('hq.policy.truncated', { limit: POLICY_LINES_READ_LIMIT })}
                           </div>
                         ) : null}
-                        {activePolicyLines.length === 0 ? (
+                        {!charterLoaded ? (
+                          <div className="wk-hq-empty">{t('hq.charter.loading')}</div>
+                        ) : activePolicyLines.length === 0 ? (
                           <div className="wk-hq-empty">{t('hq.policy.empty')}</div>
                         ) : (
                           <ul className="wk-hq-policy-list">
@@ -1676,7 +1725,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      disabled={revokingSlug === busyKey}
+                                      disabled={revokingSlug !== null}
                                       data-hq-rule-revoke={slug}
                                       onClick={() => { void handleRevokeRule(rec.targetRole, slug) }}
                                     >
@@ -1693,7 +1742,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                       data-hq-rule-verify-input=""
                                       disabled={verifyingBusy}
                                       onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                                        if (e.key === 'Escape') {
+                                          e.preventDefault()
+                                          setVerifyingId(null)
+                                          setVerifyEvidence('')
+                                          setRulesFeedback(null)
+                                          return
+                                        }
+                                        // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
+                                        if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                                           e.preventDefault()
                                           void handleVerifyRule(rec.id, rec.targetRole, verifyEvidence)
                                         }
@@ -1786,7 +1843,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
               onClick={() => {
                 const conflict = starterConflict
                 setStarterConflict(null)
-                if (conflict !== null) void startStarterMotion?.(conflict.roleId, conflict.prompt, { force: true })
+                if (conflict !== null) {
+                  void startStarterMotion?.(conflict.roleId, conflict.prompt, {
+                    force: true,
+                    ...(conflict.workspaceId === undefined ? {} : { workspaceId: conflict.workspaceId }),
+                  })
+                }
               }}
             >
               {t('hq.starterDraftOverwrite')}

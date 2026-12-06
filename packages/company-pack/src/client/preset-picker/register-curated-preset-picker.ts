@@ -61,10 +61,12 @@ interface RemoteRegistryView {
   readonly settings?: SettingsRemoteLike
 }
 
-function readSettingsRemote(scoped: ClientContext): SettingsRemoteLike | undefined {
-  const remoteView = scoped.remote as RemoteRegistryView
-  if (remoteView.settings !== undefined && typeof remoteView.settings.update === 'function') {
-    return remoteView.settings
+function readSettingsRemote(
+  scoped: ClientContext,
+  injected?: SettingsRemoteLike,
+): SettingsRemoteLike | undefined {
+  if (injected !== undefined && typeof injected.update === 'function') {
+    return injected
   }
   const direct = scoped.get('remote.settings')
   if (direct !== undefined && typeof (direct as SettingsRemoteLike).update === 'function') {
@@ -138,10 +140,24 @@ export function registerCuratedPresetPicker(
     const slotRegistry = scoped.slots as CompanySlotRegistryLike
     const resolveDisplay = createPresetDisplayResolver(t, config)
 
+    // 真实 DSH 中 remote.settings 是关联到 remote 的独立 Cordis Service；不经 inject 直接读
+    // scoped.remote.settings 会抛 `cannot get property "remote.settings" without inject`。
+    // 用子 fiber 订阅它，既不阻塞 hero/header 挂载，又在真环境中安全拿到设置更新通道。
+    let injectedSettingsRemote: SettingsRemoteLike | undefined
+    scoped.inject(['remote.settings'], (settingsScoped) => {
+      const resolved = settingsScoped.get('remote.settings')
+      injectedSettingsRemote = resolved !== undefined && typeof (resolved as SettingsRemoteLike).update === 'function'
+        ? (resolved as SettingsRemoteLike)
+        : undefined
+      settingsScoped.effect(() => () => {
+        injectedSettingsRemote = undefined
+      }, 'company-preset-picker: remote.settings')
+    })
+
     const settingsController = new CuratedPresetSettingsController(
       agentPresetsRemote,
       config,
-      () => readSettingsRemote(scoped),
+      () => readSettingsRemote(scoped, injectedSettingsRemote),
       () => t('presetPicker.settingsUnavailable'),
     )
     const staged: CuratedPresetStage = { id: undefined }

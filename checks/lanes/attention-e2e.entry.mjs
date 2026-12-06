@@ -160,11 +160,11 @@ try {
     }
     const list = page.getByRole('list', { name: /待办事项|Waiting/i })
     if (await list.isVisible().catch(() => false)) return list
-    const opsTab = page.getByRole('tab', { name: /^作战室$|^Ops Hub$/i }).first()
+    const opsTab = page.getByRole('tab', { name: /^作战室$|^War Room$|^Ops Hub$/i }).first()
     if (await opsTab.count() > 0 && await opsTab.getAttribute('aria-selected') !== 'true') {
       await opsTab.click()
     } else if (await opsTab.count() === 0) {
-      const opsBtn = page.getByRole('button', { name: /^作战室|^Ops Hub/i }).first()
+      const opsBtn = page.getByRole('button', { name: /^作战室|^War Room|^Ops Hub/i }).first()
       if (await opsBtn.count() > 0 && await opsBtn.isVisible().catch(() => false)) await opsBtn.click()
     }
     await list.waitFor({ state: 'visible', timeout: 20_000 })
@@ -181,7 +181,7 @@ try {
     check('注意力面板显示待批审批（驾驶舱① DOM 缺口闭合）', attentionText.includes('待批审批'), attentionText.slice(0, 90))
     check('注意力面板显示双签线摘要', attentionText.includes('双签') || attentionText.includes('8.2'), '')
     await page.screenshot({ path: join(SHOTS, 'attention-panel.png'), fullPage: false })
-    const allowButton = page.getByRole('button', { name: /Allow once|允许一次/ })
+    const allowButton = page.getByRole('button', { name: /同意推进|Approve|Allow once|允许一次/ })
     await allowButton.waitFor({ state: 'visible', timeout: 30_000 })
     await page.screenshot({ path: join(SHOTS, 'approval-panel.png'), fullPage: false })
     check('官方审批面板在场（Allow once / Reject）', true)
@@ -205,7 +205,7 @@ try {
     await page.screenshot({ path: join(SHOTS, 'dual-attention.png'), fullPage: false })
 
     // 应答 A（当前已开 A 的会话，官方审批面板即 A 的卡）
-    const allowA = page.getByRole('button', { name: /Allow once|允许一次/ })
+    const allowA = page.getByRole('button', { name: /同意推进|Approve|Allow once|允许一次/ })
     await allowA.waitFor({ state: 'visible', timeout: 30_000 })
     await allowA.click()
     console.log('clicked Allow once (gate A); polling approval/decided …')
@@ -230,7 +230,7 @@ try {
     // 切到 B 应答
     await openSessionBySearch(gateB.title)
     console.log('gate B session opened')
-    const allowB = page.getByRole('button', { name: /Allow once|允许一次/ })
+    const allowB = page.getByRole('button', { name: /同意推进|Approve|Allow once|允许一次/ })
     await allowB.waitFor({ state: 'visible', timeout: 30_000 })
     await allowB.click()
     console.log('clicked Allow once (gate B); polling approval/decided …')

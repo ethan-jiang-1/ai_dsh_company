@@ -432,6 +432,9 @@ async function resolveOptionalContextAndWork(
 }
 
 /** `adopt` / `enact` 共用：校验 frontmatter、写入 `SKILL.md` 并 CAS 更新记录（失败原子回滚删除方法目录）。 */
+const EXPECTATION_TOO_LONG_ZH = '期望行为最多 500 个字符，请压成一句话。'
+const BODY_TOO_LONG_ZH = '正文最多 16000 个字符，请保留最相关的一段。'
+
 function deploySkillAndMarkAdopted(
   command: CultivationCommandContext,
   opts: {
@@ -442,26 +445,39 @@ function deploySkillAndMarkAdopted(
     readonly body: string
     readonly expectedRecordText: string
   },
-): CultivationCommandResult | null {
+): { readonly result: CultivationCommandResult; readonly casConflict: boolean } | null {
   const { recordsDir, config, storage, t } = command
   const { id, targetRole, slug, expectation, body, expectedRecordText } = opts
   const skillText = methodSkillText({ slug, expectation, body })
   const skillProblem = methodSkillProblem(skillText, slug, expectation)
-  if (skillProblem !== null) return frontmatterInconsistentError(id, skillProblem, t)
+  if (skillProblem !== null) return { result: frontmatterInconsistentError(id, skillProblem, t), casConflict: false }
   let installed: boolean
   try {
     installed = storage.installMethod(config.cultivationRoot!, targetRole, slug, skillText)
   } catch (error) {
-    if (error instanceof UnsafeCultivationPathError) return { kind: 'error', text: t(error.message, error.messageEn) }
+    if (error instanceof UnsafeCultivationPathError) return { result: { kind: 'error', text: t(error.message, error.messageEn) }, casConflict: false }
     throw error
   }
   if (!installed) {
-    return { kind: 'error', text: t(`方法 ${slug} 已存在，未覆盖任何文件或记录。`, `Method ${slug} already exists; no file or record was overwritten.`) }
+    return {
+      result: { kind: 'error', text: t(`方法 ${slug} 已存在，未覆盖任何文件或记录。`, `Method ${slug} already exists; no file or record was overwritten.`) },
+      casConflict: false,
+    }
   }
   try {
     if (!storage.updateRecord(recordsDir, id, { status: 'adopted', methodSlug: slug, decidedAt: new Date().toISOString() }, expectedRecordText)) {
-      try { storage.removeMethod(config.cultivationRoot!, targetRole, slug) } catch { /* intentional-fallback: preserve conflict note */ }
-      return { kind: 'error', text: t(`记录 ${id} 在读取后被改过，采纳已取消并撤回方法 ${slug}；请重试。`, `Record ${id} changed after it was read; the adoption was cancelled and method ${slug} was rolled back. Retry.`) }
+      let rollbackOk = false
+      try { rollbackOk = storage.removeMethod(config.cultivationRoot!, targetRole, slug) !== null } catch { rollbackOk = false }
+      const rollbackSuffix = rollbackOk
+        ? ''
+        : ` [rollback-failed: /cultivation revoke --role=${targetRole} ${slug} --orphan]`
+      return {
+        result: {
+          kind: 'error',
+          text: t(`记录 ${id} 在读取后被改过，采纳已取消并撤回方法 ${slug}；请重试。${rollbackSuffix}`, `Record ${id} changed after it was read; the adoption was cancelled and method ${slug} was rolled back. Retry.${rollbackSuffix}`),
+        },
+        casConflict: true,
+      }
     }
   } catch (error) {
     try { storage.removeMethod(config.cultivationRoot!, targetRole, slug) } catch { /* intentional-fallback: preserve original failure */ }
@@ -534,6 +550,10 @@ async function commandCorrectOrSuggest(
   let workToken: string | undefined
   while (tokens[from] !== undefined && tokens[from]!.startsWith('--')) {
     const flag = tokens[from]!
+    if (flag === '--') {
+      from += 1
+      break
+    }
     if (flag.startsWith('--context=')) {
       contextToken = flag.slice('--context='.length)
       from += 1
@@ -606,6 +626,10 @@ async function commandEnact(
   let explicitSlug: string | undefined
   while (tokens[from] !== undefined && tokens[from]!.startsWith('--')) {
     const flag = tokens[from]!
+    if (flag === '--') {
+      from += 1
+      break
+    }
     if (flag.startsWith('--context=')) {
       contextToken = flag.slice('--context='.length)
       from += 1
@@ -625,10 +649,13 @@ async function commandEnact(
   }
   if (explicitSlug !== undefined && !SLUG_RE.test(explicitSlug)) return invalidSlugError(explicitSlug, t)
   const expectation = tokens.slice(from).join(' ').trim()
-  if (expectation === '' || expectation.length > 500) return expectationEmptyError(t)
+  if (expectation === '') return expectationEmptyError(t)
+  if (expectation.length > 500) {
+    return { kind: 'error', text: t(EXPECTATION_TOO_LONG_ZH, 'Expected behavior is limited to 500 characters; keep it to one line.') }
+  }
   const effectiveBody = body.trim() !== '' ? body.trim() : expectation
   if (effectiveBody.length > 16_000) {
-    return { kind: 'error', text: t('正文最多 16000 个字符，请保留最相关的一段。', 'The body is limited to 16000 characters; keep the most relevant part.') }
+    return { kind: 'error', text: t(BODY_TOO_LONG_ZH, 'The body is limited to 16000 characters; keep the most relevant part.') }
   }
   const parsedExtras = await resolveOptionalContextAndWork(command, contextToken, workToken)
   if (!parsedExtras.ok) return parsedExtras.result
@@ -666,7 +693,7 @@ async function commandEnact(
       return invalidSlugError(slug, t)
     }
 
-    const deployError = deploySkillAndMarkAdopted(command, {
+    const deployFailure = deploySkillAndMarkAdopted(command, {
       id,
       targetRole,
       slug,
@@ -674,9 +701,13 @@ async function commandEnact(
       body: effectiveBody,
       expectedRecordText: found.text,
     })
-    if (deployError !== null) {
-      cleanupNewRecord()
-      return deployError
+    if (deployFailure !== null) {
+      // CAS 冲突说明其他写入者已并发改写该记录：不可盲删，避免吞掉并发修改。
+      if (!deployFailure.casConflict) {
+        const latest = storage.readRecord(recordsDir, id)
+        if (latest === null || latest.text === found.text) cleanupNewRecord()
+      }
+      return deployFailure.result
     }
 
     const undoCmd = targetRole === face.role
@@ -707,18 +738,28 @@ function isActiveAdoptedRecord(record: CultivationRecord, role: string): boolean
 /** `revoke [--role=<角色>] <slug> [--orphan]`：先写恢复日志、再改记录、最后删方法；失败可回滚。 */
 async function commandRevoke(command: CultivationCommandContext, tokens: readonly string[]): Promise<CultivationCommandResult> {
   const { face, root, recordsDir, config, storage, t } = command
-  const orphanConfirmed = tokens.includes('--orphan')
+  const revokeUsage = (): CultivationCommandResult => ({
+    kind: 'error',
+    text: t('用法：revoke [--role=<角色>] <方法slug> [--orphan]。', 'Usage: revoke [--role=<role>] <method-slug> [--orphan].'),
+  })
+  let orphanConfirmed = false
   let explicitRole: string | undefined
   let slug: string | undefined
   for (const token of tokens.slice(1)) {
-    if (token === '--orphan') continue
+    if (token === '--orphan') {
+      orphanConfirmed = true
+      continue
+    }
     if (token.startsWith('--role=')) {
       explicitRole = token.slice('--role='.length)
       continue
     }
-    if (slug === undefined) slug = token
+    if (token.startsWith('--') || slug !== undefined) {
+      return revokeUsage()
+    }
+    slug = token
   }
-  if (slug === undefined) return { kind: 'error', text: t('用法：revoke [--role=<角色>] <方法slug> [--orphan]。', 'Usage: revoke [--role=<role>] <method-slug> [--orphan].') }
+  if (slug === undefined) return revokeUsage()
   const targetRole = explicitRole ?? face.role
   if (explicitRole !== undefined && !ROSTER.has(targetRole)) return unknownRoleError(targetRole, t)
   if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
@@ -780,20 +821,17 @@ async function commandRevoke(command: CultivationCommandContext, tokens: readonl
     if (failed === 0) clearPendingRevoke(root)
     return failed
   }
-  // 先写 journal、再改记录、最后删方法：崩溃后由 recoverPendingRevoke 判定回滚/补完。
-  for (const record of records) {
-    if (!isActiveAdoptedRecord(record, targetRole) || record.methodSlug !== slug) continue
-    const current = storage.readRecord(recordsDir, record.id)
-    if (current === null) continue
-    if (!storage.updateRecord(recordsDir, record.id, { revokedAt }, current.text)) {
+  // 先写 journal、再改记录、最后删方法：直接按 journal 快照 expectedText 做 CAS，崩溃后由 recoverPendingRevoke 判定回滚/补完。
+  for (const item of pendingRecords) {
+    if (!storage.updateRecord(recordsDir, item.id, { revokedAt }, item.text)) {
       const failed = rollback()
       const note = rollbackNote(failed)
       return {
         kind: 'error',
-        text: t(`撤回 ${slug} 已取消：记录 ${record.id} 在读取后被改过；${note.zh}，请重试。`, `Revoke of ${slug} was cancelled: record ${record.id} changed after it was read; ${note.en}. Retry.`),
+        text: t(`撤回 ${slug} 已取消：记录 ${item.id} 在读取后被改过；${note.zh}，请重试。`, `Revoke of ${slug} was cancelled: record ${item.id} changed after it was read; ${note.en}. Retry.`),
       }
     }
-    updated.push({ id: record.id, text: current.text })
+    updated.push({ id: item.id, text: item.text })
   }
   let methodDir: string | null
   try {
@@ -849,7 +887,7 @@ function commandAdopt(command: CultivationCommandContext, tokens: readonly strin
       if (!SLUG_RE.test(slug)) return invalidSlugError(slug, t)
       const proposalBody = recordBody(text)
       if (proposalBody === null) return recordBrokenError(id, t)
-      const deployError = deploySkillAndMarkAdopted(command, {
+      const deployFailure = deploySkillAndMarkAdopted(command, {
         id,
         targetRole: record.targetRole,
         slug,
@@ -857,7 +895,7 @@ function commandAdopt(command: CultivationCommandContext, tokens: readonly strin
         body: proposalBody,
         expectedRecordText: text,
       })
-      if (deployError !== null) return deployError
+      if (deployFailure !== null) return deployFailure.result
       return {
         kind: 'success' as const,
         text: t(`已采纳 ${id}：方法 ${slug} 部署到 ${command.roleLabel(record.targetRole)} 方法层。新开的 ${command.roleLabel(record.targetRole)} 会话会带着它开工；已经在跑的会话也会随技能目录刷新看到它（下一步就可能用上）。见效后在培养面板点「这条有用」回填，不灵了点「撤回…」（命令行：/cultivation verify ${id} pass|fail、/cultivation revoke ${slug}）。`, `Adopted ${id}: method ${slug} deployed to the ${command.roleLabel(record.targetRole)} method layer. New ${command.roleLabel(record.targetRole)} sessions start with it; running sessions also see it on their next skill-directory refresh (so it may apply on the next step). After it works, record "This helped" in the cultivation panel; if it stops working, use "Revoke…" (command line: /cultivation verify ${id} pass|fail, /cultivation revoke ${slug}).`),
@@ -877,7 +915,7 @@ function commandReject(command: CultivationCommandContext, tokens: readonly stri
       if (record.targetRole !== face.role) {
         return { kind: 'error' as const, text: t(`${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在该角色会话里处理。`, `${record.id} targets ${command.roleLabel(record.targetRole)}; handle it in that role's session.`) }
       }
-      if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: body.split('\n')[0]!, decidedAt: new Date().toISOString() }, found.text)) {
+      if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: body.split(/\r?\n/)[0]!.replace(/\r/g, '').trim(), decidedAt: new Date().toISOString() }, found.text)) {
         return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，拒绝未写；请重试。`, `Record ${id} changed after it was read; the rejection was not written. Retry.`) }
       }
       return { kind: 'success' as const, text: t(`已拒绝 ${id}（理由已留档，提出者可在培养页查回执）。`, `Rejected ${id} (the reason is on file; the proposer can see the receipt in the cultivation panel).`) }
@@ -893,12 +931,15 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
       explicitRole = token.slice('--role='.length)
       continue
     }
+    if (token.startsWith('--')) {
+      return { kind: 'error', text: t('用法：verify <记录id> <pass|fail> :: <后续相似工作的具体依据>。', 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
+    }
     positional.push(token)
   }
   if (explicitRole !== undefined && !ROSTER.has(explicitRole)) return unknownRoleError(explicitRole, t)
   const id = positional[0]
   const outcome = positional[1]
-  if (id === undefined || (outcome !== 'pass' && outcome !== 'fail')) {
+  if (positional.length !== 2 || id === undefined || (outcome !== 'pass' && outcome !== 'fail')) {
     return { kind: 'error', text: t('用法：verify <记录id> <pass|fail> :: <后续相似工作的具体依据>。', 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
   }
   const normalizedEvidence = evidence.trim()
@@ -1145,9 +1186,9 @@ export function registerCultivation(
       const expectation = args.expectation.trim()
       const body = args.body.trim()
       if (expectation === '') return { id: '', recorded: false, note: '期望行为不能为空（一句话，写清想要的行为）。' }
-      if (expectation.length > 500) return { id: '', recorded: false, note: '期望行为最多 500 个字符，请压成一句话。' }
+      if (expectation.length > 500) return { id: '', recorded: false, note: EXPECTATION_TOO_LONG_ZH }
       if (body === '') return { id: '', recorded: false, note: '正文不能为空（写清做法与证据）。' }
-      if (body.length > 16_000) return { id: '', recorded: false, note: '正文最多 16000 个字符，请保留最相关的一段。' }
+      if (body.length > 16_000) return { id: '', recorded: false, note: BODY_TOO_LONG_ZH }
       const source = args.source?.trim()
       const draft = {
         kind: args.kind === 'suggestion' ? 'suggestion' as const : 'correction' as const,

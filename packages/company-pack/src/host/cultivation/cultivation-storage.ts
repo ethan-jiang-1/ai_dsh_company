@@ -42,7 +42,7 @@ import {
   type CultivationRecord,
 } from '../../lib/cultivation/cultivation.ts'
 
-/** 名册集合（提案目标必须是五角色）。 */
+/** 名册集合（提案目标必须是六高管角色）。 */
 export const ROSTER = new Set<string>(CULTIVATION_ROLES)
 
 /** 方法 slug 合法形状（skill 目录名安全；中文期望走默认 slug = method-<recordId>）。 */

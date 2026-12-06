@@ -20,7 +20,7 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 ```
 
 - **单向分层**：`host` → `lib` 单向；`client` 禁止 import `host`（`src-layering` 门禁强守）。`src/lib/` 同时被 `tsconfig.client.json` 编译，严禁引入 `node:*` 内建模块。
-- **单一事实派生**：`src/lib/` 的 8 个域各自拥有纯解析与读模型逻辑，`tests/lib/` 与之同名镜像（`mirror.spec.ts` 守卫）。
+- **单一事实派生**：`src/lib/` 的 9 个域各自拥有纯解析与读模型逻辑，`tests/lib/` 与之同名镜像（`mirror.spec.ts` 守卫）。
 
 ## 2. Host 能力骨架（`src/host/`）
 
@@ -44,8 +44,9 @@ packages/company-pack/src/index.ts      ← 唯一 host 入口（只导出 apply
 | `deliverables/` | 成品目录索引解析、地址编码（`sessionFileAddress`）与交付物路径规范 |
 | `delegation/` | 委派能力面（`SUBAGENT_RETRY_SURFACE`）、工具键映射与重试策略 |
 | `startup/` | 启动策略字段校验（`productType` / `deliveryMode` / `wiki`）与选项模型 |
-| `accounting/` | 账本模型、预算口径、双语 `request_signoff` 结构化红线/立场解析（`signoff.ts`）与董事会分歧元数据解析（`board-decision.ts`） |
-| `shared/` | 跨域叶子（如 `run-bundle-paths.ts`、`role-copy.ts`、`text.ts`）；准入标准 = 删除后复杂度散回至少两个域 |
+| `accounting/` | 账本、预算、`request_signoff` 红线/立场（`signoff.ts`）与董事会分歧解析（`board-decision.ts`） |
+| `company/` | 公司底牌（`company.md`）、签字红线（`policy-lines.md`）解析与跨盘未决计数（`charter-docs.ts`） |
+| `shared/` | 跨域叶子（`run-bundle-paths.ts`/`role-copy.ts`/`text.ts`；准入 = 删后散回 ≥2 域） |
 
 ## 4. 关键不变量
 

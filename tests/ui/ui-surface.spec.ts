@@ -119,7 +119,13 @@ describe('company profile UI 收口：Layer 0 净化与 ui-chat 紧凑默认', (
     }
     for (const role of COMPANY_ROLE_IDS) {
       const yml = readFileSync(join(ROOT, 'packages/company-pack/presets', role, 'agent.cordis.yml'), 'utf8')
-      expect(yml, `${role} 无 Shell 不应挂 tool-jobs`).not.toContain("'@deepseek-ai/dsh-tool-jobs'")
+      const usesWorkflow = yml.includes("'@deepseek-ai/dsh-tool-workflow'")
+      if (usesWorkflow) {
+        // tool-workflow 默认 enableRunInBackground: true，必须配 tool-jobs 控制器避免 jobs-local:210 抛错。
+        expect(yml, `${role} 挂载 tool-workflow 必须保留 tool-jobs 控制器`).toContain("'@deepseek-ai/dsh-tool-jobs'")
+      } else {
+        expect(yml, `${role} 无 Shell 且无 workflow 不应挂 tool-jobs`).not.toContain("'@deepseek-ai/dsh-tool-jobs'")
+      }
       expect(yml, `${role} 必须保留自动 compaction-basic`).toContain("'@deepseek-ai/dsh-compaction-basic'")
     }
     const ceoYml = readFileSync(join(ROOT, 'packages/company-pack/presets/ceo/agent.cordis.yml'), 'utf8')

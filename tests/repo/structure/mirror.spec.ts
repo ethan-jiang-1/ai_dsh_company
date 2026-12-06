@@ -95,7 +95,7 @@ describe('测试树 ↔ 源码树：目录镜像', () => {
     expect(rotten).toEqual([])
   })
 
-  it('src/lib 与 tests/lib 目录名集合相等（按域分八组）', () => {
+  it('src/lib 与 tests/lib 目录名集合相等（按域分九组）', () => {
     expect(dirs('tests/lib')).toEqual(dirs('packages/company-pack/src/lib'))
   })
 

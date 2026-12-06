@@ -204,7 +204,7 @@ export function subagentSettledIsFailure(data: SessionEventDataLike | null | und
     return true
   }
   const summary = typeof source.summary === 'string' ? source.summary : ''
-  return /\b(failed|error|timed out|aborted|cancelled|was stopped|declined the task|ran out of room)\b/i.test(summary)
+  return /\b(failed|error|timed out|aborted|cancelled|was stopped|declined the task|ran out of room|ended abnormally)\b/i.test(summary)
 }
 
 const TOOL_OR_ALIAS_TO_ROLE: Readonly<Record<string, string>> = {
@@ -232,7 +232,7 @@ export function normalizeSeatRoleId(raw: unknown): string | undefined {
   const compact = trimmed.replace(/[\s_]+/g, '-')
   if (compact in TOOL_OR_ALIAS_TO_ROLE) return TOOL_OR_ALIAS_TO_ROLE[compact]
   for (const [token, roleId] of Object.entries(TOOL_OR_ALIAS_TO_ROLE)) {
-    if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`) || compact.includes(`/${token}`))) {
+    if (token.length >= 3 && (compact.startsWith(`${token}-`) || compact.startsWith(`${token}:`) || new RegExp(`/${token}(?:$|[^a-z0-9])`).test(compact))) {
       return roleId
     }
   }
@@ -251,6 +251,8 @@ interface DelegationCallArgsLike {
   readonly name?: unknown
   readonly role?: unknown
   readonly preset?: unknown
+  readonly agent_preset?: unknown
+  readonly agentPreset?: unknown
   readonly description?: unknown
   readonly subject?: unknown
   readonly title?: unknown
@@ -283,6 +285,8 @@ export function extractDelegationCallMeta(
   // 除了 spawn_teammate 必为 continuable，普通委派工具的真实 mode 以原生 subagent/catalog 为准。
   const mode: 'continuable' | 'one-shot' | 'unknown' = toolName === 'spawn_teammate' ? 'continuable' : 'unknown'
   const roleId = normalizeSeatRoleId(toolName)
+    ?? normalizeSeatRoleId(argsObj?.agent_preset)
+    ?? normalizeSeatRoleId(argsObj?.agentPreset)
     ?? normalizeSeatRoleId(argsObj?.name)
     ?? normalizeSeatRoleId(argsObj?.role)
     ?? normalizeSeatRoleId(argsObj?.preset)

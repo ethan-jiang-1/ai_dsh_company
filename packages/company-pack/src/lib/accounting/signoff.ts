@@ -49,18 +49,42 @@ export interface ParsedSignoffReason {
 
 const METRIC_LINE_PREFIX = '[metric] '
 const STANCE_LINE_PREFIX = '[stance] '
+const DETAIL_LINE_PREFIX = '[detail] '
 const MAX_SIGNOFF_STANCES = 6
 
+function cleanSingleLine(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim()
+}
+
 function cleanPipeCell(value: string): string {
-  return value.replace(/[\r\n]+/g, ' ').replace(/\|/g, '/').trim()
+  return cleanSingleLine(value).replace(/\|/g, '/').trim()
+}
+
+/** 逆向平衡括号查找尾段括号起点，兼容 detail 内含嵌套括号（如 `Option A (26%) vs Option B (31%)`）。 */
+function findBalancedTrailingGroup(raw: string, openChar: string, closeChar: string): number {
+  if (!raw.endsWith(closeChar)) return -1
+  let depth = 0
+  for (let i = raw.length - 1; i >= 0; i -= 1) {
+    const ch = raw[i]
+    if (ch === closeChar) {
+      depth += 1
+    } else if (ch === openChar) {
+      depth -= 1
+      if (depth === 0) return i
+    }
+  }
+  return -1
 }
 
 /** 审批请求的 reason（给应答人看的）：`<签字线>：<摘要>（<补充>）`；有结构化红线/立场时在换行后附带可逆解析行。 */
 export function signoffReason(request: SignoffRequest, text: SignoffText = zh => zh): string {
-  const base = text(`${request.line}：${request.summary}`, `${request.line}: ${request.summary}`)
-  const header = typeof request.detail !== 'string' || request.detail.trim() === ''
+  const line = cleanSingleLine(request.line)
+  const summary = cleanSingleLine(request.summary)
+  const detail = typeof request.detail === 'string' ? cleanSingleLine(request.detail) : ''
+  const base = text(`${line}：${summary}`, `${line}: ${summary}`)
+  const header = detail === ''
     ? base
-    : text(`${base}（${request.detail.trim()}）`, `${base} (${request.detail.trim()})`)
+    : text(`${base}（${detail}）`, `${base} (${detail})`)
 
   const extraLines: string[] = []
   if (request.metric !== undefined) {
@@ -92,13 +116,20 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
   const full = reason?.trim() ?? ''
   if (full === '') return { line: '', summary: '', detail: '' }
 
-  const lines = full.split('\n')
+  const lines = full.split(/\r?\n/)
   const headerLines: string[] = []
   let metric: SignoffMetricComparison | undefined
+  let explicitDetail: string | undefined
   const stances: SignoffExecutiveStance[] = []
   for (const rawLine of lines) {
     const trimmed = rawLine.trim()
-    if (trimmed.startsWith(METRIC_LINE_PREFIX)) {
+    if (trimmed.startsWith(DETAIL_LINE_PREFIX)) {
+      const value = trimmed.slice(DETAIL_LINE_PREFIX.length).trim()
+      if (value !== '') {
+        explicitDetail = explicitDetail === undefined ? value : `${explicitDetail} ${value}`
+        continue
+      }
+    } else if (trimmed.startsWith(METRIC_LINE_PREFIX)) {
       const parts = trimmed.slice(METRIC_LINE_PREFIX.length).split('|').map(p => p.trim())
       if (parts.length >= 3 && parts[0] !== '' && parts[1] !== '' && parts[2] !== '') {
         metric = { label: parts[0]!, actual: parts[1]!, threshold: parts[2]! }
@@ -116,22 +147,24 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
 
   const raw = headerLines.join('\n').trim()
   let body = raw
-  let detail = ''
+  let detail = explicitDetail ?? ''
   // Full-width CJK punctuation produced by zh signoffReason (kept via code points for static-audit ratchet)
   const ZH_CLOSE = String.fromCharCode(0xff09)
   const ZH_OPEN = String.fromCharCode(0xff08)
   const ZH_COLON = String.fromCharCode(0xff1a)
-  if (raw.endsWith(ZH_CLOSE)) {
-    const open = raw.lastIndexOf(ZH_OPEN)
-    if (open > 0) {
-      detail = raw.slice(open + 1, -1).trim()
-      body = raw.slice(0, open).trim()
-    }
-  } else if (raw.endsWith(')')) {
-    const open = raw.lastIndexOf(' (')
-    if (open > 0) {
-      detail = raw.slice(open + 2, -1).trim()
-      body = raw.slice(0, open).trim()
+  if (explicitDetail === undefined) {
+    if (raw.endsWith(ZH_CLOSE)) {
+      const open = findBalancedTrailingGroup(raw, ZH_OPEN, ZH_CLOSE)
+      if (open > 0) {
+        detail = raw.slice(open + 1, -1).trim()
+        body = raw.slice(0, open).trim()
+      }
+    } else if (raw.endsWith(')')) {
+      const open = findBalancedTrailingGroup(raw, '(', ')')
+      if (open > 1 && raw[open - 1] === ' ') {
+        detail = raw.slice(open + 1, -1).trim()
+        body = raw.slice(0, open - 1).trim()
+      }
     }
   }
 
@@ -156,7 +189,7 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
 export function signoffDecisionNote(decision: string, text: SignoffText = zh => zh): string {
   switch (decision) {
     case 'allowed-once': return text('已批准本次（一次性）——可按结论落稿。', 'Allowed once — you may finalize the conclusion.')
-    case 'rejected': return text('被拒绝——按拒绝意见调整结论，或行使 veto。', 'Rejected — adjust the conclusion per the rejection note, or exercise your veto.')
+    case 'rejected': return text('被拒绝——若有补充条件请按拒绝意见调整结论，否则先追问条件或行使 veto。', 'Rejected — adjust the conclusion per any follow-up rejection condition from the user, or ask for criteria / exercise your veto.')
     case 'cancelled': return text('请求被撤回——不要按原结论落稿，等待新指令。', 'The request was withdrawn — do not finalize the original conclusion; wait for new instructions.')
     default: return text('无人应答（fail-closed）——不要按原结论落稿；把该事项写进稿件未决项并告知 CEO。', 'No decision (fail-closed) — do not finalize the original conclusion; record the item as an open question in the deliverable and tell the CEO.')
   }

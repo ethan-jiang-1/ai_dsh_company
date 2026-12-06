@@ -296,10 +296,12 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
 
       const toastEntry = harness.slots.entries('shell.overlay').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)
       const toastInj = toastEntry?.inject?.() as {
-        hooks?: { toast?: { getSnapshot: () => { readonly tone: string; readonly message: string } | null } }
+        hooks?: { toastState?: { getSnapshot: () => { readonly tone?: string; readonly text: string } | null } }
       } | undefined
-      const currentToast = toastInj?.hooks?.toast?.getSnapshot()
+      const currentToast = toastInj?.hooks?.toastState?.getSnapshot()
+      expect(currentToast).not.toBeNull()
       expect(currentToast?.tone).not.toBe('success')
+      expect(currentToast?.text).toBe(zh['toast.cultivationNeedSession'])
 
       await handle.dispose()
     } finally {

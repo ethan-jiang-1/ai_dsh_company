@@ -110,4 +110,30 @@ describe('V6.5 Slice 4 · /cultivation enact 与跨角色 revoke --role', () => 
       expect(readdirSync(recordsDir).filter(f => f.endsWith('.md')).length).toBe(countAfterFirst)
     })
   })
+
+  it('V6.5 复审回归：-- 终结符防 flag 注入、>500 字给出明确字数报错、revoke/verify 拒绝未知 flag', async () => {
+    await withCultivationWorkspace(async (workspace, methods) => {
+      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
+      // 1. Expectation starting with --slug= behind `--` is treated as literal expectation text, not a flag
+      const escaped = await invokeCultivation(command, 'ceo', workspace, 'enact cfo -- --slug=fake 不要把参数当成标志')
+      expect(escaped).toMatchObject({ kind: 'success' })
+      expect(existsSync(join(methods, 'cfo', 'fake', 'SKILL.md'))).toBe(false)
+      const slugMatch = /\/cultivation revoke --role=cfo ([a-z0-9-]+)/.exec(String(escaped.text ?? ''))
+      expect(slugMatch).not.toBeNull()
+      expect(readFileSync(join(methods, 'cfo', slugMatch![1]!, 'SKILL.md'), 'utf8')).toContain('--slug=fake 不要把参数当成标志')
+
+      // 2. Expectation > 500 chars returns max-length error instead of "cannot be empty"
+      const tooLong = await invokeCultivation(command, 'ceo', workspace, `enact cfo ${'a'.repeat(505)}`)
+      expect(tooLong).toMatchObject({ kind: 'error' })
+      expect(String(tooLong.text ?? '')).toContain('500')
+
+      // 3. Unknown flags on revoke/verify fail closed
+      const badRevoke = await invokeCultivation(command, 'ceo', workspace, `revoke --role=cfo ${slugMatch![1]!} --orpan`)
+      expect(badRevoke).toMatchObject({ kind: 'error' })
+      expect(existsSync(join(methods, 'cfo', slugMatch![1]!, 'SKILL.md'))).toBe(true)
+
+      const badVerify = await invokeCultivation(command, 'ceo', workspace, 'verify r1 pass --bogus :: 依据')
+      expect(badVerify).toMatchObject({ kind: 'error' })
+    })
+  })
 })

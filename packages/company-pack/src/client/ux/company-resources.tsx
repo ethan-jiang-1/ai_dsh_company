@@ -216,14 +216,23 @@ export function extractDraftCitations(
     }
     return raw.slice(0, end).trim()
   }
+  const cleanSection = (raw: string): string => {
+    const trimmed = clipAtCjkStop(raw).replace(/[*_.:!?]+$/, '').trim()
+    if (trimmed === '') return ''
+    try {
+      return decodeURIComponent(trimmed)
+    } catch {
+      return trimmed
+    }
+  }
   for (const draft of drafts) {
     const escaped = draft.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = new RegExp(`(?:drafts\\/)?${escaped}(?:(?:#|\u00a7)([^\\s)\\]>,;\`"']+))?`, 'gi')
+    const re = new RegExp(`(?:drafts\\/)?${escaped}(?!\\.[A-Za-z0-9]|[A-Za-z0-9_-])(?:(?:#|\u00a7)([^\\s)\\]>,;\`"']+))?`, 'gi')
     let match: RegExpExecArray | null
     while ((match = re.exec(markdown)) !== null) {
       if (match.index > 0 && /[A-Za-z0-9_-]/.test(markdown[match.index - 1] ?? '')) continue
       const rawSection = match[1]?.trim()
-      const section = typeof rawSection === 'string' ? clipAtCjkStop(rawSection) : undefined
+      const section = typeof rawSection === 'string' ? cleanSection(rawSection) : undefined
       const key = `${draft.name}:${section ?? ''}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -344,14 +353,22 @@ export function MotionDossierTab({
   const [loadingDraftPath, setLoadingDraftPath] = useState<string | null>(null)
   const [activeCitation, setActiveCitation] = useState<MotionDraftCitation | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const runSeqRef = useRef(0)
   const mountedRef = useRef(true)
   useEffect(() => {
     mountedRef.current = true
-    return () => { mountedRef.current = false }
+    return () => {
+      mountedRef.current = false
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+    }
   }, [])
   useEffect(() => {
     runSeqRef.current += 1
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = null
+    }
     setRunningCheck(null)
     setCheckState(null)
     setUnifiedChecks(null)
@@ -365,6 +382,11 @@ export function MotionDossierTab({
   const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
     ? undefined
     : snap.value
+  const ceoDraftEntry = useMemo(
+    () => data?.drafts.find(entry => entry.name.toLowerCase() === 'ceo.md'),
+    [data],
+  )
+  const ceoDraftCachedText = ceoDraftEntry === undefined ? undefined : draftCache[ceoDraftEntry.path]
   const citations = useMemo(
     () => (data === undefined ? [] : extractDraftCitations(data.finalPreview, data.drafts)),
     [data],
@@ -373,10 +395,26 @@ export function MotionDossierTab({
     () => (data === undefined ? [] : collectPendingSources({
       result: data.result,
       summary: data.summary,
-      markdown: data.finalPreview,
+      markdown: [data.finalPreview, ceoDraftCachedText].filter((v): v is string => typeof v === 'string' && v.trim() !== '').join('\n\n') || undefined,
     })),
-    [data],
+    [data, ceoDraftCachedText],
   )
+
+  useEffect(() => {
+    if (data == null || ceoDraftEntry === undefined || typeof readDraftPreview !== 'function') return
+    if (ceoDraftEntry.path in draftCache) return
+    const controller = new AbortController()
+    const targetPath = ceoDraftEntry.path
+    void readDraftPreview(data.sessionId, targetPath, controller.signal)
+      .then((text) => {
+        if (controller.signal.aborted || !mountedRef.current) return
+        setDraftCache(prev => (targetPath in prev ? prev : { ...prev, [targetPath]: text }))
+      })
+      .catch(() => {
+        // intentional-fallback: ceo.md 缺料扫描可选，不可读时不阻塞卷宗。
+      })
+    return () => { controller.abort() }
+  }, [ceoDraftEntry, data, draftCache, readDraftPreview])
 
   useEffect(() => {
     if (data == null || activeDoc === 'final' || typeof readDraftPreview !== 'function') {
@@ -432,6 +470,7 @@ export function MotionDossierTab({
     if (typeof runCheck !== 'function' || runningCheck !== null || isArchived) return
     const runId = ++runSeqRef.current
     setRunningCheck(kind)
+    setUnifiedChecks(null)
     void runCheck(data.sessionId, kind, checkDir)
       .then((outcome) => {
         if (!mountedRef.current || runId !== runSeqRef.current) return
@@ -486,9 +525,24 @@ export function MotionDossierTab({
       }
       throw new Error('clipboard unavailable')
     }
+    const scheduleCopyReset = (): void => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null
+        if (mountedRef.current) setCopyFeedback('idle')
+      }, 2000)
+    }
     void runCopy()
-      .then(() => { if (mountedRef.current) setCopyFeedback('copied') })
-      .catch(() => { if (mountedRef.current) setCopyFeedback('failed') })
+      .then(() => {
+        if (!mountedRef.current) return
+        setCopyFeedback('copied')
+        scheduleCopyReset()
+      })
+      .catch(() => {
+        if (!mountedRef.current) return
+        setCopyFeedback('failed')
+        scheduleCopyReset()
+      })
   }
 
   const handleSelectCitation = (citation: MotionDraftCitation): void => {
@@ -1004,7 +1058,7 @@ export function makeMotionResourceReaders(
 ): Pick<CompanyResourcesDeps, 'readFilePreview' | 'listDrafts'> {
   return {
     readFilePreview: async (sessionId, path, signal) => {
-      const res = await workspaceFiles.read(leadOf(sessionId), path, { limit: 80 }, signal)
+      const res = await workspaceFiles.read(leadOf(sessionId), path, { limit: 240 }, signal)
       if (!res.ok || typeof res.value?.text !== 'string') return null
       return res.value.eof === false ? `${res.value.text}\n\n…` : res.value.text
     },
