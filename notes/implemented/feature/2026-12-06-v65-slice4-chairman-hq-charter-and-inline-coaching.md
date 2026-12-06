@@ -36,7 +36,7 @@ Status: implemented
 ## 后果
 
 - **买到**：董事长在会审中可 2 秒一句话给任意高管立规矩并一键撤销；普通轻聊零培养干扰；总部 HQ 首次一屏收齐公司底牌、动态签字红线、中英文策略映射、规矩库与跨盘防漏计数；完整保留 `adopt` 多人分权、模型零自改红线与零 `vendor/dsh/` 改动。
-- **付出**：`/cultivation` 命令族新增 `enact` 与 `revoke --role` 选项，需在 `docs/contracts/cultivation.md` 与双语命令提示同步登记。
+- **付出**：`/cultivation` 命令族新增 `enact` 与 `revoke --role` 选项，需在 `docs/contracts/cultivation.md` 与双语命令提示同步登记；因本地 `master` 累计领先远端百余个提交，`v6.5-chairman-ux` 推送经人类显式确认走 `.githooks/pre-push` 逃生门（`git push --no-verify`）绕过历史累计增量覆盖基线债务，后续单独校准 `checks/lib/coverage-baseline.json`。
 
 ## 验证
 
