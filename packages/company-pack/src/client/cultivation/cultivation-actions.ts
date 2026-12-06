@@ -149,17 +149,63 @@ export function rejectLine(id: string, reason: string, language: CultivationLang
   return { ok: true, line: `/cultivation reject ${id} :: ${one}` }
 }
 
-/** `verify <记录id> pass|fail`。 */
-export function verifyLine(id: string, outcome: 'pass' | 'fail', evidence?: string): string {
+/** `verify [--role=<角色>] <记录id> pass|fail [:: <依据>]`。 */
+export function verifyLine(id: string, outcome: 'pass' | 'fail', evidence?: string, role?: string): string {
+  const roleFlag = typeof role === 'string' && role.trim() !== '' ? ` --role=${role.trim()}` : ''
   const normalizedEvidence = evidence?.trim()
   return normalizedEvidence === undefined || normalizedEvidence === ''
-    ? `/cultivation verify ${id} ${outcome}`
-    : `/cultivation verify ${id} ${outcome} :: ${normalizedEvidence}`
+    ? `/cultivation verify${roleFlag} ${id} ${outcome}`
+    : `/cultivation verify${roleFlag} ${id} ${outcome} :: ${normalizedEvidence}`
 }
 
-/** `revoke <方法slug>`：slug 由采纳回执发下，可信。 */
-export function revokeLine(slug: string): string {
-  return `/cultivation revoke ${slug}`
+/** `revoke [--role=<角色>] <方法slug>`：slug 由采纳/直立回执发下，可信。 */
+export function revokeLine(slug: string, role?: string): string {
+  return typeof role === 'string' && role.trim() !== ''
+    ? `/cultivation revoke --role=${role.trim()} ${slug}`
+    : `/cultivation revoke ${slug}`
+}
+
+/**
+ * V6.5 Slice 4 · `enact <角色> [--context=…] [--work=…] <期望行为> [:: <正文>]`：
+ * 单人董事长人侧一句话直立规矩给任意 6 高管（可选正文省略时 host 以期望句作正文）。
+ */
+export function enactLine(
+  targetRole: string,
+  expectation: string,
+  body = '',
+  contextToken?: string,
+  work?: string,
+  language: CultivationLanguage = 'zh',
+): DraftResult {
+  const copy = cultivationCopyFor(language)
+  if (!(CULTIVATION_ROLES as readonly string[]).includes(targetRole)) {
+    return { ok: false, problem: { field: 'role', message: copy.problemRoleUnknown, code: 'roleUnknown' } }
+  }
+  const problem = expectationProblem(expectation, language)
+  if (problem !== null) return { ok: false, problem }
+  const workText = work?.trim() ?? ''
+  if (work !== undefined && workText === '') {
+    return { ok: false, problem: { field: 'body', message: copy.problemWorkEmpty, code: 'workEmpty' } }
+  }
+  if (workText.length > WORK_TEXT_LIMIT) {
+    return { ok: false, problem: { field: 'body', message: copy.problemWorkTooLong, code: 'workTooLong' } }
+  }
+  const flags = [
+    contextToken === undefined ? '' : `--context=${contextToken}`,
+    workText === '' ? '' : `--work=${encodeURIComponent(workText)}`,
+  ].filter(flag => flag !== '').join(' ')
+  const prefix = flags === '' ? '' : ` ${flags}`
+  const trimmedBody = body.trim()
+  const suffix = trimmedBody === '' ? '' : ` :: ${trimmedBody}`
+  return { ok: true, line: `/cultivation enact ${targetRole}${prefix} ${expectation.trim()}${suffix}` }
+}
+
+const ENACTED_SLUG_RE = /\/cultivation revoke(?: --role=[a-z0-9-]+)? ([a-z0-9][a-z0-9-]{0,63})/i
+
+/** 从 `/cultivation enact` 成功回执提取已生效的方法 slug，供 Toast 一键撤销调用。 */
+export function parseEnactedSlug(receiptText: string): string | null {
+  const match = ENACTED_SLUG_RE.exec(receiptText)
+  return match?.[1] ?? null
 }
 
 /** `correct [--context=…] [--work=…] <期望行为> :: <正文>`（正文保真多行；期望句不得含 `::`）。 */

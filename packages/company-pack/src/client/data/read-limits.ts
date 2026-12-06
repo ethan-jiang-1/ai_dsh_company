@@ -17,3 +17,9 @@ export const CATALOG_READ_LIMIT = 2000
 
 /** 培养记录全文：长记录会被截断，面板按 `bodyTruncated` 提示「只加载了前 N 行」。 */
 export const RECORD_READ_LIMIT = 2000
+
+/** 公司底牌（`kb/company.md`）：不超过上游 `WorkspaceFiles.maxLines = 5000` 行数上限。 */
+export const CHARTER_READ_LIMIT = 200
+
+/** 签字与预算红线（`kb/policy-lines.md`）：行数上限，超出时由 `eof: false` 诚实提示截断。 */
+export const POLICY_LINES_READ_LIMIT = 500

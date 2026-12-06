@@ -11,7 +11,7 @@ opened: 2026-12-06
 
 **问题与期望结果：** 经 V6 与 V6.1 减重后，梦之队浏览器壳层仍残余大量面向编码代理的 DSH 工程暴露面：① 输入区仍露出无 Shell 下的「完全权限 / 自动审查 [EXP]」（`ui-permission`）、英文 skill slug（`ui-skill`）、`/compact` / `/goal` / `/export` / `/feedback` 与与顶栏三重重复的 `ComposerStatusPill`；② 设置弹窗仍露出 7 个开发者页签、`ui-agent-preset` 混排 11+ 出厂/内部 worker 预设，以及「打开配置文件」「显示代码工作视图」；③ Web 非桌面端 `ui-chat` 默认 `transcriptView: 'detailed'` 与 `performanceUsage: 'detailed'`，工具过程满屏刷屏；④ Hero 精选 6 高管下拉虽已白名单化，但未在菜单内区分「统筹调度 · CEO」与「专项直聊 · 5 高管」，新老板难以一眼明白找 CEO 与直找 VP 的区别。期望在**零改 `vendor/dsh/`**、**保留 `WorkspaceChip` / `ui-plan` / `ui-message-feedback` / `ui-shortcuts` 四项核心能力**的前提下，一次落齐 Layer 0 静默净化底座，激活 V6.1 精选 6 高管设置页并上线 Hero 分组心智。
 
-**当前情况：** 前置研究 [chairman-native-company-ux](../../research/chairman-native-company-ux/README.md) 已完成三轮实码核验并定性（含 [V6.5 架构研究](../../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) 与 [7 场景交互原型](../../research/chairman-native-company-ux/prototype-chairman-ui.html)）；用户已于 2026-12-06 确认 Q1–Q7 全部拍板（本卡承接 **Q7** 与 **Slice 1**）。
+**当前情况：** 前置研究 [chairman-native-company-ux](../research/chairman-native-company-ux/README.md) 已完成三轮实码核验并定性（含 [V6.5 架构研究](../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) 与 [7 场景交互原型](../research/chairman-native-company-ux/prototype-chairman-ui.html)）；用户已于 2026-12-06 确认 Q1–Q7 全部拍板（本卡承接 **Q7** 与 **Slice 1**）。
 
 **未决问题：** 无方案层未决项；等待实施授权（或 `/goal` 点名本卡）后按 `## 验收标准` 落地。
 

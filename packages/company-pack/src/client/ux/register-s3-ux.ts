@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from '../data/company-data-plane.ts'
-import { CATALOG_READ_LIMIT, LEDGER_READ_LIMIT } from '../data/read-limits.ts'
+import { CATALOG_READ_LIMIT, CHARTER_READ_LIMIT, LEDGER_READ_LIMIT, POLICY_LINES_READ_LIMIT } from '../data/read-limits.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { createStartupHandlers } from '../startup/startup-handlers.ts'
 import type { StartupStore } from '../startup/startup-store.ts'
@@ -26,6 +26,7 @@ import { makeContextWiring, type ContextWiringScoped } from '../wiring/context-w
 import { archivedSessionIdsFromContext, pickCompanySessionTarget } from '../data/workspace-text.ts'
 import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
+import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coaching-overlay.tsx'
 import { companyMotionAddress, companyRoleAddress } from './company-resources.tsx'
 import { asAttentionObservable } from './register-s1-ux.ts'
 import {
@@ -43,6 +44,7 @@ export interface WaveS3Deps {
   readonly startupStore: StartupStore
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly inlineCoachingStore?: InlineCoachingStore | undefined
   /** 打开失败与零会话引导的全局回执（缺省自建，生产由 S1 共享同一份）。 */
   readonly toastSource?: CompanyToastSource | undefined
 }
@@ -89,6 +91,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped, { language: currentLanguage })
       const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
+      const readCompanyDoc = readWorkspaceText(WORKSPACE_TEXT_PATHS.company, CHARTER_READ_LIMIT)
+      const readPolicyLines = readWorkspaceText(WORKSPACE_TEXT_PATHS.policyLines, POLICY_LINES_READ_LIMIT)
       const returnToChat = (): void => { scoped.layout.selectPanel(null) }
       const notifySurfaceError = (error: unknown): void => {
         const message = error instanceof Error ? error.message : String(error)
@@ -219,6 +223,8 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             followEvents: follow,
             readLedger,
             readCatalog,
+            readCompanyDoc,
+            readPolicyLines,
             contextSources: contextWiring.contextSources,
             openContext: contextWiring.openContext,
             openFinal: (sessionId: SessionId, path: string) => {
@@ -226,6 +232,17 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
                 scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
               }, notifySurfaceError)
             },
+            openWorkspaceFile: (sessionId: SessionId, path: string) => {
+              void openOnSessionSurface(scoped.sidebarRight, returnToChat, () => {
+                scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
+              }, notifySurfaceError)
+            },
+            ...(deps.inlineCoachingStore === undefined ? {} : {
+              openInlineCoaching: (req: InlineCoachingRequest) => {
+                deps.inlineCoachingStore?.open(req)
+              },
+            }),
+            toastSource,
             pageHistory: typeof scoped.remote.session.page === 'function'
               ? asSessionPageFace(scoped.remote.session.page)
               : undefined,

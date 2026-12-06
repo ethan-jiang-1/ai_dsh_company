@@ -84,28 +84,43 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     expect(openCultivation).toHaveBeenCalledWith({ filePath: '/ws/.dsh-company/deliverables/demo/final.md' })
   })
 
-  it('AssistantCultivateAction 仅在公司角色主会话展示并携带 messageId 触发培养入口（非公司会话隐藏）', () => {
+  it('AssistantCultivateAction 普通轻聊静默返回 null，仅在正式推进/成品或子代理公司会话展示并携带 messageId 触发入口', () => {
     const openCultivation = vi.fn()
-    const useSessionsCompany = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
+    const useSessionsCasualCeo = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
       sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } } })
+    const useSessionsCompany = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
+      sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } } })
     const useSessionsPlain = <S,>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
       sel({ projectionsBySession: {} })
-    const { container, rerender } = mountDom(createElement(AssistantCultivateAction, {
+    const renderAssistant = (props: Record<string, unknown>) =>
+      createElement(AssistantCultivateAction, props as unknown as ComponentProps<typeof AssistantCultivateAction>)
+    const { container, rerender } = mountDom(renderAssistant({
       sessionId: 's1',
       useSessions: useSessionsPlain,
       messageId: 'msg-42',
       t: makeT(zh),
       openCultivation,
-    } as unknown as ComponentProps<typeof AssistantCultivateAction>))
+    }))
     expect(container.querySelector('button')).toBeNull()
 
-    rerender(createElement(AssistantCultivateAction, {
+    // V6.5 Slice 4: casual normal CEO chat MUST silence cultivate action (WeChat-light)
+    rerender(renderAssistant({
+      sessionId: 's1',
+      useSessions: useSessionsCasualCeo,
+      messageId: 'msg-42',
+      t: makeT(zh),
+      openCultivation,
+    }))
+    expect(container.querySelector('button')).toBeNull()
+
+    // Formal initiative stage -> renders button and passes sessionId/roleId/messageId
+    rerender(renderAssistant({
       sessionId: 's1',
       useSessions: useSessionsCompany,
       messageId: 'msg-42',
       t: makeT(zh),
       openCultivation,
-    } as unknown as ComponentProps<typeof AssistantCultivateAction>))
+    }))
     act(() => { container.querySelector('button')!.click() })
     expect(openCultivation).toHaveBeenCalledWith({ sessionId: 's1', roleId: 'ceo', messageId: 'msg-42' })
 

@@ -12,7 +12,7 @@ closed: 2026-12-06
 
 **问题与期望结果：** 梦之队的灵魂是「保留高管分歧不抹平」与「红线把关」，但现行实现有三处核心短板：① `SignoffComposerCard` 仅有三行纯文本与二元「同意/拒绝」，无法呈现并列的高管分歧立场、无法附条件拍板、也不能最小化折叠以回看上方上下文；② 当外网受限触发 `pending-sources` 缺材料或子代理超时失败时，界面缺乏平静、可操作的业务恢复路径；③ 右栏阅卷台 `MotionDossierTab` 把 `/req` `/prd` `/delivery` 三个工程按钮并排裸露，输入栏 `MotionCommandDock` 甚至往输入框塞半截 `/req check `，且阅卷后缺少「数字溯源到高管草稿 / 一键复制纯业务摘要 / 要求修订本节」的真实老板闭环，回合尾还存在 `ui-deliverables` 与 `CompanyTurnTailCard` 双卡打架。期望在**零改 `vendor/dsh/`、零造假 RPC**前提下，以「双闸分治」架构彻底穿透决策、异常处理与阅卷改稿全闭环。
 
-**当前情况：** 已于 2026-12-06 完成全部实施、双语与真浏览器实测、三轮独立只读盲审（APPROVE 0 Blocker）并结项归档；前置研究见 [chairman-native-company-ux](../../research/chairman-native-company-ux/README.md)（[V6.5 架构研究](../../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) · [7 场景交互原型](../../research/chairman-native-company-ux/prototype-chairman-ui.html)）。
+**当前情况：** 已于 2026-12-06 完成全部实施、双语与真浏览器实测、三轮独立只读盲审（APPROVE 0 Blocker）并结项归档；前置研究见 [chairman-native-company-ux](../research/chairman-native-company-ux/README.md)（[V6.5 架构研究](../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) · [7 场景交互原型](../research/chairman-native-company-ux/prototype-chairman-ui.html)）。
 
 **未决问题：** 无（已结项）。
 

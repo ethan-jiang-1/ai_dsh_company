@@ -12,7 +12,7 @@ settled: 2026-12-06
 
 **问题与期望结果：** 在多高管并行推进（2–8 分钟）的真实场景中，现行界面存在三处体验断层：① 右栏 `OpsHubTab` 仍将信息拆为 `在场 · 待办 · 看板 · 依赖` 4 个横滚工程子页签，老板需要来回拼图才能看懂「谁干完了、谁卡住了、已经产出了什么草稿」；② 右栏空白态回归冰冷指南针或让 `工作区文件` 把 `.dsh-company/` 内部 JSON 怼在首屏；③ 对话流里的委派大卡片与右栏状态容易产生同屏信息复读，且打开高管子会话时缺少对 `continuable`（可直聊续话）与 `one-shot`（只读现场）的诚实区分。期望在**零改 `vendor/dsh/`** 与**严格遵守空间正交与零复读公理**的前提下，升级 `companySessionPulse` 投影至 v5，落地互斥 32px 会审丝带、一页式右栏「本案现场 / 今日案头」、边跑边读已交稿与原生右栏 DockKit `subagentchat` 推门。
 
-**当前情况：** 已按全部验收标准落地并完成两轮 Policy §P5 独立只读盲审（Round-2 `2e06e62a` APPROVE 0 Blocker），`vendor/dsh/` 零字节改动；前置研究 [chairman-native-company-ux](../../research/chairman-native-company-ux/README.md)（[V6.5 架构研究](../../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) · [7 场景交互原型](../../research/chairman-native-company-ux/prototype-chairman-ui.html)）。
+**当前情况：** 已按全部验收标准落地并完成两轮 Policy §P5 独立只读盲审（Round-2 `2e06e62a` APPROVE 0 Blocker），`vendor/dsh/` 零字节改动；前置研究 [chairman-native-company-ux](../research/chairman-native-company-ux/README.md)（[V6.5 架构研究](../research/chairman-native-company-ux/2026-12-06-v65-chairman-native-company-ux-architecture.md) · [7 场景交互原型](../research/chairman-native-company-ux/prototype-chairman-ui.html)）。
 
 **未决问题：** 无。
 

@@ -502,6 +502,7 @@ export async function writeRecordViaFs(
 /** Command/storage contract stays private; Node fs remains the only production implementation. */
 export interface CultivationStorage {
   writeRecord(recordsDir: string, draft: Parameters<typeof recordText>[0]): string
+  removeRecord?(recordsDir: string, id: string): boolean
   readRecord(recordsDir: string, id: string): { readonly text: string } | null
   updateRecord(recordsDir: string, id: string, updates: Readonly<Record<string, string>>, expectedText?: string): boolean
   restoreRecord(recordsDir: string, id: string, text: string): boolean
@@ -517,6 +518,16 @@ export interface CultivationStorage {
 /** Host filesystem adapter; IDs and every app-owned path component are checked before I/O. */
 export const nodeCultivationStorage: CultivationStorage = {
   writeRecord,
+  removeRecord(recordsDir, id) {
+    assertCompanyWritesAllowed()
+    const path = recordPath(recordsDir, id)
+    if (path === null || recordsDirectoryState(recordsDir) !== 'ready') return false
+    assertCompanyResidency(path, false)
+    const info = lstatOrNull(path)
+    if (info === null || info.isSymbolicLink() || !info.isFile()) return false
+    unlinkSync(path)
+    return true
+  },
   readRecord(recordsDir, id) {
     const path = recordPath(recordsDir, id)
     if (path === null || recordsDirectoryState(recordsDir) !== 'ready') return null

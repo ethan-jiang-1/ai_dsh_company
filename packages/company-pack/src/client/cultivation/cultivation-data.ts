@@ -398,6 +398,79 @@ export function useCultivationPanelData(
   }
 }
 
+export interface CultivationRecordSummariesData {
+  readonly records: readonly CultivationRecord[] | null
+  readonly refresh: () => void
+}
+
+/**
+ * 轻量规矩摘要加载器（仅扫 `cultivation/records` 头部，不扫 6 路角色 journal 也不起 30s 轮询）。
+ * 供总部「今日早报」高管生效规矩计数与「底牌与规矩」规矩库共用，订阅 `CULTIVATION_CHANGED_EVENT` 秒级同步。
+ */
+export function useCultivationRecordSummaries(
+  files: CultivationFiles,
+  sessionId: SessionId,
+  options: { readonly enabled?: boolean } = {},
+): CultivationRecordSummariesData {
+  const enabled = options.enabled ?? true
+  const [state, setState] = useState<{
+    readonly syncedSessionId: SessionId | null
+    readonly records: readonly CultivationRecord[] | null
+  }>({ syncedSessionId: null, records: null })
+  const [nonce, setNonce] = useState(0)
+  const refresh = useCallback(() => { setNonce(value => value + 1) }, [])
+  const loadSeq = useRef(0)
+
+  useEffect(() => {
+    if (!enabled) {
+      setState({ syncedSessionId: null, records: null })
+      return
+    }
+    const controller = new AbortController()
+    const load = async (): Promise<void> => {
+      const seq = ++loadSeq.current
+      const stale = (): boolean => controller.signal.aborted || seq !== loadSeq.current
+      const listing = await files.listRecords(sessionId, controller.signal)
+      if (stale()) return
+      let nextRecords: readonly CultivationRecord[] | null = null
+      if (listing.ok) {
+        const summaries: CultivationRecord[] = []
+        for (const name of [...listing.names].sort().reverse()) {
+          const id = name.replace(/\.md$/, '')
+          const path = `${RUN_BUNDLE_PATHS.records}/${name}`
+          const head = await files.readRecordHead(sessionId, path, controller.signal)
+          if (stale()) return
+          let summary = head === null ? null : parseRecord(id, head)
+          if (summary === null && head !== null) {
+            const whole = await files.readRecord(sessionId, path, controller.signal)
+            if (stale()) return
+            if (whole.ok) {
+              const parsed = parseRecord(id, whole.text)
+              if (parsed !== null) summary = { ...parsed, bodyTruncated: !whole.eof }
+            }
+          }
+          if (summary !== null) summaries.push(summary)
+        }
+        nextRecords = summaries
+      }
+      if (stale()) return
+      setState({ syncedSessionId: sessionId, records: nextRecords })
+    }
+    void load()
+    const wake = (): void => { if (!controller.signal.aborted) void load() }
+    window.addEventListener(CULTIVATION_CHANGED_EVENT, wake)
+    return () => {
+      controller.abort()
+      window.removeEventListener(CULTIVATION_CHANGED_EVENT, wake)
+    }
+  }, [enabled, sessionId, files, nonce])
+
+  return {
+    records: enabled && state.syncedSessionId === sessionId ? state.records : null,
+    refresh,
+  }
+}
+
 /**
  * 会话 cwd → 工作区显示名（面板点名「看的是哪个盘」用；F2/BUG-291）。
  * 纯函数：末段即工作区目录名；空/缺席给 null（面板退回不点名，而不是编一个名字）。

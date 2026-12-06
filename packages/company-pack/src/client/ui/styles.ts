@@ -2997,6 +2997,173 @@ span:has(> [data-slot='conversation.hero.brand.mark'] > [data-company-hero-brand
   flex-wrap: wrap;
 }
 
+/* ── V6.5 Slice 4 · 董事长早报总部 HQ、底牌红线与原位一句话立规矩 ── */
+.wk-hq-header-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wk-hq-workspace-pill {
+  padding: 2px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-hq-day0-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-hq-day0-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.wk-hq-day0-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wk-hq-day0-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wk-hq-exec-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wk-hq-charter-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wk-hq-kv-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-hq-kv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  font-size: 13px;
+}
+.wk-hq-kv-row dt {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 400;
+  flex-shrink: 0;
+}
+.wk-hq-kv-row dd {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.wk-hq-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.wk-hq-policy-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-hq-policy-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.wk-hq-policy-label {
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-hq-policy-detail {
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.wk-hq-rule-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-hq-rule-verify-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+}
+.wk-hq-rule-verify-form > input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.wk-coaching-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wk-coaching-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-coaching-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+.wk-coaching-detail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wk-coaching-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.wk-coaching-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* 红区外挂登记（V6.5 Slice 1，详见 docs/contracts/client-ui.md §3）：
  * ① 隐藏公司会话底部 ContextMeter token 占比环；
  * ② 隐藏 ModelSelect 按钮外置英文思考力度尾标（点击展开后的二级「模型/思考力度」选单保持完整可用）。

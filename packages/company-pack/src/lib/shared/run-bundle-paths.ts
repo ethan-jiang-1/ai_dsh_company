@@ -14,6 +14,7 @@ export const RUN_BUNDLE_PATHS = {
   catalog: `${RUN_BUNDLE_DIR}/kb/deliverables-index.json`,
   presented: `${RUN_BUNDLE_DIR}/kb/deliverables-presented.json`,
   company: `${RUN_BUNDLE_DIR}/kb/company.md`,
+  policyLines: `${RUN_BUNDLE_DIR}/kb/policy-lines.md`,
   org: `${RUN_BUNDLE_DIR}/kb/org.md`,
   owners: `${RUN_BUNDLE_DIR}/kb/owners.md`,
   deliverables: `${RUN_BUNDLE_DIR}/deliverables`,

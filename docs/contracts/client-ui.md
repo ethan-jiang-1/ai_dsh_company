@@ -2,7 +2,8 @@
 
 > **读法**：修改浏览器端扩展架构、DSH 槽位注册、界面布局或样式约束时读。
 > 上游总纲 = [architecture.md](../architecture.md)；模块地图与能力导览 = [src/README](../../packages/company-pack/src/README.md)；
-> 实施决策 = [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) ·
+> 实施决策 = [v65-hq-coaching](../../notes/implemented/feature/2026-12-06-v65-slice4-chairman-hq-charter-and-inline-coaching.md) ·
+> [v65-dual-gate](../../notes/implemented/feature/2026-12-06-v65-slice3-dual-gate-decision-desk-resilience-and-dossier.md) ·
 > [v65-live-desk](../../notes/implemented/feature/2026-12-06-v65-slice2-spatial-orthogonality-and-live-matter-desk.md) ·
 > [v65-layer0-purification](../../notes/implemented/feature/2026-12-06-v65-slice1-layer0-purification-and-role-grouping.md) ·
 > [curated-preset-picker](../../notes/implemented/feature/2026-12-06-curated-role-preset-picker.md) ·
@@ -26,7 +27,7 @@
 - **0s · Hero/净化/选角**：`brand.*` 统一品牌，`hero.options` 留白；`cordis.patch.yml` 关 21 行工程面；`surface-purification.ts` `priority: -1` 遮蔽 4 入口；`preset-picker/` `shadow-default-only` 独占设置页并分组 6 高管。
 - **10s · 主对话流**：`company-user-text` 染 `@role`/`REQ-###`；委派收 1 行胶囊；`huddle-ribbon` 互斥 32px 丝带；`board-decision-card`（`-1`）与 `signoff-card`（`0`）双闸可折叠；`turn-tail` 含交付收单行。
 - **30s · 右栏与左栏**：`live-matter-desk` 单纵轴「本案现场」+ `ArchiveHubTab`；`company-guide`「今日案头」；`company-resources` 阅卷溯源/复制/修订/合一复核；`RoleBadge` 静默常态。
-- **60s · 总部 HQ**：`company-hq.tsx` 挂 `sidebar.panellist` + `main`（`dsh-company-pack/hq`），待拍板与重点事项置顶 → 高管墙 → 折叠示例，内嵌档案/策略/工坊。
+- **60s · 总部 HQ 与一句话立规矩**：`company-hq.tsx` 挂 `sidebar.panellist` + `main` 四正交空间（早报含 Day 0 `sample` 与跨盘计数不串账 / 档案 / 底牌红线活读+人话策略+规矩库 / 高管班子工坊）；`inline-coaching-overlay.tsx` 挂 `shell.overlay` 直调 `/cultivation enact` 并经原生 Toast 撤销，`AssistantCultivateAction` 轻聊静默。
 
 ## 3. 安全红线、平台红区外挂登记与设计语言守卫
 

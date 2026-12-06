@@ -294,6 +294,11 @@ function cultivationCommandHandlerInner(
       return commandCorrectOrSuggest({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, sub, tokens, body)
     }
 
+    // enact <角色> [--context=<token>] [--work=<uri>] [--slug=<slug>] <期望行为一句话> [:: <做法正文>]
+    if (sub === 'enact') {
+      return commandEnact({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, tokens, body)
+    }
+
     // adopt <id> [as <slug>]
     if (sub === 'adopt') {
       return commandAdopt({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, tokens)
@@ -331,7 +336,7 @@ function cultivationCommandHandlerInner(
 
     return {
       kind: 'error' as const,
-      text: t('子命令只认：correct / suggest / adopt / reject / verify / revoke / archive / purge / check（培养页有各命令的一句话用法）。', 'Known subcommands: correct / suggest / adopt / reject / verify / revoke / archive / purge / check (the cultivation panel shows one-line usage for each).'),
+      text: t('子命令只认：correct / suggest / enact / adopt / reject / verify / revoke / archive / purge / check（培养页有各命令的一句话用法）。', 'Known subcommands: correct / suggest / enact / adopt / reject / verify / revoke / archive / purge / check (the cultivation panel shows one-line usage for each).'),
     }
   }
 }
@@ -383,6 +388,134 @@ function cultivationCommandHandler(
   }
 }
 
+/** `correct` / `suggest` / `enact` 共用：解析 `--context=` 与 `--work=` 可选参数并校验。 */
+async function resolveOptionalContextAndWork(
+  command: CultivationCommandContext,
+  contextToken: string | undefined,
+  workToken: string | undefined,
+): Promise<
+  | { readonly ok: true; readonly contexts?: readonly CultivationContext[]; readonly work?: string }
+  | { readonly ok: false; readonly result: CultivationCommandResult }
+> {
+  const { root, ctx, t } = command
+  let contexts: readonly CultivationContext[] | undefined
+  if (contextToken !== undefined) {
+    const lang = t('zh', 'en') === 'en' ? 'en' : 'zh'
+    const decoded = decodeContextToken(contextToken, lang)
+    if (!decoded.ok) return { ok: false, result: { kind: 'error', text: decoded.problem } }
+    const item = decoded.command.items[0]
+    if (item === undefined) return { ok: false, result: { kind: 'error', text: t('背景只能带一段（v1）。', 'Only one context block is supported (v1).') } }
+    const read = await readContext(ctx, root, item, command.roleLabel, command.resultLabel, t)
+    if ('problem' in read) return { ok: false, result: { kind: 'error', text: read.problem } }
+    contexts = [read.context]
+  }
+  let work: string | undefined
+  if (workToken !== undefined) {
+    if (workToken === '') return { ok: false, result: { kind: 'error', text: t('工作事实不能为空（--work= 后面写这次什么工作）。', 'The work fact cannot be empty (write what the work was after --work=).') } }
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(workToken)
+    } catch {
+      return { ok: false, result: { kind: 'error', text: t('工作事实编码坏：不是合法的 URI 编码。', 'Malformed work fact: not a valid URI encoding.') } }
+    }
+    work = decoded.trim()
+    if (work === '') return { ok: false, result: { kind: 'error', text: t('工作事实不能为空（--work= 后面写这次什么工作）。', 'The work fact cannot be empty (write what the work was after --work=).') } }
+    if (work.length > WORK_TEXT_LIMIT) {
+      return { ok: false, result: { kind: 'error', text: t(`工作事实最多 ${String(WORK_TEXT_LIMIT)} 个字符，请保留最相关的一段。`, `The work fact is limited to ${String(WORK_TEXT_LIMIT)} characters; keep the most relevant part.`) } }
+    }
+  }
+  return {
+    ok: true,
+    ...(contexts === undefined ? {} : { contexts }),
+    ...(work === undefined ? {} : { work }),
+  }
+}
+
+/** `adopt` / `enact` 共用：校验 frontmatter、写入 `SKILL.md` 并 CAS 更新记录（失败原子回滚删除方法目录）。 */
+function deploySkillAndMarkAdopted(
+  command: CultivationCommandContext,
+  opts: {
+    readonly id: string
+    readonly targetRole: string
+    readonly slug: string
+    readonly expectation: string
+    readonly body: string
+    readonly expectedRecordText: string
+  },
+): CultivationCommandResult | null {
+  const { recordsDir, config, storage, t } = command
+  const { id, targetRole, slug, expectation, body, expectedRecordText } = opts
+  const skillText = methodSkillText({ slug, expectation, body })
+  const skillProblem = methodSkillProblem(skillText, slug, expectation)
+  if (skillProblem !== null) return frontmatterInconsistentError(id, skillProblem, t)
+  let installed: boolean
+  try {
+    installed = storage.installMethod(config.cultivationRoot!, targetRole, slug, skillText)
+  } catch (error) {
+    if (error instanceof UnsafeCultivationPathError) return { kind: 'error', text: t(error.message, error.messageEn) }
+    throw error
+  }
+  if (!installed) {
+    return { kind: 'error', text: t(`方法 ${slug} 已存在，未覆盖任何文件或记录。`, `Method ${slug} already exists; no file or record was overwritten.`) }
+  }
+  try {
+    if (!storage.updateRecord(recordsDir, id, { status: 'adopted', methodSlug: slug, decidedAt: new Date().toISOString() }, expectedRecordText)) {
+      try { storage.removeMethod(config.cultivationRoot!, targetRole, slug) } catch { /* intentional-fallback: preserve conflict note */ }
+      return { kind: 'error', text: t(`记录 ${id} 在读取后被改过，采纳已取消并撤回方法 ${slug}；请重试。`, `Record ${id} changed after it was read; the adoption was cancelled and method ${slug} was rolled back. Retry.`) }
+    }
+  } catch (error) {
+    try { storage.removeMethod(config.cultivationRoot!, targetRole, slug) } catch { /* intentional-fallback: preserve original failure */ }
+    throw error
+  }
+  return null
+}
+
+function invalidSlugError(slug: string, t: CultivationText): CultivationCommandResult {
+  return {
+    kind: 'error',
+    text: t(`方法 slug 只认小写字母/数字/连字符（≤64 位）：${slug}。`, `Method slugs allow lowercase letters, digits and hyphens only (≤64): ${slug}.`),
+  }
+}
+
+function missingCultivationRootError(t: CultivationText): CultivationCommandResult {
+  return {
+    kind: 'error',
+    text: t('方法层根未配置（bundle patch 行 config.cultivationRoot 缺席）——无法部署方法。', 'The method-layer root is not configured (bundle patch line config.cultivationRoot is missing) — cannot deploy the method.'),
+  }
+}
+
+function recordNotFoundError(id: string, t: CultivationText): CultivationCommandResult {
+  return { kind: 'error', text: t(`记录 ${id} 不存在。`, `Record ${id} does not exist.`) }
+}
+
+function recordBrokenError(id: string, t: CultivationText): CultivationCommandResult {
+  return { kind: 'error', text: t(`记录 ${id} 形状坏。`, `Record ${id} has a broken shape.`) }
+}
+
+function frontmatterInconsistentError(id: string, problem: string, t: CultivationText): CultivationCommandResult {
+  return {
+    kind: 'error',
+    text: t(`生成的 SKILL.md frontmatter 不自洽（${problem}），已拒绝采纳 ${id}。`, `The generated SKILL.md frontmatter is not self-consistent (${problem}); adoption of ${id} was refused.`),
+  }
+}
+
+function expectationEmptyError(t: CultivationText): CultivationCommandResult {
+  return { kind: 'error', text: t('期望行为不能为空（:: 之前的一句话）。', 'The expected behavior cannot be empty (the one line before ::).') }
+}
+
+function resolveRecordSource(contexts: readonly CultivationContext[] | undefined, t: CultivationText): string {
+  return contexts === undefined
+    ? t('（会话内提交）', '(submitted in-session)')
+    : t(contextSummaryPair(contexts[0]!).zh, contextSummaryPair(contexts[0]!).en)
+}
+
+function unknownRoleError(role: string, t: CultivationText): CultivationCommandResult {
+  return {
+    kind: 'error',
+    text: t(`目标角色 ${role} 不在名册（${CULTIVATION_ROLES.join('/')}）。`, `Target role ${role} is not on the roster (${CULTIVATION_ROLES.join('/')}).`),
+  }
+}
+
 /** `correct` / `suggest`：写一条培养记录（含可选背景与工作事实 token）。 */
 async function commandCorrectOrSuggest(
   command: CultivationCommandContext,
@@ -390,7 +523,7 @@ async function commandCorrectOrSuggest(
   tokens: readonly string[],
   body: string,
 ): Promise<CultivationCommandResult> {
-  const { face, root, recordsDir, storage, ctx, t } = command
+  const { face, recordsDir, storage, t } = command
   const isSuggest = sub === 'suggest'
   const targetRole = isSuggest ? tokens[1] : face.role
   if (isSuggest && !ROSTER.has(targetRole ?? '')) {
@@ -414,41 +547,18 @@ async function commandCorrectOrSuggest(
     break
   }
   const expectation = tokens.slice(from).join(' ').trim()
-  if (expectation === '') return { kind: 'error', text: t('期望行为不能为空（:: 之前的一句话）。', 'The expected behavior cannot be empty (the one line before ::).') }
+  if (expectation === '') return expectationEmptyError(t)
   if (isSuggest && targetRole === face.role) {
     return { kind: 'error', text: t('给自己的角色用 correct；suggest 指向别的角色。', 'Use correct for your own role; suggest points at another role.') }
   }
-  let contexts: readonly CultivationContext[] | undefined
-  if (contextToken !== undefined) {
-    const lang = t('zh', 'en') === 'en' ? 'en' : 'zh'
-    const decoded = decodeContextToken(contextToken, lang)
-    if (!decoded.ok) return { kind: 'error', text: decoded.problem }
-    const item = decoded.command.items[0]
-    if (item === undefined) return { kind: 'error', text: t('背景只能带一段（v1）。', 'Only one context block is supported (v1).') }
-    const read = await readContext(ctx, root, item, command.roleLabel, command.resultLabel, t)
-    if ('problem' in read) return { kind: 'error', text: read.problem }
-    contexts = [read.context]
-  }
-  let work: string | undefined
-  if (workToken !== undefined) {
-    if (workToken === '') return { kind: 'error', text: t('工作事实不能为空（--work= 后面写这次什么工作）。', 'The work fact cannot be empty (write what the work was after --work=).') }
-    let decoded: string
-    try {
-      decoded = decodeURIComponent(workToken)
-    } catch {
-      return { kind: 'error', text: t('工作事实编码坏：不是合法的 URI 编码。', 'Malformed work fact: not a valid URI encoding.') }
-    }
-    work = decoded.trim()
-    if (work === '') return { kind: 'error', text: t('工作事实不能为空（--work= 后面写这次什么工作）。', 'The work fact cannot be empty (write what the work was after --work=).') }
-    if (work.length > WORK_TEXT_LIMIT) {
-      return { kind: 'error', text: t(`工作事实最多 ${String(WORK_TEXT_LIMIT)} 个字符，请保留最相关的一段。`, `The work fact is limited to ${String(WORK_TEXT_LIMIT)} characters; keep the most relevant part.`) }
-    }
-  }
+  const parsedExtras = await resolveOptionalContextAndWork(command, contextToken, workToken)
+  if (!parsedExtras.ok) return parsedExtras.result
+  const { contexts, work } = parsedExtras
   if (body === '' && contexts === undefined && work === undefined) {
     return { kind: 'error', text: t('正文不能为空（:: 之后写做法与证据；或至少写清这次工作）。', 'The body cannot be empty (write the method and evidence after ::, or at least describe this piece of work).') }
   }
   // 落盘用的 source 是**数据**（中文可接受：它是记录内容，不是回执），回执另走 t()。
-  const source = contexts === undefined ? t('（会话内提交）', '(submitted in-session)') : t(contextSummaryPair(contexts[0]!).zh, contextSummaryPair(contexts[0]!).en)
+  const source = resolveRecordSource(contexts, t)
   const id = storage.writeRecord(recordsDir, {
     kind: isSuggest ? 'suggestion' : 'correction',
     targetRole: targetRole!,
@@ -475,6 +585,117 @@ async function commandCorrectOrSuggest(
 }
 
 /**
+ * V6.5 Slice 4 · `enact <角色> [--context=…] [--work=…] [--slug=…] <期望行为一句话> [:: <做法正文>]`：
+ * 仅限人侧命令通道（模型侧零写工具，严守 `rejected/2026-09-24-runtime-self-modifying-skills`），
+ * 为单人董事长直立规矩给任意 6 高管并支持 `revoke --role=<role> <slug>` 原子撤回。保留 `adopt` 原角色闸不变。
+ */
+async function commandEnact(
+  command: CultivationCommandContext,
+  tokens: readonly string[],
+  body: string,
+): Promise<CultivationCommandResult> {
+  const { face, recordsDir, config, storage, t } = command
+  const targetRole = tokens[1]
+  if (typeof targetRole !== 'string' || !ROSTER.has(targetRole)) {
+    return unknownRoleError(targetRole ?? '', t)
+  }
+  if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
+  let from = 2
+  let contextToken: string | undefined
+  let workToken: string | undefined
+  let explicitSlug: string | undefined
+  while (tokens[from] !== undefined && tokens[from]!.startsWith('--')) {
+    const flag = tokens[from]!
+    if (flag.startsWith('--context=')) {
+      contextToken = flag.slice('--context='.length)
+      from += 1
+      continue
+    }
+    if (flag.startsWith('--work=')) {
+      workToken = flag.slice('--work='.length)
+      from += 1
+      continue
+    }
+    if (flag.startsWith('--slug=')) {
+      explicitSlug = flag.slice('--slug='.length)
+      from += 1
+      continue
+    }
+    break
+  }
+  if (explicitSlug !== undefined && !SLUG_RE.test(explicitSlug)) return invalidSlugError(explicitSlug, t)
+  const expectation = tokens.slice(from).join(' ').trim()
+  if (expectation === '' || expectation.length > 500) return expectationEmptyError(t)
+  const effectiveBody = body.trim() !== '' ? body.trim() : expectation
+  if (effectiveBody.length > 16_000) {
+    return { kind: 'error', text: t('正文最多 16000 个字符，请保留最相关的一段。', 'The body is limited to 16000 characters; keep the most relevant part.') }
+  }
+  const parsedExtras = await resolveOptionalContextAndWork(command, contextToken, workToken)
+  if (!parsedExtras.ok) return parsedExtras.result
+  const { contexts, work } = parsedExtras
+
+  const previewSlug = explicitSlug ?? 'method-preview'
+  const previewProblem = methodSkillProblem(methodSkillText({ slug: previewSlug, expectation, body: effectiveBody }), previewSlug, expectation)
+  if (previewProblem !== null) return frontmatterInconsistentError(previewSlug, previewProblem, t)
+
+  const source = resolveRecordSource(contexts, t)
+
+  const id = storage.writeRecord(recordsDir, {
+    kind: targetRole === face.role ? 'correction' : 'suggestion',
+    targetRole,
+    proposerRole: face.role,
+    proposerKind: 'human',
+    source,
+    ...(work === undefined ? {} : { work }),
+    expectation,
+    body: effectiveBody,
+    ...(contexts === undefined ? {} : { contexts }),
+  })
+  const cleanupNewRecord = (): void => {
+    try { storage.removeRecord?.(recordsDir, id) } catch { /* intentional-fallback: preserve primary deploy error */ }
+  }
+  try {
+    const found = storage.readRecord(recordsDir, id)
+    if (found === null) {
+      cleanupNewRecord()
+      return recordNotFoundError(id, t)
+    }
+    const slug = explicitSlug ?? `method-${id}`
+    if (!SLUG_RE.test(slug)) {
+      cleanupNewRecord()
+      return invalidSlugError(slug, t)
+    }
+
+    const deployError = deploySkillAndMarkAdopted(command, {
+      id,
+      targetRole,
+      slug,
+      expectation,
+      body: effectiveBody,
+      expectedRecordText: found.text,
+    })
+    if (deployError !== null) {
+      cleanupNewRecord()
+      return deployError
+    }
+
+    const undoCmd = targetRole === face.role
+      ? `/cultivation revoke ${slug}`
+      : `/cultivation revoke --role=${targetRole} ${slug}`
+    return {
+      kind: 'success',
+      text: t(
+        `已为 ${command.roleLabel(targetRole)} 立下规矩 ${id}（${slug}，撤回：${undoCmd}）。`,
+        `Enacted rule ${id} for ${command.roleLabel(targetRole)} (${slug}, undo: ${undoCmd}).`,
+      ),
+    }
+  } catch (error) {
+    cleanupNewRecord()
+    throw error
+  }
+}
+
+/**
  * 「当前仍生效的已采纳记录」：状态 adopted、目标角色匹配、且尚未被撤回。
  * 撤回与完整性核对共用同一谓词（BUG-349：撤回漏判 `revokedAt`，会把历史已撤回记录
  * 当成待撤回再写一次 `revokedAt`）。
@@ -483,24 +704,33 @@ function isActiveAdoptedRecord(record: CultivationRecord, role: string): boolean
   return record.status === 'adopted' && record.targetRole === role && record.revokedAt === undefined
 }
 
-/** `revoke <slug>`：先写恢复日志、再改记录、最后删方法；失败可回滚。 */
+/** `revoke [--role=<角色>] <slug> [--orphan]`：先写恢复日志、再改记录、最后删方法；失败可回滚。 */
 async function commandRevoke(command: CultivationCommandContext, tokens: readonly string[]): Promise<CultivationCommandResult> {
   const { face, root, recordsDir, config, storage, t } = command
-  const slug = tokens[1]
   const orphanConfirmed = tokens.includes('--orphan')
-  if (slug === undefined) return { kind: 'error', text: t('用法：revoke <方法slug> [--orphan]。', 'Usage: revoke <method-slug> [--orphan].') }
-  if (config.cultivationRoot === undefined) {
-    return { kind: 'error', text: t('方法层根未配置（config.cultivationRoot 缺席）。', 'The method-layer root is not configured (config.cultivationRoot is missing).') }
+  let explicitRole: string | undefined
+  let slug: string | undefined
+  for (const token of tokens.slice(1)) {
+    if (token === '--orphan') continue
+    if (token.startsWith('--role=')) {
+      explicitRole = token.slice('--role='.length)
+      continue
+    }
+    if (slug === undefined) slug = token
   }
-  if (!SLUG_RE.test(slug)) return { kind: 'error', text: t(`方法 slug 不安全：${slug}。`, `Unsafe method slug: ${slug}.`) }
+  if (slug === undefined) return { kind: 'error', text: t('用法：revoke [--role=<角色>] <方法slug> [--orphan]。', 'Usage: revoke [--role=<role>] <method-slug> [--orphan].') }
+  const targetRole = explicitRole ?? face.role
+  if (explicitRole !== undefined && !ROSTER.has(targetRole)) return unknownRoleError(targetRole, t)
+  if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
+  if (!SLUG_RE.test(slug)) return invalidSlugError(slug, t)
   const recovered = recoverPendingRevoke(root, config.cultivationRoot, storage)
   if (recovered.status === 'conflict' || recovered.status === 'error') {
     return { kind: 'error', text: t(`有一笔未完成的 revoke 需要先处理（${recovered.problem}）；日志在 cultivation/.pending-revoke.json。`, `An unfinished revoke must be handled first (${recovered.problem}); the journal is at cultivation/.pending-revoke.json.`) }
   }
   let records: readonly CultivationRecord[]
   try {
-    if (storage.readMethod(config.cultivationRoot, face.role, slug) === null) {
-      return { kind: 'error', text: t(`${command.roleLabel(face.role)} 方法层里没有方法 ${slug}。`, `No method ${slug} in the ${command.roleLabel(face.role)} method layer.`) }
+    if (storage.readMethod(config.cultivationRoot, targetRole, slug) === null) {
+      return { kind: 'error', text: t(`${command.roleLabel(targetRole)} 方法层里没有方法 ${slug}。`, `No method ${slug} in the ${command.roleLabel(targetRole)} method layer.`) }
     }
     const loaded = storage.loadRecords(recordsDir)
     // 「当前 records 不可达」不是「0 条记录」：不能据此删掉仍被其它视图引用的方法（BUG-090）。
@@ -515,22 +745,23 @@ async function commandRevoke(command: CultivationCommandContext, tokens: readonl
   const revokedAt = new Date().toISOString()
   const pendingRecords: { readonly id: string, readonly text: string }[] = []
   for (const record of records) {
-    if (!isActiveAdoptedRecord(record, face.role) || record.methodSlug !== slug) continue
+    if (!isActiveAdoptedRecord(record, targetRole) || record.methodSlug !== slug) continue
     const current = storage.readRecord(recordsDir, record.id)
     if (current !== null) pendingRecords.push({ id: record.id, text: current.text })
   }
   if (pendingRecords.length === 0 && !orphanConfirmed) {
+    const roleFlag = explicitRole !== undefined ? ` --role=${targetRole}` : ''
     return {
       kind: 'error',
       text: t(`本 workspace 的 records 里没有引用方法 ${slug} 的采纳记录；它可能被其它 workspace 采纳（方法层是 home 级、records 是 workspace 级）。`, `No adopted record in this workspace references method ${slug}; it may have been adopted in another workspace (the method layer is home-level, records are workspace-level).`)
-        + t(`确认它是孤儿后再执行 /cultivation revoke ${slug} --orphan。`, `Confirm it is an orphan before running /cultivation revoke ${slug} --orphan.`),
+        + t(`确认它是孤儿后再执行 /cultivation revoke${roleFlag} ${slug} --orphan。`, `Confirm it is an orphan before running /cultivation revoke${roleFlag} ${slug} --orphan.`),
     }
   }
   if (pendingRecords.length > 0) {
     try {
       writePendingRevoke(root, {
         schema: 1,
-        role: face.role,
+        role: targetRole,
         slug,
         revokedAt,
         createdAt: revokedAt,
@@ -551,7 +782,7 @@ async function commandRevoke(command: CultivationCommandContext, tokens: readonl
   }
   // 先写 journal、再改记录、最后删方法：崩溃后由 recoverPendingRevoke 判定回滚/补完。
   for (const record of records) {
-    if (!isActiveAdoptedRecord(record, face.role) || record.methodSlug !== slug) continue
+    if (!isActiveAdoptedRecord(record, targetRole) || record.methodSlug !== slug) continue
     const current = storage.readRecord(recordsDir, record.id)
     if (current === null) continue
     if (!storage.updateRecord(recordsDir, record.id, { revokedAt }, current.text)) {
@@ -566,7 +797,7 @@ async function commandRevoke(command: CultivationCommandContext, tokens: readonl
   }
   let methodDir: string | null
   try {
-    methodDir = storage.removeMethod(config.cultivationRoot, face.role, slug)
+    methodDir = storage.removeMethod(config.cultivationRoot, targetRole, slug)
   } catch (error) {
     const failed = rollback()
     if (error instanceof CompanyWriteBlockedError) throw error
@@ -591,7 +822,7 @@ async function commandRevoke(command: CultivationCommandContext, tokens: readonl
     : { zh: '', en: '' }
   return {
     kind: 'success',
-    text: t(`已撤回方法 ${slug}（删除 ${methodDir}；标记 ${String(updated.length)} 条记录${orphanNote.zh}）。新开的 ${command.roleLabel(face.role)} 会话不再加载它。`, `Revoked method ${slug} (deleted ${methodDir}; marked ${String(updated.length)} record(s)${orphanNote.en}). New ${command.roleLabel(face.role)} sessions will no longer load it.`),
+    text: t(`已撤回方法 ${slug}（删除 ${methodDir}；标记 ${String(updated.length)} 条记录${orphanNote.zh}）。新开的 ${command.roleLabel(targetRole)} 会话不再加载它。`, `Revoked method ${slug} (deleted ${methodDir}; marked ${String(updated.length)} record(s)${orphanNote.en}). New ${command.roleLabel(targetRole)} sessions will no longer load it.`),
   }
 }
 
@@ -604,47 +835,29 @@ function commandAdopt(command: CultivationCommandContext, tokens: readonly strin
       if (found === null) return { kind: 'error' as const, text: t(`记录 ${id} 不存在（cultivation/records/ 里没有 ${id}.md）。`, `Record ${id} does not exist (no ${id}.md under cultivation/records/).`) }
       const { text } = found
       const record = parseRecord(id, text)
-      if (record === null) return { kind: 'error' as const, text: t(`记录 ${id} 形状坏，无法采纳。`, `Record ${id} has a broken shape and cannot be adopted.`) }
+      if (record === null) return recordBrokenError(id, t)
       if (record.status !== 'open') return { kind: 'error' as const, text: t(`记录 ${id} 已是 ${record.status === 'adopted' ? '已采纳' : '已拒绝'}，不重复处理。`, `Record ${id} is already ${record.status === 'adopted' ? 'adopted' : 'rejected'}; it is not processed twice.`) }
       if (record.targetRole !== face.role) {
         return { kind: 'error' as const, text: t(`仅建议权：${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在 ${command.roleLabel(record.targetRole)} 的会话里采纳。`, `Suggestion power only: ${record.id} targets ${command.roleLabel(record.targetRole)}; adopt it in a ${command.roleLabel(record.targetRole)} session.`) }
       }
-      if (config.cultivationRoot === undefined) {
-        return { kind: 'error' as const, text: t('方法层根未配置（bundle patch 行 config.cultivationRoot 缺席）——无法部署方法。', 'The method-layer root is not configured (bundle patch line config.cultivationRoot is missing) — cannot deploy the method.') }
-      }
+      if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
       const rest = tokens.slice(2)
       let slug: string
       if (rest.length === 0) slug = `method-${id}`
       else if (rest.length === 2 && rest[0] === 'as' && (rest[1] ?? '') !== '') slug = rest[1] as string
       else return { kind: 'error' as const, text: t('用法：adopt <记录id> [as <方法slug>]（as 后必须恰好一个 slug）。', 'Usage: adopt <record-id> [as <method-slug>] (exactly one slug after as).') }
-      if (!SLUG_RE.test(slug)) {
-        return { kind: 'error' as const, text: t(`方法 slug 只认小写字母/数字/连字符（≤64 位）：${slug}。`, `Method slugs allow lowercase letters, digits and hyphens only (≤64): ${slug}.`) }
-      }
+      if (!SLUG_RE.test(slug)) return invalidSlugError(slug, t)
       const proposalBody = recordBody(text)
-      if (proposalBody === null) return { kind: 'error' as const, text: t(`记录 ${id} 形状坏，无法采纳。`, `Record ${id} has a broken shape and cannot be adopted.`) }
-      const skillText = methodSkillText({ slug, expectation: record.expectation, body: proposalBody })
-      // BUG-351：写盘前先自检 frontmatter；不自洽就拒绝采纳，不把「已采纳」写进记录。
-      const skillProblem = methodSkillProblem(skillText, slug, record.expectation)
-      if (skillProblem !== null) {
-        return { kind: 'error' as const, text: t(`生成的 SKILL.md frontmatter 不自洽（${skillProblem}），已拒绝采纳 ${id}。`, `The generated SKILL.md frontmatter is not self-consistent (${skillProblem}); adoption of ${id} was refused.`) }
-      }
-      let installed: boolean
-      try {
-        installed = storage.installMethod(config.cultivationRoot, record.targetRole, slug, skillText)
-      } catch (error) {
-        if (error instanceof UnsafeCultivationPathError) return { kind: 'error' as const, text: t(error.message, error.messageEn) }
-        throw error
-      }
-      if (!installed) return { kind: 'error' as const, text: t(`方法 ${slug} 已存在，未覆盖任何文件或记录。`, `Method ${slug} already exists; no file or record was overwritten.`) }
-      try {
-        if (!storage.updateRecord(recordsDir, id, { status: 'adopted', methodSlug: slug, decidedAt: new Date().toISOString() }, text)) {
-          try { storage.removeMethod(config.cultivationRoot, record.targetRole, slug) } catch { /* intentional-fallback: preserve the conflict note */ }
-          return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，采纳已取消并撤回方法 ${slug}；请重试。`, `Record ${id} changed after it was read; the adoption was cancelled and method ${slug} was rolled back. Retry.`) }
-        }
-      } catch (error) {
-        try { storage.removeMethod(config.cultivationRoot, record.targetRole, slug) } catch { /* intentional-fallback: preserve original record-update failure */ }
-        throw error
-      }
+      if (proposalBody === null) return recordBrokenError(id, t)
+      const deployError = deploySkillAndMarkAdopted(command, {
+        id,
+        targetRole: record.targetRole,
+        slug,
+        expectation: record.expectation,
+        body: proposalBody,
+        expectedRecordText: text,
+      })
+      if (deployError !== null) return deployError
       return {
         kind: 'success' as const,
         text: t(`已采纳 ${id}：方法 ${slug} 部署到 ${command.roleLabel(record.targetRole)} 方法层。新开的 ${command.roleLabel(record.targetRole)} 会话会带着它开工；已经在跑的会话也会随技能目录刷新看到它（下一步就可能用上）。见效后在培养面板点「这条有用」回填，不灵了点「撤回…」（命令行：/cultivation verify ${id} pass|fail、/cultivation revoke ${slug}）。`, `Adopted ${id}: method ${slug} deployed to the ${command.roleLabel(record.targetRole)} method layer. New ${command.roleLabel(record.targetRole)} sessions start with it; running sessions also see it on their next skill-directory refresh (so it may apply on the next step). After it works, record "This helped" in the cultivation panel; if it stops working, use "Revoke…" (command line: /cultivation verify ${id} pass|fail, /cultivation revoke ${slug}).`),
@@ -657,9 +870,9 @@ function commandReject(command: CultivationCommandContext, tokens: readonly stri
         const id = tokens[1]
       if (id === undefined || body === '') return { kind: 'error' as const, text: t('用法：reject <记录id> :: <一句话理由>。', 'Usage: reject <record-id> :: <one-line reason>.') }
       const found = storage.readRecord(recordsDir, id)
-      if (found === null) return { kind: 'error' as const, text: t(`记录 ${id} 不存在。`, `Record ${id} does not exist.`) }
+      if (found === null) return recordNotFoundError(id, t)
       const record = parseRecord(id, found.text)
-      if (record === null) return { kind: 'error' as const, text: t(`记录 ${id} 形状坏。`, `Record ${id} has a broken shape.`) }
+      if (record === null) return recordBrokenError(id, t)
       if (record.status !== 'open') return { kind: 'error' as const, text: t(`记录 ${id} 已处理过（${record.status}）。`, `Record ${id} was already processed (${record.status}).`) }
       if (record.targetRole !== face.role) {
         return { kind: 'error' as const, text: t(`${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在该角色会话里处理。`, `${record.id} targets ${command.roleLabel(record.targetRole)}; handle it in that role's session.`) }
@@ -673,8 +886,18 @@ function commandReject(command: CultivationCommandContext, tokens: readonly stri
 
 function commandVerify(command: CultivationCommandContext, tokens: readonly string[], evidence: string): CultivationCommandResult {
   const { face, recordsDir, storage, t } = command
-  const id = tokens[1]
-  const outcome = tokens[2]
+  let explicitRole: string | undefined
+  const positional: string[] = []
+  for (const token of tokens.slice(1)) {
+    if (token.startsWith('--role=')) {
+      explicitRole = token.slice('--role='.length)
+      continue
+    }
+    positional.push(token)
+  }
+  if (explicitRole !== undefined && !ROSTER.has(explicitRole)) return unknownRoleError(explicitRole, t)
+  const id = positional[0]
+  const outcome = positional[1]
   if (id === undefined || (outcome !== 'pass' && outcome !== 'fail')) {
     return { kind: 'error', text: t('用法：verify <记录id> <pass|fail> :: <后续相似工作的具体依据>。', 'Usage: verify <record-id> <pass|fail> :: <concrete evidence from later similar work>.') }
   }
@@ -686,14 +909,15 @@ function commandVerify(command: CultivationCommandContext, tokens: readonly stri
     return { kind: 'error', text: t(`验证依据最多 ${String(VERIFICATION_EVIDENCE_LIMIT)} 个字符，请保留最相关的工作事实。`, `Verification evidence is limited to ${String(VERIFICATION_EVIDENCE_LIMIT)} characters; keep the most relevant work facts.`) }
   }
   const found = storage.readRecord(recordsDir, id)
-  if (found === null) return { kind: 'error', text: t(`记录 ${id} 不存在。`, `Record ${id} does not exist.`) }
+  if (found === null) return recordNotFoundError(id, t)
   const record = parseRecord(id, found.text)
-  if (record === null) return { kind: 'error', text: t(`记录 ${id} 形状坏。`, `Record ${id} has a broken shape.`) }
+  if (record === null) return recordBrokenError(id, t)
   if (record.status !== 'adopted') return { kind: 'error', text: t(`只有已采纳的方法才能回填验证（${id} 现为 ${record.status}）。`, `Only adopted methods can be verified (${id} is currently ${record.status}).`) }
   if (record.revokedAt !== undefined) {
     return { kind: 'error', text: t(`方法 ${record.methodSlug ?? id} 已撤回（${record.revokedAt}），不能再回填验证；如需保留历史观察请另开记录。`, `Method ${record.methodSlug ?? id} was revoked (${record.revokedAt}) and cannot be verified; open a new record if you want to keep the observation.`) }
   }
-  if (record.targetRole !== face.role) {
+  const effectiveRole = explicitRole ?? face.role
+  if (record.targetRole !== effectiveRole) {
     return { kind: 'error', text: t(`${record.id} 归 ${command.roleLabel(record.targetRole)}，请在该角色会话里回填。`, `${record.id} belongs to ${command.roleLabel(record.targetRole)}; record the verification in that role's session.`) }
   }
   const entry: CultivationVerification = { outcome, evidence: normalizedEvidence, at: new Date().toISOString() }
@@ -973,8 +1197,8 @@ export function registerCultivation(
     ),
     input: {
       hint: t(
-        'correct <期望行为> :: <做法与证据> | suggest <角色> <期望行为> :: <建议> | adopt <id> [as <slug>] | reject <id> :: <理由> | verify <id> <pass|fail> :: <后续相似工作的具体依据> | revoke <slug>',
-        'correct <expected behavior> :: <method and evidence> | suggest <role> <expected behavior> :: <suggestion> | adopt <id> [as <slug>] | reject <id> :: <reason> | verify <id> <pass|fail> :: <evidence from later similar work> | revoke <slug>',
+        'enact <角色> <期望行为> [:: <做法>] | correct <期望行为> :: <做法与证据> | suggest <角色> <期望行为> :: <建议> | adopt <id> [as <slug>] | reject <id> :: <理由> | verify <id> <pass|fail> :: <后续相似工作的具体依据> | revoke [--role=<角色>] <slug>',
+        'enact <role> <expected behavior> [:: <practice>] | correct <expected behavior> :: <method and evidence> | suggest <role> <expected behavior> :: <suggestion> | adopt <id> [as <slug>] | reject <id> :: <reason> | verify <id> <pass|fail> :: <evidence from later similar work> | revoke [--role=<role>] <slug>',
       ),
     },
     handler,

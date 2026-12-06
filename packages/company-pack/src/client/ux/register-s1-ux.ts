@@ -15,7 +15,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import type { AttentionItem, LivePending } from '../../lib/presence/attention.ts'
 import { COMPANY_NS } from '../locales.ts'
 import type { HubSubViewStore } from '../tabs/hub-subview-store.ts'
@@ -35,6 +35,12 @@ import {
 } from './board-decision-card.tsx'
 import { COMPANY_COMMAND_VIEW_KEYS, CompanyCommandView } from './command-views.tsx'
 import { createCompanyToastSource, CompanyToastOverlay, type CompanyToastSource } from './company-toast.tsx'
+import {
+  INLINE_COACHING_OVERLAY_ID,
+  InlineCoachingOverlay,
+  type InlineCoachingStore,
+} from './inline-coaching-overlay.tsx'
+import { makeCultivationActions } from '../cultivation/cultivation-actions.ts'
 import { AssistantCultivateAction, DeliverableFinalDocActions } from './contextual-actions.tsx'
 import { createRightSidebarExpandedObservable, HuddleRibbon } from './huddle-ribbon.tsx'
 import {
@@ -51,6 +57,7 @@ import { readPresetOf } from '../ui/RoleBadge.tsx'
 
 export const S1_CLIENT_SURFACE_IDS = {
   toastOverlay: 'company-toast',
+  inlineCoachingOverlay: INLINE_COACHING_OVERLAY_ID,
   boardDecision: BOARD_DECISION_COMPOSER_ID,
   headerAttention: 'company-attention',
   motionDock: 'company-motion-dock',
@@ -69,9 +76,10 @@ export interface WaveS1Deps {
   readonly attention: AttentionRegistry
   readonly attentionObservable?: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> | undefined
   readonly hubStore?: HubSubViewStore
-  readonly openHq?: (section?: HqSection) => void
+  readonly openHq?: (section?: HqSection, options?: { readonly cultivationRole?: RoleId }) => void
   readonly composeIntentStore?: ComposeIntentStore | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly inlineCoachingStore?: InlineCoachingStore | undefined
   readonly toastSource?: CompanyToastSource | undefined
 }
 
@@ -172,6 +180,34 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       }, SignoffComposerCard),
     )
   })
+
+  if (deps.inlineCoachingStore !== undefined) {
+    const coachingStore = deps.inlineCoachingStore
+    ctx.inject(['slots', 'remote.commands'], (cmdScoped) => {
+      const currentLang = (): 'zh' | 'en' => (t('meta.language') === 'en' ? 'en' : 'zh')
+      registerCompanySlot(
+        cmdScoped.slots as CompanySlotRegistryLike,
+        {
+          name: 'shell.overlay',
+          id: S1_CLIENT_SURFACE_IDS.inlineCoachingOverlay,
+          inject: () => ({
+            hooks: { coachingRequest: coachingStore.store },
+            close: coachingStore.close,
+            cultivationActions: (sessionId: SessionId) => makeCultivationActions(
+              cmdScoped.remote.commands,
+              sessionId,
+              { language: currentLang },
+            ),
+            toastSource,
+            openWorkshop: deps.openHq === undefined
+              ? undefined
+              : (roleId: RoleId) => { deps.openHq?.('cultivation', { cultivationRole: roleId }) },
+          }),
+        },
+        InlineCoachingOverlay,
+      )
+    })
+  }
 
   const returnToMain = trackReturnToMain(ctx)
 
@@ -388,13 +424,35 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       )
     }
 
+    const openAssistantCoaching = (context?: {
+      readonly sessionId?: string
+      readonly parentSessionId?: string
+      readonly mode?: 'continuable' | 'one-shot' | 'unknown'
+      readonly roleId?: string
+      readonly messageId?: string
+      readonly filePath?: string
+    }): void => {
+      if (deps.inlineCoachingStore !== undefined && typeof context?.sessionId === 'string' && context.sessionId !== '') {
+        const targetSession = (context.parentSessionId ?? context.sessionId) as SessionId
+        const defaultRole = typeof context.roleId === 'string' && isRoleId(context.roleId) ? context.roleId : 'ceo'
+        deps.inlineCoachingStore.open({
+          sessionId: targetSession,
+          defaultRole,
+          ...(context.messageId === undefined ? {} : { messageId: context.messageId }),
+          ...(context.filePath === undefined ? {} : { filePath: context.filePath }),
+        })
+        return
+      }
+      openCultivation(context)
+    }
+
     scoped.slots.inject('conversation.chat.assistant-actions', () =>
       scoped.slots.register({
         name: 'conversation.chat.assistant-actions',
         id: S1_CLIENT_SURFACE_IDS.assistantCultivate,
         order: 20,
         locale: COMPANY_NS,
-        inject: () => ({ openCultivation }),
+        inject: () => ({ openCultivation: openAssistantCoaching }),
       }, AssistantCultivateAction),
     )
 

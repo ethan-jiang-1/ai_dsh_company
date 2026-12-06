@@ -13,6 +13,7 @@ import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { deriveCompanySessionStage } from '../data/workspace-text.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
+import { formatStartupOptionLabel } from './StrategyPanel.tsx'
 import type { StartupStore } from './startup-store.ts'
 
 /** 注入面：会话 id + 共享仓 + 读盘闭包（`t` 由 `locale: COMPANY_NS` 响应式注入，禁静态覆盖）。 */
@@ -83,7 +84,9 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
   if (embedded || !isCompanyRole) return null
 
   const rows = startupRows(face.settings, face.options)
-  const valuesText = rows.filter(row => !row.isAuto).map(row => row.value ?? '')
+  const valuesText = rows
+    .filter(row => !row.isAuto)
+    .map(row => (row.field === 'wiki' ? (row.value ?? '') : formatStartupOptionLabel(row.value ?? '', props.t)))
   const overrides = overriddenEntries(face.settings)
   if (!face.loaded || (overrides.length === 0 && stage === 'normal')) return null
 
@@ -92,7 +95,7 @@ export function StrategyButton(props: StrategyButtonProps): ReactNode {
     : props.t('strategy.button.value', { value: strategySummary(valuesText) })
   // tooltip 必须能补全被 ellipsis 截断的 label：有覆盖时逐字段列「字段名: 值」（BUG-086）。
   const valueLines = overrides
-    .map(([field, value]) => `${props.t(FIELD_KEY[field])}: ${value}`)
+    .map(([field, value]) => `${props.t(FIELD_KEY[field])}: ${field === 'wiki' ? value : formatStartupOptionLabel(value, props.t)}`)
     .join('\n')
   const tooltip = overrides.length === 0
     ? props.t('strategy.button.tooltip.auto')

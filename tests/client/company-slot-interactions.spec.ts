@@ -106,6 +106,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
   clientTest('cross-consumer archived-session invariant + live zh↔en locale switching on real booted slots', async ({ mock, start }) => {
     mock.load({
       unary: {
+        'workspaceFiles/list': ok({ ok: true, value: { entries: [] } }),
         'workspaceFiles/read': ok({ ok: true, value: { text: '', eof: true } }),
         'session/page': ok({ records: [], hasMore: false }),
         'settings/mutate': ok({

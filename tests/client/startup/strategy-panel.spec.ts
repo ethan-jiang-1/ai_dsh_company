@@ -501,20 +501,22 @@ describe('StrategyButton', () => {
     expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, en, true)).toContain('Strategy: auto')
     expect(renderBtn(EMPTY_STARTUP_SETTINGS, true, zh, true)).toContain('现在是全自动')
 
-    // 显式覆盖策略时无论阶段均温和显形并带完整字段 tooltip
+    // 显式覆盖策略时无论阶段均温和显形并带人话中文/英文映射与完整字段 tooltip（V6.5 Slice 4）
     const overridden = renderBtn({ ...EMPTY_STARTUP_SETTINGS, productType: 'business-software' }, true, zh)
-    expect(overridden).toContain('策略：business-software')
+    expect(overridden).toContain(`策略：${zh['strategy.option.businessSoftware']}`)
     expect(overridden).toContain('data-overridden="true"')
-    expect(renderBtn({ ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'project-services' }, true, en)).toContain('Strategy: project-services')
+    expect(renderBtn({ ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'project-services' }, true, en)).toContain(`Strategy: ${en['strategy.option.projectServices']}`)
     const tip = renderBtn({
       ...EMPTY_STARTUP_SETTINGS,
       productType: 'business-software',
       deliveryMode: 'project-services',
       wiki: '/very/long/path/to/a/wiki/directory',
     }, true, zh)
-    expect(tip).toContain('做什么: business-software')
-    expect(tip).toContain('怎么交付: project-services')
+    expect(tip).toContain(`做什么: ${zh['strategy.option.businessSoftware']}`)
+    expect(tip).toContain(`怎么交付: ${zh['strategy.option.projectServices']}`)
     expect(tip).toContain('参考资料（wiki）: /very/long/path/to/a/wiki/directory')
+    // 未知新增品类 id 自动原样回退，不破坏扩展性
+    expect(renderBtn({ ...EMPTY_STARTUP_SETTINGS, productType: 'biotech-platform' }, true, zh)).toContain('策略：biotech-platform')
 
     const release = registerEmbeddedWorkshopSession('session-1' as never)
     try {
@@ -631,8 +633,8 @@ describe('StrategyButton', () => {
       }
 
       renderPair('s-A')
-      expect(hostPanel.textContent).toContain('business-software')
-      expect(hostBtn.textContent).toContain('business-software')
+      expect(hostPanel.textContent).toContain(zh['strategy.option.businessSoftware'])
+      expect(hostBtn.textContent).toContain(zh['strategy.option.businessSoftware'])
 
       // 写入 s-B 为另一工作区配置，同时把 Panel 切向全新的 s-C（尚未 load 完成）
       act(() => {
@@ -643,12 +645,12 @@ describe('StrategyButton', () => {
         }, 's-B' as never)
       })
       // s-A 的 StrategyButton 不受 s-B 写入影响
-      expect(hostBtn.textContent).toContain('business-software')
+      expect(hostBtn.textContent).toContain(zh['strategy.option.businessSoftware'])
       expect(hostBtn.textContent).not.toContain('custom')
 
       renderPair('s-C')
-      // s-C 尚未 load 完成前绝不能继续显示 s-A 的 'business-software'
-      expect(hostPanel.textContent).not.toContain('business-software')
+      // s-C 尚未 load 完成前绝不能继续显示 s-A 的策略文案
+      expect(hostPanel.textContent).not.toContain(zh['strategy.option.businessSoftware'])
     } finally {
       act(() => { rootBtn.unmount() })
       hostBtn.remove()

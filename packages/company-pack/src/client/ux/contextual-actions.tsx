@@ -11,6 +11,7 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
+import { deriveCompanySessionStage } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
 
@@ -104,16 +105,27 @@ export function AssistantCultivateAction({
       const catEntry = parentCatalog.find(e => e !== null && typeof e === 'object' && (e as { id?: unknown }).id === sessionId) as { mode?: unknown } | undefined
       mode = catEntry?.mode === 'continuable' || catEntry?.mode === 'one-shot' ? catEntry.mode : 'unknown'
     }
+    const liveValues = projections?.[sessionId]?.values
+    const summaryValues = entry?.projectionValues
+    const entryValues = summaryValues === undefined
+      ? liveValues
+      : liveValues === undefined
+        ? summaryValues
+        : { ...summaryValues, ...liveValues }
+    const stage = deriveCompanySessionStage(entryValues)
     return {
       presetRaw,
       parentId: entry?.origin === 'subagent' || parentId !== undefined ? parentId : undefined,
       mode,
+      stage,
     }
   }, [projections, byId, sessionId])
   const roleId = typeof sourceMeta.presetRaw === 'string' && sourceMeta.presetRaw in ROLE_COPY
     ? sourceMeta.presetRaw
     : undefined
-  if (embedded || roleId === undefined) return null
+  // V6.5 Slice 4：普通轻聊（stage === 'normal' 且非子代理）静默返回 null，保微信轻感；
+  // 仅在正式推进、已出成品或子代理会审态露出轻量「记成规矩」入口。
+  if (embedded || roleId === undefined || (sourceMeta.stage === 'normal' && sourceMeta.parentId === undefined)) return null
   return (
     <span className="wk-ux-action-wrap" data-company-assistant-action="cultivate">
       <Button

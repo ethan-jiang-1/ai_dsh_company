@@ -63,6 +63,7 @@ import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
 import { createComposeIntentStore, type ComposeIntentStore } from './cultivation/compose-intent-store.ts'
 import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './data/workspace-text.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
+import { createInlineCoachingStore } from './ux/inline-coaching-overlay.tsx'
 import {
   clearHiddenWorkshopSidebarRows,
   isWorkshopSessionTitle,
@@ -193,6 +194,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   const composeIntentStore = createComposeIntentStore()
   // 全局 Toast 由 S1 与 S3 共享（S3 的 565 引导/打开失败回执与 S1 同一条通道）。
   const s1ToastSource = createCompanyToastSource()
+  const inlineCoachingStore = createInlineCoachingStore()
 
   // 驾驶舱①·远端事件观察者（跨会话、实时）：user-questions/request（待答问询）与
   // approval/request（待批审批；切片二落地前不会触发，管线先行）。⚠ 只登记、**永远委托**
@@ -207,7 +209,14 @@ export async function apply(ctx: ClientContext): Promise<void> {
   registerCuratedPresetPicker(ctx, COMPANY_PRESET_PICKER_CONFIG)
   registerLayer0SurfaceShadows(ctx)
 
-  const s3 = registerWaveS3Ux(ctx, { attention, startupStore, composeIntentStore, deliverablesFocusStore, toastSource: s1ToastSource })
+  const s3 = registerWaveS3Ux(ctx, {
+    attention,
+    startupStore,
+    composeIntentStore,
+    deliverablesFocusStore,
+    inlineCoachingStore,
+    toastSource: s1ToastSource,
+  })
 
   registerCompanyTabsWiring(ctx, attention, hubStore, startupStore, deliverablesFocusStore, () => { s3.openHq('strategy') })
 
@@ -325,8 +334,9 @@ export async function apply(ctx: ClientContext): Promise<void> {
     hubStore,
     composeIntentStore,
     deliverablesFocusStore,
+    inlineCoachingStore,
     toastSource: s1ToastSource,
-    openHq: (section) => { s3.openHq(section) },
+    openHq: (section, options) => { s3.openHq(section, options) },
   })
 
   // 经显式 ctx.inject(['sessions', 'remote.workspaceFiles', 'remote.session']) 接入读盘器，

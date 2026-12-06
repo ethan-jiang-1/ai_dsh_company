@@ -330,7 +330,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
         // Before attachWaterfall, timed countdown is absent -> takeTime hidden; once attachWaterfall arrives, subscribe re-renders takeTime!
         expect(rootView.container.querySelector('[data-board-decision-take-time]')).toBeNull()
         await act(async () => {
-          realPending.attachWaterfall({
+          realPending!.attachWaterfall({
             deadline: Date.now() + 60_000,
             resolve: vi.fn(),
             reject: vi.fn(),

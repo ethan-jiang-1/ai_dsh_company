@@ -12,7 +12,9 @@ import { describe, expect, it } from 'vitest'
 import {
   adoptLine,
   correctLine,
+  enactLine,
   makeCultivationActions,
+  parseEnactedSlug,
   rejectLine,
   revokeLine,
   suggestLine,
@@ -239,5 +241,26 @@ describe('cultivationTimeLabel：五档都走当前语言', () => {
     const enTexts = parts.map(part => cultivationTimeLabel(part, 'en'))
     expect(enTexts).toEqual(['just now', '5 minutes ago', '3 hours ago', 'yesterday 09:30', '10-29 11:20'])
     expect(enTexts.join('')).not.toMatch(/[\u4e00-\u9fff]/)
+  })
+})
+
+describe('V6.5 Slice 4 · enactLine / revokeLine(--role) / parseEnactedSlug', () => {
+  it('构造单句直立规矩命令、可选正文/背景、带角色撤回命令并解析回执 slug', () => {
+    expect(enactLine('cfo', '先列降本方案')).toEqual({
+      ok: true,
+      line: '/cultivation enact cfo 先列降本方案',
+    })
+    expect(enactLine('vp-eng', '技术方案先给里程碑', '细化每周交付物', 'tok-1')).toEqual({
+      ok: true,
+      line: '/cultivation enact vp-eng --context=tok-1 技术方案先给里程碑 :: 细化每周交付物',
+    })
+    expect(enactLine('unknown-role', '无效角色').ok).toBe(false)
+    expect(enactLine('cfo', '包含 :: 分隔符').ok).toBe(false)
+    expect(revokeLine('method-123')).toBe('/cultivation revoke method-123')
+    expect(revokeLine('method-123', 'cfo')).toBe('/cultivation revoke --role=cfo method-123')
+    expect(verifyLine('r-1', 'pass', '本轮已核对', 'cfo')).toBe('/cultivation verify --role=cfo r-1 pass :: 本轮已核对')
+    expect(parseEnactedSlug('已为 CFO 立下规矩 r-1（方法 method-r-1 已生效；随时可撤回：/cultivation revoke --role=cfo method-r-1）。')).toBe('method-r-1')
+    expect(parseEnactedSlug('Enacted rule r-2 (undo anytime with /cultivation revoke method-r-2).')).toBe('method-r-2')
+    expect(parseEnactedSlug('no command here')).toBeNull()
   })
 })

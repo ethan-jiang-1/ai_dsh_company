@@ -2431,4 +2431,171 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await act(async () => { root.unmount() })
     host.remove()
   })
+
+  it('V6.5 Slice 4：董事长四正交经营空间（Day 0 sample 软提示、跨盘未决计数不串账、底牌与红线活读、规矩库筛选与一键撤回、英文零残中）', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, productType: 'business-software', deliveryMode: 'project-services' },
+      options: { ...EMPTY_STARTUP_OPTIONS, productTypes: ['business-software', 'hardware-software'], deliveryModes: ['project-services', 'managed-service'] },
+    })
+    const openWorkspaceFile = vi.fn()
+    const openInlineCoaching = vi.fn()
+    const executedCmds: string[] = []
+
+    const activeRecordMd = [
+      '---',
+      'kind: suggestion',
+      'targetRole: cfo',
+      'proposerRole: ceo',
+      'proposerKind: human',
+      'source: chairman',
+      'status: adopted',
+      'methodSlug: method-cfo-1',
+      'createdAt: 2026-12-06T01:00:00Z',
+      'decidedAt: 2026-12-06T01:00:00Z',
+      'expectation: 报价前先核对现金流',
+      '---',
+      '核对现金流后再签字。',
+    ].join('\n')
+
+    const sampleCompanyMd = [
+      '---',
+      'company: Northstar Sample Co',
+      'productName: Northstar',
+      'productType: business-software',
+      'timeZone: Asia/Shanghai',
+      'sample: true',
+      '---',
+      '# Company identity',
+    ].join('\n')
+
+    const policyLinesMd = [
+      '# Policy lines',
+      '- **Margin guardrail**: project margin below **34%** requires dual sign-off.',
+      '- **Parallel cap**: **6** concurrent projects maximum.',
+    ].join('\n')
+
+    const livePending = [
+      { kind: 'approval' as const, sessionId: 'lead-a', id: 'a-local', what: 'Local signoff', since: 1 },
+      { kind: 'approval' as const, sessionId: 'lead-other', id: 'a-other', what: 'Other workspace signoff', since: 2 },
+    ]
+    const sessionState = {
+      byId: {
+        'lead-a': { id: 'lead-a' as SessionId, cwd: '/ws/alpha', blank: false, title: 'Pricing Review', retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2 } } },
+        'lead-other': { id: 'lead-other' as SessionId, cwd: '/ws/beta', blank: false, title: 'Beta Deal', projectionValues: { agentPreset: 'ceo' } },
+      },
+      projectionsBySession: {
+        'lead-a': { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2 } } },
+        'lead-other': { values: { agentPreset: 'ceo' } },
+      },
+    }
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+
+    let policyEof = true
+    const listJournalSpy = vi.fn(async () => [])
+    const renderWith = async (dict: Record<CompanyKey, string>, section: HqSection) => {
+      hqStore.select(section)
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(dict),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel(livePending),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          openWorkspaceFile,
+          openInlineCoaching,
+          useSessions: (sel: (v: typeof sessionState) => unknown) => sel(sessionState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: {
+            listJournal: listJournalSpy,
+            readHead: async () => null,
+            readJournalMore: async () => null,
+            listRecords: async () => ({ ok: true as const, names: ['r-cfo-1.md'] }),
+            readRecordHead: async () => activeRecordMd,
+            readRecord: async () => ({ ok: true as const, text: activeRecordMd, eof: true }),
+          },
+          cultivationActions: () => ({
+            run: async (line: string) => {
+              executedCmds.push(line)
+              return { ok: true as const, text: 'ok' }
+            },
+          }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '', eof: true }),
+          readCatalog: async () => ({ ok: true as const, text: '', eof: true }),
+          readCompanyDoc: async () => ({ ok: true as const, text: sampleCompanyMd, eof: true }),
+          readPolicyLines: async () => ({ ok: true as const, text: policyLinesMd, eof: policyEof }),
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          SessionProvider: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+          renderSlot: () => null,
+        })))
+        for (let i = 0; i < 6; i++) await Promise.resolve()
+      })
+    }
+
+    // 1) Briefing: workspace focus, cross-workspace subtle counter (BUG-563: beta item NOT mixed into pending list!), Day 0 sample banner, LIVE active rule count (with ZERO journal RPCs!), and 1-click Enact Rule
+    await renderWith(zh, 'overview')
+    expect(host.querySelector('[data-hq-workspace-focus]')?.textContent).toContain('alpha')
+    expect(host.querySelector('[data-hq-cross-ws-notice]')?.textContent).toContain('1')
+    expect(host.querySelector('[data-hq-pending]')?.textContent).toContain('Local signoff')
+    expect(host.querySelector('[data-hq-pending]')?.textContent).not.toContain('Other workspace signoff')
+    expect(host.querySelector('[data-hq-day0-banner]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-exec-card="cfo"]')?.textContent).toContain('1 条生效规矩')
+    expect(listJournalSpy).not.toHaveBeenCalled()
+
+    const enactBtn = host.querySelector('[data-hq-enact-role="cfo"]') as HTMLButtonElement
+    await act(async () => { enactBtn.click() })
+    expect(openInlineCoaching).toHaveBeenCalledWith({ sessionId: 'lead-a', defaultRole: 'cfo' })
+
+    // 2) Charter & Rules: live company.md, live policy-lines.md (plus eof:false truncation notice), localized StrategyPanel, inline verify with --role + evidence, and 1-click revoke
+    policyEof = false
+    await renderWith(zh, 'strategy')
+    expect(host.querySelector('[data-hq-charter-card]')?.textContent).toContain('Northstar Sample Co')
+    expect(host.querySelector('[data-hq-charter-card]')?.textContent).toContain(zh['strategy.option.businessSoftware'])
+    expect(host.querySelector('[data-hq-policy-lines-card]')?.textContent).toContain('Margin guardrail')
+    expect(host.querySelector('[data-hq-policy-lines-card]')?.textContent).toContain('34%')
+    expect(host.querySelector('[data-hq-policy-truncated]')).not.toBeNull()
+    expect(host.querySelector('[data-hq-rules-library]')?.textContent).toContain('报价前先核对现金流')
+
+    const openFileBtn = host.querySelector('[data-hq-open-policy-file]') as HTMLButtonElement
+    await act(async () => { openFileBtn.click() })
+    expect(openWorkspaceFile).toHaveBeenCalledWith('lead-a', '.dsh-company/kb/policy-lines.md')
+
+    // Inline verification flow: clicking verify opens 1-line evidence input and submits /cultivation verify --role=cfo <id> pass :: <evidence>
+    const verifyBtn = host.querySelector('[data-hq-rule-verify="r-cfo-1"]') as HTMLButtonElement
+    await act(async () => { verifyBtn.click() })
+    const verifyInput = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement
+    expect(verifyInput).not.toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(verifyInput, '本轮方案已自动核对现金流')
+      verifyInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const verifyConfirmBtn = host.querySelector('[data-hq-rule-verify-confirm]') as HTMLButtonElement
+    await act(async () => { verifyConfirmBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(executedCmds).toContain('/cultivation verify --role=cfo r-cfo-1 pass :: 本轮方案已自动核对现金流')
+
+    const revokeBtn = host.querySelector('[data-hq-rule-revoke="method-cfo-1"]') as HTMLButtonElement
+    await act(async () => { revokeBtn.click(); await Promise.resolve(); await Promise.resolve() })
+    expect(executedCmds).toContain('/cultivation revoke --role=cfo method-cfo-1')
+
+    // 3) English locale: zero Chinese residue on Charter & Briefing (dynamic user record text excluded)
+    await renderWith(en, 'overview')
+    expect(host.querySelector('[data-hq-day0-banner]')?.textContent).not.toMatch(/[\u4e00-\u9fff]/)
+    expect(host.querySelector('[data-hq-cross-ws-notice]')?.textContent).not.toMatch(/[\u4e00-\u9fff]/)
+
+    await act(async () => { root.unmount() })
+    host.remove()
+  })
 })

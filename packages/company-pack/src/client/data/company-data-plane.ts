@@ -30,6 +30,8 @@ export interface CompanyDataPlaneContext {
 export const WORKSPACE_TEXT_PATHS = {
   ledger: RUN_BUNDLE_PATHS.ledger,
   catalog: RUN_BUNDLE_PATHS.catalog,
+  company: RUN_BUNDLE_PATHS.company,
+  policyLines: RUN_BUNDLE_PATHS.policyLines,
   startup: RUN_BUNDLE_PATHS.startup,
   startupOptions: RUN_BUNDLE_PATHS.startupOptions,
 } as const

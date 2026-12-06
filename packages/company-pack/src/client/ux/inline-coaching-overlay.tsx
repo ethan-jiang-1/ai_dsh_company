@@ -1,0 +1,267 @@
+/**
+ * V6.5 Slice 4 · 原位「一句话立规矩」浮层（`shell.overlay` list 槽）。
+ *
+ * 董事长无需跳离当前会审对话进入重型多栏培养工坊：
+ * - 默认选中当前回复高管，可一键切换 6 位高管；
+ * - 输入一句话直调人侧 `/cultivation enact <role> ...`（零模型写权，完整落盘记录 + frontmatter 自检）；
+ * - 生效后广播 `CULTIVATION_CHANGED_EVENT` 实时刷新 HQ，并通过 DSH 原生 Toast 给出 1-click「撤销」
+ *   （直调 `/cultivation revoke --role=<role> <slug>` 原子回滚）。
+ */
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+import { Button, Input, Modal, Pill } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
+import {
+  enactLine,
+  parseEnactedSlug,
+  resolveDraftProblem,
+  revokeLine,
+  type CultivationActionsFactory,
+} from '../cultivation/cultivation-actions.ts'
+import type { COMPANY_NS } from '../locales.ts'
+import { roleText } from '../roles.ts'
+import { ROLE_MARK } from '../ui/RoleBadge.tsx'
+import type { CompanyToastSource } from './company-toast.tsx'
+
+export const INLINE_COACHING_OVERLAY_ID = 'company-inline-coaching-overlay' as const
+
+export interface InlineCoachingRequest {
+  readonly sessionId: SessionId
+  readonly defaultRole?: RoleId | undefined
+  readonly contextToken?: string | undefined
+  readonly work?: string | undefined
+  readonly filePath?: string | undefined
+  readonly messageId?: string | undefined
+}
+
+export interface InlineCoachingStore {
+  readonly store: ObservableSnapshot<InlineCoachingRequest | null>
+  readonly open: (req: InlineCoachingRequest) => void
+  readonly close: () => void
+}
+
+/** 创建原位一句话立规矩浮层仓（作用域归 `apply` 闭包，无模块全局单例）。 */
+export function createInlineCoachingStore(): InlineCoachingStore {
+  const store = createSnapshotStore<InlineCoachingRequest | null>(null)
+  return {
+    store,
+    open(req) { store.set(req) },
+    close() { store.set(null) },
+  }
+}
+
+export interface InlineCoachingOverlayInjected {
+  readonly hooks: { readonly coachingRequest: ObservableSnapshot<InlineCoachingRequest | null> }
+  readonly close: () => void
+  readonly cultivationActions: CultivationActionsFactory
+  readonly toastSource: CompanyToastSource
+  readonly openWorkshop?: ((roleId: RoleId) => void) | undefined
+}
+
+export type InlineCoachingOverlayProps =
+  PropsRuntime<'shell.overlay'>
+  & PropsLocale<typeof COMPANY_NS>
+  & InjectFace<InlineCoachingOverlayInjected>
+
+/** 挂在 `shell.overlay` 的原位一句话立规矩浮层（DSH 原生 Modal）。 */
+export function InlineCoachingOverlay({
+  useCoachingRequest,
+  close,
+  cultivationActions,
+  toastSource,
+  openWorkshop,
+  t,
+}: InlineCoachingOverlayProps): ReactNode {
+  const request = useCoachingRequest((state: InlineCoachingRequest | null) => state)
+  const [role, setRole] = useState<RoleId>('ceo')
+  const [expectation, setExpectation] = useState('')
+  const [detail, setDetail] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [errorText, setErrorText] = useState<string | null>(null)
+  const mountedRef = useRef(true)
+  const lastRequestRef = useRef<InlineCoachingRequest | null>(null)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
+  useEffect(() => {
+    if (request === lastRequestRef.current) return
+    lastRequestRef.current = request
+    if (request === null) return
+    const nextRole = request.defaultRole !== undefined && isRoleId(request.defaultRole) ? request.defaultRole : 'ceo'
+    setRole(nextRole)
+    setExpectation('')
+    setDetail('')
+    setErrorText(null)
+    setSubmitting(false)
+  }, [request])
+
+  if (request === null) return null
+
+  const lang = t('meta.language') === 'en' ? 'en' : 'zh'
+  const sessionId = request.sessionId
+
+  const handleSubmit = async (): Promise<void> => {
+    if (submitting) return
+    const submittedRequest = request
+    const derivedWork = request.work
+      ?? (typeof request.filePath === 'string' && request.filePath.trim() !== ''
+        ? request.filePath.trim()
+        : typeof request.messageId === 'string' && request.messageId.trim() !== ''
+          ? `message:${request.messageId.trim()}`
+          : undefined)
+    const draft = enactLine(role, expectation, detail, request.contextToken, derivedWork, lang)
+    if (!draft.ok) {
+      setErrorText(resolveDraftProblem(draft.problem, lang))
+      return
+    }
+    setSubmitting(true)
+    setErrorText(null)
+    const actions = cultivationActions(sessionId)
+    const outcome = await actions.run(draft.line)
+    if (!mountedRef.current || lastRequestRef.current !== submittedRequest) return
+    if (!outcome.ok) {
+      setSubmitting(false)
+      setErrorText(outcome.text)
+      return
+    }
+    const enactedRole = role
+    const enactedSlug = parseEnactedSlug(outcome.text)
+    const roleDisplay = roleText(enactedRole, 'short', t)
+    setSubmitting(false)
+    close()
+    let undoing = false
+    toastSource.notify(t('coaching.enactedToast', { role: roleDisplay }), {
+      tone: 'success',
+      holdMs: 8000,
+      ...(enactedSlug === null ? {} : {
+        actions: [{
+          label: t('coaching.undo'),
+          prefix: ' · ',
+          onClick: () => {
+            if (undoing) return
+            undoing = true
+            toastSource.dismiss()
+            void cultivationActions(sessionId).run(revokeLine(enactedSlug, enactedRole)).then((revoked) => {
+              if (revoked.ok) {
+                toastSource.notify(t('coaching.undoneToast'), 'success')
+              } else {
+                toastSource.notify(t('coaching.undoFailed', { message: revoked.text }))
+              }
+            })
+          },
+        }],
+      }),
+    })
+  }
+
+  return (
+    <div data-company-inline-coaching="">
+      <Modal
+        open
+        onClose={() => { if (!submitting) close() }}
+        title={t('coaching.title')}
+        closeLabel={t('coaching.cancel')}
+        footer={(
+          <div className="wk-coaching-footer">
+            {openWorkshop !== undefined ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={submitting}
+                data-coaching-open-workshop=""
+                onClick={() => {
+                  const chosen = role
+                  close()
+                  openWorkshop(chosen)
+                }}
+              >
+                {t('coaching.openWorkshop')}
+              </Button>
+            ) : <span />}
+            <div className="wk-coaching-footer-right">
+              <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
+                {t('coaching.cancel')}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={submitting || expectation.trim() === ''}
+                data-coaching-submit=""
+                onClick={() => { void handleSubmit() }}
+              >
+                {submitting ? t('coaching.submitting') : t('coaching.submit')}
+              </Button>
+            </div>
+          </div>
+        )}
+      >
+        <div className="wk-coaching-body">
+          <p className="wk-meta">{t('coaching.subtitle')}</p>
+          <div className="wk-coaching-field">
+            <span className="wk-coaching-label">{t('coaching.targetRole')}</span>
+            <div className="wk-hq-role-switcher" role="group" aria-label={t('coaching.targetRole')}>
+              {ROLE_IDS.map((roleId) => (
+                <Pill
+                  key={roleId}
+                  active={role === roleId}
+                  aria-pressed={role === roleId}
+                  data-coaching-role={roleId}
+                  onClick={() => { if (!submitting) setRole(roleId) }}
+                >
+                  <span className="wk-hq-role-pill">
+                    <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
+                    <span>{roleText(roleId, 'short', t)}</span>
+                  </span>
+                </Pill>
+              ))}
+            </div>
+          </div>
+          <div className="wk-coaching-field">
+            <label className="wk-coaching-label" htmlFor="wk-inline-coaching-expectation">
+              {t('coaching.expectationLabel')}
+            </label>
+            <Input
+              id="wk-inline-coaching-expectation"
+              value={expectation}
+              disabled={submitting}
+              placeholder={t('coaching.expectationPlaceholder')}
+              data-coaching-expectation=""
+              onChange={(event) => {
+                setExpectation(event.currentTarget.value)
+                if (errorText !== null) setErrorText(null)
+              }}
+              onKeyDown={(event) => {
+                // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229 && expectation.trim() !== '') {
+                  event.preventDefault()
+                  void handleSubmit()
+                }
+              }}
+            />
+          </div>
+          <details className="wk-coaching-detail-wrap">
+            <summary className="wk-ops-details-summary">{t('coaching.detailToggle')}</summary>
+            <textarea
+              className="wk-decision-custom-input"
+              rows={2}
+              disabled={submitting}
+              placeholder={t('coaching.detailPlaceholder')}
+              data-coaching-detail=""
+              value={detail}
+              onChange={(event) => { setDetail(event.currentTarget.value) }}
+            />
+          </details>
+          {errorText !== null ? (
+            <p className="wk-signoff-error" role="alert" data-coaching-error="">{errorText}</p>
+          ) : null}
+        </div>
+      </Modal>
+    </div>
+  )
+}

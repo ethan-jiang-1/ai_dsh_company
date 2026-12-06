@@ -37,6 +37,20 @@ export type StrategyPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & Strate
   readonly compact?: boolean | undefined
 }
 
+/** 已知启动策略枚举 → 双语人话文案 key（未知未来 id 自动原样回退，不破坏换产品类型扩展性）。 */
+const STARTUP_OPTION_LABELS: Readonly<Record<string, CompanyKey>> = {
+  'business-software': 'strategy.option.businessSoftware',
+  'hardware-software': 'strategy.option.hardwareSoftware',
+  'project-services': 'strategy.option.projectServices',
+  'managed-service': 'strategy.option.managedService',
+}
+
+/** 将 `productType` / `deliveryMode` 真实枚举 id 译为中英文人话；未知新 id 原样回退。 */
+export function formatStartupOptionLabel(value: string, t: CompanyT): string {
+  const key = STARTUP_OPTION_LABELS[value]
+  return key === undefined ? value : t(key)
+}
+
 /** 字段 → 文案 key。 */
 const FIELD_LABEL: Readonly<Record<StartupField, CompanyKey>> = {
   productType: 'strategy.field.productType',
@@ -108,16 +122,16 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   }
   const menuItems: readonly MenuEntry[] = row.field === 'wiki' ? [] : [
     { id: '__auto__', label: t('strategy.auto') },
-    ...options.map(option => ({ id: option, label: option })),
+    ...options.map(option => ({ id: option, label: formatStartupOptionLabel(option, t) })),
     ...(row.invalid && row.value !== null && !options.includes(row.value)
-      ? [{ id: row.value, label: row.value }]
+      ? [{ id: row.value, label: formatStartupOptionLabel(row.value, t) }]
       : []),
   ]
   // wiki 的失效原因来自 host 的盘上检查；另两行的失效是「值不在枚举里」。
   // 检查过期 / 对不上当前值时，失效结论也不许冒充（BUG-082 的对称面）。
   const invalid = row.invalid && (row.field !== 'wiki' || checkCurrent)
     ? (row.field === 'wiki' && wikiCheck.problem !== null
-        ? t(WIKI_PROBLEM_KEY[wikiCheck.problem], { path: templatePath ?? 'content/wiki-template' })
+        ? t(WIKI_PROBLEM_KEY[wikiCheck.problem], { path: templatePath ?? t('strategy.wiki.defaultTemplate') })
         : t('strategy.invalid'))
     : null
   const wikiNote = row.field === 'wiki' && row.value !== null && checkCurrent && !row.invalid && wikiCheck.location !== null
@@ -217,7 +231,9 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
                   data-strategy-select={row.field}
                   onClick={() => { setMenuOpen(prev => !prev) }}
                 >
-                  <span className="wk-strategy-select-value">{row.value ?? t('strategy.auto')}</span>
+                  <span className="wk-strategy-select-value">
+                    {row.value === null ? t('strategy.auto') : formatStartupOptionLabel(row.value, t)}
+                  </span>
                   <span className="wk-strategy-select-caret" aria-hidden="true">▾</span>
                 </Button>
               )}

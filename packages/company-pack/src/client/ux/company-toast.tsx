@@ -9,15 +9,29 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { COMPANY_NS } from '../locales.ts'
 
+export interface CompanyToastAction {
+  readonly label: string
+  readonly prefix?: string
+  readonly onClick: () => void
+}
+
+export interface CompanyToastOptions {
+  readonly tone?: 'success'
+  readonly holdMs?: number
+  readonly actions?: readonly CompanyToastAction[]
+}
+
 export interface CompanyToastState {
   readonly seq: number
   readonly text: string
   readonly tone?: 'success'
+  readonly holdMs?: number
+  readonly actions?: readonly CompanyToastAction[]
 }
 
 export interface CompanyToastSource {
   readonly store: ObservableSnapshot<CompanyToastState | null>
-  readonly notify: (text: string, tone?: 'success') => void
+  readonly notify: (text: string, toneOrOptions?: 'success' | CompanyToastOptions) => void
   readonly dismiss: () => void
 }
 
@@ -27,9 +41,18 @@ export function createCompanyToastSource(): CompanyToastSource {
   let seq = 0
   return {
     store,
-    notify(text, tone) {
+    notify(text, toneOrOptions) {
       seq += 1
-      store.set(tone === undefined ? { seq, text } : { seq, text, tone })
+      const opts: CompanyToastOptions = typeof toneOrOptions === 'string'
+        ? { tone: toneOrOptions }
+        : (toneOrOptions ?? {})
+      store.set({
+        seq,
+        text,
+        ...(opts.tone === undefined ? {} : { tone: opts.tone }),
+        ...(opts.holdMs === undefined ? {} : { holdMs: opts.holdMs }),
+        ...(Array.isArray(opts.actions) && opts.actions.length > 0 ? { actions: opts.actions } : {}),
+      })
     },
     dismiss() {
       store.set(null)
@@ -47,7 +70,7 @@ export type CompanyToastOverlayProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<CompanyToastInjected>
 
-/** 在 `shell.overlay` 上挂载 DSH 原生 Toast（Portal 至 document.body）。 */
+/** 在 `shell.overlay` 上挂载 DSH 原生 Toast（Portal 至 document.body；原生支持 `actions` 一键撤销）。 */
 export function CompanyToastOverlay({ useToastState, dismiss }: CompanyToastOverlayProps): ReactNode {
   const current = useToastState((state: CompanyToastState | null) => state)
   if (current === null) return null
@@ -57,6 +80,8 @@ export function CompanyToastOverlay({ useToastState, dismiss }: CompanyToastOver
         key={`company-toast-${String(current.seq)}`}
         text={current.text}
         {...(current.tone === undefined ? {} : { tone: current.tone })}
+        {...(current.holdMs === undefined ? {} : { holdMs: current.holdMs })}
+        {...(current.actions === undefined ? {} : { actions: current.actions as { label: string; prefix?: string; onClick: () => void }[] })}
         onDone={dismiss}
       />
     </div>
