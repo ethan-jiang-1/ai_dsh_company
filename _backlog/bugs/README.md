@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 610；已分配 BUG-001..609。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 630；已分配 BUG-001..629。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -10,7 +10,21 @@
 
 （无）
 
-（历史已修批次：`BUG-597..609`（DSH 0.2.2 升级后 UI/UX 探索二轮缺陷批 13 张 / 1 P0 + 12 P1，commit `01319ad8`，2026-12-07）、`BUG-581..596`（DSH 0.2.2 升级后 UI/UX 探索缺陷批 16 张全 P1，commit `b0114c90`，2026-12-07）、`BUG-576..580`（DSH 0.2.2 迁移后全量测试资产与打包对账缺陷批，commit `a425fe02`，2026-12-07）、`BUG-575`（`pnpm window --detach` 独立常驻观察窗，commit `21b71132`，2026-12-06）、`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+（历史已修批次：`BUG-610..629`（DSH 0.2.2 升级后 UI/UX 探索三轮缺陷批 20 张 / 3 P0 + 17 P1，commits `35239a81` / `34644c26` / `604409a4` / `2a48e001` / `6cf19a2b` / `30c571c6`，2026-12-07）、`BUG-597..609`（DSH 0.2.2 升级后 UI/UX 探索二轮缺陷批 13 张 / 1 P0 + 12 P1，commit `01319ad8`，2026-12-07）、`BUG-581..596`（DSH 0.2.2 升级后 UI/UX 探索缺陷批 16 张全 P1，commit `b0114c90`，2026-12-07）、`BUG-576..580`（DSH 0.2.2 迁移后全量测试资产与打包对账缺陷批，commit `a425fe02`，2026-12-07）、`BUG-575`（`pnpm window --detach` 独立常驻观察窗，commit `21b71132`，2026-12-06）、`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+
+## 修复交接 · 2026-12-07 DSH 0.2.2 升级后 UI/UX 探索三轮缺陷批（已结）
+
+**授权**：用户 2026-12-07 指令「第三轮借助刚升级的探索工具与 `plugin-migration-0.2.1-to-0.2.2` / `re-03` 手法排查 UI/UX P0/P1 bug（至少 10 个），及时显性化报 bug 并自主酝酿计划全部修复归档」= 显式授权本批 20 张（3 P0 + 17 P1）按根因聚类 TDD 落地；严守 `vendor/dsh/` 零字节改动铁律。
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| A | BUG-610 / BUG-611 / BUG-612 / BUG-613 / BUG-614 / BUG-615 | DSH 0.2.2 壳层、右栏 `.tabBody`、标题与原语 DOM/CSS 契约演进未全量适配：`ui-brand-official` 未禁用且同 `priority:0`；`.tabBody{overflow:hidden}` 截死 3 面板滚动；`DocumentTitle` `useEffect` 覆写标题；工坊 `justify-content:flex-end` 截断顶部；`styles.ts` `:focus-within` 无模态门槛与 `.rowResting` 冲突；`Modal`/`Input`/`Button` 与窄桌面布局失配 | 禁用 `ui-brand-official` 并置 `priority:-1`；`.wk-resource-pane`/`.wk-guide-hub` 补内滚；`<title>` `MutationObserver` + 清理 `wkRole`；改 `margin-top:auto`；加 `data-input-modality='keyboard'` 与隐藏 `.rowResting`；补 `Modal` 限高滚、`flex-wrap`、`> :first-child` 与 `@container` | 1 | commit `35239a81` / `30c571c6` |
+| B | BUG-616 / BUG-617 / BUG-618 | DSH 0.2.2 异步子代理/结构化工具回执与原生快捷键/指南槽隔离缺口：`DelegationCard` 把激活态标成绿色「已交稿」；`TeamToolCard` 跨 `standard` 译 `lead→CEO` 且未解结构化 JSON；快捷键无会话门控、`Guide` 走全局开终稿毁浮窗且 `select` 困死 `standard` | `DelegationCard` 识别 `activation` / `started subagent` 为 `dispatched` 蓝态；`TeamToolCard` 按 `isCompanySession` 隔离并结构化解析 `wait_agent`/`team_task_*`；快捷键加 `canOpen`、`Guide` 优先 `openResource({replaceTab:true})` 并修正 `select` | 2 | commit `34644c26` |
+| C | BUG-619 / BUG-620 | 内嵌培养工坊与隐藏行生命周期未适配 DSH 0.2.2：`HqCultivationWorkshop` 在 `<SessionProvider>` 未卸时调 `release()` 抛错、吞 `openState==='error'`、取消泄未命名会话；CSS 隐藏行阻塞键盘且被归档回落带入主视图 | 同步 `scopeKey` 门控与延迟 `release()`、校验 `openState==='error'`、成功后再写存储且取消必命名；`rowsOf` 过 `display:none` 且 `archiveFallback` 排除工坊 | 3 | commit `604409a4` |
+| D | BUG-621 / BUG-622 / BUG-623 / BUG-624 | DSH 0.2.2 子代理谱系、多跳追踪与数据面竞态：普通 fork（`origin!=='subagent'`）误归子代理且未知模式强转 `continuable`；子代理主视图 7 处丢 `leadOf`/工作区；`presence.ts` 继承 `'ceo'` 压过名册；depth-2 漏扫且 `AttentionTab`/`useWorkspaceText` 缺 `loadSeq` 与切盘清 `boundaries` | 按 `origin==='subagent'`/名册区分 fork 与子代理并默认 `'unknown'`；7 处补 `leadOf`/父链归根；`presence.ts` 按名册优先并并活体投影；BFS 扩至 depth-2 并补 `loadSeq` 与切盘重置 | 4 | commit `2a48e001` |
+| E | BUG-625 / BUG-626 / BUG-627 / BUG-628 / BUG-629 | 决策桌、签字格式、卷宗、策略/Toast 与培养契约细节：`BoardDecisionCard` 挂载强锁倒计时与早清草稿；`parseSignoffReason` 剥掉无 `detail` 末尾括号；`MotionDossierTab` 无终稿白屏/取消重发/不刷新；`productized` 漏译/假 500 行提示/Toast 无序号；培养中文回执正则/IME/`en` 错 | `BoardDecisionCard` 改为聚焦持焦+真闭合清草稿+提交中禁隐+多题进度；`signoffReason` 末尾括号用 `[detail]` 隔离；卷宗首草稿兜底+ref 解耦+`bindCommands.refresh`；补 `productized`/分拆 24 条提示/`seq` 守卫；收紧正则+`isComposing`+`messageEn`/`problemEn` | 5 | commit `6cf19a2b` |
+
+**本批核验**：20 卡按 A–E 五组逐组先红后绿（D 10 failed→228/228 PASS；E 10 failed→198/198 PASS）；全量 `pnpm typecheck` / `pnpm lint`（0 warning/0 error、`company-static-audit` 0 violation、`failOpenUndefined` 降至 51）/ `pnpm dup`（0%）/ `pnpm test`（335 文件 3497+ 用例全绿）/ `pnpm test:checks`（19/19 PASS）；真挂载 `preset.entry`、`client-load.entry`、`replay.e2e`、`ui-scene.entry --isolated`（`--audit-layout --slash-check` / `--seeded` / `--seeded --lang en`）ALL PASS；独立只读盲审（`b8d973e0`）确认 0 代码阻断并完成 `doc-budget`/`package-catalog` 收口；`vendor/dsh` 零字节改动。
 
 ## 修复交接 · 2026-12-07 DSH 0.2.2 升级后 UI/UX 探索二轮缺陷批（已结）
 
