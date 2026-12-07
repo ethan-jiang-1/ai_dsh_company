@@ -60,7 +60,7 @@ opened: YYYY-MM-DD
 
 | 研究题 | 状态 | 开题日 | 一句话说明 |
 |---|---|---|---|
-| （当前无活跃研究题） | — | — | — |
+| [dsh-022-testing-and-observability-harvest](dsh-022-testing-and-observability-harvest/README.md) | 调研中 | 2026-12-07 | 盘点本仓现有防线并深挖新版 `vendor/dsh`（`0.2.2-rc.5`）可借鉴的测试、探针、检测、日志与 E2E 手段（含 ROI 矩阵与不搬边界） |
 
 （2026-12-06 dsh-0-2-2-upgrade-assessment 随 DSH 0.2.2 迁移 Slice 1–4 全部四张执行卡结项整目录迁入[研究归档](../_archive/research/README.md)。）
 
