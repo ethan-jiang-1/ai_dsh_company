@@ -1205,4 +1205,172 @@ describe('Wave W2 company resource URIs & views', () => {
     act(() => { root.unmount() })
     host.remove()
   })
+
+  // 负例留证 2026-12-07：BUG-627 —— 无终稿仅草稿白屏、ceo.md 失败/预读依赖 draftCache 引起无限重发及中止、keepMounted 缺 bindCommands.refresh 红；修复后绿。BUG-627
+  it('BUG-627：无终稿默认预览首份草稿（全空给占位）、draftCache 零自扰重试，且双资源页签绑定 refresh 命令', async () => {
+    const drafts = [
+      { name: 'ceo.md', path: `${RUN_BUNDLE_PATHS.deliverables}/wip-demo/drafts/ceo.md`, size: 120 },
+      { name: 'vp-eng.md', path: `${RUN_BUNDLE_PATHS.deliverables}/wip-demo/drafts/vp-eng.md`, size: 220 },
+      { name: 'cfo.md', path: `${RUN_BUNDLE_PATHS.deliverables}/wip-demo/drafts/cfo.md`, size: 180 },
+    ]
+    const address = companyMotionAddress('s-1' as SessionId, 'wip-demo')
+    let resolveCeo!: (v: string | null) => void
+    let resolveVp!: (v: string | null) => void
+    const readDraftPreview = vi.fn(async (_sid: SessionId, path: string, signal: AbortSignal) => {
+      expect(signal.aborted).toBe(false)
+      if (path.endsWith('ceo.md')) return await new Promise<string | null>(r => { resolveCeo = r })
+      if (path.endsWith('vp-eng.md')) return await new Promise<string | null>(r => { resolveVp = r })
+      return '# CFO 审查\n现金流安全。'
+    })
+    let boundMotionCommands: { refresh?: () => void } | undefined
+    const reloadResource = vi.fn(async () => ({
+      status: 'live' as const,
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug: 'wip-demo',
+        kickoff: '2026-12-07',
+        type: 'decision',
+        result: 'pending',
+        summary: '进行中的动议（已刷新）',
+        finalPath: null,
+        finalPreview: null,
+        drafts,
+        presented: false,
+        ledgered: false,
+        participants: 'CEO, VP-Eng',
+        wallClock: '2m',
+      },
+      failure: undefined,
+    }))
+    const initialSnap = {
+      status: 'live' as const,
+      value: {
+        sessionId: 's-1' as SessionId,
+        slug: 'wip-demo',
+        kickoff: '2026-12-07',
+        type: 'decision',
+        result: 'pending',
+        summary: '进行中的动议',
+        finalPath: null,
+        finalPreview: null,
+        drafts,
+        presented: false,
+        ledgered: false,
+        participants: 'CEO, VP-Eng',
+        wallClock: '1m',
+      },
+      failure: undefined,
+    }
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(MotionDossierTab, {
+          sessionId: 's-1' as SessionId,
+          useTabInfo: () => ({
+            tab: {
+              id: 'tab-wip',
+              contentId: address,
+              actions: { bindCommands: (cmds: { refresh?: () => void }) => { boundMotionCommands = cmds; return () => {} } },
+            },
+          }),
+          useResource: () => initialSnap,
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          readDraftPreview,
+          reloadResource,
+          t: makeT(zh),
+        } as ComponentProps<typeof MotionDossierTab>))
+        await Promise.resolve()
+      })
+      // 1) Even while ceo.md read is still pending -> MUST default to first draft ('ceo.md') AND NOT stay on 'final'
+      expect(host.querySelector('[data-motion-view-doc="ceo.md"]')?.getAttribute('aria-pressed')).toBe('true')
+
+      // Switch to vp-eng.md while ceo.md is still in flight; then resolve ceo.md
+      const vpBtn = host.querySelector('[data-motion-view-doc="vp-eng.md"]') as HTMLButtonElement
+      await act(async () => { vpBtn.click(); await Promise.resolve() })
+      const vpSignal = readDraftPreview.mock.calls.find(c => c[1].endsWith('vp-eng.md'))?.[2]
+      expect(vpSignal?.aborted).toBe(false)
+      await act(async () => {
+        resolveCeo(null) // ceo.md failed / returned null -> MUST record failure in ref and NOT abort vp-eng.md!
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(vpSignal?.aborted).toBe(false)
+      await act(async () => {
+        resolveVp('# 工程草稿正文\nAPI 已就绪。')
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-motion-active-doc="vp-eng.md"]')).not.toBeNull()
+      expect(host.querySelector('.wk-resource-preview')?.textContent).toContain('API 已就绪。')
+
+      // Switch to cfo.md -> failed ceo.md preload MUST NOT retry on unrelated draft switch
+      const ceoCallsBefore = readDraftPreview.mock.calls.filter(c => c[1].endsWith('ceo.md')).length
+      const cfoBtn = host.querySelector('[data-motion-view-doc="cfo.md"]') as HTMLButtonElement
+      await act(async () => { cfoBtn.click(); await Promise.resolve(); await Promise.resolve() })
+      const ceoCallsAfter = readDraftPreview.mock.calls.filter(c => c[1].endsWith('ceo.md')).length
+      expect(ceoCallsAfter).toBe(ceoCallsBefore)
+
+      // 2) bindCommands.refresh re-fetches resource & draft preview
+      expect(typeof boundMotionCommands?.refresh).toBe('function')
+      await act(async () => {
+        boundMotionCommands?.refresh?.()
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(reloadResource).toHaveBeenCalledWith(address, expect.any(AbortSignal))
+      expect(host.textContent).toContain('进行中的动议（已刷新）')
+
+      // 3) Empty final + empty drafts renders explicit empty state rather than null
+      await act(async () => {
+        root.render(createElement(MotionDossierTab, {
+          sessionId: 's-1' as SessionId,
+          useTabInfo: () => ({ tab: { id: 'tab-empty', contentId: companyMotionAddress('s-1' as SessionId, 'empty-demo') } }),
+          useResource: () => ({
+            status: 'live' as const,
+            value: { ...initialSnap.value, slug: 'empty-demo', drafts: [], finalPath: null, finalPreview: null },
+            failure: undefined,
+          }),
+          openFinal: vi.fn(),
+          openCultivation: vi.fn(),
+          readDraftPreview,
+          t: makeT(zh),
+        } as ComponentProps<typeof MotionDossierTab>))
+        await Promise.resolve()
+      })
+      expect(host.querySelector('[data-motion-preview-empty]')).not.toBeNull()
+
+      // 4) RoleProfileTab binds refresh command
+      let boundRoleCommands: { refresh?: () => void } | undefined
+      const reloadRoleResource = vi.fn(async () => ({ status: 'live' as const, value: { roleId: 'vp-eng' as const, recentMotions: [{ slug: 'm-refreshed', date: '2026-12-07', summary: '新近动议' }] }, failure: undefined }))
+      await act(async () => {
+        root.render(createElement(RoleProfileTab, {
+          sessionId: 's-1' as SessionId,
+          useTabInfo: () => ({
+            tab: {
+              id: 'tab-role-r',
+              contentId: companyRoleAddress('vp-eng'),
+              actions: { bindCommands: (cmds: { refresh?: () => void }) => { boundRoleCommands = cmds; return () => {} } },
+            },
+          }),
+          useResource: () => ({ status: 'live' as const, value: { roleId: 'vp-eng' as const, recentMotions: [] }, failure: undefined }),
+          startRoleSession: vi.fn(),
+          openCultivation: vi.fn(),
+          openMotion: vi.fn(),
+          reloadResource: reloadRoleResource,
+          t: makeT(zh),
+        } as ComponentProps<typeof RoleProfileTab>))
+      })
+      expect(typeof boundRoleCommands?.refresh).toBe('function')
+      await act(async () => { boundRoleCommands?.refresh?.(); await Promise.resolve(); await Promise.resolve() })
+      expect(reloadRoleResource).toHaveBeenCalled()
+      expect(host.textContent).toContain('新近动议')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

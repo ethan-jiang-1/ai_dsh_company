@@ -127,4 +127,49 @@ describe('parseSignoffReason · 结构化回读（zh + en + 兜底）', () => {
     })
     expect(parseSignoffReason(multiline).metric).toBeUndefined()
   })
+
+  // 负例留证 2026-12-07：BUG-626 —— 无 detail 但 summary 末尾带括号（如 `（毛利率 22%）`）或 line 自带冒号时 parseSignoffReason 误剥末尾括号进折叠区并劈裂 line 红；结构化保真编码后绿。BUG-626
+  it('BUG-626：无 detail 但 summary 末尾带括号及 line 含冒号时往返零丢失、不被剥进折叠详情', () => {
+    const en = (_zh: string, text: string): string => text
+    const zhParensNoDetail = signoffReason({
+      line: '折扣线双签',
+      summary: '批准 8.8 折年付方案（毛利率 22%，低于 25% 红线）',
+    })
+    expect(parseSignoffReason(zhParensNoDetail)).toEqual({
+      line: '折扣线双签',
+      summary: '批准 8.8 折年付方案（毛利率 22%，低于 25% 红线）',
+      detail: '',
+    })
+
+    const enParensNoDetail = signoffReason({
+      line: 'Discount line',
+      summary: 'Approve 12% discount (22% margin vs 25% floor)',
+    }, en)
+    expect(parseSignoffReason(enParensNoDetail)).toEqual({
+      line: 'Discount line',
+      summary: 'Approve 12% discount (22% margin vs 25% floor)',
+      detail: '',
+    })
+
+    const parensWithDetail = signoffReason({
+      line: '红线：毛利底线',
+      summary: '批准特批（含首期）',
+      detail: '已核对竞品价格与二期续约计划',
+    })
+    expect(parseSignoffReason(parensWithDetail)).toEqual({
+      line: '红线：毛利底线',
+      summary: '批准特批（含首期）',
+      detail: '已核对竞品价格与二期续约计划',
+    })
+
+    const enColonLine = signoffReason({
+      line: 'Policy: Margin floor',
+      summary: 'Approve 22% (below 25%)',
+    }, en)
+    expect(parseSignoffReason(enColonLine)).toEqual({
+      line: 'Policy: Margin floor',
+      summary: 'Approve 22% (below 25%)',
+      detail: '',
+    })
+  })
 })

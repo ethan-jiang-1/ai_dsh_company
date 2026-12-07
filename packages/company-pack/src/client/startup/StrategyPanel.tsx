@@ -39,6 +39,7 @@ export type StrategyPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & Strate
 
 /** 已知启动策略枚举 → 双语人话文案 key（未知未来 id 自动原样回退，不破坏换产品类型扩展性）。 */
 const STARTUP_OPTION_LABELS: Readonly<Record<string, CompanyKey>> = {
+  productized: 'strategy.option.productized',
   'business-software': 'strategy.option.businessSoftware',
   'hardware-software': 'strategy.option.hardwareSoftware',
   'project-services': 'strategy.option.projectServices',

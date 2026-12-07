@@ -992,9 +992,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     readonly scopeKey: string
     readonly charter: CompanyCharterInfo | null
     readonly policyLines: readonly PolicyLineSummary[]
-    readonly policyTruncated: boolean
+    readonly policyFileTruncated: boolean
+    readonly policyItemsTruncated: boolean
     readonly loaded: boolean
-  }>({ scopeKey: '', charter: null, policyLines: [], policyTruncated: false, loaded: false })
+  }>({ scopeKey: '', charter: null, policyLines: [], policyFileTruncated: false, policyItemsTruncated: false, loaded: false })
   const [charterRefreshTick, setCharterRefreshTick] = useState(0)
   const [rulesFilterRole, setRulesFilterRole] = useState<RoleId | 'all'>('all')
   const [revokingSlug, setRevokingSlug] = useState<string | null>(null)
@@ -1036,14 +1037,28 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [])
   useEffect(() => {
     if (primaryId === undefined || (readCompanyDoc === undefined && readPolicyLines === undefined)) {
-      setCharterState({ scopeKey: charterScopeKey, charter: null, policyLines: [], policyTruncated: false, loaded: true })
+      setCharterState({
+        scopeKey: charterScopeKey,
+        charter: null,
+        policyLines: [],
+        policyFileTruncated: false,
+        policyItemsTruncated: false,
+        loaded: true,
+      })
       return
     }
     const controller = new AbortController()
     setCharterState(prev => (
       prev.scopeKey === charterScopeKey && prev.loaded
         ? prev
-        : { scopeKey: charterScopeKey, charter: null, policyLines: [], policyTruncated: false, loaded: false }
+        : {
+            scopeKey: charterScopeKey,
+            charter: null,
+            policyLines: [],
+            policyFileTruncated: false,
+            policyItemsTruncated: false,
+            loaded: false,
+          }
     ))
     void Promise.all([
       readCompanyDoc !== undefined
@@ -1059,7 +1074,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         scopeKey: charterScopeKey,
         charter: companyRes.ok ? parseCompanyCharter(companyRes.text) : null,
         policyLines: parsedPolicy.items,
-        policyTruncated: policyRes.ok && (policyRes.eof === false || parsedPolicy.truncated),
+        policyFileTruncated: policyRes.ok && policyRes.eof === false,
+        policyItemsTruncated: policyRes.ok && parsedPolicy.truncated,
         loaded: true,
       })
     })
@@ -1069,7 +1085,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const charterLoaded = charterState.scopeKey === charterScopeKey && charterState.loaded
   const activeCharter = charterLoaded ? charterState.charter : null
   const activePolicyLines = charterLoaded ? charterState.policyLines : []
-  const activePolicyTruncated = charterLoaded && charterState.policyTruncated
+  const activePolicyFileTruncated = charterLoaded && charterState.policyFileTruncated
+  const activePolicyItemsTruncated = charterLoaded && charterState.policyItemsTruncated
   const workspaceLabel = workspaceLabelOf(primaryCwd ?? mainViewCwd)
   const activeRulesByRole = useMemo(() => {
     const counts = new Map<RoleId, number>()
@@ -1749,9 +1766,13 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           ) : null}
                         </div>
                         <p className="wk-meta">{t('hq.policy.subtitle')}</p>
-                        {activePolicyTruncated ? (
+                        {activePolicyFileTruncated ? (
                           <div className="wk-meta" data-hq-policy-truncated="">
                             {t('hq.policy.truncated', { limit: POLICY_LINES_READ_LIMIT })}
+                          </div>
+                        ) : activePolicyItemsTruncated ? (
+                          <div className="wk-meta" data-hq-policy-truncated="">
+                            {t('hq.policy.itemsTruncated', { limit: activePolicyLines.length })}
                           </div>
                         ) : null}
                         {!charterLoaded ? (

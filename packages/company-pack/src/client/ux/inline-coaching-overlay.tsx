@@ -154,7 +154,7 @@ function InlineCoachingOverlayBody({
       setSubmitting(false)
       close()
       let undoing = false
-      toastSource.notify(t('coaching.enactedToast', { role: roleDisplay }), {
+      const toastSeq = toastSource.notify(t('coaching.enactedToast', { role: roleDisplay }), {
         tone: 'success',
         holdMs: 8000,
         ...(enactedSlug === null ? {} : {
@@ -164,7 +164,7 @@ function InlineCoachingOverlayBody({
             onClick: () => {
               if (undoing) return
               undoing = true
-              toastSource.dismiss()
+              toastSource.dismiss(toastSeq)
               void cultivationActions(sessionId).run(revokeLine(enactedSlug, enactedRole)).then((revoked) => {
                 if (revoked.ok) {
                   toastSource.notify(t('coaching.undoneToast'), 'success')

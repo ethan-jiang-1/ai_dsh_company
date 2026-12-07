@@ -284,6 +284,8 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                                 return
                               }
                               if (event.key === 'Enter') {
+                                // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
+                                if (event.nativeEvent.isComposing || event.keyCode === 229) return
                                 event.preventDefault()
                                 void confirmReject(record.id)
                               }

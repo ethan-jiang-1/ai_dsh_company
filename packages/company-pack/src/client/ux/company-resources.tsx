@@ -7,7 +7,7 @@
  * 从而保持右栏引导页清爽 2 静态页签（作战室 / 档案室），且同 URI 重复打开由 DSH 原生去重聚焦与 `keepMounted` 保活。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Button,
   MarkdownText,
@@ -311,6 +311,7 @@ export interface MotionDossierInjected {
   readonly readDraftPreview?: ((sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | null>) | undefined
   readonly requestRevision?: ((sessionId: SessionId, prompt: string) => void) | undefined
   readonly onCopyBrief?: ((text: string) => Promise<void> | void) | undefined
+  readonly reloadResource?: ((address: string, signal: AbortSignal) => Promise<ResourceSnapshot<CompanyMotionResourceData>>) | undefined
 }
 
 export type MotionDossierTabProps =
@@ -339,49 +340,94 @@ export function MotionDossierTab({
   readDraftPreview,
   requestRevision,
   onCopyBrief,
+  reloadResource,
   t,
 }: MotionDossierTabProps): ReactNode {
   const info = useTabInfo()
   const address = info.tab.contentId
-  const snap = useResource<'company-motion'>(address)
+  const baseSnap = useResource<'company-motion'>(address)
+  const [refreshedSnap, setRefreshedSnap] = useState<{
+    readonly address: string
+    readonly snap: ResourceSnapshot<CompanyMotionResourceData>
+  } | null>(null)
+  const [refreshTick, setRefreshTick] = useState(0)
   const labels = useMemo(() => companyMarkdownLabels(t), [t])
   const [runningCheck, setRunningCheck] = useState<MotionCheckKind | 'all' | null>(null)
   const [checkState, setCheckState] = useState<{ readonly kind: MotionCheckKind; readonly outcome: MotionCheckOutcome } | null>(null)
   const [unifiedChecks, setUnifiedChecks] = useState<readonly UnifiedCheckItem[] | null>(null)
-  const [activeDoc, setActiveDoc] = useState<'final' | CompanyMotionDraftEntry>('final')
+  const [selectedDoc, setSelectedDoc] = useState<'final' | CompanyMotionDraftEntry | null>(null)
   const [draftCache, setDraftCache] = useState<Readonly<Record<string, string | null>>>({})
   const [loadingDraftPath, setLoadingDraftPath] = useState<string | null>(null)
   const [activeCitation, setActiveCitation] = useState<MotionDraftCitation | null>(null)
   const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied' | 'failed'>('idle')
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const refreshAbortRef = useRef<AbortController | null>(null)
+  const draftCacheRef = useRef<Readonly<Record<string, string | null>>>({})
+  const failedDraftPathsRef = useRef<Set<string>>(new Set())
   const runSeqRef = useRef(0)
   const mountedRef = useRef(true)
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      refreshAbortRef.current?.abort()
       if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
     }
   }, [])
   useEffect(() => {
     runSeqRef.current += 1
+    refreshAbortRef.current?.abort()
+    refreshAbortRef.current = null
     if (copyTimerRef.current !== null) {
       clearTimeout(copyTimerRef.current)
       copyTimerRef.current = null
     }
+    draftCacheRef.current = {}
+    failedDraftPathsRef.current.clear()
+    setRefreshedSnap(null)
     setRunningCheck(null)
     setCheckState(null)
     setUnifiedChecks(null)
-    setActiveDoc('final')
+    setSelectedDoc(null)
     setDraftCache({})
     setLoadingDraftPath(null)
     setActiveCitation(null)
     setCopyFeedback('idle')
   }, [address])
 
+  const handleRefresh = useCallback(() => {
+    refreshAbortRef.current?.abort()
+    const controller = new AbortController()
+    refreshAbortRef.current = controller
+    draftCacheRef.current = {}
+    failedDraftPathsRef.current.clear()
+    setDraftCache({})
+    setLoadingDraftPath(null)
+    setRefreshTick(v => v + 1)
+    if (typeof reloadResource === 'function') {
+      void reloadResource(address, controller.signal)
+        .then((nextSnap) => {
+          if (controller.signal.aborted || !mountedRef.current) return
+          setRefreshedSnap({ address, snap: nextSnap })
+        })
+        .catch(() => {
+          // intentional-fallback: manual refresh failure preserves last live dossier snapshot.
+        })
+    }
+  }, [address, reloadResource])
+
+  useEffect(() => info.tab.actions?.bindCommands?.({ refresh: handleRefresh }), [info.tab.actions, handleRefresh])
+
+  const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
   const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
     ? undefined
     : snap.value
+  const activeDoc: 'final' | CompanyMotionDraftEntry = selectedDoc !== null
+    ? selectedDoc
+    : (data !== undefined && data.finalPath === null && data.finalPreview === null && data.drafts.length > 0
+        ? data.drafts[0]!
+        : 'final')
+  const activeDocPath = activeDoc === 'final' ? null : activeDoc.path
   const ceoDraftEntry = useMemo(
     () => data?.drafts.find(entry => entry.name.toLowerCase() === 'ceo.md'),
     [data],
@@ -402,48 +448,60 @@ export function MotionDossierTab({
 
   useEffect(() => {
     if (data == null || ceoDraftEntry === undefined || typeof readDraftPreview !== 'function') return
-    if (ceoDraftEntry.path in draftCache) return
+    if (ceoDraftEntry.path === activeDocPath) return
+    if (ceoDraftEntry.path in draftCacheRef.current || failedDraftPathsRef.current.has(ceoDraftEntry.path)) return
     const controller = new AbortController()
     const targetPath = ceoDraftEntry.path
     void readDraftPreview(data.sessionId, targetPath, controller.signal)
       .then((text) => {
         if (controller.signal.aborted || !mountedRef.current) return
-        setDraftCache(prev => (targetPath in prev ? prev : { ...prev, [targetPath]: text }))
+        if (text === null) {
+          failedDraftPathsRef.current.add(targetPath)
+        }
+        draftCacheRef.current = targetPath in draftCacheRef.current
+          ? draftCacheRef.current
+          : { ...draftCacheRef.current, [targetPath]: text }
+        setDraftCache(draftCacheRef.current)
       })
       .catch(() => {
-        // intentional-fallback: ceo.md 缺料扫描可选，不可读时不阻塞卷宗。
+        // intentional-fallback: ceo.md 缺料扫描可选，失败后记入 ref 避免重复重发。
+        if (!controller.signal.aborted) failedDraftPathsRef.current.add(targetPath)
       })
     return () => { controller.abort() }
-  }, [ceoDraftEntry, data, draftCache, readDraftPreview])
+  }, [ceoDraftEntry, activeDocPath, data, readDraftPreview, refreshTick])
 
   useEffect(() => {
-    if (data == null || activeDoc === 'final' || typeof readDraftPreview !== 'function') {
+    if (data == null || activeDocPath === null || typeof readDraftPreview !== 'function') {
       setLoadingDraftPath(null)
       return
     }
-    if (activeDoc.path in draftCache) {
+    if (activeDocPath in draftCacheRef.current || failedDraftPathsRef.current.has(activeDocPath)) {
       setLoadingDraftPath(null)
       return
     }
     const controller = new AbortController()
-    const targetPath = activeDoc.path
+    const targetPath = activeDocPath
     setLoadingDraftPath(targetPath)
     void readDraftPreview(data.sessionId, targetPath, controller.signal)
       .then((text) => {
         if (controller.signal.aborted || !mountedRef.current) return
-        setDraftCache(prev => ({ ...prev, [targetPath]: text }))
+        if (text === null) failedDraftPathsRef.current.add(targetPath)
+        draftCacheRef.current = { ...draftCacheRef.current, [targetPath]: text }
+        setDraftCache(draftCacheRef.current)
       })
       .catch(() => {
         // intentional-fallback: 草稿暂不可读时标空并在阅卷区给出柔和空态提示。
         if (!controller.signal.aborted && mountedRef.current) {
-          setDraftCache(prev => ({ ...prev, [targetPath]: null }))
+          failedDraftPathsRef.current.add(targetPath)
+          draftCacheRef.current = { ...draftCacheRef.current, [targetPath]: null }
+          setDraftCache(draftCacheRef.current)
         }
       })
       .finally(() => {
         if (!controller.signal.aborted && mountedRef.current) setLoadingDraftPath(null)
       })
     return () => { controller.abort() }
-  }, [activeDoc, data, draftCache, readDraftPreview])
+  }, [activeDocPath, data, readDraftPreview, refreshTick])
 
   if (snap.status === 'loading' || snap.status === 'none') {
     return (
@@ -548,7 +606,7 @@ export function MotionDossierTab({
   const handleSelectCitation = (citation: MotionDraftCitation): void => {
     const draft = data.drafts.find(d => d.path === citation.draftPath || d.name === citation.draftName)
     if (draft === undefined) return
-    setActiveDoc(draft)
+    setSelectedDoc(draft)
     setActiveCitation(citation)
   }
 
@@ -740,22 +798,27 @@ export function MotionDossierTab({
               <Button
                 size="sm"
                 variant={activeDoc === 'final' ? 'primary' : 'ghost'}
+                aria-pressed={activeDoc === 'final'}
                 data-motion-view-doc="final"
-                onClick={() => { setActiveDoc('final'); setActiveCitation(null) }}
+                onClick={() => { setSelectedDoc('final'); setActiveCitation(null) }}
               >
                 {t('resource.motion.finalTab')}
               </Button>
-              {data.drafts.map(draft => (
-                <Button
-                  key={`view:${draft.path}`}
-                  size="sm"
-                  variant={activeDoc !== 'final' && activeDoc.path === draft.path ? 'primary' : 'ghost'}
-                  data-motion-view-doc={draft.name}
-                  onClick={() => { setActiveDoc(draft); setActiveCitation(null) }}
-                >
-                  {draft.name}
-                </Button>
-              ))}
+              {data.drafts.map(draft => {
+                const isSelected = activeDoc !== 'final' && activeDoc.path === draft.path
+                return (
+                  <Button
+                    key={`view:${draft.path}`}
+                    size="sm"
+                    variant={isSelected ? 'primary' : 'ghost'}
+                    aria-pressed={isSelected}
+                    data-motion-view-doc={draft.name}
+                    onClick={() => { setSelectedDoc(draft); setActiveCitation(null) }}
+                  >
+                    {draft.name}
+                  </Button>
+                )
+              })}
             </div>
           ) : null}
           <div className="wk-resource-drafts">
@@ -805,7 +868,11 @@ export function MotionDossierTab({
         <section className="wk-resource-section" data-motion-draft-unavailable="">
           <div className="wk-meta">{t('resource.motion.draftUnavailable')}</div>
         </section>
-      ) : null}
+      ) : (
+        <section className="wk-resource-section" data-motion-preview-empty="">
+          <div className="wk-meta">{t('resource.motion.noPreviewYet')}</div>
+        </section>
+      )}
 
       <details className="wk-ops-details wk-dossier-tech-meta" data-motion-tech-meta="">
         <summary className="wk-ops-details-summary">{t('resource.motion.techMetaSummary')}</summary>
@@ -860,6 +927,7 @@ export interface RoleProfileInjected {
   readonly startRoleSession: (roleId: RoleId, sessionId?: SessionId) => void
   readonly openCultivation: (roleId?: RoleId) => void
   readonly openMotion: (sessionId: SessionId, slug: string) => void
+  readonly reloadResource?: ((address: string, signal: AbortSignal) => Promise<ResourceSnapshot<CompanyRoleResourceData>>) | undefined
 }
 
 export type RoleProfileTabProps =
@@ -883,11 +951,46 @@ export function RoleProfileTab({
   startRoleSession,
   openCultivation,
   openMotion,
+  reloadResource,
   t,
 }: RoleProfileTabProps): ReactNode {
   const info = useTabInfo()
   const address = info.tab.contentId
-  const snap = useResource<'company-role'>(address)
+  const baseSnap = useResource<'company-role'>(address)
+  const [refreshedSnap, setRefreshedSnap] = useState<{
+    readonly address: string
+    readonly snap: ResourceSnapshot<CompanyRoleResourceData>
+  } | null>(null)
+  const mountedRef = useRef(true)
+  const refreshAbortRef = useRef<AbortController | null>(null)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      refreshAbortRef.current?.abort()
+    }
+  }, [])
+  useEffect(() => {
+    refreshAbortRef.current?.abort()
+    refreshAbortRef.current = null
+    setRefreshedSnap(null)
+  }, [address])
+  const handleRefresh = useCallback(() => {
+    if (typeof reloadResource !== 'function') return
+    refreshAbortRef.current?.abort()
+    const controller = new AbortController()
+    refreshAbortRef.current = controller
+    void reloadResource(address, controller.signal)
+      .then((nextSnap) => {
+        if (controller.signal.aborted || !mountedRef.current) return
+        setRefreshedSnap({ address, snap: nextSnap })
+      })
+      .catch(() => {
+        // intentional-fallback: manual refresh failure preserves last live role snapshot.
+      })
+  }, [address, reloadResource])
+  useEffect(() => info.tab.actions?.bindCommands?.({ refresh: handleRefresh }), [info.tab.actions, handleRefresh])
+  const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
   const target = parseCompanyRoleTarget(address)
   const roleId = snap.value?.roleId ?? target?.roleId ?? null
   // BUG-547：按 provider 真正读台账的会话打开动议，而不是右栏宿主会话（跨盘/standard 时会找不到）。
@@ -1122,24 +1225,33 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       scoped.sidebarRight.openResource(companyMotionAddress(sessionId, slug))
     }
 
-    scoped.effect(() => scoped.resources.register({
-      protocol: COMPANY_MOTION_PROTOCOL,
-      async *open(address, { signal }) {
-        const parsed = parseCompanyMotionAddress(address)
-        if (parsed === null) {
-          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
-          return
-        }
-        const catalogRead = await deps.readCatalog(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via catalogFailed warning */ null)
-        const ledgerRead = await deps.readLedger(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via ledgerFailed warning */ null)
-        if (signal.aborted) return
+    const toSnapshot = <T,>(
+      frame: { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: ResourceFailure },
+    ): ResourceSnapshot<T> => (
+      frame.ok
+        ? { status: 'live', value: frame.value, failure: undefined }
+        : { status: 'failed', value: undefined, failure: frame.error }
+    )
 
-        const catalogFailed = catalogRead === null || !catalogRead.ok
-        const ledgerFailed = ledgerRead === null || !ledgerRead.ok
-        if (catalogFailed && ledgerFailed) {
-          yield { ok: false, error: makeResourceFailure(t('resource.motion.unreadable'), 'resource.motion.unreadable') }
-          return
-        }
+    const loadMotionFrame = async (
+      address: string,
+      signal: AbortSignal,
+    ): Promise<{ readonly ok: true; readonly value: CompanyMotionResourceData } | { readonly ok: false; readonly error: ResourceFailure }> => {
+      const parsed = parseCompanyMotionAddress(address)
+      if (parsed === null) {
+        return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
+      }
+      const catalogRead = await deps.readCatalog(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via catalogFailed warning */ null)
+      const ledgerRead = await deps.readLedger(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via ledgerFailed warning */ null)
+      if (signal.aborted) {
+        return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
+      }
+
+      const catalogFailed = catalogRead === null || !catalogRead.ok
+      const ledgerFailed = ledgerRead === null || !ledgerRead.ok
+      if (catalogFailed && ledgerFailed) {
+        return { ok: false, error: makeResourceFailure(t('resource.motion.unreadable'), 'resource.motion.unreadable') }
+      }
 
         const warningTokens: ResourceWarningToken[] = []
         if (catalogFailed) warningTokens.push({ key: 'deliverables.unreadable' })
@@ -1225,14 +1337,15 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         const finalPreview = finalPath === null
           ? null
           : await deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
-        if (signal.aborted) return
-
-        if (catEntry === null && ledgerRow === null && drafts.length === 0 && finalPreview === null) {
-          yield { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
-          return
+        if (signal.aborted) {
+          return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
         }
 
-        yield {
+        if (catEntry === null && ledgerRow === null && drafts.length === 0 && finalPreview === null) {
+          return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
+        }
+
+        return {
           ok: true,
           value: {
             sessionId: parsed.sessionId,
@@ -1254,17 +1367,16 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
             ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
           },
         }
-      },
-    }), 'company-pack: company-motion resource provider')
+    }
 
-    scoped.effect(() => scoped.resources.register({
-      protocol: COMPANY_ROLE_PROTOCOL,
-      async *open(address, { signal }) {
-        const target = parseCompanyRoleTarget(address)
-        if (target === null) {
-          yield { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
-          return
-        }
+    const loadRoleFrame = async (
+      address: string,
+      signal: AbortSignal,
+    ): Promise<{ readonly ok: true; readonly value: CompanyRoleResourceData } | { readonly ok: false; readonly error: ResourceFailure }> => {
+      const target = parseCompanyRoleTarget(address)
+      if (target === null) {
+        return { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
+      }
         const { roleId } = target
         let recentMotions: readonly CompanyRoleRecentMotion[] = []
         const warningTokens: ResourceWarningToken[] = []
@@ -1309,8 +1421,10 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
             }
           }
         }
-        if (signal.aborted) return
-        yield {
+        if (signal.aborted) {
+          return { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
+        }
+        return {
           ok: true,
           value: {
             roleId,
@@ -1320,6 +1434,21 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
             ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
           },
         }
+    }
+
+    scoped.effect(() => scoped.resources.register({
+      protocol: COMPANY_MOTION_PROTOCOL,
+      async *open(address, { signal }) {
+        const frame = await loadMotionFrame(address, signal)
+        if (!signal.aborted) yield frame
+      },
+    }), 'company-pack: company-motion resource provider')
+
+    scoped.effect(() => scoped.resources.register({
+      protocol: COMPANY_ROLE_PROTOCOL,
+      async *open(address, { signal }) {
+        const frame = await loadRoleFrame(address, signal)
+        if (!signal.aborted) yield frame
       },
     }), 'company-pack: company-role resource provider')
 
@@ -1354,6 +1483,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           openCultivation: deps.openCultivation,
           runCheck: deps.runCheck,
           readDraftPreview: deps.readFilePreview,
+          reloadResource: async (addr, signal) => toSnapshot(await loadMotionFrame(addr, signal)),
           ...(deps.requestRevision === undefined ? {} : { requestRevision: deps.requestRevision }),
         }),
       }, MotionDossierTab),
@@ -1365,6 +1495,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
           startRoleSession: deps.startRoleSession,
           openCultivation: (roleId?: RoleId) => { deps.openCultivation(roleId === undefined ? undefined : { roleId }) },
           openMotion,
+          reloadResource: async (addr, signal) => toSnapshot(await loadRoleFrame(addr, signal)),
         }),
       }, RoleProfileTab),
     ])

@@ -3092,4 +3092,59 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       host.remove()
     }
   })
+
+  // 负例留证 2026-12-07：BUG-628 —— CompanyHqPage 混用 policyRes.eof===false 与 parsedPolicy.truncated ⇒ 仅 26 条红线（<40 行 eof=true）却误报「前 500 行被截断」红；拆分文件行数截断与条目上限提示后绿。BUG-628
+  it('BUG-628：policy-lines 超 24 条但 eof=true 时只报条目上限，绝不误报前 500 行截断', async () => {
+    const hqStore = createHqSectionStore()
+    hqStore.select('strategy')
+    const startupStore = createStartupStore()
+    const sessionsState = {
+      byId: { 'lead-a': { id: 'lead-a' as SessionId, origin: 'human', cwd: '/tmp/ws-policy', updatedAt: 100, retainedBy: { mainView: 1 } } },
+      projectionsBySession: { 'lead-a': { values: { agentPreset: 'ceo' } } },
+    }
+    const linesText = Array.from({ length: 26 }, (_, idx) => `- **红线 ${String(idx + 1)}**：毛利不低于 ${String(25 + (idx % 5))}%`).join('\n')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: (sel: (v: typeof sessionsState) => unknown) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          readCompanyDoc: async () => ({ ok: true as const, text: '# Charter\n- company: Demo', eof: true }),
+          readPolicyLines: async () => ({ ok: true as const, text: linesText, eof: true }),
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          SessionProvider: passthroughSessionProvider,
+          renderSlot: () => null,
+        })))
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      const policyCard = host.querySelector('[data-hq-policy-lines-card]')
+      const truncatedBanner = policyCard?.querySelector('[data-hq-policy-truncated]')?.textContent ?? ''
+      expect(truncatedBanner).not.toBe('')
+      expect(truncatedBanner).not.toContain('500')
+      expect(truncatedBanner).toContain('24')
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

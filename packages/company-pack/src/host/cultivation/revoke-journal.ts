@@ -34,8 +34,8 @@ export type RecoverRevokeResult =
   | { readonly status: 'none' }
   | { readonly status: 'rolled-back'; readonly count: number }
   | { readonly status: 'completed'; readonly count: number }
-  | { readonly status: 'conflict'; readonly problem: string }
-  | { readonly status: 'error'; readonly problem: string }
+  | { readonly status: 'conflict'; readonly problem: string; readonly problemEn: string }
+  | { readonly status: 'error'; readonly problem: string; readonly problemEn: string }
 
 export const pendingRevokePath = (companyRoot: string): string => join(companyRoot, RUN_BUNDLE_PATHS.cultivation, '.pending-revoke.json')
 
@@ -92,34 +92,62 @@ export function recoverPendingRevoke(
   const pending = readPendingRevoke(companyRoot)
   if (pending === null) {
     return existsSync(pendingRevokePath(companyRoot))
-      ? { status: 'conflict', problem: 'revoke 恢复日志损坏，未自动处理' }
+      ? {
+          status: 'conflict',
+          problem: 'revoke 恢复日志损坏，未自动处理',
+          problemEn: 'the pending revoke recovery journal is corrupted and was left untouched',
+        }
       : { status: 'none' }
   }
-  if (!existsSync(methodRoot)) return { status: 'conflict', problem: `方法层根不存在：${methodRoot}` }
+  if (!existsSync(methodRoot)) {
+    return {
+      status: 'conflict',
+      problem: `方法层根不存在：${methodRoot}`,
+      problemEn: `method layer root does not exist: ${methodRoot}`,
+    }
+  }
   const recordsDir = join(companyRoot, RUN_BUNDLE_PATHS.records)
   try {
     const methodExists = storage.readMethod(methodRoot, pending.role, pending.slug) !== null
     let changed = 0
     for (const record of pending.records) {
       const target = applyRecordUpdates(record.text, { revokedAt: pending.revokedAt })
-      if (target === null) return { status: 'conflict', problem: `记录 ${record.id} 的旧全文没有 frontmatter` }
+      if (target === null) {
+        return {
+          status: 'conflict',
+          problem: `记录 ${record.id} 的旧全文没有 frontmatter`,
+          problemEn: `previous text of record ${record.id} lacks frontmatter`,
+        }
+      }
       const current = storage.readRecord(recordsDir, record.id)
       if (current === null) continue
       const isOld = current.text === record.text
       const isTarget = current.text === target
       if (!isOld && !isTarget) {
-        return { status: 'conflict', problem: `记录 ${record.id} 已被外部改动（既不是旧全文也不是目标全文），未动` }
+        return {
+          status: 'conflict',
+          problem: `记录 ${record.id} 已被外部改动（既不是旧全文也不是目标全文），未动`,
+          problemEn: `record ${record.id} was modified externally and was left untouched`,
+        }
       }
       if (methodExists) {
         if (isTarget) {
           if (!storage.restoreRecord(recordsDir, record.id, record.text)) {
-            return { status: 'error', problem: `记录 ${record.id} 回滚失败` }
+            return {
+              status: 'error',
+              problem: `记录 ${record.id} 回滚失败`,
+              problemEn: `failed to roll back record ${record.id}`,
+            }
           }
           changed += 1
         }
       } else if (isOld) {
         if (!storage.updateRecord(recordsDir, record.id, { revokedAt: pending.revokedAt }, record.text)) {
-          return { status: 'conflict', problem: `记录 ${record.id} 在恢复时被改动` }
+          return {
+            status: 'conflict',
+            problem: `记录 ${record.id} 在恢复时被改动`,
+            problemEn: `record ${record.id} changed concurrently during recovery`,
+          }
         }
         changed += 1
       }
@@ -129,6 +157,10 @@ export function recoverPendingRevoke(
       ? { status: 'rolled-back', count: changed }
       : { status: 'completed', count: changed }
   } catch (error) {
-    return { status: 'error', problem: (error as Error).message }
+    const problem = error instanceof Error ? error.message : String(error)
+    const problemEn = error instanceof Error && 'messageEn' in error && typeof error.messageEn === 'string'
+      ? error.messageEn
+      : problem
+    return { status: 'error', problem, problemEn }
   }
 }

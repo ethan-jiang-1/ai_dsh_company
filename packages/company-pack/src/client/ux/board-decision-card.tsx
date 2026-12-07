@@ -9,7 +9,7 @@
  *   ② 核心指标/红线对照条（`tabular-nums`）；③ 2–3 列高管并列分歧立场（保留反对意见不抹平）；
  *   ④ 可执行备选方案 + 原生 `custom` 附条件批示 + 原生 `takeTime`（「再想想」）。
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -279,10 +279,12 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   const [holdingLocal, setHoldingLocal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [showUnansweredHint, setShowUnansweredHint] = useState(false)
   const [drafts, setDrafts] = useState<readonly QuestionDraft[]>(
     () => initialPersisted?.drafts ?? buildInitialDrafts(questions, matched.review),
   )
   const [, bumpSnap] = useState(0)
+  const cardRef = useRef<HTMLDivElement | null>(null)
   const waitingRef = useRef(false)
   const sentViaRef = useRef<'waterfall' | null>(null)
   const activeRef = useRef(true)
@@ -304,12 +306,39 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     return matched.subscribe(() => { bumpSnap(v => v + 1) })
   }, [matched])
 
-  // 展开审阅期间保活焦点（对齐上游 QuestionComposer holdFocus/releaseFocus），最小化或卸载时释放。
+  // 仅当卡片真持焦（onFocusCapture）才暂停倒计时；切出卡片、失窗、切隐标签、收起或卸载时立即 releaseFocus（对齐上游 QuestionComposer，BUG-625）。
   useEffect(() => {
-    if (isReadOnly || minimized) return
-    matched.holdFocus?.()
-    return () => { matched.releaseFocus?.() }
+    if (isReadOnly) return
+    const release = (): void => { matched.releaseFocus?.() }
+    const refocus = (): void => {
+      if (minimized) return
+      if (cardRef.current?.contains(document.activeElement) === true) matched.holdFocus?.()
+    }
+    const visibilityChanged = (): void => {
+      if (document.hidden) release()
+      else refocus()
+    }
+    if (minimized) release()
+    window.addEventListener('blur', release)
+    window.addEventListener('focus', refocus)
+    document.addEventListener('visibilitychange', visibilityChanged)
+    return () => {
+      release()
+      window.removeEventListener('blur', release)
+      window.removeEventListener('focus', refocus)
+      document.removeEventListener('visibilitychange', visibilityChanged)
+    }
   }, [isReadOnly, matched, minimized])
+
+  const handleFocusCapture = (event: FocusEvent<HTMLDivElement>): void => {
+    if (isReadOnly || minimized) return
+    if (!event.currentTarget.contains(event.relatedTarget)) matched.holdFocus?.()
+  }
+
+  const handleBlurCapture = (event: FocusEvent<HTMLDivElement>): void => {
+    if (isReadOnly) return
+    if (!event.currentTarget.contains(event.relatedTarget)) matched.releaseFocus?.()
+  }
 
   const safeIndex = Math.min(index, Math.max(0, questions.length - 1))
   const currentQuestion = questions[safeIndex]!
@@ -382,6 +411,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
 
   const handleDismiss = async (): Promise<void> => {
     if (matched.dismiss === undefined) return
+    if (!isReadOnly && (waitingRef.current || submitting)) return
     if (isReadOnly || matched.dismissal === 'hide') {
       try {
         await matched.dismiss()
@@ -390,7 +420,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       }
       return
     }
-    if (waitingRef.current || submitting || !canSubmit) return
+    if (!canSubmit) return
     waitingRef.current = true
     setSubmitting(true)
     setErrorMessage(null)
@@ -408,10 +438,16 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     }
   }
 
-  const allAnswered = drafts.every(d => d.selected.length > 0 || d.custom.trim() !== '')
+  const answeredCount = drafts.filter(d => d.selected.length > 0 || d.custom.trim() !== '').length
+  const allAnswered = answeredCount === drafts.length
 
   const handleSubmit = async (): Promise<void> => {
-    if (waitingRef.current || submitting || isReadOnly || !canSubmit || !allAnswered) return
+    if (waitingRef.current || submitting || isReadOnly || !canSubmit) return
+    if (!allAnswered) {
+      setShowUnansweredHint(true)
+      return
+    }
+    setShowUnansweredHint(false)
     waitingRef.current = true
     setSubmitting(true)
     setErrorMessage(null)
@@ -428,7 +464,10 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     sentViaRef.current = channel === 'waterfall' ? 'waterfall' : null
     try {
       await matched.answer({ answers })
-      clearPersistedBoardDraft(matched.key)
+      // BUG-625：waterfall 提交后仅 sent，须等待 liveSnap.closed === true（L351）再清草稿，否则超时转 continued 会丢失选型与附条件批示。
+      if (channel !== 'waterfall') {
+        clearPersistedBoardDraft(matched.key)
+      }
       if (!activeRef.current) return
       // 对齐上游 QuestionComposer：timed 超时续行（channel === 'rpc'）提交后不会自动退场，须显式 dismiss 交还输入框。
       if (channel === 'rpc') {
@@ -489,7 +528,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
             <Button
               size="sm"
               variant="ghost"
-              disabled={!isReadOnly && matched.dismissal !== 'hide' && (submitting || !canSubmit)}
+              disabled={!isReadOnly && (submitting || (matched.dismissal !== 'hide' && !canSubmit))}
               data-board-decision-dismiss=""
               onClick={() => { void handleDismiss() }}
             >
@@ -505,6 +544,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
 
   return (
     <div
+      ref={cardRef}
       className="wk-decision-desk"
       role="group"
       aria-label={titleText}
@@ -512,6 +552,8 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       data-company-board-decision=""
       data-board-decision-minimized="false"
       data-question-key={matched.key}
+      onFocusCapture={handleFocusCapture}
+      onBlurCapture={handleBlurCapture}
     >
       <div className="wk-decision-head">
         <div className="wk-decision-head-left">
@@ -519,8 +561,12 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           <Tag tone={isReadOnly ? 'neutral' : 'warning'}>
             {isReadOnly ? t('boardDecision.reviewTag') : t('boardDecision.pendingTag')}
           </Tag>
-          {holding ? (
+          {liveSnap?.state === 'continued' ? (
+            <Tag tone="info">{t('boardDecision.continuedTag')}</Tag>
+          ) : holding ? (
             <Tag tone="info">{t('boardDecision.holdingTag')}</Tag>
+          ) : liveSnap?.waitState === 'focused' ? (
+            <Tag tone="neutral">{t('boardDecision.pausedTag')}</Tag>
           ) : countdownActive && countdownSec !== undefined ? (
             <span className="wk-meta wk-tabular" data-board-decision-countdown="">{`${String(countdownSec)}s`}</span>
           ) : null}
@@ -550,7 +596,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
             <Button
               size="sm"
               variant="ghost"
-              disabled={!isReadOnly && matched.dismissal !== 'hide' && (submitting || !canSubmit)}
+              disabled={!isReadOnly && (submitting || (matched.dismissal !== 'hide' && !canSubmit))}
               data-board-decision-dismiss=""
               onClick={() => { void handleDismiss() }}
             >
@@ -677,6 +723,9 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
               {t('boardDecision.prevQuestion')}
             </Button>
             <span className="wk-meta wk-tabular">{`${String(safeIndex + 1)} / ${String(questions.length)}`}</span>
+            <span className="wk-meta wk-tabular" data-board-decision-progress="">
+              {t('boardDecision.batchProgress', { answered: answeredCount, total: questions.length })}
+            </span>
             <Button
               size="sm"
               variant="ghost"
@@ -685,6 +734,9 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
             >
               {t('boardDecision.nextQuestion')}
             </Button>
+            {(!isReadOnly && !allAnswered) || showUnansweredHint ? (
+              <span className="wk-decision-hint" data-board-decision-unanswered-hint="">{t('boardDecision.unansweredHint')}</span>
+            ) : null}
           </div>
         ) : (
           <span className="wk-decision-hint">

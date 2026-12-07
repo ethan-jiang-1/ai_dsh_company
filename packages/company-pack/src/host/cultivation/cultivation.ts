@@ -345,7 +345,7 @@ function unsafeCultivationErrorText(error: unknown, t: CultivationText): string 
   if (error instanceof UnsafeCultivationPathError) {
     return t(
       `培养记录目录不是安全目录（文件/symlink）：${error.message}；请修复后重试。`,
-      `The cultivation records directory is not a safe directory (file/symlink): ${error.message}; fix it and retry.`,
+      `The cultivation records directory is not a safe directory (file/symlink): ${error.messageEn}; fix it and retry.`,
     )
   }
   if (error instanceof UnsafeCompanyPathError) {
@@ -766,7 +766,7 @@ async function commandRevoke(command: CultivationCommandContext, tokens: readonl
   if (!SLUG_RE.test(slug)) return invalidSlugError(slug, t)
   const recovered = recoverPendingRevoke(root, config.cultivationRoot, storage)
   if (recovered.status === 'conflict' || recovered.status === 'error') {
-    return { kind: 'error', text: t(`有一笔未完成的 revoke 需要先处理（${recovered.problem}）；日志在 cultivation/.pending-revoke.json。`, `An unfinished revoke must be handled first (${recovered.problem}); the journal is at cultivation/.pending-revoke.json.`) }
+    return { kind: 'error', text: t(`有一笔未完成的 revoke 需要先处理（${recovered.problem}）；日志在 cultivation/.pending-revoke.json。`, `An unfinished revoke must be handled first (${recovered.problemEn}); the journal is at cultivation/.pending-revoke.json.`) }
   }
   let records: readonly CultivationRecord[]
   try {

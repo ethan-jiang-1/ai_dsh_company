@@ -31,8 +31,8 @@ export interface CompanyToastState {
 
 export interface CompanyToastSource {
   readonly store: ObservableSnapshot<CompanyToastState | null>
-  readonly notify: (text: string, toneOrOptions?: 'success' | CompanyToastOptions) => void
-  readonly dismiss: () => void
+  readonly notify: (text: string, toneOrOptions?: 'success' | CompanyToastOptions) => number
+  readonly dismiss: (expectedSeq?: number) => void
 }
 
 /** 创建公司全局通知仓；使用 `.set()` 更新状态（DSH SnapshotStore 契约）。 */
@@ -43,18 +43,21 @@ export function createCompanyToastSource(): CompanyToastSource {
     store,
     notify(text, toneOrOptions) {
       seq += 1
+      const currentSeq = seq
       const opts: CompanyToastOptions = typeof toneOrOptions === 'string'
         ? { tone: toneOrOptions }
         : (toneOrOptions ?? {})
       store.set({
-        seq,
+        seq: currentSeq,
         text,
         ...(opts.tone === undefined ? {} : { tone: opts.tone }),
         ...(opts.holdMs === undefined ? {} : { holdMs: opts.holdMs }),
         ...(Array.isArray(opts.actions) && opts.actions.length > 0 ? { actions: opts.actions } : {}),
       })
+      return currentSeq
     },
-    dismiss() {
+    dismiss(expectedSeq?: number) {
+      if (expectedSeq !== undefined && store.getSnapshot()?.seq !== expectedSeq) return
       store.set(null)
     },
   }
@@ -62,7 +65,7 @@ export function createCompanyToastSource(): CompanyToastSource {
 
 export interface CompanyToastInjected {
   readonly hooks: { readonly toastState: ObservableSnapshot<CompanyToastState | null> }
-  readonly dismiss: () => void
+  readonly dismiss: (expectedSeq?: number) => void
 }
 
 export type CompanyToastOverlayProps =
@@ -74,15 +77,16 @@ export type CompanyToastOverlayProps =
 export function CompanyToastOverlay({ useToastState, dismiss }: CompanyToastOverlayProps): ReactNode {
   const current = useToastState((state: CompanyToastState | null) => state)
   if (current === null) return null
+  const seq = current.seq
   return (
     <div data-company-toast-host="">
       <Toast
-        key={`company-toast-${String(current.seq)}`}
+        key={`company-toast-${String(seq)}`}
         text={current.text}
         {...(current.tone === undefined ? {} : { tone: current.tone })}
         {...(current.holdMs === undefined ? {} : { holdMs: current.holdMs })}
         {...(current.actions === undefined ? {} : { actions: current.actions as { label: string; prefix?: string; onClick: () => void }[] })}
-        onDone={dismiss}
+        onDone={() => { dismiss(seq) }}
       />
     </div>
   )

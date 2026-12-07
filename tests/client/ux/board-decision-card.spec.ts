@@ -434,7 +434,10 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       }], callId)
       pending.attachWaterfall({
         deadline: Date.now() + 60_000,
-        resolve: (ans) => { submitted.push(ans) },
+        resolve: (ans) => {
+          submitted.push(ans)
+          pending.close()
+        },
         reject: vi.fn(),
         delegate: vi.fn(),
       })
@@ -534,6 +537,139 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       pReview?.close()
       ref.release()
       await rt.dispose()
+      window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
+    }
+  })
+
+  // 负例留证 2026-12-07：BUG-625 —— BoardDecisionCard 挂载无条件 holdFocus 冻结倒计时、waterfall 早清草稿、dismissal=hide 允许提交中关闭且多题批缺进度提示红；改为真聚焦才 holdFocus、closed 才清草稿、提交中禁闭并显示进度后绿。BUG-625
+  it('BUG-625：按真聚焦持放倒计时、waterfall 转 continued 保留草稿、提交中禁隐且多题显进度', async () => {
+    window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
+    const listeners = new Set<() => void>()
+    let currentSnap: {
+      channel: 'waterfall' | 'rpc' | 'none'
+      state: 'asking' | 'continued'
+      waitState: 'counting' | 'focused' | 'waiting'
+      closed: boolean
+      countdown?: { remainingMs: number }
+    } = {
+      channel: 'waterfall',
+      state: 'asking',
+      waitState: 'counting',
+      closed: false,
+      countdown: { remainingMs: 118_000 },
+    }
+    const holdFocus = vi.fn(() => {
+      currentSnap = { ...currentSnap, waitState: 'focused' }
+      for (const fn of listeners) fn()
+    })
+    const releaseFocus = vi.fn(() => {
+      currentSnap = { ...currentSnap, waitState: 'counting' }
+      for (const fn of listeners) fn()
+    })
+    let resolveAnswer!: () => void
+    const answer = vi.fn(async () => new Promise<void>(r => { resolveAnswer = r }))
+    const dismiss = vi.fn(async () => {})
+    const pending: BoardDecisionPendingInteraction = {
+      kind: 'question',
+      key: 'question:s-bd:call-625',
+      questions: [
+        {
+          id: 'q-1',
+          header: 'Q1 Pricing',
+          question: 'Pick pricing option',
+          options: [{ label: 'Plan A' }, { label: 'Plan B' }],
+        },
+        {
+          id: 'q-2',
+          header: 'Q2 Rollout',
+          question: 'Pick rollout phase',
+          options: [{ label: 'Phase 1' }, { label: 'Phase 2' }],
+        },
+      ],
+      dismissal: 'hide',
+      answer,
+      dismiss,
+      holdFocus,
+      releaseFocus,
+      subscribe: (fn) => {
+        listeners.add(fn)
+        return () => { listeners.delete(fn) }
+      },
+      snapshot: () => currentSnap,
+    }
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(BoardDecisionCard, { matched: pending, t: makeT(zh) } as ComponentProps<typeof BoardDecisionCard>))
+      })
+      // 1) Mounting without focus MUST NOT call holdFocus()
+      expect(holdFocus).not.toHaveBeenCalled()
+      expect(host.querySelector('[data-board-decision-countdown]')?.textContent).toBe('118s')
+
+      // Focusing inside card triggers holdFocus() and displays paused countdown tag
+      const textarea = host.querySelector('[data-board-decision-custom]') as HTMLTextAreaElement
+      await act(async () => {
+        textarea.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null }))
+        textarea.dispatchEvent(new FocusEvent('focus', { bubbles: true }))
+      })
+      expect(holdFocus).toHaveBeenCalled()
+      expect(host.textContent).toContain(zh['boardDecision.pausedTag'])
+
+      // Minimizing releases focus instead of starting background countdown only on minimize
+      const minBtn = host.querySelector('[data-board-decision-minimize]') as HTMLButtonElement
+      await act(async () => { minBtn.click() })
+      expect(releaseFocus).toHaveBeenCalled()
+      const expBtn = host.querySelector('[data-board-decision-minimize]') as HTMLButtonElement
+      await act(async () => { expBtn.click() })
+
+      // 2) Answer only Q1 -> shows batch progress (1/2) & explicit unanswered hint while submit disabled
+      const planABtn = host.querySelector('.wk-decision-option-btn') as HTMLButtonElement
+      await act(async () => { planABtn.click() })
+      expect(host.querySelector('[data-board-decision-progress]')?.textContent).toContain('1/2')
+      expect(host.textContent).toContain(zh['boardDecision.unansweredHint'])
+      expect((host.querySelector('[data-board-decision-submit]') as HTMLButtonElement).disabled).toBe(true)
+
+      // Move to Q2 and answer it
+      const nextBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes(zh['boardDecision.nextQuestion']))!
+      await act(async () => { nextBtn.click() })
+      const phase1Btn = host.querySelector('.wk-decision-option-btn') as HTMLButtonElement
+      await act(async () => { phase1Btn.click() })
+
+      // 3) Submit via waterfall -> dismiss button MUST be disabled during in-flight submit under dismissal='hide'
+      const submitBtn = host.querySelector('[data-board-decision-submit]') as HTMLButtonElement
+      await act(async () => {
+        submitBtn.click()
+        await Promise.resolve()
+      })
+      const dismissBtn = host.querySelector('[data-board-decision-dismiss]') as HTMLButtonElement
+      expect(dismissBtn.disabled).toBe(true)
+      await act(async () => { dismissBtn.click() })
+      expect(dismiss).not.toHaveBeenCalled()
+
+      // Finish answer, then waterfall flips to continued -> localStorage draft MUST remain preserved!
+      await act(async () => {
+        resolveAnswer()
+        await Promise.resolve()
+      })
+      await act(async () => {
+        currentSnap = { ...currentSnap, channel: 'rpc', state: 'continued', waitState: 'counting' }
+        for (const fn of listeners) fn()
+      })
+      expect(window.localStorage.getItem('dsh.company.board-decision.drafts.v1')).toContain('Plan A')
+      expect(host.textContent).toContain(zh['boardDecision.continuedTag'])
+
+      // Only once closed===true settles should draft clear
+      await act(async () => {
+        currentSnap = { ...currentSnap, closed: true }
+        for (const fn of listeners) fn()
+      })
+      expect(window.localStorage.getItem('dsh.company.board-decision.drafts.v1')).toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
       window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
     }
   })

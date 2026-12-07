@@ -350,4 +350,11 @@ describe('recordInbox：自己提自己拒只进 mine（BUG-309）', () => {
     expect(inbox.processedForViewer.map(record => record.id)).toEqual(['20261122-000000-other'])
     expect(inbox.mine).toEqual([])
   })
+
+  // 负例留证 2026-12-07：BUG-629 —— SUBMITTED_RECORD_ID_RE 使用 \\S+ 在全角 `（` 前不断开 ⇒ 中文回执整句被吞进 ID 致 justSaved 高亮失效红；收紧正则捕获组后绿。BUG-629
+  it('BUG-629：extractSubmittedRecordId 从紧凑中文提交回执精确抽出记录 ID（不吞全角括号后缀）', async () => {
+    const { extractSubmittedRecordId } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts')
+    expect(extractSubmittedRecordId('已提交培养记录 20261207-050214-ab12（纠正，待你采纳）。培养页可查收件箱。')).toBe('20261207-050214-ab12')
+    expect(extractSubmittedRecordId('Submitted cultivation record 20261207-050214-cd34 (correction). Check Inbox.')).toBe('20261207-050214-cd34')
+  })
 })

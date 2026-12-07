@@ -724,4 +724,47 @@ describe('StrategyButton', () => {
     expect(load).toHaveBeenCalledOnce()
     expect(host.querySelector('button.wk-strategy-button')).not.toBeNull()
   })
+
+  // 负例留证 2026-12-07：BUG-628 —— STARTUP_OPTION_LABELS 漏掉默认交付模式 productized ⇒ 策略下拉、胶囊与 Tooltip 直接裸露英文机器词红；补齐双语人话映射后绿。BUG-628
+  it('BUG-628：formatStartupOptionLabel 与 StrategyButton 将默认 deliveryMode productized 本地化为人话', () => {
+    const tZh = translator(zh)
+    const tEn = translator(en)
+    expect(formatStartupOptionLabel('productized', tZh)).not.toBe('productized')
+    expect(formatStartupOptionLabel('productized', tEn)).not.toBe('productized')
+
+    const store = createStartupStore({
+      loaded: true,
+      settings: { ...EMPTY_STARTUP_SETTINGS, deliveryMode: 'productized' },
+      options: {
+        ...EMPTY_STARTUP_OPTIONS,
+        productTypes: ['business-software'],
+        deliveryModes: ['productized', 'project-services'],
+      },
+    })
+    type StrategySessionsState = Parameters<Parameters<NonNullable<Parameters<typeof StrategyButton>[0]['useSessions']>>[0]>[0]
+    const sid = 's-prod' as Parameters<typeof StrategyButton>[0]['sessionId']
+    const sessState: Partial<StrategySessionsState> = {
+      ids: [sid],
+      phase: 'ready',
+      projectionsBySession: Object.fromEntries([[
+        sid,
+        { state: 'ready' as const, error: null, values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
+      ]]) as StrategySessionsState['projectionsBySession'],
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    mounted = createRoot(host)
+    act(() => {
+      mounted?.render(createElement(StrategyButton, {
+        sessionId: sid,
+        store,
+        load: async () => {},
+        open: () => {},
+        useSessions: sel => sel(sessState as StrategySessionsState),
+        t: tZh,
+      }))
+    })
+    expect(host.textContent).not.toContain('productized')
+    expect(host.textContent).toContain(formatStartupOptionLabel('productized', tZh))
+  })
 })

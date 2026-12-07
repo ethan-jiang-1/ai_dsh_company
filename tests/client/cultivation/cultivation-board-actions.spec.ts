@@ -777,4 +777,35 @@ describe('渲染入口自检', () => {
     })
     expect(failBox.textContent).toContain('目录不可达')
   })
+
+  // 负例留证 2026-12-07：BUG-629 —— CultivationInbox 拒绝原因框 Enter 未守卫 isComposing/keyCode=229 ⇒ 输入法选词按回车直接误提交红；加守卫后绿。BUG-629
+  it('BUG-629：CultivationInbox 拒绝原因输入框在 IME 组合期间（isComposing/229）按 Enter 不误提交，确认后按 Enter 正常提交', async () => {
+    const { actions, lines } = stubActions({ ok: true, text: '已拒绝 r-1。' })
+    const { container } = mount({ records: [record({ id: 'r-ime', status: 'open' })], actions })
+    const rejectBtn = button(container, CULTIVATION_COPY.reject)
+    expect(rejectBtn).not.toBeNull()
+    await click(rejectBtn!)
+    const reasonInput = container.querySelector('input.wk-cultivation-reason') as HTMLInputElement | null
+    expect(reasonInput).not.toBeNull()
+    await type(reasonInput!, '口径需与红线对齐')
+
+    await act(async () => {
+      const ev1 = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      Object.defineProperty(ev1, 'isComposing', { value: true })
+      reasonInput!.dispatchEvent(ev1)
+      const ev2 = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      Object.defineProperty(ev2, 'keyCode', { value: 229 })
+      reasonInput!.dispatchEvent(ev2)
+      await Promise.resolve()
+    })
+    expect(lines).toHaveLength(0)
+
+    await act(async () => {
+      reasonInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('/cultivation reject r-ime :: 口径需与红线对齐')
+  })
 })

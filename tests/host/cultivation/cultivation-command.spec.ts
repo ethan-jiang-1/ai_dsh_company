@@ -722,4 +722,31 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
       }
     })
   })
+
+  // 负例留证 2026-12-07：BUG-629 —— 英文模式下 unsafeCultivationErrorText 错用中文 error.message 且 recoverPendingRevoke 无 problemEn ⇒ 两条错误回执漏中文红；补齐 messageEn/problemEn 后绿。BUG-629
+  it('BUG-629：英文模式下 UnsafeCultivationPathError 与损坏 .pending-revoke.json 回执均零中文字符', async () => {
+    const enText = (_zh: string, en: string): string => en
+    await withCultivationWorkspace(async (workspace, methods) => {
+      // 1) UnsafeCultivationPathError via symlinked records dir
+      const recordsDir = join(workspace, '.dsh-company', 'cultivation', 'records')
+      rmSync(recordsDir, { recursive: true, force: true })
+      const outside = join(methods, 'outside-records')
+      mkdirSync(outside, { recursive: true })
+      symlinkSync(outside, recordsDir)
+
+      const enReg = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace, undefined, undefined, undefined, enText)
+      const listRes = await invokeCultivation(enReg.command, 'ceo', workspace, 'list')
+      expect(listRes).toMatchObject({ kind: 'error' })
+      expect(listRes.text).not.toMatch(/[\u4e00-\u9fff]/)
+    })
+
+    await withCultivationWorkspace(async (workspace, methods) => {
+      // 2) Corrupt .pending-revoke.json during /cultivation revoke
+      writeFileSync(join(workspace, '.dsh-company', 'cultivation', '.pending-revoke.json'), '{not-valid-json')
+      const enReg = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace, undefined, undefined, undefined, enText)
+      const revokeRes = await invokeCultivation(enReg.command, 'ceo', workspace, 'revoke some-method')
+      expect(revokeRes).toMatchObject({ kind: 'error' })
+      expect(revokeRes.text).not.toMatch(/[\u4e00-\u9fff]/)
+    })
+  })
 })

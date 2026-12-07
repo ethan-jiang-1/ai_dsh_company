@@ -50,7 +50,13 @@ export interface ParsedSignoffReason {
 const METRIC_LINE_PREFIX = '[metric] '
 const STANCE_LINE_PREFIX = '[stance] '
 const DETAIL_LINE_PREFIX = '[detail] '
+const LINE_LINE_PREFIX = '[line] '
+const DETAIL_MARKER_ONLY = '[detail]'
 const MAX_SIGNOFF_STANCES = 6
+
+const ZH_CLOSE_PAREN = String.fromCharCode(0xff09)
+const ZH_OPEN_PAREN = String.fromCharCode(0xff08)
+const ZH_COLON_CHAR = String.fromCharCode(0xff1a)
 
 function cleanSingleLine(value: string): string {
   return value.replace(/[\r\n]+/g, ' ').trim()
@@ -81,12 +87,20 @@ export function signoffReason(request: SignoffRequest, text: SignoffText = zh =>
   const line = cleanSingleLine(request.line)
   const summary = cleanSingleLine(request.summary)
   const detail = typeof request.detail === 'string' ? cleanSingleLine(request.detail) : ''
-  const base = text(`${line}：${summary}`, `${line}: ${summary}`)
-  const header = detail === ''
+  const needsStructuredDetail = summary.endsWith(ZH_CLOSE_PAREN) || summary.endsWith(')')
+  const needsStructuredLine = line.includes(ZH_COLON_CHAR) || line.includes(': ')
+  const base = text(`${line}${ZH_COLON_CHAR}${summary}`, `${line}: ${summary}`)
+  const header = detail === '' || needsStructuredDetail
     ? base
-    : text(`${base}（${detail}）`, `${base} (${detail})`)
+    : text(`${base}${ZH_OPEN_PAREN}${detail}${ZH_CLOSE_PAREN}`, `${base} (${detail})`)
 
   const extraLines: string[] = []
+  if (needsStructuredLine) {
+    extraLines.push(`${LINE_LINE_PREFIX}${line}`)
+  }
+  if (needsStructuredDetail) {
+    extraLines.push(detail === '' ? DETAIL_MARKER_ONLY : `${DETAIL_LINE_PREFIX}${detail}`)
+  }
   if (request.metric !== undefined) {
     const label = cleanPipeCell(request.metric.label)
     const actual = cleanPipeCell(request.metric.actual)
@@ -120,13 +134,25 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
   const headerLines: string[] = []
   let metric: SignoffMetricComparison | undefined
   let explicitDetail: string | undefined
+  let hasExplicitDetail = false
+  let explicitLine: string | undefined
   const stances: SignoffExecutiveStance[] = []
   for (const rawLine of lines) {
     const trimmed = rawLine.trim()
-    if (trimmed.startsWith(DETAIL_LINE_PREFIX)) {
+    if (trimmed === DETAIL_MARKER_ONLY) {
+      hasExplicitDetail = true
+      continue
+    } else if (trimmed.startsWith(DETAIL_LINE_PREFIX)) {
+      hasExplicitDetail = true
       const value = trimmed.slice(DETAIL_LINE_PREFIX.length).trim()
       if (value !== '') {
         explicitDetail = explicitDetail === undefined ? value : `${explicitDetail} ${value}`
+      }
+      continue
+    } else if (trimmed.startsWith(LINE_LINE_PREFIX)) {
+      const value = trimmed.slice(LINE_LINE_PREFIX.length).trim()
+      if (value !== '' && explicitLine === undefined) {
+        explicitLine = value
         continue
       }
     } else if (trimmed.startsWith(METRIC_LINE_PREFIX)) {
@@ -152,7 +178,7 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
   const ZH_CLOSE = String.fromCharCode(0xff09)
   const ZH_OPEN = String.fromCharCode(0xff08)
   const ZH_COLON = String.fromCharCode(0xff1a)
-  if (explicitDetail === undefined) {
+  if (!hasExplicitDetail) {
     if (raw.endsWith(ZH_CLOSE)) {
       const open = findBalancedTrailingGroup(raw, ZH_OPEN, ZH_CLOSE)
       if (open > 0) {
@@ -168,13 +194,33 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
     }
   }
 
-  const zhSep = body.indexOf(ZH_COLON)
-  const enSep = body.indexOf(': ')
-  const sepIndex = zhSep >= 0 && (enSep < 0 || zhSep < enSep) ? zhSep : enSep
   const extras = {
     ...(metric === undefined ? {} : { metric }),
     ...(stances.length === 0 ? {} : { stances }),
   }
+  if (explicitLine !== undefined) {
+    const zhPrefix = `${explicitLine}${ZH_COLON}`
+    if (body.startsWith(zhPrefix)) {
+      return {
+        line: explicitLine,
+        summary: body.slice(zhPrefix.length).trim(),
+        detail,
+        ...extras,
+      }
+    }
+    const enPrefix = `${explicitLine}: `
+    if (body.startsWith(enPrefix)) {
+      return {
+        line: explicitLine,
+        summary: body.slice(enPrefix.length).trim(),
+        detail,
+        ...extras,
+      }
+    }
+  }
+  const zhSep = body.indexOf(ZH_COLON)
+  const enSep = body.indexOf(': ')
+  const sepIndex = zhSep >= 0 && (enSep < 0 || zhSep < enSep) ? zhSep : enSep
   if (sepIndex <= 0) return { line: '', summary: body, detail, ...extras }
   const sepLen = body[sepIndex] === ZH_COLON ? 1 : 2
   return {

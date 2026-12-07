@@ -137,4 +137,25 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       await rt.dispose()
     }
   })
+
+  // 负例留证 2026-12-07：BUG-628 —— CompanyToastSource.dismiss() 缺 seq 守卫 ⇒ 旧 Toast onDone/撤回晚到抹掉新 Toast 红；带 expectedSeq 守卫后绿。BUG-628
+  it('BUG-628：CompanyToastSource.dismiss(seq) 不误杀后续新通知，无参 dismiss 仍清空', () => {
+    const source = createCompanyToastSource()
+    const seq1 = source.notify('第一条提示', { holdMs: 4000 })
+    const seq2 = source.notify('第二条新提示', { tone: 'success' })
+    expect(typeof seq1).toBe('number')
+    expect(typeof seq2).toBe('number')
+    expect(seq2).toBeGreaterThan(seq1 as number)
+
+    source.dismiss(seq1 as number)
+    expect(source.store.getSnapshot()?.seq).toBe(seq2)
+    expect(source.store.getSnapshot()?.text).toBe('第二条新提示')
+
+    source.dismiss(seq2 as number)
+    expect(source.store.getSnapshot()).toBeNull()
+
+    source.notify('第三条提示')
+    source.dismiss()
+    expect(source.store.getSnapshot()).toBeNull()
+  })
 })

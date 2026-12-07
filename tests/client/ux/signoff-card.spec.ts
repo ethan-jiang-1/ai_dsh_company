@@ -659,4 +659,38 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     expect(unmountingAnswer).toHaveBeenCalledWith('rejected')
     expect(prefillAfterUnmount).toHaveBeenCalledTimes(1)
   })
+
+  // 负例留证 2026-12-07：BUG-626 —— SignoffComposerCard 消费签字摘要末尾带括号（无 detail）时红线数字掉入折叠 <details> 红；结构化 [detail] 保留主视图全文且无冗余折叠后绿。BUG-626
+  it('BUG-626：无 detail 但摘要末尾带括号时完整展示在主卡片摘要而非藏进折叠详情', async () => {
+    const { signoffReason } = await import('../../../packages/company-pack/src/lib/accounting/signoff.ts')
+    const reason = signoffReason({
+      line: '折扣线双签',
+      summary: '批准 8.8 折年付方案（毛利率 22%，低于 25% 红线）',
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(SignoffComposerCard, signoffComposerProps({
+          matched: {
+            kind: 'approval' as const,
+            key: 'approval:bug-626',
+            toolName: 'request_signoff' as const,
+            reason,
+            answerable: true,
+            answer: vi.fn(async () => {}),
+          },
+          sessionId: 's-1' as SessionId,
+          t: makeT(zh),
+        })))
+      })
+      const values = [...host.querySelectorAll('.wk-signoff-value')].map(el => el.textContent ?? '')
+      expect(values.join(' ')).toContain('毛利率 22%，低于 25% 红线')
+      expect(host.querySelector('[data-signoff-detail-toggle]')).toBeNull()
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

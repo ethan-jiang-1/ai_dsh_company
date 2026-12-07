@@ -19,7 +19,7 @@ export function isInSessionSource(source: string): boolean {
   return IN_SESSION_SOURCES.has(source)
 }
 
-const SUBMITTED_RECORD_ID_RE = /(?:已提交培养记录|Submitted cultivation record)\s+(\S+)/
+const SUBMITTED_RECORD_ID_RE = /(?:已提交培养记录|Submitted cultivation record)\s+([^\s\uFF08(\u3002.,\uFF0C\uFF1B;]+)/
 
 /** 从 host `/cultivation` 提交回执里提取新记录 id；提取不到返回 null。 */
 export function extractSubmittedRecordId(text: string): string | null {
