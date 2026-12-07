@@ -21,6 +21,8 @@ export interface SessionFact {
   readonly subagent: boolean
   /** 归档态由 workspaces 快照持有；这里只收编好的结论。 */
   readonly archived: boolean
+  /** CSS 隐藏的工坊会话等不得作为归档落点自动切入主视图。 */
+  readonly hidden?: boolean | undefined
 }
 
 /** 快照里参与判据的工作区事实（会话槽位在归档后仍保留）。 */
@@ -43,7 +45,7 @@ export function archiveFallbackTarget(
 ): string | undefined {
   if (workspace === undefined) return undefined
   const usable = new Set(sessions
-    .filter(session => !session.archived && !session.subagent && session.id !== archivedSessionId)
+    .filter(session => !session.archived && !session.subagent && session.hidden !== true && session.id !== archivedSessionId)
     .map(session => session.id))
   const index = workspace.sessionIds.indexOf(archivedSessionId)
   const order = index === -1
@@ -82,8 +84,15 @@ export interface ArchiveFallbackDeps {
     readonly id: string
     readonly parentId?: string | undefined
     readonly origin?: string | undefined
+    readonly title?: string | undefined
+    readonly displayTitle?: string | undefined
     readonly retainedBy?: { readonly mainView?: number } | undefined
   }>
+  readonly isHiddenSession?: ((row: {
+    readonly id: string
+    readonly title?: string | undefined
+    readonly displayTitle?: string | undefined
+  }) => boolean) | undefined
   /** 读当前工作区快照。 */
   readonly readWorkspaces: () => {
     readonly items: readonly WorkspaceFact[]
@@ -146,6 +155,7 @@ export function createArchiveFallback(deps: ArchiveFallbackDeps): ArchiveFallbac
         mainView: row.retainedBy?.mainView ?? 0,
         subagent: row.origin === 'subagent' || row.parentId !== undefined,
         archived: archived.has(row.id),
+        hidden: deps.isHiddenSession?.(row) ?? false,
       }))
     return { sessions, archived, pinned, workspaces: snapshot.items }
   }

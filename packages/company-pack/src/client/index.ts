@@ -295,6 +295,9 @@ export async function apply(ctx: ClientContext): Promise<void> {
     const fallback = createArchiveFallback({
       readSessions: () => Object.values(scoped.sessions.list.getSnapshot().byId),
       readWorkspaces: () => scoped.workspaces.list.getSnapshot(),
+      isHiddenSession: (row) => isWorkshopSessionTitle(row.title)
+        || isWorkshopSessionTitle(row.displayTitle)
+        || readStoredWorkshopSessionIds().includes(row.id),
       openSession: (sessionId) => { scoped.uiWorkspace.openSession(sessionId as SessionId) },
       pinSession: (sessionId) => {
         void scoped.uiWorkspace.pinSession(sessionId as SessionId).catch((error: unknown) => {

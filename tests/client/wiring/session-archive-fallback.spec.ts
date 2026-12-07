@@ -138,4 +138,32 @@ describe('createArchiveFallback（BUG-573）', () => {
     fallback.observe()
     expect(opened).toEqual(['n'])
   })
+
+  // 负例留证 2026-12-07：BUG-620 —— createArchiveFallback 与 archiveFallbackTarget 未排除 CSS 隐藏的培养工坊会话 ⇒ 归档最后一个可见会话时把 [培养工坊] 带入主视图；接入 isHiddenSession 后绿。BUG-620
+  it('BUG-620：归档当前可见会话时跳过隐藏的培养工坊会话而不带入主视图', () => {
+    const sessionsRef = {
+      current: [
+        main('m'),
+        idle('ws-1'),
+      ] as Row[],
+    }
+    const archivedRef = { current: [] as string[] }
+    const opened: string[] = []
+    const fallback = createArchiveFallback({
+      readSessions: () => sessionsRef.current,
+      readWorkspaces: () => ({
+        items: [{ workspaceId: 'w1', sessionIds: ['m', 'ws-1'] }],
+        archivedSessionIds: archivedRef.current,
+        pinnedSessionIds: [],
+      }),
+      isHiddenSession: row => row.id === 'ws-1',
+      openSession: (id) => { opened.push(id) },
+      pinSession: () => {},
+    })
+    fallback.observe()
+    sessionsRef.current = [idle('m'), idle('ws-1')]
+    archivedRef.current = ['m']
+    fallback.observe()
+    expect(opened).toEqual([])
+  })
 })

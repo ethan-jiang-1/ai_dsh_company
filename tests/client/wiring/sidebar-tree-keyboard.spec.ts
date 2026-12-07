@@ -206,4 +206,30 @@ describe('行内动作的键盘显形（BUG-570 / BUG-614）', () => {
     expect(css).toMatch(/\[class\*='_rowResting'\]\s*\{\s*display:\s*none/)
     dispose()
   })
+
+  // 负例留证 2026-12-07：BUG-620 —— rowsOf(tree) 未过滤 CSS display:none/visibility:hidden 隐藏工坊行 ⇒ 初始 tabIndex=0 落在不可见首行或 ↑/↓ 聚焦死墙；过滤 CSS 不可见行后绿。BUG-620
+  it('BUG-620：跳过 CSS display:none 隐藏的工坊行，roving tabIndex 与方向键只落可见行', () => {
+    const tree = document.createElement('div')
+    tree.setAttribute('role', 'tree')
+    const hiddenFirst = sessionRow('hidden-workshop')
+    hiddenFirst.style.display = 'none'
+    const visibleOne = sessionRow('visible-1')
+    const hiddenMid = sessionRow('hidden-mid')
+    hiddenMid.style.display = 'none'
+    const visibleTwo = sessionRow('visible-2')
+    tree.append(hiddenFirst, visibleOne, hiddenMid, visibleTwo)
+    document.body.append(tree)
+
+    const dispose = installSidebarTreeKeyboard(document)
+    expect(hiddenFirst.hasAttribute('tabindex')).toBe(false)
+    expect(hiddenMid.hasAttribute('tabindex')).toBe(false)
+    expect([visibleOne.tabIndex, visibleTwo.tabIndex]).toEqual([0, -1])
+
+    visibleOne.focus()
+    press(visibleOne, 'ArrowDown')
+    expect(document.activeElement).toBe(visibleTwo)
+    expect([visibleOne.tabIndex, visibleTwo.tabIndex]).toEqual([-1, 0])
+
+    dispose()
+  })
 })

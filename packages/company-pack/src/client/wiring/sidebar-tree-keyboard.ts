@@ -68,10 +68,18 @@ function ownedTree(tree: Element): boolean {
   return tree.querySelector('[role="treeitem"][class*="_searchResultRow"]') !== null
 }
 
-/** 树内参与导航的行（文档序）。 */
+function isVisibleTreeRow(row: HTMLElement): boolean {
+  if (row.closest('[aria-hidden="true"]') !== null || row.hasAttribute('hidden')) return false
+  const getStyle = row.ownerDocument.defaultView?.getComputedStyle
+  if (typeof getStyle !== 'function') return true
+  const computed = getStyle(row)
+  return computed.display !== 'none' && computed.visibility !== 'hidden'
+}
+
+/** 树内参与导航的行（文档序，跳过 CSS 隐藏的培养工坊行）。 */
 function rowsOf(tree: Element): HTMLElement[] {
   return Array.from(tree.querySelectorAll<HTMLElement>('[role="treeitem"]'))
-    .filter(row => row.closest('[aria-hidden="true"]') === null && !row.hasAttribute('hidden'))
+    .filter(isVisibleTreeRow)
 }
 
 /**

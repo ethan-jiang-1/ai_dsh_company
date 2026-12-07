@@ -13,7 +13,7 @@
 // 负例留证 2026-11-28：CompanyHqPage 会话列表直接消费 displayTitle 且仅对 blank=true 滤目录名 ⇒ 冷启动非空白未命名会话露出 company-workspace 目录名（BUG-410）；改按上游 title 口径过滤目录名/ID 兜底后绿。BUG-410
 // 负例留证 2026-12-04：CompanyHqPage sessionSummaryList 未过滤 standard 非公司预设且 HqCultivationWorkshop 把 standard 当可创建目标 ⇒ 普通会话混入 HQ 正式事项或拿 standard 建培养会话，BUG-446 用例红；加 isRoleId 守卫后绿。BUG-446
 // 负例留证 2026-12-04：HQ 行内「进入会话」按钮缺区分 aria-label 且 hiddenCasual=1 用复数 ⇒ BUG-447 用例红；补齐单数键与 aria-label 后绿。BUG-447
-import { act, createElement, type ComponentProps, type ReactNode } from 'react'
+import { act, createElement, useEffect, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -2844,5 +2844,195 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       await act(async () => { root.unmount() })
       host.remove()
     }
+  })
+
+  // 负例留证 2026-12-07：BUG-619 —— HqCultivationWorkshop 在 <SessionProvider> 仍挂载期间同步 reference.release() 抛 is released、忽略 DSH 0.2.2 openState==='error' 卡死伪 ready、open() 前预写 localStorage 在途中取消后泄漏脏键与未命名会话 ⇒ 三场景红；作用域门控+延迟释放+openState自愈+成功后写缓存后绿。BUG-619
+  it('BUG-619：按 DSH 0.2.2 SessionReference 契约避免 release 抛错、自愈 openState=error 并防取消写脏缓存', async () => {
+    localStorage.clear()
+    const listeners = new Map<string, Set<() => void>>()
+    const mkStrictRef = (id: SessionId, opts: {
+      openState?: 'open' | 'error'
+      delayReady?: boolean
+      onRename?: (title: string) => void
+    } = {}) => {
+      let live = true
+      let resolveReady!: () => void
+      let rejectReady!: (err: Error) => void
+      const ready = opts.delayReady === true
+        ? new Promise<void>((res, rej) => { resolveReady = res; rejectReady = rej })
+        : Promise.resolve()
+      const subs = listeners.get(id) ?? new Set<() => void>()
+      listeners.set(id, subs)
+      const sessionObj = {
+        getSnapshot: () => ({ openState: opts.openState ?? 'open', openError: opts.openState === 'error' ? { message: 'corrupt' } : null }),
+        rename: async (title: string) => { opts.onRename?.(title) },
+      }
+      const refObj = {
+        id,
+        sessionId: id,
+        ready,
+        get binding() {
+          if (!live) throw new Error(`Session reference "${id}" is released`)
+          return ({ session: sessionObj } as object) as ReturnType<HqPageProps['sessions']['retain']>['binding']
+        },
+        release: () => {
+          if (!live) return
+          live = false
+          for (const fn of Array.from(subs)) fn()
+          rejectReady?.(new Error(`Session reference "${id}" is released`))
+        },
+        [Symbol.dispose]: () => { refObj.release() },
+        resolve: () => resolveReady?.(),
+        isLive: () => live,
+        subscribe: (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn) } },
+      }
+      return refObj
+    }
+
+    const strictControls = new Map<string, ReturnType<typeof mkStrictRef>>()
+    const StrictSessionProvider: HqPageProps['SessionProvider'] = ({ session, children }) => {
+      if (session !== undefined) {
+        void session.binding // Read binding on render; throws if released while mounted!
+      }
+      const ctrl = session === undefined ? undefined : strictControls.get(String(session.sessionId))
+      useEffect(() => ctrl?.subscribe(() => {
+        if (session !== undefined) void session.binding // Read binding synchronously if notified before unmount!
+      }), [ctrl, session])
+      return createElement('div', { 'data-strict-session-provider': session === undefined ? '' : String(session.sessionId) }, children)
+    }
+
+    // Scenario 1 & 2: stored broken session has openState='error' -> heals to fresh session; then switching mainSessionId releases cleanly without throwing
+    localStorage.setItem('dsh-company-hq-cultivation:lead-a:ceo', 'broken-cult-1')
+    const brokenRef = mkStrictRef('broken-cult-1' as SessionId, { openState: 'error' })
+    const healedRef = mkStrictRef('healed-cult-1' as SessionId, { openState: 'open' })
+    const refB = mkStrictRef('cult-b-1' as SessionId, { openState: 'open' })
+    strictControls.set('broken-cult-1', brokenRef)
+    strictControls.set('healed-cult-1', healedRef)
+    strictControls.set('cult-b-1', refB)
+    const createCalls: string[] = []
+    const retain = vi.fn((id: SessionId) => {
+      if (id === 'broken-cult-1') return brokenRef
+      if (id === 'healed-cult-1') return healedRef
+      return refB
+    })
+    const create = vi.fn(async () => {
+      createCalls.push('healed-cult-1')
+      return 'healed-cult-1' as SessionId
+    })
+
+    const sessionsState = {
+      byId: {
+        'lead-a': { id: 'lead-a' as SessionId, origin: 'human', cwd: '/tmp/ws-a', updatedAt: 100, retainedBy: { mainView: 1 } },
+        'lead-b': { id: 'lead-b' as SessionId, origin: 'human', cwd: '/tmp/ws-b', updatedAt: 90 },
+      },
+      projectionsBySession: {
+        'lead-a': { values: { agentPreset: 'ceo' } },
+        'lead-b': { values: { agentPreset: 'ceo' } },
+      },
+    }
+    const hqStore = createHqSectionStore()
+    hqStore.select('cultivation')
+    const startupStore = createStartupStore()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const renderWithSessions = async () => {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: (sel: (v: typeof sessionsState) => unknown) => sel(sessionsState),
+          sessions: { retain, create },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          SessionProvider: StrictSessionProvider,
+          renderSlot: () => createElement('div', { 'data-workshop-rendered': '1' }),
+        })))
+        for (let i = 0; i < 6; i += 1) await Promise.resolve()
+      })
+    }
+
+    await renderWithSessions()
+    expect(createCalls).toEqual(['healed-cult-1'])
+    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-a:ceo')).toBe('healed-cult-1')
+    expect(host.querySelector('[data-strict-session-provider="healed-cult-1"]')).not.toBeNull()
+
+    // Switch active mainView session -> MUST NOT throw "Session reference is released" while unmounting StrictSessionProvider
+    sessionsState.byId['lead-a'] = { id: 'lead-a' as SessionId, origin: 'human', cwd: '/tmp/ws-a', updatedAt: 100 } as typeof sessionsState.byId['lead-a']
+    sessionsState.byId['lead-b'] = { id: 'lead-b' as SessionId, origin: 'human', cwd: '/tmp/ws-b', updatedAt: 200, retainedBy: { mainView: 1 } } as typeof sessionsState.byId['lead-b']
+    await renderWithSessions()
+    expect(healedRef.isLive()).toBe(false)
+
+    // Scenario 3: cancelling while new created session's reference.ready is still pending MUST NOT leak into localStorage
+    await act(async () => { root.unmount() })
+    localStorage.clear()
+    const renamedAbort: string[] = []
+    const delayedRef = mkStrictRef('abort-cult-1' as SessionId, {
+      openState: 'open',
+      delayReady: true,
+      onRename: title => { renamedAbort.push(title) },
+    })
+    const host3 = document.createElement('div')
+    document.body.append(host3)
+    const root3 = createRoot(host3)
+    const abortSessionsState = {
+      byId: { 'lead-c': { id: 'lead-c' as SessionId, origin: 'human', cwd: '/tmp/ws-c', updatedAt: 100, retainedBy: { mainView: 1 } } },
+      projectionsBySession: { 'lead-c': { values: { agentPreset: 'ceo' } } },
+    }
+    const hqStore3 = createHqSectionStore()
+    hqStore3.select('cultivation')
+    await act(async () => {
+      root3.render(createElement(CompanyHqPage, hqPageProps({
+        t: makeT(zh),
+        useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore3.store.getSnapshot()),
+        useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+        selectSection: (next: HqSection) => { hqStore3.select(next) },
+        returnToChat: vi.fn(),
+        openSession: vi.fn(),
+        useSessions: (sel: (v: typeof abortSessionsState) => unknown) => sel(abortSessionsState),
+        sessions: {
+          retain: vi.fn(() => delayedRef),
+          create: vi.fn(async () => 'abort-cult-1' as SessionId),
+        },
+        cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+        cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+        followEvents: async function* () {},
+        readLedger: async () => ({ ok: true as const, text: '' }),
+        readCatalog: async () => ({ ok: true as const, text: '' }),
+        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        openContext: async () => ({ ok: true as const }),
+        openFinal: vi.fn(),
+        startupStore: createStartupStore(),
+        loadStartup: async () => {},
+        saveStartup: async () => ({ ok: true as const }),
+        resetStartup: async () => ({ ok: true as const }),
+        SessionProvider: StrictSessionProvider,
+        renderSlot: () => createElement('div', { 'data-workshop-rendered': '1' }),
+      })))
+    })
+    const startBtn = [...host3.querySelectorAll('button')].find(btn => btn.textContent?.includes('启动培养对话'))
+    await act(async () => {
+      startBtn?.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await act(async () => { root3.unmount() })
+    expect(localStorage.getItem('dsh-company-hq-cultivation:lead-c:ceo')).toBeNull()
+    host.remove()
+    host3.remove()
   })
 })

@@ -236,7 +236,38 @@ type WorkshopState =
   | { readonly status: 'waiting' }
   | { readonly status: 'creating' }
   | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly sessionId: SessionId; readonly reference: SessionReference }
+  | { readonly status: 'ready'; readonly scopeKey: string; readonly sessionId: SessionId; readonly reference: SessionReference }
+
+interface WorkshopBoundSession {
+  readonly rename?: (title: string) => Promise<unknown>
+  readonly getSnapshot?: () => {
+    readonly openState?: string
+    readonly openError?: { readonly message?: string } | null
+  }
+}
+
+function readWorkshopBoundSession(ref: SessionReference | undefined): WorkshopBoundSession | undefined {
+  return (ref as { readonly binding?: { readonly session?: WorkshopBoundSession } } | undefined)?.binding?.session
+}
+
+function WorkshopRefReleaser({
+  reference,
+  mountedRefs,
+  onRelease,
+}: {
+  readonly reference: SessionReference
+  readonly mountedRefs: WeakSet<SessionReference>
+  readonly onRelease: (ref: SessionReference) => void
+}): null {
+  useEffect(() => {
+    mountedRefs.add(reference)
+    return () => {
+      mountedRefs.delete(reference)
+      onRelease(reference)
+    }
+  }, [reference, mountedRefs, onRelease])
+  return null
+}
 
 const hqTabInfo: UseSidebarRightTabInfo = () => ({
   tab: { id: 'company-hq-tab', contentId: COMPANY_HQ_PANEL_ID },
@@ -411,6 +442,18 @@ function HqCultivationWorkshop({
   const [startedSession, setStartedSession] = useState<string | undefined>(undefined)
   const [retryNonce, setRetryNonce] = useState(0)
   const [workshop, setWorkshop] = useState<WorkshopState>({ status: 'waiting' })
+  const mountedRefsRef = useRef(new WeakSet<SessionReference>())
+  const releasedRefsRef = useRef(new WeakSet<SessionReference>())
+  const releaseWorkshopRefOnce = useCallback((targetRef: SessionReference | undefined): void => {
+    if (targetRef === undefined) return
+    if (releasedRefsRef.current.has(targetRef)) return
+    releasedRefsRef.current.add(targetRef)
+    try {
+      targetRef.release()
+    } catch {
+      /* intentional-fallback: already released */
+    }
+  }, [])
 
   const isControlledRole = onSelectRole !== undefined
   const effectiveRole: string | null = isControlledRole
@@ -432,6 +475,7 @@ function HqCultivationWorkshop({
     ? workshopStorageKey(mainSessionId, workshopRoleId)
     : null
   const startScopeKey = key ?? (mainSessionId === undefined ? undefined : String(mainSessionId))
+  const effectScopeKey = `${String(mainSessionId ?? '')}:${cwd ?? ''}:${String(workshopRoleId ?? '')}:${String(retryNonce)}`
   const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === startScopeKey
   const rawStoredId = key === null ? null : safeStorageGet(key)
   const hasStoredKey = rawStoredId !== null && rawStoredId !== ''
@@ -466,8 +510,15 @@ function HqCultivationWorkshop({
     let cancelled = false
     let reference: SessionReference | undefined
     let releaseEmbedded: (() => void) | undefined
+    const mountedRefs = mountedRefsRef.current
     const storageKey = workshopStorageKey(mainSessionId, workshopRoleId)
     setWorkshop({ status: 'creating' })
+
+    const releaseRef = (targetRef: SessionReference | undefined): void => {
+      if (targetRef === undefined) return
+      if (targetRef === reference) reference = undefined
+      releaseWorkshopRefOnce(targetRef)
+    }
 
     const renameWorkshopSession = async (targetId: SessionId, ref?: SessionReference): Promise<void> => {
       const translate = tRef.current
@@ -477,7 +528,7 @@ function HqCultivationWorkshop({
         await Promise.resolve(managerRename.call(sessions, targetId, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
         return
       }
-      const boundSession = (ref as { readonly binding?: { readonly session?: { readonly rename?: (title: string) => Promise<unknown> } } } | undefined)?.binding?.session
+      const boundSession = readWorkshopBoundSession(ref)
       const sessionRename = boundSession?.rename
       if (typeof sessionRename === 'function') {
         await Promise.resolve(sessionRename.call(boundSession, workshopTitle)).catch(() => { /* intentional-fallback: 重命名失败不阻断工坊 */ })
@@ -485,18 +536,23 @@ function HqCultivationWorkshop({
     }
 
     const open = async (targetId: SessionId, renameIfCreated: boolean): Promise<void> => {
-      reference = sessions.retain(targetId, { source: 'companyCultivation' })
-      await reference.ready
+      const nextRef = sessions.retain(targetId, { source: 'companyCultivation' })
+      reference = nextRef
+      await nextRef.ready
       if (cancelled) {
-        if (renameIfCreated) await renameWorkshopSession(reference.sessionId ?? targetId, reference)
-        reference.release()
+        if (renameIfCreated) await renameWorkshopSession(nextRef.sessionId ?? targetId, nextRef)
+        releaseRef(nextRef)
         return
       }
-      const readySessionId = reference.sessionId ?? targetId
+      const snap = readWorkshopBoundSession(nextRef)?.getSnapshot?.()
+      if (snap?.openState === 'error') {
+        throw new Error(snap.openError?.message ?? 'Session failed to open')
+      }
+      const readySessionId = nextRef.sessionId ?? targetId
       // 在写入 ready 前同步登记内嵌会话，避免子组件首帧短暂露出顶层指挥带。
       releaseEmbedded = registerEmbeddedWorkshopSession(readySessionId)
-      if (renameIfCreated) void renameWorkshopSession(readySessionId, reference)
-      setWorkshop({ status: 'ready', sessionId: readySessionId, reference })
+      if (renameIfCreated) void renameWorkshopSession(readySessionId, nextRef)
+      setWorkshop({ status: 'ready', scopeKey: effectScopeKey, sessionId: readySessionId, reference: nextRef })
     }
 
     const run = async (): Promise<void> => {
@@ -519,8 +575,7 @@ function HqCultivationWorkshop({
             await open(stored as SessionId, false)
             return
           } catch {
-            try { reference?.release() } catch { /* intentional-fallback: already released */ }
-            reference = undefined
+            releaseRef(reference)
             // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
             if (cancelled) return
             // BUG-534：清掉 stale key 会把 hasStoredKey 翻 false，须先标记本轮已接管创建以免 re-render 自取消。
@@ -534,8 +589,7 @@ function HqCultivationWorkshop({
         agentPreset: workshopRoleId,
       })
       const hasManagerRename = typeof (sessions as { rename?: unknown }).rename === 'function'
-      if (cancelled) {
-        // BUG-482 & BUG-484：创建期已取消时不写 localStorage 也不进当前登记表，但若 Host 无 manager.rename 则仍短持命名后释放，避免留下「未命名」根会话。
+      const ensureOrphanNamed = async (): Promise<void> => {
         if (hasManagerRename) {
           await renameWorkshopSession(created)
           return
@@ -549,22 +603,30 @@ function HqCultivationWorkshop({
         } finally {
           try { orphanRef.release() } catch { /* intentional-fallback: already released */ }
         }
+      }
+      if (cancelled) {
+        // BUG-482 & BUG-484：创建期已取消时不写 localStorage 也不进当前登记表，但仍命名后释放，避免留下「未命名」根会话。
+        await ensureOrphanNamed()
         return
       }
-      safeStorageSet(storageKey, String(created))
-      onCultivationSessionCreated(created)
       if (hasManagerRename) void renameWorkshopSession(created)
+      let openSucceeded = false
       try {
         await open(created, !hasManagerRename)
+        openSucceeded = true
       } catch (error) {
-        try { reference?.release() } catch { /* intentional-fallback: already released */ }
-        reference = undefined
-        if (!cancelled) {
-          setStartedSession(storageKey)
-          safeStorageRemove(storageKey)
+        releaseRef(reference)
+        if (cancelled) {
+          if (!hasManagerRename) await ensureOrphanNamed()
+          return
         }
+        setStartedSession(storageKey)
+        safeStorageRemove(storageKey)
         throw error
       }
+      if (cancelled || !openSucceeded) return
+      safeStorageSet(storageKey, String(created))
+      onCultivationSessionCreated(created)
     }
 
     run().catch((error: unknown) => {
@@ -575,9 +637,11 @@ function HqCultivationWorkshop({
     return () => {
       cancelled = true
       releaseEmbedded?.()
-      try { reference?.release() } catch { /* intentional-fallback: already released */ }
+      if (reference !== undefined && !mountedRefs.has(reference)) {
+        releaseRef(reference)
+      }
     }
-  }, [sessions, mainSessionId, hasCwd, cwd, workshopRoleId, shouldConnect, retryNonce, onCultivationSessionCreated])
+  }, [sessions, mainSessionId, hasCwd, cwd, workshopRoleId, shouldConnect, retryNonce, effectScopeKey, onCultivationSessionCreated, releaseWorkshopRefOnce])
 
   return (
     <div className="wk-hq-cultivation-split">
@@ -674,10 +738,17 @@ function HqCultivationWorkshop({
           <div className="wk-hq-cultivation-empty">
             <p className="wk-hq-subtitle">{t('hq.cultivationWaiting')}</p>
           </div>
-        ) : workshop.status === 'ready' ? (
-          <SessionProvider session={workshop.reference}>
-            {renderSlot(COMPANY_HQ_CULTIVATION_SLOT, {})}
-          </SessionProvider>
+        ) : workshop.status === 'ready' && workshop.scopeKey === effectScopeKey ? (
+          <>
+            <SessionProvider session={workshop.reference}>
+              {renderSlot(COMPANY_HQ_CULTIVATION_SLOT, {})}
+            </SessionProvider>
+            <WorkshopRefReleaser
+              reference={workshop.reference}
+              mountedRefs={mountedRefsRef.current}
+              onRelease={releaseWorkshopRefOnce}
+            />
+          </>
         ) : workshop.status === 'creating' ? (
           <div className="wk-hq-cultivation-empty">
             <p className="wk-hq-subtitle">{t('hq.cultivationCreating')}</p>
