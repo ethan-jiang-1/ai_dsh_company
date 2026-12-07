@@ -20,7 +20,7 @@ import { join, relative } from 'node:path'
 /** 指纹落点（相对仓库根；在 gitignored 的 `lib/` 里，不进包、不进 git）。 */
 export const CLIENT_BUILD_FINGERPRINT_PATH = 'packages/company-pack/lib/.build-fingerprint'
 
-/** 决定 client 产物的源目录（递归收 `.ts`/`.tsx`）。 */
+/** 决定 client 产物的源目录（递归收 `.ts`/`.tsx`/`.css`）。 */
 export const CLIENT_SOURCE_DIRS = ['packages/company-pack/src/client', 'packages/company-pack/src/lib']
 
 /** 决定 client 产物的构建配置（单文件；缺一个就说明构建形状变了）。 */
@@ -32,7 +32,7 @@ export const CLIENT_BUILD_FILES = [
 ]
 
 /**
- * 递归收一个目录下的 .ts/.tsx（相对仓库根、正斜杠、排序）。
+ * 递归收一个目录下的 .ts/.tsx/.css（相对仓库根、正斜杠、排序）。
  * @param root - 仓库根。
  * @param dirRel - 相对目录。
  * @returns 相对路径清单。
@@ -45,7 +45,7 @@ function walkSources(root, dirRel) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) walk(path)
-      else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) out.push(relative(root, path).replaceAll('\\', '/'))
+      else if (/\.(?:tsx?|css)$/.test(entry.name)) out.push(relative(root, path).replaceAll('\\', '/'))
     }
   }
   walk(abs)

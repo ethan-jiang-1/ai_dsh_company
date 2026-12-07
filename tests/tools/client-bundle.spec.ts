@@ -66,6 +66,22 @@ describe('client 构建新鲜度（BUG-296）', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   })
 
+  it('样式文件（.css / .module.css）改动未重建 ⇒ 同样判 stale', () => {
+    const root = fixture()
+    try {
+      const cssPath = join(root, 'packages/company-pack/src/client/ui/panel.module.css')
+      mkdirSync(dirname(cssPath), { recursive: true })
+      writeFileSync(cssPath, '.box { color: red; }\n')
+      writeFileSync(join(root, 'packages/company-pack/lib/client.js'), '// bytes\n')
+      writeClientBuildFingerprint(root)
+      expect(clientBundleProblem(root)).toBeUndefined()
+      writeFileSync(cssPath, '.box { color: blue; }\n')
+      const problem = clientBundleProblem(root)
+      expect(problem?.kind).toBe('stale')
+      expect(problem?.detail).toContain('产物过期')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  })
+
   it('指纹只收 client 字节决定者：改 content 不算变（不逼人白重建）', () => {
     const root = fixture()
     try {

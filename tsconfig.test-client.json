@@ -71,6 +71,7 @@
     }
   },
   "include": [
+    "packages/company-pack/src/client/css-modules.d.ts",
     "tests/client/**/*.ts",
     "tests/client/**/*.tsx",
     "tests/support/temp-env.ts",
