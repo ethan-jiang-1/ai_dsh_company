@@ -715,4 +715,48 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     expect(overCapSeams.violations.filter(v => v.rule === 'R5:raw-slot-register')).toHaveLength(1)
     expect(overCapSeams.violations.filter(v => v.rule === 'R5:no-client-module-singleton')).toHaveLength(1)
   })
+
+  it('R5 Round-2 AST 守卫：阻断 client 根路径 /api/、top-level await 与 client crypto.randomUUID()', () => {
+    const badRootFetch = runVirtual(
+      'packages/company-pack/src/client/bad-root-api.ts',
+      `
+        export async function load() {
+          await fetch('/api/company/ping')
+          return new URL('/api/other', document.baseURI)
+        }
+      `,
+    )
+    expect(badRootFetch.violations.filter(v => v.rule === 'R5:no-client-root-api-path')).toHaveLength(2)
+
+    const badTla = runVirtual(
+      'packages/company-pack/src/host/bad-tla.ts',
+      `
+        export const data = await Promise.resolve(42)
+      `,
+    )
+    expect(badTla.violations.filter(v => v.rule === 'R5:no-top-level-await')).toHaveLength(1)
+
+    const badUuid = runVirtual(
+      'packages/company-pack/src/client/bad-uuid.ts',
+      `
+        export function nextId() { return crypto.randomUUID() }
+      `,
+    )
+    expect(badUuid.violations.filter(v => v.rule === 'R5:no-client-crypto-random-uuid')).toHaveLength(1)
+
+    const cleanClient = runVirtual(
+      'packages/company-pack/src/client/good-round2.ts',
+      `
+        let seq = 0
+        export async function load() {
+          await fetch(new URL('api/company/ping', document.baseURI))
+          return 'id-' + String(++seq)
+        }
+      `,
+    )
+    expect(cleanClient.violations.filter(v =>
+      v.rule === 'R5:no-client-root-api-path'
+      || v.rule === 'R5:no-top-level-await'
+      || v.rule === 'R5:no-client-crypto-random-uuid')).toEqual([])
+  })
 })

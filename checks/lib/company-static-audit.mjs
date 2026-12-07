@@ -1123,6 +1123,17 @@ function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
     checkClientModuleSingletons(sf, relFile, violations, seamState)
   }
 
+  const enclosingFnOrRoot = (node) => {
+    let cur = node.parent
+    while (cur !== undefined) {
+      if (ts.isFunctionLike(cur) || ts.isClassStaticBlockDeclaration(cur) || ts.isSourceFile(cur)) {
+        return cur
+      }
+      cur = cur.parent
+    }
+    return sf
+  }
+
   let headerReadCount = 0
   let headerReadFirstNode = null
   let rawSlotRegisterCount = 0
@@ -1130,6 +1141,17 @@ function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
 
   function visit(node) {
     if (isPackSrc) {
+      if ((ts.isAwaitExpression(node) || (ts.isForOfStatement(node) && node.awaitModifier !== undefined))
+        && ts.isSourceFile(enclosingFnOrRoot(node))) {
+        const { line, col } = lineOf(sf, node)
+        violations.push({
+          rule: 'R5:no-top-level-await',
+          file: relFile,
+          line,
+          col,
+          message: 'Top-level `await` breaks CJS/classic-script/Cordis loader assumptions — wrap async work inside an exported function or ctx.effect',
+        })
+      }
       checkScopedInjectEscapes(sf, relFile, node, violations)
       if (ts.isPropertyAccessExpression(node) && (node.name.text === 'cwd' || node.name.text === 'agentPreset')) {
         if (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'header') {
@@ -1152,6 +1174,46 @@ function checkCordisLifecycleRules(sf, relFile, violations, seamState) {
       }
     }
     if (isClientSrc) {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'fetch' && node.arguments.length >= 1) {
+        const firstArg = node.arguments[0]
+        if ((ts.isStringLiteral(firstArg) || ts.isNoSubstitutionTemplateLiteral(firstArg)) && firstArg.text.startsWith('/api/')) {
+          const { line, col } = lineOf(sf, firstArg)
+          violations.push({
+            rule: 'R5:no-client-root-api-path',
+            file: relFile,
+            line,
+            col,
+            message: `Root-relative API path \`${firstArg.text}\` breaks non-root baseURI deployments — use relative \`api/...\` with document.baseURI or DSH remote RPC`,
+          })
+        }
+      }
+      if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'URL' && node.arguments !== undefined && node.arguments.length >= 1) {
+        const firstArg = node.arguments[0]
+        if ((ts.isStringLiteral(firstArg) || ts.isNoSubstitutionTemplateLiteral(firstArg)) && firstArg.text.startsWith('/api/')) {
+          const { line, col } = lineOf(sf, firstArg)
+          violations.push({
+            rule: 'R5:no-client-root-api-path',
+            file: relFile,
+            line,
+            col,
+            message: `Root-relative API URL \`${firstArg.text}\` breaks non-root baseURI deployments — use relative \`api/...\` with document.baseURI or DSH remote RPC`,
+          })
+        }
+      }
+      if (ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'randomUUID'
+        && ts.isIdentifier(node.expression.expression)
+        && node.expression.expression.text === 'crypto') {
+        const { line, col } = lineOf(sf, node)
+        violations.push({
+          rule: 'R5:no-client-crypto-random-uuid',
+          file: relFile,
+          line,
+          col,
+          message: '`crypto.randomUUID()` is unavailable on non-HTTPS LAN origins — use an explicit monotonic counter or browser-safe fallback',
+        })
+      }
       if (
         relFile !== CLIENT_SLOT_REGISTER_OWNER
         && ts.isCallExpression(node)

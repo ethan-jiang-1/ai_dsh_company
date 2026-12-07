@@ -28,7 +28,7 @@ opened: 2026-12-07
 
 - [x] **Wave 0**：立案与研究/issue 指针双向对齐。
 - [x] **Wave 1**：修复 `dev-tab-diag` × `BUG-612` 标题 `MutationObserver` 死循环；升级 `dev-tab-diag` / `diagnose --live`（含 `pluginInventory/list`）/ `window --debug` / `client-load.entry.mjs`；清零 5 处外部 `zstd` CLI 依赖与 `explore-evidence-probe.mjs` 日志拾取漂移；`cdp-probe.mjs` 复用共享常量；`ci.yml` 与 `fresh-clone.yml` 接入 `--seeded`；Commit Anchor #1。
-- [ ] **Wave 2**：升级 `tools/lib/probe/browser-audit.mjs`（纵向滚动陷阱、`container-clip`、`pinBrowserClock`、`evaluateRpcBudget`、`slot entry crashed` 绊线、`wk-` `[data-tone]` 严检）与 `tools/drivers/explore-session.mjs`（含修复 `dismissOnboardingOverlays` 盲按 Escape）；扩展 `seed-session.mjs` 与 `checks/lanes/ui-scene.entry.mjs --seeded`（`canvas[data-home-whale]` 零残留、RPC 预算、`BUG-611` 内联负控、暗色对比度、卡片与指针态、shortcut 隔离、WS `/api/remote.mux` 断连恢复）；`styles.ts` 全量 `:hover` 包 `@media (hover: hover)` + `client-css.spec.ts` 四项泛化守卫 + `company-static-audit.mjs` 3 条 R5 AST 守卫；Commit Anchor #2。
+- [x] **Wave 2**：升级 `tools/lib/probe/browser-audit.mjs`（纵向滚动陷阱、`container-clip`、`pinBrowserClock`、`evaluateRpcBudget`、`slot entry crashed` 绊线、`wk-` `[data-tone]` 严检）与 `tools/drivers/explore-session.mjs`（含修复 `dismissOnboardingOverlays` 盲按 Escape）；扩展 `seed-session.mjs` 与 `checks/lanes/ui-scene.entry.mjs --seeded`（`canvas[data-home-whale]` 零残留、RPC 预算、`BUG-611` 内联负控、暗色对比度、卡片与指针态、shortcut 隔离、WS `/api/remote.mux` 断连恢复）；`styles.ts` 全量 `:hover` 包 `@media (hover: hover)` + `client-css.spec.ts` 四项泛化守卫 + `company-static-audit.mjs` 3 条 R5 AST 守卫；Commit Anchor #2。
 - [ ] **Wave 3**：`company-client-lifecycle-and-surface.spec.ts` 升级 `TestClient.reload()`、全量 `FULL_COMPANY_ROSTER` 装配测试及 `StaticRemoteAccess`/`contextMenuHook` 真实行为消费；`company-panel-contract-generator.spec.ts` 补 `mock.streams.fail()` 与 `ClientSessionReference` 释放后访问抛错守卫；扩展兄弟消费者同源矩阵（`delegation-invariants`）、`signoff` 对抗往返（`BUG-626`）及选项穷举（`BUG-628`）；扩 `dsh-llm-mock-server` 多故障序列测试并核检 `replay.e2e.mjs`；实现零依赖可点击未覆盖定位（`coverage-baseline.mjs` + `coverage-ratchet.mjs`）；撰写实施 Note 并更新 `docs/testing.md`（守 5% headroom）、完成独立只读盲审 APPROVE、同步归档本卡与研究目录；Commit Anchor #3。
 
 ## 验收标准
@@ -47,7 +47,12 @@ opened: 2026-12-07
   - `packages/company-pack/src/client/index.ts`、`tools/dev/dev-tab-diag/{client.js,index.js}`、`tools/lib/core/{dev-instance.mjs,window-contract.mjs}`、`tools/drivers/dev-process.mjs`、`tools/dev/window.mjs`、`checks/lanes/client-load.entry.mjs`
   - `tools/lib/session/zstd-frames.mjs`、`tools/drivers/zstd.mjs`、`checks/lanes/{replay.e2e.mjs,snapshot-motion.e2e.mjs}`、`checks/audit/{deliverables-check.mjs,quality-loop-audit.mjs,journal-audit.mjs}`、`probes/analyze/explore-evidence-probe.mjs`、`probes/browser-visual/cdp-probe.mjs`、`tools/lib/probe/browser-audit.mjs`、`.github/workflows/{ci.yml,fresh-clone.yml}`
   - `tests/client/company-client-lifecycle-and-surface.spec.ts`、`tests/tools/{window-contract.spec.ts,zstd-frames.spec.ts}`、`tests/checks/dev-instance-and-probe.test.mjs`、`tests/BUG-COVERAGE.generated.md`
-- **实跑命令（Wave 1 验收中；Wave 2/3 追加）**：
-  - `node tools/dev/build-client.mjs`、`pnpm typecheck`、`pnpm lint`、`pnpm dup`
-  - `pnpm test`（335 文件 / 3,499 用例）、`pnpm test:checks`、`pnpm verify`
+- **Wave 2 改动系统面**：
+  - `tools/lib/probe/browser-audit.mjs`、`tools/drivers/{explore-session,seed-session}.mjs`、`checks/lanes/ui-scene.entry.mjs`
+  - `packages/company-pack/src/client/ui/styles.ts`、`checks/lib/company-static-audit.mjs`
+  - `tests/client/ui/client-css.spec.ts`、`tests/tools/{browser-audit,company-static-audit}.spec.ts`、`tests/BUG-COVERAGE.generated.md`
+- **实跑命令（Wave 1 & Wave 2 验收通过；Wave 3 追加）**：
+  - `node tools/dev/build-client.mjs`、`pnpm typecheck`、`pnpm lint`（`Found 0 warnings and 0 errors`，`company-static-audit: scanned=208 violations=0`）、`pnpm dup`（`0.00%`）
+  - `pnpm test`（335 文件 / 3,502 用例）、`pnpm test:checks`（19 PASS / 0 FAIL）、`pnpm verify`（72/72 ALL PASS）
   - `node checks/lanes/snapshot-motion.e2e.mjs`、`node probes/analyze/diagnose-probe.mjs --live --no-fetch --json`、`node tools/dev/window.mjs --help`、`source tools/dev/env.sh && node checks/lanes/client-load.entry.mjs`
+  - `source tools/dev/env.sh && node checks/lanes/ui-scene.entry.mjs --isolated --seeded`、`--isolated --seeded --lang en`、`--isolated --audit-layout --slash-check`（三档 ALL PASS）

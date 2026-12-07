@@ -9,8 +9,12 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { repositoryRoot } from '../lib/core/repository-layout.mjs'
 import {
+  buildContainerClipAuditScript,
   buildContrastAuditScript,
   buildOverflowAuditScript,
+  buildPinBrowserClockInitScript,
+  buildVerticalScrollTrapAuditScript,
+  evaluateRpcBudget,
   ONBOARDING_DIALOG_RE,
   readLiveWindowState,
   shouldIgnoreTripwireHttpUrl,
@@ -56,10 +60,18 @@ export async function dismissOnboardingOverlays(page, { maxRounds = 5, settleMs 
       acted = true
       touched = true
       await sleep(settleMs)
-    } else if (await page.locator('[role="dialog"]').count().catch(() => 0) > 0) {
-      await page.keyboard.press('Escape').catch(() => { /* ignore if page unfocused */ })
-      acted = true
-      await sleep(settleMs)
+    } else {
+      const hasOnboardingDialog = await page.evaluate((dialogPatternSource) => {
+        const dialogRe = new RegExp(dialogPatternSource, 'i')
+        return [...document.querySelectorAll('[role="dialog"]')].some(d =>
+          dialogRe.test(d instanceof HTMLElement ? d.innerText : (d.textContent ?? '')))
+      }, ONBOARDING_DIALOG_RE.source).catch(() => false)
+      if (hasOnboardingDialog) {
+        await page.keyboard.press('Escape').catch(() => { /* ignore if page unfocused */ })
+        acted = true
+        touched = true
+        await sleep(settleMs)
+      }
     }
     if (!acted) break
   }
@@ -72,14 +84,19 @@ export async function dismissOnboardingOverlays(page, { maxRounds = 5, settleMs 
  * @param {{ readonly ignoreHttpPatterns?: readonly RegExp[] }} [options]
  * @returns {{ readonly tripwires: string[]; readonly detach: () => void }}
  */
-export function attachPageTripwires(page, { ignoreHttpPatterns = [] } = {}) {
+export function attachPageTripwires(page, { ignoreHttpPatterns = [], ignoreConsolePatterns = [] } = {}) {
   /** @type {string[]} */
   const tripwires = []
+  /** @type {RegExp[]} */
+  const dynamicIgnoreConsole = [...ignoreConsolePatterns]
   const onPageError = (err) => {
     tripwires.push(`pageerror: ${String(err?.message ?? err).slice(0, 180)}`)
   }
   const onConsole = (msg) => {
     const text = msg.text()
+    const locUrl = String(msg.location()?.url ?? '')
+    if (locUrl && shouldIgnoreTripwireHttpUrl(locUrl, ignoreHttpPatterns)) return
+    if (dynamicIgnoreConsole.some(re => re.test(text))) return
     if (msg.type() === 'error' || WIRE_RESYNC_TRIPWIRE_RE.test(text)) {
       tripwires.push(`console.${msg.type()}: ${text.slice(0, 180)}`)
     }
@@ -96,12 +113,91 @@ export function attachPageTripwires(page, { ignoreHttpPatterns = [] } = {}) {
   page.on('response', onResponse)
   return {
     tripwires,
+    allowConsoleTemporarily: (re) => { dynamicIgnoreConsole.push(re) },
     detach: () => {
       page.off('pageerror', onPageError)
       page.off('console', onConsole)
       page.off('response', onResponse)
     },
   }
+}
+
+/**
+ * 固定浏览器的 `Date` 时钟（单调随实时推进、零 32-bit `setTimeout` 回绕风险）。
+ * @param {import('playwright').Page} page
+ * @param {number} [epochMs]
+ */
+export async function pinBrowserClock(page, epochMs = Date.now()) {
+  const script = buildPinBrowserClockInitScript(epochMs)
+  await page.addInitScript(script)
+  await page.evaluate(script).catch(() => { /* before first document load */ })
+}
+
+/**
+ * 追踪页面发出的 `/api/*` HTTP RPC 调用并支持按上限评估。
+ * @param {import('playwright').Page} page
+ */
+export function attachRpcBudgetTracker(page) {
+  /** @type {{ method: string; endpoint: string; url: string }[]} */
+  let calls = []
+  const onRequest = (req) => {
+    try {
+      const u = new URL(req.url())
+      if (!u.pathname.startsWith('/api/') || u.pathname.startsWith('/api/dev-diag/')) return
+      calls.push({ method: req.method(), endpoint: u.pathname.slice('/api/'.length), url: req.url() })
+    } catch { /* ignore malformed URL */ }
+  }
+  page.on('request', onRequest)
+  return {
+    reset: () => { calls = [] },
+    snapshot: () => [...calls],
+    evaluate: (budget) => evaluateRpcBudget(calls, budget),
+    detach: () => { page.off('request', onRequest) },
+  }
+}
+
+/**
+ * 注入临时负控样式表并在回调结束后确保清理（自证浏览器检测器真能报红）。
+ * @template T
+ * @param {import('playwright').Page} page
+ * @param {string} cssText
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withPageStyle(page, cssText, fn) {
+  await page.evaluate((css) => {
+    const el = document.createElement('style')
+    el.setAttribute('data-test-negative-control', 'true')
+    el.textContent = css
+    document.head.appendChild(el)
+    void document.body.offsetHeight
+  }, cssText)
+  try {
+    return await fn()
+  } finally {
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('style[data-test-negative-control]')) el.remove()
+      void document.body.offsetHeight
+    }).catch(() => { /* ignore cleanup on closed page */ })
+  }
+}
+
+/**
+ * 在当前浏览器页面执行纵向滚动陷阱与 `flex-end` 顶裁扫查。
+ * @param {import('playwright').Page} page
+ * @param {{ readonly containerSelectors?: readonly string[]; readonly minOverflowPx?: number }} [options]
+ */
+export async function scanVerticalScrollTraps(page, options = {}) {
+  return await page.evaluate(buildVerticalScrollTrapAuditScript(options))
+}
+
+/**
+ * 在当前浏览器页面执行控件容器裁剪与压扁扫查。
+ * @param {import('playwright').Page} page
+ * @param {{ readonly tolerancePx?: number; readonly checkHitTarget?: boolean }} [options]
+ */
+export async function scanContainerClipping(page, options = {}) {
+  return await page.evaluate(buildContainerClipAuditScript(options))
 }
 
 /**

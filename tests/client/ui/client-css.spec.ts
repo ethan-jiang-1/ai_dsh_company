@@ -786,4 +786,75 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     const sourceRow = parsed.find(r => r.selector === '.wk-cultivation-source')
     expect(sourceRow?.body).toContain('flex-wrap: wrap')
   })
+
+  // 负例留证 2026-12-07：BUG-614 / BUG-615 / BUG-587 —— ① 未包在 @media (hover: hover) 内的 `:hover` 会在触屏端粘连；
+  // ② `.wk-* > input` 直接子选择器漏掉 DSH `<Input>` <span> 包装；③ 新增 `:root[data-wk-role]` 规则会把公司状态泄漏到
+  // 分屏 standard 会话；④ 无 `no-drag` 保护的 `-webkit-app-region: drag` 会劫持按钮点击 ⇒ 四项泛化守卫必红；收口后全绿。BUG-614 BUG-615 BUG-587
+  it('BUG-614 / BUG-615 / BUG-587：通用 CSS 守卫（hover 能力查询、禁 > input、白名单 :root[data-wk-role] 与 app-region）', () => {
+    const hoverSelectorsOutsideMedia = (source: string): string[] => {
+      const stripped = source.replace(/\/\*[\s\S]*?\*\//g, '')
+      const offenders: string[] = []
+      const walkBlock = (css: string, inHoverMedia: boolean): void => {
+        let i = 0
+        while (i < css.length) {
+          const open = css.indexOf('{', i)
+          if (open === -1) break
+          const prelude = css.slice(i, open).trim()
+          let depth = 1
+          let j = open + 1
+          while (j < css.length && depth > 0) {
+            if (css[j] === '{') depth += 1
+            else if (css[j] === '}') depth -= 1
+            j += 1
+          }
+          const inner = css.slice(open + 1, j - 1)
+          if (prelude.startsWith('@')) {
+            const nextHoverMedia = inHoverMedia || /@media\b[^{]*\(\s*hover\s*:\s*hover\s*\)/i.test(prelude)
+            if (/^@(?:media|supports|layer)\b/i.test(prelude)) {
+              walkBlock(inner, nextHoverMedia)
+            }
+          } else {
+            for (const branch of prelude.split(',').map(s => s.trim()).filter(Boolean)) {
+              if (branch.includes(':hover') && !inHoverMedia) {
+                offenders.push(branch)
+              }
+            }
+          }
+          i = j
+        }
+      }
+      walkBlock(stripped, false)
+      return offenders
+    }
+
+    const directInputSelectors = (source: string): string[] =>
+      rules(source)
+        .flatMap(r => r.selector.split(',').map(s => s.trim()))
+        .filter(sel => /\.wk-[a-z0-9-]+\s*>\s*input\b/i.test(sel))
+
+    const rootWkRoleSelectors = (source: string): string[] => {
+      const ALLOWLIST = new Set([':root[data-wk-role] body::before'])
+      return rules(source)
+        .flatMap(r => r.selector.split(',').map(s => s.trim()))
+        .filter(sel => sel.startsWith(':root[data-wk-role]') && !ALLOWLIST.has(sel))
+    }
+
+    const appRegionViolations = (source: string): string[] =>
+      rules(source)
+        .filter(r => /-webkit-app-region\s*:\s*drag\b/i.test(r.body) && /(?:button|\ba\b|input|textarea|\[role=['"]?tab)/i.test(r.selector))
+        .map(r => r.selector)
+
+    // Negative controls
+    expect(hoverSelectorsOutsideMedia('.wk-foo:hover { opacity: 1; }')).toEqual(['.wk-foo:hover'])
+    expect(hoverSelectorsOutsideMedia('@media (hover: hover) { .wk-foo:hover { opacity: 1; } }')).toEqual([])
+    expect(directInputSelectors('.wk-bar > input { flex: 1; }')).toEqual(['.wk-bar > input'])
+    expect(rootWkRoleSelectors(':root[data-wk-role] [data-composer-dock] { display: none; }')).toHaveLength(1)
+    expect(appRegionViolations('.wk-hdr button { -webkit-app-region: drag; }')).toEqual(['.wk-hdr button'])
+
+    // Real STYLES assertions
+    expect(hoverSelectorsOutsideMedia(STYLES)).toEqual([])
+    expect(directInputSelectors(STYLES)).toEqual([])
+    expect(rootWkRoleSelectors(STYLES)).toEqual([])
+    expect(appRegionViolations(STYLES)).toEqual([])
+  })
 })

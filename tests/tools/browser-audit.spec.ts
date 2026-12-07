@@ -15,16 +15,22 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import vm from 'node:vm'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   blendRgba,
+  buildContainerClipAuditScript,
   buildContrastAuditScript,
   buildOverflowAuditScript,
+  buildPinBrowserClockInitScript,
+  buildVerticalScrollTrapAuditScript,
   COMPANY_CONTRAST_ROOT_SELECTORS,
   contrastRatio,
+  evaluateRpcBudget,
   parseCssColor,
   readLiveWindowState,
   shouldIgnoreTripwireHttpUrl,
+  WIRE_RESYNC_TRIPWIRE_RE,
 } from '../../tools/lib/probe/browser-audit.mjs'
 
 const tempDirs: string[] = []
@@ -114,5 +120,59 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     expect(shouldIgnoreTripwireHttpUrl('http://127.0.0.1:5000/open-in-app/apps')).toBe(true)
     expect(shouldIgnoreTripwireHttpUrl('http://127.0.0.1:5000/api/company/missing')).toBe(false)
     expect(shouldIgnoreTripwireHttpUrl('http://127.0.0.1:5000/custom/ignore', [/\/custom\/ignore/])).toBe(true)
+  })
+
+  it('builds scroll-trap / container-clip / pinned-clock scripts and enforces company-styled [data-tone] + RPC budget', () => {
+    expect(WIRE_RESYNC_TRIPWIRE_RE.test('slot entry crashed during mount')).toBe(true)
+    expect(WIRE_RESYNC_TRIPWIRE_RE.test('web boot: warning delayed')).toBe(true)
+
+    const contrastSrc = buildContrastAuditScript({ themeName: 'dark', minRatio: 4.5 })
+    expect(contrastSrc).toContain('companyStyled')
+
+    const scrollSrc = buildVerticalScrollTrapAuditScript()
+    expect(() => new Function(`return (${scrollSrc})`)).not.toThrow()
+    expect(scrollSrc).toContain('unscrollable-overflow')
+    expect(scrollSrc).toContain('flex-end-top-clip')
+
+    const clipSrc = buildContainerClipAuditScript({ checkHitTarget: true })
+    expect(() => new Function(`return (${clipSrc})`)).not.toThrow()
+    expect(clipSrc).toContain('crushed-width')
+    expect(clipSrc).toContain('ancestor-clip')
+    expect(clipSrc).toContain('hit-obscured')
+
+    // Negative & positive control for pinBrowserClock in isolated VM Date
+    const fixedEpoch = Date.parse('2026-01-15T12:00:00Z')
+    expect(() => buildPinBrowserClockInitScript(Number.NaN)).toThrow(/finite epochMs/)
+    const clockScript = buildPinBrowserClockInitScript(fixedEpoch)
+    const sandbox: Record<string, unknown> = { Date }
+    sandbox.globalThis = sandbox
+    vm.runInNewContext(clockScript, sandbox)
+    const PinnedDate = sandbox.Date as DateConstructor
+    const d = new PinnedDate()
+    expect(d instanceof Date).toBe(true)
+    expect(Math.abs(PinnedDate.now() - fixedEpoch)).toBeLessThan(1000)
+    expect(PinnedDate.UTC(2026, 0, 15)).toBe(Date.UTC(2026, 0, 15))
+    expect(new PinnedDate('2025-05-01T00:00:00Z').toISOString()).toBe('2025-05-01T00:00:00.000Z')
+
+    // RPC budget positive & negative control (flags total overrun and per-endpoint overrun with sequence dump)
+    const okBudget = evaluateRpcBudget(
+      [{ endpoint: 'session/page' }, { endpoint: 'workspaceFiles/read' }],
+      { maxTotal: 5, maxPerEndpoint: { default: 2 } },
+    )
+    expect(okBudget.ok).toBe(true)
+    expect(okBudget.total).toBe(2)
+
+    const badBudget = evaluateRpcBudget(
+      [
+        { endpoint: 'session/page' },
+        { endpoint: 'workspaceFiles/read' },
+        { endpoint: 'workspaceFiles/read' },
+        { endpoint: 'workspaceFiles/read' },
+      ],
+      { maxTotal: 3, maxPerEndpoint: { default: 5, 'workspaceFiles/read': 2 } },
+    )
+    expect(badBudget.ok).toBe(false)
+    expect(badBudget.violations).toHaveLength(2)
+    expect(badBudget.sequence).toEqual(['session/page', 'workspaceFiles/read', 'workspaceFiles/read', 'workspaceFiles/read'])
   })
 })

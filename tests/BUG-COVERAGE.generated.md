@@ -596,7 +596,7 @@
 | 584 | 2026-12-07 | tests/client/ux/delegation-invariants.spec.ts:148；tests/lib/delegation/delegation-tree.spec.ts:161 |
 | 585 | 2026-12-07 | tests/client/tabs/dag-panel.spec.ts:371；tests/client/ux/company-hub-tabs.spec.ts:619；tests/client/ux/delegation-invariants.spec.ts:209 |
 | 586 | 2026-12-07 | tests/client/ui/settings-narrow-layout.spec.ts:20；tests/client/ui/settings-narrow-layout.spec.ts:21 |
-| 587 | 2026-12-07 | tests/client/ui/client-css.spec.ts:741；tests/client/ux/huddle-ribbon.spec.ts:360 |
+| 587 | 2026-12-07 | tests/client/ui/client-css.spec.ts:741；tests/client/ui/client-css.spec.ts:793；tests/client/ux/huddle-ribbon.spec.ts:360 |
 | 588 | 2026-12-07 | tests/client/ui/client-css.spec.ts:766 |
 | 589 | 2026-12-07 | tests/client/wiring/dock-tab-strip-in-view.spec.ts:53 |
 | 590 | 2026-12-07 | tests/client/ui/client-css.spec.ts:766 |
@@ -623,8 +623,8 @@
 | 611 | 2026-12-07 | tests/client/ui/client-css.spec.ts:429 |
 | 612 | 2026-12-07 | tests/client/company-client-lifecycle-and-surface.spec.ts:710；tests/client/company-client-lifecycle-and-surface.spec.ts:764 |
 | 613 | 2026-12-07 | tests/client/ui/client-css.spec.ts:418 |
-| 614 | 2026-12-07 | tests/client/wiring/sidebar-tree-keyboard.spec.ts:198 |
-| 615 | 2026-12-07 | tests/client/ui/client-css.spec.ts:441 |
+| 614 | 2026-12-07 | tests/client/ui/client-css.spec.ts:793；tests/client/wiring/sidebar-tree-keyboard.spec.ts:198 |
+| 615 | 2026-12-07 | tests/client/ui/client-css.spec.ts:441；tests/client/ui/client-css.spec.ts:793 |
 | 616 | 2026-12-07 | tests/client/ui/delegation-card.spec.ts:127 |
 | 617 | 2026-12-07 | tests/client/ui/team-tool-card.spec.ts:227 |
 | 618 | 2026-12-07 | tests/client/ux/company-guide.spec.ts:279；tests/client/ux/company-triggers-shortcuts.spec.ts:367 |

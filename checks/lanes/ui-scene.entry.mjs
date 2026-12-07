@@ -30,7 +30,17 @@ import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
-import { attachPageTripwires, dismissOnboardingOverlays, scanHorizontalOverflow, scanVisibleCompanyContrast } from '../../tools/drivers/explore-session.mjs'
+import {
+  attachPageTripwires,
+  attachRpcBudgetTracker,
+  dismissOnboardingOverlays,
+  pinBrowserClock,
+  scanContainerClipping,
+  scanHorizontalOverflow,
+  scanVerticalScrollTraps,
+  scanVisibleCompanyContrast,
+  withPageStyle,
+} from '../../tools/drivers/explore-session.mjs'
 import { buildCeoDemoSessionSpec, buildSeededEscapeWorldSpecs, persistSeedSessions } from '../../tools/drivers/seed-session.mjs'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.mjs'
 import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.mjs'
@@ -203,7 +213,7 @@ if (ISOLATED) {
     mkdirSync(kbDir, { recursive: true })
     mkdirSync(delivRoot, { recursive: true })
     if (SEEDED) {
-      // 旧版无 YAML frontmatter 中文键 company.md 兼容压测（BUG-592）
+      // 旧版无 YAML frontmatter 中文键 company.md 兼容压测（BUG-592）+ >24 条政策红线（BUG-628）
       writeFileSync(join(kbDir, 'company.md'), [
         '# 公司身份（部署配置——出厂样例）',
         '',
@@ -214,6 +224,12 @@ if (ISOLATED) {
         '样例: true',
         '',
       ].join('\n'), 'utf8')
+      const policyLines = Array.from({ length: 28 }, (_, i) => `- **红线 ${String(i + 1).padStart(2, '0')}**: 关键阈值需留存书面审批与对账口径（<= ${String(20 + i)}%）`)
+      writeFileSync(join(kbDir, 'policy-lines.md'), ['# 公司红线与授权底线', '', ...policyLines, ''].join('\n'), 'utf8')
+      const wipDir = join(delivRoot, '2026-12-05-wip-draft-only')
+      mkdirSync(join(wipDir, 'drafts'), { recursive: true })
+      writeFileSync(join(wipDir, 'meta.md'), 'kickoff: 2026-12-05\nslug: wip-draft-only\ntype: decision\nsummary: WIP draft without final\n', 'utf8')
+      writeFileSync(join(wipDir, 'drafts', '01-outline.md'), '# WIP Outline\n\nStill drafting.\n', 'utf8')
     }
     const stressDeliverables = [
       {
@@ -277,7 +293,18 @@ if (ISOLATED) {
           `summary: ${item.summary}`,
         ].join('\n')
       writeFileSync(join(itemDir, 'meta.md'), `${metaText}\n`, 'utf8')
-      writeFileSync(join(itemDir, 'final.md'), `# ${item.slug}\n\n${item.summary}\n\n${stressUrl}\n`, 'utf8')
+      const finalBody = item.slug === 'reconciliation-stress'
+        ? [
+            `# ${item.slug}`,
+            '',
+            item.summary,
+            '',
+            stressUrl,
+            '',
+            ...Array.from({ length: 70 }, (_, idx) => `## Section ${String(idx + 1)}\n\nLong reconciliation finding row #${String(idx + 1)} verifying right-pane vertical scrollability (BUG-611).`),
+          ].join('\n')
+        : `# ${item.slug}\n\n${item.summary}\n\n${stressUrl}\n`
+      writeFileSync(join(itemDir, 'final.md'), finalBody, 'utf8')
       catalogEntries.push({
         dir: `.dsh-company/deliverables/${item.dirName}`,
         path: `.dsh-company/deliverables/${item.dirName}/final.md`,
@@ -532,6 +559,7 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
   const rpc = companyRpc({ fetch, base: baseUrl, cookie, prefix: 'seed-', dumpBodyOnError: true })
   const titleById = new Map([
     [world.ids.interruptedCeoId, world.titles.interruptedCeo],
+    [world.ids.forkId, world.titles.ordinaryFork],
     [world.ids.deliveredBlockedId, world.titles.deliveredBlocked],
     [world.ids.vpEngId, world.titles.vpEng],
     [world.ids.standardId, world.titles.standard],
@@ -547,11 +575,35 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
   const browser = await launchChromium(chromium)
   let page
   let detachTripwires
+  let rpcBudget
   try {
     page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await pinBrowserClock(page, Date.now())
     const tripwireHandle = attachPageTripwires(page)
     const { tripwires } = tripwireHandle
     detachTripwires = tripwireHandle.detach
+    rpcBudget = attachRpcBudgetTracker(page)
+
+    const muxSockets = []
+    let readyFrames = 0
+    await page.routeWebSocket('**/api/remote.mux', (client) => {
+      const server = client.connectToServer()
+      muxSockets.push({ client, server })
+      client.onMessage((msg) => { server.send(msg) })
+      server.onMessage((msg) => {
+        if (typeof msg === 'string') {
+          try {
+            const frame = JSON.parse(msg)
+            if (frame?.type === 'item' && frame?.value?.type === 'ready') readyFrames += 1
+          } catch { /* ignore binary/partial */ }
+        }
+        client.send(msg)
+      })
+    })
+    let navigations = 0
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) navigations += 1
+    })
 
     await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
     const continueBtn = page.getByRole('button', { name: /^Continue$|^继续$/ }).first()
@@ -560,7 +612,12 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
     await dismissOnboardingOverlays(page)
     await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
 
+    // 0. 零上游首页蓝鲸画布泄漏（BUG-610 P0）+ 冷启 RPC 预算守卫（BUG-627）
+    const whaleCount = await page.locator('canvas[data-home-whale]').count()
+    if (whaleCount > 0) failures.push(`seeded-home-whale(BUG-610): 发现 ${String(whaleCount)} 个 canvas[data-home-whale]`)
+
     // 真 `page.reload()` 冷读复验 + 关掉无凭据隔离盘弹出的 Get-started 遮罩 + Playwright `ariaSnapshot()` 稳态收敛
+    rpcBudget.reset()
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
     await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
     await dismissOnboardingOverlays(page)
@@ -574,6 +631,10 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
     }, 8_000, 250)
     if (!ariaStable) failures.push('seeded-aria: reload 后页面 ariaSnapshot 未能在 8s 内收敛稳定')
     await dismissOnboardingOverlays(page)
+    const coldBudget = rpcBudget.evaluate({ maxTotal: 90, maxPerEndpoint: { default: 15, 'session/page': 32 } })
+    if (!coldBudget.ok) {
+      failures.push(`seeded-rpc-budget: reload 冷读 /api/* 请求超限（total=${String(coldBudget.total)}, violations=${coldBudget.violations.join('; ')}, seq=${coldBudget.sequence.slice(0, 20).join(',')})`)
+    }
 
     // 1. 冷启未点击会话前：VP-Eng 单聊行在侧栏必须带角色徽标 [data-wk-role="vp-eng"]（BUG-581）
     const coldBadgeReady = await waitUntil(async () => {
@@ -661,14 +722,22 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
         }
       }
 
-      // 2c. 窄容器（390px）语义几何守卫：收起右栏切 390px，复用 scanHorizontalOverflow 断言零横向溢出、顶栏角色标不左裁且不塌陷成单字竖排
+      // 2c. 窄容器（390px）与矮视口（1024x500）语义几何 + container-clip 守卫（BUG-615）
       if (await isRightSidebarOpen() && await collapseRightBtn.count() > 0) {
         await collapseRightBtn.click({ timeout: 3_000 }).catch(() => {})
         await waitUntil(async () => !(await isRightSidebarOpen()), 3_000, 100)
       }
+      await page.setViewportSize({ width: 1024, height: 500 })
+      await sleepMs(200)
+      const shortClip = await scanContainerClipping(page)
+      if ((shortClip?.clipped?.length ?? 0) > 0) {
+        failures.push(`seeded-short-clip(BUG-615): 1024x500 矮视口存在交互控件裁剪（${JSON.stringify(shortClip.clipped).slice(0, 200)}）`)
+      }
+
       await page.setViewportSize({ width: 390, height: 844 })
       await sleepMs(300)
       const narrowOverflow = await scanHorizontalOverflow(page)
+      const narrowClip = await scanContainerClipping(page)
       const narrowGeom = await page.evaluate(() => {
         const headerBadge = document.querySelector('.wk-preset-header-label')
         const rect = headerBadge?.getBoundingClientRect()
@@ -681,17 +750,39 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
       if (narrowOverflow.docOverflowPx > 2) {
         failures.push(`seeded-narrow-overflow: 390px 窄屏存在横向溢出 ${String(narrowOverflow.docOverflowPx)}px`)
       }
+      if ((narrowClip?.clipped?.length ?? 0) > 0) {
+        failures.push(`seeded-narrow-clip(BUG-615): 390px 窄屏存在交互控件裁剪（${JSON.stringify(narrowClip.clipped).slice(0, 200)}）`)
+      }
       if (narrowGeom.badgePresent && (narrowGeom.badgeLeft < -1 || narrowGeom.badgeHeight > 64)) {
         failures.push(`seeded-narrow-geometry: 390px 窄屏顶栏角色标左裁或竖排塌陷（${JSON.stringify(narrowGeom)}）`)
       }
       await page.setViewportSize({ width: 1440, height: 900 })
       await sleepMs(200)
 
-      // 2d. 点击已交付后追问遇阻 CEO 会话：验证 Turn 1 紧贴收口卡（BUG-599）、Turn 2 右栏收起态 HuddleRibbon（BUG-598）与泛化可见对比度扫查（BUG-609）
+      // 2d. 点击已交付后追问遇阻 CEO 会话：验证 Turn 1 紧贴收口卡（BUG-599）、Turn 2 DelegationCard（BUG-616）、
+      //     右栏收起态 HuddleRibbon（BUG-598）、指针态 hover 防粘连（BUG-614）、标题守卫（BUG-612）、
+      //     右栏卷宗纵向滚动（BUG-611 + 内联 withPageStyle 负控）与亮/暗双主题泛化对比度（BUG-609）
       await dismissOnboardingOverlays(page)
       const deliveredRow = page.getByText(world.titles.deliveredBlocked, { exact: false }).first()
       await deliveredRow.click({ timeout: 5_000 })
-      await sleepMs(400)
+      await page.mouse.move(0, 0)
+      await sleepMs(350)
+      // Pointer-hover sticky guard (BUG-614): after clicking row and moving pointer away, rowActions must not stay visibly stuck
+      const hoverLeak = await page.evaluate((title) => {
+        const row = [...document.querySelectorAll('[role="treeitem"]')].find(el => (el.textContent ?? '').includes(title))
+        if (!row) return null
+        const actions = row.querySelector('[class*="rowActions"]')
+        if (!actions) return null
+        const acs = getComputedStyle(actions)
+        const ar = actions.getBoundingClientRect()
+        return acs.display !== 'none' && ar.width > 0 && Number(acs.opacity) > 0.5 && acs.pointerEvents !== 'none'
+          ? { display: acs.display, width: Math.round(ar.width), opacity: acs.opacity, pointerEvents: acs.pointerEvents }
+          : null
+      }, world.titles.deliveredBlocked)
+      if (hoverLeak !== null) {
+        failures.push(`seeded-hover-sticky(BUG-614): 指针点击后移开，侧栏行 .rowActions 仍粘连可见（${JSON.stringify(hoverLeak)}）`)
+      }
+
       if (await isRightSidebarOpen() && await collapseRightBtn.count() > 0) {
         await collapseRightBtn.click({ timeout: 3_000 }).catch(() => {})
         await waitUntil(async () => !(await isRightSidebarOpen()), 3_000, 100)
@@ -717,27 +808,133 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
           failures.push(`seeded-delivered-blocked(BUG-598): HuddleRibbon 出现暴走计时器（${ribbonText}）`)
         }
       }
+
+      // BUG-616: Turn 2 DelegationCard must NOT render as green ok or leak raw 'started subagent'
+      const delegationDom = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll('[data-delegation-capsule]')].map(el => ({
+          tool: el.getAttribute('data-tool') ?? '',
+          state: el.getAttribute('data-state') ?? '',
+          text: el.textContent ?? '',
+        }))
+        const bodyText = document.body.innerText ?? ''
+        return { cards, leaksStartedSubagent: bodyText.includes('started subagent') }
+      })
+      if (delegationDom.leaksStartedSubagent) {
+        failures.push('seeded-delegation(BUG-616): 对话流泄漏裸文 started subagent')
+      }
+      if (delegationDom.cards.filter(c => c.tool === 'vp_eng').length >= 2 && delegationDom.cards.at(-1)?.state === 'ok') {
+        failures.push(`seeded-delegation(BUG-616): 遇阻续轮 DelegationCard 误标为 ok（${JSON.stringify(delegationDom.cards)}）`)
+      }
+
+      // BUG-612: title must reflect CEO role prefix
+      const titleAfterClick = await page.title()
+      if (!(titleAfterClick.includes('【CEO】') || titleAfterClick.includes('CEO'))) {
+        failures.push(`seeded-title(BUG-612): CEO 会话激活后窗口标题缺失角色前缀（title=${titleAfterClick}）`)
+      }
+
+      // BUG-611: Open right sidebar Archive tab -> click `reconciliation-stress` dossier (`openMotion` -> `.wk-resource-pane`)
+      // with seeded >70-line final.md and prove real vertical scrollTop motion + inline overflow:hidden negative control
+      if (!(await isRightSidebarOpen()) && await expandRightBtn.count() > 0) {
+        await expandRightBtn.click({ timeout: 3_000 })
+        await waitUntil(async () => await isRightSidebarOpen(), 5_000, 100)
+      }
+      await page.evaluate(async () => {
+        const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
+        if (rightRoot.querySelector('[data-company-hub="archive"]') !== null) return
+        const archiveDockTab = [...rightRoot.querySelectorAll('[data-dockkit-tab]')].find(el => /档案室|Archives?/i.test(el.textContent ?? ''))
+        if (archiveDockTab instanceof HTMLElement) {
+          archiveDockTab.click()
+          return
+        }
+        const addTabBtn = rightRoot.querySelector('[data-dockkit-add-tab]')
+        if (addTabBtn instanceof HTMLElement) addTabBtn.click()
+      })
+      await waitUntil(async () => {
+        return await page.evaluate(() => {
+          const rightRoot = document.querySelector('[data-sidebar-right-session]:not([hidden])') ?? document
+          if (rightRoot.querySelector('[data-company-hub="archive"]') !== null) return true
+          const guideBtn = [...rightRoot.querySelectorAll('.wk-guide-entry')].find(el => /档案室|Archives?/i.test(el.textContent ?? ''))
+          if (guideBtn instanceof HTMLElement) {
+            guideBtn.click()
+            return true
+          }
+          return false
+        })
+      }, 4_000, 100)
+      await waitUntil(async () => (await page.locator('[data-company-hub="archive"]').count()) > 0, 4_000, 100)
+      const stressSlugBtn = page.locator('[data-company-hub="archive"] button.wk-deliverable-slug').filter({ hasText: 'reconciliation-stress' }).first()
+      if ((await stressSlugBtn.count()) > 0) {
+        await stressSlugBtn.click({ timeout: 3_000 })
+      }
+      await waitUntil(async () => (await page.locator('.wk-resource-pane[data-motion-slug="reconciliation-stress"], .wk-resource-pane').count()) > 0, 5_000, 100)
+      const scrollAudit = await scanVerticalScrollTraps(page)
+      if ((scrollAudit?.traps?.length ?? 0) > 0) {
+        failures.push(`seeded-scroll-trap(BUG-611/613): 右栏/容器存在不可滚或顶裁陷阱（${JSON.stringify(scrollAudit.traps)}）`)
+      }
+      if ((scrollAudit?.scrollableVerifiedCount ?? 0) < 1) {
+        failures.push(`seeded-scroll-unverified(BUG-611): 右栏未能打开可溢出内容验证真实 scrollTop 滚动（${JSON.stringify(scrollAudit)}）`)
+      } else {
+        const negScroll = await withPageStyle(
+          page,
+          '.wk-resource-pane, .wk-hub-body, .wk-guide-hub { overflow: hidden !important; max-height: 160px !important; }',
+          () => scanVerticalScrollTraps(page),
+        )
+        if ((negScroll?.traps?.length ?? 0) === 0) {
+          failures.push('seeded-scroll-neg-control(BUG-611): 注入 overflow:hidden 后 scroll-trap 探测未报红（假绿检测）')
+        }
+      }
+
       const contrastAudit = await scanVisibleCompanyContrast(page, { themeName: 'light' })
       if ((contrastAudit?.checkedCount ?? 0) === 0 || (contrastAudit?.issues?.length ?? 0) > 0) {
         failures.push(`seeded-contrast(BUG-609): 泛化可见对比度扫查异常（checked=${String(contrastAudit?.checkedCount ?? 0)}, issues=${JSON.stringify(contrastAudit?.issues ?? []).slice(0, 240)}）`)
       }
+
+      // Dark-theme contrast check (BUG-609) using exact cdp-probe theme switch
+      await page.evaluate(async () => {
+        document.body.toggleAttribute('data-ds-dark-theme', true)
+        document.documentElement.style.colorScheme = 'dark'
+        document.documentElement.setAttribute('data-dsh-theme-source', 'dark')
+        void document.body.offsetHeight
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+      })
+      await sleepMs(160)
+      const darkContrast = await scanVisibleCompanyContrast(page, { themeName: 'dark' })
+      if ((darkContrast?.checkedCount ?? 0) === 0 || (darkContrast?.issues?.length ?? 0) > 0) {
+        failures.push(`seeded-dark-contrast(BUG-609): 暗色主题泛化可见对比度扫查异常（checked=${String(darkContrast?.checkedCount ?? 0)}, issues=${JSON.stringify(darkContrast?.issues ?? []).slice(0, 240)}）`)
+      }
+      await page.evaluate(async () => {
+        document.body.toggleAttribute('data-ds-dark-theme', false)
+        document.documentElement.style.colorScheme = 'light'
+        document.documentElement.setAttribute('data-dsh-theme-source', 'light')
+        void document.body.offsetHeight
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+      })
+      await sleepMs(120)
     }
 
-    // 3. 点击非公司 standard 会话：零 [data-company-role] 泄漏（BUG-587）且不劫持指南（BUG-593）
+    // 3. 点击非公司 standard 会话：零 [data-company-role] 泄漏（BUG-587）、不劫持指南（BUG-593）、快捷键隔离（BUG-618）、
+    //    且 TeamToolCard wait_agent 超时不标 completed / lead 不误映射为 CEO（BUG-617）
     await dismissOnboardingOverlays(page)
     const standardRow = page.getByText(world.titles.standard, { exact: false }).first()
     await standardRow.click({ timeout: 5_000 })
     await sleepMs(400)
+    await page.keyboard.press('Alt+Shift+1').catch(() => {})
+    await sleepMs(200)
     const stdLeak = await page.evaluate(() => {
       const panes = Array.from(document.querySelectorAll('[data-conversation-content]'))
       const activeMarked = panes.some(p => p.getAttribute('data-company-role') !== null)
       const guideHijacked = document.querySelector('[data-company-guide]') !== null
-      return { activeMarked, guideHijacked }
+      const mainText = document.querySelector('[data-conversation-content]')?.textContent ?? ''
+      const mappedLeadToCeo = mainText.includes('→ CEO')
+      const markedTimeoutCompleted = mainText.includes('waitTimedOut') || (mainText.includes('等待') && mainText.includes('已完成') && !mainText.includes('超时'))
+      return { activeMarked, guideHijacked, mappedLeadToCeo, markedTimeoutCompleted }
     })
-    if (stdLeak.activeMarked) failures.push('seeded-standard-css(BUG-587): 非公司 standard 会话面板仍残留 data-company-role')
-    if (stdLeak.guideHijacked) failures.push('seeded-standard-guide(BUG-593): 非公司 standard 会话被劫持渲染了 [data-company-guide]')
+    if (stdLeak.activeMarked) failures.push('seeded-standard-css(BUG-587/618): 非公司 standard 会话面板仍残留 data-company-role')
+    if (stdLeak.guideHijacked) failures.push('seeded-standard-guide(BUG-593/618): 非公司 standard 会话被劫持渲染了 [data-company-guide]')
+    if (stdLeak.mappedLeadToCeo) failures.push('seeded-standard-teamcard(BUG-617): standard 会话把 lead 误翻译为 CEO')
+    if (stdLeak.markedTimeoutCompleted) failures.push('seeded-standard-wait-timeout(BUG-617): standard 会话把 wait_agent 超时误标为已完成')
 
-    // 4. 打开 HQ 核对旧版无 frontmatter 中文键 company.md 解析、Day 0 出厂示例横幅（BUG-592）与英文品牌本地化（BUG-608）
+    // 4. 打开 HQ 核对旧版无 frontmatter 中文键 company.md 解析、Day 0 出厂示例横幅（BUG-592）、英文品牌本地化（BUG-608）与政策条数不截断（BUG-628）
     if (LANG === 'en') {
       const brandText = await page.locator('.wk-sidebar-brand-name').first().innerText().catch(() => '')
       if (!brandText.includes('DSH Dream Team') || brandText.includes('DSH 梦之队')) {
@@ -760,24 +957,62 @@ async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
       const charterOk = await waitUntil(async () => {
         const text = await page.locator('body').innerText()
         const hasSampleTag = LANG === 'en' ? text.includes('Sample') : text.includes('出厂示例')
+        const hasTruncBanner = await page.locator('[data-hq-policy-truncated]').count() > 0
         return text.includes('梦之队（样例）')
+          && text.includes('红线 24')
+          && hasTruncBanner
           && hasSampleTag
           && !text.includes('暂未读到公司底牌文件')
       }, 10_000, 150)
-      if (!charterOk) failures.push('seeded-legacy-charter(BUG-592): HQ 未能从旧版无 frontmatter 中文键 company.md 读出公司底牌与示例标识')
+      if (!charterOk) failures.push('seeded-legacy-charter(BUG-592/628): HQ 未能从旧版 company.md 读出底牌或漏读 >24 条政策红线')
     } else {
       failures.push('seeded-hq-entry: 侧栏找不到 HQ 入口按钮')
+    }
+
+    // 5. 返回 CEO 会话验证标题恢复（BUG-612）+ 受控 WebSocket `/api/remote.mux` 断连（1012）零导航自动重连自愈
+    await page.getByText(world.titles.deliveredBlocked, { exact: false }).first().click({ timeout: 5_000 })
+    const titleRestored = await waitUntil(async () => {
+      const t = await page.title()
+      return t.includes('CEO')
+    }, 5_000, 100)
+    if (!titleRestored) {
+      failures.push(`seeded-title-return(BUG-612): 从 HQ 返回 CEO 会话后标题未恢复角色前缀（title=${await page.title()}）`)
+    }
+
+    if (muxSockets.length > 0) {
+      tripwireHandle.allowConsoleTemporarily(/connection lost|gap repair|discontinuous/i)
+      const navBefore = navigations
+      const prevReady = readyFrames
+      const activeSock = muxSockets.at(-1)
+      await Promise.all([
+        activeSock.client.close({ code: 1012, reason: 'seeded-ws-drop-test' }).catch(() => {}),
+        activeSock.server.close({ code: 1012, reason: 'seeded-ws-drop-test' }).catch(() => {}),
+      ])
+      const reconnected = await waitUntil(() => readyFrames > prevReady, 15_000, 150)
+      if (!reconnected) {
+        failures.push('seeded-ws-recovery: /api/remote.mux code 1012 断开后 15s 内未收到重连 ready 帧')
+      }
+      if (navigations !== navBefore) {
+        failures.push(`seeded-ws-recovery: WebSocket 重连触发了整页导航（${String(navigations - navBefore)} 次）`)
+      }
+      const rootAlive = await page.locator('[data-slot="root"]').evaluate(el => el.isConnected).catch(() => false)
+      if (!rootAlive) {
+        failures.push('seeded-ws-recovery: WebSocket 重连后 [data-slot="root"] 脱离 DOM')
+      }
+    } else {
+      failures.push('seeded-ws-recovery: routeWebSocket 未捕获到 /api/remote.mux 连接')
     }
 
     if (tripwires.length > 0) {
       failures.push(`seeded-tripwire: 触发运行期异常/绊线（${tripwires.slice(0, 4).join(' | ')}）`)
     }
     if (failures.length === 0) {
-      console.log('  PASS seeded-escape-world（reload 冷读 + ariaSnapshot 稳态 + 冷态徽标 + 右栏收起停表/展开顶栏 + 390px 几何 + 已交付后遇阻 + 泛化对比度 + standard 隔离 + Day 0 旧版底牌/英文词标）')
+      console.log(`  PASS seeded-escape-world（reload 冷读 + RPC 预算=${String(coldBudget.total)} + ariaSnapshot + 纵滚/neg-control + 390/1024 裁剪 + hover 防粘 + 亮/暗对比度 + 卡片/Fork/政策28条 + WS断连零导航自愈）`)
     }
   } catch (error) {
     failures.push(`seeded-escape-world 异常: ${String(error?.message ?? error).slice(0, 240)}`)
   } finally {
+    rpcBudget?.detach()
     detachTripwires?.()
     if (failures.length > 0 && page !== undefined) {
       const errDir = diagnosisDir(ROOT, 'ui-scene-seeded')

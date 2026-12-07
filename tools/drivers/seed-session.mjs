@@ -274,6 +274,7 @@ export function buildSeededEscapeWorldSpecs({ cwd, lang = 'zh', nowMs = Date.now
 
   const titles = {
     interruptedCeo: lang === 'en' ? 'Interrupted MRD Delegation' : '已中断 MRD 委派现场',
+    ordinaryFork: lang === 'en' ? 'Historical Strategy Fork' : '普通历史分叉讨论',
     deliveredBlocked: deliveredBlocked.title,
     vpEng: lang === 'en' ? 'VP-Eng Architecture Sync' : '研发副总裁架构直聊',
     standard: lang === 'en' ? 'Standard General Chat' : '普通标准对话验证',
@@ -398,6 +399,38 @@ export function buildSeededEscapeWorldSpecs({ cwd, lang = 'zh', nowMs = Date.now
     ],
   }
 
+  const forkId = randomUUID()
+  const ordinaryForkSpec = {
+    header: {
+      version: 4,
+      id: forkId,
+      createdAt: nowMs - 90_000,
+      cwd,
+      isSeeded: false,
+      parentSession: interruptedCeoId,
+      delegationDepth: 0,
+      agentPreset: 'ceo',
+    },
+    events: [
+      { type: 'agent-preset/selected', seq: 0, time: nowMs - 89_999, data: { agentPreset: 'ceo' } },
+      { type: 'turn/start', seq: 1, time: nowMs - 89_998, data: { turn: 1 } },
+      {
+        type: 'user/message', seq: 2, time: nowMs - 89_997,
+        data: { role: 'user', id: randomUUID(), source: { kind: 'user' }, content: [{ type: 'text', text: 'Continue strategic comparison in forked thread.' }] },
+        surfaceOp: 'append',
+      },
+      { type: 'session/title', seq: 3, time: nowMs - 89_996, data: { title: titles.ordinaryFork, messageSeqs: [2], source: { kind: 'fallback' } } },
+      { type: 'step/start', seq: 4, time: nowMs - 89_995, data: { turn: 1, step: 1 } },
+      {
+        type: 'assistant/message', seq: 5, time: nowMs - 89_994,
+        data: { turn: 1, step: 1, message: { role: 'assistant', id: randomUUID(), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' }, content: [{ type: 'text', text: 'Ordinary fork response ready.' }] }, stream: [] },
+        surfaceOp: 'append',
+      },
+      { type: 'step/end', seq: 6, time: nowMs - 89_993, data: { turn: 1, step: 1 } },
+      { type: 'turn/end', seq: 7, time: nowMs - 89_992, data: { turn: 1, reason: { kind: 'completed' } } },
+    ],
+  }
+
   const standardSpec = {
     header: {
       version: 4,
@@ -420,21 +453,46 @@ export function buildSeededEscapeWorldSpecs({ cwd, lang = 'zh', nowMs = Date.now
       { type: 'step/start', seq: 4, time: nowMs - 29_995, data: { turn: 1, step: 1 } },
       {
         type: 'assistant/message', seq: 5, time: nowMs - 29_994,
-        data: { turn: 1, step: 1, message: { role: 'assistant', id: randomUUID(), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' }, content: [{ type: 'text', text: 'Standard assistant ready.' }] }, stream: [] },
+        data: {
+          turn: 1, step: 1,
+          message: {
+            role: 'assistant',
+            id: randomUUID(),
+            source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' },
+            content: [
+              { type: 'text', text: 'Checking worker status in standard session.' },
+              { type: 'tool-call', id: 'call_std_send_1', name: 'send_message', arguments: '{"agent":"lead","message":"Status check"}' },
+              { type: 'tool-call', id: 'call_std_wait_1', name: 'wait_agent', arguments: '{"timeout_ms":5000}' },
+            ],
+          },
+          stream: [],
+        },
         surfaceOp: 'append',
       },
-      { type: 'step/end', seq: 6, time: nowMs - 29_993, data: { turn: 1, step: 1 } },
-      { type: 'turn/end', seq: 7, time: nowMs - 29_992, data: { turn: 1, reason: { kind: 'completed' } } },
+      { type: 'tool/call', seq: 6, time: nowMs - 29_993, data: { turn: 1, step: 1, callId: 'call_std_send_1', name: 'send_message', arguments: '{"agent":"lead","message":"Status check"}' } },
+      makeToolResultEvent({ seq: 7, time: nowMs - 29_992, turn: 1, step: 1, callId: 'call_std_send_1', text: '{"status":"accepted"}', sourceEventSeq: 6 }),
+      { type: 'tool/call', seq: 8, time: nowMs - 29_991, data: { turn: 1, step: 1, callId: 'call_std_wait_1', name: 'wait_agent', arguments: '{"timeout_ms":5000}' } },
+      makeToolResultEvent({ seq: 9, time: nowMs - 29_990, turn: 1, step: 1, callId: 'call_std_wait_1', text: '{"timedOut":true}', sourceEventSeq: 8 }),
+      { type: 'step/end', seq: 10, time: nowMs - 29_989, data: { turn: 1, step: 1 } },
+      { type: 'step/start', seq: 11, time: nowMs - 29_988, data: { turn: 1, step: 2 } },
+      {
+        type: 'assistant/message', seq: 12, time: nowMs - 29_987,
+        data: { turn: 1, step: 2, message: { role: 'assistant', id: randomUUID(), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' }, content: [{ type: 'text', text: 'Standard assistant ready.' }] }, stream: [] },
+        surfaceOp: 'append',
+      },
+      { type: 'step/end', seq: 13, time: nowMs - 29_986, data: { turn: 1, step: 2 } },
+      { type: 'turn/end', seq: 14, time: nowMs - 29_985, data: { turn: 1, reason: { kind: 'completed' } } },
     ],
   }
 
   return {
-    specs: [interruptedCeoSpec, cmoChildSpec, ...deliveredBlocked.specs, vpEngSpec, standardSpec],
-    rootSessionIds: [interruptedCeoId, deliveredBlocked.rootSessionId, vpEngId, standardId],
+    specs: [interruptedCeoSpec, cmoChildSpec, ordinaryForkSpec, ...deliveredBlocked.specs, vpEngSpec, standardSpec],
+    rootSessionIds: [interruptedCeoId, forkId, deliveredBlocked.rootSessionId, vpEngId, standardId],
     ids: {
       interruptedCeoId,
       cmoChildId,
       extChildId,
+      forkId,
       deliveredBlockedId: deliveredBlocked.ids.deliveredBlockedId,
       deliveredVpEngChildId: deliveredBlocked.ids.vpEngChildId,
       deliveredOneShotChildId: deliveredBlocked.ids.oneShotChildId,
