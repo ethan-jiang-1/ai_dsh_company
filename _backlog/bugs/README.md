@@ -2,7 +2,7 @@
 
 当场修掉的不建卡——**仅限非材料性**（判据唯一家 = [章程](../README.md)「缺陷的通道」；材料性修复要请示授权并报留痕）。建卡表示发现时决定这次不修。一文件一张 `BUG-<NNN>-<slug>.md`，新卡与索引行同次新增。同一轮有多张卡（哪怕两张），先按根因聚类并写批次计划（组 / 卡 / 共同根因 / 顺序 / 证据）再逐卡修——逐症状打补丁会把同一根因修三遍；**批次是本轮选择一起修的子集，不是所有活跃卡**。**修复流程 = [诊断与修复缺陷](../methods/bug-fix.md)**；本文件管编号、清单、模板与流水，不重复方法正文。
 
-**下一个缺陷号**：Next BUG ID = 597；已分配 BUG-001..596。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
+**下一个缺陷号**：Next BUG ID = 610；已分配 BUG-001..609。本目录与 [已修缺陷](../_archive/fixed_bugs/README.md)、[待修缺陷](../_archive/suspended_bugs/README.md) 一起算，取已分配最大号加一；编号在本文件维护。
 
 修好 `git mv` 到 [fixed_bugs](../_archive/fixed_bugs/README.md)，查明未修到 [suspended_bugs](../_archive/suspended_bugs/README.md)；挂起不是修好。保留文件名与讨论正文，frontmatter 的 `status` 分别改成 `已修` / `待修`，状态行补修复或未修原因，卡顶补 `留痕：` 行，修相对链接并更新两边清单。 **已修卡还必须有 `## 修复证据`（改动面 / 红 / 绿 / 提交）；只翻状态 + `git mv`、仓库一行没变 = `fix-evidence` 门禁红（判据 = [章程](../README.md)「缺陷的通道」）。**
 
@@ -10,7 +10,21 @@
 
 （无）
 
-（历史已修批次：`BUG-581..596`（DSH 0.2.2 升级后 UI/UX 探索缺陷批 16 张全 P1，commit `b0114c90`，2026-12-07）、`BUG-576..580`（DSH 0.2.2 迁移后全量测试资产与打包对账缺陷批，commit `a425fe02`，2026-12-07）、`BUG-575`（`pnpm window --detach` 独立常驻观察窗，commit `21b71132`，2026-12-06）、`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+（历史已修批次：`BUG-597..609`（DSH 0.2.2 升级后 UI/UX 探索二轮缺陷批 13 张 / 1 P0 + 12 P1，commit `01319ad8`，2026-12-07）、`BUG-581..596`（DSH 0.2.2 升级后 UI/UX 探索缺陷批 16 张全 P1，commit `b0114c90`，2026-12-07）、`BUG-576..580`（DSH 0.2.2 迁移后全量测试资产与打包对账缺陷批，commit `a425fe02`，2026-12-07）、`BUG-575`（`pnpm window --detach` 独立常驻观察窗，commit `21b71132`，2026-12-06）、`BUG-574..568`（vendor 客户端缺口批，2026-12-05）、`BUG-567`、`BUG-566`、`BUG-544..565`、`BUG-523..543`、`BUG-473..522`、`BUG-448..472`、`BUG-432..447` 已修毕归档至 [`_archive/fixed_bugs/`](../_archive/fixed_bugs/README.md)。）
+
+## 修复交接 · 2026-12-07 DSH 0.2.2 升级后 UI/UX 探索二轮缺陷批（已结）
+
+**授权**：用户 2026-12-07 指令「二轮探索测试找到 P0/P1 UI/UX bug（至少 10 个）显性化报 bug 并酝酿计划全部修复归档」= 显式授权本批 13 张（含 P0 `BUG-597` + 12 张 P1）落地；严守 `vendor/dsh/` 零字节改动铁律。
+
+| 组 | 卡 | 共同根因（证据） | 修法（唯一事实源） | 顺序 | 证据 |
+|---|---|---|---|---|---|
+| A | BUG-597 / BUG-598 / BUG-599 | DSH 0.2.2 实时事件/投影与交付物回合数据脱节：`attention-observers` 挂在 `remote.$on` FIFO 瀑布下游被 `ui-approval`/`ui-user-questions` 短路致 HQ 跨盘待批全灭；`HuddleRibbon` 漏判 `stage === 'delivered'` 且委派读面仅读冷 `byId` 忽略活 `projectionsBySession`；`CompanyTurnTailCard` 漏查 `turn.data.get('deliverables')` | 桥接官方 `uiSession.sessionStatus` 实时待办（兼容 `remote.$on` 退路并去重）；`HuddleRibbon` 放宽至 `stage !== 'normal'` 且全量委派读面合并 `projectionsBySession`；`CompanyTurnTailCard` 读取 `turn.data.get('deliverables')` 触发紧凑去重 | 1 | commit `01319ad8` |
+| B | BUG-600 / BUG-601 / BUG-602 | `BUG-584`/`BUG-585` 子代理身份、多层父链与外置代理门控未全仓收口：4 处客户端读面先读继承 `'ceo'` 且 HQ `roleStatusMap` 漏 `cwd` 隔离；`createLeadLookup` 单跳断 depth-2 且 HQ 工坊收原始 `archivedSet`；`openMemberAside`/`DagTab`/`PresenceTab` 强转 `external`/`one-shot` 成 `continuable` | 抽出共享 `resolveSessionDisplayRole` 接管 4 处身份读面并沿父链隔离 `roleStatusMap` `cwd`；`createLeadLookup` 全链防环回溯且工坊改传 `expandedArchivedSet`；`openMemberAside`/`DagTab`/`PresenceTab` 拦截 `external` 并透传真实 `mode`/`parentId` | 2 | commit `01319ad8` |
+| C | BUG-603 / BUG-604 / BUG-605 | 跨视图交接与原生指南隔离缺口：`prefillPromptToMain`/`relayMentionToMain` 在 `switched === false` 或 >50ms 冷挂载丢草稿；`BoardDecisionCard` 选型与批示未持久化；`GuideEntryWithTabInfo` 漏 `tab.actions.close()` 且 `standard` 会话原生指南泄漏公司页签 | 抽出有界重试 `deliverToLeadComposer`（配 per-apply `cancelKey` 与 `cancelPendingLeadDelivery`）统一覆盖跨视图/冷会话预填；为活体 `BoardDecisionCard` 按 `matched.key` 持久化草稿并在提交/关闭清除；`GuideEntryWithTabInfo` 补 `close?.()` 并对非公司 `standard` 会话隐藏公司入口 | 3 | commit `01319ad8` |
+| D | BUG-606 / BUG-607 / BUG-608 | DSH 0.2.2 平台交互/桌面/多语细节：`new-session-focus-return` 漏工作区 `+` 按钮且 `sidebar-tree-keyboard` 树外不追随 `aria-selected`；`CompanyHqPage` 顶栏缺 `data-window-drag`；出厂样例品牌 `DSH 梦之队` 在非 `zh` 语言下未退回字典 | 动态解析 `workspace` 字典 `actions.newSession.aria` 匹配工作区 `+`（capture 阶段监听）并修树外 roving 同步；`.wk-hq-header` 补 `data-window-drag=""`；`Brand.tsx` 识别未定制出厂样例品牌退回 `t('brand.name')` | 4 | commit `01319ad8` |
+| E | BUG-609 | 浅色主题文本对比度不足：`styles.ts` 可读文本误用 `--dsw-alias-label-tertiary`（3.71:1），且 `MotionDossierTab`/`DeliverablesTab` 正文预览使用 `MarkdownText variant="compact"` 继承 3.71:1 浅灰 | 全部可读文本升级 `--dsw-alias-label-secondary`（仅保留 SVG 图形连线），成品/卷宗预览显式覆写为 `--dsw-alias-label-primary`，并落静态对比度守卫单测 | 5 | commit `01319ad8` |
+
+**本批核验**：13 卡按 A–E 五组逐组先红后绿（A 4 failed→33/33 PASS；B 6 failed→59/59 PASS；C 3 failed→22/22 PASS；D 4 failed→60/60 PASS；E 1 failed→35/35 PASS）；全量 `pnpm typecheck` / `pnpm lint`（0 warning/0 error、`company-static-audit` 0 violation）/ `pnpm dup`（0%）/ `pnpm test`（334 文件 3458 例全绿）/ `pnpm test:checks`（19/19 PASS）；真挂载 `client-load.entry.mjs` ALL PASS、`ui-scene.entry.mjs --isolated --seeded` ALL PASS（含 `--audit-layout --slash-check` 与 `--lang en`）；独立只读盲审（`4b344850`）三轮收口 6+1 阻断（`attention-observers` 回看/displayReason/去重、`delegation-tree` 旧 members 合并、`PresenceTab` external 与 `DagTab` lead 回落、`live-matter-desk`/`index.ts` `cancelKey`、`styles.ts` 指南折叠、`GuideEntry` 运行面等）后终审 APPROVE；`vendor/dsh` 零字节改动。
 
 ## 修复交接 · 2026-12-07 DSH 0.2.2 升级后 UI/UX 探索缺陷批（已结）
 

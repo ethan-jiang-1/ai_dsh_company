@@ -7,10 +7,10 @@
 
 | 指标 | 数量 |
 |---|---|
-| 已修卡 | 585 |
-| 有具名守卫 | 480 |
+| 已修卡 | 598 |
+| 有具名守卫 | 493 |
 | 无具名守卫 | 105 |
-| 覆盖率 | 82.1% |
+| 覆盖率 | 82.4% |
 
 ## 无具名守卫（候选缺口，按 opened 倒序）
 
@@ -606,3 +606,16 @@
 | 594 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2606 |
 | 595 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2606 |
 | 596 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:640 |
+| 597 | 2026-12-07 | tests/client/wiring/attention-observers.spec.ts:235；tests/client/wiring/attention-observers.spec.ts:236 |
+| 598 | 2026-12-07 | tests/client/ux/huddle-ribbon.spec.ts:384；tests/lib/delegation/delegation-tree.spec.ts:194 |
+| 599 | 2026-12-07 | tests/client/ux/company-turn-tail.spec.ts:348 |
+| 600 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2699 |
+| 601 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2699；tests/client/wiring/company-session-adapters.spec.ts:85 |
+| 602 | 2026-12-07 | tests/client/tabs/company-tabs-body.spec.ts:359；tests/client/ux/company-triggers-shortcuts.spec.ts:358；tests/client/wiring/member-navigation.spec.ts:75 |
+| 603 | 2026-12-07 | tests/client/ux/company-hub-tabs.spec.ts:710 |
+| 604 | 2026-12-07 | tests/client/ux/board-decision-card.spec.ts:407 |
+| 605 | 2026-12-07 | tests/client/tabs/company-tab-registration.spec.ts:411 |
+| 606 | 2026-12-07 | tests/client/wiring/new-session-focus-return.spec.ts:98；tests/client/wiring/sidebar-tree-keyboard.spec.ts:168 |
+| 607 | 2026-12-07 | tests/client/ux/company-hq.spec.ts:2699 |
+| 608 | 2026-12-07 | tests/client/ui/brand.spec.ts:165 |
+| 609 | 2026-12-07 | tests/client/ui/styles-contrast.spec.ts:14；tests/client/ui/styles-contrast.spec.ts:15 |
