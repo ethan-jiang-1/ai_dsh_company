@@ -117,6 +117,7 @@ const TAB_REGISTRATIONS = [
       name: 'sidebar.right.pane.tab', key: id, locale: COMPANY_NS,
       inject: () => ({
         ...baseHubInject(data, hubStore),
+        leadOf: data.leadOf,
         readLedger: data.readLedger,
         readCatalog: data.readCatalog,
         openFinal: (sessionId: SessionId, path: string) => {

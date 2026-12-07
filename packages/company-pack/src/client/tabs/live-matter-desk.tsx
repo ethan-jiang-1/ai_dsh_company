@@ -451,13 +451,13 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const floating = isFloatingPaneInfo(info)
 
   const data = useCompanyData(tabRest, props.sessionId, props.useProjection, props.useSessions, { stream: true })
+  const leadSessionId = props.leadOf(props.sessionId)
   const byId = props.useSessions(state => state.byId)
   const projectionsBySession = props.useSessions(state => state.projectionsBySession)
-  const liveValues = props.useSessions(state => state.projectionsBySession?.[props.sessionId]?.values)
-  const summaryValues = props.useSessions(state => state.byId?.[props.sessionId]?.projectionValues)
+  const liveValues = props.useSessions(state => state.projectionsBySession?.[leadSessionId]?.values)
+  const summaryValues = props.useSessions(state => state.byId?.[leadSessionId]?.projectionValues)
   const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const pulse = readCompanyPulse(values)
-  const leadSessionId = props.leadOf(props.sessionId)
   const tree = useMemo(
     () => buildDelegationTree(
       byId === undefined && projectionsBySession === undefined

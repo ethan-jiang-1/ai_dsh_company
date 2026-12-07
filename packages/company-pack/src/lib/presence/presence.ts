@@ -158,8 +158,9 @@ export function synthesizeTeamViewFromCatalog(input: {
   readonly team: TeamViewLike | null
   readonly catalog?: readonly SubagentCatalogMemberLike[] | undefined
   readonly byId?: Readonly<Record<string, CatalogChildSummaryLike | undefined>> | undefined
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: CatalogChildSummaryLike['projectionValues'] } | undefined>> | undefined
 }): TeamViewLike | null {
-  const { leadId, team, catalog, byId } = input
+  const { leadId, team, catalog, byId, projectionsBySession } = input
   const teammateCatalog = (catalog ?? []).filter(
     entry => entry.id !== '' && (entry.mode ?? 'continuable') === 'continuable',
   )
@@ -191,18 +192,30 @@ export function synthesizeTeamViewFromCatalog(input: {
   for (const entry of teammateCatalog) {
     if (membersById.has(entry.id)) continue
     const summary = byId?.[entry.id]
-    const rawPreset = summary?.projectionValues?.agentPreset
+    const liveValues = projectionsBySession?.[entry.id]?.values
+    const livePreset = liveValues?.agentPreset
+    const rawPreset = typeof livePreset === 'string' && livePreset !== '' ? livePreset : summary?.projectionValues?.agentPreset
     const childPreset = typeof rawPreset === 'string' && rawPreset !== '' ? rawPreset : undefined
     const rawName = typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : undefined
     const rawLabel = typeof entry.label === 'string' && entry.label.trim() !== '' ? entry.label.trim() : undefined
     const derivedName = rawName ?? childPreset ?? rawLabel ?? entry.id
-    const terminal = summary?.projectionValues?.companyDelegationTerminal?.lastTurnEnd
+    const terminal = liveValues?.companyDelegationTerminal?.lastTurnEnd
+      ?? summary?.projectionValues?.companyDelegationTerminal?.lastTurnEnd
     const phase = summary?.running === true
       ? 'running'
       : (terminal === 'error' || terminal === 'failed' || terminal === 'aborted' || terminal === 'lost' || terminal === 'refusal')
         ? 'failed'
         : 'active'
-    const rolePreset = childPreset ?? (rawName !== undefined && !AUTO_AGENT_NAME_RE.test(rawName) ? (normalizeSeatRoleId(rawName) ?? undefined) : undefined)
+    const catalogRole = rawName !== undefined && !AUTO_AGENT_NAME_RE.test(rawName)
+      ? (normalizeSeatRoleId(rawName) ?? undefined)
+      : undefined
+    const catalogLabelRole = rawLabel === undefined
+      ? undefined
+      : (normalizeSeatRoleId(rawLabel) ?? undefined)
+    const isInheritedCeo = childPreset === 'ceo'
+    const rolePreset = isInheritedCeo
+      ? (catalogRole ?? catalogLabelRole ?? childPreset)
+      : (childPreset ?? catalogRole ?? catalogLabelRole)
     membersById.set(entry.id, {
       id: entry.id,
       name: derivedName,

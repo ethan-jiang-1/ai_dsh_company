@@ -14,7 +14,15 @@ import {
   type HistoryTarget,
   type SessionPageFace,
 } from '../presence/attention-history.ts'
-import { collectNonCompanySessionIds, expandArchivedSessionIds, mergeSessionProjectionValues, readCompanyPulse, sessionCwdOf } from '../data/workspace-text.ts'
+import {
+  collectNonCompanySessionIds,
+  expandArchivedSessionIds,
+  isSubagentEntry,
+  mergeSessionProjectionValues,
+  parentSessionIdOf,
+  readCompanyPulse,
+  sessionCwdOf,
+} from '../data/workspace-text.ts'
 import type { AttentionRegistry } from './attention-registry.ts'
 
 /** 跨会话历史重建最多扫描的兄弟会话数。 */
@@ -75,8 +83,8 @@ function collectExcludedSessionIds(
   snapshot: SessionsSnapshotLike,
   archivedIds: ReadonlySet<string>,
 ): ReadonlySet<string> {
-  // BUG-563：归档只记父会话 id，子代理必须沿父链一起退出公司视图。
-  const expandedArchived = expandArchivedSessionIds(archivedIds, snapshot.byId)
+  // BUG-563/621：归档只记父会话 id，仅真实子代理沿父链一起退出公司视图。
+  const expandedArchived = expandArchivedSessionIds(archivedIds, snapshot.byId, snapshot.projectionsBySession)
   const nonCompany = collectNonCompanySessionIds(snapshot.byId, snapshot.projectionsBySession)
   if (nonCompany.size === 0) return expandedArchived
   const excluded = new Set<string>(expandedArchived)
@@ -84,11 +92,12 @@ function collectExcludedSessionIds(
   return excluded
 }
 
-/** 把任意 subagent 会话 ID 沿 parentId 链归一到持有 cwd 的根会话；孤立或被排除时返回 undefined（BUG-535）。 */
+/** 把任意真 subagent 会话 ID 沿 parentId 链归一到持有 cwd 的根会话；孤立或被排除时返回 undefined，普通分叉止步于自身（BUG-535/621）。 */
 function normalizeRootSessionId(
   byId: SessionsSnapshotLike['byId'],
   id: string,
   excludedIds: ReadonlySet<string>,
+  projectionsBySession?: SessionsSnapshotLike['projectionsBySession'],
 ): string | undefined {
   const visited = new Set<string>()
   let currentId: string | undefined = id
@@ -96,12 +105,8 @@ function normalizeRootSessionId(
     visited.add(currentId)
     const entry: SessionsSnapshotLike['byId'][string] = byId[currentId]
     if (entry === undefined) return currentId
-    const parentId: string | undefined = typeof entry.parentId === 'string' && entry.parentId !== ''
-      ? entry.parentId
-      : typeof entry.parentSessionId === 'string' && entry.parentSessionId !== ''
-        ? entry.parentSessionId
-        : undefined
-    if (entry.origin === 'subagent' || parentId !== undefined) {
+    if (isSubagentEntry(currentId, entry, byId, projectionsBySession)) {
+      const parentId = parentSessionIdOf(entry)
       if (parentId !== undefined) {
         currentId = parentId
         continue
@@ -113,21 +118,22 @@ function normalizeRootSessionId(
   return undefined
 }
 
-/** 从会话快照选出用于定位当前工作区的基准根会话（主视图 subagent 先沿 parentId 归一，BUG-535）。 */
+/** 从会话快照选出用于定位当前工作区的基准根会话（主视图 subagent 先沿 parentId 归一，BUG-535/621）。 */
 function pickBaseSessionId(
   byId: SessionsSnapshotLike['byId'],
   excludedIds: ReadonlySet<string>,
+  projectionsBySession?: SessionsSnapshotLike['projectionsBySession'],
 ): string | undefined {
   const entries = Object.values(byId).filter((s): s is NonNullable<typeof s> => s !== undefined && !excludedIds.has(s.id))
   const main = entries.find(s => (s.retainedBy?.mainView ?? 0) > 0)
   if (main !== undefined) {
-    const normalized = normalizeRootSessionId(byId, main.id, excludedIds)
+    const normalized = normalizeRootSessionId(byId, main.id, excludedIds, projectionsBySession)
     if (normalized !== undefined) return normalized
   }
-  const nonSub = entries.find(s => s.origin !== 'subagent' && s.parentId === undefined && s.parentSessionId === undefined)
+  const nonSub = entries.find(s => !isSubagentEntry(s.id, s, byId, projectionsBySession))
   if (nonSub !== undefined) return nonSub.id
   for (const entry of entries) {
-    const normalized = normalizeRootSessionId(byId, entry.id, excludedIds)
+    const normalized = normalizeRootSessionId(byId, entry.id, excludedIds, projectionsBySession)
     if (normalized !== undefined) return normalized
   }
   return undefined
@@ -147,7 +153,7 @@ function scanPlanFromSnapshot(
 } {
   const excludedIds = collectExcludedSessionIds(snapshot, archivedIds)
   const excludedSig = [...excludedIds].sort().join(',')
-  const baseId = pickBaseSessionId(snapshot.byId, excludedIds)
+  const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
   if (baseId === undefined) return { ids: [], targets: [], key: `#excl:${excludedSig}`, excludedSig, candidatesCapped: 0, candidatesTotal: 0 }
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
@@ -253,7 +259,7 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     const snapshot = sessionsList.getSnapshot()
     const excludedIds = collectExcludedSessionIds(snapshot, archivedIds)
     // BUG-563：跨盘实时待办不得泄进当前工作区；工作区未知时保留（无法判定不冒充过滤）。
-    const baseId = pickBaseSessionId(snapshot.byId, excludedIds)
+    const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
     const baseCwd = baseId === undefined ? undefined : sessionCwdOf(snapshot.byId, baseId)
     return mergeAttention(attention.snapshot(), historical).filter((item) => {
       if (item.kind === 'completion' || excludedIds.has(String(item.jumpTo))) return false

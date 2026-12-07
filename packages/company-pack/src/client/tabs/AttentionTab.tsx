@@ -9,7 +9,7 @@
  * （durable title → 项目名 → 会话 id 的官方降级链），解析不到给 `会话 <短id>`。
  * 流断不致命但不静默（与在场页签同款 fail-loud：错误行内显示）。
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -150,7 +150,7 @@ export function AttentionTab(props: AttentionTabProps) {
   const leadId = props.leadOf(sessionId)
   const excludedSet = useMemo(() => {
     // BUG-563：归档沿父链展开到子代理；BUG-558：宿主/lead 自身不得被自己的过滤隐身。
-    const combined = new Set(expandArchivedSessionIds(archivedSet, byId))
+    const combined = new Set(expandArchivedSessionIds(archivedSet, byId, projectionsBySession))
     for (const id of collectNonCompanySessionIds(
       byId as unknown as Readonly<Record<string, { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>,
       projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
@@ -208,6 +208,7 @@ export function AttentionTab(props: AttentionTabProps) {
   // 本会话事件窗口（BUG-317）：`events` 只留最近 MAX_EVENTS 条，所以必须另外记住「一共来过多少条」，
   // 否则更早的挂起审批被截掉后面板还会说「没有等你的事」。
   const [history, setHistory] = useState<PendingAcrossSessions>({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
+  const loadSeqRef = useRef(0)
   // 候选挑选走纯函数（fail-closed，BUG-323）；主视图为 subagent 时先归一到 leadId（BUG-535），再纳同工作区子代理（BUG-450）。
   const candidates = useMemo(
     () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, leadId, HISTORY_SCAN_CAP, excludedSet),
@@ -245,12 +246,16 @@ export function AttentionTab(props: AttentionTabProps) {
     .join('\n')
 
   useEffect(() => {
-    if (scanTargets.length === 0 || pageHistory === undefined) { setHistory({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' }); return }
+    loadSeqRef.current += 1
+    // BUG-624：切换工作区或扫描键变化立刻清空旧 boundaries，禁止旧盘失败/截断横幅贴到新盘。
+    setHistory({ items: [], asksCapped: 0, scanned: 0, failed: 0, window: 'none' })
+    if (scanTargets.length === 0 || pageHistory === undefined) return
     const controller = new AbortController()
     const read = async (): Promise<void> => {
+      const reqSeq = ++loadSeqRef.current
       try {
         const rebuilt = await readPendingAcrossSessions(pageHistory, scanTargets, controller.signal)
-        if (!controller.signal.aborted) setHistory(rebuilt)
+        if (!controller.signal.aborted && loadSeqRef.current === reqSeq) setHistory(rebuilt)
       } catch {
         // intentional-fallback: 整体失败（罕见）：保留上一轮结果，不让面板闪成空。
       }
@@ -266,6 +271,7 @@ export function AttentionTab(props: AttentionTabProps) {
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
+      loadSeqRef.current += 1
       controller.abort()
       clearInterval(timer)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange)

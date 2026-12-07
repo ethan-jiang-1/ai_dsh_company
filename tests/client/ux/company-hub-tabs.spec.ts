@@ -812,4 +812,55 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
       vi.useRealTimers()
     }
   })
+
+  // 负例留证 2026-12-07：BUG-622 —— 主视图停留在 subagent 会话时 LiveMatterDesk 与 ArchiveHubTab 直接按 props.sessionId 读 pulse 而非归回 leadSessionId ⇒ 丢失在途席位/计时且停止随 Lead 交付物重读红；改读 Lead 脉冲后绿。BUG-622
+  it('BUG-622：主视图在 subagent 会话时 ArchiveHubTab（成品/台账）从 Lead 会话读取 companySessionPulse 触发重读', async () => {
+    const rt = baseRuntime()
+    let leadPresentedCount = 0
+    const useSessionsSub = (sel: (s: unknown) => unknown) => sel({
+      byId: {
+        'lead-1': { id: 'lead-1', projectionValues: { agentPreset: 'ceo', companySessionPulse: { revision: 1, presentedCount: leadPresentedCount } } },
+        'sub-1': { id: 'sub-1', origin: 'subagent', parentId: 'lead-1', projectionValues: { agentPreset: 'vp-eng' } },
+      },
+      projectionsBySession: {
+        'lead-1': { values: { agentPreset: 'ceo', companySessionPulse: { revision: 1, presentedCount: leadPresentedCount } } },
+        'sub-1': { values: { agentPreset: 'vp-eng' } },
+      },
+    })
+    const readCatalog = vi.fn(async () => ({ ok: true as const, text: JSON.stringify({ schema: 1, generatedAt: '2026-12-07T00:00:00Z', entries: [] }), eof: true }))
+    const readLedger = vi.fn(async () => ({ ok: true as const, text: '', eof: true }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(ArchiveHubTab, archiveProps(rt, {
+          sessionId: 'sub-1',
+          useSessions: useSessionsSub,
+          useProjection: () => undefined,
+          readCatalog,
+          readLedger,
+          leadOf: (id: string) => (id === 'sub-1' ? 'lead-1' : id),
+        })))
+      })
+      const initialReads = readCatalog.mock.calls.length
+      expect(initialReads).toBeGreaterThanOrEqual(1)
+
+      leadPresentedCount = 2
+      await act(async () => {
+        root.render(createElement(ArchiveHubTab, archiveProps(rt, {
+          sessionId: 'sub-1',
+          useSessions: useSessionsSub,
+          useProjection: () => undefined,
+          readCatalog,
+          readLedger,
+          leadOf: (id: string) => (id === 'sub-1' ? 'lead-1' : id),
+        })))
+      })
+      expect(readCatalog.mock.calls.length).toBeGreaterThan(initialReads)
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

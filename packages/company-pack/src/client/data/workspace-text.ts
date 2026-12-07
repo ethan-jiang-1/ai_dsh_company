@@ -3,7 +3,7 @@
 // 此前 LedgerTab 与 DeliverablesTab 各自手写同一套：AbortController、null → 错误文案、catch → 错误文案，
 // 再加各自的刷新方式（30s 轮询 / 手动 tick）。两台机器只在「文案」和「刷新节奏」上不同，其余逐字同义。
 // 这里收成一台：状态机三种（loading / unreadable / ready），刷新交给 refreshMs + reload。
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
@@ -141,10 +141,40 @@ export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | 
     : undefined
 }
 
+const EMPTY_PULSE_SESSIONS_STATE: {
+  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly companySessionPulse?: unknown } } | undefined>>
+  readonly byId?: Readonly<Record<string, { readonly projectionValues?: { readonly companySessionPulse?: unknown } } | undefined>>
+} = {}
+
+function noopPulseSessionsHook(selector: (state: typeof EMPTY_PULSE_SESSIONS_STATE) => unknown): unknown {
+  return selector(EMPTY_PULSE_SESSIONS_STATE)
+}
+
 /** 通过槽位的 `useProjection` hook 订阅本会话 Host `companySessionPulse` 投影（缺席时返回 undefined）。 */
 export function useCompanySessionPulse(useProjection: unknown): CompanySessionPulseSnapshot | undefined {
   const fn = typeof useProjection === 'function' ? useProjection as (key: string) => unknown : undefined
   return fn === undefined ? undefined : readCompanyPulse(fn('companySessionPulse'))
+}
+
+/** 订阅当前会话或其 Lead 会话的 Host `companySessionPulse` 投影（主视图停在 subagent 时优先追踪 Lead，BUG-622）。 */
+export function useLeadCompanySessionPulse(
+  sessionId: SessionId | undefined,
+  useProjection: unknown,
+  useSessions?: unknown,
+  leadOf?: (id: SessionId) => SessionId,
+): CompanySessionPulseSnapshot | undefined {
+  const leadId = sessionId === undefined ? undefined : (leadOf === undefined ? sessionId : leadOf(sessionId))
+  const ownPulse = useCompanySessionPulse(useProjection)
+  const hook = typeof useSessions === 'function'
+    ? (useSessions as (selector: (state: typeof EMPTY_PULSE_SESSIONS_STATE) => unknown) => unknown)
+    : noopPulseSessionsHook
+  const leadValues = hook((state) => {
+    if (leadId === undefined) return undefined
+    const live = state.projectionsBySession?.[leadId]?.values
+    if (live !== undefined) return live
+    return state.byId?.[leadId]?.projectionValues
+  })
+  return readCompanyPulse(leadValues) ?? ownPulse
 }
 
 export interface WorkspaceTextOptions {
@@ -173,6 +203,7 @@ export function useWorkspaceText(
   const [state, setState] = useState<WorkspaceTextState>({ status: 'loading' })
   const [syncedSessionId, setSyncedSessionId] = useState<SessionId>(sessionId)
   const [tick, setTick] = useState(0)
+  const reqSeqRef = useRef(0)
   const { refreshMs, invalidationKey } = options
   if (syncedSessionId !== sessionId) {
     // BUG-394：会话/工作区切换立刻清回 loading，防止新盘加载窗口内残留展示上一盘正文。
@@ -182,15 +213,16 @@ export function useWorkspaceText(
   useEffect(() => {
     const controller = new AbortController()
     const run = async (): Promise<void> => {
+      const seq = ++reqSeqRef.current
       try {
         const result = await load(sessionId, controller.signal)
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || reqSeqRef.current !== seq) return
         setState(result.ok
           ? { status: 'ready', text: result.text, truncated: !result.eof }
           : { status: 'unreadable' })
       } catch {
         // 读取闭包已把失败折成 null；抛到这里的是闭包之外的意外——按不可读处理，不静默成空白。
-        if (!controller.signal.aborted) setState({ status: 'unreadable' })
+        if (!controller.signal.aborted && reqSeqRef.current === seq) setState({ status: 'unreadable' })
       }
     }
     void run()
@@ -208,6 +240,7 @@ export function useWorkspaceText(
       document.addEventListener('visibilitychange', onVisibilityChange)
     }
     return () => {
+      reqSeqRef.current += 1
       controller.abort()
       if (timer !== undefined) clearInterval(timer)
       if (onVisibilityChange !== undefined && typeof document !== 'undefined') {
@@ -243,8 +276,18 @@ interface SessionLineageEntry {
   readonly origin?: unknown
   readonly parentId?: unknown
   readonly parentSessionId?: unknown
-  readonly projectionValues?: { readonly agentPreset?: unknown }
+  readonly projectionValues?: {
+    readonly agentPreset?: unknown
+    readonly subagentCatalog?: unknown
+  }
 }
+
+type LineageProjectionMap = Readonly<Record<string, {
+  readonly values?: {
+    readonly agentPreset?: unknown
+    readonly subagentCatalog?: unknown
+  }
+} | undefined>>
 
 /** 读会话的父链 id（DSH 真实字段 `parentId`，兼容历史 `parentSessionId`）。 */
 export function parentSessionIdOf(entry: SessionLineageEntry | undefined): string | undefined {
@@ -254,13 +297,63 @@ export function parentSessionIdOf(entry: SessionLineageEntry | undefined): strin
   return undefined
 }
 
+function catalogContainsChild(catalog: unknown, childId: string): boolean {
+  if (!Array.isArray(catalog)) return false
+  for (const item of catalog) {
+    if (item === null || typeof item !== 'object') continue
+    if (Reflect.get(item, 'external') === true || Reflect.get(item, 'mode') === 'external') continue
+    if (Reflect.get(item, 'id') === childId) return true
+  }
+  return false
+}
+
+/** 判定一条会话记录是否为真子代理（DSH 0.2.2 普通分叉保留 parentId 但 origin !== 'subagent' 且不在 catalog，BUG-621）。 */
+export function isSubagentEntry(
+  id: string,
+  entry: SessionLineageEntry | undefined,
+  byId: Readonly<Record<string, SessionLineageEntry | undefined>>,
+  projectionsBySession?: LineageProjectionMap,
+): boolean {
+  if (entry === undefined) return false
+  if (entry.origin === 'subagent') return true
+  const parentId = parentSessionIdOf(entry)
+  if (parentId === undefined) return false
+  const liveCatalog = projectionsBySession?.[parentId]?.values?.subagentCatalog
+  if (catalogContainsChild(liveCatalog, id)) return true
+  const coldCatalog = byId[parentId]?.projectionValues?.subagentCatalog
+  return catalogContainsChild(coldCatalog, id)
+}
+
+/** 仅沿真实子代理链解析所属根会话 ID；普通历史分叉止步于自身（BUG-621/622）。 */
+export function resolveRootSessionId(
+  byId: Readonly<Record<string, SessionLineageEntry | undefined>>,
+  sessionId: string | undefined,
+  projectionsBySession?: LineageProjectionMap,
+): string | undefined {
+  if (sessionId === undefined) return undefined
+  if (sessionId === '') return undefined
+  const visited = new Set<string>()
+  let current: string | undefined = sessionId
+  while (current !== undefined && !visited.has(current)) {
+    visited.add(current)
+    const entry = byId[current]
+    if (entry === undefined) return current
+    if (!isSubagentEntry(current, entry, byId, projectionsBySession)) return current
+    const parentId = parentSessionIdOf(entry)
+    if (parentId === undefined) return undefined
+    current = parentId
+  }
+  return undefined
+}
+
 /**
  * 沿 `parentId` 链展开已归档集合：上游 `archiveSession` 只记父会话 id，
- * 子代理必须随父会话一起退出公司视图（BUG-563）。
+ * 仅真实子代理随父会话一起退出公司视图，普通分叉独立存续（BUG-563/621）。
  */
 export function expandArchivedSessionIds(
   archivedIds: ReadonlySet<string>,
   byId: Readonly<Record<string, SessionLineageEntry | undefined>>,
+  projectionsBySession?: LineageProjectionMap,
 ): ReadonlySet<string> {
   if (archivedIds.size === 0) return archivedIds
   const expanded = new Set(archivedIds)
@@ -269,6 +362,7 @@ export function expandArchivedSessionIds(
     changed = false
     for (const [id, entry] of Object.entries(byId)) {
       if (!entry || expanded.has(id)) continue
+      if (!isSubagentEntry(id, entry, byId, projectionsBySession)) continue
       const parentId = parentSessionIdOf(entry)
       if (parentId !== undefined && expanded.has(parentId)) {
         expanded.add(id)
@@ -403,9 +497,7 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
 
   const candidates = rows
     .filter(s => !excludedIds.has(s.id)
-      && s.origin !== 'subagent'
-      && s.parentId === undefined
-      && s.parentSessionId === undefined
+      && !isSubagentEntry(s.id, s, sessionsSnapshot.byId, sessionsSnapshot.projectionsBySession)
       && s.blank !== true
       && !isWorkshopSessionTitle(s.title)
       && !isWorkshopSessionTitle(s.displayTitle))
@@ -422,7 +514,10 @@ export function pickCompanySessionTarget<T extends TargetSessionRowLike>(
   }
   if (candidates[0] !== undefined) return candidates[0]
 
-  const fallback = rows.filter(s => !excludedIds.has(s.id) && s.origin !== 'subagent' && s.parentId === undefined && s.parentSessionId === undefined && !isWorkshopSessionTitle(s.title) && !isWorkshopSessionTitle(s.displayTitle))
+  const fallback = rows.filter(s => !excludedIds.has(s.id)
+    && !isSubagentEntry(s.id, s, sessionsSnapshot.byId, sessionsSnapshot.projectionsBySession)
+    && !isWorkshopSessionTitle(s.title)
+    && !isWorkshopSessionTitle(s.displayTitle))
   if (preferredWs !== undefined) {
     const wsIds = new Set(preferredWs.sessionIds ?? [])
     const wsFallback = fallback.find(s => wsIds.has(s.id) || (preferredWs.path !== undefined && preferredWs.path !== '' && s.cwd === preferredWs.path))

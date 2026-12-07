@@ -581,4 +581,33 @@ describe('live/replay 的 CEO 身份与任务（BUG-372/376）', () => {
     expect(entries.map(e => e.text)).toEqual(['CFO 转执行中', 'CFO 认领 task-1'])
     expect(entries[0]?.token).toEqual({ key: 'presence.activity.memberRunning', params: { name: 'CFO' } })
   })
+
+  // 负例留证 2026-12-07：BUG-623 —— synthesizeTeamViewFromCatalog 让子会话继承的 agentPreset:'ceo' 抢先覆盖 catalog name/label 且忽略 live projectionsBySession ⇒ 成员与任务错标成 CEO 首席执行官红；修复后绿。BUG-623
+  it('BUG-623：synthesizeTeamViewFromCatalog 优先 catalog 角色名/标签（不被继承 ceo 盖掉）且合并实时 projectionsBySession', () => {
+    const team = synthesizeTeamViewFromCatalog({
+      leadId: 'lead-ceo',
+      team: { enabled: true, tasks: [] },
+      catalog: [
+        { id: 'kid-eng', name: 'vp-eng-q3', mode: 'continuable', label: '架构评审' },
+        { id: 'kid-agent1', name: 'agent-1', mode: 'continuable', label: 'VP-Eng: review' },
+        { id: 'kid-live', name: 'agent-2', mode: 'continuable', label: 'CFO: margin' },
+      ],
+      byId: {
+        'lead-ceo': { running: false, projectionValues: { agentPreset: 'ceo' } },
+        'kid-eng': { running: true, projectionValues: { agentPreset: 'ceo' } },
+        'kid-agent1': { running: false, projectionValues: { agentPreset: 'ceo' } },
+        'kid-live': { running: false, projectionValues: { agentPreset: 'ceo' } },
+      },
+      projectionsBySession: {
+        'kid-live': { values: { agentPreset: 'cfo' } },
+      },
+    })
+    const eng = team?.members?.find(m => m.id === 'kid-eng')
+    const agent1 = team?.members?.find(m => m.id === 'kid-agent1')
+    const liveKid = team?.members?.find(m => m.id === 'kid-live')
+    expect(eng?.preset).toBe('vp-eng')
+    expect(agent1?.preset).toBe('vp-eng')
+    expect(liveKid?.preset).toBe('cfo')
+    expect(rowsFromTeamView(team!).filter(r => r.role === 'teammate' && r.displayName === 'CEO')).toEqual([])
+  })
 })

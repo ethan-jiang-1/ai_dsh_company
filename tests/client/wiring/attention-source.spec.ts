@@ -9,6 +9,8 @@ import {
   createMergedAttentionObservable,
   createSwitchableAttentionObservable,
   type SessionsSnapshotLike,
+  type WorkspacesListObservableLike,
+  type WorkspacesSnapshotLike,
 } from '../../../packages/company-pack/src/client/wiring/attention-source.ts'
 import type { SessionPageFace } from '../../../packages/company-pack/src/client/presence/attention-history.ts'
 
@@ -447,6 +449,46 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     expect(handle.observable.getSnapshot()).toMatchObject([
       { kind: 'approval', id: 'apr-535', jumpTo: 'lead-cfo' },
     ])
+    off()
+    handle.dispose()
+  })
+
+  // 负例留证 2026-12-07：BUG-621 —— expandArchivedSessionIds 与 pickBaseSessionId 仅凭 parentId 归并普通分叉 ⇒ 归档原会话连带屏蔽活跃普通分叉、或按 parentId 归到错误父会话红；仅跟随真子代理后绿。BUG-621
+  it('BUG-621：普通历史分叉（origin!==subagent 且不在 catalog）不继承归档也不被归一成父会话', async () => {
+    const { expandArchivedSessionIds } = await import('../../../packages/company-pack/src/client/data/workspace-text.ts')
+    const byId = {
+      'arch-parent': { id: 'arch-parent', origin: 'human', cwd: '/ws/company', updatedAt: 10 },
+      'active-fork': { id: 'active-fork', origin: 'human', parentId: 'arch-parent', cwd: '/ws/company', updatedAt: 50, retainedBy: { mainView: 1 }, projectionValues: { agentPreset: 'ceo' } },
+      'sub-child': { id: 'sub-child', origin: 'subagent', parentId: 'arch-parent', projectionValues: { agentPreset: 'ceo' } },
+    }
+    const expanded = expandArchivedSessionIds(new Set(['arch-parent']), byId)
+    expect(expanded.has('sub-child')).toBe(true)
+    expect(expanded.has('active-fork')).toBe(false)
+
+    const attention = createAttentionRegistry()
+    const sessionsList = createStubSessionsList({ byId })
+    const workspacesList: WorkspacesListObservableLike = {
+      getSnapshot: () => ({ archivedSessionIds: ['arch-parent'] }) as WorkspacesSnapshotLike,
+      subscribe: () => () => {},
+    }
+    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+      const addr = req.address as { kind: string; sessionId?: string }
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 3, time: 100 } }])
+      if (addr.kind === 'session' && addr.sessionId === 'active-fork') {
+        return okPage([{ event: { seq: 1, type: 'approval/asked', time: 100, data: { id: 'apr-fork', toolName: 'request_signoff', reason: '分叉会话待批' } } }])
+      }
+      return okPage([])
+    })
+    const handle = createMergedAttentionObservable({
+      attention,
+      sessionsList,
+      workspacesList,
+      pageHistory,
+      refreshMs: 0,
+    })
+    const off = handle.observable.subscribe(() => {})
+    await new Promise(resolve => setTimeout(resolve, 25))
+    expect(handle.observable.getSnapshot()).toMatchObject([{ id: 'apr-fork', jumpTo: 'active-fork' }])
     off()
     handle.dispose()
   })

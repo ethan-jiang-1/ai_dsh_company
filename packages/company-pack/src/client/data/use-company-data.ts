@@ -48,8 +48,10 @@ export interface SessionsStoreLike {
   /** Host 投影值按会话寻址（team 任务板与 subagentCatalog v3 的客户端来源）。 */
   readonly projectionsBySession: Readonly<Record<string, {
     readonly values: {
+      readonly agentPreset?: string | null
       readonly agentTeam?: TeamViewLike
       readonly subagentCatalog?: readonly SubagentCatalogMemberLike[]
+      readonly companyDelegationTerminal?: { readonly lastTurnEnd?: string }
     }
   } | undefined>>
   readonly byId?: Readonly<Record<string, (CatalogChildSummaryLike & {
@@ -128,11 +130,12 @@ export function useCompanyData(
   const leadCatalog = useSessions(
     (state) => state.projectionsBySession[lead]?.values.subagentCatalog ?? state.byId?.[lead]?.projectionValues?.subagentCatalog,
   )
+  const projectionsBySession = useSessions((state) => state.projectionsBySession)
   const byId = useSessions((state) => state.byId)
   // team 态唯一来源 = sessions store 的 agentTeam + subagentCatalog；不用 useProjection 兜底（BUG-140/BUG-146）。
   const team = useMemo(
-    () => synthesizeTeamViewFromCatalog({ leadId: lead, team: projection ?? null, catalog: leadCatalog, byId }),
-    [lead, projection, leadCatalog, byId],
+    () => synthesizeTeamViewFromCatalog({ leadId: lead, team: projection ?? null, catalog: leadCatalog, byId, projectionsBySession }),
+    [lead, projection, leadCatalog, byId, projectionsBySession],
   )
   const error = (projection as { readonly failure?: string } | undefined)?.failure ?? null
 

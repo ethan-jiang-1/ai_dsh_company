@@ -62,7 +62,7 @@ import { createDeliverablesFocusStore, type DeliverablesFocusStore } from './tab
 import { openOnSessionSurface } from './wiring/sidebar-right-guard.ts'
 import { sessionFileAddress } from '../lib/deliverables/deliverables-address.ts'
 import { createComposeIntentStore, type ComposeIntentStore } from './cultivation/compose-intent-store.ts'
-import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './data/workspace-text.ts'
+import { archivedSessionIdsFromContext, hasActiveCompanySession, pickCompanySessionTarget, resolveRootSessionId, type TargetSessionRowLike, type TargetWorkspacesSnapshotLike } from './data/workspace-text.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './ux/company-toast.tsx'
 import { createInlineCoachingStore } from './ux/inline-coaching-overlay.tsx'
 import {
@@ -491,13 +491,20 @@ function registerWaveW2Showcase(
         deps.openHq('cultivation', context?.roleId === undefined ? undefined : { cultivationRole: context.roleId })
       },
       startRoleSession: (roleId, sessionId) => {
-        // BUG-595：对齐 HQ 的 BUG-565/566 守卫——按 scopedSessionId 反查目标工作区，零工作区时先提醒且不清空主视图。
+        // BUG-595/622：对齐 HQ 的 BUG-565/566 守卫——按 scopedSessionId 及其所属根会话反查目标工作区，零工作区时先提醒且不清空主视图。
         const wsSnapshot = workspacesListOf(ctx)?.getSnapshot?.() as {
           readonly items?: readonly { readonly workspaceId?: string; readonly sessionIds?: readonly string[] }[]
         } | undefined
+        const listSnap = scoped.sessions.list.getSnapshot()
+        const rootSessionId = sessionId === undefined
+          ? undefined
+          : resolveRootSessionId(listSnap.byId, String(sessionId), listSnap.projectionsBySession)
         const workspaceId = sessionId === undefined
           ? undefined
-          : wsSnapshot?.items?.find(item => Array.isArray(item.sessionIds) && item.sessionIds.includes(String(sessionId)))?.workspaceId
+          : wsSnapshot?.items?.find(item => Array.isArray(item.sessionIds) && (
+            item.sessionIds.includes(String(sessionId))
+            || (rootSessionId !== undefined && item.sessionIds.includes(rootSessionId))
+          ))?.workspaceId
         if (workspaceId === undefined && wsSnapshot?.items !== undefined && wsSnapshot.items.length === 0) {
           deps.toastSource.notify(ctx.locale.bind(COMPANY_NS)('toast.roleSessionNeedWorkspace'))
           return
@@ -566,7 +573,7 @@ function registerCompanyTabsWiring(
       if (resolvedMode === 'external') return
       const mode = resolvedMode === 'one-shot' || resolvedMode === 'unknown' || resolvedMode === 'continuable'
         ? resolvedMode
-        : 'continuable'
+        : 'unknown'
       openSubagentAside(
         scoped.sidebarRight,
         parentId,

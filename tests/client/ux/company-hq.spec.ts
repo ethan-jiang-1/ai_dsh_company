@@ -3035,4 +3035,61 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
     host3.remove()
   })
+
+  // 负例留证 2026-12-07：BUG-622 —— CompanyHqPage 仅按 origin!=='subagent' 过滤后取活跃 mainView ⇒ 主视图停在工作区 B 的 subagent 上时回落更近更新的工作区 A 并加载错公司文档红；沿 parentId 归到根会话 lead-b 后绿。BUG-622
+  it('BUG-622：主视图为子代理会话时 HQ 锚定其根会话所在工作区 B 而非错切较新的工作区 A', async () => {
+    const hqStore = createHqSectionStore()
+    const startupStore = createStartupStore()
+    const sessionsState = {
+      byId: {
+        'lead-a': { id: 'lead-a' as SessionId, origin: 'human', cwd: '/tmp/ws-a', updatedAt: 999 },
+        'lead-b': { id: 'lead-b' as SessionId, origin: 'human', cwd: '/tmp/ws-b', updatedAt: 10 },
+        'sub-b': { id: 'sub-b' as SessionId, origin: 'subagent', parentId: 'lead-b', updatedAt: 50, retainedBy: { mainView: 1 } },
+      },
+      projectionsBySession: {
+        'lead-a': { values: { agentPreset: 'ceo' } },
+        'lead-b': { values: { agentPreset: 'ceo' } },
+        'sub-b': { values: { agentPreset: 'vp-eng' } },
+      },
+    }
+    const readCompanyDoc = vi.fn(async (id: SessionId) => ({ ok: true as const, text: `doc:${String(id)}`, eof: true }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(CompanyHqPage, hqPageProps({
+          t: makeT(zh),
+          useHqSection: (sel: (v: HqSection) => unknown) => sel(hqStore.store.getSnapshot()),
+          useAttentionItems: (sel: (v: readonly unknown[]) => unknown) => sel([]),
+          selectSection: (next: HqSection) => { hqStore.select(next) },
+          returnToChat: vi.fn(),
+          openSession: vi.fn(),
+          useSessions: (sel: (v: typeof sessionsState) => unknown) => sel(sessionsState),
+          sessions: { retain: vi.fn(), create: vi.fn() },
+          cultivationFiles: { listJournal: async () => [], readHead: async () => null, listRecords: async () => ({ ok: true as const, names: [] }), readRecord: async () => ({ ok: false as const, reason: 'unavailable' as const }) },
+          cultivationActions: () => ({ run: async () => ({ ok: true as const, text: 'ok' }) }),
+          followEvents: async function* () {},
+          readLedger: async () => ({ ok: true as const, text: '' }),
+          readCatalog: async () => ({ ok: true as const, text: '' }),
+          readCompanyDoc,
+          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          openContext: async () => ({ ok: true as const }),
+          openFinal: vi.fn(),
+          startupStore,
+          loadStartup: async () => {},
+          saveStartup: async () => ({ ok: true as const }),
+          resetStartup: async () => ({ ok: true as const }),
+          SessionProvider: passthroughSessionProvider,
+          renderSlot: () => null,
+        })))
+        await Promise.resolve()
+      })
+      expect(readCompanyDoc).toHaveBeenCalledWith('lead-b', expect.any(AbortSignal))
+      expect(readCompanyDoc).not.toHaveBeenCalledWith('lead-a', expect.any(AbortSignal))
+    } finally {
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+  })
 })

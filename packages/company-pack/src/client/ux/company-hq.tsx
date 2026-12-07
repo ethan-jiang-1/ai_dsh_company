@@ -75,7 +75,7 @@ import {
   type WorkspaceTextRead,
 } from '../cultivation/cultivation-data.ts'
 import { POLICY_LINES_READ_LIMIT } from '../data/read-limits.ts'
-import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, mergeSessionProjectionValues, readCompanyPulse, useArchivedSessionSet, type ProjectionBag } from '../data/workspace-text.ts'
+import { collectNonCompanySessionIds, deriveCompanySessionStage, expandArchivedSessionIds, filterLivePendingByWorkspace, isNonCompanyPreset, isSubagentEntry, mergeSessionProjectionValues, readCompanyPulse, resolveRootSessionId, sessionCwdOf, useArchivedSessionSet, type ProjectionBag } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import type { StrategyPanelProps } from '../startup/StrategyPanel.tsx'
@@ -368,9 +368,14 @@ function pickPrimarySession<T extends { readonly id: SessionId; readonly retaine
   sessions: readonly T[],
   knownCultivationIds: ReadonlySet<string>,
   pinnedId: SessionId | undefined,
+  activeMainRootId?: string,
 ): T | undefined {
   const nonCultivation = sessions.filter(s => !knownCultivationIds.has(String(s.id)))
   const pool = nonCultivation.length > 0 ? nonCultivation : sessions
+  if (activeMainRootId !== undefined) {
+    const activeRoot = pool.find(s => String(s.id) === activeMainRootId)
+    if (activeRoot !== undefined) return activeRoot
+  }
   const activeMain = pool.find(s => (s.retainedBy?.mainView ?? 0) > 0)
   if (activeMain !== undefined) return activeMain
   if (pinnedId !== undefined) {
@@ -864,8 +869,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const workspaceItems = useWorkspaceItems(useWorkspaces)
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
-  // BUG-563：归档只记父会话 id，子代理沿父链一起退出 HQ 的会话/角色/待办视图。
-  const expandedArchivedSet = useMemo(() => expandArchivedSessionIds(archivedSet, byId), [archivedSet, byId])
+  // BUG-563/621：归档只记父会话 id，仅真实子代理沿父链一起退出 HQ 的会话/角色/待办视图。
+  const expandedArchivedSet = useMemo(() => expandArchivedSessionIds(archivedSet, byId, projectionsBySession), [archivedSet, byId, projectionsBySession])
   const [createdCount, setCreatedCount] = useState(0)
   const [starterConflict, setStarterConflict] = useState<{
     readonly roleId: RoleId
@@ -889,7 +894,17 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     () => sessionSummaryList({ byId, projectionsBySession }, expandedArchivedSet),
     [byId, projectionsBySession, expandedArchivedSet],
   )
-  const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current)
+  const activeMainRootId = useMemo(() => {
+    for (const row of Object.values(byId)) {
+      if (row === undefined) continue
+      if ((row.retainedBy?.mainView ?? 0) <= 0) continue
+      if (knownCultivationIds.has(String(row.id))) continue
+      const rootId = resolveRootSessionId(byId, String(row.id), projectionsBySession)
+      if (rootId !== undefined) return rootId
+    }
+    return undefined
+  }, [byId, projectionsBySession, knownCultivationIds])
+  const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current, activeMainRootId)
   if (primarySession !== undefined && !knownCultivationIds.has(String(primarySession.id))) {
     pinnedSessionIdRef.current = primarySession.id
   }
@@ -918,7 +933,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   // 主会话缺席时用当前 mainView 会话的 cwd 兜底锚定；两者都无 = 工作区未知，fail-closed 不展示活体待办。
   const mainViewCwd = useMemo(() => {
     for (const row of Object.values(byId)) {
-      if (row !== undefined && (row.retainedBy?.mainView ?? 0) > 0 && typeof row.cwd === 'string') return row.cwd
+      if (row === undefined) continue
+      if ((row.retainedBy?.mainView ?? 0) <= 0) continue
+      const resolvedCwd = sessionCwdOf(byId, String(row.id))
+      if (typeof resolvedCwd === 'string' && resolvedCwd !== '') return resolvedCwd
     }
     return undefined
   }, [byId])
@@ -938,7 +956,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
     for (const item of Object.values(byId)) {
       if (item === undefined || expandedArchivedSet.has(String(item.id)) || knownCultivationIds.has(String(item.id))) continue
-      const isSubagent = item.origin === 'subagent' || (typeof item.parentId === 'string' && item.parentId !== '')
+      const isSubagent = isSubagentEntry(String(item.id), item, byId, projectionsBySession)
       if (isSubagent && item.running !== true) continue
       const effectiveCwd = isSubagent ? resolveSessionEffectiveCwd(String(item.id), byId) : item.cwd
       if (primaryCwd !== undefined) {

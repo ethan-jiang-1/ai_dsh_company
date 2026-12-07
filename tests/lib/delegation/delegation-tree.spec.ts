@@ -28,10 +28,10 @@ describe('委派树折算', () => {
             ],
           },
         },
-        'kid-a': { parentId: 'root', running: true },
-        'kid-b': { parentId: 'root' },
+        'kid-a': { parentId: 'root', origin: 'subagent', running: true },
+        'kid-b': { parentId: 'root', origin: 'subagent' },
         // catalog 里没有、只靠 parentId 发现的孙节点
-        grand: { parentId: 'kid-a' },
+        grand: { parentId: 'kid-a', origin: 'subagent' },
       },
     }, 'root')
     expect(tree.maxDepth).toBe(2)
@@ -55,14 +55,14 @@ describe('委派树折算', () => {
       ['lost', 'lost'],
     ] as const
     for (const [lastTurnEnd, expected] of cases) {
-      const tree = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root', projectionValues: { companyDelegationTerminal: { lastTurnEnd } } } } }, 'root')
+      const tree = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root', origin: 'subagent', projectionValues: { companyDelegationTerminal: { lastTurnEnd } } } } }, 'root')
       expect(tree.nodes.find(node => node.id === 'kid')?.terminal).toBe(expected)
     }
-    const timingTrue = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root', projectionValues: { subagentTiming: { lastTurnCompleted: true } } } } }, 'root')
+    const timingTrue = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root', origin: 'subagent', projectionValues: { subagentTiming: { lastTurnCompleted: true } } } } }, 'root')
     expect(timingTrue.nodes.find(node => node.id === 'kid')?.terminal).toBe('completed')
-    const timingFalse = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root', projectionValues: { subagentTiming: { lastTurnCompleted: false } } } } }, 'root')
+    const timingFalse = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root', origin: 'subagent', projectionValues: { subagentTiming: { lastTurnCompleted: false } } } } }, 'root')
     expect(timingFalse.nodes.find(node => node.id === 'kid')?.terminal).toBe('failed')
-    const none = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root' } } }, 'root')
+    const none = buildDelegationTree({ byId: { root: {}, kid: { parentId: 'root', origin: 'subagent' } } }, 'root')
     expect(none.nodes.find(node => node.id === 'kid')?.terminal).toBe('unavailable')
   })
 
@@ -145,8 +145,8 @@ describe('委派树折算', () => {
     const tree = buildDelegationTree({
       byId: {
         root: {},
-        titled: { parentId: 'root', displayTitle: '标题优先', projectionValues: { agentPreset: 'worker' } },
-        catalogued: { parentId: 'root' },
+        titled: { parentId: 'root', origin: 'subagent', displayTitle: '标题优先', projectionValues: { agentPreset: 'worker' } },
+        catalogued: { parentId: 'root', origin: 'subagent' },
         bare: { parentId: 'root', origin: 'subagent' },
       },
     }, 'root')
@@ -264,5 +264,18 @@ describe('委派树折算', () => {
     const legacyKid = treeMixed.nodes.find(n => n.id === 'kid-legacy')
     expect(legacyKid?.preset).toBe('vp-eng')
     expect(legacyKid?.terminal).toBe('interrupted')
+  })
+
+  // 负例留证 2026-12-07：BUG-621 —— buildDelegationTree 的 byId 扫漏未校验 origin==='subagent' ⇒ 带 parentId 但 origin!=='subagent' 且不在 subagentCatalog 的普通历史分叉会话混入委派树红；加 origin==='subagent' 过滤后绿。BUG-621
+  it('BUG-621：不把普通历史分叉会话（origin!==subagent 且不在 catalog）混入委派树', () => {
+    const tree = buildDelegationTree({
+      byId: {
+        'lead-1': { displayTitle: 'Lead', projectionValues: { agentPreset: 'ceo', subagentCatalog: [{ id: 'sub-1', mode: 'continuable', name: 'vp-eng' }] } },
+        'sub-1': { parentId: 'lead-1', origin: 'subagent', running: false },
+        'fork-legacy': { parentId: 'lead-1', displayTitle: '历史分叉无 origin' },
+        'fork-human': { parentId: 'lead-1', origin: 'human', displayTitle: '普通人工分叉' },
+      },
+    }, 'lead-1')
+    expect(tree.nodes.map(n => n.id)).toEqual(['lead-1', 'sub-1'])
   })
 })

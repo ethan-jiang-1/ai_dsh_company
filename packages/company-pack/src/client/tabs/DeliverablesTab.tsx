@@ -22,7 +22,7 @@ import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { LedgerSummary } from './LedgerTab.tsx'
 import { companyMarkdownLabels } from '../ux/company-resources.tsx'
-import { useCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
+import { useLeadCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 import { joinList, listSeparator } from '../ui/list-separator.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
@@ -52,6 +52,8 @@ export interface DeliverablesTabInjected {
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   /** 按插件实例隔离的定位意图仓。 */
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  /** 把任意会话（含子代理）归到其 Lead 会话（BUG-622）。 */
+  readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
 
 export type DeliverablesTabProps = PropsRuntime<'sidebar.right.pane.tab'> & DeliverablesTabInjected & {
@@ -394,7 +396,7 @@ export function catalogProblemOf(
 }
 
 export function DeliverablesTab(props: DeliverablesTabProps) {
-  const pulse = useCompanySessionPulse(props.useProjection)
+  const pulse = useLeadCompanySessionPulse(props.sessionId, props.useProjection, props.useSessions, props.leadOf)
   const { state, reload } = useWorkspaceText(props.readCatalog, props.sessionId, { invalidationKey: pulse?.presentedCount })
   const catalog = state.status === 'ready' ? parseCatalog(state.text) : null
   // 顺序很重要（BUG-298）：截断导致的 parse 失败必须报「超出读取上限」，不能报「形状不符」。

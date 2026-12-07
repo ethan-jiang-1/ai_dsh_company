@@ -41,9 +41,9 @@ describe('makeOpenMember', () => {
     expect(d.uiWorkspace.openSession).not.toHaveBeenCalled()
   })
 
-  it('teammate 仍被 retain → refresh 后按 continuable child 打开', async () => {
+  it('teammate 仍被 retain（显式 continuable） → refresh 后按 continuable child 打开', async () => {
     const d = deps(1)
-    await open(d, 'session-1', { id: 'member-1', role: 'teammate' })
+    await open(d, 'session-1', { id: 'member-1', role: 'teammate', mode: 'continuable' })
     expect(d.sessions.refresh).toHaveBeenCalledTimes(1)
     expect(d.uiWorkspace.openSession).toHaveBeenCalledWith({
       parentSessionId: 'lead-session', childSessionId: 'member-1', mode: 'continuable',
@@ -85,5 +85,18 @@ describe('makeOpenMember', () => {
       childSessionId: 'worker-1',
       mode: 'one-shot',
     })
+  })
+
+  // 负例留证 2026-12-07：BUG-621 —— makeOpenMember 将未确认/遗留 mode（undefined / null / 'subagent'）默认回落 'continuable' ⇒ 冷态 one-shot 子代理打开报 subagent/unauthorized 红；改为回落 'unknown' 后绿。BUG-621
+  it('BUG-621：未知模式（undefined / null / subagent）一律透传 unknown，不猜 continuable', async () => {
+    for (const mode of [undefined, null, 'subagent'] as const) {
+      const d = deps(1)
+      await open(d, 'session-1', { id: 'worker-u', role: 'teammate', parentId: 'lead-session', mode })
+      expect(d.uiWorkspace.openSession).toHaveBeenCalledWith({
+        parentSessionId: 'lead-session',
+        childSessionId: 'worker-u',
+        mode: 'unknown',
+      })
+    }
   })
 })

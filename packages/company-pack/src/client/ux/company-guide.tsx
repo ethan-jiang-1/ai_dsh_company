@@ -17,7 +17,7 @@ import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyIdentity } from '../data/company-identity.ts'
 import { parseCatalog, type DeliverablesCatalogEntry } from '../data/deliverables-index.ts'
 import { CATALOG_READ_LIMIT } from '../data/read-limits.ts'
-import { mergeSessionProjectionValues, readCompanyPulse } from '../data/workspace-text.ts'
+import { mergeSessionProjectionValues, readCompanyPulse, resolveRootSessionId } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import type { HqSection } from './company-hq.tsx'
 import type { SplitPresetId } from './company-triggers-shortcuts.ts'
@@ -99,9 +99,26 @@ type GuideSessionValues = {
 }
 
 function CompanyGuideWithSessions(props: CompanyGuideHubProps): ReactNode {
-  const liveValues = props.useSessions(s => (props.sessionId === undefined ? undefined : s.projectionsBySession?.[props.sessionId]?.values))
-  const summaryValues = props.useSessions(s => (props.sessionId === undefined ? undefined : s.byId?.[props.sessionId]?.projectionValues))
-  const values = mergeSessionProjectionValues(liveValues, summaryValues)
+  const byId = props.useSessions(s => s.byId)
+  const projectionsBySession = props.useSessions(s => s.projectionsBySession)
+  const sessionId = props.sessionId
+  const ownLive = sessionId === undefined ? undefined : projectionsBySession?.[sessionId]?.values
+  const ownSummary = sessionId === undefined ? undefined : byId?.[sessionId]?.projectionValues
+  const rootId = sessionId === undefined
+    ? undefined
+    : byId === undefined
+      ? sessionId
+      : (resolveRootSessionId(byId, sessionId, projectionsBySession) ?? sessionId)
+  const rootLive = rootId === undefined ? undefined : projectionsBySession?.[rootId as SessionId]?.values
+  const rootSummary = rootId === undefined ? undefined : byId?.[rootId as SessionId]?.projectionValues
+  const rootValues = mergeSessionProjectionValues(rootLive, rootSummary)
+  const ownValues = mergeSessionProjectionValues(ownLive, ownSummary)
+  const values: GuideSessionValues | undefined = rootValues === undefined && ownValues === undefined
+    ? undefined
+    : {
+        agentPreset: rootId !== sessionId ? (rootValues?.agentPreset ?? ownValues?.agentPreset) : (ownValues?.agentPreset ?? rootValues?.agentPreset),
+        companySessionPulse: rootValues?.companySessionPulse ?? ownValues?.companySessionPulse,
+      }
   return <CompanyGuideBody {...props} sessionValues={values} />
 }
 

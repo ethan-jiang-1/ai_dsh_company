@@ -23,7 +23,7 @@ import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace, type AttentionOpenTarget } from '../presence/attention-history.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { makeContextWiring, type ContextWiringScoped } from '../wiring/context-wiring.ts'
-import { archivedSessionIdsFromContext, pickCompanySessionTarget } from '../data/workspace-text.ts'
+import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId } from '../data/workspace-text.ts'
 import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
 import type { InlineCoachingRequest, InlineCoachingStore } from './inline-coaching-overlay.tsx'
@@ -55,10 +55,23 @@ export interface WaveS3Handle {
 }
 
 /** 挂载 Wave S3 全局「梦之队总部」面板与内嵌培养工坊。 */
-function mainViewSessionIdOf(byId: Readonly<Record<string, { readonly id: SessionId; readonly origin?: string; readonly retainedBy?: { readonly mainView?: number } } | undefined>>): SessionId | undefined {
+function mainViewSessionIdOf(
+  byId: Readonly<Record<string, {
+    readonly id: SessionId
+    readonly origin?: string
+    readonly parentId?: unknown
+    readonly parentSessionId?: unknown
+    readonly retainedBy?: { readonly mainView?: number }
+    readonly projectionValues?: { readonly agentPreset?: unknown; readonly subagentCatalog?: unknown }
+  } | undefined>>,
+  projectionsBySession?: Readonly<Record<string, {
+    readonly values?: { readonly agentPreset?: unknown; readonly subagentCatalog?: unknown }
+  } | undefined>>,
+): SessionId | undefined {
   for (const item of Object.values(byId)) {
-    if (item !== undefined && item.origin !== 'subagent' && (item.retainedBy?.mainView ?? 0) > 0) {
-      return item.id
+    if (item !== undefined && (item.retainedBy?.mainView ?? 0) > 0) {
+      const rootId = resolveRootSessionId(byId, String(item.id), projectionsBySession)
+      if (rootId !== undefined) return rootId as SessionId
     }
   }
   return undefined
@@ -74,9 +87,11 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
   ctx.inject(
     ['slots', 'layout', 'sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sidebarRight'],
     (scoped) => {
-      let lastMainSessionId = mainViewSessionIdOf(scoped.sessions.list.getSnapshot().byId)
+      const initialSnap = scoped.sessions.list.getSnapshot()
+      let lastMainSessionId = mainViewSessionIdOf(initialSnap.byId, initialSnap.projectionsBySession)
       const unsubscribeMainWatcher = scoped.sessions.list.subscribe(() => {
-        const nextMainSessionId = mainViewSessionIdOf(scoped.sessions.list.getSnapshot().byId)
+        const snap = scoped.sessions.list.getSnapshot()
+        const nextMainSessionId = mainViewSessionIdOf(snap.byId, snap.projectionsBySession)
         if (nextMainSessionId === undefined) return
         if (lastMainSessionId !== undefined && nextMainSessionId !== lastMainSessionId) {
           hqSectionStore.selectCultivationRole(null)

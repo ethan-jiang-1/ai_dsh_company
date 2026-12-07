@@ -69,6 +69,7 @@ export interface ArchiveHubInjected extends HubCommonInjected {
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
   readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
+  readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
 
 export type OpsHubTabProps = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<OpsHubInjected>
@@ -159,6 +160,7 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
     openFinal,
     openMotion,
     deliverablesFocusStore,
+    leadOf,
     ...tabRest
   } = props
   const { fullscreen, floating } = useHubContainerMode(props.useTabInfo)
@@ -202,11 +204,12 @@ export function ArchiveHubTab(props: ArchiveHubTabProps): ReactNode {
                   openFinal={openFinal}
                   openMotion={openMotion}
                   deliverablesFocusStore={deliverablesFocusStore}
+                  leadOf={leadOf}
                   compact
                 />
               ),
             },
-            { id: 'ledger', render: () => <LedgerTab {...tabRest} t={t} readLedger={readLedger} openMotion={openMotion} compact /> },
+            { id: 'ledger', render: () => <LedgerTab {...tabRest} t={t} readLedger={readLedger} openMotion={openMotion} leadOf={leadOf} compact /> },
           ]}
         />
       </div>

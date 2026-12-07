@@ -44,7 +44,7 @@ export function makeOpenMember(deps: OpenMemberDeps): (sessionId: SessionId, mem
       : lead
     const mode = member.mode === 'one-shot' || member.mode === 'unknown' || member.mode === 'continuable'
       ? member.mode
-      : 'continuable'
+      : 'unknown'
     deps.uiWorkspace.openSession({ parentSessionId, childSessionId: member.id as SessionId, mode })
     deps.returnToMain?.()
   }

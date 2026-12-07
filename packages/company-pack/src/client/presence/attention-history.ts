@@ -13,6 +13,7 @@ import type { SessionAddress, SessionPage, SessionPageRequest } from '@deepseek-
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { takeBounded } from '../../lib/shared/bounded.ts'
 import { type AttentionEventLike, type AttentionItem, pendingAsks } from '../../lib/presence/attention.ts'
+import { isSubagentEntry } from '../data/workspace-text.ts'
 
 /** 一页历史的最大条数（只给重建用：多取一点，避免把 asked 切在页外）。 */
 export const HISTORY_PAGE_MESSAGES = 800
@@ -225,7 +226,9 @@ export interface SubagentHistoryTarget {
   readonly label?: string
 }
 
-/** 从同工作区公司父会话的 `subagentCatalog` 投影与 `byId` 构造 `{ kind: 'subagent' }` 扫描目标（BUG-450）。 */
+const MAX_SUBAGENT_DEPTH = 6
+
+/** 从同工作区公司父会话及其子代理后代的 `subagentCatalog` 与 `byId` 经有界防环 BFS 构造 `{ kind: 'subagent' }` 扫描目标（BUG-450/473/624）。 */
 export function subagentHistoryTargets(
   byId: Readonly<Record<string, CandidateSession | undefined>>,
   projectionsBySession: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>> | undefined,
@@ -234,52 +237,70 @@ export function subagentHistoryTargets(
 ): readonly SubagentHistoryTarget[] {
   const out: SubagentHistoryTarget[] = []
   const seen = new Set<string>()
-  const parentSet = new Set(parentIds)
+  const visitedParents = new Set<string>()
+  const queue: { readonly id: string; readonly depth: number }[] = []
 
   for (const parentId of parentIds) {
-    if (excludeIds?.has(parentId)) continue
+    if (excludeIds?.has(parentId) || visitedParents.has(parentId)) continue
+    visitedParents.add(parentId)
+    queue.push({ id: parentId, depth: 0 })
+  }
+
+  let head = 0
+  while (head < queue.length) {
+    const current = queue[head++]!
+    if (current.depth >= MAX_SUBAGENT_DEPTH) continue
+    const parentId = current.id
+    const enqueueChild = (target: SubagentHistoryTarget): void => {
+      seen.add(target.id)
+      out.push(target)
+      if (!visitedParents.has(target.id)) {
+        visitedParents.add(target.id)
+        queue.push({ id: target.id, depth: current.depth + 1 })
+      }
+    }
+
     const catalogRaw = projectionsBySession?.[parentId]?.values?.subagentCatalog
       ?? byId[parentId]?.projectionValues?.subagentCatalog
-    if (!Array.isArray(catalogRaw)) continue
-    for (const rawEntry of catalogRaw) {
-      if (rawEntry === null || typeof rawEntry !== 'object') continue
-      const entry = rawEntry as SubagentCatalogEntryLike
-      const childId = typeof entry.id === 'string' ? entry.id : ''
-      if (childId === '' || seen.has(childId) || excludeIds?.has(childId)) continue
-      if (entry.external === true || entry.mode === 'external') continue
-      const mode = entry.mode === 'continuable' || entry.mode === 'one-shot' ? entry.mode : 'unknown'
-      const label = typeof entry.label === 'string' && entry.label.trim() !== '' ? entry.label.trim() : undefined
-      seen.add(childId)
-      out.push({
-        id: childId,
+    if (Array.isArray(catalogRaw)) {
+      for (const rawEntry of catalogRaw) {
+        if (rawEntry === null || typeof rawEntry !== 'object') continue
+        const entry = rawEntry as SubagentCatalogEntryLike
+        const childId = typeof entry.id === 'string' ? entry.id : ''
+        if (childId === '' || seen.has(childId) || excludeIds?.has(childId)) continue
+        if (entry.external === true || entry.mode === 'external') continue
+        const mode = entry.mode === 'continuable' || entry.mode === 'one-shot' ? entry.mode : 'unknown'
+        const label = typeof entry.label === 'string' && entry.label.trim() !== '' ? entry.label.trim() : undefined
+        enqueueChild({
+          id: childId,
+          address: {
+            kind: 'subagent',
+            parentSessionId: parentId as SessionId,
+            childSessionId: childId as SessionId,
+            mode,
+          },
+          ...(label === undefined ? {} : { label }),
+        })
+      }
+    }
+
+    for (const summary of Object.values(byId)) {
+      if (!summary || summary.origin !== 'subagent' || summary.blank === true) continue
+      const summaryParent = typeof summary.parentId === 'string'
+        ? summary.parentId
+        : typeof summary.parentSessionId === 'string' ? summary.parentSessionId : undefined
+      if (summaryParent !== parentId) continue
+      if (excludeIds?.has(summary.id) || seen.has(summary.id)) continue
+      enqueueChild({
+        id: summary.id,
         address: {
           kind: 'subagent',
           parentSessionId: parentId as SessionId,
-          childSessionId: childId as SessionId,
-          mode,
+          childSessionId: summary.id as SessionId,
+          mode: 'unknown',
         },
-        ...(label === undefined ? {} : { label }),
       })
     }
-  }
-
-  for (const summary of Object.values(byId)) {
-    if (!summary || summary.origin !== 'subagent' || summary.blank === true) continue
-    const parentId = typeof summary.parentId === 'string'
-      ? summary.parentId
-      : typeof summary.parentSessionId === 'string' ? summary.parentSessionId : undefined
-    if (parentId === undefined || !parentSet.has(parentId)) continue
-    if (excludeIds?.has(parentId) || excludeIds?.has(summary.id) || seen.has(summary.id)) continue
-    seen.add(summary.id)
-    out.push({
-      id: summary.id,
-      address: {
-        kind: 'subagent',
-        parentSessionId: parentId as SessionId,
-        childSessionId: summary.id as SessionId,
-        mode: 'unknown',
-      },
-    })
   }
   return out
 }
@@ -347,7 +368,7 @@ export function resolveAttentionOpenTarget(
     : typeof direct?.parentSessionId === 'string' && direct.parentSessionId !== ''
       ? direct.parentSessionId
       : undefined
-  if (directParent !== undefined) {
+  if (directParent !== undefined && isSubagentEntry(targetId, direct, byId, projectionsBySession)) {
     const parentCatalog = projectionsBySession?.[directParent]?.values?.subagentCatalog
       ?? byId[directParent]?.projectionValues?.subagentCatalog
     return {

@@ -348,4 +348,72 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
       mode: 'continuable',
     })
   })
+
+  // 负例留证 2026-12-07：BUG-621 —— resolveAttentionOpenTarget 仅看 direct.parentId 而不区分普通分叉与真子代理 ⇒ 点击普通分叉待办构造出 SubagentAddress 触发 subagent/unauthorized 红；过滤后返回普通根会话 SessionId 即绿。BUG-621
+  it('BUG-621：普通分叉（origin!==subagent 且不在 subagentCatalog）按普通根会话跳转，不包成 SubagentAddress', async () => {
+    const { resolveAttentionOpenTarget } = await import('../../../packages/company-pack/src/client/presence/attention-history.ts')
+    const forkUndefined = resolveAttentionOpenTarget(
+      { jumpTo: 'fork-old' },
+      {
+        lead: { id: 'lead', projectionValues: { subagentCatalog: [] } },
+        'fork-old': { id: 'fork-old', parentId: 'lead' },
+      },
+    )
+    expect(forkUndefined).toBe('fork-old')
+
+    const forkHuman = resolveAttentionOpenTarget(
+      { jumpTo: 'fork-human' },
+      {
+        lead: { id: 'lead', projectionValues: { subagentCatalog: [] } },
+        'fork-human': { id: 'fork-human', origin: 'human', parentId: 'lead' },
+      },
+    )
+    expect(forkHuman).toBe('fork-human')
+
+    // 真子代理仍然返回结构化 SubagentAddress
+    const realSub = resolveAttentionOpenTarget(
+      { jumpTo: 'real-sub' },
+      {
+        lead: { id: 'lead', projectionValues: { subagentCatalog: [{ id: 'real-sub', mode: 'one-shot' }] } },
+        'real-sub': { id: 'real-sub', origin: 'subagent', parentId: 'lead' },
+      },
+    )
+    expect(realSub).toEqual({ parentSessionId: 'lead', childSessionId: 'real-sub', mode: 'one-shot' })
+  })
+
+  // 负例留证 2026-12-07：BUG-624 —— subagentHistoryTargets 只做 1 跳父集扫描 ⇒ depth-2 孙子代理永远漏扫、停批假零红；改成有界防环 BFS 展开至 depth-2+ 后绿。BUG-624
+  it('BUG-624：subagentHistoryTargets 经有界防环 BFS 发现 depth-2 孙子代理（catalog 与 byId 双路径）', () => {
+    const targets = subagentHistoryTargets(
+      {
+        lead: {
+          id: 'lead',
+          cwd: '/ws/a',
+          updatedAt: 10,
+          projectionValues: { subagentCatalog: [{ id: 'vp-eng', mode: 'continuable', label: 'VP-Eng' }] },
+        },
+        'vp-eng': {
+          id: 'vp-eng',
+          origin: 'subagent',
+          parentId: 'lead',
+          projectionValues: { subagentCatalog: [{ id: 'grand-cat', mode: 'one-shot', label: '专员' }] },
+        },
+        'grand-byid': { id: 'grand-byid', origin: 'subagent', parentId: 'vp-eng' },
+      },
+      undefined,
+      ['lead'],
+    )
+    expect(targets.map(t => t.id)).toContain('vp-eng')
+    expect(targets.find(t => t.id === 'grand-cat')?.address).toEqual({
+      kind: 'subagent',
+      parentSessionId: 'vp-eng',
+      childSessionId: 'grand-cat',
+      mode: 'one-shot',
+    })
+    expect(targets.find(t => t.id === 'grand-byid')?.address).toEqual({
+      kind: 'subagent',
+      parentSessionId: 'vp-eng',
+      childSessionId: 'grand-byid',
+      mode: 'unknown',
+    })
+  })
 })

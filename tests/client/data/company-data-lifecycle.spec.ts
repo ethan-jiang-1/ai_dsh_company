@@ -16,6 +16,7 @@ import {
   type UseSessions,
 } from '../../../packages/company-pack/src/client/data/use-company-data.ts'
 import type { TeamEventLike, TeamStreamFrame, TeamViewLike } from '../../../packages/company-pack/src/lib/presence/presence.ts'
+import { useWorkspaceText } from '../../../packages/company-pack/src/client/data/workspace-text.ts'
 import type { UseProjection } from '@deepseek-ai/dsh-api-session-controller/client'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -266,5 +267,48 @@ describe('useCompanyData 订阅生命周期', () => {
     expect(h.last().tasks).toHaveLength(1)
     expect(h.last().tasks[0]?.subject).toBe('从 summary 恢复的任务')
     h.unmount()
+  })
+
+  // 负例留证 2026-12-07：BUG-624 —— useWorkspaceText 同会话并发读（慢首次读与 visibilitychange 快读）缺少 loadSeq 序号守卫 ⇒ 慢响应晚到覆写较新结果红；加 loadSeq 后绿。BUG-624
+  it('BUG-624：useWorkspaceText 丢弃并发乱序先发后至的旧读盘响应', async () => {
+    let resolveSlow!: (v: { ok: true; text: string; eof: true }) => void
+    let resolveFast!: (v: { ok: true; text: string; eof: true }) => void
+    let callCount = 0
+    const load = (): Promise<{ ok: true; text: string; eof: true }> => {
+      callCount += 1
+      if (callCount === 1) return new Promise(r => { resolveSlow = r })
+      return new Promise(r => { resolveFast = r })
+    }
+    let latestState: ReturnType<typeof useWorkspaceText>['state'] = { status: 'loading' }
+    function Probe(): ReactElement | null {
+      latestState = useWorkspaceText(load, 's-seq' as SessionId, { refreshMs: 60_000 }).state
+      return null
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(Probe))
+    })
+    // Simulate visibilitychange triggering faster second read while first read is in-flight
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(callCount).toBeGreaterThanOrEqual(2)
+    await act(async () => {
+      resolveFast({ ok: true, text: 'FRESH_V2', eof: true })
+      await Promise.resolve()
+    })
+    expect(latestState).toEqual({ status: 'ready', text: 'FRESH_V2', truncated: false })
+
+    await act(async () => {
+      resolveSlow({ ok: true, text: 'STALE_V1', eof: true })
+      await Promise.resolve()
+    })
+    expect(latestState).toEqual({ status: 'ready', text: 'FRESH_V2', truncated: false })
+
+    await act(async () => { root.unmount() })
+    host.remove()
   })
 })

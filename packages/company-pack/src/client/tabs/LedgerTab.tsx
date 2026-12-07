@@ -17,7 +17,7 @@ import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { LEDGER_KIND_CANONICAL, ledgerStats, parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
-import { useCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
+import { useLeadCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
 
@@ -29,6 +29,8 @@ export interface LedgerTabInjected {
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
   /** 点击动议打开 `dsh-resource://company-motion/...` 动议卷宗（W2）。 */
   readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
+  /** 把任意会话（含子代理）归到其 Lead 会话（BUG-622）。 */
+  readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
 
 export type LedgerTabProps = PropsRuntime<'sidebar.right.pane.tab'> & LedgerTabInjected & {
@@ -154,7 +156,7 @@ export function LedgerTab(props: LedgerTabProps) {
   useEffect(() => {
     setQuery('')
   }, [props.sessionId])
-  const pulse = useCompanySessionPulse(props.useProjection)
+  const pulse = useLeadCompanySessionPulse(props.sessionId, props.useProjection, props.useSessions, props.leadOf)
   const { state } = useWorkspaceText(props.readLedger, props.sessionId, { refreshMs: REFRESH_MS, invalidationKey: pulse?.revision })
   const parsed = state.status === 'ready' ? parseMotionLedger(state.text) : null
   const allRows = parsed === null ? null : [...parsed.rows]

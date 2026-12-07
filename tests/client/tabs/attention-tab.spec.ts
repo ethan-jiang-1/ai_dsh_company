@@ -683,4 +683,99 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       mode: 'continuable',
     })
   })
+
+  // 负例留证 2026-12-07：BUG-624 —— AttentionTab 切换工作区不立即清空 history 导致旧盘失败/截断边界警告贴到新盘，且无 loadSeq 守卫导致并发慢响应晚到覆盖新结果红；重置与加序号守卫后绿。BUG-624
+  it('BUG-624：切换工作区立即清空旧 boundaries，并丢弃先发后至的并发慢响应', async () => {
+    let resolveB!: (v: ReturnType<typeof makeSessionPageOk>) => void
+    const wsASessions = makeSessionsHook([
+      makeSessionSummary({ id: 'lead-a', cwd: '/ws/a', updatedAt: 20 }),
+      makeSessionSummary({ id: 'sib-a', cwd: '/ws/a', updatedAt: 10, blank: false }),
+    ])
+    const wsBSessions = makeSessionsHook([
+      makeSessionSummary({ id: 'lead-b', cwd: '/ws/b', updatedAt: 20 }),
+      makeSessionSummary({ id: 'sib-b', cwd: '/ws/b', updatedAt: 10, blank: false }),
+    ])
+    const pageFailA: SessionPageFace = vi.fn<SessionPageFace>(async () => ({
+      ok: false as const,
+      error: { message: 'boom A' },
+    }))
+    const pageSlowB: SessionPageFace = vi.fn<SessionPageFace>(async () =>
+      await new Promise<ReturnType<typeof makeSessionPageOk>>(r => { resolveB = r }))
+
+    const host = await mount(createElement(AttentionTab, props({
+      sessionId: 'lead-a',
+      useSessions: wsASessions,
+      pageHistory: pageFailA,
+    })))
+    await act(async () => { await new Promise(r => setTimeout(r, 15)) })
+    expect(host.querySelector('.wk-error')).not.toBeNull()
+    expect(host.querySelector('[data-attention-empty-bounded]')).not.toBeNull()
+
+    // Switch to Workspace B whose read is still pending -> MUST NOT keep Workspace A's failed/boundary banner while B loads
+    await act(async () => {
+      mounted?.render(createElement(AttentionTab, props({
+        sessionId: 'lead-b',
+        useSessions: wsBSessions,
+        pageHistory: pageSlowB,
+      })))
+      await Promise.resolve()
+    })
+    expect(host.querySelector('.wk-error')).toBeNull()
+    expect(host.querySelector('[data-attention-empty-bounded]')).toBeNull()
+
+    // Test out-of-order response inside B: visibilitychange triggers a fast second read that resolves BEFORE the slow first read
+    let slowCalled = false
+    let resolveFirstB!: (v: ReturnType<typeof makeSessionPageOk>) => void
+    let resolveFastB!: (v: ReturnType<typeof makeSessionPageOk>) => void
+    const pageRaceB: SessionPageFace = vi.fn<SessionPageFace>(async (req) => {
+      if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
+        return makeSessionPageOk([makeSessionHistoryRecord({ seq: 1, type: 'turn/start', time: 100, data: {} })])
+      }
+      if (!slowCalled) {
+        slowCalled = true
+        return await new Promise<ReturnType<typeof makeSessionPageOk>>(r => { resolveFirstB = r })
+      }
+      return await new Promise<ReturnType<typeof makeSessionPageOk>>(r => { resolveFastB = r })
+    })
+    await act(async () => {
+      mounted?.render(createElement(AttentionTab, props({
+        sessionId: 'lead-b',
+        useSessions: wsBSessions,
+        pageHistory: pageRaceB,
+      })))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await act(async () => {
+      resolveFastB(makeSessionPageOk([makeSessionHistoryRecord({
+        seq: 1,
+        type: 'approval/asked',
+        time: 200,
+        data: { id: 'apr-fresh', toolName: 'request_signoff', reason: 'Fresh approval' },
+      })]))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('Fresh approval')
+
+    await act(async () => {
+      resolveFirstB(makeSessionPageOk([makeSessionHistoryRecord({
+        seq: 1,
+        type: 'approval/asked',
+        time: 100,
+        data: { id: 'apr-stale', toolName: 'request_signoff', reason: 'Stale approval' },
+      })]))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(host.textContent).toContain('Fresh approval')
+    expect(host.textContent).not.toContain('Stale approval')
+    void resolveB
+  })
 })
