@@ -4,7 +4,7 @@
 // 不再开第 7 支探针）。为什么需要它：静态守卫能证明文本里没有某句话，证明不了用户真的不会再被弹卡；
 // 而「审批卡 / 工具面诱导 / 内容面承诺没兑现」这三类缺陷，唯一可观察面就是**真会话跑一轮**。
 //
-// 判据口径唯一家 = `tools/lib/session/session-evidence.mjs` 的 `sessionRunSummary`（工具调用、审批申请、
+// 判据口径唯一家 = `tools/lib/session/session-evidence.ts` 的 `sessionRunSummary`（工具调用、审批申请、
 // 收口、是否在等人答、事件类型）。本库只负责起实例、发话、等收口。
 //
 // 两种供给：
@@ -15,14 +15,14 @@ import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
-import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.mjs'
-import { readRecords } from '../../tools/lib/session/session-log.mjs'
+import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
+import { readRecords } from '../../tools/lib/session/session-log.ts'
 import {
   DEFAULT_RETRY_LOOP_THRESHOLD,
   DEFAULT_UX_REDLINES,
   judgeDrive,
   sessionRunSummary,
-} from '../../tools/lib/session/session-evidence.mjs'
+} from '../../tools/lib/session/session-evidence.ts'
 
 export { DEFAULT_RETRY_LOOP_THRESHOLD, DEFAULT_UX_REDLINES, judgeDrive }
 

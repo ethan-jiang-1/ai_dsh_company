@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
-import { COMPANY_ROLE_IDS } from '../../../tools/lib/company/company-roles.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+import { COMPANY_ROLE_IDS } from '../../../tools/lib/company/company-roles.ts'
 import {
   devInstallSpec,
   devTarballName,
@@ -14,7 +14,7 @@ import {
   resolveDevMode,
   shouldReuseBuild,
   splitLauncherPatchArgs,
-} from '../../../tools/lib/core/dev-install.mjs'
+} from '../../../tools/lib/core/dev-install.ts'
 
 const SHA = 'a'.repeat(64)
 

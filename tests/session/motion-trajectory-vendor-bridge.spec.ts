@@ -19,8 +19,8 @@ import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
 import { registerPrdGate } from '../../packages/company-pack/src/host/commands/prd-gate.ts'
-import { summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
-import { evaluateMotionTrajectory } from '../../tools/lib/session/motion-trajectory-oracle.mjs'
+import { summarizeSessionTree } from '../../tools/lib/session/session-diagnose.ts'
+import { evaluateMotionTrajectory } from '../../tools/lib/session/motion-trajectory-oracle.ts'
 
 const tempDirs: string[] = []
 
@@ -155,14 +155,8 @@ describe('motion-trajectory-oracle 真 DSH 持久化与 mock-server 桥接验证
       // AgentLoop + JsonlSessionPersistence 在 dispose 时会自动 flush 并收口已写入的事件流
       await ctx.fiber.dispose()
 
-      const records = readV4ZstdRecords(sessionsRoot, sid) as Array<{ type?: string }>
-      const tree = summarizeSessionTree(records, []) as {
-        pluginRecords: Array<{ type: string; data: { outcome?: string } }>
-        nodes: unknown[]
-        timeline: unknown[]
-        totals: Record<string, unknown>
-        firstAttempt: Record<string, unknown>
-      }
+      const records = readV4ZstdRecords(sessionsRoot, sid)
+      const tree = summarizeSessionTree(records, [])
       const verdict = evaluateMotionTrajectory(tree, {
         existingFiles: ['.dsh-company/deliverables/2026-11-29-mrd-gap/drafts/prd.md'],
       })
@@ -300,7 +294,7 @@ describe('motion-trajectory-oracle 真 DSH 持久化与 mock-server 桥接验证
 
       const leadRecords = readV4ZstdRecords(sessionsRoot, parentId)
       const cmoRecords = readV4ZstdRecords(sessionsRoot, childId)
-      const tree = summarizeSessionTree(leadRecords as never, [{ id: childId, records: cmoRecords as never }])
+      const tree = summarizeSessionTree(leadRecords, [{ id: childId, records: cmoRecords }])
       const verdict = evaluateMotionTrajectory(tree, {
         milestones: [
           { id: 'skill', match: { kind: 'skill-invoke', skillName: 'assembling-the-team' } },

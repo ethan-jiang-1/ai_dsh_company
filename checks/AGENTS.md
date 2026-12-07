@@ -7,7 +7,7 @@
 
 - **`checks/` 只放 judge（会拦人的裁决）**：
   - `checks/gates/`：结构门禁模块，一门一文件，全部由 `checks/run-gates.mjs` 装配（`gate-wiring` 门禁防静默哑弹）。
-  - `checks/lanes/`：真入口与端到端车道（`*.entry.mjs` / `*.e2e.mjs`），由 `tools/lib/core/asset-lanes.mjs` 统一登记。
+  - `checks/lanes/`：真入口与端到端车道（`*.entry.mjs` / `*.e2e.mjs`），由 `tools/lib/core/asset-lanes.ts` 统一登记。
   - `checks/audit/`：盘面审计与棘轮脚本（`*-audit.mjs` / `*-check.mjs` / `*-ratchet.mjs`）。
   - `checks/lib/` 与 `checks/gates/lib/`：judge 支撑库；严禁反向 import `probes/` 或 `tests/`。
 - **门禁总数封顶（硬棘轮）**：[test-census.spec.ts](../tests/repo/budget/test-census.spec.ts) 强制 `MAX_GATES` 上限。新增结构规则**优先并入既有 owner 门禁**，不随意新建独立 `.mjs` 文件撞顶。
@@ -15,7 +15,7 @@
 
 ## 2. 写门禁与脚本的五条机械铁律
 
-1. **禁止手搓裸 Markdown / YAML 正则**：解析 frontmatter、标题节、GFM 表格或 Cordis YAML 必须复用 `tools/lib/core/repo-markdown.mjs` 与 `tools/lib/core/markdown-links.mjs`（`company-root-carriers` 静态门强守）。
+1. **禁止手搓裸 Markdown / YAML 正则**：解析 frontmatter、标题节、GFM 表格或 Cordis YAML 必须复用 `tools/lib/core/repo-markdown.ts` 与 `tools/lib/core/markdown-links.ts`（`company-root-carriers` 静态门强守）。
 2. **必须自述头注**：所有脚本顶部须写 `// 状态：常驻`（或 `已耗`）与 `// 何时跑：...`（`script-status`、`script-triggers` 门禁强守）；默认端口一律 `--port 0`（`script-port` 门禁强守）。
 3. **禁止空转假绿**：每个门禁必须对“扫描对象为 0”做 fail-closed 断言，防止路径改名后门禁 `×0` 静默通过。
 4. **真树红 → 还原 → 绿反证**：任何新增或修改的门禁，必须通过破坏真实对象打红 `pnpm verify`、记录精确红输出、还原变绿后才算成立；同时在 `tests/checks/` 补独立负例（高风险门禁另补 `tests/checks/gate-mutation.test.ts` 分支级变异断言）。

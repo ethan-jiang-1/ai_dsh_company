@@ -16,7 +16,7 @@ Status: implemented
 
 ## 决定
 
-1. **防全量并发退化**：在 [`tools/lib/core/repo-markdown.mjs`](../../../tools/lib/core/repo-markdown.mjs) 对 `parseStructuralView` 增加有界只读缓存（不保留 AST），避免 `notes:audit` 等批量审计重复解析同一文件；在测试纪律与重型 client spec 消除测试期内动态 `import()` 与冗余多次渲染 `act()`；撤掉 [`tests/README.md`](../../../tests/README.md) 中易腐的手工秒数快照，改为并发稳定性预算口径。
+1. **防全量并发退化**：在 [`tools/lib/core/repo-markdown.ts`](../../../tools/lib/core/repo-markdown.ts) 对 `parseStructuralView` 增加有界只读缓存（不保留 AST），避免 `notes:audit` 等批量审计重复解析同一文件；在测试纪律与重型 client spec 消除测试期内动态 `import()` 与冗余多次渲染 `act()`；撤掉 [`tests/README.md`](../../../tests/README.md) 中易腐的手工秒数快照，改为并发稳定性预算口径。
 2. **防局部绿灯掩盖过期产物**：[`checks/gates/dist-freshness.mjs`](../../../checks/gates/dist-freshness.mjs) 在 `_dist/release-manifest.json` 存在且内部 SHA 一致时，对比当前 `sourceFingerprint` 并在落后时直接在 PASS 行打印明确过期警示；[`checks/run-gates.mjs`](../../../checks/run-gates.mjs) 在动态装配门禁前先执行 `verifyPreflightProblems`，缺失 `vendor/dsh` 或解析器依赖时立即给出可执行引导；[`tools/repo/sync-dsh.mjs`](../../../tools/repo/sync-dsh.mjs) 同步输出 `tsdown.client.ts` 与 `snapshots/` 对齐复核提示。
 3. **清零存量历史免检切片并压降静态债务**：清洗全部 `implemented` Note 的 `## 验证` 节使之仅保留可复核指针，随后在 [`checks/gates/notes-format.mjs`](../../../checks/gates/notes-format.mjs) 退去 `## 验证` 收据的 `FORMAT_ADOPTED` 日期切片豁免（全量强制）；归档 `_backlog/bugs/README.md` 已结批次历史至 `_backlog/_archive/fixed_bugs/README.md`；逐一审计 `packages/company-pack/src/` 空 catch 并标注 `intentional-fallback:`，将 [`checks/lib/company-static-audit.mjs`](../../../checks/lib/company-static-audit.mjs) 的 `R4_RATCHET_CAPS.silentCatch` 下压至 `0`；同步精简 `AGENTS.md` 与 `packages/company-pack/AGENTS.md` 重复规则并收紧 [`checks/gates/doc-budget.mjs`](../../../checks/gates/doc-budget.mjs) 字节上限。
 

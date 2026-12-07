@@ -16,7 +16,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import { isCompanyPreset, registerWorkspaceFence } from '../../../packages/company-pack/src/host/fs/workspace-fence.ts'
 import { acceptableWhitelistRoot } from '../../../packages/company-pack/src/host/fs/workspace-fence-rules.ts'
-import { repositoryRoot as REPO_ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as REPO_ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 type Exec = { name: string; arguments: unknown; agent?: unknown; signal?: AbortSignal }
 type Listener = (exec: Exec, next: () => Promise<PreToolDecision>) => Promise<PreToolDecision>

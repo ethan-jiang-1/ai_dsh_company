@@ -5,7 +5,15 @@
  * 且交付行恰为 `READY <url>`。横幅/输出漂移时这里先红，不用起进程。
  */
 import { describe, expect, it } from 'vitest'
-import { WINDOW_BUDGETS, inventoryProblems, parseBanner, readyLine, rosterProblems } from '../../tools/lib/core/window-contract.mjs'
+import {
+  WINDOW_BUDGETS,
+  errorMessage,
+  inventoryProblems,
+  parseBanner,
+  readyLine,
+  rosterProblems,
+  unknownText,
+} from '../../tools/lib/core/window-contract.ts'
 
 const TOKEN = ['test', 'token', 'sample'].join('-')
 
@@ -73,5 +81,16 @@ describe('window 交付合同', () => {
     expect(inventoryProblems({
       entries: [{ entryId: 'other', moduleName: 'other', enabled: true, fiberPhase: 'active' }],
     }, 'dsh-company-pack')).toEqual(['清单里找不到本包 dsh-company-pack'])
+  })
+
+  it('unknownText：把 unknown 安全转成字符串并支持 null/undefined 回退', () => {
+    expect(unknownText('abc')).toBe('abc')
+    expect(unknownText(42)).toBe('42')
+    expect(unknownText(false)).toBe('false')
+    expect(unknownText(null, 'none')).toBe('none')
+    expect(unknownText(undefined, 'empty')).toBe('empty')
+    expect(unknownText({ ok: true })).toBe('{"ok":true}')
+    expect(errorMessage(new Error('boom'))).toBe('boom')
+    expect(errorMessage('raw')).toBe('raw')
   })
 })

@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { readSeeds } from '../../packages/company-pack/src/host/run-bundle/bootstrap.ts'
-import { contentRelProblem, seedTargetProblem } from '../../tools/lib/company/content-contract.mjs'
-import { readKbSeeds, readProductType, seedKbFiles } from '../../tools/lib/core/kb-seeds.mjs'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { mirrorCompanyReference } from '../../tools/lib/core/rehearsal.mjs'
+import { contentRelProblem, seedTargetProblem } from '../../tools/lib/company/content-contract.ts'
+import { readKbSeeds, readProductType, seedKbFiles } from '../../tools/lib/core/kb-seeds.ts'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { mirrorCompanyReference } from '../../tools/lib/core/rehearsal.ts'
 
 const CONTENT = join(ROOT, 'packages/company-pack/content')
 const RUN_BUNDLE_DIR = '.dsh-company'
@@ -49,7 +49,7 @@ function kbFiles(workspace: string): string[] {
 // 负例留证 2026-11-10：BUG-054 —— 修前本文件第 2 条实跑红：
 //   `actual` 只有 10 个 kb 文件，缺 `policy-lines.md` / `review-protocol.md` /
 //   `process-docs.md` / `AGENTS.md`（mirror 抄的是固定 5 件状态清单，`content/state/process-docs.md`
-//   早已不存在）；把 seed 驱动复制接上后绿。红配方 = 还原 tools/lib/core/kb-seeds.mjs 的 seed 读取为
+//   早已不存在）；把 seed 驱动复制接上后绿。红配方 = 还原 tools/lib/core/kb-seeds.ts 的 seed 读取为
 //   旧的固定清单，或删本 spec 的 policy-lines 断言。
 describe('kb 旁路装配与生产 seed 同形（BUG-054）', () => {
   it('维护工具读到的 kb seed 与生产 bootstrap 的 readSeeds 同清单', () => {
@@ -117,7 +117,7 @@ describe('kb 旁路装配与生产 seed 同形（BUG-054）', () => {
 
 /**
  * BUG-268：seed 路径越界判据在 runtime（`readSeeds`，pack 内自持）与 content 合同
- * （`tools/lib/company/content-contract.mjs`，维护面）各有一份渲染——pack 不能 import tools/lib。
+ * （`tools/lib/company/content-contract.ts`，维护面）各有一份渲染——pack 不能 import tools/lib。
  * 这里钉**等价矩阵**：同一批越界样本两边同时拒、同一批合法样本两边同时过。
  */
 // 负例留证 2026-11-19：readSeeds 只 split('/') 判 `..`，`..\\evil`/盘符/NUL 穿过（BUG-268）；两边对齐后同拒。

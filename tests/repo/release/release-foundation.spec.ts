@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertProcessReview, pinTransaction, replaceOne } from '../../../tools/lib/release/pin-transaction.mjs'
+import { assertProcessReview, pinTransaction, replaceOne } from '../../../tools/lib/release/pin-transaction.ts'
 
 const dirs: string[] = []
 function fixture() {
@@ -102,6 +102,19 @@ describe('pin candidate publication and controlled rollback', () => {
     options.validate = async () => { throw new Error('validation failed') }
     options.rollback = async () => { throw new Error('vendor changed concurrently') }
     await expect(pinTransaction(options)).rejects.toThrow('rollback incomplete: vendor changed concurrently')
+  })
+
+  it('removes newly created update file when verify fails and file did not exist before', async () => {
+    const paths = fixture()
+    const created = `${paths.metadata}.new`
+    await expect(pinTransaction({
+      updates: [{ path: created, content: 'candidate\n' }],
+      observedPaths: [],
+      validate: async () => {},
+      verify: async () => { throw new Error('verify failed') },
+      rollback: async () => {},
+    })).rejects.toThrow('verify failed')
+    expect(existsSync(created)).toBe(false)
   })
 })
 

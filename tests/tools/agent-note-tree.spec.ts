@@ -14,7 +14,7 @@ import {
   isCalendarDate,
   toPosixPath,
   walkAgentNoteTree,
-} from '../../tools/lib/core/agent-note-tree.mjs'
+} from '../../tools/lib/core/agent-note-tree.ts'
 
 const roots: string[] = []
 afterEach(() => { while (roots.length > 0) rmSync(roots.pop()!, { recursive: true, force: true }) })

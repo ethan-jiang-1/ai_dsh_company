@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { formatDeliveryProblems, loadDeliveryRulesForMode, registerDeliveryCommand } from '../../../packages/company-pack/src/host/commands/delivery-command.ts'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 const SLUG = '2026-11-11-demo'

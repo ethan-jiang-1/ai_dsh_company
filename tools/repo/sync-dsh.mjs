@@ -4,12 +4,12 @@
 // 认证档（不进 pnpm test）：检查模式只读；--pin 在验证候选后发布簿记/兼容矩阵。
 // 失败恢复受控元数据和原 HEAD，不 reset/clean。依赖和 ignored 构建产物不在回滚范围。
 // 人审证据只作声明校验，不声称脚本能语义审计流程合同。完整合同见 docs/contracts/release.md。
-import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { requireDevHome } from '../lib/core/runtime-home.mjs'
-import { pnpmIsolationEnv } from '../lib/core/dev-install.mjs'
-import { assertProcessReview, pinTransaction, replaceOne } from '../lib/release/pin-transaction.mjs'
+import { requireDevHome } from '../lib/core/runtime-home.ts'
+import { pnpmIsolationEnv } from '../lib/core/dev-install.ts'
+import { assertProcessReview, pinTransaction, replaceOne } from '../lib/release/pin-transaction.ts'
 import { plainNodeEnv, releaseProcesses } from '../drivers/release-process.mjs'
 
 const PIN_CHANNEL_PATTERN = /^dsh-v\d+\.\d+\.\d+(?:-rc\.\d+)?$/
@@ -39,7 +39,7 @@ try {
   processes = releaseProcesses({ cwd: ROOT, env })
   const run = (cmd, argv, options) => processes.run(cmd, argv, options)
   const gitVendor = async argv => (await run('git', ['-C', VENDOR, ...argv])).trim()
-  const verifyPath = join(ROOT, 'tools/lib/core/pin.mjs')
+  const verifyPath = join(ROOT, 'tools/lib/core/pin.ts')
   const agentsPath = join(ROOT, 'AGENTS.md')
   const compatPath = join(ROOT, 'tools/lib/core/compat-tags.json')
   const lockPath = join(ROOT, 'pnpm-lock.yaml')

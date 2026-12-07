@@ -9,7 +9,7 @@ import {
   sectionStructuralText,
   splitTableRow,
 } from '../../../packages/company-pack/src/lib/docs/markdown-shape'
-import { parseGfmAst } from '../../../tools/lib/core/repo-markdown.mjs'
+import { parseGfmAst } from '../../../tools/lib/core/repo-markdown.ts'
 import { makeDocDetailed } from '../../support/doc-grammar'
 
 // 日常 keyless 回归轻量抽样（60 例覆盖全语法轴与历史回归 seed=0/1/3）；全量 1000 例由 weekly generative.e2e.mjs 跑（BUG-406）。

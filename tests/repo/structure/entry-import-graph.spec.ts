@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { localImportPath, parseKeylessImports } from '../../support/keyless-imports.ts'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 // 负例留证 2026-11-17：向 probes 注入不存在的 import，本 spec 红（BUG-206）；删除 → 绿。
 

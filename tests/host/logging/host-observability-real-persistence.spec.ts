@@ -46,7 +46,7 @@ import { listCompanyDraftsAt, readCompanyFileAt } from '../../../packages/compan
 import {
   summarizeSessionEvents,
   summarizeSessionTree,
-} from '../../../tools/lib/session/session-diagnose.mjs'
+} from '../../../tools/lib/session/session-diagnose.ts'
 
 const tempDirs: string[] = []
 

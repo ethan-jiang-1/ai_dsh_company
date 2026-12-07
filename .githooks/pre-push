@@ -3,7 +3,7 @@
 # 为什么：DSH 立场——"Agents follow enforced gates far more reliably than prose conventions"。
 #       同时守「push = 免浏览器/免 DSH_HOME 的秒级确定性安全网」的边界（BUG-406/407）：
 #       - 无条件必跑：全量结构门禁 `node checks/run-gates.mjs`（verify）；
-#       - 按出站改动面精准执行（`checks/pre-push-surfaces.mjs --exec-plan`，规则唯一家 = `tools/lib/core/asset-lanes.mjs`）：
+#       - 按出站改动面精准执行（`checks/pre-push-surfaces.mjs --exec-plan`，规则唯一家 = `tools/lib/core/asset-lanes.ts`）：
 #         docs-only 快速路径只跑 verify；代码/测试/工具/门禁/探针跑受影响的增量 typecheck / lint / dup / smoke:fast / test:checks，
 #         再跑最多一次合并去重 Vitest（超阈值自动回退单次全测）；未分类改动面 fail-closed 阻断（BUG-199）。
 #       - 需要真 DSH 服务器/真 Chromium 的真入口车道（`client-load` / `preset` / `replay`）不阻塞 `git push`：

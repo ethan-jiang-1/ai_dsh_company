@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { flattenCordisRows, loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
+import { flattenCordisRows, loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 
 // ── 7. 依赖三向镜像门禁（R5a 起：preset/patch 行 ↔ pack peers ↔ 根 devDeps；src 导入 ↔ pack peers & devDeps）──
 // 负例留证 2026-09-27：行引用未声明依赖的插件 → preset-dep 红。

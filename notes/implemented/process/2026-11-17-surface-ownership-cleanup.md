@@ -15,9 +15,9 @@ Status: implemented
 
 1. **只移动归属确实错误的 6 个文件**，不做目录级重排：
    - `checks/lanes/lib/`（mutation）→ [`tests/support/mutation.ts`](../../../tests/support/mutation.ts)：只有 `tests/checks` 消费。
-   - `checks/gates/lib/`（pin）→ [`tools/lib/core/pin.mjs`](../../../tools/lib/core/pin.mjs)：gates / lane / release / sync-dsh 共用，不是判据。
-   - `checks/lib/`（candidate-scan）→ [`tools/lib/company/candidate-scan.mjs`](../../../tools/lib/company/candidate-scan.mjs)：judge / show / tests 共用。
-   - `checks/lib/`（delegation-model）→ [`tools/lib/company/delegation-model.mjs`](../../../tools/lib/company/delegation-model.mjs)：preset/委派面的共享期望模型，judge / show / tests 共用。
+   - `checks/gates/lib/`（pin）→ [`tools/lib/core/pin.ts`](../../../tools/lib/core/pin.ts)：gates / lane / release / sync-dsh 共用，不是判据。
+   - `checks/lib/`（candidate-scan）→ [`tools/lib/company/candidate-scan.ts`](../../../tools/lib/company/candidate-scan.ts)：judge / show / tests 共用。
+   - `checks/lib/`（delegation-model）→ [`tools/lib/company/delegation-model.ts`](../../../tools/lib/company/delegation-model.ts)：preset/委派面的共享期望模型，judge / show / tests 共用。
    - `checks/gates/lib/`（compat-tags）→ [`tools/lib/core/compat-tags.json`](../../../tools/lib/core/compat-tags.json)：gates / release / sync-dsh 共用的兼容台账。
    - `tests/support/`（coverage-baseline）→ [`checks/lib/coverage-baseline.json`](../../../checks/lib/coverage-baseline.json)：judge audit 读取的棘轮基线；tests 只消费纯函数。
 2. **保留 `candidate-scan-eval`**（不删除）：它是 `状态：已耗` 的可复跑仪器，[testing.md](../../../docs/testing.md) 仍声明“恢复语料时重跑”；删除会让该声明失效。保留在 `checks/audit` + 例外表登记。

@@ -4,7 +4,7 @@
 // Orient：keyless 只读运行态观测（RFC driver-surface-package 条目 B；preset 字段与
 // --session 历史会话口径 = observation-hardening 条目 B / observation-closeout 条目 A；
 // 「待核工作候选」扫描节 = RFC orient-scan-view——默认全景对 deliverables/ 跑已采用的
-// R3′（scanR3Dual），零容忍未达门槛只显示不进待办，规则语义唯一家 = tools/lib/company/candidate-scan.mjs；
+// R3′（scanR3Dual），零容忍未达门槛只显示不进待办，规则语义唯一家 = tools/lib/company/candidate-scan.ts；
 // --workspace <dir> 把公司盘/扫描指向别的工作区（RFC r7-motion-final 走查切片，缺席 fail-loud））
 // ——不开 web 会话就能看到当前 home（含「未 source tools/dev/env.sh = 日用 home」警告）、在场
 // profiles、最近会话（含 preset）、公司盘概览、待核工作候选与便宜检查清单；--session <slug>[/<id前缀>]
@@ -14,10 +14,10 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { repositoryRoot } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot } from '../../tools/lib/core/repository-layout.ts'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import { homeStatus, listSessions, listSlugSessions, orientState, parseSessionHead, renderOrient, renderRunBundle, renderSessionView, runBundleView } from '../lib/orient.mjs'
-import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
+import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 
 const ROOT = repositoryRoot
 

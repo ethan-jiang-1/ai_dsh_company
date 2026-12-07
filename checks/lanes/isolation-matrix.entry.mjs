@@ -19,9 +19,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { plainNodeEnv } from '../../tools/drivers/release-process.mjs'
-import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
 
 const KEEP = process.argv.includes('--keep')
 const PACK = process.argv.includes('--pack')

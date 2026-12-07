@@ -10,8 +10,8 @@
 //      导出后对产物本体再跑一遍清单边界断言（必备条目在场、无 package/ 外文件）；
 //   ③ 手册由脚本生成、注入版本与日期，永不手改——手册和旁边的 tarball 不可能漂。
 // 导出 ≠ 发布：不 bump 版本、不跑门禁（除清单）、不发布任何 registry——按工作树现状打包。
-import { repositoryRoot as repoRoot } from '../lib/core/repository-layout.mjs'
-import { renderInstallManual } from '../lib/release/install-manual.mjs'
+import { repositoryRoot as repoRoot } from '../lib/core/repository-layout.ts'
+import { renderInstallManual } from '../lib/release/install-manual.ts'
 import { repackSanitizedTarball } from './shipped-shape.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -35,7 +35,7 @@ try {
   const pkg = JSON.parse(readFileSync(join(packDir, 'package.json'), 'utf8'))
   const version = pkg.version
   const tarballName = `dsh-company-pack-${version}.tgz`
-  // 验证基线的事实家 = tools/lib/core/pin.mjs（2026-10-14 拆分轮自 run-gates.mjs §0 迁出）；先核对输入，再替换已有导出。
+  // 验证基线的事实家 = tools/lib/core/pin.ts（2026-10-14 拆分轮自 run-gates.mjs §0 迁出）；先核对输入，再替换已有导出。
   const pinText = readFileSync(join(repoRoot, 'tools', 'lib', 'core', 'pin.mjs'), 'utf8')
   const expectedTag = /const expectedTag = '([^']+)'/.exec(pinText)?.[1]
   if (!expectedTag) throw new Error('pin.mjs 缺 expectedTag；未替换已有导出')

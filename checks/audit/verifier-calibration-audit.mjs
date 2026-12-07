@@ -8,8 +8,8 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { runIsolatedPresetSession } from '../../tools/drivers/sdk-eval-driver.mjs'
 import {
   auditVerifierPromptNoPenaltyMultipliers,
@@ -19,7 +19,7 @@ import {
   loadVerifierCalibrationCorpus,
   parseVerifierVerdictText,
   validateVerifierCalibrationCorpus,
-} from '../../tools/lib/eval/verifier-calibration.mjs'
+} from '../../tools/lib/eval/verifier-calibration.ts'
 
 const args = process.argv.slice(2)
 const USAGE = `用法：

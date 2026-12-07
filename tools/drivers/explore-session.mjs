@@ -3,11 +3,11 @@
  *
  * 为什么存在：此前每次探索写临时剧本都要重复 copy Playwright 启动、读 `<DSH_HOME>/tmp/window/last.json`
  * URL/token、关闭 0.2.2 晚弹引导遮罩、挂 `pageerror`/`console`/`HTTP>=400` 绊线以及手写 WCAG 对比度与
- * 横向溢出扫查。这里收敛成 1 个薄驱动，底层纯算法与状态解析全部复用 `tools/lib/probe/browser-audit.mjs`。
+ * 横向溢出扫查。这里收敛成 1 个薄驱动，底层纯算法与状态解析全部复用 `tools/lib/probe/browser-audit.ts`。
  */
 import { join } from 'node:path'
 import process from 'node:process'
-import { repositoryRoot } from '../lib/core/repository-layout.mjs'
+import { repositoryRoot } from '../lib/core/repository-layout.ts'
 import {
   buildContainerClipAuditScript,
   buildContrastAuditScript,
@@ -19,8 +19,8 @@ import {
   readLiveWindowState,
   shouldIgnoreTripwireHttpUrl,
   WIRE_RESYNC_TRIPWIRE_RE,
-} from '../lib/probe/browser-audit.mjs'
-import { sleep } from '../lib/probe/probe-kit.mjs'
+} from '../lib/probe/browser-audit.ts'
+import { sleep } from '../lib/probe/probe-kit.ts'
 import { launchChromium, loadChromium } from './playwright.mjs'
 
 /**

@@ -13,9 +13,9 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
-import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
+import { companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
 
 const KEEP = process.argv.includes('--keep')
 const BASE = join(ROOT, 'runtime/tmp/install-lifecycle-smoke')

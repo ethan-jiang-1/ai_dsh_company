@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/core/methods-init.mjs#STARTER_METHODS`
+> Owns: `tools/lib/core/methods-init.ts#STARTER_METHODS`
 > Pin: `tests/tools/methods-init.spec.ts`
 > Supersedes: 无
 

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   CANONICAL_FAILURE_CLASSES,
   classifyBugFailureClass,
@@ -11,7 +11,7 @@ import {
   formatEscapeRateLedger,
   loadBugRecords,
   loadTypeEscapeInventory,
-} from '../../tools/lib/repo/escape-ledger.mjs'
+} from '../../tools/lib/repo/escape-ledger.ts'
 
 describe('Eval Wave 4 Slice 4C: escape-rate ledger & failure-class attribution', () => {
   it('computes exact numerator/denominator and 13-class attribution while rejecting zero/missing commit denominators', () => {

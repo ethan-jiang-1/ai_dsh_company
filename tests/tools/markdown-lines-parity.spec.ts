@@ -2,8 +2,8 @@
 /** tools 结构行孪生 vs core 状态机：结构行文本必须一致（空行豁免）。 */
 import { describe, expect, it } from 'vitest'
 import { scanDocumentDetailed } from '../../packages/company-pack/src/lib/docs/markdown-shape.ts'
-import { structuralLines } from '../../tools/lib/company/markdown-lines.mjs'
-import { metaFieldFromText } from '../../tools/lib/company/meta-fields.mjs'
+import { structuralLines } from '../../tools/lib/company/markdown-lines.ts'
+import { metaFieldFromText } from '../../tools/lib/company/meta-fields.ts'
 
 const DOCS = [
   'slug: x\nclosed: 2026-01-01\n',

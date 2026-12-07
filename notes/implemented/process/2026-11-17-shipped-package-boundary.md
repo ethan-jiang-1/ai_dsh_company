@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/release/shipped-shape.mjs#sanitizePackage`
+> Owns: `tools/lib/release/shipped-shape.ts#sanitizePackage`
 > Pin: `tests/repo/release/shipped-shape.spec.ts`
 > Supersedes: 无
 
@@ -13,7 +13,7 @@ Status: implemented
 ## 决定
 
 1. **发布面有自己的构建产物**：`export-dist` 不再直接 `npm pack` 源码 manifest；先打包、解包、`sanitizePackage()` 成运行时形状，再从 sanitized 目录重打。判据纯逻辑 =
-   [`tools/lib/release/shipped-shape.mjs`](../../../tools/lib/release/shipped-shape.mjs)，
+   [`tools/lib/release/shipped-shape.ts`](../../../tools/lib/release/shipped-shape.ts)，
    管线 = [`tools/release/export-dist.mjs`](../../../tools/release/export-dist.mjs)，
    手动/CI 入口 = `pnpm release:shape`。
 2. **类型只 ship `exports.types` 可达闭包**（BUG-213）：两个入口 `.d.ts` 引用了

@@ -9,7 +9,7 @@
 // 负例留证 2026-11-18：deleted 投影被任何事件永久忽略（BUG-258）；显式事件重建 + revisionGap 后绿。
 /** 在场板读模型（R5b，Q5–Q8 定案的 keyless 完成定义——提案验收判据 1/4）。 */
 // 负例留证 2026-11-13：把 teamWithEventTasks 改成直接返回 view ⇒「事件流补任务板」用例红（BUG-103）；还原即绿。
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { readFileSync } from 'node:fs'
 import { roleLabel } from '../../../packages/company-pack/src/lib/presence/presence-status.ts'
 import { join } from 'node:path'

@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { repositoryRoot } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot } from '../../tools/lib/core/repository-layout.ts'
 import {
   isOwnGitRoot,
   mergeGitignore,
@@ -17,7 +17,7 @@ import {
   scopeWorkspaceGitRoot,
   WORKSPACE_GITIGNORE_LINES,
   workspaceGitRootStatus,
-} from '../../tools/lib/dev/workspace-git-root.mjs'
+} from '../../tools/lib/dev/workspace-git-root.ts'
 
 const dirs: string[] = []
 function workspaceFixture(): { workspace: string } {

@@ -11,8 +11,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { CHANNELS, COMPOSITIONS } from '../../tools/lib/company/delegation-model.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { CHANNELS, COMPOSITIONS } from '../../tools/lib/company/delegation-model.ts'
 
 const vendor = (...parts: readonly string[]): string =>
   readFileSync(join(ROOT, 'vendor/dsh', ...parts), 'utf8')

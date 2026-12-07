@@ -10,6 +10,6 @@
 
 ## 加载与校验
 
-- 由 [`tools/lib/eval/behavior-eval-corpus.mjs`](../../../tools/lib/eval/behavior-eval-corpus.mjs) 统一加载并与 `workspaces/<case_id>/before/` 只读快照合并；
-- 由 [`tools/lib/eval/behavior-eval-cases.mjs`](../../../tools/lib/eval/behavior-eval-cases.mjs) 与 `checks/lanes/behavior-eval.entry.mjs --preflight-only` 执行 No-op 必 FAIL / Gold 必 PASS 离线判分自检；
+- 由 [`tools/lib/eval/behavior-eval-corpus.ts`](../../../tools/lib/eval/behavior-eval-corpus.ts) 统一加载并与 `workspaces/<case_id>/before/` 只读快照合并；
+- 由 [`tools/lib/eval/behavior-eval-cases.ts`](../../../tools/lib/eval/behavior-eval-cases.ts) 与 `checks/lanes/behavior-eval.entry.mjs --preflight-only` 执行 No-op 必 FAIL / Gold 必 PASS 离线判分自检；
 - 由 `tests/tools/behavior-eval-corpus.spec.ts` 守卫题量、分层比例、零喂答案与蜕变等价对一致性。

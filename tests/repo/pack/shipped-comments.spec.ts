@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 // 负例留证 2026-11-17：去掉 delegation-surface 注释块的「不随包分发」限定，本 spec 红（BUG-210）；接回 → 绿。
 

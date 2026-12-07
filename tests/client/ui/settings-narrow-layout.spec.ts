@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot } from '../../../tools/lib/core/repository-layout.ts'
 
 import { readAllClientCss } from '../../support/client-css-sources.ts'
 

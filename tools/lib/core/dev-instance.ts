@@ -1,0 +1,549 @@
+/**
+ * 开发态单实例账本、沙箱判活纯判据与 live 现场诊断格式化（keyless 纯逻辑，零副作用）。
+ *
+ * 为什么单独收进 tools/lib/core/：`tests/` 的分层守卫（layering.spec.ts）禁止 Vitest spec
+ * 引入 child_process 或驱动模块；把 lsof/ps 解析、PID 复用防误杀判据、实例复用判定、脱敏与
+ * 报告格式化收在这里，即可在秒级 keyless 单测里钉死全部边界，由 tools/drivers/dev-process.mjs
+ * 与 tools/dev/{window,company}.mjs、probes/analyze/diagnose-probe.mjs 统一消费。
+ */
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { unknownText } from './window-contract.ts'
+
+function physicalOrResolve(p: string): string {
+  try {
+    return realpathSync(p)
+  } catch {
+    return resolve(p)
+  }
+}
+
+const TOKEN_QUERY_RE = /((?:[?&]|\b)token=)[^\s&"'<>]+/gi
+const BEARER_RE = /(Bearer\s+)[a-z0-9._~+/=-]{8,}/gi
+const SK_RE = /\bsk-[A-Za-z0-9_-]{8,}\b/g
+const API_KEY_QUOTED_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))["']?\s*[=:]\s*)(["'])(?:\\.|[^"'\r\n])*?\2/gi
+const API_KEY_RE = /((?:[a-z0-9_-]*(?:api[_-]?key|secret|password))\s*[=:]\s*)[^\s&"',;}\]]+/gi
+
+/** 与 packages/company-pack/src/host/run-bundle/lease.ts 保持一致：超过此心跳年龄视同 stale。 */
+export const COMPANY_LEASE_STALE_MS = 120_000
+
+/** 识别 `ps -o command=` 输出是否为 DSH CLI / Web / company.mjs 进程。 */
+export const DSH_COMMAND_RE =
+  /(?:^|[/\s])(?:dsh(?:\.mjs)?|apps\/cli\/(?:lib|src)\/bin\.[jt]s|tools\/dev\/company\.mjs)(?:\s|$)|\bdsh\s+web\b/u
+
+/** 脱敏 URL token、Bearer、sk- 密钥与常见凭据键值（含 JSON 引号形式），防止日志/诊断输出泄密。 */
+export function redactDiagText(text: unknown): string {
+  if (typeof text !== 'string') return ''
+  return text
+    .replace(TOKEN_QUERY_RE, '$1<redacted>')
+    .replace(BEARER_RE, '$1<redacted>')
+    .replace(SK_RE, 'sk-<redacted>')
+    .replace(API_KEY_QUOTED_RE, '$1$2<redacted>$2')
+    .replace(API_KEY_RE, '$1<redacted>')
+}
+
+/** 将路径物理归一化（macOS `/var` ↔ `/private/var`），不存在时退化为 `resolve`。 */
+export function resolvePhysicalPath(p: string): string {
+  return physicalOrResolve(p)
+}
+
+/** 判断打开路径集合中是否存在落在指定隔离 `home` 目录下的文件/锁。 */
+export function openNamesTouchHome(openNames: unknown, home: unknown): boolean {
+  if (!Array.isArray(openNames) || typeof home !== 'string' || home === '') return false
+  const absHome = physicalOrResolve(home)
+  return openNames.some((name) => {
+    if (typeof name !== 'string' || !name.startsWith('/')) return false
+    const resolved = physicalOrResolve(name)
+    return resolved === absHome || resolved.startsWith(`${absHome}/`)
+  })
+}
+
+/** 判断打开路径集合中是否持有着其它 `DSH_HOME` 的 `session.lock` 或 `company-pack.lock`。 */
+export function openNamesTouchForeignDshLock(openNames: unknown, targetHome: unknown): boolean {
+  if (!Array.isArray(openNames) || typeof targetHome !== 'string' || targetHome === '') return false
+  const absHome = physicalOrResolve(targetHome)
+  return openNames.some((name) => {
+    if (typeof name !== 'string' || !name.startsWith('/')) return false
+    const resolved = physicalOrResolve(name)
+    if (resolved === absHome || resolved.startsWith(`${absHome}/`)) return false
+    return /(?:^|\/)(?:company-pack\.lock|sessions\/[^/]+\/[^/]+\/session\.lock)$/u.test(resolved)
+  })
+}
+
+/** 核对命令行是否显式携带了 `--home`，返回 `'match' | 'mismatch' | 'none'`。 */
+export function classifyHomeArgInCommand(commandLine: unknown, targetHome: unknown): 'match' | 'mismatch' | 'none' {
+  if (typeof commandLine !== 'string' || typeof targetHome !== 'string' || targetHome === '') return 'none'
+  const absTarget = physicalOrResolve(targetHome)
+  const matches = [...commandLine.matchAll(/(?:^|\s)--home(?:=|\s+)([^\s]+)/gu)]
+  const last = matches[matches.length - 1]
+  if (last === undefined) return 'none'
+  const resolved = physicalOrResolve(String(last[1]))
+  return resolved === absTarget ? 'match' : 'mismatch'
+}
+
+/** 判断子进程异常是否源于沙箱/OS 权限拒绝（如受限 Seatbelt 禁 `/bin/ps` 报 EPERM）。 */
+export function isPermissionError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const record = error as { code?: unknown; status?: unknown; stderr?: unknown; message?: unknown }
+  if (record.code === 'EPERM' || record.code === 'EACCES') return true
+  const stderr = typeof record.stderr === 'string' ? record.stderr : ''
+  const msg = typeof record.message === 'string' ? record.message : ''
+  const combined = `${stderr}\n${msg}`
+  if (/Operation not permitted|Permission denied|EPERM/i.test(combined)) return true
+  return record.status === 1 && /\/bin\/ps|\bps\b/.test(msg) && combined.includes('Operation not permitted')
+}
+
+/** 从 `ps -p <pid> -o command=` 输出判断是否确为 DSH 相关进程。 */
+export function matchesDshCommandLine(stdout: unknown): boolean {
+  return typeof stdout === 'string' && DSH_COMMAND_RE.test(stdout)
+}
+
+/**
+ * 解析 `lsof -Fn` 输出为 `Map<pid, Set<string>>`（每个 PID 打开的文件/套接字名）。
+ */
+export function parseLsofFieldNames(raw: unknown): Map<number, Set<string>> {
+  const byPid = new Map<number, Set<string>>()
+  if (typeof raw !== 'string') return byPid
+  let currentPid = -1
+  for (const line of raw.split(/\r?\n/u)) {
+    if (line.startsWith('p')) {
+      const pid = Number.parseInt(line.slice(1), 10)
+      currentPid = Number.isInteger(pid) && pid > 0 ? pid : -1
+      if (currentPid > 0 && !byPid.has(currentPid)) byPid.set(currentPid, new Set())
+    } else if (line.startsWith('n') && currentPid > 0) {
+      byPid.get(currentPid)?.add(line.slice(1))
+    }
+  }
+  return byPid
+}
+
+/**
+ * 解析 `lsof -iTCP -sTCP:LISTEN -P -n -Fn` 输出为 `Map<pid, number[]>`。
+ */
+export function parseListeningPortsByPid(raw: unknown): Map<number, number[]> {
+  const portsByPid = new Map<number, number[]>()
+  for (const [pid, names] of parseLsofFieldNames(raw)) {
+    const ports = new Set<number>()
+    for (const name of names) {
+      const match = /:(\d+)$/u.exec(name)
+      if (match?.[1] !== undefined) {
+        const port = Number.parseInt(match[1], 10)
+        if (Number.isInteger(port) && port > 0) ports.add(port)
+      }
+    }
+    if (ports.size > 0) portsByPid.set(pid, [...ports].sort((a, b) => a - b))
+  }
+  return portsByPid
+}
+
+/** 从实例 URL 提取端口号；无效或无端口返回 undefined。 */
+export function extractExpectedPort(url: unknown): number | undefined {
+  if (typeof url !== 'string' || url === '') return undefined
+  try {
+    const parsed = new URL(url)
+    const port = Number.parseInt(parsed.port, 10)
+    return Number.isInteger(port) && port > 0 ? port : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * 沙箱回退判活（纯判据）：当 `/bin/ps` 因 EPERM 不可用时，基于 `lsof` 打开句柄与监听端口
+ * 判断该 PID 是否确为目标 `home` / DSH 实例，防止 PID 复用误杀无关进程。
+ */
+export function evaluateDshOpenNames(
+  openNames: unknown,
+  listeningPorts: readonly number[] = [],
+  context: { home?: string; url?: string } = {},
+): boolean {
+  if (!Array.isArray(openNames) || openNames.length === 0) return false
+  const names: unknown[] = openNames
+  const expectedPort = extractExpectedPort(context.url)
+  if (expectedPort !== undefined && !listeningPorts.includes(expectedPort)) {
+    return false
+  }
+  if (openNamesTouchHome(names, context.home)) return true
+  const hasDshArtifact = names.some(name =>
+    typeof name === 'string'
+    && (name.includes('/vendor/dsh/') || name.includes('/dsh-native-') || /\/dsh(?:\.mjs)?$|\/apps\/cli\/lib\/bin\.js$/u.test(name)),
+  )
+  return hasDshArtifact && listeningPorts.length > 0
+}
+
+/** `window.mjs` 状态文件（兼容既有路径 `<DSH_HOME>/tmp/window/last.json`）。 */
+export function windowStatePath(home: string): string {
+  return join(resolve(home), 'tmp', 'window', 'last.json')
+}
+
+/** 按 `(profile, home)` 分槽的 dev 实例账本落点（住 `<DSH_HOME>/tmp/dev-instances/`，遵守封闭七槽）。 */
+export function devInstanceLedgerPath(home: string, profile = 'company'): string {
+  const absHome = resolve(home)
+  const tag = createHash('sha256').update(`${profile}:${absHome}`).digest('hex').slice(0, 10)
+  return join(absHome, 'tmp', 'dev-instances', `instance-${profile}-${tag}.json`)
+}
+
+export interface InstanceRecordInput {
+  repoRoot: string
+  pluginName?: string
+  profile?: string
+  home: string
+  url: string
+  pid: number
+  startedAt?: string
+}
+
+export type InstanceRecord = {
+  schema: 1
+  repoRoot: string
+  pluginName: string
+  profile: string
+  home: string
+  port?: number
+  url: string
+  pid: number
+  startedAt: string
+}
+
+/** 构造统一字段的实例账本载荷（兼容 `window/last.json` 与 `dev-instances/`）。 */
+export function buildInstanceRecord({
+  repoRoot,
+  pluginName = 'dsh-company-pack',
+  profile = 'company',
+  home,
+  url,
+  pid,
+  startedAt = new Date().toISOString(),
+}: InstanceRecordInput): InstanceRecord {
+  const port = extractExpectedPort(url)
+  return {
+    schema: 1,
+    repoRoot: resolve(repoRoot),
+    pluginName,
+    profile,
+    home: resolve(home),
+    ...(port === undefined ? {} : { port }),
+    url,
+    pid,
+    startedAt,
+  }
+}
+
+export type HomeInstanceLedgerEntry = Record<string, unknown> & { source: string }
+
+/**
+ * 读取指定 `DSH_HOME` 下全部实例账本（`<DSH_HOME>/tmp/window/last.json` + `tmp/dev-instances/*.json`）。
+ */
+export function readHomeInstanceLedgers(home: string): HomeInstanceLedgerEntry[] {
+  const absHome = resolve(home)
+  const entries: HomeInstanceLedgerEntry[] = []
+  const winFile = windowStatePath(absHome)
+  if (existsSync(winFile)) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(winFile, 'utf8'))
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        entries.push({ source: 'tmp/window/last.json', home: absHome, profile: 'company', ...(parsed as Record<string, unknown>) })
+      }
+    } catch { /* 坏 JSON 忽略，不阻断诊断 */ }
+  }
+  const instDir = join(absHome, 'tmp', 'dev-instances')
+  if (existsSync(instDir)) {
+    for (const name of readdirSync(instDir).sort()) {
+      if (!name.startsWith('instance-') || !name.endsWith('.json')) continue
+      try {
+        const parsed: unknown = JSON.parse(readFileSync(join(instDir, name), 'utf8'))
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          entries.push({ source: `tmp/dev-instances/${name}`, ...(parsed as Record<string, unknown>) })
+        }
+      } catch { /* 坏 JSON 忽略 */ }
+    }
+  }
+  return entries
+}
+
+export interface InstanceReusableInput {
+  profile?: string
+  home: string
+  entry: Record<string, unknown> | null | undefined
+  pidAliveFn: (pid: unknown) => boolean
+  newestArtifactMtimeMs?: number
+}
+
+/**
+ * 判断账本记录的实例是否仍可安全复用（纯逻辑；`pidAliveFn` 由调用方注入）。
+ */
+export function instanceReusable({
+  profile = 'company',
+  home,
+  entry,
+  pidAliveFn,
+  newestArtifactMtimeMs = 0,
+}: InstanceReusableInput): { reusable: boolean; reasons: string[] } {
+  if (!entry || typeof entry !== 'object') return { reusable: false, reasons: ['no instance recorded'] }
+  const reasons: string[] = []
+  const absHome = resolve(home)
+  if (typeof entry.profile === 'string' && entry.profile !== profile) {
+    reasons.push(`recorded profile is ${entry.profile}, expected ${profile}`)
+  }
+  if (typeof entry.home === 'string' && resolve(entry.home) !== absHome) {
+    reasons.push(`recorded home is ${entry.home}, expected ${absHome}`)
+  }
+  if (typeof entry.url !== 'string' || !/^http:\/\/127\.0\.0\.1:\d+\/\?token=/.test(entry.url)) {
+    reasons.push('recorded url is not a tokenised 127.0.0.1 URL')
+  }
+  if (!pidAliveFn(entry.pid)) {
+    reasons.push(`pid ${String(entry.pid)} is not alive or not a DSH instance`)
+  }
+  const startedMs = typeof entry.startedAt === 'number'
+    ? entry.startedAt
+    : (typeof entry.startedAt === 'string' ? Date.parse(entry.startedAt) : Number.NaN)
+  if (!Number.isFinite(startedMs)) {
+    reasons.push('recorded startedAt is not a valid timestamp')
+  } else if (newestArtifactMtimeMs > startedMs) {
+    reasons.push('artifacts changed after the instance started')
+  }
+  return { reusable: reasons.length === 0, reasons }
+}
+
+function fmtIso(ms: unknown): string {
+  return typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : '-'
+}
+
+export interface LiveProbeReport {
+  profile?: string
+  home?: string
+  ledger?: {
+    pid?: unknown
+    dshPid?: unknown
+    alive?: boolean
+    url?: string
+    source?: string
+  } | null
+  lease?: { state?: string; pid?: unknown } | null
+  lsofAvailable?: boolean
+  lsofError?: string
+  orphanDshHolders?: {
+    pid?: unknown
+    ports?: (number | string)[]
+    lockedSessions?: { sessionId?: string }[]
+  }[]
+  liveHolders?: {
+    role?: string
+    pid?: unknown
+    ports?: (number | string)[]
+    lockedSessions?: unknown[]
+  }[]
+  lockedSessions?: {
+    sessionId?: string
+    preset?: string
+    contentionRisk?: boolean
+    title?: string | null
+    turns?: number
+    lockHolders?: { pid?: unknown; role?: string }[]
+  }[]
+  recentSessions?: {
+    sessionId?: string
+    preset?: string
+    mtimeMs?: number
+    turns?: number
+    logBytes?: number
+    title?: string | null
+    lastHumanText?: string
+  }[]
+  liveBlackbox?: {
+    ok?: boolean
+    reason?: string
+    snapshot?: {
+      pid?: unknown
+      clientEvents?: { kind?: string; ts?: string; sessionId?: string; message?: unknown }[]
+      hostLogs?: { level?: string; ts?: string; name?: string; message?: unknown }[]
+      loaderSummary?: {
+        active?: number
+        total?: number
+        failed?: number
+        pending?: number
+        issues?: { phase?: string; entryId?: string; moduleName?: string; missing?: string[] }[]
+      }
+    }
+  } | null
+  blackboxLogTail?: { source?: string; kind?: string; level?: string; ts?: string; message?: unknown; raw?: unknown }[]
+  liveInventory?: {
+    ok?: boolean
+    reason?: string
+    activeEntries?: number
+    totalEntries?: number
+    failedCount?: number
+    pendingCount?: number
+    presetCount?: number
+    brokenPresetCount?: number
+    issues?: { phase?: string; entryId?: string; preset?: string; diagnostic?: unknown; moduleName?: string }[]
+  } | null
+  companyHostLogTail?: { level?: string; ts?: string; name?: string; message?: unknown }[]
+  companyClientErrorsTail?: { at?: string; entry?: { kind?: string; message?: unknown } }[]
+  webLogTail?: string[]
+  startupLogTail?: { file?: string; mtimeMs?: number; lines?: string[] } | null
+  scopeVisibilityHints?: string[]
+}
+
+/** 将 `scanLiveDevState` 返回的结构化报告格式化为简洁可读的终端文本。 */
+export function formatLiveProbeText(report: LiveProbeReport): string {
+  const lines: string[] = []
+  lines.push(`=== Live Dev Tab Probe (${report.profile ?? 'company'}) ===`)
+  lines.push(`Home: ${String(report.home)}`)
+  if (report.ledger) {
+    const l = report.ledger
+    const dshPid = unknownText(l.dshPid)
+    const dshSuffix = l.dshPid && l.dshPid !== l.pid ? ` dshPid=${dshPid}` : ''
+    lines.push(
+      `Ledger: pid=${unknownText(l.pid, 'undefined')}${dshSuffix} (${l.alive ? 'ALIVE' : 'DEAD'}) url=${l.url || '-'} (${String(l.source)})`,
+    )
+  } else {
+    lines.push('Ledger: (none recorded for this home)')
+  }
+
+  if (report.lease) {
+    lines.push(`Company Lease: ${String(report.lease.state)}${report.lease.pid ? ` (pid ${unknownText(report.lease.pid)})` : ''}`)
+  }
+
+  if (report.lsofAvailable === false) {
+    lines.push('')
+    lines.push(`!! lsof DEGRADED (${report.lsofError ?? 'unavailable'}) — 无法确认 session.lock 持锁归属，勿假定无锁冲突 !!`)
+  }
+
+  const orphanDshHolders = report.orphanDshHolders ?? []
+  if (orphanDshHolders.length > 0) {
+    lines.push('')
+    lines.push('!! ORPHAN DSH PROCESSES DETECTED (lock contention risk) !!')
+    for (const h of orphanDshHolders) {
+      const locks = (h.lockedSessions ?? []).length > 0
+        ? (h.lockedSessions ?? []).map(ls => ls.sessionId ?? '').join(', ')
+        : 'none'
+      lines.push(`  - orphan pid=${unknownText(h.pid)} ports=[${(h.ports ?? []).join(',') || 'none'}] locks=[${locks}]`)
+    }
+  }
+
+  const liveHolders = report.liveHolders ?? []
+  lines.push('')
+  lines.push(`Live Home Holders (${liveHolders.length}):`)
+  if (liveHolders.length === 0) {
+    lines.push(report.lsofAvailable === false ? '  (degraded: lsof unavailable)' : '  (none)')
+  } else {
+    for (const h of liveHolders) {
+      lines.push(
+        `  - [${String(h.role)}] pid=${unknownText(h.pid)} ports=[${(h.ports ?? []).join(',') || 'none'}] locks=${(h.lockedSessions ?? []).length}`,
+      )
+    }
+  }
+
+  const lockedSessions = report.lockedSessions ?? []
+  lines.push('')
+  lines.push(`Locked Sessions (${lockedSessions.length}):`)
+  if (lockedSessions.length === 0) {
+    lines.push(report.lsofAvailable === false ? '  (unknown: lsof unavailable)' : '  (none)')
+  } else {
+    for (const s of lockedSessions) {
+      const holdersStr = (s.lockHolders ?? []).map(lh => `${unknownText(lh.pid)}(${String(lh.role)})`).join(', ')
+      const flag = s.contentionRisk ? ' [LOCK CONTENTION]' : ''
+      const label = s.preset ? ` [${s.preset}]` : ''
+      lines.push(
+        `  - ${String(s.sessionId)}${label}${flag} title=${JSON.stringify(s.title ?? null)} turns=${s.turns ?? 0} holders=[${holdersStr}]`,
+      )
+    }
+  }
+
+  const recentSessions = report.recentSessions ?? []
+  lines.push('')
+  lines.push(`Recent Sessions (top ${recentSessions.length}):`)
+  for (const s of recentSessions.slice(0, 6)) {
+    const label = s.preset ? ` [${s.preset}]` : ''
+    const preview = s.lastHumanText ? ` lastUser=${JSON.stringify(s.lastHumanText)}` : ''
+    lines.push(
+      `  - ${String(s.sessionId)}${label} mtime=${fmtIso(s.mtimeMs)} turns=${s.turns ?? 0}`
+      + ` bytes=${s.logBytes ?? 0} title=${JSON.stringify(s.title ?? null)}${preview}`,
+    )
+  }
+
+  lines.push('')
+  if (report.liveBlackbox?.ok) {
+    const snap = report.liveBlackbox.snapshot ?? {}
+    const clientEvs = snap.clientEvents ?? []
+    const hostLogs = snap.hostLogs ?? []
+    const ls = snap.loaderSummary
+    const loaderTag = ls && typeof ls === 'object'
+      ? `, loader=${ls.active ?? 0}/${ls.total ?? 0} active (${ls.failed ?? 0} failed, ${ls.pending ?? 0} pending)`
+      : ''
+    const pidTag = snap.pid ? `pid=${unknownText(snap.pid)}` : 'connected'
+    lines.push(`Live Blackbox (${pidTag}): clientEvents=${clientEvs.length}, hostLogs=${hostLogs.length}${loaderTag}`)
+    if (ls?.issues && ls.issues.length > 0) {
+      for (const item of ls.issues.slice(0, 6)) {
+        const miss = item.missing && item.missing.length > 0 ? ` missing=[${item.missing.join(',')}]` : ''
+        lines.push(`  [loader:${String(item.phase)}] ${String(item.entryId)}(${String(item.moduleName)})${miss}`)
+      }
+    }
+    for (const ev of clientEvs.slice(-8)) {
+      lines.push(`  [client:${String(ev.kind)}] ${String(ev.ts)} sid=${ev.sessionId || '-'} ${redactDiagText(ev.message)}`)
+    }
+    for (const log of hostLogs.slice(-8)) {
+      lines.push(`  [host:${String(log.level)}] ${String(log.ts)} ${String(log.name)}: ${redactDiagText(log.message)}`)
+    }
+  } else {
+    lines.push(`Live Blackbox: unavailable (${report.liveBlackbox?.reason ?? 'unknown'})`)
+    const blackboxTail = report.blackboxLogTail ?? []
+    if (blackboxTail.length > 0) {
+      lines.push(`Disk dev-blackbox.jsonl tail (${blackboxTail.length}):`)
+      for (const ev of blackboxTail.slice(-8)) {
+        const msg = redactDiagText(ev.message ?? ev.raw)
+        lines.push(`  [${ev.source ?? 'log'}:${ev.kind ?? ev.level ?? 'info'}] ${ev.ts ?? '-'} ${msg}`)
+      }
+    }
+  }
+
+  if (report.liveInventory?.ok) {
+    const inv = report.liveInventory
+    lines.push(
+      `Plugin Inventory: entries=${inv.activeEntries ?? 0}/${inv.totalEntries ?? 0} active,`
+      + ` failed=${inv.failedCount ?? 0}, pending=${inv.pendingCount ?? 0},`
+      + ` presets=${inv.presetCount ?? 0} (broken=${inv.brokenPresetCount ?? 0})`,
+    )
+    for (const item of (inv.issues ?? []).slice(0, 8)) {
+      lines.push(`  [inventory:${String(item.phase)}] ${item.entryId ?? item.preset ?? ''} ${redactDiagText(item.diagnostic ?? item.moduleName)}`)
+    }
+  } else if (report.liveInventory) {
+    lines.push(`Plugin Inventory: unavailable (${report.liveInventory.reason ?? 'unknown'})`)
+  }
+
+  const hostTail = report.companyHostLogTail ?? []
+  const clientErrTail = report.companyClientErrorsTail ?? []
+  if (hostTail.length > 0 || clientErrTail.length > 0) {
+    lines.push('')
+    lines.push(`Company Logs: host=${hostTail.length} clientErrors=${clientErrTail.length}`)
+    for (const row of hostTail.slice(-5)) {
+      lines.push(`  [company-host:${row.level ?? 'info'}] ${row.ts ?? '-'} ${row.name ?? ''}: ${redactDiagText(row.message)}`)
+    }
+    for (const row of clientErrTail.slice(-5)) {
+      lines.push(`  [company-client:${row.entry?.kind ?? 'error'}] ${row.at ?? '-'} ${redactDiagText(row.entry?.message)}`)
+    }
+  }
+
+  const webLogTail = report.webLogTail ?? []
+  if (webLogTail.length > 0) {
+    lines.push('')
+    lines.push(`Latest web-log tail (${webLogTail.length}):`)
+    for (const line of webLogTail.slice(-5)) lines.push(`  ${redactDiagText(line)}`)
+  }
+
+  const startupLog = report.startupLogTail
+  if (startupLog?.lines && startupLog.lines.length > 0) {
+    lines.push('')
+    lines.push(`Latest CLI startup diagnostic (${String(startupLog.file)} @ ${fmtIso(startupLog.mtimeMs)}):`)
+    for (const line of startupLog.lines.slice(-6)) lines.push(`  ${redactDiagText(line)}`)
+  }
+  const scopeHints = report.scopeVisibilityHints ?? []
+  if (scopeHints.length > 0) {
+    lines.push('')
+    lines.push(`Service Scope Visibility Hints (${scopeHints.length}):`)
+    for (const hint of scopeHints.slice(0, 6)) lines.push(`  ${redactDiagText(hint)}`)
+  }
+  return lines.join('\n')
+}

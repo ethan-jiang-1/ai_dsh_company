@@ -16,7 +16,7 @@ Status: implemented
 ## 决定
 
 1. **孤儿 Note 与取代回链合一进 `pnpm verify`（零新增 gate 文件）**：在 [`checks/gates/notes-supersession.mjs`](../../../checks/gates/notes-supersession.mjs) 导出 `notesSupersessionProblems(root)`，在取代回链检查之外直接复用 `auditNotes` + `collectCurrentDocs(root)` 对 `orphansAnyDoc` 判红，守住 `MAX_GATES` 不胀；同步补齐 [`tests/checks/notes-supersession.test.ts`](../../../tests/checks/notes-supersession.test.ts) 并刷新生成盘面。
-2. **发布链 `--bump` / `--prepare` 自动联动**：在 [`tools/lib/release/market-index.mjs`](../../../tools/lib/release/market-index.mjs) 新增纯函数 `updateStagedMarketIndex`，使 [`tools/release/release.mjs`](../../../tools/release/release.mjs) 的 `bump()` 在存在 `market-index.staged.json` 时同步更新版本/日期/reason 并执行 `tools/repo/gen-catalog.mjs --write`；`build()` 在 `export-dist.mjs` 后调用 `writeClientBuildFingerprint(ROOT)` 与 `tools/dev/build-client.mjs` 对齐。
+2. **发布链 `--bump` / `--prepare` 自动联动**：在 [`tools/lib/release/market-index.ts`](../../../tools/lib/release/market-index.ts) 新增纯函数 `updateStagedMarketIndex`，使 [`tools/release/release.mjs`](../../../tools/release/release.mjs) 的 `bump()` 在存在 `market-index.staged.json` 时同步更新版本/日期/reason 并执行 `tools/repo/gen-catalog.mjs --write`；`build()` 在 `export-dist.mjs` 后调用 `writeClientBuildFingerprint(ROOT)` 与 `tools/dev/build-client.mjs` 对齐。
 3. **封死测试面读取仓库根 gitignored `_dist/`**：在 [`tests/repo/structure/layering.spec.ts`](../../../tests/repo/structure/layering.spec.ts) 新增 `gitignoredDistReadProblems` 扫全量 `tests/**/*.spec.ts(x)` 与 `tests/checks/*.test.mjs`，拒绝向仓库根 gitignored `_dist/` 的读取或复制（唯一豁免 tracked `_dist/安装手册.md` 与 `mkdtempSync` 临时夹具）。
 
 ## 备选方案

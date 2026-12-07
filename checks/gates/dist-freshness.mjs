@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { sourceFingerprint } from '../../tools/lib/core/pack-source.mjs'
+import { sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 
 // ── 3b. 交付产物新鲜度（dist-freshness，2026-10-27 立，六维提分 D4）───────────────
 // 为什么：2026-10-27 收口时 `_dist` 三处不一致——tarball 0.3.14（20:30 生成）、

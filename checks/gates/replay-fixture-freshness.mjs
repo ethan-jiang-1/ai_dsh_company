@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
+import { COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
 import { freshnessProblems } from '../lib/replay-fixture-freshness.mjs'
 import { parseReplayFixtureName } from '../lib/replay-logic.mjs'
 

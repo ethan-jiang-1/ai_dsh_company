@@ -6,9 +6,9 @@
 //       node tools/repo/checks-index.mjs [--check] # 只校验（默认）
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ASSETS, PROBES } from '../lib/core/asset-lanes.mjs'
-import { renderScriptInventory, scanPublicScripts } from '../lib/core/checks-index.mjs'
-import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
+import { ASSETS, PROBES } from '../lib/core/asset-lanes.ts'
+import { renderScriptInventory, scanPublicScripts } from '../lib/core/checks-index.ts'
+import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
 
 const OUT = join(ROOT, 'checks/INDEX.generated.md')
 const gateCount = readdirSync(join(ROOT, 'checks/gates'), { withFileTypes: true })

@@ -14,7 +14,7 @@ import {
   clientBundleProblem,
   clientSourceFingerprint,
   writeClientBuildFingerprint,
-} from '../../tools/lib/core/client-bundle.mjs'
+} from '../../tools/lib/core/client-bundle.ts'
 
 function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), 'client-bundle-'))

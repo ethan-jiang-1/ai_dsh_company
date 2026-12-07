@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
+import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const vendor = join(root, 'vendor/dsh')

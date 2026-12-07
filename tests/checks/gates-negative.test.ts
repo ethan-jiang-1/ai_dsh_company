@@ -45,7 +45,7 @@ import * as gitignoreShape from '../../checks/gates/gitignore-shape.mjs'
 import * as vendorPin from '../../checks/gates/vendor-pin.mjs'
 import * as srcLayering from '../../checks/gates/src-layering.mjs'
 import { verifyPreflightProblems } from '../../checks/run-gates.mjs'
-import { sourceFingerprint } from '../../tools/lib/core/pack-source.mjs'
+import { sourceFingerprint } from '../../tools/lib/core/pack-source.ts'
 import { mutateFile } from '../support/mutation.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -393,7 +393,7 @@ test('dev-product-parity：退役词目标 docs/guides/orient.md 缺失 → fail
     mkdirSync(join(root, '_dist'), { recursive: true })
     cpSync(join(ROOT, 'docs/guides/run-ops.md'), join(root, 'docs/guides/run-ops.md'))
     cpSync(join(ROOT, 'tools/dev/company.mjs'), join(root, 'tools/dev/company.mjs'))
-    cpSync(join(ROOT, 'tools/lib/core/dev-install.mjs'), join(root, 'tools/lib/core/dev-install.mjs'))
+    cpSync(join(ROOT, 'tools/lib/core/dev-install.ts'), join(root, 'tools/lib/core/dev-install.ts'))
     cpSync(join(ROOT, 'docs/guides/dev-product-parity.md'), join(root, 'docs/guides/dev-product-parity.md'))
     cpSync(join(ROOT, 'docs/guides/bootstrap.md'), join(root, 'docs/guides/bootstrap.md'))
     cpSync(join(ROOT, 'README.md'), join(root, 'README.md'))
@@ -790,7 +790,7 @@ test('vendor-charter 与 .githooks/pre-commit 真 git 子模块拦截闭环', ()
       '[submodule "dsh"]\n\tpath = vendor/dsh\n\turl = https://github.com/deepseek-ai/deepseek-harness.git\n',
     )
     writeFileSync(
-      join(parent, 'tools/lib/core/pin.mjs'),
+      join(parent, 'tools/lib/core/pin.ts'),
       `export const expectedTag = 'dsh-v0.2.1-rc.5'\nexport const expectedSha = '${sha1}'\n`,
     )
     writeFileSync(join(parent, 'AGENTS.md'), `当前钉住：tag \`dsh-v0.2.1-rc.5\` = \`${sha1}\`\n`)
@@ -824,24 +824,24 @@ test('vendor-charter 与 .githooks/pre-commit 真 git 子模块拦截闭环', ()
     runGit(join(parent, 'vendor/dsh'), ['checkout', '-q', shaAlpha])
     runGit(parent, ['add', 'vendor/dsh'])
     writeFileSync(
-      join(parent, 'tools/lib/core/pin.mjs'),
+      join(parent, 'tools/lib/core/pin.ts'),
       `export const expectedTag = 'dsh-v0.2.1-alpha.1'\nexport const expectedSha = '${shaAlpha}'\n`,
     )
     writeFileSync(join(parent, 'AGENTS.md'), `当前钉住：tag \`dsh-v0.2.1-alpha.1\` = \`${shaAlpha}\`\n`)
     writeFileSync(join(parent, 'tools/lib/core/compat-tags.json'), '{"dshReleases":["dsh-v0.2.1-rc.5","dsh-v0.2.1-alpha.1"]}\n')
-    runGit(parent, ['add', 'tools/lib/core/pin.mjs', 'AGENTS.md', 'tools/lib/core/compat-tags.json'])
+    runGit(parent, ['add', 'tools/lib/core/pin.ts', 'AGENTS.md', 'tools/lib/core/compat-tags.json'])
     const alphaBump = runGit(parent, ['commit', '-m', 'alpha-bump'], { DSH_ALLOW_VENDOR_PIN_BUMP: '1' })
     assert.ok(alphaBump.status !== 0 && alphaBump.stderr.includes('违反渠道规则'))
 
     runGit(join(parent, 'vendor/dsh'), ['checkout', '-q', sha2])
     runGit(parent, ['add', 'vendor/dsh'])
     writeFileSync(
-      join(parent, 'tools/lib/core/pin.mjs'),
+      join(parent, 'tools/lib/core/pin.ts'),
       `export const expectedTag = 'dsh-v0.2.1-rc.6'\nexport const expectedSha = '${sha2}'\n`,
     )
     writeFileSync(join(parent, 'AGENTS.md'), `当前钉住：tag \`dsh-v0.2.1-rc.6\` = \`${sha2}\`\n`)
     writeFileSync(join(parent, 'tools/lib/core/compat-tags.json'), '{"dshReleases":["dsh-v0.2.1-rc.5","dsh-v0.2.1-rc.6"]}\n')
-    runGit(parent, ['add', 'tools/lib/core/pin.mjs', 'AGENTS.md', 'tools/lib/core/compat-tags.json'])
+    runGit(parent, ['add', 'tools/lib/core/pin.ts', 'AGENTS.md', 'tools/lib/core/compat-tags.json'])
     const validBump = runGit(parent, ['commit', '-q', '-m', 'valid-bump'], { DSH_ALLOW_VENDOR_PIN_BUMP: '1' })
     assert.equal(validBump.status, 0, validBump.stderr)
 

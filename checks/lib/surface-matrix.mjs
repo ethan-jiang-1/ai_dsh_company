@@ -14,7 +14,7 @@
 // 不证明：模型行为、深度预算是否拒绝、UI、生命周期；缺 header 的 observation 应显式标 unknown，
 // 这里不猜 preset/depth。
 
-import { COMPOSITIONS, handbookSkipPresets } from '../../tools/lib/company/delegation-model.mjs'
+import { COMPOSITIONS, handbookSkipPresets } from '../../tools/lib/company/delegation-model.ts'
 
 /** DSH 0.2.2 共享任务板四件套（`tool-agent-team` 全局条件暴露）。 */
 export const PROFILE_TEAM_COORDINATION = [

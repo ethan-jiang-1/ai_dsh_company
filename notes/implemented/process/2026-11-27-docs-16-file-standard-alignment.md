@@ -12,7 +12,7 @@ Status: implemented
 
 1. **Phase 0–1 · 基线收口、DSH 软链与 UTF-8 字节预算（`8fa92411`、`1675b7bb`）**：
    - 补齐 `tests/client/startup/command-scope-hint.spec.ts` 真红→真绿 `负例留证` 与 `tests/BUG-COVERAGE.generated.md` 行号对齐，消除基线红灯。
-   - 恢复 DSH 原生软链 `CLAUDE.md -> AGENTS.md` 与 `.claude/skills -> ../.agents/skills`，在 `tools/lib/core/asset-lanes.mjs` 登记 `.claude/**`，并将双软链与 `## 布局` 节（围栏与 Markdown 表格双形态）存在性校验并入既有 [`checks/gates/layout-block.mjs`](../../../checks/gates/layout-block.mjs)（复用 `repo-markdown.mjs` 的 `headingSections` / `splitGfmTableCells`，零裸正则，不新增 gate 文件）。
+   - 恢复 DSH 原生软链 `CLAUDE.md -> AGENTS.md` 与 `.claude/skills -> ../.agents/skills`，在 `tools/lib/core/asset-lanes.ts` 登记 `.claude/**`，并将双软链与 `## 布局` 节（围栏与 Markdown 表格双形态）存在性校验并入既有 [`checks/gates/layout-block.mjs`](../../../checks/gates/layout-block.mjs)（复用 `repo-markdown.mjs` 的 `headingSections` / `splitGfmTableCells`，零裸正则，不新增 gate 文件）。
    - 将 [`checks/gates/doc-budget.mjs`](../../../checks/gates/doc-budget.mjs) 从物理行数切换为 UTF-8 字节预算（`DOC_BYTE_BUDGETS`，保留 5% headroom 与 20% 反向棘轮），同时对 `AGENTS.md` 与 `docs/**` 强制非表格/非代码块单行正文 `≤ 350` 字符（反单行压缩正文墙）。
    - 同步修复 4 处现行漂移：`docs/guides/bootstrap.md` 顶层可执行命令链、`docs/guides/dev-loop.md` 节号连贯重排（`§0 → §1–§5`）与 `pre-push` 清单对齐、失效的旧指针与考古注脚清理、以及 `AGENTS.md` 与核心文档长行拆解。
 2. **Phase 2 · 根入口首屏重构与 `docs/README.md` 入口化（`6fd7db80`）**：
@@ -24,7 +24,7 @@ Status: implemented
    - 升级 [`checks/gates/doc-taxonomy.mjs`](../../../checks/gates/doc-taxonomy.mjs) 强守三分区、最大目录深度 2、分区禁建子 README 与禁链 `_backlog/`；同步 `charter-entry.mjs`、`dev-product-parity.mjs`（并将 `dev-product-parity` 缺失目标由静默跳过改为 fail-closed 报红）及全部测试与活跃 Note N5 路径。
 4. **Phase 4 · 子树 `AGENTS.md` + 自动包目录 + 双向命令表（`5e684beb`）**：
    - 新增 [`packages/company-pack/AGENTS.md`](../../../packages/company-pack/AGENTS.md)（不随包分发，已登记 `SURFACE_RULES`）与 [`checks/AGENTS.md`](../../../checks/AGENTS.md)（均 < 5 KiB）。
-   - 新增纯逻辑 [`tools/lib/repo/package-catalog.mjs`](../../../tools/lib/repo/package-catalog.mjs)、入口 [`tools/repo/gen-catalog.mjs`](../../../tools/repo/gen-catalog.mjs)（`pnpm gen:catalog`）与单测 [`tests/tools/package-catalog.spec.ts`](../../../tests/tools/package-catalog.spec.ts)，生成 [`docs/reference/package-catalog.generated.md`](../../../docs/reference/package-catalog.generated.md)，并将新鲜度校验并入既有 [`checks/gates/script-index.mjs`](../../../checks/gates/script-index.mjs)（门禁总数保持 `75/75` 不突破 `MAX_GATES`）。
+   - 新增纯逻辑 [`tools/lib/repo/package-catalog.ts`](../../../tools/lib/repo/package-catalog.ts)、入口 [`tools/repo/gen-catalog.mjs`](../../../tools/repo/gen-catalog.mjs)（`pnpm gen:catalog`）与单测 [`tests/tools/package-catalog.spec.ts`](../../../tests/tools/package-catalog.spec.ts)，生成 [`docs/reference/package-catalog.generated.md`](../../../docs/reference/package-catalog.generated.md)，并将新鲜度校验并入既有 [`checks/gates/script-index.mjs`](../../../checks/gates/script-index.mjs)（门禁总数保持 `75/75` 不突破 `MAX_GATES`）。
    - 新增 [`docs/reference/commands.md`](../../../docs/reference/commands.md)，将 [`checks/gates/command-refs.mjs`](../../../checks/gates/command-refs.mjs) 升级为与根 `package.json` `scripts` 的双向校验。
 
 ## 备选方案

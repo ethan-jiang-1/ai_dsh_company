@@ -1,8 +1,8 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { sectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
-import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
+import { sectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.ts'
+import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.ts'
 
 // ── 提案纪律：notes/proposed/ 只收已批 RFC，且该毕业的必须毕业 ─────────────
 // 负例留证 2026-09-27：无归宿提案 → proposal-scheduled 红；「已交付」状态滞留 proposed → proposal-graduated 红。

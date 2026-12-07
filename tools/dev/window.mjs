@@ -19,17 +19,17 @@
 //   定义）不变，仍归各自的车道。
 // 不做：不建会话、不跑 demo 场景、不写公司数据、不替你杀别人的实例（--stop 只认自己写的状态文件；
 //   --stop-home-holders / --fresh 严格限定当前隔离 DSH_HOME）。
-// 预算：boot ≤ 240s、探针 ≤ 240s、roster ≤ 15s（到限即停并报证据，见 tools/lib/core/window-contract.mjs）。
+// 预算：boot ≤ 240s、探针 ≤ 240s、roster ≤ 15s（到限即停并报证据，见 tools/lib/core/window-contract.ts）。
 import { spawn } from 'node:child_process'
 import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { StringDecoder } from 'node:string_decoder'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../lib/company/company-roles.mjs'
-import { buildInstanceRecord, devInstanceLedgerPath, instanceReusable, windowStatePath } from '../lib/core/dev-instance.mjs'
-import { devHomeStatus } from '../lib/core/runtime-home.mjs'
-import { companyCookie, companyRpc } from '../lib/probe/probe-web.mjs'
-import { WINDOW_BUDGETS, inventoryProblems, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.mjs'
+import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../lib/company/company-roles.ts'
+import { buildInstanceRecord, devInstanceLedgerPath, instanceReusable, windowStatePath } from '../lib/core/dev-instance.ts'
+import { devHomeStatus } from '../lib/core/runtime-home.ts'
+import { companyCookie, companyRpc } from '../lib/probe/probe-web.ts'
+import { WINDOW_BUDGETS, inventoryProblems, parseBanner, readyLine, rosterProblems } from '../lib/core/window-contract.ts'
 import { findLiveHomeHolders, isPidAlive, stopHomeDshHolders, terminatePid, verifyPidIsDshInstance } from '../drivers/dev-process.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')

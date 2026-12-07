@@ -26,7 +26,7 @@ import {
   redactDiagText,
   resolvePhysicalPath,
   windowStatePath,
-} from '../../tools/lib/core/dev-instance.mjs'
+} from '../../tools/lib/core/dev-instance.ts'
 
 describe('dev-instance 纯判据与 live 诊断格式化', () => {
   it('redactDiagText 脱敏 token URL、Bearer、sk- 与凭据键值', () => {

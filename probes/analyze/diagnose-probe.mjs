@@ -14,13 +14,13 @@
 //   只读、不加写；默认仍拒绝，必须显式点名——双 home 纪律不变，只是给「读一眼日用 home」一条正路。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
-import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import { formatLiveProbeText, scanLiveDevState } from '../../tools/drivers/dev-process.mjs'
-import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
-import { evaluateMotionTrajectory } from '../../tools/lib/session/motion-trajectory-oracle.mjs'
+import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.ts'
+import { evaluateMotionTrajectory } from '../../tools/lib/session/motion-trajectory-oracle.ts'
 
 const args = process.argv.slice(2)
 const USAGE = `用法：source tools/dev/env.sh && node probes/analyze/diagnose-probe.mjs [--live [--no-fetch] [--limit <n>] [--profile <p>]] [--session <slug>[/<id前缀>]] [--tree] [--json] [--home <路径>] [--strict]

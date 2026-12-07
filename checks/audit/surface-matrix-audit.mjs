@@ -21,14 +21,14 @@ import {
   buildSessionEvidence,
   parseSessionRecords,
   shortSessionId,
-} from '../../tools/lib/session/session-evidence.mjs'
+} from '../../tools/lib/session/session-evidence.ts'
 import {
   entryKind,
   matrixRows,
   observationOf,
   surfaceProblems,
 } from '../lib/surface-matrix.mjs'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const args = process.argv.slice(2)
 const valueOf = (name) => {

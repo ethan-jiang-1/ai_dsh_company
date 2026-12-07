@@ -19,7 +19,7 @@ import {
   contentRelProblem,
   listContentFiles,
   requiredContentDirs,
-} from '../../tools/lib/company/content-contract.mjs'
+} from '../../tools/lib/company/content-contract.ts'
 
 /**
  * content 合同的守卫（2026-11-19，BUG-265..270/273/274）。

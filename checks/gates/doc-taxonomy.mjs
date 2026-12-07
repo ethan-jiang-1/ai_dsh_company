@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
-import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.mjs'
+import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.ts'
 
 // ── 2c-bis-2. 文档层规范门禁（doc-taxonomy，2026-10-09 N1 立；2026-11-10 DSH 步 2 改；2026-11-27 扩架构层与单向依赖）──
 // 为什么：docs/ 有地图（README.md）但**没有分层规矩的家**——「哪层放什么」写在 README §文档组织原则里

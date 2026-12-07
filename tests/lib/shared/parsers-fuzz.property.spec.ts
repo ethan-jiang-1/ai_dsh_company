@@ -44,7 +44,7 @@ import {
   serializeStartupOptions,
   serializeStartupSettings,
 } from '../../../packages/company-pack/src/lib/startup/startup-settings.ts'
-import { metaProblemsOf as metaProblemsJs } from '../../../tools/lib/company/deliverables-catalog.mjs'
+import { metaProblemsOf as metaProblemsJs } from '../../../tools/lib/company/deliverables-catalog.ts'
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0

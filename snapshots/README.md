@@ -35,8 +35,8 @@
 | [visual/company-shell](visual/company-shell/) | UI 金样：隔离空壳（无会话；默认 workspace 指向隔离公司盘）下公司页签（数以 [ui-expected-freshness](../checks/gates/ui-expected-freshness.mjs) 输出为准）的归一化可见文本；断言外壳与空态，不覆盖会话数据面 | [ui-scene-smoke](../checks/lanes/ui-scene.entry.mjs)（`--isolated --expected`）+ [ui-expected-freshness](../checks/gates/ui-expected-freshness.mjs) |
 | [probes/entry-probe](probes/entry-probe/) | 认证档答卷归档：真模型对入口链 13 题的逐题答案 + 来源哈希（合成任务；无部署/客户数据） | [entry-probe-smoke](../checks/lanes/entry-probe.entry.mjs)（真模型，按日期追加） |
 | [probes/human-loop-e2e](probes/human-loop-e2e/) | 真浏览器回执截图：补料/建议/规矩缺口→裁决→回流三相的人机回路现场（合成任务；无客户数据） | [human-loop-e2e-smoke](../checks/lanes/human-loop-e2e.entry.mjs)（真模型+浏览器，按日期追加） |
-| [corpora/company-behavior-cases](corpora/company-behavior-cases/) | 脱敏合成行为题集（Regression 13 题 + Capability 5 题 + 4 组 1998 蜕变等价改写对，含独立 `before/` 快照，无客户/真实部署数据） | [behavior-eval-corpus](../tools/lib/eval/behavior-eval-corpus.mjs) + [behavior-eval](../checks/lanes/behavior-eval.entry.mjs) |
-| [corpora/quality-loop-verifier-calibration](corpora/quality-loop-verifier-calibration/) | 合成 `quality-loop-verifier` 校准集（9 份合规好稿 + 9 份埋入真实缺陷坏稿，覆盖 SA/VV 检查项；无客户数据） | [verifier-calibration](../tools/lib/eval/verifier-calibration.mjs) + [verifier-calibration-audit](../checks/audit/verifier-calibration-audit.mjs) |
+| [corpora/company-behavior-cases](corpora/company-behavior-cases/) | 脱敏合成行为题集（Regression 13 题 + Capability 5 题 + 4 组 1998 蜕变等价改写对，含独立 `before/` 快照，无客户/真实部署数据） | [behavior-eval-corpus](../tools/lib/eval/behavior-eval-corpus.ts) + [behavior-eval](../checks/lanes/behavior-eval.entry.mjs) |
+| [corpora/quality-loop-verifier-calibration](corpora/quality-loop-verifier-calibration/) | 合成 `quality-loop-verifier` 校准集（9 份合规好稿 + 9 份埋入真实缺陷坏稿，覆盖 SA/VV 检查项；无客户数据） | [verifier-calibration](../tools/lib/eval/verifier-calibration.ts) + [verifier-calibration-audit](../checks/audit/verifier-calibration-audit.mjs) |
 
 ## replay/ 与 vendor/dsh 的四处有意识分叉
 

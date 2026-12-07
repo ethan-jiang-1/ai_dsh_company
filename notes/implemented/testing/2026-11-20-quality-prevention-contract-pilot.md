@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/company/content-contract.mjs`
+> Owns: `tools/lib/company/content-contract.ts`
 > Pin: `tests/tools/content-contract.spec.ts`
 > Supersedes: 无
 

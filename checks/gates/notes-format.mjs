@@ -2,10 +2,10 @@
 // 何时跑：每次 verify；改 notes/ 下任何活跃 Note 的头部或章节后。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { headingSections, structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
-import { AGENT_NOTE_STATUS_GRAMMAR, walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
-import { edgeValue, noteEdgeProblems, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
-import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.mjs'
+import { headingSections, structuralLines } from '../../tools/lib/core/repo-markdown.ts'
+import { AGENT_NOTE_STATUS_GRAMMAR, walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.ts'
+import { edgeValue, noteEdgeProblems, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.ts'
+import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.ts'
 
 // ── Agent Note 格式门禁（notes-format，2026-11-30 立，对齐 vendor scripts/verify-agent-note-format.ts）──
 // 为什么：我们的 Note 头部曾是散文（`状态：implemented（日期）｜归类：…｜取代：…`），机器读不了；
@@ -23,7 +23,7 @@ import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.mjs'
 //      在目标里找得到——ASCII 符号 / 标题原文 / 标题 slug 三种写法——活跃树内唯一）、一行 `> Pin:`
 //      （具体门禁 id / 存在的 spec 路径，或 `无 — 代价`，代价不许是「存量/未钉/待回填」占位词）、
 //      一行 `> Supersedes:`（存在的 Note 路径 / `部分 <path>` / `无`）。`archived/` 冻结层不出边。
-//      解析与判据住 `tools/lib/core/agent-note-edges.mjs`；语义对错仍归人读。
+//      解析与判据住 `tools/lib/core/agent-note-edges.ts`；语义对错仍归人读。
 //   ⑧ `## 验证` 是指针节（2026-11-30 用户裁决，2026-12-03 全量收口退切片）：commit SHA / `N passed` /
 //      `N/M` / `×N` / `ALL PASS` 是收据，归 commit 与 `snapshots/receipts/`。信号唯一定义 = `notes-audit.mjs`
 //      的 `verifyReceiptLines`；对**全部** implemented 强制，不再按日期豁免。
@@ -117,7 +117,7 @@ export function noteFormatProblems(note) {
 
   // ⑧ `## 验证` 是指针节（2026-11-30 用户裁决；2026-12-03 全量收口退切片）：只写「哪条检查钉住它 + 红长什么样」。
   //    commit SHA、`N passed`、`N/M`、`×N`、`ALL PASS` 是会腐烂的事实，归 commit 与 `snapshots/receipts/`。
-  //    对**全部** implemented 强制；信号唯一定义在 `tools/lib/session/notes-audit.mjs`，`notes:audit` 复用。
+  //    对**全部** implemented 强制；信号唯一定义在 `tools/lib/session/notes-audit.ts`，`notes:audit` 复用。
   if (note.lifecycle === 'implemented') {
     const receipts = verifyReceiptLines(note.text)
     if (receipts.length > 0) {

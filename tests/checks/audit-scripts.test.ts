@@ -9,8 +9,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 
 interface ScriptRunResult {
   readonly code: number

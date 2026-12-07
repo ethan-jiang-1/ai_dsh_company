@@ -17,9 +17,9 @@ import type { AddressInfo } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { buildInstanceRecord, devInstanceLedgerPath, formatLiveProbeText, windowStatePath } from '../../tools/lib/core/dev-instance.mjs'
-import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { buildInstanceRecord, devInstanceLedgerPath, formatLiveProbeText, windowStatePath } from '../../tools/lib/core/dev-instance.ts'
+import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
 import { fetchLiveBlackbox, findLiveHomeHolders, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.mjs'
 import { apply as applyTabDiag } from '../../tools/dev/dev-tab-diag/index.js'
 
@@ -517,6 +517,7 @@ test('fetchLiveBlackbox 与 diagnose-probe --live（含 HTTP 快照拉取与 404
     try {
       const livePort = await waitForListeningPort(liveChild)
       const liveUrl = `http://127.0.0.1:${String(livePort)}/?token=boot_tok`
+      if (liveChild.pid === undefined) throw new Error('missing spawned child pid')
       writeFileSync(windowStatePath(home), JSON.stringify({
         ...buildInstanceRecord({ repoRoot: ROOT, home, url: liveUrl, pid: liveChild.pid }),
         dshPid: liveChild.pid,

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { expectedSha, expectedTag } from '../../tools/lib/core/pin.mjs'
+import { expectedSha, expectedTag } from '../../tools/lib/core/pin.ts'
 
 // ── 5. vendor/dsh：submodule 钉在簿记 SHA，工作树零改动，且 P0 宪章与入口指针齐全 ──
 // 负例留证 2026-09-27：submodule HEAD 移到 HEAD~1 → vendor-pin 红；vendor 内 tracked 文件加一字节 → vendor-clean 红；.gitmodules URL 破坏 → gitmodules 红。
@@ -11,7 +11,7 @@ import { expectedSha, expectedTag } from '../../tools/lib/core/pin.mjs'
 // 构建产物**（lib/、dist/、node_modules/——"从源码跑"要求构建，构建必须在树内）。
 // 任何 tracked 文件的改动、或未被 gitignore 的新文件，都判 FAIL。
 // 为什么用 SHA 而不是 tag：tag 可被移动/别名，SHA 才是钉住的合同。
-// （expectedTag / expectedSha 的唯一事实家 = tools/lib/core/pin.mjs；此处不再重复声明。）
+// （expectedTag / expectedSha 的唯一事实家 = tools/lib/core/pin.ts；此处不再重复声明。）
 const CHARTER_POLICY = 'docs/policy.md'
 const CHARTER_HOOK = '.githooks/pre-commit'
 const CHARTER_SYNC = 'tools/repo/sync-dsh.mjs'

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fixedBugs } from '../../tools/lib/repo/bug-coverage.mjs'
+import { fixedBugs } from '../../tools/lib/repo/bug-coverage.ts'
 
 function card(status: string, opened = '2026-11-20'): string {
   return ['---', `status: ${status}`, 'severity: P2', `opened: ${opened}`, '---', '', '# BUG-999：示例', ''].join('\n')

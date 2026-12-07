@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/core/dev-instance.mjs`
+> Owns: `tools/lib/core/dev-instance.ts`
 > Pin: `tests/tools/dev-instance.spec.ts`
 > Supersedes: 无
 
@@ -15,9 +15,9 @@ Status: implemented
 
 ## 决定
 
-1. **抽离纯逻辑层与进程驱动层**：在 [dev-instance.mjs](../../../tools/lib/core/dev-instance.mjs) 统一实例账本结构（`<DSH_HOME>/tmp/window/last.json` 含 `dshPid` 与 `<DSH_HOME>/tmp/dev-instances/instance-*.json`，严守 [runtime.md](../../../docs/contracts/runtime.md) 封闭七槽）、`ps`/`lsof` 解析、实例复用判据 `instanceReusable` 与沙箱回退纯判据 `evaluateDshOpenNames`（对 `home` 与打开路径同时 `realpathSync` 归一，消除 macOS `/var` ↔ `/private/var` 符号链接失配）；由 [dev-process.mjs](../../../tools/drivers/dev-process.mjs) 承接 `ps`/`lsof`/`kill` 驱动（`terminatePid` 仅定向发单进程信号，不再盲目按 `-pid` 杀进程组）。
+1. **抽离纯逻辑层与进程驱动层**：在 [dev-instance.mjs](../../../tools/lib/core/dev-instance.ts) 统一实例账本结构（`<DSH_HOME>/tmp/window/last.json` 含 `dshPid` 与 `<DSH_HOME>/tmp/dev-instances/instance-*.json`，严守 [runtime.md](../../../docs/contracts/runtime.md) 封闭七槽）、`ps`/`lsof` 解析、实例复用判据 `instanceReusable` 与沙箱回退纯判据 `evaluateDshOpenNames`（对 `home` 与打开路径同时 `realpathSync` 归一，消除 macOS `/var` ↔ `/private/var` 符号链接失配）；由 [dev-process.mjs](../../../tools/drivers/dev-process.mjs) 承接 `ps`/`lsof`/`kill` 驱动（`terminatePid` 仅定向发单进程信号，不再盲目按 `-pid` 杀进程组）。
 2. **沙箱 `EPERM` 与跨 Home 双向防误杀**：`verifyPidIsDshInstance` 先 `kill(0)` 再跑 `ps -p <pid> -o command=`；正常分支传入 `url` 时严格核对监听端口（`lsof` 正常执行且无监听端口时不再跳过直接放行），未传 `url` 时结合 `--home` 参数、打开句柄、本 home 活账本与启动时间校验归属，拒绝把其它 home（如 `~/.dsh`）的进程误判为本实例；仅当 `ps` 抛 `EPERM`/`EACCES` 时回退至 `lsof -p <pid>` 核对监听端口与目标 `DSH_HOME` / `vendor/dsh` 句柄。
-3. **严格隔离同 Home 持锁扫描与清场**：`findLiveHomeHolders` 扫描当前隔离 `DSH_HOME` 下 `lsof` 打开句柄与 `session.lock`，并结合盘面 `company-pack.lock`（`readCompanyLeaseFile` + `120s` 心跳窗口）补齐 `lease.ts` 写盘后关闭 fd 时的锁持有人感知（`lsof` 不可用时显式置 `available: false`）；`readCompanyLeaseFile` 对「pid 活着但无法证明 DSH 身份」（如沙箱 `ps` EPERM）返回 `held-unverified`，`findLiveHomeHolders` 仍报告 `hasCompanyLease: true` / `isDsh: false`，`stopHomeDshHolders` 只对 `isDsh: true` 发信号；`window --stop` 对自己 0600 状态文件记录的 `dshPid` 在 pid 活着时发 `SIGTERM`（未验证不 SIGKILL；只有身份核验通过才 SIGKILL），并先判 pid 活、再做身份核验，避免僵尸/受限沙箱白等。`stopHomeDshHolders` 默认排除自身 `pid`/`ppid` 并经 [runtime-home.mjs](../../../tools/lib/core/runtime-home.mjs) `devHomeStatus` 拒绝 `~/.dsh`；[window.mjs](../../../tools/dev/window.mjs) 复用 `instanceReusable` 判定健康复用、启动前检出孤儿持锁即 fail-fast；[company.mjs](../../../tools/dev/company.mjs) 补充 `--stop-home-holders` 与实例账本生命周期清理。
+3. **严格隔离同 Home 持锁扫描与清场**：`findLiveHomeHolders` 扫描当前隔离 `DSH_HOME` 下 `lsof` 打开句柄与 `session.lock`，并结合盘面 `company-pack.lock`（`readCompanyLeaseFile` + `120s` 心跳窗口）补齐 `lease.ts` 写盘后关闭 fd 时的锁持有人感知（`lsof` 不可用时显式置 `available: false`）；`readCompanyLeaseFile` 对「pid 活着但无法证明 DSH 身份」（如沙箱 `ps` EPERM）返回 `held-unverified`，`findLiveHomeHolders` 仍报告 `hasCompanyLease: true` / `isDsh: false`，`stopHomeDshHolders` 只对 `isDsh: true` 发信号；`window --stop` 对自己 0600 状态文件记录的 `dshPid` 在 pid 活着时发 `SIGTERM`（未验证不 SIGKILL；只有身份核验通过才 SIGKILL），并先判 pid 活、再做身份核验，避免僵尸/受限沙箱白等。`stopHomeDshHolders` 默认排除自身 `pid`/`ppid` 并经 [runtime-home.mjs](../../../tools/lib/core/runtime-home.ts) `devHomeStatus` 拒绝 `~/.dsh`；[window.mjs](../../../tools/dev/window.mjs) 复用 `instanceReusable` 判定健康复用、启动前检出孤儿持锁即 fail-fast；[company.mjs](../../../tools/dev/company.mjs) 补充 `--stop-home-holders` 与实例账本生命周期清理。
 
 ## 备选方案
 

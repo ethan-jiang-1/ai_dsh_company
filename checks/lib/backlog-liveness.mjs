@@ -22,10 +22,10 @@
 //   落点必须解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件（无链/inline code/自链/错目录均红；旧卡按 opened 豁免）。
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
-import { markdownLinkTargets } from '../../tools/lib/core/markdown-links.mjs'
-import { parseFrontmatter, sectionBody as readSectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
-import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.mjs'
-import { AGENT_NOTE_CLASSES, NOTE_FILE, isCalendarDate } from '../../tools/lib/core/agent-note-tree.mjs'
+import { markdownLinkTargets } from '../../tools/lib/core/markdown-links.ts'
+import { parseFrontmatter, sectionBody as readSectionBody, structuralLines } from '../../tools/lib/core/repo-markdown.ts'
+import { noteEdgeProblems } from '../../tools/lib/core/agent-note-edges.ts'
+import { AGENT_NOTE_CLASSES, NOTE_FILE, isCalendarDate } from '../../tools/lib/core/agent-note-tree.ts'
 
 export function backlogLivenessProblems(backlogRoot) {
   const problems = []

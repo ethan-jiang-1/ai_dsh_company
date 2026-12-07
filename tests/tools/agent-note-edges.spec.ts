@@ -14,7 +14,7 @@ import {
   headingSlug,
   noteEdgeProblems,
   parseNoteEdges,
-} from '../../tools/lib/core/agent-note-edges.mjs'
+} from '../../tools/lib/core/agent-note-edges.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'note-edges-'))
 afterAll(() => { rmSync(root, { recursive: true, force: true }) })
@@ -64,9 +64,9 @@ describe('edgeValue / headingSlug', () => {
   it('去一层反引号与空白；无包裹原样去空白', () => {
     expect(edgeValue(' `a/b.ts` ')).toBe('a/b.ts')
     expect(edgeValue('tests/x.spec.ts')).toBe('tests/x.spec.ts')
-    // 边界输入：undefined / null 在运行时由 `String(value ?? '')` 兜底（类型面声明为 string）
-    expect(edgeValue(undefined as unknown as string)).toBe('')
-    expect(edgeValue(null as unknown as string)).toBe('')
+    // 边界输入：undefined / null 在运行时兜底为空串
+    expect(edgeValue(undefined)).toBe('')
+    expect(edgeValue(null)).toBe('')
   })
 
   it('slug：小写、去标点、空格换连字符，保留中文字母', () => {

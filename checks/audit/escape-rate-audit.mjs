@@ -6,13 +6,13 @@
 // 何时跑：发版前复盘、季度/月度演化治理评审，或核对 `tests/failure-classes.md` 防线投入优先级时。
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   computeEscapeRateLedger,
   formatEscapeRateLedger,
   loadBugRecords,
   loadTypeEscapeInventory,
-} from '../../tools/lib/repo/escape-ledger.mjs'
+} from '../../tools/lib/repo/escape-ledger.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {

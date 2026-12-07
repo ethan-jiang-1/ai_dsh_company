@@ -5,7 +5,7 @@
 
 ## 一、封闭七槽（禁止自由新建顶层目录）
 
-顶层允许目录由 [`RUNTIME_SLOTS`](../../tools/lib/core/repository-layout.mjs) 单源声明，代码、tsconfig 与 CI 禁止向表外 `runtime/<slot>` 落盘：
+顶层允许目录由 [`RUNTIME_SLOTS`](../../tools/lib/core/repository-layout.ts) 单源声明，代码、tsconfig 与 CI 禁止向表外 `runtime/<slot>` 落盘：
 
 | 槽位 | 职责与内容 | 所有者 | 保留与清扫口径 |
 |---|---|---|---|
@@ -26,7 +26,7 @@
 
 ## 三、四档清扫机制
 
-唯一清扫入口 = [prune-runtime.mjs](../../tools/repo/prune-runtime.mjs)（纯判据在 [tools/lib/core/prune-runtime.mjs](../../tools/lib/core/prune-runtime.mjs)），默认 dry-run，传入 `--apply` 才执行删除：
+唯一清扫入口 = [prune-runtime.mjs](../../tools/repo/prune-runtime.mjs)（纯判据在 [tools/lib/core/prune-runtime.ts](../../tools/lib/core/prune-runtime.ts)），默认 dry-run，传入 `--apply` 才执行删除：
 
 - **A 档（永久保留）**：`harness-home/.credentials.yaml`、`harness-home/company/`、`harness-home/profiles/{company,web,headless}`、`harness-home/storages/{workspace,schedule,company_*}.json`。
 - **B 档（短 TTL，默认 `--tmp-days 1`）**：`runtime/tmp/*`、`harness-home/{tmp,logs,diagnosis,replay-runs,replay-diagnosis,probe-evidence}/*` 及 `*-evidence-*`。

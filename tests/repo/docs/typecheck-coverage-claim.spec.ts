@@ -23,7 +23,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const CLAIM = /(?:\b\d+\s*\/\s*\d+\s*个?\s*spec\b|未接\s*\d+)/
 const FILES = ['AGENTS.md', 'README.md', 'tests/README.md', 'packages/company-pack/README.md', 'checks/README.md', 'tools/README.md']

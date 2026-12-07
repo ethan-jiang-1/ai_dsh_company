@@ -12,10 +12,10 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
-import { edgeValue, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.mjs'
-import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.mjs'
-import { structuralLines } from '../../tools/lib/core/repo-markdown.mjs'
-import { auditNotes, collectCurrentDocs, lifecycleOf, noteLinks, noteStatus, noteTitle } from '../../tools/lib/session/notes-audit.mjs'
+import { edgeValue, parseNoteEdges } from '../../tools/lib/core/agent-note-edges.ts'
+import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.ts'
+import { structuralLines } from '../../tools/lib/core/repo-markdown.ts'
+import { auditNotes, collectCurrentDocs, lifecycleOf, noteLinks, noteStatus, noteTitle } from '../../tools/lib/session/notes-audit.ts'
 
 const USAGE = '用法：node probes/analyze/notes-audit-probe.mjs [--root <仓库根>] [--json] [--strict] [--for <path>] [--archived] [--drift]'
 const argv = process.argv.slice(2)

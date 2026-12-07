@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { expectedTag } from '../../../tools/lib/core/pin.mjs'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { expectedTag } from '../../../tools/lib/core/pin.ts'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const requireFromVendor = createRequire(join(ROOT, 'vendor/dsh/packages/boot/app-boot/package.json'))
 const semver = requireFromVendor('semver') as { satisfies: (version: string, range: string, options?: { includePrerelease?: boolean }) => boolean }

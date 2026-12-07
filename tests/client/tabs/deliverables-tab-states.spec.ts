@@ -25,7 +25,7 @@ import { createDeliverablesFocusStore, extractDeliverableRelativePath, extractDe
 import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliverables/deliverables-address.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
-import { buildDeliverablesCatalog } from '../../../tools/lib/company/deliverables-catalog.mjs'
+import { buildDeliverablesCatalog } from '../../../tools/lib/company/deliverables-catalog.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'

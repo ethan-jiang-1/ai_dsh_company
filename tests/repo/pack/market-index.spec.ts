@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildMarketIndex, repositoryWebUrl, stablePublishTimestamp, unpublishedVersionInIndex, updateStagedMarketIndex } from '../../../tools/lib/release/market-index.mjs'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { buildMarketIndex, repositoryWebUrl, stablePublishTimestamp, unpublishedVersionInIndex, updateStagedMarketIndex } from '../../../tools/lib/release/market-index.ts'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 interface MarketPluginDoc {
   readonly name: string
@@ -95,7 +95,7 @@ describe('插件市场 index（format 1）', () => {
     const index = buildMarketIndex({ manifest, locales, publishTimestamp: 1_790_000_000 }) as Record<string, unknown>
     expect(unpublishedVersionInIndex({ index, staged: { version: manifest.version, requiresPublish: true } })).toBe(manifest.version)
     expect(unpublishedVersionInIndex({ index, staged: { version: manifest.version, requiresPublish: false } })).toBeUndefined()
-    expect(unpublishedVersionInIndex({ index, staged: undefined as never })).toBeUndefined()
+    expect(unpublishedVersionInIndex({ index, staged: undefined })).toBeUndefined()
     expect(unpublishedVersionInIndex({ index, staged: { version: '9.9.9', requiresPublish: true } })).toBeUndefined()
   })
 
@@ -120,7 +120,7 @@ describe('插件市场 index（format 1）', () => {
       { version: '0.11.13' },
     )
     expect(untouchedReason.reason).toBe('keep 0.11.12 note')
-    expect(() => updateStagedMarketIndex(null as never, { version: '0.11.13' })).toThrow(TypeError)
+    expect(() => updateStagedMarketIndex(null, { version: '0.11.13' })).toThrow(TypeError)
     expect(() => updateStagedMarketIndex({ version: '0.11.12' }, { version: 'bad' })).toThrow(TypeError)
   })
 })

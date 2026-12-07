@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/core/asset-lanes.mjs#SURFACE_RULES`
+> Owns: `tools/lib/core/asset-lanes.ts#SURFACE_RULES`
 > Pin: `surface-coverage`
 > Supersedes: 无
 
@@ -21,7 +21,7 @@ Status: implemented
 1. **配置键必须命中文件**（184/186）。`vitest.config.ts` 的 `coverage.thresholds` 是路径键表，vitest 对
    不存在的键不报错；host 分组搬移后 5 条 floor 静默失效。新 spec
    `tests/repo/budget/vitest-coverage-thresholds.spec.ts` 断言每个键存在、落在 pack 源码面（`packages/company-pack/src/`）内、
-   同时给 statements 与 branches，且阈值表非空。同一语义扩到 pre-push 面规则：`tools/lib/core/asset-lanes.mjs` 的
+   同时给 statements 与 branches，且阈值表非空。同一语义扩到 pre-push 面规则：`tools/lib/core/asset-lanes.ts` 的
    `SURFACE_RULES` 增 `src/lib/** → replay`（lib 的构建产物由 replay 直接 import）、`src/index.ts` /
    `cordis.patch.yml → preset`；**没有额外 lane 的面必须写 `coveredBy`**（词表 = `UNCONDITIONAL_STEPS`），
    `selectSurfaces` 返回 `covered` / `unseen`，`pre-push-surfaces.mjs` 逐条打印豁免、不再静默。
@@ -60,7 +60,7 @@ Status: implemented
 | 真入口 `node checks/lanes/replay.e2e.mjs` | 导出形态 | 修前 `1 FAILURE(S)`（`Cannot find module …/lib/types/lib/presence.js`）；修后 `全绿`（11s，归一化日志零 diff） |
 | pre-push dry-run `--paths` | 配置组合 | `src/lib/presence/presence.ts` → 修前「未触发」、修后 `→ replay`；`tools/dev/company.mjs` → 「无额外 lane；证据 = 无条件 test:checks + coverage-ratchet + verify」 |
 | 全量 `pnpm test` | — | 全量通过；`pnpm verify` 全绿；`pnpm typecheck` exit 0；`pnpm lint` / `pnpm dup` / `pnpm smoke:fast` / `pnpm test:checks` 全绿 |
-| `pnpm coverage:ratchet` | — | PASS（197 文件）；`tools/lib/core/asset-lanes.mjs` 覆盖率提升、`checks/lib/backlog-liveness.mjs` 覆盖率提升 均高于基线（后者顺带补了 2026-11-15 新增分支的负例） |
+| `pnpm coverage:ratchet` | — | PASS（197 文件）；`tools/lib/core/asset-lanes.ts` 覆盖率提升、`checks/lib/backlog-liveness.mjs` 覆盖率提升 均高于基线（后者顺带补了 2026-11-15 新增分支的负例） |
 
 ## 未覆盖轴
 

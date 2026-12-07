@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/core/window-contract.mjs`
+> Owns: `tools/lib/core/window-contract.ts`
 > Pin: `tests/tools/window-contract.spec.ts`
 > Supersedes: 无
 
@@ -21,7 +21,7 @@ Status: implemented
 
 1. **幂等**：状态文件 `<DSH_HOME>/tmp/window/last.json`（0600，含 token，只住 gitignored runtime）记录 pid/port/url；
    重跑时健康窗口直接复用同一 URL（实测 0.4s），`--restart` 重起，`--stop` 停窗（只认自己的状态文件）。
-2. **契约可单测**：横幅解析、READY 行、roster 判据收在 [window-contract.mjs](../../../tools/lib/core/window-contract.mjs)，
+2. **契约可单测**：横幅解析、READY 行、roster 判据收在 [window-contract.mjs](../../../tools/lib/core/window-contract.ts)，
    由 [window-contract.spec.ts](../../../tests/tools/window-contract.spec.ts) 钉住——横幅/交付面漂移先在这里红，不用起进程。
 3. **指令放在最早的可注入面**：根 [AGENTS.md](../../../AGENTS.md) 命令表（每个会话必读）指 `pnpm window --detach`；
    [web-window-ops skill](../../../.agents/skills/web-window-ops/SKILL.md) 第 2 步指同一条命令并明说「不要再手工跑

@@ -1,6 +1,6 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { spawnSync } from 'node:child_process'
-import { UNCONDITIONAL_STEPS, planPrePush, selectSurfaces } from '../../tools/lib/core/asset-lanes.mjs'
+import { UNCONDITIONAL_STEPS, planPrePush, selectSurfaces } from '../../tools/lib/core/asset-lanes.ts'
 
 // ── 面规则完备性门（surface-coverage，2026-11-16 二轮立；2026-11-27 增全集 coveredBy↔planPrePush 一致性）──
 // 为什么：pre-push 的 `SURFACE_RULES` 决定「改到哪个面要跑哪条真入口」。`asset-lanes.spec` 的

@@ -35,7 +35,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 // 只认仓库相对字面量：`tests/` 前面是路径分隔符或标识符字符时，它是别的树里的 `…/tests/x.spec.ts`
 // （BUG-425 收口时实测：Note 里指 vendor 的 `…/plugin-manager/tests/tools.spec.ts` 曾被截成 `tests/tools.spec.ts` 判死不存）。
@@ -52,7 +52,7 @@ const FACES = [
   { dir: 'packages/company-pack/presets', suffixes: ['.md', '.yml', '.yaml'] },
   { dir: '.agents/skills', suffixes: ['.md'] },
   // 2026-11-17 BUG-205：归属波次后的四个 lib/support 新家。
-  { dir: 'tools/lib', suffixes: ['.mjs'] },
+  { dir: 'tools/lib', suffixes: ['.ts'] },
   { dir: 'checks/lib', suffixes: ['.mjs'] },
   { dir: 'probes/lib', suffixes: ['.mjs'] },
   { dir: 'tests/support', suffixes: ['.mjs', '.ts'] },

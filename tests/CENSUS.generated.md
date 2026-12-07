@@ -1,7 +1,7 @@
 # 测试资产盘子（生成物，勿手改）
 
 > 生成 = `node tools/repo/test-census.mjs --write`；一致性门 = `tests/repo/budget/test-census.spec.ts`（不一致即红）。
-> 数据源 = `tools/lib/core/asset-lanes.mjs`（登记 + lane）+ 盘上目录计数；失败类词表 = `tests/failure-classes.md`。
+> 数据源 = `tools/lib/core/asset-lanes.ts`（登记 + lane）+ 盘上目录计数；失败类词表 = `tests/failure-classes.md`。
 
 ## 汇总
 
@@ -55,7 +55,7 @@
 | release | classic | 手动（分钟级构建 + pack；由 release --verify 调度，不进每周 sweep） | 导出形态 | example | 15 |
 | probe | model | 手动（真模型连通档（~6s；仅验挂载/回话/人格），按角色/preset 改动触发） | 模型可见文本 | example | 7 |
 | delegation | model | 手动（真模型 1 条 prompt（升 pin 或委托边界改动时）） | 工具定义 | example | 5 |
-| behavior-eval | model | 手动（真模型 ~$1–3/repeat=3（--mock 支持无 key 闭环）；按行为判据/preset 职责/delegation 改动验收触发） | Agent行为合规 | model | 7 |
+| behavior-eval | model | 手动（真模型 ~$1–3/repeat=3（--mock 支持无 key 闭环）；按行为判据/preset 职责/delegation 改动验收触发） | Agent行为合规 | model | 6 |
 | attention-e2e | model | 手动（真模型 + 多用户并发 lane，人工在场时跑） | 模型可见文本 | example | 1 |
 | human-loop-e2e | model | 手动（真模型 + 真浏览器 ~$1–2，人工在场时跑） | 模型可见文本 | example | 1 |
 | entry-probe | model | 手动（真模型认证档；入口链文档改动后手动跑） | 文档指针 | example | 1 |

@@ -8,7 +8,7 @@
 //   - 预检试跑：`node checks/pre-push-surfaces.mjs --dry-run --paths <p1,p2>`。
 //
 // 为什么（BUG-186/199/406/407）：
-// - 规则唯一家 = `tools/lib/core/asset-lanes.mjs`（SURFACE_RULES / planPrePush / planVitestRun）；
+// - 规则唯一家 = `tools/lib/core/asset-lanes.ts`（SURFACE_RULES / planPrePush / planVitestRun）；
 // - 未登记改动面（既无 asset 也无 coveredBy）在所有模式下均 fail-closed 退出非零（BUG-199）；
 // - 2026-11-27（BUG-407）：将需要起真 DSH 服务器/真 Chromium 的 surface lane（client-load/preset/replay）
 //   从 `git push` 阻塞热路径解耦至开发收口 `pnpm smoke:surface` 与发版门 `pnpm release --verify`（每周 CI 另覆盖 replay 与 coverage:ratchet），
@@ -25,7 +25,7 @@ import {
   planVitestRun,
   selectSurfaces,
   suffixOf,
-} from '../tools/lib/core/asset-lanes.mjs'
+} from '../tools/lib/core/asset-lanes.ts'
 import {
   checkIncrementalCoverage,
   indexCoverage,
@@ -210,7 +210,7 @@ if (plan !== null) {
 if (!execPlan && assets.length === 0) {
   console.log(covered.length > 0
     ? 'pre-push surfaces: 本次没有额外真入口（命中面由既定步骤覆盖，见上）'
-    : 'pre-push surfaces: 本次未触发面级检查（规则表 = tools/lib/core/asset-lanes.mjs SURFACE_RULES）')
+    : 'pre-push surfaces: 本次未触发面级检查（规则表 = tools/lib/core/asset-lanes.ts SURFACE_RULES）')
   process.exit(unseen.length > 0 ? 1 : 0)
 }
 

@@ -6,16 +6,16 @@
 // 何时跑：pack 依赖、安装形状、built 启动器改动时；或它属于关键验收时（无 key，分钟级）
 // vendor 产物是前置条件，不由此脚本重建；存在/运行通过不代表新鲜。构建配方见 guides/bootstrap。
 // 用法：source tools/dev/env.sh && node checks/lanes/release.entry.mjs [--keep] [--tarball <path>] [--expect-sha <sha256>]
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
-import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.mjs'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { pnpmIsolationEnv } from '../../tools/lib/core/dev-install.ts'
 import { plainNodeEnv, releaseProcesses } from '../../tools/drivers/release-process.mjs'
-import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
+import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.ts'
 import { repackSanitizedTarball } from '../../tools/release/shipped-shape.mjs'
 
 const KEEP = process.argv.includes('--keep')

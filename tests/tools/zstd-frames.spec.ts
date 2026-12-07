@@ -1,5 +1,5 @@
 /**
- * Keyless unit spec for Node 24 native multi-frame Zstandard decoding (`tools/lib/session/zstd-frames.mjs`).
+ * Keyless unit spec for Node 24 native multi-frame Zstandard decoding (`tools/lib/session/zstd-frames.ts`).
  *
  * Proves:
  * 1. Decodes single-frame and concatenated multi-frame `.zstd` buffers (matching DSH `session.v4.jsonl.zstd`
@@ -12,9 +12,9 @@
  */
 import { constants, zstdCompressSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { decodeZstdFramesUtf8, scanConcatenatedZstdFrames } from '../../tools/lib/session/zstd-frames.mjs'
+import { decodeZstdFramesUtf8, scanConcatenatedZstdFrames } from '../../tools/lib/session/zstd-frames.ts'
 
-describe('Node 24 native multi-frame Zstd decoder (tools/lib/session/zstd-frames.mjs)', () => {
+describe('Node 24 native multi-frame Zstd decoder (tools/lib/session/zstd-frames.ts)', () => {
   it('decodes concatenated multi-frame DSH session logs (header frame + multiple batch frames + checksums)', () => {
     const f0 = zstdCompressSync(Buffer.from('{"type":"session","version":4,"id":"s1"}\n', 'utf8'), {
       params: { [constants.ZSTD_c_checksumFlag]: 1 },

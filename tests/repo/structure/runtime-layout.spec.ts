@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { RUNTIME_TOP_DIRS, repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
+import { RUNTIME_TOP_DIRS, repositoryRoot } from '../../../tools/lib/core/repository-layout.ts'
 
 // 条目 A 布局守卫（RFC driver-surface-package，2026-10-06；2026-11-30 启动配置并入 tools/；
 // 2026-12-03 runtime/ 整树忽略 + 合同上收 docs/contracts/runtime.md + 封闭七槽防漂移扫描）：

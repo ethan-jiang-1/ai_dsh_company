@@ -9,7 +9,7 @@ import {
   sanitizeFeedbackText,
   scanSessionFeedbackDrafts,
   writeFeedbackCaseDrafts,
-} from '../../tools/lib/eval/feedback-trace.mjs'
+} from '../../tools/lib/eval/feedback-trace.ts'
 
 const SYNTH_KEY = ['sk', 'mockTestSecretValue123456'].join('-')
 const SYNTH_BEARER = ['Bearer', 'eyJhbGciOiJIUzI1NiIsMock999'].join(' ')

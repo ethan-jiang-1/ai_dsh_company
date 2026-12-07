@@ -10,7 +10,7 @@ opened: 2026-12-07
 > **结论/去向**：note — `notes/implemented/process/<YYYY-MM-DD>-ts-align-phase3-scripts-convergence-and-tier-a-closure.md`（待授权实施，交付时同 diff 落盘）
 
 **问题与期望结果：** 本仓维护脚本层（`checks/` 134 `.mjs`、`tools/` 104 `.mjs` + 2 `.js`、`probes/` 11 `.mjs`，合计 `46,303` 行）停留在 `0%` TS 状态，体量是兄弟仓的 `2.3` 倍，虽在卡 1 通过语言守卫冻结了零新增 `.mjs` 并接入 `tsconfig.scripts.json` 兜底，但存量 `248` 份过渡 `.mjs` 脚本仍游离在严格 `tsc` 与 `oxlint-tsgolint` 类型感知检查之外，且实测积压了 `30` 处 `jscpd 60/6` 克隆（`296L`）。期望在**硬前置依赖 [1/3 卡（已结）](../_archive/settled_issues/2026-12-07-ts-align-01-toolchain-lint-guards-and-vitest.md) 与 [2/3 Client 卡（已结）](../_archive/settled_issues/2026-12-07-ts-align-02-client-css-modules-and-domain-graph.md)** 均已结归档的前提下，按 **Wave 3A（底座 `tools/lib` 68 + 控制面 `checks/` 134）→ Wave 3B（其余 `tools/` 35 + `probes/` 11 + 清 30 克隆 + 核销临时例外）**两波将全仓 `248` 份过渡脚本收敛为严格 `.ts` + `tsx`，仅锁定 5 项永久闭集例外，并输出 TS 瘦身后的 **Tier B（逐文件 100% 覆盖率）精确缺口报告**以闭环 Tier A。
-**当前情况：** 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[实盘审计](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-language-and-engineering-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-alignment-architecture-and-roadmap.md)）；**硬前置依赖 [1/3 卡](../_archive/settled_issues/2026-12-07-ts-align-01-toolchain-lint-guards-and-vitest.md) 已结归档**。实盘盘点锁定 3 个关键耦合点：[hooks-install.mjs](../../tools/dev/hooks-install.mjs)（Class A 永久例外）当前导入了 [repository-layout.mjs](../../tools/lib/core/repository-layout.mjs)；[pack-source.mjs](../../tools/lib/core/pack-source.mjs) 的 `releasePipelineFiles` 硬编码只扫 `.mjs`；[coverage-baseline.json](../../checks/lib/coverage-baseline.json) 纳管了 `tools/lib`（66）、`checks/lib`（17）与 `probes/lib`（5）共 88 份脚本库。
+**当前情况：** 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[实盘审计](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-language-and-engineering-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-alignment-architecture-and-roadmap.md)）；**硬前置依赖 [1/3 卡](../_archive/settled_issues/2026-12-07-ts-align-01-toolchain-lint-guards-and-vitest.md) 已结归档**。实盘盘点锁定 3 个关键耦合点：[hooks-install.mjs](../../tools/dev/hooks-install.mjs)（Class A 永久例外）当前导入了 [repository-layout.mjs](../../tools/lib/core/repository-layout.ts)；[pack-source.mjs](../../tools/lib/core/pack-source.ts) 的 `releasePipelineFiles` 硬编码只扫 `.mjs`；[coverage-baseline.json](../../checks/lib/coverage-baseline.json) 纳管了 `tools/lib`（66）、`checks/lib`（17）与 `probes/lib`（5）共 88 份脚本库。
 **未决问题：** 待前置卡收口并由用户授权启动，以及确认 [重构蓝图 §6](../research/typescript-alignment-with-vendor-dsh/2026-12-07-company-alignment-architecture-and-roadmap.md) D2（[tools/dev/dev-tab-diag/index.js](../../tools/dev/dev-tab-diag/index.js) 与 [client.js](../../tools/dev/dev-tab-diag/client.js) 留作 Class C 永久例外，抑或同步单加编译管线）。
 **下一步：** 前置卡归档并获批后，按 Wave 3A（Step 1–Step 3）→ Wave 3B（Step 4–Step 7）推进，确保 Wave 3A 结束后控制面即全面以 `.ts` + `tsx` 自举运行，不留半吊子双标准状态。
 
@@ -56,7 +56,7 @@ opened: 2026-12-07
 2. **自底向上迁移 `tools/lib/` 全 7 个子目录（68 文件，14,612L）为严格可擦除 `.ts`**：
    - 顺序：`tools/lib/core/` → `tools/lib/session/`、`tools/lib/company/`、`tools/lib/repo/` → `tools/lib/probe/`、`tools/lib/eval/`、`tools/lib/release/`；
    - 严格遵守可擦除 TS 语法（纯类型用 `import type`、显式 `.ts` 相对扩展名、保留所有 `JSDoc` 注释与既有头注）；
-   - 更新 [`tools/lib/core/pack-source.mjs`](../../tools/lib/core/pack-source.mjs)（迁为 `pack-source.ts`）第 81/94 行中的 `releasePipelineFiles` 路径（`.mjs` → `.ts`）；
+   - 更新 [`tools/lib/core/pack-source.ts`](../../tools/lib/core/pack-source.ts)（迁为 `pack-source.ts`）第 81/94 行中的 `releasePipelineFiles` 路径（`.mjs` → `.ts`）；
    - 更新 [`tests/repo/structure/layering.spec.ts`](../../tests/repo/structure/layering.spec.ts)（`tools/lib` 文件遍历由 `.endsWith('.mjs')` 切 `.endsWith('.ts')`）与 [`tests/repo/structure/face-boundaries.spec.ts`](../../tests/repo/structure/face-boundaries.spec.ts) 等全仓 `import` 路径（347+19 份测试与尚未迁移的 Wave 3B 脚本通过 `tsx` 或 Node 24 原生 strip 兼容可擦除 `.ts`）；
    - 纳入 `tsconfig.scripts.json` 与 `.oxlintrc.json`（先 `style:` 独立格式提交，再拆雷消除隐式 `any`/`no-unsafe-*`），**同步从语言守卫过渡白名单删除 `tools/lib/` 全部 68 条**；
    - 执行 `pnpm coverage:ratchet` 带上全部 66 个 `--rename tools/lib/...mjs=tools/lib/...ts --update` 完整延续地板。
@@ -68,7 +68,7 @@ opened: 2026-12-07
 2. **统一切换 `tsx` 执行调度与路径引用**：
    - 更新根 [package.json](../../package.json) 中的 `verify`、`smoke:*`、`coverage:ratchet`、`typecheck`、`lint`、`release:*` 等命令以 `tsx` / `node --import tsx/esm` 调用新 `.ts`；
    - 更新 [`.githooks/pre-push`](../../.githooks/pre-push) 与 `.github/workflows/{ci,fresh-clone,drift-eval}.yml`（如改为 `pnpm verify` 或 `pnpm exec tsx ...`）；
-   - 更新 [tools/lib/core/asset-lanes.mjs](../../tools/lib/core/asset-lanes.mjs)（Wave 3A Step 1 迁后 `asset-lanes.ts` 中 `ASSETS`/`PROBES` 支持 `.ts` 入口与 `tsx` 执行）、`checks/gates/{gate-wiring,naming-contract,script-index,script-status,script-triggers,retired-path}.ts` 改用 `.ts` 后缀；
+   - 更新 [tools/lib/core/asset-lanes.ts](../../tools/lib/core/asset-lanes.ts)（Wave 3A Step 1 迁后 `asset-lanes.ts` 中 `ASSETS`/`PROBES` 支持 `.ts` 入口与 `tsx` 执行）、`checks/gates/{gate-wiring,naming-contract,script-index,script-status,script-triggers,retired-path}.ts` 改用 `.ts` 后缀；
    - **同步从语言守卫过渡白名单删除 `checks/` 全部 134 条**，并用 `pnpm coverage:ratchet --rename ... --update` 延续 `checks/lib/` 17 个基线键。
 
 ### Step 3（Wave 3A 检查点）· 控制面自举全绿验收

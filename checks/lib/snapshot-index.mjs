@@ -4,8 +4,8 @@
 // 4 个新场景（3 个 convergence + cultivation-gui）没有登记。手维护清单没有覆盖门禁就会漂。
 // 只检查「目录 → 索引」，不检查「索引 → 目录」（历史行允许指向已迁走的场景，由 md-links 管链接）。
 
-/** 桶目录名——唯一家 = tools/lib/core/repository-layout.mjs（场景发现与索引覆盖读同一张表；2026-11-30 前两份手抄）。 */
-export { SNAPSHOT_KINDS } from '../../tools/lib/core/repository-layout.mjs'
+/** 桶目录名——唯一家 = tools/lib/core/repository-layout.ts（场景发现与索引覆盖读同一张表；2026-11-30 前两份手抄）。 */
+export { SNAPSHOT_KINDS } from '../../tools/lib/core/repository-layout.ts'
 
 /**
  * 找出未出现在 README 场景表里的场景目录。

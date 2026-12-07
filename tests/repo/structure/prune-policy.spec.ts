@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findUnregisteredRuntimeEntries, selectPrunable } from '../../../tools/lib/core/prune-runtime.mjs'
+import { findUnregisteredRuntimeEntries, selectPrunable } from '../../../tools/lib/core/prune-runtime.ts'
 
 // 2026-10-23（P7）：运行时数据清扫的判据——>N 天 + 无 markdown 引用 + 非 tracked 才删。
 // 2026-12-03：支持条目级 days（短 TTL tmp / 0 天 cache）、未登记顶层项审计，并撤销旧 runtime README 豁免。

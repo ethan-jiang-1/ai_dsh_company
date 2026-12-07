@@ -5,8 +5,8 @@
 //       pnpm gen:catalog [--check]    # 只校验新鲜度（默认）
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
-import { renderPackageCatalog, scanPackageCatalog } from '../lib/repo/package-catalog.mjs'
+import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
+import { renderPackageCatalog, scanPackageCatalog } from '../lib/repo/package-catalog.ts'
 
 const OUT = join(ROOT, 'docs/reference/package-catalog.generated.md')
 const expected = renderPackageCatalog(scanPackageCatalog(ROOT))

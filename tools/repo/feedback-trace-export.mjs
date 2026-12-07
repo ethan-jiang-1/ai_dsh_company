@@ -5,10 +5,10 @@
 // 何时跑：人工试用公司角色点踩或留 /feedback 后需沉淀脱敏回归题时。
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
-import { requireDevHome } from '../lib/core/runtime-home.mjs'
+import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
+import { requireDevHome } from '../lib/core/runtime-home.ts'
 import { zstdText } from '../drivers/zstd.mjs'
-import { scanSessionFeedbackDrafts, writeFeedbackCaseDrafts } from '../lib/eval/feedback-trace.mjs'
+import { scanSessionFeedbackDrafts, writeFeedbackCaseDrafts } from '../lib/eval/feedback-trace.ts'
 
 const args = process.argv.slice(2)
 const USAGE = `用法：

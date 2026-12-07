@@ -3,7 +3,7 @@
  *
  * 为什么在 tools/drivers/：本模块执行 `ps` / `lsof` / `kill` 与本地 HTTP `fetch`，按分层纪律
  * （tests/repo/structure/layering.spec.ts）严禁进入 tools/lib/；纯解析/判据与格式化全部复用
- * tools/lib/core/dev-instance.mjs。
+ * tools/lib/core/dev-instance.ts。
  */
 import { execFileSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs'
@@ -23,9 +23,9 @@ import {
   readHomeInstanceLedgers,
   redactDiagText,
   resolvePhysicalPath,
-} from '../lib/core/dev-instance.mjs'
-import { devHomeStatus } from '../lib/core/runtime-home.mjs'
-import { pickSessionLog } from '../lib/session/session-log-generation.mjs'
+} from '../lib/core/dev-instance.ts'
+import { devHomeStatus } from '../lib/core/runtime-home.ts'
+import { pickSessionLog } from '../lib/session/session-log-generation.ts'
 import { zstdText } from './zstd.mjs'
 
 function runCmdSafe(bin, args, extraEnv) {

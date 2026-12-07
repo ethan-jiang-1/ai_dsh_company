@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // 状态：常驻（dev 环境修复入口；不进 tarball）
 // 何时跑：fresh clone / `pnpm bundle:init` 之后；也可单独跑本文件。
-// 实现与判据住 tools/lib/dev/workspace-git-root.mjs（tests 只 import lib，不 import 驱动脚本）。
+// 实现与判据住 tools/lib/dev/workspace-git-root.ts（tests 只 import lib，不 import 驱动脚本）。
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
-import { repositoryRoot } from '../lib/core/repository-layout.mjs'
-import { scopeWorkspaceGitRoot, workspaceGitRootStatus } from '../lib/dev/workspace-git-root.mjs'
+import { repositoryRoot } from '../lib/core/repository-layout.ts'
+import { scopeWorkspaceGitRoot, workspaceGitRootStatus } from '../lib/dev/workspace-git-root.ts'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log(`用法：node tools/dev/workspace-git-root.mjs [--check]

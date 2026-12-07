@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 function collectMjs(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })

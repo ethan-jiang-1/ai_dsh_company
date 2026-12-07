@@ -10,12 +10,12 @@
 // ⚠ 录/放组合必须同构（cordis.yml 与 cordis.snapshot.yml 仅差 LLM 行；title-llm 两侧都禁）。
 // sidecar 自算：vendor suite.ts 的 format*Snapshot 有 vitest 依赖，纯 Node/tsx 驱动照其源码产出。
 // 分层（docs/testing.md）：第三档（无 key、但要起进程），不进 pnpm test。预算：墙钟 ≤ --wall（全集 ≤ 30s）。
-import { repositoryRoot as ROOT, snapshotScene } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT, snapshotScene } from '../../tools/lib/core/repository-layout.ts'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
-import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
-import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.mjs'
-import { makeFailingCheck, sleep } from '../../tools/lib/probe/probe-kit.mjs'
-import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
+import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
+import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.ts'
+import { makeFailingCheck, sleep } from '../../tools/lib/probe/probe-kit.ts'
+import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 import { presenceFromEvents } from '../../packages/company-pack/src/lib/presence/presence.ts'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -23,8 +23,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
-import { compareWorkspace, seedWorkspace, workspaceOracle, workspaceTree } from '../../tools/lib/core/workspace-oracle.mjs'
-import { mirrorCompanyReference } from '../../tools/lib/core/rehearsal.mjs'
+import { compareWorkspace, seedWorkspace, workspaceOracle, workspaceTree } from '../../tools/lib/core/workspace-oracle.ts'
+import { mirrorCompanyReference } from '../../tools/lib/core/rehearsal.ts'
 import {
   charTextDiff,
   declaredChildrenCount,

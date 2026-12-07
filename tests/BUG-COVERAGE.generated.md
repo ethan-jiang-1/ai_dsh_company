@@ -584,7 +584,7 @@
 | 572 | 2026-12-05 | tests/client/wiring/new-session-focus-return.spec.ts:23；tests/client/wiring/new-session-focus-return.spec.ts:35 |
 | 573 | 2026-12-05 | tests/client/company-ui-journeys.spec.ts:676；tests/client/wiring/session-archive-fallback.spec.ts:50；tests/client/wiring/session-archive-fallback.spec.ts:69；tests/client/wiring/session-archive-fallback.spec.ts:80 |
 | 574 | 2026-12-05 | tests/tools/workspace-git-root.spec.ts:52；tests/tools/workspace-git-root.spec.ts:74；tests/tools/workspace-git-root.spec.ts:106 |
-| 575 | 2026-12-06 | tests/checks/dev-instance-and-probe.test.ts:741 |
+| 575 | 2026-12-06 | tests/checks/dev-instance-and-probe.test.ts:742 |
 | 576 | 2026-12-07 | tests/host/commands/command-language.spec.ts:118；tests/host/ledger/presented-domain.spec.ts:344 |
 | 577 | 2026-12-07 | tests/repo/pack/pack-engines.spec.ts:30 |
 | 578 | 2026-12-07 | tests/repo/pack/pack-engines.spec.ts:38；tests/repo/release/install-manual.spec.ts:83 |

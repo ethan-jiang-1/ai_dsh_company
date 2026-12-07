@@ -2,7 +2,7 @@
 // 何时跑：改 pack 的 `content/**` 或 `presets/**/skills/**` Markdown 后；发布/导出前。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { checkSourceShape } from '../../tools/lib/release/shipped-shape.mjs'
+import { checkSourceShape } from '../../tools/lib/release/shipped-shape.ts'
 
 // ── 安装形状的出厂内容（shipped-links，2026-10-25，RFC installed-shape-self-sufficient）──
 // 为什么：workspace/ + skills 的 Markdown 会随包落到别人的 home；`../docs`、`checks/`、`tools/`、

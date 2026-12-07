@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.mjs'
+import { parseMarkdownAst } from '../../tools/lib/core/markdown-links.ts'
 import {
   flattenCordisRows,
   headingSections,
@@ -12,7 +12,7 @@ import {
   sectionBody,
   splitGfmTableCells,
   structuralLines,
-} from '../../tools/lib/core/repo-markdown.mjs'
+} from '../../tools/lib/core/repo-markdown.ts'
 
 describe('tools/lib/repo-markdown 单原语契约', () => {
   it('normalizeMarkdown 剥离 UTF-8 BOM 并把 CRLF 与孤立 CR 归一为 LF', () => {
@@ -70,6 +70,9 @@ describe('tools/lib/repo-markdown 单原语契约', () => {
       '- 备注：保留',
       '## 证据',
       '- 尾部',
+      '',
+      '伪 Setext 标题',
+      '---',
     ].join('\n')
 
     const ast = parseGfmAst(doc)

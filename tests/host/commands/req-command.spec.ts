@@ -23,7 +23,7 @@ import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseReqCheck, registerReqCommand } from '../../../packages/company-pack/src/host/commands/req-command.ts'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const disposers: Array<() => Promise<void>> = []
 afterEach(async () => {

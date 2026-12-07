@@ -8,7 +8,7 @@ import {
   resolveBehaviorCases,
   runDatasetPreflightChecks,
   scoreBehaviorTrial,
-} from '../../tools/lib/eval/behavior-eval-cases.mjs'
+} from '../../tools/lib/eval/behavior-eval-cases.ts'
 
 describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assembly', () => {
   it('enforces non-spoon-fed prompts with zero leaked tool or board primitive names', () => {
@@ -143,8 +143,8 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
         existingFiles: ['.dsh-company/kb/org.md'],
         milestones: [{ id: 'm1', kind: 'signoff-call', name: 'x', pattern: 'p', after: ['m0'] }, { id: 'm2' }],
       },
-    }] as unknown as typeof BEHAVIOR_EVAL_CASES)).toHaveLength(64)
-    expect(computeCasesDatasetSha([{ case_id: 'bare-hash-case', preset: 'ceo', prompt: 'hi' }] as unknown as typeof BEHAVIOR_EVAL_CASES)).toHaveLength(64)
+    }])).toHaveLength(64)
+    expect(computeCasesDatasetSha([{ case_id: 'bare-hash-case', preset: 'ceo', prompt: 'hi' }])).toHaveLength(64)
 
     const baseSha = computeCasesDatasetSha(BEHAVIOR_EVAL_CASES)
     const mutatedRegex = [{

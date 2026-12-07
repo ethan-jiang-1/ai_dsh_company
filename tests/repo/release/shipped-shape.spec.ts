@@ -2,10 +2,10 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readd
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
-import { EXPECTED_PATCH, REQUIRED_SHIPPED, checkShippedPackage, checkSourceShape, freshnessProblem, packageRootOf, platformModules, sanitizePackage, scrubDevPaths, staleFlagProblem, stripComments } from '../../../tools/lib/release/shipped-shape.mjs'
-import { CONTENT_VERSION } from '../../../tools/lib/company/content-contract.mjs'
-import { devBuildFingerprint, packageSourceFiles, releasePipelineFiles, releasePipelineFingerprint, sourceFingerprint } from '../../../tools/lib/core/pack-source.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+import { EXPECTED_PATCH, REQUIRED_SHIPPED, checkShippedPackage, checkSourceShape, freshnessProblem, packageRootOf, platformModules, sanitizePackage, scrubDevPaths, staleFlagProblem, stripComments } from '../../../tools/lib/release/shipped-shape.ts'
+import { CONTENT_VERSION } from '../../../tools/lib/company/content-contract.ts'
+import { devBuildFingerprint, packageSourceFiles, releasePipelineFiles, releasePipelineFingerprint, sourceFingerprint } from '../../../tools/lib/core/pack-source.ts'
 
 // 负例留证 2026-11-17：类型面植入内部 .d.ts，checker 红（BUG-213）；删除 → 绿。
 // 负例留证 2026-11-17：manifest 植入 scripts.prepack，checker 红（BUG-214）；删除 → 绿。
@@ -675,7 +675,7 @@ describe('sanitizer 与字节工具', () => {
   })
 
   it('pipeline fingerprint 覆盖 sanitizer/export-dist/pack-source（BUG-243）', () => {
-    expect(releasePipelineFiles(ROOT)).toContain('tools/lib/release/shipped-shape.mjs')
+    expect(releasePipelineFiles(ROOT)).toContain('tools/lib/release/shipped-shape.ts')
     expect(releasePipelineFingerprint(ROOT)).toMatch(/^[0-9a-f]{64}$/)
     expect(devBuildFingerprint('packages/company-pack', { vendorSha: 'x', lockfilePath: join(ROOT, 'pnpm-lock.yaml') })).toMatch(/^[0-9a-f]{64}$/)
   })
@@ -683,7 +683,7 @@ describe('sanitizer 与字节工具', () => {
   // 负例留证 2026-11-19：install-manual.mjs 改字节，pipeline 指纹不变（BUG-263）；目录派生后必变。
   // 负例留证 2026-11-19：market-index.mjs 不在手写 5 条清单里，改它不触发重打（BUG-264）。
   it('改发布面任一 .mjs 字节 → pipeline 指纹必变（BUG-263/264）', () => {
-    const MUTATE = ['tools/lib/release/install-manual.mjs', 'tools/lib/release/market-index.mjs', 'tools/release/market-index.mjs']
+    const MUTATE = ['tools/lib/release/install-manual.ts', 'tools/lib/release/market-index.ts', 'tools/release/market-index.mjs']
     const temp = mkdtempSync(join(tmpdir(), 'pipeline-inputs-'))
     try {
       for (const dir of ['tools/release', 'tools/lib/release']) {
@@ -693,7 +693,7 @@ describe('sanitizer 与字节工具', () => {
         }
       }
       mkdirSync(join(temp, 'tools/lib/core'), { recursive: true })
-      copyFileSync(join(ROOT, 'tools/lib/core/pack-source.mjs'), join(temp, 'tools/lib/core/pack-source.mjs'))
+      copyFileSync(join(ROOT, 'tools/lib/core/pack-source.ts'), join(temp, 'tools/lib/core/pack-source.ts'))
       const base = releasePipelineFingerprint(temp)
       expect(base).toMatch(/^[0-9a-f]{64}$/)
       for (const rel of MUTATE) {
@@ -751,8 +751,8 @@ describe('sanitizer 与字节工具', () => {
 
   it('market-index 也在发布输入集内（BUG-264）', () => {
     expect(releasePipelineFiles(ROOT)).toContain('tools/release/market-index.mjs')
-    expect(releasePipelineFiles(ROOT)).toContain('tools/lib/release/market-index.mjs')
-    expect(releasePipelineFiles(ROOT)).not.toContain('tools/lib/core/repository-layout.mjs')
+    expect(releasePipelineFiles(ROOT)).toContain('tools/lib/release/market-index.ts')
+    expect(releasePipelineFiles(ROOT)).not.toContain('tools/lib/core/repository-layout.ts')
   })
 
   it('package/README.shipped.md 泄漏进发布包时 checker 红，sanitizePackage 会删除它', () => {

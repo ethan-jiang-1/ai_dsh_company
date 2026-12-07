@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assistantMessageText, collectText } from '../../tools/lib/session/session-log.mjs'
+import { assistantMessageText, collectText } from '../../tools/lib/session/session-log.ts'
 import { ENTRY_QUESTIONS, evaluateEntryProbe, assertCodingBaseline } from '../../checks/lib/entry-probe.mjs'
 
 import { readFileSync } from 'node:fs'

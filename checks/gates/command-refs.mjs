@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { splitGfmTableCells } from '../../tools/lib/core/repo-markdown.mjs'
+import { splitGfmTableCells } from '../../tools/lib/core/repo-markdown.ts'
 
 // ── 文档命令引用门（command-refs，2026-11-03 第六轮 D4）────────────────────────────
 // 为什么：文档里的 `pnpm <script>` 与 `node <仓内路径>` 此前与实现**零机械联系**。实测：

@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { renderPackageCatalog, scanPackageCatalog } from '../../tools/lib/repo/package-catalog.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { renderPackageCatalog, scanPackageCatalog } from '../../tools/lib/repo/package-catalog.ts'
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'pkg-catalog-'))
 afterAll(() => { rmSync(tmpRoot, { recursive: true, force: true }) })

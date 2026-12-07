@@ -41,7 +41,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const PRESETS = join(ROOT, 'packages/company-pack/presets')
 const PLAYBOOK = join(PRESETS, 'ceo/skills/fact-finding-playbook/SKILL.md')

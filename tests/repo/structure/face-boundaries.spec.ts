@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { localImportPath, parseKeylessImports } from '../../support/keyless-imports.ts'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 // 负例留证 2026-11-17：向 probes/lib 注入计算型反向 import，本 spec 红（BUG-208）；删除 → 绿。
 
@@ -123,7 +123,7 @@ describe('面库依赖方向（归属不是目录位置，是 import 方向）',
     ]
     // 两个豁免都是“点名/注释”，不是消费：checks-index 排除前缀；naming-contract 注释说明不扫 tests/support。
     // retired-path 的退役表**点名**旧家 `tests/support/...`（不是消费）；其余豁免同旧例。
-    const allow = new Set(['tools/lib/core/checks-index.mjs', 'checks/gates/naming-contract.mjs', 'checks/gates/retired-path.mjs'])
+    const allow = new Set(['tools/lib/core/checks-index.ts', 'checks/gates/naming-contract.mjs', 'checks/gates/retired-path.mjs'])
     const problems: string[] = []
     for (const file of files) {
       const source = relative(ROOT, file).split(sep).join('/')

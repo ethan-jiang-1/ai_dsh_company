@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/core/markdown-links.mjs#validateMarkdownLinks`
+> Owns: `tools/lib/core/markdown-links.ts#validateMarkdownLinks`
 > Pin: `md-links`
 > Supersedes: 无
 
@@ -11,7 +11,7 @@ Status: implemented
 
 ## 决定
 
-1. **链接判据改为 repo-closed**（`tools/lib/core/markdown-links.mjs` + `checks/gates/md-links.mjs`）。
+1. **链接判据改为 repo-closed**（`tools/lib/core/markdown-links.ts` + `checks/gates/md-links.mjs`）。
    以前 `existsSync` 放行两类目标，导致门禁的绿依赖作者磁盘：①相对链接逃出仓库根
    （`../../../../../deepseek-harness/…`，只在作者机器上与相邻研究树重合）；②目标存在但被 git 忽略
    （`packages/company-pack/lib/**` 构建产物——本机有、干净 clone 无）。新增 `outside` / `ignored` 两个

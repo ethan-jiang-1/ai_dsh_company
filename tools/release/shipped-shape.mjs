@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 状态：常驻
 // 何时跑：`pnpm release:shape`；`export-dist` 在替换 `_dist` 前自动跑 sanitize + check。
-// shipped package 形状的解包/CLI（判据纯逻辑 = tools/lib/release/shipped-shape.mjs）。
+// shipped package 形状的解包/CLI（判据纯逻辑 = tools/lib/release/shipped-shape.ts）。
 //
 // 为什么：tarball 是仓库树的子集，dev 字节/元数据/文本/未声明依赖会一起漏进安装面。仓库内
 // `pnpm test`/`verify` 证明不了安装形态；本脚本对 `_dist` 的 tarball 解包后用同一套判据判。
@@ -10,8 +10,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { checkShippedPackage, freshnessProblem, sanitizePackage, staleFlagProblem } from '../lib/release/shipped-shape.mjs'
-import { releasePipelineFingerprint, sourceFingerprint } from '../lib/core/pack-source.mjs'
+import { checkShippedPackage, freshnessProblem, sanitizePackage, staleFlagProblem } from '../lib/release/shipped-shape.ts'
+import { releasePipelineFingerprint, sourceFingerprint } from '../lib/core/pack-source.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..')

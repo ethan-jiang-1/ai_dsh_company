@@ -25,7 +25,7 @@
 // 出处：驱动 = ai_dsh_loop_advisor/tools/drivers/cdp-driver.mjs（2026-10-01 owner 指令内化，
 //   docs/guides/cdp-probe.md 记模式与环境坑）；场景选择器与本仓坑（首启双模态、Start-chip 回切、
 //   dock 前后台子树 .some() 扫描）为本仓 2026-09/10 走查实证。
-import { repositoryRoot } from '../../tools/lib/core/repository-layout.mjs';
+import { repositoryRoot } from '../../tools/lib/core/repository-layout.ts';
 import { attachCdpBrowser, launchCdpBrowser } from '../../tools/drivers/cdp-driver.mjs';
 import { loadChromium } from '../../tools/drivers/playwright.mjs';
 
@@ -56,14 +56,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { join } from 'node:path';
 import process from 'node:process';
-import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.mjs';
+import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.ts';
 import {
   buildContrastAuditScript,
   ONBOARDING_DIALOG_RE,
   WIRE_RESYNC_TRIPWIRE_RE,
-} from '../../tools/lib/probe/browser-audit.mjs';
-import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs';
-import { sleep } from '../../tools/lib/probe/probe-kit.mjs'
+} from '../../tools/lib/probe/browser-audit.ts';
+import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts';
+import { sleep } from '../../tools/lib/probe/probe-kit.ts'
 import { parseProbeSteps } from '../lib/probe-steps.mjs'
 
 const args = process.argv.slice(2);
@@ -207,7 +207,7 @@ verdict.consoleProblems = consoleProblems;
 verdict.exceptions = exceptions;
 
 /**
- * DSH upstream Web console tripwire (`tools/lib/probe/browser-audit.mjs` <- `vendor/dsh/apps/web/tests/scaffold.ts`):
+ * DSH upstream Web console tripwire (`tools/lib/probe/browser-audit.ts` <- `vendor/dsh/apps/web/tests/scaffold.ts`):
  * SSE disconnect / gap-repair / discontinuity / slot-crash warnings must fail the probe,
  * never hide a broken wire behind eventual consistency.
  */

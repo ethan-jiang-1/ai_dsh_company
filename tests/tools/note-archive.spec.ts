@@ -17,8 +17,8 @@ import {
   sha256Text,
   validateArchiveArtifacts,
   validateArchiveExtension,
-} from '../../tools/lib/core/note-archive.mjs'
-import { collectArchiveArtifacts, hasArchiveManifest } from '../../tools/lib/core/note-archive-store.mjs'
+} from '../../tools/lib/core/note-archive.ts'
+import { collectArchiveArtifacts, hasArchiveManifest } from '../../tools/lib/core/note-archive-store.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'note-archive-'))
 afterAll(() => { rmSync(root, { recursive: true, force: true }) })

@@ -4,11 +4,11 @@
 //   之前；两条车道启动时会比对构建指纹，不一致直接 fail-loud 叫你来跑这条。
 // 为什么存在（BUG-296，2026-11-21）：真页面车道此前只查 `lib/client.js` 存在，源码改了不重建也能「绿」——
 //   2026-11-21 的 BUG-293（槽崩溃）就是这样被旧字节藏了一整个提交。本脚本 = 构建 + 写指纹，
-//   车道侧判据住 `tools/lib/core/client-bundle.mjs`（输入集是目录级的，新增文件自动纳入）。
+//   车道侧判据住 `tools/lib/core/client-bundle.ts`（输入集是目录级的，新增文件自动纳入）。
 // 退出码：0 = 构建成功且指纹已写；2 = 构建失败（不写指纹，旧指纹自然过期 ⇒ 车道会继续红，不假装成功）。
 import { spawnSync } from 'node:child_process'
-import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
-import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
+import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
+import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node tools/dev/build-client.mjs [--fingerprint-only]')

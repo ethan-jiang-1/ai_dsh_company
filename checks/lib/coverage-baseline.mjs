@@ -25,9 +25,9 @@ export const HOLE_FLOOR = 50
 export function isInstrumentedSource(relPath) {
   if (typeof relPath !== 'string' || relPath === '' || relPath.endsWith('.d.ts')) return false
   if (/^packages\/company-pack\/src\/.+\.(?:ts|tsx)$/.test(relPath)) return true
-  if (/^tools\/lib\/.+\.mjs$/.test(relPath)) return true
-  if (/^checks\/lib\/[^/]+\.mjs$/.test(relPath)) return true
-  if (/^probes\/lib\/[^/]+\.mjs$/.test(relPath)) return true
+  if (/^tools\/lib\/.+\.(?:mjs|ts)$/.test(relPath)) return true
+  if (/^checks\/lib\/[^/]+\.(?:mjs|ts)$/.test(relPath)) return true
+  if (/^probes\/lib\/[^/]+\.(?:mjs|ts)$/.test(relPath)) return true
   return false
 }
 

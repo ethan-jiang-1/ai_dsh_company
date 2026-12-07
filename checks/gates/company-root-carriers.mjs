@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { CARRIERS, EXEMPT, KNOWN_GAP, MARKDOWN_PRIMITIVES, WORKSPACE_TOOLING } from '../lib/carrier-registry.mjs'
-import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.mjs'
+import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.ts'
 
 // ── 公司盘载体与治理面单原语门禁（company-root-carriers，2026-11-13 P0；2026-11-14 W2 扩禁裸解析）──
 // 为什么：
@@ -31,11 +31,11 @@ import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.mjs'
 //
 // ⑤ session-store 键派生单一家（2026-11-21，BUG-286 的 F3 收口）：`sessions/<键>` 的键 = `-<cwd 去斜杠>--`，
 //    此前在审计入口 + 两条 snapshot-motion 各写一遍 ⇒ 「换个根就换个键」有 N 个入口（BUG-286 正是同族：
-//    文件根与会话根被当成同一个）。现在只许经 `tools/lib/session/session-store-key.mjs`。
+//    文件根与会话根被当成同一个）。现在只许经 `tools/lib/session/session-store-key.ts`。
 //    负例留证 2026-11-21（破坏真文件 → 红 → 还原 → 绿，原话）：
 //      把 `checks/lanes/snapshot-motion.e2e.mjs` 的 `sessionStoreKey(cwd)` 还原成
 //      `` `-${cwd.replaceAll('/', '-')}--` `` →
-//      `FAIL company-root-carriers: checks/lanes/snapshot-motion.e2e.mjs:40 → 手写 session-store 键派生（\`-<cwd>--\` 只许经 tools/lib/session/session-store-key.mjs；三处各写一遍正是 BUG-286「两个根」的同族）`；
+//      `FAIL company-root-carriers: checks/lanes/snapshot-motion.e2e.mjs:40 → 手写 session-store 键派生（\`-<cwd>--\` 只许经 tools/lib/session/session-store-key.ts；三处各写一遍正是 BUG-286「两个根」的同族）`；
 //      接回 helper → `verify: ALL PASS`（store 键单一家 ×211）。
 
 const HOST = 'packages/company-pack/src/host'
@@ -78,7 +78,7 @@ const WRITE_CALLS = new Set([
 ])
 
 /** session-store 键派生的唯一家（BUG-286 / F3「根与键各自派生」同族）。 */
-const SESSION_KEY_HOME = 'tools/lib/session/session-store-key.mjs'
+const SESSION_KEY_HOME = 'tools/lib/session/session-store-key.ts'
 const SESSION_KEY_RE = /\.replaceAll\(\s*(['"])[/]\1\s*,\s*(['"])-\2\s*\)|\.split\(\s*(['"])[/]\3\s*\)\s*\.join\(\s*(['"])-\4\s*\)/
 
 /**
@@ -196,7 +196,7 @@ function scanRawParsingProblems(root, primitives) {
         if (pattern === undefined) return
         const line = sf.getLineAndCharacterOfPosition(pos).line + 1
         if (RAW_FRONTMATTER_RE.test(pattern)) {
-          problems.push(`${rel}:${String(line)} → 禁止手写裸 frontmatter 正则 /${pattern}/（改调 tools/lib/core/repo-markdown.mjs 的 parseFrontmatter）`)
+          problems.push(`${rel}:${String(line)} → 禁止手写裸 frontmatter 正则 /${pattern}/（改调 tools/lib/core/repo-markdown.ts 的 parseFrontmatter）`)
         } else if (RAW_HEADING_SPLIT_RE.test(pattern) || RAW_HEADING_ANYWHERE_RE.test(pattern)) {
           problems.push(`${rel}:${String(line)} → 禁止手写裸 Markdown 节切分正则 /${pattern}/（改调 repo-markdown.mjs 或 markdown-shape-core.ts）`)
         }
@@ -215,7 +215,7 @@ function scanRawParsingProblems(root, primitives) {
           const prefix = extractStringPattern(node.arguments?.[0])
           const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
           if (prefix !== undefined && node.expression.name.text === 'startsWith' && RAW_FRONTMATTER_PREFIX_RE.test(prefix)) {
-            problems.push(`${rel}:${String(line)} → 禁止手写裸 frontmatter 前缀判据 .startsWith(${JSON.stringify(prefix)})（改调 tools/lib/core/repo-markdown.mjs 的 parseFrontmatter）`)
+            problems.push(`${rel}:${String(line)} → 禁止手写裸 frontmatter 前缀判据 .startsWith(${JSON.stringify(prefix)})（改调 tools/lib/core/repo-markdown.ts 的 parseFrontmatter）`)
           } else if (prefix !== undefined && RAW_HEADING_STRING_RE.test(prefix)) {
             problems.push(`${rel}:${String(line)} → 禁止手写裸 Markdown 节判据 .${node.expression.name.text}(${JSON.stringify(prefix)})（改调 repo-markdown.mjs 的 headingSections）`)
           }

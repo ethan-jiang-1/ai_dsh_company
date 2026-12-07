@@ -18,7 +18,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8')
 
@@ -74,7 +74,7 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
   // 负例留证 2026-12-05：BUG-531 / BUG-537 / BUG-538 / BUG-539 —— 退回 startWeb 缺省 web、删除 cdp-probe REQ-001 未命名兜底、
   // 退回 `getByRole('button', { name: /^待办/ })` 或退回 phase3 `>= 3` ⇒ 各对应真入口车道红，以下守卫同步红；修复后绿。
   it('BUG-531 / BUG-537 / BUG-538 / BUG-539：入口车道对齐 company profile、冷启会话兜底、OpsHub tab 与第 4 轮收口', () => {
-    const probeWeb = read('tools/lib/probe/probe-web.mjs')
+    const probeWeb = read('tools/lib/probe/probe-web.ts')
     expect(probeWeb).toContain("profile = 'company'")
     for (const lanePath of [
       'checks/lanes/delegation.entry.mjs',

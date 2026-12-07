@@ -15,7 +15,7 @@
 // 判读：本器只报数，**不改任何配置**；改窗口 = 改 preset 行（属于 pack 公开行为）。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 
 /** 有界扫描铁律：禁止在老 home 上无界全量解压全部会话日志导致 OOM（与 explore-evidence 同口径）。 */

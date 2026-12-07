@@ -21,13 +21,13 @@
 //   · **问句要短**：一句 3 秒能答完的 ping 就够；"不要调用工具"能砍掉多步往返。
 //   · **完成信号用持久事件**（`turn/end`），不要用状态位（`session/list.running`）。
 //   · **禁止隐藏重试**：单次实跑直报成功或失败，绝不静默换会话重试遮蔽首次失败。
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
-import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
+import { COMPANY_ROLE_IDS } from '../../tools/lib/company/company-roles.ts'
 import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
-import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.mjs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.ts'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 
 const args = process.argv.slice(2)
 const VALUE_FLAGS = new Set(['--port', '--concurrency', '--cwd', '--timeout'])

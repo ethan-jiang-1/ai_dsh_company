@@ -27,7 +27,7 @@ Status: implemented
    - 新增 [company-slot-register.ts](../../../packages/company-pack/src/client/contract/company-slot-register.ts)（`registerCompanySlot` 强制 `locale: COMPANY_NS` 且经 `InjectWithoutStaticT` 在编译期拒绝 `inject()` 返回静态 `t`，`withCompanySessionGuard` 统一屏蔽 `standard` 非公司会话与 HQ 内嵌培养工坊），接入 [company-tab-registration.ts](../../../packages/company-pack/src/client/tabs/company-tab-registration.ts) 与 [CommandScopeHint.tsx](../../../packages/company-pack/src/client/startup/CommandScopeHint.tsx)；
    - 在 [client-ui.md](../../../docs/contracts/client-ui.md) 显式登记现存平台红区外挂（`workshop-sessions.ts`、`DreamTeamHeroMark`）及其上游 DSH 退役条件。
 3. **诚实北极星度量与双引擎工程纪律（Slice 3C）**：
-   - 升级 [escape-ledger.mjs](../../../tools/lib/repo/escape-ledger.mjs) 与 [escape-rate-audit.mjs](../../../checks/audit/escape-rate-audit.mjs)，在保持原有逃逸率与 13 失败类字段兼容的基础上，新增窗口高频跨波次复发热点链（`recurrenceHotspots`，`>= 3` 张卡/模块，目标 = 0）与 `static-audit-baselines.json` 源码/测试类型逃逸存量快照（`typeEscapeInventory`）；
+   - 升级 [escape-ledger.mjs](../../../tools/lib/repo/escape-ledger.ts) 与 [escape-rate-audit.mjs](../../../checks/audit/escape-rate-audit.mjs)，在保持原有逃逸率与 13 失败类字段兼容的基础上，新增窗口高频跨波次复发热点链（`recurrenceHotspots`，`>= 3` 张卡/模块，目标 = 0）与 `static-audit-baselines.json` 源码/测试类型逃逸存量快照（`typeEscapeInventory`）；
    - 将收口前 8 步结构化探索走查单的主家落位 [.agents/skills/close-out-definition/SKILL.md](../../../.agents/skills/close-out-definition/SKILL.md)，并在 [dev-loop.md](../../../docs/guides/dev-loop.md) 与 [testing.md](../../../docs/testing.md) 固化平台红黄绿三区审问、UI/UX 垂直小切片与二次复发强制收敛架构缝四条长期纪律（全部严守 `doc-budget` 5% headroom）。
 
 ## 备选方案

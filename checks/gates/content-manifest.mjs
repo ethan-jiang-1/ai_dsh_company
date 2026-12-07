@@ -3,7 +3,7 @@
 //
 // 清单即契约（2026-11-09 三层）：`content/manifest.json` 逐份声明文件与 tier。
 // 判据分两段，**合同段不在本文件**（2026-11-19 BUG-265..270/273/274）：
-//   ① 合同段 = `tools/lib/company/content-contract.mjs`（与 tarball checker 同一份实现）：version、
+//   ① 合同段 = `tools/lib/company/content-contract.ts`（与 tarball checker 同一份实现）：version、
 //      inventory 双向对账、路径跨平台安全、symlink 拒绝、tiers 引用闭包、必需目录/关键件、
 //      JSON 跨引用。**不在这里再写一遍**——两份判据就是 BUG-274 的来源。
 //   ② 本地段（本文件）：tier 预算（t0 ≤6KB / t1 ≤4KB / t2 单件 ≤6KB）、tier 名封闭集、
@@ -14,7 +14,7 @@
 // 负例留证 2026-11-19：content/ 下放一个 symlink 文件 → ①「出现 symlink」红；删除 → 绿。
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { contentManifestProblems, listContentFiles, requiredContentDirs } from '../../tools/lib/company/content-contract.mjs'
+import { contentManifestProblems, listContentFiles, requiredContentDirs } from '../../tools/lib/company/content-contract.ts'
 
 const CONTENT = 'packages/company-pack/content'
 const MANIFEST = 'manifest.json'

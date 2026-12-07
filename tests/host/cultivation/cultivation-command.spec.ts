@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, 
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation.ts'
-import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.mjs'
+import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.ts'
 
 import { cultivationRegistrations, invokeCultivation, withCultivationWorkspace } from '../../support/cultivation-harness.ts'
 

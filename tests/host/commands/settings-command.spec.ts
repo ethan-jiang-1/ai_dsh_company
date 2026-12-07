@@ -25,7 +25,7 @@ import {
 import { STARTUP_COMMAND_COPY } from '../../../packages/company-pack/src/lib/startup/startup-command-copy.ts'
 import { readStartupSettings } from '../../../packages/company-pack/src/host/startup/startup-store.ts'
 import { createCompanyLanguageState } from '../../../packages/company-pack/src/host/language/company-language.ts'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 

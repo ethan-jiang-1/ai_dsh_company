@@ -28,7 +28,7 @@ import {
   runStaticAudit,
   scanUnknownCasts,
 } from '../../checks/lib/company-static-audit.mjs'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const V_TYPES = resolve(ROOT, 'packages/company-pack/src/client/virtual-types.ts')
 

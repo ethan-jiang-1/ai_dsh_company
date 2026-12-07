@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/core/asset-lanes.mjs#planPrePush`
+> Owns: `tools/lib/core/asset-lanes.ts#planPrePush`
 > Pin: `surface-coverage`
 > Supersedes: 无
 
@@ -17,15 +17,15 @@ Status: implemented
 
 1. **Vitest 运行底座设默认并发上限并切换 `threads` 池**：`vitest.config.ts` 启用 `pool: 'threads'` 与默认 `maxWorkers = clamp(floor(cpus/2), 2, 4)`（支持 `VITEST_MAX_WORKERS` 或 `--maxWorkers` 覆盖），消除 Vitest 4 默认 `forks` 池为 305 份 spec 反复派生 OS 进程、打满 10 核 CPU 触发 30s/90s 超时假红的根因。
 2. **覆盖率棘轮下沉并加并发上限与同 `HEAD` 干净缓存复用**：`checks/audit/coverage-ratchet.mjs` 强制传入 `resolveCoverageWorkers` 上限，在工作树干净且 `HEAD` 与 `runtime/cache/coverage-ratchet/` 缓存元数据（`cache-meta.json`）一致时复用上次 `coverage-summary.json`（`--force` 强制重跑；任何脏树改动绝不复用）。覆盖率棘轮从 `.githooks/pre-push` 移出，接进 `tools/release/release.mjs`（`--verify`）、`.github/workflows/fresh-clone.yml`（每周 CI）与阶段收口手动 `pnpm coverage:ratchet`。
-3. **`.githooks/pre-push` 收敛为「无条件 `verify` + 按出站改动面精准分派」**：`tools/lib/core/asset-lanes.mjs` 将步骤拆分为 `UNCONDITIONAL_STEPS = ['verify']` 与 `SCOPED_STEPS = ['typecheck', 'lint', 'dup', 'smoke:fast', 'test:checks', 'test:spec']`，新增纯函数 `planPrePush(paths)` 由 `checks/pre-push-surfaces.mjs --exec-plan` 执行：
+3. **`.githooks/pre-push` 收敛为「无条件 `verify` + 按出站改动面精准分派」**：`tools/lib/core/asset-lanes.ts` 将步骤拆分为 `UNCONDITIONAL_STEPS = ['verify']` 与 `SCOPED_STEPS = ['typecheck', 'lint', 'dup', 'smoke:fast', 'test:checks', 'test:spec']`，新增纯函数 `planPrePush(paths)` 由 `checks/pre-push-surfaces.mjs --exec-plan` 执行：
    - docs-only 变更仅跑无条件 `verify`（跳过 `typecheck` / `lint` / `dup` / `vitest`）；
    - 代码 / 测试 / 工具 / 门禁 / 探针变更仅跑受影响面检查 + `vitest related`（或定向 spec）+ 按面真入口；
    - `probes/**` 精准触发 `tests/repo/structure/entry-import-graph.spec.ts`，保持 BUG-206「真解析入口图」与 BUG-199 未分类面 fail-closed 承诺。
 4. **系统根治慢门禁、慢单测、冷编译与浏览器硬 `sleep`**：
    - `checks/gates/fix-evidence.mjs` 以单次 `git log` 批量建 HEAD 祖先索引并缓存 `package.json`（消灭 ~800 次 `git` 子进程，仅未命中祖先索引时回落原 `cat-file`/浅克隆分支）；
-   - `tools/lib/core/markdown-links.mjs` 加有界进程内 AST 缓存，`tools/lib/core/repo-markdown.mjs` 消除 `headingSections()` 双次 `mdast` 解析；
+   - `tools/lib/core/markdown-links.ts` 加有界进程内 AST 缓存，`tools/lib/core/repo-markdown.ts` 消除 `headingSections()` 双次 `mdast` 解析；
    - `checks/lib/company-static-audit.mjs` 为 `createVirtualProgram` 与 `loadTsProgram` 共享只读 `node_modules/**/*.d.ts` `SourceFile` 缓存；
-   - `tools/lib/repo/asset-consumers.mjs` 增加大小写不敏感子串快速短路过滤；
+   - `tools/lib/repo/asset-consumers.ts` 增加大小写不敏感子串快速短路过滤；
    - `tests/host/contract/structure-agreement.spec.ts` 与 `tests/lib/docs/markdown-shape.property.spec.ts` 日常抽样收敛为 `60` 例 / `27` 组（覆盖全部语法分支、历史回归 seed=0/1/3 与 9 类故障 × 3 轮），全量 `1000` 例 / `90` 组保留在 `checks/lanes/generative.e2e.mjs`；
    - `tests/client/company-client-composition.spec.ts` 用微任务 flush 替代 40 次 `setTimeout(0)`；
    - 三个 `tsconfig.test-*.json` 开启 `incremental: true` 并把 `.tsbuildinfo` 重定向至 `runtime/cache/tsc/`（符合 `policy §P4`）；

@@ -2,7 +2,7 @@
 // 何时跑：pnpm verify（每次）；改 AGENTS.md 布局面或软链后跑 pnpm test:checks。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { headingSections, splitGfmTableCells } from '../../tools/lib/core/repo-markdown.mjs'
+import { headingSections, splitGfmTableCells } from '../../tools/lib/core/repo-markdown.ts'
 import { FIXTURE_PATH, RETIRED_PATHS, RUNTIME_PREFIXES } from './bare-path.mjs'
 
 // ── 2d-quater. 入口布局块门禁（layout-block，2026-10-10 立；2026-11-29 退役 CLAUDE 软链要求）──

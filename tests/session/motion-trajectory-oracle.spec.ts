@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
+import { summarizeSessionTree } from '../../tools/lib/session/session-diagnose.ts'
 import {
   MINEFIELD_IDS,
   evaluateMotionTrajectory,
   normalizeRoleToken,
-} from '../../tools/lib/session/motion-trajectory-oracle.mjs'
+} from '../../tools/lib/session/motion-trajectory-oracle.ts'
 
 function makeCleanTeamLogs() {
   const leadRecords = [
@@ -375,7 +375,7 @@ describe('motion-trajectory-oracle（离线 6 条红线 + Milestone DAG + first-
     const vRecovered = evaluateMotionTrajectory(gateRecovered, {
       milestones: [
         { id: 'prd-regex', match: { kind: 'file-write', pathPattern: /drafts\/prd\.md$/ } },
-        { id: 'fn-check', after: ['prd-regex'], match: (a: { kind?: string; outcome?: string }) => a.kind === 'present-gate' && a.outcome === 'allow' },
+        { id: 'fn-check', after: ['prd-regex'], match: a => a.kind === 'present-gate' && a.outcome === 'allow' },
       ],
     })
     expect(vRecovered.minefieldHits).toEqual([])

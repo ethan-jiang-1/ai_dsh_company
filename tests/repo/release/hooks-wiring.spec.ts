@@ -12,7 +12,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
@@ -28,6 +28,7 @@ describe('pre-push 与 pre-commit hook 接线', () => {
     const text = read('tools/dev/hooks-install.mjs')
     expect(text).toContain('core.hooksPath')
     expect(text).toContain("join(repositoryRoot, '.githooks')")
+    expect(text).not.toMatch(/from\s+['"](?!node:)/)
   })
 
   it('.githooks/pre-commit 具备可执行权限并强守 vendor/dsh 零改动与升 pin 对齐', () => {

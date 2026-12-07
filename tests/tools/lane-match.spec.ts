@@ -8,10 +8,10 @@ import {
   planPrePush,
   planVitestRun,
   selectSurfaces,
-} from '../../tools/lib/core/asset-lanes.mjs'
+} from '../../tools/lib/core/asset-lanes.ts'
 
 /**
- * lane 匹配是 pre-push 按面触发的唯一判据（数据 = tools/lib/core/asset-lanes.mjs 的 SURFACE_RULES）。
+ * lane 匹配是 pre-push 按面触发的唯一判据（数据 = tools/lib/core/asset-lanes.ts 的 SURFACE_RULES）。
  * 这里只测纯逻辑：一条规则误命中会把无关检查塞进每次 push，误不命中则等于没有这条 lane。
  */
 describe('lane 匹配纯逻辑（按面触发的判据）', () => {
@@ -158,9 +158,9 @@ describe('planPrePush 按改动面精准选步', () => {
     expect(planPrePush(['tests/fixtures/README.md']).docsOnly).toBe(true)
     expect(planPrePush(['tests/support/bug-coverage-baseline.json']).targetedSpecs).toEqual(['tests/repo/budget/bug-coverage.spec.ts'])
 
-    const toolsLib = planPrePush(['tools/lib/core/asset-lanes.mjs'])
+    const toolsLib = planPrePush(['tools/lib/core/asset-lanes.ts'])
     expect(toolsLib.steps).toEqual(['lint', 'dup', 'smoke:fast', 'test:checks', 'test:spec'])
-    expect(toolsLib.relatedFiles).toEqual(['tools/lib/core/asset-lanes.mjs'])
+    expect(toolsLib.relatedFiles).toEqual(['tools/lib/core/asset-lanes.ts'])
     expect(toolsLib.targetedSpecs).toContain('tests/repo/structure/entry-import-graph.spec.ts')
 
     const baselineJson = planPrePush(['checks/lib/coverage-baseline.json'])

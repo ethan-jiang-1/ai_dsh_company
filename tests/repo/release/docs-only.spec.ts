@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
-import { docsOnlyChangeProblem, docsOnlyOutputProblem, parseNameStatusZ } from '../../../tools/lib/release/docs-only.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
+import { docsOnlyChangeProblem, docsOnlyOutputProblem, parseNameStatusZ } from '../../../tools/lib/release/docs-only.ts'
 // 负例留证 2026-11-19：`git diff --name-only` 对 rename 只给新路径，code→docs 改名被判 docs-only（BUG-281）。
 // 负例留证 2026-11-19：`_dist/安装手册.md` 在 docs-only 集合里，生成的发布字节被当文档（BUG-280）。
 // 负例留证 2026-11-19：`--stamp` 不比 dirty/checks，`--check` 比——同一棵树两入口结论不同（BUG-282）。
 
-import { renderInstallManual } from '../../../tools/lib/release/install-manual.mjs'
-import { artifactAlignmentProblems, manualProductProblem, readinessProblems } from '../../../tools/lib/release/readiness.mjs'
+import { renderInstallManual } from '../../../tools/lib/release/install-manual.ts'
+import { artifactAlignmentProblems, manualProductProblem, readinessProblems } from '../../../tools/lib/release/readiness.ts'
 
 /**
  * release docs-only 边界与就绪判据（2026-11-19，BUG-280/281/282）。

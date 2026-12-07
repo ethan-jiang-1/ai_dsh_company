@@ -2,8 +2,8 @@
 // 何时跑：每次 verify；改 notes/implemented 或 notes/rejected，或新增说「取代/部分取代」的 Note 后。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.mjs'
-import { auditNotes, collectCurrentDocs } from '../../tools/lib/session/notes-audit.mjs'
+import { walkAgentNoteTree } from '../../tools/lib/core/agent-note-tree.ts'
+import { auditNotes, collectCurrentDocs } from '../../tools/lib/session/notes-audit.ts'
 
 // ── 取代回链与活区入链门禁（notes-supersession，2026-10-30 立；2026-11-30 适配 class 双轴；2026-12-03 并入零活文档入链；2026-12-04 对称覆盖 rejected 活 docs 入链）──
 // 为什么：

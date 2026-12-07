@@ -2,14 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   auditDeclaredVsObservedTools,
   auditDshLoopGuards,
   collectToolUsageByPreset,
   formatToolUsageMarkdown,
   loadReplayDeclaredToolsByPreset,
-} from '../../tools/lib/session/tool-usage-audit.mjs'
+} from '../../tools/lib/session/tool-usage-audit.ts'
 
 describe('Eval Wave 4 Slice 4A: session tool-usage frequency audit & DSH loop guards', () => {
   it('aggregates invocation frequencies per preset and preserves dependency-protected zero-call tools', () => {

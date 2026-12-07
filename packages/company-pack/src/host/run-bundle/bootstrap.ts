@@ -260,7 +260,7 @@ const TYPE_ID = /^[a-z][a-z0-9-]*$/
 
 
 /**
- * seed 路径的越界判据（与 `tools/lib/company/content-contract.mjs` 的 `seedTargetProblem` /
+ * seed 路径的越界判据（与 `tools/lib/company/content-contract.ts` 的 `seedTargetProblem` /
  * `contentRelProblem` **同义**）：绝对路径、盘符、反斜杠（Windows 分隔符）、NUL、`..` 段一律拒。
  * pack 不能 import tools/lib（发布面自包含），所以这里是第二份渲染；等价性由
  * `tests/host/run-bundle/bootstrap.spec.ts` 的对照矩阵钉住。

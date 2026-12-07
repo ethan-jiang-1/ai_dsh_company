@@ -19,15 +19,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, resolve } from 'node:path'
 import { DEFAULT_UX_REDLINES, driveCompanySessions, judgeDrive, provisionIsolatedCompany } from '../lib/session-drive.mjs'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
-import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
+import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
 import {
   buildSessionEvidence,
   buildSessionTree,
   parseSessionRecords,
   renderSessionTreeMarkdown,
   shortSessionId,
-} from '../../tools/lib/session/session-evidence.mjs'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+} from '../../tools/lib/session/session-evidence.ts'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {

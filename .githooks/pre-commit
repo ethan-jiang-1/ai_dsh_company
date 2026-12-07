@@ -5,7 +5,7 @@
 # 调整前提：只能由人类显性指令触发，且唯一合法手段是经 `tools/repo/sync-dsh.mjs` 与上游 RC/正式版 tag 同步。
 # 允许面：只读 + vendor 内被 .gitignore 覆盖的构建产物（lib/、dist/、node_modules/）。
 # 唯一合法升 pin 逃生阀：仅限官方 `tools/repo/sync-dsh.mjs` 升 pin 流程显式传 `DSH_ALLOW_VENDOR_PIN_BUMP=1`，
-#   且必须同时满足 index 内 `tools/lib/core/pin.mjs`、`AGENTS.md`、`tools/lib/core/compat-tags.json` 与暂存 gitlink SHA 对齐。
+#   且必须同时满足 index 内 `tools/lib/core/pin.ts`、`AGENTS.md`、`tools/lib/core/compat-tags.json` 与暂存 gitlink SHA 对齐。
 set -eu
 
 repo_root="$(git rev-parse --show-toplevel)"
@@ -28,11 +28,11 @@ if [ -n "$staged_vendor" ]; then
     exit 1
   fi
 
-  pin_index="$(git show :tools/lib/core/pin.mjs 2>/dev/null || true)"
+  pin_index="$(git show :tools/lib/core/pin.ts 2>/dev/null || true)"
   pin_sha="$(printf '%s\n' "$pin_index" | sed -n "s/.*expectedSha = '\([0-9a-f]\{40\}\)'.*/\1/p" | head -n 1)"
   pin_tag="$(printf '%s\n' "$pin_index" | sed -n "s/.*expectedTag = '\([^']*\)'.*/\1/p" | head -n 1)"
   if [ "$pin_sha" != "$staged_sha" ] || [ -z "$pin_tag" ]; then
-    echo "BLOCK pre-commit: DSH_ALLOW_VENDOR_PIN_BUMP=1 仅限完整 sync-dsh 升 pin；暂存区 vendor/dsh ($staged_sha) 与 :tools/lib/core/pin.mjs ($pin_sha / $pin_tag) 未对齐。" >&2
+    echo "BLOCK pre-commit: DSH_ALLOW_VENDOR_PIN_BUMP=1 仅限完整 sync-dsh 升 pin；暂存区 vendor/dsh ($staged_sha) 与 :tools/lib/core/pin.ts ($pin_sha / $pin_tag) 未对齐。" >&2
     exit 1
   fi
   if ! printf '%s\n' "$pin_tag" | grep -Eq '^dsh-v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then

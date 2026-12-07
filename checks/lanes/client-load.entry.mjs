@@ -19,17 +19,17 @@
 //       playwright（vendor 全树 `pnpm install` 后在 .pnpm store，本脚本自动定位）与一份
 //       chromium（缺 playwright 期望的版本时自动回退缓存里最新一份）。
 // 用法：source tools/dev/env.sh && node checks/lanes/client-load.entry.mjs [--port 0] [--profile company]
-import { clientBundleProblem } from '../../tools/lib/core/client-bundle.mjs'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.mjs'
-import { inventoryProblems } from '../../tools/lib/core/window-contract.mjs'
-import { shouldIgnoreTripwireHttpUrl, WIRE_RESYNC_TRIPWIRE_RE } from '../../tools/lib/probe/browser-audit.mjs'
+import { clientBundleProblem } from '../../tools/lib/core/client-bundle.ts'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { companyCookie, companyRpc, startWeb } from '../../tools/lib/probe/probe-web.ts'
+import { inventoryProblems } from '../../tools/lib/core/window-contract.ts'
+import { shouldIgnoreTripwireHttpUrl, WIRE_RESYNC_TRIPWIRE_RE } from '../../tools/lib/probe/browser-audit.ts'
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
-import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
+import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
@@ -60,7 +60,7 @@ try {
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
 const chromiumApi = await loadChromium(ROOT)
-// 启动块收成 tools/lib/probe/probe-web.mjs（2026-10-10 卡）：本 smoke 只 boot——token 直接进浏览器 URL，
+// 启动块收成 tools/lib/probe/probe-web.ts（2026-10-10 卡）：本 smoke 只 boot——token 直接进浏览器 URL，
 // 不取 cookie、不发 RPC ⇒ 只走 startWeb 这一层；spawn 注入（tools/lib 是 keyless 纯逻辑缝）。
 const { child, port, token, base } = await startWeb({ spawn, root: ROOT, home, port: PORT, profile: PROFILE })
 let failures = 0

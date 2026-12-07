@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/gates/notes-supersession.mjs` 或 `tools/lib/session/notes-audit.mjs` 后；`pnpm test:checks`。
+// 何时跑：改 `checks/gates/notes-supersession.mjs` 或 `tools/lib/session/notes-audit.ts` 后；`pnpm test:checks`。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/notes-supersession.test.ts`
 //
 // 为什么：notes-supersession 同源守住「取代回链」与「活跃 implemented Note 不得零入链沦为孤儿」，

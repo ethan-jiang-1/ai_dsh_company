@@ -24,7 +24,7 @@ import {
 } from '../../../packages/company-pack/src/lib/docs/markdown-shape'
 import { validateProductDocs } from '../../../packages/company-pack/src/lib/docs/prd-check'
 import { checkRequirements } from '../../../packages/company-pack/src/lib/docs/requirements-check'
-import { headingSections, parseFrontmatter, sectionBody } from '../../../tools/lib/core/repo-markdown.mjs'
+import { headingSections, parseFrontmatter, sectionBody } from '../../../tools/lib/core/repo-markdown.ts'
 import { makeDeliverableBundle, makeDocDetailed } from '../../support/doc-grammar'
 
 // 日常 keyless 回归用轻量抽样（覆盖全部语法分支、历史回归 seed=0/1/3 与 9 类故障 × 3 轮）；

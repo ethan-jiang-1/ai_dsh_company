@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: tools/lib/core/pin.mjs
+> Owns: tools/lib/core/pin.ts
 > Pin: tests/repo/pack/pack-engines.spec.ts
 > Supersedes: 无
 
@@ -18,9 +18,9 @@ Status: implemented
 ## 决定
 
 1. **工具链、诊断与游标协议收口**：
-   - 更新 `tools/drivers/sdk-eval-preset-bridge.mjs` 改判 `options.meta?.origin === 'subagent' || options.meta?.parentSession !== undefined`，更新 `tools/drivers/sdk-eval-driver.mjs` 使用命名 VP 工具（`vp_cmo`/`vp_eng`），更新 `tools/lib/session/session-diagnose.mjs` 读取 `subagent/catalog` v3 `data.name`，更新 `tools/lib/session/tool-usage-audit.mjs` 补齐 `schedule_view`/`schedule_edit`/`subagent_fork` 并标注退役旧名，更新 `checks/lib/replay-logic.mjs` `presence` 模式纳入 `subagent/catalog`；
-   - 在 `packages/company-pack/src/client/contract/attention-history.ts`、`tools/lib/session/session-log.mjs`、`checks/lanes/replay.e2e.mjs` 与 `checks/lanes/probe.entry.mjs` 统一兼容 `0.2.1` `past cursor M` 与 `0.2.2` `session history cut N exceeds M`（含空会话 `-1`）；
-   - 在 `tools/lib/release/shipped-shape.mjs` 的 `DEV_DIR_ALLOW` 放行 Cordis 宿主工具变更事件字面量（与相邻预执行事件同口径）。
+   - 更新 `tools/drivers/sdk-eval-preset-bridge.mjs` 改判 `options.meta?.origin === 'subagent' || options.meta?.parentSession !== undefined`，更新 `tools/drivers/sdk-eval-driver.mjs` 使用命名 VP 工具（`vp_cmo`/`vp_eng`），更新 `tools/lib/session/session-diagnose.ts` 读取 `subagent/catalog` v3 `data.name`，更新 `tools/lib/session/tool-usage-audit.ts` 补齐 `schedule_view`/`schedule_edit`/`subagent_fork` 并标注退役旧名，更新 `checks/lib/replay-logic.mjs` `presence` 模式纳入 `subagent/catalog`；
+   - 在 `packages/company-pack/src/client/contract/attention-history.ts`、`tools/lib/session/session-log.ts`、`checks/lanes/replay.e2e.mjs` 与 `checks/lanes/probe.entry.mjs` 统一兼容 `0.2.1` `past cursor M` 与 `0.2.2` `session history cut N exceeds M`（含空会话 `-1`）；
+   - 在 `tools/lib/release/shipped-shape.ts` 的 `DEV_DIR_ALLOW` 放行 Cordis 宿主工具变更事件字面量（与相邻预执行事件同口径）。
 2. **5 组 Replay 重录与人工审核**：以 `replay.e2e.mjs --refresh` 刷新 5 组 runnable 场景并逐项审计 sidecar，确认零 `office-*` 泄漏、零已退役 0.2.1 工具、CEO/VP/support/`standard` 工具面精确匹配设计。
 3. **升 Pin 毕业与 `0.12.0` 发布对齐**：
    - 落盘并封存人审过程证据 `notes/archived/process/2026-12-06-pin-review-dsh-v0.2.2-rc.5.json`；

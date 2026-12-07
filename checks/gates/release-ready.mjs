@@ -8,7 +8,7 @@
 //   禁用 `ui-plugin-manager` 但 `README.shipped.md` 仍称重启后用 Plugins 页验装 → release-ready 红；对齐 → 绿。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { headingSections, loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
+import { headingSections, loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 
 function readPluginManagerDisabled(root) {
   const patchPath = join(root, 'packages/company-pack/cordis.patch.yml')

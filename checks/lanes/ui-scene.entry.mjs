@@ -19,16 +19,16 @@
 // 退出码：0 = 页面断言（及金样）全绿；1 = 断言/金样失败；2 = 环境未就绪（未登录/构建缺失/参数不符）。
 // 证据：failure → runtime/harness-home/diagnosis/cdp-probe-<ts>/；success 带 --evidence 同样落盘；
 //   web stdout/stderr + 场景回执 → runtime/harness-home/diagnosis/ui-scene-smoke-<ts>/{web.log,scene.json}。
-import { clientBundleProblem } from '../../tools/lib/core/client-bundle.mjs'
+import { clientBundleProblem } from '../../tools/lib/core/client-bundle.ts'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
-import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.ts'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { diagnosisDir } from '../../tools/lib/probe/diagnosis.ts'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
 import {
   attachPageTripwires,
@@ -43,7 +43,7 @@ import {
 } from '../../tools/drivers/explore-session.mjs'
 import { buildCeoDemoSessionSpec, buildSeededEscapeWorldSpecs, persistSeedSessions } from '../../tools/drivers/seed-session.mjs'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.mjs'
-import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.mjs'
+import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {

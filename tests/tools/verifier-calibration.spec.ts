@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   agrestiCoullInterval,
   auditVerifierPromptNoPenaltyMultipliers,
@@ -12,7 +12,7 @@ import {
   loadVerifierCalibrationCorpus,
   parseVerifierVerdictText,
   validateVerifierCalibrationCorpus,
-} from '../../tools/lib/eval/verifier-calibration.mjs'
+} from '../../tools/lib/eval/verifier-calibration.ts'
 
 describe('Eval Wave 3 Slice 3C: quality-loop-verifier meta-eval calibration & Youden J gate', () => {
   it('verifies quality-loop-verifier preset and method skills carry zero penalty multipliers', () => {

@@ -6,14 +6,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
-import { collectArchiveArtifacts } from '../lib/core/note-archive-store.mjs'
+import { collectArchiveArtifacts } from '../lib/core/note-archive-store.ts'
 import {
   ARCHIVE_MANIFEST_REL,
   extendArchiveManifest,
   parseArchiveManifest,
   renderArchiveManifest,
   sha256Text,
-} from '../lib/core/note-archive.mjs'
+} from '../lib/core/note-archive.ts'
 
 /** HEAD 里的清单（本面自己 spawn git：operate 不得反向依赖 judge，tools/lib 保持纯逻辑）。 */
 function readBaselineManifest(root) {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { REQUIRED_CONTENT_FILES } from '../../tools/lib/company/content-contract.mjs'
+import { REQUIRED_CONTENT_FILES } from '../../tools/lib/company/content-contract.ts'
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 

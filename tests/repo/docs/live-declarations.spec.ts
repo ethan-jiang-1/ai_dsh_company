@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 
 // 负例留证 2026-11-17：把 tests/README 的 lib→replay 面表或 Note 的 16 件接回，本 spec 红（BUG-209）；改回 → 绿。
 // 负例留证 2026-11-17：把 tools/README 的「不启动进程、不联网」接回，本 spec 红（BUG-211）；改回 → 绿。

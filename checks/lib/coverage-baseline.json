@@ -941,275 +941,275 @@
       "statements": 0,
       "branches": 0
     },
-    "tools/lib/company/candidate-scan.mjs": {
-      "statements": 97.05,
-      "branches": 92.08
+    "tools/lib/company/candidate-scan.ts": {
+      "statements": 97.16,
+      "branches": 92.85
     },
-    "tools/lib/company/company-roles.mjs": {
+    "tools/lib/company/company-roles.ts": {
       "statements": 100,
       "branches": 100
     },
-    "tools/lib/company/content-contract.mjs": {
-      "statements": 91.66,
-      "branches": 89.09
+    "tools/lib/company/content-contract.ts": {
+      "statements": 92.03,
+      "branches": 89.33
     },
-    "tools/lib/company/converge-rules.mjs": {
+    "tools/lib/company/converge-rules.ts": {
       "statements": 96.66,
-      "branches": 91.5
+      "branches": 92.15
     },
-    "tools/lib/company/delegation-model.mjs": {
-      "statements": 73.4,
+    "tools/lib/company/delegation-model.ts": {
+      "statements": 74.74,
       "branches": 69.86
     },
-    "tools/lib/company/deliverables-catalog.mjs": {
+    "tools/lib/company/deliverables-catalog.ts": {
       "statements": 100,
       "branches": 96.66
     },
-    "tools/lib/company/deliverables.mjs": {
+    "tools/lib/company/deliverables.ts": {
       "statements": 100,
-      "branches": 98.13
+      "branches": 98.16
     },
-    "tools/lib/company/markdown-lines.mjs": {
+    "tools/lib/company/markdown-lines.ts": {
       "statements": 100,
       "branches": 87.5
     },
-    "tools/lib/company/markdown-table.mjs": {
+    "tools/lib/company/markdown-table.ts": {
       "statements": 93.54,
       "branches": 90
     },
-    "tools/lib/company/meta-fields.mjs": {
+    "tools/lib/company/meta-fields.ts": {
       "statements": 87.5,
       "branches": 83.33
     },
-    "tools/lib/company/quality-loop.mjs": {
-      "statements": 94.75,
-      "branches": 80.95
+    "tools/lib/company/quality-loop.ts": {
+      "statements": 94.79,
+      "branches": 83.93
     },
-    "tools/lib/company/workspace-roots.mjs": {
+    "tools/lib/company/workspace-roots.ts": {
       "statements": 100,
       "branches": 100
     },
-    "tools/lib/core/agent-note-edges.mjs": {
-      "statements": 98.41,
-      "branches": 90
+    "tools/lib/core/agent-note-edges.ts": {
+      "statements": 98.42,
+      "branches": 90.67
     },
-    "tools/lib/core/agent-note-tree.mjs": {
+    "tools/lib/core/agent-note-tree.ts": {
       "statements": 94.11,
       "branches": 95.55
     },
-    "tools/lib/core/asset-lanes.mjs": {
+    "tools/lib/core/asset-lanes.ts": {
       "statements": 100,
       "branches": 99.41
     },
-    "tools/lib/core/checks-index.mjs": {
+    "tools/lib/core/checks-index.ts": {
       "statements": 100,
       "branches": 97.01
     },
-    "tools/lib/core/client-bundle.mjs": {
+    "tools/lib/core/client-bundle.ts": {
       "statements": 97.87,
       "branches": 83.33
     },
-    "tools/lib/core/dev-command.mjs": {
-      "statements": 98.24,
-      "branches": 95.12
-    },
-    "tools/lib/core/dev-install.mjs": {
-      "statements": 94.8,
-      "branches": 90.52
-    },
-    "tools/lib/core/dev-instance.mjs": {
-      "statements": 98.33,
-      "branches": 74.34
-    },
-    "tools/lib/core/kb-seeds.mjs": {
-      "statements": 89.23,
-      "branches": 81.66
-    },
-    "tools/lib/core/markdown-links.mjs": {
-      "statements": 97.63,
-      "branches": 95.16
-    },
-    "tools/lib/core/methods-init.mjs": {
-      "statements": 100,
-      "branches": 100
-    },
-    "tools/lib/core/note-archive-store.mjs": {
-      "statements": 100,
-      "branches": 100
-    },
-    "tools/lib/core/note-archive.mjs": {
-      "statements": 100,
-      "branches": 96.66
-    },
-    "tools/lib/core/pack-source.mjs": {
-      "statements": 100,
-      "branches": 93.93
-    },
-    "tools/lib/core/pin.mjs": {
-      "statements": 100,
-      "branches": 100
-    },
-    "tools/lib/core/prune-runtime.mjs": {
-      "statements": 100,
-      "branches": 94.44
-    },
-    "tools/lib/core/rehearsal.mjs": {
-      "statements": 93.75,
-      "branches": 80
-    },
-    "tools/lib/core/repo-markdown.mjs": {
-      "statements": 99.44,
-      "branches": 89.04
-    },
-    "tools/lib/core/repository-layout.mjs": {
-      "statements": 97.69,
-      "branches": 94.21
-    },
-    "tools/lib/core/runtime-home.mjs": {
-      "statements": 92,
-      "branches": 88.88
-    },
-    "tools/lib/core/window-contract.mjs": {
-      "statements": 100,
-      "branches": 94.59
-    },
-    "tools/lib/core/workspace-oracle.mjs": {
-      "statements": 96.46,
-      "branches": 94.79
-    },
-    "tools/lib/dev/workspace-git-root.mjs": {
-      "statements": 92.15,
-      "branches": 83.78
-    },
-    "tools/lib/eval/behavior-eval-cases.mjs": {
+    "tools/lib/core/dev-command.ts": {
       "statements": 100,
       "branches": 97.5
     },
-    "tools/lib/eval/behavior-eval-corpus.mjs": {
-      "statements": 86.52,
-      "branches": 75.34
+    "tools/lib/core/dev-install.ts": {
+      "statements": 94.87,
+      "branches": 90.52
     },
-    "tools/lib/eval/behavior-eval-side-effects.mjs": {
+    "tools/lib/core/dev-instance.ts": {
+      "statements": 98.37,
+      "branches": 74.63
+    },
+    "tools/lib/core/kb-seeds.ts": {
+      "statements": 89.23,
+      "branches": 81.66
+    },
+    "tools/lib/core/markdown-links.ts": {
+      "statements": 97.76,
+      "branches": 95.23
+    },
+    "tools/lib/core/methods-init.ts": {
       "statements": 100,
       "branches": 100
     },
-    "tools/lib/eval/behavior-eval.mjs": {
-      "statements": 89.27,
+    "tools/lib/core/note-archive-store.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "tools/lib/core/note-archive.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "tools/lib/core/pack-source.ts": {
+      "statements": 100,
+      "branches": 94.11
+    },
+    "tools/lib/core/pin.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "tools/lib/core/prune-runtime.ts": {
+      "statements": 100,
+      "branches": 94.44
+    },
+    "tools/lib/core/rehearsal.ts": {
+      "statements": 93.75,
       "branches": 80
     },
-    "tools/lib/eval/feedback-trace.mjs": {
-      "statements": 95.43,
-      "branches": 85.12
+    "tools/lib/core/repo-markdown.ts": {
+      "statements": 100,
+      "branches": 93.61
     },
-    "tools/lib/eval/verifier-calibration.mjs": {
-      "statements": 85.88,
-      "branches": 74.01
+    "tools/lib/core/repository-layout.ts": {
+      "statements": 97.7,
+      "branches": 95.04
     },
-    "tools/lib/probe/browser-audit.mjs": {
-      "statements": 95.5,
-      "branches": 74.74
+    "tools/lib/core/runtime-home.ts": {
+      "statements": 92.3,
+      "branches": 90.32
     },
-    "tools/lib/probe/cdp-attach.mjs": {
+    "tools/lib/core/window-contract.ts": {
+      "statements": 100,
+      "branches": 96.29
+    },
+    "tools/lib/core/workspace-oracle.ts": {
+      "statements": 96.52,
+      "branches": 95
+    },
+    "tools/lib/dev/workspace-git-root.ts": {
+      "statements": 92.15,
+      "branches": 83.78
+    },
+    "tools/lib/eval/behavior-eval-cases.ts": {
+      "statements": 100,
+      "branches": 97.63
+    },
+    "tools/lib/eval/behavior-eval-corpus.ts": {
+      "statements": 86.61,
+      "branches": 75.66
+    },
+    "tools/lib/eval/behavior-eval-side-effects.ts": {
       "statements": 100,
       "branches": 100
     },
-    "tools/lib/probe/company-tab-catalog.mjs": {
-      "statements": 95.83,
+    "tools/lib/eval/behavior-eval.ts": {
+      "statements": 90.48,
+      "branches": 81.76
+    },
+    "tools/lib/eval/feedback-trace.ts": {
+      "statements": 95.81,
+      "branches": 86.2
+    },
+    "tools/lib/eval/verifier-calibration.ts": {
+      "statements": 86.74,
+      "branches": 75.67
+    },
+    "tools/lib/probe/browser-audit.ts": {
+      "statements": 95.55,
+      "branches": 75.75
+    },
+    "tools/lib/probe/cdp-attach.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "tools/lib/probe/company-tab-catalog.ts": {
+      "statements": 96,
       "branches": 92.3
     },
-    "tools/lib/probe/diagnosis.mjs": {
+    "tools/lib/probe/diagnosis.ts": {
       "statements": 0,
       "branches": 100
     },
-    "tools/lib/probe/probe-kit.mjs": {
+    "tools/lib/probe/probe-kit.ts": {
       "statements": 100,
       "branches": 93.33
     },
-    "tools/lib/probe/probe-web.mjs": {
-      "statements": 97.61,
+    "tools/lib/probe/probe-web.ts": {
+      "statements": 97.72,
       "branches": 100
     },
-    "tools/lib/release/docs-only.mjs": {
+    "tools/lib/release/docs-only.ts": {
       "statements": 97.05,
-      "branches": 90
+      "branches": 90.9
     },
-    "tools/lib/release/install-manual.mjs": {
+    "tools/lib/release/install-manual.ts": {
       "statements": 100,
       "branches": 100
     },
-    "tools/lib/release/market-index.mjs": {
-      "statements": 97.56,
-      "branches": 74.39
+    "tools/lib/release/market-index.ts": {
+      "statements": 97.91,
+      "branches": 77.22
     },
-    "tools/lib/release/pin-transaction.mjs": {
-      "statements": 95.31,
-      "branches": 83.78
+    "tools/lib/release/pin-transaction.ts": {
+      "statements": 95.65,
+      "branches": 91.89
     },
-    "tools/lib/release/readiness.mjs": {
-      "statements": 94.64,
-      "branches": 92
+    "tools/lib/release/readiness.ts": {
+      "statements": 94.82,
+      "branches": 92.15
     },
-    "tools/lib/release/shipped-shape.mjs": {
+    "tools/lib/release/shipped-shape.ts": {
       "statements": 100,
-      "branches": 98.85
+      "branches": 98.86
     },
-    "tools/lib/repo/asset-consumers.mjs": {
+    "tools/lib/repo/asset-consumers.ts": {
       "statements": 100,
-      "branches": 97.29
+      "branches": 97.36
     },
-    "tools/lib/repo/audit-verdict.mjs": {
+    "tools/lib/repo/audit-verdict.ts": {
       "statements": 100,
-      "branches": 75
+      "branches": 100
     },
-    "tools/lib/repo/bug-coverage.mjs": {
+    "tools/lib/repo/bug-coverage.ts": {
       "statements": 100,
       "branches": 93.33
     },
-    "tools/lib/repo/escape-ledger.mjs": {
-      "statements": 97.65,
-      "branches": 86.86
+    "tools/lib/repo/escape-ledger.ts": {
+      "statements": 97.67,
+      "branches": 87.62
     },
-    "tools/lib/repo/package-catalog.mjs": {
+    "tools/lib/repo/package-catalog.ts": {
       "statements": 100,
-      "branches": 84.61
+      "branches": 92.45
     },
-    "tools/lib/repo/test-census.mjs": {
+    "tools/lib/repo/test-census.ts": {
       "statements": 100,
       "branches": 96.87
     },
-    "tools/lib/session/motion-trajectory-oracle.mjs": {
-      "statements": 92.83,
-      "branches": 82.65
+    "tools/lib/session/motion-trajectory-oracle.ts": {
+      "statements": 93.12,
+      "branches": 84.89
     },
-    "tools/lib/session/notes-audit.mjs": {
-      "statements": 96.57,
-      "branches": 90.14
+    "tools/lib/session/notes-audit.ts": {
+      "statements": 97.71,
+      "branches": 90.65
     },
-    "tools/lib/session/session-diagnose.mjs": {
-      "statements": 96.74,
-      "branches": 83.07
+    "tools/lib/session/session-diagnose.ts": {
+      "statements": 97.03,
+      "branches": 86.6
     },
-    "tools/lib/session/session-evidence.mjs": {
-      "statements": 97.63,
-      "branches": 86.72
+    "tools/lib/session/session-evidence.ts": {
+      "statements": 97.88,
+      "branches": 86.87
     },
-    "tools/lib/session/session-log-generation.mjs": {
+    "tools/lib/session/session-log-generation.ts": {
       "statements": 100,
       "branches": 100
     },
-    "tools/lib/session/session-log.mjs": {
-      "statements": 53.84,
-      "branches": 58.33
+    "tools/lib/session/session-log.ts": {
+      "statements": 64.86,
+      "branches": 61.36
     },
-    "tools/lib/session/session-store-key.mjs": {
+    "tools/lib/session/session-store-key.ts": {
       "statements": 100,
       "branches": 100
     },
-    "tools/lib/session/tool-usage-audit.mjs": {
-      "statements": 93.64,
-      "branches": 81.81
+    "tools/lib/session/tool-usage-audit.ts": {
+      "statements": 94.08,
+      "branches": 82.35
     },
-    "tools/lib/session/zstd-frames.mjs": {
+    "tools/lib/session/zstd-frames.ts": {
       "statements": 86.9,
       "branches": 72.88
     }
@@ -1221,7 +1221,7 @@
       "removeWhen": "改这个文件时同 diff 补 spec，或删除/合并进 safe-file"
     },
     {
-      "path": "tools/lib/probe/diagnosis.mjs",
+      "path": "tools/lib/probe/diagnosis.ts",
       "reason": "诊断工具的纯逻辑，当前只被 probes/analyze/diagnose-probe.mjs 调用，无直接 spec",
       "removeWhen": "下一次改诊断面时补 spec"
     },

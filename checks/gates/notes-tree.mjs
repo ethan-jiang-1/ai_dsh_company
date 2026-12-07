@@ -6,7 +6,7 @@ import {
   AGENT_NOTE_CLASSES,
   AGENT_NOTE_LIFECYCLES,
   walkAgentNoteTree,
-} from '../../tools/lib/core/agent-note-tree.mjs'
+} from '../../tools/lib/core/agent-note-tree.ts'
 
 // ── notes 树形门禁（notes-tree，2026-11-14 立；2026-11-30 改 DSH 双轴）──
 // 为什么：notes/ 的合法形状只写在散文里时，没人走查。2026-11-14 实测五种不可能形状
@@ -31,7 +31,7 @@ import {
 /**
  * 树形判据。
  * @param {string} root checkout 根。
- * @returns {{ problems: string[], notes: import('../../tools/lib/core/agent-note-tree.mjs').AgentNote[] }}
+ * @returns {{ problems: string[], notes: import('../../tools/lib/core/agent-note-tree.ts').AgentNote[] }}
  */
 export function notesTreeProblems(root) {
   const problems = []

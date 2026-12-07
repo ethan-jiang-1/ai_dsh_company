@@ -21,7 +21,7 @@ import {
   receiptReasons,
   repoPaths,
   supersessionBacklinks,
-} from '../../tools/lib/session/notes-audit.mjs'
+} from '../../tools/lib/session/notes-audit.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'notes-audit-'))
 afterAll(() => { rmSync(root, { recursive: true, force: true }) })

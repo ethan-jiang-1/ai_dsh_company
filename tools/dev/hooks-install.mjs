@@ -7,8 +7,11 @@
 // tools/dev/env.sh 复用同一实现（一处事实一个家），不再各写一份 git config。
 import { existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
-import { repositoryRoot } from '../lib/core/repository-layout.mjs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// Class A 永久零依赖自举脚本（pnpm prepare / source tools/dev/env.sh 直跑，不得 import tools/lib）。
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node tools/dev/hooks-install.mjs（将 git core.hooksPath 接线到 .githooks）')

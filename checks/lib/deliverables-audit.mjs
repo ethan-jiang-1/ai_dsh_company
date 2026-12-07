@@ -34,7 +34,7 @@ import {
   classifyDeliverable,
   deliverableId,
   normalizeRel,
-} from '../../tools/lib/company/deliverables.mjs'
+} from '../../tools/lib/company/deliverables.ts'
 
 /** 公司盘目录名（v3 布局的唯一常数；运行场入口与快照口径都从这里取，不各自写死）。 */
 export const RUN_BUNDLE_DIRNAME = '.dsh-company'

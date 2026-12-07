@@ -18,7 +18,7 @@ import {
   validateEvalReportTriplet,
   verifyOraclePreflight,
   wilsonInterval,
-} from '../../tools/lib/eval/behavior-eval.mjs'
+} from '../../tools/lib/eval/behavior-eval.ts'
 
 describe('Eval Wave 2 Slice 2A: Rc/Mb workspace snapshot oracle', () => {
   it('computes Rc=1, Mb=0, strictPass=true when all declared deliverables are written with zero collateral writes', () => {
@@ -270,6 +270,6 @@ describe('Eval Wave 2 Slice 2A: preflight self-check & unbiased pass@k/pass^k st
       ...validReport,
       triplet: { ...valid.triplet, eval_dataset_sha: 'mismatched' },
     }).ok).toBe(false)
-    expect(validateEvalReportTriplet(null as unknown as object).ok).toBe(false)
+    expect(validateEvalReportTriplet(null).ok).toBe(false)
   })
 })

@@ -5,7 +5,7 @@
  * 唯一家自己的正确性必须另有判据——否则门禁守着一个没人验过的实现。
  */
 import { describe, expect, it } from 'vitest'
-import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
+import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 
 describe('sessionStoreKey（会话目录键唯一家）', () => {
   it('绝对路径 ⇒ 两端各一个 `-`、路径分隔符换成 `-`', () => {

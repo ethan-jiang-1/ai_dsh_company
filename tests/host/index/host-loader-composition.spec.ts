@@ -55,7 +55,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as companyPackHost from '../../../packages/company-pack/src/index.ts'
 import { HANDBOOK_SECTION, readHandbook } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
 import { createTempEnv } from '../../support/temp-env.ts'
-import { loadCordisYaml } from '../../../tools/lib/core/repo-markdown.mjs'
+import { loadCordisYaml } from '../../../tools/lib/core/repo-markdown.ts'
 
 const PACK = 'dsh-company-pack'
 /**

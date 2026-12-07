@@ -66,7 +66,7 @@
 
 ## 5. 节奏与授权
 
-- 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.mjs`）。
+- 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.ts`）。
 - **真入口面（`client-load`/`preset`/`ui-scene`/`replay`）**：不拦 `push`，由 `pnpm smoke:surface`、CI 与 `release --verify` 兜底。
 - **执行下限** = [`vitest.config.ts`](../vitest.config.ts) / [`vitest.checks.config.ts`](../vitest.checks.config.ts) + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新文件 80/70）。
 - **前道防线**：[前道防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。

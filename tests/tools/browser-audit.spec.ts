@@ -1,5 +1,5 @@
 /**
- * Keyless unit spec for pure browser exploration & contrast audit helpers (`tools/lib/probe/browser-audit.mjs`).
+ * Keyless unit spec for pure browser exploration & contrast audit helpers (`tools/lib/probe/browser-audit.ts`).
  *
  * Proves:
  * 1. WCAG contrast math (`parseCssColor`, `blendRgba`, `contrastRatio`) accurately classifies passing (>= 4.5)
@@ -31,7 +31,7 @@ import {
   readLiveWindowState,
   shouldIgnoreTripwireHttpUrl,
   WIRE_RESYNC_TRIPWIRE_RE,
-} from '../../tools/lib/probe/browser-audit.mjs'
+} from '../../tools/lib/probe/browser-audit.ts'
 
 const tempDirs: string[] = []
 
@@ -41,7 +41,7 @@ afterEach(() => {
   }
 })
 
-describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audit.mjs)', () => {
+describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audit.ts)', () => {
   it('parses rgb/rgba/color(srgb)/hex colors and flags 3.71:1 tertiary gray on white as below WCAG AA 4.5:1', () => {
     const tertiary = parseCssColor('rgb(129, 133, 140)')
     const white = parseCssColor('#ffffff')

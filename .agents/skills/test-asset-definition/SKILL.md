@@ -33,7 +33,7 @@ description: Use when adding, refactoring, or harvesting test assets (unit/slot/
    - 每个新资产在头注明写**「证明什么」与「不证明什么」**；
    - 必须先见**真红**（破坏真实现或真输入触发失败）再修复转绿；修 BUG（opened ≥ 2026-11-15）的标题带 `BUG-nnn` + `// 负例留证 日期：…`（`guard-red-record` 强制）。
 6. **同 diff 做减法与登记。**
-   - 若新快资产替代了某支过期慢探针，**同 diff 退役删除该旧探针**、退登记 `tools/lib/core/asset-lanes.mjs`、下调 `MAX_PROBES` 并刷新 `checks/INDEX.generated.md` 与 `tests/CENSUS.generated.md`；
+   - 若新快资产替代了某支过期慢探针，**同 diff 退役删除该旧探针**、退登记 `tools/lib/core/asset-lanes.ts`、下调 `MAX_PROBES` 并刷新 `checks/INDEX.generated.md` 与 `tests/CENSUS.generated.md`；
    - 新增直引 `vendor/dsh` 源码的 spec 时，核对四套 `tsconfig.test-*.json` 并集覆盖（`pnpm typecheck` 零错）。
 
 ## 完成判据

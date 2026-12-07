@@ -20,7 +20,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { metaProblemsOf, parseMeta } from '../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
 import { extractJsonBlock, validateProductDocs } from '../../packages/company-pack/src/lib/docs/prd-check.ts'
 import { checkRequirements } from '../../packages/company-pack/src/lib/docs/requirements-check.ts'

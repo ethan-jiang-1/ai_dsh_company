@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { ledgerStats, parseMotionLedger } from '../../../packages/company-pack/src/lib/accounting/ledger.ts'
 import { filterCatalog, parseCatalog } from '../../../packages/company-pack/src/client/contract/deliverables-index.ts'
 import { parseRecord, recordText } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
@@ -31,8 +31,8 @@ import {
   buildSessionEvidence,
   parseSessionRecords,
   sessionRunSummary,
-} from '../../../tools/lib/session/session-evidence.mjs'
-import { auditNotes } from '../../../tools/lib/session/notes-audit.mjs'
+} from '../../../tools/lib/session/session-evidence.ts'
+import { auditNotes } from '../../../tools/lib/session/notes-audit.ts'
 
 /**
  * Explicit scale budget constants (tested below per `tests/failure-classes.md` #11).

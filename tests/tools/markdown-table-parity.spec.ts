@@ -2,7 +2,7 @@
 /** 表格切列的 pack/tools 双实现对拍（tools/lib 不许跨目录 import，只能孪生 + 对拍防漂）。 */
 import { describe, expect, it } from 'vitest'
 import { splitTableRow as splitPack } from '../../packages/company-pack/src/lib/docs/markdown-shape.ts'
-import { splitTableRow as splitTools } from '../../tools/lib/company/markdown-table.mjs'
+import { splitTableRow as splitTools } from '../../tools/lib/company/markdown-table.ts'
 
 const CASES = [
   '| a | b |',

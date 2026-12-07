@@ -24,16 +24,16 @@
 //   ✗ **版本过期** —— 引用 vN ≠ 稿面当前 vM（quote-z-2026 失败模式仪器化：双签锚 v2、盘面已 v3）。
 // 用法：source tools/dev/env.sh && node checks/audit/authorship-audit.mjs [--workspace <dir>] [--sessions <dir|id1,id2>] [--only <slug|YYYY-MM-DD-slug>]
 // 退出码：0 = 无"署名不实"且命中作用域；1 = 有署名不实 / 版本过期 / --only 0 命中；2 = 参数或环境错误。
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
-import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
+import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
-import { ACTIVE_ROOT, ARCHIVE_ROOT, deliverableId, normalizeRel } from '../../tools/lib/company/deliverables.mjs'
+import { ACTIVE_ROOT, ARCHIVE_ROOT, deliverableId, normalizeRel } from '../../tools/lib/company/deliverables.ts'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import { bashWriteSuspectsOf, classifyAuthorship, crossCheckVersions, currentVersionOf } from '../lib/authorship.mjs'
 import { normalizeOnlySlug, parseAuditCliArgs, resolveRunRoots, RUN_BUNDLE_DIRNAME } from '../lib/deliverables-audit.mjs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 
 const CLI = parseAuditCliArgs(process.argv.slice(2), {
   valueFlags: ['--workspace', '--sessions', '--only'],

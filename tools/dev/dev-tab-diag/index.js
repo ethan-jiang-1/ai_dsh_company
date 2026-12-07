@@ -8,7 +8,7 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { redactDiagText } from '../../lib/core/dev-instance.mjs'
+import { redactDiagText } from '../../lib/core/dev-instance.ts'
 
 export const name = 'dev-tab-diag'
 export const inject = ['connection']

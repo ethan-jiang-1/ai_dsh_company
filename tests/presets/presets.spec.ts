@@ -1,4 +1,4 @@
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 // 负例留证 2026-12-04：任一非 CEO 高管 persona 去掉「Match weight to intent」轻重分流或恢复无条件 `Start by reading .dsh-company/kb/` ⇒ BUG-442 用例红；
 // 五高管补齐条件读取后绿。BUG-442
 import { existsSync, readFileSync, readdirSync } from 'node:fs'

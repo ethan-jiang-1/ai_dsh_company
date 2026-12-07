@@ -78,7 +78,7 @@ Status: implemented
   的既有负例被新门禁的负例替换。
 - **生效日例外**：`## 问题` 开头与 `## 后果` 只对文件名日期 ≥ 2026-12-01 的 Note 强制；更早的存量
   按迁移当日形态保留（能补的已补），补不出的缺口交给四分处置，不写空壳充数。
-- **面隔离**：归档走查件抽到 `tools/lib/core/note-archive-store.mjs`（只做 fs，保持 tools/lib 的 keyless 纯逻辑）；
+- **面隔离**：归档走查件抽到 `tools/lib/core/note-archive-store.ts`（只做 fs，保持 tools/lib 的 keyless 纯逻辑）；
   「HEAD 基线」那两个面各自读 12 行 git——operate 不得 import judge（`face-boundaries`），tools/lib 不得 spawn（`layering`）。
 - **未做**：原决策台账的 D 号路由表当时暂留为本地偏离（已于 2026-12-04 随 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役）；
   36 篇 merge 候选与 3 篇 delete 候选属于语义处置，工作表已存

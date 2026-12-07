@@ -3,8 +3,8 @@
 // 形状：pack `content/methods/<side>/<pack>/SKILL.md` → `<DSH_HOME>/company/methods/<side>/<pack>/SKILL.md`。
 // 为什么不自动：方法层是「人拥有」的合同；复制后人可以改/换/删，pack 升级不擦。
 import { join } from 'node:path'
-import { repositoryRoot } from '../lib/core/repository-layout.mjs'
-import { seedMethods } from '../lib/core/methods-init.mjs'
+import { repositoryRoot } from '../lib/core/repository-layout.ts'
+import { seedMethods } from '../lib/core/methods-init.ts'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：source tools/dev/env.sh && node tools/dev/methods-init.mjs（幂等播种质量环 starter 方法到 $DSH_HOME/company/methods）')

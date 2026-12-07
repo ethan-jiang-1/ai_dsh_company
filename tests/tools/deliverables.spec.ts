@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyDeliverable, deliverableId, parseMeta, slugFromDirName, validateMeta } from '../../tools/lib/company/deliverables.mjs'
+import { classifyDeliverable, deliverableId, parseMeta, slugFromDirName, validateMeta } from '../../tools/lib/company/deliverables.ts'
 
 /**
  * 交付物判据**形状与身份**面的回归层（R4「成品流程」轮；2026-10-16 第三轮结构收敛按
@@ -94,7 +94,7 @@ describe('meta.md 形状校验（validateMeta / parseMeta）', () => {
 })
 
 // 工作区门投影（doors.ts）的 keyless 守卫已迁 tests/lib/presence/doors.spec.ts（2026-10-14 重构轮：
-// 本文件主体守 tools/lib/company/deliverables.mjs，doors 块是唯一跨模块寄居——迁出恢复一一对应）。
+// 本文件主体守 tools/lib/company/deliverables.ts，doors 块是唯一跨模块寄居——迁出恢复一一对应）。
 
 // 负例留证 2026-11-24：parseMeta 回退成逐行首现（不看围栏）⇒ 围栏里的 closed 样例覆盖真值，本用例红。BUG-381
 describe('parseMeta 的结构敏感（BUG-381）', () => {

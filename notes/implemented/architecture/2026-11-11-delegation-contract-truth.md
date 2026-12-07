@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/company/delegation-model.mjs#CHANNELS`
+> Owns: `tools/lib/company/delegation-model.ts#CHANNELS`
 > Pin: `tests/contract/delegation-channel-parity.spec.ts`
 > Supersedes: 无
 
@@ -42,7 +42,7 @@ Status: implemented
 ## 现行语义（canonical）
 
 - [delegation 合同](../../../docs/contracts/delegation.md) · [architecture 协作通道](../../../docs/architecture.md) · [terminology](../../../docs/reference/glossary.md) · [presets 四形态](../../../docs/contracts/presets.md)
-- 模型 = [tools/lib/company/delegation-model.mjs](../../../tools/lib/company/delegation-model.mjs)；钉子 = [delegation-channel-parity.spec.ts](../../../tests/contract/delegation-channel-parity.spec.ts)
+- 模型 = [tools/lib/company/delegation-model.ts](../../../tools/lib/company/delegation-model.ts)；钉子 = [delegation-channel-parity.spec.ts](../../../tests/contract/delegation-channel-parity.spec.ts)
 
 ## 相关
 

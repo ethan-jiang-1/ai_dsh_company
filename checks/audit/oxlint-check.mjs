@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 
 const OXLINT_BIN = join(ROOT, 'node_modules/oxlint/bin/oxlint')
 const MAX_CAPTURED_OUTPUT_BYTES = 64 * 1024 * 1024

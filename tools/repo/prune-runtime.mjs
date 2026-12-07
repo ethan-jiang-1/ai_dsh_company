@@ -9,9 +9,9 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { RUNTIME_TOP_DIRS, repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
-import { ensureRehearsalWorkspace } from '../lib/core/rehearsal.mjs'
-import { findUnregisteredRuntimeEntries, selectPrunable } from '../lib/core/prune-runtime.mjs'
+import { RUNTIME_TOP_DIRS, repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
+import { ensureRehearsalWorkspace } from '../lib/core/rehearsal.ts'
+import { findUnregisteredRuntimeEntries, selectPrunable } from '../lib/core/prune-runtime.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {

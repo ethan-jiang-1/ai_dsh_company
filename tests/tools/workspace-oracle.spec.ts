@@ -1,8 +1,8 @@
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { captureWorkspace, compareWorkspace, seedWorkspace, workspaceOracle, workspaceTree } from '../../tools/lib/core/workspace-oracle.mjs'
+import { captureWorkspace, compareWorkspace, seedWorkspace, workspaceOracle, workspaceTree } from '../../tools/lib/core/workspace-oracle.ts'
 
 let root: string
 const capture = (options: Record<string, unknown>) => captureWorkspace(options as never)

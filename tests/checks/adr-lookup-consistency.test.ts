@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { collectCurrentDocs, noteLinks } from '../../tools/lib/session/notes-audit.mjs'
+import { collectCurrentDocs, noteLinks } from '../../tools/lib/session/notes-audit.ts'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const RETIRED_LEDGER_REL = ['docs', 'decisions.md'].join('/')

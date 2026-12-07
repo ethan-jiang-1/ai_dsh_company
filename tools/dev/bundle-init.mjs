@@ -7,10 +7,10 @@
 // 应用内安装不需要本脚本——`dsh --profile company` 首启会自己初始化 `.dsh-company/`；这里只补 dev 盘。
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { seedKbFiles } from '../lib/core/kb-seeds.mjs'
-import { repositoryRoot as repoRoot } from '../lib/core/repository-layout.mjs'
+import { seedKbFiles } from '../lib/core/kb-seeds.ts'
+import { repositoryRoot as repoRoot } from '../lib/core/repository-layout.ts'
 import { execFileSync } from 'node:child_process'
-import { scopeWorkspaceGitRoot } from '../lib/dev/workspace-git-root.mjs'
+import { scopeWorkspaceGitRoot } from '../lib/dev/workspace-git-root.ts'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('用法：node tools/dev/bundle-init.mjs（fresh clone 幂等初始化 company-workspace/.dsh-company/）')

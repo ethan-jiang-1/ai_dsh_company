@@ -1,4 +1,4 @@
-import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.ts'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { inspectKeylessGraph } from '../../support/keyless-imports.ts'
@@ -122,7 +122,7 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
       if (entry.name === 'node_modules') return []
       const path = join(dir, entry.name)
       if (entry.isDirectory()) return libFiles(path)
-      return entry.name.endsWith('.mjs') ? [path] : []
+      return entry.name.endsWith('.ts') ? [path] : []
     })
     const entries = libFiles(libRoot)
     expect(entries.length, 'tools/lib 的 keyless 守卫没有扫描对象（目录空或收集规则失效）——空集不是通过').toBeGreaterThan(0)
@@ -136,7 +136,7 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
       "pathToFileURL(resolveParser('micromark-extension-gfm')).href",
     ])
     expect(report.unresolvedImports.every(({ file, expression }) =>
-      file.endsWith('/markdown-links.mjs') && allowedUnresolved.has(expression)),
+      file.endsWith('/markdown-links.ts') && allowedUnresolved.has(expression)),
     '非字面量动态 import 只允许已审阅的 vendor parser loader；其他表达式不得伪装成已证明安全').toBe(true)
     expect(libOffenders, 'tools/lib（含子目录）只能保持 keyless 纯逻辑；本地驱动、危险 builtin 和运行调用必须隔离').toEqual([])
 

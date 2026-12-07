@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEV_DIRS, devCommandInText, scriptsFromManifest } from '../../tools/lib/core/dev-command.mjs'
+import { DEV_DIRS, devCommandInText, scriptsFromManifest } from '../../tools/lib/core/dev-command.ts'
 // 负例留证 2026-11-19：`pnpm -s test` / `pnpm exec vitest` / `npm run test` / `npx vitest` 不在旧正则里 → 放行（BUG-271）。
 // 负例留证 2026-11-19：`node probes/...` 不在旧正则的目录白名单里 → 放行（BUG-272）。
 
@@ -54,6 +54,7 @@ describe('仓内 dev 入口（BUG-272）', () => {
     expect(devCommandInText('node --version', { scripts: [] })).toBeUndefined()
     expect(devCommandInText('node lib/index.js', { scripts: [] })).toBeUndefined()
     expect(devCommandInText('see content/AGENTS.md', { scripts: [] })).toBeUndefined()
+    expect(devCommandInText('install node', { scripts: [] })).toBeUndefined()
   })
 })
 

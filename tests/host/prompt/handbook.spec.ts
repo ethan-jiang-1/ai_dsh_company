@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readHandbook, registerHandbook, HANDBOOK_SECTION } from '../../../packages/company-pack/src/host/prompt/handbook.ts'
-import { handbookSkipPresets } from '../../../tools/lib/company/delegation-model.mjs'
+import { handbookSkipPresets } from '../../../tools/lib/company/delegation-model.ts'
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { Context, createRealAgentHarness, emitAgentCreated } from '../../support/cordis-agent-harness.ts'
 

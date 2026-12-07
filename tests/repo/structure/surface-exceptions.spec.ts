@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ASSETS, PROBES } from '../../../tools/lib/core/asset-lanes.mjs'
-import { scanPublicScripts } from '../../../tools/lib/core/checks-index.mjs'
-import { repositoryRoot as ROOT, scriptEntries } from '../../../tools/lib/core/repository-layout.mjs'
-import { splitGfmTableCells, structuralLines } from '../../../tools/lib/core/repo-markdown.mjs'
+import { ASSETS, PROBES } from '../../../tools/lib/core/asset-lanes.ts'
+import { scanPublicScripts } from '../../../tools/lib/core/checks-index.ts'
+import { repositoryRoot as ROOT, scriptEntries } from '../../../tools/lib/core/repository-layout.ts'
+import { splitGfmTableCells, structuralLines } from '../../../tools/lib/core/repo-markdown.ts'
 
 /**
  * surface-exceptions 是第二张“面分类”清单：INDEX 回答“有哪些公开入口”，它回答

@@ -1,7 +1,7 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.mjs'
+import { parseCompanyTabCatalog } from '../../tools/lib/probe/company-tab-catalog.ts'
 import { goldenProblems } from '../lib/ui-expected.mjs'
 
 // ── 3c. UI 金样与注册面（ui-expected-freshness，2026-10-28 立，六维提分 D5）────────────

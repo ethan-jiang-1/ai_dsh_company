@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { assess, archiveMovePlan, canonicalParticipation, catalogIndexInvocation, charterHasEntry, convergenceResume, isPlaceholderConclusion, journalPresence, journalSlug, parseFlags, pickArchivedJournal, steps } from '../../tools/lib/company/converge-rules.mjs'
+import { assess, archiveMovePlan, canonicalParticipation, catalogIndexInvocation, charterHasEntry, convergenceResume, isPlaceholderConclusion, journalPresence, journalSlug, parseFlags, pickArchivedJournal, steps } from '../../tools/lib/company/converge-rules.ts'
 const TMP: string[] = []
 afterAll(() => { for (const d of TMP) rmSync(d, { recursive: true, force: true }) })
 
-// converge.mjs 的纯判定规则（判据单一来源 = tools/lib/company/converge-rules.mjs；IO 在驱动脚本
+// converge.mjs 的纯判定规则（判据单一来源 = tools/lib/company/converge-rules.ts；IO 在驱动脚本
 // ——沙箱对照实验与真仓复现收据见 _backlog 卡 BUG-014 / BUG-015）。
 // ⚠ 2026-10-13：归档搬移那条初版在此真跑 git，被 layering 守卫拦下；本文件只留纯计划断言（历史真跑探针已于 2026-11-29 退役）。
 // 负例留证 2026-10-12：BUG-014 —— 修复前判据（整文件 includes）对下方 COO 反例恒真阳性
@@ -363,7 +363,7 @@ describe('converge-rules · 收敛动作序列 steps（计划与执行同源；2
     const plan = archiveMovePlan('2026-10-20-demo', 'runtime/probe-ws')
     expect(plan.from).toBe('runtime/probe-ws/deliverables/2026-10-20-demo')
     expect(plan.to).toBe('runtime/probe-ws/deliverables-archive/2026-10-20-demo')
-    const move = steps({ ...state(), wsRel: 'runtime/probe-ws' } as never).find(step => step.kind === 'archive-move')!
+    const move = steps({ ...state(), wsRel: 'runtime/probe-ws' }).find(step => step.kind === 'archive-move')!
     expect(move.from).toBe(plan.from)
     expect(move.to).toBe(plan.to)
   })

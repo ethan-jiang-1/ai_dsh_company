@@ -11,17 +11,17 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
-import { assertOraclePreflight } from '../../tools/lib/eval/behavior-eval.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
+import { assertOraclePreflight } from '../../tools/lib/eval/behavior-eval.ts'
 import {
   buildBehaviorEvalReport,
   computeCasesDatasetSha,
   parseBehaviorEvalArgs,
   resolveBehaviorCases,
   runDatasetPreflightChecks,
-} from '../../tools/lib/eval/behavior-eval-cases.mjs'
-import { loadBehaviorCorpus, validateBehaviorCorpus } from '../../tools/lib/eval/behavior-eval-corpus.mjs'
+} from '../../tools/lib/eval/behavior-eval-cases.ts'
+import { loadBehaviorCorpus, validateBehaviorCorpus } from '../../tools/lib/eval/behavior-eval-corpus.ts'
 import { runIsolatedSdkTrial, startMockEvalServer } from '../../tools/drivers/sdk-eval-driver.mjs'
 
 const USAGE = `用法：

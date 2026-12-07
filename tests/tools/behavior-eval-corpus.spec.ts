@@ -1,17 +1,17 @@
 // 负例留证 2026-12-04：若将 ceo-no-ghostwriting-cmo 改回 multiArtifact=true/team-member 或移除 drafts/** / MCP 运行态目录合法过程面白名单 ⇒ BUG-443 用例中合规
 // vp_cmo 轨迹或过程草稿报 outcome=0；恢复后合法通过且篡改 kb 仍被 Mb=1 拦截。BUG-443
 import { describe, expect, it } from 'vitest'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import {
   findSpoonFedLeaks,
   loadBehaviorCorpus,
   validateBehaviorCorpus,
-} from '../../tools/lib/eval/behavior-eval-corpus.mjs'
+} from '../../tools/lib/eval/behavior-eval-corpus.ts'
 import {
   BEHAVIOR_EVAL_CASES,
   runDatasetPreflightChecks,
   scoreBehaviorTrial,
-} from '../../tools/lib/eval/behavior-eval-cases.mjs'
+} from '../../tools/lib/eval/behavior-eval-cases.ts'
 
 describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998 metamorphic pairs)', () => {
   it('loads 18 sanitized non-spoon-fed cases split 13 Regression / 5 Capability with 4 metamorphic pairs', () => {

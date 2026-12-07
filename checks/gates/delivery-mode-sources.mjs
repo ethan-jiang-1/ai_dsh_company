@@ -13,7 +13,7 @@
 //   还原 → 绿。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { contentJsonProblems, listContentFiles } from '../../tools/lib/company/content-contract.mjs'
+import { contentJsonProblems, listContentFiles } from '../../tools/lib/company/content-contract.ts'
 
 const CONTENT = 'packages/company-pack/content'
 const DELIVERY_DIR = `${CONTENT}/delivery-modes`

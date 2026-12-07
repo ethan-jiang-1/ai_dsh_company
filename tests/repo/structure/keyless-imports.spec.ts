@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot } from '../../../tools/lib/core/repository-layout.ts'
 import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { inspectKeylessGraph, isForbiddenKeylessModule, localImportPath, parseKeylessImports } from '../../support/keyless-imports.ts'

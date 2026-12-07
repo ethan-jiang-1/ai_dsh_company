@@ -35,7 +35,7 @@ import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src
 import { foldUserQuestions } from '../../../vendor/dsh/packages/interaction/user-questions/src/projection.ts'
 import type {} from '../../../vendor/dsh/packages/session/session-stats/src/index.ts'
 import { sessionStatsProjectionDefinition } from '../../../vendor/dsh/packages/session/session-stats/src/projection.ts'
-import { summarizeSessionEvents } from '../../../tools/lib/session/session-diagnose.mjs'
+import { summarizeSessionEvents } from '../../../tools/lib/session/session-diagnose.ts'
 import {
   COMPANY_SESSION_PULSE_KEY,
   companySessionPulseDefinition,

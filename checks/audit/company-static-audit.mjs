@@ -9,7 +9,7 @@
 //   R3 no-type-escape（禁 undefined/null as never；其余 as never / JSON.parse as T 只读计数）
 //   R4 hygiene-smells（静默 catch / jsx defaultValue / fail-open 只读基线）
 // 不证明：运行时行为 / E2E 交互；真 DOM 与模型链路归 ui-scene / preset 档。
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
 import { formatStaticAuditReport, runStaticAudit } from '../lib/company-static-audit.mjs'
 
 const args = process.argv.slice(2)

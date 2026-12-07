@@ -7,10 +7,10 @@
 // 与各 snapshot.yml 自身。引用不复制：本模块不落盘任何 manifest。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { devHomeStatus } from '../../tools/lib/core/runtime-home.mjs'
-import { scanR3Dual } from '../../tools/lib/company/candidate-scan.mjs'
-import { repositoryRoot, snapshotScenes } from '../../tools/lib/core/repository-layout.mjs'
-import { FULL_ROLE_IDS, SUPPORT_PRESET_IDS } from '../../tools/lib/company/delegation-model.mjs'
+import { devHomeStatus } from '../../tools/lib/core/runtime-home.ts'
+import { scanR3Dual } from '../../tools/lib/company/candidate-scan.ts'
+import { repositoryRoot, snapshotScenes } from '../../tools/lib/core/repository-layout.ts'
+import { FULL_ROLE_IDS, SUPPORT_PRESET_IDS } from '../../tools/lib/company/delegation-model.ts'
 
 /** 双 home 判定的观测包装：只分类与警告，不拒绝执行。 */
 export function homeStatus(env = process.env, { dailyHome } = {}) {
@@ -64,7 +64,7 @@ export function workspaceOverview(workspaceRoot) {
  */
 /**
  * @param {string} workspaceRoot
- * @returns {Record<string, import('../../tools/lib/company/candidate-scan.mjs').ScanR3Result>}
+ * @returns {Record<string, import('../../tools/lib/company/candidate-scan.ts').ScanR3Result>}
  */
 export function scanDeliverables(workspaceRoot) {
   const dir = join(workspaceRoot, 'deliverables')

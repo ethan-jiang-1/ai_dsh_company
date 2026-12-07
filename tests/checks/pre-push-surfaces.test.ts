@@ -1,5 +1,5 @@
 // 状态：常驻
-// 何时跑：改 `checks/pre-push-surfaces.mjs`（push 范围计算）或 `tools/lib/core/asset-lanes.mjs` SURFACE_RULES 后；
+// 何时跑：改 `checks/pre-push-surfaces.mjs`（push 范围计算）或 `tools/lib/core/asset-lanes.ts` SURFACE_RULES 后；
 //   `pnpm test:checks`（pre-push 也跑）。keyless，秒级，不进 pnpm test。
 // 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/pre-push-surfaces.test.ts`
 //
@@ -198,7 +198,7 @@ test('--exec-plan --dry-run：docs-only 走快速路径，代码/探针改动按
   assert.match(deletedSrc.stdout, /pack-exports\.spec\.ts/, deletedSrc.stdout)
 
   // 合并去重与超阈值回退单次全测：小改动合并 related+targeted 为单次 merged，大目录展开回退 full。
-  const merged = runPlan('tools/lib/core/markdown-links.mjs')
+  const merged = runPlan('tools/lib/core/markdown-links.ts')
   assert.equal(merged.status, 0, merged.stdout + merged.stderr)
   assert.match(merged.stdout, /vitest = merged/, merged.stdout)
 

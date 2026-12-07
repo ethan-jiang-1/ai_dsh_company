@@ -115,8 +115,8 @@ test('非注册原语植入裸 frontmatter 正则/前缀或裸 Markdown `##` 节
   try {
     mkdirSync(join(root, 'checks/gates/lib'), { recursive: true })
     mkdirSync(join(root, 'tools/lib/core'), { recursive: true })
-    writeFileSync(join(root, 'tools/lib/core/repo-markdown.mjs'), 'export const FRONTMATTER = /^---\\n([\\s\\S]*?)\\n---/\n')
-    writeFileSync(join(root, 'tools/lib/core/markdown-links.mjs'), 'export const ok = true\n')
+    writeFileSync(join(root, 'tools/lib/core/repo-markdown.ts'), 'export const FRONTMATTER = /^---\\n([\\s\\S]*?)\\n---/\n')
+    writeFileSync(join(root, 'tools/lib/core/markdown-links.ts'), 'export const ok = true\n')
     writeFileSync(join(root, 'checks/gates/bad-gate.mjs'), [
       '// comment /^##\\s+/ does not trigger',
       'export function run(text) {',
@@ -279,7 +279,7 @@ test('工具盘直写 .dsh-company 未登记 → 红（file:line）；登记（�
 })
 
 // ⑤ session-store 键派生单一家（BUG-286 / F3）：`-<cwd 去斜杠>--` 在三个脚本里各写过一遍，
-// 换个根就换个键的漂移有了 N 个入口。规则 = 只许经 tools/lib/session/session-store-key.mjs。
+// 换个根就换个键的漂移有了 N 个入口。规则 = 只许经 tools/lib/session/session-store-key.ts。
 test('checks/ 下手写 session-store 键 → 红（报 file:line）；唯一家自身豁免', () => {
   const root = fixture()
   try {
@@ -294,7 +294,7 @@ test('checks/ 下手写 session-store 键 → 红（报 file:line）；唯一家
 
     // 唯一家自身写这个形状是它的职责，不红
     mkdirSync(join(root, 'tools/lib/session'), { recursive: true })
-    writeFileSync(join(root, 'tools/lib/session/session-store-key.mjs'), "export const k = cwd => `-${cwd.replaceAll('/', '-')}--`\n")
+    writeFileSync(join(root, 'tools/lib/session/session-store-key.ts'), "export const k = cwd => `-${cwd.replaceAll('/', '-')}--`\n")
     assert.doesNotMatch(gate(root).problems.join(), /session-store-key\.mjs:\d+ → 手写/)
   } finally {
     rmSync(root, { recursive: true, force: true })

@@ -19,7 +19,7 @@
 //   `FAIL content-single-home: …维护指针出现在模型可见面…`；删除 → `verify: ALL PASS`。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.mjs'
+import { loadCordisYaml } from '../../tools/lib/core/repo-markdown.ts'
 
 const CONTENT = 'packages/company-pack/content'
 const ALLOWED = 'company/policy-lines.md'

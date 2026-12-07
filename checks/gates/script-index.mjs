@@ -14,9 +14,9 @@
 //   运行 `pnpm gen:catalog -- --write` 后绿。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { ASSETS, PROBES } from '../../tools/lib/core/asset-lanes.mjs'
-import { renderScriptInventory, scanPublicScripts, strayToolEntries } from '../../tools/lib/core/checks-index.mjs'
-import { renderPackageCatalog, scanPackageCatalog } from '../../tools/lib/repo/package-catalog.mjs'
+import { ASSETS, PROBES } from '../../tools/lib/core/asset-lanes.ts'
+import { renderScriptInventory, scanPublicScripts, strayToolEntries } from '../../tools/lib/core/checks-index.ts'
+import { renderPackageCatalog, scanPackageCatalog } from '../../tools/lib/repo/package-catalog.ts'
 
 export function run({ root, ok, fail }) {
   const readmePath = join(root, 'checks', 'README.md')

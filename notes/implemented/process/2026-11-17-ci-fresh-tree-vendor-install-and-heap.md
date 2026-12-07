@@ -15,7 +15,7 @@ Status: implemented
 
 1. **ci.yml `verify` job 与 fresh-clone.yml `install-verify`（双 OS）在根 install 后补一步
    `pnpm -C vendor/dsh install --frozen-lockfile --ignore-scripts`。**
-   依据链：verify 的 YAML/MD 解析原语（[tools/lib/core/repo-markdown.mjs](../../../tools/lib/core/repo-markdown.mjs)）经
+   依据链：verify 的 YAML/MD 解析原语（[tools/lib/core/repo-markdown.ts](../../../tools/lib/core/repo-markdown.ts)）经
    `vendor/dsh/package.json` 锚解析 `js-yaml`/`mdast`；vendor 根不是 workspace 项目
    （[pnpm-workspace.yaml](../../../pnpm-workspace.yaml) 只收 `vendor/dsh` 的子树 glob），根 install 不装它的依赖；
    本地不红只因暖树里 [vendor/dsh/node_modules](../../../vendor/dsh) 在场（bootstrap 的 vendor install 步跑过）。
@@ -27,7 +27,7 @@ Status: implemented
    本包整行 disabled `ui-trajectory` 后，上游 attachment 行的 inject 指针悬空，preset-smoke 每跑必报一条
    「非本包模块 inject 引用未知包名」；ui-scene 真页面错误环零命中 + 10 页签金样一致 ⇒ 无用户可见残缺，
    处置 = 知悉（登记在惊吓点就地），上游修复后该 WARN 自行消失。
-4. **[tools/lib/core/asset-lanes.mjs](../../../tools/lib/core/asset-lanes.mjs) 11 条 weekly lane 标 `ciSafe:false` + 实测理由。**
+4. **[tools/lib/core/asset-lanes.ts](../../../tools/lib/core/asset-lanes.ts) 11 条 weekly lane 标 `ciSafe:false` + 实测理由。**
    首次 dispatch 的 fresh-clone（2026-11-16 schedule + 2026-11-17 手动）实证 `keyless-lane --ci` 11 红
    （preset/company-entry/concurrent-home/external-workspace/interrupted-install/isolation-matrix/multi-install/
    permissions-recovery/profile-row/revoke-recovery/upgrade-while-running）——它们需要 dev home、已装 pack、

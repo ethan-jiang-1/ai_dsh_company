@@ -3,13 +3,13 @@
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import { collectArchiveArtifacts } from '../../tools/lib/core/note-archive-store.mjs'
+import { collectArchiveArtifacts } from '../../tools/lib/core/note-archive-store.ts'
 import {
   ARCHIVE_MANIFEST_REL,
   parseArchiveManifest,
   validateArchiveArtifacts,
   validateArchiveExtension,
-} from '../../tools/lib/core/note-archive.mjs'
+} from '../../tools/lib/core/note-archive.ts'
 
 // ── 归档封存门禁（notes-archive-seal，2026-11-30 立，对齐 vendor verify-archived-agent-notes.ts）──
 // 为什么：`archived/` 此前是「散文冻结」——门禁只查链接存在，于是 60 天内被改 44 次（追移动的链接）。

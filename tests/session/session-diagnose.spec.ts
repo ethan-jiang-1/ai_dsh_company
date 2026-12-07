@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
+import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.ts'
 const summarize = summarizeSessionEvents
 const summarizeTree = summarizeSessionTree
 

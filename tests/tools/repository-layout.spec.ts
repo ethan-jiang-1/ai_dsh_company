@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { findRepositoryRoot, RUNTIME_SLOTS, RUNTIME_TOP_DIRS, runtimePath } from '../../tools/lib/core/repository-layout.mjs'
+import { findRepositoryRoot, RUNTIME_SLOTS, RUNTIME_TOP_DIRS, runtimePath } from '../../tools/lib/core/repository-layout.ts'
 
 /**
  * 仓库根解析必须与文件深度无关：lib 分组/搬家后，任何 lib 模块都能解析到同一个根。

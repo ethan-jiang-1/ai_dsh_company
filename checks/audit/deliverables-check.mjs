@@ -7,7 +7,7 @@
 //   - 回归层（vitest）守判据本身，只读**明文**归档日志，秒级、无 key；
 //   - 本脚本跑**运行场**——`company-workspace/` + `$DSH_HOME/sessions/`，那里的日志是
 //     多帧 zstd，由 `tools/drivers/zstd.mjs` 的 Node 24 原生多帧解码器读取（零外部CLI依赖）。
-//   判据逻辑一份，两处复用：形状与身份 = `tools/lib/company/deliverables.mjs`，
+//   判据逻辑一份，两处复用：形状与身份 = `tools/lib/company/deliverables.ts`，
 //   声明对账 = `checks/lib/deliverables-audit.mjs`（2026-10-16 第三轮结构收敛按域拆出）。
 //
 // 用法：
@@ -25,16 +25,16 @@
 //   整盘审计请跑运行场（默认档：真日志全在 $DSH_HOME）。
 //
 // 退出码：0 = 零违规；1 = 有违规；2 = 无法判定（工作区缺失等，--json 时判词带 assessed:false + reason）。
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { pickSessionLog } from '../../tools/lib/session/session-log-generation.mjs'
-import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { pickSessionLog } from '../../tools/lib/session/session-log-generation.ts'
+import { sessionStoreKey } from '../../tools/lib/session/session-store-key.ts'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { join, resolve } from 'node:path'
-import { WARNING, ACTIVE_ROOT, ARCHIVE_ROOT, isPlaceholderClaim, validateMeta } from '../../tools/lib/company/deliverables.mjs'
+import { WARNING, ACTIVE_ROOT, ARCHIVE_ROOT, isPlaceholderClaim, validateMeta } from '../../tools/lib/company/deliverables.ts'
 import { VIOLATION, RUN_BUNDLE_DIRNAME, auditDeliverables, metaLedgerFindings, normalizeOnlySlug, parseAuditCliArgs, parseSessionLog, partitionArchiveViolations, presentResultRows, resolveRunRoots, uncoveredPendingMaterial } from '../lib/deliverables-audit.mjs'
-import { parseAssignments } from '../../tools/lib/company/candidate-scan.mjs'
+import { parseAssignments } from '../../tools/lib/company/candidate-scan.ts'
 
 const CLI = parseAuditCliArgs(process.argv.slice(2), {
   valueFlags: ['--workspace', '--sessions', '--only', '--evidence-from'],

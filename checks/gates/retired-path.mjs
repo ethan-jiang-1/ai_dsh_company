@@ -30,7 +30,7 @@ import { parseNameStatus, retiredDirectoryPrefixes } from '../lib/retired-paths.
 // 负例留证 2026-10-10（实跑原话）：docs/orient.md 临时插负例A（反引号内旧 plans 池前缀路径）→
 //   `FAIL retired-path: docs/orient.md:61 → \`_backlog/plans/zz-demo.md\` 用了退役路径——改指现行家 \`_backlog/issues/\``；
 //   还原即绿。豁免方向：同一行放进 notes/archived/ 临时文件 → retired-path 不红（不在扫描面；探针文件已删）。
-// 负例留证 2026-11-17（BUG-207）：向 `tools/lib/core/asset-lanes.mjs` 注释注入
+// 负例留证 2026-11-17（BUG-207）：向 `tools/lib/core/asset-lanes.ts` 注释注入
 //   `// probe: 旧家 tools/observe/ask-latency.mjs 已迁 probes/analyze` → 自动推导红（手工表也覆盖）；
 //   删除 → 绿。另一方向：同上旧路径放进 `_backlog/research/` → 不红（历史材料）。
 // 负例留证 2026-12-04（退役决策台账回归 DSH one home per fact）：向 `docs/guides/orient.md` 注入 `` `docs/decisions.md` `` →
@@ -46,9 +46,9 @@ const RETIRED_PATH_PREFIXES = [
   // 2026-11-17（C12 归属波次，BUG-207）：本波 63 lib + 77 renames 的目录/文件退役家。
   ['tools/observe/', 'probes/analyze/'],
   ['tools/repo/refactor-drift.mjs', 'checks/audit/refactor-drift-audit.mjs'],
-  ['checks/lib/delegation-model.mjs', 'tools/lib/company/delegation-model.mjs'],
-  ['checks/lib/candidate-scan.mjs', 'tools/lib/company/candidate-scan.mjs'],
-  ['checks/gates/lib/pin.mjs', 'tools/lib/core/pin.mjs'],
+  ['checks/lib/delegation-model.mjs', 'tools/lib/company/delegation-model.ts'],
+  ['checks/lib/candidate-scan.mjs', 'tools/lib/company/candidate-scan.ts'],
+  ['checks/gates/lib/pin.mjs', 'tools/lib/core/pin.ts'],
   ['checks/lanes/lib/mutation.mjs', 'tests/support/mutation.ts'],
   ['tests/support/coverage-baseline.json', 'checks/lib/coverage-baseline.json'],
   ['tools/lib/coverage-baseline.mjs', 'checks/lib/coverage-baseline.mjs'],

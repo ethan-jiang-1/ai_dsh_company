@@ -20,7 +20,7 @@
 | 10 | 配置 / profile / 组合（`cordis.yml`） | 静态门 + 真 bundle roster + 真挂载 | `company-client-lifecycle-and-surface.spec.ts` + `preset-smoke` / `client-load-smoke` + manifest specs | 有；bundle 级禁用态已进秒级单测 |
 | 11 | 性能敏感路径（时间 / 内存 / 吞吐） | 合成规模基线 + 预算常量自测 + 有界扫描守卫 | [scale-budget.spec](repo/budget/scale-budget.spec.ts)（1,000 条台账/成品目录/培养记录/会话事件 + 300 篇 notes 交叉审计预算 + 探针有界扫描上限） | 有（合成规模与有界扫描基线已落毫秒级；真实多 GB 盘 I/O 与浏览器渲染 FPS 仍属显式未覆盖） |
 | 12 | 文档 / 生成物 / 指针 / 示例契约 | 静态门 + Doc-as-Test 真解析器单测 | `md-links` / `bare-path` / `doc-budget` / `dist-freshness` + `tests/content/doc-examples-contract.spec.ts`（`AGENTS.md`/模板/围栏 JSON/meta 直通真解析器）+ `tool-surface-consistency.spec.ts`（反引号与自然语言已摘能力） | 有（静态指针 + 文档示例与真实解析器闭环） |
-| 13 | 产品 Agent 行为决策与副作用合规（路由 / 组队 / 签核 / 旁文件 `Mb` / Judge 校准） | 离线 Minefield 判分 + `ctx.tools.guard()` 硬拦截 + DSH-SDK 多跑评估 + Verifier 校准 | [compliance-guards](../packages/company-pack/src/host/delegation/compliance-guards.ts) + [behavior-eval.mjs](../tools/lib/eval/behavior-eval.mjs) + [behavior-eval-corpus.mjs](../tools/lib/eval/behavior-eval-corpus.mjs) + [verifier-calibration.mjs](../tools/lib/eval/verifier-calibration.mjs) + [behavior-eval.entry.mjs](../checks/lanes/behavior-eval.entry.mjs) + [verifier-calibration-audit.mjs](../checks/audit/verifier-calibration-audit.mjs) | **有（已接 Wave 1–4）**（跨角色代笔/缺 MRD 写 PRD/越编拉人已下沉确定性 `tools.guard()`；离线 6 红线+DSH-SDK 隔离多跑+18 题行为集+Verifier 18 份金标集实测 `PASS_QUALIFIED` [`J=1.0`]；有密钥漂移模板 = `.github/workflows/drift-eval.yml` opt-in） |
+| 13 | 产品 Agent 行为决策与副作用合规（路由 / 组队 / 签核 / 旁文件 `Mb` / Judge 校准） | 离线 Minefield 判分 + `ctx.tools.guard()` 硬拦截 + DSH-SDK 多跑评估 + Verifier 校准 | [compliance-guards](../packages/company-pack/src/host/delegation/compliance-guards.ts) + [behavior-eval.mjs](../tools/lib/eval/behavior-eval.ts) + [behavior-eval-corpus.mjs](../tools/lib/eval/behavior-eval-corpus.ts) + [verifier-calibration.mjs](../tools/lib/eval/verifier-calibration.ts) + [behavior-eval.entry.mjs](../checks/lanes/behavior-eval.entry.mjs) + [verifier-calibration-audit.mjs](../checks/audit/verifier-calibration-audit.mjs) | **有（已接 Wave 1–4）**（跨角色代笔/缺 MRD 写 PRD/越编拉人已下沉确定性 `tools.guard()`；离线 6 红线+DSH-SDK 隔离多跑+18 题行为集+Verifier 18 份金标集实测 `PASS_QUALIFIED` [`J=1.0`]；有密钥漂移模板 = `.github/workflows/drift-eval.yml` opt-in） |
 
 ## 怎么用（一句话）
 
@@ -49,7 +49,7 @@
 ## 复发棘轮（2026-11-14）
 
 - 同一失败类连续两轮 exploratory 出现，且资产形状只有 `example` → 下一轮必须补生成器/模型/元测试；再补一条手写 spec 不算。
-- 资产形状词表 = `example | generator | model | meta`；census 的 `shape` 列是账，`tools/lib/core/asset-lanes.mjs` 是唯一家。
+- 资产形状词表 = `example | generator | model | meta`；census 的 `shape` 列是账，`tools/lib/core/asset-lanes.ts` 是唯一家。
 - Note 的未覆盖缺口写在 `## 后果` 里并点名落盘锚点（2026-11-30 起 `## 未覆盖轴` 不再必填；`notes-axes` 已退役，格式面由 `notes-format` 守）。
 - 具名守卫只升不降；新修 BUG（opened ≥ 2026-11-15）必须在 spec/test 标题里带 `BUG-nnn`；账 = `tests/BUG-COVERAGE.generated.md` + `tests/support/bug-coverage-baseline.json`。
 - **端到端探索 → DSH 原生下沉漏斗（2026-11-29）**：端到端探索只作**发现雷达**（一次性探测放 `runtime/tmp/` 用完即删，不留新慢 E2E 债）；确认真问题后按下表优先级向下沉淀，并同步退役被替代的旧慢探针（退登记 `asset-lanes.mjs` + 下调 `MAX_PROBES`）。

@@ -15,7 +15,7 @@
 | 看最近会话的失败摘要（中断轮、非零 bash、待审批也算） | `pnpm diagnose [--strict]` → [diagnose](../probes/analyze/diagnose-probe.mjs) |
 | 检查密钥与凭据暴露面 | [security-scan](gates/security-scan.mjs) · [tracked-token](gates/tracked-token.mjs) · [tracked-secrets](gates/tracked-secrets.mjs) |
 | 检查局部逻辑或静态渲染 | `pnpm test` → [tests](../tests/)；分层守卫 = [layering.spec](../tests/repo/structure/layering.spec.ts) |
-| 确认测试资产还活着 | `pnpm smoke:fast` → [fast](lanes/fast-lane.mjs)（4 条，秒级；pre-push）；全量 = `pnpm smoke:all` → [keyless-lane](lanes/keyless-lane.mjs)（每周 CI 跑 `--ci`；成员唯一家 = [lane 注册表](../tools/lib/core/asset-lanes.mjs)） |
+| 确认测试资产还活着 | `pnpm smoke:fast` → [fast](lanes/fast-lane.mjs)（4 条，秒级；pre-push）；全量 = `pnpm smoke:all` → [keyless-lane](lanes/keyless-lane.mjs)（每周 CI 跑 `--ci`；成员唯一家 = [lane 注册表](../tools/lib/core/asset-lanes.ts)） |
 | 类型 / 导入签名改动 | `pnpm typecheck`（命令与预算 = [tests/README §验证分层与预算](../tests/README.md)） |
 | 确认角色真的挂载 | [preset-smoke](lanes/preset.entry.mjs) |
 | 确认 client 真的装配 | [client-load-smoke](lanes/client-load.entry.mjs) |
@@ -36,7 +36,7 @@
 - **公开入口自动库存** = [INDEX.generated.md](INDEX.generated.md)（生成物，勿手改；
   `node tools/repo/checks-index.mjs --write` 更新，`script-index` 门禁校验它与目录一致）。
 - **结构门禁** = `checks/gates/` 目录（清单唯一源；装配 = [run-gates](run-gates.mjs)，
-  `gate-wiring` 强制接线一致；pin 常量 = [tools/lib/core/pin.mjs](../tools/lib/core/pin.mjs)）。
+  `gate-wiring` 强制接线一致；pin 常量 = [tools/lib/core/pin.ts](../tools/lib/core/pin.ts)）。
 
 ## 共享实现与目录选择
 

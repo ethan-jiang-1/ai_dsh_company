@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/core/asset-lanes.mjs#SUFFIX_BY_NAME`
+> Owns: `tools/lib/core/asset-lanes.ts#SUFFIX_BY_NAME`
 > Pin: `naming-contract`
 > Supersedes: 无
 

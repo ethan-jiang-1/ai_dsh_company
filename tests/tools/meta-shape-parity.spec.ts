@@ -3,8 +3,8 @@
 /** meta.md 形状判据三处同源对拍：面板（TS）、catalog 孪生（JS）、仓库审计（validateMeta）。 */
 import { describe, expect, it } from 'vitest'
 import { metaProblemsOf as metaProblemsTs, parseMeta as parseMetaTs } from '../../packages/company-pack/src/lib/deliverables/deliverables-catalog.ts'
-import { metaProblemsOf as metaProblemsJs } from '../../tools/lib/company/deliverables-catalog.mjs'
-import { validateMeta } from '../../tools/lib/company/deliverables.mjs'
+import { metaProblemsOf as metaProblemsJs } from '../../tools/lib/company/deliverables-catalog.ts'
+import { validateMeta } from '../../tools/lib/company/deliverables.ts'
 
 const bodies = {
   'ok': 'slug: foo\nkickoff: 2026-11-20\ntype: decision\nresult: accepted\n',

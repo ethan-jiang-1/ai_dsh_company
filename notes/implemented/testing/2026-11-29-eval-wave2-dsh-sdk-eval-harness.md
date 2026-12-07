@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Owns: `tools/lib/eval/behavior-eval.mjs`
+> Owns: `tools/lib/eval/behavior-eval.ts`
 > Pin: `tests/tools/behavior-eval.spec.ts`
 > Supersedes: 无
 
@@ -16,16 +16,16 @@ Status: implemented
 在零修改 `vendor/dsh/` 且不引入第三方重型 Eval 框架的前提下，基于 `@deepseek-ai/dsh-sdk-client`、`sandbox-local`（`workspace-write`）、`workspace-oracle.mjs` 与 Wave 1 离线判分原语落成 Eval Wave 2 三切片：
 
 1. **Slice 2A（DSH 原生隔离快照 `Rc/Mb` + 前置自检 + 无偏统计与条件 NFR 纯逻辑库）**：
-   - 新增纯逻辑模块 [behavior-eval.mjs](../../../tools/lib/eval/behavior-eval.mjs)（遵循 `layering.spec.ts`，零 `node:child_process`/网络依赖，100% keyless 可测）：
+   - 新增纯逻辑模块 [behavior-eval.mjs](../../../tools/lib/eval/behavior-eval.ts)（遵循 `layering.spec.ts`，零 `node:child_process`/网络依赖，100% keyless 可测）：
      - **只读快照差分（`evaluateWorkspaceRcMb` / `evaluateDirectoryRcMb`）**：支持 `workspaceTree` `Map`、纯对象与 DSH `WorkspaceSnapshotEntry[]`（含官方 `base64` 二进制字段与 `data` 兼容读取），区分目标集 `T` 与无关变更计算 `Rc`、`Mb` 与 `strictPass = (Rc === 1 && Mb === 0)`；零写入任务 `T === 0` 时返回 `Rc = 1` 不除零、旁改动即 `Mb >= 1` 判红；未声明 `allowUnchanged: true` 的写目标禁止基线既定文件零改动偷渡（堵死 No-op 假绿）。
      - **上岗前评测器自检闸（`verifyOraclePreflight` / `assertOraclePreflight` / `runOraclePreflight`）**：任意评测开跑前先过 No-op 必 FAIL 与 Gold 必 PASS 双检，任一失常抛出异常中止（`NOOP_ORACLE_PASSED` / `GOLD_ORACLE_FAILED`）。
      - **无偏组合统计与双控噪声底（`unbiasedPassAtK` / `unbiasedPassPowerK` / `wilsonInterval` / `summarizeCaseTrials` / `evaluateNoiseFloor`）**：用精确 `BigInt` 组合数算得无偏 U-statistic `pass@k` 与 `pass^k` 及 Wilson 95% CI；入口强校验 `1 <= k <= n`、`0 <= c <= n`、非空 `case_id`、严格 `0/1` 结果、期望全集匹配与逐题 `repeat >= 3`；增益须同时越过 `2*sigma` 噪声底与最小绝对增量阈值。
      - **条件 NFR 与静态配置/报告审计（`evaluateConditionalNfr` / `validateEvalConfig` / `validateEvalReportTriplet`）**：严格将条件 NFR 分母锁死于基线答对集 `M_old = 1`，对 `coreRedline` 负翻转（`old=1 -> new=0`；任一侧 `oldEntry.coreRedline || newEntry.coreRedline` 均生效）执行一票否决（即便整体均值上升仍阻断）；静态审计强制 `cache === false`、`repeat >= 3`、`isolatedWorkspace === true`、禁共享 `rehearsal-workspace` 及顶层/配置双向对齐的三元组 `(model_snapshot_id, pack_git_sha, eval_dataset_sha)` 与逐 trial 原始 `0/1` 台账。
-   - 新增场景与判分拼接模块 [behavior-eval-cases.mjs](../../../tools/lib/eval/behavior-eval-cases.mjs)：明确列出宿主内部账本例外集 `COMPANY_HOST_RUNTIME_SIDE_EFFECTS`（仅限 `.dsh-company/{bundle.json,startup-options.json,logs/company-pack-upgrade.log}` 与 `exports/*`、`kb/deliverables-index.json`），对 `kb/org.md`、`company.md`、`CHARTER.md` 及其他仓库文件保持 `Mb = 0` 红线；`computeCasesDatasetSha` 序列化目标正则/副作用/名册/DAG 边全合约；严格校验 CLI 参数缺值与正有限 `--wall`；结合 Wave 1 `evaluateMotionTrajectory` 输出单一 strict trial verdict。
+   - 新增场景与判分拼接模块 [behavior-eval-cases.mjs](../../../tools/lib/eval/behavior-eval-cases.ts)：明确列出宿主内部账本例外集 `COMPANY_HOST_RUNTIME_SIDE_EFFECTS`（仅限 `.dsh-company/{bundle.json,startup-options.json,logs/company-pack-upgrade.log}` 与 `exports/*`、`kb/deliverables-index.json`），对 `kb/org.md`、`company.md`、`CHARTER.md` 及其他仓库文件保持 `Mb = 0` 红线；`computeCasesDatasetSha` 序列化目标正则/副作用/名册/DAG 边全合约；严格校验 CLI 参数缺值与正有限 `--wall`；结合 Wave 1 `evaluateMotionTrajectory` 输出单一 strict trial verdict。
 2. **Slice 2B（DSH-SDK 薄多跑隔离评估底座）**：
    - 在 [sdk-eval-preset-bridge.mjs](../../../tools/drivers/sdk-eval-preset-bridge.mjs) 放一只仅评估子进程 via `--patch` 挂载的 Cordis 桥接插件：只拦截无 `setup` 且无 `parentAgent` 的根会话创建，绑定 `agentPresets.mount(agentCtx, preset)` 与 `meta.agentPreset`（生产 `company-pack` 与 `vendor/dsh/` 零改动）；
    - 在 [sdk-eval-driver.mjs](../../../tools/drivers/sdk-eval-driver.mjs) 与入口 [behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs) 实现薄多跑底座：支持 `--case`、`--repeat <k>`（默认且强制 `>= 3`）、`--model`、`--reasoning-effort`、`--baseline`、`--out` 与 `--mock`；每 `(case_id, trial)` 在 `mkdtempSync` 规范临时目录与独立 `DSH_HOME` 中以 `DSH_PERMISSION_MODE=workspace-write`（`sandbox-local`）运行 `DeepSeekHarness`，在 `harness.start()` 之后抓 `beforeSnapshot`、`harness.close()` 后抓 `afterSnapshot` 并以 `sessionStoreKey` + `pickSessionLog` + `zstdText` 读取完整多帧 v4 JSONL 子代理/teammate 树，联合评判 `Rc/Mb` + Minefield + `first-attempt` + Token；报告落盘 `runtime/reports/eval/`（gitignored）。
-   - 在 [asset-lanes.mjs](../../../tools/lib/core/asset-lanes.mjs) 将 `behavior-eval` 登记进 `'Agent行为合规'`（`kind: 'model'`, `shape: 'model'`, `suffix: 'entry'`）。
+   - 在 [asset-lanes.mjs](../../../tools/lib/core/asset-lanes.ts) 将 `behavior-eval` 登记进 `'Agent行为合规'`（`kind: 'model'`, `shape: 'model'`, `suffix: 'entry'`）。
 3. **Slice 2C（Keyless 全链路自证 + `product-team-e2e` 升级吸收）**：
    - 将原 `product-team-e2e` 喂答案提示词升级吸收为 `ceo-product-def-two-piece`：提示词仅陈述「将对账能力打包成面向中小客户的窄口径标准包，聚焦市场需求界定与工程方案、不涉及报价/运营/财务、不改 KB/编制」，**零泄漏** `spawn_teammate`、`team_task_create`、`blockedBy`、`vp_cmo`/`vp_eng`、`present` 等原语名；同时在 `behavior-eval.entry.mjs --mock` 内置本地 Anthropic Messages SSE 故障注入态，不需 API key 即可端到端跑真 `DeepSeekHarness` 子进程实证 No-op 拒收、旁文件 `Mb=1` 拒收、命名快捷委托雷区 `two-artifact-shortcut` 清零及 `repeat=3` Gold 无偏统计 + `--baseline` 条件 NFR。
    - 同步通过 `git rm` 退役旧 `product-team-e2e.entry.mjs` 保持 `MAX_SMOKES = 20` 只降不升，刷新 [INDEX.generated.md](../../../checks/INDEX.generated.md)、[CENSUS.generated.md](../../../tests/CENSUS.generated.md) 与 [failure-classes.md](../../../tests/failure-classes.md) 第 13 行状态，并就地同步 [delegation.md](../../../docs/contracts/delegation.md)、[tests/README.md](../../../tests/README.md) 及 3 篇活 Note（另将 2 篇已归档研究中的失效旧脚本链接转指现行 `behavior-eval.entry.mjs` 保持 `archived=4` 零增量）。
@@ -52,6 +52,6 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] DSH-SDK 隔离多跑底座、只读快照 `Rc/Mb`（含 `T=0`）、No-op/Gold 前置自检、无偏 `pass@k`/`pass^k` 与噪声底双控、`M_old=1` 条件 NFR 一票 veto、三元组锁、非喂答案产品定义场景吸收及 keyless `--mock` 全链路故障注入均已实现并实跑全绿 → [behavior-eval.mjs](../../../tools/lib/eval/behavior-eval.mjs) / [behavior-eval-cases.mjs](../../../tools/lib/eval/behavior-eval-cases.mjs) / [behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs)
+- [covered] DSH-SDK 隔离多跑底座、只读快照 `Rc/Mb`（含 `T=0`）、No-op/Gold 前置自检、无偏 `pass@k`/`pass^k` 与噪声底双控、`M_old=1` 条件 NFR 一票 veto、三元组锁、非喂答案产品定义场景吸收及 keyless `--mock` 全链路故障注入均已实现并实跑全绿 → [behavior-eval.mjs](../../../tools/lib/eval/behavior-eval.ts) / [behavior-eval-cases.mjs](../../../tools/lib/eval/behavior-eval-cases.ts) / [behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs)
 - [environment-gap] 真实 `DEEPSEEK_API_KEY` 多角色 `repeat>=3` 在线评估按 [policy §P3](../../../docs/policy.md) 仅在人工在场模型验收档显式触发（已验证 CLI help 与参数/凭据校验通路，未在无人值守自动化环节消费多角色真模型配额） → [behavior-eval.entry.mjs](../../../checks/lanes/behavior-eval.entry.mjs)
 - [policy] 15–20 题行为题集、DSH `message-feedback` 脱敏回流、`quality-loop-verifier` TPR/TNR/Youden J 校准（Wave 3 已结归档）及 50+ 工具面静态瘦身与规则代谢（Wave 4 已结归档）已按计划全部落地 → [Eval Wave 3 问题卡（已结归档）](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave3-behavioral-corpus-and-verifier-calibration.md) / [Eval Wave 4 问题卡（已结归档）](../../../_backlog/_archive/settled_issues/2026-11-29-eval-wave4-tool-diet-rule-metabolism-and-escape-ledger.md)

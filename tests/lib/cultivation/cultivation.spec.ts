@@ -5,7 +5,7 @@
  * 只报一个 929 行文件。纯函数（毫秒级、无 I/O）与真临时盘 host 行为分开，导航与失败定位都更短。
  */
 import { describe, expect, it } from 'vitest'
-import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.mjs'
+import { parseFrontmatter } from '../../../tools/lib/core/repo-markdown.ts'
 import {
   CULTIVATION_ROLES,
   PREVIEW_LIMIT,

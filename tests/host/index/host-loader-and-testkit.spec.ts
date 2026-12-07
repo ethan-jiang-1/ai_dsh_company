@@ -6,7 +6,7 @@
  * (`@deepseek-ai/dsh-agent-loop-testkit`, `@deepseek-ai/dsh-llm-mock-server`,
  * `@deepseek-ai/dsh-loader-smoke`, `@deepseek-ai/cordis-plugin-loader` / `cordis-plugin-include`)
  * plus real DSH `SessionStore` + `JsonlSessionPersistence` (v4 zstd) against
- * `tools/lib/session/session-evidence.mjs` (closing BUG-030 shadow-JSONL drift).
+ * `tools/lib/session/session-evidence.ts` (closing BUG-030 shadow-JSONL drift).
  *
  * Does NOT prove: real DeepSeek API behavior, live child process spawning, or browser layout.
  */
@@ -22,7 +22,7 @@ import { startMockLlmServer } from '@deepseek-ai/dsh-llm-mock-server'
 import { resolveExampleMode } from '@deepseek-ai/dsh-loader-smoke'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { loadCordisYaml } from '../../../tools/lib/core/repo-markdown.mjs'
+import { loadCordisYaml } from '../../../tools/lib/core/repo-markdown.ts'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
 import { scanZstdFrames } from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/zstd.ts'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -39,7 +39,7 @@ import {
   buildSessionTree,
   parseSessionRecords,
   renderSessionTreeMarkdown,
-} from '../../../tools/lib/session/session-evidence.mjs'
+} from '../../../tools/lib/session/session-evidence.ts'
 
 const ROOT = resolve('.')
 const tempDirs: string[] = []

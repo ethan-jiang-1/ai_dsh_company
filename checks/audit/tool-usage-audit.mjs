@@ -5,8 +5,8 @@
 // 何时跑：增删 preset 工具行、调整 `tool-diet.ts` 白/黑名单，或版本迭代检视 50+ 工具面膨胀时。
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
+import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.ts'
+import { requireDevHome } from '../../tools/lib/core/runtime-home.ts'
 import { zstdText } from '../../tools/drivers/zstd.mjs'
 import {
   auditDeclaredVsObservedTools,
@@ -14,7 +14,7 @@ import {
   collectToolUsageByPreset,
   formatToolUsageMarkdown,
   loadReplayDeclaredToolsByPreset,
-} from '../../tools/lib/session/tool-usage-audit.mjs'
+} from '../../tools/lib/session/tool-usage-audit.ts'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {

@@ -18,13 +18,13 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { repositoryRoot as ROOT } from '../lib/core/repository-layout.mjs'
-import { writeClientBuildFingerprint } from '../lib/core/client-bundle.mjs'
-import { releasePipelineFingerprint, sourceFingerprint } from '../lib/core/pack-source.mjs'
-import { expectedTag } from '../lib/core/pin.mjs'
-import { docsOnlyOutputProblem } from '../lib/release/docs-only.mjs'
-import { updateStagedMarketIndex } from '../lib/release/market-index.mjs'
-import { artifactAlignmentProblems, manualProductProblem, readinessProblems } from '../lib/release/readiness.mjs'
+import { repositoryRoot as ROOT } from '../lib/core/repository-layout.ts'
+import { writeClientBuildFingerprint } from '../lib/core/client-bundle.ts'
+import { releasePipelineFingerprint, sourceFingerprint } from '../lib/core/pack-source.ts'
+import { expectedTag } from '../lib/core/pin.ts'
+import { docsOnlyOutputProblem } from '../lib/release/docs-only.ts'
+import { updateStagedMarketIndex } from '../lib/release/market-index.ts'
+import { artifactAlignmentProblems, manualProductProblem, readinessProblems } from '../lib/release/readiness.ts'
 
 const PACK = join(ROOT, 'packages/company-pack')
 const DIST = join(ROOT, '_dist')
@@ -123,7 +123,7 @@ function assertVendor(manifest) {
 }
 
 // 发布物的源指纹：tarball 里的包内容（构建产物 lib/ 除外，由 --prepare 的 build 负责）。
-// 实现与 dev 启动器的构建缓存共用单一 owner = tools/lib/core/pack-source.mjs。
+// 实现与 dev 启动器的构建缓存共用单一 owner = tools/lib/core/pack-source.ts。
 
 function readManifest() {
   if (!existsSync(MANIFEST)) fail('缺 release-manifest.json；先 --prepare/--verify')
