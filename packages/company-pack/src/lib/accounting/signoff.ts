@@ -156,15 +156,16 @@ export function parseSignoffReason(reason: string | undefined): ParsedSignoffRea
         continue
       }
     } else if (trimmed.startsWith(METRIC_LINE_PREFIX)) {
-      const parts = trimmed.slice(METRIC_LINE_PREFIX.length).split('|').map(p => p.trim())
-      if (parts.length >= 3 && parts[0] !== '' && parts[1] !== '' && parts[2] !== '') {
-        metric = { label: parts[0]!, actual: parts[1]!, threshold: parts[2]! }
+      const [label = '', actual = '', threshold = ''] = trimmed.slice(METRIC_LINE_PREFIX.length).split('|').map(p => p.trim())
+      if (label !== '' && actual !== '' && threshold !== '') {
+        metric = { label, actual, threshold }
         continue
       }
     } else if (trimmed.startsWith(STANCE_LINE_PREFIX)) {
       const parts = trimmed.slice(STANCE_LINE_PREFIX.length).split('|').map(p => p.trim())
-      if (parts.length >= 3 && parts[0] !== '' && parts[1] !== '' && parts[2] !== '' && stances.length < MAX_SIGNOFF_STANCES) {
-        stances.push({ role: parts[0]!, verdict: parts[1]!, summary: parts.slice(2).join(' | ') })
+      const [role = '', verdict = ''] = parts
+      if (parts.length >= 3 && role !== '' && verdict !== '' && parts[2] !== '' && stances.length < MAX_SIGNOFF_STANCES) {
+        stances.push({ role, verdict, summary: parts.slice(2).join(' | ') })
         continue
       }
     }

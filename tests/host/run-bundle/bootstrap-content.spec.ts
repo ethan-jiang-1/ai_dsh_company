@@ -24,7 +24,7 @@ function fresh(type: string): { workspace: string; processDocs: string; cleanup:
   const { result } = bootstrapCompanyWorkspace(CONTENT_DIR, workspace)
   expect(result.created).toContain('.dsh-company/kb/process-docs.md')
   const processDocs = readFileSync(join(kb, 'process-docs.md'), 'utf8')
-  return { workspace, processDocs, cleanup: () => rmSync(workspace, { recursive: true, force: true }) }
+  return { workspace, processDocs, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }
 }
 
 describe('fresh bootstrap 用真实 content：类型不同，合同不同', () => {

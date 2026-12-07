@@ -82,71 +82,74 @@ export function registerVerdictHashTool(ctx: Context, options: VerdictHashToolOp
       },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
-    async execute(args, exec) {
-      const action = args.action as 'fix' | 'check' | 'hash'
-      if (action === 'hash') {
-        const hash = verdictBodyHash(typeof args.body === 'string' ? args.body : '')
-        return { ok: true, hash, note: `body-sha256=${hash}` }
-      }
-      const workspace = resolveWorkspaceRoot(ctx, exec, options.workspace)
-      if (workspace === undefined) {
-        return {
-          ok: false,
-          note: 'Cannot resolve active workspace directory for verdict file access.',
-        }
-      }
-      const rawPath = typeof args.path === 'string' ? args.path.trim() : ''
-      if (rawPath === '') {
-        return {
-          ok: false,
-          note: 'Parameter `path` is required when action is `fix` or `check`.',
-        }
-      }
-      const target = isAbsolute(rawPath) ? resolve(rawPath) : resolve(workspace, rawPath)
-      const problem = plainFileProblem(workspace, target)
-      if (problem !== null) {
-        return {
-          ok: false,
-          note: problem === 'outside'
-            ? `Forbidden: path resolves outside workspace (${rawPath}).`
-            : `Invalid or unreadable verdict file (${problem}): ${rawPath}.`,
-        }
-      }
-      try {
-        const current = readFileSync(target, 'utf8')
-        if (action === 'fix') {
-          const liveBlocked = companyWriteBlockReason()
-          if (options.dataBlocked === true || liveBlocked !== null) {
-            const reason = liveBlocked !== null
-              ? (companyWriteBlockReasonEn() ?? liveBlocked)
-              : (options.blockedReasonEn ?? options.blockedReason ?? 'workspace writes paused')
-            return { ok: false, note: `Company data writes are paused (${reason}).` }
-          }
-          const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
-          writeFileSync(target, updated, 'utf8')
+    execute(args, exec) {
+      const action = args.action
+      const run = () => {
+        if (action === 'hash') {
+          const hash = verdictBodyHash(typeof args.body === 'string' ? args.body : '')
           return { ok: true, hash, note: `body-sha256=${hash}` }
         }
-        const checked = checkVerdictText(current, sha256Normalized)
-        if (checked.ok) {
+        const workspace = resolveWorkspaceRoot(ctx, exec, options.workspace)
+        if (workspace === undefined) {
           return {
-            ok: true,
-            ...(checked.actual === null ? {} : { actual: checked.actual }),
-            expected: checked.expected,
-            note: `ok body-sha256=${String(checked.actual)}`,
+            ok: false,
+            note: 'Cannot resolve active workspace directory for verdict file access.',
           }
         }
-        return {
-          ok: false,
-          ...(checked.actual === null ? {} : { actual: checked.actual }),
-          expected: checked.expected,
-          note: `mismatch actual=${String(checked.actual)} expected=${checked.expected}`,
+        const rawPath = typeof args.path === 'string' ? args.path.trim() : ''
+        if (rawPath === '') {
+          return {
+            ok: false,
+            note: 'Parameter `path` is required when action is `fix` or `check`.',
+          }
         }
-      } catch (error) {
-        return {
-          ok: false,
-          note: error instanceof Error ? error.message : String(error),
+        const target = isAbsolute(rawPath) ? resolve(rawPath) : resolve(workspace, rawPath)
+        const problem = plainFileProblem(workspace, target)
+        if (problem !== null) {
+          return {
+            ok: false,
+            note: problem === 'outside'
+              ? `Forbidden: path resolves outside workspace (${rawPath}).`
+              : `Invalid or unreadable verdict file (${problem}): ${rawPath}.`,
+          }
+        }
+        try {
+          const current = readFileSync(target, 'utf8')
+          if (action === 'fix') {
+            const liveBlocked = companyWriteBlockReason()
+            if (options.dataBlocked === true || liveBlocked !== null) {
+              const reason = liveBlocked !== null
+                ? (companyWriteBlockReasonEn() ?? liveBlocked)
+                : (options.blockedReasonEn ?? options.blockedReason ?? 'workspace writes paused')
+              return { ok: false, note: `Company data writes are paused (${reason}).` }
+            }
+            const { text: updated, hash } = fixVerdictText(current, sha256Normalized)
+            writeFileSync(target, updated, 'utf8')
+            return { ok: true, hash, note: `body-sha256=${hash}` }
+          }
+          const checked = checkVerdictText(current, sha256Normalized)
+          if (checked.ok) {
+            return {
+              ok: true,
+              ...(checked.actual === null ? {} : { actual: checked.actual }),
+              expected: checked.expected,
+              note: `ok body-sha256=${String(checked.actual)}`,
+            }
+          }
+          return {
+            ok: false,
+            ...(checked.actual === null ? {} : { actual: checked.actual }),
+            expected: checked.expected,
+            note: `mismatch actual=${String(checked.actual)} expected=${checked.expected}`,
+          }
+        } catch (error) {
+          return {
+            ok: false,
+            note: error instanceof Error ? error.message : String(error),
+          }
         }
       }
+      return Promise.resolve(run())
     },
   })
 

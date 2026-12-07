@@ -53,12 +53,12 @@ describe('revoke 跨 store 失败回滚（2026-10-27 G6）', () => {
       expect(readFileSync(recordPath, 'utf8')).toContain('status: adopted')
       expect(existsSync(join(methods, 'ceo/rollback-method/SKILL.md'))).toBe(true)
 
-      const original = nodeCultivationStorage.removeMethod
+      const original = Reflect.get(nodeCultivationStorage, 'removeMethod')
       nodeCultivationStorage.removeMethod = () => { throw new Error('injected remove failure') }
       try {
         const denied = await invokeCultivation(command, 'ceo', workspace, 'revoke rollback-method')
         expect(denied.kind).toBe('error')
-        expect(String((denied as { text: string }).text)).toContain('记录已回滚')
+        expect((denied as { text: string }).text).toContain('记录已回滚')
       } finally {
         nodeCultivationStorage.removeMethod = original
       }
@@ -84,7 +84,7 @@ describe('/cultivation archive（2026-10-27 G8）', () => {
       expect(existsSync(join(workspace, '.dsh-company/cultivation/records-archive/20200101-000000-old1.md'))).toBe(true)
       expect(existsSync(join(records, '20200101-000000-old2.md'))).toBe(true)
       expect(existsSync(join(records, 'broken.md'))).toBe(true)
-      expect(String((outcome as { text: string }).text)).toContain('1 条坏记录未动')
+      expect((outcome as { text: string }).text).toContain('1 条坏记录未动')
     })
   })
 
@@ -122,12 +122,12 @@ describe('/cultivation check 对账（2026-10-27 R5）', () => {
       nodeCultivationStorage.removeMethod(methods, 'ceo', 'check-method')
       const missing = await invokeCultivation(command, 'ceo', workspace, 'check')
       expect(missing.kind).toBe('success')
-      expect(String((missing as { text: string }).text)).toContain('记录缺方法')
+      expect((missing as { text: string }).text).toContain('记录缺方法')
       expect(existsSync(join(methods, 'ceo/check-method/SKILL.md'))).toBe(false)
 
       nodeCultivationStorage.installMethod(methods, 'ceo', 'orphan-method', 'orphan body')
       const orphan = await invokeCultivation(command, 'ceo', workspace, 'check')
-      expect(String((orphan as { text: string }).text)).toContain('方法无本 workspace 记录')
+      expect((orphan as { text: string }).text).toContain('方法无本 workspace 记录')
       expect(existsSync(join(methods, 'ceo/orphan-method/SKILL.md'))).toBe(true)
     })
   })
@@ -161,7 +161,7 @@ describe('培养存储的降级边界（BUG-378/379）', () => {
       try {
         const outcome = await invokeCultivation(command, 'ceo', workspace, 'check')
         expect(outcome.kind).toBe('success')
-        expect(String((outcome as { text: string }).text)).toContain('1 条坏记录')
+        expect((outcome as { text: string }).text).toContain('1 条坏记录')
       } finally {
         chmodSync(join(records, '20261120-160000-locked.md'), 0o644)
       }

@@ -100,8 +100,8 @@ function normalizeRootSessionId(
   projectionsBySession?: SessionsSnapshotLike['projectionsBySession'],
 ): string | undefined {
   const visited = new Set<string>()
-  let currentId: string | undefined = id
-  while (currentId !== undefined && !visited.has(currentId)) {
+  let currentId: string = id
+  while (!visited.has(currentId)) {
     visited.add(currentId)
     const entry: SessionsSnapshotLike['byId'][string] = byId[currentId]
     if (entry === undefined) return currentId
@@ -158,7 +158,7 @@ function scanPlanFromSnapshot(
   const candidates = historyCandidates(snapshot.byId as Readonly<Record<string, CandidateSession>>, baseId, cap, excludedIds)
   const ids = !candidates.ok ? [baseId] : [...new Set([baseId, ...candidates.ids])]
   const subTargets = subagentHistoryTargets(
-    snapshot.byId as Readonly<Record<string, CandidateSession | undefined>>,
+    snapshot.byId,
     snapshot.projectionsBySession,
     ids,
     excludedIds,
@@ -191,11 +191,11 @@ function isPageVisible(): boolean {
 
 export type AttentionBadgeItem = Pick<AttentionItem, 'kind'> & { readonly jumpTo?: string | undefined }
 
-/** 创建可热替换底层源的注意力代理，供 `apply()` 早于 `sessions/remote.session` 注册槽位时绑定。 */
-export function createSwitchableAttentionObservable(
-  fallback: ObservableSnapshot<readonly AttentionBadgeItem[]>,
-): ObservableSnapshot<readonly AttentionBadgeItem[]> & {
-  readonly attach: (source: ObservableSnapshot<readonly AttentionBadgeItem[]>) => () => void
+/** 创建可热替换底层源的可观察对象代理，供插件 early boot 与 store 切换时使用。 */
+export function createSwitchableObservable<T>(
+  fallback: ObservableSnapshot<T>,
+): ObservableSnapshot<T> & {
+  readonly attach: (source: ObservableSnapshot<T>) => () => void
 } {
   let active = fallback
   let offActive: (() => void) | null = null
@@ -237,6 +237,15 @@ export function createSwitchableAttentionObservable(
   }
 }
 
+/** 创建可热替换底层源的注意力代理，供 `apply()` 早于 `sessions/remote.session` 注册槽位时绑定。 */
+export function createSwitchableAttentionObservable(
+  fallback: ObservableSnapshot<readonly AttentionBadgeItem[]>,
+): ObservableSnapshot<readonly AttentionBadgeItem[]> & {
+  readonly attach: (source: ObservableSnapshot<readonly AttentionBadgeItem[]>) => () => void
+} {
+  return createSwitchableObservable(fallback)
+}
+
 /** 创建合并活体与跨会话历史重建的注意力可观察对象。 */
 export function createMergedAttentionObservable(options: MergedAttentionSourceOptions): MergedAttentionHandle {
   const { attention, sessionsList, workspacesList, pageHistory } = options
@@ -262,9 +271,9 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     const baseId = pickBaseSessionId(snapshot.byId, excludedIds, snapshot.projectionsBySession)
     const baseCwd = baseId === undefined ? undefined : sessionCwdOf(snapshot.byId, baseId)
     return mergeAttention(attention.snapshot(), historical).filter((item) => {
-      if (item.kind === 'completion' || excludedIds.has(String(item.jumpTo))) return false
+      if (item.kind === 'completion' || excludedIds.has(item.jumpTo)) return false
       if (typeof baseCwd !== 'string') return true
-      const itemCwd = sessionCwdOf(snapshot.byId, String(item.jumpTo))
+      const itemCwd = sessionCwdOf(snapshot.byId, item.jumpTo)
       return typeof itemCwd !== 'string' || itemCwd === baseCwd
     })
   }
@@ -279,7 +288,11 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     for (const listener of Array.from(listeners)) listener()
   }
 
-  const runScan = (plan: { readonly targets: readonly HistoryTarget[]; readonly candidatesCapped: number; readonly candidatesTotal: number }): void => {
+  const runScan = (plan: {
+    readonly targets: readonly HistoryTarget[]
+    readonly candidatesCapped: number
+    readonly candidatesTotal: number
+  }): void => {
     controller?.abort()
     controller = null
     const { targets, candidatesCapped, candidatesTotal } = plan

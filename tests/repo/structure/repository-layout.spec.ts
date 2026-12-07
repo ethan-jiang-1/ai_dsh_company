@@ -9,7 +9,7 @@ beforeEach(() => {
   mkdirSync(scratch, { recursive: true })
   root = mkdtempSync(join(scratch, 'fixture-'))
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() =>{  rmSync(root, { recursive: true, force: true }) })
 const script = (name: string, text = '// 状态：常驻\n// 何时跑：fixture\n') => {
   const path = join(root, name)
   mkdirSync(join(path, '..'), { recursive: true })
@@ -35,9 +35,9 @@ describe('maintenance entry discovery', () => {
     expect(report.fixedPorts).toEqual(["probes/nested/bad-probe.mjs → '3099'"])
   })
 
-  it('accepts current and dated retired instruments without counting driver code', () => {
-    script('tools/export.mjs')
-    script('tools/archive/retired-probe.mjs', '// 状态：已耗（2026-10-07 fixture）\n// 何时跑：历史复验\n')
+  it('accepts current and dated retired instruments without counting driver code (supports .mjs and .ts)', () => {
+    script('tools/export.ts')
+    script('tools/archive/retired-probe.ts', '// 状态：已耗（2026-10-07 fixture）\n// 何时跑：历史复验\n')
     script('tools/drivers/private.mjs', '')
     const report = inspectScripts(root)
     expect(report.entries).toHaveLength(2)

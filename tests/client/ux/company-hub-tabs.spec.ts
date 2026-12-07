@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /** Wave W1 两合一集成页签（OpsHubTab / ArchiveHubTab）与 tab menu 扩展（CompanyTabMenuItems）单测。 */
 // 负例留证 2026-11-27：去掉 Hub 页签在 sidebar.fullscreen=true 时渲染的 [data-company-narrow-close] 收起按钮 ⇒ BUG-387 用例红；还原后绿。BUG-387
-// 负例留证 2026-11-27：浮窗仍显示收起侧栏按钮、SegmentedControl 缺配对 tabpanel 或 Archive 切子页销毁 DeliverablesTab ⇒ 浮窗关闭死点、悬空 aria-controls 与筛选状态丢失（BUG-403）；修复后绿。BUG-403
+// 负例留证 2026-11-27：浮窗仍显示收起侧栏按钮、SegmentedControl 缺配对 tabpanel 或 Archive 切子页销毁 DeliverablesTab ⇒ 浮窗关闭死点、
+// 悬空 aria-controls 与筛选状态丢失（BUG-403）；修复后绿。BUG-403
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
@@ -337,7 +338,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
       expect(host.querySelector(`#${targetId}`)?.getAttribute('role')).toBe('tabpanel')
     }
 
-    const archiveFilterBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
+    const archiveFilterBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['deliverables.filter.archive']))
     expect(archiveFilterBtn).toBeDefined()
     await act(async () => { archiveFilterBtn!.click() })
     expect(archiveFilterBtn!.getAttribute('aria-pressed')).toBe('true')
@@ -346,7 +347,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     await renderArchive()
     rt.store.select('archive', 'deliverables')
     await renderArchive()
-    const afterFilterBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['deliverables.filter.archive'])) as HTMLButtonElement | undefined
+    const afterFilterBtn = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(zh['deliverables.filter.archive']))
     expect(afterFilterBtn?.getAttribute('aria-pressed')).toBe('true')
     // 3. Visited ledger panel stays mounted (keepAliveVisited) and dual ArchiveHubTab mounts generate distinct DOM control IDs
     expect(host.querySelector('[data-company-tab-title="台账"]')).not.toBeNull()
@@ -550,7 +551,8 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-583 —— mergeExecutiveSeats / LiveMatterDesk 让过期 pulseSeats/rows 与 pulse.activeDelegations 压过权威 treeNodes(inactive+interrupted) ⇒ 中断子会话仍亮推进中+狂飙计时器且缺重派按钮；本用例红；权威对齐后绿。
+  // 负例留证 2026-12-07：BUG-583 —— mergeExecutiveSeats / LiveMatterDesk 让过期 pulseSeats/rows 与 pulse.activeDelegations 压过权威
+  // treeNodes(inactive+interrupted) ⇒ 中断子会话仍亮推进中+狂飙计时器且缺重派按钮；本用例红；权威对齐后绿。
   it('BUG-583：权威 treeNodes (inactive+interrupted) 覆盖过期 pulseSeats/rows 且 LiveMatterDesk 不再回退到过期 pulse.activeDelegations', async () => {
     const seats = mergeExecutiveSeats({
       rows: [
@@ -615,7 +617,8 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-585 —— mergeExecutiveSeats 循环 2 (pulseSeats) 与循环 3 (treeNodes) 未拦截 mode === 'external' ⇒ 外部子代理仍带 childSessionId 并暴露坏的「推门看看」按钮；本用例红；补齐 external 守卫后绿。
+  // 负例留证 2026-12-07：BUG-585 —— mergeExecutiveSeats 循环 2 (pulseSeats) 与循环 3 (treeNodes) 未拦截 mode === 'external' ⇒ 外部子代理仍带
+  // childSessionId 并暴露坏的「推门看看」按钮；本用例红；补齐 external 守卫后绿。
   it('BUG-585：mergeExecutiveSeats 全部三路来源均对 mode=external 置空 childSessionId 禁止暴露「推门看看」', () => {
     const fromPulse = mergeExecutiveSeats({
       rows: [],
@@ -636,7 +639,8 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     expect(fromPulse.find(s => s.id === 'ext-2')?.mode).toBe('unknown')
   })
 
-  // 负例留证 2026-12-07：BUG-596 —— LiveMatterDesk 仅消费 hubSection === 'board'|'dag' 而忽略 'attention' 与 'presence' 锚点定位 ⇒ Alt+Shift+2 与顶栏待拍板角标无法滚回卡点区（含已在 attention 时重复触发）；本用例红；补齐 opsRequestNonce 与卡点/席位区锚点滚动后绿。
+  // 负例留证 2026-12-07：BUG-596 —— LiveMatterDesk 仅消费 hubSection === 'board'|'dag' 而忽略 'attention' 与 'presence' 锚点定位 ⇒ Alt+Shift+2
+  // 与顶栏待拍板角标无法滚回卡点区（含已在 attention 时重复触发）；本用例红；补齐 opsRequestNonce 与卡点/席位区锚点滚动后绿。
   it('BUG-596：hubStore 选中 attention / presence 时 LiveMatterDesk 滚向对应锚点区，且重复选中同一区仍可再次定位', async () => {
     const rt = baseRuntime()
     const host = document.createElement('div')
@@ -706,7 +710,8 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-603 —— prefillPromptToMain 与 relayMentionToMain 在 switched===false 跳过重试或仅单次 50ms 盲等时本用例红；接回有界重试 deliverToLeadComposer 后绿。
+  // 负例留证 2026-12-07：BUG-603 —— prefillPromptToMain 与 relayMentionToMain 在 switched===false 跳过重试或仅单次 50ms 盲等时本用例红；
+  // 接回有界重试 deliverToLeadComposer 后绿。
   it('BUG-603：prefillPromptToMain 与 relayMentionToMain 在 switched===false（如从 HQ 切回 Lead）或 >50ms 冷挂载时仍重试写入主输入框', async () => {
     vi.useFakeTimers()
     try {
@@ -813,7 +818,8 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-622 —— 主视图停留在 subagent 会话时 LiveMatterDesk 与 ArchiveHubTab 直接按 props.sessionId 读 pulse 而非归回 leadSessionId ⇒ 丢失在途席位/计时且停止随 Lead 交付物重读红；改读 Lead 脉冲后绿。BUG-622
+  // 负例留证 2026-12-07：BUG-622 —— 主视图停留在 subagent 会话时 LiveMatterDesk 与 ArchiveHubTab 直接按 props.sessionId 读 pulse 而非归回 leadSessionId ⇒
+  // 丢失在途席位/计时且停止随 Lead 交付物重读红；改读 Lead 脉冲后绿。BUG-622
   it('BUG-622：主视图在 subagent 会话时 ArchiveHubTab（成品/台账）从 Lead 会话读取 companySessionPulse 触发重读', async () => {
     const rt = baseRuntime()
     let leadPresentedCount = 0
@@ -862,5 +868,17 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
       await act(async () => { root.unmount() })
       host.remove()
     }
+  })
+
+  it('createHubSubViewStore：consumeOpsFocus 仅在待滚动时清零并支持缺省 nonce 状态', async () => {
+    const { createHubSubViewStore } = await import('../../../packages/company-pack/src/client/tabs/hub-subview-store.ts')
+    const hubStore = createHubSubViewStore()
+    hubStore.consumeOpsFocus()
+    expect(hubStore.store.getSnapshot().opsFocusPending).toBe(false)
+    hubStore.store.set({ ops: 'presence', archive: 'deliverables' })
+    hubStore.select('ops', 'board')
+    expect(hubStore.store.getSnapshot()).toMatchObject({ ops: 'board', opsRequestNonce: 1, opsFocusPending: true })
+    hubStore.consumeOpsFocus()
+    expect(hubStore.store.getSnapshot().opsFocusPending).toBe(false)
   })
 })

@@ -46,4 +46,4 @@ Status: implemented
 
 - Host 与 Client 六维正交世界矩阵：[host-world-matrix.spec.ts](../../../tests/host/contract/host-world-matrix.spec.ts)（临时放行 `standard` 注入、`cd` 越界或去掉大小写归一均必红）与 [company-panel-contract-generator.spec.ts](../../../tests/client/company-panel-contract-generator.spec.ts)。
 - 客户端单一作用域缝与槽位包装：[scoped-store.spec.ts](../../../tests/client/data/scoped-store.spec.ts) 与 [company-slot-register.spec.ts](../../../tests/client/wiring/company-slot-register.spec.ts)（含 `InjectWithoutStaticT` `@ts-expect-error` 编译期反证与 `standard` 隔离守卫）。
-- 北极星度量与文档预算：`node checks/audit/escape-rate-audit.mjs --self-test`、[escape-ledger.spec.ts](../../../tests/tools/escape-ledger.spec.ts)、[audit-scripts.test.mjs](../../../tests/checks/audit-scripts.test.mjs) 及 `pnpm verify`。
+- 北极星度量与文档预算：`node checks/audit/escape-rate-audit.mjs --self-test`、[escape-ledger.spec.ts](../../../tests/tools/escape-ledger.spec.ts)、[audit-scripts.test.mjs](../../../tests/checks/audit-scripts.test.ts) 及 `pnpm verify`。

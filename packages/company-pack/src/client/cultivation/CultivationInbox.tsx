@@ -16,7 +16,12 @@ import {
 } from './cultivation-actions.ts'
 import { BODY_PREVIEW_LINES, type CultivationBoardState } from './use-cultivation-board.tsx'
 
-function recordKindLabel(record: CultivationRecord, roleLabel: (role: string) => string, readOnlyRole: boolean, copy: CultivationCopyTable): string {
+function recordKindLabel(
+  record: CultivationRecord,
+  roleLabel: (role: string) => string,
+  readOnlyRole: boolean,
+  copy: CultivationCopyTable,
+): string {
   if (record.kind === 'suggestion') return copy.inboxSuggestion(roleLabel(record.proposerRole))
   if (record.proposerKind === 'agent') return copy.inboxCorrectionAgent(roleLabel(record.proposerRole))
   return readOnlyRole ? copy.inboxCorrectionHumanReadOnly : copy.inboxCorrectionHuman
@@ -29,9 +34,9 @@ function recordKindLabel(record: CultivationRecord, roleLabel: (role: string) =>
 export function splitSourcePathAndNote(source: string): { readonly path: string; readonly note: string | null } {
   const match = /^(.*?)\s*([（(][^()（）]+[)）])$/.exec(source.trim())
   if (match === null) return { path: source, note: null }
-  const cleanPath = match[1]!.trim()
+  const cleanPath = match.slice(1, 2).join('').trim()
   if (cleanPath === '') return { path: source, note: null }
-  return { path: cleanPath, note: match[2]! }
+  return { path: cleanPath, note: match.slice(2, 3).join('') }
 }
 
 function recordProvenance(record: CultivationRecord, roleLabel: (role: string) => string, copy: CultivationCopyTable): string {
@@ -103,7 +108,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
       <strong>{inboxHeading}</strong>
       {(brokenRecords ?? []).length > 0 && (
         <div className="wk-meta">
-          {CULTIVATION_COPY.inboxBroken(brokenRecords!.length, joinList(brokenRecords ?? [], cultivationListSeparator(lang)))}
+          {CULTIVATION_COPY.inboxBroken((brokenRecords ?? []).length, joinList(brokenRecords ?? [], cultivationListSeparator(lang)))}
         </div>
       )}
       {(unexpandedRecords ?? 0) > 0 && (
@@ -148,7 +153,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                           return (
                             <span className="wk-meta wk-cultivation-source">
                               <span>
-                                {stamp === null ? '' : `${CULTIVATION_COPY.inboxStamp(String(stamp))} · `}
+                                {stamp === null ? '' : `${CULTIVATION_COPY.inboxStamp(stamp)} · `}
                                 {CULTIVATION_COPY.inboxSourcePrefix}
                               </span>
                               <PathLabel path={path} />
@@ -162,7 +167,7 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                             ? CULTIVATION_COPY.inboxSourceSession
                             : record.source !== '' ? CULTIVATION_COPY.inboxSourceRecorded(record.source) : CULTIVATION_COPY.inboxSourceMissing
                         const metaParts = [
-                          stamp === null ? '' : CULTIVATION_COPY.inboxStamp(String(stamp)),
+                          stamp === null ? '' : CULTIVATION_COPY.inboxStamp(stamp),
                           sourceText,
                         ].filter(part => part !== '')
                         if (metaParts.length === 0) return null
@@ -175,8 +180,9 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                       {record.contextProblem != null && (
                         <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</div>
                       )}
-                      {(record.contexts?.length ?? 0) > 0 && (() => {
-                        const background = record.contexts![0]!
+                      {(() => {
+                        const background = record.contexts?.[0]
+                        if (background === undefined) return null
                         const open = expandedContexts[record.id] === true
                         const openLabel = background.kind === 'session'
                           ? CULTIVATION_COPY.contextOpenSession

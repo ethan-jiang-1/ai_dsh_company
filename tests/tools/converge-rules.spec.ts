@@ -210,7 +210,9 @@ describe('converge-rules · 旗标解析（BUG-016 幽灵旗标）', () => {
   })
 
   it('无参 = 计划模式（dryRun false、无 slug）', () => {
-    expect(parseFlags([])).toEqual({ slug: undefined, dryRun: false, charterBackfill: undefined, allowNoJournal: false, allowOpenFindings: false })
+    expect(parseFlags([])).toEqual({
+      slug: undefined, dryRun: false, charterBackfill: undefined, allowNoJournal: false, allowOpenFindings: false,
+    })
   })
 })
 

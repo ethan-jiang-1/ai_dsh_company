@@ -105,7 +105,7 @@ export const ATTENTION_SUMMARY_MAX = 160
  * @returns 单行摘要。
  */
 export function attentionSummary(text: string, max = ATTENTION_SUMMARY_MAX): string {
-  const flat = String(text).replace(/\s+/g, ' ').trim()
+  const flat = text.replace(/\s+/g, ' ').trim()
   return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`
 }
 
@@ -440,8 +440,8 @@ export function questionListOf(argumentsText: string | undefined): readonly stri
 export function buildQuestionCopy(
   questions: readonly string[],
 ): { readonly what: string; readonly detail?: string; readonly whatToken?: AttentionWhatToken } {
-  if (questions.length === 0) return { what: '(question missing)', whatToken: { kind: 'question-missing' } }
-  const first = questions[0]!
+  const first = questions[0]
+  if (first === undefined) return { what: '(question missing)', whatToken: { kind: 'question-missing' } }
   if (questions.length === 1) {
     return { what: attentionSummary(first), detail: first }
   }
@@ -553,7 +553,7 @@ export interface AttentionBoundaries {
 export function hasBoundary(boundaries: AttentionBoundaries): boolean {
   return boundaries.eventsTruncated
     || boundaries.candidates === null
-    || (boundaries.candidates !== null && boundaries.candidates.capped > 0)
+    || boundaries.candidates.capped > 0
     || boundaries.asksCapped > 0
     || boundaries.window === 'some'
     || boundaries.failed > 0

@@ -39,6 +39,6 @@ Status: implemented
 
 ## 验证
 
-- 版本窗口与发布形状：`tests/repo/pack/pack-engines.spec.ts`、`tests/repo/release/shipped-shape.spec.ts`、`tests/client/presence/attention-history.spec.ts`、`tests/checks/gates-negative.test.mjs`。
+- 版本窗口与发布形状：`tests/repo/pack/pack-engines.spec.ts`、`tests/repo/release/shipped-shape.spec.ts`、`tests/client/presence/attention-history.spec.ts`、`tests/checks/gates-negative.test.ts`。
 - 全量门禁与回放：`checks/run-gates.mjs`、`checks/lanes/replay.e2e.mjs`。
 - 发布验包、真实全局通道与观察窗：`tools/release/release.mjs`、`checks/lanes/channel-matrix.entry.mjs`、`tools/dev/window.mjs`。

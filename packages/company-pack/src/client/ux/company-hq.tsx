@@ -35,6 +35,7 @@ import {
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { ASKS_CAP, attentionItemKey, mergeAttention, type LivePending } from '../../lib/presence/attention.ts'
 import type { StartupField } from '../../lib/startup/startup-settings.ts'
+import { asOptional } from '../../lib/shared/guards.ts'
 import { isRoleId, ROLE_IDS, type RoleId } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole, resolveSessionEffectiveCwd } from '../../lib/delegation/delegation-tree.ts'
 import type { CompanyKey } from '../locales.ts'
@@ -45,7 +46,6 @@ import {
   resolveAttentionOpenTarget,
   subagentHistoryTargets,
   type AttentionOpenTarget,
-  type CandidateSession,
   type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
@@ -87,7 +87,7 @@ import { DeliverablesTab, type DeliverablesTabProps } from '../tabs/Deliverables
 import { SegmentedTabPanels } from '../tabs/company-hub-tabs.tsx'
 import { LedgerTab, type LedgerTabProps } from '../tabs/LedgerTab.tsx'
 import { ATTENTION_KEYS, formatAttentionWhat } from '../tabs/AttentionTab.tsx'
-import { ROLE_MARK, readPresetFromSnapshot } from '../ui/RoleBadge.tsx'
+import { ROLE_MARK, RolePillContent, readPresetFromSnapshot } from '../ui/RoleBadge.tsx'
 
 export const COMPANY_HQ_PANEL_ID = 'dsh-company-pack/hq' as MainPanelId
 export const COMPANY_HQ_CULTIVATION_SLOT = 'company.hq.cultivation.conversation' as const
@@ -211,7 +211,10 @@ export interface CompanyHqInjected {
   readonly readCompanyDoc?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly readPolicyLines?: ((sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>) | undefined
   readonly contextSources: (sessionId: SessionId) => CultivationContextSources
-  readonly openContext: (sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
+  readonly openContext: (
+    sessionId: SessionId,
+    context: CultivationContext,
+  ) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly openWorkspaceFile?: ((sessionId: SessionId, path: string) => void) | undefined
   readonly openInlineCoaching?: ((request: InlineCoachingRequest) => void) | undefined
@@ -385,6 +388,22 @@ function pickPrimarySession<T extends { readonly id: SessionId; readonly retaine
   return pool[0]
 }
 
+function refSessionId(ref: { readonly sessionId?: SessionId }, fallback: SessionId): SessionId {
+  return ref.sessionId ?? fallback
+}
+
+function isSignalAborted(sig: { readonly aborted: boolean }): boolean {
+  return sig.aborted
+}
+
+function resolveOptionalHook<H>(hook: H | undefined, fallback: H): H {
+  return hook ?? fallback
+}
+
+function scrollSectionIntoView(el: { scrollIntoView?: (arg?: ScrollIntoViewOptions) => void } | null): void {
+  el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+}
+
 function HqCultivationWorkshop({
   mainSessionId,
   cwd,
@@ -426,7 +445,10 @@ function HqCultivationWorkshop({
   readonly cultivationActions: CultivationActionsFactory
   readonly followEvents: CultivationFollowEvents
   readonly contextSources: (sessionId: SessionId) => CultivationContextSources
-  readonly openContext: (sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
+  readonly openContext: (
+    sessionId: SessionId,
+    context: CultivationContext,
+  ) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
   readonly renderSlot: CompanyHqPageProps['renderSlot']
   readonly SessionProvider: SessionProviderComponent
   readonly isKnownCultivationSession: (id: SessionId) => boolean
@@ -479,8 +501,8 @@ function HqCultivationWorkshop({
   const key = mainSessionId !== undefined && workshopRoleId !== null
     ? workshopStorageKey(mainSessionId, workshopRoleId)
     : null
-  const startScopeKey = key ?? (mainSessionId === undefined ? undefined : String(mainSessionId))
-  const effectScopeKey = `${String(mainSessionId ?? '')}:${cwd ?? ''}:${String(workshopRoleId ?? '')}:${String(retryNonce)}`
+  const startScopeKey = key ?? mainSessionId
+  const effectScopeKey = `${String(mainSessionId ?? '')}:${cwd ?? ''}:${workshopRoleId ?? ''}:${String(retryNonce)}`
   const started = mainSessionId !== undefined && hasCwd && workshopRoleId !== null && startedSession === startScopeKey
   const rawStoredId = key === null ? null : safeStorageGet(key)
   const hasStoredKey = rawStoredId !== null && rawStoredId !== ''
@@ -508,11 +530,13 @@ function HqCultivationWorkshop({
   }, [mainSessionId, onSelectRole])
 
   useEffect(() => {
-    if (mainSessionId === undefined || !hasCwd || cwd === undefined || workshopRoleId === null || !shouldConnect) {
+    const targetCwd = cwd
+    if (mainSessionId === undefined || targetCwd === undefined || targetCwd.trim() === '' || workshopRoleId === null || !shouldConnect) {
       setWorkshop({ status: 'waiting' })
       return
     }
-    let cancelled = false
+    const cancelState = { cancelled: false }
+    const isCancelled = (): boolean => cancelState.cancelled
     let reference: SessionReference | undefined
     let releaseEmbedded: (() => void) | undefined
     const mountedRefs = mountedRefsRef.current
@@ -544,8 +568,8 @@ function HqCultivationWorkshop({
       const nextRef = sessions.retain(targetId, { source: 'companyCultivation' })
       reference = nextRef
       await nextRef.ready
-      if (cancelled) {
-        if (renameIfCreated) await renameWorkshopSession(nextRef.sessionId ?? targetId, nextRef)
+      if (isCancelled()) {
+        if (renameIfCreated) await renameWorkshopSession(refSessionId(nextRef, targetId), nextRef)
         releaseRef(nextRef)
         return
       }
@@ -553,7 +577,7 @@ function HqCultivationWorkshop({
       if (snap?.openState === 'error') {
         throw new Error(snap.openError?.message ?? 'Session failed to open')
       }
-      const readySessionId = nextRef.sessionId ?? targetId
+      const readySessionId = refSessionId(nextRef, targetId)
       // 在写入 ready 前同步登记内嵌会话，避免子组件首帧短暂露出顶层指挥带。
       releaseEmbedded = registerEmbeddedWorkshopSession(readySessionId)
       if (renameIfCreated) void renameWorkshopSession(readySessionId, nextRef)
@@ -582,7 +606,7 @@ function HqCultivationWorkshop({
           } catch {
             releaseRef(reference)
             // BUG-348：卸载/切换后 `ready` 才 reject 时不再清 key、更不新建会话。
-            if (cancelled) return
+            if (cancelState.cancelled) return
             // BUG-534：清掉 stale key 会把 hasStoredKey 翻 false，须先标记本轮已接管创建以免 re-render 自取消。
             setStartedSession(storageKey)
             safeStorageRemove(storageKey)
@@ -590,7 +614,7 @@ function HqCultivationWorkshop({
         }
       }
       const created = await sessions.create({
-        cwd,
+        cwd: targetCwd,
         agentPreset: workshopRoleId,
       })
       const hasManagerRename = typeof (sessions as { rename?: unknown }).rename === 'function'
@@ -602,26 +626,24 @@ function HqCultivationWorkshop({
         const orphanRef = sessions.retain(created, { source: 'companyCultivation' })
         try {
           await orphanRef.ready
-          await renameWorkshopSession(orphanRef.sessionId ?? created, orphanRef)
+          await renameWorkshopSession(refSessionId(orphanRef, created), orphanRef)
         } catch {
           /* intentional-fallback: 取消后清理重命名失败不阻断返回 */
         } finally {
           try { orphanRef.release() } catch { /* intentional-fallback: already released */ }
         }
       }
-      if (cancelled) {
+      if (isCancelled()) {
         // BUG-482 & BUG-484：创建期已取消时不写 localStorage 也不进当前登记表，但仍命名后释放，避免留下「未命名」根会话。
         await ensureOrphanNamed()
         return
       }
       if (hasManagerRename) void renameWorkshopSession(created)
-      let openSucceeded = false
       try {
         await open(created, !hasManagerRename)
-        openSucceeded = true
       } catch (error) {
         releaseRef(reference)
-        if (cancelled) {
+        if (isCancelled()) {
           if (!hasManagerRename) await ensureOrphanNamed()
           return
         }
@@ -629,24 +651,35 @@ function HqCultivationWorkshop({
         safeStorageRemove(storageKey)
         throw error
       }
-      if (cancelled || !openSucceeded) return
+      if (isCancelled()) return
       safeStorageSet(storageKey, String(created))
       onCultivationSessionCreated(created)
     }
 
     run().catch((error: unknown) => {
-      if (cancelled) return
+      if (isCancelled()) return
       setWorkshop({ status: 'error', message: error instanceof Error ? error.message : String(error) })
     })
 
     return () => {
-      cancelled = true
+      cancelState.cancelled = true
       releaseEmbedded?.()
       if (reference !== undefined && !mountedRefs.has(reference)) {
         releaseRef(reference)
       }
     }
-  }, [sessions, mainSessionId, hasCwd, cwd, workshopRoleId, shouldConnect, retryNonce, effectScopeKey, onCultivationSessionCreated, releaseWorkshopRefOnce])
+  }, [
+    sessions,
+    mainSessionId,
+    hasCwd,
+    cwd,
+    workshopRoleId,
+    shouldConnect,
+    retryNonce,
+    effectScopeKey,
+    onCultivationSessionCreated,
+    releaseWorkshopRefOnce,
+  ])
 
   return (
     <div className="wk-hq-cultivation-split">
@@ -664,10 +697,7 @@ function HqCultivationWorkshop({
                   data-hq-cultivation-role={roleId}
                   onClick={() => { pickRole(roleId) }}
                 >
-                  <span className="wk-hq-role-pill">
-                    <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
-                    <span>{roleText(roleId, 'short', t)}</span>
-                  </span>
+                  <RolePillContent roleId={roleId} t={t} />
                 </Pill>
               ))}
               {onEnactRule !== undefined ? (
@@ -767,9 +797,7 @@ function HqCultivationWorkshop({
           </div>
         ) : (
           <div className="wk-hq-cultivation-empty">
-            {workshopRoleId !== null ? (
-              <span className="wk-role-avatar" data-role={workshopRoleId}>{roleText(workshopRoleId, 'short', t)}</span>
-            ) : null}
+            <span className="wk-role-avatar" data-role={workshopRoleId}>{roleText(workshopRoleId, 'short', t)}</span>
             <div className="wk-hq-card-title">{t('hq.cultivationWorkshopTitle')}</div>
             <p className="wk-hq-subtitle">{t('hq.cultivationWorkshopHint')}</p>
             <Button size="sm" variant="primary" onClick={() => { setStartedSession(startScopeKey) }}>
@@ -821,8 +849,6 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const {
     t,
     useHqSection,
-    useCultivationRole = noopUseCultivationRole,
-    useHqFocus = noopUseHqFocus,
     useWorkspaces,
     useAttentionItems,
     selectSection,
@@ -860,6 +886,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     SessionProvider,
   } = props
 
+  const useCultivationRole = resolveOptionalHook(props.useCultivationRole, noopUseCultivationRole)
+  const useHqFocus = resolveOptionalHook(props.useHqFocus, noopUseHqFocus)
   const section = useHqSection(value => value)
   const requestedCultivationRole = useCultivationRole(value => value)
   const hqFocus = useHqFocus(value => value)
@@ -870,7 +898,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const byId = useSessions(state => state.byId)
   const projectionsBySession = useSessions(state => state.projectionsBySession)
   // BUG-563/621：归档只记父会话 id，仅真实子代理沿父链一起退出 HQ 的会话/角色/待办视图。
-  const expandedArchivedSet = useMemo(() => expandArchivedSessionIds(archivedSet, byId, projectionsBySession), [archivedSet, byId, projectionsBySession])
+  const expandedArchivedSet = useMemo(
+    () => expandArchivedSessionIds(archivedSet, byId, projectionsBySession),
+    [archivedSet, byId, projectionsBySession],
+  )
   const [createdCount, setCreatedCount] = useState(0)
   const [starterConflict, setStarterConflict] = useState<{
     readonly roleId: RoleId
@@ -883,7 +914,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const knownCultivationIdsKey = [...rawKnownCultivationIds].sort().join('\n')
   const knownCultivationIds = useMemo(
     () => new Set(knownCultivationIdsKey === '' ? [] : knownCultivationIdsKey.split('\n')),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- createdCount triggers re-sync when a new workshop session ID is created in-session
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- createdCount triggers re-sync when a new workshop session ID is created
     [knownCultivationIdsKey, createdCount],
   )
   useEffect(() => {
@@ -894,18 +925,20 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     () => sessionSummaryList({ byId, projectionsBySession }, expandedArchivedSet),
     [byId, projectionsBySession, expandedArchivedSet],
   )
+  const byIdValues = Object.values(byId) as ReadonlyArray<(typeof byId)[SessionId] | undefined>
   const activeMainRootId = useMemo(() => {
-    for (const row of Object.values(byId)) {
+    for (const row of byIdValues) {
       if (row === undefined) continue
-      if ((row.retainedBy?.mainView ?? 0) <= 0) continue
-      if (knownCultivationIds.has(String(row.id))) continue
-      const rootId = resolveRootSessionId(byId, String(row.id), projectionsBySession)
+      const retained: { readonly mainView?: number } | undefined = asOptional(row.retainedBy)
+      if ((retained?.mainView ?? 0) <= 0) continue
+      if (knownCultivationIds.has(row.id)) continue
+      const rootId = resolveRootSessionId(byId, row.id, projectionsBySession)
       if (rootId !== undefined) return rootId
     }
     return undefined
-  }, [byId, projectionsBySession, knownCultivationIds])
+  }, [byId, projectionsBySession, knownCultivationIds, byIdValues])
   const primarySession = pickPrimarySession(rawSummaryList, knownCultivationIds, pinnedSessionIdRef.current, activeMainRootId)
-  if (primarySession !== undefined && !knownCultivationIds.has(String(primarySession.id))) {
+  if (primarySession !== undefined && !knownCultivationIds.has(primarySession.id)) {
     pinnedSessionIdRef.current = primarySession.id
   }
   const primaryCwd = primarySession?.cwd
@@ -918,35 +951,36 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     }
     const target = strategySectionRef.current
     if (target === null) return
-    target.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    scrollSectionIntoView(target)
     clearHqFocus?.()
   }, [section, hqFocus?.nonce, hqFocus?.target, primarySession?.id, clearHqFocus])
   // BUG-547/565：HQ 已锚定 primarySession，其工作区必须随「以此角色开会」一起下发，
   // 否则主视图停在异盘时会新开在错误工作区；零工作区由 S3 守卫阻止清空主视图。
   const primaryWorkspaceId = useMemo(() => {
     if (primarySession === undefined) return undefined
-    const id = String(primarySession.id)
+    const id = primarySession.id
     const hit = workspaceItems.find(item => item.sessionIds?.some(sid => String(sid) === id))
     return typeof hit?.workspaceId === 'string' ? hit.workspaceId : undefined
   }, [workspaceItems, primarySession])
   // BUG-563：活体待办按 HQ 主会话工作区收口，异盘条目不进本盘 HQ（工作区未知时不做假过滤）。
   // 主会话缺席时用当前 mainView 会话的 cwd 兜底锚定；两者都无 = 工作区未知，fail-closed 不展示活体待办。
   const mainViewCwd = useMemo(() => {
-    for (const row of Object.values(byId)) {
+    for (const row of byIdValues) {
       if (row === undefined) continue
-      if ((row.retainedBy?.mainView ?? 0) <= 0) continue
-      const resolvedCwd = sessionCwdOf(byId, String(row.id))
+      const retained: { readonly mainView?: number } | undefined = asOptional(row.retainedBy)
+      if ((retained?.mainView ?? 0) <= 0) continue
+      const resolvedCwd = sessionCwdOf(byId, row.id)
       if (typeof resolvedCwd === 'string' && resolvedCwd !== '') return resolvedCwd
     }
     return undefined
-  }, [byId])
+  }, [byId, byIdValues])
   const scopedLivePendingItems = useMemo(
     () => filterLivePendingByWorkspace(livePendingItems, byId, primaryCwd ?? mainViewCwd),
     [livePendingItems, byId, primaryCwd, mainViewCwd],
   )
   const sessionList = useMemo(
     () => rawSummaryList.filter(item => (
-      !knownCultivationIds.has(String(item.id))
+      !knownCultivationIds.has(item.id)
       && (primaryCwd === undefined || item.cwd === undefined || item.cwd === primaryCwd)
     )),
     [rawSummaryList, knownCultivationIds, primaryCwd],
@@ -954,11 +988,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   const roleStatusMap = useMemo(() => {
     const status = new Map<RoleId, 'running' | 'active' | 'ready'>()
     for (const roleId of ROLE_IDS) status.set(roleId, 'ready')
-    for (const item of Object.values(byId)) {
-      if (item === undefined || expandedArchivedSet.has(String(item.id)) || knownCultivationIds.has(String(item.id))) continue
-      const isSubagent = isSubagentEntry(String(item.id), item, byId, projectionsBySession)
-      if (isSubagent && item.running !== true) continue
-      const effectiveCwd = isSubagent ? resolveSessionEffectiveCwd(String(item.id), byId) : item.cwd
+    for (const item of byIdValues) {
+      if (item === undefined || expandedArchivedSet.has(item.id) || knownCultivationIds.has(item.id)) continue
+      const isSubagent = isSubagentEntry(item.id, item, byId, projectionsBySession)
+      if (isSubagent && !item.running) continue
+      const effectiveCwd = isSubagent ? resolveSessionEffectiveCwd(item.id, byId) : item.cwd
       if (primaryCwd !== undefined) {
         if (isSubagent) {
           if (effectiveCwd !== primaryCwd) continue
@@ -966,15 +1000,15 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
           continue
         }
       }
-      const preset = resolveSessionDisplayRole(String(item.id), { byId, projectionsBySession })
-      if (typeof preset === 'string' && status.has(preset as RoleId)) {
-        const current = status.get(preset as RoleId)!
-        if (item.running) status.set(preset as RoleId, 'running')
-        else if (!isSubagent && current === 'ready') status.set(preset as RoleId, 'active')
+      const preset = resolveSessionDisplayRole(item.id, { byId, projectionsBySession })
+      if (typeof preset === 'string' && isRoleId(preset)) {
+        const current = status.get(preset) ?? 'ready'
+        if (item.running) status.set(preset, 'running')
+        else if (!isSubagent && current === 'ready') status.set(preset, 'active')
       }
     }
     return status
-  }, [byId, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
+  }, [byId, byIdValues, expandedArchivedSet, knownCultivationIds, primaryCwd, projectionsBySession])
   const [historyState, setHistoryState] = useState<PendingAcrossSessions>({
     items: [],
     asksCapped: 0,
@@ -1074,7 +1108,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
         scopeKey: charterScopeKey,
         charter: companyRes.ok ? parseCompanyCharter(companyRes.text) : null,
         policyLines: parsedPolicy.items,
-        policyFileTruncated: policyRes.ok && policyRes.eof === false,
+        policyFileTruncated: policyRes.ok && !policyRes.eof,
         policyItemsTruncated: policyRes.ok && parsedPolicy.truncated,
         loaded: true,
       })
@@ -1181,10 +1215,9 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [primaryId, selectCultivationRole])
   // BUG-409：把已订阅的主会话投影透传给 HQ 内嵌的 DeliverablesTab / LedgerTab，确保 companySessionPulse 失效刷新生效；
   // 同形支持上游 UseProjection 二参 selector 重载与按 key 回退（projectionsBySession → primarySession.projectionValues）。
-  const primaryLiveProjection = (primaryId === undefined
-    ? undefined
-    : projectionsBySession?.[primaryId]?.values) as Readonly<Record<string, unknown>> | undefined
-  const primarySummaryProjection = primarySession?.projectionValues as Readonly<Record<string, unknown>> | undefined
+  const projectionsOpt = projectionsBySession as Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> | undefined
+  const primaryLiveProjection = primaryId === undefined ? undefined : projectionsOpt?.[primaryId]?.values
+  const primarySummaryProjection = primarySession?.projectionValues
   const usePrimaryProjection = useCallback(
     <V = unknown, S = V>(key: string, selector?: (value: V) => S): V | S => {
       const raw = (primaryLiveProjection?.[key] ?? primarySummaryProjection?.[key]) as V
@@ -1199,22 +1232,30 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   }, [byId, projectionsBySession, expandedArchivedSet, knownCultivationIds])
   const historyScan = useMemo(() => {
     if (primaryId === undefined) return { targets: [] as readonly HistoryTarget[], idsKey: '', pulseKey: '', total: 0, capped: 0 }
-    const candidates = historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, String(primaryId), 20, excludedSessionIds)
-    const ids = [...new Set(candidates.ok ? [String(primaryId), ...candidates.ids] : [String(primaryId)])]
+    const candidates = historyCandidates(
+      byId,
+      primaryId,
+      20,
+      excludedSessionIds,
+    )
+    const ids = [...new Set(candidates.ok ? [primaryId, ...candidates.ids] : [primaryId])]
       .filter(id => !excludedSessionIds.has(id))
     const subTargets = subagentHistoryTargets(
-      byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
-      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+      byId,
+      projectionsBySession,
       ids,
       excludedSessionIds,
     )
     const targets: HistoryTarget[] = [...ids, ...subTargets]
     const targetIds = targets.map(target => (typeof target === 'string' ? target : target.id))
+    const liveProjections = projectionsBySession as
+      | Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
+      | undefined
     const pulseSig = targetIds.map((id) => {
       const pulse = readCompanyPulse(
         mergeSessionProjectionValues(
-          projectionsBySession?.[id as SessionId]?.values,
-          byId[id as SessionId]?.projectionValues as ProjectionBag | undefined,
+          liveProjections?.[id]?.values,
+          byId[id as SessionId]?.projectionValues,
         ),
       )
       return `${id}:${String(pulse?.revision ?? 0)}`
@@ -1243,10 +1284,10 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     const controller = new AbortController()
     void readPendingAcrossSessions(pageHistory, targets, controller.signal)
       .then((rebuilt) => {
-        if (!controller.signal.aborted) setHistoryState(rebuilt)
+        if (!isSignalAborted(controller.signal)) setHistoryState(rebuilt)
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
+        if (!isSignalAborted(controller.signal)) {
           setHistoryState({ items: [], asksCapped: 0, scanned: 0, failed: targets.length, window: 'none' })
         }
       })
@@ -1256,7 +1297,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
 
   const pendingItems = useMemo(
     () => mergeAttention(scopedLivePendingItems, historyState.items).filter(
-      item => item.kind !== 'completion' && !excludedSessionIds.has(String(item.jumpTo)),
+      item => item.kind !== 'completion' && !excludedSessionIds.has(item.jumpTo),
     ),
     [scopedLivePendingItems, historyState.items, excludedSessionIds],
   )
@@ -1268,6 +1309,11 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
     || historyState.asksCapped > 0
     || historyState.failed > 0
     || historyState.window === 'some'
+  const triggerCeoStarter = useCallback((prompt: string): void => {
+    const scopeOpts = primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId }
+    const status = startStarterMotion?.('ceo', prompt, scopeOpts)
+    if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...scopeOpts })
+  }, [primaryWorkspaceId, startStarterMotion])
   const onCultivationSessionCreated = useCallback(
     (createdId: SessionId) => {
       createdCultivationIdsRef.current.add(String(createdId))
@@ -1281,7 +1327,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
   )
   const viewerRole = useSessions((state) => {
     if (primarySession === undefined) return null
-    const raw = readPresetFromSnapshot(state as unknown as Parameters<typeof readPresetFromSnapshot>[0], primarySession.id)
+    const raw = readPresetFromSnapshot(state, primarySession.id)
       ?? (typeof primarySession.projectionValues?.agentPreset === 'string' ? primarySession.projectionValues.agentPreset : null)
     return typeof raw === 'string' && isRoleId(raw) ? raw : null
   })
@@ -1291,9 +1337,12 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
       readonly stage: ReturnType<typeof deriveCompanySessionStage>
     }> = []
     let hiddenCasual = 0
+    const liveProjections = projectionsBySession as
+      | Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
+      | undefined
     for (const item of sessionList) {
       if (item.blank === true) continue
-      const liveValues = projectionsBySession?.[item.id]?.values as Readonly<Record<string, unknown>> | undefined
+      const liveValues = liveProjections?.[item.id]?.values
       const summaryValues = item.projectionValues
       const values = summaryValues === undefined
         ? liveValues
@@ -1378,11 +1427,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               size="sm"
                               variant="outline"
                               data-hq-starter-launch={item.id}
-                              onClick={() => {
-                                const prompt = t(item.promptKey)
-                                const status = startStarterMotion?.('ceo', prompt, primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId })
-                                if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...(primaryWorkspaceId === undefined ? {} : { workspaceId: primaryWorkspaceId }) })
-                              }}
+                              onClick={() => { triggerCeoStarter(t(item.promptKey)) }}
                             >
                               {t('hq.startersLaunch')}
                             </Button>
@@ -1407,11 +1452,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               size="sm"
                               variant="primary"
                               data-hq-day0-ask-ceo=""
-                              onClick={() => {
-                                const prompt = t('hq.day0.askCeoPrompt')
-                                const status = startStarterMotion?.('ceo', prompt, primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId })
-                                if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...(primaryWorkspaceId === undefined ? {} : { workspaceId: primaryWorkspaceId }) })
-                              }}
+                              onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt')) }}
                             >
                               {t('hq.day0.askCeo')}
                             </Button>
@@ -1464,8 +1505,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     onClick={() => {
                                       openSession(resolveAttentionOpenTarget(
                                         item,
-                                        byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
-                                        projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+                                        byId,
+                                        projectionsBySession,
                                         primaryId,
                                       ))
                                     }}
@@ -1494,7 +1535,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                           ) : (
                             <div className="wk-hq-list">
                               {formalSessionEntries.entries.map(({ item, stage }) => {
-                                const presetRaw = projectionsBySession?.[item.id]?.values.agentPreset ?? item.projectionValues?.agentPreset
+                                const presetRaw = projectionsOpt?.[item.id]?.values?.agentPreset ?? item.projectionValues?.agentPreset
                                 const rolePreset = typeof presetRaw === 'string' && presetRaw in ROLE_MARK ? presetRaw : null
                                 // BUG-410：严格对齐上游 SessionSummary（title 为持久化标题，displayTitle 兜底目录名/sessionId）与 tree.ts
                                 const wsLabel = workspaceLabelOf(item.cwd)
@@ -1570,7 +1611,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                                     </div>
                                   </div>
                                 </div>
-                                <p className="wk-hq-exec-charter">{t(`roleProfile.${roleId}.charter` as CompanyKey)}</p>
+                                <p className="wk-hq-exec-charter">{t(`roleProfile.${roleId}.charter`)}</p>
                                 <div className="wk-hq-exec-actions">
                                   <Button
                                     size="sm"
@@ -1740,11 +1781,7 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                               size="sm"
                               variant="ghost"
                               data-hq-ask-ceo-charter=""
-                              onClick={() => {
-                                const prompt = t('hq.day0.askCeoPrompt')
-                                const status = startStarterMotion?.('ceo', prompt, primaryWorkspaceId === undefined ? undefined : { workspaceId: primaryWorkspaceId })
-                                if (status === 'draft-blocked') setStarterConflict({ roleId: 'ceo', prompt, ...(primaryWorkspaceId === undefined ? {} : { workspaceId: primaryWorkspaceId }) })
-                              }}
+                              onClick={() => { triggerCeoStarter(t('hq.day0.askCeoPrompt')) }}
                             >
                               {t('hq.charter.askCeoUpdate')}
                             </Button>
@@ -1966,8 +2003,8 @@ export function CompanyHqPage(props: CompanyHqPageProps): ReactNode {
                       mainSessionId={primarySession?.id}
                       cwd={primarySession?.cwd}
                       viewerRole={viewerRole}
-                      byId={byId as never}
-                      projectionsBySession={projectionsBySession as never}
+                      byId={byId}
+                      projectionsBySession={projectionsBySession}
                       archivedSet={expandedArchivedSet}
                       requestedRole={requestedCultivationRole}
                       onSelectRole={selectCultivationRole}

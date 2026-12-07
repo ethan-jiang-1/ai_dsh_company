@@ -22,7 +22,7 @@ import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { asSessionPageFace, type AttentionOpenTarget } from '../presence/attention-history.ts'
 import type { AttentionRegistry } from '../wiring/attention-registry.ts'
-import { makeContextWiring, type ContextWiringScoped } from '../wiring/context-wiring.ts'
+import { makeContextWiring } from '../wiring/context-wiring.ts'
 import { archivedSessionIdsFromContext, pickCompanySessionTarget, resolveRootSessionId } from '../data/workspace-text.ts'
 import { openOnSessionSurface } from '../wiring/sidebar-right-guard.ts'
 import { createCompanyToastSource, type CompanyToastSource } from './company-toast.tsx'
@@ -82,7 +82,9 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
   const toastSource = deps.toastSource ?? createCompanyToastSource()
   const hqSectionStore = createHqSectionStore()
   const attentionObservable = asAttentionObservable(deps.attention)
-  let openPanelImpl: ((section?: HqSection, options?: { readonly cultivationRole?: RoleId; readonly focus?: HqFocusTarget }) => void) | undefined
+  let openPanelImpl: (
+    (section?: HqSection, options?: { readonly cultivationRole?: RoleId; readonly focus?: HqFocusTarget }) => void
+  ) | undefined
 
   ctx.inject(
     ['slots', 'layout', 'sessions', 'uiWorkspace', 'remote.session', 'remote.workspaceFiles', 'remote.commands', 'sidebarRight'],
@@ -104,7 +106,14 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       }
       scoped.effect(() => cleanup)
       const currentLanguage = (): 'zh' | 'en' => (t('meta.language') === 'en' ? 'en' : 'zh')
-      const { leadOf, follow, cultivationFiles, cultivationActions, rawFollow, readWorkspaceText } = createCompanyDataPlane(scoped, { language: currentLanguage })
+      const {
+        leadOf,
+        follow,
+        cultivationFiles,
+        cultivationActions,
+        rawFollow,
+        readWorkspaceText,
+      } = createCompanyDataPlane(scoped, { language: currentLanguage })
       const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
       const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
       const readCompanyDoc = readWorkspaceText(WORKSPACE_TEXT_PATHS.company, CHARTER_READ_LIMIT)
@@ -117,13 +126,13 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
       const workspaceItemsOf = (carrier: unknown): readonly unknown[] | undefined => {
         const face = carrier as {
           readonly get?: (name: string) => {
-            readonly list?: { readonly getSnapshot?: () => { readonly items?: readonly unknown[] } }
+            readonly list?: { readonly getSnapshot?: () => { readonly items?: readonly unknown[] } | undefined }
           } | undefined
         }
-        return face.get?.('workspaces')?.list?.getSnapshot?.()?.items
+        return typeof face.get === 'function' ? face.get('workspaces')?.list?.getSnapshot?.()?.items : undefined
       }
       const contextWiring = makeContextWiring(
-        scoped as unknown as ContextWiringScoped,
+        scoped,
         leadOf,
         rawFollow,
         readCatalog,
@@ -194,7 +203,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
                 return
               }
               scoped.layout.selectPanel(null)
-              void scoped.uiWorkspace.startSession(
+              scoped.uiWorkspace.startSession(
                 workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
                 { agentPreset: roleId },
               )
@@ -203,10 +212,10 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
               // BUG-547/565：优先 HQ 解析出的主会话，零会话时不得先关 HQ 再静默超时。
               const archived = archivedSessionIdsFromContext(ctx)
               const snapshot = scoped.sessions.list.getSnapshot()
-              const targetSessionId = (sessionId ?? pickCompanySessionTarget(
+              const targetSessionId = sessionId ?? pickCompanySessionTarget(
                 snapshot,
                 { archivedSessionIds: [...archived] },
-              )?.id) as SessionId | undefined
+              )?.id
               if (targetSessionId === undefined) {
                 toastSource.notify(t('toast.roleProfileNeedSession'))
                 return
@@ -222,9 +231,12 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
             ) => {
               // BUG-567：`whenDraftExists:'replace'` 会静默覆盖未发送草稿；先读草稿，非空则交回 HQ 确认。
               if (options?.force !== true) {
-                const target = Object.values(scoped.sessions.list.getSnapshot().byId).find(
-                  s => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0,
-                )
+                const target = (
+                  Object.values(scoped.sessions.list.getSnapshot().byId) as ReadonlyArray<{
+                    readonly id: SessionId
+                    readonly retainedBy?: { readonly mainView?: number }
+                  } | undefined>
+                ).find(s => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0)
                 const binding = target === undefined ? undefined : scoped.sessions.binding(target.id)
                 const draft = binding?.ctx.get('conversation')?.input.for(binding.ctx).state.getSnapshot().draft
                 if (typeof draft === 'string' && draft.trim() !== '') return 'draft-blocked' as const
@@ -237,7 +249,7 @@ export function registerWaveS3Ux(ctx: ClientContext, deps: WaveS3Deps): WaveS3Ha
                 return 'no-workspace' as const
               }
               scoped.layout.selectPanel(null)
-              void scoped.uiWorkspace.startSession(
+              scoped.uiWorkspace.startSession(
                 options?.workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
                 { agentPreset: roleId, prompt, whenDraftExists: 'replace' },
               )

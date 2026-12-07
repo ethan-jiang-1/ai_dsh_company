@@ -8,7 +8,8 @@
 import { describe, expect, it } from 'vitest'
 import { decidedAtLabel, timeParts } from '../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts'
 
-// 负例留证 2026-11-22：把面板改回直接渲染 record.decidedAt（裸 ISO）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed；改回 decidedAtLabel 后 27/27 绿。BUG-300
+// 负例留证 2026-11-22：把面板改回直接渲染 record.decidedAt（裸 ISO）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed；
+// 改回 decidedAtLabel 后 27/27 绿。BUG-300
 describe('decidedAtLabel（BUG-300）', () => {
   const now = Date.parse('2026-11-21T20:00:00.000Z')
 

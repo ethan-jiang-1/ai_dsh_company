@@ -93,9 +93,11 @@ describe('streamAttention · 完成通知', () => {
     const items = streamAttention([
       toolCallEvent('skill', '{"name":"chairing"}', 900),
       toolCallEvent(PRESENT_TOOL_NAME, '{"title":"支持 SLA 承诺页","slug":"support-sla-page"}', 1_000),
+      { ...toolCallEvent(PRESENT_TOOL_NAME, '{"title":"已编排 Seq 交付"}', 1_100), seq: 11 },
     ], 'lead-1', 'CEO')
-    expect(items).toHaveLength(1)
+    expect(items).toHaveLength(2)
     expect(items[0]).toMatchObject({ kind: 'completion', who: 'CEO', whatToken: { kind: 'completion', label: '支持 SLA 承诺页' }, jumpTo: 'lead-1' })
+    expect(items[1]).toMatchObject({ kind: 'completion', eventKey: 11, whatToken: { kind: 'completion', label: '已编排 Seq 交付' } })
     expect(formatAttentionWhat(items[0]!, zhT)).toBe('交付完成：支持 SLA 承诺页')
     expect(formatAttentionWhat(items[0]!, enT)).toBe('Delivered: 支持 SLA 承诺页')
   })
@@ -267,7 +269,8 @@ describe('attentionSummary · 摘要边界（BUG-295）', () => {
 
 // 身份 ≠ 摘要（BUG-299）：两条**不同 id** 的挂起审批，哪怕理由一字不差，也必须显示两条——
 // 少一条 = 一次审批被藏起来。同一 id 的 live+history 仍只一条（不能反向重复）。
-// 负例留证 2026-11-22：把 attentionItemKey 改回 kind+jumpTo+what 后 `vitest run tests/client/wiring/attention.spec.ts` 1 failed（两条同摘要审批塌成一条）；还原后 27/27 绿。BUG-299
+// 负例留证 2026-11-22：把 attentionItemKey 改回 kind+jumpTo+what 后 `vitest run tests/client/wiring/attention.spec.ts` 1
+// failed（两条同摘要审批塌成一条）；还原后 27/27 绿。BUG-299
 describe('mergeAttention · 按身份去重（BUG-299）', () => {
   const asked = (id: string, time: number, reason: string) => ({
     type: 'approval/asked' as const, time, data: { id, toolName: 'request_signoff', reason },
@@ -337,7 +340,8 @@ describe('pendingApprovals：上限与计数（BUG-320）', () => {
 // 答案以真实 DSH v4 事件落盘（BUG-319 / BUG-432）：tool/result.data.message.toolCallId（排除 pending: true / TOOL_OUTCOME_UNKNOWN）
 // 与 user/message(source.kind === 'user-question-reply')。
 // 负例留证 2026-11-23：`pendingAsks` 只返回审批后 `vitest run tests/client/wiring/attention.spec.ts` 4 failed（未答问询不出现）。BUG-319
-// 负例留证 2026-12-04：pendingQuestions 若读不存在的 data.callId 或影子事件 user-questions/answered ⇒ 真实 DSH v4 已答问询永久滞留待办（BUG-432）；pendingApprovals 若不在 turn/end 清算 ⇒ 崩溃恢复后永久卡死（BUG-436）。BUG-432 BUG-436
+// 负例留证 2026-12-04：pendingQuestions 若读不存在的 data.callId 或影子事件 user-questions/answered ⇒ 真实 DSH v4 已答问询永久滞留待办（BUG-432）；
+// pendingApprovals 若不在 turn/end 清算 ⇒ 崩溃恢复后永久卡死（BUG-436）。BUG-432 BUG-436
 describe('pendingAsk/重建问询（BUG-319 / BUG-432 / BUG-436）', () => {
   const call = (callId: string, question: string, time: number) => ({
     type: 'tool/call' as const, time, data: { callId, name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question }] }) },
@@ -496,7 +500,8 @@ describe('mergeAttention · 跨源问询去重（BUG-325）', () => {
 
 // 多问题（BUG-331）：一次 ask_user_question 带 N 个问题 ⇒ 一条条目 + 「共 N 个问题」，detail 放全部。
 // 负例留证 2026-11-23：只读第一个问题后 `vitest run tests/client/wiring/attention.spec.ts` 1 failed（缺「共 N 个问题」）。BUG-331
-// 负例留证 2026-11-27：pendingQuestions 遇到不匹配的 user-question-reply 时若不按精确 callId 对账会错消它条问询（原 BUG-401 的 user-questions/answered 已被 BUG-432 对齐真实 DSH v4 事件替换）；精确对账后绿。BUG-401
+// 负例留证 2026-11-27：pendingQuestions 遇到不匹配的 user-question-reply 时若不按精确 callId 对账会错消它条问询（原 BUG-401 的 user-questions/answered 已被
+// BUG-432 对齐真实 DSH v4 事件替换）；精确对账后绿。BUG-401
 describe('pendingQuestions · 多问题请求（BUG-331）', () => {
   const call = (argumentsText: string) => ({ type: 'tool/call' as const, time: 1000, data: { callId: 'c1', name: 'ask_user_question', arguments: argumentsText } })
 
@@ -584,7 +589,8 @@ describe('attention 事件身份（BUG-359）', () => {
   })
 })
 
-// 负例留证 2026-11-27：去掉 approvalFromPayload/pendingApprovals 的 callId 透传或 mergeAttention 跨源 callId/预算消重 ⇒ BUG-388 用例红（live+history 叠成 2 条）；还原后绿。BUG-388
+// 负例留证 2026-11-27：去掉 approvalFromPayload/pendingApprovals 的 callId 透传或 mergeAttention 跨源 callId/预算消重 ⇒ BUG-388 用例红（live+history 叠成
+// 2 条）；还原后绿。BUG-388
 describe('跨源无 id 审批消重（BUG-388）', () => {
   it('live approval/request 缺 id 但带 callId 时，与历史 approval/asked 1:1 消重只留 1 条', () => {
     const live = [{

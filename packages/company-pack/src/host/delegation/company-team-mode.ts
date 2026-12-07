@@ -109,8 +109,9 @@ export function registerCompanyTeamMode(ctx: Context): void {
     onFn?.call(
       scope,
       'agent/created',
-      async (payload: AgentCreatedPayload) => {
-        const agent = payload?.agent
+      async (payload: AgentCreatedPayload | undefined) => {
+        if (payload === undefined) return
+        const agent = payload.agent
         if (agent === undefined) return
         // 对齐 vendor `agent-team/src/index.ts`：仅 startup 阶段且非 subagent 的根会话可自动开 Team。
         if (payload.source !== 'startup') return

@@ -208,6 +208,8 @@ function mentionsBasename(text, basenameText) {
  * archived 目标豁免（冻结层不回写，由新 Note 单侧承载）。
  * 判据是**启发式**：经 `mdast` 提取 `link`/`linkReference`（兼容带 title、尖括号、query 与引用式定义，屏蔽围栏/行内代码）；
  * 只认所在结构行显式含「取代」且非否定/被动；整词匹配；同目标去重。返回 `{file, line, target}`。
+ * @param {Array<{ file: string, text: string }>} notes
+ * @returns {Array<{ file: string, line: number, target: string }>}
  */
 export function supersessionBacklinks(notes) {
   const byFile = new Map(notes.map(n => [posixPath(n.file), n]))

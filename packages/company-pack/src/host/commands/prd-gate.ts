@@ -88,15 +88,19 @@ function inspectLexicalDeliverablePath(path: string, cwd: string | undefined): D
   const mentionsDeliverables = rawCompanyIndex !== -1 && (rawNonEmpty[rawCompanyIndex + 1] ?? '').toLowerCase() === 'deliverables'
   const rawSlugHint = mentionsDeliverables ? (rawNonEmpty[rawCompanyIndex + 2] ?? 'deliverables') : 'deliverables'
 
-  if (!isAbs && cwd === undefined) {
+  let combined: string
+  if (isAbs) {
+    combined = normPath
+  } else if (cwd === undefined) {
     return mentionsDeliverables ? { kind: 'missing-cwd' } : { kind: 'non-deliverable' }
+  } else {
+    combined = `${cwd.replaceAll('\\', '/').replace(/\/+$/, '')}/${normPath}`
   }
-  const combined = isAbs ? normPath : `${cwd!.replaceAll('\\', '/').replace(/\/+$/, '')}/${normPath}`
   const rootMatch = /^(\/|[A-Za-z]:\/)/.exec(combined)
   if (rootMatch === null) {
     return mentionsDeliverables ? { kind: 'missing-cwd' } : { kind: 'non-deliverable' }
   }
-  const rootPrefix = rootMatch[1] ?? ''
+  const rootPrefix = rootMatch[0]
   const rawParts = combined.slice(rootPrefix.length).split('/')
   const companyIndex = rawParts.findIndex(part => part.toLowerCase() === '.dsh-company')
   if (companyIndex === -1) return { kind: 'non-deliverable' }
@@ -189,7 +193,10 @@ function inspectDeliverablePath(path: string, cwd: string | undefined): Delivera
 }
 
 /** 从呈现路径里解出 `<workspace>/.dsh-company/deliverables/<slug>`；不是公司的成品路径 → undefined。 */
-export function deliverableOf(path: string, cwd: string | undefined): { readonly slug: string; readonly dir: string; readonly companyRoot: string } | undefined {
+export function deliverableOf(
+  path: string,
+  cwd: string | undefined,
+): { readonly slug: string; readonly dir: string; readonly companyRoot: string } | undefined {
   const inspected = inspectDeliverablePath(path, cwd)
   if (inspected.kind !== 'target') return undefined
   return { slug: inspected.slug, dir: inspected.dir, companyRoot: inspected.companyRoot }
@@ -214,7 +221,10 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
   const emit = (trace: Omit<PresentGateTrace, 'durationMs'>): void => {
     deps.onTrace?.({ ...trace, durationMs: Math.max(0, Date.now() - startedAt) })
   }
-  const deny = (decision: PreToolDecision, meta: { readonly slug?: string; readonly reason?: string; readonly errorsCount?: number }): PreToolDecision => {
+  const deny = (
+    decision: PreToolDecision,
+    meta: { readonly slug?: string; readonly reason?: string; readonly errorsCount?: number },
+  ): PreToolDecision => {
     emit({
       outcome: 'deny',
       ...(meta.slug === undefined ? {} : { slug: meta.slug }),
@@ -283,9 +293,9 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
         deliveryErrors.push(loaded.message)
       } else {
         const checked = validateDeliveryRules(loaded.rules, rel => deps.readFile(target.companyRoot, join(base, rel)))
-        if (checked.unsafePaths.length > 0) {
-          const bad = checked.unsafePaths[0]!
-          return deny(denyShape(target.slug, bad.file, bad.reason), { slug: target.slug, reason: 'unsafe-delivery-file', errorsCount: 1 })
+        const badPath = checked.unsafePaths[0]
+        if (badPath !== undefined) {
+          return deny(denyShape(target.slug, badPath.file, badPath.reason), { slug: target.slug, reason: 'unsafe-delivery-file', errorsCount: 1 })
         }
         if (!checked.ok) deliveryErrors.push(...formatDeliveryProblems(checked.problems))
       }

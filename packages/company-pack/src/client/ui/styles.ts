@@ -3368,6 +3368,6 @@ export function installStyles(): () => void {
   style.dataset.companyPack = 'styles'
   style.textContent = CSS
   document.head.append(style)
-  return () => style.remove()
+  return () => { style.remove() }
 }
 

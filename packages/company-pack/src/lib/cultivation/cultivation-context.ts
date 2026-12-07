@@ -96,10 +96,9 @@ const COMMAND_KEYS = ['v', 'mode', 'targetRole', 'items'] as const
 const REF_KEYS = ['kind', 'ref', 'turn', 'parentSessionId', 'mode', 'label', 'role'] as const
 const CONTEXT_KEYS = ['kind', 'ref', 'parentSessionId', 'mode', 'role', 'title', 'subtitle', 'at', 'turn', 'excerpt', 'truncated'] as const
 const SESSION_REF_RE = /^[A-Za-z0-9._:-]+$/u
-// oxlint-disable-next-line eslint/no-control-regex -- 控制字符是清洗对象：这条正则的用途就是拒绝它们
 const CONTROL_RE = /[\u0000-\u001f\u007f]/u
 const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
-const BASE64URL_LOOKUP = new Map([...BASE64URL_ALPHABET].map((char, index) => [char, index]))
+const BASE64URL_LOOKUP = new Map(BASE64URL_ALPHABET.split('').map((char, index) => [char, index]))
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
 
@@ -108,7 +107,11 @@ type PickText = (zh: string, en: string) => string
 
 const pickerOf = (lang: ContextLang = 'zh'): PickText => (lang === 'en' ? (_zh, en) => en : zh => zh)
 
-const codePoints = (text: string): number => [...text].length
+const codePoints = (text: string): number => Array.from(text).length
+
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
 
 function onlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
   return Object.keys(value).every(key => allowed.includes(key))
@@ -140,8 +143,9 @@ function isSafeRelativePath(ref: string): boolean {
 /** `ref` 的路径/标识安全判据（host 仍要另验：会话能读、成品在目录里）。 */
 export function isSafeContextRef(kind: CultivationContextKind, ref: string): boolean {
   if (typeof ref !== 'string' || ref === '' || codePoints(ref) > CONTEXT_REF_MAX_CHARS) return false
-  if (kind === 'session') return SESSION_REF_RE.test(ref)
-  if (kind === 'deliverable') return isSafeRelativePath(ref)
+  const k: string = kind
+  if (k === 'session') return SESSION_REF_RE.test(ref)
+  if (k === 'deliverable') return isSafeRelativePath(ref)
   return false
 }
 
@@ -161,12 +165,12 @@ function refProblem(value: unknown, t: PickText): string | null {
   if (value.label !== undefined) {
     const problem = optionalTextProblem(value.label, 'label', CONTEXT_LABEL_MAX_CHARS, t)
     if (problem !== null) return problem
-    if (CONTROL_RE.test(String(value.label))) return t('label 不能含控制字符', 'label must not contain control characters')
+    if (typeof value.label === 'string' && CONTROL_RE.test(value.label)) return t('label 不能含控制字符', 'label must not contain control characters')
   }
   if (value.role !== undefined) {
     const problem = optionalTextProblem(value.role, 'role', CONTEXT_ROLE_MAX_CHARS, t)
     if (problem !== null) return problem
-    if (CONTROL_RE.test(String(value.role))) return t('role 不能含控制字符', 'role must not contain control characters')
+    if (typeof value.role === 'string' && CONTROL_RE.test(value.role)) return t('role 不能含控制字符', 'role must not contain control characters')
   }
   const hasParent = value.parentSessionId !== undefined
   const hasMode = value.mode !== undefined
@@ -192,7 +196,7 @@ function commandProblem(value: unknown, t: PickText): string | null {
   } else if (typeof value.targetRole !== 'string' || !(CULTIVATION_ROLES as readonly string[]).includes(value.targetRole)) {
     return t('suggest 的 targetRole 须在名册', 'suggest targetRole must be on the roster')
   }
-  if (!Array.isArray(value.items)) return t('items 必须是数组', 'items must be an array')
+  if (!isUnknownArray(value.items)) return t('items 必须是数组', 'items must be an array')
   if (value.items.length !== 1) return t('背景只能带一段（v1）', 'only one context block is supported (v1)')
   const item = value.items[0]
   if (!isRecord(item) || !onlyKeys(item, REF_KEYS)) return t('背景引用含未知字段', 'context reference contains unknown fields')
@@ -352,7 +356,7 @@ const SECRET_PATTERNS: readonly { readonly labelZh: string; readonly labelEn: st
   { labelZh: 'GitHub token', labelEn: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
   { labelZh: 'Slack token', labelEn: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
   { labelZh: 'sk- token', labelEn: 'sk- token', re: /\bsk-[A-Za-z0-9_-]{16,}\b/ },
-  { labelZh: 'Bearer token', labelEn: 'Bearer token', re: /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i },
+  { labelZh: 'Bearer token', labelEn: 'Bearer token', re: /\bBearer\s+[a-z0-9._-]{20,}\b/i },
   { labelZh: 'password/secret 赋值', labelEn: 'password/secret assignment', re: /\b(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*[^\s]{8,}/i },
 ]
 

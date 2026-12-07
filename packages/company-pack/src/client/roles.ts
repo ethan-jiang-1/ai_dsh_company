@@ -11,7 +11,7 @@ export type RoleField = 'label' | 'full' | 'short' | 'delegation'
 
 /** role id + 字段 → 字典 key。 */
 export function roleKey(role: RoleId, field: RoleField): CompanyKey {
-  return `roles.${role}.${field}` as CompanyKey
+  return `roles.${role}.${field}`
 }
 
 /**

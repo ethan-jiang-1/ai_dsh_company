@@ -208,7 +208,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
       expect(badToken.text).not.toMatch(cjk)
 
       const noQuery = await invokeCultivation(
-        cultivationRegistrations({} as never, undefined, workspace, undefined, undefined, undefined, en).command,
+        cultivationRegistrations({}, undefined, workspace, undefined, undefined, undefined, en).command,
         'ceo', workspace, `correct --context=${tokenOf({ kind: 'session', ref: 'session-1' })} Expect ::`,
       )
       expect(noQuery.kind).toBe('error')
@@ -292,7 +292,8 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
     })
   })
 
-  // 负例留证 2026-12-04：BUG-498 & BUG-499 —— readSessionContext 从未释放 observeSession 返回的 Symbol.dispose 租约，readDeliverableContext 在 slug 缺且 label 全空白时产出空 title "" 污染落盘 ⇒ 以下两用例红；finally 释放 + 空白回退后绿。
+  // 负例留证 2026-12-04：BUG-498 & BUG-499 —— readSessionContext 从未释放 observeSession 返回的 Symbol.dispose 租约，
+  // readDeliverableContext 在 slug 缺且 label 全空白时产出空 title "" 污染落盘 ⇒ 以下两用例红；finally 释放 + 空白回退后绿。
   it('BUG-498：readSessionContext 在成功与各类提前返回路径均释放 observeSession 的 Symbol.dispose 租约', async () => {
     await withCultivationWorkspace(async (workspace) => {
       let activeLeases = 0
@@ -329,6 +330,18 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
       expect(badRes.kind).toBe('error')
       expect(activeLeases).toBe(0)
       expect(totalDisposed).toBe(2)
+
+      const noSnapshotsRes = await invokeCultivation(
+        cultivationRegistrations({}, {
+          observeSession: async (sessionId: string) => ({
+            header: { id: sessionId },
+            events,
+          }),
+        }).command,
+        'ceo', workspace,
+        `correct --context=${tokenOf({ kind: 'session', ref: 's-notitle' })} 默认轮次标题 ::`,
+      )
+      expect(noSnapshotsRes.kind).toBe('success')
     })
   })
 

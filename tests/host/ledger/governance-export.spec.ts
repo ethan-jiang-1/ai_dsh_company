@@ -27,7 +27,7 @@ function make(): { home: string; ws: string; cleanup: () => void } {
   mkdirSync(join(home, 'company/methods/ceo/m1'), { recursive: true })
   mkdirSync(ws, { recursive: true })
   writeFileSync(join(home, 'company/methods/ceo/m1/SKILL.md'), '# method\n')
-  return { home, ws, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+  return { home, ws, cleanup: () =>{  rmSync(root, { recursive: true, force: true }) } }
 }
 
 describe('governance export', () => {
@@ -80,7 +80,7 @@ describe('导出目录替换的回滚', () => {
       renameSync(from, to)
     }
     try {
-      expect(() => swapDirWithBackup(staging, target, { rename })).toThrow('rename boom')
+      expect(() =>{  swapDirWithBackup(staging, target, { rename }) }).toThrow('rename boom')
       expect(readFileSync(join(target, 'old.md'), 'utf8')).toBe('old')
       expect(existsSync(join(root, 'exports.bak-'))).toBe(false)
     } finally { rmSync(root, { recursive: true, force: true }) }

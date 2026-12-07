@@ -36,7 +36,11 @@ export interface CompanyTabRegistrationData {
     readonly parentId?: string | null | undefined
     readonly mode?: string | null | undefined
   }) => Promise<void>
-  readonly openMemberAside?: (sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void
+  readonly openMemberAside?: (
+    sessionId: SessionId,
+    memberId: string,
+    target?: { readonly parentId?: string | null; readonly mode?: string | null },
+  ) => void
   readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
   readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined
   readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
@@ -149,7 +153,13 @@ export function registerCompanyTabs(scoped: CompanyTabContext, data: CompanyTabR
       kind: tab.kind,
       priority: 'extension',
       title: () => copyOf(tab.face).label,
-      guide: [{ id: tab.id, order: tab.order, title: () => copyOf(tab.face).label, description: () => copyOf(tab.face).description, icon: face.Icon }],
+      guide: [{
+        id: tab.id,
+        order: tab.order,
+        title: () => copyOf(tab.face).label,
+        description: () => copyOf(tab.face).description,
+        icon: face.Icon,
+      }],
     }), `company-pack: ${tab.kind} tab type`)
   }
 

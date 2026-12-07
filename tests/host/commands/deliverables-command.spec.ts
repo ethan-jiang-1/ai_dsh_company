@@ -23,7 +23,9 @@ afterEach(async () => {
 })
 
 function mount(options = {}) {
-  type Def = { handler: (input: { readonly rawInput: string; readonly agent?: unknown }) => Promise<{ readonly kind: string; readonly text: string }> }
+  type Def = {
+    handler: (input: { readonly rawInput: string; readonly agent?: unknown }) => Promise<{ readonly kind: string; readonly text: string }>
+  }
   let definition: Def | undefined
   const ctx = new Context()
   disposers.push(() => ctx.fiber.dispose())
@@ -155,7 +157,8 @@ describe('registerDeliverablesCommand', () => {
     expect(result.text).toContain('2 条坏形状被跳过')
   })
 
-  // 负例留证 2026-12-04：若 commandWorkspace 仍优先 boot workspace 且 deliverables-command 忽略 agent.session.header.cwd ⇒ 次工作区会话跑 /req /prd /delivery /deliverables 全落回 boot 盘，BUG-465 红；会话 cwd 优先且按 targetWorkspace 取 store 后绿。BUG-465
+  // 负例留证 2026-12-04：若 commandWorkspace 仍优先 boot workspace 且 deliverables-command 忽略 agent.session.header.cwd ⇒ 次工作区会话跑 /req /prd
+  // /delivery /deliverables 全落回 boot 盘，BUG-465 红；会话 cwd 优先且按 targetWorkspace 取 store 后绿。BUG-465
   it('BUG-465：commandWorkspace 优先会话安全 cwd，/deliverables 针对次工作区落账与重生成目录', async () => {
     expect(commandWorkspace('/ws-boot', { session: { header: { cwd: '/ws-secondary' } } })).toBe('/ws-secondary')
     expect(commandWorkspace('/ws-boot', { session: { header: { cwd: '/' } } })).toBe('/ws-boot')
@@ -203,5 +206,9 @@ describe('registerDeliverablesCommand', () => {
     const result = await definition.handler({ rawInput: 'audit .dsh-company/deliverables/m1/final.md true' })
     expect(result.kind).toBe('error')
     expect(result.text).toContain('EACCES')
+
+    const { definition: okDef } = mount()
+    expect((await okDef.handler({ rawInput: 'bad' })).kind).toBe('error')
+    expect((await okDef.handler({ rawInput: 'audit \t true' })).kind).toBe('error')
   })
 })

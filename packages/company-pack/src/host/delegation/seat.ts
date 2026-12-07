@@ -31,7 +31,7 @@ export const TEAM_SURFACE_TOOLS: ReadonlySet<string> = new Set([
 ])
 
 interface AgentTeamsLike {
-  isEnabled?(agent: unknown): boolean
+  isEnabled?(agent: unknown): unknown
 }
 
 interface SubagentsRootLike {

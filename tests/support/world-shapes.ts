@@ -154,7 +154,7 @@ export function outsideSnapshot(world: World): readonly string[] {
   const walk = (dir: string, base: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const rel = base === '' ? entry.name : `${base}/${entry.name}`
     const path = join(dir, entry.name)
-    const relPath = `${rel}`
+    const relPath = rel
     if (entry.isSymbolicLink()) return [`${relPath}->${readlinkSync(path)}`]
     if (entry.isDirectory()) return [`${relPath}/`, ...walk(path, relPath)]
     return [`${relPath}=${readFileSync(path, 'utf8')}`]

@@ -1,6 +1,6 @@
 /**
  * 结构行扫描的 tools 孪生（BUG-381）：跳过 frontmatter / 代码围栏 / HTML 注释，
- * 只让真正的字段行参与 `meta.md` 解析。语义与 `packages/company-pack/src/lib/docs/markdown-shape-core.js`
+ * 只让真正的字段行参与 `meta.md` 解析。语义与 `packages/company-pack/src/lib/docs/markdown-shape-core.ts`
  * 对齐（围栏/块注释/行内注释/孤立 `---`），由 `tests/tools/markdown-lines-parity.spec.ts` 对拍防漂。
  * 为什么不直接用 `tools/lib/core/repo-markdown.mjs` 的 AST 版：它对块注释内联开启/行内注释文本的
  * 结构与 core 不同（盲审实测），会再次制造 host/tools 判据分叉。

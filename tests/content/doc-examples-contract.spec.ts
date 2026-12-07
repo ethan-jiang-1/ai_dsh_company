@@ -15,7 +15,8 @@
 //    parses cleanly through real production parsers with valid field names.
 //
 // Does NOT prove: LLM adherence to handbook instructions (covered by `behavior-eval.entry.mjs`).
-// 负例留证 2026-12-05：将 `content/AGENTS.md` 中 `write \`productType\` in \`.dsh-company/deliverables/<slug>/meta.md\`` 改回 `write \`type\``（复现 BUG-519）⇒ 本 spec 毫秒级报红；还原后绿。BUG-519
+// 负例留证 2026-12-05：将 `content/AGENTS.md` 中 `write \`productType\` in \`.dsh-company/deliverables/<slug>/meta.md\`` 改回 `write
+// \`type\``（复现 BUG-519）⇒ 本 spec 毫秒级报红；还原后绿。BUG-519
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -183,7 +184,7 @@ describe('Doc-as-Test: shipped content handbook, templates, and fenced examples 
               failures.push(`${rel}:${String(block.line)} json fence did not parse to an object/array`)
             }
           } catch (error) {
-            failures.push(`${rel}:${String(block.line)} invalid JSON fence: ${String((error as Error).message)}`)
+            failures.push(`${rel}:${String(block.line)} invalid JSON fence: ${(error as Error).message}`)
           }
           continue
         }

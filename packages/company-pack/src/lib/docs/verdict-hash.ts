@@ -17,18 +17,17 @@ export interface SplitVerdictResult {
 
 /** Normalize verdict body text by stripping trailing whitespace (excluding trailing EOF newlines). */
 export function normalizeVerdictBody(text: string): string {
-  return String(text ?? '').replace(/\s+$/u, '')
+  return text.replace(/\s+$/u, '')
 }
 
 /** Parse verdict file into header line index, fields, and verbatim body text after header. */
 export function splitVerdictText(text: string): SplitVerdictResult {
-  const source = String(text ?? '')
-  const lines = source.split('\n')
+  const lines = text.split('\n')
   const index = lines.findIndex(line => HEADER_RE.test(line.trim()))
-  if (index < 0) {
+  const header = index >= 0 ? lines[index] : undefined
+  if (header === undefined) {
     throw new Error('Missing quality-loop header comment line (`<!-- quality-loop: ... body-sha256=... -->`).')
   }
-  const header = lines[index]!
   const match = HEADER_RE.exec(header.trim())
   const fields: Record<string, string> = {}
   if (match?.[1] !== undefined) {

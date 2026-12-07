@@ -110,7 +110,10 @@ export function parsePrdHeader(text: string): { readonly layer?: string; readonl
  * 从 Markdown 中取第一个 ```json 代码块（MRD 的机器可读头；旧 PRD 也走这里）。
  * 先屏蔽 HTML 注释：注释里的账本是「停用」的，不能被当成定义（BUG-173）。
  */
-export function extractJsonBlock(text: string, tr: Tr = ZH_ONLY): { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string } {
+export function extractJsonBlock(
+  text: string,
+  tr: Tr = ZH_ONLY,
+): { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string } {
   // 只认**顶层**围栏块：示例围栏（markdown 块里嵌 json 块）不会被当成账本（BUG-176）；
   // 注释里的围栏在结构扫描里已经不算围栏，天然被排除。
   const block = scanDocumentDetailed(text).fences.find(fence => /^json\b/i.test(fence.info.trim()))
@@ -268,7 +271,6 @@ function coerceLegacyPrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: PrdD
         errors.push(tr(`${acWhere}.id 与父 REQ 编号不一致（${acId} vs ${id}）`, `${acWhere}.id does not match the parent REQ number (${acId} vs ${id})`))
       }
       if (acId !== undefined && given !== undefined && when !== undefined && then !== undefined) {
-        // oxlint-disable-next-line unicorn/no-thenable -- `then` 是 AC 的给定字段名（Given/When/Then 与模板、/prd check 同源），不是 thenable
         acceptance.push({ id: acId, given, when, then })
       }
     }
@@ -289,9 +291,13 @@ function coerceLegacyPrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: PrdD
     if (id !== undefined && title !== undefined && userStory !== undefined && slice !== undefined
       && (type === 'functional' || type === 'non-functional' || type === 'constraint')
       && (priority === 'P0' || priority === 'P1' || priority === 'P2')
-      && (statusValue === 'draft' || statusValue === 'ready' || statusValue === 'in-dev' || statusValue === 'accepted' || statusValue === 'deferred' || statusValue === 'withdrawn')
-      && (verification === 'test' || verification === 'demo' || verification === 'review')) {
-      requirements.push({ id, title, type, priority, status: statusValue, source, slice, userStory, acceptance, dependsOn, verification, openQuestions, changeLog })
+    && (statusValue === 'draft' || statusValue === 'ready' || statusValue === 'in-dev'
+      || statusValue === 'accepted' || statusValue === 'deferred' || statusValue === 'withdrawn')
+    && (verification === 'test' || verification === 'demo' || verification === 'review')) {
+      requirements.push({
+        id, title, type, priority, status: statusValue, source, slice,
+        userStory, acceptance, dependsOn, verification, openQuestions, changeLog,
+      })
     }
   }
   if (requirements.length === 0) errors.push(tr('PRD 至少要有一条需求（无需求 = 没定义产品）', 'PRD needs at least one requirement (no requirements = no product defined)'))
@@ -458,7 +464,6 @@ function readRequirementFields(id: string, body: readonly string[], errors: stri
         const nextAc = skipBlank(cursor)
         const acHead = /^\s{2}-\s+(AC-\d{3}-\d+)\s*$/.exec(body[nextAc] ?? '')
         if (acHead === null) break
-        // oxlint-disable-next-line unicorn/no-thenable -- `then` 是 AC 的给定字段名（Given/When/Then），不是 thenable
         const ac = { id: acHead[1] ?? '', given: '', when: '', then: '' }
         let inner = nextAc + 1
         while (inner < body.length) {
@@ -582,7 +587,10 @@ export function parsePrdHeadings(text: string, tr: Tr = ZH_ONLY): { readonly doc
 }
 
 /** 按 `definition` 头分派：headings（新）/ json-ledger（旧，只读兼容）。入口归一化平台差异（BUG-152）。 */
-export function parsePrdDocument(text: string, tr: Tr = ZH_ONLY): { readonly doc?: PrdDoc; readonly errors: string[]; readonly form?: PrdForm } {
+export function parsePrdDocument(
+  text: string,
+  tr: Tr = ZH_ONLY,
+): { readonly doc?: PrdDoc; readonly errors: string[]; readonly form?: PrdForm } {
   const normalized = normalizeDocument(text)
   const scan = scanDocumentDetailed(normalized)
   if (scan.unclosedCommentLine !== undefined) {

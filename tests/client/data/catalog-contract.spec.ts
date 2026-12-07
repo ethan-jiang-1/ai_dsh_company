@@ -111,7 +111,7 @@ describe('成品目录契约（生成器 ↔ 页签 parser 共钉一份夹具）
   })
 
   it('结果词表全覆盖：META_RESULTS 的每个值都有色调，未知值才落 outline', () => {
-    for (const value of META_RESULTS as string[]) expect(resultTone(value), value).not.toBe('outline')
+    for (const value of META_RESULTS) expect(resultTone(value), value).not.toBe('outline')
     expect(resultTone('未知值')).toBe('outline')
   })
 

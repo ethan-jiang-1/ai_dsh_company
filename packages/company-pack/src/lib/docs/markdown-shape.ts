@@ -1,7 +1,7 @@
 /**
  * Markdown 文档形状的公开类型面（2026-11-14，单状态机收口）。
  *
- * 实现唯一家 = `markdown-shape-core.js`（门禁与 TS 共用）；本文件只导出类型与带类型的函数，
+ * 实现唯一家 = `markdown-shape-core.ts`（门禁与 TS 共用）；本文件只导出类型与带类型的函数，
  * 不再复制扫描状态机。改判据时改 core，TS/门禁同时生效。
  */
 import {
@@ -11,7 +11,7 @@ import {
   sectionRange as sectionRangeCore,
   sectionStructuralText as sectionStructuralTextCore,
   splitTableRow as splitCore,
-} from './markdown-shape-core.js'
+} from './markdown-shape-core.ts'
 
 export interface DocumentLine {
   /** 去掉 HTML 注释片段后的可见文本；围栏内的行保留原文。 */

@@ -38,18 +38,18 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| `doc-budget`（`pnpm verify`） | 文档指针 | 真树向 `docs/guides/orient.md`（迁移前原路径）追加 380 字单行 → `FAIL doc-budget: … 单行正文 380 字符超上限 350`；还原 → PASS；另有 `tests/checks/gates-negative.test.mjs` 字节超限/空置 >20%/缺失/表格豁免 6 条用例 |
-| `layout-block`（`pnpm verify`） | 文档指针 | 真树将 `CLAUDE.md` 软链改为普通文件 → `FAIL layout-block: CLAUDE.md 不是符号链接`；还原 → PASS；`tests/checks/gates-negative.test.mjs` 另测 `.claude/skills` 缺失/目标不符/死路径/无布局节（ 防空转） |
+| `doc-budget`（`pnpm verify`） | 文档指针 | 真树向 `docs/guides/orient.md`（迁移前原路径）追加 380 字单行 → `FAIL doc-budget: … 单行正文 380 字符超上限 350`；还原 → PASS；另有 `tests/checks/gates-negative.test.ts` 字节超限/空置 >20%/缺失/表格豁免 6 条用例 |
+| `layout-block`（`pnpm verify`） | 文档指针 | 真树将 `CLAUDE.md` 软链改为普通文件 → `FAIL layout-block: CLAUDE.md 不是符号链接`；还原 → PASS；`tests/checks/gates-negative.test.ts` 另测 `.claude/skills` 缺失/目标不符/死路径/无布局节（ 防空转） |
 | `doc-taxonomy`（`pnpm verify`） | 文档指针 | 真树新建 `docs/contracts/zz-sub/deep.md` 与分区子 README 探针 → `FAIL doc-taxonomy: 超过最大深度 2 …；分区目录禁止子 README.md`；删除 → PASS |
 | `script-index`（`pnpm verify`） | 文档指针 | 真树篡改 `docs/reference/package-catalog.generated.md` → `FAIL script-index: docs/reference/package-catalog.generated.md 与 packages/company-pack 源码不一致`；还原 → PASS |
 | `command-refs`（`pnpm verify`） | 文档指针 | 真树删除 `docs/reference/commands.md` 中 `gen:catalog` 行 → `FAIL command-refs: package.json 脚本未登记在 docs/reference/commands.md：gen:catalog`；还原 → PASS |
-| `dev-product-parity`（`pnpm test:checks`） | 文档指针 | `tests/checks/gates-negative.test.mjs` 夹具省略 `docs/guides/orient.md` → `FAIL dev-product-parity: 退役词校验目标缺失：docs/guides/orient.md`（杜绝 `existsSync` 静默跳过） |
+| `dev-product-parity`（`pnpm test:checks`） | 文档指针 | `tests/checks/gates-negative.test.ts` 夹具省略 `docs/guides/orient.md` → `FAIL dev-product-parity: 退役词校验目标缺失：docs/guides/orient.md`（杜绝 `existsSync` 静默跳过） |
 | 单元 + 变异 + 全量回归 | 纯逻辑 / 配置组合 / 文档指针 | `pnpm verify` 全绿（`gate-wiring`）；`pnpm test:checks` 11/全绿；`pnpm test` 全量通过；`pnpm typecheck` / `pnpm lint` / `pnpm dup` / `pnpm coverage:ratchet`（242 文件 PASS）/ `pnpm notes:audit --strict` 均 0 硬项；`vendor/dsh` 零改动 |
 | 独立盲审与 4 场景盲测 | 文档指针 | 独立只读子代理 Fresh-Agent 4 场景盲测 **4/全绿**（S1 1–2 跳、S2 1 跳、S3 1–2 跳、S4 1–2 跳，零断链）；`policy §P5` 独立只读盲审经三轮收敛（首轮 4 项、二轮 3 项 Blocker 全部逐条修复），**三轮独立盲审 `PASS (0 Blocker)`** |
 
 ## 未覆盖轴
 
-- [covered] `docs/` 16 文件骨架、软链、字节预算、自动目录新鲜度、命令双向对齐与 `dev-product-parity` 缺失 fail-closed → [`tests/checks/gates-negative.test.mjs`](../../../tests/checks/gates-negative.test.mjs)
+- [covered] `docs/` 16 文件骨架、软链、字节预算、自动目录新鲜度、命令双向对齐与 `dev-product-parity` 缺失 fail-closed → [`tests/checks/gates-negative.test.ts`](../../../tests/checks/gates-negative.test.ts)
 - [covered] `package-catalog` 扫描与渲染分支及覆盖率棘轮 → [`tests/tools/package-catalog.spec.ts`](../../../tests/tools/package-catalog.spec.ts)
 - [environment-gap] 真模型认证档 `entry-probe`（需 `DEEPSEEK_API_KEY` 与真实 Web 会话）→ [`checks/lanes/entry-probe.entry.mjs`](../../../checks/lanes/entry-probe.entry.mjs)
 - [policy] `vendor/dsh/` 上游子模块内容保持只读零改动（本轮不涉及升 pin）→ [`docs/contracts/release.md`](../../../docs/contracts/release.md)

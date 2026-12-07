@@ -346,7 +346,9 @@ export function writeBundleManifest(
   if (plan.action === 'create' && existsSync(plan.path)) return { created: false, skipped: true, upgraded: false }
   const stalePath = plan.legacyPath ?? plan.previousVersionPath
   if (plan.action === 'upgrade' && stalePath !== undefined && existsSync(plan.path)) {
-    try { renameSync(plan.path, stalePath) } catch { /* intentional-fallback: backup rename is best-effort; atomic write proceeds safely */ }
+    try {
+      renameSync(plan.path, stalePath)
+    } catch { /* intentional-fallback: backup rename is best-effort; atomic write proceeds safely */ }
   }
   writeCompanyAtomic(workspace, BUNDLE_MANIFEST_REL, `${JSON.stringify(plan.manifest, null, 2)}\n`)
   writeIdentityBackup(plan.backupPath, plan.manifest)

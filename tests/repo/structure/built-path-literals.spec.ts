@@ -99,9 +99,9 @@ describe('构建产物路径字面量（live 文本面）', () => {
     expect(files.some(file => file.endsWith('.ts')), 'tests/ 与 src 的 .ts 注释同样是活指针载体').toBe(true)
   })
 
-  it('源码候选包含 `.js`（合法 `.js` 产物不被假红，2026-11-16 二轮，BUG-198）', () => {
+  it('源码候选兼容 `.js` 产物映射（`lib/types/.../*.js` 对到现行 `.ts` 源码，BUG-198）', () => {
     expect(sourceCandidates('packages/company-pack/lib/types/lib/docs/markdown-shape-core.js'))
-      .toContain('packages/company-pack/src/lib/docs/markdown-shape-core.js')
+      .toContain('packages/company-pack/src/lib/docs/markdown-shape-core.ts')
   })
 
   it('扫描面非空（判据没有对象 = 通过是假的）', () => {

@@ -350,7 +350,8 @@ describe('host catalog', () => {
     expect(auditRelPath(root, '/tmp/elsewhere/final.md').warning).toBeDefined()
   })
 
-  // 负例留证 2026-12-05：BUG-530 —— auditRelPath 对 companyHome 与 rawPath 未做盘根 canonicalPath 对账 ⇒ 工作区路径含 symlink 别名（如 macOS /tmp vs /private/tmp）时双向误拒，本用例红；仅对盘根前缀 canonicalPath 对账后绿。BUG-530
+  // 负例留证 2026-12-05：BUG-530 —— auditRelPath 对 companyHome 与 rawPath 未做盘根 canonicalPath 对账 ⇒ 工作区路径含 symlink 别名（如 macOS /tmp vs
+  // /private/tmp）时双向误拒，本用例红；仅对盘根前缀 canonicalPath 对账后绿。BUG-530
   it('BUG-530：auditRelPath 在 symlink 别名工作区根（如 /tmp vs /private/tmp）下双向接受合法 final.md', async () => {
     const { symlinkSync, realpathSync } = await import('node:fs')
     const realWs = workspace()

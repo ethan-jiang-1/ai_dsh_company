@@ -8,8 +8,7 @@
  * spec——agent 照着注释跑 `pnpm test <path>` 只会得到「No test files found」。
  *
  * 判据（机械、窄）：每个 live 载体面里的 `tests/` 下 `*.spec.ts` 字面量必须在盘上是普通文件。
- *   ① `packages/company-pack/src/**` 源码（`.ts/.tsx/.js/.mjs`；2026-11-16 二轮补 `.js`——
- *      `markdown-shape-core.js` 是产品源码，注释同样是活指针）；
+ *   ① `packages/company-pack/src/**` 源码（`.ts/.tsx`；原 `markdown-shape-core.js` 已收敛为严格可擦除 `.ts`），
  *   ② `notes/implemented/**`（BUG-188/189）：决策记忆是**活文档**，事实落点必须现行；
  *      普通文本与反引号命令都扫（BUG-189 正是纯文本）；
  *   ③ `checks/audit/**` 的注释（BUG-190）；
@@ -42,8 +41,8 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 // （BUG-425 收口时实测：Note 里指 vendor 的 `…/plugin-manager/tests/tools.spec.ts` 曾被截成 `tests/tools.spec.ts` 判死不存）。
 const TEST_PATH = /(?<![/\w.])tests\/[A-Za-z0-9_./-]+\.spec\.ts/g
 
-/** 源码面后缀：`.js` 是包内手写运行时源码（markdown-shape-core），不是构建产物。 */
-const SOURCE_SUFFIXES = ['.ts', '.tsx', '.js', '.mjs']
+/** 源码面后缀：收口为纯 `.ts` / `.tsx`（含原 markdown-shape-core）。 */
+const SOURCE_SUFFIXES = ['.ts', '.tsx']
 
 /** live 载体面（每个元素 = 一个「agent 会照着读」的目录 + 可读文本后缀）。 */
 const FACES = [
@@ -118,8 +117,8 @@ describe('live 指针：tests/*.spec.ts 字面量必须现行', () => {
     expect(stalePointers('checks/audit', ['.mjs']), '审计脚本注释里的测试路径要能直接跑（2026-11-15 candidate-scan 实例）').toEqual([])
   })
 
-  it('源码面扫到 `.js` 源码（2026-11-16 二轮；markdown-shape-core 是产品源码，BUG-194）', () => {
-    expect(filesUnder('packages/company-pack/src', SOURCE_SUFFIXES)).toContain('packages/company-pack/src/lib/docs/markdown-shape-core.js')
+  it('源码面扫到可擦除 TS 源码（markdown-shape-core.ts 已收口，BUG-194）', () => {
+    expect(filesUnder('packages/company-pack/src', SOURCE_SUFFIXES)).toContain('packages/company-pack/src/lib/docs/markdown-shape-core.ts')
   })
 
   it('随包 presets 与 `.agents/skills` 在扫描面内（2026-11-16 二轮，BUG-195）', () => {

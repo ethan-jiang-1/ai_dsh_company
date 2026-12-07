@@ -81,8 +81,8 @@ describe('安装手册模板（renderInstallManual）', () => {
 
   // 负例留证 2026-12-07：BUG-578 —— README.shipped.md/README.md 缺 Node >=24.9.0 或手册残留已退役 Team 名册 / Custom plugin markets 时红；对齐 0.2.2 后绿。
   it('BUG-578：随包 README 与根 README 显式声明 engines.node，手册零残留已退役 Team 名册与旧市场英文名', () => {
-    const pack = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8'))
-    const nodeReq = pack.engines.node as string
+    const pack = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8')) as { engines: { node: string } }
+    const nodeReq = pack.engines.node
     const shippedReadme = readFileSync(join(ROOT, 'packages/company-pack/README.shipped.md'), 'utf8')
     const packReadme = readFileSync(join(ROOT, 'packages/company-pack/README.md'), 'utf8')
     const rootReadme = readFileSync(join(ROOT, 'README.md'), 'utf8')

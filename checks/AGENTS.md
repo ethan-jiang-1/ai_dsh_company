@@ -18,7 +18,7 @@
 1. **禁止手搓裸 Markdown / YAML 正则**：解析 frontmatter、标题节、GFM 表格或 Cordis YAML 必须复用 `tools/lib/core/repo-markdown.mjs` 与 `tools/lib/core/markdown-links.mjs`（`company-root-carriers` 静态门强守）。
 2. **必须自述头注**：所有脚本顶部须写 `// 状态：常驻`（或 `已耗`）与 `// 何时跑：...`（`script-status`、`script-triggers` 门禁强守）；默认端口一律 `--port 0`（`script-port` 门禁强守）。
 3. **禁止空转假绿**：每个门禁必须对“扫描对象为 0”做 fail-closed 断言，防止路径改名后门禁 `×0` 静默通过。
-4. **真树红 → 还原 → 绿反证**：任何新增或修改的门禁，必须通过破坏真实对象打红 `pnpm verify`、记录精确红输出、还原变绿后才算成立；同时在 `tests/checks/` 补独立负例（高风险门禁另补 `tests/checks/gate-mutation.test.mjs` 分支级变异断言）。
+4. **真树红 → 还原 → 绿反证**：任何新增或修改的门禁，必须通过破坏真实对象打红 `pnpm verify`、记录精确红输出、还原变绿后才算成立；同时在 `tests/checks/` 补独立负例（高风险门禁另补 `tests/checks/gate-mutation.test.ts` 分支级变异断言）。
 5. **公开入口同步生成索引**：新增/重命名 `checks/lanes/`、`checks/audit/` 或 `tools/<组>/` 脚本后，运行 `node tools/repo/checks-index.mjs --write` 同步 `checks/INDEX.generated.md`；新增 spec 或变动资产后运行 `node tools/repo/test-census.mjs --write` 同步 `tests/CENSUS.generated.md`。
 
 ## 3. 提交前验证与收尾

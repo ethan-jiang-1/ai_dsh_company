@@ -465,9 +465,9 @@ describe('路径等价类与读写目录闸门全通道同判据矩阵（W3.3，
       expect(companyFileProblem(world.ws, rel), `companyFileProblem(${rel})`).toBe(expected === 'text' ? null : expected)
 
       if (expected === 'unsafe') {
-        expect(() => writeCompanyAtomic(world.ws, rel, 'bad\n'), `writeCompanyAtomic(${rel})`).toThrow(UnsafeCompanyPathError)
-        expect(() => writeCompanyAtomicAt(home, rel, 'bad\n'), `writeCompanyAtomicAt(${rel})`).toThrow(UnsafeCompanyPathError)
-        expect(() => createCompanyDir(world.ws, rel), `createCompanyDir(${rel})`).toThrow(UnsafeCompanyPathError)
+        expect(() =>{  writeCompanyAtomic(world.ws, rel, 'bad\n') }, `writeCompanyAtomic(${rel})`).toThrow(UnsafeCompanyPathError)
+        expect(() =>{  writeCompanyAtomicAt(home, rel, 'bad\n') }, `writeCompanyAtomicAt(${rel})`).toThrow(UnsafeCompanyPathError)
+        expect(() =>{  createCompanyDir(world.ws, rel) }, `createCompanyDir(${rel})`).toThrow(UnsafeCompanyPathError)
         expect(outsideSnapshot(world), `outside 被污染：${rel}`).toEqual(before)
       }
     } finally {
@@ -620,7 +620,7 @@ describe('路径等价类与读写目录闸门全通道同判据矩阵（W3.3，
       for (const badRel of ['kb/a\0b.md', '/etc/passwd', 'C:/evil.md', 'C:\\evil.md']) {
         expect(readCompanyFile(world.ws, badRel).kind, badRel).toBe('unsafe')
         expect(readCompanyFileAt(home, badRel).kind, badRel).toBe('unsafe')
-        expect(() => writeCompanyAtomicAt(home, badRel, 'x'), badRel).toThrow(UnsafeCompanyPathError)
+        expect(() =>{  writeCompanyAtomicAt(home, badRel, 'x') }, badRel).toThrow(UnsafeCompanyPathError)
       }
 
       // verifyCompanySubpathAt：未落盘路径放行；叶子自身是 symlink 则抛
@@ -628,26 +628,26 @@ describe('路径等价类与读写目录闸门全通道同判据矩阵（W3.3，
       expect(() => verifyCompanySubpathAt(home, 'kb/leaf-link.md')).toThrow(UnsafeCompanyPathError)
 
       // 根级文件（parentSegments.length === 0）原子写期间根真实路径或根形状被替换 → 拒绝 rename
-      expect(() =>
+      expect(() =>{
         writeCompanyAtomicAt(home, 'bundle.json', '{}', {
           realpath: (() => {
             let calls = 0
             return (p: string) => (++calls === 1 ? p : `${p}-swapped`)
           })(),
-        }),
+        }) },
       ).toThrow(UnsafeCompanyPathError)
 
       const worldSwap = makeWorld('shape-root-swap-')
       try {
         const swapHome = join(worldSwap.ws, '.dsh-company')
         mkdirSync(swapHome, { recursive: true })
-        expect(() =>
+        expect(() =>{
           writeCompanyAtomicAt(swapHome, 'bundle.json', '{}', {
             writeFile: () => {
               rmSync(swapHome, { recursive: true, force: true })
               symlinkSync(worldSwap.outside, swapHome)
             },
-          }),
+          }) },
         ).toThrow(UnsafeCompanyPathError)
       } finally {
         worldSwap.cleanup()

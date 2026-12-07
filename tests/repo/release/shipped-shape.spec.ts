@@ -95,7 +95,9 @@ function requiredJson(rel: string): string {
   return '{"tiers":{}}'
 }
 
-function fixture(overrides: { pkg?: Record<string, unknown>; entries?: string[]; texts?: Record<string, string>; platformModules?: string[] } = {}) {
+function fixture(
+  overrides: { pkg?: Record<string, unknown>; entries?: string[]; texts?: Record<string, string>; platformModules?: string[] } = {},
+) {
   const pkg = {
     name: 'dsh-company-pack',
     version: '0.0.0',
@@ -345,7 +347,8 @@ describe('shipped package 形状判据（C13）', () => {
 
   it('tier 引用不在 inventory 红（BUG-262）', () => {
     const base = fixture()
-    const bad = JSON.stringify({ tiers: { t2: ['generic/missing.md'] }, inventory: JSON.parse(base.read('package/content/manifest.json')).inventory })
+    const inv = (JSON.parse(base.read('package/content/manifest.json')) as { readonly inventory: unknown }).inventory
+    const bad = JSON.stringify({ tiers: { t2: ['generic/missing.md'] }, inventory: inv })
     const input = { ...base, read: (entry: string) => entry === 'package/content/manifest.json' ? bad : base.read(entry) }
     expect(checkShippedPackage(input).some(problem => problem.includes('tier t2 引用不在 inventory'))).toBe(true)
   })
@@ -519,7 +522,7 @@ describe('shipped package 形状判据（C13）', () => {
 
 describe('sanitizer 与字节工具', () => {
   const dir = mkdtempSync(join(tmpdir(), 'shipped-shape-'))
-  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+  afterAll(() =>{  rmSync(dir, { recursive: true, force: true }) })
 
   it('source 组合目标缺失 → 红（BUG-256 边界）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
@@ -579,10 +582,14 @@ describe('sanitizer 与字节工具', () => {
     const packageDir = join(dir, 'package-min')
     mkdirSync(join(packageDir, 'lib'), { recursive: true })
     writeFileSync(join(packageDir, 'package.json'), `${JSON.stringify({ name: 'x', version: '0' })}\n`)
-    const shipped = sanitizePackage({ dir: packageDir, shippedReadme: join(dir, 'missing-readme.md') })
+    const shipped = sanitizePackage({ dir: packageDir, shippedReadme: join(dir, 'missing-readme.md') }) as {
+      files?: readonly string[]
+      peerDependencies?: Readonly<Record<string, string>>
+      dsh?: { client?: { inject?: readonly string[] } }
+    }
     expect(shipped.files).toContain('content/**')
     expect(shipped.peerDependencies?.['@deepseek-ai/dsh-client-ui-primitives']).toBeDefined()
-    expect(shipped.dsh.client.inject).toContain('@deepseek-ai/dsh-client-ui-primitives')
+    expect(shipped.dsh?.client?.inject).toContain('@deepseek-ai/dsh-client-ui-primitives')
     // source shape：package.json 没有 dsh/files 也不崩
     const bareSource = mkdtempSync(join(tmpdir(), 'source-bare-'))
     try {
@@ -626,10 +633,15 @@ describe('sanitizer 与字节工具', () => {
     const shipped = join(dir, 'README.shipped.md')
     writeFileSync(shipped, README)
     sanitizePackage({ dir: packageDir, shippedReadme: shipped })
-    const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'))
+    const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as {
+      scripts?: unknown
+      devDependencies?: unknown
+      dsh?: { client?: { inject?: readonly string[] } }
+      files?: readonly string[]
+    }
     expect(pkg.scripts).toBeUndefined()
     expect(pkg.devDependencies).toBeUndefined()
-    expect(pkg.dsh.client.inject).toEqual(['@deepseek-ai/dsh-client-ui-primitives'])
+    expect(pkg.dsh?.client?.inject).toEqual(['@deepseek-ai/dsh-client-ui-primitives'])
     expect(pkg.files).toContain('lib/types/index.d.ts')
     expect(pkg.files).toContain('lib/types/host/cultivation/cultivation.d.ts')
     expect(pkg.files).not.toContain('lib/types/**/*.d.ts')
@@ -651,7 +663,7 @@ describe('sanitizer 与字节工具', () => {
 
   it('scrubDevPaths 只改 CSS 注释里的路径；运行时字符串直接拒绝', () => {
     expect(scrubDevPaths('const css = `/* tests/x.spec.ts */`')).toContain('仓库内路径')
-    expect(() => scrubDevPaths('const s = "tests/x.spec.ts"')).toThrow(/拒绝自动改写/)
+    expect(() => { scrubDevPaths('const s = "tests/x.spec.ts"') }).toThrow(/拒绝自动改写/)
   })
 
   it('sanitizePackage 无 lib/types 时 walk 不崩（BUG-213 边界）', () => {
@@ -659,7 +671,7 @@ describe('sanitizer 与字节工具', () => {
     mkdirSync(join(packageDir, 'lib'), { recursive: true })
     writeFileSync(join(packageDir, 'package.json'), `${JSON.stringify({ name: 'x', version: '0', peerDependencies: {}, dsh: { client: { inject: [], platform: 'web' } } })}\n`)
     writeFileSync(join(packageDir, 'lib/index.js'), 'export const x = 1\n')
-    expect(() => sanitizePackage({ dir: packageDir, shippedReadme: join(dir, 'missing-readme.md') })).not.toThrow()
+    expect(() => { sanitizePackage({ dir: packageDir, shippedReadme: join(dir, 'missing-readme.md') }) }).not.toThrow()
   })
 
   it('pipeline fingerprint 覆盖 sanitizer/export-dist/pack-source（BUG-243）', () => {
@@ -698,7 +710,7 @@ describe('sanitizer 与字节工具', () => {
   // check-rules files 为空对象时，旧 checker 全绿（BUG-265/267/268/269/270）；接回 content 合同后各自红。
   it('content 合同：版本/反斜杠/seed/交付引用/规则值（BUG-265/267/268/269/270）', () => {
     const base = fixture()
-    const inventory = JSON.parse(base.read('package/content/manifest.json')).inventory as string[]
+    const inventory = (JSON.parse(base.read('package/content/manifest.json')) as { readonly inventory: string[] }).inventory
     const withManifest = (manifest: unknown) => ({ ...base, read: (entry: string) => entry === 'package/content/manifest.json' ? JSON.stringify(manifest) : base.read(entry) })
     const withText = (rel: string, text: string) => ({ ...base, read: (entry: string) => entry === rel ? text : base.read(entry) })
     // 265：`..\\evil` 在 posix-only 判据里只是一个怪文件名 → 穿过

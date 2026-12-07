@@ -2,6 +2,7 @@ import { cpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
+import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
 // 并发上限（BUG-406）：禁止默认按全核派生 OS 子进程打满本机 CPU 导致同机卡顿与超时假红。
 // 可通过 VITEST_MAX_WORKERS 或命令行 `--maxWorkers=N` 显式覆盖。
@@ -61,16 +62,20 @@ export default defineConfig({
       { find: /^@deepseek-ai\/dsh-tool-executor-native$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/core/tool-executor-native/src/index.ts', import.meta.url)) },
     ],
   },
-  plugins: [tsconfigPaths({
-    // vendor/dsh/tsconfig.base.json 同时列为原生项目：extends 链继承的 paths 在本仓根解析时
-    // 基址错位（实测 @deepseek-ai/dsh-client-modules/client 解析出 packages/packages 翻倍路径、
-    // 落到构建产物 lib）——原生项目让同一份 paths 以 vendor 根为基址正确落 src 源码面。
-    projects: ['./tsconfig.json', './vendor/dsh/tsconfig.base.json'],
-  })],
+  plugins: [
+    standardDecoratorPlugin(),
+    tsconfigPaths({
+      // vendor/dsh/tsconfig.base.json 同时列为原生项目：extends 链继承的 paths 在本仓根解析时
+      // 基址错位（实测 @deepseek-ai/dsh-client-modules/client 解析出 packages/packages 翻倍路径、
+      // 落到构建产物 lib）——原生项目让同一份 paths 以 vendor 根为基址正确落 src 源码面。
+      projects: ['./tsconfig.json', './vendor/dsh/tsconfig.base.json'],
+    }),
+  ],
   test: {
-    include: ['tests/**/*.spec.ts'],
+    include: ['tests/**/*.spec.{ts,tsx}'],
     setupFiles: ['./tests/support/test-proxy-env.ts'],
-    pool: 'threads',
+    pool: 'forks',
+    execArgv: vitestExecArgv,
     maxWorkers: defaultMaxWorkers,
     testTimeout: 30_000,
     // coverage = **关键模块阈值档**（2026-11-03 Phase 4；原 2026-10-21 观察档升级）。
@@ -79,7 +84,12 @@ export default defineConfig({
     // `pnpm test` 仍不跑 coverage（秒级）；全量覆盖率棘轮下沉至 `release:verify`、每周 CI 与手动 `pnpm coverage:ratchet`，不塞进 pre-push 热路径。
     coverage: {
       provider: 'v8',
-      include: ['packages/company-pack/src/**/*.{ts,tsx}', 'tools/lib/**/*.mjs', 'checks/lib/*.mjs', 'probes/lib/*.mjs'],
+      include: [
+        'packages/company-pack/src/**/*.{ts,tsx}',
+        'tools/lib/**/*.{ts,mjs}',
+        'checks/lib/*.{ts,mjs}',
+        'probes/lib/*.{ts,mjs}',
+      ],
       reporter: ['text'],
       thresholds: {
         'packages/company-pack/src/client/wiring/context-wiring.ts': { statements: 90, branches: 85 },

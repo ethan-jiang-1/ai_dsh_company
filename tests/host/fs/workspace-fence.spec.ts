@@ -38,6 +38,13 @@ afterEach(async () => {
 })
 afterAll(() => { rmSync(root, { recursive: true, force: true }) })
 
+function waterfallListener(ctx: Context): Listener {
+  return (exec, next) =>
+    (ctx as unknown as {
+      waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
+    }).waterfall(null, 'tools/pre-execute', exec, next)
+}
+
 /**
  * 挂一份围栏（真 `Context` + 真 `waterfall` 事件）。
  * @param options.preset - `agentPresets.composedPreset` 返回值（undefined = 没有 preset 服务）。
@@ -63,10 +70,8 @@ function mount({ preset = 'ceo', ensuredCwd = ws }: { preset?: string | undefine
     attachmentsRoot: join(root, 'attachments'),
     wikiRootFor: () => join(root, 'external-wiki'),
   })
-  const listener: Listener = (exec, next) =>
-    (ctx as unknown as {
-      waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
-    }).waterfall(null, 'tools/pre-execute', exec, next)
+
+  const listener = waterfallListener(ctx)
   return {
     listener,
     agentCtx,
@@ -117,7 +122,8 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
     expect(sessions.kind).toBe('deny')
   })
 
-  // 负例留证 2026-12-05：BUG-527 —— 旧版把可变 workingDirectory.ensure 当成允许边界且漏拦 working_directory({ cd }) ⇒ cd 到盘外目录后越界读放行、本用例红；固定不可变 header.cwd 锚点并拦 working_directory 越界后绿。BUG-527
+  // 负例留证 2026-12-05：BUG-527 —— 旧版把可变 workingDirectory.ensure 当成允许边界且漏拦 working_directory({ cd }) ⇒ cd 到盘外目录后越界读放行、本用例红；
+  // 固定不可变 header.cwd 锚点并拦 working_directory 越界后绿。BUG-527
   it('BUG-527：工作区内子目录 cd 放行相对读，盘外 working_directory 与越界 workingDirectory.ensure 一律 deny', async () => {
     const insideSub = join(ws, 'subdir')
     mkdirSync(insideSub, { recursive: true })
@@ -199,10 +205,7 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
         methodsRoot: join(root, 'methods'),
         attachmentsRoot: join(root, 'attachments'),
       })
-      const listener: Listener = (exec, next) =>
-        (ctx as unknown as {
-          waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
-        }).waterfall(null, 'tools/pre-execute', exec, next)
+      const listener = waterfallListener(ctx)
       return { listener, agentCtx }
     }
 
@@ -251,10 +254,7 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       // 零 overrides：走真实 resolveContentDir / dirname(contentDir) / resolveDshHome / readStartupSettings
       registerWorkspaceFence(ctx)
 
-      const listener: Listener = (exec, next) =>
-        (ctx as unknown as {
-          waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
-        }).waterfall(null, 'tools/pre-execute', exec, next)
+      const listener = waterfallListener(ctx)
       const allowNext = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
 
       // 真实 pack 内手册与角色技能放行
@@ -299,10 +299,7 @@ describe('registerWorkspaceFence（接线面，BUG-429）', () => {
       methodsRoot: join(root, 'methods'),
       attachmentsRoot: join(root, 'attachments'),
     })
-    const listener: Listener = (exec, next) =>
-      (ctx as unknown as {
-        waterfall(thisArg: unknown, event: string, payload: Exec, fallback: () => Promise<PreToolDecision>): Promise<PreToolDecision>
-      }).waterfall(null, 'tools/pre-execute', exec, next)
+    const listener = waterfallListener(ctx)
     const allow = async (): Promise<PreToolDecision> => ({ kind: 'allow' })
 
     expect((await listener(execFor(agentCtx, 'read', { file_path: join(wikiOne, 'index.md') }, ws), allow)).kind).toBe('allow')

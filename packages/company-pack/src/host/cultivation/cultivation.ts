@@ -19,7 +19,8 @@
  * 文件操作与路径安全判据住 `./cultivation-storage.ts`（2026-10-16 拆出——存储层独立成模块，
  * 本文件只留命令语义与注册面）；安全不变量与威胁模型见该模块头注。
  *
- * keyless 判据 = `tests/host/cultivation/`（command / context / maintenance / revoke-journal / sandbox：读模型 + 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
+ * keyless 判据 = `tests/host/cultivation/`（command / context / maintenance / revoke-journal / sandbox：读模型 +
+ * 已注册命令与临时文件行为）；真启动恢复 = `tests/host/cultivation/revoke-journal.spec.ts`（不随包分发）。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { blockedCompanyText, blockedCompanyTextPair } from '../commands/blocked-text.ts'
@@ -192,7 +193,10 @@ function isInitializedSecondaryCompanyRoot(cwd: string, primaryRoot: string): bo
  * @param companyHome - bundle 解析出的启动公司盘根（已 canonical）。
  * @returns 可写根；或一句给用户看的问题。
  */
-function companyScopeOf(face: SessionFace, companyHome: string | undefined): { readonly root: string; readonly problem?: string; readonly problemEn?: string } {
+function companyScopeOf(
+  face: SessionFace,
+  companyHome: string | undefined,
+): { readonly root: string; readonly problem?: string; readonly problemEn?: string } {
   const cwd = canonicalPath(face.cwd)
   if (companyHome === undefined) return { root: cwd }
   const root = canonicalPath(companyHome)
@@ -253,19 +257,33 @@ function rollbackNoteFailed(failed: number): { readonly zh: string; readonly en:
 type CultivationText = (zh: string, en: string) => string
 
 
+interface CultivationHandlerDeps {
+  readonly config: CultivationHostConfig
+  readonly storage: CultivationStorage
+  readonly ctx: Context
+  readonly t: CultivationText
+  readonly companyHome?: string | undefined
+  readonly dataBlocked: boolean
+  readonly blockedReason?: string | undefined
+  readonly roleLabel: (role: string) => string
+  readonly resultLabel: (result: string) => string
+  readonly blockedReasonEn?: string | undefined
+}
+
 /** 命令行为只依赖会话输入、配置与培养存储；Cordis 注册留在外层适配器。 */
-function cultivationCommandHandlerInner(
-  config: CultivationHostConfig,
-  storage: CultivationStorage,
-  ctx: Context,
-  t: CultivationText,
-  companyHome?: string,
-  dataBlocked = false,
-  blockedReason?: string,
-  roleLabel: (role: string) => string = defaultRoleLabel,
-  resultLabel: (result: string) => string = result => result,
-  blockedReasonEn?: string,
-) {
+function cultivationCommandHandlerInner(deps: CultivationHandlerDeps) {
+  const {
+    config,
+    storage,
+    ctx,
+    t,
+    companyHome,
+    dataBlocked,
+    blockedReason,
+    roleLabel,
+    resultLabel,
+    blockedReasonEn,
+  } = deps
   return async ({ agent, rawInput }: { readonly agent?: AgentLike; readonly rawInput: string }) => {
     const face = await resolveSessionFace(ctx, agent)
     if (face === null) {
@@ -291,7 +309,12 @@ function cultivationCommandHandlerInner(
     // correct [--context=<token>] <期望行为一句话> :: <做法与证据正文>
     // suggest <角色> [--context=<token>] <期望行为一句话> :: <建议与证据>
     if (sub === 'correct' || sub === 'suggest') {
-      return commandCorrectOrSuggest({ face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t }, sub, tokens, body)
+      return commandCorrectOrSuggest(
+        { face, root: scope.root, recordsDir, config, storage, ctx, roleLabel, resultLabel, t },
+        sub,
+        tokens,
+        body,
+      )
     }
 
     // enact <角色> [--context=<token>] [--work=<uri>] [--slug=<slug>] <期望行为一句话> [:: <做法正文>]
@@ -372,7 +395,18 @@ function cultivationCommandHandler(
   resultLabel: (result: string) => string = result => result,
   blockedReasonEn?: string,
 ) {
-  const inner = cultivationCommandHandlerInner(config, storage, ctx, t, companyHome, dataBlocked, blockedReason, roleLabel, resultLabel, blockedReasonEn)
+  const inner = cultivationCommandHandlerInner({
+    config,
+    storage,
+    ctx,
+    t,
+    companyHome,
+    dataBlocked,
+    blockedReason,
+    roleLabel,
+    resultLabel,
+    blockedReasonEn,
+  })
   return async (input: { readonly agent?: AgentLike; readonly rawInput: string }): Promise<CultivationCommandResult> => {
     try {
       return await inner(input)
@@ -448,12 +482,14 @@ function deploySkillAndMarkAdopted(
 ): { readonly result: CultivationCommandResult; readonly casConflict: boolean } | null {
   const { recordsDir, config, storage, t } = command
   const { id, targetRole, slug, expectation, body, expectedRecordText } = opts
+  const cultivationRoot = config.cultivationRoot
+  if (cultivationRoot === undefined) return { result: missingCultivationRootError(t), casConflict: false }
   const skillText = methodSkillText({ slug, expectation, body })
   const skillProblem = methodSkillProblem(skillText, slug, expectation)
   if (skillProblem !== null) return { result: frontmatterInconsistentError(id, skillProblem, t), casConflict: false }
   let installed: boolean
   try {
-    installed = storage.installMethod(config.cultivationRoot!, targetRole, slug, skillText)
+    installed = storage.installMethod(cultivationRoot, targetRole, slug, skillText)
   } catch (error) {
     if (error instanceof UnsafeCultivationPathError) return { result: { kind: 'error', text: t(error.message, error.messageEn) }, casConflict: false }
     throw error
@@ -467,7 +503,7 @@ function deploySkillAndMarkAdopted(
   try {
     if (!storage.updateRecord(recordsDir, id, { status: 'adopted', methodSlug: slug, decidedAt: new Date().toISOString() }, expectedRecordText)) {
       let rollbackOk = false
-      try { rollbackOk = storage.removeMethod(config.cultivationRoot!, targetRole, slug) !== null } catch { rollbackOk = false }
+      try { rollbackOk = storage.removeMethod(cultivationRoot, targetRole, slug) !== null } catch { rollbackOk = false }
       const rollbackSuffix = rollbackOk
         ? ''
         : ` [rollback-failed: /cultivation revoke --role=${targetRole} ${slug} --orphan]`
@@ -480,7 +516,7 @@ function deploySkillAndMarkAdopted(
       }
     }
   } catch (error) {
-    try { storage.removeMethod(config.cultivationRoot!, targetRole, slug) } catch { /* intentional-fallback: preserve original failure */ }
+    try { storage.removeMethod(cultivationRoot, targetRole, slug) } catch { /* intentional-fallback: preserve original failure */ }
     throw error
   }
   return null
@@ -520,9 +556,10 @@ function expectationEmptyError(t: CultivationText): CultivationCommandResult {
 }
 
 function resolveRecordSource(contexts: readonly CultivationContext[] | undefined, t: CultivationText): string {
-  return contexts === undefined
+  const first = contexts?.[0]
+  return first === undefined
     ? t('（会话内提交）', '(submitted in-session)')
-    : t(contextSummaryPair(contexts[0]!).zh, contextSummaryPair(contexts[0]!).en)
+    : t(contextSummaryPair(first).zh, contextSummaryPair(first).en)
 }
 
 function unknownRoleError(role: string, t: CultivationText): CultivationCommandResult {
@@ -532,24 +569,26 @@ function unknownRoleError(role: string, t: CultivationText): CultivationCommandR
   }
 }
 
-/** `correct` / `suggest`：写一条培养记录（含可选背景与工作事实 token）。 */
-async function commandCorrectOrSuggest(
-  command: CultivationCommandContext,
-  sub: 'correct' | 'suggest',
+interface ParsedCultivationFlags {
+  readonly nextIndex: number
+  readonly contextToken: string | undefined
+  readonly workToken: string | undefined
+  readonly explicitSlug: string | undefined
+}
+
+function parseCultivationCommandFlags(
   tokens: readonly string[],
-  body: string,
-): Promise<CultivationCommandResult> {
-  const { face, recordsDir, storage, t } = command
-  const isSuggest = sub === 'suggest'
-  const targetRole = isSuggest ? tokens[1] : face.role
-  if (isSuggest && !ROSTER.has(targetRole ?? '')) {
-    return { kind: 'error', text: t('用法：suggest <角色> [--context=…] [--work=…] <期望行为一句话> :: <建议与证据>；角色须在名册。', 'Usage: suggest <role> [--context=…] [--work=…] <one-line expected behavior> :: <suggestion and evidence>; the role must be on the roster.') }
-  }
-  let from = isSuggest ? 2 : 1
+  startIndex: number,
+  allowSlug: boolean,
+): ParsedCultivationFlags {
+  let from = startIndex
   let contextToken: string | undefined
   let workToken: string | undefined
-  while (tokens[from] !== undefined && tokens[from]!.startsWith('--')) {
-    const flag = tokens[from]!
+  let explicitSlug: string | undefined
+  while (from < tokens.length) {
+    const flag = tokens[from]
+    if (flag === undefined || flag === '') break
+    if (!flag.startsWith('--')) break
     if (flag === '--') {
       from += 1
       break
@@ -564,11 +603,33 @@ async function commandCorrectOrSuggest(
       from += 1
       continue
     }
+    if (allowSlug && flag.startsWith('--slug=')) {
+      explicitSlug = flag.slice('--slug='.length)
+      from += 1
+      continue
+    }
     break
   }
+  return { nextIndex: from, contextToken, workToken, explicitSlug }
+}
+
+/** `correct` / `suggest`：写一条培养记录（含可选背景与工作事实 token）。 */
+async function commandCorrectOrSuggest(
+  command: CultivationCommandContext,
+  sub: 'correct' | 'suggest',
+  tokens: readonly string[],
+  body: string,
+): Promise<CultivationCommandResult> {
+  const { face, recordsDir, storage, t } = command
+  const isSuggest = sub === 'suggest'
+  const resolvedTarget = isSuggest ? tokens[1] : face.role
+  if (resolvedTarget === undefined || (isSuggest && !ROSTER.has(resolvedTarget))) {
+    return { kind: 'error', text: t('用法：suggest <角色> [--context=…] [--work=…] <期望行为一句话> :: <建议与证据>；角色须在名册。', 'Usage: suggest <role> [--context=…] [--work=…] <one-line expected behavior> :: <suggestion and evidence>; the role must be on the roster.') }
+  }
+  const { nextIndex: from, contextToken, workToken } = parseCultivationCommandFlags(tokens, isSuggest ? 2 : 1, false)
   const expectation = tokens.slice(from).join(' ').trim()
   if (expectation === '') return expectationEmptyError(t)
-  if (isSuggest && targetRole === face.role) {
+  if (isSuggest && resolvedTarget === face.role) {
     return { kind: 'error', text: t('给自己的角色用 correct；suggest 指向别的角色。', 'Use correct for your own role; suggest points at another role.') }
   }
   const parsedExtras = await resolveOptionalContextAndWork(command, contextToken, workToken)
@@ -581,7 +642,7 @@ async function commandCorrectOrSuggest(
   const source = resolveRecordSource(contexts, t)
   const id = storage.writeRecord(recordsDir, {
     kind: isSuggest ? 'suggestion' : 'correction',
-    targetRole: targetRole!,
+    targetRole: resolvedTarget,
     proposerRole: face.role,
     proposerKind: 'human',
     source,
@@ -590,14 +651,16 @@ async function commandCorrectOrSuggest(
     body,
     ...(contexts === undefined ? {} : { contexts }),
   })
+  const roleLabelText = command.roleLabel(resolvedTarget)
   const action = isSuggest
-    ? t(`建议 → ${command.roleLabel(targetRole!)}，待其本人在 ${command.roleLabel(targetRole!)} 会话里处理`,
-      `suggestion → ${command.roleLabel(targetRole!)}; its owner decides in the ${command.roleLabel(targetRole!)} session`)
+    ? t(`建议 → ${roleLabelText}，待其本人在 ${roleLabelText} 会话里处理`,
+      `suggestion → ${roleLabelText}; its owner decides in the ${roleLabelText} session`)
     : t('纠正，待你采纳', 'correction, waiting for you to adopt')
-  const contextNote = contexts === undefined
+  const firstContext = contexts?.[0]
+  const contextNote = firstContext === undefined
     ? ''
-    : t(`；背景「${contexts[0]!.title}」，以提交时服务端读到的版本为准`,
-      `; context "${contexts[0]!.title}", per the version the server read at submission time`)
+    : t(`；背景「${firstContext.title}」，以提交时服务端读到的版本为准`,
+      `; context "${firstContext.title}", per the version the server read at submission time`)
   return {
     kind: 'success',
     text: t(`已提交培养记录 ${id}（${action}${contextNote}）。培养页可查收件箱。`, `Submitted cultivation record ${id} (${action}${contextNote}). The cultivation panel shows the inbox.`),
@@ -620,33 +683,7 @@ async function commandEnact(
     return unknownRoleError(targetRole ?? '', t)
   }
   if (config.cultivationRoot === undefined) return missingCultivationRootError(t)
-  let from = 2
-  let contextToken: string | undefined
-  let workToken: string | undefined
-  let explicitSlug: string | undefined
-  while (tokens[from] !== undefined && tokens[from]!.startsWith('--')) {
-    const flag = tokens[from]!
-    if (flag === '--') {
-      from += 1
-      break
-    }
-    if (flag.startsWith('--context=')) {
-      contextToken = flag.slice('--context='.length)
-      from += 1
-      continue
-    }
-    if (flag.startsWith('--work=')) {
-      workToken = flag.slice('--work='.length)
-      from += 1
-      continue
-    }
-    if (flag.startsWith('--slug=')) {
-      explicitSlug = flag.slice('--slug='.length)
-      from += 1
-      continue
-    }
-    break
-  }
+  const { nextIndex: from, contextToken, workToken, explicitSlug } = parseCultivationCommandFlags(tokens, 2, true)
   if (explicitSlug !== undefined && !SLUG_RE.test(explicitSlug)) return invalidSlugError(explicitSlug, t)
   const expectation = tokens.slice(from).join(' ').trim()
   if (expectation === '') return expectationEmptyError(t)
@@ -662,7 +699,11 @@ async function commandEnact(
   const { contexts, work } = parsedExtras
 
   const previewSlug = explicitSlug ?? 'method-preview'
-  const previewProblem = methodSkillProblem(methodSkillText({ slug: previewSlug, expectation, body: effectiveBody }), previewSlug, expectation)
+  const previewProblem = methodSkillProblem(
+    methodSkillText({ slug: previewSlug, expectation, body: effectiveBody }),
+    previewSlug,
+    expectation,
+  )
   if (previewProblem !== null) return frontmatterInconsistentError(previewSlug, previewProblem, t)
 
   const source = resolveRecordSource(contexts, t)
@@ -735,8 +776,10 @@ function isActiveAdoptedRecord(record: CultivationRecord, role: string): boolean
   return record.status === 'adopted' && record.targetRole === role && record.revokedAt === undefined
 }
 
-/** `revoke [--role=<角色>] <slug> [--orphan]`：先写恢复日志、再改记录、最后删方法；失败可回滚。 */
-async function commandRevoke(command: CultivationCommandContext, tokens: readonly string[]): Promise<CultivationCommandResult> {
+/**
+ * `revoke [--role=<角色>] <slug> [--orphan]`：先写恢复日志、再改记录、最后删方法；失败可回滚。
+ */
+function commandRevoke(command: CultivationCommandContext, tokens: readonly string[]): CultivationCommandResult {
   const { face, root, recordsDir, config, storage, t } = command
   const revokeUsage = (): CultivationCommandResult => ({
     kind: 'error',
@@ -915,7 +958,8 @@ function commandReject(command: CultivationCommandContext, tokens: readonly stri
   if (record.targetRole !== face.role) {
     return { kind: 'error' as const, text: t(`${record.id} 的培养对象是 ${command.roleLabel(record.targetRole)}，请在该角色会话里处理。`, `${record.id} targets ${command.roleLabel(record.targetRole)}; handle it in that role's session.`) }
   }
-  if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: body.split(/\r?\n/)[0]!.replace(/\r/g, '').trim(), decidedAt: new Date().toISOString() }, found.text)) {
+  const reasonLine = (body.split(/\r?\n/)[0] ?? '').replace(/\r/g, '').trim()
+  if (!storage.updateRecord(recordsDir, id, { status: 'rejected', reason: reasonLine, decidedAt: new Date().toISOString() }, found.text)) {
     return { kind: 'error' as const, text: t(`记录 ${id} 在读取后被改过，拒绝未写；请重试。`, `Record ${id} changed after it was read; the rejection was not written. Retry.`) }
   }
   return { kind: 'success' as const, text: t(`已拒绝 ${id}（理由已留档，提出者可在培养页查回执）。`, `Rejected ${id} (the reason is on file; the proposer can see the receipt in the cultivation panel).`) }
@@ -1087,6 +1131,14 @@ function commandCheck(command: CultivationCommandContext): CultivationCommandRes
 
 }
 
+function logCultivation(
+  ctx: { readonly logger?: { info?: (msg: string) => void; warn?: (msg: string) => void } },
+  level: 'info' | 'warn',
+  message: string,
+): void {
+  ctx.logger?.[level]?.(message)
+}
+
 /** 「/cultivation」命令族与提案工具的注册面。 */
 export function registerCultivation(
   ctx: Context,
@@ -1105,12 +1157,12 @@ export function registerCultivation(
     try {
       const recovered = recoverPendingRevoke(companyHome, config.cultivationRoot, storage)
       if (recovered.status === 'rolled-back' || recovered.status === 'completed') {
-        ctx.logger?.info?.(`company-pack：已恢复未完成的 revoke（${recovered.status}，${String(recovered.count)} 条记录）`)
+        logCultivation(ctx, 'info', `company-pack：已恢复未完成的 revoke（${recovered.status}，${String(recovered.count)} 条记录）`)
       } else if (recovered.status === 'conflict' || recovered.status === 'error') {
-        ctx.logger?.warn?.(`company-pack：revoke 恢复未完成（${recovered.problem}）；日志保留在 cultivation/.pending-revoke.json`)
+        logCultivation(ctx, 'warn', `company-pack：revoke 恢复未完成（${recovered.problem}）；日志保留在 cultivation/.pending-revoke.json`)
       }
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack：revoke 恢复跳过（不影响运行）：${(error as Error).message}`)
+      logCultivation(ctx, 'warn', `company-pack：revoke 恢复跳过（不影响运行）：${(error as Error).message}`)
     }
   }
   // ── 分身提案工具（V3）：只开提案，不开采纳 ──────────────────────────────────

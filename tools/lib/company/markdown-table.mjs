@@ -2,7 +2,7 @@
  * 表格行切列（`tools/lib` 的纯 JS 孪生，BUG-356）。
  *
  * 为什么不是从 pack 引：`tools/lib` 是 keyless 隔离面，local dependency 不许离开 tools/lib
- * （layering 守卫）。算法与 `packages/company-pack/src/lib/docs/markdown-shape-core.js` 同款，
+ * （layering 守卫）。算法与 `packages/company-pack/src/lib/docs/markdown-shape-core.ts` 同款，
  * 由 `tests/tools/markdown-table-parity.spec.ts` 对拍防漂。
  * @param {string} line 一行表格文本（可带首尾竖线）。
  * @returns {string[]} 单元格（已 trim，`\|` 转义已还原）。

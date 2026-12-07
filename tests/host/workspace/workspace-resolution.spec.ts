@@ -137,7 +137,7 @@ describe('readSavedWorkspace / writeSavedWorkspace', () => {
   it('写 saved 用 temp+rename：可回读、无 .tmp 残留', () => {
     writeSavedWorkspace(dshHome, ws)
     const path = settingsPath(dshHome)
-    expect(JSON.parse(readFileSync(path, 'utf8')).workspace).toBe(canonical(ws))
+    expect((JSON.parse(readFileSync(path, 'utf8')) as { readonly workspace?: unknown }).workspace).toBe(canonical(ws))
     expect(readdirSync(join(dshHome, 'company')).some(name => name.endsWith('.tmp'))).toBe(false)
   })
 })

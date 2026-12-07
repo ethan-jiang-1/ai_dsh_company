@@ -62,6 +62,10 @@ export function workspaceOverview(workspaceRoot) {
  * draftFiles = drafts/ 清单、final.md 在场与否）。规则语义与命名纪律（「待核工作候选」、
  * needsVerify 恒真、未达零容忍门槛只显示不进待办）唯一家 = candidate-scan.mjs 头注，此处不复述。
  */
+/**
+ * @param {string} workspaceRoot
+ * @returns {Record<string, import('../../tools/lib/company/candidate-scan.mjs').ScanR3Result>}
+ */
 export function scanDeliverables(workspaceRoot) {
   const dir = join(workspaceRoot, 'deliverables')
   if (!existsSync(dir)) return {}

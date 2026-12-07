@@ -45,9 +45,13 @@ export function presenceStatusFromPhase(phase: string): PresenceStatus {
   }
 }
 
+function ownLookup(map: Readonly<Record<string, string | undefined>>, key: string): string | undefined {
+  return Object.hasOwn(map, key) ? map[key] : undefined
+}
+
 /** 状态 → 文案（未知值不抛）。 */
 export function statusLabelFor(status: string): string {
-  return STATUS_LABEL[status as PresenceStatus] ?? STATUS_LABEL.unknown
+  return ownLookup(STATUS_LABEL, status) ?? STATUS_LABEL.unknown
 }
 
 /**
@@ -101,7 +105,7 @@ export const PRESET_SHORT_LABELS: Record<PresetRoleId, string> = Object.fromEntr
 
 /** 角色 → 显示名（未知角色原样返回；2026-10-21 随短标签收进词汇层——培养域 facade 再导出）。 */
 export function roleLabel(role: string): string {
-  return PRESET_SHORT_LABELS[role as PresetRoleId] ?? role
+  return ownLookup(PRESET_SHORT_LABELS, role) ?? role
 }
 
 /** 状态 → 官方 StateDot 语义（client 渲染用；2026-10-20 从 tabs/panels 两份局部映射收进词汇层）。 */

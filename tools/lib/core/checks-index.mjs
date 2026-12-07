@@ -30,7 +30,7 @@ export function strayToolEntries(root) {
 /** 内部实现前缀：不要求进公开库存。 */
 export const EXCLUDED_PREFIXES = ['checks/gates/', 'checks/lib/', 'checks/lanes/lib/', 'probes/lib/', 'tools/drivers/', 'tools/lib/', 'tools/archive/']
 
-/** 递归收集某目录下的 .mjs（仓库相对路径）。 */
+/** 递归收集某目录下的 .mjs / .ts 公开脚本（仓库相对路径，排除 .d.ts/.spec.ts/.test.ts）。 */
 function walk(root, rel) {
   const out = []
   const dir = join(root, rel)
@@ -38,7 +38,9 @@ function walk(root, rel) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const child = `${rel}/${entry.name}`
     if (entry.isDirectory()) out.push(...walk(root, child))
-    else if (entry.name.endsWith('.mjs')) out.push(child)
+    else if (/\.(?:mjs|ts)$/.test(entry.name) && !entry.name.endsWith('.d.ts') && !/\.(?:spec|test)\.ts$/.test(entry.name)) {
+      out.push(child)
+    }
   }
   return out
 }
@@ -61,7 +63,10 @@ export function indexTargetFor(rel) {
   return `../${rel}`
 }
 
-const labelOf = (rel) => extname(rel) === '.mjs' ? rel.slice(rel.lastIndexOf('/') + 1, -'.mjs'.length) : rel
+const labelOf = (rel) => {
+  const ext = extname(rel)
+  return ext === '.mjs' || ext === '.ts' ? rel.slice(rel.lastIndexOf('/') + 1, -ext.length) : rel
+}
 
 /** 按行宽折行（只在 ` · ` 分隔处折，保留 Markdown 链接完整）。 */
 function wrap(parts, width = 110) {
@@ -130,7 +135,6 @@ export function renderScriptInventory(scripts, { gateCount, assetNames = [], pro
   }
   const toolKind = rel => {
     const name = labelOf(rel)
-    if (name === 'run-check-tests') return 'runner'
     if (name === 'snapshot-path') return 'query'
     return 'tool'
   }

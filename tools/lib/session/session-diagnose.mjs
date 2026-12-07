@@ -145,10 +145,38 @@ function hasBashDeliverablesBypass(cmd) {
 }
 
 /**
+ * @typedef {{
+ *   session: { id: string, cwd: string, preset: string, createdAt: string, parentSession: string, delegationDepth: number },
+ *   total: number,
+ *   turns: number,
+ *   timeWindow: { firstEventAt: number | null, lastEventAt: number | null, wallClockMs: number },
+ *   stats: { steps: number, llmMs: number, toolMs: number, inTok: number, outTok: number, cacheRead: number, cacheWrite: number, cacheHitRate: number, maxContext: number },
+ *   interruptedTurns: number[],
+ *   toolCalls: { total: number, byName: Record<string, number> },
+ *   nonCompletedTurns: Array<{ turn: unknown, kind: string, detail: string }>,
+ *   toolErrors: Array<{ toolCallId: string, name: string, text: string }>,
+ *   toolNonZeroExits: Array<{ toolCallId: string, toolName: string, code: number, text: string }>,
+ *   approvals: Array<{ id: string, toolName: string, callId: string, outcome: string, allowed: boolean }>,
+ *   pendingApprovals: Array<{ id: string, toolName: string, callId: string, reason: string }>,
+ *   pendingQuestions: Array<{ count: number, first: string }>,
+ *   children: Array<{ id: string, name: string, label: string, mode: string, phase: string }>,
+ *   teamFailures: Array<{ member: unknown, detail: string }>,
+ *   interruptedHints: Array<{ turn: number, kind: string, detail: string }>,
+ *   commands: Array<{ commandId: string, name: string, args: string, startedAt: number | null, outcome: string, durationMs: number | null, text?: string }>,
+ *   pluginRecords: Array<{ type: string, seq: number | null, time: number | null, data: Record<string, unknown> }>,
+ *   smells: Array<Record<string, unknown> & { kind: string }>,
+ *   attempts: Record<string, unknown>,
+ *   trajectory: { actions: Array<Record<string, unknown> & { kind: string, ok?: boolean }> },
+ *   presentCalls: Array<{ callId: string }>,
+ *   lastAssistant: string[],
+ * }} SessionSummary
+ */
+
+/**
  * 折单会话事件。
- * @param {ReadonlyArray<{ type?: string, time?: number, seq?: number, ignorable?: boolean, data?: object }>} records 会话日志事件（按盘上顺序）。
+ * @param {ReadonlyArray<{ type?: string, time?: number, seq?: number, ignorable?: boolean, data?: Record<string, unknown>, id?: string, cwd?: string, agentPreset?: string, createdAt?: number, parentSession?: string, delegationDepth?: number }>} records 会话日志事件（按盘上顺序）。
  * @param {{ recent?: number, ownOnly?: boolean }} [options] `recent` = 最多保留的最近 assistant 文本条数；`ownOnly` = 跳过 fork 继承前缀（截至最后一个 `{ type: 'session/end-seed', data: { inherited: true } }`）。
- * @returns {object} 诊断摘要（JSON 可序列化）。
+ * @returns {SessionSummary} 诊断摘要（JSON 可序列化）。
  */
 export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } = {}) {
   const headerRecord = records.find(record => record?.type === 'session') ?? {}
@@ -777,10 +805,21 @@ export function summarizeSessionEvents(records, { recent = 1, ownOnly = false } 
 /**
  * 聚合整棵多角色会话树（Lead + 全部递归子会话）并按时间窗关联宿主/客户端日志。
  * 纯函数、只读、无 I/O。
- * @param {ReadonlyArray<object>} leadRecords Lead 会话事件数组。
- * @param {ReadonlyArray<{ id?: string, records: ReadonlyArray<object>, log?: string, badLines?: number }>} childEntries 同 workspace bucket 下的子会话条目。
- * @param {{ hostLogs?: ReadonlyArray<object>, clientErrors?: ReadonlyArray<object> }} [options] 可选宿主与客户端日志条目。
- * @returns {object} 多角色树总账、分角色摘要、命令/闸门留痕、反模式体检与时间窗关联日志。
+ * @param {ReadonlyArray<Record<string, unknown>>} leadRecords Lead 会话事件数组。
+ * @param {ReadonlyArray<{ id?: string, records: ReadonlyArray<Record<string, unknown>>, log?: string, badLines?: number }>} childEntries 同 workspace bucket 下的子会话条目。
+ * @param {{ hostLogs?: ReadonlyArray<Record<string, unknown>>, clientErrors?: ReadonlyArray<Record<string, unknown>> }} [options] 可选宿主与客户端日志条目。
+ * @returns {{
+ *   lead: SessionSummary['session'],
+ *   timeWindow: SessionSummary['timeWindow'],
+ *   totals: Record<string, unknown> & { roles: number, turns: number, steps: number, wallClockMs: number, llmMs: number, toolMs: number, toolCalls: number, toolCallsByName: Record<string, number>, toolErrors: number, bashNonZero: number, inTok: number, outTok: number, cacheRead: number, cacheWrite: number, cacheHitRate: number, maxContext: number, presentCalls: number, llmAttempts: number, llmRetries: number, firstAttemptSucceeded: boolean, finalSuccess: boolean, retryMasked: boolean },
+ *   firstAttempt: Record<string, unknown>,
+ *   nodes: Array<Record<string, unknown> & { id: string, role: string, memberName: string, preset: string, parentId: string, depth: number, turns: number, steps: number, toolCalls: number, trajectory: { actions: Array<{ kind: string, ok?: boolean }> }, interruptedHints: SessionSummary['interruptedHints'], smells: Array<Record<string, unknown>> }>,
+ *   timeline: Array<Record<string, unknown>>,
+ *   commands: Array<{ commandId: string, name: string, args: string, startedAt: number | null, outcome: string, durationMs: number | null, text?: string, role: string, sessionId: string }>,
+ *   pluginRecords: Array<{ type: string, seq: number | null, time: number | null, data: Record<string, unknown>, role: string, sessionId: string }>,
+ *   smells: Array<Record<string, unknown>>,
+ *   correlatedLogs: { host: Array<{ ts: string, level: string, name: string, message: string }>, clientErrors: Array<{ at: string, kind: string, message: string }> },
+ * }} 多角色树总账、分角色摘要、命令/闸门留痕、反模式体检与时间窗关联日志。
  */
 export function summarizeSessionTree(leadRecords, childEntries = [], { hostLogs = [], clientErrors = [] } = {}) {
   const leadSummary = summarizeSessionEvents(leadRecords, { recent: 1 })

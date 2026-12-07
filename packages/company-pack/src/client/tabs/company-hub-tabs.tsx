@@ -15,19 +15,18 @@ import { Button, MenuItemButton, SegmentedControl } from '@deepseek-ai/dsh-clien
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { RoleId } from '../../lib/shared/role-copy.ts'
 import { COMPANY_NS, defaultCompanyT, type CompanyT } from '../locales.ts'
-import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
-import type { CompanyDataInjected } from '../data/use-company-data.ts'
-import type { AttentionOpenTarget, SessionPageFace } from '../presence/attention-history.ts'
-import type { FloatRectLike } from '../ui/float-geometry.ts'
-import type { AttentionRegistry } from '../wiring/attention-registry.ts'
-import { isFloatingPaneInfo } from './company-tabs.tsx'
-import { DeliverablesTab } from './DeliverablesTab.tsx'
-import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
+import { isFloatingPaneInfo, type PresenceMemberActionProps } from './company-tabs.tsx'
+import { DeliverablesTab, type DeliverablesTabInjected } from './DeliverablesTab.tsx'
 import {
   type ArchiveSection,
   type HubId,
   type HubSubViewState,
 } from './hub-subview-store.ts'
+import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
+import type { CompanyDataInjected } from '../data/use-company-data.ts'
+import type { AttentionOpenTarget, SessionPageFace } from '../presence/attention-history.ts'
+import type { FloatRectLike } from '../ui/float-geometry.ts'
+import type { AttentionRegistry } from '../wiring/attention-registry.ts'
 import { LedgerTab } from './LedgerTab.tsx'
 import { LiveMatterDesk, type LiveDraftEntry } from './live-matter-desk.tsx'
 
@@ -44,16 +43,9 @@ export interface HubCommonInjected {
 
 const fallbackHubT = defaultCompanyT
 
-export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
+export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected, PresenceMemberActionProps {
   readonly attention: AttentionRegistry
   readonly openSession: (target: AttentionOpenTarget) => void
-  readonly openMember: (sessionId: SessionId, member: {
-    readonly id: string
-    readonly role: 'lead' | 'teammate'
-    readonly parentId?: string | null | undefined
-    readonly mode?: string | null | undefined
-  }) => Promise<void>
-  readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
   readonly relayToMain?: ((sessionId: SessionId, roleId: RoleId) => void) | undefined
   readonly prefillMainComposer?: ((sessionId: SessionId, prompt: string) => void) | undefined
   readonly listDrafts?: ((sessionId: SessionId, signal: AbortSignal) => Promise<readonly LiveDraftEntry[]>) | undefined
@@ -63,20 +55,23 @@ export interface OpsHubInjected extends HubCommonInjected, CompanyDataInjected {
   readonly pageHistory: SessionPageFace
 }
 
-export interface ArchiveHubInjected extends HubCommonInjected {
+export interface ArchiveHubInjected extends HubCommonInjected, Pick<
+  DeliverablesTabInjected,
+  'readCatalog' | 'openFinal' | 'openMotion' | 'deliverablesFocusStore' | 'leadOf'
+> {
   readonly readLedger: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
-  readonly readCatalog: (sessionId: SessionId, signal: AbortSignal) => Promise<WorkspaceTextRead>
-  readonly openFinal: (sessionId: SessionId, path: string) => void
-  readonly openMotion?: ((sessionId: SessionId, slug: string) => void) | undefined
-  readonly deliverablesFocusStore?: DeliverablesFocusStore | undefined
-  readonly leadOf?: ((sessionId: SessionId) => SessionId) | undefined
 }
 
 export type OpsHubTabProps = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<OpsHubInjected>
 export type ArchiveHubTabProps = PropsRuntime<'sidebar.right.pane.tab'> & InjectFace<ArchiveHubInjected>
 
-function useHubContainerMode(useTabInfo: OpsHubTabProps['useTabInfo']): { readonly fullscreen: boolean; readonly floating: boolean } {
-  const info = useTabInfo() as { readonly sidebar?: { readonly fullscreen?: boolean }; readonly panel?: { readonly id?: string } } | undefined
+function useHubContainerMode(
+  useTabInfo: OpsHubTabProps['useTabInfo'],
+): { readonly fullscreen: boolean; readonly floating: boolean } {
+  const info = useTabInfo() as {
+    readonly sidebar?: { readonly fullscreen?: boolean }
+    readonly panel?: { readonly id?: string }
+  } | undefined
   return {
     fullscreen: info?.sidebar?.fullscreen === true,
     floating: isFloatingPaneInfo(info),

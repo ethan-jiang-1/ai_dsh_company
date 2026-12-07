@@ -70,7 +70,7 @@ interface SlotsRegistry {
 function makeT(lang: 'zh' | 'en'): CompanyT {
   const dict = lang === 'en' ? companyEn : companyZh
   return ((key: CompanyKey, params?: Record<string, string | number>) => {
-    let raw: string = dict[key] ?? String(key)
+    let raw: string = dict[key] ?? key
     if (params !== undefined) {
       for (const [k, v] of Object.entries(params)) {
         raw = raw.replaceAll(`{${k}}`, String(v))
@@ -86,7 +86,7 @@ async function mountIntoBody(node: ReturnType<typeof createElement>): Promise<HT
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
-  mountedRoots.push({ unmount: () => root.unmount(), host })
+  mountedRoots.push({ unmount: () =>{  root.unmount() }, host })
   await act(async () => {
     root.render(node)
     await Promise.resolve()
@@ -194,7 +194,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
     const hqHost = document.createElement('div')
     document.body.append(hqHost)
     const hqRoot = createRoot(hqHost)
-    mountedRoots.push({ unmount: () => hqRoot.unmount(), host: hqHost })
+    mountedRoots.push({ unmount: () =>{  hqRoot.unmount() }, host: hqHost })
 
     await act(async () => {
       hqRoot.render(createElement(hqMainEntry!.component, buildHqProps(locale.bind(COMPANY_NS))))
@@ -244,7 +244,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    mountedRoots.push({ unmount: () => root.unmount(), host })
+    mountedRoots.push({ unmount: () =>{  root.unmount() }, host })
 
     // 1) Read-only (!answerable): zh → en re-render, and Enter/Escape MUST NOT invoke answer
     await act(async () => {
@@ -396,7 +396,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
               revision: 1,
               values: { agentPreset: 'ceo', agentTeam: { tasks: [{ status: 'in_progress' }] } },
             },
-          } as typeof draft.projectionsBySession
+          }
         })
       })
 
@@ -420,7 +420,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
         },
       })
 
-      const view = runtime.renderSlot('sidebar.session.row.hover' as never, { sessionId: ceoId } as never)
+      const view = runtime.renderSlot('sidebar.session.row.hover' as never, { sessionId: ceoId })
       expect(view.container.textContent ?? '').toContain('CEO')
       expect(view.container.textContent ?? '').toContain(companyZh['sessionPulse.pending'].replace('{count}', '1'))
 

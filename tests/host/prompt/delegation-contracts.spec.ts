@@ -293,7 +293,7 @@ describe('registerDelegationContracts', () => {
         getSectionOrder: () => 2800,
         section: (s: { name: string }) => { sections.push(s.name); return () => {} },
       } as never)
-      agentCtx.provide('tools', undefined as never)
+      agentCtx.provide('tools', undefined)
       agentCtx.provide('agentPresets', { composedPreset: (target: unknown) => target === agentCtx ? 'vp-eng' : undefined } as never)
       disposers.push(() => agentCtx.fiber.dispose(), () => hostFallback.fiber.dispose())
       registerDelegationContracts(hostFallback, dir)
@@ -303,7 +303,8 @@ describe('registerDelegationContracts', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
-  // 负例留证 2026-12-04：若 delegationSeatOf 对 standard 放行 teamLead/teamCollaborate ⇒ standard 即使带 team 工具也会被注入公司委派头文件/team 段，BUG-470 红；限定公司角色后绿。BUG-470
+  // 负例留证 2026-12-04：若 delegationSeatOf 对 standard 放行 teamLead/teamCollaborate ⇒ standard 即使带 team 工具也会被注入公司委派头文件/team 段，BUG-470 红；
+  // 限定公司角色后绿。BUG-470
   it('BUG-470：standard 即使带 team 工具也不注入公司 delegation header 或 team section', async () => {
     const dir = content()
     try {

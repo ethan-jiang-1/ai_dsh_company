@@ -30,7 +30,8 @@ function props(over: Record<string, unknown> = {}) {
     floatTab: () => {},
     unfloatTab: () => {},
     leadOf: (id: string) => id,
-    useSessions: (selector: (state: { projectionsBySession: Record<string, unknown> }) => unknown) => selector({ projectionsBySession: {} }),
+    useSessions: (selector: (state: { projectionsBySession: Record<string, unknown> }) => unknown) =>
+      selector({ projectionsBySession: {} }),
     useProjection: () => undefined,
     follow: async function* () { /* 空流 */ },
     openMember: async () => {},
@@ -96,7 +97,11 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
         root.render(createElement(PresenceTab as never, props({
           useSessions: (selector: (state: unknown) => unknown) => selector(populatedState),
           openMember: async (_sid: string, m: unknown) => { clickedMember = m },
-          openMemberAside: (sid: string, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => {
+          openMemberAside: (
+            sid: string,
+            memberId: string,
+            target?: { readonly parentId?: string | null; readonly mode?: string | null },
+          ) => {
             asideTarget = [sid, memberId]
             asideMeta = target
           },
@@ -218,7 +223,11 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
               },
             },
           }),
-          openMemberAside: (sid: string, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => {
+          openMemberAside: (
+            sid: string,
+            memberId: string,
+            target?: { readonly parentId?: string | null; readonly mode?: string | null },
+          ) => {
             asideTarget = [sid, memberId]
             asideMeta = target
           },
@@ -298,7 +307,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       const quietToggle = host.querySelector('[role="button"], button') as HTMLElement | null
       await act(async () => { quietToggle?.click() })
       expect(host.textContent).toContain('timed out')
-      const inspectQuiet = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('查看')) as HTMLButtonElement | undefined
+      const inspectQuiet = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('查看'))
       await act(async () => { inspectQuiet?.click() })
       expect(inspect).toHaveBeenCalledOnce()
 
@@ -313,7 +322,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       const trigger = host.querySelector('[role="button"][aria-expanded]') as HTMLDivElement
       await act(async () => { trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
       expect(host.textContent).toContain('spawned ok')
-      const inspectFocus = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('查看')) as HTMLButtonElement | undefined
+      const inspectFocus = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('查看'))
       await act(async () => { inspectFocus?.click() })
       expect(inspect).toHaveBeenCalledTimes(2)
       await act(async () => { trigger.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })) })
@@ -324,7 +333,8 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-582 —— TasksAction 仅读 projectionsBySession[lead].values.agentTeam 未回退 byId[lead].projectionValues.agentTeam ⇒ 头部任务按钮计数丢失；本用例红；补齐 byId 回退后绿。
+  // 负例留证 2026-12-07：BUG-582 —— TasksAction 仅读 projectionsBySession[lead].values.agentTeam 未回退 byId[lead].projectionValues.agentTeam
+  // ⇒ 头部任务按钮计数丢失；本用例红；补齐 byId 回退后绿。
   it('BUG-582：TasksAction 在 projectionsBySession 缺席时从 byId[lead].projectionValues.agentTeam 计出活动任务数', () => {
     type TasksSessionsState = Parameters<Parameters<Parameters<typeof TasksAction>[0]['useSessions']>[0]>[0]
     const leadSid = 'lead-byid' as Parameters<typeof TasksAction>[0]['sessionId']
@@ -364,7 +374,11 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const asideCalls: Array<{ sid: string; memberId: string; target?: { readonly parentId?: string | null; readonly mode?: string | null } | undefined }> = []
+    const asideCalls: Array<{
+      sid: string
+      memberId: string
+      target?: { readonly parentId?: string | null; readonly mode?: string | null } | undefined
+    }> = []
     const state = {
       byId: {
         'session-test': {
@@ -406,7 +420,11 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       },
     }
     const useSessions = (selector: (s: typeof state) => unknown) => selector(state)
-    const openMemberAside = vi.fn((sid: string, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => {
+    const openMemberAside = vi.fn((
+      sid: string,
+      memberId: string,
+      target?: { readonly parentId?: string | null; readonly mode?: string | null },
+    ) => {
       asideCalls.push({ sid, memberId, target })
     })
     try {

@@ -77,6 +77,10 @@ export function readHandbook(contentDir: string, workspace?: string): HandbookIn
  * @param workspace - 当前 workspace（可选；用于 override 与内容目录提示）。
  * @param options - `skipPresets`：覆盖默认跳过集合的 preset id。
  */
+function warnHandbook(ctx: { readonly logger?: { readonly warn?: (msg: string) => void } }, message: string): void {
+  ctx.logger?.warn?.(message)
+}
+
 export function registerHandbook(
   ctx: Context,
   contentDir: string,
@@ -85,10 +89,10 @@ export function registerHandbook(
 ): void {
   const handbook = readHandbook(contentDir, workspace)
   if (handbook.warning !== undefined) {
-    ctx.logger?.warn?.(handbook.warning)
+    warnHandbook(ctx, handbook.warning)
   }
   if (handbook.bytes > HANDBOOK_MAX_BYTES) {
-    ctx.logger?.warn?.(`company-pack：公司手册 ${String(handbook.bytes)}B 超过注入预算 ${String(HANDBOOK_MAX_BYTES)}B；`
+    warnHandbook(ctx, `company-pack：公司手册 ${String(handbook.bytes)}B 超过注入预算 ${String(HANDBOOK_MAX_BYTES)}B；`
       + 'handbook-budget 门禁会红；运行时仍注入全文，不静默截断')
   }
   // 默认按公司角色白名单过滤（BUG-470）：非角色 support 与 standard/第三方 preset 均不注入；显式 skipPresets 仍覆盖之。
@@ -115,7 +119,7 @@ export function registerHandbook(
 }
 
 interface PresetReader {
-  composedPreset(ctx: Context): string | undefined
+  composedPreset?: (ctx: Context) => string | undefined
 }
 
 /** 读 agent 当前 preset id；没有 preset 服务（测试/无 preset 组合）时返回 undefined。 */

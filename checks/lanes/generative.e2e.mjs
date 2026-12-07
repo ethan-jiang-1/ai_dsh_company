@@ -30,20 +30,18 @@ if (propResult.status !== 0) process.exit(propResult.status ?? 1)
 
 const mutResult = spawnSync(
   process.execPath,
-  ['tests/checks/gate-mutation.test.mjs'],
+  [
+    vitest,
+    'run',
+    '--config',
+    'vitest.checks.config.ts',
+    'tests/checks/gate-mutation.test.ts',
+    'tests/checks/src-lib-mutation.test.ts',
+    '--reporter=dot',
+  ],
   {
     cwd: root,
     stdio: 'inherit',
   },
 )
-if (mutResult.status !== 0) process.exit(mutResult.status ?? 1)
-
-const libMutResult = spawnSync(
-  process.execPath,
-  ['tests/checks/src-lib-mutation.test.mjs'],
-  {
-    cwd: root,
-    stdio: 'inherit',
-  },
-)
-process.exit(libMutResult.status ?? 1)
+process.exit(mutResult.status ?? 1)

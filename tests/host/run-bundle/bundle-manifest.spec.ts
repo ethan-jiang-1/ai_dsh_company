@@ -40,6 +40,19 @@ function create(dshHome: string, ws: string, pack = PACK) {
   return { plan, written }
 }
 
+interface BundleJsonDoc {
+  v?: number
+  id?: string
+  createdAt?: string
+  workspace?: unknown
+  handbookTarget?: unknown
+  skeleton?: unknown
+  pack?: { name?: string; version?: string }
+  runBundle?: unknown
+}
+const readBundleJson = (filePath: string): BundleJsonDoc => JSON.parse(readFileSync(filePath, 'utf8')) as BundleJsonDoc
+const parseBundleJson = (raw: string): BundleJsonDoc => JSON.parse(raw) as BundleJsonDoc
+
 describe('bundle.json v3：身份与位置', () => {
   it('路径在 workspace/.dsh-company；v3 形状无 workspace/handbookTarget/skeleton', () => {
     const h = home()
@@ -48,7 +61,7 @@ describe('bundle.json v3：身份与位置', () => {
       const { plan, written } = create(h, ws)
       expect(written.created).toBe(true)
       expect(plan.path).toBe(bundleManifestPath(ws))
-      const parsed = JSON.parse(readFileSync(plan.path, 'utf8'))
+      const parsed = readBundleJson(plan.path)
       expect(parsed.v).toBe(BUNDLE_MANIFEST_VERSION)
       expect(parsed.v).toBe(3)
       expect(parsed.workspace).toBeUndefined()
@@ -57,7 +70,7 @@ describe('bundle.json v3：身份与位置', () => {
       expect(parsed.id).toMatch(/^bundle-/)
       expect(parsed.pack).toEqual(PACK)
       expect(parsed.runBundle).toEqual({ schema: 1 })
-      expect(existsSync(identityBackupPath(h, parsed.id))).toBe(true)
+      expect(existsSync(identityBackupPath(h, parsed.id!))).toBe(true)
     } finally {
       rmSync(h, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true })
     }
@@ -194,7 +207,9 @@ describe('升级日志', () => {
       expect(existsSync(join(outside, 'bundle.json'))).toBe(false)
       expect(readBundleManifestState(ws).status).toBe('corrupt')
     } finally {
-      rmSync(h, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true })
+      rmSync(h, { recursive: true, force: true })
+      rmSync(ws, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
     }
   })
 
@@ -202,7 +217,7 @@ describe('升级日志', () => {
     const h = home(); const ws = workspace()
     try {
       const { plan } = create(h, ws)
-      const parsed = JSON.parse(readFileSync(plan.path, 'utf8'))
+      const parsed = readBundleJson(plan.path)
       parsed.createdAt = 'not-a-date'
       writeFileSync(plan.path, JSON.stringify(parsed))
       const state = readBundleManifestState(ws, PACK)
@@ -215,7 +230,7 @@ describe('升级日志', () => {
     const h = home(); const ws = workspace()
     try {
       const { plan } = create(h, ws)
-      const parsed = JSON.parse(readFileSync(plan.path, 'utf8'))
+      const parsed = readBundleJson(plan.path)
       parsed.pack = { name: 'other', version: '0.6.0' }
       writeFileSync(plan.path, JSON.stringify(parsed))
       const state = readBundleManifestState(ws, PACK)
@@ -235,7 +250,7 @@ describe('升级日志', () => {
     const h = home(); const ws = workspace()
     try {
       const { plan } = create(h, ws, { name: PACK.name, version: '0.6.0' })
-      const old = JSON.parse(readFileSync(plan.path, 'utf8'))
+      const old = readBundleJson(plan.path)
       const next = planBundleManifest({ dshHome: h, workspace: ws, pack: { name: PACK.name, version: '0.11.9' } })
       expect(next.action).toBe('upgrade')
       expect(next.manifest.id).toBe(old.id)
@@ -268,12 +283,12 @@ describe('升级日志', () => {
       if (backup === undefined) return
       expect(existsSync(backup)).toBe(true)
       expect(readFileSync(backup, 'utf8')).toBe(oldBytes)
-      const backupJson = JSON.parse(readFileSync(backup, 'utf8'))
+      const backupJson = readBundleJson(backup)
       expect(backupJson.v).toBe(BUNDLE_MANIFEST_VERSION)
-      expect(backupJson.pack.version).toBe('0.11.8')
+      expect(backupJson.pack?.version).toBe('0.11.8')
 
       // 盘上旧版本号不可信：`../../evil` 不得把备份带出 bundle.json 所在目录。
-      const crafted = JSON.parse(oldBytes)
+      const crafted = parseBundleJson(oldBytes)
       crafted.pack = { name: oldPack.name, version: '../../evil' }
       writeFileSync(next.path, JSON.stringify(crafted))
       const craftedBytes = readFileSync(next.path, 'utf8')
@@ -287,10 +302,10 @@ describe('升级日志', () => {
       expect(basename(evilBackup)).toMatch(/^bundle\.json\.v3-[0-9A-Za-z._-]+\.bak$/)
       expect(writeBundleManifest(evil).upgraded).toBe(true)
       expect(readFileSync(evilBackup, 'utf8')).toBe(craftedBytes)
-      expect(JSON.parse(readFileSync(evilBackup, 'utf8')).pack.version).toBe('../../evil')
+      expect(readBundleJson(evilBackup).pack?.version).toBe('../../evil')
 
       // 旧版本号清洗后为空（全是点）→ 固定 fallback 名，仍在同一目录（不拼出隐藏路径）。
-      const dotted = JSON.parse(craftedBytes)
+      const dotted = parseBundleJson(craftedBytes)
       dotted.pack = { name: oldPack.name, version: '...' }
       writeFileSync(next.path, JSON.stringify(dotted))
       const fallback = planBundleManifest({ dshHome: h, workspace: ws, pack: { name: oldPack.name, version: '0.11.9' } })

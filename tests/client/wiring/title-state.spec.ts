@@ -45,7 +45,8 @@ describe('titleUpdateFor', () => {
     assertEnglishUiClean(updated.title ?? '', 'titleUpdateFor en')
   })
 
-  // 负例留证 2026-12-04：BUG-518 —— registerTitle 在离开公司会话（current 变 undefined / title 缺失）时不恢复 document.title ⇒ 浏览器标签页永久残留【CEO】标题，红；恢复 baseTitle 后绿。
+  // 负例留证 2026-12-04：BUG-518 —— registerTitle 在离开公司会话（current 变 undefined / title 缺失）时不恢复 document.title ⇒ 浏览器标签页永久残留【CEO】标题，红；
+  // 恢复 baseTitle 后绿。
   it('BUG-518：切离公司会话（current=undefined）时恢复初始应用标题而非滞留【CEO】标题', () => {
     const doc = { title: 'DeepSeek Harness', role: undefined as string | undefined }
     const tracker = applyTitleSnapshot('DeepSeek Harness')

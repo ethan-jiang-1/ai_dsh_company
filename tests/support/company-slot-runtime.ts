@@ -30,7 +30,7 @@ export function createCompanyLocaleRuntime(initialLocale: 'zh' | 'en' = 'zh'): {
   const locale = new LocaleRuntime(new Context())
   locale.register(COMPANY_NS, { zh: companyZh, en: companyEn })
   locale.setLocale(initialLocale)
-  return { locale, t: locale.bind(COMPANY_NS) as CompanyT }
+  return { locale, t: locale.bind(COMPANY_NS) }
 }
 
 /** Return a real DSH `LocaleRuntime`-backed translator for the requested company dictionary. */
@@ -40,7 +40,7 @@ export function translateWithLocaleRuntime(dict: Readonly<Record<CompanyKey, str
   const locale = new LocaleRuntime(new Context())
   locale.register(COMPANY_NS, { zh: dict, en: dict })
   locale.setLocale('zh')
-  return locale.bind(COMPANY_NS) as CompanyT
+  return locale.bind(COMPANY_NS)
 }
 
 export interface ProvidedSidebarRight {
@@ -51,7 +51,13 @@ export interface ProvidedSidebarRight {
 }
 
 export interface StoredSlotEntryFace {
-  readonly options: { readonly key?: string; readonly id?: string; readonly order?: number; readonly label?: () => string; readonly priority?: number }
+  readonly options: {
+    readonly key?: string
+    readonly id?: string
+    readonly order?: number
+    readonly label?: () => string
+    readonly priority?: number
+  }
   readonly inject?: ((...args: readonly unknown[]) => Record<string, unknown>) | undefined
   readonly select?: ((...args: readonly unknown[]) => unknown) | undefined
 }
@@ -97,7 +103,7 @@ export async function createCompanySlotRuntime(initialLocale: 'zh' | 'en' = 'zh'
     sessions: runtime.sessions,
     remote: runtime.remote,
     locale,
-    t: () => locale.bind(COMPANY_NS) as CompanyT,
+    t: () => locale.bind(COMPANY_NS),
     setLocale: async (lang) => {
       await act(async () => {
         locale.setLocale(lang)
@@ -115,13 +121,13 @@ export async function createCompanySlotRuntime(initialLocale: 'zh' | 'en' = 'zh'
             draft.byId[key] = {
               ...existing,
               projectionValues: { ...existing.projectionValues, ...values },
-            } as typeof existing
+            }
             return
           }
           draft.projectionsBySession = {
             ...draft.projectionsBySession,
             [sessionId]: { revision: 1, values },
-          } as typeof draft.projectionsBySession
+          }
         })
       })
     },

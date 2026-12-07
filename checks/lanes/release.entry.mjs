@@ -178,6 +178,48 @@ try {
       && existsSync(join(installedPack, 'content/templates/meta.md'))
       && existsSync(join(installedPack, 'content/charters/ceo.md')),
     `根目录 = ${readdirSync(installedPack).sort().join(', ')}`)
+
+  console.log('④c 外部 NodeNext 消费端类型编译（Host + Client public types）')
+  const nodeNextDir = join(home, 'tmp/nodenext-check')
+  rmSync(nodeNextDir, { recursive: true, force: true })
+  try {
+    const { symlinkSync } = await import('node:fs')
+    mkdirSync(join(nodeNextDir, 'node_modules/@types'), { recursive: true })
+    mkdirSync(join(nodeNextDir, 'node_modules/@deepseek-ai'), { recursive: true })
+    symlinkSync(installedPack, join(nodeNextDir, 'node_modules/dsh-company-pack'), 'dir')
+    const installedCordis = join(profileDir, 'node_modules/@deepseek-ai/cordis')
+    const fallbackCordis = join(ROOT, 'vendor/dsh/vendor/cordis')
+    symlinkSync(existsSync(installedCordis) ? installedCordis : fallbackCordis,
+      join(nodeNextDir, 'node_modules/@deepseek-ai/cordis'), 'dir')
+    symlinkSync(join(ROOT, 'node_modules/@types/node'), join(nodeNextDir, 'node_modules/@types/node'), 'dir')
+    writeFileSync(join(nodeNextDir, 'package.json'), JSON.stringify({ type: 'module', private: true }, null, 2))
+    writeFileSync(join(nodeNextDir, 'tsconfig.json'), JSON.stringify({
+      compilerOptions: {
+        target: 'es2024',
+        module: 'NodeNext',
+        moduleResolution: 'NodeNext',
+        strict: true,
+        skipLibCheck: true,
+        preserveSymlinks: true,
+        noEmit: true,
+        types: ['node'],
+      },
+      include: ['index.ts'],
+    }, null, 2))
+    writeFileSync(join(nodeNextDir, 'index.ts'), [
+      "import * as host from 'dsh-company-pack'",
+      "import * as client from 'dsh-company-pack/client'",
+      'const cfg: host.HostConfig = {}',
+      'void cfg; void host; void client',
+      '',
+    ].join('\n'))
+    await run(process.execPath, ['./node_modules/typescript/bin/tsc', '-p', join(nodeNextDir, 'tsconfig.json'), '--pretty', 'false'])
+    check('NodeNext 外部消费端 tsc --noEmit 通过', true)
+  } catch (error) {
+    check('NodeNext 外部消费端 tsc --noEmit 通过', false, error instanceof Error ? error.message : String(error))
+  } finally {
+    rmSync(nodeNextDir, { recursive: true, force: true })
+  }
   const installedManifest = JSON.parse(readFileSync(join(installedPack, 'package.json'), 'utf8'))
   // 2026-11-10：stale `_dist` 的安装副本自身自洽（10 条 patch/9 个 preset），boot 又因
   // 安装锚遮蔽跑源码 roster——只查 `presets/ceo` + RPC 会假绿。安装副本必须与源码声明对齐。

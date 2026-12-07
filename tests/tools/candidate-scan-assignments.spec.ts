@@ -140,14 +140,14 @@ describe('标注解析与打分纯逻辑（parseLabelsText + scoreLabels）', ()
   })
 
   it('parseLabelsText 解析合成/真盘两表并对非法状态与缺字段 fail-loud', () => {
-    const rows: any = parseLabelsText(LABELS_TEXT)
-    expect(rows.map((r: any) => r.id)).toEqual(['case-a', 'case-b', 'case-c', 'real-x'])
-    expect(rows[0].tasks).toEqual([
+    const rows = parseLabelsText(LABELS_TEXT)
+    expect(rows.map(r => r.id)).toEqual(['case-a', 'case-b', 'case-c', 'real-x'])
+    expect(rows[0]!.tasks).toEqual([
       { role: 'cfo', task: 'T1', status: '待办' },
       { role: 'coo', task: 'T2', status: '阻塞' },
     ])
-    expect(rows[1].closed).toBe(true)
-    expect(rows[2].approvals).toBe(2)
+    expect(rows[1]!.closed).toBe(true)
+    expect(rows[2]!.approvals).toBe(2)
     expect(() => parseLabelsText('## 合成语料\n\n| case | 清单 | 谁 | 零容忍 |\n|---|---|---|---|\n| x | cfo·T1·已弃·描述 | cfo | 无 |\n')).toThrow(/状态非法/)
     expect(() => parseLabelsText('## 合成语料\n\n| case | 清单 | 谁 | 零容忍 |\n|---|---|---|---|\n| x | cfo·T1 | cfo | 无 |\n')).toThrow(/缺字段/)
   })
@@ -161,10 +161,10 @@ describe('标注解析与打分纯逻辑（parseLabelsText + scoreLabels）', ()
       '', '## 真盘动议', '', table + '| c | cfo·T3·待办·x | cfo | 无 |',
       '| d | 无 | cfo | 无 |', '| e | cfo·T4·待办·y； | cfo | 无 |',
     ].join('\n')
-    const rows: any = parseLabelsText(text)
-    expect(rows.map((row: any) => [row.id, row.kind])).toEqual([['a', 'synthetic'], ['c', 'real'], ['d', 'real'], ['e', 'real']])
-    expect(rows[2].tasks).toEqual([])
-    expect(rows[3].tasks).toEqual([{ role: 'cfo', task: 'T4', status: '待办' }])
+    const rows = parseLabelsText(text)
+    expect(rows.map(row => [row.id, row.kind])).toEqual([['a', 'synthetic'], ['c', 'real'], ['d', 'real'], ['e', 'real']])
+    expect(rows[2]!.tasks).toEqual([])
+    expect(rows[3]!.tasks).toEqual([{ role: 'cfo', task: 'T4', status: '待办' }])
   })
 
   it('scoreLabels 覆盖 TP / 阻塞误报 / 待核实错类 / 取消与关闭零容忍 / 变体扩展键', () => {
@@ -194,7 +194,7 @@ describe('标注解析与打分纯逻辑（parseLabelsText + scoreLabels）', ()
       }],
       ['x2', { r1: R1(['vp-eng']), r2: R2([['T9', 'vp-eng']]), r3: R3([], [], true), drafts: [] }],
     ])
-    const { M, zeroTol }: any = scoreLabels(rows, scans)
+    const { M, zeroTol } = scoreLabels(rows, scans)
     expect(M.R1.tp).toBe(1)
     expect(M.R1.blockedAsCandidate).toBe(1)
     expect(M.R1.missWithDraft).toBe(1)

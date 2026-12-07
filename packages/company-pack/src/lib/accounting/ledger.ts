@@ -94,14 +94,15 @@ export function parseMotionLedger(text: string): MotionLedgerParse {
       badRows.push({ line: index + 1, cells: cells.length, reason: 'cell-count' })
       continue
     }
+    const [slug = '', date = '', kind = '', roles = '', wallClock = '', final = '', summary = ''] = cells
     rows.push({
-      slug: cells[0]!,
-      date: cells[1]!,
-      kind: cells[2]!,
-      roles: cells[3]!,
-      wallClock: cells[4]!,
-      final: cells[5]!,
-      summary: cells[6]!,
+      slug,
+      date,
+      kind,
+      roles,
+      wallClock,
+      final,
+      summary,
     })
   }
   // 出现过表行（以 `|` 开头）却一个表头都没认出来 ⇒ 表头不符，而不是「台账空」。

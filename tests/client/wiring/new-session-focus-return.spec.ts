@@ -88,7 +88,7 @@ describe('installNewSessionFocusReturn（BUG-572）', () => {
     const trigger = button()
     trigger.focus()
     trigger.click()
-    ;(document.body as HTMLElement).focus()
+    ;(document.body).focus()
     await tick()
     expect(focused).toEqual([])
     dispose()
@@ -126,5 +126,62 @@ describe('installNewSessionFocusReturn（BUG-572）', () => {
     await tick()
     expect(focused).toEqual(['s1', 's1'])
     dispose()
+  })
+
+  it('忽略空 aria-label / 非元素 / 非按钮 / 缺占位模板，且覆盖同步 settle、空会话退出与 dispose 清计时器', async () => {
+    const plain = document.createElement('div')
+    const emptyAria = document.createElement('button')
+    emptyAria.setAttribute('aria-label', '')
+    const nonTplBtn = document.createElement('button')
+    nonTplBtn.setAttribute('aria-label', 'exact-match')
+    document.body.append(plain, emptyAria, nonTplBtn)
+
+    let pattern = 'exact-match'
+    let curSession: string | undefined = undefined
+    const syncFocused: string[] = []
+    const origDefaultView = Object.getOwnPropertyDescriptor(document, 'defaultView')
+    Object.defineProperty(document, 'defaultView', { value: null, configurable: true })
+    let syncDispose = (): void => {}
+    try {
+      syncDispose = installNewSessionFocusReturn(document, {
+        newSessionLabel: () => NEW_SESSION,
+        workspaceNewSessionLabel: () => pattern,
+        currentSession: () => curSession,
+        focusComposer: (id) => { syncFocused.push(id); return true },
+      })
+      document.dispatchEvent(new Event('click'))
+      plain.click()
+      emptyAria.click()
+      curSession = 's-sync'
+      nonTplBtn.focus()
+      nonTplBtn.click()
+      expect(syncFocused).toEqual(['s-sync'])
+      pattern = '{name}'
+      curSession = undefined
+      nonTplBtn.click()
+    } finally {
+      syncDispose()
+      if (origDefaultView === undefined) Reflect.deleteProperty(document, 'defaultView')
+      else Object.defineProperty(document, 'defaultView', origDefaultView)
+    }
+
+    const winBtn = button()
+    let winSession: string | undefined = 's-live'
+    const asyncFocused: string[] = []
+    const asyncDispose = installNewSessionFocusReturn(document, {
+      win: window,
+      newSessionLabel: () => NEW_SESSION,
+      currentSession: () => winSession,
+      focusComposer: (id) => { asyncFocused.push(id); return true },
+    })
+    winBtn.focus()
+    winBtn.click()
+    winBtn.click()
+    winSession = undefined
+    await tick()
+    winBtn.click()
+    asyncDispose()
+    await tick()
+    expect(asyncFocused).toEqual([])
   })
 })

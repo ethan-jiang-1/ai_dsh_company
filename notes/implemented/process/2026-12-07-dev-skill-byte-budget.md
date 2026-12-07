@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/doc-budget.mjs#SKILL_BYTE_CAP`
-> Pin: `tests/checks/gates-negative.test.mjs`
+> Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 
 ## 问题
@@ -31,4 +31,4 @@ Status: implemented
 ## 验证
 
 - `pnpm verify`（`doc-budget`）：单篇 `.agents/skills/*/SKILL.md` 超过 `SKILL_BYTE_CAP` 时输出 `FAIL doc-budget: ... 超开发 skill 上限 8192B`。
-- `node tests/checks/gates-negative.test.mjs`：覆盖 `.agents/skills` 缺失报红、空目录报红、合法大小通过与超上限报红四条分支。
+- `node tests/checks/gates-negative.test.ts`：覆盖 `.agents/skills` 缺失报红、空目录报红、合法大小通过与超上限报红四条分支。

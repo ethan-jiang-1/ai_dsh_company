@@ -24,9 +24,9 @@ describe('registerWaveS1Ux 空白会话命令回执（BUG-554）', () => {
         registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), toastSource })
       })
       try {
-        await harness.sessions.add({ id: 's-blank' as SessionId })
-        await harness.setSessionProjection('s-blank' as SessionId, { agentPreset: 'ceo' })
-        await harness.sessions.list.update((draft) => {
+        await harness.sessions.add({ id: 's-blank' })
+        await harness.setSessionProjection('s-blank', { agentPreset: 'ceo' })
+        harness.sessions.list.update((draft) => {
           const row = draft.byId['s-blank' as SessionId]
           if (row !== undefined) draft.byId['s-blank' as SessionId] = { ...row, blank: true }
         })
@@ -39,9 +39,14 @@ describe('registerWaveS1Ux 空白会话命令回执（BUG-554）', () => {
           zh['toast.blankCommandFailed'].replace('{cmd}', '/req').replace('{text}', '缺需求文档'),
         )
 
+        emit!.call(harness.ctx, 'command/executed', 's-blank', '', {})
+        expect(toastSource.store.getSnapshot()?.text).toBe(
+          zh['toast.blankCommandDone'].replace('{cmd}', '/').replace('{text}', zh['toast.noOutput']),
+        )
+
         // 非空白会话不回执（时间线自己会渲染命令节点）。
         toastSource.dismiss()
-        await harness.sessions.list.update((draft) => {
+        harness.sessions.list.update((draft) => {
           const row = draft.byId['s-blank' as SessionId]
           if (row !== undefined) draft.byId['s-blank' as SessionId] = { ...row, blank: false }
         })
@@ -49,9 +54,9 @@ describe('registerWaveS1Ux 空白会话命令回执（BUG-554）', () => {
         expect(toastSource.store.getSnapshot()).toBeNull()
 
         // 明确非公司预设的空白会话不泄露公司回执。
-        await harness.sessions.add({ id: 's-std' as SessionId })
-        await harness.setSessionProjection('s-std' as SessionId, { agentPreset: 'standard' })
-        await harness.sessions.list.update((draft) => {
+        await harness.sessions.add({ id: 's-std' })
+        await harness.setSessionProjection('s-std', { agentPreset: 'standard' })
+        harness.sessions.list.update((draft) => {
           const row = draft.byId['s-std' as SessionId]
           if (row !== undefined) draft.byId['s-std' as SessionId] = { ...row, blank: true }
         })

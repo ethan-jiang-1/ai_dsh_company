@@ -52,13 +52,13 @@ Status: implemented
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
 | keyless unit `tests/lib/docs/prd-check.spec.ts` + `tests/lib/docs/requirements-check.spec.ts`（通过） | 失败类 #1·#6 | 拆 `normalizeDocument` → BOM 两条红；注释状态置空 → 注释用例红；`headingDefinitions` 回退 `split('\n')` → 围栏/注释幽灵 REQ 红；去掉 `reqOwner` → 跨 slice 两条红；还原 `split('|')` → 转义竖线红；去掉 changeLog 校验 → 假日期红（合计 8 红） |
-| checks 自测 `tests/checks/pre-push-surfaces.test.mjs`（通过） | 失败类 #8·#12 | 删 `commitPaths` 的 merge 分支 → merge 用例 `not ok 4`（其余 3 条仍绿，证明只打中 merge 形状） |
-| checks 自测 `tests/checks/notes-tree.test.mjs`（全绿） | 12 | `rejected` 移出 lifecycle 循环 + 日期回退形状正则 → 5 FAIL（缺状态/计数/错词/越界月/非闰年） |
+| checks 自测 `tests/checks/pre-push-surfaces.test.ts`（通过） | 失败类 #8·#12 | 删 `commitPaths` 的 merge 分支 → merge 用例 `not ok 4`（其余 3 条仍绿，证明只打中 merge 形状） |
+| checks 自测 `tests/checks/notes-tree.test.ts`（全绿） | 12 | `rejected` 移出 lifecycle 循环 + 日期回退形状正则 → 5 FAIL（缺状态/计数/错词/越界月/非闰年） |
 | 全量 | — | `pnpm test` 全量通过；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm test:checks` 全绿；归档后 `pnpm verify` 全绿 |
 
 ## 未覆盖轴
 
-- [environment-gap] **真实远端含 merge 分支的 push 横幅**：merge 路径集合已由临时仓库 + 真脚本子进程覆盖 → `tests/checks/pre-push-surfaces.test.mjs`、`.githooks/pre-push`
+- [environment-gap] **真实远端含 merge 分支的 push 横幅**：merge 路径集合已由临时仓库 + 真脚本子进程覆盖 → `tests/checks/pre-push-surfaces.test.ts`、`.githooks/pre-push`
 - [covered] **4 消费者跨层契约一致性**（`prd-check` / `requirements-check` / `prd-gate` / 读卡原语）→ `tests/host/contract/structure-agreement.spec.ts`
 - [covered] **注释与围栏嵌套交错形状**：已由语法生成器与 `mdast` 独立真值差分覆盖 → `tests/support/doc-grammar.ts`、`tests/lib/docs/markdown-shape.property.spec.ts`
-- [policy] **GFM 表格行内代码 span 内裸 `|`**：GFM 规范要求转义 `\|`，与 `mdast` 行为一致 → `packages/company-pack/src/lib/docs/markdown-shape-core.js`
+- [policy] **GFM 表格行内代码 span 内裸 `|`**：GFM 规范要求转义 `\|`，与 `mdast` 行为一致 → `packages/company-pack/src/lib/docs/markdown-shape-core.ts`

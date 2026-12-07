@@ -21,9 +21,13 @@
  */
 // 负例留证 2026-11-30：① 把 registerHandbook 的 skip 改成忽略 options.skipPresets 的常量 ⇒ 「两脸同随」用例红；还原 ⇒ 绿。
 //   ② 把白名单删掉 '@deepseek-ai/dsh-commands' ⇒ 「白名单外 import 拒绝」与「boot 激活」同时红；还原 ⇒ 绿。
-// 负例留证 2026-12-04：撤掉 host index.ts api-session/added 的 ensureSecondaryWorkspaceCatalog 调用 ⇒ BUG-444 用例中次工作区 deliverables-index.json 仍缺失，红；接回后绿。BUG-444
-// 负例留证 2026-12-04：① 若 index.ts 的 session/event 仍固定用 boot workspace 而忽略 session.header.cwd ⇒ 次工作区 deliverables/presented 事件被吞且 catalog 不写入，BUG-466 红；② 若 api-session/added 与 workspaceRegistry 不给次工作区调用 startupWatch.sync ⇒ startup-options.json 缺失，BUG-471 红；接通后皆绿。BUG-466 BUG-471
-// 负例留证 2026-12-04：BUG-474/508/509 —— 次盘补建 catalog 不读 v3 ledgerForWorkspace、syncSecondaryCompanyWorkspace 不校验 bundle.json 损坏/高版本或 symlink、resolveEventWorkspace 不向祖先查找公司盘根 ⇒ 新增三组用例红；修复后绿。
+// 负例留证 2026-12-04：撤掉 host index.ts api-session/added 的 ensureSecondaryWorkspaceCatalog 调用 ⇒ BUG-444 用例中次工作区 deliverables-index.json
+// 仍缺失，红；接回后绿。BUG-444
+// 负例留证 2026-12-04：① 若 index.ts 的 session/event 仍固定用 boot workspace 而忽略 session.header.cwd ⇒ 次工作区 deliverables/presented 事件被吞且
+// catalog 不写入，BUG-466 红；② 若 api-session/added 与 workspaceRegistry 不给次工作区调用 startupWatch.sync ⇒ startup-options.json 缺失，BUG-471 红；
+// 接通后皆绿。BUG-466 BUG-471
+// 负例留证 2026-12-04：BUG-474/508/509 —— 次盘补建 catalog 不读 v3 ledgerForWorkspace、
+// syncSecondaryCompanyWorkspace 不校验 bundle.json 损坏/高版本或 symlink、resolveEventWorkspace 不向祖先查找公司盘根 ⇒ 新增三组用例红；修复后绿。
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -141,7 +145,7 @@ async function boot(configLines: readonly string[] = [], extraEntries: readonly 
   // boot 成功 = 每个 entry 都真的起来了。vendor Loader 对 import 被拒的 entry 会静默留空（无 fiber），
   // 只 await 根部不报错——不逐个核对就等于「patch 合并成功」冒充「组合激活」。
   const notActive = [...ctx.loader.entries()].flatMap((entry) => {
-    const name = String((entry.options as { name?: string }).name ?? '?')
+    const name = (entry.options as { name?: string }).name ?? '?'
     if (entry.fiber === undefined) return [`${name}: import 未产生 fiber（被白名单拒绝或模块缺失）`]
     return entry.fiber.state === FiberState.ACTIVE ? [] : [`${name}: state=${String(entry.fiber.state)}`]
   })
@@ -192,7 +196,7 @@ async function registerAgent(ctx: Context, preset: string, id: string): Promise<
 }
 
 async function renderedFor(ctx: Context, agent: Agent): Promise<{ names: string[]; text: string }> {
-  const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent } as never)
+  const assembly = await ctx.systemPrompt.assemble({ agent, scope: agent })
   return { names: assembly.sections.map(section => section.name), text: renderPrompt(assembly) }
 }
 
@@ -200,7 +204,7 @@ async function renderedFor(ctx: Context, agent: Agent): Promise<{ names: string[
 async function bootFailure(configLines: readonly string[] = [], extraEntries: readonly string[] = []): Promise<string> {
   const error = await boot(configLines, extraEntries).then(() => undefined, (reason: unknown) => reason as Error)
   expect(error).toBeInstanceOf(Error)
-  return String((error as Error).message)
+  return (error as Error).message
 }
 
 describe('dsh-company-pack host entry through the real Loader (台阶四 level 1)', () => {
@@ -407,7 +411,8 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
     }
   }, 30_000)
 
-  // 负例留证 2026-12-04：移除 syncSecondaryCompanyWorkspace 的 readBundleManifestState 守卫后，corrupt/unsupported 次盘被写入 backfill/catalog/startup-options 触发本条红（BUG-508）
+  // 负例留证 2026-12-04：移除 syncSecondaryCompanyWorkspace 的 readBundleManifestState 守卫后，
+  // corrupt/unsupported 次盘被写入 backfill/catalog/startup-options 触发本条红（BUG-508）
   it('BUG-508：次工作区 bundle.json 为 corrupt 或高版本 unsupported 时跳过只读，不写 backfill/catalog/startup-options', async () => {
     const ctx = await boot()
     const corruptWs = mkdtempSync(join(tmpdir(), 'company-sec-corrupt-'))
@@ -433,7 +438,8 @@ describe('dsh-company-pack host entry through the real Loader (台阶四 level 1
     }
   }, 30_000)
 
-  // 负例留证 2026-12-04：把 resolveEventWorkspace 改回仅精确匹配 cwd 而非向上定位 .dsh-company 祖先盘根，子目录 deliverables/presented 事件被静默丢弃使 secPresented 为 undefined 红（BUG-509）
+  // 负例留证 2026-12-04：把 resolveEventWorkspace 改回仅精确匹配 cwd 而非向上定位 .dsh-company 祖先盘根，
+  // 子目录 deliverables/presented 事件被静默丢弃使 secPresented 为 undefined 红（BUG-509）
   it('BUG-509：工作区子目录启动的会话触发 deliverables/presented 时归位到所属公司盘根落账', async () => {
     const ctx = await boot()
     const secondaryCompany = mkdtempSync(join(tmpdir(), 'company-sec-sub-'))

@@ -48,21 +48,31 @@ export interface DelegationCatalogEntryLike {
 /** 本模块需要的 sessions store 切片（兼容 `Record<SessionId, SessionSummary>` 与 `Record<string, ...>`）。 */
 export interface DelegationSessionStoreLike {
   readonly byId?: Readonly<Record<string, DelegationSessionSummaryLike | undefined>> | undefined
-  readonly projectionsBySession?: Readonly<Record<string, { readonly values?: DelegationProjectionValuesLike | undefined } | undefined>> | undefined
+  readonly projectionsBySession?:
+    | Readonly<Record<string, { readonly values?: DelegationProjectionValuesLike | undefined } | undefined>>
+    | undefined
+}
+
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
 }
 
 function readCatalogEntries(projections: DelegationProjectionValuesLike | undefined): readonly DelegationCatalogEntryLike[] {
   const raw = projections?.subagentCatalog
-  if (!Array.isArray(raw)) return []
+  if (!isUnknownArray(raw)) return []
   return raw.filter((item): item is DelegationCatalogEntryLike =>
-    typeof item === 'object' && item !== null && typeof Reflect.get(item, 'id') === 'string')
+    typeof item === 'object' && item !== null && typeof (item as { readonly id?: unknown }).id === 'string')
 }
 
-function readAgentTeamMembers(projections: DelegationProjectionValuesLike | undefined): ReadonlyArray<{ readonly id?: unknown; readonly agentId?: unknown; readonly name?: unknown }> {
+function readAgentTeamMembers(
+  projections: DelegationProjectionValuesLike | undefined,
+): ReadonlyArray<{ readonly id?: unknown; readonly agentId?: unknown; readonly name?: unknown }> {
   const team = projections?.agentTeam
   if (typeof team !== 'object' || team === null) return []
-  const members = Reflect.get(team, 'members')
-  return Array.isArray(members) ? members as ReadonlyArray<{ readonly id?: unknown; readonly agentId?: unknown; readonly name?: unknown }> : []
+  const members = (team as { readonly members?: unknown }).members
+  if (!isUnknownArray(members)) return []
+  return members.filter((member): member is { readonly id?: unknown; readonly agentId?: unknown; readonly name?: unknown } =>
+    typeof member === 'object' && member !== null)
 }
 
 function teamMemberId(member: { readonly id?: unknown; readonly agentId?: unknown }): string | undefined {
@@ -71,15 +81,17 @@ function teamMemberId(member: { readonly id?: unknown; readonly agentId?: unknow
   return undefined
 }
 
-function readSubagentTiming(projections: DelegationProjectionValuesLike | undefined): { readonly lastTurnCompleted?: unknown } | undefined {
+function readSubagentTiming(
+  projections: DelegationProjectionValuesLike | undefined,
+): { readonly lastTurnCompleted?: unknown } | undefined {
   const timing = projections?.subagentTiming
-  return typeof timing === 'object' && timing !== null ? timing as { readonly lastTurnCompleted?: unknown } : undefined
+  return typeof timing === 'object' && timing !== null ? timing : undefined
 }
 
 function readTerminalLastTurnEnd(projections: DelegationProjectionValuesLike | undefined): string | undefined {
   const terminal = projections?.companyDelegationTerminal
   if (typeof terminal !== 'object' || terminal === null) return undefined
-  const lastTurnEnd = Reflect.get(terminal, 'lastTurnEnd')
+  const lastTurnEnd = (terminal as { readonly lastTurnEnd?: unknown }).lastTurnEnd
   return typeof lastTurnEnd === 'string' ? lastTurnEnd : undefined
 }
 
@@ -323,20 +335,19 @@ export function resolveSessionDisplayRole(
   }
 
   // 2. DSH 0.2.2 subagentCatalog v3 角色（name 优先于 label，排除 auto agent-N）
-  const parentCatalog = (parentLive?.subagentCatalog ?? parentCold?.subagentCatalog) as readonly DelegationCatalogEntryLike[] | undefined
-  if (Array.isArray(parentCatalog)) {
-    const catEntry = parentCatalog.find(e => e !== null && typeof e === 'object' && e.id === sessionId)
-    if (catEntry !== undefined) {
-      const catName = typeof catEntry.name === 'string' ? catEntry.name.trim() : ''
-      if (catName !== '' && !AUTO_AGENT_NAME_RE.test(catName)) {
-        const fromName = normalizeSeatRoleId(catName)
-        if (fromName !== undefined) return fromName
-      }
-      const catLabel = typeof catEntry.label === 'string' ? catEntry.label.trim() : ''
-      if (catLabel !== '') {
-        const fromLabel = normalizeSeatRoleId(catLabel)
-        if (fromLabel !== undefined) return fromLabel
-      }
+  const liveCatalog = readCatalogEntries(parentLive)
+  const parentCatalog = liveCatalog.length > 0 ? liveCatalog : readCatalogEntries(parentCold)
+  const catEntry = parentCatalog.find(e => e.id === sessionId)
+  if (catEntry !== undefined) {
+    const catName = typeof catEntry.name === 'string' ? catEntry.name.trim() : ''
+    if (catName !== '' && !AUTO_AGENT_NAME_RE.test(catName)) {
+      const fromName = normalizeSeatRoleId(catName)
+      if (fromName !== undefined) return fromName
+    }
+    const catLabel = typeof catEntry.label === 'string' ? catEntry.label.trim() : ''
+    if (catLabel !== '') {
+      const fromLabel = normalizeSeatRoleId(catLabel)
+      if (fromLabel !== undefined) return fromLabel
     }
   }
 

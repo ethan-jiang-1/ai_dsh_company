@@ -169,11 +169,14 @@ export function recordText(draft: RecordDraft): string {
  */
 function recordFrontmatter(text: string): { readonly fields: Map<string, string>; readonly body: string } | null {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
-  if (match === null) return null
+  if (match?.[1] === undefined) return null
   const fields = new Map<string, string>()
-  for (const line of match[1]!.split('\n')) {
-    const field = /^([a-zA-Z]+):\s*(.*)$/.exec(line)
-    if (field !== null) fields.set(field[1]!, field[2]!.trim())
+  for (const line of match[1].split('\n')) {
+    const colon = line.indexOf(':')
+    if (colon <= 0) continue
+    const key = line.slice(0, colon)
+    if (!/^[a-zA-Z]+$/.test(key)) continue
+    fields.set(key, line.slice(colon + 1).trim())
   }
   return { fields, body: text.slice(match[0].length) }
 }
@@ -276,7 +279,8 @@ export function timeLabel(at: number, now: number): string {
   if (delta < 3_600_000) return `${String(Math.floor(delta / 60_000))} 分钟前`
   if (delta < 86_400_000) return `${String(Math.floor(delta / 3_600_000))} 小时前`
   const today = new Date(now)
-  const sameDay = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+  const sameDay = (a: Date, b: Date): boolean =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
   const yesterday = new Date(now - 86_400_000)
   if (sameDay(date, yesterday)) return `昨天 ${hhmm}`
   const md = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -350,8 +354,8 @@ export function methodSkillText(input: { readonly slug: string; readonly expecta
  */
 export function methodSkillProblem(text: string, slug: string, expectation: string): string | null {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(text)
-  if (match === null) return 'frontmatter-shape'
-  const lines = (match[1] ?? '').split('\n')
+  if (match?.[1] === undefined) return 'frontmatter-shape'
+  const lines = match[1].split('\n')
   const nameLine = lines.find(line => line.startsWith('name:'))
   const descriptionLine = lines.find(line => line.startsWith('description:'))
   if (lines.length !== 2 || nameLine === undefined || descriptionLine === undefined) return 'frontmatter-shape'
@@ -401,7 +405,8 @@ export function timeParts(at: number, now: number): TimeParts {
   if (delta < 3_600_000) return { kind: 'minutes', n: Math.floor(delta / 60_000) }
   if (delta < 86_400_000) return { kind: 'hours', n: Math.floor(delta / 3_600_000) }
   const today = new Date(now)
-  const sameDay = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+  const sameDay = (a: Date, b: Date): boolean =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
   if (sameDay(date, new Date(now - 86_400_000))) return { kind: 'yesterday', hhmm }
   const md = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
   return { kind: 'date', text: date.getFullYear() === today.getFullYear() ? `${md} ${hhmm}` : `${String(date.getFullYear())}-${md} ${hhmm}` }

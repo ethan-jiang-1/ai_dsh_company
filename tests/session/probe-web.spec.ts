@@ -15,26 +15,38 @@ import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe
 
 /** 假 child：可写 stdout/stderr 的 EventEmitter，带 kill。 */
 function fakeChild() {
-  const child: any = new EventEmitter()
-  child.stdout = new EventEmitter()
-  child.stderr = new EventEmitter()
-  child.exitCode = null
-  child.signalCode = null
-  child.kill = vi.fn(() => { child.exitCode = 0; child.emit('exit', 0) })
+  const stdout = new EventEmitter()
+  const stderr = new EventEmitter()
+  const emitter = new EventEmitter()
+  const child = Object.assign(emitter, {
+    stdout,
+    stderr,
+    exitCode: null as number | null,
+    signalCode: null as NodeJS.Signals | null,
+    kill: vi.fn(() => {
+      child.exitCode = 0
+      emitter.emit('exit', 0)
+    }),
+  })
   return child
 }
 
 /** 假 spawn：记录调用，返回一个可被手动喂 banner 的 child。 */
+interface SpawnCallOptions {
+  readonly cwd?: string
+  readonly env?: Record<string, string | undefined>
+}
 function fakeSpawn() {
-  const calls: any[] = []
+  const calls: Array<[string, string[], SpawnCallOptions]> = []
   const child = fakeChild()
-  const spawn = vi.fn((...args: any[]) => { calls.push(args); return child })
+  const spawn = vi.fn((...args: [string, string[], SpawnCallOptions]) => { calls.push(args); return child })
   return { spawn, calls, child, emit: (text: string) => child.stdout.emit('data', text) }
 }
 
 const BANNER = 'dsh web: http://127.0.0.1:43219/?token=TOKEN-abc_123\n'
 
-// 负例留证 2026-12-05：BUG-537 —— startWeb() 缺省走 `web` profile 而非 `company` ⇒ 4 条车道在仅装 company profile 的干净 home 下全部 Unknown agent preset 失败，红；对齐 `'company'` 缺省并保留 `profile: 'web'` 显式回归后绿。
+// 负例留证 2026-12-05：BUG-537 —— startWeb() 缺省走 `web` profile 而非 `company` ⇒ 4 条车道在仅装 company profile 的干净 home 下
+// 全部 Unknown agent preset 失败，红；对齐 `'company'` 缺省并保留 `profile: 'web'` 显式回归后绿。
 describe('startWeb：进程参数与 banner 解析', () => {
   it('省略 profile 时默认使用 --profile company（产品入口对齐）', async () => {
     const { spawn, calls, emit } = fakeSpawn()
@@ -42,7 +54,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
     emit(BANNER)
     const { port, token, base } = await started
     expect(calls).toHaveLength(1)
-    const [program, argv, options] = calls[0]
+    const [program, argv, options] = calls[0]!
     expect(program).toBe(process.execPath)
     expect(argv).toEqual([
       '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', '--profile', 'company', '--', '--port', '0', '--no-open',
@@ -58,7 +70,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
     const webStarted = startWeb({ spawn, root: '/repo', profile: 'web' })
     emit(BANNER)
     await webStarted
-    expect(calls[0][1]).toEqual([
+    expect(calls[0]?.[1]).toEqual([
       '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', 'web',
       '--', '--port', '0', '--no-open',
     ])
@@ -67,7 +79,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
     const companyStarted = startWeb({ spawn: custom.spawn, root: '/repo', profile: 'company' })
     custom.emit(BANNER)
     await companyStarted
-    expect(custom.calls[0][1]).toEqual([
+    expect(custom.calls[0]?.[1]).toEqual([
       '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', '--profile', 'company',
       '--', '--port', '0', '--no-open',
     ])
@@ -81,7 +93,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
     })
     emit(BANNER)
     await started
-    const [program, argv, options] = calls[0]
+    const [program, argv, options] = calls[0]!
     expect(program).toBe(process.execPath)
     expect(argv).toEqual([
       '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', '--profile', 'company',
@@ -95,7 +107,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
     const started = startWeb({ spawn, root: '/repo', profile: 'web', patch: ['/p/scene.yml', '/p/cEO.yml', '/p/cfo.yml'], port: 43210 })
     emit(BANNER)
     await started
-    expect(calls[0][1]).toEqual([
+    expect(calls[0]?.[1]).toEqual([
       '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', 'web',
       '--patch', '/p/scene.yml', '--patch', '/p/cEO.yml', '--patch', '/p/cfo.yml',
       '--', '--port', '43210', '--no-open',
@@ -107,9 +119,9 @@ describe('startWeb：进程参数与 banner 解析', () => {
     const started = startWeb({ spawn, root: '/repo', home: '/repo/h', env: { KEEP: 'yes' } })
     emit(BANNER)
     await started
-    const options = calls[0][2]
-    expect(options.env.KEEP).toBe('yes')
-    expect(options.env.DSH_HOME).toBe('/repo/h')
+    const options = calls[0]![2]
+    expect(options.env?.KEEP).toBe('yes')
+    expect(options.env?.DSH_HOME).toBe('/repo/h')
     expect(options.env).not.toHaveProperty('DSH_PERMISSION_MODE')
   })
 
@@ -158,7 +170,7 @@ describe('startWeb：进程参数与 banner 解析', () => {
 
 describe('companyCookie：token 交换', () => {
   it('15 秒超时；cookie 取每个 set-cookie 分号前一段再以 "; " 拼接', async () => {
-    const fetchImpl = vi.fn(async (url, init) => {
+    const fetchImpl = vi.fn(async (url: unknown, init: { readonly redirect?: string }) => {
       expect(url).toBe('http://127.0.0.1:43219/?token=T')
       expect(init.redirect).toBe('manual')
       return { headers: { getSetCookie: () => ['a=1; Path=/', 'b=2; HttpOnly'] } }
@@ -178,25 +190,31 @@ describe('companyCookie：token 交换', () => {
 
 describe('companyRpc：请求形状', () => {
   it('请求体是 client-request，rpcId 前缀由调用方传入并自增', async () => {
-    const bodies: any[] = []
-    const fetchImpl = vi.fn(async (url, init) => {
-      bodies.push({ url, body: JSON.parse(init.body) })
+    interface RpcBody {
+      readonly rpcId: string
+      readonly method?: string
+      readonly payload?: unknown
+      readonly type?: string
+    }
+    const bodies: Array<{ readonly url: unknown; readonly body: RpcBody }> = []
+    const fetchImpl = vi.fn(async (url: unknown, init: { readonly body: string }) => {
+      bodies.push({ url, body: JSON.parse(init.body) as RpcBody })
       return { json: async () => ({ result: { ok: true, value: { v: 1 } } }) }
     })
     const rpc = companyRpc({ base: 'http://127.0.0.1:43219', cookie: 'a=1', fetch: fetchImpl, prefix: 'mip-' })
     const value = await rpc('session/create', { cwd: '/repo' })
     await rpc('session/page', { sessionId: 's' })
     expect(value).toEqual({ v: 1 })
-    expect(bodies[0].body).toEqual({
+    expect(bodies[0]?.body).toEqual({
       type: 'client-request', rpcId: 'mip-1', method: 'session/create', payload: { args: { cwd: '/repo' } },
     })
-    expect(bodies[1].body.rpcId).toBe('mip-2')
-    expect(bodies[1].body.payload).toEqual({ args: { sessionId: 's' } })
+    expect(bodies[1]?.body.rpcId).toBe('mip-2')
+    expect(bodies[1]?.body.payload).toEqual({ args: { sessionId: 's' } })
   })
 
   it('默认不给请求加超时信号（调用方要就自己传）', async () => {
-    const seen: any[] = []
-    const fetchImpl = vi.fn(async (url, init) => {
+    const seen: Array<AbortSignal | undefined> = []
+    const fetchImpl = vi.fn(async (_url: unknown, init: { readonly signal?: AbortSignal }) => {
       seen.push(init.signal)
       return { json: async () => ({ result: { ok: true, value: null } }) }
     })
@@ -219,9 +237,9 @@ describe('companyRpc：请求形状', () => {
   })
 
   it('共享 counter：两次造出的 rpc 沿用同一条编号序列（team-recovery 重启后不重置）', async () => {
-    const ids: any[] = []
-    const fetchImpl = vi.fn(async (url, init) => {
-      ids.push(JSON.parse(init.body).rpcId)
+    const ids: unknown[] = []
+    const fetchImpl = vi.fn(async (_url: unknown, init: { readonly body: string }) => {
+      ids.push((JSON.parse(init.body) as { readonly rpcId: unknown }).rpcId)
       return { json: async () => ({ result: { ok: true, value: null } }) }
     })
     const counter = { n: 0 }

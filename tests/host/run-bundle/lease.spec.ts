@@ -37,7 +37,7 @@ describe('同 home writer lease（2026-10-27 R2）', () => {
       const blocked = acquireCompanyLease(home)
       expect(blocked.acquired).toBe(false)
       if (!blocked.acquired) expect(blocked.reason).toContain('另一个 writer')
-      expect(JSON.parse(readFileSync(leasePath(home), 'utf8')).token).toBe('other')
+      expect((JSON.parse(readFileSync(leasePath(home), 'utf8')) as { readonly token?: unknown }).token).toBe('other')
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -127,7 +127,7 @@ describe('同 home writer lease（2026-10-27 R2）', () => {
       const acquired = acquireCompanyLease(home)
       expect(acquired.acquired).toBe(true)
       if (!acquired.acquired) return
-      const original = JSON.parse(readFileSync(leasePath(home), 'utf8')).token as string
+      const original = (JSON.parse(readFileSync(leasePath(home), 'utf8')) as { readonly token: string }).token
       writeFileSync(leasePath(home), JSON.stringify({ schema: 1, pid: process.ppid, token: 'new-owner', startedAt: 'x' }))
       expect(touchLease(leasePath(home), original)).toBe(false)
       acquired.release()

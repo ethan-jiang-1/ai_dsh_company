@@ -19,30 +19,30 @@ const rooted = (properties: Record<string, unknown>) => ({ type: 'object', prope
 
 describe('structured-output schema subset (engine contract at this pin)', () => {
   it('rejects enum/const without a sibling single-value type', () => {
-    expect(() => assertObjectJsonSchema(rooted({ status: { enum: ['ok', 'missing', 'corrupt'] } })))
+    expect(() =>{  assertObjectJsonSchema(rooted({ status: { enum: ['ok', 'missing', 'corrupt'] } })) })
       .toThrow(/requires type or oneOf/)
   })
 
   it('accepts enum beside its declared type, and const beside its type', () => {
-    expect(() => assertObjectJsonSchema(rooted({
+    expect(() =>{  assertObjectJsonSchema(rooted({
       status: { type: 'string', enum: ['ok', 'missing', 'corrupt'] },
       kind: { type: 'string', const: 'module' },
-    }))).not.toThrow()
+    })) }).not.toThrow()
   })
 
   it('rejects type arrays (nullable must be written as oneOf)', () => {
-    expect(() => assertObjectJsonSchema(rooted({ version: { type: ['string', 'null'] } })))
+    expect(() =>{  assertObjectJsonSchema(rooted({ version: { type: ['string', 'null'] } })) })
       .toThrow(/single type string/)
-    expect(() => assertObjectJsonSchema(rooted({
+    expect(() =>{  assertObjectJsonSchema(rooted({
       version: { oneOf: [{ type: 'string' }, { type: 'null' }] },
-    }))).not.toThrow()
+    })) }).not.toThrow()
   })
 
   it('rejects oneOf beside type and enforces an object root', () => {
-    expect(() => assertObjectJsonSchema(rooted({
+    expect(() =>{  assertObjectJsonSchema(rooted({
       v: { type: 'string', oneOf: [{ type: 'string' }, { type: 'null' }] },
-    }))).toThrow(/cannot declare both type and oneOf/)
-    expect(() => assertObjectJsonSchema({ type: 'array', items: { type: 'string' } }))
+    })) }).toThrow(/cannot declare both type and oneOf/)
+    expect(() =>{  assertObjectJsonSchema({ type: 'array', items: { type: 'string' } }) })
       .toThrow(/object-rooted/)
   })
 })

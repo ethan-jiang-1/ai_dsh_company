@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
-// 负例留证 2026-12-04：OpsGuideEntry 未调 useTabInfo.tab.actions.openTab(kind, { replaceTab: true }) 且 entryId 存在时强制回退 copy.description ⇒ BUG-460 红；收紧后绿。BUG-460
-// 负例留证 2026-12-04：company-ops openSession 与 company-archive openFinal/openMotion 未调用 returnToMain / openOnSessionSurface ⇒ HQ 态不退遮罩且右栏抛错，BUG-464 红；收紧后绿。BUG-464
+// 负例留证 2026-12-04：OpsGuideEntry 未调 useTabInfo.tab.actions.openTab(kind, { replaceTab: true }) 且 entryId 存在时强制回退 copy.description ⇒
+// BUG-460 红；收紧后绿。BUG-460
+// 负例留证 2026-12-04：company-ops openSession 与 company-archive openFinal/openMotion 未调用 returnToMain / openOnSessionSurface ⇒ HQ
+// 态不退遮罩且右栏抛错，BUG-464 红；收紧后绿。BUG-464
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -308,7 +310,9 @@ describe('company tab registration', () => {
       const enTitle = renderToStaticMarkup(createElement(TAB_IDENTITY[face].Title, { t: enT }))
       expect(enTitle).toContain(enCopy.label)
       expect(enTitle).not.toContain(zhCopy.label)
-      expect(renderToStaticMarkup(createElement(TAB_IDENTITY[face].Entry, { t: enT, kind: face, openTab: () => {} }))).toContain(enCopy.label)
+      expect(
+        renderToStaticMarkup(createElement(TAB_IDENTITY[face].Entry, { t: enT, kind: face, openTab: () => {} })),
+      ).toContain(enCopy.label)
     }
     expect(tabCopyFor('ops', zhT).label).toBe('作战室')
     expect(tabCopyFor('ops', enT).label).toBe('War Room')
@@ -412,6 +416,7 @@ describe('company tab registration', () => {
     const archiveProps = bodyEntries[1]!.inject?.() ?? {}
     expect(Object.keys(opsProps)).not.toContain('t')
     expect(Object.keys(archiveProps)).not.toContain('t')
+    ;(opsProps as { consumeOpsFocus?: () => void }).consumeOpsFocus?.()
   })
 
   // 负例留证 2026-12-07：BUG-605 —— GuideEntryWithTabInfo 漏调 close() 且在 standard 非公司会话未隐藏入口时本用例红；补齐 close?.() 与非公司门控后绿。
@@ -461,6 +466,32 @@ describe('company tab registration', () => {
       })
       expect(host.querySelector('button.wk-guide-entry')).toBeNull()
       expect(host.querySelector('[data-company-guide-entry-hidden="company-ops"]')).not.toBeNull()
+
+      const fallbackOpenTab = vi.fn()
+      await act(async () => {
+        root.render(createElement(OpsGuideEntry, {
+          entryId: 'dsh-company-pack/ops',
+          kind: 'company-ops',
+          sessionId: 's-guide',
+          useSessions: makeSessionsHook('ceo'),
+          useTabInfo: () => ({}),
+          openTab: fallbackOpenTab,
+          t: translateWithLocaleRuntime(zh),
+        } as Parameters<typeof OpsGuideEntry>[0]))
+      })
+      await act(async () => { (host.querySelector('button.wk-guide-entry') as HTMLButtonElement).click() })
+      await act(async () => {
+        root.render(createElement(OpsGuideEntry, {
+          entryId: 'dsh-company-pack/ops',
+          kind: 'company-ops',
+          sessionId: 's-guide',
+          useSessions: makeSessionsHook('ceo'),
+          openTab: fallbackOpenTab,
+          t: translateWithLocaleRuntime(zh),
+        } as Parameters<typeof OpsGuideEntry>[0]))
+      })
+      await act(async () => { (host.querySelector('button.wk-guide-entry') as HTMLButtonElement).click() })
+      expect(fallbackOpenTab).toHaveBeenCalledTimes(2)
 
       // 盲审补强：真 DSH GuideBody 会在 .entryCell 与槽组件间包一层 <span data-slot>，CSS 必须跨 data-slot 折叠直接子项 .entryCell
       const { installStyles } = await import('../../../packages/company-pack/src/client/ui/styles.ts')

@@ -26,7 +26,7 @@ Status: implemented
 2. **计数/深度字面量去重**。9 处 preset 计数（`AGENTS.md`×2 / architecture / presets / repo-handoff /
    bootstrap×2 / project-map×2 / profile）改成「清单 = `presets/` 目录」；`docs/contracts/delegation.md`
    的 maxDepth 表格与散文改成「值见 `presets/<role>/agent.cordis.yml`」（本章不再复制数字）。
-   `checks/gates/nav-count-claims.mjs` 增 `PRESET_COUNT_PHRASE` 分支，负例进 `tests/checks/gates-negative.test.mjs`。
+   `checks/gates/nav-count-claims.mjs` 增 `PRESET_COUNT_PHRASE` 分支，负例进 `tests/checks/gates-negative.test.ts`。
 
 3. **preset 挂载健康面**（`packages/company-pack/src/host/startup/preset-health.ts`）。preset 行的 config
    校验发生在会话创建时，UI 会把失败吞成“点了没反应”。现在启动时软 inject `agentPresets`，把 broken 行
@@ -55,9 +55,9 @@ Status: implemented
 
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
-| 静态门（链接） | 12 文档/指针 | `node tests/checks/gates-negative.test.mjs` → `PASS md-links：相对链接逃出仓库根 → 红`（`FAIL link: docs/outside.md:3 → ../../outside.md (repo 外目标…)`）、`PASS md-links：gitignored 产物目标 → 红`（`(gitignored 目标…)`）、`PASS md-links：仓库内链接 → 绿`；三向全跑 |
+| 静态门（链接） | 12 文档/指针 | `node tests/checks/gates-negative.test.ts` → `PASS md-links：相对链接逃出仓库根 → 红`（`FAIL link: docs/outside.md:3 → ../../outside.md (repo 外目标…)`）、`PASS md-links：gitignored 产物目标 → 红`（`(gitignored 目标…)`）、`PASS md-links：仓库内链接 → 绿`；三向全跑 |
 | 静态门（裸路径） | 12 | 在构建输出目录真造一个探针文件（存在）+ `docs/README.md` 加一行 → `FAIL bare-path docs/README.md:46 → … 是构建产物（gitignored：本机有、干净 clone 无…）`；还原 → `OK` |
-| 静态门（计数） | 12 | `node tests/checks/gates-negative.test.mjs` → `PASS nav-count-claims：preset 计数（6 个 preset）→ 红`（`preset 计数声明「六公司角色」`）；真盘改完 → `OK nav-count-claims` |
+| 静态门（计数） | 12 | `node tests/checks/gates-negative.test.ts` → `PASS nav-count-claims：preset 计数（6 个 preset）→ 红`（`preset 计数声明「六公司角色」`）；真盘改完 → `OK nav-count-claims` |
 | 全量 | 3 导出/入口 + 12 | `npm_config_verify_deps_before_run=false pnpm verify` → `verify: 全绿；2 门无对象`（全绿）；`validateMarkdownLinks(process.cwd()).violations` = `0`（8150 链接 / 951 文件） |
 | 真挂载 | 10 配置/组合 | `source tools/dev/env.sh && node checks/lanes/preset.entry.mjs` → `preset-smoke: 全绿（6 个角色 + 5 个非角色 preset 全部可挂载）`，25s；含 11 次 `session/create`、session-search 隔离组、skills 隔离 |
 | CI（真干净 checkout） | 失败类 #3·#12 | run `<sha>` **红**：`link-debt: archived 5 > 基线 4`（`company-workspace` 目录本身没被当证据面；两处前缀表分叉）→ 同源后 run `<sha>` 绿（`Run pnpm verify` 通过）；doc-sync 复跑 `<sha>`、最终树 `<sha>` 三连绿 |

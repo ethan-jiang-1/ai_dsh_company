@@ -1,27 +1,35 @@
 // 状态：常驻
 // 何时跑：改 packages/company-pack/src/lib/{deliverables/deliverables-catalog,accounting/signoff,presence/doors}.ts 后；
 //         `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`（Eval Wave 4 Slice 4C）。
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/src-lib-mutation.test.ts`
 // 证明什么：打破纯行覆盖率幻觉——对 src/lib 3 个核心纯逻辑模块注入 7 组真实 BUG 级变异体（BUG-002/232/362/369/371、
 //         fail-closed 漏放、en roundtrip 破坏），基线全绿且全部 7 个变异体必须当场失败被捕获（killed = 7/7）。
-import { spawnSync } from 'node:child_process'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC_LIB = join(ROOT_DIR, 'packages/company-pack/src/lib')
 const MUTANT_CACHE = join(ROOT_DIR, 'node_modules/.cache/src-lib-mutations')
 
-function rewriteRelativeImports(source, fileDir) {
+interface TargetUrls {
+  readonly catalogUrl: string
+  readonly signoffUrl: string
+  readonly doorsUrl: string
+}
+
+function rewriteRelativeImports(source: string, fileDir: string): string {
   return source.replace(
     /((?:import|export)\s+(?:[^'"]*?\s+from\s+|type\s+[^'"]*?\s+from\s+)?|import\s*\(\s*)(['"])(\.\.?\/[^'"]+)\2/g,
-    (_full, prefix, quote, relSpec) => `${prefix}${quote}${pathToFileURL(resolve(fileDir, relSpec)).href}${quote}`,
+    (_full, prefix: string, quote: string, relSpec: string) =>
+      `${prefix}${quote}${pathToFileURL(resolve(fileDir, relSpec)).href}${quote}`,
   )
 }
 
-function buildProbeProgram(urls) {
+function buildProbeProgram(urls: TargetUrls): string {
   return `
     import assert from 'node:assert/strict'
     import { parseMeta, deliverableSlug, metaProblemsOf, ledgerSlugsFromText } from ${JSON.stringify(urls.catalogUrl)}
@@ -54,7 +62,7 @@ function buildProbeProgram(urls) {
   `
 }
 
-function runProbe(urls) {
+function runProbe(urls: TargetUrls): SpawnSyncReturns<string> {
   return spawnSync(
     process.execPath,
     ['--import', 'tsx/esm', '--input-type=module', '-e', buildProbeProgram(urls)],
@@ -62,8 +70,16 @@ function runProbe(urls) {
   )
 }
 
+interface MutantCase {
+  readonly name: string
+  readonly key: keyof TargetUrls
+  readonly rel: string
+  readonly from: string
+  readonly to: string
+}
+
 test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7 个定向 BUG 变异体全部被杀死', () => {
-  const baselineUrls = {
+  const baselineUrls: TargetUrls = {
     catalogUrl: pathToFileURL(join(SRC_LIB, 'deliverables/deliverables-catalog.ts')).href,
     signoffUrl: pathToFileURL(join(SRC_LIB, 'accounting/signoff.ts')).href,
     doorsUrl: pathToFileURL(join(SRC_LIB, 'presence/doors.ts')).href,
@@ -71,7 +87,7 @@ test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7
   const baseRun = runProbe(baselineUrls)
   assert.equal(baseRun.status, 0, `baseline probe failed:\n${baseRun.stderr}\n${baseRun.stdout}`)
 
-  const cases = [
+  const cases: readonly MutantCase[] = [
     {
       name: 'deliverables BUG-232: drop directory slug fallback',
       key: 'catalogUrl',
@@ -83,7 +99,8 @@ test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7
       name: 'deliverables BUG-371: skip date-prefix slug check',
       key: 'catalogUrl',
       rel: 'deliverables/deliverables-catalog.ts',
-      from: "if (slug !== '' && /^\\d{4}-\\d{2}-\\d{2}-/.test(slug)) problems.push('slug 字段写剥前缀形式（不带日期前缀——日期住 kickoff 字段）')",
+      from: "if (slug !== '' && /^\\d{4}-\\d{2}-\\d{2}-/.test(slug))"
+        + " problems.push('slug 字段写剥前缀形式（不带日期前缀——日期住 kickoff 字段）')",
       to: "if (false && slug !== '') problems.push('unreachable')",
     },
     {
@@ -104,7 +121,9 @@ test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7
       name: 'signoff fail-closed: turn timeout default into allowed-once',
       key: 'signoffUrl',
       rel: 'accounting/signoff.ts',
-      from: "default: return text('无人应答（fail-closed）——不要按原结论落稿；把该事项写进稿件未决项并告知 CEO。', 'No decision (fail-closed) — do not finalize the original conclusion; record the item as an open question in the deliverable and tell the CEO.')",
+      from: "default: return text('无人应答（fail-closed）——不要按原结论落稿；把该事项写进稿件未决项并告知 CEO。',"
+        + " 'No decision (fail-closed) — do not finalize the original conclusion;"
+        + " record the item as an open question in the deliverable and tell the CEO.')",
       to: "default: return text('已批准本次（一次性）——可按结论落稿。', 'Allowed once')",
     },
     {
@@ -136,7 +155,7 @@ test('Eval Wave 4 Slice 4C：src/lib 3 个核心纯逻辑模块基线全绿且 7
       writeFileSync(outPath, mutated, 'utf8')
       const res = runProbe({ ...baselineUrls, [item.key]: pathToFileURL(outPath).href })
       assert.notEqual(res.status, 0, `mutant survived undetected: ${item.name}`)
-      killed++
+      killed += 1
     }
     assert.equal(killed, cases.length)
   } finally {

@@ -47,7 +47,7 @@ describe('request_signoff 语言切换重注册（BUG-367）', () => {
     bareCtx.provide('tools', { register: () => () => {} } as never)
     bareCtx.provide('approval', { request: async () => 'allowed-once' } as never)
     Object.defineProperty(bareCtx, 'effect', { configurable: true, value: undefined })
-    expect(() => registerSignoffTool(bareCtx, { language })).not.toThrow()
+    expect(() =>{  registerSignoffTool(bareCtx, { language }) }).not.toThrow()
   })
 
   // 负例留证 2026-12-04：BUG-514 —— request_signoff 在 fiber.dispose() UNLOADING 期触发 language.set() ⇒ 撤除旧工具并抛 INACTIVE_EFFECT，红；活性守卫后绿。
@@ -68,7 +68,7 @@ describe('request_signoff 语言切换重注册（BUG-367）', () => {
     expect(registerCount).toBe(1)
 
     const disposePromise = ctx.fiber.dispose()
-    expect(() => language.set('en')).not.toThrow()
+    expect(() =>{  language.set('en') }).not.toThrow()
     expect(registerCount).toBe(1)
     expect(disposeCount).toBe(0)
     await disposePromise

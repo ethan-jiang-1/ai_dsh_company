@@ -87,7 +87,10 @@ const BOUND = 'data-company-tab-strip-bound'
  * @param win - 对应 window（测试注入；缺省用 doc.defaultView）。
  * @returns 清理函数。
  */
-export function installDockTabStripInView(doc: Document, win: (Window & typeof globalThis) | undefined = doc.defaultView ?? undefined): () => void {
+export function installDockTabStripInView(
+  doc: Document,
+  win: (Window & typeof globalThis) | undefined = doc.defaultView ?? undefined,
+): () => void {
   const observed = new WeakSet<Element>()
   const observer = win === undefined ? undefined : new win.ResizeObserver((entries) => {
     for (const entry of entries) revealActiveChip(entry.target as HTMLElement)

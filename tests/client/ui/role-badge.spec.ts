@@ -1,5 +1,6 @@
 /** 角色标记（角色身份 UX · B 段，keyless：纯读函数 + 静态渲染形状 + 座位标记形状）。 */
-// 负例留证 2026-12-04：RoleBadge 在 initiative/delivered 阶段早于非 CEO 分支返回或缺少 role="img" ⇒ BUG-440 / BUG-445 用例红；合并阶段属性并全分支补齐 role="img" 后绿。BUG-440 / BUG-445
+// 负例留证 2026-12-04：RoleBadge 在 initiative/delivered 阶段早于非 CEO 分支返回或缺少 role="img" ⇒ BUG-440 / BUG-445 用例红；合并阶段属性并全分支补齐 role="img" 后绿。
+// BUG-440 / BUG-445
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createElement } from 'react'
@@ -104,7 +105,8 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
     expect(deliveredHtml).toContain(`title="${zh['sessionStage.delivered']}"`)
 
     const roles = ['cfo', 'coo', 'vp-eng', 'vp-sales', 'cmo'] as const
-    const rendered = roles.map(role => renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: sourceOf({ agentPreset: role }), t })))
+    const rendered = roles.map(role =>
+      renderToStaticMarkup(createElement(RoleBadge, { sessionId: SID, roleSource: sourceOf({ agentPreset: role }), t })))
     for (const [idx, role] of roles.entries()) {
       expect(rendered[idx], `${role} 的标记没渲出来`).toContain(`data-wk-role="${role}"`)
       expect(rendered[idx]).toContain(`>${ROLE_MARK[role]}</span>`)
@@ -152,7 +154,8 @@ describe('RoleBadge（静态渲染形状与六角色对照夹具）', () => {
     expect(vpEngDelivered).toContain(`aria-label="VP-Eng · ${en['sessionStage.delivered']}"`)
   })
 
-  // 负例留证 2026-12-07：BUG-581 —— projectionsBySession 缺席或仅含部分键时 RoleBadge / readPresetOf 未回退读取 byId[id].projectionValues ⇒ 未打开会话侧栏角色标与组织推进微标消失；本用例红；合并读取后绿。
+  // 负例留证 2026-12-07：BUG-581 —— projectionsBySession 缺席或仅含部分键时 RoleBadge / readPresetOf 未回退读取 byId[id].projectionValues ⇒
+  // 未打开会话侧栏角色标与组织推进微标消失；本用例红；合并读取后绿。
   it('BUG-581：projectionsBySession 缺席或仅含部分键时从 byId[id].projectionValues 还原角色标与组织信号', () => {
     const unopenedCfo = {
       getSnapshot: () => ({

@@ -139,7 +139,7 @@ export function registerWaveS2Ux(ctx: ClientContext, deps: WaveS2Deps): void {
           openSplit: (preset: SplitPresetId) => { openSplitPreset(scoped.sidebarRight, deps.hubStore, preset) },
           ...(deps.readCatalog === undefined ? {} : { readCatalog: deps.readCatalog }),
           openFinal: (sessionId: SessionId, path: string) => {
-            openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+            void openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
               scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
             })
           },

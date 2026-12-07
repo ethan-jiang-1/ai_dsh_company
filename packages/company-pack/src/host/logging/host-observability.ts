@@ -108,7 +108,7 @@ export interface CompanyHostLoggerOptions {
 }
 
 const TOKEN_QUERY = /([?&]token=)[^\s&"'<>]+/g
-const BEARER_SECRET = /(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi
+const BEARER_SECRET = /(Bearer\s+)[a-z0-9._~+/=-]{8,}/gi
 const SK_SECRET = /\bsk-[A-Za-z0-9_-]{8,}\b/g
 
 /** 脱敏日志中的 token URL、Bearer 凭据与 API Key。 */
@@ -130,7 +130,8 @@ function isCompanyLoggerMessage(message: Message): boolean {
   ) {
     return true
   }
-  const first = message.args[0]
+  const argsView = (message as { readonly args: readonly unknown[] }).args
+  const first = argsView[0]
   if (typeof first === 'string') {
     return first.startsWith('company-pack')
       || first.startsWith('prd-gate:')
@@ -161,17 +162,31 @@ export function recordCompanySessionTrace<K extends CompanyPluginRecordType>(
 export function companyLogger(
   ctx: Context,
   subsystem: string,
-): { readonly info: (msg: string, ...args: unknown[]) => void; readonly warn: (msg: string, ...args: unknown[]) => void; readonly error: (msg: string, ...args: unknown[]) => void } {
+): {
+  readonly info: (msg: string, ...args: unknown[]) => void
+  readonly warn: (msg: string, ...args: unknown[]) => void
+  readonly error: (msg: string, ...args: unknown[]) => void
+} {
   const raw = ctx.logger as unknown
   if (typeof raw === 'function') {
-    const named = (raw as (name: string) => { info: (...args: unknown[]) => void; warn: (...args: unknown[]) => void; error: (...args: unknown[]) => void })(`company:${subsystem}`)
+    const named = (
+      raw as (name: string) => {
+        info: (...args: unknown[]) => void
+        warn: (...args: unknown[]) => void
+        error: (...args: unknown[]) => void
+      }
+    )(`company:${subsystem}`)
     return {
-      info: (msg, ...args) => named.info(msg, ...args),
-      warn: (msg, ...args) => named.warn(msg, ...args),
-      error: (msg, ...args) => named.error(msg, ...args),
+      info: (msg, ...args) => { named.info(msg, ...args) },
+      warn: (msg, ...args) => { named.warn(msg, ...args) },
+      error: (msg, ...args) => { named.error(msg, ...args) },
     }
   }
-  const fallback = raw as { info?: (...args: unknown[]) => void; warn?: (...args: unknown[]) => void; error?: (...args: unknown[]) => void } | undefined
+  const fallback = raw as {
+    info?: (...args: unknown[]) => void
+    warn?: (...args: unknown[]) => void
+    error?: (...args: unknown[]) => void
+  } | undefined
   return {
     info: (msg, ...args) => fallback?.info?.(msg, ...args),
     warn: (msg, ...args) => fallback?.warn?.(msg, ...args),

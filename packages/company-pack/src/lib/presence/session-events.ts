@@ -5,7 +5,8 @@
  * - `tool/result`: `data.message.toolCallId`（回落 `data.message.source.callId`），禁止读取不存在的 `data.callId`；
  * - `ask_user_question` 定时超时中间态：`error.code === 'TOOL_OUTCOME_UNKNOWN'` 或 `message.content` 首段 JSON `{ pending: true }`；
  * - 问询晚答：`user/message` 的 `source.kind === 'user-question-reply'` + `source.callId`；
- * - 子代理异步激活与终态回执：`{ kind: 'activation', name | subagentId }` 与 `user/message` 的 `source.kind === 'subagent-settled'` + `source.senderSessionId` + `source.stopReason`。
+ * - 子代理异步激活与终态回执：`{ kind: 'activation', name | subagentId }` 与 `user/message`
+ *   的 `source.kind === 'subagent-settled'` + `source.senderSessionId` + `source.stopReason`。
  */
 
 /**
@@ -78,9 +79,13 @@ export interface SessionEventDataLike {
   }
 }
 
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
 function firstTextString(content: readonly EventContentBlockLike[] | undefined): string | null {
-  if (!Array.isArray(content)) return null
-  const textBlock = content.find(block => block?.type === 'text' && typeof block.text === 'string')
+  if (!isUnknownArray(content)) return null
+  const textBlock = content.find((block: EventContentBlockLike | undefined) => block?.type === 'text' && typeof block.text === 'string')
   return typeof textBlock?.text === 'string' ? textBlock.text : null
 }
 
@@ -280,13 +285,13 @@ export function extractDelegationCallMeta(
     try {
       const parsed: unknown = JSON.parse(rawArgs)
       if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-        argsObj = parsed as DelegationCallArgsLike
+        argsObj = parsed
       }
     } catch {
       argsObj = null
     }
   } else if (typeof rawArgs === 'object' && rawArgs !== null && !Array.isArray(rawArgs)) {
-    argsObj = rawArgs as DelegationCallArgsLike
+    argsObj = rawArgs
   }
 
   // 除了 spawn_teammate 必为 continuable，普通委派工具的真实 mode 以原生 subagent/catalog 为准。

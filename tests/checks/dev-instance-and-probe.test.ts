@@ -1,6 +1,7 @@
 // 状态：常驻
 // 何时跑：改动 tools/drivers/dev-process.mjs、tools/dev/{window,company,dev-tab-diag}/ 或
 //   probes/analyze/diagnose-probe.mjs --live 后（`pnpm test:checks`，pre-push 也跑）。
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/dev-instance-and-probe.test.ts`
 //
 // 证明什么：
 //   1. `verifyPidIsDshInstance` 在正常 `ps` 与模拟 `ps` 抛 `EPERM` 沙箱环境下均能识别真实隔离 home 的
@@ -9,28 +10,29 @@
 //   3. `diagnose-probe.mjs --live --json` 在隔离 temp home 上准确报告幽灵持锁进程、`LOCK CONTENTION` 与 `dev-blackbox.jsonl`。
 //   4. `@dsh-dev/tab-diag` Host 插件捕获 Cordis WARN/ERROR、注册 `/api/dev-diag/{event,snapshot}` 并脱敏轮转落盘。
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { buildInstanceRecord, devInstanceLedgerPath, formatLiveProbeText, windowStatePath } from '../../tools/lib/core/dev-instance.mjs'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
 import { fetchLiveBlackbox, findLiveHomeHolders, stopHomeDshHolders, verifyPidIsDshInstance } from '../../tools/drivers/dev-process.mjs'
 import { apply as applyTabDiag } from '../../tools/dev/dev-tab-diag/index.js'
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
 
-async function waitForListeningPort(child) {
+async function waitForListeningPort(child: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {
     let buf = ''
-    const timer = setTimeout(() => reject(new Error(`child did not print port: ${buf}`)), 8_000)
-    child.stdout.on('data', (chunk) => {
+    const timer = setTimeout(() => { reject(new Error(`child did not print port: ${buf}`)) }, 8_000)
+    child.stdout?.on('data', (chunk: Buffer | string) => {
       buf += String(chunk)
       const match = /LISTENING:(\d+)/.exec(buf)
-      if (match) {
+      if (match !== null) {
         clearTimeout(timer)
         resolve(Number(match[1]))
       }
@@ -41,6 +43,154 @@ async function waitForListeningPort(child) {
     })
   })
 }
+
+interface DiagJsonReport {
+  readonly ledger: { readonly alive: boolean }
+  readonly orphanDshHolders: readonly { readonly pid: number }[]
+  readonly liveHolders: readonly { readonly pid: number; readonly role: string }[]
+  readonly lockedSessions: readonly { readonly sessionId: string; readonly contentionRisk: boolean }[]
+  readonly blackboxLogTail: readonly { readonly message: string }[]
+  readonly lsofAvailable?: boolean
+  readonly lsofError?: string
+  readonly liveBlackbox?: {
+    readonly ok: boolean
+    readonly snapshot: { readonly clientEvents: readonly { readonly kind: string }[] }
+  }
+  readonly recentSessions?: readonly {
+    readonly sessionId: string
+    readonly lastHumanText?: string
+    readonly lastErrorText?: string
+  }[]
+}
+
+interface BlackboxSnapshotJson {
+  readonly ok: boolean
+  readonly hostLogs: readonly { readonly message: string }[]
+  readonly clientEvents: readonly { readonly message: string; readonly path: string }[]
+  readonly loaderSummary?: {
+    readonly total: number
+    readonly active: number
+    readonly pending: number
+    readonly issues: readonly { readonly missing: readonly string[] }[]
+  }
+}
+
+interface ObserverRecord {
+  readonly cb: (records: readonly unknown[]) => void
+  disconnected: boolean
+}
+
+interface DevDiagClientEvent {
+  readonly kind: string
+  readonly message: string
+  readonly sessionId?: string
+}
+
+interface TabDiagPluginApi {
+  readonly apply: (ctx: { effect: (fn: () => (() => void) | undefined) => void }) => void
+}
+
+interface TabDiagSandbox {
+  globalThis: TabDiagSandbox | null
+  readonly window: {
+    readonly location: { readonly port: string; readonly pathname: string; readonly search: string }
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+    readonly addEventListener: (type: string, fn: () => void) => void
+    readonly removeEventListener: (type: string, fn: () => void) => void
+  }
+  readonly document: {
+    title: string
+    readonly baseURI: string
+    readonly body: { readonly nodeType: number }
+    readonly querySelector: (sel: string) => { readonly nodeType: number } | null
+  }
+  readonly console?: { error: (...args: unknown[]) => void; warn: (...args: unknown[]) => void }
+  readonly URL: typeof URL
+  readonly URLSearchParams: typeof URLSearchParams
+  readonly MutationObserver: new (cb: (records: readonly unknown[]) => void) => {
+    observe: () => void
+    disconnect: () => void
+  }
+  readonly __ModuleLoader__: { readonly load: (entry: { readonly factory: () => TabDiagPluginApi }) => void }
+  readonly __DSH_DEV_DIAG__?: { readonly events: () => DevDiagClientEvent[] }
+}
+
+async function runClientDiagHarness(opts: {
+  readonly port: string
+  readonly sessionId: string
+  readonly search: string
+  readonly initialTitle: string
+  readonly fetchFn: (this: unknown, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+  readonly mockConsole?: { error: (...args: unknown[]) => void; warn: (...args: unknown[]) => void }
+  readonly listeners?: Map<string, () => void>
+}): Promise<{
+  readonly sandbox: TabDiagSandbox
+  readonly doc: TabDiagSandbox['document']
+  readonly win: TabDiagSandbox['window']
+  readonly observers: ObserverRecord[]
+  readonly disposers: Array<() => void>
+}> {
+  const vm = await import('node:vm')
+  const clientCode = readFileSync(join(ROOT, 'tools/dev/dev-tab-diag/client.js'), 'utf8')
+  const observers: ObserverRecord[] = []
+  const titleEl = { nodeType: 1 }
+  const doc: TabDiagSandbox['document'] = {
+    title: opts.initialTitle,
+    baseURI: `http://127.0.0.1:${opts.port}/`,
+    body: { nodeType: 1 },
+    querySelector: (sel: string) => (sel === 'title' ? titleEl : null),
+  }
+  const listeners = opts.listeners ?? new Map<string, () => void>()
+  const win: TabDiagSandbox['window'] = {
+    location: { port: opts.port, pathname: `/sessions/${opts.sessionId}`, search: opts.search },
+    fetch: opts.fetchFn,
+    addEventListener: (type: string, fn: () => void) => { listeners.set(type, fn) },
+    removeEventListener: (type: string, fn: () => void) => { if (listeners.get(type) === fn) listeners.delete(type) },
+  }
+  let loadedMod: TabDiagPluginApi | undefined
+  class MockObserver {
+    readonly cb: (records: readonly unknown[]) => void
+    disconnected = false
+    constructor(cb: (records: readonly unknown[]) => void) {
+      this.cb = cb
+      observers.push(this)
+    }
+    observe(): void {}
+    disconnect(): void { this.disconnected = true }
+  }
+  const sandbox: TabDiagSandbox = {
+    globalThis: null,
+    window: win,
+    document: doc,
+    ...(opts.mockConsole !== undefined ? { console: opts.mockConsole } : {}),
+    URL,
+    URLSearchParams,
+    MutationObserver: MockObserver,
+    __ModuleLoader__: { load(entry) { loadedMod = entry.factory() } },
+  }
+  sandbox.globalThis = sandbox
+  vm.runInNewContext(clientCode, sandbox)
+  assert.ok(loadedMod !== undefined && typeof loadedMod.apply === 'function')
+  const disposers: Array<() => void> = []
+  loadedMod.apply({
+    effect(fn) {
+      const cleanup = fn()
+      if (typeof cleanup === 'function') disposers.push(cleanup)
+    },
+  })
+  return { sandbox, doc, win, observers, disposers }
+}
+
+type LiveBlackboxResult =
+  | {
+    readonly ok: true
+    readonly snapshot: { readonly clientEvents: readonly { readonly message?: string }[] }
+  }
+  | {
+    readonly ok: false
+    readonly status?: number
+    readonly reason?: string
+  }
 
 test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、拒绝无关 process.pid、安全清理同 home 残留', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-inst-driver-'))
@@ -117,10 +267,10 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
       { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
     )
     assert.equal(diagRes.status, 0, diagRes.stderr)
-    const report = JSON.parse(diagRes.stdout)
+    const report = JSON.parse(diagRes.stdout) as DiagJsonReport
     assert.equal(report.ledger.alive, false)
     assert.ok(report.orphanDshHolders.some(h => h.pid === child.pid), 'expected orphanDshHolders to include child.pid')
-    assert.ok(report.lockedSessions.some(s => s.sessionId === 'session-1111' && s.contentionRisk === true))
+    assert.ok(report.lockedSessions.some(s => s.sessionId === 'session-1111' && s.contentionRisk))
     assert.equal(report.blackboxLogTail.length, 1)
 
     // 4b. 当 window/last.json 记录 dshPid === child.pid 时，应识别为 current 而非 orphan-dsh
@@ -134,11 +284,11 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
       { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
     )
     assert.equal(currentRes.status, 0, currentRes.stderr)
-    const currentReport = JSON.parse(currentRes.stdout)
+    const currentReport = JSON.parse(currentRes.stdout) as DiagJsonReport
     assert.equal(currentReport.ledger.alive, true)
     assert.equal(currentReport.orphanDshHolders.length, 0)
     assert.ok(currentReport.liveHolders.some(h => h.pid === child.pid && h.role === 'current'))
-    assert.ok(currentReport.lockedSessions.some(s => s.sessionId === 'session-1111' && s.contentionRisk === false))
+    assert.ok(currentReport.lockedSessions.some(s => s.sessionId === 'session-1111' && !s.contentionRisk))
 
     // 5. lsof 不可用（EPERM / 非空 stderr）时必须显式降级，绝不谎报「无锁冲突」
     const lsofShim = join(shimDir, 'lsof')
@@ -155,7 +305,7 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
       { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${shimDir}:${origPath}` }, timeout: 10_000 },
     )
     assert.equal(degradedDiag.status, 0, degradedDiag.stderr)
-    const degradedJson = JSON.parse(degradedDiag.stdout)
+    const degradedJson = JSON.parse(degradedDiag.stdout) as DiagJsonReport
     assert.equal(degradedJson.lsofAvailable, false)
     assert.match(String(degradedJson.lsofError), /Operation not permitted/)
     rmSync(lsofShim, { force: true })
@@ -167,7 +317,8 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
     )
     const stopRes = await stopHomeDshHolders({ home })
     assert.equal(stopRes.available, true)
-    assert.ok(stopRes.stoppedPids.includes(child.pid))
+    const stoppedPids: readonly number[] = stopRes.stoppedPids
+    assert.ok(child.pid !== undefined && stoppedPids.includes(child.pid))
     await sleep(150)
     assert.equal(verifyPidIsDshInstance(child.pid, { home }), false)
   } finally {
@@ -180,25 +331,27 @@ test('verifyPidIsDshInstance 与 EPERM 沙箱回退：识别真持锁进程、�
 test('@dsh-dev/tab-diag 插件：捕获 WARN/ERROR 与 /api/dev-diag/{event,snapshot} 并脱敏落盘', async () => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-tab-diag-'))
   try {
-    const routes = new Map()
-    const exporters = []
-    const disposers = []
+    interface RouteEntry { readonly path: string; readonly fetch: (req: Request) => Promise<Response> }
+    interface ExporterEntry { readonly export: (rec: { type: string; ts: number; name: string; args: unknown[] }) => void }
+    const routes = new Map<string, RouteEntry>()
+    const exporters: ExporterEntry[] = []
+    const disposers: Array<() => void> = []
     const ctx = {
       logger: {
-        exporter(exp) {
+        exporter(exp: ExporterEntry) {
           exporters.push(exp)
           return () => {}
         },
       },
       connection: {
         fetch: {
-          register(route) {
+          register(route: RouteEntry) {
             routes.set(route.path, route)
             return () => {}
           },
         },
       },
-      effect(fn) {
+      effect(fn: () => (() => void) | undefined) {
         const cleanup = fn()
         if (typeof cleanup === 'function') disposers.push(cleanup)
       },
@@ -210,11 +363,14 @@ test('@dsh-dev/tab-diag 插件：捕获 WARN/ERROR 与 /api/dev-diag/{event,snap
     assert.ok(routes.has('/api/dev-diag/snapshot'))
 
     // 1. Host exporter 捕获 WARN 并脱敏 token
-    exporters[0].export({ type: 'warn', ts: Date.now(), name: 'session', args: ['writer-held http://127.0.0.1:3080/?token=abc999'] })
-    exporters[0].export({ type: 'info', ts: Date.now(), name: 'session', args: ['ignored info'] })
+    const exp0 = exporters[0]
+    assert.ok(exp0)
+    exp0.export({ type: 'warn', ts: Date.now(), name: 'session', args: ['writer-held http://127.0.0.1:3080/?token=abc999'] })
+    exp0.export({ type: 'info', ts: Date.now(), name: 'session', args: ['ignored info'] })
 
     // 2. Client event endpoint 写入并脱敏 sk- 密钥
     const eventRoute = routes.get('/api/dev-diag/event')
+    assert.ok(eventRoute)
     const postRes = await eventRoute.fetch(new Request('http://127.0.0.1/api/dev-diag/event', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -228,14 +384,15 @@ test('@dsh-dev/tab-diag 插件：捕获 WARN/ERROR 与 /api/dev-diag/{event,snap
     assert.equal(postRes.status, 200)
 
     const snapRoute = routes.get('/api/dev-diag/snapshot')
+    assert.ok(snapRoute)
     const snapRes = await snapRoute.fetch(new Request('http://127.0.0.1/api/dev-diag/snapshot'))
-    const snap = await snapRes.json()
+    const snap = await snapRes.json() as BlackboxSnapshotJson
     assert.equal(snap.ok, true)
     assert.equal(snap.hostLogs.length, 1)
-    assert.ok(!snap.hostLogs[0].message.includes('abc999'))
+    assert.ok(!(snap.hostLogs[0]?.message ?? '').includes('abc999'))
     assert.equal(snap.clientEvents.length, 1)
-    assert.ok(snap.clientEvents[0].message.includes('sk-<redacted>'))
-    assert.ok(!snap.clientEvents[0].path.includes('tok123'))
+    assert.ok((snap.clientEvents[0]?.message ?? '').includes('sk-<redacted>'))
+    assert.ok(!(snap.clientEvents[0]?.path ?? '').includes('tok123'))
 
     const logFile = join(home, 'logs', 'dev-blackbox.jsonl')
     assert.equal(existsSync(logFile), true)
@@ -250,48 +407,13 @@ test('@dsh-dev/tab-diag 插件：捕获 WARN/ERROR 与 /api/dev-diag/{event,snap
 })
 
 test('@dsh-dev/tab-diag client.js：捕获 role="alert"、非 2xx fetch、标题缀加 [dev:<port>] 并干净卸载', async () => {
-  const vm = await import('node:vm')
-  const clientCode = readFileSync(join(ROOT, 'tools/dev/dev-tab-diag/client.js'), 'utf8')
-  const listeners = new Map()
-  const observers = []
-  const origFetch = async () => new Response('fail', { status: 502 })
-  const titleEl = { nodeType: 1 }
-  const doc = {
-    title: '【CEO】测试会话',
-    baseURI: 'http://127.0.0.1:59251/',
-    body: { nodeType: 1 },
-    querySelector: sel => (sel === 'title' ? titleEl : null),
-  }
-  const win = {
-    location: { port: '59251', pathname: '/sessions/sess-9', search: '?token=sec123' },
-    fetch: origFetch,
-    addEventListener: (type, fn) => listeners.set(type, fn),
-    removeEventListener: (type, fn) => { if (listeners.get(type) === fn) listeners.delete(type) },
-  }
-  let loadedMod
-  const sandbox = {
-    globalThis: null,
-    window: win,
-    document: doc,
-    URL,
-    URLSearchParams,
-    MutationObserver: class {
-      constructor(cb) { this.cb = cb; this.disconnected = false; observers.push(this) }
-      observe() {}
-      disconnect() { this.disconnected = true }
-    },
-    __ModuleLoader__: { load(entry) { loadedMod = entry.factory() } },
-  }
-  sandbox.globalThis = sandbox
-  vm.runInNewContext(clientCode, sandbox)
-  assert.ok(loadedMod && typeof loadedMod.apply === 'function')
-
-  const disposers = []
-  loadedMod.apply({
-    effect(fn) {
-      const cleanup = fn()
-      if (typeof cleanup === 'function') disposers.push(cleanup)
-    },
+  const origFetch = async (): Promise<Response> => new Response('fail', { status: 502 })
+  const { sandbox, doc, win, observers, disposers } = await runClientDiagHarness({
+    port: '59251',
+    sessionId: 'sess-9',
+    search: '?token=sec123',
+    initialTitle: '【CEO】测试会话',
+    fetchFn: origFetch,
   })
 
   assert.equal(doc.title, '[dev:59251] 【CEO】测试会话')
@@ -300,16 +422,19 @@ test('@dsh-dev/tab-diag client.js：捕获 role="alert"、非 2xx fetch、标题
   await win.fetch(new URL('http://127.0.0.1:59251/api/rpc?token=tok999&password=pw123'))
   // 2. 触发 role="alert" DOM 插入
   const bodyObs = observers[0]
-  bodyObs.cb([{ addedNodes: [{ nodeType: 1, getAttribute: k => (k === 'role' ? 'alert' : null), className: 'toast', textContent: '当前会话已被占用' }] }])
+  assert.ok(bodyObs)
+  bodyObs.cb([{
+    addedNodes: [{ nodeType: 1, getAttribute: (k: string) => (k === 'role' ? 'alert' : null), className: 'toast', textContent: '当前会话已被占用' }],
+  }])
 
-  const captured = sandbox.__DSH_DEV_DIAG__.events()
+  const captured = sandbox.__DSH_DEV_DIAG__?.events() ?? []
   assert.equal(captured.length, 2)
-  assert.equal(captured[0].kind, 'http-error')
-  assert.ok(!captured[0].message.includes('tok999'))
-  assert.ok(!captured[0].message.includes('pw123'))
-  assert.equal(captured[1].kind, 'ui-alert')
-  assert.equal(captured[1].message, '当前会话已被占用')
-  assert.equal(captured[1].sessionId, 'sess-9')
+  assert.equal(captured[0]?.kind, 'http-error')
+  assert.ok(!(captured[0]?.message ?? '').includes('tok999'))
+  assert.ok(!(captured[0]?.message ?? '').includes('pw123'))
+  assert.equal(captured[1]?.kind, 'ui-alert')
+  assert.equal(captured[1]?.message, '当前会话已被占用')
+  assert.equal(captured[1]?.sessionId, 'sess-9')
 
   for (const d of disposers) d()
   assert.equal(win.fetch, origFetch)
@@ -330,7 +455,7 @@ test('fetchLiveBlackbox 与 diagnose-probe --live（含 HTTP 快照拉取与 404
       return
     }
     if (req.url === '/api/dev-diag/snapshot') {
-      seenCookie = String(req.headers.cookie ?? '')
+      seenCookie = req.headers.cookie ?? ''
       if (!mountSnap) {
         res.writeHead(404, { 'content-type': 'application/json' })
         res.end(JSON.stringify({ ok: false }))
@@ -349,22 +474,22 @@ test('fetchLiveBlackbox 与 diagnose-probe --live（含 HTTP 快照拉取与 404
   })
 
   try {
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-    const port = server.address().port
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+    const port = (server.address() as AddressInfo).port
     const url = `http://127.0.0.1:${String(port)}/?token=secret_boot_tok`
 
     // 1. 200 分支：cookie 交换与快照返回
-    const okSnap = await fetchLiveBlackbox(url)
+    const okSnap = await fetchLiveBlackbox(url) as LiveBlackboxResult
     assert.equal(okSnap.ok, true)
     assert.equal(seenCookie, 'dsh_session=cookie_abc')
-    assert.equal(okSnap.snapshot.clientEvents[0].message, '当前会话已被占用')
+    assert.equal(okSnap.snapshot.clientEvents[0]?.message, '当前会话已被占用')
 
     // 2. 404 分支：dev-tab-diag 未挂载时清晰降级
     mountSnap = false
-    const missingSnap = await fetchLiveBlackbox(url)
+    const missingSnap = await fetchLiveBlackbox(url) as LiveBlackboxResult
     assert.equal(missingSnap.ok, false)
     assert.equal(missingSnap.status, 404)
-    assert.match(missingSnap.reason, /not mounted/)
+    assert.match(missingSnap.reason ?? '', /not mounted/)
 
     // 3. diagnose-probe.mjs --live --json 不带 --no-fetch，针对真实子进程 + 同一端口 server 拉取快照
     server.close()
@@ -402,10 +527,10 @@ test('fetchLiveBlackbox 与 diagnose-probe --live（含 HTTP 快照拉取与 404
         { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
       )
       assert.equal(liveDiag.status, 0, liveDiag.stderr)
-      const report = JSON.parse(liveDiag.stdout)
+      const report = JSON.parse(liveDiag.stdout) as DiagJsonReport
       assert.equal(report.ledger.alive, true)
-      assert.equal(report.liveBlackbox.ok, true)
-      assert.equal(report.liveBlackbox.snapshot.clientEvents[0].kind, 'http-error')
+      assert.equal(report.liveBlackbox?.ok, true)
+      assert.equal(report.liveBlackbox.snapshot.clientEvents[0]?.kind, 'http-error')
     } finally {
       try { liveChild.kill('SIGKILL') } catch { /* exited */ }
     }
@@ -437,10 +562,10 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   // 等待 silentChild 打印 READY_SILENT
-  await new Promise((resolveReady, rejectReady) => {
+  await new Promise<void>((resolveReady, rejectReady) => {
     let out = ''
-    const timer = setTimeout(() => rejectReady(new Error(`silent child timeout: ${out}`)), 8_000)
-    silentChild.stdout.on('data', (c) => {
+    const timer = setTimeout(() => { rejectReady(new Error(`silent child timeout: ${out}`)) }, 8_000)
+    silentChild.stdout.on('data', (c: Buffer | string) => {
       out += String(c)
       if (out.includes('READY_SILENT')) { clearTimeout(timer); resolveReady() }
     })
@@ -461,7 +586,7 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let leaseOut = ''
-    leaseChild.stdout.on('data', (c) => { leaseOut += String(c) })
+    leaseChild.stdout.on('data', (c: Buffer | string) => { leaseOut += String(c) })
     try {
       const leasePort = await waitForListeningPort(leaseChild)
       writeFileSync(join(homeA, 'company-pack.lock'), JSON.stringify({
@@ -478,21 +603,27 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
       assert.equal(leaseHit.hasCompanyLease, true)
 
       // 3. .1 轮转黑匣子衔接 + >2MiB 大 session 日志尾部摘要
-      writeFileSync(
-        join(homeA, 'logs', 'dev-blackbox.jsonl.1'),
-        [1, 2, 3].map(n => JSON.stringify({ source: 'host', ts: `2026-12-05T08:00:0${String(n)}Z`, level: 'warn', name: 'old', message: `rotated-${String(n)}` })).join('\n') + '\n',
-        'utf8',
-      )
+      const rotatedLines = [1, 2, 3].map(n => JSON.stringify({
+        source: 'host',
+        ts: `2026-12-05T08:00:0${String(n)}Z`,
+        level: 'warn',
+        name: 'old',
+        message: `rotated-${String(n)}`,
+      })).join('\n')
+      writeFileSync(join(homeA, 'logs', 'dev-blackbox.jsonl.1'), `${rotatedLines}\n`, 'utf8')
       writeFileSync(
         join(homeA, 'logs', 'dev-blackbox.jsonl'),
         `${JSON.stringify({ source: 'client', ts: '2026-12-05T08:00:04Z', kind: 'ui-alert', message: 'latest-4' })}\n`,
         'utf8',
       )
-      const filler = JSON.stringify({ type: 'tool/result', data: { output: 'x'.repeat(2048) } }) + '\n'
-      const tailEvents = [
-        JSON.stringify({ type: 'user/message', data: { message: { source: { kind: 'user' }, content: [{ type: 'text', text: '大日志最后指令 {"api_key":"secret_big"}' }] } } }),
+      const filler = `${JSON.stringify({ type: 'tool/result', data: { output: 'x'.repeat(2048) } })}\n`
+      const tailEvents = `${[
+        JSON.stringify({
+          type: 'user/message',
+          data: { message: { source: { kind: 'user' }, content: [{ type: 'text', text: '大日志最后指令 {"api_key":"secret_big"}' }] } },
+        }),
         JSON.stringify({ type: 'turn/end', data: { reason: { kind: 'error_aborted' } } }),
-      ].join('\n') + '\n'
+      ].join('\n')}\n`
       writeFileSync(
         join(homeA, 'sessions', 'ws-a', 'sess-big', 'session.v4.jsonl'),
         filler.repeat(1150) + tailEvents,
@@ -505,10 +636,10 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
         { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
       )
       assert.equal(liveRes.status, 0, liveRes.stderr)
-      const liveReport = JSON.parse(liveRes.stdout)
+      const liveReport = JSON.parse(liveRes.stdout) as DiagJsonReport
       assert.equal(liveReport.blackboxLogTail.length, 4)
-      assert.equal(liveReport.blackboxLogTail[0].message, 'rotated-1')
-      const bigSess = liveReport.recentSessions.find(s => s.sessionId === 'sess-big')
+      assert.equal(liveReport.blackboxLogTail[0]?.message, 'rotated-1')
+      const bigSess = liveReport.recentSessions?.find(s => s.sessionId === 'sess-big')
       assert.ok(bigSess, 'expected sess-big in recentSessions')
       assert.ok(String(bigSess.lastHumanText).includes('大日志最后指令'))
       assert.ok(!String(bigSess.lastHumanText).includes('secret_big'))
@@ -566,57 +697,41 @@ test('回归守卫：无监听端口拒绝、跨 home 隔离、无 fd company-pa
     }
 
     // 6. client.js：JSON 密钥脱敏、解构 fetch 调用不要求 this === win、characterData toast 捕获、dispose 清 title 与全局
-    const vm = await import('node:vm')
-    const clientCode = readFileSync(join(ROOT, 'tools/dev/dev-tab-diag/client.js'), 'utf8')
-    const observers = []
-    const origFetch = async function (input) {
-      if (this !== win) throw new TypeError('Illegal invocation')
-      return new Response(String(input), { status: 500 })
+    const winHolder: { current?: TabDiagSandbox['window'] } = {}
+    const origFetch = async function (this: unknown, input: RequestInfo | URL): Promise<Response> {
+      if (this !== winHolder.current) throw new TypeError('Illegal invocation')
+      const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      return new Response(target, { status: 500 })
     }
-    const doc = {
-      title: '测试页',
-      baseURI: 'http://127.0.0.1:59251/',
-      body: { nodeType: 1 },
-      querySelector: () => ({ nodeType: 1 }),
-    }
-    const win = {
-      location: { port: '59251', pathname: '/sessions/s-c', search: '' },
-      fetch: origFetch,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }
-    let loadedMod
-    const sandbox = {
-      globalThis: null,
-      window: win,
-      document: doc,
-      URL,
-      URLSearchParams,
-      MutationObserver: class {
-        constructor(cb) { this.cb = cb; observers.push(this) }
-        observe() {}
-        disconnect() {}
-      },
-      __ModuleLoader__: { load(entry) { loadedMod = entry.factory() } },
-    }
-    sandbox.globalThis = sandbox
-    vm.runInNewContext(clientCode, sandbox)
-    const disposers = []
-    loadedMod.apply({ effect(fn) { const d = fn(); if (typeof d === 'function') disposers.push(d) } })
+    const harnessRef = await runClientDiagHarness({
+      port: '59251',
+      sessionId: 's-c',
+      search: '',
+      initialTitle: '测试页',
+      fetchFn: origFetch,
+    })
+    winHolder.current = harnessRef.win
 
-    const detachedFetch = win.fetch
+    const detachedFetch = harnessRef.win.fetch
     await detachedFetch('http://127.0.0.1:59251/api/rpc', { method: 'POST' })
-    const textNodeParent = { nodeType: 1, getAttribute: k => (k === 'role' ? 'alert' : null), className: 'toast', textContent: '{"api_key":"client_secret_9"}' }
-    observers[0].cb([{ type: 'characterData', target: { nodeType: 3, parentElement: textNodeParent }, addedNodes: [] }])
+    const textNodeParent = {
+      nodeType: 1,
+      getAttribute: (k: string) => (k === 'role' ? 'alert' : null),
+      className: 'toast',
+      textContent: '{"api_key":"client_secret_9"}',
+    }
+    const obs0 = harnessRef.observers[0]
+    assert.ok(obs0)
+    obs0.cb([{ type: 'characterData', target: { nodeType: 3, parentElement: textNodeParent }, addedNodes: [] }])
 
-    const evs = sandbox.__DSH_DEV_DIAG__.events()
+    const evs = harnessRef.sandbox.__DSH_DEV_DIAG__?.events() ?? []
     assert.equal(evs.length, 2)
-    assert.equal(evs[1].kind, 'ui-alert')
-    assert.ok(!evs[1].message.includes('client_secret_9'))
+    assert.equal(evs[1]?.kind, 'ui-alert')
+    assert.ok(!(evs[1]?.message ?? '').includes('client_secret_9'))
 
-    for (const d of disposers) d()
-    assert.equal(doc.title, '测试页')
-    assert.equal(sandbox.__DSH_DEV_DIAG__, undefined)
+    for (const d of harnessRef.disposers) d()
+    assert.equal(harnessRef.doc.title, '测试页')
+    assert.equal(harnessRef.sandbox.__DSH_DEV_DIAG__, undefined)
   } finally {
     try { silentChild.kill('SIGKILL') } catch { /* exited */ }
     rmSync(dir, { recursive: true, force: true })
@@ -631,7 +746,7 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
   const detachedLog = join(home, 'tmp', 'window', 'detached.log')
   const fakeCompany = join(dir, 'fake-company.mjs')
   const presetIds = [...COMPANY_ROLE_IDS, ...COMPANY_SUPPORT_PRESET_IDS]
-  let capturedDshPid
+  let capturedDshPid: number | undefined
 
   const dshServerCode = `
     import { mkdirSync, writeFileSync } from 'node:fs'
@@ -718,13 +833,13 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
     )
     assert.equal(startRes.status, 0, `expected --detach exit 0:\nstdout=${startRes.stdout}\nstderr=${startRes.stderr}`)
     const readyMatch = /^READY (http:\/\/127\.0\.0\.1:\d+\/\?token=tok-575)$/m.exec(startRes.stdout)
-    assert.ok(readyMatch, `missing READY line in stdout:\n${startRes.stdout}`)
+    assert.ok(readyMatch?.[1], `missing READY line in stdout:\n${startRes.stdout}`)
     const url = readyMatch[1]
 
     // 日志权限 0600，state 文件含 dshPid
     assert.equal(existsSync(detachedLog), true, 'expected detached.log to exist')
     assert.equal(statSync(detachedLog).mode & 0o777, 0o600, 'detached.log must be 0600')
-    const state = JSON.parse(readFileSync(stateFile, 'utf8'))
+    const state = JSON.parse(readFileSync(stateFile, 'utf8')) as { readonly dshPid: number }
     assert.equal(typeof state.dshPid, 'number')
     capturedDshPid = state.dshPid
 
@@ -739,7 +854,7 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
       { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
     )
     assert.equal(diagRes.status, 0, diagRes.stderr)
-    const diag = JSON.parse(diagRes.stdout)
+    const diag = JSON.parse(diagRes.stdout) as DiagJsonReport
     assert.equal(diag.ledger.alive, true, 'detached window ledger must remain ALIVE after parent exit')
     assert.equal(diag.orphanDshHolders.length, 0)
 
@@ -775,20 +890,12 @@ test('BUG-575：window --detach 启动后父进程退出仍独立常驻，抗 SI
 })
 
 test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔断、loaderSummary、pluginInventory 与 window --debug', async () => {
-  const vm = await import('node:vm')
-  const clientCode = readFileSync(join(ROOT, 'tools/dev/dev-tab-diag/client.js'), 'utf8')
-  const observers = []
-  const origErr = () => {}
-  const origWarn = () => {}
+  const origErr = (..._args: unknown[]): void => {}
+  const origWarn = (..._args: unknown[]): void => {}
   const mockConsole = { error: origErr, warn: origWarn }
-  const doc = {
-    title: '初始页',
-    baseURI: 'http://127.0.0.1:59252/',
-    body: { nodeType: 1 },
-    querySelector: () => ({ nodeType: 1 }),
-  }
-  const origFetch = async (url) => {
-    if (String(url).includes('/api/rpc-soft-fail')) {
+  const origFetch = async (url: RequestInfo | URL): Promise<Response> => {
+    const urlText = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
+    if (urlText.includes('/api/rpc-soft-fail')) {
       return new Response(JSON.stringify({ result: { ok: false, error: { message: 'boom-rpc' } } }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -796,45 +903,30 @@ test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔�
     }
     return new Response('ok', { status: 200 })
   }
-  const win = {
-    location: { port: '59252', pathname: '/sessions/s-r2', search: '' },
-    fetch: origFetch,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }
-  let loadedMod
-  const sandbox = {
-    globalThis: null,
-    window: win,
-    document: doc,
-    console: mockConsole,
-    URL,
-    URLSearchParams,
-    MutationObserver: class {
-      constructor(cb) { this.cb = cb; observers.push(this) }
-      observe() {}
-      disconnect() {}
-    },
-    __ModuleLoader__: { load(entry) { loadedMod = entry.factory() } },
-  }
-  sandbox.globalThis = sandbox
-  vm.runInNewContext(clientCode, sandbox)
-  const disposers = []
-  loadedMod.apply({ effect(fn) { const d = fn(); if (typeof d === 'function') disposers.push(d) } })
+  const { sandbox, doc, win, observers, disposers } = await runClientDiagHarness({
+    port: '59252',
+    sessionId: 's-r2',
+    search: '',
+    initialTitle: '初始页',
+    fetchFn: origFetch,
+    mockConsole,
+  })
 
   mockConsole.error('boom console err')
   mockConsole.warn('noise ignored')
   mockConsole.warn('web boot: warning client delayed')
   await win.fetch('http://127.0.0.1:59252/api/rpc-soft-fail', { method: 'POST' })
-  await new Promise(r => setTimeout(r, 10))
+  await sleep(10)
 
   // Trigger burst title writes (>20 within 200ms) -> loop breaker emits title-loop and pauses
+  const obs1 = observers[1]
+  assert.ok(obs1)
   for (let i = 0; i < 25; i += 1) {
     doc.title = `external-${String(i)}`
-    observers[1].cb([])
+    obs1.cb([])
   }
 
-  const kinds = sandbox.__DSH_DEV_DIAG__.events().map(e => e.kind)
+  const kinds = (sandbox.__DSH_DEV_DIAG__?.events() ?? []).map(e => e.kind)
   assert.ok(kinds.includes('console-error'))
   assert.ok(kinds.includes('console-warn'))
   assert.ok(kinds.includes('rpc-error'))
@@ -845,27 +937,38 @@ test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔�
   assert.equal(mockConsole.warn, origWarn)
 
   // Host loaderSummary + formatLiveProbeText liveInventory/scopeVisibilityHints + window --help --debug
-  const ctxRoutes = new Map()
+  interface RouteEntry { readonly path: string; readonly fetch: (req: Request) => Promise<Response> }
+  const ctxRoutes = new Map<string, RouteEntry>()
   const dir = mkdtempSync(join(tmpdir(), 'dsh-diag-loader-'))
   try {
-    const cleanups = []
+    const cleanups: Array<() => void> = []
     applyTabDiag({
       logger: { exporter: () => () => {} },
       loader: {
         entries: () => [
           { id: 'ok-row', options: { name: 'pkg-ok' }, disabled: false, fiber: { state: 2, inject: {}, ctx: { get: () => ({}) } } },
-          { id: 'pend-row', options: { name: 'pkg-pend' }, disabled: false, fiber: { state: 0, inject: { remote: true }, ctx: { get: () => undefined } } },
+          {
+            id: 'pend-row',
+            options: { name: 'pkg-pend' },
+            disabled: false,
+            fiber: { state: 0, inject: { remote: true }, ctx: { get: () => undefined } },
+          },
         ],
       },
-      connection: { fetch: { register(r) { ctxRoutes.set(r.path, r); return () => {} } } },
-      effect(fn) { cleanups.push(fn()) },
+      connection: { fetch: { register(r: RouteEntry) { ctxRoutes.set(r.path, r); return () => {} } } },
+      effect(fn: () => (() => void) | undefined) {
+        const d = fn()
+        if (typeof d === 'function') cleanups.push(d)
+      },
     }, { dshHome: dir })
-    const snapRes = await ctxRoutes.get('/api/dev-diag/snapshot').fetch(new Request('http://127.0.0.1/api/dev-diag/snapshot'))
-    const snap = await snapRes.json()
-    assert.equal(snap.loaderSummary.total, 2)
-    assert.equal(snap.loaderSummary.active, 1)
-    assert.equal(snap.loaderSummary.pending, 1)
-    assert.deepEqual(snap.loaderSummary.issues[0].missing, ['remote'])
+    const snapRoute = ctxRoutes.get('/api/dev-diag/snapshot')
+    assert.ok(snapRoute)
+    const snapRes = await snapRoute.fetch(new Request('http://127.0.0.1/api/dev-diag/snapshot'))
+    const snap = await snapRes.json() as BlackboxSnapshotJson
+    assert.equal(snap.loaderSummary?.total, 2)
+    assert.equal(snap.loaderSummary?.active, 1)
+    assert.equal(snap.loaderSummary?.pending, 1)
+    assert.deepEqual(snap.loaderSummary?.issues[0]?.missing, ['remote'])
     for (const c of cleanups) c()
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -878,7 +981,13 @@ test('Round 2 live 诊断增强：dev-tab-diag console/rpc-error/title-loop 熔�
       ok: true,
       snapshot: {
         pid: 42,
-        loaderSummary: { total: 10, active: 9, pending: 1, failed: 0, issues: [{ entryId: 'e1', moduleName: 'm1', phase: 'pending', missing: ['slots'] }] },
+        loaderSummary: {
+          total: 10,
+          active: 9,
+          pending: 1,
+          failed: 0,
+          issues: [{ entryId: 'e1', moduleName: 'm1', phase: 'pending', missing: ['slots'] }],
+        },
         clientEvents: [],
         hostLogs: [],
       },

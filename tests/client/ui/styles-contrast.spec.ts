@@ -10,7 +10,8 @@
 import { describe, expect, it } from 'vitest'
 import { installStyles } from '../../../packages/company-pack/src/client/ui/styles.ts'
 
-// 负例留证 2026-12-07：BUG-609 —— styles.ts 20 处可读文本用 --dsw-alias-label-tertiary（3.71:1）且未覆写 compact Markdown 预览正文色时本守卫红；升级 secondary/primary 后绿。
+// 负例留证 2026-12-07：BUG-609 —— styles.ts 20 处可读文本用 --dsw-alias-label-tertiary（3.71:1）且未覆写 compact Markdown 预览正文色时本守卫红；
+// 升级 secondary/primary 后绿。
 describe('公司客户端浅色主题文本对比度守卫（BUG-609）', () => {
   it('BUG-609：公司样式表禁止把 --dsw-alias-label-tertiary（3.71:1）用于可读文本 color，且显式提升成品/卷宗 Markdown 预览正文对比度', () => {
     const dispose = installStyles()
@@ -24,8 +25,12 @@ describe('公司客户端浅色主题文本对比度守卫（BUG-609）', () => 
       expect(badColorRules, '可读文本必须使用 --dsw-alias-label-secondary 或 primary，而非 3.71:1 的 label-tertiary').toEqual([])
 
       // 动议卷宗与交付物悬停预览内的 compact Markdown 正文必须提权为 primary 正文对比度
-      expect(stripped).toMatch(/\.wk-resource-preview\s+\[data-markdown-variant=['"]compact['"]\][\s\S]*?color:\s*var\(--dsw-alias-label-primary\)/)
-      expect(stripped).toMatch(/\.wk-hover-preview\s+\[data-markdown-variant=['"]compact['"]\][\s\S]*?color:\s*var\(--dsw-alias-label-primary\)/)
+      expect(stripped).toMatch(new RegExp(
+        ['\\.wk-resource-preview\\s+\\[data-markdown-variant=[\'"]compact[\'"]\\]', '[\\s\\S]*?color:\\s*var\\(--dsw-alias-label-primary\\)'].join(''),
+      ))
+      expect(stripped).toMatch(new RegExp(
+        ['\\.wk-hover-preview\\s+\\[data-markdown-variant=[\'"]compact[\'"]\\]', '[\\s\\S]*?color:\\s*var\\(--dsw-alias-label-primary\\)'].join(''),
+      ))
     } finally {
       dispose()
     }

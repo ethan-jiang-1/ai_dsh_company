@@ -1,0 +1,20 @@
+{
+  // 提交前秒级快检：复用全仓规则但关闭 typeAware（完整 type-aware 交给 pnpm lint / pre-push）。
+  // 严禁写 "**/lib/**"（只排除 packages/company-pack/lib/**）。
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./.oxlintrc.json"],
+  "options": {
+    "reportUnusedDisableDirectives": "off",
+    "typeAware": false
+  },
+  "ignorePatterns": [
+    "vendor/**",
+    "packages/company-pack/lib/**",
+    "**/node_modules/**",
+    "runtime/**",
+    "**/*.js",
+    "**/*.mjs",
+    "**/*.config.ts",
+    "tools/dev/dev-tab-diag/**"
+  ]
+}

@@ -86,7 +86,10 @@ function readRecentErrorSummary(dshHome: string): { readonly count: number; read
     const lines = readFileSync(logPath, 'utf8').split('\n').filter(line => line.trim() !== '')
     if (lines.length === 0) return { count: 0, latest: null }
     const lastRaw = lines[lines.length - 1] ?? ''
-    const parsed = JSON.parse(lastRaw) as { readonly at?: unknown; readonly entry?: { readonly kind?: unknown; readonly message?: unknown } }
+    const parsed = JSON.parse(lastRaw) as {
+      readonly at?: unknown
+      readonly entry?: { readonly kind?: unknown; readonly message?: unknown }
+    }
     const at = typeof parsed.at === 'string' ? parsed.at : '?'
     const kind = typeof parsed.entry?.kind === 'string' ? parsed.entry.kind : 'error'
     const msg = typeof parsed.entry?.message === 'string' ? parsed.entry.message.slice(0, 120) : ''

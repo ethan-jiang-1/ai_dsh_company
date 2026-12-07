@@ -19,12 +19,13 @@
 [replay.e2e](lanes/replay.e2e.mjs) · [snapshot-motion.e2e](lanes/snapshot-motion.e2e.mjs)
 [ui-scene.entry](lanes/ui-scene.entry.mjs) · [workflow-contract.e2e](lanes/workflow-contract.e2e.mjs)
 
-## 盘面审计（checks/audit/，11）
+## 盘面审计（checks/audit/，12）
 
 [authorship-audit](audit/authorship-audit.mjs) · [company-static-audit](audit/company-static-audit.mjs)
 [coverage-ratchet](audit/coverage-ratchet.mjs) · [deliverables-check](audit/deliverables-check.mjs)
 [escape-rate-audit](audit/escape-rate-audit.mjs) · [journal-audit](audit/journal-audit.mjs)
-[quality-loop-audit](audit/quality-loop-audit.mjs) · [refactor-drift-audit](audit/refactor-drift-audit.mjs)
+[oxlint-check](audit/oxlint-check.mjs) · [quality-loop-audit](audit/quality-loop-audit.mjs)
+[refactor-drift-audit](audit/refactor-drift-audit.mjs)
 [surface-matrix-audit](audit/surface-matrix-audit.mjs) · [tool-usage-audit](audit/tool-usage-audit.mjs)
 [verifier-calibration-audit](audit/verifier-calibration-audit.mjs)
 
@@ -42,7 +43,7 @@
 
 [cdp-probe](../probes/browser-visual/cdp-probe.mjs)
 
-## 维护工具（tools/，26 = 24 tools + 1 runner + 1 query）
+## 维护工具（tools/，25 = 24 tools + 1 query）
 
 ### dev/（9）
 
@@ -57,15 +58,15 @@
 [export-dist](../tools/release/export-dist.mjs) · [market-index](../tools/release/market-index.mjs)
 [release](../tools/release/release.mjs) · [shipped-shape](../tools/release/shipped-shape.mjs)
 
-### repo/（13）
+### repo/（12）
 
 [bug-coverage](../tools/repo/bug-coverage.mjs) · [checks-index](../tools/repo/checks-index.mjs)
 [converge](../tools/repo/converge.mjs) · [deliverables-index](../tools/repo/deliverables-index.mjs)
 [feedback-trace-export](../tools/repo/feedback-trace-export.mjs)
 [gen-catalog](../tools/repo/gen-catalog.mjs) · [notes-seal](../tools/repo/notes-seal.mjs)
-[prune-runtime](../tools/repo/prune-runtime.mjs) · [run-check-tests](../tools/repo/run-check-tests.mjs)
-[snapshot-motion](../tools/repo/snapshot-motion.mjs) · [snapshot-path](../tools/repo/snapshot-path.mjs)
-[sync-dsh](../tools/repo/sync-dsh.mjs) · [test-census](../tools/repo/test-census.mjs)
+[prune-runtime](../tools/repo/prune-runtime.mjs) · [snapshot-motion](../tools/repo/snapshot-motion.mjs)
+[snapshot-path](../tools/repo/snapshot-path.mjs) · [sync-dsh](../tools/repo/sync-dsh.mjs)
+[test-census](../tools/repo/test-census.mjs)
 
 ## 结构门禁（checks/gates/，72 个模块）
 

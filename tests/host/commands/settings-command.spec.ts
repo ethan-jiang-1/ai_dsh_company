@@ -39,11 +39,11 @@ type Definition = {
 
 const roots: string[] = []
 
-function mount(): Definition {
+function mount(root = ''): Definition {
   let definition: Definition | undefined
   const ctx = { commands: { register: (def: Definition) => { definition = def } } }
   registerSettingsCommand(ctx as never, {
-    workspace: '',
+    workspace: root,
     dataBlocked: false,
     contentDir: CONTENT_DIR,
     text: zh => zh,
@@ -216,7 +216,16 @@ describe('en 命令面（双语单一源）', () => {
     let listener: (() => void) | undefined
     let active: 'zh' | 'en' = 'zh'
     const disposed: number[] = []
-    const ctx = { commands: { register: (def: Definition) => { definition = def; const id = disposed.length; disposed.push(id); return () => {} } } }
+    const ctx = {
+      commands: {
+        register: (def: Definition) => {
+          definition = def
+          const id = disposed.length
+          disposed.push(id)
+          return () => {}
+        },
+      },
+    }
     registerSettingsCommand(ctx as never, {
       workspace: '',
       dataBlocked: false,
@@ -328,5 +337,30 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     expect(placeholder.kind).toBe('error')
     expect(readStartupSettings(rootClean).wiki).toBeNull()
     rmSync(outside, { recursive: true, force: true })
+  })
+
+  it('parseSettingsCommand 与 show/set wiki 指针覆盖 not-directory / no-index / ok 全分支', async () => {
+    expect(parseSettingsCommand('show extra')).toEqual({ kind: 'error', code: 'usage' })
+    expect(parseSettingsCommand('reset extra')).toEqual({ kind: 'error', code: 'usage' })
+    expect(parseSettingsCommand('set wiki    ')).toEqual({ kind: 'error', code: 'usage' })
+
+    const root = workspace()
+    const def = mount(root)
+
+    const fileWiki = join(root, 'not-a-dir.txt')
+    writeFileSync(fileWiki, 'x')
+    const setFile = await def.handler({ rawInput: `set wiki ${fileWiki}` })
+    expect(setFile.text).toContain('不是目录')
+    expect((await def.handler({ rawInput: 'show' })).text).toContain('不是目录')
+
+    const emptyDirWiki = join(root, 'empty-wiki-dir')
+    mkdirSync(emptyDirWiki, { recursive: true })
+    const setNoIndex = await def.handler({ rawInput: `set wiki ${emptyDirWiki}` })
+    expect(setNoIndex.text).toContain('index.md')
+    expect((await def.handler({ rawInput: 'show' })).text).toContain('index.md')
+
+    writeFileSync(join(emptyDirWiki, 'index.md'), '# Wiki')
+    const setValid = await def.handler({ rawInput: `set wiki ${emptyDirWiki}` })
+    expect(setValid.text).not.toContain('不可用')
   })
 })

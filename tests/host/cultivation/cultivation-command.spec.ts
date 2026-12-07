@@ -30,7 +30,7 @@ describe('cultivation_propose 的 ctx.fs 通道（2026-10-28 二轮）', () => {
         targetRole: 'ceo',
         expectation: '走 ctx.fs',
         body: '记录正文',
-      } as never, {
+      }, {
         agent: { session: { header: { agentPreset: 'ceo', cwd: workspace } } },
         signal: new AbortController().signal,
       } as never) as { recorded: boolean; id: string }
@@ -58,7 +58,7 @@ describe('/cultivation 注册命令的 host 行为', () => {
       )
       const result = await invokeCultivation(command, 'ceo', workspace, 'suggest cfo 复核数字口径 :: 先对照底稿')
       expect(result).toMatchObject({ kind: 'success' })
-      expect(String((result as { text: string }).text)).toContain('CFO · 首席财务官')
+      expect((result as { text: string }).text).toContain('CFO · 首席财务官')
     })
   })
 
@@ -69,7 +69,7 @@ describe('/cultivation 注册命令的 host 行为', () => {
       mkdirSync(sub, { recursive: true })
       const denied = await invokeCultivation(command, 'ceo', sub, 'correct 收口前列未决 :: 先列清单')
       expect(denied).toMatchObject({ kind: 'error' })
-      expect(String((denied as { text: string }).text)).toContain('公司盘根')
+      expect((denied as { text: string }).text).toContain('公司盘根')
       expect(existsSync(join(sub, 'cultivation'))).toBe(false)
 
       const accepted = await invokeCultivation(command, 'ceo', workspace, 'correct 收口前列未决 :: 先列清单')
@@ -345,7 +345,7 @@ describe('revoke / check 的完整性对账', () => {
       const handler = cultivationRegistrations({ cultivationRoot: methods }).command
       const result = await invokeCultivation(handler, 'cfo', workspace, 'revoke orphan-method')
       expect(result).toMatchObject({ kind: 'error' })
-      expect(String((result as { text: string }).text)).toContain('记录目录不可达')
+      expect((result as { text: string }).text).toContain('记录目录不可达')
       expect(existsSync(join(methodDir, 'SKILL.md'))).toBe(true)
     })
   })
@@ -358,7 +358,7 @@ describe('revoke / check 的完整性对账', () => {
       const handler = cultivationRegistrations({ cultivationRoot: methods }).command
       const refused = await invokeCultivation(handler, 'cfo', workspace, 'revoke cross-method')
       expect(refused).toMatchObject({ kind: 'error' })
-      expect(String((refused as { text: string }).text)).toContain('--orphan')
+      expect((refused as { text: string }).text).toContain('--orphan')
       expect(existsSync(join(methodDir, 'SKILL.md'))).toBe(true)
 
       const orphan = await invokeCultivation(handler, 'cfo', workspace, 'revoke cross-method --orphan')
@@ -382,7 +382,7 @@ describe('revoke / check 的完整性对账', () => {
       expect(await invokeCultivation(handler, 'cfo', workspace, 'revoke check-method')).toMatchObject({ kind: 'success' })
       const after = await invokeCultivation(handler, 'cfo', workspace, 'check')
       expect(after).toMatchObject({ kind: 'success' })
-      const text = String((after as { text: string }).text)
+      const text = (after as { text: string }).text
       expect(text).not.toContain('缺方法 check-method')
       expect(text).toContain('已撤回')
       expect(text).toContain('坏记录')
@@ -396,7 +396,7 @@ describe('revoke / check 的完整性对账', () => {
       const handler = cultivationRegistrations({ cultivationRoot: methods }).command
       const result = await invokeCultivation(handler, 'cfo', workspace, 'check')
       expect(result).toMatchObject({ kind: 'success' })
-      expect(String((result as { text: string }).text)).toContain('不合法')
+      expect((result as { text: string }).text).toContain('不合法')
     })
   })
 
@@ -410,7 +410,7 @@ describe('revoke / check 的完整性对账', () => {
       } as never
       const base = { kind: 'suggestion', targetRole: 'cfo', expectation: '复核数字口径', body: '先对照底稿' }
       for (const over of [{ expectation: '   ' }, { expectation: '' }, { body: '  ' }, { body: '' }]) {
-        const result = await proposal.execute({ ...base, ...over } as never, exec) as { recorded: boolean }
+        const result = await proposal.execute({ ...base, ...over }, exec) as { recorded: boolean }
         expect(result.recorded).toBe(false)
       }
       expect(readdirSync(recordsDir)).toHaveLength(0)
@@ -428,7 +428,7 @@ describe('命令边界：坏 records 根与状态机（BUG-117/127/130/139/141�
       for (const line of ['check', 'adopt x', 'reject x :: no', 'verify x pass :: y', 'correct 要更稳 :: 证据', 'archive 30']) {
         const result = await invokeCultivation(command, 'ceo', workspace, line)
         expect(result.kind, line).toBe('error')
-        expect(String((result as { text: string }).text), line).toContain('不是安全目录')
+        expect((result as { text: string }).text, line).toContain('不是安全目录')
       }
     })
   })
@@ -460,7 +460,7 @@ describe('命令边界：坏 records 根与状态机（BUG-117/127/130/139/141�
       expect(await invokeCultivation(handler, 'ceo', workspace, 'revoke m-verify')).toMatchObject({ kind: 'success' })
       const result = await invokeCultivation(handler, 'ceo', workspace, 'verify r-verify pass :: 后续工作')
       expect(result).toMatchObject({ kind: 'error' })
-      expect(String((result as { text: string }).text)).toContain('已撤回')
+      expect((result as { text: string }).text).toContain('已撤回')
     })
   })
 })
@@ -473,7 +473,15 @@ describe('/cultivation 回执的语言（BUG-316）', () => {
 
   it('en 选择器 ⇒ correct 的成功回执与用法错误都是英文', async () => {
     await withCultivationWorkspace(async (workspace, methods) => {
-      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace, undefined, undefined, undefined, (_zh, en) => en)
+      const { command } = cultivationRegistrations(
+        { cultivationRoot: methods },
+        undefined,
+        workspace,
+        undefined,
+        undefined,
+        undefined,
+        (_zh, en) => en,
+      )
       const ok = await invokeCultivation(command, 'ceo', workspace, 'correct 期望行为 :: 做法与证据')
       expect(ok.kind).toBe('success')
       expect(ok.text).not.toMatch(cjk)
@@ -485,13 +493,21 @@ describe('/cultivation 回执的语言（BUG-316）', () => {
 
   it('en 选择器 ⇒ adopt / reject / verify 的回执也全是英文', async () => {
     await withCultivationWorkspace(async (workspace, methods) => {
-      const { command } = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace, undefined, undefined, undefined, (_zh, en) => en)
+      const { command } = cultivationRegistrations(
+        { cultivationRoot: methods },
+        undefined,
+        workspace,
+        undefined,
+        undefined,
+        undefined,
+        (_zh, en) => en,
+      )
       const submitted = await invokeCultivation(command, 'ceo', workspace, 'correct 期望行为 :: 做法与证据')
       const id = /(\d{8}-\d{6}-[a-z0-9]+)/.exec(submitted.text ?? '')?.[1] ?? ''
       expect(id).not.toBe('')
-      const adopted = await invokeCultivation(command, 'ceo', workspace, `adopt ${String(id)}`)
+      const adopted = await invokeCultivation(command, 'ceo', workspace, `adopt ${id}`)
       expect(adopted.text).not.toMatch(cjk)
-      const verified = await invokeCultivation(command, 'ceo', workspace, `verify ${String(id)} pass :: 后续同类工作也照此做了`)
+      const verified = await invokeCultivation(command, 'ceo', workspace, `verify ${id} pass :: 后续同类工作也照此做了`)
       expect(verified.text).not.toMatch(cjk)
       const rejected = await invokeCultivation(command, 'ceo', workspace, 'reject 20261010-000000-none :: 不存在')
       expect(rejected.text).not.toMatch(cjk)
@@ -506,11 +522,19 @@ describe('/cultivation 元数据与内部错误的语言（BUG-326）', () => {
 
   it('en 选择器 ⇒ 命令 description/hint 无中文，zh 选择器 ⇒ 有中文', async () => {
     await withCultivationWorkspace(async (workspace, methods) => {
-      const en = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace, undefined, undefined, undefined, (_zh, enText) => enText)
-      expect(String(en.definition?.description ?? '')).not.toMatch(cjk)
-      expect(String(en.definition?.input?.hint ?? '')).not.toMatch(cjk)
+      const en = cultivationRegistrations(
+        { cultivationRoot: methods },
+        undefined,
+        workspace,
+        undefined,
+        undefined,
+        undefined,
+        (_zh, enText) => enText,
+      )
+      expect(en.definition?.description ?? '').not.toMatch(cjk)
+      expect(en.definition?.input?.hint ?? '').not.toMatch(cjk)
       const zh = cultivationRegistrations({ cultivationRoot: methods }, undefined, workspace)
-      expect(String(zh.definition?.description ?? '')).toMatch(cjk)
+      expect(zh.definition?.description ?? '').toMatch(cjk)
     })
   })
 
@@ -531,7 +555,8 @@ describe('/cultivation 元数据与内部错误的语言（BUG-326）', () => {
 })
 
 // 负例留证 2026-11-27：/cultivation 用 ctx.commands.register 一次性注册，切 en 后 description/hint 仍残留中文（BUG-405）；接 registerLocalizedCommand 即绿。BUG-405
-// 负例留证 2026-12-04：BUG-480 —— sessionFaceOf 读冻结 header.agentPreset/header.cwd 而不读 composedPresetOf/workingDirectory ⇒ 空白切预设与 cd 后权限错乱用例红；修复后绿。
+// 负例留证 2026-12-04：BUG-480 —— sessionFaceOf 读冻结 header.agentPreset/header.cwd 而不读 composedPresetOf/workingDirectory ⇒ 空白切预设与 cd
+// 后权限错乱用例红；修复后绿。
 // 负例留证 2026-12-04：BUG-481 —— companyScopeOf 强绑 boot workspace 拒绝合法次公司工作区 ⇒ 次盘 cultivate_propose 与 adopt 用例红；放行已初始化次盘根后绿。
 // 停写回执也随语言（BUG-326）：dataBlocked 下 en 只出英文句子；传 blockedReasonEn 时英文原因也直出（BUG-405）。
 describe('/cultivation 停写回执与实时语言切换（BUG-326 / BUG-405）', () => {
@@ -575,18 +600,18 @@ describe('/cultivation 停写回执与实时语言切换（BUG-326 / BUG-405）'
         false,
         language,
       )
-      expect(String(regs.latestDefinition()?.description ?? '')).toMatch(cjk)
-      expect(String(regs.latestDefinition()?.input?.hint ?? '')).toMatch(cjk)
+      expect(regs.latestDefinition()?.description ?? '').toMatch(cjk)
+      expect(regs.latestDefinition()?.input?.hint ?? '').toMatch(cjk)
 
       language.set('en')
       const after = regs.latestDefinition()
-      expect(String(after?.description ?? '')).not.toBe('')
-      expect(String(after?.description ?? '')).not.toMatch(cjk)
-      expect(String(after?.input?.hint ?? '')).not.toBe('')
-      expect(String(after?.input?.hint ?? '')).not.toMatch(cjk)
+      expect(after?.description ?? '').not.toBe('')
+      expect(after?.description ?? '').not.toMatch(cjk)
+      expect(after?.input?.hint ?? '').not.toBe('')
+      expect(after?.input?.hint ?? '').not.toMatch(cjk)
 
       language.set('zh')
-      expect(String(regs.latestDefinition()?.description ?? '')).toMatch(cjk)
+      expect(regs.latestDefinition()?.description ?? '').toMatch(cjk)
     })
   })
 })
@@ -670,7 +695,9 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
     })
   })
 
-  // 负例留证 2026-12-04：BUG-497 —— cultivationCommandHandler 只接住 UnsafeCultivationPathError 漏接 UnsafeCompanyPathError，且 recordsDirectoryState 不检 .dsh-company 是否 symlink ⇒ list/check 读取 symlink 外文件或 correct 抛未捕获异常，以下用例红；补全 .dsh-company residency 检查与 error 转译后绿。
+  // 负例留证 2026-12-04：BUG-497 —— cultivationCommandHandler 只接住 UnsafeCultivationPathError 漏接 UnsafeCompanyPathError，
+  // 且 recordsDirectoryState 不检 .dsh-company 是否 symlink ⇒ list/check 读取 symlink 外文件或 correct 抛未捕获异常，以下用例红；
+  // 补全 .dsh-company residency 检查与 error 转译后绿。
   it('BUG-497：.dsh-company 为 symlink 时 correct/list/check 均拦截且回传可读 error，不抛未捕获异常也不读取盘外记录', async () => {
     await withCultivationWorkspace(async (_primary, methods) => {
       const outside = join(methods, 'outside-dsh-company')
@@ -698,7 +725,9 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
     })
   })
 
-  // 负例留证 2026-12-05：BUG-542 —— nodeCultivationStorage.removeMethod 缺少 assertCompanyWritesAllowed() 且 cultivationCommandHandlerInner 只查 boot dataBlocked 不查运行时 companyWriteBlockReason() ⇒ 运行中激活 write-gate 后 revoke <slug> --orphan 与 removeMethod 仍删除方法目录，本用例红；补全写守卫与命令入口校验后绿。
+  // 负例留证 2026-12-05：BUG-542 —— nodeCultivationStorage.removeMethod 缺少 assertCompanyWritesAllowed() 且 cultivationCommandHandlerInner
+  // 只查 boot dataBlocked 不查运行时 companyWriteBlockReason() ⇒ 运行中激活 write-gate 后 revoke <slug> --orphan 与 removeMethod 仍删除方法目录，本用例红；
+  // 补全写守卫与命令入口校验后绿。
   it('BUG-542：运行时 write-gate 阻断时 revoke --orphan 与 removeMethod 均拦截且不得删除方法目录', async () => {
     const { nodeCultivationStorage } = await import('../../../packages/company-pack/src/host/cultivation/cultivation-storage.ts')
     const { blockCompanyWrites, CompanyWriteBlockedError, unblockCompanyWrites } = await import('../../../packages/company-pack/src/host/run-bundle/write-gate.ts')
@@ -723,7 +752,8 @@ describe('cultivation 动态会话面：composedPresetOf 与 workingDirectory（
     })
   })
 
-  // 负例留证 2026-12-07：BUG-629 —— 英文模式下 unsafeCultivationErrorText 错用中文 error.message 且 recoverPendingRevoke 无 problemEn ⇒ 两条错误回执漏中文红；补齐 messageEn/problemEn 后绿。BUG-629
+  // 负例留证 2026-12-07：BUG-629 —— 英文模式下 unsafeCultivationErrorText 错用中文 error.message 且 recoverPendingRevoke 无 problemEn ⇒ 两条错误回执漏中文红；
+  // 补齐 messageEn/problemEn 后绿。BUG-629
   it('BUG-629：英文模式下 UnsafeCultivationPathError 与损坏 .pending-revoke.json 回执均零中文字符', async () => {
     const enText = (_zh: string, en: string): string => en
     await withCultivationWorkspace(async (workspace, methods) => {

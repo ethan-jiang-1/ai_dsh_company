@@ -8,19 +8,20 @@
  * 追溯/退役词/计数（五层全链）。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { listContentSubdirs } from './delivery-command.ts'
+import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
+import { parseDeliveryMode } from '../../lib/docs/delivery-check.ts'
+import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
-import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
+import { resolveCommandWorkspaceOrError, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
 import { isPlainFileInside, readFileInsideState } from '../fs/safe-file.ts'
 import { ensureCompanyRoot } from '../run-bundle/company-root.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
-import { checkRequirements, isLayer, metaListField, metaScalarField, REQ_DOCS, type MotionDoc } from '../../lib/docs/requirements-check.ts'
-import { parseDeliveryMode } from '../../lib/docs/delivery-check.ts'
-import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 
 export const REQ_USAGE = '用法：/req check <deliverables 目录名>（读 .dsh-company/deliverables/<name>/drafts/{mrd,strs,prd,syrs,irs,vv-plan}.md + meta.md）'
 const REQ_USAGE_EN = 'Usage: /req check <deliverables-directory> (reads .dsh-company/deliverables/<name>/drafts/{mrd,strs,prd,syrs,irs,vv-plan}.md + meta.md)'
@@ -125,26 +126,12 @@ function deliveryReminderFiles(contentDir: string | undefined, mode: string): st
 
 /** 盘上可用的产品类型 id（只用于错误提示）。 */
 function availableProductTypes(contentDir: string): string[] {
-  try {
-    return readdirSync(join(contentDir, 'product-types'), { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
-      .map(entry => entry.name)
-      .sort()
-  } catch {
-    return []
-  }
+  return listContentSubdirs(contentDir, 'product-types')
 }
 
 /** 盘上可用的交付模式 id（只用于错误提示；productized 是默认，不建包）。 */
 function availableDeliveryModes(contentDir: string): string[] {
-  try {
-    return readdirSync(join(contentDir, 'delivery-modes'), { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
-      .map(entry => entry.name)
-      .sort()
-  } catch {
-    return []
-  }
+  return listContentSubdirs(contentDir, 'delivery-modes')
 }
 
 /** 从已知 `meta.md` 与 `company.md` 文本解析产品类型规则（`/req check` 与 `prd-gate` 共用，BUG-494）。 */
@@ -203,7 +190,7 @@ export function validateProductTypeLayers(
 }
 
 /** 该产品类型是否声明了五层之外的自定义文档层（不走 `checkRequirements`）。 */
-export function isCustomLayeredProductType(rules: ProductTypeRules | null): boolean {
+export function isCustomLayeredProductType(rules: ProductTypeRules | null): rules is ProductTypeRules {
   return rules !== null && (rules.layers ?? []).some(layer => !isLayer(layer))
 }
 
@@ -243,141 +230,146 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
       'Requirement numbering and traceability check: layers/definition forms, duplicates/dangling ids/retired words/orphans/coverage/counts (operator command; roles cannot self-certify)',
     ),
     input: { hint: tr('check <deliverables 目录名>', 'check <deliverables-directory>') },
-    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
-      const lang: 'zh' | 'en' = tr('zh', 'en') === 'en' ? 'en' : 'zh'
-      const workspace = commandWorkspace(options.workspace, agent)
-      if (workspace === '') {
-        return {
-          kind: 'error' as const,
-          text: options.dataBlocked
-            ? tr(paused.zh, paused.en)
-            : tr('未指定 workspace；先选 workspace 再校验。', 'No workspace is selected; select a workspace before validating.'),
+    handler: ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
+      const execute = () => {
+        const lang: 'zh' | 'en' = tr('zh', 'en') === 'en' ? 'en' : 'zh'
+        const ws = resolveCommandWorkspaceOrError({
+          workspace: options.workspace,
+          dataBlocked: options.dataBlocked,
+          pausedText: tr(paused.zh, paused.en),
+          missingText: tr('未指定 workspace；先选 workspace 再校验。', 'No workspace is selected; select a workspace before validating.'),
+        }, agent)
+        if (!ws.ok) return ws.error
+        const { workspace } = ws
+        let companyRoot: string
+        try { companyRoot = ensureCompanyRoot(workspace, { lang }) } catch (error) {
+          const err = error as Error & { readonly messageEn?: string }
+          return { kind: 'error' as const, text: lang === 'en' && typeof err.messageEn === 'string' ? err.messageEn : err.message }
         }
-      }
-      let companyRoot: string
-      try { companyRoot = ensureCompanyRoot(workspace, { lang }) } catch (error) {
-        const err = error as Error & { readonly messageEn?: string }
-        return { kind: 'error' as const, text: lang === 'en' && typeof err.messageEn === 'string' ? err.messageEn : err.message }
-      }
-      const parsed = parseReqCheck(rawInput, tr)
-      if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
-      const resolved = resolveDeliverablePath(workspace, parsed.slug, tr)
-      if (!resolved.ok) return { kind: 'error' as const, text: resolved.text }
-      const { root, dir } = resolved
-      const docs: MotionDoc[] = []
-      for (const name of REQ_DOCS) {
-        const read = readFileInsideState(companyRoot, join(dir, name))
-        if (read.kind === 'unsafe') {
-          return { kind: 'error' as const, text: tr(read.reasonZh, read.reasonEn) }
+        const parsed = parseReqCheck(rawInput, tr)
+        if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
+        const resolved = resolveDeliverablePath(workspace, parsed.slug, tr)
+        if (!resolved.ok) return { kind: 'error' as const, text: resolved.text }
+        const { root, dir } = resolved
+        const docs: MotionDoc[] = []
+        for (const name of REQ_DOCS) {
+          const read = readFileInsideState(companyRoot, join(dir, name))
+          if (read.kind === 'unsafe') {
+            return { kind: 'error' as const, text: tr(read.reasonZh, read.reasonEn) }
+          }
+          if (read.kind === 'text') docs.push({ rel: `drafts/${name}`, text: read.text })
         }
-        if (read.kind === 'text') docs.push({ rel: `drafts/${name}`, text: read.text })
-      }
-      if (docs.length === 0) {
-        return { kind: 'error' as const, text: tr(`缺需求文档：${dir}（至少要有 mrd.md / strs.md / prd.md）`, `Missing requirement documents: ${dir} (at least mrd.md / strs.md / prd.md are required)`) }
-      }
-      const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
-      if (metaRead.kind === 'unsafe') {
-        return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }
-      }
-      const companyRead = readFileInsideState(companyRoot, join(workspace, RUN_BUNDLE_PATHS.company))
-      if (companyRead.kind === 'unsafe') {
-        return { kind: 'error' as const, text: tr(companyRead.reasonZh, companyRead.reasonEn) }
-      }
-      const metaText = metaRead.kind === 'text' ? metaRead.text : undefined
-      const companyText = companyRead.kind === 'text' ? companyRead.text : undefined
-      const resolution = resolveProductTypeFromTexts(options.contentDir, metaText, companyText, tr)
-      if (resolution.error !== null) {
-        return { kind: 'error' as const, text: resolution.error }
-      }
-      const rules = resolution.rules
-      // 回落不再静默（BUG-062）：回执点名来源，用户能看见「没在 meta 声明」。
-      const typeNoteZh = resolution.id === null
-        ? ''
-        : resolution.source === 'motion'
-          ? `；动议类型 = ${resolution.id}（meta.md）`
-          : `；动议类型 = ${resolution.id}（company.md 默认，未在 meta 声明）`
-      const typeNoteEn = resolution.id === null
-        ? ''
-        : resolution.source === 'motion'
-          ? `; motion type = ${resolution.id} (meta.md)`
-          : `; motion type = ${resolution.id} (company.md default, not declared in meta)`
-      const deliveryMode = parseDeliveryMode(metaText)
-      if (options.contentDir !== undefined && deliveryMode !== 'productized') {
-        const availableModes = availableDeliveryModes(options.contentDir)
-        if (!isSafeContentId(deliveryMode) || !availableModes.includes(deliveryMode)) {
-          const available = ['productized', ...availableModes]
-          return {
-            kind: 'error' as const,
-            text: tr(`未知交付模式「${deliveryMode}」（来自 meta.md）；可用：${available.join(' / ')}`, `Unknown delivery mode "${deliveryMode}" (from meta.md); available: ${available.join(' / ')}`),
+        if (docs.length === 0) {
+          return { kind: 'error' as const, text: tr(`缺需求文档：${dir}（至少要有 mrd.md / strs.md / prd.md）`, `Missing requirement documents: ${dir} (at least mrd.md / strs.md / prd.md are required)`) }
+        }
+        const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
+        if (metaRead.kind === 'unsafe') {
+          return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }
+        }
+        const companyRead = readFileInsideState(companyRoot, join(workspace, RUN_BUNDLE_PATHS.company))
+        if (companyRead.kind === 'unsafe') {
+          return { kind: 'error' as const, text: tr(companyRead.reasonZh, companyRead.reasonEn) }
+        }
+        const metaText = metaRead.kind === 'text' ? metaRead.text : undefined
+        const companyText = companyRead.kind === 'text' ? companyRead.text : undefined
+        const resolution = resolveProductTypeFromTexts(options.contentDir, metaText, companyText, tr)
+        if (resolution.error !== null) {
+          return { kind: 'error' as const, text: resolution.error }
+        }
+        const rules = resolution.rules
+        // 回落不再静默（BUG-062）：回执点名来源，用户能看见「没在 meta 声明」。
+        const typeNoteZh = resolution.id === null
+          ? ''
+          : resolution.source === 'motion'
+            ? `；动议类型 = ${resolution.id}（meta.md）`
+            : `；动议类型 = ${resolution.id}（company.md 默认，未在 meta 声明）`
+        const typeNoteEn = resolution.id === null
+          ? ''
+          : resolution.source === 'motion'
+            ? `; motion type = ${resolution.id} (meta.md)`
+            : `; motion type = ${resolution.id} (company.md default, not declared in meta)`
+        const deliveryMode = parseDeliveryMode(metaText)
+        if (options.contentDir !== undefined && deliveryMode !== 'productized') {
+          const availableModes = availableDeliveryModes(options.contentDir)
+          if (!isSafeContentId(deliveryMode) || !availableModes.includes(deliveryMode)) {
+            const available = ['productized', ...availableModes]
+            return {
+              kind: 'error' as const,
+              text: tr(`未知交付模式「${deliveryMode}」（来自 meta.md）；可用：${available.join(' / ')}`, `Unknown delivery mode "${deliveryMode}" (from meta.md); available: ${available.join(' / ')}`),
+            }
           }
         }
-      }
-      const deliveryDeclared = hasDeclaredDeliveryMode(metaText)
-      const deliveryNoteZh = deliveryMode === 'project-services'
-        ? '；交付模式 = project-services（SOW/UAT/RACI 归 COO；项目经济性归 CFO；文档见 content/delivery-modes/project-services/）'
-        : deliveryMode === 'managed-service'
-          ? '；交付模式 = managed-service（SLA/值班/月报归 COO；续费经济性归 CFO；文档见 content/delivery-modes/managed-service/）'
-          : `；交付模式 = ${deliveryMode}${deliveryDeclared ? '' : '（默认）'}`
-      const deliveryNoteEn = deliveryMode === 'project-services'
-        ? '; delivery mode = project-services (SOW/UAT/RACI belong to COO; project economics to CFO; docs in content/delivery-modes/project-services/)'
-        : deliveryMode === 'managed-service'
-          ? '; delivery mode = managed-service (SLA/on-call/monthly reports belong to COO; renewal economics to CFO; docs in content/delivery-modes/managed-service/)'
-          : `; delivery mode = ${deliveryMode}${deliveryDeclared ? '' : ' (default)'}`
-      const unknownLabel = tr('未知', 'unknown')
-      const layerError = validateProductTypeLayers(rules, resolution.id, metaText, tr)
-      if (layerError !== null) {
-        return { kind: 'error' as const, text: layerError }
-      }
-      const hasDoc = (name: string): boolean => isPlainFileInside(companyRoot, join(dir, name))
-      const deliveryWarningsZh: string[] = []
-      const deliveryWarningsEn: string[] = []
-      if (deliveryMode === 'project-services' || deliveryMode === 'managed-service') {
-        const missing = deliveryReminderFiles(options.contentDir, deliveryMode).filter(name => !hasDoc(name))
-        if (missing.length > 0) {
-          deliveryWarningsZh.push(`缺 ${missing.join(' / ')}（${deliveryMode} 需要）`)
-          deliveryWarningsEn.push(`missing ${missing.join(' / ')} (required by ${deliveryMode})`)
+        const deliveryDeclared = hasDeclaredDeliveryMode(metaText)
+        const deliveryNoteZh = deliveryMode === 'project-services'
+          ? '；交付模式 = project-services（SOW/UAT/RACI 归 COO；项目经济性归 CFO；文档见 content/delivery-modes/project-services/）'
+          : deliveryMode === 'managed-service'
+            ? '；交付模式 = managed-service（SLA/值班/月报归 COO；续费经济性归 CFO；文档见 content/delivery-modes/managed-service/）'
+            : `；交付模式 = ${deliveryMode}${deliveryDeclared ? '' : '（默认）'}`
+        const deliveryNoteEn = deliveryMode === 'project-services'
+          ? '; delivery mode = project-services (SOW/UAT/RACI belong to COO; project economics to CFO; docs in content/delivery-modes/project-services/)'
+          : deliveryMode === 'managed-service'
+            ? '; delivery mode = managed-service (SLA/on-call/monthly reports belong to COO; renewal economics to CFO; docs in content/delivery-modes/managed-service/)'
+            : `; delivery mode = ${deliveryMode}${deliveryDeclared ? '' : ' (default)'}`
+        const unknownLabel = tr('未知', 'unknown')
+        const layerError = validateProductTypeLayers(rules, resolution.id, metaText, tr)
+        if (layerError !== null) {
+          return { kind: 'error' as const, text: layerError }
         }
-      } else if (hasDoc('sow.md') || hasDoc('sla.md')) {
-        deliveryWarningsZh.push('productized 动议出现 SOW/SLA 文档，确认交付模式是否选错')
-        deliveryWarningsEn.push('a productized motion contains SOW/SLA documents; confirm the delivery mode is not wrong')
-      }
-      const deliveryWarningNoteZh = deliveryWarningsZh.length === 0 ? '' : `；交付提醒：${deliveryWarningsZh.join('；')}`
-      const deliveryWarningNoteEn = deliveryWarningsEn.length === 0 ? '' : `; delivery reminders: ${deliveryWarningsEn.join('; ')}`
-      if (isCustomLayeredProductType(rules)) {
+        const hasDoc = (name: string): boolean => isPlainFileInside(companyRoot, join(dir, name))
+        const deliveryWarningsZh: string[] = []
+        const deliveryWarningsEn: string[] = []
+        if (deliveryMode === 'project-services' || deliveryMode === 'managed-service') {
+          const missing = deliveryReminderFiles(options.contentDir, deliveryMode).filter(name => !hasDoc(name))
+          if (missing.length > 0) {
+            deliveryWarningsZh.push(`缺 ${missing.join(' / ')}（${deliveryMode} 需要）`)
+            deliveryWarningsEn.push(`missing ${missing.join(' / ')} (required by ${deliveryMode})`)
+          }
+        } else if (hasDoc('sow.md') || hasDoc('sla.md')) {
+          deliveryWarningsZh.push('productized 动议出现 SOW/SLA 文档，确认交付模式是否选错')
+          deliveryWarningsEn.push('a productized motion contains SOW/SLA documents; confirm the delivery mode is not wrong')
+        }
+        const deliveryWarningNoteZh = deliveryWarningsZh.length === 0 ? '' : `；交付提醒：${deliveryWarningsZh.join('；')}`
+        const deliveryWarningNoteEn = deliveryWarningsEn.length === 0 ? '' : `; delivery reminders: ${deliveryWarningsEn.join('; ')}`
+        if (isCustomLayeredProductType(rules)) {
+          const typeName = rules.productType ?? unknownLabel
+          const typeSlug = rules.productType ?? ''
+          const layerList = (rules.layers ?? []).join('/')
+          return {
+            kind: 'success' as const,
+            text: tr(
+              `本产品类型（${typeName}）不走五层编号体系（层 = ${layerList}）；按 product-types/${typeSlug}/overview.md 的文档链自查。`,
+              `This product type (${typeName}) does not use the five-layer numbering system (layers = ${layerList}); self-check against the document chain in product-types/${typeSlug}/overview.md.`,
+            ),
+          }
+        }
+        const checkOptions = buildReqCheckOptions(rules, tr)
+        let result: ReturnType<typeof check>
+        try {
+          result = check({ docs, ...(metaText === undefined ? {} : { meta: { rel: 'meta.md', text: metaText } }) }, checkOptions)
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error)
+          return { kind: 'error' as const, text: tr(`Numbering check failed (${parsed.slug}): ${msg}`, `Numbering check failed (${parsed.slug}): ${msg}`) }
+        }
+        if (result.skipped) {
+          return { kind: 'success' as const, text: tr(`编号校验跳过（${parsed.slug}）：旧动议只读豁免（skipped）——${result.reason}。`, `Numbering check skipped (${parsed.slug}): legacy motion read-only exemption (skipped) — ${result.reason}.`) }
+        }
+        if (!result.ok) {
+          const detail = result.errors.map(error => `- ${error}`).join('\n')
+          return { kind: 'error' as const, text: tr(`编号校验失败（${parsed.slug}）：\n${detail}`, `Numbering check failed (${parsed.slug}):\n${detail}`) }
+        }
+        const { counts, definitions, edges, exemptedNoGo } = result.index
+        const exemptedNote = exemptedNoGo.length === 0
+          ? ''
+          : `${tr('；no-go 豁免：', '; no-go exempted: ')}${exemptedNoGo.join(', ')}`
         return {
           kind: 'success' as const,
           text: tr(
-            `本产品类型（${rules?.productType ?? unknownLabel}）不走五层编号体系（层 = ${(rules?.layers ?? []).join('/')}）；按 product-types/${rules?.productType ?? ''}/overview.md 的文档链自查。`,
-            `This product type (${rules?.productType ?? unknownLabel}) does not use the five-layer numbering system (layers = ${(rules?.layers ?? []).join('/')}); self-check against the document chain in product-types/${rules?.productType ?? ''}/overview.md.`,
+            `编号校验通过（${parsed.slug}）：MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}；层 = ${result.layers.join('/')}${typeNoteZh}${deliveryNoteZh}${exemptedNote}${deliveryWarningNoteZh}；索引 = ${String(definitions.length)} 条定义 / ${String(edges.length)} 条追溯。`,
+            `Numbering check passed (${parsed.slug}): MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}; layers = ${result.layers.join('/')}${typeNoteEn}${deliveryNoteEn}${exemptedNote}${deliveryWarningNoteEn}; index = ${String(definitions.length)} definitions / ${String(edges.length)} trace edges.`,
           ),
         }
       }
-      const checkOptions = buildReqCheckOptions(rules, tr)
-      let result: ReturnType<typeof check>
-      try {
-        result = check({ docs, ...(metaText === undefined ? {} : { meta: { rel: 'meta.md', text: metaText } }) }, checkOptions)
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error)
-        return { kind: 'error' as const, text: tr(`Numbering check failed (${parsed.slug}): ${msg}`, `Numbering check failed (${parsed.slug}): ${msg}`) }
-      }
-      if (result.skipped) {
-        return { kind: 'success' as const, text: tr(`编号校验跳过（${parsed.slug}）：旧动议只读豁免（skipped）——${result.reason}。`, `Numbering check skipped (${parsed.slug}): legacy motion read-only exemption (skipped) — ${result.reason}.`) }
-      }
-      if (!result.ok) {
-        const detail = result.errors.map(error => `- ${error}`).join('\n')
-        return { kind: 'error' as const, text: tr(`编号校验失败（${parsed.slug}）：\n${detail}`, `Numbering check failed (${parsed.slug}):\n${detail}`) }
-      }
-      const { counts, definitions, edges, exemptedNoGo } = result.index
-      const exemptedNote = exemptedNoGo.length === 0
-        ? ''
-        : `${tr('；no-go 豁免：', '; no-go exempted: ')}${exemptedNoGo.join(', ')}`
-      return {
-        kind: 'success' as const,
-        text: tr(
-          `编号校验通过（${parsed.slug}）：MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}；层 = ${result.layers.join('/')}${typeNoteZh}${deliveryNoteZh}${exemptedNote}${deliveryWarningNoteZh}；索引 = ${String(definitions.length)} 条定义 / ${String(edges.length)} 条追溯。`,
-          `Numbering check passed (${parsed.slug}): MR ${String(counts.MR)} / REQ ${String(counts.REQ)} / IF ${String(counts.IF)} / TC ${String(counts.TC)} / AC ${String(counts.AC)}; layers = ${result.layers.join('/')}${typeNoteEn}${deliveryNoteEn}${exemptedNote}${deliveryWarningNoteEn}; index = ${String(definitions.length)} definitions / ${String(edges.length)} trace edges.`,
-        ),
-      }
+      return Promise.resolve(execute())
     },
   })
   registerLocalizedCommand(ctx, definition, options.language)

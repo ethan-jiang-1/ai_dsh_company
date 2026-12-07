@@ -84,7 +84,7 @@ spec 清单 = 各区**目录本身**（DSH no-index 教义——清单随仓库�
 1. **真模型 / 真浏览器不进迭代环的秒级回归档**：keyless 单测与结构检查保持快速；认证档仅在受影响面或验收要求时运行，不按“轮末/每轮”机械触发。需要真入口 → 写 `checks/lanes/*-smoke.mjs`，别塞进 `tests/`。**这条有机械门禁**：[`repo/layering.spec.ts`](repo/structure/layering.spec.ts) 扫 `tests/**` spec 文本，命中 `node:child_process` import / playwright / 密钥（`DEEPSEEK_API_KEY`|`credentials.yaml`）即红（已反证：塞一行 `import { spawn } from 'node:child_process'` 立刻变红）；`spawn(`/`fetch(` 调用点**不**机械扫（raw-text 会误伤夹具字符串），由 import ban + 下条驱动 import 禁 + 分层纪律守。**R5a 起另禁两条**（均双红证）：tests/
    不得 import `checks|probes|tools` 下的驱动/入口脚本（三处 `lib/` 纯逻辑库除外）；任何 vitest 配置不得把
    `checks|probes|tools` 编进测试发现——重放 lane 是第三档，只由 `checks/lanes/replay.e2e.mjs` 驱动。同文件亦扫
-   `tests/**/*.spec.ts(x)` 与 `tests/checks/*.test.mjs`，禁读仓库根 gitignored `_dist/` 产物（仅豁免
+   `tests/**/*.spec.ts(x)` 与 `tests/checks/*.test.ts`，禁读仓库根 gitignored `_dist/` 产物（仅豁免
    tracked `_dist/安装手册.md` 与 `mkdtempSync` 自建夹具）。
 2. **能做成纯函数就做成纯函数**：UI 组件把"展示事实"抽成纯函数（范本 `delegationCardModel`），
    keyless 单测直接断言它——组件层就永远不需要模型与浏览器。

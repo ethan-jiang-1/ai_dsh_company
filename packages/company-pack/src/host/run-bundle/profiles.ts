@@ -17,7 +17,7 @@ export function profilesWithCompanyPack(profilesDir: string, packName = 'dsh-com
     try {
       const raw = JSON.parse(readFileSync(join(profilesDir, entry.name, 'package.json'), 'utf8')) as {
         dsh?: { profile?: { bundles?: unknown } }
-      }
+      } | null | undefined
       const bundles = raw?.dsh?.profile?.bundles
       if (Array.isArray(bundles) && bundles.includes(packName)) found.push(entry.name)
     } catch { /* intentional-fallback: malformed sibling profile package.json is skipped during discovery */ }

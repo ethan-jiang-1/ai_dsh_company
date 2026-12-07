@@ -8,7 +8,6 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ISidebarRight } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -26,7 +25,7 @@ import {
 } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { syncConversationPaneRole } from '../ui/styles.ts'
-import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
+import { useIsEmbeddedWorkshop } from './workshop-sessions.ts'
 
 export interface RightSidebarExpandedHandle {
   readonly observable: ObservableSnapshot<boolean>
@@ -46,15 +45,16 @@ export function createRightSidebarExpandedObservable(
   const readExpanded = (): boolean => {
     if (typeof sidebarRight.isExpanded === 'function') {
       try {
-        return sidebarRight.isExpanded() === true
+        return sidebarRight.isExpanded()
       } catch {
         // intentional-fallback: 未挂载会话面时视为未展开，不阻断主对话渲染。
         return false
       }
     }
+    if (typeof doc !== 'object' || doc === null) return false
     // 限定在未隐藏的当前会话右栏下查询，避免命中 RightbarRoot 保活的隐藏后台会话。
-    return doc?.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null
-      || (doc?.querySelector('[data-sidebar-right-session]') === null && doc?.querySelector('[data-sidebar-right-open]') !== null)
+    return doc.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null
+      || (doc.querySelector('[data-sidebar-right-session]') === null && doc.querySelector('[data-sidebar-right-open]') !== null)
   }
 
   let current = readExpanded()
@@ -81,9 +81,10 @@ export function createRightSidebarExpandedObservable(
         queueMicrotask(() => { if (active) emit() })
       })
     }
-    if (doc?.body !== undefined && doc.body !== null && typeof MutationObserver !== 'undefined') {
+    const docBody = (doc as { readonly body?: HTMLElement | null } | null | undefined)?.body
+    if (docBody !== undefined && docBody !== null && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(() => { emit() })
-      observer.observe(doc.body, {
+      observer.observe(docBody, {
         attributes: true,
         attributeFilter: ['data-sidebar-right-open', 'data-rightbar-collapsed', 'data-rightbar-fullscreen', 'hidden'],
         childList: true,
@@ -144,23 +145,14 @@ export type HuddleRibbonProps =
   & PropsLocale<typeof COMPANY_NS>
   & InjectFace<HuddleRibbonInjected>
 
-function useEmbeddedFlag(sessionId: SessionId | undefined): boolean {
-  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
-  useEffect(() => {
-    setEmbedded(isEmbeddedWorkshopSession(sessionId))
-    return subscribeEmbeddedWorkshopSessions(() => {
-      setEmbedded(isEmbeddedWorkshopSession(sessionId))
-    })
-  }, [sessionId])
-  return embedded
-}
+const useEmbeddedFlag = useIsEmbeddedWorkshop
 
 interface ReconcileChildSummaryLike {
   readonly origin?: unknown
   readonly parentId?: unknown
   readonly parentSessionId?: unknown
-  readonly running?: boolean
-  readonly projectionValues?: ProjectionBag
+  readonly running?: boolean | undefined
+  readonly projectionValues?: ProjectionBag | undefined
 }
 
 const FAILURE_TURN_ENDS = new Set(['error', 'failed', 'interrupted', 'aborted', 'lost', 'max-tokens', 'refusal'])
@@ -178,7 +170,7 @@ function seatStatusFromByIdChild(
   }
   const timing = merged?.subagentTiming as { readonly lastTurnCompleted?: unknown } | undefined
   if (typeof timing?.lastTurnCompleted === 'boolean') {
-    return timing.lastTurnCompleted === false ? 'failed' : 'done'
+    return !timing.lastTurnCompleted ? 'failed' : 'done'
   }
   return 'unknown'
 }
@@ -263,16 +255,25 @@ export function HuddleRibbon({
 }: HuddleRibbonProps): ReactNode {
   const embedded = useEmbeddedFlag(sessionId)
   const rightExpanded = useRightSidebarExpanded(expanded => expanded)
-  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
+  const liveValues = useSessions((s) => {
+    const bag = s as { readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> }
+    return bag.projectionsBySession?.[sessionId]?.values
+  })
   const projectionsBySession = useSessions(s => s.projectionsBySession)
-  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const summaryValues = useSessions((s) => {
+    const bag = s as { readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>> }
+    return bag.byId?.[sessionId]?.projectionValues
+  })
   const byId = useSessions(s => s.byId)
-  const isBlank = useSessions(s => s.byId?.[sessionId]?.blank === true)
+  const isBlank = useSessions((s) => {
+    const bag = s as { readonly byId?: Readonly<Record<string, { readonly blank?: boolean } | undefined>> }
+    return bag.byId?.[sessionId]?.blank === true
+  })
   const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const presetRaw = resolveSessionDisplayRole(String(sessionId), { byId, projectionsBySession }) ?? values?.agentPreset
   const isCompany = typeof presetRaw === 'string' && isRoleId(presetRaw)
   useEffect(() => {
-    syncConversationPaneRole(String(sessionId), isCompany ? String(presetRaw) : null)
+    syncConversationPaneRole(sessionId, isCompany ? presetRaw : null)
   }, [sessionId, isCompany, presetRaw])
   const pulse = readCompanyPulse(values)
   const stage = deriveCompanySessionStage(values)

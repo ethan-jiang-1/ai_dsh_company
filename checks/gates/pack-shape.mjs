@@ -1,5 +1,5 @@
 // 状态：常驻（门禁模块，由 run-gates.mjs 装配；跑法 = pnpm verify）
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +10,33 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 // ── 6. pack 形状：dsh.bundle.patch 指向的文件存在 + 兼容矩阵覆盖钉住的 tag ──────
 // 负例留证 2026-09-27：patch 指向不存在文件 → pack-bundle 红；矩阵滤掉当前 tag → pack-compat 红。
 // 负例留证 2026-11-28：把 package.json files 改回 `lib/types/**/*.d.ts` → `FAIL pack-files: files 仍整树收 lib/types/**`；还原 → 绿。
-export const pack = JSON.parse(readFileSync(join(root, 'packages/company-pack/package.json'), 'utf8'))
+const DTS_SPECIFIER_RE = /(?:from\s*|import\s*\(\s*|import\s+|declare\s+module\s*)["'](\.{0,2}(?:\/[^"']*)?)["']/g
+const HAS_EXTENSION_RE = /\.[^/.]+$/
+
+/** 扫描已构建 `lib/types/**\/*.d.ts` 中缺扩展名的相对导入/重导出（NodeNext 消费契约，2026-12-08）。 */
+export function findDtsMissingExtensionSpecifiers(typesDir, displayPrefix = 'packages/company-pack/lib/types') {
+  const errors = []
+  const walkDts = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) walkDts(full)
+      else if (entry.name.endsWith('.d.ts')) {
+        const rel = `${displayPrefix}/${full.slice(typesDir.length + 1)}`.replaceAll('\\', '/')
+        const text = readFileSync(full, 'utf8')
+        for (const match of text.matchAll(DTS_SPECIFIER_RE)) {
+          const specifier = match[1]
+          if (!specifier) continue
+          const isRelative = specifier === '.' || specifier.startsWith('./') || specifier.startsWith('../')
+          if (isRelative && !HAS_EXTENSION_RE.test(specifier)) {
+            errors.push(`NodeNext .d.ts 相对引用缺扩展名：${rel} -> ${specifier}`)
+          }
+        }
+      }
+    }
+  }
+  walkDts(typesDir)
+  return errors.sort()
+}
 export function run({ root, ok, fail }) {
 let pack
 try {
@@ -135,6 +161,10 @@ for (const [label, rel] of [
   ['exports["./client"].types', pack.exports?.['./client']?.types],
 ]) {
   if (typeof rel !== 'string' || !rel.startsWith('./')) fileProblems.push(`${label} 缺失或不是包内相对路径`)
+}
+const typesDir = join(root, 'packages/company-pack/lib/types')
+if (existsSync(typesDir)) {
+  fileProblems.push(...findDtsMissingExtensionSpecifiers(typesDir))
 }
 fileProblems.length === 0
   ? ok('pack-files（runtime 两半 + .d.ts；无 lib/** 中间产物）')

@@ -57,7 +57,7 @@ async function mount(over: Record<string, unknown> = {}) {
     openCompanyOverview,
     openHqCultivation,
     ...over,
-  } as never)
+  })
   const host = document.createElement('div')
   document.body.append(host)
   mounted = createRoot(host)

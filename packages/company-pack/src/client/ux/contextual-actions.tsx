@@ -6,14 +6,13 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
 import { resolveSessionDisplayRole } from '../../lib/delegation/delegation-tree.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
-import { deriveCompanySessionStage } from '../data/workspace-text.ts'
+import { deriveCompanySessionStage, type ProjectionBag } from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
 
@@ -90,15 +89,18 @@ export function AssistantCultivateAction({
       : typeof entry?.parentSessionId === 'string' && entry.parentSessionId !== ''
         ? entry.parentSessionId
         : undefined
+    const projMap = projections as Readonly<
+      Record<string, { readonly values?: { readonly agentTeam?: unknown; readonly subagentCatalog?: unknown } } | undefined>
+    > | undefined
     const parentTeam = parentId === undefined
       ? undefined
-      : (projections?.[parentId as SessionId]?.values?.agentTeam ?? byId?.[parentId]?.projectionValues?.agentTeam) as {
+      : (projMap?.[parentId]?.values?.agentTeam ?? byId?.[parentId]?.projectionValues?.agentTeam) as {
         readonly members?: ReadonlyArray<{ readonly id?: unknown; readonly name?: unknown }>
       } | undefined
-    const teamMemberRole = parentTeam?.members?.find(m => m?.id === sessionId)?.name
+    const teamMemberRole = parentTeam?.members?.find(m => m.id === sessionId)?.name
     const parentCatalog = parentId === undefined
       ? undefined
-      : (projections?.[parentId as SessionId]?.values?.subagentCatalog ?? byId?.[parentId]?.projectionValues?.subagentCatalog)
+      : (projMap?.[parentId]?.values?.subagentCatalog ?? byId?.[parentId]?.projectionValues?.subagentCatalog)
     let mode: 'continuable' | 'one-shot' | 'unknown' | undefined
     let catalogRole: string | undefined
     if (parentId !== undefined && Array.isArray(parentCatalog)) {
@@ -111,7 +113,7 @@ export function AssistantCultivateAction({
     }
     const resolvedRole = resolveSessionDisplayRole(sessionId, { byId, projectionsBySession: projections })
     const presetRaw = resolvedRole ?? catalogRole ?? teamMemberRole
-    const liveValues = projections?.[sessionId]?.values
+    const liveValues = projMap?.[sessionId]?.values as ProjectionBag | undefined
     const summaryValues = entry?.projectionValues
     const entryValues = summaryValues === undefined
       ? liveValues
@@ -138,12 +140,14 @@ export function AssistantCultivateAction({
         size="sm"
         variant="ghost"
         title={t('assistantAction.cultivateTooltip')}
-        onClick={() => openCultivation({
-          sessionId,
-          roleId,
-          ...(sourceMeta.parentId === undefined ? {} : { parentSessionId: sourceMeta.parentId, mode: sourceMeta.mode ?? 'unknown' }),
-          messageId,
-        })}
+        onClick={() => {
+          openCultivation({
+            sessionId,
+            roleId,
+            ...(sourceMeta.parentId === undefined ? {} : { parentSessionId: sourceMeta.parentId, mode: sourceMeta.mode ?? 'unknown' }),
+            messageId,
+          })
+        }}
       >
         {t('assistantAction.cultivate')}
       </Button>
@@ -175,7 +179,7 @@ export function DeliverableFinalDocActions({
         size="sm"
         variant="outline"
         title={t('docAction.compareDraftsTooltip')}
-        onClick={() => openDeliverables(absolutePath)}
+        onClick={() => { openDeliverables(absolutePath) }}
       >
         {t('docAction.compareDrafts')}
       </Button>
@@ -183,7 +187,7 @@ export function DeliverableFinalDocActions({
         size="sm"
         variant="ghost"
         title={t('docAction.startCultivationTooltip')}
-        onClick={() => openCultivation({ filePath: absolutePath })}
+        onClick={() => { openCultivation({ filePath: absolutePath }) }}
       >
         {t('docAction.startCultivation')}
       </Button>

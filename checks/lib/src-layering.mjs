@@ -1,4 +1,5 @@
 // 纯逻辑：pack 源码面的分层判据（keyless，无 I/O）。
+import { posix } from 'node:path'
 //
 // 为什么（2026-10-27 R3-01）：host/lib/client 的分层今天**只由 tsconfig 的 include 保证**——
 //   `pnpm verify` 不跑 tsc、`pnpm test` 是裸 vitest，所以往 client 面板里 import 一个 host 模块，
@@ -42,6 +43,8 @@ const SPECIFIER = String.raw`(?:\s*type\s*)?\s*`
 /**
  * 去注释但**保持字符位置/行号不变**：注释字符替换为空格，换行保留。
  * 只认字符串/模板字面量里的引号（模板里的 `${}` 不展开）；用于避免把注释里的示例 import 判成违规。
+ * @param {string} text
+ * @returns {string}
  */
 export function stripComments(text) {
   const chars = [...String(text)]
@@ -77,7 +80,11 @@ export function stripComments(text) {
   return chars.join('')
 }
 
-/** 从源码文本里取所有模块引用：[{ specifier, line, kind }]（from / 动态 import / 裸 import / require / export-from）。 */
+/**
+ * 取源码文本里所有模块引用：[{ specifier, line, kind }]（from / 动态 import / 裸 import / require / export-from）。
+ * @param {string} text
+ * @returns {Array<{ specifier: string, line: number, kind: string }>}
+ */
 export function importSpecifiers(text) {
   const scan = stripComments(text)
   const found = []
@@ -94,6 +101,7 @@ export function importSpecifiers(text) {
 
 /**
  * 一条引用的判据。
+ * @param {{ fromLayer: string | null, relativePath: string, specifier: string }} input
  * @returns {null | string} 问题说明；null = 合法（外部包、同层或允许方向）。
  */
 export function importProblem({ fromLayer, relativePath, specifier }) {
@@ -111,4 +119,68 @@ export function importProblem({ fromLayer, relativePath, specifier }) {
   const resolved = new URL(specifier, `file:///${relativePath}`).pathname.replace(/^\//, '')
   const toLayer = layerOf(resolved)
   return edgeProblem(fromLayer, toLayer)
+}
+
+/** `src/client/` 共享契约目录与顶层装配文件。 */
+export const CLIENT_CONTRACT_DIRS = new Set(['contract'])
+export const CLIENT_ASSEMBLY_FILES = new Set(['apply.ts', 'index.ts', 'index.tsx'])
+
+/** 取相对 `src/client/` 路径所属域目录名；顶层文件返回空串 `''`。 */
+export function clientDomainOf(clientRel) {
+  const rel = String(clientRel)
+  const index = rel.indexOf('/')
+  return index === -1 ? '' : rel.slice(0, index)
+}
+
+/**
+ * 判别 `src/client/` 内一条相对引用是否属于跨兄弟域或顶层越界引用。
+ * 同域、跨向 `contract/`、顶层共享文件或跨出 `src/client/`（交粗分层）一律返回 null。
+ */
+export function clientDomainEdge({ clientRel, specifier, line = 1 }) {
+  if (!String(specifier).startsWith('.')) return null
+  const fromDomain = clientDomainOf(clientRel)
+  if (fromDomain === '' && CLIENT_ASSEMBLY_FILES.has(clientRel)) return null
+  const target = posix.normalize(posix.join(posix.dirname(clientRel), specifier))
+  if (target === '..' || target.startsWith('../') || target === '.') return null
+  const toDomain = clientDomainOf(target)
+  if (toDomain === '' || CLIENT_CONTRACT_DIRS.has(toDomain) || fromDomain === toDomain) return null
+  return {
+    kind: fromDomain === '' ? 'top-level-to-domain' : 'cross-domain',
+    from: clientRel,
+    target,
+    fromDomain,
+    toDomain,
+    line,
+    key: `${clientRel} -> ${target}`,
+  }
+}
+
+/**
+ * 按只减不增基线核验 `src/client/` 域内引用：
+ * 顶层非装配引域恒红；新增或加倍跨域边恒红；基线中已消失却未删的陈旧边恒红。
+ */
+export function evaluateClientDomainGraph(edges, baselineEdges = {}, baselineLabel = 'client-domain-graph baseline') {
+  const problems = []
+  const observedCounts = new Map()
+  let crossEdgeCount = 0
+  for (const edge of edges) {
+    if (edge.kind === 'top-level-to-domain') {
+      problems.push(`packages/company-pack/src/client/${edge.from}:${String(edge.line)} → client 顶层非装配文件引入域 "${edge.toDomain}"（${edge.target}），仅 index.ts / apply.ts 可跨区装配`)
+      continue
+    }
+    crossEdgeCount += 1
+    const count = (observedCounts.get(edge.key) ?? 0) + 1
+    observedCounts.set(edge.key, count)
+    const cap = baselineEdges[edge.key] ?? 0
+    if (count > cap) {
+      problems.push(`packages/company-pack/src/client/${edge.from}:${String(edge.line)} → client 域 "${edge.fromDomain}" 跨引兄弟域 "${edge.toDomain}"（${edge.target}），超出冻结基线 ${String(cap)}（改经 contract/ 解耦或禁新增）`)
+    }
+  }
+  for (const [key, cap] of Object.entries(baselineEdges)) {
+    const actual = observedCounts.get(key) ?? 0
+    if (actual < cap) {
+      problems.push(`${baselineLabel} → 陈旧跨域边基线 ${key}（基线=${String(cap)}，实测=${String(actual)}），须同步下调或移除`)
+    }
+  }
+  return { problems, crossEdgeCount }
 }

@@ -29,7 +29,7 @@ export interface WorkflowRunRow {
 }
 
 interface JobRegistryLike {
-  list?(caller?: string): Array<{ id?: string }>
+  list?(caller?: string): ReadonlyArray<{ readonly id?: string } | null | undefined>
 }
 
 const TERMINAL = new Set(['completed', 'cancelled', 'error'])
@@ -63,15 +63,16 @@ export function workflowRunRows(
       children.set(data.runId, list)
     } else if (event.type === 'tool/call' && typeof data?.callId === 'string') {
       let args: unknown
-      try { args = JSON.parse(String(data.arguments ?? '{}')) } catch { continue }
-      const record = args as { script?: unknown; meta?: { name?: unknown }; run_in_background?: unknown }
+      const rawArgs = typeof data.arguments === 'string' ? data.arguments : JSON.stringify(data.arguments ?? {})
+      try { args = JSON.parse(rawArgs) } catch { continue }
+      const record = args as { script?: unknown; meta?: { name?: unknown }; run_in_background?: unknown } | null
       if (typeof record?.script !== 'string' || typeof record.meta?.name !== 'string') continue
       calls.push({ seq, callId: data.callId, name: record.meta.name, background: record.run_in_background === true })
     } else if (event.type === 'tool/result') {
-      const message = data?.message as { toolCallId?: unknown; content?: Array<{ type?: string; text?: string }> } | undefined
+      const message = data?.message as { toolCallId?: unknown; content?: Array<{ type?: string; text?: string } | undefined> } | undefined
       if (typeof message?.toolCallId !== 'string') continue
       const text = (message.content ?? []).filter(block => block?.type === 'text' && typeof block.text === 'string')
-        .map(block => block.text).join('\n')
+        .map(block => block?.text ?? '').join('\n')
       results.set(message.toolCallId, { seq, text })
     }
   }
@@ -209,18 +210,18 @@ export function createWorkflowRunsTool(ctx: Context): unknown {
       },
       render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
     },
-    async execute(_args: never, exec: { agent?: { session: { id: string; ownEvents(): readonly SessionEventLike[] } } }) {
+    execute(_args: never, exec: { agent?: { session: { id: string; ownEvents(): readonly SessionEventLike[] } } }) {
       const agent = exec.agent
-      if (agent === undefined) throw new Error('workflow_runs requires a calling agent')
+      if (agent === undefined) return Promise.reject(new Error('workflow_runs requires a calling agent'))
       const jobs = ctx.get('jobs') as JobRegistryLike | undefined
       const jobKnown = (jobId: string): boolean => {
         try {
-          return jobs?.list?.(agent.session.id)?.some(job => String(job?.id) === jobId) ?? false
+          return jobs?.list?.(agent.session.id).some(job => typeof job === 'object' && job !== null && String(job.id) === jobId) ?? false
         } catch {
           return false
         }
       }
-      return { runs: workflowRunRows(agent.session.ownEvents(), jobKnown) }
+      return Promise.resolve({ runs: workflowRunRows(agent.session.ownEvents(), jobKnown) })
     },
   })
 }
@@ -239,7 +240,7 @@ export function registerWorkflowRuns(ctx: Context): void {
     const tools = scope.get('tools') as ToolScopeLike['tools'] | undefined
     if (!hasWorkflowTool(scope) || tools === undefined) return
     scoped.effect(() => {
-      const unregister = tools.register(createWorkflowRunsTool(ctx))
+      const unregister = tools.register(createWorkflowRunsTool(ctx)) as (() => void) | undefined
       return () => { unregister?.() }
     })
   })

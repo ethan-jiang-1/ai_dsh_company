@@ -316,7 +316,8 @@ export function createThisSensitiveSession(id: string, initialTitle = ''): ThisS
 export interface SubagentOpenTargetContract {
   readonly parentSessionId: SessionId
   readonly childSessionId: SessionId
-  readonly mode?: 'continuable' | 'one-shot' | string
+  /** e.g. `'continuable' | 'one-shot'` or arbitrary fallback mode string. */
+  readonly mode?: string
 }
 
 /**

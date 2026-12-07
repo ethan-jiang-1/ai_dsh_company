@@ -47,7 +47,7 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
         }),
       }
       Reflect.set(rt.remote, 'commands', commandsRemote)
-      Reflect.apply(rt.ctx.provide, rt.ctx, ['remote.commands', commandsRemote])
+      ;(rt.ctx as { provide(name: string, impl: object): void }).provide('remote.commands', commandsRemote)
 
       const coachingStore = createInlineCoachingStore()
       const toastSource = createCompanyToastSource()
@@ -89,8 +89,7 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
       const input = document.body.querySelector('[data-coaching-expectation]') as HTMLInputElement
       expect(input.hasAttribute('data-modal-autofocus')).toBe(true)
       await act(async () => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-        setter?.call(input, '报价前先核对现金流')
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '报价前先核对现金流')
         input.dispatchEvent(new Event('input', { bubbles: true }))
       })
 
@@ -145,13 +144,13 @@ describe('V6.5 Slice 4 · InlineCoachingOverlay (shell.overlay 一句话立规�
     const seq2 = source.notify('第二条新提示', { tone: 'success' })
     expect(typeof seq1).toBe('number')
     expect(typeof seq2).toBe('number')
-    expect(seq2).toBeGreaterThan(seq1 as number)
+    expect(seq2).toBeGreaterThan(seq1)
 
-    source.dismiss(seq1 as number)
+    source.dismiss(seq1)
     expect(source.store.getSnapshot()?.seq).toBe(seq2)
     expect(source.store.getSnapshot()?.text).toBe('第二条新提示')
 
-    source.dismiss(seq2 as number)
+    source.dismiss(seq2)
     expect(source.store.getSnapshot()).toBeNull()
 
     source.notify('第三条提示')

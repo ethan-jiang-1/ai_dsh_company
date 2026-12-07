@@ -120,6 +120,10 @@ function stateFromRecord(record: unknown, path: string): PresentedLedgerState {
   }
 }
 
+function logDomain(ctx: { readonly logger?: { warn?: (msg: string) => void } }, message: string): void {
+  ctx.logger?.warn?.(message)
+}
+
 function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
   const path = ledgerFilePath(dshHome, workspace)
   return {
@@ -133,7 +137,7 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
         return { status: 'corrupt', path, error: (error as Error).message }
       }
     },
-    async write(ledger) {
+    write(ledger) {
       try {
         assertCompanyWritesAllowed()
         mkdirSync(dirname(path), { recursive: true })
@@ -145,12 +149,12 @@ function fileStore(dshHome: string, workspace: string): PresentedLedgerStore {
           try { rmSync(temporary, { force: true }) } catch { /* intentional-fallback: preserve original write error */ }
           throw error
         }
-        return { ledger }
+        return Promise.resolve({ ledger })
       } catch (error) {
-        return {
+        return Promise.resolve({
           warning: `presented 账本文件写入失败（${(error as Error).message}）`,
           warningEn: `Writing the presented ledger file failed (${(error as Error).message})`,
-        }
+        })
       }
     },
     close: () => {},
@@ -218,7 +222,7 @@ function openPresentedDomainHandle(
 ): Promise<Domain<typeof presentedDomain> | undefined> {
   const facility = storageDomainOf(ctx)
   if (facility === undefined) {
-    ctx.logger?.warn?.('company-pack：storageDomain 未就绪；presented 账本回退 host-only 文件（仍不在 workspace）')
+    logDomain(ctx, 'company-pack：storageDomain 未就绪；presented 账本回退 host-only 文件（仍不在 workspace）')
     return Promise.resolve(undefined)
   }
   // BUG-479：cleanup 必须在同步期用 ctx.effect 建档，否则 open() 期间卸载会抛 INACTIVE_EFFECT 且漏关 handle。
@@ -234,7 +238,7 @@ function openPresentedDomainHandle(
         if (opened !== undefined) void opened.close().catch(() => { /* intentional-fallback: best-effort handle close on dispose */ })
       })
     } catch (error: unknown) {
-      ctx.logger?.warn?.(`company-pack: presented domain lifecycle hook failed (${(error as Error).message}); falling back to host-only file`)
+      logDomain(ctx, `company-pack: presented domain lifecycle hook failed (${(error as Error).message}); falling back to host-only file`)
       return Promise.resolve(undefined)
     }
   }
@@ -248,7 +252,7 @@ function openPresentedDomainHandle(
       return handle
     })
     .catch((error: unknown) => {
-      ctx.logger?.warn?.(`company-pack：presented domain 打开失败（${(error as Error).message}）；回退 host-only 文件`)
+      logDomain(ctx, `company-pack：presented domain 打开失败（${(error as Error).message}）；回退 host-only 文件`)
       return undefined
     })
 }

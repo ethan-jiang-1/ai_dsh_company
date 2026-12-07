@@ -7,7 +7,8 @@
  * 本档用 happy-dom + createRoot 真挂载：挂起项从登记处读、断流显式落错误行、空态说真话、
  * 「去处理」真的跳到发起会话。**不主张**真浏览器渲染（那层归 client-load-smoke / cdp-probe）。
  */
-// 负例留证 2026-11-27：AttentionTab 去掉 shortSessionId / request_signoff 本地化 / zh-CN 24h formatWhen ⇒ 露出 session-、request_signoff: 与 AM/PM（BUG-390）；还原后绿。BUG-390
+// 负例留证 2026-11-27：AttentionTab 去掉 shortSessionId / request_signoff 本地化 / zh-CN 24h formatWhen ⇒ 露出 session-、
+// request_signoff: 与 AM/PM（BUG-390）；还原后绿。BUG-390
 // 负例留证 2026-12-04：AttentionTab 不过滤 useWorkspaces archivedSessionIds ⇒ 已归档会话的待批审批仍显示在收件箱，BUG-438 用例红；过滤后绿。BUG-438
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -93,7 +94,8 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
 
   // 作用域诚实（BUG-292）：面板的活体面是整页的，历史重建只覆盖**本会话**——
   // 空态必须说清这条边界，否则「没有等你的事」会被读成「公司里没人等你」（跨会话时是假的）。
-  // 负例留证 2026-11-21：撤掉 locales 的 attention.emptyWaiting 改动后 `vitest run tests/client/tabs/attention-tab.spec.ts` 1 failed / 5 passed；接回后 6/6 绿。BUG-292
+  // 负例留证 2026-11-21：撤掉 locales 的 attention.emptyWaiting 改动后 `vitest run tests/client/tabs/attention-tab.spec.ts` 1 failed / 5
+  // passed；接回后 6/6 绿。BUG-292
   it('空态说清作用域（BUG-292）：本会话与同工作区其它会话的挂起项都会出现在这里', async () => {
     const host = await mount(createElement(AttentionTab, props({ useSessions: resolvedSessions() })))
     expect(host.textContent).toContain('同工作区其它会话')
@@ -165,7 +167,6 @@ describe('待办页签：挂起项、空态与断流（R3-10）', () => {
   })
 
   it('动态流断掉时显式落错误行（fail-loud，不静默）', async () => {
-    // oxlint-disable-next-line eslint/require-yield -- 模拟传输断流：这条生成器的用途就是只抛不 yield
     const follow = async function* (): AsyncGenerator<never> {
       throw new Error('transport closed')
     }
@@ -375,9 +376,10 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
     makeSessionSummary({ id: 'session-lead', cwd: '/ws' }),
     makeSessionSummary({ id: 'session-x', cwd: '/ws', updatedAt: 1 }),
   ]
-  const page = (records: readonly SessionHistoryRecord[], hasMore = false) => vi.fn<SessionPageFace>(async (request: SessionPageRequest) => (request.maxMessages === 1
-    ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
-    : makeSessionPageOk(records, hasMore)))
+  const page = (records: readonly SessionHistoryRecord[], hasMore = false) =>
+    vi.fn<SessionPageFace>(async (request: SessionPageRequest) => (request.maxMessages === 1
+      ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
+      : makeSessionPageOk(records, hasMore)))
 
   const expectBoundary = async (element: ReturnType<typeof createElement>, contains: string, absent = '没有等你的事——') => {
     const host = await mount(element)
@@ -411,7 +413,10 @@ describe('AttentionTab · 边界组合矩阵（BUG-328）', () => {
 
   it('⑦ 有边界且 waiting=0 时「等你处理」下不留白，渲染带边界限定的占位提示（BUG-388）', async () => {
     const many = Array.from({ length: 25 }, (_, i) => makeSessionSummary({ id: `s${String(i)}`, cwd: '/ws', updatedAt: i }))
-    const host = await mount(createElement(AttentionTab, props({ useSessions: makeSessionsHook([...readyRows, ...many]), pageHistory: page([]) })))
+    const host = await mount(createElement(
+      AttentionTab,
+      props({ useSessions: makeSessionsHook([...readyRows, ...many]), pageHistory: page([]) }),
+    ))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
     const boundedEmpty = host.querySelector('[data-attention-empty-bounded]')
     expect(boundedEmpty).not.toBeNull()
@@ -623,7 +628,8 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
     expect(host.textContent).not.toContain('异盘审批')
   })
 
-  // 负例留证 2026-12-05：BUG-535 & BUG-540 —— AttentionTab 用裸 sessionId 调 historyCandidates（subagent 无 cwd ⇒ 误报工作区未就绪）且点跨会话子代理待办传裸 childId ⇒ 抛 unknown session，红；归一 leadId 并传结构化子代理地址后绿。
+  // 负例留证 2026-12-05：BUG-535 & BUG-540 —— AttentionTab 用裸 sessionId 调 historyCandidates（subagent 无 cwd ⇒ 误报工作区未就绪）
+  // 且点跨会话子代理待办传裸 childId ⇒ 抛 unknown session，红；归一 leadId 并传结构化子代理地址后绿。
   it('BUG-535 & BUG-540 & BUG-473：在 subagent 主视图下保留同工作区待办，点击跨会话子代理待办传结构化地址，且强类型夹具锁定上游 parentId 合同', async () => {
     const openSession = vi.fn()
     // Compile-time upstream SessionSummary contract proof (BUG-473):

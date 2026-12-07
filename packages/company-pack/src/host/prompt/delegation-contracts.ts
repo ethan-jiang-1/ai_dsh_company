@@ -157,10 +157,14 @@ function resolveAvailableChannels(
  * @param ctx - Host 上下文。
  * @param contentDir - pack 的 `content/`。
  */
+function warnContracts(ctx: { readonly logger?: { readonly warn?: (msg: string) => void } }, message: string): void {
+  ctx.logger?.warn?.(message)
+}
+
 export function registerDelegationContracts(ctx: Context, contentDir: string): void {
   const texts = readDelegationSections(contentDir)
   if (texts === undefined) {
-    ctx.logger?.warn?.('company-pack：delegation 政策段缺失，跳过注入（检查 content/contracts/delegation/ 五段）')
+    warnContracts(ctx, 'company-pack：delegation 政策段缺失，跳过注入（检查 content/contracts/delegation/ 五段）')
     return
   }
   injectEachAgent<AgentLike>(ctx, ['systemPrompt', 'tools'], (scope, agent) => {
@@ -171,7 +175,7 @@ export function registerDelegationContracts(ctx: Context, contentDir: string): v
       name: DELEGATION_SEAT_SECTION,
       order: scope.systemPrompt.getSectionOrder('TEAM_POLICY') + 1,
       text: (render) => {
-        const { preset, seat } = resolveAvailableChannels(scope, agent, render as PromptRenderArgs | undefined)
+        const { preset, seat } = resolveAvailableChannels(scope, agent, render)
         return seat.support && seat.teamRole !== undefined ? supportSeatNote(preset) : ''
       },
       interpolate: false,
@@ -181,7 +185,7 @@ export function registerDelegationContracts(ctx: Context, contentDir: string): v
       name: DELEGATION_HEADER_SECTION,
       order: base,
       text: (render) => {
-        const { available } = resolveAvailableChannels(scope, agent, render as PromptRenderArgs | undefined)
+        const { available } = resolveAvailableChannels(scope, agent, render)
         return buildCapabilityHeader(available) ?? ''
       },
       interpolate: false,
@@ -193,7 +197,7 @@ export function registerDelegationContracts(ctx: Context, contentDir: string): v
         name: `${DELEGATION_SECTION_PREFIX}${channel}`,
         order: base + index + 1,
         text: (render) => {
-          const { available } = resolveAvailableChannels(scope, agent, render as PromptRenderArgs | undefined)
+          const { available } = resolveAvailableChannels(scope, agent, render)
           return available[channel] ? channelText : ''
         },
         interpolate: false,

@@ -19,6 +19,7 @@ import type { ResourceSnapshot } from '@deepseek-ai/dsh-client-resources/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isRoleId, ROLE_CANONICAL, ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
+import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 import { parseMotionLedger } from '../../lib/accounting/ledger.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
@@ -58,9 +59,24 @@ function renderPartialWarning(
   t: CompanyT,
 ): string | null {
   if (tokens !== undefined && tokens.length > 0) {
-    return tokens.map(token => t(token.key, token.params as Record<string, string | number> | undefined)).join(' ')
+    return tokens.map(token => t(token.key, token.params)).join(' ')
   }
   return fallback != null && fallback !== '' ? fallback : null
+}
+
+function bindTabCommandsEffect(
+  actions: { readonly bindCommands?: (handlers: { readonly refresh: () => void }) => () => void } | undefined,
+  refresh: () => void,
+): (() => void) | undefined {
+  return actions?.bindCommands?.({ refresh })
+}
+
+function clipBoardOf(nav: { readonly clipboard?: Clipboard }): Clipboard | undefined {
+  return nav.clipboard
+}
+
+function isSignalAborted(signal: { readonly aborted: boolean }): boolean {
+  return signal.aborted
 }
 
 export interface CompanyMotionResourceData {
@@ -416,17 +432,14 @@ export function MotionDossierTab({
     }
   }, [address, reloadResource])
 
-  useEffect(() => info.tab.actions?.bindCommands?.({ refresh: handleRefresh }), [info.tab.actions, handleRefresh])
+  useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
 
   const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
   const data = snap.status === 'failed' || snap.status === 'loading' || snap.status === 'none'
     ? undefined
     : snap.value
-  const activeDoc: 'final' | CompanyMotionDraftEntry = selectedDoc !== null
-    ? selectedDoc
-    : (data !== undefined && data.finalPath === null && data.finalPreview === null && data.drafts.length > 0
-      ? data.drafts[0]!
-      : 'final')
+  const firstDraft = data !== undefined && data.finalPath === null && data.finalPreview === null ? data.drafts[0] : undefined
+  const activeDoc: 'final' | CompanyMotionDraftEntry = selectedDoc ?? firstDraft ?? 'final'
   const activeDocPath = activeDoc === 'final' ? null : activeDoc.path
   const ceoDraftEntry = useMemo(
     () => data?.drafts.find(entry => entry.name.toLowerCase() === 'ceo.md'),
@@ -577,8 +590,9 @@ export function MotionDossierTab({
         await onCopyBrief(brief)
         return
       }
-      if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined) {
-        await navigator.clipboard.writeText(brief)
+      const clipboard = typeof navigator !== 'undefined' ? clipBoardOf(navigator) : undefined
+      if (clipboard !== undefined) {
+        await clipboard.writeText(brief)
         return
       }
       throw new Error('clipboard unavailable')
@@ -675,16 +689,20 @@ export function MotionDossierTab({
               {runningCheck === 'all' ? t('resource.motion.checkRunning') : t('resource.motion.unifiedCheck')}
             </Button>
           ) : null}
-          {data.finalPath !== null ? (
-            <Button
-              size="sm"
-              variant="primary"
-              data-motion-open-final=""
-              onClick={() => { openFinal(data.sessionId, data.finalPath!) }}
-            >
-              {t('resource.motion.openFinal')}
-            </Button>
-          ) : null}
+          {(() => {
+            const finalPath = data.finalPath
+            if (finalPath === null) return null
+            return (
+              <Button
+                size="sm"
+                variant="primary"
+                data-motion-open-final=""
+                onClick={() => { openFinal(data.sessionId, finalPath) }}
+              >
+                {t('resource.motion.openFinal')}
+              </Button>
+            )
+          })()}
           <Button
             size="sm"
             variant="ghost"
@@ -936,11 +954,11 @@ export type RoleProfileTabProps =
   & InjectFace<RoleProfileInjected>
 
 function roleCharterKey(roleId: RoleId): CompanyKey {
-  return `roleProfile.${roleId}.charter` as CompanyKey
+  return `roleProfile.${roleId}.charter`
 }
 
 function roleRedlineKey(roleId: RoleId): CompanyKey {
-  return `roleProfile.${roleId}.redline` as CompanyKey
+  return `roleProfile.${roleId}.redline`
 }
 
 /** 高管档案右栏页签体：职责宪章、红线边界、近期参与动议与一键发起会话/培养。 */
@@ -989,7 +1007,7 @@ export function RoleProfileTab({
         // intentional-fallback: manual refresh failure preserves last live role snapshot.
       })
   }, [address, reloadResource])
-  useEffect(() => info.tab.actions?.bindCommands?.({ refresh: handleRefresh }), [info.tab.actions, handleRefresh])
+  useEffect(() => bindTabCommandsEffect(info.tab.actions, handleRefresh), [info.tab.actions, handleRefresh])
   const snap = refreshedSnap !== null && refreshedSnap.address === address ? refreshedSnap.snap : baseSnap
   const target = parseCompanyRoleTarget(address)
   const roleId = snap.value?.roleId ?? target?.roleId ?? null
@@ -1109,7 +1127,7 @@ export function translateResourceFailure(
   fallback: CompanyKey,
 ): string {
   const details = failure?.details as CompanyFailureDetails | undefined
-  const key = details !== undefined && details !== null && typeof details.companyKey === 'string'
+  const key = details !== undefined && typeof details.companyKey === 'string'
     ? details.companyKey
     : undefined
   return key === undefined ? (failure?.message ?? t(fallback)) : t(key)
@@ -1151,7 +1169,13 @@ export interface MotionResourceWorkspaceFiles {
     sessionId: SessionId,
     dir: string,
     signal: AbortSignal,
-  ) => Promise<{ readonly ok: true; readonly value: { readonly entries: readonly { readonly kind?: string; readonly type?: string; readonly name: string }[] } } | { readonly ok: false }>
+  ) => Promise<
+    | {
+      readonly ok: true
+      readonly value: { readonly entries: readonly { readonly kind?: string; readonly type?: string; readonly name: string }[] }
+    }
+    | { readonly ok: false }
+  >
 }
 
 /** 构造动议卷宗的终稿预览与草稿列举读取器（显式消费 `eof`，不静默截断）。 */
@@ -1162,14 +1186,20 @@ export function makeMotionResourceReaders(
   return {
     readFilePreview: async (sessionId, path, signal) => {
       const res = await workspaceFiles.read(leadOf(sessionId), path, { limit: 240 }, signal)
-      if (!res.ok || typeof res.value?.text !== 'string') return null
-      return res.value.eof === false ? `${res.value.text}\n\n…` : res.value.text
+      if (!res.ok) return null
+      const text: string | undefined = res.value.text
+      if (typeof text !== 'string') return null
+      return res.value.eof === false ? `${text}\n\n…` : text
     },
     listDrafts: async (sessionId, dirPath, signal) => {
       const res = await workspaceFiles.list(leadOf(sessionId), dirPath, signal)
-      if (!res.ok || !Array.isArray(res.value?.entries)) return []
+      if (!res.ok) return []
+      type DraftEntriesHolder = {
+        readonly entries?: readonly { readonly kind?: string; readonly type?: string; readonly name: string }[]
+      }
+      const entries = safeTypedArray((res.value as DraftEntriesHolder).entries)
       const drafts: CompanyMotionDraftEntry[] = []
-      for (const item of res.value.entries) {
+      for (const item of entries) {
         const isFile = item.kind === 'file' || item.type === 'file'
         if (isFile && typeof item.name === 'string' && item.name.endsWith('.md')) {
           drafts.push({ name: item.name, path: `${dirPath}/${item.name}` })
@@ -1236,14 +1266,19 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
     const loadMotionFrame = async (
       address: string,
       signal: AbortSignal,
-    ): Promise<{ readonly ok: true; readonly value: CompanyMotionResourceData } | { readonly ok: false; readonly error: ResourceFailure }> => {
+    ): Promise<
+      | { readonly ok: true; readonly value: CompanyMotionResourceData }
+      | { readonly ok: false; readonly error: ResourceFailure }
+    > => {
       const parsed = parseCompanyMotionAddress(address)
       if (parsed === null) {
         return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
       }
-      const catalogRead = await deps.readCatalog(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via catalogFailed warning */ null)
-      const ledgerRead = await deps.readLedger(parsed.sessionId, signal).catch(() => /* intentional-fallback: surfaced via ledgerFailed warning */ null)
-      if (signal.aborted) {
+      const catalogRead = await deps.readCatalog(parsed.sessionId, signal)
+        .catch(() => /* intentional-fallback: surfaced via catalogFailed warning */ null)
+      const ledgerRead = await deps.readLedger(parsed.sessionId, signal)
+        .catch(() => /* intentional-fallback: surfaced via ledgerFailed warning */ null)
+      if (isSignalAborted(signal)) {
         return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
       }
 
@@ -1336,8 +1371,9 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       }
       const finalPreview = finalPath === null
         ? null
-        : await deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
-      if (signal.aborted) {
+        : await deps.readFilePreview(parsed.sessionId, finalPath, signal)
+          .catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
+      if (isSignalAborted(signal)) {
         return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
       }
 
@@ -1372,7 +1408,10 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
     const loadRoleFrame = async (
       address: string,
       signal: AbortSignal,
-    ): Promise<{ readonly ok: true; readonly value: CompanyRoleResourceData } | { readonly ok: false; readonly error: ResourceFailure }> => {
+    ): Promise<
+      | { readonly ok: true; readonly value: CompanyRoleResourceData }
+      | { readonly ok: false; readonly error: ResourceFailure }
+    > => {
       const target = parseCompanyRoleTarget(address)
       if (target === null) {
         return { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
@@ -1382,8 +1421,9 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       const warningTokens: ResourceWarningToken[] = []
       const activeSid = target.sessionId ?? deps.currentSessionId()
       if (activeSid !== undefined) {
-        const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => /* intentional-fallback: surfaced via ledger.unreadable warning */ null)
-        if (!signal.aborted) {
+        const ledgerRead = await deps.readLedger(activeSid, signal)
+          .catch(() => /* intentional-fallback: surfaced via ledger.unreadable warning */ null)
+        if (!isSignalAborted(signal)) {
           if (ledgerRead === null || !ledgerRead.ok) {
             warningTokens.push({ key: 'ledger.unreadable' })
           } else {

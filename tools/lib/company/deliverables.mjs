@@ -204,17 +204,22 @@ export function validateMeta(body) {
   const problems = metaProblemsOf(fields)
   return { ok: problems.length === 0, problems, fields }
 }
-/** 把路径归一成工作区相对的正斜杠形式，便于两侧比较。 */
+/**
+ * 把路径归一成工作区相对的正斜杠形式，便于两侧比较。
+ * @param {string} path
+ * @returns {string}
+ */
 export function normalizeRel(path) {
   return path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/{2,}/g, '/')
 }
 
 /**
- * 解析一份交付物的身份：`{ slug, kind, role? }`，`kind` ∈ `final` / `draft`。
+ * 解析一份交付物的身份：`{ slug, kind, role? }`，`kind` ∈ `final` / `draft` / `meta`。
  * 同时认新形状与平铺旧形状——因为 **`present` 事件里的路径永远是历史形状的**，
  * 而盘上文件可能是迁移后的新形状，两侧要能对上同一个身份。
- * @param relPath - 工作区相对路径（正斜杠）。
- * @returns 身份对象；不在 `deliverables/` 下、不是 `.md`、或形状无法解释时返回 `undefined`。
+ * @param {string} relPath - 工作区相对路径（正斜杠）。
+ * @returns {{ slug: string, kind: 'final' | 'meta' } | { slug: string, kind: 'draft', role: string } | undefined}
+ *   身份对象；不在 `deliverables/` 下、不是 `.md`、或形状无法解释时返回 `undefined`。
  *
  * 平铺旧形状的两条约定（只为读懂历史，不鼓励新用）：
  *   1. `-<role>` 可以出现在名字中间带限定词，如 `reconcile-package-cfo-review.md`
@@ -254,9 +259,10 @@ export function deliverableId(relPath) {
 
 /**
  * 判一个**盘上文件**的形状合法性（与 `deliverableId` 分开：这里才管"允不允许平铺"）。
- * @param relPath - 工作区相对路径（正斜杠）。
- * @param options - `legacyFlat: true` 时把平铺旧形状也算合法（只给已归档快照用）。
- * @returns `{ state, slug, role? }`；`state` ∈ `final` / `draft` / `meta` / `source` / `other`。
+ * @param {string} relPath - 工作区相对路径（正斜杠）。
+ * @param {{ legacyFlat?: boolean }} [options] - `legacyFlat: true` 时把平铺旧形状也算合法（只给已归档快照用）。
+ * @returns {{ state: 'final' | 'meta' | 'source', slug: string } | { state: 'draft', slug: string, role: string } | { state: 'material', slug: string, dir: string } | { state: 'other' }}
+ *   分类结果；`state` ∈ `final` / `draft` / `meta` / `source` / `material` / `other`。
  */
 export function classifyDeliverable(relPath, options = {}) {
   const path = normalizeRel(relPath)

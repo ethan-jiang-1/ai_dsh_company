@@ -131,7 +131,7 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
     try {
       const agentCtx = raw.agent?.ctx
       const preset = agentCtx === undefined ? undefined : composedPresetOf(agentCtx)
-      if (!isCompanyPreset(preset)) return next()
+      if (!isCompanyPreset(preset)) return await next()
 
       const headerCwdRaw = raw.agent?.session?.header?.cwd
       const headerCwd = typeof headerCwdRaw === 'string' && headerCwdRaw.trim() !== '' ? headerCwdRaw : undefined
@@ -161,11 +161,11 @@ export function registerWorkspaceFence(ctx: Context, overrides: Partial<Workspac
         fenceLog.warn?.(`company-pack: workspace fence denied ${String(raw.name)} (${preset ?? 'unknown'})`)
         return { kind: 'deny', reason: verdict.reason }
       }
-      return next()
+      return await next()
     } catch (error) {
       // fail-open：围栏自身出错不能把正常调用卡死（与 present 闸门同口径）。
       fenceLog.warn?.(`company-pack: workspace fence skipped (${error instanceof Error ? error.message : String(error)})`)
-      return next()
+      return await next()
     }
   })
 }

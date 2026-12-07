@@ -43,8 +43,8 @@ export function journalPresence(input) {
  * 本判据只为存量与预算口径保留）。命名知识属收敛面，
  * 所以过滤器住这里、由预算门禁（`checks/gates/snapshots-budget.mjs`）消费；判据单一来源，
  * 且可被 keyless 单测直接钉（`checks/**` 不许被 tests 导入 ⇒ 住在门禁里就测不到）。
- * @param input - `{ scenes, bytesOf }`：`scenes` = `canonicalSnapshotScenes(root)`；`bytesOf` = 目录 → 字节数。
- * @returns `{ scenes, bytes }`——属于收敛代际的场景与合计字节。
+ * @param {{ scenes: Array<{ name: string, kind?: string | undefined, path: string }>, bytesOf: (path: string) => number }} input
+ * @returns {{ scenes: Array<{ name: string, kind?: string | undefined, path: string }>, bytes: number }}
  */
 export function convergenceSlices(input) {
   const scenes = (input.scenes ?? []).filter(scene => /^(?:memory-)?convergence-/.test(scene.name))

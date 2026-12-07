@@ -27,13 +27,32 @@
 //   `FAIL [R5:dual-owner-agent-inject] packages/company-pack/src/host/delegation/subagent-retry.ts:119:19`；改用 `injectEachAgent` 后 → violations=0。
 // 负例留证 2026-11-29：重构前 `packages/company-pack/src/client/index.ts` 在 `ctx.inject(..., (scoped) => ...)` 内调 `ctx.effect` 与 `registerCompanyUserText(ctx, ...)` →
 //   `FAIL [R5:scoped-inject-escape]`；改传 `scoped` 后 → violations=0。
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const HERE_DIR = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_BASELINES_PATH = join(HERE_DIR, 'static-audit-baselines.json')
+const UNKNOWN_CASTS_BASELINE_REL = 'checks/lib/no-unknown-casts-baseline.json'
+const PLUGIN_ENTRY_PATHS = [
+  'packages/company-pack/src/index.ts',
+  'packages/company-pack/src/client/index.ts',
+]
+const LOADER_ENTRY_FIELDS = new Set(['name', 'inject', 'Config', 'apply'])
+const JSDOC_PROTOCOL_EXPORTS = new Set(['Config', 'inject', 'name', 'reusable', 'apply'])
+const JSDOC_PROTOCOL_STATICS = new Set(['Config', 'inject', 'name', 'reusable'])
+const UNKNOWN_CAST_EXCLUDED_PREFIXES = [
+  'vendor/',
+  'node_modules/',
+  'runtime/',
+  '_dist/',
+  'packages/company-pack/lib/',
+  'notes/archived/',
+  '_backlog/_archive/',
+]
 
 /** Load non-increasing static-audit fitness baselines (unlisted files default to 0). */
 export function loadStaticAuditBaselines(filePath = DEFAULT_BASELINES_PATH) {
@@ -1409,9 +1428,10 @@ function scanTestsTypeEscapes(root, baselines, violations, metrics, testFiles) {
 }
 
 /**
- * Run R1/R2/R3/R4/R5 static audit across one or more TypeScript programs.
+ * Run R1/R2/R3/R4/R5/R6 static audit across one or more TypeScript programs.
  * @param {string} root - Repository root.
- * @param {{ tsconfigs?: readonly string[]; programs?: readonly ts.Program[]; r4Caps?: { readonly silentCatch?: number; readonly silentPromiseCatch?: number; readonly failOpenUndefined?: number }; baselines?: Record<string, unknown>; scanTests?: boolean; testFiles?: readonly string[] }} [options]
+ * @param {{ tsconfigs?: readonly string[]; programs?: readonly ts.Program[]; r4Caps?: { readonly silentCatch?: number; readonly silentPromiseCatch?: number; readonly failOpenUndefined?: number }; baselines?: Record<string, unknown>; scanTests?: boolean; testFiles?: readonly string[]; checkUnknownCasts?: boolean; pruneUnknownCasts?: boolean; unknownCastsBaselinePath?: string; checkPluginEntryExports?: boolean; pluginEntryFiles?: readonly string[]; checkExportJsdoc?: boolean; manifestPath?: string }} [options]
+ * @returns {{ scannedFiles: number; violations: Array<{ rule: string; file: string; line: number; col: number; message: string }>; libCjkCounts: Record<string, number>; metrics: Record<string, number> }}
  */
 export function runStaticAudit(root, options = {}) {
   const tsconfigRelPaths = options.tsconfigs ?? [
@@ -1572,6 +1592,20 @@ export function runStaticAudit(root, options = {}) {
     }
   }
 
+  const fullRepoMode = options.programs === undefined && options.tsconfigs === undefined
+  if (options.checkUnknownCasts ?? fullRepoMode) {
+    checkUnknownCastRatchet(root, violations, {
+      baselinePath: options.unknownCastsBaselinePath ?? UNKNOWN_CASTS_BASELINE_REL,
+      prune: options.pruneUnknownCasts === true,
+    })
+  }
+  if (options.checkPluginEntryExports ?? fullRepoMode) {
+    checkPluginEntryExports(root, programs, options.pluginEntryFiles ?? PLUGIN_ENTRY_PATHS, violations)
+  }
+  if (options.checkExportJsdoc ?? fullRepoMode) {
+    checkExportJsdoc(root, programs, options.manifestPath ?? 'packages/company-pack/package.json', violations)
+  }
+
   return {
     scannedFiles: seenAstFiles.size,
     violations,
@@ -1589,4 +1623,571 @@ export function formatStaticAuditReport(report) {
     lines.push(`  FAIL [${v.rule}] ${v.file}:${v.line}:${v.col} — ${v.message}`)
   }
   return lines.join('\n')
+}
+
+// ── R3: AST unknown-cast ratchet (mirrors vendor/dsh/scripts/verify-no-unknown-casts.ts) ──────
+
+function unknownSyntaxFingerprint(node, source) {
+  const tokens = []
+  const visit = (child) => {
+    if (ts.isJSDoc(child)) return
+    if (ts.isToken(child)) tokens.push(child.getText(source))
+    else child.getChildren(source).forEach(visit)
+  }
+  visit(node)
+  return createHash('sha256').update(JSON.stringify(tokens)).digest('hex')
+}
+
+function isAssertingUnknownType(typeNode) {
+  if (ts.isParenthesizedTypeNode(typeNode)) return isAssertingUnknownType(typeNode.type)
+  return typeNode.kind === ts.SyntaxKind.UnknownKeyword
+    || (ts.isUnionTypeNode(typeNode) && typeNode.types.some(isAssertingUnknownType))
+}
+
+/** Find direct `as unknown` / `<unknown>` / union-unknown assertions in one source file.
+ * @param {string} file
+ * @param {string} text
+ * @returns {Array<{ file: string; line: number; fingerprint: string }>}
+ */
+export function findUnknownCasts(file, text) {
+  const normalized = file.replaceAll('\\', '/')
+  const source = ts.createSourceFile(normalized, text, ts.ScriptTarget.Latest, true)
+  const casts = []
+  const visit = (node) => {
+    if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+      if (isAssertingUnknownType(node.type)) {
+        casts.push({
+          file: normalized,
+          line: source.getLineAndCharacterOfPosition(node.type.getStart(source)).line + 1,
+          fingerprint: unknownSyntaxFingerprint(node, source),
+        })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return casts
+}
+
+function isUnknownCastSource(file) {
+  return /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(file)
+    && !UNKNOWN_CAST_EXCLUDED_PREFIXES.some(prefix => file.startsWith(prefix))
+}
+
+/** Group unknown casts into sorted `file -> fingerprint -> count` counts.
+ * @param {ReadonlyArray<{ file: string; fingerprint: string }>} casts
+ * @returns {Record<string, Record<string, number>>}
+ */
+export function countUnknownCasts(casts) {
+  const baseline = {}
+  for (const { file, fingerprint } of casts) {
+    baseline[file] ??= {}
+    baseline[file][fingerprint] = (baseline[file][fingerprint] ?? 0) + 1
+  }
+  return Object.fromEntries(
+    Object.entries(baseline)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([file, counts]) => [file, Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)))]),
+  )
+}
+
+function walkUnknownCastFiles(repoRoot, dir = repoRoot, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '.git' || entry.name === 'node_modules') continue
+    const abs = join(dir, entry.name)
+    const rel = toPosix(relative(repoRoot, abs))
+    if (UNKNOWN_CAST_EXCLUDED_PREFIXES.some(prefix => `${rel}/`.startsWith(prefix))) continue
+    if (entry.isDirectory()) walkUnknownCastFiles(repoRoot, abs, out)
+    else if (/\.(?:[cm]?[jt]s|[jt]sx)$/u.test(entry.name) || entry.isSymbolicLink()) out.push(rel)
+  }
+  return out
+}
+
+/** Scan tracked + untracked non-ignored JS/TS files via git (or FS walk in non-git fixtures).
+ * @param {string} repoRoot
+ * @returns {Array<{ file: string; line: number; fingerprint: string }>}
+ */
+export function scanUnknownCasts(repoRoot) {
+  const files = existsSync(join(repoRoot, '.git'))
+    ? [...new Set(
+        execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          maxBuffer: 32 * 1024 * 1024,
+        }).split('\0').map(file => file.replaceAll('\\', '/')).filter(isUnknownCastSource),
+      )].sort()
+    : walkUnknownCastFiles(repoRoot).filter(isUnknownCastSource).sort()
+  const present = files.filter((file) => {
+    const stat = lstatSync(resolve(repoRoot, file), { throwIfNoEntry: false })
+    if (stat?.isSymbolicLink()) throw new Error(`R3:no-unknown-casts: source symlink is unsupported: ${file}`)
+    return stat?.isFile() === true
+  })
+  for (const area of ['packages/', 'tests/']) {
+    if (!present.some(file => file.startsWith(area))) {
+      throw new Error(`R3:no-unknown-casts: source discovery omitted ${area}`)
+    }
+  }
+  return present.flatMap(file => findUnknownCasts(file, readFileSync(resolve(repoRoot, file), 'utf8')))
+}
+
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readUnknownCastBaseline(baselinePath) {
+  const parsed = JSON.parse(readFileSync(baselinePath, 'utf8'))
+  if (!isPlainObject(parsed)) throw new Error('R3:no-unknown-casts: baseline must be a file-to-counts object')
+  const baseline = {}
+  for (const [file, counts] of Object.entries(parsed)) {
+    if (!isUnknownCastSource(file) || file.startsWith('/') || file.includes('\\') || file.split('/').includes('..')
+      || !isPlainObject(counts) || Object.keys(counts).length === 0) {
+      throw new Error(`R3:no-unknown-casts: invalid baseline entry: ${file}`)
+    }
+    baseline[file] = {}
+    for (const [fingerprint, count] of Object.entries(counts)) {
+      if (!/^[a-f0-9]{64}$/u.test(fingerprint) || typeof count !== 'number' || !Number.isSafeInteger(count) || count <= 0) {
+        throw new Error(`R3:no-unknown-casts: invalid baseline count: ${file}:${fingerprint}`)
+      }
+      baseline[file][fingerprint] = count
+    }
+  }
+  return baseline
+}
+
+function checkUnknownCastRatchet(root, violations, { baselinePath, prune = false }) {
+  const absBaseline = resolve(root, baselinePath)
+  if (!existsSync(absBaseline)) {
+    violations.push({
+      rule: 'R3:no-unknown-casts',
+      file: baselinePath,
+      line: 1,
+      col: 1,
+      message: `Missing unknown-cast baseline ${baselinePath}`,
+    })
+    return
+  }
+  const baseline = readUnknownCastBaseline(absBaseline)
+  const casts = scanUnknownCasts(root)
+  const current = countUnknownCasts(casts)
+  const remaining = structuredClone(baseline)
+  let added = 0
+  for (const cast of casts) {
+    const counts = remaining[cast.file]
+    const allowance = counts?.[cast.fingerprint] ?? 0
+    if (counts !== undefined && allowance > 0) {
+      counts[cast.fingerprint] = allowance - 1
+    } else {
+      added += 1
+      violations.push({
+        rule: 'R3:no-unknown-casts',
+        file: cast.file,
+        line: cast.line,
+        col: 1,
+        message: `Forbidden new \`as unknown\` / \`<unknown>\` cast (${cast.fingerprint}) — narrow type or fix upstream`,
+      })
+    }
+  }
+  const stale = []
+  for (const [file, counts] of Object.entries(remaining)) {
+    for (const [fingerprint, count] of Object.entries(counts)) {
+      if (count > 0) stale.push({ file, fingerprint })
+    }
+  }
+  if (stale.length > 0) {
+    if (prune && added === 0) {
+      writeFileSync(absBaseline, `${JSON.stringify(current, null, 2)}\n`)
+      return
+    }
+    for (const entry of stale) {
+      violations.push({
+        rule: 'R3:no-unknown-casts-stale',
+        file: entry.file,
+        line: 1,
+        col: 1,
+        message: `Retired unknown cast entry (${entry.fingerprint}) — run \`node checks/audit/company-static-audit.mjs --prune\``,
+      })
+    }
+  }
+}
+
+// ── R6a: plugin entry exports (mirrors vendor/dsh/scripts/verify-plugin-entry-exports.ts) ─────
+
+function hasAstModifier(node, kind) {
+  return ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some(mod => mod.kind === kind) ?? false)
+}
+
+function resolvedAliasSymbol(symbol, checker) {
+  return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)
+}
+
+function isTypeOnlyChain(symbol, checker) {
+  const seen = new Set()
+  for (let cur = symbol; cur !== undefined && !seen.has(cur);) {
+    seen.add(cur)
+    if (cur.declarations?.some(d => ts.isTypeOnlyImportOrExportDeclaration(d)) === true) return true
+    if ((cur.flags & ts.SymbolFlags.Alias) === 0) return false
+    cur = checker.getImmediateAliasedSymbol(cur)
+  }
+  return false
+}
+
+function bindingIdNames(name) {
+  if (ts.isIdentifier(name)) return [name.text]
+  return name.elements.flatMap(el => ts.isOmittedExpression(el) ? [] : bindingIdNames(el.name))
+}
+
+function collectRuntimeExports(moduleSymbol, checker, cache) {
+  const cached = cache.get(moduleSymbol)
+  if (cached !== undefined) return cached
+  const result = new Map()
+  cache.set(moduleSymbol, result)
+  const file = moduleSymbol.valueDeclaration
+  const targetSym = (sym) => {
+    const resolved = resolvedAliasSymbol(sym, checker)
+    return (resolved.declarations ?? []).length === 0 ? undefined : resolved
+  }
+  if (file === undefined || !ts.isSourceFile(file) || file.isDeclarationFile) {
+    for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+      if (isTypeOnlyChain(exported, checker)) continue
+      const target = targetSym(exported)
+      if (target === undefined || (target.flags & ts.SymbolFlags.Value) !== 0) {
+        result.set(ts.symbolName(exported), { node: undefined, symbol: target })
+      }
+    }
+    return result
+  }
+  const table = new Map(checker.getExportsOfModule(moduleSymbol).map(sym => [ts.symbolName(sym), sym]))
+  const own = (name) => {
+    const sym = table.get(name)
+    return sym === undefined ? undefined : targetSym(sym)
+  }
+  const add = (name, node, symbol) => {
+    if (!result.has(name)) result.set(name, { node, symbol })
+  }
+  const stars = []
+  for (const stmt of file.statements) {
+    if (ts.isExportDeclaration(stmt)) {
+      if (stmt.isTypeOnly) continue
+      const clause = stmt.exportClause
+      const spec = stmt.moduleSpecifier
+      if (clause === undefined) {
+        stars.push(stmt)
+      } else if (ts.isNamespaceExport(clause)) {
+        add(clause.name.text, clause, spec === undefined ? undefined : checker.getSymbolAtLocation(spec))
+      } else {
+        for (const el of clause.elements) {
+          if (el.isTypeOnly) continue
+          const propName = (el.propertyName ?? el.name).text
+          if (spec === undefined) {
+            const local = checker.getExportSpecifierLocalTargetSymbol(el)
+            if (local !== undefined && isTypeOnlyChain(local, checker)) continue
+            const target = local === undefined ? undefined : targetSym(local)
+            if (target === undefined || (target.flags & ts.SymbolFlags.Value) !== 0) add(el.name.text, el, target)
+          } else {
+            const modSym = checker.getSymbolAtLocation(spec)
+            const sourceMap = modSym === undefined ? undefined : collectRuntimeExports(modSym, checker, cache)
+            const reexported = sourceMap?.get(propName)
+            if (sourceMap === undefined || reexported !== undefined) add(el.name.text, el, reexported?.symbol)
+          }
+        }
+      }
+    } else if (ts.isExportAssignment(stmt)) {
+      if (!stmt.isExportEquals) add('default', stmt, own('default'))
+    } else if (hasAstModifier(stmt, ts.SyntaxKind.ExportKeyword) && !hasAstModifier(stmt, ts.SyntaxKind.DeclareKeyword)) {
+      const asDefault = hasAstModifier(stmt, ts.SyntaxKind.DefaultKeyword) ? 'default' : undefined
+      if (ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt)) {
+        const name = asDefault ?? stmt.name?.text
+        if (name !== undefined) add(name, stmt, own(name))
+      } else if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) {
+          for (const name of bindingIdNames(decl.name)) add(name, decl, own(name))
+        }
+      } else if (ts.isEnumDeclaration(stmt) && !hasAstModifier(stmt, ts.SyntaxKind.ConstKeyword)) {
+        add(stmt.name.text, stmt, own(stmt.name.text))
+      }
+    }
+  }
+  const explicit = new Set(result.keys())
+  for (const star of stars) {
+    const modSym = star.moduleSpecifier === undefined ? undefined : checker.getSymbolAtLocation(star.moduleSpecifier)
+    const sourceMap = modSym === undefined ? undefined : collectRuntimeExports(modSym, checker, cache)
+    if (sourceMap === undefined) {
+      add('*', star, undefined)
+      continue
+    }
+    for (const [name, { symbol }] of sourceMap) {
+      if (name !== 'default' && !explicit.has(name)) add(name, star, symbol)
+    }
+  }
+  return result
+}
+
+function findCordisServiceSymbol(program, checker, root) {
+  const pkgJson = join(root, 'packages/company-pack/package.json')
+  const resolved = ts.resolveModuleName('@deepseek-ai/cordis', pkgJson, program.getCompilerOptions(), ts.sys).resolvedModule
+  const sf = resolved !== undefined
+    ? program.getSourceFile(resolved.resolvedFileName)
+    : program.getSourceFiles().find(f => toPosix(f.fileName).endsWith('/cordis/src/index.ts'))
+  const modSym = sf === undefined ? undefined : checker.getSymbolAtLocation(sf)
+  if (modSym === undefined) return undefined
+  const service = checker.getExportsOfModule(modSym).find(sym => ts.symbolName(sym) === 'Service')
+  return service === undefined ? undefined : resolvedAliasSymbol(service, checker)
+}
+
+function reachesAllowedClassRoot(type, checker, isRoot, seen) {
+  if (seen.has(type)) return false
+  seen.add(type)
+  if (type.isIntersection()) return type.types.some(part => reachesAllowedClassRoot(part, checker, isRoot, seen))
+  const isRef = (type.flags & ts.TypeFlags.Object) !== 0 && (type.objectFlags & ts.ObjectFlags.Reference) !== 0
+  const declared = isRef ? type.target : type
+  const sym = declared.getSymbol()
+  if (sym !== undefined && isRoot(sym)) return true
+  return declared.isClassOrInterface() && checker.getBaseTypes(declared).some(base => reachesAllowedClassRoot(base, checker, isRoot, seen))
+}
+
+function checkPluginEntryExports(root, programs, entryFiles, violations) {
+  for (const relEntry of entryFiles) {
+    const absEntry = resolve(root, relEntry)
+    let matchedProgram = null
+    let entrySf
+    for (const program of programs) {
+      const sf = program.getSourceFile(absEntry)
+      if (sf !== undefined) {
+        matchedProgram = program
+        entrySf = sf
+        break
+      }
+    }
+    if (matchedProgram === null || entrySf === undefined) {
+      violations.push({
+        rule: 'R6a:plugin-entry-exports',
+        file: relEntry,
+        line: 1,
+        col: 1,
+        message: `${relEntry} is compiled by neither host nor client tsconfig`,
+      })
+      continue
+    }
+    const checker = matchedProgram.getTypeChecker()
+    const modSym = checker.getSymbolAtLocation(entrySf)
+    if (modSym === undefined) continue
+    const exports = collectRuntimeExports(modSym, checker, new Map())
+    const isFunctionPlugin = exports.get('apply')?.symbol !== undefined
+    const defaultSym = exports.get('default')?.symbol
+    const isConstructible = (sym) => checker.getTypeOfSymbol(sym).getConstructSignatures().length > 0
+      && !(sym.declarations ?? []).some(d => ts.isClassDeclaration(d) && hasAstModifier(d, ts.SyntaxKind.AbstractKeyword))
+    const isServicePlugin = !isFunctionPlugin && defaultSym !== undefined && isConstructible(defaultSym)
+    if (!isFunctionPlugin && !isServicePlugin) continue
+
+    const serviceSym = findCordisServiceSymbol(matchedProgram, checker, root)
+    const isRoot = (sym) => sym === serviceSym
+      || (ts.symbolName(sym) === 'Error' && (sym.declarations ?? []).some(d => matchedProgram.isSourceFileDefaultLibrary(d.getSourceFile())))
+    const constructsRoot = (sym) => {
+      const sigs = checker.getTypeOfSymbol(sym).getConstructSignatures()
+      return sigs.length > 0 && sigs.every(sig => reachesAllowedClassRoot(sig.getReturnType(), checker, isRoot, new Set()))
+    }
+
+    for (const [exportName, { node, symbol }] of exports) {
+      if (isFunctionPlugin ? LOADER_ENTRY_FIELDS.has(exportName) : symbol === defaultSym) continue
+      if (exportName !== 'default' && symbol !== undefined && constructsRoot(symbol)) continue
+      const targetNode = node ?? entrySf
+      const { line, col } = lineOf(entrySf, targetNode)
+      violations.push({
+        rule: 'R6a:plugin-entry-exports',
+        file: relEntry,
+        line,
+        col,
+        message: exportName === 'default'
+          ? 'Function plugin entry must not default-export beside `apply` (Loader skips module namespace)'
+          : `Plugin entry exports disallowed runtime value \`${exportName}\` (only name/inject/Config/apply, types, and Service/Error classes allowed)`,
+      })
+    }
+  }
+}
+
+// ── R6b: exported API JSDoc completeness (restrictedPackages semantics from vendor/dsh) ──────
+
+function rawJsDocOf(text, node) {
+  const ranges = ts.getLeadingCommentRanges(text, node.getFullStart()) ?? []
+  const jsdoc = ranges.filter(r => text.slice(r.pos, r.pos + 3) === '/**').at(-1)
+  return jsdoc ? text.slice(jsdoc.pos, jsdoc.end) : ''
+}
+
+function parseJsDocInfo(raw) {
+  const inner = raw.replace(/^\/\*\*/, '').replace(/\*\/$/, '').split('\n')
+    .map(l => l.replace(/^\s*\*?\s?/, '').replace(/\s+$/, ''))
+  const docLines = []
+  let inTags = false
+  const params = new Map()
+  let returns = null
+  let sink = null
+  for (const line of inner) {
+    const trimmed = line.trimStart()
+    const param = /^@param\s+(\[?[\w$]+\]?)\s*(?:[-—–]\s*)?(.*)$/.exec(trimmed)
+    if (param) {
+      inTags = true
+      const name = (param[1] ?? '').replace(/^\[|\]$/g, '')
+      let acc = param[2] ?? ''
+      params.set(name, acc)
+      sink = (t) => { acc = acc ? `${acc} ${t}` : t; params.set(name, acc) }
+      continue
+    }
+    const ret = /^@returns?(?:\s+[-—–]?\s*(.*))?$/.exec(trimmed)
+    if (ret) {
+      inTags = true
+      let acc = ret[1] ?? ''
+      returns = acc
+      sink = (t) => { acc = acc ? `${acc} ${t}` : t; returns = acc }
+      continue
+    }
+    if (trimmed.startsWith('@')) {
+      inTags = true
+      sink = null
+      continue
+    }
+    if (inTags) {
+      if (trimmed === '') sink = null
+      else sink?.(trimmed)
+      continue
+    }
+    if (trimmed !== '') docLines.push(trimmed)
+  }
+  return { doc: docLines.join(' ').trim(), params, returns }
+}
+
+function checkJsDocParamsAndReturns(rel, sf, parameters, returnType, returnsWaived, raw, label, node, violations) {
+  const { line, col } = lineOf(sf, node)
+  if (!raw) {
+    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no JSDoc.` })
+    return
+  }
+  const info = parseJsDocInfo(raw)
+  if (!info.doc) {
+    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no description prose above block tags.` })
+  }
+  for (const p of parameters) {
+    if (!ts.isIdentifier(p.name)) {
+      violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label}: binding-pattern parameter '${p.name.getText(sf)}' cannot carry @param.` })
+      continue
+    }
+    if (p.name.text === 'this') continue
+    const desc = info.params.get(p.name.text)
+    if (desc === undefined) violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} is missing @param ${p.name.text}.` })
+    else if (!desc.trim()) violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label}: @param ${p.name.text} is empty.` })
+  }
+  for (const tag of info.params.keys()) {
+    if (!parameters.some(p => ts.isIdentifier(p.name) && p.name.text === tag)) {
+      violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label}: stale @param ${tag}.` })
+    }
+  }
+  if (!returnsWaived) {
+    if (returnType === undefined) {
+      violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} must annotate return type for JSDoc completeness.` })
+    } else {
+      const rt = returnType.getText(sf).replace(/\s+/g, ' ')
+      if (!/^(void|Promise<void>)$/.test(rt)) {
+        if (info.returns === null) violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} is missing @returns (return type: ${rt}).` })
+        else if (!info.returns.trim()) violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label}: @returns is empty.` })
+      }
+    }
+  }
+}
+
+function checkJsDocDescribed(rel, sf, raw, label, node, violations) {
+  const { line, col } = lineOf(sf, node)
+  if (!raw) {
+    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no JSDoc.` })
+  } else if (!parseJsDocInfo(raw).doc) {
+    violations.push({ rule: 'R6b:export-jsdoc', file: rel, line, col, message: `${label} has no description prose above block tags.` })
+  }
+}
+
+function exportedSourceEntriesFromManifest(manifestPath) {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  const collectStrings = (val) => typeof val === 'string'
+    ? [val]
+    : (val && typeof val === 'object' ? Object.values(val).flatMap(collectStrings) : [])
+  const out = []
+  for (const target of Object.values(manifest.exports ?? {}).flatMap(collectStrings)) {
+    if (target.startsWith('./lib/types/') && target.endsWith('.d.ts')) {
+      out.push(`packages/company-pack/src/${target.slice('./lib/types/'.length, -'.d.ts'.length)}.ts`)
+    } else if (target.startsWith('./lib/') && target.endsWith('.js')) {
+      out.push(`packages/company-pack/src/${target.slice('./lib/'.length, -'.js'.length)}.ts`)
+    }
+  }
+  return [...new Set(out)]
+}
+
+function checkExportJsdoc(root, programs, manifestRel, violations) {
+  const absManifest = resolve(root, manifestRel)
+  if (!existsSync(absManifest)) return
+  const entries = exportedSourceEntriesFromManifest(absManifest)
+  const namesByFile = new Map()
+  const sfByRel = new Map()
+  for (const program of programs) {
+    const checker = program.getTypeChecker()
+    for (const sf of program.getSourceFiles()) {
+      if (sf.isDeclarationFile) continue
+      const rel = toPosix(relative(root, resolve(sf.fileName)))
+      if (rel.startsWith('packages/company-pack/src/') && !sfByRel.has(rel)) sfByRel.set(rel, sf)
+    }
+    for (const entryRel of entries) {
+      const sf = program.getSourceFile(resolve(root, entryRel))
+      const modSym = sf !== undefined ? checker.getSymbolAtLocation(sf) : undefined
+      if (modSym === undefined) continue
+      for (const exported of checker.getExportsOfModule(modSym)) {
+        const target = resolvedAliasSymbol(exported, checker)
+        for (const decl of target.declarations ?? []) {
+          const dName = 'name' in decl && decl.name !== undefined && ts.isIdentifier(decl.name) ? decl.name.text : undefined
+          const declRel = toPosix(relative(root, resolve(decl.getSourceFile().fileName)))
+          if (!dName || !declRel.startsWith('packages/company-pack/src/')) continue
+          const set = namesByFile.get(declRel) ?? new Set()
+          set.add(dName)
+          namesByFile.set(declRel, set)
+        }
+      }
+    }
+  }
+  for (const [rel, allowed] of namesByFile.entries()) {
+    const sf = sfByRel.get(rel)
+    if (sf === undefined) continue
+    for (const stmt of sf.statements) {
+      if (!hasAstModifier(stmt, ts.SyntaxKind.ExportKeyword)) continue
+      if (ts.isFunctionDeclaration(stmt)) {
+        const name = stmt.name?.text ?? 'default'
+        if (!allowed.has(name) || JSDOC_PROTOCOL_EXPORTS.has(name)) continue
+        checkJsDocParamsAndReturns(rel, sf, stmt.parameters, stmt.type, false, rawJsDocOf(sf.text, stmt), `exported function '${name}'`, stmt, violations)
+      } else if (ts.isInterfaceDeclaration(stmt) || ts.isTypeAliasDeclaration(stmt) || ts.isEnumDeclaration(stmt)) {
+        if (!allowed.has(stmt.name.text)) continue
+        checkJsDocDescribed(rel, sf, rawJsDocOf(sf.text, stmt), `exported type '${stmt.name.text}'`, stmt, violations)
+      } else if (ts.isClassDeclaration(stmt)) {
+        const name = stmt.name?.text ?? 'default'
+        if (!allowed.has(name)) continue
+        checkJsDocDescribed(rel, sf, rawJsDocOf(sf.text, stmt), `exported class '${name}'`, stmt, violations)
+        for (const m of stmt.members) {
+          const mods = ts.canHaveModifiers(m) ? ts.getModifiers(m) : undefined
+          if (mods?.some(mod => mod.kind === ts.SyntaxKind.PrivateKeyword || mod.kind === ts.SyntaxKind.ProtectedKeyword)) continue
+          if (ts.isConstructorDeclaration(m) || !('name' in m) || ts.isComputedPropertyName(m.name)) continue
+          const mName = m.name.getText(sf)
+          if (mods?.some(mod => mod.kind === ts.SyntaxKind.StaticKeyword) && JSDOC_PROTOCOL_STATICS.has(mName)) continue
+          if (ts.isMethodDeclaration(m)) {
+            checkJsDocParamsAndReturns(rel, sf, m.parameters, m.type, false, rawJsDocOf(sf.text, m), `exported method '${name}.${mName}'`, m, violations)
+          } else if (ts.isPropertyDeclaration(m) || ts.isGetAccessorDeclaration(m)) {
+            checkJsDocDescribed(rel, sf, rawJsDocOf(sf.text, m), `exported member '${name}.${mName}'`, m, violations)
+          }
+        }
+      } else if (ts.isVariableStatement(stmt)) {
+        const raw = rawJsDocOf(sf.text, stmt)
+        for (const decl of stmt.declarationList.declarations) {
+          if (!ts.isIdentifier(decl.name) || !allowed.has(decl.name.text) || JSDOC_PROTOCOL_EXPORTS.has(decl.name.text)) continue
+          const init = decl.initializer
+          if (init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+            checkJsDocParamsAndReturns(rel, sf, init.parameters, init.type, init.type === undefined && decl.type !== undefined, raw, `exported const '${decl.name.text}'`, decl, violations)
+          } else {
+            checkJsDocDescribed(rel, sf, raw, `exported const '${decl.name.text}'`, decl, violations)
+          }
+        }
+      }
+    }
+  }
 }

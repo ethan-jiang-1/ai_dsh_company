@@ -13,7 +13,6 @@ import {
   ledgerSlugsFromText,
   normalizeRel,
   parseMeta,
-  type CatalogRoot,
   type CatalogScanEntry,
   type DeliverablesCatalog,
 } from '../../lib/deliverables/deliverables-catalog.ts'
@@ -109,7 +108,7 @@ export function scanCatalogEntries(
       if (rawSlug === '' && fields.has('slug')) warnings.push(tr(`${metaPath} 的 slug 为空，按目录名 ${slug}`, `${metaPath} has an empty slug; using directory name ${slug}`))
       const path = normalizeRel(`${root}/${item.name}/final.md`)
       entries.push({
-        root: root as CatalogRoot,
+        root,
         dir: item.name,
         fields,
         final,

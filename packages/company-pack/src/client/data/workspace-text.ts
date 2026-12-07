@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
+import { isRecord, isUnknownArray, safeTypedArray } from '../../lib/shared/guards.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 
 /**
@@ -94,8 +95,9 @@ interface TeamProjectionTasksLike {
 /** 从会话投影值中提取非删除团队任务计数。 */
 export function countLiveTeamTasks(agentTeam: unknown): { readonly active: number; readonly total: number } {
   const raw = agentTeam as TeamProjectionTasksLike | undefined
-  if (!Array.isArray(raw?.tasks)) return { active: 0, total: 0 }
-  const live = raw.tasks.filter(task => task.status !== 'deleted')
+  const tasks = safeTypedArray(raw?.tasks)
+  if (tasks.length === 0) return { active: 0, total: 0 }
+  const live = tasks.filter(task => isRecord(task) && task.status !== 'deleted')
   return {
     active: live.filter(task => task.status === 'in_progress').length,
     total: live.length,
@@ -129,7 +131,7 @@ export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | 
   const record = value as Record<string, unknown>
   if ('companySessionPulse' in record) {
     const nested = record.companySessionPulse
-    return nested !== null && typeof nested === 'object' ? nested as CompanySessionPulseSnapshot : undefined
+    return nested !== null && typeof nested === 'object' ? nested : undefined
   }
   return typeof record.revision === 'number'
     || typeof record.presentedCount === 'number'
@@ -137,7 +139,7 @@ export function readCompanyPulse(value: unknown): CompanySessionPulseSnapshot | 
     || typeof record.signoffCount === 'number'
     || typeof record.activeDelegations === 'number'
     || typeof record.pendingSignoffs === 'number'
-    ? record as CompanySessionPulseSnapshot
+    ? record
     : undefined
 }
 
@@ -279,7 +281,7 @@ interface SessionLineageEntry {
   readonly projectionValues?: {
     readonly agentPreset?: unknown
     readonly subagentCatalog?: unknown
-  }
+  } | undefined
 }
 
 type LineageProjectionMap = Readonly<Record<string, {
@@ -333,8 +335,8 @@ export function resolveRootSessionId(
   if (sessionId === undefined) return undefined
   if (sessionId === '') return undefined
   const visited = new Set<string>()
-  let current: string | undefined = sessionId
-  while (current !== undefined && !visited.has(current)) {
+  let current: string = sessionId
+  while (!visited.has(current)) {
     visited.add(current)
     const entry = byId[current]
     if (entry === undefined) return current
@@ -379,13 +381,15 @@ export function sessionCwdOf(
   sessionId: string,
 ): string | undefined {
   const visited = new Set<string>()
-  let current: string | undefined = sessionId
-  while (current !== undefined && !visited.has(current)) {
+  let current: string = sessionId
+  while (!visited.has(current)) {
     visited.add(current)
     const entry = byId[current]
     if (!entry) return undefined
     if (typeof entry.cwd === 'string' && entry.cwd !== '') return entry.cwd
-    current = parentSessionIdOf(entry)
+    const nextParent = parentSessionIdOf(entry)
+    if (nextParent === undefined) return undefined
+    current = nextParent
   }
   return undefined
 }
@@ -551,10 +555,11 @@ export function filterLivePendingByWorkspace<T extends { readonly sessionId: str
 /** 从 Cordis `workspaces.list` 读取当前已归档 sessionId 集合（无服务时回退空集）。 */
 export function archivedSessionIdsFromContext(ctx: unknown): ReadonlySet<string> {
   const workspacesSvc = (ctx as { get?: (name: string) => unknown } | undefined)?.get?.('workspaces') as {
-    readonly list?: { readonly getSnapshot?: () => { readonly archivedSessionIds?: readonly unknown[] } }
+    readonly list?: { readonly getSnapshot?: () => { readonly archivedSessionIds?: readonly unknown[] } | undefined }
   } | undefined
-  const archivedRaw = workspacesSvc?.list?.getSnapshot?.()?.archivedSessionIds
-  return Array.isArray(archivedRaw) ? new Set(archivedRaw.map(String)) : new Set<string>()
+  const list = workspacesSvc?.list
+  const archivedRaw = typeof list?.getSnapshot === 'function' ? list.getSnapshot()?.archivedSessionIds : undefined
+  return isUnknownArray(archivedRaw) ? new Set(archivedRaw.map(String)) : new Set<string>()
 }
 
 /** 判断客户端快照里是否存在活跃且未归档的非工坊公司主/角色会话（供培养上下文入口守卫，BUG-469）。 */

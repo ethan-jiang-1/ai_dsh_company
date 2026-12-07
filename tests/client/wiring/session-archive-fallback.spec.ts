@@ -9,7 +9,12 @@ import {
   type WorkspaceFact,
 } from '../../../packages/company-pack/src/client/wiring/session-archive-fallback.ts'
 
-interface Row { readonly id: string; readonly parentId?: string; readonly origin?: string; readonly retainedBy?: { readonly mainView?: number } }
+interface Row {
+  readonly id: string
+  readonly parentId?: string
+  readonly origin?: string
+  readonly retainedBy?: { readonly mainView?: number }
+}
 
 /** 一个可手动推进的假世界：sessions + workspaces 两份快照。 */
 function world(initial: { sessions: Row[]; archived?: string[]; pinned?: string[]; sessionIds: string[] }) {
@@ -139,7 +144,8 @@ describe('createArchiveFallback（BUG-573）', () => {
     expect(opened).toEqual(['n'])
   })
 
-  // 负例留证 2026-12-07：BUG-620 —— createArchiveFallback 与 archiveFallbackTarget 未排除 CSS 隐藏的培养工坊会话 ⇒ 归档最后一个可见会话时把 [培养工坊] 带入主视图；接入 isHiddenSession 后绿。BUG-620
+  // 负例留证 2026-12-07：BUG-620 —— createArchiveFallback 与 archiveFallbackTarget 未排除 CSS 隐藏的培养工坊会话 ⇒ 归档最后一个可见会话时把 [培养工坊] 带入主视图；
+  // 接入 isHiddenSession 后绿。BUG-620
   it('BUG-620：归档当前可见会话时跳过隐藏的培养工坊会话而不带入主视图', () => {
     const sessionsRef = {
       current: [

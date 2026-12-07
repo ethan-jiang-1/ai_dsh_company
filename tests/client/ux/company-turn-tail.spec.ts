@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// 负例留证 2026-11-27：registerWaveS4Ux 的 openOps/openArchive 去掉 openOnSessionSurface 包装直接调 openTab ⇒ HQ/无会话表面态触发抛 sidebarRight: no session surface is mounted（BUG-399）；还原后绿。BUG-399
+// 负例留证 2026-11-27：registerWaveS4Ux 的 openOps/openArchive 去掉 openOnSessionSurface 包装直接调 openTab ⇒ HQ/无会话表面态触发抛 sidebarRight: no
+// session surface is mounted（BUG-399）；还原后绿。BUG-399
 /** Wave S4 `companyTurnSummaryDefinition` 与 `CompanyTurnTailCard`（`conversation.chat.turnTail`）单测。 */
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -9,6 +10,7 @@ import {
   COMPANY_TURN_SUMMARY_KIND,
   CompanyTurnTailCard,
   companyTurnSummaryDefinition,
+  hasNativeTurnDeliverables,
   isCompanyTurnTool,
   selectCompanyTurnSummary,
 } from '../../../packages/company-pack/src/client/ux/company-turn-tail.tsx'
@@ -403,6 +405,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     })
     expect(host.querySelector('[data-turn-tail-compact="false"]')).not.toBeNull()
     expect(host.querySelector('.wk-turn-tail-tile')).not.toBeNull()
+    expect(Reflect.apply(hasNativeTurnDeliverables, undefined, [{ data: {} }])).toBe(false)
 
     act(() => { root.unmount() })
     host.remove()

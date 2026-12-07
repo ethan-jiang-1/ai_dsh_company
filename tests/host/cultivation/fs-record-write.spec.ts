@@ -25,7 +25,7 @@ describe('writeRecordViaFs 的真 fs-local 行为', () => {
     await ctx.plugin(LocalFileSystem, { cwd: dir })
     const fs = ctx.fs
     const recordsDir = join(dir, 'cultivation', 'records')
-    const id = await writeRecordViaFs(fs as never, recordsDir, {
+    const id = await writeRecordViaFs(fs, recordsDir, {
       kind: 'correction',
       targetRole: 'ceo',
       proposerRole: 'ceo',

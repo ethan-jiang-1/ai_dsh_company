@@ -96,7 +96,7 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
     expect(signal?.aborted).toBe(true)
   })
 
-  it('reload 触发重读，展示最新正文', async () => {
+  it('reload 触发重读，展示最新正文；loader 抛错安全切回 unreadable', async () => {
     let value = '第一版'
     const load = vi.fn(async () => ({ ok: true as const, eof: true, text: value }))
     const host = await mount(createElement(Probe, { load }))
@@ -106,6 +106,10 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
     await act(async () => { button?.click() })
     expect(load).toHaveBeenCalledTimes(2)
     expect(host.textContent).toContain('第二版')
+
+    const boom: WorkspaceTextLoader = async () => { throw new Error('network boom') }
+    const errHost = await mount(createElement(Probe, { load: boom }))
+    expect(status(errHost)).toBe('unreadable')
   })
 
   it('切换 sessionId 时在新会话异步加载完成前立刻回到 loading 并清空前盘正文（BUG-394）', async () => {
@@ -169,7 +173,8 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
   })
 })
 
-// 负例留证 2026-11-22：把 makeWorkspaceTextReader 改回「只返回 text」后 `vitest run tests/client/data/workspace-text.spec.ts` 失败（eof 无法区分，limit-1 档把截断当完整）；还原后绿。BUG-298
+// 负例留证 2026-11-22：把 makeWorkspaceTextReader 改回「只返回 text」后 `vitest run tests/client/data/workspace-text.spec.ts` 失败（eof 无法区分，
+// limit-1 档把截断当完整）；还原后绿。BUG-298
 describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-297 / BUG-298）', () => {
   it('workspaceFileExists 区分文件存在/缺失/列目录失败与根路径', async () => {
     const { workspaceFileExists } = await import('../../../packages/company-pack/src/client/cultivation/cultivation-data.ts')
@@ -217,7 +222,8 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
     expect(await asWindowReader(async () => ({ ok: false, reason: 'x' }))('s' as never, new AbortController().signal)).toBeNull()
   })
 
-  // 负例留证 2026-12-04：BUG-473 & BUG-518 —— collectNonCompanySessionIds 读不存在的 parentSessionId 漏过 DSH 真实字段 parentId；pickCompanySessionTarget 缺位且原 pickTarget 无工作区亲和性且不过滤归档/工坊/standard 会话 ⇒ 以下两用例红；修复后绿。
+  // 负例留证 2026-12-04：BUG-473 & BUG-518 —— collectNonCompanySessionIds 读不存在的 parentSessionId 漏过 DSH 真实字段 parentId；
+  // pickCompanySessionTarget 缺位且原 pickTarget 无工作区亲和性且不过滤归档/工坊/standard 会话 ⇒ 以下两用例红；修复后绿。
   it('BUG-473：collectNonCompanySessionIds 读取客户端真实字段 parentId，排除 standard 会话的 worker/空预设子代理', () => {
     const byId = {
       'std-root': { id: 'std-root', projectionValues: { agentPreset: 'standard' } },
@@ -291,7 +297,8 @@ describe('workspaceFileExists & makeWorkspaceTextReader / asWindowReader（BUG-2
     expect(target?.id).toBe('alpha-live')
   })
 
-  // 负例留证 2026-12-04：BUG-490 —— hasActiveCompanySession 用 !isNonCompanyPreset 反向放行 agentPreset 为 undefined/空串 的未就绪会话 ⇒ 本用例红；改为要求 isRoleId(preset) 后绿。BUG-490
+  // 负例留证 2026-12-04：BUG-490 —— hasActiveCompanySession 用 !isNonCompanyPreset 反向放行 agentPreset 为 undefined/空串 的未就绪会话 ⇒ 本用例红；
+  // 改为要求 isRoleId(preset) 后绿。BUG-490
   it('BUG-490：hasActiveCompanySession 拒绝无 agentPreset 或空预设的会话，仅承认有效公司角色会话', () => {
     expect(hasActiveCompanySession({
       byId: {

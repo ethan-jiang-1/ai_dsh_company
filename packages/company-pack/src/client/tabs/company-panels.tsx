@@ -14,12 +14,9 @@ import { formatTokens } from '../../lib/accounting/budget.ts'
 import type { DagLayout } from '../../lib/presence/dag.ts'
 import type { ActivityEntry, PresenceRow } from '../../lib/presence/presence.ts'
 import { memberDot } from '../../lib/presence/presence-status.ts'
-import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 
-const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
-  const template = zh[key]
-  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-}) as CompanyT
+const defaultT = defaultCompanyT
 
 const BOARD_STATUS_KEYS: Record<string, CompanyKey> = {
   pending: 'board.status.pending',
@@ -44,31 +41,36 @@ function textWidth(text: string, fontSize: number): number {
 /** 按宽度截断（超宽尾部加省略号；单字超宽也保证推进，不死循环）。 */
 function truncateToWidth(text: string, maxWidth: number, fontSize: number): string {
   let width = 0
-  for (let index = 0; index < text.length; index++) {
-    width += textWidth(text[index]!, fontSize)
-    if (width > maxWidth) return text.slice(0, Math.max(1, index)) + '…'
+  let offset = 0
+  for (const ch of text) {
+    width += textWidth(ch, fontSize)
+    if (width > maxWidth) return text.slice(0, Math.max(1, offset)) + '…'
+    offset += ch.length
   }
   return text
 }
 
 /** 标题折行成 ≤2 行（第二行超宽尾加省略号）——SVG text 不自动换行，手动排。 */
 export function wrapTitle(subject: string, maxWidth: number, fontSize = 11): readonly [string, string | null] {
-  const chars = [...subject]
+  const chars = Array.from(subject)
   let first = ''
   let index = 0
-  while (index < chars.length && textWidth(first + chars[index]!, fontSize) <= maxWidth) {
-    first += chars[index]!
+  for (const ch of chars) {
+    if (textWidth(first + ch, fontSize) > maxWidth) break
+    first += ch
     index++
   }
   if (index >= chars.length) return [first, null]
-  if (first === '') {
-    first = chars[index]!
+  const fallback = chars[index]
+  if (first === '' && fallback !== undefined) {
+    first = fallback
     index++
   }
   const ellipsisWidth = textWidth('…', fontSize)
   let second = ''
-  while (index < chars.length && textWidth(second + chars[index]!, fontSize) <= maxWidth - ellipsisWidth) {
-    second += chars[index]!
+  for (const ch of chars.slice(index)) {
+    if (textWidth(second + ch, fontSize) > maxWidth - ellipsisWidth) break
+    second += ch
     index++
   }
   return [first, second + (index < chars.length ? '…' : '')]
@@ -113,7 +115,15 @@ export function StreamErrorNotice({ message, t = defaultT }: { readonly message:
   return <div className="wk-error" role="status">{t('stream.error', { message })}</div>
 }
 
-export function BoardPanel({ columns, roleLabel = label => label, t = defaultT }: { readonly columns: readonly BoardColumn[]; readonly roleLabel?: (ownerLabel: string) => string; readonly t?: CompanyT }) {
+export function BoardPanel({
+  columns,
+  roleLabel = label => label,
+  t = defaultT,
+}: {
+  readonly columns: readonly BoardColumn[]
+  readonly roleLabel?: (ownerLabel: string) => string
+  readonly t?: CompanyT
+}) {
   return (
     <div className="wk-board" role="list" aria-label={t('board.aria')}>
       {columns.map(column => (
@@ -199,7 +209,8 @@ export function dagDependencyChain(edges: DagLayout['edges'], selectedId: string
   const walk = (start: string, adjacency: Map<string, string[]>): void => {
     const queue = [start]
     while (queue.length > 0) {
-      const current = queue.shift()!
+      const current = queue.shift()
+      if (current === undefined) break
       for (const next of adjacency.get(current) ?? []) {
         if (!related.has(next)) {
           related.add(next)
@@ -378,19 +389,22 @@ export function DagPanel({
         <div className="wk-dag-detail-bar" data-dag-detail="">
           <span className="wk-meta">{t('dag.selectedTask', { subject: selectedNode.subject })}</span>
           <span className="wk-dag-detail-actions">
-            {selectedNode.ownerLabel !== null && onInspectAssignee !== undefined ? (
-              <Button
-                size="sm"
-                variant="outline"
-                data-dag-inspect-owner=""
-                onClick={() => {
-                  const opened = onInspectAssignee(selectedNode.ownerLabel!)
-                  if (!opened) setInspectNotice('noChildSession')
-                }}
-              >
-                {t('dag.inspectAssignee', { owner: roleLabel(selectedNode.ownerLabel) })}
-              </Button>
-            ) : null}
+            {selectedNode.ownerLabel !== null && onInspectAssignee !== undefined ? (() => {
+              const ownerLabel = selectedNode.ownerLabel
+              return (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  data-dag-inspect-owner=""
+                  onClick={() => {
+                    const opened = onInspectAssignee(ownerLabel)
+                    if (!opened) setInspectNotice('noChildSession')
+                  }}
+                >
+                  {t('dag.inspectAssignee', { owner: roleLabel(ownerLabel) })}
+                </Button>
+              )
+            })() : null}
             <Button
               size="sm"
               variant="ghost"
@@ -434,7 +448,7 @@ export function PresencePanel({ rows, activity, activityCapped = 0, activityLimi
               {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
             </span>
             <Tag tone={row.status === 'failed' ? 'danger' : row.status === 'running' ? 'info' : 'outline'}>
-              {t(`presence.status.${row.status}` as CompanyKey)}
+              {t(`presence.status.${row.status}`)}
             </Tag>
             <span className="wk-row-task" title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
           </div>

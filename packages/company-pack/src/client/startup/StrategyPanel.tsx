@@ -16,7 +16,7 @@ import { startupRows, type StartupField, type StartupRow, type WikiCheck } from 
 import type { CompanyKey, CompanyT } from '../locales.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { PanelFrame } from '../tabs/company-tabs.tsx'
-import type { StartupStore } from './startup-store.ts'
+import type { StartupFace, StartupStore } from './startup-store.ts'
 
 /** 保存结果（host 回执原样带回）。 */
 export type SaveResult = { readonly ok: true } | { readonly ok: false; readonly message: string }
@@ -248,9 +248,18 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   )
 }
 
+/** 订阅单个会话对应的启动策略快照（Panel 与 Button 共用）。 */
+export function useStartupFace(store: StartupStore, sessionId: SessionId): StartupFace {
+  const [faceEntry, setFaceEntry] = useState(() => ({ sessionId, face: store.get(sessionId) }))
+  useEffect(() => {
+    setFaceEntry({ sessionId, face: store.get(sessionId) })
+    return store.subscribe(() => { setFaceEntry({ sessionId, face: store.get(sessionId) }) })
+  }, [store, sessionId])
+  return faceEntry.sessionId === sessionId ? faceEntry.face : store.get(sessionId)
+}
+
 export function StrategyPanel(props: StrategyPanelProps): ReactNode {
   const { sessionId, load, save, reset, t } = props
-  const [faceEntry, setFaceEntry] = useState(() => ({ sessionId, face: props.store.get(sessionId) }))
   const [busy, setBusy] = useState(false)
   const [errorState, setErrorState] = useState<{ readonly sessionId: SessionId; readonly message: string } | null>(null)
   const error = errorState?.sessionId === sessionId ? errorState.message : null
@@ -270,12 +279,7 @@ export function StrategyPanel(props: StrategyPanelProps): ReactNode {
     }
   }, [])
 
-  useEffect(() => {
-    setFaceEntry({ sessionId, face: props.store.get(sessionId) })
-    return props.store.subscribe(() => { setFaceEntry({ sessionId, face: props.store.get(sessionId) }) })
-  }, [props.store, sessionId])
-
-  const face = faceEntry.sessionId === sessionId ? faceEntry.face : props.store.get(sessionId)
+  const face = useStartupFace(props.store, sessionId)
 
   const reload = useCallback(async (signal: AbortSignal): Promise<void> => {
     await load(sessionId, signal)

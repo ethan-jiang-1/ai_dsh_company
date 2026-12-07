@@ -42,7 +42,9 @@ export interface CultivationBoardStateProps {
   readonly brokenRecords?: readonly string[] | undefined
   readonly unexpandedRecords?: number | undefined
   readonly actions?: CultivationActions | undefined
-  readonly openContext?: ((context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>) | undefined
+  readonly openContext?: (
+    (context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
+  ) | undefined
   readonly onRefresh?: (() => void) | undefined
   readonly language: CultivationLanguage
 }

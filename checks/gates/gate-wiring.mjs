@@ -24,10 +24,10 @@ export const MAX_GATES = 72
 export function run({ root, ok, fail }) {
   const gatesDir = join(root, 'checks/gates')
   const runner = readFileSync(join(root, 'checks/run-gates.mjs'), 'utf8')
-  const wired = new Set([...runner.matchAll(/(?:from\s+|import\()\s*'\.\/gates\/([\w.-]+)\.mjs'/g)].map(m => m[1]))
+  const wired = new Set([...runner.matchAll(/(?:from\s+|import\()\s*'\.\/gates\/([\w.-]+)\.(?:mjs|ts)'/g)].map(m => m[1]))
   const files = readdirSync(gatesDir, { withFileTypes: true })
-    .filter(e => e.isFile() && e.name.endsWith('.mjs'))
-    .map(e => e.name.replace(/\.mjs$/, ''))
+    .filter(e => e.isFile() && /\.(?:mjs|ts)$/.test(e.name) && !e.name.endsWith('.d.ts'))
+    .map(e => e.name.replace(/\.(?:mjs|ts)$/, ''))
   const orphans = files.filter(name => !wired.has(name))
   const problems = []
   if (orphans.length > 0) {

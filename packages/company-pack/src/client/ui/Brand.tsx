@@ -1,9 +1,7 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
 import { FALLBACK_IDENTITY, type CompanyIdentity, type CompanyIdentityStore } from '../data/company-identity.ts'
 import { en, zh, type CompanyT } from '../locales.ts'
 
-const NOOP_SUBSCRIBE = (): (() => void) => () => {}
-const GET_FALLBACK_IDENTITY = () => FALLBACK_IDENTITY
 const FACTORY_DEFAULT_BRAND_NAMES = new Set<string>([zh['brand.name'], en['brand.name']])
 
 /**
@@ -20,8 +18,14 @@ export function resolveBrandLabel(identity: CompanyIdentity, t?: CompanyT): stri
 }
 
 function useBrandLabel(t?: CompanyT, identityStore?: CompanyIdentityStore): string {
-  const subscribe = identityStore === undefined ? NOOP_SUBSCRIBE : identityStore.subscribe
-  const getSnapshot = identityStore === undefined ? GET_FALLBACK_IDENTITY : identityStore.get
+  const subscribe = useCallback(
+    (listener: () => void) => (identityStore === undefined ? () => {} : identityStore.subscribe(listener)),
+    [identityStore],
+  )
+  const getSnapshot = useCallback(
+    () => (identityStore === undefined ? FALLBACK_IDENTITY : identityStore.get()),
+    [identityStore],
+  )
   const identity = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   return resolveBrandLabel(identity, t)
 }

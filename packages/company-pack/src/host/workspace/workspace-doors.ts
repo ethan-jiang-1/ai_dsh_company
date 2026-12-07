@@ -44,6 +44,21 @@ function normDoorCwd(raw: unknown): string {
   return typeof raw === 'string' && raw !== '' ? canonicalPath(raw) : ''
 }
 
+function projectedPresetOf(
+  projections: { readonly values?: { readonly agentPreset?: unknown } } | undefined,
+): string | undefined {
+  const preset = projections?.values?.agentPreset
+  return typeof preset === 'string' && preset !== '' ? preset : undefined
+}
+
+function sessionCwdOf(agent: { readonly session?: { readonly header?: { readonly cwd?: unknown } } }): unknown {
+  return agent.session?.header?.cwd
+}
+
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
 /** 注册门投影监听与 `workspace_doors` 工具。 */
 export function registerWorkspaceDoors(ctx: Context): void {
   const doorFacts = new Map<string, DoorFact>()
@@ -57,9 +72,7 @@ export function registerWorkspaceDoors(ctx: Context): void {
     removedIds.delete(sid)
     doorFacts.set(sid, {
       cwd: normDoorCwd(summary.cwd),
-      agentPreset: typeof summary.projections?.values?.agentPreset === 'string'
-        ? summary.projections.values.agentPreset
-        : undefined,
+      agentPreset: projectedPresetOf(summary.projections),
       running: summary.running,
     })
   })
@@ -111,9 +124,12 @@ export function registerWorkspaceDoors(ctx: Context): void {
               const projected = observation.projections?.values?.agentPreset
               if (typeof projected === 'string') {
                 preset = projected !== '' ? projected : undefined
-              } else if (Array.isArray(observation.events)) {
+              } else if (isUnknownArray(observation.events)) {
                 for (let idx = observation.events.length - 1; idx >= 0; idx -= 1) {
-                  const ev = observation.events[idx]
+                  const ev = observation.events[idx] as {
+                    readonly type?: unknown
+                    readonly data?: { readonly agentPreset?: unknown }
+                  } | null | undefined
                   if (ev?.type === 'agent-preset/selected' && typeof ev.data?.agentPreset === 'string') {
                     preset = ev.data.agentPreset !== '' ? ev.data.agentPreset : undefined
                     break
@@ -182,7 +198,7 @@ export function registerWorkspaceDoors(ctx: Context): void {
           : [],
       )
       // 用当前 agent 的规范化 cwd 过滤门投影（macOS symlink 别名同源匹配，BUG-462），并排除已归档会话（BUG-475）
-      const cwd = normDoorCwd(exec.agent.session?.header?.cwd)
+      const cwd = normDoorCwd(sessionCwdOf(exec.agent))
       const facts = [...doorFacts.entries()]
         .filter(([sessionId, fact]) => fact.cwd === cwd && !archived.has(sessionId))
         .map(([sessionId, fact]) => ({ sessionId, cwd: fact.cwd, agentPreset: fact.agentPreset, running: fact.running }))

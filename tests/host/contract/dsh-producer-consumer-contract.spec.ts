@@ -18,7 +18,9 @@
  *    `SubagentContractSessionManager` throws `sessions.retain: unknown session` on bare unloaded
  *    `childId` while accepting structured `{ parentSessionId, childSessionId, mode }` (`BUG-540`).
  */
-// 负例留证 2026-12-05：若 `session-events.ts` 改读不存在的 `data.callId` 或 `company-session-pulse.ts` 去掉 `event.seq < state.inheritedEventCount` 守卫 ⇒ 真实 DSH SessionStore + SessionProjectionRegistry 产出的事件流使本契约集成用例立红；恢复后全绿。BUG-432 BUG-433 BUG-436 BUG-526 BUG-533 BUG-540
+// 负例留证 2026-12-05：若 `session-events.ts` 改读不存在的 `data.callId` 或 `company-session-pulse.ts` 去掉 `event.seq <
+// state.inheritedEventCount` 守卫 ⇒ 真实 DSH SessionStore + SessionProjectionRegistry 产出的事件流使本契约集成用例立红；恢复后全绿。
+// BUG-432 BUG-433 BUG-436 BUG-526 BUG-533 BUG-540
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -125,7 +127,7 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
       toolCallId: askId,
       isError: false,
       content: [{ type: 'text', text: JSON.stringify({ pending: true, question: 'Approve release scope?' }) }],
-    }) as ToolResultMessage
+    })
     const timedResultEvent = session.append('tool/result', {
       turn: 1,
       step: 1,
@@ -149,7 +151,7 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
       role: 'user',
       source: { kind: 'user-question-reply', callId: askId, outcome: 'answered' },
       content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['Yes'] }] }) }],
-    }) as UserMessage
+    })
     const replyEvent = session.append('user/message', replyMsg, { surfaceOp: 'append' })
     expect(questionReplyCallId(replyEvent.data)).toBe('call-ask-1')
     const upstreamSettled = foldUserQuestions(session.snapshotEvents())
@@ -186,7 +188,7 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
       toolCallId: delId,
       isError: false,
       content: [{ type: 'text', text: 'Feasibility complete' }],
-    }) as ToolResultMessage
+    })
     session.append('tool/result', {
       turn: 2,
       step: 1,
@@ -230,7 +232,7 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
   it('BUG-533 / BUG-540：真实契约桩拒绝解构调用 session.rename 与裸 childId retain', async () => {
     // BUG-533: unbound/destructured session.rename MUST throw TypeError
     const sessionStub = createThisSensitiveSession('sess-ws-1', 'Initial')
-    const detachedRename = sessionStub.rename
+    const detachedRename = Reflect.get(sessionStub, 'rename')
     await expect(detachedRename('Detached')).rejects.toThrow(TypeError)
     expect(sessionStub.title).toBe('Initial')
 
@@ -246,12 +248,12 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
       subagents: [{ id: 'sess-child-1', parentId: 'sess-lead-1', mode: 'one-shot' }],
     })
     expect(() => manager.retain('sess-child-1')).toThrow(/sessions\.retain: unknown session sess-child-1/)
-    expect(() => manager.openSession('sess-child-1')).toThrow(/sessions\.retain: unknown session sess-child-1/)
-    expect(() => manager.openSession({
+    expect(() =>{  manager.openSession('sess-child-1') }).toThrow(/sessions\.retain: unknown session sess-child-1/)
+    expect(() =>{  manager.openSession({
       parentSessionId: asSessionId('sess-lead-1'),
       childSessionId: asSessionId('sess-child-1'),
       mode: 'one-shot',
-    })).not.toThrow()
+    }) }).not.toThrow()
     expect(manager.openedTargets).toHaveLength(1)
   })
 

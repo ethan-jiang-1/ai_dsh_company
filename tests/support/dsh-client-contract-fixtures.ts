@@ -38,7 +38,7 @@ export function makeSessionSummary(
     ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
     ...(input.origin === undefined ? {} : { origin: input.origin }),
     ...(input.formatStatus === undefined ? {} : { formatStatus: input.formatStatus }),
-    ...(input.projectionValues === undefined ? {} : { projectionValues: input.projectionValues as NonNullable<SessionSummary['projectionValues']> }),
+    ...(input.projectionValues === undefined ? {} : { projectionValues: input.projectionValues }),
   }
 }
 

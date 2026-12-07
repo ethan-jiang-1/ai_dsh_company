@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { caseCounts, contentCases, contentWorld, contractInput } from '../support/content-worlds.mjs'
+import { caseCounts, contentCases, contentWorld, contractInput } from '../support/content-worlds.ts'
 import {
   CONTENT_VERSION,
   contentJsonProblems,
@@ -26,7 +26,7 @@ import {
  *
  * 这组卡不是八个补丁：同一份 content 合同被写了两遍（源树 gate + tarball checker），
  * 各自的洞不同。本 spec 钉的是**那份唯一实现**的判据；两处消费者（gate / shipped checker）
- * 的接线各有自己的 spec（`tests/checks/gates-negative.test.mjs` / `tests/repo/release/shipped-shape.spec.ts`）。
+ * 的接线各有自己的 spec（`tests/checks/gates-negative.test.ts` / `tests/repo/release/shipped-shape.spec.ts`）。
  */
 
 const dirs: string[] = []
@@ -67,17 +67,23 @@ describe('content manifest 的版本与双向对账（BUG-267）', () => {
     expect(missing.some(problem => problem.includes('version'))).toBe(true)
     const future = contentManifestProblems({ manifest: { ...ok, version: 2 }, files: ['AGENTS.md'], read: readOf(files), requiredFiles: [], requiredDirs: [] })
     expect(future.some(problem => problem.includes('version 必须是 1'))).toBe(true)
-    expect(contentManifestProblems({ manifest: ok, files: Object.keys(files), read: readOf(files), requiredFiles: [], requiredDirs: [] })).toEqual([])
+    expect(contentManifestProblems({
+      manifest: ok, files: Object.keys(files), read: readOf(files), requiredFiles: [], requiredDirs: [],
+    })).toEqual([])
   })
 
   it('inventory 重复项两处消费者同一结论（BUG-274）', () => {
     const duplicated = { ...ok, inventory: ['AGENTS.md', 'AGENTS.md', 'templates/prd.md'] }
-    const fromTarball = contentManifestProblems({ manifest: duplicated, files: Object.keys(files), read: readOf(files), requiredFiles: [], requiredDirs: [] })
+    const fromTarball = contentManifestProblems({
+      manifest: duplicated, files: Object.keys(files), read: readOf(files), requiredFiles: [], requiredDirs: [],
+    })
     expect(fromTarball.some(problem => problem.includes('inventory 重复'))).toBe(true)
     // gate 侧从盘枚举，checker 侧从条目枚举——同一棵树上结论必须逐字相同（BUG-274）。
     const { dir } = tree(files)
     const fromDisk = listContentFiles(dir)
-    const fromGate = contentManifestProblems({ manifest: duplicated, files: fromDisk.files, symlinks: fromDisk.symlinks, read: readOf(files), requiredFiles: [], requiredDirs: [] })
+    const fromGate = contentManifestProblems({
+      manifest: duplicated, files: fromDisk.files, symlinks: fromDisk.symlinks, read: readOf(files), requiredFiles: [], requiredDirs: [],
+    })
     expect(fromGate).toEqual(fromTarball)
   })
 

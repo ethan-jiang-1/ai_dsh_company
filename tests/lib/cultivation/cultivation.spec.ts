@@ -80,7 +80,7 @@ describe('inboxRows', () => {
     )
     expect(rows).toHaveLength(CULTIVATION_ROLES.length)
     const ceo = rows.find(row => row.role === 'ceo')!
-    expect(ceo!.count).toBe(4)
+    expect(ceo.count).toBe(4)
     expect(ceo.entries.map(entry => entry.name)).toEqual(['d.md', 'c.md', 'b.md'])
     expect(ceo.entries[0]!.title).toBe('最新复盘')
     expect(ceo.entries[1]!.title).toBe('结论：预算内。')
@@ -113,7 +113,7 @@ describe('inboxRows', () => {
     const ceo = rows.find(row => row.role === 'ceo')!
     const cfo = rows.find(row => row.role === 'cfo')!
     expect(ceo.reach).toBe('ok')
-    expect(ceo!.count).toBe(1)
+    expect(ceo.count).toBe(1)
     expect(cfo.reach).toBe('unreachable')
     expect(cfo.count).toBe(0)
     expect(cfo.entries).toHaveLength(0)
@@ -206,9 +206,9 @@ describe('培养记录：写读往返与坏形状', () => {
       'status: adopted',
       `verificationHistory: ${encodeURIComponent(JSON.stringify(tooManyEntries))}`,
     ].join('\n'))
-    expect(parseRecord('r-too-many', malformedHistoryText)).toMatchObject({
-      status: 'adopted', verificationHistory: [], verificationHistoryProblem: expect.any(String),
-    })
+    const tooManyParsed = parseRecord('r-too-many', malformedHistoryText)
+    expect(tooManyParsed).toMatchObject({ status: 'adopted', verificationHistory: [] })
+    expect(typeof tooManyParsed?.verificationHistoryProblem).toBe('string')
     const tooLongEvidence = [{ outcome: 'pass', evidence: 'x'.repeat(VERIFICATION_EVIDENCE_LIMIT + 1), at: '2026-10-29T10:00:00.000Z' }]
     const tooLongHistoryText = recordText(draft).replace('status: open', [
       'status: adopted',
@@ -323,9 +323,12 @@ describe('feedbackItems', () => {
   it('非 feedback 事件与坏形状一律跳过（wire 边界不信任）', () => {
     expect(feedbackItems([
       { type: 'turn/start', data: {} },
+      { type: 'feedback/message-put', data: null },
       { type: 'feedback/message-put', data: { item: { messageId: '', rating: 'positive', updatedAt: 1 } } },
       { type: 'feedback/message-put', data: { item: { messageId: 'x', rating: 'weird', updatedAt: 1 } } },
       { type: 'feedback/message-put', data: {} },
+      { type: 'feedback/message-delete', data: null },
+      { type: 'feedback/message-delete', data: { messageId: 123 } },
       null,
     ])).toEqual([])
   })
@@ -353,8 +356,15 @@ describe('recordInbox：自己提自己拒只进 mine（BUG-309）', () => {
 
   // 负例留证 2026-12-07：BUG-629 —— SUBMITTED_RECORD_ID_RE 使用 \\S+ 在全角 `（` 前不断开 ⇒ 中文回执整句被吞进 ID 致 justSaved 高亮失效红；收紧正则捕获组后绿。BUG-629
   it('BUG-629：extractSubmittedRecordId 从紧凑中文提交回执精确抽出记录 ID（不吞全角括号后缀）', async () => {
-    const { extractSubmittedRecordId } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts')
+    const { extractSubmittedRecordId, methodSkillProblem } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation-record.ts')
     expect(extractSubmittedRecordId('已提交培养记录 20261207-050214-ab12（纠正，待你采纳）。培养页可查收件箱。')).toBe('20261207-050214-ab12')
     expect(extractSubmittedRecordId('Submitted cultivation record 20261207-050214-cd34 (correction). Check Inbox.')).toBe('20261207-050214-cd34')
+    expect(methodSkillProblem('no-frontmatter', 'm1', 'exp')).toBe('frontmatter-shape')
+    expect(methodSkillProblem('---\nname: m1\nextra: x\ndescription: "exp"\n---\n', 'm1', 'exp')).toBe('frontmatter-shape')
+    const badVhRec = parseRecord(
+      'bad-vh',
+      `---\nno-colon-line\nbad-key: skip\nkind: correction\ntargetRole: ceo\nproposerRole: cfo\nproposerKind: human\nexpectation: ok\nverificationHistory: ${encodeURIComponent('[123]')}\n---\nbody`,
+    )
+    expect(badVhRec?.verificationHistoryProblem).toBe('corrupt')
   })
 })

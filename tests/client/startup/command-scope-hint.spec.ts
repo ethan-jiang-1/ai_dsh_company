@@ -21,7 +21,7 @@ const listFace = (blank: boolean | undefined) => ({
   getSnapshot: () => ({ byId: { 'session-1': blank === undefined ? undefined : { blank } } }),
 })
 
-const t = ((key: keyof typeof zh) => String(zh[key])) as never
+const t = ((key: keyof typeof zh) => zh[key]) as never
 
 const inputFace = (draft: string) => (sel: (s: { readonly draft: string }) => unknown) => sel({ draft })
 
@@ -32,7 +32,8 @@ const render = (blank: boolean | undefined, draft = '/req'): string => renderToS
   t,
 }))
 
-// 负例留证 2026-11-21：撤掉 CommandScopeHint 与槽注册后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 无法导入（组件不存在），真页面同期无该提示文本；接回后 3/3 绿、两态复核通过。BUG-290
+// 负例留证 2026-11-21：撤掉 CommandScopeHint 与槽注册后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 无法导入（组件不存在），真页面同期无该提示文本；
+// 接回后 3/3 绿、两态复核通过。BUG-290
 describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身）', () => {
   it('会话还没开始（blank=true）且草稿为空或普通自然语言 ⇒ 常态静默不渲染（零黑话打扰）', () => {
     expect(render(true, '')).toBe('')
@@ -89,7 +90,8 @@ describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身�
     }
   })
 
-  // 负例留证 2026-11-27：将 workshop-sessions.ts 的 notifyWorkshopListeners 改为空操作后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 红（BUG-400 用例期望 host.textContent 为 '' 实为提示文案）；还原后 7/7 绿。BUG-400
+  // 负例留证 2026-11-27：将 workshop-sessions.ts 的 notifyWorkshopListeners 改为空操作后 `vitest run
+  // tests/client/startup/command-scope-hint.spec.ts` 红（BUG-400 用例期望 host.textContent 为 '' 实为提示文案）；还原后 7/7 绿。BUG-400
   it('BUG-400：内嵌工坊会话登记/重复/幂等注销与 subscribeEmbeddedWorkshopSessions 实时更新 CommandScopeHint', async () => {
     const { act } = await import('react')
     const { createRoot } = await import('react-dom/client')
@@ -133,7 +135,8 @@ describe('composer 命令作用域提示（BUG-290 + 2026-12-04 仅敲 / 现身�
 describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR）', () => {
   // BUG-293 的教训：注册体用例此前只断言 id/order/sessionId，于是「组件本身能用」与「真实注入的面」
   // 两半各自绿、拼起来崩。判据必须**渲染 inject 的真实产物**。
-  // 负例留证 2026-11-22：把 inject 恢复成 list: undefined as never 后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 1 failed / 3 passed；接回真实 list 后 4/4 绿。BUG-293
+  // 负例留证 2026-11-22：把 inject 恢复成 list: undefined as never 后 `vitest run tests/client/startup/command-scope-hint.spec.ts` 1 failed /
+  // 3 passed；接回真实 list 后 4/4 绿。BUG-293
 // 负例留证 2026-12-04：CommandScopeHint 去掉 role="status" ⇒ 空白页键入 `/` 时读屏失去状态播报，BUG-441 用例红；还原后绿。BUG-441
   it('真实 SlotTestRuntime inject 产物经 SlotRenderer 渲染（BUG-293）：blank=true 出提示，blank=false 不出，且 dispose 零残留', async () => {
     const harness = await createCompanySlotRuntime('zh')
@@ -150,7 +153,7 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
 
       const handle = await harness.mountPlugin((ctx) => {
         ctx.inject(['slots'], (scoped) => {
-          registerCommandScopeHint(scoped as never, harness.sessions.list as never)
+          registerCommandScopeHint(scoped as never, harness.sessions.list)
         })
       })
 
@@ -176,7 +179,7 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
         })
       }
 
-      const view = harness.runtime.renderSlot('conversation.input.left', { useInput: useInputReactive } as never, { session: ref })
+      const view = harness.runtime.renderSlot('conversation.input.left', { useInput: useInputReactive }, { session: ref })
       // 空白态默认草稿为空：常态彻底隐身，不渲染任何黑话
       expect(view.container.textContent?.trim()).toBe('')
 
@@ -186,9 +189,9 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
       expect(view.container.querySelector('.wk-command-scope-hint')?.getAttribute('role')).toBe('status')
 
       // 活体切语 zh → en（locale: COMPANY_NS 响应式 t，不依赖静态 inject）
-      await act(async () => { harness.setLocale('en') })
+      await act(async () => { await harness.setLocale('en') })
       expect(view.container.textContent).toContain(en['command.scopeHint'])
-      await act(async () => { harness.setLocale('zh') })
+      await act(async () => { await harness.setLocale('zh') })
       expect(view.container.textContent).toContain(zh['command.scopeHint'])
 
       await act(async () => {

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 /** Wave W2 自定义协议资源（company-motion:// 与 company-role://）及按需右栏页签单测。 */
-// 负例留证 2026-11-28：MotionDossierTab 草稿按钮使用无框 ghost 且无文档图标、RoleProfileTab 近期动议复用定宽横向 flex .wk-row-name ⇒ `pnpm test tests/client/ux/company-resources.spec.ts` BUG-411 用例红；改用 outline + 文档图标及 .wk-role-motions 堆叠行后绿。BUG-411
+// 负例留证 2026-11-28：MotionDossierTab 草稿按钮使用无框 ghost 且无文档图标、
+// RoleProfileTab 近期动议复用定宽横向 flex .wk-row-name ⇒ `pnpm test tests/client/ux/company-resources.spec.ts` BUG-411 用例红；
+// 改用 outline + 文档图标及 .wk-role-motions 堆叠行后绿。BUG-411
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
@@ -387,7 +389,9 @@ describe('Wave W2 company resource URIs & views', () => {
         const ctrl = new AbortController()
         const frames: unknown[] = []
         for await (const frame of mounted.providers.get(COMPANY_MOTION_PROTOCOL)!.open(companyMotionAddress('s-1' as SessionId, slug), { signal: ctrl.signal })) frames.push(frame)
-        return frames[0] as { value: { dir: string; drafts: readonly unknown[]; finalPath: string | null; ledgered: boolean; participants: string } }
+        return frames[0] as {
+          value: { dir: string; drafts: readonly unknown[]; finalPath: string | null; ledgered: boolean; participants: string }
+        }
       }
       // 从台账（无前缀）打开：命中带前缀的成品目录与草稿。
       const fromLedger = await collectMotion('reconciliation-product')
@@ -509,7 +513,10 @@ describe('Wave W2 company resource URIs & views', () => {
       expect(tabDefList[1]?.title('bad')).toBe(zh['resource.role.title'])
 
       const roleBodyReg = harness.slotEntries('sidebar.right.pane.tab').find(r => r.options.key?.includes('role') ?? false)
-      const roleInjected = roleBodyReg?.inject?.() as { openMotion: (s: SessionId, slug: string) => void; openCultivation: (roleId?: string) => void }
+      const roleInjected = roleBodyReg?.inject?.() as {
+        openMotion: (s: SessionId, slug: string) => void
+        openCultivation: (roleId?: string) => void
+      }
       roleInjected.openMotion('s-1' as SessionId, 'flagship-m1')
       roleInjected.openCultivation('vp-eng')
       expect(openResource).toHaveBeenCalledWith(companyMotionAddress('s-1' as SessionId, 'flagship-m1'))
@@ -522,7 +529,7 @@ describe('Wave W2 company resource URIs & views', () => {
       const titleRegs = harness.slots.entries('sidebar.right.pane.tab.title')
       expect(titleRegs).toHaveLength(2)
       for (const reg of titleRegs) {
-        const Comp = reg.component as unknown as (p: Record<string, unknown>) => React.ReactNode
+        const Comp = reg.component as (p: Record<string, unknown>) => React.ReactNode
         const key = (reg.options as { key?: string }).key
         await act(async () => {
           root.render(createElement(Comp, {
@@ -575,7 +582,8 @@ describe('Wave W2 company resource URIs & views', () => {
     expect(await readers.listDrafts('s-1' as SessionId, 'ok', sig)).toEqual([{ name: 'mrd.md', path: 'ok/mrd.md' }])
     expect(await readers.listDrafts('s-1' as SessionId, 'bad', sig)).toEqual([])
 
-    // makeMotionCheckRunner invokes real Host /req /prd /delivery commands, trusts authoritative kind:'success'|'error', and fails closed on unmatched value:undefined
+    // makeMotionCheckRunner invokes real Host /req /prd /delivery commands, trusts authoritative kind:'success'|'error', and fails
+    // closed on unmatched value:undefined
     const checkRunner = makeMotionCheckRunner({
       execute: async (_sid, line) => {
         if (line === '/req check flagship-m1') {
@@ -678,7 +686,8 @@ describe('Wave W2 company resource URIs & views', () => {
       await fallbackMounted.harness.dispose()
     }
 
-    // Short-circuit: when drafts/ is non-empty, never fall back to root dir; empty dir derives from entry path or slug (never deliverables root!)
+    // Short-circuit: when drafts/ is non-empty, never fall back to root dir; empty dir derives from entry path or slug (never
+    // deliverables root!)
     const scDirs: string[] = []
     const scMounted = await mountCompanyResources({
       readCatalog: async () => ({
@@ -943,7 +952,8 @@ describe('Wave W2 company resource URIs & views', () => {
     }
   })
 
-  // 负例留证 2026-12-04：BUG-489 —— MotionDossierTab (keepMounted:true) 切换 address 不重置 checkState/runningCheck 且无代数守卫，旧请求回填污染新动议 ⇒ 本用例红；修复后绿。BUG-489
+  // 负例留证 2026-12-04：BUG-489 —— MotionDossierTab (keepMounted:true) 切换 address 不重置 checkState/runningCheck 且无代数守卫，旧请求回填污染新动议 ⇒ 本用例红；
+  // 修复后绿。BUG-489
   it('BUG-489：MotionDossierTab 切换动议 address 时重置运行态与历史结论，不把 A 的在途检查回填到 B', async () => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     const addrA = companyMotionAddress('s-1' as SessionId, 'motion-a')
@@ -1014,7 +1024,8 @@ describe('Wave W2 company resource URIs & views', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-04：BUG-522 —— RoleProfileTab 仅用 roleId.replace(/-/g, '') 匹配 participants 漏掉 VPE/VPS 缩写与中文名 ⇒ 本用例红；扩展 ROLE_COPY/ROLE_SHORT 别名集后绿。BUG-522
+  // 负例留证 2026-12-04：BUG-522 —— RoleProfileTab 仅用 roleId.replace(/-/g, '') 匹配 participants 漏掉 VPE/VPS 缩写与中文名 ⇒ 本用例红；
+  // 扩展 ROLE_COPY/ROLE_SHORT 别名集后绿。BUG-522
   it('BUG-522：company-role 匹配账本中的 VPE/VPS 缩写与中文角色名（不限于 vp-eng 连写）', async () => {
     const ledgerMd = [
       '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |',

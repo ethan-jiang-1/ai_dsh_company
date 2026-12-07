@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
-// 负例留证 2026-11-27：把 DagPanel ResizeObserver useEffect 依赖改回 [] 或改回写死 id="wk-arrow-wait" ⇒ 空态先挂后再加节点 observer 不触发且双面板 SVG marker ID 冲突（BUG-395）；还原后绿。BUG-395
-// 负例留证 2026-11-27：DelegationFlowPanel 直接渲染裸 preset/mode 且 delegation-tree labelOf 未剥离 session- 前缀 ⇒ 中文列表印出 ceo/subagent/continuable 与 session-xxx（BUG-397）；还原后绿。BUG-397
+// 负例留证 2026-11-27：把 DagPanel ResizeObserver useEffect 依赖改回 [] 或改回写死 id="wk-arrow-wait" ⇒ 空态先挂后再加节点 observer 不触发且双面板 SVG marker ID
+// 冲突（BUG-395）；还原后绿。BUG-395
+// 负例留证 2026-11-27：DelegationFlowPanel 直接渲染裸 preset/mode 且 delegation-tree labelOf 未剥离 session- 前缀 ⇒ 中文列表印出 ceo/subagent/continuable
+// 与 session-xxx（BUG-397）；还原后绿。BUG-397
 /**
  * DagPanel & DelegationFlowPanel 渲染结构、自适应缩放、无障碍与双语完整 keyless 回归。
  */
@@ -95,7 +97,7 @@ describe('DagPanel 画布自适应栏宽（2026-09-28 两轮试用反馈：右�
     expect(wrapTitle('短标题', 145)).toEqual(['短标题', null])
     const [line1, line2] = wrapTitle('T7 CFO 互审 VP-Sales 稿（报价区间 ↔ 毛利底线与签字线）', 145)
     expect(line2).not.toBeNull()
-    expect(line1!.length + line2!.length).toBeLessThan(40)
+    expect(line1.length + line2!.length).toBeLessThan(40)
     expect(wrapTitle('长', 1)[0]).toBe('长')
   })
 })
@@ -151,7 +153,7 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
       observe() { observed += 1 }
       disconnect() {}
       unobserve() {}
-    } as unknown as typeof ResizeObserver
+    }
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -367,7 +369,8 @@ describe('DelegationFlowPanel（只读树、BUG-337、BUG-397、BUG-418 键盘�
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-585 —— DelegationFlowPanel 未排除 node.mode === 'external' ⇒ 外部子代理仍被标为可点击按钮并触发 onInspectNode；本用例红；对 external 节点禁用点击并本地化标签后绿。
+  // 负例留证 2026-12-07：BUG-585 —— DelegationFlowPanel 未排除 node.mode === 'external' ⇒ 外部子代理仍被标为可点击按钮并触发 onInspectNode；本用例红；
+  // 对 external 节点禁用点击并本地化标签后绿。
   it('BUG-585：DelegationFlowPanel 对 mode=external 节点禁用推门点击并本地化外部代理标签', async () => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     const externalTree = buildDelegationTree({

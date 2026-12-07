@@ -39,7 +39,7 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
 1. **包内 3 个非 TS 文件**：
    - [packages/company-pack/scripts/prepack-check.mjs](../../../packages/company-pack/scripts/prepack-check.mjs)（43L）：`npm pack` / `npm publish` 生命周期 `prepack`/`prepublishOnly` 钩子，无 `tsx` 依赖保障 → **合法 Class A 永久例外**。
    - [packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs](../../../packages/company-pack/presets/_shared/skills/quality-loop/scripts/verdict-hash.mjs)（112L）：随 skill 分发进任意工作区，脱离仓库依赖与构建链由裸 `node` 执行 → **合法 Class C 永久例外**。
-   - [packages/company-pack/src/lib/docs/markdown-shape-core.js](../../../packages/company-pack/src/lib/docs/markdown-shape-core.js)（478L）：仅因当年门禁为 `.mjs` 而保留 `.js`，迫使 [`tsconfig.host.json`](../../../packages/company-pack/tsconfig.host.json) 与 [`tsconfig.client.json`](../../../packages/company-pack/tsconfig.client.json) 留着 `"allowJs": true` → **过渡债务（卡 1 转 `.ts` 并关闭 `allowJs`）**。
+   - 原 [markdown-shape-core.ts](../../../packages/company-pack/src/lib/docs/markdown-shape-core.ts)（478L，卡 1 已由 `.js` 转 `.ts`）：原仅因当年门禁为 `.mjs` 而保留 `.js`，迫使 [`tsconfig.host.json`](../../../packages/company-pack/tsconfig.host.json) 与 [`tsconfig.client.json`](../../../packages/company-pack/tsconfig.client.json) 留着 `"allowJs": true` → **卡 1 已转 `.ts` 并关闭 `allowJs`**。
 2. **`packages/company-pack/src/` Top 10 体量文件**：
    `client/ui/styles.ts`（**3,374L**）· `client/ux/company-hq.tsx`（**2,032L**）· `client/locales.ts`（1,642L）· `client/ux/company-resources.tsx`（**1,509L**）· `host/cultivation/cultivation.ts`（1,248L）· `host/delegation/company-session-pulse.ts`（953L）· `client/index.ts`（936L）· `client/tabs/live-matter-desk.tsx`（835L）· `lib/docs/requirements-check.ts`（777L）· `client/ux/board-decision-card.tsx`（761L）。
 
@@ -104,7 +104,7 @@ intent: 基于 2026-12-07 一手实盘干跑全面审计 ai_dsh_company 语言�
 
 1. **Vitest 配置与 19 份 `tests/checks/*.test.mjs`**：
    - [`vitest.config.ts`](../../../vitest.config.ts) 当前使用 `pool: 'threads'`（上游因 Node 24 CJS lexer 并发崩溃全量切 `pool: 'forks'` + `--no-webstorage` + `standardDecoratorPlugin()`）、`include` 仅写 `['tests/**/*.spec.ts']` 漏掉 `.spec.tsx`。
-   - 仅余的 **`19` 份 `tests/checks/*.test.mjs` + `3` 份 `tests/support/*.mjs`**（跑在 [`tools/repo/run-check-tests.mjs`](../../../tools/repo/run-check-tests.mjs) 上）：扫描证实 `17/19` 用标准 `node:assert/strict`、`0` 份用 `mock.*`、仅 `1` 份用 `t.test`，但 **`9/19` 份包含 `node:child_process`**。
+   - 仅余的 **`19` 份 `tests/checks/*.test.mjs` + `3` 份 `tests/support/*.mjs`**（原 run-check-tests 跑器上，卡 1 已退役）：扫描证实 `17/19` 用标准 `node:assert/strict`、`0` 份用 `mock.*`、仅 `1` 份用 `t.test`，但 **`9/19` 份包含 `node:child_process`**。
    - **硬暗坑**：[`tests/repo/structure/layering.spec.ts`](../../../tests/repo/structure/layering.spec.ts) 严格禁止 `tests/**/*.spec.ts` 出现 `node:child_process`（守护 `pnpm test` 秒级 keyless）。因此 `tests/checks/*.test.ts` **绝不能并入 `vitest.config.ts` 的 `include`**，而必须建立独立 `vitest.checks.config.ts` 承接 `pnpm test:checks`——既统一到 Vitest 4 + TS，又保持 0 秒污染 `pnpm test`！
 2. **249 `.mjs` + 2 `.js` 维护脚本体量是 BizSim（109 份）的 2.3 倍**：
    - 分布：`checks/` 134 `.mjs`（20,909L）、`tools/` 104 `.mjs` + 2 `.js`（21,211L）、`probes/` 11 `.mjs`（4,183L）。

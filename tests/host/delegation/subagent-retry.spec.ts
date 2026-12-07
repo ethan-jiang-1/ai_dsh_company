@@ -211,7 +211,7 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
     controller.abort(new Error('parent cancelled'))
     const result = await Promise.race([
       pending,
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('hung')), 1000)),
+      new Promise<never>((_, reject) => setTimeout(() =>{  reject(new Error('hung')) }, 1000)),
     ])
     expect(result).toMatchObject({ attempts: 1, childIds: ['child-1'], stopReason: 'aborted', exhausted: false })
     expect(h.interrupts).toHaveLength(1)
@@ -278,7 +278,8 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
     expect(tool.output?.render?.({}, crashRes)).toHaveLength(1)
   })
 
-  // 负例留证 2026-12-04：BUG-501 —— subagent-retry 每轮未重置 last 且 startActivation 提前 attempt += 1 ⇒ 第 2 次抛错返回第 1 次 interrupted/stale output 且 attempts=2 > childIds.length=1，红；清零 last + 成功后计次后绿。
+  // 负例留证 2026-12-04：BUG-501 —— subagent-retry 每轮未重置 last 且 startActivation 提前 attempt += 1 ⇒ 第 2 次抛错返回第 1 次 interrupted/stale
+  // output 且 attempts=2 > childIds.length=1，红；清零 last + 成功后计次后绿。
   it('BUG-501：第 2 次重试抛非取消异常不泄漏第 1 次 output/stopReason，且未建 child 时不虚增 attempts', async () => {
     const h = await harness({
       preset: 'vp-eng',

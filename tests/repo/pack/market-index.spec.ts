@@ -4,16 +4,46 @@ import { describe, expect, it } from 'vitest'
 import { buildMarketIndex, repositoryWebUrl, stablePublishTimestamp, unpublishedVersionInIndex, updateStagedMarketIndex } from '../../../tools/lib/release/market-index.mjs'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
+interface MarketPluginDoc {
+  readonly name: string
+  readonly title?: Readonly<Record<string, string | undefined>>
+  readonly description?: Readonly<Record<string, string | undefined>>
+  readonly author?: string
+  readonly homepage?: string
+  readonly repository?: { readonly url?: string; readonly directory?: string }
+  readonly metadata: { readonly keywords?: readonly string[]; readonly category?: string }
+  readonly versions: ReadonlyArray<{ readonly version: string; readonly engines: { readonly dsh?: string } }>
+  readonly icon?: string
+}
+interface MarketIndexDoc {
+  readonly plugins: readonly MarketPluginDoc[]
+}
+type PackManifestDoc = Record<string, unknown> & {
+  readonly name: string
+  readonly version: string
+  readonly author?: string
+  readonly homepage?: string
+  readonly keywords?: string[]
+  readonly engines?: { readonly dsh?: string }
+}
+interface LocaleDoc {
+  readonly meta: { readonly title: string; readonly description: string }
+}
+
 const PACK = join(ROOT, 'packages/company-pack')
-const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
-const locales = Object.fromEntries(['en', 'zh'].map(lang => [lang, JSON.parse(readFileSync(join(PACK, 'locale', `${lang}.json`), 'utf8'))]))
+const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as PackManifestDoc
+const locales = Object.fromEntries(
+  (['en', 'zh'] as const).map(lang => [lang, JSON.parse(readFileSync(join(PACK, 'locale', `${lang}.json`), 'utf8')) as LocaleDoc]),
+) as Record<'en' | 'zh', LocaleDoc>
 
 describe('插件市场 index（format 1）', () => {
   it('manifest → 条目：DSH 真校验器接受，展示字段与 manifest/locale 对齐', async () => {
     const index = buildMarketIndex({ manifest, locales, publishTimestamp: 1_790_000_000 })
-    const { parseMarketIndex } = await import('../../../vendor/dsh/packages/util/plugin-market-index/lib/index.js')
+    const { parseMarketIndex } = await import('../../../vendor/dsh/packages/util/plugin-market-index/lib/index.js') as {
+      parseMarketIndex: (doc: unknown, url: string) => MarketIndexDoc
+    }
     const parsed = parseMarketIndex(index, 'https://example.invalid/index.json')
-    const plugin = parsed.plugins[0]
+    const plugin = parsed.plugins[0]!
     expect(plugin.name).toBe(manifest.name)
     expect(plugin.title?.en).toBe(locales.en.meta.title)
     expect(plugin.title?.zh).toBe(locales.zh.meta.title)
@@ -24,25 +54,36 @@ describe('插件市场 index（format 1）', () => {
     expect(plugin.repository?.directory).toBe('packages/company-pack')
     expect(plugin.metadata.keywords).toEqual(manifest.keywords)
     expect(plugin.versions[0]?.version).toBe(manifest.version)
-    expect(plugin.versions[0]?.engines.dsh).toBe(manifest.engines.dsh)
+    expect(plugin.versions[0]?.engines.dsh).toBe(manifest.engines?.dsh)
   })
 
   it('仓库根 market-index.json 与包版本一致，且被 DSH 校验器接受', async () => {
-    const tracked = JSON.parse(readFileSync(join(ROOT, 'market-index.json'), 'utf8'))
-    const { parseMarketIndex } = await import('../../../vendor/dsh/packages/util/plugin-market-index/lib/index.js')
+    const tracked: unknown = JSON.parse(readFileSync(join(ROOT, 'market-index.json'), 'utf8'))
+    const { parseMarketIndex } = await import('../../../vendor/dsh/packages/util/plugin-market-index/lib/index.js') as {
+      parseMarketIndex: (doc: unknown, url: string) => MarketIndexDoc
+    }
     const parsed = parseMarketIndex(tracked, 'https://example.invalid/market-index.json')
-    const plugin = parsed.plugins.find((item: { name: string }) => item.name === manifest.name)
+    const plugin = parsed.plugins.find(item => item.name === manifest.name)
     expect(plugin, 'tracked index 缺本包条目').toBeDefined()
-    expect(plugin?.versions.some((version: { version: string }) => version.version === manifest.version), 'tracked index 版本落后于 package.json（先跑 node tools/release/market-index.mjs --prepare）').toBe(true)
+    expect(
+      plugin?.versions.some(version => version.version === manifest.version),
+      'tracked index 版本落后于 package.json（先跑 node tools/release/market-index.mjs --prepare）',
+    ).toBe(true)
     expect(plugin?.icon?.startsWith('data:image/svg+xml;base64,'), 'tracked index 图标应内联，单文件可托管').toBe(true)
     expect(plugin?.metadata.category).toBe('company')
   })
 
   it('同版本重复生成保持发布时间不变（tracked index 不被"生成时刻"弄脏）', () => {
-    const existing = buildMarketIndex({ manifest, locales, publishTimestamp: 1_700_000_000, icon: 'data:image/svg+xml;base64,AA==' })
-    expect(stablePublishTimestamp({ existingIndex: existing, name: manifest.name, version: manifest.version, now: 1_800_000_000 })).toBe(1_700_000_000)
+    const existing = buildMarketIndex({ manifest, locales, publishTimestamp: 1_700_000_000, icon: 'data:image/svg+xml;base64,AA==' }) as Record<string, unknown>
+    expect(
+      stablePublishTimestamp({ existingIndex: existing, name: manifest.name, version: manifest.version, now: 1_800_000_000 }),
+    ).toBe(1_700_000_000)
     expect(stablePublishTimestamp({ existingIndex: existing, name: manifest.name, version: '9.9.9', now: 1_800_000_000 })).toBe(1_800_000_000)
-    expect(stablePublishTimestamp({ existingIndex: existing, name: manifest.name, version: manifest.version, now: 1_800_000_000, refresh: true })).toBe(1_800_000_000)
+    expect(
+      stablePublishTimestamp({
+        existingIndex: existing, name: manifest.name, version: manifest.version, now: 1_800_000_000, refresh: true,
+      }),
+    ).toBe(1_800_000_000)
   })
 
   it('仓库网页 URL 去 git+ / .git，不把 clone URL 原样塞给市场', () => {
@@ -51,7 +92,7 @@ describe('插件市场 index（format 1）', () => {
   })
 
   it('托管前检查：served index 仍列 staged 未发布版本时命中该版本', () => {
-    const index = buildMarketIndex({ manifest, locales, publishTimestamp: 1_790_000_000 })
+    const index = buildMarketIndex({ manifest, locales, publishTimestamp: 1_790_000_000 }) as Record<string, unknown>
     expect(unpublishedVersionInIndex({ index, staged: { version: manifest.version, requiresPublish: true } })).toBe(manifest.version)
     expect(unpublishedVersionInIndex({ index, staged: { version: manifest.version, requiresPublish: false } })).toBeUndefined()
     expect(unpublishedVersionInIndex({ index, staged: undefined as never })).toBeUndefined()
@@ -86,13 +127,13 @@ describe('插件市场 index（format 1）', () => {
 
 describe('locale 与 tracked market index 的六角色描述', () => {
   it('不含 Five/五个角色，含 CMO；tracked index 与 locale 同源', () => {
-    const tracked = JSON.parse(readFileSync(join(ROOT, 'market-index.json'), 'utf8'))
-    const plugin = tracked.plugins.find((item: { name: string }) => item.name === manifest.name)
-    for (const lang of ['en', 'zh']) {
+    const tracked = JSON.parse(readFileSync(join(ROOT, 'market-index.json'), 'utf8')) as MarketIndexDoc
+    const plugin = tracked.plugins.find(item => item.name === manifest.name)!
+    for (const lang of ['en', 'zh'] as const) {
       const description = locales[lang].meta.description
       expect(description).not.toMatch(/Five role|五个角色/)
       expect(description).toContain('CMO')
-      expect(plugin.description[lang]).toBe(description)
+      expect(plugin.description?.[lang]).toBe(description)
     }
   })
 })

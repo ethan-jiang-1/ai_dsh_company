@@ -49,9 +49,9 @@ export function parseDeliveryMode(text: string | undefined): string {
 /** 解析 `delivery-rules.json` 文本；非法 JSON/非对象返回 null。 */
 export function parseDeliveryRulesJson(rulesText: string): DeliveryRules | null {
   try {
-    const parsed = JSON.parse(rulesText) as unknown
+    const parsed: unknown = JSON.parse(rulesText)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
-    return parsed as DeliveryRules
+    return parsed
   } catch {
     return null
   }

@@ -28,7 +28,7 @@ describe('delegation-policy：共享委派政策（P2 单一政策家）', () =>
     expect(skill, 'core 必须指向注入的 channel section').toContain('company:delegation-')
     expect(skill, '通道细节不该回 core（由 section 注入）').not.toMatch(/subagent_fork|spawn_teammate|subagent_retry/)
     expect(skill, 'core 不该复述引擎细节（schema/spill）').not.toMatch(/UNSUPPORTED_SCHEMA|maxResultChars|spill/)
-    expect([...skill].length, '共享 skill 超过 pruner 8192 字符阈值').toBeLessThan(8192)
+    expect(Array.from(skill).length, '共享 skill 超过 pruner 8192 字符阈值').toBeLessThan(8192)
   })
 
   it('六个 full role 都挂 delegation 共享根，并在 persona 点名先加载', () => {

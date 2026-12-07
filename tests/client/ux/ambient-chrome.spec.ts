@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 // 负例留证 2026-11-27：MotionCommandDock / HeroMotionOptions 去掉 isEmbeddedWorkshopSession 抑制 ⇒ HQ 内嵌培养工坊渲染顶层动议指挥带与 Hero 胶囊（BUG-393）；还原后绿。BUG-393
-// 负例留证 2026-11-27：HeroMotionOptions / MotionCommandDock 无条件 inputActions.setDraft 覆盖已有草稿 ⇒ 未发用户输入被静默抹掉（BUG-398）；先读 useInput draft 保留非空用户输入后绿。BUG-398
-// 负例留证 2026-11-27：ComposerStatusPill 缺失 embedded 守卫或 HeroMotionOptions 缺失 readCompanyRole 守卫 ⇒ 工坊露出底部胶囊且普通非公司会话曝光公司模板（BUG-400）；补守卫与订阅后绿。BUG-400
-// 负例留证 2026-11-27：HeaderAttentionUtility / ComposerStatusPill 只绑定活体 registry 而非 merged observable ⇒ 刷新后有历史待批时仍报待办 0 / 就绪（BUG-404）；接入合并源后绿。BUG-404
+// 负例留证 2026-11-27：HeroMotionOptions / MotionCommandDock 无条件 inputActions.setDraft 覆盖已有草稿 ⇒ 未发用户输入被静默抹掉（BUG-398）；
+// 先读 useInput draft 保留非空用户输入后绿。BUG-398
+// 负例留证 2026-11-27：ComposerStatusPill 缺失 embedded 守卫或 HeroMotionOptions 缺失 readCompanyRole 守卫 ⇒ 工坊露出底部胶囊且普通非公司会话曝光公司模板（BUG-400）；
+// 补守卫与订阅后绿。BUG-400
+// 负例留证 2026-11-27：HeaderAttentionUtility / ComposerStatusPill 只绑定活体 registry 而非 merged observable ⇒ 刷新后有历史待批时仍报待办 0 / 就绪（BUG-404）；
+// 接入合并源后绿。BUG-404
 /** Wave S1：全局 Toast、页头/侧栏角标、Hero 速启、动议指挥带与脚手栏组件测试。 */
 import { act, createElement, Fragment, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -26,8 +29,8 @@ import {
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const makeT = (dict: Record<string, string>): CompanyT =>
-  ((key: CompanyKey, params?: Record<string, unknown>) => {
-    const template = dict[key] ?? String(key)
+  ((key: CompanyKey, params?: Record<string, string | number>) => {
+    const template = dict[key] ?? key
     return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
   }) as CompanyT
 
@@ -57,7 +60,7 @@ function mountDom(node: ReactNode) {
   mounted.push({ root, container })
   return {
     container,
-    rerender(next: ReactNode) {
+    rerender: (next: ReactNode) => {
       act(() => { root.render(next) })
     },
   }
@@ -94,6 +97,23 @@ describe('CompanyToastOverlay · .set() 状态源与全局通知', () => {
       t: makeT(zh),
     })))
     expect(document.querySelector('[data-company-toast-host]')).toBeNull()
+
+    vi.useFakeTimers()
+    try {
+      act(() => {
+        source.notify('Auto fade toast', { holdMs: 50, actions: [{ label: 'Undo', onClick: () => {} }] })
+      })
+      rerender(createElement(CompanyToastOverlay, toastProps({
+        useToastState: useHookFrom(source.store),
+        dismiss: source.dismiss,
+        t: makeT(zh),
+      })))
+      expect(source.store.getSnapshot()?.text).toBe('Auto fade toast')
+      act(() => { vi.advanceTimersByTime(1_100) })
+      expect(source.store.getSnapshot()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -208,9 +228,16 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
 
     // Ordinary non-company, blank, and normal casual CEO sessions hide MotionCommandDock; 0-pending hides HeaderAttentionUtility
     done()
-    const useSessionsOther = <S>(sel: (v: { projectionsBySession: Record<string, undefined>; byId?: Record<string, { blank?: boolean }> }) => S) =>
+    const useSessionsOther = <S>(
+      sel: (v: { projectionsBySession: Record<string, undefined>; byId?: Record<string, { blank?: boolean }> }) => S,
+    ) =>
       sel({ projectionsBySession: {}, byId: {} })
-    const useSessionsBlank = <S>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }>; byId: Record<string, { blank: boolean }> }) => S) =>
+    const useSessionsBlank = <S>(
+      sel: (v: {
+        projectionsBySession: Record<string, { values: Record<string, unknown> }>
+        byId: Record<string, { blank: boolean }>
+      }) => S,
+    ) =>
       sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } }, byId: { s1: { blank: true } } })
     rerender(createElement(
       Fragment,
@@ -223,6 +250,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
       createElement(MotionCommandDock, dockProps({ sessionId: 's-casual', inputActions: { setDraft }, useSessions: useSessionsCasualCeo, useAttentionItems: useHookFrom(obs), openTab, onRunPreDeliveryCheck, t: tEn })),
       createElement(ComposerStatusPill, statusPillProps({ sessionId: 's2', useSessions: useSessionsOther, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
       createElement(ComposerStatusPill, statusPillProps({ sessionId: 's1', useSessions: useSessionsCompany, useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
+      createElement(HeaderAttentionUtility, headerProps({ sessionId: 's1', useAttentionItems: useHookFrom(obs), openTab, t: tEn })),
     ))
     expect(container.querySelector('[data-company-header-attention]')).toBeNull()
     expect(container.querySelector('[data-company-motion-dock]')).toBeNull()
@@ -372,6 +400,15 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     act(() => { checkItem.click() })
     expect(fallbackOpenTab).toHaveBeenCalledWith('company-deliverables')
     expect(swapDraft).not.toHaveBeenCalled()
+
+    act(() => { (cfoBox.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
+    const boardItem = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(zh['dock.action.board'])) as HTMLElement
+    act(() => { boardItem.click() })
+    expect(fallbackOpenTab).toHaveBeenCalledWith('company-board')
+
+    act(() => { (cfoBox.querySelector('[data-company-checks-menu]') as HTMLButtonElement).click() })
+    const attnItem = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes('1')) as HTMLElement | undefined
+    if (attnItem !== undefined) act(() => { attnItem.click() })
 
     // Fallback branch when non-company session passed to MotionCommandDock
     const { container: fallbackBox } = mountDom(createElement(

@@ -128,7 +128,8 @@ describe('parseSignoffReason · 结构化回读（zh + en + 兜底）', () => {
     expect(parseSignoffReason(multiline).metric).toBeUndefined()
   })
 
-  // 负例留证 2026-12-07：BUG-626 —— 无 detail 但 summary 末尾带括号（如 `（毛利率 22%）`）或 line 自带冒号时 parseSignoffReason 误剥末尾括号进折叠区并劈裂 line 红；结构化保真编码后绿。BUG-626
+  // 负例留证 2026-12-07：BUG-626 —— 无 detail 但 summary 末尾带括号（如 `（毛利率 22%）`）或 line 自带冒号时 parseSignoffReason 误剥末尾括号进折叠区并劈裂 line 红；
+  // 结构化保真编码后绿。BUG-626
   it('BUG-626：无 detail 但 summary 末尾带括号及 line 含冒号时往返零丢失、不被剥进折叠详情', () => {
     const en = (_zh: string, text: string): string => text
     const zhParensNoDetail = signoffReason({

@@ -1,6 +1,7 @@
 // 状态：常驻
-// 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format / backlog-liveness / vendor-pin）及 notes-supersession 判据后；
-//         `pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`。
+// 何时跑：改七个高风险门禁（naming-contract / company-root-carriers / fix-evidence / notes-tree / notes-format /
+//         backlog-liveness / vendor-pin）及 notes-supersession 判据后；`pnpm test:checks` 与 `node checks/lanes/generative.e2e.mjs`。
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/gate-mutation.test.ts`
 // 这是**分支级定向 mutation**：逐条阉割门禁的核心拒绝分支（或浅克隆跳过分支），坏夹具必须当场漏过（或浅克隆分支翻转）；
 // 证明夹具真正踩在该条规则上，而不是靠别的分支顺带变红。
 import { spawnSync } from 'node:child_process'
@@ -8,8 +9,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 import * as naming from '../../checks/gates/naming-contract.mjs'
 import * as carrier from '../../checks/gates/company-root-carriers.mjs'
 import * as fixEvidence from '../../checks/gates/fix-evidence.mjs'
@@ -24,33 +25,53 @@ const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const GATES = join(ROOT_DIR, 'checks/gates')
 const CHECKS_LIB = join(ROOT_DIR, 'checks/lib')
 
-function rewriteMutantSource(source, dir, baseName) {
+interface GateContext {
+  readonly root: string
+  readonly ok: (line: string) => void
+  readonly fail: (name: string, detail: string) => void
+  readonly [key: string]: unknown
+}
+
+interface GateModule {
+  readonly run: (ctx: GateContext) => void
+  readonly backlogLivenessProblems?: (backlogRoot: string) => string[]
+}
+
+function rewriteMutantSource(source: string, dir: string, baseName: string): string {
   const originalUrl = JSON.stringify(pathToFileURL(join(dir, `${baseName}.mjs`)).href)
   return source
     .replace(
-      /((?:import|export)\s+(?:[^'"]*?\s+from\s+)?|import\s*\(\s*)(['"])(\.\.?\/[^'"]+)\2/g,
-      (_full, prefix, quote, relSpec) => `${prefix}${quote}${pathToFileURL(resolve(dir, relSpec)).href}${quote}`,
+      /((?:import|export)\s+(?:[^'"]*?\s+from\s+|type\s+[^'"]*?\s+from\s+)?|import\s*\(\s*)(['"])(\.\.?\/[^'"]+)\2/g,
+      (_full, prefix: string, quote: string, relSpec: string) =>
+        `${prefix}${quote}${pathToFileURL(resolve(dir, relSpec)).href}${quote}`,
     )
     .replaceAll('import.meta.url', originalUrl)
 }
 
 const MUTANT_CACHE = join(ROOT_DIR, 'node_modules/.cache/gate-mutations')
 
-async function mutantInDir(dir, baseName, from, to) {
+async function mutantInDir(
+  dir: string,
+  baseName: string,
+  from: string,
+  to: string,
+): Promise<{ readonly mod: GateModule; readonly cleanup: () => void }> {
   const source = readFileSync(join(dir, `${baseName}.mjs`), 'utf8')
   assert.ok(source.includes(from), `${baseName} 的 mutation 锚点不在了——先同步本测试`)
   mkdirSync(MUTANT_CACHE, { recursive: true })
   const tempDir = mkdtempSync(join(MUTANT_CACHE, `${baseName}-`))
   const path = join(tempDir, `${baseName}.mjs`)
   writeFileSync(path, rewriteMutantSource(source.replace(from, to), dir, baseName))
-  const mod = await import(`${pathToFileURL(path).href}?v=${String(Date.now())}`)
-  return { mod, cleanup: () => rmSync(tempDir, { recursive: true, force: true }) }
+  const mod = await import(/* @vite-ignore */ `${pathToFileURL(path).href}?v=${String(Date.now())}`) as GateModule
+  return { mod, cleanup: () => { rmSync(tempDir, { recursive: true, force: true }) } }
 }
 
-const mutant = (gate, from, to) => mutantInDir(GATES, gate, from, to)
-const libMutant = (name, from, to) => mutantInDir(CHECKS_LIB, name, from, to)
+const mutant = (gate: string, from: string, to: string): Promise<{ readonly mod: GateModule; readonly cleanup: () => void }> =>
+  mutantInDir(GATES, gate, from, to)
+const libMutant = (name: string, from: string, to: string): Promise<{ readonly mod: GateModule; readonly cleanup: () => void }> =>
+  mutantInDir(CHECKS_LIB, name, from, to)
 
-function fixture(files, dirs = []) {
+function fixture(files: Record<string, string>, dirs: readonly string[] = []): string {
   const root = mkdtempSync(join(tmpdir(), 'gate-mutation-'))
   for (const dir of dirs) mkdirSync(join(root, dir), { recursive: true })
   for (const [rel, body] of Object.entries(files)) {
@@ -60,15 +81,28 @@ function fixture(files, dirs = []) {
   return root
 }
 
-function invoke(mod, root, extra = {}) {
-  const problems = []
+function invoke(
+  mod: GateModule,
+  root: string,
+  extra: Record<string, unknown> = {},
+): { readonly problems: string[]; readonly okLine: string } {
+  const problems: string[] = []
   let okLine = ''
-  mod.run({ root, ...extra, ok: line => { okLine = line }, fail: (_name, detail) => problems.push(detail) })
+  mod.run({
+    root,
+    ...extra,
+    ok: (line: string) => { okLine = line },
+    fail: (_name: string, detail: string) => problems.push(detail),
+  })
   return { problems, okLine }
 }
 
-function initGitRepo(root, files, commitDate = '2026-11-14T10:00:00Z') {
-  const runGit = (args, env = {}) => {
+function initGitRepo(
+  root: string,
+  files: Record<string, string>,
+  commitDate = '2026-11-14T10:00:00Z',
+): { readonly sha: string; readonly runGit: (args: readonly string[], env?: Record<string, string>) => string } {
+  const runGit = (args: readonly string[], env: Record<string, string> = {}): string => {
     const res = spawnSync('git', args, {
       cwd: root,
       encoding: 'utf8',
@@ -97,13 +131,13 @@ function initGitRepo(root, files, commitDate = '2026-11-14T10:00:00Z') {
   return { sha, runGit }
 }
 
-function minimalBacklogFiles(extraFiles = {}) {
+function minimalBacklogFiles(extraFiles: Record<string, string> = {}): Record<string, string> {
   const pools = [
     '', '_archive', 'issues', 'bugs', 'research', 'methods',
     '_archive/settled_issues', '_archive/suspended_issues',
     '_archive/fixed_bugs', '_archive/suspended_bugs', '_archive/research', '_archive/legacy',
   ]
-  const files = {}
+  const files: Record<string, string> = {}
   for (const p of pools) {
     files[p ? `_backlog/${p}/README.md` : '_backlog/README.md'] = '# idx\n'
   }
@@ -112,7 +146,7 @@ function minimalBacklogFiles(extraFiles = {}) {
 
 // ── 1. naming-contract（3 分支）──────────────────────────────────────────────
 
-test('naming-contract：删「tests/checks 必须 .test.mjs」→ 坏夹具漏过', async () => {
+test('naming-contract：删「tests/checks 必须 .test.ts」→ 坏夹具漏过', async () => {
   const root = fixture({
     'checks/lanes/ok.e2e.mjs': '',
     'tests/checks/bad.mjs': '',
@@ -120,42 +154,77 @@ test('naming-contract：删「tests/checks 必须 .test.mjs」→ 坏夹具漏�
     'checks/gates/ok.mjs': '',
     'probes/team/ok-probe.mjs': '',
   }, ['checks/lanes', 'checks/audit', 'checks/gates', 'tests/checks', 'probes'])
-  const mutated = await mutant('naming-contract',
-    "if (!entry.name.endsWith('.test.mjs')) failWith(join(checksDir, entry.name), '期望 .test.mjs（门禁自身）')",
-    "if (false) failWith(join(checksDir, entry.name), '期望 .test.mjs（门禁自身）')")
+  const mutated = await mutant(
+    'naming-contract',
+    "if (!entry.name.endsWith('.test.ts')) failWith(join(checksDir, entry.name), '期望 .test.ts（门禁自身）')",
+    "if (false) failWith(join(checksDir, entry.name), '期望 .test.ts（门禁自身）')",
+  )
   try {
     assert.match(invoke(naming, root).problems.join(), /bad\.mjs/)
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
-test('naming-contract：删「probes 必须 -probe.mjs」与「禁词表」→ 各自坏夹具漏过', async () => {
+test('naming-contract：删「probes 必须 -probe.{mjs,ts}」与「禁词表」与「零新增 .mjs 白名单」→ 各自坏夹具漏过', async () => {
   const rootProbe = fixture({
     'checks/lanes/ok.e2e.mjs': '',
     'checks/audit/ok-audit.mjs': '',
     'checks/gates/ok.mjs': '',
     'probes/team/bad-e2e.mjs': '',
   }, ['checks/lanes', 'checks/audit', 'checks/gates', 'probes'])
-  const mutProbe = await mutant('naming-contract',
-    "if (!path.endsWith('-probe.mjs')) failWith(path, '期望 -probe.mjs（fixture 入口只允许 <域>/<fixture>/index.mjs）')",
-    'if (false) failWith(path, "")')
+  const mutProbe = await mutant(
+    'naming-contract',
+    "if (!/-probe\\.(?:mjs|ts)$/.test(path)) failWith(path, '期望 -probe.{mjs,ts}（fixture 入口只允许 <域>/<fixture>/index.{mjs,ts}）')",
+    'if (false) failWith(path, "")',
+  )
   try {
     assert.match(invoke(naming, rootProbe).problems.join(), /bad-e2e\.mjs/)
     assert.deepEqual(invoke(mutProbe.mod, rootProbe).problems, [])
-  } finally { mutProbe.cleanup(); rmSync(rootProbe, { recursive: true, force: true }) }
+  } finally {
+    mutProbe.cleanup()
+    rmSync(rootProbe, { recursive: true, force: true })
+  }
 
   const rootBanned = fixture({
     'checks/lanes/golden-case.e2e.mjs': '',
     'checks/audit/ok-audit.mjs': '',
     'checks/gates/ok.mjs': '',
   }, ['checks/lanes', 'checks/audit', 'checks/gates', 'probes'])
-  const mutBanned = await mutant('naming-contract',
+  const mutBanned = await mutant(
+    'naming-contract',
     'if (hit) failWith(path, `文件名含禁用词 ${hit}（改用准确的词，如 expected）`)',
-    'if (false) failWith(path, "")')
+    'if (false) failWith(path, "")',
+  )
   try {
     assert.match(invoke(naming, rootBanned).problems.join(), /含禁用词 golden/)
     assert.deepEqual(invoke(mutBanned.mod, rootBanned).problems, [])
-  } finally { mutBanned.cleanup(); rmSync(rootBanned, { recursive: true, force: true }) }
+  } finally {
+    mutBanned.cleanup()
+    rmSync(rootBanned, { recursive: true, force: true })
+  }
+
+  const rootJs = fixture({
+    'checks/lanes/ok.e2e.ts': '',
+    'checks/audit/ok-audit.ts': '',
+    'checks/gates/ok.ts': '',
+    'tools/new-bad.mjs': '',
+    'checks/gates/lib/js-mjs-allowlist.json': JSON.stringify({ permanent: [], transitional: [] }),
+  }, ['checks/lanes', 'checks/audit', 'checks/gates', 'probes'])
+  const mutJs = await mutant(
+    'naming-contract',
+    'problems.push(`${rel} → 禁止新增未登记 .mjs/.js（请改用 .ts/.tsx）`)',
+    '',
+  )
+  try {
+    assert.match(invoke(naming, rootJs).problems.join(), /禁止新增未登记 \.mjs\/\.js/)
+    assert.deepEqual(invoke(mutJs.mod, rootJs).problems, [])
+  } finally {
+    mutJs.cleanup()
+    rmSync(rootJs, { recursive: true, force: true })
+  }
 })
 
 // ── 2. company-root-carriers（3 分支）────────────────────────────────────────
@@ -169,7 +238,10 @@ test('company-root-carriers：删「未登记写入口」→ 未登记 writer �
     const extra = { carriers: [], exempt: [], knownGap: [], markdownPrimitives: [], tooling: [] }
     assert.match(invoke(carrier, root, extra).problems.join(), /未登记的公司盘写入口/)
     assert.deepEqual(invoke(mutated.mod, root, extra).problems, [])
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('company-root-carriers：删「禁裸节切分正则」与「SKILL.md YAML 头校验」→ 坏门禁与坏技能漏过', async () => {
@@ -177,40 +249,55 @@ test('company-root-carriers：删「禁裸节切分正则」与「SKILL.md YAML 
     'packages/company-pack/src/host/noop.ts': 'export const x = 1\n',
     'checks/gates/raw-split.mjs': 'export const h = /^##\\s+(.+)$/m\n',
   })
-  const mutRaw = await mutant('company-root-carriers',
+  const mutRaw = await mutant(
+    'company-root-carriers',
     'else if (RAW_HEADING_SPLIT_RE.test(pattern) || RAW_HEADING_ANYWHERE_RE.test(pattern)) {',
-    'else if (false) {')
+    'else if (false) {',
+  )
   try {
     const extra = { carriers: [], exempt: [], knownGap: [], markdownPrimitives: [], tooling: [] }
     assert.match(invoke(carrier, rootRaw, extra).problems.join(), /禁止手写裸 Markdown 节切分正则/)
     assert.deepEqual(invoke(mutRaw.mod, rootRaw, extra).problems, [])
-  } finally { mutRaw.cleanup(); rmSync(rootRaw, { recursive: true, force: true }) }
+  } finally {
+    mutRaw.cleanup()
+    rmSync(rootRaw, { recursive: true, force: true })
+  }
 
   const rootStr = fixture({
     'packages/company-pack/src/host/noop.ts': 'export const x = 1\n',
-    'checks/gates/str-split.mjs': 'export const f = line => line.startsWith(\'## 节\') || line.split(\'\\n## 尾\')\n',
+    'checks/gates/str-split.mjs': "export const f = line => line.startsWith('## 节') || line.split('\\n## 尾')\n",
   })
-  const mutStr = await mutant('company-root-carriers',
+  const mutStr = await mutant(
+    'company-root-carriers',
     'else if (prefix !== undefined && RAW_HEADING_STRING_RE.test(prefix)) {',
-    'else if (false) {')
+    'else if (false) {',
+  )
   try {
     const extra = { carriers: [], exempt: [], knownGap: [], markdownPrimitives: [], tooling: [] }
     assert.match(invoke(carrier, rootStr, extra).problems.join(), /禁止手写裸 Markdown 节判据/)
     assert.deepEqual(invoke(mutStr.mod, rootStr, extra).problems, [])
-  } finally { mutStr.cleanup(); rmSync(rootStr, { recursive: true, force: true }) }
+  } finally {
+    mutStr.cleanup()
+    rmSync(rootStr, { recursive: true, force: true })
+  }
 
   const rootSkill = fixture({
     'packages/company-pack/src/host/noop.ts': 'export const x = 1\n',
     '.agents/skills/broken/SKILL.md': '---\nname: broken\ndescription: unquoted: colon: error\n---\n# broken\n',
   })
-  const mutSkill = await mutant('company-root-carriers',
+  const mutSkill = await mutant(
+    'company-root-carriers',
     'if (!parsed.present || parsed.error !== undefined) {',
-    'if (false) {')
+    'if (false) {',
+  )
   try {
     const extra = { carriers: [], exempt: [], knownGap: [], markdownPrimitives: [], tooling: [] }
     assert.match(invoke(carrier, rootSkill, extra).problems.join(), /SKILL\.md YAML frontmatter 不可解析/)
     assert.deepEqual(invoke(mutSkill.mod, rootSkill, extra).problems, [])
-  } finally { mutSkill.cleanup(); rmSync(rootSkill, { recursive: true, force: true }) }
+  } finally {
+    mutSkill.cleanup()
+    rmSync(rootSkill, { recursive: true, force: true })
+  }
 })
 
 test('company-root-carriers：删「工具盘 .dsh-company 未登记」→ 未登记 tooling 漏过（B2）', async () => {
@@ -218,14 +305,19 @@ test('company-root-carriers：删「工具盘 .dsh-company 未登记」→ 未�
     'packages/company-pack/src/host/noop.ts': 'export const x = 1\n',
     'tools/lib/scaffold.mjs': ["mkdirSync(join(ws, '.dsh-company/kb'), { recursive: true })", ''].join('\n'),
   }, ['tools/lib'])
-  const mutTooling = await mutant('company-root-carriers',
+  const mutTooling = await mutant(
+    'company-root-carriers',
     'if (pos === undefined) continue',
-    'if (pos !== undefined) continue')
+    'if (pos !== undefined) continue',
+  )
   try {
     const extra = { carriers: [], exempt: [], knownGap: [], markdownPrimitives: [], tooling: [] }
     assert.match(invoke(carrier, root, extra).problems.join(), /tools\/lib\/scaffold\.mjs:1 → 禁止手写裸 \.dsh-company 路径拼接/)
     assert.deepEqual(invoke(mutTooling.mod, root, extra).problems, [])
-  } finally { mutTooling.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutTooling.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 // ── 3. fix-evidence（5 分支：缺节 / 空操作命令 / 围栏假字段 / 提交改动面对账 / 浅克隆跳过）──
@@ -234,13 +326,18 @@ test('fix-evidence：删「缺修复证据」→ 缺节卡漏过', async () => {
   const root = fixture({
     '_backlog/_archive/fixed_bugs/BUG-900-fixture.md': ['---', 'status: 已修', 'opened: 2026-11-14', '---', '', '# BUG-900'].join('\n'),
   })
-  const mutated = await mutant('fix-evidence',
-    "state.problems.push(`${rel} 缺「## 修复证据」（已修卡必须给改动面/红/绿/提交——翻状态 + git mv 不算修复）`)\n    return",
-    'return')
+  const mutated = await mutant(
+    'fix-evidence',
+    'state.problems.push(`${rel} 缺「## 修复证据」（已修卡必须给改动面/红/绿/提交——翻状态 + git mv 不算修复）`)\n    return',
+    'return',
+  )
   try {
     assert.match(invoke(fixEvidence, root).problems.join(), /缺「## 修复证据」/)
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('fix-evidence：删「sh -c 内联脚本拒绝」与「围栏假字段隔离」→ 伪命令与围栏假字段漏过', async () => {
@@ -258,13 +355,18 @@ test('fix-evidence：删「sh -c 内联脚本拒绝」与「围栏假字段隔�
     '- 绿：`sh -c false`',
     `- 提交：commit ${sha}`,
   ].join('\n'))
-  const mutCmd = await mutant('fix-evidence',
+  const mutCmd = await mutant(
+    'fix-evidence',
     "if (tokens.includes('-c')) return 'sh -c 是内联脚本，不算可复跑证据（写成脚本文件）'",
-    'if (tokens.includes("-c")) return undefined')
+    'if (tokens.includes("-c")) return undefined',
+  )
   try {
     assert.match(invoke(fixEvidence, rootCmd).problems.join(), /sh -c 是内联脚本/)
     assert.deepEqual(invoke(mutCmd.mod, rootCmd).problems, [])
-  } finally { mutCmd.cleanup(); rmSync(rootCmd, { recursive: true, force: true }) }
+  } finally {
+    mutCmd.cleanup()
+    rmSync(rootCmd, { recursive: true, force: true })
+  }
 
   // 围栏假字段：真节正文为空，四行证据全躲在代码块示例里
   const rootFence = mkdtempSync(join(tmpdir(), 'gate-mut-fix-fence-'))
@@ -283,13 +385,18 @@ test('fix-evidence：删「sh -c 内联脚本拒绝」与「围栏假字段隔�
     `- 提交：commit ${repoFence.sha}`,
     '```',
   ].join('\n'))
-  const mutFence = await mutant('fix-evidence',
+  const mutFence = await mutant(
+    'fix-evidence',
     'return sectionStructuralText(text, heading)',
-    'return text')
+    'return text',
+  )
   try {
     assert.match(invoke(fixEvidence, rootFence).problems.join(), /缺反引号路径/)
     assert.deepEqual(invoke(mutFence.mod, rootFence).problems, [])
-  } finally { mutFence.cleanup(); rmSync(rootFence, { recursive: true, force: true }) }
+  } finally {
+    mutFence.cleanup()
+    rmSync(rootFence, { recursive: true, force: true })
+  }
 })
 
 test('fix-evidence：删「提交改动面交集对账」与「浅克隆跳过分支」→ 假改动面漏过 / 浅克隆误判不存在', async () => {
@@ -307,13 +414,18 @@ test('fix-evidence：删「提交改动面交集对账」与「浅克隆跳过�
     '- 绿：`pnpm test`',
     `- 提交：commit ${sha}`,
   ].join('\n'))
-  const mutDiff = await mutant('fix-evidence',
+  const mutDiff = await mutant(
+    'fix-evidence',
     'if (surfaces.length > 0 && !hit) {',
-    'if (false) {')
+    'if (false) {',
+  )
   try {
     assert.match(invoke(fixEvidence, rootDiff).problems.join(), /没有改到改动面里的任何路径/)
     assert.deepEqual(invoke(mutDiff.mod, rootDiff).problems, [])
-  } finally { mutDiff.cleanup(); rmSync(rootDiff, { recursive: true, force: true }) }
+  } finally {
+    mutDiff.cleanup()
+    rmSync(rootDiff, { recursive: true, force: true })
+  }
 
   // 浅克隆分支：写入 .git/shallow 使 `git rev-parse --is-shallow-repository` 为 true，且卡引用不可达的古老提交
   const rootShallow = mkdtempSync(join(tmpdir(), 'gate-mut-fix-shallow-'))
@@ -332,21 +444,26 @@ test('fix-evidence：删「提交改动面交集对账」与「浅克隆跳过�
     '- 绿：`pnpm test`',
     '- 提交：commit 11111111',
   ].join('\n'))
-  const mutShallow = await mutant('fix-evidence',
+  const mutShallow = await mutant(
+    'fix-evidence',
     "if (git(root, ['rev-parse', '--is-shallow-repository']) === 'true') { state.shallowSkipped += 1; return }",
-    'if (false) { state.shallowSkipped += 1; return }')
+    'if (false) { state.shallowSkipped += 1; return }',
+  )
   try {
     const origRes = invoke(fixEvidence, rootShallow)
     assert.deepEqual(origRes.problems, [])
     assert.match(origRes.okLine, /1 张跳过提交解析/)
     assert.match(invoke(mutShallow.mod, rootShallow).problems.join(), /提交 11111111 不存在/)
-  } finally { mutShallow.cleanup(); rmSync(rootShallow, { recursive: true, force: true }) }
+  } finally {
+    mutShallow.cleanup()
+    rmSync(rootShallow, { recursive: true, force: true })
+  }
 })
 
 // ── 4. notes-tree / notes-format（各 1 分支：闭集漏过 / 备选必载漏过）─────────────
 
 /** 一棵满足 notes-tree 门牌要求的最小树。 */
-const NOTES_CARRIER_FILES = {
+const NOTES_CARRIER_FILES: Record<string, string> = {
   'notes/README.md': '# notes\n',
   'notes/AGENTS.md': '# gate\n',
   'notes/proposed/AGENTS.md': '# gate\n',
@@ -360,28 +477,39 @@ test('notes-tree：删「未知 lifecycle 目录」判据 → zz 目录漏过', 
     ...NOTES_CARRIER_FILES,
     'notes/implemented/process/2026-11-30-x.md': '# Agent Note: x\n\nStatus: implemented\n\n## 问题\n\nx\n',
   }, ['notes/zz-lifecycle'])
-  const mutated = await mutant('notes-tree',
+  const mutated = await mutant(
+    'notes-tree',
     'problems.push(...errors)',
-    '/* mutated: structure errors dropped */')
+    '/* mutated: structure errors dropped */',
+  )
   try {
     assert.match(invoke(notesTree, root).problems.join(), /未知 lifecycle 目录/)
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('notes-format：删「备选必载」判据 → 无备选 Note 漏过', async () => {
   const root = fixture({
     ...NOTES_CARRIER_FILES,
     'notes/implemented/process/2026-12-01-no-alternatives.md':
-      '# Agent Note: x\n\nStatus: implemented\n\n> Owns: `notes/README.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n## 问题\n\nx\n\n## 决定\n\nx\n\n## 后果\n\nx\n',
+      '# Agent Note: x\n\nStatus: implemented\n\n> Owns: `notes/README.md`\n> Pin: 无 — 测试\n> Supersedes: 无\n\n'
+      + '## 问题\n\nx\n\n## 决定\n\nx\n\n## 后果\n\nx\n',
   })
-  const mutated = await mutant('notes-format',
+  const mutated = await mutant(
+    'notes-format',
     'if (!hasAlternatives && !hasGrandfather) push(',
-    'if (false) push(')
+    'if (false) push(',
+  )
   try {
     assert.match(invoke(notesFormat, root).problems.join(), /缺 `## 备选方案`/)
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('notes-format：删「Status 与目录同轴」判据 → 状态错位漏过', async () => {
@@ -390,13 +518,18 @@ test('notes-format：删「Status 与目录同轴」判据 → 状态错位漏�
     'notes/implemented/process/2026-12-01-wrong-status.md':
       '# Agent Note: x\n\nStatus: proposed\n\n## 问题\n\nx\n\n## 决定\n\nx\n\n## 备选方案\n\nx\n\n## 后果\n\nx\n',
   })
-  const mutated = await mutant('notes-format',
+  const mutated = await mutant(
+    'notes-format',
     "if (grammar !== undefined && !grammar.test(lines[2] ?? '')) {",
-    'if (false) {')
+    'if (false) {',
+  )
   try {
     assert.match(invoke(notesFormat, root).problems.join(), /第 3 行必须匹配 implemented/)
     assert.ok(!invoke(mutated.mod, root).problems.join().includes('第 3 行必须匹配 implemented'))
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 // ── 5. notes-archive-seal（1 分支：状态行与目录同轴漏过）─────────────────────────
@@ -409,13 +542,18 @@ test('notes-archive-seal：删「Status 必须是 implemented」→ 状态错位
   })
   const sealed = invoke(notesArchiveSeal, root).problems.join()
   assert.match(sealed, /第 3 行必须是/)
-  const mutated = await mutant('notes-archive-seal',
+  const mutated = await mutant(
+    'notes-archive-seal',
     "if (lines[2] !== 'Status: implemented') {",
-    'if (false) {')
+    'if (false) {',
+  )
   try {
     const after = invoke(mutated.mod, root).problems.join()
     assert.ok(!after.includes('第 3 行必须是'), after)
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 // ── 6. backlog-liveness（2 分支：验收标准可执行标记 / 归档 note 去向真实文件锚点）──
@@ -437,13 +575,19 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     '_backlog/issues/README.md': '# issues\n- [x](2026-11-14-no-exec.md)\n',
     '_backlog/issues/2026-11-14-no-exec.md': cardNoExec,
   }))
-  const mutExec = await libMutant('backlog-liveness',
+  const mutExec = await libMutant(
+    'backlog-liveness',
     "else if (String(data.opened ?? '') >= '2026-11-14' && !EXECUTABLE.test(acceptance))",
-    'else if (false)')
+    'else if (false)',
+  )
   try {
     assert.match(backlogLivenessProblems(join(rootExec, '_backlog')).join(), /没有可执行标记/)
+    assert.ok(mutExec.mod.backlogLivenessProblems)
     assert.deepEqual(mutExec.mod.backlogLivenessProblems(join(rootExec, '_backlog')), [])
-  } finally { mutExec.cleanup(); rmSync(rootExec, { recursive: true, force: true }) }
+  } finally {
+    mutExec.cleanup()
+    rmSync(rootExec, { recursive: true, force: true })
+  }
 
   const cardSelfLink = [
     '---', 'status: 已结', 'opened: 2026-11-14', '---', '',
@@ -455,13 +599,19 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     '_backlog/_archive/README.md': '# archive\n- [s](settled_issues/2026-11-14-self.md)\n',
     '_backlog/_archive/settled_issues/2026-11-14-self.md': cardSelfLink,
   }), ['notes/implemented'])
-  const mutSelf = await libMutant('backlog-liveness',
+  const mutSelf = await libMutant(
+    'backlog-liveness',
     'if (noteTargets.length === 0)',
-    'if (false)')
+    'if (false)',
+  )
   try {
     assert.match(backlogLivenessProblems(join(rootSelf, '_backlog')).join(), /未解析到 notes\/ 下的真实文件/)
+    assert.ok(mutSelf.mod.backlogLivenessProblems)
     assert.deepEqual(mutSelf.mod.backlogLivenessProblems(join(rootSelf, '_backlog')), [])
-  } finally { mutSelf.cleanup(); rmSync(rootSelf, { recursive: true, force: true }) }
+  } finally {
+    mutSelf.cleanup()
+    rmSync(rootSelf, { recursive: true, force: true })
+  }
 
   // 2026-11-22：fixed_bugs 收 `已结`（撤回/非缺陷卡）必须与卡头结论词同时在场。
   //   阉割这道锚 → 没有撤回结论的已结卡也能住已修区（= 逃 fix-evidence）且本门不报。
@@ -474,13 +624,19 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     '_backlog/_archive/README.md': '# archive\n- [r](fixed_bugs/BUG-900-retracted.md)\n',
     '_backlog/_archive/fixed_bugs/BUG-900-retracted.md': cardNoVerdict,
   }))
-  const mutVerdict = await libMutant('backlog-liveness',
+  const mutVerdict = await libMutant(
+    'backlog-liveness',
     "if (pool === '_archive/fixed_bugs' && data.status === '已结' && !/撤回|非缺陷/.test(headText(text)))",
-    'if (false)')
+    'if (false)',
+  )
   try {
     assert.match(backlogLivenessProblems(join(rootNoVerdict, '_backlog')).join(), /必须在卡头写明「撤回」或「非缺陷」/)
+    assert.ok(mutVerdict.mod.backlogLivenessProblems)
     assert.deepEqual(mutVerdict.mod.backlogLivenessProblems(join(rootNoVerdict, '_backlog')), [])
-  } finally { mutVerdict.cleanup(); rmSync(rootNoVerdict, { recursive: true, force: true }) }
+  } finally {
+    mutVerdict.cleanup()
+    rmSync(rootNoVerdict, { recursive: true, force: true })
+  }
 
   const cardBadRejected = [
     '---', 'status: 已结', 'opened: 2026-12-04', '---', '',
@@ -492,13 +648,22 @@ test('backlog-liveness：删「待落地可执行标记」与「归档去向=not
     '_backlog/_archive/README.md': '# archive\n- [r](settled_issues/2026-12-04-bad-rejected.md)\n',
     '_backlog/_archive/settled_issues/2026-12-04-bad-rejected.md': cardBadRejected,
   }), ['notes/rejected/architecture'])
-  const mutRejected = await libMutant('backlog-liveness',
+  const mutRejected = await libMutant(
+    'backlog-liveness',
     'if (rejectedTargets.length === 0) {',
-    'if (false) {')
+    'if (false) {',
+  )
   try {
-    assert.match(backlogLivenessProblems(join(rootBadRejected, '_backlog')).join(), /未解析到 notes\/rejected\/<class>\/YYYY-MM-DD-<slug>\.md 真实文件/)
+    assert.match(
+      backlogLivenessProblems(join(rootBadRejected, '_backlog')).join(),
+      /未解析到 notes\/rejected\/<class>\/YYYY-MM-DD-<slug>\.md 真实文件/,
+    )
+    assert.ok(mutRejected.mod.backlogLivenessProblems)
     assert.deepEqual(mutRejected.mod.backlogLivenessProblems(join(rootBadRejected, '_backlog')), [])
-  } finally { mutRejected.cleanup(); rmSync(rootBadRejected, { recursive: true, force: true }) }
+  } finally {
+    mutRejected.cleanup()
+    rmSync(rootBadRejected, { recursive: true, force: true })
+  }
 })
 
 // ── 7. keyless-lane 零命中防假绿（真实子进程退出码断言）────────────────────────
@@ -521,13 +686,18 @@ test('notes-supersession：删「rejectedOrphansDocs」判据 → 零活 docs �
     'notes/rejected/architecture/2026-12-04-orphan.md': '# Agent Note: orphan\n\nStatus: rejected — nope\n\n## 问题\n\nx\n',
     'docs/index.md': '[ok](../notes/implemented/process/2026-12-01-ok.md)\n',
   })
-  const mutated = await mutant('notes-supersession',
+  const mutated = await mutant(
+    'notes-supersession',
     '...summary.rejectedOrphansDocs.map(orphan => `${orphan} 孤儿 rejected Note（零活 docs/ 入链——请把该否决件挂回所属 docs/contracts/*.md 或顶层文档，或重启核销后删除）`),',
-    '/* mutated: rejected orphan check dropped */')
+    '/* mutated: rejected orphan check dropped */',
+  )
   try {
     assert.match(invoke(notesSupersession, root).problems.join(), /孤儿 rejected Note/)
     assert.deepEqual(invoke(mutated.mod, root).problems, [])
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 // ── 9. vendor-pin（vendor-charter 入口链接拒绝分支）──────────────────────────────
@@ -535,7 +705,8 @@ test('notes-supersession：删「rejectedOrphansDocs」判据 → 零活 docs �
 test('vendor-pin：删「未声明 vendor/dsh 铁律或未链接 policy §P0」判据 → 删掉 P0 入口链漏过', async () => {
   const root = fixture({
     '.gitmodules': '[submodule "vendor/dsh"]\n\turl = https://github.com/deepseek-ai/deepseek-harness\n',
-    '.githooks/pre-commit': '#!/bin/sh\nvendor/dsh\nDSH_ALLOW_VENDOR_PIN_BUMP\nexpectedSha\nstatus --porcelain\nunset GIT_DIR GIT_INDEX_FILE\n',
+    '.githooks/pre-commit':
+      '#!/bin/sh\nvendor/dsh\nDSH_ALLOW_VENDOR_PIN_BUMP\nexpectedSha\nstatus --porcelain\nunset GIT_DIR GIT_INDEX_FILE\n',
     'docs/policy.md': '## P0 绝对铁律\nvendor/dsh 人类 sync-dsh.mjs\n',
     'tools/repo/sync-dsh.mjs': 'PIN_CHANNEL_PATTERN.test(pin) assertProcessReview(review,\n',
     'AGENTS.md': '# broken\n',
@@ -546,11 +717,16 @@ test('vendor-pin：删「未声明 vendor/dsh 铁律或未链接 policy §P0」�
     '.agents/skills/close-out-definition/SKILL.md': 'vendor/dsh [p](../../../docs/policy.md#p0-x)\n',
   })
   spawnSync('chmod', ['+x', join(root, '.githooks/pre-commit')])
-  const mutated = await mutant('vendor-pin',
+  const mutated = await mutant(
+    'vendor-pin',
     "if (!text.includes('vendor/dsh') || !P0_LINK.test(text)) {\n      problems.push(`${rel} 未声明 vendor/dsh 铁律或未链接 policy §P0`)\n    }",
-    '/* mutated: entry P0 link check dropped */')
+    '/* mutated: entry P0 link check dropped */',
+  )
   try {
     assert.match(invoke(vendorPin, root).problems.join(), /AGENTS\.md 未声明 vendor\/dsh 铁律或未链接 policy §P0/)
     assert.ok(!invoke(mutated.mod, root).problems.some(p => p.includes('未链接 policy §P0')))
-  } finally { mutated.cleanup(); rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    mutated.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
 })

@@ -40,6 +40,13 @@ export interface CompanySessionGuardOptions {
  * Wrap a session-scoped company slot component so non-company (`standard`) sessions automatically
  * render `null` without duplicating preset lookup boilerplate in every slot component (`BUG-439`).
  */
+function slotComponentLabel(component: {
+  readonly displayName?: string | undefined
+  readonly name?: string | undefined
+}): string {
+  return component.displayName ?? component.name ?? 'Slot'
+}
+
 export function withCompanySessionGuard<P extends CompanyGuardedSlotProps>(
   Component: ComponentType<P>,
   options: CompanySessionGuardOptions = {},
@@ -58,7 +65,7 @@ export function withCompanySessionGuard<P extends CompanyGuardedSlotProps>(
     }
     return createElement(Component, props)
   }
-  GuardedCompanySlot.displayName = `CompanySessionGuarded(${Component.displayName ?? Component.name ?? 'Slot'})`
+  GuardedCompanySlot.displayName = `CompanySessionGuarded(${slotComponentLabel(Component)})`
   return GuardedCompanySlot
 }
 

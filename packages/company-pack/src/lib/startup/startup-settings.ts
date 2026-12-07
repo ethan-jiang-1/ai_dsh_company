@@ -136,7 +136,7 @@ export const EMPTY_STARTUP_OPTIONS: StartupOptions = Object.freeze({
   deliveryModes: [],
   wikiCheck: EMPTY_WIKI_CHECK,
   wikiTemplate: null,
-}) as StartupOptions
+})
 
 /** 面板一行（纯数据；文案由组件按 `t` 取）。 */
 export interface StartupRow {

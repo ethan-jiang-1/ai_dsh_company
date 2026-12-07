@@ -1,12 +1,12 @@
 // 状态：常驻
 // 何时跑：改 `checks/gates/notes-format.mjs` 的判据后；`pnpm test:checks`。
-// 跑法：`node tests/checks/notes-format.test.mjs`
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/notes-format.test.ts`
 //
 // 为什么：格式是机器语法（对齐 vendor verify-agent-note-format.ts）。2026-11-30 迁移前实测
 //   157 篇 implemented 里 136 篇状态行带日期（D34 自己明禁），门禁只查前缀所以全绿——
 //   这里把每条语法钉成临时树负例，判据改动时先红。
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 import {
   ALTERNATIVES_GRANDFATHER,
   FORMAT_ADOPTED,
@@ -16,12 +16,25 @@ import {
 /** 合法三边：目标都在真仓里存在（门禁按 cwd 解析）。 */
 const VALID_EDGES = '> Owns: `notes/README.md`\n> Pin: `notes-format`\n> Supersedes: 无'
 
-/**
- * 造一篇 Note 全文。
- * @param {{ lifecycle?: string, date?: string, status?: string, body?: string, edges?: string }} [options] 参数。
- * @returns {{ file: string, text: string, date: string, lifecycle: string, root: string }} Note 记录。
- */
-function makeNote(options = {}) {
+interface NoteOptions {
+  readonly lifecycle?: string
+  readonly date?: string
+  readonly status?: string
+  readonly body?: string
+  readonly edges?: string
+}
+
+interface NoteRecord {
+  readonly file: string
+  text: string
+  readonly date: string
+  readonly lifecycle: string
+  readonly root: string
+  readonly ownsOwners?: Map<string, string[]>
+}
+
+/** 造一篇 Note 全文。 */
+function makeNote(options: NoteOptions = {}): NoteRecord {
   const lifecycle = options.lifecycle ?? 'implemented'
   const date = options.date ?? FORMAT_ADOPTED
   const status = options.status ?? (lifecycle === 'rejected' ? 'rejected — 方案被否' : lifecycle)
@@ -30,9 +43,10 @@ function makeNote(options = {}) {
   return { file: `notes/${lifecycle}/process/${date}-test-note.md`, text, date, lifecycle, root: process.cwd() }
 }
 
-const FULL_IMPLEMENTED = '## 问题\n\n动机。\n\n## 决定\n\n已交付的事实。\n\n## 备选方案\n\n**另一个方案**：为什么输。\n\n## 后果\n\n代价与收益。\n'
-const problemsOf = note => noteFormatProblems(note)
-const hasProblem = (note, needle) => problemsOf(note).some(problem => problem.includes(needle))
+const FULL_IMPLEMENTED = '## 问题\n\n动机。\n\n## 决定\n\n已交付的事实。\n\n'
+  + '## 备选方案\n\n**另一个方案**：为什么输。\n\n## 后果\n\n代价与收益。\n'
+const problemsOf = (note: NoteRecord): string[] => noteFormatProblems(note)
+const hasProblem = (note: NoteRecord, needle: string): boolean => problemsOf(note).some(problem => problem.includes(needle))
 
 test('完整 implemented 骨架（新写日期）零问题', () => {
   assert.deepEqual(problemsOf(makeNote({ body: FULL_IMPLEMENTED })), [])
@@ -50,7 +64,11 @@ test('Status 与目录不同轴红', () => {
 })
 
 test('rejected 必须带一行原因', () => {
-  const note = makeNote({ lifecycle: 'rejected', body: '## 问题\n\nx\n\n## 提案\n\nx\n\n## 备选方案\n\nx\n', status: 'rejected' })
+  const note = makeNote({
+    lifecycle: 'rejected',
+    body: '## 问题\n\nx\n\n## 提案\n\nx\n\n## 备选方案\n\nx\n',
+    status: 'rejected',
+  })
   assert.ok(hasProblem(note, '必须匹配 rejected 的状态语法'))
 })
 
@@ -92,7 +110,9 @@ test('缺 `## 备选方案` 红；迁移前可用精确注释代替', () => {
 test('新旧同时出现 / 新写日期带注释 → 红', () => {
   const both = makeNote({ body: `${FULL_IMPLEMENTED}\n${ALTERNATIVES_GRANDFATHER}\n` })
   assert.ok(hasProblem(both, '删掉注释'))
-  const fresh = makeNote({ body: `${FULL_IMPLEMENTED.replace('## 备选方案\n\n**另一个方案**：为什么输。\n\n', '')}\n${ALTERNATIVES_GRANDFATHER}\n` })
+  const fresh = makeNote({
+    body: `${FULL_IMPLEMENTED.replace('## 备选方案\n\n**另一个方案**：为什么输。\n\n', '')}\n${ALTERNATIVES_GRANDFATHER}\n`,
+  })
   assert.ok(hasProblem(fresh, '只对早于'))
 })
 
@@ -110,7 +130,9 @@ test('proposed 骨架齐全 → 零问题', () => {
 test('rejected 保留提案期标题不红，但缺 提案/备选 红', () => {
   const body = '## 问题\n\nx\n\n## 提案\n\nx\n\n## 验收标准\n\nx\n'
   const note = makeNote({ lifecycle: 'rejected', body, status: 'rejected — 原因' })
-  assert.deepEqual(problemsOf(note), ['notes/rejected/process/2026-12-01-test-note.md — 缺 `## 备选方案`（迁移前的存量确实无法复盘时，用精确注释代替）'])
+  assert.deepEqual(noteFormatProblems(note), [
+    'notes/rejected/process/2026-12-01-test-note.md — 缺 `## 备选方案`（迁移前的存量确实无法复盘时，用精确注释代替）',
+  ])
 })
 
 test('`## 验证` 指针节：全部 implemented 带收据即红（退日期切片）', () => {
@@ -123,7 +145,7 @@ test('`## 验证` 指针节：全部 implemented 带收据即红（退日期切�
     ['`×N` 计数', '## 验证\n\n`fix-evidence ×24` 张卡。\n'],
     ['`ALL PASS`/`N PASS`', '## 验证\n\n`pnpm verify` ALL PASS。\n'],
     ['commit SHA', '## 验证\n\n提交 85e6fec9。\n'],
-  ]) {
+  ] as const) {
     assert.ok(hasProblem(makeNote({ body: `${FULL_IMPLEMENTED}${text}` }), `收据不是指针（${needle}`), needle)
   }
   // 计数按**行**不按信号：同一行命中多类信号只报一次（去噪），所以这行收据报「共 1 处」
@@ -189,7 +211,10 @@ test('Supersedes 必须指向存在的 Note、部分 <path> 或 无', () => {
   assert.ok(hasProblem(makeNote({ body: FULL_IMPLEMENTED, edges: bad }), '`> Supersedes:`'))
   const notNote = VALID_EDGES.replace('> Supersedes: 无', '> Supersedes: `notes/README.md`')
   assert.ok(hasProblem(makeNote({ body: FULL_IMPLEMENTED, edges: notNote }), '`> Supersedes:`'))
-  const partial = VALID_EDGES.replace('> Supersedes: 无', '> Supersedes: `部分 notes/implemented/process/2026-11-30-dsh-agent-note-alignment.md`')
+  const partial = VALID_EDGES.replace(
+    '> Supersedes: 无',
+    '> Supersedes: `部分 notes/implemented/process/2026-11-30-dsh-agent-note-alignment.md`',
+  )
   assert.deepEqual(problemsOf(makeNote({ body: FULL_IMPLEMENTED, edges: partial })), [])
 })
 

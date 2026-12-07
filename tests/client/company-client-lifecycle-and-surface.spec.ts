@@ -210,7 +210,9 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     const guideEntry = slots.entries('sidebar.right.tab.guide').find(e => e.locale === COMPANY_NS)
     expect(guideEntry?.inject).toBeTypeOf('function')
     const guideInjected = guideEntry!.inject!() as {
-      readonly readCatalog?: (sid: string, signal: AbortSignal) => Promise<{ readonly ok: boolean; readonly text?: string; readonly eof?: boolean }>
+      readonly readCatalog?: (
+        sid: string, signal: AbortSignal,
+      ) => Promise<{ readonly ok: boolean; readonly text?: string; readonly eof?: boolean }>
     }
     const readRes = await guideInjected.readCatalog!('s-real-cordis', new AbortController().signal)
     expect(readRes).toEqual({ ok: true, text: sampleCatalog, eof: true })
@@ -548,7 +550,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(slots.entries('conversation.hero.agentPreset')[0]?.locale).toBe(COMPANY_NS)
     expect(slots.entries('conversation.session.header.actions').filter(e => e.options.id === 'agent-preset')[0]?.locale).toBe(COMPANY_NS)
 
-    // Disabling ui-agent-preset frees settings.section id='agent-presets' so our curated section is the SOLE entry (zero duplicate React keys).
+    // Disabling ui-agent-preset frees settings.section id='agent-presets' so our curated section is the SOLE entry (zero duplicate
+    // React keys).
     const settingsAgentEntries = slots.entries('settings.section').filter(e => e.options.id === 'agent-presets')
     expect(settingsAgentEntries).toHaveLength(1)
     expect(settingsAgentEntries[0]?.locale).toBe(COMPANY_NS)
@@ -579,7 +582,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(slots.entries('settings.general.item').filter(e => e.options.id === 'developer-tools')[0]?.locale).toBe(COMPANY_NS)
   })
 
-  // 负例留证 2026-12-07：BUG-595 —— client/index.ts 给 RoleProfileTab 注入的 startRoleSession 丢弃 workspaceId 且无零工作区守卫 ⇒ 零工作区清空主视图、多工作区在错误工作区开会；本用例红；按 sessionId 反查 workspaceId 并加零工作区守卫后绿。
+  // 负例留证 2026-12-07：BUG-595 —— client/index.ts 给 RoleProfileTab 注入的 startRoleSession 丢弃 workspaceId 且无零工作区守卫 ⇒ 零工作区清空主视图、
+  // 多工作区在错误工作区开会；本用例红；按 sessionId 反查 workspaceId 并加零工作区守卫后绿。
   clientTest('BUG-595：RoleProfileTab startRoleSession 按 sessionId 解析 workspaceId 并在零工作区时拒绝清空主视图', async ({ mock, start }) => {
     mock.load({ unary: { 'workspaceFiles/read': ok({ text: '', eof: true }) } })
     const client = await start()
@@ -720,7 +724,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     expect(slots.entries('sidebar.right.tab.guide').filter(e => e.locale === COMPANY_NS)).toHaveLength(1)
   })
 
-  // 负例留证 2026-12-07：BUG-610 —— registerSidebarIdentity 未设 priority:-1 且 cordis.patch.yml 未禁用 ui-brand-official ⇒ 与 priority:0 官方品牌槽同优先级撞车抛错；设置 priority:-1 且禁用后绿。
+  // 负例留证 2026-12-07：BUG-610 —— registerSidebarIdentity 未设 priority:-1 且 cordis.patch.yml 未禁用 ui-brand-official ⇒ 与 priority:0
+  // 官方品牌槽同优先级撞车抛错；设置 priority:-1 且禁用后绿。
   it('BUG-610：registerSidebarIdentity 以 priority:-1 安全压过 priority:0 官方品牌槽且 dispose 恢复两半', async () => {
     const root = new Context()
     await root.plugin(SlotRegistry)
@@ -780,7 +785,8 @@ describe('company client runtime surface, HMR unload/reload, and scoped dependen
     }
   })
 
-  // 负例留证 2026-12-07：BUG-612 —— registerTitle 仅同步改 document.title 且卸载不清 dataset.wkRole ⇒ DocumentTitle 异步覆写后丢【CEO】、卸载残留 data-wk-role；接入标题守护 observer 与清理后绿。
+  // 负例留证 2026-12-07：BUG-612 —— registerTitle 仅同步改 document.title 且卸载不清 dataset.wkRole ⇒ DocumentTitle 异步覆写后丢【CEO】、
+  // 卸载残留 data-wk-role；接入标题守护 observer 与清理后绿。
   it('BUG-612：上游异步覆写 document.title 时守住【角色】前缀，且卸载清干净 dataset.wkRole 与标题', async () => {
     const titleEl = document.querySelector('title') ?? document.head.appendChild(document.createElement('title'))
     document.title = 'Local Build'

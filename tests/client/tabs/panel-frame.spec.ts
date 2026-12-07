@@ -50,7 +50,7 @@ async function mount(element: ReturnType<typeof createElement>): Promise<HTMLEle
 function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   const found = [...root.querySelectorAll('button')].find(node => node.textContent?.includes(text))
   if (found === undefined) throw new Error(`找不到按钮：${text}`)
-  return found as HTMLButtonElement
+  return found
 }
 
 describe('PanelFrame 浮出接线（真实 SidebarRightTabInfo 契约）', () => {

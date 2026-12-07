@@ -72,8 +72,8 @@ describe('surface-exceptions：例外表与实际文件对账', () => {
       const kind = kindOf(row.face)
       if (kind === undefined) { problems.push(`${row.path}：面列不是「非面（…）」（第 ${String(row.line)} 行）`); continue }
       if (kind === 'runner') {
-        if (!row.path.endsWith('-lane.mjs') && basename(row.path) !== 'run-check-tests.mjs') {
-          problems.push(`${row.path}：登记为 runner，但既不是 *-lane.mjs 也不是 run-check-tests.mjs`)
+        if (!row.path.endsWith('-lane.mjs')) {
+          problems.push(`${row.path}：登记为 runner，但不是 *-lane.mjs`)
         }
       } else if (kind === 'fixture') {
         if (basename(row.path) !== 'index.mjs') problems.push(`${row.path}：登记为 fixture，但文件不是 index.mjs`)

@@ -81,7 +81,11 @@ export const FAILURE_CLASS_BY_NAME = {
   'cdp-probe': 'client UI',
 }
 
-/** 某资产的失败类；未登记返回「未分类」（census 与 test-census.spec 会直接判红）。 */
+/**
+ * 某资产的失败类；未登记返回「未分类」（census 与 test-census.spec 会直接判红）。
+ * @param {string} name
+ * @returns {string}
+ */
 export function failureClassOf(name) {
   return FAILURE_CLASS_BY_NAME[name] ?? '未分类'
 }
@@ -344,7 +348,17 @@ export const SURFACE_RULES = [
     why: '文档/指针/技能/运行配置/快照 = 结构门禁 verify 的射程（docs-only 快速路径不跑 tsc/vitest）',
   },
   {
-    globs: ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig*.json', 'vitest.config.ts', '.github/**', '.githooks/**', 'vendor/**'],
+    globs: [
+      'package.json',
+      'pnpm-lock.yaml',
+      'pnpm-workspace.yaml',
+      'tsconfig*.json',
+      'vitest.config.ts',
+      'vitest.checks.config.ts',
+      '.github/**',
+      '.githooks/**',
+      'vendor/**',
+    ],
     coveredBy: ['verify', 'typecheck', 'test:spec'],
     why: '根配置/锁文件/CI/hook/vendor 指针 = verify + 增量 typecheck + tests/repo 合同回归；vendor 内容只读（双门禁）',
   },
@@ -582,6 +596,7 @@ export function planPrePush(paths) {
       || path === 'pnpm-workspace.yaml'
       || /^tsconfig.*\.json$/.test(path)
       || path === 'vitest.config.ts'
+      || path === 'vitest.checks.config.ts'
       || path.startsWith('.github/')
       || path.startsWith('.githooks/')
       || path.startsWith('vendor/')
@@ -589,6 +604,7 @@ export function planPrePush(paths) {
       stepSet.add('typecheck')
       if (/^tsconfig.*\.json$/.test(path)) stepSet.add('lint')
       stepSet.add('test:spec')
+      if (path === 'vitest.checks.config.ts') stepSet.add('test:checks')
       targetedSpecs.add('tests/repo')
     }
   }
@@ -645,6 +661,7 @@ export function assetByName(name) {
 }
 
 // ── 探针（6 个核心只读/CDP 工具；调试面，不进自动 lane；上限由 test-census.spec 棘轮封顶）─────
+/** @type {Array<{ name: string, domain: string, kind: string, lanes: string[], nodeArgs: string[], ciSafe: boolean, shape: string, replaceBy: string, retireWhen: string, why?: string, manualReason?: string }>} */
 export const PROBES = [
   defineProbe('ask-latency-probe', 'analyze'),
   defineProbe('diagnose-probe', 'analyze'),
@@ -654,7 +671,10 @@ export const PROBES = [
   defineProbe('cdp-probe', 'browser-visual'),
 ]
 
-/** 冒烟 + 探针的全集（census 与盘面双向校验用）。 */
+/**
+ * 冒烟 + 探针的全集（census 与盘面双向校验用）。
+ * @returns {Array<{name:string,kind:string,lanes:string[],nodeArgs:string[],ciSafe:boolean,shape:string,replaceBy:string,retireWhen:string,why?:string,manualReason?:string}>}
+ */
 export function allAssets() {
   return [...ASSETS, ...PROBES]
 }
@@ -683,6 +703,10 @@ export const SUFFIX_BY_NAME = {
   'workflow-contract': 'e2e',
 }
 
+/**
+ * @param {string} name
+ * @returns {string}
+ */
 export function suffixOf(name) {
   const suffix = SUFFIX_BY_NAME[name]
   if (!suffix) throw new Error(`asset-lanes: ${name} 没有登记后缀（e2e|entry）`)

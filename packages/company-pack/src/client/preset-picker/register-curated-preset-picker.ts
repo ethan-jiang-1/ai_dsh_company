@@ -68,11 +68,22 @@ function readSettingsRemote(
   if (injected !== undefined && typeof injected.update === 'function') {
     return injected
   }
-  const direct = scoped.get('remote.settings')
-  if (direct !== undefined && typeof (direct as SettingsRemoteLike).update === 'function') {
+  const direct: unknown = scoped.get('remote.settings')
+  if (typeof direct === 'object' && direct !== null && 'update' in direct && typeof direct.update === 'function') {
     return direct as SettingsRemoteLike
   }
   return undefined
+}
+
+function presetFromSnapshot(
+  snapshot: {
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentPreset?: unknown } } | undefined>>
+  },
+  summary: { readonly projectionValues?: { readonly agentPreset?: unknown } },
+  sessionId: SessionId,
+): unknown {
+  return snapshot.projectionsBySession?.[sessionId]?.values?.agentPreset
+    ?? summary.projectionValues?.agentPreset
 }
 
 function isMainBlankSession(
@@ -86,8 +97,7 @@ function isMainBlankSession(
     ?? summary.retainedBy.mainView
     ?? 0
   if (retainedMain <= 0) return undefined
-  const agentPreset = snapshot.projectionsBySession?.[sessionId]?.values?.agentPreset
-    ?? summary.projectionValues?.agentPreset
+  const agentPreset = presetFromSnapshot(snapshot, summary, sessionId)
   return agentPreset === undefined
     ? summary
     : {
@@ -145,8 +155,9 @@ export function registerCuratedPresetPicker(
     // 用子 fiber 订阅它，既不阻塞 hero/header 挂载，又在真环境中安全拿到设置更新通道。
     let injectedSettingsRemote: SettingsRemoteLike | undefined
     scoped.inject(['remote.settings'], (settingsScoped) => {
-      const resolved = settingsScoped.get('remote.settings')
-      injectedSettingsRemote = resolved !== undefined && typeof (resolved as SettingsRemoteLike).update === 'function'
+      const resolved: unknown = settingsScoped.get('remote.settings')
+      injectedSettingsRemote = typeof resolved === 'object' && resolved !== null
+        && 'update' in resolved && typeof resolved.update === 'function'
         ? (resolved as SettingsRemoteLike)
         : undefined
       settingsScoped.effect(() => () => {
@@ -166,7 +177,7 @@ export function registerCuratedPresetPicker(
     const boundSeatDisposers = new Set<() => Promise<void> | void>()
 
     scoped.effect(() => async () => {
-      await Promise.all([...boundSeatDisposers].map(dispose => dispose()))
+      await Promise.all([...boundSeatDisposers].map(dispose => Promise.resolve(dispose())))
     }, 'company-preset-picker: bound seats')
 
     const unboundSeat = new CuratedPresetSeatController(
@@ -274,8 +285,9 @@ export function registerCuratedPresetPicker(
     if ((config.settingsMode ?? 'shadow-default-only') === 'shadow-default-only') {
       const captureBlankSessionSync = (): ((id: string) => Promise<string | undefined>) => {
         const snapshot = scoped.sessions.list.getSnapshot()
-        const blank = Object.values(snapshot.byId).find(session =>
-          session !== undefined && session.blank === true && isMainBlankSession(scoped, session.id) !== undefined)
+        const sessions: readonly (SessionSummary | undefined)[] = Object.values(snapshot.byId)
+        const blank = sessions.find(session =>
+          session !== undefined && session.blank && isMainBlankSession(scoped, session.id) !== undefined)
         const binding = blank === undefined ? undefined : scoped.sessions.binding(blank.id)
         const seat = binding === undefined ? undefined : seatFor(binding)
         const capturedId = seat?.blankSessionId()

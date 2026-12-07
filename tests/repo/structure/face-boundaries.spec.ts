@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { localImportPath, parseKeylessImports } from '../../support/keyless-imports.mjs'
+import { localImportPath, parseKeylessImports } from '../../support/keyless-imports.ts'
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 // 负例留证 2026-11-17：向 probes/lib 注入计算型反向 import，本 spec 红（BUG-208）；删除 → 绿。

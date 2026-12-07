@@ -182,5 +182,16 @@ export function useCompanyData(
   const stats = useProjection('sessionStats')
   const summary = useMemo(() => budgetSummary(usage, stats), [usage, stats])
 
-  return { team: effectiveTeam, tasks, columns, dag, rows, activity, activityCapped: activityBounded.capped + eventsCapped, summary, error, streamError }
+  return {
+    team: effectiveTeam,
+    tasks,
+    columns,
+    dag,
+    rows,
+    activity,
+    activityCapped: activityBounded.capped + eventsCapped,
+    summary,
+    error,
+    streamError,
+  }
 }

@@ -15,7 +15,7 @@ const daily = join(fixture, '.dsh')
 mkdirSync(daily)
 vi.mocked(homedir).mockReturnValue(fixture)
 afterEach(() => vi.unstubAllEnvs())
-afterAll(() => rmSync(fixture, { recursive: true, force: true }))
+afterAll(() =>{  rmSync(fixture, { recursive: true, force: true }) })
 
 /** 排练/录制镜像的 kb 清单（v3：旁路只从 seed.json 派生，BUG-054）。 */
 const MIRROR_ROLES = ['ceo', 'cfo', 'coo', 'vp-eng', 'vp-sales']

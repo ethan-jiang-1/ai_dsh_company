@@ -206,7 +206,7 @@ describe('tracked 出厂 content 的独立业务锚点', () => {
       const boot = bootstrapCompanyWorkspace(world.pack, world.workspace('mutant', productType))
       expect(boot.plan.error).toBeUndefined()
       expect(boot.result.warnings).toEqual([])
-      assert.throws(() => assertBusinessSeeds(boot, productType), (error: unknown) =>
+      assert.throws(() =>{  assertBusinessSeeds(boot, productType) }, (error: unknown) =>
         error instanceof assert.AssertionError
         && error.message.startsWith(`business seed mapping: ${target}\n`)
         && error.operator === 'strictEqual')
@@ -524,7 +524,7 @@ describe('host apply() 权限/缺骨架/坏索引恢复（下沉自 permissions-
     } finally {
       await ctx.fiber.dispose()
       for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete process.env[k]
+        if (v === undefined) Reflect.deleteProperty(process.env, k)
         else process.env[k] = v
       }
     }
@@ -591,7 +591,8 @@ describe('host apply() 权限/缺骨架/坏索引恢复（下沉自 permissions-
     }
   })
 
-  // 负例留证 2026-12-04：BUG-507 —— planBootstrap 用 existsSync 把 symlink/文件占坑标为 skip 绕过 applyBootstrap lstatSync、readProductType 随 symlink 读出盘外、planRoleBackfill 遇 org.md/owners.md 为目录抛 EISDIR ⇒ 以下两用例红；改用 lstat 安全检查后绿。
+  // 负例留证 2026-12-04：BUG-507 —— planBootstrap 用 existsSync 把 symlink/文件占坑标为 skip 绕过 applyBootstrap lstatSync、
+  // readProductType 随 symlink 读出盘外、planRoleBackfill 遇 org.md/owners.md 为目录抛 EISDIR ⇒ 以下两用例红；改用 lstat 安全检查后绿。
   it('BUG-507：planBootstrap 与 readProductType 不跟随 symlink 也不跳过占坑类型冲突', () => {
     const pack = content()
     const workspace = mkdtempSync(join(tmpdir(), 'bug507-plan-'))
@@ -637,6 +638,23 @@ describe('host apply() 权限/缺骨架/坏索引恢复（下沉自 permissions-
       rmSync(pack, { recursive: true, force: true })
       rmSync(workspace, { recursive: true, force: true })
       rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('planBootstrap 把 company.md 占位 productType (<placeholder>) 视为未声明', () => {
+    const pack = content()
+    const workspace = mkdtempSync(join(tmpdir(), 'placeholder-pt-'))
+    try {
+      mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
+      writeFileSync(join(workspace, '.dsh-company/kb/company.md'), '---\nproductType: <placeholder>\n---\n')
+      const plan = planBootstrap(pack, workspace)
+      expect(plan.entries.length).toBeGreaterThan(0)
+      const emptyContent = join(workspace, 'empty-content')
+      mkdirSync(emptyContent, { recursive: true })
+      expect(planBootstrap(emptyContent, workspace).error).toContain('缺')
+    } finally {
+      rmSync(pack, { recursive: true, force: true })
+      rmSync(workspace, { recursive: true, force: true })
     }
   })
 })

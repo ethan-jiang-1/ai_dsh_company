@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// 负例留证 2026-11-27：CompanyGuideHub 调用 tab.actions.openTab(kind) 未传 { replaceTab: true } ⇒ 跳转后残留空「开始」页签（BUG-403）；透传 { replaceTab: true } 后绿。BUG-403
+// 负例留证 2026-11-27：CompanyGuideHub 调用 tab.actions.openTab(kind) 未传 { replaceTab: true } ⇒ 跳转后残留空「开始」页签（BUG-403）；
+// 透传 { replaceTab: true } 后绿。BUG-403
 /** Wave S2 Guide Hub (`sidebar.right.tab.guide` chain 替换 + 上游透传) 单测。 */
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -161,7 +162,13 @@ describe('Wave S2 CompanyGuideHub', () => {
       useTabInfo: () => ({ tab: { id: 'guide-tab', contentId: 'guide', actions: { openTab } } }),
       useGuideEntries: (sel: (items: readonly SidebarRightGuideBox[]) => unknown) => sel(SAMPLE_ENTRIES),
       useAttentionItems: (sel: (items: readonly { readonly kind: 'approval' }[]) => unknown) => sel([{ kind: 'approval' }]),
-      useIdentity: (sel: (id: { readonly company: string; readonly productName: string; readonly productType: string; readonly timeZone: string; readonly sample: boolean }) => unknown) =>
+      useIdentity: (sel: (id: {
+        readonly company: string
+        readonly productName: string
+        readonly productType: string
+        readonly timeZone: string
+        readonly sample: boolean
+      }) => unknown) =>
         sel({ company: 'Dream Team (sample)', productName: '', productType: 'business-software', timeZone: 'Asia/Shanghai', sample: true }),
       openSplit,
       openHq,
@@ -224,7 +231,8 @@ describe('Wave S2 CompanyGuideHub', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-593 —— CompanyGuideHub.openEntry 仅调 openTab(kind, { replaceTab: true }) 未跟调 tab.actions.close() ⇒ 目标页签已在同栏打开被 reveal 时残留僵尸「开始」页签；本用例红；对齐 0.2.2 GuideBody 补调 tab.actions.close() 后绿。
+  // 负例留证 2026-12-07：BUG-593 —— CompanyGuideHub.openEntry 仅调 openTab(kind, { replaceTab: true }) 未跟调 tab.actions.close() ⇒
+  // 目标页签已在同栏打开被 reveal 时残留僵尸「开始」页签；本用例红；对齐 0.2.2 GuideBody 补调 tab.actions.close() 后绿。
   it('BUG-593：点击今日案头任意入口时跟调 tab.actions.close() 防止 reveal 场景残留僵尸「开始」页签', async () => {
     const openTab = vi.fn()
     const close = vi.fn()
@@ -275,7 +283,8 @@ describe('Wave S2 CompanyGuideHub', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-618 —— CompanyGuideHub 近期终稿只调用 openFinal + tab.actions.close() ⇒ 浮窗/分屏点开近期成品会把当前浮窗/分屏关闭；优先 tab.actions.openResource(..., { replaceTab: true }) 后绿。BUG-618
+  // 负例留证 2026-12-07：BUG-618 —— CompanyGuideHub 近期终稿只调用 openFinal + tab.actions.close() ⇒ 浮窗/分屏点开近期成品会把当前浮窗/分屏关闭；
+  // 优先 tab.actions.openResource(..., { replaceTab: true }) 后绿。BUG-618
   it('BUG-618：点击近期终稿优先走 tab.actions.openResource({ replaceTab: true }) 在原窗格替换而不关掉浮窗', async () => {
     const openTab = vi.fn()
     const openResource = vi.fn()
@@ -326,6 +335,42 @@ describe('Wave S2 CompanyGuideHub', () => {
     expect(openResource).toHaveBeenCalledWith('dsh-resource://file/session/s-ceo-float/.dsh-company/deliverables/m-1/final.md', { replaceTab: true })
     expect(close).toHaveBeenCalledTimes(1)
     expect(openFinal).not.toHaveBeenCalled()
+
+    expect(selectRecentDeliverablesWithMeta('not-json')).toEqual({ items: [], skipped: 0 })
+
+    // readCatalog rejects + non-company session with no upstream entries returns null
+    const failingRead = vi.fn(async () => Promise.reject(new Error('read failed')))
+    await act(async () => {
+      root.render(createElement(CompanyGuideHub, {
+        sessionId: 's-ceo-float' as ComponentProps<typeof CompanyGuideHub>['sessionId'],
+        useSessions: sel => sel(sessionState as Parameters<typeof sel>[0]),
+        useTabInfo: () => tabInfo as ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>,
+        useGuideEntries: sel => sel(SAMPLE_ENTRIES),
+        openSplit: vi.fn(),
+        openFinal,
+        readCatalog: failingRead,
+        t,
+      } as ComponentProps<typeof CompanyGuideHub>))
+    })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+
+    const stdState = {
+      ids: [],
+      byId: {},
+      phase: 'ready',
+      projectionsBySession: { 's-std': { values: { agentPreset: 'standard' } } },
+    }
+    await act(async () => {
+      root.render(createElement(CompanyGuideHub, {
+        sessionId: 's-std' as ComponentProps<typeof CompanyGuideHub>['sessionId'],
+        useSessions: sel => sel(stdState as Parameters<typeof sel>[0]),
+        useTabInfo: () => tabInfo as ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>,
+        useGuideEntries: sel => sel([]),
+        openSplit: vi.fn(),
+        t,
+      } as ComponentProps<typeof CompanyGuideHub>))
+    })
+    expect(host.querySelector('[data-company-guide-neutral]')).toBeNull()
 
     act(() => { root.unmount() })
     host.remove()

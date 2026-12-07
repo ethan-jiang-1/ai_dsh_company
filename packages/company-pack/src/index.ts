@@ -75,9 +75,21 @@ import { companyLogger, installCompanyHostLogger } from './host/logging/host-obs
 import { staleWorkspacePaths, staleWorkspacePathsFromRegistry, type WorkspaceRegistryLike } from './host/workspace/workspace-registry.ts'
 import { canonicalPath, findCompanyWorkspaceRoot, hasSafeCompanyRoot } from './host/run-bundle/paths.ts'
 
+type MaybeLogger = { readonly info?: (msg: string) => void; readonly warn?: (msg: string) => void }
+
+/** Minimal test Context mocks may omit `logger`; preserve optional runtime logging without unsafe casts. */
+function logHost(ctx: { readonly logger?: MaybeLogger }, level: 'info' | 'warn', message: string): void {
+  ctx.logger?.[level]?.(message)
+}
+
+function entryPathOf(entry: { readonly path?: unknown } | null | undefined): string {
+  return typeof entry?.path === 'string' ? entry.path : ''
+}
+
 /** Host half registers tools, approval and the cultivation command family. */
 export const inject = ['tools', 'approval', 'commands', 'workspaceRegistry']
 
+/** Host plugin configuration combining cultivation root and handbook preset exclusions. */
 export type HostConfig = CultivationHostConfig & {
   /** 覆盖不注入公司手册的 preset id（默认 = `handbook.ts` 按 `NON_ROLE_PRESETS` 派生的非角色 preset）。 */
   readonly handbookSkipPresets?: readonly string[]
@@ -138,9 +150,9 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         workspace: targetWorkspace,
         ...(ledger === undefined ? {} : { ledger }),
       })
-      for (const warning of result.warnings) ctx.logger?.warn?.(`company-pack：治理导出：${warning}`)
+      for (const warning of result.warnings) logHost(ctx, 'warn', `company-pack：治理导出：${warning}`)
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack 治理导出跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack 治理导出跳过（不影响运行）：${(error as Error).message}`)
     }
   }
 
@@ -148,17 +160,17 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     try {
       const migrated = migrateLegacyMethodLayers(runtime.dshHome, config.cultivationRoot)
       if (migrated.copied.length > 0) {
-        ctx.logger?.info?.(`company-pack：方法层已迁公司级（${String(migrated.copied.length)} 个；旧 profile 路径只读留一版）`)
+        logHost(ctx, 'info', `company-pack：方法层已迁公司级（${String(migrated.copied.length)} 个；旧 profile 路径只读留一版）`)
       }
       if (migrated.conflicts.length > 0) {
-        ctx.logger?.warn?.(`company-pack：方法层迁移冲突 ${String(migrated.conflicts.length)} 个（${migrated.conflicts.join('、')}）；旧版本落 .legacy/，不覆盖新根`)
+        logHost(ctx, 'warn', `company-pack：方法层迁移冲突 ${String(migrated.conflicts.length)} 个（${migrated.conflicts.join('、')}）；旧版本落 .legacy/，不覆盖新根`)
       }
       if (migrated.invalid.length > 0) {
-        ctx.logger?.warn?.(`company-pack：方法层迁移隔离非法 slug ${String(migrated.invalid.length)} 个（${migrated.invalid.join('、')}）；见 .legacy-invalid/`)
+        logHost(ctx, 'warn', `company-pack：方法层迁移隔离非法 slug ${String(migrated.invalid.length)} 个（${migrated.invalid.join('、')}）；见 .legacy-invalid/`)
       }
-      for (const warning of migrated.warnings) ctx.logger?.warn?.(`company-pack：方法层迁移：${warning}`)
+      for (const warning of migrated.warnings) logHost(ctx, 'warn', `company-pack：方法层迁移：${warning}`)
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack 方法层迁移跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack 方法层迁移跳过（不影响运行）：${(error as Error).message}`)
     }
   }
 
@@ -170,7 +182,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     blockedReason,
     role => roleLabelFor(role, language.current()),
     result => resultLabelFor(result, language.current()),
-    language.text,
+    (zhText, enText) => language.text(zhText, enText),
     language,
     blockedReasonEn,
   )
@@ -233,7 +245,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       try {
         startupWatch.sync(target)
       } catch (error) {
-        ctx.logger?.warn?.(`company-pack：启动策略选项刷新跳过（不影响写入）：${(error as Error).message}`)
+        logHost(ctx, 'warn', `company-pack：启动策略选项刷新跳过（不影响写入）：${(error as Error).message}`)
       }
     },
   })
@@ -245,27 +257,27 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     if (!hasSafeCompanyRoot(cwd, true)) return
     const secondaryBundleState = readBundleManifestState(cwd, currentPackMetadata(import.meta.url))
     if (secondaryBundleState.status === 'corrupt' || secondaryBundleState.status === 'unsupported') {
-      ctx.logger?.warn?.(`company-pack: secondary workspace ${cwd} bundle.json ${secondaryBundleState.status} (${secondaryBundleState.error}); skipped read-only`)
+      logHost(ctx, 'warn', `company-pack: secondary workspace ${cwd} bundle.json ${secondaryBundleState.status} (${secondaryBundleState.error}); skipped read-only`)
       return
     }
     try {
       const backfill = backfillWorkspaceRoles(resolveContentDir(import.meta.url), cwd)
       if (backfill.result.created.length > 0) {
-        ctx.logger?.info?.(`company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）`)
+        logHost(ctx, 'info', `company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）`)
         process.stderr.write(`dsh: company-pack：workspace ${cwd} 编制已按 pack 补齐（${backfill.result.created.join('、')}）\n`)
       }
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack：workspace ${cwd} 编制补齐跳过（不影响运行）：${(error as Error).message}`)
     }
     if (readCatalogState(cwd).status === 'missing') {
       if (ledgerForWorkspace !== undefined) {
         try {
           const store = await ledgerForWorkspace(cwd)
           const boot = await ensureLedger(store)
-          if (boot.warning !== undefined) ctx.logger?.warn?.(`company-pack: ${boot.warning}`)
+          if (boot.warning !== undefined) logHost(ctx, 'warn', `company-pack: ${boot.warning}`)
           ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace, boot.ledger)
         } catch (error) {
-          ctx.logger?.warn?.(`company-pack: workspace ${cwd} secondary catalog skipped (${(error as Error).message})`)
+          logHost(ctx, 'warn', `company-pack: workspace ${cwd} secondary catalog skipped (${(error as Error).message})`)
         }
       } else {
         ensureSecondaryWorkspaceCatalog(ctx.logger, cwd, workspace)
@@ -274,10 +286,11 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     try {
       startupWatch.sync(cwd)
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack: workspace ${cwd} startup-options sync skipped (${(error as Error).message})`)
+      logHost(ctx, 'warn', `company-pack: workspace ${cwd} startup-options sync skipped (${(error as Error).message})`)
     }
   }
 
+  // oxlint-disable-next-line typescript/no-misused-promises -- Cordis ctx.parallel('api-session/added') awaits returned listener promises
   ctx.on('api-session/added', (summary) => {
     if (summary.origin === 'subagent') return
     if (runtime.dataBlocked) return
@@ -286,10 +299,10 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     if (hasWorkspace) {
       const rel = relative(workspace, cwd)
       if (rel !== '' && (rel.startsWith('..') || isAbsolute(rel))) {
-        ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
+        logHost(ctx, 'warn', `company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 不在 workspace ${workspace}；`
           + '页签/身份会显示「非公司盘 / 身份未配置」，公司数据命令会拒绝写入')
       } else if (rel !== '') {
-        ctx.logger?.warn?.(`company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 在 workspace 子目录，不是根 ${workspace}；`
+        logHost(ctx, 'warn', `company-pack：会话 ${String(summary.sessionId)} 的 cwd ${cwd} 在 workspace 子目录，不是根 ${workspace}；`
           + '公司数据（培养记录/方法层/成品目录）只在 workspace 根生效，请以 workspace 根开新会话')
       }
     }
@@ -305,7 +318,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     try {
       startupWatch.sync(workspace)
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack：启动策略选项派生跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack：启动策略选项派生跳过（不影响运行）：${(error as Error).message}`)
     }
     const registration = registerWorkspace(ctx, workspace)
     if (registration !== undefined) await registration
@@ -313,7 +326,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
 
   if (ledgerStorePromise !== undefined) {
     void initializeCatalog(ctx, workspace, ledgerStorePromise, exportNow)
-      .catch((error: unknown) => { ctx.logger?.warn?.(`company-pack：成品目录初始化失败（不影响运行）：${(error as Error).message}`) })
+      .catch((error: unknown) => { logHost(ctx, 'warn', `company-pack：成品目录初始化失败（不影响运行）：${(error as Error).message}`) })
   }
 
   const resolveEventWorkspace = (session: unknown): string => {
@@ -339,16 +352,18 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         if (companyWriteBlockReason() !== null) return
         const recorded = await recordLedger(store, observed)
         if (recorded.ledger === undefined) {
-          ctx.logger?.warn?.(`company-pack 成品目录 present 投影未写账本（${recorded.warning ?? '未知原因'}）`)
+          logHost(ctx, 'warn', `company-pack 成品目录 present 投影未写账本（${recorded.warning ?? '未知原因'}）`)
           return
         }
         if (companyWriteBlockReason() !== null) return
         const regenerated = regenerateCatalog(targetWorkspace, recorded.ledger)
-        for (const warning of regenerated.warnings) ctx.logger?.warn?.(`company-pack：present 投影跳过坏形状：${warning}`)
+        for (const warning of regenerated.warnings) logHost(ctx, 'warn', `company-pack：present 投影跳过坏形状：${warning}`)
         exportNow(store, targetWorkspace)
-      }).catch(error => ctx.logger?.warn?.(`company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`))
+      }).catch((error: unknown) => {
+        logHost(ctx, 'warn', `company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`)
+      })
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack 成品目录 present 投影跳过（不影响运行）：${(error as Error).message}`)
     }
   })
 
@@ -359,7 +374,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
         if (stale.length === 0) return
         const warning = `company-pack：DSH workspace 登记里有 ${String(stale.length)} 条路径已不存在（${stale.join('、')}）；`
           + '搬 home/改名后请在侧栏重新添加工作区，旧 session 仍在旧路径下；本包不自动改 DSH 的登记。'
-        ctx.logger?.warn?.(warning)
+        logHost(ctx, 'warn', warning)
         process.stderr.write(`dsh: ${warning}\n`)
       }
       const inject = (ctx as unknown as {
@@ -371,8 +386,9 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
           if (registry !== undefined) {
             report(staleWorkspacePathsFromRegistry(registry, existsSync))
             for (const entry of registry.list()) {
-              if (typeof entry?.path === 'string' && entry.path !== '' && existsSync(entry.path)) {
-                void syncSecondaryCompanyWorkspace(entry.path)
+              const entryPath = entryPathOf(entry)
+              if (entryPath !== '' && existsSync(entryPath)) {
+                void syncSecondaryCompanyWorkspace(entryPath)
               }
             }
           }
@@ -383,7 +399,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
       }
     }
   } catch (error) {
-    ctx.logger?.warn?.(`company-pack workspace 登记体检跳过（不影响运行）：${(error as Error).message}`)
+    logHost(ctx, 'warn', `company-pack workspace 登记体检跳过（不影响运行）：${(error as Error).message}`)
   }
 }
 
@@ -398,13 +414,13 @@ function ensureRunBundle(
     const contentDir = resolveContentDir(import.meta.url)
     const plan = planBootstrap(contentDir, workspace)
     if (plan.error !== undefined) {
-      ctx.logger?.warn?.(`company-pack run bundle 初始化跳过：${plan.error}`)
+      logHost(ctx, 'warn', `company-pack run bundle 初始化跳过：${plan.error}`)
     } else {
       // 类型相关 seed 缺/未知 productType：不猜类型播种，但其余状态照常补缺（BUG-063）。
-      for (const warning of plan.warnings) ctx.logger?.warn?.(`company-pack：${warning}`)
+      for (const warning of plan.warnings) logHost(ctx, 'warn', `company-pack：${warning}`)
       const result = applyBootstrap(plan)
       if (result.created.length > 0) {
-        ctx.logger?.info?.(`company-pack：run bundle 已初始化 ${workspace}/.dsh-company（新建 ${String(result.created.length)} 件）`)
+        logHost(ctx, 'info', `company-pack：run bundle 已初始化 ${workspace}/.dsh-company（新建 ${String(result.created.length)} 件）`)
       }
       // 编制漂移：包升级可能新增角色（如 0.9.0 的 CMO）；planBootstrap 只补缺件、不改既有 org/owners，
       // 这里把缺失角色的部门节/归属行也补上（只补缺，不覆盖用户内容）。
@@ -416,30 +432,31 @@ function ensureRunBundle(
           drift.missingOrg.length > 0 ? `编制 ${drift.missingOrg.join('/')}` : '',
           drift.missingOwners.length > 0 ? `归属 ${drift.missingOwners.join('/')}` : '',
         ].filter(Boolean).join('；')
-        ctx.logger?.info?.(`company-pack：workspace 编制已按 pack 补齐（${detail}）`)
+        logHost(ctx, 'info', `company-pack：workspace 编制已按 pack 补齐（${detail}）`)
       }
     }
     const pack = resolvePackMetadata(import.meta.url)
     const manifestPlan = planBundleManifest({ dshHome, workspace, pack })
     if (manifestPlan.error !== undefined) {
-      ctx.logger?.warn?.(`company-pack run bundle 身份未更新：${manifestPlan.error}`)
+      logHost(ctx, 'warn', `company-pack run bundle 身份未更新：${manifestPlan.error}`)
       return
     }
     const written = writeBundleManifest(manifestPlan)
     if (written.created || written.upgraded) {
       const action = written.upgraded ? 'v2→v3' : 'v3'
-      ctx.logger?.info?.(`company-pack：run bundle 身份已写入（${bundleManifestPath(workspace)}；${action}）`)
+      logHost(ctx, 'info', `company-pack：run bundle 身份已写入（${bundleManifestPath(workspace)}；${action}）`)
       if (written.fallback !== undefined) {
         const warning = `company-pack：manifest 首建不支持 hard link（${written.fallback} 回退，非原子发布）；${bundleManifestPath(workspace)}`
-        ctx.logger?.warn?.(warning)
+        logHost(ctx, 'warn', warning)
         process.stderr.write(`dsh: ${warning}\n`)
       }
       try {
-        appendUpgradeLog(workspace, `run bundle identity ${action}; pack ${pack.version}; previous ${bundleState?.status ?? 'missing'}`)
+        const stateSnapshot: { readonly status?: string } | undefined = bundleState
+        appendUpgradeLog(workspace, `run bundle identity ${action}; pack ${pack.version}; previous ${stateSnapshot?.status ?? 'missing'}`)
       } catch { /* intentional-fallback: upgrade log is best-effort and must not block boot */ }
     }
   } catch (error) {
-    ctx.logger?.warn?.(`company-pack run bundle 初始化跳过（不影响运行）：${(error as Error).message}`)
+    logHost(ctx, 'warn', `company-pack run bundle 初始化跳过（不影响运行）：${(error as Error).message}`)
   }
 }
 
@@ -460,8 +477,8 @@ function registerWorkspace(ctx: Context, workspace: string): Promise<void> | und
   }
   if (registry === undefined) return undefined
   return registry.create(workspace)
-    .then((registered) => { ctx.logger?.info?.(`company-pack：workspace 已登记 ${registered.id} @ ${registered.path}`) })
-    .catch((error: unknown) => { ctx.logger?.warn?.(`company-pack：workspace 登记失败（不影响启动）：${(error as Error).message}`) })
+    .then((registered) => { logHost(ctx, 'info', `company-pack：workspace 已登记 ${registered.id} @ ${registered.path}`) })
+    .catch((error: unknown) => { logHost(ctx, 'warn', `company-pack：workspace 登记失败（不影响启动）：${(error as Error).message}`) })
 }
 
 /** 初始化成品目录 + presented 账本；缺失时后台回扫会话。 */
@@ -475,14 +492,14 @@ async function initializeCatalog(
   if (!existsSync(workspace)) return
   const catalogState = readCatalogState(workspace)
   if (catalogState.status === 'corrupt' || catalogState.status === 'unsupported') {
-    ctx.logger?.warn?.(`company-pack：成品目录 ${catalogState.status === 'unsupported' ? `schema ${String(catalogState.schema)} 高于本包支持` : `损坏（${catalogState.error}）`}；`
+    logHost(ctx, 'warn', `company-pack：成品目录 ${catalogState.status === 'unsupported' ? `schema ${String(catalogState.schema)} 高于本包支持` : `损坏（${catalogState.error}）`}；`
       + '已按盘上 meta/final 重建派生索引（presented 以审计账本为准）')
   }
   const bootstrap = await ensureLedger(store)
-  if (bootstrap.warning !== undefined) ctx.logger?.warn?.(`company-pack：${bootstrap.warning}`)
+  if (bootstrap.warning !== undefined) logHost(ctx, 'warn', `company-pack：${bootstrap.warning}`)
   const result = regenerateCatalog(workspace, bootstrap.ledger)
-  for (const warning of result.warnings) ctx.logger?.warn?.(`company-pack：成品目录跳过坏形状：${warning}`)
-  if (result.written) ctx.logger?.info?.(`company-pack：成品目录已生成（${result.path}）`)
+  for (const warning of result.warnings) logHost(ctx, 'warn', `company-pack：成品目录跳过坏形状：${warning}`)
+  if (result.written) logHost(ctx, 'info', `company-pack：成品目录已生成（${result.path}）`)
   exportNow(store)
   if (!bootstrap.needsScan) return
   const scan = async (query: PresentedSessionQuery): Promise<void> => {
@@ -490,17 +507,17 @@ async function initializeCatalog(
       const observed = await presentedFromSessions(query, workspace, AbortSignal.timeout(30_000))
       const recorded = await recordLedger(store, observed)
       if (recorded.ledger === undefined) {
-        ctx.logger?.warn?.(`company-pack：presented 回扫结果未写账本（${recorded.warning ?? '未知原因'}）`)
+        logHost(ctx, 'warn', `company-pack：presented 回扫结果未写账本（${recorded.warning ?? '未知原因'}）`)
         return
       }
       const regenerated = regenerateCatalog(workspace, recorded.ledger)
-      for (const warning of regenerated.warnings) ctx.logger?.warn?.(`company-pack：presented 回扫跳过坏形状：${warning}`)
+      for (const warning of regenerated.warnings) logHost(ctx, 'warn', `company-pack：presented 回扫跳过坏形状：${warning}`)
       exportNow(store)
       if (regenerated.written) {
-        ctx.logger?.info?.(`company-pack：presented 回扫完成（扫 ${String(observed.scanned)} 会话 / 失败 ${String(observed.failed)}）`)
+        logHost(ctx, 'info', `company-pack：presented 回扫完成（扫 ${String(observed.scanned)} 会话 / 失败 ${String(observed.failed)}）`)
       }
     } catch (error) {
-      ctx.logger?.warn?.(`company-pack：presented 回扫跳过（不影响运行）：${(error as Error).message}`)
+      logHost(ctx, 'warn', `company-pack：presented 回扫跳过（不影响运行）：${(error as Error).message}`)
     }
   }
   const inject = (ctx as unknown as {

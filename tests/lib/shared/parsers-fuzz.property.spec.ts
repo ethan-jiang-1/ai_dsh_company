@@ -1,4 +1,7 @@
-// 负例留证 2026-11-23：在 startup-settings.ts 删掉 `settingsFieldProblem` 或数组元素校验 ⇒ 布尔/复杂对象/数组畸形 fuzz 当场红；在 deliverables-index.ts 移除 `trim()` 或 `optionalStringKeys` 校验 ⇒ `entries.length + skipped === total` 守恒红；在 deliverables-catalog.ts 放行 `kickoff:` 空串 ⇒ TS/JS 与空值诊断 fuzz 红；在 attention.ts 去掉 `isRecord`/`Array.isArray` 校验 ⇒ `questionListOf('{"questions":123}')` 异常或空处理失效；还原即全绿。
+// 负例留证 2026-11-23：在 startup-settings.ts 删掉 `settingsFieldProblem` 或数组元素校验 ⇒ 布尔/复杂对象/数组畸形 fuzz 当场红；
+// 在 deliverables-index.ts 移除 `trim()` 或 `optionalStringKeys` 校验 ⇒ `entries.length + skipped === total` 守恒红；
+// 在 deliverables-catalog.ts 放行 `kickoff:` 空串 ⇒ TS/JS 与空值诊断 fuzz 红；
+// 在 attention.ts 去掉 `isRecord`/`Array.isArray` 校验 ⇒ `questionListOf('{"questions":123}')` 异常或空处理失效；还原即全绿。
 /**
  * 六大核心解析器的结构化畸形 Fuzz 与往返性质矩阵（Tier 1-1，零新 npm 依赖）。
  *
@@ -312,7 +315,7 @@ describe('5. parseRecord 畸形 Fuzz 与往返诊断保留', () => {
         expect(parseRecord('r1', 'plain body without frontmatter')).toBeNull()
         continue
       }
-      if (mode === 'drop-req') delete base[pick(rng, required)]
+      if (mode === 'drop-req') Reflect.deleteProperty(base, pick(rng, required))
       else if (mode === 'empty-req') base[pick(rng, required)] = ''
       else if (mode === 'bad-kind') base.kind = 'bogus'
       else if (mode === 'bad-status') base.status = 'archived'

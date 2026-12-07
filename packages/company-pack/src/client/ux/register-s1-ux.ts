@@ -155,28 +155,32 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         select: ({ pendingInteraction }) => (
           isSignoffPendingInteraction(pendingInteraction) ? pendingInteraction : null
         ),
-        inject: (sessionId: SessionId) => ({
-          resolveReason: typeof ctx.locale?.resolveText === 'function'
-            ? (reason: SignoffDisplayReason) => ctx.locale.resolveText(reason)
-            : undefined,
-          prefillAfterReject: (prefillText: string) => {
-            const binding = liveSessions?.binding(sessionId)
-            const inputApi = binding?.ctx.get('conversation')?.input
-            if (binding == null || inputApi == null) return
-            const control = inputApi.for(binding.ctx)
-            const current = control.state.getSnapshot().draft.trim()
-            control.setDraft(current === '' ? prefillText : `${prefillText}${current}`)
-            control.focus()
-            // 审批卡卸载恢复主输入框后补一拍焦点；卸载或会话切换时清理，防悬空聚焦。
-            const timer = setTimeout(() => {
-              pendingFocusTimers.delete(timer)
-              if (liveSessions?.binding(sessionId) === binding) {
-                control.focus()
-              }
-            }, 0)
-            pendingFocusTimers.add(timer)
-          },
-        }),
+        inject: (sessionId: SessionId) => {
+          const locale = (ctx as { readonly locale?: { readonly resolveText?: (text: SignoffDisplayReason) => string } }).locale
+          const resolveText = locale?.resolveText
+          return {
+            resolveReason: typeof resolveText === 'function'
+              ? (reason: SignoffDisplayReason) => resolveText.call(locale, reason)
+              : undefined,
+            prefillAfterReject: (prefillText: string) => {
+              const binding = liveSessions?.binding(sessionId)
+              const inputApi = binding?.ctx.get('conversation')?.input
+              if (binding == null || inputApi == null) return
+              const control = inputApi.for(binding.ctx)
+              const current = control.state.getSnapshot().draft.trim()
+              control.setDraft(current === '' ? prefillText : `${prefillText}${current}`)
+              control.focus()
+              // 审批卡卸载恢复主输入框后补一拍焦点；卸载或会话切换时清理，防悬空聚焦。
+              const timer = setTimeout(() => {
+                pendingFocusTimers.delete(timer)
+                if (liveSessions?.binding(sessionId) === binding) {
+                  control.focus()
+                }
+              }, 0)
+              pendingFocusTimers.add(timer)
+            },
+          }
+        },
       }, SignoffComposerCard),
     )
   })
@@ -216,7 +220,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       tabId: 'company-attention' | 'company-board' | 'company-deliverables',
       onSuccess?: () => void,
     ): void => {
-      openOnSessionSurface(
+      void openOnSessionSurface(
         scoped.sidebarRight,
         returnToMain,
         () => {
@@ -295,7 +299,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
       stopOutcome?.()
       stopOutcome = null
       const activeCompany = hasActiveCompanySession(
-        scoped.sessions.list.getSnapshot() as Parameters<typeof hasActiveCompanySession>[0],
+        scoped.sessions.list.getSnapshot(),
         archivedSessionIdsFromContext(ctx),
       )
       if (!activeCompany) {
@@ -305,16 +309,18 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
         return
       }
       const ref = formatContextRef(context)
-      const waitMessageOutcome = deps.composeIntentStore !== undefined
+      const intentStore = deps.composeIntentStore
+      if (
+        intentStore !== undefined
+        && typeof intentStore.subscribeOutcome === 'function'
         && context?.messageId !== undefined
         && context.messageId.trim() !== ''
-        && deps.composeIntentStore.subscribeOutcome !== undefined
-      if (waitMessageOutcome && deps.composeIntentStore?.subscribeOutcome !== undefined) {
-        const expectedId = deps.composeIntentStore.peekNextId?.()
-        let settled = false
-        const unsub = deps.composeIntentStore.subscribeOutcome((outcome) => {
+      ) {
+        const expectedId = intentStore.peekNextId?.()
+        const state = { settled: false }
+        const unsub = intentStore.subscribeOutcome((outcome) => {
           if (expectedId !== undefined && outcome.id !== expectedId) return
-          settled = true
+          state.settled = true
           unsub()
           if (stopOutcome === unsub) stopOutcome = null
           if (outcome.ok) {
@@ -326,12 +332,12 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
             toastSource.notify(t('toast.cultivationDraftFailed', { problem: outcome.problem }))
           }
         })
-        deps.composeIntentStore.publish({
+        deps.composeIntentStore?.publish({
           ...context,
           target: 'hq',
         })
         deps.openHq?.('cultivation')
-        if (!settled) {
+        if (!state.settled) {
           stopOutcome = unsub
         } else {
           unsub()

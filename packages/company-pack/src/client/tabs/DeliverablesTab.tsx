@@ -23,7 +23,7 @@ import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { LedgerSummary } from './LedgerTab.tsx'
 import { companyMarkdownLabels } from '../ux/company-resources.tsx'
 import { useLeadCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
-import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 import { joinList, listSeparator } from '../ui/list-separator.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import type { DeliverablesFocusStore } from './deliverables-focus-store.ts'
@@ -102,15 +102,13 @@ function matchesFocusTarget(entry: DeliverablesCatalogEntry, target: string): bo
     || entry.path.toLowerCase().includes(needle)
 }
 
-const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
-  const template = zh[key]
-  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-}) as CompanyT
+const defaultT = defaultCompanyT
 
 /** 生成时间 → 按当前语言格式化为稳定、可读的 UTC/世界时文案（不依赖浏览器时区）。 */
 export function formatGeneratedAt(value: string, t: CompanyT = defaultT): string {
   const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(value)
-  return match === null ? value : t('deliverables.timeUtc', { date: match[1]!, time: match[2]! })
+  if (match === null) return value
+  return t('deliverables.timeUtc', { date: match.slice(1, 2).join(''), time: match.slice(2, 3).join('') })
 }
 
 /** 目录视图（纯展示 + 本地筛选；数据读取在页签体内，便于 keyless 静态渲染）。 */

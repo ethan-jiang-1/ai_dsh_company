@@ -29,7 +29,7 @@ function fixture({ meta = 'slug: demo\nnumbering: identity\n', prd = PRD, mrd = 
   writeFileSync(join(dir, 'drafts/mrd.md'), mrd)
   writeFileSync(join(dir, 'drafts/prd.md'), prd)
   writeFileSync(join(dir, 'final.md'), '# final\n')
-  return { workspace, dir, cleanup: () => rmSync(workspace, { recursive: true, force: true }) }
+  return { workspace, dir, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }
 }
 
 const present = (workspace: string, path: string, cwd?: string) => ({
@@ -39,20 +39,22 @@ const present = (workspace: string, path: string, cwd?: string) => ({
 })
 
 /** 合成读取面：按文件名给 text；缺席 = missing。 */
-const texts = (files: { meta?: string; mrd?: string; strs?: string; prd?: string; company?: string }) => (_root: string, rel: string): CompanyFileRead => {
-  const name = rel.slice(rel.lastIndexOf('/') + 1)
-  const text = name === 'meta.md'
-    ? files.meta
-    : name === 'mrd.md'
-      ? files.mrd
-      : name === 'strs.md'
-        ? files.strs
-        : name === 'prd.md'
-          ? files.prd
-          : name === 'company.md'
-            ? files.company
-            : undefined
-  return text === undefined ? { kind: 'missing' } : { kind: 'text', text }
+function texts(files: { meta?: string; mrd?: string; strs?: string; prd?: string; company?: string }) {
+  return (_root: string, rel: string): CompanyFileRead => {
+    const name = rel.slice(rel.lastIndexOf('/') + 1)
+    const text = name === 'meta.md'
+      ? files.meta
+      : name === 'mrd.md'
+        ? files.mrd
+        : name === 'strs.md'
+          ? files.strs
+          : name === 'prd.md'
+            ? files.prd
+            : name === 'company.md'
+              ? files.company
+              : undefined
+    return text === undefined ? { kind: 'missing' } : { kind: 'text', text }
+  }
 }
 
 const badCheck = { check: () => ({ ok: false, errors: ['bad'], mrdCount: 0, reqCount: 0, acCount: 0 }) }
@@ -211,7 +213,7 @@ describe('registerPrdGate', () => {
       const noCwdExec = await allow.listener({ name: 'present', arguments: { files: [{ path: '.dsh-company/deliverables/2026-11-13-demo/final.md' }] } }, async () => ({ kind: 'allow' }))
       expect(noCwdExec.kind).toBe('deny')
       const emptyCtxGate = new Context()
-      expect(() => registerPrdGate({ on: emptyCtxGate.on.bind(emptyCtxGate) } as never, { readFile: () => ({ kind: 'missing' }) })).not.toThrow()
+      expect(() =>{  registerPrdGate({ on: emptyCtxGate.on.bind(emptyCtxGate) } as never, { readFile: () => ({ kind: 'missing' }) }) }).not.toThrow()
       await emptyCtxGate.fiber.dispose()
     } finally { cleanup() }
   })
@@ -357,7 +359,8 @@ describe('registerPrdGate', () => {
     expect(gateToolCall({ name: 'present', arguments: { files: 'bad' }, agent: undefined }, { ...goodCheck, readFile: texts({}) })).toBeUndefined()
   })
 
-  // 负例留证 2026-12-04：若 prd-gate.ts inspectDeliverablePath 对 .dsh-company/deliverables 大小写敏感 ⇒ 大小写混写路径在 APFS 绕过 present 前置闸门，BUG-467 红；忽略大小写识别后绿。BUG-467
+  // 负例留证 2026-12-04：若 prd-gate.ts inspectDeliverablePath 对 .dsh-company/deliverables 大小写敏感 ⇒ 大小写混写路径在 APFS 绕过 present 前置闸门，
+  // BUG-467 红；忽略大小写识别后绿。BUG-467
   it('BUG-467：大小写混写 .DSH-COMPANY/Deliverables/demo/FINAL.MD 仍被 prd-gate 拦截并执行校验', () => {
     const { workspace, cleanup } = fixture({
       meta: 'slug: demo\nnumbering: identity\n',
@@ -384,7 +387,8 @@ describe('registerPrdGate', () => {
     }
   })
 
-  // 负例留证 2026-12-04：BUG-494 —— prd-gate 调 checkReq 不传 productType/check-rules 的 defaultLayers/retiredPrefixes ⇒ business-software 用 PRD-001 退役前缀或缺 SyRS 时被误放/误拦，以下用例红；共享 req-command 产品类型解析后绿。
+  // 负例留证 2026-12-04：BUG-494 —— prd-gate 调 checkReq 不传 productType/check-rules 的 defaultLayers/retiredPrefixes ⇒ business-software 用
+  // PRD-001 退役前缀或缺 SyRS 时被误放/误拦，以下用例红；共享 req-command 产品类型解析后绿。
   it('BUG-494：prd-gate 与 /req check 共用 productType rules，拦截退役前缀与不支持层并按包默认层收敛', () => {
     const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
     const p = '.dsh-company/deliverables/2026-11-13-demo/final.md'
@@ -422,7 +426,8 @@ describe('registerPrdGate', () => {
     expect(okVerdict).toBeUndefined()
   })
 
-  // 负例留证 2026-12-05：BUG-528 —— inspectDeliverablePath 仅作词法 `.dsh-company` 匹配时，通过工作区内目录软链 `out -> .dsh-company/deliverables/bad-prd` 呈现 `out/final.md` 会返回 undefined（放行），本用例红；解引用物理路径校验后绿。BUG-528
+  // 负例留证 2026-12-05：BUG-528 —— inspectDeliverablePath 仅作词法 `.dsh-company` 匹配时，
+  // 通过工作区内目录软链 `out -> .dsh-company/deliverables/bad-prd` 呈现 `out/final.md` 会返回 undefined（放行），本用例红；解引用物理路径校验后绿。BUG-528
   it('BUG-528：工作区内目录或文件 symlink 指向坏 PRD 交付物时仍触发交付前校验并 deny', () => {
     const PRD_BAD = PRD.replace('source: [MR-001]', 'source: [MR-999]')
     const { workspace, dir, cleanup } = fixture({ prd: PRD_BAD })
@@ -445,13 +450,15 @@ describe('registerPrdGate', () => {
         { name: 'present', arguments: { files: [{ path: '../out/final.md' }] }, cwd: join(workspace, 'sub') },
         { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: checkRequirements, contentDir: CONTENT_DIR },
       )
-      expect(fromSubdir).toMatchObject({ kind: 'deny', reason: expect.stringContaining('PRD') })
+      expect(fromSubdir?.kind).toBe('deny')
+      expect((fromSubdir as { readonly reason?: string } | undefined)?.reason).toContain('PRD')
     } finally {
       cleanup()
     }
   })
 
-  // 负例留证 2026-12-05：BUG-543 —— mrd.md json-ledger 为 `null` 时 checkRequirements 抛 TypeError 并穿透 gateToolCall 触发外层 catch 放行 present ⇒ 本用例红；补 isRecord 守卫与 checkReq try/catch 隔离后绿。BUG-543
+  // 负例留证 2026-12-05：BUG-543 —— mrd.md json-ledger 为 `null` 时 checkRequirements 抛 TypeError 并穿透 gateToolCall 触发外层 catch 放行 present ⇒
+  // 本用例红；补 isRecord 守卫与 checkReq try/catch 隔离后绿。BUG-543
   it('BUG-543：json-ledger 含 null 或 checkReq 抛错时不穿透 prd-gate 绕过既有交付闸门', () => {
     const BAD_MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n'
     const BAD_PRD = '---\nlayer: PRD\ndefinition: headings\n---\n\n# broken PRD missing everything\n'
@@ -469,7 +476,11 @@ describe('registerPrdGate', () => {
         { check: validateProductDocs, readFile: readCompanyFileAt, checkReq: () => { throw new TypeError('boom') }, contentDir: CONTENT_DIR },
       )
       expect(viaThrowingReq?.kind).toBe('deny')
-      expect(viaThrowingReq).toMatchObject({ kind: 'deny', reason: expect.stringContaining('boom') })
+      expect(viaThrowingReq?.kind).toBe('deny')
+      expect((viaThrowingReq as { readonly reason?: string } | undefined)?.reason).toContain('boom')
+      const outsidePath = join(workspace, 'outside-plain.md')
+      writeFileSync(outsidePath, '# plain\n')
+      expect(deliverableOf(outsidePath, undefined)).toBeUndefined()
     } finally {
       cleanup()
     }

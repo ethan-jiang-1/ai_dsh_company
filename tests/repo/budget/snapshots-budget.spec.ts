@@ -13,11 +13,10 @@ import { convergenceSlices } from '../../../tools/lib/company/converge-rules.mjs
  */
 
 /** 假场景：只给 name/path；bytesOf 按 path 长度查表（可精确断言字节）。 */
-const scenes = [
-  { name: 'memory-convergence-2026-10-04-5', path: 'legacy' },
-  { name: 'convergence-2026-10-16', path: 'current' },
-  { name: 'replay/r3-delegation', path: 'other' },
-]
+const sLegacy = { name: 'memory-convergence-2026-10-04-5', path: 'legacy' }
+const sCurrent = { name: 'convergence-2026-10-16', path: 'current' }
+const sOther = { name: 'replay/r3-delegation', path: 'other' }
+const scenes = [sLegacy, sCurrent, sOther]
 const bytesOf = (p: string) => ({ legacy: 65536, current: 65536, other: 999 } as Record<string, number>)[p] ?? 0
 
 describe('收敛切片识别与计量（两代命名都要覆盖）', () => {
@@ -30,12 +29,12 @@ describe('收敛切片识别与计量（两代命名都要覆盖）', () => {
   })
 
   it('只旧命名 ⇒ 只计旧（防「把新代际当噪声剔掉」的过度净化）', () => {
-    const { bytes } = convergenceSlices({ scenes: [scenes[0], scenes[2]], bytesOf })
+    const { bytes } = convergenceSlices({ scenes: [sLegacy, sOther], bytesOf })
     expect(bytes).toBe(65536)
   })
 
   it('只新命名 ⇒ 只计新（这条正是 2026-10-16 漏扫的那一类）', () => {
-    const { bytes, scenes: hit } = convergenceSlices({ scenes: [scenes[1]], bytesOf })
+    const { bytes, scenes: hit } = convergenceSlices({ scenes: [sCurrent], bytesOf })
     expect(hit).toHaveLength(1)
     expect(bytes).toBe(65536)
   })

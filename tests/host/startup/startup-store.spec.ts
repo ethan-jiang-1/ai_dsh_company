@@ -101,7 +101,9 @@ describe('enumerate / refresh options', () => {
     expect(checkWikiPointer(root, 'empty-dir')).toMatchObject({ ok: false, problem: 'no-index' })
     mkdirSync(join(root, 'good'), { recursive: true })
     writeFileSync(join(root, 'good', 'index.md'), '# index\n')
-    expect(checkWikiPointer(root, 'good')).toMatchObject({ value: 'good', ok: true, problem: null, location: 'inside', checkedAt: expect.any(String) })
+    const checkedGood = checkWikiPointer(root, 'good')
+    expect(checkedGood).toMatchObject({ value: 'good', ok: true, problem: null, location: 'inside' })
+    expect(typeof checkedGood.checkedAt).toBe('string')
   })
 
   it('wiki 位置：workspace 内 → inside；绝对外路径 → outside；未设 → null', () => {
@@ -133,7 +135,7 @@ describe('enumerate / refresh options', () => {
     const options = refreshStartupOptions(root, content)
     expect(existsSync(startupOptionsPath(root))).toBe(true)
     expect(readStartupOptions(root)).toEqual(options)
-    expect(JSON.parse(readFileSync(startupOptionsPath(root), 'utf8')).v).toBe(1)
+    expect((JSON.parse(readFileSync(startupOptionsPath(root), 'utf8')) as { readonly v?: unknown }).v).toBe(1)
   })
 })
 
@@ -193,6 +195,6 @@ describe('startup 坏文件诊断（BUG-123/136）', () => {
   it('输出被目录占用 → 写抛 typed error', () => {
     const root = workspace()
     mkdirSync(startupSettingsPath(root), { recursive: true })
-    expect(() => writeStartupSettings(root, EMPTY_STARTUP_SETTINGS)).toThrow(/目录占用/)
+    expect(() =>{  writeStartupSettings(root, EMPTY_STARTUP_SETTINGS) }).toThrow(/目录占用/)
   })
 })

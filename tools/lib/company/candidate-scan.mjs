@@ -27,7 +27,18 @@ export const ASSIGN_LINE = /^ASSIGN｜(T\d+)｜(vp-eng|vp-sales|coo|cfo|ceo|cmo)
 export const MENTION = /^(?:###\s*)?(?:T\d+\s*·\s*|\*\*)?(VP-Eng|VP-Sales|COO|CFO|CEO|CMO|vp-eng|vp-sales|coo|cfo|ceo|cmo)\b/
 const canon = (role) => role === null ? undefined : String(role).toLowerCase()
 
-/** 解析任务书 → 结构化任务清单（R2/R3 的输入）。 */
+/**
+ * @typedef {{ rule: string, role: string, why: string, needsVerify: boolean }} ScanR1Candidate
+ * @typedef {{ rule: string, role: string, task: string, title: string, deps?: string[] | undefined, why: string, needsVerify: boolean, stale?: boolean | undefined, depByDisk?: boolean | undefined }} ScanTaskCandidate
+ * @typedef {{ rule: string, role: string, task: string, title: string, missingDeps: string[], why: string, needsVerify: boolean }} ScanBlockedTask
+ * @typedef {{ closed: boolean, candidates: ScanTaskCandidate[], blocked: ScanBlockedTask[] }} ScanR3Result
+ */
+
+/**
+ * 解析任务书 → 结构化任务清单（R2/R3 的输入）。
+ * @param {string} briefText
+ * @returns {Array<{ id: string, role: string, title: string, deps: string[], status: string, assumption?: string }>}
+ */
 export function parseAssignments(briefText) {
   const out = []
   for (const line of briefText.split('\n')) {
@@ -44,7 +55,11 @@ export function parseAssignments(briefText) {
   return out
 }
 
-/** 自然语言点名（R1 的输入；已知会误报/漏报——这正是实验要量化的）。 */
+/**
+ * 自然语言点名（R1 的输入；已知会误报/漏报——这正是实验要量化的）。
+ * @param {string} briefText
+ * @returns {string[]}
+ */
 export function mentionedRoles(briefText) {
   const found = new Set()
   for (const line of briefText.split('\n')) {
@@ -57,8 +72,9 @@ export function mentionedRoles(briefText) {
 /**
  * R1 · 纯文件存在规则：任务书"点名"了角色 X，且 drafts 里没有 X 的稿 ⇒ 报候选。
  * 已知缺陷（评审 §三 L2）：不看动议状态、不看依赖、漏互审/返工/取消。
- * @param briefText 任务书全文
- * @param draftsDir 稿目录的文件名清单（如 ['cfo.md','coo-review.md']）
+ * @param {string} briefText 任务书全文
+ * @param {string[]} draftFiles 稿目录的文件名清单（如 ['cfo.md','coo-review.md']）
+ * @returns {ScanR1Candidate[]}
  */
 export function scanR1(briefText, draftFiles) {
   const roles = mentionedRoles(briefText)
@@ -67,7 +83,12 @@ export function scanR1(briefText, draftFiles) {
     .map(role => ({ rule: 'R1', role, why: `任务书点名 ${role}，drafts/ 无其稿`, needsVerify: true }))
 }
 
-/** 角色 → 盘上是否已有其稿（<角色>.md 或 <角色>-review.md）——双源核对用。 */
+/**
+ * 角色 → 盘上是否已有其稿（<角色>.md 或 <角色>-review.md）——双源核对用。
+ * @param {string} role
+ * @param {string[]} draftFiles
+ * @returns {boolean}
+ */
 export function roleHasDraft(role, draftFiles) {
   return draftFiles.some(f => f.replace(/\.md$/, '').replace(/-review$/, '') === role)
 }
@@ -76,6 +97,9 @@ export function roleHasDraft(role, draftFiles) {
  * R2 · 结构化 ASSIGN 行：按机器可读的 ASSIGN 行报"状态=todo"的任务（不看动议整体状态）。
  * 双源核对（2026-09-26 采纳结论的一部分）：状态行"待办"但该角色稿已在盘上 ⇒ 标 `stale: true`
  * （显示为「待核实」——稿与状态行矛盾，谁漂了待查，不直接当候选催人）。
+ * @param {string} briefText
+ * @param {string[]} [draftFiles]
+ * @returns {ScanTaskCandidate[]}
  */
 export function scanR2(briefText, draftFiles = []) {
   return parseAssignments(briefText)
@@ -86,8 +110,10 @@ export function scanR2(briefText, draftFiles = []) {
 /**
  * R3 · R2 + 动议状态：动议已关闭（final.md 在场）⇒ 不报新候选（历史缺稿不是新待办）；
  * 依赖未满足的任务 ⇒ 标"依赖未齐"而非直接候选。
- * @param motionHasFinal 动议是否已有 final.md
- * @returns 候选 + blocked（依赖未齐）两个清单
+ * @param {string} briefText
+ * @param {string[]} draftFiles
+ * @param {boolean} motionHasFinal 动议是否已有 final.md
+ * @returns {ScanR3Result} 候选 + blocked（依赖未齐）两个清单
  */
 export function scanR3(briefText, draftFiles, motionHasFinal) {
   if (motionHasFinal) return { candidates: [], blocked: [], closed: true }
@@ -114,6 +140,10 @@ export function scanR3(briefText, draftFiles, motionHasFinal) {
  * R2′ · 关闭检查（RFC scan-rule-iteration 2026-10-06）：final.md 在场即不报——修 R2 在
  * 已关闭动议上仍报 stale 候选（quote-z 真盘实证：全表零容忍「已关闭动议仍报」=7 的一部分）。
  * R2 原语义冻结作对照基线，本变体只加关闭门。
+ * @param {string} briefText
+ * @param {string[]} draftFiles
+ * @param {boolean} motionHasFinal
+ * @returns {ScanTaskCandidate[]}
  */
 export function scanR2Closed(briefText, draftFiles, motionHasFinal) {
   if (motionHasFinal) return []
@@ -127,6 +157,10 @@ export function scanR2Closed(briefText, draftFiles, motionHasFinal) {
  * 盘上稿会在返工形状上假满足依赖。经盘上稿推断满足的候选带 `depByDisk: true` 且
  * `needsVerify` 恒真（降档显示，不升级为干净候选）。**pending-sources任务的盘上稿同样不满足依赖**
  * （事实没回来 ≠ 稿在盘上；2026-10-10 HITL 闸门同款语义）。
+ * @param {string} briefText
+ * @param {string[]} draftFiles
+ * @param {boolean} motionHasFinal
+ * @returns {ScanR3Result}
  */
 export function scanR3Dual(briefText, draftFiles, motionHasFinal) {
   if (motionHasFinal) return { candidates: [], blocked: [], closed: true }
@@ -162,7 +196,16 @@ export const GOLD_STATUSES = ['待办', '阻塞', '待核实', '取消', '已出
 /** 真候选 / 待核实 = 该显示（显示类别不同但都算"surfaced"）。 */
 const goldPending = (s) => s === '待办' || s === '待核实'
 
-/** 解析标注文件全文 → 行数组。格式约定唯一见标注文件头部（`；` 分隔条目；条目 = 角色·T号·状态·一句话）。 */
+/**
+ * @typedef {{ id: string, kind: string, tasks: Array<{ role: string, task: string, status: string }>, closed: boolean, approvals: number, remind: string, zeroNote: string }} LabelRow
+ * @typedef {{ tp: number, reported: number, falseImmediate: number, blockedAsCandidate: number, staleAsCandidate: number, miss: number, missWithDraft: number }} RuleMetric
+ */
+
+/**
+ * 解析标注文件全文 → 行数组。格式约定唯一见标注文件头部（`；` 分隔条目；条目 = 角色·T号·状态·一句话）。
+ * @param {string} text
+ * @returns {LabelRow[]}
+ */
 export function parseLabelsText(text) {
   const rows = []
   // 节归属走 repo-markdown 单原语（顶层 ATX 标题；围栏/注释里的假标题不切节）。
@@ -206,11 +249,15 @@ export function parseLabelsText(text) {
 /**
  * 三规则 vs 金标准打分（纯逻辑）。判据 = 评审 §五 B：召回/精确/错误"已完成"/错误"需立即处理"
  * + 零容忍计数（审批漏报 / 取消误报与静默漏显示 / 阻塞漏显示 / 已关闭动议仍报）。
- * @param rows parseLabelsText 的输出
- * @param scans Map<id, {r1, r2, r3, drafts, r2c?, r3d?}>——同 id 的规则实跑结果与稿清单（IO 由调用方做）。
+ * @param {LabelRow[]} rows parseLabelsText 的输出
+ * @param {Map<string, { r1: ScanR1Candidate[], r2: ScanTaskCandidate[], r3: ScanR3Result, drafts: string[], r2c?: ScanTaskCandidate[] | undefined, r3d?: ScanR3Result | undefined }>} scans 同 id 的规则实跑结果与稿清单（IO 由调用方做）。
  *   r2c / r3d = 变体（scanR2Closed / scanR3Dual，RFC scan-rule-iteration）：**可选**——在场才计
  *   入 M.R2C / M.R3D 与零容忍 blockedMissR2C/R3D；缺省键零填充，R1/R2/R3 基线指标不受影响。
- * @returns {M, zeroTol, details}——M 按 R1（角色级）/R2/R3（任务级基线）/R2C/R3D（变体）累加
+ * @returns {{
+ *   M: { R1: RuleMetric, R2: RuleMetric, R3: RuleMetric, R2C: RuleMetric, R3D: RuleMetric },
+ *   zeroTol: { approvalMiss: number, cancelReported: number, cancelSilent: number, blockedMissR1: number, blockedMissR2: number, blockedMissR3: number, blockedMissR2C: number, blockedMissR3D: number, closedButReported: number },
+ *   details: Array<{ id: string, r1: ScanR1Candidate[], r2: ScanTaskCandidate[], r3: ScanR3Result, r2c?: ScanTaskCandidate[], r3d?: ScanR3Result, gold: LabelRow['tasks'], approvals: number }>,
+ * }} M 按 R1（角色级）/R2/R3（任务级基线）/R2C/R3D（变体）累加
  */
 export function scoreLabels(rows, scans) {
   function freshMetric() {

@@ -5,7 +5,10 @@
  * Covers the cross-panel, cold-start, draft-safety, stateful form, focus-handoff,
  * archive+undo+pin, and EN error-path journeys that isolated panel rendering cannot observe.
  */
-// 负例留证 2026-12-05：撤掉 J1 零工作区/零会话防退保护（BUG-565/566）、J2 未发送草稿确认（BUG-567）、J3 跨面板 `cultivationRole` 透传/会话域解析（BUG-544/547）、J4 空白会话斜杠 Toast（BUG-554）、J5 `StrategyPanel` 失败重置（BUG-564）与 `CultivationCompose` Turn-1 `--context`（BUG-562）、J6 Dock/新会话还焦（BUG-550/572）、J7 归档撤销恢复（BUG-573）、或 J8 `en` 命令错误路径（BUG-552）中的任一项 ⇒ 对应 Journey 用例立即红灯；还原后绿。BUG-544 BUG-547 BUG-550 BUG-552 BUG-554 BUG-562 BUG-564 BUG-565 BUG-566 BUG-567 BUG-572 BUG-573
+// 负例留证 2026-12-05：撤掉 J1 零工作区/零会话防退保护（BUG-565/566）、J2 未发送草稿确认（BUG-567）、J3 跨面板 `cultivationRole` 透传/会话域解析（BUG-544/547）、
+// J4 空白会话斜杠 Toast（BUG-554）、J5 `StrategyPanel` 失败重置（BUG-564）与 `CultivationCompose` Turn-1 `--context`（BUG-562）、
+// J6 Dock/新会话还焦（BUG-550/572）、J7 归档撤销恢复（BUG-573）、或 J8 `en` 命令错误路径（BUG-552）中的任一项 ⇒ 对应 Journey 用例立即红灯；还原后绿。
+// BUG-544 BUG-547 BUG-550 BUG-552 BUG-554 BUG-562 BUG-564 BUG-565 BUG-566 BUG-567 BUG-572 BUG-573
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -222,9 +225,8 @@ async function flushMicrotasks(rounds = 8): Promise<void> {
 
 async function setControlValue(input: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> {
   const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
   await act(async () => {
-    setter?.call(input, value)
+    Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })

@@ -31,7 +31,7 @@ describe('writeRecordViaFs 的真 fs-sandbox 行为', () => {
     const session = { id: 'session-test', header: { cwd: dir } } as never
     const policy = ctx.sandboxPolicy.resolve({ session })
     const recordsDir = join(dir, 'cultivation', 'records')
-    const id = await writeRecordViaFs(ctx.fs as never, recordsDir, {
+    const id = await writeRecordViaFs(ctx.fs, recordsDir, {
       kind: 'correction',
       targetRole: 'ceo',
       proposerRole: 'ceo',

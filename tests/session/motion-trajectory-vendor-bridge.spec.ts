@@ -59,7 +59,7 @@ function readV4ZstdRecords(sessionsRoot: string, sessionId: string): unknown[] {
   const { frames } = scanZstdFrames(raw)
   expect(frames.length).toBeGreaterThanOrEqual(2)
   const text = frames.map(f => zstdDecompressSync(raw.subarray(f.start, f.end)).toString('utf8')).join('')
-  return text.split('\n').filter(line => line.trim() !== '').map(line => JSON.parse(line))
+  return text.split('\n').filter(line => line.trim() !== '').map(line => JSON.parse(line) as Record<string, unknown>)
 }
 
 function appendEvent(
@@ -156,7 +156,7 @@ describe('motion-trajectory-oracle 真 DSH 持久化与 mock-server 桥接验证
       await ctx.fiber.dispose()
 
       const records = readV4ZstdRecords(sessionsRoot, sid) as Array<{ type?: string }>
-      const tree = summarizeSessionTree(records as never, []) as {
+      const tree = summarizeSessionTree(records, []) as {
         pluginRecords: Array<{ type: string; data: { outcome?: string } }>
         nodes: unknown[]
         timeline: unknown[]

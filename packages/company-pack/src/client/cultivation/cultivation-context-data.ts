@@ -10,6 +10,7 @@
  *
  * host 仍是记录证据的唯一来源：本模块只做预览，命令只带 ref。
  */
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import { takeBounded, type Bounded } from '../../lib/shared/bounded.ts'
 import { CULTIVATION_ROLES, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
@@ -17,13 +18,14 @@ import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import {
   pickSessionTurn,
   pickSessionTurnByMessageId,
+  type CultivationContext,
   type CultivationContextRef,
   type SessionEventLike,
   type SessionTurnPick,
   type SubagentMode,
 } from '../../lib/cultivation/cultivation-context.ts'
 import { parseCatalog } from '../data/deliverables-index.ts'
-import { isRecord } from '../../lib/shared/guards.ts'
+import { isRecord, isUnknownArray } from '../../lib/shared/guards.ts'
 import { isWorkshopSessionTitle } from '../ux/workshop-sessions.ts'
 import { cultivationCopyFor, formatCultivationReadReason, type CultivationLanguage } from './cultivation-actions.ts'
 
@@ -100,6 +102,13 @@ export interface CultivationContextSources {
   ) => Promise<SessionPreviewResult>
 }
 
+export interface CultivationContextCallbacks {
+  readonly contextSources?: ((sessionId: SessionId) => CultivationContextSources) | undefined
+  readonly openContext?: (
+    (sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
+  ) | undefined
+}
+
 const isMode = (value: unknown): value is SubagentMode =>
   value === 'one-shot' || value === 'continuable' || value === 'unknown'
 
@@ -110,12 +119,12 @@ function memberOf(row: ContextSessionRowLike, byId: ReadonlyMap<string, ContextS
   const parent = byId.get(row.parentId)
   // 历史 0.2.1 快照兼容：spawn_teammate 子会话可能继承 agentPreset:'ceo'，真实成员名在 agentTeam.members。
   const team = parent?.projectionValues?.agentTeam
-  const members = isRecord(team) && Array.isArray(team.members) ? team.members : []
+  const members = isRecord(team) && isUnknownArray(team.members) ? team.members : []
   const member = members.find(value => isRecord(value) && value.id === row.sessionId)
   const legacyRole = isRecord(member) && typeof member.name === 'string' && member.name !== '' ? member.name : undefined
   // DSH 0.2.2：子会话自身 agentPreset 为权威角色源，缺席时回落 subagentCatalog v3 name（屏蔽自动 agent-1）。
   const catalog = parent?.projectionValues?.subagentCatalog
-  const entry = Array.isArray(catalog) ? catalog.find(value => isRecord(value) && value.id === row.sessionId) : undefined
+  const entry = isUnknownArray(catalog) ? catalog.find(value => isRecord(value) && value.id === row.sessionId) : undefined
   const mode = isRecord(entry) && isMode(entry.mode) ? entry.mode : 'unknown'
   const rawPreset = row.projectionValues?.agentPreset
   const childPreset = typeof rawPreset === 'string' && (CULTIVATION_ROLES as readonly string[]).includes(rawPreset) ? rawPreset : undefined
@@ -209,7 +218,7 @@ export function projectContextSessions(
     return { items: [], total: 0, capped: 0, truncated: false, problem: copy.contextCwdUnknown }
   }
   const scope = rows.filter((row) => {
-    if (row.blank === true || rowCwdOf(row, byId) !== currentCwd) return false
+    if (row.blank || rowCwdOf(row, byId) !== currentCwd) return false
     if (row.sessionId === currentSessionId) return true
     if (archivedIds?.has(row.sessionId) === true) return false
     if (row.parentId !== undefined && archivedIds?.has(row.parentId) === true) return false
@@ -230,7 +239,7 @@ export function projectContextSessions(
       ...(title === '' ? {} : { label: title }),
       ...(role === undefined ? {} : { role }),
       ...(isChild && row.parentId !== undefined
-        ? { parentSessionId: row.parentId, mode: (info.mode ?? 'unknown') as SubagentMode }
+        ? { parentSessionId: row.parentId, mode: info.mode ?? 'unknown' }
         : {}),
     }
     projected.push({
@@ -296,20 +305,20 @@ export async function readSessionPreview(
   const address = ref.parentSessionId === undefined
     ? { kind: 'session', sessionId: ref.ref }
     : { kind: 'subagent', parentSessionId: ref.parentSessionId, childSessionId: ref.ref, mode: ref.mode ?? 'unknown' }
-  const wantsMessage = ref.messageId !== undefined && ref.messageId !== ''
+  const messageId = ref.messageId !== undefined && ref.messageId !== '' ? ref.messageId : undefined
   try {
     for await (const frame of follow({
       address,
-      maxMessages: wantsMessage ? 400 : 40,
-      turnWindow: wantsMessage ? { minMessages: 40, minTurns: 20 } : { minMessages: 8, minTurns: 3 },
+      maxMessages: messageId !== undefined ? 400 : 40,
+      turnWindow: messageId !== undefined ? { minMessages: 40, minTurns: 20 } : { minMessages: 8, minTurns: 3 },
       // 不传 assistantStream（schema 只接受 true/缺席；false 会被 wire boundary 拒）。
     }, combined)) {
       if (frame.type !== 'snapshot') continue
       const events = (frame.records ?? [])
         .map(record => record.event)
         .filter((event): event is SessionEventLike => event !== undefined)
-      const turn = wantsMessage
-        ? pickSessionTurnByMessageId(events, ref.messageId!, language)
+      const turn = messageId !== undefined
+        ? pickSessionTurnByMessageId(events, messageId, language)
         : pickSessionTurn(events, ref.turn, language)
       return turn === null
         ? { ok: false, problem: copy.contextNoText }

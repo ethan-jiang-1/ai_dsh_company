@@ -11,13 +11,20 @@ import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SidebarRightGuideBox } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
+import { asOptional } from '../../lib/shared/guards.ts'
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { sessionFileAddress } from '../../lib/deliverables/deliverables-address.ts'
 import type { WorkspaceTextRead } from '../cultivation/cultivation-data.ts'
 import type { CompanyIdentity } from '../data/company-identity.ts'
 import { parseCatalog, type DeliverablesCatalogEntry } from '../data/deliverables-index.ts'
 import { CATALOG_READ_LIMIT } from '../data/read-limits.ts'
-import { mergeSessionProjectionValues, readCompanyPulse, resolveRootSessionId } from '../data/workspace-text.ts'
+import {
+  mergeSessionProjectionValues,
+  readCompanyPulse,
+  resolveRootSessionId,
+  type ProjectionBag,
+  type SessionProjectionSnapshotLike,
+} from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import type { HqSection } from './company-hq.tsx'
 import type { SplitPresetId } from './company-triggers-shortcuts.ts'
@@ -98,25 +105,45 @@ type GuideSessionValues = {
   readonly companySessionPulse?: unknown
 }
 
+function optionalGuideById(
+  byId: SessionProjectionSnapshotLike['byId'],
+  sessionId: SessionId | undefined,
+): ProjectionBag | undefined {
+  return sessionId === undefined ? undefined : byId?.[sessionId]?.projectionValues
+}
+
+function optionalGuideLive(
+  projectionsBySession: SessionProjectionSnapshotLike['projectionsBySession'],
+  sessionId: SessionId | undefined,
+): ProjectionBag | undefined {
+  return sessionId === undefined ? undefined : projectionsBySession?.[sessionId]?.values
+}
+
+function safeCloseTab(tab: { readonly actions?: { readonly close?: () => void } } | undefined): void {
+  tab?.actions?.close?.()
+}
+
 function CompanyGuideWithSessions(props: CompanyGuideHubProps): ReactNode {
-  const byId = props.useSessions(s => s.byId)
-  const projectionsBySession = props.useSessions(s => s.projectionsBySession)
-  const sessionId = props.sessionId
-  const ownLive = sessionId === undefined ? undefined : projectionsBySession?.[sessionId]?.values
-  const ownSummary = sessionId === undefined ? undefined : byId?.[sessionId]?.projectionValues
+  const byId = props.useSessions(s => s.byId) as SessionProjectionSnapshotLike['byId']
+  const projectionsBySession = props.useSessions(s => s.projectionsBySession) as SessionProjectionSnapshotLike['projectionsBySession']
+  const sessionId = asOptional(props.sessionId)
+  const ownLive = optionalGuideLive(projectionsBySession, sessionId)
+  const ownSummary = optionalGuideById(byId, sessionId)
   const rootId = sessionId === undefined
     ? undefined
     : byId === undefined
       ? sessionId
       : (resolveRootSessionId(byId, sessionId, projectionsBySession) ?? sessionId)
-  const rootLive = rootId === undefined ? undefined : projectionsBySession?.[rootId as SessionId]?.values
-  const rootSummary = rootId === undefined ? undefined : byId?.[rootId as SessionId]?.projectionValues
+  const rootLive = optionalGuideLive(projectionsBySession, rootId as SessionId | undefined)
+  const rootSummary = optionalGuideById(byId, rootId as SessionId | undefined)
   const rootValues = mergeSessionProjectionValues(rootLive, rootSummary)
   const ownValues = mergeSessionProjectionValues(ownLive, ownSummary)
   const values: GuideSessionValues | undefined = rootValues === undefined && ownValues === undefined
     ? undefined
     : {
-      agentPreset: rootId !== sessionId ? (rootValues?.agentPreset ?? ownValues?.agentPreset) : (ownValues?.agentPreset ?? rootValues?.agentPreset),
+      agentPreset: rootId !== sessionId
+        ? (rootValues?.agentPreset ?? ownValues?.agentPreset)
+        : (ownValues?.agentPreset ?? rootValues?.agentPreset),
       companySessionPulse: rootValues?.companySessionPulse ?? ownValues?.companySessionPulse,
     }
   return <CompanyGuideBody {...props} sessionValues={values} />
@@ -131,7 +158,7 @@ export function CompanyGuideHub(props: CompanyGuideHubProps): ReactNode {
 }
 
 function CompanyGuideBody({
-  sessionId,
+  sessionId: rawSessionId,
   sessionValues,
   useTabInfo,
   useGuideEntries,
@@ -143,6 +170,7 @@ function CompanyGuideBody({
   openHq,
   t,
 }: CompanyGuideHubProps & { readonly sessionValues: GuideSessionValues | undefined }): ReactNode {
+  const sessionId = asOptional(rawSessionId)
   const { tab } = useTabInfo()
   const entries = useGuideEntries((items: readonly SidebarRightGuideBox[]) => items)
   const useAttention = typeof useAttentionItems === 'function' ? useAttentionItems : emptyAttentionHook
@@ -207,7 +235,7 @@ function CompanyGuideBody({
   const openEntry = (kind: string): void => {
     // 对齐 DSH 0.2.2 GuideBody.tsx：目标页签若已在同栏打开被 reveal，须紧随 close() 关闭引导页签防残留僵尸页签（BUG-593）。
     tab.actions.openTab(kind, { replaceTab: true })
-    tab.actions.close?.()
+    safeCloseTab(tab)
   }
 
   // 非公司 standard 会话与内嵌培养工坊：完全不泄漏公司语义，仅透传上游原生工具入口。
@@ -237,7 +265,8 @@ function CompanyGuideBody({
   }
 
   const pendingCount = pendingItems.length
-  const isSampleCompany = identity?.sample === true
+  const identityOpt = asOptional(identity)
+  const isSampleCompany = identityOpt?.sample === true
 
   return (
     <div className="wk-guide-hub" data-company-guide="" data-guide-surface="todays-desk">
@@ -320,12 +349,12 @@ function CompanyGuideBody({
                   type="button"
                   className="wk-guide-deliverable-row"
                   onClick={() => {
-                    if (sessionId !== undefined && tab.actions.openResource !== undefined) {
+                    if (sessionId !== undefined && typeof tab.actions.openResource === 'function') {
                       tab.actions.openResource(sessionFileAddress(sessionId, item.path), { replaceTab: true })
-                      tab.actions.close?.()
+                      safeCloseTab(tab)
                     } else if (sessionId !== undefined && openFinal !== undefined) {
                       openFinal(sessionId, item.path)
-                      tab.actions.close?.()
+                      safeCloseTab(tab)
                     } else {
                       openEntry('company-archive')
                     }

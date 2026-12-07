@@ -63,7 +63,11 @@ const prdText = ({ source = '[MR-001]' } = {}): string => `${PRD_HEAD}
 `
 
 function mount(workspace = '/w', options = {}) {
-  type Def = { handler: (input: { readonly rawInput: string; readonly agent?: { session?: { header?: { cwd?: string } } } }) => Promise<{ readonly kind: string; readonly text: string }> }
+  type Def = {
+    handler: (
+      input: { readonly rawInput: string; readonly agent?: { session?: { header?: { cwd?: string } } } },
+    ) => Promise<{ readonly kind: string; readonly text: string }>
+  }
   let definition: Def | undefined
   const ctx = new Context()
   disposers.push(() => ctx.fiber.dispose())
@@ -76,7 +80,7 @@ function fixture(): { workspace: string; cleanup: () => void } {
   const workspace = mkdtempSync(join(tmpdir(), 'prd-command-'))
   const dir = join(workspace, '.dsh-company/deliverables/2026-11-05-demo/drafts')
   mkdirSync(dir, { recursive: true })
-  return { workspace, cleanup: () => rmSync(workspace, { recursive: true, force: true }) }
+  return { workspace, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }
 }
 
 describe('parsePrdCheck', () => {

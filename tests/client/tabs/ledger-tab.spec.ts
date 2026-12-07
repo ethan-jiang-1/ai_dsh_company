@@ -88,7 +88,8 @@ describe('ledgerBannerOf：不可读 / 截断 / 正常', () => {
 })
 
 // 坏行必须可见（BUG-303）：4 行动议里 2 行格式不符时，面板不能只报「共 2 场」而不说它跳过了什么。
-// 负例留证 2026-11-22：把 parseMotionLedger 的坏行分支改回静默 continue 后 `vitest run tests/client/tabs/ledger-tab.spec.ts` 1 failed（面板不提示跳过）；还原后 6/6 绿。BUG-303
+// 负例留证 2026-11-22：把 parseMotionLedger 的坏行分支改回静默 continue 后 `vitest run tests/client/tabs/ledger-tab.spec.ts` 1 failed（面板不提示跳过）；
+// 还原后 6/6 绿。BUG-303
 describe('LedgerTab · 坏行提示（BUG-303）', () => {
   it('有坏行 ⇒ 出现「有 N 行格式不符已被跳过」', async () => {
     const text = [
@@ -131,8 +132,7 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
     const search = host.querySelector('[data-ledger-search]') as HTMLInputElement
     expect(search).not.toBeNull()
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(search, 'pricing')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'pricing')
       search.dispatchEvent(new Event('input', { bubbles: true }))
     })
     expect(host.textContent).toContain('alpha-pricing')
@@ -144,8 +144,7 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
 
     // 负例留证 2026-11-28：LedgerTab 零动议/搜索无命中白板且切 sessionId 残留旧 query（BUG-418）；补齐空态、清空按钮与切会话复位即绿。BUG-418
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(search, 'does-not-exist')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'does-not-exist')
       search.dispatchEvent(new Event('input', { bubbles: true }))
     })
     expect(host.textContent).toContain('没有匹配「does-not-exist」')
@@ -156,12 +155,11 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
     expect(host.textContent).toContain('beta-launch')
 
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(search, 'pricing')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(search, 'pricing')
       search.dispatchEvent(new Event('input', { bubbles: true }))
     })
     const hostSwitched = await mount(createElement(LedgerTab, props({
-      sessionId: 'session-other' as never,
+      sessionId: 'session-other',
       readLedger: async () => ({ ok: true as const, eof: true, text: multi }),
       openMotion,
     })))

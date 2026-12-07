@@ -7,20 +7,18 @@ import { Button, IconChecklistOutlineMedium, Tag } from '@deepseek-ai/dsh-client
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { safeTypedArray } from '../../lib/shared/guards.ts'
 import { memberDisplayKey, presenceStatusFromPhase, type TeamViewLike } from '../../lib/presence/presence.ts'
 import { tasksFromTeamView, type TaskRow } from '../../lib/presence/board.ts'
 import { StateNote } from './company-panels.tsx'
-import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 
 const STATUS_KEYS: Record<string, CompanyKey> = {
   pending: 'tasks.status.pending',
   in_progress: 'tasks.status.in_progress',
   completed: 'tasks.status.completed',
 }
-const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
-  const template = zh[key]
-  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-}) as CompanyT
+const defaultT = defaultCompanyT
 
 /**
  * 依赖 cell 的一项：**人读优先**——`owner · subject` 为主体，`task-N` 降为灰字次要。
@@ -69,16 +67,41 @@ function DependencyLabel({
  * @param props.view - 团队视图（可空：未加载时给空态）。
  * @returns 表格。
  */
-export function TasksTableView({ view, roleLabel = name => name, t = defaultT }: { readonly view: TeamViewLike | null; readonly roleLabel?: (name: string) => string; readonly t?: CompanyT }) {
+function teamViewFromSessions(
+  state: {
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentTeam?: unknown } } | undefined>>
+    readonly byId?: Readonly<Record<string, { readonly projectionValues?: { readonly agentTeam?: unknown } } | undefined>>
+  },
+  lead: SessionId,
+): TeamViewLike | undefined {
+  return (
+    state.projectionsBySession?.[lead]?.values?.agentTeam
+    ?? state.byId?.[lead]?.projectionValues?.agentTeam
+  ) as TeamViewLike | undefined
+}
+
+export function TasksTableView({
+  view,
+  roleLabel = name => name,
+  t = defaultT,
+}: {
+  readonly view: TeamViewLike | null
+  readonly roleLabel?: (name: string) => string
+  readonly t?: CompanyT
+}) {
   if (view === null) return <StateNote kind="loading" text={t('tasks.loading')} />
-  const safeMembers = Array.isArray(view.members) ? view.members : []
-  const safeTasks = Array.isArray(view.tasks) ? view.tasks : []
+  const safeMembers = safeTypedArray(view.members)
+  const safeTasks = safeTypedArray(view.tasks)
   const tasks = tasksFromTeamView({ ...view, members: safeMembers, tasks: safeTasks })
   const byId = new Map(tasks.map(task => [task.id, task]))
+  const memberStatuses = safeMembers.map((member) => {
+    const statusKey = `presence.status.${presenceStatusFromPhase(member.phase)}` as CompanyKey
+    return `${roleLabel(memberDisplayKey(member))}(${t(statusKey)})`
+  })
   return (
     <>
       <div className="wk-meta wk-mb-xs">
-        {t('tasks.members', { members: joinList(safeMembers.map(member => `${roleLabel(memberDisplayKey(member))}(${t(`presence.status.${presenceStatusFromPhase(member.phase)}` as CompanyKey)})`), listSeparator(t)) || t('tasks.noMembers') })}
+        {t('tasks.members', { members: joinList(memberStatuses, listSeparator(t)) || t('tasks.noMembers') })}
       </div>
       {tasks.length === 0
         ? <StateNote text={t('tasks.empty')} />
@@ -109,7 +132,7 @@ export function TasksTableView({ view, roleLabel = name => name, t = defaultT }:
                   <Tag tone={task.status === 'completed' ? 'success' : task.status === 'in_progress' ? 'info' : 'outline'}>
                     {STATUS_KEYS[task.status] === undefined ? task.status : t(STATUS_KEYS[task.status] as CompanyKey)}
                   </Tag>
-                  {task.status === 'pending' && task.ready === false ? <span className="wk-meta">{t('tasks.blocked')}</span> : null}
+                  {task.status === 'pending' && !task.ready ? <span className="wk-meta">{t('tasks.blocked')}</span> : null}
                   {task.statusGap ? <span className="wk-meta">{` · ${t('tasks.gap.status')}`}</span> : null}
                   {task.revisionGap ? <span className="wk-meta">{` · ${t('tasks.gap.revision')}`}</span> : null}
                 </div>
@@ -143,13 +166,9 @@ export type TasksActionProps =
 export function TasksAction({ sessionId, leadOf, openTasks, useSessions, t = defaultT }: TasksActionProps) {
   // 活动任务计数：直接读 Lead 的 `agentTeam` 投影（live 优先，缺席回退 `byId[lead].projectionValues`，零多余对象分配）。
   const lead = leadOf(sessionId)
-  const team = useSessions(state => (
-    state.projectionsBySession?.[lead]?.values?.agentTeam
-    ?? (state.byId?.[lead]?.projectionValues?.agentTeam as TeamViewLike | undefined)
-  ))
-  const live = !Array.isArray(team?.tasks)
-    ? 0
-    : team.tasks.filter(task => task.status !== 'completed' && task.status !== 'deleted').length
+  const team = useSessions(state => teamViewFromSessions(state, lead))
+  const live = safeTypedArray(team?.tasks)
+    .filter(task => task.status !== 'completed' && task.status !== 'deleted').length
 
   return (
     <Button

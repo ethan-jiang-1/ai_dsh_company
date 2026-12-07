@@ -132,7 +132,7 @@ export function layoutDag(tasks: readonly TaskRow[], options: DagOptions = {}): 
   }
 
   const levelKeys = [...byLevel.keys()].sort((a, b) => a - b)
-  const maxLevel = levelKeys.length === 0 ? 0 : levelKeys[levelKeys.length - 1]!
+  const maxLevel = levelKeys[levelKeys.length - 1] ?? 0
   const widest = Math.max(1, ...[...byLevel.values()].map(bucket => bucket.length))
   const width = padding * 2 + widest * nodeWidth + (widest - 1) * hGap
   const height = padding * 2 + (maxLevel + 1) * nodeHeight + maxLevel * vGap

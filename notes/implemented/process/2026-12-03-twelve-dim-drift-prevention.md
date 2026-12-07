@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/run-gates.mjs#verifyPreflightProblems`
-> Pin: `tests/checks/gates-negative.test.mjs`
+> Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 
 ## 问题
@@ -33,5 +33,5 @@ Status: implemented
 
 ## 验证
 
-- 冷启动与过期产物负例：`pnpm test:checks` 执行 `tests/checks/gates-negative.test.mjs` 与 `tests/checks/notes-format.test.mjs`，缺 `vendor/dsh` / 缺解析依赖 / 过期 `sourceFingerprint` 警告 / 旧日期 `implemented` Note 插入 `## 验证` 收据均各自准确判红或标示；`node checks/gates/notes-format.mjs` 对真树历史 Note 插入收据时明确报 `收据不是指针` 失败。
+- 冷启动与过期产物负例：`pnpm test:checks` 执行 `tests/checks/gates-negative.test.ts` 与 `tests/checks/notes-format.test.ts`，缺 `vendor/dsh` / 缺解析依赖 / 过期 `sourceFingerprint` 警告 / 旧日期 `implemented` Note 插入 `## 验证` 收据均各自准确判红或标示；`node checks/gates/notes-format.mjs` 对真树历史 Note 插入收据时明确报 `收据不是指针` 失败。
 - 全量门禁与无退化回归：`pnpm verify`（含 `gate-wiring`、`doc-budget`、`notes-format`、`dist-freshness`）与 `pnpm notes:audit --strict`、`pnpm lint`（含 `company-static-audit --strict` 校验 `silentCatch` 上限为 `0`）、`pnpm typecheck`、`pnpm dup`、`pnpm test`、`pnpm coverage:ratchet`、`preset.entry.mjs`、`client-load.entry.mjs`、`ui-scene.entry.mjs --isolated --expected`、`pnpm release --verify`、`pnpm release --check --allow-pre-publish-index` 均作为收口门；任一退化即阻断。

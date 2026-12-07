@@ -12,15 +12,14 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent a
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
+import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { CultivationBoard } from './CultivationBoard.tsx'
 import type { CultivationActionsFactory } from './cultivation-actions.ts'
-import type { CultivationContextSources } from './cultivation-context-data.ts'
-import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
+import type { CultivationContextCallbacks } from './cultivation-context-data.ts'
 import {
   useCultivationFeedback,
   useCultivationPanelData,
@@ -31,14 +30,12 @@ import {
 import { readPresetFromSnapshot, type RoleBadgeInjected, type RoleBadgeSourceFace } from '../ui/RoleBadge.tsx'
 
 /** 培养主视图注入面：与侧栏 CultivationTab 共用同一数据平面/动作面。 */
-export interface CultivationViewInjected {
+export interface CultivationViewInjected extends CultivationContextCallbacks {
   readonly cultivationFiles: CultivationFiles
   readonly cultivationActions: CultivationActionsFactory
   readonly followEvents?: CultivationFollowEvents | undefined
   readonly sessions: ISessions
   readonly roleSource: RoleBadgeInjected['roleSource']
-  readonly contextSources?: ((sessionId: SessionId) => CultivationContextSources) | undefined
-  readonly openContext?: ((sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>) | undefined
   /** 打开无对话的公司总览（右栏看板/依赖/在场/交付）。 */
   readonly openCompanyOverview: () => void
   /** 打开全局总部里的培养工坊（原生内嵌对话）。 */
@@ -110,14 +107,22 @@ export function createCultivationView(injected: CultivationViewInjected) {
     const viewerRole = props.useSessions(state => (
       readPresetFromSnapshot(state as unknown as RoleBadgeSourceFace, sessionId)
     ))
-    const { journalRows, records, recordsProblem, brokenRecords, unexpandedRecords, refresh } = useCultivationPanelData(injected.cultivationFiles, sessionId)
+    const {
+      journalRows,
+      records,
+      recordsProblem,
+      brokenRecords,
+      unexpandedRecords,
+      refresh,
+    } = useCultivationPanelData(injected.cultivationFiles, sessionId)
     const feedback = useCultivationFeedback(injected.followEvents, sessionId)
     const teammate = props.useSessions(state => state.byId[sessionId]?.origin === 'subagent')
     const sessionCwd = props.useSessions(state => state.byId[sessionId]?.cwd)
     const contextSources = useMemo(() => makeContextSources?.(sessionId), [sessionId])
-    const openContext = injected.openContext === undefined
+    const injectedOpenContext = injected.openContext
+    const openContext = injectedOpenContext === undefined
       ? undefined
-      : (context: CultivationContext) => injected.openContext!(sessionId, context)
+      : (context: CultivationContext) => injectedOpenContext(sessionId, context)
     const actions = useMemo(() => cultivationActions(sessionId), [sessionId])
     const splitRef = useRef<HTMLDivElement | null>(null)
     const cleanupResizeRef = useRef<(() => void) | null>(null)

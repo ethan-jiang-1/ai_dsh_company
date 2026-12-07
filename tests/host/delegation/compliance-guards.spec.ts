@@ -6,7 +6,8 @@
  * `tools.guard()`, CEO team-member role resolution, upstream MRD enforcement before PRD,
  * out-of-roster teammate spawn refusal, and clean zero-residue unloading upon `fiber.dispose()`.
  */
-// 负例留证 2026-12-04：BUG-476 —— compliance-guards 只读冻结 header.cwd 而不读 workingDirectory 实时工作目录 ⇒ cd 后写相对路径 final.md 与 drafts/prd.md 绕过守卫红；消费 workingDirectory 后绿。
+// 负例留证 2026-12-04：BUG-476 —— compliance-guards 只读冻结 header.cwd 而不读 workingDirectory 实时工作目录 ⇒ cd 后写相对路径 final.md 与 drafts/prd.md
+// 绕过守卫红；消费 workingDirectory 后绿。
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -51,7 +52,7 @@ function stubTool(name: string): ToolDefinition {
     parameters: { type: 'object', additionalProperties: true, properties: {} },
     output: {
       schema: { type: 'string' },
-      render: (_args, val) => [{ type: 'text', text: String(val) }],
+      render: (_args, val) => [{ type: 'text', text: typeof val === 'string' ? val : JSON.stringify(val) }],
     },
     execute: async () => `ran:${name}`,
   }
@@ -157,7 +158,7 @@ async function callTool(host: Context, agent: Agent, name: string, args: Record<
   })
   const result = batch.results[0]!.result
   const text = result.content[0]?.type === 'text' ? result.content[0].text : JSON.stringify(result.content)
-  return { isError: Boolean(result.isError), text }
+  return { isError: result.isError, text }
 }
 
 describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic tools.guard()', () => {
@@ -269,7 +270,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const vpEng = await createScopedAgent(env, { id: 's-eng', preset: 'vp-eng', cwd: workspace })
     const cmoTeammate = await createScopedAgent(env, { id: 's-tm-cmo', preset: 'ceo', cwd: workspace, teammateName: 'cmo' })
 
-    const emit = (agent: Agent) => emitAgentCreated(host, agent)
+    const emit = (agent: Agent) =>{  emitAgentCreated(host, agent) }
     emit(ceo.agent)
     emit(cmo.agent)
     emit(vpEng.agent)
@@ -298,7 +299,8 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect((await callTool(host, vpEng.agent, 'write', { file_path: '.dsh-company/deliverables/m1/drafts/prd.md' })).isError).toBe(false)
     expect((await callTool(host, ceo.agent, 'write', { file_path: '.dsh-company/deliverables/m1/final.md' })).isError).toBe(false)
 
-    // Red 2: CEO cannot call unrostered named VP tools (`vp_sales` / `coo` omitted from partial org.md); VP-Eng cannot name engineering subagent after company function `cmo`
+    // Red 2: CEO cannot call unrostered named VP tools (`vp_sales` / `coo` omitted from partial org.md); VP-Eng cannot name
+    // engineering subagent after company function `cmo`
     const omittedCoo = await callTool(host, ceo.agent, 'coo', { name: 'coo-q3' })
     expect(omittedCoo.isError).toBe(true)
     expect(omittedCoo.text).toContain('Out-of-roster delegation blocked')
@@ -353,7 +355,8 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     neighborGuardDispose()
   })
 
-  // 负例留证 2026-12-04：若 compliance-guards 的 parseDeliverableTarget/DRAFT_OWNER_BY_FILE 对路径与文件名大小写敏感 ⇒ macOS APFS 上用 .DSH-COMPANY/Deliverables/m1/FINAL.MD 或 drafts/PRD.MD 可绕过全部红线，BUG-467 红；忽略大小写匹配后绿。BUG-467
+  // 负例留证 2026-12-04：若 compliance-guards 的 parseDeliverableTarget/DRAFT_OWNER_BY_FILE 对路径与文件名大小写敏感 ⇒ macOS APFS 上用
+  // .DSH-COMPANY/Deliverables/m1/FINAL.MD 或 drafts/PRD.MD 可绕过全部红线，BUG-467 红；忽略大小写匹配后绿。BUG-467
   it('BUG-467：大小写混写的 .DSH-COMPANY/Deliverables/.../FINAL.MD 与 DRAFTS/PRD.MD 仍触发合规拦阻', async () => {
     const env = await setupRealToolHost()
     const { host, workspace } = env
@@ -418,7 +421,8 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(blockedSales.text).toContain('Out-of-roster delegation blocked')
   })
 
-  // 负例留证 2026-12-04：BUG-520 —— 缺少无 bash 宿主工具 quality_loop_verdict_hash 时，vp-eng/ceo 无法在不依赖 shell 的条件下计算/回填 verdict-r1.md 哈希 ⇒ 本用例红；注册并接入 tool-diet 后绿。BUG-520
+  // 负例留证 2026-12-04：BUG-520 —— 缺少无 bash 宿主工具 quality_loop_verdict_hash 时，vp-eng/ceo 无法在不依赖 shell 的条件下计算/回填 verdict-r1.md 哈希 ⇒ 本用例红；
+  // 注册并接入 tool-diet 后绿。BUG-520
   it('BUG-520：quality_loop_verdict_hash 在无 bash 宿主下仅向 vp-eng/ceo 暴露，正确回填与核验裁决哈希并拦截越界路径', async () => {
     const env = await setupRealToolHost()
     const { host, workspace } = env
@@ -466,9 +470,23 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
 
     const escapeRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: '../outside.md', action: 'check' })
     expect(escapeRes.text).toMatch(/workspace|outside|forbidden/i)
+
+    const noHeaderRel = '.dsh-company/deliverables/m-1/quality-loop/no-header-verdict.md'
+    writeFileSync(join(workspace, noHeaderRel), '# missing header\n', 'utf8')
+    const noHeaderRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: noHeaderRel, action: 'fix' })
+    expect(noHeaderRes.text).toContain('"ok":false')
+    expect(noHeaderRes.text).toContain('Missing quality-loop header')
+
+    const noHashRel = '.dsh-company/deliverables/m-1/quality-loop/no-hash-verdict.md'
+    writeFileSync(join(workspace, noHashRel), '<!-- quality-loop: cycle=1 verdict=revise -->\n\nbody\n', 'utf8')
+    const noHashRes = await callTool(host, vpEng.agent, 'quality_loop_verdict_hash', { path: noHashRel, action: 'fix' })
+    expect(noHashRes.text).toContain('"ok":false')
+    expect(noHashRes.text).toContain('Missing `body-sha256=`')
   })
 
-  // 负例留证 2026-12-05：BUG-523 —— injectEachAgent 仅监听 agent/created 而未监听 tools/change 重挂时，实时调用 agentPresets.select 切换空会话 preset 会将 compliance-guards、tool-diet、team-seat-guard、subagent_retry、workflow_runs、handbook 与 workflow-contract 冻结在创建期 preset ⇒ 本用例红；重挂后绿。BUG-523
+  // 负例留证 2026-12-05：BUG-523 —— injectEachAgent 仅监听 agent/created 而未监听 tools/change 重挂时，
+  // 实时调用 agentPresets.select 切换空会话 preset 会将 compliance-guards、tool-diet、team-seat-guard、subagent_retry、workflow_runs、
+  // handbook 与 workflow-contract 冻结在创建期 preset ⇒ 本用例红；重挂后绿。BUG-523
   it('BUG-523：空会话实时 agentPresets.select 切换预设时同步重算守卫、工具裁剪、委派工具与提示词注入', async () => {
     const ctx = new Context()
     ctx.baseUrl = import.meta.url
@@ -488,7 +506,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const ws = mkdtempSync(join(tmpdir(), 'bug523-ws-'))
     mkdirSync(join(ws, '.dsh-company/kb'), { recursive: true })
     writeFileSync(join(ws, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- cmo\n- vp-eng\n')
-    disposers.push(() => rmSync(ws, { recursive: true, force: true }))
+    disposers.push(() =>{  rmSync(ws, { recursive: true, force: true }) })
 
     for (const name of ['write', 'present', 'subagent', 'team_task_create', 'request_signoff', 'cultivation_propose', 'quality_loop_verdict_hash', 'session_event_read']) {
       ctx.tools.register(stubTool(name))
@@ -606,13 +624,14 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(engSpawn.isError).toBe(false)
   })
 
-  // 负例留证 2026-12-05：BUG-527 / BUG-536 —— compliance-guards 读 workingDirectory 找 org.md 且 parseDeliverableTarget 只做词法 resolve ⇒ cd 出盘后绕过编制、通过软链绕过 final.md 与代笔/MRD 先行红；修复后绿。BUG-527 BUG-536
+  // 负例留证 2026-12-05：BUG-527 / BUG-536 —— compliance-guards 读 workingDirectory 找 org.md 且 parseDeliverableTarget 只做词法 resolve ⇒ cd
+  // 出盘后绕过编制、通过软链绕过 final.md 与代笔/MRD 先行红；修复后绿。BUG-527 BUG-536
   it('BUG-527 & BUG-536：cd 出工作区不替换 org.md 编制，且通过目录/文件 symlink 写 final.md 或 drafts/prd.md 仍被拦截', async () => {
     const env = await setupRealToolHost()
     const { host, workspace } = env
     const outsideWs = mkdtempSync(join(tmpdir(), 'outside-ws-'))
     mkdirSync(join(outsideWs, '.dsh-company/kb'), { recursive: true })
-    disposers.push(() => rmSync(outsideWs, { recursive: true, force: true }))
+    disposers.push(() =>{  rmSync(outsideWs, { recursive: true, force: true }) })
 
     writeFileSync(join(workspace, '.dsh-company/kb/org.md'), '# Roster\n- ceo\n- vp-eng\n')
     const delivDir = join(workspace, '.dsh-company/deliverables/sym-demo')
@@ -659,7 +678,8 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     expect(viaSymNoMrd.text).toContain('upstream "drafts/mrd.md" does not exist yet')
   })
 
-  // 负例留证 2026-12-05：BUG-529 —— verdict-hash-tool 在 dataBlocked:true（如 bundle.json 损坏或无 workspace）下仍可直接 action=fix 写盘 ⇒ 本用例红；补齐 dataBlocked 与 runtime write-gate 双重阻断后绿。
+  // 负例留证 2026-12-05：BUG-529 —— verdict-hash-tool 在 dataBlocked:true（如 bundle.json 损坏或无 workspace）下仍可直接 action=fix 写盘 ⇒ 本用例红；
+  // 补齐 dataBlocked 与 runtime write-gate 双重阻断后绿。
   it('BUG-529：dataBlocked=true 时 quality_loop_verdict_hash action=fix 拒绝改写磁盘文件，check 仍只读放行', async () => {
     const env = await setupRealToolHost()
     const { host, workspace } = env

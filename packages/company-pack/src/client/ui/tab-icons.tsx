@@ -240,6 +240,31 @@ function GuideEntryButton({ tone, glyph: GlyphComponent, label, description, too
   )
 }
 
+type TabActionsCarrier = {
+  readonly tab?: {
+    readonly actions?: {
+      readonly openTab?: (kind: string, options?: { readonly replaceTab?: boolean }) => void
+      readonly close?: () => void
+    }
+  }
+} | undefined
+
+function tabActionsOf(info: TabActionsCarrier): {
+  readonly openTab: ((kind: string, options?: { readonly replaceTab?: boolean }) => void) | undefined
+  readonly close: (() => void) | undefined
+} {
+  const actions = info?.tab?.actions
+  if (actions === undefined) return { openTab: undefined, close: undefined }
+  return {
+    openTab: typeof actions.openTab === 'function'
+      ? (kind: string, options?: { readonly replaceTab?: boolean }) => { actions.openTab?.(kind, options) }
+      : undefined,
+    close: typeof actions.close === 'function'
+      ? () => { actions.close?.() }
+      : undefined,
+  }
+}
+
 function GuideEntryWithTabInfo({ useTabInfo, kind, fallbackOpenTab, tone, glyph, label, description, tooltip }: {
   readonly useTabInfo: GuideTabInfoHookLike
   readonly kind: string
@@ -251,8 +276,7 @@ function GuideEntryWithTabInfo({ useTabInfo, kind, fallbackOpenTab, tone, glyph,
   readonly tooltip: string
 }): ReactNode {
   const info = useTabInfo()
-  const paneOpenTab = info?.tab?.actions?.openTab
-  const paneCloseTab = info?.tab?.actions?.close
+  const { openTab: paneOpenTab, close: paneCloseTab } = tabActionsOf(info)
   const onSelect = (): void => {
     if (paneOpenTab !== undefined) {
       paneOpenTab(kind, { replaceTab: true })
@@ -284,7 +308,7 @@ function GuideEntry({ tone, glyph, label, description, tooltip, kind, sessionId,
   readonly tooltip: string
 }): ReactNode {
   const sessionsHook = typeof useSessions === 'function' ? useSessions : NOOP_GUIDE_SESSIONS
-  const preset = sessionsHook(state => (sessionId === undefined ? undefined : resolveSessionDisplayRole(String(sessionId), state)))
+  const preset = sessionsHook(state => (sessionId === undefined ? undefined : resolveSessionDisplayRole(sessionId, state)))
   const isNonCompany = sessionId !== undefined
     && (isEmbeddedWorkshopSession(sessionId as SessionId) || (typeof preset === 'string' && preset !== '' && !isRoleId(preset)))
   if (isNonCompany) {
@@ -349,12 +373,13 @@ const titleOf = (face: TabFace, key: FaceKey) => function TabFaceTitle({ t }: { 
   const copy = tabCopyFor(key, t)
   return <TabTitle tone={face.tone} glyph={face.glyph} label={copy.label} tooltip={copy.tooltip} />
 }
-const entryOf = (face: TabFace, key: FaceKey) => function TabFaceEntry({ t, ...props }: GuideEntryProps & { readonly t: CompanyT }): ReactNode {
-  const copy = tabCopyFor(key, t)
-  // 当宿主 GuideBody 传 `entryId` 且条目 > 4 主动省略 `description` 时保持省略，不覆盖为回退描述（BUG-460）。
-  const description = props.entryId === undefined ? (props.description ?? copy.description) : props.description
-  return <GuideEntry {...props} tone={face.tone} glyph={face.glyph} label={copy.label} description={description} tooltip={copy.tooltip} />
-}
+const entryOf = (face: TabFace, key: FaceKey) =>
+  function TabFaceEntry({ t, ...props }: GuideEntryProps & { readonly t: CompanyT }): ReactNode {
+    const copy = tabCopyFor(key, t)
+    // 当宿主 GuideBody 传 `entryId` 且条目 > 4 主动省略 `description` 时保持省略，不覆盖为回退描述（BUG-460）。
+    const description = props.entryId === undefined ? (props.description ?? copy.description) : props.description
+    return <GuideEntry {...props} tone={face.tone} glyph={face.glyph} label={copy.label} description={description} tooltip={copy.tooltip} />
+  }
 const iconOf = (face: TabFace) => guideIcon(face.tone, face.glyph)
 
 interface TabFaceComponents extends TabFace {

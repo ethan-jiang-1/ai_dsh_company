@@ -101,20 +101,26 @@ function makeToolResultEvent({ seq, time, turn, step, callId, text, isError = fa
   }
 }
 
-/** 构造一条标准单轮 CEO 示范会话规格（供 `--audit-layout` / `--slash-check` / `--seeded` 共用）。 */
-export function buildCeoDemoSessionSpec({ cwd, title, promptText, step1Text, finalText, baseMs, id = randomUUID() }) {
-  const events = [
+/** Turn 1 前缀事件（角色 selected + turn/start + user/message + session/title + step/start + 首条 assistant）。 */
+function makeTurn1OpeningEvents({ baseMs, title, promptText, assistantContent }) {
+  return [
     { type: 'agent-preset/selected', seq: 0, time: baseMs + 1, data: { agentPreset: 'ceo' } },
     { type: 'turn/start', seq: 1, time: baseMs + 2, data: { turn: 1 } },
     makeUserMessageEvent({ seq: 2, time: baseMs + 3, text: promptText }),
     { type: 'session/title', seq: 3, time: baseMs + 4, data: { title, messageSeqs: [2], source: { kind: 'fallback' } } },
     { type: 'step/start', seq: 4, time: baseMs + 5, data: { turn: 1, step: 1 } },
-    makeAssistantMessageEvent({
-      seq: 5,
-      time: baseMs + 6,
-      turn: 1,
-      step: 1,
-      content: [
+    makeAssistantMessageEvent({ seq: 5, time: baseMs + 6, turn: 1, step: 1, content: assistantContent }),
+  ]
+}
+
+/** 构造一条标准单轮 CEO 示范会话规格（供 `--audit-layout` / `--slash-check` / `--seeded` 共用）。 */
+export function buildCeoDemoSessionSpec({ cwd, title, promptText, step1Text, finalText, baseMs, id = randomUUID() }) {
+  const events = [
+    ...makeTurn1OpeningEvents({
+      baseMs,
+      title,
+      promptText,
+      assistantContent: [
         { type: 'text', text: step1Text },
         { type: 'tool-call', id: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"timeout_ms":30000}' },
         { type: 'tool-call', id: 'call_seed_msg_1', name: 'send_message', arguments: '{"agent":"vp-eng","message":"Evaluate REQ-001 architecture & delivery plan"}' },
@@ -159,18 +165,12 @@ export function buildDeliveredThenBlockedSessionSpecs({
   const rootSpec = {
     header: makeSessionHeader({ id: deliveredBlockedId, createdAt: baseMs, cwd, agentPreset: 'ceo' }),
     events: [
-      { type: 'agent-preset/selected', seq: 0, time: baseMs + 1, data: { agentPreset: 'ceo' } },
       // Turn 1: substantive delegation + deliverables/presented -> stage === 'delivered' & compact TurnTail (BUG-599)
-      { type: 'turn/start', seq: 1, time: baseMs + 2, data: { turn: 1 } },
-      makeUserMessageEvent({ seq: 2, time: baseMs + 3, text: lang === 'en' ? 'Ship reconciliation brief and finalize.' : '请交付对账简报并收口。' }),
-      { type: 'session/title', seq: 3, time: baseMs + 4, data: { title, messageSeqs: [2], source: { kind: 'fallback' } } },
-      { type: 'step/start', seq: 4, time: baseMs + 5, data: { turn: 1, step: 1 } },
-      makeAssistantMessageEvent({
-        seq: 5,
-        time: baseMs + 6,
-        turn: 1,
-        step: 1,
-        content: [
+      ...makeTurn1OpeningEvents({
+        baseMs,
+        title,
+        promptText: lang === 'en' ? 'Ship reconciliation brief and finalize.' : '请交付对账简报并收口。',
+        assistantContent: [
           { type: 'text', text: lang === 'en' ? 'Coordinating VP-Eng to publish the brief.' : '正在协同研发副总裁交付对账简报。' },
           { type: 'tool-call', id: 'call_deliv_vp_1', name: 'vp_eng', arguments: '{"task":"Publish brief"}' },
         ],

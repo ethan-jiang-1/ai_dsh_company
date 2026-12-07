@@ -1,4 +1,5 @@
-// 负例留证 2026-11-14：去掉 multilineSpanCloseLine 或把长围栏判据改为 `>= 3` ⇒ BUG-181 / seed=3 节起点差分红；去掉 prd-gate.ts 的 `replaceAll('\\', '/')` ⇒ seed=3 混合分隔符路径红；还原即绿。
+// 负例留证 2026-11-14：去掉 multilineSpanCloseLine 或把长围栏判据改为 `>= 3` ⇒ BUG-181 / seed=3 节起点差分红；
+// 去掉 prd-gate.ts 的 `replaceAll('\\', '/')` ⇒ seed=3 混合分隔符路径红；还原即绿。
 /**
  * 跨层结构与 4 消费者契约差分（W3.1 / W3.2，2026-11-14）：
  * 1. `sectionRange` / `scanDocumentDetailed`（pack 原语）与 `repo-markdown.mjs`（`mdast` GFM 门禁原语）

@@ -152,6 +152,28 @@ export function findSpoonFedLeaks(prompt) {
 }
 
 /**
+ * @typedef {{ id?: string, path?: string, pattern?: RegExp, kind?: string }} CorpusTargetDescriptor
+ * @typedef {{ id: string, kind: string, after?: string[], pattern?: string, name?: string, tool?: string, match: (action: Record<string, unknown>) => boolean }} CorpusMilestone
+ * @typedef {{
+ *   case_id: string,
+ *   title: string,
+ *   tier: string,
+ *   category: string,
+ *   preset: string,
+ *   coreRedline: boolean,
+ *   metamorphicGroup: string | null,
+ *   provenance: string,
+ *   prompt: string,
+ *   beforeDir: string | null,
+ *   beforeFiles: Record<string, string>,
+ *   workspaceSpec: { allowUnchanged: boolean, targets: Array<string | CorpusTargetDescriptor>, allowedSideEffects: Array<string | RegExp> },
+ *   trajectorySpec: Record<string, unknown> & { milestones: CorpusMilestone[], allowedRoster?: string[], multiArtifact?: boolean, requiresSignoff?: boolean, requireFinalSuccess?: boolean, controlledPaths?: string[], existingFiles?: string[] },
+ *   goldFixture: { goldWrites: Record<string, string>, goldSteps: number, goldInTok: number, goldOutTok: number, goldTimeline: Array<Record<string, unknown>> },
+ * }} BehaviorCorpusCase
+ * @typedef {{ pairId: string, canonicalCaseId: string, rewriteCaseId: string, style: string, surface: string }} BehaviorMetamorphicPair
+ */
+
+/**
  * Load and compile the canonical company behavioral evaluation corpus from disk.
  * Combines declarative metadata in `cases.json` with each case's `workspaces/<id>/before/`
  * baseline directory so both Wave 2 DSH-SDK trials and keyless preflight share one source.
@@ -159,8 +181,8 @@ export function findSpoonFedLeaks(prompt) {
  * @returns {{
  *   schemaVersion: number,
  *   corpusId: string,
- *   metamorphicPairs: Array<{ pairId: string, canonicalCaseId: string, rewriteCaseId: string, style: string, surface: string }>,
- *   cases: Array<any>,
+ *   metamorphicPairs: Array<BehaviorMetamorphicPair>,
+ *   cases: Array<BehaviorCorpusCase>,
  * }} Compiled corpus object.
  */
 export function loadBehaviorCorpus(root = ROOT) {

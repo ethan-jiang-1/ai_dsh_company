@@ -2,7 +2,8 @@
 // 负例留证 2026-11-27：DeliverablesView 直接使用未回正的 filter state ⇒ 台账外/未 present 归零隐藏按钮后画面卡死在空态（BUG-395）；还原后绿。BUG-395
 // 负例留证 2026-11-27：DeliverablesView 未订阅 deliverablesFocusStore ⇒ 从 final.md 点核对草稿跳转成品面板时无对应动议高亮且隐藏筛选不复位（BUG-398）；还原后绿。BUG-398
 // 负例留证 2026-11-27：formatGeneratedAt 无视中文语言硬编码 'UTC' ⇒ 中文界面头部仍印 'UTC'（BUG-397）；按 locale 格式化后绿。BUG-397
-// 负例留证 2026-12-04：DeliverablesView 英文单数成品数仍用 deliverables.totalSuffix ⇒ 显示 "Total 1 deliverables"，BUG-447 用例红；切 deliverables.totalSuffixOne 后绿。BUG-447
+// 负例留证 2026-12-04：DeliverablesView 英文单数成品数仍用 deliverables.totalSuffix ⇒ 显示 "Total 1 deliverables"，BUG-447 用例红；
+// 切 deliverables.totalSuffixOne 后绿。BUG-447
 /**
  * 成品页签与目录解析的完整 keyless 判据（错误态、筛选、焦目标、契约与 zh/en 实时切语）。
  */
@@ -26,6 +27,7 @@ import { sessionFileAddress } from '../../../packages/company-pack/src/lib/deliv
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { buildDeliverablesCatalog } from '../../../tools/lib/company/deliverables-catalog.mjs'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
+import { asSessionId } from '../../support/dsh-contract-fixtures.ts'
 import { translateWithLocaleRuntime as translateWith } from '../../support/company-slot-runtime.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -38,7 +40,7 @@ afterEach(() => {
 })
 
 const t = ((key: keyof typeof zh, params?: Record<string, string | number>) => {
-  const template = String(zh[key])
+  const template: string = zh[key]
   return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
 }) as CompanyT
 
@@ -93,7 +95,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       .mockResolvedValueOnce({ ok: false as const, reason: 'EACCES' })
     const host = await mount(createElement(DeliverablesTab, props({ compact: true, readCatalog })))
     expect(host.querySelector('h1, h2, h3, header')).toBeNull()
-    const refreshBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['deliverables.reread']) as HTMLButtonElement | undefined
+    const refreshBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['deliverables.reread'])
     expect(refreshBtn).toBeDefined()
     await act(async () => {
       refreshBtn!.click()
@@ -195,15 +197,14 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
         t,
       }))
     })
-    const slugBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('item-1')) as HTMLButtonElement | undefined
+    const slugBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.includes('item-1'))
     expect(slugBtn).toBeDefined()
     await act(async () => { slugBtn!.click() })
     expect(openMotion).toHaveBeenCalledWith('session-1', 'item-1')
     const searchInput = host.querySelector('[data-deliverables-search]') as HTMLInputElement | null
     expect(searchInput).not.toBeNull()
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-      setter.call(searchInput!, 'no-such-match')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(searchInput!, 'no-such-match')
       searchInput!.dispatchEvent(new Event('input', { bubbles: true }))
     })
     expect(host.textContent).toContain(zh['deliverables.emptySearch'].replace('{query}', 'no-such-match'))
@@ -370,7 +371,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
       openMotion,
       t,
     }))
-    const slugBtn = [...host.querySelectorAll('button')].find(b => b.getAttribute('aria-label')?.includes('hover-motion')) as HTMLButtonElement | undefined
+    const slugBtn = [...host.querySelectorAll('button')].find(b => b.getAttribute('aria-label')?.includes('hover-motion'))
     expect(slugBtn).toBeDefined()
     expect(slugBtn?.getAttribute('title')).toBeNull()
     expect(slugBtn?.getAttribute('aria-label')).toContain('hover-motion')
@@ -600,7 +601,8 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     expect(enHtml).toContain('Open')
   })
 
-  // 负例留证 2026-11-22：把 catalogProblemOf 的 truncated 分支去掉（截断落到 badShape）后 `vitest run tests/client/tabs/deliverables-tab-states.spec.ts` 失败；还原后绿。BUG-298
+  // 负例留证 2026-11-22：把 catalogProblemOf 的 truncated 分支去掉（截断落到 badShape）
+  // 后 `vitest run tests/client/tabs/deliverables-tab-states.spec.ts` 失败；还原后绿。BUG-298
   it('catalogProblemOf 错误判定顺序（BUG-298）', () => {
     expect(catalogProblemOf({ status: 'ready', truncated: true }, null)).toEqual({ key: 'deliverables.tooLarge', params: { limit: 2000 } })
     expect(catalogProblemOf({ status: 'ready', truncated: false }, null)).toEqual({ key: 'deliverables.badShape' })
@@ -608,7 +610,8 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     expect(catalogProblemOf({ status: 'ready', truncated: false }, SAMPLE_CATALOG)).toBeNull()
   })
 
-  // 负例留证 2026-11-22：把 parseCatalog 的 skipped 恒置 0 后 `vitest run tests/client/tabs/deliverables-tab-states.spec.ts` 失败（5 条只渲染 2 条且无提示）。BUG-310
+  // 负例留证 2026-11-22：把 parseCatalog 的 skipped 恒置 0 后 `vitest run tests/client/tabs/deliverables-tab-states.spec.ts` 失败（5 条只渲染 2
+  // 条且无提示）。BUG-310
   it('DeliverablesView 坏条目跳过提示（BUG-310）', () => {
     const catalog = parseCatalog(JSON.stringify({
       schema: 1,
@@ -718,5 +721,23 @@ describe('Deliverables 目录解析、筛选、地址与契约（含 BUG-298 / B
     await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catBWithBoth, sessionId: 'sB' as never, openFinal: () => {}, t: tZh })) })
     expect(host.textContent).toContain('live-b2')
     expect(host.textContent).toContain('arch-b')
+
+    const searchInput = host.querySelector('.wk-catalog-search') as HTMLInputElement | null
+    if (searchInput !== null) {
+      const catSearch = parseCatalog(JSON.stringify({
+        schema: 1,
+        generatedAt: 'unformatted-date',
+        entries: [
+          { slug: 'plain', dir: '2026-12-04-req-9', kickoff: '2026-12-04', type: '', result: 'completed', root: RUN_BUNDLE_PATHS.deliverables, path: `${RUN_BUNDLE_PATHS.deliverables}/2026-12-04-req-9/final.md`, summary: '', ledgered: false, presented: false, metaProblem: null },
+        ],
+      }))!
+      await act(async () => { mounted?.render(createElement(DeliverablesView, { catalog: catSearch, sessionId: asSessionId('sC'), openFinal: () => {}, t: tZh })) })
+      const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+      await act(async () => {
+        proto?.set?.call(searchInput, 'REQ-9')
+        searchInput.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      expect(host.textContent).toContain('plain')
+    }
   })
 })

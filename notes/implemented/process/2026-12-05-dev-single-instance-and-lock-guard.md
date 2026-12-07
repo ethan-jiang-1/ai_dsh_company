@@ -33,5 +33,5 @@ Status: implemented
 ## 验证
 
 - 纯逻辑与回归夹具：`tests/tools/dev-instance.spec.ts` 钉住 `ps`/`lsof` 解析、沙箱 `EPERM` 回退拒无关进程、账本复用判定与 `lsof` 降级提示（若回退逻辑放宽端口/句柄条件，该 spec 立刻变红）。
-- 真进程与沙箱 `EPERM` 实跑：`tests/checks/dev-instance-and-probe.test.mjs` 通过 `PATH` 注入 `ps` `Operation not permitted` shim 验证真持锁进程识别、拒绝 `process.pid`、拒绝 `~/.dsh` 与 `stopHomeDshHolders` 清理闭环（删掉 `realpathSync` 归一时 macOS `/var` 夹具即红）。
-- 无 fd 的 lease-only 持有者：`tests/checks/dev-instance-and-probe.test.mjs` 的 `findLiveHomeHolders` 与 `window --stop` 优雅停止用例；把 `held-unverified` 分支移除、或 `stopHomeDshHolders` 不再按 `isDsh` 过滤即红。
+- 真进程与沙箱 `EPERM` 实跑：`tests/checks/dev-instance-and-probe.test.ts` 通过 `PATH` 注入 `ps` `Operation not permitted` shim 验证真持锁进程识别、拒绝 `process.pid`、拒绝 `~/.dsh` 与 `stopHomeDshHolders` 清理闭环（删掉 `realpathSync` 归一时 macOS `/var` 夹具即红）。
+- 无 fd 的 lease-only 持有者：`tests/checks/dev-instance-and-probe.test.ts` 的 `findLiveHomeHolders` 与 `window --stop` 优雅停止用例；把 `held-unverified` 分支移除、或 `stopHomeDshHolders` 不再按 `isDsh` 过滤即红。

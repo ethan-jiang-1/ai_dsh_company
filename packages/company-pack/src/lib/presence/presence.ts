@@ -233,6 +233,11 @@ export function synthesizeTeamViewFromCatalog(input: {
 
 const STATUS_ORDER: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, deleted: 3 }
 
+/** wire/旧投影缺 `tasks` 字段时按空数组兜底（BUG-145/BUG-229），同时保持 `TeamViewLike.tasks` 对外静态形状完整。 */
+export function safeTasksOf(view: { readonly tasks?: TeamViewLike['tasks'] }): TeamViewLike['tasks'] {
+  return view.tasks ?? []
+}
+
 /**
  * 用事件流补任务板（2026-11-13，BUG-103）。
  *
@@ -248,12 +253,19 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
   if (view === null && !events.some(event => event.type === 'team/task' || event.type === 'team/member')) return null
   const base: TeamViewLike = view ?? { members: [], tasks: [] }
   const members = new Map((base.members ?? []).map(member => [member.id, member]))
-  const tasks = new Map((base.tasks ?? []).map(task => [task.id, task]))
+  const tasks = new Map(safeTasksOf(base).map(task => [task.id, task]))
   // member 事件也补投影：投影缺席时「在场」不能空行，而动态已说谁上线（BUG-118）。
   for (const event of events) {
     if (event.type !== 'team/member') continue
-    const member = (event.data as { member: { readonly id: string; readonly name: string; readonly role: 'lead' | 'teammate'; readonly phase: string } }).member
-    members.set(member.id, { id: member.id, name: member.name, role: member.role ?? (member.name === 'lead' ? 'lead' : 'teammate'), phase: member.phase })
+    const member = (event.data as {
+      member: { readonly id: string; readonly name: string; readonly role?: 'lead' | 'teammate'; readonly phase: string }
+    }).member
+    members.set(member.id, {
+      id: member.id,
+      name: member.name,
+      role: member.role ?? (member.name === 'lead' ? 'lead' : 'teammate'),
+      phase: member.phase,
+    })
   }
   const nameById = new Map([...members.values()].map(member => [member.id, member.name]))
   // BUG-463：teamId 即 lead 会话身份，不进 team/member 时也要映射到 'lead'；并追踪每条任务的 ownerId，避免重派后沿用旧 ownerName。
@@ -266,7 +278,18 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
   const ownerIdByTask = new Map<string, string | undefined>()
   for (const event of events) {
     if (event.type !== 'team/task') continue
-    const task = (event.data as { task: { readonly id: string; readonly revision: number; readonly subject: string; readonly status: string; readonly ownerId?: string; readonly ownerName?: string; readonly blockedBy?: readonly string[]; readonly description?: string } }).task
+    const task = (event.data as {
+      task: {
+        readonly id: string
+        readonly revision: number
+        readonly subject: string
+        readonly status: string
+        readonly ownerId?: string
+        readonly ownerName?: string
+        readonly blockedBy?: readonly string[]
+        readonly description?: string
+      }
+    }).task
     const previous = tasks.get(task.id)
     // BUG-230：投影任务缺 revision 时无法证明事件新旧；保护终态，不让旧 pending 把 completed 覆盖回去，
     // 但允许 pending/in_progress 推进到 completed（也允许 completed → deleted），避免无 revision 的投影永久冻结。
@@ -385,7 +408,7 @@ export function rowsFromTeamView(view: TeamViewLike): PresenceRow[] {
       status,
       statusLabel: statusLabelFor(status),
       currentTasks: (() => {
-        const subjects = (view.tasks ?? [])
+        const subjects = safeTasksOf(view)
           .filter(task => task.status === 'in_progress' && (
             task.ownerName === member.name
             || (task.ownerId !== undefined && task.ownerId === member.id)
@@ -408,7 +431,7 @@ export function diffActivity(prev: TeamViewLike | undefined, next: TeamViewLike,
   const entries: ActivityEntry[] = []
   // BUG-229：wire/旧投影可以给部分视图；类型必填不等于运行时必填（BUG-145 同族）。
   const prevMembers = new Map((prev.members ?? []).map(member => [member.id, member]))
-  const prevTasks = new Map((prev.tasks ?? []).map(task => [task.id, task]))
+  const prevTasks = new Map(safeTasksOf(prev).map(task => [task.id, task]))
 
   const nextMembersById = new Map((next.members ?? []).map(member => [member.id, member]))
   const nextMembersByName = new Map((next.members ?? []).map(member => [member.name, member]))
@@ -427,7 +450,7 @@ export function diffActivity(prev: TeamViewLike | undefined, next: TeamViewLike,
       }
     }
   }
-  for (const task of next.tasks ?? []) {
+  for (const task of safeTasksOf(next)) {
     const before = prevTasks.get(task.id)
     if (before === undefined) {
       if (task.status !== 'deleted') {
@@ -455,7 +478,12 @@ export function diffActivity(prev: TeamViewLike | undefined, next: TeamViewLike,
     } else if (task.status === 'deleted') {
       entries.push({ time: now, kind: 'task', text: `${task.id} 已删除`, token: { key: 'presence.activity.taskDeleted', params: { id: task.id } } })
     } else {
-      entries.push({ time: now, kind: 'task', text: `${task.id} 状态未知（${String(task.status)}）`, token: { key: 'presence.activity.taskUnknown', params: { id: task.id, status: String(task.status) } } })
+      entries.push({
+        time: now,
+        kind: 'task',
+        text: `${task.id} 状态未知（${task.status}）`,
+        token: { key: 'presence.activity.taskUnknown', params: { id: task.id, status: task.status } },
+      })
     }
   }
   return entries
@@ -494,11 +522,12 @@ export function presenceFromEvents(
         member.name,
         member.name === 'lead' || member.id === teamId ? 'lead' : 'teammate',
       )
-      if (member.phase === 'provisioning') {
+      const phase: string = member.phase
+      if (phase === 'provisioning') {
         activity.push({ time: event.time, kind: 'member', text: `${display} 启动中`, token: memberToken(display, 'provisioning') })
-      } else if (member.phase === 'active') {
+      } else if (phase === 'active') {
         activity.push({ time: event.time, kind: 'member', text: `${display} 上线`, token: { key: 'presence.activity.memberOnline', params: { name: display } } })
-      } else if (member.phase === 'failed') {
+      } else if (phase === 'failed') {
         activity.push({
           time: event.time,
           kind: 'member',
@@ -509,7 +538,7 @@ export function presenceFromEvents(
         // 未知/未来 phase 与行状态同义落 unknown，不再冒充 failed（BUG-241）。
         activity.push({ time: event.time, kind: 'member', text: `${display} 转未知`, token: memberToken(display, 'unknown') })
       }
-      members.set(member.id, { name: member.name, phase: member.phase, error: member.error })
+      members.set(member.id, { name: member.name, phase, error: member.error })
     } else if (isTaskEvent(event)) {
       const { task } = event.data
       teamId ??= event.data.teamId

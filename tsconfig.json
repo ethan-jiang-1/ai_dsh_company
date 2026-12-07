@@ -9,5 +9,13 @@
     "incremental": false,
     "noEmit": true
   },
-  "files": []
+  "files": [],
+  "references": [
+    { "path": "./packages/company-pack" },
+    { "path": "./tsconfig.test-company.json" },
+    { "path": "./tsconfig.test-client.json" },
+    { "path": "./tsconfig.test-harness.json" },
+    { "path": "./tsconfig.test-vendor-bridge.json" },
+    { "path": "./tsconfig.scripts.json" }
+  ]
 }

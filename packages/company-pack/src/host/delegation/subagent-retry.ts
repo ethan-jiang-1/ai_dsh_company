@@ -97,27 +97,21 @@ const textOf = (output: readonly TextBlock[] | undefined): string =>
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
+interface SessionEndEventLike {
+  readonly type?: string
+  readonly data?: {
+    readonly reason?: {
+      readonly kind?: string
+      readonly error?: { readonly code?: string }
+    }
+  }
+}
+
 interface SessionPersistenceReader {
   open?(id: string, mode: 'read'): Promise<{
-    readonly events?: readonly {
-      readonly type?: string
-      readonly data?: {
-        readonly reason?: {
-          readonly kind?: string
-          readonly error?: { readonly code?: string }
-        }
-      }
-    }[]
+    readonly events?: readonly SessionEndEventLike[]
     read?(offset: number): Promise<{
-      readonly events?: readonly {
-        readonly type?: string
-        readonly data?: {
-          readonly reason?: {
-            readonly kind?: string
-            readonly error?: { readonly code?: string }
-          }
-        }
-      }[]
+      readonly events?: readonly SessionEndEventLike[]
     }>
     close?(): Promise<void> | void
   }>
@@ -143,7 +137,13 @@ async function resolveEffectiveStopReason(
     : undefined
   if (typeof persistence?.open !== 'function') return result.stopReason
   try {
-    const handle = await persistence.open(childId, 'read')
+    interface HandleReadResult { readonly events?: readonly SessionEndEventLike[] }
+    interface HandleLike {
+      read?: (seq: number) => Promise<HandleReadResult | undefined>
+      events?: readonly SessionEndEventLike[]
+      close?: () => Promise<void> | void
+    }
+    const handle = (await persistence.open(childId, 'read')) as HandleLike | undefined
     try {
       const events = typeof handle?.read === 'function'
         ? ((await handle.read(0))?.events ?? [])
@@ -321,7 +321,8 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                     maxDepth,
                   }), exec.signal, 'subagent start')
                 } catch (error) {
-                  if (exec.signal.aborted) {
+                  const isAbortedStart = (exec.signal as { readonly aborted: boolean }).aborted
+                  if (isAbortedStart) {
                     const diag = 'parent turn cancelled while starting child。'
                     emitRetryTrace(caller.session, {
                       attempts: childIds.length,
@@ -347,7 +348,8 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
                 try {
                   last = await abortable(activation.result, exec.signal, 'subagent result')
                 } catch (error) {
-                  if (exec.signal.aborted) {
+                  const isAbortedWait = (exec.signal as { readonly aborted: boolean }).aborted
+                  if (isAbortedWait) {
                   // 取消 parent turn：先中断 child（官方 interrupt，ancestor 授权），再返回可见 aborted。
                     try {
                       subagents.interrupt?.(activation.childId, { kind: 'ancestor', agent: exec.agent })

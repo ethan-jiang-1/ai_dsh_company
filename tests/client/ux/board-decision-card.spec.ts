@@ -200,8 +200,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
 
       const customArea = host.querySelector('[data-board-decision-custom]') as HTMLTextAreaElement
       await act(async () => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
-        setter?.call(customArea, 'Cap onboarding at 2 weeks')
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(customArea, 'Cap onboarding at 2 weeks')
         customArea.dispatchEvent(new Event('input', { bubbles: true }))
       })
 
@@ -327,7 +326,8 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
         expect(rootView.container.querySelector('.wk-decision-question')?.textContent).toBe('Choose renewal pricing path')
         expect(rootView.container.querySelector('.wk-decision-question')?.textContent).not.toContain('board-decision')
         expect(rootView.container.querySelector('[data-fallback-composer]')).toBeNull()
-        // Before attachWaterfall, timed countdown is absent -> takeTime hidden; once attachWaterfall arrives, subscribe re-renders takeTime!
+        // Before attachWaterfall, timed countdown is absent -> takeTime hidden; once attachWaterfall arrives, subscribe re-renders
+        // takeTime!
         expect(rootView.container.querySelector('[data-board-decision-take-time]')).toBeNull()
         await act(async () => {
           realPending!.attachWaterfall({
@@ -483,12 +483,9 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       await act(async () => { optBtns[1]!.click() })
       const input = view.container.querySelector('input[type="text"], textarea') as HTMLInputElement | HTMLTextAreaElement | null
       expect(input).not.toBeNull()
-      const nativeValueSetter = Object.getOwnPropertyDescriptor(
-        input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype,
-        'value',
-      )?.set
+      const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
       await act(async () => {
-        nativeValueSetter?.call(input, '毛利不低于 35% 才放行')
+        Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(input, '毛利不低于 35% 才放行')
         input!.dispatchEvent(new Event('input', { bubbles: true }))
         input!.dispatchEvent(new Event('change', { bubbles: true }))
       })
@@ -541,7 +538,8 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
     }
   })
 
-  // 负例留证 2026-12-07：BUG-625 —— BoardDecisionCard 挂载无条件 holdFocus 冻结倒计时、waterfall 早清草稿、dismissal=hide 允许提交中关闭且多题批缺进度提示红；改为真聚焦才 holdFocus、closed 才清草稿、提交中禁闭并显示进度后绿。BUG-625
+  // 负例留证 2026-12-07：BUG-625 —— BoardDecisionCard 挂载无条件 holdFocus 冻结倒计时、waterfall 早清草稿、dismissal=hide 允许提交中关闭且多题批缺进度提示红；
+  // 改为真聚焦才 holdFocus、closed 才清草稿、提交中禁闭并显示进度后绿。BUG-625
   it('BUG-625：按真聚焦持放倒计时、waterfall 转 continued 保留草稿、提交中禁隐且多题显进度', async () => {
     window.localStorage.removeItem('dsh.company.board-decision.drafts.v1')
     const listeners = new Set<() => void>()

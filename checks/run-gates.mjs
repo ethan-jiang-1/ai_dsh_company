@@ -18,7 +18,7 @@
 // 2026-10-09 清扫再删掉月度冻结表（账本身）。依据 = cleanup-round Note 决定 ④。
 import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -29,9 +29,22 @@ export function verifyPreflightProblems(targetRoot) {
   if (!existsSync(vendorPkg)) {
     return ['缺少 vendor/dsh/package.json（子模块未初始化）：请先运行 git submodule update --init（详见 docs/guides/bootstrap.md）']
   }
+  const canonicalRoot = realpathSync(targetRoot)
+  const insideRoot = (candidate) => {
+    try {
+      const real = realpathSync(candidate)
+      return real === canonicalRoot || real.startsWith(`${canonicalRoot}${sep}`)
+    } catch {
+      return false
+    }
+  }
   const hasPkg = (pkgPath, dep) => {
     if (!existsSync(pkgPath)) return false
-    try { createRequire(pathToFileURL(pkgPath)).resolve(dep); return true } catch { return false }
+    try {
+      return insideRoot(createRequire(pathToFileURL(pkgPath)).resolve(dep))
+    } catch {
+      return false
+    }
   }
   const uiPkg = join(targetRoot, 'vendor/dsh/packages/client/ui-primitives/package.json')
   const parserDeps = ['mdast-util-from-markdown', 'mdast-util-gfm', 'micromark-extension-gfm']

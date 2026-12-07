@@ -102,9 +102,8 @@ const flush = async (): Promise<void> => {
 
 const type = async (input: HTMLInputElement | HTMLTextAreaElement, text: string): Promise<void> => {
   const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
   await act(async () => {
-    setter?.call(input, text)
+    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, text)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
@@ -257,14 +256,14 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     const container = mount({ sources: stubSources(), currentSessionId: 'session-1' })
     await openCorrection(container)
     await flush()
-    const changeBtn = button(container, CULTIVATION_COPY.contextChange) as HTMLButtonElement
+    const changeBtn = button(container, CULTIVATION_COPY.contextChange)
     changeBtn.focus()
     await click(changeBtn)
     await flush()
 
     const pickerHost = container.querySelector(`[role="group"][aria-label="${CULTIVATION_COPY.contextPickTitle}"]`) as HTMLElement | null
     expect(pickerHost).not.toBeNull()
-    const pickerInput = pickerHost!.querySelector('input') as HTMLInputElement | null
+    const pickerInput = pickerHost!.querySelector('input')
     expect(pickerInput).not.toBeNull()
     pickerInput!.focus()
     expect(document.activeElement).toBe(pickerInput)
@@ -368,7 +367,7 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     await flush()
 
     // Expand & collapse long excerpt (line 384)
-    const expandBtn = button(container, CULTIVATION_COPY.contextExpand) as HTMLButtonElement
+    const expandBtn = button(container, CULTIVATION_COPY.contextExpand)
     await click(expandBtn)
     expect(expandBtn.getAttribute('aria-expanded')).toBe('true')
     await click(expandBtn)
@@ -427,7 +426,8 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     expect(container.textContent).toContain('历史轮摘录')
   })
 
-  // 负例留证 2026-12-04：BUG-485 & BUG-490 —— listSessions 返回 capped > 0 时丢弃 intent.messageId 上下文（BUG-485）；contextProblem 重试按钮直接 setPickerOpen(true) 绕过 togglePicker 导致 Escape 不回焦（BUG-490）⇒ 本组用例红；修复后绿。BUG-485 BUG-490
+  // 负例留证 2026-12-04：BUG-485 & BUG-490 —— listSessions 返回 capped > 0 时丢弃 intent.messageId 上下文（BUG-485）；
+  // contextProblem 重试按钮直接 setPickerOpen(true) 绕过 togglePicker 导致 Escape 不回焦（BUG-490）⇒ 本组用例红；修复后绿。BUG-485 BUG-490
   it('BUG-485：同工作区超过 8 个会话（capped > 0）时，点击回复的 messageId intent 仍绑定当前会话与消息预览', async () => {
     const intentStore = createComposeIntentStore()
     const readPreviewCalls: Array<unknown> = []
@@ -500,7 +500,8 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     expect(document.activeElement).toBe(retryBtn)
   })
 
-  // 负例留证 2026-12-05：BUG-541 —— CultivationCompose 仅按 props.currentSessionId 查主会话且 auto 失败静默吞错 ⇒ 子会话消息上下文丢失且不报错，红；按 intent.sessionId + parentSessionId 拉取、切换目标角色 Pill 并在失败时显式报 contextProblem 后绿。
+  // 负例留证 2026-12-05：BUG-541 —— CultivationCompose 仅按 props.currentSessionId 查主会话且 auto 失败静默吞错 ⇒ 子会话消息上下文丢失且不报错，红；
+  // 按 intent.sessionId + parentSessionId 拉取、切换目标角色 Pill 并在失败时显式报 contextProblem 后绿。
   it('BUG-541：从 subagent @vp-eng 带 sessionId/roleId/messageId 打开时读取子会话上下文、选中 VP-Eng 并显式报告拉取失败', async () => {
     const intentStore = createComposeIntentStore()
     const readPreviewCalls: Array<{ row: ContextSessionRow; options?: { readonly messageId?: string } | undefined }> = []
@@ -534,7 +535,7 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     })
 
     const outcomes: Array<Record<string, unknown>> = []
-    intentStore.subscribeOutcome?.((o) => { outcomes.push(o as Record<string, unknown>) })
+    intentStore.subscribeOutcome?.((o) => { outcomes.push(o) })
 
     await act(async () => {
       intentStore.publish({
@@ -572,5 +573,51 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     await flush()
     expect(container.querySelector('.wk-cultivation-problem')?.textContent).toContain('消息不存在')
     expect(outcomes.at(-1)).toMatchObject({ ok: false, messageId: 'msg-missing', problem: '消息不存在' })
+  })
+
+  it('intent 边界分支：非交付 filePath、缺 sources、listSessions 失败带 parentSessionId 或空错误均安全报错并回执', async () => {
+    const intentStore = createComposeIntentStore()
+    const outcomes: Array<Record<string, unknown>> = []
+    intentStore.subscribeOutcome?.((o) => { outcomes.push(o) })
+
+    const noSourcesBox = mount({ viewerRole: 'ceo', intentStore })
+    await act(async () => {
+      intentStore.publish({ sessionId: 's-1', roleId: 'cfo', messageId: 'm-nosrc' })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(outcomes.at(-1)).toMatchObject({ ok: false, messageId: 'm-nosrc' })
+
+    const failListStore = createComposeIntentStore()
+    const listOutcomes: Array<Record<string, unknown>> = []
+    failListStore.subscribeOutcome?.((o) => { listOutcomes.push(o) })
+    const withParentBox = mount({
+      viewerRole: 'ceo',
+      currentSessionId: 'lead-1',
+      intentStore: failListStore,
+      sources: stubSources({
+        listSessions: () => ({ ok: false as const, problem: '' }),
+        readPreview: async () => ({ ok: false as const, problem: '' }),
+      }),
+    })
+    await act(async () => {
+      failListStore.publish({ filePath: 'outside/plain.md', roleId: 'ceo' })
+      await Promise.resolve()
+    })
+    await act(async () => {
+      failListStore.publish({ sessionId: 'sub-1', parentSessionId: 'lead-1', messageId: 'm-par' })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(listOutcomes.at(-1)).toMatchObject({ ok: false, messageId: 'm-par' })
+
+    await act(async () => {
+      failListStore.publish({ sessionId: 'lead-1', messageId: 'm-emptyerr' })
+      await Promise.resolve()
+    })
+    await flush()
+    expect(listOutcomes.at(-1)).toMatchObject({ ok: false, messageId: 'm-emptyerr' })
+    void noSourcesBox
+    void withParentBox
   })
 })

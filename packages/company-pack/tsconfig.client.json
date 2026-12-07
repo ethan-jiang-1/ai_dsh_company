@@ -4,10 +4,11 @@
 {
   "extends": "../../vendor/dsh/tsconfig.base.client.json",
   "compilerOptions": {
-    "allowJs": true,
     "rootDir": "src",
     "outDir": "lib/types",
     "tsBuildInfoFile": "lib/tsconfig.client.tsbuildinfo",
+    "typeRoots": ["../../vendor/dsh/scripts/types", "../../node_modules/@types"],
+    "types": ["client-build-environment", "client-assets"],
     "paths": {}
   },
   "include": ["src/client", "src/lib"]

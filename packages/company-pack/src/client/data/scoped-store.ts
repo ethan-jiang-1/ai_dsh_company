@@ -73,7 +73,7 @@ export function createScopedStore<T>(initial: T): ScopedStore<T> {
   return {
     get(scope) {
       const key = scopeKeyOf(scope)
-      return buckets.has(key) ? buckets.get(key)! : initial
+      return buckets.has(key) ? (buckets.get(key) as T) : initial
     },
     set(next, scope) {
       const key = scopeKeyOf(scope)

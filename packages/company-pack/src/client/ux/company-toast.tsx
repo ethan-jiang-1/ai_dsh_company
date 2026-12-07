@@ -85,7 +85,9 @@ export function CompanyToastOverlay({ useToastState, dismiss }: CompanyToastOver
         text={current.text}
         {...(current.tone === undefined ? {} : { tone: current.tone })}
         {...(current.holdMs === undefined ? {} : { holdMs: current.holdMs })}
-        {...(current.actions === undefined ? {} : { actions: current.actions as { label: string; prefix?: string; onClick: () => void }[] })}
+        {...(current.actions === undefined ? {} : {
+          actions: current.actions,
+        })}
         onDone={() => { dismiss(seq) }}
       />
     </div>

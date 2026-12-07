@@ -11,6 +11,10 @@ import { signoffDecisionNote, signoffReason } from '../../lib/accounting/signoff
 import type { CompanyLanguageState } from '../language/company-language.ts'
 import { registerLocalizedRegistration } from './localized-command.ts'
 
+function optionalCallId<T>(exec: { readonly callId?: T }): { readonly callId?: T } {
+  return exec.callId !== undefined ? { callId: exec.callId } : {}
+}
+
 /** 注册签字工具；无 agent 会话时回 unavailable（不抛错、不发审批）。 */
 export function registerSignoffTool(ctx: Context, options: { readonly language?: Pick<CompanyLanguageState, 'text' | 'subscribe'> } = {}): void {
   const text = (zh: string, en: string): string => options.language?.text(zh, en) ?? zh
@@ -77,7 +81,7 @@ export function registerSignoffTool(ctx: Context, options: { readonly language?:
       const decision = await ctx.approval.request({
         agent: exec.agent,
         toolName: 'request_signoff',
-        ...(exec.callId !== undefined ? { callId: exec.callId } : {}),
+        ...optionalCallId(exec),
         reason: signoffReason(args, text),
         displayReason: {
           en: signoffReason(args, (_zh, en) => en),

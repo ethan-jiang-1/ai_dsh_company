@@ -30,7 +30,7 @@ export function run({ root, ok, fail }) {
     return
   }
   const gateCount = readdirSync(join(root, 'checks', 'gates'), { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith('.mjs')).length
+    .filter(entry => entry.isFile() && /\.(?:mjs|ts)$/.test(entry.name) && !entry.name.endsWith('.d.ts')).length
   const scripts = scanPublicScripts(root)
   const expected = renderScriptInventory(scripts, {
     gateCount,

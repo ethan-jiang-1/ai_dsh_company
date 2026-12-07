@@ -1,5 +1,6 @@
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-// 负例留证 2026-12-04：任一非 CEO 高管 persona 去掉「Match weight to intent」轻重分流或恢复无条件 `Start by reading .dsh-company/kb/` ⇒ BUG-442 用例红；五高管补齐条件读取后绿。BUG-442
+// 负例留证 2026-12-04：任一非 CEO 高管 persona 去掉「Match weight to intent」轻重分流或恢复无条件 `Start by reading .dsh-company/kb/` ⇒ BUG-442 用例红；
+// 五高管补齐条件读取后绿。BUG-442
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
@@ -68,7 +69,9 @@ function rowBlock(role: string, rowId: string): string {
 describe('company roster（R1 回归：preset 必须可挂载）', () => {
   it('YAML 结构可解析：顶层数组 → insert → dsh-agent-preset → config.plugins（R5-15 keyless schema）', () => {
     for (const role of [...ROLES, 'worker-researcher']) {
-      const docs = yaml.load(roleYml(role), { schema: YAML_SCHEMA }) as Array<{ insert?: Array<{ name?: string; config?: { id?: string; plugins?: Array<{ id?: string; name?: string }> } }> }>
+      const docs = yaml.load(roleYml(role), { schema: YAML_SCHEMA }) as Array<{
+        insert?: Array<{ name?: string; config?: { id?: string; plugins?: Array<{ id?: string; name?: string }> } }>
+      }>
       expect(Array.isArray(docs), `${role} 顶层必须是数组`).toBe(true)
       const insert = docs[0]?.insert
       expect(Array.isArray(insert), `${role} 缺 insert 数组`).toBe(true)
@@ -128,7 +131,7 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
   })
 
   it('preset 行引用的插件都在 pack 依赖声明里（DSH verify-cordis-config 同构；R5a 起 deps ∪ peers）', () => {
-    const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; peerDependencies?: Record<string, string> }
+    const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as { readonly description: string } as { dependencies?: Record<string, string>; peerDependencies?: Record<string, string> }
     // R5a 起 runtime 依赖 = peerDependencies（docs/contracts/release.md：不精确钉死）；本断言按包名归一，
     // 两种声明都算"在列"——与 checks/gates/preset-row-deps.mjs 的门禁同口径。
     const deps = new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})])
@@ -188,7 +191,9 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
   it('worker-researcher preset（0.2.1）：只读工具面、无职责边界、进 bundle 数组——委托 child 的人格载体', () => {
     // 为什么需要它：0.2.1 起委托 child 的人格只能由 agentPreset 给；CEO 的通用委托行不钉 preset
     // 就会生出"迷你 CEO"。worker-researcher 是**手**不是第五个职能 ⇒ 它不该有写盘工具、不该有 journal 义务。
-    const patch = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')).dsh.bundle.patch as string[]
+    const patch = (JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as {
+      readonly dsh?: { readonly bundle?: { readonly patch?: readonly string[] } }
+    }).dsh?.bundle?.patch ?? []
     expect(patch, 'worker-researcher/preset 未列进 dsh.bundle.patch（真挂载会缺这个 preset）')
       .toContain('./presets/worker-researcher/agent.cordis.yml')
     const text = roleYml('worker-researcher')
@@ -600,7 +605,7 @@ describe('第六角色 CMO 的用户可见清单与职责边界', () => {
 
 describe('包元数据与用户可见角色清单', () => {
   it('package description 与 README 六角色（含 CMO），不再 Five-role', () => {
-    const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+    const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as { readonly description: string }
     expect(manifest.description).toContain('CMO')
     expect(manifest.description).not.toContain('Five-role')
     const readme = readFileSync(join(PACK, 'README.md'), 'utf8')
@@ -728,7 +733,8 @@ describe('经营侧方法契约（CFO / COO / VP-Sales）', () => {
     }
   })
 
-  // 负例留证 2026-12-04：BUG-521 —— tech-feasibility-review/SKILL.md 硬编码过时 8-person team / no dedicated operations，违反 org.md 单源事实（16 人 + 2 SRE）⇒ 本用例红；改指向 org.md 后绿。BUG-521
+  // 负例留证 2026-12-04：BUG-521 —— tech-feasibility-review/SKILL.md 硬编码过时 8-person team / no dedicated operations，
+  // 违反 org.md 单源事实（16 人 + 2 SRE）⇒ 本用例红；改指向 org.md 后绿。BUG-521
   it('BUG-521：tech-feasibility-review 不硬编码过期人数/无运维假设，引用 org.md 单源编制', () => {
     const techReview = readFileSync(join(PRESETS_DIR, 'vp-eng/skills/tech-feasibility-review/SKILL.md'), 'utf8')
     expect(techReview).not.toMatch(/8-person/i)

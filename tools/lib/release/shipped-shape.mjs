@@ -21,6 +21,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { globToRegExp } from '../core/asset-lanes.mjs'
 import { packageSourceFiles } from '../core/pack-source.mjs'
 import { REQUIRED_CONTENT_FILES, contentManifestProblems } from '../company/content-contract.mjs'
 import { devCommandInText, scriptsFromManifest } from '../core/dev-command.mjs'
@@ -117,7 +118,7 @@ export function scrubDevPaths(text) {
   if (matches.length === 0) return text
   const replacements = []
   for (const match of matches) {
-    const index = match.index ?? 0
+    const index = match.index
     const open = text.lastIndexOf('/*', index)
     const close = text.indexOf('*/', index)
     const inCssComment = open !== -1 && close !== -1 && open < index && close > index
@@ -170,25 +171,6 @@ function yamlProblem(rel, text) {
   } catch (error) {
     return `YAML 不可解析：${String(error).split('\n')[0]}`
   }
-}
-
-/** 简单 glob → 正则（`**` 跨段、`*` 段内、`?` 单字符）。 */
-function globToRegExp(glob) {
-  let out = ''
-  for (let i = 0; i < glob.length; i += 1) {
-    const char = glob[i]
-    if (char === '*') {
-      if (glob[i + 1] === '*') {
-        if (glob[i + 2] === '/') { out += '(?:.*/)?'; i += 2 } else { out += '.*'; i += 1 }
-        continue
-      }
-      out += '[^/]*'
-      continue
-    }
-    if (char === '?') { out += '[^/]'; continue }
-    out += /[.+^${}()|[\]\\]/.test(char) ? `\\${char}` : char
-  }
-  return new RegExp(`^${out}$`)
 }
 
 /** 一行里的 dev 路径（文件级优先，其次目录级；目录级白名单见 DEV_DIR_ALLOW）。 */

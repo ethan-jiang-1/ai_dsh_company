@@ -48,7 +48,7 @@ import { backlogLivenessProblems } from '../lib/backlog-liveness.mjs'
 //   已知边界：`git version …` / `npm ERR! …` 这类命令词+空格的 output 行仍可能过——门只查形状，语义靠人/盲审。
 // 2026-12-04（ADR 负知识闭环）：opened ≥ 2026-12-04 的任意归档问题卡（不做/消化/以后做/做）声明 `去向=rejected` 时，
 //   该行必须含解析到 `notes/rejected/<class>/YYYY-MM-DD-<slug>.md` 真实文件的 Markdown 链接（无链/inline code/自链/错目录均红；旧卡豁免）。
-//   负例留证 2026-12-04：tests/tools/backlog-liveness.spec.ts 四态负例 + 生效日前豁免正例 + tests/checks/gate-mutation.test.mjs 变异查杀全绿。
+//   负例留证 2026-12-04：tests/tools/backlog-liveness.spec.ts 四态负例 + 生效日前豁免正例 + tests/checks/gate-mutation.test.ts 变异查杀全绿。
 export function run({ root, ok, fail }) {
   const problems = backlogLivenessProblems(join(root, '_backlog'))
   problems.length === 0

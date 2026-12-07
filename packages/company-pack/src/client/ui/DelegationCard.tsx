@@ -75,7 +75,7 @@ export function delegationCardModel(toolName: string, block: ToolCallViewProps['
   const settled = 'kind' in block
   // rc.2：`PreparingToolCall`（参数还没到）没有 `argsRaw`，只有 `StartedToolCall` 有 ⇒ 收窄后再读。
   const call = settled ? block.call : block
-  const argsRaw = (call !== undefined && call !== null && 'argsRaw' in call ? call.argsRaw : undefined) ?? ''
+  const argsRaw = (call !== null && 'argsRaw' in call ? call.argsRaw : undefined) ?? ''
   const durationMs = durationMsOf(block)
   return {
     roleId: DELEGATION_TOOL_ROLES[toolName] ?? null,

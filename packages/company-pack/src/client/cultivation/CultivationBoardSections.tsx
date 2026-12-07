@@ -202,9 +202,12 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                       {CULTIVATION_COPY.adoptedProvenance(record.proposerKind === 'agent' ? CULTIVATION_COPY.adoptedProposerAgent(roleLabel(record.proposerRole)) : CULTIVATION_COPY.adoptedProposerHuman(roleLabel(record.proposerRole)), roleLabel(record.targetRole))}
                     </span>
                     {record.work !== undefined && record.work !== '' && <span className="wk-row-task">{CULTIVATION_COPY.adoptedWork(record.work)}</span>}
-                    {(record.contexts?.length ?? 0) > 0
-                      ? <span className="wk-meta">{CULTIVATION_COPY.adoptedBasisContext(record.contexts![0]!.title)}</span>
-                      : isInSessionSource(record.source)
+                    {(() => {
+                      const basisContext = record.contexts?.[0]
+                      if (basisContext !== undefined) {
+                        return <span className="wk-meta">{CULTIVATION_COPY.adoptedBasisContext(basisContext.title)}</span>
+                      }
+                      return isInSessionSource(record.source)
                         ? <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceSession}</span>
                         : record.source !== ''
                           ? (record.source.includes('/') || record.source.includes('\\')
@@ -219,7 +222,8 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                               )
                             })()
                             : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
-                          : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceMissing}</span>}
+                          : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceMissing}</span>
+                    })()}
                     {stampOf(record.id) !== null && <span className="wk-meta">{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
                     {record.decidedAt !== undefined && <span className="wk-meta" title={record.decidedAt}>{CULTIVATION_COPY.adoptedDecidedAt(decidedTime(record.decidedAt, Date.now(), lang))}</span>}
                     {record.contextProblem != null && <span className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextCorrupt}</span>}
@@ -443,7 +447,10 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
   )
 }
 
-export function CultivationFeedback({ feedback, reachable }: { readonly feedback: readonly FeedbackItem[] | null; readonly reachable: boolean }) {
+export function CultivationFeedback({
+  feedback,
+  reachable,
+}: { readonly feedback: readonly FeedbackItem[] | null; readonly reachable: boolean }) {
   const CULTIVATION_COPY = cultivationCopyFor(useCultivationLanguage())
   return (
     <div className="wk-activity-block" aria-label={CULTIVATION_COPY.feedbackAria}>

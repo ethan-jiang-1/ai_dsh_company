@@ -93,10 +93,11 @@ export function updateStagedMarketIndex(staged, { version, since }) {
 /**
  * 构造本包的 market index（一个插件、一个版本）。
  * @param {object} input
- * @param {object} input.manifest packages/company-pack/package.json
+ * @param {Record<string, unknown> & { name: string, version: string, description?: string, author?: string | { name?: string }, homepage?: string, repository?: { url?: string, directory?: string }, keywords?: string[], engines?: { dsh?: string } }} input.manifest packages/company-pack/package.json
  * @param {Record<string, {meta?: {title?: string, description?: string}}>} input.locales
  * @param {number} input.publishTimestamp Unix 秒（staged index = 生成时刻；发布后用 generator 重生成）
  * @param {string} [input.icon] 图标：data URL（推荐，单文件可托管）或相对 index 的路径
+ * @returns {{ format: number, title: Record<string, string>, description: Record<string, string>, metadata: Record<string, unknown>, plugins: Array<Record<string, unknown>> }}
  */
 export function buildMarketIndex({ manifest, locales, publishTimestamp, icon }) {
   const en = locales.en?.meta ?? {}

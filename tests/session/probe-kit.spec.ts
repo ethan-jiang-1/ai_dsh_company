@@ -14,7 +14,7 @@ describe('probe-kit：sleep / check 收集器', () => {
     check('C1 通过', true)
     check('C2 失败', false, '诊断文本')
     check('C3 detail 为空串时不带括号', false, '')
-    expect(log.mock.calls.map(call => call[0])).toEqual([
+    expect(log.mock.calls.map(call => String(call[0]))).toEqual([
       '  PASS C1 通过',
       '  FAIL C2 失败（诊断文本）',
       '  FAIL C3 detail 为空串时不带括号',
@@ -34,7 +34,7 @@ describe('probe-kit：sleep / check 收集器', () => {
     check('V1', true)
     check('V2', false, '视觉漂移 3px')
     check.skip('V3 跳过', '无输入面')
-    expect(log.mock.calls.map(call => call[0])).toEqual(['  PASS V1', '  FAIL V2（视觉漂移 3px）', '  SKIP V3 跳过（无输入面）'])
+    expect(log.mock.calls.map(call => String(call[0]))).toEqual(['  PASS V1', '  FAIL V2（视觉漂移 3px）', '  SKIP V3 跳过（无输入面）'])
     expect(failures).toEqual(['V2'])
     log.mockRestore()
   })

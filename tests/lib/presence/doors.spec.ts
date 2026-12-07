@@ -1,7 +1,7 @@
 // 负例留证 2026-11-24：把未设置 preset 折回 '(未选 preset)' 展示串 ⇒ BUG-369 用例红。BUG-369
 /** 工作区门投影读模型（BUG-002：同 cwd × preset 双开检测，keyless 完成定义）。 */
 import { describe, expect, it } from 'vitest'
-import { compareDoorPreset } from '../../../packages/company-pack/src/lib/presence/doors.ts'
+import { compareDoorPreset, doorsFromSessions } from '../../../packages/company-pack/src/lib/presence/doors.ts'
 
 /**
  * 只测 doorsFromSessions 纯函数投影（host 面 = src/index.ts 的事件监听接线 + workspace_doors
@@ -13,8 +13,7 @@ import { compareDoorPreset } from '../../../packages/company-pack/src/lib/presen
 // 负例留证 2026-10-09：把 doors.ts 的 `duplicateWarning: entry.ids.length >= 2` 改成 `false`
 //（= 双 CEO 静默易主，BUG-002 要防的失效）→ 本条红（2 failed）；还原 → 绿。
 describe('工作区门投影——双 CEO 检测面（BUG-002 修复轮，2026-10-06）', () => {
-  it('两 CEO 根会话同 cwd ⇒ duplicateWarning 行 + hasDuplicate = true', async () => {
-    const { doorsFromSessions } = await import('../../../packages/company-pack/src/lib/presence/doors.ts')
+  it('两 CEO 根会话同 cwd ⇒ duplicateWarning 行 + hasDuplicate = true', () => {
     const model = doorsFromSessions([
       { sessionId: 'session-a', cwd: '/ws', agentPreset: 'ceo', running: false },
       { sessionId: 'session-b', cwd: '/ws', agentPreset: 'ceo', running: true },
@@ -41,8 +40,8 @@ describe('工作区门投影——双 CEO 检测面（BUG-002 修复轮，2026-1
   it('未选 preset（undefined）归入 null 行 ⇒ 双未选也是双门警告（BUG-369）', async () => {
     const { doorsFromSessions } = await import('../../../packages/company-pack/src/lib/presence/doors.ts')
     const model = doorsFromSessions([
-      { sessionId: 's1', cwd: '/ws', running: false, agentPreset: undefined as never },
-      { sessionId: 's2', cwd: '/ws', running: false, agentPreset: undefined as never },
+      { sessionId: 's1', cwd: '/ws', running: false, agentPreset: undefined },
+      { sessionId: 's2', cwd: '/ws', running: false, agentPreset: undefined },
     ])
     expect(model.rows).toEqual([
       { preset: null, sessionCount: 2, sessionIds: ['s1', 's2'], running: false, duplicateWarning: true },
@@ -53,7 +52,6 @@ describe('工作区门投影——双 CEO 检测面（BUG-002 修复轮，2026-1
 // 覆盖 null 与非 null 的排序分支（BUG-369 复审覆盖率）。
 describe('doorsFromSessions 排序（BUG-369）', () => {
   it('preset 行按字典序，null（未设置）排最后', () => {
-    const { doorsFromSessions } = require('../../../packages/company-pack/src/lib/presence/doors.ts') as typeof import('../../../packages/company-pack/src/lib/presence/doors.ts')
     const model = doorsFromSessions([
       { sessionId: 's1', cwd: '/ws', running: false, agentPreset: undefined },
       { sessionId: 's2', cwd: '/ws', running: false, agentPreset: 'ceo' },

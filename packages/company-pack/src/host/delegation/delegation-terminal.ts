@@ -57,16 +57,25 @@ export const delegationTerminalDefinition = {
 } as const
 
 /**
+ * Register a read-only projection; effect-scoped and optional.
+ * @param ctx - host context.
+ * @param definition - session projection definition.
+ */
+export function registerOptionalSessionProjection(ctx: Context, definition: unknown): void {
+  if (typeof (ctx as unknown as { inject?: unknown }).inject !== 'function') return
+  ctx.inject(['sessionProjections'], async (scope) => {
+    const registry = (scope as unknown as {
+      readonly sessionProjections?: { register(def: unknown): unknown }
+    }).sessionProjections
+    if (registry === undefined) return
+    await registry.register(definition)
+  })
+}
+
+/**
  * Register the read-only projection; effect-scoped and optional.
  * @param ctx - host context.
  */
 export function registerDelegationTerminal(ctx: Context): void {
-  if (typeof (ctx as unknown as { inject?: unknown }).inject !== 'function') return
-  ctx.inject(['sessionProjections'], async (scope) => {
-    const registry = (scope as unknown as {
-      readonly sessionProjections?: { register(definition: unknown): unknown }
-    }).sessionProjections
-    if (registry === undefined) return
-    await registry.register(delegationTerminalDefinition)
-  })
+  registerOptionalSessionProjection(ctx, delegationTerminalDefinition)
 }

@@ -133,7 +133,7 @@ export function presentedFromLegacyCatalog(catalog: DeliverablesCatalog | null):
   for (const entry of catalog?.entries ?? []) {
     if (entry.presented !== true && entry.presented !== false) continue
     paths[normalizeRel(entry.path)] = entry.presented
-    if (entry.presented === true) slugs[entry.slug] = true
+    if (entry.presented) slugs[entry.slug] = true
   }
   return { schema: 1, updatedAt: new Date().toISOString(), paths, slugs }
 }
@@ -326,8 +326,7 @@ export function applyAuditToLedger(
     }
     if (dirName !== '' && next.dirVeto !== undefined && dirName in next.dirVeto) {
       // BUG-478：返工复审通过（audit true）必须清掉该目录遗留的 dirVeto，避免归档后旧 false 翻案。
-      const remaining = { ...next.dirVeto }
-      delete remaining[dirName]
+      const remaining = Object.fromEntries(Object.entries(next.dirVeto).filter(([key]) => key !== dirName))
       const { dirVeto: _dropped, ...withoutVeto } = next
       next = Object.keys(remaining).length > 0 ? { ...withoutVeto, dirVeto: remaining } : withoutVeto
     }
@@ -444,10 +443,10 @@ export async function presentedFromSessions(
 export function presentedFromEvent(event: unknown, companyHome: string): { paths: Set<string>; slugs: Set<string> } {
   const paths = new Set<string>()
   const slugs = new Set<string>()
-  const files = (event as { data?: { files?: unknown } })?.data?.files
+  const files = (event as { data?: { files?: unknown } } | null | undefined)?.data?.files
   if (!Array.isArray(files)) return { paths, slugs }
   for (const item of files) {
-    const raw = (item as { path?: unknown })?.path
+    const raw = (item as { path?: unknown } | null | undefined)?.path
     if (typeof raw !== 'string' || raw.trim() === '') continue
     // vendor present 工具返回 realpath；companyHome 可能是 symlink（macOS /var → /private/var）。
     // 两侧都 canonicalize，否则升级/安装路径含 symlink 时 present 永远匹配不上 catalog。

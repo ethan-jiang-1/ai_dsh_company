@@ -53,6 +53,6 @@ describe('company CSS registration lifetime', () => {
 
   it('non-browser registration returns a harmless disposer', () => {
     vi.stubGlobal('document', undefined)
-    expect(() => installStyles()()).not.toThrow()
+    expect(() =>{  installStyles()() }).not.toThrow()
   })
 })

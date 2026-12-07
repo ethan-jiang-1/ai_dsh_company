@@ -21,7 +21,7 @@ function harness(options: { intervalMs?: number; maxPending?: number } = {}) {
   const sent: { sessionId: string; entry: ClientErrorEntry }[] = []
   const timers: { fn: () => void; at: number }[] = []
   const errors: unknown[] = []
-  const relay = createErrorRelay<string>({
+  const relay = createErrorRelay({
     currentSessionId: () => session,
     send: (_sessionId, item) => { sent.push({ sessionId: _sessionId, entry: item }) },
     now: () => now,
@@ -59,7 +59,8 @@ describe('createErrorRelay（客户端错误上报）', () => {
 
     h.setSession('s1')
     h.relay.flush()
-    expect(h.sent).toEqual([{ sessionId: 's1', entry: expect.objectContaining({ message: 'first' }) }])
+    expect(h.sent).toHaveLength(1)
+    expect(h.sent[0]).toMatchObject({ sessionId: 's1', entry: { message: 'first' } })
     expect(h.relay.pending()).toBe(1)
 
     h.advance(1_000)
@@ -100,7 +101,7 @@ describe('createErrorRelay（客户端错误上报）', () => {
   it('发送失败进 onSendError，队列继续（不因一次失败卡死）', () => {
     const h = harness()
     h.setSession('s1')
-    const failing = createErrorRelay<string>({
+    const failing = createErrorRelay({
       currentSessionId: () => 's1',
       send: () => { throw new Error('boom') },
       now: () => 5_000,
@@ -118,7 +119,7 @@ describe('createErrorRelay（客户端错误上报）', () => {
     let attempts = 0
     const timers: Array<{ fn: () => void; at: number }> = []
     const errs: unknown[] = []
-    const relay = createErrorRelay<string>({
+    const relay = createErrorRelay({
       currentSessionId: () => 's1',
       send: () => {
         attempts += 1
@@ -147,7 +148,7 @@ describe('createErrorRelay（客户端错误上报）', () => {
     let attempts = 0
     const timers: Array<{ fn: () => void; at: number }> = []
     const errs: unknown[] = []
-    const relay = createErrorRelay<string>({
+    const relay = createErrorRelay({
       currentSessionId: () => 's1',
       maxPending: 1,
       send: () => {

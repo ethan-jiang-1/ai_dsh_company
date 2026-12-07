@@ -170,6 +170,8 @@ export function approvalRequests(records) {
 /**
  * 一次「真会话」跑完的可读账：调了什么、弹没弹审批、收没收口、回了什么。
  * 探索式验证（`probes/session/session-drive-probe.mjs`）与事后诊断共用这一份，避免第二份口径。
+ * @param {readonly unknown[]} records
+ * @returns {{ tools: Array<{ name: string, arguments: unknown, isError: boolean, resultText: string }>, approvals: Array<{ toolName: string, reason: string }>, waitingForHuman: boolean, turnEnded: boolean, eventTypes: string[], replyTail: string }}
  */
 export function sessionRunSummary(records) {
   const calls = toolCalls(records)

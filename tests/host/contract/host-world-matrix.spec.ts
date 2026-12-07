@@ -28,7 +28,10 @@
  *       `user-question-reply` (`BUG-433`), and background `workflow` surviving `turn/end` until
  *       `tool-workflow/run-end` (`BUG-456`, `BUG-525`).
  */
-// 负例留证 2026-12-05：临时把 `handbook.ts` `isCompanyPreset` 放宽为放行 `standard` ⇒ D1 矩阵断言立红（`company:handbook` 泄漏到 standard 会话）；临时去掉 `workspace-fence.ts` `working_directory` 越界拒绝 ⇒ D4 `cd outside` 断言立红；临时去掉 `compliance-guards.ts` `toLowerCase()` ⇒ D5 `FINAL.md` 大小写绕过断言立红；恢复后全绿。BUG-470 BUG-523 BUG-527 BUG-528 BUG-529 BUG-536 BUG-543
+// 负例留证 2026-12-05：临时把 `handbook.ts` `isCompanyPreset` 放宽为放行 `standard` ⇒ D1 矩阵断言立红（`company:handbook` 泄漏到 standard 会话）；
+// 临时去掉 `workspace-fence.ts` `working_directory` 越界拒绝 ⇒ D4 `cd outside` 断言立红；
+// 临时去掉 `compliance-guards.ts` `toLowerCase()` ⇒ D5 `FINAL.md` 大小写绕过断言立红；恢复后全绿。
+// BUG-470 BUG-523 BUG-527 BUG-528 BUG-529 BUG-536 BUG-543
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -639,7 +642,8 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     })
     expect(pulseOf(sub)?.pendingSignoffs).toBe(1)
 
-    // `workspace_doors` populates live door facts via `api-session/added`, positively includes active CEO, and filters out archived CFO (BUG-475)
+    // `workspace_doors` populates live door facts via `api-session/added`, positively includes active CEO, and filters out archived
+    // CFO (BUG-475)
     const emitDoor = ctx as { emit(event: string, payload: unknown): void }
     emitDoor.emit('api-session/added', {
       sessionId: root.id,
@@ -702,7 +706,8 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     expect(workerTools).not.toContain('create_goal')
     expect(workerTools).not.toContain('present')
 
-    // Phase 3: hot-switch to vp-eng + live cd into subdir → handbook restored, compliance guard denies writing final.md via relative path from subdir
+    // Phase 3: hot-switch to vp-eng + live cd into subdir → handbook restored, compliance guard denies writing final.md via
+    // relative path from subdir
     worldAgent.setPreset('vp-eng')
     worldAgent.setCwd(subdir)
     await waitTick()
@@ -798,12 +803,13 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     const { ctx: corruptCtx } = await bootHostWorld({ bootWorkspace: corruptWs })
     await apply(corruptCtx, {})
     await waitTick()
-    expect(() => assertCompanyWritesAllowed('en')).toThrow(CompanyWriteBlockedError)
+    expect(() =>{  assertCompanyWritesAllowed('en') }).toThrow(CompanyWriteBlockedError)
     await corruptCtx.fiber.dispose()
     activeContexts.pop()
     unblockCompanyWrites()
 
-    // 6. Contended/lost writer lease (live foreign PID) also activates write-gate -> assertCompanyWritesAllowed() throws (BUG-477 / BUG-529)
+    // 6. Contended/lost writer lease (live foreign PID) also activates write-gate -> assertCompanyWritesAllowed() throws (BUG-477 /
+    // BUG-529)
     const leaseWs = initCompanyWorkspace(makeTempDir('world-d5-lease-'))
     const { ctx: leaseCtx, env: leaseEnv } = await bootHostWorld({ bootWorkspace: leaseWs })
     writeFileSync(
@@ -812,7 +818,7 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     )
     await apply(leaseCtx, {})
     await waitTick()
-    expect(() => assertCompanyWritesAllowed('en')).toThrow(CompanyWriteBlockedError)
+    expect(() =>{  assertCompanyWritesAllowed('en') }).toThrow(CompanyWriteBlockedError)
   })
 
   it('D6 异常边界输入：null/非对象 JSON 台账 fail-closed（含 prd-gate 阻断 present）、timed 问询 pending:true 跨结果保活、后台 workflow 跨 turn/end 保活', async () => {
@@ -865,7 +871,7 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
       toolCallId: askId,
       isError: false,
       content: [{ type: 'text', text: JSON.stringify({ pending: true }) }],
-    }) as ToolResultMessage
+    })
     session.append('tool/result', { turn: 1, step: 1, message: pendingMsg }, { surfaceOp: 'append' })
 
     const pulseOf = () => readPulse(ctx, session)
@@ -876,7 +882,7 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
       role: 'user',
       source: { kind: 'user-question-reply', callId: askId, outcome: 'answered' },
       content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['Yes'] }] }) }],
-    }) as UserMessage
+    })
     session.append('user/message', replyMsg, { surfaceOp: 'append' })
     expect(pendingQuestions(session.snapshotEvents(), String(session.id))).toHaveLength(0)
     expect(pulseOf()?.pendingSignoffs).toBe(0)
@@ -890,15 +896,14 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
       name: 'workflow',
       arguments: JSON.stringify({ background: true, script: 'parallel()' }),
     })
-    const rawAppend = session.append as (type: string, data: unknown) => unknown
-    rawAppend.call(session, 'tool-workflow/run-start', { runId: 'wf-run-99' })
+    ;(session as { append(type: string, data: unknown): unknown }).append('tool-workflow/run-start', { runId: 'wf-run-99' })
     const wfResultMsg: ToolResultMessage = createMessage({
       role: 'tool',
       source: { kind: 'tool', callId: wfCallId },
       toolCallId: wfCallId,
       isError: false,
       content: [{ type: 'text', text: JSON.stringify({ kind: 'background', runId: 'wf-run-99' }) }],
-    }) as ToolResultMessage
+    })
     session.append('tool/result', { turn: 2, step: 1, message: wfResultMsg }, { surfaceOp: 'append' })
     session.append('turn/end', { turn: 2, reason: { kind: 'completed' } })
 
@@ -906,7 +911,7 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
     expect(pulseOf()?.activeDelegations).toBeGreaterThanOrEqual(1)
 
     // Terminates cleanly on tool-workflow/run-end
-    rawAppend.call(session, 'tool-workflow/run-end', { runId: 'wf-run-99', status: 'completed' })
+    ;(session as { append(type: string, data: unknown): unknown }).append('tool-workflow/run-end', { runId: 'wf-run-99', status: 'completed' })
     expect(pulseOf()?.activeDelegations).toBe(0)
   })
 })

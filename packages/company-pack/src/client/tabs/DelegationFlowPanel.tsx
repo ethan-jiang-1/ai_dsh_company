@@ -13,12 +13,25 @@ import { StateDot, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DelegationNode, DelegationTree } from '../../lib/delegation/delegation-tree.ts'
 import { roleText } from '../roles.ts'
 import { StateNote } from './company-panels.tsx'
-import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyT } from '../locales.ts'
 
-const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
-  const template = zh[key]
-  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-}) as CompanyT
+const defaultT = defaultCompanyT
+
+export type OpenMemberAsideHandler<S extends string = string> = (
+  sessionId: S,
+  memberId: string,
+  target?: { readonly parentId?: string | null; readonly mode?: string | null },
+) => void
+
+export function inspectDelegationFlowNode<S extends string>(
+  sessionId: S,
+  openMemberAside: OpenMemberAsideHandler<S> | undefined,
+): ((node: DelegationNode) => void) | undefined {
+  if (openMemberAside === undefined) return undefined
+  return (node) => {
+    openMemberAside(sessionId, node.id, { parentId: node.parentId ?? sessionId, mode: node.mode })
+  }
+}
 
 function presetLabel(preset: string, t: CompanyT): string {
   return preset === 'subagent' ? t('delegation.preset.subagent') : roleText(preset, 'label', t, preset)

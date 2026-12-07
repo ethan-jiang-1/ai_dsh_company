@@ -50,17 +50,17 @@ export function openOnSessionSurface(
   return new Promise<SessionSurfaceOutcome>((resolve) => {
     let done = false
     let unsubscribe = (): void => {}
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const cleanup = (): void => {
-      if (done) return
+    let timer: ReturnType<typeof setTimeout> | undefined = undefined
+    const cleanup = (): boolean => {
+      if (done) return false
       done = true
       unsubscribe()
       if (timer !== undefined) clearTimeout(timer)
+      return true
     }
     unsubscribe = mounted.subscribe(() => {
       if (mounted.getSnapshot() === undefined) return
-      cleanup()
-      resolve(run())
+      if (cleanup()) resolve(run())
     })
     if (mounted.getSnapshot() !== undefined) {
       cleanup()
@@ -87,8 +87,11 @@ export function trackReturnToMain(ctx: {
       readonly effect?: (fn: () => () => void) => unknown
     } | undefined
     const layout = carrier?.layout
-    if (typeof layout?.selectPanel === 'function') {
-      const fn = (): void => { layout.selectPanel!(null) }
+    if (layout !== undefined && typeof layout.selectPanel === 'function') {
+      const boundLayout = layout
+      const fn = (): void => {
+        if (typeof boundLayout.selectPanel === 'function') boundLayout.selectPanel(null)
+      }
       selectNull = fn
       carrier?.effect?.(() => () => {
         if (selectNull === fn) selectNull = undefined

@@ -11,7 +11,7 @@ import { FIXTURE_PATH, RETIRED_PATHS, RUNTIME_PREFIXES } from './bare-path.mjs'
 //   与 `AGENTS.md`，故不再在仓根保留或强检 Claude Code 兼容软链。
 // 规则：支持 `## 布局` 节内 fenced 布局块首列路径及 Markdown 布局表链接存在性检查（至少命中 1 条，零命中判红防空转）。
 // 负例留证 2026-10-10：布局块临时插 `vendor/README.md` 行 → `FAIL layout-block: AGENTS.md:N → \`vendor/README.md\` 不存在`；还原即绿。
-// 负例留证 2026-11-29：`tests/checks/gates-negative.test.mjs` 写入死路径布局表与无 `## 布局` 节（×0 防空转）→ 红；合法布局表 → 绿。
+// 负例留证 2026-11-29：`tests/checks/gates-negative.test.ts` 写入死路径布局表与无 `## 布局` 节（×0 防空转）→ 红；合法布局表 → 绿。
 
 export function run({ root, ok, fail }) {
   const layoutRel = 'AGENTS.md'

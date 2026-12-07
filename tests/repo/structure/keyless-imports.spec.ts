@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { repositoryRoot } from '../../../tools/lib/core/repository-layout.mjs'
 import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { inspectKeylessGraph, isForbiddenKeylessModule, localImportPath, parseKeylessImports } from '../../support/keyless-imports.mjs'
+import { inspectKeylessGraph, isForbiddenKeylessModule, localImportPath, parseKeylessImports } from '../../support/keyless-imports.ts'
 
 const fixtures: string[] = []
 const fixture = (files: Record<string, string>) => {

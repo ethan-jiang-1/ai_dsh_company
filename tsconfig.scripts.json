@@ -1,0 +1,36 @@
+{
+  // 运维脚本、门禁与检查自测的类型面：消费 built/isolation 类型，隔离于包产物，严守 paths: {}。
+  "extends": "./vendor/dsh/tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "composite": false,
+    "incremental": true,
+    "tsBuildInfoFile": "./runtime/cache/tsc/scripts.tsbuildinfo",
+    "skipLibCheck": true,
+    "allowJs": true,
+    "checkJs": false,
+    "rewriteRelativeImportExtensions": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "paths": {},
+    "types": ["node"]
+  },
+  // vitest*.config.ts 引用只读 vendor/dsh/vitest.shared.ts（后者在 exactOptionalPropertyTypes: true 下报 TS2375），
+  // 对齐上游 vendor/dsh/tsconfig.json 与 .oxlintrc.json（**/*.config.ts）不将其纳入 scripts TS program，以保其余脚本严检。
+  "include": [
+    "checks/**/*.ts",
+    "tools/**/*.ts",
+    "probes/**/*.ts",
+    "tests/checks/**/*.test.ts",
+    "tests/support/*.ts"
+  ],
+  "exclude": [
+    "tests/support/company-slot-runtime.ts",
+    "tests/support/dsh-client-contract-fixtures.ts",
+    "tests/support/dsh-contract-fixtures.ts",
+    "tests/support/cordis-agent-harness.ts",
+    "tests/support/cultivation-harness.ts",
+    "tests/support/i18n-assertions.ts"
+  ]
+}

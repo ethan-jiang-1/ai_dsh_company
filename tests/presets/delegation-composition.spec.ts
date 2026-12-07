@@ -38,6 +38,8 @@ interface Derived {
   readonly workflow: boolean
 }
 
+const stringOr = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback)
+
 /** 从真实 YAML 推导组合面；模型是期望，这里是观测。 */
 function derive(id: string): Derived {
   const spec = COMPOSITION_TABLE[id]!
@@ -47,7 +49,7 @@ function derive(id: string): Derived {
   const forkRows = subagentRows.filter(row => pluginConfig(row).provider === 'fork')
   const genericRow = spawnRows.find((row) => {
     const config = pluginConfig(row)
-    return String(config.toolName ?? 'subagent') === 'subagent'
+    return stringOr(config.toolName, 'subagent') === 'subagent'
   })
   const genericSpawn = genericRow !== undefined
   const workerProfile = genericRow !== undefined && typeof pluginConfig(genericRow).agentPreset === 'string'
@@ -56,10 +58,12 @@ function derive(id: string): Derived {
   const namedRows = spawnRows
     .filter((row) => {
       const config = pluginConfig(row)
-      return typeof config.agentPreset === 'string' && String(config.toolName ?? 'subagent') !== 'subagent'
+      return typeof config.agentPreset === 'string' && stringOr(config.toolName, 'subagent') !== 'subagent'
     })
   const namedDelegates = namedRows.map(row => String(pluginConfig(row).toolName)).sort()
-  const namedProfiles = Object.fromEntries(namedRows.map(row => [String(pluginConfig(row).toolName), String(pluginConfig(row).agentPreset)]))
+  const namedProfiles = Object.fromEntries(
+    namedRows.map(row => [String(pluginConfig(row).toolName), String(pluginConfig(row).agentPreset)]),
+  )
   const control = rows.some(row => row.name === TOOL_SUBAGENT_CONTROL || row.name === `${TOOL_SUBAGENT_CONTROL}/list-agents`)
   const workflow = rows.some(row => row.name === WORKFLOW_PTC || row.name === TOOL_WORKFLOW)
   const channels: string[] = []
@@ -70,7 +74,7 @@ function derive(id: string): Derived {
   const depthRows: Record<string, number | 'default'> = {}
   for (const row of [...spawnRows, ...forkRows]) {
     const config = pluginConfig(row)
-    const key = String(config.toolName ?? (config.provider === 'fork' ? 'subagent_fork' : 'subagent'))
+    const key = stringOr(config.toolName, config.provider === 'fork' ? 'subagent_fork' : 'subagent')
     depthRows[key] = typeof config.maxDepth === 'number' ? config.maxDepth : 'default'
   }
   return { channels, genericSpawn, workerProfile, namedDelegates, namedProfiles, depthRows, control, workflow }
@@ -124,7 +128,7 @@ describe('delegation composition：YAML 是模型的投影', () => {
     const vpEngRows = allRows(loadPresetDoc('vp-eng'))
     const generic = vpEngRows.find(row => row.name === TOOL_SUBAGENT
       && pluginConfig(row).provider === 'spawn'
-      && String(pluginConfig(row).toolName ?? 'subagent') === 'subagent')
+      && stringOr(pluginConfig(row).toolName, 'subagent') === 'subagent')
     expect(generic, 'vp-eng 缺通用 subagent 行').toBeDefined()
     expect(pluginConfig(generic).maxDepth, 'vp-eng child 自己的通用行放行到 3').toBe(3)
   })
@@ -133,7 +137,7 @@ describe('delegation composition：YAML 是模型的投影', () => {
     const rows = allRows(loadPresetDoc('vp-eng'))
     const generic = rows.find(row => row.name === TOOL_SUBAGENT
       && pluginConfig(row).provider === 'spawn'
-      && String(pluginConfig(row).toolName ?? 'subagent') === 'subagent')
+      && stringOr(pluginConfig(row).toolName, 'subagent') === 'subagent')
     expect(generic, 'vp-eng 缺通用 subagent 行').toBeDefined()
     expect(pluginConfig(generic).agentPreset).toBe('worker')
     expect(pluginConfig(generic).allowedAgentPresets).toEqual(['worker', 'worker-orchestrator'])
@@ -169,7 +173,7 @@ describe('delegation composition：YAML 是模型的投影', () => {
       expect(names.has(forbidden), `worker 不该有 ${forbidden}`).toBe(false)
     }
     const persona = rowById(doc, 'persona')
-    const prefix = String(pluginConfig(persona).prefix ?? '')
+    const prefix = stringOr(pluginConfig(persona).prefix)
     expect(prefix).toContain('not a company role')
     expect(prefix).toContain('Do not delegate')
   })
@@ -190,7 +194,7 @@ describe('delegation composition：YAML 是模型的投影', () => {
   it('worker-orchestrator：fan-out 不承诺硬数字，文案按父代理 brief（BUG-051）', () => {
     const doc = loadPresetDoc('worker-orchestrator')
     const description = doc.description ?? ''
-    const persona = String(pluginConfig(rowById(doc, 'persona')).prefix ?? '')
+    const persona = stringOr(pluginConfig(rowById(doc, 'persona')).prefix)
     for (const [label, text] of [['description', description], ['persona', persona]] as const) {
       expect(text, `${label} 仍在承诺 1–2`).not.toMatch(/1[–-]2/)
       expect(text, `${label} 缺父代理 brief 口径`).toMatch(/brief|parent agent/i)

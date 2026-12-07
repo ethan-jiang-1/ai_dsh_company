@@ -12,11 +12,14 @@ const PACK = join(ROOT, 'packages/company-pack')
 describe('pack metadata（locale/icon）', () => {
   it('en/zh 都有非空 meta.title / meta.description', () => {
     for (const locale of ['en', 'zh']) {
-      const meta = JSON.parse(readFileSync(join(PACK, 'locale', `${locale}.json`), 'utf8')).meta
+      const parsed = JSON.parse(readFileSync(join(PACK, 'locale', `${locale}.json`), 'utf8')) as {
+        meta?: { title?: string; description?: string }
+      }
+      const meta = parsed.meta
       expect(typeof meta?.title, `${locale} meta.title`).toBe('string')
-      expect(meta.title.trim(), `${locale} meta.title`).not.toBe('')
+      expect(meta?.title?.trim(), `${locale} meta.title`).not.toBe('')
       expect(typeof meta?.description, `${locale} meta.description`).toBe('string')
-      expect(meta.description.trim(), `${locale} meta.description`).not.toBe('')
+      expect(meta?.description?.trim(), `${locale} meta.description`).not.toBe('')
     }
   })
 

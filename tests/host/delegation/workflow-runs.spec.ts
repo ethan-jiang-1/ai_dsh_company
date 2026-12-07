@@ -52,7 +52,7 @@ function harness(events: unknown[], jobs?: unknown) {
   const ctx = new Context()
   if (jobs !== undefined) ctx.provide('jobs', jobs as never)
   disposers.push(() => ctx.fiber.dispose())
-  const tool = createWorkflowRunsTool(ctx) as unknown as ToolDefinition
+  const tool = createWorkflowRunsTool(ctx) as ToolDefinition
   tools.set(tool.name, tool)
   return { tools, agent: { session: { id: 'parent', ownEvents: () => events } } }
 }
@@ -278,5 +278,23 @@ describe('workflow run durable view', () => {
       })
     }
     expect(registered).toEqual(['workflow_runs'])
+  })
+
+  it('tolerates missing optional event fields, object arguments, malformed JSON, and missing toolCallId', () => {
+    const rows = workflowRunRows([
+      { type: 'tool/call', data: { callId: 'c-bad', arguments: '{not-json' } },
+      { type: 'tool/call', data: { callId: 'c-obj', arguments: { meta: { name: 'ops' }, script: 'return 1' } } },
+      { type: 'tool/result', data: { message: { content: [{ type: 'text' }] } } },
+      { type: 'tool-workflow/run-start', data: { runId: 'r-opt' } },
+      { type: 'tool-workflow/agent-start', data: { runId: 'r-opt', childId: 'ch-1' } },
+      { type: 'tool-workflow/run-end', data: { runId: 'r-opt' } },
+    ])
+    expect(rows).toEqual([{
+      runId: 'r-opt',
+      name: '',
+      background: false,
+      status: 'error',
+      children: [{ label: '', childId: 'ch-1' }],
+    }])
   })
 })

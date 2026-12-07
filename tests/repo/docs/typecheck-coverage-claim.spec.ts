@@ -83,7 +83,7 @@ describe('live 文档不写死类型面覆盖分数', () => {
     const covered = new Set<string>()
     for (const cfgName of configs) {
       const cfgPath = join(ROOT, cfgName)
-      const readRes = ts.readConfigFile(cfgPath, ts.sys.readFile)
+      const readRes = ts.readConfigFile(cfgPath, path => ts.sys.readFile(path))
       expect(readRes.error, `读取 ${cfgName} 失败`).toBeUndefined()
       const parsed = ts.parseJsonConfigFileContent(readRes.config, ts.sys, ROOT, undefined, cfgPath)
       for (const file of parsed.fileNames) {

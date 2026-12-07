@@ -1,6 +1,6 @@
 // 状态：常驻
 // 何时跑：改全仓入口（AGENTS.md / docs/{README,AGENTS}.md / _backlog/AGENTS.md / notes/AGENTS.md）或仓根 .rgignore 后；`pnpm test:checks`。
-// 跑法：`node tests/checks/adr-lookup-consistency.test.mjs`
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/adr-lookup-consistency.test.ts`
 //
 // 证明什么：全仓核心入口持续携带一致的 ADR 找法（合同挂链 + `pnpm notes:for` + `notes/rejected/` + `.rgignore` 屏蔽 `/notes/archived/`），
 //   原集中决策台账已彻底退役不在盘上（one home per fact），且核心活跃 Note 不再仅靠 `_backlog/issues/README.md` 归档摘要墙存活。
@@ -9,8 +9,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 import { collectCurrentDocs, noteLinks } from '../../tools/lib/session/notes-audit.mjs'
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -26,14 +26,14 @@ const ENTRY_REQUIREMENTS = [
   { file: 'notes/AGENTS.md', needles: ['pnpm notes:for', 'notes/rejected/', '.rgignore', '复活'] },
 ]
 
-function checkAdrLookupConsistency(root) {
-  const problems = []
+function checkAdrLookupConsistency(root: string): string[] {
+  const problems: string[] = []
   if (existsSync(join(root, RETIRED_LEDGER_REL))) {
     problems.push(`${RETIRED_LEDGER_REL} 已退役，不得重新引入手写集中决策台账（回归 DSH one home per fact）`)
   }
   for (const req of ENTRY_REQUIREMENTS) {
     const abs = join(root, req.file)
-    let text
+    let text: string
     try {
       text = readFileSync(abs, 'utf8')
     } catch {
@@ -59,10 +59,11 @@ test('真仓基线：全部核心入口均携带一致的 ADR 找法、notes/rej
 
 test('真仓基线：原先唯靠 _backlog/issues/README.md 吊命的 5 篇核心 Note 在去除该摘要墙后仍由真实 collectCurrentDocs 存活', () => {
   // 复写门禁唯一真源 collectCurrentDocs（零影子文件清单），显式剔除 _backlog/issues/README.md 验证真正脱敏。
-  const linked = new Set()
+  const linked = new Set<string>()
   for (const doc of collectCurrentDocs(REPO_ROOT)) {
     if (doc.file === '_backlog/issues/README.md') continue
-    for (const target of noteLinks(doc.file, doc.text)) linked.add(target)
+    const targets = noteLinks(doc.file, doc.text) as readonly string[]
+    for (const target of targets) linked.add(target)
   }
   const formerlyFragile = [
     'notes/implemented/architecture/2026-11-23-fuzz-bounded-differential-guards.md',

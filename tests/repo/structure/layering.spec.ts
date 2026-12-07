@@ -1,7 +1,7 @@
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { inspectKeylessGraph } from '../../support/keyless-imports.mjs'
+import { inspectKeylessGraph } from '../../support/keyless-imports.ts'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -42,16 +42,19 @@ function specFiles(dir: string): string[] {
   return found
 }
 
-/** 收集 tests/checks/*.test.mjs（与 spec 一并受仓库根 _dist 禁读约束）。 */
+/** 收集 tests/checks/*.test.ts（与 spec 一并受仓库根 _dist 禁读约束）。 */
 function checkTestFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith('.test.mjs'))
+    .filter(entry => entry.isFile() && entry.name.endsWith('.test.ts'))
     .map(entry => join(dir, entry.name))
 }
 
 const ROOT_DIST_PATTERNS: readonly RegExp[] = [
   // 禁止测试读取仓库根 gitignored _dist/（tarball/manifest）；唯一允许例外是 tracked 的 `_dist/安装手册.md`。
-  /(?:join|resolve)\(\s*(?:ROOT|repoRoot|repositoryRoot|REPO_ROOT)\s*,\s*['"]_dist(?:['"]\s*(?!,\s*['"]安装手册\.md['"])|\/(?!安装手册\.md['"])[^'"]*['"])/,
+  new RegExp([
+    '(?:join|resolve)\\(\\s*(?:ROOT|repoRoot|repositoryRoot|REPO_ROOT)\\s*,\\s*[\'"]_dist',
+    '(?:[\'"]\\s*(?!,\\s*[\'"]安装手册\\.md[\'"])|/(?!安装手册\\.md[\'"])[^\'"]*[\'"])',
+  ].join('')),
   /\$\{(?:ROOT|repoRoot|repositoryRoot|REPO_ROOT)\}\/_dist\/(?!安装手册\.md)/,
   /(?:\.\.\/)+_dist\/(?!安装手册\.md)/,
 ]
@@ -84,10 +87,10 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }
     expect(pkg.scripts?.test, 'pnpm test 必须只是 vitest run').toBe('vitest run')
     const config = readFileSync(join(ROOT, 'vitest.config.ts'), 'utf8')
-    expect(config, 'vitest include 只认 tests/**').toContain("include: ['tests/**/*.spec.ts']")
+    expect(config, 'vitest include 只认 tests/**').toContain("include: ['tests/**/*.spec.{ts,tsx}']")
     // coverage 统计面可含 tools/lib（与下方 import 守卫的纯逻辑库例外同款，2026-10-21 C5 起）——
     // 守的是**测试发现**不进驱动/认证档，不是统计面。
-    expect(config, '认证档脚本不得进 vitest include').not.toMatch(/include:.*(?:checks|probes|tools)\/(?!lib\/)/)
+    expect(config, '认证档脚本不得进 vitest include').not.toMatch(/include:.*['"](?:\.\/)?(?:checks|probes|tools)\/(?!lib\/)/)
   })
 
   it('replay lane 是第三档：只由 checks/lanes/replay.e2e.mjs 驱动，不进 pnpm test', () => {
@@ -137,12 +140,19 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
     '非字面量动态 import 只允许已审阅的 vendor parser loader；其他表达式不得伪装成已证明安全').toBe(true)
     expect(libOffenders, 'tools/lib（含子目录）只能保持 keyless 纯逻辑；本地驱动、危险 builtin 和运行调用必须隔离').toEqual([])
 
-    // ② 任何 vitest 配置都不得把检查/工具目录编进测试发现——将来加第二个 config（replay lane）也算。
+    // ② 任何 vitest 配置都不得把检查/工具目录编进测试发现——vitest.checks.config.ts 只认 tests/checks/**/*.test.ts。
     const configFiles = readdirSync(ROOT).filter(name => /^vitest.*\.config\./.test(name))
     expect(configFiles.length, '主 vitest.config.ts 应在场').toBeGreaterThan(0)
+    expect(configFiles, '门禁自测隔离配置 vitest.checks.config.ts 应在场').toContain('vitest.checks.config.ts')
     for (const name of configFiles) {
       const text = readFileSync(join(ROOT, name), 'utf8')
-      expect(text, `${name} 不得把 checks/probes/tools 驱动编进测试发现（tools/lib 纯逻辑库例外同上）`).not.toMatch(/include:.*(?:checks|probes|tools)\/(?!lib\/)/)
+      expect(text, `${name} 不得把 checks/probes/tools 驱动编进测试发现（tools/lib 纯逻辑库例外同上）`)
+        .not.toMatch(/include:.*['"](?:\.\/)?(?:checks|probes|tools)\/(?!lib\/)/)
+      if (name === 'vitest.checks.config.ts') {
+        expect(text, 'vitest.checks.config.ts 只能发现 tests/checks/**/*.test.ts').toContain("include: ['tests/checks/**/*.test.ts']")
+      } else {
+        expect(text, `${name} 不得混入含 child_process 的 tests/checks/`).not.toMatch(/include:.*tests\/checks\//)
+      }
     }
 
     // ③ 纪律有家：replay-smoke 自己的头注声明分层（guides/dev-loop §9.1）。
@@ -160,7 +170,9 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
   })
 
   it('回归与门禁自测一律不得读取仓库根 gitignored _dist/ 温床产物', () => {
-    const targets = [...specFiles(TESTS), ...checkTestFiles(join(TESTS, 'checks'))]
+    const checkFiles = checkTestFiles(join(TESTS, 'checks'))
+    expect(checkFiles.length, 'tests/checks/*.test.ts 应非空，禁空集假绿').toBeGreaterThan(0)
+    const targets = [...specFiles(TESTS), ...checkFiles]
       .filter(file => file !== SELF)
       .map(file => ({ file: relative(ROOT, file), text: readFileSync(file, 'utf8') }))
     expect(gitignoredDistReadProblems(targets)).toEqual([])

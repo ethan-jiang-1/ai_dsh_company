@@ -137,7 +137,8 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
     expect(parsed.items.some(item => item.label === '纯加粗段落')).toBe(false)
   })
 
-  // 负例留证 2026-12-07：BUG-592 —— parseCompanyCharter 仅认 YAML `---` frontmatter ⇒ 旧版中文键值对 `company.md`（公司名/产品名/样例）返回 null 导致 HQ 始终显示「尚未填写公司底牌」并漏出 Day 0 引导；本用例红；兼容旧版中文键值对后绿。
+  // 负例留证 2026-12-07：BUG-592 —— parseCompanyCharter 仅认 YAML `---` frontmatter ⇒ 旧版中文键值对 `company.md`（公司名/产品名/样例）
+  // 返回 null 导致 HQ 始终显示「尚未填写公司底牌」并漏出 Day 0 引导；本用例红；兼容旧版中文键值对后绿。
   it('BUG-592：兼容无 YAML frontmatter 的旧版中文键值对 company.md（含半角/全角冒号与样例标记）', () => {
     const legacyDoc = [
       '# 公司身份（部署配置——出厂样例）',
@@ -162,8 +163,16 @@ describe('charter-docs · 公司底牌、红线摘要与跨工作区未决计数
       isSample: true,
     })
 
-    // 非布尔样例散文行与纯代码块/注释文档必须返回 null（防误判）
+    // 非布尔样例散文行与纯代码块/注释文档必须返回 null（防误判）；占位符值清空
+    expect(parseCompanyCharter('公司名: <placeholder>\n产品名: ""\n样例: 否\n')).toEqual({
+      company: '',
+      productName: '',
+      productType: '',
+      timeZone: '',
+      isSample: false,
+    })
     expect(parseCompanyCharter('# 普通说明\n样例：见下文说明\n')).toBeNull()
     expect(parseCompanyCharter('```md\n公司名: 代码块内\n```\n> 公司名: 注释内\n')).toBeNull()
+    expect(parseCompanyCharter('---\nignored line\nunknownKey: x\n---\n')).toBeNull()
   })
 })

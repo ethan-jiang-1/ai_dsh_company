@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/fix-evidence.mjs#checkCard`
-> Pin: `tests/checks/fix-evidence.test.mjs`
+> Pin: `tests/checks/fix-evidence.test.ts`
 > Supersedes: 无
 
 > （2026-11-14 落地）
@@ -65,7 +65,7 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] **行内/跨行代码 span 与 HTML 注释交错**：单状态机已与 `mdast` 差分对齐 → `packages/company-pack/src/lib/docs/markdown-shape-core.js`、`tests/lib/docs/markdown-shape.property.spec.ts`
+- [covered] **行内/跨行代码 span 与 HTML 注释交错**：单状态机已与 `mdast` 差分对齐 → `packages/company-pack/src/lib/docs/markdown-shape-core.ts`、`tests/lib/docs/markdown-shape.property.spec.ts`
 - [covered] **围栏内未闭合 `<!--` 字面量**：围栏优先语义已由单测与属性差分覆盖 → `tests/lib/docs/prd-check.spec.ts`、`tests/lib/docs/markdown-shape.property.spec.ts`
 - [covered] **中间段 symlink + `..` 与混合分隔符越界**：读写目录与 `prd-gate` 全通道同判据矩阵已覆盖 → `packages/company-pack/src/host/run-bundle/company-root.ts`、`tests/host/contract/file-shape-agreement.spec.ts`
 - [policy] **notes 软链禁令**：活跃与归档层只许仓内普通文件与目录 → `checks/gates/notes-tree.mjs`

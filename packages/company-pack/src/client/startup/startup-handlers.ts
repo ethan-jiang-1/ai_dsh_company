@@ -38,6 +38,8 @@ export interface StartupHandlers {
 }
 
 /** 构造共享一份 `StartupStore` 的读写动作闭包包。 */
+const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
+
 export function createStartupHandlers(deps: {
   readonly remote: StartupFilesRemote
   readonly leadOf: (sessionId: SessionId) => SessionId
@@ -49,17 +51,17 @@ export function createStartupHandlers(deps: {
   const readStartupOptionsText = readWorkspaceText(WORKSPACE_TEXT_PATHS.startupOptions, STARTUP_OPTIONS_READ_LIMIT)
 
   const loadStartup = async (sessionId: SessionId, signal: AbortSignal): Promise<void> => {
-    if (signal.aborted) return
+    if (isAborted(signal)) return
     const [settingsRead, optionsRead] = await Promise.all([
       readStartupText(sessionId, signal),
       readStartupOptionsText(sessionId, signal),
     ])
-    if (signal.aborted) return
+    if (isAborted(signal)) return
     const nextFace = await startupFaceFromReads(
       { settings: settingsRead, options: optionsRead },
       () => workspaceFileExists(remote, leadOf, sessionId, WORKSPACE_TEXT_PATHS.startup, signal),
     )
-    if (signal.aborted) return
+    if (isAborted(signal)) return
     startupStore.set(nextFace, sessionId)
   }
 

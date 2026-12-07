@@ -265,9 +265,9 @@ describe('teamWithEventTasks 未知 status / deleted 重建（BUG-257/258）', (
     const merged = teamWithEventTasks(base, [taskEvent('t1', 2, 'x', 'pending', undefined, 2)])
     expect(merged?.tasks?.[0]?.status).toBe('pending')
     expect(merged?.tasks?.[0]?.revisionGap).toBe(true)
-    const known = teamWithEventTasks({ members: [], tasks: [{ id: 't2', subject: 'x', status: 'pending' }] } as TeamViewLike, [taskEvent('t2', 1, 'x', 'in_progress', undefined, 1)])
+    const known = teamWithEventTasks({ members: [], tasks: [{ id: 't2', subject: 'x', status: 'pending' }] }, [taskEvent('t2', 1, 'x', 'in_progress', undefined, 1)])
     expect(known?.tasks?.[0]?.revisionGap).toBeUndefined()
-    const stillDeleted = teamWithEventTasks({ members: [], tasks: [{ id: 't3', subject: 'x', status: 'deleted' }] } as TeamViewLike, [taskEvent('t3', 1, 'x', 'deleted', undefined, 1)])
+    const stillDeleted = teamWithEventTasks({ members: [], tasks: [{ id: 't3', subject: 'x', status: 'deleted' }] }, [taskEvent('t3', 1, 'x', 'deleted', undefined, 1)])
     expect(stillDeleted?.tasks?.[0]?.status).toBe('deleted')
   })
 })
@@ -305,7 +305,7 @@ describe('presenceFromEvents 部分 wire（BUG-241/242）', () => {
       taskEvent('t1', 2, 'x', 'deleted', undefined, 2),
       taskEvent('t2', 1, 'y', 'pending', undefined, 3),
       { type: 'team/task', time: 4, data: { teamId: TEAM, task: { id: 't2', revision: 2, subject: 'y', status: 'paused' } } },
-    ] as unknown as TeamEventLike[]
+    ]
     const board = presenceFromEvents(events)
     expect(board.activity.some(entry => entry.text.includes('故障'))).toBe(true)
     expect(board.activity.some(entry => entry.text.includes('已删除'))).toBe(true)
@@ -315,10 +315,10 @@ describe('presenceFromEvents 部分 wire（BUG-241/242）', () => {
 
   it('缺 content / 字符串 content 的 message 不抛，落（空）（BUG-242）', () => {
     const base = { type: 'team/message/queued', time: 1, data: { teamId: 'lead', message: { id: 'm', senderId: 'a', senderName: 'A', targetId: 'b' } } }
-    expect(() => presenceFromEvents([base] as unknown as TeamEventLike[])).not.toThrow()
-    expect(presenceFromEvents([base] as unknown as TeamEventLike[]).activity[0]?.text).toContain('（空）')
+    expect(() => presenceFromEvents([base])).not.toThrow()
+    expect(presenceFromEvents([base]).activity[0]?.text).toContain('（空）')
     const stringContent = { ...base, data: { ...base.data, message: { ...base.data.message, content: 'text' } } }
-    expect(presenceFromEvents([stringContent] as unknown as TeamEventLike[]).activity[0]?.text).toContain('（空）')
+    expect(presenceFromEvents([stringContent]).activity[0]?.text).toContain('（空）')
   })
 })
 
@@ -333,7 +333,7 @@ describe('diffActivity（live 动态流 = 快照差分）', () => {
   })
   it('部分视图（空对象 / 缺 tasks）不抛，按空板降级（BUG-229）', () => {
     expect(diffActivity({} as TeamViewLike, { members: [], tasks: [] }, 0)).toEqual([])
-    expect(diffActivity({ members: [], tasks: [] } as TeamViewLike, {} as TeamViewLike, 0)).toEqual([])
+    expect(diffActivity({ members: [], tasks: [] }, {} as TeamViewLike, 0)).toEqual([])
   })
 
   it('成员出现 → 上线；phase 迁移 → 转启动中 / 转待命 / 故障', () => {
@@ -408,7 +408,8 @@ describe('第六角色 CMO 的显示名映射（防漂移）', () => {
   })
 
   it('in_progress → pending：退回待办（不是已删除）；→ deleted 才删除', () => {
-    const task = (id: string, subject: string, status: string, ownerName?: string) => ({ id, subject, status, ...(ownerName === undefined ? {} : { ownerName }) })
+    const task = (id: string, subject: string, status: string, ownerName?: string) =>
+      ({ id, subject, status, ...(ownerName === undefined ? {} : { ownerName }) })
     const t1: TeamViewLike = { members: [], tasks: [task('task-1', '定价结论', 'in_progress', 'vp-sales')] }
     const tPending: TeamViewLike = { members: [], tasks: [task('task-1', '定价结论', 'pending')] }
     const tDeleted: TeamViewLike = { members: [], tasks: [task('task-1', '定价结论', 'deleted')] }
@@ -476,7 +477,7 @@ describe('第六角色 CMO 的显示名映射（防漂移）', () => {
   })
 
   it('partial view（缺 members/tasks）不崩，按空数组归一（BUG-145）', () => {
-    expect(() => teamWithEventTasks({ tasks: [] } as never, [])).not.toThrow()
+    expect(() => teamWithEventTasks({ tasks: [] }, [])).not.toThrow()
     expect(teamWithEventTasks({} as never, [])?.members).toEqual([])
     expect(teamWithEventTasks({ members: [] } as never, [])?.tasks).toEqual([])
   })
@@ -510,29 +511,30 @@ describe('live/replay 的 CEO 身份与任务（BUG-372/376）', () => {
     expect(replay?.status).toBe(live?.status)
   })
 
-  // 负例留证 2026-12-04：① 若 teamWithEventTasks 只按 team/member 建 nameById ⇒ teamId 为 ownerId 时丢失 ownerName=lead；② 若对未知新 ownerId 无条件保留 previous?.ownerName ⇒ 转派后残留旧认领人，BUG-463 红；两处修正后皆绿。BUG-463
+  // 负例留证 2026-12-04：① 若 teamWithEventTasks 只按 team/member 建 nameById ⇒ teamId 为 ownerId 时丢失 ownerName=lead；
+  // ② 若对未知新 ownerId 无条件保留 previous?.ownerName ⇒ 转派后残留旧认领人，BUG-463 红；两处修正后皆绿。BUG-463
   it('BUG-463：teamWithEventTasks 补齐 teamId->lead 且重派到未知 ownerId 时清除旧 ownerName', () => {
     const view = teamWithEventTasks(null, [
       {
         type: 'team/member',
         time: 1,
         data: { teamId: 'team-root', member: { id: 'm-a', name: 'backend-eng', role: 'teammate', phase: 'active' } },
-      } as never,
+      },
       {
         type: 'team/task',
         time: 2,
         data: { teamId: 'team-root', task: { id: 't-lead', revision: 1, subject: 'CEO统筹', status: 'in_progress', ownerId: 'team-root' } },
-      } as never,
+      },
       {
         type: 'team/task',
         time: 3,
         data: { teamId: 'team-root', task: { id: 't-reassign', revision: 1, subject: '模块开发', status: 'in_progress', ownerId: 'm-a' } },
-      } as never,
+      },
       {
         type: 'team/task',
         time: 4,
         data: { teamId: 'team-root', task: { id: 't-reassign', revision: 2, subject: '模块开发', status: 'in_progress', ownerId: 'm-new-unknown' } },
-      } as never,
+      },
     ])
     expect(view?.tasks.find(t => t.id === 't-lead')?.ownerName).toBe('lead')
     expect(view?.tasks.find(t => t.id === 't-reassign')?.ownerName).toBeUndefined()
@@ -582,7 +584,8 @@ describe('live/replay 的 CEO 身份与任务（BUG-372/376）', () => {
     expect(entries[0]?.token).toEqual({ key: 'presence.activity.memberRunning', params: { name: 'CFO' } })
   })
 
-  // 负例留证 2026-12-07：BUG-623 —— synthesizeTeamViewFromCatalog 让子会话继承的 agentPreset:'ceo' 抢先覆盖 catalog name/label 且忽略 live projectionsBySession ⇒ 成员与任务错标成 CEO 首席执行官红；修复后绿。BUG-623
+  // 负例留证 2026-12-07：BUG-623 —— synthesizeTeamViewFromCatalog 让子会话继承的 agentPreset:'ceo' 抢先覆盖 catalog name/label 且忽略 live
+  // projectionsBySession ⇒ 成员与任务错标成 CEO 首席执行官红；修复后绿。BUG-623
   it('BUG-623：synthesizeTeamViewFromCatalog 优先 catalog 角色名/标签（不被继承 ceo 盖掉）且合并实时 projectionsBySession', () => {
     const team = synthesizeTeamViewFromCatalog({
       leadId: 'lead-ceo',

@@ -37,7 +37,8 @@ function face(options: {
   }) as unknown as SessionPageFace
 }
 
-// 负例留证 2026-11-21：把探游标那一步改成固定失败后 `vitest run tests/client/presence/attention-history.spec.ts` 4 failed / 1 passed（重建不出任何挂起项）；还原后 5/5 绿。BUG-292
+// 负例留证 2026-11-21：把探游标那一步改成固定失败后 `vitest run tests/client/presence/attention-history.spec.ts` 4 failed / 1 passed（重建不出任何挂起项）；
+// 还原后 5/5 绿。BUG-292
 describe('跨会话挂起审批重建（BUG-292）', () => {
   it('探游标：成功时取末条 seq，据此取一页', async () => {
     const calls: Array<number | undefined> = []
@@ -90,7 +91,8 @@ describe('跨会话挂起审批重建（BUG-292）', () => {
 
 // 边界必须可见：`[]` 分不清「没有挂起」与「读不到 / 窗口外」。
 // 结果态把三件事一起带回来：扫到几个、失败几个、有没有会话被窗口截断。
-// 负例留证 2026-11-22：把 window 强制为 'none' 后 `vitest run tests/client/presence/attention-history.spec.ts tests/client/tabs/attention-tab.spec.ts` 2 failed（窗口提示与全失败错误行）；还原后 18/18 绿。BUG-304/305
+// 负例留证 2026-11-22：把 window 强制为 'none' 后 `vitest run tests/client/presence/attention-history.spec.ts
+// tests/client/tabs/attention-tab.spec.ts` 2 failed（窗口提示与全失败错误行）；还原后 18/18 绿。BUG-304/305
 describe('跨会话重建的边界（BUG-304）', () => {
   // 恰好一页 ≠ 还有更早。判据只看 vendor 的 hasMore。
   // 负例留证 2026-11-23：窗口判据改回 `>= HISTORY_PAGE_MESSAGES` 后本用例 failure（恰好一页被误报）。BUG-332
@@ -126,7 +128,8 @@ describe('跨会话重建的边界（BUG-304）', () => {
 
 // fail-closed（BUG-323）：当前会话 cwd 未解析时**一个都不扫**——过去把「未知」当「都匹配」，
 // 别的 workspace 的挂起审批会出现在本工作区的待办里（越界）。同时带回候选边界（BUG-318）。
-// 负例留证 2026-11-22：把过滤改回 fail-open（cwd 未知 ⇒ 都匹配）后 `vitest run tests/client/presence/attention-history.spec.ts tests/client/tabs/attention-tab.spec.ts` 3 failed（越界）。BUG-323
+// 负例留证 2026-11-22：把过滤改回 fail-open（cwd 未知 ⇒ 都匹配）后 `vitest run tests/client/presence/attention-history.spec.ts
+// tests/client/tabs/attention-tab.spec.ts` 3 failed（越界）。BUG-323
 describe('historyCandidates：fail-closed 与候选边界（BUG-323/318）', () => {
   const sessions = {
     current: { id: 'current', cwd: '/ws/a', updatedAt: 9 },
@@ -200,7 +203,8 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
     expect(events).toBeUndefined()
   })
 
-  // 负例留证 2026-12-04：① 若 cursorFromError 只认非负 \d+ 且 cursor < 0 直接返 undefined ⇒ 空会话 past cursor -1 计入 failed（BUG-458 红）；② 若不从 subagentCatalog 组装 SubagentAddress ⇒ subagent 挂起项在跨会话扫描中隐身（BUG-450 红）。BUG-458 BUG-450
+  // 负例留证 2026-12-04：① 若 cursorFromError 只认非负 \d+ 且 cursor < 0 直接返 undefined ⇒ 空会话 past cursor -1 计入 failed（BUG-458 红）；
+  // ② 若不从 subagentCatalog 组装 SubagentAddress ⇒ subagent 挂起项在跨会话扫描中隐身（BUG-450 红）。BUG-458 BUG-450
   it('BUG-458：0 事件空白会话返回 past cursor -1 按空历史收口（failed=0），historyCandidates 跳过 blank:true', async () => {
     const blankPage: SessionPageFace = async () => ({
       ok: false as const,
@@ -293,7 +297,8 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
     ])
   })
 
-  // 负例留证 2026-12-04：BUG-473 —— subagentHistoryTargets 回退路径只读不存在的 parentSessionId ⇒ 客户端仅有真实 parentId 时漏掉所有未进 catalog 的子代理，红；改为 parentId 优先后绿。
+  // 负例留证 2026-12-04：BUG-473 —— subagentHistoryTargets 回退路径只读不存在的 parentSessionId ⇒ 客户端仅有真实 parentId 时漏掉所有未进 catalog 的子代理，红；
+  // 改为 parentId 优先后绿。
   it('BUG-473：subagentHistoryTargets 在 subagentCatalog 缺失时识别客户端真实 parentId 字段', () => {
     const targets = subagentHistoryTargets(
       {
@@ -311,7 +316,8 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
     ])
   })
 
-  // 负例留证 2026-12-05：BUG-540 —— readPendingAcrossSessions 对 subagent 目标仅留裸 jumpTo 且无 resolveAttentionOpenTarget ⇒ 未加载 Lead 下点击子代理待办抛 unknown session，红；附带 targetSession 并解析结构化地址后绿。
+  // 负例留证 2026-12-05：BUG-540 —— readPendingAcrossSessions 对 subagent 目标仅留裸 jumpTo 且无 resolveAttentionOpenTarget ⇒ 未加载 Lead 下点击子代理待办抛
+  // unknown session，红；附带 targetSession 并解析结构化地址后绿。
   it('BUG-540：readPendingAcrossSessions 与 resolveAttentionOpenTarget 为跨会话子代理保留父子地址与 mode', async () => {
     const page: never = (async (req: { throughSeq: number }) => {
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
@@ -349,7 +355,8 @@ describe('cursorFromError：错误对象没有 message 时按「探不到游标�
     })
   })
 
-  // 负例留证 2026-12-07：BUG-621 —— resolveAttentionOpenTarget 仅看 direct.parentId 而不区分普通分叉与真子代理 ⇒ 点击普通分叉待办构造出 SubagentAddress 触发 subagent/unauthorized 红；过滤后返回普通根会话 SessionId 即绿。BUG-621
+  // 负例留证 2026-12-07：BUG-621 —— resolveAttentionOpenTarget 仅看 direct.parentId 而不区分普通分叉与真子代理 ⇒ 点击普通分叉待办构造出 SubagentAddress 触发
+  // subagent/unauthorized 红；过滤后返回普通根会话 SessionId 即绿。BUG-621
   it('BUG-621：普通分叉（origin!==subagent 且不在 subagentCatalog）按普通根会话跳转，不包成 SubagentAddress', async () => {
     const { resolveAttentionOpenTarget } = await import('../../../packages/company-pack/src/client/presence/attention-history.ts')
     const forkUndefined = resolveAttentionOpenTarget(

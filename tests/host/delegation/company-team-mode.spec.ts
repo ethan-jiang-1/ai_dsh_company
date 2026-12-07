@@ -180,4 +180,26 @@ describe('registerCompanyTeamMode (D2-Host)', () => {
     })
     expect(setAttempts).toBe(2)
   })
+
+  it('缺少 inject/agentTeams.setEnabled/sessionProjections 或空负载时安全跳过不崩溃', async () => {
+    registerCompanyTeamMode({} as Context)
+
+    const partialHost = new Context()
+    disposers.push(() => partialHost.fiber.dispose())
+    provideUntyped(partialHost, 'agentTeams', {})
+    await partialHost.plugin(registerCompanyTeamMode)
+
+    const noProjHost = new Context()
+    disposers.push(() => noProjHost.fiber.dispose())
+    const noProjCalls: string[] = []
+    provideUntyped(noProjHost, 'agentPresets', { composedPreset: () => 'ceo' })
+    provideUntyped(noProjHost, 'agentTeams', {
+      setEnabled: async (a: { session: { id: string } }) => { noProjCalls.push(a.session.id) },
+    })
+    await noProjHost.plugin(registerCompanyTeamMode)
+    const serialFn = Reflect.get(noProjHost, 'serial') as (event: string, payload: unknown) => Promise<void>
+    await serialFn.call(noProjHost, 'agent/created', undefined)
+    await serialFn.call(noProjHost, 'agent/created', { agent: undefined, source: 'startup' })
+    expect(noProjCalls).toEqual([])
+  })
 })

@@ -49,7 +49,7 @@ Status: implemented
 | `node checks/run-gates.mjs`（`backlog-liveness`） | 撤回卡被当成「跑错桶」/ 用 `已结` 逃修复证据 | ① 三张撤回卡住 `fixed_bugs` 且 `已结` → **绿**；② BUG-150 卡头去掉「撤回」→ `FAIL …BUG-150…:1 已结卡住 fixed_bugs 必须在卡头写明「撤回」或「非缺陷」——否则是用 已结 逃 fix-evidence`；③ 同卡 `status: 调查中` → `FAIL …:2 status "调查中" 不属于此桶`；还原 → 两门 `PASS` |
 | `node checks/run-gates.mjs`（`fix-evidence`） | 把撤回卡翻成 `已修` 骗过归档 | BUG-288（`opened 2026-11-20`）改 `status: 已修` → `FAIL fix-evidence …BUG-288… 缺「## 修复证据」（已修卡必须给改动面/红/绿/提交——翻状态 + git mv 不算修复）`；还原 → `PASS fix-evidence 张新已修卡` |
 | `npx vitest run tests/tools/backlog-liveness.spec.ts` | 判据回退成「只认 `已修`」或「不查结论词」 | 通过（新增一条三向：撤回结论齐 → 绿 / 缺结论 → 红 / 活跃值 → 不属于此桶） |
-| `node --test tests/checks/gate-mutation.test.mjs` | 新拒绝分支是死代码 | 全数pass；阉割 `if (pool === '_archive/fixed_bugs' && … !/撤回\|非缺陷/.test(headText(text)))` → 夹具不再报「必须在卡头写明…」 |
+| `node --test tests/checks/gate-mutation.test.ts` | 新拒绝分支是死代码 | 全数pass；阉割 `if (pool === '_archive/fixed_bugs' && … !/撤回\|非缺陷/.test(headText(text)))` → 夹具不再报「必须在卡头写明…」 |
 | `pnpm verify` | 位置变了而索引/链接没跟 | 索引未改时 `backlog-liveness` 报「未被 `_archive/README.md` 索引链接点名」、`md-links`/`link-debt` 报 12 处死链；改完 全绿 |
 
 ## 未覆盖轴

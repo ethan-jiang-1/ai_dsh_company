@@ -216,4 +216,32 @@ describe('console.error 安装幂等（BUG-363）', () => {
     d2()
     expect(g[ERROR_RING_KEY]).toBeUndefined()
   })
+
+  it('ring.clear、textOf 多形态回退与无 sessionStorage 降级均不崩溃', () => {
+    const ring = createErrorRing()
+    const { target, emit } = fakeTarget()
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    function namedFn() {}
+    const off = installErrorCapture(target, ring)
+    emit('error', { error: { name: 'OnlyName' } })
+    emit('error', { error: circular })
+    emit('error', { error: Symbol('sym-desc') })
+    emit('error', { error: Symbol() })
+    emit('error', { error: namedFn })
+    emit('error', { error: [() => {}][0] })
+    emit('error', { error: 42n })
+    emit('error', { error: undefined, message: '' })
+    const msgs = ring.list().map(e => e.message)
+    expect(msgs).toContain('OnlyName')
+    expect(msgs).toContain('[unserializable error]')
+    expect(msgs).toContain('sym-desc')
+    expect(msgs).toContain('symbol')
+    expect(msgs.some(m => m.includes('namedFn'))).toBe(true)
+    expect(msgs.some(m => m.includes('anonymous'))).toBe(true)
+    expect(msgs).toContain('42')
+    ring.clear()
+    expect(ring.list()).toEqual([])
+    off()
+  })
 })

@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { ALLOWED_EDGES, edgeProblem, importProblem, importSpecifiers, isNodeBuiltinSpecifier, layerOf, stripComments } from '../../../checks/lib/src-layering.mjs'
+import {
+  ALLOWED_EDGES,
+  CLIENT_ASSEMBLY_FILES,
+  CLIENT_CONTRACT_DIRS,
+  clientDomainEdge,
+  clientDomainOf,
+  edgeProblem,
+  evaluateClientDomainGraph,
+  importProblem,
+  importSpecifiers,
+  isNodeBuiltinSpecifier,
+  layerOf,
+  stripComments,
+} from '../../../checks/lib/src-layering.mjs'
 
 // 2026-10-27 R3-01：分层判据的纯逻辑（门禁消费它；真树的反向红证见 checks/gates/src-layering.mjs 头注）。
 describe('pack 源码面分层判据', () => {
@@ -63,5 +76,44 @@ describe('pack 源码面分层判据', () => {
     expect(importProblem({ fromLayer: 'client', relativePath: 'client/Brand.tsx', specifier: '../lib/text.ts' })).toBeNull()
     expect(importProblem({ fromLayer: 'client', relativePath: 'client/Brand.tsx', specifier: '../host/catalog.ts' })).toContain('client → host')
     expect(importProblem({ fromLayer: 'client', relativePath: 'client/x.ts', specifier: '../../outside.ts' })).toContain('越出 src/')
+  })
+
+  it('client 域内三层判据：仅装配入口与 contract/ 放行，顶层/新增跨域/陈旧基线均判红', () => {
+    expect(CLIENT_CONTRACT_DIRS.has('contract')).toBe(true)
+    expect(CLIENT_ASSEMBLY_FILES.has('index.ts')).toBe(true)
+    expect(clientDomainOf('locales.ts')).toBe('')
+    expect(clientDomainOf('ux/hq.tsx')).toBe('ux')
+
+    expect(clientDomainEdge({ clientRel: 'index.ts', specifier: './ux/hq.tsx' })).toBeNull()
+    expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '@deepseek-ai/cordis' })).toBeNull()
+    expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: './other.ts' })).toBeNull()
+    expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '../contract/slots.ts' })).toBeNull()
+    expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '../locales.ts' })).toBeNull()
+    expect(clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '../../lib/text.ts' })).toBeNull()
+
+    const topEdge = clientDomainEdge({ clientRel: 'locales.ts', specifier: './ux/hq.tsx', line: 3 })
+    expect(topEdge?.kind).toBe('top-level-to-domain')
+    const crossEdge = clientDomainEdge({ clientRel: 'ux/hq.tsx', specifier: '../data/store.ts', line: 9 })
+    expect(crossEdge).toEqual({
+      kind: 'cross-domain',
+      from: 'ux/hq.tsx',
+      target: 'data/store.ts',
+      fromDomain: 'ux',
+      toDomain: 'data',
+      line: 9,
+      key: 'ux/hq.tsx -> data/store.ts',
+    })
+
+    const clean = evaluateClientDomainGraph([crossEdge!], { 'ux/hq.tsx -> data/store.ts': 1 })
+    expect(clean.problems).toEqual([])
+    expect(clean.crossEdgeCount).toBe(1)
+
+    const violations = evaluateClientDomainGraph(
+      [topEdge!, crossEdge!],
+      { 'ux/hq.tsx -> data/store.ts': 0, 'tabs/old.tsx -> data/gone.ts': 1 },
+    )
+    expect(violations.problems.some(p => p.includes('顶层非装配文件引入域'))).toBe(true)
+    expect(violations.problems.some(p => p.includes('超出冻结基线 0'))).toBe(true)
+    expect(violations.problems.some(p => p.includes('陈旧跨域边基线 tabs/old.tsx -> data/gone.ts'))).toBe(true)
   })
 })

@@ -23,7 +23,7 @@ import {
 } from '../cultivation/cultivation-actions.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { ROLE_MARK } from '../ui/RoleBadge.tsx'
+import { RolePillContent } from '../ui/RoleBadge.tsx'
 import type { CompanyToastSource } from './company-toast.tsx'
 
 export const INLINE_COACHING_OVERLAY_ID = 'company-inline-coaching-overlay' as const
@@ -240,10 +240,7 @@ function InlineCoachingOverlayBody({
                   data-coaching-role={roleId}
                   onClick={() => { if (!submitting) setRole(roleId) }}
                 >
-                  <span className="wk-hq-role-pill">
-                    <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
-                    <span>{roleText(roleId, 'short', t)}</span>
-                  </span>
+                  <RolePillContent roleId={roleId} t={t} />
                 </Pill>
               ))}
             </div>

@@ -2,8 +2,8 @@
 
 Status: implemented
 
-> Owns: `tests/support/mutation.mjs`
-> Pin: `tests/checks/gates-negative.test.mjs`
+> Owns: `tests/support/mutation.ts`
+> Pin: `tests/checks/gates-negative.test.ts`
 > Supersedes: 无
 
 > （2026-11-13 落地；验证见下）
@@ -14,7 +14,7 @@ Status: implemented
 
 ## 决定
 
-1. **负例 mutation 必须证明改了字节**：新增 `tests/support/mutation.mjs` 的 `mutateFile`；`two-axis-gates-smoke` 的品类表 / meta 两处 mutation 改为现行 canonical 文本（`Hardware-software product` 行、`deliveryMode:` 字段），替换不命中直接报「mutation 没命中」；`gates-negative-smoke` 的三处文本 mutation 同用。根因是 2026-11-12 canonical 英文化后旧字符串不再命中，smoke 把「夹具过期」误报成「gate 没红」。
+1. **负例 mutation 必须证明改了字节**：新增 `tests/support/mutation.ts` 的 `mutateFile`；`two-axis-gates-smoke` 的品类表 / meta 两处 mutation 改为现行 canonical 文本（`Hardware-software product` 行、`deliveryMode:` 字段），替换不命中直接报「mutation 没命中」；`gates-negative-smoke` 的三处文本 mutation 同用。根因是 2026-11-12 canonical 英文化后旧字符串不再命中，smoke 把「夹具过期」误报成「gate 没红」。
 2. **replay 用 `--refresh` 复绿，不重录**：`node --import tsx/esm checks/lanes/replay.e2e.mjs --refresh`（headless authored、无 key；workspace oracle 失败会拒绝）刷新会话/sidecar；`snapshot.yml` 的资格理由日期更新为 2026-11-13。`raw/lead.jsonl` 与 `replay/session.v4.jsonl` 随刷新更新。
 3. **`candidate-scan-eval` 标已耗**：语料已移出本仓，脚本 exit 2；头注状态从「常驻」改「已耗（2026-11-13 语料已移出本仓；恢复语料时重跑）」，`tests/README.md` / `docs/testing.md` 同步。
 4. **`smoke:fast` 6 条进 pre-push**：新增 `checks/lanes/fast-lane.mjs` + `package.json` 的 `smoke:fast`，串行跑 workflow-contract / present-catalog / company-root-process / gates-negative / snapshot-motion / two-axis；`replay`（3.9s、易漂）先留在自己的触发线上。`.githooks/pre-push` 在 `test` 前加 `pnpm -s smoke:fast || exit 1`。
@@ -42,8 +42,8 @@ Status: implemented
 
 | 面 | 实跑命令 | 结果 |
 |---|---|---|
-| mutation 负例 | `node tests/checks/two-axis-gates.test.mjs` | **全绿**（2 真副本 + 3 负例；case 4 现报 `缺「deliveryMode:」字段`） |
-| gate 负例 | `node tests/checks/gates-negative.test.mjs` | **全绿**（全数；三处文本 mutation 走 `mutateFile`） |
+| mutation 负例 | `node tests/checks/two-axis-gates.test.ts` | **全绿**（2 真副本 + 3 负例；case 4 现报 `缺「deliveryMode:」字段`） |
+| gate 负例 | `node tests/checks/gates-negative.test.ts` | **全绿**（全数；三处文本 mutation 走 `mutateFile`） |
 | 快档 lane | `pnpm smoke:fast` | **全绿**（6 条，单跑 1.92s / pre-push 2.2–2.8s） |
 | replay | `node checks/lanes/replay.e2e.mjs --refresh` → 复跑 | refresh exit 0；复跑 **全绿**（2s） |
 | 结构门禁 | `pnpm verify` | **全绿**；2 门无对象 |

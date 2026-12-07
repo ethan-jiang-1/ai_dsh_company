@@ -14,7 +14,7 @@ describe('V6.5 Slice 4 · /cultivation enact 与跨角色 revoke --role', () => 
       // 1) Enact rule for CFO from CEO session (single sentence, no :: required)
       const enacted = await invokeCultivation(command, 'ceo', workspace, 'enact cfo 报价触及底线前必须先列三种降本方案')
       expect(enacted).toMatchObject({ kind: 'success' })
-      const receipt = String((enacted as { text: string }).text)
+      const receipt = (enacted as { text: string }).text
       const slug = parseEnactedSlug(receipt)
       expect(slug).toMatch(/^method-/)
 
@@ -98,7 +98,7 @@ describe('V6.5 Slice 4 · /cultivation enact 与跨角色 revoke --role', () => 
       const recordId = readdirSync(recordsDir).find(f => f.endsWith('.md'))!.replace(/\.md$/, '')
       const adoptCrossRole = await invokeCultivation(reg.command, 'ceo', workspace, `adopt ${recordId}`)
       expect(adoptCrossRole).toMatchObject({ kind: 'error' })
-      expect(String((adoptCrossRole as { text: string }).text)).toContain('仅建议权')
+      expect((adoptCrossRole as { text: string }).text).toContain('仅建议权')
 
       // Duplicate explicit --slug refused without overwriting existing SKILL.md AND without leaving orphan record
       const first = await invokeCultivation(reg.command, 'ceo', workspace, 'enact cfo --slug=margin-rule 首条规矩 :: 做法一')
@@ -118,14 +118,14 @@ describe('V6.5 Slice 4 · /cultivation enact 与跨角色 revoke --role', () => 
       const escaped = await invokeCultivation(command, 'ceo', workspace, 'enact cfo -- --slug=fake 不要把参数当成标志')
       expect(escaped).toMatchObject({ kind: 'success' })
       expect(existsSync(join(methods, 'cfo', 'fake', 'SKILL.md'))).toBe(false)
-      const slugMatch = /\/cultivation revoke --role=cfo ([a-z0-9-]+)/.exec(String(escaped.text ?? ''))
+      const slugMatch = /\/cultivation revoke --role=cfo ([a-z0-9-]+)/.exec(escaped.text ?? '')
       expect(slugMatch).not.toBeNull()
       expect(readFileSync(join(methods, 'cfo', slugMatch![1]!, 'SKILL.md'), 'utf8')).toContain('--slug=fake 不要把参数当成标志')
 
       // 2. Expectation > 500 chars returns max-length error instead of "cannot be empty"
       const tooLong = await invokeCultivation(command, 'ceo', workspace, `enact cfo ${'a'.repeat(505)}`)
       expect(tooLong).toMatchObject({ kind: 'error' })
-      expect(String(tooLong.text ?? '')).toContain('500')
+      expect(tooLong.text ?? '').toContain('500')
 
       // 3. Unknown flags on revoke/verify fail closed
       const badRevoke = await invokeCultivation(command, 'ceo', workspace, `revoke --role=cfo ${slugMatch![1]!} --orpan`)

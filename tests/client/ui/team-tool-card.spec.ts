@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { joinList, listSeparator } from '../../../packages/company-pack/src/client/ui/list-separator.ts'
 import { cultivationListSeparator } from '../../../packages/company-pack/src/client/cultivation/cultivation-actions.ts'
 import { TEAM_TOOL_KEYS, TeamToolCard, teamCardModel } from '../../../packages/company-pack/src/client/ui/TeamToolCard.tsx'
-import { en, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
+import { en, zh, type CompanyT } from '../../../packages/company-pack/src/client/locales.ts'
 import { assertEnglishUiClean } from '../../support/i18n-assertions.ts'
 
 type Block = Parameters<typeof teamCardModel>[1]
@@ -29,10 +29,21 @@ const settled = (name: string, argsRaw: string, text: string): Block => ({
   subCalls: [],
 } as unknown as Block)
 
-const tEn = ((key: keyof typeof en, params?: Record<string, string | number>) => {
-  const template = en[key]
-  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-}) as CompanyT
+const failed = (name: string, argsRaw: string, text: string): Block => ({
+  ...settled(name, argsRaw, text),
+  isError: true,
+})
+
+const makeDictT = (dict: Record<keyof typeof en, string>): CompanyT => (
+  (key: keyof typeof en, params?: Record<string, string | number>) => {
+    const template = dict[key]
+    return params === undefined
+      ? template
+      : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
+  }
+) as CompanyT
+const tEn = makeDictT(en)
+const tZh = makeDictT(zh)
 
 describe('团队工具卡（S2 keyless：纯函数视图模型）', () => {
   it('spawn_teammate：抬头「派活 · <成员名>」，细节取 description', () => {
@@ -204,7 +215,8 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
     expect(cultivationListSeparator('zh')).toBe('、')
   })
 
-  // 负例留证 2026-12-04：BUG-515 —— interrupt_agent 误读 args.name 而非 schema 的 args.target；team_task_update 的 TASK_ACTION_KEYS 漏 release/edit/set_dependencies 退回英文原词 ⇒ 本用例红；修复后绿。BUG-515
+  // 负例留证 2026-12-04：BUG-515 —— interrupt_agent 误读 args.name 而非 schema 的 args.target；
+  // team_task_update 的 TASK_ACTION_KEYS 漏 release/edit/set_dependencies 退回英文原词 ⇒ 本用例红；修复后绿。BUG-515
   it('BUG-515：interrupt_agent 优先读 0.2.2 args.agent 并兼容 target；team_task_update 本地化 release/edit/set_dependencies 与 edit 摘要', () => {
     const v022Interrupt = teamCardModel('interrupt_agent', running('interrupt_agent', JSON.stringify({ agent: 'vp-eng' })))
     expect(v022Interrupt.title).toContain('VP-Eng')
@@ -223,7 +235,8 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-617 —— TeamToolCard 跨 standard 会话强译 lead→CEO、把 wait_agent timedOut 标成已完成、展开吐裸 JSON ⇒ 本用例红；按会话门控 + 状态与结构化摘要修复后绿。BUG-617
+  // 负例留证 2026-12-07：BUG-617 —— TeamToolCard 跨 standard 会话强译 lead→CEO、把 wait_agent timedOut 标成已完成、展开吐裸 JSON ⇒ 本用例红；
+  // 按会话门控 + 状态与结构化摘要修复后绿。BUG-617
   it('BUG-617：非公司会话不译 lead→CEO，wait_agent 超时显示等待超时，且结构化工具结果格式化摘要', () => {
     const stdSendModel = teamCardModel(
       'send_message',
@@ -293,5 +306,53 @@ describe('团队工具卡 · 依赖分隔符（BUG-329）', () => {
     expect(agentListStd.output ?? '').toContain('Coordinate')
     expect(agentListStd.output ?? '').not.toContain('CEO')
     expect(agentListStd.output ?? '').not.toContain('[{')
+  })
+
+  it('覆盖 wait/task/list_agents/send_message/spawn_teammate/interrupt_agent/default 全结构化结果分支与错误态样式', () => {
+    const cases: Array<readonly [string, ReturnType<typeof settled>, string, string | null]> = [
+      ['wait_agent', running('wait_agent', '{}'), 'running', null],
+      ['wait_agent', failed('wait_agent', '{}', 'err'), 'error', 'err'],
+      ['wait_agent', settled('wait_agent', '{}', JSON.stringify({ timedOut: false })), 'ok', zh['teamCard.waitEnded']],
+      ['wait_agent', settled('wait_agent', '{}', JSON.stringify({ other: 1 })), 'ok', '{"other":1}'],
+      ['team_task_list', settled('team_task_list', '{}', JSON.stringify({ tasks: [] })), 'ok', zh['teamCard.emptyTasks']],
+      ['team_task_list', settled('team_task_list', '{}', JSON.stringify({ tasks: ['bad'] })), 'ok', '{"tasks":["bad"]}'],
+      ['team_task_list', settled('team_task_list', '{}', JSON.stringify({ nope: true })), 'ok', '{"nope":true}'],
+      ['team_task_create', settled('team_task_create', '{}', JSON.stringify({ subject: 'Draft', description: 'Details' })), 'ok', 'Draft - Details'],
+      ['team_task_get', settled('team_task_get', '{}', JSON.stringify({ invalid: true })), 'ok', '{"invalid":true}'],
+      ['list_agents', settled('list_agents', '{}', JSON.stringify([])), 'ok', zh['teamCard.emptyAgents']],
+      ['list_agents', settled('list_agents', '{}', JSON.stringify([42, {}, { id: 'raw-id' }, { name: 'cfo', status: 'idle' }])), 'ok', 'raw-id\n[idle] CFO · 首席财务官'],
+      ['list_agents', settled('list_agents', '{}', JSON.stringify({ notArray: true })), 'ok', '{"notArray":true}'],
+      ['send_message', settled('send_message', '{}', JSON.stringify({ status: 'queued' })), 'ok', zh['teamCard.messageQueued']],
+      ['send_message', settled('send_message', '{}', JSON.stringify({ status: 'accepted' })), 'ok', zh['teamCard.messageAccepted']],
+      ['send_message', settled('send_message', '{}', JSON.stringify({ status: 'other' })), 'ok', '{"status":"other"}'],
+      ['send_message', settled('send_message', '{}', JSON.stringify({ nope: 1 })), 'ok', '{"nope":1}'],
+      ['spawn_teammate', settled('spawn_teammate', '{}', JSON.stringify({ member: { name: 'coo', status: 'ready' } })), 'ok', '[ready] COO · 首席运营官'],
+      ['spawn_teammate', settled('spawn_teammate', '{}', JSON.stringify({ member: {} })), 'ok', '{"member":{}}'],
+      ['interrupt_agent', settled('interrupt_agent', '{}', JSON.stringify({ previousStatus: 'running' })), 'ok', '叫停前状态：running'],
+      ['interrupt_agent', settled('interrupt_agent', '{}', JSON.stringify({ nope: 1 })), 'ok', '{"nope":1}'],
+      ['custom_team_tool', settled('custom_team_tool', '{}', '{"a":1}'), 'ok', '{"a":1}'],
+    ]
+    for (const [tool, block, expectedState, expectedOutput] of cases) {
+      const m = teamCardModel(tool, block, tZh, true)
+      expect(m.state, `${tool} state`).toBe(expectedState)
+      expect(m.output, `${tool} output`).toBe(expectedOutput)
+    }
+
+    const stoppedHtml = renderToStaticMarkup(createElement(TeamToolCard, {
+      toolName: 'wait_agent',
+      block: running('wait_agent', '{}'),
+      t: tZh,
+      inspect: () => {},
+      isCompanySession: () => true,
+    } as Parameters<typeof TeamToolCard>[0]))
+    expect(stoppedHtml).toContain('data-tool="wait_agent"')
+
+    const errHtml = renderToStaticMarkup(createElement(TeamToolCard, {
+      toolName: 'team_task_create',
+      block: failed('team_task_create', JSON.stringify({ subject: 'S', blocked_by: ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11'] }), 'failed create'),
+      t: tZh,
+      isCompanySession: () => false,
+    } as Parameters<typeof TeamToolCard>[0]))
+    expect(errHtml).toContain('data-state="error"')
   })
 })

@@ -62,10 +62,10 @@ async function* failingFollow(_sessionId: SessionId, _signal: AbortSignal): Asyn
   throw new Error('boom')
 }
 
-const useProjection: UseProjection = ((key: string) =>
+const useProjection: UseProjection = (key: string) =>
   key === 'tokenUsage'
     ? { uncachedInputTokens: 1_000, outputTokens: 1_000 }
-    : { turns: 3, steps: 9, llmMs: 8_000, toolMs: 2_000 }) as unknown as UseProjection
+    : { turns: 3, steps: 9, llmMs: 8_000, toolMs: 2_000 }
 
 /** 挂载柄：props 可换（sessionId / store / injected / stream），snapshots 收每次渲染的 CompanyData。 */
 function mountHarness(initial: {
@@ -76,7 +76,7 @@ function mountHarness(initial: {
 }) {
   const snapshots: CompanyData[] = []
   const state = { ...initial }
-  const useSessions: UseSessions = (<T>(selector: (s: SessionsStoreLike) => T) => selector(state.store)) as unknown as UseSessions
+  const useSessions: UseSessions = <T>(selector: (s: SessionsStoreLike) => T) => selector(state.store)
   function Harness(): ReactElement {
     const data = useCompanyData(state.injected, state.sessionId, useProjection, useSessions, { stream: state.stream })
     snapshots.push(data)
@@ -240,7 +240,8 @@ describe('useCompanyData 订阅生命周期', () => {
     h.unmount()
   })
 
-  // 负例留证 2026-12-07：BUG-582 —— useCompanyData 仅读 projectionsBySession[lead].values.agentTeam 未回退 byId[lead].projectionValues.agentTeam ⇒ Lead 未打开或仅含 summary 投影时任务与成员全空；本用例红；补齐 byId 回退后绿。
+  // 负例留证 2026-12-07：BUG-582 —— useCompanyData 仅读 projectionsBySession[lead].values.agentTeam 未回退
+  // byId[lead].projectionValues.agentTeam ⇒ Lead 未打开或仅含 summary 投影时任务与成员全空；本用例红；补齐 byId 回退后绿。
   it('BUG-582：projectionsBySession 缺席时从 byId[lead].projectionValues.agentTeam 还原团队任务与成员', async () => {
     const ch = channel([])
     const store: SessionsStoreLike = {

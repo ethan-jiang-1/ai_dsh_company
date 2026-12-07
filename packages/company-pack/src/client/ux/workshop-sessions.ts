@@ -4,6 +4,7 @@
  * 使外围会话 Chrome（`MotionCommandDock` / `CommandScopeHint` / `StrategyButton`）
  * 自动让位，不把顶层推进检查与策略控件挤进窄内嵌框。
  */
+import { useEffect, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh } from '../locales.ts'
 
@@ -32,9 +33,13 @@ function escapeAttrValue(value: string): string {
 
 const hiddenWorkshopOwners = new Map<string, readonly string[]>()
 
+function documentTarget(doc: { readonly head?: Element | null; readonly documentElement?: Element | null }): Element | null | undefined {
+  return doc.head ?? doc.documentElement
+}
+
 function renderHiddenWorkshopStyle(): void {
   if (typeof document === 'undefined') return
-  const head = document.head ?? document.documentElement
+  const head = documentTarget(document)
   if (!head) return
   const merged = new Set<string>()
   for (const ids of hiddenWorkshopOwners.values()) {
@@ -79,7 +84,7 @@ export function readStoredWorkshopSessionIds(): readonly string[] {
 
 /** 按 owner 分片同步隐藏左侧栏中的培养工坊会话行（BUG-449），任一 owner 卸载不误删另一 owner 持有的样式。 */
 export function syncHiddenWorkshopSidebarRows(ids: Iterable<string>, owner = 'hq'): void {
-  const unique = [...new Set([...ids].map(id => String(id).trim()).filter(id => id !== ''))]
+  const unique = [...new Set([...ids].map(id => id.trim()).filter(id => id !== ''))]
   if (unique.length === 0) {
     hiddenWorkshopOwners.delete(owner)
   } else {
@@ -115,4 +120,16 @@ export function subscribeEmbeddedWorkshopSessions(listener: () => void): () => v
 export function isEmbeddedWorkshopSession(sessionId: SessionId | undefined): boolean {
   if (sessionId === undefined) return false
   return embeddedWorkshopSessions.has(String(sessionId))
+}
+
+/** 响应式订阅某 sessionId 是否作为 HQ 内嵌培养工坊挂载。 */
+export function useIsEmbeddedWorkshop(sessionId: SessionId | undefined): boolean {
+  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  useEffect(() => {
+    setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    return subscribeEmbeddedWorkshopSessions(() => {
+      setEmbedded(isEmbeddedWorkshopSession(sessionId))
+    })
+  }, [sessionId])
+  return embedded
 }

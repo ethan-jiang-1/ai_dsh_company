@@ -128,7 +128,8 @@ function isRealPathInside(root: string, target: string): boolean {
 function inspectWorkspacePath(
   workspace: string,
   relPath: string,
-): { readonly safe: true; readonly leaf: LstatKind; readonly full: string } | { readonly safe: false; readonly reason: string; readonly full: string } {
+): { readonly safe: true; readonly leaf: LstatKind; readonly full: string }
+  | { readonly safe: false; readonly reason: string; readonly full: string } {
   const parts = relPath.split('/').filter(part => part !== '' && part !== '.')
   let current = workspace
   for (let i = 0; i < parts.length; i += 1) {
@@ -136,7 +137,7 @@ function inspectWorkspacePath(
     const kind = lstatKind(current)
     const isLast = i === parts.length - 1
     if (kind === 'missing') {
-      return isLast ? { safe: true, leaf: 'missing', full: current } : { safe: true, leaf: 'missing', full: current }
+      return { safe: true, leaf: 'missing', full: current }
     }
     if (kind === 'symlink') return { safe: false, reason: `${relPath} traverses or targets symlink (${current})`, full: current }
     if (!isLast && kind !== 'dir') return { safe: false, reason: `${relPath} parent path is not directory (${current})`, full: current }
@@ -168,7 +169,8 @@ function readSafePlainFile(
 /** 从文本解析 `productType:`（模板占位 `<...>` 视为未声明）。 */
 function parseProductTypeFromText(text: string): string | null {
   const match = /^productType\s*[:：]\s*(.+)$/m.exec(text)
-  const value = yamlScalar(match?.[1] ?? '')
+  if (match?.[1] === undefined) return null
+  const value = yamlScalar(match[1])
   return value === '' || (value.startsWith('<') && value.endsWith('>')) ? null : value
 }
 
@@ -421,7 +423,7 @@ export function applyBootstrap(plan: BootstrapPlan): BootstrapResult {
           writeFileSync(temporary, data, { flag: 'wx' })
           renameSync(temporary, target)
         } catch (error) {
-          try { unlinkSync(temporary) } catch { /* intentional-fallback: temp file may already be renamed or uncreated before rethrowing */ }
+          try { unlinkSync(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
           throw error
         }
       } else {

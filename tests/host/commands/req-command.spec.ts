@@ -15,7 +15,8 @@
 // 负例留证 2026-11-10：去掉 blockedReason / 改回旧「无 workspace/身份/lease 问题」文案 ⇒「回执点名真实原因（BUG-058）」用例红；还原即绿。
 
 // 负例留证 2026-11-10：删掉 slug 校验 ⇒「越界 slug」用例红（读根外 + 调用 checker；BUG-057）；还原即绿。
-// 负例留证 2026-11-23：deliveryMode 校验改回 existsSync(join(..., deliveryMode)) ⇒ BUG-343（`..` 与 `../product-types/business-software` 绕过）红；还原即绿。BUG-343
+// 负例留证 2026-11-23：deliveryMode 校验改回 existsSync(join(..., deliveryMode)) ⇒ BUG-343（`..` 与 `../product-types/business-software` 绕过）红；
+// 还原即绿。BUG-343
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -68,7 +69,12 @@ const META_DELIVERY = `${META}deliveryMode: project-services\n`
 const META_MANAGED = `${META}deliveryMode: managed-service\n`
 const META_LEGACY = 'slug: old-demo\nkickoff: 2026-01-01\n'
 
-type Definition = { name: string; handler: (input: { readonly rawInput: string; readonly agent?: { session?: { header?: { cwd?: string } } } }) => Promise<{ readonly kind: string; readonly text: string }> }
+type Definition = {
+  name: string
+  handler: (
+    input: { readonly rawInput: string; readonly agent?: { session?: { header?: { cwd?: string } } } },
+  ) => Promise<{ readonly kind: string; readonly text: string }>
+}
 
 function mount(workspace = '/w', options: Record<string, unknown> = {}): Definition {
   let definition: Definition | undefined
@@ -87,7 +93,7 @@ function fixture(withDocs: readonly string[] = ['mrd.md', 'strs.md', 'prd.md'], 
   if (withMeta !== '') writeFileSync(join(root, 'meta.md'), withMeta)
   const texts: Record<string, string> = { 'mrd.md': MRD, 'strs.md': STRS, 'prd.md': PRD }
   for (const name of withDocs) writeFileSync(join(dir, name), texts[name] ?? '')
-  return { workspace, dir, cleanup: () => rmSync(workspace, { recursive: true, force: true }) }
+  return { workspace, dir, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }
 }
 
 /** 临时产品类型包：hardware-software 只到 MRD，business-software 到 PRD（便于断言 meta 优先）。 */
@@ -536,7 +542,8 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
     }
   })
 
-  // 负例留证 2026-12-04：BUG-513 —— /req check 用 readTextInside 静默忽略 symlink meta.md / drafts/*.md 且 ensureCompanyRoot 不传 lang ⇒ 以下两用例红；三态报错 + 透传 lang 后绿。
+  // 负例留证 2026-12-04：BUG-513 —— /req check 用 readTextInside 静默忽略 symlink meta.md / drafts/*.md 且 ensureCompanyRoot 不传 lang ⇒ 以下两用例红；
+  // 三态报错 + 透传 lang 后绿。
   it('BUG-513：drafts/*.md 或 meta.md 是 symlink 时 fail-loud 拒绝而非静默跳过', async () => {
     const { workspace, dir, cleanup } = fixture(['mrd.md', 'strs.md', 'prd.md'], META)
     const outside = mkdtempSync(join(tmpdir(), 'req-outside-'))
@@ -572,7 +579,7 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
     symlinkSync(outside, join(ws, '.dsh-company'))
     const enLang = { current: () => 'en' as const, subscribe: () => () => {}, text: (_z: string, en: string) => en }
     try {
-      const res = await mount(ws, { contentDir: CONTENT_DIR, language: enLang as never }).handler({ rawInput: 'check 2026-11-07-demo' })
+      const res = await mount(ws, { contentDir: CONTENT_DIR, language: enLang }).handler({ rawInput: 'check 2026-11-07-demo' })
       expect(res.kind).toBe('error')
       expect(res.text).not.toMatch(/[\u4e00-\u9fff]/)
     } finally {
@@ -588,6 +595,18 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
       writeFileSync(join(workspace, '.dsh-company/deliverables/2026-11-07-demo/drafts/mrd.md'), '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\nnull\n```\n')
       const res = await mount(workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
       expect(res.kind).toBe('error')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('managed-service 通过 contentDir delivery-rules 提醒缺失的 SLA 文档', async () => {
+    const { workspace, cleanup } = fixture(['mrd.md', 'strs.md', 'prd.md'], 'slug: demo\nnumbering: identity\ndeliveryMode: managed-service\n')
+    try {
+      const res = await mount(workspace, { contentDir: CONTENT_DIR }).handler({ rawInput: 'check 2026-11-07-demo' })
+      expect(res.kind).toBe('success')
+      expect(res.text).toContain('交付模式 = managed-service')
+      expect(res.text).toContain('交付提醒：')
     } finally {
       cleanup()
     }

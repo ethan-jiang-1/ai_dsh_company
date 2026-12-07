@@ -177,7 +177,7 @@ export function parseCheckIds(body) {
  * @param input.methods - `{ producer, verifier }`：两侧方法包解析结果（缺 = 方法层没装到位）
  * @param input.sessions - `{ [sessionId]: { preset, depth, createdAt, firstTurnEnd, assistantTexts, toolNames } }`；
  *   缺某会话 = 日志不可读。`createdAt` / `firstTurnEnd` 支撑"先生产再验证"的次序核对。
- * @returns `{ problems, warnings }`；problems 为空才算过。
+ * @returns {{ problems: Array<{ code: string, detail: string }>, warnings: Array<{ code: string, detail: string }>, rounds: Array<Record<string, unknown>>, roundCount: number, verdict: string | null }} problems 为空才算过。
  */
 export function auditQualityLoop(input) {
   const problems = []

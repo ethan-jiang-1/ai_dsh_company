@@ -27,16 +27,27 @@ const CORDIS_SCHEMA = yamlJs.CORE_SCHEMA.extend({
 })
 
 /**
+ * @typedef {{ depth: number, title: string, rawTitle: string, startLine: number, endLine: number, rawBody: string, structuralBody: string }} HeadingSection
+ * @typedef {Record<string, unknown> & { group?: boolean, config?: unknown }} CordisOpRow
+ */
+
+/**
  * Cordis 组合 YAML（bundle patch / preset `agent.cordis.yml`）的**唯一**加载器。
  * 与文档 frontmatter 的区别只有一处：组合文件带 `!!js`（`tag:yaml.org,2002:js`），
  * `CORE_SCHEMA` 会直接抛错。为什么住这里而不是各门禁各写一份：`!!js` 是 DSH 组合方言
  * （Loader 契约），两处手写必漂。
+ * @param {string} text
+ * @returns {unknown}
  */
 export function loadCordisYaml(text) {
   return yamlJs.load(text, { schema: CORDIS_SCHEMA })
 }
 
-/** 组合条目树展平：`insert` 行、group 的 `config` 子条目、preset 行的 `config.plugins` 都算行。 */
+/**
+ * 组合条目树展平：`insert` 行、group 的 `config` 子条目、preset 行的 `config.plugins` 都算行。
+ * @param {unknown} operations
+ * @returns {CordisOpRow[]}
+ */
 export function flattenCordisRows(operations) {
   if (!Array.isArray(operations)) return []
   const rows = []
@@ -57,7 +68,11 @@ export function flattenCordisRows(operations) {
 const FRONTMATTER_BLOCK = /^---\n([\s\S]*?)\n---(?:\n|$)/
 const ATX_HEADING_PREFIX = /^\s{0,3}(#{1,6})(?:\s+(.*?))?\s*$/
 
-/** 平台差异归一：去 UTF-8 BOM、CRLF 与孤立 CR → LF。 */
+/**
+ * 平台差异归一：去 UTF-8 BOM、CRLF 与孤立 CR → LF。
+ * @param {string} [text]
+ * @returns {string}
+ */
 export function normalizeMarkdown(text) {
   const source = String(text ?? '')
   const withoutBom = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source
@@ -68,6 +83,8 @@ export function normalizeMarkdown(text) {
  * 解析文档首部 YAML frontmatter（`js-yaml` `CORE_SCHEMA`）。
  * 仅当第 1 行是 `---` 且闭合 `---` 前不含 Markdown 标题时按 frontmatter 解析；
  * 若第 1 行 `---` 后紧跟空行 + 正文 + 另一条 `---` 分隔线（无 YAML 键值且含空行段落），不误判为 frontmatter。
+ * @param {string} text
+ * @returns {{ present: boolean, data: Record<string, unknown> | null, error?: string, body: string, bodyStartLine: number }}
  */
 export function parseFrontmatter(text) {
   const normalized = normalizeMarkdown(text)
@@ -113,6 +130,8 @@ export function parseFrontmatter(text) {
 /**
  * 解析为标准 CommonMark + GFM `mdast` 语法树；
  * 首部 YAML frontmatter 用等量空行占位，既防止 `---` 被误判为 Setext H2，又保持全树 1-based 行号与原文严格一致。
+ * @param {string} text
+ * @returns {import('./markdown-links.mjs').MdastNode & { children: import('./markdown-links.mjs').MdastNode[] }}
  */
 export function parseGfmAst(text) {
   const fm = parseFrontmatter(text)
@@ -203,7 +222,11 @@ function parseStructuralView(text) {
   return view
 }
 
-/** 逐行返回结构视图（frontmatter、围栏/缩进代码块、块级 HTML 注释均为 `structural: false`）。 */
+/**
+ * 逐行返回结构视图（frontmatter、围栏/缩进代码块、块级 HTML 注释均为 `structural: false`）。
+ * @param {string} text
+ * @returns {Array<{ text: string, lineNumber: number, structural: boolean }>}
+ */
 export function structuralLines(text) {
   return [...parseStructuralView(text).lines]
 }
@@ -211,6 +234,9 @@ export function structuralLines(text) {
 /**
  * 提取顶层 ATX 标题节列表（排除代码块/注释/引用块内标题，亦排除 Setext 下划线误判）。
  * 每个节在遇到下一个 `depth <= 当前节 depth` 的顶层 ATX 标题处截断。
+ * @param {string} text
+ * @param {{ depth?: number }} [options]
+ * @returns {Array<{ depth: number, title: string, rawTitle: string, startLine: number, endLine: number, rawBody: string, structuralBody: string }>}
  */
 export function headingSections(text, options = {}) {
   const { depth } = options
@@ -243,6 +269,10 @@ export function headingSections(text, options = {}) {
 /**
  * 按标题名读取单个节正文（默认 depth=2 且只返回结构行，围栏内假字段自动置空）。
  * `matcher` 支持精确字符串、字符串数组（子串匹配之一）或谓词函数。
+ * @param {string} text
+ * @param {string | readonly string[] | ((sec: { depth: number, title: string, rawTitle: string, startLine: number, endLine: number, rawBody: string, structuralBody: string }) => boolean)} matcher
+ * @param {{ depth?: number, structuralOnly?: boolean }} [options]
+ * @returns {string | undefined}
  */
 export function sectionBody(text, matcher, options = {}) {
   const { depth = 2, structuralOnly = true } = options
@@ -257,14 +287,22 @@ export function sectionBody(text, matcher, options = {}) {
   return structuralOnly ? target.structuralBody : target.rawBody
 }
 
-/** 取文档中所有**结构态** `状态：` 行（围栏代码块或注释内的示例 `状态：` 不计入）。 */
+/**
+ * 取文档中所有**结构态** `状态：` 行（围栏代码块或注释内的示例 `状态：` 不计入）。
+ * @param {string} text
+ * @returns {Array<{ lineIndex: number, lineNumber: number, text: string }>}
+ */
 export function noteStatusLines(text) {
   return structuralLines(text)
     .filter(item => item.structural && /^状态[:：]/.test(item.text))
     .map(item => ({ lineIndex: item.lineNumber - 1, lineNumber: item.lineNumber, text: item.text }))
 }
 
-/** 取首条结构态 `状态：` 逻辑块（含紧随其后的非空结构续行，到空行为止）。 */
+/**
+ * 取首条结构态 `状态：` 逻辑块（含紧随其后的非空结构续行，到空行为止）。
+ * @param {string} text
+ * @returns {string}
+ */
 export function noteStatusBlock(text) {
   const lines = structuralLines(text)
   const start = lines.findIndex(item => item.structural && /^状态[:：]/.test(item.text))
@@ -278,7 +316,11 @@ export function noteStatusBlock(text) {
   return block.join('\n')
 }
 
-/** CommonMark / GFM §4.10 表格行切列（处理 `\\` 与 `\|` 转义）。 */
+/**
+ * CommonMark / GFM §4.10 表格行切列（处理 `\\` 与 `\|` 转义）。
+ * @param {string} line
+ * @returns {string[]}
+ */
 export function splitGfmTableCells(line) {
   let body = String(line ?? '').trim()
   if (body.startsWith('|')) body = body.slice(1)

@@ -32,7 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const key of KEYS) {
     const value = ORIGINAL_ENV.get(key)
-    if (value === undefined) delete process.env[key]
+    if (value === undefined) Reflect.deleteProperty(process.env, key)
     else process.env[key] = value
   }
   rmSync(dir, { recursive: true, force: true })
@@ -56,7 +56,7 @@ async function mount(opts: { readonly corruptBundle?: boolean } = {}): Promise<{
   ctx.provide('commands', { register: () => ctx.effect(() => () => {}) } as never)
   ctx.provide('approval', { request: async () => 'rejected' } as never)
   ctx.provide('logger', { warn: () => {}, info: () => {}, debug: () => {} } as never)
-  ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+  void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
   await new Promise((resolve) => { setImmediate(resolve) })
   return { ctx, propose: tools.get('cultivation_propose')!.execute }
 }

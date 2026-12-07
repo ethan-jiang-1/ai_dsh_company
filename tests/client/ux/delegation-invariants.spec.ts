@@ -18,7 +18,8 @@
  *
  * Does NOT prove: real browser DOM layout or live WebSocket wire delivery (covered by `ui-scene --seeded`).
  */
-// 负例留证 2026-12-07：BUG-583 / BUG-584 / BUG-585 —— 若撤除 reconcilePulseDelegations 终态归零、delegation-tree depth>0 名册优先或 mergeExecutiveSeats external 禁推门任一守卫，240 轮随机交错状态机不变量立红；恢复后全绿。
+// 负例留证 2026-12-07：BUG-583 / BUG-584 / BUG-585 —— 若撤除 reconcilePulseDelegations 终态归零、
+// delegation-tree depth>0 名册优先或 mergeExecutiveSeats external 禁推门任一守卫，240 轮随机交错状态机不变量立红；恢复后全绿。
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Context } from '@deepseek-ai/cordis'
@@ -338,7 +339,8 @@ describe('delegation & presence state-machine invariants (320 randomized trials)
     }
   })
 
-  // 负例留证 2026-12-07：BUG-621 / BUG-622 / BUG-623 / BUG-624 —— reconcilePulseDelegations 仅按 parentId 统计而不经 isSubagentEntry 排除 origin:'human' 普通历史分叉时，在 pulseSeats 为空且普通分叉 running:true 场景误报 activeCount=1 红；四位兄弟消费者同源收口后绿。BUG-621 BUG-622 BUG-623 BUG-624
+  // 负例留证 2026-12-07：BUG-621 / BUG-622 / BUG-623 / BUG-624 —— reconcilePulseDelegations 仅按 parentId 统计而不经 isSubagentEntry 排除
+  // origin:'human' 普通历史分叉时，在 pulseSeats 为空且普通分叉 running:true 场景误报 activeCount=1 红；四位兄弟消费者同源收口后绿。BUG-621 BUG-622 BUG-623 BUG-624
   it('BUG-621/622/623/624：四兄弟同源一致性矩阵（普通分叉剔除 + depth-2 leadOf 收敛 + 继承 ceo 不覆写）', () => {
     const { t } = createCompanyLocaleRuntime('zh')
     const leadId = 'lead-parity-1'

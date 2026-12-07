@@ -283,8 +283,8 @@ export function metaLedgerFindings(input) {
 /**
  * 解析一份会话日志文本，取出判据要用的两件事：会话身份 + 全部 `deliverables/presented` 事件。
  * 纯函数（不读文件），未识别/损坏的行直接跳过——判据只认结构化事件，不猜。
- * @param text - 会话 JSONL 全文（可含多行）。
- * @returns `{ id, agentPreset, delegationDepth, cwd, presented: { path, description }[] }`。
+ * @param {string} text - 会话 JSONL 全文（可含多行）。
+ * @returns {{ id: string | undefined, agentPreset: string | undefined, delegationDepth: number | undefined, cwd: string | undefined, presented: Array<{ path: string, description: unknown }> }}
  */
 export function parseSessionLog(text) {
   const identity = { id: undefined, agentPreset: undefined, delegationDepth: undefined, cwd: undefined }
@@ -329,12 +329,11 @@ export function parseSessionLog(text) {
  * 判据扫不到；传 `.dsh-company` ⇒ 会话目录名换了 key，找不到日志。
  *
  * 本函数只做字符串算术（不碰文件系统）：两个 `*Deliverables` 由调用方探测后传入。
- * @param input - `{ workspace, bundleDeliverables, flatDeliverables, bundleDir? }`
+ * @param {{ workspace: string, bundleDeliverables?: boolean, flatDeliverables?: boolean, bundleDir?: string }} input
  *   - `workspace`：用户给的 `--workspace` 绝对路径；
  *   - `bundleDeliverables`：`<workspace>/<bundleDir>/deliverables` 是否存在（v3 外层 workspace）；
  *   - `flatDeliverables`：`<workspace>/deliverables` 是否存在（旧布局，或已传 `<ws>/.dsh-company`）。
- * @returns `{ workspaceRoot, companyRoot, presentPrefix }`——`presentPrefix` 是 present 事件路径相对
- *   外层 workspace 时要先剥掉的前缀（旧布局为空串）。
+ * @returns {{ workspaceRoot: string, companyRoot: string, presentPrefix: string }}
  */
 export function resolveRunRoots({ workspace, bundleDeliverables = false, flatDeliverables = false, bundleDir = RUN_BUNDLE_DIRNAME }) {
   const top = String(workspace).replace(/\\/g, '/').replace(/\/+$/, '')
@@ -348,20 +347,25 @@ export function resolveRunRoots({ workspace, bundleDeliverables = false, flatDel
 
 /**
  * 审计一个工作区的交付物三态。
- * @param input - `{ workspaceFiles, sessions, legacyFlat?, leadPreset?, onlySlug? }`
- *   - `workspaceFiles`：工作区相对路径清单（调用方列目录得到，本模块不碰文件系统）；
- *   - `sessions`：`parseSessionLog` 的产物数组；
- *   - `legacyFlat`：把平铺旧形状也算合法（只给已归档快照用）；
- *   - `leadPreset`：入口角色 preset id，默认 `ceo`；
- *   - `evidenceMissingBefore`：声明「该日期之前的会话日志不可得」——落在该期内的「无 present 背书」
- *     降为观察项 `present-evidence-missing`（证据不可考 ≠ 声明缺失，BUG-019）。不声明 = 严格判红；
- *   - `onlySlug`：只审这一个交付物。**审归档快照时必须给**——快照的 `workspace.expected/`
- *     是整盘拷贝，而 `sessions/` 只装本轮的日志；不给作用域就会把历史成品误报成
- *     "无 Lead 背书"（那是输入不成对，不是违规）。
- *   - `presentPrefix`：present 事件路径相对文件根多出的前缀（v3 布局 = `.dsh-company/`；旧布局与
- *     已归档快照为空串）。由 `resolveRunRoots` 给出，见其注释。
- * @returns `{ finals, drafts, violations }`——`finals`/`drafts` 是形状分类结果，
- *   `violations` 每条 `{ code, path, detail }`。
+ * @param {{
+ *   workspaceFiles: readonly string[],
+ *   sessions: ReadonlyArray<{ id?: string | undefined, agentPreset?: string | undefined, delegationDepth?: number | undefined, cwd?: string | undefined, presented: ReadonlyArray<{ path: string, description?: unknown }> }>,
+ *   legacyFlat?: boolean | undefined,
+ *   leadPreset?: string | undefined,
+ *   evidenceMissingBefore?: string | undefined,
+ *   onlySlug?: string | undefined,
+ *   presentPrefix?: string | undefined,
+ * }} input
+ * @returns {{
+ *   finals: Array<{ path: string, slug: string }>,
+ *   drafts: Array<{ path: string, slug: string, role: string }>,
+ *   metas: Array<{ path: string, slug: string }>,
+ *   sources: Array<{ path: string, slug: string }>,
+ *   materials: Record<string, string[]>,
+ *   violations: Array<{ code: string, path: string, detail: string }>,
+ *   warnings: Array<{ code: string, slug?: string, detail: string }>,
+ *   leadFinalSlugs: string[],
+ * }}
  */
 export function auditDeliverables(input) {
   const { workspaceFiles, sessions } = input

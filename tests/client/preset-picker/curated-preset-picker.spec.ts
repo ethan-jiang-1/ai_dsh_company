@@ -2,8 +2,11 @@
 /**
  * 证明什么（Failure Classes #1 / #2 / #9，keyless，~300ms）：
  * 1. 纯逻辑 `filterCuratedOptions` 按白名单顺序精确过滤（仅留 6 位高管，过滤 5 内部 support + 4 出厂模式 + broken），并保留完整 `allById` 只读回退索引。
- * 2. `CuratedPresetSeatController` 与 `CuratedPresetSettingsController` 守住 6 条原生交互不变量（冷启 stage->apply、仅 blank 可切、started 会话锁定、loadGeneration+busy 竞态、拒绝 Toast 回滚、Settings 同步空白会话）。
- * 3. 真 DSH `SlotTestRuntime` + `SlotRenderer` + `LocaleRuntime` 下，`priority: -1` 在 `conversation.hero.agentPreset`、`conversation.session.header.actions`（id='agent-preset'）与 `settings.section`（id='agent-presets'）原位遮蔽 `priority: 0` 占坑者；支持活体 zh↔en 切换（en 零 CJK）与两半 HMR 卸载（公司贡献清零且 priority: 0 邻居保持在场并即时重现）。
+ * 2. `CuratedPresetSeatController` 与 `CuratedPresetSettingsController` 守住 6 条原生交互不变量（冷启 stage->apply、仅 blank 可切、started 会话锁定、
+ * loadGeneration+busy 竞态、拒绝 Toast 回滚、Settings 同步空白会话）。
+ * 3. 真 DSH `SlotTestRuntime` + `SlotRenderer` + `LocaleRuntime` 下，`priority: -1` 在 `conversation.hero.agentPreset`、
+ * `conversation.session.header.actions`（id='agent-preset'）与 `settings.section`（id='agent-presets'）原位遮蔽 `priority: 0` 占坑者；
+ * 支持活体 zh↔en 切换（en 零 CJK）与两半 HMR 卸载（公司贡献清零且 priority: 0 邻居保持在场并即时重现）。
  *
  * 不证明什么：
  * - 真 `dsh-web-app` + `@deepseek-ai/dsh-client-ui-agent-preset` 全包组合由 `tests/client/company-client-lifecycle-and-surface.spec.ts` 证明；

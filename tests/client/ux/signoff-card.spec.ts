@@ -17,8 +17,8 @@ import {
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const makeT = (dict: Record<string, string>): CompanyT =>
-  ((key: CompanyKey, params?: Record<string, unknown>) => {
-    const template = dict[key] ?? String(key)
+  ((key: CompanyKey, params?: Record<string, string | number>) => {
+    const template = dict[key] ?? key
     return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, k: string) => String(params[k] ?? ''))
   }) as CompanyT
 
@@ -80,7 +80,7 @@ function mountDom(node: ReactNode) {
   mounted.push({ root, container })
   return {
     container,
-    rerender(next: ReactNode) {
+    rerender: (next: ReactNode) => {
       act(() => { root.render(next) })
     },
   }
@@ -106,8 +106,10 @@ describe('isSignoffPendingInteraction · 鸭子类型精确识别', () => {
 })
 
 // 负例留证 2026-11-27：去掉 SignoffComposerCard 的 displayReason 解析优先级或将 parsed.detail 改为默认展开 ⇒ BUG-389 用例红；还原后绿。BUG-389
-// 负例留证 2026-11-27：去掉 SignoffComposerCard 键盘 `<summary>`/`button`/修饰键/IME 护栏、waitingRef 锁或 `answerable === false` 禁用 ⇒ BUG-392 用例红；还原后绿。BUG-392
-// 负例留证 2026-11-27：SignoffToolView 在 decisionMeta===undefined 时一律渲染 signoff.pendingTag ⇒ state='error'/'stopped' 无 JSON 决策时仍显「待拍板」（BUG-401）；按终态分流后绿。BUG-401
+// 负例留证 2026-11-27：去掉 SignoffComposerCard 键盘 `<summary>`/`button`/修饰键/IME 护栏、waitingRef 锁或 `answerable === false` 禁用 ⇒ BUG-392 用例红；
+// 还原后绿。BUG-392
+// 负例留证 2026-11-27：SignoffToolView 在 decisionMeta===undefined 时一律渲染 signoff.pendingTag ⇒ state='error'/'stopped' 无 JSON
+// 决策时仍显「待拍板」（BUG-401）；按终态分流后绿。BUG-401
 describe('SignoffComposerCard · 链式双签决策卡', () => {
   it('解析签字线与备选上下文，点击批准 / 拒绝及 Enter / Esc 正常结算，失败后可恢复重试', async () => {
     const answer = vi.fn().mockRejectedValueOnce(new Error('network blip')).mockResolvedValueOnce(undefined)
@@ -252,6 +254,7 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
       { key: 'Enter', metaKey: true },
       { key: 'Enter', repeat: true },
       { key: 'Enter', isComposing: true },
+      // oxlint-disable-next-line typescript/no-deprecated -- intentionally verifies IME keyCode === 229 guard
       { key: 'Enter', keyCode: 229 },
     ] as KeyboardEventInit[]) {
       act(() => { group.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })) })
@@ -499,7 +502,8 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     expect(roText).toContain(zh['signoff.readonlyHint'])
   })
 
-  // 负例留证 2026-12-04：BUG-516 —— SignoffComposerCardBody reset effect 依赖 [matched.key, matched.answer]，父组件重渲染更换 answer 函数引用即误解锁重复提交 ⇒ 本用例红；收敛为 [matched.key] 后绿。BUG-516
+  // 负例留证 2026-12-04：BUG-516 —— SignoffComposerCardBody reset effect 依赖 [matched.key, matched.answer]，
+  // 父组件重渲染更换 answer 函数引用即误解锁重复提交 ⇒ 本用例红；收敛为 [matched.key] 后绿。BUG-516
   it('BUG-516：同一 approval key 提交在途期间若 matched.answer 换新引用，不重置锁也不允许重复提交', async () => {
     let resolveAnswer!: () => void
     const answerCalls: Array<string> = []
@@ -635,10 +639,10 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
 
     // Unmount race regression: ui-approval removes/unmounts card synchronously when matched.answer('rejected') settles;
     // prefillAfterReject MUST still fire.
-    let rerenderEmpty: (() => void) | undefined
+    const unmountHook: { fn?: () => void } = {}
     const prefillAfterUnmount = vi.fn()
     const unmountingAnswer = vi.fn(async () => {
-      rerenderEmpty?.()
+      unmountHook.fn?.()
     })
     const mountedUnmount = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
       matched: {
@@ -653,7 +657,7 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
       sessionId: 's-1' as SessionId,
       t: makeT(zh),
     })))
-    rerenderEmpty = () => { mountedUnmount.rerender(null) }
+    unmountHook.fn = () => { mountedUnmount.rerender(null) }
     const raceBtn = mountedUnmount.container.querySelector('[data-signoff-reject-with-note]') as HTMLButtonElement
     await act(async () => { raceBtn.click(); await Promise.resolve(); await Promise.resolve() })
     expect(unmountingAnswer).toHaveBeenCalledWith('rejected')

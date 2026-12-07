@@ -42,8 +42,12 @@ export interface CompanyRuntime {
 }
 
 /** 告警落 logger + stderr（启动输出里必须能看到数据分裂/停写风险）。 */
+function logRuntime(ctx: { readonly logger?: { info?: (msg: string) => void; warn?: (msg: string) => void } }, level: 'info' | 'warn', message: string): void {
+  ctx.logger?.[level]?.(message)
+}
+
 function warn(ctx: Context, message: string): void {
-  ctx.logger?.warn?.(message)
+  logRuntime(ctx, 'warn', message)
   process.stderr.write(`dsh: ${message}\n`)
 }
 
@@ -138,7 +142,8 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     try {
       if (readSavedWorkspace(dshHome).workspace !== resolution.workspace) writeSavedWorkspace(dshHome, resolution.workspace)
     } catch (error) {
-      warn(ctx, `company-pack：记住最近 workspace 失败（不影响本次启动）：${String((error as { message?: string })?.message ?? error)}`)
+      const msg = error instanceof Error ? error.message : String(error)
+      warn(ctx, `company-pack：记住最近 workspace 失败（不影响本次启动）：${msg}`)
     }
   }
 
@@ -187,7 +192,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
     activateWriteBlock(reason, reasonEn)
   }
   if (bundleState.status === 'legacy') {
-    ctx.logger?.info?.('company-pack：检测到 v2 run bundle 身份；本次原地升级为 v3（旧文件备份 bundle.v2.json）')
+    logRuntime(ctx, 'info', 'company-pack：检测到 v2 run bundle 身份；本次原地升级为 v3（旧文件备份 bundle.v2.json）')
   }
 
   // check.ok=false 已在上面 block()；保留这一行只防后续分支漏判（幂等）。
@@ -199,7 +204,7 @@ export function prepareCompanyRuntime(ctx: Context): CompanyRuntime {
         + `（${profiles.join('、')}）；方法层/记录/账本都是公司级共享；建议固定一个 company profile`)
     }
   } catch (error) {
-    ctx.logger?.warn?.(`company-pack profile 体检跳过（不影响运行）：${(error as Error).message}`)
+    logRuntime(ctx, 'warn', `company-pack profile 体检跳过（不影响运行）：${(error as Error).message}`)
   }
 
   return {

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `tools/dev/dev-tab-diag/index.js`
-> Pin: `tests/checks/dev-instance-and-probe.test.mjs`
+> Pin: `tests/checks/dev-instance-and-probe.test.ts`
 > Supersedes: 无
 
 > （2026-12-05）
@@ -30,5 +30,5 @@ Status: implemented
 
 ## 验证
 
-- Host 与 Client 黑匣子实证：`tests/checks/dev-instance-and-probe.test.mjs` 验证 Cordis WARN/ERROR 捕获、`/api/dev-diag/{event,snapshot}` 脱敏落盘、`role="alert"` 与非 2xx `fetch` 捕获及卸载还原（若移除脱敏或断开钩子则断言立即变红）。
-- 实时探针与降级实证：`tests/checks/dev-instance-and-probe.test.mjs` 与 `tests/tools/dev-instance.spec.ts` 钉住 `diagnose-probe.mjs --live --json` 对幽灵持锁 vs `dshPid` 正常实例的区分、`fetchLiveBlackbox` cookie 交换与缺省挂载（HTTP 404）及正常响应（HTTP 200）分支、以及 `lsof` 权限失败时显式降级为 `lsofAvailable: false`（若把非空 `stderr` 的 `lsof` 失败误判为无锁冲突则断言立即变红）。
+- Host 与 Client 黑匣子实证：`tests/checks/dev-instance-and-probe.test.ts` 验证 Cordis WARN/ERROR 捕获、`/api/dev-diag/{event,snapshot}` 脱敏落盘、`role="alert"` 与非 2xx `fetch` 捕获及卸载还原（若移除脱敏或断开钩子则断言立即变红）。
+- 实时探针与降级实证：`tests/checks/dev-instance-and-probe.test.ts` 与 `tests/tools/dev-instance.spec.ts` 钉住 `diagnose-probe.mjs --live --json` 对幽灵持锁 vs `dshPid` 正常实例的区分、`fetchLiveBlackbox` cookie 交换与缺省挂载（HTTP 404）及正常响应（HTTP 200）分支、以及 `lsof` 权限失败时显式降级为 `lsofAvailable: false`（若把非空 `stderr` 的 `lsof` 失败误判为无锁冲突则断言立即变红）。

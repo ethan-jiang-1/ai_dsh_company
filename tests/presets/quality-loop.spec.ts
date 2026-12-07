@@ -25,7 +25,9 @@ const namesOf = (id: string): Set<string> => new Set(allRows(loadPresetDoc(id))
   .map(row => row.name)
   .filter((name): name is string => typeof name === 'string'))
 
-const personaOf = (id: string): string => String(pluginConfig(rowById(loadPresetDoc(id), 'persona')).prefix ?? '')
+const stringOr = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback)
+
+const personaOf = (id: string): string => stringOr(pluginConfig(rowById(loadPresetDoc(id), 'persona')).prefix)
 
 /** 两个能力档都不该有的行：委派/协作/决策面 + 公司手册注入。 */
 const FORBIDDEN_ROWS = [
@@ -210,7 +212,7 @@ describe('VP-Eng 的两条命名行：一个做、一个验', () => {
     const generic = allRows(loadPresetDoc('vp-eng'))
       .find(row => row.name === '@deepseek-ai/dsh-tool-subagent'
         && pluginConfig(row).provider === 'spawn'
-        && String(pluginConfig(row).toolName ?? 'subagent') === 'subagent')
+        && stringOr(pluginConfig(row).toolName, 'subagent') === 'subagent')
     const allow = pluginConfig(generic).allowedAgentPresets as readonly string[]
     expect(allow, '通用白名单不该出现能力档').not.toContain('quality-loop-producer')
     expect(allow, '通用白名单不该出现能力档').not.toContain('quality-loop-verifier')

@@ -36,9 +36,10 @@
 
 ## P2 门禁准入、原语垄断与资产封顶（2026-09-28 立；2026-11-14 升格）
 
-1. **准入与总量封顶**：新检查须满足「具体错误复发过 + 可机械判定 + 负例与分支变异必漏」；语义判断不进 gate。`checks/gates/` 与 `probes/` 活跃数实行**只降不升棘轮**（加新须先并入既有 owner 门禁或退役冗余资产；活跃探针 `未分类` = 0；分类迁移可同 diff 校准 cap 并在 Note 论证）。
+1. **准入与封顶**：新检查须满足「具体错误复发过 + 可机械判定 + 负例与变异必漏」；语义判断不进 gate。`checks/gates/`（上限 `72`）与 `probes/` 实行只降不升棘轮（`未分类` = 0）：
+   `naming-contract` 含零新增 `.mjs/.js` 白名单，`src-layering` 守客户域依赖图，`pack-shape` 守 NodeNext 导出，`company-static-audit` 守 `R3`/`R6a`/`R6b`；`pnpm lint`/`dup` 守代码卫生（[Note](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)）。
 2. **横切语义禁裸解析**：门禁与各面 `lib/`（`tools/lib/` 共享地基、`checks/lib/`、`probes/lib/`）严禁手写裸 Markdown 节切分、裸 YAML frontmatter 正则或裸 `.dsh-company` 路径拼接，一律消费唯一注册原语（复用 `vendor/dsh` `mdast` + `js-yaml` / `company-root`；静态门强制；工具盘直写入口须在 `carrier-registry` 的 `WORKSPACE_TOOLING` 登记理由）。
-3. **规则代谢与拆拐杖**：仅确定性代码/门禁跨代复利；文本与 persona 微操须记凭证与淘汰条件，升 pin/换模型经行为回归压测真删（安全红线禁自动剪枝，禁无回归重写）。
+3. **规则代谢与拆拐杖**：仅确定性代码/门禁跨代复利；文本与 persona 微操记凭证与淘汰条件，升 pin 经行为回归实测裁剪。
 
 ## P3 自动化只许是轻任务（硬上限，不许无限跑）
 
@@ -54,8 +55,7 @@
   取消后**用已有产物收口**，不重跑。
 - **一次一件事**：多智能体编排（spawn teammate / 多轮互审）只在人工在场、明确要求时启动；
   绝不放进无人值守的自动流程。
-- **收口优先**：任务已产出关键证据（文件/事件/日志）后，剩余步骤要么用"只做收口"的受限指令
-  （明确禁新调研、给工具调用上限），要么人工接手——不要为了"跑完整"再放开跑。
+- **收口优先**：产关键证据后，余步用"只做收口"指令或交人，不重跑。
 
 
 ## P4 工具态与越界写入
@@ -102,7 +102,7 @@ blocker 未清零不许归档；结论记入收尾 Note 与卡头。**归位类�
 
 > 判据一句话：**主要产出什么？** 裁决 → judge（`checks/`）；证据 → show（`probes/`）；持久状态 → operate（`tools/`）；例外登记 = [surface-exceptions](./reference/surface-exceptions.md)。
 
-- **两层（先判在不在面内）**：① **oracle** = `pnpm test`（vitest，`tests/**/*.spec.ts`）或 `pnpm test:checks`（node:test）跑的测试 → `tests/`（不是面；判 runner，不判进程数）；② **entry** = 需自己起命令/进程/浏览器 → 下述三面。
+- **两层（先判在不在面内）**：① **oracle** = `pnpm test`（vitest，`tests/**/*.spec.{ts,tsx}`）或 `pnpm test:checks`（vitest，`vitest.checks.config.ts` / `tests/checks/*.test.ts`）→ `tests/`（不是面）；② **entry** = 自起进程/浏览器 → 下述三面。
 - **三面（只对 live entry）**：
   - **judge（`checks/`）**：产出裁决——会红，且由 hook/CI/验收据此放行或退回。
   - **show（`probes/`）**：产出证据（截图、摘要、报表、导出）；红了只是给人看，不阻塞变更。

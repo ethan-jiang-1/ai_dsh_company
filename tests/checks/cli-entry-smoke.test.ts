@@ -1,8 +1,9 @@
 // 状态：常驻
 // 何时跑：改 probes/、tools/dev/ 或 ui-scene.entry.mjs CLI 入口后（`pnpm test:checks`，pre-push 也跑）；keyless，秒级。
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/cli-entry-smoke.test.ts`
 //
 // 为什么在 tests/checks/：真进程执行 `--help` 需 `spawnSync`（`tests/**/*.spec.ts` 分层守卫禁起子进程）；
-// 与 pre-push-surfaces.test.mjs / notes-audit-cli.test.mjs 同住 tests/checks/。
+// 与 pre-push-surfaces.test.ts / notes-audit-cli.test.ts 同住 tests/checks/。
 //
 // 证明什么：
 //   1. `probes/analyze/`、`probes/browser-visual/`、`tools/dev/` 与 `checks/lanes/ui-scene.entry.mjs`
@@ -14,10 +15,10 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 
-function collectMjs(dir) {
+function collectMjs(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
     .filter(entry => entry.isFile() && entry.name.endsWith('.mjs'))
     .map(entry => join(dir, entry.name))
@@ -36,7 +37,7 @@ test('自动发现全量 probe 与 dev CLI 入口（fail-closed >= 15）', () =>
 })
 
 test('全量 probe 与 dev CLI 入口无副作用通过 --help（exit 0 + 用法输出 + 零顶层崩溃）', () => {
-  const failures = []
+  const failures: string[] = []
   for (const file of CLI_ENTRIES) {
     const rel = relative(ROOT, file)
     const res = spawnSync(process.execPath, [file, '--help'], {
@@ -44,8 +45,8 @@ test('全量 probe 与 dev CLI 入口无副作用通过 --help（exit 0 + 用法
       encoding: 'utf8',
       timeout: 10_000,
     })
-    const stdout = (res.stdout ?? '').trim()
-    const stderr = (res.stderr ?? '').trim()
+    const stdout = res.stdout.trim()
+    const stderr = res.stderr.trim()
     if (res.status !== 0) {
       failures.push(`${rel}: exit=${String(res.status)} stderr=${stderr.slice(0, 180)}`)
       continue
@@ -77,13 +78,24 @@ test('解压会话日志的探针均声明有界扫描上限（防老 home 全�
   }
 })
 
+interface AskLatencyParsed {
+  readonly scannedLogs: number
+  readonly totalLogs: number
+  readonly truncated: boolean
+  readonly limit: number
+}
+
 test('ask-latency-probe --limit 行为截断真实生效（5 份日志传 --limit 2 仅扫 2 份并标记 truncated）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ask-latency-bound-'))
   try {
     for (let i = 0; i < 5; i += 1) {
       const sdir = join(dir, 'sessions', '--sample--', `sess-${String(i)}`)
       mkdirSync(sdir, { recursive: true })
-      writeFileSync(join(sdir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', version: 4, id: `sess-${String(i)}` })}\n`, 'utf8')
+      writeFileSync(
+        join(sdir, 'session.v4.jsonl'),
+        `${JSON.stringify({ type: 'session', version: 4, id: `sess-${String(i)}` })}\n`,
+        'utf8',
+      )
     }
     const res = spawnSync(
       process.execPath,
@@ -91,7 +103,7 @@ test('ask-latency-probe --limit 行为截断真实生效（5 份日志传 --limi
       { cwd: ROOT, encoding: 'utf8', timeout: 10_000 },
     )
     assert.equal(res.status, 0, res.stderr)
-    const parsed = JSON.parse(res.stdout)
+    const parsed = JSON.parse(res.stdout) as AskLatencyParsed
     assert.equal(parsed.scannedLogs, 2)
     assert.equal(parsed.totalLogs, 5)
     assert.equal(parsed.truncated, true)

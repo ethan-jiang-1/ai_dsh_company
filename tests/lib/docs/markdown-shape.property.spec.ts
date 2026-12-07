@@ -1,4 +1,6 @@
-// 负例留证 2026-11-14：把 markdown-shape-core.js 长围栏闭合判据 `>= fence.length` 改为 `>= 3` ⇒ seed=3 与 BUG-176 当场红；关掉 splitTableRow `\\` 转义 ⇒ seed=0 line=32 与 BUG-165 / BUG-172 红；关掉 scanDocumentDetailed `\` 转义 ⇒ seed=1 ATX 标题差分红；去掉归一化/注释/跨行闭合判据 ⇒ BUG-152 / BUG-168 / BUG-181 红；还原即绿。
+// 负例留证 2026-11-14：把 markdown-shape-core.js 长围栏闭合判据 `>= fence.length` 改为 `>= 3` ⇒ seed=3 与 BUG-176 当场红；
+// 关掉 splitTableRow `\\` 转义 ⇒ seed=0 line=32 与 BUG-165 / BUG-172 红；关掉 scanDocumentDetailed `\` 转义 ⇒ seed=1 ATX 标题差分红；
+// 去掉归一化/注释/跨行闭合判据 ⇒ BUG-152 / BUG-168 / BUG-181 红；还原即绿。
 import { describe, expect, it } from 'vitest'
 import {
   normalizeDocument,

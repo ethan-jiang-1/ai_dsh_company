@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { blockedCompanyTextPair } from './blocked-text.ts'
 import { registerLocalizedCommand } from './localized-command.ts'
 import type { CompanyLanguageState } from '../language/company-language.ts'
-import { commandWorkspace, type CommandAgent } from './command-workspace.ts'
+import { resolveCommandWorkspaceOrError, type CommandAgent } from './command-workspace.ts'
 import { contentMemberFile, isSafeContentId } from './content-id.ts'
 import { isPlainFileInside, readFileInsideState } from '../fs/safe-file.ts'
 import { resolveDeliverablePath } from './deliverable-path.ts'
@@ -52,16 +52,21 @@ export interface DeliveryCommandOptions {
   readonly language?: CompanyLanguageState
 }
 
-/** 盘上可用的交付模式 id（只用于错误提示）。 */
-function availableModes(contentDir: string): string[] {
+/** 枚举 content 包某子族下的目录名（只用于错误提示）。 */
+export function listContentSubdirs(contentDir: string, family: string): string[] {
   try {
-    return readdirSync(join(contentDir, 'delivery-modes'), { withFileTypes: true })
+    return readdirSync(join(contentDir, family), { withFileTypes: true })
       .filter(entry => entry.isDirectory())
       .map(entry => entry.name)
       .sort()
   } catch {
     return []
   }
+}
+
+/** 盘上可用的交付模式 id（只用于错误提示）。 */
+function availableModes(contentDir: string): string[] {
+  return listContentSubdirs(contentDir, 'delivery-modes')
 }
 
 const readIfExists = (path: string): string | undefined => {
@@ -128,65 +133,67 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
       'Delivery mode document check: productized has no requirement; project-services / managed-service check documents and sections against their rules (operator command)',
     ),
     input: { hint: tr('check <deliverables 目录名>', 'check <deliverables-directory>') },
-    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
-      const workspace = commandWorkspace(options.workspace, agent)
-      if (workspace === '') {
-        return {
-          kind: 'error' as const,
-          text: options.dataBlocked
-            ? tr(paused.zh, paused.en)
-            : tr('未指定 workspace；先选 workspace 再检查。', 'No workspace is selected; select a workspace before checking.'),
+    handler: ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
+      const execute = () => {
+        const ws = resolveCommandWorkspaceOrError({
+          workspace: options.workspace,
+          dataBlocked: options.dataBlocked,
+          pausedText: tr(paused.zh, paused.en),
+          missingText: tr('未指定 workspace；先选 workspace 再检查。', 'No workspace is selected; select a workspace before checking.'),
+        }, agent)
+        if (!ws.ok) return ws.error
+        const { workspace } = ws
+        const parsed = parseDeliveryCheck(rawInput, tr)
+        if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
+        const resolved = resolveDeliverablePath(workspace, parsed.slug, tr)
+        if (!resolved.ok) return { kind: 'error' as const, text: resolved.text }
+        const { root } = resolved
+        const companyRoot = join(workspace, '.dsh-company')
+        const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
+        if (metaRead.kind === 'unsafe') {
+          return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }
         }
-      }
-      const parsed = parseDeliveryCheck(rawInput, tr)
-      if (!parsed.ok) return { kind: 'error' as const, text: parsed.text }
-      const resolved = resolveDeliverablePath(workspace, parsed.slug, tr)
-      if (!resolved.ok) return { kind: 'error' as const, text: resolved.text }
-      const { root } = resolved
-      const companyRoot = join(workspace, '.dsh-company')
-      const metaRead = readFileInsideState(companyRoot, join(root, 'meta.md'))
-      if (metaRead.kind === 'unsafe') {
-        return { kind: 'error' as const, text: tr(metaRead.reasonZh, metaRead.reasonEn) }
-      }
-      if (metaRead.kind === 'missing') {
-        return { kind: 'error' as const, text: tr(`缺 meta.md：${root}（交付模式写在动议户口）`, `Missing meta.md: ${root} (the delivery mode lives with the motion)`) }
-      }
-      const mode = parseDeliveryMode(metaRead.text)
-      if (mode === 'productized') {
-        const extras = ['sow.md', 'sla.md'].filter(name => isPlainFileInside(companyRoot, join(root, 'drafts', name)))
+        if (metaRead.kind === 'missing') {
+          return { kind: 'error' as const, text: tr(`缺 meta.md：${root}（交付模式写在动议户口）`, `Missing meta.md: ${root} (the delivery mode lives with the motion)`) }
+        }
+        const mode = parseDeliveryMode(metaRead.text)
+        if (mode === 'productized') {
+          const extras = ['sow.md', 'sla.md'].filter(name => isPlainFileInside(companyRoot, join(root, 'drafts', name)))
+          return {
+            kind: 'success' as const,
+            text: extras.length === 0
+              ? tr(`交付检查跳过（${parsed.slug}）：productized 无交付文档要求。`, `Delivery check skipped (${parsed.slug}): productized has no delivery-document requirement.`)
+              : tr(`交付检查通过（${parsed.slug}）：productized；提醒：出现 ${extras.join(' / ')}，确认交付模式是否选错。`, `Delivery check passed (${parsed.slug}): productized; note that ${extras.join(' / ')} is present, so confirm the delivery mode is not wrong.`),
+          }
+        }
+        if (options.contentDir === undefined) {
+          return { kind: 'error' as const, text: tr(`无法读取交付模式「${mode}」的规则（contentDir 未配置）。`, `Cannot read rules for delivery mode "${mode}" (contentDir is not configured).`) }
+        }
+        // 模式来自模型可写 meta：先做成员校验，再拼 content 路径；未知/穿越就报错，不读 workspace 规则。
+        const loaded = loadDeliveryRulesForMode(options.contentDir, mode, tr)
+        if (!loaded.ok) return { kind: 'error' as const, text: loaded.message }
+        const checked = validateDeliveryRules(
+          loaded.rules,
+          (rel) => {
+            const read = readFileInsideState(companyRoot, join(root, rel))
+            if (read.kind === 'text') return { kind: 'text', text: read.text }
+            if (read.kind === 'unsafe') return { kind: 'unsafe', reason: tr(read.reasonZh, read.reasonEn) }
+            return { kind: 'missing' }
+          },
+        )
+        if (!checked.ok) {
+          const formatted = formatDeliveryProblems(checked.problems, tr)
+          return {
+            kind: 'error' as const,
+            text: tr(`交付检查失败（${parsed.slug}，${mode}）：\n${formatted.map(error => `- ${error}`).join('\n')}`, `Delivery check failed (${parsed.slug}, ${mode}):\n${formatted.map(error => `- ${error}`).join('\n')}`),
+          }
+        }
         return {
           kind: 'success' as const,
-          text: extras.length === 0
-            ? tr(`交付检查跳过（${parsed.slug}）：productized 无交付文档要求。`, `Delivery check skipped (${parsed.slug}): productized has no delivery-document requirement.`)
-            : tr(`交付检查通过（${parsed.slug}）：productized；提醒：出现 ${extras.join(' / ')}，确认交付模式是否选错。`, `Delivery check passed (${parsed.slug}): productized; note that ${extras.join(' / ')} is present, so confirm the delivery mode is not wrong.`),
+          text: tr(`交付检查通过（${parsed.slug}）：交付模式 = ${mode}；文档 ${String(checked.docs)} 份；section ${String(checked.sections)} 条。`, `Delivery check passed (${parsed.slug}): delivery mode = ${mode}; ${String(checked.docs)} document(s); ${String(checked.sections)} section(s).`),
         }
       }
-      if (options.contentDir === undefined) {
-        return { kind: 'error' as const, text: tr(`无法读取交付模式「${mode}」的规则（contentDir 未配置）。`, `Cannot read rules for delivery mode "${mode}" (contentDir is not configured).`) }
-      }
-      // 模式来自模型可写 meta：先做成员校验，再拼 content 路径；未知/穿越就报错，不读 workspace 规则。
-      const loaded = loadDeliveryRulesForMode(options.contentDir, mode, tr)
-      if (!loaded.ok) return { kind: 'error' as const, text: loaded.message }
-      const checked = validateDeliveryRules(
-        loaded.rules,
-        (rel) => {
-          const read = readFileInsideState(companyRoot, join(root, rel))
-          if (read.kind === 'text') return { kind: 'text', text: read.text }
-          if (read.kind === 'unsafe') return { kind: 'unsafe', reason: tr(read.reasonZh, read.reasonEn) }
-          return { kind: 'missing' }
-        },
-      )
-      if (!checked.ok) {
-        const formatted = formatDeliveryProblems(checked.problems, tr)
-        return {
-          kind: 'error' as const,
-          text: tr(`交付检查失败（${parsed.slug}，${mode}）：\n${formatted.map(error => `- ${error}`).join('\n')}`, `Delivery check failed (${parsed.slug}, ${mode}):\n${formatted.map(error => `- ${error}`).join('\n')}`),
-        }
-      }
-      return {
-        kind: 'success' as const,
-        text: tr(`交付检查通过（${parsed.slug}）：交付模式 = ${mode}；文档 ${String(checked.docs)} 份；section ${String(checked.sections)} 条。`, `Delivery check passed (${parsed.slug}): delivery mode = ${mode}; ${String(checked.docs)} document(s); ${String(checked.sections)} section(s).`),
-      }
+      return Promise.resolve(execute())
     },
   })
   registerLocalizedCommand(ctx, definition, options.language)

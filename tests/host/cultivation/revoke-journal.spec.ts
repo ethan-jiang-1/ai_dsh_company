@@ -139,7 +139,7 @@ describe('host apply() 启动期 revoke journal 恢复（下沉自 revoke-recove
       } finally {
         await ctx.fiber.dispose()
         for (const [k, v] of Object.entries(saved)) {
-          if (v === undefined) delete process.env[k]
+          if (v === undefined) Reflect.deleteProperty(process.env, k)
           else process.env[k] = v
         }
       }
@@ -182,6 +182,56 @@ describe('host apply() 启动期 revoke journal 恢复（下沉自 revoke-recove
       expect(existsSync(pendingRevokePath(ws))).toBe(false)
     } finally {
       rmSync(base, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('revoke journal 异常与损坏日志分支恢复', () => {
+  it('损坏 JSON/缺字段、methodRoot 缺失、记录缺失/缺 frontmatter 与 storage 失败均 fail-loud 不抛', () => {
+    const f = fixture()
+    try {
+      for (const bad of ['{not-json', '{}', JSON.stringify({ schema: 1, role: 1 }), JSON.stringify({ schema: 1, role: 'ceo', slug: 'm', revokedAt: 'r', createdAt: 'c', records: [123] })]) {
+        mkdirSync(join(f.root, '.dsh-company/cultivation'), { recursive: true })
+        writeFileSync(pendingRevokePath(f.root), bad)
+        expect(recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage).status).toBe('conflict')
+      }
+
+      const old = nodeCultivationStorage.readRecord(f.records, f.id)!.text
+      writePendingRevoke(f.root, {
+        schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-10-27T00:00:00.000Z', createdAt: 'x',
+        records: [{ id: f.id, text: old }],
+      })
+      expect(recoverPendingRevoke(f.root, join(f.root, 'missing-methods'), nodeCultivationStorage).status).toBe('conflict')
+
+      const badRecStub = { ...nodeCultivationStorage, readRecord: () => ({ id: f.id, text: 'no-fm' }) }
+      expect(recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage).status).toBe('rolled-back')
+
+      writePendingRevoke(f.root, {
+        schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-10-27T00:00:00.000Z', createdAt: 'x',
+        records: [{ id: f.id, text: 'plain-without-frontmatter' }],
+      })
+      expect(recoverPendingRevoke(f.root, f.methods, badRecStub).status).toBe('conflict')
+
+      writePendingRevoke(f.root, {
+        schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-10-27T00:00:00.000Z', createdAt: 'x',
+        records: [{ id: 'missing-rec', text: old }],
+      })
+      expect(recoverPendingRevoke(f.root, f.methods, nodeCultivationStorage).status).toBe('rolled-back')
+
+      nodeCultivationStorage.updateRecord(f.records, f.id, { revokedAt: '2026-10-27T00:00:00.000Z' }, old)
+      writePendingRevoke(f.root, {
+        schema: 1, role: 'ceo', slug: 'm', revokedAt: '2026-10-27T00:00:00.000Z', createdAt: 'x',
+        records: [{ id: f.id, text: old }],
+      })
+      expect(recoverPendingRevoke(f.root, f.methods, { ...nodeCultivationStorage, restoreRecord: () => false }).status).toBe('error')
+
+      nodeCultivationStorage.removeMethod(f.methods, 'ceo', 'm')
+      nodeCultivationStorage.restoreRecord(f.records, f.id, old)
+      expect(recoverPendingRevoke(f.root, f.methods, { ...nodeCultivationStorage, updateRecord: () => false }).status).toBe('conflict')
+      expect(recoverPendingRevoke(f.root, f.methods, { ...nodeCultivationStorage, readMethod: () => { throw Object.assign(new Error('io'), { messageEn: 'io en' }) } })).toMatchObject({ status: 'error', problemEn: 'io en' })
+      expect(recoverPendingRevoke(f.root, f.methods, { ...nodeCultivationStorage, readMethod: () => { throw 'plain-err' } })).toMatchObject({ status: 'error', problem: 'plain-err' })
+    } finally {
+      rmSync(f.root, { recursive: true, force: true })
     }
   })
 })

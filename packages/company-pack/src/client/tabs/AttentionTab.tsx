@@ -39,14 +39,13 @@ import {
   subagentCatalogLabels,
   subagentHistoryTargets,
   type AttentionOpenTarget,
-  type CandidateSession,
   type HistoryTarget,
   type PendingAcrossSessions,
   type SessionPageFace,
 } from '../presence/attention-history.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
 import type { CompanyDataInjected } from '../data/use-company-data.ts'
-import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 import { memberRoleText } from '../roles.ts'
 
 /** 页签体注入面：follow 流 + 浮出 + 挂起项快照 + 会话跳转 + lead 归并。 */
@@ -112,10 +111,7 @@ const itemKey = (item: AttentionItem): string =>
  * @param props - 槽 props + 注入面。
  * @returns 注意力面板。
  */
-const defaultAttentionT = ((key: CompanyKey, params?: Record<string, string | number>) => {
-  const template = zh[key]
-  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-}) as CompanyT
+const defaultAttentionT = defaultCompanyT
 
 /** 将 {@link AttentionItem.whatToken} 按当前语言字典展开为文案；旧条目/无 token 退回 `what`。 */
 export function formatAttentionWhat(item: Pick<AttentionItem, 'what' | 'whatToken'>, t: CompanyT): string {
@@ -138,8 +134,11 @@ export function formatAttentionWhat(item: Pick<AttentionItem, 'what' | 'whatToke
   }
 }
 
+const resolveAttentionT = (t: CompanyT | undefined): CompanyT => t ?? defaultAttentionT
+
 export function AttentionTab(props: AttentionTabProps) {
-  const { t = defaultAttentionT, getPending, subscribePending, follow, pageHistory, sessionId, useWorkspaces } = props
+  const { getPending, subscribePending, follow, pageHistory, sessionId, useWorkspaces } = props
+  const t = resolveAttentionT(props.t)
   const [live, setLive] = useState<readonly LivePending[]>([])
   const [events, setEvents] = useState<readonly AttentionEventLike[]>([])
   const [eventsSeen, setEventsSeen] = useState(0)
@@ -152,8 +151,8 @@ export function AttentionTab(props: AttentionTabProps) {
     // BUG-563：归档沿父链展开到子代理；BUG-558：宿主/lead 自身不得被自己的过滤隐身。
     const combined = new Set(expandArchivedSessionIds(archivedSet, byId, projectionsBySession))
     for (const id of collectNonCompanySessionIds(
-      byId as unknown as Readonly<Record<string, { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined>>,
-      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+      byId,
+      projectionsBySession,
     )) combined.add(id)
     combined.delete(String(sessionId))
     combined.delete(String(leadId))
@@ -211,33 +210,34 @@ export function AttentionTab(props: AttentionTabProps) {
   const loadSeqRef = useRef(0)
   // 候选挑选走纯函数（fail-closed，BUG-323）；主视图为 subagent 时先归一到 leadId（BUG-535），再纳同工作区子代理（BUG-450）。
   const candidates = useMemo(
-    () => historyCandidates(byId as unknown as Readonly<Record<string, CandidateSession>>, leadId, HISTORY_SCAN_CAP, excludedSet),
+    () => historyCandidates(byId, leadId, HISTORY_SCAN_CAP, excludedSet),
     [byId, leadId, excludedSet],
   )
   const scanTargets = useMemo<readonly HistoryTarget[]>(() => {
     if (!candidates.ok) return []
     const rootParents = [...new Set([String(leadId), ...candidates.ids])].filter(id => !excludedSet.has(id))
     const subTargets = subagentHistoryTargets(
-      byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
-      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+      byId,
+      projectionsBySession,
       rootParents,
       excludedSet,
     )
     return [...candidates.ids, ...subTargets]
   }, [candidates, byId, projectionsBySession, leadId, excludedSet])
   const subagentLabels = useMemo(
-    () => subagentCatalogLabels(
-      byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
-      projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
-    ),
+    () => subagentCatalogLabels(byId, projectionsBySession),
     [byId, projectionsBySession],
   )
   const historyKey = scanTargets
     .map((target) => {
       const id = typeof target === 'string' ? target : target.id
       const entry = byId[id as SessionId] as { readonly projectionValues?: Readonly<Record<string, unknown>> } | undefined
+      const projMap = projectionsBySession as Readonly<
+        Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>
+      > | undefined
+      const projBag = projMap?.[id]
       const values = mergeSessionProjectionValues(
-        (projectionsBySession?.[id as SessionId] as { readonly values?: Readonly<Record<string, unknown>> } | undefined)?.values,
+        projBag?.values,
         entry?.projectionValues,
       )
       const pulse = readCompanyPulse(values)?.revision ?? 0
@@ -276,7 +276,7 @@ export function AttentionTab(props: AttentionTabProps) {
       clearInterval(timer)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- scanTargets identity is encoded in historyKey; re-scanning only on id/revision/catalog change avoids refetch loops
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scanTargets key encodes id/revision/catalog; avoids refetch loops
   }, [historyKey, pageHistory])
 
   const eventsTruncated = eventsSeen > MAX_EVENTS
@@ -292,10 +292,10 @@ export function AttentionTab(props: AttentionTabProps) {
   }), [eventsTruncated, candidates, ownAsks, history])
   const items = useMemo(
     () => mergeAttention(scopedLive, [...ownAsks.items, ...history.items, ...streamAttention(events, leadId, 'CEO')])
-      .filter(item => !excludedSet.has(String(item.jumpTo)))
+      .filter(item => !excludedSet.has(item.jumpTo))
       .filter((item) => {
         if (item.kind === 'completion' || typeof hostCwd !== 'string') return true
-        const itemCwd = sessionCwdOf(byId, String(item.jumpTo))
+        const itemCwd = sessionCwdOf(byId, item.jumpTo)
         return typeof itemCwd !== 'string' || itemCwd === hostCwd
       }),
     [scopedLive, ownAsks, events, leadId, history, excludedSet, hostCwd, byId],
@@ -366,8 +366,8 @@ export function AttentionTab(props: AttentionTabProps) {
                       onClick={() => {
                         props.openSession(resolveAttentionOpenTarget(
                           item,
-                          byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
-                          projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+                          byId,
+                          projectionsBySession,
                           String(sessionId),
                         ))
                       }}

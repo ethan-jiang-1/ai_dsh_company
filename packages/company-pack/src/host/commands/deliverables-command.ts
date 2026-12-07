@@ -59,6 +59,15 @@ export interface DeliverablesCommandOptions {
   readonly regenerate?: typeof regenerateCatalog
 }
 
+function regenerationOutcome(
+  result: { readonly writeError?: string; readonly warnings?: readonly string[] } | undefined,
+): { readonly writeError: string | undefined; readonly skipped: number } {
+  return {
+    writeError: result?.writeError,
+    skipped: result?.warnings?.length ?? 0,
+  }
+}
+
 /** 注册 `/deliverables` 命令；行为与抽取前逐字一致。 */
 export function registerDeliverablesCommand(ctx: Context, options: DeliverablesCommandOptions): void {
   const audit = options.audit ?? auditLedger
@@ -98,9 +107,8 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
       if (result.ledger === undefined) {
         return { kind: 'error' as const, text: result.warning ?? text('审计写入失败', 'The audit write failed') }
       }
-      const regenerated = regenerate(targetWorkspace, result.ledger, lang)
+      const { writeError: writeFailure, skipped } = regenerationOutcome(regenerate(targetWorkspace, result.ledger, lang))
       // 结构化 writeError 是唯一写败判据（不再用中文正则辨认）；`written === false` 且无 writeError = 内容未变。
-      const writeFailure = regenerated?.writeError
       if (writeFailure !== undefined) {
         return {
           kind: 'error' as const,
@@ -110,7 +118,6 @@ export function registerDeliverablesCommand(ctx: Context, options: DeliverablesC
           ),
         }
       }
-      const skipped = regenerated?.warnings?.length ?? 0
       options.exportNow(store, targetWorkspace)
       return {
         kind: 'success' as const,

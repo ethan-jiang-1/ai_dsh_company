@@ -1,6 +1,7 @@
 // 状态：常驻
 // 何时跑：改 `checks/pre-push-surfaces.mjs`（push 范围计算）或 `tools/lib/core/asset-lanes.mjs` SURFACE_RULES 后；
 //   `pnpm test:checks`（pre-push 也跑）。keyless，秒级，不进 pnpm test。
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/pre-push-surfaces.test.ts`
 //
 // 为什么在这里：判据要真起 git 仓库 + 真跑脚本子进程（`--root` 只服务本自测，见脚本头注）；
 //   tests/ 的 layering 守卫禁止 import checks 驱动，所以自测住 tests/checks/。
@@ -15,38 +16,46 @@
 // 负例留证 2026-11-14：把 `pathsOfRef` 改回「零 remote → 只 diff-tree tip」→ ① 红；
 //   去掉 `isZero(localSha)` 跳过 → ② 红（`bad object 000…`，退出码非零）；
 //   把 `commitPaths` 的 merge 分支删掉（回退成单 diff-tree）→ ④ 红（印「未触发」）。
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 
-const SCRIPT = new URL('../../checks/pre-push-surfaces.mjs', import.meta.url).pathname
+const SCRIPT = fileURLToPath(new URL('../../checks/pre-push-surfaces.mjs', import.meta.url))
 const ZERO = '0000000000000000000000000000000000000000'
 const CLIENT_FILE = 'packages/company-pack/src/client/wiring/error-ring.ts'
 const DOC_FILE = 'docs/README.md'
 
+interface TempGitRepo {
+  readonly dir: string
+  readonly commit: (rel: string, body: string, message: string) => string
+  readonly git: (args: readonly string[]) => string
+  readonly cleanup: () => void
+}
+
 /** 在临时目录造一个带提交的 git 仓库；返回 { dir, commit, cleanup }。 */
-function repo() {
+function repo(): TempGitRepo {
   const dir = mkdtempSync(join(tmpdir(), 'pp-surfaces-'))
-  const git = args => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
+  const git = (args: readonly string[]): string => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
   git(['init', '-q', '--initial-branch', 'main'])
   git(['config', 'user.email', 't@t'])
   git(['config', 'user.name', 't'])
   git(['config', 'commit.gpgsign', 'false'])
-  const commit = (rel, body, message) => {
+  const commit = (rel: string, body: string, message: string): string => {
     mkdirSync(join(dir, rel, '..'), { recursive: true })
     writeFileSync(join(dir, rel), body)
     git(['add', '-A'])
     git(['commit', '-q', '-m', message])
     return git(['rev-parse', 'HEAD'])
   }
-  return { dir, commit, git, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
+  return { dir, commit, git, cleanup: () => { rmSync(dir, { recursive: true, force: true }) } }
 }
 
 /** 把 refs 四元组写进临时 stdin 文件并以 --dry-run 跑真脚本。 */
-function run(workdir, refs) {
+function run(workdir: string, refs: readonly string[]): { readonly status: number | null; readonly out: string } {
   const stdinPath = join(workdir, 'refs.txt')
   writeFileSync(stdinPath, `${refs.join('\n')}\n`)
   const result = spawnSync(process.execPath, [SCRIPT, '--root', workdir, '--stdin', stdinPath, '--dry-run'], { encoding: 'utf8' })
@@ -127,11 +136,12 @@ test('未登记改动面：--dry-run 退出非零并点名登记（2026-11-16 �
 })
 
 test('--paths 归一 ./ 与反斜杠：与裸路径同一结论（2026-11-16 二轮，BUG-201）', () => {
-  const runPaths = paths => spawnSync(process.execPath, [SCRIPT, '--dry-run', '--paths', paths], { encoding: 'utf8' })
+  const runPaths = (paths: string): SpawnSyncReturns<string> =>
+    spawnSync(process.execPath, [SCRIPT, '--dry-run', '--paths', paths], { encoding: 'utf8' })
   const bare = runPaths('packages/company-pack/src/lib/presence/presence.ts')
   const dot = runPaths('./packages/company-pack/src/lib/presence/presence.ts')
   const win = runPaths('packages\\company-pack\\src\\lib\\presence\\presence.ts')
-  for (const [label, result] of [['./ 前缀', dot], ['反斜杠', win]]) {
+  for (const [label, result] of [['./ 前缀', dot], ['反斜杠', win]] as const) {
     const out = `${result.stdout}${result.stderr}`
     assert.equal(result.status, bare.status, `${label} 与裸路径退出码应一致：${out}`)
     assert.match(out, /→ replay/, `${label} 应命中 replay：${out}`)
@@ -153,7 +163,7 @@ test('非 ASCII 路径不被 git 的 C-quote 误判未分类（2026-11-16 二轮
 })
 
 test('--exec-plan --dry-run：docs-only 走快速路径，代码/探针改动按面精准计划（BUG-406）', () => {
-  const runPlan = paths => spawnSync(
+  const runPlan = (paths: string): SpawnSyncReturns<string> => spawnSync(
     process.execPath,
     [SCRIPT, '--exec-plan', '--dry-run', '--paths', paths],
     { encoding: 'utf8' },
@@ -204,7 +214,11 @@ test('--lanes-only --dry-run：收口命令精准列出命中面、--all 全量�
   assert.equal(all.status, 0, all.stdout + all.stderr)
   assert.match(all.stdout, /应跑 client-load、preset、replay/, all.stdout)
 
-  const one = spawnSync(process.execPath, [SCRIPT, '--lanes-only', '--dry-run', '--paths', 'packages/company-pack/src/client/wiring/error-ring.ts'], { encoding: 'utf8' })
+  const one = spawnSync(
+    process.execPath,
+    [SCRIPT, '--lanes-only', '--dry-run', '--paths', 'packages/company-pack/src/client/wiring/error-ring.ts'],
+    { encoding: 'utf8' },
+  )
   assert.equal(one.status, 0, one.stdout + one.stderr)
   assert.match(one.stdout, /应跑 client-load/, one.stdout)
 

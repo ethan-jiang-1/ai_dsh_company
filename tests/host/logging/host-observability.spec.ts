@@ -187,7 +187,7 @@ describe('Host 原生留痕层（host-observability）', () => {
       get: (key: string) => key === 'tools'
         ? { guard: (fn: (exec: { readonly name: string }) => string | undefined) => { guardFn = fn; return () => {} } }
         : key === 'agentPresets' ? { composedPreset: () => 'worker' } : undefined,
-      inject: (_deps: readonly string[], cb: (scope: unknown) => void) => cb(agentCtx),
+      inject: (_deps: readonly string[], cb: (scope: unknown) => void) =>{  cb(agentCtx) },
       effect: (fn: () => () => void) => fn(),
     }
     const listeners = new Map<string, (...args: unknown[]) => void>()
@@ -202,16 +202,21 @@ describe('Host 原生留痕层（host-observability）', () => {
     const registeredTools = new Map<string, { execute: (args: unknown, exec: unknown) => Promise<unknown> }>()
     const retryAgentCtx = {
       get: (key: string) => key === 'agentPresets' ? { composedPreset: () => 'vp-eng' } : undefined,
-      tools: { register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }) => { registeredTools.set(tool.name, tool); return () => {} } },
-      inject: (_deps: readonly string[], cb: (scope: unknown) => void) => cb(retryAgentCtx),
+      tools: {
+        register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<unknown> }) => {
+          registeredTools.set(tool.name, tool)
+          return () => {}
+        },
+      },
+      inject: (_deps: readonly string[], cb: (scope: unknown) => void) =>{  cb(retryAgentCtx) },
       effect: (fn: () => () => void) => fn(),
     }
     const retryCtx = Object.assign(new Context(), {
       on: (event: string, fn: (...args: unknown[]) => void) => { listeners.set(`retry:${event}`, fn); return () => {} },
-      inject: (_deps: readonly string[], cb: (scope: unknown) => void) => cb({
+      inject: (_deps: readonly string[], cb: (scope: unknown) => void) =>{  cb({
         subagents: { startActivation: async () => ({ childId: 'c1', result: Promise.resolve({ stopReason: 'completed' }) }) },
         on: (event: string, fn: (...args: unknown[]) => void) => { listeners.set(`retry:${event}`, fn); return () => {} },
-      }),
+      }) },
     })
     registerSubagentRetry(retryCtx, { surface: { childPreset: 'worker', presets: { 'vp-eng': 1 } } })
     listeners.get('retry:agent/created')?.({ agent: { ctx: retryAgentCtx, session } })
@@ -336,7 +341,7 @@ describe('Host 原生留痕层（host-observability）', () => {
     // 1. 循环引用 Error 作为第二参数不抛错、不被 JSON.stringify 吞成 {}
     const circularErr = new Error('circular-io-failure') as Error & { self?: unknown }
     circularErr.self = circularErr
-    expect(() => companyLogger(ctx, 'gate').warn('prd-gate: failed', circularErr)).not.toThrow()
+    expect(() =>{  companyLogger(ctx, 'gate').warn('prd-gate: failed', circularErr) }).not.toThrow()
     const formattedMsg = hostLog.recent(5).at(-1)?.message ?? ''
     expect(formattedMsg).toContain('circular-io-failure')
     expect(formattedMsg).not.toContain('{}')
@@ -368,16 +373,26 @@ describe('Host 原生留痕层（host-observability）', () => {
 
     const interrupted: string[] = []
     let mode: 'start-hang' | 'result-hang' = 'start-hang'
-    const retryTools = new Map<string, { execute: (args: unknown, exec: unknown) => Promise<{ stopReason: string; attempts: number; childIds: string[] }> }>()
+    const retryTools = new Map<string, {
+      execute: (args: unknown, exec: unknown) => Promise<{ stopReason: string; attempts: number; childIds: string[] }>
+    }>()
     const retryAgentCtx = {
       get: (key: string) => key === 'agentPresets' ? { composedPreset: () => 'vp-eng' } : undefined,
-      tools: { register: (tool: { name: string; execute: (args: unknown, exec: unknown) => Promise<{ stopReason: string; attempts: number; childIds: string[] }> }) => { retryTools.set(tool.name, tool); return () => {} } },
-      inject: (_deps: readonly string[], cb: (scope: unknown) => void) => cb(retryAgentCtx),
+      tools: {
+        register: (tool: {
+          name: string
+          execute: (args: unknown, exec: unknown) => Promise<{ stopReason: string; attempts: number; childIds: string[] }>
+        }) => {
+          retryTools.set(tool.name, tool)
+          return () => {}
+        },
+      },
+      inject: (_deps: readonly string[], cb: (scope: unknown) => void) =>{  cb(retryAgentCtx) },
       effect: (fn: () => () => void) => fn(),
     }
     const retryCtx = Object.assign(ctx, {
       on: (event: string, fn: (...args: unknown[]) => void) => { listeners.set(`retry:${event}`, fn); return () => {} },
-      inject: (_deps: readonly string[], cb: (scope: unknown) => void) => cb({
+      inject: (_deps: readonly string[], cb: (scope: unknown) => void) =>{  cb({
         subagents: {
           startActivation: () => {
             if (mode === 'start-hang') return new Promise(() => {})
@@ -386,7 +401,7 @@ describe('Host 原生留痕层（host-observability）', () => {
           interrupt: (id: string) => { interrupted.push(id) },
         },
         on: (event: string, fn: (...args: unknown[]) => void) => { listeners.set(`retry:${event}`, fn); return () => {} },
-      }),
+      }) },
     })
     registerSubagentRetry(retryCtx, { surface: { childPreset: 'worker', presets: { 'vp-eng': 1 } } })
     listeners.get('retry:agent/created')?.({ agent: { ctx: retryAgentCtx, session } })

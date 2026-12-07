@@ -24,3 +24,26 @@ export function commandWorkspace(workspace: string, agent: CommandAgent | undefi
   if (typeof cwd === 'string' && cwd !== '' && !isDangerousRoot(cwd)) return cwd
   return workspace
 }
+
+/** 解析命令行中可消费的 workspace；缺失或启动未选时统一返回错误回执。 */
+export function resolveCommandWorkspaceOrError(
+  options: {
+    readonly workspace: string
+    readonly dataBlocked: boolean
+    readonly pausedText: string
+    readonly missingText: string
+  },
+  agent: CommandAgent | undefined,
+): { readonly ok: true; readonly workspace: string } | { readonly ok: false; readonly error: { readonly kind: 'error'; readonly text: string } } {
+  const workspace = commandWorkspace(options.workspace, agent)
+  if (workspace === '') {
+    return {
+      ok: false,
+      error: {
+        kind: 'error',
+        text: options.dataBlocked ? options.pausedText : options.missingText,
+      },
+    }
+  }
+  return { ok: true, workspace }
+}

@@ -8,6 +8,8 @@ Status: implemented
 
 > （2026-11-13 落地）
 
+> **部分取代**：本决定第 1 项与第 4 项末端关于 `tests/checks/*.test.mjs` 的表述已被 [2026-12-08-ts-align-phase1-toolchain-lint-guards](../process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md) 部分取代（门禁自测统一迁为类型化 `tests/checks/*.test.ts` 与 `vitest.checks.config.ts`）。
+
 ## 问题
 
 上游 = 用户 2026-11-13 四行对齐表 +「一次做对」；卡 = [suffix-lane-alignment](../../../_backlog/_archive/settled_issues/2026-11-13-suffix-lane-alignment.md)。
@@ -21,7 +23,7 @@ Status: implemented
 3. checks/smoke/（旧目录，已删） → `checks/lanes/`；29 个资产按证据类型改为 `.e2e.mjs`（5）/ `.entry.mjs`（24）；
    runner `fast-lane.mjs` / `keyless-lane.mjs` 留下；两条门禁自测 → `tests/checks/*.test.mjs`。
 4. 四条命令：`test:spec` / `test:e2e` / `test:entry` / `test:checks`；`pnpm test` 保留兼容（= vitest）。
-   `keyless-lane --suffix` 是 e2e/entry 的分派器；`test:checks` 由 `tools/repo/run-check-tests.mjs` 发现执行。
+   `keyless-lane --suffix` 是 e2e/entry 的分派器；`test:checks` 由 `vitest.checks.config.ts`（独立 Vitest 配置，替代退役的原 `run-check-tests` 跑器）发现执行。
 5. 注册表加 `SUFFIX_BY_NAME` / `suffixOf()`；资产名 = base，文件 = `<name>.<suffix>.mjs`。census 冒烟 29。
 
 ## 备选方案

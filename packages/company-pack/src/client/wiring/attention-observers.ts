@@ -50,7 +50,7 @@ export interface SessionStatusObservableLike {
 export interface AttentionObserverDeps {
   readonly remote: AttentionRemote
   readonly sessions: AttentionSessions
-  readonly attention: AttentionRegistry
+  readonly attention: Pick<AttentionRegistry, 'begin'>
 }
 
 function resolveDisplayReasonText(displayReason: unknown, resolveText?: (value: unknown) => string): string | undefined {
@@ -59,7 +59,7 @@ function resolveDisplayReasonText(displayReason: unknown, resolveText?: (value: 
     const resolved = resolveText(displayReason)
     if (typeof resolved === 'string' && resolved.trim() !== '') return resolved.trim()
   }
-  const enVal = Reflect.get(displayReason, 'en')
+  const enVal: unknown = Reflect.get(displayReason, 'en')
   if (typeof enVal === 'string' && enVal.trim() !== '') return enVal.trim()
   for (const val of Object.values(displayReason)) {
     if (typeof val === 'string' && val.trim() !== '') return val.trim()
@@ -120,7 +120,7 @@ export function registerSessionStatusAttentionObserver({
   resolveText,
 }: {
   readonly sessionStatus: SessionStatusObservableLike
-  readonly attention: AttentionRegistry
+  readonly attention: Pick<AttentionRegistry, 'begin'>
   readonly resolveText?: ((value: unknown) => string) | undefined
 }): () => void {
   const active = new Map<string, () => void>()
@@ -131,14 +131,15 @@ export function registerSessionStatusAttentionObserver({
     const snapshot = sessionStatus.getSnapshot()
     const nextKeys = new Set<string>()
     for (const [rawSessionId, status] of snapshot.entries()) {
-      const interaction = status?.pendingInteraction
+      const interaction = (status as SessionStatusEntryLike | undefined)?.pendingInteraction
       if (interaction == null) continue
       const sessionId = typeof interaction.sessionId === 'string' && interaction.sessionId !== ''
         ? interaction.sessionId
-        : String(rawSessionId)
+        : rawSessionId
+      const interactionKind = typeof interaction.kind === 'string' && interaction.kind !== '' ? interaction.kind : 'unknown'
       const interactionKey = typeof interaction.key === 'string' && interaction.key !== ''
         ? interaction.key
-        : `${String(interaction.kind ?? 'unknown')}:${sessionId}`
+        : `${interactionKind}:${sessionId}`
       const compositeKey = `${sessionId}::${interactionKey}`
       const entry = pendingFromStatusInteraction(sessionId, interaction, resolveText)
       if (entry === null) continue
@@ -166,14 +167,14 @@ export function registerSessionStatusAttentionObserver({
 
 function readSessionStatusObservable(uiSession: unknown): SessionStatusObservableLike | undefined {
   if (typeof uiSession !== 'object' || uiSession === null) return undefined
-  const candidate = Reflect.get(uiSession, 'sessionStatus')
+  const candidate: unknown = Reflect.get(uiSession, 'sessionStatus')
   if (typeof candidate !== 'object' || candidate === null) return undefined
-  const getSnapshot = Reflect.get(candidate, 'getSnapshot')
-  const subscribe = Reflect.get(candidate, 'subscribe')
+  const getSnapshot: unknown = Reflect.get(candidate, 'getSnapshot')
+  const subscribe: unknown = Reflect.get(candidate, 'subscribe')
   if (typeof getSnapshot !== 'function' || typeof subscribe !== 'function') return undefined
   return {
-    getSnapshot: () => getSnapshot.call(candidate) as ReadonlyMap<string, SessionStatusEntryLike>,
-    subscribe: (listener: () => void) => subscribe.call(candidate, listener) as () => void,
+    getSnapshot: () => Reflect.apply(getSnapshot, candidate, []) as ReadonlyMap<string, SessionStatusEntryLike>,
+    subscribe: (listener: () => void) => Reflect.apply(subscribe, candidate, [listener]) as () => void,
   }
 }
 
@@ -237,16 +238,16 @@ export function registerAttentionObservers({ remote, sessions, attention }: Atte
  */
 export function installAttentionObservers(ctx: Pick<Context, 'inject'>, attention: AttentionRegistry): void {
   const remoteEntries = new Map<string, Set<() => void>>()
-  const statusCounts = new Map<string, number>()
+  const statusCounts = new Map<string, { count: number }>()
 
   const slotKeyOf = (entry: Parameters<AttentionRegistry['begin']>[0]): string =>
     `${entry.sessionId}::${entry.kind}`
 
-  const remoteAttention: AttentionRegistry = {
+  const remoteAttention: Pick<AttentionRegistry, 'begin'> = {
     begin(entry) {
       const slot = slotKeyOf(entry)
       // 若权威 sessionStatus 已登记该会话同类别活体交互，跳过影子登记避免双计次。
-      if ((statusCounts.get(slot) ?? 0) > 0) return () => {}
+      if (statusCounts.has(slot)) return () => {}
       const release = attention.begin(entry)
       let bucket = remoteEntries.get(slot)
       if (bucket === undefined) {
@@ -254,44 +255,40 @@ export function installAttentionObservers(ctx: Pick<Context, 'inject'>, attentio
         remoteEntries.set(slot, bucket)
       }
       let released = false
+      const targetBucket = bucket
       const done = (): void => {
         if (released) return
         released = true
-        bucket?.delete(done)
-        if (bucket?.size === 0) remoteEntries.delete(slot)
+        targetBucket.delete(done)
+        if (targetBucket.size === 0) remoteEntries.delete(slot)
         release()
       }
-      bucket.add(done)
+      targetBucket.add(done)
       return done
     },
-    list: () => attention.list(),
-    snapshot: () => attention.snapshot(),
-    subscribe: listener => attention.subscribe(listener),
   }
 
-  const statusAttention: AttentionRegistry = {
+  const statusAttention: Pick<AttentionRegistry, 'begin'> = {
     begin(entry) {
       const slot = slotKeyOf(entry)
-      statusCounts.set(slot, (statusCounts.get(slot) ?? 0) + 1)
+      let counter = statusCounts.get(slot)
+      if (counter === undefined) {
+        counter = { count: 0 }
+        statusCounts.set(slot, counter)
+      }
+      counter.count += 1
       // 权威 sessionStatus 到达时，立即销掉 remote.$on 先行登记的同会话同类别影子条目，杜绝双登记。
       const shadows = remoteEntries.get(slot)
       if (shadows !== undefined) {
         for (const releaseShadow of Array.from(shadows)) releaseShadow()
       }
       const release = attention.begin(entry)
-      let released = false
       return () => {
-        if (released) return
-        released = true
-        const nextCount = (statusCounts.get(slot) ?? 1) - 1
-        if (nextCount <= 0) statusCounts.delete(slot)
-        else statusCounts.set(slot, nextCount)
+        counter.count -= 1
+        if (counter.count <= 0) statusCounts.delete(slot)
         release()
       }
     },
-    list: () => attention.list(),
-    snapshot: () => attention.snapshot(),
-    subscribe: listener => attention.subscribe(listener),
   }
 
   ctx.inject(['sessions', 'remote'], (scoped) => {
@@ -307,11 +304,14 @@ export function installAttentionObservers(ctx: Pick<Context, 'inject'>, attentio
     const sessionStatus = readSessionStatusObservable(Reflect.get(scoped, 'uiSession'))
     if (sessionStatus === undefined) return
     const localeSvc: unknown = typeof scoped.get === 'function' ? scoped.get('locale') : undefined
-    const resolveTextFn = typeof localeSvc === 'object' && localeSvc !== null
+    const resolveTextFn: unknown = typeof localeSvc === 'object' && localeSvc !== null
       ? Reflect.get(localeSvc, 'resolveText')
       : undefined
     const resolveText = typeof resolveTextFn === 'function'
-      ? (value: unknown): string => String(Reflect.apply(resolveTextFn, localeSvc, [value]) ?? '')
+      ? (value: unknown): string => {
+        const out: unknown = Reflect.apply(resolveTextFn, localeSvc, [value])
+        return typeof out === 'string' ? out : ''
+      }
       : undefined
     scoped.effect(() => registerSessionStatusAttentionObserver({
       sessionStatus,

@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/notes-tree.mjs`
-> Pin: `tests/checks/notes-tree.test.mjs`
+> Pin: `tests/checks/notes-tree.test.ts`
 > Supersedes: 无
 
 > （2026-11-14；批准：用户 2026-11-14「严格按照我们 repo 的流程准备推动落地」；上游 = [卡](../../../_backlog/_archive/settled_issues/2026-11-14-notes-tree-and-carrier-gates.md)；研究 = [dsh-notes-flow-borrow](../../../_backlog/_archive/research/dsh-notes-flow-borrow/README.md)；部分被 [2026-11-30-dsh-agent-note-alignment.md](2026-11-30-dsh-agent-note-alignment.md) 取代：树形已升为 `{lifecycle}/{class}/` 深度 3 与 `notes-format` 统一 `Status:` 语法，本件保留按目录注入 `AGENTS.md` 门牌与根白名单取舍）
@@ -59,7 +59,7 @@ Status: implemented
 
 | 层 | 命令 | 断言/结果 |
 |---|---|---|
-| 门禁回归 | `node tests/checks/notes-tree.test.mjs` | **19 项 全绿**（合法树零问题、七条形状红、四条状态红/绿、缺失不崩、ok 行） |
+| 门禁回归 | `node tests/checks/notes-tree.test.ts` | **19 项 全绿**（合法树零问题、七条形状红、四条状态红/绿、缺失不崩、ok 行） |
 | 真树红证① | 植入 `notes/zz-lifecycle/` → `node checks/run-gates.mjs` | `FAIL notes-tree: notes/zz-lifecycle/ — 未知生命周期目录（允许：proposed、implemented、rejected、archived）`；删除 → `全绿` |
 | 真树红证② | 植入 `notes/implemented/zz-no-date.md` | `文件名须为 yyyy-mm-dd-<slug>.md（slug 全小写，点号只用于版本号；日期前缀是地址的一部分）` |
 | 真树红证③ | 在 notes 根植入一篇散件（日期命名的 .md） | `根目录只允许 README.md / AGENTS.md（Note 必须住生命周期目录）` |

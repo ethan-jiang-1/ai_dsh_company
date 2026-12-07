@@ -18,7 +18,7 @@ import { joinList, listSeparator } from '../ui/list-separator.ts'
 import { memberDot } from '../../lib/presence/presence-status.ts'
 import { clampRect, loadFloatRect, type FloatRectLike } from '../ui/float-geometry.ts'
 import { BoardPanel, BudgetPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from './company-panels.tsx'
-import { DelegationFlowPanel } from './DelegationFlowPanel.tsx'
+import { DelegationFlowPanel, inspectDelegationFlowNode } from './DelegationFlowPanel.tsx'
 import { buildDelegationTree, isLeadDelegationOwner, type DelegationSessionSummaryLike } from '../../lib/delegation/delegation-tree.ts'
 import { TasksTableView } from './TasksPanel.tsx'
 import { MAX_ACTIVITY, useCompanyData, type CompanyDataInjected } from '../data/use-company-data.ts'
@@ -40,16 +40,21 @@ export type CompanyTabProps = PropsRuntime<'sidebar.right.pane.tab'> & CompanyTa
   readonly compact?: boolean | undefined
 }
 
-/** 在场页签额外需要成员空间入口与旁路对话深链（行可点）。 */
-export type PresenceTabProps = CompanyTabProps & {
+/** 成员点击与旁路深链的公共注入契约（PresenceTab 与 OpsHub 共用）。 */
+export interface PresenceMemberActionProps {
   readonly openMember: (sessionId: SessionId, member: {
     readonly id: string
     readonly role: 'lead' | 'teammate'
     readonly parentId?: string | null | undefined
     readonly mode?: string | null | undefined
   }) => Promise<void>
-  readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
+  readonly openMemberAside?: (
+    (sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void
+  ) | undefined
 }
+
+/** 在场页签额外需要成员空间入口与旁路对话深链（行可点）。 */
+export type PresenceTabProps = CompanyTabProps & PresenceMemberActionProps
 
 /**
  * 页签体共用外框需要的最小 props（`useTabInfo` + 浮出操作）——「待办」页签（AttentionTab）
@@ -149,8 +154,28 @@ export function BoardTab(props: CompanyTabProps) {
 /**
  * 依赖图页签体。
  */
+function delegationSnapshotInput(
+  byId: Readonly<Record<string, DelegationSessionSummaryLike>> | undefined,
+  projectionsBySession: (CompanyTabProps['useSessions'] extends (sel: (s: infer S) => unknown) => unknown
+    ? S extends { readonly projectionsBySession?: infer P } ? P : undefined
+    : undefined) | undefined,
+): {
+  readonly byId?: Readonly<Record<string, DelegationSessionSummaryLike>>
+  readonly projectionsBySession?: CompanyTabProps['useSessions'] extends (sel: (s: infer S) => unknown) => unknown
+    ? S extends { readonly projectionsBySession?: infer P } ? P : undefined
+    : undefined
+} {
+  if (byId === undefined && projectionsBySession === undefined) return {}
+  return {
+    ...(byId === undefined ? {} : { byId }),
+    ...(projectionsBySession === undefined ? {} : { projectionsBySession }),
+  }
+}
+
 export function DagTab(props: CompanyTabProps & {
-  readonly openMemberAside?: ((sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void) | undefined
+  readonly openMemberAside?: (
+    (sessionId: SessionId, memberId: string, target?: { readonly parentId?: string | null; readonly mode?: string | null }) => void
+  ) | undefined
 }) {
   const data = useCompanyData(props, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   const byId = props.useSessions(state => (state as unknown as {
@@ -158,15 +183,7 @@ export function DagTab(props: CompanyTabProps & {
   }).byId)
   const projectionsBySession = props.useSessions(state => state.projectionsBySession)
   const leadId = props.leadOf(props.sessionId)
-  const tree = buildDelegationTree(
-    byId === undefined && projectionsBySession === undefined
-      ? {}
-      : {
-        ...(byId === undefined ? {} : { byId }),
-        ...(projectionsBySession === undefined ? {} : { projectionsBySession }),
-      },
-    leadId,
-  )
+  const tree = buildDelegationTree(delegationSnapshotInput(byId, projectionsBySession), leadId)
   const [redrawKey, setRedrawKey] = useState(0)
   const { openMemberAside } = props
   const inspectAssignee = openMemberAside === undefined ? undefined : (ownerLabel: string): boolean => {
@@ -217,9 +234,7 @@ export function DagTab(props: CompanyTabProps & {
       <DelegationFlowPanel
         key={`flow:${props.sessionId}`}
         tree={tree}
-        onInspectNode={openMemberAside === undefined
-          ? undefined
-          : (node) => { openMemberAside(props.sessionId, node.id, { parentId: node.parentId ?? props.sessionId, mode: node.mode }) }}
+        onInspectNode={inspectDelegationFlowNode(props.sessionId, openMemberAside)}
         t={props.t}
       />
       <DagPanel
@@ -254,12 +269,7 @@ export function PresenceTab(props: PresenceTabProps) {
   const projectionsBySession = props.useSessions(state => state.projectionsBySession)
   const leadId = props.leadOf(props.sessionId)
   const tree = buildDelegationTree(
-    byId === undefined && projectionsBySession === undefined
-      ? {}
-      : {
-        ...(byId === undefined ? {} : { byId }),
-        ...(projectionsBySession === undefined ? {} : { projectionsBySession }),
-      },
+    delegationSnapshotInput(byId, projectionsBySession),
     leadId,
   )
   const nodeById = new Map(tree.nodes.map(node => [node.id, node]))
@@ -297,7 +307,7 @@ export function PresenceTab(props: PresenceTabProps) {
                     type="button"
                     className="wk-row wk-row-button wk-presence-row"
                     disabled={row.role === 'teammate' && row.asideMode === 'external'}
-                    aria-label={t('presence.rowAria', { name: row.displayName, status: t(`presence.status.${row.status}` as CompanyKey), task: row.currentTasks === null ? t('presence.noTask') : t('presence.task', { task: joinList(row.currentTasks, listSeparator(t)) }) })}
+                    aria-label={t('presence.rowAria', { name: row.displayName, status: t(`presence.status.${row.status}`), task: row.currentTasks === null ? t('presence.noTask') : t('presence.task', { task: joinList(row.currentTasks, listSeparator(t)) }) })}
                     title={row.role === 'lead'
                       ? t('presence.openLead')
                       : row.asideMode === 'external'
@@ -322,7 +332,7 @@ export function PresenceTab(props: PresenceTabProps) {
                       {row.role === 'lead' ? <Tag tone="neutral">{t('presence.leadTag')}</Tag> : null}
                       {row.role === 'teammate' && row.asideMode === 'external' ? <Tag tone="outline">{t('delegation.mode.external')}</Tag> : null}
                     </span>
-                    <span className="wk-row-status"><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}` as CompanyKey)}</Tag></span>
+                    <span className="wk-row-status"><Tag tone={memberTone(row.status)}>{t(`presence.status.${row.status}`)}</Tag></span>
                     <span className="wk-row-task" title={row.currentTasks === null ? '' : joinList(row.currentTasks, listSeparator(t))}>{row.currentTasks === null ? '—' : joinList(row.currentTasks, listSeparator(t))}</span>
                   </button>
                   {showAsideColumn ? (

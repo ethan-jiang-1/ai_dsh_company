@@ -33,7 +33,7 @@ function fixture(mode: string, parent = tmpdir()): { workspace: string; root: st
   const drafts = join(root, 'drafts')
   mkdirSync(drafts, { recursive: true })
   writeFileSync(join(root, 'meta.md'), `slug: demo\nkickoff: 2026-11-11\nproductType: business-software\ndeliveryMode: ${mode}\n`)
-  return { workspace, root, drafts, cleanup: () => rmSync(workspace, { recursive: true, force: true }) }
+  return { workspace, root, drafts, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }
 }
 
 function copyTemplates(root: string, mode: string, skip: string[] = [], contentDir = CONTENT_DIR): void {
@@ -123,12 +123,15 @@ describe('managed-service 独立业务文档锚点', () => {
       const modeDir = join(world.content, 'delivery-modes/managed-service')
       const rulesFile = join(modeDir, 'delivery-rules.json')
       const rules = JSON.parse(readFileSync(rulesFile, 'utf8')) as {
-        documents: Record<string, unknown>; requiredSections: Record<string, unknown>; requiredFields: Record<string, unknown>; v1Reminder: string[]
+        documents: Record<string, unknown>
+        requiredSections: Record<string, unknown>
+        requiredFields: Record<string, unknown>
+        v1Reminder: string[]
       }
       expect(Object.hasOwn(rules.documents, id)).toBe(true)
-      delete rules.documents[id]
-      delete rules.requiredSections[id]
-      delete rules.requiredFields[id]
+      Reflect.deleteProperty(rules.documents, id)
+      Reflect.deleteProperty(rules.requiredSections, id)
+      Reflect.deleteProperty(rules.requiredFields, id)
       rules.v1Reminder = rules.v1Reminder.filter(key => key !== id)
       writeFileSync(rulesFile, JSON.stringify(rules))
       const target = resolve(world.delivery.root, file)
@@ -140,7 +143,7 @@ describe('managed-service 独立业务文档锚点', () => {
       const result = await command.handler({ rawInput: `check ${SLUG}` })
       expect(result.kind).toBe('success')
       expect(result.text).toContain('文档 5 份')
-      assert.throws(() => assertManagedSuccess(result), {
+      assert.throws(() =>{  assertManagedSuccess(result) }, {
         name: 'AssertionError', message: 'managed-service business requires six documents',
       })
     } finally { world.cleanup() }
@@ -385,7 +388,10 @@ describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
     const { workspace, cleanup } = fixture('project-services')
     try {
       let noContentDef: Definition | undefined
-      registerDeliveryCommand({ commands: { register: (d: Definition) => { noContentDef = d } } } as never, { dataBlocked: false, workspace })
+      registerDeliveryCommand(
+        { commands: { register: (d: Definition) => { noContentDef = d } } } as never,
+        { dataBlocked: false, workspace },
+      )
       expect((await noContentDef!.handler({ rawInput: `check ${SLUG}` })).kind).toBe('error')
     } finally { cleanup() }
 
@@ -406,7 +412,8 @@ describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
     expect(formatted.some(line => line.includes('Unsafe path'))).toBe(true)
   })
 
-  // 负例留证 2026-12-04：BUG-512 —— /delivery check 用 readTextInside 将 symlink 折叠成 missing 且 formatDeliveryProblems unsafe 硬编码英文 ⇒ 以下用例红；改用三态读与 tr 后绿。
+  // 负例留证 2026-12-04：BUG-512 —— /delivery check 用 readTextInside 将 symlink 折叠成 missing 且 formatDeliveryProblems unsafe 硬编码英文 ⇒
+  // 以下用例红；改用三态读与 tr 后绿。
   it('BUG-512：symlink 交付文档报告 unsafe 而非缺文档，且 zh 模式下 unsafe 提示不出英文 Unsafe path', async () => {
     const zhUnsafe = formatDeliveryProblems([
       { code: 'unsafe', key: 'SOW', file: 'drafts/sow.md', reason: 'symlink' },
@@ -425,6 +432,15 @@ describe('delivery-rules 注释与在线校验一致性（BUG-421）', () => {
       expect(result.text).not.toContain('缺 SOW')
       expect(result.text).not.toContain('Unsafe path for')
       expect(result.text).toMatch(/symlink|不安全/)
+
+      const badSlug = await mount(workspace).handler({ rawInput: 'check ../outside' })
+      expect(badSlug.kind).toBe('error')
+
+      writeFileSync(join(outside, 'meta.md'), 'slug: demo\ndeliveryMode: project-services\n')
+      rmSync(join(root, 'meta.md'))
+      symlinkSync(join(outside, 'meta.md'), join(root, 'meta.md'))
+      const unsafeMeta = await mount(workspace).handler({ rawInput: `check ${SLUG}` })
+      expect(unsafeMeta.kind).toBe('error')
     } finally {
       cleanup()
       rmSync(outside, { recursive: true, force: true })

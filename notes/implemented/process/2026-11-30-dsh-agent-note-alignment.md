@@ -116,7 +116,7 @@ Status: implemented
 
 绿面：`pnpm verify` 全 PASS（`notes-tree` / `notes-format` / `notes-archive-seal` /
 `notes-supersession` / `proposal-scheduled`）；`pnpm notes:audit` 可跑（implemented 159 / archived 197 / receipts 35）；`pnpm test:checks` 全数；
-`pnpm typecheck` 与 `pnpm lint` 对改动面 0 错误；`pnpm test tests/repo/` 全量通过。判据的回归负例 = `tests/checks/notes-tree.test.mjs`、
+`pnpm typecheck` 与 `pnpm lint` 对改动面 0 错误；`pnpm test tests/repo/` 全量通过。判据的回归负例 = `tests/checks/notes-tree.test.ts`、
 `notes-format.test.mjs`、`notes-archive-seal.test.mjs` 与 `gate-mutation.test.mjs` 的新分支。
 
 真入口收口：`client-load` / `preset` / `replay` 三条车道 全绿。其中 `foundation-workspace` 与

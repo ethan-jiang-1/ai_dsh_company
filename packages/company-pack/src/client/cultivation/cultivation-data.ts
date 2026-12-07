@@ -345,8 +345,8 @@ export function useCultivationPanelData(
         }
         const fullyRead = new Set<string>()
         for (let index = 0; index < summaries.length; index += 1) {
-          const summary = summaries[index]!
-          if (!full.has(summary.id)) continue
+          const summary = summaries[index]
+          if (summary === undefined || !full.has(summary.id)) continue
           const read = await files.readRecord(sessionId, `${RUN_BUNDLE_PATHS.records}/${summary.id}.md`, controller.signal)
           if (stale()) return
           const record = read.ok ? parseRecord(summary.id, read.text) : null

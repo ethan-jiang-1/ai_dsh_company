@@ -12,7 +12,7 @@ import {
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const makeT = (dict: Record<string, string>) =>
-  ((key: CompanyKey) => dict[key] ?? String(key)) as unknown as ComponentProps<typeof CompanyCommandView>['t']
+  ((key: CompanyKey) => dict[key] ?? key) as unknown as ComponentProps<typeof CompanyCommandView>['t']
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
 
@@ -24,7 +24,7 @@ function mountDom(node: ReactNode) {
   mounted.push({ root, container })
   return {
     container,
-    rerender(next: ReactNode) {
+    rerender: (next: ReactNode) => {
       act(() => { root.render(next) })
     },
   }

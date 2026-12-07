@@ -21,6 +21,7 @@ import {
 } from '../../lib/accounting/board-decision.ts'
 import type { COMPANY_NS, CompanyKey, CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
+import { isRecord, isUnknownArray } from '../../lib/shared/guards.ts'
 import { ROLE_MARK } from '../ui/RoleBadge.tsx'
 
 export const BOARD_DECISION_COMPOSER_ID = 'company-board-decision' as const
@@ -222,14 +223,14 @@ function writeAllPersistedBoardDrafts(store: Record<string, PersistedBoardDraft>
 
 function readPersistedBoardDraft(key: string, questionCount: number): PersistedBoardDraft | null {
   if (key === '') return null
-  const entry = readAllPersistedBoardDrafts()[key]
+  const entry = readAllPersistedBoardDrafts()[key] as { readonly index?: unknown; readonly drafts?: unknown } | undefined
   if (entry === undefined) return null
-  if (!Array.isArray(entry.drafts) || entry.drafts.length !== questionCount) return null
+  if (!isUnknownArray(entry.drafts) || entry.drafts.length !== questionCount) return null
   const drafts: QuestionDraft[] = []
   for (const item of entry.drafts) {
-    if (typeof item !== 'object' || item === null) return null
-    const selected = Array.isArray(item.selected)
-      ? item.selected.filter((v: unknown): v is string => typeof v === 'string')
+    if (!isRecord(item)) return null
+    const selected = isUnknownArray(item.selected)
+      ? item.selected.filter((v): v is string => typeof v === 'string')
       : []
     const custom = typeof item.custom === 'string' ? item.custom : ''
     drafts.push({ selected, custom })
@@ -245,7 +246,7 @@ function savePersistedBoardDraft(key: string, index: number, drafts: readonly Qu
   const hasContent = drafts.some(d => d.selected.length > 0 || d.custom.trim() !== '')
   const store = readAllPersistedBoardDrafts()
   if (!hasContent && !Object.hasOwn(store, key)) return
-  delete store[key]
+  Reflect.deleteProperty(store, key)
   if (hasContent) {
     store[key] = { index, drafts }
   }
@@ -256,7 +257,7 @@ function clearPersistedBoardDraft(key: string): void {
   if (key === '') return
   const store = readAllPersistedBoardDrafts()
   if (!Object.hasOwn(store, key)) return
-  delete store[key]
+  Reflect.deleteProperty(store, key)
   writeAllPersistedBoardDrafts(store)
 }
 
@@ -341,16 +342,16 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   }
 
   const safeIndex = Math.min(index, Math.max(0, questions.length - 1))
-  const currentQuestion = questions[safeIndex]!
+  const currentQuestion = questions[safeIndex]
   const currentDraft = drafts[safeIndex] ?? { selected: [], custom: '' }
   const meta: BoardDecisionMeta | null = useMemo(
-    () => parseBoardDecisionMeta(currentQuestion),
+    () => (currentQuestion === undefined ? null : parseBoardDecisionMeta(currentQuestion)),
     [currentQuestion],
   )
-  const titleText = meta?.topic ?? currentQuestion.header ?? t('boardDecision.title')
+  const titleText = meta?.topic ?? currentQuestion?.header ?? t('boardDecision.title')
   const promptText = meta?.cleanQuestion !== undefined
     ? meta.cleanQuestion
-    : currentQuestion.question
+    : (currentQuestion?.question ?? '')
   const liveSnap = matched.snapshot?.()
   const countdownActive = liveSnap === undefined
     ? true
@@ -383,6 +384,8 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
     }
   }, [isReadOnly, liveSnap?.closed, matched.key])
 
+  if (currentQuestion === undefined) return null
+
   const updateCurrentDraft = (updater: (prev: QuestionDraft) => QuestionDraft): void => {
     if (isReadOnly || submitting || !canSubmit) return
     matched.engage?.()
@@ -404,8 +407,9 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   }
 
   const handleTakeTime = (): void => {
-    if (!canTakeTime || submitting) return
-    matched.takeTime?.()
+    const takeTime = matched.takeTime
+    if (!canTakeTime || submitting || takeTime === undefined) return
+    takeTime()
     setHoldingLocal(true)
   }
 
@@ -493,6 +497,18 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
   const selectedSummary = currentDraft.selected.join(', ') || currentDraft.custom.trim()
   const dismissLabel = isReadOnly || matched.dismissal === 'hide' ? t('boardDecision.close') : t('boardDecision.dismiss')
 
+  const dismissButton = matched.dismiss === undefined ? null : (
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={!isReadOnly && (submitting || (matched.dismissal !== 'hide' && !canSubmit))}
+      data-board-decision-dismiss=""
+      onClick={() => { void handleDismiss() }}
+    >
+      {dismissLabel}
+    </Button>
+  )
+
   if (minimized) {
     return (
       <div
@@ -524,17 +540,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           >
             {t('boardDecision.expand')}
           </Button>
-          {matched.dismiss !== undefined ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!isReadOnly && (submitting || (matched.dismissal !== 'hide' && !canSubmit))}
-              data-board-decision-dismiss=""
-              onClick={() => { void handleDismiss() }}
-            >
-              {dismissLabel}
-            </Button>
-          ) : null}
+          {dismissButton}
         </div>
       </div>
     )
@@ -592,17 +598,7 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
           >
             {t('boardDecision.minimize')}
           </Button>
-          {matched.dismiss !== undefined ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!isReadOnly && (submitting || (matched.dismissal !== 'hide' && !canSubmit))}
-              data-board-decision-dismiss=""
-              onClick={() => { void handleDismiss() }}
-            >
-              {dismissLabel}
-            </Button>
-          ) : null}
+          {dismissButton}
         </div>
       </div>
 

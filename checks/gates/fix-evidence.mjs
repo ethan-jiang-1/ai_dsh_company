@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { sectionStructuralText } from '../../packages/company-pack/src/lib/docs/markdown-shape-core.js'
+import { sectionStructuralText } from '../../packages/company-pack/src/lib/docs/markdown-shape-core.ts'
 import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.mjs'
 
 // ── 修复证据门（fix-evidence，2026-11-14 立）──────────────────────────────────────
@@ -68,7 +68,7 @@ function frontmatter(text) {
 
 /**
  * 取 `## <heading>` 到下一个结构 `## ` 之间的**结构行**正文（BUG-178 + W2 假字段封堵）。
- * 形状判据唯一家 = markdown-shape-core.js：BOM/CRLF 归一、围栏/注释/跨行 code span 内的标题不算节，
+ * 形状判据唯一家 = markdown-shape-core.ts：BOM/CRLF 归一、围栏/注释/跨行 code span 内的标题不算节，
  * 且节内非结构行（围栏代码块、块注释等）一律置空，避免围栏里的示例 `- 改动面：` 被误读为真证据。
  * @param {string} text 卡片全文。
  * @param {string} heading 节标题（不含 `## `）。
@@ -137,7 +137,9 @@ function positionals(tokens, valueFlags) {
  * @param {string} command 反引号里的命令原文。
  * @returns {string | undefined} 不可执行的原因；undefined = 可解析。
  */
-function commandProblem(root, command, scriptsCache) {
+function commandProblem(root, command, scriptsCache, historicalSha = undefined) {
+  const targetExists = (rel) => existsSync(join(root, rel))
+    || (historicalSha !== undefined && git(root, ['cat-file', '-e', `${historicalSha}:${rel}`]) !== undefined)
   const tokens = command.split(/\s+/).filter(Boolean)
   const bin = tokens[0]
   if (bin === 'pnpm') {
@@ -163,7 +165,7 @@ function commandProblem(root, command, scriptsCache) {
   if (bin === 'node') {
     const target = positionals(tokens.slice(1), VALUE_FLAGS.node)[0]
     if (target === undefined) return 'node 缺入口文件'
-    if (!existsSync(join(root, target))) return `node 目标不存在：${target}`
+    if (!targetExists(target)) return `node 目标不存在：${target}`
     if (!SCRIPT_FILE.test(target)) return `node 目标须是脚本文件：${target}`
     if (!EVIDENCE_SURFACE.test(target)) return `node 目标须在 tests/checks/tools 面：${target}（任意文件不算证据）`
     return undefined
@@ -174,7 +176,7 @@ function commandProblem(root, command, scriptsCache) {
     if (name === undefined) return '缺可执行名'
     if (!existsSync(join(root, 'node_modules/.bin', name))) return `本地没有可执行 ${name}`
     for (const token of bin === 'npx' ? args.slice(1) : args) {
-      if (/^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(token) && !existsSync(join(root, token))) {
+      if (/^(?:tests|checks|tools|packages|probes|docs|snapshots)\//.test(token) && !targetExists(token)) {
         return `命令引用的路径不存在：${token}`
       }
     }
@@ -184,7 +186,7 @@ function commandProblem(root, command, scriptsCache) {
     if (tokens.includes('-c')) return 'sh -c 是内联脚本，不算可复跑证据（写成脚本文件）'
     const target = positionals(tokens.slice(1), new Set())[0]
     if (target === undefined) return 'sh 缺脚本'
-    if (!existsSync(join(root, target))) return `sh 脚本不存在：${target}`
+    if (!targetExists(target)) return `sh 脚本不存在：${target}`
     if (!SCRIPT_FILE.test(target)) return `sh 脚本须是脚本文件：${target}`
     if (!EVIDENCE_SURFACE.test(target)) return `sh 脚本须在 tests/checks/tools 面：${target}`
     return undefined
@@ -274,18 +276,30 @@ function checkCard(root, rel, text, state) {
   if (redCommands.length > 0 && greenCommands.length > 0 && !redCommands.some(command => greenCommands.includes(command))) {
     state.problems.push(`${rel} 的红/绿没有同一条命令（红→绿必须用同一条命令复跑：红=${redCommands.join(' / ')}；绿=${greenCommands.join(' / ')}）`)
   }
-  for (const command of new Set([...redCommands, ...greenCommands])) {
-    const problem = commandProblem(root, command, state.scriptsCache)
-    if (problem !== undefined) state.problems.push(`${rel} 的红/绿命令不可执行（${command}）：${problem}`)
-  }
   const commitField = field(evidence, '提交')
   const sha = commitField === undefined ? undefined : /^commit\s+([0-9a-f]{7,40})$/.exec(commitField)?.[1]
+  let verifiedSha
+  let cached
+  if (sha !== undefined && state.gitAvailable) {
+    cached = lookupAncestor(state.ancestors, sha)
+    if (cached !== undefined) {
+      verifiedSha = cached.fullSha
+    } else if (
+      git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined
+      && git(root, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== undefined
+    ) {
+      verifiedSha = sha
+    }
+  }
+  for (const command of new Set([...redCommands, ...greenCommands])) {
+    const problem = commandProblem(root, command, state.scriptsCache, verifiedSha)
+    if (problem !== undefined) state.problems.push(`${rel} 的红/绿命令不可执行（${command}）：${problem}`)
+  }
   if (sha === undefined) {
     state.problems.push(`${rel} 缺 \`- 提交：commit <sha>\`（红→绿发生在哪次提交）`)
     return
   }
   if (!state.gitAvailable) { state.shallowSkipped += 1; return }
-  const cached = lookupAncestor(state.ancestors, sha)
   let date
   let changed
   if (cached !== undefined) {

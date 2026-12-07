@@ -35,7 +35,7 @@ describe('公司盘根 residency 与写 gate', () => {
     symlinkSync(outside, join(ws, '.dsh-company'))
     try {
       expect(() => ensureCompanyRoot(ws)).toThrow(/symlink/)
-      expect(() => writeCompanyAtomic(ws, '.dsh-company/startup.json', '{}')).toThrow(/symlink/)
+      expect(() =>{  writeCompanyAtomic(ws, '.dsh-company/startup.json', '{}') }).toThrow(/symlink/)
       expect(existsSync(join(outside, 'startup.json'))).toBe(false)
     } finally { rmSync(ws, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }) }
   })
@@ -46,7 +46,7 @@ describe('公司盘根 residency 与写 gate', () => {
     mkdirSync(join(ws, '.dsh-company'), { recursive: true })
     symlinkSync(outside, join(ws, '.dsh-company/kb'))
     try {
-      expect(() => writeCompanyAtomic(ws, '.dsh-company/kb/x.json', '{}')).toThrow(/symlink/)
+      expect(() =>{  writeCompanyAtomic(ws, '.dsh-company/kb/x.json', '{}') }).toThrow(/symlink/)
       expect(existsSync(join(outside, 'x.json'))).toBe(false)
     } finally { rmSync(ws, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }) }
   })
@@ -55,7 +55,7 @@ describe('公司盘根 residency 与写 gate', () => {
     const ws = temp()
     try {
       blockCompanyWrites('lease blocked')
-      expect(() => writeCompanyAtomic(ws, '.dsh-company/startup.json', '{}')).toThrow(CompanyWriteBlockedError)
+      expect(() =>{  writeCompanyAtomic(ws, '.dsh-company/startup.json', '{}') }).toThrow(CompanyWriteBlockedError)
       expect(existsSync(join(ws, '.dsh-company/startup.json'))).toBe(false)
       unblockCompanyWrites()
       writeCompanyAtomic(ws, '.dsh-company/startup.json', '{}')
@@ -92,10 +92,10 @@ describe('公司盘根 residency 与写 gate', () => {
     try {
       symlinkSync(outside, join(ws, '.dsh-company'))
       expect(() => nodeCultivationStorage.writeRecord(records, draft)).toThrow(/symlink/)
-      expect(() => writePendingRevoke(ws, {
+      expect(() =>{  writePendingRevoke(ws, {
         schema: 1, role: 'ceo', slug: 'm1', revokedAt: 'x', createdAt: 'x', records: [],
-      })).toThrow(/symlink/)
-      expect(() => appendRotatingLine(join(ws, '.dsh-company/logs/upgrade.log'), 'x\n')).toThrow(/symlink/)
+      }) }).toThrow(/symlink/)
+      expect(() =>{  appendRotatingLine(join(ws, '.dsh-company/logs/upgrade.log'), 'x\n') }).toThrow(/symlink/)
       expect(existsSync(join(outside, 'cultivation'))).toBe(false)
       expect(existsSync(join(outside, 'logs'))).toBe(false)
     } finally { rmSync(ws, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }) }

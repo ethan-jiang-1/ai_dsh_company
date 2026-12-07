@@ -8,7 +8,7 @@ Status: implemented
 
 > （2026-11-27 落地；用户批准方案 A）
 
-> **部分取代**：[2026-11-13-test-asset-loop](../testing/2026-11-13-test-asset-loop.md) 第 6 项（`coverage:ratchet` 不再无条件塞进 `.githooks/pre-push` 每次运行；下沉至 `pnpm release --verify`、每周 CI 与手动 `pnpm coverage:ratchet`）；[2026-11-18-release-docs-only-and-pre-push-budget](../../archived/process/2026-11-18-release-docs-only-and-pre-push-budget.md) 第 2 项（原 pre-push 46s 预算挂起与「输掉的方案：pre-push 去掉 coverage」因触发条件兑现由本决定取代）。另本决定第 3 项中「`pre-push` 阻塞执行真入口面与拆两次跑 `vitest related` + `targeted`」已于同日被 [2026-11-27-prepush-decouple-live-lanes-and-single-vitest](2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md) 进一步演进取代；「`pre-push` 完全不跑 V8 覆盖率」的边界已被 [2026-12-03-prepush-incremental-coverage-and-dev-discipline](2026-12-03-prepush-incremental-coverage-and-dev-discipline.md) 部分取代（全量棘轮仍留在收口/CI，改动/新增源码在单次 Vitest 中附带 scoped 增量覆盖底线）。
+> **部分取代**：[2026-11-13-test-asset-loop](../testing/2026-11-13-test-asset-loop.md) 第 6 项（`coverage:ratchet` 不再无条件塞进 `.githooks/pre-push` 每次运行；下沉至 `pnpm release --verify`、每周 CI 与手动 `pnpm coverage:ratchet`）；[2026-11-18-release-docs-only-and-pre-push-budget](../../archived/process/2026-11-18-release-docs-only-and-pre-push-budget.md) 第 2 项（原 pre-push 46s 预算挂起与「输掉的方案：pre-push 去掉 coverage」因触发条件兑现由本决定取代）。另本决定第 3 项中「`pre-push` 阻塞执行真入口面与拆两次跑 `vitest related` + `targeted`」已于同日被 [2026-11-27-prepush-decouple-live-lanes-and-single-vitest](2026-11-27-prepush-decouple-live-lanes-and-single-vitest.md) 进一步演进取代；「`pre-push` 完全不跑 V8 覆盖率」的边界已被 [2026-12-03-prepush-incremental-coverage-and-dev-discipline](2026-12-03-prepush-incremental-coverage-and-dev-discipline.md) 部分取代（全量棘轮仍留在收口/CI，改动/新增源码在单次 Vitest 中附带 scoped 增量覆盖底线）；本决定第 4 项末端中 `tests/checks/*` 工具与静态守卫形态已于 2026-12-08 被 [2026-12-08-ts-align-phase1-toolchain-lint-guards](2026-12-08-ts-align-phase1-toolchain-lint-guards.md) 部分取代（迁为 `.test.ts` + type-aware `oxlint` / `jscpd` / 7 项守卫）。
 ## 问题
 
 上游 = 用户 2026-11-27 指令修复 [BUG-406](../../../_backlog/_archive/fixed_bugs/BUG-406-regression-coverage-prepush-cpu-saturation-and-timeouts.md) 并批准方案 A。
@@ -29,7 +29,7 @@ Status: implemented
    - `tests/host/contract/structure-agreement.spec.ts` 与 `tests/lib/docs/markdown-shape.property.spec.ts` 日常抽样收敛为 `60` 例 / `27` 组（覆盖全部语法分支、历史回归 seed=0/1/3 与 9 类故障 × 3 轮），全量 `1000` 例 / `90` 组保留在 `checks/lanes/generative.e2e.mjs`；
    - `tests/client/company-client-composition.spec.ts` 用微任务 flush 替代 40 次 `setTimeout(0)`；
    - 三个 `tsconfig.test-*.json` 开启 `incremental: true` 并把 `.tsbuildinfo` 重定向至 `runtime/cache/tsc/`（符合 `policy §P4`）；
-   - `tools/repo/run-check-tests.mjs` 改为 3 并发有序汇总执行；`tests/support/content-worlds.mjs` 缓存 `package.json` 读取；
+   - 原 check 跑器退役，改由 `vitest.checks.config.ts` 按 `pool: 'forks'` 并发上限汇总执行；`tests/support/content-worlds.ts` 缓存 `package.json` 读取；
    - `checks/lanes/{client-load,multi-window-banner,client-error-chain}.entry.mjs` 与 `probes/browser-visual/cdp-probe.mjs` 用 DOM/状态条件等待替代固定 1.5s–12s 硬睡。
 
 ## 备选方案
@@ -64,7 +64,7 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] Vitest 并发上限、同 `HEAD` + `summarySha256` 缓存复用判据与 `planPrePush` 按面规则 → `tests/tools/coverage-baseline.spec.ts`、`tests/tools/lane-match.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs`
-- [covered] `fix-evidence` 批量 git 索引（含 7 位短 SHA 与 merge 回落）与 5 分支拒绝语义 → `tests/checks/fix-evidence.test.mjs`、`tests/checks/gate-mutation.test.mjs`
+- [covered] Vitest 并发上限、同 `HEAD` + `summarySha256` 缓存复用判据与 `planPrePush` 按面规则 → `tests/tools/coverage-baseline.spec.ts`、`tests/tools/lane-match.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/checks/pre-push-surfaces.test.ts`
+- [covered] `fix-evidence` 批量 git 索引（含 7 位短 SHA 与 merge 回落）与 5 分支拒绝语义 → `tests/checks/fix-evidence.test.ts`、`tests/checks/gate-mutation.test.ts`
 - [covered] 4 条改写等待逻辑的浏览器车道与探针（`client-load`、`multi-window-banner`〔Wave 3 下沉〕、`client-error-chain`〔Wave 3 合并进 `ui-scene`〕、`ui-scene` + `cdp-probe`）均已真 Chromium 实跑 PASS → `checks/lanes/client-load.entry.mjs`、`tests/client/wiring/instance-guard.spec.ts`、`checks/lanes/ui-scene.entry.mjs`、`probes/browser-visual/cdp-probe.mjs`
 - [policy] 全仓覆盖率棘轮在 `pre-push` 不再逐次触发，改由发布前 `release:verify`、每周 `fresh-clone.yml` CI 与阶段收口手动 `pnpm coverage:ratchet` 守底线 → `docs/testing.md`

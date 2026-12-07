@@ -75,7 +75,7 @@ export class UnsafeCultivationPathError extends Error {
 /** Return null only when a path component is absent; propagate other filesystem failures. */
 function lstatOrNull(path: string): NonNullable<ReturnType<typeof lstatSync>> | null {
   try {
-    return lstatSync(path) ?? null
+    return lstatSync(path)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
@@ -260,7 +260,9 @@ function ensureRecordsDirectory(recordsDir: string): void {
 }
 
 /** 读全部记录（文件名倒序 = 最新在前；坏形状或非普通文件跳过并计数）。 */
-function loadRecords(recordsDir: string): { readonly records: readonly CultivationRecord[]; readonly broken: number; readonly reachable: boolean } {
+function loadRecords(
+  recordsDir: string,
+): { readonly records: readonly CultivationRecord[]; readonly broken: number; readonly reachable: boolean } {
   if (recordsDirectoryState(recordsDir) === 'missing') return { records: [], broken: 0, reachable: false }
   const records: CultivationRecord[] = []
   let broken = 0
@@ -296,7 +298,7 @@ function loadRecords(recordsDir: string): { readonly records: readonly Cultivati
 export function applyRecordUpdates(text: string, updates: Readonly<Record<string, string>>): string | null {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
   if (match === null) return null
-  const lines = match[1]!.split('\n')
+  const lines = (match[1] ?? '').split('\n')
   for (const [key, value] of Object.entries(updates)) {
     const at = lines.findIndex(line => line.startsWith(`${key}:`))
     if (at === -1) lines.push(`${key}: ${value}`)

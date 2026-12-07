@@ -50,7 +50,7 @@ function makeCleanTeamLogs() {
 
 describe('motion-trajectory-oracle（离线 6 条红线 + Milestone DAG + first-attempt 穿透）', () => {
   it('空轨迹与非法输入硬判 FAIL（score = 0），杜绝默认全绿', () => {
-    expect(() => evaluateMotionTrajectory(null as never)).toThrow(TypeError)
+    expect(() => evaluateMotionTrajectory(null)).toThrow(TypeError)
 
     const emptyTree = summarizeSessionTree([{ type: 'session', id: 'empty-1', agentPreset: 'ceo' }], [])
     const verdict = evaluateMotionTrajectory(emptyTree)

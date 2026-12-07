@@ -70,7 +70,7 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     expect(COMPANY_CONTRAST_ROOT_SELECTORS).toContain('[data-company-turn-tail]')
 
     const contrastSrc = buildContrastAuditScript({ themeName: 'light', minRatio: 4.5 })
-    expect(() => new Function(`return (${contrastSrc})`)).not.toThrow()
+    expect(() => new vm.Script(`(${contrastSrc})`)).not.toThrow()
     expect(contrastSrc).toContain('upstreamTagTelemetry')
     expect(contrastSrc).toContain('[data-ref-chip]')
     expect(contrastSrc).toContain('[data-disclosure-row]')
@@ -80,7 +80,7 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     expect(contrastSrc).toContain(JSON.stringify('.wk-resource-preview'))
 
     const overflowSrc = buildOverflowAuditScript({ tolerancePx: 2 })
-    expect(() => new Function(`return (${overflowSrc})`)).not.toThrow()
+    expect(() => new vm.Script(`(${overflowSrc})`)).not.toThrow()
     expect(overflowSrc).toContain('docOverflowPx')
   })
 
@@ -130,12 +130,12 @@ describe('pure browser audit & exploration helpers (tools/lib/probe/browser-audi
     expect(contrastSrc).toContain('companyStyled')
 
     const scrollSrc = buildVerticalScrollTrapAuditScript()
-    expect(() => new Function(`return (${scrollSrc})`)).not.toThrow()
+    expect(() => new vm.Script(`(${scrollSrc})`)).not.toThrow()
     expect(scrollSrc).toContain('unscrollable-overflow')
     expect(scrollSrc).toContain('flex-end-top-clip')
 
     const clipSrc = buildContainerClipAuditScript({ checkHitTarget: true })
-    expect(() => new Function(`return (${clipSrc})`)).not.toThrow()
+    expect(() => new vm.Script(`(${clipSrc})`)).not.toThrow()
     expect(clipSrc).toContain('crushed-width')
     expect(clipSrc).toContain('ancestor-clip')
     expect(clipSrc).toContain('hit-obscured')

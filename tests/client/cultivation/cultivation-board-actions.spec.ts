@@ -8,9 +8,12 @@
  * 断言到动作面的入参；**不主张**真浏览器渲染（那层归 `client-load-smoke` 与 browser-visual 探针）。
  * 红证（先红后绿）：本 spec 在按钮与动作面 prop 存在前实跑红（见毕业 Note 验证节）。
  */
-// 负例留证 2026-11-27：use-cultivation-board / CultivationBoardSections 直接将翻译文本写入 reasonProblem / verificationProblem state ⇒ 热切 language='en' 后仍滞留中文报错（BUG-397）；改存结构化状态码并在渲染期解析后绿。BUG-397
-// 负例留证 2026-11-27：CultivationAdopted records=null 空白、撤回取消未随 pendingIds 禁用或 CultivationFeedback 把 null 与 !reachable 合并 ⇒ 首帧加载态空白/误报不可达且取消可破坏进行中的撤回（BUG-400）；拆态与加锁后绿。BUG-400
-// 负例留证 2026-11-27：CultivationMine 对 status==='adopted' && revokedAt!==undefined 仍渲染绿色 mineAdoptedByTarget ⇒ 撤回后同屏上方仍显示已采纳（BUG-404）；改判 warning revoked 标签后绿。BUG-404
+// 负例留证 2026-11-27：use-cultivation-board / CultivationBoardSections 直接将翻译文本写入 reasonProblem / verificationProblem state ⇒ 热切
+// language='en' 后仍滞留中文报错（BUG-397）；改存结构化状态码并在渲染期解析后绿。BUG-397
+// 负例留证 2026-11-27：CultivationAdopted records=null 空白、
+// 撤回取消未随 pendingIds 禁用或 CultivationFeedback 把 null 与 !reachable 合并 ⇒ 首帧加载态空白/误报不可达且取消可破坏进行中的撤回（BUG-400）；拆态与加锁后绿。BUG-400
+// 负例留证 2026-11-27：CultivationMine 对 status==='adopted' && revokedAt!==undefined 仍渲染绿色 mineAdoptedByTarget ⇒ 撤回后同屏上方仍显示已采纳（BUG-404）；
+// 改判 warning revoked 标签后绿。BUG-404
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -52,7 +55,7 @@ function record(over: Partial<CultivationRecord> = {}): CultivationRecord {
     title: '做法：收口盘点先列未决清单。',
     body: '',
     ...over,
-  } as CultivationRecord
+  }
 }
 
 /** 记录调用的桩动作面。 */
@@ -85,7 +88,9 @@ function textareas(container: HTMLElement): HTMLTextAreaElement[] {
 }
 
 /** 挂一棵面板（props 覆盖式）。 */
-function mount(props: Record<string, unknown>): { readonly container: HTMLElement; readonly rerender: (next: Record<string, unknown>) => void } {
+function mount(
+  props: Record<string, unknown>,
+): { readonly container: HTMLElement; readonly rerender: (next: Record<string, unknown>) => void } {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -115,7 +120,7 @@ afterEach(() => {
 /** 按可见文字找按钮（找不到给 null，断言自己报错）。 */
 function button(container: HTMLElement, label: string): HTMLButtonElement | null {
   const found = [...container.querySelectorAll('button')].find(node => (node.textContent ?? '').trim() === label)
-  return (found as HTMLButtonElement | undefined) ?? null
+  return (found) ?? null
 }
 
 /** 真派发一次点击（含 React 状态更新与微任务落地）。 */
@@ -128,9 +133,8 @@ async function click(target: HTMLElement): Promise<void> {
 /** 往受控输入里打字（绕过 React 的 value 追踪，照 React 18 测试惯例）。 */
 async function type(input: HTMLInputElement | HTMLTextAreaElement, text: string): Promise<void> {
   const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
   await act(async () => {
-    setter?.call(input, text)
+    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, text)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
@@ -392,7 +396,7 @@ describe('失败后按钮卡「处理中…」：动作面抛错时按钮必须�
 
 describe('走查抓到的四处 UX 缺陷（2026-10-18，图为证）', () => {
   it('正文在下面就地展开时，不再重复首句（同一句话出现两次 = 噪音）', () => {
-    const { container } = mount({ records: [record({ body: '做法：先列未决清单，按 owner 分行。' } as Partial<CultivationRecord>)] })
+    const { container } = mount({ records: [record({ body: '做法：先列未决清单，按 owner 分行。' })] })
     const text = container.textContent ?? ''
     expect(text.split('做法：先列未决清单，按 owner 分行。').length - 1, '首句只应出现一次').toBe(1)
   })
@@ -555,7 +559,7 @@ describe('长正文折叠（2026-10-18 场景轮：60 行正文撑满面板）',
   const longBody = Array.from({ length: 60 }, (_, i) => `第 ${String(i + 1)} 行`).join('\n')
 
   it('长正文默认只展前 4 行 + 给「展开全文（共 60 行）」', () => {
-    const { container } = mount({ records: [record({ body: longBody } as Partial<CultivationRecord>)] })
+    const { container } = mount({ records: [record({ body: longBody })] })
     const text = container.textContent ?? ''
     expect(text).toContain('第 1 行')
     expect(text).toContain('展开全文（共 60 行）')
@@ -563,7 +567,7 @@ describe('长正文折叠（2026-10-18 场景轮：60 行正文撑满面板）',
   })
 
   it('点「展开全文」后能看到最后一行；再点「收起」回到摘要', async () => {
-    const { container } = mount({ records: [record({ body: longBody } as Partial<CultivationRecord>)] })
+    const { container } = mount({ records: [record({ body: longBody })] })
     await click(button(container, CULTIVATION_COPY.bodyExpand(60))!)
     expect(container.textContent).toContain('第 60 行')
     await click(button(container, CULTIVATION_COPY.bodyCollapse)!)
@@ -571,7 +575,7 @@ describe('长正文折叠（2026-10-18 场景轮：60 行正文撑满面板）',
   })
 
   it('短正文（≤4 行）不显示折叠开关', () => {
-    const { container } = mount({ records: [record({ body: '第 1 行\n第 2 行' } as Partial<CultivationRecord>)] })
+    const { container } = mount({ records: [record({ body: '第 1 行\n第 2 行' })] })
     expect(container.textContent).toContain('第 2 行')
     expect(container.textContent).not.toContain('展开全文')
   })
@@ -585,7 +589,7 @@ describe('无困惑重排与判断材料（S3/S4）', () => {
 
   it('提案正文就地可见（判断要有材料，不能逼人盲采纳）', () => {
     const { container } = mount({
-      records: [record({ body: '做法：先列未决清单，按 owner 分行。\n证据：deliverables/x/final.md 第 3 节。' } as Partial<CultivationRecord>)],
+      records: [record({ body: '做法：先列未决清单，按 owner 分行。\n证据：deliverables/x/final.md 第 3 节。' })],
     })
     expect(container.textContent).toContain('按 owner 分行')
   })
@@ -747,8 +751,30 @@ describe('渲染入口自检', () => {
         { role: 'cfo', label: 'CFO', count: 6, reach: 'ok', entries: [{ title: '毛利底线复盘' }] },
       ],
       records: [
-        record({ id: '2026-11-28-inbox-path', status: 'open', source: '.dsh-company/deliverables/2026-11-28-demo/open-draft.md' }),
-        record({ id: 'r-path', status: 'adopted', methodSlug: 'path-method', source: '.dsh-company/deliverables/2026-11-28-demo/final.md' }),
+        record({
+          id: '2026-11-28-inbox-path',
+          status: 'open',
+          source: '.dsh-company/deliverables/2026-11-28-demo/open-draft.md',
+        }),
+        record({
+          id: '2026-11-28-inbox-ctx',
+          status: 'open',
+          bodyTruncated: true,
+          contexts: [{ kind: 'session', ref: 's-open-ctx', role: 'cfo', subtitle: 'CFO · 第 1 轮', turn: 1, title: '上下文片段', excerpt: '第一行\n第二行\n第三行', truncated: true }],
+        }),
+        record({
+          id: 'r-path',
+          status: 'adopted',
+          methodSlug: 'path-method',
+          source: '.dsh-company/deliverables/2026-11-28-demo/final.md',
+        }),
+        record({
+          id: 'r-basis',
+          status: 'adopted',
+          methodSlug: 'basis-method',
+          contexts: [{ kind: 'deliverable', ref: '.dsh-company/deliverables/2026-11-28-demo/final.md', title: 'Basis Ref', subtitle: 'doc', excerpt: 'ok' }],
+          body: 'X'.repeat(400),
+        }),
       ],
     })
     // Collapsed by default: list hidden, summary toggle visible
@@ -757,10 +783,13 @@ describe('渲染入口自检', () => {
     expect(toggle).not.toBeNull()
     expect(toggle?.getAttribute('aria-expanded')).toBe('false')
     await click(toggle!)
+    const ctxExpand = [...container.querySelectorAll('button')].find(b => b.textContent === CULTIVATION_COPY.contextExpand)
+    if (ctxExpand !== undefined) await click(ctxExpand)
     expect(container.querySelector('[aria-label="培养待审收件箱"]')).not.toBeNull()
     expect(container.textContent).toContain('毛利底线复盘')
 
-    // 负例留证 2026-11-28：CultivationJournal / CultivationFeedback 漏挂 wk-cultivation-list 且 CultivationMine 长标签无 wk-tag-wrap ⇒ 窄屏挤压叠行（BUG-414）；补齐即绿。BUG-414
+    // 负例留证 2026-11-28：CultivationJournal / CultivationFeedback 漏挂 wk-cultivation-list 且 CultivationMine 长标签无 wk-tag-wrap ⇒
+    // 窄屏挤压叠行（BUG-414）；补齐即绿。BUG-414
     // PathLabel used for file-path provenance in BOTH CultivationInbox and CultivationAdopted
     const pathTitles = [...container.querySelectorAll('[data-path-label]')].map(el => el.getAttribute('title'))
     expect(pathTitles).toContain('.dsh-company/deliverables/2026-11-28-demo/open-draft.md')

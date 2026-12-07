@@ -66,7 +66,7 @@ function fixture(type: string, mode?: string): { workspace: string; cleanup: () 
   if (mode !== undefined) meta.push(`deliveryMode: ${mode}`)
   writeFileSync(join(root, 'meta.md'), `${meta.join('\n')}\n`)
   for (const [name, body] of [['mrd.md', MRD], ['strs.md', STRS], ['prd.md', PRD]] as const) writeFileSync(join(drafts, name), body)
-  return { workspace, cleanup: () => rmSync(workspace, { recursive: true, force: true }) }
+  return { workspace, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }
 }
 
 function writeDraft(workspace: string, name: string, body = '# 占位\n'): void {

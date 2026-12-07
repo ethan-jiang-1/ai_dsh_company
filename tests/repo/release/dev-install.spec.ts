@@ -137,7 +137,8 @@ describe('dev 初始化工具与角色唯一事实家', () => {
     expect(launcher).toMatch(/\.\.\.launcherArgs,\s*'--',\s*\.\.\.childArgs/)
   })
 
-  // 负例留证 2026-11-28：把 tools/dev/company.mjs 或 checks/lanes/*.entry.mjs 退回失效的 npm_config_store_dir / 仅写 .npmrc ⇒ 本组回归红（pnpm v11 忽略两者并报 ERR_PNPM_UNEXPECTED_STORE）；统一走 pnpmIsolationEnv 后绿。BUG-424
+  // 负例留证 2026-11-28：把 tools/dev/company.mjs 或 checks/lanes/*.entry.mjs 退回失效的 npm_config_store_dir / 仅写 .npmrc ⇒ 本组回归红（pnpm v11
+  // 忽略两者并报 ERR_PNPM_UNEXPECTED_STORE）；统一走 pnpmIsolationEnv 后绿。BUG-424
   it('BUG-424：pnpmIsolationEnv 走 pnpm v11 生效的 pnpm_config_* 且全仓 dev 启动器与隔离车道零残留失效的 npm_config_store_dir', () => {
     expect(pnpmIsolationEnv({
       storeDir: '/repo/.pnpm-store',

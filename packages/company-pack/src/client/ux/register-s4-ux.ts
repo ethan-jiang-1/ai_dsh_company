@@ -36,13 +36,13 @@ export function registerWaveS4Ux(ctx: ClientContext, deps: WaveS4Deps): void {
         locale: COMPANY_NS,
         inject: () => ({
           openOps: () => {
-            openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+            void openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
               deps.hubStore.select('ops', 'board')
               scoped.sidebarRight.openTab('company-ops')
             })
           },
           openArchive: () => {
-            openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+            void openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
               deps.hubStore.select('archive', 'deliverables')
               scoped.sidebarRight.openTab('company-archive')
             })

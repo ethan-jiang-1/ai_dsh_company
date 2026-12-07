@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// 负例留证 2026-11-27：去掉 safeOpenTab 的 layout.selectPanel(null) + mounted 等待守卫 ⇒ HQ 态点页脚待办直接抛 sidebarRight: no session surface is mounted（BUG-393）；还原后绿。BUG-393
+// 负例留证 2026-11-27：去掉 safeOpenTab 的 layout.selectPanel(null) + mounted 等待守卫 ⇒ HQ 态点页脚待办直接抛 sidebarRight: no session surface is
+// mounted（BUG-393）；还原后绿。BUG-393
 // 负例留证 2026-11-27：DeliverableFinalDocActions 核对草稿按钮未向 openDeliverables 传 filePath ⇒ 成品面板无法定位动议（BUG-398）；还原后绿。BUG-398
 /** Wave S1：deliverables final.md 上下文动作与消息级纠偏按钮。 */
 import { act, createElement, type ComponentProps, type ReactNode } from 'react'
@@ -21,7 +22,7 @@ import { createCompanySlotRuntime } from '../../support/company-slot-runtime.ts'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const makeT = (dict: Record<string, string>) =>
-  ((key: CompanyKey) => dict[key] ?? String(key)) as unknown as ComponentProps<typeof DeliverableFinalDocActions>['t']
+  ((key: CompanyKey) => dict[key] ?? key) as unknown as ComponentProps<typeof DeliverableFinalDocActions>['t']
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
 
@@ -33,7 +34,7 @@ function mountDom(node: ReactNode) {
   mounted.push({ root, container })
   return {
     container,
-    rerender(next: ReactNode) {
+    rerender: (next: ReactNode) => {
       act(() => { root.render(next) })
     },
   }
@@ -138,7 +139,8 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     } as unknown as ComponentProps<typeof AssistantCultivateAction>))
     expect(container.querySelector('button')).toBeNull()
 
-    // DSH 0.2.2: subagent without agentTeam.members resolves role via subagentCatalog v3 name (and ignores auto agent-1 when preset is known)
+    // DSH 0.2.2: subagent without agentTeam.members resolves role via subagentCatalog v3 name (and ignores auto agent-1 when preset
+    // is known)
     const openCultivationSub = vi.fn()
     const useSessionsSubagent022 = <S>(sel: (v: {
       byId: Record<string, { origin?: string; parentId?: string; projectionValues?: Record<string, unknown> }>
@@ -249,7 +251,9 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       expect(composerInjected?.resolveReason?.({ zh: '毛利', en: 'Margin' })).toBe('毛利')
 
       const assistEntry = harness.slotEntries('conversation.chat.assistant-actions').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.assistantCultivate)
-      const registeredCultivate = (assistEntry?.inject?.(sid) as { openCultivation?: (c?: { messageId?: string; filePath?: string }) => void } | undefined)?.openCultivation
+      const registeredCultivate = (
+        assistEntry?.inject?.(sid) as { openCultivation?: (c?: { messageId?: string; filePath?: string }) => void } | undefined
+      )?.openCultivation
       registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables/m1/final.md' })
       expect(openHq).toHaveBeenCalledWith('cultivation')
 
@@ -382,7 +386,8 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
     }
   })
 
-  // 负例留证 2026-12-05：BUG-541 —— AssistantCultivateAction 丢弃子会话 sessionId/parentSessionId/mode/roleId 且 registerWaveS1Ux 无条件先发 success toast ⇒ 子会话消息提取变成误导假绿且丢失上下文，红；透传完整源信息并等 outcome 再提示后绿。
+  // 负例留证 2026-12-05：BUG-541 —— AssistantCultivateAction 丢弃子会话 sessionId/parentSessionId/mode/roleId 且 registerWaveS1Ux 无条件先发
+  // success toast ⇒ 子会话消息提取变成误导假绿且丢失上下文，红；透传完整源信息并等 outcome 再提示后绿。
   it('BUG-541：子会话 @vp-eng 消息点击提取透传 sessionId/parentSessionId/mode/roleId 且按加载结果发 Toast', async () => {
     const openCultivation = vi.fn()
     const useSubSessions = <S>(sel: (v: {
@@ -432,20 +437,25 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
         registerWaveS1Ux(ctx, { attention: createAttentionRegistry(), composeIntentStore, openHq: vi.fn() })
       })
       const assistEntry = harness.slots.entries('conversation.chat.assistant-actions')[0]
-      const openCult = (assistEntry?.inject?.(leadId as never) as { openCultivation?: (c?: Record<string, unknown>) => void } | undefined)?.openCultivation
+      const openCult = (
+        assistEntry?.inject?.(leadId as never) as { openCultivation?: (c?: Record<string, unknown>) => void } | undefined
+      )?.openCultivation
       const toastEntry = harness.slots.entries('shell.overlay').find(e => e.options.id === S1_CLIENT_SURFACE_IDS.toastOverlay)
-      const getToast = () => (toastEntry?.inject?.() as { hooks?: { toastState?: { getSnapshot: () => { text: string; tone?: string } | null } } })?.hooks?.toastState?.getSnapshot() ?? null
+      const getToast = () => (
+        toastEntry?.inject?.() as { hooks?: { toastState?: { getSnapshot: () => { text: string; tone?: string } | null } } }
+      )?.hooks?.toastState?.getSnapshot() ?? null
 
       openCult?.({ sessionId: 'sub-vp', parentSessionId: 'lead-ceo', mode: 'continuable', roleId: 'vp-eng', messageId: 'msg-vp-1' })
       expect(getToast()).toBeNull()
 
       composeIntentStore.reportOutcome?.({ id: composeIntentStore.get()!.id, ok: false, messageId: 'msg-vp-1', problem: '找不到消息' })
-      expect(getToast()).toMatchObject({ text: expect.stringContaining('找不到消息') })
+      expect(getToast()?.text).toContain('找不到消息')
       expect(getToast()?.tone).toBeUndefined()
 
       openCult?.({ sessionId: 'sub-vp', parentSessionId: 'lead-ceo', mode: 'continuable', roleId: 'vp-eng', messageId: 'msg-vp-2' })
       composeIntentStore.reportOutcome?.({ id: composeIntentStore.get()!.id, ok: true, messageId: 'msg-vp-2' })
-      expect(getToast()).toMatchObject({ tone: 'success', text: expect.stringContaining('msg-vp-2') })
+      expect(getToast()?.tone).toBe('success')
+      expect(getToast()?.text).toContain('msg-vp-2')
 
       // 同步失败（已挂载 CultivationCompose 消费 intent 时当场 reportOutcome）同样不得丢失 Toast
       const offSync = composeIntentStore.subscribe(() => {
@@ -457,7 +467,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
       })
       openCult?.({ sessionId: 'sub-vp', parentSessionId: 'lead-ceo', mode: 'continuable', roleId: 'vp-eng', messageId: 'msg-sync-fail' })
       offSync()
-      expect(getToast()).toMatchObject({ text: expect.stringContaining('同步加载失败') })
+      expect(getToast()?.text).toContain('同步加载失败')
       expect(getToast()?.tone).toBeUndefined()
       await handle.dispose()
     } finally {

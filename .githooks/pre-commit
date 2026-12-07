@@ -83,4 +83,16 @@ if [ -e "$repo_root/vendor/dsh/.git" ]; then
   fi
 fi
 
+# 4. 对暂存 TS/TSX 变更执行秒级 @stylistic + sonarjs + 基础校验（排除 vendor/ 与删除文件）
+staged_ts="$(git diff --cached --name-only --diff-filter=ACM -- '*.ts' '*.tsx' 2>/dev/null | grep -v '^vendor/' || true)"
+if [ -n "$staged_ts" ]; then
+  OXLINT_BIN="$repo_root/node_modules/oxlint/bin/oxlint"
+  if [ -f "$OXLINT_BIN" ]; then
+    if ! printf '%s\n' "$staged_ts" | xargs node "$OXLINT_BIN" --config .oxlintrc.staged.json --deny-warnings --no-error-on-unmatched-pattern --; then
+      echo "BLOCK pre-commit: staged TS/TSX oxlint 未通过，请先运行 pnpm lint:fix 修复后重新暂存。" >&2
+      exit 1
+    fi
+  fi
+fi
+
 exit 0

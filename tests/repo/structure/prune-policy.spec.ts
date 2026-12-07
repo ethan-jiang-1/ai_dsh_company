@@ -5,7 +5,8 @@ import { findUnregisteredRuntimeEntries, selectPrunable } from '../../../tools/l
 // 2026-12-03：支持条目级 days（短 TTL tmp / 0 天 cache）、未登记顶层项审计，并撤销旧 runtime README 豁免。
 describe('runtime prune policy', () => {
   const now = Date.parse('2026-10-23T00:00:00Z')
-  const entry = (path: string, daysAgo: number, extra: Record<string, unknown> = {}) => ({ path, mtimeMs: now - daysAgo * 86_400_000, ...extra })
+  const entry = (path: string, daysAgo: number, extra: Record<string, unknown> = {}) =>
+    ({ path, mtimeMs: now - daysAgo * 86_400_000, ...extra })
 
   it('超过天数、无引用、未跟踪 ⇒ 删（保留 tier 标记）', () => {
     const { drop, keep } = selectPrunable([entry('runtime/tmp/old', 10, { tier: 'tmp' })], { now, days: 7 })

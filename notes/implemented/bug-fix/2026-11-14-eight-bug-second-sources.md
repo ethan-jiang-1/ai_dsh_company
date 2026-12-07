@@ -70,12 +70,12 @@ hook 没有第二套范围语义，错误环没有第二套取文顺序**。
 | keyless unit `tests/lib/docs/requirements-check.spec.ts`（通过） | 2 | `numberingMarker` 四形状同源断言（missing/empty/invalid/identity） |
 | contract 矩阵 `tests/host/contract/file-shape-agreement.spec.ts` + `company-root-safety`（通过） | 失败类 #6·#8 | 新读载体 `company.readFileAt` 入 READERS；`carrier-registry` 登记后 `company-root-carriers` 绿 |
 | keyless unit `tests/client/wiring/error-ring.spec.ts`（通过） | 9 | 拆 `textOf` 对象字段分支 → `{}` 用例的 message 变 `"{}"` |
-| checks 自测 `tests/checks/pre-push-surfaces.test.mjs`（通过） | 失败类 #8·#12 | 还原旧范围分支 → 新分支与删除 ref 两条红（`not ok`） |
+| checks 自测 `tests/checks/pre-push-surfaces.test.ts`（通过） | 失败类 #8·#12 | 还原旧范围分支 → 新分支与删除 ref 两条红（`not ok`） |
 | 全量 | — | `pnpm test` 全量通过；`pnpm typecheck`、`pnpm lint`、`pnpm dup`、`pnpm verify` 全绿 |
 
 ## 未覆盖轴
 
 - [environment-gap] **真浏览器跨 realm 错误源**（iframe / worker 抛错）：五种形状已由 keyless 覆盖，等有跨 realm 页面场景时跑 UI 冒烟 → `tests/client/wiring/error-ring.spec.ts`、`checks/lanes/ui-scene.entry.mjs`
-- [environment-gap] **真实远端新分支 pre-push 横幅**：三条形状已由临时 git 仓库 + 真脚本子进程覆盖 → `tests/checks/pre-push-surfaces.test.mjs`、`.githooks/pre-push`
+- [environment-gap] **真实远端新分支 pre-push 横幅**：三条形状已由临时 git 仓库 + 真脚本子进程覆盖 → `tests/checks/pre-push-surfaces.test.ts`、`.githooks/pre-push`
 - [covered] **`/prd check` 命令面 CRLF/BOM**：命令与闸门共用同一 `validateProductDocs` 实现 → `packages/company-pack/src/lib/docs/prd-check.ts`、`tests/lib/docs/prd-check.spec.ts`
 - [policy] **`parsePrdSlices` 在首个 `## ` 标题处截断**：现行模板在 `## ` 之后不放 slice 行 → `packages/company-pack/src/lib/docs/prd-check.ts`

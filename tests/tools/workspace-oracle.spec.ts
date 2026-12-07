@@ -11,7 +11,7 @@ beforeEach(() => {
   mkdirSync(parent, { recursive: true })
   root = mkdtempSync(join(parent, 'case-'))
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() =>{  rmSync(root, { recursive: true, force: true }) })
 const file = (path: string, text = 'unchanged\n') => {
   mkdirSync(join(path, '..'), { recursive: true })
   writeFileSync(path, text)
@@ -112,7 +112,7 @@ describe('complete workspace replay assertion', () => {
     seedWorkspace(before, actual)
     expect(compareWorkspace(before, actual)).toEqual([])
     expect(existsSync(join(actual, '.empty'))).toBe(false)
-    expect(() => seedWorkspace(before, actual)).toThrow('must be empty')
+    expect(() =>{  seedWorkspace(before, actual) }).toThrow('must be empty')
     rmSync(join(actual, 'nested'), { recursive: true })
     const empty = join(root, 'empty')
     file(join(empty, '.empty'), '')

@@ -155,7 +155,8 @@ describe('Wave W2 company userText rules', () => {
     expect(collectReqs('See REQ-001. Ignore REQ-001.md and foo.REQ-002')).toEqual(['REQ-001'])
   })
 
-  // 负例留证 2026-12-04：若 CompanyRoleReference/CompanyReqReference 不按 session agentPreset 白名单过滤 ⇒ standard 会话下 @ceo 与 REQ-001 仍渲染成公司交互芯片，BUG-448 红；退化为纯文本即绿。BUG-448
+  // 负例留证 2026-12-04：若 CompanyRoleReference/CompanyReqReference 不按 session agentPreset 白名单过滤 ⇒ standard 会话下 @ceo 与 REQ-001
+  // 仍渲染成公司交互芯片，BUG-448 红；退化为纯文本即绿。BUG-448
   it('BUG-448：standard 非公司会话将 @角色 与 REQ-### 退化为纯文本，实时切回 ceo 后恢复芯片', async () => {
     let snapshot: {
       readonly projectionsBySession: Record<string, { readonly values: Record<string, unknown> }>

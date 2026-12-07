@@ -6,16 +6,27 @@
  * Full-repo 178-file scan is enforced by `pnpm lint` (`checks/audit/company-static-audit.mjs --strict`)
  * and `pre-push`, keeping this Vitest spec sub-second.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  countUnknownCasts,
   createVirtualProgram,
+  findUnknownCasts,
   formatStaticAuditReport,
   LIB_CJK_RATCHET,
   loadTsProgram,
   runStaticAudit,
+  scanUnknownCasts,
 } from '../../checks/lib/company-static-audit.mjs'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 
@@ -494,7 +505,8 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
     expect(advancedR1.metrics.jsonParseAs).toBe(1)
   })
 
-  // 负例留证 2026-12-05：Wave 2 R4/R3/R5 架构适应度负控 —— Promise 静默吞错（BUG-533）、src/tests 新增类型逃逸、槽位 inject 返回静态 t（BUG-483）、非白名单 host 裸 node:fs 与直读 .header.cwd/agentPreset 均立红；标注/走合法缝后全绿。BUG-533 BUG-483
+  // 负例留证 2026-12-05：Wave 2 R4/R3/R5 架构适应度负控 —— Promise 静默吞错（BUG-533）、src/tests 新增类型逃逸、槽位 inject 返回静态 t（BUG-483）、
+  // 非白名单 host 裸 node:fs 与直读 .header.cwd/agentPreset 均立红；标注/走合法缝后全绿。BUG-533 BUG-483
   it('R4:silent-promise-catch 与 R3/R5 架构适应度函数拦截未标注 Promise .catch、类型逃逸回涨、静态 t 注入、裸 node:fs 与冻结 header 直读', () => {
     // 1) R4:silent-promise-catch
     const badPromiseCatch = runVirtual(
@@ -758,5 +770,382 @@ describe('BUG-340 · 六条绕过缝隙的负控', () => {
       v.rule === 'R5:no-client-root-api-path'
       || v.rule === 'R5:no-top-level-await'
       || v.rule === 'R5:no-client-crypto-random-uuid')).toEqual([])
+  })
+})
+
+function writeTempFixtureFile(root: string, rel: string, content: string): void {
+  const target = join(root, rel)
+  mkdirSync(dirname(target), { recursive: true })
+  writeFileSync(target, content)
+}
+
+describe('company-static-audit · R3 no-unknown-casts / R6a entry exports / R6b export JSDoc', () => {
+  it('findUnknownCasts 识别 as unknown / <unknown> / 联合与转义写法并排除注释字符串与容器类型', () => {
+    const unknownHits = [
+      ['input.ts', 'value as unknown', 1],
+      ['input.ts', 'value as unknown as Result', 1],
+      ['input.ts', '(value as unknown) as ((unknown))', 2],
+      ['input.ts', '<(unknown)>value', 1],
+      ['input.ts', 'value as unknown | string', 1],
+      ['input.ts', 'value as string | (unknown | number)', 1],
+      ['input.ts', String.raw`value as \u0075nknown`, 1],
+      ['input.ts', 'call(/** jsdoc */ x) as unknown', 1],
+      ['input.tsx', '<View value={input as unknown} />', 1],
+    ] as const
+    for (const [file, code, count] of unknownHits) {
+      expect(findUnknownCasts(file, code), code).toHaveLength(count)
+    }
+
+    const ignored = [
+      '// value as unknown\n/* <unknown>value */',
+      'const s = "value as unknown"',
+      'const arr = value as unknown[]',
+      'const rec = value as Record<string, unknown>',
+      'const inter = value as unknown & { id: string }',
+      '<View>as unknown</View>',
+    ]
+    for (const code of ignored) {
+      expect(findUnknownCasts('input.tsx', code), code).toEqual([])
+    }
+
+    const a = findUnknownCasts('b.ts', 'call(x, "a") as unknown')
+    const b = findUnknownCasts('a.ts', '\ncall /* c */ (x,\n "a") as /* t */ unknown')
+    expect(a[0]?.fingerprint).toBe(b[0]?.fingerprint)
+    const counts = countUnknownCasts([...a, ...b])
+    expect(Object.keys(counts)).toEqual(['a.ts', 'b.ts'])
+  })
+
+  it('R3:no-unknown-casts：实仓可读，临时树守卫新增/陈旧/prune/symlink/缺基线/缺目录', () => {
+    expect(scanUnknownCasts(ROOT).length).toBeGreaterThan(0)
+
+    const root = mkdtempSync(join(tmpdir(), 'dsh-r3-unknown-'))
+    const put = (rel: string, content: string): void => { writeTempFixtureFile(root, rel, content) }
+    try {
+      put('runtime/tmp/ignored.ts', 'export const ig = (1) as unknown\n')
+      put('node_modules/ignored/idx.ts', 'export const ig = (1) as unknown\n')
+      put('packages/company-pack/src/clean.ts', 'export const ok = 1\n')
+      put('tests/clean.spec.ts', 'export const spec = 1\n')
+      put('packages/company-pack/src/a.ts', 'export const x = (1) as unknown\n')
+      const basePath = 'checks/lib/no-unknown-casts-baseline.json'
+
+      const missingBase = runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })
+      expect(missingBase.violations.some(v => v.rule === 'R3:no-unknown-casts')).toBe(true)
+
+      put(basePath, '[]')
+      expect(() => runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })).toThrow(/baseline must be a file-to-counts object/)
+
+      put(basePath, JSON.stringify({ '../escape.ts': {} }))
+      expect(() => runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })).toThrow(/invalid baseline entry/)
+
+      const fp = findUnknownCasts('packages/company-pack/src/a.ts', 'export const x = (1) as unknown\n')[0]!.fingerprint
+      put(basePath, JSON.stringify({ 'packages/company-pack/src/a.ts': { [fp]: 0 } }))
+      expect(() => runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })).toThrow(/invalid baseline count/)
+
+      const initialCounts = countUnknownCasts(scanUnknownCasts(root))
+      put(basePath, `${JSON.stringify(initialCounts, null, 2)}\n`)
+      const passClean = runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })
+      expect(passClean.violations).toEqual([])
+
+      put('packages/company-pack/src/a.ts', 'export const x = (1) as unknown\nexport const y = (2) as unknown\n')
+      const failAdded = runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })
+      expect(failAdded.violations.some(v => v.rule === 'R3:no-unknown-casts')).toBe(true)
+
+      put('packages/company-pack/src/a.ts', 'export const x = 1\n')
+      const failStale = runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })
+      expect(failStale.violations.some(v => v.rule === 'R3:no-unknown-casts-stale')).toBe(true)
+
+      const passPruned = runStaticAudit(root, {
+        programs: [],
+        checkUnknownCasts: true,
+        pruneUnknownCasts: true,
+        unknownCastsBaselinePath: basePath,
+        r4Caps: {},
+      })
+      expect(passPruned.violations).toEqual([])
+      expect(JSON.parse(readFileSync(join(root, basePath), 'utf8'))).toEqual({})
+
+      symlinkSync(join(root, 'packages/company-pack/src/clean.ts'), join(root, 'packages/company-pack/src/sym.ts'))
+      expect(() => scanUnknownCasts(root)).toThrow(/source symlink is unsupported/)
+      unlinkSync(join(root, 'packages/company-pack/src/sym.ts'))
+
+      unlinkSync(join(root, 'tests/clean.spec.ts'))
+      expect(() => scanUnknownCasts(root)).toThrow(/source discovery omitted tests\//)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('R6a & R6b：校验插件入口导出白名单与受限包导出 JSDoc 完整度', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-r6-surface-'))
+    const put = (rel: string, content: string): void => { writeTempFixtureFile(root, rel, content) }
+    try {
+      const baseCompiler = {
+        target: 'ES2022',
+        module: 'NodeNext',
+        moduleResolution: 'NodeNext',
+        strict: true,
+        types: [],
+        noEmit: true,
+        paths: { '@deepseek-ai/cordis': ['./vendor/cordis/src/index.ts'] },
+      }
+      put('vendor/cordis/src/index.ts', 'export abstract class Service<T = never> { declare readonly value?: T }\n')
+      put('tsconfig.host.json', JSON.stringify({ compilerOptions: baseCompiler, include: ['vendor/**/*.ts', 'packages/**/src/**/*.ts'] }))
+      put('packages/company-pack/package.json', JSON.stringify({
+        name: 'dsh-company-pack',
+        exports: {
+          '.': { types: './lib/types/index.d.ts', default: './lib/index.js' },
+          './extra': './lib/extra.js',
+        },
+      }))
+      put('packages/company-pack/src/extra.ts', 'export const x = 1\n')
+      put('packages/company-pack/src/values.ts', [
+        'export const starVal = 1',
+        '/** Documented re-exported helper. */',
+        'export type ReexportedType = { readonly a: number }',
+        '',
+      ].join('\n'))
+      put('packages/company-pack/src/decl.d.ts', [
+        'export declare const declVal: number',
+        'export type DeclType = string',
+        "export type { OnlyType } from './type-only.ts'",
+        '',
+      ].join('\n'))
+      put('packages/company-pack/src/partial.ts', [
+        '/** Kept exported helper. */',
+        'export function kept(): void {}',
+        'export function dropped(): void {}',
+        '/** Kept interface. */',
+        'export interface KeptIface { readonly ok: boolean }',
+        'export interface DroppedIface { readonly no: boolean }',
+        '/** Kept class. */',
+        'export class KeptCls { static inject = [] }',
+        'export class DroppedCls {}',
+        '',
+      ].join('\n'))
+      put('packages/company-pack/src/type-only.ts', 'export const hidden = 1\nexport interface OnlyType { a: string }\n')
+      put('packages/company-pack/src/index.ts', [
+        "import { Service } from '@deepseek-ai/cordis'",
+        "export const inject = ['tools'] as const",
+        '/** Host config description. */',
+        'export interface Config { readonly flag?: boolean }',
+        'export interface Shape { readonly a: number }',
+        '/** Allowed service class. */',
+        'export class AllowedService extends Service {}',
+        '/** Allowed error class. */',
+        'export class AllowedError extends Error {}',
+        '/** Mixin error helper. */',
+        'function Tagged<B extends new (...a: unknown[]) => object>(b: B) { return class extends b { tag = 1 } }',
+        '/** Mixed error class. */',
+        'export class MixedError extends Tagged(Error) {}',
+        '/** Valid documented fn.',
+        ' * @param x - first arg',
+        ' *   continued line',
+        ' * @returns summed number',
+        ' *   on two lines',
+        ' */',
+        'export function helperFn(this: unknown, x: number): number { return x }',
+        '/** Waived fn type. */',
+        'export type WaivedFn = (a: string) => number',
+        '/** Multi-line fn.',
+        ' * @param [a] first',
+        ' * @param b second',
+        ' * @deprecated use helperFn',
+        ' * @returns empty',
+        ' */',
+        'export const arrowFn = (a: string, b: number): void => { void a; void b }',
+        '/** Arrow with named type annotation. */',
+        'export const waivedArrow: WaivedFn = (a) => a.length',
+        'export function apply(): void {}',
+        'export type { OnlyType } from "./type-only.ts"',
+        "export { ReexportedType } from './values.ts'",
+        "export { kept, KeptIface, KeptCls } from './partial.ts'",
+        "export { Service } from '@deepseek-ai/cordis'",
+        '',
+      ].join('\n'))
+
+      // Pass case when checking a clean entry (without disallowed helper/AllowedError) first:
+      put('packages/company-pack/src/clean-index.ts', [
+        "import { Service } from '@deepseek-ai/cordis'",
+        "export const inject = ['tools'] as const",
+        '/** Clean config description. */',
+        'export interface Config { readonly ok?: boolean }',
+        '/** Clean exported type. */',
+        'export type PublicCfg = Config',
+        '/** Custom service class. */',
+        'export class CustomService extends Service {}',
+        '/** Custom error class. */',
+        'export class CustomErr extends Error {}',
+        '/** Intersection mixin service. */',
+        'declare const IsectBase: new () => Service & { readonly extra: number }',
+        '/** Service via intersection base. */',
+        'export class IsectService extends IsectBase {}',
+        'export function apply(): void {}',
+        '',
+      ].join('\n'))
+      put('packages/company-pack/src/abstract-index.ts', 'import { Service } from "@deepseek-ai/cordis"\nexport default abstract class AbstractRoot extends Service {}\n')
+      put('packages/company-pack/src/lib-entry.ts', 'export const utilOnly = 1\n')
+      put('packages/company-pack/src/service-index.ts', [
+        "import { Service } from '@deepseek-ai/cordis'",
+        '/** Service plugin class. */',
+        'export default class RootService extends Service {',
+        '  static inject = ["tools"]',
+        '  constructor() { super() }',
+        '  /** Greet method.\n   * @param name - who\n   * @returns greeting */',
+        '  public greet(name: string): string { return name }',
+        '  /** Label prop. */',
+        '  readonly label = "ok"',
+        '  /** Computed prop. */',
+        '  get computedProp(): number { return 1 }',
+        '  private secret(): void {}',
+        '}',
+        'export const Config = { a: 1 }',
+        '',
+      ].join('\n'))
+      put('packages/company-pack/src/bad-jsdoc.ts', [
+        '/** @param x - doc after tag only */',
+        'export function missingProse(x: number): number { return x }',
+        '/** Has prose.\n * @param a -\n * @param ghost - unused\n */',
+        'export function badTags(a: number, { b }: { b: number }) { return a + b }',
+        '/** Missing returns.\n * @returns   \n */',
+        'export function emptyReturns(): string { return "x" }',
+        'export class UndocClass {',
+        '  constructor() {}',
+        '  undocMethod() { return 1 }',
+        '  undocProp = 1',
+        '}',
+        'export const undocVal = 1',
+        '/** @deprecated only tag */',
+        'export interface UndocTagOnly { b: number }',
+        'export interface UndocIface { a: number }',
+        '',
+      ].join('\n'))
+      put('packages/company-pack/src/bad-exports.ts', [
+        "import type { OnlyType } from './type-only.ts'",
+        'const localConst = 1',
+        'type LocalOnlyType = { readonly x: number }',
+        'export { localConst, type LocalOnlyType, OnlyType }',
+        'export type { LocalOnlyType as AliasedType }',
+        'export const [destrA, , destrB] = [1, 2, 3]',
+        'export enum Mode { A }',
+        "export * from './values.ts'",
+        "export * from './decl.js'",
+        "export * from './missing.ts'",
+        "export * as ns from './type-only.ts'",
+        "export { helperFn } from './index.ts'",
+        'export function apply(): void {}',
+        'export default apply',
+        '',
+      ].join('\n'))
+
+      const hostProg = loadTsProgram(join(root, 'tsconfig.host.json'))
+      const noCordisProg = createVirtualProgram(
+        { [resolve(root, 'packages/company-pack/src/nocordis.ts')]: 'export function apply(): void {}\nexport class SubErr extends Error {}\n' },
+        { types: [] },
+      )
+      const cleanRes = runStaticAudit(root, {
+        programs: [hostProg, noCordisProg],
+        checkPluginEntryExports: true,
+        pluginEntryFiles: [
+          'packages/company-pack/src/clean-index.ts',
+          'packages/company-pack/src/lib-entry.ts',
+          'packages/company-pack/src/nocordis.ts',
+        ],
+        r4Caps: {},
+      })
+      expect(cleanRes.violations.filter(v => v.rule === 'R6a:plugin-entry-exports')).toEqual([])
+
+      const badEntryRes = runStaticAudit(root, {
+        programs: [hostProg],
+        checkPluginEntryExports: true,
+        pluginEntryFiles: [
+          'packages/company-pack/src/bad-exports.ts',
+          'packages/company-pack/src/service-index.ts',
+          'packages/company-pack/src/abstract-index.ts',
+          'packages/company-pack/src/missing.ts',
+        ],
+        r4Caps: {},
+      })
+      const r6a = badEntryRes.violations.filter(v => v.rule === 'R6a:plugin-entry-exports')
+      expect(r6a.some(v => v.message.includes('default-export beside `apply`'))).toBe(true)
+      expect(r6a.some(v => v.message.includes('disallowed runtime value `Mode`'))).toBe(true)
+      expect(r6a.some(v => v.message.includes('disallowed runtime value `Config`'))).toBe(true)
+      expect(r6a.some(v => v.message.includes('compiled by neither host nor client tsconfig'))).toBe(true)
+
+      const missingManifestRes = runStaticAudit(root, {
+        programs: [hostProg],
+        checkExportJsdoc: true,
+        manifestPath: 'packages/company-pack/missing-manifest.json',
+        r4Caps: {},
+      })
+      expect(missingManifestRes.violations).toEqual([])
+
+      put('packages/company-pack/package.json', JSON.stringify({
+        name: 'dsh-company-pack',
+        exports: {
+          '.': { types: './lib/types/index.d.ts', default: './lib/index.js' },
+          './clean': './lib/clean-index.js',
+          './bad': { types: './lib/types/bad-jsdoc.d.ts', default: './lib/bad-jsdoc.js' },
+          './svc': { types: './lib/types/service-index.d.ts', default: './lib/service-index.js' },
+        },
+      }))
+      const jsdocRes = runStaticAudit(root, {
+        programs: [hostProg],
+        checkExportJsdoc: true,
+        manifestPath: 'packages/company-pack/package.json',
+        r4Caps: {},
+      })
+      const r6b = jsdocRes.violations.filter(v => v.rule === 'R6b:export-jsdoc')
+      expect(r6b.some(v => v.message.includes("exported function 'missingProse'") && v.message.includes('description prose'))).toBe(true)
+      expect(r6b.some(v => v.message.includes('@param a is empty'))).toBe(true)
+      expect(r6b.some(v => v.message.includes('binding-pattern'))).toBe(true)
+      expect(r6b.some(v => v.message.includes('stale @param ghost'))).toBe(true)
+      expect(r6b.some(v => v.message.includes("exported function 'badTags'") && v.message.includes('annotate return type'))).toBe(true)
+      expect(r6b.some(v => v.message.includes('@returns is empty'))).toBe(true)
+      expect(r6b.some(v => v.message.includes("exported class 'UndocClass'"))).toBe(true)
+      expect(r6b.some(v => v.message.includes("exported method 'UndocClass.undocMethod'"))).toBe(true)
+      expect(r6b.some(v => v.message.includes("exported member 'UndocClass.undocProp'"))).toBe(true)
+      expect(r6b.some(v => v.message.includes("exported const 'undocVal'"))).toBe(true)
+      expect(r6b.some(v => v.message.includes("exported type 'UndocTagOnly'") && v.message.includes('description prose'))).toBe(true)
+      expect(r6b.some(v => v.message.includes("exported type 'UndocIface'"))).toBe(true)
+      expect(r6b.some(v => v.file.endsWith('clean-index.ts'))).toBe(false)
+      expect(r6b.some(v => v.file.endsWith('service-index.ts'))).toBe(false)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

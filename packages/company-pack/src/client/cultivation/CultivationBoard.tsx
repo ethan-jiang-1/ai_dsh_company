@@ -72,7 +72,9 @@ export interface CultivationBoardProps {
   /** 当前会话是 teammate 子会话（D2=A：界面明说按 Lead 记账）。 */
   readonly teammate?: boolean | undefined
   /** 打开背景原文：容器做可达性预检与导航；失败给可读原因（不出现死按钮）。 */
-  readonly openContext?: ((context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>) | undefined
+  readonly openContext?: (
+    (context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>
+  ) | undefined
   /** 角色名表达层取用；缺席 = canonical 英文（测试/旧容器）。 */
   readonly roleLabel?: (role: string) => string
   /** 显式界面语言（HQ / 侧栏 / 主视图统一透传，避免遗漏模块语言同步）。 */

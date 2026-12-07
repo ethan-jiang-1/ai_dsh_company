@@ -42,7 +42,15 @@ export function redactTokenUrls(text: string): string {
   return text.replace(/([?&]token=)[^\s&"'<>]+/g, '$1<redacted>')
 }
 
-export function createErrorRing(limit = ERROR_RING_LIMIT, onEntry?: ClientErrorReporter, onChange?: (entries: readonly ClientErrorEntry[]) => void): ErrorRing {
+function sliceJsonOrEmpty(raw: string | undefined): string {
+  return raw === undefined || raw === '{}' ? '' : raw.slice(0, 500)
+}
+
+export function createErrorRing(
+  limit = ERROR_RING_LIMIT,
+  onEntry?: ClientErrorReporter,
+  onChange?: (entries: readonly ClientErrorEntry[]) => void,
+): ErrorRing {
   const entries: ClientErrorEntry[] = []
   const changed = (): void => {
     try { onChange?.(entries) } catch { /* intentional-fallback: 持久化失败不改变环 */ }
@@ -92,11 +100,14 @@ function textOf(value: unknown): string {
     if (reason !== '') return reason.slice(0, 500)
     if (name !== '') return name.slice(0, 500)
     try {
-      const json = JSON.stringify(value)
-      return json === undefined || json === '{}' ? '' : json.slice(0, 500)
-    } catch { return String(value).slice(0, 500) }
+      return sliceJsonOrEmpty(JSON.stringify(value))
+    } catch { return '[unserializable error]' }
   }
-  return String(value).slice(0, 500)
+  if (typeof value === 'symbol') return (value.description ?? 'symbol').slice(0, 500)
+  if (typeof value === 'function') return `[Function ${value.name || 'anonymous'}]`.slice(0, 500)
+  return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint'
+    ? String(value).slice(0, 500)
+    : ''
 }
 
 /**
@@ -174,7 +185,8 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
     ringStack = []
     ringCaptureStacks.set(captureKey, ringStack)
   }
-  const baseline = ringStack.length === 0 ? global[ERROR_RING_KEY] : ringStack[0]!.baseline
+  const firstFrame = ringStack[0]
+  const baseline = firstFrame === undefined ? global[ERROR_RING_KEY] : firstFrame.baseline
   ringStack.push({ capture, baseline })
   global[ERROR_RING_KEY] = capture
 
@@ -200,8 +212,8 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
       ...(typeof target.location?.href === 'string' ? { href: redactTokenUrls(target.location.href) } : {}),
     })
   }
-  target.addEventListener('error', onError as never)
-  target.addEventListener('unhandledrejection', onRejection as never)
+  target.addEventListener('error', onError)
+  target.addEventListener('unhandledrejection', onRejection)
 
   // console.error：原始输出照旧（不吞），只镜像一份进环。同一 target 只装一层包装（BUG-363）：
   // 栈顶环收条目，卸载只退自己那一层，退到零才恢复原始函数。
@@ -227,8 +239,8 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
   return () => {
     if (uninstalled) return
     uninstalled = true
-    target.removeEventListener('error', onError as never)
-    target.removeEventListener('unhandledrejection', onRejection as never)
+    target.removeEventListener('error', onError)
+    target.removeEventListener('unhandledrejection', onRejection)
     const state = consoleCaptures.get(captureKey)
     if (state !== undefined) {
       const index = state.stack.lastIndexOf(capture)
@@ -247,7 +259,8 @@ export function installErrorCapture(target: ErrorCaptureTarget, ring?: ErrorRing
           ringCaptureStacks.delete(captureKey)
           global[ERROR_RING_KEY] = removed?.baseline
         } else {
-          global[ERROR_RING_KEY] = stack[stack.length - 1]!.capture
+          const topFrame = stack[stack.length - 1]
+          global[ERROR_RING_KEY] = topFrame?.capture
         }
       }
     }
@@ -292,7 +305,7 @@ export function createErrorRelay<Id = string>(options: ErrorRelayOptions<Id>): E
   const maxPending = options.maxPending ?? ERROR_RING_LIMIT
   const now = options.now ?? (() => Date.now())
   const schedule = options.schedule ?? ((fn, ms) => setTimeout(fn, ms))
-  const cancel = options.cancel ?? (handle => clearTimeout(handle as ReturnType<typeof setTimeout>))
+  const cancel = options.cancel ?? ((handle) => { clearTimeout(handle as ReturnType<typeof setTimeout>) })
   const queue: Array<{ readonly entry: ClientErrorEntry; retried: boolean }> = []
   let lastSent = 0
   let timer: unknown
@@ -322,7 +335,7 @@ export function createErrorRelay<Id = string>(options: ErrorRelayOptions<Id>): E
       const result = options.send(sessionId, item.entry)
       queue.shift()
       if (result !== undefined && typeof (result as Promise<unknown>).catch === 'function') {
-        void (result as Promise<unknown>).catch((error) => {
+        void (result as Promise<unknown>).catch((error: unknown) => {
           options.onSendError?.(error)
           if (!disposed && !item.retried) {
             item.retried = true

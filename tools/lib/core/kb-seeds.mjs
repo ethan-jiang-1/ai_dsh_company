@@ -29,7 +29,11 @@ function yamlScalar(raw) {
   return (comment === -1 ? value : value.slice(0, comment)).trim()
 }
 
-/** 从 company.md 读 `productType:`（模板占位 `<...>` 视为未声明）。 */
+/**
+ * 从 company.md 读 `productType:`（模板占位 `<...>` 视为未声明）。
+ * @param {string} text
+ * @returns {string | null}
+ */
 export function readProductType(text) {
   const match = /^(?:productType|产品类型)\s*[:：]\s*(.+)$/m.exec(text)
   const value = yamlScalar(match?.[1] ?? '')

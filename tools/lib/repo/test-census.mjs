@@ -8,18 +8,22 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** 盘上计数：门禁目录的 .mjs 与 tests/ 下的 spec 文件（census 的「有什么」侧）。 */
+/**
+ * 盘上计数：门禁目录的 .mjs 与 tests/ 下的 spec 文件（census 的「有什么」侧）。
+ * @param {string} repoRoot
+ * @returns {{ gateCount: number, specCount: number, gateTestCount: number }}
+ */
 export function countProjectSurface(repoRoot) {
   const gateCount = readdirSync(join(repoRoot, 'checks/gates'), { withFileTypes: true })
     .filter(entry => entry.isFile() && entry.name.endsWith('.mjs')).length
   const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(path)
-    return entry.name.endsWith('.spec.ts') ? [path] : []
+    return /\.spec\.tsx?$/.test(entry.name) ? [path] : []
   })
   const gateTestDir = join(repoRoot, 'tests/checks')
   const gateTestCount = readdirSync(gateTestDir, { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith('.test.mjs')).length
+    .filter(entry => entry.isFile() && entry.name.endsWith('.test.ts')).length
   return { gateCount, specCount: walk(join(repoRoot, 'tests')).length, gateTestCount }
 }
 

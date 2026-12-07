@@ -568,11 +568,14 @@ describe('company client apply through the whole-client tier', () => {
           } catch { /* ok */ }
           try {
             const msgCtrl = new AbortController()
-            const pending = (injected.contextSources as ((sid: string) => { listMessages?: (sig: AbortSignal) => Promise<unknown> }) | undefined)?.(sessionId)?.listMessages?.(msgCtrl.signal)
+            const contextSources = injected.contextSources as
+              ((sid: string) => { listMessages?: (sig: AbortSignal) => Promise<unknown> }) | undefined
+            const pending = contextSources?.(sessionId)?.listMessages?.(msgCtrl.signal)
             msgCtrl.abort()
             await pending?.catch(() => {})
           } catch { /* ok */ }
-          const openContextFn = injected.openContext as ((sid: string, ctx: unknown) => Promise<{ ok: boolean; problem?: string }>) | undefined
+          const openContextFn = injected.openContext as
+            ((sid: string, ctx: unknown) => Promise<{ ok: boolean; problem?: string }>) | undefined
           if (openContextFn !== undefined) {
             const localeWithSetter = locale as { setLocale?: (next: string) => void }
             localeWithSetter.setLocale?.('zh')
@@ -668,7 +671,9 @@ describe('company client apply through the whole-client tier', () => {
       const wsService = (client.ctx as unknown as {
         get?: (name: string) => { list?: { getSnapshot?: () => { archivedSessionIds?: readonly string[] } } }
       }).get?.('workspaces')
-      const toastHooks = (s1Toast!.inject?.(sessionId) as { hooks?: { toastState?: { getSnapshot?: () => { text?: string } | null } } } | undefined)?.hooks?.toastState
+      const toastHooks = (
+        s1Toast!.inject?.(sessionId) as { hooks?: { toastState?: { getSnapshot?: () => { text?: string } | null } } } | undefined
+      )?.hooks?.toastState
       if (wsService?.list?.getSnapshot !== undefined && resourceTabs[0] !== undefined) {
         const allIds = Object.keys((client.ctx.get('sessions') as { list: { getSnapshot(): { byId: Record<string, unknown> } } }).list.getSnapshot().byId)
         const snapSpy = vi.spyOn(wsService.list, 'getSnapshot').mockReturnValue({ archivedSessionIds: allIds })

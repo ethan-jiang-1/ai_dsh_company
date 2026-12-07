@@ -64,13 +64,16 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
 
       expect(triggerSources.size).toBe(1)
       // 负例留证 2026-12-05：BUG-549 —— @ 角色源不校验会话预设 ⇒ standard 会话仍弹「公司角色」；本断言红；按 readPresetOf 门控后绿。
-      await harness.sessions.add({ id: 's-std' as SessionId })
-      await harness.setSessionProjection('s-std' as SessionId, { agentPreset: 'standard' })
-      await harness.sessions.add({ id: 's-ceo' as SessionId })
-      await harness.setSessionProjection('s-ceo' as SessionId, { agentPreset: 'ceo' })
+      await harness.sessions.add({ id: 's-std' })
+      await harness.setSessionProjection('s-std', { agentPreset: 'standard' })
+      await harness.sessions.add({ id: 's-ceo' })
+      await harness.setSessionProjection('s-ceo', { agentPreset: 'ceo' })
       const releaseMainCeo = harness.runtime.sessions.retain('s-ceo' as SessionId, { source: 'mainView' })
       const roleSource = [...triggerSources][0] as {
-        candidates: (session: { sessionId: SessionId }, req: { query: string; position: string; drilled: boolean; signal: AbortSignal }) => Promise<readonly unknown[]>
+        candidates: (
+          session: { sessionId: SessionId },
+          req: { query: string; position: string; drilled: boolean; signal: AbortSignal },
+        ) => Promise<readonly unknown[]>
       }
       const triggerRequest = { query: '', position: 'inline', drilled: false, signal: new AbortController().signal }
       expect(await roleSource.candidates({ sessionId: 's-std' as SessionId }, triggerRequest)).toHaveLength(0)
@@ -121,7 +124,8 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-593 —— sidebar.right.tab.guide chain 槽 select 恒返回 true 或返回 false（DSH chain 槽仅认 null 为放弃）⇒ 非公司 standard 会话与内嵌培养工坊被劫持，无法回落 DSH 0.2.2 原生 GuideBody；本用例红；对非公司与工坊会话返回 null 并经真 renderSlotChain 验证回落原生 fallback 后绿。
+  // 负例留证 2026-12-07：BUG-593 —— sidebar.right.tab.guide chain 槽 select 恒返回 true 或返回 false（DSH chain 槽仅认 null 为放弃）
+  // ⇒ 非公司 standard 会话与内嵌培养工坊被劫持，无法回落 DSH 0.2.2 原生 GuideBody；本用例红；对非公司与工坊会话返回 null 并经真 renderSlotChain 验证回落原生 fallback 后绿。
   it('BUG-593：sidebar.right.tab.guide chain 槽仅命中公司会话，standard 会话与内嵌培养工坊返回 null 让渡原生 GuideBody', async () => {
     const harness = await createCompanySlotRuntime('zh')
     try {
@@ -138,12 +142,12 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
       }
       const useTabInfoStub: GuideTabInfoHook = () => tabInfoStub as GuideTabInfoVal
 
-      await harness.sessions.add({ id: 's-ceo-g' as SessionId })
-      await harness.setSessionProjection('s-ceo-g' as SessionId, { agentPreset: 'ceo' })
-      await harness.sessions.add({ id: 's-std-g' as SessionId })
-      await harness.setSessionProjection('s-std-g' as SessionId, { agentPreset: 'standard' })
-      await harness.sessions.add({ id: 's-wk-g' as SessionId })
-      await harness.setSessionProjection('s-wk-g' as SessionId, { agentPreset: 'cfo' })
+      await harness.sessions.add({ id: 's-ceo-g' })
+      await harness.setSessionProjection('s-ceo-g', { agentPreset: 'ceo' })
+      await harness.sessions.add({ id: 's-std-g' })
+      await harness.setSessionProjection('s-std-g', { agentPreset: 'standard' })
+      await harness.sessions.add({ id: 's-wk-g' })
+      await harness.setSessionProjection('s-wk-g', { agentPreset: 'cfo' })
 
       const refCeo = harness.runtime.sessions.retain('s-ceo-g' as SessionId, { source: 'mainView' })
       const refStd = harness.runtime.sessions.retain('s-std-g' as SessionId, { source: 'mainView' })
@@ -160,7 +164,7 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
 
       const sidebar = harness.provideSidebarRight({ initialMounted: 's-ceo-g' as SessionId })
       const provideService = (name: string, impl: object): void => {
-        Reflect.apply(harness.ctx.provide, harness.ctx, [name, impl])
+        (harness.ctx as { provide(serviceName: string, serviceImpl: object): void }).provide(name, impl)
       }
       const EMPTY_GUIDE: readonly unknown[] = []
       provideService('sidebarRightTabs', { guide: () => EMPTY_GUIDE, subscribe: () => () => {} })
@@ -225,7 +229,8 @@ describe('registerWaveS2Ux (SlotTestRuntime + HMR dispose)', () => {
         expect(view.container.querySelector('[data-native-guide-fallback]')).not.toBeNull()
         expect(view.container.querySelector('[data-company-guide]')).toBeNull()
 
-        // 负例留证 2026-12-07：BUG-618 —— sidebarRight.mounted 为 undefined 且当前 mainView 为 standard/工坊时 select 返回 true ⇒ 把 standard 会话困在中性兜底页；回看 mainView 并对 standard/工坊返回 null 后绿。BUG-618
+        // 负例留证 2026-12-07：BUG-618 —— sidebarRight.mounted 为 undefined 且当前 mainView 为 standard/工坊时 select 返回 true ⇒ 把 standard
+        // 会话困在中性兜底页；回看 mainView 并对 standard/工坊返回 null 后绿。BUG-618
         await switchSession(refStd, 's-std-g' as SessionId)
         refCeo.release()
         refWk.release()

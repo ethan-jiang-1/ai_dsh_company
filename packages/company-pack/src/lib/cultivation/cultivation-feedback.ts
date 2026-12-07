@@ -42,16 +42,23 @@ export function feedbackItems(events: readonly unknown[]): readonly FeedbackItem
   const byId = new Map<string, FeedbackItem>()
   for (const event of events) {
     if (event === null || typeof event !== 'object') continue
-    const e = event as FeedbackEventLike
+    const e = event as { readonly type?: unknown; readonly data?: unknown }
+    const data = typeof e.data === 'object' && e.data !== null ? e.data : undefined
     if (e.type === 'feedback/message-put') {
-      const raw = e.data?.item
+      const raw = data !== undefined && 'item' in data ? data.item : undefined
       if (isItemShape(raw)) {
         // wire → 领域形状的最小投影：只留消费面四字段（version/createdAt 等不透传）。
         const note = typeof raw.note === 'string' ? raw.note : undefined
-        byId.set(raw.messageId, { messageId: raw.messageId, rating: raw.rating, ...(note !== undefined ? { note } : {}), updatedAt: raw.updatedAt })
+        byId.set(raw.messageId, {
+          messageId: raw.messageId,
+          rating: raw.rating,
+          ...(note !== undefined ? { note } : {}),
+          updatedAt: raw.updatedAt,
+        })
       }
     } else if (e.type === 'feedback/message-delete') {
-      if (typeof e.data?.messageId === 'string') byId.delete(e.data.messageId)
+      const messageId = data !== undefined && 'messageId' in data ? data.messageId : undefined
+      if (typeof messageId === 'string') byId.delete(messageId)
     }
   }
   return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt)

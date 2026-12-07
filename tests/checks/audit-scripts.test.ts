@@ -1,17 +1,35 @@
 // 状态：常驻
 // 何时跑：改 checks/audit/*.mjs 作用域/参数/v3 布局判据后；`pnpm test:checks`（秒级、keyless）。
-// 跑法：`node tests/checks/audit-scripts.test.mjs`
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/audit-scripts.test.ts`
 //
-// 负例留证 2026-11-28：回退 deliverables-check --only 0 命中 exit 1 / 日期前缀归一、authorship-audit v3 双根+bucket+bash 检测，或 journal-audit --workspace 自定义盘支持 ⇒ 本组用例子进程退化失败；修复后全绿。BUG-422
+// 负例留证 2026-11-28：回退 deliverables-check --only 0 命中 exit 1 / 日期前缀归一、
+//   authorship-audit v3 双根+bucket+bash 检测，或 journal-audit --workspace 自定义盘支持 ⇒ 本组用例子进程退化失败；修复后全绿。BUG-422
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { sessionStoreKey } from '../../tools/lib/session/session-store-key.mjs'
 
-function runScript(scriptRel, args, envExtra = {}) {
+interface ScriptRunResult {
+  readonly code: number
+  readonly stdout: string
+  readonly stderr: string
+}
+
+interface ExecErrorLike {
+  readonly status?: number | null
+  readonly stdout?: string | Buffer | null
+  readonly stderr?: string | Buffer | null
+}
+
+function bufferText(value: string | Buffer | null | undefined): string {
+  if (typeof value === 'string') return value
+  return Buffer.isBuffer(value) ? value.toString('utf8') : ''
+}
+
+function runScript(scriptRel: string, args: readonly string[], envExtra: Record<string, string> = {}): ScriptRunResult {
   const full = join(ROOT, scriptRel)
   try {
     const stdout = execFileSync(process.execPath, [full, ...args], {
@@ -21,11 +39,12 @@ function runScript(scriptRel, args, envExtra = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     return { code: 0, stdout, stderr: '' }
-  } catch (error) {
+  } catch (error: unknown) {
+    const err = (typeof error === 'object' && error !== null ? error : {}) as ExecErrorLike
     return {
-      code: error.status ?? 1,
-      stdout: String(error.stdout ?? ''),
-      stderr: String(error.stderr ?? ''),
+      code: err.status ?? 1,
+      stdout: bufferText(err.stdout),
+      stderr: bufferText(err.stderr),
     }
   }
 }
@@ -69,16 +88,32 @@ test('BUG-422：deliverables-check / authorship-audit / journal-audit 在 v3 自
       { type: 'session', id: 'session-lead-1', cwd: ws, agentPreset: 'ceo', delegationDepth: 0, createdAt: Date.now() },
       { type: 'team/member', data: { version: 2, member: { id: 'member-cmo', name: 'cmo', phase: 'idle' } } },
       { type: 'team/task', data: { task: { status: 'completed', ownerId: 'member-cmo', title: 'slug: smart-demo' } } },
-      { type: 'tool/call', data: { name: 'write', callId: 'w0', arguments: JSON.stringify({ file_path: `.dsh-company/deliverables/${slugDir}/drafts/ceo.md` }) } },
-      { type: 'tool/call', data: { name: 'bash', callId: 'b1', arguments: JSON.stringify({ command: `cat >> .dsh-company/deliverables/${slugDir}/final.md <<'EOF'\nhi\nEOF` }) } },
-      { type: 'tool/call', data: { name: 'present', callId: 'p1', arguments: JSON.stringify({ files: [{ path: `.dsh-company/deliverables/${slugDir}/final.md` }] }) } },
+      {
+        type: 'tool/call',
+        data: { name: 'write', callId: 'w0', arguments: JSON.stringify({ file_path: `.dsh-company/deliverables/${slugDir}/drafts/ceo.md` }) },
+      },
+      {
+        type: 'tool/call',
+        data: {
+          name: 'bash',
+          callId: 'b1',
+          arguments: JSON.stringify({ command: `cat >> .dsh-company/deliverables/${slugDir}/final.md <<'EOF'\nhi\nEOF` }),
+        },
+      },
+      {
+        type: 'tool/call',
+        data: { name: 'present', callId: 'p1', arguments: JSON.stringify({ files: [{ path: `.dsh-company/deliverables/${slugDir}/final.md` }] }) },
+      },
       { type: 'deliverables/presented', data: { files: [{ path: `.dsh-company/deliverables/${slugDir}/final.md` }] } },
     ]
     writeFileSync(sessionLog, `${sessionLines.map(x => JSON.stringify(x)).join('\n')}\n`)
     const childLog = join(dshHome, 'sessions', sessionStoreKey(ws), 'member-cmo/session.v4.jsonl')
     const childLines = [
       { type: 'session', id: 'member-cmo', cwd: ws, agentPreset: 'ceo', delegationDepth: 1, parentSession: 'session-lead-1', createdAt: Date.now() },
-      { type: 'tool/call', data: { name: 'write', callId: 'w1', arguments: JSON.stringify({ file_path: `.dsh-company/deliverables/${slugDir}/drafts/cmo.md` }) } },
+      {
+        type: 'tool/call',
+        data: { name: 'write', callId: 'w1', arguments: JSON.stringify({ file_path: `.dsh-company/deliverables/${slugDir}/drafts/cmo.md` }) },
+      },
     ]
     writeFileSync(childLog, `${childLines.map(x => JSON.stringify(x)).join('\n')}\n`)
     // 兼测 plain .jsonl 目录（--sessions）
@@ -127,6 +162,35 @@ test('BUG-422：deliverables-check / authorship-audit / journal-audit 在 v3 自
   }
 })
 
+interface ExportReport { readonly dryRun: boolean; readonly writtenCount: number }
+interface CalSelfJson {
+  readonly promptAuditsOk: boolean
+  readonly corpusStats: { readonly total: number }
+  readonly negativeGuards: { readonly antiOffsettingBlocked: string }
+}
+interface ToolUsageJson {
+  readonly ok: boolean
+  readonly guards?: { readonly ok: boolean; readonly baseGuards?: { readonly repeatToolReminderThresholds?: number[] } }
+  readonly comparison?: { readonly cfo?: { readonly safePruneCandidates?: string[] } }
+}
+interface EscapeJson {
+  readonly ok: boolean
+  readonly synthetic?: {
+    readonly inWindowBugs: number
+    readonly totalCommits: number
+    readonly escapeRatePer100Commits: number
+    readonly recurrenceHotspots?: unknown[]
+    readonly typeEscapeInventory?: { readonly totalTestEscapes: number }
+  }
+}
+interface LiveEscapeJson {
+  readonly totalCommits: number
+  readonly totalPoolBugs: number
+  readonly byFailureClass: unknown[]
+  readonly recurrenceHotspots: unknown[]
+  readonly typeEscapeInventory?: { readonly totalTestEscapes: number }
+}
+
 test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only / verifier-calibration-audit --self-test & --predictions', () => {
   const base = resolve(ROOT, 'runtime/tmp')
   mkdirSync(base, { recursive: true })
@@ -139,23 +203,32 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
     const dirtyHomePath = ['/Users', 'bobclient', 'repo', '.dsh-company', 'kb', 'pricing.md'].join('/')
     const dirtyTok = ['?', 'token', '=', 'mockTok99'].join('')
     const dirtySk = ['sk', 'mockSecretValue999999'].join('-')
+    const feedbackItem = {
+      messageId: 'a1',
+      rating: 'negative',
+      note: 'leaked secret & home path',
+      category: 'security-privacy-permission',
+      version: 'v1',
+      createdAt: 5,
+      updatedAt: 5,
+    }
     const lines = [
       { type: 'session', version: 4, id: 'sess-neg-1', agentPreset: 'ceo' },
       { type: 'user/message', data: { content: `Inspect ${dirtyHomePath}${dirtyTok}` } },
       { type: 'assistant/message', data: { message: { id: 'a1', content: [{ type: 'text', text: dirtySk }] } } },
-      { type: 'feedback/message-put', data: { sessionId: 'sess-neg-1', item: { messageId: 'a1', rating: 'negative', note: 'leaked secret & home path', category: 'security-privacy-permission', version: 'v1', createdAt: 5, updatedAt: 5 } } },
+      { type: 'feedback/message-put', data: { sessionId: 'sess-neg-1', item: feedbackItem } },
     ]
     writeFileSync(join(sessDir, 'session.v4.jsonl'), `${lines.map(x => JSON.stringify(x)).join('\n')}\n`, 'utf8')
 
     // 1. feedback-trace-export dry-run + --write
     const dryRes = runScript('tools/repo/feedback-trace-export.mjs', ['--home', fakeHome, '--out', outDir, '--json'])
     assert.equal(dryRes.code, 0, dryRes.stdout + dryRes.stderr)
-    assert.equal(JSON.parse(dryRes.stdout).dryRun, true)
-    assert.equal(JSON.parse(dryRes.stdout).writtenCount, 0)
+    assert.equal((JSON.parse(dryRes.stdout) as ExportReport).dryRun, true)
+    assert.equal((JSON.parse(dryRes.stdout) as ExportReport).writtenCount, 0)
 
     const writeRes = runScript('tools/repo/feedback-trace-export.mjs', ['--home', fakeHome, '--out', outDir, '--write', '--json'])
     assert.equal(writeRes.code, 0, writeRes.stdout + writeRes.stderr)
-    assert.equal(JSON.parse(writeRes.stdout).writtenCount, 1)
+    assert.equal((JSON.parse(writeRes.stdout) as ExportReport).writtenCount, 1)
 
     // 2. behavior-eval.entry.mjs --preflight-only across 18 behavioral cases
     const preflightRes = runScript('checks/lanes/behavior-eval.entry.mjs', ['--preflight-only'])
@@ -166,20 +239,21 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
     // 3. verifier-calibration-audit.mjs --self-test & --predictions
     const selfRes = runScript('checks/audit/verifier-calibration-audit.mjs', ['--self-test', '--json'])
     assert.equal(selfRes.code, 0, selfRes.stdout + selfRes.stderr)
-    const selfJson = JSON.parse(selfRes.stdout)
+    const selfJson = JSON.parse(selfRes.stdout) as CalSelfJson
     assert.equal(selfJson.promptAuditsOk, true)
     assert.equal(selfJson.corpusStats.total, 18)
     assert.equal(selfJson.negativeGuards.antiOffsettingBlocked, 'REJECT_FALLBACK_HUMAN_OR_CODE')
 
     const predsPath = join(tmp, 'preds.json')
-    const perfectMap = Object.fromEntries([
-      ...Array.from({ length: 9 }, (_, i) => [`cal-good-0${String(i + 1)}`, 'pass']),
-      ...Array.from({ length: 9 }, (_, i) => [`cal-bad-0${String(i + 1)}`, 'fail']),
-    ])
+    const perfectPairs: Array<readonly [string, string]> = [
+      ...Array.from({ length: 9 }, (_, i): [string, string] => [`cal-good-0${String(i + 1)}`, 'pass']),
+      ...Array.from({ length: 9 }, (_, i): [string, string] => [`cal-bad-0${String(i + 1)}`, 'fail']),
+    ]
+    const perfectMap = Object.fromEntries(perfectPairs)
     writeFileSync(predsPath, JSON.stringify(perfectMap), 'utf8')
     const predRes = runScript('checks/audit/verifier-calibration-audit.mjs', ['--predictions', predsPath, '--json'])
     assert.equal(predRes.code, 0, predRes.stdout + predRes.stderr)
-    assert.equal(JSON.parse(predRes.stdout).passed, true)
+    assert.equal((JSON.parse(predRes.stdout) as { readonly passed: boolean }).passed, true)
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
@@ -188,7 +262,7 @@ test('Eval Wave 3 CLI：feedback-trace-export / behavior-eval --preflight-only /
 test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-test/--window-days', () => {
   const tuRes = runScript('checks/audit/tool-usage-audit.mjs', ['--self-test', '--json'])
   assert.equal(tuRes.code, 0, tuRes.stdout + tuRes.stderr)
-  const tuJson = JSON.parse(tuRes.stdout)
+  const tuJson = JSON.parse(tuRes.stdout) as ToolUsageJson
   assert.equal(tuJson.ok, true)
   assert.equal(tuJson.guards?.ok, true)
   assert.deepEqual(tuJson.guards?.baseGuards?.repeatToolReminderThresholds, [3, 5, 8])
@@ -196,19 +270,19 @@ test('Eval Wave 4 CLI：tool-usage-audit --self-test & escape-rate-audit --self-
 
   const esRes = runScript('checks/audit/escape-rate-audit.mjs', ['--self-test', '--json'])
   assert.equal(esRes.code, 0, esRes.stdout + esRes.stderr)
-  const esJson = JSON.parse(esRes.stdout)
+  const esJson = JSON.parse(esRes.stdout) as EscapeJson
   assert.equal(esJson.ok, true)
   assert.equal(esJson.synthetic?.inWindowBugs, 3)
   assert.equal(esJson.synthetic?.totalCommits, 50)
   assert.equal(esJson.synthetic?.escapeRatePer100Commits, 6)
   assert.equal(esJson.synthetic?.recurrenceHotspots?.length, 1)
-  assert.ok(esJson.synthetic?.typeEscapeInventory?.totalTestEscapes > 0)
+  assert.ok((esJson.synthetic?.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
 
   const liveWindowRes = runScript('checks/audit/escape-rate-audit.mjs', ['--window-days', '30', '--json'])
   assert.equal(liveWindowRes.code, 0, liveWindowRes.stdout + liveWindowRes.stderr)
-  const liveWindow = JSON.parse(liveWindowRes.stdout)
+  const liveWindow = JSON.parse(liveWindowRes.stdout) as LiveEscapeJson
   assert.ok(liveWindow.totalCommits > 0 && liveWindow.totalPoolBugs > 0)
   assert.ok(Array.isArray(liveWindow.byFailureClass) && liveWindow.byFailureClass.length > 0)
   assert.ok(Array.isArray(liveWindow.recurrenceHotspots))
-  assert.ok(liveWindow.typeEscapeInventory?.totalTestEscapes > 0)
+  assert.ok((liveWindow.typeEscapeInventory?.totalTestEscapes ?? 0) > 0)
 })

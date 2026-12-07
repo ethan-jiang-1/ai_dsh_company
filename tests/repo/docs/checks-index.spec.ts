@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -48,19 +48,18 @@ describe('checks-index 纯逻辑', () => {
     expect(scripts.some(rel => rel.startsWith('checks/gates/'))).toBe(false)
   })
 
-  it('kind 计数：资产与 runner、probe 与 fixture、tool/runner/query 分开', () => {
+  it('kind 计数：资产与 runner、probe 与 fixture、tool/query 分开（兼容 .ts 双后缀）', () => {
     const text = renderScriptInventory([
       'checks/lanes/a.entry.mjs',
-      'checks/lanes/fast-lane.mjs',
-      'probes/team/p-probe.mjs',
+      'checks/lanes/fast-lane.ts',
+      'probes/team/p-probe.ts',
       'probes/team/f/index.mjs',
-      'tools/repo/run-check-tests.mjs',
       'tools/repo/snapshot-path.mjs',
-      'tools/repo/checks-index.mjs',
+      'tools/repo/checks-index.ts',
     ], { gateCount: 1, assetNames: ['a'], probeNames: ['p'] })
     expect(text).toContain('checks/lanes/，2 = 1 asset + 1 runner')
     expect(text).toContain('probes/，2 = 1 probe + 1 fixture')
-    expect(text).toContain('tools/，3 = 1 tool + 1 runner + 1 query')
+    expect(text).toContain('tools/，2 = 1 tool + 1 query')
   })
 
   it('真实库存与 asset-lanes 对账：资产/探针逐个在场，runner/fixture 不冒充资产', () => {
@@ -86,7 +85,7 @@ describe('checks-index 纯逻辑', () => {
         ? `probes/，${String(probeFiles.length)} = ${String(PROBES.length)} probes + ${String(probeFixtures)} fixture`
         : `probes/，${String(probeFiles.length)} = ${String(PROBES.length)} probes`,
     )
-    expect(text).toContain(`tools/，${String(toolFiles.length)} = ${String(toolFiles.length - 2)} tools + 1 runner + 1 query`)
+    expect(text).toContain(`tools/，${String(toolFiles.length)} = ${String(toolFiles.length - 1)} tools + 1 query`)
   })
 
   // 守：strayToolEntries 的早退分支（tools/ 目录缺失时不能抛，要如实报成散件）。
@@ -102,6 +101,31 @@ describe('checks-index 纯逻辑', () => {
     expect(text.split('\n').every(line => line.length <= 130)).toBe(true)
     // 每个链接都完整出现（没被行宽切成两半）。
     for (const part of parts) expect(text).toContain(part)
+  })
+
+  it('scanPublicScripts 与 renderScriptInventory 支持 .ts 双后缀及未分类兜底', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'checks-index-ts-'))
+    try {
+      mkdirSync(join(tmp, 'checks/lanes'), { recursive: true })
+      mkdirSync(join(tmp, 'tools/repo'), { recursive: true })
+      mkdirSync(join(tmp, 'tools/stray'), { recursive: true })
+      writeFileSync(join(tmp, 'checks/lanes/alpha.e2e.ts'), '')
+      writeFileSync(join(tmp, 'checks/lanes/alpha.spec.ts'), '')
+      writeFileSync(join(tmp, 'tools/repo/beta.ts'), '')
+      writeFileSync(join(tmp, 'tools/repo/beta.d.ts'), '')
+      expect(scanPublicScripts(tmp)).toEqual(['checks/lanes/alpha.e2e.ts', 'tools/repo/beta.ts'])
+      expect(strayToolEntries(tmp)).toEqual(['tools/stray'])
+      const rendered = renderScriptInventory([
+        'checks/lanes/other.e2e.ts',
+        'probes/misc-probe.ts',
+        'tools/loose.ts',
+      ])
+      expect(rendered).toContain('1 未分类')
+      expect(rendered).toContain('### （未分组）')
+      expect(rendered).toContain('checks/gates/，? 个模块')
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
   })
 
 })

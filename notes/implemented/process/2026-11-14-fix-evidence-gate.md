@@ -55,13 +55,13 @@ Status: implemented
 | 层 | 失败类 | 负控（见过红） |
 |---|---|---|
 | 结构门禁 `pnpm verify`（`fix-evidence` 张新已修卡） | 12 | 真树植入四种形状各红一次、各自还原后绿（原话见门禁头注）：① 删 BUG-160 的 `## 修复证据` → `缺「## 修复证据」…`；② `- 提交：commit <无效SHA>` → `提交 <无效SHA> 不存在`；③ 改动面改成该提交没改过的 `packages/company-pack/src/host/commands/prd-gate.ts` → `提交 <sha> 没有改到改动面里的任何路径`；④ 改动面改成 `notes/implemented/…` → `只指向卡/笔记/vendor（不算系统面改动）`；⑤ 红/绿换成两条不同命令 → `红/绿没有同一条命令`；⑥ `- 提交：` 改成不在 HEAD 历史的 `<sha>` → `不在 HEAD 历史上` |
-| 自测 `tests/checks/fix-evidence.test.mjs`（通过） | 12 | 临时 git 仓库钉住四行形状、命令一致性与提交交集（合法卡绿；缺节/坏 sha/路径不存在/只指 notes/提交没改到/命令不一致/无命令/非 HEAD 祖先 各自红） |
+| 自测 `tests/checks/fix-evidence.test.ts`（通过） | 12 | 临时 git 仓库钉住四行形状、命令一致性与提交交集（合法卡绿；缺节/坏 sha/路径不存在/只指 notes/提交没改到/命令不一致/无命令/非 HEAD 祖先 各自红） |
 | 全量 | — | `pnpm test` 全量通过；`pnpm typecheck` / `lint` / `dup` / `test:checks` 全绿；`pnpm verify` 全绿 |
 
 ## 未覆盖轴
 
 - [policy] **证据强度只到“对账 + 形状”**：门禁只验提交交集与命令可解析，不在 `verify` 内重跑测试 → `checks/gates/fix-evidence.mjs`、`.githooks/pre-push`
-- [environment-gap] **浅克隆不可达提交**：`--is-shallow-repository` 为 true 且 sha 不可达时显式计入跳过数，完整历史归本地与 CI → `checks/gates/fix-evidence.mjs`、`tests/checks/gate-mutation.test.mjs`
+- [environment-gap] **浅克隆不可达提交**：`--is-shallow-repository` 为 true 且 sha 不可达时显式计入跳过数，完整历史归本地与 CI → `checks/gates/fix-evidence.mjs`、`tests/checks/gate-mutation.test.ts`
 - [policy] **存量祖父豁免**：`opened < 2026-11-14` 的历史已修卡不追补，新卡从严 → `checks/gates/fix-evidence.mjs`
 - [policy] **多提交修复只对账主提交**：卡面 `- 提交：` 锚定主证据 SHA，不逐笔枚举辅助提交 → `checks/gates/fix-evidence.mjs`
 - [policy] **文档型缺陷修复允许指向 `docs/`**：只拦截纯 `_backlog/` / `notes/` / `vendor/` 伪修复 → `checks/gates/fix-evidence.mjs`

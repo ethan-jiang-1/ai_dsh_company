@@ -44,7 +44,16 @@ const EXCLUDED = new Set(['node_modules', 'vendor', 'lib', 'dist', 'build', 'gen
  */
 const EXCLUDED_PATHS = new Set(['packages/company-pack/content'])
 
-/** Discover current Markdown from disk, including untracked/new Notes; never follow directory symlinks. */
+/**
+ * @typedef {{ type: string, value?: string, alt?: string, url?: string, depth?: number, position?: { start: { line: number, column: number }, end: { line: number, column: number } }, children?: MdastNode[] }} MdastNode
+ * @typedef {{ file: string, line: number, url: string, reason: string }} MarkdownLinkViolation
+ */
+
+/**
+ * Discover current Markdown from disk, including untracked/new Notes; never follow directory symlinks.
+ * @param {string} root
+ * @returns {string[]}
+ */
 export function sourceMarkdownFiles(root) {
   const files = new Map()
   const add = (file) => {
@@ -82,10 +91,16 @@ export function sourceMarkdownFiles(root) {
   return [...files.values()].sort()
 }
 
-// 进程内有界 AST 缓存（BUG-406/407）：返回只读 mdast 树，调用方不得就地修改节点；
-// 4096 上限覆盖全仓 1330+ 份源/归档文档及剥离 frontmatter 后的正文变体，消除 run-gates 下 md-links/backlog-liveness/link-debt 间缓存清零抖动。
 const MAX_AST_CACHE_ENTRIES = 4096
 const astCache = new Map()
+
+/**
+ * 进程内有界 AST 缓存（BUG-406/407）：返回只读 mdast 树，调用方不得就地修改节点；
+ * 4096 上限覆盖全仓 1330+ 份源/归档文档及剥离 frontmatter 后的正文变体，消除 run-gates 下 md-links/backlog-liveness/link-debt 间缓存清零抖动。
+ * @param {string} source
+ * @param {number} [maxEntries]
+ * @returns {MdastNode}
+ */
 export const parseMarkdownAst = (source, maxEntries = MAX_AST_CACHE_ENTRIES) => {
   if (maxEntries <= 0) return fromMarkdown(source, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
   const cached = astCache.get(source)
@@ -98,7 +113,11 @@ export const parseMarkdownAst = (source, maxEntries = MAX_AST_CACHE_ENTRIES) => 
 const parse = parseMarkdownAst
 const visit = (node, fn) => { fn(node); for (const child of node.children ?? []) visit(child, fn) }
 
-// Rendered Markdown text, not raw heading syntax: code, links, images, emphasis and entities.
+/**
+ * Rendered Markdown text, not raw heading syntax: code, links, images, emphasis and entities.
+ * @param {MdastNode} node
+ * @returns {string}
+ */
 export const renderedNodeText = (node) => {
   if (node.type === 'text' || node.type === 'inlineCode') return node.value
   if (node.type === 'image' || node.type === 'imageReference') return node.alt ?? ''
@@ -107,7 +126,11 @@ export const renderedNodeText = (node) => {
 }
 const renderedText = renderedNodeText
 
-/** Pinned vendor verify-md-links.ts heading slug semantics (single source of truth). */
+/**
+ * Pinned vendor verify-md-links.ts heading slug semantics (single source of truth).
+ * @param {string} title
+ * @returns {string}
+ */
 export const headingAnchorSlug = (title) =>
   String(title).toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-')
 
@@ -134,7 +157,12 @@ function documentAnchors(tree) {
   return anchors
 }
 
-/** Resolve local Markdown link/definition targets for index membership; prose names are not links. */
+/**
+ * Resolve local Markdown link/definition targets for index membership; prose names are not links.
+ * @param {string} file
+ * @param {string} [source]
+ * @returns {Set<string>}
+ */
 export function markdownLinkTargets(file, source = readFileSync(file, 'utf8')) {
   const targets = new Set()
   visit(parse(source), (node) => {
@@ -166,6 +194,9 @@ export const isEvidencePath = (rel) => EVIDENCE_PREFIXES.some(prefix => rel === 
  *
  * `options.isIgnored(targets) -> Set<absPath>` 由 judge 层注入（git 查询不得住 tools/lib；
  * 见 tests/repo/structure/layering.spec.ts 的分层守卫）。不注入 = 不判 ignored。
+ * @param {string} root
+ * @param {{ isIgnored?: (targets: string[]) => Set<string> }} [options]
+ * @returns {{ files: string[], linkCount: number, violations: MarkdownLinkViolation[] }}
  */
 export function validateMarkdownLinks(root, options = {}) {
   const files = sourceMarkdownFiles(root)

@@ -8,7 +8,7 @@
 
 | # | 失败类 | 最低能看见的层 | 本仓载体 | 状态 |
 |---|---|---|---|---|
-| 1 | 纯逻辑 / 编解码 / 数据变换 | keyless unit + 增量变异抽检 | `tests/lib`、`tests/tools` + [src-lib-mutation](checks/src-lib-mutation.test.mjs)（`deliverables-catalog`/`signoff`/`doors` 7 组 BUG 变异进 `generative.e2e`） | 有 |
+| 1 | 纯逻辑 / 编解码 / 数据变换 | keyless unit + 增量变异抽检 | `tests/lib`、`tests/tools` + [src-lib-mutation](checks/src-lib-mutation.test.ts)（`deliverables-catalog`/`signoff`/`doors` 7 组 BUG 变异进 `generative.e2e`） | 有 |
 | 2 | 服务 / 注册表 / 贡献生命周期（dispose 后残留） | unit + 生命周期 + 静态门 | `tests/host`、`tests/client/company-client-lifecycle-and-surface.spec.ts`、`R5:scoped-inject-escape` | 有（全量 HMR + 依赖重载 + 静态防逃逸） |
 | 3 | 导出形态 / 包入口（Loader 丢弃 inject、default export） | 静态门 + 导出守卫 | `tests/repo/pack/pack-exports.spec.ts` + pack-shape / pack-source | 有 |
 | 4 | 工具定义（schema / args / result 渲染） | unit（真 `tools.execute`）+ `tool-schemas.expected.json` sidecar + [tool-diet](../packages/company-pack/src/host/delegation/tool-diet.ts) | `signoff-tool` / `compliance-guards` 行为 spec + 4 角色回放矩阵 `tool-schemas.expected.json`（保依赖静态瘦身后：CEO 52 工具 / VP-Eng 49 工具含 `present`+`quality_loop` / CFO 39 工具含 `request_signoff` / `worker-researcher` 18 个受限工具 schema，无 `write`/`edit`/`subagent`/`bash`/`workflow`） | 有（录制 sidecar 钉死 + `tool-schemas` 零 diff + [tool-usage-audit](../checks/audit/tool-usage-audit.mjs)） |

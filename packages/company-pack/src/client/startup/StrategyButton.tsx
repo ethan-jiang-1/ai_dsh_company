@@ -4,7 +4,7 @@
  * 管理者减重（2026-12-04）：未读盘、或全自动且处于普通/空白对话时静默隐身（常规配置常驻 HQ「项目策略」）；
  * 一旦用户显式覆盖了策略，或会话进入正式推进/已出成品态，再温和露出当前生效策略，点击直达 HQ 策略区。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -12,8 +12,8 @@ import { overriddenEntries, startupRows } from '../../lib/startup/startup-settin
 import { isRoleId } from '../../lib/shared/role-copy.ts'
 import { deriveCompanySessionStage, mergeSessionProjectionValues, type ProjectionBag } from '../data/workspace-text.ts'
 import type { CompanyKey, CompanyT } from '../locales.ts'
-import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
-import { formatStartupOptionLabel } from './StrategyPanel.tsx'
+import { useIsEmbeddedWorkshop } from '../ux/workshop-sessions.ts'
+import { formatStartupOptionLabel, useStartupFace } from './StrategyPanel.tsx'
 import type { StartupStore } from './startup-store.ts'
 
 /** 注入面：会话 id + 共享仓 + 读盘闭包（`t` 由 `locale: COMPANY_NS` 响应式注入，禁静态覆盖）。 */
@@ -31,10 +31,24 @@ export type StrategyButtonProps =
   & Partial<Pick<PropsRuntime<'conversation.input.left'>, 'useSessions'>>
 
 function emptyStrategySessions<S>(sel: (state: {
-  readonly projectionsBySession: Record<string, { readonly values: ProjectionBag } | undefined>
+  readonly projectionsBySession?: Record<string, { readonly values?: ProjectionBag } | undefined>
   readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>>
 }) => S): S {
   return sel({ projectionsBySession: {} })
+}
+
+function liveProjectionFrom(
+  state: { readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>> },
+  sessionId: SessionId,
+): ProjectionBag | undefined {
+  return state.projectionsBySession?.[sessionId]?.values
+}
+
+function summaryProjectionFrom(
+  state: { readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>> },
+  sessionId: SessionId,
+): ProjectionBag | undefined {
+  return state.byId?.[sessionId]?.projectionValues
 }
 
 /** 字段 → 文案 key（tooltip 列出生效值时用字段名，不只给裸值）。 */
@@ -51,31 +65,17 @@ export function strategySummary(values: readonly string[]): string {
 
 export function StrategyButton(props: StrategyButtonProps): ReactNode {
   const { sessionId, load, useSessions } = props
-  const [faceEntry, setFaceEntry] = useState(() => ({ sessionId, face: props.store.get(sessionId) }))
-  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
+  const embedded = useIsEmbeddedWorkshop(sessionId)
   const readSessions = typeof useSessions === 'function'
     ? useSessions
     : (emptyStrategySessions as unknown as NonNullable<StrategyButtonProps['useSessions']>)
-  const liveValues = readSessions(s => s.projectionsBySession?.[sessionId]?.values)
-  const summaryValues = readSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const liveValues = readSessions(s => liveProjectionFrom(s, sessionId))
+  const summaryValues = readSessions(s => summaryProjectionFrom(s, sessionId))
   const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const preset = values?.agentPreset
   const isCompanyRole = typeof preset === 'string' && isRoleId(preset)
   const stage = deriveCompanySessionStage(values)
-
-  useEffect(() => {
-    setEmbedded(isEmbeddedWorkshopSession(sessionId))
-    return subscribeEmbeddedWorkshopSessions(() => {
-      setEmbedded(isEmbeddedWorkshopSession(sessionId))
-    })
-  }, [sessionId])
-
-  useEffect(() => {
-    setFaceEntry({ sessionId, face: props.store.get(sessionId) })
-    return props.store.subscribe(() => { setFaceEntry({ sessionId, face: props.store.get(sessionId) }) })
-  }, [props.store, sessionId])
-
-  const face = faceEntry.sessionId === sessionId ? faceEntry.face : props.store.get(sessionId)
+  const face = useStartupFace(props.store, sessionId)
 
   useEffect(() => {
     if (embedded || !isCompanyRole) return

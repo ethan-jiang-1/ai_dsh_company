@@ -31,7 +31,7 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] 篇数门红→绿两方向（病灶红 + 豁免绿）→ `tests/checks/gates-negative.test.mjs`
+- [covered] 篇数门红→绿两方向（病灶红 + 豁免绿）→ `tests/checks/gates-negative.test.ts`
 - [covered] 序列锚点漂移（改坏真实命令即红）→ `tests/repo/docs/navigation-assets.spec.ts`
 - [policy] 历史叙事/有界引用/汉字数词豁免边界 → `checks/gates/nav-count-claims.mjs`
 - [environment-gap] Linux 全量构建缺口（CI 全量仅 macOS runner）→ `.github/workflows/fresh-clone.yml`

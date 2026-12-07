@@ -213,12 +213,16 @@ describe('客户端 CSS 与源码脆债反回归守卫（Wave S4）', () => {
   })
 })
 
-// 负例留证 2026-11-27：撤掉 .wk-ux-header-badge 等内嵌包装与 [data-presence-aside] 的 white-space: nowrap / flex-shrink: 0 或恢复 .wk-row-button 的 width: 100% ⇒ 本守卫红；还原后绿。BUG-386
+// 负例留证 2026-11-27：撤掉 .wk-ux-header-badge 等内嵌包装与 [data-presence-aside] 的 white-space: nowrap / flex-shrink: 0 或恢复 .wk-row-button 的
+// width: 100% ⇒ 本守卫红；还原后绿。BUG-386
 // 负例留证 2026-11-27：删掉 @media (max-width: 820px) 的 .wk-hq-cultivation-split 单列规则或把 .wk-hq-grid 改回 minmax(300px, 1fr) ⇒ 本守卫红；还原后绿。BUG-387
 // 负例留证 2026-11-27：删掉 .wk-command-scope-hint 规则或恢复重复 .wk-guide-entry 声明 ⇒ BUG-398 用例红；还原后绿。BUG-398
-// 负例留证 2026-11-27：恢复 --dsw-alias-bg-layer-2 高亮/轨道背景或去掉 .wk-cultivation-body-input 的 box-sizing: border-box ⇒ Light 白底隐身且 390px 右溢 +18px（BUG-402）；替换浅色可见令牌与 border-box 后绿。BUG-402
-// 负例留证 2026-11-27：恢复 focus-visible outline: none 或把 :root[data-wk-role] body::before z-index 设回 2147483647 ⇒ 键盘焦点框丢失且角色顶带压过弹窗（BUG-403）；修复后绿。BUG-403
-// 负例留证 2026-11-28：删除 .wk-role-motions / .wk-role-motion-row / .wk-resource-draft-btn / .wk-hq-row > :not(.wk-hq-row-label) 规则 ⇒ 高管档案近期动议退回 11rem 定宽 flex 挤窄、草稿芯片失样式且 HQ 列表「进入会话」按钮遇长文案竖折成两行（BUG-411）；补齐样式规则后绿。BUG-411
+// 负例留证 2026-11-27：恢复 --dsw-alias-bg-layer-2 高亮/轨道背景或去掉 .wk-cultivation-body-input 的 box-sizing: border-box ⇒ Light 白底隐身且 390px 右溢
+// +18px（BUG-402）；替换浅色可见令牌与 border-box 后绿。BUG-402
+// 负例留证 2026-11-27：恢复 focus-visible outline: none 或把 :root[data-wk-role] body::before z-index 设回 2147483647 ⇒
+// 键盘焦点框丢失且角色顶带压过弹窗（BUG-403）；修复后绿。BUG-403
+// 负例留证 2026-11-28：删除 .wk-role-motions / .wk-role-motion-row / .wk-resource-draft-btn / .wk-hq-row > :not(.wk-hq-row-label) 规则 ⇒
+// 高管档案近期动议退回 11rem 定宽 flex 挤窄、草稿芯片失样式且 HQ 列表「进入会话」按钮遇长文案竖折成两行（BUG-411）；补齐样式规则后绿。BUG-411
 describe('客户端 CSS：窄栏不换行护栏与响应式折叠（BUG-386 / BUG-387）', () => {
   it('BUG-386：五处内嵌 slot 包装类与旁路按钮禁止单字竖折，.wk-row-button 使用 min-width: 0 而非 width: 100%', () => {
     const parsed = rules(STYLES)
@@ -372,7 +376,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(hqRowLabel!.body).toContain('flex: 1 1 0')
   })
 
-  // 负例留证 2026-11-28：.wk-session-pulse 沿用反转令牌 --dsw-alias-label-primary、保留 .wk-cultivation-confirm width: 100%、缺 .wk-tag-wrap / .wk-hq-cultivation-chat sticky ⇒ 本用例红；修复后绿。BUG-412 / BUG-413 / BUG-414
+  // 负例留证 2026-11-28：.wk-session-pulse 沿用反转令牌 --dsw-alias-label-primary、保留 .wk-cultivation-confirm width: 100%、
+  // 缺 .wk-tag-wrap / .wk-hq-cultivation-chat sticky ⇒ 本用例红；修复后绿。BUG-412 / BUG-413 / BUG-414
   // 负例留证 2026-12-05：BUG-559 —— 去掉 `.wk-hub-bar` 的 `flex: none`（回默认 shrink）⇒ 内容多时头部被压扁；本用例红；加 flex:none 后绿。
   it('BUG-559：hub 头部不参与纵向收缩，不再被 body 盖住二级页签', () => {
     const parsed = rules(STYLES)
@@ -415,7 +420,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(trigger?.body).toContain('flex-wrap: wrap')
   })
 
-  // 负例留证 2026-12-05：BUG-545 / 2026-12-07：BUG-613 —— 空白培养会话没有 viewArea 时滚动列不压底 ⇒ composer 吸顶、斜杠菜单被夹成 10px；而用 justify-content: flex-end 在多轮溢出时会把顶部消息截进 scrollTop < 0 不可滚区 ⇒ 改用子座 margin-top: auto 后双态全绿。
+  // 负例留证 2026-12-05：BUG-545 / 2026-12-07：BUG-613 —— 空白培养会话没有 viewArea 时滚动列不压底 ⇒ composer 吸顶、斜杠菜单被夹成 10px；
+  // 而用 justify-content: flex-end 在多轮溢出时会把顶部消息截进 scrollTop < 0 不可滚区 ⇒ 改用子座 margin-top: auto 后双态全绿。
   it('BUG-545 & BUG-613：培养工坊滚动列用 margin-top: auto 沉底且禁 justify-content: flex-end 截断顶部消息', () => {
     const parsed = rules(STYLES)
     const emptySession = parsed.find(r => r.full.includes('.wk-hq-cultivation-chat') && r.full.includes('[data-conversation-scroll]') && !r.full.includes('>'))
@@ -426,7 +432,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(seatAnchor?.body, '空白培养会话滚动列子座需设 margin-top: auto').toContain('margin-top: auto')
   })
 
-  // 负例留证 2026-12-07：BUG-611 —— DSH 0.2.2 右栏 .tabBody 设 overflow:hidden 且 height:100%，.wk-resource-pane 与 .wk-guide-hub 缺内部滚动契约 ⇒ 超长卷宗与今日案头硬裁切不可滚；补齐 height:100% + min-height:0 + overflow-y:auto 后绿。BUG-611
+  // 负例留证 2026-12-07：BUG-611 —— DSH 0.2.2 右栏 .tabBody 设 overflow:hidden 且 height:100%，
+  // .wk-resource-pane 与 .wk-guide-hub 缺内部滚动契约 ⇒ 超长卷宗与今日案头硬裁切不可滚；补齐 height:100% + min-height:0 + overflow-y:auto 后绿。BUG-611
   it('BUG-611：右栏 .wk-resource-pane 与 .wk-guide-hub 自持垂直滚动容器以适配 0.2.2 .tabBody { overflow: hidden }', () => {
     const parsed = rules(STYLES)
     for (const selector of ['.wk-resource-pane', '.wk-guide-hub']) {
@@ -438,7 +445,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-615 —— Signoff 动作行缺 flex-wrap、HQ 校验表单用 > input 漏掉 DSH <Input> <span> 包装、立规矩弹窗缺 max-height:100%/内滚、设置角色行仅 480px 视口堆叠 ⇒ 窄/矮视口裁切挤碎；全部适配后绿。BUG-615
+  // 负例留证 2026-12-07：BUG-615 —— Signoff 动作行缺 flex-wrap、HQ 校验表单用 > input 漏掉 DSH <Input> <span> 包装、立规矩弹窗缺 max-height:100%/内滚、
+  // 设置角色行仅 480px 视口堆叠 ⇒ 窄/矮视口裁切挤碎；全部适配后绿。BUG-615
   it('BUG-615：Signoff 动作换行、HQ 校验首子代弹性、立规矩 Modal 限高内滚与设置高管行容器自适应堆叠', () => {
     const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
     const parsed = rules(STYLES)
@@ -491,7 +499,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(sourceLabel?.body).toContain('white-space: nowrap')
   })
 
-  // 负例留证 2026-11-28：去掉 .wk-strategy-input 的 min-width 弹性基础、移除 .wk-strategy-meta-row / .wk-strategy-input:has(input:disabled) 或移除 .wk-signoff-composer:focus-visible ⇒ 本用例红；修复后绿。BUG-419
+  // 负例留证 2026-11-28：去掉 .wk-strategy-input 的 min-width 弹性基础、
+  // 移除 .wk-strategy-meta-row / .wk-strategy-input:has(input:disabled) 或移除 .wk-signoff-composer:focus-visible ⇒ 本用例红；修复后绿。BUG-419
   it('BUG-419：StrategyPanel wiki 控件保底宽且标签进 meta 行、disabled 映射包装器、Signoff 保留 focus-visible 轮廓', () => {
     const parsed = rules(STYLES)
     const wikiCtrl = parsed.find(r => r.selector === '.wk-strategy-row-control > .wk-strategy-input')
@@ -519,7 +528,9 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(heroTitle!.body).toContain('min-width: 0')
   })
 
-  // 负例留证 2026-12-04：① .wk-session-signal 回退静态绿/蓝且 .wk-session-pulse 漏覆写 [data-tone='info'] ⇒ BUG-440 红；② .wk-command-scope-hint 写 flex-shrink: 0 或 .wk-strategy-button 高 32px 且缺 min-width: 0 ⇒ BUG-441 红；修复并清理 .wk-hero-options 后全绿。BUG-440 / BUG-441
+  // 负例留证 2026-12-04：① .wk-session-signal 回退静态绿/蓝且 .wk-session-pulse 漏覆写 [data-tone='info'] ⇒ BUG-440 红；
+  // ② .wk-command-scope-hint 写 flex-shrink: 0 或 .wk-strategy-button 高 32px 且缺 min-width: 0 ⇒ BUG-441 红；修复并清理 .wk-hero-options 后全绿。
+  // BUG-440 / BUG-441
   it('BUG-440 / BUG-441：侧栏信号与深底悬停卡高对比、窄屏左槽可收缩省略且与原生 28px 对齐、清理死类 .wk-hero-options', () => {
     const parsed = rules(STYLES)
     const sigInit = parsed.find(r => r.selector === ".wk-session-signal[data-company-signal='initiative']")
@@ -558,7 +569,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(scrollBody?.body).toContain('overflow-y: auto')
   })
 
-  // 负例留证 2026-12-04：BUG-487 & BUG-488 —— .wk-hq-cultivation-chat 缺有限 height 与 flex 列盒模型致内嵌输入框掉出可视底部（BUG-487）；.wk-session-pulse-tag-outline 单类 (0,1,0) 优先级低于 .tag[data-tone='outline'] (0,2,0) 致浅色低对比（BUG-488）⇒ 本组用例红；修复后绿。BUG-487 BUG-488
+  // 负例留证 2026-12-04：BUG-487 & BUG-488 —— .wk-hq-cultivation-chat 缺有限 height 与 flex 列盒模型致内嵌输入框掉出可视底部（BUG-487）；
+  // .wk-session-pulse-tag-outline 单类 (0,1,0) 优先级低于 .tag[data-tone='outline'] (0,2,0) 致浅色低对比（BUG-488）⇒ 本组用例红；修复后绿。BUG-487 BUG-488
   it('BUG-487 & BUG-488：工坊右侧列提供有界 flex 高度链，且 pulse outline 标签选择器权重压过 .tag[data-tone="outline"]', () => {
     const parsed = rules(STYLES)
     const chatPane = parsed.find(r => r.selector === '.wk-hq-cultivation-chat')
@@ -574,7 +586,9 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(outlineTag!.body).toContain('--dsw-static-neutral-bluish-300')
   })
 
-  // 负例留证 2026-12-05：从 src/client/**/*.tsx 动态收集所有传给 <Tag>/<Modal>/<HoverCard> 的 className，向 styles.ts 写入裸单类 `.wk-session-pulse-tag-outline { color: red; }` 企图覆写上游 Tag[data-tone]（复现 BUG-488）⇒ findBarePrimitiveOverrideViolations 必红；改写为含容器或 [data-tone] 的 (0,2,0)+ 规则后绿。BUG-488
+  // 负例留证 2026-12-05：从 src/client/**/*.tsx 动态收集所有传给 <Tag>/<Modal>/<HoverCard> 的 className，
+  // 向 styles.ts 写入裸单类 `.wk-session-pulse-tag-outline { color: red; }` 企图覆写上游 Tag[data-tone]（复现 BUG-488）
+  // ⇒ findBarePrimitiveOverrideViolations 必红；改写为含容器或 [data-tone] 的 (0,2,0)+ 规则后绿。BUG-488
   it('BUG-488：全量 styles.ts 禁止用裸单类 (0,1,0) 覆写上游 ui-primitives（Tag[data-tone] / Modal / HoverCard）样式', () => {
     const walkTsx = (dir: string, out: string[] = []): string[] => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -668,7 +682,9 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(findBarePrimitiveOverrideViolations(STYLES, tagClasses, overlayClasses)).toEqual([])
   })
 
-  // 负例留证 2026-12-05：内联 style={{ position: 'fixed', zIndex: 2000 }} 或 el.style.cssText = 'position:fixed;top:0;color:#fff' 逃过 styles.ts 审计（BUG-551）⇒ findInlineStyleViolations 必红；全局 z-index >= 1000 或 .wk-hub-bar 缺 flex:none / flex-shrink:0 必红。BUG-551 BUG-559
+  // 负例留证 2026-12-05：内联 style={{ position: 'fixed', zIndex: 2000 }} 或 el.style.cssText = 'position:fixed;top:0;color:#fff' 逃过
+  // styles.ts 审计（BUG-551）⇒ findInlineStyleViolations 必红；全局 z-index >= 1000 或 .wk-hub-bar 缺 flex:none / flex-shrink:0 必红。
+  // BUG-551 BUG-559
   it('通用布局与内联样式防逃逸：src/client 禁内联 fixed/hex/高z-index，styles.ts 全量 z-index < 1000 且 flex 头部不可收缩', () => {
     const findInlineStyleViolations = (file: string, src: string): string[] => {
       const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, false, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
@@ -681,7 +697,9 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
           const zMatch = /\bzIndex\s*:\s*(\d+)/.exec(raw)
           if (zMatch !== null && Number(zMatch[1]) >= 1000) offenders.push(`${file}: inline JSX zIndex >= 1000 (${zMatch[1]})`)
         }
-        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left)) {
+        if (ts.isBinaryExpression(node)
+          && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+          && ts.isPropertyAccessExpression(node.left)) {
           const prop = node.left.name.text
           if (
             (prop === 'cssText' || prop === 'position' || prop === 'zIndex')
@@ -715,12 +733,15 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
       .filter(z => z >= 1000)
     expect(highZ).toEqual([])
 
-    // Generic flex-column header non-shrink check: any `.wk-<name>-bar` paired with `.wk-<name>-pane` (`display: flex; flex-direction: column`) and `.wk-<name>-body` (`flex: 1`) must declare `flex: none` / `flex-shrink: 0`
+    // Generic flex-column header non-shrink check: any `.wk-<name>-bar` paired with `.wk-<name>-pane` (`display: flex;
+    // flex-direction: column`) and `.wk-<name>-body` (`flex: 1`) must declare `flex: none` / `flex-shrink: 0`
     const findHubHeaderShrinkViolations = (css: string): string[] => {
       const parsedRules = rules(css)
       const flexColumnPrefixes = new Set(
         parsedRules
-          .filter(r => /^\.wk-[a-z0-9-]+-pane$/.test(r.selector) && /\bdisplay\s*:\s*flex\b/.test(r.body) && /\bflex-direction\s*:\s*column\b/.test(r.body))
+          .filter(r => /^\.wk-[a-z0-9-]+-pane$/.test(r.selector)
+            && /\bdisplay\s*:\s*flex\b/.test(r.body)
+            && /\bflex-direction\s*:\s*column\b/.test(r.body))
           .map(r => r.selector.slice('.wk-'.length, -'-pane'.length)),
       )
       const bad: string[] = []
@@ -738,7 +759,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     expect(findHubHeaderShrinkViolations(STYLES)).toEqual([])
   })
 
-  // 负例留证 2026-12-07：BUG-587 —— ContextMeter 与 triggerEffort 规则使用全局 :root[data-wk-role] ⇒ 分屏里并排打开的非公司 standard 会话也被隐藏原生输入框控件；本用例红；改为按会话面板 [data-conversation-content] 作用域后绿。
+  // 负例留证 2026-12-07：BUG-587 —— ContextMeter 与 triggerEffort 规则使用全局 :root[data-wk-role] ⇒ 分屏里并排打开的非公司 standard 会话也被隐藏原生输入框控件；本用例红；
+  // 改为按会话面板 [data-conversation-content] 作用域后绿。
   it('BUG-587：ContextMeter 与 triggerEffort 隐藏严格按会话面板 [data-conversation-content] 隔离（禁止全局 :root[data-wk-role] 泄漏到分屏 standard 会话）', () => {
     const parsed = rules(STYLES)
     const assertPaneScoped = (rule: { readonly full: string; readonly body: string } | undefined, label: string): void => {
@@ -763,7 +785,8 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
     assertPaneScoped(effortRule, 'ModelSelect triggerEffort')
   })
 
-  // 负例留证 2026-12-07：BUG-588 / BUG-590 / BUG-591 —— 540px 容器隐藏整块 .wk-preset-header-label、.wk-turn-tail 缺窄容器查询与按钮禁折行、.wk-cultivation-source 缺 flex-wrap ⇒ 展开右栏丢角色标、窄分屏按钮竖排成单字列、培养来源路径被压成无法辨认；本用例红；逐项修齐后绿。
+  // 负例留证 2026-12-07：BUG-588 / BUG-590 / BUG-591 —— 540px 容器隐藏整块 .wk-preset-header-label、.wk-turn-tail 缺窄容器查询与按钮禁折行、
+  // .wk-cultivation-source 缺 flex-wrap ⇒ 展开右栏丢角色标、窄分屏按钮竖排成单字列、培养来源路径被压成无法辨认；本用例红；逐项修齐后绿。
   it('BUG-588 / BUG-590 / BUG-591：窄容器保留顶栏角色徽标、回尾卡禁按钮单字竖排、培养来源行允许折行', () => {
     const css = STYLES.replace(/\/\*[\s\S]*?\*\//g, '')
     const parsed = rules(STYLES)

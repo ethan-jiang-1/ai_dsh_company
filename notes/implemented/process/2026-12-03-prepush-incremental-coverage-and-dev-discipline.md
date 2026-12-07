@@ -34,5 +34,5 @@ Status: implemented
 ## 验证
 
 - 增量覆盖逻辑：[coverage-baseline.spec.ts](../../../tests/tools/coverage-baseline.spec.ts)（新增未达 `NEW_FILE_FLOOR` 的插桩文件或已有文件跌破基线即触发 `incremental-coverage:*` 红灯）。
-- `pre-push` 执行计划与 fail-closed：[pre-push-surfaces.test.mjs](../../../tests/checks/pre-push-surfaces.test.mjs)（缺失 `coverage-baseline.json`、未过滤豁免文件或丢掉 `--coverage.include` 即红）。
+- `pre-push` 执行计划与 fail-closed：[pre-push-surfaces.test.mjs](../../../tests/checks/pre-push-surfaces.test.ts)（缺失 `coverage-baseline.json`、未过滤豁免文件或丢掉 `--coverage.include` 即红）。
 - 文档预算与双向取代回链：`pnpm verify`（`doc-budget`、`notes-format`、`notes-supersession`、`surface-coverage`）。

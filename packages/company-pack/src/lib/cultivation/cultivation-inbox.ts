@@ -54,10 +54,7 @@ export function journalTitle(text: string): string {
   const lines = text.split('\n')
   for (const line of lines) {
     const heading = /^#{1,3}\s+(.+)$/.exec(line.trim())
-    if (heading !== null) {
-      const title = heading[1]!.trim()
-      if (title !== '') return clip(title, TITLE_CLIP)
-    }
+    if (heading?.[1] !== undefined) return clip(heading[1].trim(), TITLE_CLIP)
   }
   for (const line of lines) {
     const trimmed = line.trim()
@@ -86,13 +83,14 @@ export function inboxRows(
       return { role, label: roleLabel(role), count: 0, reach: 'unreachable' as const, entries: [] }
     }
     const names = [...listing].sort().reverse()
-    const entries = names.slice(0, PREVIEW_LIMIT).map(name => ({
-      role,
-      name,
-      title: firstText[`${role}/${name}`] !== undefined
-        ? journalTitle(firstText[`${role}/${name}`]!)
-        : name.replace(/\.md$/, ''),
-    }))
+    const entries = names.slice(0, PREVIEW_LIMIT).map((name) => {
+      const preview = firstText[`${role}/${name}`]
+      return {
+        role,
+        name,
+        title: preview !== undefined ? journalTitle(preview) : name.replace(/\.md$/, ''),
+      }
+    })
     return {
       role,
       label: roleLabel(role),

@@ -19,7 +19,7 @@ import { StateNote } from './company-panels.tsx'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { useLeadCompanySessionPulse, useWorkspaceText } from '../data/workspace-text.ts'
 import type { FloatRectLike } from '../ui/float-geometry.ts'
-import { zh, type CompanyKey, type CompanyT } from '../locales.ts'
+import { defaultCompanyT, type CompanyKey, type CompanyT } from '../locales.ts'
 
 /** 页签体注入面：台账文件读取闭包 + 浮出。 */
 export interface LedgerTabInjected {
@@ -38,10 +38,7 @@ export type LedgerTabProps = PropsRuntime<'sidebar.right.pane.tab'> & LedgerTabI
   readonly compact?: boolean | undefined
 }
 
-const defaultT = ((key: CompanyKey, params?: Record<string, string | number>) => {
-  const template = zh[key]
-  return params === undefined ? template : template.replace(/\{(\w+)\}/g, (_m, name: string) => String(params[name] ?? ''))
-}) as CompanyT
+const defaultT = defaultCompanyT
 
 const LEDGER_KIND_KEYS: Record<'decision' | 'production' | 'diagnostic' | 'qa', CompanyKey> = {
   decision: 'catalog.type.decision',
@@ -72,7 +69,7 @@ export function ledgerInline(text: string): ReactNode[] {
   const pattern = /\*\*([^*]+)\*\*/g
   let cursor = 0
   for (const match of text.matchAll(pattern)) {
-    const at = match.index ?? 0
+    const at = match.index
     if (at > cursor) parts.push(text.slice(cursor, at))
     parts.push(<strong key={`b${String(at)}`}>{match[1]}</strong>)
     cursor = at + match[0].length
@@ -150,8 +147,11 @@ export function ledgerBannerOf(state: { readonly status: 'loading' | 'unreadable
   return null
 }
 
+const resolveLedgerT = (t: CompanyT | undefined): CompanyT => t ?? defaultT
+
 export function LedgerTab(props: LedgerTabProps) {
-  const { t = defaultT, openMotion } = props
+  const { openMotion } = props
+  const t = resolveLedgerT(props.t)
   const [query, setQuery] = useState('')
   useEffect(() => {
     setQuery('')

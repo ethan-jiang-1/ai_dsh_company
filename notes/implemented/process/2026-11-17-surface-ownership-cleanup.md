@@ -14,7 +14,7 @@ Status: implemented
 ## 决定
 
 1. **只移动归属确实错误的 6 个文件**，不做目录级重排：
-   - `checks/lanes/lib/`（mutation）→ [`tests/support/mutation.mjs`](../../../tests/support/mutation.mjs)：只有 `tests/checks` 消费。
+   - `checks/lanes/lib/`（mutation）→ [`tests/support/mutation.ts`](../../../tests/support/mutation.ts)：只有 `tests/checks` 消费。
    - `checks/gates/lib/`（pin）→ [`tools/lib/core/pin.mjs`](../../../tools/lib/core/pin.mjs)：gates / lane / release / sync-dsh 共用，不是判据。
    - `checks/lib/`（candidate-scan）→ [`tools/lib/company/candidate-scan.mjs`](../../../tools/lib/company/candidate-scan.mjs)：judge / show / tests 共用。
    - `checks/lib/`（delegation-model）→ [`tools/lib/company/delegation-model.mjs`](../../../tools/lib/company/delegation-model.mjs)：preset/委派面的共享期望模型，judge / show / tests 共用。

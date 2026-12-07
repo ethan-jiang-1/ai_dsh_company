@@ -49,7 +49,7 @@ const RETIRED_PATH_PREFIXES = [
   ['checks/lib/delegation-model.mjs', 'tools/lib/company/delegation-model.mjs'],
   ['checks/lib/candidate-scan.mjs', 'tools/lib/company/candidate-scan.mjs'],
   ['checks/gates/lib/pin.mjs', 'tools/lib/core/pin.mjs'],
-  ['checks/lanes/lib/mutation.mjs', 'tests/support/mutation.mjs'],
+  ['checks/lanes/lib/mutation.mjs', 'tests/support/mutation.ts'],
   ['tests/support/coverage-baseline.json', 'checks/lib/coverage-baseline.json'],
   ['tools/lib/coverage-baseline.mjs', 'checks/lib/coverage-baseline.mjs'],
   ['tools/lib/coverage-baseline.json', 'checks/lib/coverage-baseline.json'],

@@ -6,8 +6,10 @@
  * - 两个 workspace 的账本不串。
  */
 // 负例留证 2026-11-23：去掉 presented-domain.ts 的 store 串行队列或 fileStore 临时文件 randomUUID() ⇒ BUG-346 并发写入丢更与 EEXIST 用例红；还原即绿。BUG-346
-// 负例留证 2026-12-04：若每次 createPresentedLedgerStore 重复 open(presentedDomain) 而不使用单次打开的 createPresentedLedgerOpener ⇒ 第二 workspace 抛 already-open，BUG-466 红；共享句柄按 workspace 分仓后绿。BUG-466
-// 负例留证 2026-12-04：若 presented-domain 的 ledgerRecordSchema/stateFromRecord/auditLedger/mergePresented 丢弃 dirVeto/dirSlugs/meta 自定义 slug ⇒ 人工审计 false 归档翻案与 mergePresented 抹除旧否决，BUG-457 红；统一透传后绿。BUG-457
+// 负例留证 2026-12-04：若每次 createPresentedLedgerStore 重复 open(presentedDomain) 而不使用单次打开的 createPresentedLedgerOpener ⇒ 第二 workspace 抛
+// already-open，BUG-466 红；共享句柄按 workspace 分仓后绿。BUG-466
+// 负例留证 2026-12-04：若 presented-domain 的 ledgerRecordSchema/stateFromRecord/auditLedger/mergePresented 丢弃 dirVeto/dirSlugs/meta 自定义
+// slug ⇒ 人工审计 false 归档翻案与 mergePresented 抹除旧否决，BUG-457 红；统一透传后绿。BUG-457
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,7 +30,8 @@ import {
 import { RUN_BUNDLE_PATHS } from '../../../packages/company-pack/src/lib/shared/run-bundle-paths.ts'
 import { createTempEnv, type TempEnv } from '../../support/temp-env.ts'
 
-// 负例留证 2026-12-04：BUG-477/478/479 —— write-gate blocked 下 domain/fileStore 仍写盘、applyAuditToLedger(true) 不清 dirVeto 导致归档翻案、openPresentedDomainHandle 异步挂 effect 抛 INACTIVE_EFFECT 且漏关 handle ⇒ 以下三组用例红；修复后绿。
+// 负例留证 2026-12-04：BUG-477/478/479 —— write-gate blocked 下 domain/fileStore 仍写盘、applyAuditToLedger(true) 不清 dirVeto 导致归档翻案、
+// openPresentedDomainHandle 异步挂 effect 抛 INACTIVE_EFFECT 且漏关 handle ⇒ 以下三组用例红；修复后绿。
 let env: TempEnv
 const disposers: Array<() => Promise<void>> = []
 beforeEach(() => { unblockCompanyWrites(); env = createTempEnv('presented-domain-') })
@@ -199,7 +202,8 @@ describe('presented domain v3', () => {
     }
   })
 
-  // 负例留证 2026-12-04：若多 workspace 每次分别 open(presentedDomain) ⇒ 第二次触发 already-open 崩溃并退回文件；单次 open 共享 domain handle + 按 canonical workspace 分仓后绿。BUG-466
+  // 负例留证 2026-12-04：若多 workspace 每次分别 open(presentedDomain) ⇒ 第二次触发 already-open 崩溃并退回文件；
+  // 单次 open 共享 domain handle + 按 canonical workspace 分仓后绿。BUG-466
   it('BUG-466：createPresentedLedgerOpener 单次 open(presentedDomain) 服务多 workspace 且按工作区隔离账本', async () => {
     const other = join(env.dir, 'other-ws-domain')
     mkdirSync(other, { recursive: true })
@@ -257,7 +261,8 @@ describe('presented domain v3', () => {
     }
   })
 
-  // 负例留证 2026-12-04：在 applyAuditToLedger 移除 approved===true 时删除 next.dirVeto[dir] 后，归档后 regenerateCatalog 被旧 dirVeto=false 否决使 presented 不为 true 红（BUG-478）
+  // 负例留证 2026-12-04：在 applyAuditToLedger 移除 approved===true 时删除 next.dirVeto[dir] 后，
+  // 归档后 regenerateCatalog 被旧 dirVeto=false 否决使 presented 不为 true 红（BUG-478）
   it('BUG-478：audit false 后经返工再次 audit true 必须清除 dirVeto，归档后仍保持 presented=true', async () => {
     const domain = fakeDomain()
     const store = await domainStoreWith({ open: async () => domain.handle })
@@ -334,7 +339,8 @@ describe('presented domain v3', () => {
     expect(reopen.kind).toBe('domain')
   })
 
-  // 负例留证 2026-12-07：BUG-576 —— isFiberDisposingOrDead 把 Cordis 4.1 async apply() LOADING 期的 fiber.inertia 当成卸载态 ⇒ 每次真实启动都关掉 storageDomain 并静默回退本地文件，红；按 FiberState 判定后绿。
+  // 负例留证 2026-12-07：BUG-576 —— isFiberDisposingOrDead 把 Cordis 4.1 async apply() LOADING 期的 fiber.inertia 当成卸载态 ⇒ 每次真实启动都关掉
+  // storageDomain 并静默回退本地文件，红；按 FiberState 判定后绿。
   it('BUG-576：Cordis async apply() LOADING 期（fiber.inertia 非空）打开 storageDomain 不误判卸载，正常落盘 domain', async () => {
     const domain = fakeDomain()
     const { ctx: root } = ctxWith({ open: async () => domain.handle })

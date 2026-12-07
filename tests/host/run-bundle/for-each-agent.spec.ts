@@ -158,7 +158,8 @@ describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
     await wait()
   })
 
-  // 负例留证 2026-12-05：BUG-523 —— 去掉 tools/change 监听后，agentPresets.recompose 切换 preset 不重跑 filter 与 fiber ⇒ role section 冻结在旧预设，本用例红；监听 tools/change 按 preset 变更重建 fiber 后绿。BUG-523
+  // 负例留证 2026-12-05：BUG-523 —— 去掉 tools/change 监听后，agentPresets.recompose 切换 preset 不重跑 filter 与 fiber ⇒ role section 冻结在旧预设，本用例红；
+  // 监听 tools/change 按 preset 变更重建 fiber 后绿。BUG-523
   it('BUG-523：tools/change 变更 agent preset 时自动重算 filter 并重建 fiber（含过滤态↔挂载态切换）', async () => {
     const host = new Context()
     let currentPreset = 'ceo'

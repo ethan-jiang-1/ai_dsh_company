@@ -66,7 +66,8 @@ describe('委派树折算', () => {
     expect(none.nodes.find(node => node.id === 'kid')?.terminal).toBe('unavailable')
   })
 
-  // 负例留证 2026-12-05：BUG-555 —— buildDelegationTree 先取 displayTitle 与继承的 agentPreset:'ceo' ⇒ CMO 子会话被标成 CEO + 提示词碎片；本用例红；按 agentTeam.members 名册覆盖身份后绿。
+  // 负例留证 2026-12-05：BUG-555 —— buildDelegationTree 先取 displayTitle 与继承的 agentPreset:'ceo' ⇒ CMO 子会话被标成 CEO + 提示词碎片；本用例红；
+  // 按 agentTeam.members 名册覆盖身份后绿。
   it('BUG-555：Lead 的 agentTeam.members 覆盖继承的 ceo 预设，成员名优先于提示词标题', () => {
     const tree = buildDelegationTree({
       byId: {
@@ -157,7 +158,8 @@ describe('委派树折算', () => {
     expect(tree.nodes.find(node => node.id === 'bare')?.mode).toBe('subagent')
   })
 
-  // 负例留证 2026-12-07：BUG-584 —— buildDelegationTree 在 0.2.2 无 agentTeam.members 时先取子会话继承的 agentPreset:'ceo' 再看 subagentCatalog name/label ⇒ CMO 与 VP-Eng 子节点均被错标为 CEO；本用例红；depth>0 优先解析 catalog 角色名后绿。
+  // 负例留证 2026-12-07：BUG-584 —— buildDelegationTree 在 0.2.2 无 agentTeam.members 时先取子会话继承的 agentPreset:'ceo' 再看 subagentCatalog
+  // name/label ⇒ CMO 与 VP-Eng 子节点均被错标为 CEO；本用例红；depth>0 优先解析 catalog 角色名后绿。
   it('BUG-584：0.2.2 无 agentTeam.members 时子会话继承 ceo 预设不得压过 subagentCatalog 的真实高管角色', () => {
     const tree = buildDelegationTree({
       byId: {
@@ -266,7 +268,8 @@ describe('委派树折算', () => {
     expect(legacyKid?.terminal).toBe('interrupted')
   })
 
-  // 负例留证 2026-12-07：BUG-621 —— buildDelegationTree 的 byId 扫漏未校验 origin==='subagent' ⇒ 带 parentId 但 origin!=='subagent' 且不在 subagentCatalog 的普通历史分叉会话混入委派树红；加 origin==='subagent' 过滤后绿。BUG-621
+  // 负例留证 2026-12-07：BUG-621 —— buildDelegationTree 的 byId 扫漏未校验 origin==='subagent' ⇒ 带 parentId 但 origin!=='subagent' 且不在
+  // subagentCatalog 的普通历史分叉会话混入委派树红；加 origin==='subagent' 过滤后绿。BUG-621
   it('BUG-621：不把普通历史分叉会话（origin!==subagent 且不在 catalog）混入委派树', () => {
     const tree = buildDelegationTree({
       byId: {
@@ -277,5 +280,60 @@ describe('委派树折算', () => {
       },
     }, 'lead-1')
     expect(tree.nodes.map(n => n.id)).toEqual(['lead-1', 'sub-1'])
+  })
+
+  it('覆盖 agentTeam/catalog 标签回退、resolveSessionDisplayRole、isLeadDelegationOwner 与 resolveSessionEffectiveCwd 链/环边界', async () => {
+    const { isLeadDelegationOwner, resolveSessionDisplayRole, resolveSessionEffectiveCwd } = await import('../../../packages/company-pack/src/lib/delegation/delegation-tree.ts')
+    expect(isLeadDelegationOwner('', null)).toBe(false)
+    expect(isLeadDelegationOwner('other', null)).toBe(false)
+
+    const tree = buildDelegationTree({
+      byId: {
+        'lead-1': {
+          displayTitle: 'Lead',
+          projectionValues: {
+            agentPreset: 'ceo',
+            agentTeam: { members: [{}, { agentId: 'kid-agentid', name: 'CFO-Agent' }] },
+            subagentCatalog: [
+              { id: 'kid-label', name: 'agent-1', label: 'vp-sales', mode: 'continuable' },
+              { id: 'kid-auto', name: 'agent-2', mode: 'one-shot' },
+              { id: 'kid-inherit', name: 'agent-3', mode: 'continuable' },
+            ],
+          },
+        },
+        'kid-agentid': { parentId: 'lead-1', origin: 'subagent', running: false },
+        'kid-label': { parentId: 'lead-1', origin: 'subagent', running: false, projectionValues: { agentPreset: 'subagent' } },
+        'kid-auto': { parentId: 'lead-1', origin: 'subagent', running: false, projectionValues: { agentPreset: 'standard' } },
+        'kid-inherit': { parentId: 'lead-1', origin: 'subagent', running: false, projectionValues: { agentPreset: 'cmo' } },
+      },
+    }, 'lead-1')
+    expect(tree.nodes.find(n => n.id === 'kid-label')?.preset).toBe('vp-sales')
+    expect(tree.nodes.find(n => n.id === 'kid-auto')?.label).toBe('agent-2')
+    expect(tree.nodes.find(n => n.id === 'kid-inherit')?.preset).toBe('cmo')
+    expect(isLeadDelegationOwner('CEO', tree.root)).toBe(true)
+    expect(isLeadDelegationOwner('Lead', { ...(tree.root!), preset: null, label: 'Lead' })).toBe(true)
+
+    const roleStore = {
+      byId: {
+        'lead-s': { projectionValues: { agentPreset: 'ceo', agentTeam: { members: [{ id: 'kid-team', name: 'coo' }] }, subagentCatalog: [{ id: 'kid-lbl', name: 'agent-1', label: 'vp-sales' }, { id: 'kid-none', name: 'agent-2', label: 'misc-note' }] } },
+        'kid-team': { parentSessionId: 'lead-s', projectionValues: { agentPreset: 'subagent' } },
+        'kid-lbl': { parentSessionId: 'lead-s', origin: 'subagent', projectionValues: { agentPreset: 'subagent' } },
+        'kid-none': { parentSessionId: 'lead-s', origin: 'subagent', projectionValues: { agentPreset: 'cmo' } },
+      },
+    }
+    expect(resolveSessionDisplayRole('kid-team', roleStore)).toBe('coo')
+    expect(resolveSessionDisplayRole('kid-lbl', roleStore)).toBe('vp-sales')
+    expect(resolveSessionDisplayRole('kid-none', roleStore)).toBe('cmo')
+
+    expect(resolveSessionEffectiveCwd('x', undefined)).toBeUndefined()
+    expect(resolveSessionEffectiveCwd('missing', {})).toBeUndefined()
+    expect(resolveSessionEffectiveCwd('child', {
+      child: { parentSessionId: 'parent' },
+      parent: { parentId: 'child' },
+    })).toBeUndefined()
+    expect(resolveSessionEffectiveCwd('grandchild', {
+      grandchild: { parentSessionId: 'mid' },
+      mid: { cwd: '/ws/eff' },
+    })).toBe('/ws/eff')
   })
 })

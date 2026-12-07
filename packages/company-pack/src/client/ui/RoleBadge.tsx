@@ -35,7 +35,7 @@ import {
 } from '../data/workspace-text.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
+import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
 
 /**
  * 会话列表快照的最小结构面（本地声明，照 `use-company-data.ts` 的 `SessionsStoreLike`
@@ -202,6 +202,17 @@ export function RoleBadge({ sessionId, roleSource, t }: RoleBadgeProps) {
       title={combinedLabel}
     >
       {mark}
+    </span>
+  )
+}
+
+/** 高管药丸内部色标 + 短名标签（HQ 培养台与原位立规矩浮层共用）。 */
+export function RolePillContent({ roleId, t }: { readonly roleId: RoleId; readonly t: CompanyT }) {
+  const shortLabel = roleText(roleId, 'short', t)
+  return (
+    <span className="wk-hq-role-pill">
+      <span className="wk-role-badge" data-wk-role={roleId} aria-hidden="true">{ROLE_MARK[roleId]}</span>
+      <span>{shortLabel}</span>
     </span>
   )
 }

@@ -270,7 +270,8 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     await act(async () => { (host.querySelector('[role="menuitem"]') as HTMLButtonElement).click() })
     expect(openCultivation).toHaveBeenCalledWith('s-ceo')
 
-    // 负例留证 2026-11-28：SessionRowPulseHover / HqMenu / CultivateMenu 不过滤 archivedSessionIds ⇒ 点开已归档触发 clearArchivedCurrent 踢出 HQ（BUG-415）；过滤后均返回空即绿。BUG-415
+    // 负例留证 2026-11-28：SessionRowPulseHover / HqMenu / CultivateMenu 不过滤 archivedSessionIds ⇒ 点开已归档触发 clearArchivedCurrent 踢出
+    // HQ（BUG-415）；过滤后均返回空即绿。BUG-415
     const archivedHook = <S>(sel: (s: { readonly archivedSessionIds: readonly SessionId[] }) => S): S =>
       sel({ archivedSessionIds: ['s-ceo' as SessionId] })
     for (const Node of [SessionRowHqMenuItem, SessionRowCultivateMenuItem]) {
@@ -338,7 +339,8 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-581 —— SessionRowPulseHover / SessionRowHqMenuItem / SessionRowCultivateMenuItem 仅读 projectionsBySession 未回退 byId[id].projectionValues ⇒ 未打开会话的悬停脉搏与三点菜单「在总部查看」全部隐身；本用例红；合并读取后绿。
+  // 负例留证 2026-12-07：BUG-581 —— SessionRowPulseHover / SessionRowHqMenuItem / SessionRowCultivateMenuItem 仅读 projectionsBySession
+  // 未回退 byId[id].projectionValues ⇒ 未打开会话的悬停脉搏与三点菜单「在总部查看」全部隐身；本用例红；合并读取后绿。
   it('BUG-581：projectionsBySession 缺席或仅含部分键时从 byId[id].projectionValues 渲染悬停脉搏与菜单项', async () => {
     const setOpen = vi.fn()
     const openHq = vi.fn()

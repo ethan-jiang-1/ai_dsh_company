@@ -27,9 +27,17 @@
  * Does NOT prove: real Chromium CSS geometry, contrast, or narrow-viewport overflow
  * (covered by `checks/lanes/ui-scene.entry.mjs --audit-layout`).
  */
-// 负例留证 2026-12-05：向 `company-tab-registration.ts` `baseHubInject` 临时注入静态 `t: data.t`（复现 BUG-483）⇒ 真 `SlotRenderer` 按 `{ ...kit, ...injected }` 覆盖 `kit.t`，`observedT` 在 `zh → en` 热切语言前后引用恒等（`tEn === tZh`），本 generator 立即报红；撤回后全绿。BUG-483
-// 负例留证 2026-12-05：注释 `company-resources.tsx` `setCheckState(null)`（复现 BUG-489）⇒ `mountCounts === 1` 真 `keepMounted` 切动议残留 `CHECK_OK_MOTION_A` 必红；注释 `workspace-text.ts` `loading` 重置 + `DeliverablesTab.tsx` `useEffect([sessionId])`（复现 BUG-394/BUG-517）⇒ 切会话残留 `"motion-a"` 搜索与筛选必红；恢复后全绿。BUG-489 BUG-517
-// 负例留证 2026-12-05：真实 `ResourceRegistry` 管线与升级世界矩阵 —— 撤掉 `motionSlugMatches` 日期前缀归一（BUG-546）或 `translateResourceFailure`（BUG-548）或 `metaFieldOf` 中文键归一（BUG-568）或 `collectNonCompanySessionIds` 父链判根（BUG-558）或 `expandArchivedSessionIds`（BUG-563）或 `canSuggestRoles` 门控（BUG-549）或 `CultivationAdopted` `recordsProblem`（BUG-553）或 `agentTeam.members` 身份覆盖（BUG-555）⇒ 本文件对应扩展断言即红；还原后绿。BUG-546 BUG-548 BUG-549 BUG-553 BUG-555 BUG-558 BUG-563 BUG-568
+// 负例留证 2026-12-05：向 `company-tab-registration.ts` `baseHubInject` 临时注入静态 `t: data.t`（复现 BUG-483）
+// ⇒ 真 `SlotRenderer` 按 `{ ...kit, ...injected }` 覆盖 `kit.t`，`observedT` 在 `zh → en` 热切语言前后引用恒等（`tEn === tZh`），本 generator 立即报红；
+// 撤回后全绿。BUG-483
+// 负例留证 2026-12-05：注释 `company-resources.tsx` `setCheckState(null)`（复现 BUG-489）
+// ⇒ `mountCounts === 1` 真 `keepMounted` 切动议残留 `CHECK_OK_MOTION_A` 必红；
+// 注释 `workspace-text.ts` `loading` 重置 + `DeliverablesTab.tsx` `useEffect([sessionId])`（复现 BUG-394/BUG-517）
+// ⇒ 切会话残留 `"motion-a"` 搜索与筛选必红；恢复后全绿。BUG-489 BUG-517
+// 负例留证 2026-12-05：真实 `ResourceRegistry` 管线与升级世界矩阵 —— 撤掉 `motionSlugMatches` 日期前缀归一（BUG-546）或 `translateResourceFailure`（BUG-548）
+// 或 `metaFieldOf` 中文键归一（BUG-568）或 `collectNonCompanySessionIds` 父链判根（BUG-558）或 `expandArchivedSessionIds`（BUG-563）
+// 或 `canSuggestRoles` 门控（BUG-549）或 `CultivationAdopted` `recordsProblem`（BUG-553）或 `agentTeam.members` 身份覆盖（BUG-555）⇒ 本文件对应扩展断言即红；
+// 还原后绿。BUG-546 BUG-548 BUG-549 BUG-553 BUG-555 BUG-558 BUG-563 BUG-568
 import { act, createElement, useCallback, useEffect, useSyncExternalStore, type ComponentType } from 'react'
 import { afterEach, describe, expect } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -326,7 +334,7 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
                 agentTeam: { members: agentTeamMembers ?? [], tasks: [] },
               },
             },
-          } as typeof draft.projectionsBySession
+          }
         })
       })
       return rt.sessions.retain(id, { source: 'testView' })
@@ -339,8 +347,8 @@ async function createRealRendererHarness(locale: LocaleController): Promise<Pane
     clearSessions: async () => {
       await act(async () => {
         rt.sessions.list.update((draft) => {
-          draft.byId = {} as typeof draft.byId
-          draft.projectionsBySession = {} as typeof draft.projectionsBySession
+          draft.byId = {}
+          draft.projectionsBySession = {}
         })
       })
     },
@@ -431,7 +439,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     mock.load({
       unary: {
         'workspaceFiles/read': (_sessionId: unknown, path: unknown) => {
-          const p = String(path ?? '')
+          const p = typeof path === 'string' ? path : ''
           if (p.includes('deliverables-index.json')) return ok({ text: catalogText, eof: true })
           if (p.includes('motion-ledger.md')) return ok({ text: ledgerText, eof: true })
           if (p.includes('startup.json')) return ok({ text: JSON.stringify({ v: 1, productType: null, deliveryMode: null }), eof: true })
@@ -482,7 +490,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
       const view = harness.rt.renderSlot(
         panel.slot as never,
-        buildOwnerProps({ panel, sessionId: activeId }) as never,
+        buildOwnerProps({ panel, sessionId: activeId }),
         panel.slot === 'sidebar.right.pane.tab'
           ? { entryKey: panel.key, session: activeRef }
           : { entryKey: panel.key },
@@ -562,7 +570,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
       })
       const emptyView = emptyHarness.rt.renderSlot(
         panel.slot as never,
-        buildOwnerProps({ panel, sessionId: activeId, empty: true }) as never,
+        buildOwnerProps({ panel, sessionId: activeId, empty: true }),
         panel.slot === 'sidebar.right.pane.tab'
           ? { entryKey: panel.key, session: emptyRef }
           : { entryKey: panel.key },
@@ -591,8 +599,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
     mock.load({
       unary: {
         'workspaceFiles/read': (sessionId: unknown, path: unknown) => {
-          const sid = String(sessionId ?? '')
-          const p = String(path ?? '')
+          const sid = typeof sessionId === 'string' ? sessionId : ''
+          const p = typeof path === 'string' ? path : ''
           if (p.includes('deliverables-index.json')) {
             return ok({ text: makeCatalogJson(sid === String(sessA) ? 'motion-a' : 'motion-b', sid === String(sessA) ? markerA : markerB), eof: true })
           }
@@ -631,7 +639,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     const archView = archHarness.rt.renderSlot(
       'sidebar.right.pane.tab' as never,
-      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessA }), sessionId: sessA } as never,
+      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessA }), sessionId: sessA },
       { entryKey: archivePanel!.key, session: refA },
     )
     await flushMicrotasks()
@@ -646,8 +654,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const searchInputA = archView.container.querySelector<HTMLInputElement>('input')
     expect(searchInputA, 'DeliverablesTab must expose a search input').not.toBeNull()
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(searchInputA, 'motion-a')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(searchInputA, 'motion-a')
       searchInputA!.dispatchEvent(new Event('input', { bubbles: true }))
       searchInputA!.dispatchEvent(new Event('change', { bubbles: true }))
     })
@@ -657,7 +664,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     // Switch session A → B WITHOUT unmounting (same refA binding → mountCounts MUST stay 1)
     archView.update(
-      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessB }), sessionId: sessB } as never,
+      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessB }), sessionId: sessB },
       { entryKey: archivePanel!.key, session: refA },
     )
     await flushMicrotasks()
@@ -672,7 +679,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     // Round-trip B → A WITHOUT unmounting (mountCounts MUST still be 1 and filter/search stay clean)
     archView.update(
-      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessA }), sessionId: sessA } as never,
+      { ...buildOwnerProps({ panel: archivePanel!, sessionId: sessA }), sessionId: sessA },
       { entryKey: archivePanel!.key, session: refA },
     )
     await flushMicrotasks()
@@ -690,7 +697,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const mRefA = await motionHarness.seedSession({ id: sessA, title: 'Motion A', cwd: '/tmp/ws-km-a', preset: 'ceo', retainedMain: true })
     const motionView = motionHarness.rt.renderSlot(
       'sidebar.right.pane.tab' as never,
-      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-a' }) as never,
+      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-a' }),
       { entryKey: motionPanel!.key, session: mRefA },
     )
     await flushMicrotasks()
@@ -703,7 +710,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     // Switch motion-a → motion-b WITHOUT unmounting (`keepMounted: true`)
     motionView.update(
-      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-b' }) as never,
+      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-b' }),
       { entryKey: motionPanel!.key, session: mRefA },
     )
     await flushMicrotasks()
@@ -714,7 +721,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     // Round-trip motion-b → motion-a WITHOUT unmounting (`CHECK_OK_MOTION_A` must NOT reappear stale)
     motionView.update(
-      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-a' }) as never,
+      buildOwnerProps({ panel: motionPanel!, sessionId: sessA, motionSlug: 'motion-a' }),
       { entryKey: motionPanel!.key, session: mRefA },
     )
     await flushMicrotasks()
@@ -734,8 +741,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
     mock.load({
       unary: {
         'workspaceFiles/read': (sessionId: unknown, path: unknown) => {
-          const sid = String(sessionId ?? '')
-          const p = String(path ?? '')
+          const sid = typeof sessionId === 'string' ? sessionId : ''
+          const p = typeof path === 'string' ? path : ''
           const isCatalog = p.includes('deliverables-index.json')
           const isLedger = p.includes('motion-ledger.md')
           if (sid === String(sessA) && (isCatalog || isLedger)) {
@@ -774,7 +781,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     // 1) Mount on session A (in-flight slow catalog request queued in deferredA)
     const view = harness.rt.renderSlot(
       'sidebar.right.pane.tab' as never,
-      buildOwnerProps({ panel: archivePanel!, sessionId: sessA }) as never,
+      buildOwnerProps({ panel: archivePanel!, sessionId: sessA }),
       { entryKey: archivePanel!.key, session: refA },
     )
     await flushMicrotasks()
@@ -786,7 +793,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     // 2) Switch rapidly to session B (resolves immediately with FRESH_SESSION_B_VISIBLE)
     view.update(
-      buildOwnerProps({ panel: archivePanel!, sessionId: sessB }) as never,
+      buildOwnerProps({ panel: archivePanel!, sessionId: sessB }),
       { entryKey: archivePanel!.key, session: refB },
     )
     await flushMicrotasks()
@@ -837,7 +844,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
         'workspaceFiles/read': ok({ text: '', eof: true }),
         'workspaceFiles/list': ok({ entries: [] }),
         'session/page': (req: { address?: { sessionId?: string } }) => {
-          const sid = String(req?.address?.sessionId ?? '')
+          const sid = req?.address?.sessionId ?? ''
           if (sid === String(sibA)) {
             const d = createDeferred<unknown>()
             deferredPageA.push(d)
@@ -875,7 +882,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     const view = harness.rt.renderSlot(
       'sidebar.right.pane.tab' as never,
-      buildOwnerProps({ panel: opsPanel!, sessionId: sessA }) as never,
+      buildOwnerProps({ panel: opsPanel!, sessionId: sessA }),
       { entryKey: opsPanel!.key, session: refA },
     )
     await flushMicrotasks()
@@ -886,7 +893,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
 
     // Switch rapidly to session B (different workspace, immediate response with FRESH_OPS_APPROVAL_FROM_B)
     view.update(
-      buildOwnerProps({ panel: opsPanel!, sessionId: sessB }) as never,
+      buildOwnerProps({ panel: opsPanel!, sessionId: sessB }),
       { entryKey: opsPanel!.key, session: refB },
     )
     await flushMicrotasks(6)
@@ -934,7 +941,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     await hqHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
     const hqView = hqHarness.rt.renderSlot(
       'main' as never,
-      buildOwnerProps({ panel: hqPanel!, sessionId: activeId }) as never,
+      buildOwnerProps({ panel: hqPanel!, sessionId: activeId }),
       { entryKey: hqPanel!.key },
     )
     await flushMicrotasks()
@@ -979,7 +986,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const motionRef = await motionHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
     const motionView = motionHarness.rt.renderSlot(
       'sidebar.right.pane.tab' as never,
-      buildOwnerProps({ panel: motionPanel!, sessionId: activeId, motionArchived: true }) as never,
+      buildOwnerProps({ panel: motionPanel!, sessionId: activeId, motionArchived: true }),
       { entryKey: motionPanel!.key, session: motionRef },
     )
     await flushMicrotasks()
@@ -1010,7 +1017,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
     const archRef = await archHarness.seedSession({ id: activeId, title: 'RO Active', cwd: '/tmp/ws-ro', preset: 'ceo', retainedMain: true })
     const archView = archHarness.rt.renderSlot(
       'sidebar.right.pane.tab' as never,
-      buildOwnerProps({ panel: archivePanel!, sessionId: activeId }) as never,
+      buildOwnerProps({ panel: archivePanel!, sessionId: activeId }),
       { entryKey: archivePanel!.key, session: archRef },
     )
     await flushMicrotasks()
@@ -1094,8 +1101,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
           ],
         }),
         'workspaceFiles/read': (sessionId: unknown, path: unknown) => {
-          const sid = String(sessionId ?? '')
-          const p = String(path ?? '')
+          const sid = typeof sessionId === 'string' ? sessionId : ''
+          const p = typeof path === 'string' ? path : ''
           const marker = sid === String(leadB) ? wsBMarker : wsAMarker
           const slug = sid === String(leadB) ? 'slug-b' : 'slug-a'
           if (p.endsWith('deliverables-index.json')) return ok({ text: makeCatalogJson(slug, marker), eof: true })
@@ -1106,7 +1113,9 @@ describe('company panel contract generator (all registered panels × real SlotRe
         },
         'workspaceFiles/list': ok({ entries: [] }),
         'session/page': (req: { address?: { kind?: string; sessionId?: string; childSessionId?: string } }) => {
-          const sid = String(req?.address?.kind === 'subagent' ? (req.address.childSessionId ?? '') : (req?.address?.sessionId ?? ''))
+          const sid = req?.address?.kind === 'subagent'
+            ? (req.address.childSessionId ?? '')
+            : (req?.address?.sessionId ?? '')
           if (sid === String(archA)) return ok({ records: [makeApprovalRecord('apr-arch', archApproval)], hasMore: false })
           if (sid === String(archSubA)) return ok({ records: [makeApprovalRecord('apr-arch-sub', archSubApproval)], hasMore: false })
           if (sid === String(leadA)) return ok({ records: [...makeAbortedAskRecords(abortedAsk), makeApprovalRecord('apr-lead-a', leadAApproval, 3)], hasMore: false })
@@ -1216,7 +1225,10 @@ describe('company panel contract generator (all registered panels × real SlotRe
       slot: string,
       ownerProps: Record<string, unknown>,
       opts?: { readonly entryKey?: string; readonly session?: typeof refStd },
-    ) => { container: HTMLElement; update: (ownerProps: Record<string, unknown>, opts?: { readonly entryKey?: string; readonly session?: typeof refStd }) => void }
+    ) => {
+      container: HTMLElement
+      update: (ownerProps: Record<string, unknown>, opts?: { readonly entryKey?: string; readonly session?: typeof refStd }) => void
+    }
 
     // 1. Standard session: zero company chrome leak across discovered session-scoped chrome slots
     expect(companyChromeSlots.length, 'must discover company chrome slots').toBeGreaterThan(0)
@@ -1227,7 +1239,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
       expect((chromeView.container.textContent ?? '').trim(), `standard session leaked company chrome in ${slot}`).toBe('')
     }
 
-    // 2. HQ main panel positively surfaces active workspace pending approvals while excluding standard, archived, archived-parent subagent, & aborted asks
+    // 2. HQ main panel positively surfaces active workspace pending approvals while excluding standard, archived, archived-parent
+    // subagent, & aborted asks
     const hqPanel = panels.find(p => p.key === 'dsh-company-pack/hq')!
     const hqView = renderUntypedSlot('main', buildOwnerProps({ panel: hqPanel, sessionId: leadA }), { entryKey: hqPanel.key })
     await flushMicrotasks(6)
@@ -1259,7 +1272,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
     expect(afterSwitchText, 'ws-alpha deliverable leaked into ws-beta after workspace switch').not.toContain(wsAMarker)
 
     // 4. Subagent context (cwd: undefined, parentId: leadA): Ops AttentionTab resolves parent workspace,
-    // positively renders sibling & company-parent subagent pending items, treats blank `past cursor -1` sibling as clean empty history (BUG-458),
+    // positively renders sibling & company-parent subagent pending items, treats blank `past cursor -1` sibling as clean empty
+    // history (BUG-458),
     // and hides archived parent + archived child subagent approvals (BUG-438 / BUG-563)
     const opsPanel = panels.find(p => p.key === 'dsh-company-pack/ops')!
     const opsView = renderUntypedSlot('sidebar.right.pane.tab', buildOwnerProps({ panel: opsPanel, sessionId: subA }), {
@@ -1279,7 +1293,8 @@ describe('company panel contract generator (all registered panels × real SlotRe
     expect(subAttentionText, 'archived parent child subagent approval must stay hidden (BUG-563)').not.toContain(archSubApproval)
     assertNoRawI18nKeys(subAttentionText, 'world-matrix subagent ops zh')
 
-    // 5. Real LiveMatterDesk seats & collapsible DagPanel/DelegationFlowPanel teammate identity from parent `agentTeam.members` overrides inherited `ceo` preset (BUG-555)
+    // 5. Real LiveMatterDesk seats & collapsible DagPanel/DelegationFlowPanel teammate identity from parent `agentTeam.members`
+    // overrides inherited `ceo` preset (BUG-555)
     const seatsText = opsView.container.querySelector('[data-ops-section="seats"]')?.textContent ?? ''
     expect(seatsText, 'LiveMatterDesk seats must resolve teammate identity VP-Eng from parent agentTeam.members (BUG-555)').toContain('VP-Eng')
     expect(seatsText, 'LiveMatterDesk seats must NOT misidentify teammate subA as CEO (BUG-555)').not.toContain('CEO')
@@ -1348,7 +1363,7 @@ describe('company panel contract generator (all registered panels × real SlotRe
           ],
         }),
         'workspaceFiles/read': (_sessionId: unknown, path: unknown) => {
-          const p = String(path ?? '')
+          const p = typeof path === 'string' ? path : ''
           if (p.endsWith('deliverables-index.json')) return ok({ text: realCatalogJson, eof: true })
           if (p.endsWith('motion-ledger.md')) return ok({ text: realLedgerMd, eof: true })
           if (p.endsWith('final.md')) return ok({ text: '# Final\n\nDATE_PREFIX_BODY_OK', eof: true })
@@ -1400,7 +1415,10 @@ describe('company panel contract generator (all registered panels × real SlotRe
       slot: string,
       ownerProps: Record<string, unknown>,
       opts: { readonly entryKey: string; readonly session: typeof ref },
-    ) => { container: HTMLElement; update: (ownerProps: Record<string, unknown>, opts: { readonly entryKey: string; readonly session: typeof ref }) => void }
+    ) => {
+      container: HTMLElement
+      update: (ownerProps: Record<string, unknown>, opts: { readonly entryKey: string; readonly session: typeof ref }) => void
+    }
     const view = renderMotion('sidebar.right.pane.tab', makeRealProps(companyMotionAddress(sessId, bareSlug)), {
       entryKey: motionPanel.key,
       session: ref,

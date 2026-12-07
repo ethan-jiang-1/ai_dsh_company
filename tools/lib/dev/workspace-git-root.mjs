@@ -21,7 +21,11 @@ export const WORKSPACE_GITIGNORE_LINES = [
   '.dsh-company/',
 ]
 
-/** 缺的行补进去；已有行与顺序保持不动（幂等）。 */
+/**
+ * 缺的行补进去；已有行与顺序保持不动（幂等）。
+ * @param {string} existing
+ * @returns {string}
+ */
 export function mergeGitignore(existing) {
   const lines = existing.split('\n')
   const present = new Set(lines.map(line => line.trim()))

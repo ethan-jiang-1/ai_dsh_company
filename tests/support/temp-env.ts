@@ -41,7 +41,7 @@ export function createTempEnv(prefix: string): TempEnv {
     set(vars) {
       for (const [key, value] of Object.entries(vars)) {
         if (!saved.has(key)) saved.set(key, env[key])
-        if (value === undefined) delete env[key]
+        if (value === undefined) Reflect.deleteProperty(env, key)
         else env[key] = value
       }
     },
@@ -49,7 +49,7 @@ export function createTempEnv(prefix: string): TempEnv {
       if (cleaned) return
       cleaned = true
       for (const [key, value] of saved) {
-        if (value === undefined) delete env[key]
+        if (value === undefined) Reflect.deleteProperty(env, key)
         else env[key] = value
       }
       rmSync(dir, { recursive: true, force: true })

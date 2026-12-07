@@ -1,15 +1,16 @@
 // 状态：常驻
 // 何时跑：改 company-root-carriers 判据或 carrier-registry 后；`pnpm test:checks`。
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/company-root-carriers.test.ts`
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 import { run } from '../../checks/gates/company-root-carriers.mjs'
 
 const MODULE = 'packages/company-pack/src/host/writer.ts'
 
-function fixture() {
+function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), 'carriers-'))
   const path = join(root, MODULE)
   mkdirSync(dirname(path), { recursive: true })
@@ -17,33 +18,73 @@ function fixture() {
   return root
 }
 
-function gate(root, registry = {}) {
-  const problems = []
-  let okLine
-  run({ root, carriers: [], exempt: [], knownGap: [], tooling: [], ...registry, ok: line => { okLine = line }, fail: (_name, detail) => problems.push(detail) })
+type CarrierEntry = { id: string; module: string; symbol: string; kind: string; companyRoot: boolean; coveredBy: string }
+type ExemptEntry = { module: string; reason: string }
+type ToolingEntry = { module: string; symbol: string; reason: string }
+
+interface GateRegistryOptions {
+  readonly carriers?: CarrierEntry[]
+  readonly exempt?: ExemptEntry[]
+  readonly knownGap?: Array<{ kind: string; module: string; bug: string }>
+  readonly markdownPrimitives?: string[]
+  readonly tooling?: ToolingEntry[]
+}
+
+const makeCarrier = (module: string): CarrierEntry => ({
+  id: 'test-writer',
+  module,
+  symbol: 'writeFileSync',
+  kind: 'writer',
+  companyRoot: true,
+  coveredBy: 'test',
+})
+
+function gate(root: string, registry: GateRegistryOptions = {}): { readonly problems: string[]; readonly okLine: string } {
+  const problems: string[] = []
+  let okLine = ''
+  run({
+    root,
+    carriers: [],
+    exempt: [],
+    knownGap: [],
+    tooling: [],
+    ...registry,
+    ok: (line: string) => { okLine = line },
+    fail: (_name: string, detail: string) => problems.push(detail),
+  })
   return { problems, okLine }
 }
 
 test('未登记的公司盘写入口 → 红（报 file:line）', () => {
   const root = fixture()
-  try { assert.match(gate(root).problems.join(), /writer\.ts:3 → 未登记的公司盘写入口/) } finally { rmSync(root, { recursive: true, force: true }) }
+  try {
+    assert.match(gate(root).problems.join(), /writer\.ts:3 → 未登记的公司盘写入口/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('登记为 writer → 绿', () => {
   const root = fixture()
   try {
-    const result = gate(root, { carriers: [{ kind: 'writer', module: MODULE }] })
+    const result = gate(root, { carriers: [makeCarrier(MODULE)] })
     assert.deepEqual(result.problems, [])
     assert.match(result.okLine, /company-root-carriers ×1 文件/)
-  } finally { rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('登记项模块不存在 / KNOWN_GAP 卡不存在 → 红', () => {
   const root = fixture()
   try {
-    assert.match(gate(root, { carriers: [{ kind: 'writer', module: 'packages/company-pack/src/host/missing.ts' }] }).problems.join(), /missing\.ts → 登记项指向的模块不存在/)
-    assert.match(gate(root, { knownGap: [{ kind: 'writer', module: MODULE, bug: 'BUG-999' }] }).problems.join(), /BUG-999 卡不存在/)
-  } finally { rmSync(root, { recursive: true, force: true }) }
+    const missing = gate(root, { carriers: [makeCarrier('packages/company-pack/src/host/missing.ts')] })
+    assert.match(missing.problems.join(), /missing\.ts → 登记项指向的模块不存在/)
+    const badGap = gate(root, { knownGap: [{ kind: 'writer', module: MODULE, bug: 'BUG-999' }] })
+    assert.match(badGap.problems.join(), /BUG-999 卡不存在/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('host 只读模块不误红、多行 import 不算写、promises 写调用判红（AST 写调用，复审 S1/S2 跟进）', () => {
@@ -58,13 +99,15 @@ test('host 只读模块不误红、多行 import 不算写、promises 写调用�
     ].join('\n'))
     writeFileSync(join(root, 'packages/company-pack/src/host/promises-writer.ts'), [
       "import { mkdir } from 'node:fs/promises'",
-      "export const w = ws => mkdir(`${ws}/.dsh-company/kb`, { recursive: true })",
+      'export const w = ws => mkdir(`${ws}/.dsh-company/kb`, { recursive: true })',
     ].join('\n'))
     const problems = gate(root, { markdownPrimitives: [] }).problems.join('；')
     assert.doesNotMatch(problems, /readonly\.ts/) // 只读模块 + 多行 import 不再误红
     assert.match(problems, /promises-writer\.ts:2 → 未登记的公司盘写入口/)
     assert.match(problems, /writer\.ts:3 → 未登记的公司盘写入口/) // 行号仍指真写调用，不是 :0
-  } finally { rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('非注册原语植入裸 frontmatter 正则/前缀或裸 Markdown `##` 节切分（含子目录、BOM 前缀、量词空格、拼接构造）→ 报 file:line 红（W2.2）', () => {
@@ -87,7 +130,7 @@ test('非注册原语植入裸 frontmatter 正则/前缀或裸 Markdown `##` 节
     ].join('\n'))
     writeFileSync(join(root, 'checks/gates/lib/sub-bad.mjs'), 'export const r = new RegExp("^##\\\\s+" + name)\n')
     writeFileSync(join(root, 'tools/lib/bad-helper.mjs'), 'export const r = new RegExp(`^\\\\s{0,3}##\\\\s+${name}$`)\n')
-    const result = gate(root, { carriers: [{ kind: 'writer', module: MODULE }] })
+    const result = gate(root, { carriers: [makeCarrier(MODULE)] })
     const joined = result.problems.join('；')
     assert.match(joined, /checks\/gates\/bad-gate\.mjs:3 → 禁止手写裸 frontmatter 正则/)
     assert.match(joined, /checks\/gates\/bad-gate\.mjs:4 → 禁止手写裸 Markdown 节切分正则/)
@@ -110,12 +153,14 @@ test('非注册原语植入裸 frontmatter 正则/前缀或裸 Markdown `##` 节
       "export const h = t => t.startsWith('##')",
       "export const ok1 = u => u.startsWith('#') || u.indexOf('#') || u.includes('# 标题')",
     ].join('\n'))
-    const escaped = gate(root, { carriers: [{ kind: 'writer', module: MODULE }] }).problems.join('；')
+    const escaped = gate(root, { carriers: [makeCarrier(MODULE)] }).problems.join('；')
     for (const line of [1, 2, 3, 4, 5, 6, 7, 8]) {
       assert.match(escaped, new RegExp(`escape-gate\\.mjs:${String(line)} → 禁止手写裸 Markdown 节`))
     }
     assert.doesNotMatch(escaped, /escape-gate\.mjs:9/)
-  } finally { rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('工具盘直写 .dsh-company 未登记 → 红（file:line）；登记（含理由）→ 绿；无/只读/间接形态不误报（B2+复审）', () => {
@@ -132,18 +177,59 @@ test('工具盘直写 .dsh-company 未登记 → 红（file:line）；登记（�
       '}',
     ].join('\n'))
     // 逃逸形态：`./` 前缀 / 模板 `${ws}/` 前缀 / 模板后缀插值 / promises 写 API → 都必须红
-    writeFileSync(join(root, 'tools/lib/dot-prefix.mjs'), ["import { mkdirSync } from 'node:fs'", "mkdirSync(join(ws, './.dsh-company/kb'), { recursive: true })"].join('\n'))
-    writeFileSync(join(root, 'tools/lib/template-prefix.mjs'), ['import { mkdirSync } from \'node:fs\'', 'mkdirSync(`${ws}/.dsh-company/kb`, { recursive: true })'].join('\n'))
-    writeFileSync(join(root, 'tools/lib/template-suffix.mjs'), ['import { mkdirSync } from \'node:fs\'', 'mkdirSync(`${ws}/.dsh-company${sub}`, { recursive: true })'].join('\n'))
-    writeFileSync(join(root, 'tools/lib/promises-writer.mjs'), ["import { mkdir } from 'node:fs/promises'", "await mkdir(join(ws, '.dsh-company/kb'), { recursive: true })"].join('\n'))
+    writeFileSync(
+      join(root, 'tools/lib/dot-prefix.mjs'),
+      ["import { mkdirSync } from 'node:fs'", "mkdirSync(join(ws, './.dsh-company/kb'), { recursive: true })"].join('\n'),
+    )
+    writeFileSync(
+      join(root, 'tools/lib/template-prefix.mjs'),
+      ["import { mkdirSync } from 'node:fs'", 'mkdirSync(`${ws}/.dsh-company/kb`, { recursive: true })'].join('\n'),
+    )
+    writeFileSync(
+      join(root, 'tools/lib/template-suffix.mjs'),
+      ["import { mkdirSync } from 'node:fs'", 'mkdirSync(`${ws}/.dsh-company${sub}`, { recursive: true })'].join('\n'),
+    )
+    writeFileSync(
+      join(root, 'tools/lib/promises-writer.mjs'),
+      ["import { mkdir } from 'node:fs/promises'", "await mkdir(join(ws, '.dsh-company/kb'), { recursive: true })"].join('\n'),
+    )
     // 无字面量 / 只 import 写原语但只读（含多行 import）/ 变量拼接（声明边界外）→ 都不红
     writeFileSync(join(root, 'tools/lib/plain-writer.mjs'), ["import { writeFileSync } from 'node:fs'", "writeFileSync('x', 'y')"].join('\n'))
-    writeFileSync(join(root, 'tools/lib/reader.mjs'), ["import { readFileSync, writeFileSync } from 'node:fs'", "export const read = ws => readFileSync(join(ws, '.dsh-company/kb/x'), 'utf8')"].join('\n'))
-    writeFileSync(join(root, 'tools/lib/multiline-reader.mjs'), ['import {', '  writeFileSync,', '  readFileSync,', "} from 'node:fs'", "export const read = ws => readFileSync(join(ws, '.dsh-company/kb/x'), 'utf8')"].join('\n'))
-    writeFileSync(join(root, 'tools/lib/indirect.mjs'), ["import { mkdirSync } from 'node:fs'", "const NAME = '.dsh' + '-company'", 'mkdirSync(`${ws}/${NAME}/kb`, { recursive: true })'].join('\n'))
+    writeFileSync(
+      join(root, 'tools/lib/reader.mjs'),
+      [
+        "import { readFileSync, writeFileSync } from 'node:fs'",
+        "export const read = ws => readFileSync(join(ws, '.dsh-company/kb/x'), 'utf8')",
+      ].join('\n'),
+    )
+    writeFileSync(
+      join(root, 'tools/lib/multiline-reader.mjs'),
+      [
+        'import {',
+        '  writeFileSync,',
+        '  readFileSync,',
+        "} from 'node:fs'",
+        "export const read = ws => readFileSync(join(ws, '.dsh-company/kb/x'), 'utf8')",
+      ].join('\n'),
+    )
+    writeFileSync(
+      join(root, 'tools/lib/indirect.mjs'),
+      [
+        "import { mkdirSync } from 'node:fs'",
+        "const NAME = '.dsh' + '-company'",
+        'mkdirSync(`${ws}/${NAME}/kb`, { recursive: true })',
+      ].join('\n'),
+    )
     // 错误消息/内容里出现 `.dsh-company`、实际写别处 → 不红（只判写调用路径实参）
-    writeFileSync(join(root, 'tools/lib/error-message.mjs'), ["import { writeFileSync } from 'node:fs'", "writeFileSync('/tmp/log', 'see ' + ws + '/.dsh-company/x')", "export const msg = ws => 'blocked: ' + ws + '/.dsh-company/x'"].join('\n'))
-    const carriers = [{ kind: 'writer', module: MODULE }]
+    writeFileSync(
+      join(root, 'tools/lib/error-message.mjs'),
+      [
+        "import { writeFileSync } from 'node:fs'",
+        "writeFileSync('/tmp/log', 'see ' + ws + '/.dsh-company/x')",
+        "export const msg = ws => 'blocked: ' + ws + '/.dsh-company/x'",
+      ].join('\n'),
+    )
+    const carriers = [makeCarrier(MODULE)]
     const opened = gate(root, { carriers, markdownPrimitives: [] }).problems.join('；')
     assert.match(opened, /tools\/lib\/scaffold\.mjs:4 → 禁止手写裸 \.dsh-company 路径拼接/)
     assert.match(opened, /tools\/lib\/dot-prefix\.mjs:2 → 禁止手写裸 \.dsh-company 路径拼接/)
@@ -172,13 +258,13 @@ test('工具盘直写 .dsh-company 未登记 → 红（file:line）；登记（�
     const noReason = gate(root, {
       carriers,
       markdownPrimitives: [],
-      tooling: [{ module: 'tools/lib/scaffold.mjs', symbol: '.dsh-company' }],
+      tooling: JSON.parse('[{"module":"tools/lib/scaffold.mjs","symbol":".dsh-company"}]') as ToolingEntry[],
     })
     assert.match(noReason.problems.join('；'), /scaffold\.mjs → WORKSPACE_TOOLING 必须写 reason/)
     const noSymbol = gate(root, {
       carriers,
       markdownPrimitives: [],
-      tooling: [{ module: 'tools/lib/scaffold.mjs', reason: '测试夹具' }],
+      tooling: JSON.parse('[{"module":"tools/lib/scaffold.mjs","reason":"测试夹具"}]') as ToolingEntry[],
     })
     assert.match(noSymbol.problems.join('；'), /scaffold\.mjs → WORKSPACE_TOOLING 必须写 symbol/)
     const broken = gate(root, {
@@ -187,7 +273,9 @@ test('工具盘直写 .dsh-company 未登记 → 红（file:line）；登记（�
       tooling: [{ module: 'tools/lib/scaffold.mjs', symbol: 'not-in-file', reason: '测试夹具' }],
     })
     assert.match(broken.problems.join('；'), /scaffold\.mjs → 登记符号 not-in-file 不在文件里/)
-  } finally { rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 // ⑤ session-store 键派生单一家（BUG-286 / F3）：`-<cwd 去斜杠>--` 在三个脚本里各写过一遍，
@@ -208,7 +296,9 @@ test('checks/ 下手写 session-store 键 → 红（报 file:line）；唯一家
     mkdirSync(join(root, 'tools/lib/session'), { recursive: true })
     writeFileSync(join(root, 'tools/lib/session/session-store-key.mjs'), "export const k = cwd => `-${cwd.replaceAll('/', '-')}--`\n")
     assert.doesNotMatch(gate(root).problems.join(), /session-store-key\.mjs:\d+ → 手写/)
-  } finally { rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('split().join() 形态的等价手写也算红（换个写法不等于换了实现）', () => {
@@ -217,5 +307,7 @@ test('split().join() 形态的等价手写也算红（换个写法不等于换�
     mkdirSync(join(root, 'tools/repo'), { recursive: true })
     writeFileSync(join(root, 'tools/repo/x.mjs'), "export const s = '-' + cwd.split('/').join('-') + '--'\n")
     assert.match(gate(root).problems.join(), /tools\/repo\/x\.mjs:1 → 手写 session-store 键派生/)
-  } finally { rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

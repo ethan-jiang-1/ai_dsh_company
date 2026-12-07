@@ -43,7 +43,7 @@ export type ParsedSettingsCommand =
 export function parseSettingsCommand(rawInput: string): ParsedSettingsCommand {
   const trimmed = rawInput.trim()
   if (trimmed === '') return { kind: 'show' }
-  const head = trimmed.split(/\s+/, 1)[0] ?? ''
+  const head = trimmed.split(/\s+/, 1).join('')
   if (head === 'show') return trimmed === 'show' ? { kind: 'show' } : { kind: 'error', code: 'usage' }
   if (head === 'reset') return trimmed === 'reset' ? { kind: 'reset' } : { kind: 'error', code: 'usage' }
   if (head !== 'set') return { kind: 'error', code: 'usage' }
@@ -51,12 +51,11 @@ export function parseSettingsCommand(rawInput: string): ParsedSettingsCommand {
   const rest = trimmed.slice(head.length).trim()
   const matched = /^(\S+)\s+([\s\S]+)$/.exec(rest)
   if (matched === null) return { kind: 'error', code: 'usage' }
-  const field = matched[1] as string
+  const field = matched.slice(1, 2).join('')
   if (!isStartupField(field)) {
     return { kind: 'error', code: 'unknown-field', field }
   }
-  const raw = (matched[2] ?? '').trim()
-  if (raw === '') return { kind: 'error', code: 'usage' }
+  const raw = matched.slice(2, 3).join('').trim()
   const value = raw === 'auto' ? null : raw
   return { kind: 'set', field, value }
 }
@@ -107,11 +106,13 @@ function wikiProblemText(problem: WikiProblem, text: (zh: string, en: string) =>
 
 /** 底层错对象按语言取信息（优先 `messageEn`，避免英文模式漏出中文，BUG-511）。 */
 function localizedErrorDetail(error: unknown, lang: 'zh' | 'en'): string {
-  const err = error as Error & { readonly messageEn?: unknown }
-  if (lang === 'en' && typeof err?.messageEn === 'string' && err.messageEn.trim() !== '') {
-    return err.messageEn
+  if (typeof error === 'object' && error !== null) {
+    if (lang === 'en' && 'messageEn' in error && typeof error.messageEn === 'string' && error.messageEn.trim() !== '') {
+      return error.messageEn
+    }
+    if ('message' in error && typeof error.message === 'string') return error.message
   }
-  return err?.message ?? String(error)
+  return String(error)
 }
 
 /** 注册 `/company-settings`。 */
@@ -125,7 +126,7 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
     name: 'company-settings',
     description: text(STARTUP_COMMAND_COPY.description.zh, STARTUP_COMMAND_COPY.description.en),
     input: { hint: text(STARTUP_COMMAND_COPY.hint.zh, STARTUP_COMMAND_COPY.hint.en) },
-    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: StartupAgentLike }) => {
+    handler: ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: StartupAgentLike }) => {
       const lang = langOf()
       // 停写回执也随语言（BUG-338/BUG-510）：与 /cultivation 同用成对措辞。
       const paused = blockedCompanyTextPair(options.blockedReason, '设置', 'changing settings', options.blockedReasonEn)

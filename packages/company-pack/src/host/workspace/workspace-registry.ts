@@ -23,7 +23,7 @@ export function staleWorkspacePaths(document: unknown, exists: (path: string) =>
   const workspaces = (tables as { workspaces?: unknown } | null | undefined)?.workspaces
   if (typeof workspaces !== 'object' || workspaces === null || Array.isArray(workspaces)) return []
   const stale = new Set<string>()
-  for (const value of Object.values(workspaces as Record<string, WorkspaceEntry>)) {
+  for (const value of Object.values(workspaces as Record<string, WorkspaceEntry | null | undefined>)) {
     const path = value?.path
     if (typeof path !== 'string' || path === '' || !isAbsolute(path)) continue
     if (!exists(path)) stale.add(path)
@@ -33,7 +33,7 @@ export function staleWorkspacePaths(document: unknown, exists: (path: string) =>
 
 /** `ctx.workspaceRegistry.list()` 的最小面（N1；不读持久化层私有 JSON）。 */
 export interface WorkspaceRegistryLike {
-  list(): readonly { readonly path?: unknown }[]
+  list(): readonly ({ readonly path?: unknown } | null | undefined)[]
 }
 
 /**

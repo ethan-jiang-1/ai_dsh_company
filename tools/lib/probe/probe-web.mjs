@@ -111,7 +111,7 @@ export async function companyCookie({ fetch: fetchImpl, base, token, onEmptyCook
  * @param {{n: number}} [options.counter] - rpcId 计数器。默认每个实例自持一个（从 1 开始）；
  *   **起两次 web 且要沿用同一条编号序列的调用方**（team-recovery：重启后 rpcId 继续往下数，
  *   不重置）传同一个对象共享。
- * @returns {(endpoint: string, args: object, options?: {signal?: AbortSignal}) => Promise<any>}
+ * @returns {(endpoint: string, args: object, options?: {signal?: AbortSignal}) => Promise<unknown>}
  *   默认**不加**超时信号；要超时的调用方自己传 `{ signal }`。
  */
 export function companyRpc({ fetch: fetchImpl, base, cookie, prefix, errorFallback = 'unknown', dumpBodyOnError = false, counter = { n: 0 } } = {}) {

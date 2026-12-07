@@ -18,8 +18,8 @@ beforeEach(() => {
   mkdirSync(scratch, { recursive: true })
   dir = mkdtempSync(join(scratch, 'fixture-'))
 })
-afterEach(() => rmSync(dir, { recursive: true, force: true }))
-const touch = (name: string) => writeFileSync(join(dir, name), '')
+afterEach(() =>{  rmSync(dir, { recursive: true, force: true }) })
+const touch = (name: string) =>{  writeFileSync(join(dir, name), '') }
 
 describe('pickSessionLog 世代选择', () => {
   it('v3+v4 并存取 v4（本 RFC 的 bug 判据）', () => {

@@ -54,12 +54,13 @@ const SURFACE_SAMPLES = [
   'probes/browser-visual/cdp-probe.mjs',
   'tools/dev/env.sh',
   'snapshots/README.md',
-  'tests/checks/fix-evidence.test.mjs',
+  'tests/checks/fix-evidence.test.ts',
   'tests/fixtures/companies/acme-hardware-software/identity.md',
   'tests/fixtures/catalog.contract.json',
   'tests/repo/budget/asset-lanes.spec.ts',
   'tools/lib/core/asset-lanes.mjs',
   'vitest.config.ts',
+  'vitest.checks.config.ts',
   '.gitignore',
   '_dist/安装手册.md',
   'market-index.staged.json',
@@ -210,7 +211,8 @@ describe('资产 lane 注册表（空间完备）', () => {
   })
 
   it('每个无条件与按面步骤都是可直接复跑的 pnpm 脚本（证据标签可执行，2026-11-16 二轮，BUG-200）', () => {
-    const scripts = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts ?? {}
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { readonly scripts?: Readonly<Record<string, unknown>> }
+    const scripts = pkg.scripts ?? {}
     const allSteps = [...UNCONDITIONAL_STEPS, ...SCOPED_STEPS]
     const missing = allSteps.filter(step => typeof scripts[step] !== 'string')
     expect(missing, 'pre-push 把 coveredBy 标签打印成「证据」；标签必须能直接跑（pnpm <label>），否则是假证据').toEqual([])

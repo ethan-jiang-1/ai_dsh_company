@@ -87,7 +87,8 @@ describe('makeOpenMember', () => {
     })
   })
 
-  // 负例留证 2026-12-07：BUG-621 —— makeOpenMember 将未确认/遗留 mode（undefined / null / 'subagent'）默认回落 'continuable' ⇒ 冷态 one-shot 子代理打开报 subagent/unauthorized 红；改为回落 'unknown' 后绿。BUG-621
+  // 负例留证 2026-12-07：BUG-621 —— makeOpenMember 将未确认/遗留 mode（undefined / null / 'subagent'）
+  // 默认回落 'continuable' ⇒ 冷态 one-shot 子代理打开报 subagent/unauthorized 红；改为回落 'unknown' 后绿。BUG-621
   it('BUG-621：未知模式（undefined / null / subagent）一律透传 unknown，不猜 continuable', async () => {
     for (const mode of [undefined, null, 'subagent'] as const) {
       const d = deps(1)

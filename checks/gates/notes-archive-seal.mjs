@@ -21,7 +21,7 @@ import {
 //   ④ 归档元数据：第 3 行 `Status: implemented`，第 4 行 `Archived: YYYY-MM-DD`（真实日历日期）。
 // 生效：2026-11-30 首次封存（存量 199 篇一次性入清单）；此后归档必须 `pnpm notes:seal --write`。
 // ⚠ 不查的反面：不查归档件的出链（允许腐烂——`docs` 门禁也跳过 archived）。
-// 负例留证：tests/checks/notes-archive-seal.test.mjs（临时树：改一字节 / 删条目 / 缺 Archived 行 → 红）。
+// 负例留证：tests/checks/notes-archive-seal.test.ts（临时树：改一字节 / 删条目 / 缺 Archived 行 → 红）。
 
 /**
  * HEAD 里的清单：首次封存 = 空基线；非 git 工作树 = null（只查完整性，并如实报出）。

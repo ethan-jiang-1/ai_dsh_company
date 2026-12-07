@@ -5,16 +5,15 @@
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { roleLabel } from '../../lib/cultivation/cultivation.ts'
+import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
 import type { CompanyT } from '../locales.ts'
 import { roleText } from '../roles.ts'
 import { PanelFrame, type PanelFrameProps } from './company-tabs.tsx'
 import { CultivationBoard } from '../cultivation/CultivationBoard.tsx'
 import type { CultivationActionsFactory } from '../cultivation/cultivation-actions.ts'
-import type { CultivationContextSources } from '../cultivation/cultivation-context-data.ts'
-import type { CultivationContext } from '../../lib/cultivation/cultivation-context.ts'
+import type { CultivationContextCallbacks } from '../cultivation/cultivation-context-data.ts'
 import {
   CULTIVATION_REFRESH_MS,
   useCultivationFeedback,
@@ -27,7 +26,7 @@ import type { FloatRectLike } from '../ui/float-geometry.ts'
 import { readPresetOf, type RoleBadgeInjected } from '../ui/RoleBadge.tsx'
 
 /** 页签体注入面：文件读取闭包 + 事件流闭包 + viewer 角色源 + 浮出。 */
-export interface CultivationTabInjected {
+export interface CultivationTabInjected extends CultivationContextCallbacks {
   readonly floatTab: (tabId: TabId, rect?: FloatRectLike) => void
   readonly unfloatTab?: ((paneId: string) => void) | undefined
   /** 培养数据闭包（journal + 记录；工厂见 `cultivation-data.ts`）。 */
@@ -38,10 +37,6 @@ export interface CultivationTabInjected {
   readonly followEvents?: CultivationFollowEvents
   /** 会话列表快照（viewer 角色经上游 agentPreset 投影订阅，照 RoleBadge 手法）。 */
   readonly roleSource: RoleBadgeInjected['roleSource']
-  /** 背景候选/预览源（注册处按会话构造；缺席 = 不显示背景区）。 */
-  readonly contextSources?: ((sessionId: SessionId) => CultivationContextSources) | undefined
-  /** 打开背景原文（注册处预检 + 导航；缺席 = 不显示打开按钮）。 */
-  readonly openContext?: ((sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>) | undefined
 }
 
 export type CultivationTabProps = PropsRuntime<'sidebar.right.pane.tab'> & CultivationTabInjected & { readonly t: CompanyT }
@@ -58,14 +53,22 @@ export function CultivationTab(props: CultivationTabProps) {
   const subscribe = useMemo(() => roleSource.subscribe.bind(roleSource), [roleSource])
   const getPreset = useCallback(() => readPresetOf(roleSource, sessionId), [roleSource, sessionId])
   const viewerRole = useSyncExternalStore(subscribe, getPreset, getPreset)
-  const { journalRows, records, recordsProblem, brokenRecords, unexpandedRecords, refresh } = useCultivationPanelData(props.cultivationFiles, sessionId)
+  const {
+    journalRows,
+    records,
+    recordsProblem,
+    brokenRecords,
+    unexpandedRecords,
+    refresh,
+  } = useCultivationPanelData(props.cultivationFiles, sessionId)
   const feedback = useCultivationFeedback(props.followEvents, sessionId)
   const teammate = props.useSessions(state => state.byId[sessionId]?.origin === 'subagent')
   const workspaceCwd = props.useSessions(state => state.byId[sessionId]?.cwd)
   const contextSources = useMemo(() => makeContextSources?.(sessionId), [makeContextSources, sessionId])
-  const openContext = props.openContext === undefined
+  const openContextProp = props.openContext
+  const openContext = openContextProp === undefined
     ? undefined
-    : (context: CultivationContext) => props.openContext!(sessionId, context)
+    : (context: CultivationContext) => openContextProp(sessionId, context)
   // 动作面按会话取（页签槽 scope=session ⇒ sessionId 就是本会话；角色闸在 host）。
   const actions = useMemo(() => cultivationActions(sessionId), [cultivationActions, sessionId])
 

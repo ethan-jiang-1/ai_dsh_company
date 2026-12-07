@@ -90,6 +90,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
   const current = sessions.find(row => row.current) ?? null
   const recent = sessions.filter(row => !row.current && matches(query, row.title, row.role, contextSessionLabel(row, roleLabel, lang)))
   const currentMatches = current !== null && matches(query, current.title, current.role, contextSessionLabel(current, roleLabel, lang))
+  const visibleCurrent = currentMatches ? current : null
   const filteredDeliverables = deliverables.filter(row => matches(query, row.slug, row.result, row.summary))
   const hasAnyCandidates = sessions.length > 0 || deliverables.length > 0
   const hasVisibleCandidates = currentMatches || recent.length > 0 || filteredDeliverables.length > 0
@@ -157,12 +158,12 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
       {deliverablesSkipped > 0 && <div className="wk-meta">{CULTIVATION_COPY.contextCatalogSkipped(deliverablesSkipped)}</div>}
       {problem !== null && <div className="wk-meta wk-cultivation-problem">{problem}</div>}
       <div className="wk-cultivation-context-list" role="listbox" aria-label={CULTIVATION_COPY.contextPickTitle}>
-        {currentMatches && current !== null && (
+        {visibleCurrent !== null && (
           <>
             <div className="wk-meta" role="presentation">{CULTIVATION_COPY.contextUseCurrent}</div>
             <button type="button" role="option" aria-selected="false" className="wk-cultivation-context-option"
-              onClick={() => { props.onPick({ kind: 'session', row: current }) }}>
-              <span>{contextSessionLabel(current, roleLabel, lang)} · {current.title}</span>
+              onClick={() => { props.onPick({ kind: 'session', row: visibleCurrent }) }}>
+              <span>{contextSessionLabel(visibleCurrent, roleLabel, lang)} · {visibleCurrent.title}</span>
             </button>
           </>
         )}

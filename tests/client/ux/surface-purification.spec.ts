@@ -100,7 +100,8 @@ describe('Layer 0 zero-CSS surface purification (priority: -1 slot shadows)', ()
     })
     await flushMicrotasks()
 
-    // Both live developer controls vanish; retired dead shadows (#3/#4) are NOT registered; siblings & right-bar document open-in-app remain intact
+    // Both live developer controls vanish; retired dead shadows (#3/#4) are NOT registered; siblings & right-bar document
+    // open-in-app remain intact
     expect(LAYER0_SURFACE_SHADOWS).toHaveLength(2)
     expect(LAYER0_SURFACE_SHADOWS.map(entry => `${entry.slot}/${entry.id}`)).toEqual([
       'settings.action/open-document',

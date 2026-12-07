@@ -129,7 +129,8 @@ describe('StrategyPanel · wiki 新鲜度', () => {
 
 // 设置文件坏了/读不到必须说（BUG-297）：此前静默折成 auto，看起来像「你从来没设过」；
 // 而文件缺失/空是**合法的 auto**，不该冒出一条错误（两种状态不许混）。
-// 负例留证 2026-11-22：把 startupFaceFrom 的 settingsProblem 折掉（恒 null）后 `vitest run tests/client/startup/strategy-panel.spec.ts` 3 failed；还原后 12/12 绿。BUG-297
+// 负例留证 2026-11-22：把 startupFaceFrom 的 settingsProblem 折掉（恒 null）
+// 后 `vitest run tests/client/startup/strategy-panel.spec.ts` 3 failed；还原后 12/12 绿。BUG-297
 describe('StrategyPanel · 策略文件的问题（BUG-297）', () => {
   it('corrupt ⇒ 明说损坏，不冒充「你没设过」', () => {
     const markup = render(EMPTY_STARTUP_SETTINGS, EMPTY_STARTUP_OPTIONS, zh, null, 'corrupt')
@@ -270,7 +271,9 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     const save = vi.fn(async () => ({ ok: true }))
     const host = await mountWith(store, save)
     expect(wikiInput(host).value).toBe('wiki')
-    await act(async () => { store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: null }, options: EMPTY_STARTUP_OPTIONS }) })
+    await act(async () => {
+      store.set({ loaded: true, settings: { ...EMPTY_STARTUP_SETTINGS, wiki: null }, options: EMPTY_STARTUP_OPTIONS })
+    })
     expect(wikiInput(host).value).toBe('')
 
     const input = wikiInput(host)
@@ -278,15 +281,15 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     expect(save).not.toHaveBeenCalled()
 
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(input, 'wiki')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'wiki')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await act(async () => { input.dispatchEvent(new Event('focusout', { bubbles: true })) })
     expect(save).toHaveBeenCalledWith('session-1', 'wiki', 'wiki')
   })
 
-  // 负例留证 2026-12-05：BUG-564 —— StrategyRow 只在 row.value !== synced 时对齐 draft ⇒ 原值 null 保存失败后再「恢复自动」（仍 null）输入框滞留失败草稿；本用例红；resetNonce 无条件对齐后绿。
+  // 负例留证 2026-12-05：BUG-564 —— StrategyRow 只在 row.value !== synced 时对齐 draft ⇒ 原值 null 保存失败后再「恢复自动」（仍 null）输入框滞留失败草稿；本用例红；
+  // resetNonce 无条件对齐后绿。
   it('BUG-564：原 wiki 为 null 且保存失败后点「恢复自动」，失败草稿立即清空', async () => {
     const store = createStartupStore({
       loaded: true,
@@ -303,8 +306,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     )
     const input = wikiInput(host)
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(input, '/bad/wiki/path')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/bad/wiki/path')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await act(async () => { input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
@@ -345,8 +347,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
 
     const input = wikiInput(host)
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(input, 'unsaved-draft-s1')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'unsaved-draft-s1')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     expect(wikiInput(host).value).toBe('unsaved-draft-s1')
@@ -406,8 +407,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
 
     const blurSpy = vi.spyOn(input, 'blur')
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(input, '/draft-edited')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/draft-edited')
       input.dispatchEvent(new Event('input', { bubbles: true }))
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
     })
@@ -419,8 +419,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     expect(input.value).toBe('/w')
 
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(input, '/dirty-before-clear')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/dirty-before-clear')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     const clearBtn = [...wikiField.querySelectorAll('button')].find(b => b.textContent?.trim() === zh['strategy.auto']) as HTMLButtonElement
@@ -434,8 +433,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
     expect(saveCalls).toEqual([{ sessionId: 's-1', field: 'wiki', value: null }])
 
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(input, '/block-race')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '/block-race')
       input.dispatchEvent(new Event('input', { bubbles: true }))
       input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
     })
@@ -589,7 +587,8 @@ describe('StrategyButton', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  // 负例留证 2026-12-04：若 StrategyPanel/StrategyButton 从 StartupStore 无参读同一份状态而不按 sessionId 读取 ⇒ 从 s-A 切到未加载的 s-B 时仍闪显 s-A 策略或被 s-B 覆盖，BUG-451 红；按 sessionId 隔离读取后绿。BUG-451
+  // 负例留证 2026-12-04：若 StrategyPanel/StrategyButton 从 StartupStore 无参读同一份状态而不按 sessionId 读取 ⇒ 从 s-A 切到未加载的 s-B 时仍闪显 s-A 策略或被 s-B 覆盖，
+  // BUG-451 红；按 sessionId 隔离读取后绿。BUG-451
   it('BUG-451：StrategyPanel 与 StrategyButton 按 sessionId 订阅各自策略，切换会话立刻归零不闪旧值', () => {
     const store = createStartupStore() as StartupStore & {
       get(sessionId?: string): unknown
@@ -679,7 +678,8 @@ describe('StrategyButton', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-582 —— StrategyButton 仅读 projectionsBySession 未回退 byId[id].projectionValues ⇒ 首次进入或仅含部分 live 键时漏触发 load() 且按钮隐身；本用例红；合并读取后绿。
+  // 负例留证 2026-12-07：BUG-582 —— StrategyButton 仅读 projectionsBySession 未回退 byId[id].projectionValues ⇒ 首次进入或仅含部分 live 键时漏触发 load()
+  // 且按钮隐身；本用例红；合并读取后绿。
   it('BUG-582：projectionsBySession 缺席或仅含部分键时 StrategyButton 从 byId[id].projectionValues 识别角色与阶段', () => {
     const store = createStartupStore({
       loaded: true,
@@ -704,7 +704,7 @@ describe('StrategyButton', () => {
           updatedAt: 0,
           projectionValues: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } },
         },
-      ]]) as StrategySessionsState['byId'],
+      ]]),
     }
     const useByIdOnly: Parameters<typeof StrategyButton>[0]['useSessions'] = sel =>
       sel(byIdState as StrategySessionsState)
@@ -749,7 +749,7 @@ describe('StrategyButton', () => {
       projectionsBySession: Object.fromEntries([[
         sid,
         { state: 'ready' as const, error: null, values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1, presentedCount: 0 } } },
-      ]]) as StrategySessionsState['projectionsBySession'],
+      ]]),
     }
     const host = document.createElement('div')
     document.body.append(host)
@@ -766,6 +766,17 @@ describe('StrategyButton', () => {
     })
     expect(host.textContent).not.toContain('productized')
     expect(host.textContent).toContain(formatStartupOptionLabel('productized', tZh))
+
+    act(() => {
+      mounted?.render(createElement(StrategyButton, {
+        sessionId: sid,
+        store,
+        load: async () => {},
+        open: () => {},
+        t: tZh,
+      }))
+    })
+    expect(host.querySelector('button.wk-strategy-button')).toBeNull()
   })
 
   it('BUG-628：全量 content/product-types、delivery-modes 与隐式 productized 在 zh/en 下均有非裸枚举本地化文案', () => {

@@ -223,7 +223,12 @@ describe('registerStartupSettings', () => {
       const synced: string[] = []
       const sections: Array<{ text: () => string }> = []
       const listeners = new Map<string, ((payload: unknown) => void)[]>()
-      const ctx = { logger: { warn: () => {} }, on: (name: string, listener: (payload: unknown) => void) => { listeners.set(name, [...(listeners.get(name) ?? []), listener]) } }
+      const ctx = {
+        logger: { warn: () => {} },
+        on: (name: string, listener: (payload: unknown) => void) => {
+          listeners.set(name, [...(listeners.get(name) ?? []), listener])
+        },
+      }
       const agent = {
         session: { header: { cwd: ws } },
         ctx: {
@@ -250,7 +255,12 @@ describe('registerStartupSettings', () => {
       fs.writeFileSync(join(ws, '.dsh-company', 'startup.json'), '{corrupt-json', 'utf8')
       const sections: Array<{ text: () => string }> = []
       const listeners = new Map<string, ((payload: unknown) => void)[]>()
-      const ctx = { logger: { warn: () => {} }, on: (name: string, listener: (payload: unknown) => void) => { listeners.set(name, [...(listeners.get(name) ?? []), listener]) } }
+      const ctx = {
+        logger: { warn: () => {} },
+        on: (name: string, listener: (payload: unknown) => void) => {
+          listeners.set(name, [...(listeners.get(name) ?? []), listener])
+        },
+      }
       let dynamicCwd: string | undefined = ws
       const agent = {
         get session() { return dynamicCwd === undefined ? undefined : { header: { cwd: dynamicCwd } } },
@@ -279,7 +289,12 @@ describe('registerStartupSettings', () => {
       const language = createCompanyLanguageState('en')
       const sections: Array<{ text: () => string }> = []
       const listeners = new Map<string, ((payload: unknown) => void)[]>()
-      const ctx = { logger: { warn: () => {} }, on: (name: string, listener: (payload: unknown) => void) => { listeners.set(name, [...(listeners.get(name) ?? []), listener]) } }
+      const ctx = {
+        logger: { warn: () => {} },
+        on: (name: string, listener: (payload: unknown) => void) => {
+          listeners.set(name, [...(listeners.get(name) ?? []), listener])
+        },
+      }
       const agent = {
         session: { header: { cwd: ws } },
         ctx: {
@@ -308,14 +323,20 @@ describe('registerStartupSettings', () => {
     } finally { rmSync(ws, { recursive: true, force: true }) }
   })
 
-  // 负例留证 2026-12-04：若 registerStartupSettings 仍仅按 NON_ROLE_PRESETS 黑名单跳过而不按 isRoleId 白名单校验 ⇒ standard 会拿到启动设置段并触发 watch.sync，BUG-470 红；白名单校验后绿。BUG-470
+  // 负例留证 2026-12-04：若 registerStartupSettings 仍仅按 NON_ROLE_PRESETS 黑名单跳过而不按 isRoleId 白名单校验 ⇒ standard 会拿到启动设置段并触发 watch.sync，
+  // BUG-470 红；白名单校验后绿。BUG-470
   it('BUG-470：standard 等非公司 preset 不注入启动设置 section 也不触发 watch.sync', () => {
     const ws = workspaceWithSettings()
     try {
       const sections: Array<{ text: () => string }> = []
       const syncCalls: string[] = []
       const listeners = new Map<string, ((payload: unknown) => void)[]>()
-      const ctx = { logger: { warn: () => {} }, on: (name: string, listener: (payload: unknown) => void) => { listeners.set(name, [...(listeners.get(name) ?? []), listener]) } }
+      const ctx = {
+        logger: { warn: () => {} },
+        on: (name: string, listener: (payload: unknown) => void) => {
+          listeners.set(name, [...(listeners.get(name) ?? []), listener])
+        },
+      }
       for (const preset of ['standard', 'custom-other']) {
         const agent = {
           session: { header: { cwd: ws } },
@@ -329,8 +350,8 @@ describe('registerStartupSettings', () => {
         }
         registerStartupSettings(ctx as never, '', {
           watch: {
-            sync: (cwd: string) => { syncCalls.push(cwd); return null as never },
-          } as never,
+            sync: (cwd: string) => { syncCalls.push(cwd); return null },
+          },
         })
         for (const listener of listeners.get('agent/created') ?? []) listener({ agent })
         listeners.clear()
@@ -340,7 +361,8 @@ describe('registerStartupSettings', () => {
     } finally { rmSync(ws, { recursive: true, force: true }) }
   })
 
-  // 负例留证 2026-12-05：BUG-532 —— registerStartupSettings 对不含 .dsh-company 的普通 Git 目录或工作区子目录无条件调用 watch.sync ⇒ 静默建出 <dir>/.dsh-company/startup-options.json，本用例红；收紧公司根校验后绿。
+  // 负例留证 2026-12-05：BUG-532 —— registerStartupSettings 对不含 .dsh-company 的普通 Git 目录或工作区子目录无条件调用 watch.sync ⇒ 静默建出
+  // <dir>/.dsh-company/startup-options.json，本用例红；收紧公司根校验后绿。
   it('BUG-532：非公司普通目录与公司工作区子目录打开 ceo 会话不得静默创建 .dsh-company/startup-options.json', async () => {
     const { StartupOptionsWatch } = await import('../../../packages/company-pack/src/host/startup/startup-watch.ts')
     const boot = mkdtempSync(join(tmpdir(), 'startup-532-boot-'))

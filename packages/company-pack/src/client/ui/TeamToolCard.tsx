@@ -220,7 +220,7 @@ export function teamCardModel(
 ): TeamCardModel {
   const settled = 'kind' in block
   const source = settled ? block.call : block
-  const argsRaw = (source !== undefined && source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
+  const argsRaw = (source !== null && 'argsRaw' in source ? source.argsRaw : undefined) ?? ''
   const args = parseArgsObject(argsRaw)
   const agent = textOf(args, 'agent')
   const name = textOf(args, 'name')
@@ -286,7 +286,12 @@ export function teamCardModel(
   }
 
   if (titleToken !== undefined) title = t(titleToken.key, titleToken.params)
-  if (detailToken !== undefined) detail = t(detailToken.key, { ...detailToken.params, ...(detailToken.ids === undefined ? {} : { ids: joinList(detailToken.ids, listSeparator(t)) }) })
+  if (detailToken !== undefined) {
+    detail = t(detailToken.key, {
+      ...detailToken.params,
+      ...(detailToken.ids === undefined ? {} : { ids: joinList(detailToken.ids, listSeparator(t)) }),
+    })
+  }
   else if (blockers.length > 0) detail = t('teamCard.taskDeps', { ids: joinList(blockers, listSeparator(t)) })
 
   const formatted = formatStructuredTeamResult(toolName, cardStateOf(block), resultTextOf(block), t, isCompany)

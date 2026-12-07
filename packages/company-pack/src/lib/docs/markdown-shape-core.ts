@@ -1,22 +1,63 @@
 /**
- * Markdown 文档形状的唯一实现（2026-11-14，单状态机收口）。
+ * Markdown 文档形状的唯一实现（2026-11-14，单状态机收口；严格可擦除 TS 以便 Node 24 门禁直引）。
  *
- * 为什么是 .js：同一份判据要被 **pack（TS）** 与 **门禁（.mjs）** 同时消费；TS 侧只做类型包装，
- * 门禁直接 import 本文件。全文件仅保留单一扫描状态机 `scanDocumentDetailed`；`sectionRange` 与
+ * 全文件仅保留单一扫描状态机 `scanDocumentDetailed`；`sectionRange` 与
  * `sectionStructuralText` 一律从 `scanDocumentDetailed` 的结构行视图派生，消除第二状态机分叉。
  */
 
 const ASCII_PUNCTUATION = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/
+
+export interface CoreDocumentLine {
+  readonly text: string
+  readonly structural: boolean
+}
+
+export interface CoreDocumentFence {
+  readonly info: string
+  readonly content: string
+  readonly startLine: number
+}
+
+export interface CoreDocumentScan {
+  readonly lines: CoreDocumentLine[]
+  readonly frontmatterEndOffset?: number
+  readonly unclosedCommentLine?: number
+  readonly fences: CoreDocumentFence[]
+}
+
+export interface CoreSectionRange {
+  readonly start: number
+  readonly end: number
+}
+
+interface FenceSpec {
+  readonly char: string
+  readonly length: number
+  readonly indent: number
+  readonly rest: string
+}
+
+interface ActiveFence {
+  readonly char: string
+  readonly length: number
+  readonly indent: number
+  readonly info: string
+  readonly content: string[]
+  readonly startLine: number
+}
+
+interface InlineCommentSpan {
+  readonly endOffset: number
+  readonly endCol: number
+}
 
 /**
  * 按 CommonMark / GFM §4.10 反斜杠转义切表格行（BUG-165/172）。
  *
  * 两条规则按顺序吃：`\\` 是字面反斜杠（吃掉两个字符），`\|` 是字面竖线（吃掉两个字符）；
  * 未转义的 `|` 才是列分隔（GFM 表格在行内代码解析前切列）。
- * @param {string} line 一行表格文本（可带首尾竖线）。
- * @returns {string[]} 单元格文本（已 trim，转义已还原）。
  */
-export function splitTableRow(line) {
+export function splitTableRow(line: string): string[] {
   let body = line.trim()
   if (body.startsWith('|')) body = body.slice(1)
   if (body.endsWith('|')) {
@@ -28,26 +69,26 @@ export function splitTableRow(line) {
     }
     if (backslashes % 2 === 0) body = body.slice(0, -1)
   }
-  const cells = []
+  const cells: string[] = []
   let cell = ''
   for (let index = 0; index < body.length; index += 1) {
-    const char = body[index] ?? ''
-    if (char === '\\' && body[index + 1] === '\\') {
+    const ch = body[index] ?? ''
+    if (ch === '\\' && body[index + 1] === '\\') {
       cell += '\\'
       index += 1
       continue
     }
-    if (char === '\\' && body[index + 1] === '|') {
+    if (ch === '\\' && body[index + 1] === '|') {
       cell += '|'
       index += 1
       continue
     }
-    if (char === '|') {
+    if (ch === '|') {
       cells.push(cell.trim())
       cell = ''
       continue
     }
-    cell += char
+    cell += ch
   }
   cells.push(cell.trim())
   return cells
@@ -55,10 +96,8 @@ export function splitTableRow(line) {
 
 /**
  * 平台差异归一：去 UTF-8 BOM、CRLF 与孤立 CR → LF。
- * @param {string} text 原始文档文本。
- * @returns {string} 归一化后的文本（行号不变）。
  */
-export function normalizeDocument(text) {
+export function normalizeDocument(text: string): string {
   const withoutBom = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
   return withoutBom.replace(/\r\n?/g, '\n')
 }
@@ -66,27 +105,26 @@ export function normalizeDocument(text) {
 /**
  * CommonMark §4.5 围栏开行：最多 3 个前导空格 + 三连以上反引号/波浪号；
  * 反引号围栏的信息串不得再含反引号（否则如 ```` ```foo``` ```` 属于行内代码）。
- * @param {string} line 单行文本。
  */
-function openFenceAt(line) {
+function openFenceAt(line: string): FenceSpec | undefined {
   const match = /^([ ]{0,3})(`{3,}|~{3,})(.*)$/.exec(line)
   if (match === null) return undefined
   const indent = (match[1] ?? '').length
   const marker = match[2] ?? ''
-  const char = marker[0] ?? '`'
+  const ch = marker[0] ?? '`'
   const rest = match[3] ?? ''
-  if (char === '`' && rest.includes('`')) return undefined
-  return { char, length: marker.length, indent, rest }
+  if (ch === '`' && rest.includes('`')) return undefined
+  return { char: ch, length: marker.length, indent, rest }
 }
 
-function stripUpToSpaces(line, count) {
+function stripUpToSpaces(line: string, count: number): string {
   let index = 0
   while (index < count && line[index] === ' ') index += 1
   return line.slice(index)
 }
 
 /** CommonMark §4.5 围栏闭行：最多 3 个前导空格 + 同字符且不少于开行长度 + 仅尾随空白。 */
-function isClosingFence(line, fence) {
+function isClosingFence(line: string, fence: ActiveFence): boolean {
   const match = /^[ ]{0,3}(`{3,}|~{3,})\s*$/.exec(line)
   if (match === null) return false
   const marker = match[1] ?? ''
@@ -94,7 +132,7 @@ function isClosingFence(line, fence) {
 }
 
 /** 计算行首空白列宽（空格=1，Tab 按 4 列制表位对齐）。 */
-function leadingColumns(line) {
+function leadingColumns(line: string): number {
   let cols = 0
   for (let index = 0; index < line.length; index += 1) {
     const ch = line[index]
@@ -105,12 +143,12 @@ function leadingColumns(line) {
   return cols
 }
 
-function isThematicBreak(line) {
+function isThematicBreak(line: string): boolean {
   return /^[ ]{0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(line)
 }
 
 /** 识别顶层列表项开头的正文缩进列宽（CommonMark §5.2）；非顶层列表项返回 0。 */
-function topListContentIndent(line) {
+function topListContentIndent(line: string): number {
   if (isThematicBreak(line)) return 0
   const match = /^([ ]{0,3})([-+*]|\d{1,9}[.)])(?:([ \t]+)(.*)|$)/.exec(line)
   if (match === null) return 0
@@ -125,14 +163,14 @@ function topListContentIndent(line) {
 }
 
 /** 从 index 起连续反引号的个数（不是反引号 → 0）。 */
-function backtickRun(line, index) {
+function backtickRun(line: string, index: number): number {
   let run = 0
   while (line[index + run] === '`') run += 1
   return run
 }
 
 /** 在单行 from 起找**恰好等于** run 长度的反引号串起始下标（CommonMark §6.1）；无 → -1。 */
-function exactBacktickClose(line, from, run) {
+function exactBacktickClose(line: string, from: number, run: number): number {
   for (let index = from; index < line.length; index += 1) {
     if (line[index] !== '`') continue
     const actual = backtickRun(line, index)
@@ -146,7 +184,7 @@ function exactBacktickClose(line, from, run) {
  * 在当前段落后续行（遇空行或新围栏即止）找恰好等于 run 长度的闭合反引号行号（1-based）；
  * 兼顾 BUG-181 跨行 code span 与 CommonMark 段落边界（未闭合反引号不跨空行吞后文）。
  */
-function multilineSpanCloseLine(source, offset, run) {
+function multilineSpanCloseLine(source: readonly string[], offset: number, run: number): number | undefined {
   for (let cursor = offset + 1; cursor < source.length; cursor += 1) {
     const line = source[cursor] ?? ''
     if (line.trim() === '' || openFenceAt(line) !== undefined) return undefined
@@ -159,7 +197,7 @@ function multilineSpanCloseLine(source, offset, run) {
  * 行内 HTML 注释（CommonMark §6.6）：仅在同一段落内存在 `-->` 时才构成注释；
  * 若直到空行/块边界/EOF 都无 `-->`（如卡片散文把 `<!--` 当字面示例），按字面文本保留，不吞后文。
  */
-function inlineCommentClose(source, offset, fromCol) {
+function inlineCommentClose(source: readonly string[], offset: number, fromCol: number): InlineCommentSpan | undefined {
   const sameLine = (source[offset] ?? '').indexOf('-->', fromCol)
   if (sameLine !== -1) return { endOffset: offset, endCol: sameLine + 3 }
   for (let cursor = offset + 1; cursor < source.length; cursor += 1) {
@@ -174,7 +212,7 @@ function inlineCommentClose(source, offset, fromCol) {
 }
 
 /** 识别文档首行起的紧凑 YAML frontmatter 结束行下标（无空行且含键值行，不误伤 `---` 分隔线）。 */
-function frontmatterEndOffset(source) {
+function frontmatterEndOffset(source: readonly string[]): number {
   if ((source[0] ?? '') !== '---') return -1
   let hasField = false
   for (let index = 1; index < source.length; index += 1) {
@@ -188,19 +226,17 @@ function frontmatterEndOffset(source) {
 
 /**
  * 逐行产出结构视图（行数/行号与归一化后的文档一致）。
- * @param {string} text 文档全文（内部先归一化）。
- * @returns {{ lines: { text: string, structural: boolean }[], fences: { info: string, content: string, startLine: number }[], unclosedCommentLine?: number }}
  */
-export function scanDocumentDetailed(text) {
+export function scanDocumentDetailed(text: string): CoreDocumentScan {
   const source = normalizeDocument(text).split('\n')
   const fmEnd = frontmatterEndOffset(source)
-  const lines = []
-  const fences = []
-  let fence
+  const lines: CoreDocumentLine[] = []
+  const fences: CoreDocumentFence[] = []
+  let fence: ActiveFence | undefined
   let inBlockComment = false
-  let commentStart
-  let inlineCommentUntil
-  let spanUntil
+  let commentStart: number | undefined
+  let inlineCommentUntil: InlineCommentSpan | undefined
+  let spanUntil: number | undefined
   let inParagraph = false
   let inTable = false
   let listIndent = 0
@@ -416,25 +452,24 @@ export function scanDocumentDetailed(text) {
 
 /**
  * 结构扫描的短视图：只要行。
- * @param {string} text 文档全文。
- * @returns {{ text: string, structural: boolean }[]} 每行的可见文本与结构标记。
  */
-export function scanDocument(text) {
+export function scanDocument(text: string): CoreDocumentLine[] {
   return scanDocumentDetailed(text).lines
 }
 
-function escapeRegExp(value) {
+function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 /**
  * 定位 `## <heading>` 节的起止行（直接从 `scanDocumentDetailed` 单一状态机派生，零第二扫描器）。
- * @param {string} text 文档全文。
- * @param {string} heading 节标题（不含 `## `）。
- * @param {{ readonly lines: readonly { readonly text: string, readonly structural: boolean }[] }} [preScanned] 可选复用已扫描结果。
- * @returns {{ start: number, end: number } | undefined} 归一化行下标；缺节返回 undefined。
  */
-export function sectionRange(text, heading, preScanned, level = 2) {
+export function sectionRange(
+  text: string,
+  heading: string,
+  preScanned?: { readonly lines: readonly CoreDocumentLine[] },
+  level: number = 2,
+): CoreSectionRange | undefined {
   const { lines } = preScanned ?? scanDocumentDetailed(text)
   const hashes = '#'.repeat(level)
   const pattern = new RegExp(`^[ ]{0,3}${hashes}\\s+${escapeRegExp(heading)}\\s*$`)
@@ -460,15 +495,12 @@ export function sectionRange(text, heading, preScanned, level = 2) {
 
 /**
  * 取 `## <heading>` 节内的**结构行**文本（非结构行置空以保持行相对位置，围栏/注释/跨行代码内的假字段清零）。
- * @param {string} text 文档全文。
- * @param {string} heading 节标题（不含 `## `）。
- * @returns {string | undefined} 结构行正文；缺节返回 undefined。
  */
-export function sectionStructuralText(text, heading, level = 2) {
+export function sectionStructuralText(text: string, heading: string, level: number = 2): string | undefined {
   const scan = scanDocumentDetailed(text)
   const range = sectionRange(text, heading, scan, level)
   if (range === undefined) return undefined
-  const out = []
+  const out: string[] = []
   for (let index = range.start + 1; index < range.end; index += 1) {
     const line = scan.lines[index]
     out.push(line !== undefined && line.structural ? line.text : '')

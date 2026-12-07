@@ -1,6 +1,6 @@
 // 状态：常驻
 // 何时跑：改 `checks/gates/fix-evidence.mjs` 的判据后；`pnpm test:checks`（pre-push 也跑）。keyless，秒级。
-// 跑法：`node tests/checks/fix-evidence.test.mjs`
+// 跑法：`pnpm exec vitest run --config vitest.checks.config.ts tests/checks/fix-evidence.test.ts`
 //
 // 为什么：真树红证（门禁头注四形状）只证明「今天会红一次」。本文件用临时 git 仓库把四行形状与
 // 提交交集钉成可回归判据——判据被改动时这里先红，不靠下一次事故发现。
@@ -11,16 +11,23 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { test } from 'vitest'
 import { run } from '../../checks/gates/fix-evidence.mjs'
 
 const OPENED = '2026-11-14'
 
+interface FixtureRepo {
+  readonly dir: string
+  readonly git: (args: readonly string[]) => string
+  readonly commit: (rel: string, body: string, message: string) => string
+  readonly cleanup: () => void
+}
+
 /** 临时 git 仓库：返回 { dir, git, commit, cleanup }。 */
-function repo() {
+function repo(): FixtureRepo {
   const dir = mkdtempSync(join(tmpdir(), 'fix-evidence-'))
-  const git = args => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
+  const git = (args: readonly string[]): string => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
   git(['init', '-q', '--initial-branch', 'main'])
   git(['config', 'user.email', 't@t'])
   git(['config', 'user.name', 't'])
@@ -29,18 +36,24 @@ function repo() {
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fix-evidence-fixture', scripts: { test: 'vitest run' } }))
   mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true })
   writeFileSync(join(dir, 'node_modules/.bin/vitest'), '#!/bin/sh\n')
-  const commit = (rel, body, message) => {
+  const commit = (rel: string, body: string, message: string): string => {
     mkdirSync(dirname(join(dir, rel)), { recursive: true })
     writeFileSync(join(dir, rel), body)
     git(['add', '-A'])
     git(['commit', '-q', '-m', message])
     return git(['rev-parse', 'HEAD'])
   }
-  return { dir, git, commit, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
+  return { dir, git, commit, cleanup: () => { rmSync(dir, { recursive: true, force: true }) } }
+}
+
+interface CardOptions {
+  readonly name?: string
+  readonly opened?: string
+  readonly evidence?: readonly string[]
 }
 
 /** 写一张已修卡；evidence 为 `## 修复证据` 起的行（undefined = 整节缺失）。 */
-function card(dir, { name = 'BUG-900-fixture.md', opened = OPENED, evidence } = {}) {
+function card(dir: string, { name = 'BUG-900-fixture.md', opened = OPENED, evidence }: CardOptions = {}): void {
   const lines = ['---', 'status: 已修', 'severity: P2', `opened: ${opened}`, '---', '', '# BUG-900：fixture', '']
   if (evidence !== undefined) lines.push(...evidence, '')
   mkdirSync(join(dir, '_backlog/_archive/fixed_bugs'), { recursive: true })
@@ -48,7 +61,12 @@ function card(dir, { name = 'BUG-900-fixture.md', opened = OPENED, evidence } = 
 }
 
 const CMD = '`pnpm test tests/demo.spec.ts`'
-const evidence = (sha, surface = 'packages/demo/a.ts', red = `- 红：拆掉守卫 → ${CMD} 红`, green = `- 绿：接回守卫 → ${CMD} 绿`) => [
+const evidence = (
+  sha: string,
+  surface = 'packages/demo/a.ts',
+  red = `- 红：拆掉守卫 → ${CMD} 红`,
+  green = `- 绿：接回守卫 → ${CMD} 绿`,
+): string[] => [
   '## 修复证据', '',
   `- 改动面：\`${surface}\``,
   red,
@@ -56,10 +74,10 @@ const evidence = (sha, surface = 'packages/demo/a.ts', red = `- 红：拆掉守�
   `- 提交：commit ${sha}`,
 ]
 
-function gate(dir) {
-  const problems = []
-  let okLine
-  run({ root: dir, ok: line => { okLine = line }, fail: (_name, detail) => problems.push(detail) })
+function gate(dir: string): { readonly problems: string[]; readonly okLine: string } {
+  const problems: string[] = []
+  let okLine = ''
+  run({ root: dir, ok: (line: string) => { okLine = line }, fail: (_name: string, detail: string) => problems.push(detail) })
   return { problems, okLine }
 }
 
@@ -165,7 +183,9 @@ test('红/绿没有同一条命令 → 红（红→绿必须同一条命令复�
   const { dir, commit, cleanup } = repo()
   try {
     const sha = commit('packages/demo/a.ts', 'export const a = 1\n', 'feat: a')
-    card(dir, { evidence: evidence(sha, 'packages/demo/a.ts', '- 红：拆守卫 → `pnpm test tests/a.spec.ts` 红', '- 绿：接回 → `pnpm test tests/b.spec.ts` 绿') })
+    card(dir, {
+      evidence: evidence(sha, 'packages/demo/a.ts', '- 红：拆守卫 → `pnpm test tests/a.spec.ts` 红', '- 绿：接回 → `pnpm test tests/b.spec.ts` 绿'),
+    })
     assert.match(gate(dir).problems.join(), /红\/绿没有同一条命令/)
   } finally { cleanup() }
 })
@@ -225,7 +245,7 @@ test('合法命令形态不误伤：pnpm run / --filter / node --import（BUG-17
     ]
     forms.forEach((command, index) => {
       card(dir, {
-        name: `BUG-90${index + 1}-fixture.md`,
+        name: `BUG-90${String(index + 1)}-fixture.md`,
         evidence: evidence(sha, 'packages/demo/a.ts', `- 红：拆守卫 → ${command} 红`, `- 绿：接回守卫 → ${command} 绿`),
       })
     })
@@ -240,7 +260,7 @@ test('空操作命令不算证据：sh -c / node 配置 / git（BUG-182）', () 
     const forms = ['sh -c true', 'node package.json', 'git status']
     forms.forEach((command, index) => {
       card(dir, {
-        name: `BUG-91${index + 1}-fixture.md`,
+        name: `BUG-91${String(index + 1)}-fixture.md`,
         evidence: evidence(sha, 'packages/demo/a.ts', `- 红：拆守卫 → \`${command}\` 红`, `- 绿：接回守卫 → \`${command}\` 绿`),
       })
     })
@@ -269,7 +289,7 @@ test('BOM + CRLF 不影响证据节定位', () => {
     card(dir, { evidence: evidence(sha) })
     const path = join(dir, '_backlog/_archive/fixed_bugs/BUG-900-fixture.md')
     const text = readFileSync(path, 'utf8')
-    writeFileSync(path, '\uFEFF' + text.replace(/\n/g, '\r\n'))
+    writeFileSync(path, `\uFEFF${text.replace(/\n/g, '\r\n')}`)
     assert.deepEqual(gate(dir).problems, [])
   } finally { cleanup() }
 })
@@ -336,5 +356,28 @@ test('7 位短 SHA 命中批量祖先索引；merge 提交空 log 文件列表�
     const res = gate(dir)
     assert.deepEqual(res.problems, [])
     assert.match(res.okLine, /fix-evidence ×2/)
+  } finally { cleanup() }
+})
+
+test('已迁扩展名的历史脚本：脚本在提交 sha 时存在、HEAD 已迁 .ts → 绿；提交与 HEAD 均不存在 → 红', () => {
+  const { dir, git, commit, cleanup } = repo()
+  try {
+    const sha = commit('tests/checks/old-check.test.mjs', '// check at sha\n', 'feat: add old check')
+    git(['mv', 'tests/checks/old-check.test.mjs', 'tests/checks/old-check.test.ts'])
+    git(['commit', '-q', '-m', 'refactor: migrate old check to ts'])
+
+    const historicalCmd = '`node tests/checks/old-check.test.mjs`'
+    card(dir, {
+      name: 'BUG-930-historical.md',
+      evidence: evidence(sha, 'tests/checks/old-check.test.mjs', `- 红：拆守卫 → ${historicalCmd} 红`, `- 绿：接回 → ${historicalCmd} 绿`),
+    })
+    assert.deepEqual(gate(dir).problems, [])
+
+    const missingCmd = '`node tests/demo/never-existed.mjs`'
+    card(dir, {
+      name: 'BUG-931-missing.md',
+      evidence: evidence(sha, 'tests/checks/old-check.test.mjs', `- 红：拆守卫 → ${missingCmd} 红`, `- 绿：接回 → ${missingCmd} 绿`),
+    })
+    assert.match(gate(dir).problems.join(), /node 目标不存在：tests\/demo\/never-existed\.mjs/)
   } finally { cleanup() }
 })

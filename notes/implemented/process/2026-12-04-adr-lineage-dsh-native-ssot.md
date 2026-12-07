@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `notes/rejected/AGENTS.md`
-> Pin: `tests/checks/adr-lookup-consistency.test.mjs`
+> Pin: `tests/checks/adr-lookup-consistency.test.ts`
 > Supersedes: 无
 
 > （2026-12-04）；关联问题卡 = [`2026-12-04-adr-lineage-dsh-native-ssot.md`](../../../_backlog/_archive/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md)；研究依据 = [`adr-lineage-and-disclosure`](../../../_backlog/_archive/research/adr-lineage-and-disclosure/README.md)；现行载体 = [`docs/AGENTS.md`](../../../docs/AGENTS.md)、[`notes/AGENTS.md`](../../../notes/AGENTS.md)、[`notes/rejected/AGENTS.md`](../../rejected/AGENTS.md)。
@@ -43,7 +43,7 @@ Status: implemented
 
 - **新建平行分域 ADR 目录 + Note 文件内 `Domain:` 头 + 生成式 `INDEX.md`**：正面违背 `vendor/dsh` 既定 no-index / 路径双轴裁决与本仓 SSOT，会在合同层与 `notes/` 间造出第三本高同步税账本、击穿 `doc-taxonomy` 顶层与深度约束。已单独落盘为否决护栏 [parallel-adr-dir-and-generated-note-index](../../rejected/process/2026-10-04-parallel-adr-dir-and-generated-note-index.md)。
 - **保留单页 6 域决策台账**：本轮初次落地时出于保守兼容考量暂留，但后续复审证实活区锚点仅 18 处且单调膨胀违背 one home per fact，已于同日由 [retire-decision-ledger-one-home](../simplification/2026-12-04-retire-decision-ledger-one-home.md) 彻底退役。
-- **为 `.rgignore` / `rejected/` 入链新建独立门禁文件**：会逼近或突破 `gate-wiring` 的 `MAX_GATES` 棘轮且分散职责；将规则分别并入既有 owner 门禁（`gitignore-shape`、`notes-supersession`、`backlog-liveness`），找法防回归由 `tests/checks/adr-lookup-consistency.test.mjs` 承接。
+- **为 `.rgignore` / `rejected/` 入链新建独立门禁文件**：会逼近或突破 `gate-wiring` 的 `MAX_GATES` 棘轮且分散职责；将规则分别并入既有 owner 门禁（`gitignore-shape`、`notes-supersession`、`backlog-liveness`），找法防回归由 `tests/checks/adr-lookup-consistency.test.ts` 承接。
 - **把已交付移除型 Note（如 `session-search-unmounted`、`no-shell-product-surface`）搬进 `notes/rejected/`**：它们改变了生产代码/配置且拥有活 `Owns`/`Pin` 守卫，正宗归宿仍是 `notes/implemented/`（挂回对应合同页即可被发现）。
 
 ## 后果
@@ -54,9 +54,9 @@ Status: implemented
 
 ## 验证
 
-- **`.rgignore` 屏蔽与守卫**：`checks/gates/gitignore-shape.mjs` + `tests/checks/gates-negative.test.mjs`；红形态 = 删 `.rgignore`、删 `/notes/archived/` 行或加 `!/notes/archived/` 取消屏蔽时 `gitignore-shape` 报红。
-- **活跃 `rejected/` 活 `docs/` 入链闭环**：`checks/gates/notes-supersession.mjs` + `tests/checks/notes-supersession.test.mjs` + `tests/checks/gate-mutation.test.mjs` + `tests/tools/notes-audit.spec.ts`；红形态 = 活跃 `rejected/` 仅自身/其它 Note/`_backlog/` 或行内反引号假链接入链时 `notes-supersession` 报 `孤儿 rejected Note`，删除 `rejected/` 而活合同未摘链时 `md-links` 报断链。
-- **`pnpm notes:for` / `notes:audit` CLI 行为**：`tests/checks/notes-audit-cli.test.mjs`；红形态 = 默认混入 `archived/`、漏扫 `rejected/`、`Owns` 未置顶、合同出链未反查、目录查询漏 `rejected`、广域目录噪音误命中或 `--for "/"` 退化命中时 CLI 单测失败。
-- **全仓 ADR 找法与脆弱 Note 脱敏守卫**：`tests/checks/adr-lookup-consistency.test.mjs`；红形态 = 删去任一核心入口 `pnpm notes:for` / `notes/rejected/` / `.rgignore` 指针或核心 Note 脱离活文档时测试失败。
-- **归档卡 `去向=rejected` 前向校验**：`checks/lib/backlog-liveness.mjs` + `tests/tools/backlog-liveness.spec.ts` + `tests/checks/gate-mutation.test.mjs`；红形态 = `opened ≥ 2026-12-04` 的归档卡声明 `去向=rejected` 但无链/自链/错目录/目标不存在时 `backlog-liveness` 判红，生效日前历史卡豁免。
+- **`.rgignore` 屏蔽与守卫**：`checks/gates/gitignore-shape.mjs` + `tests/checks/gates-negative.test.ts`；红形态 = 删 `.rgignore`、删 `/notes/archived/` 行或加 `!/notes/archived/` 取消屏蔽时 `gitignore-shape` 报红。
+- **活跃 `rejected/` 活 `docs/` 入链闭环**：`checks/gates/notes-supersession.mjs` + `tests/checks/notes-supersession.test.ts` + `tests/checks/gate-mutation.test.ts` + `tests/tools/notes-audit.spec.ts`；红形态 = 活跃 `rejected/` 仅自身/其它 Note/`_backlog/` 或行内反引号假链接入链时 `notes-supersession` 报 `孤儿 rejected Note`，删除 `rejected/` 而活合同未摘链时 `md-links` 报断链。
+- **`pnpm notes:for` / `notes:audit` CLI 行为**：`tests/checks/notes-audit-cli.test.ts`；红形态 = 默认混入 `archived/`、漏扫 `rejected/`、`Owns` 未置顶、合同出链未反查、目录查询漏 `rejected`、广域目录噪音误命中或 `--for "/"` 退化命中时 CLI 单测失败。
+- **全仓 ADR 找法与脆弱 Note 脱敏守卫**：`tests/checks/adr-lookup-consistency.test.ts`；红形态 = 删去任一核心入口 `pnpm notes:for` / `notes/rejected/` / `.rgignore` 指针或核心 Note 脱离活文档时测试失败。
+- **归档卡 `去向=rejected` 前向校验**：`checks/lib/backlog-liveness.mjs` + `tests/tools/backlog-liveness.spec.ts` + `tests/checks/gate-mutation.test.ts`；红形态 = `opened ≥ 2026-12-04` 的归档卡声明 `去向=rejected` 但无链/自链/错目录/目标不存在时 `backlog-liveness` 判红，生效日前历史卡豁免。
 - **全仓综合门禁与测试**：`pnpm verify` + `pnpm test:checks` + `pnpm test` + `pnpm typecheck` + `pnpm lint` + `pnpm dup`（严守 `vendor/dsh/` 零改动与 `gate-wiring` 门禁总数封顶）。

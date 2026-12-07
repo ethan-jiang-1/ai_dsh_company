@@ -5,6 +5,7 @@
  * 3) 经 `conversation.chat.turnTail` 以对齐 `ui-deliverables` / `ui-schedule` 的 R16 + 40px R10 图标瓦片美学呈现；无实质产出的回合静默返回 `null`。
  */
 import type { ReactNode } from 'react'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
@@ -13,6 +14,7 @@ import type {
   TurnLocation,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import { asOptional } from '../../lib/shared/guards.ts'
 import { ROLE_COPY } from '../../lib/shared/role-copy.ts'
 import {
   COMPANY_DELEGATION_SPAWN_TOOLS,
@@ -176,7 +178,7 @@ export function hasNativeTurnDeliverables(turn: TurnLocation): boolean {
   if (typeof getData !== 'function') return false
   const deliverables: unknown = Reflect.apply(getData, turn.data, ['deliverables'])
   if (typeof deliverables !== 'object' || deliverables === null) return false
-  const presented = Reflect.get(deliverables, 'presented')
+  const presented: unknown = Reflect.get(deliverables, 'presented')
   if (Array.isArray(presented) && presented.length > 0) return true
   const changes: unknown = Reflect.get(deliverables, 'changes')
   return typeof changes === 'object' && changes !== null && typeof Reflect.get(changes, 'seq') === 'number'
@@ -188,6 +190,18 @@ function noopTurnSessions<S>(sel: (state: {
   return sel({ projectionsBySession: {} })
 }
 
+function presetFromTurnSessions(
+  s: {
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentPreset?: unknown } } | undefined>>
+    readonly byId?: Readonly<Record<string, { readonly projectionValues?: { readonly agentPreset?: unknown } } | undefined>>
+  },
+  sessionId: SessionId | undefined,
+): unknown {
+  if (sessionId === undefined) return undefined
+  return s.projectionsBySession?.[sessionId]?.values?.agentPreset
+    ?? s.byId?.[sessionId]?.projectionValues?.agentPreset
+}
+
 /** `conversation.chat.turnTail` R16 里程碑收口卡（40px R10 图标瓦片；非公司会话与零实质产出静默返回 null）。 */
 export function CompanyTurnTailCard({
   sessionId,
@@ -197,15 +211,12 @@ export function CompanyTurnTailCard({
   openArchive,
   t,
 }: CompanyTurnTailCardProps): ReactNode {
-  const hasSessionScope = typeof useSessions === 'function' && sessionId !== undefined
+  const scopedSessionId = asOptional(sessionId)
+  const hasSessionScope = typeof useSessions === 'function' && scopedSessionId !== undefined
   const sessionHook = typeof useSessions === 'function'
     ? useSessions
     : (noopTurnSessions as unknown as NonNullable<typeof useSessions>)
-  const presetRaw = sessionHook(s => (
-    sessionId === undefined
-      ? undefined
-      : (s.projectionsBySession[sessionId]?.values.agentPreset ?? s.byId?.[sessionId]?.projectionValues?.agentPreset)
-  ))
+  const presetRaw = sessionHook(s => presetFromTurnSessions(s, scopedSessionId))
   const summary = selectCompanyTurnSummary(turn)
   if (summary === null) return null
   if (hasSessionScope && (typeof presetRaw !== 'string' || !(presetRaw in ROLE_COPY))) {

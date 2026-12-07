@@ -179,6 +179,28 @@ export function revokeLine(slug: string, role?: string): string {
     : `/cultivation revoke ${slug}`
 }
 
+function validateDraftInputs(
+  targetRole: string | undefined,
+  expectation: string,
+  work: string | undefined,
+  language: CultivationLanguage,
+): { readonly ok: true; readonly workText: string } | { readonly ok: false; readonly draft: DraftResult } {
+  const copy = cultivationCopyFor(language)
+  if (targetRole !== undefined && !(CULTIVATION_ROLES as readonly string[]).includes(targetRole)) {
+    return { ok: false, draft: { ok: false, problem: { field: 'role', message: copy.problemRoleUnknown, code: 'roleUnknown' } } }
+  }
+  const problem = expectationProblem(expectation, language)
+  if (problem !== null) return { ok: false, draft: { ok: false, problem } }
+  const workText = work?.trim() ?? ''
+  if (work !== undefined && workText === '') {
+    return { ok: false, draft: { ok: false, problem: { field: 'body', message: copy.problemWorkEmpty, code: 'workEmpty' } } }
+  }
+  if (workText.length > WORK_TEXT_LIMIT) {
+    return { ok: false, draft: { ok: false, problem: { field: 'body', message: copy.problemWorkTooLong, code: 'workTooLong' } } }
+  }
+  return { ok: true, workText }
+}
+
 /**
  * V6.5 Slice 4 · `enact <角色> [--context=…] [--work=…] <期望行为> [:: <正文>]`：
  * 单人董事长人侧一句话直立规矩给任意 6 高管（可选正文省略时 host 以期望句作正文）。
@@ -191,19 +213,9 @@ export function enactLine(
   work?: string,
   language: CultivationLanguage = 'zh',
 ): DraftResult {
-  const copy = cultivationCopyFor(language)
-  if (!(CULTIVATION_ROLES as readonly string[]).includes(targetRole)) {
-    return { ok: false, problem: { field: 'role', message: copy.problemRoleUnknown, code: 'roleUnknown' } }
-  }
-  const problem = expectationProblem(expectation, language)
-  if (problem !== null) return { ok: false, problem }
-  const workText = work?.trim() ?? ''
-  if (work !== undefined && workText === '') {
-    return { ok: false, problem: { field: 'body', message: copy.problemWorkEmpty, code: 'workEmpty' } }
-  }
-  if (workText.length > WORK_TEXT_LIMIT) {
-    return { ok: false, problem: { field: 'body', message: copy.problemWorkTooLong, code: 'workTooLong' } }
-  }
+  const check = validateDraftInputs(targetRole, expectation, work, language)
+  if (!check.ok) return check.draft
+  const { workText } = check
   const flags = [
     contextToken === undefined ? '' : `--context=${contextToken}`,
     workText === '' ? '' : `--work=${encodeURIComponent(workText)}`,
@@ -231,15 +243,9 @@ export function correctLine(
   language: CultivationLanguage = 'zh',
 ): DraftResult {
   const copy = cultivationCopyFor(language)
-  const problem = expectationProblem(expectation, language)
-  if (problem !== null) return { ok: false, problem }
-  const workText = work?.trim() ?? ''
-  if (work !== undefined && workText === '') {
-    return { ok: false, problem: { field: 'body', message: copy.problemWorkEmpty, code: 'workEmpty' } }
-  }
-  if (workText.length > WORK_TEXT_LIMIT) {
-    return { ok: false, problem: { field: 'body', message: copy.problemWorkTooLong, code: 'workTooLong' } }
-  }
+  const check = validateDraftInputs(undefined, expectation, work, language)
+  if (!check.ok) return check.draft
+  const { workText } = check
   if (body.trim() === '' && contextToken === undefined && workText === '') {
     return { ok: false, problem: { field: 'body', message: copy.problemBodyEmpty, code: 'bodyEmpty' } }
   }

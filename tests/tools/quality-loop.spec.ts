@@ -396,7 +396,9 @@ describe('verdict hash 工具与「unverified」可见性（BUG-056）', () => {
     expect(() => fixVerdictText('没有 quality-loop 头\n')).toThrow(/quality-loop 头/)
   })
 
-  // 负例留证 2026-12-04：BUG-520 —— BUG-428 卸除全部 tool-bash 后，quality-loop 与 producer 方法技能仍令调用 node verdict-hash.mjs 与跑 shell 动态证据 ⇒ 本用例红；提供无 shell 的 quality_loop_verdict_hash 工具并同步更新技能文稿后绿。BUG-520
+  // 负例留证 2026-12-04：BUG-520 —— BUG-428 卸除全部 tool-bash 后，
+  // quality-loop 与 producer 方法技能仍令调用 node verdict-hash.mjs 与跑 shell 动态证据 ⇒ 本用例红；
+  // 提供无 shell 的 quality_loop_verdict_hash 工具并同步更新技能文稿后绿。BUG-520
   it('skill / guide 不在运行时教 bash 命令或 tail | shasum，指向无 shell 工具 quality_loop_verdict_hash', () => {
     const skill = readFileSync(join(ROOT, 'packages/company-pack/presets/_shared/skills/quality-loop/SKILL.md'), 'utf8')
     expect(skill).toContain('quality_loop_verdict_hash')

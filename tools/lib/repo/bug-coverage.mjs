@@ -4,7 +4,7 @@
  * 为什么：census 数「资产有多少」，guard-red-record 查「声称守卫 BUG 的 spec 有没有红配方」，
  * 但没有人回答「181 张已修卡里，哪些根本没有具名守卫」。没有这张账，资产杠杆只能靠感觉。
  *
- * 口径（保守下界）：只在 `tests/` 下的 `*.spec.ts` / `tests/checks/*.test.mjs` 的
+ * 口径（保守下界）：只在 `tests/` 下的 `*.spec.ts(x)` / `tests/checks/*.test.ts` 的
  * `it/test/describe` 行里找 `BUG-<nnn>`。标题没写 BUG 的守卫不计入；所以「无守卫」是
  * **候选缺口**，不是「一定没测」。报告只做账，不自动判红。
  */
@@ -47,7 +47,7 @@ function testFiles(root) {
       if (entry.name === 'node_modules' || entry.name === 'fixtures') continue
       const path = join(dir, entry.name)
       if (entry.isDirectory()) { walk(path); continue }
-      if (entry.name.endsWith('.spec.ts') || entry.name.endsWith('.test.mjs')) out.push(path)
+      if (/\.spec\.tsx?$/.test(entry.name) || entry.name.endsWith('.test.ts')) out.push(path)
     }
   }
   walk(join(root, 'tests'))

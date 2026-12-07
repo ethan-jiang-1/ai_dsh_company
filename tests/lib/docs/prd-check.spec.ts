@@ -11,7 +11,8 @@
 // 负例留证 2026-11-14：去掉注释掩码 → 注释 JSON 用例红（BUG-173）
 // 负例留证 2026-11-14：还原整篇 json 正则 → 示例围栏被当账本例红（BUG-176）
 // 负例留证 2026-11-14：去掉跨行 code span 状态 → 跨行标题用例红（BUG-181）
-// 负例留证 2026-12-04：BUG-495/506 —— parsePrdSlices 改回 `/^-+$/`、readRequirementFields 遇空行 break、或 parsePrdDocument 漏传 tr ⇒ 对齐分隔行/空行 AC/英文双语用例红；修复后绿。
+// 负例留证 2026-12-04：BUG-495/506 —— parsePrdSlices 改回 `/^-+$/`、readRequirementFields 遇空行 break、
+// 或 parsePrdDocument 漏传 tr ⇒ 对齐分隔行/空行 AC/英文双语用例红；修复后绿。
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -98,7 +99,6 @@ const legacyPrd = (overrides = {}) => JSON.stringify({
     requirements: [{
       id: 'REQ-001', title: '导入银行流水', type: 'functional', priority: 'P0', status: 'draft',
       source: ['MR-001'], slice: 'S1', userStory: '作为财务，我要导入流水，以便自动对账',
-      // oxlint-disable-next-line unicorn/no-thenable -- AC 的给定字段名（Given/When/Then），模板与 /prd check 同源
       acceptance: [{ id: 'AC-001-1', given: '有流水文件', when: '导入', then: '生成对账草稿' }],
       dependsOn: [], verification: 'test', openQuestions: [], changeLog: [],
     }],
@@ -177,11 +177,12 @@ describe('validateProductDocs（headings PRD）', () => {
   })
 
   it('MRD 机会缺证据 / 非法 confidence → 红', () => {
-    const m = JSON.parse(mrd())
-    m.mrd.opportunities[0].evidence = []
+    interface MrdShape { mrd: { opportunities: Array<{ evidence: unknown[]; confidence: string }> } }
+    const m = JSON.parse(mrd()) as MrdShape
+    m.mrd.opportunities[0]!.evidence = []
     expect(validateProductDocs(mrdDoc(JSON.stringify(m)), prd()).errors.join()).toContain('evidence')
-    const c = JSON.parse(mrd())
-    c.mrd.opportunities[0].confidence = 'medium-low'
+    const c = JSON.parse(mrd()) as MrdShape
+    c.mrd.opportunities[0]!.confidence = 'medium-low'
     expect(validateProductDocs(mrdDoc(JSON.stringify(c)), prd()).errors.join()).toContain('confidence')
   })
 })
@@ -194,11 +195,12 @@ describe('旧形状兼容（json-ledger，只读）', () => {
   })
 
   it('旧 PRD 的错误照旧报（枚举/断链不因迁移静默）', () => {
-    const bad = JSON.parse(legacyPrd())
-    bad.prd.requirements[0].verification = 'demonstration'
+    interface LegacyPrdShape { prd: { requirements: Array<{ verification: string; source: string[] }> } }
+    const bad = JSON.parse(legacyPrd()) as LegacyPrdShape
+    bad.prd.requirements[0]!.verification = 'demonstration'
     expect(validateProductDocs(mrdDoc(mrd()), legacyDoc(JSON.stringify(bad))).errors.join()).toContain('verification 必须是 test|demo|review')
-    const dangling = JSON.parse(legacyPrd())
-    dangling.prd.requirements[0].source = ['MR-999']
+    const dangling = JSON.parse(legacyPrd()) as LegacyPrdShape
+    dangling.prd.requirements[0]!.source = ['MR-999']
     expect(validateProductDocs(mrdDoc(mrd()), legacyDoc(JSON.stringify(dangling))).errors.join()).toContain('不存在的 MR')
   })
 })
@@ -221,7 +223,8 @@ describe('随包模板与校验器同源', () => {
 
 describe('来源 MR 的判词边界', () => {
   it('no-go 不得进 PRD；defer 不得进 P0；defer 进 P2 可过', () => {
-    const base = JSON.parse(mrd()).mrd.opportunities[0]
+    const parsedMrd = JSON.parse(mrd()) as { mrd: { opportunities: Array<Record<string, unknown>> } }
+    const base = parsedMrd.mrd.opportunities[0]!
     const noGo = mrd({ opportunities: [{ ...base, recommendation: 'no-go' }] })
     expect(validateProductDocs(mrdDoc(noGo), prd()).errors.join()).toContain('no-go')
     const defer = mrd({ opportunities: [{ ...base, recommendation: 'defer' }] })

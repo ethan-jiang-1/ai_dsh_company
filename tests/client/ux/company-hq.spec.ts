@@ -2,16 +2,22 @@
 /** Wave S3 全局总部 (`main` 面板 + `sidebar.panellist` + 内嵌培养会话) 单测。 */
 // 负例留证 2026-11-26：en 字典混入 CJK ⇒ company-hq.spec.ts BUG-308 用例红；清除后绿。BUG-308
 // 负例留证 2026-11-26：去掉 company-hq.tsx catch 后 `if (cancelled) return` 守卫 ⇒ BUG-348 用例红（卸载后清 storage key 并建孤儿会话）；还原后绿。BUG-348
-// 负例留证 2026-11-27：把 CompanyHqPage 改回 `primarySession = sessionList[0]` 且不追踪 knownCultivationIds ⇒ BUG-384 用例红（create 被调用 6 次陷入循环）；还原后绿。BUG-384
+// 负例留证 2026-11-27：把 CompanyHqPage 改回 `primarySession = sessionList[0]` 且不追踪 knownCultivationIds ⇒ BUG-384 用例红（create 被调用 6 次陷入循环）；
+// 还原后绿。BUG-384
 // 负例留证 2026-11-27：去掉 HqCultivationWorkshop / CultivationBoard 的 `language` 同步 ⇒ BUG-385 用例红（en 界面仍渲染「我的分身」）；还原后绿。BUG-385
 // 负例留证 2026-11-27：HQ 台账与策略恢复传 `floatTab: noopFloat` 且 PanelFrame 忽略 floatTab 可选性 ⇒ BUG-391 用例红（HQ 内嵌卡片仍出现「浮出」死按钮）；还原后绿。BUG-391
-// 负例留证 2026-11-27：HqCultivationConversationSlot 传 `hero: true`、或去掉 HqCultivationWorkshop 的 `retryNonce`/`mainSessionId` 复位及 HQ 总览 `pageHistory` 合并 ⇒ BUG-393 用例红；还原后绿。BUG-393
+// 负例留证 2026-11-27：HqCultivationConversationSlot 传 `hero: true`、
+// 或去掉 HqCultivationWorkshop 的 `retryNonce`/`mainSessionId` 复位及 HQ 总览 `pageHistory` 合并 ⇒ BUG-393 用例红；还原后绿。BUG-393
 // 负例留证 2026-11-27：openCultivation 仅弹 toast 不入 composeIntentStore ⇒ HQ 培养表单不自动展开也无来源背景预填（BUG-398）；接通后绿。BUG-398
 // 负例留证 2026-11-27：CultivationCompose 缺少 intentScope 区分 HQ 与侧栏实例且 deliverables-archive 未归一 ⇒ 侧栏表单先消费并误吞 HQ 意图或归档路径拒收（BUG-399）；还原后绿。BUG-399
-// 负例留证 2026-11-27：CompanyHqPage 的 SegmentedControl 缺配对 id="company-hq-segments-<sec>-panel" role="tabpanel" ⇒ 4 个分段标签全产悬空 aria-controls（BUG-403）；接入 SegmentedTabPanels 后绿。BUG-403
-// 负例留证 2026-11-28：CompanyHqPage 渲染 DeliverablesTab / LedgerTab 时漏传 useProjection ⇒ companySessionPulse 递增后 readCatalog / readLedger 均停留在 1 次不重读（BUG-409）；透传 primarySession 投影后绿。BUG-409
-// 负例留证 2026-11-28：CompanyHqPage 会话列表直接消费 displayTitle 且仅对 blank=true 滤目录名 ⇒ 冷启动非空白未命名会话露出 company-workspace 目录名（BUG-410）；改按上游 title 口径过滤目录名/ID 兜底后绿。BUG-410
-// 负例留证 2026-12-04：CompanyHqPage sessionSummaryList 未过滤 standard 非公司预设且 HqCultivationWorkshop 把 standard 当可创建目标 ⇒ 普通会话混入 HQ 正式事项或拿 standard 建培养会话，BUG-446 用例红；加 isRoleId 守卫后绿。BUG-446
+// 负例留证 2026-11-27：CompanyHqPage 的 SegmentedControl 缺配对 id="company-hq-segments-<sec>-panel" role="tabpanel" ⇒ 4 个分段标签全产悬空
+// aria-controls（BUG-403）；接入 SegmentedTabPanels 后绿。BUG-403
+// 负例留证 2026-11-28：CompanyHqPage 渲染 DeliverablesTab / LedgerTab 时漏传 useProjection ⇒ companySessionPulse 递增后 readCatalog / readLedger
+// 均停留在 1 次不重读（BUG-409）；透传 primarySession 投影后绿。BUG-409
+// 负例留证 2026-11-28：CompanyHqPage 会话列表直接消费 displayTitle 且仅对 blank=true 滤目录名 ⇒ 冷启动非空白未命名会话露出 company-workspace 目录名（BUG-410）；
+// 改按上游 title 口径过滤目录名/ID 兜底后绿。BUG-410
+// 负例留证 2026-12-04：CompanyHqPage sessionSummaryList 未过滤 standard 非公司预设且 HqCultivationWorkshop 把 standard 当可创建目标 ⇒ 普通会话混入 HQ 正式事项或拿
+// standard 建培养会话，BUG-446 用例红；加 isRoleId 守卫后绿。BUG-446
 // 负例留证 2026-12-04：HQ 行内「进入会话」按钮缺区分 aria-label 且 hiddenCasual=1 用复数 ⇒ BUG-447 用例红；补齐单数键与 aria-label 后绿。BUG-447
 import { act, createElement, useEffect, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -73,8 +79,25 @@ type HqLooseKeys =
 type HqPageTestInput = { [K in keyof HqPageProps]?: K extends HqLooseKeys ? unknown : HqPageProps[K] }
 const hqIconProps = (p: Partial<HqIconProps>): HqIconProps => p as HqIconProps
 const hqPageProps = (p: HqPageTestInput): HqPageProps => p as HqPageProps
-const hqSlotProps = (p: { readonly sessionId?: string; readonly useSession?: unknown; readonly useSessions?: unknown; readonly useConversation?: unknown; readonly renderFactorySlot: unknown }): HqSlotProps => p as unknown as HqSlotProps
+const hqSlotProps = (p: {
+  readonly sessionId?: string
+  readonly useSession?: unknown
+  readonly useSessions?: unknown
+  readonly useConversation?: unknown
+  readonly renderFactorySlot: unknown
+}): HqSlotProps => p as unknown as HqSlotProps
 const passthroughSessionProvider = (({ children }: { children?: ReactNode }) => children) as unknown as HqPageProps['SessionProvider']
+const emptyCultivationFiles = () => ({
+  listJournal: vi.fn(async () => []),
+  readHead: vi.fn(async () => null),
+  listRecords: vi.fn(async () => ({ ok: true as const, names: [] })),
+  readRecord: vi.fn(async () => null),
+})
+const emptyContextSources = () => ({
+  listSessions: () => ({ ok: true as const, value: [] }),
+  listDeliverables: async () => ({ ok: true as const, value: [] }),
+  readPreview: async () => ({ ok: true as const }),
+})
 
 beforeEach(() => {
   localStorage.clear()
@@ -319,7 +342,11 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
   })
 
   it('HqCultivationConversationSlot renders conversation.content with variant embedded', () => {
-    const renderFactorySlot = vi.fn((_slot: string, _opts: unknown, config?: { slots?: { views?: (props: { renderSlot: (n: string, args: unknown) => ReactNode }) => ReactNode } }) => {
+    const renderFactorySlot = vi.fn((
+      _slot: string,
+      _opts: unknown,
+      config?: { slots?: { views?: (props: { renderSlot: (n: string, args: unknown) => ReactNode }) => ReactNode } },
+    ) => {
       const inner = config?.slots?.views?.({
         renderSlot: (name: string, args: unknown) => createElement('span', { 'data-inner-view': `${name}:${JSON.stringify(args)}` }),
       })
@@ -330,36 +357,46 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const root = createRoot(host)
     act(() => {
       root.render(createElement(HqCultivationConversationSlot, hqSlotProps({
-        sessionId: 'cult-1' as SessionId,
-        useSession: (sel: (v: { blank: boolean; awaitingFirstTurn: boolean; running: boolean; promptAttempted: boolean; openState: string; subagent?: { address: { mode: string }; parentAvailable?: boolean } }) => unknown) =>
+        sessionId: 'cult-1',
+        useSession: (sel: (v: {
+          blank: boolean
+          awaitingFirstTurn: boolean
+          running: boolean
+          promptAttempted: boolean
+          openState: string
+          subagent?: { address: { mode: string }; parentAvailable?: boolean }
+        }) => unknown) =>
           sel({ blank: true, awaitingFirstTurn: false, running: false, promptAttempted: false, openState: 'open' }),
         useConversation: (sel: (v: { activeTargets: Set<string> }) => unknown) => sel({ activeTargets: new Set() }),
         useSessions: (sel: (v: { byId: Record<string, { blank: boolean }> }) => unknown) => sel({ byId: { 'cult-1': { blank: true } } }),
         renderFactorySlot,
       })))
     })
-    expect(renderFactorySlot).toHaveBeenCalledWith(
-      'conversation.content',
-      { variant: 'embedded', phase: 'active', hero: false },
-      expect.objectContaining({ slots: expect.any(Object) }),
-    )
+    expect(renderFactorySlot).toHaveBeenCalled()
+    expect(renderFactorySlot.mock.calls.at(-1)?.[0]).toBe('conversation.content')
+    expect(renderFactorySlot.mock.calls.at(-1)?.[1]).toEqual({ variant: 'embedded', phase: 'active', hero: false })
+    expect(typeof (renderFactorySlot.mock.calls.at(-1)?.[2] as { readonly slots?: unknown } | undefined)?.slots).toBe('object')
     expect(host.querySelector('[data-inner-view*="conversation.session"]')).not.toBeNull()
 
     act(() => {
       root.render(createElement(HqCultivationConversationSlot, hqSlotProps({
-        sessionId: 'cult-1' as SessionId,
-        useSession: (sel: (v: { blank: boolean; awaitingFirstTurn: boolean; running: boolean; promptAttempted: boolean; openState: string }) => unknown) =>
+        sessionId: 'cult-1',
+        useSession: (sel: (v: {
+          blank: boolean
+          awaitingFirstTurn: boolean
+          running: boolean
+          promptAttempted: boolean
+          openState: string
+        }) => unknown) =>
           sel({ blank: true, awaitingFirstTurn: true, running: true, promptAttempted: true, openState: 'loading' }),
         useConversation: (sel: (v: { activeTargets: Set<string> }) => unknown) => sel({ activeTargets: new Set(['t1']) }),
         useSessions: (sel: (v: { byId: Record<string, { blank: boolean }> }) => unknown) => sel({ byId: { 'cult-1': { blank: false } } }),
         renderFactorySlot,
       })))
     })
-    expect(renderFactorySlot).toHaveBeenLastCalledWith(
-      'conversation.content',
-      { variant: 'embedded', phase: 'active', hero: false },
-      expect.objectContaining({ slots: expect.any(Object) }),
-    )
+    expect(renderFactorySlot.mock.calls.at(-1)?.[0]).toBe('conversation.content')
+    expect(renderFactorySlot.mock.calls.at(-1)?.[1]).toEqual({ variant: 'embedded', phase: 'active', hero: false })
+    expect(typeof (renderFactorySlot.mock.calls.at(-1)?.[2] as { readonly slots?: unknown } | undefined)?.slots).toBe('object')
     act(() => { root.unmount() })
     host.remove()
   })
@@ -410,12 +447,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
             hooks: { hqSection: { getSnapshot(): string }; cultivationRole: { getSnapshot(): string | null } }
             selectSection: (section: string) => void
             selectCultivationRole: (role: string | null) => void
+            clearHqFocus: () => void
             returnToChat: () => void
             openSession: (sessionId: SessionId) => void
             startRoleSession: (role: string, workspaceId?: string) => void
             startStarterMotion: (role: string, prompt: string, options?: { readonly force?: boolean }) => 'started' | 'draft-blocked' | 'no-workspace'
             openMotion: (sessionId: SessionId, slug: string) => void
             openFinal: (sessionId: SessionId, path: string) => void
+            openWorkspaceFile: (sessionId: SessionId, path: string) => void
             pageHistory?: unknown
             openRoleProfile: (role: string, sessionId?: SessionId) => void
           }
@@ -435,10 +474,10 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
 
           // BUG-567：主视图会话有未发送草稿时，starter 必须返回 draft-blocked 而不是覆盖；force 才越过草稿守卫。
-          const sDraft = await harness.sessions.add({ id: 's-draft' as SessionId })
+          const sDraft = await harness.sessions.add({ id: 's-draft' })
           const draftRef = harness.sessions.retain('s-draft' as SessionId)
           // retain 会重写 retainedBy，故 mainView 必须在 retain 之后设置。
-          await harness.sessions.list.update((draft) => {
+          harness.sessions.list.update((draft) => {
             for (const [id, row] of Object.entries(draft.byId)) {
               if (row !== undefined) draft.byId[id as SessionId] = { ...row, retainedBy: {} }
             }
@@ -450,7 +489,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
               for: () => ({ state: { getSnapshot: () => ({ draft: 'DRAFT-HQ-KEEP-9f2' }) } }),
             },
           } as never)
-          const draftBinding = harness.sessions.binding('s-draft' as SessionId)
+          const draftBinding = harness.sessions.binding('s-draft')
           expect(draftBinding).toBeDefined()
           const conv = draftBinding?.ctx.get('conversation') as { input: { for: (ctx: unknown) => { state: { getSnapshot: () => { draft: string } } } } } | undefined
           expect(conv).toBeDefined()
@@ -479,8 +518,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
           // Exercise delayed sidebarRight.mounted subscription path (BUG-393)
           // BUG-547/565：openRoleProfile 现在优先消费 HQ 显式下发的 primarySession；零会话会引导而不关 HQ。
-          const sOther = await harness.sessions.add({ id: 's-other' as SessionId })
-          const sMain = await harness.sessions.add({ id: 's-open' as SessionId })
+          const sOther = await harness.sessions.add({ id: 's-other' })
+          const sMain = await harness.sessions.add({ id: 's-open' })
           act(() => {
             harness.sessions.list.update((draft) => {
               const other = draft.byId[sOther]
@@ -495,10 +534,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           expect(openResource).toHaveBeenCalledTimes(1)
           // BUG-547：HQ 显式主会话必须进入资源地址，不能回落到 mainView 或右栏宿主。
           expect(openResource).toHaveBeenCalledWith(expect.stringContaining('?session=s-open'))
+          injected.clearHqFocus()
           injected.openRoleProfile('ceo', sMain)
           injected.openMotion(sMain, 'm1')
           injected.openFinal(sMain, 'kb/a.md')
-          expect(openResource).toHaveBeenCalledTimes(4)
+          injected.openWorkspaceFile(sMain, 'kb/policy-lines.md')
+          expect(openResource).toHaveBeenCalledTimes(5)
 
           await mounted.dispose()
           expect(harness.slots.entries('sidebar.panellist')).toHaveLength(0)
@@ -543,6 +584,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       const injected = harness.slotEntries('main')[0]?.inject?.() as {
         openRoleProfile: (role: string) => void
         startRoleSession: (role: string) => void
+        openFinal: (s: SessionId, path: string) => void
       }
       // TestWorkspaces 默认 items = [] 且会话表为空：两条入口都必须被守卫拦在 HQ 内。
       injected.openRoleProfile('vp-eng')
@@ -553,6 +595,18 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       expect(selectPanel).not.toHaveBeenCalled()
       expect(startSession).not.toHaveBeenCalled()
       expect(toastSource.store.getSnapshot()?.text).toBe(zh['toast.roleSessionNeedWorkspace'])
+      openResource.mockImplementationOnce(() => { throw 'string-open-failure' })
+      injected.openFinal('s-any' as SessionId, '.dsh-company/deliverables/m/final.md')
+      expect(toastSource.store.getSnapshot()?.text).toContain('string-open-failure')
+      const origGet = (harness.ctx as { get?: unknown }).get
+      Object.defineProperty(harness.ctx, 'get', { value: undefined, configurable: true })
+      const plainInject = harness.slotEntries('main')[0]?.inject?.() as {
+        openFinal?: (s: SessionId, p: string) => void
+        startRoleSession?: (role: string) => void
+      }
+      plainInject?.startRoleSession?.('cfo')
+      Object.defineProperty(harness.ctx, 'get', { value: origGet, configurable: true })
+      expect(typeof plainInject?.openFinal).toBe('function')
       await mounted.dispose()
     } finally {
       await harness.dispose()
@@ -748,7 +802,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  // 负例留证 2026-11-27：HQ 总览会话标签与待办行恢复裸 item.id.slice(0,8) / item.kind / item.what ⇒ 露出 session- / approval / request_signoff:（BUG-390）；还原后绿。BUG-390
+  // 负例留证 2026-11-27：HQ 总览会话标签与待办行恢复裸 item.id.slice(0,8) / item.kind / item.what ⇒ 露出 session- / approval /
+  // request_signoff:（BUG-390）；还原后绿。BUG-390
   it('BUG-390：HQ 总览剥离 session- 前缀并本地化待办类别与 request_signoff', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('overview')
@@ -835,7 +890,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const startupStore = createStartupStore()
     const createFn = vi.fn()
       .mockRejectedValueOnce(new Error('boom-create-failed'))
-      .mockResolvedValueOnce('cult-new-2' as SessionId)
+      .mockResolvedValueOnce('cult-new-2')
     const retain = vi.fn((id: SessionId) => ({ id, ready: Promise.resolve({}), release: vi.fn() }))
     let storeState = {
       byId: {
@@ -953,7 +1008,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         })
       })
       const docEntry = harness.slotEntries('sidebar.right.tab.document.actions')[0]
-      const registeredCultivate = (docEntry?.inject?.() as { openCultivation?: (ctx?: { messageId?: string; filePath?: string }) => void } | undefined)?.openCultivation
+      const registeredCultivate = (
+        docEntry?.inject?.() as { openCultivation?: (ctx?: { messageId?: string; filePath?: string }) => void } | undefined
+      )?.openCultivation
 
       registeredCultivate?.({ filePath: '/ws/.dsh-company/deliverables/2026-11-27-demo/final.md' })
       expect(hqStore.store.getSnapshot()).toBe('cultivation')
@@ -982,7 +1039,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: async () => ({ ok: true as const, text: '' }),
           readCatalog: async () => ({ ok: true as const, text: '' }),
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
@@ -1002,9 +1059,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
 
       // BUG-398 盲审阻断补测：绝对路径归一成安全工作区相对路径，填期望后点提交可通过 encodeContextToken 并落盘命令行
       const expectationInput = host.querySelector('input') as HTMLInputElement
-      const nativeInputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
       await act(async () => {
-        nativeInputSetter.call(expectationInput, '交付前补充验收成本清单')
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set?.call(expectationInput, '交付前补充验收成本清单')
         expectationInput.dispatchEvent(new Event('input', { bubbles: true }))
       })
       const submitBtn = [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === CULTIVATION_COPY.submit)!
@@ -1125,12 +1181,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
           sel({ byId: {}, projectionsBySession: {} }),
         sessions: { retain: vi.fn(), create: vi.fn() },
-        cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+        cultivationFiles: emptyCultivationFiles(),
         cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
         followEvents: async function* () {},
         readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
         readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
-        contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+        contextSources: vi.fn(emptyContextSources),
         openContext: vi.fn(async () => ({ ok: true as const })),
         openFinal: vi.fn(),
         startupStore: createStartupStore(),
@@ -1179,12 +1235,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           useSessions: <S>(sel: (v: { byId: Record<string, unknown>; projectionsBySession: Record<string, unknown> }) => S) =>
             sel({ byId: {}, projectionsBySession: {} }),
           sessions: { retain: vi.fn(), create: vi.fn() },
-          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationFiles: emptyCultivationFiles(),
           cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
           followEvents: async function* () {},
           readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
           readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
-          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          contextSources: vi.fn(emptyContextSources),
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
           startupStore: createStartupStore(),
@@ -1269,12 +1325,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           openSession: vi.fn(),
           useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
           sessions: { retain: vi.fn(), create: vi.fn() },
-          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationFiles: emptyCultivationFiles(),
           cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
           followEvents: async function* () {},
           readLedger: vi.fn(async () => ({ ok: true as const, eof: true, text: '' })),
           readCatalog: vi.fn(async () => ({ ok: true as const, eof: true, text: '{"schema":1,"generatedAt":"","entries":[]}' })),
-          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          contextSources: vi.fn(emptyContextSources),
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
           startupStore,
@@ -1392,7 +1448,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
           readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
-          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          contextSources: vi.fn(emptyContextSources),
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
           startupStore,
@@ -1429,7 +1485,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await act(async () => { startRoleBtn.click() })
     expect(startRoleSession).toHaveBeenCalledWith('cfo')
 
-    // Click VP-Eng pill then reset requestedRole -> null externally (e.g. openHq('cultivation')): MUST return to viewerRole (CEO) without localRole shadowing
+    // Click VP-Eng pill then reset requestedRole -> null externally (e.g. openHq('cultivation')): MUST return to viewerRole (CEO)
+    // without localRole shadowing
     const vpEngPill = host.querySelector('[data-hq-cultivation-role="vp-eng"]') as HTMLButtonElement
     await act(async () => { vpEngPill.click() })
     await renderHq()
@@ -1457,7 +1514,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         followEvents: async function* () {},
         readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
         readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
-        contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+        contextSources: vi.fn(emptyContextSources),
         openContext: vi.fn(async () => ({ ok: true as const })),
         openFinal: vi.fn(),
         startupStore,
@@ -1515,12 +1572,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           openSession: vi.fn(),
           useSessions: <S>(sel: (v: typeof storeState) => S) => sel(storeState),
           sessions: { retain: vi.fn(), create: vi.fn() },
-          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationFiles: emptyCultivationFiles(),
           cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
           followEvents: async function* () {},
           readLedger,
           readCatalog,
-          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          contextSources: vi.fn(emptyContextSources),
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
           startupStore,
@@ -1574,12 +1631,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           openSession: vi.fn(),
           useSessions: <S>(sel: (v: typeof fallbackState) => S) => sel(fallbackState),
           sessions: { retain: vi.fn(), create: vi.fn() },
-          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationFiles: emptyCultivationFiles(),
           cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
           followEvents: async function* () {},
           readLedger,
           readCatalog,
-          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          contextSources: vi.fn(emptyContextSources),
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
           startupStore,
@@ -1675,12 +1732,12 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           openSession: vi.fn(),
           useSessions: <S>(sel: (v: typeof sessionsState) => S) => sel(sessionsState),
           sessions: { retain: vi.fn(), create: vi.fn() },
-          cultivationFiles: { listJournal: vi.fn(async () => []), readHead: vi.fn(async () => null), listRecords: vi.fn(async () => ({ ok: true as const, names: [] })), readRecord: vi.fn(async () => null) },
+          cultivationFiles: emptyCultivationFiles(),
           cultivationActions: () => ({ run: vi.fn(async () => ({ ok: true as const, text: 'ok' })) }),
           followEvents: async function* () {},
           readLedger: vi.fn(async () => ({ ok: true as const, text: '' })),
           readCatalog: vi.fn(async () => ({ ok: true as const, text: '' })),
-          contextSources: vi.fn(() => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) })),
+          contextSources: vi.fn(emptyContextSources),
           openContext: vi.fn(async () => ({ ok: true as const })),
           openFinal: vi.fn(),
           startupStore,
@@ -1715,7 +1772,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  // 负例留证 2026-11-28：CompanyHqPage 未排除 archivedSessionIds、roleStatusMap 漏算运行中子代理、切 mainSessionId 不复位受控角色且缺 cwd/无角色只读提示失真（BUG-415）；全部收紧即绿。BUG-415
+  // 负例留证 2026-11-28：CompanyHqPage 未排除 archivedSessionIds、roleStatusMap 漏算运行中子代理、切 mainSessionId 不复位受控角色且缺 cwd/无角色只读提示失真（BUG-415）；
+  // 全部收紧即绿。BUG-415
   it('BUG-415：过滤已归档会话、计入运行中子代理、切会话复位受控角色、守护缺失 cwd 与无角色只读横幅', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
@@ -1725,7 +1783,15 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     hqStore.selectCultivationRole('cfo')
 
     let sessionsState: {
-      byId: Record<string, { id: SessionId; origin: string; cwd?: string; updatedAt: number; title?: string; running?: boolean; retainedBy?: { mainView: number } }>
+      byId: Record<string, {
+        id: SessionId
+        origin: string
+        cwd?: string
+        updatedAt: number
+        title?: string
+        running?: boolean
+        retainedBy?: { mainView: number }
+      }>
       projectionsBySession: Record<string, { values: { agentPreset?: string } }>
     } = {
       byId: {
@@ -1765,7 +1831,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: async () => ({ ok: true as const, text: '' }),
           readCatalog: async () => ({ ok: true as const, text: '' }),
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
@@ -1876,7 +1942,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
     let sessionState: {
-      byId: Record<string, { id: SessionId; origin: string; cwd: string; updatedAt: number; title?: string; projectionValues?: Record<string, unknown> }>
+      byId: Record<string, {
+        id: SessionId
+        origin: string
+        cwd: string
+        updatedAt: number
+        title?: string
+        projectionValues?: Record<string, unknown>
+      }>
       projectionsBySession: Record<string, { values: Record<string, unknown> }>
     } = {
       byId: {
@@ -2041,7 +2114,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-04：① 无 mainSessionId 时 HqCultivationWorkshop 对 'hq-none' 调 useCultivationPanelData/Feedback（BUG-453 红）；② storage key 未带 viewerRole 且不校 preset/archived（BUG-454 红）；③ 工坊会话未命名且清 localStorage 后重露侧栏/抢主会话（BUG-449 红）。BUG-453 BUG-454 BUG-449
+  // 负例留证 2026-12-04：① 无 mainSessionId 时 HqCultivationWorkshop 对 'hq-none' 调 useCultivationPanelData/Feedback（BUG-453 红）；
+  // ② storage key 未带 viewerRole 且不校 preset/archived（BUG-454 红）；③ 工坊会话未命名且清 localStorage 后重露侧栏/抢主会话（BUG-449 红）。
+  // BUG-453 BUG-454 BUG-449
   it('BUG-453 & BUG-454 & BUG-449：无主会话零 hq-none 请求；key 按角色隔离并校验 preset；工坊会话改名持久化且隐藏侧栏行', async () => {
     localStorage.clear()
     const listJournal = vi.fn(async () => [])
@@ -2071,7 +2146,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         followEvents,
         readLedger: async () => ({ ok: true as const, text: '' }),
         readCatalog: async () => ({ ok: true as const, text: '' }),
-        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        contextSources: emptyContextSources,
         openContext: async () => ({ ok: true as const }),
         openFinal: vi.fn(),
         startupStore,
@@ -2123,7 +2198,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         followEvents,
         readLedger: async () => ({ ok: true as const, text: '' }),
         readCatalog: async () => ({ ok: true as const, text: '' }),
-        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        contextSources: emptyContextSources,
         openContext: async () => ({ ok: true as const }),
         openFinal: vi.fn(),
         startupStore,
@@ -2157,7 +2232,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(document.getElementById('wk-hidden-workshop-rows')).toBeNull()
   })
 
-  // 负例留证 2026-12-04：BUG-482 & BUG-484 —— sessions.create 未归期间取消/卸载仍先写 localStorage（BUG-482），且缺少 ISessions.rename 时跳过 open(created) 的 rename 留下永久「未命名」会话，外加 SegmentedTabPanels 缺 keepAliveVisited（BUG-484）⇒ 本组用例红；修复后绿。BUG-482 BUG-484
+  // 负例留证 2026-12-04：BUG-482 & BUG-484 —— sessions.create 未归期间取消/卸载仍先写 localStorage（BUG-482），
+  // 且缺少 ISessions.rename 时跳过 open(created) 的 rename 留下永久「未命名」会话，外加 SegmentedTabPanels 缺 keepAliveVisited（BUG-484）⇒ 本组用例红；修复后绿。
+  // BUG-482 BUG-484
   it('BUG-482 & BUG-484：切走 HQ 子页签不卸载工坊，且 create 未归期间卸载时不写 localStorage 但仍完成重命名不留未命名会话', async () => {
     localStorage.clear()
     let resolveCreate!: (id: SessionId) => void
@@ -2261,7 +2338,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     expect(releaseFn).toHaveBeenCalled()
   })
 
-  // 负例留证 2026-12-05：BUG-540 —— CompanyHqPage 跨会话子代理待办点击按钮直接传裸 item.jumpTo 给 openSession ⇒ 在真实 SessionManager 下未加载 Lead 的子代理抛 sessions.retain: unknown session；传结构化地址后绿。
+  // 负例留证 2026-12-05：BUG-540 —— CompanyHqPage 跨会话子代理待办点击按钮直接传裸 item.jumpTo 给 openSession ⇒ 在真实 SessionManager 下未加载 Lead 的子代理抛
+  // sessions.retain: unknown session；传结构化地址后绿。
   it('BUG-540：CompanyHqPage 点击未打开 Lead 名下子代理待办传递 { parentSessionId, childSessionId, mode }', async () => {
     const openSession = vi.fn()
     const hqStore = createHqSectionStore()
@@ -2299,7 +2377,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
             'lead-a': { values: { agentPreset: 'ceo' } },
           },
         }),
-        sessions: { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => {} }, create: async () => 'x', retain: () => ({ release: () => {} }) } as never,
+        sessions: { list: { getSnapshot: () => ({ byId: {} }), subscribe: () => () => {} }, create: async () => 'x', retain: () => ({ release: () => {} }) },
         cultivationFiles: {
           listJournal: async () => [],
           readHead: async () => null,
@@ -2332,7 +2410,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           }
           return { ok: true as const, value: { records: [], hasMore: false } }
         },
-        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        contextSources: emptyContextSources,
         openContext: async () => ({ ok: true as const }),
         openFinal: vi.fn(),
         startupStore,
@@ -2357,7 +2435,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-05：BUG-533 & BUG-534 —— ① sessionRename 解构脱靶调用丢 this 导致真实 Session.prototype.rename 抛 TypeError；② 失效 key catch 清掉 localStorage 却未 setStartedSession(storageKey) 导致重渲染中断新建并退回空白，红；绑定调用并标记 started 后绿。
+  // 负例留证 2026-12-05：BUG-533 & BUG-534 —— ① sessionRename 解构脱靶调用丢 this 导致真实 Session.prototype.rename 抛 TypeError；
+  // ② 失效 key catch 清掉 localStorage 却未 setStartedSession(storageKey) 导致重渲染中断新建并退回空白，红；绑定调用并标记 started 后绿。
   it('BUG-533 & BUG-534：工坊绑定 this 调用 session.rename；stale key 失败转建新会话期间重渲染不中断也不清空错误', async () => {
     localStorage.clear()
     localStorage.setItem('dsh-company-hq-cultivation:lead-f:ceo', 'dead-stale-workshop')
@@ -2418,7 +2497,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       followEvents: async function* () {},
       readLedger: async () => ({ ok: true as const, text: '' }),
       readCatalog: async () => ({ ok: true as const, text: '' }),
-      contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+      contextSources: emptyContextSources,
       openContext: async () => ({ ok: true as const }),
       openFinal: vi.fn(),
       startupStore,
@@ -2548,7 +2627,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           readCatalog: async () => ({ ok: true as const, text: '', eof: true }),
           readCompanyDoc: stableReadCompanyDoc,
           readPolicyLines: stableReadPolicyLines,
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
@@ -2562,7 +2641,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       })
     }
 
-    // 1) Briefing: workspace focus, cross-workspace subtle counter (BUG-563: beta item NOT mixed into pending list!), Day 0 sample banner, LIVE active rule count (with ZERO journal RPCs!), and 1-click Enact Rule
+    // 1) Briefing: workspace focus, cross-workspace subtle counter (BUG-563: beta item NOT mixed into pending list!), Day 0 sample
+    // banner, LIVE active rule count (with ZERO journal RPCs!), and 1-click Enact Rule
     await renderWith(zh, 'overview')
     expect(host.querySelector('[data-hq-workspace-focus]')?.textContent).toContain('alpha')
     expect(host.querySelector('[data-hq-cross-ws-notice]')?.textContent).toContain('1')
@@ -2576,7 +2656,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await act(async () => { enactBtn.click() })
     expect(openInlineCoaching).toHaveBeenCalledWith({ sessionId: 'lead-a', defaultRole: 'cfo' })
 
-    // 2) Charter & Rules: live company.md, live policy-lines.md (plus eof:false truncation notice), localized StrategyPanel, inline verify with --role + evidence, and 1-click revoke
+    // 2) Charter & Rules: live company.md, live policy-lines.md (plus eof:false truncation notice), localized StrategyPanel, inline
+    // verify with --role + evidence, and 1-click revoke
     policyEof = false
     await renderWith(zh, 'strategy')
     expect(host.querySelector('[data-hq-charter-card]')?.textContent).toContain('Northstar Sample Co')
@@ -2590,14 +2671,14 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     await act(async () => { openFileBtn.click() })
     expect(openWorkspaceFile).toHaveBeenCalledWith('lead-a', '.dsh-company/kb/policy-lines.md')
 
-    // Inline verification flow: clicking verify opens 1-line evidence input and submits /cultivation verify --role=cfo <id> pass :: <evidence>
+    // Inline verification flow: clicking verify opens 1-line evidence input and submits /cultivation verify --role=cfo <id> pass ::
+    // <evidence>
     const verifyBtn = host.querySelector('[data-hq-rule-verify="r-cfo-1"]') as HTMLButtonElement
     await act(async () => { verifyBtn.click() })
     const verifyInput = host.querySelector('[data-hq-rule-verify-input]') as HTMLInputElement
     expect(verifyInput).not.toBeNull()
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-      setter?.call(verifyInput, '本轮方案已自动核对现金流')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(verifyInput, '本轮方案已自动核对现金流')
       verifyInput.dispatchEvent(new Event('input', { bubbles: true }))
     })
     const verifyConfirmBtn = host.querySelector('[data-hq-rule-verify-confirm]') as HTMLButtonElement
@@ -2617,7 +2698,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-594 —— 从会话工具栏点击 StrategyButton 打开 HQ 时未把 [data-hq-strategy-section] 滚入视口 ⇒ 策略面板被压在底牌与红线卡片之下首屏不可见；本用例红；补齐 focusTarget 锚点滚动后绿。
+  // 负例留证 2026-12-07：BUG-594 —— 从会话工具栏点击 StrategyButton 打开 HQ 时未把 [data-hq-strategy-section] 滚入视口 ⇒ 策略面板被压在底牌与红线卡片之下首屏不可见；本用例红；
+  // 补齐 focusTarget 锚点滚动后绿。
   // 负例留证 2026-12-07：BUG-595 —— HqCultivationWorkshop 只读横幅点「新开高管会话」未透传 primaryWorkspaceId ⇒ 多工作区下在错误工作区建会；本用例红；透传 primaryWorkspaceId 后绿。
   it('BUG-594 & BUG-595：策略入口打开 HQ 自动滚到 [data-hq-strategy-section]，培养工坊新开高管会话透传 primaryWorkspaceId', async () => {
     const hqStore = createHqSectionStore()
@@ -2676,7 +2758,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: async () => ({ ok: true as const, text: '' }),
           readCatalog: async () => ({ ok: true as const, text: '' }),
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
@@ -2709,7 +2791,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-600 —— roleStatusMap 未优先解析子代理名册角色且漏按父链 cwd 隔离时，CMO/CEO/CFO 状态断言红；接回 resolveSessionDisplayRole + resolveSessionEffectiveCwd 后绿。
+  // 负例留证 2026-12-07：BUG-600 —— roleStatusMap 未优先解析子代理名册角色且漏按父链 cwd 隔离时，CMO/CEO/CFO 状态断言红；
+  // 接回 resolveSessionDisplayRole + resolveSessionEffectiveCwd 后绿。
   // 负例留证 2026-12-07：BUG-601 —— CompanyHqPage 传原始 archivedSet 给 HqCultivationWorkshop 时自动重连已归档父会话子会话红；改传 expandedArchivedSet 后绿。
   // 负例留证 2026-12-07：BUG-607 —— .wk-hq-header 缺失 data-window-drag 属性时本用例红；补齐 data-window-drag="" 后绿。
   it('BUG-600 & BUG-601 & BUG-607：HQ roleStatusMap 识别子代理真实角色并按工作区隔离运行态，工坊使用 expandedArchivedSet，且顶栏带 data-window-drag', async () => {
@@ -2825,7 +2908,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: async () => ({ ok: true as const, text: '' }),
           readCatalog: async () => ({ ok: true as const, text: '' }),
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
@@ -2862,7 +2945,9 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-619 —— HqCultivationWorkshop 在 <SessionProvider> 仍挂载期间同步 reference.release() 抛 is released、忽略 DSH 0.2.2 openState==='error' 卡死伪 ready、open() 前预写 localStorage 在途中取消后泄漏脏键与未命名会话 ⇒ 三场景红；作用域门控+延迟释放+openState自愈+成功后写缓存后绿。BUG-619
+  // 负例留证 2026-12-07：BUG-619 —— HqCultivationWorkshop 在 <SessionProvider> 仍挂载期间同步 reference.release() 抛 is released、
+  // 忽略 DSH 0.2.2 openState==='error' 卡死伪 ready、open() 前预写 localStorage 在途中取消后泄漏脏键与未命名会话 ⇒ 三场景红；作用域门控+延迟释放+openState自愈+成功后写缓存后绿。
+  // BUG-619
   it('BUG-619：按 DSH 0.2.2 SessionReference 契约避免 release 抛错、自愈 openState=error 并防取消写脏缓存', async () => {
     localStorage.clear()
     const listeners = new Map<string, Set<() => void>>()
@@ -2898,7 +2983,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           rejectReady?.(new Error(`Session reference "${id}" is released`))
         },
         [Symbol.dispose]: () => { refObj.release() },
-        resolve: () => resolveReady?.(),
+        resolve: () =>{  resolveReady?.() },
         isLive: () => live,
         subscribe: (fn: () => void) => { subs.add(fn); return () => { subs.delete(fn) } },
       }
@@ -2917,7 +3002,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
       return createElement('div', { 'data-strict-session-provider': session === undefined ? '' : String(session.sessionId) }, children)
     }
 
-    // Scenario 1 & 2: stored broken session has openState='error' -> heals to fresh session; then switching mainSessionId releases cleanly without throwing
+    // Scenario 1 & 2: stored broken session has openState='error' -> heals to fresh session; then switching mainSessionId releases
+    // cleanly without throwing
     localStorage.setItem('dsh-company-hq-cultivation:lead-a:ceo', 'broken-cult-1')
     const brokenRef = mkStrictRef('broken-cult-1' as SessionId, { openState: 'error' })
     const healedRef = mkStrictRef('healed-cult-1' as SessionId, { openState: 'open' })
@@ -2968,7 +3054,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           followEvents: async function* () {},
           readLedger: async () => ({ ok: true as const, text: '' }),
           readCatalog: async () => ({ ok: true as const, text: '' }),
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
@@ -3029,7 +3115,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
         followEvents: async function* () {},
         readLedger: async () => ({ ok: true as const, text: '' }),
         readCatalog: async () => ({ ok: true as const, text: '' }),
-        contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+        contextSources: emptyContextSources,
         openContext: async () => ({ ok: true as const }),
         openFinal: vi.fn(),
         startupStore: createStartupStore(),
@@ -3052,7 +3138,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     host3.remove()
   })
 
-  // 负例留证 2026-12-07：BUG-622 —— CompanyHqPage 仅按 origin!=='subagent' 过滤后取活跃 mainView ⇒ 主视图停在工作区 B 的 subagent 上时回落更近更新的工作区 A 并加载错公司文档红；沿 parentId 归到根会话 lead-b 后绿。BUG-622
+  // 负例留证 2026-12-07：BUG-622 —— CompanyHqPage 仅按 origin!=='subagent' 过滤后取活跃 mainView ⇒ 主视图停在工作区 B 的 subagent 上时回落更近更新的工作区 A
+  // 并加载错公司文档红；沿 parentId 归到根会话 lead-b 后绿。BUG-622
   it('BUG-622：主视图为子代理会话时 HQ 锚定其根会话所在工作区 B 而非错切较新的工作区 A', async () => {
     const hqStore = createHqSectionStore()
     const startupStore = createStartupStore()
@@ -3089,7 +3176,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           readLedger: async () => ({ ok: true as const, text: '' }),
           readCatalog: async () => ({ ok: true as const, text: '' }),
           readCompanyDoc,
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,
@@ -3109,7 +3196,8 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
     }
   })
 
-  // 负例留证 2026-12-07：BUG-628 —— CompanyHqPage 混用 policyRes.eof===false 与 parsedPolicy.truncated ⇒ 仅 26 条红线（<40 行 eof=true）却误报「前 500 行被截断」红；拆分文件行数截断与条目上限提示后绿。BUG-628
+  // 负例留证 2026-12-07：BUG-628 —— CompanyHqPage 混用 policyRes.eof===false 与 parsedPolicy.truncated ⇒ 仅 26 条红线（<40 行 eof=true）
+  // 却误报「前 500 行被截断」红；拆分文件行数截断与条目上限提示后绿。BUG-628
   it('BUG-628：policy-lines 超 24 条但 eof=true 时只报条目上限，绝不误报前 500 行截断', async () => {
     const hqStore = createHqSectionStore()
     hqStore.select('strategy')
@@ -3140,7 +3228,7 @@ describe('Wave S3 CompanyHqPage & HqCultivationConversationSlot', () => {
           readCatalog: async () => ({ ok: true as const, text: '' }),
           readCompanyDoc: async () => ({ ok: true as const, text: '# Charter\n- company: Demo', eof: true }),
           readPolicyLines: async () => ({ ok: true as const, text: linesText, eof: true }),
-          contextSources: () => ({ listSessions: () => ({ ok: true as const, value: [] }), listDeliverables: async () => ({ ok: true as const, value: [] }), readPreview: async () => ({ ok: true as const }) }),
+          contextSources: emptyContextSources,
           openContext: async () => ({ ok: true as const }),
           openFinal: vi.fn(),
           startupStore,

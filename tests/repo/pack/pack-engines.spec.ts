@@ -13,8 +13,12 @@ const requireFromVendor = createRequire(join(ROOT, 'vendor/dsh/packages/boot/app
 const semver = requireFromVendor('semver') as { satisfies: (version: string, range: string, options?: { includePrerelease?: boolean }) => boolean }
 
 describe('engines.dsh 窗口（语义）', () => {
-  const pack = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8'))
-  const range = pack.engines.dsh as string
+  const pack = JSON.parse(readFileSync(join(ROOT, 'packages/company-pack/package.json'), 'utf8')) as {
+    engines: { dsh: string }
+    peerDependencies: Record<string, string>
+    repository?: { url?: string }
+  }
+  const range = pack.engines.dsh
   it('当前 pin 在窗口内；下一 minor 与窗口下界外不在', () => {
     expect(semver.satisfies('0.2.2-rc.5', range, { includePrerelease: true })).toBe(true)
     expect(semver.satisfies('0.3.0', range, { includePrerelease: true })).toBe(false)
@@ -32,9 +36,9 @@ describe('engines.dsh 窗口（语义）', () => {
 
   // 负例留证 2026-12-07：BUG-578 —— package.json cordis peer 滞后 4.0.4 或 repository.url 缺 git+ 前缀时红；对齐 vendor 0.2.2 与 publint 后绿。
   it('BUG-578：package.json 的 @deepseek-ai/cordis peer 对齐 vendor 4.1.x 且 repository.url 符合 publint git+ 规范', () => {
-    const vendorCordis = JSON.parse(readFileSync(join(ROOT, 'vendor/dsh/vendor/cordis/package.json'), 'utf8')).version as string
-    const cordisPeer = pack.peerDependencies['@deepseek-ai/cordis'] as string
+    const vendorCordis = (JSON.parse(readFileSync(join(ROOT, 'vendor/dsh/vendor/cordis/package.json'), 'utf8')) as { version: string }).version
+    const cordisPeer = pack.peerDependencies['@deepseek-ai/cordis'] ?? ''
     expect(cordisPeer).toBe(`^${vendorCordis}`)
-    expect(String(pack.repository?.url ?? '')).toMatch(/^git\+https:\/\//)
+    expect(pack.repository?.url ?? '').toMatch(/^git\+https:\/\//)
   })
 })

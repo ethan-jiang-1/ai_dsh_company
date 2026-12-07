@@ -49,7 +49,8 @@ describe('activeChipScroll（BUG-569）', () => {
     expect(activeChipScroll({ ...strip, scrollLeft: 120 }, { left: 60, right: 140 })).toBe(120 - 40 - TAB_STRIP_FADE)
   })
 
-  // 负例留证 2026-12-07：BUG-589 —— activeChipScroll 在 chipWidth >= stripWidth（窄分屏右栏 87px 放 100px 页签）或右越界加 fade 越过 chip.left 时把活动页签推到可视左缘外裁掉首字；本用例红；优先保左缘不被裁切后绿。
+  // 负例留证 2026-12-07：BUG-589 —— activeChipScroll 在 chipWidth >= stripWidth（窄分屏右栏 87px 放 100px 页签）
+  // 或右越界加 fade 越过 chip.left 时把活动页签推到可视左缘外裁掉首字；本用例红；优先保左缘不被裁切后绿。
   it('BUG-589：chip 宽大于容器宽或渐隐带将推出左缘时，绝不把活动页签左缘推到可视区外', () => {
     // 真实窄分屏场景：strip 宽 87px，活动页签「档案室 ×」宽 100px 且已左对齐
     expect(activeChipScroll(

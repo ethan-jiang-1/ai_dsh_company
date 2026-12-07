@@ -4,11 +4,12 @@
     "tools/lib",
     "tools/drivers"
   ],
-  "minTokens": 100,
-  "minLines": 10,
+  "minTokens": 60,
+  "minLines": 6,
   "mode": "mild",
   "format": [
     "typescript",
+    "tsx",
     "javascript"
   ],
   "pattern": "**/*.{ts,tsx,mjs}",

@@ -115,9 +115,9 @@ describe('运行前提守卫：写盘决策（R5-07）', () => {
     const blocked = ctx()
     const runtimeBlocked = prepareCompanyRuntime(blocked.value)
     expect(runtimeBlocked.dataBlocked).toBe(true)
-    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    expect(() =>{  assertCompanyWritesAllowed() }).toThrow(CompanyWriteBlockedError)
     await blocked.value.fiber.dispose()
-    expect(() => assertCompanyWritesAllowed()).not.toThrow()
+    expect(() =>{  assertCompanyWritesAllowed() }).not.toThrow()
 
     // 2) lease.acquired 分支：运行中被 block 后 dispose 同样释放 lease 并复位 write-gate。
     const freshHome = join(env.dir, 'home-dispose-acquired')
@@ -127,30 +127,31 @@ describe('运行前提守卫：写盘决策（R5-07）', () => {
     const runtimeOk = prepareCompanyRuntime(acquired.value)
     expect(runtimeOk.dataBlocked).toBe(false)
     blockCompanyWrites('simulated mid-run loss', 'Simulated mid-run loss')
-    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    expect(() =>{  assertCompanyWritesAllowed() }).toThrow(CompanyWriteBlockedError)
     await acquired.value.fiber.dispose()
-    expect(() => assertCompanyWritesAllowed()).not.toThrow()
+    expect(() =>{  assertCompanyWritesAllowed() }).not.toThrow()
   })
 
-  // 负例留证 2026-12-05：BUG-529 —— bundle.json 损坏或无 workspace 时 prepareCompanyRuntime 仅置 dataBlocked:true 却未调用 blockCompanyWrites() ⇒ 写守卫放行，本用例红；补齐激活与 dispose 释放后绿。
+  // 负例留证 2026-12-05：BUG-529 —— bundle.json 损坏或无 workspace 时 prepareCompanyRuntime 仅置 dataBlocked:true 却未调用 blockCompanyWrites() ⇒
+  // 写守卫放行，本用例红；补齐激活与 dispose 释放后绿。
   it('BUG-529：bundle.json 损坏与无 workspace 分支激活进程级 write-gate，并在 fiber dispose 后复位', async () => {
     mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
     writeFileSync(join(env.company, '.dsh-company/bundle.json'), '{bad-json')
     const corrupt = ctx()
     const runtimeCorrupt = prepareCompanyRuntime(corrupt.value)
     expect(runtimeCorrupt.dataBlocked).toBe(true)
-    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    expect(() =>{  assertCompanyWritesAllowed() }).toThrow(CompanyWriteBlockedError)
     await corrupt.value.fiber.dispose()
-    expect(() => assertCompanyWritesAllowed()).not.toThrow()
+    expect(() =>{  assertCompanyWritesAllowed() }).not.toThrow()
 
     const missing = join(env.dir, 'missing-ws')
     env.set({ DSH_COMPANY_HOME: missing })
     const noWs = ctx()
     const runtimeMissing = prepareCompanyRuntime(noWs.value)
     expect(runtimeMissing.dataBlocked).toBe(true)
-    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    expect(() =>{  assertCompanyWritesAllowed() }).toThrow(CompanyWriteBlockedError)
     await noWs.value.fiber.dispose()
-    expect(() => assertCompanyWritesAllowed()).not.toThrow()
+    expect(() =>{  assertCompanyWritesAllowed() }).not.toThrow()
   })
 
   it('BUG-477：进程内已有写锁时，!lease.acquired fiber 卸载不得清除他人建立的全局停写锁', async () => {
@@ -160,7 +161,23 @@ describe('运行前提守卫：写盘决策（R5-07）', () => {
     const runtime = prepareCompanyRuntime(lateFollower.value)
     expect(runtime.dataBlocked).toBe(true)
     await lateFollower.value.fiber.dispose()
-    expect(() => assertCompanyWritesAllowed()).toThrow(CompanyWriteBlockedError)
+    expect(() =>{  assertCompanyWritesAllowed() }).toThrow(CompanyWriteBlockedError)
     unblockCompanyWrites()
+  })
+
+  it('损坏的 company/settings.json 发出告警而不崩溃', async () => {
+    env.set({ DSH_COMPANY_HOME: '' })
+    mkdirSync(join(env.home, 'company'), { recursive: true })
+    writeFileSync(join(env.home, 'company/settings.json'), '{bad-json')
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(env.home)
+    try {
+      const { value, warn } = ctx()
+      const runtime = prepareCompanyRuntime(value)
+      expect(runtime.dataBlocked).toBe(true)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('settings.json'))
+      await value.fiber.dispose()
+    } finally {
+      cwdSpy.mockRestore()
+    }
   })
 })

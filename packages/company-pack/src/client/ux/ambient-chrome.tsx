@@ -15,10 +15,15 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { AttentionItem } from '../../lib/presence/attention.ts'
 import { ROLE_COPY, type RoleId } from '../../lib/shared/role-copy.ts'
-import { deriveCompanySessionStage, mergeSessionProjectionValues } from '../data/workspace-text.ts'
+import {
+  deriveCompanySessionStage,
+  mergeSessionProjectionValues,
+  type ProjectionBag,
+  type SessionProjectionSnapshotLike,
+} from '../data/workspace-text.ts'
 import type { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
-import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from './workshop-sessions.ts'
+import { useIsEmbeddedWorkshop } from './workshop-sessions.ts'
 
 export interface AttentionObservableInjected {
   readonly hooks: { readonly attentionItems: ObservableSnapshot<readonly Pick<AttentionItem, 'kind'>[]> }
@@ -34,10 +39,18 @@ export type HeaderAttentionUtilityProps =
   & InjectFace<AttentionObservableInjected & TabOpenerInjected>
 
 /** 活跃会话顶栏待办角标（order >= 10；非公司会话、内嵌培养工坊及 0 待办时克制隐身，释放顶栏标题宽度）。 */
+function readAmbientPreset(
+  state: SessionProjectionSnapshotLike,
+  sessionId: SessionId,
+): unknown {
+  return state.projectionsBySession?.[sessionId]?.values?.agentPreset
+    ?? state.byId?.[sessionId]?.projectionValues?.agentPreset
+}
+
 export function HeaderAttentionUtility({ sessionId, useSessions, useAttentionItems, openTab, t }: HeaderAttentionUtilityProps): ReactNode {
   const embedded = useIsEmbeddedWorkshop(sessionId)
   const useSessionState: HeroUseSessions = typeof useSessions === 'function' ? useSessions : (emptySessionsHook as unknown as HeroUseSessions)
-  const presetRaw = useSessionState(s => s.projectionsBySession[sessionId]?.values.agentPreset ?? s.byId?.[sessionId]?.projectionValues?.agentPreset)
+  const presetRaw = useSessionState(s => readAmbientPreset(s, sessionId))
   const roleId = readCompanyRole(presetRaw)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
   if (embedded || roleId === null || pendingCount <= 0) return null
@@ -47,7 +60,7 @@ export function HeaderAttentionUtility({ sessionId, useSessions, useAttentionIte
         size="sm"
         variant="outline"
         title={t('header.attentionTooltip')}
-        onClick={() => openTab('company-attention')}
+        onClick={() => { openTab('company-attention') }}
       >
         <Tag tone="warning">{t('header.attentionBadge', { count: pendingCount })}</Tag>
       </Button>
@@ -72,7 +85,7 @@ export function SidebarFooterCompanyAction({ wide, useAttentionItems, openTab, t
         size="sm"
         variant="ghost"
         title={t('footer.hqTooltip')}
-        onClick={() => openTab('company-attention')}
+        onClick={() => { openTab('company-attention') }}
       >
         {wide ? (
           <Tag tone="warning">{t('footer.hqBadge', { count: pendingCount })}</Tag>
@@ -91,17 +104,6 @@ function emptySessionsHook<S>(sel: (state: {
   readonly byId?: Record<string, { readonly blank?: boolean } | undefined>
 }) => S): S {
   return sel({ projectionsBySession: {}, byId: {} })
-}
-
-function useIsEmbeddedWorkshop(sessionId: SessionId | undefined): boolean {
-  const [embedded, setEmbedded] = useState(() => isEmbeddedWorkshopSession(sessionId))
-  useEffect(() => {
-    setEmbedded(isEmbeddedWorkshopSession(sessionId))
-    return subscribeEmbeddedWorkshopSessions(() => {
-      setEmbedded(isEmbeddedWorkshopSession(sessionId))
-    })
-  }, [sessionId])
-  return embedded
 }
 
 function readCompanyRole(raw: unknown): RoleId | null {
@@ -133,11 +135,16 @@ export function MotionCommandDock({
   const [open, setOpen] = useState(false)
   useEffect(() => { setOpen(false) }, [sessionId])
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
-  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
+  const liveValues = useSessions(s => (s as {
+    readonly projectionsBySession?: Readonly<{ [id: string]: { readonly values?: ProjectionBag } | undefined }>
+  }).projectionsBySession?.[sessionId]?.values)
+  const summaryValues = useSessions(s => (s as {
+    readonly byId?: Readonly<{ [id: string]: { readonly projectionValues?: ProjectionBag } | undefined }>
+  }).byId?.[sessionId]?.projectionValues)
   const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const presetRaw = values?.agentPreset
-  const isBlank = useSessions(s => (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
+  const isBlank = useSessions(s =>
+    (s.byId as Record<string, { readonly blank?: boolean } | undefined> | undefined)?.[sessionId]?.blank === true)
   const roleId = readCompanyRole(presetRaw)
   const stage = deriveCompanySessionStage(values)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
@@ -171,9 +178,13 @@ export function MotionCommandDock({
             focusComposer?.()
             return
           }
-          if (pickedId === 'deliverables') { openTab('company-deliverables'); return }
-          if (pickedId === 'board') { openTab('company-board'); return }
-          if (pickedId === 'attention') { openTab('company-attention') }
+          openTab(
+            pickedId === 'deliverables'
+              ? 'company-deliverables'
+              : pickedId === 'board'
+                ? 'company-board'
+                : 'company-attention',
+          )
         }}
         anchor={(
           <Button
@@ -206,7 +217,7 @@ export function ComposerStatusPill({
   t,
 }: ComposerStatusPillProps): ReactNode {
   const embedded = useIsEmbeddedWorkshop(sessionId)
-  const presetRaw = useSessions(s => s.projectionsBySession[sessionId]?.values.agentPreset ?? s.byId?.[sessionId]?.projectionValues?.agentPreset)
+  const presetRaw = useSessions(s => readAmbientPreset(s, sessionId))
   const roleId = readCompanyRole(presetRaw)
   const pendingCount = useAttentionItems((items: readonly Pick<AttentionItem, 'kind'>[]) => items.length)
   if (embedded || roleId === null) return null
@@ -219,7 +230,7 @@ export function ComposerStatusPill({
       <Pill
         title={pillTitle}
         aria-label={pillTitle}
-        onClick={() => openTab(pendingCount > 0 ? 'company-attention' : 'company-board')}
+        onClick={() => { openTab(pendingCount > 0 ? 'company-attention' : 'company-board') }}
       >
         <span>{roleLabel}</span>
         {pendingCount > 0 ? (

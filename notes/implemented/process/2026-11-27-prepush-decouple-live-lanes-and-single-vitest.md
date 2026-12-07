@@ -58,6 +58,6 @@ Status: implemented
 
 ## 未覆盖轴
 
-- [covered] `planVitestRun` 单次去重与回退阈值、`pre-push-surfaces` `--exec-plan`/`--lanes-only`（含单 commit 仓、无 upstream 多提交与 `unseen` fail-closed）、`release.mjs` 三项 surface lane 动态派生兜底 → `tests/tools/lane-match.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/checks/pre-push-surfaces.test.mjs`
+- [covered] `planVitestRun` 单次去重与回退阈值、`pre-push-surfaces` `--exec-plan`/`--lanes-only`（含单 commit 仓、无 upstream 多提交与 `unseen` fail-closed）、`release.mjs` 三项 surface lane 动态派生兜底 → `tests/tools/lane-match.spec.ts`、`tests/repo/budget/asset-lanes.spec.ts`、`tests/checks/pre-push-surfaces.test.ts`
 - [covered] `preset.entry.mjs` 并发建会话真挂载与 `security-scan.mjs` 6 路自测 + 原生 git blob SHA-1 指纹 → `checks/lanes/preset.entry.mjs`、`checks/gates/security-scan.mjs`
 - [policy] 真浏览器/真服务器 surface lane（`client-load`/`preset`/`replay`）不再阻塞 `git push`，改由开发收口 `pnpm smoke:surface` 与发版前 `pnpm release --verify` 强制兜底（每周 CI 另覆盖 `replay`、`coverage:ratchet` 与 `channel-matrix`） → `docs/testing.md` §5

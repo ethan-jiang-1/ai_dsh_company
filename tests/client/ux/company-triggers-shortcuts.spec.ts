@@ -19,8 +19,10 @@ const t = ((key: CompanyKey) => zh[key]) as CompanyT
 
 // 负例留证 2026-11-27：去掉 createCompanyRoleTriggerSource 返回项的 localized section ⇒ @ 菜单分组头暴露裸 'company-roles'（BUG-390）；还原后绿。BUG-390
 // 负例留证 2026-11-27：去掉 openSplitPreset review 分支 catch 块的 try 保护 ⇒ 两栏都无法挂载时直接抛未捕获异常（BUG-393）；还原后绿。BUG-393
-// 负例留证 2026-11-27：去掉 observeFixedInput 对 context.modal 与 context.region === 'terminal' 的守卫 ⇒ 弹窗开启或终端聚焦时 Alt+Shift+1/2/3 仍切走右栏（BUG-396）；还原后绿。BUG-396
-// 负例留证 2026-11-27：safeOpenHubFromShortcut 保留 `mounted === undefined` 早退而不走 openOnSessionSurface ⇒ HQ 内按 Alt+Shift+1/2/3 静默失效（BUG-399）；还原后绿。BUG-399
+// 负例留证 2026-11-27：去掉 observeFixedInput 对 context.modal 与 context.region === 'terminal' 的守卫 ⇒ 弹窗开启或终端聚焦时 Alt+Shift+1/2/3
+// 仍切走右栏（BUG-396）；还原后绿。BUG-396
+// 负例留证 2026-11-27：safeOpenHubFromShortcut 保留 `mounted === undefined` 早退而不走 openOnSessionSurface ⇒ HQ 内按 Alt+Shift+1/2/3
+// 静默失效（BUG-399）；还原后绿。BUG-399
 describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
   it('@ role trigger filters company roles cleanly and picks plain reference text', async () => {
     const source = createCompanyRoleTriggerSource(t)
@@ -128,10 +130,10 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     expect(openTab).toHaveBeenCalledWith('company-archive')
 
     // BUG-393：openSplitPreset review 当 files 与 company-ops fallback 均抛错时不向外抛未捕获异常
-    expect(() => openSplitPreset({
-      mounted: { getSnapshot: () => 's1' as SessionId, subscribe: () => () => {} },
+    expect(() =>{  openSplitPreset({
+      mounted: { getSnapshot: () => 's1', subscribe: () => () => {} },
       openTab: () => { throw new Error('sidebarRight: no session surface is mounted') },
-    }, store, 'review', 1440)).not.toThrow()
+    }, store, 'review', 1440) }).not.toThrow()
   })
 
   it('registerCompanyShortcuts registers fixed commands and handles non-composing Alt+Shift+1/2/3 only', () => {
@@ -152,7 +154,7 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
       },
       {
         sidebarRight: {
-          mounted: { getSnapshot: () => 's-active' as SessionId, subscribe: () => () => {} },
+          mounted: { getSnapshot: () => 's-active', subscribe: () => () => {} },
           openTab,
         },
         hubStore,
@@ -377,7 +379,7 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
       },
       {
         sidebarRight: {
-          mounted: { getSnapshot: () => 's-std' as SessionId, subscribe: () => () => {} },
+          mounted: { getSnapshot: () => 's-std', subscribe: () => () => {} },
           openTab,
         },
         hubStore,
@@ -401,6 +403,27 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
     expect(returnToMain).not.toHaveBeenCalled()
 
     allowed = true
+    expect(listener).not.toBeNull()
+    if (listener !== null) {
+      Reflect.apply(listener, undefined, [{
+        type: 'keyup',
+        gesture: { code: 'Digit1', control: false, alt: true, shift: true, meta: false, repeat: false, composing: false, defaultPrevented: false },
+        context: { region: 'page', modal: null, target: null },
+        consume,
+      }])
+    }
+    listener!({
+      type: 'keydown',
+      gesture: { code: 'Digit1', control: false, alt: false, shift: true, meta: false, repeat: false, composing: false, defaultPrevented: false },
+      context: { region: 'page', modal: null, target: null },
+      consume,
+    })
+    listener!({
+      type: 'keydown',
+      gesture: { code: 'KeyA', control: false, alt: true, shift: true, meta: false, repeat: false, composing: false, defaultPrevented: false },
+      context: { region: 'page', modal: null, target: null },
+      consume,
+    })
     listener!({
       type: 'keydown',
       gesture: { code: 'Digit1', control: false, alt: true, shift: true, meta: false, repeat: false, composing: false, defaultPrevented: false },

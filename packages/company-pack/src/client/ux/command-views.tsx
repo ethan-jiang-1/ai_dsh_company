@@ -84,7 +84,7 @@ export function CompanyCommandView({ node, t, openDeliverables }: CompanyCommand
       ) : null}
       <div className="wk-cmd-card-actions">
         {parsed.rawText !== '' ? (
-          <Button size="sm" variant="ghost" onClick={() => setShowRaw(v => !v)}>
+          <Button size="sm" variant="ghost" onClick={() => { setShowRaw(v => !v) }}>
             {showRaw ? t('cmdCard.hideRaw') : t('cmdCard.toggleRaw')}
           </Button>
         ) : null}

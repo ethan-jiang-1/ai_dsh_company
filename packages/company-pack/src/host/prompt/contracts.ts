@@ -50,6 +50,13 @@ function hasWorkflowTool(scope: Context): boolean {
   }
 }
 
+function warnWorkflowContractMissing(
+  ctx: { readonly logger?: { readonly warn?: (msg: string) => void } },
+  message: string,
+): void {
+  ctx.logger?.warn?.(`company-pack：workflow 合同缺失，跳过注入：${message}`)
+}
+
 /**
  * 注册 per-agent workflow 合同 section。
  * @param ctx - Host 上下文。
@@ -65,7 +72,7 @@ export function registerWorkflowContract(
   try {
     text = readWorkflowContract(contentDir)
   } catch (error) {
-    ctx.logger?.warn?.(`company-pack：workflow 合同缺失，跳过注入：${(error as Error).message}`)
+    warnWorkflowContractMissing(ctx, (error as Error).message)
     return
   }
   const fallback = new Set(options.workflowPresets ?? [])

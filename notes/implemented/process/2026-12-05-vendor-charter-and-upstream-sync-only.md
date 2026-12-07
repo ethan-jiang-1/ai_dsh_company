@@ -18,7 +18,7 @@ Status: implemented
 
 1. **宪章与多入口同源写死**：升级 [`docs/policy.md`](../../../docs/policy.md) §P0 与仓根 [`AGENTS.md`](../../../AGENTS.md)，并在 [`docs/contracts/release.md`](../../../docs/contracts/release.md)、[`docs/guides/dev-loop.md`](../../../docs/guides/dev-loop.md)、[`packages/company-pack/AGENTS.md`](../../../packages/company-pack/AGENTS.md)、[`checks/AGENTS.md`](../../../checks/AGENTS.md) 以及 `.agents/skills/` 相关完成定义中统一声明：`vendor/dsh/` 受控内容绝对零字节只读，任何调整只能经人类确定性显性要求触发且唯一手段为经 `sync-dsh.mjs` 与上游同步。
 2. **收紧 `.githooks/pre-commit` 与 `sync-dsh.mjs`**：`.githooks/pre-commit` 新增对 `.gitmodules` 篡改的拦截，修复 `git commit` 注入 `GIT_INDEX_FILE=.git/index` 导致子模块 `git -C vendor/dsh status --porcelain` 静默报错被吞的隐藏盲区（改为清环境 + fail-closed），且在 `DSH_ALLOW_VENDOR_PIN_BUMP=1` 时仍强校验暂存区 `vendor/dsh` gitlink SHA 与 index 内 `tools/lib/core/pin.mjs`、`AGENTS.md`、`tools/lib/core/compat-tags.json` 四处对齐及 RC/正式版渠道格式；`sync-dsh.mjs` 用 `PIN_CHANNEL_PATTERN` 在入口硬拒非 RC/正式版 tag。
-3. **并入 `vendor-charter` 守卫进既有 `vendor-pin.mjs`（零新增 gate 文件）**：在 [`checks/gates/vendor-pin.mjs`](../../../checks/gates/vendor-pin.mjs) 新增 `vendorCharterProblems`，守卫 `.githooks/pre-commit` 存在性/可执行权限/核心守卫条款、`docs/policy.md` §P0、`tools/repo/sync-dsh.mjs` 渠道与人审校验，以及各核心入口的 `vendor/dsh` 铁律与 `policy §P0` 链接；并在 [`tests/repo/release/hooks-wiring.spec.ts`](../../../tests/repo/release/hooks-wiring.spec.ts)、[`tests/checks/gates-negative.test.mjs`](../../../tests/checks/gates-negative.test.mjs) 与 [`tests/checks/gate-mutation.test.mjs`](../../../tests/checks/gate-mutation.test.mjs) 补齐正负与变异用例。
+3. **并入 `vendor-charter` 守卫进既有 `vendor-pin.mjs`（零新增 gate 文件）**：在 [`checks/gates/vendor-pin.mjs`](../../../checks/gates/vendor-pin.mjs) 新增 `vendorCharterProblems`，守卫 `.githooks/pre-commit` 存在性/可执行权限/核心守卫条款、`docs/policy.md` §P0、`tools/repo/sync-dsh.mjs` 渠道与人审校验，以及各核心入口的 `vendor/dsh` 铁律与 `policy §P0` 链接；并在 [`tests/repo/release/hooks-wiring.spec.ts`](../../../tests/repo/release/hooks-wiring.spec.ts)、[`tests/checks/gates-negative.test.ts`](../../../tests/checks/gates-negative.test.ts) 与 [`tests/checks/gate-mutation.test.ts`](../../../tests/checks/gate-mutation.test.ts) 补齐正负与变异用例。
 
 ## 备选方案
 
@@ -33,5 +33,5 @@ Status: implemented
 
 ## 验证
 
-- 门禁负例、真 `git` 子模块 `pre-commit` 拦截测试与分支变异断言：由 `pnpm test:checks` 跑 [`tests/checks/gates-negative.test.mjs`](../../../tests/checks/gates-negative.test.mjs) 与 [`tests/checks/gate-mutation.test.mjs`](../../../tests/checks/gate-mutation.test.mjs)，覆盖缺失文件不崩溃、删除 P0 条款/入口链接报红、失去可执行位报红、脏 `vendor/dsh` 阻断、无逃生阀阻断、未对齐 `pin.mjs` 阻断、非法 `alpha` 渠道阻断与完整 RC 同步放行。
+- 门禁负例、真 `git` 子模块 `pre-commit` 拦截测试与分支变异断言：由 `pnpm test:checks` 跑 [`tests/checks/gates-negative.test.ts`](../../../tests/checks/gates-negative.test.ts) 与 [`tests/checks/gate-mutation.test.ts`](../../../tests/checks/gate-mutation.test.ts)，覆盖缺失文件不崩溃、删除 P0 条款/入口链接报红、失去可执行位报红、脏 `vendor/dsh` 阻断、无逃生阀阻断、未对齐 `pin.mjs` 阻断、非法 `alpha` 渠道阻断与完整 RC 同步放行。
 - 静态接线与门禁全集：由 [`tests/repo/release/hooks-wiring.spec.ts`](../../../tests/repo/release/hooks-wiring.spec.ts) 验证 `.githooks/pre-commit` 权限与拦截条款，并经 `node checks/run-gates.mjs` 真树红→绿反证 `vendor-charter` 报红点名精确位置后还原全绿。

@@ -5,7 +5,7 @@
  * 数据源 = 官方 Agent Teams 任务板（0.1.7 起 = Lead 会话的 `agentTeam` **投影**；旧 `agentTeams.view` RPC 已移除）；**不自建任务存储**（沿用 DSH 原生能力）。
  * 看板答"活到哪一步"；依赖结构（谁卡着谁）由 `dag.ts` 答——分列会丢链，故两者并存（研究 §4）。
  */
-import { taskOwnerDisplayName, type TeamViewLike } from './presence.ts'
+import { safeTasksOf, taskOwnerDisplayName, type TeamViewLike } from './presence.ts'
 import { isRoleId } from '../shared/role-copy.ts'
 
 /** 官方 `TeamTaskStatus` 的本地窄化（`vendor/dsh/packages/experimental/agent-team/src/types.ts:71`）。 */
@@ -198,14 +198,15 @@ export function readyOf(blockedBy: readonly string[], statusById: ReadonlyMap<st
  * @returns 任务行（顺序 = wire 顺序）。
  */
 export function tasksFromTeamView(view: TeamViewLike): TaskRow[] {
+  const rawTasks = safeTasksOf(view)
   const statusById = new Map<string, TaskStatus>()
-  for (const task of view.tasks) statusById.set(task.id, toTaskStatus(task.status))
+  for (const task of rawTasks) statusById.set(task.id, toTaskStatus(task.status))
 
   const memberById = new Map((view.members ?? []).map(member => [member.id, member]))
   const memberByName = new Map((view.members ?? []).map(member => [member.name, member]))
 
   const rows: TaskRow[] = []
-  for (const task of view.tasks) {
+  for (const task of rawTasks) {
     const status = toTaskStatus(task.status)
     if (status === 'deleted') continue
     const blockedBy = task.blockedBy ?? []

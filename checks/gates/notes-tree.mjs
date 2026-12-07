@@ -24,7 +24,7 @@ import {
 //   ⑤ 门牌必须在位：notes/README.md、notes/AGENTS.md 与四个 lifecycle 的 AGENTS.md
 //      （平台按目录自动注入 AGENTS.md，纪律载体不写在里面就等于没写）。
 // ⚠ 不查的反面：不判 Note 内容（归 notes-format）、不判该不该归档（语义判，归 notes-consistency-audit）。
-// 负例留证：tests/checks/notes-tree.test.mjs（临时树逐条植入 → 红 → 删 → 绿）。
+// 负例留证：tests/checks/notes-tree.test.ts（临时树逐条植入 → 红 → 删 → 绿）。
 // 真树负例留证（2026-11-30 迁移时实跑）：把 implemented/feature 里一篇移回 implemented/ 平铺 →
 //   `structure: notes/implemented/2026-…md — implemented/ 根只允许 AGENTS.md`；移回 → 绿。
 

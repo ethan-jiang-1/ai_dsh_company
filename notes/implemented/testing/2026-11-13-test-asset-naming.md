@@ -3,7 +3,7 @@
 Status: implemented
 
 > Owns: `checks/gates/naming-contract.mjs`
-> Pin: `tests/checks/naming-contract.test.mjs`
+> Pin: `tests/checks/naming-contract.test.ts`
 > Supersedes: 无
 
 > （Phase 1 + Phase 2 2026-11-13 落地）

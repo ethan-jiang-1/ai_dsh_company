@@ -40,10 +40,10 @@ describe('host 命令面语言合同（BUG-338）', () => {
   it('en：四条操作员命令的描述/提示/停写回执零中文', async () => {
     const language = createCompanyLanguageState('en')
     const definitions = [
-      register(registerDeliverablesCommand as never, { dataBlocked: true, workspace: '', language }),
-      register(registerPrdCommand as never, { dataBlocked: true, workspace: '', language }),
-      register(registerReqCommand as never, { dataBlocked: true, workspace: '', language }),
-      register(registerDeliveryCommand as never, { dataBlocked: true, workspace: '', language }),
+      register(registerDeliverablesCommand, { dataBlocked: true, workspace: '', language }),
+      register(registerPrdCommand, { dataBlocked: true, workspace: '', language }),
+      register(registerReqCommand, { dataBlocked: true, workspace: '', language }),
+      register(registerDeliveryCommand, { dataBlocked: true, workspace: '', language }),
     ]
     for (const definition of definitions) {
       assertEnglishUiClean(definition.description, `${definition.name} en description`)
@@ -72,7 +72,7 @@ describe('host 命令面语言合同（BUG-338）', () => {
 
   it('en：/company-settings 的停写回执与缺 workspace 回执零中文', async () => {
     const language = createCompanyLanguageState('en')
-    const definition = register(registerSettingsCommand as never, {
+    const definition = register(registerSettingsCommand, {
       dataBlocked: true,
       workspace: '',
       contentDir: '/tmp/content',
@@ -84,7 +84,8 @@ describe('host 命令面语言合同（BUG-338）', () => {
     assertEnglishUiClean(result.text, '/company-settings en blocked receipt')
   })
 
-  // 负例留证 2026-12-04：BUG-514 —— fiber.dispose() 进入 UNLOADING 期触发 language.set() ⇒ 旧 dispose() 先撤除且重注册调 ctx.effect 抛 INACTIVE_EFFECT，红；活性守卫后绿。
+  // 负例留证 2026-12-04：BUG-514 —— fiber.dispose() 进入 UNLOADING 期触发 language.set() ⇒ 旧 dispose() 先撤除且重注册调 ctx.effect 抛 INACTIVE_EFFECT，
+  // 红；活性守卫后绿。
   it('BUG-514：fiber.dispose() UNLOADING 微任务窗口触发 language.set 不撤旧命令且不抛 INACTIVE_EFFECT', async () => {
     const language = createCompanyLanguageState('zh')
     const ctx = new Context()
@@ -107,7 +108,7 @@ describe('host 命令面语言合同（BUG-338）', () => {
     expect(registerCount).toBe(1)
 
     const disposePromise = ctx.fiber.dispose()
-    expect(() => language.set('en')).not.toThrow()
+    expect(() =>{  language.set('en') }).not.toThrow()
     expect(registerCount).toBe(1)
     expect(disposeCount).toBe(0)
     await disposePromise
@@ -164,11 +165,11 @@ describe('host 命令面语言合同（BUG-338）', () => {
       language,
     }
     const defs = [
-      register(registerDeliverablesCommand as never, shared),
-      register(registerPrdCommand as never, shared),
-      register(registerReqCommand as never, shared),
-      register(registerDeliveryCommand as never, shared),
-      register(registerSettingsCommand as never, { ...shared, contentDir: '/tmp/content', text: (zh: string, en: string) => language.text(zh, en) }),
+      register(registerDeliverablesCommand, shared),
+      register(registerPrdCommand, shared),
+      register(registerReqCommand, shared),
+      register(registerDeliveryCommand, shared),
+      register(registerSettingsCommand, { ...shared, contentDir: '/tmp/content', text: (zh: string, en: string) => language.text(zh, en) }),
     ]
     for (const def of defs) {
       const cmdInput = def.name === 'company-settings' ? 'set productType x' : 'check demo'

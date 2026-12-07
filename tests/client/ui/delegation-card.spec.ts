@@ -123,7 +123,8 @@ describe('委派工具卡（R3 keyless：纯函数视图模型）', () => {
     expect(formatCompactDuration(135_000)).toBe('2m15s')
   })
 
-  // 负例留证 2026-12-07：BUG-616 —— cardStateOf 把 DSH 0.2.2 异步激活回执（meta.kind === 'activation' 或 'started subagent ...'）当成绿色 'ok'（已交稿）并展开吐出英文原串 ⇒ 本用例红；识别为 'dispatched'（已派发）并渲染双语后台跟踪提示后绿。BUG-616
+  // 负例留证 2026-12-07：BUG-616 —— cardStateOf 把 DSH 0.2.2 异步激活回执（meta.kind === 'activation' 或 'started subagent ...'）当成绿色 'ok'（已交稿）
+  // 并展开吐出英文原串 ⇒ 本用例红；识别为 'dispatched'（已派发）并渲染双语后台跟踪提示后绿。BUG-616
   it('BUG-616：识别 DSH 0.2.2 异步委派激活回执为 dispatched（已派发）且展开不再冒充交稿或裸露英文协议串', async () => {
     const activationBlock = settled(BRIEF, 'started subagent vp-eng', {
       meta: { kind: 'activation', name: 'vp-eng', subagentId: 'sub-1' },

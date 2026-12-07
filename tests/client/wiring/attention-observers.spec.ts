@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import { createAttentionRegistry } from '../../../packages/company-pack/src/client/wiring/attention-registry.ts'
-import { installAttentionObservers, registerAttentionObservers, type AttentionRemote, type AttentionSessions } from '../../../packages/company-pack/src/client/wiring/attention-observers.ts'
+import { installAttentionObservers, registerAttentionObservers, registerSessionStatusAttentionObserver, type AttentionRemote, type AttentionSessions } from '../../../packages/company-pack/src/client/wiring/attention-observers.ts'
 
 /** 假远端：记下 handler 与退订函数，测试自己派发（this 由调用方给）。 */
 function fakeRemote() {
@@ -432,5 +432,128 @@ describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办
       }],
     ]))
     expect(registry.list()).toEqual([])
+  })
+
+  it('覆盖 displayReason 多语回退、review/plan-review/未知 kind、shadow 去重与双重清理幂等性', async () => {
+    const listeners = new Set<() => void>()
+    let activeScope = 's-val'
+    let snapshot: ReadonlyMap<string, unknown> = new Map([
+      ['s-rev', { running: false, pendingInteraction: { kind: 'approval', review: true, toolName: 'x' } }],
+      ['s-unk', { running: false, pendingInteraction: { kind: 'unknown-future-kind' } }],
+      ['s-empty-kind', { running: false, pendingInteraction: { kind: '' } }],
+      ['s-q-empty', { running: true, pendingInteraction: { kind: 'question', questions: [] } }],
+      ['s-plan', { running: true, pendingInteraction: { kind: 'plan-review', questions: [{ question: 'Approve plan?' }] } }],
+      ['s-val', { running: true, pendingInteraction: { kind: 'approval', toolName: 'request_signoff', displayReason: { fr: 'Raison locale' } } }],
+      ['s-empty-dr', { running: true, pendingInteraction: { kind: 'approval', toolName: 'request_signoff', displayReason: {} } }],
+      ['s-null-dr', { running: true, pendingInteraction: { kind: 'approval', toolName: 'request_signoff', displayReason: 'not-object' } }],
+    ])
+    const provideSvc = (ctx: Context, name: string, value: unknown): void => {
+      const fn = Reflect.get(ctx, 'provide')
+      if (typeof fn === 'function') Reflect.apply(fn, ctx, [name, value])
+    }
+    const statusReg = createAttentionRegistry()
+    const obsCtx = new Context()
+    const obsHandlers = new Map<string, (this: unknown, request: unknown, next: () => unknown) => unknown>()
+    provideSvc(obsCtx, 'sessions', { scopeOf: () => activeScope })
+    provideSvc(obsCtx, 'remote', { $on: (ev: string, fn: (this: unknown, r: unknown, next: () => unknown) => unknown) => { obsHandlers.set(ev, fn); return () => {} } })
+    provideSvc(obsCtx, 'locale', { resolveText: (v: unknown) => (v && typeof v === 'object' && 'fr' in v ? '' : 'Resolved label') })
+    provideSvc(obsCtx, 'uiSession', {
+      sessionStatus: {
+        getSnapshot: () => snapshot,
+        subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+      },
+    })
+    const fiber = obsCtx.plugin({ name: 'obs-edge', apply(subCtx) { installAttentionObservers(subCtx, statusReg) } })
+    await fiber.await()
+    expect(statusReg.list().some(i => i.sessionId === 's-rev')).toBe(false)
+    expect(statusReg.list().some(i => i.sessionId === 's-unk')).toBe(false)
+    expect(statusReg.list().some(i => i.sessionId === 's-empty-kind')).toBe(false)
+    expect(statusReg.list().some(i => i.sessionId === 's-q-empty')).toBe(true)
+    expect(statusReg.list().some(i => i.sessionId === 's-plan')).toBe(true)
+    expect(JSON.stringify(statusReg.list().find(i => i.sessionId === 's-val'))).toContain('Raison locale')
+
+    // Repeat emission with identical keys keeps active items without duplicating
+    for (const fn of listeners) fn()
+    expect(statusReg.list().filter(i => i.sessionId === 's-plan')).toHaveLength(1)
+
+    // Shadow suppression: remote.$on while sessionStatus active on s-val::approval hits statusCounts.has(slot)
+    await Promise.resolve(obsHandlers.get('approval/request')?.call({}, { toolName: 'request_signoff', reason: 'shadow' }, () => 'ok'))
+
+    // Two concurrent remote entries on s-shadow::question: settle one while second remains, then evict remaining via sessionStatus
+    activeScope = 's-shadow'
+    let resolveQ1!: () => void
+    let resolveQ2!: () => void
+    const q1Promise = Promise.resolve(obsHandlers.get('user-questions/request')?.call({}, { questions: [{ question: 'Q1?' }] }, () => new Promise<void>((r) => { resolveQ1 = r })))
+    const q2Promise = Promise.resolve(obsHandlers.get('user-questions/request')?.call({}, { questions: [{ question: 'Q2?' }] }, () => new Promise<void>((r) => { resolveQ2 = r })))
+    resolveQ1()
+    await q1Promise
+
+    // Also test two concurrent status items in same slot s-val::approval so counter > 1 and one releases before the other
+    snapshot = new Map([
+      ['s-val', { running: true, pendingInteraction: { kind: 'approval', key: 'k1', toolName: 'request_signoff', displayReason: { fr: 'Raison locale' } } }],
+      ['s-val-2', { running: true, pendingInteraction: { sessionId: 's-val', kind: 'approval', key: 'k2', toolName: 'request_signoff' } }],
+      ['s-shadow', { running: true, pendingInteraction: { kind: 'question', key: 'q-auth', questions: [{ question: 'Auth?' }] } }],
+      ['s-plan', { running: true, pendingInteraction: { kind: 'plan-review', questions: [{ question: 'Approve plan?' }] } }],
+    ])
+    for (const fn of listeners) fn()
+    snapshot = new Map([
+      ['s-val', { running: true, pendingInteraction: { kind: 'approval', key: 'k1', toolName: 'request_signoff', displayReason: { fr: 'Raison locale' } } }],
+    ])
+    for (const fn of listeners) fn()
+    resolveQ2()
+    await q2Promise
+
+    // Missing / invalid sessionStatus safely skips observer registration
+    for (const badUiSession of ['not-object', {}, { sessionStatus: { getSnapshot: () => new Map(), subscribe: 'not-fn' } }]) {
+      const missingCtx = new Context()
+      provideSvc(missingCtx, 'sessions', { scopeOf: () => undefined })
+      provideSvc(missingCtx, 'remote', { $on: () => () => {} })
+      provideSvc(missingCtx, 'uiSession', badUiSession)
+      const missingFiber = missingCtx.plugin({ name: 'obs-missing', apply(subCtx) { installAttentionObservers(subCtx, createAttentionRegistry()) } })
+      await missingFiber.await()
+      await missingFiber.dispose()
+    }
+
+    // Install with minimal ctx stub omitting scoped.get & locale resolving to non-string
+    const noGetReg = createAttentionRegistry()
+    const minimalCtxLike = {
+      inject: (_deps: unknown, cb: (scoped: unknown) => void) => {
+        cb({
+          effect: (fn: () => () => void) => fn(),
+          uiSession: { sessionStatus: { getSnapshot: () => new Map([['s-bare', { running: true, pendingInteraction: { kind: 'approval', displayReason: { other: ' ', num: 123 } } }]]), subscribe: () => () => {} } },
+          sessions: { scopeOf: () => undefined },
+          remote: { $on: () => () => {} },
+        })
+        cb({
+          get: () => ({ resolveText: () => 123 }),
+          effect: (fn: () => () => void) => fn(),
+          uiSession: { sessionStatus: { getSnapshot: () => new Map([['s-non-str', { running: true, pendingInteraction: { kind: 'approval', displayReason: { other: ' ', num: 123 } } }]]), subscribe: () => () => {} } },
+          sessions: { scopeOf: () => undefined },
+          remote: { $on: () => () => {} },
+        })
+        return () => {}
+      },
+    }
+    Reflect.apply(installAttentionObservers, undefined, [minimalCtxLike, noGetReg])
+
+    // Direct registerSessionStatusAttentionObserver idempotency, double dispose & post-dispose listener guard
+    let directListener: (() => void) | undefined
+    const directReg = createAttentionRegistry()
+    const offDirect = registerSessionStatusAttentionObserver({
+      sessionStatus: {
+        getSnapshot: () => new Map([['s-d', { running: true, pendingInteraction: { kind: 'approval', displayReason: { zh: 'ok' } } }]]),
+        subscribe: (fn) => { directListener = fn; return () => {} },
+      },
+      attention: directReg,
+      resolveText: () => 'Custom resolved',
+    })
+    const directObs = { getSnapshot: () => directReg.snapshot(), subscribe: (l: () => void) => directReg.subscribe(l) }
+    expect(directObs.getSnapshot()).toHaveLength(1)
+    offDirect()
+    offDirect()
+    directListener?.()
+
+    await fiber.dispose()
+    expect(statusReg.list()).toEqual([])
   })
 })

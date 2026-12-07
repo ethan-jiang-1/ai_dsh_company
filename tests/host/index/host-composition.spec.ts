@@ -66,7 +66,7 @@ const wait = (): Promise<void> => new Promise((resolve) => { setImmediate(resolv
 describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）', () => {
   it('全局注册面固定：四个工具 + 六个生产命令（/company-diagnostics 仅在显式 dev 标志开启时注册）', async () => {
     const { ctx, tools, commands } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     expect([...tools.keys()].sort()).toEqual(['cultivation_propose', 'quality_loop_verdict_hash', 'request_signoff', 'workspace_doors'])
     expect([...commands.keys()].sort()).toEqual(['company-settings', 'cultivation', 'deliverables', 'delivery', 'prd', 'req'])
@@ -75,7 +75,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
     // Explicit dev flag opts into /company-diagnostics
     env.set({ DSH_COMPANY_DEV: '1' })
     const devMount = mount()
-    devMount.ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void devMount.ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     expect([...devMount.commands.keys()].sort()).toEqual(['company-diagnostics', 'company-settings', 'cultivation', 'deliverables', 'delivery', 'prd', 'req'])
     await devMount.ctx.fiber.dispose()
@@ -84,7 +84,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
   it('/company-diagnostics client-error 落 home logs 并脱敏 token（显式 dev 标志）', async () => {
     env.set({ DSH_COMPANY_DEV: '1' })
     const { ctx, commands } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     const diagnostic = commands.get('company-diagnostics') as {
       handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }>
@@ -114,7 +114,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
     mkdirSync(join(env.company, '.dsh-company'), { recursive: true })
     writeFileSync(join(env.company, '.dsh-company/bundle.json'), '{not-json')
     const { ctx, commands } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     const diagnostic = commands.get('company-diagnostics') as {
       handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }>
@@ -129,7 +129,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
   it('/company-diagnostics 超过 256 KiB 轮转为 .1（日志有界）', async () => {
     env.set({ DSH_COMPANY_DEV: '1' })
     const { ctx, commands } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     const diagnostic = commands.get('company-diagnostics') as {
       handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }>
@@ -147,7 +147,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
 
   it('dispose 摘掉全部注册（不留幽灵工具）', async () => {
     const { ctx, tools, commands } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     expect(tools.size).toBe(4)
     await ctx.fiber.dispose()
@@ -157,7 +157,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
 
   it('无 agent 上下文时 request_signoff 回 unavailable，不抛错也不发审批', async () => {
     const { ctx, tools, approval } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     const definition = tools.get('request_signoff') as {
       execute: (args: unknown, exec: unknown) => Promise<{ decision: string; note: string }>
@@ -172,7 +172,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
   it('home 数据面白名单：client-errors 落 logs；公司盘不多写', async () => {
     env.set({ DSH_COMPANY_BOOTSTRAP: 'on', DSH_COMPANY_DEV: '1' })
     const { ctx, commands } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     const diagnostic = commands.get('company-diagnostics') as {
       handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }>
@@ -191,7 +191,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
 
   it('工具与命令的 schema 形状可判（模型可见面的最小锚）', async () => {
     const { ctx, tools, commands } = mount()
-    ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
     await wait()
     const signoff = tools.get('request_signoff') as {
       parameters: { type: string; required: readonly string[]; properties: Record<string, unknown> }
@@ -201,6 +201,15 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
     expect([...signoff.parameters.required].sort()).toEqual(['line', 'summary'])
     const deliverables = commands.get('deliverables') as { input: { hint: string } }
     expect(deliverables.input.hint).toContain('audit')
+    await ctx.fiber.dispose()
+  })
+
+  it('无 DSH_COMPANY_HOME 且非公司工作区时安全进入 dataBlocked', async () => {
+    env.set({ DSH_COMPANY_HOME: '' })
+    const { ctx, tools } = mount()
+    void ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => apply(scoped, {}) })
+    await wait()
+    expect(tools.size).toBe(4)
     await ctx.fiber.dispose()
   })
 })

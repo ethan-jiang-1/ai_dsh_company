@@ -39,7 +39,8 @@
 
 1. **定切片（先核契约、查 ADR + 全仓 grep）**：立卡或修边界前查 `docs/contracts/`（含核心 `implemented/` 与 `rejected/` 禁区）并跑 `pnpm notes:for <path>`，再扫 `notes/rejected/`；改删工具/配置/默认路径前跑 `git grep` 清零。**UI/UX 垂直小切片纪律**：按单个完整用户动作垂直拆小提交，建议单提交 `src/client/` ≤ 15 文件且 ≤ +800 行，禁跨四层堆数千行大爆炸变更。
 2. **最窄实施（证据先行）**：机制面先写红测、行为面先立场景，再改 owner 实现；每条修好的边界/盲审阻断须同提交配实跑红→绿用例；命令/路径/计数一律核对自真实输出。[vendor/dsh/ 绝对只读](../policy.md#p0-绝对铁律严禁改动-vendordsh)。
-3. **选证据**：跑能因回归变红的最窄检查，再按受影响面补真实入口（见 [tests/README](../../tests/README.md)）；收口前按 [close-out-definition](../../.agents/skills/close-out-definition/SKILL.md) 过 8 步结构化探索走查单。
+3. **选证据**：跑能因回归变红的最窄检查，收尾必过 `pnpm typecheck && pnpm lint && pnpm dup && pnpm test:checks && pnpm verify`（`tests/checks/*.test.ts` 走 Vitest），
+   按改动面补真实入口（[tests/README](../../tests/README.md) · [TS对齐1 Note](../../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)）；收口按 [close-out-definition](../../.agents/skills/close-out-definition/SKILL.md) 自查。
 4. **同步事实**：docs 只写现行合同；有新决定/约束/关键验证才写 Note；既有事实变化只改 owner。
 5. **交接**：逐项报已完成、未验证、未完成与下一步；仅报实跑命令。先过盲审再 `git mv` 归档。
 

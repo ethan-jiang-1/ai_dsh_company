@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// 负例留证 2026-11-27：document.visibilitychange 直接绑 wake() 不判 visibilityState === 'visible' ⇒ 切后台 hidden 时仍发整套 read/list 请求（BUG-400）；仅 visible 时唤醒后绿。BUG-400
+// 负例留证 2026-11-27：document.visibilitychange 直接绑 wake() 不判 visibilityState === 'visible' ⇒ 切后台 hidden 时仍发整套 read/list 请求（BUG-400）；
+// 仅 visible 时唤醒后绿。BUG-400
 /**
  * 跨实例刷新广播的**订阅侧**判据（2026-10-19）：发布侧（成功即 dispatch）已在交互档钉住；
  * 这里证明「事件到达 ⇒ 面板真的重读」。浏览器里的多实例路径（公司页第四子页）当前**未验成**
@@ -96,7 +97,8 @@ describe('records 摘要全扫 + open/最近 N 全文（2026-10-27 R1）', () =>
 
 // 截断 ≠ 全文：`readRecord` 的 eof=false 必须让记录保持 bodyTruncated=true，
 // 面板才会说「只加载了前 N 行」；此前 eof 被丢、bodyTruncated 被无条件写 false。
-// 负例留证 2026-11-22：把 readRecord 的 bodyTruncated 写回 false 后 `vitest run tests/client/cultivation/cultivation-data.spec.ts` 1 failed；改回 !eof 后 5/5 绿。BUG-298
+// 负例留证 2026-11-22：把 readRecord 的 bodyTruncated 写回 false 后 `vitest run tests/client/cultivation/cultivation-data.spec.ts` 1 failed；
+// 改回 !eof 后 5/5 绿。BUG-298
 describe('record 截断（BUG-298）', () => {
   it('eof=false ⇒ 该记录 bodyTruncated 保持 true（不当全文）', async () => {
     const head = '---\nkind: correction\ntargetRole: ceo\nproposerRole: ceo\nproposerKind: human\nsource: test\nexpectation: e\nstatus: open\n---\n\nbody\n'
@@ -183,7 +185,7 @@ describe('journal 预览补读标题（BUG-322）', () => {
     }
     let data: CultivationPanelData | undefined
     function Probe(): null {
-      data = useCultivationPanelData(files as never, 'session-1' as never)
+      data = useCultivationPanelData(files, 'session-1' as never)
       return null
     }
     const container = document.createElement('div')
@@ -311,13 +313,14 @@ describe('visibilitychange 后台过滤（BUG-400）', () => {
   })
 })
 
-// 负例留证 2026-11-22：删掉 `{capControl('mine', …)}` 那一行后 `vitest run tests/client/cultivation/cultivation-data.spec.ts` 失败（「这些键声明了但渲染面从不消费：mine」）；还原后绿。BUG-306
+// 负例留证 2026-11-22：删掉 `{capControl('mine', …)}` 那一行后 `vitest run tests/client/cultivation/cultivation-data.spec.ts`
+// 失败（「这些键声明了但渲染面从不消费：mine」）；还原后绿。BUG-306
 describe('LIST_CAPS：每个声明键都有渲染面消费点（BUG-306）', () => {
   it('声明键集合 == 渲染面 capControl 的键集合', async () => {
     const { readFileSync } = await import('node:fs')
-    const { join, resolve } = await import('node:path')
-    const root = resolve('.')
-    const hook = readFileSync(join(root, 'packages/company-pack/src/client/cultivation/use-cultivation-board.tsx'), 'utf8')
+    const nodePath = await import('node:path')
+    const root = nodePath.resolve('.')
+    const hook = readFileSync(nodePath.join(root, 'packages/company-pack/src/client/cultivation/use-cultivation-board.tsx'), 'utf8')
     const declared = /\/\*\*[^*]*\*\/\s*const LIST_CAPS = \{([^}]*)\}/.exec(hook)?.[1]
     expect(declared).toBeDefined()
     const keys = [...(declared ?? '').matchAll(/(\w+)\s*:/g)].map(match => match[1]).sort()
@@ -325,7 +328,7 @@ describe('LIST_CAPS：每个声明键都有渲染面消费点（BUG-306）', () 
     const consumers = [
       'packages/company-pack/src/client/cultivation/CultivationBoardSections.tsx',
       'packages/company-pack/src/client/cultivation/CultivationInbox.tsx',
-    ].map(path => readFileSync(join(root, path), 'utf8')).join('\n')
+    ].map(path => readFileSync(nodePath.join(root, path), 'utf8')).join('\n')
     const used = [...consumers.matchAll(/capControl\('(\w+)'/g)].map(match => match[1])
     expect(keys.filter(key => !used.includes(key))).toEqual([])
   })
@@ -448,7 +451,8 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
     }
   })
 
-  // 负例留证 2026-12-04：若 useCultivationPanelData 在 sessionId 变更时继续返回旧 session 的 state 直到新 load 完成 ⇒ 跨会话/工作区短暂或持久残留前会话培养记录，BUG-452 红；按 syncedSessionId 原子清零后绿。BUG-452
+  // 负例留证 2026-12-04：若 useCultivationPanelData 在 sessionId 变更时继续返回旧 session 的 state 直到新 load 完成 ⇒ 跨会话/工作区短暂或持久残留前会话培养记录，BUG-452 红；
+  // 按 syncedSessionId 原子清零后绿。BUG-452
   it('BUG-452：sessionId 切换且新会话仍在加载时立即归零上一会话的 journalRows/records/brokenRecords/recordsProblem', async () => {
     const { recordText } = await import('../../../packages/company-pack/src/lib/cultivation/cultivation.ts')
     const view: { data: CultivationPanelData | null } = { data: null }
@@ -474,7 +478,7 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
       readRecord: async (_sid: string, path: string) => ({ ok: true as const, eof: true, text: path.includes('bad-a') ? 'corrupt' : rec }),
     }
     function Probe({ sid }: { readonly sid: string }): null {
-      view.data = useCultivationPanelData(files as never, sid as never)
+      view.data = useCultivationPanelData(files, sid as never)
       return null
     }
     const host = document.createElement('div')

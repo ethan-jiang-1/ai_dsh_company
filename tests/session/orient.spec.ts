@@ -258,16 +258,18 @@ describe('待核工作候选扫描（RFC orient-scan-view，R3′ 口径）', ()
     motion(ws, 'motion-closed', { final: true, ceo: brief([assign('T1', 'vp-sales', 'none')]) })
     motion(ws, 'motion-open', { ceo: brief([assign('T1', 'vp-sales', 'none'), assign('T2', 'cfo', 'T9')]) })
     motion(ws, 'motion-drift', { ceo: brief([assign('T1', 'vp-eng', 'none'), assign('T2', 'coo', 'T1'), assign('T3', 'vp-sales', 'T5')]), drafts: ['vp-eng.md'] })
-    const scan: any = scanDeliverables(ws)
+    const scan = scanDeliverables(ws)
     expect(scan['motion-closed']).toEqual({ closed: true, candidates: [], blocked: [] })
     const open = scan['motion-open']
+    if (open === undefined || open.closed) throw new Error('expected open motion')
     expect(open.closed).toBe(false)
-    expect(open.candidates.map((c: any) => c.task)).toEqual(['T1'])
-    expect(open.blocked.map((b: any) => b.task)).toEqual(['T2'])
+    expect(open.candidates.map(c => c.task)).toEqual(['T1'])
+    expect(open.blocked.map(b => b.task)).toEqual(['T2'])
     const drift = scan['motion-drift']
-    expect(drift.candidates.map((c: any) => `${c.task}${c.depByDisk ? 'ᵈ' : ''}`)).toEqual(['T1', 'T2ᵈ'])
-    expect(drift.candidates.find((c: any) => c.task === 'T1')!.stale).toBe(true)
-    expect(drift.blocked.map((b: any) => b.task)).toEqual(['T3'])
+    if (drift === undefined || drift.closed) throw new Error('expected drift motion')
+    expect(drift.candidates.map(c => `${c.task}${c.depByDisk ? 'ᵈ' : ''}`)).toEqual(['T1', 'T2ᵈ'])
+    expect(drift.candidates.find(c => c.task === 'T1')?.stale).toBe(true)
+    expect(drift.blocked.map(b => b.task)).toEqual(['T3'])
   })
 
   it('渲染：公司盘后带「待核工作候选」节（R3′ 口径 + 零容忍门槛声明）；空盘如实「无动议在盘」', () => {
@@ -301,8 +303,8 @@ describe('run trace 视图（引用合同字段，引用不复制）', () => {
       'workspace:',
       '  expected: workspace.expected/',
     ].join('\n'))
-    const view: any = runBundleView(root, 'mini')
-    expect(view.fields.scenario).toBe('mini')
+    const view = runBundleView(root, 'mini')
+    expect((view.fields as { scenario?: string }).scenario).toBe('mini')
     expect(view.refs.sessionLeadExists).toBe(false)
     expect(view.refs.sessionChildrenCount).toBe(0)
     expect(view.refs.workspaceExpectedExists).toBe(false)

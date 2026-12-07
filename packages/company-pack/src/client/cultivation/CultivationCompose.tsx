@@ -16,6 +16,7 @@
  */
 import { Button, Input, PathLabel, Pill } from '@deepseek-ai/dsh-client-ui-primitives'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { asOptional } from '../../lib/shared/guards.ts'
 import { CULTIVATION_ROLES, extractSubmittedRecordId, roleLabel as defaultRoleLabel } from '../../lib/cultivation/cultivation.ts'
 import { clipExcerpt, encodeContextToken, secretLikeFindings, type CultivationContextRef } from '../../lib/cultivation/cultivation-context.ts'
 import {
@@ -212,17 +213,18 @@ export function CultivationCompose(props: CultivationComposeProps) {
       setContext(null)
       setContextStatus('idle')
       setContextProblem(null)
-      if (intent.messageId !== undefined) {
+      const intentMessageId = intent.messageId
+      if (intentMessageId !== undefined) {
         const sourceSessionId = intent.sessionId ?? currentSessionId
         if (!sources || !sourceSessionId) {
           setContextProblem(CULTIVATION_COPY.contextCwdUnknown)
-          store.reportOutcome?.({ id: intent.id, ok: false, messageId: intent.messageId, problem: CULTIVATION_COPY.contextCwdUnknown })
+          store.reportOutcome?.({ id: intent.id, ok: false, messageId: intentMessageId, problem: CULTIVATION_COPY.contextCwdUnknown })
           return
         }
         const report = (res: { readonly ok: true } | { readonly ok: false; readonly problem: string }): void => {
           store.reportOutcome?.(res.ok
-            ? { id: intent.id, ok: true, messageId: intent.messageId! }
-            : { id: intent.id, ok: false, messageId: intent.messageId!, problem: res.problem })
+            ? { id: intent.id, ok: true, messageId: intentMessageId }
+            : { id: intent.id, ok: false, messageId: intentMessageId, problem: res.problem })
         }
         const result = sources.listSessions(sourceSessionId, nextTargetRole)
         if (!result.ok) {
@@ -240,18 +242,18 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 mode: intent.mode ?? 'unknown',
                 role: nextTargetRole,
               },
-            }, false, intent.messageId, report)
+            }, false, intentMessageId, report)
             return
           }
-          const err = result.problem ?? CULTIVATION_COPY.contextCwdUnknown
-          setContextProblem(err)
-          report({ ok: false, problem: err })
+          const err = asOptional(result.problem) ?? ''
+          setContextProblem(err === '' ? CULTIVATION_COPY.contextCwdUnknown : err)
+          report({ ok: false, problem: err === '' ? CULTIVATION_COPY.contextCwdUnknown : err })
           return
         }
         const capped = result.capped ?? 0
         const matched = result.value.find(row => row.sessionId === sourceSessionId) ?? result.value.find(row => row.current)
         if (matched !== undefined) {
-          void pickSession(matched, false, intent.messageId, report)
+          void pickSession(matched, false, intentMessageId, report)
         } else if (capped >= 0) {
           void pickSession({
             sessionId: sourceSessionId,

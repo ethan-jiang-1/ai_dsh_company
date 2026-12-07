@@ -318,7 +318,10 @@ describe('readSessionPreview 按 messageId 精确选轮（BUG-468）', () => {
     const sessions = sources.listSessions('current')
     expect(sessions.ok).toBe(true)
     if (!sessions.ok) return
-    const preview = await (sources.readPreview as (r: unknown, s: AbortSignal, o?: { readonly messageId?: string }) => Promise<{ ok: boolean; turn?: { turn: number; text: string } }>)(
+    const readPreview = sources.readPreview as (
+      r: unknown, s: AbortSignal, o?: { readonly messageId?: string },
+    ) => Promise<{ ok: boolean; turn?: { turn: number; text: string } }>
+    const preview = await readPreview(
       sessions.value[0]!,
       new AbortController().signal,
       { messageId: 'msg-turn-1' },

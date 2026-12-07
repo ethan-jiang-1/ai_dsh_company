@@ -21,6 +21,7 @@ import {
   mergeSessionProjectionValues,
   readCompanyPulse,
   useArchivedSessionSet,
+  type ProjectionBag,
 } from '../data/workspace-text.ts'
 import { COMPANY_NS } from '../locales.ts'
 import { roleText } from '../roles.ts'
@@ -65,6 +66,19 @@ function collectSessionSubtree(
   return family
 }
 
+function useSessionChromeProjection(
+  sessionId: SessionId,
+  useSessions: SessionRowPulseHoverProps['useSessions'],
+) {
+  const liveValues = useSessions(s => (s as {
+    readonly projectionsBySession?: Readonly<Record<string, { readonly values?: ProjectionBag } | undefined>>
+  }).projectionsBySession?.[sessionId]?.values)
+  const summaryValues = useSessions(s => (s as {
+    readonly byId?: Readonly<Record<string, { readonly projectionValues?: ProjectionBag } | undefined>>
+  }).byId?.[sessionId]?.projectionValues)
+  return mergeSessionProjectionValues(liveValues, summaryValues)
+}
+
 /** 左侧会话悬停卡中的组织脉搏段（非公司、已归档与普通 CEO 纯对话静默返回 null，交还原生悬停卡）。 */
 export function SessionRowPulseHover({
   sessionId,
@@ -75,9 +89,7 @@ export function SessionRowPulseHover({
 }: SessionRowPulseHoverProps): ReactNode {
   const archivedSet = useArchivedSessionSet(useWorkspaces)
   const isArchived = archivedSet.has(String(sessionId))
-  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
-  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
-  const values = mergeSessionProjectionValues(liveValues, summaryValues)
+  const values = useSessionChromeProjection(sessionId, useSessions)
   const presetRaw = values?.agentPreset
   const byId = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly parentId?: SessionId } | undefined>>
@@ -164,9 +176,7 @@ export function SessionRowHqMenuItem({
 }: SessionRowHqMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
   const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
-  const liveValues = useSessions(s => s.projectionsBySession?.[sessionId]?.values)
-  const summaryValues = useSessions(s => s.byId?.[sessionId]?.projectionValues)
-  const values = mergeSessionProjectionValues(liveValues, summaryValues)
+  const values = useSessionChromeProjection(sessionId, useSessions)
   const isRunning = useSessions(s => (s as unknown as {
     readonly byId?: Readonly<Record<string, { readonly running?: boolean } | undefined>>
   }).byId?.[sessionId]?.running === true)
@@ -199,10 +209,14 @@ export function SessionRowCultivateMenuItem({
 }: SessionRowCultivateMenuItemProps): ReactNode {
   const [, setOpen] = useMenuOpenState()
   const isArchived = useArchivedSessionSet(useWorkspaces).has(String(sessionId))
-  const presetRaw = useSessions(s =>
-    s.projectionsBySession?.[sessionId]?.values?.agentPreset
-    ?? s.byId?.[sessionId]?.projectionValues?.agentPreset,
-  )
+  const presetRaw = useSessions((s) => {
+    const bag = s as {
+      readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly agentPreset?: unknown } } | undefined>>
+      readonly byId?: Readonly<Record<string, { readonly projectionValues?: { readonly agentPreset?: unknown } } | undefined>>
+    }
+    return bag.projectionsBySession?.[sessionId]?.values?.agentPreset
+      ?? bag.byId?.[sessionId]?.projectionValues?.agentPreset
+  })
   if (isArchived || asRoleId(presetRaw) === null) return null
   return (
     <MenuItemButton

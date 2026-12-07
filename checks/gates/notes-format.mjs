@@ -30,7 +30,7 @@ import { verifyReceiptLines } from '../../tools/lib/session/notes-audit.mjs'
 // 生效日：格式 2026-11-30 定稿；文件名日期 ≥ 2026-12-01 的 Note 必须满足完整骨架（含 `## 后果`），
 //   更早的存量按迁移当日形态保留（`## 后果` 不追补）。**三边不按日期豁免**（2026-11-30 用户裁决：
 //   108/108 回填后切片无存在理由；且退切片前先把 31 篇 `无 — 存量未钉住` 占位词钉成真 Pin / 真代价）。
-// 负例留证：tests/checks/notes-format.test.mjs（临时树逐条植入 → 红 → 删 → 绿）。
+// 负例留证：tests/checks/notes-format.test.ts（临时树逐条植入 → 红 → 删 → 绿）。
 // 真树负例留证 2026-11-30：① 临时放一篇无三边 Note → `FAIL notes-format: 缺 \`> Owns:\`…`；
 //   ② 删陈旧 Note `2026-11-10-materiality-and-trace-decision` 的 `> Pin:`（旧日期，切片已退）→
 //   `FAIL notes-format: 缺 \`> Pin:\``；还原后 `PASS notes-format`。

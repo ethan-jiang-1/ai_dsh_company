@@ -1,10 +1,12 @@
 // 负例留证 2026-11-20：这五条都是「修法被回退」的静态反证；每条的原始红都已在真入口上见过，
 // 这里只需要把修法删回去即可复现：
 // 负例留证 2026-11-20：删掉 company.mjs 里 `mkdirSync(home, { recursive: true })` 一行 ⇒ BUG-283 用例红（真实现象：home 不存在时 exit null、空 stderr）。
-// 负例留证 2026-11-20：删掉 `for (const signal of ['SIGINT','SIGTERM','SIGHUP'])` 块 ⇒ BUG-284 用例红（真实现象：kill wrapper 后子进程存活并持 writer lease，下一次启动报「公司数据已停写」）。
+// 负例留证 2026-11-20：删掉 `for (const signal of ['SIGINT','SIGTERM','SIGHUP'])` 块 ⇒ BUG-284 用例红（真实现象：kill wrapper 后子进程存活并持 writer lease，
+// 下一次启动报「公司数据已停写」）。
 // 负例留证 2026-11-20：把升级守卫改回 `bundle 身份保留创建版本` ⇒ BUG-285 用例红（真实现象：lane 报 1 FAILURE「身份保留创建版本 0.11.9（0.11.10）」）。
 // 负例留证 2026-11-20：把任一可访问名改回 `name: 'Search sessions'` 等英文单语 ⇒ BUG-287 用例红（真实现象：默认 zh 档 attention-e2e 15s 超时）。
-// 负例留证 2026-11-20：把 JOURNAL_GAP 改回 `join(REHEARSAL, 'journal', 'gift-rule-gap.md')` ⇒ BUG-289 用例红（真实现象：连续两样本 2 FAILURE，而产品其实写对了 `.dsh-company/kb/ceo/journal/`）。
+// 负例留证 2026-11-20：把 JOURNAL_GAP 改回 `join(REHEARSAL, 'journal', 'gift-rule-gap.md')` ⇒ BUG-289 用例红（真实现象：连续两样本 2 FAILURE，
+// 而产品其实写对了 `.dsh-company/kb/ceo/journal/`）。
 /**
  * dev 入口与真入口车道的回归守卫（2026-11-20 端到端验收轮）。
  *
@@ -69,7 +71,8 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
     expect(line, '退回 workspace 根的旧路径 = 假红').not.toBe("const JOURNAL_GAP = join(REHEARSAL, 'journal', 'gift-rule-gap.md')")
   })
 
-  // 负例留证 2026-12-05：BUG-531 / BUG-537 / BUG-538 / BUG-539 —— 退回 startWeb 缺省 web、删除 cdp-probe REQ-001 未命名兜底、退回 `getByRole('button', { name: /^待办/ })` 或退回 phase3 `>= 3` ⇒ 各对应真入口车道红，以下守卫同步红；修复后绿。
+  // 负例留证 2026-12-05：BUG-531 / BUG-537 / BUG-538 / BUG-539 —— 退回 startWeb 缺省 web、删除 cdp-probe REQ-001 未命名兜底、
+  // 退回 `getByRole('button', { name: /^待办/ })` 或退回 phase3 `>= 3` ⇒ 各对应真入口车道红，以下守卫同步红；修复后绿。
   it('BUG-531 / BUG-537 / BUG-538 / BUG-539：入口车道对齐 company profile、冷启会话兜底、OpsHub tab 与第 4 轮收口', () => {
     const probeWeb = read('tools/lib/probe/probe-web.mjs')
     expect(probeWeb).toContain("profile = 'company'")
@@ -97,7 +100,8 @@ describe('dev 入口与车道：修法不回退（行为证据归真入口车道
     expect(humanLoopLane).toContain("'Internal Testing Notice', 'Preview Notice'")
   })
 
-  // 负例留证 2026-12-07：BUG-580 —— attention-e2e/human-loop-e2e 若退回等待已消失的 `getByRole('tab', { name: /^Chat$|^对话$/ })` 则 15s 超时红；isolation-matrix 若不清除 `DSH_COMPANY_BROWSER` 则污染全局 dsh 刷出 `browser-use-def: never started` 告警；修复后绿。
+  // 负例留证 2026-12-07：BUG-580 —— attention-e2e/human-loop-e2e 若退回等待已消失的 `getByRole('tab', { name: /^Chat$|^对话$/ })` 则 15s 超时红；
+  // isolation-matrix 若不清除 `DSH_COMPANY_BROWSER` 则污染全局 dsh 刷出 `browser-use-def: never started` 告警；修复后绿。
   it('BUG-580：审批/人机 E2E 车道改等空白 Hero 退场且 isolation-matrix 清理 DSH_COMPANY_BROWSER', () => {
     for (const lanePath of ['checks/lanes/attention-e2e.entry.mjs', 'checks/lanes/human-loop-e2e.entry.mjs']) {
       const text = read(lanePath)

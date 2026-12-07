@@ -33,6 +33,7 @@ import {
   toolResultIsError,
   type SessionEventDataLike,
 } from '../../lib/presence/session-events.ts'
+import { registerOptionalSessionProjection } from './delegation-terminal.ts'
 
 export const COMPANY_SESSION_PULSE_KEY = 'companySessionPulse'
 
@@ -232,15 +233,13 @@ function promoteBackgroundWorkflows(
   activeDelegationIds: readonly string[],
   bgRunId: string | undefined,
 ): readonly string[] {
-  let changed = false
   const next = activeDelegationIds.map((entry) => {
     if (!entry.startsWith('wf:')) return entry
     const runId = entry.slice('wf:'.length)
     if (bgRunId !== undefined && runId !== bgRunId) return entry
-    changed = true
     return `bgwf:${runId}`
   })
-  return changed ? next : activeDelegationIds
+  return next.some((entry, idx) => entry !== activeDelegationIds[idx]) ? next : activeDelegationIds
 }
 
 function parseSeatMode(raw: unknown): CompanySeatMode {
@@ -336,12 +335,13 @@ function upsertBoundedSeat(
   seats: readonly CompanySessionPulseSeat[],
   patch: CompanySessionPulseSeat,
 ): readonly CompanySessionPulseSeat[] {
-  const index = seats.findIndex(item => item.id === patch.id || (patch.childSessionId !== undefined && item.childSessionId === patch.childSessionId))
-  if (index === -1) {
+  const index = seats.findIndex(item =>
+    item.id === patch.id || (patch.childSessionId !== undefined && item.childSessionId === patch.childSessionId))
+  const existing = index >= 0 ? seats[index] : undefined
+  if (existing === undefined) {
     const next = [...seats, patch]
     return next.length > MAX_TRACKED_SEATS ? next.slice(next.length - MAX_TRACKED_SEATS) : next
   }
-  const existing = seats[index]!
   const merged: CompanySessionPulseSeat = {
     id: existing.id,
     status: patch.status,
@@ -369,15 +369,13 @@ function updateSeatStatus(
 ): readonly CompanySessionPulseSeat[] {
   const targets = matchIds.filter(id => id !== '')
   if (targets.length === 0) return seats
-  let changed = false
   const next = seats.map((seat) => {
     const matched = targets.includes(seat.id)
       || (seat.childSessionId !== undefined && targets.includes(seat.childSessionId))
     if (!matched || seat.status === status) return seat
-    changed = true
     return { ...seat, status }
   })
-  return changed ? next : seats
+  return next.some((seat, idx) => seat !== seats[idx]) ? next : seats
 }
 
 export const companySessionPulseDefinition = {
@@ -893,16 +891,15 @@ export const companySessionPulseDefinition = {
         const turnEndSeatStatus: CompanySeatStatus = kind === 'error' || kind === 'aborted' || kind === 'cancelled' || kind === 'refusal'
           ? 'failed'
           : 'done'
-        let seatsChanged = false
         const nextSeats = state.seats.map((seat) => {
           if (seat.status !== 'running') return seat
           const stillActive = nextDelegations.includes(`child:${seat.id}`)
             || nextDelegations.includes(`member:${seat.id}`)
             || liveBgChildren.has(seat.id)
           if (stillActive) return seat
-          seatsChanged = true
           return { ...seat, status: turnEndSeatStatus }
         })
+        const seatsChanged = nextSeats.some((seat, idx) => seat !== state.seats[idx])
         const nextSince = resolveActiveSince(state.activeDelegationIds, nextDelegations, state.activeSince, event)
         return withOptionalActiveSince({
           ...state,
@@ -941,12 +938,5 @@ export const companySessionPulseDefinition = {
  * @param ctx - host context.
  */
 export function registerCompanySessionPulse(ctx: Context): void {
-  if (typeof (ctx as unknown as { inject?: unknown }).inject !== 'function') return
-  ctx.inject(['sessionProjections'], async (scope) => {
-    const registry = (scope as unknown as {
-      readonly sessionProjections?: { register(definition: unknown): unknown }
-    }).sessionProjections
-    if (registry === undefined) return
-    await registry.register(companySessionPulseDefinition)
-  })
+  registerOptionalSessionProjection(ctx, companySessionPulseDefinition)
 }

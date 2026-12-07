@@ -72,7 +72,7 @@ function fixture(type: string, layers?: string, docs: Record<string, string> = {
   writeFileSync(join(root, 'meta.md'), `${meta.join('\n')}\n`)
   const base: Record<string, string> = { 'mrd.md': MRD, 'strs.md': STRS, 'prd.md': PRD, ...docs }
   for (const [name, body] of Object.entries(base)) writeFileSync(join(drafts, name), body)
-  return { workspace, cleanup: () => rmSync(workspace, { recursive: true, force: true }) }
+  return { workspace, cleanup: () =>{  rmSync(workspace, { recursive: true, force: true }) } }
 }
 
 describe('产品类型 scenario：默认链', () => {

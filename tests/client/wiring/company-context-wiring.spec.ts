@@ -1,5 +1,6 @@
 // 负例留证 2026-11-24：让 listSessions 对未知 cwd 返回 ok:true 空列表 ⇒ 本用例红。BUG-366
-// 负例留证 2026-11-27：去掉 openContext 文件分支的 returnToMain / mounted 等待守卫 ⇒ HQ 态点击打开背景文件直弹 sidebarRight: no session surface is mounted（BUG-393）；还原后绿。BUG-393
+// 负例留证 2026-11-27：去掉 openContext 文件分支的 returnToMain / mounted 等待守卫 ⇒ HQ 态点击打开背景文件直弹 sidebarRight: no session surface is
+// mounted（BUG-393）；还原后绿。BUG-393
 // 负例留证 2026-12-04：openOnSessionSurface 同步返回 void 且超时定时器不调 onError ⇒ BUG-461 openContext 假返回 { ok: true } 并吞掉异步错与超时；收紧后绿。BUG-461
 /**
  * 培养背景接线的直测（2026-11-03 D2/D5 抽出后）：会话/成品引用 → 背景源 + 「打开原文」。
@@ -38,7 +39,9 @@ const readCatalog = async () => null
 const wiringFor = (scoped: ReturnType<typeof makeScoped>) =>
   makeContextWiring(scoped as never, leadOf as never, rawFollow as never, readCatalog as never) as unknown as {
     readonly openContext: (sessionId: string, context: unknown) => Promise<{ readonly ok: boolean; readonly problem?: string }>
-    readonly contextSources: (sessionId: string) => { readonly listSessions: (id: string, role?: string) => { readonly ok: boolean; readonly value: readonly unknown[] } }
+    readonly contextSources: (sessionId: string) => {
+      readonly listSessions: (id: string, role?: string) => { readonly ok: boolean; readonly value: readonly unknown[] }
+    }
   }
 
 const sessionContext = (over = {}) => ({ kind: 'session', ref: 'session-1', title: 't', excerpt: '', ...over })
@@ -93,7 +96,7 @@ describe('makeContextWiring / openContext', () => {
   it('成品/文件 stat ok → openResource(sessionFileAddress(lead, ref))', async () => {
     const scoped = makeScoped()
     const wiring = wiringFor(scoped)
-    await expect(wiring.openContext('session-1' as never, fileContext() as never)).resolves.toEqual({ ok: true })
+    await expect(wiring.openContext('session-1', fileContext() as never)).resolves.toEqual({ ok: true })
     expect(scoped.sidebarRight.openResource).toHaveBeenCalledWith(sessionFileAddress('lead-session', 'kb/x.md'))
   })
 
@@ -153,7 +156,8 @@ describe('makeContextWiring / openContext', () => {
   })
 })
 
-// 负例留证 2026-11-24：删掉 `makeCultivationContextSources.listSessions` 的 `projected.problem` 早退后 `vitest run tests/client/wiring/company-context-wiring.spec.ts` 1 failed（当前会话不在快照时返回 ok:true 而不是 fail-closed）；还原后 8/8 绿。BUG-366
+// 负例留证 2026-11-24：删掉 `makeCultivationContextSources.listSessions` 的 `projected.problem` 早退后 `vitest run
+// tests/client/wiring/company-context-wiring.spec.ts` 1 failed（当前会话不在快照时返回 ok:true 而不是 fail-closed）；还原后 8/8 绿。BUG-366
 describe('makeContextWiring / contextSources', () => {
   it('listSessions：当前会话不在快照里 ⇒ ok:false + 原因（fail-closed，BUG-366）', () => {
     const scoped = makeScoped({ sessions: { list: { getSnapshot: () => ({ byId: {} }) }, subagentAddress: vi.fn() } })
@@ -171,7 +175,7 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
     const listeners = new Set<() => void>()
     const action = vi.fn()
     const onSuccess = vi.fn()
-    openOnSessionSurface(
+    const pending = openOnSessionSurface(
       { mounted: { getSnapshot: () => mounted, subscribe: (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } } } },
       () => {},
       action,
@@ -182,13 +186,28 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
     expect(action).not.toHaveBeenCalled()
     mounted = 's-1'
     for (const fn of listeners) fn()
+    await expect(pending).resolves.toEqual({ ok: true })
     expect(action).toHaveBeenCalledOnce()
     expect(onSuccess).toHaveBeenCalledOnce()
+
+    // 1.5 mounted fires listener twice after unmount -> second cleanup() hits done guard safely
+    let lateMounted: string | undefined = undefined
+    const lateListeners = new Set<() => void>()
+    const lateAction = vi.fn()
+    const latePending = openOnSessionSurface(
+      { mounted: { getSnapshot: () => lateMounted, subscribe: (fn) => { lateListeners.add(fn); return () => {} } } },
+      () => {},
+      lateAction,
+    )
+    lateMounted = 's-late'
+    for (const fn of lateListeners) { fn(); fn() }
+    await expect(latePending).resolves.toEqual({ ok: true })
+    expect(lateAction).toHaveBeenCalledOnce()
 
     // 2. mounted flips ready synchronously during subscribe registration
     let syncMounted: string | undefined = undefined
     const syncAction = vi.fn()
-    openOnSessionSurface(
+    await expect(openOnSessionSurface(
       {
         mounted: {
           getSnapshot: () => syncMounted,
@@ -200,7 +219,7 @@ describe('sidebar-right-guard / openOnSessionSurface & trackReturnToMain', () =>
       },
       () => {},
       syncAction,
-    )
+    )).resolves.toEqual({ ok: true })
     expect(syncAction).toHaveBeenCalledOnce()
 
     // 3. trackReturnToMain wires layout.selectPanel(null) and cleans up on fiber dispose

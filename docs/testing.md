@@ -24,11 +24,11 @@
 
 | 名字 | 证据类型 / 命令 |
 |---|---|
-| `tests/**/*.spec.ts` | 进程内 keyless（`pnpm test:spec`；`pnpm test` 兼容）；目录 = 被测面 |
+| `tests/**/*.spec.{ts,tsx}` | 进程内 keyless（`pnpm test:spec`；`pnpm test` 兼容）；目录 = 被测面 |
 | `checks/lanes/*.e2e.mjs` | 真进程（`pnpm test:e2e`；含 keyless process/built 与自行 spawn vitest 的 meta-lane） |
 | `checks/lanes/*.entry.mjs` | 真浏览器 / 真 profile / 真 tarball（`pnpm test:entry`） |
-| `checks/lanes/*-lane.mjs` | lane runner（只调度，不证明行为） |
-| `tests/checks/*.test.mjs` | 门禁自身（`pnpm test:checks`） |
+| `checks/lanes/*-lane.mjs` | lane runner（只调度） |
+| `tests/checks/*.test.ts` | 门禁自身（`pnpm test:checks`） |
 | `probes/**/*-probe.mjs` | 手动诊断证据，不进 `test:*`（fixture 入口只允许 `<域>/<fixture>/index.mjs`） |
 | `checks/audit/*-(audit\|check\|eval\|ratchet).mjs` | 只读判据/报告 |
 
@@ -68,7 +68,7 @@
 
 - 不默认全量：按 §2 选最小证据；CI = 门禁 + 干净环境；pre-push = 免浏览器/免 `DSH_HOME` 安全网（`verify` + `tools/lib/core/asset-lanes.mjs`）。
 - **真入口面（`client-load`/`preset`/`ui-scene`/`replay`）**：不拦 `push`，由 `pnpm smoke:surface`、CI 与 `release --verify` 兜底。
-- **执行下限** = [`vitest.config.ts`](../vitest.config.ts) + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `checks/lib/coverage-baseline.json`（只升不降，新文件 80/70）。
+- **执行下限** = [`vitest.config.ts`](../vitest.config.ts) / [`vitest.checks.config.ts`](../vitest.checks.config.ts) + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `coverage-baseline.json`（只升不降，新文件 80/70）。
 - **前道防线**：[前道防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
 - **防线演进**：[W1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
   [W2](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) ·
@@ -76,8 +76,9 @@
   [UI](../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md) ·
   [0.2.2](../notes/implemented/testing/2026-12-07-dsh-022-native-testing-and-observability-harvest.md) ·
   [探索增强](../notes/implemented/testing/2026-12-07-dsh-022-testing-and-probe-ergonomics.md) ·
-  [二轮收口](../notes/implemented/testing/2026-12-07-dsh-022-testing-harvest-round2.md)。
-- **矩阵与旅程**：`host-world-matrix` + 23 槽 `company-panel-contract-generator` + `company-ui-journeys`（J1–J8）；指标 = `escape-rate-audit.mjs`。
-- **覆盖棘轮与失败类**：`pnpm coverage:ratchet` 在 `release:verify`/周 CI/收口跑；失败类 = [failure-classes.md](../tests/failure-classes.md)。
-- **类型覆盖**：`tsconfig.test-*.json` 并集覆盖全 spec（`typecheck-coverage-claim.spec`）；轮预算见 [policy §P3](./policy.md)。
+  [二轮收口](../notes/implemented/testing/2026-12-07-dsh-022-testing-harvest-round2.md) ·
+  [TS对齐1](../notes/implemented/process/2026-12-08-ts-align-phase1-toolchain-lint-guards.md)。
+- **矩阵与旅程**：`host-world-matrix` + 23 槽 `company-panel-contract-generator` + `company-ui-journeys`；指标 = `escape-rate-audit.mjs`。
+- **覆盖与失败类**：`pnpm coverage:ratchet` 在收口/CI 跑；失败类 = [failure-classes](../tests/failure-classes.md)。
+- **类型与静态**：`tsconfig.{test-*,scripts}.json` 盖全 spec/脚本；`pnpm lint`/`dup`；预算 = [policy §P3](./policy.md)。
 - **已知未覆盖**：多人协作 UX（[probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写由 `company-root-process.e2e` 承接）。

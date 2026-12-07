@@ -217,7 +217,7 @@ function writeAtomicAtRoot(
     recheckParent(root, traversedPrefixes, parentSegments, parentReal, deps.realpath ?? realpathSync, lang)
     ;(deps.rename ?? renameSync)(temporary, target)
   } catch (error) {
-    try { (deps.unlink ?? unlinkSync)(temporary) } catch { /* intentional-fallback: temp file may already be renamed or uncreated before rethrowing */ }
+    try { (deps.unlink ?? unlinkSync)(temporary) } catch { /* intentional-fallback: cleanup before rethrow */ }
     throw error
   }
 }
@@ -236,10 +236,10 @@ export function ensureCompanyRoot(workspace: string, options: { readonly create?
     try { mkdirSync(root) } catch (error) {
       throw unsafePath(`无法创建公司盘根：${root}（${(error as Error).message}）`, `Cannot create company disk root: ${root} (${(error as Error).message})`, lang)
     }
-    info = lstatOrNull(root)
-    if (info === null) throw unsafePath(`公司盘根无法创建：${root}`, `Company disk root could not be created: ${root}`, lang)
+    const createdInfo = lstatOrNull(root)
+    if (createdInfo === null) throw unsafePath(`公司盘根无法创建：${root}`, `Company disk root could not be created: ${root}`, lang)
+    info = createdInfo
   }
-  if (info === null) throw unsafePath(`公司盘根不存在：${root}`, `Company disk root does not exist: ${root}`, lang)
   if (info.isSymbolicLink()) throw unsafePath(`公司盘根是 symlink，拒绝：${root}`, `Company disk root is a symlink, refusing: ${root}`, lang)
   if (!info.isDirectory()) throw unsafePath(`公司盘根不是目录：${root}`, `Company disk root is not a directory: ${root}`, lang)
   try {
@@ -257,7 +257,11 @@ export function ensureCompanyRoot(workspace: string, options: { readonly create?
  * 证明 `rel` 的每一级父目录都是公司盘根内的普通目录；`create` 时缺失则创建。
  * @returns 目标绝对路径（目录本身必须按需已存在；不会跟随 symlink）。
  */
-export function ensureCompanyDir(workspace: string, rawRel: string, options: { readonly create?: boolean; readonly lang?: CompanyRootLang } = {}): string {
+export function ensureCompanyDir(
+  workspace: string,
+  rawRel: string,
+  options: { readonly create?: boolean; readonly lang?: CompanyRootLang } = {},
+): string {
   const lang = options.lang ?? 'zh'
   if (options.create === true) assertCompanyWritesAllowed(lang)
   return walkCompanyDirs(ensureCompanyRoot(workspace, options), rawRel, options.create === true, {
@@ -339,7 +343,10 @@ export function createCompanyDir(workspace: string, rawRel: string): void {
 // ── companyHome 版本（catalog/ledger 等已持有 `<workspace>/.dsh-company` 的模块）────────────
 
 /** 证明给定的 companyHome 是普通目录（缺失/`create` 时创建）；不校验 workspace 前缀。 */
-export function ensureCompanyRootAt(companyHome: string, options: { readonly create?: boolean; readonly lang?: CompanyRootLang } = {}): string {
+export function ensureCompanyRootAt(
+  companyHome: string,
+  options: { readonly create?: boolean; readonly lang?: CompanyRootLang } = {},
+): string {
   const lang = options.lang ?? 'zh'
   if (options.create === true) assertCompanyWritesAllowed(lang)
   let info = lstatOrNull(companyHome)
@@ -357,7 +364,11 @@ export function ensureCompanyRootAt(companyHome: string, options: { readonly cre
 }
 
 /** 逐级证明 companyHome 下的目录安全（可选创建）；symlink/文件占目录 → typed error。 */
-export function ensureCompanyDirAt(companyHome: string, rel: string, options: { readonly create?: boolean; readonly lang?: CompanyRootLang } = {}): string {
+export function ensureCompanyDirAt(
+  companyHome: string,
+  rel: string,
+  options: { readonly create?: boolean; readonly lang?: CompanyRootLang } = {},
+): string {
   const lang = options.lang ?? 'zh'
   if (options.create === true) assertCompanyWritesAllowed(lang)
   return walkCompanyDirs(ensureCompanyRootAt(companyHome, options), rel, options.create === true, {

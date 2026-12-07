@@ -9,7 +9,7 @@ import { parseFrontmatter } from '../../tools/lib/core/repo-markdown.mjs'
 // 为什么：
 //   A) 公司盘面：BUG-144/147/148/149/150 同源——写入口自拼 `.dsh-company` 绕过 company-root。
 //   B) 治理文档/门禁面：BUG-175..183 同源——门禁与 tools/lib 各自手写 `/^---\r?\n/` 与 `/^##\s+/` 裸切分，
-//      绕过 `repo-markdown.mjs` / `markdown-shape-core.js` 原语（门禁文件总数不净增，并入本载体垄断门）。
+//      绕过 `repo-markdown.mjs` / `markdown-shape-core.ts` 原语（门禁文件总数不净增，并入本载体垄断门）。
 // 机械对账：
 //   ① src/host 里同时出现「公司盘路径特征」与「写调用」（AST，`WRITE_CALLS` = sync + promises；只 import 写原语不算）
 //      的模块，必须在 CARRIERS / EXEMPT / KNOWN_GAP 三档之一；
@@ -198,7 +198,7 @@ function scanRawParsingProblems(root, primitives) {
         if (RAW_FRONTMATTER_RE.test(pattern)) {
           problems.push(`${rel}:${String(line)} → 禁止手写裸 frontmatter 正则 /${pattern}/（改调 tools/lib/core/repo-markdown.mjs 的 parseFrontmatter）`)
         } else if (RAW_HEADING_SPLIT_RE.test(pattern) || RAW_HEADING_ANYWHERE_RE.test(pattern)) {
-          problems.push(`${rel}:${String(line)} → 禁止手写裸 Markdown 节切分正则 /${pattern}/（改调 repo-markdown.mjs 或 markdown-shape-core.js）`)
+          problems.push(`${rel}:${String(line)} → 禁止手写裸 Markdown 节切分正则 /${pattern}/（改调 repo-markdown.mjs 或 markdown-shape-core.ts）`)
         }
       }
       const visit = node => {

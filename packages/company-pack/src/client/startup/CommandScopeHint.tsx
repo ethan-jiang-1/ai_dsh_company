@@ -14,7 +14,7 @@ import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { COMPANY_NS, type CompanyT } from '../locales.ts'
 import { isEmbeddedWorkshopSession, subscribeEmbeddedWorkshopSessions } from '../ux/workshop-sessions.ts'
-import { registerCompanySlot, withCompanySessionGuard, type CompanySlotRegistryLike } from '../wiring/company-slot-register.ts'
+import { registerCompanySlot, withCompanySessionGuard } from '../wiring/company-slot-register.ts'
 
 /** 会话列表的快照面（与 RoleBadge 同款：`sessions.list` 的 subscribe/getSnapshot）。 */
 export interface SessionListFace {
@@ -89,7 +89,7 @@ const GuardedCommandScopeHint = withCompanySessionGuard(CommandScopeHint)
 
 export function registerCommandScopeHint(scope: CommandScopeHintScope, list: SessionListFace): void {
   registerCompanySlot(
-    scope.slots as CompanySlotRegistryLike,
+    scope.slots,
     {
       name: 'conversation.input.left',
       id: 'company-command-scope',

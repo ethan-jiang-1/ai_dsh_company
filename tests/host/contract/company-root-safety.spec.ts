@@ -80,7 +80,7 @@ const WRITERS: readonly Writer[] = [
   {
     id: 'company.writeAtomic',
     target: 'kb/probe.json',
-    run: workspace => writeCompanyAtomic(workspace, '.dsh-company/kb/probe.json', 'probe\n'),
+    run: (workspace) =>{  writeCompanyAtomic(workspace, '.dsh-company/kb/probe.json', 'probe\n') },
   },
   {
     // 注意：这两个 API 的形参历史上叫 companyHome，实际语义是 workspace（内部再 companyHomeOf）。
@@ -92,12 +92,12 @@ const WRITERS: readonly Writer[] = [
   {
     id: 'presented.write',
     target: 'deliverables-presented.json',
-    run: workspace => writePresentedLedger(workspace, LEDGER),
+    run: (workspace) =>{  writePresentedLedger(workspace, LEDGER) },
   },
   {
     id: 'startup.write',
     target: 'startup.json',
-    run: workspace => writeStartupSettings(workspace, SETTINGS),
+    run: (workspace) =>{  writeStartupSettings(workspace, SETTINGS) },
   },
   {
     id: 'bootstrap.apply',
@@ -120,7 +120,7 @@ const WRITERS: readonly Writer[] = [
   {
     id: 'log.write',
     target: 'logs/company-pack-upgrade.log',
-    run: workspace => appendUpgradeLog(workspace, 'probe'),
+    run: (workspace) =>{  appendUpgradeLog(workspace, 'probe') },
   },
   {
     id: 'bundle.write',
@@ -132,9 +132,9 @@ const WRITERS: readonly Writer[] = [
   {
     id: 'cultivation.pendingRevoke',
     target: 'cultivation/.pending-revoke.json',
-    run: workspace => writePendingRevoke(workspace, {
+    run: (workspace) =>{  writePendingRevoke(workspace, {
       schema: 1, role: 'ceo', slug: 'm1', revokedAt: 'x', createdAt: 'x', records: [],
-    }),
+    }) },
   },
 ]
 
@@ -178,7 +178,7 @@ describe('零覆盖入口：*At 与 createCompanyDir', () => {
   it('createCompanyDir 拒绝越界 rel', () => {
     const world = makeWorld()
     try {
-      expect(() => createCompanyDir(world.ws, '../../outside-company')).toThrow(UnsafeCompanyPathError)
+      expect(() =>{  createCompanyDir(world.ws, '../../outside-company') }).toThrow(UnsafeCompanyPathError)
     } finally { world.cleanup() }
   })
 
@@ -202,7 +202,7 @@ describe('零覆盖入口：*At 与 createCompanyDir', () => {
     const home = join(world.ws, '.dsh-company')
     try {
       symlinkSync(world.outside, home)
-      expect(() => writeCompanyAtomicAt(home, 'kb/x.json', 'x\n')).toThrow(UnsafeCompanyPathError)
+      expect(() =>{  writeCompanyAtomicAt(home, 'kb/x.json', 'x\n') }).toThrow(UnsafeCompanyPathError)
       expect(outsideSnapshot(world)).toEqual([])
     } finally { world.cleanup() }
   })
@@ -215,13 +215,13 @@ describe('零覆盖入口：*At 与 createCompanyDir', () => {
       mkdirSync(kb, { recursive: true })
       mkdirSync(outsideKb)
       const before = outsideSnapshot(world)
-      expect(() => writeCompanyAtomic(world.ws, '.dsh-company/kb/x.json', 'x\n', {
+      expect(() =>{  writeCompanyAtomic(world.ws, '.dsh-company/kb/x.json', 'x\n', {
         writeFile: (path, data, options) => {
           writeFileSync(path, data, options)
           rmSync(kb, { recursive: true, force: true })
           symlinkSync(outsideKb, kb)
         },
-      })).toThrow(UnsafeCompanyPathError)
+      }) }).toThrow(UnsafeCompanyPathError)
       expect(outsideSnapshot(world)).toEqual(before)
     } finally { world.cleanup() }
   })

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { redactTokenUrls, summarizeSessionEvents, summarizeSessionTree } from '../../tools/lib/session/session-diagnose.mjs'
-// 事件形状是动态日志；纯函数返回的 summary 字段很多，局部用 wide 类型收口。
-const summarize: any = summarizeSessionEvents
-const summarizeTree: any = summarizeSessionTree
+const summarize = summarizeSessionEvents
+const summarizeTree = summarizeSessionTree
 
 const token = '0123456789abcdefghij'
 
@@ -29,8 +28,8 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
     expect(summary.turns).toBe(2)
     expect(summary.nonCompletedTurns).toEqual([{ turn: 2, kind: 'error', detail: 'boom' }])
     expect(summary.toolErrors).toHaveLength(1)
-    expect(summary.toolErrors[0].toolCallId).toBe('c1')
-    expect(summary.toolErrors[0].text).toContain('token=<redacted>')
+    expect(summary.toolErrors[0]?.toolCallId).toBe('c1')
+    expect(summary.toolErrors[0]?.text).toContain('token=<redacted>')
     expect(summary.pendingQuestions).toEqual([{ count: 1, first: 'need data?' }])
     expect(summary.presentCalls).toEqual([{ callId: 'p1' }])
     expect(summary.lastAssistant.join('\n')).not.toContain(token)
@@ -45,7 +44,7 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
     ])
     expect(summary.toolNonZeroExits).toHaveLength(1)
     expect(summary.toolNonZeroExits[0]).toMatchObject({ toolCallId: 'c-long', toolName: 'bash', code: 7 })
-    expect(summary.toolNonZeroExits[0].text).toContain('[exit code: 7]')
+    expect(summary.toolNonZeroExits[0]?.text).toContain('[exit code: 7]')
   })
 
   it('中断轮（有 turn/start 无 turn/end）单独点名——不能渲染成「无失败」（R3-02）', () => {
@@ -107,8 +106,8 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       { type: 'turn/end', data: { turn: 2, reason: { kind: 'error', error: { code: 'EACCES', path: '/x' } } } },
       { type: 'tool/result', data: { message: { isError: true, toolCallId: 'c2', error: { code: 'ENOENT' } } } },
     ])
-    expect(summary.nonCompletedTurns[0].detail).toBe('{"code":"EACCES","path":"/x"}')
-    expect(summary.toolErrors[0].text).toBe('{"code":"ENOENT"}')
+    expect(summary.nonCompletedTurns[0]?.detail).toBe('{"code":"EACCES","path":"/x"}')
+    expect(summary.toolErrors[0]?.text).toBe('{"code":"ENOENT"}')
   })
 
   it('bash 非零退出进 toolNonZeroExits（tool/result 与 job/settled 按 callId 去重）', () => {
@@ -167,7 +166,8 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       .toBe('x https://example.invalid/p?token=<redacted>&a=1 y')
   })
 
-  // 负例留证 2026-11-28：恢复监听影子事件 user-questions/request 或丢弃 header.parentSession/delegationDepth/children ⇒ 本组红；按真实 tool/call(ask_user_question) ↔ tool/result/user-question-reply 与拓扑字段折叠后绿。BUG-423
+  // 负例留证 2026-11-28：恢复监听影子事件 user-questions/request 或丢弃 header.parentSession/delegationDepth/children ⇒ 本组红；
+  // 按真实 tool/call(ask_user_question) ↔ tool/result/user-question-reply 与拓扑字段折叠后绿。BUG-423
   it('BUG-423：ask_user_question 按真实 tool/call ↔ tool/result / user-question-reply 消重并忽略影子事件，同时透出 parentSession/children', () => {
     // 1. 仅存在影子事件 user-questions/request 不产生 pendingQuestions；未回答 ask_user_question 挂起，回答后清零
     const pending = summarize([
@@ -270,7 +270,7 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       { type: 'user/message', data: { source: { kind: 'subagent-settled' }, content: [{ type: 'text', text: '[Subagent c1 settled] finished work' }] } },
       { type: 'user/message', data: { source: { kind: 'subagent-settled' }, content: [{ type: 'text', text: '[Subagent c1 settled] finished work' }] } },
     ])
-    const kinds = dirty.smells.map((s: { kind: string }) => s.kind)
+    const kinds = dirty.smells.map(s => s.kind)
     expect(kinds).toEqual([
       'fs-not-observed-rewrite',
       'workspace-escape',
@@ -294,7 +294,7 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       { type: 'session', id: 's-tmp-dest', cwd: '/ws/company', agentPreset: 'ceo' },
       { type: 'tool/call', data: { callId: 'bad-cp', name: 'bash', arguments: JSON.stringify({ command: 'cp ./notes/copy /tmp/leaked.txt' }) } },
     ])
-    expect(tmpDest.smells.map((s: { kind: string }) => s.kind)).toEqual(['workspace-escape'])
+    expect(tmpDest.smells.map(s => s.kind)).toEqual(['workspace-escape'])
   })
 
   it('summarizeSessionTree 展开多角色树、还原队友名、聚合总账并按时间窗关联宿主/客户端日志', () => {
@@ -359,9 +359,9 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       wallClockMs: 9_000,
     })
     expect(tree.correlatedLogs.host).toHaveLength(1)
-    expect(tree.correlatedLogs.host[0].message).toBe('deny ?token=<redacted>')
+    expect(tree.correlatedLogs.host[0]?.message).toBe('deny ?token=<redacted>')
     expect(tree.correlatedLogs.clientErrors).toHaveLength(1)
-    expect(tree.correlatedLogs.clientErrors[0].message).toBe('ui err ?token=<redacted>')
+    expect(tree.correlatedLogs.clientErrors[0]?.message).toBe('ui err ?token=<redacted>')
   })
 
   it('summarizeSessionTree 跳过 fork 子会话继承前缀（session/end-seed inherited:true），绝不重复累加父会话 token/steps', () => {
@@ -411,7 +411,7 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
       { type: 'turn/start', time: 1090, data: { turn: 2 } },
       { type: 'turn/end', time: 1100, data: { turn: 2, reason: { kind: 'completed' } } },
     ])
-    expect(summary.trajectory.actions.map((a: { kind: string }) => a.kind)).toEqual([
+    expect(summary.trajectory.actions.map(a => a.kind)).toEqual([
       'seat-guard',
       'skill-invoke',
       'team-task',
@@ -458,8 +458,8 @@ describe('session-diagnose 纯逻辑（BUG-030 审批判读守卫）', () => {
         { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
       ],
     }])
-    const leadActions = signoffErrTree.nodes[0].trajectory.actions
-    expect(leadActions.find((a: { kind: string }) => a.kind === 'signoff-call').ok).toBe(false)
+    const leadActions = signoffErrTree.nodes[0]?.trajectory.actions ?? []
+    expect(leadActions.find(a => a.kind === 'signoff-call')?.ok).toBe(false)
     expect(signoffErrTree.totals.toolCallsByName).toEqual({
       request_signoff: 1,
       cultivation_propose: 2,

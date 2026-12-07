@@ -125,7 +125,8 @@ describe('createStartupHandlers', () => {
   })
 })
 
-// 负例留证 2026-11-22：把坏 JSON 的 problem 吞成 null 后 `vitest run tests/client/startup/startup-handlers.spec.ts` 失败（corrupt/unsupported）；还原后绿。BUG-297
+// 负例留证 2026-11-22：把坏 JSON 的 problem 吞成 null 后 `vitest run tests/client/startup/startup-handlers.spec.ts` 失败（corrupt/unsupported）；
+// 还原后绿。BUG-297
 // 负例留证 2026-11-22：去掉字段检查（只查 v）后 `vitest run tests/client/startup/startup-handlers.spec.ts` 失败（字段名丢失）。BUG-314
 describe('startupFaceFrom / startupFaceFromReads（BUG-297 / BUG-314）', () => {
   const read = (text: string) => ({ ok: true as const, eof: true, text })

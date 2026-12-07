@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// 负例留证 2026-11-27：若 registerWaveS1Ux 仍只打包活体 attention.snapshot() 而不接入 createMergedAttentionObservable 跨会话历史重建 ⇒ 刷新页面且 attentionRegistry 为空时待办角标计数=0，本 spec 红；接入后绿。BUG-404
+// 负例留证 2026-11-27：若 registerWaveS1Ux 仍只打包活体 attention.snapshot() 而不接入 createMergedAttentionObservable 跨会话历史重建 ⇒ 刷新页面且
+// attentionRegistry 为空时待办角标计数=0，本 spec 红；接入后绿。BUG-404
 // 负例留证 2026-12-04：createMergedAttentionObservable 不接入 workspacesList archivedSessionIds ⇒ 已归档会话的挂起审批/问询仍污染合并流，BUG-438 用例红；排除后绿。BUG-438
 /** `attention-source` 单测：合并活体 + 跨会话历史重建待办源（BUG-404）。 */
 import { describe, expect, it, vi } from 'vitest'
@@ -10,7 +11,6 @@ import {
   createSwitchableAttentionObservable,
   type SessionsSnapshotLike,
   type WorkspacesListObservableLike,
-  type WorkspacesSnapshotLike,
 } from '../../../packages/company-pack/src/client/wiring/attention-source.ts'
 import type { SessionPageFace } from '../../../packages/company-pack/src/client/presence/attention-history.ts'
 
@@ -46,7 +46,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       },
     })
 
-    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
       const sid = (req.address as { sessionId: string }).sessionId
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
         return okPage([{ event: { seq: 5, time: 100 } }])
@@ -224,7 +224,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
         return () => { wsListeners.delete(fn) }
       },
     }
-    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
       const sid = (req.address as { sessionId: string }).sessionId
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 1, time: 10 } }])
       if (sid === 'cfoArch') {
@@ -244,7 +244,8 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     const off = handle.observable.subscribe(() => {})
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(handle.observable.getSnapshot()).toEqual([])
-    const scannedSids = (pageHistory as ReturnType<typeof vi.fn>).mock.calls.map(c => (c[0] as { address: { sessionId: string } }).address.sessionId)
+    const scannedSids = (pageHistory as ReturnType<typeof vi.fn>).mock.calls
+      .map(c => (c[0] as { address: { sessionId: string } }).address.sessionId)
     expect(scannedSids).not.toContain('cfoArch')
     expect(scannedSids).not.toContain('stdSibling')
 
@@ -290,7 +291,8 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     }
   })
 
-  // 负例留证 2026-12-04：若 createMergedAttentionObservable 在仅含 live attention 或 ids 变空（historical 已空）且 preset 仅经 projectionsBySession 更新为 standard 时不立刻重算 ⇒ 角标保留脏条目且无订阅通知，BUG-455 红；同步重算后绿。BUG-455
+  // 负例留证 2026-12-04：若 createMergedAttentionObservable 在仅含 live attention 或 ids 变空（historical 已空）
+  // 且 preset 仅经 projectionsBySession 更新为 standard 时不立刻重算 ⇒ 角标保留脏条目且无订阅通知，BUG-455 红；同步重算后绿。BUG-455
   it('BUG-455：实时经 projectionsBySession 切到 standard 且无历史待办时立刻清空合并流并通知订阅者', async () => {
     const attention = createAttentionRegistry()
     const sessionsList = createStubSessionsList({
@@ -300,7 +302,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       projectionsBySession: {
         s1: { values: { agentPreset: 'ceo' } },
       },
-    } as SessionsSnapshotLike)
+    })
 
     const pageHistory: SessionPageFace = vi.fn(async () => okPage([]))
     const handle = createMergedAttentionObservable({
@@ -343,7 +345,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       projectionsBySession: {
         s1: { values: { agentPreset: 'standard' } },
       },
-    } as SessionsSnapshotLike)
+    })
 
     // 必须同步立刻清零，无需等下一轮轮询或 async fetch
     expect(handle.observable.getSnapshot()).toEqual([])
@@ -355,7 +357,8 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     handle.dispose()
   })
 
-  // 负例留证 2026-12-04：若 attention-source/workspace-text 把 worker 子代理当非公司会话排除且不随 subagentCatalog 扫 subagent 地址 ⇒ 子会话未决 ask_user_question 在角标流里完全隐身，BUG-450 红；打通子代理扫描与白名单归属后绿。BUG-450
+  // 负例留证 2026-12-04：若 attention-source/workspace-text 把 worker 子代理当非公司会话排除且不随 subagentCatalog 扫 subagent 地址 ⇒ 子会话未决
+  // ask_user_question 在角标流里完全隐身，BUG-450 红；打通子代理扫描与白名单归属后绿。BUG-450
   it('BUG-450：worker 等公司子代理挂起 ask_user_question 进入合并流，不被当成非公司会话过滤', async () => {
     const attention = createAttentionRegistry()
     const sessionsList = createStubSessionsList({
@@ -368,7 +371,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
           parentSessionId: 'ceo',
           updatedAt: 21,
           projectionValues: { agentPreset: 'worker-researcher' },
-        } as never,
+        },
       },
       projectionsBySession: {
         ceo: {
@@ -379,9 +382,9 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
         },
         'child-worker': { values: { agentPreset: 'worker-researcher' } },
       },
-    } as SessionsSnapshotLike)
+    })
 
-    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
       if (req.address.kind === 'subagent' && req.address.childSessionId === 'child-worker') {
         if (req.throughSeq === Number.MAX_SAFE_INTEGER) {
           return okPage([{ event: { seq: 2, time: 100 } }])
@@ -410,7 +413,8 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     handle.dispose()
   })
 
-  // 负例留证 2026-12-05：BUG-535 —— pickBaseSessionId 直接将 mainView 上的 subagent（cwd=undefined）当基准会话传给 historyCandidates ⇒ 全工作区跨会话待办全灭，红；沿 parentId 归一到根会话后绿。
+  // 负例留证 2026-12-05：BUG-535 —— pickBaseSessionId 直接将 mainView 上的 subagent（cwd=undefined）当基准会话传给 historyCandidates ⇒ 全工作区跨会话待办全灭，红；
+  // 沿 parentId 归一到根会话后绿。
   it('BUG-535：主视图切入 subagent（cwd=undefined）时沿 parentId 归一，全工作区待办保留不灭', async () => {
     const attention = createAttentionRegistry()
     const sessionsList = createStubSessionsList({
@@ -421,7 +425,7 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
       },
     })
 
-    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
       const addr = req.address as { kind: string; sessionId?: string }
       if (addr.kind === 'session' && addr.sessionId === 'sub-1') {
         return { ok: false as const, error: { message: 'subagent Sessions require their durable parent address' } }
@@ -453,7 +457,8 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     handle.dispose()
   })
 
-  // 负例留证 2026-12-07：BUG-621 —— expandArchivedSessionIds 与 pickBaseSessionId 仅凭 parentId 归并普通分叉 ⇒ 归档原会话连带屏蔽活跃普通分叉、或按 parentId 归到错误父会话红；仅跟随真子代理后绿。BUG-621
+  // 负例留证 2026-12-07：BUG-621 —— expandArchivedSessionIds 与 pickBaseSessionId 仅凭 parentId 归并普通分叉 ⇒ 归档原会话连带屏蔽活跃普通分叉、
+  // 或按 parentId 归到错误父会话红；仅跟随真子代理后绿。BUG-621
   it('BUG-621：普通历史分叉（origin!==subagent 且不在 catalog）不继承归档也不被归一成父会话', async () => {
     const { expandArchivedSessionIds } = await import('../../../packages/company-pack/src/client/data/workspace-text.ts')
     const byId = {
@@ -468,10 +473,10 @@ describe('createMergedAttentionObservable（BUG-404）', () => {
     const attention = createAttentionRegistry()
     const sessionsList = createStubSessionsList({ byId })
     const workspacesList: WorkspacesListObservableLike = {
-      getSnapshot: () => ({ archivedSessionIds: ['arch-parent'] }) as WorkspacesSnapshotLike,
+      getSnapshot: () => ({ archivedSessionIds: ['arch-parent'] }),
       subscribe: () => () => {},
     }
-    const pageHistory: SessionPageFace = vi.fn(async (req) => {
+    const pageHistory = vi.fn<SessionPageFace>(async (req) => {
       const addr = req.address as { kind: string; sessionId?: string }
       if (req.throughSeq === Number.MAX_SAFE_INTEGER) return okPage([{ event: { seq: 3, time: 100 } }])
       if (addr.kind === 'session' && addr.sessionId === 'active-fork') {

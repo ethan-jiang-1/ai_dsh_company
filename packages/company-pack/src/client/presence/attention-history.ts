@@ -43,6 +43,10 @@ function cursorFromError(message: string | undefined): number | undefined {
   return match === null ? undefined : Number(match[1])
 }
 
+function lastRecordSeq(records: readonly { readonly event?: { readonly seq?: number } }[]): number | undefined {
+  return records.at(-1)?.event?.seq
+}
+
 /** 一个历史扫描目标：普通根会话 ID 或显式 `{ id, address }`（如 subagent 需要持久父地址）。 */
 export type HistoryTarget = string | { readonly id: string; readonly address: SessionAddress; readonly label?: string }
 
@@ -71,7 +75,7 @@ export async function readSessionEvents(
   let cursor: number | undefined
   const probe = await page({ address, throughSeq: Number.MAX_SAFE_INTEGER, maxMessages: 1 }, signal)
   if (probe.ok) {
-    cursor = probe.value.records.at(-1)?.event?.seq
+    cursor = lastRecordSeq(probe.value.records)
   } else {
     cursor = cursorFromError(probe.error?.message)
   }
@@ -86,7 +90,7 @@ export async function readSessionEvents(
     events: records.map(record => record.event as unknown as AttentionEventLike),
     // 窗口是否被截断**只看 vendor 的 hasMore**（BUG-332）：「拿满一页」不等于「还有更早」——
     // 恰好 800 条的完整历史过去会被误报成「只扫了最近 800 条」。没有 hasMore 才退化为「多取一条」判断。
-    windowTruncated: full.value.hasMore === true,
+    windowTruncated: full.value.hasMore,
   }
 }
 
@@ -126,7 +130,8 @@ export async function readPendingAcrossSessions(
   signal?: AbortSignal,
 ): Promise<PendingAcrossSessions> {
   const results = await Promise.all(targets.map(async (target): Promise<
-    { readonly ok: true; readonly items: readonly AttentionItem[]; readonly capped: number; readonly truncated: boolean } | { readonly ok: false }
+    | { readonly ok: true; readonly items: readonly AttentionItem[]; readonly capped: number; readonly truncated: boolean }
+    | { readonly ok: false }
   > => {
     const sessionId = typeof target === 'string' ? target : target.id
     try {
@@ -137,7 +142,7 @@ export async function readPendingAcrossSessions(
         ? {
           parentSessionId: String(target.address.parentSessionId),
           childSessionId: String(target.address.childSessionId),
-          mode: target.address.mode ?? 'unknown',
+          mode: target.address.mode,
         }
         : undefined
       const asks = pendingAsks(read.events, sessionId)
@@ -149,7 +154,10 @@ export async function readPendingAcrossSessions(
       return { ok: false }
     }
   }))
-  const ok = results.filter((result): result is { readonly ok: true; readonly items: readonly AttentionItem[]; readonly capped: number; readonly truncated: boolean } => result.ok)
+  const ok = results.filter((
+    result,
+  ): result is { readonly ok: true; readonly items: readonly AttentionItem[]; readonly capped: number; readonly truncated: boolean } =>
+    result.ok)
   return {
     items: ok.flatMap(result => result.items),
     asksCapped: ok.reduce((sum, result) => sum + result.capped, 0),
@@ -248,7 +256,8 @@ export function subagentHistoryTargets(
 
   let head = 0
   while (head < queue.length) {
-    const current = queue[head++]!
+    const current = queue[head++]
+    if (current === undefined) break
     if (current.depth >= MAX_SUBAGENT_DEPTH) continue
     const parentId = current.id
     const enqueueChild = (target: SubagentHistoryTarget): void => {

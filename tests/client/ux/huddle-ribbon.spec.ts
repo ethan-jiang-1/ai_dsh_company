@@ -104,7 +104,7 @@ async function seedTestSession(
             companySessionPulse: opts.pulse,
           },
         },
-      } as typeof draft.projectionsBySession
+      }
     })
   })
   return rt.sessions.retain(id, { source: 'mainView' })
@@ -207,7 +207,7 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(openLiveDesk).toHaveBeenCalledTimes(1)
 
     // Live locale switch to English
-    await act(async () => { harness.setLocale('en') })
+    await act(async () => { await harness.setLocale('en') })
     const enText = view.container.textContent ?? ''
     expect(enText).toContain('2 executives collaborating')
     expect(enText).toContain('Open live desk')
@@ -266,7 +266,8 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
     expect(formatElapsedTimer(1_000, 66_000)).toBe('1:05')
   })
 
-  // 负例留证 2026-12-07：BUG-583 —— HuddleRibbon 未结合 byId 子会话真实 running/terminal 校核过期 pulse.activeDelegations/activeSince ⇒ 历史已中断子会话仍永续显示「1 位高管推进中」与狂飙计时器；本用例红；校核 byId 后转为阻塞警示并停表（全完成则隐身）即绿。
+  // 负例留证 2026-12-07：BUG-583 —— HuddleRibbon 未结合 byId 子会话真实 running/terminal 校核过期 pulse.activeDelegations/activeSince ⇒
+  // 历史已中断子会话仍永续显示「1 位高管推进中」与狂飙计时器；本用例红；校核 byId 后转为阻塞警示并停表（全完成则隐身）即绿。
   it('BUG-583：byId 子会话已 interrupted 或 completed 时不再信任过期 pulse.activeDelegations 与计时器', async () => {
     const expanded = makeSnapshot(false)
     const openLiveDesk = vi.fn()
@@ -420,7 +421,7 @@ describe('V6.5 Slice 2 HuddleRibbon (conversation.input.dock)', () => {
         draft.projectionsBySession = {
           ...draft.projectionsBySession,
           [cVpEng]: { revision: 2, values: liveChildProj },
-        } as typeof draft.projectionsBySession
+        }
       })
     })
 

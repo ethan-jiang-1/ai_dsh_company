@@ -264,7 +264,13 @@ interface JsonRequirement {
   readonly acceptance?: unknown
 }
 
-function jsonLedgerDefinitions(rel: string, text: string, layer: Layer, errors: string[], tr: (zh: string, en: string) => string): Definition[] {
+function jsonLedgerDefinitions(
+  rel: string,
+  text: string,
+  layer: Layer,
+  errors: string[],
+  tr: (zh: string, en: string) => string,
+): Definition[] {
   text = normalizeDocument(text)
   // 只认顶层 json 围栏块（与 `/prd check` 同源）：示例围栏不再抢先（BUG-176）。
   const block = scanDocumentDetailed(text).fences.find(fence => /^json\b/i.test(fence.info.trim()))
@@ -504,7 +510,8 @@ export function metaListField(meta: string | undefined, name: string): readonly 
 function metaFieldLines(meta: string): readonly string[] {
   const scan = scanDocumentDetailed(meta)
   return scan.lines
-    .filter((entry, index) => entry.structural || (scan.frontmatterEndOffset !== undefined && index > 0 && index < scan.frontmatterEndOffset))
+    .filter((entry, index) =>
+      entry.structural || (scan.frontmatterEndOffset !== undefined && index > 0 && index < scan.frontmatterEndOffset))
     .map(entry => entry.text)
 }
 
@@ -681,7 +688,8 @@ export function checkRequirements(snapshot: MotionSnapshot, options: CheckOption
       if (targets[0]?.kind !== 'REQ') errors.push(text(`AC 父号类型不符 ${edge.from} → ${edge.to}（父号必须是 REQ）`, `AC parent type mismatch ${edge.from} → ${edge.to} (the parent must be a REQ)`))
       continue
     }
-    const allowed = source.layer === null ? [] : (UPSTREAM_LAYER[source.layer] ?? [])
+    const upstreamTable: Readonly<Partial<Record<Layer, readonly Layer[]>>> = UPSTREAM_LAYER
+    const allowed = source.layer === null ? [] : (upstreamTable[source.layer] ?? [])
     if (allowed.length > 0) {
       const targetLayer = targets[0]?.layer ?? null
       if (targetLayer !== null && !allowed.includes(targetLayer)) {

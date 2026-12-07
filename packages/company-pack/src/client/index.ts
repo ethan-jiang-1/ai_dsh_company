@@ -26,11 +26,12 @@ import { installSidebarTreeKeyboard } from './wiring/sidebar-tree-keyboard.ts'
 import { installNewSessionFocusReturn } from './wiring/new-session-focus-return.ts'
 import { createArchiveFallback } from './wiring/session-archive-fallback.ts'
 import { createAttentionRegistry } from './wiring/attention-registry.ts'
-import { createMergedAttentionObservable, createSwitchableAttentionObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './wiring/attention-source.ts'
+import { createMergedAttentionObservable, createSwitchableAttentionObservable, createSwitchableObservable, type WorkspacesListObservableLike, type WorkspacesSnapshotLike } from './wiring/attention-source.ts'
 import { asSessionPageFace } from './presence/attention-history.ts'
 import { installAttentionObservers } from './wiring/attention-observers.ts'
 import { createCompanyDataPlane, WORKSPACE_TEXT_PATHS } from './data/company-data-plane.ts'
 import { createCompanyIdentityStore, type CompanyIdentityStore } from './data/company-identity.ts'
+import { isUnknownArray } from '../lib/shared/guards.ts'
 import { isRoleId, type RoleId } from '../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../lib/shared/run-bundle-paths.ts'
 import { makeOpenMember } from './wiring/member-navigation.ts'
@@ -115,7 +116,20 @@ function mainViewSession<T extends { readonly retainedBy?: { readonly mainView?:
   return Object.values(byId).find((s): s is T => s !== undefined && (s.retainedBy?.mainView ?? 0) > 0)
 }
 
-export async function apply(ctx: ClientContext): Promise<void> {
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'string') return error
+  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return 'unknown error'
+  }
+}
+
+export function apply(ctx: ClientContext): Promise<void> {
   // typed zh/en 字典：先注册再登记任何带 locale 的槽，避免首帧显示 key。
   ctx.effect(() => ctx.locale.register(COMPANY_NS, { zh, en }), 'company: dictionaries')
 
@@ -185,12 +199,12 @@ export async function apply(ctx: ClientContext): Promise<void> {
       onSendError: (error) => {
         if (reporterWarned) return
         reporterWarned = true
-        console.warn(`[company] diagnostics write failed (errors kept in __DSH_COMPANY_ERRORS__): ${String((error as Error)?.message ?? error)}`)
+        console.warn(`[company] diagnostics write failed (errors kept in __DSH_COMPANY_ERRORS__): ${errorText(error)}`)
       },
     })
     // 会话出现/切换时补送队列里排着的条目（首屏报错 → 开会话后仍能落盘）。
-    const unsubscribe = list.subscribe(() => relay.flush())
-    errorReporter.current = entry => relay.push(entry)
+    const unsubscribe = list.subscribe(() => { relay.flush() })
+    errorReporter.current = (entry) => { relay.push(entry) }
     scoped.effect(() => () => {
       errorReporter.current = undefined
       unsubscribe()
@@ -246,47 +260,12 @@ export async function apply(ctx: ClientContext): Promise<void> {
     getSnapshot: () => ({ archivedSessionIds: [] }),
     subscribe: () => () => {},
   }
-  const switchableWorkspaces = (() => {
-    let active: WorkspacesListObservableLike = emptyWorkspacesList
-    let offActive: (() => void) | null = null
-    const listeners = new Set<() => void>()
-    const notify = (): void => {
-      for (const listener of Array.from(listeners)) listener()
-    }
-    const bindActive = (): void => {
-      offActive?.()
-      offActive = active.subscribe(notify)
-    }
-    return {
-      getSnapshot: (): WorkspacesSnapshotLike => active.getSnapshot(),
-      subscribe(listener: () => void): () => void {
-        if (listeners.size === 0) bindActive()
-        listeners.add(listener)
-        return () => {
-          listeners.delete(listener)
-          if (listeners.size === 0) {
-            offActive?.()
-            offActive = null
-          }
-        }
-      },
-      attach(source: WorkspacesListObservableLike): () => void {
-        active = source
-        if (listeners.size > 0) bindActive()
-        notify()
-        return () => {
-          if (active !== source) return
-          active = emptyWorkspacesList
-          if (listeners.size > 0) bindActive()
-          notify()
-        }
-      },
-    }
-  })()
+  const switchableWorkspaces = createSwitchableObservable<WorkspacesSnapshotLike>(emptyWorkspacesList)
   ctx.inject(['workspaces'], (scoped) => {
     const ws = (scoped as unknown as { readonly workspaces?: { readonly list?: WorkspacesListObservableLike } }).workspaces
-    if (ws?.list === undefined) return
-    scoped.effect(() => switchableWorkspaces.attach(ws.list!))
+    const wsList = ws?.list
+    if (wsList === undefined) return
+    scoped.effect(() => switchableWorkspaces.attach(wsList))
   })
 
   // BUG-573：归档当前会话会清空选中（撤销也不恢复选中与置顶）。按公开快照补齐
@@ -396,6 +375,31 @@ export async function apply(ctx: ClientContext): Promise<void> {
     // BUG-544：必须透传第二参 options，否则「培养此角色」的 cultivationRole 在装配层被静默丢弃。
     openHq: (section, options) => { s3.openHq(section, options) },
   })
+  return Promise.resolve()
+}
+
+function makeLeadComposerBridge(
+  scoped: {
+    readonly sessions: { binding(id: SessionId): { readonly ctx: ClientContext } | undefined }
+    readonly uiWorkspace: { openSession(id: SessionId): void }
+  },
+  returnToMainFn: () => void,
+  leadOf: (id: SessionId) => SessionId,
+  cancelKey: object,
+) {
+  return {
+    leadOf,
+    cancelKey,
+    openLead: (leadId: SessionId) => {
+      returnToMainFn()
+      scoped.uiWorkspace.openSession(leadId)
+    },
+    composerFor: (leadId: SessionId) => {
+      const binding = scoped.sessions.binding(leadId)
+      const inputApi = binding?.ctx.get('conversation')?.input
+      return binding === undefined || inputApi === undefined ? undefined : inputApi.for(binding.ctx)
+    },
+  }
 }
 
 function registerWaveW2Showcase(
@@ -418,13 +422,13 @@ function registerWaveW2Showcase(
   ctx.inject(['sidebarRight'], (scoped) => {
     registerCompanyUserText(scoped, {
       openRole: (roleId, sessionId) => {
-        openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+        void openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
           scoped.sidebarRight.openResource(companyRoleAddress(roleId, sessionId))
         })
       },
       openReq: (_sessionId, refId) => {
         deps.deliverablesFocusStore.publish(refId)
-        openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+        void openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
           deps.hubStore.select('archive', 'deliverables')
           scoped.sidebarRight.openTab('company-archive')
         })
@@ -441,17 +445,7 @@ function registerWaveW2Showcase(
       prefillPromptToMain({
         sessionId,
         prompt,
-        leadOf,
-        cancelKey: deps.leadComposerDeliveryScope,
-        openLead: (leadId) => {
-          returnToMain()
-          scoped.uiWorkspace.openSession(leadId)
-        },
-        composerFor: (leadId) => {
-          const binding = scoped.sessions.binding(leadId)
-          const inputApi = binding?.ctx.get('conversation')?.input
-          return binding === undefined || inputApi === undefined ? undefined : inputApi.for(binding.ctx)
-        },
+        ...makeLeadComposerBridge(scoped, returnToMain, leadOf, deps.leadComposerDeliveryScope),
       })
     }
 
@@ -470,13 +464,13 @@ function registerWaveW2Showcase(
         return pickCompanySessionTarget(snapshot, wsSnapshot)?.id as SessionId | undefined
       },
       openFinal: (sessionId, path) => {
-        openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
+        void openOnSessionSurface(scoped.sidebarRight, returnToMain, () => {
           scoped.sidebarRight.openResource(sessionFileAddress(sessionId, path))
         })
       },
       openCultivation: (context) => {
         const activeCompany = hasActiveCompanySession(
-          scoped.sessions.list.getSnapshot() as Parameters<typeof hasActiveCompanySession>[0],
+          scoped.sessions.list.getSnapshot(),
           archivedSessionIdsFromContext(ctx),
         )
         if (!activeCompany) {
@@ -492,17 +486,20 @@ function registerWaveW2Showcase(
       },
       startRoleSession: (roleId, sessionId) => {
         // BUG-595/622：对齐 HQ 的 BUG-565/566 守卫——按 scopedSessionId 及其所属根会话反查目标工作区，零工作区时先提醒且不清空主视图。
-        const wsSnapshot = workspacesListOf(ctx)?.getSnapshot?.() as {
-          readonly items?: readonly { readonly workspaceId?: string; readonly sessionIds?: readonly string[] }[]
-        } | undefined
+        const wsList = workspacesListOf(ctx)
+        const wsSnapshot = typeof wsList?.getSnapshot === 'function'
+          ? wsList.getSnapshot() as {
+            readonly items?: readonly { readonly workspaceId?: string; readonly sessionIds?: readonly string[] }[]
+          } | undefined
+          : undefined
         const listSnap = scoped.sessions.list.getSnapshot()
         const rootSessionId = sessionId === undefined
           ? undefined
-          : resolveRootSessionId(listSnap.byId, String(sessionId), listSnap.projectionsBySession)
+          : resolveRootSessionId(listSnap.byId, sessionId, listSnap.projectionsBySession)
         const workspaceId = sessionId === undefined
           ? undefined
           : wsSnapshot?.items?.find(item => Array.isArray(item.sessionIds) && (
-            item.sessionIds.includes(String(sessionId))
+            item.sessionIds.includes(sessionId)
             || (rootSessionId !== undefined && item.sessionIds.includes(rootSessionId))
           ))?.workspaceId
         if (workspaceId === undefined && wsSnapshot?.items !== undefined && wsSnapshot.items.length === 0) {
@@ -510,7 +507,7 @@ function registerWaveW2Showcase(
           return
         }
         returnToMain()
-        void scoped.uiWorkspace.startSession(
+        scoped.uiWorkspace.startSession(
           workspaceId as Parameters<typeof scoped.uiWorkspace.startSession>[0],
           { agentPreset: roleId },
         )
@@ -554,18 +551,21 @@ function registerCompanyTabsWiring(
         : leadOf(sessionId)
       let resolvedMode: string | null | undefined = target?.mode
       if (resolvedMode !== 'one-shot' && resolvedMode !== 'unknown' && resolvedMode !== 'continuable') {
-        const listSnap = sessions.list.getSnapshot()
+        const listSnap = sessions.list.getSnapshot() as {
+          readonly projectionsBySession?: Readonly<Record<string, { readonly values?: { readonly subagentCatalog?: unknown } } | undefined>>
+          readonly byId?: Readonly<Record<string, { readonly projectionValues?: { readonly subagentCatalog?: unknown } } | undefined>>
+        }
         const parentLiveCat = listSnap.projectionsBySession?.[parentId]?.values?.subagentCatalog
         const parentColdCat = listSnap.byId?.[parentId]?.projectionValues?.subagentCatalog
-        const catalog = Array.isArray(parentLiveCat)
+        const catalog = isUnknownArray(parentLiveCat)
           ? parentLiveCat
-          : Array.isArray(parentColdCat)
+          : isUnknownArray(parentColdCat)
             ? parentColdCat
             : undefined
         const catHit = catalog?.find(
           entry => typeof entry === 'object' && entry !== null && Reflect.get(entry, 'id') === memberId,
         )
-        const catMode = catHit !== undefined && typeof catHit === 'object' && catHit !== null
+        const catMode: unknown = catHit !== undefined && typeof catHit === 'object' && catHit !== null
           ? Reflect.get(catHit, 'mode')
           : undefined
         if (typeof catMode === 'string') resolvedMode = catMode
@@ -585,38 +585,19 @@ function registerCompanyTabsWiring(
     }
     const readLedger = readWorkspaceText(WORKSPACE_TEXT_PATHS.ledger, LEDGER_READ_LIMIT)
     const readCatalog = readWorkspaceText(WORKSPACE_TEXT_PATHS.catalog, CATALOG_READ_LIMIT)
+    const tabsComposerBridge = makeLeadComposerBridge(scoped, returnToMainFn, leadOf, leadComposerDeliveryScope)
     const relayToMain = (sessionId: SessionId, roleId: RoleId): void => {
       relayMentionToMain({
         sessionId,
         roleId,
-        leadOf,
-        cancelKey: leadComposerDeliveryScope,
-        openLead: (leadId) => {
-          returnToMainFn()
-          scoped.uiWorkspace.openSession(leadId)
-        },
-        composerFor: (leadId) => {
-          const binding = scoped.sessions.binding(leadId)
-          const inputApi = binding?.ctx.get('conversation')?.input
-          return binding === undefined || inputApi === undefined ? undefined : inputApi.for(binding.ctx)
-        },
+        ...tabsComposerBridge,
       })
     }
     const prefillMainComposer = (sessionId: SessionId, prompt: string): void => {
       prefillPromptToMain({
         sessionId,
         prompt,
-        leadOf,
-        cancelKey: leadComposerDeliveryScope,
-        openLead: (leadId) => {
-          returnToMainFn()
-          scoped.uiWorkspace.openSession(leadId)
-        },
-        composerFor: (leadId) => {
-          const binding = scoped.sessions.binding(leadId)
-          const inputApi = binding?.ctx.get('conversation')?.input
-          return binding === undefined || inputApi === undefined ? undefined : inputApi.for(binding.ctx)
-        },
+        ...tabsComposerBridge,
       })
     }
     const listDrafts = (sessionId: SessionId, signal: AbortSignal) =>
@@ -692,7 +673,8 @@ function stripDevTitlePrefix(title: string): string {
 function formatWithDevTitlePrefix(currentTitle: string, bareTitle: string): string {
   const m = DEV_TITLE_PREFIX_RE.exec(currentTitle)
   if (m === null) return bareTitle
-  return bareTitle === '' ? m[1]! : `${m[1]!} ${bareTitle}`
+  const prefix = m[1] ?? ''
+  return bareTitle === '' ? prefix : `${prefix} ${bareTitle}`
 }
 
 function registerTitle(ctx: ClientContext): void {
@@ -740,8 +722,10 @@ function registerTitle(ctx: ClientContext): void {
           }
         }
         const workshopIds: string[] = [...readStoredWorkshopSessionIds()]
-        for (const [id, entry] of Object.entries(state.byId)) {
-          if (entry && (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle))) {
+        for (const [id, entry] of Object.entries(state.byId) as ReadonlyArray<
+          [string, { readonly title?: string; readonly displayTitle?: string } | undefined]
+        >) {
+          if (entry !== undefined && (isWorkshopSessionTitle(entry.title) || isWorkshopSessionTitle(entry.displayTitle))) {
             workshopIds.push(id)
           }
         }
@@ -749,7 +733,8 @@ function registerTitle(ctx: ClientContext): void {
       }
       triggerUpdate = update
       update()
-      const observer = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head !== null
+      const hasHead = (doc: { readonly head?: unknown }): boolean => doc.head !== null && doc.head !== undefined
+      const observer = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && hasHead(document)
         ? new MutationObserver(() => {
           if (!reapplying && desiredTitle !== undefined && stripDevTitlePrefix(document.title) !== desiredTitle) {
             writeTitle(desiredTitle)
@@ -876,6 +861,7 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
     scoped.effect(() => {
       const list = scoped.sessions.list
       let disposed = false
+      const isDisposed = (): boolean => disposed
       let activeController: AbortController | null = null
       let lastTargetKey: string | null = null
 
@@ -884,7 +870,9 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
           readonly byId: Readonly<Record<string, (TargetSessionRowLike & { readonly id: SessionId }) | undefined>>
           readonly projectionsBySession?: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
         }
-        return pickCompanySessionTarget(snapshot, workspacesListOf(ctx)?.getSnapshot?.())
+        const wsList = workspacesListOf(ctx)
+        const wsSnap = typeof wsList?.getSnapshot === 'function' ? wsList.getSnapshot() : undefined
+        return pickCompanySessionTarget(snapshot, wsSnap)
       }
 
       const syncIdentity = (): void => {
@@ -906,14 +894,15 @@ function registerSidebarIdentity(ctx: ClientContext, identityStore: CompanyIdent
         const controller = new AbortController()
         activeController = controller
         void (async () => {
+          const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
           try {
             const result = await identityFiles.read(target.id, RUN_BUNDLE_PATHS.company, { limit: 200 }, controller.signal)
-            if (!disposed && !controller.signal.aborted) {
+            if (!isDisposed() && !isAborted(controller.signal)) {
               identityStore.applyRead(result)
             }
           } catch {
             // intentional-fallback: 品牌读不到就用出厂词标；不把装饰面错误升级成页面错误。
-            if (!disposed && !controller.signal.aborted) {
+            if (!isDisposed() && !isAborted(controller.signal)) {
               identityStore.reset()
             }
           }

@@ -18,7 +18,7 @@ import { auditNotes, collectCurrentDocs } from '../../tools/lib/session/notes-au
 //   ① 扫活跃树 implemented/**/*.md 中含「取代」的行；若链接另一篇 implemented Note，目标全文必须出现源文件名（`YYYY-MM-DD-<slug>`）。
 //   ② 全部 implemented Note 至少有一条来自其它 implemented Note 或活区文档（collectCurrentDocs：AGENTS/README/docs/活跃 _backlog）的入链；archived/rejected 不替 implemented 续命。
 //   ③ 全部活跃 rejected Note 至少有一条来自活 `docs/**/*.md` 的入链（0 篇时不假红，如实印 `rejected ×0`）。
-// 负例留证（tests/checks/notes-supersession.test.mjs，临时树）：① 新文链旧文、旧文不提新文件名 → 红；
+// 负例留证（tests/checks/notes-supersession.test.ts，临时树）：① 新文链旧文、旧文不提新文件名 → 红；
 //   ② 孤儿 implemented Note 无任何活区文档/Note 入链 → 红；补入 docs/ 或另一篇 Note 入链 → 绿；archived 豁免；
 //   ③ 孤儿 rejected Note 仅自身/Note/_backlog 入链 → 红；补入 docs/ 入链 → 绿；0 篇 rejected 不假红。
 // 真树负例留证 2026-12-03：把一篇 implemented Note 唯一活区入链临时删去 → `FAIL notes-supersession: … 孤儿 implemented Note`；还原 → `PASS notes-supersession`。

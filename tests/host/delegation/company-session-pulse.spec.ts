@@ -38,7 +38,8 @@ function readRealPresetDelegationTools(): ReadonlySet<string> {
 
 // 负例留证 2026-12-04：
 // - BUG-433：case 'tool/result' 无条件 removeId('q:' + callId) ⇒ pending:true 时 pendingSignoffs 归 0 且晚答不递增 revision；
-// - BUG-434：DELEGATION_SPAWN_TOOLS 漏掉 subagent_research/subagent/subagent_fork/subagent_retry/workflow/quality_loop_* ⇒ delegationCount 恒为 0；
+// - BUG-434：DELEGATION_SPAWN_TOOLS 漏掉 subagent_research/subagent/subagent_fork/subagent_retry/workflow/quality_loop_* ⇒
+// delegationCount 恒为 0；
 // - BUG-435：在 tool/call 提前递增 delegationCount 且忽略 tool/result.message.isError ⇒ 被拦截或取消的委派仍计 1；
 // - BUG-436：turn/end 不清理 apr:* ⇒ 崩溃恢复后 pendingSignoffs 永久 > 0；
 // - BUG-437：approval/asked 不区分 request_signoff ⇒ 普通工具审批触发 stage 误判；
@@ -316,7 +317,8 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.apply(state, { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'q-missing' } } })).toBe(state)
   })
 
-  // 负例留证 2026-12-04：若 company-session-pulse 对 subagent/catalog 只检查 hasPendingCall 而不检查 active wf:<runId> ⇒ 后台 workflow 生成子会话触发双重 delegationCount 且 child:* 永久泄漏在 activeDelegations 中，BUG-456 红；把 hasActiveWorkflow 纳入判据后绿。BUG-456
+  // 负例留证 2026-12-04：若 company-session-pulse 对 subagent/catalog 只检查 hasPendingCall 而不检查 active wf:<runId> ⇒ 后台 workflow 生成子会话触发双重
+  // delegationCount 且 child:* 永久泄漏在 activeDelegations 中，BUG-456 红；把 hasActiveWorkflow 纳入判据后绿。BUG-456
   it('BUG-456：后台 workflow 派发的 subagent/catalog 不重复计入 delegationCount 也不在 run-end 后永久泄漏 activeDelegations', () => {
     let state = companySessionPulseDefinition.init()
     state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'call-wf', name: 'workflow' } })
@@ -350,7 +352,8 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
   })
 
-  // 负例留证 2026-12-04：BUG-493 —— turn/end 未核销孤儿 wf:* 且 team/member(active) 不入 activeDelegationIds ⇒ 孤儿锁死 subagent/catalog、teammate 活跃数归零，以下两用例红；修复后绿。
+  // 负例留证 2026-12-04：BUG-493 —— turn/end 未核销孤儿 wf:* 且 team/member(active) 不入 activeDelegationIds ⇒ 孤儿锁死 subagent/catalog、
+  // teammate 活跃数归零，以下两用例红；修复后绿。
   it('BUG-493：turn/end 清算未闭合的孤儿 wf:*，解锁后续独立 subagent/catalog', () => {
     let state = companySessionPulseDefinition.init()
     state = companySessionPulseDefinition.apply(state, {
@@ -406,7 +409,9 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
   })
 
-  // 负例留证 2026-12-05：BUG-524 —— teammateActivationMemberId 只读 member.id（被 modelMember 剥离）且 team/member 在 hasPendingCall 下被丢弃 ⇒ spawn_teammate 返回后 activeDelegations 立即归零，以下用例红；映射 member.target 与预登记 member:<id> 后绿。BUG-524
+  // 负例留证 2026-12-05：BUG-524 —— teammateActivationMemberId 只读 member.id（被 modelMember 剥离）
+  // 且 team/member 在 hasPendingCall 下被丢弃 ⇒ spawn_teammate 返回后 activeDelegations 立即归零，以下用例红；映射 member.target 与预登记 member:<id> 后绿。
+  // BUG-524
   it('BUG-524：spawn_teammate 真实序列（team/member + 剥离 id 的 member.target）维持 activeDelegations=1 直至 subagent-settled 归零', () => {
     let state = companySessionPulseDefinition.init()
     state = companySessionPulseDefinition.apply(state, { type: 'tool/call', data: { callId: 'c1', name: 'spawn_teammate' } })
@@ -440,7 +445,8 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
   })
 
-  // 负例留证 2026-12-05：BUG-525 —— turn/end 清掉全部 wf:* 后后台 workflow 的 worker 触发 subagent/catalog 漏入 child:* 且永不清理 ⇒ run-end 后 activeDelegations=2、delegationCount=3，本用例红；区分 bgwf:* 并登记 workflowChildren 后绿。BUG-525
+  // 负例留证 2026-12-05：BUG-525 —— turn/end 清掉全部 wf:* 后后台 workflow 的 worker 触发 subagent/catalog 漏入 child:* 且永不清理 ⇒ run-end 后
+  // activeDelegations=2、delegationCount=3，本用例红；区分 bgwf:* 并登记 workflowChildren 后绿。BUG-525
   it('BUG-525：后台 workflow 跨越 turn/end 保持 activeDelegations=1 且 worker subagent/catalog 在 run-end 后零泄漏', () => {
     let state = companySessionPulseDefinition.init()
     state = companySessionPulseDefinition.apply(state, {
@@ -485,7 +491,8 @@ describe('companySessionPulse projection (W4)', () => {
     expect(companySessionPulseDefinition.wire.view(state).delegationCount).toBe(1)
   })
 
-  // 负例留证 2026-12-05：BUG-526 —— 未保存并跳过 inheritedEventCount 前缀时，fork 子会话继承父会话在途问询/委派/终态导致计数永久非零 ⇒ 本用例红；跳过 seq < inheritedEventCount 后绿。BUG-526
+  // 负例留证 2026-12-05：BUG-526 —— 未保存并跳过 inheritedEventCount 前缀时，fork 子会话继承父会话在途问询/委派/终态导致计数永久非零 ⇒ 本用例红；
+  // 跳过 seq < inheritedEventCount 后绿。BUG-526
   it('BUG-526：fork 子会话跳过 seq < inheritedEventCount 的父会话继承前缀事件', () => {
     let state = companySessionPulseDefinition.init({}, 3)
     state = companySessionPulseDefinition.apply(state, { seq: 0, type: 'tool/call', data: { callId: 'q-1', name: 'ask_user_question' } })

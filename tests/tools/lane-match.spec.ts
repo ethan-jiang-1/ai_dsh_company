@@ -122,7 +122,7 @@ describe('planPrePush 按改动面精准选步', () => {
   })
 
   it('tests / fixtures / checks / tools / probes / lint 配置 / 根配置各自命中最小必要步骤', () => {
-    expect(planPrePush(['tests/checks/fix-evidence.test.mjs']).steps).toEqual(['test:checks'])
+    expect(planPrePush(['tests/checks/fix-evidence.test.ts']).steps).toEqual(['test:checks'])
     const specPlan = planPrePush(['tests/tools/lane-match.spec.ts'])
     expect(specPlan.steps).toEqual(['typecheck', 'lint', 'test:spec'])
     expect(specPlan.targetedSpecs).toEqual(['tests/tools/lane-match.spec.ts'])

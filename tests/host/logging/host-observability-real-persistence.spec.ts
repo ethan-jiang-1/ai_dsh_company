@@ -283,12 +283,12 @@ describe('DSH real v4 zstd persistence ↔ host observability ↔ session-diagno
     expect(tree.pluginRecords[0]).toMatchObject({
       role: 'ceo',
       type: 'plugin:company/present-gate',
-      data: expect.objectContaining({ outcome: 'deny' }),
+      data: { outcome: 'deny' },
     })
     expect(tree.pluginRecords[1]).toMatchObject({
       role: 'ceo',
       type: 'plugin:company/seat-guard',
-      data: expect.objectContaining({ tool: 'team_task_create', preset: 'worker-researcher', reason: 'support-seat-no-team' }),
+      data: { tool: 'team_task_create', preset: 'worker-researcher', reason: 'support-seat-no-team' },
     })
     expect(tree.correlatedLogs.host.length).toBeGreaterThanOrEqual(2)
   })

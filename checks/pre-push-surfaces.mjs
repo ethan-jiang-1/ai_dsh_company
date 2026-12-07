@@ -13,7 +13,7 @@
 // - 2026-11-27（BUG-407）：将需要起真 DSH 服务器/真 Chromium 的 surface lane（client-load/preset/replay）
 //   从 `git push` 阻塞热路径解耦至开发收口 `pnpm smoke:surface` 与发版门 `pnpm release --verify`（每周 CI 另覆盖 replay 与 coverage:ratchet），
 //   并将 `--exec-plan` 重构为「快门禁遇红即停 + 单次去重 Vitest（超阈值回退单次全测）」。
-// `--root <dir>` 只用于自测（`tests/checks/pre-push-surfaces.test.mjs` 在临时仓库里跑真脚本）。
+// `--root <dir>` 只用于自测（`tests/checks/pre-push-surfaces.test.ts` 在临时仓库里跑真脚本）。
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

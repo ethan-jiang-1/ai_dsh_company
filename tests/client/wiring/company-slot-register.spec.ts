@@ -10,7 +10,8 @@
  *    embedded HQ workshop sessions while rendering company roles (`ceo`/`vp-eng`) cleanly (`BUG-439`).
  * 3. Disposal cleanly removes the registered slot entry (HMR safety).
  */
-// 负例留证 2026-12-05：去掉 `withCompanySessionGuard` 的 `isNonCompanyPreset` 守卫 ⇒ `standard` 非公司会话渲染出公司标记（BUG-439）必红；向 `registerCompanySlot` 的 `inject` 返回 `{ t }` ⇒ `InjectWithoutStaticT` 编译期 `@ts-expect-error`（BUG-483）必红；还原后绿。BUG-439 BUG-483
+// 负例留证 2026-12-05：去掉 `withCompanySessionGuard` 的 `isNonCompanyPreset` 守卫 ⇒ `standard` 非公司会话渲染出公司标记（BUG-439）必红；
+// 向 `registerCompanySlot` 的 `inject` 返回 `{ t }` ⇒ `InjectWithoutStaticT` 编译期 `@ts-expect-error`（BUG-483）必红；还原后绿。BUG-439 BUG-483
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -66,7 +67,7 @@ describe('registerCompanySlot & withCompanySessionGuard · 公司槽位公共包
     )
 
     // Compile-time proof (BUG-483): `inject` returning `{ t: ... }` is rejected by TypeScript!
-    const _rejectStaticT = () => registerCompanySlot(
+    const _rejectStaticT = () =>{  registerCompanySlot(
       slots,
       {
         name: 'conversation.input.left',
@@ -75,7 +76,7 @@ describe('registerCompanySlot & withCompanySessionGuard · 公司槽位公共包
         inject: () => ({ t: () => 'stale' }),
       },
       SampleCompanyBadge,
-    )
+    ) }
     void _rejectStaticT
 
     expect(registered).toHaveLength(1)

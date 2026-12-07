@@ -1,0 +1,4 @@
+# Pure stylistic / mechanical formatting commits (ignored by `git blame --ignore-revs-file .git-blame-ignore-revs` and GitHub blame).
+
+# style: format ts/tsx to vendor/dsh oxlint stylistic rules
+5ac3a125043cc49f02815474ad71f2de7e710c04

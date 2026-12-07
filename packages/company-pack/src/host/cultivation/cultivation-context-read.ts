@@ -61,6 +61,17 @@ function sessionQueryOf(ctx: Context): SessionQueryLike | undefined {
   return value as SessionQueryLike | undefined
 }
 
+// BUG-498：observeSession 返回带 Symbol.dispose 的会话观察租约，读完/提前返回必须释放以免钉死冷会话。
+type DisposableObservation = {
+  [Symbol.asyncDispose]?: () => Promise<void> | void
+  [Symbol.dispose]?: () => void
+}
+
+async function releaseObservation(observation: DisposableObservation | undefined): Promise<void> {
+  await observation?.[Symbol.asyncDispose]?.()
+  observation?.[Symbol.dispose]?.()
+}
+
 /** 会话背景：host 非激活读一轮文字，填自包含 `contexts`。 */
 async function readSessionContext(
   query: SessionQueryLike,
@@ -105,7 +116,7 @@ async function readSessionContext(
     const turnLabel = t(`第 ${String(picked.turn)} 轮`, `Turn ${String(picked.turn)}`)
     if (title === '') title = turnLabel
     const preset = observation.header.agentPreset
-    const role = ref.role?.trim() !== undefined && ref.role?.trim() !== ''
+    const role = ref.role !== undefined && ref.role.trim() !== ''
       ? ref.role.trim()
       : preset !== undefined && ROSTER.has(preset) ? preset : undefined
     const subtitle = [role === undefined ? '' : roleLabel(role), turnLabel]
@@ -126,9 +137,7 @@ async function readSessionContext(
     }
     return { context }
   } finally {
-    // BUG-498：observeSession 返回带 Symbol.dispose 的会话观察租约，读完/提前返回必须释放以免钉死冷会话。
-    await observation?.[Symbol.asyncDispose]?.()
-    observation?.[Symbol.dispose]?.()
+    await releaseObservation(observation)
   }
 }
 
@@ -153,8 +162,15 @@ function readDeliverableContext(
   if (!isRecord(raw) || !Array.isArray(raw.entries)) {
     return { problem: t('成品目录形状不符（schema/entries 缺失）。', 'Malformed deliverables catalog (missing schema/entries).') }
   }
-  const entry = raw.entries.find(value => isRecord(value) && value.path === ref.ref)
-  if (entry === undefined || !isRecord(entry)) {
+  const entriesList: readonly unknown[] = raw.entries
+  const entry = entriesList.find((value): value is {
+    readonly path?: unknown
+    readonly slug?: unknown
+    readonly result?: unknown
+    readonly summary?: unknown
+    readonly kickoff?: unknown
+  } => isRecord(value) && value.path === ref.ref)
+  if (entry === undefined) {
     return { problem: t('成品目录里没有这个成品（可能已归档/移动）。', 'This deliverable is not in the deliverables catalog (it may have been archived or moved).') }
   }
   const entrySlug = typeof entry.slug === 'string' ? entry.slug.trim() : ''
@@ -165,7 +181,7 @@ function readDeliverableContext(
     ? entry.summary.trim()
     : t(`成品 ${slug}`, `Deliverable ${slug}`)
   const clipped = clipExcerpt(summary, 600)
-  const role = ref.role?.trim() === undefined || ref.role?.trim() === '' ? undefined : ref.role.trim()
+  const role = ref.role !== undefined && ref.role.trim() !== '' ? ref.role.trim() : undefined
   const context: CultivationContext = {
     kind: 'deliverable',
     ref: ref.ref,
@@ -198,7 +214,8 @@ export async function readContext(
       return { problem: t(`这段背景读不到：${errorMessage(error, t)}。`, `Unable to read this background context: ${errorMessage(error, t)}.`) }
     }
   }
-  if (ref.kind === 'deliverable') {
+  const kind: string = ref.kind
+  if (kind === 'deliverable') {
     try {
       return readDeliverableContext(companyRoot, ref, resultLabel, t)
     } catch (error) {

@@ -162,6 +162,9 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
   it('syncRovingTabIndex 对空树返回 undefined、不抛', () => {
     const empty = document.createElement('div')
     expect(syncRovingTabIndex(empty)).toBeUndefined()
+    expect(treeKeyAction([], -1, 'ArrowDown')).toBeUndefined()
+    expect(treeKeyAction([{ expanded: undefined }], 0, 'ArrowRight')).toBeUndefined()
+    expect(treeKeyAction([{ expanded: false }, { expanded: false }], 0, 'ArrowLeft')).toBeUndefined()
   })
 
   // 负例留证 2026-12-07：BUG-606 —— sync() 树外仍死锁初始缓存 previous 时 tabIndex=0 停在首行工作区红；焦点在树外优先对齐 aria-selected=true 后绿。
@@ -194,7 +197,8 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
   })
 })
 
-// 负例留证 2026-12-05：BUG-570 / 2026-12-07：BUG-614 —— 撤掉 keyboard 模态守卫或漏掉隐藏 _rowResting 时鼠标点击会话行会把快捷动作与时间戳/置顶标叠在一起形成双置顶图标 ⇒ 本条红；按 html[data-input-modality='keyboard'] 门控并隐藏 _rowResting 后绿。
+// 负例留证 2026-12-05：BUG-570 / 2026-12-07：BUG-614 —— 撤掉 keyboard 模态守卫或漏掉隐藏 _rowResting 时鼠标点击会话行会把快捷动作与时间戳/置顶标叠在一起形成双置顶图标 ⇒ 本条红；
+// 按 html[data-input-modality='keyboard'] 门控并隐藏 _rowResting 后绿。
 describe('行内动作的键盘显形（BUG-570 / BUG-614）', () => {
   it('注入的样式表钉住焦点环与仅键盘模态下的 :focus-within 显形及 _rowResting 隐藏', () => {
     const dispose = installStyles()
@@ -207,7 +211,8 @@ describe('行内动作的键盘显形（BUG-570 / BUG-614）', () => {
     dispose()
   })
 
-  // 负例留证 2026-12-07：BUG-620 —— rowsOf(tree) 未过滤 CSS display:none/visibility:hidden 隐藏工坊行 ⇒ 初始 tabIndex=0 落在不可见首行或 ↑/↓ 聚焦死墙；过滤 CSS 不可见行后绿。BUG-620
+  // 负例留证 2026-12-07：BUG-620 —— rowsOf(tree) 未过滤 CSS display:none/visibility:hidden 隐藏工坊行 ⇒ 初始 tabIndex=0 落在不可见首行或 ↑/↓ 聚焦死墙；
+  // 过滤 CSS 不可见行后绿。BUG-620
   it('BUG-620：跳过 CSS display:none 隐藏的工坊行，roving tabIndex 与方向键只落可见行', () => {
     const tree = document.createElement('div')
     tree.setAttribute('role', 'tree')

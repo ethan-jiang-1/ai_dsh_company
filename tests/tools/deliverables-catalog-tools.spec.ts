@@ -67,7 +67,11 @@ describe('buildDeliverablesCatalog', () => {
 
   it('空输入给零计数，不抛', () => {
     expect(buildDeliverablesCatalog({ entries: [], ledgerSlugs: new Set(), generatedAt: 'x' }))
-      .toMatchObject({ schema: 1, counts: { total: 0, active: 0, archive: 0, unledgered: 0, presented: 0, notPresented: 0, presentUnknown: 0 }, entries: [] })
+      .toMatchObject({
+        schema: 1,
+        counts: { total: 0, active: 0, archive: 0, unledgered: 0, presented: 0, notPresented: 0, presentUnknown: 0 },
+        entries: [],
+      })
   })
 })
 

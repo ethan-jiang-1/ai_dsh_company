@@ -49,6 +49,13 @@ interface InjectedScoped {
   readonly agentPresets?: PresetRegistryLike
 }
 
+function logPresetWarning(
+  ctx: { readonly logger?: { readonly warn?: (msg: string) => void } },
+  message: string,
+): void {
+  ctx.logger?.warn?.(message)
+}
+
 /**
  * 组合根调用一次：`start()` 里用软 inject 捕获 `agentPresets`（与 src/index.ts 的
  * workspaceRegistry 同款写法——服务缺席时 callback 不触发，不产生 PENDING）。
@@ -74,7 +81,7 @@ export function createPresetHealth(ctx: Context): PresetHealth {
       if (!ready || broken.length === 0 || warned) return
       warned = true
       const message = presetHealthMessage(broken)
-      ctx.logger?.warn?.(message)
+      logPresetWarning(ctx, message)
       process.stderr.write(`dsh: ${message}\n`)
     })
   }

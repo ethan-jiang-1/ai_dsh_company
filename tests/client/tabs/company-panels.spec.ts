@@ -2,7 +2,8 @@
 // 负例留证 2026-10-19：守卫 BUG-027（依赖徽章只在待办卡上；TasksPanel「（阻塞）」只在待办行上）。把条件改回无条件 ⇒ 对应已完成/进行中用例红；还原后绿。BUG-027
 // 负例留证 2026-11-19：revisionGap 只进读模型、看板/任务表不消费（BUG-277）；未知 status 被折成待办且无标记（BUG-278）；接线后红→绿。BUG-277 BUG-278
 // 负例留证 2026-11-24：ownerLabel 改回 `?? UNASSIGNED_LABEL`、或不传 roleLabel ⇒ 本组红。BUG-358
-// 负例留证 2026-11-27：BudgetPanel 未用 Number.isFinite 消毒 totalTokens 且 useCountUp cleanup 用终值覆写 fromRef ⇒ NaN 渲染为 'NaN tokens' 且连续更新插值回跳（BUG-401）；TasksTableView 未检查 Array.isArray(members/tasks) 崩盘（BUG-401）；加防线后绿。BUG-401
+// 负例留证 2026-11-27：BudgetPanel 未用 Number.isFinite 消毒 totalTokens 且 useCountUp cleanup 用终值覆写 fromRef ⇒ NaN 渲染为 'NaN tokens'
+// 且连续更新插值回跳（BUG-401）；TasksTableView 未检查 Array.isArray(members/tasks) 崩盘（BUG-401）；加防线后绿。BUG-401
 /**
  * 团队面板族（PresencePanel / BudgetPanel / BoardPanel / TasksTableView / DagPanel i18n）的完整 keyless 判据。
  */
@@ -116,7 +117,7 @@ describe('流错误提示', () => {
         media: query,
         addEventListener: () => {},
         removeEventListener: () => {},
-      })) as unknown as typeof window.matchMedia
+      }))
 
       const rafQueue: FrameRequestCallback[] = []
       const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
@@ -170,7 +171,7 @@ describe('流错误提示', () => {
         media: '',
         addEventListener: () => {},
         removeEventListener: () => {},
-      })) as unknown as typeof window.matchMedia
+      }))
       const callbacks: FrameRequestCallback[] = []
       const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
         callbacks.push(cb)
@@ -536,7 +537,7 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
       { type: 'team/message/queued', time: 1000, data: { teamId: 't1', message: { id: 'm1', senderId: 't1', senderName: 'ceo', targetId: 'm2', content: [] } } },
       { type: 'team/message/queued', time: 2000, data: { teamId: 't1', message: { id: 'm2', senderId: 't1', senderName: 'ceo', targetId: 'm2', content: [{ type: 'text', text: 'ship it' }] } } },
     ] as const
-    const activity = activityFromEvents(events as never, nameById)
+    const activity = activityFromEvents(events, nameById)
     expect(activity.map(entry => entry.token?.key)).toEqual(['presence.activity.messageEmpty', 'presence.activity.message'])
     const html = renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity, t: tEn }))
     expect(html).toContain('CEO → VP-Eng: (empty)')
@@ -582,8 +583,8 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
       expect(entries[0]?.token, phase).toBeDefined()
     }
     const diffEntries = diffActivity(
-      { tasks: [{ id: 'T2', subject: 'y', status: 'pending', revision: 1 }] } as never,
-      { tasks: [{ id: 'T2', subject: 'y', status: 'completed', revision: 2 }] } as never,
+      { tasks: [{ id: 'T2', subject: 'y', status: 'pending', revision: 1 }] },
+      { tasks: [{ id: 'T2', subject: 'y', status: 'completed', revision: 2 }] },
       1000,
     )
     expect(renderToStaticMarkup(createElement(PresencePanel, { rows: [], activity: diffEntries, t: tEn }))).toContain('Unassigned completed T2')
@@ -615,5 +616,51 @@ describe('PresencePanel & BudgetPanel i18n（含 BUG-336 / BUG-354）', () => {
     expect(enHtml).not.toContain('agent-1')
     expect(enHtml).not.toContain('Unknown')
     assertEnglishUiClean(enHtml, 'TasksTableView 0.2.2 en')
+  })
+
+  it('BudgetPanel 在无 matchMedia 时安全直接落终值；DagPanel 清除选择重置高亮态', async () => {
+    const origMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    Object.defineProperty(window, 'matchMedia', { value: undefined, configurable: true })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => {
+        root.render(createElement(BudgetPanel, {
+          summary: {
+            totalTokens: 1500,
+            turns: 2,
+            steps: 3,
+            toolShare: null,
+            rows: [{ id: 'output', label: 'output', tokens: 1500, share: 1 }],
+          },
+        }))
+      })
+      expect(host.textContent).toContain('1.5k')
+    } finally {
+      if (origMatchMedia !== undefined) Object.defineProperty(window, 'matchMedia', origMatchMedia)
+      else Reflect.deleteProperty(window, 'matchMedia')
+      await act(async () => { root.unmount() })
+      host.remove()
+    }
+
+    const { layoutDag } = await import('../../../packages/company-pack/src/lib/presence/dag.ts')
+    const dagLayout = layoutDag([{ id: 't-1', subject: 'A', status: 'pending', blockedBy: [], ownerName: 'cfo', description: '', ready: true, revision: 1, revisionGap: false, statusGap: false }])
+    const dagHost = document.createElement('div')
+    document.body.append(dagHost)
+    const dagRoot = createRoot(dagHost)
+    try {
+      await act(async () => { dagRoot.render(createElement(DagPanel, { layout: dagLayout })) })
+      const node = dagHost.querySelector('g[data-task-id="t-1"]') as SVGGElement | null
+      expect(node).not.toBeNull()
+      await act(async () => { node!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+      const clearBtn = [...dagHost.querySelectorAll('button')].find(b => b.textContent === zh['dag.clearSelection'])
+      expect(clearBtn).toBeDefined()
+      await act(async () => { clearBtn!.click() })
+      expect(dagHost.querySelector('[data-dag-detail]')).toBeNull()
+    } finally {
+      await act(async () => { dagRoot.unmount() })
+      dagHost.remove()
+    }
   })
 })

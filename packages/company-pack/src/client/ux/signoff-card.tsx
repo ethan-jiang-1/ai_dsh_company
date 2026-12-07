@@ -75,13 +75,6 @@ const DECISION_TAG: Record<string, { readonly key: CompanyKey; readonly tone: 's
   unavailable: { key: 'signoff.decision.unavailable', tone: 'neutral' },
 }
 
-const STATE_TONE: Record<CardState, 'info' | 'success' | 'danger' | 'neutral'> = {
-  running: 'info',
-  ok: 'success',
-  error: 'danger',
-  stopped: 'neutral',
-}
-
 const STATE_FALLBACK_TAG: Record<CardState, { readonly key: CompanyKey; readonly tone: 'warning' | 'danger' | 'neutral' }> = {
   running: { key: 'signoff.pendingTag', tone: 'warning' },
   ok: { key: 'signoff.state.settled', tone: 'neutral' },
@@ -143,7 +136,7 @@ function parseStancesArg(args: ParsedToolArgs): readonly SignoffExecutiveStance[
 export function SignoffToolView({ block, t }: ToolCallViewProps & { readonly t: CompanyT }): ReactNode {
   const settled = 'kind' in block
   const call = settled ? block.call : block
-  const argsRaw = (call !== undefined && call !== null && 'argsRaw' in call ? call.argsRaw : undefined) ?? ''
+  const argsRaw = (call !== null && 'argsRaw' in call ? call.argsRaw : undefined) ?? ''
   const args = parseArgsObject(argsRaw)
   const line = textOf(args, 'line')
   const summary = textOf(args, 'summary')
@@ -155,7 +148,7 @@ export function SignoffToolView({ block, t }: ToolCallViewProps & { readonly t: 
   const decisionMeta = parsedResult !== null && parsedResult.decision in DECISION_TAG
     ? DECISION_TAG[parsedResult.decision]
     : undefined
-  const fallbackTag = STATE_FALLBACK_TAG[state] ?? { key: 'signoff.pendingTag' as CompanyKey, tone: STATE_TONE[state] }
+  const fallbackTag = STATE_FALLBACK_TAG[state]
 
   return (
     <div className="wk-signoff-tool" data-company-signoff-tool="" data-state={state}>
@@ -241,7 +234,8 @@ export function resolveSignoffReason(
     }
     if (typeof displayReason === 'string') return displayReason
     const lang = t('meta.language') === 'en' ? 'en' : 'zh'
-    return displayReason[lang] ?? displayReason.en ?? reason ?? ''
+    const candidates: readonly (string | undefined)[] = [displayReason[lang], displayReason.en, reason]
+    return candidates.find((textValue): textValue is string => textValue !== undefined) ?? ''
   }
   return reason ?? ''
 }
@@ -328,7 +322,8 @@ function SignoffComposerCardBody({ matched, resolveReason, prefillAfterReject, t
     event.preventDefault()
     event.stopPropagation()
     // oxlint-disable-next-line typescript/no-deprecated -- IME 229 covers engines without isComposing.
-    if (event.repeat || composingRef.current || compositionEndedRef.current || event.nativeEvent.isComposing || event.keyCode === 229) return
+    const isIme = event.nativeEvent.isComposing || event.keyCode === 229
+    if (event.repeat || composingRef.current || compositionEndedRef.current || isIme) return
     void submitDecision(event.key === 'Enter' ? 'allowed-once' : 'rejected')
   }
 

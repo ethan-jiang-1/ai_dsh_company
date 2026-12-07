@@ -1,4 +1,6 @@
-// 负例留证 2026-11-23：在 `attention-history.ts` 把 `windowTruncated` 改回 `full.value.hasMore === true || records.length >= HISTORY_PAGE_MESSAGES` ⇒ `180 组随机工作区与历史响应` 当场红（expected 'some' to be 'none'），连同 `BUG-304/BUG-305/BUG-318/BUG-320/BUG-323/BUG-327/BUG-328/BUG-332` 边界/fail-open 守卫一起验红；还原即 4/4 全绿。
+// 负例留证 2026-11-23：在 `attention-history.ts` 把 `windowTruncated` 改回 `full.value.hasMore === true || records.length >=
+// HISTORY_PAGE_MESSAGES` ⇒ `180 组随机工作区与历史响应` 当场红（expected 'some' to be 'none'），
+// 连同 `BUG-304/BUG-305/BUG-318/BUG-320/BUG-323/BUG-327/BUG-328/BUG-332` 边界/fail-open 守卫一起验红；还原即 4/4 全绿。
 // 负例留证 2026-11-27：去掉 attention-observers 的 callId 透传 ⇒ BUG-388 真实 DSH approval/request 形状双源同源消重用例红（merged=2）；还原后绿。BUG-388
 /**
  * `attention` 读模型性质与 Live ↔ History 同源差分测试（Tier 1-2，零新 npm 依赖）。
@@ -78,7 +80,7 @@ describe('attention 有界管线充要性质（BUG-304/305/318/320/323/327/328/3
         pageBySession.set(id, { fail, hasMore, count, asks })
       }
 
-      const page: SessionPageFace = (async (req: SessionPageRequest) => {
+      const page: SessionPageFace = async (req: SessionPageRequest) => {
         const sid = req.address.kind === 'session' ? String(req.address.sessionId) : ''
         const cfg = pageBySession.get(sid) ?? { fail: false, hasMore: false, count: 0, asks: 0 }
         if (req.maxMessages === 1) {
@@ -95,7 +97,7 @@ describe('attention 有界管线充要性质（BUG-304/305/318/320/323/327/328/3
           })),
         ]
         return { ok: true as const, value: { records: events.map(event => ({ type: 'event' as const, event })), hasMore: cfg.hasMore } }
-      }) as unknown as SessionPageFace
+      }
 
       const history = await readPendingAcrossSessions(page, ids)
       expect(history.failed).toBe(failedCount)
@@ -113,7 +115,8 @@ describe('attention 有界管线充要性质（BUG-304/305/318/320/323/327/328/3
         window: history.window,
         failed: history.failed,
       }
-      const expectedBoundary = eventsTruncated || !cwdKnown || sameWsCount > cap || boundaries.asksCapped > 0 || truncatedAny || failedCount > 0
+      const expectedBoundary = eventsTruncated || !cwdKnown || sameWsCount > cap
+        || boundaries.asksCapped > 0 || truncatedAny || failedCount > 0
       expect(hasBoundary(boundaries)).toBe(expectedBoundary)
     }
   })

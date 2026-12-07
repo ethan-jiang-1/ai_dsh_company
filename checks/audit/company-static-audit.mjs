@@ -15,8 +15,9 @@ import { formatStaticAuditReport, runStaticAudit } from '../lib/company-static-a
 const args = process.argv.slice(2)
 const strict = args.includes('--strict')
 const asJson = args.includes('--json')
+const prune = args.includes('--prune')
 
-const report = runStaticAudit(ROOT)
+const report = runStaticAudit(ROOT, { pruneUnknownCasts: prune })
 
 if (asJson) {
   console.log(JSON.stringify(report, null, 2))

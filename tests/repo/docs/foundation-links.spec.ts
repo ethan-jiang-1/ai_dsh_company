@@ -10,7 +10,7 @@ beforeEach(() => {
   mkdirSync(scratch, { recursive: true })
   root = mkdtempSync(join(scratch, 'fixture-'))
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() =>{  rmSync(root, { recursive: true, force: true }) })
 const put = (path: string, text = '# Present\n') => {
   const file = join(root, path)
   mkdirSync(dirname(file), { recursive: true })

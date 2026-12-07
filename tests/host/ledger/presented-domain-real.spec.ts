@@ -26,12 +26,12 @@ describe('presented domain 真设施', () => {
   it('真 facility 打开 company_run_bundle_ledger；写入/读取走 domain', async () => {
     ctx = new Context()
     await ctx.plugin(Storage)
-    ctx.storage.backend.register('memory', new MemoryStorageBackend() as never)
-    const facility = new DomainFacility(ctx, { backend: 'memory', routes: {} } as never)
+    ctx.storage.backend.register('memory', new MemoryStorageBackend())
+    const facility = new DomainFacility(ctx, { backend: 'memory', routes: {} })
     ctx.provide('storageDomain', facility as never)
 
     const rel = `${RUN_BUNDLE_PATHS.deliverables}/2026-10-28-alpha/final.md`
-    const store = await createPresentedLedgerStore(ctx as never, env.home, env.workspace)
+    const store = await createPresentedLedgerStore(ctx, env.home, env.workspace)
     expect(store.kind).toBe('domain')
     const bootstrap = await ensureLedger(store)
     expect(bootstrap.needsScan).toBe(true)

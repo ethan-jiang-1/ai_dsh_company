@@ -110,17 +110,17 @@ describe('pin bookkeeping and human review assertions', () => {
   const toSha = 'b'.repeat(40)
   const review = { fromSha, toSha, reviewedBy: 'human reviewer', reviewedAt: '2026-09-24', processContractReview: 'Compared vendor process instructions with the local development guide; deviations recorded in the Note.' }
   it('accepts explicit review evidence for the exact SHA pair', () => {
-    expect(() => assertProcessReview(review, fromSha, toSha)).not.toThrow()
+    expect(() =>{  assertProcessReview(review, fromSha, toSha) }).not.toThrow()
   })
   it('rejects absent human evidence or a different candidate', () => {
-    expect(() => assertProcessReview({ ...review, reviewedBy: '' }, fromSha, toSha)).toThrow('reviewedBy')
-    expect(() => assertProcessReview({ ...review, processContractReview: '' }, fromSha, toSha)).toThrow('processContractReview')
-    expect(() => assertProcessReview(review, fromSha, 'c'.repeat(40))).toThrow('exact fromSha and toSha')
-    expect(() => assertProcessReview({ ...review, reviewedAt: 'later' }, fromSha, toSha)).toThrow('YYYY-MM-DD')
+    expect(() =>{  assertProcessReview({ ...review, reviewedBy: '' }, fromSha, toSha) }).toThrow('reviewedBy')
+    expect(() =>{  assertProcessReview({ ...review, processContractReview: '' }, fromSha, toSha) }).toThrow('processContractReview')
+    expect(() =>{  assertProcessReview(review, fromSha, 'c'.repeat(40)) }).toThrow('exact fromSha and toSha')
+    expect(() =>{  assertProcessReview({ ...review, reviewedAt: 'later' }, fromSha, toSha) }).toThrow('YYYY-MM-DD')
   })
   it('rejects missing or duplicate bookkeeping markers', () => {
-    expect(() => replaceOne('no marker', /const expectedTag = '[^']+'/, 'new')).toThrow('found 0')
-    expect(() => replaceOne("const expectedTag = 'one'\nconst expectedTag = 'two'", /const expectedTag = '[^']+'/, 'new')).toThrow('found 2')
+    expect(() => { replaceOne('no marker', /const expectedTag = '[^']+'/, 'new') }).toThrow('found 0')
+    expect(() => { replaceOne("const expectedTag = 'one'\nconst expectedTag = 'two'", /const expectedTag = '[^']+'/, 'new') }).toThrow('found 2')
     expect(replaceOne("const expectedTag = 'old'", /const expectedTag = '[^']+'/, "const expectedTag = 'new'")).toBe("const expectedTag = 'new'")
   })
 })

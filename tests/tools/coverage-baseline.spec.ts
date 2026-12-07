@@ -27,7 +27,9 @@ describe('覆盖率基线判据（棘轮）', () => {
   it('回归：低于基线即红（statements 与 branches 都判）', () => {
     const clean = { files: baseline.files, exemptions: [] }
     const { violations } = compareCoverage({ 'src/a.ts': { statements: 89, branches: 80 } }, clean)
-    expect(violations).toEqual([{ kind: 'regressed', path: 'src/a.ts', detail: expect.stringContaining('89') }])
+    expect(violations).toHaveLength(1)
+    expect(violations[0]).toMatchObject({ kind: 'regressed', path: 'src/a.ts' })
+    expect(violations[0]?.detail).toContain('89')
     const branch = compareCoverage({ 'src/a.ts': { statements: 90, branches: 79 } }, clean)
     expect(branch.violations[0]?.kind).toBe('regressed')
   })
@@ -218,7 +220,7 @@ describe('pre-push 增量覆盖率判据（isInstrumentedSource + checkIncrement
     expect(isInstrumentedSource('probes/analyze/orient-probe.mjs')).toBe(false)
     expect(isInstrumentedSource('docs/testing.md')).toBe(false)
     expect(isInstrumentedSource('')).toBe(false)
-    expect(isInstrumentedSource(null as unknown as string)).toBe(false)
+    expect(isInstrumentedSource(null)).toBe(false)
   })
 
   it('checkIncrementalCoverage：新增裸奔 0% 红、达标新文件绿、既有回退红、豁免放行、非源码忽略', () => {

@@ -17,7 +17,7 @@ import {
 const dir = mkdtempSync(join(tmpdir(), 'refactor-drift-'))
 const testsDir = join(dir, 'tests')
 mkdirSync(testsDir, { recursive: true })
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+afterAll(() =>{  rmSync(dir, { recursive: true, force: true }) })
 
 const head = "import { describe, it, expect } from 'vitest'\n"
 const strong = `${head}describe('suite', () => {\n  it('does a thing', () => {\n    // comments are not behavior\n    expect(1).toBe(1)\n  })\n})\n`

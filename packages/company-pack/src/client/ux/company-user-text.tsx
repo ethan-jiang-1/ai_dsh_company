@@ -143,7 +143,7 @@ function useCompanyUserTextAllowed(
   const hasSessionsHook = typeof useSessions === 'function'
   const hasProjectionHook = typeof useProjection === 'function'
   const sessionsHook = hasSessionsHook ? (useSessions as typeof noopHook) : noopHook
-  const projectionHook = hasProjectionHook ? (useProjection as (key: string) => unknown) : noopProjectionHook
+  const projectionHook = hasProjectionHook ? useProjection : noopProjectionHook
   const fromSessions = sessionsHook((state) => {
     if (sessionId === undefined) return undefined
     return state.projectionsBySession?.[sessionId]?.values?.agentPreset
@@ -157,7 +157,16 @@ function useCompanyUserTextAllowed(
 }
 
 /** 将 `@vp-eng` 等渲染为带角色色标的原生 `ReferenceChip`，点击打开高管档案；非公司会话退回纯文本。 */
-export function CompanyRoleReference({ node, raw, interactive, sessionId, useSessions, useProjection, openRole, t }: CompanyRoleReferenceProps): ReactNode {
+export function CompanyRoleReference({
+  node,
+  raw,
+  interactive,
+  sessionId,
+  useSessions,
+  useProjection,
+  openRole,
+  t,
+}: CompanyRoleReferenceProps): ReactNode {
   const allowed = useCompanyUserTextAllowed(sessionId, useSessions, useProjection)
   if (!allowed) return <UserTextRun text={raw} />
   const { roleId } = node.data
@@ -176,7 +185,16 @@ export function CompanyRoleReference({ node, raw, interactive, sessionId, useSes
 }
 
 /** 将 `REQ-###` / `MR-###` 渲染为原生 `ReferenceChip`，点击在档案室定位关联动议；非公司会话退回纯文本。 */
-export function CompanyReqReference({ node, raw, interactive, sessionId, useSessions, useProjection, openReq, t }: CompanyReqReferenceProps): ReactNode {
+export function CompanyReqReference({
+  node,
+  raw,
+  interactive,
+  sessionId,
+  useSessions,
+  useProjection,
+  openReq,
+  t,
+}: CompanyReqReferenceProps): ReactNode {
   const allowed = useCompanyUserTextAllowed(sessionId, useSessions, useProjection)
   if (!allowed) return <UserTextRun text={raw} />
   const { refId, kind } = node.data

@@ -170,7 +170,7 @@ describe('Eval Wave 2 Slice 2B/2C: behavior eval cases, preflight & report assem
     const makeTrials = (outcome: 0 | 1) => cases.flatMap(c => [0, 1, 2].map(trialIndex => ({
       case_id: c.case_id,
       trialIndex,
-      coreRedline: Boolean(c.coreRedline),
+      coreRedline: c.coreRedline,
       outcome,
       firstAttemptSucceeded: outcome === 1,
       retryMasked: false,

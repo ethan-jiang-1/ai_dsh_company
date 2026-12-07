@@ -95,10 +95,23 @@ const ALL_KNOWN_TOOLS = new Set<string>([
  * Local-clause prohibitive matcher: applied ONLY to the clause window immediately preceding the
  * matched backticked token on the same line (never skips whole lines or subsequent lines).
  */
-const LOCAL_PROHIBITIVE_RE = /\b(?:never|not|don't|do not|does not|without|avoid|no longer|forbidden|removed|disabled|instead of|rather than|cannot|can't|no)\b|不要|禁止|不许|绝不|不再|不挂|已摘除|不可用|不是|代替|无\s*$/i
+const LOCAL_PROHIBITIVE_RE = new RegExp(
+  [
+    "\\b(?:never|not|don't|do not|does not|without|avoid|no longer|forbidden|removed|disabled",
+    "|instead of|rather than|cannot|can't|no)\\b",
+    '|不要|禁止|不许|绝不|不再|不挂|已摘除|不可用|不是|代替|无\\s*$',
+  ].join(''),
+  'i',
+)
 
 /** Immediate predicative negation directly after the token (e.g. `` `bash` is **not** a channel ``). */
-const RIGHT_PREDICATIVE_NEGATION_RE = /^\s*(?:is\s+\*{0,2}(?:not|never|disabled|removed|forbidden)\*{0,2}|are\s+\*{0,2}(?:off|disabled|not|removed)\*{0,2}|已摘除|不可用|不是|不挂)/i
+const RIGHT_PREDICATIVE_NEGATION_RE = new RegExp(
+  [
+    '^\\s*(?:is\\s+\\*{0,2}(?:not|never|disabled|removed|forbidden)\\*{0,2}',
+    '|are\\s+\\*{0,2}(?:off|disabled|not|removed)\\*{0,2}|已摘除|不可用|不是|不挂)',
+  ].join(''),
+  'i',
+)
 
 /**
  * Explicit documented cross-role brief exceptions (only when a delegator instructs a delegate's
@@ -203,7 +216,7 @@ function discoverPresets(bundleTools: ReadonlySet<string>): readonly PresetSurfa
     const id = cfg.id ?? entry.name
     const pluginRows = flattenPluginRows(cfg.plugins)
     const personaRow = pluginRows.find(r => r.name === '@deepseek-ai/dsh-persona')
-    const persona = String(((personaRow?.config ?? {}) as { prefix?: string }).prefix ?? '')
+    const persona = ((personaRow?.config ?? {}) as { prefix?: string }).prefix ?? ''
 
     const mounted = new Set<string>(bundleTools)
     const support = isSupportPreset(id)
@@ -314,9 +327,9 @@ const REMOVED_CAPABILITY_PATTERNS: ReadonlyArray<{
   readonly label: string
   readonly pattern: RegExp
 }> = [
-  { capability: 'bash', label: 'node script execution', pattern: /\bnode\s+(?:-[a-zA-Z]+\s+|\S+\.(?:mjs|cjs|js))\b/gi },
+  { capability: 'bash', label: 'node script execution', pattern: /\bnode\s+(?:-[a-z]+\s+|\S+\.(?:mjs|cjs|js))\b/gi },
   { capability: 'bash', label: 'shell subshell command', pattern: /\b(?:bash|sh)\s+-c\b/gi },
-  { capability: 'bash', label: 'curl shell command', pattern: /\bcurl\s+-[a-zA-Z]/gi },
+  { capability: 'bash', label: 'curl shell command', pattern: /\bcurl\s+-[a-z]/gi },
   { capability: 'session_search', label: 'search past sessions prose', pattern: /\b(?:search|query)\s+past\s+sessions\b/gi },
 ]
 
@@ -491,8 +504,10 @@ describe('mounted tool surface ↔ presets/ + content/**/*.md consistency', () =
     expect(offenders).toEqual([])
   })
 
-  // 负例留证 2026-12-04：BUG-496 —— worker-researcher/agent.cordis.yml 仍指示 `search past sessions` 与引用 `session id`（已卸除 session_search）⇒ 本用例红；清理后绿。BUG-496
-  // 负例留证 2026-12-05：向 bashless 技能写入 `node verdict-hash.mjs` 或 `curl -s` 或 `search past sessions`（无反引号工具名，复现 BUG-496/BUG-520）⇒ findRemovedCapabilityPromises 必红；加局部否定词（`never run node foo.mjs`）放行。BUG-520
+  // 负例留证 2026-12-04：BUG-496 —— worker-researcher/agent.cordis.yml 仍指示 `search past sessions` 与引用 `session id`（已卸除 session_search）
+  // ⇒ 本用例红；清理后绿。BUG-496
+  // 负例留证 2026-12-05：向 bashless 技能写入 `node verdict-hash.mjs` 或 `curl -s` 或 `search past sessions`（无反引号工具名，复现 BUG-496/BUG-520）
+  // ⇒ findRemovedCapabilityPromises 必红；加局部否定词（`never run node foo.mjs`）放行。BUG-520
   it('BUG-496 / BUG-520：自然语言与命令行守卫拦截全部 preset/shared/content 对已摘除能力的非反引号承诺', () => {
     const researcher = readFileSync(join(PRESETS_DIR, 'worker-researcher/agent.cordis.yml'), 'utf8')
     expect(researcher).not.toMatch(/search past sessions/i)

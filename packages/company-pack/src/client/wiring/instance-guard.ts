@@ -42,7 +42,9 @@ function writeBeat(selfId: string): void {
     // 顺手裁掉过期/超前邻居：坏记录不再长期留在存储里反复判真（BUG-364）。
     for (const [id, ts] of Object.entries(beats)) {
       if (id === selfId) continue
-      if (typeof ts !== 'number' || !Number.isFinite(ts) || ts > now + SKEW_MS || now - ts >= STALE_MS) delete beats[id]
+      if (typeof ts !== 'number' || !Number.isFinite(ts) || ts > now + SKEW_MS || now - ts >= STALE_MS) {
+        Reflect.deleteProperty(beats, id)
+      }
     }
     win.localStorage.setItem(KEY, JSON.stringify(beats))
   } catch { /* intentional-fallback: localStorage 不可用（隐私模式等）探活退场 */ }
@@ -73,9 +75,11 @@ export function startInstanceGuard(
 ): () => void {
   const selfId = `tab-${Math.random().toString(36).slice(2, 10)}`
   writeBeat(selfId)
-  const beatTimer = window.setInterval(() => writeBeat(selfId), 5_000)
+  const beatTimer = window.setInterval(() => { writeBeat(selfId) }, 5_000)
   const check = () => {
-    const message = shouldWarn(doc.defaultView?.localStorage?.getItem(KEY) ?? null, Date.now(), selfId, t)
+    const view = doc.defaultView
+    const storage = view?.localStorage as { getItem?(key: string): string | null } | undefined
+    const message = shouldWarn(storage?.getItem?.(KEY) ?? null, Date.now(), selfId, t)
     if (message === null) {
       removeBanner(doc)
     } else {
@@ -89,7 +93,7 @@ export function startInstanceGuard(
     try {
       const win = window
       const beats = JSON.parse(win.localStorage.getItem(KEY) ?? '{}') as Record<string, number>
-      delete beats[selfId]
+      Reflect.deleteProperty(beats, selfId)
       win.localStorage.setItem(KEY, JSON.stringify(beats))
     } catch { /* intentional-fallback: localStorage 不可用卸载清理退场 */ }
   }

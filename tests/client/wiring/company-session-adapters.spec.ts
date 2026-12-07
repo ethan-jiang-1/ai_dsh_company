@@ -49,8 +49,11 @@ describe('company session adapters', () => {
       }),
     ]
     const remote = {
-      follow(request: any, signal: AbortSignal) {
-        requests.push({ address: request.address, signal: signal! })
+      follow(
+        request: { readonly address: { readonly kind: 'session'; readonly sessionId: SessionId } },
+        signal: AbortSignal,
+      ) {
+        requests.push({ address: request.address, signal })
         return (async function* () { yield* frames })()
       },
     }
@@ -87,11 +90,13 @@ describe('company session adapters', () => {
     const worker = sessionId('worker-depth2')
     const cycA = sessionId('cycle-a')
     const cycB = sessionId('cycle-b')
+    const selfLoop = sessionId('self-loop')
     const parents = new Map<SessionId, SessionId>([
       [worker, vp],
       [vp, lead],
       [cycA, cycB],
       [cycB, cycA],
+      [selfLoop, selfLoop],
     ])
     const sessions = {
       subagentAddress(id: SessionId) {
@@ -105,6 +110,7 @@ describe('company session adapters', () => {
     expect(leadOf(worker)).toBe(lead)
     expect(leadOf(vp)).toBe(lead)
     expect(leadOf(lead)).toBe(lead)
+    expect(leadOf(selfLoop)).toBe(selfLoop)
     // 环状父链不能死循环，必须稳定终止
     expect([cycA, cycB]).toContain(leadOf(cycA))
   })

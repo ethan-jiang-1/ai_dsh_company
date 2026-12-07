@@ -13,20 +13,26 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { buildDelegationTree } from '../../lib/delegation/delegation-tree.ts'
+import { asOptional } from '../../lib/shared/guards.ts'
 import { collectPendingSources } from '../../lib/presence/pending-sources.ts'
 import type { PresenceRow } from '../../lib/presence/presence.ts'
 import { normalizeSeatRoleId } from '../../lib/presence/session-events.ts'
 import { isRoleId, type RoleId } from '../../lib/shared/role-copy.ts'
 import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
-import { mergeSessionProjectionValues, readCompanyPulse, type CompanySessionPulseSeatSnapshot } from '../data/workspace-text.ts'
+import {
+  mergeSessionProjectionValues,
+  readCompanyPulse,
+  type CompanySessionPulseSeatSnapshot,
+  type ProjectionBag,
+} from '../data/workspace-text.ts'
 import { MAX_ACTIVITY, useCompanyData } from '../data/use-company-data.ts'
-import type { CompanyKey, CompanyT } from '../locales.ts'
+import type { CompanyT } from '../locales.ts'
 import { presenceRoleText, roleText } from '../roles.ts'
 import { ROLE_MARK } from '../ui/RoleBadge.tsx'
 import { formatElapsedTimer, reconcilePulseDelegations } from '../ux/huddle-ribbon.tsx'
 import { AttentionTab } from './AttentionTab.tsx'
 import { BoardPanel, DagPanel, StateNote, StreamErrorNotice, activityText } from './company-panels.tsx'
-import { DelegationFlowPanel } from './DelegationFlowPanel.tsx'
+import { DelegationFlowPanel, inspectDelegationFlowNode } from './DelegationFlowPanel.tsx'
 import { boardRoleLabel, isFloatingPaneInfo } from './company-tabs.tsx'
 import type { OpsHubTabProps } from './company-hub-tabs.tsx'
 import type { HubSubViewState } from './hub-subview-store.ts'
@@ -82,13 +88,14 @@ export async function listRecentMotionDrafts(
     .sort((a, b) => b.localeCompare(a))
     .slice(0, MAX_DRAFT_MOTION_DIRS)
 
+  const isAborted = (sig: { readonly aborted: boolean }): boolean => sig.aborted
   const drafts: LiveDraftEntry[] = []
   for (const slug of dirNames) {
-    if (signal.aborted || drafts.length >= MAX_DRAFT_ITEMS) break
+    if (isAborted(signal) || drafts.length >= MAX_DRAFT_ITEMS) break
     const draftsDir = `${RUN_BUNDLE_PATHS.deliverables}/${slug}/drafts`
     try {
       const listRes = await workspaceFiles.list(leadId, draftsDir, signal)
-      if (!listRes.ok || signal.aborted) continue
+      if (!listRes.ok || isAborted(signal)) continue
       const files = (listRes.value.entries ?? [])
         .filter(entry => entry.type === 'file')
         .map(entry => entry.name)
@@ -446,16 +453,21 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   const blockersSectionRef = useRef<HTMLElement | null>(null)
   const seatsSectionRef = useRef<HTMLElement | null>(null)
   const detailsSectionRef = useRef<HTMLDetailsElement | null>(null)
-  const info = props.useTabInfo() as { readonly sidebar?: { readonly fullscreen?: boolean }; readonly panel?: { readonly id?: string } } | undefined
+  const info = props.useTabInfo() as {
+    readonly sidebar?: { readonly fullscreen?: boolean }
+    readonly panel?: { readonly id?: string }
+  } | undefined
   const fullscreen = info?.sidebar?.fullscreen === true
   const floating = isFloatingPaneInfo(info)
 
   const data = useCompanyData(tabRest, props.sessionId, props.useProjection, props.useSessions, { stream: true })
   const leadSessionId = props.leadOf(props.sessionId)
-  const byId = props.useSessions(state => state.byId)
-  const projectionsBySession = props.useSessions(state => state.projectionsBySession)
-  const liveValues = props.useSessions(state => state.projectionsBySession?.[leadSessionId]?.values)
-  const summaryValues = props.useSessions(state => state.byId?.[leadSessionId]?.projectionValues)
+  const byId = asOptional(props.useSessions(state => state.byId))
+  const projectionsBySession = props.useSessions(state => state.projectionsBySession) as Readonly<
+    Record<string, { readonly values?: ProjectionBag } | undefined>
+  > | undefined
+  const liveValues = projectionsBySession?.[leadSessionId]?.values
+  const summaryValues = byId?.[leadSessionId]?.projectionValues
   const values = mergeSessionProjectionValues(liveValues, summaryValues)
   const pulse = readCompanyPulse(values)
   const tree = useMemo(
@@ -505,9 +517,11 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
         const ceoDraft = items.find(entry => entry.fileName.toLowerCase() === 'ceo.md')
         let ceoText: string | null = null
         if (ceoDraft !== undefined && readDraftText !== undefined) {
-          ceoText = await readDraftText(props.sessionId, ceoDraft.path, controller.signal).catch(() => /* intentional-fallback: optional pending-sources scan */ null)
+          ceoText = await readDraftText(props.sessionId, ceoDraft.path, controller.signal)
+            .catch(() => /* intentional-fallback: optional pending-sources scan */ null)
         }
-        if (!controller.signal.aborted) {
+        const signalAborted: { readonly aborted: boolean } = controller.signal
+        if (!signalAborted.aborted) {
           setDraftState({ sessionId: props.sessionId, drafts: items, ceoDraftText: ceoText })
         }
       } catch {
@@ -537,21 +551,24 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
   }, [ceoDraftText, data.columns])
 
   const [detailsOpen, setDetailsOpen] = useState(() => hubSection === 'board' || hubSection === 'dag')
+  const scrollToRef = (el: { scrollIntoView?: (arg?: ScrollIntoViewOptions) => void } | null): void => {
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
   useEffect(() => {
     if (hubSection === 'board' || hubSection === 'dag') {
       setDetailsOpen(true)
       if (opsFocusPending) {
-        detailsSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+        scrollToRef(detailsSectionRef.current)
         consumeOpsFocus?.()
       }
       return
     }
     if (!opsFocusPending) return
     if (hubSection === 'attention') {
-      blockersSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+      scrollToRef(blockersSectionRef.current)
       consumeOpsFocus?.()
-    } else if (hubSection === 'presence') {
-      seatsSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    } else {
+      scrollToRef(seatsSectionRef.current)
       consumeOpsFocus?.()
     }
   }, [hubSection, opsRequestNonce, opsFocusPending, consumeOpsFocus])
@@ -656,8 +673,6 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
             <div role="list" aria-label={t('ops.sectionSeats')} className="wk-ops-seat-list">
               {seats.map((seat) => {
                 const isContinuable = seat.mode === 'continuable'
-                const canOpenAside = openMemberAside !== undefined && seat.childSessionId !== null
-                const canRelay = !isContinuable && seat.roleId !== null && relayToMain !== undefined
                 return (
                   <div
                     key={seat.id}
@@ -677,7 +692,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                         <StateDot state={seatDot(seat.status)} />
                         <span className="wk-ops-seat-name">{seat.displayName}</span>
                         <Tag tone={seatTone(seat.status)}>
-                          {t(`ops.seatStatus.${seat.status}` as CompanyKey)}
+                          {t(`ops.seatStatus.${seat.status}`)}
                         </Tag>
                         <span className="wk-ops-seat-mode">
                           {isContinuable
@@ -692,32 +707,38 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                       ) : null}
                     </div>
                     <div className="wk-ops-seat-actions">
-                      {canOpenAside ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          data-ops-seat-open={seat.childSessionId ?? ''}
-                          onClick={() => {
-                            openMemberAside(props.sessionId, seat.childSessionId!, {
-                              parentId: seat.parentId ?? leadSessionId,
-                              mode: seat.mode,
-                            })
-                          }}
-                        >
-                          {isContinuable ? t('ops.seatAction.continuable') : t('ops.seatAction.oneShot')}
-                        </Button>
-                      ) : null}
-                      {canRelay ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          title={t('ops.seatRelayTitle', { role: seat.roleId! })}
-                          data-ops-seat-relay={seat.roleId!}
-                          onClick={() => { relayToMain(props.sessionId, seat.roleId!) }}
-                        >
-                          {t('ops.seatRelay')}
-                        </Button>
-                      ) : null}
+                      {seat.childSessionId !== null && openMemberAside !== undefined ? (() => {
+                        const childSessionId = seat.childSessionId
+                        return (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            data-ops-seat-open={childSessionId}
+                            onClick={() => {
+                              openMemberAside(props.sessionId, childSessionId, {
+                                parentId: seat.parentId ?? leadSessionId,
+                                mode: seat.mode,
+                              })
+                            }}
+                          >
+                            {isContinuable ? t('ops.seatAction.continuable') : t('ops.seatAction.oneShot')}
+                          </Button>
+                        )
+                      })() : null}
+                      {!isContinuable && seat.roleId !== null && relayToMain !== undefined ? (() => {
+                        const roleId = seat.roleId
+                        return (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title={t('ops.seatRelayTitle', { role: roleId })}
+                            data-ops-seat-relay={roleId}
+                            onClick={() => { relayToMain(props.sessionId, roleId) }}
+                          >
+                            {t('ops.seatRelay')}
+                          </Button>
+                        )
+                      })() : null}
                       {seat.status === 'failed' && prefillMainComposer !== undefined ? (
                         <Button
                           size="sm"
@@ -798,9 +819,7 @@ export function LiveMatterDesk(props: OpsHubTabProps & { readonly t: CompanyT })
                 <DelegationFlowPanel
                   key={`flow:${props.sessionId}`}
                   tree={tree}
-                  onInspectNode={openMemberAside === undefined
-                    ? undefined
-                    : (node) => { openMemberAside(props.sessionId, node.id, { parentId: node.parentId ?? props.sessionId, mode: node.mode }) }}
+                  onInspectNode={inspectDelegationFlowNode(props.sessionId, openMemberAside)}
                   t={t}
                 />
                 <DagPanel

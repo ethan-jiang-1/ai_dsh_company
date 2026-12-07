@@ -16,7 +16,7 @@ import { appendRotatingLine, DEFAULT_LOG_MAX_BYTES } from '../../../packages/com
 
 let dir = ''
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'rotating-log-')) })
-afterEach(() => rmSync(dir, { recursive: true, force: true }))
+afterEach(() =>{  rmSync(dir, { recursive: true, force: true }) })
 
 describe('有界追加日志', () => {
   it('目录不存在时自动建，首行落盘', () => {
@@ -62,7 +62,7 @@ describe('有界追加日志', () => {
     const file = join(dir, 'blocked.log')
     writeFileSync(file, 'old\n')
     mkdirSync(`${file}.1`)
-    expect(() => appendRotatingLine(file, 'new\n', 1)).not.toThrow()
+    expect(() =>{  appendRotatingLine(file, 'new\n', 1) }).not.toThrow()
     expect(readFileSync(file, 'utf8')).toBe('old\nnew\n')
   })
 })

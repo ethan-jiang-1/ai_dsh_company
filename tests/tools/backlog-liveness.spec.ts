@@ -27,7 +27,7 @@ const putNote = (path: string, text: string) => {
 }
 // 研究题自 2026-10-30 起由自己的 shelf 索引（一题一行）持有；其余归档池共用 _archive/README.md。
 const index = (pool: string, path: string) => {
-  if (pool.endsWith('research')) return put(`${pool}/README.md`, `# Index\n\n[topic](<${path}>)\n`)
+  if (pool.endsWith('research')) {  put(`${pool}/README.md`, `# Index\n\n[topic](<${path}>)\n`); return }
   if (pool.startsWith('_archive/')) {
     const owner = '_archive/README.md'
     put(owner, readFileSync(join(root, owner), 'utf8') + `\n[material](<${pool.slice('_archive/'.length)}/${path}>)\n`)
@@ -36,7 +36,12 @@ const index = (pool: string, path: string) => {
 // 题名页正例：三行名头 + 材料表；归档题名页另带 `> 归档：` 行。
 // 2026-11-02（五道门）：活跃题名页带 frontmatter（status 调研中|已定性 + opened）；归档题名页冻结、不回填。
 const banner = ({ archive, lines = [], status = '调研中', opened = '2026-10-09', head = !archive, conclusion }: {
-  archive?: string; lines?: string[]; status?: string; opened?: string; head?: boolean; conclusion?: string
+  archive?: string
+  lines?: string[]
+  status?: string
+  opened?: string
+  head?: boolean
+  conclusion?: string
 } = {}) => [
   ...(head ? ['---', `status: ${status}`, `opened: ${opened}`, '---', ''] : []),
   '# Topic', '',

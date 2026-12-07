@@ -56,7 +56,7 @@ export function openSubagentAside(
   // BUG-602：external 子代理没有本地 DSH 子会话，绝不打开必败的 subagentchat 资源页签。
   if (mode === 'external') return
   const isNarrow = viewportWidth !== undefined && viewportWidth < 768
-  openOnSessionSurface(
+  void openOnSessionSurface(
     sidebarRight,
     layout === undefined ? undefined : () => { layout.selectPanel(null) },
     () => {
@@ -131,9 +131,9 @@ export function createCompanyRoleTriggerSource(
     name: 'company-roles',
     order: 20,
     showGroupTitle: true,
-    async candidates(session, req): Promise<readonly InputTriggerCandidate[]> {
+    candidates(session, req): Promise<readonly InputTriggerCandidate[]> {
       // BUG-549：上游按会话解析补全源；非公司会话直接空集，不弹「公司角色」分组。
-      if (!canSuggestRoles(session.sessionId)) return []
+      if (!canSuggestRoles(session.sessionId)) return Promise.resolve([])
       const needle = req.query.trim().toLowerCase()
       const matches = ROLE_IDS.filter((roleId) => {
         if (needle === '') return true
@@ -143,14 +143,14 @@ export function createCompanyRoleTriggerSource(
           || canonical.includes(needle)
           || label.includes(needle)
       })
-      return matches.map(roleId => ({
+      return Promise.resolve(matches.map(roleId => ({
         name: roleId,
         label: roleText(roleId, 'label', t),
         description: roleText(roleId, 'full', t),
         section: t('trigger.companyRoles'),
         value: roleId,
         icon: 'session',
-      }))
+      })))
     },
     onPick(pick: InputTriggerPick): PickOutcome {
       const roleId = pick.candidate.value ?? pick.candidate.name
@@ -165,7 +165,7 @@ function safeOpenHubFromShortcut(
   target: 'ops-presence' | 'ops-attention' | 'archive-deliverables',
   returnToMain?: () => void,
 ): void {
-  openOnSessionSurface(sidebarRight, returnToMain, () => {
+  void openOnSessionSurface(sidebarRight, returnToMain, () => {
     if (target === 'ops-presence') {
       hubStore.select('ops', 'presence')
       sidebarRight.openTab('company-ops')
@@ -232,7 +232,7 @@ export function registerCompanyShortcuts(
       } else if (gesture.code === 'Digit2') {
         input.consume()
         safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'ops-attention', deps.returnToMain)
-      } else if (gesture.code === 'Digit3') {
+      } else {
         input.consume()
         safeOpenHubFromShortcut(deps.sidebarRight, deps.hubStore, 'archive-deliverables', deps.returnToMain)
       }

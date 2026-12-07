@@ -236,7 +236,8 @@ describe('背景卡：有 contexts 的记录（D1=A / D2=A）', () => {
 // 作用域与可诊断失败（BUG-291，F2 合同的第一处）：面板说的是真话，但「说的是哪个盘」必须可见——
 // 上一轮两次误判都来自「0 条」与「读不到」都不点名 workspace（对照实验：company-workspace 有 2 条，
 // rehearsal-workspace 同路径下 0 条，两个盘在 UI 上长得一模一样）。
-// 负例留证 2026-11-21：改回改文案前的实现（不传 workspaceLabel / 无 recordsProblem 分支）时 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 4/24 失败（标题不点名、空态不点名、null 说不了原因、不可达与空不可分）；接回后 24/24 绿。BUG-291
+// 负例留证 2026-11-21：改回改文案前的实现（不传 workspaceLabel / 无 recordsProblem 分支）
+// 时 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 4/24 失败（标题不点名、空态不点名、null 说不了原因、不可达与空不可分）；接回后 24/24 绿。BUG-291
 describe('CultivationBoard：作用域与可诊断失败（BUG-291）', () => {
   it('标题点名会话所属 workspace（默认 zh）', () => {
     const markup = render({ records: [], workspaceLabel: 'company-workspace' })
@@ -303,7 +304,8 @@ describe('CultivationBoard：作用域与失败原因的 en 面（BUG-291）', (
 
 // 四态矩阵（BUG-294）：空态必须在「加载 / 不可达 / 目录空 / 有记录无待办」四格里各自说对话。
 // 这条钉的是第四格——盘上有一条已采纳记录、没有任何待办时，不能说「这个工作区还没有培养记录」。
-// 负例留证 2026-11-22：把「有记录但零待办」的文案改回 inboxEmpty（工作区还没有记录）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed（第四格断言）；改回后 27/27 绿。BUG-294
+// 负例留证 2026-11-22：把「有记录但零待办」的文案改回 inboxEmpty（工作区还没有记录）
+// 后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed（第四格断言）；改回后 27/27 绿。BUG-294
 describe('CultivationBoard：四态矩阵的第四格（BUG-294）', () => {
   it('有记录但零待办 ⇒ 说「没有需要你处理的记录」，不否认工作区里有记录', () => {
     const markup = render({
@@ -323,7 +325,8 @@ describe('CultivationBoard：四态矩阵的第四格（BUG-294）', () => {
 
 // 英文界面不许混中文：时间是「刚刚/7 小时前」、读失败原因是「列目录被拒（…）」，
 // 模板是英文、参数是中文——这是两个只写中文的共享 helper 造成的。判据 = en 渲染里不出现 CJK。
-// 负例留证 2026-11-22：把时间渲染改回 timeLabel（中文）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 2 failed（en 里命中 CJK）；还原后 29/29 绿。BUG-302
+// 负例留证 2026-11-22：把时间渲染改回 timeLabel（中文）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 2 failed（en 里命中 CJK）；
+// 还原后 29/29 绿。BUG-302
 describe('CultivationBoard · en 渲染无 CJK（BUG-302）', () => {
   const cjk = /[\u4e00-\u9fff]/
 
@@ -353,7 +356,8 @@ describe('CultivationBoard · en 渲染无 CJK（BUG-302）', () => {
 
 // 声明必须有人用（BUG-306）：`LIST_CAPS.mine = 5` 早就写着，渲染面从不调用——
 // 20 条记录会把「我提交的」整段铺开，把下面的「已采纳/journal」顶没。
-// 负例留证 2026-11-22：不接 capList（恢复全量渲染）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed（6 条全铺开、无控件）；接上后 31/31 绿。BUG-306
+// 负例留证 2026-11-22：不接 capList（恢复全量渲染）后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed（6 条全铺开、无控件）；
+// 接上后 31/31 绿。BUG-306
 describe('CultivationBoard · 我提交的折叠上限（BUG-306）', () => {
   it('6 条 ⇒ 只显示 5 条 + 「显示全部（共 6 条）」控件', () => {
     const records = Array.from({ length: 6 }, (_, i) => record({ id: `2026112${String(i)}-000000-r${String(i)}`, status: 'open', expectation: `e-${String(i)}` }))
@@ -372,7 +376,8 @@ describe('CultivationBoard · 我提交的折叠上限（BUG-306）', () => {
 // 声明约束必须被执行（BUG-307 / BUG-309）：
 // ① 控件只在**真的隐藏了行**时出现（两个子列表各折 5 条，不能按和判断）；
 // ② 自己提、自己拒的记录只出现一次（mine 带回执，不进 processedForViewer）。
-// 负例留证 2026-11-22：控件 total 改回「两个子列表之和」后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed（4+4 全显示还挂控件）；还原后 34/34 绿。BUG-307
+// 负例留证 2026-11-22：控件 total 改回「两个子列表之和」后 `vitest run tests/client/cultivation/cultivation-board.spec.ts` 1 failed（4+4 全显示还挂控件）；
+// 还原后 34/34 绿。BUG-307
 describe('CultivationBoard · 我提交的：控件与去重（BUG-307）', () => {
   // 别人提、我拒 ⇒ 进 processedForViewer；自己提 ⇒ 进 mine（309 的去重只针对「自己提自己拒」）。
   const rejected = (id: string) => record({ id, status: 'rejected', reason: 'r', proposerRole: 'cfo', targetRole: 'ceo', expectation: `e-${id}` })
@@ -400,7 +405,9 @@ describe('CultivationBoard · 我提交的：控件与去重（BUG-307）', () =
   })
 })
 
-// 负例留证 2026-11-28：CultivationInbox 拿全盘 records.length 当当前角色计数并写死「已处理的在下面」，且 readOnlyRole 仍渲染「我的分身 / 当前培养 / 需要我处理」⇒ `pnpm test tests/client/cultivation/cultivation-board.spec.ts` BUG-408 用例红；改按角色实际可见已处理数计数并切只读第三人称双语词表后绿。BUG-408
+// 负例留证 2026-11-28：CultivationInbox 拿全盘 records.length 当当前角色计数并写死「已处理的在下面」，
+// 且 readOnlyRole 仍渲染「我的分身 / 当前培养 / 需要我处理」⇒ `pnpm test tests/client/cultivation/cultivation-board.spec.ts` BUG-408 用例红；
+// 改按角色实际可见已处理数计数并切只读第三人称双语词表后绿。BUG-408
 describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致（BUG-408）', () => {
 
   const crossRoleRecords = [
@@ -571,7 +578,8 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     expect(enTwoOther).not.toMatch(/[\u4e00-\u9fff]/)
   })
 
-  // 负例留证 2026-12-07：BUG-591 —— CultivationInbox / CultivationBoardSections 把带尾随括号说明的 source 整串交给 PathLabel ⇒ 窄列把文件名裁成「…（审阅）」丢失真实文件名；本用例红；拆分路径与尾随注释后绿。
+  // 负例留证 2026-12-07：BUG-591 —— CultivationInbox / CultivationBoardSections 把带尾随括号说明的 source 整串交给 PathLabel ⇒ 窄列把文件名裁成「…（审阅）
+  // 」丢失真实文件名；本用例红；拆分路径与尾随注释后绿。
   it('BUG-591：含尾随括号说明的文件来源拆离注释后再交给 PathLabel，避免文件名被注释挤没', () => {
     const annotated = '.dsh-company/deliverables/2026-12-06-mrd/drafts/cmo.md (审阅稿)'
     const openMarkup = render({
@@ -586,5 +594,10 @@ describe('CultivationBoard · 跨角色只读巡检计数真相与人称一致�
     })
     expect(adoptedMarkup).toContain('title=".dsh-company/deliverables/2026-12-06-mrd/drafts/cmo.md"')
     expect(adoptedMarkup).toContain('wk-cultivation-source-note')
+
+    const noteOnlyMarkup = render({
+      records: [record({ id: 'r-note-only', status: 'open', source: '(审阅稿)' })],
+    })
+    expect(noteOnlyMarkup).toContain('(审阅稿)')
   })
 })

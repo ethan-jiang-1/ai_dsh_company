@@ -213,7 +213,7 @@ describe('replay temp path normalization · 不碰 cwd 字段', () => {
     expect(charTextDiff('abcXdef', 'abcYdef')).toContain('首差@字符3')
 
     const gateRow = '{"type":"plugin:company/present-gate","data":{"outcome":"deny","slug":"m1","reason":"validation-failed","errorsCount":2,"durationMs":97},"ignorable":true}'
-    const normGate = JSON.parse(normalizeReplayTimeContext(gateRow))
+    const normGate = JSON.parse(normalizeReplayTimeContext(gateRow)) as { readonly data: unknown }
     expect(normGate.data).toEqual({ outcome: 'deny', slug: 'm1', reason: 'validation-failed', errorsCount: 2, durationMs: 0 })
 
     expect(verifyReplayFixtureVersion('notes.md', '').ok).toBe(false)

@@ -120,7 +120,7 @@ describe('registerWorkflowContract', () => {
     throwingAgent.agent.ctx.provide('tools', { get: () => { throw new Error('scope err') } } as never)
     const undefinedToolsCtx = new Context()
     undefinedToolsCtx.provide('systemPrompt', { getSectionOrder: () => 2800, section: () => () => {} } as never)
-    undefinedToolsCtx.provide('tools', undefined as never)
+    undefinedToolsCtx.provide('tools', undefined)
     disposers.push(() => undefinedToolsCtx.fiber.dispose(), () => throwingAgent.disposeAgent(host), () => host.fiber.dispose())
     try {
       registerWorkflowContract(host, dir)
