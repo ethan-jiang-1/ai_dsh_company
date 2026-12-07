@@ -180,6 +180,13 @@ export function reconcilePulseDelegations(
   byId: Readonly<Record<string, ReconcileChildSummaryLike | undefined>> | undefined,
   sessionId: string,
 ): { readonly activeCount: number; readonly failedCount: number } {
+  const parentSummary = byId?.[sessionId]
+  const parentLastTurnEnd = pulse?.lastTurnEnd
+  const parentEndedInFailure = parentSummary !== undefined
+    && parentSummary.running !== true
+    && typeof parentLastTurnEnd === 'string'
+    && FAILURE_TURN_ENDS.has(parentLastTurnEnd)
+
   const pulseSeats = pulse?.seats ?? []
   if (pulseSeats.length > 0) {
     let activeCount = 0
@@ -188,9 +195,12 @@ export function reconcilePulseDelegations(
       const lookupId = seat.childSessionId ?? seat.id
       const child = byId?.[lookupId]
       const childStatus = child === undefined ? undefined : seatStatusFromByIdChild(child)
-      const status = childStatus === undefined
-        ? seat.status
-        : (childStatus === 'done' && seat.status === 'failed' ? 'failed' : childStatus)
+      let status: 'running' | 'done' | 'failed'
+      if (childStatus === undefined) {
+        status = seat.status === 'running' && parentEndedInFailure ? 'failed' : seat.status
+      } else {
+        status = childStatus === 'done' && seat.status === 'failed' ? 'failed' : childStatus
+      }
       if (status === 'running') activeCount += 1
       else if (status === 'failed') failedCount += 1
     }
@@ -213,8 +223,12 @@ export function reconcilePulseDelegations(
     }
   }
 
+  const rawActive = pulse?.activeDelegations ?? 0
+  if (parentEndedInFailure && rawActive > 0) {
+    return { activeCount: 0, failedCount: rawActive }
+  }
   return {
-    activeCount: pulse?.activeDelegations ?? 0,
+    activeCount: rawActive,
     failedCount: 0,
   }
 }

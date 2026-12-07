@@ -493,6 +493,33 @@ function readSessionSummary(sessionDirPath, projCacheDir) {
  * 对指定隔离 `home` 执行完整运行态现场与锁冲突扫描（`diagnose --live` 核心）。
  * @param {{ repoRoot: string, home: string, profile?: string, limit?: number, fetchLive?: boolean }} options
  */
+/** 读取 `<DSH_HOME>/logs/startup-*.log` 最新一条启动诊断日志尾行（DSH 0.2.2 CLI 启动失败自动落盘）。 */
+function readLatestStartupLogTail(homeDir, maxLines = 15) {
+  const logsDir = join(homeDir, 'logs')
+  if (!existsSync(logsDir)) return null
+  try {
+    const candidates = readdirSync(logsDir, { withFileTypes: true })
+      .filter(e => e.isFile() && /^startup-.*\.log$/.test(e.name))
+      .map(e => {
+        const filePath = join(logsDir, e.name)
+        let mtimeMs = 0
+        try { mtimeMs = statSync(filePath).mtimeMs } catch { mtimeMs = 0 }
+        return { name: e.name, path: filePath, mtimeMs }
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    if (candidates.length === 0) return null
+    const latest = candidates[0]
+    const lines = readFileSync(latest.path, 'utf8')
+      .split(/\r?\n/)
+      .filter(l => l.trim().length > 0)
+      .slice(-maxLines)
+      .map(l => redactDiagText(l))
+    return { file: latest.name, mtimeMs: latest.mtimeMs, lines }
+  } catch {
+    return null
+  }
+}
+
 export async function scanLiveDevState({
   repoRoot,
   home,
@@ -581,6 +608,7 @@ export async function scanLiveDevState({
   const companyHostLogTail = readJsonlTail(join(absHome, 'logs', 'company-host.log'), 10)
   const companyClientErrorsTail = readJsonlTail(join(absHome, 'logs', 'company-client-errors.log'), 10)
   const webLogTail = readLatestWebLogTail(absRoot, 15)
+  const startupLogTail = readLatestStartupLogTail(absHome, 15)
   const lease = readCompanyLeaseFile(absHome)
 
   return {
@@ -612,6 +640,7 @@ export async function scanLiveDevState({
     companyHostLogTail,
     companyClientErrorsTail,
     webLogTail,
+    startupLogTail,
   }
 }
 

@@ -1,12 +1,11 @@
-import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { decodeZstdFramesUtf8 } from '../lib/session/zstd-frames.mjs'
 
-// zstd 解压的统一驱动（2026-10-14 重构轮收拢：此前多处近似拷贝——orient / snapshot-motion /
-// diagnose-probe / journal-audit，「Node 内置只解第一帧、多帧日志必须走 CLI」的理由各写一遍）。
-// 住 drivers/（spawn 真件 = 驱动侧；tools/lib 保持 keyless 纯逻辑——layering.spec 强制）。
-// 何时跑：被上述入口 import；改动后实跑 pnpm orient、pnpm diagnose --tree 与 snapshot-motion-smoke 对拍。
-// ⚠ maxBuffer 由调用方给（沿用各自现值 64M/256M/512M，**故意不统一**——统一缓冲上限属行为
-// 变更，须各自先验证超大日志场景；默认值取最大档仅为缺参兜底）。
+// zstd 解压的统一驱动（Node 24 原生内置多帧解码，零外部 `zstd` CLI 依赖）：
+// DSH 会话日志是串联多帧 Zstd 容器；由 `tools/lib/session/zstd-frames.mjs` 扫描每帧边界并调用
+// Node 24 内置 `node:zlib` `zstdDecompressSync` 逐帧解压拼接，保留 `maxBuffer` 契约且跨平台零依赖。
+// 何时跑：被全部审计/探针/驱动入口 import；改动后实跑 `tests/tools/zstd-frames.spec.ts` 与 `pnpm orient` / `pnpm diagnose --tree`。
 
-/** 全量解压一个 zstd 文件为 utf8 文本。`-d -c` 与各处旧写的 `-dc` 同义（合并短旗标）。 */
+/** 全量解压一个单帧或多帧 zstd 文件为 utf8 文本（支持调用方自定义 maxBuffer）。 */
 export const zstdText = (file, { maxBuffer = 512 * 1024 * 1024 } = {}) =>
-  execFileSync('zstd', ['-d', '-c', file], { maxBuffer }).toString('utf8')
+  decodeZstdFramesUtf8(readFileSync(file), { maxBuffer })

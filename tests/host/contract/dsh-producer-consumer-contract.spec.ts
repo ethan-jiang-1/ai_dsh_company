@@ -31,6 +31,9 @@ import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/s
 import { ApprovalRequestId } from '../../../vendor/dsh/packages/interaction/user-approval/src/types.ts'
 import type {} from '../../../vendor/dsh/packages/interaction/user-questions/src/index.ts'
 import { foldUserQuestions } from '../../../vendor/dsh/packages/interaction/user-questions/src/projection.ts'
+import type {} from '../../../vendor/dsh/packages/session/session-stats/src/index.ts'
+import { sessionStatsProjectionDefinition } from '../../../vendor/dsh/packages/session/session-stats/src/projection.ts'
+import { summarizeSessionEvents } from '../../../tools/lib/session/session-diagnose.mjs'
 import {
   COMPANY_SESSION_PULSE_KEY,
   companySessionPulseDefinition,
@@ -308,5 +311,111 @@ describe('DSH Producer → Company Consumer real event-stream contract', () => {
     expect(pulseState.pendingSignoffIds).toEqual([])
     expect(pulseState.presentedCount).toBe(1)
     expect(pulseState.lastTurnEnd).toBe('aborted')
+  })
+
+  it('summarizeSessionEvents 的 stats 折叠与上游 DSH 0.2.2 sessionStatsProjectionDefinition 逐字段一致', () => {
+    const toolCallId = ToolCallId('stats-call-1')
+    const assistantMsg = createMessage({
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Calling tool' }],
+      source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' },
+    })
+    const toolMsg = createMessage({
+      role: 'tool',
+      toolCallId,
+      isError: false,
+      content: [{ type: 'text', text: 'ok' }],
+      source: { kind: 'tool', callId: toolCallId },
+    })
+    const events: SessionEvent[] = [
+      { seq: SessionSeq(0), type: 'turn/start', time: 1_000, data: { turn: 1 } },
+      { seq: SessionSeq(1), type: 'step/start', time: 1_100, data: { turn: 1, step: 1 } },
+      {
+        seq: SessionSeq(2),
+        type: 'assistant/message',
+        time: 1_650,
+        data: {
+          turn: 1,
+          step: 1,
+          message: assistantMsg,
+          stream: [],
+          usage: { inputTokens: 1200, outputTokens: 80, cacheReadTokens: 600, cacheWriteTokens: 0 },
+        },
+        surfaceOp: 'append',
+      },
+      {
+        seq: SessionSeq(3),
+        type: 'tool/call',
+        time: 1_700,
+        data: { turn: 1, step: 1, callId: toolCallId, name: 'read', arguments: '{}' },
+      },
+      {
+        seq: SessionSeq(4),
+        type: 'tool/result',
+        time: 2_050,
+        data: { turn: 1, step: 1, message: toolMsg },
+        sourceEventSeqs: [SessionSeq(3)],
+        surfaceOp: 'append',
+      },
+      { seq: SessionSeq(5), type: 'step/end', time: 2_100, data: { turn: 1, step: 1 } },
+      { seq: SessionSeq(6), type: 'turn/end', time: 2_150, data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+
+    let upstreamState: Parameters<typeof sessionStatsProjectionDefinition.apply>[0] = sessionStatsProjectionDefinition.init()
+    for (const ev of events) {
+      upstreamState = sessionStatsProjectionDefinition.apply(upstreamState, ev)
+    }
+    const upstreamView = sessionStatsProjectionDefinition.wire.view(upstreamState)
+
+    const sessionHeader = { type: 'session', time: 1_000 }
+    const diagnosed = summarizeSessionEvents([sessionHeader, ...events]) as {
+      readonly turns: number
+      readonly stats: { readonly steps: number; readonly llmMs: number; readonly toolMs: number }
+    }
+
+    expect(diagnosed.turns).toBe(upstreamView.turns)
+    expect(diagnosed.stats.steps).toBe(upstreamView.steps)
+    expect(diagnosed.stats.llmMs).toBe(upstreamView.llmMs)
+    expect(diagnosed.stats.toolMs).toBe(upstreamView.toolMs)
+
+    // 多步 + 中断轮边界对拍：验证上游按 step/end 的 lastTurn 去重计 turns、累加 steps/llmMs/toolMs
+    // 与本仓 summarizeSessionEvents 在多步中断场景下逐字段同源一致。
+    const multiStepEvents: SessionEvent[] = [
+      ...events,
+      { seq: SessionSeq(7), type: 'turn/start', time: 3_000, data: { turn: 2 } },
+      { seq: SessionSeq(8), type: 'step/start', time: 3_100, data: { turn: 2, step: 1 } },
+      {
+        seq: SessionSeq(9),
+        type: 'assistant/message',
+        time: 3_400,
+        data: {
+          turn: 2,
+          step: 1,
+          message: assistantMsg,
+          stream: [],
+          usage: { inputTokens: 800, outputTokens: 40, cacheReadTokens: 400, cacheWriteTokens: 0 },
+        },
+        surfaceOp: 'append',
+      },
+      { seq: SessionSeq(10), type: 'step/end', time: 3_450, data: { turn: 2, step: 1 } },
+      { seq: SessionSeq(11), type: 'step/start', time: 3_500, data: { turn: 2, step: 2 } },
+      { seq: SessionSeq(12), type: 'step/end', time: 3_600, data: { turn: 2, step: 2 } },
+      { seq: SessionSeq(13), type: 'turn/end', time: 3_650, data: { turn: 2, reason: { kind: 'interrupted' } } },
+    ]
+    let multiUpstream: Parameters<typeof sessionStatsProjectionDefinition.apply>[0] = sessionStatsProjectionDefinition.init()
+    for (const ev of multiStepEvents) {
+      multiUpstream = sessionStatsProjectionDefinition.apply(multiUpstream, ev)
+    }
+    const multiView = sessionStatsProjectionDefinition.wire.view(multiUpstream)
+    const multiDiagnosed = summarizeSessionEvents([sessionHeader, ...multiStepEvents]) as {
+      readonly turns: number
+      readonly stats: { readonly steps: number; readonly llmMs: number; readonly toolMs: number }
+    }
+    expect(multiDiagnosed.turns).toBe(multiView.turns)
+    expect(multiDiagnosed.stats.steps).toBe(multiView.steps)
+    expect(multiDiagnosed.stats.llmMs).toBe(multiView.llmMs)
+    expect(multiDiagnosed.stats.toolMs).toBe(multiView.toolMs)
+    expect(multiDiagnosed.turns).toBe(2)
+    expect(multiDiagnosed.stats.steps).toBe(3)
   })
 })

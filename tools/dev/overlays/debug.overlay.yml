@@ -1,5 +1,5 @@
 # 开发态排障 overlay（dev-only；不进产品 bundle）：
-# 一键恢复 DSH 原生 Trajectory 面板并挂载官方 Developer Tools（Session Inspector + NodeJS Inspector / Host Fetch 抓包）。
+# 一键恢复 DSH 原生 Trajectory 面板并挂载官方 Developer Tools（Session Inspector + Statistics + NodeJS Inspector / Host Fetch 抓包）。
 # 用法：source tools/dev/env.sh && pnpm company --no-open --patch tools/dev/overlays/debug.overlay.yml
 # 或核对组合：source tools/dev/env.sh && pnpm dsh --profile company --patch tools/dev/overlays/debug.overlay.yml --dump-config
 #
@@ -17,3 +17,5 @@
         captureFetch: true
     - id: session-inspector
       name: '@deepseek-ai/dsh-experimental-session-inspector'
+    - id: client-ui-stats
+      name: '@deepseek-ai/dsh-experimental-client-ui-stats'

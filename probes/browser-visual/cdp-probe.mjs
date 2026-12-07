@@ -182,7 +182,7 @@ verdict.exceptions = exceptions;
  * SSE disconnect / gap-repair / discontinuity self-healing warnings must fail the probe,
  * never hide a broken wire behind eventual consistency.
  */
-const WIRE_RESYNC_TRIPWIRE = /connection lost|gap repair|discontinuous/i;
+const WIRE_RESYNC_TRIPWIRE = /web boot:\s*warning|connection lost|gap repair|discontinuous/i;
 const hasFatalConsole = () =>
   consoleProblems.some(p => p.startsWith('console.error') || WIRE_RESYNC_TRIPWIRE.test(p));
 

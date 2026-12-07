@@ -25,22 +25,23 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { zstdCompressSync } from 'node:zlib'
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
-import { startWeb } from '../../tools/lib/probe/probe-web.mjs'
+import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 import { requireDevHome } from '../../tools/lib/core/runtime-home.mjs'
 import { diagnosisDir } from '../../tools/lib/probe/diagnosis.mjs'
 import { launchChromium, loadChromium } from '../../tools/drivers/playwright.mjs'
+import { buildCeoDemoSessionSpec, buildSeededEscapeWorldSpecs, persistSeedSessions } from '../../tools/drivers/seed-session.mjs'
 import { buildGolden, compareGolden, firstTextDiff } from '../lib/ui-expected.mjs'
 import { SLASH_COMMAND_CHECKLIST_STEPS } from '../../tools/lib/probe/probe-kit.mjs'
 
 const args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('-h')) {
-  console.log('用法：node checks/lanes/ui-scene.entry.mjs [--isolated] [--expected|--refresh-expected] [--audit-layout] [--slash-check] [--steps <file>] [--lang zh|en] [--ask <prompt>] [--keep] [--evidence-shots <dir>]')
+  console.log('用法：node checks/lanes/ui-scene.entry.mjs [--isolated] [--seeded] [--expected|--refresh-expected] [--audit-layout] [--slash-check] [--steps <file>] [--lang zh|en] [--ask <prompt>] [--keep] [--evidence-shots <dir>]')
   process.exit(0)
 }
 const KEEP = args.includes('--keep')
 const ISOLATED = args.includes('--isolated')
+const SEEDED = args.includes('--seeded')
 const EXPECTED = args.includes('--expected')
 const REFRESH_EXPECTED = args.includes('--refresh-expected')
 const AUDIT_LAYOUT = args.includes('--audit-layout')
@@ -65,6 +66,14 @@ const EXPECTED_PATH = join(ROOT, 'snapshots/visual/company-shell/ui.expected.jso
 
 if ((EXPECTED || REFRESH_EXPECTED) && !ISOLATED) {
   console.error('ui-scene-smoke: --expected/--refresh-expected 必须配 --isolated（隔离盘才能保证每页签文本确定）。')
+  process.exit(2)
+}
+if (SEEDED && !ISOLATED) {
+  console.error('ui-scene-smoke: --seeded 必须配 --isolated（冷灌满载世界只写入临时隔离盘，不污染 dev home）。')
+  process.exit(2)
+}
+if (SEEDED && (EXPECTED || REFRESH_EXPECTED)) {
+  console.error('ui-scene-smoke: 金样是空壳档；--seeded 满载世界不能与 --expected/--refresh-expected 同跑。')
   process.exit(2)
 }
 if (EXPECTED && REFRESH_EXPECTED) {
@@ -93,6 +102,7 @@ const redact = text => String(text ?? '').replace(/([?&]token=)[^\s&"'<>]+/g, '$
 /** 隔离场景的临时根（runtime/tmp 下，gitignored；--keep 保留）。 */
 let isolatedRoot
 let isolatedEnv
+let seededEscapeWorld = null
 /** 预置失败时先回收临时根再退出：否则失败的隔离盘会留在 runtime/tmp 里被其他门禁扫到。 */
 const failSetup = (message) => {
   console.error(message)
@@ -141,114 +151,69 @@ if (ISOLATED) {
   const workspaceId = randomUUID()
   const now = new Date().toISOString()
   const seededSessionIds = []
-  if (AUDIT_LAYOUT || SLASH_CHECK) {
-    // 为 --audit-layout / --slash-check 预置 2 条合规的 v4 活跃示范会话（含 @vp-eng / @cfo / REQ-001、长 URL 折行压测与第 2 会话 REQ-002），
-    // 以及 15 份压测成品与台账条目（含日期前缀↔裸 slug 对账、旧版中文键 meta.md、超长 URL），
-    // 让多视口几何防线、交互可达性与斜杠命令走查单在零 LLM 成本下命中真实高密度状态。
+  if (AUDIT_LAYOUT || SLASH_CHECK || SEEDED) {
+    // 统一通过真 `JsonlSessionPersistence`（tools/drivers/seed-session.mjs）落盘合规 v4 会话，
+    // 消除手算 bucket 编码与手拼裸 zstd 帧导致的格式漂移。
     const nowMs = Date.now()
-    const bucket = (() => {
-      let readable = ''
-      let sepRun = false
-      for (let i = 0; i < company.length; i++) {
-        const code = company.charCodeAt(i)
-        const ch = String.fromCharCode(code)
-        if (ch === '/' || ch === '\\' || ch === ':') {
-          if (!sepRun) readable += '-'
-          sepRun = true
-        } else if (ch !== '~' && /^[A-Za-z0-9._-]$/.test(ch)) {
-          readable += ch
-          sepRun = false
-        } else {
-          readable += `~${code.toString(16).toUpperCase().padStart(4, '0')}`
-          sepRun = false
-        }
-      }
-      return `--${(readable.replace(/^-+/, '') || 'root').slice(0, 251)}--`
-    })()
-
-    const writeSeededSession = ({ title, promptText, step1Text, finalText, timeOffsetMs }) => {
-      const seededId = randomUUID()
-      const baseMs = nowMs + timeOffsetMs
-      const sessionDir = join(home, 'sessions', bucket, seededId)
-      mkdirSync(sessionDir, { recursive: true })
-      const lines = [
-        { type: 'session', version: 4, id: seededId, createdAt: baseMs, cwd: company, isSeeded: false, delegationDepth: 0, agentPreset: 'ceo' },
-        { type: 'agent-preset/selected', seq: 0, time: baseMs + 1, data: { agentPreset: 'ceo' } },
-        { type: 'turn/start', seq: 1, time: baseMs + 2, data: { turn: 1 } },
-        { type: 'user/message', seq: 2, time: baseMs + 3, data: { role: 'user', id: randomUUID(), source: { kind: 'user' }, content: [{ type: 'text', text: promptText }] }, surfaceOp: 'append' },
-        { type: 'session/title', seq: 3, time: baseMs + 4, data: { title, messageSeqs: [2], source: { kind: 'fallback' } } },
-        { type: 'step/start', seq: 4, time: baseMs + 5, data: { turn: 1, step: 1 } },
-        {
-          type: 'assistant/message', seq: 5, time: baseMs + 6,
-          data: {
-            turn: 1, step: 1,
-            message: {
-              role: 'assistant',
-              id: randomUUID(),
-              source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' },
-              content: [
-                { type: 'text', text: step1Text },
-                { type: 'tool-call', id: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"timeout_ms":30000}' },
-                { type: 'tool-call', id: 'call_seed_msg_1', name: 'send_message', arguments: '{"agent":"vp-eng","message":"Evaluate REQ-001 architecture & delivery plan"}' },
-                { type: 'tool-call', id: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Historical replay card compatibility"}' },
-              ],
-            },
-            stream: [],
-          },
-          surfaceOp: 'append',
-        },
-        { type: 'tool/call', seq: 6, time: baseMs + 7, data: { turn: 1, step: 1, callId: 'call_seed_wait_1', name: 'wait_agent', arguments: '{"timeout_ms":30000}' } },
-        { type: 'tool/result', seq: 7, time: baseMs + 8, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_wait_1' }, toolCallId: 'call_seed_wait_1', isError: false, content: [{ type: 'text', text: 'vp-eng ready' }] } }, sourceEventSeqs: [6], surfaceOp: 'append' },
-        { type: 'tool/call', seq: 8, time: baseMs + 9, data: { turn: 1, step: 1, callId: 'call_seed_msg_1', name: 'send_message', arguments: '{"agent":"vp-eng","message":"Evaluate REQ-001 architecture & delivery plan"}' } },
-        { type: 'tool/result', seq: 9, time: baseMs + 10, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_msg_1' }, toolCallId: 'call_seed_msg_1', isError: false, content: [{ type: 'text', text: 'message delivered to vp-eng' }] } }, sourceEventSeqs: [8], surfaceOp: 'append' },
-        { type: 'tool/call', seq: 10, time: baseMs + 11, data: { turn: 1, step: 1, callId: 'call_seed_spawn_1', name: 'spawn_teammate', arguments: '{"name":"vp-eng","description":"Historical replay card compatibility"}' } },
-        { type: 'tool/result', seq: 11, time: baseMs + 12, data: { turn: 1, step: 1, message: { role: 'tool', id: randomUUID(), source: { kind: 'tool', callId: 'call_seed_spawn_1' }, toolCallId: 'call_seed_spawn_1', isError: false, content: [{ type: 'text', text: 'vp-eng joined team' }] } }, sourceEventSeqs: [10], surfaceOp: 'append' },
-        { type: 'step/end', seq: 12, time: baseMs + 13, data: { turn: 1, step: 1 } },
-        { type: 'step/start', seq: 13, time: baseMs + 14, data: { turn: 1, step: 2 } },
-        { type: 'assistant/message', seq: 14, time: baseMs + 15, data: { turn: 1, step: 2, message: { role: 'assistant', id: randomUUID(), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-flash' }, content: [{ type: 'text', text: finalText }] }, stream: [] }, surfaceOp: 'append' },
-        { type: 'step/end', seq: 15, time: baseMs + 16, data: { turn: 1, step: 2 } },
-        { type: 'turn/end', seq: 16, time: baseMs + 17, data: { turn: 1, reason: { kind: 'completed' } } },
-      ]
-      // DSH zstd 会话日志要求 frame 0 单独装 header 行（assertZstdHeaderFrame），后续帧装事件体。
-      const headerFrame = zstdCompressSync(Buffer.from(`${JSON.stringify(lines[0])}\n`, 'utf8'))
-      const bodyFrame = zstdCompressSync(Buffer.from(`${lines.slice(1).map(entry => JSON.stringify(entry)).join('\n')}\n`, 'utf8'))
-      writeFileSync(join(sessionDir, 'session.v4.jsonl.zstd'), Buffer.concat([headerFrame, bodyFrame]))
-      seededSessionIds.push(seededId)
-    }
-
     const stressUrl = `https://stress.example.invalid/${'x'.repeat(120)}`
-    writeSeededSession({
-      title: LANG === 'en' ? 'Product Kickoff REQ-001' : '新产品立项动议 REQ-001',
-      promptText: LANG === 'en'
-        ? 'Please align @vp-eng and @cfo on REQ-001 product kickoff feasibility and margin floor.'
-        : '请统筹 @vp-eng 与 @cfo 联合评估 REQ-001 新产品立项的技术边界与毛利底线。',
-      step1Text: LANG === 'en'
-        ? 'Delegating technical boundary review to VP-Eng and checking teammate readiness.'
-        : '正在委派工程副总裁评估技术边界，并同步团队成员在场进度。',
-      finalText: LANG === 'en'
-        ? `VP-Eng confirmed 4-week delivery feasibility for REQ-001; ref=${stressUrl}`
-        : `VP-Eng 已确认 REQ-001 核心架构可在 4 周内落地；压测参考=${stressUrl}`,
-      timeOffsetMs: 0,
-    })
-    writeSeededSession({
-      title: LANG === 'en' ? 'Follow-up Architecture REQ-002' : '二期架构复核 REQ-002',
-      promptText: LANG === 'en'
-        ? 'Review REQ-002 follow-up risks with @coo and @cfo.'
-        : '请协同角色 @coo 与 @cfo 复核 REQ-002 交付风险。',
-      step1Text: LANG === 'en'
-        ? 'Checking deliverable reconciliation across workspaces.'
-        : '正在核对跨动议成品对账台账。',
-      finalText: LANG === 'en'
-        ? 'REQ-002 baseline checks queued.'
-        : 'REQ-002 基线检查已入列。',
-      timeOffsetMs: 100,
-    })
+    const sessionSpecs = []
+    if (AUDIT_LAYOUT || SLASH_CHECK) {
+      const demo1 = buildCeoDemoSessionSpec({
+        cwd: company,
+        title: LANG === 'en' ? 'Product Kickoff REQ-001' : '新产品立项动议 REQ-001',
+        promptText: LANG === 'en'
+          ? 'Please align @vp-eng and @cfo on REQ-001 product kickoff feasibility and margin floor.'
+          : '请统筹 @vp-eng 与 @cfo 联合评估 REQ-001 新产品立项的技术边界与毛利底线。',
+        step1Text: LANG === 'en'
+          ? 'Delegating technical boundary review to VP-Eng and checking teammate readiness.'
+          : '正在委派工程副总裁评估技术边界，并同步团队成员在场进度。',
+        finalText: LANG === 'en'
+          ? `VP-Eng confirmed 4-week delivery feasibility for REQ-001; ref=${stressUrl}`
+          : `VP-Eng 已确认 REQ-001 核心架构可在 4 周内落地；压测参考=${stressUrl}`,
+        baseMs: nowMs,
+      })
+      const demo2 = buildCeoDemoSessionSpec({
+        cwd: company,
+        title: LANG === 'en' ? 'Follow-up Architecture REQ-002' : '二期架构复核 REQ-002',
+        promptText: LANG === 'en'
+          ? 'Review REQ-002 follow-up risks with @coo and @cfo.'
+          : '请协同角色 @coo 与 @cfo 复核 REQ-002 交付风险。',
+        step1Text: LANG === 'en'
+          ? 'Checking deliverable reconciliation across workspaces.'
+          : '正在核对跨动议成品对账台账。',
+        finalText: LANG === 'en'
+          ? 'REQ-002 baseline checks queued.'
+          : 'REQ-002 基线检查已入列。',
+        baseMs: nowMs + 100,
+      })
+      sessionSpecs.push(demo1, demo2)
+      seededSessionIds.push(demo1.header.id, demo2.header.id)
+    }
+    if (SEEDED) {
+      seededEscapeWorld = buildSeededEscapeWorldSpecs({ cwd: company, lang: LANG, nowMs })
+      sessionSpecs.push(...seededEscapeWorld.specs)
+      seededSessionIds.push(...seededEscapeWorld.rootSessionIds)
+    }
+    await persistSeedSessions(join(home, 'sessions'), sessionSpecs)
 
     // 15 份压测成品 + 台账对账样本（ArchiveHub / DeliverablesTab / HQ Ledger 实渲染）
     const kbDir = join(company, '.dsh-company/kb')
     const delivRoot = join(company, '.dsh-company/deliverables')
     mkdirSync(kbDir, { recursive: true })
     mkdirSync(delivRoot, { recursive: true })
+    if (SEEDED) {
+      // 旧版无 YAML frontmatter 中文键 company.md 兼容压测（BUG-592）
+      writeFileSync(join(kbDir, 'company.md'), [
+        '# 公司身份（部署配置——出厂样例）',
+        '',
+        '公司名: 梦之队（样例）',
+        '产品名：DSH 梦之队',
+        '产品类型: business-software',
+        '时区: Asia/Shanghai',
+        '样例: true',
+        '',
+      ].join('\n'), 'utf8')
+    }
     const stressDeliverables = [
       {
         dirName: '2026-12-01-reconciliation-stress',
@@ -548,12 +513,264 @@ async function runClientErrorChainSubcheck(targetUrl, dshHome) {
   return failures
 }
 
+/**
+ * `--seeded` 冷灌满载世界 Playwright 真浏览器子检查（零 LLM Key，覆盖 reload 冷读 + ARIA 稳态 + 历史逃逸语义几何）：
+ * 1. console.error / web boot: warning / connection lost / pageerror 零命中；
+ * 2. 真实 `page.reload()` + Playwright `locator.ariaSnapshot()` 连续两次一致收敛；
+ * 3. 未打开冷会话（`vp-eng`）侧栏即显 `[data-wk-role="vp-eng"]`（`BUG-581`）；
+ * 4. 已中断历史 CEO 会话在右栏收起态停表零暴走计时器（`BUG-583`），在 `1440px` 右栏展开态顶栏角色标仍可见（`BUG-588`），
+ *    并在 `390px` 窄屏下无横向溢出、无左裁切、无单字竖排塌陷；
+ * 5. 非公司 `standard` 会话零 `[data-company-role]` 泄漏（`BUG-587`）且右栏不劫持原生指南（`BUG-593`）；
+ * 6. HQ 正常读取旧版无 frontmatter 中文键 `company.md` 并亮 Day 0 样例横幅（`BUG-592`）。
+ */
+async function runSeededPlaywrightSubcheck(targetUrl, world, baseUrl, token) {
+  const failures = []
+  // 先走真实 Host `session/projections` RPC 预热并落盘冷投影缓存（不激活 Agent），
+  // 模拟真实用户昨日跑完关闭浏览器、今日冷启/reload 后由 `session/list` 直供 `byId[id].projectionValues` 的场景。
+  const cookie = await companyCookie({ fetch, base: baseUrl, token, onEmptyCookie: 'throw' })
+  const rpc = companyRpc({ fetch, base: baseUrl, cookie, prefix: 'seed-', dumpBodyOnError: true })
+  const titleById = new Map([
+    [world.ids.interruptedCeoId, world.titles.interruptedCeo],
+    [world.ids.vpEngId, world.titles.vpEng],
+    [world.ids.standardId, world.titles.standard],
+  ])
+  for (const spec of world.specs) {
+    const title = titleById.get(spec.header.id)
+    if (title !== undefined) {
+      await rpc('session/rename', { request: { sessionId: spec.header.id, title } })
+    }
+    await rpc('session/projections', { request: { sessionId: spec.header.id } })
+  }
+  const consoleTripwire = /web boot:\s*warning|connection lost|gap repair|discontinuous/i
+  const chromium = await loadChromium(ROOT)
+  const browser = await launchChromium(chromium)
+  let page
+  try {
+    page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    const tripwires = []
+    page.on('pageerror', err => tripwires.push(`pageerror: ${String(err?.message ?? err).slice(0, 160)}`))
+    page.on('console', msg => {
+      const txt = msg.text()
+      if (msg.type() === 'error' || consoleTripwire.test(txt)) {
+        tripwires.push(`console.${msg.type()}: ${txt.slice(0, 160)}`)
+      }
+    })
+
+    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    const continueBtn = page.getByRole('button', { name: /^Continue$|^继续$/ }).first()
+    const vpRow = page.getByText(world.titles.vpEng, { exact: false }).first()
+    await waitUntil(async () => (await vpRow.count()) > 0 || (await continueBtn.count()) > 0, 20_000, 150)
+    for (let i = 0; i < 4; i++) {
+      if (await continueBtn.count() === 0) break
+      await continueBtn.click({ timeout: 2_000 }).catch(() => {})
+      await sleepMs(150)
+    }
+    await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
+
+    // 真 `page.reload()` 冷读复验 + 关掉无凭据隔离盘弹出的 Get-started 遮罩 + Playwright `ariaSnapshot()` 稳态收敛
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 })
+    await waitUntil(async () => (await vpRow.count()) > 0, 15_000, 150)
+    for (let i = 0; i < 4; i++) {
+      if (await continueBtn.count() > 0) {
+        await continueBtn.click({ timeout: 2_000 }).catch(() => {})
+        await sleepMs(150)
+      }
+      const dialogClose = page.locator('[role="dialog"] button[aria-label*="关闭"], [role="dialog"] button[aria-label*="Close"], [role="dialog"] button').first()
+      if (await page.locator('[role="dialog"]').count() > 0) {
+        await page.keyboard.press('Escape').catch(() => {})
+        await sleepMs(150)
+        if (await page.locator('[role="dialog"]').count() > 0 && await dialogClose.count() > 0) {
+          await dialogClose.click({ timeout: 1_500 }).catch(() => {})
+          await sleepMs(150)
+        }
+      }
+    }
+    let prevAria = ''
+    const ariaStable = await waitUntil(async () => {
+      const snap = await page.locator('body').ariaSnapshot()
+      const ok = snap.length > 80 && snap === prevAria
+      prevAria = snap
+      return ok
+    }, 8_000, 250)
+    if (!ariaStable) failures.push('seeded-aria: reload 后页面 ariaSnapshot 未能在 8s 内收敛稳定')
+
+    // 1. 冷启未点击会话前：VP-Eng 单聊行在侧栏必须带角色徽标 [data-wk-role="vp-eng"]（BUG-581）
+    const coldBadgeReady = await waitUntil(async () => {
+      return await page.evaluate((title) => {
+        const rows = Array.from(document.querySelectorAll('[role="treeitem"], button, li'))
+        const hit = rows.find(el => (el.textContent ?? '').includes(title))
+        return hit !== undefined && hit.querySelector('[data-wk-role="vp-eng"]') !== null
+      }, world.titles.vpEng)
+    }, 10_000, 150)
+    if (!coldBadgeReady) failures.push(`seeded-cold-badge(BUG-581): 未打开冷会话「${world.titles.vpEng}」侧栏缺失 [data-wk-role="vp-eng"]`)
+
+    // 2. 点击已中断 CEO 历史会话：显式分别验证右栏收起态（HuddleRibbon 停表防暴走 BUG-583）与右栏展开态（1440px 顶栏角色标可见 BUG-588）
+    const isRightSidebarOpen = () => page.evaluate(() =>
+      document.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]') !== null
+      || (document.querySelector('[data-sidebar-right-session]') === null && document.querySelector('[data-sidebar-right-open]') !== null))
+    const collapseRightBtn = page.locator('button[aria-label="收起右侧边栏"], button[aria-label="Collapse right sidebar"]').first()
+    const expandRightBtn = page.locator('button[aria-label="打开右侧边栏"], button[aria-label="Open right sidebar"]').first()
+
+    const interruptedRow = page.getByText(world.titles.interruptedCeo, { exact: false }).first()
+    await interruptedRow.click({ timeout: 5_000 })
+    const paneReady = await waitUntil(async () => {
+      return await page.locator('[data-conversation-content]').count() > 0
+    }, 10_000, 150)
+    if (!paneReady) {
+      failures.push('seeded-interrupted: 点击已中断历史 CEO 会话后主对话面板未出现')
+    } else {
+      await sleepMs(400)
+      // 2a. 右栏收起态：强制确保右栏收起，避免 HuddleRibbon 因右栏展开而 return null 造成真空绿（BUG-583）
+      if (await isRightSidebarOpen()) {
+        if (await collapseRightBtn.count() > 0) {
+          await collapseRightBtn.click({ timeout: 3_000 })
+        }
+      }
+      const collapsedOk = await waitUntil(async () => !(await isRightSidebarOpen()), 5_000, 100)
+      if (!collapsedOk) {
+        failures.push('seeded-timer(BUG-583): 无法切至右栏收起态以实测 HuddleRibbon')
+      } else {
+        await sleepMs(250)
+        const collapsedCheck = await page.evaluate(() => {
+          const ribbon = document.querySelector('[data-company-huddle-ribbon]')
+          const ribbonText = ribbon?.textContent ?? ''
+          const elapsedEl = document.querySelector('[data-huddle-elapsed]')
+          return {
+            ribbonText,
+            hasElapsed: elapsedEl !== null,
+            hasRunawayTimer: /\d{3,}:\d{2}/.test(ribbonText),
+          }
+        })
+        if (collapsedCheck.hasRunawayTimer || collapsedCheck.hasElapsed) {
+          failures.push(`seeded-timer(BUG-583): 右栏收起态下已中断历史会话仍出现活跃/暴走计时器（${collapsedCheck.ribbonText.slice(0, 80)}）`)
+        }
+      }
+
+      // 2b. 右栏展开态（1440px）：显式展开右栏，断言顶栏角色标可见不压扁（BUG-588）且右栏亦无暴走计时器
+      if (!(await isRightSidebarOpen())) {
+        if (await expandRightBtn.count() > 0) {
+          await expandRightBtn.click({ timeout: 3_000 })
+        }
+      }
+      const expandedOk = await waitUntil(async () => await isRightSidebarOpen(), 5_000, 100)
+      if (!expandedOk) {
+        failures.push('seeded-header-badge(BUG-588): 1440px 下无法展开右侧边栏以实测顶栏角色标')
+      } else {
+        await sleepMs(250)
+        const expandedCheck = await page.evaluate(() => {
+          const headerBadge = document.querySelector('.wk-preset-header-label')
+          const headerRect = headerBadge?.getBoundingClientRect()
+          const rightPane = document.querySelector('[data-sidebar-right-session]:not([hidden]) [data-sidebar-right-open]')
+            ?? document.querySelector('[data-sidebar-right-open]')
+          const rightText = rightPane?.textContent ?? ''
+          return {
+            headerBadgeWidth: headerRect ? Math.round(headerRect.width) : 0,
+            headerBadgeLeft: headerRect ? Math.round(headerRect.left) : -999,
+            headerBadgeRight: headerRect ? Math.round(headerRect.right) : 99999,
+            viewportWidth: window.innerWidth,
+            rightHasRunawayTimer: /\d{3,}:\d{2}/.test(rightText),
+          }
+        })
+        if (expandedCheck.headerBadgeWidth <= 0 || expandedCheck.headerBadgeLeft < -1 || expandedCheck.headerBadgeRight > expandedCheck.viewportWidth + 1) {
+          failures.push(`seeded-header-badge(BUG-588): 1440px 开右栏时顶栏角色标被压扁或越界（${JSON.stringify(expandedCheck)}）`)
+        }
+        if (expandedCheck.rightHasRunawayTimer) {
+          failures.push('seeded-timer(BUG-583): 右栏展开态下已中断历史会话仍出现暴走计时器')
+        }
+      }
+
+      // 2c. 窄容器（390px）语义几何守卫：收起右栏切 390px，断言零横向溢出、顶栏角色标不左裁且不塌陷成单字竖排
+      if (await isRightSidebarOpen() && await collapseRightBtn.count() > 0) {
+        await collapseRightBtn.click({ timeout: 3_000 }).catch(() => {})
+        await waitUntil(async () => !(await isRightSidebarOpen()), 3_000, 100)
+      }
+      await page.setViewportSize({ width: 390, height: 844 })
+      await sleepMs(300)
+      const narrowGeom = await page.evaluate(() => {
+        const overflowPx = document.documentElement.scrollWidth - window.innerWidth
+        const headerBadge = document.querySelector('.wk-preset-header-label')
+        const rect = headerBadge?.getBoundingClientRect()
+        return {
+          overflowPx,
+          badgePresent: rect !== undefined && rect.width > 0,
+          badgeLeft: rect ? Math.round(rect.left) : 0,
+          badgeHeight: rect ? Math.round(rect.height) : 0,
+        }
+      })
+      if (narrowGeom.overflowPx > 2) {
+        failures.push(`seeded-narrow-overflow: 390px 窄屏存在横向溢出 ${String(narrowGeom.overflowPx)}px`)
+      }
+      if (narrowGeom.badgePresent && (narrowGeom.badgeLeft < -1 || narrowGeom.badgeHeight > 64)) {
+        failures.push(`seeded-narrow-geometry: 390px 窄屏顶栏角色标左裁或竖排塌陷（${JSON.stringify(narrowGeom)}）`)
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await sleepMs(200)
+    }
+
+    // 3. 点击非公司 standard 会话：零 [data-company-role] 泄漏（BUG-587）且不劫持指南（BUG-593）
+    const standardRow = page.getByText(world.titles.standard, { exact: false }).first()
+    await standardRow.click({ timeout: 5_000 })
+    await sleepMs(400)
+    const stdLeak = await page.evaluate(() => {
+      const panes = Array.from(document.querySelectorAll('[data-conversation-content]'))
+      const activeMarked = panes.some(p => p.getAttribute('data-company-role') !== null)
+      const guideHijacked = document.querySelector('[data-company-guide]') !== null
+      return { activeMarked, guideHijacked }
+    })
+    if (stdLeak.activeMarked) failures.push('seeded-standard-css(BUG-587): 非公司 standard 会话面板仍残留 data-company-role')
+    if (stdLeak.guideHijacked) failures.push('seeded-standard-guide(BUG-593): 非公司 standard 会话被劫持渲染了 [data-company-guide]')
+
+    // 4. 打开 HQ 核对旧版无 frontmatter 中文键 company.md 解析与 Day 0 出厂示例横幅（BUG-592）
+    const hqBtn = page.getByRole('button', { name: /梦之队总部|Dream Team HQ/i }).first()
+    if (await hqBtn.count() > 0) {
+      await hqBtn.click({ timeout: 5_000 })
+      const day0BannerOk = await waitUntil(async () => {
+        const text = await page.locator('body').innerText()
+        return text.includes('出厂示例') || text.includes('Factory sample')
+      }, 10_000, 150)
+      if (!day0BannerOk) failures.push('seeded-day0-banner(BUG-592): HQ 未亮起 Day 0 出厂示例横幅')
+      const charterTab = page.getByRole('tab', { name: /底牌与规矩|Charter/i }).first()
+      await waitUntil(async () => (await charterTab.count()) > 0, 8_000, 150)
+      if (await charterTab.count() > 0) {
+        await charterTab.click({ timeout: 5_000 })
+      }
+      const charterOk = await waitUntil(async () => {
+        const text = await page.locator('body').innerText()
+        return text.includes('梦之队（样例）')
+          && (text.includes('出厂示例') || text.includes('Factory sample'))
+          && !text.includes('暂未读到公司底牌文件')
+      }, 10_000, 150)
+      if (!charterOk) failures.push('seeded-legacy-charter(BUG-592): HQ 未能从旧版无 frontmatter 中文键 company.md 读出公司底牌与示例标识')
+    } else {
+      failures.push('seeded-hq-entry: 侧栏找不到 HQ 入口按钮')
+    }
+
+    if (tripwires.length > 0) {
+      failures.push(`seeded-tripwire: 触发运行期异常/绊线（${tripwires.slice(0, 4).join(' | ')}）`)
+    }
+    if (failures.length === 0) {
+      console.log('  PASS seeded-escape-world（reload 冷读 + ariaSnapshot 稳态 + 冷态徽标 + 右栏收起停表/展开顶栏 + 390px 几何 + standard 隔离 + Day 0 旧版底牌）')
+    }
+  } catch (error) {
+    failures.push(`seeded-escape-world 异常: ${String(error?.message ?? error).slice(0, 240)}`)
+  } finally {
+    if (failures.length > 0 && page !== undefined) {
+      const errDir = diagnosisDir(ROOT, 'ui-scene-seeded')
+      await page.screenshot({ path: join(errDir, 'page.png'), fullPage: false }).catch(() => {})
+      writeFileSync(join(errDir, 'body.txt'), await page.locator('body').innerText().catch(() => ''), 'utf8')
+    }
+    await browser.close().catch(() => {})
+  }
+  return failures
+}
+
 const verdictPath = join(tmpdir(), `ui-scene-verdict-${String(process.pid)}.json`)
 let code = 1
 let output = ''
 let verdict = null
 let hostLogProblems = []
 let errorChainProblems = []
+let seededProblems = []
 try {
   const wantVerdict = EXPECTED || REFRESH_EXPECTED || LANG === 'en'
   const result = await runProbe(wantVerdict ? verdictPath : undefined)
@@ -561,6 +778,9 @@ try {
   output = result.output
   if (wantVerdict) {
     try { verdict = JSON.parse(readFileSync(verdictPath, 'utf8')) } catch { verdict = null }
+  }
+  if (ISOLATED && SEEDED && code === 0 && seededEscapeWorld !== null) {
+    seededProblems = await runSeededPlaywrightSubcheck(url, seededEscapeWorld, web.base, web.token)
   }
   if (ISOLATED && code === 0 && !REFRESH_EXPECTED && LANG === 'zh') {
     errorChainProblems = await runClientErrorChainSubcheck(url, home)
@@ -636,6 +856,12 @@ if (errorChainProblems.length > 0) {
   writeReceipt({ errorChainProblems })
   for (const problem of errorChainProblems) console.error(`  ERROR CHAIN FAIL ${problem}`)
   console.error('ui-scene-smoke: FAIL（client-error-chain 子检查失败）')
+  process.exit(1)
+}
+if (seededProblems.length > 0) {
+  writeReceipt({ seededProblems })
+  for (const problem of seededProblems) console.error(`  SEEDED FAIL ${problem}`)
+  console.error('ui-scene-smoke: FAIL（seeded-escape-world 冷灌满载世界子检查失败）')
   process.exit(1)
 }
 

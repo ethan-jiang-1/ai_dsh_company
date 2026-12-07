@@ -42,6 +42,7 @@ export default defineConfig({
       { find: '@deepseek-ai/dsh-client-test-runtime/assembly', replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/client-runtime/src/assembly/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-client-test-runtime$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/client-runtime/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-agent-loop-testkit$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts', import.meta.url)) },
+      { find: /^@deepseek-ai\/dsh-tool-testkit$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/tool-testkit/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-llm-mock-server$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/llm-mock-server/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-loader-smoke$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/loader-smoke/src/index.ts', import.meta.url)) },
       { find: /^@deepseek-ai\/dsh-llm-replay$/, replacement: fileURLToPath(new URL('./vendor/dsh/packages/test-support/llm-replay/src/index.ts', import.meta.url)) },
@@ -68,6 +69,7 @@ export default defineConfig({
   })],
   test: {
     include: ['tests/**/*.spec.ts'],
+    setupFiles: ['./tests/support/test-proxy-env.ts'],
     pool: 'threads',
     maxWorkers: defaultMaxWorkers,
     testTimeout: 30_000,

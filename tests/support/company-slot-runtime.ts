@@ -11,7 +11,15 @@ import { act } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import { SlotTestRuntime, type FeatureHandle } from '@deepseek-ai/dsh-client-test-runtime'
+import {
+  SlotTestRuntime,
+  allowAllAccess,
+  contextMenuHook,
+  StaticRemoteAccess,
+  staticAccessPlugin,
+  type FeatureHandle,
+} from '@deepseek-ai/dsh-client-test-runtime'
+export { allowAllAccess, contextMenuHook, StaticRemoteAccess, staticAccessPlugin }
 import { COMPANY_NS, en as companyEn, zh as companyZh, type CompanyKey, type CompanyT } from '../../packages/company-pack/src/client/locales.ts'
 
 /** Create a real DSH `LocaleRuntime` registered with the company `zh`/`en` dictionaries. */
@@ -58,7 +66,11 @@ export interface CompanySlotTestHarness {
   readonly locale: LocaleRuntime
   readonly t: () => CompanyT
   readonly setLocale: (lang: 'zh' | 'en') => Promise<void>
-  readonly setSessionProjection: (sessionId: string, values: Readonly<Record<string, unknown>>) => Promise<void>
+  readonly setSessionProjection: (
+    sessionId: string,
+    values: Readonly<Record<string, unknown>>,
+    opts?: { readonly cold?: boolean },
+  ) => Promise<void>
   readonly mountPlugin: (plugin: Plugin) => Promise<FeatureHandle>
   readonly provideSidebarRight: (opts?: {
     readonly initialMounted?: SessionId | undefined
@@ -91,9 +103,21 @@ export async function createCompanySlotRuntime(initialLocale: 'zh' | 'en' = 'zh'
         locale.setLocale(lang)
       })
     },
-    setSessionProjection: async (sessionId, values) => {
+    setSessionProjection: async (sessionId, values, opts) => {
       await act(async () => {
         runtime.sessions.list.update((draft) => {
+          if (opts?.cold === true) {
+            const key = sessionId as SessionId
+            const existing = draft.byId[key]
+            if (existing === undefined) {
+              throw new Error(`setSessionProjection(cold): session "${sessionId}" not found in sessions.list.byId`)
+            }
+            draft.byId[key] = {
+              ...existing,
+              projectionValues: { ...existing.projectionValues, ...values },
+            } as typeof existing
+            return
+          }
           draft.projectionsBySession = {
             ...draft.projectionsBySession,
             [sessionId]: { revision: 1, values },

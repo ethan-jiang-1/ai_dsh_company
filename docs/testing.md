@@ -67,14 +67,15 @@
 ## 5. 节奏与授权
 
 - 不默认全量：本地按 §2 选最小证据；CI = 结构门禁 + 干净环境差异；pre-push = 免浏览器/免 `DSH_HOME` 秒级安全网（`verify` + 按面分派，规则 = `tools/lib/core/asset-lanes.mjs`）。
-- **真入口面（`client-load` / `preset` / `ui-scene` / `replay`）**：不阻塞 `git push`，由收口 `pnpm smoke:surface`、macOS CI、`fresh-clone.yml` 与 `pnpm release --verify` 兜底。
-- **执行下限** = 模块阈值（[`vitest.config.ts`](../vitest.config.ts)）+ `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `checks/lib/coverage-baseline.json`（只升不降，新文件 80/70）。
+- **真入口面（`client-load`/`preset`/`ui-scene`/`replay`）**：不拦 `push`，由 `pnpm smoke:surface`、CI 与 `release --verify` 兜底。
+- **执行下限** = [`vitest.config.ts`](../vitest.config.ts) 阈值 + `pre-push` 增量覆盖（[Note](../notes/implemented/process/2026-12-03-prepush-incremental-coverage-and-dev-discipline.md)）+ `checks/lib/coverage-baseline.json`（只升不降，新文件 80/70）。
 - **前道防线**：[前道防逃逸](../notes/implemented/testing/2026-12-03-front-loaded-escape-prevention.md) · [探针红线](../notes/implemented/testing/2026-12-03-probe-dirty-fixtures-and-ux-redlines.md)。
-- **防线重构**：[Wave 1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
-  [Wave 2](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) ·
-  [Wave 3](../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
-  [UI 防回归](../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md)。
-- **矩阵与旅程**：`host-world-matrix` + `company-panel-contract-generator`（23 槽）+ `company-ui-journeys`（J1–J8）；指标 = `escape-rate-audit.mjs`（复发须收敛架构缝）。
-- **覆盖棘轮与失败类**：`pnpm coverage:ratchet` 在 `release:verify`、每周 CI 与收口执行；失败类 = [failure-classes.md](../tests/failure-classes.md)。
-- **tests 类型覆盖**：`tsconfig.test-*.json` 并集覆盖全部 spec（`typecheck-coverage-claim.spec` 守卫）；自测轮预算按 [policy §P3](./policy.md)。
-- **已知未覆盖面**：多人协作 UX（[collaboration-probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写由 `company-root-process.e2e` 承接）。
+- **防线演进**：[W1](../notes/implemented/testing/2026-12-05-defense-wave1-true-renderer-browser-ci-doc-as-test.md) ·
+  [W2](../notes/implemented/testing/2026-12-05-defense-wave2-dsh-contract-fidelity-and-static-fitness.md) ·
+  [W3](../notes/implemented/architecture/2026-12-05-defense-wave3-world-matrix-client-seams-and-dual-engine.md) ·
+  [UI](../notes/implemented/testing/2026-12-05-ui-ux-regression-defense-seams-journeys-and-stress-browser.md) ·
+  [0.2.2](../notes/implemented/testing/2026-12-07-dsh-022-native-testing-and-observability-harvest.md)。
+- **矩阵与旅程**：`host-world-matrix` + 23 槽 `company-panel-contract-generator` + `company-ui-journeys`（J1–J8）；指标 = `escape-rate-audit.mjs`。
+- **覆盖棘轮与失败类**：`pnpm coverage:ratchet` 在 `release:verify`、周 CI 与收口跑；失败类 = [failure-classes.md](../tests/failure-classes.md)。
+- **类型覆盖**：`tsconfig.test-*.json` 并集覆盖全 spec（`typecheck-coverage-claim.spec`）；轮预算见 [policy §P3](./policy.md)。
+- **已知未覆盖**：多人协作 UX（[probe-evidence](../notes/archived/testing/2026-10-09-collaboration-probe-evidence.md)，并发写由 `company-root-process.e2e` 承接）。

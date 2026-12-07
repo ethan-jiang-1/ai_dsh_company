@@ -1,13 +1,15 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-07
 ---
 
 # DSH 0.2.2 升级后测试、探针、检测、日志与 E2E 能力借鉴盘点
 
 > 问题：在 `vendor/dsh` 升级至 `dsh-v0.2.2-rc.5`（`9c2670d3bc`）后，全面对比本仓（`ai_dsh_company`）现有验证/探针/日志/E2E 体系与新版 `vendor/dsh` 上游工具链，梳理哪些新增或尚未吃透的能力值得借鉴进来提升插件研发质量与效率，哪些明确不搬。
-> 消费者：用户 2026-12-07 直接委托的只读调研（本轮仅落研究材料，不改业务代码、测试、门禁或配置，待 Owner 审阅选型后再决定是否立卡）。
-> 产出的卡：—
+> 消费者：用户 2026-12-07 委托的调研与 Owner 落地授权；[DSH 0.2.2 原生测试与观测能力借鉴落地卡](../../settled_issues/2026-12-07-dsh-022-native-testing-and-observability-harvest.md)。
+> 产出的卡：[2026-12-07-dsh-022-native-testing-and-observability-harvest.md](../../settled_issues/2026-12-07-dsh-022-native-testing-and-observability-harvest.md)
+> 结论：严选 5 组最高 ROI、零重包/零新门禁的 DSH `0.2.2-rc.5` 原生能力落地（真持久化冷灌 `--seeded` 与语义几何/ARIA 稳态、tool-testkit 真工具管道与状态机属性不变量、`pluginInventory`/`--dump-config-schema`/`startup-*.log`/`web boot: warning` 运行态真源、Node 24 纯内置多帧 Zstd/`sessionStats` 对拍/`client-ui-stats`、KV Cache 前缀确定性守卫），明确拒绝照搬内部脚手架与低 ROI 基础设施。
+> 归档：2026-12-07
 
 ## 材料
 

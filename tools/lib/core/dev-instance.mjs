@@ -401,5 +401,12 @@ export function formatLiveProbeText(report) {
     lines.push(`Latest web-log tail (${String(webLogTail.length)}):`)
     for (const line of webLogTail.slice(-5)) lines.push(`  ${redactDiagText(String(line))}`)
   }
+
+  const startupLog = report.startupLogTail
+  if (startupLog && Array.isArray(startupLog.lines) && startupLog.lines.length > 0) {
+    lines.push('')
+    lines.push(`Latest CLI startup diagnostic (${String(startupLog.file)} @ ${fmtIso(startupLog.mtimeMs)}):`)
+    for (const line of startupLog.lines.slice(-6)) lines.push(`  ${redactDiagText(String(line))}`)
+  }
   return lines.join('\n')
 }

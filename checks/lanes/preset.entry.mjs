@@ -15,7 +15,7 @@
 import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.mjs'
 import { startWeb, companyCookie, companyRpc } from '../../tools/lib/probe/probe-web.mjs'
 import { COMPANY_ROLE_IDS, COMPANY_SUPPORT_PRESET_IDS } from '../../tools/lib/company/company-roles.mjs'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { ensureRehearsalWorkspace, REHEARSAL_REL } from '../../tools/lib/core/rehearsal.mjs'
@@ -200,15 +200,38 @@ try {
     if (typeof aid !== 'string' || typeof bid !== 'string' || aid === bid) throw new Error(`会话 id 异常：${String(aid)} / ${String(bid)}`)
   })
 
-  // 会话检索组：2026-12-01 起**本部署不挂**（BUG-430：工具在真实 home 上 30s/120s/300s 全超时，
-  //   根因是 vendor `searchSessions` 每次调用都先跑 `_reconcile`；`openAt` 只挪开库不挪它）。
-  //   这条真挂载检查跟着反转：证明组/工具**都不在**组合里。恢复条件 = 上游让 reconcile 可续跑或
-  //   移出工具 deadline；届时把这里改回正向断言，并同步 tests/presets 的两条与六份 persona。
-  await check('session-search 组不挂（本部署；组合里零条目）', async () => {
+  await check('pluginInventory/list 全量 Loader fiber 与 agentPresets 组合零失败（DSH 0.2.2）', async () => {
     const inventory = await rpc(base, cookie, 'pluginInventory/list', {})
     const entries = inventory.entries ?? []
     // fail-closed：空 inventory 下「找不到 = 通过」是真空绿，必须先证明清单本身读到了东西。
-    if (entries.length === 0) throw new Error('pluginInventory/list 返回空清单——无法判断组是否被挂回，按失败处理')
+    if (entries.length === 0) throw new Error('pluginInventory/list 返回空清单——无法判断健康度与组合状态，按失败处理')
+    const failedEntries = entries.filter(entry => entry.fiberPhase === 'failed')
+    if (failedEntries.length > 0) {
+      throw new Error(`Loader 存在失败 fiber：${failedEntries.map(e => `${e.entryId}(${e.moduleName}): ${e.diagnostic ?? 'failed'}`).join('；')}`)
+    }
+    const ourEntries = entries.filter(entry => entry.moduleName === OUR_PACKAGE)
+    if (ourEntries.length === 0 || ourEntries.some(entry => entry.enabled && entry.fiberPhase !== 'active')) {
+      throw new Error(`本包 ${OUR_PACKAGE} 未处于 active 状态：${JSON.stringify(ourEntries.map(e => ({ id: e.entryId, enabled: e.enabled, phase: e.fiberPhase })))}`)
+    }
+    const presetGroups = inventory.agentPresets ?? []
+    if (presetGroups.length === 0) throw new Error('pluginInventory/list 缺少 agentPresets 组合清单（fail-closed）')
+    const groupByPreset = new Map(presetGroups.map(group => [group.id, group]))
+    for (const presetName of [...ROLES, ...SUPPORT_PRESETS]) {
+      const group = groupByPreset.get(presetName)
+      if (group === undefined) throw new Error(`pluginInventory/list.agentPresets 缺少预设 ${presetName}`)
+      if (group.broken !== undefined) {
+        throw new Error(`预设 ${presetName} 组合读取损坏（broken）：${String(group.broken)}`)
+      }
+      const rows = Array.isArray(group.rows) ? group.rows : []
+      if (rows.length === 0) {
+        throw new Error(`预设 ${presetName} 组合行为空（fail-closed）`)
+      }
+      const badRows = rows.filter(row => row.fiberPhase === 'failed')
+      if (badRows.length > 0) {
+        throw new Error(`预设 ${presetName} 存在失败组合行：${badRows.map(r => `${r.moduleName}(${r.fiberPhase})`).join(', ')}`)
+      }
+    }
+    // 会话检索组：2026-12-01 起**本部署不挂**（BUG-430）。
     for (const idPart of ['company-session-query-sqlite', 'company-tool-session-query', 'company-session-search']) {
       const rows = entries.filter(entry => String(entry.entryId).includes(idPart))
       if (rows.length !== 0) throw new Error(`${idPart} 又被挂回（${String(rows.length)} 行）：先解决 BUG-430 的根因`)
@@ -217,6 +240,56 @@ try {
     if (toolRows.length !== 0) throw new Error(`tool-session-query 仍在组合里（${String(toolRows.length)} 行）`)
     const old = join(home, 'profiles', PROFILE, 'session-search.db')
     if (existsSync(old)) throw new Error(`旧 profile 索引仍在：${old}`)
+  })
+
+  await check('--dump-config-schema 解析 profile 配置清单且零 error/unsupported 与异常诊断（DSH 0.2.2）', async () => {
+    const cli = join(ROOT, 'vendor/dsh/apps/cli/lib/bin.js')
+    const out = spawnSync(process.execPath, [cli, '--profile', PROFILE, '--dump-config-schema'], {
+      cwd: ROOT,
+      env: { ...process.env, DSH_HOME: home },
+      encoding: 'utf8',
+      timeout: 60_000,
+    })
+    if (out.status !== 0 && out.status !== 1) {
+      throw new Error(`--dump-config-schema 异常退出（status=${String(out.status)} signal=${String(out.signal)}）：${String(out.stderr ?? '').slice(0, 240)}`)
+    }
+    let parsed
+    try {
+      parsed = JSON.parse(out.stdout || '')
+    } catch (error) {
+      throw new Error(`--dump-config-schema 未输出有效 JSON（exit=${String(out.status)}）：${String(error?.message ?? error)}`)
+    }
+    const xCordis = parsed?.['x-cordis']
+    const schemaEntries = Array.isArray(xCordis?.entries) ? xCordis.entries : []
+    if (schemaEntries.length === 0) throw new Error('--dump-config-schema 返回空 x-cordis.entries（fail-closed）')
+    const ourSchema = schemaEntries.filter(entry => entry.name === OUR_PACKAGE)
+    if (ourSchema.length === 0) throw new Error(`--dump-config-schema 未识别到本包 ${OUR_PACKAGE}`)
+    const entryIds = new Set(schemaEntries.map(entry => entry.id))
+    for (const presetName of [...ROLES, ...SUPPORT_PRESETS]) {
+      const expectedId = `preset-${presetName}`
+      if (!entryIds.has(expectedId)) {
+        throw new Error(`--dump-config-schema 缺少公司预设条目 ${expectedId}`)
+      }
+    }
+    const broken = schemaEntries.filter(entry => entry.status === 'error' || entry.status === 'unsupported')
+    if (broken.length > 0) {
+      throw new Error(`--dump-config-schema 存在损坏/不支持条目：${broken.map(e => `${e.id}(${e.name}):${e.status}`).join(', ')}`)
+    }
+    // 校验 x-cordis.diagnostics：DSH 0.2.2-rc.5 对 @deepseek-ai/dsh-agent-preset 的嵌套声明固定报
+    // `unrecognized Loader tree carrier`（上游 standard/ptc/minimal 与本包预设均如此）；除此之外任何 error 诊断必须拦截。
+    const entryByPath = new Map(schemaEntries.map(entry => [entry.path, entry]))
+    const diagnostics = Array.isArray(xCordis?.diagnostics) ? xCordis.diagnostics : []
+    const unexpectedErrors = diagnostics.filter((diag) => {
+      if (diag?.level !== 'error') return false
+      const owner = diag.path === undefined ? undefined : entryByPath.get(diag.path)
+      const isKnownPresetCarrier = owner?.name === '@deepseek-ai/dsh-agent-preset'
+        && typeof diag.message === 'string'
+        && diag.message.includes('unrecognized Loader tree carrier')
+      return !isKnownPresetCarrier
+    })
+    if (unexpectedErrors.length > 0) {
+      throw new Error(`--dump-config-schema 存在意外 error 诊断：${unexpectedErrors.map(d => `${String(d.path ?? '-')}:${String(d.message)}`).join('；')}`)
+    }
   })
 
   // ③ 角色 skills 硬隔离（真入口断言）：`skills/list` 是 session 寻址的冷读 Remote，
