@@ -370,7 +370,7 @@ describe('背景编解码与扫描（en 语言错误信息，BUG-405）', () => 
     expect(findings).toContain('password/secret 赋值')
     expect(findings.join(' ')).not.toContain('abcdefghijklmnop')
 
-// 负例留证 2026-11-28：pickSessionTurn 与 secretLikeFindings 硬编码中文「用户：」「分身：」「私钥」「password/secret 赋值」⇒ en 界面露出 CJK（BUG-415）；加 lang='en' 后无中文即绿。BUG-415
+    // 负例留证 2026-11-28：pickSessionTurn 与 secretLikeFindings 硬编码中文「用户：」「分身：」「私钥」「password/secret 赋值」⇒ en 界面露出 CJK（BUG-415）；加 lang='en' 后无中文即绿。BUG-415
     const enFindings = secretLikeFindings('password = verysecretvalue123\n-----BEGIN RSA PRIVATE KEY-----', 'en')
     expect(enFindings).toContain('private key')
     expect(enFindings).toContain('password/secret assignment')

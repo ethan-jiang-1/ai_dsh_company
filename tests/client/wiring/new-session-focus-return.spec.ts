@@ -18,7 +18,7 @@ function button(): HTMLButtonElement {
 }
 
 /** 等一个宏任务（安装器在 setTimeout(0) 后判定）。 */
-const tick = (): Promise<void> => new Promise(resolve => { window.setTimeout(resolve, 0) })
+const tick = (): Promise<void> => new Promise((resolve) => { window.setTimeout(resolve, 0) })
 
 describe('shouldReturnComposerFocus（BUG-572）', () => {
   it('会话没变 + 焦点仍在按钮 ⇒ 归还焦点', () => {

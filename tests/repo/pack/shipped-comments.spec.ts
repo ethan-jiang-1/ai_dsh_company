@@ -28,7 +28,7 @@ const DEV_PATH = /(?:tools|checks|probes)\/[A-Za-z0-9_./-]*[A-Za-z0-9_-]\.[A-Za-
 const COMMENT = /^\s*(?:\/\/|\/\*|\*)/
 
 function walk(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.name === 'node_modules') return []
     const path = join(dir, entry.name)
     return entry.isDirectory() ? walk(path) : /\.(ts|tsx|js)$/.test(entry.name) ? [path] : []

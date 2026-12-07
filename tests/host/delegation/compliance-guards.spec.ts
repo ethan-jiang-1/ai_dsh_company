@@ -533,7 +533,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const h1 = await ctx.agents.create({
       sessionId: RealSessionId('s-523-1'),
       meta: { cwd: ws, agentPreset: 'ceo' },
-      setup: async a => { await ctx.agentPresets.mount(a, 'ceo') },
+      setup: async (a) => { await ctx.agentPresets.mount(a, 'ceo') },
     })
     await ctx.agentPresets.select(h1.agent, 'cmo')
     const cmoFinal = (await ctx.tools.execute({
@@ -552,7 +552,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const h2 = await ctx.agents.create({
       sessionId: RealSessionId('s-523-2'),
       meta: { cwd: ws, agentPreset: 'ceo' },
-      setup: async a => { await ctx.agentPresets.mount(a, 'ceo') },
+      setup: async (a) => { await ctx.agentPresets.mount(a, 'ceo') },
     })
     await ctx.agentPresets.select(h2.agent, 'worker')
     expect(ctx.tools.schemas(h2.agent).map(s => s.name)).not.toContain('present')
@@ -587,7 +587,7 @@ describe('Eval Wave 4 Slice 4A/4B: real ToolRegistry restrict() diet & monotonic
     const h3 = await ctx.agents.create({
       sessionId: RealSessionId('s-523-3'),
       meta: { cwd: ws, agentPreset: 'ceo' },
-      setup: async a => { await ctx.agentPresets.mount(a, 'ceo') },
+      setup: async (a) => { await ctx.agentPresets.mount(a, 'ceo') },
     })
     await ctx.agentPresets.select(h3.agent, 'vp-eng')
     const engSchemas = ctx.tools.schemas(h3.agent).map(s => s.name)

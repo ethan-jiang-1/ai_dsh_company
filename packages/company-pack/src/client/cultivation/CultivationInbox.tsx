@@ -99,28 +99,28 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
           ? CULTIVATION_COPY.inboxReadOnlyNoPending(handledCount)
           : CULTIVATION_COPY.inboxNoPending(handledCount))
   return (
-      <div className="wk-activity-block" aria-label={inboxHeading}>
-        <strong>{inboxHeading}</strong>
-        {(brokenRecords ?? []).length > 0 && (
-          <div className="wk-meta">
-            {CULTIVATION_COPY.inboxBroken(brokenRecords!.length, joinList(brokenRecords ?? [], cultivationListSeparator(lang)))}
-          </div>
-        )}
-        {(unexpandedRecords ?? 0) > 0 && (
-          <div className="wk-meta">
-            {CULTIVATION_COPY.inboxUnexpanded(unexpandedRecords ?? 0)}
-          </div>
-        )}
-        {records === null
-          ? <div className="wk-meta">{recordsProblem === null
-            ? CULTIVATION_COPY.inboxLoading
-            : CULTIVATION_COPY.inboxUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}</div>
-          : inbox.needsDecision.length === 0
-            ? <div className="wk-meta">{emptyInboxText}</div>
-            : (
-              <>
+    <div className="wk-activity-block" aria-label={inboxHeading}>
+      <strong>{inboxHeading}</strong>
+      {(brokenRecords ?? []).length > 0 && (
+        <div className="wk-meta">
+          {CULTIVATION_COPY.inboxBroken(brokenRecords!.length, joinList(brokenRecords ?? [], cultivationListSeparator(lang)))}
+        </div>
+      )}
+      {(unexpandedRecords ?? 0) > 0 && (
+        <div className="wk-meta">
+          {CULTIVATION_COPY.inboxUnexpanded(unexpandedRecords ?? 0)}
+        </div>
+      )}
+      {records === null
+        ? <div className="wk-meta">{recordsProblem === null
+          ? CULTIVATION_COPY.inboxLoading
+          : CULTIVATION_COPY.inboxUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}</div>
+        : inbox.needsDecision.length === 0
+          ? <div className="wk-meta">{emptyInboxText}</div>
+          : (
+            <>
               <div role="list" aria-label={inboxListAria} className="wk-list wk-cultivation-list">
-                {capList('inbox', inbox.needsDecision).map(record => {
+                {capList('inbox', inbox.needsDecision).map((record) => {
                   const outcome = outcomeOf(record.id)
                   return (
                     <div key={record.id} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.inboxRowAria(record.id)}>
@@ -273,10 +273,10 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                             disabled={pendingIds.has(record.id)}
                             placeholder={CULTIVATION_COPY.rejectPlaceholder}
                             aria-label={CULTIVATION_COPY.rejectPlaceholder}
-                            onChange={event => { setReason(event.target.value); setReasonProblem(null) }}
+                            onChange={(event) => { setReason(event.target.value); setReasonProblem(null) }}
                             // 键盘可用（2026-10-19 场景轮 S24 抓到：此前 Escape 不取消 = 键盘用户被困在表单里）：
                             // Escape 取消（不落盘）、Enter 确认（空理由仍走既有校验）。
-                            onKeyDown={event => {
+                            onKeyDown={(event) => {
                               if (event.key === 'Escape') {
                                 event.preventDefault()
                                 setRejectingId(null)
@@ -313,9 +313,9 @@ export function CultivationInbox({ board, roleLabel = defaultRoleLabel, readOnly
                 })}
               </div>
               {capControl('inbox', inbox.needsDecision.length)}
-              </>
-            )}
-      </div>
+            </>
+          )}
+    </div>
 
   )
 }

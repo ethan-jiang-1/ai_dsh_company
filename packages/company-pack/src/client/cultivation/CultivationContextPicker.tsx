@@ -62,7 +62,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
   useEffect(() => {
     const controller = new AbortController()
     let live = true
-    void props.sources.listDeliverables(props.currentSessionId, controller.signal).then(result => {
+    void props.sources.listDeliverables(props.currentSessionId, controller.signal).then((result) => {
       if (!live) return
       setLoading(false)
       if (result.ok) {
@@ -111,7 +111,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
       className="wk-cultivation-context-picker"
       role="group"
       aria-label={CULTIVATION_COPY.contextPickTitle}
-      onKeyDown={event => {
+      onKeyDown={(event) => {
         if (event.key === 'Escape') { event.preventDefault(); props.onCancel(); return }
         const inInput = event.target instanceof HTMLInputElement
         if (event.key === 'ArrowDown') {
@@ -146,7 +146,7 @@ export function CultivationContextPicker(props: CultivationContextPickerProps) {
           value={query}
           placeholder={CULTIVATION_COPY.contextSearchPlaceholder}
           aria-label={CULTIVATION_COPY.contextSearchPlaceholder}
-          onChange={event => { setQuery(event.target.value) }}
+          onChange={(event) => { setQuery(event.target.value) }}
         />
       </div>
       <div className="wk-meta wk-cultivation-context-privacy">{CULTIVATION_COPY.contextPrivacy}</div>

@@ -136,7 +136,7 @@ export function LedgerSummary({ summary, t = defaultT }: { readonly summary: str
 /** 台账顶部的提示（纯函数：文案 key 由状态决定，渲染处只翻译）。 */
 export type LedgerBanner =
   | { readonly key: 'ledger.unreadable' }
-  | { readonly key: 'ledger.truncated', readonly params: { readonly limit: number } }
+  | { readonly key: 'ledger.truncated'; readonly params: { readonly limit: number } }
   | null
 
 /**
@@ -144,7 +144,7 @@ export type LedgerBanner =
  * @param state - 读取状态机。
  * @returns 提示描述；null = 不显示。
  */
-export function ledgerBannerOf(state: { readonly status: 'loading' | 'unreadable' | 'ready', readonly truncated?: boolean }): LedgerBanner {
+export function ledgerBannerOf(state: { readonly status: 'loading' | 'unreadable' | 'ready'; readonly truncated?: boolean }): LedgerBanner {
   if (state.status === 'unreadable') return { key: 'ledger.unreadable' }
   if (state.status === 'ready' && state.truncated === true) return { key: 'ledger.truncated', params: { limit: LEDGER_READ_LIMIT } }
   return null
@@ -164,7 +164,7 @@ export function LedgerTab(props: LedgerTabProps) {
   const rows = allRows === null || trimmedQuery === ''
     ? allRows
     : allRows.filter(row =>
-        row.slug.toLowerCase().includes(trimmedQuery)
+      row.slug.toLowerCase().includes(trimmedQuery)
         || row.roles.toLowerCase().includes(trimmedQuery)
         || row.summary.toLowerCase().includes(trimmedQuery)
         || row.date.toLowerCase().includes(trimmedQuery)
@@ -209,42 +209,42 @@ export function LedgerTab(props: LedgerTabProps) {
         ? (error === null && <div className="wk-meta">{t('ledger.loading')}</div>)
         : rows.length === 0
           ? (
-              trimmedQuery !== ''
-                ? (
-                  <div className="wk-empty-row">
-                    <StateNote text={t('ledger.emptySearch', { query: query.trim() })} />
-                    <Button size="sm" variant="ghost" onClick={() => { setQuery('') }}>
-                      {t('ledger.clearSearch')}
-                    </Button>
-                  </div>
-                )
-                : (parsed?.headerOk === true && error === null ? <StateNote text={t('ledger.emptyAll')} /> : null)
-            )
+            trimmedQuery !== ''
+              ? (
+                <div className="wk-empty-row">
+                  <StateNote text={t('ledger.emptySearch', { query: query.trim() })} />
+                  <Button size="sm" variant="ghost" onClick={() => { setQuery('') }}>
+                    {t('ledger.clearSearch')}
+                  </Button>
+                </div>
+              )
+              : (parsed?.headerOk === true && error === null ? <StateNote text={t('ledger.emptyAll')} /> : null)
+          )
           : (
             <div role="list" aria-label={t('ledger.listAria')} className="wk-list wk-ledger-list">
               {rows.map((row, index) => (
                 <div key={`${row.slug}#${String(index)}`} role="listitem" className="wk-row" aria-label={t('ledger.rowAria', { slug: row.slug, kind: ledgerKindLabel(row.kind, t).replace(/\*\*/g, ''), date: row.date })}>
-                <span className="wk-row-name">
-                  {row.final.includes('✅') ? <Tag tone="info">{t('ledger.final')}</Tag> : <Tag tone="outline">{t('ledger.noFinal')}</Tag>}
-                  {openMotion === undefined ? (
-                    row.slug
-                  ) : (
-                    <button
-                      type="button"
-                      className="wk-row-link"
-                      aria-label={t('ledger.openDossier', { slug: row.slug })}
-                      onClick={() => { openMotion(props.sessionId, row.slug) }}
-                    >
-                      {row.slug}
-                    </button>
-                  )}
-                </span>
-                <span className="wk-row-status">{row.date} · {ledgerInline(ledgerKindLabel(row.kind, t))} · {row.roles}</span>
-                <LedgerSummary summary={row.summary} t={t} />
-              </div>
-            ))}
-          </div>
-        )}
+                  <span className="wk-row-name">
+                    {row.final.includes('✅') ? <Tag tone="info">{t('ledger.final')}</Tag> : <Tag tone="outline">{t('ledger.noFinal')}</Tag>}
+                    {openMotion === undefined ? (
+                      row.slug
+                    ) : (
+                      <button
+                        type="button"
+                        className="wk-row-link"
+                        aria-label={t('ledger.openDossier', { slug: row.slug })}
+                        onClick={() => { openMotion(props.sessionId, row.slug) }}
+                      >
+                        {row.slug}
+                      </button>
+                    )}
+                  </span>
+                  <span className="wk-row-status">{row.date} · {ledgerInline(ledgerKindLabel(row.kind, t))} · {row.roles}</span>
+                  <LedgerSummary summary={row.summary} t={t} />
+                </div>
+              ))}
+            </div>
+          )}
       <details className="wk-diag-details">
         <summary>{t('ledger.maintainSummary')}</summary>
         <div className="wk-meta">{t('ledger.maintain')}</div>

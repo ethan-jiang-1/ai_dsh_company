@@ -300,7 +300,7 @@ export function parseStartupOptionsState(text: string | null | undefined): Start
     const check = record.wikiCheck as Record<string, unknown>
     const badCheckField = (
       ['ok', 'problem', 'value', 'location', 'checkedAt'] as const
-    ).find(key => {
+    ).find((key) => {
       const field = check[key]
       if (field === undefined || field === null) return false
       if (key === 'ok') return typeof field !== 'boolean'
@@ -436,7 +436,7 @@ export function startupRows(settings: StartupSettings, options: StartupOptions):
  * @returns 形如 `[['productType','business-software']]` 的已设项。
  */
 export function overriddenEntries(settings: StartupSettings): readonly (readonly [StartupField, string])[] {
-  return STARTUP_FIELDS.flatMap(field => {
+  return STARTUP_FIELDS.flatMap((field) => {
     const value = settings[field]
     return value === null ? [] : [[field, value] as const]
   })

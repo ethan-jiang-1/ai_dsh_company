@@ -102,7 +102,7 @@ describe('registerHandbook', () => {
     try {
       registerHandbook(host, dir)
       emitAgentCreated(host, agentHarness.agent)
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       expect(agentHarness.sections.size).toBe(1)
       expect(agentHarness.sections.has(HANDBOOK_SECTION)).toBe(true)
       expect(agentHarness.readSectionText(HANDBOOK_SECTION)).toContain('只认本手册的规则')
@@ -117,7 +117,7 @@ describe('registerHandbook', () => {
     try {
       registerHandbook(host, dir, undefined, { skipPresets: ['worker'] })
       emitAgentCreated(host, agentHarness.agent)
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       expect(agentHarness.sections.size).toBe(0)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
@@ -138,7 +138,7 @@ describe('registerHandbook', () => {
       mkdirSync(join(workspace, RUN_BUNDLE_PATHS.overrides, 'AGENTS.md'), { recursive: true })
       registerHandbook(host, dir, workspace)
       emitAgentCreated(host, agentHarness.agent)
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       expect(warnings.some(w => w.includes('AGENTS.md') || w.includes('覆盖'))).toBe(true)
       expect(agentHarness.sections.size).toBe(1)
       expect(agentHarness.readSectionText(HANDBOOK_SECTION)).toContain('只认本手册的规则')
@@ -156,7 +156,7 @@ async function sectionsFor(dir: string, preset: string, options?: { skipPresets?
   disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
   registerHandbook(host, dir, undefined, options)
   emitAgentCreated(host, agentHarness.agent)
-  await new Promise(resolve => { setImmediate(resolve) })
+  await new Promise((resolve) => { setImmediate(resolve) })
   return [...agentHarness.sections.values()]
 }
 

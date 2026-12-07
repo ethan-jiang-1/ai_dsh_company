@@ -167,7 +167,7 @@ export function recordText(draft: RecordDraft): string {
  * 解析一条培养记录。坏形状（无 frontmatter / 枚举外值 / 缺必填）给 null——
  * 收件箱不撒谎也不崩（wire 边界不信任）。
  */
-function recordFrontmatter(text: string): { readonly fields: Map<string, string>, readonly body: string } | null {
+function recordFrontmatter(text: string): { readonly fields: Map<string, string>; readonly body: string } | null {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
   if (match === null) return null
   const fields = new Map<string, string>()
@@ -377,10 +377,10 @@ export function decidedAtLabel(iso: string, now: number = Date.now()): string {
 /** 时间的人话**片段**（不含语言）：给多语言渲染层用，避免表达层把中文写死（BUG-302）。 */
 export type TimeParts =
   | { readonly kind: 'just-now' }
-  | { readonly kind: 'minutes', readonly n: number }
-  | { readonly kind: 'hours', readonly n: number }
-  | { readonly kind: 'yesterday', readonly hhmm: string }
-  | { readonly kind: 'date', readonly text: string }
+  | { readonly kind: 'minutes'; readonly n: number }
+  | { readonly kind: 'hours'; readonly n: number }
+  | { readonly kind: 'yesterday'; readonly hhmm: string }
+  | { readonly kind: 'date'; readonly text: string }
   /** 非法时间（`NaN`/`Infinity`）：调用方不得渲染出 `NaN-NaN-NaN`（BUG-335）。 */
   | { readonly kind: 'invalid' }
 

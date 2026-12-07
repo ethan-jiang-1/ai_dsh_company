@@ -197,7 +197,7 @@ describe('待办页签：跨会话挂起项（BUG-292）', () => {
   ])
 
   it('别的会话里挂着的审批，经 page 面重建后出现在「等你处理」', async () => {
-    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
+    const pageHistory = vi.fn<SessionPageFace>(async request => (request.maxMessages === 1
       // 探游标：返回末条 seq；正式页返回那条挂起审批。
       ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
       : makeSessionPageOk([
@@ -242,7 +242,7 @@ describe('AttentionTab · 历史读取的边界（BUG-305）', () => {
   })
 
   it('窗口拿满一页 ⇒ 出现「只扫描了最近 N 条」提示', async () => {
-    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
+    const pageHistory = vi.fn<SessionPageFace>(async request => (request.maxMessages === 1
       ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
       : makeSessionPageOk([], true)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
@@ -317,7 +317,7 @@ describe('AttentionTab · 审批流被截的信号（BUG-320）', () => {
       time: 1000 + i,
       data: { id: `a${String(i)}`, toolName: 'bash', reason: 'r' },
     }))
-    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
+    const pageHistory = vi.fn<SessionPageFace>(async request => (request.maxMessages === 1
       ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
       : makeSessionPageOk(asked)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
@@ -340,7 +340,7 @@ describe('AttentionTab · 问询从历史重建（BUG-319）', () => {
       time: 1000,
       data: { callId: 'c1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: '刷新后还在吗？' }] }) },
     })]
-    const pageHistory = vi.fn<SessionPageFace>(async (request) => (request.maxMessages === 1
+    const pageHistory = vi.fn<SessionPageFace>(async request => (request.maxMessages === 1
       ? makeSessionPageOk([makeSessionHistoryRecord({ type: 'turn/start', seq: 9, time: 1, data: {} })])
       : makeSessionPageOk(events)))
     const host = await mount(createElement(AttentionTab, props({ pageHistory, useSessions: useSessionsStub })))
@@ -594,7 +594,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
         's-std': { agentPreset: 'standard' },
       },
     )
-    const useWorkspaces = <S,>(selector: (s: { readonly archivedSessionIds: readonly string[] }) => S) =>
+    const useWorkspaces = <S>(selector: (s: { readonly archivedSessionIds: readonly string[] }) => S) =>
       selector({ archivedSessionIds: ['s-arch'] })
     const host = await mount(createElement(AttentionTab, props({
       t: tZh,
@@ -700,7 +700,7 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       error: { message: 'boom A' },
     }))
     const pageSlowB: SessionPageFace = vi.fn<SessionPageFace>(async () =>
-      await new Promise<ReturnType<typeof makeSessionPageOk>>(r => { resolveB = r }))
+      await new Promise<ReturnType<typeof makeSessionPageOk>>((r) => { resolveB = r }))
 
     const host = await mount(createElement(AttentionTab, props({
       sessionId: 'lead-a',
@@ -733,9 +733,9 @@ describe('AttentionTab i18n（空态 / 边界态 / 多源 token 填充态）', (
       }
       if (!slowCalled) {
         slowCalled = true
-        return await new Promise<ReturnType<typeof makeSessionPageOk>>(r => { resolveFirstB = r })
+        return await new Promise<ReturnType<typeof makeSessionPageOk>>((r) => { resolveFirstB = r })
       }
-      return await new Promise<ReturnType<typeof makeSessionPageOk>>(r => { resolveFastB = r })
+      return await new Promise<ReturnType<typeof makeSessionPageOk>>((r) => { resolveFastB = r })
     })
     await act(async () => {
       mounted?.render(createElement(AttentionTab, props({

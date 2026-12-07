@@ -274,7 +274,7 @@ function coerceLegacyPrd(root: unknown, tr: Tr = ZH_ONLY): { readonly doc?: PrdD
     }
     if (asArray(item.acceptance).length === 0) errors.push(tr(`${where}.acceptance 不能为空（每条 REQ 至少一条可判真假的 AC）`, `${where}.acceptance must not be empty (each REQ needs at least one falsifiable AC)`))
     requireArray(item.changeLog, where, 'changeLog', errors, tr)
-    const changeLog = asArray(item.changeLog).map(entry => {
+    const changeLog = asArray(item.changeLog).map((entry) => {
       if (!isRecord(entry)) return undefined
       const at = asString(entry.at)
       const by = asString(entry.by)

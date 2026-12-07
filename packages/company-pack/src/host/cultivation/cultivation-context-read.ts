@@ -38,7 +38,7 @@ interface SessionObservationLike {
 interface SessionQueryLike {
   observeSession(
     sessionId: string,
-    options?: { readonly projectionMode?: 'all' | 'none', readonly signal?: AbortSignal },
+    options?: { readonly projectionMode?: 'all' | 'none'; readonly signal?: AbortSignal },
   ): Promise<SessionObservationLike>
   readTitleSnapshots?(ids: readonly string[], signal?: AbortSignal): Promise<readonly unknown[]>
 }

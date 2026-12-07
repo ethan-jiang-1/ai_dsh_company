@@ -50,7 +50,7 @@ async function mount(element: ReturnType<typeof createElement>): Promise<HTMLEle
   document.body.append(host)
   mounted = createRoot(host)
   await act(async () => { mounted?.render(element) })
-  await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
   return host
 }
 
@@ -142,7 +142,7 @@ describe('LedgerTab · 表头不符（BUG-311）', () => {
     await act(async () => { link.click() })
     expect(openMotion).toHaveBeenCalledWith('session-test', 'alpha-pricing')
 
-// 负例留证 2026-11-28：LedgerTab 零动议/搜索无命中白板且切 sessionId 残留旧 query（BUG-418）；补齐空态、清空按钮与切会话复位即绿。BUG-418
+    // 负例留证 2026-11-28：LedgerTab 零动议/搜索无命中白板且切 sessionId 残留旧 query（BUG-418）；补齐空态、清空按钮与切会话复位即绿。BUG-418
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setter?.call(search, 'does-not-exist')

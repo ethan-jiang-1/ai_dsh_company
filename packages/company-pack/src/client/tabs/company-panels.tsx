@@ -266,112 +266,112 @@ export function DagPanel({
           role="img"
           aria-label={t('dag.aria')}
         >
-      <defs>
-        {/* 箭头 = **双 marker 显式上色**（CSS 里 .wk-arrow-tip-*）。不用 SVG2 `context-stroke`：
+          <defs>
+            {/* 箭头 = **双 marker 显式上色**（CSS 里 .wk-arrow-tip-*）。不用 SVG2 `context-stroke`：
             Chrome 124+/Firefox 支持，Safari 无信号——不支持时 marker 会 fallback 成黑，
             深色主题下箭头直接看不见。 */}
-        <marker id={waitMarkerId} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
-          <path className="wk-arrow-tip-wait" d="M 0 0 L 8 4 L 0 8 z" />
-        </marker>
-        <marker id={doneMarkerId} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
-          <path className="wk-arrow-tip-done" d="M 0 0 L 8 4 L 0 8 z" />
-        </marker>
-        {layout.nodes.map((node, nodeIndex) => (
-          <clipPath key={`clip-${node.id}`} id={`${markerPrefix}-node-clip-${String(nodeIndex)}`}>
-            <rect x={-9} y={-7} width={node.width} height={node.height} rx={8} />
-          </clipPath>
-        ))}
-      </defs>
-      {layout.edges.map(edge => {
-        const edgeHighlighted = chain !== null && chain.has(edge.from) && chain.has(edge.to)
-        const edgeDimmed = chain !== null && !edgeHighlighted
-        return (
-        <path
-          key={`${edge.from}->${edge.to}`}
-          className="wk-edge"
-          data-done={edge.done}
-          data-highlighted={edgeHighlighted ? 'true' : undefined}
-          data-dimmed={edgeDimmed ? 'true' : undefined}
-          d={edge.path}
-          markerEnd={`url(#${edge.done ? doneMarkerId : waitMarkerId})`}
-          /* pathLength=1：把 dash 单位归一化 ⇒ dashoffset 1→0 的"画线"与真实长度无关。
+            <marker id={waitMarkerId} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
+              <path className="wk-arrow-tip-wait" d="M 0 0 L 8 4 L 0 8 z" />
+            </marker>
+            <marker id={doneMarkerId} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
+              <path className="wk-arrow-tip-done" d="M 0 0 L 8 4 L 0 8 z" />
+            </marker>
+            {layout.nodes.map((node, nodeIndex) => (
+              <clipPath key={`clip-${node.id}`} id={`${markerPrefix}-node-clip-${String(nodeIndex)}`}>
+                <rect x={-9} y={-7} width={node.width} height={node.height} rx={8} />
+              </clipPath>
+            ))}
+          </defs>
+          {layout.edges.map((edge) => {
+            const edgeHighlighted = chain !== null && chain.has(edge.from) && chain.has(edge.to)
+            const edgeDimmed = chain !== null && !edgeHighlighted
+            return (
+              <path
+                key={`${edge.from}->${edge.to}`}
+                className="wk-edge"
+                data-done={edge.done}
+                data-highlighted={edgeHighlighted ? 'true' : undefined}
+                data-dimmed={edgeDimmed ? 'true' : undefined}
+                d={edge.path}
+                markerEnd={`url(#${edge.done ? doneMarkerId : waitMarkerId})`}
+                /* pathLength=1：把 dash 单位归一化 ⇒ dashoffset 1→0 的"画线"与真实长度无关。
              颜色/线宽/dash 全在 CSS（.wk-edge[data-done]）——含浅色对比度修正。 */
-          pathLength={1}
-        />
-        )
-      })}
-      {layout.nodes.map((node, nodeIndex) => {
-        // 两层 g 分家（2026-09-25 实验现场红证）：外层只管**定位**（transform 属性）；
-        // 内层 wk-node 只管**入场动画**——动画关键帧里的 CSS transform 会覆盖 SVG transform
-        // 属性，合在一层 = 动画结束态 translateY(0) 把定位吃掉 ⇒ 所有节点堆到 (0,0) 叠成一摞。
-        // 内容 = **纯 SVG 元素**（2026-09-28 第三轮试用反馈定稿）：foreignObject 里的 HTML 在
-        // Safari/WebKit 下不跟缩放/易错位（「文字堆左上角」事故根因），文字改 <text> 手动
-        // 排版（wrapTitle 截两行）、状态点改 <circle>，与卡片/连线同一条坐标管线，任何浏览器
-        // 都不可能错位。
-        const [titleLine1, titleLine2] = wrapTitle(node.subject, node.width - 18 - 13)
-        const badge = statusBadge(node, t)
-        const owner = node.ownerLabel === null ? null : truncateToWidth(roleLabel(node.ownerLabel), 82, 10)
-        const ownerWidth = owner === null ? 0 : Math.round(textWidth(owner, 10) + 10)
-        const metaBudget = Math.max(40, node.width - 22 - 9)
-        const badgeX = owner === null ? 0 : ownerWidth + 6
-        const badgeMax = Math.max(24, metaBudget - badgeX)
-        const badgeText = truncateToWidth(badge.text, badgeMax, 10)
-        const nodeClipId = `${markerPrefix}-node-clip-${String(nodeIndex)}`
-        const isSelected = selectedNode?.id === node.id
-        const isHighlighted = chain !== null && chain.has(node.id)
-        const isDimmed = chain !== null && !isHighlighted
-        const toggleSelect = (): void => {
-          setInspectNotice(null)
-          setSelectedTaskId(prev => prev === node.id ? null : node.id)
-        }
-        return (
-          <g key={node.id} transform={`translate(${String(node.x)} ${String(node.y)})`}>
-            <g
-              className="wk-node"
-              data-task-id={node.id}
-              data-status={node.status}
-              data-selected={isSelected ? 'true' : undefined}
-              data-highlighted={isHighlighted ? 'true' : undefined}
-              data-dimmed={isDimmed ? 'true' : undefined}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isSelected}
-              aria-label={`${node.id}: ${node.subject}`}
-              onClick={toggleSelect}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  toggleSelect()
-                }
-              }}
-            >
-              <rect
-                className="wk-dag-card"
-                width={node.width}
-                height={node.height}
-                rx={8}
-                fill="var(--dsw-alias-bg-layer-1)"
-                stroke="var(--dsw-alias-border-l2)"
+                pathLength={1}
               />
-              <g className="wk-dag-node" transform="translate(9 7)" clipPath={`url(#${nodeClipId})`}>
-                <title>{`${node.id}: ${node.subject}`}</title>
-                <circle className="wk-dag-dot" data-status={node.status} cx={4} cy={9} r={4} />
-                <text className="wk-dag-node-title" x={13} y={16}>{titleLine1}</text>
-                {titleLine2 !== null && <text className="wk-dag-node-title" x={13} y={29}>{titleLine2}</text>}
-                <g className="wk-dag-meta" transform="translate(13 0)">
-                  {owner !== null && (
-                    <>
-                      <rect className="wk-dag-owner-pill" x={0} y={36} width={ownerWidth} height={12} rx={4} />
-                      <text className="wk-dag-owner" x={5} y={45.5}>{owner}</text>
-                    </>
-                  )}
-                  <text className={`wk-dag-status ${badge.className}`} x={badgeX} y={45.5}>{badgeText}</text>
+            )
+          })}
+          {layout.nodes.map((node, nodeIndex) => {
+            // 两层 g 分家（2026-09-25 实验现场红证）：外层只管**定位**（transform 属性）；
+            // 内层 wk-node 只管**入场动画**——动画关键帧里的 CSS transform 会覆盖 SVG transform
+            // 属性，合在一层 = 动画结束态 translateY(0) 把定位吃掉 ⇒ 所有节点堆到 (0,0) 叠成一摞。
+            // 内容 = **纯 SVG 元素**（2026-09-28 第三轮试用反馈定稿）：foreignObject 里的 HTML 在
+            // Safari/WebKit 下不跟缩放/易错位（「文字堆左上角」事故根因），文字改 <text> 手动
+            // 排版（wrapTitle 截两行）、状态点改 <circle>，与卡片/连线同一条坐标管线，任何浏览器
+            // 都不可能错位。
+            const [titleLine1, titleLine2] = wrapTitle(node.subject, node.width - 18 - 13)
+            const badge = statusBadge(node, t)
+            const owner = node.ownerLabel === null ? null : truncateToWidth(roleLabel(node.ownerLabel), 82, 10)
+            const ownerWidth = owner === null ? 0 : Math.round(textWidth(owner, 10) + 10)
+            const metaBudget = Math.max(40, node.width - 22 - 9)
+            const badgeX = owner === null ? 0 : ownerWidth + 6
+            const badgeMax = Math.max(24, metaBudget - badgeX)
+            const badgeText = truncateToWidth(badge.text, badgeMax, 10)
+            const nodeClipId = `${markerPrefix}-node-clip-${String(nodeIndex)}`
+            const isSelected = selectedNode?.id === node.id
+            const isHighlighted = chain !== null && chain.has(node.id)
+            const isDimmed = chain !== null && !isHighlighted
+            const toggleSelect = (): void => {
+              setInspectNotice(null)
+              setSelectedTaskId(prev => prev === node.id ? null : node.id)
+            }
+            return (
+              <g key={node.id} transform={`translate(${String(node.x)} ${String(node.y)})`}>
+                <g
+                  className="wk-node"
+                  data-task-id={node.id}
+                  data-status={node.status}
+                  data-selected={isSelected ? 'true' : undefined}
+                  data-highlighted={isHighlighted ? 'true' : undefined}
+                  data-dimmed={isDimmed ? 'true' : undefined}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  aria-label={`${node.id}: ${node.subject}`}
+                  onClick={toggleSelect}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      toggleSelect()
+                    }
+                  }}
+                >
+                  <rect
+                    className="wk-dag-card"
+                    width={node.width}
+                    height={node.height}
+                    rx={8}
+                    fill="var(--dsw-alias-bg-layer-1)"
+                    stroke="var(--dsw-alias-border-l2)"
+                  />
+                  <g className="wk-dag-node" transform="translate(9 7)" clipPath={`url(#${nodeClipId})`}>
+                    <title>{`${node.id}: ${node.subject}`}</title>
+                    <circle className="wk-dag-dot" data-status={node.status} cx={4} cy={9} r={4} />
+                    <text className="wk-dag-node-title" x={13} y={16}>{titleLine1}</text>
+                    {titleLine2 !== null && <text className="wk-dag-node-title" x={13} y={29}>{titleLine2}</text>}
+                    <g className="wk-dag-meta" transform="translate(13 0)">
+                      {owner !== null && (
+                        <>
+                          <rect className="wk-dag-owner-pill" x={0} y={36} width={ownerWidth} height={12} rx={4} />
+                          <text className="wk-dag-owner" x={5} y={45.5}>{owner}</text>
+                        </>
+                      )}
+                      <text className={`wk-dag-status ${badge.className}`} x={badgeX} y={45.5}>{badgeText}</text>
+                    </g>
+                  </g>
                 </g>
               </g>
-            </g>
-          </g>
-        )
-      })}
+            )
+          })}
         </svg>
       </div>
       {selectedNode !== null ? (

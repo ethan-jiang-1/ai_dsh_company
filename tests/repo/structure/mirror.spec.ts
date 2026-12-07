@@ -38,7 +38,7 @@ const orphans = (rel: string): string[] => readdirSync(join(ROOT, rel), { withFi
 
 const dirs = (rel: string): string[] =>
   readdirSync(join(ROOT, rel), { withFileTypes: true })
-    .filter(entry => {
+    .filter((entry) => {
       if (entry.name === 'node_modules') return false
       if (entry.isDirectory()) return true
       // 软链目录也算一个组：Dirent 对 symlink 报 isDirectory() = false，漏掉它会造出「新组没测试家」的静默绿。

@@ -19,7 +19,7 @@ interface Definition {
   readonly name: string
   readonly description: string
   readonly input: { readonly hint: string }
-  readonly handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string, readonly text: string }>
+  readonly handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }>
 }
 
 const disposers: Array<() => Promise<void>> = []

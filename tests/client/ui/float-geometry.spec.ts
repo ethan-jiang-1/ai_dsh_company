@@ -14,7 +14,7 @@ function fakeStorage(): Storage & { map: Map<string, string> } {
     map,
     getItem: key => map.get(key) ?? null,
     setItem: (key, value) => { map.set(key, value) },
-    removeItem: key => { map.delete(key) },
+    removeItem: (key) => { map.delete(key) },
     clear: () => { map.clear() },
     key: () => null,
     get length() { return map.size },

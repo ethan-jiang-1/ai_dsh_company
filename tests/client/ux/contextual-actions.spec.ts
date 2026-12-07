@@ -86,11 +86,11 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
 
   it('AssistantCultivateAction 普通轻聊静默返回 null，仅在正式推进/成品或子代理公司会话展示并携带 messageId 触发入口', () => {
     const openCultivation = vi.fn()
-    const useSessionsCasualCeo = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
+    const useSessionsCasualCeo = <S>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
       sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo' } } } })
-    const useSessionsCompany = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
+    const useSessionsCompany = <S>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
       sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } } })
-    const useSessionsPlain = <S,>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
+    const useSessionsPlain = <S>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
       sel({ projectionsBySession: {} })
     const renderAssistant = (props: Record<string, unknown>) =>
       createElement(AssistantCultivateAction, props as unknown as ComponentProps<typeof AssistantCultivateAction>)
@@ -140,7 +140,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
 
     // DSH 0.2.2: subagent without agentTeam.members resolves role via subagentCatalog v3 name (and ignores auto agent-1 when preset is known)
     const openCultivationSub = vi.fn()
-    const useSessionsSubagent022 = <S,>(sel: (v: {
+    const useSessionsSubagent022 = <S>(sel: (v: {
       byId: Record<string, { origin?: string; parentId?: string; projectionValues?: Record<string, unknown> }>
       projectionsBySession: Record<string, { values: Record<string, unknown> }>
     }) => S) => sel({
@@ -174,7 +174,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
 
     // BUG-600：子会话继承了父会话 agentPreset='ceo' 时，记成规矩必须仍取名册里的真实角色（cmo），不得错落到 ceo。
     const openCultivationInherited = vi.fn()
-    const useSessionsInheritedCeo = <S,>(sel: (v: {
+    const useSessionsInheritedCeo = <S>(sel: (v: {
       byId: Record<string, { origin?: string; parentId?: string; projectionValues?: Record<string, unknown> }>
       projectionsBySession: Record<string, { values: Record<string, unknown> }>
     }) => S) => sel({
@@ -385,7 +385,7 @@ describe('DeliverableFinalDocActions & AssistantCultivateAction', () => {
   // 负例留证 2026-12-05：BUG-541 —— AssistantCultivateAction 丢弃子会话 sessionId/parentSessionId/mode/roleId 且 registerWaveS1Ux 无条件先发 success toast ⇒ 子会话消息提取变成误导假绿且丢失上下文，红；透传完整源信息并等 outcome 再提示后绿。
   it('BUG-541：子会话 @vp-eng 消息点击提取透传 sessionId/parentSessionId/mode/roleId 且按加载结果发 Toast', async () => {
     const openCultivation = vi.fn()
-    const useSubSessions = <S,>(sel: (v: {
+    const useSubSessions = <S>(sel: (v: {
       byId: Record<string, unknown>
       projectionsBySession: Record<string, { values: Record<string, unknown> } | undefined>
     }) => S) => sel({

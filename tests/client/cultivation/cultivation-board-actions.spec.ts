@@ -72,7 +72,7 @@ function stubActions(answer: ActionOutcome = { ok: true, text: '已采纳 r-1：
   }
 }
 
-const mounted: Array<{ root: Root, container: HTMLElement }> = []
+const mounted: Array<{ root: Root; container: HTMLElement }> = []
 
 async function startComposition(container: HTMLElement): Promise<void> {
   // 2026-10-30 工作优先切片：单表单，没有纠正/建议二选一了。
@@ -85,7 +85,7 @@ function textareas(container: HTMLElement): HTMLTextAreaElement[] {
 }
 
 /** 挂一棵面板（props 覆盖式）。 */
-function mount(props: Record<string, unknown>): { readonly container: HTMLElement, readonly rerender: (next: Record<string, unknown>) => void } {
+function mount(props: Record<string, unknown>): { readonly container: HTMLElement; readonly rerender: (next: Record<string, unknown>) => void } {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -658,7 +658,7 @@ describe('渲染入口自检', () => {
     // 2. pending revoke locks both Confirm & Cancel and shows modal alert on failure (BUG-413)
     let resolveRevoke: ((res: ActionOutcome) => void) | undefined
     const pendingActions: CultivationActions = {
-      run: () => new Promise(resolve => { resolveRevoke = resolve }),
+      run: () => new Promise((resolve) => { resolveRevoke = resolve }),
     }
     const { container: actionBox } = mount({
       records: [record({ id: 'r-rev', status: 'adopted', methodSlug: 'method-r-rev' })],
@@ -698,7 +698,7 @@ describe('渲染入口自检', () => {
     act(() => {
       composeRoot.render(createElement(CultivationCompose, {
         viewerRole: 'ceo',
-        actions: { run: () => new Promise<ActionOutcome>(resolve => { resolveSubmit = resolve }) },
+        actions: { run: () => new Promise<ActionOutcome>((resolve) => { resolveSubmit = resolve }) },
         onSubmitted,
         onRefresh,
       }))
@@ -760,7 +760,7 @@ describe('渲染入口自检', () => {
     expect(container.querySelector('[aria-label="培养待审收件箱"]')).not.toBeNull()
     expect(container.textContent).toContain('毛利底线复盘')
 
-// 负例留证 2026-11-28：CultivationJournal / CultivationFeedback 漏挂 wk-cultivation-list 且 CultivationMine 长标签无 wk-tag-wrap ⇒ 窄屏挤压叠行（BUG-414）；补齐即绿。BUG-414
+    // 负例留证 2026-11-28：CultivationJournal / CultivationFeedback 漏挂 wk-cultivation-list 且 CultivationMine 长标签无 wk-tag-wrap ⇒ 窄屏挤压叠行（BUG-414）；补齐即绿。BUG-414
     // PathLabel used for file-path provenance in BOTH CultivationInbox and CultivationAdopted
     const pathTitles = [...container.querySelectorAll('[data-path-label]')].map(el => el.getAttribute('title'))
     expect(pathTitles).toContain('.dsh-company/deliverables/2026-11-28-demo/open-draft.md')

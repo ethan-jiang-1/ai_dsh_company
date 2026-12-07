@@ -47,7 +47,7 @@ function harness(preset: string | undefined, workflowTool: boolean): Harness {
     sections,
     fire: async () => {
       emitAgentCreated(host, agentHarness.agent)
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       for (const s of agentHarness.sections.values()) {
         sections.push({
           name: s.name,
@@ -126,7 +126,7 @@ describe('registerWorkflowContract', () => {
       registerWorkflowContract(host, dir)
       emitAgentCreated(host, throwingAgent.agent)
       emitAgentCreated(host, { ctx: undefinedToolsCtx })
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       expect(throwingAgent.sections.size).toBe(0)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
@@ -165,7 +165,7 @@ describe('registerWorkflowContract', () => {
         registerWorkflowContract(host, REAL_CONTENT_DIR)
 
         emitAgentCreated(host, agentHarness.agent)
-        await new Promise(resolveTick => { setImmediate(resolveTick) })
+        await new Promise((resolveTick) => { setImmediate(resolveTick) })
 
         // 证明全套真实贡献者已注册（非空前置，禁止真空绿）
         const registeredNames = Array.from(agentHarness.sections.keys())

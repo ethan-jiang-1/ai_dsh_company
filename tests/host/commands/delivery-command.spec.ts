@@ -18,7 +18,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 const SLUG = '2026-11-11-demo'
 
-type Definition = { handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string, readonly text: string }> }
+type Definition = { handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }> }
 
 function mount(workspace: string, contentDir = CONTENT_DIR): Definition {
   let definition: Definition | undefined

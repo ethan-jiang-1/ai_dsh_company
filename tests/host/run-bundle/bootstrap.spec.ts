@@ -55,7 +55,7 @@ function assertBootstrapEntryTypeContract(): void {
   const skippedContent: BootstrapEntry = { rel: 'company.md', kind: 'file', action: 'skip', payload: { kind: 'content', text: 'ignored' } }
   void [missingPayload, doublePayload, directoryContent, directoryMode, skippedContent]
 }
-void assertBootstrapEntryTypeContract;
+void assertBootstrapEntryTypeContract
 
 /** 最小 pack content：手册 + 模板 + 默认章程 + 状态默认值。 */
 function content(): string {
@@ -113,7 +113,7 @@ function assertBusinessSeeds(boot: ReturnType<typeof bootstrapCompanyWorkspace>,
     [CEO_TARGET, 'charters/ceo.md'],
     [PROCESS_TARGET, `product-types/${productType}/requirements-model.md`],
   ] as const) {
-    const entry = boot.plan.entries.find((item): item is Extract<BootstrapEntry, { kind: 'file', action: 'create' }> => item.rel === target && item.kind === 'file' && item.action === 'create')
+    const entry = boot.plan.entries.find((item): item is Extract<BootstrapEntry, { kind: 'file'; action: 'create' }> => item.rel === target && item.kind === 'file' && item.action === 'create')
     assert.equal(entry?.payload.kind === 'source' ? entry.payload.sourceRel : undefined, source, `business seed mapping: ${target}`)
     assert.ok(boot.result.created.includes(target), `business seed created: ${target}`)
     const sourceBytes = readFileSync(join(PRODUCTION_CONTENT, source))
@@ -151,7 +151,7 @@ describe('tracked 出厂 content 的独立业务锚点', () => {
     expect(PRODUCT_TYPES.length).toBeGreaterThan(0)
   })
 
-  it.each(PRODUCT_TYPES)('%s：真实 bootstrap 的 CEO 章程、process-docs 映射及字节', productType => {
+  it.each(PRODUCT_TYPES)('%s：真实 bootstrap 的 CEO 章程、process-docs 映射及字节', (productType) => {
     const world = productionWorld()
     try {
       const workspace = world.workspace('workspace', productType)
@@ -175,7 +175,7 @@ describe('tracked 出厂 content 的独立业务锚点', () => {
     } finally { world.cleanup() }
   })
 
-  it.each(PRODUCT_TYPES)('%s：真实编号合同缺源时拒绝该 seed、warning 点名来源', productType => {
+  it.each(PRODUCT_TYPES)('%s：真实编号合同缺源时拒绝该 seed、warning 点名来源', (productType) => {
     const world = productionWorld()
     try {
       const sourceRel = `product-types/${productType}/requirements-model.md`
@@ -193,7 +193,7 @@ describe('tracked 出厂 content 的独立业务锚点', () => {
     } finally { world.cleanup() }
   })
 
-  it.each([CEO_TARGET, PROCESS_TARGET])('负控：生产 seed 清单同步缩小 %s，独立业务断言必须红', target => {
+  it.each([CEO_TARGET, PROCESS_TARGET])('负控：生产 seed 清单同步缩小 %s，独立业务断言必须红', (target) => {
     const world = productionWorld()
     try {
       const productType = 'business-software'
@@ -351,7 +351,7 @@ describe('类型相关播种：按 company.md 的 productType 选合同', () => 
       writeFileSync(join(workspace, '.dsh-company/kb/company.md'), '---\nproductType: "hardware-software" # 默认\n---\n')
       const { plan, result } = bootstrapCompanyWorkspace(pack, workspace)
       expect(plan.error).toBeUndefined()
-      const entry = plan.entries.find((item): item is Extract<BootstrapEntry, { kind: 'file', action: 'create' }> => item.rel === '.dsh-company/kb/process-docs.md' && item.kind === 'file' && item.action === 'create')
+      const entry = plan.entries.find((item): item is Extract<BootstrapEntry, { kind: 'file'; action: 'create' }> => item.rel === '.dsh-company/kb/process-docs.md' && item.kind === 'file' && item.action === 'create')
       expect(entry?.payload.kind === 'source' ? entry.payload.sourceRel : undefined, '播种源要随类型解析').toBe('product-types/hardware-software/requirements-model.md')
       expect(result.created).toContain('.dsh-company/kb/process-docs.md')
       expect(readFileSync(join(workspace, '.dsh-company/kb/process-docs.md'), 'utf8')).toBe('# 五层合同\n')

@@ -200,7 +200,7 @@ function denyShape(slug: string, name: string, detail: string): PreToolDecision 
   return {
     kind: 'deny',
     reason: `交付前 PRD 校验被文件形状挡住（${slug}）：${name} ${detail}。\n`
-      + `闸门只读公司盘内的普通文件（不跟随 symlink、不越出 \`.dsh-company\`）；把文件放回公司盘内并换成普通文件后重试。`,
+      + '闸门只读公司盘内的普通文件（不跟随 symlink、不越出 `.dsh-company`）；把文件放回公司盘内并换成普通文件后重试。',
   }
 }
 
@@ -236,7 +236,7 @@ export function gateToolCall(exec: GateToolCall, deps: PrdGateDeps): PreToolDeci
       return deny({
         kind: 'deny',
         reason: `present 的路径 ${path} 是相对路径，但本次调用解析不到工作目录。\n`
-          + `改用绝对路径 present，或先 cd 到项目目录再试。`,
+          + '改用绝对路径 present，或先 cd 到项目目录再试。',
       }, { reason: 'missing-cwd', errorsCount: 1 })
     }
     if (inspected.kind === 'unsafe') return deny(denyShape(inspected.slug, path, inspected.reason), { slug: inspected.slug, reason: 'unsafe-path', errorsCount: 1 })

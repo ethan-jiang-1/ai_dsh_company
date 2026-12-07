@@ -230,7 +230,7 @@ describe('Wave S2 triggers, deep links, split presets, and shortcuts', () => {
       {
         registerFixed: (cmd) => { describedCommands.push(cmd); return () => {} },
         observeFixedInput: () => () => {},
-        describeBinding: (binding) => ({
+        describeBinding: binding => ({
           binding: null,
           keys: binding?.code === 'Digit1' ? ['⌥', '⇧', '1'] : ['⌥', '⇧', '2'],
           issue: null,

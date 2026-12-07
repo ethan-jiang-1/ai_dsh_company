@@ -270,8 +270,8 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
     await act(async () => { (host.querySelector('[role="menuitem"]') as HTMLButtonElement).click() })
     expect(openCultivation).toHaveBeenCalledWith('s-ceo')
 
-// 负例留证 2026-11-28：SessionRowPulseHover / HqMenu / CultivateMenu 不过滤 archivedSessionIds ⇒ 点开已归档触发 clearArchivedCurrent 踢出 HQ（BUG-415）；过滤后均返回空即绿。BUG-415
-    const archivedHook = <S,>(sel: (s: { readonly archivedSessionIds: readonly SessionId[] }) => S): S =>
+    // 负例留证 2026-11-28：SessionRowPulseHover / HqMenu / CultivateMenu 不过滤 archivedSessionIds ⇒ 点开已归档触发 clearArchivedCurrent 踢出 HQ（BUG-415）；过滤后均返回空即绿。BUG-415
+    const archivedHook = <S>(sel: (s: { readonly archivedSessionIds: readonly SessionId[] }) => S): S =>
       sel({ archivedSessionIds: ['s-ceo' as SessionId] })
     for (const Node of [SessionRowHqMenuItem, SessionRowCultivateMenuItem]) {
       await act(async () => {
@@ -370,7 +370,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
         's-partial-cfo': { values: { agentPreset: 'cfo' } },
       } as SessionsState['projectionsBySession'],
     }
-    const useUnopenedSessions: ComponentProps<typeof SessionRowPulseHover>['useSessions'] = (sel) =>
+    const useUnopenedSessions: ComponentProps<typeof SessionRowPulseHover>['useSessions'] = sel =>
       sel(unopenedState as SessionsState)
     const host = document.createElement('div')
     document.body.append(host)
@@ -380,7 +380,7 @@ describe('Wave W2 session row hover pulse & menu actions', () => {
       root.render(createElement(SessionRowPulseHover, {
         sessionId: 's-unopened-ceo' as SessionId,
         useSessions: useUnopenedSessions,
-        useAttentionItems: (sel) => sel([]),
+        useAttentionItems: sel => sel([]),
         t: makeT(zh),
       } as Partial<ComponentProps<typeof SessionRowPulseHover>> as ComponentProps<typeof SessionRowPulseHover>))
     })

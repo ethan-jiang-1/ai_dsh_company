@@ -14,7 +14,7 @@ import { repositoryRoot as ROOT } from '../../tools/lib/core/repository-layout.m
 
 const yaml = createRequire(join(ROOT, 'vendor/dsh/package.json'))('js-yaml') as {
   load(text: string, options?: unknown): unknown
-  Type: new (tag: string, options: { kind: string, construct: (data: string) => string }) => unknown
+  Type: new (tag: string, options: { kind: string; construct: (data: string) => string }) => unknown
   DEFAULT_SCHEMA: { extend(types: unknown[]): unknown }
 }
 

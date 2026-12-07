@@ -38,7 +38,7 @@ beforeEach(() => {
 
 afterEach(() => { env.cleanup() })
 
-const wait = (): Promise<void> => new Promise(resolve => { setImmediate(resolve) })
+const wait = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve) })
 
 function mount(initialAgents: readonly ReturnType<typeof createRealAgentHarness>['agent'][] = []) {
   const host = createRealHostHarness(initialAgents)
@@ -156,7 +156,7 @@ describe('Host apply 生命周期：迟到 inject、双 owner 卸载与热挂载
     expect(worker.sections.has('company:language')).toBe(true)
 
     // 插件热卸载（会话仍存活，未发 agent/disposed）：全部 per-agent 注入项、工具与守卫必须归零
-        // 邻居插件在同一 agent scope 注册的 section：插件 fiber 卸载后必须仍在（两半）。
+    // 邻居插件在同一 agent scope 注册的 section：插件 fiber 卸载后必须仍在（两半）。
     const neighborFiber = vpEng.agent.ctx.plugin(Object.assign((scopedCtx: Context) => {
       scopedCtx.systemPrompt.section({ name: 'neighbor:keep', order: 1, text: 'neighbor' })
     }, { inject: ['systemPrompt'] }))

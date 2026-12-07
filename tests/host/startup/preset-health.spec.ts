@@ -39,7 +39,7 @@ describe('preset health', () => {
     const { ctx } = realCtx({ list: async () => [{ id: 'ceo' }, { id: 'vp-eng', broken: 'row config invalid' }] })
     const health = createPresetHealth(ctx)
     health.start()
-    await new Promise(resolve => { setImmediate(resolve) })
+    await new Promise((resolve) => { setImmediate(resolve) })
     const report = await health.report()
     expect(report.ready).toBe(true)
     expect(report.broken).toEqual(['vp-eng: row config invalid'])
@@ -57,7 +57,7 @@ describe('preset health', () => {
     const failing = realCtx({ list: async () => { throw new Error('boom') } })
     const failingHealth = createPresetHealth(failing.ctx)
     failingHealth.start()
-    await new Promise(resolve => { setImmediate(resolve) })
+    await new Promise((resolve) => { setImmediate(resolve) })
     expect(await failingHealth.report()).toEqual({ ready: false, broken: [] })
   })
 

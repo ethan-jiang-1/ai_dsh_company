@@ -130,7 +130,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // 由真页面探针（cdp-probe / ui-scene-smoke）读进 verdict 与证据目录；有当前会话时再经
   // /company-diagnostics 追加到 $DSH_HOME/logs/company-client-errors.log（agent 可 read；仍不写会话事件）。
   const errorReporter: { current?: ((entry: ClientErrorEntry) => void) | undefined } = {}
-  ctx.effect(() => installErrorCapture(window as unknown as ErrorCaptureTarget, undefined, entry => { errorReporter.current?.(entry) }))
+  ctx.effect(() => installErrorCapture(window as unknown as ErrorCaptureTarget, undefined, (entry) => { errorReporter.current?.(entry) }))
 
   // 多实例探活横幅（卡②，2026-10-10 拍板：警告横幅）：同一浏览器多实例并存 = 静默互踩
   // （E2 实证）⇒ localStorage 心跳互见即挂横幅。纯 DOM、无服务依赖，apply 即启。
@@ -190,7 +190,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
     })
     // 会话出现/切换时补送队列里排着的条目（首屏报错 → 开会话后仍能落盘）。
     const unsubscribe = list.subscribe(() => relay.flush())
-    errorReporter.current = (entry) => relay.push(entry)
+    errorReporter.current = entry => relay.push(entry)
     scoped.effect(() => () => {
       errorReporter.current = undefined
       unsubscribe()
@@ -295,7 +295,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
     const fallback = createArchiveFallback({
       readSessions: () => Object.values(scoped.sessions.list.getSnapshot().byId),
       readWorkspaces: () => scoped.workspaces.list.getSnapshot(),
-      isHiddenSession: (row) => isWorkshopSessionTitle(row.title)
+      isHiddenSession: row => isWorkshopSessionTitle(row.title)
         || isWorkshopSessionTitle(row.displayTitle)
         || readStoredWorkshopSessionIds().includes(row.id),
       openSession: (sessionId) => { scoped.uiWorkspace.openSession(sessionId as SessionId) },

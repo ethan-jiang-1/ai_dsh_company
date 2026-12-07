@@ -78,53 +78,53 @@ export function DelegationFlowPanel({
         </Tooltip>
       </div>
       <ol className="wk-delegation-flow-list">
-        {tree.nodes.map(node => {
+        {tree.nodes.map((node) => {
           const canInspect = onInspectNode !== undefined && node.depth > 0 && !node.missing && node.mode !== 'external'
           return (
-          <li
-            className="wk-delegation-flow-row"
-            key={node.id}
-            data-depth={node.depth}
-            data-status={node.status}
-            data-selected={canInspect && selectedId === node.id ? 'true' : undefined}
-            data-clickable={canInspect ? 'true' : undefined}
-            role={canInspect ? 'button' : undefined}
-            tabIndex={canInspect ? 0 : undefined}
-            aria-pressed={canInspect ? selectedId === node.id : undefined}
-            aria-label={canInspect ? t('delegationFlow.openAside', { label: node.label }) : undefined}
-            title={canInspect ? t('delegationFlow.openAside', { label: node.label }) : node.id}
-            onClick={onInspectNode === undefined ? undefined : () => { handleSelect(node, canInspect) }}
-            onKeyDown={canInspect
-              ? (event) => {
+            <li
+              className="wk-delegation-flow-row"
+              key={node.id}
+              data-depth={node.depth}
+              data-status={node.status}
+              data-selected={canInspect && selectedId === node.id ? 'true' : undefined}
+              data-clickable={canInspect ? 'true' : undefined}
+              role={canInspect ? 'button' : undefined}
+              tabIndex={canInspect ? 0 : undefined}
+              aria-pressed={canInspect ? selectedId === node.id : undefined}
+              aria-label={canInspect ? t('delegationFlow.openAside', { label: node.label }) : undefined}
+              title={canInspect ? t('delegationFlow.openAside', { label: node.label }) : node.id}
+              onClick={onInspectNode === undefined ? undefined : () => { handleSelect(node, canInspect) }}
+              onKeyDown={canInspect
+                ? (event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
                     handleSelect(node, canInspect)
                   }
                 }
-              : undefined}
-          >
-            {Array.from({ length: node.depth }, (_, index) => (
-              <span
-                key={`branch-${String(index)}`}
-                className="wk-delegation-flow-branch"
-                data-last={index === node.depth - 1 ? 'true' : undefined}
-                aria-hidden="true"
-              />
-            ))}
-            <StateDot state={stateOf(node)} />
-            <span className="wk-delegation-flow-label">{node.label}</span>
-            {node.preset !== null && <Tag tone="info">{presetLabel(node.preset, t)}</Tag>}
-            {node.mode !== null && <Tag tone="outline">{modeLabel(node.mode, t)}</Tag>}
-            <span className="wk-delegation-flow-depth">L{node.depth}</span>
-            {node.terminal === 'completed' && <Tag tone="success">{t('delegationFlow.terminal.completed')}</Tag>}
-            {node.terminal === 'failed' && <Tag tone="warning">{t('delegationFlow.terminal.failed')}</Tag>}
-            {node.terminal === 'interrupted' && <Tag tone="warning">{t('delegationFlow.terminal.interrupted')}</Tag>}
-            {node.terminal === 'aborted' && <Tag tone="warning">{t('delegationFlow.terminal.aborted')}</Tag>}
-            {node.terminal === 'max-tokens' && <Tag tone="warning">{t('delegationFlow.terminal.max-tokens')}</Tag>}
-            {node.terminal === 'refusal' && <Tag tone="danger">{t('delegationFlow.terminal.refusal')}</Tag>}
-            {node.terminal === 'lost' && <Tag tone="danger">{t('delegationFlow.terminal.lost')}</Tag>}
-            {node.missing && <Tag tone="warning">{t('delegationFlow.missing')}</Tag>}
-          </li>
+                : undefined}
+            >
+              {Array.from({ length: node.depth }, (_, index) => (
+                <span
+                  key={`branch-${String(index)}`}
+                  className="wk-delegation-flow-branch"
+                  data-last={index === node.depth - 1 ? 'true' : undefined}
+                  aria-hidden="true"
+                />
+              ))}
+              <StateDot state={stateOf(node)} />
+              <span className="wk-delegation-flow-label">{node.label}</span>
+              {node.preset !== null && <Tag tone="info">{presetLabel(node.preset, t)}</Tag>}
+              {node.mode !== null && <Tag tone="outline">{modeLabel(node.mode, t)}</Tag>}
+              <span className="wk-delegation-flow-depth">L{node.depth}</span>
+              {node.terminal === 'completed' && <Tag tone="success">{t('delegationFlow.terminal.completed')}</Tag>}
+              {node.terminal === 'failed' && <Tag tone="warning">{t('delegationFlow.terminal.failed')}</Tag>}
+              {node.terminal === 'interrupted' && <Tag tone="warning">{t('delegationFlow.terminal.interrupted')}</Tag>}
+              {node.terminal === 'aborted' && <Tag tone="warning">{t('delegationFlow.terminal.aborted')}</Tag>}
+              {node.terminal === 'max-tokens' && <Tag tone="warning">{t('delegationFlow.terminal.max-tokens')}</Tag>}
+              {node.terminal === 'refusal' && <Tag tone="danger">{t('delegationFlow.terminal.refusal')}</Tag>}
+              {node.terminal === 'lost' && <Tag tone="danger">{t('delegationFlow.terminal.lost')}</Tag>}
+              {node.missing && <Tag tone="warning">{t('delegationFlow.missing')}</Tag>}
+            </li>
           )
         })}
       </ol>

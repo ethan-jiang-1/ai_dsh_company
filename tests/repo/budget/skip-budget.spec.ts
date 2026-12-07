@@ -51,7 +51,7 @@ function skippedBlock(text: string): string {
 
 describe('skip 预算（新增 skip 必须登记预期 N）', () => {
   it('只有登记过的 spec 允许 skip，且登记文件写明预期', () => {
-    const offenders = specFiles().filter(rel => {
+    const offenders = specFiles().filter((rel) => {
       const text = readFileSync(join(ROOT, rel), 'utf8')
       return TOKENS.some(token => token.test(text))
     })

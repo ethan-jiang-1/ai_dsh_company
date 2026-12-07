@@ -278,7 +278,7 @@ export function formatBusinessBrief(
   const emptyZhParensRe = new RegExp(`${ZH_OPEN_PAREN}\\s*${ZH_CLOSE_PAREN}`, 'g')
   const stripFences = (raw: string): string => raw.replace(/```[\s\S]*?```/g, '')
   const sanitize = (raw: string): string => stripFences(raw)
-    .replace(/\.dsh-company\/[^\s)]+/g, token => {
+    .replace(/\.dsh-company\/[^\s)]+/g, (token) => {
       let idx = 0
       while (idx < token.length && !PATH_STOP_CHARS.has(token.charCodeAt(idx))) idx += 1
       return idx < token.length ? token.slice(idx) : ''
@@ -425,8 +425,8 @@ export function MotionDossierTab({
   const activeDoc: 'final' | CompanyMotionDraftEntry = selectedDoc !== null
     ? selectedDoc
     : (data !== undefined && data.finalPath === null && data.finalPreview === null && data.drafts.length > 0
-        ? data.drafts[0]!
-        : 'final')
+      ? data.drafts[0]!
+      : 'final')
   const activeDocPath = activeDoc === 'final' ? null : activeDoc.path
   const ceoDraftEntry = useMemo(
     () => data?.drafts.find(entry => entry.name.toLowerCase() === 'ceo.md'),
@@ -804,7 +804,7 @@ export function MotionDossierTab({
               >
                 {t('resource.motion.finalTab')}
               </Button>
-              {data.drafts.map(draft => {
+              {data.drafts.map((draft) => {
                 const isSelected = activeDoc !== 'final' && activeDoc.path === draft.path
                 return (
                   <Button
@@ -1253,120 +1253,120 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
         return { ok: false, error: makeResourceFailure(t('resource.motion.unreadable'), 'resource.motion.unreadable') }
       }
 
-        const warningTokens: ResourceWarningToken[] = []
-        if (catalogFailed) warningTokens.push({ key: 'deliverables.unreadable' })
-        if (ledgerFailed) warningTokens.push({ key: 'ledger.unreadable' })
-        const catalog = !catalogFailed && catalogRead.eof ? parseCatalog(catalogRead.text) : null
-        if (!catalogFailed && !catalogRead.eof) {
-          warningTokens.push({ key: 'deliverables.tooLarge', params: { limit: CATALOG_READ_LIMIT } })
-        }
-        if (catalog !== null && catalog.skipped > 0) {
-          warningTokens.push({ key: 'deliverables.skipped', params: { count: catalog.skipped } })
-        }
-        const ledger = !ledgerFailed ? parseMotionLedger(ledgerRead.text) : null
-        if (!ledgerFailed && !ledgerRead.eof) {
-          warningTokens.push({ key: 'ledger.truncated', params: { limit: LEDGER_READ_LIMIT } })
-        }
-        if (ledger !== null && !ledger.headerOk) {
-          warningTokens.push({ key: 'ledger.headerMismatch' })
-        }
-        if (ledger !== null && ledger.badRows.length > 0) {
-          warningTokens.push({ key: 'ledger.badRows', params: { count: ledger.badRows.length } })
-        }
-        // BUG-546：成品索引可能带 `<YYYY-MM-DD>-` 前缀、台账多为无前缀；按去前缀基名双向匹配。
-        const catEntry = catalog?.entries.find((entry) => {
-          if (motionSlugMatches(entry.slug, parsed.slug) || motionSlugMatches(entry.dir, parsed.slug)) return true
-          return motionSlugMatches(normalizeMotionDir(entry.dir, entry.slug), parsed.slug)
-        }) ?? null
-        const ledgerRow = ledger !== null && ledger.headerOk
-          ? (ledger.rows.find(row => motionSlugMatches(row.slug, parsed.slug)) ?? null)
-          : null
+      const warningTokens: ResourceWarningToken[] = []
+      if (catalogFailed) warningTokens.push({ key: 'deliverables.unreadable' })
+      if (ledgerFailed) warningTokens.push({ key: 'ledger.unreadable' })
+      const catalog = !catalogFailed && catalogRead.eof ? parseCatalog(catalogRead.text) : null
+      if (!catalogFailed && !catalogRead.eof) {
+        warningTokens.push({ key: 'deliverables.tooLarge', params: { limit: CATALOG_READ_LIMIT } })
+      }
+      if (catalog !== null && catalog.skipped > 0) {
+        warningTokens.push({ key: 'deliverables.skipped', params: { count: catalog.skipped } })
+      }
+      const ledger = !ledgerFailed ? parseMotionLedger(ledgerRead.text) : null
+      if (!ledgerFailed && !ledgerRead.eof) {
+        warningTokens.push({ key: 'ledger.truncated', params: { limit: LEDGER_READ_LIMIT } })
+      }
+      if (ledger !== null && !ledger.headerOk) {
+        warningTokens.push({ key: 'ledger.headerMismatch' })
+      }
+      if (ledger !== null && ledger.badRows.length > 0) {
+        warningTokens.push({ key: 'ledger.badRows', params: { count: ledger.badRows.length } })
+      }
+      // BUG-546：成品索引可能带 `<YYYY-MM-DD>-` 前缀、台账多为无前缀；按去前缀基名双向匹配。
+      const catEntry = catalog?.entries.find((entry) => {
+        if (motionSlugMatches(entry.slug, parsed.slug) || motionSlugMatches(entry.dir, parsed.slug)) return true
+        return motionSlugMatches(normalizeMotionDir(entry.dir, entry.slug), parsed.slug)
+      }) ?? null
+      const ledgerRow = ledger !== null && ledger.headerOk
+        ? (ledger.rows.find(row => motionSlugMatches(row.slug, parsed.slug)) ?? null)
+        : null
 
-        const finalPath = catEntry?.path ?? null
-        const dirFromPath = (path: string | null): string | null => {
-          if (path === null) return null
-          const trimmed = path.trim().replace(/\/+$/, '')
-          const slash = trimmed.lastIndexOf('/')
-          return slash > 0 ? trimmed.slice(0, slash) : null
+      const finalPath = catEntry?.path ?? null
+      const dirFromPath = (path: string | null): string | null => {
+        if (path === null) return null
+        const trimmed = path.trim().replace(/\/+$/, '')
+        const slash = trimmed.lastIndexOf('/')
+        return slash > 0 ? trimmed.slice(0, slash) : null
+      }
+      const resolveCatalogDir = (): string => {
+        if (catEntry === null) return `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
+        const rootClean = catEntry.root.trim().replace(/\/+$/, '')
+        const rawDir = catEntry.dir.trim().replace(/\/+$/, '')
+        if (rawDir !== '' && rawDir !== rootClean) {
+          return rawDir.startsWith(`${rootClean}/`)
+            ? rawDir
+            : `${rootClean}/${rawDir}`
         }
-        const resolveCatalogDir = (): string => {
-          if (catEntry === null) return `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
-          const rootClean = catEntry.root.trim().replace(/\/+$/, '')
-          const rawDir = catEntry.dir.trim().replace(/\/+$/, '')
-          if (rawDir !== '' && rawDir !== rootClean) {
-            return rawDir.startsWith(`${rootClean}/`)
-              ? rawDir
-              : `${rootClean}/${rawDir}`
-          }
-          return dirFromPath(catEntry.path) ?? `${rootClean}/${parsed.slug}`
-        }
-        // 无成品索引时（进行中的动议）按台账日期与两种前缀形态探测真实目录（BUG-546）。
-        const ledgerDate = ledgerRow?.date !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(ledgerRow.date) ? ledgerRow.date : null
-        const slugBases = [...new Set([parsed.slug, motionSlugBase(parsed.slug)])]
-        const prefixedBases = [
-          ...(ledgerDate === null ? [] : slugBases.map(slug => `${ledgerDate}-${slug}`)),
-          ...slugBases.filter(slug => motionSlugDate(slug) !== null),
-        ]
-        const candidateDirs: string[] = []
-        const pushDir = (dir: string): void => { if (!candidateDirs.includes(dir)) candidateDirs.push(dir) }
-        if (catEntry !== null) pushDir(resolveCatalogDir())
-        for (const slug of [...prefixedBases, ...slugBases]) {
-          for (const root of [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive]) pushDir(`${root}/${slug}`)
-        }
+        return dirFromPath(catEntry.path) ?? `${rootClean}/${parsed.slug}`
+      }
+      // 无成品索引时（进行中的动议）按台账日期与两种前缀形态探测真实目录（BUG-546）。
+      const ledgerDate = ledgerRow?.date !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(ledgerRow.date) ? ledgerRow.date : null
+      const slugBases = [...new Set([parsed.slug, motionSlugBase(parsed.slug)])]
+      const prefixedBases = [
+        ...(ledgerDate === null ? [] : slugBases.map(slug => `${ledgerDate}-${slug}`)),
+        ...slugBases.filter(slug => motionSlugDate(slug) !== null),
+      ]
+      const candidateDirs: string[] = []
+      const pushDir = (dir: string): void => { if (!candidateDirs.includes(dir)) candidateDirs.push(dir) }
+      if (catEntry !== null) pushDir(resolveCatalogDir())
+      for (const slug of [...prefixedBases, ...slugBases]) {
+        for (const root of [RUN_BUNDLE_PATHS.deliverables, RUN_BUNDLE_PATHS.archive]) pushDir(`${root}/${slug}`)
+      }
 
-        const listDraftsAt = async (dir: string): Promise<readonly CompanyMotionDraftEntry[]> => {
-          const subDrafts = await deps.listDrafts(parsed.sessionId, `${dir}/drafts`, signal).catch(() => [])
-          if (subDrafts.length > 0 || signal.aborted) return subDrafts
-          const rootFiles = await deps.listDrafts(parsed.sessionId, dir, signal).catch(() => [])
-          return rootFiles.filter(entry => {
-            const lower = entry.name.toLowerCase()
-            return lower.endsWith('.md') && lower !== 'final.md' && lower !== 'meta.md'
-          })
-        }
+      const listDraftsAt = async (dir: string): Promise<readonly CompanyMotionDraftEntry[]> => {
+        const subDrafts = await deps.listDrafts(parsed.sessionId, `${dir}/drafts`, signal).catch(() => [])
+        if (subDrafts.length > 0 || signal.aborted) return subDrafts
+        const rootFiles = await deps.listDrafts(parsed.sessionId, dir, signal).catch(() => [])
+        return rootFiles.filter((entry) => {
+          const lower = entry.name.toLowerCase()
+          return lower.endsWith('.md') && lower !== 'final.md' && lower !== 'meta.md'
+        })
+      }
 
-        let dirPath = candidateDirs[0] ?? `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
-        let drafts: readonly CompanyMotionDraftEntry[] = []
-        for (const candidate of candidateDirs) {
-          const found = await listDraftsAt(candidate)
-          if (found.length > 0) {
-            dirPath = candidate
-            drafts = found
-            break
-          }
+      let dirPath = candidateDirs[0] ?? `${RUN_BUNDLE_PATHS.deliverables}/${parsed.slug}`
+      let drafts: readonly CompanyMotionDraftEntry[] = []
+      for (const candidate of candidateDirs) {
+        const found = await listDraftsAt(candidate)
+        if (found.length > 0) {
+          dirPath = candidate
+          drafts = found
+          break
         }
-        const finalPreview = finalPath === null
-          ? null
-          : await deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
-        if (signal.aborted) {
-          return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
-        }
+      }
+      const finalPreview = finalPath === null
+        ? null
+        : await deps.readFilePreview(parsed.sessionId, finalPath, signal).catch(() => /* intentional-fallback: optional preview omitted when unreadable */ null)
+      if (signal.aborted) {
+        return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
+      }
 
-        if (catEntry === null && ledgerRow === null && drafts.length === 0 && finalPreview === null) {
-          return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
-        }
+      if (catEntry === null && ledgerRow === null && drafts.length === 0 && finalPreview === null) {
+        return { ok: false, error: makeResourceFailure(t('resource.motion.notFound'), 'resource.motion.notFound') }
+      }
 
-        return {
-          ok: true,
-          value: {
-            sessionId: parsed.sessionId,
-            slug: catEntry?.slug ?? ledgerRow?.slug ?? parsed.slug,
-            dir: normalizeMotionDir(dirPath, parsed.slug),
-            archived: catEntry !== null ? catEntry.root === RUN_BUNDLE_PATHS.archive : dirPath.startsWith(`${RUN_BUNDLE_PATHS.archive}/`),
-            kickoff: catEntry?.kickoff ?? ledgerRow?.date ?? '',
-            type: catEntry?.type ?? ledgerRow?.kind ?? '',
-            result: catEntry?.result ?? '',
-            summary: catEntry?.summary ?? ledgerRow?.summary ?? '',
-            finalPath,
-            finalPreview,
-            drafts,
-            presented: catEntry?.presented ?? null,
-            ledgered: catEntry?.ledgered ?? ledgerRow !== null,
-            participants: ledgerRow?.roles ?? '',
-            wallClock: ledgerRow?.wallClock ?? '',
-            partialWarning: renderPartialWarning(warningTokens, null, t),
-            ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
-          },
-        }
+      return {
+        ok: true,
+        value: {
+          sessionId: parsed.sessionId,
+          slug: catEntry?.slug ?? ledgerRow?.slug ?? parsed.slug,
+          dir: normalizeMotionDir(dirPath, parsed.slug),
+          archived: catEntry !== null ? catEntry.root === RUN_BUNDLE_PATHS.archive : dirPath.startsWith(`${RUN_BUNDLE_PATHS.archive}/`),
+          kickoff: catEntry?.kickoff ?? ledgerRow?.date ?? '',
+          type: catEntry?.type ?? ledgerRow?.kind ?? '',
+          result: catEntry?.result ?? '',
+          summary: catEntry?.summary ?? ledgerRow?.summary ?? '',
+          finalPath,
+          finalPreview,
+          drafts,
+          presented: catEntry?.presented ?? null,
+          ledgered: catEntry?.ledgered ?? ledgerRow !== null,
+          participants: ledgerRow?.roles ?? '',
+          wallClock: ledgerRow?.wallClock ?? '',
+          partialWarning: renderPartialWarning(warningTokens, null, t),
+          ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
+        },
+      }
     }
 
     const loadRoleFrame = async (
@@ -1377,63 +1377,63 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       if (target === null) {
         return { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
       }
-        const { roleId } = target
-        let recentMotions: readonly CompanyRoleRecentMotion[] = []
-        const warningTokens: ResourceWarningToken[] = []
-        const activeSid = target.sessionId ?? deps.currentSessionId()
-        if (activeSid !== undefined) {
-          const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => /* intentional-fallback: surfaced via ledger.unreadable warning */ null)
-          if (!signal.aborted) {
-            if (ledgerRead === null || !ledgerRead.ok) {
-              warningTokens.push({ key: 'ledger.unreadable' })
-            } else {
-              if (!ledgerRead.eof) warningTokens.push({ key: 'ledger.truncated', params: { limit: LEDGER_READ_LIMIT } })
-              const parsed = parseMotionLedger(ledgerRead.text)
-              if (!parsed.headerOk) warningTokens.push({ key: 'ledger.headerMismatch' })
-              if (parsed.badRows.length > 0) warningTokens.push({ key: 'ledger.badRows', params: { count: parsed.badRows.length } })
-              const copy = ROLE_COPY[roleId]
-              const aliases = new Set<string>()
-              const addToken = (raw: string): void => {
-                const compact = raw.replace(/[-_\s]/g, '').toLowerCase()
-                if (compact !== '') aliases.add(compact)
-              }
-              addToken(roleId)
-              addToken(ROLE_CANONICAL[roleId])
-              for (const loc of [copy.zh, copy.en]) {
-                addToken(loc.short)
-                addToken(loc.full)
-                for (const part of loc.label.split('·')) addToken(part)
-              }
-              recentMotions = parsed.headerOk
-                ? parsed.rows
-                    .filter((row) => {
-                      const compact = row.roles.replace(/[-_\s]/g, '').toLowerCase()
-                      if (/全员|\ball\b/i.test(row.roles)) return true
-                      for (const token of aliases) {
-                        if (compact.includes(token)) return true
-                      }
-                      return false
-                    })
-                    .slice(-8)
-                    .reverse()
-                    .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
-                : []
+      const { roleId } = target
+      let recentMotions: readonly CompanyRoleRecentMotion[] = []
+      const warningTokens: ResourceWarningToken[] = []
+      const activeSid = target.sessionId ?? deps.currentSessionId()
+      if (activeSid !== undefined) {
+        const ledgerRead = await deps.readLedger(activeSid, signal).catch(() => /* intentional-fallback: surfaced via ledger.unreadable warning */ null)
+        if (!signal.aborted) {
+          if (ledgerRead === null || !ledgerRead.ok) {
+            warningTokens.push({ key: 'ledger.unreadable' })
+          } else {
+            if (!ledgerRead.eof) warningTokens.push({ key: 'ledger.truncated', params: { limit: LEDGER_READ_LIMIT } })
+            const parsed = parseMotionLedger(ledgerRead.text)
+            if (!parsed.headerOk) warningTokens.push({ key: 'ledger.headerMismatch' })
+            if (parsed.badRows.length > 0) warningTokens.push({ key: 'ledger.badRows', params: { count: parsed.badRows.length } })
+            const copy = ROLE_COPY[roleId]
+            const aliases = new Set<string>()
+            const addToken = (raw: string): void => {
+              const compact = raw.replace(/[-_\s]/g, '').toLowerCase()
+              if (compact !== '') aliases.add(compact)
             }
+            addToken(roleId)
+            addToken(ROLE_CANONICAL[roleId])
+            for (const loc of [copy.zh, copy.en]) {
+              addToken(loc.short)
+              addToken(loc.full)
+              for (const part of loc.label.split('·')) addToken(part)
+            }
+            recentMotions = parsed.headerOk
+              ? parsed.rows
+                .filter((row) => {
+                  const compact = row.roles.replace(/[-_\s]/g, '').toLowerCase()
+                  if (/全员|\ball\b/i.test(row.roles)) return true
+                  for (const token of aliases) {
+                    if (compact.includes(token)) return true
+                  }
+                  return false
+                })
+                .slice(-8)
+                .reverse()
+                .map(row => ({ slug: row.slug, date: row.date, summary: row.summary }))
+              : []
           }
         }
-        if (signal.aborted) {
-          return { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
-        }
-        return {
-          ok: true,
-          value: {
-            roleId,
-            ...(activeSid === undefined ? {} : { sessionId: activeSid }),
-            recentMotions,
-            partialWarning: renderPartialWarning(warningTokens, null, t),
-            ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
-          },
-        }
+      }
+      if (signal.aborted) {
+        return { ok: false, error: makeResourceFailure(t('resource.role.notFound'), 'resource.role.notFound') }
+      }
+      return {
+        ok: true,
+        value: {
+          roleId,
+          ...(activeSid === undefined ? {} : { sessionId: activeSid }),
+          recentMotions,
+          partialWarning: renderPartialWarning(warningTokens, null, t),
+          ...(warningTokens.length > 0 ? { partialWarnings: warningTokens } : {}),
+        },
+      }
     }
 
     scoped.effect(() => scoped.resources.register({
@@ -1458,7 +1458,7 @@ export function registerCompanyResources(ctx: ClientContext, deps: CompanyResour
       priority: 'extension',
       keepMounted: true,
       patterns: ['dsh-resource://company-motion/**'],
-      title: (address) => parseCompanyMotionAddress(address)?.slug ?? t('resource.motion.title'),
+      title: address => parseCompanyMotionAddress(address)?.slug ?? t('resource.motion.title'),
     }), 'company-pack: company-motion tab type')
 
     scoped.effect(() => scoped.sidebarRightTabs.register({

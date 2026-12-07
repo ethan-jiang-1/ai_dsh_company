@@ -202,13 +202,13 @@ describe('backlog institution, migrated headers and recursive membership', () =>
     expect(check(root)).toEqual([])
   })
 
-  it.each(['可关闭：是', '**可关闭：** 是', '关闭条件 = 已满足', '关闭条件判断 = 已通过', '毕业门判断 = 已过'])('rejects an active closure verdict: %s', verdict => {
+  it.each(['可关闭：是', '**可关闭：** 是', '关闭条件 = 已满足', '关闭条件判断 = 已通过', '毕业门判断 = 已过'])('rejects an active closure verdict: %s', (verdict) => {
     put('issues/demo.md', issue(verdict))
     index('issues', 'demo.md')
     expect(check(root).join('\n')).toContain('声明可关闭/关闭条件已满足却仍在活跃区')
   })
 
-  it.each(['可关闭：否', '可关闭：是非未定', '可关闭：是否取决于用户', '关闭条件 = 待确认', '状态：S1 已交付，S2 进行中'])('keeps partial or pending active work: %s', verdict => {
+  it.each(['可关闭：否', '可关闭：是非未定', '可关闭：是否取决于用户', '关闭条件 = 待确认', '状态：S1 已交付，S2 进行中'])('keeps partial or pending active work: %s', (verdict) => {
     put('issues/demo.md', issue(verdict))
     index('issues', 'demo.md')
     expect(check(root)).toEqual([])

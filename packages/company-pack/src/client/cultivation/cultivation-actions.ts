@@ -74,8 +74,8 @@ export function resolveDraftProblem(problem: DraftProblem, language: Cultivation
 
 /** 线构造结果：可发或不可发（不可发必须带一句可读的原因）。 */
 export type DraftResult =
-  | { readonly ok: true, readonly line: string }
-  | { readonly ok: false, readonly problem: DraftProblem }
+  | { readonly ok: true; readonly line: string }
+  | { readonly ok: false; readonly problem: DraftProblem }
 
 /** 命令返回面里的结果最小结构（vendor `CommandResult`）。 */
 export interface CommandOutcomeLike {
@@ -94,8 +94,8 @@ export interface CommandsRemoteFace {
     submittedAttachments: readonly never[],
     signal?: AbortSignal,
   ): Promise<
-    | { readonly ok: true, readonly value: { readonly result: CommandOutcomeLike } | undefined }
-    | { readonly ok: false, readonly error: { readonly code: string, readonly message: string } }
+    | { readonly ok: true; readonly value: { readonly result: CommandOutcomeLike } | undefined }
+    | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
   >
 }
 

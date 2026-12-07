@@ -326,7 +326,7 @@ describe('取代回链的边角与入链口径', () => {
     const report = auditNotes(
       [{ file: 'notes/implemented/feature/2026-12-01-e.md', text: note('e') }],
       // 外链按文内相对路径解析（noteLinks(dirname(file), href)）：docs 下的文档要写 ../notes/...
-      { root, externalDocs: [{ file: 'docs/README.md', text: `见 [这篇](../notes/implemented/feature/2026-12-01-e.md)。` }] },
+      { root, externalDocs: [{ file: 'docs/README.md', text: '见 [这篇](../notes/implemented/feature/2026-12-01-e.md)。' }] },
     )
     const row = report.rows[0]
     expect(row?.inbound).toBe(0)

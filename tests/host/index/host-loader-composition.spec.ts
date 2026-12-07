@@ -140,7 +140,7 @@ async function boot(configLines: readonly string[] = [], extraEntries: readonly 
   for (const entry of ctx.loader.entries()) await entry.fiber?.await()
   // boot 成功 = 每个 entry 都真的起来了。vendor Loader 对 import 被拒的 entry 会静默留空（无 fiber），
   // 只 await 根部不报错——不逐个核对就等于「patch 合并成功」冒充「组合激活」。
-  const notActive = [...ctx.loader.entries()].flatMap(entry => {
+  const notActive = [...ctx.loader.entries()].flatMap((entry) => {
     const name = String((entry.options as { name?: string }).name ?? '?')
     if (entry.fiber === undefined) return [`${name}: import 未产生 fiber（被白名单拒绝或模块缺失）`]
     return entry.fiber.state === FiberState.ACTIVE ? [] : [`${name}: state=${String(entry.fiber.state)}`]

@@ -107,7 +107,7 @@ describe('startupSettingsText', () => {
 
 /** 造一个只实现注册面的假 host + agent；返回 section 与 watcher 收到的 workspace。 */
 function mount(bootWorkspace: string, cwd: string | undefined, preset?: string) {
-  const sections: Array<{ name: string, text: () => string }> = []
+  const sections: Array<{ name: string; text: () => string }> = []
   const synced: string[] = []
   const listeners = new Map<string, ((payload: unknown) => void)[]>()
   const ctx = {
@@ -125,7 +125,7 @@ function mount(bootWorkspace: string, cwd: string | undefined, preset?: string) 
       inject: (_deps: readonly string[], callback: (scope: unknown) => void) => {
         callback({
           systemPrompt: {
-            section: (section: { name: string, text: () => string }) => {
+            section: (section: { name: string; text: () => string }) => {
               sections.push(section)
               return () => {}
             },

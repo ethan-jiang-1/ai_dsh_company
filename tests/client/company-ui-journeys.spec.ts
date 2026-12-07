@@ -146,7 +146,7 @@ async function createJourneyRenderer(lang: 'zh' | 'en' = 'zh', opts: {
     phase: 'plain',
   }
   const inputActions = makeInputActions(opts.onDraftChange)
-  const useInput = <S,>(sel: (s: JourneyInputState) => S): S => sel(inputState)
+  const useInput = <S>(sel: (s: JourneyInputState) => S): S => sel(inputState)
   const useResource = (_address: string) => {
     if (opts.resourceFailure !== undefined) {
       return { status: 'failed' as const, value: undefined, failure: opts.resourceFailure }
@@ -562,7 +562,7 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     const openBtn = composeHost.querySelector<HTMLButtonElement>('.wk-cultivation-main-entry button')
     expect(openBtn).not.toBeNull()
     await act(async () => { openBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
     await flushMicrotasks(12)
     expect(composeHost.querySelector('.wk-cultivation-context-card'), 'auto session context must finish loading before submit').not.toBeNull()
 
@@ -576,7 +576,7 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     expect(submitBtn).toBeDefined()
     expect(submitBtn!.disabled).toBe(false)
     await act(async () => { submitBtn!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
     await flushMicrotasks(8)
 
     expect(sentLines, `problem=${composeHost.querySelector('.wk-cultivation-problem')?.textContent ?? ''}`).toHaveLength(1)
@@ -662,7 +662,7 @@ describe('Company Web UI 8 Golden Interactive Journeys (zero-cast whole-client &
     })
     newBtn.focus()
     newBtn.click()
-    await new Promise(resolve => { window.setTimeout(resolve, 10) })
+    await new Promise((resolve) => { window.setTimeout(resolve, 10) })
     expect(focusedIds).toEqual([s1])
     expect(document.activeElement).toBe(composerEl)
     disposeFocus()

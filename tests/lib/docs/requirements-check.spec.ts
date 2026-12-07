@@ -214,7 +214,7 @@ describe('定义形态按头声明解析', () => {
   })
 
   it('table-rows 的 V&V 从表头取 covers 列；缺 covers = 孤儿', () => {
-    const noCovers = yaml('V&V', 'table-rows', `| TC | 层级 | 结果 |\n|---|---|---|\n| TC-001 | L3 | 未跑 |\n`)
+    const noCovers = yaml('V&V', 'table-rows', '| TC | 层级 | 结果 |\n|---|---|---|\n| TC-001 | L3 | 未跑 |\n')
     const result = checkRequirements({ docs: docs(['mrd.md', MRD], ['strs.md', STRS], ['prd.md', PRD], ['syrs.md', SYRS], ['vv-plan.md', noCovers]) })
     expect(result.errors.join()).toContain('孤儿 TC-001')
   })
@@ -222,7 +222,7 @@ describe('定义形态按头声明解析', () => {
 
 describe('覆盖与计数', () => {
   it('V&V 在范围内时每条末端或未传递覆盖的 REQ/IF 必须被 TC 覆盖，否则未覆盖红（BUG-491）', () => {
-    const partial = yaml('V&V', 'table-rows', `| TC | covers |\n|---|---|\n| TC-001 | REQ-003 |\n`)
+    const partial = yaml('V&V', 'table-rows', '| TC | covers |\n|---|---|\n| TC-001 | REQ-003 |\n')
     const result = checkRequirements({ docs: docs(['mrd.md', MRD], ['strs.md', STRS], ['prd.md', PRD], ['syrs.md', SYRS], ['irs.md', IRS], ['vv-plan.md', partial]) }, { layers: ALL_LAYERS })
     expect(result.errors.join()).not.toContain('未覆盖 REQ-001')
     expect(result.errors.join()).toContain('未覆盖 IF-001')
@@ -394,7 +394,7 @@ describe('诊断分支覆盖（BUG-338）', () => {
 
 // 负例留证 2026-11-24：让 numberingMarker 退回裸正则（不认引号/注释/冒号前空格/占位符）⇒ 本组红。BUG-370
 describe('numberingMarker 与 meta 标量同口径（BUG-370）', () => {
-  const cases: Array<[string, { declared: boolean, valid: boolean }]> = [
+  const cases: Array<[string, { declared: boolean; valid: boolean }]> = [
     ['numbering: identity', { declared: true, valid: true }],
     ['numbering: "identity"', { declared: true, valid: true }],
     ["numbering: 'identity'", { declared: true, valid: true }],

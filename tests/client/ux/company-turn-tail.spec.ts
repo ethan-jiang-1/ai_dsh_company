@@ -264,7 +264,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     }
   })
 
-// 负例留证 2026-11-28：TurnTail 误读 event.surface、计入 isError 失败、按 toolName 压扁并行数且普通会话调 present 误弹（BUG-417）；全修即绿。BUG-417
+  // 负例留证 2026-11-28：TurnTail 误读 event.surface、计入 isError 失败、按 toolName 压扁并行数且普通会话调 present 误弹（BUG-417）；全修即绿。BUG-417
   it('BUG-417：跳过 isError=true、按 callId 累计并行次数、并对非公司会话隐藏', async () => {
     let state = startTurn({ type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } })
 
@@ -293,7 +293,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const plainSessions = <S,>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
+    const plainSessions = <S>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
       sel({ projectionsBySession: { 's-plain': { values: {} } } })
     const presentTurn = makeTurnProp([[COMPANY_TURN_SUMMARY_KIND, { turn: 1, completedTools: ['present'], hasSignoff: false, hasDelegation: false, hasDeliverable: true }]])
 
@@ -311,7 +311,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
 
     // V6.5 Slice 3：含 present（ui-deliverables 交付卡）的公司回合收敛为单行紧凑胶囊（无 40px 图标瓦片），
     // 无 present 的纯委派回合保留标准里程碑卡，消除两张大卡垂直打架。
-    const ceoSessions = <S,>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
+    const ceoSessions = <S>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
       sel({ projectionsBySession: { 's-ceo': { values: { agentPreset: 'ceo' } } } })
     await act(async () => {
       root.render(createElement(CompanyTurnTailCard, makeCardProps({
@@ -349,7 +349,7 @@ describe('Wave S4 companyTurnSummaryDefinition & CompanyTurnTailCard', () => {
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
-    const ceoSessions = <S,>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
+    const ceoSessions = <S>(sel: (s: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S): S =>
       sel({ projectionsBySession: { 's-ceo': { values: { agentPreset: 'ceo' } } } })
 
     const nativePresentedTurn = makeTurnProp([

@@ -39,16 +39,16 @@ export type BootstrapEntry = {
   | { readonly kind: 'dir'; readonly action: 'create' | 'skip'; readonly payload?: never; readonly mode?: never }
   | { readonly kind: 'file'; readonly action: 'skip'; readonly payload?: never; readonly mode?: never }
   | {
-      readonly kind: 'file'
-      readonly action: 'create'
-      readonly payload:
+    readonly kind: 'file'
+    readonly action: 'create'
+    readonly payload:
         /** 内容来源，相对 pack 的 `content/`。 */
         | { readonly kind: 'source'; readonly sourceRel: string; readonly text?: never }
         /** 已合并好的内容（`org.md`/`owners.md` 补行用）。 */
         | { readonly kind: 'content'; readonly text: string; readonly sourceRel?: never }
-      /** `replace` = 覆盖写（补席位用）；缺省 `create`（`wx`，绝不覆盖）。 */
-      readonly mode?: 'create' | 'replace'
-    }
+    /** `replace` = 覆盖写（补席位用）；缺省 `create`（`wx`，绝不覆盖）。 */
+    readonly mode?: 'create' | 'replace'
+  }
 )
 
 export interface BootstrapPlan {

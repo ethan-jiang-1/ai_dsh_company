@@ -21,7 +21,7 @@ const decided = (id: string) => ({ type: 'approval/decided', time: 200, data: { 
 
 /** 造一个 page 面：probe 形态可控，正式页返回给定事件。 */
 function face(options: {
-  readonly probe?: { ok: true, cursor: number } | { ok: false, message: string }
+  readonly probe?: { ok: true; cursor: number } | { ok: false; message: string }
   readonly events?: readonly unknown[]
   readonly failFull?: boolean
 }): SessionPageFace {

@@ -326,7 +326,7 @@ describe('Wave W1 cohesive 2-hub tabs & tab menu actions', () => {
           sessionId: 's-arch-keep',
           readCatalog,
         })))
-        await new Promise(resolve => { setTimeout(resolve, 0) })
+        await new Promise((resolve) => { setTimeout(resolve, 0) })
       })
     }
 

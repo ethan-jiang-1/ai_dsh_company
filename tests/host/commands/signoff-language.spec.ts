@@ -8,7 +8,7 @@ import { createCompanyLanguageState } from '../../../packages/company-pack/src/h
 interface ToolDef {
   readonly description: string
   readonly parameters: Record<string, { readonly description?: string }>
-  execute(args: unknown, exec: { agent?: unknown; signal: AbortSignal }): Promise<{ decision: string, note: string }>
+  execute(args: unknown, exec: { agent?: unknown; signal: AbortSignal }): Promise<{ decision: string; note: string }>
 }
 
 const disposers: Array<() => Promise<void>> = []
@@ -16,7 +16,7 @@ afterEach(async () => {
   while (disposers.length > 0) await disposers.pop()!()
 })
 
-function mount(language: ReturnType<typeof createCompanyLanguageState>): { def: ToolDef, reasons: string[] } {
+function mount(language: ReturnType<typeof createCompanyLanguageState>): { def: ToolDef; reasons: string[] } {
   let def: ToolDef | undefined
   const reasons: string[] = []
   const ctx = new Context()

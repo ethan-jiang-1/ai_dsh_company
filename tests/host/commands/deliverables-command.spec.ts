@@ -23,7 +23,7 @@ afterEach(async () => {
 })
 
 function mount(options = {}) {
-  type Def = { handler: (input: { readonly rawInput: string; readonly agent?: unknown }) => Promise<{ readonly kind: string, readonly text: string }> }
+  type Def = { handler: (input: { readonly rawInput: string; readonly agent?: unknown }) => Promise<{ readonly kind: string; readonly text: string }> }
   let definition: Def | undefined
   const ctx = new Context()
   disposers.push(() => ctx.fiber.dispose())

@@ -18,8 +18,8 @@ import type { CompanyFileRead } from '../../../packages/company-pack/src/host/ru
 import { checkRequirements } from '../../../packages/company-pack/src/lib/docs/requirements-check.ts'
 import { validateProductDocs } from '../../../packages/company-pack/src/lib/docs/prd-check.ts'
 
-const MRD = `---\nlayer: MRD\ndefinition: json-ledger\n---\n\n\`\`\`json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","segment":"细分","pain":"痛点","evidence":[{"kind":"fact","source":"访谈"}],"recommendation":"go"}]}}\n\`\`\`\n`
-const PRD = `---\nlayer: PRD\ndefinition: headings\n---\n\n# PRD\n\n## Slices\n\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | 端到端 | REQ-001 | ok |\n\n## Requirements (definition point)\n\n### REQ-001 需求\n\n- userStory: 作为用户我要它\n- acceptance:\n  - AC-001-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-001]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n`
+const MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","segment":"细分","pain":"痛点","evidence":[{"kind":"fact","source":"访谈"}],"recommendation":"go"}]}}\n```\n'
+const PRD = '---\nlayer: PRD\ndefinition: headings\n---\n\n# PRD\n\n## Slices\n\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | 端到端 | REQ-001 | ok |\n\n## Requirements (definition point)\n\n### REQ-001 需求\n\n- userStory: 作为用户我要它\n- acceptance:\n  - AC-001-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-001]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n'
 
 function fixture({ meta = 'slug: demo\nnumbering: identity\n', prd = PRD, mrd = MRD }: { meta?: string; prd?: string; mrd?: string } = {}) {
   const workspace = mkdtempSync(join(tmpdir(), 'prd-gate-'))
@@ -244,7 +244,7 @@ describe('registerPrdGate', () => {
 
   // 负例留证 2026-11-28：去掉 prd-gate 的 req/delivery/错位缺失 meta.md 校验或恢复静默空 catch {} ⇒ 本组用例红；修复后绿。BUG-421
   it('BUG-421：present 串联 /req check 与 /delivery check、拦错位 drafts/meta.md 且异常打 logger.warn', async () => {
-    const STRS = `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 利益相关方诉求\n- traces: [MR-001]\n`
+    const STRS = '---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 利益相关方诉求\n- traces: [MR-001]\n'
     const VALID_PRD = PRD.replace('- traces: [REQ-001]', '- traces: [REQ-002]')
     const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
     const p = '.dsh-company/deliverables/2026-11-13-demo/final.md'
@@ -270,7 +270,7 @@ describe('registerPrdGate', () => {
       meta: 'slug: demo\nnumbering: identity\n',
       prd: VALID_PRD,
     })
-    writeFileSync(join(badReq.dir, 'drafts/strs.md'), `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 孤儿诉求\n`)
+    writeFileSync(join(badReq.dir, 'drafts/strs.md'), '---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 孤儿诉求\n')
     try {
       const { listener } = mount({ overrides: { contentDir: CONTENT_DIR } })
       const verdict = await listener(present(badReq.workspace, p), async () => ({ kind: 'allow' }))
@@ -388,8 +388,8 @@ describe('registerPrdGate', () => {
   it('BUG-494：prd-gate 与 /req check 共用 productType rules，拦截退役前缀与不支持层并按包默认层收敛', () => {
     const CONTENT_DIR = join(process.cwd(), 'packages/company-pack/content')
     const p = '.dsh-company/deliverables/2026-11-13-demo/final.md'
-    const STRS = `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-001 诉求\n- traces: [MR-001]\n`
-    const PRD_OK = `---\nlayer: PRD\ndefinition: headings\n---\n\n## Slices\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | 闭环 | REQ-002 | ok |\n\n### REQ-002 功能\n- userStory: 作为用户我要它\n- acceptance:\n  - AC-002-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-001]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n`
+    const STRS = '---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-001 诉求\n- traces: [MR-001]\n'
+    const PRD_OK = '---\nlayer: PRD\ndefinition: headings\n---\n\n## Slices\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | 闭环 | REQ-002 | ok |\n\n### REQ-002 功能\n- userStory: 作为用户我要它\n- acceptance:\n  - AC-002-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-001]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n'
     const PRD_RETIRED = PRD_OK.replace('### REQ-002 功能', '### PRD-002 功能').replace('REQ-002 | ok', 'PRD-002 | ok')
 
     // 1) business-software 声明 retiredPrefixes: ["PRD"]，若未透传 checkReq options 则退回默认 5 层不拦或漏拦

@@ -68,7 +68,7 @@ export function readStartupOptions(workspace: string): StartupOptions {
 }
 
 /** 读派生可选项 + 诊断（symlink/坏 JSON 不静默空集合）。 */
-export function readStartupOptionsState(workspace: string): { readonly options: StartupOptions, readonly problem: 'corrupt' | 'unsafe' | null } {
+export function readStartupOptionsState(workspace: string): { readonly options: StartupOptions; readonly problem: 'corrupt' | 'unsafe' | null } {
   const read = readCompanyFile(workspace, RUN_BUNDLE_PATHS.startupOptions)
   if (read.kind === 'missing') return { options: EMPTY_STARTUP_OPTIONS, problem: null }
   if (read.kind === 'unsafe') return { options: EMPTY_STARTUP_OPTIONS, problem: 'unsafe' }

@@ -59,7 +59,7 @@ export const settingsPath = (dshHome: string): string => join(dshHome, 'company/
 export function readSavedWorkspace(
   dshHome: string,
   options: { readonly path?: string; readonly exists?: (path: string) => boolean; readonly readFile?: (path: string) => string } = {},
-): { readonly workspace?: string; readonly path: string, readonly problem?: 'corrupt' } {
+): { readonly workspace?: string; readonly path: string; readonly problem?: 'corrupt' } {
   const path = options.path ?? settingsPath(dshHome)
   const exists = options.exists ?? existsSync
   const read = options.readFile ?? ((file: string) => readFileSync(file, 'utf8'))

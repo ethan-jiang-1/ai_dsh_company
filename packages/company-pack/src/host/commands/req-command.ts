@@ -217,9 +217,9 @@ export function buildReqCheckOptions(
     ...(rules === null
       ? {}
       : {
-          ...(rules.defaultLayers === undefined ? {} : { defaultLayers: rules.defaultLayers.filter(isLayer) }),
-          ...(rules.retiredPrefixes === undefined ? {} : { retiredPrefixes: rules.retiredPrefixes }),
-        }),
+        ...(rules.defaultLayers === undefined ? {} : { defaultLayers: rules.defaultLayers.filter(isLayer) }),
+        ...(rules.retiredPrefixes === undefined ? {} : { retiredPrefixes: rules.retiredPrefixes }),
+      }),
   }
 }
 
@@ -243,7 +243,7 @@ export function registerReqCommand(ctx: Context, options: ReqCommandOptions): vo
       'Requirement numbering and traceability check: layers/definition forms, duplicates/dangling ids/retired words/orphans/coverage/counts (operator command; roles cannot self-certify)',
     ),
     input: { hint: tr('check <deliverables 目录名>', 'check <deliverables-directory>') },
-    handler: async ({ rawInput, agent }: { readonly rawInput: string, readonly agent?: CommandAgent }) => {
+    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
       const lang: 'zh' | 'en' = tr('zh', 'en') === 'en' ? 'en' : 'zh'
       const workspace = commandWorkspace(options.workspace, agent)
       if (workspace === '') {

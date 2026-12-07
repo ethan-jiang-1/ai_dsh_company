@@ -111,7 +111,7 @@ export function readPresetOf(source: SnapshotLike<RoleBadgeSourceFace>, sessionI
 
 /** 会话行的显示标题（客户端列表行带 title/displayTitle；防御性双读）。 */
 export function sessionTitleOf(session: unknown): string | undefined {
-  const s = session as { title?: unknown, displayTitle?: unknown }
+  const s = session as { title?: unknown; displayTitle?: unknown }
   for (const value of [s.displayTitle, s.title]) {
     if (typeof value === 'string' && value !== '') return value
   }

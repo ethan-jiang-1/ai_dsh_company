@@ -597,11 +597,11 @@ describe('company client apply through the whole-client tier', () => {
         const hookProps = hooks === undefined
           ? {}
           : Object.fromEntries(
-              Object.entries(hooks).map(([name, src]) => [
-                `use${name.charAt(0).toUpperCase()}${name.slice(1)}`,
-                (selector: (value: unknown) => unknown) => selector(src.getSnapshot()),
-              ]),
-            )
+            Object.entries(hooks).map(([name, src]) => [
+              `use${name.charAt(0).toUpperCase()}${name.slice(1)}`,
+              (selector: (value: unknown) => unknown) => selector(src.getSnapshot()),
+            ]),
+          )
         const props = {
           ...target.owner,
           ...(selected !== undefined ? { matched: selected } : {}),

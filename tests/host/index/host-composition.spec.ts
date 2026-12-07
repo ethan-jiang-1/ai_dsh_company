@@ -61,7 +61,7 @@ function mount(): { ctx: Context; tools: Map<string, unknown>; commands: Map<str
   return { ctx, tools, commands, approval }
 }
 
-const wait = (): Promise<void> => new Promise(resolve => { setImmediate(resolve) })
+const wait = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve) })
 
 describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）', () => {
   it('全局注册面固定：四个工具 + 六个生产命令（/company-diagnostics 仅在显式 dev 标志开启时注册）', async () => {
@@ -207,7 +207,7 @@ describe('Host 真实组合：注册面、dispose 与无会话守卫（R3-11）'
 
 /** home 内全部文件（相对路径，POSIX 分隔）；用于数据面白名单。 */
 function walkFiles(root: string, dir: string = root): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     const rel = relative(root, path).split(sep).join('/')
     return entry.isDirectory() ? walkFiles(root, path) : [rel]

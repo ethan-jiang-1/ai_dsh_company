@@ -60,7 +60,7 @@ async function mount(element: ReturnType<typeof createElement>): Promise<HTMLEle
   document.body.append(host)
   mounted = createRoot(host)
   await act(async () => { mounted?.render(element) })
-  await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
   return host
 }
 
@@ -97,7 +97,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     expect(refreshBtn).toBeDefined()
     await act(async () => {
       refreshBtn!.click()
-      await new Promise(resolve => { setTimeout(resolve, 0) })
+      await new Promise((resolve) => { setTimeout(resolve, 0) })
     })
     expect(host.querySelector('h1, h2, h3, header')).toBeNull()
     expect(host.textContent).toContain('不可读')
@@ -378,7 +378,7 @@ describe('DeliverablesTab：截断 ≠ 形状不符', () => {
     expect(openMotion).toHaveBeenCalledWith('session-1', 'hover-motion')
   })
 
-// 负例留证 2026-11-28：DeliverablesView 仅 REQ 目标改搜索、非 REQ 焦目标被旧搜索词藏匿、缺 scrollIntoView 且切会话残留搜索（BUG-418）；全部修齐即绿。BUG-418
+  // 负例留证 2026-11-28：DeliverablesView 仅 REQ 目标改搜索、非 REQ 焦目标被旧搜索词藏匿、缺 scrollIntoView 且切会话残留搜索（BUG-418）；全部修齐即绿。BUG-418
   it('BUG-418：非 REQ 焦目标清空旧 searchQuery 并滚动高亮，切 sessionId 清空搜索与高亮', async () => {
     const catalog = {
       schema: 1 as const,

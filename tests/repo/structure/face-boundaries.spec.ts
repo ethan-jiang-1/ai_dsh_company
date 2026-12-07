@@ -50,7 +50,7 @@ function zoneOf(rel: string): string {
 }
 
 function walk(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = resolve(dir, entry.name)
     if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : walk(path)
     return /\.(mjs|ts)$/.test(entry.name) ? [path] : []
@@ -91,7 +91,7 @@ describe('面库依赖方向（归属不是目录位置，是 import 方向）',
   })
 
   it('五个 lib / support 面没有未证明的计算型 import（BUG-208）', () => {
-    const scanned = files.filter(file => {
+    const scanned = files.filter((file) => {
       const source = relative(ROOT, file).split(sep).join('/')
       return UNRESOLVED_FREE_ZONES.some(zone => source.startsWith(zone))
     })

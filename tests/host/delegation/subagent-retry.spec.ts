@@ -80,9 +80,9 @@ async function harness(options: HarnessOptions): Promise<Harness> {
   disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
 
   registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
-  await new Promise(resolve => { setImmediate(resolve) })
+  await new Promise((resolve) => { setImmediate(resolve) })
   emitAgentCreated(host, agentHarness.agent)
-  await new Promise(resolve => { setImmediate(resolve) })
+  await new Promise((resolve) => { setImmediate(resolve) })
   const tool = agentHarness.tools.get('subagent_retry') as Harness['tool']
   return { tool, calls, interrupts }
 }
@@ -267,9 +267,9 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
     const agentHarness = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
     disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
     registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
-    await new Promise(resolve => { setImmediate(resolve) })
+    await new Promise((resolve) => { setImmediate(resolve) })
     emitAgentCreated(host, agentHarness.agent)
-    await new Promise(resolve => { setImmediate(resolve) })
+    await new Promise((resolve) => { setImmediate(resolve) })
     const tool = agentHarness.tools.get('subagent_retry') as Harness['tool'] & {
       output?: { render?: (a: unknown, v: unknown) => unknown[] }
     }
@@ -324,9 +324,9 @@ describe('subagent_retry：取消收敛（BUG-053）', () => {
     const agentHarness = createRealAgentHarness({ preset: 'vp-eng', delegationDepth: 0 })
     disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
     registerSubagentRetry(host, { surface: SUBAGENT_RETRY_SURFACE })
-    await new Promise(resolve => { setImmediate(resolve) })
+    await new Promise((resolve) => { setImmediate(resolve) })
     emitAgentCreated(host, agentHarness.agent)
-    await new Promise(resolve => { setImmediate(resolve) })
+    await new Promise((resolve) => { setImmediate(resolve) })
     const tool = agentHarness.tools.get('subagent_retry') as Harness['tool']
     const res = await run({ tool, calls: [], interrupts: [] }, true)
     expect(calls).toBe(1)

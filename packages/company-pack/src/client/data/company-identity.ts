@@ -83,7 +83,7 @@ export function createCompanyIdentityStore(): CompanyIdentityStore {
     scoped.set(FALLBACK_IDENTITY, scope)
   }
   return {
-    get: (scope) => scoped.get(scope),
+    get: scope => scoped.get(scope),
     subscribe: listener => scoped.subscribe(listener),
     set,
     reset,

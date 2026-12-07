@@ -62,7 +62,7 @@ export function createCompanyDataPlane(
     leadOf,
     follow,
     cultivationFiles: makeCultivationFiles(scoped.remote, leadOf),
-    cultivationActions: (sessionId) => makeCultivationActions(
+    cultivationActions: sessionId => makeCultivationActions(
       scoped.remote.commands,
       sessionId,
       { language: options.language },

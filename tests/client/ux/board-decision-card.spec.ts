@@ -567,7 +567,7 @@ describe('V6.5 Slice 3 Gate A · BoardDecisionCard & conversation.composer prior
       for (const fn of listeners) fn()
     })
     let resolveAnswer!: () => void
-    const answer = vi.fn(async () => new Promise<void>(r => { resolveAnswer = r }))
+    const answer = vi.fn(async () => new Promise<void>((r) => { resolveAnswer = r }))
     const dismiss = vi.fn(async () => {})
     const pending: BoardDecisionPendingInteraction = {
       kind: 'question',

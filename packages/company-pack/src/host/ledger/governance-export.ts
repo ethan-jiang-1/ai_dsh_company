@@ -45,7 +45,7 @@ export interface GovernanceExportResult {
 export function swapDirWithBackup(
   staging: string,
   target: string,
-  deps: { readonly rename?: (from: string, to: string) => void, readonly rm?: (path: string, options?: { recursive?: boolean, force?: boolean }) => void } = {},
+  deps: { readonly rename?: (from: string, to: string) => void; readonly rm?: (path: string, options?: { recursive?: boolean; force?: boolean }) => void } = {},
 ): void {
   const rename = deps.rename ?? renameSync
   const rm = deps.rm ?? rmSync

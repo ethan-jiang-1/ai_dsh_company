@@ -335,7 +335,7 @@ export async function apply(ctx: Context, config: HostConfig = {}): Promise<void
     try {
       const observed = presentedFromEvent(event, targetWorkspace)
       if (observed.paths.size === 0 && observed.slugs.size === 0) return
-      void ledgerForWorkspace(targetWorkspace).then(async store => {
+      void ledgerForWorkspace(targetWorkspace).then(async (store) => {
         if (companyWriteBlockReason() !== null) return
         const recorded = await recordLedger(store, observed)
         if (recorded.ledger === undefined) {
@@ -460,7 +460,7 @@ function registerWorkspace(ctx: Context, workspace: string): Promise<void> | und
   }
   if (registry === undefined) return undefined
   return registry.create(workspace)
-    .then(registered => { ctx.logger?.info?.(`company-pack：workspace 已登记 ${registered.id} @ ${registered.path}`) })
+    .then((registered) => { ctx.logger?.info?.(`company-pack：workspace 已登记 ${registered.id} @ ${registered.path}`) })
     .catch((error: unknown) => { ctx.logger?.warn?.(`company-pack：workspace 登记失败（不影响启动）：${(error as Error).message}`) })
 }
 

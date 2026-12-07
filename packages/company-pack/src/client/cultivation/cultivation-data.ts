@@ -27,11 +27,11 @@ import { RUN_BUNDLE_PATHS } from '../../lib/shared/run-bundle-paths.ts'
 /** `workspaceFiles` remote 的最小结构面（本地声明——照 RoleBadge 惯例不为此引包）。 */
 export interface WorkspaceFilesFace {
   list(sessionId: SessionId, path: string, signal: AbortSignal): Promise<
-    | { readonly ok: true, readonly value: { readonly entries: readonly { readonly type: string, readonly name: string }[] } }
+    | { readonly ok: true; readonly value: { readonly entries: readonly { readonly type: string; readonly name: string }[] } }
     | { readonly ok: false }
   >
   read(sessionId: SessionId, path: string, options: { readonly limit: number }, signal: AbortSignal): Promise<
-    | { readonly ok: true, readonly value: { readonly text: string, readonly eof?: boolean } }
+    | { readonly ok: true; readonly value: { readonly text: string; readonly eof?: boolean } }
     | { readonly ok: false }
   >
 }
@@ -43,16 +43,16 @@ export interface RemoteNamespaceFace {
 
 /** 读一个工作区文本的结果：内容 + 是否读到末尾 + 失败原因（BUG-298 的读面契约）。 */
 export type WorkspaceTextRead =
-  | { readonly ok: true, readonly text: string, readonly eof: boolean }
-  | { readonly ok: false, readonly reason: string }
+  | { readonly ok: true; readonly text: string; readonly eof: boolean }
+  | { readonly ok: false; readonly reason: string }
 
 /**
  * 列目录的结果：**成功空清单与失败必须可区分**（F2 可诊断失败，BUG-291）。
  * 只给 `string[] | null` 时，「这个盘确实没有记录」和「读不到」在 UI 上不可分——正是上一轮误判的根源。
  */
 export type DirListing =
-  | { readonly ok: true, readonly names: readonly string[] }
-  | { readonly ok: false, readonly reason: CultivationReadReason }
+  | { readonly ok: true; readonly names: readonly string[] }
+  | { readonly ok: false; readonly reason: CultivationReadReason }
 
 /** 培养面板要读的四件：journal 清单/首段 + 记录清单/全文（全部失败给 null，见头注）。 */
 export interface CultivationFiles {

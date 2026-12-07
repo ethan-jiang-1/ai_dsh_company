@@ -140,11 +140,11 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
       },
     }
     const workspacesState = { archivedSessionIds: [archivedCfoId] as readonly SessionId[] }
-    const useSessions = <S,>(sel: (state: typeof sessionsState) => S): S => sel(sessionsState)
-    const useWorkspaces = <S,>(sel: (state: typeof workspacesState) => S): S => sel(workspacesState)
-    const useProjection = <S,>(_sid: SessionId, _key: string, sel: (v: unknown) => S): S => sel(undefined)
+    const useSessions = <S>(sel: (state: typeof sessionsState) => S): S => sel(sessionsState)
+    const useWorkspaces = <S>(sel: (state: typeof workspacesState) => S): S => sel(workspacesState)
+    const useProjection = <S>(_sid: SessionId, _key: string, sel: (v: unknown) => S): S => sel(undefined)
     const attentionItems = [{ jumpTo: archivedCfoId, kind: 'approval' as const, label: 'Ghost Approval' }]
-    const useAttentionItems = <S,>(sel: (items: typeof attentionItems) => S): S => sel(attentionItems)
+    const useAttentionItems = <S>(sel: (items: typeof attentionItems) => S): S => sel(attentionItems)
 
     // Consumer 1: SessionRowPulseHover MUST return null for archived session, and render for active CEO session
     const archivedHoverHost = await mountIntoBody(createElement(SessionRowPulseHover as ComponentType<Record<string, unknown>>, {
@@ -353,7 +353,7 @@ describe('DSH-native cross-surface slot interactions & invariants', () => {
     const pendingApproval = onApproval.call(
       'owner-ceo',
       { id: 'apr-1', toolName: 'request_signoff', reason: 'Need executive signoff' } as never,
-      () => new Promise<string>(resolve => { resolveApproval = resolve }),
+      () => new Promise<string>((resolve) => { resolveApproval = resolve }),
     )
     let rejectQuestion!: (e: Error) => void
     const pendingQuestion = onQuestion.call(

@@ -23,7 +23,7 @@ export function blockedCompanyTextPair(
   actionZh: string,
   actionEn: string,
   reasonEn?: string,
-): { readonly zh: string, readonly en: string } {
+): { readonly zh: string; readonly en: string } {
   const cleanEn = reasonEn?.trim()
   const cleanZh = reason?.trim()
   const whyEn = cleanEn !== undefined && cleanEn !== ''

@@ -99,7 +99,7 @@ describe('客户端错误环（R3-03）', () => {
 
   it('reporter 收到条目且 token 已脱敏；reporter 抛错不影响环', () => {
     const seen: Array<{ message: string; href?: string }> = []
-    const ring = createErrorRing(10, entry => { seen.push(entry) })
+    const ring = createErrorRing(10, (entry) => { seen.push(entry) })
     const { target, emit } = fakeTarget()
     const uninstall = installErrorCapture(target, ring)
     emit('error', { error: new Error('boom https://example.invalid/?token=SECRET') })
@@ -150,7 +150,7 @@ describe('客户端错误环（R3-03）', () => {
     const second = fakeTarget()
     ;(second.target as unknown as { sessionStorage: typeof storage }).sessionStorage = storage
     const seen: string[] = []
-    const uninstallSecond = installErrorCapture(second.target, undefined, entry => { seen.push(entry.message) })
+    const uninstallSecond = installErrorCapture(second.target, undefined, (entry) => { seen.push(entry.message) })
     const secondRing = (second.target as unknown as Record<string, unknown>)[ERROR_RING_KEY] as ErrorRing
     expect(secondRing.list().map(entry => entry.message)).toEqual(['Error: persist me'])
     expect(seen).toEqual([])

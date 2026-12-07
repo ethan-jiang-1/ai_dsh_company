@@ -49,8 +49,8 @@ describe('tests/README 导航骨架', () => {
   it('tests/README 相对链接全部可解析', () => {
     const text = read('tests/README.md')
     const links = [...text.matchAll(/\]\(([^)#\s]+?)(?:#[^)]*)?\)/g)]
-      .map((m) => m[1]!)
-      .filter((target) => !/^https?:/.test(target))
+      .map(m => m[1]!)
+      .filter(target => !/^https?:/.test(target))
     expect(links.length).toBeGreaterThan(4)
     for (const link of links) {
       expect(
@@ -69,7 +69,7 @@ describe('AGENTS 命令表路径', () => {
     for (const match of block.matchAll(/tests\/(?:\{[^}\n]+\}|[A-Za-z0-9._-]+)/g)) {
       const raw = match[0]
       const names = raw.startsWith('tests/{')
-        ? raw.slice('tests/{'.length, -1).split(',').map((name) => name.trim()).filter(Boolean)
+        ? raw.slice('tests/{'.length, -1).split(',').map(name => name.trim()).filter(Boolean)
         : [raw.slice('tests/'.length)]
       for (const name of names) tokens.add(`tests/${name}`)
     }

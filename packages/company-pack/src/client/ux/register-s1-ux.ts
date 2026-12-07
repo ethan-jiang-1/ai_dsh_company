@@ -263,7 +263,7 @@ export function registerWaveS1Ux(ctx: ClientContext, deps: WaveS1Deps): void {
 
     // BUG-554：空白会话不渲染消息时间线，Host 已执行的斜杠命令没有任何回执；
     // 订阅上游 command/executed，在空白公司会话里用全局 Toast 明示结果/错误。
-    interface CommandExecutedResultLike { readonly kind?: string, readonly text?: string }
+    interface CommandExecutedResultLike { readonly kind?: string; readonly text?: string }
     const eventBus = scoped.events as {
       readonly on: (name: string, listener: (...args: readonly unknown[]) => void) => () => void
     }

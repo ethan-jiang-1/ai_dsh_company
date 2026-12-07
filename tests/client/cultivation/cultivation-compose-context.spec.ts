@@ -22,7 +22,7 @@ import type {
 const CULTIVATION_COPY = cultivationCopyFor('zh')
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const mounted: { root: Root, container: HTMLElement }[] = []
+const mounted: { root: Root; container: HTMLElement }[] = []
 afterEach(() => {
   for (const entry of mounted.splice(0)) {
     act(() => { entry.root.unmount() })
@@ -52,7 +52,7 @@ function stubSources(over: Partial<CultivationContextSources> = {}): Cultivation
   }
 }
 
-function stubActions(answer: ActionOutcome = { ok: true, text: '已提交培养记录 20261023-140200-abcd（纠正，待你采纳）。培养页可查收件箱。' }): { actions: CultivationActions, lines: string[] } {
+function stubActions(answer: ActionOutcome = { ok: true, text: '已提交培养记录 20261023-140200-abcd（纠正，待你采纳）。培养页可查收件箱。' }): { actions: CultivationActions; lines: string[] } {
   const lines: string[] = []
   return {
     lines,
@@ -534,7 +534,7 @@ describe('跨会话/视角切换的表单隔离（BUG-350）', () => {
     })
 
     const outcomes: Array<Record<string, unknown>> = []
-    intentStore.subscribeOutcome?.(o => { outcomes.push(o as Record<string, unknown>) })
+    intentStore.subscribeOutcome?.((o) => { outcomes.push(o as Record<string, unknown>) })
 
     await act(async () => {
       intentStore.publish({

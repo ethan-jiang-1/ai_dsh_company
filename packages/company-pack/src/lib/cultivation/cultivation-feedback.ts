@@ -23,7 +23,7 @@ export type FeedbackEventLike =
  * wire 载荷的已验形状（isItemShape 收窄后的视图）：note 保持 unknown——消费侧再单独窄化
  * （typeof === 'string'），不把「校验过三字段」偷换 成「note 也验过」。
  */
-type ItemShape = { readonly messageId: string, readonly rating: 'positive' | 'negative', readonly updatedAt: number, readonly note?: unknown }
+type ItemShape = { readonly messageId: string; readonly rating: 'positive' | 'negative'; readonly updatedAt: number; readonly note?: unknown }
 
 const isItemShape = (value: unknown): value is ItemShape => {
   if (value === null || typeof value !== 'object') return false

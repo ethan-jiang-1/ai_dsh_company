@@ -38,7 +38,7 @@ export interface CultivationViewInjected {
   readonly sessions: ISessions
   readonly roleSource: RoleBadgeInjected['roleSource']
   readonly contextSources?: ((sessionId: SessionId) => CultivationContextSources) | undefined
-  readonly openContext?: ((sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false, readonly problem: string }>) | undefined
+  readonly openContext?: ((sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>) | undefined
   /** 打开无对话的公司总览（右栏看板/依赖/在场/交付）。 */
   readonly openCompanyOverview: () => void
   /** 打开全局总部里的培养工坊（原生内嵌对话）。 */
@@ -72,7 +72,7 @@ const CHAT_HEIGHT_DEFAULT = 260
  * @param desiredChat - 用户拖出来的右栏期望宽度。
  * @returns 是否堆叠 + 右栏实际宽度。
  */
-export function splitLayout(available: number, desiredChat: number): { readonly stacked: boolean, readonly chat: number } {
+export function splitLayout(available: number, desiredChat: number): { readonly stacked: boolean; readonly chat: number } {
   if (!Number.isFinite(available) || available <= 0) return { stacked: false, chat: clampChatWidth(desiredChat) }
   if (available < BOARD_MIN + CHAT_MIN + SPLIT_GAP) return { stacked: true, chat: available }
   const room = available - BOARD_MIN - SPLIT_GAP

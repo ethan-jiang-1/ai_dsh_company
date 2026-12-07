@@ -112,7 +112,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
             throw new Error('follow disconnected')
           },
         })))
-        await new Promise(resolve => { setTimeout(resolve, 10) })
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
       })
       const rowWraps = [...host.querySelectorAll('[role="listitem"]')]
       expect(rowWraps).toHaveLength(5)
@@ -172,14 +172,14 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
           useSessions: (selector: (state: unknown) => unknown) => selector(populatedState),
           follow: failingFollow('board stream down'),
         })))
-        await new Promise(resolve => { setTimeout(resolve, 10) })
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
       })
       await act(async () => {
         root.render(createElement(TasksTab as never, props({
           useSessions: (selector: (state: unknown) => unknown) => selector(populatedState),
           follow: failingFollow('tasks stream down'),
         })))
-        await new Promise(resolve => { setTimeout(resolve, 10) })
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
       })
       await act(async () => {
         root.render(createElement(DagTab as never, props({
@@ -224,7 +224,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
           },
           follow: failingFollow('dag stream down'),
         })))
-        await new Promise(resolve => { setTimeout(resolve, 10) })
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
       })
       // Click DelegationFlowPanel child node & DagPanel task nodes (teammate, subagentCatalog child, and unknown assignee)
       const flowChild = host.querySelector('li[data-clickable="true"]') as HTMLLIElement | null
@@ -346,7 +346,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
         },
       } as TasksSessionsState['byId'],
     }
-    const useSessions: Parameters<typeof TasksAction>[0]['useSessions'] = (selector) => selector(byIdState as TasksSessionsState)
+    const useSessions: Parameters<typeof TasksAction>[0]['useSessions'] = selector => selector(byIdState as TasksSessionsState)
     const html = renderToStaticMarkup(createElement(TasksAction, props({
       sessionId: 'lead-byid',
       openTasks: () => {},
@@ -412,7 +412,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
     try {
       await act(async () => {
         root.render(createElement(DagTab, props({ useSessions, openMemberAside })))
-        await new Promise(resolve => { setTimeout(resolve, 10) })
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
       })
       const extTask = host.querySelector('[data-task-id="t-ext"]') as HTMLElement | null
       expect(extTask).not.toBeNull()
@@ -438,7 +438,7 @@ describe('公司页签体静态渲染（R5-06/D5）', () => {
       const openMember = vi.fn(async (sid: string, member: unknown) => { openMemberCalls.push({ sid, member }) })
       await act(async () => {
         root.render(createElement(PresenceTab, props({ useSessions, openMemberAside, openMember })))
-        await new Promise(resolve => { setTimeout(resolve, 10) })
+        await new Promise((resolve) => { setTimeout(resolve, 10) })
       })
       expect(host.querySelector('[data-presence-aside="ext-vpeng"]')).toBeNull()
       // 盲审补强：external 队友主行按钮亦必须禁用，不触发 openMember

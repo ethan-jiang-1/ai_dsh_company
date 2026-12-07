@@ -21,7 +21,7 @@ import { splitSourcePathAndNote } from './CultivationInbox.tsx'
 import type { CultivationBoardState } from './use-cultivation-board.tsx'
 
 /** 验证态 → Tag（V8：未验证 ≠ 已掌握）。 */
-function verificationTag(record: CultivationRecord, copy: CultivationCopyTable): { readonly tone: 'success' | 'warning' | 'outline', readonly text: string } {
+function verificationTag(record: CultivationRecord, copy: CultivationCopyTable): { readonly tone: 'success' | 'warning' | 'outline'; readonly text: string } {
   if (record.verification === 'pass') return { tone: 'success', text: copy.adoptedVerified }
   if (record.verification === 'fail') return { tone: 'warning', text: copy.adoptedVerificationFailed }
   return { tone: 'outline', text: copy.adoptedUnverified }
@@ -166,21 +166,21 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
     : (inbox.adoptedForViewer.find(r => (r.methodSlug ?? r.id) === revokingSlug) ?? null)
   const revokeOutcome = revokingRecord === null ? undefined : outcomeOf(revokingRecord.id)
   return (
-      <div className="wk-activity-block" aria-label={CULTIVATION_COPY.adoptedAria}>
-        <strong>{CULTIVATION_COPY.adoptedTitle}</strong>
-        {records === null
-          ? (recordsProblem === null
-              ? <div className="wk-meta">{CULTIVATION_COPY.adoptedLoading}</div>
-              : (
-                <div className="wk-meta" role="status">
-                  {CULTIVATION_COPY.adoptedUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}
-                </div>
-              ))
-          : inbox.adoptedForViewer.length === 0
-            ? <div className="wk-meta">{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
-            : (
+    <div className="wk-activity-block" aria-label={CULTIVATION_COPY.adoptedAria}>
+      <strong>{CULTIVATION_COPY.adoptedTitle}</strong>
+      {records === null
+        ? (recordsProblem === null
+          ? <div className="wk-meta">{CULTIVATION_COPY.adoptedLoading}</div>
+          : (
+            <div className="wk-meta" role="status">
+              {CULTIVATION_COPY.adoptedUnread(recordsProblem.path, formatCultivationReadReason(recordsProblem.reason, lang))}
+            </div>
+          ))
+        : inbox.adoptedForViewer.length === 0
+          ? <div className="wk-meta">{readOnlyRole ? CULTIVATION_COPY.adoptedEmptyReadOnly : CULTIVATION_COPY.adoptedEmpty}</div>
+          : (
             <div role="list" aria-label={CULTIVATION_COPY.adoptedAria} className="wk-list wk-cultivation-list">
-              {capList('adopted', inbox.adoptedForViewer).map(record => {
+              {capList('adopted', inbox.adoptedForViewer).map((record) => {
                 const slug = record.methodSlug ?? record.id
                 const outcome = outcomeOf(record.id)
                 const revoked = record.revokedAt !== undefined
@@ -209,15 +209,15 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                         : record.source !== ''
                           ? (record.source.includes('/') || record.source.includes('\\')
                             ? (() => {
-                                const { path, note } = splitSourcePathAndNote(record.source)
-                                return (
-                                  <span className="wk-meta wk-cultivation-source">
-                                    <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
-                                    <PathLabel path={path} />
-                                    {note !== null && <span className="wk-cultivation-source-note">{note}</span>}
-                                  </span>
-                                )
-                              })()
+                              const { path, note } = splitSourcePathAndNote(record.source)
+                              return (
+                                <span className="wk-meta wk-cultivation-source">
+                                  <span>{CULTIVATION_COPY.adoptedSourcePrefix}</span>
+                                  <PathLabel path={path} />
+                                  {note !== null && <span className="wk-cultivation-source-note">{note}</span>}
+                                </span>
+                              )
+                            })()
                             : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceRecorded(record.source)}</span>)
                           : <span className="wk-meta">{CULTIVATION_COPY.adoptedSourceMissing}</span>}
                     {stampOf(record.id) !== null && <span className="wk-meta">{CULTIVATION_COPY.adoptedRaisedAt(String(stampOf(record.id)))}</span>}
@@ -278,8 +278,8 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
                                   disabled={pendingIds.has(record.id)}
                                   value={verificationEvidence}
                                   placeholder={CULTIVATION_COPY.verificationEvidencePlaceholder}
-                                  onChange={event => { setVerificationEvidence(event.target.value); setVerificationProblem(null) }}
-                                  onKeyDown={event => {
+                                  onChange={(event) => { setVerificationEvidence(event.target.value); setVerificationProblem(null) }}
+                                  onKeyDown={(event) => {
                                     if (event.key === 'Escape' && !pendingIds.has(record.id)) {
                                       event.preventDefault()
                                       setVerifyingId(null)
@@ -330,40 +330,40 @@ export function CultivationAdopted({ board, records, recordsProblem = null, role
               })}
             </div>
           )}
-            {capControl('adopted', inbox.adoptedForViewer.length)}
-        {revokingRecord !== null && revokingSlug !== null && (
-          <Modal
-            open
-            onClose={() => { if (!pendingIds.has(revokingRecord.id)) setRevokingSlug(null) }}
-            title={CULTIVATION_COPY.revokeModalTitle}
-            closeLabel={CULTIVATION_COPY.cancel}
-            footer={(
-              <>
-                <Button
-                  variant="outline"
-                  disabled={pendingIds.has(revokingRecord.id)}
-                  onClick={() => { setRevokingSlug(null) }}
-                >
-                  {CULTIVATION_COPY.cancel}
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={pendingIds.has(revokingRecord.id)}
-                  onClick={() => { void run(revokingRecord.id, revokeLine(revokingSlug), () => { setRevokingSlug(null) }) }}
-                >
-                  {pendingIds.has(revokingRecord.id) ? CULTIVATION_COPY.running : CULTIVATION_COPY.revokeConfirm}
-                </Button>
-              </>
-            )}
-          >
-            <div className="wk-meta wk-cultivation-consequence">{CULTIVATION_COPY.revokeConsequence}</div>
-            <div className="wk-meta">{revokingSlug}</div>
-            {revokeOutcome !== undefined && !revokeOutcome.ok && (
-              <div role="alert" className="wk-meta wk-cultivation-problem">{revokeOutcome.text}</div>
-            )}
-          </Modal>
-        )}
-      </div>
+      {capControl('adopted', inbox.adoptedForViewer.length)}
+      {revokingRecord !== null && revokingSlug !== null && (
+        <Modal
+          open
+          onClose={() => { if (!pendingIds.has(revokingRecord.id)) setRevokingSlug(null) }}
+          title={CULTIVATION_COPY.revokeModalTitle}
+          closeLabel={CULTIVATION_COPY.cancel}
+          footer={(
+            <>
+              <Button
+                variant="outline"
+                disabled={pendingIds.has(revokingRecord.id)}
+                onClick={() => { setRevokingSlug(null) }}
+              >
+                {CULTIVATION_COPY.cancel}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={pendingIds.has(revokingRecord.id)}
+                onClick={() => { void run(revokingRecord.id, revokeLine(revokingSlug), () => { setRevokingSlug(null) }) }}
+              >
+                {pendingIds.has(revokingRecord.id) ? CULTIVATION_COPY.running : CULTIVATION_COPY.revokeConfirm}
+              </Button>
+            </>
+          )}
+        >
+          <div className="wk-meta wk-cultivation-consequence">{CULTIVATION_COPY.revokeConsequence}</div>
+          <div className="wk-meta">{revokingSlug}</div>
+          {revokeOutcome !== undefined && !revokeOutcome.ok && (
+            <div role="alert" className="wk-meta wk-cultivation-problem">{revokeOutcome.text}</div>
+          )}
+        </Modal>
+      )}
+    </div>
   )
 }
 
@@ -381,37 +381,37 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
   const collapsible = defaultCollapsed && !hasUnreachable
   const open = !collapsible || expanded
   return (
-      <div className="wk-activity-block" aria-label={CULTIVATION_COPY.journalAria}>
-        <div className="wk-cultivation-journal-head">
-          <strong>{CULTIVATION_COPY.journalTitle}</strong>
-          {collapsible ? (
-            <span className="wk-cultivation-journal-controls">
-              {rows === null
-                ? <span className="wk-meta">{CULTIVATION_COPY.journalLoading}</span>
-                : pendingTotal > 0
-                  ? <Tag tone={hasHighPending ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
-                  : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
-              <Button
-                size="sm"
-                variant="ghost"
-                data-journal-toggle=""
-                aria-expanded={open}
-                onClick={() => { setExpanded(prev => !prev) }}
-              >
-                {open ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
-              </Button>
-            </span>
-          ) : null}
-        </div>
-        {open ? (
-          <>
+    <div className="wk-activity-block" aria-label={CULTIVATION_COPY.journalAria}>
+      <div className="wk-cultivation-journal-head">
+        <strong>{CULTIVATION_COPY.journalTitle}</strong>
+        {collapsible ? (
+          <span className="wk-cultivation-journal-controls">
             {rows === null
-              ? <div className="wk-meta">{CULTIVATION_COPY.journalLoading}</div>
-              : (
-                <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className="wk-list wk-cultivation-list">
-                  {rows.map(row => {
-                    const displayRole = roleLabel === undefined ? row.label : roleLabel(row.role)
-                    return (
+              ? <span className="wk-meta">{CULTIVATION_COPY.journalLoading}</span>
+              : pendingTotal > 0
+                ? <Tag tone={hasHighPending ? 'warning' : 'info'}>{CULTIVATION_COPY.journalPending(pendingTotal)}</Tag>
+                : <Tag tone="outline">{CULTIVATION_COPY.journalNone}</Tag>}
+            <Button
+              size="sm"
+              variant="ghost"
+              data-journal-toggle=""
+              aria-expanded={open}
+              onClick={() => { setExpanded(prev => !prev) }}
+            >
+              {open ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
+            </Button>
+          </span>
+        ) : null}
+      </div>
+      {open ? (
+        <>
+          {rows === null
+            ? <div className="wk-meta">{CULTIVATION_COPY.journalLoading}</div>
+            : (
+              <div role="list" aria-label={CULTIVATION_COPY.journalListAria} className="wk-list wk-cultivation-list">
+                {rows.map((row) => {
+                  const displayRole = roleLabel === undefined ? row.label : roleLabel(row.role)
+                  return (
                     <div key={row.role} role="listitem" className="wk-row" aria-label={CULTIVATION_COPY.journalRowAria(displayRole, row.count)}>
                       <span className="wk-row-name">
                         {displayRole}
@@ -430,29 +430,29 @@ export function CultivationJournal({ rows, roleLabel, defaultCollapsed = false }
                         {row.reach === 'ok' && row.count > row.entries.length ? CULTIVATION_COPY.journalMore(row.count) : ''}
                       </span>
                     </div>
-                    )
-                  })}
-                </div>
-              )}
-            <div className="wk-meta">
-              {CULTIVATION_COPY.journalNote}
-            </div>
-          </>
-        ) : null}
-      </div>
+                  )
+                })}
+              </div>
+            )}
+          <div className="wk-meta">
+            {CULTIVATION_COPY.journalNote}
+          </div>
+        </>
+      ) : null}
+    </div>
   )
 }
 
 export function CultivationFeedback({ feedback, reachable }: { readonly feedback: readonly FeedbackItem[] | null; readonly reachable: boolean }) {
   const CULTIVATION_COPY = cultivationCopyFor(useCultivationLanguage())
   return (
-      <div className="wk-activity-block" aria-label={CULTIVATION_COPY.feedbackAria}>
-        <strong>{CULTIVATION_COPY.feedbackTitle}</strong>
-        {!reachable
-          ? <div className="wk-meta">{CULTIVATION_COPY.feedbackUnreachable}</div>
-          : feedback === null
-            ? <div className="wk-meta">{CULTIVATION_COPY.feedbackLoading}</div>
-            : feedback.length === 0
+    <div className="wk-activity-block" aria-label={CULTIVATION_COPY.feedbackAria}>
+      <strong>{CULTIVATION_COPY.feedbackTitle}</strong>
+      {!reachable
+        ? <div className="wk-meta">{CULTIVATION_COPY.feedbackUnreachable}</div>
+        : feedback === null
+          ? <div className="wk-meta">{CULTIVATION_COPY.feedbackLoading}</div>
+          : feedback.length === 0
             ? <div className="wk-meta">{CULTIVATION_COPY.feedbackEmpty}</div>
             : (
               <div role="list" aria-label={CULTIVATION_COPY.feedbackListAria} className="wk-list wk-cultivation-list">
@@ -466,6 +466,6 @@ export function CultivationFeedback({ feedback, reachable }: { readonly feedback
                 ))}
               </div>
             )}
-      </div>
+    </div>
   )
 }

@@ -181,7 +181,7 @@ describe('installSidebarTreeKeyboard（BUG-570）', () => {
     // 用户通过其它路径激活 s2（焦点仍在树外），aria-selected 落在 s2 上
     s2.setAttribute('aria-selected', 'true')
     await Promise.resolve()
-    await new Promise(resolve => { window.setTimeout(resolve, 0) })
+    await new Promise((resolve) => { window.setTimeout(resolve, 0) })
     expect([ws.tabIndex, s1.tabIndex, s2.tabIndex]).toEqual([-1, -1, 0])
 
     // 焦点在树内用方向键移到 s1 时不被 aria-selected 抢走

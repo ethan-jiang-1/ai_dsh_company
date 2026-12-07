@@ -100,7 +100,7 @@ export function formatDeliveryProblems(
   problems: readonly DeliveryProblem[],
   tr: (zh: string, en: string) => string = zh => zh,
 ): string[] {
-  return problems.map(problem => {
+  return problems.map((problem) => {
     if (problem.code === 'bad-file') {
       return tr(`${problem.key}.file 不是 drafts/<name>.md：${problem.value}`, `${problem.key}.file is not drafts/<name>.md: ${problem.value}`)
     }
@@ -128,7 +128,7 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
       'Delivery mode document check: productized has no requirement; project-services / managed-service check documents and sections against their rules (operator command)',
     ),
     input: { hint: tr('check <deliverables 目录名>', 'check <deliverables-directory>') },
-    handler: async ({ rawInput, agent }: { readonly rawInput: string, readonly agent?: CommandAgent }) => {
+    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
       const workspace = commandWorkspace(options.workspace, agent)
       if (workspace === '') {
         return {
@@ -169,7 +169,7 @@ export function registerDeliveryCommand(ctx: Context, options: DeliveryCommandOp
       if (!loaded.ok) return { kind: 'error' as const, text: loaded.message }
       const checked = validateDeliveryRules(
         loaded.rules,
-        rel => {
+        (rel) => {
           const read = readFileInsideState(companyRoot, join(root, rel))
           if (read.kind === 'text') return { kind: 'text', text: read.text }
           if (read.kind === 'unsafe') return { kind: 'unsafe', reason: tr(read.reasonZh, read.reasonEn) }

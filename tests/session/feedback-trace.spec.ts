@@ -68,7 +68,7 @@ describe('Eval Wave 3 Slice 3A: DSH feedback trace extraction & fail-closed sani
   it('scrubs dirty trace secrets, auth headers, token URLs, absolute paths, and emails fail-closed', () => {
     const dirtyPrompt = [
       `Inspect ${SYNTH_HOME} and ${SYNTH_LINUX}`,
-      `url=http://127.0.0.1:4123/?token=secretTokenValue99&mode=view`,
+      'url=http://127.0.0.1:4123/?token=secretTokenValue99&mode=view',
       `key=${SYNTH_KEY} auth=${SYNTH_BEARER}`,
       `contact ${SYNTH_EMAIL} tmp=/private/var/folders/xx/abc/T/run`,
     ].join(' | ')

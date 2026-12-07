@@ -31,8 +31,8 @@ afterEach(async () => {
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 
-const MRD = `---\nlayer: MRD\ndefinition: json-ledger\n---\n\n\`\`\`json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","recommendation":"go"}]}}\n\`\`\`\n`
-const STRS = `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-001 涉众诉求\n\n- status: 草案\n- traces: [MR-001]\n`
+const MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","recommendation":"go"}]}}\n```\n'
+const STRS = '---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-001 涉众诉求\n\n- status: 草案\n- traces: [MR-001]\n'
 const PRD = `---
 layer: PRD
 definition: headings
@@ -68,7 +68,7 @@ const META_DELIVERY = `${META}deliveryMode: project-services\n`
 const META_MANAGED = `${META}deliveryMode: managed-service\n`
 const META_LEGACY = 'slug: old-demo\nkickoff: 2026-01-01\n'
 
-type Definition = { name: string; handler: (input: { readonly rawInput: string, readonly agent?: { session?: { header?: { cwd?: string } } } }) => Promise<{ readonly kind: string, readonly text: string }> }
+type Definition = { name: string; handler: (input: { readonly rawInput: string; readonly agent?: { session?: { header?: { cwd?: string } } } }) => Promise<{ readonly kind: string; readonly text: string }> }
 
 function mount(workspace = '/w', options: Record<string, unknown> = {}): Definition {
   let definition: Definition | undefined
@@ -517,7 +517,7 @@ describe('meta 字段结构感知与列表口径（BUG-374/375）', () => {
 
   // 负例留证 2026-11-28：req-command.ts no-go 豁免说明仅拼英文 '; no-go exempted' ⇒ zh 断言红；按 tr(...) 中英分流后绿。BUG-420
   it('BUG-420：no-go 豁免说明在 zh/en 回执中分别按当前语言格式输出', async () => {
-    const mrdNoGo = `---\nlayer: MRD\ndefinition: json-ledger\n---\n\n\`\`\`json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"Go","recommendation":"go"},{"id":"MR-002","title":"Skip","recommendation":"no-go"}]}}\n\`\`\`\n`
+    const mrdNoGo = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"Go","recommendation":"go"},{"id":"MR-002","title":"Skip","recommendation":"no-go"}]}}\n```\n'
     const { workspace, dir, cleanup } = fixture(['strs.md', 'prd.md'], META)
     writeFileSync(join(dir, 'mrd.md'), mrdNoGo)
     try {

@@ -209,15 +209,15 @@ interface Reader {
 }
 
 const READERS: readonly Reader[] = [
-  { id: 'company.fileProblem', run: (world) => companyFileProblem(world.ws, TARGET) },
-  { id: 'company.fileProblemAt', run: (world) => companyFileProblemAt(join(world.ws, '.dsh-company'), TARGET) },
+  { id: 'company.fileProblem', run: world => companyFileProblem(world.ws, TARGET) },
+  { id: 'company.fileProblemAt', run: world => companyFileProblemAt(join(world.ws, '.dsh-company'), TARGET) },
   {
     id: 'safe.plainFileProblem',
-    run: (world) => plainFileProblem(join(world.ws, '.dsh-company'), join(world.ws, '.dsh-company', TARGET)),
+    run: world => plainFileProblem(join(world.ws, '.dsh-company'), join(world.ws, '.dsh-company', TARGET)),
   },
-  { id: 'company.readText', run: (world) => readCompanyText(world.ws, TARGET) },
-  { id: 'company.readFile', run: (world) => readCompanyFile(world.ws, TARGET) },
-  { id: 'company.readFileAt', run: (world) => readCompanyFileAt(join(world.ws, '.dsh-company'), TARGET) },
+  { id: 'company.readText', run: world => readCompanyText(world.ws, TARGET) },
+  { id: 'company.readFile', run: world => readCompanyFile(world.ws, TARGET) },
+  { id: 'company.readFileAt', run: world => readCompanyFileAt(join(world.ws, '.dsh-company'), TARGET) },
 ]
 
 /** 归一：ok / not-ok。`readCompanyText` 的 undefined 与 `readCompanyFileAt` 的 missing/unsafe 都是声明过的「更粗」视图。 */

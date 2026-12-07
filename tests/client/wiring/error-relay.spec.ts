@@ -26,7 +26,7 @@ function harness(options: { intervalMs?: number; maxPending?: number } = {}) {
     send: (_sessionId, item) => { sent.push({ sessionId: _sessionId, entry: item }) },
     now: () => now,
     schedule: (fn, ms) => { const timer = { fn, at: now + ms }; timers.push(timer); return timer },
-    cancel: handle => { const index = timers.indexOf(handle as { fn: () => void; at: number }); if (index >= 0) timers.splice(index, 1) },
+    cancel: (handle) => { const index = timers.indexOf(handle as { fn: () => void; at: number }); if (index >= 0) timers.splice(index, 1) },
     onSendError: error => errors.push(error),
     ...options,
   })
@@ -126,7 +126,7 @@ describe('createErrorRelay（客户端错误上报）', () => {
       },
       now: () => now,
       schedule: (fn, ms) => { const t = { fn, at: now + ms }; timers.push(t); return t },
-      cancel: h => { const i = timers.indexOf(h as { fn: () => void; at: number }); if (i >= 0) timers.splice(i, 1) },
+      cancel: (h) => { const i = timers.indexOf(h as { fn: () => void; at: number }); if (i >= 0) timers.splice(i, 1) },
       onSendError: err => errs.push(err),
     })
 
@@ -156,7 +156,7 @@ describe('createErrorRelay（客户端错误上报）', () => {
       },
       now: () => now,
       schedule: (fn, ms) => { const t = { fn, at: now + ms }; timers.push(t); return t },
-      cancel: h => { const i = timers.indexOf(h as { fn: () => void; at: number }); if (i >= 0) timers.splice(i, 1) },
+      cancel: (h) => { const i = timers.indexOf(h as { fn: () => void; at: number }); if (i >= 0) timers.splice(i, 1) },
       onSendError: err => errs.push(err),
     })
 

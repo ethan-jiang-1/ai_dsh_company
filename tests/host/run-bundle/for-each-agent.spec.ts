@@ -18,7 +18,7 @@ import {
   type RealAgentHarness,
 } from '../../support/cordis-agent-harness.ts'
 
-const wait = (): Promise<void> => new Promise(resolve => { setImmediate(resolve) })
+const wait = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve) })
 
 describe('injectEachAgent · 双 owner 生命周期与边界分支', () => {
   it('(HMR safety) agent/disposed 与 plugin dispose 任一先触发均幂等摘除注册，且邻居 built-in 贡献仍在', async () => {

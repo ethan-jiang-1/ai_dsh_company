@@ -85,7 +85,7 @@ function harness(options: HarnessOptions): Harness {
     warnings,
     fire: async () => {
       emitAgentCreated(host, agentHarness.agent)
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       for (const s of agentHarness.sections.values()) {
         const rendered = typeof s.text === 'function' ? s.text({ agent: agentHarness.agent, scope: agentHarness.agent.ctx }) : s.text
         if (rendered === '') continue
@@ -281,7 +281,7 @@ describe('registerDelegationContracts', () => {
       registerDelegationContracts(host, dir)
       emitAgentCreated(host, throwingAgent.agent)
       emitAgentCreated(host, noToolsAgent.agent)
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       expect([...throwingAgent.sections.keys()]).toContain(DELEGATION_HEADER_SECTION)
       expect(supportSeatNote(undefined)).toContain('support capability seat, not a company role')
 
@@ -298,7 +298,7 @@ describe('registerDelegationContracts', () => {
       disposers.push(() => agentCtx.fiber.dispose(), () => hostFallback.fiber.dispose())
       registerDelegationContracts(hostFallback, dir)
       emitAgentCreated(hostFallback, { ctx: agentCtx })
-      await new Promise(resolve => { setImmediate(resolve) })
+      await new Promise((resolve) => { setImmediate(resolve) })
       expect(sections).toContain(DELEGATION_HEADER_SECTION)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })

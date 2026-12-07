@@ -54,7 +54,7 @@ describe('DSH 0.2.2 @deepseek-ai/dsh-tool-testkit real ToolExecutionPipeline con
     ctx.tools.register(writeFixture)
 
     // Wire real company compliance guard through DSH monotonic `ctx.tools.guard()`
-    const guardDisposable = ctx.tools.guard((exec) =>
+    const guardDisposable = ctx.tools.guard(exec =>
       evaluateCompanyComplianceGuard('vp-eng', { name: exec.name, arguments: exec.arguments }))
 
     const signal = new AbortController().signal

@@ -93,8 +93,8 @@ export function AssistantCultivateAction({
     const parentTeam = parentId === undefined
       ? undefined
       : (projections?.[parentId as SessionId]?.values?.agentTeam ?? byId?.[parentId]?.projectionValues?.agentTeam) as {
-          readonly members?: ReadonlyArray<{ readonly id?: unknown; readonly name?: unknown }>
-        } | undefined
+        readonly members?: ReadonlyArray<{ readonly id?: unknown; readonly name?: unknown }>
+      } | undefined
     const teamMemberRole = parentTeam?.members?.find(m => m?.id === sessionId)?.name
     const parentCatalog = parentId === undefined
       ? undefined

@@ -260,7 +260,7 @@ function ensureRecordsDirectory(recordsDir: string): void {
 }
 
 /** 读全部记录（文件名倒序 = 最新在前；坏形状或非普通文件跳过并计数）。 */
-function loadRecords(recordsDir: string): { readonly records: readonly CultivationRecord[], readonly broken: number, readonly reachable: boolean } {
+function loadRecords(recordsDir: string): { readonly records: readonly CultivationRecord[]; readonly broken: number; readonly reachable: boolean } {
   if (recordsDirectoryState(recordsDir) === 'missing') return { records: [], broken: 0, reachable: false }
   const records: CultivationRecord[] = []
   let broken = 0
@@ -392,7 +392,7 @@ function listMethodSlugs(root: string, role: string): string[] {
 }
 
 /** 删除归档目录里早于 cutoff 的记录（只动 .md 普通文件；open 不在这里）。 */
-function purgeArchiveFiles(archiveDir: string, cutoff: number): { removed: number, failed: number } {
+function purgeArchiveFiles(archiveDir: string, cutoff: number): { removed: number; failed: number } {
   assertCompanyResidency(archiveDir)
   assertCompanyWritesAllowed()
   const info = lstatOrNull(archiveDir)
@@ -461,7 +461,7 @@ function writeRecord(recordsDir: string, draft: Parameters<typeof recordText>[0]
 
 /** Minimum `ctx.fs` face used for model-initiated record writes (no vendor type leak). */
 export interface FsWriteLike {
-  resolve(path: string, opts?: { cwd?: string, signal?: AbortSignal }): Promise<unknown>
+  resolve(path: string, opts?: { cwd?: string; signal?: AbortSignal }): Promise<unknown>
   writeText(
     target: unknown,
     content: string,
@@ -507,7 +507,7 @@ export interface CultivationStorage {
   updateRecord(recordsDir: string, id: string, updates: Readonly<Record<string, string>>, expectedText?: string): boolean
   restoreRecord(recordsDir: string, id: string, text: string): boolean
   archiveRecord(recordsDir: string, archiveDir: string, id: string): boolean
-  purgeArchive(archiveDir: string, cutoff: number): { removed: number, failed: number }
+  purgeArchive(archiveDir: string, cutoff: number): { removed: number; failed: number }
   loadRecords(recordsDir: string): ReturnType<typeof loadRecords>
   installMethod(root: string, role: string, slug: string, text: string): boolean
   readMethod(root: string, role: string, slug: string): string | null

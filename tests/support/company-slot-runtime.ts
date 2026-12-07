@@ -93,7 +93,7 @@ export async function createCompanySlotRuntime(initialLocale: 'zh' | 'en' = 'zh'
     runtime,
     ctx: runtime.ctx,
     slots: runtime.slots,
-    slotEntries: (slotName) => (runtime.slots as unknown as { entries(name: string): readonly StoredSlotEntryFace[] }).entries(slotName),
+    slotEntries: slotName => (runtime.slots as unknown as { entries(name: string): readonly StoredSlotEntryFace[] }).entries(slotName),
     sessions: runtime.sessions,
     remote: runtime.remote,
     locale,
@@ -125,7 +125,7 @@ export async function createCompanySlotRuntime(initialLocale: 'zh' | 'en' = 'zh'
         })
       })
     },
-    mountPlugin: (plugin) => runtime.mount(plugin),
+    mountPlugin: plugin => runtime.mount(plugin),
     provideSidebarRight: (opts) => {
       let currentMounted: SessionId | undefined = opts?.initialMounted
       const listeners = new Set<() => void>()

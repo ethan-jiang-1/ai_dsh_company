@@ -29,7 +29,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
 
-type Result = { readonly kind: string, readonly text: string }
+type Result = { readonly kind: string; readonly text: string }
 type Definition = {
   name: string
   description?: string
@@ -46,7 +46,7 @@ function mount(): Definition {
     workspace: '',
     dataBlocked: false,
     contentDir: CONTENT_DIR,
-    text: (zh) => zh,
+    text: zh => zh,
   })
   return definition as Definition
 }
@@ -145,7 +145,7 @@ describe('workspace 权威：会话 cwd ≠ boot workspace', () => {
       workspace: boot,
       dataBlocked: false,
       contentDir: CONTENT_DIR,
-      text: (zh) => zh,
+      text: zh => zh,
       refreshOptions: (target) => { refreshed.push(target) },
     })
     return definition as Definition
@@ -236,7 +236,7 @@ describe('en 命令面（双语单一源）', () => {
     let definition: Definition | undefined
     const ctx = { commands: { register: (def: Definition) => { definition = def } } }
     registerSettingsCommand(ctx as never, {
-      workspace: root, dataBlocked: true, contentDir: CONTENT_DIR, text: (zh) => zh,
+      workspace: root, dataBlocked: true, contentDir: CONTENT_DIR, text: zh => zh,
     })
     const agent = { session: { header: { cwd: root } } }
     const set = await (definition as Definition).handler({ rawInput: 'set productType business-software', agent } as never)
@@ -274,7 +274,7 @@ describe('/company-settings en 损坏路径（BUG-338）', () => {
     const root = workspace()
     mkdirSync(join(root, '.dsh-company'), { recursive: true })
     writeFileSync(join(root, '.dsh-company', 'startup.json'), '{ not json')
-    const result = await (definition as Definition).handler({ rawInput: `show`, agent: { session: { header: { cwd: root } } } } as never)
+    const result = await (definition as Definition).handler({ rawInput: 'show', agent: { session: { header: { cwd: root } } } } as never)
     expect(result.kind).toBe('success')
     expect(result.text).toContain('startup.json')
     expect(result.text).not.toMatch(/[\u3400-\u9fff]/u)

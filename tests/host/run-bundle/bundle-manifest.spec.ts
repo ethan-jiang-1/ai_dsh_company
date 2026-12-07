@@ -222,12 +222,12 @@ describe('升级日志', () => {
       expect(state.status).toBe('corrupt')
       if (state.status === 'corrupt') expect(state.error).toContain('pack 名称不匹配')
       expect(currentPackMetadata().name).toBe('dsh-company-pack')
-    const badBase = mkdtempSync(join(tmpdir(), 'bad-pack-meta-'))
-    const badModule = join(badBase, 'a', 'b', 'm.js')
-    mkdirSync(join(badBase, 'a'), { recursive: true })
-    writeFileSync(join(badBase, 'a', 'package.json'), '{}')
-    expect(() => currentPackMetadata(pathToFileURL(badModule).href)).toThrow(/name\/version/)
-    rmSync(badBase, { recursive: true, force: true })
+      const badBase = mkdtempSync(join(tmpdir(), 'bad-pack-meta-'))
+      const badModule = join(badBase, 'a', 'b', 'm.js')
+      mkdirSync(join(badBase, 'a'), { recursive: true })
+      writeFileSync(join(badBase, 'a', 'package.json'), '{}')
+      expect(() => currentPackMetadata(pathToFileURL(badModule).href)).toThrow(/name\/version/)
+      rmSync(badBase, { recursive: true, force: true })
     } finally { rmSync(h, { recursive: true, force: true }); rmSync(ws, { recursive: true, force: true }) }
   })
 

@@ -234,7 +234,7 @@ describe('layoutDag 边线车道分离（圆弧 + 带中车道；2026-09-28 两�
 
   it('跨层边确实走边缘通道（路径经过画布左/右 margin，而非中间行）', () => {
     const layout = layoutDag(deepChain())
-    const multiBand = layout.edges.filter(edge => {
+    const multiBand = layout.edges.filter((edge) => {
       const from = layout.nodes.find(n => n.id === edge.from)!
       const to = layout.nodes.find(n => n.id === edge.to)!
       return to.level > from.level + 1

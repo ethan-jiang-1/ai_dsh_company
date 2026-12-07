@@ -143,7 +143,7 @@ export function createCompanyRoleTriggerSource(
           || canonical.includes(needle)
           || label.includes(needle)
       })
-      return matches.map((roleId) => ({
+      return matches.map(roleId => ({
         name: roleId,
         label: roleText(roleId, 'label', t),
         description: roleText(roleId, 'full', t),

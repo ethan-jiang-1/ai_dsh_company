@@ -21,7 +21,7 @@ async function sectionsFor(preset: string, state = createCompanyLanguageState('z
   disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
   registerLanguagePolicy(host, state)
   emitAgentCreated(host, agentHarness.agent)
-  await new Promise(resolve => { setImmediate(resolve) })
+  await new Promise((resolve) => { setImmediate(resolve) })
   return [...agentHarness.sections.values()]
 }
 

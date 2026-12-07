@@ -156,7 +156,7 @@ function presentLabel(argumentsJson: string | undefined): string | null {
 export function buildApprovalCopy(
   toolNameRaw: unknown,
   reasonRaw: unknown,
-): { readonly what: string, readonly detail?: string, readonly whatToken: AttentionWhatToken } {
+): { readonly what: string; readonly detail?: string; readonly whatToken: AttentionWhatToken } {
   if (typeof toolNameRaw !== 'string' || toolNameRaw === '') {
     return { what: '(tool name missing)', whatToken: { kind: 'approval-missing-tool' } }
   }
@@ -329,7 +329,7 @@ export function mergeAttention(
     }
   }
   // BUG-359：只在 **live ↔ history** 之间去重；历史流内部两条不同事件（同毫秒、同 kind）都保留。
-  const rebuilt = streamItems.filter(item => {
+  const rebuilt = streamItems.filter((item) => {
     const key = attentionItemKey(item)
     if (seen.has(key)) return false
     if (item.kind === 'question') {
@@ -439,7 +439,7 @@ export function questionListOf(argumentsText: string | undefined): readonly stri
  */
 export function buildQuestionCopy(
   questions: readonly string[],
-): { readonly what: string, readonly detail?: string, readonly whatToken?: AttentionWhatToken } {
+): { readonly what: string; readonly detail?: string; readonly whatToken?: AttentionWhatToken } {
   if (questions.length === 0) return { what: '(question missing)', whatToken: { kind: 'question-missing' } }
   const first = questions[0]!
   if (questions.length === 1) {
@@ -534,7 +534,7 @@ export interface AttentionBoundaries {
   /** 本会话事件流被 `MAX_EVENTS` 截断（窗口外的旧事项可能没被看见）。 */
   readonly eventsTruncated: boolean
   /** 候选会话：`null` = 工作区未就绪（fail-closed，一个都没扫）；否则给出总数与被截掉多少。 */
-  readonly candidates: { readonly total: number, readonly capped: number } | null
+  readonly candidates: { readonly total: number; readonly capped: number } | null
   /** 本会话 + 跨会话合计的「待你处理」被上限截掉多少条（审批与问询合计）。 */
   readonly asksCapped: number
   /** 跨会话历史是否有会话的窗口被截断。 */

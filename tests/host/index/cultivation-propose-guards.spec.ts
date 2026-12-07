@@ -57,7 +57,7 @@ async function mount(opts: { readonly corruptBundle?: boolean } = {}): Promise<{
   ctx.provide('approval', { request: async () => 'rejected' } as never)
   ctx.provide('logger', { warn: () => {}, info: () => {}, debug: () => {} } as never)
   ctx.plugin({ inject: ['tools', 'approval', 'commands'], apply: (scoped: Context) => { apply(scoped, {}) } })
-  await new Promise(resolve => { setImmediate(resolve) })
+  await new Promise((resolve) => { setImmediate(resolve) })
   return { ctx, propose: tools.get('cultivation_propose')!.execute }
 }
 

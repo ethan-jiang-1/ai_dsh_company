@@ -52,7 +52,7 @@ export function makeContextWiring(
 ): {
   readonly contextSources: (sessionId: SessionId) => CultivationContextSources
   readonly openContext: (sessionId: SessionId, context: CultivationContext) => Promise<
-    { readonly ok: true } | { readonly ok: false, readonly problem: string }
+    { readonly ok: true } | { readonly ok: false; readonly problem: string }
   >
 } {
   const rows = (): ReturnType<typeof contextRowsFromStore> =>

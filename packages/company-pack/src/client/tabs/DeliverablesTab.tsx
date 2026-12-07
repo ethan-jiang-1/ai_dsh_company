@@ -192,7 +192,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
   const filtered = trimmedSearch === ''
     ? filteredByTag
     : filteredByTag.filter(entry =>
-        entry.slug.toLowerCase().includes(trimmedSearch)
+      entry.slug.toLowerCase().includes(trimmedSearch)
         || entry.dir.toLowerCase().includes(trimmedSearch)
         || entry.path.toLowerCase().includes(trimmedSearch)
         || entry.summary.toLowerCase().includes(trimmedSearch)
@@ -263,55 +263,55 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
       ) : null}
       {filtered.length === 0
         ? (
-            counts.total === 0
+          counts.total === 0
+            ? (
+              <div className="wk-empty-row">
+                <StateNote text={t('deliverables.emptyAll')} />
+                {trimmedSearch !== '' ? (
+                  <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
+                    {t('deliverables.clearSearch')}
+                  </Button>
+                ) : null}
+                {onRefresh !== undefined ? (
+                  <Button size="sm" variant="ghost" title={refreshTitle} onClick={onRefresh}>
+                    {t('deliverables.reread')}
+                  </Button>
+                ) : null}
+              </div>
+            )
+            : trimmedSearch !== ''
               ? (
                 <div className="wk-empty-row">
-                  <StateNote text={t('deliverables.emptyAll')} />
-                  {trimmedSearch !== '' ? (
-                    <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
-                      {t('deliverables.clearSearch')}
-                    </Button>
-                  ) : null}
-                  {onRefresh !== undefined ? (
-                    <Button size="sm" variant="ghost" title={refreshTitle} onClick={onRefresh}>
-                      {t('deliverables.reread')}
-                    </Button>
-                  ) : null}
+                  <StateNote text={t('deliverables.emptySearch', { query: searchQuery.trim() })} />
+                  <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
+                    {t('deliverables.clearSearch')}
+                  </Button>
                 </div>
               )
-              : trimmedSearch !== ''
-                ? (
-                  <div className="wk-empty-row">
-                    <StateNote text={t('deliverables.emptySearch', { query: searchQuery.trim() })} />
-                    <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(''); setHighlightedTarget(null) }}>
-                      {t('deliverables.clearSearch')}
-                    </Button>
-                  </div>
-                )
-                : <StateNote text={t('deliverables.emptyFilter')} />
-          )
+              : <StateNote text={t('deliverables.emptyFilter')} />
+        )
         : (
-            <HoverCardGroup className="wk-deliverable-list">
-              <div ref={listRef} role="list" aria-label={t('deliverables.listAria')}>
-                {groups.map(([month, rows]) => (
-                  <div key={month} role="group" aria-label={t('deliverables.monthAria', { month })}>
-                    <div className="wk-section-title">{t('deliverables.monthCount', { month, count: rows.length })}</div>
-                    {rows.map(entry => {
-                      const isHighlighted = highlightedTarget !== null && matchesFocusTarget(entry, highlightedTarget)
-                      const previewMd = `**${entry.slug}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
-                      const slugEl = openMotion === undefined ? (
-                        <span className="wk-deliverable-slug">{entry.slug}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="wk-row-link wk-deliverable-slug"
-                          aria-label={t('ledger.openDossier', { slug: entry.slug })}
-                          onClick={() => { openMotion(sessionId, entry.slug) }}
-                        >
-                          {entry.slug}
-                        </button>
-                      )
-                      return (
+          <HoverCardGroup className="wk-deliverable-list">
+            <div ref={listRef} role="list" aria-label={t('deliverables.listAria')}>
+              {groups.map(([month, rows]) => (
+                <div key={month} role="group" aria-label={t('deliverables.monthAria', { month })}>
+                  <div className="wk-section-title">{t('deliverables.monthCount', { month, count: rows.length })}</div>
+                  {rows.map((entry) => {
+                    const isHighlighted = highlightedTarget !== null && matchesFocusTarget(entry, highlightedTarget)
+                    const previewMd = `**${entry.slug}**\n\n${entry.summary || t('deliverables.summaryMissing')}`
+                    const slugEl = openMotion === undefined ? (
+                      <span className="wk-deliverable-slug">{entry.slug}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="wk-row-link wk-deliverable-slug"
+                        aria-label={t('ledger.openDossier', { slug: entry.slug })}
+                        onClick={() => { openMotion(sessionId, entry.slug) }}
+                      >
+                        {entry.slug}
+                      </button>
+                    )
+                    return (
                       <div
                         key={entry.path}
                         role="listitem"
@@ -351,13 +351,13 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
                           {t('deliverables.open')}
                         </Button>
                       </div>
-                      )
-                    })}
-                  </div>
-                ))}
-              </div>
-            </HoverCardGroup>
-          )}
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          </HoverCardGroup>
+        )}
       <details className="wk-diag-details wk-catalog-foot">
         <summary>{t('deliverables.auditDetailsSummary')}</summary>
         <div className="wk-meta">{t('deliverables.footer')}</div>
@@ -374,7 +374,7 @@ export function DeliverablesView({ catalog, sessionId, openFinal, openMotion, on
 /** 成品索引顶部的错误（纯函数：文案 key + 参数由状态决定，渲染处只翻译）。 */
 export type CatalogProblem =
   | { readonly key: 'deliverables.unreadable' }
-  | { readonly key: 'deliverables.tooLarge', readonly params: { readonly limit: number } }
+  | { readonly key: 'deliverables.tooLarge'; readonly params: { readonly limit: number } }
   | { readonly key: 'deliverables.badShape' }
   | null
 
@@ -386,7 +386,7 @@ export type CatalogProblem =
  * @returns 该显示哪一种错误；null = 无错误。
  */
 export function catalogProblemOf(
-  state: { readonly status: 'loading' | 'unreadable' | 'ready', readonly truncated?: boolean },
+  state: { readonly status: 'loading' | 'unreadable' | 'ready'; readonly truncated?: boolean },
   catalog: DeliverablesCatalog | null,
 ): CatalogProblem {
   if (state.status === 'unreadable') return { key: 'deliverables.unreadable' }

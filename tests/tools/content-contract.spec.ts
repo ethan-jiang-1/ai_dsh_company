@@ -32,7 +32,7 @@ import {
 const dirs: string[] = []
 
 /** 建一棵合成 content 树（`manifest.json` 由调用方给）。 */
-function tree(files: Record<string, string>): { dir: string, files: string[] } {
+function tree(files: Record<string, string>): { dir: string; files: string[] } {
   const dir = mkdtempSync(join(tmpdir(), 'content-contract-'))
   dirs.push(dir)
   for (const [rel, text] of Object.entries(files)) {

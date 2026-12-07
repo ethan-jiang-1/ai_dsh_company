@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { requireDevHome } from '../../../tools/lib/core/runtime-home.mjs'
 
-vi.mock('node:os', async (importOriginal) => ({
+vi.mock('node:os', async importOriginal => ({
   ...await importOriginal<typeof import('node:os')>(),
   homedir: vi.fn(),
 }))
@@ -25,7 +25,7 @@ const MIRROR_SEEDS = [
   ...MIRROR_ROLES.map(role => ({ source: `charters/${role}.md`, target: `.dsh-company/kb/${role}/CHARTER.md` })),
 ]
 
-function writeSeedManifest(repo: string, seeds: Array<{ source: string, target: string }>): void {
+function writeSeedManifest(repo: string, seeds: Array<{ source: string; target: string }>): void {
   const dir = join(repo, 'packages/company-pack/content/kb-setup')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'seed.json'), JSON.stringify({ seeds }))

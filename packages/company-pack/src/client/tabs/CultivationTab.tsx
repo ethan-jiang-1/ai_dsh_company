@@ -41,7 +41,7 @@ export interface CultivationTabInjected {
   /** 背景候选/预览源（注册处按会话构造；缺席 = 不显示背景区）。 */
   readonly contextSources?: ((sessionId: SessionId) => CultivationContextSources) | undefined
   /** 打开背景原文（注册处预检 + 导航；缺席 = 不显示打开按钮）。 */
-  readonly openContext?: ((sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false, readonly problem: string }>) | undefined
+  readonly openContext?: ((sessionId: SessionId, context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>) | undefined
 }
 
 export type CultivationTabProps = PropsRuntime<'sidebar.right.pane.tab'> & CultivationTabInjected & { readonly t: CompanyT }

@@ -203,10 +203,10 @@ export function CultivationCompose(props: CultivationComposeProps) {
         setContext(relPath === null
           ? null
           : {
-              ref: { kind: 'deliverable', ref: relPath, label: slug },
-              title: slug,
-              excerpt: relPath,
-            })
+            ref: { kind: 'deliverable', ref: relPath, label: slug },
+            title: slug,
+            excerpt: relPath,
+          })
         return
       }
       setContext(null)
@@ -379,7 +379,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
     if (savedId !== null) props.onSubmitted?.(savedId)
   }
 
-  const previewRows: readonly { readonly label: string, readonly value: string }[] = [
+  const previewRows: readonly { readonly label: string; readonly value: string }[] = [
     { label: CULTIVATION_COPY.previewWork, value: work.trim() === '' ? CULTIVATION_COPY.previewEmptyWork : work.trim() },
     { label: CULTIVATION_COPY.previewExpectation, value: expectation.trim() },
     ...(body.trim() === '' ? [] : [{ label: CULTIVATION_COPY.previewBody, value: body.trim() }]),
@@ -405,7 +405,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 value={work}
                 rows={2}
                 placeholder={CULTIVATION_COPY.workPlaceholder}
-                onChange={event => { setWork(event.target.value); setProblem(null) }}
+                onChange={(event) => { setWork(event.target.value); setProblem(null) }}
               />
             </label>
             <label className="wk-cultivation-field">
@@ -413,7 +413,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
               <Input
                 value={expectation}
                 placeholder={CULTIVATION_COPY.expectationPlaceholder}
-                onChange={event => { setExpectation(event.target.value); setProblem(null) }}
+                onChange={(event) => { setExpectation(event.target.value); setProblem(null) }}
               />
             </label>
             <div className="wk-cultivation-field">
@@ -440,7 +440,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                 className="wk-cultivation-body-input"
                 value={body}
                 rows={4}
-                onChange={event => { setBody(event.target.value); setProblem(null) }}
+                onChange={(event) => { setBody(event.target.value); setProblem(null) }}
               />
               <span className="wk-meta wk-cultivation-hint">
                 {context === null ? CULTIVATION_COPY.bodyHint : CULTIVATION_COPY.bodyOptionalHint}
@@ -452,7 +452,7 @@ export function CultivationCompose(props: CultivationComposeProps) {
                   <span className="wk-meta">{CULTIVATION_COPY.contextLabel}</span>
                   {context === null && contextStatus === 'idle' && (
                     <Button size="sm" aria-expanded={pickerOpen} aria-controls={pickerOpen ? pickerId : undefined}
-                      onClick={event => { togglePicker(event.currentTarget) }}>
+                      onClick={(event) => { togglePicker(event.currentTarget) }}>
                       {CULTIVATION_COPY.contextAdd}
                     </Button>
                   )}
@@ -462,52 +462,52 @@ export function CultivationCompose(props: CultivationComposeProps) {
                   <div className="wk-meta wk-cultivation-problem">
                     {contextProblem}
                     <Button size="sm" variant="ghost" aria-expanded={pickerOpen}
-                      onClick={event => { togglePicker(event.currentTarget) }}>{CULTIVATION_COPY.contextAdd}</Button>
+                      onClick={(event) => { togglePicker(event.currentTarget) }}>{CULTIVATION_COPY.contextAdd}</Button>
                   </div>
                 )}
                 {context !== null && (() => {
                   const isPathOnly = context.ref.kind === 'deliverable' && context.excerpt === context.ref.ref
                   const canExpand = !isPathOnly && context.excerpt.split('\n').length > 3
                   return (
-                  <div className="wk-cultivation-context-card" aria-label={CULTIVATION_COPY.composeContextAria(context.title)}>
-                    <div className="wk-cultivation-context-card-head">
-                      <strong>{context.title}</strong>
-                      <span className="wk-meta">
-                        {[
-                          context.role === undefined ? '' : roleLabel(context.role),
-                          context.subtitle === undefined ? '' : context.subtitle,
-                          context.turn === undefined ? '' : CULTIVATION_COPY.composeTurn(context.turn),
-                        ].filter(part => part !== '').join(' · ')}
-                      </span>
-                    </div>
-                    <div className="wk-cultivation-context-excerpt" style={{ whiteSpace: 'pre-wrap' }}>
-                      {isPathOnly
-                        ? <PathLabel path={context.ref.ref} />
-                        : (expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n'))}
-                    </div>
-                    {context.truncated === true && <div className="wk-meta">{CULTIVATION_COPY.contextClipped}</div>}
-                    {secretLikeFindings(context.excerpt, lang).length > 0 && (
-                      <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextSecretWarning}</div>
-                    )}
-                    <div className="wk-cultivation-actions">
-                      {canExpand && (
-                        <Button size="sm" variant="ghost" aria-expanded={expanded}
-                          onClick={() => { setExpanded(value => !value) }}>
-                          {expanded ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
-                        </Button>
+                    <div className="wk-cultivation-context-card" aria-label={CULTIVATION_COPY.composeContextAria(context.title)}>
+                      <div className="wk-cultivation-context-card-head">
+                        <strong>{context.title}</strong>
+                        <span className="wk-meta">
+                          {[
+                            context.role === undefined ? '' : roleLabel(context.role),
+                            context.subtitle === undefined ? '' : context.subtitle,
+                            context.turn === undefined ? '' : CULTIVATION_COPY.composeTurn(context.turn),
+                          ].filter(part => part !== '').join(' · ')}
+                        </span>
+                      </div>
+                      <div className="wk-cultivation-context-excerpt" style={{ whiteSpace: 'pre-wrap' }}>
+                        {isPathOnly
+                          ? <PathLabel path={context.ref.ref} />
+                          : (expanded ? context.excerpt : context.excerpt.split('\n').slice(0, 3).join('\n'))}
+                      </div>
+                      {context.truncated === true && <div className="wk-meta">{CULTIVATION_COPY.contextClipped}</div>}
+                      {secretLikeFindings(context.excerpt, lang).length > 0 && (
+                        <div className="wk-meta wk-cultivation-problem">{CULTIVATION_COPY.contextSecretWarning}</div>
                       )}
-                      <Button size="sm" variant="ghost" aria-expanded={pickerOpen} onClick={event => { togglePicker(event.currentTarget) }}>
-                        {CULTIVATION_COPY.contextChange}
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={removeContext}>{CULTIVATION_COPY.contextRemove}</Button>
+                      <div className="wk-cultivation-actions">
+                        {canExpand && (
+                          <Button size="sm" variant="ghost" aria-expanded={expanded}
+                            onClick={() => { setExpanded(value => !value) }}>
+                            {expanded ? CULTIVATION_COPY.contextCollapse : CULTIVATION_COPY.contextExpand}
+                          </Button>
+                        )}
+                        <Button size="sm" variant="ghost" aria-expanded={pickerOpen} onClick={(event) => { togglePicker(event.currentTarget) }}>
+                          {CULTIVATION_COPY.contextChange}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={removeContext}>{CULTIVATION_COPY.contextRemove}</Button>
+                      </div>
                     </div>
-                  </div>
                   )
                 })()}
                 {pickerOpen && (
                   <div id={pickerId}>
                     <CultivationContextPicker
-            roleLabel={roleLabel}
+                      roleLabel={roleLabel}
                       sources={sources}
                       currentSessionId={currentSessionId}
                       targetRole={isSuggest ? targetRole : undefined}

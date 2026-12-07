@@ -61,7 +61,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`
 }
 
-function readCacheSummary(dshHome: string): { readonly files: number, readonly bytes: number } {
+function readCacheSummary(dshHome: string): { readonly files: number; readonly bytes: number } {
   const dir = join(dshHome, CACHE_COMPANY_REL)
   if (!existsSync(dir)) return { files: 0, bytes: 0 }
   try {
@@ -79,14 +79,14 @@ function readCacheSummary(dshHome: string): { readonly files: number, readonly b
   }
 }
 
-function readRecentErrorSummary(dshHome: string): { readonly count: number, readonly latest: string | null } {
+function readRecentErrorSummary(dshHome: string): { readonly count: number; readonly latest: string | null } {
   const logPath = join(dshHome, CLIENT_ERRORS_REL)
   if (!existsSync(logPath)) return { count: 0, latest: null }
   try {
     const lines = readFileSync(logPath, 'utf8').split('\n').filter(line => line.trim() !== '')
     if (lines.length === 0) return { count: 0, latest: null }
     const lastRaw = lines[lines.length - 1] ?? ''
-    const parsed = JSON.parse(lastRaw) as { readonly at?: unknown, readonly entry?: { readonly kind?: unknown, readonly message?: unknown } }
+    const parsed = JSON.parse(lastRaw) as { readonly at?: unknown; readonly entry?: { readonly kind?: unknown; readonly message?: unknown } }
     const at = typeof parsed.at === 'string' ? parsed.at : '?'
     const kind = typeof parsed.entry?.kind === 'string' ? parsed.entry.kind : 'error'
     const msg = typeof parsed.entry?.message === 'string' ? parsed.entry.message.slice(0, 120) : ''
@@ -100,7 +100,7 @@ function readRecentErrorSummary(dshHome: string): { readonly count: number, read
 function readHostLogSummary(
   dshHome: string,
   hostLog?: Pick<CompanyHostLogger, 'recent' | 'count'>,
-): { readonly count: number, readonly recent: readonly HostLogEntry[] } {
+): { readonly count: number; readonly recent: readonly HostLogEntry[] } {
   if (hostLog !== undefined && hostLog.count() > 0) {
     return { count: hostLog.count(), recent: hostLog.recent(3) }
   }

@@ -16,7 +16,7 @@ interface RegisteredCommand {
   readonly name: string
   readonly description: string
   readonly input: { readonly hint: string }
-  readonly handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: 'success' | 'error', readonly text: string }>
+  readonly handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: 'success' | 'error'; readonly text: string }>
 }
 
 const tempDirs: string[] = []

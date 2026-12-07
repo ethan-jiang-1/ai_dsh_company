@@ -350,31 +350,31 @@ export function AttentionTab(props: AttentionTabProps) {
             : <div className="wk-meta">{t('attention.emptyWaiting')}</div>)
           : (
             <ul className="wk-activity" aria-label={t('attention.waitingList')}>
-              {waiting.map(item => {
+              {waiting.map((item) => {
                 const fullWhat = formatAttentionWhat(item, t)
                 const summaryWhat = attentionSummary(fullWhat)
                 const hoverTitle = item.whatToken?.kind === 'approval' ? fullWhat : (item.detail ?? fullWhat)
                 return (
-                <li key={itemKey(item)}>
-                  <Tag tone={attentionTone(item.kind)}>{t(ATTENTION_KEYS[item.kind])}</Tag>
-                  {' '}<span title={hoverTitle}>{t('attention.itemLine', { who: whoOf(item), what: summaryWhat })}</span>
-                  <span className="wk-meta"> · {formatWhen(item.time, t)}</span>{' '}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    title={t('attention.handleTitle')}
-                    onClick={() => {
-                      props.openSession(resolveAttentionOpenTarget(
-                        item,
-                        byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
-                        projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
-                        String(sessionId),
-                      ))
-                    }}
-                  >
-                    {t('attention.handle')}
-                  </Button>
-                </li>
+                  <li key={itemKey(item)}>
+                    <Tag tone={attentionTone(item.kind)}>{t(ATTENTION_KEYS[item.kind])}</Tag>
+                    {' '}<span title={hoverTitle}>{t('attention.itemLine', { who: whoOf(item), what: summaryWhat })}</span>
+                    <span className="wk-meta"> · {formatWhen(item.time, t)}</span>{' '}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title={t('attention.handleTitle')}
+                      onClick={() => {
+                        props.openSession(resolveAttentionOpenTarget(
+                          item,
+                          byId as unknown as Readonly<Record<string, CandidateSession | undefined>>,
+                          projectionsBySession as unknown as Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>,
+                          String(sessionId),
+                        ))
+                      }}
+                    >
+                      {t('attention.handle')}
+                    </Button>
+                  </li>
                 )
               })}
             </ul>

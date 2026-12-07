@@ -24,7 +24,7 @@ async function mount(preset: string | undefined): Promise<Guard[]> {
   disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
   registerTeamSeatGuard(host)
   emitAgentCreated(host, agentHarness.agent)
-  await new Promise(resolve => { setImmediate(resolve) })
+  await new Promise((resolve) => { setImmediate(resolve) })
   return [...agentHarness.guards]
 }
 

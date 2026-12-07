@@ -30,7 +30,7 @@ function workspaceFixture(): { workspace: string } {
 }
 
 /** 假 git：rev-parse 先报父仓，init 之后报公司盘自己；记录调用序列。 */
-function fakeGit(parent: string, workspace: string): { runGit: (args: readonly string[], cwd: string) => string, calls: string[] } {
+function fakeGit(parent: string, workspace: string): { runGit: (args: readonly string[], cwd: string) => string; calls: string[] } {
   const calls: string[] = []
   let initialized = false
   return {

@@ -232,7 +232,7 @@ function InlineCoachingOverlayBody({
           <div className="wk-coaching-field">
             <span className="wk-coaching-label">{t('coaching.targetRole')}</span>
             <div className="wk-hq-role-switcher" role="group" aria-label={t('coaching.targetRole')}>
-              {ROLE_IDS.map((roleId) => (
+              {ROLE_IDS.map(roleId => (
                 <Pill
                   key={roleId}
                   active={role === roleId}

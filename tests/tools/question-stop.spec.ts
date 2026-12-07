@@ -12,7 +12,7 @@ import { questionStopOf } from '../../probes/lib/question-stop.mjs'
 
 const T0 = 1_700_000_000_000
 /** 一条 tool/call（`arguments` 是 JSON 字符串——实测形状）。 */
-const call = (callId: string, { timeout, ids = ['q1'], at = T0 }: { timeout?: number, ids?: string[], at?: number } = {}) => ({
+const call = (callId: string, { timeout, ids = ['q1'], at = T0 }: { timeout?: number; ids?: string[]; at?: number } = {}) => ({
   type: 'tool/call',
   seq: 1,
   time: at,

@@ -378,7 +378,7 @@ export function contextSummary(context: Pick<CultivationContext, 'kind' | 'title
 }
 
 /** 双语摘要（host 命令回执随语言；BUG-338）。 */
-export function contextSummaryPair(context: Pick<CultivationContext, 'kind' | 'title' | 'subtitle'>): { readonly zh: string, readonly en: string } {
+export function contextSummaryPair(context: Pick<CultivationContext, 'kind' | 'title' | 'subtitle'>): { readonly zh: string; readonly en: string } {
   if (context.kind === 'session') {
     return { zh: `会话「${context.title}」`, en: `session "${context.title}"` }
   }

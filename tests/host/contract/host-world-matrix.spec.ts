@@ -319,7 +319,7 @@ async function bootHostWorld(opts: {
   ctx.plugin(TestApprovalService)
   ctx.plugin(TestWorkspaceRegistryService, opts.archivedSessionIds ?? [])
 
-  await new Promise<void>(resolve => { setImmediate(resolve) })
+  await new Promise<void>((resolve) => { setImmediate(resolve) })
 
   // Register standard probe tools on real ToolRuntime so `tools/pre-execute`, `tools.guard()`, and `tools.restrict()` run end-to-end
   const probeToolNames = [
@@ -451,7 +451,7 @@ function readPulse(ctx: Context, session: Session): CompanySessionPulseView | un
 }
 
 async function waitTick(): Promise<void> {
-  await new Promise<void>(resolve => { setImmediate(resolve) })
+  await new Promise<void>((resolve) => { setImmediate(resolve) })
 }
 
 describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
@@ -576,7 +576,7 @@ describe('Host Six-Dimensional Orthogonal World Matrix (D1–D6)', () => {
       files: [{ path: join(secondaryWs, RUN_BUNDLE_PATHS.deliverables, 'sec-motion', 'final.md') }],
     })
     ;(ctx as { emit(event: string, ...args: unknown[]): void }).emit('session/event', secSubSession, presentedEvent)
-    await new Promise<void>(resolve => { setTimeout(resolve, 60) })
+    await new Promise<void>((resolve) => { setTimeout(resolve, 60) })
 
     const secCatalogPath = join(secondaryWs, RUN_BUNDLE_PATHS.catalog)
     expect(existsSync(secCatalogPath)).toBe(true)

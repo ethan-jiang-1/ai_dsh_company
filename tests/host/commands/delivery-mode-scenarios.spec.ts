@@ -15,8 +15,8 @@ import { registerReqCommand } from '../../../packages/company-pack/src/host/comm
 import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layout.mjs'
 
 const CONTENT_DIR = join(ROOT, 'packages/company-pack/content')
-const MRD = `---\nlayer: MRD\ndefinition: json-ledger\n---\n\n\`\`\`json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","recommendation":"go"}]}}\n\`\`\`\n`
-const STRS = `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-001 涉众诉求\n\n- status: 草案\n- traces: [MR-001]\n`
+const MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"机会","recommendation":"go"}]}}\n```\n'
+const STRS = '---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-001 涉众诉求\n\n- status: 草案\n- traces: [MR-001]\n'
 const PRD = `---
 layer: PRD
 definition: headings
@@ -48,7 +48,7 @@ definition: headings
 - changeLog: []
 `
 
-type Definition = { handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string, readonly text: string }> }
+type Definition = { handler: (input: { readonly rawInput: string }) => Promise<{ readonly kind: string; readonly text: string }> }
 
 function mount(workspace: string): Definition {
   let definition: Definition | undefined

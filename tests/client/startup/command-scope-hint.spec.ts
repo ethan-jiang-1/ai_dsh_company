@@ -165,7 +165,7 @@ describe('registerCommandScopeHint：挂到 composer 槽（SlotTestRuntime + HMR
         draftListeners.add(fn)
         return () => { draftListeners.delete(fn) }
       }
-      const useInputReactive = <S,>(sel: (s: { readonly draft: string }) => S): S => {
+      const useInputReactive = <S>(sel: (s: { readonly draft: string }) => S): S => {
         const current = useSyncExternalStore(subscribeDraft, () => draftValue, () => draftValue)
         return sel({ draft: current })
       }

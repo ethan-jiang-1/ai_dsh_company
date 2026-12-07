@@ -1184,7 +1184,7 @@ export const en: Record<CompanyKey, string> = {
   'tabs.strategy.tooltip': 'How this project runs: what / how to deliver / reference wiki — effective next turn',
   'tabs.strategy.description': 'Project strategy: three rows, auto first, options from company content',
   'strategy.title': 'Project strategy',
-  'strategy.subtitle': 'Every role in this project follows these.', 
+  'strategy.subtitle': 'Every role in this project follows these.',
   'strategy.refresh': 'Changes apply immediately',
   'strategy.field.productType': 'What we build',
   'strategy.field.deliveryMode': 'How we deliver',

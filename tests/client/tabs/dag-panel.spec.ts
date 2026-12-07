@@ -203,7 +203,7 @@ describe('DagPanel 状态徽章与箭头（2026-09-26 code-review 补的钉子�
       act(() => { inspectBtn.click() })
       expect(onInspectAssignee).toHaveBeenCalledWith('vp-eng')
 
-// 负例留证 2026-11-28：DagPanel 节点零键盘可达且英文 Waiting badge 右溢跨卡重叠（BUG-418）；补 tabIndex/role/Enter 与 clipPath+宽度预算截断即绿。BUG-418
+      // 负例留证 2026-11-28：DagPanel 节点零键盘可达且英文 Waiting badge 右溢跨卡重叠（BUG-418）；补 tabIndex/role/Enter 与 clipPath+宽度预算截断即绿。BUG-418
       expect(nodeT2.getAttribute('tabindex')).toBe('0')
       expect(nodeT2.getAttribute('role')).toBe('button')
       expect(nodeT2.getAttribute('aria-pressed')).toBe('true')

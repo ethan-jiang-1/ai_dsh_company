@@ -91,7 +91,7 @@ function contentDir(): string {
   return dir
 }
 
-const wait = (): Promise<void> => new Promise(resolve => { setImmediate(resolve) })
+const wait = (): Promise<void> => new Promise((resolve) => { setImmediate(resolve) })
 
 interface Mount {
   dispose(): Promise<void>

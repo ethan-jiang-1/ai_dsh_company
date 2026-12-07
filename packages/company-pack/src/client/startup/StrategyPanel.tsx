@@ -133,8 +133,8 @@ function StrategyRow({ row, t, onPick, onWiki, busy, wikiCheck, checkCurrent, te
   // 检查过期 / 对不上当前值时，失效结论也不许冒充（BUG-082 的对称面）。
   const invalid = row.invalid && (row.field !== 'wiki' || checkCurrent)
     ? (row.field === 'wiki' && wikiCheck.problem !== null
-        ? t(WIKI_PROBLEM_KEY[wikiCheck.problem], { path: templatePath ?? t('strategy.wiki.defaultTemplate') })
-        : t('strategy.invalid'))
+      ? t(WIKI_PROBLEM_KEY[wikiCheck.problem], { path: templatePath ?? t('strategy.wiki.defaultTemplate') })
+      : t('strategy.invalid'))
     : null
   const wikiNote = row.field === 'wiki' && row.value !== null && checkCurrent && !row.invalid && wikiCheck.location !== null
     ? t(wikiCheck.location === 'inside' ? 'strategy.wiki.inside' : 'strategy.wiki.outside')

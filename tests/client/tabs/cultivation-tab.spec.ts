@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 const flush = async (): Promise<void> => {
-  await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
 }
 
 const t = ((key: keyof typeof zh) => zh[key]) as CompanyT

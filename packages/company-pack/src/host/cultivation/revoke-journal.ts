@@ -93,10 +93,10 @@ export function recoverPendingRevoke(
   if (pending === null) {
     return existsSync(pendingRevokePath(companyRoot))
       ? {
-          status: 'conflict',
-          problem: 'revoke 恢复日志损坏，未自动处理',
-          problemEn: 'the pending revoke recovery journal is corrupted and was left untouched',
-        }
+        status: 'conflict',
+        problem: 'revoke 恢复日志损坏，未自动处理',
+        problemEn: 'the pending revoke recovery journal is corrupted and was left untouched',
+      }
       : { status: 'none' }
   }
   if (!existsSync(methodRoot)) {

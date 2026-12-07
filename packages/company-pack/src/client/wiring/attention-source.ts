@@ -337,9 +337,9 @@ export function createMergedAttentionObservable(options: MergedAttentionSourceOp
     }) ?? null
     timer = refreshMs > 0
       ? setInterval(() => {
-          if (disposed || !isPageVisible()) return
-          runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap, readArchivedSet()))
-        }, refreshMs)
+        if (disposed || !isPageVisible()) return
+        runScan(scanPlanFromSnapshot(sessionsList.getSnapshot(), cap, readArchivedSet()))
+      }, refreshMs)
       : null
     if (refreshMs > 0 && typeof document !== 'undefined') {
       onVisibilityChange = () => {

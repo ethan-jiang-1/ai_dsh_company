@@ -232,7 +232,7 @@ describe('motion-trajectory-oracle 真 DSH 持久化与 mock-server 桥接验证
       const deltaText = sseText
         .split('\n')
         .filter(line => line.startsWith('data: ') && !line.includes('[DONE]'))
-        .map(line => {
+        .map((line) => {
           try {
             const ev = JSON.parse(line.slice(6)) as { delta?: { text?: string } }
             return ev.delta?.text ?? ''

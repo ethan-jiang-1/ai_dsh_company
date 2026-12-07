@@ -230,7 +230,7 @@ export function layoutDag(tasks: readonly TaskRow[], options: DagOptions = {}): 
       marginX.set(edge, side === 'left' ? offset : width - offset)
     })
   }
-  const edges: DagEdge[] = positioned.map(edge => {
+  const edges: DagEdge[] = positioned.map((edge) => {
     const y1 = round(edge.from.y + edge.from.height)
     const y2 = round(edge.to.y)
     const x1 = round(exitX.get(edge) ?? edge.from.x + edge.from.width / 2)

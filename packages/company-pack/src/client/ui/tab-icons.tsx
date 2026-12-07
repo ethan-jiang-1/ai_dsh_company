@@ -213,7 +213,7 @@ interface GuideEntryProps {
   readonly openTab?: ((kind: string) => void) | undefined
 }
 
-const NOOP_GUIDE_SESSIONS: GuideEntrySessionsHookLike = (selector) => selector({})
+const NOOP_GUIDE_SESSIONS: GuideEntrySessionsHookLike = selector => selector({})
 
 function GuideEntryButton({ tone, glyph: GlyphComponent, label, description, tooltip, onSelect }: {
   readonly tone: string

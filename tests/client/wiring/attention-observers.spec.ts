@@ -28,7 +28,7 @@ function fakeRemote() {
 
 /** 假会话服务：只有 owner-1 有归属。 */
 const sessions: AttentionSessions = {
-  scopeOf: (owner) => (owner === 'owner-1' ? 'session-vp-eng' : undefined),
+  scopeOf: owner => (owner === 'owner-1' ? 'session-vp-eng' : undefined),
 }
 
 describe('待办观察者：登记、委托与销账（R3-10）', () => {
@@ -89,7 +89,7 @@ describe('待办观察者：登记、委托与销账（R3-10）', () => {
     const registry = createAttentionRegistry()
     registerAttentionObservers({ remote, sessions, attention: registry })
     let release!: () => void
-    const gate = new Promise<void>(resolve => { release = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
     const next = vi.fn(async () => { await gate; throw new Error('denied') })
     const pending = handlers.get('approval/request')?.call('owner-1', { toolName: 'request_signoff', reason: ' 签发发布 ' }, next)
     await Promise.resolve()
@@ -145,7 +145,7 @@ describe('审批请求的身份透传（BUG-299）', () => {
     const registry = createAttentionRegistry()
     registerAttentionObservers({ remote, sessions, attention: registry })
     let release!: () => void
-    const gate = new Promise<void>(resolve => { release = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
     const pending = handlers.get('approval/request')?.call('owner-1', { id: 'approval-42', toolName: 'request_signoff', reason: '双签' }, async () => { await gate })
     await Promise.resolve()
     expect(registry.list()[0]).toEqual(expect.objectContaining({ kind: 'approval', id: 'approval-42', detail: 'request_signoff: 双签', whatToken: { kind: 'approval', toolName: 'request_signoff', reason: '双签' } }))
@@ -158,7 +158,7 @@ describe('审批请求的身份透传（BUG-299）', () => {
     const registry = createAttentionRegistry()
     registerAttentionObservers({ remote, sessions, attention: registry })
     let release!: () => void
-    const gate = new Promise<void>(resolve => { release = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
     const pending = handlers.get('approval/request')?.call('owner-1', { toolName: 'request_signoff', reason: '双签' }, async () => { await gate })
     await Promise.resolve()
     expect(registry.list()[0]?.id).toBeUndefined()
@@ -175,7 +175,7 @@ describe('问询活体合成身份（BUG-312）', () => {
     const registry = createAttentionRegistry()
     registerAttentionObservers({ remote, sessions, attention: registry })
     const gates: (() => void)[] = []
-    const next = (): Promise<void> => new Promise<void>(resolve => { gates.push(resolve) })
+    const next = (): Promise<void> => new Promise<void>((resolve) => { gates.push(resolve) })
     const first = handlers.get('user-questions/request')?.call('owner-1', { questions: [{ question: '要不要并行？' }] }, next)
     const second = handlers.get('user-questions/request')?.call('owner-1', { questions: [{ question: '要不要并行？' }] }, next)
     await Promise.resolve()
@@ -198,7 +198,7 @@ describe('问询观察者的多问题形状（BUG-331）', () => {
     const registry = createAttentionRegistry()
     registerAttentionObservers({ remote, sessions, attention: registry })
     let release!: () => void
-    const gate = new Promise<void>(resolve => { release = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
     const handler = (request: unknown) => handlers.get('user-questions/request')?.call('owner-1', request, async () => { await gate })
     return { registry, handler, release }
   }
@@ -390,7 +390,7 @@ describe('DSH 0.2.2 FIFO 瀑布短路下的 uiSession.sessionStatus 实时待办
     const remoteApprovalFn = onSpy.mock.calls.find(c => c[0] === 'approval/request')?.[1] as
       ((this: unknown, request: unknown, next: () => unknown) => unknown) | undefined
     let releaseWaterfall!: () => void
-    const waterfallGate = new Promise<void>(resolve => { releaseWaterfall = resolve })
+    const waterfallGate = new Promise<void>((resolve) => { releaseWaterfall = resolve })
     const inFlight = remoteApprovalFn?.call('owner-1', { toolName: 'request_signoff', callId: 'c-dup', reason: '双签' }, async () => {
       setStatus(new Map([
         ['session-vp-eng', {

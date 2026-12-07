@@ -19,7 +19,7 @@ const MAX_SMOKES = 20
 const MAX_PROBES = 6
 
 function probeFiles() {
-  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return walk(path)
     return entry.name.endsWith('-probe.mjs') ? [entry.name.replace(/\.mjs$/, '')] : []

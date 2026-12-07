@@ -26,7 +26,7 @@ import { repositoryRoot as ROOT } from '../../../tools/lib/core/repository-layou
 const ROOTS = ['tools', 'checks', 'probes']
 
 function walk(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.name === 'node_modules' || entry.name === '.git') return []
     const path = join(dir, entry.name)
     return entry.isDirectory() ? walk(path) : entry.name.endsWith('.mjs') ? [path] : []

@@ -115,7 +115,7 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
     // 负例留证 2026-11-17：往 tools/lib/core 放一条 `import { spawn } from 'node:child_process'`
     //   → 本条红（forbidden builtin: node:child_process）；删除 → 绿。
     const libRoot = join(ROOT, 'tools/lib')
-    const libFiles = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const libFiles = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       if (entry.name === 'node_modules') return []
       const path = join(dir, entry.name)
       if (entry.isDirectory()) return libFiles(path)
@@ -134,7 +134,7 @@ describe('测试分层纪律（真模型/真浏览器不进回归）', () => {
     ])
     expect(report.unresolvedImports.every(({ file, expression }) =>
       file.endsWith('/markdown-links.mjs') && allowedUnresolved.has(expression)),
-      '非字面量动态 import 只允许已审阅的 vendor parser loader；其他表达式不得伪装成已证明安全').toBe(true)
+    '非字面量动态 import 只允许已审阅的 vendor parser loader；其他表达式不得伪装成已证明安全').toBe(true)
     expect(libOffenders, 'tools/lib（含子目录）只能保持 keyless 纯逻辑；本地驱动、危险 builtin 和运行调用必须隔离').toEqual([])
 
     // ② 任何 vitest 配置都不得把检查/工具目录编进测试发现——将来加第二个 config（replay lane）也算。

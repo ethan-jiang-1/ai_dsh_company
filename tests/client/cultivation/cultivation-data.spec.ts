@@ -380,7 +380,7 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
       listRecords: async () => {
         calls1 += 1
         if (calls1 === 1) {
-          await new Promise<void>(resolve => { releaseAbort = resolve })
+          await new Promise<void>((resolve) => { releaseAbort = resolve })
           return { ok: false as const, reason: 'dir-denied' }
         }
         return { ok: true as const, names: [] }
@@ -418,7 +418,7 @@ describe('useCultivationFeedback & useCultivationPanelData 切换与竞态（BUG
       listRecords: async () => {
         calls2 += 1
         if (calls2 === 1) {
-          await new Promise<void>(resolve => { releaseFirst = resolve })
+          await new Promise<void>((resolve) => { releaseFirst = resolve })
           return { ok: true as const, names: [] }
         }
         return { ok: true as const, names: ['r1.md'] }

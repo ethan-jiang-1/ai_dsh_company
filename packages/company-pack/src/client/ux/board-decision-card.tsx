@@ -607,108 +607,108 @@ function BoardDecisionCardBody({ matched, t }: BoardDecisionComposerProps): Reac
       </div>
 
       <div className="wk-decision-body">
-      {promptText !== '' ? <div className="wk-decision-question">{promptText}</div> : null}
+        {promptText !== '' ? <div className="wk-decision-question">{promptText}</div> : null}
 
-      {meta !== null && meta.metrics.length > 0 ? (
-        <div className="wk-decision-metrics" data-board-decision-metrics="">
-          {meta.metrics.map((metric, idx) => (
-            <div key={`${metric.label}:${String(idx)}`} className="wk-decision-metric-chip">
-              <span className="wk-decision-metric-label">{metric.label}</span>
-              <span className="wk-decision-metric-actual">{metric.actual}</span>
-              {metric.threshold !== undefined ? (
-                <Tag tone={metricToneToTag(metric.tone)}>
-                  {t('boardDecision.thresholdCompare', { threshold: metric.threshold })}
-                </Tag>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {meta !== null && meta.stances.length > 0 ? (
-        <div className="wk-decision-stances" data-board-decision-stances="">
-          {meta.stances.map((item, idx) => {
-            const roleDisplay = item.roleId !== undefined ? roleText(item.roleId, 'label', t) : item.role
-            const roleMark = item.roleId !== undefined ? ROLE_MARK[item.roleId] : item.role.slice(0, 2).toUpperCase()
-            return (
-              <div key={`${item.role}:${String(idx)}`} className="wk-decision-stance-card" data-stance={item.stance}>
-                <div className="wk-decision-stance-head">
-                  <span className="wk-decision-stance-role">
-                    <span className="wk-role-chip-mini" data-role={item.roleId ?? 'neutral'} aria-hidden="true">
-                      {roleMark}
-                    </span>
-                    <span>{roleDisplay}</span>
-                  </span>
-                  <Tag tone={STANCE_TONE[item.stance]}>
-                    {stanceDisplayLabel(item.stance, item.label, t)}
+        {meta !== null && meta.metrics.length > 0 ? (
+          <div className="wk-decision-metrics" data-board-decision-metrics="">
+            {meta.metrics.map((metric, idx) => (
+              <div key={`${metric.label}:${String(idx)}`} className="wk-decision-metric-chip">
+                <span className="wk-decision-metric-label">{metric.label}</span>
+                <span className="wk-decision-metric-actual">{metric.actual}</span>
+                {metric.threshold !== undefined ? (
+                  <Tag tone={metricToneToTag(metric.tone)}>
+                    {t('boardDecision.thresholdCompare', { threshold: metric.threshold })}
                   </Tag>
-                </div>
-                <p className="wk-decision-stance-summary">{item.summary}</p>
-              </div>
-            )
-          })}
-        </div>
-      ) : null}
-
-      {meta?.notes !== undefined && meta.notes !== '' ? (
-        <p className="wk-decision-notes">{meta.notes}</p>
-      ) : null}
-
-      {options.length > 0 ? (
-        <div className="wk-decision-options" data-board-decision-options="">
-          {options.map((opt, idx) => {
-            const selected = currentDraft.selected.includes(opt.label)
-            return (
-              <button
-                key={`${opt.label}-${String(idx)}`}
-                type="button"
-                className="wk-decision-option-btn"
-                data-selected={selected ? 'true' : 'false'}
-                aria-pressed={selected}
-                disabled={isReadOnly || submitting || !canSubmit}
-                onClick={() => { toggleOption(opt.label) }}
-              >
-                <span className="wk-decision-option-label">{opt.label}</span>
-                {opt.description !== undefined && opt.description.trim() !== '' ? (
-                  <span className="wk-decision-option-desc">{opt.description}</span>
                 ) : null}
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
 
-      <div className="wk-decision-custom-wrap">
-        <label className="wk-decision-custom-label" htmlFor={`wk-bd-custom-${matched.key}`}>
-          {t('boardDecision.customLabel')}
-        </label>
-        <textarea
-          id={`wk-bd-custom-${matched.key}`}
-          className="wk-decision-custom-input"
-          rows={2}
-          disabled={isReadOnly || submitting || !canSubmit}
-          placeholder={t('boardDecision.customPlaceholder')}
-          data-board-decision-custom=""
-          value={currentDraft.custom}
-          onChange={(event) => {
-            const nextValue = event.currentTarget.value
-            updateCurrentDraft(prev => ({ ...prev, custom: nextValue }))
-          }}
-          onKeyDown={(event) => {
+        {meta !== null && meta.stances.length > 0 ? (
+          <div className="wk-decision-stances" data-board-decision-stances="">
+            {meta.stances.map((item, idx) => {
+              const roleDisplay = item.roleId !== undefined ? roleText(item.roleId, 'label', t) : item.role
+              const roleMark = item.roleId !== undefined ? ROLE_MARK[item.roleId] : item.role.slice(0, 2).toUpperCase()
+              return (
+                <div key={`${item.role}:${String(idx)}`} className="wk-decision-stance-card" data-stance={item.stance}>
+                  <div className="wk-decision-stance-head">
+                    <span className="wk-decision-stance-role">
+                      <span className="wk-role-chip-mini" data-role={item.roleId ?? 'neutral'} aria-hidden="true">
+                        {roleMark}
+                      </span>
+                      <span>{roleDisplay}</span>
+                    </span>
+                    <Tag tone={STANCE_TONE[item.stance]}>
+                      {stanceDisplayLabel(item.stance, item.label, t)}
+                    </Tag>
+                  </div>
+                  <p className="wk-decision-stance-summary">{item.summary}</p>
+                </div>
+              )
+            })}
+          </div>
+        ) : null}
+
+        {meta?.notes !== undefined && meta.notes !== '' ? (
+          <p className="wk-decision-notes">{meta.notes}</p>
+        ) : null}
+
+        {options.length > 0 ? (
+          <div className="wk-decision-options" data-board-decision-options="">
+            {options.map((opt, idx) => {
+              const selected = currentDraft.selected.includes(opt.label)
+              return (
+                <button
+                  key={`${opt.label}-${String(idx)}`}
+                  type="button"
+                  className="wk-decision-option-btn"
+                  data-selected={selected ? 'true' : 'false'}
+                  aria-pressed={selected}
+                  disabled={isReadOnly || submitting || !canSubmit}
+                  onClick={() => { toggleOption(opt.label) }}
+                >
+                  <span className="wk-decision-option-label">{opt.label}</span>
+                  {opt.description !== undefined && opt.description.trim() !== '' ? (
+                    <span className="wk-decision-option-desc">{opt.description}</span>
+                  ) : null}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
+
+        <div className="wk-decision-custom-wrap">
+          <label className="wk-decision-custom-label" htmlFor={`wk-bd-custom-${matched.key}`}>
+            {t('boardDecision.customLabel')}
+          </label>
+          <textarea
+            id={`wk-bd-custom-${matched.key}`}
+            className="wk-decision-custom-input"
+            rows={2}
+            disabled={isReadOnly || submitting || !canSubmit}
+            placeholder={t('boardDecision.customPlaceholder')}
+            data-board-decision-custom=""
+            value={currentDraft.custom}
+            onChange={(event) => {
+              const nextValue = event.currentTarget.value
+              updateCurrentDraft(prev => ({ ...prev, custom: nextValue }))
+            }}
+            onKeyDown={(event) => {
             // oxlint-disable-next-line typescript/no-deprecated -- IME keyCode 229 fallback
-            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && event.keyCode !== 229) {
-              event.preventDefault()
-              void handleSubmit()
-            }
-          }}
-        />
-      </div>
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                event.preventDefault()
+                void handleSubmit()
+              }
+            }}
+          />
+        </div>
 
-      {errorMessage !== null ? (
-        <p className="wk-signoff-error" role="alert">
-          {t('boardDecision.errorRetry', { message: errorMessage })}
-        </p>
-      ) : null}
+        {errorMessage !== null ? (
+          <p className="wk-signoff-error" role="alert">
+            {t('boardDecision.errorRetry', { message: errorMessage })}
+          </p>
+        ) : null}
       </div>
 
       <div className="wk-decision-footer">

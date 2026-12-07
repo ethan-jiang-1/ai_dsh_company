@@ -98,7 +98,7 @@ describe('curated preset picker — pure allowlist & store invariants', () => {
       list: async () => {
         listCallCount += 1
         if (listCallCount === 1) {
-          await new Promise<void>(resolve => { resolveDelayedList = resolve })
+          await new Promise<void>((resolve) => { resolveDelayedList = resolve })
           return { ok: true, value: { presets: [{ id: 'standard', isDefault: true }] } }
         }
         return { ok: true, value: { presets: ALL_15_PRESETS } }

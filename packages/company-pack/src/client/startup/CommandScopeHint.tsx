@@ -74,7 +74,7 @@ export function CommandScopeHint(props: CommandScopeHintProps): ReactNode {
 export interface CommandScopeHintScope {
   readonly slots: {
     inject: (name: 'conversation.input.left', register: () => () => void) => void
-    register: (definition: { name: 'conversation.input.left', id: string, order: number, locale: typeof COMPANY_NS, inject: (sessionId: string) => unknown }, component: unknown) => () => void
+    register: (definition: { name: 'conversation.input.left'; id: string; order: number; locale: typeof COMPANY_NS; inject: (sessionId: string) => unknown }, component: unknown) => () => void
   }
 }
 

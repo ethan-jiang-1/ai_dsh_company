@@ -30,7 +30,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   const recordsOf = (workspace: string) => {
     const dir = join(workspace, '.dsh-company', 'cultivation', 'records')
     if (!existsSync(dir)) return []
-    return readdirSync(dir).filter(name => name.endsWith('.md')).map(name => {
+    return readdirSync(dir).filter(name => name.endsWith('.md')).map((name) => {
       const record = parseRecord(name.replace(/\.md$/, ''), readFileSync(join(dir, name), 'utf8'))
       if (record === null) throw new Error(`记录形状坏：${name}`)
       return record
@@ -38,7 +38,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   }
 
   it('correct + 合法 ref：host 读一轮、正文可空、source 人话、contexts 落盘', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       const { command } = cultivationRegistrations({}, query())
       const result = await invokeCultivation(command, 'ceo', workspace,
         `correct --context=${tokenOf({ kind: 'session', ref: 'session-1', label: '收口检查', role: 'ceo' })} 收口前逐项列出未决项 ::`)
@@ -60,7 +60,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   })
 
   it('suggest + 合法 ref：targetRole/proposerRole 不变，背景随记录走', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       const { command } = cultivationRegistrations({}, query())
       const result = await invokeCultivation(command, 'ceo', workspace,
         `suggest cfo --context=${tokenOf({ kind: 'session', ref: 'session-1' }, 'suggest')} 结论先列假设 ::`)
@@ -73,7 +73,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   })
 
   it('无 flag + 空正文仍拒；记录零落盘（旧路径不变）', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       const { command } = cultivationRegistrations({}, query())
       const result = await invokeCultivation(command, 'ceo', workspace, 'correct 收口前逐项列出未决项 ::')
       expect(result).toMatchObject({ kind: 'error' })
@@ -83,7 +83,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   })
 
   it('--work= 落记录 work 字段；有 work 时空正文放行；空值/坏编码/超限拒', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       const { command } = cultivationRegistrations({}, query())
       const empty = await invokeCultivation(command, 'ceo', workspace, 'correct --work= 期望 ::')
       expect(empty).toMatchObject({ kind: 'error' })
@@ -106,7 +106,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   })
 
   it('坏 token / 读不到 / child parent 不符：error 且零落盘', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       const badToken = await invokeCultivation(cultivationRegistrations({}, query()).command, 'ceo', workspace,
         'correct --context=bad$token 期望 ::')
       expect(badToken).toMatchObject({ kind: 'error' })
@@ -132,7 +132,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   })
 
   it('成品 ref 只在成品目录里认；缺失给可读错误', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
       writeFileSync(join(workspace, '.dsh-company/kb', 'deliverables-index.json'), JSON.stringify({
         schema: 1,
@@ -158,7 +158,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   })
 
   it('旧语法：--context（无 =）仍按期望句处理，不误判为背景', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       const { command } = cultivationRegistrations({}, query())
       const result = await invokeCultivation(command, 'ceo', workspace, 'correct --context is confusing :: 做法与证据。')
       expect(result).toMatchObject({ kind: 'success' })
@@ -197,7 +197,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   // 负例留证 2026-11-27：host/cultivation-context-read.ts 与 decodeContextToken 硬编码中文 ⇒ en 命令上下文读报错泄漏中文（BUG-405）；加 t/lang 后全英文即绿。BUG-405
   it('en 模式下坏 token / 无 sessionQuery / 读失败 / 子会话校验 / 缺成品均输出无中文英文错误（BUG-405）', async () => {
     const cjk = /[\u4e00-\u9fff]/
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       const en = (_zh: string, enText: string) => enText
 
       const badToken = await invokeCultivation(
@@ -294,7 +294,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
 
   // 负例留证 2026-12-04：BUG-498 & BUG-499 —— readSessionContext 从未释放 observeSession 返回的 Symbol.dispose 租约，readDeliverableContext 在 slug 缺且 label 全空白时产出空 title "" 污染落盘 ⇒ 以下两用例红；finally 释放 + 空白回退后绿。
   it('BUG-498：readSessionContext 在成功与各类提前返回路径均释放 observeSession 的 Symbol.dispose 租约', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       let activeLeases = 0
       let totalDisposed = 0
       const leasedQuery = (headerOver: Record<string, unknown> = {}, evOver = events) => ({
@@ -333,7 +333,7 @@ describe('可选参考背景（RFC：命令只带引用，host 读后写 context
   })
 
   it('BUG-499：deliverables-index 条目缺 slug 且 ref.label 为纯空白时，fallback 到非空默认标题而不污染记录', async () => {
-    await withCultivationWorkspace(async workspace => {
+    await withCultivationWorkspace(async (workspace) => {
       mkdirSync(join(workspace, '.dsh-company/kb'), { recursive: true })
       writeFileSync(
         join(workspace, '.dsh-company/kb', 'deliverables-index.json'),

@@ -170,7 +170,7 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
           const p = (handlers.get('approval/request')!).call(
             { sid: 'lead-1' },
             { id, toolName, reason } as never,
-            () => new Promise<void>(resolve => {
+            () => new Promise<void>((resolve) => {
               if (settle) resolve()
               else resolves.push(resolve)
             }),
@@ -188,7 +188,7 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
           const p = (handlers.get('user-questions/request')!).call(
             { sid: 'lead-1' },
             qPayload.req as never,
-            () => new Promise<void>(resolve => {
+            () => new Promise<void>((resolve) => {
               if (settle) resolve()
               else resolves.push(resolve)
             }),
@@ -261,7 +261,7 @@ describe('identity · mergeAttention 与 Live ↔ History 同源差分', () => {
     const pending = (handlers.get('approval/request')!).call(
       {},
       { toolName: 'request_signoff', callId: 'call-sign-1', reason: '折扣线双签' } as never,
-      () => new Promise<void>(resolve => { release = resolve }),
+      () => new Promise<void>((resolve) => { release = resolve }),
     )
     await Promise.resolve()
     const history = pendingAsks([

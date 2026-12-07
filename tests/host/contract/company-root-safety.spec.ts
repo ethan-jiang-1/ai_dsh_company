@@ -80,39 +80,39 @@ const WRITERS: readonly Writer[] = [
   {
     id: 'company.writeAtomic',
     target: 'kb/probe.json',
-    run: (workspace) => writeCompanyAtomic(workspace, '.dsh-company/kb/probe.json', 'probe\n'),
+    run: workspace => writeCompanyAtomic(workspace, '.dsh-company/kb/probe.json', 'probe\n'),
   },
   {
     // 注意：这两个 API 的形参历史上叫 companyHome，实际语义是 workspace（内部再 companyHomeOf）。
     // 传 `.dsh-company` 会双重前缀；BUG-150（测试侧）就是这次假红的留痕。
     id: 'catalog.regenerate',
     target: 'kb/deliverables-index.json',
-    run: (workspace) => regenerateCatalog(workspace),
+    run: workspace => regenerateCatalog(workspace),
   },
   {
     id: 'presented.write',
     target: 'deliverables-presented.json',
-    run: (workspace) => writePresentedLedger(workspace, LEDGER),
+    run: workspace => writePresentedLedger(workspace, LEDGER),
   },
   {
     id: 'startup.write',
     target: 'startup.json',
-    run: (workspace) => writeStartupSettings(workspace, SETTINGS),
+    run: workspace => writeStartupSettings(workspace, SETTINGS),
   },
   {
     id: 'bootstrap.apply',
     target: 'kb/company.md',
-    run: (workspace) => applyBootstrap(planBootstrap(CONTENT, workspace)),
+    run: workspace => applyBootstrap(planBootstrap(CONTENT, workspace)),
   },
   {
     id: 'export.governance',
     target: 'exports',
-    run: (workspace) => exportGovernance({ dshHome: join(workspace, '.dsh-home'), workspace }),
+    run: workspace => exportGovernance({ dshHome: join(workspace, '.dsh-home'), workspace }),
   },
   {
     id: 'cultivation.writeRecord',
     target: 'cultivation/records',
-    run: (workspace) => nodeCultivationStorage.writeRecord(join(workspace, '.dsh-company/cultivation/records'), {
+    run: workspace => nodeCultivationStorage.writeRecord(join(workspace, '.dsh-company/cultivation/records'), {
       kind: 'correction', targetRole: 'ceo', proposerRole: 'ceo', proposerKind: 'human',
       source: 'test', expectation: '稳', body: '先列清单',
     }),
@@ -120,19 +120,19 @@ const WRITERS: readonly Writer[] = [
   {
     id: 'log.write',
     target: 'logs/company-pack-upgrade.log',
-    run: (workspace) => appendUpgradeLog(workspace, 'probe'),
+    run: workspace => appendUpgradeLog(workspace, 'probe'),
   },
   {
     id: 'bundle.write',
     target: 'bundle.json',
-    run: (workspace) => writeBundleManifest(planBundleManifest({
+    run: workspace => writeBundleManifest(planBundleManifest({
       dshHome: join(workspace, '.dsh-home'), workspace, pack: { name: 'dsh-company-pack', version: '0.0.0-test' },
     })),
   },
   {
     id: 'cultivation.pendingRevoke',
     target: 'cultivation/.pending-revoke.json',
-    run: (workspace) => writePendingRevoke(workspace, {
+    run: workspace => writePendingRevoke(workspace, {
       schema: 1, role: 'ceo', slug: 'm1', revokedAt: 'x', createdAt: 'x', records: [],
     }),
   },

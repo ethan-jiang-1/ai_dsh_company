@@ -23,7 +23,7 @@ function handbookSurface(): string {
 }
 const yaml = createRequire(join(ROOT, 'vendor/dsh/package.json'))('js-yaml') as {
   load(text: string, options?: unknown): unknown
-  Type: new (tag: string, options: { kind: string, construct: (data: string) => string }) => unknown
+  Type: new (tag: string, options: { kind: string; construct: (data: string) => string }) => unknown
   DEFAULT_SCHEMA: { extend(types: unknown[]): unknown }
 }
 // DSH 的 preset 用 `!!js` 表达式；schema 校验只把它当字符串，不求值。
@@ -68,7 +68,7 @@ function rowBlock(role: string, rowId: string): string {
 describe('company roster（R1 回归：preset 必须可挂载）', () => {
   it('YAML 结构可解析：顶层数组 → insert → dsh-agent-preset → config.plugins（R5-15 keyless schema）', () => {
     for (const role of [...ROLES, 'worker-researcher']) {
-      const docs = yaml.load(roleYml(role), { schema: YAML_SCHEMA }) as Array<{ insert?: Array<{ name?: string, config?: { id?: string, plugins?: Array<{ id?: string, name?: string }> } }> }>
+      const docs = yaml.load(roleYml(role), { schema: YAML_SCHEMA }) as Array<{ insert?: Array<{ name?: string; config?: { id?: string; plugins?: Array<{ id?: string; name?: string }> } }> }>
       expect(Array.isArray(docs), `${role} 顶层必须是数组`).toBe(true)
       const insert = docs[0]?.insert
       expect(Array.isArray(insert), `${role} 缺 insert 数组`).toBe(true)
@@ -128,7 +128,7 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
   })
 
   it('preset 行引用的插件都在 pack 依赖声明里（DSH verify-cordis-config 同构；R5a 起 deps ∪ peers）', () => {
-    const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>, peerDependencies?: Record<string, string> }
+    const manifest = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; peerDependencies?: Record<string, string> }
     // R5a 起 runtime 依赖 = peerDependencies（docs/contracts/release.md：不精确钉死）；本断言按包名归一，
     // 两种声明都算"在列"——与 checks/gates/preset-row-deps.mjs 的门禁同口径。
     const deps = new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})])
@@ -209,7 +209,7 @@ describe('company roster（R1 回归：preset 必须可挂载）', () => {
   })
 
   it('五角色显示名共用公司前缀（D14 系列命名，R2 补角色时不许忘）', () => {
-    const names = ROLES.map(role => {
+    const names = ROLES.map((role) => {
       const match = /^ {8}name:\s*(.+)$/m.exec(roleYml(role))
       expect(match, `${role} 行内 config.name 缺失`).not.toBeNull()
       return (match as RegExpExecArray)[1]!.trim()

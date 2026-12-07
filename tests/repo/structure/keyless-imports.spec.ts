@@ -63,7 +63,7 @@ describe('keyless local import analysis', () => {
   })
 
   it('does not claim arbitrary computed imports are proven', () => {
-    const parsed = parseKeylessImports("await import(moduleName)\n")
+    const parsed = parseKeylessImports('await import(moduleName)\n')
     expect(parsed.imports).toEqual([])
     expect(parsed.unresolvedImports).toEqual(['moduleName'])
   })

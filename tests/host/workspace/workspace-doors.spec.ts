@@ -114,7 +114,7 @@ describe('workspace_doors 未设置与同名 preset 可区分（BUG-369）', () 
     registerWorkspaceDoors(ctx)
     emit('api-session/added', added('s1', '/ws/a'))
     emit('api-session/added', added('s2', '/ws/a', '(未选 preset)'))
-    const value = await tools[0]!.execute({}, execFor('/ws/a')) as { rows: { preset?: string, sessionCount: number }[] }
+    const value = await tools[0]!.execute({}, execFor('/ws/a')) as { rows: { preset?: string; sessionCount: number }[] }
     expect(value.rows).toContainEqual({ sessionCount: 1, duplicateWarning: false })
     expect(value.rows).toContainEqual({ preset: '(未选 preset)', sessionCount: 1, duplicateWarning: false })
   })

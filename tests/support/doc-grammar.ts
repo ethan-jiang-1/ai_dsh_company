@@ -99,7 +99,7 @@ function buildCombinatorialTable(random: () => number, seed: number): string[] {
 /** 生成覆盖全语法轴的 Markdown 文档及独立元数据。 */
 export function makeDocDetailed(seed: number): GeneratedDoc {
   const random = rng(seed)
-  const pick = <T,>(values: readonly T[]): T => values[Math.floor(random() * values.length)] as T
+  const pick = <T>(values: readonly T[]): T => values[Math.floor(random() * values.length)] as T
   const lines: string[] = []
   const multilineSpanLines: number[] = []
   let hasUnclosedBlockComment = false
@@ -184,7 +184,7 @@ export function makeDocDetailed(seed: number): GeneratedDoc {
   } else if (commentVariant === 1) {
     lines.push('  <!--', `## ${pick(SECTION_NAMES)}`, '### REQ-998 注释内假需求', '| x | y |', '-->', '')
   } else if (commentVariant === 2) {
-    lines.push(`段落前缀 <!-- 同行行内注释 --> 段落后缀 \`<!--\` 字面。`, '')
+    lines.push('段落前缀 <!-- 同行行内注释 --> 段落后缀 `<!--` 字面。', '')
   } else if (commentVariant === 3) {
     lines.push('段落前缀 <!-- 跨行行内注释', '普通续行', `--> ## ${pick(SECTION_NAMES)}`, '')
   } else {
@@ -194,7 +194,7 @@ export function makeDocDetailed(seed: number): GeneratedDoc {
   // 5. 转义字符（奇偶反斜杠紧邻反引号 + 次行真标题）与 BUG-181 跨行反引号策略轴
   const escapeVariant = Math.floor(random() * 5)
   if (escapeVariant === 0) {
-    lines.push(`\\# 转义井号不是标题 \`## 也不是\` \`\` \`双反引号内含<!--\` \`\``, '')
+    lines.push('\\# 转义井号不是标题 `## 也不是` `` `双反引号内含<!--` ``', '')
   } else if (escapeVariant === 1) {
     // 奇数反斜杠转义反引号：不开启跨行 code span，次行 `## <节>` 必须保持结构态真标题
     lines.push(

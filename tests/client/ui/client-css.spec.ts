@@ -596,7 +596,7 @@ describe('客户端 CSS 与原语标尺反回归守卫（W1/W2）', () => {
       ) {
         out.push(node.text)
       }
-      ts.forEachChild(node, child => { collectStringLiterals(child, out) })
+      ts.forEachChild(node, (child) => { collectStringLiterals(child, out) })
     }
     for (const file of walkTsx(join(ROOT, 'packages/company-pack/src/client'))) {
       const src = readFileSync(file, 'utf8')

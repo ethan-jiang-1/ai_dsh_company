@@ -229,13 +229,13 @@ export function useWorkspaceText(
     const timer = refreshMs === undefined
       ? undefined
       : setInterval(() => {
-          if (isDocumentVisible()) void run()
-        }, refreshMs)
+        if (isDocumentVisible()) void run()
+      }, refreshMs)
     const onVisibilityChange = refreshMs === undefined
       ? undefined
       : (): void => {
-          if (isDocumentVisible() && !controller.signal.aborted) void run()
-        }
+        if (isDocumentVisible() && !controller.signal.aborted) void run()
+      }
     if (onVisibilityChange !== undefined && typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange)
     }

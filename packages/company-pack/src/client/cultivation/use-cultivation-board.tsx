@@ -42,7 +42,7 @@ export interface CultivationBoardStateProps {
   readonly brokenRecords?: readonly string[] | undefined
   readonly unexpandedRecords?: number | undefined
   readonly actions?: CultivationActions | undefined
-  readonly openContext?: ((context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false, readonly problem: string }>) | undefined
+  readonly openContext?: ((context: CultivationContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly problem: string }>) | undefined
   readonly onRefresh?: (() => void) | undefined
   readonly language: CultivationLanguage
 }
@@ -149,7 +149,7 @@ export function useCultivationBoard(props: CultivationBoardStateProps) {
       result = { ok: false, text: copy.unexpected(renderThrown(error, lang)) }
     } finally {
       inFlight.current.delete(key)
-      setPendingIds(previous => {
+      setPendingIds((previous) => {
         const next = new Set(previous)
         next.delete(key)
         return next

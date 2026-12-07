@@ -125,13 +125,13 @@ export function useCompanyData(
   // team 态：Lead 会话的 Host 投影（0.2.2 任务板来自 agentTeam，名册来自 subagentCatalog v3 + byId）。
   const lead = leadOf(sessionId)
   const projection = useSessions(
-    (state) => state.projectionsBySession[lead]?.values.agentTeam ?? state.byId?.[lead]?.projectionValues?.agentTeam,
+    state => state.projectionsBySession[lead]?.values.agentTeam ?? state.byId?.[lead]?.projectionValues?.agentTeam,
   )
   const leadCatalog = useSessions(
-    (state) => state.projectionsBySession[lead]?.values.subagentCatalog ?? state.byId?.[lead]?.projectionValues?.subagentCatalog,
+    state => state.projectionsBySession[lead]?.values.subagentCatalog ?? state.byId?.[lead]?.projectionValues?.subagentCatalog,
   )
-  const projectionsBySession = useSessions((state) => state.projectionsBySession)
-  const byId = useSessions((state) => state.byId)
+  const projectionsBySession = useSessions(state => state.projectionsBySession)
+  const byId = useSessions(state => state.byId)
   // team 态唯一来源 = sessions store 的 agentTeam + subagentCatalog；不用 useProjection 兜底（BUG-140/BUG-146）。
   const team = useMemo(
     () => synthesizeTeamViewFromCatalog({ leadId: lead, team: projection ?? null, catalog: leadCatalog, byId, projectionsBySession }),

@@ -250,9 +250,9 @@ describe('Wave S2 CompanyGuideHub', () => {
     }
     const guideProps: Partial<ComponentProps<typeof CompanyGuideHub>> = {
       sessionId: 's-ceo-guide' as ComponentProps<typeof CompanyGuideHub>['sessionId'],
-      useSessions: (sel) => sel(sessionState as Parameters<typeof sel>[0]),
+      useSessions: sel => sel(sessionState as Parameters<typeof sel>[0]),
       useTabInfo: () => tabInfo as ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>,
-      useGuideEntries: (sel) => sel(SAMPLE_ENTRIES),
+      useGuideEntries: sel => sel(SAMPLE_ENTRIES),
       openSplit: vi.fn(),
       openFinal,
       t,
@@ -309,9 +309,9 @@ describe('Wave S2 CompanyGuideHub', () => {
     await act(async () => {
       root.render(createElement(CompanyGuideHub, {
         sessionId: 's-ceo-float' as ComponentProps<typeof CompanyGuideHub>['sessionId'],
-        useSessions: (sel) => sel(sessionState as Parameters<typeof sel>[0]),
+        useSessions: sel => sel(sessionState as Parameters<typeof sel>[0]),
         useTabInfo: () => tabInfo as ReturnType<ComponentProps<typeof CompanyGuideHub>['useTabInfo']>,
-        useGuideEntries: (sel) => sel(SAMPLE_ENTRIES),
+        useGuideEntries: sel => sel(SAMPLE_ENTRIES),
         openSplit: vi.fn(),
         openFinal,
         readCatalog: vi.fn(async () => ({ ok: true as const, text: catalogJson, eof: true })),

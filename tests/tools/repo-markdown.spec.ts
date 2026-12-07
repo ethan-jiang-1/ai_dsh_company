@@ -123,7 +123,7 @@ describe('tools/lib/repo-markdown 单原语契约', () => {
   it('loadCordisYaml 把 !!js Loader 表达式收成标量字符串（CORE_SCHEMA 会抛错）', () => {
     const text = [
       '- insert:',
-      "    - id: probe-row",
+      '    - id: probe-row',
       "      name: '@scope/pkg'",
       '      config:',
       '        path: !!js "process.getBuiltinModule(\'node:url\').fileURLToPath(new URL(\'../../x\', baseUrl))"',

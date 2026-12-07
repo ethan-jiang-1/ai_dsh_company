@@ -101,7 +101,7 @@ describe('交付物三态判据（R4：keyless 行为层）', () => {
 
   it('反证：塞一份没有 present 背书的成品即变红', () => {
     const rogue = 'deliverables/rogue/final.md'
-    const dir = r1CopyWith(root => {
+    const dir = r1CopyWith((root) => {
       mkdirSync(join(root, 'deliverables/rogue'), { recursive: true })
       writeFileSync(join(root, 'deliverables/rogue/final.md'), '# 没被 present 过的成品\n')
     })

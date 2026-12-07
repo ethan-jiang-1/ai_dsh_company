@@ -84,7 +84,7 @@ export type FollowLike = (
   request: {
     readonly address: unknown
     readonly maxMessages: number
-    readonly turnWindow: { readonly minMessages: number, readonly minTurns: number }
+    readonly turnWindow: { readonly minMessages: number; readonly minTurns: number }
     readonly assistantStream?: boolean
   },
   signal: AbortSignal,
@@ -105,7 +105,7 @@ const isMode = (value: unknown): value is SubagentMode =>
 
 const AUTO_AGENT_NAME_RE = /^agent-\d+$/i
 
-function memberOf(row: ContextSessionRowLike, byId: ReadonlyMap<string, ContextSessionRowLike>): { role?: string, mode: SubagentMode } {
+function memberOf(row: ContextSessionRowLike, byId: ReadonlyMap<string, ContextSessionRowLike>): { role?: string; mode: SubagentMode } {
   if (row.parentId === undefined) return { mode: 'unknown' }
   const parent = byId.get(row.parentId)
   // 历史 0.2.1 快照兼容：spawn_teammate 子会话可能继承 agentPreset:'ceo'，真实成员名在 agentTeam.members。
@@ -219,7 +219,7 @@ export function projectContextSessions(
   const projected: ContextSessionRow[] = []
   for (const row of scope) {
     const isChild = row.origin === 'subagent' || row.parentId !== undefined
-    const info: { role?: string, mode?: SubagentMode } = isChild ? memberOf(row, byId) : {}
+    const info: { role?: string; mode?: SubagentMode } = isChild ? memberOf(row, byId) : {}
     const preset = row.projectionValues?.agentPreset
     const presetRole = typeof preset === 'string' && (CULTIVATION_ROLES as readonly string[]).includes(preset) ? preset : undefined
     const role = isChild ? (info.role ?? presetRole) : presetRole

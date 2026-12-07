@@ -110,7 +110,7 @@ describe('installDockTabStripInView（BUG-569）', () => {
     const { strip, active } = buildStrip()
     strip.getBoundingClientRect = () => rect(0, 100)
     active.getBoundingClientRect = () => rect(200, 260)
-    await new Promise(resolve => { window.setTimeout(resolve, 5) })
+    await new Promise((resolve) => { window.setTimeout(resolve, 5) })
     expect(strip.getAttribute('data-company-tab-strip-bound')).toBe('true')
     expect(strip.scrollLeft).toBe(260 - 100 + TAB_STRIP_FADE)
     dispose()

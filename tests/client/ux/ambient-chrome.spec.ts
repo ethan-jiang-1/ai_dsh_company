@@ -44,7 +44,7 @@ const dockProps = (p: HookInput<DockProps>): DockProps => p as DockProps
 const statusPillProps = (p: HookInput<StatusPillProps>): StatusPillProps => p as StatusPillProps
 
 function useHookFrom<T>(obs: { getSnapshot(): T }) {
-  return <S,>(sel: (v: T) => S) => sel(obs.getSnapshot())
+  return <S>(sel: (v: T) => S) => sel(obs.getSnapshot())
 }
 
 const mounted: Array<{ root: Root; container: HTMLDivElement }> = []
@@ -110,14 +110,14 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const tZh = makeT(zh)
     const tEn = makeT(en)
 
-    const useSessionsCompany = <S,>(sel: (v: {
+    const useSessionsCompany = <S>(sel: (v: {
       projectionsBySession: Record<string, { values: Record<string, unknown> }>
     }) => S) => sel({
       projectionsBySession: {
         s1: { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 2, presentedCount: 0 } } },
       },
     })
-    const useSessionsCasualCeo = <S,>(sel: (v: {
+    const useSessionsCasualCeo = <S>(sel: (v: {
       projectionsBySession: Record<string, { values: Record<string, unknown> }>
       byId: Record<string, { blank: boolean }>
     }) => S) => sel({
@@ -208,9 +208,9 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
 
     // Ordinary non-company, blank, and normal casual CEO sessions hide MotionCommandDock; 0-pending hides HeaderAttentionUtility
     done()
-    const useSessionsOther = <S,>(sel: (v: { projectionsBySession: Record<string, undefined>; byId?: Record<string, { blank?: boolean }> }) => S) =>
+    const useSessionsOther = <S>(sel: (v: { projectionsBySession: Record<string, undefined>; byId?: Record<string, { blank?: boolean }> }) => S) =>
       sel({ projectionsBySession: {}, byId: {} })
-    const useSessionsBlank = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }>; byId: Record<string, { blank: boolean }> }) => S) =>
+    const useSessionsBlank = <S>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }>; byId: Record<string, { blank: boolean }> }) => S) =>
       sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } }, byId: { s1: { blank: true } } })
     rerender(createElement(
       Fragment,
@@ -269,8 +269,8 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     const onRunPreDeliveryCheck = vi.fn()
     const openTab = vi.fn()
     const obs = asAttentionObservable(createAttentionRegistry())
-    const useInputStub = <S,>(sel: (s: { draft: string }) => S): S => sel({ draft: 'MY UNSENT USER DRAFT' })
-    const useSessionsCompany = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
+    const useInputStub = <S>(sel: (s: { draft: string }) => S): S => sel({ draft: 'MY UNSENT USER DRAFT' })
+    const useSessionsCompany = <S>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
       sel({ projectionsBySession: { s1: { values: { agentPreset: 'ceo', companySessionPulse: { delegationCount: 1 } } } } })
 
     const { container } = mountDom(createElement(
@@ -303,9 +303,9 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
   })
 
   it('BUG-400 + BUG-404：动态登记工坊即时卸载胶囊、合并待办源显示历史计数、推进态指令切换保留目录参数', () => {
-    const useSessionsOther = <S,>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
+    const useSessionsOther = <S>(sel: (v: { projectionsBySession: Record<string, undefined> }) => S) =>
       sel({ projectionsBySession: {} })
-    const useSessionsCompany = <S,>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
+    const useSessionsCompany = <S>(sel: (v: { projectionsBySession: Record<string, { values: Record<string, unknown> }> }) => S) =>
       sel({ projectionsBySession: { 's-dyn': { values: { agentPreset: 'ceo' } } } })
     const mergedObs = { getSnapshot: () => [{ kind: 'approval' as const }] }
 
@@ -349,7 +349,7 @@ describe('Header / Footer / Hero / MotionDock / ComposerDock', () => {
     // 未注入 onRunPreDeliveryCheck 时，点交付前复核平滑回退打开阅卷档案，且零半截命令写入
     const fallbackOpenTab = vi.fn()
     const swapDraft = vi.fn()
-    const useCfo = <S,>(sel: (v: {
+    const useCfo = <S>(sel: (v: {
       projectionsBySession: Record<string, { values: Record<string, unknown> }>
       byId: Record<string, { blank: boolean }>
     }) => S) => sel({

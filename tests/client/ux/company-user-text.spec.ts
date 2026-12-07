@@ -125,7 +125,7 @@ describe('Wave W2 company userText rules', () => {
     host.remove()
   })
 
-// 负例留证 2026-11-28：WORD_CHAR_RE 含 '.' 导致英文句末 `@ceo.` 失效被 fileReferenceRule 劫持且 URL/@file/REQ-001.md 边界不对称（BUG-417）；区句末标点与扩展名即绿。BUG-417
+  // 负例留证 2026-11-28：WORD_CHAR_RE 含 '.' 导致英文句末 `@ceo.` 失效被 fileReferenceRule 劫持且 URL/@file/REQ-001.md 边界不对称（BUG-417）；区句末标点与扩展名即绿。BUG-417
   it('BUG-417：英语句末 @ceo./@vp-eng. 正常命中，URL 与 .md 后缀不误截', () => {
     const collectRoles = (input: string): string[] => {
       const out: string[] = []
@@ -165,7 +165,7 @@ describe('Wave W2 company userText rules', () => {
       byId: { s1: { projectionValues: { agentPreset: 'standard' } } },
     }
     const listeners = new Set<() => void>()
-    const useSessions = <S,>(sel: (state: typeof snapshot) => S): S =>
+    const useSessions = <S>(sel: (state: typeof snapshot) => S): S =>
       useSyncExternalStore(
         (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
         () => sel(snapshot),

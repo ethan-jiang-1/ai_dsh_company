@@ -23,7 +23,7 @@ function relativePaths(text: string, prefix: RegExp): string[] {
 }
 
 function markdownFiles(dir: string, prefix = ''): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
     if (entry.isDirectory()) return markdownFiles(join(dir, entry.name), rel)
     return entry.name.endsWith('.md') ? [rel] : []

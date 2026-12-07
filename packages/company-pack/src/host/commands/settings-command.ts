@@ -125,7 +125,7 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
     name: 'company-settings',
     description: text(STARTUP_COMMAND_COPY.description.zh, STARTUP_COMMAND_COPY.description.en),
     input: { hint: text(STARTUP_COMMAND_COPY.hint.zh, STARTUP_COMMAND_COPY.hint.en) },
-    handler: async ({ rawInput, agent }: { readonly rawInput: string, readonly agent?: StartupAgentLike }) => {
+    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: StartupAgentLike }) => {
       const lang = langOf()
       // 停写回执也随语言（BUG-338/BUG-510）：与 /cultivation 同用成对措辞。
       const paused = blockedCompanyTextPair(options.blockedReason, '设置', 'changing settings', options.blockedReasonEn)
@@ -160,18 +160,18 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
           ? ''
           : currentState.problem === 'unsupported'
             ? text(
-                '⚠ startup.json schema 高于本包支持；当前按 auto 显示，重新 set 会覆盖。\n',
-                'Warning: startup.json schema is newer than this pack supports; showing auto for now, and a new set overwrites it.\n',
-              )
+              '⚠ startup.json schema 高于本包支持；当前按 auto 显示，重新 set 会覆盖。\n',
+              'Warning: startup.json schema is newer than this pack supports; showing auto for now, and a new set overwrites it.\n',
+            )
             : currentState.problem === 'unsafe'
               ? text(
-                  '⚠ startup.json 路径不安全（symlink / 目录占坑 / 非普通文件）；当前按 auto 显示，拒绝信任盘上内容。\n',
-                  'Warning: startup.json path is unsafe (symlink / directory / non-regular file); showing auto without trusting disk contents.\n',
-                )
+                '⚠ startup.json 路径不安全（symlink / 目录占坑 / 非普通文件）；当前按 auto 显示，拒绝信任盘上内容。\n',
+                'Warning: startup.json path is unsafe (symlink / directory / non-regular file); showing auto without trusting disk contents.\n',
+              )
               : text(
-                  '⚠ startup.json 损坏；当前按 auto 显示，重新 set 会覆盖。\n',
-                  'Warning: startup.json is corrupt; showing auto for now, and a new set overwrites it.\n',
-                )
+                '⚠ startup.json 损坏；当前按 auto 显示，重新 set 会覆盖。\n',
+                'Warning: startup.json is corrupt; showing auto for now, and a new set overwrites it.\n',
+              )
         const wikiLine = current.wiki === null
           ? text('wiki=auto', 'wiki=auto')
           : wikiCheck.ok
@@ -245,12 +245,12 @@ export function registerSettingsCommand(ctx: Context, options: SettingsCommandOp
       // A3：wiki 指针写进去就查一次——失效要说出来，不能等模型去 read 一个空气目录。
       const wikiWarning = parsed.field === 'wiki' && writtenValue !== null
         ? (() => {
-            const check = checkWikiPointer(workspace, writtenValue)
-            if (check.ok) return ''
-            const why = check.problem === null ? '' : `：${wikiProblemText(check.problem, text)}`
-            return text(`\n⚠ 这个 wiki 指针暂时不可用${why}；修好目录或 index.md 前，角色会被告知「指针失效」。`,
-              `\nWarning: this wiki pointer is not usable${check.problem === null ? '' : `: ${wikiProblemText(check.problem, text)}`}; until the directory and index.md exist, roles are told the pointer is invalid.`)
-          })()
+          const check = checkWikiPointer(workspace, writtenValue)
+          if (check.ok) return ''
+          const why = check.problem === null ? '' : `：${wikiProblemText(check.problem, text)}`
+          return text(`\n⚠ 这个 wiki 指针暂时不可用${why}；修好目录或 index.md 前，角色会被告知「指针失效」。`,
+            `\nWarning: this wiki pointer is not usable${check.problem === null ? '' : `: ${wikiProblemText(check.problem, text)}`}; until the directory and index.md exist, roles are told the pointer is invalid.`)
+        })()
         : ''
       return {
         kind: 'success' as const,

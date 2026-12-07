@@ -238,7 +238,7 @@ describe('策略 wiki 输入：受控、切会话清理与并发护栏（BUG-301
   async function mountWith(
     store: StartupStore,
     save: (field: string, value: string | null) => Promise<{ ok: boolean }>,
-    resetImpl: (sessionId: string) => Promise<{ ok: boolean, message?: string }> = async () => ({ ok: true }),
+    resetImpl: (sessionId: string) => Promise<{ ok: boolean; message?: string }> = async () => ({ ok: true }),
   ) {
     const host = document.createElement('div')
     document.body.append(host)
@@ -706,7 +706,7 @@ describe('StrategyButton', () => {
         },
       ]]) as StrategySessionsState['byId'],
     }
-    const useByIdOnly: Parameters<typeof StrategyButton>[0]['useSessions'] = (sel) =>
+    const useByIdOnly: Parameters<typeof StrategyButton>[0]['useSessions'] = sel =>
       sel(byIdState as StrategySessionsState)
     const host = document.createElement('div')
     document.body.append(host)

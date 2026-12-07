@@ -68,7 +68,7 @@ export function hasStructuralSection(text: string, needle: string): boolean {
   const scan = scanDocumentDetailed(text)
   if (wanted.startsWith('|')) {
     const cells = splitTableRow(wanted)
-    return scan.lines.some(line => {
+    return scan.lines.some((line) => {
       if (!line.structural || !line.text.trim().startsWith('|')) return false
       const row = splitTableRow(line.text)
       return cells.length <= row.length && cells.every((cell, index) => row[index] === cell)

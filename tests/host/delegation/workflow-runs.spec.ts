@@ -66,7 +66,7 @@ async function installHarness(hasWorkflow: boolean) {
   disposers.push(() => agentHarness.disposeAgent(host), () => host.fiber.dispose())
   registerWorkflowRuns(host)
   emitAgentCreated(host, agentHarness.agent)
-  await new Promise(resolve => { setImmediate(resolve) })
+  await new Promise((resolve) => { setImmediate(resolve) })
   return agentHarness.tools
 }
 

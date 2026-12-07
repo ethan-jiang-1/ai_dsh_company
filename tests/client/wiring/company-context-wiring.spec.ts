@@ -37,8 +37,8 @@ const readCatalog = async () => null
 
 const wiringFor = (scoped: ReturnType<typeof makeScoped>) =>
   makeContextWiring(scoped as never, leadOf as never, rawFollow as never, readCatalog as never) as unknown as {
-    readonly openContext: (sessionId: string, context: unknown) => Promise<{ readonly ok: boolean, readonly problem?: string }>
-    readonly contextSources: (sessionId: string) => { readonly listSessions: (id: string, role?: string) => { readonly ok: boolean, readonly value: readonly unknown[] } }
+    readonly openContext: (sessionId: string, context: unknown) => Promise<{ readonly ok: boolean; readonly problem?: string }>
+    readonly contextSources: (sessionId: string) => { readonly listSessions: (id: string, role?: string) => { readonly ok: boolean; readonly value: readonly unknown[] } }
   }
 
 const sessionContext = (over = {}) => ({ kind: 'session', ref: 'session-1', title: 't', excerpt: '', ...over })

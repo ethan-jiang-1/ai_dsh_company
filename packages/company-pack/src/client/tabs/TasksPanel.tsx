@@ -83,41 +83,41 @@ export function TasksTableView({ view, roleLabel = name => name, t = defaultT }:
       {tasks.length === 0
         ? <StateNote text={t('tasks.empty')} />
         : (
-            <div className="wk-task-list" role="list" aria-label={t('tasks.title')}>
-              <div className="wk-task-list-head" aria-hidden="true">
-                <span>{t('tasks.col.task')}</span>
-                <span>{t('tasks.col.dependencies')}</span>
-                <span>{t('tasks.col.status')}</span>
-                <span>{t('tasks.col.owner')}</span>
-              </div>
-              {tasks.map(task => (
-                <div key={task.id} role="listitem" className="wk-task-row">
-                  <div className="wk-task-cell" data-col="subject">
-                    <span className="wk-cell-id">{task.id}@{task.revision}</span>
-                    <span>{task.subject}</span>
-                  </div>
-                  <div className="wk-task-cell" data-col="blocked">
-                    {task.blockedBy.length === 0
-                      ? '—'
-                      : (
-                          <span className="wk-deps">
-                            {task.blockedBy.map(id => <DependencyLabel key={id} id={id} byId={byId} roleLabel={roleLabel} t={t} />)}
-                          </span>
-                        )}
-                  </div>
-                  <div className="wk-task-cell" data-col="status">
-                    <Tag tone={task.status === 'completed' ? 'success' : task.status === 'in_progress' ? 'info' : 'outline'}>
-                      {STATUS_KEYS[task.status] === undefined ? task.status : t(STATUS_KEYS[task.status] as CompanyKey)}
-                    </Tag>
-                    {task.status === 'pending' && task.ready === false ? <span className="wk-meta">{t('tasks.blocked')}</span> : null}
-                    {task.statusGap ? <span className="wk-meta">{` · ${t('tasks.gap.status')}`}</span> : null}
-                    {task.revisionGap ? <span className="wk-meta">{` · ${t('tasks.gap.revision')}`}</span> : null}
-                  </div>
-                  <div className="wk-task-cell" data-col="owner">{task.ownerName === null ? t('tasks.unassigned') : roleLabel(task.ownerName)}</div>
-                </div>
-              ))}
+          <div className="wk-task-list" role="list" aria-label={t('tasks.title')}>
+            <div className="wk-task-list-head" aria-hidden="true">
+              <span>{t('tasks.col.task')}</span>
+              <span>{t('tasks.col.dependencies')}</span>
+              <span>{t('tasks.col.status')}</span>
+              <span>{t('tasks.col.owner')}</span>
             </div>
-          )}
+            {tasks.map(task => (
+              <div key={task.id} role="listitem" className="wk-task-row">
+                <div className="wk-task-cell" data-col="subject">
+                  <span className="wk-cell-id">{task.id}@{task.revision}</span>
+                  <span>{task.subject}</span>
+                </div>
+                <div className="wk-task-cell" data-col="blocked">
+                  {task.blockedBy.length === 0
+                    ? '—'
+                    : (
+                      <span className="wk-deps">
+                        {task.blockedBy.map(id => <DependencyLabel key={id} id={id} byId={byId} roleLabel={roleLabel} t={t} />)}
+                      </span>
+                    )}
+                </div>
+                <div className="wk-task-cell" data-col="status">
+                  <Tag tone={task.status === 'completed' ? 'success' : task.status === 'in_progress' ? 'info' : 'outline'}>
+                    {STATUS_KEYS[task.status] === undefined ? task.status : t(STATUS_KEYS[task.status] as CompanyKey)}
+                  </Tag>
+                  {task.status === 'pending' && task.ready === false ? <span className="wk-meta">{t('tasks.blocked')}</span> : null}
+                  {task.statusGap ? <span className="wk-meta">{` · ${t('tasks.gap.status')}`}</span> : null}
+                  {task.revisionGap ? <span className="wk-meta">{` · ${t('tasks.gap.revision')}`}</span> : null}
+                </div>
+                <div className="wk-task-cell" data-col="owner">{task.ownerName === null ? t('tasks.unassigned') : roleLabel(task.ownerName)}</div>
+              </div>
+            ))}
+          </div>
+        )}
     </>
   )
 }
@@ -143,7 +143,7 @@ export type TasksActionProps =
 export function TasksAction({ sessionId, leadOf, openTasks, useSessions, t = defaultT }: TasksActionProps) {
   // 活动任务计数：直接读 Lead 的 `agentTeam` 投影（live 优先，缺席回退 `byId[lead].projectionValues`，零多余对象分配）。
   const lead = leadOf(sessionId)
-  const team = useSessions((state) => (
+  const team = useSessions(state => (
     state.projectionsBySession?.[lead]?.values?.agentTeam
     ?? (state.byId?.[lead]?.projectionValues?.agentTeam as TeamViewLike | undefined)
   ))

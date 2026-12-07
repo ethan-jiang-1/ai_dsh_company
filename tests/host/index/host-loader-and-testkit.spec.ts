@@ -57,9 +57,9 @@ afterEach(() => {
   }
 })
 
-const VALID_MRD = `---\nlayer: MRD\ndefinition: json-ledger\n---\n\n\`\`\`json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"Opp","segment":"Seg","pain":"Pain","evidence":[{"kind":"fact","source":"interview"}],"recommendation":"go"}]}}\n\`\`\`\n`
-const VALID_STRS = `---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 Stakeholder Need\n- traces: [MR-001]\n`
-const VALID_PRD = `---\nlayer: PRD\ndefinition: headings\n---\n\n# PRD\n\n## Slices\n\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | E2E | REQ-001 | ok |\n\n## Requirements (definition point)\n\n### REQ-001 Req\n\n- userStory: As a user I want it\n- acceptance:\n  - AC-001-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-002]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n`
+const VALID_MRD = '---\nlayer: MRD\ndefinition: json-ledger\n---\n\n```json\n{"mrd":{"version":"0.1","status":"draft","opportunities":[{"id":"MR-001","title":"Opp","segment":"Seg","pain":"Pain","evidence":[{"kind":"fact","source":"interview"}],"recommendation":"go"}]}}\n```\n'
+const VALID_STRS = '---\nlayer: StRS\ndefinition: headings\n---\n\n### REQ-002 Stakeholder Need\n- traces: [MR-001]\n'
+const VALID_PRD = '---\nlayer: PRD\ndefinition: headings\n---\n\n# PRD\n\n## Slices\n\n| slice | Goal | Requirements (explicit ids) | Exit condition |\n|---|---|---|---|\n| S1 | E2E | REQ-001 | ok |\n\n## Requirements (definition point)\n\n### REQ-001 Req\n\n- userStory: As a user I want it\n- acceptance:\n  - AC-001-1\n    - given: g\n    - when: w\n    - then: t\n- source: [MR-001]\n- traces: [REQ-002]\n- slice: S1\n- type: functional\n- priority: P0\n- status: draft\n- verification: test\n- dependsOn: []\n- openQuestions: []\n- changeLog: []\n'
 
 describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd session-evidence', () => {
   it('dsh-agent-loop-testkit：真实 ToolRuntime pre-execute 拦截坏 PRD present 并放行合法 PRD', async () => {
@@ -188,7 +188,7 @@ describe('DSH Host Testkit + Mock LLM Server + Cordis Loader/Include + v4 zstd s
             deltaText = sse
               .split('\n')
               .filter(l => l.startsWith('data: ') && !l.includes('[DONE]'))
-              .map(l => {
+              .map((l) => {
                 try {
                   const ev = JSON.parse(l.slice(6)) as { delta?: { text?: string } }
                   return ev.delta?.text ?? ''

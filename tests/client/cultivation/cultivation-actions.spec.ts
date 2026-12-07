@@ -30,8 +30,8 @@ const SESSION = 'session-1' as SessionId
 /** 一个记录 host 网络边界的桩面（默认可控返回）。 */
 function stubFace(
   answer: Awaited<ReturnType<CommandsRemoteFace['execute']>> | (() => Promise<never>),
-): { readonly face: CommandsRemoteFace, readonly calls: Array<{ sessionId: SessionId, line: string, attachments: readonly unknown[] }> } {
-  const calls: Array<{ sessionId: SessionId, line: string, attachments: readonly unknown[] }> = []
+): { readonly face: CommandsRemoteFace; readonly calls: Array<{ sessionId: SessionId; line: string; attachments: readonly unknown[] }> } {
+  const calls: Array<{ sessionId: SessionId; line: string; attachments: readonly unknown[] }> = []
   return {
     calls,
     face: {

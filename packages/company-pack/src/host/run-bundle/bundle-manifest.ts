@@ -129,7 +129,7 @@ export function currentPackMetadata(moduleUrl: string = import.meta.url): PackMe
   for (const rel of ['../package.json', '../../../package.json']) {
     const path = fileURLToPath(new URL(rel, moduleUrl))
     if (!existsSync(path)) continue
-    const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown, version?: unknown }
+    const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown; version?: unknown }
     if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') throw new Error(`pack package.json 缺 name/version：${path}`)
     return { name: pkg.name, version: pkg.version }
   }

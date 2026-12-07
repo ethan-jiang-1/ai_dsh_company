@@ -52,7 +52,7 @@ export function startupFaceFrom(settings: WorkspaceTextRead, options: WorkspaceT
  * @returns 可直接写入共享仓的面。
  */
 export async function startupFaceFromReads(
-  reads: { readonly settings: WorkspaceTextRead, readonly options: WorkspaceTextRead },
+  reads: { readonly settings: WorkspaceTextRead; readonly options: WorkspaceTextRead },
   probePresent: () => Promise<boolean>,
 ): Promise<StartupFace> {
   const present = reads.settings.ok ? false : await probePresent()

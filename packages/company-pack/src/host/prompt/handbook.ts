@@ -51,9 +51,9 @@ export function readHandbook(contentDir: string, workspace?: string): HandbookIn
   // contentDir 随单次 bundle 安装路径固定，会话多轮间保持稳定（保 KV 前缀缓存）；头部位置同步受 replay 录制锚定。
   const text = [
     `Company content (read-only): ${contentDir}`,
-    `When a role or skill says \`<company-content>/...\`, read that absolute path.`,
-    `Pack-relative paths like \`content/...\` in skills and content resolve against this same directory.`,
-    `If \`.dsh-company/overrides/...\` exists, prefer the override for templates/charters/handbook.`,
+    'When a role or skill says `<company-content>/...`, read that absolute path.',
+    'Pack-relative paths like `content/...` in skills and content resolve against this same directory.',
+    'If `.dsh-company/overrides/...` exists, prefer the override for templates/charters/handbook.',
     '',
     raw,
   ].join('\n')

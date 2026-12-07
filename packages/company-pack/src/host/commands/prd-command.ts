@@ -55,7 +55,7 @@ export function registerPrdCommand(ctx: Context, options: PrdCommandOptions): vo
       'Product requirement check: validate numbering, source traceability, acceptance criteria, dependencies and status of MRD/PRD (human command)',
     ),
     input: { hint: text('check <deliverables 目录名>', 'check <deliverables-directory>') },
-    handler: async ({ rawInput, agent }: { readonly rawInput: string, readonly agent?: CommandAgent }) => {
+    handler: async ({ rawInput, agent }: { readonly rawInput: string; readonly agent?: CommandAgent }) => {
       const workspace = commandWorkspace(options.workspace, agent)
       if (workspace === '') {
         return {

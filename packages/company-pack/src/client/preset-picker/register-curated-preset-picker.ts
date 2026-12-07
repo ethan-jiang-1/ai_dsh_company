@@ -91,12 +91,12 @@ function isMainBlankSession(
   return agentPreset === undefined
     ? summary
     : {
-        ...summary,
-        projectionValues: {
-          ...summary.projectionValues,
-          agentPreset,
-        },
-      }
+      ...summary,
+      projectionValues: {
+        ...summary.projectionValues,
+        agentPreset,
+      },
+    }
 }
 
 /** Create a display resolver backed by the reactive company locale translator. */

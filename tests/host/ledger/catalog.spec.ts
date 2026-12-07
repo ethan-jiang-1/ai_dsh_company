@@ -328,7 +328,7 @@ describe('host catalog', () => {
         { header: { id: 's-out', cwd: '/tmp/elsewhere' } },
       ],
       observeSession: async (id: string) => ({
-        events: (events.get(id) ?? []) as { type?: string, data?: unknown }[],
+        events: (events.get(id) ?? []) as { type?: string; data?: unknown }[],
         [Symbol.dispose]: () => { disposed.push(id) },
       }),
     }

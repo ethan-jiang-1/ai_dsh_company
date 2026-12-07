@@ -53,7 +53,7 @@ describe('independent capture oracle', () => {
     expect(readFileSync(join(out, 'workspace.expected/nested/file.txt'), 'utf8')).toBe('expected')
   })
 
-  it.each(['live', 'live/nested', '.'])('rejects expected sources overlapping live: %s', name => {
+  it.each(['live', 'live/nested', '.'])('rejects expected sources overlapping live: %s', (name) => {
     const cwd = tree('live')
     expect(() => capture({ cwd, out: join(root, 'scenario'), expectedSource: join(root, name) })).toThrow('overlap')
     expect(existsSync(join(root, 'scenario'))).toBe(false)

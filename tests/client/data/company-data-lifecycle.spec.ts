@@ -50,7 +50,7 @@ function channel(initial: readonly TeamStreamFrame[] = []) {
     api.signal = signal
     while (!signal.aborted) {
       if (queue.length > 0) { yield queue.shift()!; continue }
-      await new Promise<void>(resolve => { wake = resolve }).then(() => { wake = undefined })
+      await new Promise<void>((resolve) => { wake = resolve }).then(() => { wake = undefined })
     }
   }
   return { api, follow }
@@ -98,7 +98,7 @@ function mountHarness(initial: {
 }
 
 const injectedOf = (follow: CompanyDataInjected['follow']): CompanyDataInjected =>
-  ({ leadOf: (id) => id, follow })
+  ({ leadOf: id => id, follow })
 
 describe('useCompanyData 订阅生命周期', () => {
   it('stream:false 不订阅事件流（follow 零调用）；team 投影照折四个读模型', async () => {
@@ -185,7 +185,7 @@ describe('useCompanyData 订阅生命周期', () => {
   it('卸载后流再吐帧直接退场（controller.signal.aborted 中止后续迭代）', async () => {
     let release!: () => void
     let continuedAfterAbort = false
-    const gate = new Promise<void>(resolve => { release = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
     const lateFollow: CompanyDataInjected['follow'] = async function* () {
       await gate
       yield { kind: 'history', events: [memberActive('m-1', 1)] }
@@ -276,8 +276,8 @@ describe('useCompanyData 订阅生命周期', () => {
     let callCount = 0
     const load = (): Promise<{ ok: true; text: string; eof: true }> => {
       callCount += 1
-      if (callCount === 1) return new Promise(r => { resolveSlow = r })
-      return new Promise(r => { resolveFast = r })
+      if (callCount === 1) return new Promise((r) => { resolveSlow = r })
+      return new Promise((r) => { resolveFast = r })
     }
     let latestState: ReturnType<typeof useWorkspaceText>['state'] = { status: 'loading' }
     function Probe(): ReactElement | null {

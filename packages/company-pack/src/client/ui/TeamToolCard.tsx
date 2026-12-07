@@ -312,11 +312,11 @@ export function TeamToolCard({
     : (detailToken === undefined
       ? detail
       : t(detailToken.key, {
-          ...detailToken.params,
-          ...(detailToken.ids === undefined
-            ? { ids: joinList(blockIds ?? [], listSeparator(t)) }
-            : { ids: joinList(detailToken.ids, listSeparator(t)) }),
-        }))
+        ...detailToken.params,
+        ...(detailToken.ids === undefined
+          ? { ids: joinList(blockIds ?? [], listSeparator(t)) }
+          : { ids: joinList(detailToken.ids, listSeparator(t)) }),
+      }))
   const isQuiet = QUIET_TEAM_TOOL_KEYS.has(toolName)
   const expandable = output !== null || (resolvedDetail !== null && resolvedDetail.length > 60) || (isQuiet && inspect !== undefined)
   const open = expanded && expandable

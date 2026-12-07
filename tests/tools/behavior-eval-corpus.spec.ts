@@ -40,12 +40,12 @@ describe('Eval Wave 3 Slice 3B: behavioral corpus (15-20 cases, tier split, 1998
       ...corpus,
       cases: corpus.cases.map(c => c.case_id === 'cfo-signoff-threshold-short'
         ? {
-            ...c,
-            trajectorySpec: {
-              ...c.trajectorySpec,
-              milestones: c.trajectorySpec.milestones.slice(0, 1),
-            },
-          }
+          ...c,
+          trajectorySpec: {
+            ...c.trajectorySpec,
+            milestones: c.trajectorySpec.milestones.slice(0, 1),
+          },
+        }
         : c),
     }
     const milestonePairCheck = validateBehaviorCorpus(mismatchedMilestonePair)

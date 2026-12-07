@@ -117,7 +117,7 @@ describe('资产 lane 注册表（空间完备）', () => {
   })
 
   it('每个改动面都有证据：surface lane 或显式无条件覆盖（选择器不再静默返回空，BUG-186）', () => {
-    const unclassified = SURFACE_SAMPLES.filter(sample => {
+    const unclassified = SURFACE_SAMPLES.filter((sample) => {
       const { assets, covered } = selectSurfaces([sample])
       return assets.length === 0 && covered.length === 0
     })
@@ -148,7 +148,7 @@ describe('资产 lane 注册表（空间完备）', () => {
       'packages/company-pack/scripts/prepack-check.mjs', 'packages/company-pack/tsconfig.json',
       'packages/company-pack/tsdown.config.ts', 'docs/contracts/runtime.md',
     ]
-    const unclassified = trackedSamples.filter(sample => {
+    const unclassified = trackedSamples.filter((sample) => {
       const { assets, covered } = selectSurfaces([sample])
       return assets.length === 0 && covered.length === 0
     })
@@ -163,7 +163,7 @@ describe('资产 lane 注册表（空间完备）', () => {
     const srcSamples = readdirSync(join(ROOT, 'packages/company-pack/src'), { withFileTypes: true })
       .filter(entry => entry.isDirectory())
       .map(entry => `packages/company-pack/src/${entry.name}/index.ts`)
-    const unclassified = [...rootSamples, ...srcSamples].filter(sample => {
+    const unclassified = [...rootSamples, ...srcSamples].filter((sample) => {
       const { assets, covered } = selectSurfaces([sample])
       return assets.length === 0 && covered.length === 0
     })

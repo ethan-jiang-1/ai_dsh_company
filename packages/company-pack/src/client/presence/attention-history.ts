@@ -23,8 +23,8 @@ export type SessionPageFace = (
   request: SessionPageRequest,
   signal?: AbortSignal,
 ) => Promise<
-  | { readonly ok: true, readonly value: SessionPage }
-  | { readonly ok: false, readonly error?: { readonly message?: string } | undefined }
+  | { readonly ok: true; readonly value: SessionPage }
+  | { readonly ok: false; readonly error?: { readonly message?: string } | undefined }
 >
 
 /**
@@ -126,7 +126,7 @@ export async function readPendingAcrossSessions(
   signal?: AbortSignal,
 ): Promise<PendingAcrossSessions> {
   const results = await Promise.all(targets.map(async (target): Promise<
-    { readonly ok: true, readonly items: readonly AttentionItem[], readonly capped: number, readonly truncated: boolean } | { readonly ok: false }
+    { readonly ok: true; readonly items: readonly AttentionItem[]; readonly capped: number; readonly truncated: boolean } | { readonly ok: false }
   > => {
     const sessionId = typeof target === 'string' ? target : target.id
     try {
@@ -135,10 +135,10 @@ export async function readPendingAcrossSessions(
       // 审批 + 问询一起重建（BUG-319）：只重建审批会让「等你的事」在刷新后少一半。
       const targetSession = typeof target !== 'string' && target.address.kind === 'subagent'
         ? {
-            parentSessionId: String(target.address.parentSessionId),
-            childSessionId: String(target.address.childSessionId),
-            mode: target.address.mode ?? 'unknown',
-          }
+          parentSessionId: String(target.address.parentSessionId),
+          childSessionId: String(target.address.childSessionId),
+          mode: target.address.mode ?? 'unknown',
+        }
         : undefined
       const asks = pendingAsks(read.events, sessionId)
       const items = targetSession === undefined
@@ -149,7 +149,7 @@ export async function readPendingAcrossSessions(
       return { ok: false }
     }
   }))
-  const ok = results.filter((result): result is { readonly ok: true, readonly items: readonly AttentionItem[], readonly capped: number, readonly truncated: boolean } => result.ok)
+  const ok = results.filter((result): result is { readonly ok: true; readonly items: readonly AttentionItem[]; readonly capped: number; readonly truncated: boolean } => result.ok)
   return {
     items: ok.flatMap(result => result.items),
     asksCapped: ok.reduce((sum, result) => sum + result.capped, 0),
@@ -161,8 +161,8 @@ export async function readPendingAcrossSessions(
 
 /** 候选会话的挑选结果（BUG-318/323）：要么明确「这一轮不扫」，要么给出扫哪些 + 被截掉多少。 */
 export type HistoryCandidates =
-  | { readonly ok: false, readonly reason: 'workspace-unknown' }
-  | { readonly ok: true, readonly ids: readonly string[], readonly total: number, readonly capped: number }
+  | { readonly ok: false; readonly reason: 'workspace-unknown' }
+  | { readonly ok: true; readonly ids: readonly string[]; readonly total: number; readonly capped: number }
 
 /** 候选会话的最小形状（`sessions.list` 的 byId 值）。 */
 export interface CandidateSession {

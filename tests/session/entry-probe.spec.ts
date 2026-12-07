@@ -104,7 +104,7 @@ describe('入口探针不使用全文兜底', () => {
     value.answers[0]!.answer = '不知道'
     expect(evaluate(value).passed).toBe(ENTRY_QUESTIONS.length - 1)
   })
-  it.each([null, {}, { answers: [] }, { answers: {}, conflicts: [] }])('缺明确结构即失败：%j', value => {
+  it.each([null, {}, { answers: [] }, { answers: {}, conflicts: [] }])('缺明确结构即失败：%j', (value) => {
     expect(evaluate(value).failures.length).toBeGreaterThan(0)
   })
   // 2026-09-26 立：首跑实证——模型 12 题全答对、还报了 6 条真矛盾，只因正文写了一处

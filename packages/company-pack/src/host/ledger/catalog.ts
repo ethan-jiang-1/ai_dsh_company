@@ -52,7 +52,7 @@ export function scanCatalogEntries(
   companyHome: string,
   ledger: PresentedLedger,
   lang: LedgerLang = 'zh',
-): { entries: CatalogScanEntry[], warnings: string[] } {
+): { entries: CatalogScanEntry[]; warnings: string[] } {
   const tr = (zh: string, en: string): string => ledgerText(lang, zh, en)
   const entries: CatalogScanEntry[] = []
   const warnings: string[] = []

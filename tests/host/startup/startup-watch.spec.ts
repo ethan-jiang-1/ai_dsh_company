@@ -31,7 +31,7 @@ function temp(): string {
 }
 
 /** 假 watcher：记下每个路径当前的 listener，测试直接点火。 */
-function fakePort(): { port: WatchPort, listeners: Map<string, (filename: string | null) => void>, watched: string[] } {
+function fakePort(): { port: WatchPort; listeners: Map<string, (filename: string | null) => void>; watched: string[] } {
   const listeners = new Map<string, (filename: string | null) => void>()
   const watched: string[] = []
   return {

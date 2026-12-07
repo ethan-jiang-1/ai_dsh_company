@@ -899,7 +899,7 @@ describe('Wave W2 company resource URIs & views', () => {
     host.remove()
   })
 
-// 负例留证 2026-11-28：高管档案漏全员六人/倒取最老 8 条且缺会话 URI、卷宗未剥 dir 前缀与归档禁用检核（BUG-416）；修齐即绿。BUG-416
+  // 负例留证 2026-11-28：高管档案漏全员六人/倒取最老 8 条且缺会话 URI、卷宗未剥 dir 前缀与归档禁用检核（BUG-416）；修齐即绿。BUG-416
   it('BUG-416：company-role 匹配全员动议并倒序取最新 8 条且支持会话 URI 隔离，normalizeMotionDir 剥除根前缀', async () => {
     const scopedUri = companyRoleAddress('cfo', 's-ws-2' as SessionId)
     expect(parseCompanyRoleAddress(scopedUri)).toBe('cfo')
@@ -914,7 +914,7 @@ describe('Wave W2 company resource URIs & views', () => {
       eof: true,
       text: sid === 's-ws-2'
         ? `| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n${ledgerRows}`
-        : `| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n| old-ws | 2026-11-01 | decision | CEO | 1m | ✅ | 旧工作区 |`,
+        : '| slug | 日期 | 类型 | 参与 | 墙钟 | 成品 | 一句话结论 |\n|---|---|---|---|---|---|---|\n| old-ws | 2026-11-01 | decision | CEO | 1m | ✅ | 旧工作区 |',
     }))
     const scopedMounted = await mountCompanyResources({
       readCatalog: async () => ({ ok: true, eof: true, text: JSON.stringify({ schema: 1, entries: [] }) }),
@@ -950,7 +950,7 @@ describe('Wave W2 company resource URIs & views', () => {
     const addrB = companyMotionAddress('s-1' as SessionId, 'motion-b')
     let activeAddr = addrA
     let resolveA!: (v: { ok: boolean; text: string }) => void
-    const runCheck = vi.fn(() => new Promise<{ ok: boolean; text: string }>(resolve => { resolveA = resolve }))
+    const runCheck = vi.fn(() => new Promise<{ ok: boolean; text: string }>((resolve) => { resolveA = resolve }))
     const makeMotionSnap = (slug: string) => ({
       status: 'live' as const,
       value: {
@@ -1218,8 +1218,8 @@ describe('Wave W2 company resource URIs & views', () => {
     let resolveVp!: (v: string | null) => void
     const readDraftPreview = vi.fn(async (_sid: SessionId, path: string, signal: AbortSignal) => {
       expect(signal.aborted).toBe(false)
-      if (path.endsWith('ceo.md')) return await new Promise<string | null>(r => { resolveCeo = r })
-      if (path.endsWith('vp-eng.md')) return await new Promise<string | null>(r => { resolveVp = r })
+      if (path.endsWith('ceo.md')) return await new Promise<string | null>((r) => { resolveCeo = r })
+      if (path.endsWith('vp-eng.md')) return await new Promise<string | null>((r) => { resolveVp = r })
       return '# CFO 审查\n现金流安全。'
     })
     let boundMotionCommands: { refresh?: () => void } | undefined

@@ -187,224 +187,224 @@ export function registerSubagentRetry(ctx: Context, options: SubagentRetryOption
         if (tools === undefined) return
         scope.effect(() => {
           const tool = defineTool({
-          name: 'subagent_retry',
-          description: 'Retry-sensitive subagent: start a fresh worker, wait for its terminal result, and retry at most once '
+            name: 'subagent_retry',
+            description: 'Retry-sensitive subagent: start a fresh worker, wait for its terminal result, and retry at most once '
             + 'when the failure is retryable (error/interrupted/lost) and the task is idempotent. '
             + 'Do NOT retry refusal/aborted/completed/max-tokens; do NOT use for non-idempotent writes. '
             + 'The child depth is capped by THIS preset\'s ordinary `subagent` row: when the caller is already at that '
             + 'budget it returns attempts: 0 / stopReason: depth-exceeded with a diagnostic instead of starting a child. '
             + 'Caller cancellation interrupts the child and returns stopReason: aborted instead of hanging. '
             + 'Returns attempts/childIds/stopReason/exhausted. Blocking — use only for short tasks; long or batch work uses workflow.',
-          parameters: {
-            prompt: {
-              type: 'string',
-              required: true,
-              description: 'The complete, self-contained task for the worker. It does not share this conversation\'s context.',
-            },
-            description: {
-              type: 'string',
-              required: true,
-              description: 'One short task label; also the child label.',
-            },
-            idempotent: {
-              type: 'boolean',
-              required: true,
-              description: 'True only when repeating the task cannot duplicate side effects (reads, checks, drafts with no external writes).',
-            },
-          },
-          timeoutMs: 300_000,
-          output: {
-            schema: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                attempts: { type: 'integer', required: true },
-                childIds: { type: 'array', items: { type: 'string' }, required: true },
-                stopReason: { type: 'string', required: true },
-                exhausted: { type: 'boolean', required: true },
-                output: { type: 'string', required: true },
-                diagnostic: { type: 'string' },
+            parameters: {
+              prompt: {
+                type: 'string',
+                required: true,
+                description: 'The complete, self-contained task for the worker. It does not share this conversation\'s context.',
+              },
+              description: {
+                type: 'string',
+                required: true,
+                description: 'One short task label; also the child label.',
+              },
+              idempotent: {
+                type: 'boolean',
+                required: true,
+                description: 'True only when repeating the task cannot duplicate side effects (reads, checks, drafts with no external writes).',
               },
             },
-            render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
-          },
-          async execute(args, exec) {
-            if (exec.agent === undefined) {
-              return { attempts: 0, childIds: [], stopReason: 'unavailable', exhausted: false, output: '', diagnostic: '需要发起会话（agent）上下文。' }
-            }
-            const retryLog = companyLogger(ctx, 'delegation')
-            const emitRetryTrace = (
-              targetSession: unknown,
-              payload: {
-                attempts: number
-                stopReason: string
-                exhausted: boolean
-                childIds: string[]
-                diagnostic?: string
+            timeoutMs: 300_000,
+            output: {
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  attempts: { type: 'integer', required: true },
+                  childIds: { type: 'array', items: { type: 'string' }, required: true },
+                  stopReason: { type: 'string', required: true },
+                  exhausted: { type: 'boolean', required: true },
+                  output: { type: 'string', required: true },
+                  diagnostic: { type: 'string' },
+                },
               },
-            ): void => {
-              recordCompanySessionTrace(targetSession, 'plugin:company/delegation-retry', {
-                preset,
-                attempts: payload.attempts,
-                maxAttempts,
-                stopReason: payload.stopReason,
-                exhausted: payload.exhausted,
-                idempotent: args.idempotent,
-                childIds: payload.childIds,
-                ...(payload.diagnostic === undefined ? {} : { diagnostic: payload.diagnostic }),
-              }, retryLog)
-              if (payload.attempts > 1 || payload.exhausted || payload.stopReason !== 'completed') {
-                retryLog.warn(
-                  `company-pack: subagent_retry preset=${preset} attempts=${String(payload.attempts)}/${String(maxAttempts)} stopReason=${payload.stopReason} exhausted=${String(payload.exhausted)}`,
-                )
+              render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+            },
+            async execute(args, exec) {
+              if (exec.agent === undefined) {
+                return { attempts: 0, childIds: [], stopReason: 'unavailable', exhausted: false, output: '', diagnostic: '需要发起会话（agent）上下文。' }
               }
-            }
-            if (exec.signal.aborted) {
-              emitRetryTrace((exec.agent as AgentLike).session ?? agent.session, {
-                attempts: 0,
-                stopReason: 'aborted',
-                exhausted: false,
-                childIds: [],
-                diagnostic: 'parent turn already cancelled before start',
-              })
-              return {
-                attempts: 0,
-                childIds: [],
-                stopReason: 'aborted',
-                exhausted: false,
-                output: '',
-                diagnostic: 'parent turn already cancelled；未启动 child。',
+              const retryLog = companyLogger(ctx, 'delegation')
+              const emitRetryTrace = (
+                targetSession: unknown,
+                payload: {
+                  attempts: number
+                  stopReason: string
+                  exhausted: boolean
+                  childIds: string[]
+                  diagnostic?: string
+                },
+              ): void => {
+                recordCompanySessionTrace(targetSession, 'plugin:company/delegation-retry', {
+                  preset,
+                  attempts: payload.attempts,
+                  maxAttempts,
+                  stopReason: payload.stopReason,
+                  exhausted: payload.exhausted,
+                  idempotent: args.idempotent,
+                  childIds: payload.childIds,
+                  ...(payload.diagnostic === undefined ? {} : { diagnostic: payload.diagnostic }),
+                }, retryLog)
+                if (payload.attempts > 1 || payload.exhausted || payload.stopReason !== 'completed') {
+                  retryLog.warn(
+                    `company-pack: subagent_retry preset=${preset} attempts=${String(payload.attempts)}/${String(maxAttempts)} stopReason=${payload.stopReason} exhausted=${String(payload.exhausted)}`,
+                  )
+                }
               }
-            }
-            // 真实调用者优先（exec.agent）；测试/无 session 的桩回落到安装时的 agent。
-            const live = exec.agent as AgentLike
-            const caller = live.session === undefined ? agent : live
-            const callerDepth = depthOf(caller)
-            const childDepth = callerDepth + 1
-            if (childDepth > maxDepth) {
-              const denial = `subagent_retry 拒绝：调用者 preset ${preset} 在 depth ${String(callerDepth)}，`
+              if (exec.signal.aborted) {
+                emitRetryTrace((exec.agent as AgentLike).session ?? agent.session, {
+                  attempts: 0,
+                  stopReason: 'aborted',
+                  exhausted: false,
+                  childIds: [],
+                  diagnostic: 'parent turn already cancelled before start',
+                })
+                return {
+                  attempts: 0,
+                  childIds: [],
+                  stopReason: 'aborted',
+                  exhausted: false,
+                  output: '',
+                  diagnostic: 'parent turn already cancelled；未启动 child。',
+                }
+              }
+              // 真实调用者优先（exec.agent）；测试/无 session 的桩回落到安装时的 agent。
+              const live = exec.agent as AgentLike
+              const caller = live.session === undefined ? agent : live
+              const callerDepth = depthOf(caller)
+              const childDepth = callerDepth + 1
+              if (childDepth > maxDepth) {
+                const denial = `subagent_retry 拒绝：调用者 preset ${preset} 在 depth ${String(callerDepth)}，`
                 + `子代会是 depth ${String(childDepth)}，超过该 preset 通用 subagent 行的 maxDepth ${String(maxDepth)}。`
                 + '请用普通 subagent 在预算内派活，或改用 workflow；retry 不是深度后门。'
+                emitRetryTrace(caller.session, {
+                  attempts: 0,
+                  stopReason: SUBAGENT_RETRY.depthDenial,
+                  exhausted: true,
+                  childIds: [],
+                  diagnostic: denial,
+                })
+                return {
+                  attempts: 0,
+                  childIds: [],
+                  stopReason: SUBAGENT_RETRY.depthDenial,
+                  exhausted: true,
+                  output: '',
+                  diagnostic: denial,
+                }
+              }
+              const childIds: string[] = []
+              let attempt = 0
+              let last: SubagentResultLike | undefined
+              let diagnostic: string | undefined
+              while (attempt < maxAttempts) {
+              // BUG-501：每轮重试清空上一轮结果，避免第 2 次异常退出沿用第 1 次 stopReason/output；仅在 startActivation 建子会话成功后递增 attempts。
+                last = undefined
+                let activation: ActivationLike
+                try {
+                  activation = await abortable(subagents.startActivation({
+                    provider,
+                    label: args.description,
+                    delivery: 'caller',
+                    signal: exec.signal,
+                    prompt: [{ type: 'text', text: args.prompt }],
+                    parent: exec.agent,
+                    agentPreset: surface.childPreset,
+                    maxDepth,
+                  }), exec.signal, 'subagent start')
+                } catch (error) {
+                  if (exec.signal.aborted) {
+                    const diag = 'parent turn cancelled while starting child。'
+                    emitRetryTrace(caller.session, {
+                      attempts: childIds.length,
+                      stopReason: 'aborted',
+                      exhausted: false,
+                      childIds,
+                      diagnostic: 'parent turn cancelled while starting child',
+                    })
+                    return {
+                      attempts: childIds.length,
+                      childIds,
+                      stopReason: 'aborted',
+                      exhausted: false,
+                      output: '',
+                      diagnostic: diag,
+                    }
+                  }
+                  diagnostic = messageOf(error)
+                  break
+                }
+                attempt += 1
+                childIds.push(activation.childId)
+                try {
+                  last = await abortable(activation.result, exec.signal, 'subagent result')
+                } catch (error) {
+                  if (exec.signal.aborted) {
+                  // 取消 parent turn：先中断 child（官方 interrupt，ancestor 授权），再返回可见 aborted。
+                    try {
+                      subagents.interrupt?.(activation.childId, { kind: 'ancestor', agent: exec.agent })
+                    } catch { /* intentional-fallback: child 已结束/服务未提供，仍返回 aborted */ }
+                    const diag = 'parent turn cancelled；child 已 interrupt，等 durable turn/end aborted(parent)。'
+                    emitRetryTrace(caller.session, {
+                      attempts: attempt,
+                      stopReason: 'aborted',
+                      exhausted: false,
+                      childIds,
+                      diagnostic: 'parent turn cancelled while waiting for child',
+                    })
+                    return {
+                      attempts: attempt,
+                      childIds,
+                      stopReason: 'aborted',
+                      exhausted: false,
+                      output: '',
+                      diagnostic: diag,
+                    }
+                  }
+                  diagnostic = messageOf(error)
+                  break
+                }
+                const effectiveStopReason = await resolveEffectiveStopReason(ctx, activation.childId, last)
+                if (effectiveStopReason !== last.stopReason) {
+                  last = { ...last, stopReason: effectiveStopReason }
+                }
+                if (last.stopReason === 'completed') break
+                const decision = subagentRetryDecision(last.stopReason, attempt, args.idempotent)
+                if (!decision.retry) break
+              }
+              const exhausted = last?.stopReason !== 'completed' && attempt >= maxAttempts
+              const finalStopReason = last?.stopReason ?? 'error'
               emitRetryTrace(caller.session, {
-                attempts: 0,
-                stopReason: SUBAGENT_RETRY.depthDenial,
-                exhausted: true,
-                childIds: [],
-                diagnostic: denial,
+                attempts: attempt,
+                stopReason: finalStopReason,
+                exhausted,
+                childIds,
+                ...(diagnostic === undefined ? {} : { diagnostic }),
               })
               return {
-                attempts: 0,
-                childIds: [],
-                stopReason: SUBAGENT_RETRY.depthDenial,
-                exhausted: true,
-                output: '',
-                diagnostic: denial,
+                attempts: attempt,
+                childIds,
+                stopReason: finalStopReason,
+                exhausted,
+                output: textOf(last?.output),
+                ...(diagnostic === undefined ? {} : { diagnostic }),
               }
-            }
-            const childIds: string[] = []
-            let attempt = 0
-            let last: SubagentResultLike | undefined
-            let diagnostic: string | undefined
-            while (attempt < maxAttempts) {
-              // BUG-501：每轮重试清空上一轮结果，避免第 2 次异常退出沿用第 1 次 stopReason/output；仅在 startActivation 建子会话成功后递增 attempts。
-              last = undefined
-              let activation: ActivationLike
-              try {
-                activation = await abortable(subagents.startActivation({
-                  provider,
-                  label: args.description,
-                  delivery: 'caller',
-                  signal: exec.signal,
-                  prompt: [{ type: 'text', text: args.prompt }],
-                  parent: exec.agent,
-                  agentPreset: surface.childPreset,
-                  maxDepth,
-                }), exec.signal, 'subagent start')
-              } catch (error) {
-                if (exec.signal.aborted) {
-                  const diag = 'parent turn cancelled while starting child。'
-                  emitRetryTrace(caller.session, {
-                    attempts: childIds.length,
-                    stopReason: 'aborted',
-                    exhausted: false,
-                    childIds,
-                    diagnostic: 'parent turn cancelled while starting child',
-                  })
-                  return {
-                    attempts: childIds.length,
-                    childIds,
-                    stopReason: 'aborted',
-                    exhausted: false,
-                    output: '',
-                    diagnostic: diag,
-                  }
-                }
-                diagnostic = messageOf(error)
-                break
-              }
-              attempt += 1
-              childIds.push(activation.childId)
-              try {
-                last = await abortable(activation.result, exec.signal, 'subagent result')
-              } catch (error) {
-                if (exec.signal.aborted) {
-                  // 取消 parent turn：先中断 child（官方 interrupt，ancestor 授权），再返回可见 aborted。
-                  try {
-                    subagents.interrupt?.(activation.childId, { kind: 'ancestor', agent: exec.agent })
-                  } catch { /* intentional-fallback: child 已结束/服务未提供，仍返回 aborted */ }
-                  const diag = 'parent turn cancelled；child 已 interrupt，等 durable turn/end aborted(parent)。'
-                  emitRetryTrace(caller.session, {
-                    attempts: attempt,
-                    stopReason: 'aborted',
-                    exhausted: false,
-                    childIds,
-                    diagnostic: 'parent turn cancelled while waiting for child',
-                  })
-                  return {
-                    attempts: attempt,
-                    childIds,
-                    stopReason: 'aborted',
-                    exhausted: false,
-                    output: '',
-                    diagnostic: diag,
-                  }
-                }
-                diagnostic = messageOf(error)
-                break
-              }
-              const effectiveStopReason = await resolveEffectiveStopReason(ctx, activation.childId, last)
-              if (effectiveStopReason !== last.stopReason) {
-                last = { ...last, stopReason: effectiveStopReason }
-              }
-              if (last.stopReason === 'completed') break
-              const decision = subagentRetryDecision(last.stopReason, attempt, args.idempotent)
-              if (!decision.retry) break
-            }
-            const exhausted = last?.stopReason !== 'completed' && attempt >= maxAttempts
-            const finalStopReason = last?.stopReason ?? 'error'
-            emitRetryTrace(caller.session, {
-              attempts: attempt,
-              stopReason: finalStopReason,
-              exhausted,
-              childIds,
-              ...(diagnostic === undefined ? {} : { diagnostic }),
-            })
-            return {
-              attempts: attempt,
-              childIds,
-              stopReason: finalStopReason,
-              exhausted,
-              output: textOf(last?.output),
-              ...(diagnostic === undefined ? {} : { diagnostic }),
-            }
-          },
-        })
+            },
+          })
           const unregister = tools.register(tool)
           return () => { unregister() }
         })
       },
       {
-        filter: agent => {
+        filter: (agent) => {
           const preset = composedPresetOf(agent.ctx)
           return preset !== undefined && surface.presets[preset] !== undefined
         },

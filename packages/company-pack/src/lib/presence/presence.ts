@@ -252,7 +252,7 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
   // member 事件也补投影：投影缺席时「在场」不能空行，而动态已说谁上线（BUG-118）。
   for (const event of events) {
     if (event.type !== 'team/member') continue
-    const member = (event.data as { member: { readonly id: string, readonly name: string, readonly role: 'lead' | 'teammate', readonly phase: string } }).member
+    const member = (event.data as { member: { readonly id: string; readonly name: string; readonly role: 'lead' | 'teammate'; readonly phase: string } }).member
     members.set(member.id, { id: member.id, name: member.name, role: member.role ?? (member.name === 'lead' ? 'lead' : 'teammate'), phase: member.phase })
   }
   const nameById = new Map([...members.values()].map(member => [member.id, member.name]))
@@ -266,7 +266,7 @@ export function teamWithEventTasks(view: TeamViewLike | null, events: readonly T
   const ownerIdByTask = new Map<string, string | undefined>()
   for (const event of events) {
     if (event.type !== 'team/task') continue
-    const task = (event.data as { task: { readonly id: string, readonly revision: number, readonly subject: string, readonly status: string, readonly ownerId?: string, readonly ownerName?: string, readonly blockedBy?: readonly string[], readonly description?: string } }).task
+    const task = (event.data as { task: { readonly id: string; readonly revision: number; readonly subject: string; readonly status: string; readonly ownerId?: string; readonly ownerName?: string; readonly blockedBy?: readonly string[]; readonly description?: string } }).task
     const previous = tasks.get(task.id)
     // BUG-230：投影任务缺 revision 时无法证明事件新旧；保护终态，不让旧 pending 把 completed 覆盖回去，
     // 但允许 pending/in_progress 推进到 completed（也允许 completed → deleted），避免无 revision 的投影永久冻结。

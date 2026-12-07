@@ -117,7 +117,7 @@ function fixture(overrides: { pkg?: Record<string, unknown>; entries?: string[];
   // delivery-rules 的 entry/template 是**被引用就存在**：fixture 按规则文件建同名件（BUG-269 判据的前提）。
   const deliveryExtras = REQUIRED_SHIPPED
     .filter(rel => /^content\/delivery-modes\/.*\/delivery-rules\.json$/.test(rel))
-    .flatMap(rel => {
+    .flatMap((rel) => {
       const dir = rel.slice('content/'.length).replace(/\/delivery-rules\.json$/, '')
       return [`package/content/${dir}/overview.md`, `package/content/${dir}/document-map.md`, `package/content/${dir}/templates/${deliveryTemplate(rel)}.md`]
     })
@@ -264,12 +264,12 @@ describe('shipped package 形状判据（C13）', () => {
 
   it('关键件存在但不可读也红（BUG-237 边界）', () => {
     const base = fixture()
-    const unreadable = checkShippedPackage({ ...base, read: entry => {
+    const unreadable = checkShippedPackage({ ...base, read: (entry) => {
       if (entry === 'package/locale/en.json') throw new Error('EACCES')
       return base.read(entry)
     } })
     expect(unreadable.some(problem => problem.includes('不可读'))).toBe(true)
-    const textUnreadable = checkShippedPackage({ ...base, read: entry => {
+    const textUnreadable = checkShippedPackage({ ...base, read: (entry) => {
       if (entry === 'package/content/AGENTS.md') throw new Error('EACCES')
       return base.read(entry)
     } })
@@ -283,7 +283,7 @@ describe('shipped package 形状判据（C13）', () => {
 
   it('组合目标存在但不可读也红（BUG-234 边界）', () => {
     const base = fixture()
-    const unreadable = checkShippedPackage({ ...base, read: entry => {
+    const unreadable = checkShippedPackage({ ...base, read: (entry) => {
       if (entry === 'package/presets/ceo/agent.cordis.yml') throw new Error('EACCES')
       return base.read(entry)
     } })
@@ -454,7 +454,7 @@ describe('shipped package 形状判据（C13）', () => {
     write('README.shipped.md', '# x\n\n[home](https://example.com)\ndsh plugin add\ndsh: pnpm was not found; install pnpm and make it available on PATH.\n')
     const deliveryRefs = REQUIRED_SHIPPED
       .filter(rel => /^content\/delivery-modes\/.*\/delivery-rules\.json$/.test(rel))
-      .flatMap(rel => {
+      .flatMap((rel) => {
         const dir = rel.slice('content/'.length).replace(/\/delivery-rules\.json$/, '')
         return [`content/${dir}/overview.md`, `content/${dir}/document-map.md`, `content/${dir}/templates/${deliveryTemplate(rel)}.md`]
       })
@@ -475,7 +475,7 @@ describe('shipped package 形状判据（C13）', () => {
 
   it('source shape 关键件不可读/为空/非法 JSON 也红（BUG-237 源码侧）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
-    const problems = checkSourceShape({ packDir, readFile: rel => {
+    const problems = checkSourceShape({ packDir, readFile: (rel) => {
       if (rel === 'content/AGENTS.md') throw new Error('EACCES')
       if (rel === 'content/charters/ceo.md') return ''
       if (rel === 'content/kb-setup/seed.json') return 'not json'
@@ -488,12 +488,12 @@ describe('shipped package 形状判据（C13）', () => {
 
   it('source shape 组合目标不可读/为空也红（BUG-234 源码侧）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
-    const unreadable = checkSourceShape({ packDir, readFile: rel => {
+    const unreadable = checkSourceShape({ packDir, readFile: (rel) => {
       if (rel === 'presets/ceo/agent.cordis.yml') throw new Error('EACCES')
       return readFileSync(join(packDir, rel), 'utf8')
     } })
     expect(unreadable.some(problem => problem.includes('组合目标不可读'))).toBe(true)
-    const empty = checkSourceShape({ packDir, readFile: rel => {
+    const empty = checkSourceShape({ packDir, readFile: (rel) => {
       if (rel === 'presets/ceo/agent.cordis.yml') return '  \n'
       return readFileSync(join(packDir, rel), 'utf8')
     } })
@@ -529,7 +529,7 @@ describe('sanitizer 与字节工具', () => {
 
   it('source shape 扫描 pnpm dev 命令（BUG-251）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
-    const problems = checkSourceShape({ packDir, readFile: rel => {
+    const problems = checkSourceShape({ packDir, readFile: (rel) => {
       if (rel === 'README.shipped.md') return '# x\n\npnpm methods:init\n'
       return readFileSync(join(packDir, rel), 'utf8')
     } })
@@ -538,7 +538,7 @@ describe('sanitizer 与字节工具', () => {
 
   it('source shape 扫描 node tools/run-env dev 命令（BUG-252）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
-    const problems = checkSourceShape({ packDir, readFile: rel => {
+    const problems = checkSourceShape({ packDir, readFile: (rel) => {
       if (rel === 'README.shipped.md') return '# x\n\nnode tools/repo/check.mjs\n'
       return readFileSync(join(packDir, rel), 'utf8')
     } })
@@ -546,7 +546,7 @@ describe('sanitizer 与字节工具', () => {
   })
 
   // 负例留证 2026-11-19：`pnpm -s test` / `pnpm exec` / `npm run` / `npx` 不在旧白名单正则里 → 放行（BUG-271）。
-// 负例留证 2026-11-19：`node probes/…` 不在旧目录白名单（只列 tools|checks|tests）里 → 放行（BUG-272）。
+  // 负例留证 2026-11-19：`node probes/…` 不在旧目录白名单（只列 tools|checks|tests）里 → 放行（BUG-272）。
   it('source shape 扫 dev 命令：包管理器形式（BUG-271）', () => {
     const packDir = join(ROOT, 'packages/company-pack')
     const readmeWith = (text: string) => (rel: string) => rel === 'README.shipped.md'
@@ -600,7 +600,7 @@ describe('sanitizer 与字节工具', () => {
     expect(badManifest.some(problem => problem.includes('source manifest: content/manifest.json 不是合法 JSON'))).toBe(true)
     const badSeed = checkSourceShape({ packDir, readFile: rel => rel === 'content/kb-setup/seed.json' ? 'not json' : base(rel) })
     expect(badSeed.some(problem => problem.includes('关键运行时件不是合法 JSON'))).toBe(true)
-    const unreadable = checkSourceShape({ packDir, readFile: rel => { if (rel === 'content/AGENTS.md') throw new Error('EACCES'); return base(rel) } })
+    const unreadable = checkSourceShape({ packDir, readFile: (rel) => { if (rel === 'content/AGENTS.md') throw new Error('EACCES'); return base(rel) } })
     expect(unreadable.some(problem => problem.includes('不可读'))).toBe(true)
   })
 
@@ -669,7 +669,7 @@ describe('sanitizer 与字节工具', () => {
   })
 
   // 负例留证 2026-11-19：install-manual.mjs 改字节，pipeline 指纹不变（BUG-263）；目录派生后必变。
-// 负例留证 2026-11-19：market-index.mjs 不在手写 5 条清单里，改它不触发重打（BUG-264）。
+  // 负例留证 2026-11-19：market-index.mjs 不在手写 5 条清单里，改它不触发重打（BUG-264）。
   it('改发布面任一 .mjs 字节 → pipeline 指纹必变（BUG-263/264）', () => {
     const MUTATE = ['tools/lib/release/install-manual.mjs', 'tools/lib/release/market-index.mjs', 'tools/release/market-index.mjs']
     const temp = mkdtempSync(join(tmpdir(), 'pipeline-inputs-'))

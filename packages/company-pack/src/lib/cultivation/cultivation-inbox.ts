@@ -80,7 +80,7 @@ export function inboxRows(
   listings: Readonly<Record<string, readonly string[] | null>>,
   firstText: Readonly<Record<string, string>>,
 ): readonly CultivationRow[] {
-  return PRESET_KEYS.map(role => {
+  return PRESET_KEYS.map((role) => {
     const listing = listings[role]
     if (listing === null || listing === undefined) {
       return { role, label: roleLabel(role), count: 0, reach: 'unreachable' as const, entries: [] }

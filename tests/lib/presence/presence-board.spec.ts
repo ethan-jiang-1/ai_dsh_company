@@ -36,7 +36,7 @@ import {
  */
 
 const LEAD = 'session-lead-0001'
-const TEAM = `session-lead-0001`
+const TEAM = 'session-lead-0001'
 
 /** r2-motion 实测事件形状的最小镜像（`snapshots/replay/r2-motion/sessions/lead.jsonl`）。 */
 function memberEvent(id: string, name: string, phase: 'provisioning' | 'active', time: number): TeamEventLike {

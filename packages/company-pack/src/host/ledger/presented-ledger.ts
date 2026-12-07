@@ -380,12 +380,12 @@ export function setPresentedAudit(
  * @param options - 取消信号 / 时间上限。
  */
 export interface PresentedSessionQuery {
-  listSessions(signal?: AbortSignal): Promise<readonly { readonly header: { readonly id?: string, readonly cwd?: string } }[]>
+  listSessions(signal?: AbortSignal): Promise<readonly { readonly header: { readonly id?: string; readonly cwd?: string } }[]>
   observeSession(
     sessionId: string,
-    options?: { readonly projectionMode?: 'all' | 'none', readonly signal?: AbortSignal },
+    options?: { readonly projectionMode?: 'all' | 'none'; readonly signal?: AbortSignal },
   ): Promise<{
-    readonly events: readonly { readonly type?: string, readonly data?: unknown }[]
+    readonly events: readonly { readonly type?: string; readonly data?: unknown }[]
     readonly [Symbol.dispose]?: () => void
   }>
 }

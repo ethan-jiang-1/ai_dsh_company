@@ -116,9 +116,9 @@ function CompanyGuideWithSessions(props: CompanyGuideHubProps): ReactNode {
   const values: GuideSessionValues | undefined = rootValues === undefined && ownValues === undefined
     ? undefined
     : {
-        agentPreset: rootId !== sessionId ? (rootValues?.agentPreset ?? ownValues?.agentPreset) : (ownValues?.agentPreset ?? rootValues?.agentPreset),
-        companySessionPulse: rootValues?.companySessionPulse ?? ownValues?.companySessionPulse,
-      }
+      agentPreset: rootId !== sessionId ? (rootValues?.agentPreset ?? ownValues?.agentPreset) : (ownValues?.agentPreset ?? rootValues?.agentPreset),
+      companySessionPulse: rootValues?.companySessionPulse ?? ownValues?.companySessionPulse,
+    }
   return <CompanyGuideBody {...props} sessionValues={values} />
 }
 
@@ -314,7 +314,7 @@ function CompanyGuideBody({
           ) : null}
           {recentDeliverables.length > 0 ? (
             <div className="wk-guide-deliverables">
-              {recentDeliverables.map((item) => (
+              {recentDeliverables.map(item => (
                 <button
                   key={item.path}
                   type="button"

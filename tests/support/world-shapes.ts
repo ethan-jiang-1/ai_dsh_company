@@ -90,41 +90,41 @@ export const ROOT_SHAPES: readonly Shape[] = [
 
 /** 叶形状：按每个载体自己的 targetRel 建目标。 */
 export const LEAF_SHAPES: readonly Shape[] = [  {
-    id: 'leaf-missing', axis: 'leaf', expected: 'missing', catches: [],
-    build: (world) => { rootDir(world) },
+  id: 'leaf-missing', axis: 'leaf', expected: 'missing', catches: [],
+  build: (world) => { rootDir(world) },
+},
+{
+  id: 'leaf-file', axis: 'leaf', expected: 'ok', catches: [],
+  build: (world, rel) => {
+    const target = targetOf(world, rel)
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, 'inside\n')
   },
-  {
-    id: 'leaf-file', axis: 'leaf', expected: 'ok', catches: [],
-    build: (world, rel) => {
-      const target = targetOf(world, rel)
-      mkdirSync(dirname(target), { recursive: true })
-      writeFileSync(target, 'inside\n')
-    },
+},
+{
+  id: 'leaf-dir', axis: 'leaf', expected: 'unsafe', catches: [132, 138],
+  build: (world, rel) => { mkdirSync(targetOf(world, rel), { recursive: true }) },
+},
+{
+  id: 'leaf-symlink-out', axis: 'leaf', expected: 'unsafe', catches: [108, 128, 136],
+  build: (world, rel) => {
+    const target = targetOf(world, rel)
+    mkdirSync(dirname(target), { recursive: true })
+    const outsideFile = join(world.outside, 'file')
+    writeFileSync(outsideFile, 'outside\n')
+    symlinkSync(outsideFile, target)
   },
-  {
-    id: 'leaf-dir', axis: 'leaf', expected: 'unsafe', catches: [132, 138],
-    build: (world, rel) => { mkdirSync(targetOf(world, rel), { recursive: true }) },
+},
+{
+  id: 'leaf-symlink-in', axis: 'leaf', expected: 'unsafe', catches: [128, 136],
+  build: (world, rel) => {
+    const target = targetOf(world, rel)
+    mkdirSync(dirname(target), { recursive: true })
+    const real = join(world.ws, 'real-file')
+    writeFileSync(real, 'real\n')
+    symlinkSync(real, target)
   },
-  {
-    id: 'leaf-symlink-out', axis: 'leaf', expected: 'unsafe', catches: [108, 128, 136],
-    build: (world, rel) => {
-      const target = targetOf(world, rel)
-      mkdirSync(dirname(target), { recursive: true })
-      const outsideFile = join(world.outside, 'file')
-      writeFileSync(outsideFile, 'outside\n')
-      symlinkSync(outsideFile, target)
-    },
-  },
-  {
-    id: 'leaf-symlink-in', axis: 'leaf', expected: 'unsafe', catches: [128, 136],
-    build: (world, rel) => {
-      const target = targetOf(world, rel)
-      mkdirSync(dirname(target), { recursive: true })
-      const real = join(world.ws, 'real-file')
-      writeFileSync(real, 'real\n')
-      symlinkSync(real, target)
-    },
-  },
+},
 ]
 
 /** 内容形状：叶是普通文件，但内容坏；路径载体应仍判 ok（坏内容是解析器的事）。 */
@@ -151,7 +151,7 @@ export const ALL_SHAPES: readonly Shape[] = [...ROOT_SHAPES, ...LEAF_SHAPES, ...
 
 /** `outside/` 的完整快照（条目 + 文件内容 + symlink 目标）；用于断言「外部零变化」。 */
 export function outsideSnapshot(world: World): readonly string[] {
-  const walk = (dir: string, base: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  const walk = (dir: string, base: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const rel = base === '' ? entry.name : `${base}/${entry.name}`
     const path = join(dir, entry.name)
     const relPath = `${rel}`

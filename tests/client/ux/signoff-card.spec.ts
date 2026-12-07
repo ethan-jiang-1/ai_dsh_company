@@ -182,7 +182,7 @@ describe('SignoffComposerCard · 链式双签决策卡', () => {
       matched: pendingWithDisplay,
       sessionId: 's-1' as SessionId,
       t: makeT(en),
-      resolveReason: (text) => (typeof text === 'string' ? text : text.en),
+      resolveReason: text => (typeof text === 'string' ? text : text.en),
     })))
 
     expect(container.textContent).toContain('Discount sign line')
@@ -515,7 +515,7 @@ describe('SignoffToolView & SlotCore chain 透传整合', () => {
     const { container, rerender } = mountDom(createElement(SignoffComposerCard, signoffComposerProps({
       matched: makeMatched(async (o) => {
         answerCalls.push(o)
-        return new Promise<void>(resolve => { resolveAnswer = resolve })
+        return new Promise<void>((resolve) => { resolveAnswer = resolve })
       }),
       sessionId: 's-1' as SessionId,
       t: makeT(zh),

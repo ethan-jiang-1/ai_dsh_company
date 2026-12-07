@@ -45,7 +45,7 @@ function derive(id: string): Derived {
   const subagentRows = rows.filter(row => row.name === TOOL_SUBAGENT)
   const spawnRows = subagentRows.filter(row => pluginConfig(row).provider === 'spawn')
   const forkRows = subagentRows.filter(row => pluginConfig(row).provider === 'fork')
-  const genericRow = spawnRows.find(row => {
+  const genericRow = spawnRows.find((row) => {
     const config = pluginConfig(row)
     return String(config.toolName ?? 'subagent') === 'subagent'
   })
@@ -54,7 +54,7 @@ function derive(id: string): Derived {
     ? pluginConfig(genericRow).agentPreset as string
     : null
   const namedRows = spawnRows
-    .filter(row => {
+    .filter((row) => {
       const config = pluginConfig(row)
       return typeof config.agentPreset === 'string' && String(config.toolName ?? 'subagent') !== 'subagent'
     })

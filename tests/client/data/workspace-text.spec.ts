@@ -110,10 +110,10 @@ describe('useWorkspaceText：loading → ready / null → unreadable / 卸载中
 
   it('切换 sessionId 时在新会话异步加载完成前立刻回到 loading 并清空前盘正文（BUG-394）', async () => {
     let resolveB!: (v: { readonly ok: true; readonly eof: true; readonly text: string }) => void
-    const load: WorkspaceTextLoader = (sessionId) => (
+    const load: WorkspaceTextLoader = sessionId => (
       sessionId === ('sA' as never)
         ? Promise.resolve({ ok: true as const, eof: true, text: 'WORKSPACE_A_TEXT' })
-        : new Promise(resolve => { resolveB = resolve })
+        : new Promise((resolve) => { resolveB = resolve })
     )
     const host = document.createElement('div')
     document.body.append(host)
